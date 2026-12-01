@@ -107,9 +107,17 @@ window.__solveMission = function solveMission(id, opts) {
         // נוסעים אל הרמפה מ-160 מ', עם ניטרו
         if (tg) {
           const h = tg.heading != null ? tg.heading : P.position().heading;
-          P.teleport(tg.x - Math.sin(h) * 170, tg.z + Math.cos(h) * 170, h);
+          // קפיצה אמיתית צריכה מהירות מלאה: מכונית ספורט, תנופה של 250 מ'
+          const sx = tg.x - Math.sin(h) * 250, sz = tg.z + Math.cos(h) * 250;
+          if (!opts.noSport && !(P.vehicle() && V.get(P.vehicle()) && V.get(P.vehicle()).type === 'sport')) {
+            if (P.vehicle()) { P.exit(); T.step(40); }
+            const sv = V.spawn('sport', { x: sx, z: sz, heading: h });
+            P.teleport(sx + 3, sz, h); T.step(2); if (sv) P.enter(sv); T.step(40);
+          }
+          P.teleport(sx, sz, h);
           T.input.hold('up'); T.input.hold('boost');
-          for (let k = 0; k < 90 && M.active() && M.active().stepId === a.stepId; k++) T.step(10);
+          for (let k = 0; k < 120 && M.active() && M.active().stepId === a.stepId; k++) { T.step(5); const pv = V.get(P.vehicle() || ''); if (pv) { const want = Math.atan2(tg.x - pv.x, -(tg.z - pv.z)); let e = want - pv.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); const far = Math.hypot(tg.x - pv.x, tg.z - pv.z) > 8; T.input[far && e < -0.03 ? 'hold' : 'release']('left'); T.input[far && e > 0.03 ? 'hold' : 'release']('right'); } }
+          T.input.release('left'); T.input.release('right');
           T.input.release('up'); T.input.release('boost');
         } else T.step(5);
         break;

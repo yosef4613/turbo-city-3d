@@ -3,7 +3,7 @@
 // הקואורדינטות המשוערות בסיפור נכתבו לפני שהעיר נוצרה, ולכן הן לפעמים רחוקות מה-POI שלידו הן "אמורות" להיות:
 // כשהמרחק מ-near גדול מ-FAR — שומרים רק את הכיוון מ-near, במרחק NEAR_OFF. כך הנקודה תמיד ליד המקום שהסיפור מתאר.
 // קוד טהור — משמש את המנוע ואת מחולל הפעילויות.
-const FAR = 320;
+const FAR = 650; // נקודה רחוקה מזה מה-near שלה — כנראה טעות במפה: נמשכת אליו
 const NEAR_OFF = 170;
 
 export function placeKey(p) {
@@ -56,7 +56,7 @@ export function toRoad(p, anchor, env, sidewalk = false) {
   // בלי גשרים ובלי כביש מהיר — מקום שאפשר לעצור בו
   const calm = (e) => !e.bridge && e.cls !== 'highway';
   let q = env.net.nearest(p.x, p.z, { maxDist: 450, filter: calm }) || env.net.nearest(p.x, p.z, { maxDist: 900 });
-  if (q && anchor && Math.hypot(q.x - anchor.x, q.z - anchor.z) > 480) q = env.net.nearest(anchor.x, anchor.z, { maxDist: 450, filter: calm }) || q;
+  if (q && anchor && Math.hypot(q.x - anchor.x, q.z - anchor.z) > 700) q = env.net.nearest(anchor.x, anchor.z, { maxDist: 450, filter: calm }) || q;
   if (!q) return { x: p.x, z: p.z, heading: 0 };
   let x = q.x, z = q.z;
   if (sidewalk) {

@@ -4,6 +4,7 @@ import { buildPath } from './routes.js';
 import { createDriver } from './driver.js';
 import { runLengths, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
+import { createJumpWatch } from './jump.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -47,6 +48,7 @@ const drive_to = {
     }
     return st.tg ? { ...st.tg, radius: s.radius || 20 } : null;
   },
+  objective(M, s) { return s.stealth ? s.objective + ' · בשקט' : s.objective; },
 };
 
 // ---------- דיאלוג ----------
@@ -92,7 +94,7 @@ const deliver = {
     if (st.phase === 'pickup') {
       if (!st.pick) return 'done';
       const tp = st.towVid ? E.vehicle(st.towVid) || st.pick : st.pick;
-      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14)) {
+      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14) && (!st.tow || p.vid)) {
         st.phase = 'drop';
         st.t0 = M.t;
         st.d0 = Math.max(50, D(p, st.drop || p));
@@ -548,31 +550,37 @@ const collect = {
 };
 
 // ---------- קפיצה ----------
+// טיסה אמיתית (vehicle:airborne/landed, או גובה הגוף מעל הקרקע) — ראו jump.js. בלי ויתור על המהירות.
 const stunt = {
   enter(M, s, st, E) {
     const ramp = E.rampFor(M, s);
     st.ramp = ramp;
     st.land = s.landAt ? E.place(s.landAt, 'road') : null;
     st.landR = (s.landAt && s.landAt.radius) || 40;
+    st.jw = createJumpWatch(E);
   },
-  tick(M, s, st, E) {
-    const p = E.pos();
+  judge(M, s, st, E, r) {
+    if (!r || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45) return;
+    const fast = r.kmh >= (s.minSpeed || 0);
+    let far;
+    if (st.land) {
+      // הנקודה שבה הרכב נחת (במדומה — לפי כיוון הרמפה והמרחק המחושב)
+      const p = E.pos();
+      const lx = r.virtual ? st.ramp.x + Math.sin(st.ramp.heading || 0) * r.distance : p.x;
+      const lz = r.virtual ? st.ramp.z - Math.cos(st.ramp.heading || 0) * r.distance : p.z;
+      far = Math.hypot(lx - st.land.x, lz - st.land.z) <= st.landR || (s.minDist && r.distance >= s.minDist);
+    } else far = (r.distance || 0) >= (s.minDist || 0);
+    if (fast && far) st.ok = true;
+    else if (!st.failed) { st.failed = true; if (s.failSay) E.say(M, s.failSay); else E.notify(fast ? 'קפיצה קצרה מדי — עוד מהירות' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`); }
+    else E.notify(fast ? 'קפיצה קצרה מדי' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`);
+  },
+  tick(M, s, st, E, dt) {
     if (st.ok) return 'done';
-    // בלי פיזיקת קפיצות (vehicles בגיבוי): מספיק לעבור על הרמפה במהירות הנדרשת
-    if (!E.canJump() && D(p, st.ramp) < 10 && p.kmh >= (s.minSpeed || 0) * 0.85) return 'done';
+    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, s.minSpeed));
     return null;
   },
   event(M, s, st, E, type, e) {
-    const p = E.pos();
-    if (!p.vid || e.vid !== p.vid) return;
-    if (type === 'vehicle:airborne') st.air = D(p, st.ramp) < 45 ? { kmh: p.kmh } : null;
-    if (type === 'vehicle:landed' && st.air) {
-      const fast = st.air.kmh >= (s.minSpeed || 0);
-      const far = st.land ? D(p, st.land) <= st.landR : (e.distance || 0) >= (s.minDist || 0);
-      st.air = null;
-      if (fast && far) st.ok = true;
-      else if (s.failSay) E.say(M, s.failSay);
-    }
+    if (type === 'vehicle:airborne' || type === 'vehicle:landed') stunt.judge(M, s, st, E, st.jw.event(type, e, E.pos()));
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {

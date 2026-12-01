@@ -443,6 +443,13 @@ export function createEngine(ctx, story, acts) {
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       ensureRole(M, req.role, lastTarget(i) || null);
+    } else if (s.type === 'drive_to' && s.onFoot && M.st.tg) {
+      // הולכים ברגל אל רכב שנצטרך מיד אחר כך (הטנדר של זאב) — הרכב מחכה כבר ביעד
+      for (let k = i + 1; k <= i + 2 && k < M.def.steps.length; k++) {
+        const r2 = requirement(M.def.steps[k]);
+        if (r2 && r2.role && !r2.boat) { ensureRole(M, r2.role, M.st.tg); break; }
+        if (r2 && !r2.role) break;
+      }
     }
     M.dirty = true;
     emitStep();
