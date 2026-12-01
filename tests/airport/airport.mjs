@@ -97,8 +97,8 @@ try {
     ok('אין NaN במיקומים', rec.info.bad.length === 0, rec.info.bad.join(','));
     const dockLive = rec.ev.filter((e) => e.dock && !e.instant).length, undock = rec.ev.filter((e) => !e.dock).length;
     ok('השרוולים: התחברות והתנתקות בזמן אמת (airport:bridge)', dockLive >= 1 && undock >= 1 && rec.ev.every((e) => e.door && Number.isFinite(e.door.y)), `dock ${dockLive}, undock ${undock}`);
-    const br = await page.evaluate(() => { try { const c = window.__TC3D.api('city'); return c && c.airportBridges ? c.airportBridges() : null; } catch { return null; } });
-    if (br) ok('city: מצב השרוולים', Array.isArray(br) && br.length >= 8, JSON.stringify(br.slice(0, 3)));
+    const br = await page.evaluate(() => { try { const g = window.__TC3D.api('render').scene().getObjectByName('airport-city'); return g && g.userData.airport ? g.userData.airport.bridges() : null; } catch { return null; } });
+    ok('city: 8 שרוולים, חלקם מחוברים', Array.isArray(br) && br.length >= 8 && br.some((b) => b.state === 'docked'), JSON.stringify((br || []).slice(0, 3)));
     ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     // ---------- 3) תקציב הציור ----------
     const budget = await page.evaluate(() => {
