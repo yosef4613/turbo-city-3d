@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בדיקת החומר: מותגים, קבוצות, עטיפות</title>
+<!-- דף בדיקה (קוד בלבד): מצייר את כל מה שב-quarry/brands, quarry/teams, quarry/liveries ברשת.
+     ‎?set=brands|teams|liveries|zoom‎ · ‎&size=256‎ (גודל תא) · ‎&ids=a,b‎ (zoom: רק אלה, בגודל size).
+     צריך שרת (מודולי ES): node tools/quarry_check/brands_shot.mjs מריץ שרת קטן ומצלם. התוצאה: window.__report. -->
+<style>
+  :root { --bg: #1b1f24; --cell: #262b31; --ink: #e8ecf0; --dim: #9aa4ae; --bad: #ff6b5e; }
+  html { margin: 0; padding: 12px; background: var(--bg); color: var(--ink); font: 13px/1.3 system-ui, sans-serif; }
+  h2 { margin: 18px 4px 8px; font-size: 16px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; direction: ltr; }
+  .cell { background: var(--cell); padding: 6px; border-radius: 4px; }
+  .cell canvas { display: block; background: #fff; }
+  .cell .t { margin-top: 4px; color: var(--dim); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; }
+  .cell.bad { outline: 2px solid var(--bad); }
+  #status { color: var(--dim); }
+</style>
+</head>
+<div id="status">טוען…</div>
+<div id="out"></div>
+<script type="module">
+import * as brands from '../../quarry/brands/index.js';
+import * as teams from '../../quarry/teams/index.js';
+import * as liveries from '../../quarry/liveries/index.js';
+
+const Q = new URLSearchParams(location.search), SET = Q.get('set') || 'brands', SIZE = +(Q.get('size') || 256);
+const out = document.getElementById('out'), report = [];
+window.__report = report; window.__done = false;
+
+function section(title) { const h = document.createElement('h2'); h.textContent = title; out.appendChild(h); const g = document.createElement('div'); g.className = 'grid'; out.appendChild(g); return g; }
+/* בדיקה: התא לא ריק (יותר מצבע אחד משמעותי) */
+function nonBlank(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, seen = new Map();
+  for (let i = 0; i < d.length; i += 4 * 7) { const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4); seen.set(k, (seen.get(k) || 0) + 1); }
+  let big = 0; const n = d.length / 28; for (const v of seen.values()) if (v > n * 0.003) big++;
+  return big;
+}
+/* חדות: ממוצע ההפרש בין פיקסלים שכנים בקצוות החזקים (תמונה מטושטשת — ערך נמוך) */
+function sharp(c) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h).data; let s = 0, n = 0;
+  for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x += 2) {
+    const i = (y * w + x) * 4, a = d[i] + d[i + 1] + d[i + 2], b = d[i + 4] + d[i + 5] + d[i + 6], e = Math.abs(a - b);
+    if (e > 90) { s += e; n++; }
+  }
+  return n ? Math.round(s / n) : 0;
+}
+function cell(grid, w, h, label, fn, key) {
+  const box = document.createElement('div'); box.className = 'cell';
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const t = document.createElement('div'); t.className = 't'; t.textContent = label; t.style.width = w + 'px';
+  box.append(c, t); grid.appendChild(box);
+  const t0 = performance.now(); let ok = false, err = null;
+  try { ok = fn(c.getContext('2d'), w, h) !== false; } catch (e) { err = String(e && e.message || e); }
+  const r = { key, ok, err, ms: Math.round(performance.now() - t0), colors: ok ? nonBlank(c) : 0, sharp: ok ? sharp(c) : 0, w, h };
+  if (!ok || r.colors < 2) box.classList.add('bad');
+  report.push(r);
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+async function doBrands() {
+  const st = document.getElementById('status');
+  st.textContent = 'טוען 86 מותגים…'; await brands.load();
+  const all = brands.list();
+  let g = section('הלוגואים — ' + all.length + ' מותגים (' + SIZE + ')');
+  for (const id of all) { const m = brands.meta(id); cell(g, SIZE, Math.round(SIZE * 0.8), id + ' · ' + m.name + ' · ' + m.kind, (x, w, h) => brands.draw(x, id, 'logo', 0, 0, w, h), id + '/logo'); await tick(); }
+  const hq = brands.list({ src: 'hq' });
+  g = section('השלטים — ' + hq.length + ' המותגים באיכות מלאה');
+  for (const id of hq) { const [pw, ph] = brands.meta(id).parts.sign, w = SIZE * 1.6; cell(g, w, Math.max(24, Math.round(w * ph / pw)), id + ' · sign', (x, w, h) => brands.draw(x, id, 'sign', 0, 0, w, h), id + '/sign'); await tick(); }
+  const full = brands.list({ part: 'wrap' });
+  for (const part of ['poster', 'rear', 'side', 'wrap']) {
+    g = section(part + ' — ' + full.length + ' מותגים');
+    for (const id of full) { const [pw, ph] = brands.meta(id).parts[part], w = part === 'side' || part === 'wrap' ? SIZE * 1.2 : SIZE * 0.6; cell(g, Math.round(w), Math.round(w * ph / pw), id + ' · ' + part, (x, w, h) => brands.draw(x, id, part, 0, 0, w, h), id + '/' + part); await tick(); }
+  }
+}
+async function doTeams() {
+  await teams.load();
+  for (const lg of ['football', 'basketball']) {
+    const ids = teams.list(lg);
+    let g = section((lg === 'football' ? 'כדורגל' : 'כדורסל') + ' — הסמל הגדול (' + SIZE + ')');
+    for (const id of ids) { const m = teams.meta(id); cell(g, SIZE, SIZE, id + ' · ' + m.full, (x, w, h) => teams.draw(x, id, 'large', 0, 0, w, h), id + '/large'); }
+    g = section('הסמל הקטן (32 ו-16) והדגל');
+    for (const id of ids) {
+      cell(g, 32, 32, id, (x, w, h) => teams.draw(x, id, 'micro', 0, 0, w, h), id + '/micro32');
+      cell(g, 16, 16, '', (x, w, h) => teams.draw(x, id, 'micro', 0, 0, w, h), id + '/micro16');
+      cell(g, 120, 80, id + ' · דגל', (x, w, h) => teams.draw(x, id, 'flag', 0, 0, w, h), id + '/flag');
+    }
+  }
+}
+async function doLiveries() {
+  await liveries.load();
+  const ids = liveries.list();
+  let g = section('המפות (atlas) — ' + ids.length + ' עטיפות');
+  for (const id of ids) { const m = liveries.meta(id); cell(g, SIZE, Math.round(SIZE * 1.25), id + ' · ' + m.name + ' · ' + (m.edition || m.nameEn), (x, w, h) => liveries.draw(x, id, 'atlas', 0, 0, w, h, { resolution: 1024 }), id + '/atlas'); await tick(); }
+  g = section('הזנב והצד הימני');
+  for (const id of ids) {
+    cell(g, Math.round(SIZE * 0.6), Math.round(SIZE * 0.52), id + ' · זנב', (x, w, h) => liveries.draw(x, id, 'tail_left', 0, 0, w, h), id + '/tail');
+    cell(g, Math.round(SIZE * 1.6), Math.round(SIZE * 0.32), id + ' · צד ימין (מבחוץ)', (x, w, h) => liveries.draw(x, id, 'fuselage_right', 0, 0, w, h, { physical: true }), id + '/side');
+    await tick();
+  }
+}
+async function doZoom() {
+  const ids = (Q.get('ids') || '').split(',').filter(Boolean), kind = Q.get('kind') || 'brands';
+  const base = ids.map(s => s.split('@')[0]);
+  if (kind === 'brands') await brands.load(base); else if (kind === 'teams') await teams.load(base); else await liveries.load(base);
+  const g = section('בגודל ' + SIZE);
+  for (const spec of ids) {
+    const [id, part] = spec.split('@');
+    if (kind === 'brands') { const p = part || 'logo', [pw, ph] = brands.meta(id).parts[p]; cell(g, SIZE, Math.round(SIZE * ph / pw), spec, (x, w, h) => brands.draw(x, id, p, 0, 0, w, h), spec); }
+    else if (kind === 'teams') cell(g, SIZE, SIZE, spec, (x, w, h) => teams.draw(x, id, part || 'large', 0, 0, w, h), spec);
+    else cell(g, SIZE, SIZE, spec, (x, w, h) => liveries.draw(x, id, part || 'tail_left', 0, 0, w, h, { physical: true }), spec);
+    await tick();
+  }
+}
+const t0 = performance.now();
+try {
+  await ({ brands: doBrands, teams: doTeams, liveries: doLiveries, zoom: doZoom, none: async () => {} }[SET])();
+  const bad = report.filter(r => !r.ok || r.colors < 2);
+  document.getElementById('status').textContent = SET + ': ' + report.length + ' ציורים, ' + bad.length + ' בעיות, ' + Math.round(performance.now() - t0) + ' מ"ש';
+} catch (e) { document.getElementById('status').textContent = 'שגיאה: ' + e.message; report.push({ key: 'fatal', ok: false, err: String(e.stack || e) }); }
+window.__done = true;
+</script>
+</html>
