@@ -31,14 +31,14 @@ function rng32(seed) {
 // nod — עוצמת הנהוני הראש · pocket — יד שנייה "בכיס" · bob — קפיציות קלה בברכיים · lean — הטיה קדימה בדיבור
 const STYLES = {
   calm: { amp: 0.5, rate: 1.2, dur: [1.8, 3.2], both: 0.15, pause: 0.2, one: null, stiff: 6, crisp: 2, sweep: 0.4, y: 0, z: 0, chest: 0, nod: 0.7, pocket: false, bob: 0, lean: 0 },
-  storyteller: { amp: 1.0, rate: 0.95, dur: [2.6, 4.4], both: 0.3, pause: 0.15, one: null, stiff: 4.5, crisp: 1.5, sweep: 1.0, y: 0.02, z: -0.02, chest: 0, nod: 0.8, pocket: false, bob: 0, lean: 0.02 },
+  storyteller: { amp: 0.72, rate: 0.95, dur: [2.6, 4.4], both: 0.25, pause: 0.2, one: null, stiff: 4.5, crisp: 1.5, sweep: 0.6, y: 0.02, z: 0.03, chest: 0, nod: 0.8, pocket: false, bob: 0, lean: 0.02 },
   lively: { amp: 0.7, rate: 1.9, dur: [1.3, 2.4], both: 0.22, pause: 0.1, one: null, stiff: 8, crisp: 2.2, sweep: 0.45, y: 0.03, z: 0, chest: 0, nod: 1.0, pocket: false, bob: 0, lean: 0.02 },
   bouncy: { amp: 0.72, rate: 2.1, dur: [1.2, 2.2], both: 0.3, pause: 0.1, one: null, stiff: 8.5, crisp: 1.8, sweep: 0.4, y: 0.04, z: 0, chest: -0.01, nod: 1.1, pocket: false, bob: 1, lean: 0 },
   eager: { amp: 0.68, rate: 1.8, dur: [1.3, 2.4], both: 0.38, pause: 0.08, one: null, stiff: 8, crisp: 2, sweep: 0.35, y: 0.02, z: -0.03, chest: 0.01, nod: 1.0, pocket: false, bob: 0.4, lean: 0.05 },
   precise: { amp: 0.32, rate: 1.5, dur: [1.6, 2.8], both: 0.0, pause: 0.25, one: 'R', stiff: 9, crisp: 3, sweep: 0.15, y: 0.07, z: 0.02, chest: 0, nod: 0.5, pocket: false, bob: 0, lean: 0.01 },
   smooth: { amp: 0.52, rate: 1.0, dur: [2.2, 3.8], both: 0.0, pause: 0.2, one: 'R', stiff: 4.5, crisp: 1.4, sweep: 0.6, y: -0.02, z: 0, chest: -0.01, nod: 0.6, pocket: true, bob: 0, lean: -0.01 },
   firm: { amp: 0.5, rate: 1.6, dur: [1.4, 2.6], both: 0.32, pause: 0.18, one: null, stiff: 11, crisp: 4, sweep: 0.2, y: -0.06, z: 0, chest: 0, nod: 1.2, pocket: false, bob: 0, lean: 0.02 },
-  grand: { amp: 1.15, rate: 1.0, dur: [2.4, 4.0], both: 0.6, pause: 0.1, one: null, stiff: 5, crisp: 1.6, sweep: 0.9, y: 0.05, z: -0.02, chest: -0.05, nod: 0.8, pocket: false, bob: 0, lean: 0 },
+  grand: { amp: 0.9, rate: 1.0, dur: [2.4, 4.0], both: 0.5, pause: 0.12, one: null, stiff: 5, crisp: 1.6, sweep: 0.7, y: 0.05, z: 0.01, chest: -0.05, nod: 0.8, pocket: false, bob: 0, lean: 0 },
 };
 
 // מסגרות התנועה: [x בסיס (מהמרכז), y, z] — בעמידה (מותן־חזה) ובישיבה (מעל השולחן)

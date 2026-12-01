@@ -123,12 +123,24 @@ export function buildNpc(lookIn = {}, opts = {}) {
 }
 
 let MATS = null;
+const FILL = { value: 0.04 };
+// עוצמת אור המילוי (0 … 0.4) — מעודכנת מ-index.js לפי השעה
+export function setNpcFill(v) { FILL.value = Math.max(0, Math.min(0.4, v)); }
 function sharedMaterials() {
   if (MATS) return MATS;
   const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, envMapIntensity: 0.45 });
   const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.4 });
   const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.08, envMapIntensity: 0.9 });
   cloth.name = 'npc-cloth'; skin.name = 'npc-skin'; gloss.name = 'npc-gloss';
+  // "אור מילוי" קולנועי: תוספת קטנה של צבע הקודקוד כזוהר — בערב ובשיחה הפנים לא נבלעים בחושך (בלי אור נוסף בסצנה)
+  for (const m of [cloth, skin, gloss]) {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uNpcFill = FILL;
+      sh.fragmentShader = 'uniform float uNpcFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill;');
+    };
+    m.customProgramCacheKey = () => 'npc-fill';
+  }
   MATS = [cloth, skin, gloss];
   return MATS;
 }
