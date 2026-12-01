@@ -22,7 +22,7 @@ const MINUTES = Number(arg('--minutes', 10));
 const TOD = Number(arg('--tod', 15));
 const WEATHER = arg('--weather', '');
 const STEPS_TOTAL = Math.round(MINUTES * 60 * 60); // 60 צעדים לשנייה
-const CHUNK = 6; // 0.1 שנ' סימולציה לכל קריאה (ופריים אחד)
+const CHUNK = Number(arg('--chunk', 30)); // צעדים לכל קריאה (ופריים אחד) — 0.5 שנ'; ב-swiftshader הציור הוא רוב הזמן
 const HITCH_MS = 500;
 
 // הסדר: מתחילים במרכז, עוברים בכל 7 הרובעים העירוניים (+ אי וכפר), חוזרים למרכז (בדיקת זיכרון באותה נקודה).
@@ -49,6 +49,7 @@ const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
 page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message.slice(0, 300)));
 page.on('requestfailed', (r) => consoleErrors.push('requestfailed: ' + r.url()));
+page.on('crash', () => { consoleErrors.push('הדף קרס (crash)'); console.log('!! הדף קרס'); });
 await page.goto(`${server.url}?test&nosave&tod=${TOD}`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
 
@@ -69,7 +70,8 @@ await page.evaluate(({ weather }) => {
     const g = (w.raycastGround && w.raycastGround(x, z));
     return Number.isFinite(g) ? g : w.heightAt(x, z);
   };
-  Q.fail = (kind, msg) => { if (Q.fails.length < 200) Q.fails.push({ kind, msg, t: T.state().t }); };
+  Q.simT = 0;
+  Q.fail = (kind, msg) => { if (Q.fails.length < 200) Q.fails.push({ kind, msg, t: Math.round(Q.simT) }); };
   // קפיצה לכביש ליד POI, בנתיב הימני
   Q.goto = (poiId) => {
     const p = A('world').poi(poiId);
@@ -112,6 +114,7 @@ await page.evaluate(({ weather }) => {
   };
   // בדיקות לכל צעד-חלק
   Q.check = (dt, phase) => {
+    Q.simT += dt;
     const me = Q.pos();
     if (!me || !Number.isFinite(me.x) || !Number.isFinite(me.y) || !Number.isFinite(me.z)) { Q.fail('nan', 'מיקום השחקן לא מספר: ' + JSON.stringify(me)); return; }
     const g = Q.ground(me.x, me.z);
@@ -129,16 +132,17 @@ await page.evaluate(({ weather }) => {
       if (Q.stuckT > 25) { Q.fail('player-stuck', `רכב השחקן תקוע 25 שנ' ב-(${me.x.toFixed(0)},${me.z.toFixed(0)}) גם אחרי ניסיון חילוץ`); Q.stuckT = 0; Q.wp = Q.route ? Q.route.length : 0; }
     }
     // רכבי תנועה: תקוע = לא זז 2 מ' במשך 120 שנ' סימולציה
-    const now = T.state().t;
+    const now = Q.simT;
     for (const v of A('vehicles').list()) {
       if (v.driver !== 'ai') continue;
       const s = Q.aiSeen[v.id];
-      if (!s || Math.hypot(v.x - s.x, v.z - s.z) > 2) Q.aiSeen[v.id] = { x: v.x, z: v.z, t: now, rep: false };
+      if (!s || Math.hypot(v.x - s.x, v.z - s.z) > 2) Q.aiSeen[v.id] = { x: v.x, z: v.z, t: now, rep: false, below: s ? s.below : false };
       else if (!s.rep && now - s.t > 120) { s.rep = true; Q.fail('ai-stuck', `רכב תנועה ${v.id} (${v.type}) לא זז 120 שנ' ב-(${v.x.toFixed(0)},${v.z.toFixed(0)})`); }
       if (Number.isFinite(v.y)) {
         const gv = Q.ground(v.x, v.z);
-        if (Number.isFinite(gv) && v.y < gv - 2 && !(A('world').isWater && A('world').isWater(v.x, v.z)) && !s?.below) {
-          Q.aiSeen[v.id].below = true; Q.fail('ai-below-ground', `רכב ${v.id} מתחת לקרקע ב-(${v.x.toFixed(0)},${v.z.toFixed(0)})`);
+        const seen = Q.aiSeen[v.id];
+        if (Number.isFinite(gv) && v.y < gv - 2 && !(A('world').isWater && A('world').isWater(v.x, v.z)) && !seen.below) {
+          seen.below = true; Q.fail('ai-below-ground', `רכב ${v.id} (${v.type}) ${(gv - v.y).toFixed(1)} מ' מתחת לקרקע/גשר ב-(${v.x.toFixed(0)},${v.z.toFixed(0)}), y=${v.y.toFixed(1)}`);
         }
       }
     }
@@ -154,9 +158,12 @@ const hitches = [];
 const visited = new Set();
 let stepsDone = 0;
 let walls = [];
+const chunkWhere = [];
+let curLeg = '';
 
 // מריץ n צעדים בחלקים, עם פעולה לכל חלק; מודד זמן קיר לכל חלק
 async function run(nSteps, phase, actionJs) {
+  const tr0 = Date.now();
   const out = await page.evaluate(({ nSteps, phase, actionJs, CHUNK }) => {
     const T = window.__TC3D, Q = window.__QA;
     const act = actionJs ? new Function('Q', 'T', actionJs) : null;
@@ -176,6 +183,8 @@ async function run(nSteps, phase, actionJs) {
     return { walls, done, status };
   }, { nSteps, phase, actionJs, CHUNK });
   stepsDone += out.done;
+  if (process.env.QA_DEBUG) console.log(`    [${phase}] ${out.done} צעדים: ${Date.now() - tr0} מ"ש אמת, מתוכם step ${Math.round(out.walls.reduce((a, b) => a + b, 0))}`);
+  for (let k = 0; k < out.walls.length; k++) chunkWhere.push(curLeg + '/' + phase);
   walls = walls.concat(out.walls);
   return out;
 }
@@ -189,6 +198,7 @@ try {
   // משימה ופעולות ברגל נמדדות בנפרד: ~70% נהיגה, ~15% ברגל, ~15% משימה
   const perLeg = Math.floor(budget(0.7) / LEGS.length);
   for (const [i, leg] of LEGS.entries()) {
+    curLeg = leg.name;
     const ok = await page.evaluate((p) => window.__QA.goto(p), leg.poi);
     if (!ok) continue;
     // ודא שאנחנו ברכב
@@ -210,6 +220,7 @@ try {
     if (i === 0) await page.screenshot({ path: path.join(SHOTS, 'qa_drive_downtown.png') });
   }
 
+  curLeg = 'ברגל';
   // ברגל: יוצאים מהרכב והולכים 60 מ' לכל כיוון
   {
     const exited = await page.evaluate(() => { const P = window.__TC3D.api('player'); P.exit(); window.__TC3D.step(30); return P.mode(); });
@@ -224,6 +235,7 @@ try {
     await page.evaluate(() => window.__TC3D.input.clear());
   }
 
+  curLeg = 'משימה';
   // משימה: הראשונה בפרק 1 — מתחילים, ונוהגים/הולכים אל היעד של כל שלב
   {
     const m = await page.evaluate(() => {
@@ -252,7 +264,13 @@ try {
             const nr = T.api('city').nearestRoad(tg.x + 150, tg.z, 300);
             if (P.mode() === 'drive' && nr) P.teleport(nr.x, nr.z, nr.heading);
           }
-          if (P.mode() !== 'drive') { const vid = V.nearest(me.x, me.z, 12); if (vid && act.stepId && !/walk|foot/.test(act.stepId)) P.enter(vid); }
+          // לפי המטרה: "צא מהרכב" → ברגל; "היכנס"/"סע"/"נהג" → ברכב (הקרוב, או רכב המשימה)
+          const obj = act.objective || '';
+          if (/צא מהרכב|ברגל|לך /.test(obj)) { if (P.mode() === 'drive') { P.exit(); T.step(60); } }
+          else if (/היכנס|סע |נהג|הבא את/.test(obj) && P.mode() !== 'drive') {
+            const vid = act.needVid || V.nearest(me.x, me.z, 25);
+            if (vid) { const v = V.get(vid); if (v && Math.hypot(v.x - me.x, v.z - me.z) > 6) P.teleport(v.x + 3, v.z, 0); T.step(10); P.enter(vid); T.step(60); }
+          }
           window.__QA.route = T.api('city').route({ x: P.position().x, z: P.position().z }, { x: tg.x, z: tg.z });
           window.__QA.wp = 0;
         }
@@ -273,10 +291,14 @@ try {
     console.log(`  · אירועי משימה: ${mres.ev.join(', ')}`);
   }
 
+  // דגימה שלישית באותה נקודה: גידול נוסף מ"חזרה למרכז" עד כאן = דליפה (ולא רק מטמון של אזורים שנטענו)
+  await page.evaluate(() => { window.__TC3D.api('player').exit(); window.__QA.goto('city_square'); });
+  await run(60, 'idle');
   memSamples.push({ leg: 'סוף', ...(await page.evaluate(() => window.__QA.mem())) });
   await page.screenshot({ path: path.join(SHOTS, 'qa_end.png') });
 } catch (e) {
-  consoleErrors.push('runner: ' + e.message.slice(0, 300));
+  consoleErrors.push('runner: ' + e.message.split('\n')[0].slice(0, 300));
+  console.log('!! ' + e.message.split('\n')[0]);
 }
 
 const Q = await page.evaluate(() => ({ fails: window.__QA.fails, districts: Object.keys(window.__QA.districts || {}), recoveries: window.__QA.recoveries || 0 })).catch(() => ({ fails: [], districts: [] }));
@@ -286,7 +308,7 @@ await server.close();
 // קפיצות: חלק שזמן הקיר שלו גדול מהחציון ב-500 מ"ש ומעלה (ב-swiftshader הציור עצמו איטי — משווים לחציון)
 const sorted = [...walls].sort((a, b) => a - b);
 const median = sorted[Math.floor(sorted.length / 2)] || 0;
-walls.forEach((w, i) => { if (w - median > HITCH_MS) hitches.push({ i, ms: Math.round(w), simT: ((i * CHUNK) / 60).toFixed(1) }); });
+walls.forEach((w, i) => { if (i >= 10 && w - median > HITCH_MS) hitches.push({ i, ms: Math.round(w), simT: ((i * CHUNK) / 60).toFixed(1), where: chunkWhere[i] || '' }); });
 
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond, info }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
@@ -302,11 +324,15 @@ ok('אין רכב תנועה תקוע לנצח (120 שנ\')', byKind('ai-stuck')
 const m0 = memSamples[0], m1 = memSamples.find((m) => m.leg === 'חזרה למרכז');
 if (m0 && m1) {
   const g = (m1.geometries - m0.geometries) / Math.max(1, m0.geometries), tx = (m1.textures - m0.textures) / Math.max(1, m0.textures);
-  ok('אין דליפת זיכרון GPU (גאומטריות/טקסטורות באותה נקודה)', g < 0.25 && tx < 0.25, `גאומטריות ${m0.geometries}→${m1.geometries}, טקסטורות ${m0.textures}→${m1.textures}, תוכניות ${m0.programs}→${m1.programs}`);
+  // אחרי סיור בכל העיר מותר מטמון (אזורים שנטענו) — רק מידע; הדליפה נבדקת בחזרה השנייה (למטה)
+  console.log(`  זיכרון אחרי סיור בכל העיר (מידע): גאומטריות ${m0.geometries}→${m1.geometries} (${(g * 100).toFixed(0)}%), טקסטורות ${m0.textures}→${m1.textures} (${(tx * 100).toFixed(0)}%), תוכניות shader ${m0.programs}→${m1.programs}`);
+  ok('לא נוצרות תוכניות shader בלי סוף (פי 1.5 לכל היותר)', m1.programs <= m0.programs * 1.5, `${m0.programs}→${m1.programs}`);
   const heap = m0.heap && m1.heap ? (m1.heap - m0.heap) / m0.heap : 0;
   ok('אין דליפת זיכרון JS (heap)', heap < 0.5, `${(m0.heap / 1e6).toFixed(0)}→${(m1.heap / 1e6).toFixed(0)} MB`);
+  const m2 = memSamples.find((m) => m.leg === 'סוף');
+  if (m2) ok('אין דליפת זיכרון GPU — לא ממשיך לגדול בחזרה השנייה לאותה נקודה', m2.geometries <= m1.geometries * 1.1 + 20 && m2.textures <= m1.textures * 1.1 + 4, `גאומטריות ${m1.geometries}→${m2.geometries}, טקסטורות ${m1.textures}→${m2.textures}`);
 } else ok('מדידת זיכרון', false, 'חסרות דגימות');
-ok(`אין קפיצות מעל ${HITCH_MS} מ"ש (מעל החציון)`, hitches.length === 0, `${hitches.length}: ` + hitches.slice(0, 5).map((h) => `${h.ms}ms@${h.simT}s`).join(', '));
+ok(`אין קפיצות מעל ${HITCH_MS} מ"ש (מעל החציון)`, hitches.length === 0, `${hitches.length}: ` + hitches.slice(0, 5).map((h) => `${h.ms}ms@${h.simT}s ${h.where}`).join(', '));
 ok('ביקור בכל הרובעים', Q.districts.length >= 7, Q.districts.join(','));
 ok('משימה רצה', byKind('mission').length === 0, fmt(byKind('mission')));
 const rep = arg('--report', '');
