@@ -1,0 +1,902 @@
+// מנוע המשימות: זמינות, התחלה (G ליד נקודת ההתחלה או מהטלפון), שלבים, הצלחה, כישלון ו"נסה שוב" מנקודת ביקורת,
+// רכבי המשימה (נוצרים מחדש אם נעלמו), פעולות (SCHEMA: msg/call/radio/money/unlock/set_flag), שמירה.
+// כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
+// מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
+import { HANDLERS, requirement, fmtTime } from './steps.js';
+import { ROLES, asGroup, normalizeDef } from './story.js';
+import { resolvePlace, toRoad } from './places.js';
+import { buildPath, buildCourse } from './routes.js';
+import { createRoadNet } from './roadnet.js';
+import { createComms } from './comms.js';
+import { createSide } from './side.js';
+import { isWater as terrainIsWater } from '../../shared/terrain.js';
+
+const START_RADIUS = 25;
+const SIDE_LIMIT = 4;
+const RESPAWN_FAR = 700;
+const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, evening: 18.4, night: 21.5 };
+const nfmt = new Intl.NumberFormat('he-IL');
+
+export function createEngine(ctx, story, acts) {
+  const api = (id) => ctx.api(id);
+  const fast = ctx.params && ctx.params.get('test') === 'missions';
+  const defs = new Map();
+  const order = story.order.slice();
+  for (const d of story.defs) defs.set(d.id, d);
+  const done = new Set();
+  const flags = {};
+  const readyAt = {}; // id → זמן שהתנאים התקיימו (שניות משחק)
+  const resume = {}; // id → אינדקס השלב לחידוש
+  const announced = new Set();
+  let t = 0;
+  let M = null; // המשימה הפעילה
+  let retry = null; // {id, index, pose, def?}
+  let chapter = 0;
+  let storyAvail = []; // [{id, at}]
+  let offers = []; // [{id, kind, at, def}]
+  let availTick = 0;
+  let uiTick = 0;
+  let gps = null;
+  let pos = null;
+  let envCache = null;
+  let promptNear = null;
+  const trafficAi = new Set();
+  const dynListeners = [];
+  let rngS = null;
+  const stats = { ms: 0, max: 0 };
+  let markerIds = new Set();
+
+  const comms = createComms({ api, chars: story.chars, fast });
+
+  // ---------- סביבה: מקומות, רשת כבישים ----------
+  function env() {
+    if (envCache && envCache.net.count) return envCache;
+    const w = api('world').data();
+    const roads = (w && w.roads) || api('city').roadGraph() || null;
+    const net = createRoadNet(roads && roads.edges ? roads : { nodes: [], edges: [] });
+    envCache = {
+      net,
+      poi: (id) => api('world').poi(id),
+      isWater: (x, z) => { const v = api('world').isWater(x, z); return v === undefined ? terrainIsWater(x, z) : v; },
+      overrides: (acts.places && acts.places.places) || null,
+    };
+    return envCache;
+  }
+  const placeCache = new Map();
+  const waterSpots = new Map();
+  const courses = new Map();
+  function place(spec, mode = 'road') {
+    if (spec == null) return null;
+    // מקומות קבועים (POI ונקודות מהסיפור) — פעם אחת; החיפוש במים יקר
+    const key = typeof spec === 'string' ? spec + '|' + mode : spec.approx ? `${spec.x},${spec.z},${spec.near || ''}|${mode}` : null;
+    if (key && placeCache.has(key)) return placeCache.get(key);
+    const r = resolvePlace(spec, env(), mode);
+    if (key && r && env().net.count) placeCache.set(key, r);
+    return r;
+  }
+  const placeName = (spec) => {
+    if (typeof spec === 'string') { const p = api('world').poi(spec); return p ? p.name : spec; }
+    return (spec && spec.label) || '';
+  };
+
+  function readPos() {
+    const P = api('player');
+    const p = P.position() || { x: 2000, z: 2000, heading: 0, speed: 0, kmh: 0 };
+    const vid = P.vehicle() || null;
+    pos = { x: p.x, z: p.z, y: p.y || 0, heading: p.heading || 0, speed: p.speed || 0, kmh: p.kmh || 0, mode: P.mode() || 'foot', vid };
+    return pos;
+  }
+
+  // ---------- רכבים ----------
+  let typesCache = null;
+  function pickType(role) {
+    const R = ROLES[role] || { types: [role] };
+    const V = api('vehicles');
+    if (!typesCache) typesCache = V.types() || [];
+    for (const t2 of R.types) if (typesCache.includes(t2)) return t2;
+    if (R.boat) for (const t2 of typesCache) { const sp = V.spec(t2); if (sp && sp.kind === 'boat') return t2; }
+    return typesCache.includes('sedan') ? 'sedan' : typesCache[0] || 'sedan';
+  }
+  const isBoatType = (type) => { const sp = api('vehicles').spec(type); return !!(sp && sp.kind === 'boat'); };
+  const hasBoats = () => { if (!typesCache) typesCache = api('vehicles').types() || []; return typesCache.some(isBoatType); };
+
+  function shoulder(p, extra = 0) {
+    if (!p) return null;
+    const q = p.cls ? p : toRoad(p, null, env());
+    const cls = (env().net.classes[q.cls] || {}).width || 10;
+    const h = q.heading || 0;
+    const off = cls / 2 - 1.3 + extra;
+    return { x: q.x + Math.cos(h) * off, z: q.z + Math.sin(h) * off, heading: h };
+  }
+
+  function spawnPose(role, near) {
+    const R = ROLES[role] || {};
+    const p = near || readPos();
+    if (R.boat && hasBoats()) {
+      const k = Math.round(p.x / 25) + ',' + Math.round(p.z / 25);
+      if (!waterSpots.has(k)) waterSpots.set(k, resolvePlace({ x: p.x, z: p.z, approx: true }, { ...env(), poi: () => null }, 'water'));
+      return waterSpots.get(k);
+    }
+    const q = toRoad({ x: p.x, z: p.z }, null, env());
+    // לא על השחקן: קצת קדימה לאורך הכביש
+    const s = shoulder(q, 0.5);
+    if (near && near.poi) return s;
+    return { x: s.x + Math.sin(s.heading) * 9, z: s.z - Math.cos(s.heading) * 9, heading: s.heading };
+  }
+
+  function spawnVehicle(role, pose, opts = {}) {
+    const type = pickType(role);
+    const R = ROLES[role] || {};
+    let vid = null;
+    if (opts.ai && opts.ai.route && opts.useTraffic) {
+      // (כבוי) traffic.spawnAi מנווט רק אל סוף המסלול ולא דרך נקודות הביקורת — לכן המשימות נוהגות בעצמן (driver.js)
+      vid = api('traffic').spawnAi(type, pose, { route: opts.ai.route, behavior: opts.ai.behavior || 'cruise' }) || null;
+      if (vid) trafficAi.add(vid);
+    }
+    if (!vid) vid = api('vehicles').spawn(type, pose, { driver: opts.driver || 'none', color: opts.color ?? R.color, livery: R.livery }) || null;
+    return vid;
+  }
+
+  function vehicle(vid) { return vid ? api('vehicles').get(vid) : null; }
+
+  function ensureRole(m, role, near) {
+    const cur = m.vehicles[role];
+    if (cur && vehicle(cur)) return cur;
+    const p = readPos();
+    if (p.vid) {
+      const v = vehicle(p.vid);
+      if (v && v.type === pickType(role) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
+    }
+    const pose = spawnPose(role, near);
+    const vid = spawnVehicle(role, pose, { driver: 'none' });
+    if (vid) m.vehicles[role] = vid;
+    return vid;
+  }
+
+  function inRole(m, role) {
+    const p = pos || readPos();
+    if (!p.vid) return false;
+    if (m.vehicles[role] === p.vid) return true;
+    const v = vehicle(p.vid);
+    if (v && v.type === pickType(role)) { m.vehicles[role] = p.vid; return true; }
+    return false;
+  }
+
+  function spawnNpc(m, role, pose, opts = {}) {
+    if (!pose) return null;
+    const vid = spawnVehicle(role, pose, opts);
+    if (vid) m.npcs.push(vid);
+    return vid;
+  }
+
+  function cleanupVehicles(m) {
+    const V = api('vehicles');
+    const pv = (pos || readPos()).vid;
+    for (const vid of m.npcs) {
+      if (vid === pv) continue;
+      if (trafficAi.has(vid)) { api('traffic').release(vid); trafficAi.delete(vid); }
+      V.despawn(vid);
+    }
+    m.npcs = [];
+    for (const [role, vid] of Object.entries(m.vehicles)) {
+      if (vid === pv || !vehicle(vid)) continue;
+      // רכב שהשחקן כבר נהג בו נשאר במקום (אולי ירצה לחזור אליו); רכב שלא נגעו בו — מוסר
+      if (!m.touched.has(vid)) V.despawn(vid);
+      delete m.vehicles[role];
+    }
+  }
+
+  // ---------- זמן, מזג אוויר, מצלמה ----------
+  function isPhase(name) {
+    const h = ctx.clock.tod;
+    if (name === 'night') return h >= 20.5 || h < 5;
+    if (name === 'dawn') return h >= 5 && h < 7;
+    if (name === 'morning') return h >= 6.5 && h < 11;
+    if (name === 'noon') return h >= 11 && h < 15;
+    if (name === 'evening') return h >= 17 && h < 20.5;
+    return true;
+  }
+  function setTimeOfDay(name) {
+    if (!TOD[name] || isPhase(name)) return;
+    api('ui').fade(true, 350);
+    api('core').setTime(TOD[name]);
+    api('ui').fade(false, 600);
+  }
+  function weather(kind) {
+    const k = kind === 'storm_ending' ? 'rain' : kind;
+    api('render').setWeather(k, 12);
+  }
+  function cinematic(name) {
+    const target = name === 'lighthouse_on' ? api('world').poi('lighthouse') : name === 'festival_opening' ? api('world').poi('city_square') : null;
+    const p = target || readPos();
+    const h = api('world').heightAt(p.x, p.z) || 0;
+    api('player').cameraCut({ x: p.x + 45, y: h + 28, z: p.z + 45, lx: p.x, ly: h + 12, lz: p.z, duration: 6, then: 'back' });
+  }
+
+  // ---------- דיבור ופעולות ----------
+  function say(m, g, onDone) {
+    const group = asGroup(g);
+    if (!group) { if (onDone) onDone(); return; }
+    comms.play(group, { owner: m ? m.id : '', onDone });
+  }
+  function runActions(list, owner) {
+    for (const a of list || []) {
+      if (!a || !a.do) continue;
+      switch (a.do) {
+        case 'msg': case 'call': case 'radio': comms.play({ kind: a.do, lines: a.lines || [] }, { owner: owner + ':done' }); break;
+        case 'say': comms.play({ kind: a.kind || 'scene', lines: a.lines || [] }, { owner: owner + ':done' }); break;
+        case 'money':
+          if (a.amount > 0) api('economy').add(a.amount, 'mission:' + owner);
+          else if (a.amount < 0) api('economy').spend(-a.amount, 'mission:' + owner);
+          break;
+        case 'unlock': api('economy').unlock(a.what); break;
+        case 'set_flag': setFlag(a.flag, a.value === undefined ? true : a.value); break;
+        case 'time': api('core').setTime(a.hour); break;
+        case 'weather': weather(a.kind); break;
+        case 'wanted': api('police').setWanted(a.level || 0, 'mission:' + owner); break;
+        case 'ticker': api('audio').ticker(a.text || ''); break;
+        case 'toast': comms.notify(a.text || ''); break;
+        default: ctx.warn('פעולה לא מוכרת:', a.do);
+      }
+    }
+  }
+  function setFlag(name, value) {
+    flags[name] = value;
+    ctx.emit('story:flag', { name, value });
+    if (name === 'storm') weather(value ? 'storm' : 'clear');
+  }
+
+  // ---------- עזרים לשלבים ----------
+  const E = {
+    api, env, place, pos: () => pos || readPos(), vehicle, ensureRole, inRole, spawnNpc, shoulder,
+    roleVehicle: (m, role) => vehicle(m.vehicles[role]),
+    say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
+    notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
+    emit: (type, e) => ctx.emit(type, e),
+    busy: (m) => comms.busy(m.id),
+    charName: (id) => comms.charName(id),
+    setTimeOfDay, isPhase, weather, cinematic,
+    isTrafficAi: (vid) => trafficAi.has(vid),
+    canJump: () => ctx.status('vehicles') === 'ok',
+    play: (id) => api('audio').play(id, { volume: 0.7 }),
+    courseFor(s) {
+      if (!courses.has(s.id)) courses.set(s.id, buildCourse(s.route, env(), { laps: s.laps || 1, boat: !!s.boat }));
+      return courses.get(s.id);
+    },
+    routePath: (places) => { const b = buildPath(places, env()); return b ? b.path : null; },
+    fleePath(from, alleys) {
+      const net = env().net;
+      for (let k = 0; k < 8; k++) {
+        const a = rng().next() * Math.PI * 2;
+        const to = { x: Math.max(200, Math.min(3800, from.x + Math.cos(a) * 1100)), z: Math.max(200, Math.min(3800, from.z + Math.sin(a) * 1100)) };
+        const cost = alleys ? (e, L) => L * (e.cls === 'lane' ? 0.6 : e.cls === 'street' ? 0.85 : 1.4) : undefined;
+        const p = net.count ? net.route(from, to, { cost }) : null;
+        if (p && p.length > 3) return p;
+      }
+      return [[from.x, from.z], [from.x + 600, from.z]];
+    },
+    rampFor(m, s) {
+      const st = ((acts.stunts && acts.stunts.stunts) || []).find((x) => x.mission === m.id);
+      if (st) return { x: st.ramp.x, z: st.ramp.z, heading: st.ramp.heading };
+      return place(s.at, 'road');
+    },
+    stepChanged: (m) => { m.dirty = true; },
+    isDone: (id) => done.has(id),
+    rng: () => rng(),
+    isWater: (x, z) => env().isWater(x, z),
+    nf: (n) => nfmt.format(n),
+  };
+  const rng = () => rngS || (rngS = ctx.rng('jobs'));
+  const side = createSide(E, story.side, acts);
+
+  // ---------- זמינות ----------
+  function defOf(id) {
+    if (defs.has(id)) return defs.get(id);
+    if (id.startsWith('race:')) return side.raceDef(id.slice(5));
+    if (id.startsWith('photo:')) return side.photoDef(id.slice(6));
+    return null;
+  }
+  function nextStory() {
+    for (const id of order) {
+      if (done.has(id)) continue;
+      const d = defs.get(id);
+      return (d.start.after || []).every((a) => done.has(a)) ? id : null;
+    }
+    return null;
+  }
+  function refreshAvailability() {
+    const prevIds = new Set([...storyAvail, ...offers].map((x) => x.id));
+    storyAvail = [];
+    const sid = nextStory();
+    if (sid && (!M || M.id !== sid)) {
+      const d = defs.get(sid);
+      if (readyAt[sid] == null) readyAt[sid] = t;
+      const money = api('economy').money() || 0;
+      const waited = t - readyAt[sid] >= (d.start.delay || 0) || resume[sid] != null;
+      if (d.start.requireMoney && money < d.start.requireMoney) {
+        if (!announced.has(sid + ':money')) { announced.add(sid + ':money'); comms.notify(`המשימה הבאה ("${d.title}") — צריך ₪${nfmt.format(d.start.requireMoney)}`, { ms: 4500 }); }
+      } else if (waited) {
+        storyAvail.push({ id: sid, at: d.start.at ? place(d.start.at, 'road') : null, def: d, kind: 'story' });
+      }
+    }
+    // משימות נוספות שנרשמו (register) — זמינות כשהתנאים מתקיימים
+    for (const d of defs.values()) {
+      if (d.kind === 'story' || done.has(d.id) || (M && M.id === d.id)) continue;
+      if (!(d.start.after || []).every((a) => done.has(a))) continue;
+      if (storyAvail.length + offers.length >= 1 + SIDE_LIMIT) break;
+      storyAvail.push({ id: d.id, at: d.start.at ? place(d.start.at, 'road') : null, def: d, kind: d.kind });
+    }
+    offers = [];
+    if (M) storyAvail = [];
+    if (!M) {
+      for (const o of side.offers(SIDE_LIMIT)) {
+        if (M && M.id === o.id) continue;
+        const def = o.def();
+        if (!def) continue;
+        offers.push({ id: o.id, kind: o.kind, def, at: place(def.start.at, 'road') });
+      }
+    }
+    // הודעה אחת לכל משימה חדשה — לא יותר
+    for (const a of [...storyAvail, ...offers]) {
+      if (prevIds.has(a.id)) continue;
+      ctx.emit('mission:available', { id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null });
+      if (a.kind === 'story' && !announced.has(a.id)) {
+        announced.add(a.id);
+        const where = a.def.start.at ? placeName(a.def.start.at) : '';
+        api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ב${where}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+      } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
+        announced.add('offer:' + a.kind);
+        comms.notify(a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
+      }
+    }
+    syncStartMarkers();
+  }
+
+  function syncStartMarkers() {
+    const want = new Map();
+    for (const a of [...storyAvail, ...offers]) {
+      if (!a.at) continue;
+      const color = a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e';
+      want.set('m:' + a.id, { x: a.at.x, z: a.at.z, kind: a.kind === 'story' ? 'mission' : a.kind, label: a.def.title, color });
+    }
+    for (const id of markerIds) if (!want.has(id)) api('ui').removeMarker(id);
+    for (const [id, mk] of want) api('ui').setMarker(id, mk);
+    markerIds = new Set(want.keys());
+  }
+  const chapterColor = (n) => { const c = story.chapters.find((x) => x.num === n); return c ? c.color : '#2f7fe0'; };
+
+  // ---------- התחלה ----------
+  function start(id, opts = {}) {
+    let def = opts.def || defOf(id);
+    if (!def) {
+      const o = offers.find((x) => x.id === id);
+      def = o ? o.def : null;
+    }
+    if (!def) return false;
+    if (M) {
+      if (!opts.force) return false;
+      abort(true);
+    }
+    if (!opts.force) {
+      const ok = storyAvail.some((a) => a.id === id) || offers.some((a) => a.id === id) || (retry && retry.id === id);
+      if (!ok) return false;
+    }
+    stats.max = 0;
+    const from = opts.from ?? resume[def.id] ?? 0;
+    delete resume[def.id];
+    retry = null;
+    M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false };
+    if (def.start.time) setTimeOfDay(def.start.time);
+    if (def.start.weather) weather(def.start.weather);
+    if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
+      chapter = def.chapter;
+      const ch = story.chapters.find((c) => c.num === chapter);
+      ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
+    }
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0 });
+    if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
+    api('ui').removeMarker('m:' + def.id);
+    // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
+    const first = def.steps[from];
+    if (def.intro && from === 0) {
+      if (first && first.type === 'talk') {
+        M.introWait = true;
+        const m = M;
+        say(M, def.intro, () => { if (M === m) { m.introWait = false; enterStep(from); } });
+        refreshAvailability();
+        return true;
+      }
+      say(M, def.intro);
+    }
+    enterStep(from);
+    if (opts.pose) teleportTo(opts.pose);
+    refreshAvailability();
+    return true;
+  }
+
+  function teleportTo(pose) {
+    api('ui').fade(true, 250);
+    api('player').teleport(pose.x, pose.z, pose.heading || 0);
+    api('ui').fade(false, 500);
+  }
+
+  function enterStep(i) {
+    const s = M.def.steps[i];
+    M.index = i;
+    M.step = s;
+    M.exited = false;
+    M.st = {};
+    M.stepT = 0;
+    const p = readPos();
+    M.ckpt = { index: i, pose: { x: p.x, z: p.z, heading: p.heading } };
+    const H = HANDLERS[s.type] || HANDLERS.drive_to;
+    for (const [type, fn] of dynListeners.splice(0)) ctx.off(type, fn);
+    if (H.events) for (const type of H.events(s)) {
+      if (!type || BASE_EVENTS.includes(type)) continue;
+      const fn = (e) => { if (M && M.step === s && H.event) H.event(M, s, M.st, E, type, e); };
+      ctx.on(type, fn);
+      dynListeners.push([type, fn]);
+    }
+    H.enter(M, s, M.st, E);
+    if (s.say && s.type !== 'wait_time') say(M, s.say);
+    const req = requirement(s);
+    if (req && req.role) {
+      // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
+      ensureRole(M, req.role, lastTarget(i) || null);
+    }
+    M.dirty = true;
+    emitStep();
+  }
+
+  function lastTarget(i) {
+    for (let k = i - 1; k >= 0; k--) {
+      const s = M.def.steps[k];
+      const spec = s.dropoff || s.poi || s.at;
+      if (spec) return place(spec, s.type === 'boat_to' ? 'water' : 'road');
+    }
+    return M.def.start.at ? place(M.def.start.at) : null;
+  }
+
+  function currentTarget() {
+    if (!M || !M.step || M.introWait) return null;
+    const s = M.step;
+    const g = gate();
+    if (g) return g.target;
+    const H = HANDLERS[s.type] || HANDLERS.drive_to;
+    const tg = H.target ? H.target(M, s, M.st, E) : null;
+    if (!tg) return null;
+    const out = { x: Math.round(tg.x * 10) / 10, z: Math.round(tg.z * 10) / 10, radius: tg.radius || 15 };
+    if (tg.poi) out.poi = tg.poi;
+    if (tg.label) out.label = tg.label;
+    if (Number.isFinite(tg.heading) && (s.type === 'stunt' || tg.checkpoint)) out.heading = tg.heading;
+    if (s.type === 'follow') { out.min = tg.min; out.max = tg.max; }
+    return out;
+  }
+  function currentObjective() {
+    if (!M || !M.step) return '';
+    if (M.introWait) return M.def.title;
+    const g = gate();
+    if (g) return g.objective;
+    const s = M.step;
+    const H = HANDLERS[s.type] || HANDLERS.drive_to;
+    let o = H.objective ? H.objective(M, s, M.st, E) : s.objective;
+    if (s.timeLimit && s.type !== 'deliver') o += ' · ' + fmtTime(s.timeLimit - M.stepT);
+    return o || M.def.title;
+  }
+
+  // דרישת השלב לא מתקיימת → מטרה זמנית ("היכנס לגרר", "צא מהרכב")
+  function gate() {
+    const s = M.step;
+    const req = requirement(s);
+    if (!req) return null;
+    const p = pos || readPos();
+    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (F) והמשך ברגל', target: null };
+    if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {
+      if (inRole(M, req.role)) return null;
+      const v = vehicle(M.vehicles[req.role]);
+      const name = (ROLES[req.role] || {}).name || 'הרכב';
+      return { need: 'role', vid: v ? v.id : null, objective: `היכנס ל${name.replace(/^ה/, '')} (F)`, target: v ? { x: v.x, z: v.z, radius: 4, label: name } : null };
+    }
+    if (req.boat && !p.vid) return { need: 'vehicle', objective: 'עלה לסירה (F)', target: null };
+    if (req.vehicle && !p.vid) return { need: 'vehicle', objective: 'היכנס לרכב (F)', target: null };
+    return null;
+  }
+
+  function emitStep() {
+    if (!M || !M.step) return;
+    const objective = currentObjective();
+    const target = currentTarget();
+    M.obj = objective;
+    ctx.emit('mission:step', { id: M.id, index: M.index, stepId: M.step.id, objective, target });
+    api('ui').showObjective(objective);
+    syncTargetMarker(target, true);
+  }
+
+  function syncTargetMarker(target, force) {
+    const key = target ? `${Math.round(target.x / 6)},${Math.round(target.z / 6)}` : '';
+    if (!force && key === M.tkey) return;
+    M.tkey = key;
+    if (target) {
+      api('ui').setMarker('mission:target', { x: target.x, z: target.z, kind: 'target', label: target.label || M.def.title, color: '#f2c14e' });
+      const far = !gps || Math.hypot(gps.x - target.x, gps.z - target.z) > 25;
+      if (far) { gps = { x: target.x, z: target.z }; api('ui').setGps(gps); ctx.emit('ui:gps', { target: gps }); }
+    } else {
+      api('ui').removeMarker('mission:target');
+      if (gps) { gps = null; api('ui').setGps(null); }
+    }
+    // נקודות נוספות (פריטים לאיסוף, נקודת הביקורת הבאה)
+    const H = HANDLERS[M.step.type] || {};
+    const extra = (H.extra ? H.extra(M, M.step, M.st, E) : []) || [];
+    const nx = H.next ? H.next(M, M.step, M.st, E) : null;
+    if (nx) extra.push({ ...nx, label: 'הבאה' });
+    for (let k = 0; k < 6; k++) {
+      const id = 'mission:extra:' + k;
+      if (extra[k]) api('ui').setMarker(id, { x: extra[k].x, z: extra[k].z, kind: 'item', label: extra[k].label || '', color: '#f2c14e' });
+      else api('ui').removeMarker(id);
+    }
+  }
+
+  function clearMissionUi() {
+    api('ui').hideObjective();
+    api('ui').removeMarker('mission:target');
+    for (let k = 0; k < 6; k++) api('ui').removeMarker('mission:extra:' + k);
+    if (gps) { gps = null; api('ui').setGps(null); }
+  }
+
+  function exitStep(ok) {
+    const s = M.step;
+    if (!s || M.exited) return;
+    M.exited = true;
+    const H = HANDLERS[s.type] || {};
+    if (H.exit) H.exit(M, s, M.st, E);
+    for (const [type, fn] of dynListeners.splice(0)) ctx.off(type, fn);
+    if (ok && s.onDone) runActions(s.onDone, M.id);
+  }
+
+  function completeStep() {
+    if (!M) return;
+    const s = M.step;
+    M.lastResult = M.st.result || (s.type === 'deliver' ? { timeLeft: M.st.timeLeft, time: s.time, dmg: M.st.dmg || 0 } : M.lastResult);
+    exitStep(true);
+    if (M.index + 1 < M.def.steps.length) enterStep(M.index + 1);
+    else finish(true);
+  }
+
+  function quoteFor(def, lr) {
+    if (def.kind === 'race') return api('economy').jobQuote('races', { prize: (def.reward && def.reward.money) || 0, place: lr.place || 1, id: def.id });
+    if (def.kind !== 'job' || !def.quote) return null;
+    const qd = def.quote;
+    const drop = qd.dropoff ? place(qd.dropoff) : null;
+    const dist = qd.distance || 0;
+    const dmg = (lr.dmg || 0) / 100;
+    return api('economy').jobQuote(def.job, {
+      distance: dist, dist, timeLimit: qd.timeLimit || 0, time: qd.timeLimit || 0,
+      timeLeft: lr.timeLeft, damage: dmg, smooth: Math.max(0, Math.min(1, 1 - dmg * 1.5)),
+      district: drop ? (api('world').district(drop.x, drop.z) || {}).id || null : null, x: drop ? drop.x : null, z: drop ? drop.z : null,
+    });
+  }
+
+  function finish(ok, reason) {
+    if (!M) return;
+    const m = M;
+    const def = m.def;
+    if (ok) {
+      exitStep(false);
+      M = null;
+      const reward = { ...(def.reward || {}) };
+      let pay = reward.money || 0;
+      if (def.payBonus && m.lastResult && m.lastResult.time) pay = Math.round((pay * (1 + def.payBonus * Math.max(0, m.lastResult.timeLeft / m.lastResult.time))) / 10) * 10;
+      // שכר העבודות והמירוצים — לפי economy (jobQuote); הנוסחה של side.json רק כשאין לה תשובה (גיבוי)
+      const q = quoteFor(def, m.lastResult || {});
+      if (q && Number.isFinite(q.pay) && q.pay > 0) pay = q.pay;
+      reward.money = pay;
+      if (pay > 0) api('economy').add(pay, (def.kind === 'story' ? 'mission:' : 'job:') + def.id);
+      for (const u of reward.unlock || []) api('economy').unlock(u);
+      if (def.kind === 'story' || def.kind === 'custom') done.add(def.id);
+      delete resume[def.id];
+      delete readyAt[def.id];
+      runActions(def.done, def.id);
+      cleanupVehicles(m);
+      clearMissionUi();
+      side.completed(def, m.lastResult);
+      ctx.emit('mission:completed', { id: def.id, reward });
+      if (def.kind !== 'story' && def.kind !== 'custom') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
+      comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
+      if (def.kind === 'story') {
+        if (order[order.length - 1] === def.id) { flags.story_complete = true; ctx.emit('story:flag', { name: 'story_complete', value: true }); }
+        if (!ctx.test) api('core').save('auto');
+      }
+    } else {
+      const s = m.step;
+      exitStep(false);
+      M = null;
+      comms.cancel(def.id);
+      if (reason !== 'abort') {
+        if (s && s.failSay) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
+        if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
+      }
+      cleanupVehicles(m);
+      clearMissionUi();
+      side.failed(def);
+      if (m.ckpt) {
+        resume[def.id] = m.ckpt.index;
+        if (reason !== 'abort') {
+          retry = { id: def.id, index: m.ckpt.index, pose: m.ckpt.pose, def: defs.has(def.id) ? null : def };
+          comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
+          api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
+        }
+      }
+      ctx.emit('mission:failed', { id: def.id, reason: REASONS[reason] || reason || '', code: reason || '' });
+    }
+    refreshAvailability();
+  }
+  const REASONS = { time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+
+  function abort(silent) {
+    if (!M) return;
+    finish(false, 'abort');
+    if (!silent) comms.notify('המשימה הופסקה — אפשר לחזור אליה מהסמן במפה');
+  }
+
+  function doRetry() {
+    if (!retry || M) return false;
+    const r = retry;
+    return start(r.id, { force: true, from: r.index, def: r.def || undefined, pose: r.pose });
+  }
+
+  // ---------- G / E ----------
+  function pressG() {
+    if (M) {
+      const H = HANDLERS[M.step && M.step.type] || {};
+      if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
+      comms.notify('משימה פעילה: ' + M.def.title);
+      return false;
+    }
+    if (retry) return doRetry();
+    const p = readPos();
+    let best = null, bd = START_RADIUS * START_RADIUS;
+    for (const a of [...storyAvail, ...offers]) {
+      if (!a.at) continue;
+      const d = (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2;
+      if (d <= bd) { bd = d; best = a; }
+    }
+    if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
+    const call = storyAvail.find((a) => !a.at);
+    if (call) return start(call.id);
+    comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
+    return false;
+  }
+
+  function pressE() {
+    if (!M || !M.step || M.introWait) return comms.skip();
+    const s = M.step;
+    const H = HANDLERS[s.type] || {};
+    if (s.interact && H.interact && H.interact(M, s, M.st, E)) return true;
+    if (s.interact && H.manual && H.manual(M, s, M.st, E, s.trigger)) return true;
+    if (s.type === 'talk' || comms.busy(M.id)) return comms.skip();
+    return false;
+  }
+
+  // קירבה לנקודת התחלה → הזמנה אחת ("G — …"), לא יותר
+  function checkPrompt(p) {
+    if (M) return;
+    let near = null;
+    for (const a of [...storyAvail, ...offers]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= START_RADIUS * START_RADIUS) { near = a; break; }
+    if (near && promptNear !== near.id) {
+      promptNear = near.id;
+      comms.notify(`G — ${near.kind === 'story' ? 'להתחלת' : 'התחל'}: ${near.def.title}`, { ms: 3500, now: true });
+    } else if (!near && promptNear) {
+      const a = [...storyAvail, ...offers].find((x) => x.id === promptNear);
+      if (!a || !a.at || (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 > 70 * 70) promptNear = null;
+    }
+  }
+
+  // ---------- צעד ----------
+  function update(dt, gPressed) {
+    const t0 = performance.now();
+    t += dt;
+    const p = readPos();
+    comms.tick(dt);
+    if (gPressed) pressG();
+    if (ctx.input.pressed('action')) pressE();
+    if (M) {
+      M.t += dt;
+      M.stepT += dt;
+      if (p.vid) M.touched.add(p.vid);
+      tickMission(dt);
+    }
+    side.tick(dt, p);
+    if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); }
+    if (M && (++uiTick >= 15 || M.dirty)) {
+      uiTick = 0;
+      M.dirty = false;
+      const o = currentObjective();
+      if (o !== M.obj) { M.obj = o; api('ui').showObjective(o); }
+      syncTargetMarker(currentTarget(), false);
+    }
+    const ms = performance.now() - t0;
+    stats.ms = stats.ms * 0.98 + ms * 0.02;
+    if (ms > stats.max) stats.max = ms;
+  }
+
+  function tickMission(dt) {
+    if (M.introWait) return;
+    const s = M.step;
+    const H = HANDLERS[s.type] || HANDLERS.drive_to;
+    const req = requirement(s);
+    // רכב חובה שנעלם (או רחוק מאוד) — נוצר מחדש ליד השחקן
+    if (req && req.role && (M.respawnT = (M.respawnT || 0) + dt) > 1) {
+      M.respawnT = 0;
+      const vid = M.vehicles[req.role];
+      const v = vehicle(vid);
+      const p = pos;
+      if (!inRole(M, req.role) && (!v || Math.hypot(v.x - p.x, v.z - p.z) > RESPAWN_FAR)) {
+        if (v && !M.touched.has(vid)) api('vehicles').despawn(vid);
+        delete M.vehicles[req.role];
+        ensureRole(M, req.role, null);
+        comms.notify(((ROLES[req.role] || {}).name || 'הרכב') + ' מחכה לך כאן', { ms: 2500 });
+        M.dirty = true;
+      }
+    }
+    if (gate()) return;
+    if (s.timeLimit && s.type !== 'deliver') {
+      if (!M.st._half && M.stepT >= s.timeLimit / 2) { M.st._half = true; if (s.onHalfTime) say(M, s.onHalfTime); }
+      if (M.stepT > s.timeLimit) return finish(false, 'time');
+    }
+    M.st._act = (M.st._act || 0) + dt; // זמן פעיל בשלב (בלי ההמתנה לרכב)
+    const r = H.tick(M, s, M.st, E, dt);
+    if (r === 'done') completeStep();
+    else if (r && r.fail) finish(false, r.fail);
+  }
+
+  const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
+  function onEvent(type, e) {
+    if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    const p = pos || readPos();
+    if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
+    if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
+    if (M && M.step && !M.introWait) {
+      const H = HANDLERS[M.step.type] || {};
+      if (H.event) H.event(M, M.step, M.st, E, type, e);
+    }
+  }
+
+  // ---------- api ----------
+  function listAll() {
+    const out = [];
+    const avail = new Set([...storyAvail, ...offers].map((a) => a.id));
+    for (const d of defs.values()) {
+      const status = done.has(d.id) ? 'done' : M && M.id === d.id ? 'active' : avail.has(d.id) ? 'available' : 'locked';
+      out.push({ id: d.id, title: d.title, chapter: d.chapter || 0, status, giver: d.giver || null, startPoi: typeof d.start.at === 'string' ? d.start.at : null, kind: d.kind });
+    }
+    for (const o of offers) if (!defs.has(o.id)) out.push({ id: o.id, title: o.def.title, chapter: 0, status: M && M.id === o.id ? 'active' : 'available', giver: o.def.giver || null, startPoi: typeof o.def.start.at === 'string' ? o.def.start.at : null, kind: o.kind });
+    return out;
+  }
+
+  const publicApi = {
+    list: listAll,
+    available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
+    active() {
+      if (!M) return null;
+      if (!M.step) {
+        // הפתיח עוד מתנגן (השלב הראשון — שיחה — מחכה לו)
+        const s0 = M.def.steps[Math.max(0, M.index)] || M.def.steps[0];
+        return { id: M.id, index: Math.max(0, M.index), stepId: s0.id, objective: M.def.title, target: null, t: Math.round(M.t * 100) / 100, type: s0.type, intro: true };
+      }
+      const H = HANDLERS[M.step.type] || {};
+      const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
+      const out = { id: M.id, index: M.index, stepId: M.step.id, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
+      if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
+      const g = M.introWait ? null : gate();
+      if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
+      if (M.introWait) out.intro = true;
+      if (M.st && M.st.phase) out.phase = M.st.phase;
+      return out;
+    },
+    start: (id, opts = {}) => start(id, opts),
+    advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
+    complete() { if (!M) return; exitStep(true); finish(true); },
+    fail: (reason) => finish(false, reason || 'fail'),
+    abort: () => abort(false),
+    trigger(name, payload) {
+      if (name === 'start' || name === 'G') return pressG();
+      if (name === 'retry') return doRetry();
+      if (name === 'interact' || name === 'photo' || name === 'E') return pressE();
+      if (!M || !M.step) return false;
+      const H = HANDLERS[M.step.type] || {};
+      if (name === 'skip') {
+        if (H.skip && H.skip(M, M.step, M.st, E)) return true;
+        if (M.step.type === 'talk') { comms.cancel(M.id); M.st.finished = true; M.st.waitInteract = false; return true; }
+        return false;
+      }
+      if (name === 'force' && ctx.test) { completeStep(); return true; }
+      if (H.manual && H.manual(M, M.step, M.st, E, name, payload)) return true;
+      return false;
+    },
+    register(def) {
+      if (!def || !def.id || !Array.isArray(def.steps) || !def.steps.length) return false;
+      const d = normalizeDef(def);
+      defs.set(d.id, d);
+      return true;
+    },
+    isDone: (id) => done.has(id),
+    progress: () => ({ chapter, done: [...done], flags: { ...flags } }),
+    flag: (name) => flags[name],
+    setFlag,
+    jobs: () => side.jobs(),
+    startJob(id) {
+      const def = side.defForJob(id);
+      if (!def || M) return false;
+      return start(def.id, { def, force: true });
+    },
+  };
+
+  // ---------- שמירה ----------
+  function save() {
+    return {
+      v: 1, done: [...done], flags: { ...flags }, chapter,
+      readyIn: Object.fromEntries(Object.entries(readyAt).map(([k, v]) => [k, Math.round((t - v) * 10) / 10])),
+      resume: { ...resume, ...(M && M.ckpt ? { [M.id]: M.ckpt.index } : {}) },
+      announced: [...announced],
+      side: side.save(),
+    };
+  }
+  function load(s) {
+    if (!s) return;
+    if (M) { comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    done.clear();
+    for (const id of s.done || []) done.add(id);
+    for (const k of Object.keys(flags)) delete flags[k];
+    Object.assign(flags, s.flags || {});
+    chapter = s.chapter || 0;
+    for (const k of Object.keys(readyAt)) delete readyAt[k];
+    for (const [k, v] of Object.entries(s.readyIn || {})) readyAt[k] = t - v;
+    for (const k of Object.keys(resume)) delete resume[k];
+    Object.assign(resume, s.resume || {});
+    announced.clear();
+    for (const a of s.announced || []) announced.add(a);
+    side.load(s.side);
+    retry = null;
+    refreshAvailability();
+  }
+
+  function snapshot() {
+    return {
+      active: M ? { id: M.id, index: M.index, stepId: M.step ? M.step.id : null, type: M.step ? M.step.type : null, phase: M.st && M.st.phase ? M.st.phase : null, intro: M.introWait } : null,
+      done: done.size, chapter,
+      available: [...storyAvail, ...offers].map((a) => a.id),
+      retry: retry ? retry.id : null,
+      comms: comms.pending(),
+      side: side.snapshot(),
+      ms: Math.round(stats.ms * 1000) / 1000,
+      maxMs: Math.round(stats.max * 100) / 100,
+    };
+  }
+
+  // מה לצייר בתלת־ממד (markers3d.js)
+  function visuals() {
+    const p = pos || readPos();
+    const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), ramps: side.visibleRamps(p, 260) };
+    if (!M) {
+      for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
+        out.starts.push({ x: a.at.x, z: a.at.z, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e' });
+      }
+    } else if (M.step && !M.introWait) {
+      const tg = currentTarget();
+      if (tg && !gate()) out.target = { ...tg, checkpoint: M.step.type === 'race' };
+      else if (tg) out.target = { ...tg, vehicle: true };
+      const H = HANDLERS[M.step.type] || {};
+      const nx = H.next ? H.next(M, M.step, M.st, E) : null;
+      if (nx) out.next = nx;
+      if (H.extra) out.items = H.extra(M, M.step, M.st, E) || [];
+    }
+    return out;
+  }
+
+  return {
+    api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
+    choice(e) { if (e && e.id === 'missions:retry') { if (e.choice === 0 || e.choice === 'נסה שוב') doRetry(); else retry = null; } },
+    // לבדיקות
+    _debug: { defs, side, env, place, defOf, comms },
+  };
+}

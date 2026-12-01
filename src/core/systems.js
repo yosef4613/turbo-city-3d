@@ -31,6 +31,9 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   const failRun = new Set((params.get('failrun') || '').split(',').filter(Boolean));
   const proxies = new Map();
   let updates = 0;
+  // מדידת זמן לכל מערכת (רק במצב אבחון ?diag — אחרת בלי עלות): id → { u: מ"ש update, f: מ"ש frame } מצטבר
+  let timing = null;
+  const now = () => performance.now();
 
   for (const d of order) {
     entries.set(d.id, { id: d.id, def: d, impl: null, status: 'pending', errors: [], listeners: [], switching: false, ctx: null });
@@ -134,12 +137,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const e of entries.values()) {
       if (!e.impl || e.switching || !e.impl.update) continue;
       if (paused && !e.impl.alwaysUpdate) continue;
+      const t0 = timing ? now() : 0;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
         e.impl.update(dt);
       } catch (err) {
         toFallback(e, 'update', err);
       }
+      if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).u += now() - t0;
     }
   }
 
@@ -148,16 +153,33 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const e of entries.values()) {
       if (!e.impl || e.switching || !e.impl.frame) continue;
       if (e.impl.late) { late.push(e); continue; }
-      try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+      runFrame(e, alpha, real);
     }
-    for (const e of late) {
-      try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    for (const e of late) runFrame(e, alpha, real);
+  }
+  function runFrame(e, alpha, real) {
+    const t0 = timing ? now() : 0;
+    try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).f += now() - t0;
+  }
+
+  // הכנה לפני שמסך הטעינה נעלם (למשל קומפילציית שיידרים מראש — render). לא חובה; כשל כאן לא מעביר לגיבוי.
+  async function prewarmAll() {
+    const out = {};
+    for (const e of entries.values()) {
+      if (!e.impl || typeof e.impl.prewarm !== 'function') continue;
+      try { out[e.id] = await e.impl.prewarm(); } catch (err) { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); }
     }
+    return out;
   }
 
   return {
     order: order.map((d) => d.id),
     initAll,
+    prewarmAll,
+    // מדידת זמנים (אבחון): setTiming(true) מפעיל; takeTiming() מחזיר את המצטבר ומאפס
+    setTiming(on) { timing = on ? {} : null; },
+    takeTiming() { const t = timing; if (timing) timing = {}; return t || {}; },
     update,
     frame,
     api,

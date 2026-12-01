@@ -173,6 +173,8 @@ const GLOW_VS = `
 attribute vec2 aCorner; attribute float aGrp; attribute float aSize; attribute vec3 aCol; attribute float aFlat; attribute vec3 aDir;
 uniform float uL[8]; uniform float uBeam;
 varying vec2 vUv; varying vec3 vCol; varying float vI; varying float vFlat;
+#include <common>
+#include <logdepthbuf_pars_vertex>
 void main() {
   int gi = int(aGrp + 0.5);
   float I = uL[gi];
@@ -183,6 +185,7 @@ void main() {
     vec3 p = position + aDir * aCorner.y + side * aCorner.x * aSize * (0.25 + 1.1 * aCorner.y);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     if (vI < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    #include <logdepthbuf_vertex>
     return;
   }
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -192,22 +195,25 @@ void main() {
   vI = I * facing;
   float dist = length(mv.xyz);
   mv.xyz += toCam * 0.25;
-  float s = aSize * (0.55 + 0.45 * min(I, 1.5)) * (1.0 + dist * 0.012);
+  float s = aSize * 0.72 * (0.55 + 0.45 * min(I, 1.5)) * (1.0 + dist * 0.012);
   mv.xy += aCorner * s;
   gl_Position = projectionMatrix * mv;
   if (vI < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <logdepthbuf_vertex>
 }`;
 const GLOW_FS = `
 varying vec2 vUv; varying vec3 vCol; varying float vI; varying float vFlat;
 uniform float uNight;
+#include <logdepthbuf_pars_fragment>
 void main() {
+  #include <logdepthbuf_fragment>
   float f;
   if (vFlat > 0.5 && vFlat < 1.5) {
     float along = vUv.y; float across = abs(vUv.x);
     f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.2;
   } else {
     float r2 = dot(vUv, vUv);
-    f = (exp(-r2 * 9.0) * 1.1 + exp(-r2 * 3.0) * 0.22) * clamp(1.0 - r2, 0.0, 1.0);
+    f = (exp(-r2 * 10.0) * 0.6 + exp(-r2 * 3.0) * 0.1) * clamp(1.0 - r2, 0.0, 1.0);
     f *= (0.35 + 0.65 * uNight);
   }
   gl_FragColor = vec4(vCol * vI * f, 1.0);
@@ -221,3 +227,44 @@ export function glowMaterial(lightU) {
 }
 
 export { LG };
+
+// ---- להבת ניטרו: אדיטיבי, צבעים מעל 1 כדי שה-bloom יתפוס; חומר אחד משותף לכל הרכבים (uT — הזמן) ----
+const FLAME_VS = `
+attribute float aT; attribute float aL;
+uniform float uT;
+varying float vT; varying float vL; varying float vF;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  vT = aT; vL = aL;
+  vec3 p = position;
+  float w = sin(uT * 47.0 + aT * 9.0 + aL * 2.0) * 0.012 + sin(uT * 31.0 - aT * 13.0) * 0.008;
+  p.x += w * aT; p.y += w * aT * 0.7;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vF = 1.0;
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}`;
+const FLAME_FS = `
+uniform float uT;
+varying float vT; varying float vL; varying float vF;
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  float fl = 0.82 + 0.18 * sin(uT * 61.0 + vT * 17.0);
+  float a = pow(1.0 - vT, 1.4) * smoothstep(0.0, 0.08, vT + 0.04) * fl;
+  // ליבה כחולה־לבנה בפתח, חיצוני כתום שנעשה סגלגל בקצה
+  vec3 outer = mix(vec3(2.2, 0.85, 0.22), vec3(0.9, 0.25, 0.5), smoothstep(0.3, 1.0, vT));
+  vec3 core = mix(vec3(1.3, 1.8, 3.2), vec3(1.8, 1.0, 0.5), vT);
+  vec3 c = vL > 0.5 ? core : outer;
+  gl_FragColor = vec4(c * a * (vL > 0.5 ? 0.55 : 0.32), 1.0);
+}`;
+let flameMat = null;
+export function flameMaterial() {
+  if (flameMat) return flameMat;
+  flameMat = new THREE.ShaderMaterial({
+    vertexShader: FLAME_VS, fragmentShader: FLAME_FS, uniforms: { uT: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  });
+  return flameMat;
+}

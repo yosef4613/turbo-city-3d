@@ -21,7 +21,7 @@ const W = Number(arg('--w', 1600)), H = Number(arg('--h', 900));
 const { shots } = JSON.parse(fs.readFileSync(path.join(HERE, 'shots.json'), 'utf-8'));
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
 let errors = 0;
 for (const shot of shots.filter((s) => !only.length || only.includes(s.id))) {
   for (const when of times) {

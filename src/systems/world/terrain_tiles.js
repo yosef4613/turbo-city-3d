@@ -65,7 +65,11 @@ export function createTerrainTiles({ material, masks, test, log }) {
   // ---------- האריחים ----------
   for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-    mesh.castShadow = true; mesh.receiveShadow = true;
+    // צל השטח (סבב 3): האריחים המפורטים לא מטילים צל — במקומם הרשת הגסה של כל השטח (far, ‏~77 אלף משולשים)
+    // מטילה צל רק בשכבת הצל הרחוקה (צללי גבעות ארוכים). קודם האריחים (500 מ', פירוט מלא) היו כ-2/3 מכל
+    // משולשי מעברי הצל, בכל שכבה — ובעיר השטוחה השטח כמעט לא מטיל צל על עצמו קרוב למצלמה
+    mesh.castShadow = false; mesh.receiveShadow = true;
+    mesh.userData.tcShadowSet = true;
     mesh.name = `terrain_${tx}_${tz}`;
     mesh.visible = false;
     group.add(mesh);
@@ -139,7 +143,9 @@ export function createTerrainTiles({ material, masks, test, log }) {
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     far = new THREE.Mesh(g, farMat);
     far.name = 'terrain_far';
-    far.receiveShadow = true; far.castShadow = false;
+    far.receiveShadow = true; far.castShadow = true;
+    far.userData.tcShadowSet = true;
+    far.userData.shadowMinDist = 400; // רק בשכבת הצל הרחוקה (render/shadows.js)
     group.add(far);
     // מעכשיו: אריח ברמה 2 — בתוך far
     for (const t of tiles) { const c = t.cur; t.cur = -1; show(t, c < 0 ? 2 : c); }
@@ -174,17 +180,22 @@ export function createTerrainTiles({ material, masks, test, log }) {
   let dirty = true;
   const lastCam = new THREE.Vector3(1e9, 0, 0);
   // sync — לבנות מיד את מה שחסר (מצב בדיקה, או קפיצה גדולה של המצלמה)
-  function update(cam, { sync = false } = {}) {
+  // lodK — מקדם למרחקי רמות הפירוט לפי האיכות (סבב 3: low — הפירוט המלא רק קרוב)
+  let lastK = 1;
+  function update(cam, { sync = false, lodK = 1 } = {}) {
+    if (lodK !== lastK) { lastK = lodK; dirty = true; }
     if (!dirty && cam.distanceToSquared(lastCam) < 4 && !sync) return;
+    const D0 = LODS[0].dist * lodK, D1 = LODS[1].dist * lodK;
+    const LD = [D0, D1, Infinity];
     dirty = false;
     lastCam.copy(cam);
     stats.lod[0] = stats.lod[1] = stats.lod[2] = 0;
     let syncBudget = workers.length ? 0 : 1; // בלי Worker: אריח אחד לפריים
     for (const t of tiles) {
       const d = distTo(t, cam.x, cam.y, cam.z);
-      let want = d < LODS[0].dist ? 0 : d < LODS[1].dist ? 1 : 2;
+      let want = d < D0 ? 0 : d < D1 ? 1 : 2;
       // היסטרזיס: לא לרדת ברמה עד 60 מ' אחרי הגבול
-      if (t.cur >= 0 && t.cur < want && d < LODS[t.cur].dist + 60) want = t.cur;
+      if (t.cur >= 0 && t.cur < want && d < LD[t.cur] + 60) want = t.cur;
       if (!t.geo[want]) {
         if (sync || test) buildSync(t, want);
         else if (workers.length) buildAsync(t, want);
@@ -199,6 +210,8 @@ export function createTerrainTiles({ material, masks, test, log }) {
       if (l >= 0) { show(t, l); stats.lod[l]++; }
       // שחרור פירוט גבוה רחוק
       if (t.geo[0] && d > 1700 && t.cur !== 0) { t.geo[0].dispose(); t.geo[0] = null; }
+      // גם רמה 1 (סבב 3): בנסיעה ארוכה כל האריחים היו נשארים בפירוט בינוני בזיכרון ה-GPU
+      if (t.geo[1] && d > LODS[1].dist + 900 && t.cur !== 1) { t.geo[1].dispose(); t.geo[1] = null; }
     }
   }
 

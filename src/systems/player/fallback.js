@@ -138,7 +138,11 @@ export default function createPlayerFallback() {
             boost: inp.down('boost') ? 1 : 0,
           });
           if (inp.pressed('use')) exit();
-        } else V().setControls(vid, { brake: 1 });
+        } else {
+          // בעמידה — בלם יד בלבד (בלם מוחזק בעמידה = אחורה אצל נהג 'player')
+          const v = V().get(vid);
+          V().setControls(vid, v && Math.abs(v.speed) > 0.9 ? { brake: 1, handbrake: 1, throttle: 0 } : { brake: 0, handbrake: 1, throttle: 0 });
+        }
       } else {
         foot.prev.x = foot.x; foot.prev.z = foot.z;
         if (controlEnabled) {

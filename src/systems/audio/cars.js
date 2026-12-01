@@ -101,8 +101,10 @@ export function createCars(S) {
       const decel = ((p.kmh - T.kmh) / 3.6) / Math.max(0.03, now - p.t || dt);
       if (decel > 5 && T.kmh > 4 && slip < 0.3 && T.onGround !== false) S.loop('brake:' + key, 'brake', { sq: T.kmh < 35 ? 0.8 : 0.25, scrub: cl(decel / 14), v: mine ? 0.9 : 0.7 }, mine ? { sub: 'player', prio: 3, fast: true } : { pos, ref: 8, max: 90, prio: 1, fast: true });
       // ניטרו: לפי האירוע vehicle:nitro אם המערכת פולטת אותו; אחרת לפי telemetry (בגיבוי: 1 כשלוחצים)
-      nOn = nitroSeen ? !!nitroOn.get(key) : T.nitro > 0;
-      if (nOn) { if (!(p.nitro > 0) && mine) S.play('nitroOn', { v: 0.9 }, { sub: 'player', prio: 4 }); S.loop('nitro:' + key, 'nitro', { v: mine ? 1 : 0.8 }, mine ? { sub: 'player', prio: 4 } : { pos, ref: 8, max: 100, prio: 1 }); }
+      // סדר העדיפות: telemetry.nitroOn (סבב 3) → האירוע vehicle:nitro → nitro > 0 (גיבוי / engine() ידני)
+      nOn = T.nitroOn !== undefined ? !!T.nitroOn : nitroSeen ? !!nitroOn.get(key) : T.nitro > 0;
+      if (nOn) {
+        if (!(p.nitro > 0)) { if (mine) S.play('nitroOn', { v: 0.9 }, { sub: 'player', prio: 4 }); else S.play('nitroOn', { v: 0.7 }, { pos, ref: 8, max: 100, prio: 2 }); } S.loop('nitro:' + key, 'nitro', { v: mine ? 1 : 0.8 }, mine ? { sub: 'player', prio: 4 } : { pos, ref: 8, max: 100, prio: 1 }); }
     }
     p.kmh = T.kmh; p.gear = T.gear; p.load = T.load; p.nitro = nOn ? 1 : 0; p.x = v.x; p.z = v.z; p.t = now;
     prev.set(v.id, p);
