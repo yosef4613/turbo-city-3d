@@ -16,7 +16,8 @@ import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 const argv = process.argv.slice(2);
 const UPTO = (argv.find((a) => a.startsWith('--upto=')) || '--upto=m10').slice(7);
 const SHOTS_ON = argv.includes('--shots');
-const FROM = (argv.find((a) => a.startsWith('--from=')) || '').slice(7); // לניפוי: מדלגים (complete) על מה שלפני
+const FROM = (argv.find((a) => a.startsWith('--from=')) || '').slice(7);
+const STEP = +((argv.find((a) => a.startsWith('--step=')) || '').slice(7) || 0); // עם --from: מתחילים מהשלב הזה (start force) // לניפוי: מדלגים (complete) על מה שלפני
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'playthrough'));
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
@@ -227,7 +228,8 @@ async function playMission(id) {
       else await walkTo({ x: av.x + 3, z: av.z });
     }
   }
-  await ev(() => window.__TC3D.input.tap('mission'));
+  if (STEP && id === FROM) await ev(([id, k]) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); T.api('missions').start(id, { force: true, from: k }); T.step(5); const a = T.api('missions').active(); const vid = P.vehicle(); if (a && a.target && vid) { V.teleport(vid, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(30); } }, [id, STEP]);
+  else await ev(() => window.__TC3D.input.tap('mission'));
   await step(5);
   s = await st();
   if (!s.a || s.a.id !== id) { ok(`${id}: G מתחיל`, false, JSON.stringify(s.a) + ' p=' + Math.round(s.p.x) + ',' + Math.round(s.p.z)); return false; }

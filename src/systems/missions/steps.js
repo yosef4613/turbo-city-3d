@@ -643,7 +643,20 @@ const wait_time = {
       return null;
     }
     st.w += dt;
-    if (s.seconds) return st.w >= s.seconds && !(s.say && E.busy(M)) ? 'done' : null;
+    if (s.seconds) {
+      const fin = st.w >= s.seconds && !(s.say && E.busy(M));
+      // ההתקנה במוסך (m08): הרכב של השחקן מקבל באמת את השדרוג (מנוע ובלמים רמה 1, לא מוריד רמה קיימת)
+      if (fin && s.minigame === 'install' && !st.installed) {
+        st.installed = true;
+        const vid = E.pos().vid, V = E.api('vehicles');
+        if (vid && V.setUpgrades) {
+          const cur = (E.api('economy').upgrades && E.api('economy').upgrades()) || {};
+          V.setUpgrades(vid, { engine: Math.max(1, cur.engine || 0), brakes: Math.max(1, cur.brakes || 0) });
+          E.notify('השדרוג הותקן: מנוע ובלמים');
+        }
+      }
+      return fin ? 'done' : null;
+    }
     if (s.until) {
       if (E.isPhase(s.until)) return 'done';
       // לא מחכים לנצח: אחרי דקה — מקדמים את השעון
