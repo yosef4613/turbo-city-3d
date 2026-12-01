@@ -42,6 +42,13 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     composer.inputBuffer.depthTexture = dt;
     composer.inputBuffer.dispose();
   }
+  // סבב 3, מהירות שלב 2 (דוח ה-GPU: ב-medium/high עם עומק הפוך — פריים של 600–880 מ"ש בערך פעם בשנייה): עם MSAA
+  // three "מפענח" בכל פריים גם את העומק (blitFramebuffer של עומק צף 32 ביט מרובה דגימות) — ב-ANGLE/D3D11 זה מסלול
+  // איטי. אף מעבר אחרי הציור לא קורא את העומק (ניקוי, bloom, טון, ויגנט) — מפענחים רק את הצבע. ?rdr=1 — כמו קודם.
+  if (!(typeof location !== 'undefined' && /[?&]rdr=1\b/.test(location.search))) {
+    // שני המאגרים (הם מתחלפים בין המעברים)
+    for (const b of [composer.inputBuffer, composer.outputBuffer]) { if (b) { b.resolveDepthBuffer = false; b.resolveStencilBuffer = false; } }
+  }
   composer.addPass(new RenderPass(scene, camera));
   // רק כשיש bloom (ב-low אין — פיקסל NaN נשאר פיקסל אחד, וחוסכים מעבר)
   if (q.bloom) composer.addPass(new EffectPass(camera, new SanitizeEffect()));
