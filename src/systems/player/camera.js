@@ -1,0 +1,237 @@
+// המצלמה — היחידה שמזיזה את render.camera(). רצה ב-frame (זמן אמיתי), לא משפיעה על הסימולציה.
+// מצבים: chase (ברירת מחדל) · far · near · hood (מושב הנהג, בלי גוף) · foot (מאחורי הדמות) · cut (קטע מצולם / מעוף).
+// chase: עוקבת בהשהיה קלה, מתרחקת עם המהירות, "נמשכת" אחורה בתאוצה, נוטה בסיבובים, FOV עולה במהירות ובניטרו,
+// לא נכנסת לקירות (city.raycast, ובגיבוי — קרן מול קופסאות הבניינים), לא יורדת מתחת לקרקע. עכבר — סיבוב, חזרה אוטומטית.
+// מעבר בין מצבים — מיזוג רך יחסית למטרה (כך שהמצלמה לא "נשארת מאחור" כשהרכב נוסע).
+import * as THREE from 'three';
+import { clamp, damp, wrapAngle, angleLerp } from '../../core/util.js';
+
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const angDamp = (a, b, lambda, dt) => angleLerp(a, b, 1 - Math.exp(-lambda * dt));
+
+export const DRIVE_MODES = ['chase', 'far', 'near', 'hood'];
+const MODE = {
+  chase: { dist: 1.0, height: 1.0, fov: 62, look: 1.0 },
+  far: { dist: 1.42, height: 1.3, fov: 60, look: 1.0 },
+  near: { dist: 0.72, height: 0.82, fov: 66, look: 0.95 },
+};
+
+export function createCameraRig() {
+  const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
+  let fov = 62;
+  let mode = null; // המצב האפקטיבי האחרון
+  let inited = false;
+  // מעבר
+  const blend = { on: false, t: 0, dur: 0.6, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60, anchor: new THREE.Vector3() };
+  // מצב הרדיפה
+  const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0 };
+  const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5 };
+  const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
+  let shake = 0, shakeT = 0;
+  const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const dPos = new THREE.Vector3(), dQuat = new THREE.Quaternion();
+  const fwd = new THREE.Vector3(), pivotV = new THREE.Vector3();
+  const eul = new THREE.Euler();
+  const rollQ = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
+
+  function lookQuat(out, eye, target, roll = 0) {
+    tmpM.lookAt(eye, target, up);
+    out.setFromRotationMatrix(tmpM);
+    if (roll) out.multiply(rollQ.setFromAxisAngle(zAxis, roll));
+    return out;
+  }
+
+  // קרן מהציר אל המצלמה — כמה רחוק מותר (מטרים)
+  function clearance(env, from, to) {
+    tmpV.subVectors(to, from);
+    const L = tmpV.length();
+    if (L < 1e-3) return L;
+    tmpV.multiplyScalar(1 / L);
+    let best = L;
+    const hit = env.raycast ? env.raycast(from, tmpV, L) : null;
+    if (hit && hit.point) best = Math.min(best, Math.hypot(hit.point.x - from.x, hit.point.y - from.y, hit.point.z - from.z));
+    else if (env.boxes) {
+      // גיבוי: קופסאות הבניינים (AABB עם גובה)
+      for (const b of env.boxes((from.x + to.x) / 2, (from.z + to.z) / 2, L / 2 + 2)) {
+        const t = rayBox(from, tmpV, b, L);
+        if (t !== null && t < best) best = t;
+      }
+    }
+    return best;
+  }
+
+  function startBlend(anchor) {
+    blend.on = true; blend.t = 0;
+    blend.pos.copy(pos); blend.quat.copy(quat); blend.fov = fov;
+    blend.anchor.copy(anchor);
+  }
+
+  // info: { mode, dt, car:{obj, speed, vmax, len, h, eyeLocal, nitro, steer}, foot:{x,y,z,heading,speed,run, camYaw, camPitch}, cut:{...}, mouse:{dx,dy,active}, lookBack, env }
+  function update(camera, info) {
+    const dt = clamp(info.dt || 1 / 60, 0.0005, 0.1);
+    const m = info.mode;
+    const anchor = tmpV2;
+    let dFov = 60;
+    // ---- המצב הרצוי ----
+    if (m === 'cut' && info.cut) {
+      dPos.set(info.cut.x, info.cut.y, info.cut.z);
+      tmpV.set(info.cut.lx, info.cut.ly, info.cut.lz);
+      lookQuat(dQuat, dPos, tmpV, info.cut.roll || 0);
+      anchor.set(0, 0, 0);
+      dFov = info.cut.fov || 55;
+    } else if (m === 'foot' && info.foot) {
+      const f = info.foot;
+      anchor.set(f.x, f.y, f.z);
+      ft.yaw = ft.yaw === null ? f.camYaw : angDamp(ft.yaw, f.camYaw, 14, dt);
+      ft.pitch = damp(ft.pitch, f.camPitch, 14, dt);
+      const wantDist = 3.35 + 0.75 * f.run;
+      ft.dist = damp(ft.dist, wantDist, 3, dt);
+      const cp = Math.cos(ft.pitch), sp = Math.sin(ft.pitch);
+      fwd.set(Math.sin(ft.yaw) * cp, sp, -Math.cos(ft.yaw) * cp);
+      // כתף: מעט ימינה מהמרכז
+      const sh = 0.32;
+      const pivot = pivotV.set(f.x + Math.cos(ft.yaw) * sh, f.y + 1.5 - 0.06 * f.run, f.z + Math.sin(ft.yaw) * sh);
+      dPos.copy(pivot).addScaledVector(fwd, -ft.dist);
+      const allow = clearance(info.env, pivot, dPos);
+      ft.coll = allow < ft.coll ? allow : damp(ft.coll, allow, 4, dt);
+      if (ft.coll < ft.dist) dPos.copy(pivot).addScaledVector(fwd, -Math.max(0.6, ft.coll - 0.25));
+      const gy = info.env.ground(dPos.x, dPos.z) + 0.3;
+      if (dPos.y < gy) dPos.y = gy;
+      tmpV.copy(pivot).addScaledVector(fwd, 6);
+      lookQuat(dQuat, dPos, tmpV);
+      dFov = 57 + 5 * f.run;
+    } else if (info.car && info.car.obj) {
+      const c = info.car;
+      const o = c.obj;
+      o.updateMatrixWorld();
+      anchor.setFromMatrixPosition(o.matrixWorld);
+      o.getWorldQuaternion(tmpQ);
+      fwd.set(0, 0, -1).applyQuaternion(tmpQ);
+      const heading = Math.atan2(fwd.x, -fwd.z);
+      const sp = c.speed || 0;
+      const sf = smooth(0, Math.max(20, (c.vmax || 45) * 0.9), Math.abs(sp));
+      // מבט מהמושב
+      if (m === 'hood') {
+        const e = c.eyeLocal;
+        dPos.set(e.x, e.y, e.z).applyMatrix4(o.matrixWorld);
+        if (!hood.init) { hood.q.copy(tmpQ); hood.init = true; } else hood.q.slerp(tmpQ, 1 - Math.exp(-18 * dt));
+        // מבט קל לתוך הפנייה, ועכבר
+        hood.yaw = damp(hood.yaw, -(c.steer || 0) * 0.16 * smooth(1, 8, Math.abs(sp)), 5, dt);
+        if (info.mouse.active) { ch.orbitY -= info.mouse.dx * 0.0032; ch.orbitP -= info.mouse.dy * 0.0026; ch.idle = 0; } else ch.idle += dt;
+        if (ch.idle > 1.0) { ch.orbitY = damp(ch.orbitY, 0, 3, dt); ch.orbitP = damp(ch.orbitP, 0, 3, dt); }
+        ch.orbitY = clamp(ch.orbitY, -2.2, 2.2); ch.orbitP = clamp(ch.orbitP, -0.6, 0.5);
+        const lb = info.lookBack ? Math.PI : 0;
+        ch.lookBack = damp(ch.lookBack, lb, 14, dt);
+        dQuat.copy(hood.q).multiply(tmpQ.setFromEuler(eul.set(-0.05 + ch.orbitP, hood.yaw + ch.orbitY + ch.lookBack, 0, 'YXZ')));
+        dFov = 72 + 6 * sf;
+      } else {
+        hood.init = false;
+        const md = MODE[m] || MODE.chase;
+        // כיוון: עוקב אחרי הרכב בהשהיה שתלויה במהירות; ברוורס — לא מסתובב
+        if (ch.lastYaw === null) { ch.yaw = heading; ch.lastYaw = heading; ch.y = anchor.y; }
+        const yr = wrapAngle(heading - ch.lastYaw) / dt;
+        ch.lastYaw = heading;
+        ch.yawRate = damp(ch.yawRate, clamp(yr, -3, 3), 6, dt);
+        const follow = 2.6 + 4.2 * smooth(2, 30, Math.abs(sp));
+        ch.yaw = angDamp(ch.yaw, heading, follow, dt);
+        // עכבר: סיבוב חופשי, וחזרה אוטומטית אחרי רגע
+        if (info.mouse.active) { ch.orbitY -= info.mouse.dx * 0.0032; ch.orbitP = clamp(ch.orbitP - info.mouse.dy * 0.0024, -0.35, 0.75); ch.idle = 0; } else ch.idle += dt;
+        if (ch.idle > 1.2 && Math.abs(sp) > 2) { ch.orbitY = damp(ch.orbitY, 0, 2.2, dt); ch.orbitP = damp(ch.orbitP, 0, 2.2, dt); }
+        ch.orbitY = wrapAngle(ch.orbitY);
+        ch.lookBack = damp(ch.lookBack, info.lookBack ? Math.PI : 0, 12, dt);
+        // תאוצה → "משיכה" של המרחק
+        const acc = (sp - ch.lastSpeed) / dt;
+        ch.lastSpeed = sp;
+        ch.acc = damp(ch.acc, clamp(acc, -25, 25), 4, dt);
+        ch.lag = damp(ch.lag, clamp(ch.acc * 0.055, -0.7, 1.1), 3.5, dt);
+        const L = c.len || 4.6, H = c.h || 1.45;
+        const baseDist = (L * 0.9 + 3.0) * md.dist;
+        const wantDist = baseDist + 2.3 * sf * md.dist + ch.lag;
+        ch.dist = damp(ch.dist, wantDist, 3, dt);
+        const height = (1.25 + H * 0.55) * md.height;
+        const yaw = ch.yaw + ch.orbitY + ch.lookBack;
+        const pitch = ch.orbitP;
+        // גובה: מסנן איטי (קפיצות ומהמורות לא מטלטלות)
+        const vyRate = c.airborne ? 2.2 : 7;
+        ch.y = damp(ch.y, anchor.y, vyRate, dt);
+        const pivot = pivotV.set(anchor.x, ch.y + H * 0.72, anchor.z);
+        const cp = Math.cos(pitch);
+        dPos.set(pivot.x - Math.sin(yaw) * ch.dist * cp, pivot.y + height - H * 0.72 + Math.sin(pitch) * ch.dist, pivot.z + Math.cos(yaw) * ch.dist * cp);
+        const allow = clearance(info.env, pivot, dPos);
+        ch.coll = allow < ch.coll ? allow : damp(ch.coll, allow, 2.5, dt);
+        const full = pivot.distanceTo(dPos);
+        if (ch.coll < full) { tmpV.subVectors(dPos, pivot).normalize(); dPos.copy(pivot).addScaledVector(tmpV, Math.max(1.2, ch.coll - 0.35)); }
+        const gy = info.env.ground(dPos.x, dPos.z) + 0.4;
+        if (dPos.y < gy) dPos.y = gy;
+        // נקודת מבט: מעט קדימה לפי המהירות
+        const ahead = (1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
+        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.55, anchor.z + fwd.z * ahead);
+        // נטייה בסיבובים
+        ch.roll = damp(ch.roll, clamp(-ch.yawRate * Math.abs(sp) * 0.0035, -0.065, 0.065), 4, dt);
+        lookQuat(dQuat, dPos, ch.look, ch.roll);
+        dFov = md.fov + 11 * sf + (c.nitro ? 6 : 0);
+      }
+    } else return false;
+
+    // ---- רעידות (התנגשות, מהירות גבוהה) ----
+    if (shake > 0.001) {
+      shakeT += dt;
+      const a = shake;
+      dPos.x += Math.sin(shakeT * 47) * a * 0.12; dPos.y += Math.sin(shakeT * 61 + 1) * a * 0.1;
+      dQuat.multiply(tmpQ.setFromEuler(eul.set(Math.sin(shakeT * 53) * a * 0.03, Math.sin(shakeT * 41) * a * 0.03, 0, 'XYZ')));
+      shake *= Math.exp(-5 * dt);
+    }
+
+    // ---- מעבר בין מצבים ----
+    if (!inited) { pos.copy(dPos); quat.copy(dQuat); fov = dFov; inited = true; mode = m; }
+    if (m !== mode) {
+      blend.dur = info.blendDur || (m === 'hood' || mode === 'hood' ? 0.35 : DRIVE_MODES.includes(m) && DRIVE_MODES.includes(mode) ? 0.55 : 0.9);
+      startBlend(anchor);
+      mode = m;
+      if (m !== 'foot') ft.yaw = null;
+    }
+    if (blend.on) {
+      blend.t += dt;
+      const e = easeIO(clamp(blend.t / blend.dur, 0, 1));
+      // נקודת המוצא נעה עם המטרה
+      tmpV.copy(blend.pos).add(anchor).sub(blend.anchor);
+      if (m === 'cut') tmpV.copy(blend.pos);
+      pos.lerpVectors(tmpV, dPos, e);
+      quat.slerpQuaternions(blend.quat, dQuat, e);
+      fov = blend.fov + (dFov - blend.fov) * e;
+      if (blend.t >= blend.dur) blend.on = false;
+    } else {
+      pos.copy(dPos); quat.copy(dQuat); fov = dFov;
+    }
+    if (ft.yaw === null && info.foot) ft.yaw = info.foot.camYaw;
+    camera.position.copy(pos);
+    camera.quaternion.copy(quat);
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    return true;
+  }
+
+  return {
+    update,
+    kick(amount) { shake = Math.min(1.2, shake + amount); },
+    reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; },
+    mode: () => mode,
+    // לבדיקות: הזווית הנוכחית של מצלמת הרדיפה ביחס לרכב
+    debug: () => ({ dist: +ch.dist.toFixed(2), roll: +ch.roll.toFixed(3), fov: +fov.toFixed(1), coll: +Math.min(ch.coll, 99).toFixed(2), lag: +ch.lag.toFixed(2) }),
+  };
+}
+
+// קרן מול קופסה: b = {minX,maxX,minZ,maxZ,bottom,top}. מחזיר מרחק או null
+export function rayBox(o, d, b, maxT) {
+  let t0 = 0, t1 = maxT;
+  const ax = [['x', b.minX, b.maxX], ['y', b.bottom ?? -50, b.top], ['z', b.minZ, b.maxZ]];
+  for (const [k, lo, hi] of ax) {
+    const dv = d[k], ov = o[k];
+    if (Math.abs(dv) < 1e-9) { if (ov < lo || ov > hi) return null; continue; }
+    let ta = (lo - ov) / dv, tb = (hi - ov) / dv;
+    if (ta > tb) { const t = ta; ta = tb; tb = t; }
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return null;
+  }
+  return t0 > 0 ? t0 : null;
+}

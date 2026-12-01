@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// בדיקת מערכת הקול (audio): בונה (אלא אם ‎--no-build), מגיש את dist ופותח בדפדפן (Playwright).
+// 1) ?test=audio — הרצף של demo.js: מנוע בסל"ד עולה, דריפט (צמיגים, ניטרו, בלימה, התנגשות), 20 שנ׳ בכל אחת מ-3 התחנות,
+//    שורה מוקלטת (m01.01 — מ-data/voices) ושורה לא מוקלטת ("קול משחק"). בודק: אין שגיאות בקונסול, יש פלט בכל שלב (AnalyserNode),
+//    הקלטה אמיתית ב-m01.01, "קול משחק" בשורה השנייה, nowplaying לכל תחנה, ועלות ב-thread הראשי ≤ 1 מ"ש לפריים.
+// 2) ?test&run — משחק אמיתי: נוסעים (W), יש מנוע (telemetry), הרדיו מתנגן ברכב, R מחליף תחנה, יציאה מהרכב משתיקה את הרדיו.
+// 3) ?test&failrun=audio — מעבר לגיבוי בלי שגיאות.
+// שימוש: node tests/audio/audio.mjs [--no-build] [--fast] [--headed]
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'audio'));
+const argv = process.argv.slice(2), FAST = argv.includes('--fast');
+if (!argv.includes('--no-build')) {
+  console.log('בונה…');
+  const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
+  if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
+}
+const results = [];
+const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+// בדיקות זמן (איחור של הרדיו, אורך פרוסה): כשהמחשב עמוס (עומס > מספר הליבות — למשל דפדפנים אחרים עם ציור בתוכנה) המדידה לא אמינה —
+// מדווחים ולא נכשלים. TC3D_STRICT=1 — תמיד נכשלים.
+const LOADED = !process.env.TC3D_STRICT && os.loadavg()[0] > os.cpus().length;
+const timing = (name, cond, info = '') => (LOADED && !cond ? console.log(`~ ${name} — ${info} (המחשב עמוס: עומס ${os.loadavg()[0].toFixed(1)} על ${os.cpus().length} ליבות — לא נספר)`) : ok(name, cond, info));
+
+(await import('node:fs')).mkdirSync(SHOTS, { recursive: true });
+const server = await serve(path.join(ROOT, 'dist'), 0);
+const browser = await chromium.launch({
+  headless: !argv.includes('--headed'),
+  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+});
+async function open(query) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
+  await page.goto(server.url + query);
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
+  return { page, errors };
+}
+const S = (page) => page.evaluate(() => window.__TC3D.state().audio);
+
+try {
+  // 1) הרצף
+  {
+    const { page, errors } = await open('?test=audio' + (FAST ? '&fast' : ''));
+    const before = await S(page);
+    ok('לפני לחיצה: אין הקשר שמע', before.unlocked === false && before.ctx === 'none');
+    await page.mouse.click(640, 360);
+    await page.waitForFunction(() => window.__TC3D.state().audio.unlocked, null, { timeout: 10000 });
+    let last = '';
+    const t0 = Date.now();
+    for (;;) {
+      const a = await S(page);
+      if (a.demo && a.demo.phase !== last) { last = a.demo.phase; console.log(`  · ${last} (${a.demo.t} שנ׳)`); }
+      if (a.demo && a.demo.done) break;
+      if (Date.now() - t0 > 240000) break;
+      await page.waitForTimeout(500);
+    }
+    const a = await S(page), d = a.demo || {};
+    console.log('  רמות (dBFS, ממוצע):', JSON.stringify(d.phases));
+    console.log('  רדיו:', JSON.stringify(a.radio), '· מעבד:', JSON.stringify(a.cpu));
+    ok('הרצף הסתיים', d.done);
+    const P = d.phases || {};
+    for (const k of ['engine', 'drift', 'radio_kol_turbo', 'radio_classic', 'radio_simcha', 'voice_rec', 'voice_game']) ok(`יש פלט: ${k}`, P[k] && P[k].master > -50, P[k] ? `${P[k].master} dB, שיא ${P[k].peak}` : 'חסר');
+    ok('מנוע: הערוץ של האפקטים חי', P.engine && P.engine.sfx > -45);
+    for (const k of ['radio_kol_turbo', 'radio_classic', 'radio_simcha']) ok(`מוזיקה: ${k}`, P[k] && P[k].music > -45, P[k] ? `${P[k].music} dB` : '');
+    ok('אין פלט מוגזם (שיא < ‎-1 dBFS)', Object.values(P).every((p) => p.peak < -1), Object.values(P).map((p) => p.peak).join(' '));
+    const vs = d.voices || [];
+    const rec = vs.find((v) => v.lineId === 'm01.01'), gv = vs.find((v) => v.who === 'mordechai');
+    ok('m01.01 — הקלטה אמיתית', rec && rec.recorded === true && rec.duration > 5, rec ? `${rec.who}, ${rec.duration} שנ׳` : 'אין');
+    ok('שורה לא מוקלטת — "קול משחק"', gv && gv.recorded === false, gv ? `${gv.duration} שנ׳` : 'אין');
+    ok('קולות: ערוץ הקולות חי', P.voice_rec && P.voice_rec.voice > -45 && P.voice_game && P.voice_game.voice > -50);
+    const np = (d.nowplaying || []).join(' | ');
+    ok('nowplaying בכל תחנה', ['kol_turbo', 'classic', 'simcha'].every((s) => np.includes(s + ':')), np);
+    timing('הרדיו לא מאחר (קטעים בזמן)', a.radio && a.radio.late === 0, `late=${a.radio && a.radio.late}, starved=${a.radio && a.radio.starved}`);
+    ok('עלות ב-thread הראשי ≤ 1 מ"ש לפריים', a.cpu && a.cpu.msPerFrame <= 1, JSON.stringify(a.cpu));
+    timing('פרוסה ארוכה ביותר ≤ 8 מ"ש', a.cpu && a.cpu.maxTickMs <= 8, `${a.cpu && a.cpu.maxTickMs}`);
+    ok('קולות במערבל ≤ 24', a.mixer && a.mixer.peak <= 24, `שיא ${a.mixer && a.mixer.peak}`);
+    ok('אין שגיאות בקונסול (?test=audio)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // 2) משחק אמיתי
+  {
+    const { page, errors } = await open('?test&run&seed=3');
+    await page.mouse.click(640, 360);
+    await page.waitForFunction(() => window.__TC3D.state().audio.unlocked, null, { timeout: 10000 });
+    await page.evaluate(() => window.__TC3D.input.hold('up'));
+    await page.waitForTimeout(3000);
+    await page.waitForFunction(() => !!window.__TC3D.state().audio.title, null, { timeout: 40000 }).catch(() => {});
+    const a1 = await S(page);
+    await page.screenshot({ path: path.join(SHOTS, 'game_radio.png') });
+    ok('משחק: מנוע לרכב של השחקן', a1.engines && a1.engines.engines >= 1, JSON.stringify(a1.engines));
+    ok('משחק: הרדיו מתנגן ברכב', a1.driving && a1.title && a1.level.music > -60, `${a1.station} · ${a1.title} · ${a1.level.music} dB`);
+    ok('משחק: צלילי העיר', a1.amb && Object.keys(a1.amb.levels || {}).length > 0, JSON.stringify(a1.amb));
+    const st0 = a1.station;
+    await page.evaluate(() => window.__TC3D.input.tap('radio'));
+    await page.waitForTimeout(300);
+    const a2 = await S(page);
+    ok('משחק: R מחליף תחנה', a2.station !== st0, `${st0} → ${a2.station}`);
+    await page.evaluate(() => { window.__TC3D.input.clear(); window.__TC3D.input.tap('use'); });
+    await page.waitForTimeout(1200);
+    const a3 = await S(page);
+    ok('משחק: יציאה מהרכב — הרדיו נעצר', a3.driving === false && a3.radio.chunks === 0, `chunks=${a3.radio.chunks}`);
+    const ev = await page.evaluate(() => window.__TC3D.events(200).map((e) => e.type || e[0]).filter((t) => /^(radio|audio):/.test(t)));
+    ok('משחק: אירועי radio:* ו-audio:unlocked', ev.includes('audio:unlocked') && ev.includes('radio:station') && ev.includes('radio:nowplaying'), [...new Set(ev)].join(','));
+    ok('משחק: אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // 3) מעבר לגיבוי
+  {
+    const { page, errors } = await open('?test&failrun=audio');
+    await page.mouse.click(640, 360);
+    const r = await page.evaluate(() => { const T = window.__TC3D; T.step(60); const id = T.api('audio').say('zeev', 'בדיקה'); T.step(200); return { st: T.statuses().audio, id }; });
+    ok('?failrun=audio → גיבוי, say עדיין עובד', r.st === 'fallback' && !!r.id, JSON.stringify(r));
+    ok('גיבוי: אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+const fail = results.filter((r) => !r.pass);
+console.log(`\n${results.length - fail.length}/${results.length} עברו`);
+process.exit(fail.length ? 1 : 0);

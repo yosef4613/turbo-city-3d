@@ -12,7 +12,15 @@
    "symbol": "🏎️",
    "icon": "wheel",
    "seen": true,
-   "gameVoice": {"pitch": 118, "range": 3, "rate": 4.6, "wave": "triangle", "vibrato": 0.05, "timbre": "נמוך, יציב, רך", "pattern": "flat-down"},
+   "gameVoice": {
+    "pitch": 118,
+    "range": 3,
+    "rate": 4.6,
+    "wave": "triangle",
+    "vibrato": 0.05,
+    "timbre": "נמוך, יציב, רך",
+    "pattern": "flat-down"
+   },
    "geminiVoice": "Iapetus",
    "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated"
   },
@@ -25,7 +33,15 @@
    "color": "#f2a33a",
    "symbol": "🎙️",
    "icon": "mic",
-   "gameVoice": {"pitch": 135, "range": 9, "rate": 5.4, "wave": "sawtooth", "vibrato": 0.35, "timbre": "עשיר, מתנגן, עם חיוך", "pattern": "sing-song"},
+   "gameVoice": {
+    "pitch": 135,
+    "range": 9,
+    "rate": 5.4,
+    "wave": "sawtooth",
+    "vibrato": 0.35,
+    "timbre": "עשיר, מתנגן, עם חיוך",
+    "pattern": "sing-song"
+   },
    "geminiVoice": "Puck",
    "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery",
    "styleHe": "שדרן רדיו חם ושמח (החלטת הבעלים)"
@@ -39,7 +55,15 @@
    "color": "#e6402e",
    "symbol": "🏁",
    "icon": "flag",
-   "gameVoice": {"pitch": 170, "range": 8, "rate": 6.8, "wave": "square", "vibrato": 0.1, "timbre": "בהיר, מהיר, קופצני", "pattern": "up-up"},
+   "gameVoice": {
+    "pitch": 170,
+    "range": 8,
+    "rate": 6.8,
+    "wave": "square",
+    "vibrato": 0.1,
+    "timbre": "בהיר, מהיר, קופצני",
+    "pattern": "up-up"
+   },
    "geminiVoice": "Sadachbia",
    "style": "an energetic street racer in his early twenties, fast talking, boastful but friendly, full of excitement"
   },
@@ -52,8 +76,16 @@
    "color": "#ff5a7a",
    "symbol": "🤡",
    "icon": "cross",
-   "gameVoice": {"pitch": 150, "range": 11, "rate": 5.8, "wave": "triangle", "vibrato": 0.4, "timbre": "שובב, עגול, צוחק", "pattern": "bouncy"},
-   "geminiVoice": "Achird",
+   "gameVoice": {
+    "pitch": 150,
+    "range": 11,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.4,
+    "timbre": "שובב, עגול, צוחק",
+    "pattern": "bouncy"
+   },
+   "geminiVoice": "Fenrir",
    "style": "a cheerful medical clown and ambulance volunteer, playful and big-hearted, bright, a laugh always close, kind"
   },
   {
@@ -65,7 +97,15 @@
    "color": "#8e5bd6",
    "symbol": "📱",
    "icon": "phone",
-   "gameVoice": {"pitch": 225, "range": 5, "rate": 6.0, "wave": "sine", "vibrato": 0.08, "timbre": "צלול, מדויק, יבש", "pattern": "crisp"},
+   "gameVoice": {
+    "pitch": 225,
+    "range": 5,
+    "rate": 6.0,
+    "wave": "sine",
+    "vibrato": 0.08,
+    "timbre": "צלול, מדויק, יבש",
+    "pattern": "crisp"
+   },
    "geminiVoice": "Leda",
    "style": "a sharp, organised operations manager in her thirties, crisp and quick, dry humour, unimpressed but secretly proud"
   },
@@ -78,7 +118,15 @@
    "color": "#2bb3a3",
    "symbol": "🔧",
    "icon": "gear",
-   "gameVoice": {"pitch": 110, "range": 4, "rate": 4.4, "wave": "sine", "vibrato": 0.02, "timbre": "שקול, מדוד, נקי", "pattern": "even"},
+   "gameVoice": {
+    "pitch": 110,
+    "range": 4,
+    "rate": 4.4,
+    "wave": "sine",
+    "vibrato": 0.02,
+    "timbre": "שקול, מדוד, נקי",
+    "pattern": "even"
+   },
    "geminiVoice": "Alnilam",
    "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence"
   },
@@ -91,7 +139,15 @@
    "color": "#a0703c",
    "symbol": "🧰",
    "icon": "toolbox",
-   "gameVoice": {"pitch": 98, "range": 6, "rate": 4.0, "wave": "sawtooth", "vibrato": 0.25, "timbre": "צרוד, חם, איטי", "pattern": "storyteller"},
+   "gameVoice": {
+    "pitch": 98,
+    "range": 6,
+    "rate": 4.0,
+    "wave": "sawtooth",
+    "vibrato": 0.25,
+    "timbre": "צרוד, חם, איטי",
+    "pattern": "storyteller"
+   },
    "geminiVoice": "Rasalgethi",
    "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried"
   },
@@ -104,7 +160,15 @@
    "color": "#3a3f4a",
    "symbol": "💼",
    "icon": "briefcase",
-   "gameVoice": {"pitch": 125, "range": 5, "rate": 5.0, "wave": "sine", "vibrato": 0.15, "timbre": "חלק, מלוטש, מחייך", "pattern": "smooth"},
+   "gameVoice": {
+    "pitch": 125,
+    "range": 5,
+    "rate": 5.0,
+    "wave": "sine",
+    "vibrato": 0.15,
+    "timbre": "חלק, מלוטש, מחייך",
+    "pattern": "smooth"
+   },
    "geminiVoice": "Umbriel",
    "style": "a smooth, confident businessman in his forties, polished and charming, slightly smug, always polite"
   },
@@ -117,7 +181,15 @@
    "color": "#1f3c7a",
    "symbol": "👮",
    "icon": "badge",
-   "gameVoice": {"pitch": 105, "range": 3, "rate": 4.8, "wave": "square", "vibrato": 0.0, "timbre": "חד, סמכותי, קצר", "pattern": "firm"},
+   "gameVoice": {
+    "pitch": 105,
+    "range": 3,
+    "rate": 4.8,
+    "wave": "square",
+    "vibrato": 0.0,
+    "timbre": "חד, סמכותי, קצר",
+    "pattern": "firm"
+   },
    "geminiVoice": "Orus",
    "style": "a tough but fair police sergeant in his fifties, firm and clipped, authoritative, a hint of dry warmth"
   },
@@ -130,7 +202,15 @@
    "color": "#0f6f8f",
    "symbol": "⚓",
    "icon": "anchor",
-   "gameVoice": {"pitch": 100, "range": 7, "rate": 4.2, "wave": "triangle", "vibrato": 0.3, "timbre": "עמוק, מתגלגל, רגוע", "pattern": "rolling"},
+   "gameVoice": {
+    "pitch": 100,
+    "range": 7,
+    "rate": 4.2,
+    "wave": "triangle",
+    "vibrato": 0.3,
+    "timbre": "עמוק, מתגלגל, רגוע",
+    "pattern": "rolling"
+   },
    "geminiVoice": "Enceladus",
    "style": "a seasoned old harbour captain in his sixties, deep and relaxed, salty humour, calm like still water"
   },
@@ -143,7 +223,15 @@
    "color": "#d17a22",
    "symbol": "🏗️",
    "icon": "crane",
-   "gameVoice": {"pitch": 120, "range": 5, "rate": 5.6, "wave": "triangle", "vibrato": 0.1, "timbre": "לוחש, ערמומי, ידידותי", "pattern": "aside"},
+   "gameVoice": {
+    "pitch": 120,
+    "range": 5,
+    "rate": 5.6,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "לוחש, ערמומי, ידידותי",
+    "pattern": "aside"
+   },
    "geminiVoice": "Zubenelgenubi",
    "style": "a port shift manager in his fifties, casual and knowing, speaks low like sharing a secret, friendly"
   },
@@ -156,7 +244,15 @@
    "color": "#b8932f",
    "symbol": "🎩",
    "icon": "hat",
-   "gameVoice": {"pitch": 128, "range": 10, "rate": 4.0, "wave": "sawtooth", "vibrato": 0.3, "timbre": "מתנפח, נואם, חגיגי", "pattern": "speech"},
+   "gameVoice": {
+    "pitch": 128,
+    "range": 10,
+    "rate": 4.0,
+    "wave": "sawtooth",
+    "vibrato": 0.3,
+    "timbre": "מתנפח, נואם, חגיגי",
+    "pattern": "speech"
+   },
    "geminiVoice": "Sadaltager",
    "style": "a pompous but good-natured city mayor in his sixties, grand speech-making tone, slow and ceremonial"
   },
@@ -169,7 +265,15 @@
    "color": "#6cc04a",
    "symbol": "🔩",
    "icon": "bolt",
-   "gameVoice": {"pitch": 190, "range": 9, "rate": 6.2, "wave": "square", "vibrato": 0.12, "timbre": "צעיר, סקרן, מתלהב", "pattern": "question"},
+   "gameVoice": {
+    "pitch": 190,
+    "range": 9,
+    "rate": 6.2,
+    "wave": "square",
+    "vibrato": 0.12,
+    "timbre": "צעיר, סקרן, מתלהב",
+    "pattern": "question"
+   },
    "geminiVoice": "Fenrir",
    "style": "an eager young apprentice mechanic about eighteen, curious and excited, lots of questions, quick and bright"
   },
@@ -182,7 +286,15 @@
    "color": "#7a8c99",
    "symbol": "🧭",
    "icon": "compass",
-   "gameVoice": {"pitch": 92, "range": 6, "rate": 3.6, "wave": "sawtooth", "vibrato": 0.45, "timbre": "רועד, עמוק, מסתורי", "pattern": "storyteller"},
+   "gameVoice": {
+    "pitch": 92,
+    "range": 6,
+    "rate": 3.6,
+    "wave": "sawtooth",
+    "vibrato": 0.45,
+    "timbre": "רועד, עמוק, מסתורי",
+    "pattern": "storyteller"
+   },
    "geminiVoice": "Charon",
    "style": "a very old retired sailor in his eighties, slow and deep, a storyteller voice with mystery and twinkle"
   },
@@ -195,7 +307,15 @@
    "color": "#9aa3ad",
    "symbol": "👤",
    "icon": "person",
-   "gameVoice": {"pitch": 140, "range": 6, "rate": 5.2, "wave": "triangle", "vibrato": 0.1, "timbre": "רגיל, ידידותי", "pattern": "plain"},
+   "gameVoice": {
+    "pitch": 140,
+    "range": 6,
+    "rate": 5.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "רגיל, ידידותי",
+    "pattern": "plain"
+   },
    "geminiVoice": "Schedar",
    "style": "an ordinary friendly city resident, natural and lively, everyday tone"
   }
