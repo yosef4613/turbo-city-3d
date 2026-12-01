@@ -102,6 +102,8 @@ export default function createPlayerFallback() {
     // מצלמה: חיתוך קולנועי (משימות). הגיבוי: מתעלם ומחזיר false.
     cameraCut: () => false,
     cameraMode: () => (mode === 'drive' ? 'chase' : 'foot'),
+    // מעוף קולנועי (מסך הפתיחה) — הגיבוי לא יודע: false
+    flyover: () => false,
   };
 
   return {
