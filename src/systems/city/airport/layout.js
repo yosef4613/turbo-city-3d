@@ -1,0 +1,199 @@
+// שדה התעופה החי — הפריסה המשותפת (סבב 3). קוד טהור, בלי three ובלי מצב: אותו קלט (world) → אותה פריסה.
+// עותק זהה נמצא ב-src/systems/city/airport/layout.js (מערכת לא מייבאת מתיקייה של מערכת אחרת) — כשמשנים אחד, מעתיקים לשני.
+// city מציירת לפיה את החניות, הקווים, האורות והשרוולים; traffic מזיזה לפיה את המטוסים.
+// צירים: X מזרחה, Z דרומה, Y למעלה; heading — 0 צפון (‎-Z), עם כיוון השעון; וקטור הכיוון (sin h, ‎-cos h).
+// נקודת הייחוס של מטוס: גלגל האף על הקרקע (כמו planeMesh: האף ל-‎-Z, ימין ל-‎+X, y=0 בקרקע).
+
+/** המידות של המטוסים שבשימוש (מ-quarry/vehicles/planes.js: TYPES ו-planeMesh().info) — במטרים אמיתיים */
+export const PLANE_INFO = {
+  'AC-NB-01': { cls: 'C', L: 37.24, noseZ: -6.33, mainZ: 13.57, span: 34.6, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.116, he: 'צר־גוף (A320)', vr: 72, vapp: 68, acc: 2.3, dec: 1.8 },
+  'AC-MW-01': { cls: 'E', L: 62.81, noseZ: -10.68, mainZ: 23.02, span: 60.12, H: 17.02, fw: 5.77, fh: 5.97, zb: 1.95, door: 0.109, he: 'רחב־גוף (787‑9)', vr: 80, vapp: 72, acc: 2.1, dec: 1.8 },
+  'AC-RJ-01': { cls: 'C', L: 31.2, noseZ: -5.3, mainZ: 11.01, span: 25.24, H: 9.86, fw: 3.01, fh: 3.35, zb: 1.15, door: 0.109, he: 'סילון אזורי (E175)', vr: 68, vapp: 64, acc: 2.4, dec: 1.9 },
+  'AC-TP-01': { cls: 'C', L: 26.77, noseZ: -4.55, mainZ: 8.66, span: 27.05, H: 7.65, fw: 2.8, fh: 2.8, zb: 0.95, door: 0.123, he: 'טורבו־פרופ (ATR 72)', vr: 56, vapp: 57, acc: 1.9, dec: 1.8 },
+  'AC-CG-01': { cls: 'E', L: 54.26, noseZ: -9.22, mainZ: 20.09, span: 47.57, H: 15.85, fw: 5.03, fh: 5.03, zb: 1.6, door: 0.12, he: 'מטען (767F)', vr: 78, vapp: 70, acc: 2.0, dec: 1.7 },
+};
+
+/** הדלת הקדמית־שמאלית של מטוס (L1) — במערכת של המטוס (גלגל האף = 0): {x, y, z}. y = גובה הסף מעל הקרקע */
+export function doorLocal(type) {
+  const t = PLANE_INFO[type] || PLANE_INFO['AC-NB-01'];
+  return { x: -(t.fw / 2) * 0.97, y: t.zb + 0.42 * t.fh, z: t.noseZ + t.door * t.L };
+}
+
+/** מקומי → עולם (גלגל האף ב-(x,z), כיוון h) */
+export function toWorld(x, z, h, lx, lz) {
+  const s = Math.sin(h), c = Math.cos(h);
+  // קדימה (‎-lz) = (sin h, ‎-cos h); ימינה (+lx) = (cos h, sin h)
+  return [x + lx * c - lz * s, z + lx * s + lz * c];
+}
+
+/** קו עם פינות מעוגלות: נקודות [x,z] ורדיוס לכל פינה → דגימות {x,z,h,s} כל step מטר (h — כיוון התנועה) */
+export function filletPath(pts, radius = 25, step = 2) {
+  const P = pts.map((p) => [p[0], p[1]]);
+  const R = Array.isArray(radius) ? radius : P.map(() => radius);
+  const segs = []; // {type:'line', a, b} | {type:'arc', c, r, a0, a1, dir}
+  let cur = P[0];
+  for (let i = 1; i < P.length; i++) {
+    const b = P[i];
+    if (i === P.length - 1) { segs.push({ type: 'line', a: cur, b }); break; }
+    const n = P[i + 1];
+    const d1 = norm(b[0] - P[i - 1][0], b[1] - P[i - 1][1]), d2 = norm(n[0] - b[0], n[1] - b[1]);
+    const cross = d1[0] * d2[1] - d1[1] * d2[0], dot = d1[0] * d2[0] + d1[1] * d2[1];
+    const ang = Math.atan2(cross, dot); // זווית הפנייה
+    if (Math.abs(ang) < 1e-4) { continue; }
+    const r = Math.min(R[i] || 0, 0.5 * Math.min(dist(cur, b), dist(b, n)) / Math.max(1e-3, Math.tan(Math.abs(ang) / 2)));
+    const t = r * Math.tan(Math.abs(ang) / 2);
+    const p1 = [b[0] - d1[0] * t, b[1] - d1[1] * t], p2 = [b[0] + d2[0] * t, b[1] + d2[1] * t];
+    segs.push({ type: 'line', a: cur, b: p1 });
+    const sgn = Math.sign(cross); // >0: פנייה ימינה (בצירים X מזרח, Z דרום)
+    const c = [p1[0] - d1[1] * r * sgn, p1[1] + d1[0] * r * sgn];
+    const a0 = Math.atan2(p1[1] - c[1], p1[0] - c[0]);
+    segs.push({ type: 'arc', c, r, a0, da: ang });
+    cur = p2;
+  }
+  const out = [];
+  let s = 0;
+  const push = (x, z, dx, dz) => {
+    const h = (Math.atan2(dx, -dz) + Math.PI * 2) % (Math.PI * 2);
+    if (out.length) { const q = out[out.length - 1]; s += Math.hypot(x - q.x, z - q.z); }
+    out.push({ x, z, h, s });
+  };
+  for (const g of segs) {
+    if (g.type === 'line') {
+      const L = dist(g.a, g.b); if (L < 1e-6) continue;
+      const d = [(g.b[0] - g.a[0]) / L, (g.b[1] - g.a[1]) / L];
+      const n = Math.max(1, Math.ceil(L / step));
+      for (let k = out.length ? 1 : 0; k <= n; k++) push(g.a[0] + d[0] * L * k / n, g.a[1] + d[1] * L * k / n, d[0], d[1]);
+    } else {
+      const L = Math.abs(g.da) * g.r, n = Math.max(2, Math.ceil(L / step));
+      for (let k = 1; k <= n; k++) {
+        const a = g.a0 + g.da * k / n;
+        const x = g.c[0] + Math.cos(a) * g.r, z = g.c[1] + Math.sin(a) * g.r;
+        const sg = Math.sign(g.da);
+        push(x, z, -Math.sin(a) * sg, Math.cos(a) * sg);
+      }
+    }
+  }
+  return out;
+}
+const norm = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** דגימה של מסלול (מ-filletPath) במרחק s → {x, z, h} (אינטרפולציה; h — בזווית הקצרה) */
+export function sampleAt(path, s, out = {}) {
+  const n = path.length;
+  if (s <= 0) { out.x = path[0].x; out.z = path[0].z; out.h = path[0].h; return out; }
+  if (s >= path[n - 1].s) { const q = path[n - 1]; out.x = q.x; out.z = q.z; out.h = q.h; return out; }
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path[m].s <= s) lo = m; else hi = m; }
+  const a = path[lo], b = path[hi], t = (s - a.s) / Math.max(1e-6, b.s - a.s);
+  out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t;
+  let dh = b.h - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  out.h = (a.h + dh * t + Math.PI * 2) % (Math.PI * 2);
+  return out;
+}
+
+const findArea = (world, id, kind) => (world.areas || []).find((a) => a.id === id) || (world.areas || []).find((a) => a.kind === kind);
+const bbox = (poly) => {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return { x0, x1, z0, z1 };
+};
+
+/**
+ * airportLayout(world) → הפריסה, או null כשאין שדה תעופה בנתונים.
+ * {
+ *   ground: 3,                         // גובה הקרקע בשדה (שטוח)
+ *   runway: {x0, x1, z, w, thr, tdz, end}, taxi: {z, x0, x1, w}, // ציר ההסעה הראשי ומסלול ההמראה (מזרחה)
+ *   terminal: {x0, x1, zFace, h}, apron: {x0, x1, z0, z1},
+ *   stands: [{ id, name, x, zNose, cls, gate (מספר שער או null), bridge: {rot:{x,z,y}, rest:{yaw, len}} | null, types:[…] }],
+ *   lines: [[[x,z]…]…]                 // קווי ההסעה הצהובים (קווי אמצע)
+ *   taxiEdges: [[[x,z]…]…]             // קצות מסלולי ההסעה — לאורות הכחולים
+ *   paved: [[[x,z]…]…]                 // מצולעי אספלט/בטון נוספים (קישורים, הרחבת הרחבה)
+ *   tower: {x, z, h}, view: {x, z, heading}, windsock: {x, z}, fence: [[x,z]…] (קו פתוח), papi: {x, z}
+ * }
+ */
+export function airportLayout(world) {
+  if (!world) return null;
+  const rw = findArea(world, 'runway', 'runway');
+  const term = (world.buildings || []).find((b) => b.poi === 'airport_terminal') || (world.buildings || []).find((b) => b.style === 'terminal');
+  if (!rw || !term) return null;
+  const R = bbox(rw.poly), T = bbox(term.poly);
+  const field = findArea(world, 'airport', 'airfield');
+  const F = field ? bbox(field.poly) : { x0: R.x0 - 70, x1: R.x1 + 90, z0: T.z0 - 4, z1: R.z1 + 136 };
+  const ground = 3;
+  const runway = { x0: R.x0, x1: R.x1, z: (R.z0 + R.z1) / 2, w: R.z1 - R.z0, y: ground + 0.08 };
+  runway.thr = runway.x0;            // סף המסלול (נוחתים מזרחה)
+  runway.tdz = runway.x0 + 300;      // נקודת המגע
+  runway.end = runway.x1;
+  const zFace = T.z1;
+  const terminal = { x0: T.x0, x1: T.x1, zFace, h: term.h || 18 };
+  const taxi = { z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית
+  const apron = { x0: 1480, x1: 2236, z0: zFace, z1: taxi.z - taxi.w / 2 };
+  // ---- החניות ----
+  const stands = [];
+  const W = { C: 43, E: 67 };
+  const seq = ['C', 'C', 'E', 'C', 'C', 'E', 'C', 'C'];
+  const total = seq.reduce((a, c) => a + W[c], 0);
+  let x = T.x0 + (T.x1 - T.x0 - total) / 2;
+  seq.forEach((cls, i) => {
+    const xc = x + W[cls] / 2; x += W[cls];
+    const zNose = zFace + (cls === 'E' ? 6 : 8);
+    const rx = xc - (cls === 'E' ? 16 : 12);
+    stands.push({
+      id: 'G' + (i + 1), name: 'שער ' + (i + 1), gate: i + 1, x: xc, zNose, cls,
+      types: cls === 'E' ? ['AC-MW-01', 'AC-NB-01'] : ['AC-NB-01', 'AC-RJ-01', 'AC-TP-01'],
+      bridge: { rot: { x: rx, z: zFace + 3.6, y: ground + 4.4 }, rest: { yaw: Math.atan2(-0.12, 1) + Math.PI / 2, len: 11 } },
+    });
+  });
+  // חניות מרוחקות: אזוריות מזרחית לטרמינל, מטען מערבית (ליד ההאנגרים)
+  for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-RJ-01'], bridge: null });
+  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, x: T.x0 - 140 + i * 66, zNose: zFace + 12, cls: 'E', types: ['AC-CG-01'], bridge: null });
+  // ---- קווי ההסעה ----
+  const lines = [];
+  const xW = taxi.x0, xE = taxi.x1;
+  lines.push([[xW, taxi.z], [xE, taxi.z]]);
+  // קישור מערבי: מהציר אל המסלול (עלייה למסלול לכיוון מזרח) ; קישור מזרחי: יציאה מהמסלול צפונה
+  lines.push(filletPath([[xW, taxi.z], [xW, runway.z], [xW + 60, runway.z]], 22, 3).map((p) => [p.x, p.z]));
+  lines.push(filletPath([[xE - 60, runway.z], [xE, runway.z], [xE, taxi.z]], 28, 3).map((p) => [p.x, p.z]));
+  for (const s of stands) {
+    const zO = standOriginZ(s, 'AC-NB-01');
+    const zA = taxi.z - 26;
+    lines.push([[s.x, zO - 2], [s.x, zA]]);
+    for (const sd of [-1, 1]) lines.push(filletPath([[s.x, zA - 1], [s.x, taxi.z], [s.x + sd * 40, taxi.z]], 25, 2).map((p) => [p.x, p.z]));
+  }
+  // קצות מסלולי ההסעה (לאורות הכחולים): שני צידי הציר הראשי והקישורים
+  const hw = taxi.w / 2;
+  const taxiEdges = [
+    [[xW + 30, taxi.z + hw], [xE - 34, taxi.z + hw]],
+    [[apron.x1 + 6, taxi.z - hw], [xE - 34, taxi.z - hw]],
+    [[xW + 30, taxi.z - hw], [apron.x0 - 6, taxi.z - hw]],
+    [[xW - hw, taxi.z - 10], [xW - hw, runway.z - runway.w / 2 - 6]],
+    [[xW + hw, taxi.z + hw + 8], [xW + hw, runway.z - runway.w / 2 - 6]],
+    [[xE + hw, taxi.z - 10], [xE + hw, runway.z - runway.w / 2 - 6]],
+    [[xE - hw, taxi.z + hw + 8], [xE - hw, runway.z - runway.w / 2 - 6]],
+  ];
+  // מצולעי אספלט: הקישורים (רוחב 23) והרחבת הרחבה
+  const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const paved = [
+    rect(xW - hw, taxi.z - hw, xW + hw, runway.z - runway.w / 2 + 2),
+    rect(xE - hw, taxi.z - hw, xE + hw, runway.z - runway.w / 2 + 2),
+    rect(xW - 30, taxi.z - hw, xE + 30, taxi.z + hw),
+    rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+  ];
+  const tb = (world.buildings || []).find((b) => b.style === 'control_tower');
+  const tower = tb ? (() => { const B = bbox(tb.poly); return { x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, h: tb.h || 44 }; })() : null;
+  // נקודת התצפית: מחוץ לגדר, בקצה המזרחי ומדרום לציר — ההמראות עוברות מעליה ב-20–50 מ'
+  const view = { x: F.x1 + 16, z: runway.z + 52, heading: (3 * Math.PI) / 2 };
+  const windsock = { x: runway.tdz + 40, z: runway.z + runway.w / 2 + 34 };
+  const papi = { x: runway.tdz, z: runway.z - runway.w / 2 - 16 };
+  // הגדר: מהפינה המערבית של הטרמינל, סביב השדה, אל הפינה המזרחית (קו פתוח — הטרמינל הוא חלק מהגבול)
+  const zN = T.z0 + 24;
+  const fence = [[T.x0, zN], [F.x0, zN], [F.x0, F.z1], [F.x1, F.z1], [F.x1, zN], [T.x1, zN]];
+  return { ground, runway, taxi, terminal, apron, stands, lines, taxiEdges, paved, tower, view, windsock, papi, fence, field: F };
+}
+
+/** הנקודה של גלגל האף כשהמטוס חונה בחנייה s (האף בצפון, אל הטרמינל) */
+export function standOriginZ(s, type) {
+  const t = PLANE_INFO[type] || PLANE_INFO['AC-NB-01'];
+  return s.zNose - t.noseZ;
+}
