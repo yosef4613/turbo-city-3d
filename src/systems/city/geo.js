@@ -1,0 +1,165 @@
+// בונה גאומטריה מצטבר: משולשים עם צבע ומאפיינים לחזית (aFac, aPar) — נאסף לפי אריח ושכבה, ונבנה ל-BufferGeometry אחד.
+// aFac = (u, v): u — מספר "מפרצים" (חלונות) לאורך הקיר, v — גובה במטרים מבסיס הבניין (או אורך לאורך שיפוע הגג).
+// aPar = (kind, seed, floorH, extra): kind — סוג המשטח בשיידר (ראו materials.js, K).
+import * as THREE from 'three';
+
+export class Geo {
+  constructor(cap = 1024) {
+    this.cap = cap;
+    this.p = new Float32Array(cap * 3); this.n = new Float32Array(cap * 3); this.c = new Float32Array(cap * 3);
+    this.f = new Float32Array(cap * 2); this.q = new Float32Array(cap * 4);
+    this.count = 0;
+  }
+  grow() {
+    const cap = this.cap * 2;
+    const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); return b; };
+    this.p = g(this.p, 3); this.n = g(this.n, 3); this.c = g(this.c, 3); this.f = g(this.f, 2); this.q = g(this.q, 4);
+    this.cap = cap;
+  }
+  // קודקוד אחד
+  v(x, y, z, nx, ny, nz, r, g, b, fu, fv, k, s, fh, ex) {
+    if (this.count >= this.cap) this.grow();
+    const i = this.count++;
+    const i3 = i * 3, i2 = i * 2, i4 = i * 4;
+    const P = this.p, N = this.n, C = this.c, F = this.f, Q = this.q;
+    P[i3] = x; P[i3 + 1] = y; P[i3 + 2] = z;
+    N[i3] = nx; N[i3 + 1] = ny; N[i3 + 2] = nz;
+    C[i3] = r; C[i3 + 1] = g; C[i3 + 2] = b;
+    F[i2] = fu; F[i2 + 1] = fv;
+    Q[i4] = k; Q[i4 + 1] = s; Q[i4 + 2] = fh; Q[i4 + 3] = ex;
+  }
+  // מרובע: ארבע נקודות (a,b,c,d) נגד כיוון השעון כשמסתכלים מהצד של הנורמל
+  quad(a, b, c, d, nrm, col, fa, fb, fc, fd, par) {
+    const [nx, ny, nz] = nrm, [r, g, bl] = col, [k, s, fh, ex] = par;
+    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
+    this.v(b[0], b[1], b[2], nx, ny, nz, r, g, bl, fb[0], fb[1], k, s, fh, ex);
+    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
+    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
+    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
+    this.v(d[0], d[1], d[2], nx, ny, nz, r, g, bl, fd[0], fd[1], k, s, fh, ex);
+  }
+  tri(a, b, c, nrm, col, fa, fb, fc, par) {
+    const [nx, ny, nz] = nrm, [r, g, bl] = col, [k, s, fh, ex] = par;
+    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
+    this.v(b[0], b[1], b[2], nx, ny, nz, r, g, bl, fb[0], fb[1], k, s, fh, ex);
+    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
+  }
+  // משולש עם נורמל מחושב (כיוון לפי סדר הנקודות)
+  triAuto(a, b, c, col, par, fa = [0, 0], fb = [0, 0], fc = [0, 0]) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const L = Math.hypot(nx, ny, nz) || 1;
+    this.tri(a, b, c, [nx / L, ny / L, nz / L], col, fa, fb, fc, par);
+  }
+  quadAuto(a, b, c, d, col, par, fa = [0, 0], fb = [0, 0], fc = [0, 0], fd = [0, 0]) {
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+    const wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const L = Math.hypot(nx, ny, nz) || 1;
+    this.quad(a, b, c, d, [nx / L, ny / L, nz / L], col, fa, fb, fc, fd, par);
+  }
+  // תיבה מסובבת סביב Y: מרכז (x,y0 בבסיס,z), מידות (w לאורך הכיוון ang, d לרוחב), גובה h
+  box(x, y0, z, w, d, h, ang, col, par, opts = {}) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const hw = w / 2, hd = d / 2;
+    const P = (lx, lz, y) => [x + lx * c - lz * s, y, z + lx * s + lz * c];
+    const y1 = y0 + h;
+    const p0 = P(-hw, -hd, 0), p1 = P(hw, -hd, 0), p2 = P(hw, hd, 0), p3 = P(-hw, hd, 0);
+    const ring = [p0, p1, p2, p3];
+    const fh = par[2] || 3.2;
+    for (let i = 0; i < 4; i++) {
+      const a = ring[i], b = ring[(i + 1) % 4];
+      const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const nx = (b[2] - a[2]) / (len || 1), nz = -(b[0] - a[0]) / (len || 1);
+      const bays = opts.bays ? Math.max(1, Math.round(len / opts.bays)) : len;
+      this.quad([b[0], y0, b[2]], [a[0], y0, a[2]], [a[0], y1, a[2]], [b[0], y1, b[2]],
+        [nx, 0, nz], col, [bays, 0], [0, 0], [0, h], [bays, h], par);
+    }
+    if (!opts.noTop) {
+      const tc = opts.topCol || col;
+      const tp = opts.topPar || par;
+      this.quad([p0[0], y1, p0[2]], [p3[0], y1, p3[2]], [p2[0], y1, p2[2]], [p1[0], y1, p1[2]], [0, 1, 0], tc,
+        [0, 0], [0, 0], [0, 0], [0, 0], tp);
+    }
+    if (opts.bottom) {
+      this.quad([p0[0], y0, p0[2]], [p1[0], y0, p1[2]], [p2[0], y0, p2[2]], [p3[0], y0, p3[2]], [0, -1, 0], col,
+        [0, 0], [0, 0], [0, 0], [0, 0], par);
+    }
+  }
+  // תיבה בין שתי נקודות בתלת־ממד (קורה/כבל): חתך ריבועי בעובי t
+  beam(ax, ay, az, bx, by, bz, t, col, par) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const L = Math.hypot(dx, dy, dz) || 1;
+    const d = [dx / L, dy / L, dz / L];
+    let up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    let u = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]];
+    let ul = Math.hypot(...u) || 1; u = u.map((x) => x / ul);
+    let w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+    const h = t / 2;
+    const corner = (cx, cy, cz, i) => {
+      const su = (i === 0 || i === 3) ? -h : h, sw = (i < 2) ? -h : h;
+      return [cx + u[0] * su + w[0] * sw, cy + u[1] * su + w[1] * sw, cz + u[2] * su + w[2] * sw];
+    };
+    const A = [0, 1, 2, 3].map((i) => corner(ax, ay, az, i));
+    const B = [0, 1, 2, 3].map((i) => corner(bx, by, bz, i));
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      this.quadAuto(A[i], A[j], B[j], B[i], col, par);
+    }
+  }
+  // גליל/מנסרה אנכית: מרכז, רדיוס תחתון/עליון, גובה, מספר צלעות
+  cyl(x, y0, z, r0, r1, h, seg, col, par, opts = {}) {
+    const y1 = y0 + h;
+    const per = 2 * Math.PI * r0;
+    const bays = opts.bays ? Math.max(1, Math.round(per / opts.bays)) : seg;
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const am = (a0 + a1) / 2;
+      const slope = (r0 - r1) / (h || 1);
+      const nl = Math.hypot(1, slope);
+      const nrm = [Math.cos(am) / nl, slope / nl, Math.sin(am) / nl];
+      const u0 = (i / seg) * bays, u1 = ((i + 1) / seg) * bays;
+      this.quad([x + c0 * r0, y0, z + s0 * r0], [x + c0 * r1, y1, z + s0 * r1], [x + c1 * r1, y1, z + s1 * r1], [x + c1 * r0, y0, z + s1 * r0],
+        nrm, col, [u0, 0], [u0, h], [u1, h], [u1, 0], par);
+      if (!opts.noTop && r1 > 0) this.tri([x, y1, z], [x + c1 * r1, y1, z + s1 * r1], [x + c0 * r1, y1, z + s0 * r1], [0, 1, 0], opts.topCol || col, [0, 0], [0, 0], [0, 0], opts.topPar || par);
+    }
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    const n = this.count;
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 3), 3));
+    g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
+    g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+  }
+}
+
+// צבע hex → [r,g,b] לינארי (הצבעים בטבלת העיצוב הם sRGB)
+const _c = new THREE.Color();
+export function col(hex, mul = 1) {
+  _c.set(hex);
+  return [_c.r * mul, _c.g * mul, _c.b * mul];
+}
+export function mixCol(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+// אקראי דטרמיניסטי מקומי (לבנייה — לא לסימולציה)
+export function hash1(n) {
+  let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+export function rngOf(seed) {
+  let a = (seed | 0) + 0x6d2b79f5;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

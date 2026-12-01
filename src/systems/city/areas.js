@@ -1,0 +1,258 @@
+// שטחים בנויים מ-world.areas: כיכרות ותצפית (אבן), חניונים, רציפים ושובר גלים (במים), מסלול ההמראה, מסלולי ההסעה,
+// הרחבה, חצרות המכולות ושטחי בנייני הציון — וגם מסלול המירוצים (אבני שפה אדום־לבן, יציע ושער הזינוק).
+// הפוליגונים נחתכים לרשת של 24 מ' כדי שהמשטח ילך לפי הקרקע.
+import * as THREE from 'three';
+import earcut from 'earcut';
+import { col, mixCol } from './geo.js';
+import { K } from './materials.js';
+import { normRing, wall } from './buildings.js';
+import { FONT } from './brands.js';
+
+const GRID = 24;
+const SURF = {
+  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13 },
+  site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08 },
+  parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
+  runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
+  taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
+  apron: { k: K.CONCRETE, c: '#B9B5AD', lift: 0.07 },
+  yard: { k: K.CONCRETE, c: '#A9A59D', lift: 0.07 },
+  pier: { k: K.CONCRETE, c: '#BDB8AE', fixed: 1.7 },
+  breakwater: { k: K.CONCRETE, c: '#8E8A82', fixed: 1.3 },
+};
+
+// חיתוך מצולע למלבן (Sutherland–Hodgman)
+function clipRect(poly, x0, z0, x1, z1) {
+  let out = poly;
+  const edges = [[(p) => p[0] >= x0, (a, b) => [x0, a[1] + ((b[1] - a[1]) * (x0 - a[0])) / (b[0] - a[0])]],
+    [(p) => p[0] <= x1, (a, b) => [x1, a[1] + ((b[1] - a[1]) * (x1 - a[0])) / (b[0] - a[0])]],
+    [(p) => p[1] >= z0, (a, b) => [a[0] + ((b[0] - a[0]) * (z0 - a[1])) / (b[1] - a[1]), z0]],
+    [(p) => p[1] <= z1, (a, b) => [a[0] + ((b[0] - a[0]) * (z1 - a[1])) / (b[1] - a[1]), z1]]];
+  for (const [inside, cut] of edges) {
+    const inp = out; out = [];
+    if (!inp.length) break;
+    for (let i = 0; i < inp.length; i++) {
+      const a = inp[i], b = inp[(i + 1) % inp.length];
+      const ia = inside(a), ib = inside(b);
+      if (ia) out.push(a);
+      if (ia !== ib) out.push(cut(a, b));
+    }
+  }
+  return out;
+}
+
+function fillPoly(g, ring, yOf, colr, par) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+  for (let x = Math.floor(minX / GRID) * GRID; x < maxX; x += GRID) {
+    for (let z = Math.floor(minZ / GRID) * GRID; z < maxZ; z += GRID) {
+      const piece = clipRect(ring, x, z, x + GRID, z + GRID);
+      if (piece.length < 3) continue;
+      const flat = [];
+      for (const p of piece) flat.push(p[0], p[1]);
+      const tri = earcut(flat);
+      for (let i = 0; i < tri.length; i += 3) {
+        const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
+        const A = [a[0], yOf(a[0], a[1]), a[1]], B = [b[0], yOf(b[0], b[1]), b[1]], C = [c[0], yOf(c[0], c[1]), c[1]];
+        const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
+        if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
+      }
+    }
+  }
+}
+// פס סימון ישר (מ-a ל-b ברוחב w)
+function stripe(g, ax, az, bx, bz, w, y, colr) {
+  const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+  const nx = (-dz / L) * (w / 2), nz = (dx / L) * (w / 2);
+  const A = [ax - nx, y(ax, az), az - nz], B = [bx - nx, y(bx, bz), bz - nz], C = [bx + nx, y(bx, bz), bz + nz], D = [ax + nx, y(ax, az), az + nz];
+  const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
+  if (uz * wx - ux * wz >= 0) g.quadAuto(A, B, C, D, colr, [K.PLAIN, 0, 3, 0]); else g.quadAuto(A, D, C, B, colr, [K.PLAIN, 0, 3, 0]);
+}
+// הציר הארוך של מצולע (לפי הצלע הארוכה)
+function axisOf(ring) {
+  let best = 0, ux = 1, uz = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L > best) { best = L; ux = (b[0] - a[0]) / L; uz = (b[1] - a[1]) / L; }
+  }
+  let cx = 0, cz = 0;
+  for (const p of ring) { cx += p[0]; cz += p[1]; }
+  cx /= ring.length; cz /= ring.length;
+  let lo = Infinity, hi = -Infinity, wlo = Infinity, whi = -Infinity;
+  for (const p of ring) {
+    const s = (p[0] - cx) * ux + (p[1] - cz) * uz, t = -(p[0] - cx) * uz + (p[1] - cz) * ux;
+    lo = Math.min(lo, s); hi = Math.max(hi, s); wlo = Math.min(wlo, t); whi = Math.max(whi, t);
+  }
+  return { cx, cz, ux, uz, lo, hi, wlo, whi };
+}
+
+// ריצוף הבלוקים העירוניים (בין הכבישים) — מרכז העסקים, העתיקה, המרינה והנמל; בשכבה "base" (מאחורי הכבישים)
+const BLOCK_SURF = {
+  downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD' },
+  port_airport: { k: K.CONCRETE, c: '#A9A59D' },
+};
+export function buildBlocks(world, env) {
+  let n = 0;
+  for (const b of world.blocks || []) {
+    const S = BLOCK_SURF[b.district];
+    if (!S || !b.poly || b.poly.length < 3) continue;
+    const ring = normRing(b.poly);
+    let cx = 0, cz = 0;
+    for (const p of ring) { cx += p[0]; cz += p[1]; }
+    cx /= ring.length; cz /= ring.length;
+    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, 0]);
+    n++;
+  }
+  return n;
+}
+
+export function buildAreas(world, env) {
+  const white = col('#EDEDE6', 1.05), yellow = col('#F2C230');
+  for (const a of world.areas || []) {
+    const S = SURF[a.kind];
+    if (!S || !a.poly || a.poly.length < 3) continue;
+    const ring = normRing(a.poly);
+    const ax = axisOf(ring);
+    const g = env.geo(ax.cx, ax.cz, 'ground');
+    const yOf = S.fixed != null ? () => S.fixed : (x, z) => env.H(x, z) + S.lift;
+    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, 0]);
+    const mg = env.geo(ax.cx, ax.cz, 'marks');
+    const yM = (x, z) => yOf(x, z) + 0.012;
+    if (S.fixed != null) {
+      // דפנות הרציף/שובר הגלים עד מתחת למים
+      const wg = env.geo(ax.cx, ax.cz, 'walls');
+      const side = mixCol(col(S.c), [0.1, 0.12, 0.12], 0.35);
+      for (let i = 0; i < ring.length; i++) wall(wg, ring[i], ring[(i + 1) % ring.length], -3, S.fixed, 0, 1, 1, side, [K.PLAIN, 0, 3, 0]);
+      if (a.kind === 'pier') {
+        // עמודי קשירה צהובים לאורך השפה
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i], q = ring[(i + 1) % ring.length];
+          const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L;
+          for (let s = 6; s < L - 3; s += 18) wg.cyl(p[0] + ux * s + uz * 0.8, S.fixed, p[1] + uz * s - ux * 0.8, 0.25, 0.3, 0.6, 8, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
+        }
+        // פס צהוב בשפה
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i], q = ring[(i + 1) % ring.length];
+          const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+          const ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L;
+          stripe(mg, p[0] + uz * 0.5, p[1] - ux * 0.5, q[0] + uz * 0.5, q[1] - ux * 0.5, 0.25, yM, yellow);
+        }
+      }
+      continue;
+    }
+    if (a.kind === 'runway') {
+      const L = ax.hi - ax.lo, W = ax.whi - ax.wlo;
+      const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
+      for (let s = ax.lo + 90; s < ax.hi - 90; s += 55) { const A = P(s, 0), B = P(s + 30, 0); stripe(mg, A[0], A[1], B[0], B[1], 0.9, yM, white); }
+      for (const sd of [-1, 1]) { const A = P(ax.lo + 5, sd * (W / 2 - 1.5)), B = P(ax.hi - 5, sd * (W / 2 - 1.5)); stripe(mg, A[0], A[1], B[0], B[1], 0.9, yM, white); }
+      for (const end of [ax.lo + 8, ax.hi - 38]) {
+        for (let k = -6; k <= 6; k++) { if (!k) continue; const t = (k / 6.5) * (W / 2 - 4); const A = P(end, t), B = P(end + 30, t); stripe(mg, A[0], A[1], B[0], B[1], 1.8, yM, white); }
+      }
+      for (const end of [ax.lo + 160, ax.hi - 205]) for (const sd of [-1, 1]) {
+        const A = P(end, sd * 7), B = P(end + 45, sd * 7); stripe(mg, A[0], A[1], B[0], B[1], 5, yM, white);
+      }
+      void L;
+    } else if (a.kind === 'taxiway') {
+      const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
+      const A = P(ax.lo + 2, (ax.wlo + ax.whi) / 2), B = P(ax.hi - 2, (ax.wlo + ax.whi) / 2);
+      stripe(mg, A[0], A[1], B[0], B[1], 0.3, yM, yellow);
+    } else if (a.kind === 'parking') {
+      // שורות של מקומות חנייה לאורך הציר
+      const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
+      const W = ax.whi - ax.wlo;
+      for (let row = ax.wlo + 3; row + 5 < ax.whi - 2; row += 16) {
+        for (let s = ax.lo + 3; s < ax.hi - 3; s += 2.6) { const A = P(s, row), B = P(s, row + 5); stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
+        for (let s = ax.lo + 3; s < ax.hi - 3; s += 2.6) { const A = P(s, row + 6.5 + 0.0), B = P(s, row + 11.5); if (row + 11.5 < ax.whi - 1) stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
+      }
+      void W;
+    } else if (a.kind === 'apron') {
+      const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
+      for (let s = ax.lo + 30; s < ax.hi - 30; s += 60) { const A = P(s, ax.wlo + 4), B = P(s, ax.whi - 4); stripe(mg, A[0], A[1], B[0], B[1], 0.25, yM, yellow); }
+    }
+  }
+  raceTrack(env);
+}
+
+function raceTrack(env) {
+  const E = (env.net && env.net.E) || [];
+  const race = E.filter((q) => q.race && q.samples && q.samples.length > 2);
+  if (!race.length) return;
+  const red = col('#C8312B'), wht = col('#EDEDE6');
+  for (const q of race) {
+    const S = q.samples;
+    const g = env.geo(S[S.length >> 1].x, S[S.length >> 1].z, 'ground');
+    for (let i = 1; i + 1 < S.length; i++) {
+      const a = S[i], b = S[i + 1];
+      const turn = a.tx * b.tz - a.tz * b.tx; // עקמומיות
+      const ds = b.s - a.s || 1;
+      if (Math.abs(turn) / ds < 1 / 260) continue;
+      const side = turn > 0 ? 1 : -1; // הצד הפנימי של הפנייה
+      for (const sd of [side, -side]) {
+        const o0 = q.hw - 0.1, o1 = q.hw + 1.3;
+        const ra = [-a.tz, a.tx], rb = [-b.tz, b.tx];
+        const A = [a.x + ra[0] * o0 * sd, a.z + ra[1] * o0 * sd], B = [b.x + rb[0] * o0 * sd, b.z + rb[1] * o0 * sd];
+        const C = [b.x + rb[0] * o1 * sd, b.z + rb[1] * o1 * sd], D = [a.x + ra[0] * o1 * sd, a.z + ra[1] * o1 * sd];
+        const y = (p) => env.H(p[0], p[1]) + 0.14;
+        const P = [[A[0], y(A), A[1]], [B[0], y(B), B[1]], [C[0], y(C) + 0.04, C[1]], [D[0], y(D) + 0.04, D[1]]];
+        const ux = P[1][0] - P[0][0], uz = P[1][2] - P[0][2], wx = P[2][0] - P[0][0], wz = P[2][2] - P[0][2];
+        const par = [K.KERB, 0, 3, 0];
+        if (uz * wx - ux * wz >= 0) g.quadAuto(P[0], P[1], P[2], P[3], wht, par, [a.s, 0], [b.s, 0], [b.s, 0], [a.s, 0]);
+        else g.quadAuto(P[0], P[3], P[2], P[1], wht, par, [a.s, 0], [a.s, 0], [b.s, 0], [b.s, 0]);
+        void red;
+      }
+    }
+  }
+  // שער הזינוק והיציע ליד המקום "racetrack"
+  const poi = env.poi && env.poi('racetrack');
+  if (!poi) return;
+  let best = null;
+  for (const q of race) for (const s of q.samples) {
+    const d = Math.hypot(s.x - poi.x, s.z - poi.z);
+    if (!best || d < best.d) best = { d, s, q };
+  }
+  if (!best) return;
+  const { s, q } = best;
+  const g = env.geo(s.x, s.z, 'walls');
+  const rx = -s.tz, rz = s.tx;
+  const y = env.H(s.x, s.z) + 0.1;
+  const w = q.hw + 1.8;
+  const ang = Math.atan2(s.tz, s.tx);
+  const steel = col('#D9DCDE');
+  for (const sd of [-1, 1]) g.box(s.x + rx * w * sd, y, s.z + rz * w * sd, 0.8, 0.8, 8.5, ang, steel, [K.PLAIN, 0, 3, 0]);
+  g.box(s.x, y + 7.2, s.z, 1.2, w * 2 + 0.8, 1.6, ang, steel, [K.PLAIN, 0, 3, 0]);
+  // הכרזה: משבצות שחמט + "טורבו סיטי"
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 64; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f0'; x.fillRect(i * 16, j * 16, 16, 16); }
+  x.fillStyle = '#0a141d'; x.fillRect(300, 0, 424, 128);
+  x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 76px ${FONT}`; x.fillStyle = '#FFE08A';
+  x.fillText('טורבו סיטי', 512, 68);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.15, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, 1.5), mat);
+  m.position.set(s.x - s.tx * 0.62, y + 7.2 + 0.8, s.z - s.tz * 0.62);
+  m.rotation.y = Math.atan2(-s.tx, -s.tz);
+  env.extra.push(m);
+  // קו הזינוק על המסלול
+  const mg = env.geo(s.x, s.z, 'marks');
+  for (let k = 0; k < Math.floor((q.hw * 2) / 1); k++) {
+    for (let r = 0; r < 2; r++) {
+      if ((k + r) % 2) continue;
+      const o = -q.hw + k + 0.5;
+      const A = [s.x + rx * o + s.tx * r, s.z + rz * o + s.tz * r];
+      stripe(mg, A[0] - rx * 0.5, A[1] - rz * 0.5, A[0] + rx * 0.5, A[1] + rz * 0.5, 1, (xx, zz) => env.H(xx, zz) + 0.125, col('#EDEDE6'));
+    }
+  }
+  // יציע מקורה מחוץ למסלול (בצד שמאל), 70 מ'
+  const sd = -1;
+  const off = q.hw + 12;
+  const gx = s.x + rx * off * sd, gz = s.z + rz * off * sd;
+  for (let r = 0; r < 8; r++) {
+    g.box(gx + rx * sd * r * 1.1, y + r * 0.6, gz + rz * sd * r * 1.1, 70, 1.1, 0.6, ang, col(r % 2 ? '#2F7FD1' : '#AEB4BA'), [K.PLAIN, 0, 3, 0]);
+  }
+  g.box(gx + rx * sd * 4, y, gz + rz * sd * 4, 70, 9.5, 0.1, ang, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
+  for (let k = -30; k <= 30; k += 15) g.cyl(gx + s.tx * k + rx * sd * 8.6, y, gz + s.tz * k + rz * sd * 8.6, 0.2, 0.2, 9, 6, steel, [K.PLAIN, 0, 3, 0]);
+  g.box(gx + rx * sd * 4.5, y + 9, gz + rz * sd * 4.5, 72, 11, 0.35, ang, col('#F4F4F0'), [K.PLAIN, 0, 3, 0]);
+}
