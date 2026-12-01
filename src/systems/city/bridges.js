@@ -39,6 +39,7 @@ export function buildBridges(net, env) {
     const g = env.geo(mid.x, mid.z, 'walls');
     const type = q.e.bridgeType || 'beam';
     deckStructure(q, g, env, type);
+    railing(q, g, env, type);
     if (type === 'suspension') info.push(suspension(q, g, env));
     if (type === 'long') longBridgeLamps(q, g, env);
   }
@@ -90,6 +91,46 @@ function deckStructure(q, g, env, type) {
     const off = Math.max(2.5, q.hw * 0.55);
     for (const sd of [-1, 1]) g.cyl(p.x + rx * off * sd, ground, p.z + rz * off * sd, 1.0, 0.85, top - ground, 10, concrete, par);
     g.box(p.x, top - 1.3, p.z, 2.4, edge * 2 - 0.6, 1.3, ang, concrete, par);
+  }
+}
+
+// מעקה (B09): מעקה פלדה נמוך על שפת הסיפון בשני הצדדים, וקופסאות התנגשות לאורכו (collidersNear → vehicles/foot).
+// רק היכן שהסיפון מוגבה מעל הקרקע (בקצוות, בגובה הקרקע, אין מעקה — לא חוסם צמתים). קטעים קצרים (≤1.5 מ') —
+// הקופסה הצירית של קטע אלכסוני כמעט לא נכנסת לסיפון. כמו בבניינים: y0/y1 מוחלטים, h = y1 − הקרקע; rail:true —
+// גם ברשת נפרדת (collidersNear(x, z, r, 'rail')), כדי ש-vehicles יוכל לבדוק רק מעקות גם כשיש לו מצולעי בניינים משלו.
+const RAIL_MIN = 0.6, RAIL_H = 1.0, RAIL_PIECE = 1.5, RAIL_T = 0.2;
+function railing(q, g, env, type) {
+  const S = q.samples;
+  const o = q.hw + q.sw + 0.15;
+  const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC');
+  const par = [K.PLAIN, 0, 3, 0];
+  const up = (p) => p.deck - env.H(p.x, p.z) > RAIL_MIN;
+  for (let i = 0; i + 1 < S.length; i++) {
+    const a = S[i], b = S[i + 1];
+    if (!up(a) && !up(b)) continue;
+    const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
+    for (const sd of [-1, 1]) {
+      const ax = a.x + ra0 * o * sd, az = a.z + ra1 * o * sd, bx = b.x + rb0 * o * sd, bz = b.z + rb1 * o * sd;
+      const ya = a.deck + CURB_H, yb = b.deck + CURB_H;
+      // מראה: עמוד בתחילת הקטע, מאחז עליון ופס אמצעי
+      g.box(ax, ya, az, 0.12, 0.12, RAIL_H, 0, steel, par);
+      if (i + 2 === S.length || !up(S[i + 2])) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, par);
+      g.beam(ax, ya + RAIL_H, az, bx, yb + RAIL_H, bz, 0.1, steel, par);
+      g.beam(ax, ya + RAIL_H * 0.5, az, bx, yb + RAIL_H * 0.5, bz, 0.06, steel, par);
+      // התנגשות
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / RAIL_PIECE));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n;
+        const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
+        const d0 = a.deck + (b.deck - a.deck) * t0, d1 = a.deck + (b.deck - a.deck) * t1;
+        const y1 = Math.max(d0, d1) + CURB_H + RAIL_H;
+        const gm = env.H((x0 + x1) / 2, (z0 + z1) / 2);
+        env.addCollider({
+          minX: Math.min(x0, x1) - RAIL_T, maxX: Math.max(x0, x1) + RAIL_T, minZ: Math.min(z0, z1) - RAIL_T, maxZ: Math.max(z0, z1) + RAIL_T,
+          h: y1 - gm, id: `rail:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(d0, d1) - 0.3, y1, rail: true,
+        }, null);
+      }
+    }
   }
 }
 
