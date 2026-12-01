@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בדיקת השמע — quarry/audio</title>
+<style>
+  :root{--bg:#0a0e13;--ink:#f4f7fb;--mut:#9aa7b2;--amber:#ffb020;--ok:#3ddc84;--bad:#ff5a5f}
+  html{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif;padding:16px}
+  h1{margin:0 0 8px;font-size:20px;color:var(--amber)}
+  button{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:1px solid #ffffff30;background:#1a2630;color:var(--ink);cursor:pointer}
+  #log{margin-top:12px;white-space:pre-wrap;background:#061017;border:1px solid #ffffff18;border-radius:10px;padding:10px;max-width:900px;font-size:13px}
+  .ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+  #meter{height:10px;width:min(600px,100%);background:#ffffff12;border-radius:6px;overflow:hidden;margin-top:8px}#meter i{display:block;height:100%;width:0;background:var(--amber)}
+</style>
+</head>
+<h1>בדיקת השמע של quarry/audio</h1>
+<div class="mut">מנוע בסיבובים שונים · 5 צלילים (חלקם במרחב) · 20 שניות מהמלחין · "קול משחק". ‎?auto — מתחיל לבד · ‎?fast — מלחין 6 שניות.</div>
+<p><button id="go">▶ התחל</button></p>
+<div id="meter"><i></i></div>
+<div id="log"></div>
+<script type="module">
+import { createAudio, engineParams, makeSong, JINGLE, VOICE_PRESETS } from '../../quarry/audio/index.js';
+const Q = new URLSearchParams(location.search), FAST = Q.has('fast');
+const logEl = document.getElementById('log'), fill = document.querySelector('#meter i');
+const R = window.__report = { steps: [], errors: [], peak: 0, done: false };
+const log = (t, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; logEl.appendChild(d); R.steps.push(t) };
+addEventListener('error', e => R.errors.push(String(e.message)));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function run() {
+  document.getElementById('go').disabled = true;
+  const ctx = new AudioContext(); await ctx.resume();
+  const A = createAudio(ctx, { storage: null, hrtf: false });
+  const ana = ctx.createAnalyser(); ana.fftSize = 1024; A.bus.bus.master.connect(ana);
+  const buf = new Float32Array(ana.fftSize);
+  const meterT = setInterval(() => { ana.getFloatTimeDomainData(buf); let m = 0; for (const x of buf) m = Math.max(m, Math.abs(x)); R.peak = Math.max(R.peak, m); fill.style.width = Math.min(100, m * 160) + '%' }, 50);
+  const tickT = setInterval(() => A.sfx.tick(), 100);
+  A.sfx.setListener({ x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: -1 });
+  log('הקשר שמע אחד: ' + ctx.state + ', ‏' + ctx.sampleRate + ' הרץ');
+
+  // 1. המנוע בסיבובים שונים (לולאה של השחקן, בלי מיקום)
+  let kmh = 0, ev = false; const eng = () => A.sfx.loop('player:engine', 'engine', Object.assign(engineParams(kmh, ev), { v: .9 }), { sub: 'player', prio: 3 });
+  A.sfx.hook(eng);
+  for (const k of [0, 25, 50, 80, 120, 160]) { kmh = k; const p = engineParams(k); log(`מנוע: ${k} קמ״ש → ${Math.round(p.f * 30)} סל״ד (תדר הצתה ${p.f.toFixed(1)} הרץ), מצערת ${p.th.toFixed(2)}`); await wait(900) }
+  ev = true; kmh = 60; log('מנוע חשמלי: 60 קמ״ש'); await wait(900);
+  A.sfx.unhook(eng); await wait(500);
+  // רכב שעובר מימין לשמאל במרחב (PannerNode)
+  let x = 40; const pass = () => A.sfx.loop('car:7', 'car', { f: 32, tire: .7 }, { pos: { x, y: .6, z: -8 }, ref: 6, max: 90 });
+  A.sfx.hook(pass); log('רכב עובר במרחב: מימין (+X) לשמאל');
+  for (let i = 0; i < 20; i++) { x -= 4; await wait(100) }
+  A.sfx.unhook(pass); await wait(400);
+
+  // 2. חמישה צלילים
+  const five = [['horn', {}, {}], ['coin', {}, { sub: 'ui' }], ['notify', {}, { sub: 'ui' }], ['doorClose', {}, { pos: { x: -3, y: 1, z: -2 }, ref: 4, max: 40 }], ['thunder', {}, { pos: { x: 300, y: 400, z: -600 }, ref: 400, max: 4000, echo: .3 }]];
+  for (const [n, p, o] of five) { const ok = A.sfx.play(n, p, o); log('צליל: ' + n + (o.pos ? ' (במרחב)' : '') + ' — ' + (ok ? 'הושמע' : 'לא הושמע'), ok ? 'ok' : 'bad'); if (!ok) R.errors.push('sfx ' + n); await wait(n === 'thunder' ? 1800 : 700) }
+
+  // 3. "קול משחק"
+  for (const [who, text] of [['zeev', 'שלום יוסף! ברוך הבא לטורבו סיטי. הטנדר מחכה בחוץ.'], ['rivi', 'יש עבודה חדשה בטלפון — מוכן?'], ['mordechai', 'בוקר טוב טורבו סיטי, כאן קול טורבו!']]) {
+    const v = A.say(text, who); log(`קול משחק — ${VOICE_PRESETS[who].he}: "${text}" (${v.syllables} הברות, ${v.dur.toFixed(2)} שנ׳)`); await wait(v.dur * 1000 + 350) }
+
+  // 4. המלחין: הג׳ינגל ואחריו 20 שניות של "קול טורבו"
+  const j = A.music.playNow(JINGLE, { len: JINGLE.len }); log('ג׳ינגל "קול טורבו"'); await wait(JINGLE.len * 1000 + 200); j.stop();
+  const len = FAST ? 6 : 20, song = makeSong('turbo', 7, len), ev0 = A.music.build(song).length;
+  log(`מלחין: "${song.title}" — ${song.cues.length} קטעים, ${ev0} אירועים, ${len} שנ׳`);
+  await new Promise(res => A.music.playNow(song, { len, onEnd: res }));
+  log('המלחין סיים: ' + A.music.st.notes + ' תווים נוגנו' + (A.music.st.err ? ' · שגיאה: ' + A.music.st.err : ''), A.music.st.err ? 'bad' : 'ok');
+  if (A.music.st.err) R.errors.push('composer ' + A.music.st.err);
+
+  clearInterval(tickT); await wait(300); clearInterval(meterT);
+  const S = A.sfx.state(); R.sfx = S; R.notes = A.music.st.notes;
+  log(`המערבל: ${S.made.one} קצרים, ${S.made.loop} לולאות, שיא קולות ${S.peak}/${S.max}, ‏${S.errs} שגיאות · שיא היציאה ${R.peak.toFixed(3)}`, S.errs ? 'bad' : 'ok');
+  if (S.errs) R.errors.push('mixer ' + S.err);
+  if (R.peak < .01) R.errors.push('silent output');
+  log(R.errors.length ? 'נכשל: ' + R.errors.join(' · ') : 'הכול עבר ✓', R.errors.length ? 'bad' : 'ok');
+  R.done = true; await ctx.close();
+}
+document.getElementById('go').onclick = () => run().catch(e => { R.errors.push(String(e && e.stack || e)); log('שגיאה: ' + e, 'bad'); R.done = true });
+if (Q.has('auto')) document.getElementById('go').click();
+</script>
+</html>

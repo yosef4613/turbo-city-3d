@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בדיקת הממשק — quarry/ui</title>
+<style>
+  html{margin:0;min-height:100vh;background:radial-gradient(ellipse at 30% 20%,#173a5c,#0a0e13 70%)}
+  #side{position:fixed;left:24px;top:24px;width:min(560px,46vw);color:#f4f7fb;font:14px/1.5 "Segoe UI","Noto Sans Hebrew",Arial,sans-serif;direction:rtl}
+  #logoBox{width:100%;aspect-ratio:1536/1024}
+  #tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  #state{margin-top:8px;color:#9aa7b2;font-size:12px}
+  /* בדף הבדיקה: הטלפון בצד ימין במקום באמצע */
+  #phoneOverlay.show{justify-content:flex-start;padding-inline-start:40px;padding-top:80px;background:transparent;backdrop-filter:none}
+</style>
+</head>
+<div id="side"><div id="logoBox"></div><canvas id="tiles" width="560" height="140"></canvas><div id="state"></div></div>
+<script type="module">
+import { injectStyles, buildPhone, PHONE_APPS, ICONS, drawAppTile, drawIcon, mountLogo, logoReady, logoState, createLoading } from '../../quarry/ui/index.js';
+const R = window.__report = { errors: [], done: false };
+addEventListener('error', e => R.errors.push(String(e.message)));
+injectStyles(document);
+// הפס העליון של המקור (#playerHud + .hudBox)
+const hud = document.createElement('div'); hud.id = 'playerHud';
+hud.innerHTML = '<div class="hudBox money"><small>כסף</small><b>12,450</b></div><div class="hudBox speed"><small>מהירות</small><b>84 קמ״ש</b></div><div class="hudBox ui7Clk"><small>יום 3 · קיץ</small><b>18:42</b></div><div class="hudBox goal"><small>משימה</small><b>הסירה — סע למרינה לקפטן נחום</b></div>';
+document.documentElement.lastElementChild.appendChild(hud);
+const P = buildPhone(document, { title: 'טלפון', time: '18:42', hero: { label: 'יתרה', value: '12,450 ₪', chips: ['רמה 4', '3 עבודות'] } });
+P.show(true);
+// האריחים של כל האייקונים (קנבס)
+const cv = document.getElementById('tiles'), g = cv.getContext('2d'); let i = 0;
+for (const a of PHONE_APPS) { drawAppTile(g, a, 8 + (i % 10) * 54, 8 + Math.floor(i / 10) * 60, 44); i++ }
+const extra = Object.keys(ICONS); extra.forEach((n, k) => drawIcon(g, n, 8 + k * 31, 112, 24, '#ffd27a'));
+const M = mountLogo(document.getElementById('logoBox'), { fps: () => 24, dpr: 1 });
+const st = document.getElementById('state');
+logoReady().then(d => { const s = logoState(); st.textContent = 'הלוגו: ' + (s.ok ? 'נטען (' + Object.keys(d.L).length + ' שכבות)' : 'שגיאה ' + s.err) + ' · אפליקציות: ' + PHONE_APPS.length + ' · אייקונים: ' + extra.length;
+  if (!s.ok) R.errors.push('logo ' + s.err); setTimeout(() => { R.frames = M.frames; R.done = true }, 1500) });
+// מסך הטעינה — נבנה (לבדיקה שאין שגיאות), ומוצג רק ב-‎?loading
+const LD = createLoading({ logo: true });
+if (new URLSearchParams(location.search).has('loading')) { LD.show('boot', { view: 'full' }); LD.set('code', 1); LD.set('world', .6, 'נטען'); LD.set('terrain', null, 'מחשב') }
+R.loading = { cards: LD.cards.length, steps: LD.steps.length };
+</script>
+</html>
