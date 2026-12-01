@@ -99,7 +99,11 @@ window.__solveMission = function solveMission(id, opts) {
         else if (/\d+ \/ \d+/.test(a.objective)) {
           // דריפט: סיבובים בתוך האזור
           // סיבובים במקום (עם בלם יד לרגע): חוזרים למרכז רק כשיוצאים מהאזור
-          { const pp = P.position(); if (same === 0 || Math.abs(pp.speed || 0) < 2 || Math.hypot(pp.x - tg.x, pp.z - tg.z) > (tg.radius || 40) * 0.7) { tp(tg); T.step(2); } }
+          // מגרש פתוח בתוך האזור (opts.driftSpot), לא המרכז שבין המכולות; חוזרים אליו כשנתקעים או מתרחקים
+          // משאית/גרר/אמבולנס לא מחליקים — לדריפט לוקחים מכונית (כמו שחקן)
+          if (same === 0) { const cv = V.get(P.vehicle() || ''); if (!cv || /tow|truck|ambulance|bus|firetruck/.test(cv.type)) { const sp0 = opts.driftSpot || tg; if (P.vehicle()) { P.exit(); T.step(40); } const nv = V.spawn('sedan', { x: sp0.x, z: sp0.z, heading: 0 }); P.teleport(sp0.x + 3, sp0.z, 0); T.step(2); if (nv) P.enter(nv); T.step(40); } }
+          { const sp = opts.driftSpot || tg; const pp = P.position(); const pv = V.get(P.vehicle() || ''); const slow = pv && Math.abs(pv.speed) < 2 && same % 8 === 0;
+            if (same < 3 || slow || Math.hypot(pp.x - sp.x, pp.z - sp.z) > Math.min(60, (tg.radius || 40) * 0.7)) { tp(sp); T.step(2); } }
           T.input.hold('up'); T.input.hold('right'); T.step(20); T.input.hold('handbrake'); T.step(6); T.input.release('handbrake'); T.step(10); T.input.release('up'); T.input.release('right');
         } else if (tg) { tp(tg, tg.heading); T.step(3); }
         else T.step(5);

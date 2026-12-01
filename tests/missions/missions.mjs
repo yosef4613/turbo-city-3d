@@ -313,9 +313,10 @@ if (needBrowser) {
         out.race = solveJob('races');
         out.raceEv = T.events(300).filter((e) => e.type === 'race:finished').map((e) => e.payload);
         // מירוץ עם הקפות ודריפט
-        const forceRace = (id) => { M.start(id, { force: true }); const res = window.__solveMission(id, { noStart: true }); return { ok: res.ok, forced: res.forced, why: res.why }; };
+        const forceRace = (id, o) => { M.start(id, { force: true }); const res = window.__solveMission(id, { noStart: true, ...(o || {}) }); return { ok: res.ok, forced: res.forced, why: res.why }; };
         out.track = forceRace('race:race_track');
-        out.drift = forceRace('race:drift_port');
+        // מגרש פתוח באזור הדריפט (≥ 75 מ' מבניינים, מחושב מ-world.json) — במרכז האזור יש מכולות
+        out.drift = forceRace('race:drift_port', { driftSpot: { x: 1455, z: 2950 } });
         // משימה 18: נתפסת (police:busted) → כישלון ו"נסה שוב"; ברחת (police:escaped) → הצלחה
         M.start('m18', { force: true });
         let g = 0;
