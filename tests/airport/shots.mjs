@@ -26,6 +26,12 @@ const SHOTS = [
   { id: 'a4_tower', name: 'מגדל הפיקוח', cam: 'tower', fov: 50, day: 16, night: 21.5 },
   { id: 'a5_runway', name: 'המסלול מקצה מערבי', cam: 'runway', fov: 55, day: 12, night: 22 },
   { id: 'a6_far', name: 'השדה מרחוק', cam: 'far', fov: 50, day: 12, night: 22 },
+  // צילומים דינמיים: מחכים (בצעדים) לרגע הנכון
+  { id: 'b1_takeoff', name: 'המראה מקרוב מהתצפית', wait: 'takeoff', fov: 50, day: 16.5, night: 21.5 },
+  { id: 'b2_rotate', name: 'רוטציה — מהצד', wait: 'rotate', fov: 45, day: 16.5, night: 21.5 },
+  { id: 'b3_landing', name: 'נחיתה — מעל הסף', wait: 'landing', fov: 45, day: 16.5, night: 21.5 },
+  { id: 'b4_dock', name: 'השרוול מתחבר', wait: 'dock', fov: 50, day: 15, night: 21 },
+  { id: 'b5_push', name: 'דחיפה לאחור', wait: 'push', fov: 50, day: 15, night: 21 },
 ];
 let list = only.length ? SHOTS.filter((s) => only.includes(s.id)) : SHOTS;
 
@@ -55,6 +61,32 @@ for (const shot of list) {
         runway: { x: 900, y: 12, z: 3640, lx: 1600, ly: 5, lz: 3590 },
         far: { x: 1200, y: 420, z: 4300, lx: 1900, ly: 0, lz: 3500 },
       }[s.cam];
+      if (s.wait) {
+        const ap = () => T.state().traffic.transit.airport;
+        const find = (fn) => ap().planes.find(fn);
+        let p = null;
+        for (let i = 0; i < 1500 && !p; i++) {
+          T.step(30);
+          if (s.wait === 'takeoff') p = find((q) => q.phase === 'climb' && q.x > 2590);
+          if (s.wait === 'rotate') p = find((q) => q.phase === 'rotate' && q.pitch > 4);
+          if (s.wait === 'landing') p = find((q) => (q.phase === 'approach' || q.phase === 'flare') && q.x > 880);
+          if (s.wait === 'dock') p = find((q) => q.phase === 'docking' && q.stand && q.stand[0] === 'G');
+          if (s.wait === 'push') p = find((q) => q.phase === 'pushback' && q.z > 3480);
+        }
+        if (!p) return 'לא הגיע הרגע: ' + s.wait;
+        if (s.wait === 'dock') T.step(60 * 9);
+        const q = find((x) => x.id === p.id) || p;
+        const cams = {
+          takeoff: { x: 2806, y: g + 3.2, z: 3652, lx: q.x, ly: q.y + 4, lz: q.z },
+          rotate: { x: q.x + 60, y: g + 2, z: 3670, lx: q.x - 10, ly: q.y + 4, lz: q.z },
+          landing: { x: 1010, y: g + 2, z: 3660, lx: q.x, ly: q.y + 3, lz: q.z },
+          dock: { x: q.x - 34, y: g + 9, z: q.z - 4, lx: q.x - 10, ly: g + 4.5, lz: q.z - 20 },
+          push: { x: q.x - 45, y: g + 14, z: q.z + 40, lx: q.x, ly: g + 3, lz: q.z },
+        };
+        T.api('render').setCameraOverride({ ...cams[s.wait], fov: s.fov });
+        T.step(1);
+        return 'ok';
+      }
       T.api('render').setCameraOverride({ ...C, fov: s.fov });
       T.step(Number(steps) || 2);
       void tr;

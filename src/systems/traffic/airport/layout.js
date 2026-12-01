@@ -6,11 +6,11 @@
 
 /** המידות של המטוסים שבשימוש (מ-quarry/vehicles/planes.js: TYPES ו-planeMesh().info) — במטרים אמיתיים */
 export const PLANE_INFO = {
-  'AC-NB-01': { cls: 'C', L: 37.24, noseZ: -6.33, mainZ: 13.57, span: 34.6, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.116, he: 'צר־גוף (A320)', vr: 72, vapp: 68, acc: 2.3, dec: 1.8 },
-  'AC-MW-01': { cls: 'E', L: 62.81, noseZ: -10.68, mainZ: 23.02, span: 60.12, H: 17.02, fw: 5.77, fh: 5.97, zb: 1.95, door: 0.109, he: 'רחב־גוף (787‑9)', vr: 80, vapp: 72, acc: 2.1, dec: 1.8 },
-  'AC-RJ-01': { cls: 'C', L: 31.2, noseZ: -5.3, mainZ: 11.01, span: 25.24, H: 9.86, fw: 3.01, fh: 3.35, zb: 1.15, door: 0.109, he: 'סילון אזורי (E175)', vr: 68, vapp: 64, acc: 2.4, dec: 1.9 },
-  'AC-TP-01': { cls: 'C', L: 26.77, noseZ: -4.55, mainZ: 8.66, span: 27.05, H: 7.65, fw: 2.8, fh: 2.8, zb: 0.95, door: 0.123, he: 'טורבו־פרופ (ATR 72)', vr: 56, vapp: 57, acc: 1.9, dec: 1.8 },
-  'AC-CG-01': { cls: 'E', L: 54.26, noseZ: -9.22, mainZ: 20.09, span: 47.57, H: 15.85, fw: 5.03, fh: 5.03, zb: 1.6, door: 0.12, he: 'מטען (767F)', vr: 78, vapp: 70, acc: 2.0, dec: 1.7 },
+  'AC-NB-01': { cls: 'C', L: 37.24, noseZ: -6.33, mainZ: 13.57, span: 34.6, H: 11.76, fw: 4.0, fh: 4.0, zb: 1.65, door: 0.116, he: 'צר־גוף (A320)', vr: 70, vapp: 68, acc: 2.6, dec: 2.6 },
+  'AC-MW-01': { cls: 'E', L: 62.81, noseZ: -10.68, mainZ: 23.02, span: 60.12, H: 17.02, fw: 5.77, fh: 5.97, zb: 1.95, door: 0.109, he: 'רחב־גוף (787‑9)', vr: 76, vapp: 72, acc: 2.6, dec: 2.5 },
+  'AC-RJ-01': { cls: 'C', L: 31.2, noseZ: -5.3, mainZ: 11.01, span: 25.24, H: 9.86, fw: 3.01, fh: 3.35, zb: 1.15, door: 0.109, he: 'סילון אזורי (E175)', vr: 66, vapp: 64, acc: 2.7, dec: 2.7 },
+  'AC-TP-01': { cls: 'C', L: 26.77, noseZ: -4.55, mainZ: 8.66, span: 27.05, H: 7.65, fw: 2.8, fh: 2.8, zb: 0.95, door: 0.123, he: 'טורבו־פרופ (ATR 72)', vr: 55, vapp: 57, acc: 2.1, dec: 2.4 },
+  'AC-CG-01': { cls: 'E', L: 54.26, noseZ: -9.22, mainZ: 20.09, span: 47.57, H: 15.85, fw: 5.03, fh: 5.03, zb: 1.6, door: 0.12, he: 'מטען (767F)', vr: 74, vapp: 70, acc: 2.7, dec: 2.4 },
 };
 
 /** הדלת הקדמית־שמאלית של מטוס (L1) — במערכת של המטוס (גלגל האף = 0): {x, y, z}. y = גובה הסף מעל הקרקע */
