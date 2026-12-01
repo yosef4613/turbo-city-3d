@@ -145,9 +145,9 @@ const deliver = {
   event(M, s, st, E, type, e) {
     // מכה ברכב של השחקן (או ברכב הנגרר) — לא המגע בין הגרר לרכב שהוא גורר, ולא רעד קטן של הכביש
     const mine = e.vid === E.pos().vid || (st.tow && st.towVid && e.vid === st.towVid);
-    if (type === 'vehicle:collision' && st.phase === 'drop' && mine && !(st.towVid && (e.otherVid === st.towVid || e.otherVid === E.pos().vid)) && (e.impulse || 4) > 2) {
+    if (type === 'vehicle:collision' && st.phase === 'drop' && mine && !(st.towVid && (e.otherVid === st.towVid || e.otherVid === E.pos().vid)) && (e.impulse || 4) > (s.fragile ? 2 : 4)) {
       const k = s.fragile ? 2.6 : 1.3;
-      st.dmg += ((e.impulse || 4) - 1) * k;
+      st.dmg += ((e.impulse || 4) - (s.fragile ? 1 : 3)) * k;
       if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
     }
   },

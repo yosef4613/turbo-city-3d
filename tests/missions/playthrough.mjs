@@ -93,9 +93,14 @@ window.__bot = (() => {
       maxK = Math.max(maxK, Math.round(spd * 3.6));
       // תקיעה: נוסעים אחורה קצת
       if (spd < 0.8 && ticks > 60) stuck += N; else stuck = Math.max(0, stuck - N);
-      if (ticks % 600 < N) trail.push([Math.round(v.x), Math.round(v.z), Math.round(spd * 3.6), Math.round(s)]);
+      if (ticks % 600 < N) trail.push([Math.round(v.x), Math.round(v.z), Math.round(spd * 3.6), Math.round(s), Math.round((v.damage || 0) * 100)]);
       if (stuck > 150 && !rev) { rev = 70; stuck = 0; revs++; }
       // אחרי 3 ניסיונות אחורה — כמו שחקן שמחלץ את עצמו: מקפיצים 12 מ' קדימה על המסלול
+      // הרכב לא זז גם אחרי חילוץ (הרוס / חסום): כמו שחקן — יוצאים ולוקחים רכב אחר שעומד קרוב
+      if (unstuck >= 3 && revs >= 3) {
+        const other = V.nearest(v.x, v.z, 40, (o) => o.id !== vid && o.kind !== 'boat');
+        if (other) { off(); P.exit(); T.step(60); const o = V.get(other); if (o) { P.teleport(o.x + 2.5, o.z, 0); T.step(3); P.enter(other); T.step(60); } return { why: 'swap', ticks, s, total, maxK, unstuck, trail, swapped: other, dmg: Math.round((v.damage || 0) * 100) }; }
+      }
       if (revs >= 3) { const q = at(s + 12), q2 = at(s + 16); V.teleport(vid, { x: q[0], z: q[1], heading: Math.atan2(q2[0] - q[0], -(q2[1] - q[1])) }); revs = 0; unstuck++; T.step(2); }
       if (rev > 0) {
         rev -= N;
@@ -272,6 +277,7 @@ async function playMission(id) {
       const slow = a.type === 'deliver' || a.type === 'drive_to';
       const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : 19, race: a.type === 'race' && a.phase === 'run' });
       log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ׳ משחק, שיא ${r.maxK} קמ"ש (${r.why}${r.ms ? ', ' + Math.round(r.ms / 1000) + ' שנ׳ אמת' : ''}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''})`);
+      if (r.why === 'swap') notes.push(`${id}/${a.stepId}: הרכב נתקע (נזק ${r.dmg}%) — עברנו לרכב אחר ${r.swapped}`);
       if (r.unstuck) notes.push(`${id}/${a.stepId}: הרכב נתקע ${r.unstuck} פעמים — ${JSON.stringify(r.trail.slice(-4))}`);
       if (r.why === 'timeout') log('   מסלול: ' + JSON.stringify(r.trail));
       if (r.why !== 'step') {
