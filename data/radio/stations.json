@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "note": "שלוש תחנות. המוזיקה נוצרת בקוד (המלחין התזמורתי), בלי קבצים. music — הנחיות למלחין.",
+ "stations": [
+  {
+   "id": "kol_turbo",
+   "name": "קול טורבו",
+   "freq": "101.7",
+   "host": "mordechai",
+   "color": "#f2a33a",
+   "order": 1,
+   "tagline": "התחנה שנוסעת איתכם",
+   "description": "מוזיקת נהיגה קצבית, כלית, עם השדרן מרדכי בין השירים: פתיחות, מזג אוויר, חדשות העיר ופרסומות קצרות.",
+   "hostTalk": {"everySongs": [1, 3], "maxSeconds": 12, "categories": "data/radio/mordechai.json"},
+   "jingle": {"text": "קול טורבו!", "notes": "שלושה תווים עולים (דו–מי–סול) בסינתיסייזר מסור, ואחריהם \"ווש\" של רעש לבן מסונן שעולה ויורד; 1.6 שניות; סיום באקורד מז׳ור עם אקו קצר", "bpm": 120, "key": "C major"},
+   "music": {
+    "tempo": [112, 136],
+    "meter": "4/4",
+    "swing": 0.08,
+    "scales": ["minor pentatonic", "dorian", "mixolydian", "natural minor"],
+    "keys": ["E", "A", "D", "G", "C"],
+    "instruments": ["synth bass (analog saw, low-pass)", "drum machine (kick, snare, closed and open hats)", "electric guitar riff (muted, palm style)", "brass stabs", "organ pad", "lead synth (square, glide)", "claps on 2 and 4"],
+    "form": "intro 4 measures → A (riff) 8 → B (lead) 8 → A 8 → breakdown 4 → B 8 → outro 4; 2:30–3:30 per song",
+    "harmony": "i–VII–VI–VII, i–iv–VII–III, I–bVII–IV–I (mixolydian); bass on the root, octave jumps",
+    "mood": "driving, sunny, confident; at night — slower (100–110), more pads, fewer drums; in storm — minor and darker, low drones",
+    "dynamics": "energy grows during a police chase or race (+8 BPM, extra percussion layer)"
+   },
+   "songTitles": ["כביש פתוח", "הילוך חמישי", "רמזור ירוק", "שקיעה על הטיילת", "מהירות האור", "הכביש הטבעתי", "רוח במפרש", "נסיעת לילה", "גשר תלוי", "אורות העיר", "מנוע חם", "פנייה חדה", "ישורת אחרונה", "צוות טורבו", "בדרך הביתה", "מרכז העסקים", "שבע בבוקר", "קצב הנהר", "הדרך לאי"]
+  },
+  {
+   "id": "klasi",
+   "name": "קלאסי",
+   "freq": "89.3",
+   "host": null,
+   "color": "#7aa7d9",
+   "order": 2,
+   "tagline": "תזמורת לכל נסיעה",
+   "description": "מוזיקה תזמורתית — החוזקה של המלחין מהמשחק הקודם. בלי שדרן; רק שם היצירה על המסך.",
+   "jingle": {"text": "קלאסי", "notes": "פתיחה קצרה של כלי קשת בפיציקטו, ואקורד של קרן יער; 2 שניות", "bpm": 84, "key": "D major"},
+   "music": {
+    "tempo": [60, 126],
+    "meter": ["4/4", "3/4", "6/8"],
+    "scales": ["major", "harmonic minor", "melodic minor", "lydian"],
+    "keys": ["D", "G", "F", "Bb", "A minor", "E minor"],
+    "instruments": ["strings (violins I/II, violas, cellos, basses)", "flute", "oboe", "clarinet", "bassoon", "French horns", "trumpets", "trombones", "timpani", "harp", "celesta (night only)"],
+    "form": "overture, theme and variations, slow movement (adagio), scherzo, rondo; 3–5 minutes",
+    "harmony": "functional: I–IV–V–I, ii–V–I, modulation to the dominant and back; slow pieces with suspensions",
+    "mood": "majestic in the morning, lyrical in the evening, gentle and sparse at night; storm — dramatic minor with low strings and timpani rolls",
+    "dynamics": "crescendo across sections; festival week — a triumphant march in 2/4"
+   },
+   "songTitles": ["פתיחה למפרץ", "אדג׳ו לגשר התלוי", "וריאציות על נושא של מגדלור", "סקרצו לשוק העתיק", "רונדו של הגבעות", "נוקטורן לטיילת", "מרש הפסטיבל", "סוויטת הנהר", "רפסודיה לסערה", "פסטורלה לאי", "טוקטה למכונות", "שיר ערש לנמל", "הרמוניה של רחובות", "סימפוניית הבוקר"]
+  },
+  {
+   "id": "simcha",
+   "name": "שמחה",
+   "freq": "94.5",
+   "host": null,
+   "color": "#e85d8c",
+   "order": 3,
+   "tagline": "כלייזמר וניגונים",
+   "description": "כלייזמר וחסידי כלי: קלרינט, כינור, אקורדיון. ניגון איטי שהופך למהיר, ושמחה שמתגלגלת.",
+   "jingle": {"text": "שמחה!", "notes": "טריל של קלרינט שעולה בסולם פרייגיש, ושתי נקישות של תוף; 1.8 שניות", "bpm": 132, "key": "D freygish"},
+   "music": {
+    "tempo": [80, 168],
+    "meter": ["2/4", "4/4", "3/8 (hora)"],
+    "accelerando": "many pieces start slow (rubato, 70–90) and speed up step by step to 150+",
+    "scales": ["freygish (Phrygian dominant)", "Mi Sheberach (Ukrainian Dorian)", "Adonai Malach (major with lowered 7th)", "natural minor", "major"],
+    "keys": ["D", "A", "G", "E", "C"],
+    "instruments": ["clarinet (lead, krekhts ornaments, trills)", "violin (lead and counter-melody)", "accordion (chords, oom-pah)", "tsimbl / cimbalom (arpeggios)", "double bass (oom-pah on 1 and 2)", "frame drum and snare", "trumpet (festival pieces)"],
+    "form": "nigun (slow, free) → freylekhs (fast 2/4) → bulgar → hora (3/8) → closing fast section; 3–6 minutes, often with a slow doina introduction",
+    "harmony": "i–bII–i in freygish; iv–i cadences; major sections in the relative key; bass alternating root and fifth",
+    "mood": "joyful, warm, communal; Friday-afternoon feeling; festival evening — biggest and fastest",
+    "dynamics": "call and response between clarinet and violin; every repeat a little faster and louder"
+   },
+   "songTitles": ["ניגון הבוקר", "פריילעך של השוק", "הורה של המפרץ", "בולגר של הגשר", "דוינה למגדלור", "ניגון של מלחים", "שמחת הפסטיבל", "רגליים קלות", "ניגון בלי מילים", "קלרינט על הגבעה", "כינור בכיכר", "אקורדיון בעיר העתיקה", "שער הנמל", "סיבוב שלם"]
+  }
+ ]
+}
