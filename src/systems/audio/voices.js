@@ -121,7 +121,7 @@ export function createVoices(o) {
     return v.id;
   }
   function pump() {
-    if (!cur && queue.length && queue[0].state === 'ready') {
+    if (!cur && queue.length && queue[0].state === 'ready' && !(queue[0].notBefore > performance.now())) {
       cur = queue.shift();
       if (host && host.state === 'playing') finish(host);          // שיחה קודמת לשדרן
       begin(cur);
@@ -137,6 +137,7 @@ export function createVoices(o) {
     else if (text == null && isKey(who)) { lineId = who; who = null; }
     if (!text && !lineId && isKey(String(who))) { lineId = who; who = null; }
     const v = { id: 'vo' + nextId++, who: who || null, text: text != null ? String(text) : '', lineId, opts, ch: opts.channel === 'radio' ? 'radio' : 'dialog' };
+    if (opts.pre > 0) v.notBefore = performance.now() + opts.pre * 1000;   // למשל צלצול לפני שיחה נכנסת
     if (!v.text && !lineId) v.text = '…';
     return enqueue(v);
   }
@@ -155,6 +156,11 @@ export function createVoices(o) {
   }
   return {
     load, say, stop, update, tick, prefetch, isRecorded,
+    /** ההקלטה כ-AudioBuffer (תוכניות הרדיו) — null אם אין */
+    buffer(key) {   // בלי מטמון: קטע של דקה הוא ~10 מ"ב מפוענח — מי שמבקש מחזיק ומשחרר
+      const ac = o.ac(); if (!ac || !isRecorded(key)) return Promise.resolve(null);
+      return pack(recIndex[key]).then((pk) => (pk[key] ? ac.decodeAudioData(decodeVoice(pk[key])) : null)).catch(() => { stats.failed++; return null; });
+    },
     line: (key) => lines.get(key) || null,
     whenLines: () => linesReady || Promise.resolve(),
     speaking: () => !!(cur || queue.length),

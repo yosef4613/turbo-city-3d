@@ -16,6 +16,8 @@ import { createCars } from './cars.js';
 import { createAmbience } from './ambience.js';
 import { createHost } from './host.js';
 import { createDemo } from './demo.js';
+import { createShows } from './shows.js';
+import { createPlanes } from './planes.js';
 
 const ALIAS = { klasi: 'classic' };
 const VOL_KEYS = { volumeMaster: 'master', volumeMusic: 'music', volumeSfx: 'sfx', volumeVoice: 'voice' };
@@ -23,7 +25,8 @@ const SURF = { sand: 'sand', grass: 'grass', rock: 'road', ground: 'road', water
 const r2 = (x) => Math.round(x * 100) / 100;
 
 export default function create() {
-  let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null;
+  let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null;
+  let lastCall = -1e9, planeSrc = null, planeLook = -1e9, progressRead = false;
   let station = 'kol_turbo', stationList = FB_STATIONS.map((s) => ({ ...s, titles: [] })), hostEvery = [1, 3];
   let mode = 'play', driving = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
@@ -57,13 +60,18 @@ export default function create() {
     applyVolumes();
     cars = createCars(S);
     amb = createAmbience(S);
-    S.hook(() => { const env = envBox.env; if (env) { cars.tick(env); amb.tick(env); } });
+    planes = createPlanes(S);
+    S.hook(() => { const env = envBox.env; if (env) { cars.tick(env); amb.tick(env); planes.tick(env); } });
     S.hook(() => { for (const [h, L] of loops) S.loop('api:' + h, L.name, L.p, L.o); });
     radio = createRadio({
       ac, out: radioOut, emit: (t, p) => ctx.emit(t, p), onError: warn,
       store: { get: () => ctx.storage.get('audioRadio'), set: (v) => ctx.storage.set('audioRadio', v) },
       stations: stationList, night: () => { const t = ctx.clock.tod; return t < 5.5 || t > 21; },
       onSongStart,
+      songLen: demoMode ? [10, 14] : null,
+      program: (sid) => shows.program(sid),
+      breakItem: (sid) => shows.breakItem(sid),
+      onItemStart,
     });
     radio.set(station, false);
     radio.setActive(driving || demoMode);
@@ -97,7 +105,11 @@ export default function create() {
   function pump() {
     if (!A) return;
     voices.tick();
-    if (pumpN++ % 2 === 0) radio.tick();
+    if (pumpN++ % 2 === 0) { radio.tick(); shows.tick(); }
+    if (!progressRead && pumpN > 30) {   // המשחק נטען משמירה: הפרקים שכבר נגמרו — בלי מהדורה
+      progressRead = true;
+      try { const pr = ctx.api('missions').progress(); if (pr) shows.chapterDone(pr.flags && pr.flags.story_complete ? 6 : (+pr.chapter || 1) - 1, true); } catch (e) { /* missions בגיבוי */ }
+    }
     if (demo && demo.running) demo.tick();
     const el = performance.now() - perf.t0;
     if (el > 2000) {
@@ -119,8 +131,14 @@ export default function create() {
       setTimeout(hostTalk, 1400);
     }
   }
+  /* קטע מוקלט מתחיל ברדיו (תוכנית / פרסומת / ג׳ינגל של תוכנית) → מסך הרדיו */
+  function onItemStart(id, it) {
+    if (it.kind === 'jingle' && it.prev && it.prev.show) return;     // ג׳ינגל הסיום — הכותרת כבר על המסך
+    ctx.emit('radio:nowplaying', { station: id, title: it.title, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
+    if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
+  }
   function hostTalk() {
-    if (!radio || !radio.active || radio.station !== 'kol_turbo' || !voices || voices.busy()) return false;
+    if (!radio || !radio.active || radio.station !== 'kol_turbo' || !voices || voices.busy() || radio.inShow() || (shows && shows.live()) || (radio.nowPlaying() || {}).kind === 'ad') return false;
     const line = host.next({ tod: ctx.clock.tod, weather });
     if (!line) return false;
     lastTalk = A ? A.ac.currentTime : 0;
@@ -159,8 +177,8 @@ export default function create() {
     on('mission:step', (e) => { if (e.index > 0) ui('ding', { v: 0.5 }, 4); });
     on('mission:completed', () => ui('missionPass', { v: 0.9 }, 5));
     on('mission:failed', () => ui('missionFail', { v: 0.9 }, 5));
-    on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1) news('chapter_' + (c - 1), true); ui('level', { v: 0.8 }, 5); });
-    on('story:flag', (e) => { if ((e.name === 'ending' || e.name === 'game_complete') && e.value) news('chapter_6', true); });
+    on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1) { news('chapter_' + (c - 1), true); shows.chapterDone(c - 1); } ui('level', { v: 0.8 }, 5); });
+    on('story:flag', (e) => { if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { news('chapter_6', true); shows.chapterDone(6); } });
     on('race:started', () => { if (!A) return; const t = A.ac.currentTime; for (let i = 0; i < 4; i++) A.S.play('countdown', { go: i === 3, v: 0.9 }, { sub: 'ui', prio: 5, at: t + i }); });
     on('race:finished', (e) => { if (e.place === 1) { ui('cheer', { v: 0.6 }, 4); ui('level', { v: 0.8 }, 5); news('race_win', true); } else news('race_lose', true); });
     on('activity:collected', () => ui('ding', { v: 0.7 }, 4));
@@ -173,7 +191,7 @@ export default function create() {
       const cat = weather === 'rain' ? 'weather_rain' : weather === 'storm' ? 'weather_storm' : weather === 'fog' ? 'weather_fog' : prev === 'rain' || prev === 'storm' ? 'weather_sun' : null;
       if (cat) news(cat, weather === 'storm');
     });
-    on('clock:hour', (e) => { const h = +e.hour; if (h === 7) news('morning', false); else if (h === 18) news('evening', false); else if (h === 21) news('night', false); else if (h === 12 && Math.random() < 0.5) news('city_news', false); });
+    on('clock:hour', (e) => { const h = +e.hour; if (!demoMode) shows.hour(h); if (h === 7) news('morning', false); else if (h === 18) news('evening', false); else if (h === 21) news('night', false); else if (h === 12 && Math.random() < 0.5) news('city_news', false); });
     on('ui:phone', (e) => ui(e.open ? 'phoneOpen' : 'phoneClose', { v: 0.8 }, 4));
     on('ui:map', () => ui('click', { v: 0.7 }, 4));
     on('ui:menu', () => ui('click', { v: 0.7 }, 4));
@@ -206,9 +224,25 @@ export default function create() {
     if (vid) { const v = Vs.get(vid); if (v) pk = kindOf(v.type); }
     return {
       now: A.ac.currentTime, V: Vs, W: W(), playerVid: mode0 === 'drive' ? vid : null, playerMode: mode0, playerPos: pos, playerKind: pk, lis,
-      wanted, horn: hornDown, weather, tod: ctx.clock.tod, inCar: mode0 === 'drive', duck: 1,
+      wanted, horn: hornDown, weather, tod: ctx.clock.tod, inCar: mode0 === 'drive', duck: 1, planes: planesNow(),
       kindOf, surface: (x, z) => { const c = ctx.api('city'); if (c.onRoad && c.onRoad(x, z)) return 'road'; const s = W().surfaceAt ? W().surfaceAt(x, z) : null; return SURF[s] || 'road'; },
     };
+  }
+  /* המטוסים: traffic.transit().planes אם הוא מערך של מיקומים; אחרת קריאה בלבד מהקבוצה 'transit' של traffic בסצנה (המטוסים — ילדים עם userData.strobe) */
+  function planesNow() {
+    try {
+      const tr = ctx.api('traffic').transit ? ctx.api('traffic').transit() : null;
+      if (tr && Array.isArray(tr.planes)) return tr.planes.filter((p) => p && Number.isFinite(p.x)).map((p, i) => ({ id: p.id || 'p' + i, x: p.x, y: p.y || 0, z: p.z }));
+      const t = performance.now();
+      if (!planeSrc && t - planeLook > 5000) { planeLook = t; const sc = Rn().scene ? Rn().scene() : null; planeSrc = sc && sc.getObjectByName ? sc.getObjectByName('transit') || null : null; }
+      if (!planeSrc) return null;
+      const out = [];
+      for (const o of planeSrc.children) {
+        if (!o.userData || !o.userData.strobe || !o.visible) continue;
+        const e = o.matrixWorld.elements; out.push({ id: 'pl' + o.id, x: e[12], y: e[13], z: e[14] });
+      }
+      return out;
+    } catch (e) { return null; }
   }
   function kindOf(type) {
     if (kinds.has(type)) return kinds.get(type);
@@ -239,7 +273,16 @@ export default function create() {
       return (radio && radio.nowPlaying()) || { station, title: '' };
     },
     ticker(text) { ctx.emit('radio:ticker', { text: String(text || ''), station }); },
-    say(who, text, opts) { return voices.say(who, text, opts); },
+    say(who, text, opts) {
+      // שיחה נכנסת (missions/comms: kind 'call'): צלצול, והדיבור אחריו. שורות באותה שיחה (< 8 שנ׳ מהקודמת) — בלי צלצול
+      const o = (who && typeof who === 'object' ? who : opts) || {};
+      if (o.kind === 'call') {
+        const t = performance.now();
+        if (t - lastCall > 8000 && A && A.ac.state === 'running') { A.S.play('phoneRing', { v: 0.9 }, { sub: 'ui', prio: 5 }); opts = { ...(opts || {}), pre: 2.3 }; }
+        lastCall = t;
+      }
+      return voices.say(who, text, opts);
+    },
     speaking: () => !!(voices && voices.speaking()),
     stopVoice(id) { if (voices) voices.stop(id); },
   };
@@ -261,7 +304,7 @@ export default function create() {
       ctx = c;
       registerMore();
       demoMode = ctx.test && ctx.params.get('test') === 'audio';
-      const [sd, md] = await Promise.all([ctx.data.json('radio/stations.json'), ctx.data.json('radio/mordechai.json')]);
+      const [sd, md, showsD] = await Promise.all([ctx.data.json('radio/stations.json'), ctx.data.json('radio/mordechai.json'), ctx.data.json('radio/shows.json')]);
       if (sd && Array.isArray(sd.stations) && sd.stations.length) {
         stationList = sd.stations.slice().sort((a, b) => (a.order || 0) - (b.order || 0))
           .map((s) => ({ id: ALIAS[s.id] || s.id, name: s.name, freq: s.freq || '', host: s.host || null, tagline: s.tagline || '', titles: s.songTitles || [] }));
@@ -271,6 +314,9 @@ export default function create() {
       host = createHost(md);
       voices = createVoices({ emit: (t, p) => ctx.emit(t, p), data: ctx.data, ac: () => (A ? A.ac : null), out: () => (A ? A.bus.bus.voice : null), onSpeak: duck, onError: warn });
       await voices.load();
+      shows = createShows({ voices, ac: () => (A ? A.ac : null), radio: () => radio, emit: (t, p) => ctx.emit(t, p), onError: warn,
+        listening: () => !!(A && radio && radio.active && radio.station === 'kol_turbo' && A.ac.state === 'running') });
+      shows.setData(showsD);
       const s = ALIAS[ctx.settings.get('radioStation')] || ctx.settings.get('radioStation');
       if (s && valid(s)) station = s;
       try { const w = ctx.api('render').weather(); if (w) weather = w; } catch (e) { /* render בגיבוי */ }
@@ -279,13 +325,14 @@ export default function create() {
       for (const t of ['pointerdown', 'keydown', 'touchstart']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
       const vis = () => { if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
-      if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
+      if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
       perf.t0 = performance.now();
     },
     update(dt) {
       measure(() => {
         if (ctx.input.pressed('radio')) { const p = P(); if (p.mode && p.mode() === 'drive') api.nextStation(); }
         hornDown = ctx.input.down('horn');
+        if (mode === 'play' && shows) shows.update(dt);
         voices.update(dt);
       });
     },
@@ -305,10 +352,11 @@ export default function create() {
         if (activeAcc >= 0.25) { activeAcc = 0; if (!demoMode) { const m = P().mode ? P().mode() : null; if ((m === 'drive') !== driving) setDriving(m === 'drive'); } }
       });
     },
-    save: () => ({ station }),
-    load(slice) { if (slice && slice.station && valid(ALIAS[slice.station] || slice.station)) setStation(ALIAS[slice.station] || slice.station); },
+    save: () => ({ station, shows: shows ? shows.save() : null }),
+    load(slice) { if (slice && slice.shows && shows) shows.load(slice.shows); if (slice && slice.station && valid(ALIAS[slice.station] || slice.station)) setStation(ALIAS[slice.station] || slice.station); },
     snapshot() {
       const out = { unlocked: !!A, ctx: A ? A.ac.state : 'none', station, title: (api.nowPlaying() || {}).title || '', speaking: api.speaking(), driving };
+      if (shows) out.shows = shows.state();
       if (!A) return out;
       const mx = A.S.state();
       out.mixer = { voices: mx.voices, loops: mx.loops, peak: mx.peak, dropped: mx.dropped, errs: mx.errs };
@@ -316,6 +364,7 @@ export default function create() {
       out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
       out.engines = cars.stats();
       out.amb = amb.state();
+      out.planes = planes.stats();
       out.voice = { current: voices.current(), ...voices.stats() };
       out.cpu = { msPerSec: r2((perf.totMs / Math.max(1, perf.totT)) * 1000), peakMsPerSec: r2(perf.peakSec), msPerFrame: r2((perf.totMs / Math.max(1, perf.totT)) * 1000 / 60), maxTickMs: r2(perf.max) };
       if (demo) out.demo = demo.state();

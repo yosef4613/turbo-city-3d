@@ -1,0 +1,123 @@
+// קורא את data/story/*.json לפי data/story/SCHEMA.md והופך אותם לצורה הפנימית של המנוע (זו ש-register מקבל).
+// הצורה הפנימית: { id, title, chapter, order, giver, kind, summary, start:{after,delay,at,time,weather,requireMoney},
+//   intro, steps:[{id,type,objective,...שדות השלב מה-SCHEMA}], reward:{money,unlock[]}, done:[פעולות], fail }
+// שלב בצורת הגיבוי ({target:{poi|x,z,radius}, objective}) — נהיה drive_to.
+
+// "תפקידי" הרכבים בסיפור → סוגים אפשריים ב-vehicles (הראשון שקיים ב-vehicles.types() נבחר).
+// הסוגים האמיתיים של vehicles עוד לא ידועים — לכן רשימה: שם התפקיד, מזהה מהמחצבה, וסוג כללי של הגיבוי.
+export const ROLES = {
+  pickup_old: { types: ['pickup_old', 'gvan', 'VH-GV-01', 'pickup', 'van'], name: 'הטנדר הישן של זאב', color: 0x2f6fb0 },
+  tow_truck: { types: ['tow_truck', 'VS-TW-01', 'tow'], name: 'הגרר', color: 0xe06a1a },
+  race_car: { types: ['race_car', 'VH-SP-06', 'VH-SP-05', 'supercar', 'sport'], name: 'מכונית המירוץ', color: 0xf2a33a },
+  ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
+  boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
+  speedboat_mm: { types: ['speedboat_mm', 'yacht', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
+  shuki_coupe: { types: ['shuki_coupe', 'VH-SP-01', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
+  grey_sedan: { types: ['grey_sedan', 'VH-SD-02', 'sedan'], name: 'הרכב האפור', color: 0x8a8f96 },
+  mm_truck: { types: ['mm_truck', 'VS-DL-02', 'truck'], name: 'המשאית של מגה־מוטורס', color: 0x2b2b2b, livery: 'mega_motors' },
+  gideon_gt: { types: ['gideon_gt', 'VH-SP-05', 'sport'], name: 'המכונית של גדעון', color: 0x111111 },
+  mm_black_suv: { types: ['mm_black_suv', 'VH-SU-06', 'suv', 'sedan'], name: 'ג׳יפ שחור', color: 0x0d0d0d },
+  festival_racer_1: { types: ['festival_racer_1', 'VH-SP-06', 'sport'], name: 'נהג מהפסטיבל', color: 0x2fb36b },
+  festival_racer_2: { types: ['festival_racer_2', 'VH-SP-01', 'sport'], name: 'נהג מהפסטיבל', color: 0x8e5bd6 },
+  radio_van: { types: ['radio_van', 'VH-MV-02', 'van'], name: 'הניידת של קול טורבו', color: 0xf2a33a },
+  broken_car: { types: ['VH-SD-02', 'VH-HB-03', 'sedan', 'hatch'], name: 'הרכב התקוע', color: 0x9a3b2b },
+  rival: { types: ['VH-SP-01', 'VH-SP-05', 'sport', 'sedan'], name: 'יריב', color: 0x3a7bd5 },
+};
+
+export const RIVAL_COLORS = [0x3a7bd5, 0x2fb36b, 0x8e5bd6, 0xe6402e, 0xf5b700, 0x20b2aa];
+
+const DEFAULT_RADIUS = { drive_to: 20, deliver: 15, boat_to: 30, collect: 6 };
+
+// שלב מהצורה של הגיבוי / register → הצורה של SCHEMA
+export function normalizeStep(s, i) {
+  const step = { ...s };
+  if (!step.id) step.id = 's' + (i + 1);
+  if (!step.type) step.type = step.trigger && !step.target ? 'manual' : 'drive_to';
+  if (step.target && step.type === 'drive_to' && !step.poi && !step.at) {
+    if (step.target.poi) step.poi = step.target.poi;
+    else step.at = { x: step.target.x, z: step.target.z };
+    if (step.target.radius && !step.radius) step.radius = step.target.radius;
+  }
+  step.objective = step.objective ?? step.hint ?? '';
+  if (!step.radius && DEFAULT_RADIUS[step.type]) step.radius = DEFAULT_RADIUS[step.type];
+  return step;
+}
+
+export function normalizeDef(def) {
+  const d = { ...def };
+  d.title = d.title || d.name || d.id;
+  d.chapter = d.chapter || 0;
+  d.kind = d.kind || 'custom';
+  d.start = { after: [], delay: 0, ...(d.start || {}) };
+  d.steps = (d.steps || []).map(normalizeStep);
+  d.reward = d.reward || {};
+  d.done = d.done || [];
+  return d;
+}
+
+// טוען את כל הסיפור: {chapters, defs:[...], order:[id], chars:Map, lines:Map(id→{char,text})}
+export async function loadStory(data) {
+  const chapters = await data.json('story/chapters.json');
+  const charsJ = await data.json('story/characters.json');
+  const side = await data.json('story/side.json');
+  const chars = new Map(((charsJ && charsJ.characters) || []).map((c) => [c.id, c]));
+  const defs = [];
+  const order = [];
+  if (chapters && Array.isArray(chapters.chapters)) {
+    for (const ch of chapters.chapters) {
+      const file = String(ch.file || '').replace(/^data\//, '');
+      const j = file ? await data.json(file) : null;
+      const byId = new Map(((j && j.missions) || []).map((m) => [m.id, m]));
+      for (const mid of ch.missions || []) {
+        const m = byId.get(mid);
+        if (!m) continue;
+        defs.push(normalizeDef({ ...m, kind: 'story', chapter: ch.num, title: m.name }));
+        order.push(mid);
+      }
+    }
+  }
+  const lines = new Map();
+  const walk = (o) => {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.id === 'string' && typeof o.text === 'string' && o.char !== undefined) lines.set(o.id, o);
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k]);
+  };
+  walk(defs);
+  walk(side);
+  return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, order, chars, side, lines };
+}
+
+// קבוצת שורות מכל צורה: {kind, lines} · [שורות] · שורה אחת
+export function asGroup(g, kind = 'scene') {
+  if (!g) return null;
+  if (Array.isArray(g)) return g.length ? { kind, lines: g } : null;
+  if (g.lines) return g.lines.length ? { kind: g.kind || kind, lines: g.lines } : null;
+  if (g.text) return { kind, lines: [g] };
+  return null;
+}
+
+// כל המקומות שהשלב מזכיר (לבדיקות ולהצגה)
+export function stepPlaces(s) {
+  const out = [];
+  for (const k of ['poi', 'at', 'pickup', 'dropoff']) if (s[k]) out.push(s[k]);
+  if (s.landAt) out.push(s.landAt);
+  if (s.route) out.push(...s.route);
+  if (s.target && s.target.route) out.push(...s.target.route);
+  if (s.target && s.target.spawnNear) out.push(s.target.spawnNear);
+  if (s.items) for (const it of s.items) out.push(it.poi || it);
+  return out;
+}
+
+// כל השורות של משימה (לבדיקה ש"כל דמות ושורה קיימות")
+export function defLines(def) {
+  const out = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.id === 'string' && typeof o.text === 'string') out.push(o);
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k]);
+  };
+  walk(def);
+  return out;
+}
