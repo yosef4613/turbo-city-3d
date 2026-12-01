@@ -79,8 +79,10 @@ export default function create() {
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
     const sync = ctx.test || jump;
-    if (terrain) terrain.update(camPos, { sync, lodK: LOD_K[quality()] || 1 });
-    if (veg) veg.refresh(camPos, { sync, qualityLevel: quality() });
+    // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
+    const q = quality();
+    if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low');
+    if (veg) veg.refresh(camPos, sync, q);
     lastCam.copy(camPos);
   }
   const baseUpdate = root.updateMatrixWorld.bind(root);
@@ -213,7 +215,7 @@ export default function create() {
       if (world) { areas3d = createAreas3d(world); root.add(areas3d.group); }
       rebuildVegetation();
       const sp = api.spawn();
-      await terrain.prepare(sp);
+      await terrain.prepare(sp, quality() === 'low');
       const t2 = performance.now();
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);

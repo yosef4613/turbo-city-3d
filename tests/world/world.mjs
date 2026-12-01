@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // בדיקת מערכת העולם (world): Playwright על dist (צריך npm run build קודם).
 // heightAt זהה למחולל (1000 נקודות) · מהירות heightAt · השאלות (מים, רובע, משטח, כביש קרוב, אזור) ·
-// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים) · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
+// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
 import path from 'node:path';
 import fs from 'node:fs';
@@ -118,9 +118,11 @@ try {
         R.setCameraOverride({ x: A.x, y: A.y, z: A.z, lx: B.x, ly: B.y, lz: B.z, fov });
         T.step(2);
         T.render();
-        return { stats: R.stats(), w: T.state().world };
+        return { stats: R.stats(), w: T.state().world, q: R.quality() };
       }, { a, b, fov });
-      ok(`תקציב ציור (${name}): ≤ 120 קריאות, ≤ 700 אלף משולשים`, r.stats.calls <= 120 && r.stats.triangles <= 700000, `${r.stats.calls} קריאות, ${Math.round(r.stats.triangles / 1000)} אלף משולשים; אריחים ${r.w.tiles.join('/')}, עצים ${r.w.treesNear}/${r.w.treesMid}/${r.w.treesFar}, שיחים ${r.w.shrubs}, דשא ${r.w.grass}`);
+      // ב-low (ברירת המחדל על HD 620, סבב 4): התקציב של world עצמו — ≤ 20 קריאות, ≤ 130 אלף משולשים (כולל מעבר הצל)
+      const [maxC, maxT] = r.q === 'low' ? [20, 130000] : [120, 700000];
+      ok(`תקציב ציור (${name}, ${r.q}): ≤ ${maxC} קריאות, ≤ ${maxT / 1000} אלף משולשים`, r.stats.calls <= maxC && r.stats.triangles <= maxT, `${r.stats.calls} קריאות, ${Math.round(r.stats.triangles / 1000)} אלף משולשים; אריחים ${r.w.tiles.join('/')}, עצים ${r.w.treesNear}/${r.w.treesMid}/${r.w.treesFar}, שיחים ${r.w.shrubs}, דשא ${r.w.grass}`);
       if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `world_${name}.png`), timeout: 180000 });
     }
     ok('אין שגיאות בקונסול', errors.length === 0, errors[0] || '');
