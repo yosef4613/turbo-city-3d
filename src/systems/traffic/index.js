@@ -62,6 +62,13 @@ export default function create() {
   const pseudoPool = [];
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const V = () => ctx.api('vehicles');
+  // גשר / סיפון: הכביש (world.raycastGround, כולל city.heightOnRoad) גבוה מהשטח שמתחתיו.
+  // vehicles.spawn/teleport מציבים לפי heightAt — על סיפון הרכב היה נופל לנהר/לים (B07), אז לא מופיעים/מוחזרים שם.
+  function deckLift(x, z) {
+    const w = ctx.api('world');
+    const g = w.raycastGround(x, z), h = w.heightAt(x, z);
+    return Number.isFinite(g) && Number.isFinite(h) ? g - h : 0;
+  }
 
   // ---------- עזרים ----------
   function specOf(type) {
@@ -205,6 +212,7 @@ export default function create() {
     const type = opts.type || pickType(lane.district);
     const sp = specOf(type) || FALLBACK_DIMS;
     const p = pointAt(lane, s, tmpP);
+    if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color: opts.color ?? pickColor() });
     if (!vid) return null;
@@ -668,8 +676,20 @@ export default function create() {
       // רכב שנדחף רחוק מהנתיב ולא רואים אותו — מחזירים לנתיב
       if (a.lostT > 3 && !visible(a.x, a.z)) {
         const p = pointAt(a.lane, Math.max(0, Math.min(a.lane.L, a.s)), tmpP);
-        V().teleport(a.vid, { x: p.x, z: p.z, heading: Math.atan2(p.tx, -p.tz) });
-        a.lostT = 0; a.vT = 0;
+        if (a.lane.bridge || deckLift(p.x, p.z) > 0.8) {
+          if (a.owner === 'traffic' || a.owner === 'bus') { dropAgent(a, true); continue; }
+        } else {
+          V().teleport(a.vid, { x: p.x, z: p.z, heading: Math.atan2(p.tx, -p.tz) });
+          a.lostT = 0; a.vT = 0;
+        }
+      }
+      // מתחת לסיפון (נפל מהגשר / הופיע מתחתיו) — הרכב לא יעלה בחזרה לבד: מעלימים (B07)
+      if ((stepNo + a.id) % 30 === 0 && (a.owner === 'traffic' || a.owner === 'bus')) {
+        // (רק בנתיב גשר או מעל מים — לא רכב בכביש שעובר מתחת למחלף)
+        if ((a.lane.bridge || ctx.api('world').isWater(a.x, a.z)) && deckLift(a.x, a.z) > 1.5) {
+          const g = V().get(a.vid);
+          if (g && g.y < ctx.api('world').raycastGround(a.x, a.z) - 1.5) { dropAgent(a, true); continue; }
+        }
       }
     }
     // 6) הופעה והיעלמות
