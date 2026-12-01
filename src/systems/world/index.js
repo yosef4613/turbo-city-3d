@@ -17,6 +17,8 @@ import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 
 const SIZE = WORLD_SIZE;
+// מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
+const LOD_K = { high: 1, medium: 0.8, low: 0.55 };
 
 // בדיקת תקינות בסיסית של world.json — לא תקין → זורקים, והליבה עוברת לגיבוי
 export function validateWorld(w) {
@@ -52,6 +54,9 @@ export default function create() {
     rebuildVegetation();
   };
   const onQuality = () => { lastCam.set(1e9, 0, 1e9); };
+  // שחזור הקשר WebGL: אטלס העצים הרחוקים צויר ל-render target — התוכן שלו אבד, אופים מחדש (סבב 3)
+  let glCanvas = null;
+  const onGlRestored = () => { try { rebuildVegetation(); } catch (e) { pendingError = e; } };
 
   function quality() {
     const q = (ctx.api('render') && ctx.api('render').quality()) || (ctx.settings && ctx.settings.get('quality')) || 'high';
@@ -74,7 +79,7 @@ export default function create() {
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
     const sync = ctx.test || jump;
-    if (terrain) terrain.update(camPos, { sync });
+    if (terrain) terrain.update(camPos, { sync, lodK: LOD_K[quality()] || 1 });
     if (veg) veg.refresh(camPos, { sync, qualityLevel: quality() });
     lastCam.copy(camPos);
   }
@@ -192,6 +197,8 @@ export default function create() {
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:quality', onQuality);
+      glCanvas = ctx.api('render').canvas ? ctx.api('render').canvas() : null;
+      if (glCanvas) glCanvas.addEventListener('webglcontextrestored', onGlRestored);
       ctx.log(`עולם: מסכות ${Math.round(t1 - t0)} מ"ש, שטח ${Math.round(t2 - t1)} מ"ש, ${veg.count} עצים, Workers: ${terrain.stats.workers}`);
       ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
     },
@@ -233,6 +240,7 @@ export default function create() {
     }),
     dispose() {
       if (ctx) { ctx.off('core:system-fallback', reAdd); ctx.off('render:quality', onQuality); }
+      if (glCanvas) { glCanvas.removeEventListener('webglcontextrestored', onGlRestored); glCanvas = null; }
       ctx && ctx.api('render') && ctx.api('render').remove(root);
       if (terrain) terrain.dispose();
       if (veg) veg.dispose();
