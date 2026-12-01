@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+// סימולציית האיזון של הכלכלה: "שחקן טיפוסי" עובר את 30 המשימות + משימות צד, דקה אחרי דקה,
+// ומחשב כמה דקות משחק עד כל שדרוג, עסק ורכב. ‎--write‎ — כותב את התוצאה לשדה balance ב-data/economy/econ.json.
+// ההנחות (בתוך התוצאה, שדה assumptions): משך כל משימה, זמן הצד בין משימות, שכר העבודות לפי model.js, איסוף הקופות.
+// בודק את היעדים: שדרוג ראשון ≈ 10 דק׳, מכונית־על ראשונה בפרק 3, כל השדרוגים עד סוף הסיפור.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { quoteJob, rankOf } from '../../src/systems/economy/model.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ECON = path.join(ROOT, 'data/economy/econ.json');
+const cfg = JSON.parse(fs.readFileSync(ECON, 'utf8'));
+const chapters = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/chapters.json'), 'utf8')).chapters;
+const side = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/side.json'), 'utf8'));
+
+// --- ההנחות ---
+// משך המשימות (דקות משחק, כולל נסיעה אל נקודת ההתחלה) — לפי סוג השלבים בכל משימה
+const DUR = {
+  m01: 6, m02: 3, m03: 4, m04: 5, m05: 4,
+  m06: 5, m07: 5, m08: 8, m09: 4, m10: 4,
+  m11: 5, m12: 8, m13: 6, m14: 6, m15: 5,
+  m16: 6, m17: 8, m18: 7, m19: 5, m20: 8,
+  m21: 6, m22: 8, m23: 9, m24: 8, m25: 5,
+  m26: 7, m27: 7, m28: 8, m29: 6, m30: 10,
+};
+// זמן הצד אחרי כל משימה (חלק ממשך המשימה): בפרק 1 מעט (העבודות נפתחות במשימות 4–5), אחר כך יותר
+const SIDE_RATIO = { 1: 0.35, 2: 0.6, 3: 0.65, 4: 0.65, 5: 0.6, 6: 0.55 };
+const JOB_DIST = 1500;        // מרחק טיפוסי (מ')
+const JOB_OVERHEAD = 55;      // שניות: נסיעה אל האיסוף, המתנה
+const JOB_EFF = 0.72;         // חלק הזמן המרבי שהשחקן באמת צריך
+const COLLECT_EFF = 0.75;     // כמה מהכנסת העסקים נאספת בפועל (ביקורים, תקרת הקופה)
+const REPAIR_SHARE = 0.03;    // תיקונים — 3% מההכנסה
+const SIDEPAY = process.argv.includes('--sidepay'); // השוואה: השכר של העבודות לפי side.json במקום jobQuote
+
+// הכנסות צד שאינן עבודות (מירוצים, קפיצות, דפי יומן) — מתחלקות על זמן הצד בפרקים 2–6, 70% מהן
+const extraSide = (side.races || []).reduce((a, r) => a + (r.reward || 0) * 0.8, 0)
+  + (side.stunts || []).reduce((a, s) => a + (s.reward || 0), 0)
+  + (side.journal ? side.journal.count * side.journal.reward.perPage + side.journal.reward.all : 0);
+
+// רצף המשימות והתגמולים
+const missions = [];
+for (const ch of chapters) {
+  const file = JSON.parse(fs.readFileSync(path.join(ROOT, ch.file), 'utf8'));
+  const list = Array.isArray(file) ? file : file.missions;
+  for (const id of ch.missions) {
+    const m = list.find((x) => x.id === id);
+    let money = (m.reward && m.reward.money) || 0;
+    for (const s of m.steps || []) for (const a of s.onDone || []) if (a.do === 'money') money += a.amount;
+    const unlock = [...((m.reward && m.reward.unlock) || []), ...(m.done || []).filter((a) => a.do === 'unlock').map((a) => a.what)];
+    missions.push({ id, chapter: ch.num, money, unlock: [...new Set(unlock)], dur: DUR[id] || 6, last: id === ch.missions[ch.missions.length - 1] });
+  }
+}
+const totalSideMin = missions.reduce((a, m) => a + (m.chapter >= 2 ? m.dur * SIDE_RATIO[m.chapter] : 0), 0);
+const extraPerSideMin = (extraSide * 0.7) / totalSideMin;
+
+// --- הקטלוג ---
+const U = cfg.upgrades.parts;
+const upgradeItems = [];
+for (const part of cfg.upgrades.order) for (const L of U[part].levels) upgradeItems.push({ key: `${part}${L.level}`, kind: 'upgrade', part, level: L.level, price: L.price, unlock: L.unlock, chapter: L.chapter || 1, name: `${U[part].name} ${L.level} — ${L.name}` });
+const bizItems = cfg.businesses.list.map((b) => ({ key: 'biz:' + b.id, kind: 'business', id: b.id, price: b.price, chapter: b.chapter, unlock: 'garage', income: b.income, name: b.name }));
+const carItems = cfg.vehicles.list.filter((v) => v.price > 0).map((v) => ({ key: 'car:' + v.id, kind: 'vehicle', id: v.id, price: v.price, chapter: v.chapter, unlock: 'garage', name: v.name }));
+const byKey = new Map([...upgradeItems, ...bizItems, ...carItems].map((x) => [x.key, x]));
+
+// המסלול הטיפוסי — סדר הקניות של שחקן שמשקיע (שדרוגים ראשונים, עסקים קטנים, מכונית־על, השאר)
+const PATH = [
+  'engine1', 'brakes1', 'grip1', 'biz:icecream', 'biz:cafe', 'biz:antenna',
+  'engine2', 'nitro1', 'biz:fishing', 'grip2', 'brakes2', 'car:wedge',
+  'biz:table', 'biz:market', 'biz:cinema', 'engine3', 'biz:fuel', 'nitro2', 'grip3', 'brakes3',
+  'biz:hotel', 'nitro3', 'car:comet', 'biz:mall',
+];
+
+// --- הסימולציה ---
+const S = { t: 0, money: cfg.startMoney, chapter: 1, unlocked: new Set(), up: { engine: 0, brakes: 0, grip: 0, nitro: 0 }, owned: new Set(), income: 0, xp: 0, earned: { missions: 0, jobs: 0, side: 0, business: 0 }, spent: 0 };
+const bought = {};
+const gifted = new Set();
+const afford = {};
+const chapterStart = { 1: 0 };
+const missionAt = {};
+let pathIdx = 0;
+const jobsOpen = () => ['jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance'].some((u) => S.unlocked.has(u));
+const isOpen = (it) => (it.unlock === 'garage' ? S.unlocked.has('garage') : S.unlocked.has(it.unlock)) && S.chapter >= (it.chapter || 1)
+  && (it.kind !== 'upgrade' || S.up[it.part] === it.level - 1);
+
+function tryBuy() {
+  for (;;) {
+    while (pathIdx < PATH.length && bought[PATH[pathIdx]] != null) pathIdx++;
+    const it = byKey.get(PATH[pathIdx]);
+    if (!it || !isOpen(it) || S.money - cfg.reserve < it.price) break;
+    S.money -= it.price; S.spent += it.price;
+    bought[it.key] = Math.round(S.t);
+    if (it.kind === 'upgrade') S.up[it.part] = it.level;
+    if (it.kind === 'business') { S.owned.add(it.id); S.income += it.income; }
+    pathIdx++;
+  }
+  for (const it of byKey.values()) if (afford[it.key] == null && (it.kind !== 'upgrade' ? true : true) && (it.unlock === 'garage' ? S.unlocked.has('garage') : S.unlocked.has(it.unlock)) && S.chapter >= it.chapter && S.money >= it.price) afford[it.key] = Math.round(S.t);
+}
+
+function minute(kind) {
+  // עסקים
+  const biz = S.income * COLLECT_EFF;
+  S.money += biz; S.earned.business += biz;
+  if (kind === 'side') {
+    if (jobsOpen()) {
+      const q = quoteJob(cfg, 'taxi', { distance: JOB_DIST, smooth: 0.5, xp: S.xp });
+      const q2 = quoteJob(cfg, 'delivery', { distance: JOB_DIST, timeLeft: (1 - JOB_EFF) * q.timeLimit, xp: S.xp });
+      let pay = (q.total + q2.total) / 2;
+      if (SIDEPAY) { // השכר לפי הנוסחה של side.json (מה ש-missions עושה היום), ועוד בונוס הדרגה של economy
+        const t = side.jobs.taxi.template.reward, d = side.jobs.delivery.template.reward;
+        const p1 = (t.base + t.perMeter * JOB_DIST) * (1 + t.tipForSmooth * (1 - JOB_EFF)), p2 = (d.base + d.perMeter * JOB_DIST) * (1 + d.timeBonus * (1 - JOB_EFF));
+        pay = ((p1 + p2) / 2) * (q.total / Math.max(1, q.pay));
+      }
+      const secs = JOB_EFF * q.timeLimit + JOB_OVERHEAD;
+      const perMin = (pay / secs) * 60;
+      S.money += perMin * (1 - REPAIR_SHARE); S.earned.jobs += perMin; S.xp += perMin * cfg.jobs.ranks.xpPerPay;
+    }
+    if (S.chapter >= 2) { S.money += extraPerSideMin; S.earned.side += extraPerSideMin; }
+  }
+  S.t += 1;
+  tryBuy();
+}
+
+for (const m of missions) {
+  for (let i = 0; i < m.dur; i++) minute('mission');
+  S.money += m.money; S.earned.missions += Math.max(0, m.money);
+  if (m.money < 0) S.spent -= m.money; // הסירה (m19) — קנייה בתוך המשימה
+  for (const u of m.unlock) S.unlocked.add(u);
+  if (m.id === 'm02') { S.unlocked.add('garage'); }
+  const gift = cfg.upgrades.gifts[m.id];
+  if (gift) for (const p of cfg.upgrades.order) if (gift[p]) {
+    S.up[p] = Math.min(3, S.up[p] + gift[p]);
+    for (let l = 1; l <= S.up[p]; l++) if (bought[p + l] == null) { bought[p + l] = Math.round(S.t); gifted.add(p + l); }
+  }
+  missionAt[m.id] = Math.round(S.t);
+  if (m.last && m.chapter < 6) { S.chapter = m.chapter + 1; chapterStart[S.chapter] = Math.round(S.t); }
+  tryBuy();
+  const sideMin = Math.round(m.dur * SIDE_RATIO[m.chapter]);
+  for (let i = 0; i < sideMin; i++) minute('side');
+}
+const storyEnd = Math.round(S.t);
+// אחרי הסיפור: ממשיכים לשחק (צד) עד שהכול נקנה, או 120 דקות
+S.unlocked.add('lighthouse_on');
+let extra = 0;
+while (pathIdx < PATH.length && extra < 120) { minute('side'); extra++; }
+
+const chapterOf = (t) => { let c = 1; for (const [k, v] of Object.entries(chapterStart)) if (t >= v) c = Math.max(c, +k); return c; };
+const rows = [];
+for (const it of [...upgradeItems, ...bizItems, ...carItems]) {
+  const at = bought[it.key] != null ? bought[it.key] : afford[it.key];
+  rows.push({ key: it.key, kind: it.kind, name: it.name, price: it.price, min: at != null ? at : null, chapter: at != null ? chapterOf(at) : null, path: bought[it.key] != null, ...(gifted.has(it.key) ? { gift: true } : {}) });
+}
+rows.sort((a, b) => (a.min == null) - (b.min == null) || a.min - b.min);
+
+const firstUpgrade = Math.min(...upgradeItems.map((it) => bought[it.key] ?? Infinity));
+const firstSuper = bought['car:wedge'];
+const allUp = Math.max(...upgradeItems.map((it) => bought[it.key] ?? Infinity));
+const goals = {
+  firstUpgradeMin: firstUpgrade,
+  firstUpgradeOk: firstUpgrade >= 7 && firstUpgrade <= 13,
+  firstSupercarMin: firstSuper ?? null,
+  firstSupercarChapter: firstSuper != null ? chapterOf(firstSuper) : null,
+  firstSupercarOk: firstSuper != null && chapterOf(firstSuper) === 3,
+  allUpgradesMin: Number.isFinite(allUp) ? allUp : null,
+  allUpgradesOk: Number.isFinite(allUp) && allUp <= storyEnd,
+};
+const balance = {
+  note: 'נוצר אוטומטית: node tests/economy/balance.mjs --write. min — דקות משחק מההתחלה עד הקנייה (במסלול הטיפוסי — path:true) או עד שיש מספיק כסף (path:false). chapter — הפרק באותו רגע.',
+  assumptions: {
+    missionMinutes: DUR, sideRatio: SIDE_RATIO, jobDistance: JOB_DIST, jobOverheadSec: JOB_OVERHEAD, jobTimeUsed: JOB_EFF,
+    businessCollected: COLLECT_EFF, repairsShare: REPAIR_SHARE, reserve: cfg.reserve, gameHourRealSec: 60, extraSidePerMin: Math.round(extraPerSideMin),
+  },
+  story: { minutes: storyEnd, chapterStart, missionDone: missionAt },
+  goals,
+  totals: { earnedMissions: Math.round(S.earned.missions), earnedJobs: Math.round(S.earned.jobs), earnedSide: Math.round(S.earned.side), earnedBusiness: Math.round(S.earned.business), spent: Math.round(S.spent), moneyAtEnd: Math.round(S.money), jobRankAtStoryEnd: rankOf(S.xp, cfg.jobs.ranks) },
+  path: PATH,
+  table: rows,
+};
+
+console.log(`הסיפור: ${storyEnd} דק׳ · פרקים מתחילים ב:`, JSON.stringify(chapterStart));
+console.log(`שדרוג ראשון: ${goals.firstUpgradeMin} דק׳ ${goals.firstUpgradeOk ? '✓' : '✗'} · מכונית־על ראשונה: ${goals.firstSupercarMin} דק׳ (פרק ${goals.firstSupercarChapter}) ${goals.firstSupercarOk ? '✓' : '✗'} · כל השדרוגים: ${goals.allUpgradesMin} דק׳ ${goals.allUpgradesOk ? '✓' : '✗'}`);
+console.log('סה"כ:', JSON.stringify(balance.totals));
+for (const r of rows) console.log(`${String(r.min ?? '—').padStart(4)} דק׳  פרק ${r.chapter ?? '—'}  ${r.gift ? '★' : r.path ? '●' : '○'}  ₪${String(r.price).padStart(6)}  ${r.name}`);
+
+if (process.argv.includes('--write') && !SIDEPAY) {
+  cfg.balance = balance;
+  fs.writeFileSync(ECON, JSON.stringify(cfg, null, 1) + '\n');
+  console.log('נכתב ל-' + path.relative(ROOT, ECON));
+}
+const pass = goals.firstUpgradeOk && goals.firstSupercarOk && goals.allUpgradesOk;
+if (process.argv.includes('--check') && !pass) process.exit(1);

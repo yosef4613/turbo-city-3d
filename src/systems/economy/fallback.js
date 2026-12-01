@@ -35,12 +35,33 @@ export default function createEconomyFallback() {
     paint: () => false,
     unlock(feature) { if (!unlockedSet.has(feature)) { unlockedSet.add(feature); ctx.emit('economy:unlocked', { feature }); } },
     unlocked: (feature) => unlockedSet.has(feature),
+    // הרחבות של המערכת המלאה (בקשה לחוזה — ראו index.js): בגיבוי — ערכים ריקים
+    history: () => [],
+    paintCatalog: () => [],
+    vehicleCatalog: () => [],
+    ownedVehicles: () => [],
+    buyVehicle: () => false,
+    takeVehicle: () => null,
+    previewUpgrade: () => null,
+    previewPaint: () => null,
+    previewVehicle: () => null,
+    preview: () => null,
+    endPreview: () => true,
+    confirmPreview: () => false,
+    garageView: () => null,
+    sellBusiness: () => false,
+    collect: () => 0,
+    jobs: () => [],
+    jobQuote: () => null,
+    chapter: () => 1,
   };
 
   return {
     id: 'economy',
     needs: ['core'],
-    async init(c) { ctx = c; },
+    async init(c) {
+      ctx = c;
+    },
     update() {},
     save: () => ({ money, unlocked: [...unlockedSet] }),
     load(s) {

@@ -1,0 +1,1267 @@
+{
+ "version": 1,
+ "note": "הכלכלה של טורבו סיטי 3D. המקור: quarry/world/econ.js (ECON_PROPS, ECON_PRO, ECON_RANK_XP, UPGRADE_PRICES, ECON_TOW), data/story (תגמולי המשימות), quarry/INDEX.md (המותגים). שעה של משחק = 60 שניות אמיתיות (timeScale 1). המספרים כאן — הכלכלה; האיזון (balance) נכתב מחדש ב-node tests/economy/balance.mjs --write.",
+ "startMoney": 500,
+ "reserve": 200,
+ "unlocks": {
+  "garage": "המוסך של זאב: תיקון, צבע ורמה 1 של מנוע, בלמים ואחיזה. נפתח בסוף משימה 2 (המפתחות) — או כשנפתח garage_save.",
+  "garage_upgrades": "הסדנה של שבתי: רמות 2–3, ניטרו וצבעים מיוחדים. נפתח במשימה 8.",
+  "freeRoam": "בלי מנוע סיפור פעיל (missions בגיבוי) — הכול פתוח, פרק 6."
+ },
+ "upgrades": {
+  "order": [
+   "engine",
+   "brakes",
+   "grip",
+   "nitro"
+  ],
+  "parts": {
+   "engine": {
+    "name": "מנוע",
+    "icon": "engine",
+    "desc": "יותר כוח ומהירות מרבית גבוהה יותר",
+    "effect": {
+     "power": 0.06,
+     "vmax": 0.025
+    },
+    "levels": [
+     {
+      "level": 1,
+      "price": 500,
+      "name": "כיוונון של זאב",
+      "unlock": "garage"
+     },
+     {
+      "level": 2,
+      "price": 1600,
+      "name": "ערכת טורבו של שבתי",
+      "unlock": "garage_upgrades"
+     },
+     {
+      "level": 3,
+      "price": 3400,
+      "name": "מנוע מירוץ",
+      "unlock": "garage_upgrades",
+      "chapter": 3
+     }
+    ]
+   },
+   "brakes": {
+    "name": "בלמים",
+    "icon": "brakes",
+    "desc": "עוצרים מוקדם יותר, נכנסים לפנייה מהר יותר",
+    "effect": {
+     "brake": 0.07
+    },
+    "levels": [
+     {
+      "level": 1,
+      "price": 400,
+      "name": "רפידות חדשות",
+      "unlock": "garage"
+     },
+     {
+      "level": 2,
+      "price": 1100,
+      "name": "דיסקים מאווררים",
+      "unlock": "garage_upgrades"
+     },
+     {
+      "level": 3,
+      "price": 2400,
+      "name": "בלמי מירוץ",
+      "unlock": "garage_upgrades",
+      "chapter": 3
+     }
+    ]
+   },
+   "grip": {
+    "name": "אחיזה",
+    "icon": "tire",
+    "desc": "צמיגים ומתלים — פחות החלקה, דריפט מבוקר",
+    "effect": {
+     "grip": 0.055
+    },
+    "levels": [
+     {
+      "level": 1,
+      "price": 500,
+      "name": "צמיגי כביש",
+      "unlock": "garage"
+     },
+     {
+      "level": 2,
+      "price": 1300,
+      "name": "צמיגי ספורט ומתלים",
+      "unlock": "garage_upgrades"
+     },
+     {
+      "level": 3,
+      "price": 2800,
+      "name": "צמיגי מסלול",
+      "unlock": "garage_upgrades",
+      "chapter": 3
+     }
+    ]
+   },
+   "nitro": {
+    "name": "ניטרו",
+    "icon": "nitro",
+    "desc": "דחיפה קצרה וחזקה — Shift",
+    "effect": {
+     "boost": 0.12,
+     "capacity": 0.33
+    },
+    "levels": [
+     {
+      "level": 1,
+      "price": 900,
+      "name": "בלון ניטרו",
+      "unlock": "garage_upgrades"
+     },
+     {
+      "level": 2,
+      "price": 2000,
+      "name": "שני בלונים",
+      "unlock": "garage_upgrades",
+      "chapter": 3
+     },
+     {
+      "level": 3,
+      "price": 4000,
+      "name": "הניטרו של שוקי",
+      "unlock": "garage_upgrades",
+      "chapter": 4
+     }
+    ]
+   }
+  },
+  "effectNote": "ההשפעה לכל רמה — כמו ב-derive של vehicles (מנוע: הספק ‎+6%‎, מהירות מרבית ‎+2.5%‎; בלמים ‎+7%‎; אחיזה ‎+5.5%‎; ניטרו: דחיפה ‎+12%‎, מכל ‎+33%‎). כאן רק לתצוגה לפני קנייה.",
+  "gifts": {
+   "m08": {
+    "engine": 1,
+    "brakes": 1,
+    "note": "שבתי מתקין את ערכת המנוע ואת הבלמים שהבאת במשימה — רמה אחת בחינם לכל אחד (עד 3)"
+   }
+  }
+ },
+ "repair": {
+  "note": "מחיר = max(min, נזק × (base + perValue × ערך הרכב)), מעוגל ל-10. נזק 0–1 (או 0–100).",
+  "base": 220,
+  "perValue": 0.035,
+  "min": 40,
+  "freeBelow": 0.02,
+  "defaultValue": 3000
+ },
+ "paint": {
+  "price": 150,
+  "palette": [
+   {
+    "id": "red",
+    "name": "אדום",
+    "hex": "#C8312B"
+   },
+   {
+    "id": "blue",
+    "name": "כחול",
+    "hex": "#2F7FD1"
+   },
+   {
+    "id": "pearl",
+    "name": "לבן פנינה",
+    "hex": "#F1F1EE"
+   },
+   {
+    "id": "black",
+    "name": "שחור",
+    "hex": "#15181C"
+   },
+   {
+    "id": "silver",
+    "name": "כסף",
+    "hex": "#AEB4BA"
+   },
+   {
+    "id": "yellow",
+    "name": "צהוב טורבו",
+    "hex": "#F5B700"
+   },
+   {
+    "id": "seagreen",
+    "name": "ירוק ים",
+    "hex": "#1F8A70"
+   },
+   {
+    "id": "orange",
+    "name": "כתום",
+    "hex": "#E06A1A"
+   },
+   {
+    "id": "bordeaux",
+    "name": "בורדו",
+    "hex": "#6E1F2B"
+   },
+   {
+    "id": "teal",
+    "name": "טורקיז",
+    "hex": "#2AA6B8"
+   },
+   {
+    "id": "graphite",
+    "name": "אפור כהה",
+    "hex": "#4A4F55"
+   },
+   {
+    "id": "cream",
+    "name": "שמנת",
+    "hex": "#E9DFC8"
+   }
+  ],
+  "special": [
+   {
+    "id": "turbo_blue",
+    "name": "כחול טורבו",
+    "hex": "#62C8F4",
+    "price": 800,
+    "chapter": 1,
+    "unlock": "garage",
+    "note": "הצבע של הצוות"
+   },
+   {
+    "id": "bay_turquoise",
+    "name": "טורקיז המפרץ",
+    "hex": "#3FC1C9",
+    "price": 700,
+    "chapter": 2,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "turbo_gold",
+    "name": "זהב טורבו",
+    "hex": "#FFE08A",
+    "price": 1200,
+    "chapter": 2,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "sunset",
+    "name": "שקיעה במפרץ",
+    "hex": "#F08A5D",
+    "price": 900,
+    "chapter": 3,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "dusk",
+    "name": "סגול דמדומים",
+    "hex": "#6B4C8A",
+    "price": 900,
+    "chapter": 3,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "lime",
+    "name": "ליים חשמלי",
+    "hex": "#8FD31A",
+    "price": 1000,
+    "chapter": 3,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "carbon",
+    "name": "קרבון",
+    "hex": "#202328",
+    "price": 1500,
+    "chapter": 4,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "eagle_navy",
+    "name": "כחול \"הנשר\"",
+    "hex": "#1D2B4F",
+    "price": 1400,
+    "chapter": 5,
+    "unlock": "garage_upgrades"
+   },
+   {
+    "id": "lighthouse",
+    "name": "אור המגדלור",
+    "hex": "#FFF4C2",
+    "price": 2500,
+    "unlock": "lighthouse_on",
+    "note": "נפתח אחרי המירוץ הגדול"
+   }
+  ]
+ },
+ "vehicles": {
+  "note": "12 הדגמים של quarry/vehicles (CAR_PICK). type — המזהה ב-vehicles.types(); q — המזהה במחצבה (גם הוא מתקבל ב-spawn). chapter — הפרק שבו הדגם נכנס למוסך. הרכב הקנוי מחכה במוסך של טורבו.",
+  "list": [
+   {
+    "id": "oldpickup",
+    "q": "VH-GV-01",
+    "name": "הטנדר הישן",
+    "price": 0,
+    "chapter": 1,
+    "owned": true,
+    "class": "story",
+    "desc": "הטנדר הכחול של זאב — איתו הכול התחיל"
+   },
+   {
+    "id": "hatch",
+    "q": "VH-HB-03",
+    "name": "עירונית",
+    "price": 1800,
+    "chapter": 1,
+    "class": "city",
+    "desc": "קטנה וזריזה — הכי טובה בסמטאות של העיר העתיקה"
+   },
+   {
+    "id": "sedan",
+    "q": "VH-SD-02",
+    "name": "משפחתית",
+    "price": 2600,
+    "chapter": 1,
+    "class": "city",
+    "desc": "נוחה, אמינה, חמישה מושבים"
+   },
+   {
+    "id": "pickup",
+    "q": "VH-PK-02",
+    "name": "טנדר",
+    "price": 3200,
+    "chapter": 1,
+    "class": "work",
+    "desc": "דאבל קבינה — עבודות ומשלוחים קטנים"
+   },
+   {
+    "id": "minivan",
+    "q": "VH-MV-02",
+    "name": "מיניוואן",
+    "price": 3600,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שבעה מושבים — כל הצוות ברכב אחד"
+   },
+   {
+    "id": "jeep",
+    "q": "VH-SU-06",
+    "name": "ג׳יפ",
+    "price": 4800,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "שטח קלאסי — הגבעות, החוף והשבילים"
+   },
+   {
+    "id": "ev",
+    "q": "VH-SD-06",
+    "name": "חשמלית",
+    "price": 5200,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שקטה ומהירה מאוד מהמקום"
+   },
+   {
+    "id": "suv",
+    "q": "VH-SU-02",
+    "name": "רכב שטח",
+    "price": 5800,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "גדול ויציב, גם בגשם"
+   },
+   {
+    "id": "sport",
+    "q": "VH-SP-01",
+    "name": "ספורט",
+    "price": 7500,
+    "chapter": 2,
+    "class": "sport",
+    "desc": "קופה ספורט — המירוצים של שוקי"
+   },
+   {
+    "id": "luxury",
+    "q": "VH-PR-02",
+    "name": "יוקרה",
+    "price": 8800,
+    "chapter": 3,
+    "class": "luxury",
+    "desc": "כמו של גדעון. רק שלך"
+   },
+   {
+    "id": "wedge",
+    "q": "VH-SP-05",
+    "name": "מכונית־על \"טריז\"",
+    "price": 10000,
+    "chapter": 3,
+    "class": "super",
+    "desc": "טריז חד ודלתות מספריים — מכונית־העל הראשונה"
+   },
+   {
+    "id": "comet",
+    "q": "VH-SP-06",
+    "name": "מכונית־על \"שביט\"",
+    "price": 17000,
+    "chapter": 4,
+    "class": "super",
+    "desc": "טיפה עגולה ודלתות פרפר — הכי מהירה בעיר"
+   }
+  ],
+  "story": {
+   "tow_truck": {
+    "types": [
+     "tow"
+    ],
+    "name": "הגרר של המוסך",
+    "value": 6000
+   },
+   "boat_motor": {
+    "types": [
+     "motorboat"
+    ],
+    "name": "סירת המנוע של קפטן נחום",
+    "value": 5000,
+    "boat": true
+   },
+   "race_car": {
+    "types": [
+     "racecar",
+     "race_car",
+     "sport"
+    ],
+    "name": "מכונית המירוץ של שבתי",
+    "value": 22000,
+    "color": "#F5B700"
+   },
+   "classic_eagle": {
+    "types": [
+     "classic_eagle",
+     "classic",
+     "luxury"
+    ],
+    "name": "\"הנשר\" הקלאסית",
+    "value": 25000,
+    "color": "#1D2B4F"
+   }
+  },
+  "spot": {
+   "poi": "garage_turbo",
+   "ahead": 16,
+   "side": 0,
+   "note": "החניה מול המוסך: הרכבים הקנויים והתצוגה לפני קנייה"
+  }
+ },
+ "businesses": {
+  "note": "10 עסקים מתוך 23 של המקור (quarry PICK). income — ₪ לשעת משחק (במקור: לדקה של משחק פעיל — אותו דבר כששעה = דקה). המחיר: החזר השקעה של 60/75/90 דקות במקום 600–720 (המשחק הקצר יותר). building — הבניין הקרוב ל-POI עם use מתאים (נבחר בזמן ריצה מ-world.json).",
+  "tillHours": 16,
+  "sell": 0.75,
+  "remoteFee": 0.1,
+  "collectRadius": 45,
+  "list": [
+   {
+    "id": "icecream",
+    "src": "C2-ICECREAM",
+    "brand": "icecream",
+    "name": "גלידת הכפר",
+    "kind": "קטן",
+    "type": "דוכן גלידה",
+    "poi": "promenade",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 0,
+    "income": 8,
+    "price": 500,
+    "chapter": 1,
+    "colors": {
+     "deep": "#8f1e30",
+     "accent": "#f4c7a0",
+     "light": "#fbeccf"
+    },
+    "slogan": "גלידה מחלב טרי",
+    "note": "דוכן על הטיילת"
+   },
+   {
+    "id": "cafe",
+    "src": "C2-CAFE",
+    "brand": "cafe",
+    "name": "קפה טורבו",
+    "kind": "קטן",
+    "type": "בית קפה",
+    "poi": "city_square",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 0,
+    "income": 11,
+    "price": 700,
+    "chapter": 1,
+    "colors": {
+     "deep": "#2a140a",
+     "accent": "#d99a4e",
+     "light": "#f3e6c8"
+    },
+    "slogan": "הקפה של העיר",
+    "note": "בית הקפה בכיכר העיר"
+   },
+   {
+    "id": "antenna",
+    "src": "D2-PHONES",
+    "brand": "antenna",
+    "name": "אנטנה",
+    "kind": "קטן",
+    "type": "חנות טלפונים",
+    "poi": "mall",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 1,
+    "income": 12,
+    "price": 750,
+    "chapter": 1,
+    "colors": {
+     "deep": "#032a6b",
+     "accent": "#43c8f2",
+     "light": "#ffffff"
+    },
+    "slogan": "תמיד בקליטה",
+    "note": "חנות טלפונים ליד הקניון"
+   },
+   {
+    "id": "fishing",
+    "src": "C2-FISH",
+    "brand": "fishing",
+    "name": "קרס וחכה",
+    "kind": "בינוני",
+    "type": "חנות דיג",
+    "poi": "marina",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 0,
+    "income": 15,
+    "price": 1100,
+    "chapter": 2,
+    "colors": {
+     "deep": "#03294a",
+     "accent": "#35b2e8",
+     "light": "#eef4f7"
+    },
+    "slogan": "כל מה שצריך לדייג",
+    "note": "קפטן נחום שולח לקוחות"
+   },
+   {
+    "id": "table",
+    "src": "C2-RESTAURANT",
+    "brand": "table",
+    "name": "שולחן העיר",
+    "kind": "בינוני",
+    "type": "מסעדה",
+    "poi": "old_town_market",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 0,
+    "income": 19,
+    "price": 1400,
+    "chapter": 2,
+    "colors": {
+     "deep": "#490f0e",
+     "accent": "#ebc39e",
+     "light": "#fbeee0"
+    },
+    "slogan": "אוכל ביתי כל יום",
+    "note": "מסעדה בשוק של העיר העתיקה"
+   },
+   {
+    "id": "market",
+    "src": "B4-S1",
+    "brand": "market",
+    "name": "שוק העיר",
+    "kind": "בינוני",
+    "type": "דוכנים בשוק",
+    "poi": "old_town_market",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 1,
+    "income": 22,
+    "price": 1650,
+    "chapter": 2,
+    "colors": {
+     "deep": "#0b4a1f",
+     "accent": "#f08a24",
+     "light": "#f8eac7"
+    },
+    "slogan": "הטוב של השוק, בעיר שלך",
+    "note": "הדוכנים בשוק"
+   },
+   {
+    "id": "cinema",
+    "src": "D2-CINEMA",
+    "brand": "cinema",
+    "name": "קולנוע השדרה",
+    "kind": "בינוני",
+    "type": "קולנוע",
+    "poi": "mall",
+    "use": [
+     "commercial",
+     "mixed"
+    ],
+    "pick": 2,
+    "income": 24,
+    "price": 1800,
+    "chapter": 2,
+    "colors": {
+     "deep": "#4a0f1c",
+     "accent": "#f2c45a",
+     "light": "#ffffff"
+    },
+    "slogan": "כל ערב — סרט על המסך הגדול",
+    "note": "קולנוע במרכז העסקים"
+   },
+   {
+    "id": "fuel",
+    "src": "D3-FUEL",
+    "brand": "fuel",
+    "name": "דלק טורבו",
+    "kind": "גדול",
+    "type": "תחנת דלק",
+    "poi": "gas_station_1",
+    "use": [
+     "commercial",
+     "mixed",
+     "industrial"
+    ],
+    "pick": 0,
+    "income": 48,
+    "price": 4300,
+    "chapter": 3,
+    "colors": {
+     "deep": "#041f45",
+     "accent": "#e65f0b",
+     "light": "#ffffff"
+    },
+    "slogan": "אנרגיה לדרך שלך",
+    "note": "תחנת הדלק במערב העיר"
+   },
+   {
+    "id": "hotel",
+    "src": "D2-HOTEL-1",
+    "brand": "hotel",
+    "name": "המלון הגדול",
+    "kind": "גדול",
+    "type": "מלון",
+    "poi": "promenade",
+    "use": [
+     "hotel",
+     "mixed",
+     "commercial"
+    ],
+    "pick": 0,
+    "income": 66,
+    "price": 5900,
+    "chapter": 4,
+    "colors": {
+     "deep": "#1d2b4f",
+     "accent": "#d4af37",
+     "light": "#ffffff"
+    },
+    "slogan": "בית לכל אורח בעיר",
+    "note": "המלון מול הים"
+   },
+   {
+    "id": "mall",
+    "src": "C2-MALL",
+    "brand": "mall",
+    "name": "קניון טורבו",
+    "kind": "גדול",
+    "type": "קניון",
+    "poi": "mall",
+    "use": [
+     "landmark",
+     "commercial"
+    ],
+    "pick": 0,
+    "income": 85,
+    "price": 7700,
+    "chapter": 5,
+    "colors": {
+     "deep": "#25083f",
+     "accent": "#f2c230",
+     "light": "#ffffff"
+    },
+    "slogan": "כל העיר תחת גג אחד",
+    "note": "העסק הגדול ביותר"
+   }
+  ]
+ },
+ "jobs": {
+  "note": "השכר = rate (₪ לדקה, ECON_PRO) × 0.7 × הזמן המרבי (בדקות; time.base + time.perMeter × מרחק — מ-data/story/side.json) × מקום × סביבה × דרגה, ועוד בונוס. מעוגל ל-10. XP = השכר × 0.1.",
+  "expect": 0.7,
+  "list": {
+   "taxi": {
+    "name": "מונית",
+    "rate": 200,
+    "unlock": "jobs:taxi",
+    "vehicle": "taxi",
+    "time": {
+     "base": 60,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "smooth",
+     "max": 0.4,
+     "label": "טיפ על נסיעה חלקה"
+    },
+    "night": 0.15
+   },
+   "delivery": {
+    "name": "משלוחים",
+    "rate": 220,
+    "unlock": "jobs:delivery",
+    "vehicle": "truck",
+    "time": {
+     "base": 60,
+     "perMeter": 0.09
+    },
+    "bonus": {
+     "kind": "time",
+     "max": 0.5,
+     "label": "בונוס זמן"
+    }
+   },
+   "ambulance": {
+    "name": "אמבולנס",
+    "rate": 240,
+    "unlock": "jobs:ambulance",
+    "vehicle": "ambulance",
+    "time": {
+     "base": 50,
+     "perMeter": 0.08
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "נסיעה עדינה"
+    },
+    "storm": 0.25
+   },
+   "tow": {
+    "name": "גרר",
+    "rate": 210,
+    "unlock": "jobs:tow",
+    "vehicle": "tow",
+    "time": {
+     "base": 90,
+     "perMeter": 0.12
+    },
+    "fee": {
+     "base": 150,
+     "per10m": 1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.2,
+     "label": "בלי שריטה"
+    },
+    "storm": 0.25
+   },
+   "racing": {
+    "name": "מירוצים",
+    "rate": null,
+    "unlock": "jobs:races",
+    "prize": [
+     1,
+     0.5,
+     0.25
+    ],
+    "defaultPrize": 600
+   }
+  },
+  "alias": {
+   "race": "racing",
+   "races": "racing",
+   "towing": "tow",
+   "tow_truck": "tow",
+   "deliveries": "delivery",
+   "cab": "taxi"
+  },
+  "ranks": {
+   "xp": [
+    0,
+    300,
+    900,
+    2000,
+    4000
+   ],
+   "names": [
+    "מתחיל",
+    "מקצוען",
+    "ותיק",
+    "מומחה",
+    "אגדה"
+   ],
+   "bonus": 0.05,
+   "xpPerPay": 0.1
+  },
+  "places": {
+   "note": "מכפיל לפי הרובע של היעד (style ב-world.json)",
+   "downtown": 1,
+   "oldtown": 1.05,
+   "marina": 1.05,
+   "suburbs": 1,
+   "hills": 1.15,
+   "port_airport": 1.1,
+   "sports": 1.05,
+   "island": 1.3,
+   "rural": 1.2
+  }
+ },
+ "balance": {
+  "note": "נוצר אוטומטית: node tests/economy/balance.mjs --write. min — דקות משחק מההתחלה עד הקנייה (במסלול הטיפוסי — path:true) או עד שיש מספיק כסף (path:false). chapter — הפרק באותו רגע.",
+  "assumptions": {
+   "missionMinutes": {
+    "m01": 6,
+    "m02": 3,
+    "m03": 4,
+    "m04": 5,
+    "m05": 4,
+    "m06": 5,
+    "m07": 5,
+    "m08": 8,
+    "m09": 4,
+    "m10": 4,
+    "m11": 5,
+    "m12": 8,
+    "m13": 6,
+    "m14": 6,
+    "m15": 5,
+    "m16": 6,
+    "m17": 8,
+    "m18": 7,
+    "m19": 5,
+    "m20": 8,
+    "m21": 6,
+    "m22": 8,
+    "m23": 9,
+    "m24": 8,
+    "m25": 5,
+    "m26": 7,
+    "m27": 7,
+    "m28": 8,
+    "m29": 6,
+    "m30": 10
+   },
+   "sideRatio": {
+    "1": 0.35,
+    "2": 0.6,
+    "3": 0.65,
+    "4": 0.65,
+    "5": 0.6,
+    "6": 0.55
+   },
+   "jobDistance": 1500,
+   "jobOverheadSec": 55,
+   "jobTimeUsed": 0.72,
+   "businessCollected": 0.75,
+   "repairsShare": 0.03,
+   "reserve": 200,
+   "gameHourRealSec": 60,
+   "extraSidePerMin": 143
+  },
+  "story": {
+   "minutes": 292,
+   "chapterStart": {
+    "1": 0,
+    "2": 28,
+    "3": 68,
+    "4": 116,
+    "5": 170,
+    "6": 230
+   },
+   "missionDone": {
+    "m01": 6,
+    "m02": 11,
+    "m03": 16,
+    "m04": 22,
+    "m05": 28,
+    "m06": 34,
+    "m07": 42,
+    "m08": 53,
+    "m09": 62,
+    "m10": 68,
+    "m11": 75,
+    "m12": 86,
+    "m13": 97,
+    "m14": 107,
+    "m15": 116,
+    "m16": 125,
+    "m17": 137,
+    "m18": 149,
+    "m19": 159,
+    "m20": 170,
+    "m21": 181,
+    "m22": 193,
+    "m23": 207,
+    "m24": 220,
+    "m25": 230,
+    "m26": 240,
+    "m27": 251,
+    "m28": 263,
+    "m29": 273,
+    "m30": 286
+   }
+  },
+  "goals": {
+   "firstUpgradeMin": 11,
+   "firstUpgradeOk": true,
+   "firstSupercarMin": 108,
+   "firstSupercarChapter": 3,
+   "firstSupercarOk": true,
+   "allUpgradesMin": 216,
+   "allUpgradesOk": true
+  },
+  "totals": {
+   "earnedMissions": 23300,
+   "earnedJobs": 19683,
+   "earnedSide": 14302,
+   "earnedBusiness": 27098,
+   "spent": 72000,
+   "moneyAtEnd": 12292,
+   "jobRankAtStoryEnd": 3
+  },
+  "path": [
+   "engine1",
+   "brakes1",
+   "grip1",
+   "biz:icecream",
+   "biz:cafe",
+   "biz:antenna",
+   "engine2",
+   "nitro1",
+   "biz:fishing",
+   "grip2",
+   "brakes2",
+   "car:wedge",
+   "biz:table",
+   "biz:market",
+   "biz:cinema",
+   "engine3",
+   "biz:fuel",
+   "nitro2",
+   "grip3",
+   "brakes3",
+   "biz:hotel",
+   "nitro3",
+   "car:comet",
+   "biz:mall"
+  ],
+  "table": [
+   {
+    "key": "engine1",
+    "kind": "upgrade",
+    "name": "מנוע 1 — כיוונון של זאב",
+    "price": 500,
+    "min": 11,
+    "chapter": 1,
+    "path": true
+   },
+   {
+    "key": "brakes1",
+    "kind": "upgrade",
+    "name": "בלמים 1 — רפידות חדשות",
+    "price": 400,
+    "min": 22,
+    "chapter": 1,
+    "path": true
+   },
+   {
+    "key": "grip1",
+    "kind": "upgrade",
+    "name": "אחיזה 1 — צמיגי כביש",
+    "price": 500,
+    "min": 28,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "biz:icecream",
+    "kind": "business",
+    "name": "גלידת הכפר",
+    "price": 500,
+    "min": 28,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "biz:cafe",
+    "kind": "business",
+    "name": "קפה טורבו",
+    "price": 700,
+    "min": 34,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "biz:antenna",
+    "kind": "business",
+    "name": "אנטנה",
+    "price": 750,
+    "min": 36,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "car:hatch",
+    "kind": "vehicle",
+    "name": "עירונית",
+    "price": 1800,
+    "min": 44,
+    "chapter": 2,
+    "path": false
+   },
+   {
+    "key": "engine2",
+    "kind": "upgrade",
+    "name": "מנוע 2 — ערכת טורבו של שבתי",
+    "price": 1600,
+    "min": 53,
+    "chapter": 2,
+    "path": true,
+    "gift": true
+   },
+   {
+    "key": "brakes2",
+    "kind": "upgrade",
+    "name": "בלמים 2 — דיסקים מאווררים",
+    "price": 1100,
+    "min": 53,
+    "chapter": 2,
+    "path": true,
+    "gift": true
+   },
+   {
+    "key": "nitro1",
+    "kind": "upgrade",
+    "name": "ניטרו 1 — בלון ניטרו",
+    "price": 900,
+    "min": 53,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "biz:fishing",
+    "kind": "business",
+    "name": "קרס וחכה",
+    "price": 1100,
+    "min": 53,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "grip2",
+    "kind": "upgrade",
+    "name": "אחיזה 2 — צמיגי ספורט ומתלים",
+    "price": 1300,
+    "min": 55,
+    "chapter": 2,
+    "path": true
+   },
+   {
+    "key": "car:sedan",
+    "kind": "vehicle",
+    "name": "משפחתית",
+    "price": 2600,
+    "min": 68,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:pickup",
+    "kind": "vehicle",
+    "name": "טנדר",
+    "price": 3200,
+    "min": 70,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:minivan",
+    "kind": "vehicle",
+    "name": "מיניוואן",
+    "price": 3600,
+    "min": 75,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:jeep",
+    "kind": "vehicle",
+    "name": "ג׳יפ",
+    "price": 4800,
+    "min": 78,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:ev",
+    "kind": "vehicle",
+    "name": "חשמלית",
+    "price": 5200,
+    "min": 86,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:suv",
+    "kind": "vehicle",
+    "name": "רכב שטח",
+    "price": 5800,
+    "min": 87,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:sport",
+    "kind": "vehicle",
+    "name": "ספורט",
+    "price": 7500,
+    "min": 96,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:luxury",
+    "kind": "vehicle",
+    "name": "יוקרה",
+    "price": 8800,
+    "min": 100,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:wedge",
+    "kind": "vehicle",
+    "name": "מכונית־על \"טריז\"",
+    "price": 10000,
+    "min": 108,
+    "chapter": 3,
+    "path": true
+   },
+   {
+    "key": "biz:table",
+    "kind": "business",
+    "name": "שולחן העיר",
+    "price": 1400,
+    "min": 113,
+    "chapter": 3,
+    "path": true
+   },
+   {
+    "key": "biz:market",
+    "kind": "business",
+    "name": "שוק העיר",
+    "price": 1650,
+    "min": 119,
+    "chapter": 4,
+    "path": true
+   },
+   {
+    "key": "biz:cinema",
+    "kind": "business",
+    "name": "קולנוע השדרה",
+    "price": 1800,
+    "min": 128,
+    "chapter": 4,
+    "path": true
+   },
+   {
+    "key": "engine3",
+    "kind": "upgrade",
+    "name": "מנוע 3 — מנוע מירוץ",
+    "price": 3400,
+    "min": 141,
+    "chapter": 4,
+    "path": true
+   },
+   {
+    "key": "biz:fuel",
+    "kind": "business",
+    "name": "דלק טורבו",
+    "price": 4300,
+    "min": 162,
+    "chapter": 4,
+    "path": true
+   },
+   {
+    "key": "nitro2",
+    "kind": "upgrade",
+    "name": "ניטרו 2 — שני בלונים",
+    "price": 2000,
+    "min": 170,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "grip3",
+    "kind": "upgrade",
+    "name": "אחיזה 3 — צמיגי מסלול",
+    "price": 2800,
+    "min": 178,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "brakes3",
+    "kind": "upgrade",
+    "name": "בלמים 3 — בלמי מירוץ",
+    "price": 2400,
+    "min": 184,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "biz:hotel",
+    "kind": "business",
+    "name": "המלון הגדול",
+    "price": 5900,
+    "min": 207,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "nitro3",
+    "kind": "upgrade",
+    "name": "ניטרו 3 — הניטרו של שוקי",
+    "price": 4000,
+    "min": 216,
+    "chapter": 5,
+    "path": true
+   },
+   {
+    "key": "car:comet",
+    "kind": "vehicle",
+    "name": "מכונית־על \"שביט\"",
+    "price": 17000,
+    "min": 254,
+    "chapter": 6,
+    "path": true
+   },
+   {
+    "key": "biz:mall",
+    "kind": "business",
+    "name": "קניון טורבו",
+    "price": 7700,
+    "min": 274,
+    "chapter": 6,
+    "path": true
+   }
+  ]
+ }
+}
