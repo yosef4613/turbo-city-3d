@@ -1,0 +1,127 @@
+// כסף ומוסך — החישובים הטהורים (בלי ctx, בלי DOM): שכר עבודות, דרגות, מחיר תיקון, הקופה של עסק, נתוני "לפני ואחרי" לשדרוג.
+// משמש גם את המערכת (index.js) וגם את סימולציית האיזון (tests/economy/balance.mjs) — אותם מספרים בדיוק.
+
+export const PARTS = ['engine', 'brakes', 'grip', 'nitro'];
+export const MAX_LEVEL = 3;
+
+export const round10 = (n) => Math.round(n / 10) * 10;
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const num = (x, d = 0) => (Number.isFinite(x) ? x : d);
+
+/** נזק 0–1 (מקבל גם 0–100) */
+export function damage01(d) {
+  d = num(d);
+  return clamp01(d > 1 ? d / 100 : d);
+}
+
+/** הדרגה (1–5) לפי XP */
+export function rankOf(xp, ranks) {
+  const t = (ranks && ranks.xp) || [0];
+  let r = 1;
+  for (let i = 1; i < t.length; i++) if (xp >= t[i]) r = i + 1;
+  return r;
+}
+
+/** {rank, name, xp, next (XP לדרגה הבאה או null), progress 0..1} */
+export function rankInfo(xp, ranks) {
+  const t = ranks.xp;
+  const rank = rankOf(xp, ranks);
+  const lo = t[rank - 1] || 0;
+  const hi = rank < t.length ? t[rank] : null;
+  return { rank, name: ranks.names[rank - 1] || '', xp: Math.round(xp), next: hi, progress: hi == null ? 1 : clamp01((xp - lo) / (hi - lo)) };
+}
+
+/**
+ * שכר של עבודה. info: {distance (מ'), timeLimit? (שנ'), timeLeft? (שנ'), timeUsed?, damage? 0–1, smooth? 0–1,
+ * style? (סגנון הרובע של היעד), night?, storm?, prize?, place? (מקום במירוץ), xp? (ה-XP הנוכחי בעבודה)}.
+ * מחזיר {job, pay (השכר בלי בונוס הדרגה — את זה משלם מי שמריץ את העבודה), rankBonus (‎+5%‎ לכל דרגה — economy משלמת ב-job:completed),
+ *  total, base, bonus, mul:{place,env,rank}, timeLimit, xp, rank, label}.
+ */
+export function quoteJob(cfg, jobId, info = {}) {
+  const J = cfg.jobs;
+  const id = (J.alias && J.alias[jobId]) || jobId;
+  const j = J.list[id];
+  if (!j) return { job: id, pay: 0, base: 0, bonus: 0, xp: 0, mul: { place: 1, env: 1, rank: 1 }, timeLimit: 0, rank: 1, label: '' };
+  const rank = rankOf(num(info.xp), J.ranks);
+  const rankMul = 1 + J.ranks.bonus * (rank - 1);
+  if (id === 'racing') {
+    const prize = num(info.prize, j.defaultPrize);
+    const place = Math.max(1, Math.round(num(info.place, 1)));
+    const share = j.prize[place - 1] || 0;
+    const pay = round10(prize * share);
+    const rankBonus = round10(pay * (rankMul - 1));
+    return { job: id, pay, rankBonus, total: pay + rankBonus, base: pay, bonus: 0, mul: { place: 1, env: 1, rank: rankMul }, timeLimit: 0, xp: Math.round((pay + rankBonus) * J.ranks.xpPerPay), rank, label: '' };
+  }
+  const dist = Math.max(0, num(info.distance, 1200));
+  const T = num(info.timeLimit, 0) > 0 ? info.timeLimit : j.time.base + j.time.perMeter * dist;
+  const base = j.rate * (J.expect || 0.7) * (T / 60);
+  const placeMul = num(J.places[info.style], 1);
+  let env = 1;
+  if (info.night && j.night) env += j.night;
+  if (info.storm && j.storm) env += j.storm;
+  // בונוס
+  let pct = 0;
+  const b = j.bonus;
+  if (b) {
+    if (b.kind === 'time') {
+      const left = Number.isFinite(info.timeLeft) ? info.timeLeft : Number.isFinite(info.timeUsed) ? T - info.timeUsed : 0;
+      pct = b.max * clamp01((left / T) * 2);
+    } else if (b.kind === 'gentle') {
+      pct = Number.isFinite(info.damage) ? b.max * clamp01(1 - damage01(info.damage) / 0.3) : 0;
+    } else if (b.kind === 'smooth') {
+      pct = b.max * clamp01(num(info.smooth, 0));
+    }
+  }
+  let pay = round10(base * placeMul * env) + round10(base * pct);
+  if (j.fee) pay = Math.max(pay, round10(j.fee.base + (dist / 10) * j.fee.per10m));
+  const rankBonus = round10(pay * (rankMul - 1));
+  return {
+    job: id, pay, rankBonus, total: pay + rankBonus, base: round10(base), bonus: round10(base * pct),
+    mul: { place: placeMul, env: Math.round(env * 100) / 100, rank: Math.round(rankMul * 100) / 100 },
+    timeLimit: Math.round(T), xp: Math.round((pay + rankBonus) * J.ranks.xpPerPay), rank, label: b ? b.label : '',
+  };
+}
+
+/** מחיר תיקון: max(min, נזק × (base + perValue × ערך)) מעוגל ל-10; 0 מתחת ל-freeBelow */
+export function repairPrice(cfg, dmg, value) {
+  const R = cfg.repair;
+  const d = damage01(dmg);
+  if (d < R.freeBelow) return 0;
+  const v = num(value, R.defaultValue);
+  return Math.max(R.min, round10(d * (R.base + R.perValue * v)));
+}
+
+/** הקופה של עסק אחרי hours שעות משחק (עד התקרה) */
+export function tillAfter(b, prev, hours, tillHours) {
+  const cap = b.income * tillHours;
+  return Math.min(cap, Math.max(0, num(prev) + b.income * Math.max(0, hours)));
+}
+
+/** ההשפעה של רמה על המדדים (באחוזים, לתצוגה): {power, vmax, brake, grip, boost, capacity} */
+export function partEffect(cfg, part, level) {
+  const e = cfg.upgrades.parts[part].effect;
+  const out = {};
+  for (const [k, v] of Object.entries(e)) out[k] = Math.round(v * level * 1000) / 10;
+  return out;
+}
+
+/** הדירוג של רכב לתצוגה (0–100) לפי spec והשדרוגים: מהירות, תאוצה, בלימה, אחיזה, ניטרו */
+export function statBars(spec, up, cfg) {
+  spec = spec || {};
+  up = up || {};
+  const vmax = num(spec.vmax, 50) * (1 + cfg.upgrades.parts.engine.effect.vmax * (up.engine || 0));
+  const p2m = (num(spec.power, 0) > 0 && num(spec.mass, 0) > 0) ? spec.power / spec.mass : 0.09;
+  const accel = p2m * (1 + cfg.upgrades.parts.engine.effect.power * (up.engine || 0));
+  const brake = 1 + cfg.upgrades.parts.brakes.effect.brake * (up.brakes || 0);
+  const grip = num(spec.mu, 1.1) * (1 + cfg.upgrades.parts.grip.effect.grip * (up.grip || 0));
+  const nitro = up.nitro ? 0.55 + cfg.upgrades.parts.nitro.effect.boost * up.nitro : 0;
+  const pct = (x, lo, hi) => Math.round(clamp01((x - lo) / (hi - lo)) * 100);
+  return {
+    speed: pct(vmax * 3.6, 120, 360),
+    accel: pct(accel, 0.04, 0.4),
+    brake: pct(brake, 0.8, 1.3),
+    grip: pct(grip, 0.9, 1.6),
+    nitro: pct(nitro, 0, 0.91),
+    kmh: Math.round(vmax * 3.6),
+  };
+}
