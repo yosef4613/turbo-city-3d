@@ -88,7 +88,10 @@ try {
     const { V, T, car } = window.H;
     const id = car('wedge', V.testGround().spots.lane(2));
     const t0 = V.telemetry(id);
-    const flame = () => { const o = V.object3d(id); const f = o && o.children.find((c) => c.renderOrder === 5); return f ? f.visible : null; };
+    const R = T.api('render');
+    // המצלמה ליד הרכב (רכבים רחוקים מדי לא מעודכנים בציור)
+    const look = () => { const g = V.get(id); R.setCameraOverride({ x: g.x + 6, y: g.y + 2, z: g.z + 6, lx: g.x, ly: g.y, lz: g.z, fov: 50 }); };
+    const flame = () => { look(); T.render(); const o = V.object3d(id); const f = o && o.children.find((c) => c.renderOrder === 5); return f ? f.visible : null; };
     const f0 = flame();
     for (let i = 0; i < 6; i++) { V.setControls(id, { throttle: 1, boost: 1, brake: 0, steer: 0, handbrake: 0 }); T.step(5); }
     const t1 = V.telemetry(id), f1 = flame();
@@ -99,6 +102,7 @@ try {
     const pol = V.spawn('police', V.testGround().spots.lane(4), { driver: 'ai' }); V.setSiren(pol, true); T.step(1);
     const sir = V.telemetry(pol).siren;
     V.despawn(id); V.despawn(pol);
+    R.setCameraOverride(null);
     return { t0, t1, t2, f0, f1, f2, col, sir };
   });
   const keys = ['nitro', 'nitroOn', 'siren', 'brake', 'slip', 'drift'];
