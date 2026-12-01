@@ -3,7 +3,7 @@
 // ציר הסירה: x לאורך (+ לחרטום), y לרוחב (+ ימין), z למעלה מקו המים → three: (y, z, ‎-x). הראשית — על קו המים במרכז.
 import * as THREE from 'three';
 import { GeoBuilder, lin } from './geo.js';
-import { LG } from './mesh_car.js';
+import { LG, lightsGeo } from './mesh_car.js';
 
 const B3 = (x, y, z) => [y, z, -x];
 
@@ -191,7 +191,7 @@ export function buildBoat(info) {
   }
   void halfW;
   return {
-    shell: Bd.shell.build('paint'), glass: Bd.glass.build('plain'), detail: Bd.detail.build('detail'), lights: Bd.lights.build('detail'),
+    shell: Bd.shell.build('paint'), glass: Bd.glass.build('plain'), detail: Bd.detail.build('detail'), lights: lightsGeo(Bd.lights),
     glows, wheels: [],
   };
 }
