@@ -21,3 +21,4 @@
 - **לסבב 3 (אינטגרציה):** contracts.js — להוסיף את ה-api החדשים של economy/player/world; ui ← garageView, תצוגות, קניית רכבים, איסוף מעסקים; missions ← economy.jobQuote, ‏police:busted/escaped; city ← traffic.signal(nodeId, heading), עגורנים; vehicles ← siren/brake/nitro/nitroOn/color, ‏setDoor, ‏seat; תיקון החפיפה בכיכר; פנים של יוסף.
 - הושלם ומוזג (סבב 2): render (38/38), city (22/22), vehicles (47/47). ‏main משולב: smoke 23/23, ‏check_build עבר (ציון משולב 16.7).
 - **גרסה ראשונה לבדיקה פורסמה:** https://yosef4613.github.io/turbo-city-3d/play/ (בלי משימות). נבדקה בדפדפן: עולה, אין שגיאות.
+- הושלם (סבב 3, ענף r3-traffic-police): traffic + police מכוילים מול vehicles/city/render האמיתיים. היעלמויות 55 → 7 ב-10 דק'; 0 חפיפות ב-20 דק' עם 60 רכבים; זזים הצידה לצפירה; עקיפה בנתיב יחיד; רמזור לכל זרוע תואם ל-city; PIT עדין (נזק 0.46 → 0.08); בריחה מ-5 כוכבים עובדת; 8 ניידות 0.09 מ"ש. חסר: לפעמים ניידות לא מגיעות לשחקן עומד (מסלול); בדיקה על Intel HD 620.
