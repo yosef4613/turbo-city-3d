@@ -431,7 +431,15 @@ export default function create() {
 
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
-  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; U.uIntDist.value = INT_DIST[q] || INT_DIST.high; if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1); }
+  // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [4, 300] };
+  function setQuality(q) {
+    detailDist = DETAIL[q] || DETAIL.high;
+    U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
+    const lq = LAMP_Q[q] || LAMP_Q.high;
+    if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
+  }
 
   return {
     id: 'city',

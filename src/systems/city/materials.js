@@ -2,6 +2,7 @@
 // חומר אחד לכל הבניינים (facade), אחד לכבישים ולמדרכות (ground) ואחד לסימונים (marks) — מעט קריאות ציור.
 // המדים המשותפים (U) מתעדכנים פעם בפריים מ-index.js: לילה, אחוז חלונות דולקים, צבעי השמיים להשתקפות.
 import * as THREE from 'three';
+import { LAMPS_GLSL } from './lamps.js';
 
 // סוגי המשטחים (aPar.x)
 export const K = {
@@ -22,6 +23,11 @@ export const U = {
   uTime: { value: 0 },
   uWet: { value: 0 },
   uIntDist: { value: 420 },  // מרחק ה-interior mapping של החלונות (סבב 4; קטן ב-low)
+  // שלוליות האור של הפנסים (lamps.js): טקסטורת הנתונים, הרשת, הצבעים לפי סוג, כמה פנסים לתא (0 = כבוי)
+  uLampTex: { value: null },
+  uLampGrid: { value: new THREE.Vector4(0, 0, 1 / 16, 0) },
+  uLampCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+  uLampSlots: { value: 0 },
 };
 
 const COMMON = /* glsl */`
@@ -486,15 +492,23 @@ diffuseColor.rgb = base;
 float cGlass = glass; float cJit = jit;
 `;
 
+// סבב 4: פנסי הרחוב מאירים גם את הקירות והקומות התחתונות (אותה טקסטורת פנסים כמו בקרקע; לא אורות אמיתיים)
+const FACADE_LAMP = /* glsl */`
+if (uNight > 0.004 && vWPos.y < 40.0) {
+  vec3 fNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  vec3 fl = lampLight(vWPos, fNw) * uNight;
+  totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
+}
+`;
 function patchFacade(mat) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = COMMON + sh.fragmentShader
+    sh.fragmentShader = COMMON + LAMPS_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
       .replace('#include <opaque_fragment>', /* glsl */`
         {
           vec3 Nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -507,7 +521,7 @@ function patchFacade(mat) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-2';
+  mat.customProgramCacheKey = () => 'tc3d-facade-3';
   return mat;
 }
 
@@ -579,13 +593,42 @@ else if (fKind == 27.0) {
 diffuseColor.rgb = base;
 `;
 
+// שלוליות האור של הפנסים על הקרקע: albedo × אור הפנס × לילה; כביש רטוב — מחזיר יותר (וקצת ברק בלי albedo)
+const GROUND_LAMP = /* glsl */`
+if (uNight > 0.004) {
+  vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  vec3 lamp = lampLight(vWPos, lNw) * uNight;
+  // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
+  vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.32;
+  totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.9 * uWet) + 0.025 * uWet);
+}
+`;
+
+// הסימונים (קווים, מעברי חצייה): אותו אור — אחרת קו לבן נשאר כהה בתוך שלולית אור
+function patchMarks(mat) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 cwp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+      cwp = instanceMatrix * cwp;
+      #endif
+      vWPos = (modelMatrix * cwp).xyz; }`);
+    sh.fragmentShader = 'uniform float uNight; uniform float uWet; varying vec3 vWPos;\n' + LAMPS_GLSL + sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP);
+  };
+  mat.customProgramCacheKey = () => 'tc3d-marks-lamp';
+  return mat;
+}
+
 function patchGround(mat, key) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
-    sh.fragmentShader = COMMON + 'const vec2 seedOff = vec2(3.1, 7.7);\n' + sh.fragmentShader
+    sh.fragmentShader = COMMON + LAMPS_GLSL + 'const vec2 seedOff = vec2(3.1, 7.7);\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_FRAG)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= rough / 0.9;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= rough / 0.9;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP);
   };
   mat.customProgramCacheKey = () => 'tc3d-' + key;
   return mat;
@@ -599,7 +642,7 @@ export function makeMaterials() {
   ground.name = 'city-ground';
   const base = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), 'ground-base');
   base.name = 'city-base';
-  const marks = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const marks = patchMarks(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
   marks.name = 'city-marks';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground, marks, base };
