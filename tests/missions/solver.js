@@ -115,13 +115,15 @@ window.__solveMission = function solveMission(id, opts) {
           // קפיצה אמיתית צריכה מהירות מלאה: מכונית ספורט, תנופה של 250 מ'
           const sx = tg.x - Math.sin(h) * 250, sz = tg.z + Math.cos(h) * 250;
           if (!opts.noSport && !(P.vehicle() && V.get(P.vehicle()) && V.get(P.vehicle()).type === 'sport')) {
-            if (P.vehicle()) { P.exit(); T.step(40); }
-            const sv = V.spawn('sport', { x: sx, z: sz, heading: h });
+            const prev = P.vehicle();
+            if (prev) { P.exit(); T.step(40); V.teleport(prev, { x: sx + Math.cos(h) * 30, z: sz + Math.sin(h) * 30, heading: h }); } // לא להשאיר אותו על כביש התנופה
+            // אם אי אפשר ליצור רכב (מגבלת רכבים) — חוזרים לרכב הקודם, לא נשארים ברגל
+            const sv = V.spawn('sport', { x: sx, z: sz, heading: h }) || (prev && V.get(prev) ? (V.teleport(prev, { x: sx, z: sz, heading: h }), prev) : null);
             P.teleport(sx + 3, sz, h); T.step(2); if (sv) P.enter(sv); T.step(40);
           }
           P.teleport(sx, sz, h);
           T.input.hold('up'); T.input.hold('boost');
-          for (let k = 0; k < 120 && M.active() && M.active().stepId === a.stepId; k++) { T.step(5); const pv = V.get(P.vehicle() || ''); if (pv) { const want = Math.atan2(tg.x - pv.x, -(tg.z - pv.z)); let e = want - pv.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); const far = Math.hypot(tg.x - pv.x, tg.z - pv.z) > 8; T.input[far && e < -0.03 ? 'hold' : 'release']('left'); T.input[far && e > 0.03 ? 'hold' : 'release']('right'); } }
+          for (let k = 0; k < 300 && M.active() && M.active().stepId === a.stepId; k++) { T.step(5); { const pq = P.position(); if ((pq.x - tg.x) * Math.sin(h) - (pq.z - tg.z) * Math.cos(h) > 80) break; } const pv = V.get(P.vehicle() || ''); if (pv) { const lat = (pv.x - tg.x) * Math.cos(h) + (pv.z - tg.z) * Math.sin(h); const want = h - Math.atan(lat / 35); let e = want - pv.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); const far = Math.hypot(tg.x - pv.x, tg.z - pv.z) > 8; T.input[far && e < -0.03 ? 'hold' : 'release']('left'); T.input[far && e > 0.03 ? 'hold' : 'release']('right'); } }
           T.input.release('left'); T.input.release('right');
           T.input.release('up'); T.input.release('boost');
         } else T.step(5);

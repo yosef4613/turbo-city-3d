@@ -21,4 +21,4 @@
 - **לסבב 3 (אינטגרציה):** contracts.js — להוסיף את ה-api החדשים של economy/player/world; ui ← garageView, תצוגות, קניית רכבים, איסוף מעסקים; missions ← economy.jobQuote, ‏police:busted/escaped; city ← traffic.signal(nodeId, heading), עגורנים; vehicles ← siren/brake/nitro/nitroOn/color, ‏setDoor, ‏seat; תיקון החפיפה בכיכר; פנים של יוסף.
 - הושלם ומוזג (סבב 2): render (38/38), city (22/22), vehicles (47/47). ‏main משולב: smoke 23/23, ‏check_build עבר (ציון משולב 16.7).
 - **גרסה ראשונה לבדיקה פורסמה:** https://yosef4613.github.io/turbo-city-3d/play/ (בלי משימות). נבדקה בדפדפן: עולה, אין שגיאות.
-- סבב 3 (מכונה r3-missions): המשימות במשחק המשולב — קפיצות לפי טיסה אמיתית, גרירה עם attachTow, G מעדיף סיפור, 25 נקודות במפה האמיתית; 30/30 ב-?test; פרק 1 ~22 דק׳, פרק 2 ~25 דק׳ (m08–m10 הערכה). פירוט ובקשות: tests/missions/R3_REPORT.md. חסר: דריפט בנמל, רמפות פיזיות (city/vehicles).
+- סבב 3 (מכונה r3-missions): המשימות במשחק המשולב — קפיצות לפי טיסה אמיתית, גרירה עם attachTow, G מעדיף סיפור, 25 נקודות במפה האמיתית; tests/missions 100/100; פרק 1 ~22 דק׳, פרק 2 ~25 דק׳ (m08–m10 הערכה). פירוט ובקשות: tests/missions/R3_REPORT.md. חסר: רמפות פיזיות (city/vehicles).
