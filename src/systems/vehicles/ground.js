@@ -1,0 +1,63 @@
+// כלי רכב — הקרקע לפיזיקה: גובה (world.heightAt), נורמל, משטח ואחיזה, גשרים (city.heightOnRoad), מים (world.isWater).
+// במגרש הניסוי (?test=vehicles) — הקרקע של המגרש גוברת.
+const MU = { ground: 1, road: 1, asphalt: 1, grass: 0.78, sand: 0.62, rock: 0.88, water: 0.5, dirt: 0.82 };
+
+export function createGround(ctx, tg) {
+  const W = () => ctx.api('world');
+  const Cy = () => ctx.api('city');
+  let cur = null; // מידע הקרקע של הרכב הנוכחי (מים עמוקים מתחת → גובה הקרקעית)
+  const res = { nx: 0, ny: 1, nz: 0, mu: 1, surf: 'ground', bridge: null, water: null, fakeFloor: false };
+  function rawH(x, z) {
+    const h = W().heightAt(x, z);
+    return Number.isFinite(h) ? h : 0;
+  }
+  const api = {
+    height(x, z) {
+      if (tg && tg.inside(x, z)) return tg.height(x, z);
+      const h = rawH(x, z);
+      if (cur && cur.fakeFloor && cur.water != null && h >= cur.water - 0.02) return cur.water - 6;
+      return h;
+    },
+    // פעם אחת לרכב בצעד
+    info(x, z, y) {
+      const o = { ...res };
+      if (tg && tg.inside(x, z)) {
+        const n = tg.normal(x, z);
+        o.nx = n[0]; o.ny = n[1]; o.nz = n[2];
+        o.surf = tg.surface(x, z);
+        o.mu = MU[o.surf] || 1;
+        o.water = tg.water(x, z);
+        o.bridge = null;
+      } else {
+        const w = W();
+        const n = w.normalAt(x, z);
+        if (n && Number.isFinite(n.y)) { o.nx = n.x; o.ny = n.y; o.nz = n.z; }
+        const sf = w.surfaceAt(x, z) || 'ground';
+        o.surf = sf;
+        let water = null;
+        if (sf === 'water' || w.isWater(x, z)) {
+          const wl = Number(w.waterLevel()) || 0;
+          const h = rawH(x, z);
+          water = h < wl + 0.6 ? wl : wl + 0.3;
+          o.fakeFloor = h >= water - 0.02;
+        }
+        o.water = water;
+        const b = Cy().heightOnRoad(x, z);
+        o.bridge = Number.isFinite(b) && b > rawH(x, z) + 1.5 ? b : null;
+        if (o.bridge != null && y != null && y > o.bridge - 1.5) o.water = null;
+        o.mu = MU[sf] || 1;
+        if (sf === 'water' && o.bridge == null) o.mu = MU.sand;
+      }
+      const wet = Number(ctx.api('render').wetness()) || 0;
+      o.mu *= 1 - 0.17 * Math.max(0, Math.min(1, wet));
+      cur = o;
+      return o;
+    },
+    water(x, z) {
+      if (tg && tg.inside(x, z)) return tg.water(x, z);
+      return cur ? cur.water : null;
+    },
+    setCurrent(g) { cur = g || null; },
+  };
+  return api;
+}

@@ -31,11 +31,11 @@ export default function createVehiclesFallback() {
 
   function makeMesh(spec) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(spec.w, spec.h * 0.55, spec.len), new THREE.MeshLambertMaterial({ color: spec.color }));
-    body.position.y = spec.h * 0.275 + 0.3;
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(spec.w, spec.h * 0.55, spec.len), new THREE.MeshLambertMaterial({ color: spec.color }));
+    shell.position.y = spec.h * 0.275 + 0.3;
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.86, spec.h * 0.42, spec.len * 0.5), new THREE.MeshLambertMaterial({ color: 0x1a2430 }));
     cabin.position.set(0, spec.h * 0.55 + 0.3 + spec.h * 0.21, -spec.len * 0.05); // קדימה = ‎-Z
-    g.add(body, cabin);
+    g.add(shell, cabin);
     return g;
   }
 
