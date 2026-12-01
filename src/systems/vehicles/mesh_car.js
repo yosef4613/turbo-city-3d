@@ -465,8 +465,8 @@ function details(S, info, B, glows, sf) {
     for (const sx of [-1, 1]) for (const x of xs) {
       const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.02), cy + (v - 0.5) * 0.02);
       const p = F(sx * x, cy), n0 = nrmAt(fn, 0.5, 0.5), n = [-n0[0], -n0[1], -n0[2]];
-      const pp = [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012];
-      disc(B.detail, [p[0] + n[0] * 0.008, p[1] + n[1] * 0.008, p[2] + n[2] * 0.008], n, rr * 1.18, A.chrome, 16);
+      const pp = [p[0] + n[0] * 0.022, p[1] + n[1] * 0.022, p[2] + n[2] * 0.022];
+      disc(B.detail, [p[0] + n[0] * 0.016, p[1] + n[1] * 0.016, p[2] + n[2] * 0.016], n, rr * 1.18, A.chrome, 16);
       disc(B.lights, pp, n, rr, lensH, 16);
       headAt.push([pp, n]);
     }

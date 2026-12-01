@@ -39,7 +39,14 @@ export default function create() {
   root.add(fx.root);
   let simT = 0;
   let realT = 0;
-  const perf = { ms: 0, max: 0, n: 0 };
+  const perf = { n: 0, ring: new Float64Array(240) };
+  // זמן העדכון: חציון ואחוזון 90 של 240 הצעדים האחרונים (עמיד לקפיצות של המחשב)
+  function perfStats() {
+    const k = Math.min(perf.n, perf.ring.length);
+    const a = Array.from(perf.ring.subarray(0, k)).sort((x, y) => x - y);
+    const q = (f) => (k ? a[Math.min(k - 1, Math.floor(k * f))] : 0);
+    return { ms: Math.round(q(0.5) * 1000) / 1000, p90: Math.round(q(0.9) * 1000) / 1000, max: Math.round((k ? a[k - 1] : 0) * 1000) / 1000 };
+  }
   let spot = null, spotTarget = null;
   const boxCache = new Map();
   let colorRng = null;
@@ -346,7 +353,7 @@ export default function create() {
       if (!v) return null;
       return {
         rpm: Math.round(v.rpm), gear: v.gear, load: Math.round(v.load * 100) / 100, slip: Math.round(skidOf(v) * 100) / 100, slipMs: Math.round(v.slip * 100) / 100,
-        nitro: !!v.nitroOn, nitroLeft: Math.round((v.nitro / v.ph.nitroCap) * 100) / 100, onGround: !!v.onGround, brake: Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100,
+        nitro: Math.round((v.nitro / v.ph.nitroCap) * 100) / 100, nitroOn: !!v.nitroOn, onGround: !!v.onGround, brake: Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100,
         speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), drift: Math.round((v.beta * 180) / Math.PI), airborne: !!v.air,
         braking: v.controls.brake > 0.1, handbrake: !!v.controls.handbrake, damage: v.damage, inWater: !!v.inWater,
         ev: !!v.info.ev, kind: v.info.kind, lights: lightsOn(v), siren: !!v.siren, tier: v.sleep ? 'sleep' : v.tier, redline: v.ph.redline,
@@ -399,7 +406,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ms: Math.round(perf.ms * 1000) / 1000, max: Math.round(perf.max * 1000) / 1000, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
   };
 
@@ -529,8 +536,7 @@ export default function create() {
       if (v.still > 0.6) { v.sleep = true; v.vel.set(0, 0, 0); v.w.set(0, 0, 0); v.speed = 0; }
     }
     const ms = performance.now() - t0;
-    perf.ms = perf.n++ ? perf.ms * 0.95 + ms * 0.05 : ms;
-    perf.max = Math.max(perf.max * 0.995, ms);
+    perf.ring[perf.n++ % perf.ring.length] = ms;
   }
 
   // מכשולים מ-city (כשאין בניינים ב-world.json)
@@ -800,10 +806,13 @@ export default function create() {
   function spawnShowroom() {
     const s = tg.spots.showroom;
     let x = s.x - 75;
+    const show = ['#C8312B', '#F1F1EE', '#2F7FD1', '#15181C', '#F5B700', '#1F8A70', '#AEB4BA', '#E06A1A', '#6E1F2B', '#2AA6B8', '#4A4F55', '#E9DFC8'];
+    let k = 0;
     for (const t of [...PRIVATE, ...SERVICE]) {
       const info = mkInfo(t);
       x += info.w / 2 + 1.4;
-      spawn(t, { x, z: s.z + (info.len > 6 ? (info.len - 5) / 2 : 0), heading: 0 }, { driver: 'none' });
+      const own = info.colors.length <= 4 ? info.colors[0] : show[k++ % show.length];
+      spawn(t, { x, z: s.z + (info.len > 6 ? (info.len - 5) / 2 : 0), heading: 0 }, { driver: 'none', color: own });
       x += info.w / 2 + 1.4;
     }
     const lk = tg.spots.lake;

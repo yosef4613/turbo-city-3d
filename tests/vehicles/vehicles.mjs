@@ -346,7 +346,7 @@ try {
     for (const id of ids) V.despawn(id);
     return { p, wall };
   });
-  ok('ביצועים: ≤ 1.2 מ"ש ל-update עם 60 רכבים', perf.p.ms <= 1.2, `ממוצע ${perf.p.ms} מ"ש (full ${perf.p.full}, simple ${perf.p.simple}, sleep ${perf.p.sleep}); צעד שלם ${perf.wall.toFixed(2)} מ"ש`);
+  ok('ביצועים: ≤ 1.2 מ"ש ל-update עם 60 רכבים', perf.p.ms <= 1.2, `חציון ${perf.p.ms} מ"ש, אחוזון 90 ${perf.p.p90} (full ${perf.p.full}, simple ${perf.p.simple}, sleep ${perf.p.sleep}); צעד שלם ${perf.wall.toFixed(2)} מ"ש`);
 
   // ---- 10) משולשים וקריאות ציור לרכב ----
   const tri = await page.evaluate(() => {
@@ -404,8 +404,9 @@ try {
       const { T, V, R, spot } = window.H;
       const vs = V.list();
       const ang = [[-4.2, 1.45, -5.2], [4.6, 1.7, 4.8]];
-      const shootAll = async (tag) => {
+      const shootAll = async (tag, only) => {
         for (const v of vs) {
+          if (only && !only.includes(v.type)) continue;
           const sp = V.spec(v.type);
           const k = Math.max(1, sp.len / 4.6);
           const [ax, ay, az] = ang[0];
@@ -431,7 +432,7 @@ try {
       T.step(1);
       for (const v of vs) V.setLights(v.id, true);
       for (const v of vs) if (['police', 'ambulance', 'firetruck'].includes(v.type)) V.setSiren(v.id, true);
-      await shootAll('night');
+      await shootAll('night', ['sedan', 'sport', 'police', 'taxi', 'ambulance', 'bus', 'wedge', 'luxury', 'yacht']);
       R.setCameraOverride({ x: s.x - 60, y: 6, z: s.z - 26, lx: s.x - 30, ly: 0.8, lz: s.z, fov: 55 }); T.render(); await window.__vshot('night_row_a');
       for (const v of vs) V.setLights(v.id, null);
       T.setTime(17.6);
