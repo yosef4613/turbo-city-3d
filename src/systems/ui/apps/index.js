@@ -1,0 +1,8 @@
+// רישום האפליקציות של הטלפון שבקבצים נפרדים. כל מודול: export default function (K) → { views: {app: (v) => nodes}, onTick?(open), onClose?(), onEvent?(type, e) }.
+// K — ערכת הכלים של phone.js (U, tok, h, item, btn, sec, empty, refresh, close, openApp, body, phoneRoot…).
+import garage from './garage.js';
+import business from './business.js';
+import team from './team.js';
+import radio from './radio.js';
+
+export const APP_MODULES = { garage, business, team, radio };

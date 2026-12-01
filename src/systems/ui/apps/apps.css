@@ -1,0 +1,111 @@
+/* אפליקציות הטלפון בקבצים נפרדים: "נכסים" (bz-*) וצוות טורבו (jb-*, tm-*).
+   צבעים — רק מהאסימונים (‎--tc-*‎ / ‎--ui-*‎), חוץ מצבעי המותגים (‎--bd / --ba / --bl‎ מ-econ.json). בלי טשטוש רקע (ביצועים — Intel HD 620). */
+
+/* ---------- נכסים: הסיכום ---------- */
+.tcui .bz-sum { padding: 12px; border-radius: 16px; margin: 2px 0 4px; border: 1px solid color-mix(in srgb, var(--tc-gold) 40%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc-gold) 15%, transparent), color-mix(in srgb, var(--tc-gold) 3%, transparent)); }
+.tcui .bz-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tcui .bz-stat { min-width: 0; padding: 7px 8px; border-radius: 11px; background: var(--ui-hi); text-align: center; }
+.tcui .bz-stat small { display: block; font-size: 11px; color: var(--tc-mut); white-space: nowrap; }
+.tcui .bz-stat b { display: block; font: 700 var(--tc-fs-md) var(--tc-font-num); color: var(--tc-ink); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .bz-stat.ok b { color: var(--tc-ok); }
+.tcui .bz-stat.gold b { color: var(--tc-gold); }
+.tcui .bz-sum-act { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.tcui .bz-sum-act .btn { flex: none; }
+.tcui .bz-sum-act small { flex: 1; min-width: 0; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.35; }
+.tcui .bz-sum-act small b { color: var(--tc-ink); font-weight: 700; font-size: var(--tc-fs-sm); }
+.tcui .bz-sum-hint { display: block; margin-top: 9px; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.45; }
+
+/* ---------- נכסים: כרטיס עסק ---------- */
+.tcui .bz-card { display: block; width: 100%; text-align: right; color: inherit; font: inherit; cursor: pointer; outline: none;
+  padding: 9px 10px 10px; margin-bottom: 8px; border-radius: 15px; border: 1px solid var(--ui-edge);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--bd) 55%, transparent) 0%, var(--ui-hi) 58%);
+  transition: background 160ms var(--tc-ease), border-color 160ms var(--tc-ease); }
+.tcui .bz-card:hover, .tcui .bz-card.focus { border-color: color-mix(in srgb, var(--ba) 70%, transparent); background: linear-gradient(100deg, color-mix(in srgb, var(--bd) 75%, transparent) 0%, var(--ui-hi-2) 62%); }
+.tcui .bz-card.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .bz-card.own { border-color: color-mix(in srgb, var(--tc-ok) 38%, transparent); }
+.tcui .bz-card.locked .bz-tx b, .tcui .bz-card.locked .bz-meta { opacity: 0.62; }
+.tcui .bz-row { display: flex; align-items: center; gap: 10px; }
+.tcui .bz-lg { flex: none; width: 66px; height: 44px; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ba) 55%, transparent), var(--ui-shadow-sm); }
+.tcui .bz-logo { display: block; }
+.tcui .bz-tx { flex: 1; min-width: 0; }
+.tcui .bz-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .bz-tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tcui .bz-row .pill { flex: none; font-family: var(--tc-font-num); font-weight: 600; }
+.tcui .bz-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; }
+.tcui .bz-meta span { overflow: hidden; text-overflow: ellipsis; }
+.tcui .bz-meta .num { color: var(--tc-ink); font-weight: 600; }
+
+/* הקופה */
+.tcui .bz-till { margin-top: 8px; }
+.tcui .bz-till .meter { height: 7px; }
+.tcui .bz-till .meter > i { background: linear-gradient(90deg, var(--tc-ok), var(--tc-gold)); }
+.tcui .bz-till .meter.warn > i { background: var(--tc-warn); }
+.tcui .bz-till-t { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .bz-till-t .v .num { color: var(--tc-gold); font-weight: 700; }
+.tcui .bz-till-t .v small .num { color: var(--tc-mut); font-weight: 500; }
+.tcui .bz-till.big .meter { height: 10px; border-radius: 5px; }
+.tcui .bz-till.big .bz-till-t { font-size: var(--tc-fs-sm); }
+
+/* ---------- נכסים: מסך העסק ---------- */
+.tcui .bz-hero { border-radius: 18px; overflow: hidden; margin: 2px 0 8px; border: 1px solid color-mix(in srgb, var(--ba) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bd) 85%, transparent), color-mix(in srgb, var(--bd) 35%, transparent)); box-shadow: var(--ui-shadow-sm); }
+.tcui .bz-hero-lg { display: grid; place-items: center; padding: 10px 10px 0; }
+.tcui .bz-logo.big { border-radius: 12px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ba) 50%, transparent); }
+.tcui .bz-hero-tx { padding: 10px 14px 13px; }
+.tcui .bz-hero-n { display: flex; align-items: center; gap: 8px; }
+.tcui .bz-hero-n b { flex: 1; min-width: 0; font-size: var(--tc-fs-lg); font-weight: 800; color: var(--tc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .bz-hero-tx > small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); margin-top: 1px; }
+.tcui .bz-slogan { margin-top: 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--bl); }
+.tcui .bz-note { display: flex; align-items: center; gap: 7px; margin: 12px 2px 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .bz-note .ico { flex: none; }
+.tcui .bz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.tcui .bz-kv { padding: 8px 11px; border-radius: 12px; background: var(--ui-hi); border: 1px solid var(--ui-edge); min-width: 0; }
+.tcui .bz-kv small { display: block; font-size: 11px; color: var(--tc-mut); }
+.tcui .bz-kv b { display: block; font: 700 var(--tc-fs-md) var(--tc-font-num); margin-top: 1px; white-space: nowrap; }
+.tcui .bz-kv.ok b { color: var(--tc-ok); }
+.tcui .bz-kv.gold b { color: var(--tc-gold); }
+.tcui .bz-till-card { padding: 10px 12px 9px; }
+.tcui .bz-till-card .bz-till { margin-top: 0; }
+.tcui .bz-acts { display: flex; flex-direction: column; gap: 7px; }
+.tcui .bz-acts .btn { width: 100%; justify-content: center; }
+.tcui .bz-acts .btn.armed { border-color: var(--tc-red); background: color-mix(in srgb, var(--tc-red) 22%, transparent); color: var(--tc-ink); }
+.tcui .bz-reason, .tcui .bz-fee { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px 0 3px; font-size: var(--tc-fs-xs); color: var(--tc-mut); text-align: center; }
+.tcui .bz-reason { color: var(--tc-warn); }
+
+/* ---------- צוות טורבו ---------- */
+.tcui .tm-rivi { align-items: center; }
+.tcui .tm-rivi .avatar { flex: none; }
+.tcui .tm-rivi-tx { flex: 1; min-width: 0; }
+.tcui .tm-rivi-tx small { display: block; margin-top: 4px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .tm-obj { display: block; color: var(--tc-mut); font-size: var(--tc-fs-xs); }
+.tcui .tm-time { margin-top: 6px; }
+.tcui .tm-acts { display: flex; gap: 8px; margin-top: 10px; }
+
+.tcui .jb-card { display: block; width: 100%; text-align: right; color: inherit; font: inherit; cursor: pointer; outline: none;
+  padding: 10px 10px 9px; margin-bottom: 8px; border-radius: 15px; border: 1px solid var(--ui-edge);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--jc) 14%, transparent), var(--ui-hi) 55%);
+  transition: background 160ms var(--tc-ease), border-color 160ms var(--tc-ease); }
+.tcui .jb-card:hover, .tcui .jb-card.focus { background: linear-gradient(100deg, color-mix(in srgb, var(--jc) 22%, transparent), var(--ui-hi-2) 60%); border-color: color-mix(in srgb, var(--jc) 55%, transparent); }
+.tcui .jb-card.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .jb-card.locked { background: var(--ui-hi); }
+.tcui .jb-card.locked .jb-ic, .tcui .jb-card.locked .jb-pay, .tcui .jb-card.locked .jb-rank { opacity: 0.6; }
+.tcui .jb-row { display: flex; align-items: center; gap: 10px; }
+.tcui .jb-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--jc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--jc) 40%, transparent); }
+.tcui .jb-tx { flex: 1; min-width: 0; }
+.tcui .jb-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .jb-tx small { font-size: 11px; color: var(--tc-mut); line-height: 1.3; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tcui .jb-tx small.why { color: var(--tc-warn); }
+.tcui .jb-go { flex: none; }
+.tcui .jb-lock { flex: none; display: grid; place-items: center; width: 26px; }
+.tcui .jb-row2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.tcui .jb-pay { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.tcui .jb-pay small { font-size: 11px; color: var(--tc-mut); white-space: nowrap; }
+.tcui .jb-pay b { font: 700 var(--tc-fs-md) var(--tc-font-num); color: var(--tc-gold); white-space: nowrap; }
+.tcui .jb-row2 .pill { flex: none; }
+.tcui .jb-rank { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.tcui .jb-rank .meter { flex: 1; }
+.tcui .jb-rank .meter > i { background: linear-gradient(90deg, var(--jc), var(--tc-gold)); }
+.tcui .jb-xp { flex: none; font: 600 11px var(--tc-font-num); color: var(--tc-mut); }
+.tcui .jb-extra { display: block; margin-top: 5px; font-size: 11px; color: var(--tc-mut); }

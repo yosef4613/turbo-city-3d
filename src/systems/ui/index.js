@@ -288,6 +288,13 @@ export default function create() {
   }
 
   // ===== האירועים =====
+  // טשטוש הזכוכית רק באיכות high (ראה ui.css — "זכוכית בלי טשטוש"); ?blur=1 / ?blur=0 — בכוח
+  function setBlur(level) {
+    if (!root) return;
+    const f = ctx.params.get('blur');
+    root.dataset.blur = f === '1' ? 'on' : f === '0' ? 'off' : level === 'high' ? 'on' : 'off';
+  }
+
   function wire() {
     const on = (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); };
     on('core:mode', onMode);
@@ -316,7 +323,7 @@ export default function create() {
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
-      if (kind === 'call') { callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
+      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
       subtitle(e.who, e.text, ms + 400);
     });
     on('audio:voice-end', (e) => {
@@ -358,10 +365,16 @@ export default function create() {
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
-    on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
+    on('business:income', (e) => { if (phone.isOpen && /^(business|bizinfo)$/.test(phone.app)) return; /* באפליקציה — הודעה מסכמת אחת משם */ const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
+    on('render:quality', (e) => setBlur(e && e.level));
+    // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      on(t, (e) => phone.hook('onEvent', t, e || {}));
+    }
   }
 
   // ===== שמירות (תיאור קצר לכל משבצת — בהעדפות של המערכת) =====
@@ -375,7 +388,13 @@ export default function create() {
   }
 
   function phoneMessage(from, text, opts = {}) {
-    if (opts && opts.app === 'call') { callLine(from, text, opts.ms || 3200); subtitle(from, text, (opts.ms || 3200) + 400, 'בטלפון'); return; }
+    if (opts && opts.app === 'call') {
+      // missions שולחת גם audio.say (→ voice-start) וגם phoneMessage לאותה שורה — הכרטיס והכתובית פעם אחת בלבד
+      const dup = !!(st.call && opts.lineId && st.lastCallLine === opts.lineId);
+      if (!dup) { callLine(from, text, opts.ms || 3200); subtitle(from, text, (opts.ms || 3200) + 400, 'בטלפון'); }
+      st.lastCallLine = opts.lineId || null;
+      return;
+    }
     const m = addMessage(from, text);
     const c = resolveChar(from);
     if (phone.isOpen && phone.app === 'thread') m.read = true;
@@ -461,6 +480,7 @@ export default function create() {
       root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, menus.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
+      setBlur(safe('render', 'quality'));
       hud.setMoney(safe('economy', 'money') || 0);
       hud.setWanted(safe('police', 'wanted') || 0, 0);
       st.weather = safe('render', 'weather') || 'clear';

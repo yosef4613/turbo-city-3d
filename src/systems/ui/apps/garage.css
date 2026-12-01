@@ -1,0 +1,211 @@
+/* אפליקציית המוסך של טורבו (apps/garage.js) — "זכוכית כהה" בלי טשטוש של הרקע (ביצועים: Intel HD 620):
+   רקע אטום למחצה + גרדיאנט. הצבעים — רק מהאסימונים (‎--tc-*‎ / ‎--ui-*‎), חוץ מצבעי הצבע של הרכב (מהקטלוג).
+   מצבים על ‎.phone-wrap‎ (‎data-mode‎): '' — הטלפון הרגיל · 'preview' — כרטיס תצוגה נמוך · 'garage' — פאנל רחב בצד ימין. */
+
+/* ===== רכיבים משותפים ===== */
+.tcui .phone .gr-money { font: 700 var(--tc-fs-sm) var(--tc-font-num); color: var(--tc-gold); white-space: nowrap; }
+.tcui .phone .gr-card { padding: 12px 14px; border-radius: 16px; background: linear-gradient(160deg, var(--ui-hi-2), var(--ui-hi)); border: 1px solid var(--ui-edge); margin-bottom: 10px; }
+.tcui .phone .gr-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 2px 8px; }
+.tcui .phone .gr-sec > span { font-size: var(--tc-fs-xs); font-weight: 700; letter-spacing: 1px; color: var(--tc-mut); }
+.tcui .phone .gr-sec small { font-size: 11px; color: var(--ui-ink-dim); white-space: nowrap; }
+.tcui .phone .gr-sec small .gr-money { font-size: 11px; font-weight: 600; }
+.tcui .phone .gr-note { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; margin: 4px 0 10px; font-size: var(--tc-fs-xs); line-height: 1.45; color: var(--tc-ink); background: color-mix(in srgb, var(--tc-warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tc-warn) 30%, transparent); }
+.tcui .phone .gr-note .ico, .tcui .phone .gr-lock .ico { flex: none; }
+.tcui .phone .gr-lock { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--tc-fs-xs); color: var(--tc-warn); }
+.tcui .phone .gr-hint { margin: 12px 0 2px; text-align: center; font-size: 11px; color: var(--ui-ink-dim); }
+.tcui .phone .gr-sw { display: block; flex: none; border-radius: 50%; border: 2px solid var(--ui-edge-hi); box-shadow: inset 0 -6px 10px color-mix(in srgb, var(--tc-bg) 35%, transparent), inset 0 4px 8px color-mix(in srgb, var(--tc-ink) 28%, transparent), 0 3px 8px color-mix(in srgb, var(--tc-bg) 35%, transparent); }
+.tcui .phone .gr-sw.cur { border-color: var(--tc-gold); }
+
+.tcui .phone .gr-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; min-height: 42px;
+  border-radius: 12px; border: 1px solid var(--ui-edge); background: var(--ui-hi-2); color: var(--tc-ink);
+  font: 700 var(--tc-fs-sm) var(--tc-font); cursor: pointer; outline: none; white-space: nowrap;
+  transition: background 180ms var(--tc-ease), box-shadow 180ms var(--tc-ease), transform 180ms var(--tc-ease);
+}
+.tcui .phone .gr-btn:hover { background: var(--ui-edge-hi); }
+.tcui .phone .gr-btn.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .phone .gr-btn:active { transform: scale(0.97); }
+.tcui .phone .gr-btn.primary { background: linear-gradient(180deg, var(--tc-gold), var(--ui-gold-deep)); border-color: transparent; color: var(--tc-bg); box-shadow: 0 6px 18px var(--ui-gold-glow); }
+.tcui .phone .gr-btn.primary .gr-money { color: var(--tc-bg); }
+.tcui .phone .gr-btn.primary.focus { box-shadow: 0 0 0 2px var(--tc-ink), 0 6px 18px var(--ui-gold-glow); }
+.tcui .phone .gr-btn.dis { opacity: 0.45; cursor: default; filter: saturate(0.4); }
+
+/* פסי נתונים — לפני (כחול) ואחרי (ההפרש בזהב) */
+.tcui .phone .gr-stats { display: flex; flex-direction: column; gap: 7px; }
+.tcui .phone .gr-stats.compact { gap: 5px; margin-top: 10px; }
+.tcui .phone .gr-stat { display: grid; grid-template-columns: 54px 1fr 58px; align-items: center; gap: 8px; font-size: var(--tc-fs-xs); }
+.tcui .phone .gr-stat .l { color: var(--tc-mut); }
+.tcui .phone .gr-stat .bar { position: relative; height: 7px; border-radius: 4px; background: var(--ui-hi-2); overflow: hidden; direction: ltr; }
+.tcui .phone .gr-stat .bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.tcui .phone .gr-stat .bar .b { left: 0; background: linear-gradient(90deg, var(--ui-blue-deep), var(--tc-blue)); }
+.tcui .phone .gr-stat .bar .d { background: linear-gradient(90deg, var(--tc-gold), var(--ui-gold-deep)); box-shadow: 0 0 8px var(--ui-gold-glow); }
+.tcui .phone .gr-stat .v { display: flex; gap: 5px; justify-content: flex-start; direction: ltr; font: 700 var(--tc-fs-xs) var(--tc-font-num); }
+.tcui .phone .gr-stat .v .up { color: var(--tc-ok); }
+
+/* ===== הכותרת ===== */
+.tcui .phone .gr-strip { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 0 10px; border-radius: 14px; background: linear-gradient(140deg, color-mix(in srgb, var(--ui-tone-sand) 26%, transparent), color-mix(in srgb, var(--ui-tone-sand) 6%, transparent)); border: 1px solid color-mix(in srgb, var(--ui-tone-sand) 40%, transparent); }
+.tcui .phone .gr-strip .z { flex: 1; min-width: 0; font-size: var(--tc-fs-xs); line-height: 1.35; color: var(--tc-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tcui .phone .gr-hero { margin: 0 0 12px; }
+.tcui .phone .gr-hero .top { display: flex; align-items: center; gap: 14px; }
+.tcui .phone .gr-hero .tt { flex: 1; min-width: 0; }
+.tcui .phone .gr-hero .tt small { display: block; font-size: var(--tc-fs-xs); letter-spacing: 1px; color: var(--tc-gold); opacity: 0.85; }
+.tcui .phone .gr-hero .tt b { display: block; font-size: 28px; font-weight: 800; line-height: 1.15; background: linear-gradient(180deg, var(--tc-ink), var(--tc-gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tcui .phone .gr-x { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 1px solid var(--ui-edge); background: var(--ui-hi-2); display: grid; place-items: center; cursor: pointer; outline: none; }
+.tcui .phone .gr-x.focus, .tcui .phone .gr-x:hover { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .phone .gr-hero .say { position: relative; margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; font-size: var(--tc-fs-sm); line-height: 1.5; background: linear-gradient(140deg, color-mix(in srgb, var(--ui-tone-sand) 28%, transparent), color-mix(in srgb, var(--ui-tone-sand) 8%, transparent)); border: 1px solid color-mix(in srgb, var(--ui-tone-sand) 42%, transparent); }
+.tcui .phone .gr-hero .say b { color: var(--tc-gold); margin-left: 6px; }
+.tcui .phone .gr-hero .say::before { content: ''; position: absolute; top: -7px; right: 22px; width: 12px; height: 12px; transform: rotate(45deg); background: color-mix(in srgb, var(--ui-tone-sand) 28%, var(--tc-bg)); border-top: 1px solid color-mix(in srgb, var(--ui-tone-sand) 42%, transparent); border-left: 1px solid color-mix(in srgb, var(--ui-tone-sand) 42%, transparent); }
+.tcui .phone .gr-hero .wallet { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .phone .gr-hero .wallet .gr-money { margin-right: auto; font-size: var(--tc-fs-lg); }
+
+/* הרכב שלך */
+.tcui .phone .gr-car .row { display: flex; align-items: center; gap: 12px; }
+.tcui .phone .gr-car .nm { flex: 1; min-width: 0; }
+.tcui .phone .gr-car .nm b { display: block; font-size: var(--tc-fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-car .nm small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-nocar { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.45; }
+.tcui .phone .gr-nocar .ico { flex: none; }
+
+/* הלשוניות */
+.tcui .phone .gr-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--ui-glass-3); border: 1px solid var(--ui-edge); position: sticky; top: 0; z-index: 2; }
+.tcui .phone .gr-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--tc-mut); font: 600 var(--tc-fs-xs) var(--tc-font); cursor: pointer; outline: none; transition: background 180ms var(--tc-ease), color 180ms var(--tc-ease); }
+.tcui .phone .gr-tab:hover { background: var(--ui-hi); }
+.tcui .phone .gr-tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc-gold) 22%, transparent), color-mix(in srgb, var(--tc-gold) 6%, transparent)); color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent); }
+.tcui .phone .gr-tab.focus { color: var(--tc-ink); box-shadow: inset 0 -2px 0 var(--tc-gold); }
+.tcui .phone .gr-tab.on.focus { color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent), inset 0 -2px 0 var(--tc-gold); }
+.tcui .phone .gr-body { padding-top: 10px; }
+
+/* ===== שדרוגים ===== */
+.tcui .phone .gr-upg { display: block; width: 100%; text-align: right; margin-bottom: 10px; padding: 12px; border-radius: 16px; color: var(--tc-ink); font-family: var(--tc-font); cursor: pointer; outline: none; background: linear-gradient(160deg, var(--ui-hi-2), var(--ui-hi)); border: 1px solid var(--ui-edge); transition: border-color 180ms var(--tc-ease), background 180ms var(--tc-ease); }
+.tcui .phone .gr-upg:hover { border-color: var(--ui-edge-hi); }
+.tcui .phone .gr-upg.focus { border-color: var(--tc-gold); box-shadow: 0 0 0 1px var(--tc-gold); }
+.tcui .phone .gr-upg .hd { display: flex; align-items: center; gap: 10px; }
+.tcui .phone .gr-upg .ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--tc-gold) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tc-gold) 26%, transparent); }
+.tcui .phone .gr-upg .nm { flex: 1; min-width: 0; }
+.tcui .phone .gr-upg .nm b { display: block; font-size: var(--tc-fs-md); }
+.tcui .phone .gr-upg .nm small { display: block; font-size: 11px; color: var(--tc-mut); line-height: 1.35; }
+.tcui .phone .gr-upg .rt { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.tcui .phone .gr-price { display: inline-flex; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--tc-gold) 15%, transparent); }
+.tcui .phone .gr-price.dim { background: var(--ui-hi); }
+.tcui .phone .gr-price.dim .gr-money { color: var(--tc-mut); }
+.tcui .phone .gr-upg .lv { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ui-edge); }
+.tcui .phone .gr-upg .l { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .phone .gr-upg .l .n { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--ui-hi-2); font: 700 11px var(--tc-font-num); }
+.tcui .phone .gr-upg .l .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-upg .l .s { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 52%; }
+.tcui .phone .gr-upg .l .s.lock span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.tcui .phone .gr-upg .l .s.ok { color: var(--tc-ok); font-weight: 700; }
+.tcui .phone .gr-upg .l .s.pr .gr-money { font-size: var(--tc-fs-xs); }
+.tcui .phone .gr-upg .l.own { color: var(--tc-ink); }
+.tcui .phone .gr-upg .l.own .n { background: linear-gradient(135deg, var(--tc-blue), var(--tc-gold)); color: var(--tc-bg); }
+.tcui .phone .gr-upg .l.nx { color: var(--tc-ink); }
+.tcui .phone .gr-upg .l.nx .n { box-shadow: inset 0 0 0 1.5px var(--tc-gold); color: var(--tc-gold); }
+.tcui .phone .gr-upg.maxed .hd .ic { background: color-mix(in srgb, var(--tc-ok) 14%, transparent); border-color: color-mix(in srgb, var(--tc-ok) 30%, transparent); }
+
+/* ===== צבע ===== */
+.tcui .phone .gr-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
+.tcui .phone .gr-swatches.wide { grid-template-columns: repeat(6, 1fr); }
+.tcui .phone .gr-swb { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px 6px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--tc-mut); font: 600 11px var(--tc-font); cursor: pointer; outline: none; transition: background 180ms var(--tc-ease); min-width: 0; }
+.tcui .phone .gr-swb span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-swb:hover { background: var(--ui-hi); }
+.tcui .phone .gr-swb.focus { border-color: var(--tc-gold); background: var(--ui-hi); }
+.tcui .phone .gr-swb.cur .gr-sw { border-color: var(--tc-gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc-gold) 35%, transparent), inset 0 -6px 10px color-mix(in srgb, var(--tc-bg) 35%, transparent); }
+.tcui .phone .gr-swb.cur span { color: var(--tc-gold); }
+.tcui .phone .gr-swb.locked { opacity: 0.5; }
+
+/* ===== רשימות (צבעים מיוחדים, רכבים) ===== */
+.tcui .phone .gr-list { display: flex; flex-direction: column; gap: 6px; }
+.tcui .phone .gr-list.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tcui .phone .gr-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 10px; border-radius: 14px; text-align: right; color: var(--tc-ink); font-family: var(--tc-font); cursor: pointer; outline: none; background: var(--ui-hi); border: 1px solid var(--ui-edge); transition: background 180ms var(--tc-ease), border-color 180ms var(--tc-ease); }
+.tcui .phone .gr-row:hover { background: var(--ui-hi-2); }
+.tcui .phone .gr-row.focus { border-color: var(--tc-gold); background: var(--ui-hi-2); }
+.tcui .phone .gr-row .tx { flex: 1; min-width: 0; }
+.tcui .phone .gr-row .tx b { display: block; font-size: var(--tc-fs-sm); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-row .tx small { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--tc-mut); margin-top: 1px; min-width: 0; }
+.tcui .phone .gr-row .tx small > span, .tcui .phone .gr-row .tx small:not(:has(span)) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-row .tx small:not(:has(span)) { display: block; }
+.tcui .phone .gr-row .tx small.warn { color: var(--tc-warn); }
+.tcui .phone .gr-row .tx small.red { color: var(--tc-red); }
+.tcui .phone .gr-row .tx small .ico { flex: none; }
+.tcui .phone .gr-row.locked .gr-sw, .tcui .phone .gr-row.locked .cic { opacity: 0.55; }
+.tcui .phone .gr-row.cur { border-color: color-mix(in srgb, var(--tc-gold) 50%, transparent); }
+.tcui .phone .gr-row .cic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--gr-tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--gr-tone) 32%, transparent); }
+.tcui .phone .gr-row.own { background: linear-gradient(160deg, color-mix(in srgb, var(--tc-ok) 12%, transparent), var(--ui-hi)); }
+.tcui .phone .gr-row > .gr-money, .tcui .phone .gr-row > .pill { flex: none; }
+
+/* ===== תיקון ===== */
+.tcui .phone .gr-repair .big { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.tcui .phone .gr-repair .big b { display: block; font-size: var(--tc-fs-md); }
+.tcui .phone .gr-repair .big small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .phone .gr-repair .pc { font: 800 var(--tc-fs-xl)/1 var(--tc-font-num); }
+.tcui .phone .gr-repair .pc.ok { color: var(--tc-ok); }
+.tcui .phone .gr-repair .pc.warn { color: var(--tc-warn); }
+.tcui .phone .gr-repair .pc.red { color: var(--tc-red); }
+.tcui .phone .gr-repair .meter { height: 8px; }
+.tcui .phone .gr-repair .cost { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .phone .gr-repair .cost .gr-money { font-size: var(--tc-fs-lg); }
+.tcui .phone .gr-repair .acts { display: flex; }
+.tcui .phone .gr-repair .acts .gr-btn { flex: 1; }
+.tcui .phone .gr-closed { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 10px; text-align: center; color: var(--tc-mut); }
+.tcui .phone .gr-closed b { color: var(--tc-ink); font-size: var(--tc-fs-md); }
+.tcui .phone .gr-closed .ico { opacity: 0.6; margin-bottom: 4px; }
+
+/* ===== כרטיס התצוגה ===== */
+.tcui .phone .gr-pv { display: flex; flex-direction: column; gap: 10px; }
+.tcui .phone .gr-pvacts { order: 9; display: flex; gap: 8px; }
+.tcui .phone .gr-pvacts .gr-btn { flex: 1; }
+.tcui .phone .gr-pvacts .gr-btn.buy { flex: 1.6; }
+.tcui .phone .gr-pv .gr-hint { order: 10; margin: 0; }
+.tcui .phone .gr-pvhd { display: flex; align-items: center; gap: 8px; }
+.tcui .phone .gr-pvhd .ix { font: 600 var(--tc-fs-xs) var(--tc-font-num); color: var(--tc-mut); }
+.tcui .phone .gr-pvhd .wl { margin-right: auto; display: inline-flex; align-items: center; gap: 5px; }
+.tcui .phone .gr-pvmain { display: flex; align-items: center; gap: 10px; }
+.tcui .phone .gr-pvmain .nm { flex: 1; min-width: 0; }
+.tcui .phone .gr-pvmain .nm b { display: block; font-size: var(--tc-fs-lg); font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-pvmain .nm small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .phone .gr-pvprice .gr-money { font-size: var(--tc-fs-lg); }
+.tcui .phone .gr-pvic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--gr-tone, var(--tc-gold)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gr-tone, var(--tc-gold)) 30%, transparent); }
+.tcui .phone .gr-sw.pv { box-shadow: 0 0 0 3px var(--ui-hi-2), inset 0 -8px 12px color-mix(in srgb, var(--tc-bg) 35%, transparent), inset 0 5px 9px color-mix(in srgb, var(--tc-ink) 30%, transparent), 0 4px 14px color-mix(in srgb, var(--tc-bg) 45%, transparent); }
+.tcui .phone .gr-arr { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ui-edge); background: var(--ui-hi-2); cursor: pointer; outline: none; transition: background 180ms var(--tc-ease); }
+.tcui .phone .gr-arr:hover { background: var(--ui-edge-hi); }
+.tcui .phone .gr-arr.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .phone .gr-arr.next .ico { transform: scaleX(-1); }
+.tcui .phone .gr-desc { margin: 0 0 2px; font-size: var(--tc-fs-xs); line-height: 1.45; color: var(--tc-mut); }
+.tcui .phone .gr-pv .gr-stats.compact { margin-top: 6px; }
+
+/* ===== מצב תצוגה: הטלפון מתכווץ לכרטיס נמוך (הרכב באמצע המסך נשאר גלוי) ===== */
+.tcui .phone-wrap[data-mode='preview'] .phone { height: auto; width: 380px; bottom: 26px; padding: 7px; border-radius: 30px; }
+.tcui .phone-wrap[data-mode='preview'] .phone::before { display: none; }
+.tcui .phone-wrap[data-mode='preview'] .screen { height: auto; border-radius: 24px; background: linear-gradient(165deg, var(--ui-glass-2) 0%, var(--ui-glass-3) 60%), radial-gradient(120% 90% at 90% 0%, var(--ui-screen-a), var(--ui-screen-c)); }
+.tcui .phone-wrap[data-mode='preview'] .screen::after { border-radius: 24px; }
+.tcui .phone-wrap[data-mode='preview'] .island,
+.tcui .phone-wrap[data-mode='preview'] .status,
+.tcui .phone-wrap[data-mode='preview'] .head,
+.tcui .phone-wrap[data-mode='preview'] .homebar { display: none; }
+.tcui .phone-wrap[data-mode='preview'] .pbody { flex: none; overflow: visible; padding: 14px 16px 12px; }
+
+/* ===== מסך המוסך: פאנל רחב לכל הגובה בצד ימין; מרכז המסך פנוי לרכב ===== */
+.tcui .phone-wrap[data-mode='garage'] { top: 0; bottom: 0; right: 0; width: 488px; height: auto; }
+.tcui .phone-wrap[data-mode='garage'] .phone {
+  top: 18px; bottom: 18px; right: 18px; left: 0; width: auto; height: auto; padding: 0; border-radius: 26px;
+  background: linear-gradient(175deg, var(--ui-glass-2) 0%, var(--ui-glass-3) 55%, var(--tc-glass-strong) 100%);
+  box-shadow: var(--ui-shadow-lg), 0 0 0 1px var(--ui-edge-hi), 0 0 80px color-mix(in srgb, var(--tc-gold) 8%, transparent);
+  transform: translateX(calc(100% + 40px));
+}
+.tcui .phone-wrap.on[data-mode='garage'] .phone { transform: none; }
+.tcui .phone-wrap[data-mode='garage'] .phone::before { display: none; }
+.tcui .phone-wrap[data-mode='garage'] .screen { border-radius: 26px; background: radial-gradient(90% 40% at 85% 0%, color-mix(in srgb, var(--ui-tone-sand) 22%, transparent) 0%, transparent 70%), linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--tc-blue) 6%, transparent)); }
+.tcui .phone-wrap[data-mode='garage'] .screen::after { border-radius: 26px; background: linear-gradient(90deg, transparent 0, transparent calc(100% - 3px), color-mix(in srgb, var(--tc-gold) 55%, transparent) calc(100% - 3px)); opacity: 0.6; }
+.tcui .phone-wrap[data-mode='garage'] .island,
+.tcui .phone-wrap[data-mode='garage'] .status,
+.tcui .phone-wrap[data-mode='garage'] .head,
+.tcui .phone-wrap[data-mode='garage'] .homebar { display: none; }
+.tcui .phone-wrap[data-mode='garage'] .pbody { padding: 22px 24px 18px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-tabs { background: var(--tc-glass-strong); }
+.tcui .phone-wrap[data-mode='garage'] .gr-tab { flex-direction: row; justify-content: center; gap: 7px; padding: 10px 4px; font-size: var(--tc-fs-sm); }
+.tcui .phone-wrap[data-mode='garage'] .gr-upg .nm small { font-size: var(--tc-fs-xs); }
+/* במסך המוסך — הכסף והכוכבים של ה-HUD זזים שמאלה, מחוץ לפאנל */
+.tcui .hud-tr { transition: right 240ms var(--tc-ease); }
+.tcui:has(.phone-wrap.on[data-mode='garage']) .hud-tr { right: 500px; }
+.tcui .phone .gr-upg .dots i { background: var(--ui-edge-hi); }
+.tcui .phone .gr-upg .dots i.on { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }

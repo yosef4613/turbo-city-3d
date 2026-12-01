@@ -1,0 +1,140 @@
+// אפליקציית הרדיו: התחנה הנוכחית (תדר, שם, מה משודר עכשיו — שיר / תוכנית / פרסומת), הטקסט הרץ האחרון,
+// בחירת תחנה, ולוח השידורים של "קול טורבו": "חדשות טורבו" אחרי כל פרק, ותוכניות האירוח ב-10:00, 16:00 ו-21:00.
+// הלוח נקרא מ-data/radio/shows.json (קריאה בלבד — אותו קובץ ש-audio משדרת ממנו); הפרק — missions.progress / economy.chapter.
+import './radio.css';
+
+const SLOTS = [10, 16, 21];
+const KIND_NAME = { song: 'שיר', show: 'תוכנית', ad: 'פרסומת', jingle: 'ג׳ינגל' };
+const MUSIC_ONLY = { classic: 'מוזיקה קלאסית ברצף — בלי פרסומות', klasi: 'מוזיקה קלאסית ברצף — בלי פרסומות', simcha: 'שירי שמחה ברצף, לכל הדרך' };
+
+export default function radioApp(K) {
+  const { U, tok, h, num, iconEl, sec } = K;
+  const R = { shows: null, loading: false, now: null, tickers: [] };
+
+  function loadShows() {
+    if (R.shows || R.loading || !U.ctx || !U.ctx.data) return;
+    R.loading = true;
+    Promise.resolve(U.ctx.data.json('radio/shows.json')).then((d) => { R.shows = d || { news: [], talks: [] }; K.rerender(); }).catch(() => { R.shows = { news: [], talks: [] }; });
+  }
+  // פרקים שהסתיימו: progress.chapter הוא הפרק הנוכחי — הסתיימו כל אלה שלפניו
+  function doneChapters() {
+    const pr = U.api('missions', 'progress');
+    const ec = U.api('economy', 'chapter');
+    let ch = Math.max(pr && Number.isFinite(pr.chapter) ? pr.chapter : 0, Number.isFinite(ec) ? ec : 0, R.chapter || 0);
+    if (!ch) ch = 1;
+    return Math.max(0, Math.min(6, ch - 1));
+  }
+  const hhmm = (hr) => String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.round((hr % 1) * 60) % 60).padStart(2, '0');
+  function untilText(tod, slot) {
+    let d = slot - tod;
+    if (d < 0) d += 24;
+    const hh = Math.floor(d), mm = Math.floor((d - hh) * 60);
+    return hh ? `בעוד ${hh} ש׳ ${mm} ד׳` : `בעוד ${mm} ד׳`;
+  }
+
+  function schedule() {
+    const out = [];
+    const done = doneChapters();
+    const S = R.shows || { news: [], talks: [] };
+    const tod = U.time().tod;
+    const news = (S.news || []).filter((n) => n.afterChapter <= done).pop();
+    const nextNews = (S.news || []).find((n) => n.afterChapter > done);
+    const talks = (S.talks || []).filter((t) => t.afterChapter <= done);
+    const lockedTalk = (S.talks || []).filter((t) => t.afterChapter > done).sort((a, b) => a.afterChapter - b.afterChapter)[0];
+    // תוכנית "חיה" עכשיו — שעה עגולה של אירוח, בתוך החצי שעה הראשונה
+    const liveSlot = SLOTS.find((s) => tod >= s && tod < s + 0.5);
+    const nextSlot = SLOTS.find((s) => s > tod) ?? SLOTS[0];
+
+    out.push(sec('לוח השידורים · קול טורבו'));
+    // החדשות
+    out.push(h('div', { class: 'rd-row news' },
+      h('div', { class: 'rd-tm' }, iconEl('mic', 18, tok['tc-gold'])),
+      h('div', { class: 'rd-tx' },
+        h('b', { text: 'חדשות טורבו' }),
+        h('small', { text: news ? news.title.replace(/^חדשות טורבו\s*—\s*/, '') : 'המהדורה הראשונה — אחרי פרק 1' }),
+        h('small', { class: 'rd-note', text: news ? 'אחרי כל פרק · חוזרת כל ~20 דקות משחק' : 'אחרי כל פרק, בין השירים' })),
+      news ? h('span', { class: 'pill gold', text: 'מהדורה ' + news.afterChapter }) : h('span', { class: 'pill', text: 'בקרוב' })));
+    if (nextNews && news) out.push(h('div', { class: 'rd-hint', text: 'המהדורה הבאה — אחרי פרק ' + nextNews.afterChapter }));
+    // האירוח — שלוש השעות
+    for (const s of SLOTS) {
+      const live = liveSlot === s;
+      const isNext = !live && s === nextSlot;
+      const sub = talks.length ? (talks.length === 1 ? talks[0].title : 'אורח מתחלף · ' + talks.length + ' תוכניות') : lockedTalk ? 'נפתח אחרי פרק ' + lockedTalk.afterChapter : 'אין אורח היום';
+      out.push(h('div', { class: 'rd-row' + (live ? ' live' : '') + (isNext ? ' next' : '') },
+        h('div', { class: 'rd-tm' }, num(hhmm(s))),
+        h('div', { class: 'rd-tx' }, h('b', { text: 'אורח באולפן עם מרדכי' }), h('small', { text: sub.replace(/^אורח באולפן:\s*/, '') })),
+        live && talks.length ? h('span', { class: 'pill red rd-live' }, h('i'), 'בשידור') : isNext && talks.length ? h('span', { class: 'pill blue', text: untilText(tod, s) }) : null));
+    }
+    if (talks.length > 1) {
+      out.push(sec('האורחים שכבר היו באולפן'));
+      for (const t of talks) {
+        const g = U.char(t.guest);
+        out.push(h('div', { class: 'rd-guest' }, K.avatarEl(g || { name: '?', color: tok['tc-mut'], icon: 'person' }, 30), h('span', { text: t.title.replace(/^אורח באולפן:\s*/, '') })));
+      }
+    }
+    out.push(h('div', { class: 'rd-row' }, h('div', { class: 'rd-tm' }, iconEl('shop', 18, tok['tc-mut'])), h('div', { class: 'rd-tx' }, h('b', { text: 'פרסומות של העיר' }), h('small', { text: 'בין השירים, אחת לשניים–שלושה שירים' }))));
+    return out;
+  }
+
+  const views = {
+    radio() {
+      loadShows();
+      const cur = U.api('audio', 'station') || 'off';
+      const list = U.stations();
+      const s = list.find((x) => x.id === cur) || null;
+      const api = U.api('audio', 'nowPlaying');
+      const np = api && api.title ? api : R.now && R.now.station === cur ? R.now : api;
+      const tick = R.tickers.find((t) => !t.station || t.station === cur);
+      const out = [];
+      // הכרטיס של התחנה הנוכחית
+      if (s) {
+        const kind = np && np.kind ? KIND_NAME[np.kind] || '' : '';
+        out.push(h('div', { class: 'rd-hero', vars: { '--st': s.color || tok['tc-gold'] } },
+          h('div', { class: 'rd-top' }, h('span', { class: 'rd-onair' }, h('i'), 'בשידור'), h('span', { class: 'rd-fq', dir: 'ltr', text: (s.freq || '') + ' FM' })),
+          h('div', { class: 'rd-name', text: s.name }),
+          h('div', { class: 'rd-tag', text: s.tagline || MUSIC_ONLY[s.id] || '' }),
+          h('div', { class: 'rd-eq' }, ...Array.from({ length: 14 }, (_, i) => h('i', { style: { animationDelay: (i % 5) * -0.17 + 's', height: 30 + ((i * 37) % 60) + '%' } }))),
+          h('div', { class: 'rd-np' },
+            iconEl(np && np.kind === 'show' ? 'mic' : np && np.kind === 'ad' ? 'shop' : 'music', 20, s.color || tok['tc-gold']),
+            h('div', {}, h('small', { text: kind ? 'עכשיו · ' + kind : 'עכשיו' }), h('b', { text: (np && np.title) || 'מוזיקה' }))),
+          tick ? h('div', { class: 'rd-tick', text: tick.text }) : null));
+      } else {
+        out.push(h('div', { class: 'rd-hero off', vars: { '--st': tok['tc-mut'] } }, h('div', { class: 'rd-name', text: 'הרדיו כבוי' }), h('div', { class: 'rd-tag', text: 'בחר תחנה — או R בזמן נהיגה' })));
+      }
+      // התחנות
+      out.push(sec('התחנות'));
+      const row = h('div', { class: 'rd-stations' });
+      for (const x of list) {
+        const b = h('button', { class: 'rd-st tc-interactive' + (cur === x.id ? ' on' : ''), data: { nav: '1', id: 's_' + x.id }, vars: { '--st': x.color || tok['tc-gold'] }, on: { click: () => { U.api('audio', 'setStation', x.id); K.rerender(); } } },
+          h('b', { dir: 'ltr', text: x.freq || '' }), h('span', { text: x.name }));
+        row.append(b);
+      }
+      row.append(h('button', { class: 'rd-st off tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] }, on: { click: () => { U.api('audio', 'setStation', 'off'); K.rerender(); } } },
+        iconEl('power', 18, tok['tc-mut']), h('span', { text: 'כבוי' })));
+      out.push(row);
+      if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) out.push(...schedule());
+      else out.push(h('div', { class: 'ph-card rd-music', text: MUSIC_ONLY[cur] + '. החדשות ותוכניות האירוח — ב"קול טורבו".' }));
+      out.push(h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' }));
+      return out;
+    },
+  };
+
+  let lastHour = -1;
+  return {
+    views,
+    onEvent(type, e) {
+      if (type === 'story:chapter' && Number.isFinite(e.chapter)) R.chapter = Math.max(R.chapter || 0, e.chapter);
+      if (type === 'radio:nowplaying') R.now = { station: e.station, title: e.title, kind: e.kind || 'song' };
+      if (type === 'radio:ticker' && e.text) { R.tickers.unshift({ text: e.text, station: e.station }); R.tickers.length = Math.min(R.tickers.length, 6); }
+      if (type.startsWith('radio:') || type === 'story:chapter') { const v = K.view(); if (K.isOpen() && v && v.app === 'radio') K.refresh(); }
+    },
+    onTick(open) {
+      if (!open) return;
+      const v = K.view();
+      if (!v || v.app !== 'radio') return;
+      // הלוח משתנה עם השעה — רענון פעם בשעת משחק / חצי שעה
+      const hb = Math.floor(U.time().tod * 2);
+      if (hb !== lastHour) { if (lastHour >= 0) K.refresh(); lastHour = hb; }
+    },
+  };
+}
