@@ -154,8 +154,7 @@ export function createFilm(U, hooks = {}) {
       : h('div', { class: 'tco-cap ' + (c.kind || 'place') }, h('b', { text: c.title || '' }), c.sub ? h('small', { text: c.sub }) : null);
     capBox.appendChild(node);
     requestAnimationFrame(() => node.classList.add('on'));
-    const ms = Math.max(800, (c.dur || 4) * 1000);
-    node._t = setTimeout(() => { node.classList.remove('on'); node._t = setTimeout(() => node.remove(), 700); }, ms);
+    node._end = S.elapsed + Math.max(0.8, c.dur || 4); // לפי זמן הסרט (לא שעון אמיתי) — נשאר מסונכרן גם כשהמחשב מאט
     S.caps.add(node);
     if (c.kind === 'logo' && hooks.logo) hooks.logo(node);
   }
@@ -205,6 +204,9 @@ export function createFilm(U, hooks = {}) {
     for (const [k, c2] of (shot.captions || []).entries()) {
       const key = 'c:' + shot.id + ':' + k;
       if (S.t >= c2.at && !S.said.has(key)) { S.said.add(key); showCaption(c2, key); }
+    }
+    for (const n of S.caps) {
+      if (!n._out && S.elapsed >= n._end) { n._out = true; n.classList.remove('on'); n._t = setTimeout(() => { n.remove(); S.caps.delete(n); }, 900); }
     }
     prog.style.transform = `scaleX(${clamp(S.elapsed / (S.total || 1), 0, 1)})`;
     const last = S.i === S.data.shots.length - 1;
