@@ -1,8 +1,10 @@
 # מצב ההקלטות
 
-**הוקלטו: 97 מתוך 756** (עודכן 2026-12-01 10:48 UTC).
+**הוקלטו: 106 מתוך 756** (עודכן 2026-12-01 10:50 UTC).
 
-- **הבא בתור:** `radio.night.01` (mordechai, עדיפות 2)
+**נעצר:** 2026-12-01 10:49 UTC, בשורה `radio.weather_sun.04` — 429 {"error": {"message": "Rate limit exceeded for model gemini-3.8-flash-tts (limit: 10 requests per minute on Tier 1). Please retry in 11s or upgrade your tier at https://ai.dev/rate-limit.", "code"
+
+- **הבא בתור:** `radio.weather_sun.04` (mordechai, עדיפות 2)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -19,4 +21,4 @@
 | pack_007.js | 3 | 1,199,530 | 4.1 |
 | pack_008.js | 3 | 1,066,320 | 7.2 |
 | pack_009.js | 27 | 1,245,238 | 2.6 |
-| pack_010.js | 24 | 808,203 | 4.9 |
+| pack_010.js | 33 | 1,111,641 | 5.7 |

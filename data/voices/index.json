@@ -123,5 +123,14 @@
 "radio.evening.03": "pack_010.js",
 "radio.evening.04": "pack_010.js",
 "radio.evening.05": "pack_010.js",
-"radio.evening.06": "pack_010.js"
+"radio.evening.06": "pack_010.js",
+"radio.night.01": "pack_010.js",
+"radio.night.02": "pack_010.js",
+"radio.night.03": "pack_010.js",
+"radio.night.04": "pack_010.js",
+"radio.night.05": "pack_010.js",
+"radio.night.06": "pack_010.js",
+"radio.weather_sun.01": "pack_010.js",
+"radio.weather_sun.02": "pack_010.js",
+"radio.weather_sun.03": "pack_010.js"
 }
