@@ -18,7 +18,7 @@ function dataTex(data, N) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.minFilter = THREE.LinearMipmapNearestFilter; // דגימה ביליניארית אחת (לא טרילינארית) — חצי מהעלות
   t.generateMipmaps = true;
   t.anisotropy = 1; // המסכות חלקות; סינון אניזוטרופי יקר (במיוחד בלי GPU)
   t.colorSpace = THREE.NoColorSpace;
@@ -62,7 +62,7 @@ function noiseTextures() {
   }
   const mk = (data) => {
     const t = new THREE.DataTexture(data, NT, NT, THREE.RGBAFormat, THREE.UnsignedByteType);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter;
     t.generateMipmaps = true; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
     return t;
   };
@@ -98,20 +98,23 @@ export function createGroundMaterial(masks) {
     uRural: { value: new THREE.Vector3(RURAL[0], RURAL[1] * 0.0, RURAL[2]) },
   };
   for (const [k, v] of Object.entries(GROUND_COLORS)) uniforms['c_' + k] = { value: C(v) };
-  const mat = groundVariant(uniforms, false);
+  const mat = groundVariant(uniforms, false, false);
   mat.userData.uniforms = uniforms;
-  // גרסה לרשת המאוחדת של האריחים הרחוקים: aTile + uHide[65] — אריח שמצויר בפירוט גבוה "מתקפל" לנקודה
-  mat.userData.merged = () => groundVariant(uniforms, true);
+  // גרסה "קלה" (TC_LITE) לאריחים בפירוט בינוני: בלי פרטים קרובים (רעש עדין, בליטות, תלמים, מרצפות, סימוני מסלול)
+  mat.userData.lite = groundVariant(uniforms, false, true);
+  // גרסה לרשת המאוחדת של האריחים הרחוקים (קלה): aTile + uHide[65] — אריח שמצויר בפירוט גבוה "מתקפל" לנקודה
+  mat.userData.merged = () => groundVariant(uniforms, true, true);
   return mat;
 }
 
-function groundVariant(uniforms, merged) {
+function groundVariant(uniforms, merged, lite) {
   // Lambert (לא Standard): הקרקע מחוספסת ממילא, והחישוב זול בהרבה — הקרקע ממלאת את רוב המסך
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  mat.name = merged ? 'world-ground-far' : 'world-ground';
+  mat.name = merged ? 'world-ground-far' : lite ? 'world-ground-mid' : 'world-ground';
+  if (lite) mat.defines = { TC_LITE: '' };
   const hide = merged ? { value: new Array(65).fill(0) } : null;
   if (merged) mat.userData.hide = hide;
-  mat.customProgramCacheKey = () => (merged ? 'tc-ground-far-1' : 'tc-ground-1');
+  mat.customProgramCacheKey = () => (merged ? 'tc-ground-far-1' : lite ? 'tc-ground-mid-1' : 'tc-ground-1');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
@@ -136,7 +139,7 @@ float tcBump;
   vec3 wp = vTcWorld;
   vec3 wn = normalize(vTcNormal);
   float camD = length(cameraPosition - wp);
-  float near = 1.0 - smoothstep(60.0, 450.0, camD);
+  float near = 1.0 - smoothstep(60.0, 320.0, camD);
   vec2 muv = wp.xz / 4000.0;
   vec2 ed = min(muv, 1.0 - muv) * 4000.0;
   float fadeIn = clamp(min(ed.x, ed.y) / 80.0 + 0.5, 0.0, 1.0) * uHasMask;
@@ -150,7 +153,9 @@ float tcBump;
   float nMacro = nA.r;
   float nMeso = nB.r;
   float nMicro = 0.5, nFine = 0.5;
-  if (near > 0.0) { nMicro = mix(0.5, tcN4(wp.xz * 0.37).g, near); nFine = mix(0.5, tcN4(wp.xz * 1.9).b, near); }
+#ifndef TC_LITE
+  if (near > 0.0) { vec4 nC = tcN4(wp.xz * 0.37); nMicro = mix(0.5, nC.g, near); nFine = mix(0.5, nC.b * 0.5 + nC.a * 0.5, near); }
+#endif
   tcRough = 0.96; tcBump = 0.35;
 
   // דשא → דשא יבש לפי הרובע, הגובה והרעש הגדול
@@ -175,7 +180,11 @@ float tcBump;
     float hs = tcHash(cell + 7.0);
     vec2 f = fract(fp / sz);
     vec3 crop = hs < 0.28 ? c_wheat : hs < 0.52 ? c_crop : hs < 0.72 ? c_plough : hs < 0.9 ? c_stubble : grass;
+#ifdef TC_LITE
+    float fur = 1.0;
+#else
     float fur = 0.9 + 0.1 * sin((hs > 0.5 ? fp.x : fp.y) * 2.4) * near;
+#endif
     crop *= fur * (0.92 + 0.16 * tcHash(cell + 1.3)) * (0.94 + 0.12 * nMeso);
     float edgeD = min(min(f.x, 1.0 - f.x) * sz.x, min(f.y, 1.0 - f.y) * sz.y);
     float hedge = 1.0 - smoothstep(1.5, 4.0, edgeD);
@@ -218,19 +227,26 @@ float tcBump;
   float depth = max(0.0, -h);
   vec3 floorC = mix(c_floorSea, c_floorDeep, smoothstep(0.5, 16.0, depth));
   float pg = 0.0;
+#ifndef TC_LITE
   if (under > 0.0) pg = smoothstep(0.55, 0.7, nB.g * 0.7 + nMicro * 0.3) * smoothstep(3.0, 7.0, depth);
+#endif
   floorC = mix(floorC, c_seagrass, pg * 0.7);
   floorC = mix(floorC, c_mud * 0.8, rv);
   col = mix(col, floorC * (0.94 + 0.1 * nMicro), under);
   // ריצוף (כיכרות, אתרים) ואספלט/בטון (מסלולים, חניות, חצרות)
   float pvW = max(mA.b, mA.a);
   if (pvW > 0.01) {
+#ifdef TC_LITE
+    float grout = 0.0;
+#else
     vec2 tg = abs(fract(wp.xz / 1.6) - 0.5);
     float grout = smoothstep(0.45, 0.49, max(tg.x, tg.y)) * near;
+#endif
     vec3 stoneC = c_stone * (0.93 + 0.07 * nFine) * (0.97 + 0.06 * tcHash(floor(wp.xz / 1.6))) * (1.0 - grout * 0.14);
     vec3 asph = c_asphalt * (0.88 + 0.2 * nMicro) * (0.95 + 0.1 * nMeso);
     vec3 pv = mix(stoneC, asph, clamp(mA.a / max(pvW, 0.001), 0.0, 1.0));
     // סימוני המסלול
+#ifndef TC_LITE
     if (wp.x > uRunway.x && wp.x < uRunway.z && wp.z > uRunway.y && wp.z < uRunway.w) {
       bool alongX = (uRunway.z - uRunway.x) > (uRunway.w - uRunway.y);
       float u = alongX ? wp.x - uRunway.x : wp.z - uRunway.y;
@@ -244,6 +260,7 @@ float tcBump;
       m += thr * step(10.0, u) * step(u, L - 10.0) * step(fract(v / 3.6), 0.5) * step(abs(v), W - 4.0);
       pv = mix(pv, c_line, clamp(m, 0.0, 1.0) * 0.85);
     }
+#endif
     col = mix(col, pv, pvW);
     tcRough = mix(tcRough, 0.85, pvW);
     tcBump = mix(tcBump, 0.08, pvW);
@@ -253,18 +270,20 @@ float tcBump;
 `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = tcRough;')
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+#ifndef TC_LITE
 {
   vec3 wp = vTcWorld;
   float camD = length(cameraPosition - wp);
   float k = tcBump * (1.0 - smoothstep(25.0, 220.0, camD));
   if (k > 0.001) {
     vec2 q = wp.xz;
-    vec2 g = tcNoiseD(q * 0.9).yz * 0.54 + tcNoiseD(q * 3.3).yz * 0.825;
+    vec2 g = tcNoiseD(q * 1.6).yz * 1.2;
     vec3 wn = normalize(vTcNormal);
     vec3 pn = normalize(wn + vec3(-g.x, 0.0, -g.y) * 0.3 * k);
     normal = normalize((viewMatrix * vec4(pn, 0.0)).xyz);
   }
 }
+#endif
 `);
   };
   return mat;

@@ -155,7 +155,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   let bill = null, atlas = null;
   if (renderer) {
     try {
-      atlas = new THREE.WebGLRenderTarget(COLS * CELL, ROWS * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+      atlas = new THREE.WebGLRenderTarget(COLS * CELL, ROWS * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter });
       const sc = new THREE.Scene();
       const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
       bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP); };

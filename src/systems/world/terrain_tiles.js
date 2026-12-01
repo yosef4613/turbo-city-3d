@@ -89,6 +89,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
   }
   // רמה 2 (הרחוקה) מצוירת כרשת מאוחדת אחת (far) לכל האריחים + הטבעת החיצונית; אריח בפירוט גבוה "מוסתר" בה
   const farMat = material.userData.merged ? material.userData.merged() : null;
+  const midMat = material.userData.lite || null;
   const hide = farMat ? farMat.userData.hide.value : null;
   let far = null;
   function show(t, l) {
@@ -99,6 +100,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
       hide[i] = 0;
     } else {
       t.mesh.geometry = t.geo[l];
+      t.mesh.material = l === 0 || !midMat ? material : midMat;
       t.mesh.visible = true;
       if (hide) hide[i] = 1;
     }

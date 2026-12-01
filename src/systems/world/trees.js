@@ -79,7 +79,7 @@ export function createLeafAtlas() {
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 4;
   tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.minFilter = THREE.LinearMipmapNearestFilter;
   return tex;
 }
 

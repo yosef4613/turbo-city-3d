@@ -242,6 +242,7 @@ export default function create() {
         const u = material.userData.uniforms;
         for (const k of ['tMaskA', 'tMaskB', 'tMaskC', 'tNoise', 'tBumpN']) if (u[k].value) u[k].value.dispose();
         material.dispose();
+        if (material.userData.lite) material.userData.lite.dispose();
       }
     },
     api,

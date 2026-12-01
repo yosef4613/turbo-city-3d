@@ -16,7 +16,8 @@ vec3 tcWaveN(vec2 p, float t) {
 }`;
 
 function waterMaterial(uniforms, river) {
-  const m = new THREE.MeshStandardMaterial({ color: river ? 0x2b7f8f : 0x1e8fa6, roughness: 0.08, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  // Phong (זול) — זה רק מים זמניים עד המים של render
+  const m = new THREE.MeshPhongMaterial({ color: river ? 0x2b7f8f : 0x1e8fa6, shininess: 90, specular: 0x555555, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
   m.name = river ? 'world-river' : 'world-sea';
   m.customProgramCacheKey = () => (river ? 'tc-water-r' : 'tc-water-s');
   m.onBeforeCompile = (sh) => {
@@ -97,7 +98,7 @@ export function createBasicWater({ coastTex }) {
     group,
     setTime(t) { uniforms.uTime.value = t; },
     setEnv(env) {
-      for (const m of [sea.material, river.material]) if (m.envMap !== env) { m.envMap = env; m.envMapIntensity = 1; m.needsUpdate = true; }
+      for (const m of [sea.material, river.material]) if (m.envMap !== env) { m.envMap = env; m.reflectivity = 0.35; m.needsUpdate = true; }
     },
     dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); },
   };
