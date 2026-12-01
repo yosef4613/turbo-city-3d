@@ -535,7 +535,7 @@ export function createDriver(env) {
       }
       // רכבים בנתיב השכן שסוטים לתוך הנתיב שלי (משאית בפנייה, אוטובוס בתחנה)
       if (depth === 0 && ln.kind === 'road') {
-        for (const side of [ln.left, ln.right]) {
+        for (let si = 0; si < 2; si++) { const side = si ? ln.right : ln.left; // בלי מערך חדש בכל צעד (אותו סדר: שמאל, ימין)
           if (side < 0) continue;
           const nb = L[side];
           const sep = Math.abs(nb.off - ln.off) || 3.5;
