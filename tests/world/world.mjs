@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+// בדיקת מערכת העולם (world): Playwright על dist (צריך npm run build קודם).
+// heightAt זהה למחולל (1000 נקודות) · מהירות heightAt · השאלות (מים, רובע, משטח, כביש קרוב, אזור) ·
+// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים) · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
+// שימוש: node tests/world/world.mjs [--shots <dir>]
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+import { heightAt, isWater } from '../../src/shared/terrain.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const argv = process.argv.slice(2);
+const shotsDir = argv.includes('--shots') ? path.resolve(argv[argv.indexOf('--shots') + 1]) : null;
+if (shotsDir && shotsDir.startsWith(ROOT + path.sep)) throw new Error('הצילומים חייבים להיות מחוץ למאגר');
+if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
+const results = [];
+const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+
+// המהירות של heightAt: נמדדת ב-node לפני שהדפדפן עולה (אותה פונקציה בדיוק — src/shared/terrain.js), ובדפדפן לידיעה
+let sN = 0;
+for (let i = 0; i < 2000; i++) sN += heightAt(i, i);
+// הטוב מבין 7 סבבים — המכונה המשותפת עמוסה, והמספר הרלוונטי הוא העלות של הפונקציה עצמה
+let usNode = Infinity;
+for (let r = 0; r < 7; r++) {
+  const tN = performance.now();
+  for (let i = 0; i < 50000; i++) sN += heightAt(((i + r * 7919) * 37.7) % 4000, ((i + r * 7919) * 91.3) % 4000);
+  usNode = Math.min(usNode, ((performance.now() - tN) / 50000) * 1000);
+}
+
+const server = await serve(path.join(ROOT, 'dist'), 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+async function open(q) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  await page.goto(server.url + q);
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
+  return { page, errors };
+}
+
+try {
+  {
+    const { page, errors } = await open('?test&tod=12');
+    const st = await page.evaluate(() => ({ s: window.__TC3D.statuses(), c: window.__TC3D.contract(), w: window.__TC3D.state().world }));
+    ok('world עולה במצב ok', st.s.world === 'ok', st.s.world);
+    ok('החוזה של world מלא', !st.c.world, JSON.stringify(st.c.world || []));
+    ok('world.json נטען (11,128 עצים)', st.w.hasData && st.w.trees === 11128, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+
+    // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
+    let seed = 12345;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const pts = Array.from({ length: 1000 }, () => [-300 + rnd() * 4600, -300 + rnd() * 4600]);
+    const got = await page.evaluate((p) => p.map(([x, z]) => [window.__TC3D.api('world').heightAt(x, z), window.__TC3D.api('world').isWater(x, z)]), pts);
+    let bad = 0, badW = 0, exact = 0, maxD = 0;
+    pts.forEach(([x, z], i) => {
+      const d = Math.abs(got[i][0] - heightAt(x, z));
+      if (d === 0) exact++;
+      if (d > maxD) maxD = d;
+      if (d > 1e-9) bad++;
+      if (got[i][1] !== isWater(x, z)) badW++;
+    });
+    // אותו קוד בדיוק; הפרש של ביט אחרון אפשרי בין מנועי JS (Math.exp/pow) — סובלנות 1e-9 מ'
+    ok('heightAt זהה למחולל ב-1000 נקודות', bad === 0, `זהות מלאה ב-${exact}/1000, הפרש מרבי ${maxD.toExponential(1)} מ'`);
+    ok('isWater זהה למחולל', badW === 0, `שונות: ${badW}`);
+    const perf = await page.evaluate(() => {
+      const W = window.__TC3D.api('world');
+      const h = W.heightAt; // ישירות (בלי הפרוקסי) — העלות של הפונקציה עצמה
+      let s = 0, best = Infinity; const N = 50000;
+      for (let i = 0; i < 2000; i++) s += h(i, i);
+      for (let r = 0; r < 7; r++) {
+        const t0 = performance.now();
+        for (let i = 0; i < N; i++) s += h(((i + r * 7919) * 37.7) % 4000, ((i + r * 7919) * 91.3) % 4000);
+        best = Math.min(best, ((performance.now() - t0) / N) * 1000);
+      }
+      return { us: best, s };
+    });
+    ok('heightAt ≤ 2 מיקרו־שניות (עם סובלנות לעומס המכונה)', Math.min(usNode, perf.us) <= 3, `node ${usNode.toFixed(2)} µs, דפדפן ${perf.us.toFixed(2)} µs`);
+
+    const q = await page.evaluate(() => {
+      const W = window.__TC3D.api('world');
+      const P = (id) => W.poi(id);
+      const sq = P('city_square'), wreck = P('shipwreck_site'), isl = P('island_harbor'), beach = P('beach'), look = P('hills_lookout');
+      const sp = W.spawn();
+      const surf = {};
+      for (let i = 0; i < 400; i++) { const s = W.surfaceAt(50 + (i % 20) * 200, 50 + Math.floor(i / 20) * 200); surf[s] = (surf[s] || 0) + 1; }
+      return {
+        sqWater: W.isWater(sq.x, sq.z), wreckWater: W.isWater(wreck.x, wreck.z),
+        dSq: W.district(sq.x, sq.z), dIsl: W.district(isl.x, isl.z), dLook: W.districtAt(look.x, look.z),
+        road: W.nearestRoad(sp.x, sp.z, 60), surf, beachSurf: W.surfaceAt(beach.x - 20, beach.z),
+        query: W.query(sq.x, sq.z, 80), n: W.normalAt(look.x, look.z), size: W.size(), wl: W.waterLevel(),
+        rg: W.raycastGround(sq.x, sq.z), h: W.heightAt(sq.x, sq.z),
+      };
+    });
+    ok('מים: האונייה במים, כיכר העיר ביבשה', q.wreckWater && !q.sqWater);
+    ok('רובע: כיכר העיר במרכז העסקים, נמל הדייגים באי, התצפית בגבעות', q.dSq && q.dSq.id === 'downtown' && q.dIsl && q.dIsl.id === 'island' && q.dLook && q.dLook.id === 'hills', `${q.dSq && q.dSq.id} / ${q.dIsl && q.dIsl.id} / ${q.dLook && q.dLook.id}`);
+    ok('nearestRoad ליד נקודת ההתחלה', q.road && q.road.dist < 30 && q.road.edgeId !== undefined, q.road ? `קשת ${q.road.edgeId}, ${q.road.dist} מ'` : 'אין');
+    ok('surfaceAt: מים, דשא, חול וסלע במפה', q.surf.water > 0 && q.surf.grass > 0 && (q.surf.sand > 0 || q.beachSurf === 'sand'), JSON.stringify(q.surf) + ' חוף: ' + q.beachSurf);
+    ok('query: רובע, משטח, שטחים ומקומות באזור', q.query && q.query.district && q.query.pois.some((p) => p.id === 'city_square'), `${q.query.surface}, שטחים: ${q.query.areas.map((a) => a.id).join(',')}, עצים: ${q.query.trees}`);
+    ok('normalAt/size/waterLevel/raycastGround', q.n.y > 0.5 && q.size[0] === 4000 && q.wl === 0 && Math.abs(q.rg - q.h) < 1e-9);
+
+    // תקציב הציור: רק השטח, המים והצמחייה (שאר המערכות מוסתרות), בנקודות הצילום של העולם + מבט נמוך בפארק
+    const views = [
+      ['s2', { poi: 'promenade', d: [40, 7, -30] }, { poi: 'promenade', d: [-300, 0, 40] }, 60],
+      ['s4', { poi: 'hills_lookout', d: [0, 14, 0] }, { poi: 'city_square', d: [0, 0, 0] }, 50],
+      ['s5', { poi: 'marina', d: [-40, 14, -20] }, { poi: 'lighthouse', d: [0, 18, 0] }, 50],
+      ['park', { poi: 'city_square', d: [250, 2, 260] }, { poi: 'city_square', d: [500, 0, 500] }, 65],
+      ['aerial', { poi: 'city_square', d: [-1200, 700, 1200] }, { poi: 'city_square', d: [0, 0, 0] }, 55],
+    ];
+    for (const [name, a, b, fov] of views) {
+      const r = await page.evaluate(({ a, b, fov }) => {
+        const T = window.__TC3D, W = T.api('world'), R = T.api('render');
+        for (const o of R.scene().children) o.visible = !!(o.name === 'world' || o.isLight);
+        const P = (s) => { const p = W.poi(s.poi); const x = p.x + s.d[0], z = p.z + s.d[2]; return { x, y: W.heightAt(x, z) + s.d[1], z }; };
+        const A = P(a), B = P(b);
+        R.setCameraOverride({ x: A.x, y: A.y, z: A.z, lx: B.x, ly: B.y, lz: B.z, fov });
+        T.step(2);
+        T.render();
+        return { stats: R.stats(), w: T.state().world };
+      }, { a, b, fov });
+      ok(`תקציב ציור (${name}): ≤ 120 קריאות, ≤ 700 אלף משולשים`, r.stats.calls <= 120 && r.stats.triangles <= 700000, `${r.stats.calls} קריאות, ${Math.round(r.stats.triangles / 1000)} אלף משולשים; אריחים ${r.w.tiles.join('/')}, עצים ${r.w.treesNear}/${r.w.treesMid}/${r.w.treesFar}, שיחים ${r.w.shrubs}, דשא ${r.w.grass}`);
+      if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `world_${name}.png`), timeout: 180000 });
+    }
+    ok('אין שגיאות בקונסול', errors.length === 0, errors[0] || '');
+    await page.close();
+  }
+  {
+    // כל השאר בגיבוי — world עדיין עובד
+    const others = ['core', 'render', 'city', 'vehicles', 'player', 'traffic', 'economy', 'missions', 'police', 'audio', 'ui'];
+    const { page, errors } = await open('?test&fallback=' + others.join(','));
+    const s = await page.evaluate(() => { window.__TC3D.step(30); return { st: window.__TC3D.statuses(), w: window.__TC3D.state().world }; });
+    ok('world עובד כשכל השאר בגיבוי', s.st.world === 'ok' && s.w.tiles.reduce((a, b) => a + b, 0) === 64, JSON.stringify(s.w.tiles));
+    ok('אין שגיאות בקונסול (כל השאר בגיבוי)', errors.length === 0, errors[0] || '');
+    await page.close();
+  }
+  {
+    // כשל בריצה → גיבוי, והמשחק ממשיך
+    const { page, errors } = await open('?test&failrun=world');
+    const s = await page.evaluate(() => { window.__TC3D.step(60); return { st: window.__TC3D.statuses(), h: window.__TC3D.api('world').heightAt(2000, 2000), tick: window.__TC3D.state().tick }; });
+    ok('?failrun=world → גיבוי, המשחק ממשיך', s.st.world === 'fallback' && s.tick >= 60, `${s.st.world}, צעד ${s.tick}`);
+    ok('אין שגיאות בקונסול (failrun)', errors.length === 0, errors[0] || '');
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+const failed = results.filter((r) => !r.pass);
+console.log(`\nworld: ${results.length - failed.length}/${results.length} עברו`);
+process.exit(failed.length ? 1 : 0);

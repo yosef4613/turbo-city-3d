@@ -1,0 +1,219 @@
+// מסכות השטח — רסטר של world.json לרשתות (Uint8), בלי three:
+//   A (2048², ‏~2 מ'): חול · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
+//   B (512², ‏~8 מ'): יובש (לפי הרובע) · שדות · בלאי עירוני · שולי כביש (מטושטש)
+//   C (256², ‏~16 מ'): קרבה לחוף · קרבה לנהר · האי
+//   road/bld (2048²): טביעת הכבישים (בלי גשרים) והבניינים — לשקיעת השטח מתחת לכביש ולצמחייה (לא על כביש ולא בתוך בניין)
+// הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
+
+export const MAP = 4000;
+export const NA = 2048, NB = 512, NC = 256;
+
+// פרמטרים לפי סגנון הרובע: [יובש, שדות, בלאי עירוני]
+const STYLE = {
+  downtown: [0.25, 0, 0.75],
+  oldtown: [0.45, 0, 0.65],
+  marina: [0.3, 0, 0.45],
+  port_airport: [0.62, 0, 0.55],
+  sports: [0.28, 0, 0.3],
+  hills: [0.86, 0, 0],
+  suburbs: [0.18, 0, 0.22],
+  island: [0.62, 0, 0.08],
+  rural: [0.5, 1, 0],
+};
+export const RURAL = STYLE.rural;
+
+// מילוי מצולע בשורות סריקה (even-odd), ערך = max
+export function rasterPolygon(arr, N, poly, val, overwrite = false) {
+  const cs = MAP / N;
+  const n = poly.length;
+  if (n < 3) return;
+  let z0 = Infinity, z1 = -Infinity;
+  for (const p of poly) { if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
+  const j0 = Math.max(0, Math.floor(z0 / cs)), j1 = Math.min(N - 1, Math.ceil(z1 / cs));
+  const xs = [];
+  for (let j = j0; j <= j1; j++) {
+    const z = (j + 0.5) * cs;
+    xs.length = 0;
+    for (let a = 0, b = n - 1; a < n; b = a++) {
+      const za = poly[a][1], zb = poly[b][1];
+      if ((za > z) !== (zb > z)) xs.push(poly[a][0] + ((z - za) / (zb - za)) * (poly[b][0] - poly[a][0]));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.ceil(xs[k] / cs - 0.5)), i1 = Math.min(N - 1, Math.floor(xs[k + 1] / cs - 0.5));
+      const row = j * N;
+      for (let i = i0; i <= i1; i++) if (overwrite || arr[row + i] < val) arr[row + i] = val;
+    }
+  }
+}
+
+// קפסולה (קטע עם רדיוס) — הכבישים
+export function rasterCapsule(arr, N, ax, az, bx, bz, r, val) {
+  const cs = MAP / N;
+  const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r) / cs)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + r) / cs));
+  const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r) / cs)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + r) / cs));
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1e-9, r2 = r * r;
+  for (let j = j0; j <= j1; j++) {
+    const z = (j + 0.5) * cs;
+    for (let i = i0; i <= i1; i++) {
+      const x = (i + 0.5) * cs;
+      let t = ((x - ax) * dx + (z - az) * dz) / L;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + dx * t - x, qz = az + dz * t - z;
+      if (qx * qx + qz * qz <= r2 && arr[j * N + i] < val) arr[j * N + i] = val;
+    }
+  }
+}
+
+// טשטוש קופסה נפרד (פעמיים ≈ גאוסיאני): שורות בסכומים מצטברים, עמודות — אחרי היפוך (transpose) לגישה רציפה לזיכרון
+function blurRows(a, b, N, r) {
+  const P = new Float64Array(N + 1);
+  for (let j = 0; j < N; j++) {
+    const row = j * N;
+    P[0] = 0;
+    for (let i = 0; i < N; i++) P[i + 1] = P[i] + a[row + i];
+    for (let i = 0; i < N; i++) {
+      const lo = i - r < 0 ? 0 : i - r, hi = i + r + 1 > N ? N : i + r + 1;
+      b[row + i] = (P[hi] - P[lo]) / (hi - lo);
+    }
+  }
+}
+function transpose(a, b, N) {
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) b[i * N + j] = a[j * N + i];
+}
+export function blur(src, N, r, passes = 2) {
+  let a = Float32Array.from(src);
+  const b = new Float32Array(N * N);
+  for (let p = 0; p < passes; p++) {
+    blurRows(a, b, N, r); transpose(b, a, N);
+    blurRows(a, b, N, r); transpose(b, a, N);
+  }
+  return a;
+}
+
+function downsample(src, N, f) {
+  const M = N / f, out = new Float32Array(M * M);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    let s = 0;
+    for (let y = 0; y < f; y++) for (let x = 0; x < f; x++) s += src[(j * f + y) * N + i * f + x];
+    out[j * M + i] = s / (f * f);
+  }
+  return out;
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export function buildMasks(world) {
+  const A2 = NA * NA;
+  const sand = new Uint8Array(A2), lawn = new Uint8Array(A2), paved = new Uint8Array(A2), asphalt = new Uint8Array(A2);
+  const road = new Uint8Array(A2), bld = new Uint8Array(A2);
+  let runway = null;
+  for (const a of world.areas || []) {
+    if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
+    switch (a.kind) {
+      case 'park': case 'infield': rasterPolygon(lawn, NA, a.poly, 255); break;
+      case 'plaza': case 'site': rasterPolygon(paved, NA, a.poly, 255); break;
+      case 'yard': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 105); break;
+      case 'apron': rasterPolygon(paved, NA, a.poly, 255); rasterPolygon(asphalt, NA, a.poly, 150); break;
+      case 'sand': rasterPolygon(sand, NA, a.poly, 255); break;
+      case 'runway': rasterPolygon(asphalt, NA, a.poly, 255); runway = a.poly; break;
+      case 'taxiway': rasterPolygon(asphalt, NA, a.poly, 240); break;
+      case 'parking': rasterPolygon(asphalt, NA, a.poly, 225); break;
+      default: break;
+    }
+  }
+  const roads = world.roads || {};
+  const classes = roads.classes || {};
+  for (const e of roads.edges || []) {
+    if (e.bridge) continue;
+    const w = ((classes[e.cls] && classes[e.cls].width) || 10) / 2 + 1.2;
+    const p = e.pts || [];
+    for (let k = 0; k + 1 < p.length; k++) rasterCapsule(road, NA, p[k][0], p[k][1], p[k + 1][0], p[k + 1][1], w, 255);
+  }
+  for (const n of roads.nodes || []) if (n.kind === 'roundabout' && n.r) rasterCapsule(road, NA, n.x, n.z, n.x, n.z, n.r + 8, 255);
+  for (const b of world.buildings || []) if (Array.isArray(b.poly)) rasterPolygon(bld, NA, b.poly, 255);
+
+  // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
+  const texA = new Uint8Array(A2 * 4);
+  for (let i = 0; i < A2; i++) { texA[i * 4] = sand[i]; texA[i * 4 + 1] = lawn[i]; texA[i * 4 + 2] = paved[i]; texA[i * 4 + 3] = asphalt[i]; }
+
+  // טקסטורה B — לפי הרובעים (הראשון שמכיל קובע: מציירים בסדר הפוך ודורסים)
+  const B2 = NB * NB;
+  const dIdx = new Uint8Array(B2).fill(255);
+  const dists = (world.districts || []).filter((d) => Array.isArray(d.poly) && d.poly.length >= 3);
+  for (let k = dists.length - 1; k >= 0; k--) rasterPolygon(dIdx, NB, dists[k].poly, k, true);
+  const dry = new Float32Array(B2), fields = new Float32Array(B2), urban = new Float32Array(B2);
+  for (let i = 0; i < B2; i++) {
+    const d = dIdx[i] === 255 ? null : dists[dIdx[i]];
+    const s = (d && STYLE[d.style]) || RURAL;
+    dry[i] = s[0] * 255; fields[i] = s[1] * 255; urban[i] = s[2] * 255;
+  }
+  const occ = new Float32Array(A2);
+  for (let i = 0; i < A2; i++) occ[i] = road[i] > bld[i] * 0.7 ? road[i] : bld[i] * 0.7;
+  const verge = blur(downsample(occ, NA, NA / NB), NB, 1, 2);
+  const bd = blur(dry, NB, 5), bf = blur(fields, NB, 3), bu = blur(urban, NB, 5);
+  const texB = new Uint8Array(B2 * 4);
+  for (let i = 0; i < B2; i++) {
+    texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.6);
+  }
+
+  // טקסטורה C — מהשטח המשותף
+  const C2 = NC * NC, csC = MAP / NC;
+  const texC = new Uint8Array(C2 * 4);
+  for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) {
+    const x = (i + 0.5) * csC, z = (j + 0.5) * csC;
+    const c = coastSigned(x, z);
+    const ri = riverInfo(x, z);
+    const k = (j * NC + i) * 4;
+    texC[k] = 255 * Math.min(1, Math.max(0, 0.5 + c / 300)); // מרחק חתום מהחוף: 0.5 = קו החוף, פחות — ים
+    texC[k + 1] = 255 * (1 - smooth(0, 40, ri.edge));
+    texC[k + 2] = onIsland(x, z) ? 255 : 0;
+    texC[k + 3] = 255;
+  }
+
+  return {
+    sand, lawn, paved, asphalt, road, bld, dIdx, dists, texA, texB, texC, runway,
+    // דגימה (הקרוב) בערכי 0..1
+    at(arr, x, z, N = NA) {
+      const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
+      if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+      return arr[j * N + i] / 255;
+    },
+    // תפוס (כביש או בניין) ברדיוס קטן — לצמחייה
+    occupied(x, z, pad = 1) {
+      const cs = MAP / NA;
+      const i0 = Math.floor((x - pad) / cs), i1 = Math.floor((x + pad) / cs);
+      const j0 = Math.floor((z - pad) / cs), j1 = Math.floor((z + pad) / cs);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if (i < 0 || j < 0 || i >= NA || j >= NA) continue;
+        const k = j * NA + i;
+        if (road[k] || bld[k] || paved[k] > 128 || asphalt[k] > 128) return true;
+      }
+      return false;
+    },
+    style(x, z) {
+      const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
+      if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL;
+      const d = dIdx[j * NB + i];
+      return d === 255 ? RURAL : STYLE[dists[d].style] || RURAL;
+    },
+    dryness(x, z) {
+      const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
+      if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL[0];
+      return texB[(j * NB + i) * 4] / 255;
+    },
+    // קרבה לחוף ביבשה: 1 על קו החוף (ובים), 0 מעבר ל-95 מ'
+    coast(x, z) {
+      const i = Math.floor((x / MAP) * NC), j = Math.floor((z / MAP) * NC);
+      if (i < 0 || j < 0 || i >= NC || j >= NC) return x < 0 ? 1 : 0;
+      const c = (texC[(j * NC + i) * 4] / 255 - 0.5) * 300;
+      return c <= 0 ? 1 : 1 - smooth(0, 95, c);
+    },
+    river(x, z) {
+      const i = Math.floor((x / MAP) * NC), j = Math.floor((z / MAP) * NC);
+      if (i < 0 || j < 0 || i >= NC || j >= NC) return 0;
+      return texC[(j * NC + i) * 4 + 1] / 255;
+    },
+  };
+}

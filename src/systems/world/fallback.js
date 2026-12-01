@@ -50,6 +50,27 @@ export default function createWorldFallback() {
     spawn: () => (world && world.spawns && world.spawns.player) || DEFAULT_SPAWN,
     parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
     raycastGround: () => 0,
+    // תוספות (כמו במערכת המלאה): הכביש הקרוב, הרובע, ושאילתת אזור — בגיבוי בגרסה פשוטה
+    nearestRoad(x, z, maxDist = 200) {
+      const edges = (world && world.roads && world.roads.edges) || [];
+      let best = null;
+      for (const e of edges) {
+        const p = e.pts || [];
+        for (let i = 0; i + 1 < p.length; i++) {
+          const ax = p[i][0], az = p[i][1], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, L = dx * dx + dz * dz || 1e-9;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
+          const qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(x - qx, z - qz);
+          if (d <= maxDist && (!best || d < best.dist)) {
+            let h = Math.atan2(dx, -dz);
+            if (h < 0) h += Math.PI * 2;
+            best = { edgeId: e.id, x: qx, z: qz, dist: d, heading: h, cls: e.cls, name: e.name || '', width: 10, bridge: !!e.bridge };
+          }
+        }
+      }
+      return best;
+    },
+    districtAt: (x, z) => api.district(x, z),
+    query: (x, z, r = 50) => ({ x, z, r, height: 0, water: isWater(x, z), sea: isWater(x, z), surface: isWater(x, z) ? 'water' : 'ground', district: api.district(x, z), areas: [], pois: [], road: null, trees: 0 }),
   };
 
   return {
