@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "note": "תנועה: צפיפות לפי רובע ושעה, תמהיל דגמים, פרמטרים לנהיגה ולתחבורה. מרחקים במטרים, זמנים בשניות.",
+  "count": { "base": 44, "max": 60, "min": 6 },
+  "spawn": { "min": 150, "max": 320, "despawn": 420, "initialMin": 45, "hidden": 240 },
+  "hours": [0.32, 0.25, 0.2, 0.2, 0.25, 0.4, 0.7, 1.15, 1.35, 1.1, 0.95, 0.95, 1.0, 1.0, 0.95, 1.0, 1.2, 1.35, 1.3, 1.1, 0.9, 0.75, 0.6, 0.45],
+  "districts": { "downtown": 1.35, "oldtown": 0.85, "marina": 1.0, "port_airport": 0.95, "sports": 0.85, "hills": 0.45, "suburbs": 0.95, "island": 0.4, "rural": 0.35 },
+  "highwayBias": 1.0,
+  "mix": {
+    "default": [["sedan", 18], ["hatch", 16], ["suv", 12], ["minivan", 7], ["ev", 7], ["pickup", 5], ["jeep", 4], ["luxury", 4], ["sport", 2], ["taxi", 9], ["truck", 3], ["van", 5], ["tow", 1], ["oldpickup", 1], ["comet", 0.5], ["wedge", 0.5], ["ambulance", 0.4]],
+    "downtown": [["taxi", 16], ["sedan", 16], ["luxury", 8], ["ev", 10], ["hatch", 12], ["suv", 8], ["minivan", 4], ["sport", 3], ["truck", 2], ["van", 4], ["comet", 1], ["wedge", 1], ["ambulance", 0.6]],
+    "port_airport": [["truck", 10], ["van", 10], ["taxi", 14], ["pickup", 8], ["sedan", 12], ["hatch", 8], ["suv", 6], ["tow", 2], ["minivan", 6]],
+    "hills": [["jeep", 10], ["suv", 14], ["sport", 6], ["luxury", 6], ["sedan", 10], ["hatch", 6], ["pickup", 4], ["comet", 1.5], ["wedge", 1.5]],
+    "rural": [["pickup", 14], ["oldpickup", 4], ["jeep", 10], ["suv", 8], ["hatch", 8], ["sedan", 8], ["truck", 4], ["van", 4]],
+    "island": [["pickup", 12], ["oldpickup", 5], ["hatch", 12], ["jeep", 8], ["van", 6], ["sedan", 6]],
+    "oldtown": [["hatch", 22], ["taxi", 10], ["sedan", 12], ["ev", 8], ["van", 6], ["minivan", 4], ["oldpickup", 2]]
+  },
+  "colors": [["#C8312B", 7], ["#2F7FD1", 7], ["#F1F1EE", 16], ["#15181C", 12], ["#AEB4BA", 14], ["#F5B700", 2], ["#1F8A70", 3], ["#E06A1A", 2], ["#6E1F2B", 4], ["#2AA6B8", 3], ["#4A4F55", 10], ["#E9DFC8", 4]],
+  "idm": {
+    "car": { "a": 1.5, "b": 2.4, "T": 1.25, "s0": 2.2, "pol": 0.3 },
+    "bus": { "a": 0.9, "b": 2.0, "T": 1.6, "s0": 2.8, "pol": 0.5 },
+    "truck": { "a": 0.8, "b": 2.0, "T": 1.7, "s0": 2.8, "pol": 0.5 },
+    "speedFactor": [0.88, 1.06],
+    "aggressive": 0.06
+  },
+  "jam": { "breakAfter": 8, "forceAfter": 17 },
+  "bus": { "perLine": [2, 2, 3], "dwell": 9, "speed": 8.5, "type": "bus" },
+  "train": { "cars": 3, "speed": 17, "dwell": 22, "carLen": 19.5 },
+  "planes": { "turnaround": 55, "gap": 70 },
+  "ships": { "cargo": 6.5, "cruise": 7.5, "fishing": 4.5, "ferry": 6, "ferryDwell": 35 },
+  "test": { "count": 60 }
+}
