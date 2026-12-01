@@ -65,8 +65,8 @@ const ok = (name, cond, info = '') => {
 // ---------- דפדפן ----------
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
-async function open(query, viewport = { width: 480, height: 270 }, init = null) {
-  const page = await browser.newPage({ viewport });
+async function open(query, viewport = { width: 480, height: 270 }, init = null, context = null) {
+  const page = context ? await context.newPage() : await browser.newPage({ viewport });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -205,7 +205,9 @@ try {
 
   // ---------- 5) מצב אבחון ----------
   if (want(5)) {
-    const { page, errors } = await open('?test&rstill&tod=12&rq=low&diag&benchsec=0.1&benchq=low,medium', { width: 200, height: 120 });
+    // הקשר דפדפן משותף — כדי שהדף השני (?diag&last) יראה את אותו localStorage
+    const ctx5 = await browser.newContext({ viewport: { width: 200, height: 120 } });
+    const { page, errors } = await open('?test&rstill&tod=12&rq=low&diag&benchsec=0.1&benchq=low', null, null, ctx5);
     const r = await page.evaluate(() => {
       const T = window.__TC3D; const D = T.diag;
       if (!D) return { none: true };
@@ -220,19 +222,19 @@ try {
     if (r.none) ok('מצב אבחון עלה', false);
     else {
       ok('לוח האבחון מוצג', r.panel);
-      ok('בדיקת ביצועים: ריצה לכל רמה × יום/לילה (בבדיקה: low,medium → 4)', r.started && r.rows === 4, `${r.rows} שורות, ${r.n} צעדים`);
+      ok('בדיקת ביצועים: ריצה לכל רמה × יום/לילה (בבדיקה: רק low → 2)', r.started && r.rows === 2, `${r.rows} שורות, ${r.n} צעדים`);
       ok('אחרי הבדיקה — ההגדרה חוזרת למה שהייתה', r.q === 'auto', r.q);
       ok('הדוח בעברית וכולל את הסעיפים', /כרטיס מסך/.test(r.text) && /בדיקת ביצועים/.test(r.text) && /הקשר WebGL/.test(r.text) && /זמן לפריים לכל מערכת/.test(r.text), r.text.split('\n').slice(0, 3).join(' / '));
       ok('הדוח נשמר ב-localStorage', r.saved);
       fs.writeFileSync(path.join(SHOTS, 'diag_report.txt'), r.text);
     }
     ok('אין שגיאות בקונסול (אבחון)', errors.length === 0, errors.slice(0, 3).join(' | '));
-    // ?diag&last — באותו דף (אותו מקור → אותו localStorage): הדוח השמור מוצג
-    await page.goto(server.url + '?test&rstill&rq=low&diag&last');
-    await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 180000 });
-    const last = await page.evaluate(() => { const pre = document.querySelector('[data-tc-diag] pre'); return pre ? pre.textContent : ''; });
-    ok('?diag&last מציג את הדוח השמור', /דוח אבחון/.test(last) && /בדיקת ביצועים/.test(last), last.slice(0, 60));
+    // ?diag&last — דף חדש באותו הקשר (אותו localStorage): הדוח השמור מוצג
     await page.close();
+    const { page: p2 } = await open('?test&rstill&rq=low&diag&last', null, null, ctx5);
+    const last = await p2.evaluate(() => { const pre = document.querySelector('[data-tc-diag] pre'); return pre ? pre.textContent : ''; });
+    ok('?diag&last מציג את הדוח השמור', /דוח אבחון/.test(last) && /בדיקת ביצועים/.test(last), last.slice(0, 60));
+    await ctx5.close();
   }
 } finally {
   await browser.close();

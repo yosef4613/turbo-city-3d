@@ -1,7 +1,7 @@
-// לוח האבחון (?diag) — DOM בפינה השמאלית העליונה, מעל המשחק. המידע והפעולות — src/core/diag.js.
+// לוח האבחון (?diag) — DOM בצד שמאל, בין השעון/הרדיו של ה-HUD למפה הקטנה, מעל המשחק. המידע והפעולות — src/core/diag.js.
 // עברית, RTL, קריא גם בזמן נסיעה: שורות קצרות, צבע אזהרה כשהקצב נמוך או כשההקשר אבד.
 const CSS = `
-.tc-diag{position:fixed;left:12px;top:12px;z-index:60;width:340px;max-height:calc(100vh - 24px);overflow:auto;direction:rtl;
+.tc-diag{position:fixed;left:12px;top:104px;z-index:60;width:340px;max-height:calc(100vh - 290px);min-height:120px;overflow:auto;direction:rtl;
   background:rgba(8,14,20,0.86);color:#e8eef3;border:1px solid #ffffff22;border-radius:10px;padding:10px 12px;
   font:12px/1.45 var(--tc-font-num, 'Segoe UI', Arial, sans-serif);box-shadow:0 8px 24px rgba(0,0,0,0.4);pointer-events:auto;user-select:text}
 .tc-diag h3{margin:0 0 6px;font-size:13px;font-weight:700;color:#ffe08a;display:flex;justify-content:space-between;align-items:center}
