@@ -160,7 +160,9 @@ export function createTransit(E) {
           return -5;
         }
         if (d > 90) return 1e9;
-        return E.idm(v, v0, Math.max(0.05, d), v, p);
+        // היעד הוא d≈0: ל-IDM יש מרווח מינימלי (s0≈2.8 לאוטובוס), אז מוסיפים אותו — אחרת האוטובוס עומד 2.8 מ' לפני
+        // התחנה, לא מגיע ל-d<1.2 ולא מתחיל עצירה, ו"dwell" נחשב לגיטימי לעד (B16 — אוטובוסים תקועים ליד תחנות)
+        return E.idm(v, v0, Math.max(0.05, d + p.s0), v, p);
       }
     }
     return 1e9;

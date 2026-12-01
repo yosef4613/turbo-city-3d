@@ -148,6 +148,29 @@ export default function createPlayer() {
     return DRIVE_MODES[camIdx];
   }
 
+  const isBoat = (v) => { const sp = v && V().spec(v.type); return !!sp && sp.kind === 'boat'; };
+  // יבשה (חוף/מזח) — הקרקע (כולל סיפון/מזח) לא מתחת למים
+  const dry = (x, z) => ground(x, z) > (W().waterLevel() || 0) + 0.05;
+  // נקודת יבשה ליד הסירה (עד 9 מ' מהדופן) — לשם יורדים. אין — null
+  function landNear(v) {
+    for (let r = 1.5; r <= 10; r += 0.75) {
+      let best = null;
+      for (let k = 0; k < 24; k++) {
+        const a = v.heading + (k / 24) * Math.PI * 2;
+        const x = v.x + Math.cos(a) * r, z = v.z + Math.sin(a) * r;
+        if (dry(x, z)) { const d = Math.hypot(x - v.x, z - v.z); if (!best || d < best.d) best = { x, z, d }; }
+      }
+      if (best) {
+        // צעד נוסף פנימה — לא על השפה ממש
+        const dx = (best.x - v.x) / best.d, dz = (best.z - v.z) / best.d;
+        const x2 = best.x + dx * 1.2, z2 = best.z + dz * 1.2;
+        return dry(x2, z2) ? { x: x2, z: z2 } : best;
+      }
+    }
+    return null;
+  }
+  let noExitT = -99;
+
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
     const v = id && V().get(id);
@@ -161,7 +184,8 @@ export default function createPlayer() {
     V().setDriver(id, 'player');
     V().setControls(id, park(v));
     pendingExit = false;
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo) {
+    // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || isBoat(v)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -190,8 +214,24 @@ export default function createPlayer() {
     if (!vid || (state !== 'drive' && state !== 'enter')) return false;
     const v = V().get(vid);
     const old = vid;
+    // סירה: יורדים רק ליבשה (חוף/מזח) קרובה — לא בלב ים
+    let land = null;
+    if (v && isBoat(v)) {
+      land = landNear(v);
+      if (!land) {
+        pendingExit = false;
+        if (simT - noExitT > 2) { noExitT = simT; ctx.api('ui').toast('אי אפשר לצאת כאן — התקרב לחוף או למזח', { kind: 'warn', ms: 2500 }); }
+        ctx.emit('player:exit-blocked', { vid: old, reason: 'water' });
+        return false;
+      }
+    }
     V().setDriver(vid, 'none');
-    if (v && geo && !instant && Math.abs(v.speed) < 2.5) {
+    if (land) {
+      state = 'foot';
+      foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
+      foot.y = ground(foot.x, foot.z);
+      setDoor(V(), old, 0);
+    } else if (v && geo && !instant && Math.abs(v.speed) < 2.5) {
       state = 'exit';
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
@@ -435,7 +475,9 @@ export default function createPlayer() {
       simT += dt;
       prevSeqT = seqT;
       prevSteerS = steerS;
-      const use = inp.pressed('use') || inp.pressed('action');
+      // כניסה/יציאה — רק F/Enter (use). ‏E (action) שמור לפעולה במשימה (PLAN 12.1)
+      const use = inp.pressed('use');
+      const st0 = state; // יציאה מיידית (סירה) לא נכנסת שוב באותו צעד
       // מצלמה ברכב: C
       if (inp.pressed('camera') && (state === 'drive' || state === 'enter')) camIdx = (camIdx + 1) % DRIVE_MODES.length;
       // עכבר (נאסף ב-frame) → כיוון המצלמה ברגל
@@ -550,7 +592,7 @@ export default function createPlayer() {
           if (Math.abs(dh) < 2.0) cam.yaw = angleLerp(cam.yaw, foot.heading, 1 - Math.exp(-0.9 * (foot.speed / FOOT.walk) * dt * 0.6));
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
         }
-        if (controlEnabled && use) {
+        if (controlEnabled && use && st0 === 'foot') {
           const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, (v) => v.driver === 'none' || v.driver === 'ai');
           if (id) enter(id);
         }
