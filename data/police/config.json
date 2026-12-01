@@ -36,7 +36,7 @@
   "sightNight": 0.85,
   "fov": 150,
   "nearSense": 26,
-  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3 },
+  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3, "reach": 30, "reachTime": 3 },
   "drive": {
     "vmaxFactor": 0.92,
     "catchUp": 120,
@@ -49,10 +49,12 @@
     "lookMax": 28,
     "stuckTime": 1.4,
     "reverseTime": 1.3,
-    "relocateAfter": 9
+    "relocateAfter": 9,
+    "pitClose": 2.2,
+    "backoff": 3
   },
-  "roadblock": { "ahead": [230, 380], "every": 22, "life": 70, "passed": 140 },
-  "heli": { "alt": 62, "speed": 27, "spotSpeed": 22, "spawnDist": 420, "spotDay": 40, "spotNight": 28, "orbit": 55, "lag": 1.6 },
+  "roadblock": { "ahead": [230, 380], "every": 32, "life": 70, "passed": 140 },
+  "heli": { "alt": 62, "speed": 27, "spotSpeed": 22, "spotAccel": 24, "spawnDist": 420, "spotDay": 40, "spotNight": 28, "orbit": 55, "lag": 1.6 },
   "vehicleType": "police",
   "fx": { "groundPools": true, "realLights": 2, "beaconOverlay": "auto" }
 }

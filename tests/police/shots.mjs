@@ -64,15 +64,17 @@ await page.evaluate(() => {
   T.step(1);
 });
 await shoot('p3_unit_close');
-// המסוק מלמטה — הזרקור יורד אל הרחוב
+// המסוק מלמעלה־מאחור — רואים את המסוק, את אלומת הזרקור ואת הרחוב שהיא מאירה
 await page.evaluate(() => {
   const T = window.__TC3D;
   const s = T.state().police;
   if (!s.heli) return;
   const p = T.api('player').position();
   const y = T.api('world').heightAt(p.x, p.z) || 0;
-  const dx = p.x - s.heli.x, dz = p.z - s.heli.z, d = Math.hypot(dx, dz) || 1;
-  T.api('render').setCameraOverride({ x: p.x + (dx / d) * 45, y: y + 5, z: p.z + (dz / d) * 45, lx: s.heli.x, ly: s.heli.y - 12, lz: s.heli.z, fov: 60 });
+  const dx = s.heli.x - p.x, dz = s.heli.z - p.z, d = Math.hypot(dx, dz) || 1;
+  // מעבר למסוק (מהצד שלו), גבוה ממנו, ומביטים אל השחקן — המסוק בין המצלמה לרחוב
+  const cx = s.heli.x + (dx / d) * 38 + (-dz / d) * 14, cz = s.heli.z + (dz / d) * 38 + (dx / d) * 14;
+  T.api('render').setCameraOverride({ x: cx, y: s.heli.y + 22, z: cz, lx: p.x, ly: y, lz: p.z, fov: 62 });
   T.step(1);
 });
 await shoot('p4_heli');

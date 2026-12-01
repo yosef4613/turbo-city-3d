@@ -29,6 +29,7 @@ const DEF_CFG = {
 const FALLBACK_DIMS = { len: 4.5, w: 1.85, h: 1.5, wb: 2.7, kind: 'car' };
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
+const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
 
 export default function create() {
   let ctx = null;
@@ -144,6 +145,7 @@ export default function create() {
     a.waitT = 0; a.stopT = 0; a.jamT = 0; a.jamMax = 0; a.reason = 'free'; a.blockAgent = null; a.jr = ''; a.jrr = ''; a.jBlock = null;
     a.owner = opts.owner || 'traffic'; a.behavior = opts.behavior || 'cruise'; a.goal = null; a.route = opts.route || null; a.routeK = 0; a.offRoute = false;
     a.ignoreSig = a.behavior === 'flee' || a.behavior === 'race';
+    a.ovWait = 0; a.ovCreep = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
     a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
     drv.laneAdd(lane, a);
@@ -323,13 +325,109 @@ export default function create() {
       }
       cand.sort((p, q) => p[0] - q[0]);
       others = cand.slice(0, 28).map(([, g, sp]) => old.get(g.id) || { id: g.id, len: sp.len, w: sp.w, type: g.type, ents: null, x: 0, z: 0 });
-      policeCars = list.filter((g) => g.type === 'police' && Math.abs(g.speed) > 6).map((g) => ({ x: g.x, z: g.z, h: g.heading }));
+    }
+    // רכבי חירום עם צפירה (vehicles.telemetry.siren): ניידות, אמבולנסים, כבאיות — גם של השחקן ושל התנועה עצמה
+    if (stepNo % 6 === 3) {
+      policeCars.length = 0;
+      const list = V().list() || [];
+      for (const g of list) {
+        if (!SIREN_TYPES.has(g.type) || Math.abs(g.speed) < 3) continue;
+        if ((g.x - focus.x) ** 2 + (g.z - focus.z) ** 2 > 330 * 330) continue;
+        const tl = V().telemetry ? V().telemetry(g.id) : null;
+        const on = tl && tl.siren != null ? !!tl.siren : g.type === 'police' && wanted > 0;
+        if (on) policeCars.push({ x: g.x, z: g.z, h: g.heading, v: Math.abs(g.speed), vid: g.id });
+      }
+    }
+    // רכב שעוקף בנתיב הנגדי — מכשול לרכבים שמגיעים מולו
+    for (const a of agents) {
+      const ov = a.overtake;
+      if (!ov || a.lat > -0.8) continue;
+      project(ov.opp, a.x, a.z, null, po);
+      if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
+      pushPseudo('ov' + a.id, ov.opp, po.s, po.d, a.len, a.wid, a.v, -a.v);
     }
     for (const o of others) {
       const g = V().get(o.id);
       if (!g) continue;
       addObstacle(o.id, g.x, g.z, g.heading, g.speed, o.len, o.w, o);
     }
+  }
+
+  // ---------- עקיפה בנתיב יחיד ----------
+  // רכב שעומד לפניי (חונה, אוטובוס בתחנה, רכב שנפגע, השחקן) בכביש דו־סטרי עם נתיב אחד לכל כיוון:
+  // כשהנתיב הנגדי פנוי מספיק רחוק — יוצאים אליו, עוברים, וחוזרים. רכב שמגיע מולנו רואה אותנו (מכשול) ועוצר.
+  function standing(c) {
+    if (c.pseudo) return Math.abs(c.v || 0) < 0.3;
+    if (Math.abs(c.v) > 0.3) return false;
+    return c.reason === 'dwell' || c.reason === 'shaken' || c.lostT > 1 || (c.reason === 'free' && c.stopT > 3);
+  }
+  function oppOf(ln) {
+    const ids = net.groups.get(ln.group ^ 1);
+    return ids && ids.length === 1 ? net.lanes[ids[0]] : null;
+  }
+  function oppClear(opp, lo, hi, self) {
+    if (opp.cars) for (const c of opp.cars) {
+      if (c === self || (c.pseudo && c.ref === 'ov' + self.id)) continue;
+      if (c.s + c.len / 2 > lo && c.s - c.len / 2 < hi) return false;
+    }
+    if (opp.ghosts && opp.ghosts.length) return false;
+    if (lo < 0 && opp.inbound && opp.inbound.length) return false;
+    return true;
+  }
+  function tryOvertake(a) {
+    const ln = a.lane;
+    if (a.overtake || a.kind !== 'car' || a.bus || ln.kind !== 'road' || ln.left >= 0 || a.ghost || a.holds.length || ln.cls === 'highway' || a.behavior === 'follow') { a.ovWait = 0; return; }
+    // המכשול: הראשון לפניי בנתיב
+    let c = null;
+    if (ln.cars) for (const x of ln.cars) if (x !== a && x.s > a.s) { c = x; break; }
+    const gap = c ? c.s - c.len / 2 - (a.s + a.len / 2) : 1e9;
+    if (!c || gap > 32 || !standing(c)) { a.ovWait = 0; return; }
+    a.ovWait = (a.ovWait || 0) + 10 * ctx.STEP;
+    if (a.ovWait < 2.2) return;
+    if (ln.L - (c.s + c.len / 2) < 16 + a.len) return;
+    const opp = oppOf(ln);
+    if (!opp) return;
+    const sep = (ln.off || 0) + (opp.off || 0);
+    if (sep < 2.4 || sep > 5.5) return;
+    // הנתיב הנגדי: מהמכשול ועוד מרחק "מפגש" (רכב שמגיע מולנו) ועד מעט מאחוריי
+    project(opp, a.x, a.z, null, po);
+    const sMe = po.s;
+    const pF = pointAt(ln, Math.min(ln.L, c.s + c.len / 2), tmpP);
+    project(opp, pF.x, pF.z, null, po);
+    const sF = po.s;
+    const need = gap + c.len + a.len + 8; // הדרך שאעבור בנתיב הנגדי
+    const tNeed = need / 6 + 2.5;
+    const lo = sF - 6 - tNeed * opp.vmax * 1.05, hi = sMe + a.len;
+    if (!oppClear(opp, lo, hi, a)) return;
+    a.overtake = { obj: c.pseudo ? c.ref : c, objId: c.pseudo ? 0 : c.id, opp, sep, objLane: ln, t0: simT, done: false };
+    a.ovWait = 0;
+    stats.overtakes = (stats.overtakes || 0) + 1;
+  }
+  function stepOvertake(a, dt) {
+    const ov = a.overtake;
+    const obj = typeof ov.obj === 'object' ? ov.obj : null;
+    // המכשול (במסלול שלי): המיקום שלו על הנתיב
+    let objS = null, objLen = 4.5;
+    if (obj) { if (!obj.dead && obj.id === ov.objId && obj.lane === ov.objLane) { objS = obj.s; objLen = obj.len; } }
+    else if (ov.objLane.cars) for (const c of ov.objLane.cars) if (c.pseudo && c.ref === ov.obj) { objS = c.s; objLen = c.len; break; }
+    const passed = objS == null || a.s - a.len / 2 > objS + objLen / 2 + 2.5;
+    const beside = objS != null && a.s + a.len / 2 > objS - objLen / 2 - 0.5;
+    let abort = a.lane !== ov.objLane || simT - ov.t0 > 16;
+    // מולנו מגיע רכב — לפני שהתחלנו לעבור: מוותרים וחוזרים
+    if (!abort && !beside && !passed) {
+      project(ov.opp, a.x, a.z, null, po);
+      const lo = po.s - 6 - Math.max(8, (a.v + ov.opp.vmax) * 2.2);
+      if (!oppClear(ov.opp, lo, po.s + a.len, a)) abort = true;
+    }
+    if (passed || abort) {
+      a.overtake = null;
+      a.lcCool = Math.max(a.lcCool, 3);
+      if (abort) stats.ovAbort = (stats.ovAbort || 0) + 1;
+      return;
+    }
+    const tgt = -ov.sep;
+    const st = 1.5 * dt;
+    a.lat = Math.abs(a.lat - tgt) <= st ? tgt : a.lat + Math.sign(tgt - a.lat) * st;
   }
 
   // ---------- קיפאון ----------
@@ -418,8 +516,10 @@ export default function create() {
       if (a.yieldT > 0) a.yieldT -= dt;
       if (a.shakenT > 0) a.shakenT -= dt;
       a.holdT += dt;
+      // עקיפה בנתיב יחיד: ההיסט הולך אל הנתיב הנגדי ונשאר שם עד שעוברים את המכשול
+      if (a.overtake) stepOvertake(a, dt);
       // היסט צידי (החלפת נתיב) דועך לאפס
-      if (a.lat) {
+      else if (a.lat) {
         const st = 1.15 * dt;
         a.lat = Math.abs(a.lat) <= st ? 0 : a.lat - Math.sign(a.lat) * st;
         if (a.ghost && Math.abs(a.lat) < 1.1) { drv.ghostRemove(a.ghost, a); a.ghost = null; }
@@ -432,21 +532,25 @@ export default function create() {
     buildObstacles();
     drv.sortLanes();
     // 4) נהיגה
-    const pv = wanted > 0 && policeCars.length;
+    const pv = policeCars.length;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
-      if (pv && (stepNo + a.id) % 15 === 0) {
+      if (pv && (stepNo + a.id) % 15 === 0 && !SIREN_TYPES.has(a.type)) {
         for (const pc of policeCars) {
+          if (pc.vid === a.vid) continue;
           const dx = a.x - pc.x, dz = a.z - pc.z;
           const fx = Math.sin(pc.h), fz = -Math.cos(pc.h);
           const along = dx * fx + dz * fz;
-          if (along > 3 && along < 70 && Math.abs(dx * fz - dz * fx) < 6 && Math.cos(a.h - pc.h) > 0.6) a.yieldT = 4;
+          // מאחוריי באותו כיוון (עד ~5 שנ׳ נסיעה שלו), או מולי בנתיב הנגדי ממש קרוב
+          const reach = Math.min(110, 30 + pc.v * 4.5);
+          if (along > 2 && along < reach && Math.abs(dx * fz - dz * fx) < 7.5 && Math.cos(a.h - pc.h) > 0.5) { a.yieldT = 4.5; a.yieldFrom = pc.vid; }
         }
       }
       if (a.goalPlayer) a.goal = focus;
       drv.control(a, dt, Vv);
       if (a.yieldT > 0 && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
-      if ((stepNo + a.id) % 20 === 0) drv.tryLaneChange(a);
+      if ((stepNo + a.id) % 10 === 0) tryOvertake(a);
+      if ((stepNo + a.id) % (a.yieldT > 0 ? 5 : 20) === 0) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
       // צופר: חסום ע"י השחקן
       if (a.reason === 'player' && a.v < 1) {
         a.hornT -= dt;
@@ -534,6 +638,13 @@ export default function create() {
   }
 
   // חפיפות בין רכבי מחשב (מלבנים מסובבים, SAT) — רק במצב ?test=traffic
+  function spaceDbg(a) {
+    const c = a.path[0];
+    if (!c || c.kind !== 'conn') return '';
+    const T = net.lanes[c.to];
+    const N = T.next.length === 1 ? net.lanes[T.next[0]] : null;
+    return 'T' + T.id + ' L' + r1(T.L) + ' free' + r1(drv.freeSpace(T, a)) + ' cars' + (T.cars || []).map((x) => (x.pseudo ? 'P' : x.vid) + '@' + r1(x.s)).join(',') + ' gh' + (T.ghosts || []).length + ' in[' + (T.inbound || []).map((h) => h.vid + ':' + h.lane.kind + h.lane.id + ':' + h.reason + ':' + r1(h.v)).join(' ') + ']' + (N ? ' N' + N.id + ':' + N.kind + ' cars' + (N.cars || []).map((x) => (x.pseudo ? 'P' : x.vid) + '@' + r1(x.s) + ':' + x.reason).join(',') : '');
+  }
   function measureOverlaps() {
     let now = 0;
     const n = agents.length;
@@ -585,7 +696,8 @@ export default function create() {
       if (Number.isFinite(heading)) {
         const fx = Math.sin(heading), fz = -Math.cos(heading);
         let best = -2;
-        for (const arm of sg.arms) { const d = -(arm.dx * fx + arm.dz * fz); if (d > best) { best = d; phase = arm.phase; } }
+        // heading = כיוון הזרוע החוצה מהצומת (כמו ב-city: ראש הרמזור של הזרוע). רכב שמתקרב בכיוון h — לשלוח h+π.
+        for (const arm of sg.arms) { const d = arm.dx * fx + arm.dz * fz; if (d > best) { best = d; phase = arm.phase; } }
       }
       return sigState(sg, phase, simT);
     },
@@ -685,6 +797,40 @@ export default function create() {
           },
         },
       });
+      // כלי בדיקה בלבד (?test=traffic): לא חלק מה-api — לבדיקות ההתנהגות (tests/traffic/behave.mjs)
+      if (testMode && typeof window !== 'undefined') {
+        window.__TC3D_trafficDbg = {
+          // כביש דו־סטרי עם נתיב אחד לכל כיוון, ישר יחסית ולפחות L מ', הקרוב ל-(x,z)
+          singleLane(x, z, Lmin = 140) {
+            let best = null, bd = 1e18;
+            for (const ln of net.lanes) {
+              if (ln.kind !== 'road' || ln.left >= 0 || ln.right >= 0 || ln.L < Lmin || ln.blocked || ln.cls === 'highway' || ln.bridge) continue;
+              const ids = net.groups.get(ln.group ^ 1);
+              if (!ids || ids.length !== 1) continue;
+              const n = ln.xs.length;
+              const chord = Math.hypot(ln.xs[n - 1] - ln.xs[0], ln.zs[n - 1] - ln.zs[0]);
+              if (chord < ln.L * 0.97) continue;
+              const d = (ln.xs[0] - x) ** 2 + (ln.zs[0] - z) ** 2;
+              if (d < bd) { bd = d; best = ln; }
+            }
+            if (!best) return null;
+            const P = (s) => { const p = pointAt(best, s, { x: 0, z: 0, tx: 0, tz: 0, i: 0 }); return { x: p.x, z: p.z, heading: (Math.atan2(p.tx, -p.tz) + Math.PI * 2) % (Math.PI * 2) }; };
+            return { id: best.id, L: best.L, at: (s) => P(s), pts: [0, 20, 40, 60, 80, 100, 120].filter((s) => s <= best.L).map(P) };
+          },
+          agent(vid) {
+            const a = byVid.get(vid);
+            return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake } : null;
+          },
+          stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0 }),
+          // הזרועות של צומת עם רמזור: כיוון החוצה (heading) והמצב שרואה רכב שמגיע בזרוע
+          arms(nodeId) {
+            const i = sigByNode.get(nodeId);
+            if (i == null) return null;
+            const sg = net.signals[i];
+            return sg.arms.map((a) => ({ heading: (Math.atan2(a.dx, -a.dz) + Math.PI * 2) % (Math.PI * 2), phase: a.phase, state: sigState(sg, a.phase, simT) }));
+          },
+        };
+      }
       heads = createHeads({ ctx, net, root, signalOf: (i, phase) => sigState(net.signals[i], phase, simT) });
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
@@ -716,6 +862,8 @@ export default function create() {
         spawned: stats.spawned,
         vanished: stats.vanished,
         breaks: stats.breaks,
+        overtakes: stats.overtakes || 0,
+        ovAbort: stats.ovAbort || 0,
         transit: transit ? transit.snapshot() : null,
         fire: fire ? fire.state() : null,
       };
@@ -728,7 +876,7 @@ export default function create() {
         out.vr = stats.vr || {};
         out.overlapLog = stats.overlapLog || [];
         out.slow = agents.filter((a) => a.v < 0.5).length;
-        out.jamNow = agents.filter((a) => a.jamT > 4).map((a) => [a.vid, a.type, r1(a.x), r1(a.z), a.reason, r1(a.jamT), a.lane.kind]).slice(0, 8);
+        out.jamNow = agents.filter((a) => a.jamT > 4).map((a) => [a.vid, a.type, r1(a.x), r1(a.z), a.reason, r1(a.jamT), a.lane.kind + a.lane.id, r1(a.s) + '/' + r1(a.lane.L), 'd' + r1(a.d), 'lat' + r1(a.lat), 'vT' + r1(a.vT), 'v' + r1(a.v), 'acc' + r1(a.acc), 'un' + (a.unstuck || 0) + ':' + r1(a.revT), a.blockAgent ? 'b' + a.blockAgent.vid + ':' + a.blockAgent.reason + ':' + r1(a.blockAgent.v) : '-', a.path.map((l) => l.kind[0] + l.id).join(','), spaceDbg(a)]).slice(0, 10);
       }
       return out;
     },

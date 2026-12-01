@@ -152,6 +152,8 @@ export default function create() {
     const o = C.offenses;
     const w = force || witnessed();
     if ((kind === 'redLight' || kind === 'speeding') && !w) return;
+    // במרדף (2+) עבירות תנועה קלות לא מעלות עוד כוכבים — רק "מחזיקות" את המשטרה על השחקן
+    if ((kind === 'redLight' || kind === 'speeding') && level >= 2) { if (P) markSeen(P); return; }
     const base = amount ?? o[kind] ?? 0;
     const k = w ? o.witnessFactor : o.civilianFactor;
     counts.offenses++;
@@ -353,10 +355,18 @@ export default function create() {
           if (playerSees(P, x, z)) { counts.rbSeen = (counts.rbSeen || 0) + 1; continue; } // הוגנות: לא מול העיניים
           const h = headingOf(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1]);
           const rx = Math.cos(h), rz = Math.sin(h);
-          const half = Math.min(3.2, l.edge.width * 0.22);
-          const rb = { x, z, h, id: 'rb' + tick };
-          for (const side of [-1, 1]) {
-            const u = spawnAt(x + rx * side * half, z + rz * side * half, wrapAngle(h + side * (Math.PI / 2 - 0.35)), 'block');
+          // שתי ניידות באלכסון, מדורגות לאורך הכביש: חוסמות את רוב הרוחב אבל משאירות מעבר צר ליד המדרכה
+          // (אפשר לברוח — לאט ובדיוק — במקום להתרסק ולהיהרס). הצד של המעבר מתחלף בין מחסומים.
+          const W = l.edge.width || 10;
+          const gapSide = (counts.rb = (counts.rb || 0) + 1) % 2 ? 1 : -1;
+          // בקואורדינטה u (לרוחב, לכיוון המעבר): ניידת אחת ב-u≈−3.4, השנייה ב-u≈−0.8 (7 מ' אחריה) → מעבר ב-u∈[1.8, W/2]
+          const gu = (1.8 + W / 2) / 2;
+          const rb = { x, z, h, id: 'rb' + tick, gapSide, gx: x + rx * gapSide * gu, gz: z + rz * gapSide * gu };
+          const fh = Math.sin(h), fzh = -Math.cos(h);
+          const lanes = [[-gapSide, Math.min(W * 0.32, 3.4), 0], [-gapSide, 0.8, 7]];
+          for (const [side, off, back] of lanes) {
+            const px = x + rx * side * off - fh * back, pz = z + rz * side * off - fzh * back;
+            const u = spawnAt(px, pz, wrapAngle(h + side * (Math.PI / 2 - 0.5)), 'block');
             if (u) { u.rb = rb; u.siren = true; V().setSiren(u.vid, true); }
           }
           if (ctx.test) spawnLog.push({ t: r1(t), role: 'block', d: Math.round(Math.hypot(x - P.x, z - P.z)), seen: false });
@@ -424,7 +434,14 @@ export default function create() {
         const T = clamp(d / 30, 0, 1.2);
         let x = P.x + fx * sp * T, z = P.z + fz * sp * T;
         const rx = Math.cos(P.heading), rz = Math.sin(P.heading);
-        if (lv('pit') && d < 22 && Math.abs(sp) > 8) {
+        // PIT: רק מאחור־מהצד, באותו כיוון נסיעה, ולא מיד אחרי מגע
+        const behind = (u.cur.x - P.x) * fx + (u.cur.z - P.z) * fz < 1;
+        // ניסיון PIT אחד נמשך עד ~2.5 שנ׳ — אחר כך נסוגים (לא "דבוקים לפגוש" כל הזמן)
+        const pitOk = lv('pit') && d < 22 && Math.abs(sp) > 8 && behind && Math.cos(u.cur.h - P.heading) > 0.8 && !(t < (u.backT || 0));
+        if (pitOk && u.pitT == null) u.pitT = t;
+        if (!pitOk && d > 26) u.pitT = null;
+        if (pitOk && t - u.pitT > (C.drive.pitTime ?? 2.5)) { u.backT = t + (C.drive.backoff ?? 3); u.pitT = null; }
+        else if (pitOk) {
           const side = u.lat >= 0 ? 1 : -1;
           x = P.x - fx * 1.6 + rx * side * 1.5;
           z = P.z - fz * 1.6 + rz * side * 1.5;
@@ -457,9 +474,23 @@ export default function create() {
     return { x: u.searchPt.x, z: u.searchPt.z, vF: u.searchPt.first ? 1 : 0.85, direct: false };
   }
 
+  // רכבים אחרים ליד הניידות (התנועה, חונים) — מתעדכן 10 פעמים בשנייה; לא כולל את השחקן ואת הניידות
+  let others = [];
+  function refreshOthers(P) {
+    others = [];
+    const list = V().list() || [];
+    for (const g of list) {
+      if (g.id === P.vid || units.has(g.id)) continue;
+      let near = false;
+      for (const u of units.values()) if (Math.abs(g.x - u.cur.x) < 60 && Math.abs(g.z - u.cur.z) < 60) { near = true; break; }
+      if (near) others.push({ x: g.x, z: g.z, v: g.speed, h: g.heading });
+    }
+  }
   function avoidFor(u, v) {
     const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+    const rx = Math.cos(v.heading), rz = Math.sin(v.heading);
     let brake = 0, steer = 0;
+    const sp = Math.max(0, v.speed);
     for (const o of units.values()) {
       if (o === u) continue;
       const dx = o.cur.x - v.x, dz = o.cur.z - v.z;
@@ -468,9 +499,23 @@ export default function create() {
       const fwd = (dx * fx + dz * fz) / d;
       if (fwd < 0.75) continue;
       brake = Math.max(brake, clamp((11 - d) / 8, 0, 1) * (v.speed > 4 ? 1 : 0.3));
-      const side = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); // >0: מימין
+      const side = dx * rx + dz * rz; // >0: מימין
       steer += side > 0 ? -0.35 : 0.35;
     }
+    // רכבי התנועה: עוקפים מהצד (הם זזים הצידה לצפירה), בולמים רק כשאין ברירה
+    const look = 8 + sp * 0.9;
+    for (const o of others) {
+      const dx = o.x - v.x, dz = o.z - v.z;
+      const along = dx * fx + dz * fz;
+      if (along < 1 || along > look) continue;
+      const side = dx * rx + dz * rz;
+      if (Math.abs(side) > 3.4) continue;
+      const k = 1 - along / look;
+      steer += (side > 0 ? -1 : 1) * (0.25 + 0.45 * k) * (sp > 3 ? 1 : 0.5);
+      const closing = sp - Math.max(0, o.v * Math.cos(o.h - v.heading));
+      if (Math.abs(side) < 1.6 && closing > 3) brake = Math.max(brake, clamp(k * 1.4, 0, 0.8));
+    }
+    steer = clamp(steer, -0.7, 0.7);
     return brake || steer ? { brake, steer } : null;
   }
 
@@ -494,9 +539,11 @@ export default function create() {
       if (informed()) {
         const pS = Math.abs(P.speed);
         // לא "מרמות": מתקרבות לאט כשקרובות, מהר כשרחוקות (אבל אף פעם לא מעל המהירות המרבית של הרכב)
-        const close = d < 22 ? (g.pit ? 3.5 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
+        let close = d < 22 ? (g.pit ? C.drive.pitClose ?? 2.2 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
+        if (t < (u.backT || 0) && d < 30) close = -2.5;
         vT = Math.min(vCap, Math.max(base, pS + close));
-        if (g.block) vT = Math.min(vT, 14);
+        // חסימה מלפנים: לא נגיחה חזיתית — מאטים ונעמדים בדרך
+        if (g.block) vT = Math.min(vT, clamp((d - 12) * 0.5, 0, 10));
         // השחקן עוצר — מתקרבות ועוצרות לידו (מעצר)
         if (pS < 3 && d < 16) vT = clamp((d - 6) * 0.9, 0, 8);
         if (!lv('pit') && d < 9 && pS > 3) vT = Math.min(vT, pS * 0.9); // ברמות נמוכות — בלי לדחוף
@@ -524,15 +571,31 @@ export default function create() {
         if (f.last && f.endDist < 12 && !chasing) vT = Math.min(vT, f.endDist);
       }
     }
+    let av = avoidFor(u, v);
+    // לא נכנסים בשחקן מאחור (רק PIT מכוון נוגע בו, ובעדינות): בלימה לפי מהירות ההתקרבות
+    if (P.mode === 'drive') {
+      const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+      const dx = P.x - v.x, dz = P.z - v.z;
+      const along = dx * fx + dz * fz, side = Math.abs(dx * Math.cos(v.heading) + dz * Math.sin(v.heading));
+      const closing = v.speed - P.speed * Math.cos(P.heading - v.heading);
+      // חלון הבלימה: מרחק עצירה מלא (~7 מ"ש²) — ניידת שמגיעה ב-140 קמ"ש לשחקן שנעצר לא נכנסת בו
+      const win = 6 + (closing * closing) / 14 + closing * 0.3;
+      // ב-PIT מותר להתקרב לאט; כשהשחקן בולם חזק (התקרבות מהירה) — בולמים גם ב-PIT
+      if (along > 0 && along < win && side < 2.6 + along * 0.05 && closing > (g.pit ? 3.5 : 1)) {
+        const b = clamp((closing * closing) / (2 * Math.max(0.5, along - 4.5)) / 9, 0.25, 1);
+        av = { brake: Math.max(av ? av.brake : 0, b), steer: av ? av.steer : 0 };
+      }
+    }
     const c = steerTo(u.pilot, v, {
-      tx, tz, vT, dt, cap, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
-      avoid: avoidFor(u, v), stuckTime: C.drive.stuckTime, reverseTime: C.drive.reverseTime,
+      tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
+      avoid: av, stuckTime: C.drive.stuckTime, reverseTime: C.drive.reverseTime,
     });
     V().setControls(u.vid, c);
 
     // התקדמות אל היעד; תקועה הרבה זמן ואף אחד לא רואה — מעבירים (רק כשהשחקן לא רואה)
     const gd = Math.hypot(g.x - v.x, g.z - v.z);
-    if (gd < u.best - 4 || g.direct || Math.abs(v.speed) > 6) { u.best = Math.min(gd, u.best); u.progT = t; }
+    // התקדמות אמיתית: מתקרבת ליעד (או נוסעת ישר אליו). נסיעה מהירה בכיוון הלא נכון — לא נחשבת
+    if (gd < u.best - 4 || g.direct || (Math.abs(v.speed) > 6 && gd < u.best + 30)) { u.best = Math.min(gd, u.best); u.progT = t; }
     if (gd > u.best + 60) u.best = gd;
     if (t - u.progT > C.drive.relocateAfter && !playerSees(P, v.x, v.z)) {
       u.progT = t;
@@ -595,14 +658,16 @@ export default function create() {
     H.pitch = lerp(H.pitch, clamp(-0.04 - (spd / C.heli.speed) * 0.14 - fwdA * 0.01, -0.3, 0.15), 1 - Math.exp(-2 * dt));
     H.roll = lerp(H.roll, clamp(-sideA * 0.02, -0.25, 0.25), 1 - Math.exp(-2 * dt));
     // גובה: מעל הקרקע ומעל הבניינים הגבוהים בסביבה
-    if ((tick % 30) === 0) {
+    // מגדלים: בודקים גם קדימה בכיוון הטיסה (המסוק טס 27 מ"ש), ועולים מהר יותר משיורדים — לא "חותכים" גג
+    if ((tick % 15) === 0) {
       let top = 0;
-      for (const b of A('city').collidersNear(H.x, H.z, 45) || []) top = Math.max(top, b.h || 0);
+      const ax = H.x + H.vx * 1.5, az = H.z + H.vz * 1.5;
+      for (const b of A('city').collidersNear(ax, az, 55) || []) top = Math.max(top, (b.y1 != null ? b.y1 : b.h) || 0);
       H.minY = top + 22;
     }
     const gy = A('world').heightAt(H.x, H.z) || 0;
     const ty = Math.max(gy + C.heli.alt, H.minY);
-    H.y = lerp(H.y, ty, 1 - Math.exp(-0.8 * dt));
+    H.y = lerp(H.y, ty, 1 - Math.exp(-(ty > H.y ? 1.8 : 0.6) * dt));
     // הזרקור: אחרי השחקן כשרואים אותו (במהירות מוגבלת — אפשר לברוח לו), אחרת סורק
     let ax2, az2;
     if (inf && !H.leaving) {
@@ -611,10 +676,19 @@ export default function create() {
       ax2 = H.x + Math.sin(t * 0.7) * 26 + Math.sin(H.heading) * 20;
       az2 = H.z + Math.cos(t * 0.53) * 26 - Math.cos(H.heading) * 20;
     }
-    const sdx = ax2 - H.sx, sdz = az2 - H.sz;
-    const sd = Math.hypot(sdx, sdz);
-    const smax = C.heli.spotSpeed * dt;
-    if (sd > smax) { H.sx += (sdx / sd) * smax; H.sz += (sdz / sd) * smax; } else { H.sx = ax2; H.sz = az2; }
+    // תנועה חלקה (קפיץ עם ריסון + הובלה לפי מהירות המטרה), במהירות ובתאוצה מוגבלות — בלי קפיצות ועצירות חדות,
+    // ועדיין אפשר "לברוח" לזרקור בנסיעה מהירה
+    let tvx = 0, tvz = 0;
+    if (inf && !H.leaving) { tvx = Math.sin(P.heading) * P.speed; tvz = -Math.cos(P.heading) * P.speed; }
+    let svdx = (ax2 - H.sx) * 1.6 + tvx * 0.6, svdz = (az2 - H.sz) * 1.6 + tvz * 0.6;
+    const svdl = Math.hypot(svdx, svdz), vsm = C.heli.spotSpeed;
+    if (svdl > vsm) { svdx *= vsm / svdl; svdz *= vsm / svdl; }
+    if (H.svx == null) { H.svx = 0; H.svz = 0; }
+    let ex = svdx - H.svx, ez = svdz - H.svz;
+    const el = Math.hypot(ex, ez), amax = (C.heli.spotAccel || 24) * dt;
+    if (el > amax) { ex *= amax / el; ez *= amax / el; }
+    H.svx += ex; H.svz += ez;
+    H.sx += H.svx * dt; H.sz += H.svz * dt;
     // לא רחוק מדי מתחת למסוק
     const off = Math.hypot(H.sx - H.x, H.sz - H.z), maxOff = (H.y - gy) * 1.1;
     if (off > maxOff) { H.sx = H.x + ((H.sx - H.x) / off) * maxOff; H.sz = H.z + ((H.sz - H.z) / off) * maxOff; }
@@ -688,7 +762,7 @@ export default function create() {
       for (const n of signalNodes) {
         if (Math.abs(n.x - P.x) > C.redLight.radius || Math.abs(n.z - P.z) > C.redLight.radius) continue;
         if (Math.hypot(n.x - P.x, n.z - P.z) > C.redLight.radius) continue;
-        const st = A('traffic').signal(n.raw);
+        const st = A('traffic').signal(n.raw, P.heading + Math.PI); // הזרוע שממנה הגיע (החוצה מהצומת = הפוך לכיוון הנסיעה)
         if (st === 'red' && cooled('red:' + n.id, C.redLight.cooldown)) offense('redLight', P, { force: true });
       }
     }
@@ -707,10 +781,18 @@ export default function create() {
     if (other == null) return;
     if (isUnit(other)) {
       const u = units.get(other);
+      // אחרי מגע — הניידת נסוגה מעט (בלי PIT) כמה שניות: מרדף לחוץ, לא מכונת ריסוק
+      u.backT = t + (C.drive.backoff ?? 3);
       if (!cooled('hp:' + other, C.offenses.cooldown + 0.5)) return;
       u.hitT = t;
       u.sees = true; u.seeT = t;
       markSeen(P);
+      // מי נכנס במי: הניידת שנכנסה בשחקן (PIT, בלימה פתאומית) — לא עבירה שלו
+      const dx = u.cur.x - P.x, dz = u.cur.z - P.z, dl = Math.hypot(dx, dz) || 1;
+      const pTow = (Math.sin(P.heading) * P.speed * dx - Math.cos(P.heading) * P.speed * dz) / dl;
+      const uv = u.v ? u.v.speed : 0;
+      const uTow = -(Math.sin(u.cur.h) * uv * dx - Math.cos(u.cur.h) * uv * dz) / dl;
+      if (dl < 8 && uTow > 2 && uTow > pTow + 1) return;
       const k = clamp((e.impulse || 6) / 8, 0.5, 1.5);
       offense('hitPolice', P, { amount: C.offenses.hitPolice * k, force: true });
       return;
@@ -896,6 +978,7 @@ export default function create() {
       if (tick % CHECK === 3) continuousOffenses(P);
       const pf1 = scenario ? performance.now() : 0;
       if (tick % 15 === 0) manageUnits(P);
+      if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
       for (const u of [...units.values()]) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
       const pf3 = scenario ? performance.now() : 0;
@@ -916,7 +999,12 @@ export default function create() {
         if (Math.abs(P.speed) < C.bust.speed && lastSeen && t - lastSeen.t < 1) {
           for (const u of units.values()) {
             if (u.role === 'leave') continue;
-            if (dist(u, P) < C.bust.radius && Math.abs(u.v ? u.v.speed : 0) < 9) { near = true; break; }
+            const du = dist(u, P), su = Math.abs(u.v ? u.v.speed : 0);
+            if (du < C.bust.radius && su < 9) { near = true; break; }
+            // השחקן עומד (תקוע / הרכב הרוס) והניידת לא מצליחה להגיע צמוד (קיר, מדרכה) אבל רואה אותו מקרוב:
+            // השוטרים יוצאים ברגל — מעצר מטווח קצר
+            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
+            if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }
         bust = near ? bust + dt : Math.max(0, bust - dt * 2);
