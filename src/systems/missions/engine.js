@@ -258,6 +258,8 @@ export function createEngine(ctx, story, acts) {
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
     canJump: () => ctx.status('vehicles') === 'ok',
+    // מעבר מהיר (מסך מושחר) — השחקן וברכב שלו, אם יש
+    travelTo: (pose) => { const p = readPos(); if (p.vid) { api('ui').fade(true, 250); api('vehicles').teleport(p.vid, pose); api('ui').fade(false, 500); } else teleportTo(pose); },
     play: (id) => api('audio').play(id, { volume: 0.7 }),
     courseFor(s) {
       if (!courses.has(s.id)) courses.set(s.id, buildCourse(s.route, env(), { laps: s.laps || 1, boat: !!s.boat }));
@@ -656,6 +658,7 @@ export function createEngine(ctx, story, acts) {
     if (M) {
       const H = HANDLERS[M.step && M.step.type] || {};
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
+      if (H.travel && H.travel(M, M.step, M.st, E)) return true;
       comms.notify('משימה פעילה: ' + M.def.title);
       return false;
     }

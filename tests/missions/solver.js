@@ -98,8 +98,9 @@ window.__solveMission = function solveMission(id, opts) {
         else if (a.phase === 'count') T.step(60);
         else if (/\d+ \/ \d+/.test(a.objective)) {
           // דריפט: סיבובים בתוך האזור
-          if (same === 0 || same % 120 === 0) tp(tg);
-          T.input.hold('up'); T.input.hold('right'); T.step(30); T.input.release('up'); T.input.release('right');
+          // סיבובים במקום (עם בלם יד לרגע): חוזרים למרכז רק כשיוצאים מהאזור
+          { const pp = P.position(); if (same === 0 || Math.abs(pp.speed || 0) < 2 || Math.hypot(pp.x - tg.x, pp.z - tg.z) > (tg.radius || 40) * 0.7) { tp(tg); T.step(2); } }
+          T.input.hold('up'); T.input.hold('right'); T.step(20); T.input.hold('handbrake'); T.step(6); T.input.release('handbrake'); T.step(10); T.input.release('up'); T.input.release('right');
         } else if (tg) { tp(tg, tg.heading); T.step(3); }
         else T.step(5);
         break;

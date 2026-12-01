@@ -256,6 +256,8 @@ async function playMission(id) {
       await waitChange(60 * 60);
       continue;
     }
+    // קפיצה לקו זינוק רחוק (G) — כמו שחקן שלא רוצה לנסוע 3 ק"מ
+    if (/^G — /.test(a.objective || '')) { await ev(() => window.__TC3D.input.tap('mission')); await step(60); continue; }
     if (a.target) {
       const tg = a.target;
       // היעד הוא רכב (רדיוס קטן — "קח את הגרר"): נוסעים עד לידו ונכנסים אליו

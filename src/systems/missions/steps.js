@@ -174,7 +174,14 @@ const deliver = {
 };
 
 // ---------- מירוץ (גם דריפט) ----------
+const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
 const race = {
+  travel(M, s, st, E) {
+    if (st.phase !== 'gather' || !st.start || D(E.pos(), st.start) <= FAR_START) return false;
+    const h = st.start.heading || 0;
+    E.travelTo({ x: st.start.x - Math.sin(h) * 30, z: st.start.z + Math.cos(h) * 30, heading: h });
+    return true;
+  },
   enter(M, s, st, E) {
     const boat = !!s.boat;
     st.boat = boat;
@@ -332,8 +339,8 @@ const race = {
     return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
   },
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
-  objective(M, s, st) {
-    if (st.phase === 'gather') return 'סע לקו הזינוק — ' + s.objective;
+  objective(M, s, st, E) {
+    if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
     if (st.phase === 'count') return s.objective;
     if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;

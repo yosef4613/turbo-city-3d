@@ -365,10 +365,12 @@ if (needBrowser) {
         // דף יומן — ברגל
         P.exit();
         T.step(2);
+        const pages0 = T.state().missions.side.pages; // בדרך לרמפה אפשר לאסוף דף אחר — סופרים מכאן
+        const seqP = (T.events(1)[0] || { seq: 0 }).seq;
         P.teleport(pg.x, pg.z, 0);
         T.step(15);
-        out.pages = T.state().missions.side.pages;
-        out.pageEv = T.events(100).filter((e) => e.type === 'activity:collected').map((e) => e.payload);
+        out.pages = T.state().missions.side.pages - pages0;
+        out.pageEv = T.events(100).filter((e) => e.seq > seqP && e.type === 'activity:collected').map((e) => ({ ...e.payload, count: e.payload.count - pages0 }));
         // קפיצה אמיתית (אירועים של vehicles, כמו שהמערכת המלאה תפלוט)
         return out;
       }, { st: acts[1], pg: pages[0] });
