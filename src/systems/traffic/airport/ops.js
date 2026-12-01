@@ -24,6 +24,8 @@ export function createOps({ ctx, layout, fleet, emit }) {
   const gY = L.ground + 0.07, rY = L.runway.y;
   const planes = [];
   const standBusy = new Map(); // stand.id → plane
+  const bridgeLog = [];
+  const emitB = (e) => { bridgeLog.push({ stand: e.stand, dock: e.dock, instant: !!e.instant, door: { x: r1(e.door.x), y: r1(e.door.y), z: r1(e.door.z) } }); if (bridgeLog.length > 40) bridgeLog.shift(); emit('airport:bridge', e); };
   let simT = 0, nextSlot = 25, nextKind = 'dep', serial = 0;
   const stats = { landings: 0, takeoffs: 0, maxVr: 0, holds: 0 };
   const nLiv = Math.max(1, (fleet.liveries && fleet.liveries().length) || LIVERIES);
@@ -61,7 +63,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     const p = newPlane(type, type === 'AC-CG-01' ? cargoLivery() : (i * 3) % nLiv);
     parkAt(p, s);
     p.t = 60 + i * 47; // כמה זמן הוא כבר חונה
-    if (s.bridge) emit('airport:bridge', { stand: s.id, dock: true, instant: true, door: doorOf(p) });
+    if (s.bridge) emitB({ stand: s.id, dock: true, instant: true, door: doorOf(p) });
   });
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
 
@@ -109,7 +111,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
   }
   function startDeparture(p) {
     p.phase = 'undock'; p.t = 0;
-    if (p.stand && p.stand.bridge) emit('airport:bridge', { stand: p.stand.id, dock: false, door: doorOf(p) });
+    if (p.stand && p.stand.bridge) emitB({ stand: p.stand.id, dock: false, door: doorOf(p) });
   }
   function startArrival(type, s) {
     const liv = type === 'AC-CG-01' ? cargoLivery() : Math.floor(rand() * nLiv);
@@ -307,7 +309,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
         if (p.phase === 'taxi_in' && p.s >= end - 0.3 && p.v < 0.08) {
           p.v = 0; p.phase = 'docking'; p.t = 0; p.heading = 0; stats.landings++;
           p.nx = p.stand.x; p.nz = standOriginZ(p.stand, p.type); p.x = p.nx; p.z = p.nz + p.info.mainZ;
-          if (p.stand.bridge) emit('airport:bridge', { stand: p.stand.id, dock: true, door: doorOf(p) });
+          if (p.stand.bridge) emitB({ stand: p.stand.id, dock: true, door: doorOf(p) });
         }
         break;
       }
@@ -348,7 +350,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     planes: () => planes.map((p) => ({ id: p.id, type: p.type, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vyw, vz: p.vz, phase: p.phase })),
     snapshot: () => ({
       t: r1(simT), next: r1(nextSlot), nextKind,
-      landings: stats.landings, takeoffs: stats.takeoffs, holds: stats.holds,
+      bridges: bridgeLog.slice(), landings: stats.landings, takeoffs: stats.takeoffs, holds: stats.holds,
       planes: planes.map((p) => ({ id: p.id, type: p.type, stand: p.stand ? p.stand.id : null, phase: p.phase, he: PHASE_HE[p.phase] || p.phase, x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
     }),
     dispose() { for (const p of planes) fleet.remove(p.h); planes.length = 0; },

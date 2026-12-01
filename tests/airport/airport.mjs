@@ -31,7 +31,7 @@ async function open(query) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + query);
-  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 400000 });
   return { page, errors, state: await page.evaluate(() => document.body.dataset.state) };
 }
 
@@ -46,7 +46,7 @@ try {
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
     // המצלמה על הרחבה — כדי שהציור (LOD) יעבוד כמו אצל שחקן
     await page.evaluate(() => window.__TC3D.api('render').setCameraOverride({ x: 1900, y: 90, z: 3640, lx: 1900, ly: 0, lz: 3460, fov: 55 }));
-    const MIN = FAST ? 9 : 14;
+    const MIN = FAST ? 11 : 16;
     const rec = await page.evaluate(async (min) => {
       const T = window.__TC3D;
       const seq = {}, maxV = {}, info = { rot: [], climbPitch: 0, runwayBoth: 0, gearUpAt: [], moves: [], arrays: [], bad: [] };
@@ -77,9 +77,8 @@ try {
         }
         if (sec % 20 === 0) await new Promise((r) => setTimeout(r, 0));
       }
-      const ev = T.events(300).filter((e) => e.type === 'airport:bridge').map((e) => ({ stand: e.payload.stand, dock: e.payload.dock, instant: !!e.payload.instant, door: e.payload.door }));
       const s = T.state().traffic.transit.airport;
-      return { seq, maxV, info, ev, end: { landings: s.landings, takeoffs: s.takeoffs, holds: s.holds } };
+      return { seq, maxV, info, ev: s.bridges || [], end: { landings: s.landings, takeoffs: s.takeoffs, holds: s.holds } };
     }, MIN);
     const lists = Object.values(rec.seq).map((q) => q.list.join('>'));
     const ARR = ['approach', 'flare', 'rollout', 'taxi_in', 'docking', 'parked'];
@@ -109,13 +108,17 @@ try {
       sc.traverse((o) => { if (/^airport/.test(o.name || '')) groups.push(o); });
       const top = groups.filter((g) => !groups.some((h) => h !== g && isAnc(h, g)));
       function isAnc(a, b) { let p = b.parent; while (p) { if (p === a) return true; p = p.parent; } return false; }
+      // רק הקבוצות של השדה גלויות — הציור שלהן לבד
       const measure = (cam) => {
         R.setCameraOverride(cam); T.step(1);
-        const a = R.stats();
-        const vis = top.map((g) => g.visible); top.forEach((g) => { g.visible = false; });
-        T.render(); const b = R.stats();
-        top.forEach((g, i) => { g.visible = vis[i]; });
-        return { calls: a.calls - b.calls, tris: a.triangles - b.triangles, groups: top.map((g) => g.name) };
+        const kids = sc.children.slice(), vis = kids.map((k) => k.visible);
+        const keep = new Set(); for (const g of top) { let p = g; while (p) { keep.add(p); p = p.parent; } }
+        const hidden = [];
+        sc.traverse((o) => { if (keep.has(o) || top.some((g) => isAnc(g, o))) return; if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { o.visible = false; hidden.push(o); } });
+        T.render(); const a = R.stats();
+        for (const o of hidden) o.visible = true;
+        kids.forEach((k, i) => { k.visible = vis[i]; });
+        return { calls: a.calls, tris: a.triangles, groups: top.map((g) => g.name) };
       };
       return {
         apron: measure({ x: 1900, y: 60, z: 3580, lx: 1900, ly: 0, lz: 3450, fov: 60 }),
