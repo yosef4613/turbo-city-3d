@@ -128,8 +128,8 @@ export function createEngine(ctx, story, acts) {
     const type = pickType(role);
     const R = ROLES[role] || {};
     let vid = null;
-    if (opts.ai && opts.ai.route) {
-      // התנועה יכולה לנהוג ביריבים/מטרות; אם היא בגיבוי — מחזירה null, ואז נוהגים בעצמנו (driver.js)
+    if (opts.ai && opts.ai.route && opts.useTraffic) {
+      // (כבוי) traffic.spawnAi מנווט רק אל סוף המסלול ולא דרך נקודות הביקורת — לכן המשימות נוהגות בעצמן (driver.js)
       vid = api('traffic').spawnAi(type, pose, { route: opts.ai.route, behavior: opts.ai.behavior || 'cruise' }) || null;
       if (vid) trafficAi.add(vid);
     }
@@ -556,10 +556,24 @@ export function createEngine(ctx, story, acts) {
   function completeStep() {
     if (!M) return;
     const s = M.step;
-    M.lastResult = M.st.result || (M.st.timeLeft != null ? { timeLeft: M.st.timeLeft, time: s.time } : M.lastResult);
+    M.lastResult = M.st.result || (s.type === 'deliver' ? { timeLeft: M.st.timeLeft, time: s.time, dmg: M.st.dmg || 0 } : M.lastResult);
     exitStep(true);
     if (M.index + 1 < M.def.steps.length) enterStep(M.index + 1);
     else finish(true);
+  }
+
+  function quoteFor(def, lr) {
+    if (def.kind === 'race') return api('economy').jobQuote('races', { prize: (def.reward && def.reward.money) || 0, place: lr.place || 1, id: def.id });
+    if (def.kind !== 'job' || !def.quote) return null;
+    const qd = def.quote;
+    const drop = qd.dropoff ? place(qd.dropoff) : null;
+    const dist = qd.distance || 0;
+    const dmg = (lr.dmg || 0) / 100;
+    return api('economy').jobQuote(def.job, {
+      distance: dist, dist, timeLimit: qd.timeLimit || 0, time: qd.timeLimit || 0,
+      timeLeft: lr.timeLeft, damage: dmg, smooth: Math.max(0, Math.min(1, 1 - dmg * 1.5)),
+      district: drop ? (api('world').district(drop.x, drop.z) || {}).id || null : null, x: drop ? drop.x : null, z: drop ? drop.z : null,
+    });
   }
 
   function finish(ok, reason) {
@@ -572,6 +586,9 @@ export function createEngine(ctx, story, acts) {
       const reward = { ...(def.reward || {}) };
       let pay = reward.money || 0;
       if (def.payBonus && m.lastResult && m.lastResult.time) pay = Math.round((pay * (1 + def.payBonus * Math.max(0, m.lastResult.timeLeft / m.lastResult.time))) / 10) * 10;
+      // שכר העבודות והמירוצים — לפי economy (jobQuote); הנוסחה של side.json רק כשאין לה תשובה (גיבוי)
+      const q = quoteFor(def, m.lastResult || {});
+      if (q && Number.isFinite(q.pay) && q.pay > 0) pay = q.pay;
       reward.money = pay;
       if (pay > 0) api('economy').add(pay, (def.kind === 'story' ? 'mission:' : 'job:') + def.id);
       for (const u of reward.unlock || []) api('economy').unlock(u);

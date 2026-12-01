@@ -33,7 +33,7 @@ export function pointAlong(pts, s) {
 }
 
 // ההתקדמות (מטרים מתחילת הקו) של הנקודה הקרובה ל-(x,z), מחפשים סביב האינדקס הקודם (hint) — זול לכל צעד
-export function progressOn(pts, cum, x, z, hint = 0, window = 12) {
+export function progressOn(pts, lens, x, z, hint = 0, window = 12) {
   let best = Infinity, bs = 0, bi = hint;
   const lo = Math.max(1, hint - window), hi = Math.min(pts.length - 1, hint + window);
   for (let i = lo; i <= hi; i++) {
@@ -42,12 +42,12 @@ export function progressOn(pts, cum, x, z, hint = 0, window = 12) {
     let t = L2 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const qx = ax + dx * t - x, qz = az + dz * t - z, d = qx * qx + qz * qz;
-    if (d < best) { best = d; bs = cum[i - 1] + Math.sqrt(L2) * t; bi = i; }
+    if (d < best) { best = d; bs = lens[i - 1] + Math.sqrt(L2) * t; bi = i; }
   }
   return { s: bs, i: bi, dist: Math.sqrt(best) };
 }
 
-export function cumulative(pts) {
+export function runLengths(pts) {
   const c = [0];
   for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   return c;

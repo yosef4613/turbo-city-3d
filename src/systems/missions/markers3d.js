@@ -245,6 +245,9 @@ export function createMarkers3d(heightAt) {
       const y = H(pg.x, pg.z);
       g.position.set(pg.x, y + 1.25 + Math.sin(t * 1.8 + pg.num) * 0.12, pg.z);
       g.userData.p.rotation.set(Math.sin(t * 1.3 + pg.num) * 0.18, t * 0.9 + pg.num, 0);
+      // ההילה קצת מאחורי הדף (מצד המצלמה הרחוק) — לא חוצה אותו
+      const dx = pg.x - cam.x, dz = pg.z - cam.z, dl = Math.hypot(dx, dz) || 1;
+      g.userData.glow.position.set((dx / dl) * 0.5, 0, (dz / dl) * 0.5);
       g.userData.glow.lookAt(cam.x, g.position.y, cam.z);
       g.userData.glow.material.uniforms.uAlpha.value = 0.7 + 0.2 * Math.sin(t * 3 + pg.num);
     }

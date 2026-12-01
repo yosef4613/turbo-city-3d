@@ -2,7 +2,7 @@
 // E = עזרי המנוע (engine.js): מיקום השחקן, פענוח מקומות, רכבים, דיבור, התראות. כל הזמנים — זמן משחק (dt).
 import { buildPath } from './routes.js';
 import { createDriver } from './driver.js';
-import { cumulative, progressOn, pointAlong, polyLength } from './roadnet.js';
+import { runLengths, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -133,7 +133,7 @@ const deliver = {
     const n = Math.min(4, s.blockers.count || 2);
     const path = E.routePath([st.pick, st.drop]);
     if (!path) return;
-    const cum = cumulative(path), L = cum[cum.length - 1];
+    const lens = runLengths(path), L = lens[lens.length - 1];
     for (let k = 0; k < n; k++) {
       const p = pointAlong(path, (L * (k + 1)) / (n + 1));
       // נעמד לרוחב הכביש — חוסם נתיב אחד
@@ -172,6 +172,8 @@ const race = {
     st.boat = boat;
     st.cpR = boat ? 30 : 18;
     st.phase = 'gather';
+    st.rivals = [];
+    st.place = 1;
     if (s.drift) {
       st.zone = s.drift.zone;
       st.start = { x: st.zone.x, z: st.zone.z, heading: 0 };
@@ -187,10 +189,10 @@ const race = {
     const full = [[st.start.x, st.start.z]];
     for (const cp of st.cps) full.push([cp.x, cp.z]);
     st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
-    st.cum = cumulative(st.full);
+    st.lens = runLengths(st.full);
     st.cpS = [];
     let hint = 1;
-    for (const cp of st.cps) { const pr = progressOn(st.full, st.cum, cp.x, cp.z, hint, 400); st.cpS.push(pr.s); hint = pr.i; }
+    for (const cp of st.cps) { const pr = progressOn(st.full, st.lens, cp.x, cp.z, hint, 400); st.cpS.push(pr.s); hint = pr.i; }
     st.pi = 1;
     st.place = 1;
     st.rivals = [];
@@ -240,9 +242,9 @@ const race = {
       E.stepChanged(M);
     }
     // התקדמות ומיקום
-    const pr = progressOn(st.full, st.cum, p.x, p.z, st.pi, 30);
+    const pr = progressOn(st.full, st.lens, p.x, p.z, st.pi, 30);
     st.pi = pr.i;
-    const lo = st.k > 0 ? st.cpS[st.k - 1] : 0, hi = st.k < st.cpS.length ? st.cpS[st.k] : st.cum[st.cum.length - 1];
+    const lo = st.k > 0 ? st.cpS[st.k - 1] : 0, hi = st.k < st.cpS.length ? st.cpS[st.k] : st.lens[st.lens.length - 1];
     const ps = Math.max(lo, Math.min(hi, pr.s));
     let ahead = 0;
     for (const r of st.rivals) {
@@ -274,7 +276,8 @@ const race = {
     const p = E.pos();
     const h = st.start.heading;
     const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
-    // השחקן בשורה הראשונה מימין; היריבים לידו ומאחוריו
+    // מפנים את קו הזינוק מתנועה; השחקן בשורה הראשונה מימין, היריבים לידו ומאחוריו
+    E.api('traffic').clearArea(st.start.x, st.start.z, 45);
     E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h);
     const rivals = s.rivals || [];
     rivals.forEach((rv, i) => {

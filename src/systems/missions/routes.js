@@ -1,6 +1,6 @@
 // מסלולים למשימות: מירוץ (נקודות ביקורת לאורך כבישים אמיתיים), מעקב, מרדף. קוד טהור — גם למחולל הפעילויות.
 import { resolvePlace } from './places.js';
-import { cumulative, polyLength, sampleCheckpoints, headingOf } from './roadnet.js';
+import { runLengths, polyLength, sampleCheckpoints, headingOf } from './roadnet.js';
 
 // מעגל מסלול המירוצים (קשתות עם tag 'racetrack') — לולאה סגורה, מתחילה בנקודה הקרובה ל-near
 export function racetrackLoop(net, near) {
@@ -110,4 +110,4 @@ export function buildCourse(route, env, opts = {}) {
   };
 }
 
-export { cumulative };
+export { runLengths };

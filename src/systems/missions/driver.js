@@ -1,7 +1,7 @@
 // נהג פשוט לרכבי המשימות (יריבים, מטרות למעקב ולמרדף) — כשהתנועה (traffic.spawnAi) לא לוקחת אותם.
 // עוקב אחרי קו שבור (רדיפה טהורה — pure pursuit), שומר על מהירות יעד ומאט לפני פניות. כותב רק vehicles.setControls.
 // רכב שנתקע (מהירות ~0 כמה שניות) — מוקפץ קדימה על המסלול. דטרמיניסטי (בלי Math.random).
-import { cumulative, progressOn, pointAlong, headingOf } from './roadnet.js';
+import { runLengths, progressOn, pointAlong, headingOf } from './roadnet.js';
 
 const wrap = (a) => {
   a = (a + Math.PI) % (Math.PI * 2);
@@ -10,17 +10,17 @@ const wrap = (a) => {
 
 export function createDriver(path, opts = {}) {
   const pts = path;
-  const cum = cumulative(pts);
-  const total = cum[cum.length - 1] || 0;
+  const lens = runLengths(pts);
+  const total = lens[lens.length - 1] || 0;
   const st = { s: 0, i: 1, stuck: 0, done: false, speed: opts.speed || 15 };
   if (opts.startS > 0) {
     const p = pointAlong(pts, opts.startS);
-    st.i = progressOn(pts, cum, p.x, p.z, 1, pts.length).i;
+    st.i = progressOn(pts, lens, p.x, p.z, 1, pts.length).i;
     st.s = opts.startS;
   }
 
   function control(v, dt, wantSpeed) {
-    const pr = progressOn(pts, cum, v.x, v.z, st.i, 16);
+    const pr = progressOn(pts, lens, v.x, v.z, st.i, 16);
     st.i = pr.i;
     st.s = Math.max(st.s, pr.s);
     if (st.s >= total - 4) st.done = true;
@@ -61,6 +61,6 @@ export function createDriver(path, opts = {}) {
     setSpeed(v) { st.speed = v; },
     poseAt(s) { const p = pointAlong(pts, Math.max(0, Math.min(total, s))); return { x: p.x, z: p.z, heading: p.heading }; },
     pts,
-    cum,
+    lens,
   };
 }

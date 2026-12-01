@@ -87,14 +87,15 @@ export function createSide(E, side, acts) {
       const drop = choosePoi(t.dropoffTo.filter((x) => x !== pick), pp, t.minDist || 500, t.maxDist || 2600);
       const dp = E.api('world').poi(drop) || pp;
       const d = dist(pp, dp) * 1.3;
-      const time = Math.round((t.time ? t.time.base + t.time.perMeter * d : 200) / 5) * 5;
+      const q = E.api('economy').jobQuote(job, { distance: d, dist: d });
+      const time = q && q.timeLimit > 0 ? q.timeLimit : Math.round((t.time ? t.time.base + t.time.perMeter * d : 200) / 5) * 5;
       const pay = Math.round(((t.reward ? t.reward.base + t.reward.perMeter * d : 150)) / 10) * 10;
       const cargo = job === 'taxi' ? 'passenger' : v.cargo || 'חבילה';
       return {
         ...base, start: { at: pick }, intro: { kind: g, lines: v.intro || [] },
         steps: [{ id: `job.${job}.s1`, type: 'deliver', pickup: pick, dropoff: drop, cargo, time, radius: 15,
           objective: job === 'taxi' ? `אסוף נוסע מ${poiName(pick)} וסע ל${poiName(drop)}` : `אסוף ${cargo} מ${poiName(pick)} והבא ל${poiName(drop)}` }],
-        reward: { money: pay }, payBonus: (t.reward && (t.reward.timeBonus || t.reward.tipForSmooth)) || 0,
+        reward: { money: pay }, payBonus: (t.reward && (t.reward.timeBonus || t.reward.tipForSmooth)) || 0, quote: { distance: Math.round(d), timeLimit: time, dropoff: drop },
         done: [{ do: g, lines: v.done || [] }], fail: { kind: g, lines: v.fail || [] }, variant: v.id || null,
       };
     }
@@ -102,17 +103,19 @@ export function createSide(E, side, acts) {
       const hosp = E.api('world').poi('hospital') || here;
       const n = t.shiftLength || 4;
       const steps = [];
-      let pay = 0;
+      let pay = 0, distT = 0, timeT = 0;
       for (let i = 0; i < n; i++) {
         const vv = i === 0 ? v : pickVariant(job) || v;
         const p = randomRoad(hosp, 400, 1300, false);
         const d = dist(p, hosp) * 1.3;
         const time = Math.round((t.time.base + t.time.perMeter * d * 2) / 5) * 5;
         pay += Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
+        distT += d;
+        timeT += time;
         steps.push({ id: `job.ambulance.s${i + 1}`, type: 'deliver', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', cargo: 'patient', fragile: true, time, radius: 15,
           objective: `קריאה ${i + 1} מתוך ${n}: אסוף את המטופל והבא לבית החולים`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
       }
-      return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0,
+      return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0, quote: { distance: Math.round(distT), timeLimit: timeT, dropoff: 'hospital' },
         done: [{ do: 'radio', lines: v.done || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
     }
     if (job === 'tow') {
@@ -122,7 +125,7 @@ export function createSide(E, side, acts) {
       const pay = Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
       return { ...base, start: { at: 'garage_turbo' }, intro: { kind: 'call', lines: v.intro || [] },
         steps: [{ id: 'job.tow.s1', type: 'deliver', vehicle: 'tow_truck', pickup: p, dropoff: 'garage_turbo', cargo: 'tow', maxDamage: t.maxDamage || 50, radius: 18, objective: 'סע אל הרכב התקוע, חבר אותו וגרור למוסך' }],
-        reward: { money: pay }, done: [{ do: 'call', lines: v.done || [] }], fail: { kind: 'call', lines: v.fail || [] } };
+        reward: { money: pay }, quote: { distance: Math.round(d), timeLimit: 0, dropoff: 'garage_turbo' }, done: [{ do: 'call', lines: v.done || [] }], fail: { kind: 'call', lines: v.fail || [] } };
     }
     return null;
   }

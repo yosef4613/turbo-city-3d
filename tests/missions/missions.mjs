@@ -331,6 +331,7 @@ if (needBrowser) {
         g = 0;
         while (M.active() && M.active().intro && g++ < 100) T.step(10);
         T.step(30);
+        T.step(70);
         T.api('police').setWanted(0, 'test');
         T.emit('police:escaped', { prev: 3 });
         T.step(3);
@@ -390,12 +391,14 @@ if (needBrowser) {
       }
       {
         const { page, errors } = await open('?test&failrun=missions');
-        const r = await page.evaluate(() => {
+        const r = await page.evaluate(async () => {
           const T = window.__TC3D, M = T.api('missions');
           T.step(5);
           const started = M.start('m01', { force: true });
           M.complete();
           T.step(40);
+          await new Promise((res) => setTimeout(res, 100)); // המעבר לגיבוי אסינכרוני (init → load)
+          T.step(2);
           return { st: T.statuses().missions, started, done: M.isDone('m01'), c: T.contract() };
         });
         ok('?failrun=missions — עובר לגיבוי בצעד 30', r.st === 'fallback', r.st);
@@ -422,7 +425,8 @@ if (needBrowser) {
         const { page } = await open(`?test=missions&tod=${tod}`, { width: 1280, height: 720 });
         const tag = tod < 20 ? 'dusk' : 'night';
         const shot = async (name) => { await page.evaluate(() => window.__TC3D.render()); const f = path.join(SHOTS, `m_${name}_${tag}.png`); await page.screenshot({ path: f }); shots.push(f); };
-        const cam = (c) => page.evaluate((c) => window.__TC3D.api('render').setCameraOverride(c), c);
+        // המצלמה: גבהים יחסית לקרקע במקום
+        const cam = (c) => page.evaluate((c) => { const W = window.__TC3D.api('world'); const g = W.heightAt(c.lx, c.lz) || 0; window.__TC3D.api('render').setCameraOverride({ ...c, y: c.y + Math.max(g, W.heightAt(c.x, c.z) || 0), ly: c.ly + g }); }, c);
         // 1) נקודת ההתחלה של m01 בטרמינל — עמוד האור והטבעת
         const a = await page.evaluate(() => { const T = window.__TC3D; T.step(40); const a = T.api('missions').available()[0]; T.api('player').teleport(a.x - 40, a.z + 30, 2.2); T.step(10); return a; });
         await cam({ x: a.x - 34, y: 7, z: a.z + 26, lx: a.x, ly: 9, lz: a.z, fov: 60 });
@@ -431,9 +435,14 @@ if (needBrowser) {
         const g = await page.evaluate(() => {
           const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
           M.start('race:race_promenade', { force: true });
-          let a = M.active(); P.teleport(a.target.x, a.target.z, 0); T.step(5); T.step(200);
-          a = M.active();
-          return a.target;
+          for (let k = 0; k < 30; k++) {
+            const a = M.active();
+            if (!a || a.phase === 'run') break;
+            if (a.need) { const p = P.position(); const V = T.api('vehicles'); const vid = V.spawn('sport', { x: p.x + 3, z: p.z, heading: 0 }, { driver: 'none' }); P.teleport(p.x + 4, p.z, 0); T.step(1); P.enter(vid); T.step(30); continue; }
+            if (a.target) P.teleport(a.target.x, a.target.z, 0);
+            T.step(40);
+          }
+          return M.active().target;
         });
         const h = g.heading || 0;
         await cam({ x: g.x - Math.sin(h) * 40, y: 6, z: g.z + Math.cos(h) * 40, lx: g.x, ly: 5, lz: g.z, fov: 58 });
@@ -447,6 +456,7 @@ if (needBrowser) {
         await page.evaluate(() => {
           const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
           T.api('render').setCameraOverride(null);
+          if (!P.vehicle()) { const p = P.position(); const vid = T.api('vehicles').spawn('sport', { x: p.x + 3, z: p.z, heading: 0 }, { driver: 'none' }); T.step(1); P.enter(vid); T.step(60); }
           M.start('m03', { force: true });
           let g = 0; while (M.active() && M.active().intro && g++ < 50) T.step(20);
           const a = M.active(); const t = a.target;

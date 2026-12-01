@@ -14,7 +14,7 @@ window.__solveMission = function solveMission(id, opts) {
   }
   const step0 = T.state().tick;
   const tp = (t, h) => { const p = P.position(); P.teleport(t.x, t.z, h != null ? h : p.heading); };
-  let last = '', same = 0, guard = 0;
+  let last = '', same = 0, guard = 0, lastTg = null;
 
   const premature = [];
   while (guard++ < (opts.guard || 6000)) {
@@ -87,7 +87,10 @@ window.__solveMission = function solveMission(id, opts) {
         const h = v ? v.heading : 0;
         const back = tg.max ? Math.max((tg.min || 0) + 12, Math.min(tg.max * 0.5, 50)) : 50;
         P.teleport(tg.x - Math.sin(h) * back, tg.z + Math.cos(h) * back, h);
-        T.step(30);
+        // המטרה מתקדמת — זו לא "תקיעה"
+        if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 3) same = 0;
+        lastTg = { x: tg.x, z: tg.z };
+        T.step(50);
         break;
       }
       case 'race':
