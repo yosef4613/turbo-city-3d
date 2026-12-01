@@ -63,7 +63,7 @@ export function createRadio(o) {
   /* ---------- שירים ופריטים ---------- */
   function newSong(s) {
     const seed = (hash(s.id + ':' + s.n) ^ base) >>> 0, R = mulberry(seed);
-    const [l0, l1] = SONG_LEN[s.id] || [110, 160], len = Math.round(l0 + R() * (l1 - l0));
+    const [l0, l1] = o.songLen || SONG_LEN[s.id] || [110, 160], len = Math.round(l0 + R() * (l1 - l0));
     const spec = makeSong(s.style, seed, len);
     if (o.night && o.night()) for (const c of spec.cues) c.bpm = Math.round(c.bpm * (s.style === 'turbo' ? 0.88 : 0.94));   // בלילה — לאט יותר
     const L = s.titles.length, cyc = Math.floor(s.n / Math.max(1, L));
@@ -71,8 +71,18 @@ export function createRadio(o) {
     s.n++; keep(); st.stats.songs++;
     return { kind: 'song', st: s.id, spec, len, title, events: null, T0: null, prev: null, gain: 1 };
   }
+  /* פריט של קול מוקלט (תוכנית, פרסומת): buf מוכן, בלי רינדור */
+  function voiceItem(sid, p) {
+    if (p.kind === 'jingle') {
+      const sp = JINGLES[sid] || JINGLE;
+      return { kind: 'jingle', st: sid, spec: sp, len: sp.len, title: p.title || '', events: null, T0: null, gain: 1, show: p.show || null };
+    }
+    return { kind: 'voice', st: sid, buf: p.buf, len: p.buf.duration, title: p.title || '', T0: null, gain: p.gain || 1, show: p.show || null, ad: p.ad || null };
+  }
   function nextItem(s, prev) {
     let it;
+    if (s.cue && s.cue.length) { it = voiceItem(s.id, s.cue.shift()); it.prev = prev || null; return it; }
+    if (prev && prev.kind === 'song' && o.breakItem) { const b = o.breakItem(s.id); if (b && b.buf) { it = voiceItem(s.id, b); it.prev = prev; return it; } }
     if (prev && prev.kind === 'song' && ++s.sinceJingle >= s.jingleEvery) {
       s.sinceJingle = 0; const [a, b] = JINGLE_EVERY[s.id] || [2, 3]; s.jingleEvery = a + Math.floor(Math.random() * (b - a + 1));
       it = { kind: 'jingle', st: s.id, spec: JINGLES[s.id] || JINGLE, len: (JINGLES[s.id] || JINGLE).len, title: s.name, events: null, T0: null, gain: 1 };
@@ -80,7 +90,8 @@ export function createRadio(o) {
     it.prev = prev || null;
     return it;
   }
-  const itemT0 = (it) => (it.T0 != null ? it.T0 : it.prev && itemT0(it.prev) != null ? (it.T0 = itemT0(it.prev) + it.prev.len - (it.prev.kind === 'jingle' ? 0.15 : XFADE)) : null);
+  const GAP = (k) => (k === 'jingle' ? 0.15 : k === 'voice' ? 0.05 : XFADE);
+  const itemT0 = (it) => (it.T0 != null ? it.T0 : it.prev && itemT0(it.prev) != null ? (it.T0 = itemT0(it.prev) + it.prev.len - GAP(it.prev.kind)) : null);
 
   /* ---------- רינדור קטע ---------- */
   /* פרוסות זמן ב-thread הראשי: מחכים לזמן פנוי בין פריימים (requestIdleCallback, עד 200 מ"ש), ובכל פרוסה עובדים לפי הזמן הפנוי
@@ -170,7 +181,22 @@ export function createRadio(o) {
     st.chunks.push(c);
     if (!st.items.includes(it)) st.items.push(it);
   }
-  function chunkLen(it, a) { const k = it.kind === 'jingle' ? 99 : CHUNK[Math.min(it.ci || 0, CHUNK.length - 1)]; it.ci = (it.ci || 0) + 1; return Math.min(it.len - a, k); }
+  /* קול מוקלט / ג׳ינגל מוכן, אפשר מאמצע (offset a) */
+  function playVoice(it, a, buf) {
+    const S = st.sess; if (!S) return;
+    const now = ac.currentTime;
+    if (itemT0(it) == null) it.T0 = now + 0.06 - a;
+    if (!it.g) { it.g = ac.createGain(); it.g.connect(S.g); it.g.gain.value = it.gain; }
+    const at = it.T0 + a, src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
+    let off = a; if (at < now + 0.02) { off += now + 0.02 - at; }
+    if (off >= buf.duration) return;
+    src.start(Math.max(at, now + 0.02), off);
+    const c = { it, a, src, end: Math.max(at, now + 0.02) + buf.duration - off };
+    src.onended = () => { try { src[DC](); } catch (e) { /* */ } const i = st.chunks.indexOf(c); if (i >= 0) st.chunks.splice(i, 1); };
+    st.chunks.push(c);
+    if (!st.items.includes(it)) st.items.push(it);
+  }
+  function chunkLen(it, a) { if (it.kind === 'voice') return it.len - a; const k = it.kind === 'jingle' ? 99 : CHUNK[Math.min(it.ci || 0, CHUNK.length - 1)]; it.ci = (it.ci || 0) + 1; return Math.min(it.len - a, k); }
 
   async function produce() {
     // רינדור אחד בכל פעם לכל סשן; רינדור של תחנה קודמת (שעוד רץ) לא עוצר את התחנה החדשה
@@ -180,7 +206,8 @@ export function createRadio(o) {
     const b = a + chunkLen(it, a);
     // מתקדמים בתוכנית מיד (הקטע הבא ייצא רק אחרי שזה יסתיים)
     if (b >= it.len - 1e-3) st.prod = { it: nextItem(s, it), a: 0 }; else st.prod = { it, a: b };
-    if (it.kind === 'jingle' && st.jingles[it.st]) { play(it, 0, st.jingles[it.st]); return; }
+    if (it.kind === 'voice') { playVoice(it, a, it.buf); return; }
+    if (it.kind === 'jingle' && st.jingles[it.st]) { if (a > 0) playVoice(it, a, st.jingles[it.st]); else play(it, 0, st.jingles[it.st]); return; }
     st.busyGen = gen; st.inflight++;
     try {
       const buf = await render(it, a, b);
@@ -201,6 +228,9 @@ export function createRadio(o) {
   function begin() {
     const s = stations.get(st.station); if (!s || !st.active || ac.state === 'closed') return;
     openSession();
+    const prog = o.program ? o.program(s.id) : null;     // תוכנית חיה באמצע — מצטרפים מהמקום הנוכחי
+    if (prog && prog.parts && prog.parts.length) { cueParts(s, prog.parts, prog.offset || 0); s.resume = null; produce(); return; }
+    s.cue = null;
     if (s.resume && s.resume.pos < s.resume.it.len - 8) {
       const it = s.resume.it; it.T0 = null; it.g = null; it.prev = null; it.firstA = null; it.ci = 0; it.announced = true; s.cur = it;
       st.prod = { it, a: Math.max(0, s.resume.pos) };
@@ -211,10 +241,22 @@ export function createRadio(o) {
     s.resume = null;
     produce();
   }
+  function cueParts(s, parts, offset) {
+    let t = 0, i = 0;
+    const lenOf = (p) => (p.kind === 'jingle' ? (JINGLES[s.id] || JINGLE).len : p.buf.duration);
+    while (i < parts.length && t + lenOf(parts[i]) <= offset + 0.3) { t += lenOf(parts[i]) - (parts[i].kind === 'jingle' ? 0.15 : 0.05); i++; }
+    const rest = parts.slice(i); if (!rest.length) return false;
+    s.cue = rest.slice(1);
+    const first = voiceItem(s.id, rest[0]); first.prev = null;
+    let a = Math.max(0, offset - t); if (first.kind === 'jingle' && a > 0 && !st.jingles[s.id]) { a = 0; }
+    st.prod = { it: first, a };
+    if (s.cur) s.cur = null;
+    return true;
+  }
   function park() {
     const s = st.station && stations.get(st.station);
     if (s && s.cur && s.cur.T0 != null) { const pos = ac.currentTime - s.cur.T0; if (pos > 0 && pos < s.cur.len - 8) s.resume = { it: s.cur, pos }; }
-    if (s) s.cur = null;
+    if (s) { s.cur = null; s.cue = null; s.showCur = null; }
     closeSession(0.12);
   }
 
@@ -226,7 +268,8 @@ export function createRadio(o) {
     for (const it of st.items) {
       if (!it.announced && it.T0 != null && now >= it.T0 - 0.05) {
         it.announced = true;
-        if (it.kind === 'song') { const s = stations.get(it.st); s.cur = it; o.emit('radio:nowplaying', { station: it.st, title: it.title }); o.onSongStart && o.onSongStart(it.st, it); }
+        if (it.kind === 'song') { const s = stations.get(it.st); s.cur = it; s.showCur = null; o.emit('radio:nowplaying', { station: it.st, title: it.title }); o.onSongStart && o.onSongStart(it.st, it); }
+        else if (it.kind === 'voice' || it.show) { const s = stations.get(it.st); s.cur = null; s.showCur = it; o.onItemStart && o.onItemStart(it.st, it); }
       }
     }
     st.items = st.items.filter((it) => it.T0 == null || now < it.T0 + it.len + TAIL || st.chunks.some((c) => c.it === it));
@@ -255,7 +298,18 @@ export function createRadio(o) {
       if (!on) park(); else if (st.station && st.station !== 'off') begin();
     },
     tick,
-    nowPlaying() { const s = st.station && stations.get(st.station); return s && s.cur ? { station: s.id, title: s.cur.title } : null; },
+    /** תוכנית חיה מתחילה עכשיו (parts: [{kind:'jingle'|'voice', buf, title, show}]) — אם התחנה נשמעת, המוזיקה דועכת והתוכנית עולה */
+    cue(sid, parts, offset) {
+      const s = stations.get(sid); if (!s) return false;
+      if (!st.active || st.station !== sid || ac.state === 'closed') return false;
+      closeSession(1.1); openSession();
+      if (!cueParts(s, parts, offset || 0)) { s.cue = null; st.prod = { it: nextItem(s, null), a: 0 }; }
+      produce(); return true;
+    },
+    /** האם מתנגן עכשיו קטע של תוכנית (לא שיר ולא פרסומת) */
+    inShow() { const now = ac.currentTime; return st.chunks.some((c) => c.it.show && now < c.end) || !!(st.prod && st.prod.it.show); },
+    jingleLen: (sid) => (JINGLES[sid] || JINGLE).len,
+    nowPlaying() { const s = st.station && stations.get(st.station); const c = s && (s.cur || s.showCur); return c ? { station: s.id, title: c.title, kind: c.ad ? 'ad' : c.show ? 'show' : 'song' } : null; },
     stats: () => ({ ...st.stats, chunks: st.chunks.length, rendering: st.inflight, jingles: Object.keys(st.jingles).length }),
     dispose() { closeSession(0.05); },
   };
