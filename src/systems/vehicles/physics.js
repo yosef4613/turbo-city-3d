@@ -193,7 +193,9 @@ export function stepFull(v, dt, E) {
   }
   // ניטרו
   const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
-  if (nitroOn) { Fdrive += s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
+  // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
+  let Fnitro = 0;
+  if (nitroOn) { Fnitro = s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
   else v.nitro = Math.min(s.nitroCap, v.nitro + dt * (0.035 + (Math.abs(v.beta) > 0.2 && Math.abs(fwdV) > 10 ? 0.12 : 0)));
   if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
   v.load = clamp(ctl.thr, 0, 1);
@@ -314,6 +316,7 @@ export function stepFull(v, dt, E) {
     const sp = v.vel.length();
     _F.addScaledVector(v.vel, -0.5 * RHO * s.CdA * sp);
     _F.addScaledVector(up, -0.5 * RHO * s.ClA * sp * sp);
+    if (Fnitro && nC >= 2) _F.addScaledVector(fwd, Fnitro);
     // עזרי ארקייד
     const vf = v.vel.dot(fwd), vr = v.vel.dot(right);
     const beta = Math.abs(vf) > 2 ? Math.atan2(vr, Math.abs(vf)) : 0;

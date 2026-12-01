@@ -673,13 +673,13 @@ export default function create() {
       const w = v.wheels[i];
       const sk = v.sleep || v.tier !== 'full' ? 0 : w.skid;
       if (!w.skidLast) w.skidLast = null;
-      if (sk > 0.12 && w.contact) {
+      if (sk > 0.22 && w.contact) {
         const y = info.r + v.ph.susp - v.ph.comp0 - w.sLen;
         _p.set(w.lx, y - info.r + 0.03, w.lz + v.ph.comZ).applyMatrix4(M);
-        const rate = sk * 55;
+        const rate = (sk - 0.15) * 40;
         const n = poissonish(rate * dt, w);
         for (let k = 0; k < n; k++) {
-          fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.4, y: _p.y + 0.1, z: _p.z + (Math.random() - 0.5) * 0.4, vx: v.vel.x * 0.15 + (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.6, vz: v.vel.z * 0.15 + (Math.random() - 0.5) * 1.2, life: 0, max: 1.6 + Math.random() * 1.4, s0: 0.35, s1: 2.6 + sk * 1.8, a0: Math.min(0.55, 0.18 + sk * 0.35), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: 0.86, g: 0.86, b: 0.87, seed: Math.random(), drag: 1.1, lift: 0.25 });
+          fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.4, y: _p.y + 0.1, z: _p.z + (Math.random() - 0.5) * 0.4, vx: v.vel.x * 0.15 + (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.6, vz: v.vel.z * 0.15 + (Math.random() - 0.5) * 1.2, life: 0, max: 1.4 + Math.random() * 1.2, s0: 0.3, s1: 1.8 + sk * 1.4, a0: Math.min(0.42, 0.1 + sk * 0.3), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: 0.86, g: 0.86, b: 0.87, seed: Math.random(), drag: 1.1, lift: 0.25 });
         }
         if (sk > 0.3) {
           const last = w.skidLast;
@@ -724,7 +724,7 @@ export default function create() {
     if (info.kind === 'boat' && Math.abs(v.speed) > 2) {
       _p.set(0, 0.1, info.len / 2).applyMatrix4(M);
       const n = poissonish(Math.abs(v.speed) * 2.5 * dt, v);
-      for (let k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * info.w * 0.6, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 1.5, vy: 0.2, vz: (Math.random() - 0.5) * 1.5, life: 0, max: 1.6 + Math.random(), s0: 0.5, s1: 2.4, a0: 0.55, rot: Math.random() * 6, vr: 0.5, r: 0.96, g: 0.98, b: 0.98, seed: Math.random(), drag: 2, lift: -0.15 });
+      for (let k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * info.w * 0.6, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 1.5, vy: 0.2, vz: (Math.random() - 0.5) * 1.5, life: 0, max: 1.6 + Math.random(), s0: 0.5, s1: 2.4, a0: 0.55, rot: Math.random() * 6, vr: 0.5, r: 0.96, g: 0.98, b: 0.98, seed: Math.random(), drag: 2, lift: -0.15, flat: true });
     }
   }
   // מספר חלקיקים לפריים מתוך קצב (צבירה של השארית, כדי שקצב נמוך עדיין יפלוט)

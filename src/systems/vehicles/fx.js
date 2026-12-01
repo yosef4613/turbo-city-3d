@@ -68,8 +68,10 @@ function particles(max, additive) {
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         p.rot += p.vr * dt;
         const a = p.a0 * (t < 0.12 ? t / 0.12 : 1 - Math.pow((t - 0.12) / 0.88, 1.3));
-        pos.array[n * 3] = p.x; pos.array[n * 3 + 1] = p.y; pos.array[n * 3 + 2] = p.z;
-        dat.array[n * 4] = p.s0 + (p.s1 - p.s0) * Math.sqrt(t); dat.array[n * 4 + 1] = Math.max(0, a); dat.array[n * 4 + 2] = p.rot; dat.array[n * 4 + 3] = p.seed;
+        const sz = p.s0 + (p.s1 - p.s0) * Math.sqrt(t);
+        // המרכז עולה עם הגודל — פחות חיתוך חד בקרקע
+        pos.array[n * 3] = p.x; pos.array[n * 3 + 1] = p.y + (additive || p.flat ? 0 : sz * 0.55); pos.array[n * 3 + 2] = p.z;
+        dat.array[n * 4] = sz; dat.array[n * 4 + 1] = Math.max(0, a); dat.array[n * 4 + 2] = p.rot; dat.array[n * 4 + 3] = p.seed;
         col.array[n * 3] = p.r; col.array[n * 3 + 1] = p.g; col.array[n * 3 + 2] = p.b;
         n++;
       }
