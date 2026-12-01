@@ -1,0 +1,142 @@
+// בקרות משותפות (מחוון, מתג, בורר) ולוח ההגדרות — אותו לוח בתפריט ההפסקה ובאפליקציית ההגדרות בטלפון.
+// כל שינוי עובר דרך ctx.settings.set (→ settings:changed), כך ש-render ו-audio מגיבים בעצמם.
+import { h, clamp } from './dom.js';
+
+/** מחוון 0..1 (או min..max): גרירה בעכבר, חצים ימינה/שמאלה כשהוא בפוקוס */
+export function slider(value, { min = 0, max = 1, step = 0.05, fmt, onChange }) {
+  const fi = h('i', { class: 'fi' });
+  const th = h('i', { class: 'th' });
+  const el = h('div', { class: 'slider tc-interactive' }, h('i', { class: 'tr' }), fi, th);
+  const val = h('span', { class: 'val' });
+  let v = value;
+  const show = () => {
+    const f = (v - min) / (max - min);
+    fi.style.width = f * 100 + '%';
+    th.style.left = f * 100 + '%';
+    val.textContent = fmt ? fmt(v) : Math.round(f * 100) + '%';
+  };
+  const set = (nv, emit = true) => {
+    nv = clamp(Math.round(nv / step) * step, min, max);
+    nv = Math.round(nv * 1000) / 1000;
+    if (nv === v) return;
+    v = nv;
+    show();
+    if (emit && onChange) onChange(v);
+  };
+  const fromEvent = (e) => {
+    const r = el.getBoundingClientRect();
+    set(min + clamp((e.clientX - r.left) / r.width, 0, 1) * (max - min));
+  };
+  el.addEventListener('pointerdown', (e) => {
+    fromEvent(e);
+    el.setPointerCapture?.(e.pointerId);
+    const mv = (ev) => fromEvent(ev);
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', mv);
+    el.addEventListener('pointerup', up);
+  });
+  show();
+  return { el, val, set, get: () => v, nudge: (d) => set(v + d * step), step };
+}
+
+export function toggle(on, onChange) {
+  const el = h('button', { class: 'tog tc-interactive' + (on ? ' on' : '') });
+  let v = !!on;
+  el.addEventListener('click', () => { v = !v; el.classList.toggle('on', v); onChange && onChange(v); });
+  return { el, get: () => v, flip: () => el.click() };
+}
+
+export function seg(options, value, onChange) {
+  const el = h('div', { class: 'seg' });
+  let v = value;
+  const btns = options.map(([id, label]) => {
+    const b = h('button', { class: 'tc-interactive' + (id === v ? ' on' : ''), text: label });
+    b.addEventListener('click', () => { v = id; btns.forEach((x, i) => x.classList.toggle('on', options[i][0] === v)); onChange && onChange(v); });
+    el.append(b);
+    return b;
+  });
+  const idx = () => options.findIndex((o) => o[0] === v);
+  return { el, get: () => v, nudge: (d) => { const i = clamp(idx() + d, 0, options.length - 1); btns[i].click(); } };
+}
+
+/** שורת הגדרה עם בקרה; data-nav כדי שאפשר לנווט אליה במקלדת. nav.adj(d) — חצים ימינה/שמאלה */
+function row(label, sub, ctl, adj, act) {
+  const r = h('div', { class: 'row', data: { nav: '1' } }, h('div', { class: 'lab' }, label, sub ? h('small', { text: sub }) : null), ...ctl);
+  r._adj = adj;
+  r._act = act;
+  return r;
+}
+
+export const KEY_LIST = [
+  ['נסיעה קדימה / אחורה', ['W', 'S'], ['↑', '↓']],
+  ['היגוי', ['A', 'D'], ['←', '→']],
+  ['בלם יד · קפיצה ברגל', ['רווח']],
+  ['ניטרו · ריצה', ['Shift']],
+  ['כניסה ויציאה מרכב', ['F'], ['Enter']],
+  ['פעולה במשימה', ['E']],
+  ['צופר', ['H']],
+  ['מצלמה (3 מרחקים)', ['C']],
+  ['מבט לאחור', ['Q']],
+  ['החלפת תחנת רדיו', ['R']],
+  ['מפת העיר', ['M']],
+  ['הטלפון', ['P'], ['Tab']],
+  ['הפסקה', ['Esc']],
+  ['בחירה בתפריט', ['↑', '↓'], ['Enter']],
+];
+
+/** לוח ההגדרות: sections → [{id, name, icon, build()}] */
+export function settingsSections(U) {
+  const S = U.ctx.settings;
+  const set = (k, v) => S.set(k, v);
+  const vol = (k, label, sub) => {
+    const s = slider(S.get(k) ?? 0.8, { onChange: (v) => set(k, v) });
+    return row(label, sub, [s.el, s.val], (d) => s.nudge(d));
+  };
+  const sound = () => [
+    h('h3', { text: 'קול' }), h('p', { text: 'עוצמה לכל ערוץ. הרדיו נשמע בערוץ המוזיקה.' }),
+    vol('volumeMaster', 'עוצמה כללית'),
+    vol('volumeMusic', 'מוזיקה ורדיו', 'שלוש התחנות של טורבו סיטי'),
+    vol('volumeSfx', 'אפקטים', 'מנוע, צמיגים, התנגשויות, העיר'),
+    vol('volumeVoice', 'דיבור', 'הדמויות והשדרן'),
+    (() => {
+      const st = U.stations();
+      const opts = [...st.map((s) => [s.id, s.name]), ['off', 'כבוי']];
+      const sg = seg(opts, U.api('audio', 'station') || S.get('radioStation'), (v) => { if (!U.api('audio', 'setStation', v)) set('radioStation', v); });
+      return row('תחנת רדיו', null, [sg.el], (d) => sg.nudge(-d));
+    })(),
+  ];
+  const gfx = () => {
+    const q = seg([['high', 'גבוהה'], ['medium', 'בינונית'], ['low', 'נמוכה']], S.get('quality') || 'high', (v) => set('quality', v));
+    const fps = toggle(!!S.get('showFps'), (v) => set('showFps', v));
+    const mz = slider(S.get('minimapZoom') || 1, { min: 0.6, max: 1.6, step: 0.1, fmt: (v) => '×' + v.toFixed(1), onChange: (v) => set('minimapZoom', v) });
+    return [
+      h('h3', { text: 'גרפיקה' }), h('p', { text: 'איכות נמוכה — למחשבים חלשים: פחות צללים ואפקטים, אותו משחק.' }),
+      row('איכות', 'צללים, אפקטים, מרחק ציור', [q.el], (d) => q.nudge(-d)),
+      row('מונה פריימים', null, [fps.el], null, () => fps.flip()),
+      row('זום המיני־מפה', null, [mz.el, mz.val], (d) => mz.nudge(d)),
+    ];
+  };
+  const ctl = () => {
+    const ms = slider(S.get('mouseSensitivity') || 1, { min: 0.3, max: 2.5, step: 0.1, fmt: (v) => '×' + v.toFixed(1), onChange: (v) => set('mouseSensitivity', v) });
+    const inv = toggle(!!S.get('invertY'), (v) => set('invertY', v));
+    const un = seg([['kmh', 'קמ"ש'], ['mph', 'מייל לשעה']], S.get('speedUnit') || 'kmh', (v) => set('speedUnit', v));
+    return [
+      h('h3', { text: 'שליטה' }), h('p', { text: 'העכבר מסובב את המצלמה סביב הרכב.' }),
+      row('רגישות העכבר', null, [ms.el, ms.val], (d) => ms.nudge(d)),
+      row('היפוך ציר אנכי', null, [inv.el], null, () => inv.flip()),
+      row('יחידות מהירות', null, [un.el], (d) => un.nudge(-d)),
+    ];
+  };
+  const keys = () => [
+    h('h3', { text: 'מקשים' }), h('p', { text: 'המקשים לפי המיקום במקלדת — עובדים גם כשהמקלדת בעברית.' }),
+    h('div', { class: 'keys-grid' }, ...KEY_LIST.map(([label, a, b]) => h('div', { class: 'row' },
+      h('div', { class: 'lab', text: label }),
+      h('div', { class: 'kc' }, ...a.map((k) => h('span', { class: 'keycap', text: k })), b ? h('span', { class: 'or', text: ' / ' }) : null, ...(b || []).map((k) => h('span', { class: 'keycap', text: k })))))),
+  ];
+  return [
+    { id: 'sound', name: 'קול', icon: 'volume', build: sound },
+    { id: 'gfx', name: 'גרפיקה', icon: 'display', build: gfx },
+    { id: 'ctl', name: 'שליטה', icon: 'sliders', build: ctl },
+    { id: 'keys', name: 'מקשים', icon: 'keyboard', build: keys },
+  ];
+}
