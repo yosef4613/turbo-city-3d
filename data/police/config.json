@@ -30,6 +30,8 @@
   "heatDecay": 1.2,
   "dispatch": 10,
   "hideFactor": 0.35,
+  "checkRadius": 35,
+  "checkTime": 25,
   "patrol": { "count": 2, "delay": 20, "near": 260, "far": 480, "speed": 0.85 },
   "spawn": { "min": 190, "max": 380, "playerView": 260, "playerFov": 140, "gap": 40, "every": 1.2 },
   "despawn": { "far": 520, "leaveAfter": 4 },

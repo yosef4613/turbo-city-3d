@@ -953,7 +953,12 @@ export default function create() {
         } else if (search && !told) {
           if (wasSeen) emit('police:search', { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) });
           const out = Math.hypot(P.x - search.x, P.z - search.z) > search.r;
-          evade += dt * (out ? 1 : C.hideFactor);
+          // עומד כמעט במקום שבו ראו אותו לאחרונה, וניידת בדרך — הן באות לבדוק שם: אין "בריחה" בעמידה (עד checkTime שנ׳ — שלא ייתקע לנצח)
+          let checking = false;
+          if (lastSeen && t - lastSeen.t < (C.checkTime ?? 25) && Math.hypot(P.x - lastSeen.x, P.z - lastSeen.z) < (C.checkRadius ?? 35) && Math.abs(P.speed) < 3) {
+            for (const u of units.values()) if (u.role !== 'leave' && u.role !== 'block' && dist(u, P) < 450) { checking = true; break; }
+          }
+          if (!checking) evade += dt * (out ? 1 : C.hideFactor);
           if (evade >= lv('escape')) {
             const prev = level;
             evade = 0;
