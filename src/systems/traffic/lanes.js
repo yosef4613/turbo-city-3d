@@ -48,6 +48,12 @@ function mkLane(net, kind, xs, zs, extra) {
     vmax: 13, vcap: null, next: [], prev: [], edge: -1, dir: 0, li: 0, group: -1, node: -1, from: -1, to: -1,
     turn: '', conf: [], sig: null, stop: false, ring: -1, port: null, entryRing: -1, exitRing: -1, race: false,
     spawnable: false, district: null, main: true,
+    // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
+    // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
+    cls: undefined, off: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
+    portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
+    zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
+    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined,
   }, extra || {});
   net.lanes.push(lane);
   return lane;

@@ -10,6 +10,7 @@ import { createDriver, sigState, idm } from './drive.js';
 import { createTransit } from './transit.js';
 import { createHeads } from './heads.js';
 import { createFire } from './fire.js';
+import { createFarCars } from './farcars.js';
 
 const DEF_CFG = {
   count: { base: 44, max: 60, min: 6 },
@@ -30,6 +31,8 @@ const FALLBACK_DIMS = { len: 4.5, w: 1.85, h: 1.5, wb: 2.7, kind: 'car' };
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
 const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
+// דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3): עד near — כל צעד; עד mid — כל 2; מעבר — כל far (באיכות נמוכה farLow)
+const TIER = { near: 80, mid: 170, hyst: 10, far: 3, farLow: 4 };
 
 export default function create() {
   let ctx = null;
@@ -39,6 +42,7 @@ export default function create() {
   let transit = null;
   let heads = null;
   let fire = null;
+  let farCars = null;
   let simT = 0, stepNo = 0, density = 1;
   let testMode = false;
   const root = new THREE.Group();
@@ -57,7 +61,7 @@ export default function create() {
   const stats = { spawned: 0, despawned: 0, vanished: 0, breaks: 0, maxJam: 0, jams20: 0, jams30: 0, overlaps: 0, overlapNow: 0, hits: 0, upd: 0, updMax: 0, updN: 0, updSum: 0, maxStop: 0 };
   const overlapPairs = new Set();
   let wanted = 0;
-  let policeCars = [];
+  const policeCars = [];
   const pseudos = []; // מכשולים שאינם של התנועה (השחקן, רכבים חונים) — רשומות בתוך רשימות הנתיבים
   const pseudoPool = [];
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
@@ -144,7 +148,7 @@ export default function create() {
     const a = pool.pop() || { path: [], holds: [] };
     a.id = nextId++;
     a.vid = vid; a.type = type;
-    a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind;
+    a.len = sp.len; a.wid = sp.w; a.wb = sp.wb; a.kind = sp.kind; a.hgt = sp.h || 1.5; a.color = opts.color ?? null;
     a.p = paramsFor(sp.kind, opts.aggressive ?? rngDrv.chance(cfg.idm.aggressive));
     a.lane = lane; a.s = s; a.d = 0; a.laneDist = 0;
     a.path.length = 0; a.holds.length = 0;
@@ -159,6 +163,9 @@ export default function create() {
     a.ovWait = 0; a.ovCreep = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
     a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
+    a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
+    // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
+    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -217,11 +224,13 @@ export default function create() {
     const p = pointAt(lane, s, tmpP);
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
-    const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color: opts.color ?? pickColor() });
+    const color = opts.color ?? pickColor();
+    const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
     if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
     stats.spawned++;
     const a = newAgent(vid, type, sp, lane, s, opts);
+    a.color = color;
     a.x = p.x; a.z = p.z; a.h = heading;
     return a;
   }
@@ -288,8 +297,9 @@ export default function create() {
     pseudos.push(e);
   }
   function addObstacle(ref, x, z, h, v, len, w, cache) {
-    if (cache && cache.ents && Math.abs(cache.x - x) + Math.abs(cache.z - z) < 0.15 && Math.abs(v) < 0.2) {
-      for (const q of cache.ents) pushPseudo(ref, q[0], q[1], q[2], len, w, 0, 0);
+    if (cache && cache.n >= 0 && Math.abs(cache.x - x) + Math.abs(cache.z - z) < 0.15 && Math.abs(v) < 0.2) {
+      const E = cache.ents;
+      for (let k = 0; k < cache.n; k += 3) pushPseudo(ref, E[k], E[k + 1], E[k + 2], len, w, 0, 0);
       return;
     }
     const C = 40;
@@ -297,7 +307,9 @@ export default function create() {
     const seen = addObstacle.seen || (addObstacle.seen = new Set());
     seen.clear();
     const fx = Math.sin(h), fz = -Math.cos(h);
-    const ents = cache ? [] : null;
+    // המטמון (רכב חונה): רשימה שטוחה [נתיב, s, d, …] שנשמרת בין הצעדים — בלי מערכים חדשים
+    const ents = cache ? cache.ents : null;
+    let n = 0;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const arr = net.laneGrid.get((gx + i) * 1000 + gz + j);
       if (!arr) continue;
@@ -310,12 +322,61 @@ export default function create() {
         if (Math.abs(po.d) > 1.0 + w / 2 + 0.35) continue;
         const p = pointAt(ln, Math.max(0, Math.min(ln.L, po.s)), tmpP);
         pushPseudo(ref, ln, po.s, po.d, len, w, v, v * (p.tx * fx + p.tz * fz));
-        if (ents) ents.push([ln, po.s, po.d]);
+        if (ents) { ents[n] = ln; ents[n + 1] = po.s; ents[n + 2] = po.d; n += 3; }
       }
     }
-    if (cache) { cache.ents = ents; cache.x = x; cache.z = z; }
+    if (cache) { cache.n = n; ents.length = n; cache.x = x; cache.z = z; }
   }
-  let others = [];
+  // רכבים שאינם של התנועה (עד 28 הקרובים) ורכבי חירום — נבחרים כל 6 צעדים מאותה קריאה ל-vehicles.list;
+  // הרשומות, המערכים והאובייקטים נשמרים לשימוש חוזר (בלי הקצאות בצעד; list עצמה מקצה ב-vehicles)
+  const others = [];
+  const otherPool = [];
+  const otherOld = new Map();
+  const candG = [], candD = [], candS = [];
+  const policePool = [];
+  const OTHERS_MAX = 28;
+  function pickOthers(list) {
+    otherOld.clear();
+    for (const o of others) otherOld.set(o.id, o);
+    // הקרובים ביותר לפי d2 — הכנסה ממוינת (יציבה: שווים נשארים לפי סדר הרשימה, כמו sort + slice)
+    let n = 0;
+    for (const g of list) {
+      if (byVid.has(g.id) || g.id === focus.vid) continue;
+      const d2 = (g.x - focus.x) ** 2 + (g.z - focus.z) ** 2;
+      if (d2 > 220 * 220) continue;
+      const sp = specOf(g.type) || FALLBACK_DIMS;
+      if (sp.len > 30) continue;
+      if (n === OTHERS_MAX && d2 >= candD[n - 1]) continue;
+      let k = n < OTHERS_MAX ? n++ : n - 1;
+      while (k > 0 && candD[k - 1] > d2) { candD[k] = candD[k - 1]; candG[k] = candG[k - 1]; candS[k] = candS[k - 1]; k--; }
+      candD[k] = d2; candG[k] = g; candS[k] = sp;
+    }
+    others.length = 0;
+    for (let k = 0; k < n; k++) {
+      const g = candG[k], sp = candS[k];
+      let o = otherOld.get(g.id);
+      if (o) otherOld.delete(g.id);
+      else { o = otherPool.pop() || { id: 0, len: 0, w: 0, type: '', ents: [], n: -1, x: 0, z: 0 }; o.id = g.id; o.len = sp.len; o.w = sp.w; o.type = g.type; o.n = -1; o.ents.length = 0; o.x = 0; o.z = 0; }
+      others.push(o);
+      candG[k] = null;
+    }
+    for (const o of otherOld.values()) otherPool.push(o);
+    otherOld.clear();
+  }
+  function pickPolice(list) {
+    for (const pc of policeCars) policePool.push(pc);
+    policeCars.length = 0;
+    for (const g of list) {
+      if (!SIREN_TYPES.has(g.type) || Math.abs(g.speed) < 3) continue;
+      if ((g.x - focus.x) ** 2 + (g.z - focus.z) ** 2 > 330 * 330) continue;
+      const tl = V().telemetry ? V().telemetry(g.id) : null;
+      const on = tl && tl.siren != null ? !!tl.siren : g.type === 'police' && wanted > 0;
+      if (!on) continue;
+      const pc = policePool.pop() || { x: 0, z: 0, h: 0, v: 0, vid: null };
+      pc.x = g.x; pc.z = g.z; pc.h = g.heading; pc.v = Math.abs(g.speed); pc.vid = g.id;
+      policeCars.push(pc);
+    }
+  }
   function buildObstacles() {
     clearPseudos();
     if (!focus.ok) return;
@@ -323,32 +384,11 @@ export default function create() {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
     } else addObstacle('player', focus.x, focus.z, focus.h, focus.v, 0.8, 0.8, null);
-    if (stepNo % 6 === 1) {
-      const old = new Map(others.map((o) => [o.id, o]));
-      const cand = [];
-      const list = V().list() || [];
-      for (const g of list) {
-        if (byVid.has(g.id) || g.id === focus.vid) continue;
-        const d2 = (g.x - focus.x) ** 2 + (g.z - focus.z) ** 2;
-        if (d2 > 220 * 220) continue;
-        const sp = specOf(g.type) || FALLBACK_DIMS;
-        if (sp.len > 30) continue;
-        cand.push([d2, g, sp]);
-      }
-      cand.sort((p, q) => p[0] - q[0]);
-      others = cand.slice(0, 28).map(([, g, sp]) => old.get(g.id) || { id: g.id, len: sp.len, w: sp.w, type: g.type, ents: null, x: 0, z: 0 });
-    }
-    // רכבי חירום עם צפירה (vehicles.telemetry.siren): ניידות, אמבולנסים, כבאיות — גם של השחקן ושל התנועה עצמה
-    if (stepNo % 6 === 3) {
-      policeCars.length = 0;
-      const list = V().list() || [];
-      for (const g of list) {
-        if (!SIREN_TYPES.has(g.type) || Math.abs(g.speed) < 3) continue;
-        if ((g.x - focus.x) ** 2 + (g.z - focus.z) ** 2 > 330 * 330) continue;
-        const tl = V().telemetry ? V().telemetry(g.id) : null;
-        const on = tl && tl.siren != null ? !!tl.siren : g.type === 'police' && wanted > 0;
-        if (on) policeCars.push({ x: g.x, z: g.z, h: g.heading, v: Math.abs(g.speed), vid: g.id });
-      }
+    if (stepNo % 6 === 1 || stepNo % 6 === 3) {
+      const list = V().list() || EMPTY;
+      if (stepNo % 6 === 1) pickOthers(list);
+      // רכבי חירום עם צפירה (vehicles.telemetry.siren): ניידות, אמבולנסים, כבאיות — גם של השחקן ושל התנועה עצמה
+      else pickPolice(list);
     }
     // רכב שעוקף בנתיב הנגדי — מכשול לרכבים שמגיעים מולו
     for (const a of agents) {
@@ -356,7 +396,7 @@ export default function create() {
       if (!ov || a.lat > -0.8) continue;
       project(ov.opp, a.x, a.z, null, po);
       if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
-      pushPseudo('ov' + a.id, ov.opp, po.s, po.d, a.len, a.wid, a.v, -a.v);
+      pushPseudo(a.ovRef, ov.opp, po.s, po.d, a.len, a.wid, a.v, -a.v);
     }
     for (const o of others) {
       const g = V().get(o.id);
@@ -446,7 +486,7 @@ export default function create() {
   }
   function oppClear(opp, lo, hi, self) {
     if (opp.cars) for (const c of opp.cars) {
-      if (c === self || (c.pseudo && c.ref === 'ov' + self.id)) continue;
+      if (c === self || (c.pseudo && c.ref === self.ovRef)) continue;
       if (c.s + c.len / 2 > lo && c.s - c.len / 2 < hi) return false;
     }
     if (opp.ghosts && opp.ghosts.length) return false;
@@ -563,6 +603,12 @@ export default function create() {
   }
 
   // ---------- עדכון ----------
+  // בדיקה תקופתית "כל n צעדים" לרכב שמתעדכן כל tierK צעדים: נכונה בצעד העדכון שהמועד נפל בטווח שלו
+  const cadence = (a, n) => (stepNo + a.id) % n < a.tierK;
+  function lowQ() {
+    const R = ctx.api('render');
+    return !!(R && R.quality && R.quality() === 'low');
+  }
   function update(dt) {
     if (!net) return;
     const t0 = performance.now();
@@ -580,15 +626,39 @@ export default function create() {
       if (pv !== focus.vid) { focus.vid = pv; focus.spec = null; if (pv) { const g = Vv.get(pv); if (g) focus.spec = specOf(g.type); } }
     }
     if (stepNo % 60 === 1) { const d = ctx.api('world').district(focus.x, focus.z); focus.district = d ? d.id : null; }
-    // 1) קריאת המצב האמיתי
+    // 1) קריאת המצב האמיתי — לפי דרגת מרחק (מהירות שלב 3): קרובים בכל צעד, בינוניים כל 2, רחוקים כל FAR_K צעדים
+    //    (עם dt מצטבר). בצעד שבו רכב לא "מתקתק": אין קריאה ל-vehicles (get מקצה אובייקט), אין מיקום על הגרף ואין נהיגה —
+    //    הפקודות האחרונות (setControls) נשארות ב-vehicles, ו-s/x/z מתקדמים בקירוב לפי המהירות (לרכבים שמאחור).
+    //    דטרמיניסטי: לפי stepNo + id והמרחק מהשחקן.
+    const farK = lowQ() ? TIER.farLow : TIER.far;
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
+      a.udt += dt;
+      const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz;
+      // היסטרזיס: גבול הדרגה זז 10 מ' לכיוון הדרגה הנוכחית
+      let k = 1;
+      if (a.owner === 'traffic' && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
+        const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= 2 ? TIER.hyst : -TIER.hyst;
+        const n = TIER.near + hn, m = TIER.mid + hm;
+        k = d2 < n * n ? 1 : d2 < m * m ? 2 : farK;
+      }
+      a.tierK = k;
+      a.tick = k === 1 || (stepNo + a.id) % k === 0;
+      if (!a.tick) {
+        // קירוב בין עדכונים: ממשיכים קדימה במהירות האחרונה (בלי לעבור נתיב — זה ב-localize בעדכון הבא)
+        const ds = a.v * dt;
+        if (ds > 0 && a.s + ds < a.lane.L) { a.s += ds; a.x += Math.sin(a.h) * ds; a.z -= Math.cos(a.h) * ds; }
+        continue;
+      }
       const g = Vv.get(a.vid);
       if (!g || g.driver !== 'ai') { dropAgent(a, false); continue; }
       a.x = g.x; a.z = g.z; a.h = g.heading; a.v = g.speed;
     }
     // 2) מיקום על הגרף
-    for (const a of agents) {
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (!a.tick) continue;
+      const dt = a.udt;
       drv.localize(a, a.x, a.z);
       a.age += dt;
       if (a.lcCool > 0) a.lcCool -= dt;
@@ -614,7 +684,9 @@ export default function create() {
     const pv = policeCars.length;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
-      if (pv && (stepNo + a.id) % 15 === 0 && !SIREN_TYPES.has(a.type)) {
+      if (!a.tick) continue;
+      const dt = a.udt;
+      if (pv && cadence(a, 15) && !SIREN_TYPES.has(a.type)) {
         for (const pc of policeCars) {
           if (pc.vid === a.vid) continue;
           const dx = a.x - pc.x, dz = a.z - pc.z;
@@ -639,8 +711,9 @@ export default function create() {
       }
       drv.control(a, dt, Vv);
       if (a.yieldT > 0 && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
-      if ((stepNo + a.id) % 10 === 0) tryOvertake(a);
-      if ((stepNo + a.id) % (a.yieldT > 0 ? 5 : 20) === 0) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
+      // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
+      if (cadence(a, 10)) tryOvertake(a);
+      if (cadence(a, a.yieldT > 0 ? 5 : 20)) { if (a.yieldT > 0 && a.lcCool > 1) a.lcCool = 0; drv.tryLaneChange(a); }
       // צופר: חסום ע"י השחקן
       if (a.reason === 'player' && a.v < 1) {
         a.hornT -= dt;
@@ -655,6 +728,9 @@ export default function create() {
     const jb = cfg.jam.breakAfter, jf = cfg.jam.forceAfter;
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
+      if (!a.tick) continue;
+      const dt = a.udt;
+      a.udt = 0;
       a.stopT = a.v < 0.5 ? a.stopT + dt : 0;
       if (a.stopT > stats.maxStop) stats.maxStop = a.stopT;
       let jam = false;
@@ -665,7 +741,7 @@ export default function create() {
       if (a.jamT > 20 && !a.counted20) { a.counted20 = true; stats.jams20++; }
       if (a.jamT > 30 && !a.counted30) { a.counted30 = true; stats.jams30++; }
       if (a.jamT > jb) {
-        if ((stepNo + a.id) % 30 === 0 && breakJam(a)) continue;
+        if (cadence(a, 30) && breakJam(a)) continue;
         const mine = a.owner === 'traffic' || a.owner === 'bus';
         if (mine && (!visible(a.x, a.z) || a.jamT > jf)) {
           stats.vanished++;
@@ -687,7 +763,7 @@ export default function create() {
         }
       }
       // מתחת לסיפון (נפל מהגשר / הופיע מתחתיו) — הרכב לא יעלה בחזרה לבד: מעלימים (B07)
-      if ((stepNo + a.id) % 30 === 0 && (a.owner === 'traffic' || a.owner === 'bus')) {
+      if (cadence(a, 30) && (a.owner === 'traffic' || a.owner === 'bus')) {
         // (רק בנתיב גשר או מעל מים — לא רכב בכביש שעובר מתחת למחלף)
         if ((a.lane.bridge || ctx.api('world').isWater(a.x, a.z)) && deckLift(a.x, a.z) > 1.5) {
           const g = V().get(a.vid);
@@ -752,11 +828,18 @@ export default function create() {
     const n = agents.length;
     const seen = measureOverlaps.cur || (measureOverlaps.cur = new Set());
     seen.clear();
+    // המיקום האמיתי מ-vehicles (רכב רחוק לא נקרא בכל צעד — a.x שלו בקירוב); שדות נפרדים, לא משפיעים על הנהיגה
+    const Vv = V();
+    for (let i = 0; i < n; i++) {
+      const A = agents[i];
+      const g = A.tick ? null : Vv.get(A.vid);
+      if (g) { A.mx = g.x; A.mz = g.z; A.mh = g.heading; } else { A.mx = A.x; A.mz = A.z; A.mh = A.h; }
+    }
     for (let i = 0; i < n; i++) {
       const A = agents[i];
       for (let j = i + 1; j < n; j++) {
         const B = agents[j];
-        const dx = B.x - A.x, dz = B.z - A.z;
+        const dx = B.mx - A.mx, dz = B.mz - A.mz;
         const rr = (A.len + B.len) / 2;
         if (dx * dx + dz * dz > rr * rr) continue;
         if (obbOverlap(A, B)) {
@@ -771,11 +854,11 @@ export default function create() {
     stats.overlapNow = now;
   }
   function obbOverlap(A, B) {
-    const ax = [Math.sin(A.h), -Math.cos(A.h)], ay = [Math.cos(A.h), Math.sin(A.h)];
-    const bx = [Math.sin(B.h), -Math.cos(B.h)], by = [Math.cos(B.h), Math.sin(B.h)];
+    const ax = [Math.sin(A.mh), -Math.cos(A.mh)], ay = [Math.cos(A.mh), Math.sin(A.mh)];
+    const bx = [Math.sin(B.mh), -Math.cos(B.mh)], by = [Math.cos(B.mh), Math.sin(B.mh)];
     // מלבן מוקטן מעט (פינות מעוגלות של הגוף, מראות): 35 ס"מ באורך, 18 ס"מ ברוחב
     const ha = [A.len / 2 - 0.35, A.wid / 2 - 0.18], hb = [B.len / 2 - 0.35, B.wid / 2 - 0.18];
-    const d = [B.x - A.x, B.z - A.z];
+    const d = [B.mx - A.mx, B.mz - A.mz];
     for (const ax0 of [ax, ay, bx, by]) {
       const pa = ha[0] * Math.abs(ax[0] * ax0[0] + ax[1] * ax0[1]) + ha[1] * Math.abs(ay[0] * ax0[0] + ay[1] * ax0[1]);
       const pb = hb[0] * Math.abs(bx[0] * ax0[0] + bx[1] * ax0[1]) + hb[1] * Math.abs(by[0] * ax0[0] + by[1] * ax0[1]);
@@ -826,7 +909,7 @@ export default function create() {
       if (!vid) return null;
       if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
       const lane = hit ? hit.lane : net.lanes[net.slots[0].lane];
-      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: 'mission', behavior, aggressive: behavior !== 'cruise' });
+      const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: 'mission', behavior, aggressive: behavior !== 'cruise', color: opts.color });
       a.x = pose.x; a.z = pose.z; a.h = h;
       // מסלול: עוברים דרך כל הנקודות לפי הסדר (משימות מעקב / מירוץ) — היעד הנוכחי מכוון את הבחירה בכל צומת
       if (Array.isArray(opts.route) && opts.route.length) {
@@ -943,6 +1026,7 @@ export default function create() {
           },
         };
       }
+      farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
       heads = createHeads({ ctx, net, root, signalOf: (i, phase) => sigState(net.signals[i], phase, simT) });
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
@@ -952,6 +1036,8 @@ export default function create() {
     },
     update,
     frame(alpha, real) {
+      // רכבים רחוקים: InstancedMesh אחד במקום הרכב המלא (אחרי frame של vehicles — היא קודמת לנו בסדר המערכות)
+      if (farCars) farCars.frame(agents);
       if (heads) heads.frame(focus, real);
       if (fire) fire.frame();
       if (transit) transit.frame(alpha, real, focus);
@@ -999,6 +1085,7 @@ export default function create() {
       if (transit) transit.dispose();
       if (heads) heads.dispose();
       if (fire) fire.dispose();
+      if (farCars) farCars.dispose();
       ctx && ctx.api('render').remove(root);
       root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     },

@@ -565,6 +565,15 @@ export function createDriver(env) {
     return cd - (a.d || 0) >= (a.wid + (c.wid || 1.9)) / 2 + 0.3;
   }
 
+  // המינימום של מגבלת העקומה מכל נקודה ועד סוף הנתיב (מחושב פעם אחת לנתיב)
+  function capMinOf(ln) {
+    const cap = ln.vcap, n = cap.length, cm = new Float64Array(n);
+    let m = Infinity;
+    for (let i = n - 1; i >= 0; i--) { if (cap[i] < m) m = cap[i]; cm[i] = m; }
+    ln.capMin = cm;
+    return cm;
+  }
+
   // ---------- צעד לסוכן ----------
   const out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
   function control(a, dt, V) {
@@ -583,19 +592,32 @@ export function createDriver(env) {
     if (a.shakenT > 0) v0 = 0;
     const horizon = Math.max(45, (v * v) / 2.4 + 22);
     // עקומות: v_allow = √(cap² + 2·b·d)
-    let vcap = 1e9;
+    // (מהירות שלב 3: התוצאה משמשת רק דרך min(v0, vcap) — אז מתחילים מ-v0 ועוצרים מוקדם: נקודה רחוקה מ-vcap²/3.2+1
+    //  לא יכולה להוריד, וגם לא נקודות שהמינימום של cap מהן והלאה (capMin) כבר מעל vcap. אותה תוצאה בדיוק, פחות לולאה)
+    let vcap = v0;
     {
+      const fk = a.kind === 'car' ? (a.wb > 3.3 ? 0.85 : 1) : 0.72;
+      const vm0 = p.vf * (a.behavior === 'flee' || a.behavior === 'race' ? 1.35 : 1);
       let lnn = ln, base = -a.s;
       for (let depth = 0; depth <= a.path.length && base < horizon; depth++) {
         if (depth > 0) lnn = a.path[depth - 1];
         const cap = lnn.vcap;
-        const vm = lnn.vmax * p.vf * (a.behavior === 'flee' || a.behavior === 'race' ? 1.35 : 1);
+        const vm = lnn.vmax * vm0;
         if (depth > 0) { const dd = Math.max(0, base - front); vcap = Math.min(vcap, Math.sqrt(vm * vm + 2 * 1.6 * dd)); }
-        for (let i = 0; i < lnn.xs.length; i++) {
-          const d = base + lnn.cs[i];
-          if (d < -2) continue;
-          if (d > horizon) break;
-          const c = cap[i] * (a.kind === 'car' ? (a.wb > 3.3 ? 0.85 : 1) : 0.72);
+        const vv = (vcap * vcap) / 3.2;
+        // מכאן והלאה גם √(vm²+3.2·(base−front)) וגם כל נקודה (d−1 ≥ base−1) לא יורדים מתחת ל-vcap
+        if (base - Math.max(1, front) > vv) break;
+        const dLim = Math.min(horizon, vv + 1);
+        const cm = lnn.capMin || capMinOf(lnn);
+        const cs = lnn.cs, n = cs.length;
+        // הנקודה הראשונה עם d ≥ ‎-2 (חיפוש בינארי במקום מעבר מתחילת הנתיב)
+        let i = 0;
+        if (base + cs[0] < -2) { let lo = 0, hi = n - 1; if (base + cs[hi] < -2) i = n; else { while (hi - lo > 1) { const m = (lo + hi) >> 1; if (base + cs[m] < -2) lo = m; else hi = m; } i = hi; } }
+        for (; i < n; i++) {
+          if (cm[i] * fk >= vcap) break;
+          const d = base + cs[i];
+          if (d > dLim) break;
+          const c = cap[i] * fk;
           const va = Math.sqrt(c * c + 2 * 1.6 * Math.max(0, d - 1));
           if (va < vcap) vcap = va;
         }
