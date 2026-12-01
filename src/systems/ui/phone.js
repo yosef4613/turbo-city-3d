@@ -6,6 +6,7 @@ import { iconEl, tileEl, avatarEl, weatherEl, WEATHER_NAME } from './icons.js';
 import { drawBase, drawRoute, toScreen } from './mapdata.js';
 import { settingsSections } from './controls.js';
 import { createNav } from './nav.js';
+import { APP_MODULES } from './apps/index.js';
 
 // האפליקציות (הצבעים — כמו PHONE_APPS במחצבה; "צוות טורבו" — בצבע של ריבי)
 export const APPS = [
@@ -374,6 +375,21 @@ export function createPhone(U) {
     },
   };
 
+  // ===== אפליקציות מקבצים נפרדים (apps/*.js) — כל מודול מקבל ערכת כלים ומחזיר {שם: view}. דורסות את המובנות =====
+  const K = {
+    U, tok, h, num, nf, nf1, fmtMoney, hiCanvas, clamp, iconEl, tileEl, avatarEl, sec, empty, item, btn,
+    refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
+    back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open,
+    setMode: (m) => { root.dataset.mode = m || ''; },
+  };
+  const appApis = {};
+  for (const [id, make] of Object.entries(APP_MODULES)) {
+    const mod = make(K) || {};
+    for (const [name, fn] of Object.entries(mod.views || {})) VIEWS[name] = fn;
+    appApis[id] = mod;
+  }
+  const hookAll = (name, ...a) => { for (const m of Object.values(appApis)) if (typeof m[name] === 'function') m[name](...a); };
+
   function bubble(m) { return h('div', { class: 'bubble' + (m.me ? ' me' : '') }, m.text, h('small', { dir: 'ltr', text: m.t || '' })); }
   function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
   function fmtTime(s) { const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
@@ -435,6 +451,7 @@ export function createPhone(U) {
     if (P.call && P.call.live) { P.closeAfterCall = true; }
     P.open = false;
     root.classList.remove('on');
+    hookAll('onClose');
     nav.setScope(null);
     if (U.rootEl) U.rootEl.dataset.phone = '';
     U.emit('ui:phone', { open: false });
@@ -453,6 +470,7 @@ export function createPhone(U) {
   }
 
   function tick() {
+    hookAll('onTick', P.open);
     if (!P.open) return;
     timeEl.textContent = U.time().label;
     if (P.call && P.call.live) {
@@ -467,6 +485,7 @@ export function createPhone(U) {
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },
     openApp: (id, args) => { open(); openApp(id, args); },
+    apps: appApis, hook: hookAll,
     back, home,
   };
 }

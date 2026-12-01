@@ -362,6 +362,11 @@ export default function create() {
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
+    // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      on(t, (e) => phone.hook('onEvent', t, e || {}));
+    }
   }
 
   // ===== שמירות (תיאור קצר לכל משבצת — בהעדפות של המערכת) =====
