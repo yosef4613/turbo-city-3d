@@ -8,7 +8,7 @@
 // כשהמצלמה מתקרבת לשדה; הלוגו של השדה (tcb, ‏city_1) — דרך brands.js של city. עד הטעינה — שם החברה בטקסט; אחר כך — ציור מחדש.
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
-import { texture as rectTexture } from '../../../../quarry/brands/rects.js';
+import { decodeLogo, queue } from './logo_decode.js';
 import { drawBrand, FONT } from '../brands.js';
 import { CARGO_AIRLINES } from './layout.js';
 
@@ -53,21 +53,6 @@ const CELL = {
   metal: [2000, 2032, 16, 16],
 };
 
-// חיתוך השוליים הלבנים של הלוגו (המקור — עם רקע לבן רחב), עם מרווח קטן
-function trim(c) {
-  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
-  let x0 = w, x1 = -1, y0 = h, y1 = -1;
-  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
-    const i = (y * w + x) * 4;
-    if (d[i + 3] > 20 && (d[i] < 232 || d[i + 1] < 232 || d[i + 2] < 232)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  }
-  if (x1 < x0) return c;
-  const m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04);
-  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
-  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
-  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
-  return o;
-}
 function name(id) { const b = BRANDS[id]; return (b && b.name) || id; }
 function colors(id) { const b = BRANDS[id]; return (b && b.colors) || {}; }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -268,23 +253,19 @@ export function buildSigns(L, env, ctx, world) {
   mesh.receiveShadow = true;
 
   // ---------- טעינת הלוגואים ----------
+  const born = performance.now();
   let loading = false, pending = false, lastTod = tod, airportLogo = false, fn = 0;
   function load() {
     if (loading) return; loading = true;
-    const ids = Object.keys(HQ);
-    let k = 0;
-    const next = () => {
-      // אחד אחרי השני (לא לחנוק את הטעינה), ציור מחדש כל 4 לוגואים ובסוף
-      if (k >= ids.length) { pending = true; return; }
-      const id = ids[k++];
-      HQ[id]().then((m) => {
+    // אחד בכל פעם (תור), הפענוח ב-Worker — החוט הראשי לא נתקע; ציור מחדש של האטלס כל 4 לוגואים ובסוף
+    let n = 0;
+    for (const id of Object.keys(HQ)) {
+      queue(() => HQ[id]().then((m) => {
         const d = m.default || {};
-        if (d.logo) { try { LOGO.set(id, trim(rectTexture(d.logo))); } catch (e) { /* לוגו פגום — נשאר טקסט */ } }
-        if (k % 4 === 0) pending = true;
-        next();
-      }).catch(() => next());
-    };
-    next();
+        if (!d.logo) return;
+        return decodeLogo(d.logo, 'trim', 640).then((r) => { LOGO.set(id, r.bmp); });
+      })).then(() => { n++; if (n % 4 === 0 || n === Object.keys(HQ).length) pending = true; });
+    }
   }
   return {
     object: mesh,
@@ -293,7 +274,7 @@ export function buildSigns(L, env, ctx, world) {
     onBrands() { pending = true; },
     frame(night, camD) {
       mat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
-      if (camD < 2500 && !loading) load();
+      if (camD < 2500 && !loading && (ctx.test || performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; pending = true; }
       if (!airportLogo && (fn++ % 60) === 0) { const t0 = document.createElement('canvas').getContext('2d'); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; pending = true; } }
       if (pending) { pending = false; paint(); }

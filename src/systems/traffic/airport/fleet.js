@@ -37,6 +37,8 @@ export function createFleet({ ctx, root, layout }) {
   group.name = 'airport-fleet';
   root.add(group);
   const test = !!(ctx && ctx.test);
+  const born = performance.now();
+  let frameNo = 0;
 
   // ---------- האטלס ----------
   const atlas = makeCanvas(ROW.W, ATLAS_H);
@@ -239,9 +241,11 @@ void main() {
     // הלוגואים: רק כשהמצלמה קרובה לשדה (בבדיקות — מיד)
     if (!loadStarted) {
       const ax0 = layout ? (layout.apron.x0 + layout.apron.x1) / 2 : cx, az0 = layout ? (layout.apron.z0 + layout.apron.z1) / 2 : cz;
-      if (test || Math.hypot(cx - ax0, cz - az0) < D_LOAD) startLoad();
+      // הלוגואים: רק 5 שנ׳ אחרי העלייה (לא להעמיס על הדקות הראשונות של המשחק), וכשהמצלמה בטווח
+      if (test || (performance.now() - born > 5000 && Math.hypot(cx - ax0, cz - az0) < D_LOAD)) startLoad();
     }
-    if (items.size) paintDirty(test ? ROWS : 1);
+    // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים
+    if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
     try { const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2; } catch { /* מתעלמים */ }
     for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
     tyres.n = 0; struts.n = 0; propsI.n = 0;

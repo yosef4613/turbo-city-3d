@@ -21,7 +21,8 @@
      liveries.draw(ctx, id, 'atlas', x, y, w, h);  liveries.draw(ctx, id, 'wrap', x, y, w, h)  // העטיפה של כל הפיוזלאז׳ (גליל)
    מפת ה-UV היא מפת הייחוס של המעצב (לא של מודל במשחק) — מי שבונה את המטוס בתלת־ממד מתאים אליה את ה-UV, או מצייר משטח-משטח. */
 import { AIRLINES, PRIVATE, FRAMES } from '../../../../quarry/liveries/catalog.js';
-import { canvas as create, texture as rectTexture } from '../../../../quarry/brands/rects.js';
+import { canvas as create } from '../../../../quarry/brands/rects.js';
+import { decodeLogo, queue } from './logo_decode.js';
 
 /* ---- shim למותגים: רק החברות שבשימוש, בייבוא מפורש ---- */
 const LOADERS = {
@@ -44,7 +45,15 @@ const brands = {
   load(ids) {
     return Promise.all([].concat(ids).filter((id) => LOADERS[id]).map((id) => {
       let p = BLOAD.get(id);
-      if (!p) { p = LOADERS[id]().then((m) => { BDATA.set(id, m.default); }); BLOAD.set(id, p); }
+      // הייבוא והפענוח — בתור (אחד בכל פעם), הפענוח עצמו ב-Worker: החוט הראשי לא נתקע (המשחק ממשיך לרוץ בזמן הטעינה)
+      if (!p) {
+        p = queue(() => LOADERS[id]().then((m) => {
+          const d = m.default || {};
+          if (!d.logo || !d.sign) return;
+          return decodeLogo(d.logo, 'ink').then((r) => { BDATA.set(id, { logo: { w: d.logo.w, h: d.logo.h }, sign: d.sign, bmp: r.bmp }); });
+        }));
+        BLOAD.set(id, p);
+      }
       return p;
     }));
   },
@@ -219,11 +228,9 @@ function master(id) {
   if (MASTER.has(id)) return MASTER.get(id);
   const logo = brands.raw(id, 'logo'), sign = brands.raw(id, 'sign');
   if (!logo || !sign) throw new Error('liveries: הלוגו של ' + id + ' לא נטען (await load)');
-  const c = create(logo.w, logo.h), g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(rectTexture(logo), 0, 0);
-  const img = g.getImageData(0, 0, logo.w, logo.h), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const dist = 255 - Math.min(d[i], d[i + 1], d[i + 2]); d[i + 3] = Math.round(d[i + 3] * clamp((dist - 7) / 48, 0, 1)); }
-  g.putImageData(img, 0, 0);
+  // הלוגו כבר מפוענח והלבן כבר נמחק (logo_decode / Worker) — רק ציור לקנבס
+  const c = create(logo.w, logo.h), g = c.getContext('2d');
+  g.drawImage(BDATA.get(id).bmp, 0, 0);
   const out = { canvas: c, crops: { emblem: sign.pieces[0].crop.slice(), wordmark: sign.pieces[1].crop.slice() } };
   MASTER.set(id, out); return out;
 }
