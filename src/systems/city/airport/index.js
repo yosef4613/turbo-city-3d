@@ -14,6 +14,8 @@ import { buildEquipment } from './equipment.js';
 import { buildSigns } from './signs.js';
 
 const FAR = 3000;
+// הלוגואים של השלטים נטענים רק כשמתקרבים לטרמינל (מ' ממרכז החזית); בעלייה ליד השדה — כבר בזמן מסך הטעינה
+const D_LOAD = 900;
 
 export function withAirport(lm, { world, env, ctx }) {
   if (!lm) return lm;
@@ -64,6 +66,7 @@ export function withAirport(lm, { world, env, ctx }) {
     const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
     const _box = new THREE.Box3(new THREE.Vector3(L.field.x0 - 320, L.ground - 5, L.field.z0 - 60), new THREE.Vector3(L.field.x1 + 60, L.ground + 70, L.field.z1 + 40));
     let render = null;
+    const nearTerminal = (x, z) => Math.hypot(x - ax, z - az) < D_LOAD;
     lm.step = function (dt) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
@@ -93,7 +96,7 @@ export function withAirport(lm, { world, env, ctx }) {
       if (parts.tower) parts.tower.frame(night);
       if (parts.windsock) parts.windsock.frame(night, t, d < 900);
       if (parts.view) parts.view.frame(night);
-      if (parts.signs) parts.signs.frame(night, d);
+      if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d);
     };
     lm.airport = {
       layout: L,
@@ -103,6 +106,24 @@ export function withAirport(lm, { world, env, ctx }) {
       signs: () => (parts.signs ? parts.signs.count() : null),
       stats: () => ({ tileTris: Math.round(tileTris), ownTris: Math.round(ownTris), lights: parts.lights ? parts.lights.count : 0, fresh }),
     };
+    // השחקן מתחיל ליד הטרמינל: לוגואי השלטים נטענים כבר בזמן מסך הטעינה. city עולה לפני player — לכן בודקים כשהשחקן מוכן
+    // (המיקום ההתחלתי), ושוב אחרי טעינת משחק שמור (core:loaded); אחרי הפריים הראשון — signs.frame מחליט לבד
+    const nearPlayer = () => {
+      try {
+        if (ctx.status && ctx.status('player') !== 'ok') return null;
+        const p = ctx.api('player').position();
+        return p && Number.isFinite(p.x) ? nearTerminal(p.x, p.z) : null;
+      } catch { return null; }
+    };
+    if (parts.signs) {
+      let tries = 0;
+      const iv = setInterval(() => {
+        const n = nearPlayer();
+        if (n === true) parts.signs.preload();
+        if (n !== null || ++tries > 600) clearInterval(iv);
+      }, 50);
+      try { ctx.on('core:loaded', () => { if (nearPlayer() === true) parts.signs.preload(); }); } catch { /* מתעלמים */ }
+    }
     group.userData.airport = lm.airport; // לבדיקות (מוצאים בסצנה לפי השם)
     if (lm.done) lm.done.add('airport');
   } catch (e) { ctx.warn('שדה התעופה (מבנים) לא נבנה: ' + (e && e.message)); }
