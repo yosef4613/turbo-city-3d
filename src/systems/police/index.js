@@ -1,10 +1,983 @@
-// המערכת המלאה (police) — תיבנה בסבבים הבאים לפי החוזה ב-PLAN.md.
-// עד אז: גרסת הגיבוי, מסומנת stub (הליבה מדווחת עליה במצב 'stub').
-// הבונה של המערכת מחליף את הקובץ הזה במימוש מלא עם אותו api בדיוק.
-import createFallback from './fallback.js';
+// משטרה — המערכת המלאה: רמת חיפוש 0–5, עבירות → חום → כוכבים, ניידות שנוהגות דרך vehicles (אותה פיזיקה)
+// עם בקר מרדף משלנו (ניווט על גרף הכבישים, יירוט, חסימה, PIT), מחסומים ב-4+, מסוק עם זרקור ב-3+,
+// עיגול חיפוש כשלא רואים את השחקן, בריחה (מחוץ לעיגול + זמן — כוכב אחרי כוכב) ו"נתפסת" (קנס, בלי עונש מתסכל).
+// הוגנות: ניידת לא נוצרת במקום שהשחקן רואה, לא מועברת כשהוא רואה, ובכל רמה אפשר לברוח.
+// החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
+import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
+import { createRoadNet } from './graph.js';
+import { lineClear } from './sight.js';
+import { planRoute, newPilot, followPath, steerTo } from './driver.js';
+import { createPoliceFx } from './fx.js';
+import { createScenario } from './scenario.js';
+
+const CHECK = 6; // בדיקת ראייה ועבירות — כל 6 צעדים (10 פעמים בשנייה)
+const fmt = (n) => new Intl.NumberFormat('he-IL').format(n);
+const r1 = (v) => Math.round(v * 10) / 10;
+
+// מדדי זמן (רק לבדיקה): חציון, 95% ו-99% של הצעדים
+function pct(a) {
+  if (!a.length) return {};
+  const s = [...a].sort((x, y) => x - y);
+  const q = (p) => +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(4);
+  return { p50: q(0.5), p95: q(0.95), p99: q(0.99) };
+}
 
 export default function create() {
-  const sys = createFallback();
-  sys.stub = true;
-  return sys;
+  let ctx = null;
+  let C = null; // config
+  let net = null;
+  let fx = null;
+  let scenario = null;
+  let rngSpawn = null, rngSearch = null;
+
+  // ---- מצב
+  let enabled = true;
+  let level = 0, heat = 0, peak = 0;
+  let t = 0, tick = 0;
+  let seen = false, wasSeen = false, wasSpotted = false; // מישהו מהמשטרה רואה את השחקן (בבדיקה האחרונה)
+  let lastSeen = null; // {x,z,t,heading,speed}
+  let search = null; // {x,z,r}
+  let evade = 0, bust = 0;
+  let release = null; // אחרי מעצר: {t, x, z, heading}
+  let disabledControl = false;
+  let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
+  let informedUntil = -99; // עד מתי המשטרה יודעת איפה השחקן גם בלי לראות (דיווחים של אזרחים / משימה)
+  let spawnSeq = 0;
+  const units = new Map(); // vid → unit
+  let heli = null;
+  const cool = new Map(); // מפתח → זמן אחרון (מניעת ספירה כפולה של אותה עבירה)
+  const spawnLog = [];
+  const perf = { n: 0, sum: 0, max: 0, n8: 0, sum8: 0, max8: 0, over1: 0, over06: 0, samples: [] };
+  let vtype = 'police';
+  let lightsOn = false;
+  let pathBudget = 0;
+  let signalNodes = [];
+  const counts = { spawned: 0, despawned: 0, relocated: 0, busted: 0, escaped: 0, offenses: 0, pathFails: 0 };
+
+  let emitMs = 0; // זמן שבילו מאזינים של מערכות אחרות בתוך האירועים שלנו (לא נספר בעלות שלנו)
+  const emit = (type, payload) => {
+    if (!scenario) return ctx.emit(type, payload);
+    const a = performance.now();
+    ctx.emit(type, payload);
+    emitMs += performance.now() - a;
+  };
+  const A = (id) => ctx.api(id);
+  const V = () => A('vehicles');
+  const lv = (key, l = level) => { const a = C.levels[key]; return a[clamp(l, 0, a.length - 1)]; };
+
+  // ---- השחקן
+  function player() {
+    const p = A('player').position();
+    if (!p || !Number.isFinite(p.x)) return null;
+    const vid = A('player').vehicle() || null;
+    const mode = A('player').mode() || 'drive';
+    return { x: p.x, y: p.y || 0, z: p.z, heading: p.heading || 0, speed: p.speed || 0, kmh: p.kmh || 0, vid, mode };
+  }
+
+  // השחקן רואה את הנקודה? (לפני יצירת ניידת / העברה — הוגנות)
+  function playerSees(P, x, z) {
+    const dx = x - P.x, dz = z - P.z;
+    const d = Math.hypot(dx, dz);
+    if (d > C.spawn.playerView) return false;
+    if (d > 45) {
+      const ang = Math.abs(wrapAngle(headingOf(dx, dz) - P.heading));
+      // המצלמה מאחורי הרכב רואה גם קצת לצדדים; ברגל המצלמה מסתובבת — כל הכיוונים
+      if (P.mode === 'drive' && ang > (C.spawn.playerFov * Math.PI) / 360) return false;
+    }
+    return lineClear(A('city'), P.x, P.z, x, z, 4);
+  }
+
+  const nightK = () => {
+    const h = ctx.clock.tod;
+    if (h >= 20 || h < 5.5) return 1;
+    if (h >= 18.6) return (h - 18.6) / 1.4;
+    if (h < 6.6) return 1 - (h - 5.5) / 1.1;
+    return 0;
+  };
+
+  // ---- רמה וחום
+  function emitWanted(prev, reason) {
+    emit('police:wanted', { level, prev, reason: reason || '' });
+  }
+
+  function setLevel(n, reason, P) {
+    n = clamp(Math.round(n), 0, 5);
+    if (n === level) return;
+    const prev = level;
+    level = n;
+    if (level > prev) {
+      heat = Math.max(heat, C.levels.heat[level]);
+      peak = Math.max(peak, level);
+      if (prev === 0) {
+        // הוזעקו: יודעים איפה זה קרה
+        const p = P || player();
+        if (p) { lastSeen = { x: p.x, z: p.z, t, heading: p.heading, speed: p.speed }; search = { x: p.x, z: p.z, r: lv('search') }; }
+        evade = 0;
+        bust = 0;
+      }
+    } else {
+      heat = Math.min(heat, C.levels.heat[level] + (level ? 4 : 0));
+    }
+    if (search) search.r = lv('search');
+    sirens(level > 0);
+    emitWanted(prev, reason);
+    if (level === 0) {
+      search = null;
+      evade = 0;
+      bust = 0;
+      if (heli) heli.leaving = true;
+      for (const u of units.values()) if (u.role !== 'patrol') leave(u);
+    } else {
+      // תפקידים לפי הרמה החדשה (מיירטים / PIT)
+      assignRoles();
+    }
+  }
+
+  function addHeatRaw(amount, reason, P) {
+    if (!enabled || release) return;
+    heat = clamp(heat + amount, 0, C.levels.heat[5] + 60);
+    let n = 0;
+    for (let i = 5; i >= 0; i--) if (heat >= C.levels.heat[i]) { n = i; break; }
+    if (n > level) setLevel(n, reason, P);
+  }
+
+  function witnessed() {
+    if (heli && heli.sees) return true;
+    for (const u of units.values()) if (u.sees && t - u.seeT < 0.25) return true;
+    return false;
+  }
+
+  function offense(kind, P, { amount, force } = {}) {
+    if (!enabled || release) return;
+    const o = C.offenses;
+    const w = force || witnessed();
+    if ((kind === 'redLight' || kind === 'speeding') && !w) return;
+    const base = amount ?? o[kind] ?? 0;
+    const k = w ? o.witnessFactor : o.civilianFactor;
+    counts.offenses++;
+    if (w && P && level > 0) markSeen(P);
+    addHeatRaw(base * k, kind, P);
+    if (level > 0 && kind !== 'speeding') informedUntil = Math.max(informedUntil, t + C.dispatch);
+  }
+
+  function cooled(key, sec) {
+    const last = cool.get(key);
+    if (last != null && t - last < sec) return false;
+    cool.set(key, t);
+    return true;
+  }
+
+  function markSeen(P) {
+    lastSeen = { x: P.x, z: P.z, t, heading: P.heading, speed: P.speed };
+    if (level > 0) search = { x: P.x, z: P.z, r: lv('search') };
+  }
+
+  // ---- ניידות
+  function pickType() {
+    const types = V().types() || [];
+    if (types.includes(C.vehicleType)) return C.vehicleType;
+    return types.find((x) => /police/.test(x)) || types[0] || 'sedan';
+  }
+
+  function sirens(on) {
+    for (const u of units.values()) {
+      if (u.role === 'leave' || u.role === 'patrol') { V().setSiren(u.vid, u.role === 'patrol' ? false : u.siren); continue; }
+      u.siren = on;
+      V().setSiren(u.vid, on);
+    }
+  }
+
+  function spawnAt(x, z, heading, role) {
+    const vid = V().spawn(vtype, { x, z, heading }, { driver: 'ai', livery: 'police' });
+    if (!vid) return null;
+    const spec = V().spec(vtype) || { len: 4.9, w: 1.9, h: 1.5, vmax: 50 };
+    const v = V().get(vid) || { x, y: 0, z, heading };
+    const u = {
+      vid, role, pilot: newPilot(), spec,
+      sees: false, seeT: -99, siren: role !== 'patrol' && level > 0, born: t, seq: spawnSeq++,
+      phase: (spawnSeq * 0.37) % 1, lat: ((spawnSeq % 3) - 1) * 2.4,
+      prev: { x: v.x, y: v.y || 0, z: v.z, h: v.heading }, cur: { x: v.x, y: v.y || 0, z: v.z, h: v.heading },
+      goal: null, searchPt: null, best: Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
+    };
+    units.set(vid, u);
+    V().setSiren(vid, u.siren);
+    V().setLights(vid, lightsOn);
+    counts.spawned++;
+    return u;
+  }
+
+  // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
+  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max } = {}) {
+    if (!net) return null;
+    const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+    const cand = [];
+    for (const n of net.nodesNear(P.x, P.z, max)) {
+      const dx = n.x - P.x, dz = n.z - P.z;
+      const d = Math.hypot(dx, dz);
+      if (d < min || !n.links.length) continue;
+      let close = false;
+      for (const u of units.values()) if (Math.hypot(u.cur.x - n.x, u.cur.z - n.z) < C.spawn.gap) { close = true; break; }
+      if (close) continue;
+      const dot = (dx * fx + dz * fz) / d;
+      const score = (ahead ? -dot : dot) * 100 + Math.abs(d - (min + max) / 2) * 0.3;
+      cand.push({ n, d, score });
+    }
+    cand.sort((a, b) => a.score - b.score || (a.n.id < b.n.id ? -1 : 1));
+    for (let i = 0; i < Math.min(cand.length, 10); i++) {
+      const k = Math.min(cand.length - 1, i + (rngSpawn.next() < 0.5 ? 0 : 1));
+      const c = cand[k];
+      if (playerSees(P, c.n.x, c.n.z)) continue;
+      // כיוון: לאורך הקטע שהכי פונה אל השחקן
+      let best = null, bd = -2;
+      for (const l of c.n.links) {
+        const pts = l.edge.pts;
+        const fwd = l.edge.a === c.n.id;
+        const q = fwd ? pts[1] : pts[pts.length - 2];
+        const h = headingOf(q[0] - c.n.x, q[1] - c.n.z);
+        const dd = Math.cos(wrapAngle(h - headingOf(P.x - c.n.x, P.z - c.n.z)));
+        if (dd > bd) { bd = dd; best = h; }
+      }
+      const x = c.n.x + Math.sin(best) * 3, z = c.n.z - Math.cos(best) * 3;
+      if (playerSees(P, x, z)) continue;
+      return { x, z, heading: best, d: c.d };
+    }
+    return null;
+  }
+
+  function leave(u) {
+    if (u.role === 'leave') return;
+    u.role = 'leave';
+    u.leaveT = t;
+    u.goal = null;
+    u.pilot.path = null;
+    u.siren = false;
+    V().setSiren(u.vid, false);
+  }
+
+  function despawn(u) {
+    V().despawn(u.vid);
+    units.delete(u.vid);
+    counts.despawned++;
+  }
+
+  function assignRoles() {
+    const list = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol').sort((a, b) => a.seq - b.seq);
+    const nInt = lv('interceptors');
+    let i = 0;
+    for (const u of list) {
+      if (level === 0) continue;
+      if (u.role === 'patrol') { u.siren = true; V().setSiren(u.vid, true); }
+      u.role = i < list.length - nInt ? 'chase' : 'intercept';
+      i++;
+    }
+  }
+
+  function manageUnits(P) {
+    const want = !enabled ? 0 : level > 0 ? lv('chasers') : t >= C.patrol.delay ? C.patrol.count : 0;
+    const active = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol');
+    const blocks = [...units.values()].filter((u) => u.role === 'block');
+    // עודפים — הרחוקים עוזבים
+    if (active.length > want) {
+      active.sort((a, b) => dist(b, P) - dist(a, P));
+      for (let i = 0; i < active.length - want; i++) leave(active[i]);
+    }
+    // חסרים — אחת בכל פעם
+    if (active.length < want && units.size < C.maxUnits && t - lastSpawnT >= C.spawn.every) {
+      lastSpawnT = t;
+      const nInt = lv('interceptors');
+      const ints = active.filter((u) => u.role === 'intercept').length;
+      const role = level === 0 ? 'patrol' : ints < nInt && active.length >= 1 ? 'intercept' : 'chase';
+      const s = findSpawn(P, { ahead: role === 'intercept', min: level === 0 ? C.patrol.near : C.spawn.min, max: level === 0 ? C.patrol.far : C.spawn.max });
+      if (s) {
+        const u = spawnAt(s.x, s.z, s.heading, role);
+        if (u && ctx.test) spawnLog.push({ t: r1(t), vid: u.vid, role, d: Math.round(s.d), seen: playerSees(P, s.x, s.z) });
+      }
+    }
+    // מחסומים ב-4+
+    if (enabled && level > 0 && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
+      // לא הצליח (הכול בטווח הראייה / אין דרך ישרה) — מנסים שוב בעוד 3 שנ׳
+      lastRbT = placeRoadblock(P) ? t : t - C.roadblock.every + 3;
+    }
+    // ניידות רחוקות מדי / עוזבות / מחסומים שעברו
+    for (const u of [...units.values()]) {
+      const d = dist(u, P);
+      const vis = d < C.spawn.playerView && playerSees(P, u.cur.x, u.cur.z);
+      if (u.role === 'leave') {
+        if ((!vis && (d > 130 || t - u.leaveT > C.despawn.leaveAfter * 4)) || d > C.despawn.far) despawn(u);
+        continue;
+      }
+      if (u.role === 'block') {
+        const ahead = (u.cur.x - P.x) * Math.sin(P.heading) + (u.cur.z - P.z) * -Math.cos(P.heading);
+        if (t - u.born > C.roadblock.life || (ahead < -C.roadblock.passed && !vis) || level < 4) {
+          if (!vis || d > C.despawn.far) despawn(u); else leave(u);
+        }
+        continue;
+      }
+      if (d > C.despawn.far && !vis) despawn(u);
+    }
+  }
+
+  // מחסום: שתי ניידות לרוחב הכביש, לפני השחקן לאורך הדרך שבה הוא נוסע (ממשיכים בכל צומת ביציאה הכי ישרה),
+  // בנקודה הראשונה בטווח שהשחקן לא רואה, לפחות 25 מ' מצומת. מחזיר true אם הוצב.
+  function placeRoadblock(P) {
+    if (!net) return false;
+    const r = net.nearestRoad(P.x, P.z, 40);
+    if (!r) return false;
+    const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+    const na = net.nodes.get(r.edge.a), nb = net.nodes.get(r.edge.b);
+    const fwdB = (nb.x - P.x) * fx + (nb.z - P.z) * fz >= (na.x - P.x) * fx + (na.z - P.z) * fz;
+    let node = fwdB ? nb : na, from = fwdB ? na.id : nb.id;
+    let acc = Math.hypot(node.x - P.x, node.z - P.z);
+    let dirH = P.heading;
+    const [a0, a1] = C.roadblock.ahead;
+    for (let hop = 0; hop < 14 && acc < a1; hop++) {
+      let best = null, bd = -2;
+      for (const l of node.links) {
+        if (l.to === from) continue;
+        const lp = l.edge.a === node.id ? l.edge.pts : [...l.edge.pts].reverse();
+        const q = lp[Math.min(2, lp.length - 1)];
+        const dd = Math.cos(wrapAngle(headingOf(q[0] - node.x, q[1] - node.z) - dirH));
+        if (dd > bd) { bd = dd; best = { l, lp }; }
+      }
+      if (!best || bd < 0.3) { counts.rbFail = (counts.rbFail || 0) + 1; return false; }
+      const { l, lp } = best;
+      // נקודות לאורך הקטע, כל 20 מ', לפחות 25 מ' מהצמתים
+      let s0 = 0;
+      for (let i = 1; i < lp.length; i++) {
+        const L = Math.hypot(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1]);
+        for (let d = Math.ceil(s0 / 20) * 20; d < s0 + L; d += 20) {
+          if (d < 25 || d > l.edge.len - 25 || acc + d < a0) continue;
+          if (acc + d > a1) break;
+          const k = (d - s0) / L;
+          const x = lerp(lp[i - 1][0], lp[i][0], k), z = lerp(lp[i - 1][1], lp[i][1], k);
+          if (playerSees(P, x, z)) { counts.rbSeen = (counts.rbSeen || 0) + 1; continue; } // הוגנות: לא מול העיניים
+          const h = headingOf(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1]);
+          const rx = Math.cos(h), rz = Math.sin(h);
+          const half = Math.min(3.2, l.edge.width * 0.22);
+          const rb = { x, z, h, id: 'rb' + tick };
+          for (const side of [-1, 1]) {
+            const u = spawnAt(x + rx * side * half, z + rz * side * half, wrapAngle(h + side * (Math.PI / 2 - 0.35)), 'block');
+            if (u) { u.rb = rb; u.siren = true; V().setSiren(u.vid, true); }
+          }
+          if (ctx.test) spawnLog.push({ t: r1(t), role: 'block', d: Math.round(Math.hypot(x - P.x, z - P.z)), seen: false });
+          return true;
+        }
+        s0 += L;
+      }
+      acc += l.edge.len;
+      from = node.id;
+      dirH = headingOf(lp[lp.length - 1][0] - lp[lp.length - 2][0], lp[lp.length - 1][1] - lp[lp.length - 2][1]);
+      node = net.nodes.get(l.to);
+    }
+    return false;
+  }
+
+  const dist = (u, P) => Math.hypot(u.cur.x - P.x, u.cur.z - P.z);
+
+  // ---- ראייה
+  function unitSees(u, P) {
+    const dx = P.x - u.cur.x, dz = P.z - u.cur.z;
+    const d = Math.hypot(dx, dz);
+    let range = lv('sight', Math.max(1, level)) * (1 - (1 - C.sightNight) * nightK());
+    if (u.siren && level > 0) range *= 1; // (מקום לכוונון: ניידות בצפירה רואות אותו דבר)
+    if (d > range) return false;
+    if (d > C.nearSense && u.role !== 'block') {
+      const ang = Math.abs(wrapAngle(headingOf(dx, dz) - u.cur.h));
+      if (ang > (C.fov * Math.PI) / 360) return false;
+    }
+    return lineClear(A('city'), u.cur.x, u.cur.z, P.x, P.z, 2.5);
+  }
+
+  // ---- נהיגה
+  function informed() { return level > 0 && lastSeen && (t - lastSeen.t < 1.5 || t < informedUntil); }
+
+  function goalFor(u, P) {
+    if (u.role === 'leave') {
+      if (!u.goal) {
+        const h = headingOf(u.cur.x - P.x, u.cur.z - P.z);
+        u.goal = { x: clamp(u.cur.x + Math.sin(h) * 400, 50, 3950), z: clamp(u.cur.z - Math.cos(h) * 400, 50, 3950) };
+      }
+      return { ...u.goal, vF: 0.8, direct: false };
+    }
+    if (u.role === 'patrol') {
+      if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
+        const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
+        const n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
+        u.goalT = t;
+      }
+      return { ...u.goal, vF: C.patrol.speed, direct: false };
+    }
+    // chase / intercept
+    if (informed()) {
+      const d = dist(u, P);
+      const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
+      const sp = P.speed;
+      if (u.role === 'intercept') {
+        const ahead = (u.cur.x - P.x) * fx + (u.cur.z - P.z) * fz;
+        if (ahead > 8 && d < 75 && u.sees) return { x: P.x, z: P.z, vF: 1, direct: true, block: true };
+        const lead = clamp(Math.abs(sp) * 3.2, 25, 140);
+        return { x: P.x + fx * lead, z: P.z + fz * lead, vF: 1.1, direct: false };
+      }
+      if (d < C.drive.direct && u.sees) {
+        // ישירות אל השחקן, עם חיזוי קדימה; ב-PIT — לפינה האחורית
+        const T = clamp(d / 30, 0, 1.2);
+        let x = P.x + fx * sp * T, z = P.z + fz * sp * T;
+        const rx = Math.cos(P.heading), rz = Math.sin(P.heading);
+        if (lv('pit') && d < 22 && Math.abs(sp) > 8) {
+          const side = u.lat >= 0 ? 1 : -1;
+          x = P.x - fx * 1.6 + rx * side * 1.5;
+          z = P.z - fz * 1.6 + rz * side * 1.5;
+          return { x, z, vF: 1, direct: true, pit: true };
+        }
+        return { x: x + rx * u.lat * 0.6, z: z + rz * u.lat * 0.6, vF: 1, direct: true };
+      }
+      return { x: P.x, z: P.z, vF: 1, direct: false };
+    }
+    // חיפוש: קודם למקום האחרון, אחר כך נקודות אקראיות בתוך העיגול
+    if (!search) return { x: u.cur.x, z: u.cur.z, vF: 0.5, direct: false };
+    if (!u.searchPt || Math.hypot(u.searchPt.x - u.cur.x, u.searchPt.z - u.cur.z) < 28 || t - u.searchT > 22 || u.searchFor !== search) {
+      const first = u.searchFor !== search && lastSeen;
+      let x, z;
+      if (first) {
+        // לכיוון שאליו הוא נסע כשראו אותו לאחרונה
+        const lead = clamp(Math.abs(lastSeen.speed) * 2, 0, search.r * 0.6);
+        x = lastSeen.x + Math.sin(lastSeen.heading) * lead;
+        z = lastSeen.z - Math.cos(lastSeen.heading) * lead;
+      } else {
+        const a = rngSearch.range(0, Math.PI * 2), r = Math.sqrt(rngSearch.next()) * search.r;
+        x = search.x + Math.cos(a) * r;
+        z = search.z + Math.sin(a) * r;
+      }
+      u.searchPt = { x, z, first };
+      u.searchT = t;
+      u.searchFor = search;
+    }
+    // לנקודה האחרונה שבה ראו אותו — במהירות מרדף; אחר כך סורקים לאט יותר
+    return { x: u.searchPt.x, z: u.searchPt.z, vF: u.searchPt.first ? 1 : 0.85, direct: false };
+  }
+
+  function avoidFor(u, v) {
+    const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+    let brake = 0, steer = 0;
+    for (const o of units.values()) {
+      if (o === u) continue;
+      const dx = o.cur.x - v.x, dz = o.cur.z - v.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 11 || d < 0.01) continue;
+      const fwd = (dx * fx + dz * fz) / d;
+      if (fwd < 0.75) continue;
+      brake = Math.max(brake, clamp((11 - d) / 8, 0, 1) * (v.speed > 4 ? 1 : 0.3));
+      const side = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); // >0: מימין
+      steer += side > 0 ? -0.35 : 0.35;
+    }
+    return brake || steer ? { brake, steer } : null;
+  }
+
+  function driveUnit(u, v, P, dt) {
+    if (u.role === 'block') {
+      V().setControls(u.vid, v.speed > 0.8 ? { brake: 1 } : { handbrake: 1 });
+      return;
+    }
+    const g = goalFor(u, P);
+    const d = dist(u, P);
+    const vCap = u.spec.vmax * C.drive.vmaxFactor;
+    // מהירות הכביש (מתעדכנת פעמיים בשנייה)
+    if ((tick + u.seq) % 30 === 0 && net) {
+      const r = net.nearestRoad(v.x, v.z, 30);
+      u.roadSpd = r ? r.edge.speed : 12;
+    }
+    let vT;
+    const chasing = (u.role === 'chase' || u.role === 'intercept') && level > 0;
+    if (chasing) {
+      const base = Math.max(u.roadSpd * lv('speedFactor'), 15);
+      if (informed()) {
+        const pS = Math.abs(P.speed);
+        // לא "מרמות": מתקרבות לאט כשקרובות, מהר כשרחוקות (אבל אף פעם לא מעל המהירות המרבית של הרכב)
+        const close = d < 22 ? (g.pit ? 3.5 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
+        vT = Math.min(vCap, Math.max(base, pS + close));
+        if (g.block) vT = Math.min(vT, 14);
+        // השחקן עוצר — מתקרבות ועוצרות לידו (מעצר)
+        if (pS < 3 && d < 16) vT = clamp((d - 6) * 0.9, 0, 8);
+        if (!lv('pit') && d < 9 && pS > 3) vT = Math.min(vT, pS * 0.9); // ברמות נמוכות — בלי לדחוף
+      } else vT = Math.min(vCap, base * g.vF);
+    } else vT = Math.min(vCap, Math.max(8, u.roadSpd * g.vF));
+
+    let tx = g.x, tz = g.z, cap = null;
+    if (g.direct) {
+      u.pilot.path = null;
+    } else {
+      // מסלול על הגרף: מחשבים מחדש כל ~1.6 שנ׳ או כשהיעד זז הרבה (עם תקציב חיפושים לצעד)
+      const gk = Math.round(g.x / 40) + ':' + Math.round(g.z / 40);
+      const need = !u.pilot.path || t - u.pilot.pathT > C.drive.repath * (chasing ? 1 : 3) || (gk !== u.pilot.goalKey && t - u.pilot.pathT > 0.5);
+      if (need && pathBudget > 0 && net) {
+        pathBudget--;
+        const p = planRoute(net, v.x, v.z, v.heading, g.x, g.z);
+        u.pilot.pathT = t;
+        u.pilot.goalKey = gk;
+        if (p) { u.pilot.path = p; u.pilot.pi = 0; } else { counts.pathFails++; u.pilot.path = null; }
+      }
+      const look = clamp(C.drive.lookMin + Math.abs(v.speed) * 0.45, C.drive.lookMin, C.drive.lookMax);
+      const f = followPath(u.pilot, v, look, C.drive.corner, C.drive.decel);
+      if (f) {
+        tx = f.x; tz = f.z; cap = f.cap;
+        if (f.last && f.endDist < 12 && !chasing) vT = Math.min(vT, f.endDist);
+      }
+    }
+    const c = steerTo(u.pilot, v, {
+      tx, tz, vT, dt, cap, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
+      avoid: avoidFor(u, v), stuckTime: C.drive.stuckTime, reverseTime: C.drive.reverseTime,
+    });
+    V().setControls(u.vid, c);
+
+    // התקדמות אל היעד; תקועה הרבה זמן ואף אחד לא רואה — מעבירים (רק כשהשחקן לא רואה)
+    const gd = Math.hypot(g.x - v.x, g.z - v.z);
+    if (gd < u.best - 4 || g.direct || Math.abs(v.speed) > 6) { u.best = Math.min(gd, u.best); u.progT = t; }
+    if (gd > u.best + 60) u.best = gd;
+    if (t - u.progT > C.drive.relocateAfter && !playerSees(P, v.x, v.z)) {
+      u.progT = t;
+      u.best = Infinity;
+      if (u.role === 'leave') { despawn(u); return; }
+      const s = findSpawn(P, { ahead: u.role === 'intercept' });
+      if (s && !playerSees(P, s.x, s.z)) {
+        V().teleport(u.vid, { x: s.x, z: s.z, heading: s.heading });
+        u.pilot = newPilot();
+        u.cur.x = u.prev.x = s.x; u.cur.z = u.prev.z = s.z; u.cur.h = u.prev.h = s.heading;
+        counts.relocated++;
+      }
+    }
+  }
+
+  // ---- המסוק
+  function heliUpdate(P, dt) {
+    const want = enabled && lv('heli') && level > 0;
+    if (want && !heli) {
+      const b = P.heading + Math.PI + (rngSpawn.next() - 0.5) * 1.2;
+      const x = P.x + Math.sin(b) * C.heli.spawnDist, z = P.z - Math.cos(b) * C.heli.spawnDist;
+      const y = (A('world').heightAt(x, z) || 0) + C.heli.alt;
+      heli = { x, y, z, vx: 0, vz: 0, heading: headingOf(P.x - x, P.z - z), pitch: 0, roll: 0, sx: x, sy: 0, sz: z, sr: C.heli.spotDay, sees: false, leaving: false, minY: 0, prev: null, born: t };
+      heli.prev = { x, y, z, heading: heli.heading, pitch: 0, roll: 0, sx: x, sy: 0, sz: z };
+    }
+    if (!heli) return;
+    if (!want) heli.leaving = true;
+    const H = heli;
+    H.prev.x = H.x; H.prev.y = H.y; H.prev.z = H.z; H.prev.heading = H.heading; H.prev.pitch = H.pitch; H.prev.roll = H.roll;
+    H.prev.sx = H.sx; H.prev.sy = H.sy; H.prev.sz = H.sz;
+    let tx, tz;
+    const inf = informed();
+    if (H.leaving) {
+      const h = headingOf(H.x - P.x, H.z - P.z);
+      tx = H.x + Math.sin(h) * 300; tz = H.z - Math.cos(h) * 300;
+    } else if (inf) {
+      // מעט מאחורי השחקן ומהצד — כדי שהזרקור יפגע בו בזווית
+      tx = P.x - Math.sin(P.heading) * 18 + Math.cos(P.heading) * 12;
+      tz = P.z + Math.cos(P.heading) * 18 + Math.sin(P.heading) * 12;
+    } else if (search) {
+      const a = t * 0.16;
+      const R = Math.min(search.r * 0.55, C.heli.orbit + search.r * 0.2);
+      tx = search.x + Math.cos(a) * R; tz = search.z + Math.sin(a) * R;
+    } else { tx = P.x; tz = P.z; }
+    const dx = tx - H.x, dz = tz - H.z;
+    const d = Math.hypot(dx, dz) || 1e-6;
+    const vmax = C.heli.speed * (H.leaving ? 1.2 : 1);
+    const vs = Math.min(vmax, d * 0.45);
+    const dvx = (dx / d) * vs - H.vx, dvz = (dz / d) * vs - H.vz;
+    const dv = Math.hypot(dvx, dvz) || 1e-6;
+    const acc = Math.min(dv, 9 * dt);
+    const ax = (dvx / dv) * acc, az = (dvz / dv) * acc;
+    H.vx += ax; H.vz += az;
+    H.x += H.vx * dt; H.z += H.vz * dt;
+    const spd = Math.hypot(H.vx, H.vz);
+    const faceH = spd > 4 ? headingOf(H.vx, H.vz) : headingOf(P.x - H.x, P.z - H.z);
+    H.heading = angleLerp(H.heading, faceH, 1 - Math.exp(-1.6 * dt));
+    const fwdA = (ax * Math.sin(H.heading) - az * Math.cos(H.heading)) / dt;
+    const sideA = (ax * Math.cos(H.heading) + az * Math.sin(H.heading)) / dt;
+    H.pitch = lerp(H.pitch, clamp(-0.04 - (spd / C.heli.speed) * 0.14 - fwdA * 0.01, -0.3, 0.15), 1 - Math.exp(-2 * dt));
+    H.roll = lerp(H.roll, clamp(-sideA * 0.02, -0.25, 0.25), 1 - Math.exp(-2 * dt));
+    // גובה: מעל הקרקע ומעל הבניינים הגבוהים בסביבה
+    if ((tick % 30) === 0) {
+      let top = 0;
+      for (const b of A('city').collidersNear(H.x, H.z, 45) || []) top = Math.max(top, b.h || 0);
+      H.minY = top + 22;
+    }
+    const gy = A('world').heightAt(H.x, H.z) || 0;
+    const ty = Math.max(gy + C.heli.alt, H.minY);
+    H.y = lerp(H.y, ty, 1 - Math.exp(-0.8 * dt));
+    // הזרקור: אחרי השחקן כשרואים אותו (במהירות מוגבלת — אפשר לברוח לו), אחרת סורק
+    let ax2, az2;
+    if (inf && !H.leaving) {
+      ax2 = P.x; az2 = P.z;
+    } else {
+      ax2 = H.x + Math.sin(t * 0.7) * 26 + Math.sin(H.heading) * 20;
+      az2 = H.z + Math.cos(t * 0.53) * 26 - Math.cos(H.heading) * 20;
+    }
+    const sdx = ax2 - H.sx, sdz = az2 - H.sz;
+    const sd = Math.hypot(sdx, sdz);
+    const smax = C.heli.spotSpeed * dt;
+    if (sd > smax) { H.sx += (sdx / sd) * smax; H.sz += (sdz / sd) * smax; } else { H.sx = ax2; H.sz = az2; }
+    // לא רחוק מדי מתחת למסוק
+    const off = Math.hypot(H.sx - H.x, H.sz - H.z), maxOff = (H.y - gy) * 1.1;
+    if (off > maxOff) { H.sx = H.x + ((H.sx - H.x) / off) * maxOff; H.sz = H.z + ((H.sz - H.z) / off) * maxOff; }
+    H.sy = A('world').heightAt(H.sx, H.sz) || 0;
+    H.sr = lerp(C.heli.spotDay, C.heli.spotNight, nightK());
+    if (H.leaving && Math.hypot(H.x - P.x, H.z - P.z) > 650) heli = null;
+  }
+
+  // המסוק רואה את השחקן? בין מגדלים (קניון עירוני) — לא: בודקים את 40% הקרובים של הקו אל המסוק
+  function heliClear(P) {
+    const H = heli;
+    const dx = H.x - P.x, dz = H.z - P.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 12) return true;
+    const k = Math.min(1, 0.4 * Math.max(40, d) / d);
+    return lineClear(A('city'), P.x, P.z, P.x + dx * k, P.z + dz * k, (H.y - P.y) * 0.35);
+  }
+
+  // ---- מעצר
+  function doBust(P) {
+    const fine = lv('fine');
+    const money = A('economy').money() || 0;
+    // בלי עונש מתסכל: לכל היותר חלק מהכסף (bust.maxShare)
+    const pay = Math.max(0, Math.round(Math.min(fine, money * C.bust.maxShare)));
+    if (pay > 0) A('economy').spend(pay, 'police_fine');
+    counts.busted++;
+    const prevLevel = level;
+    emit('police:busted', { fine: pay, level: prevLevel });
+    A('ui').toast(`נתפסת! רס"ר אלון רושם לך קנס של ₪${fmt(pay)}. הפעם — רק אזהרה.`, { ms: 4500, kind: 'warn' });
+    peak = 0;
+    setLevel(0, 'busted', P);
+    heat = 0;
+    // חזרה ליד מטה המשטרה, על הכביש, אחרי מסך כהה קצר
+    let pose = null;
+    const hq = A('world').poi('police_hq');
+    if (hq && net) {
+      const r = net.nearestRoad(hq.x, hq.z, 150);
+      if (r) pose = { x: r.x, z: r.z, heading: r.heading };
+    }
+    if (!pose && hq) pose = { x: hq.x, z: hq.z, heading: hq.heading || 0 };
+    if (C.bust.teleport && pose) {
+      release = { t: t + C.bust.release, ...pose };
+      A('ui').fade(true, 300);
+      if (A('player').controlEnabled()) { A('player').setControlEnabled(false); disabledControl = true; }
+    }
+    if (heli) heli = null;
+  }
+
+  function finishRelease() {
+    const r = release;
+    release = null;
+    A('player').teleport(r.x, r.z, r.heading);
+    if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+    A('ui').fade(false, 600);
+    // הניידות שהיו במקום — כבר מאחור; מוחקים את אלה שהשחקן לא יראה שוב
+    for (const u of [...units.values()]) despawn(u);
+  }
+
+  // ---- עבירות רציפות: מהירות מופרזת ורמזור אדום (רק כשניידת רואה)
+  function continuousOffenses(P) {
+    if (P.mode !== 'drive' || !net) return;
+    const w = witnessed();
+    if (!w) return;
+    const r = net.nearestRoad(P.x, P.z, 25);
+    if (r) {
+      const lim = r.edge.speed * 3.6;
+      const over = Math.max(C.speeding.minKmh, lim * C.speeding.overLimit + C.speeding.plusKmh);
+      if (P.kmh > over) offense('speeding', P, { amount: C.offenses.speedingPerSec * (CHECK / 60), force: true });
+    }
+    if (P.kmh > C.redLight.minKmh) {
+      for (const n of signalNodes) {
+        if (Math.abs(n.x - P.x) > C.redLight.radius || Math.abs(n.z - P.z) > C.redLight.radius) continue;
+        if (Math.hypot(n.x - P.x, n.z - P.z) > C.redLight.radius) continue;
+        const st = A('traffic').signal(n.raw);
+        if (st === 'red' && cooled('red:' + n.id, C.redLight.cooldown)) offense('redLight', P, { force: true });
+      }
+    }
+  }
+
+  // ---- אירועים
+  function isUnit(vid) { return vid != null && units.has(vid); }
+
+  function onCollision(e) {
+    if (!enabled || !e || e.other !== 'vehicle') return;
+    const P = player();
+    if (!P || !P.vid) return;
+    let other = null;
+    if (e.vid === P.vid) other = e.otherVid;
+    else if (e.otherVid === P.vid) other = e.vid;
+    if (other == null) return;
+    if (isUnit(other)) {
+      const u = units.get(other);
+      if (!cooled('hp:' + other, C.offenses.cooldown + 0.5)) return;
+      u.hitT = t;
+      u.sees = true; u.seeT = t;
+      markSeen(P);
+      const k = clamp((e.impulse || 6) / 8, 0.5, 1.5);
+      offense('hitPolice', P, { amount: C.offenses.hitPolice * k, force: true });
+      return;
+    }
+    // רכב חונה / לא של traffic (על רכבי traffic מגיע traffic:hit)
+    if (A('traffic').isAi(other)) return;
+    if (!cooled('hit:' + other, C.offenses.cooldown * 2)) return;
+    offense('hit', P);
+  }
+
+  function onTrafficHit(e) {
+    const P = player();
+    if (!P || !e || (P.vid && e.vid !== P.vid)) return;
+    if (!cooled('th:' + e.aiVid, C.offenses.cooldown)) return;
+    offense('hit', P);
+  }
+
+  function onProp(e) {
+    const P = player();
+    if (!P || !e || !P.vid || e.by !== P.vid) return;
+    offense('prop', P);
+  }
+
+  const reAdd = (e) => { if (e.id === 'render' && fx) A('render').add(fx.group); };
+
+  // ---- ה-api
+  const api = {
+    wanted: () => level,
+    setWanted(n, reason = 'mission') {
+      if (!enabled) return;
+      n = clamp(Math.round(Number(n) || 0), 0, 5);
+      const P = player();
+      if (n === 0) { api.clear(reason); return; }
+      if (n > level) {
+        heat = C.levels.heat[n];
+        setLevel(n, reason, P);
+      } else if (n < level) {
+        heat = C.levels.heat[n];
+        setLevel(n, reason, P);
+      }
+      // המשימה הזעיקה — יודעים איפה הוא עכשיו (וכמה שניות אחר כך)
+      if (P) markSeen(P);
+      informedUntil = t + C.dispatch;
+    },
+    addHeat(amount, reason = 'heat') {
+      const a = Number(amount) || 0;
+      if (a <= 0) return;
+      // סולם: amount בכוכבים (1 = כוכב אחד), כמו בגרסת הגיבוי
+      const target = Math.min(5, level + a);
+      const base = Math.floor(target), frac = target - base;
+      const th = C.levels.heat;
+      const h = base >= 5 ? th[5] : th[base] + frac * (th[base + 1] - th[base]);
+      if (h > heat) addHeatRaw(h - heat, reason);
+    },
+    clear(reason = 'clear') {
+      heat = 0;
+      peak = 0;
+      if (level > 0) setLevel(0, reason);
+    },
+    units: () => [...units.values()].filter((u) => u.role !== 'leave').length,
+    setEnabled(on) {
+      on = !!on;
+      if (on === enabled) return;
+      if (!on) {
+        api.clear('disabled');
+        for (const u of units.values()) leave(u);
+        if (heli) heli.leaving = true;
+        bust = 0;
+      }
+      enabled = on;
+    },
+    searchArea: () => (level > 0 && search && !seen ? { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) } : null),
+  };
+
+  return {
+    id: 'police',
+    needs: ['player'],
+    async init(c) {
+      ctx = c;
+      C = await ctx.data.json('police/config.json');
+      if (!C || !C.levels) throw new Error('חסר data/police/config.json');
+      rngSpawn = ctx.rng('spawn');
+      rngSearch = ctx.rng('search');
+      const rg = A('city').roadGraph();
+      net = createRoadNet(rg);
+      for (const n of (rg && rg.nodes) || []) if (n.signal) signalNodes.push({ id: String(n.id), raw: n.id, x: n.x, z: n.z });
+      vtype = pickType();
+      lightsOn = nightK() > 0.3;
+      const status = ctx.status('vehicles');
+      const overlay = C.fx.beaconOverlay === true || (C.fx.beaconOverlay === 'auto' && status !== 'ok');
+      if (A('render').hasWebGL()) {
+        fx = createPoliceFx({ envMap: A('render').envMap(), realLights: C.fx.realLights, overlay });
+        A('render').add(fx.group);
+      }
+      ctx.on('core:system-fallback', reAdd);
+      ctx.on('vehicle:collision', onCollision);
+      ctx.on('traffic:hit', onTrafficHit);
+      ctx.on('city:prop-broken', onProp);
+      ctx.on('vehicle:despawned', (e) => { if (e && units.has(e.vid)) units.delete(e.vid); });
+      ctx.on('clock:phase', () => {
+        const on = nightK() > 0.3;
+        if (on !== lightsOn) { lightsOn = on; for (const u of units.values()) V().setLights(u.vid, on); }
+      });
+      if (ctx.test && ctx.params.get('test') === 'police') scenario = createScenario({ ctx, api, net, units, heliState: () => !!heli });
+    },
+    update(dt) {
+      const t0 = scenario ? performance.now() : 0;
+      emitMs = 0;
+      t += dt;
+      tick++;
+      pathBudget = 2;
+      const P = player();
+      let scMs = 0;
+      if (scenario) { const a = performance.now(); scenario.update(dt, P); scMs = performance.now() - a; }
+      if (!P) return;
+      if (release) {
+        for (const u of units.values()) V().setControls(u.vid, { handbrake: 1 });
+        if (t >= release.t) finishRelease();
+        return;
+      }
+      // מיקום הניידות (אחרי הצעד של vehicles)
+      for (const u of [...units.values()]) {
+        const v = V().get(u.vid);
+        if (!v) { units.delete(u.vid); continue; }
+        u.prev.x = u.cur.x; u.prev.y = u.cur.y; u.prev.z = u.cur.z; u.prev.h = u.cur.h;
+        u.cur.x = v.x; u.cur.y = v.y || 0; u.cur.z = v.z; u.cur.h = v.heading;
+        u.v = v;
+      }
+      // ראייה — מפוזר על פני הצעדים
+      let i = 0;
+      for (const u of units.values()) {
+        if ((tick + i) % CHECK === 0) {
+          const s = enabled && u.role !== 'leave' && unitSees(u, P);
+          u.sees = s;
+          if (s) u.seeT = t;
+        }
+        i++;
+      }
+      if (heli && tick % CHECK === 0) heli.sees = enabled && level > 0 && !heli.leaving && Math.hypot(P.x - heli.sx, P.z - heli.sz) < heli.sr && heliClear(P);
+      if (tick % CHECK === 0 || seen) {
+        seen = enabled && witnessed();
+      }
+      // רמה: נראה / לא נראה, בריחה
+      const told = level > 0 && !seen && t < informedUntil;
+      if (level > 0) {
+        if (told) { markSeen(P); evade = 0; }
+        if (seen) {
+          markSeen(P);
+          if (!wasSpotted) {
+            evade = 0;
+            if (t - lastSpottedT > 3) { lastSpottedT = t; emit('police:spotted', {}); }
+          }
+          // המשך בריחה לעיני המשטרה — מסלים בהדרגה עד 2 כוכבים
+          if (level < C.resist.maxLevel && P.kmh > C.resist.minKmh) {
+            heat = Math.min(heat + C.resist.perSec * dt, C.levels.heat[C.resist.maxLevel]);
+            if (heat >= C.levels.heat[level + 1]) setLevel(level + 1, 'resist', P);
+          }
+        } else if (search && !told) {
+          if (wasSeen) emit('police:search', { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) });
+          const out = Math.hypot(P.x - search.x, P.z - search.z) > search.r;
+          evade += dt * (out ? 1 : C.hideFactor);
+          if (evade >= lv('escape')) {
+            const prev = level;
+            evade = 0;
+            if (level === 1) {
+              const pk = Math.max(peak, prev);
+              setLevel(0, 'lost', P);
+              counts.escaped++;
+              emit('police:escaped', { prev: pk });
+              A('ui').toast('ברחת מהמשטרה!', { ms: 2500, kind: 'ok' });
+              peak = 0;
+            } else {
+              setLevel(level - 1, 'lost', P);
+              emit('police:search', { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) });
+            }
+          }
+        }
+      } else if (heat > 0) heat = Math.max(0, heat - C.heatDecay * dt);
+      wasSeen = (seen || told) && level > 0;
+      wasSpotted = seen && level > 0;
+
+      const pf = scenario ? performance.now() : 0;
+      if (tick % CHECK === 3) continuousOffenses(P);
+      const pf1 = scenario ? performance.now() : 0;
+      if (tick % 15 === 0) manageUnits(P);
+      const pf2 = scenario ? performance.now() : 0;
+      for (const u of [...units.values()]) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      const pf3 = scenario ? performance.now() : 0;
+      heliUpdate(P, dt);
+      if (scenario) {
+        const pf4 = performance.now();
+        const sec = perf.sec || (perf.sec = { pre: 0, off: 0, man: 0, drv: 0, heli: 0 });
+        sec.pre = Math.max(sec.pre, pf - t0 - scMs - emitMs);
+        sec.off = Math.max(sec.off, pf1 - pf);
+        sec.man = Math.max(sec.man, pf2 - pf1);
+        sec.drv = Math.max(sec.drv, pf3 - pf2);
+        sec.heli = Math.max(sec.heli, pf4 - pf3);
+      }
+
+      // מעצר: השחקן עומד, ניידת צמודה ורואה אותו
+      if (level > 0 && enabled) {
+        let near = false;
+        if (Math.abs(P.speed) < C.bust.speed && lastSeen && t - lastSeen.t < 1) {
+          for (const u of units.values()) {
+            if (u.role === 'leave') continue;
+            if (dist(u, P) < C.bust.radius && Math.abs(u.v ? u.v.speed : 0) < 9) { near = true; break; }
+          }
+        }
+        bust = near ? bust + dt : Math.max(0, bust - dt * 2);
+        if (bust >= (P.mode === 'foot' ? C.bust.footTime : C.bust.time)) { bust = 0; doBust(P); }
+      }
+      if (scenario) {
+        const ms = performance.now() - t0 - emitMs - scMs;
+        perf.n++; perf.sum += ms; perf.max = Math.max(perf.max, ms);
+        if (units.size >= 8) { if (perf.samples.length < 20000) perf.samples.push(ms); perf.n8++; perf.sum8 += ms; perf.max8 = Math.max(perf.max8, ms); if (ms > 1) perf.over1++; if (ms > 0.6) perf.over06++; }
+      }
+    },
+    frame(alpha) {
+      if (!fx) return;
+      const cars = [];
+      for (const u of units.values()) {
+        cars.push({
+          x: lerp(u.prev.x, u.cur.x, alpha), y: lerp(u.prev.y, u.cur.y, alpha), z: lerp(u.prev.z, u.cur.z, alpha),
+          heading: angleLerp(u.prev.h, u.cur.h, alpha), h: u.spec.h || 1.5, w: u.spec.w || 1.9, siren: !!u.siren && level > 0 || u.role === 'block', phase: u.phase,
+        });
+      }
+      let H = null;
+      if (heli) {
+        const p = heli.prev;
+        H = {
+          visible: true, x: lerp(p.x, heli.x, alpha), y: lerp(p.y, heli.y, alpha), z: lerp(p.z, heli.z, alpha),
+          heading: angleLerp(p.heading, heli.heading, alpha), pitch: lerp(p.pitch, heli.pitch, alpha), roll: lerp(p.roll, heli.roll, alpha),
+          sx: lerp(p.sx, heli.sx, alpha), sy: lerp(p.sy, heli.sy, alpha), sz: lerp(p.sz, heli.sz, alpha), sr: heli.sr, spot: !heli.leaving,
+        };
+      }
+      fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
+    },
+    save: () => ({ enabled }),
+    load(s) { if (s && typeof s.enabled === 'boolean') enabled = s.enabled; },
+    snapshot() {
+      const s = snapshotCore();
+      if (scenario) {
+        s.scenario = scenario.snapshot();
+        s.perf = { avg: +(perf.sum / Math.max(1, perf.n)).toFixed(4), max: +perf.max.toFixed(3), avg8: +(perf.sum8 / Math.max(1, perf.n8)).toFixed(4), max8: +perf.max8.toFixed(3), n8: perf.n8, over1: perf.over1, over06: perf.over06, sec: perf.sec, ...pct(perf.samples) };
+        s.spawnLog = spawnLog.slice(-60);
+      }
+      return s;
+    },
+    dispose() {
+      for (const u of [...units.values()]) { V().despawn(u.vid); }
+      units.clear();
+      if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+      if (fx) { A('render').remove(fx.group); fx.dispose(); fx = null; }
+      if (scenario) scenario.dispose();
+    },
+    api,
+  };
+
+  function snapshotCore() {
+    const roles = {};
+    for (const u of units.values()) roles[u.role] = (roles[u.role] || 0) + 1;
+    return {
+      wanted: level, heat: r1(heat), peak, enabled, seen, units: api.units(), total: units.size, roles,
+      heli: heli ? { x: r1(heli.x), y: r1(heli.y), z: r1(heli.z), sees: !!heli.sees, leaving: heli.leaving } : null,
+      search: search && level > 0 ? { x: r1(search.x), z: r1(search.z), r: Math.round(search.r) } : null,
+      evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts },
+      list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0 })),
+    };
+  }
 }
