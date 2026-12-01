@@ -49,6 +49,7 @@ try {
   // 1) הרצף בתוך המשחק
   {
     const { page, errors } = await open('?test=economy&tod=17.6');
+    if (process.env.TC3D_QUALITY) await E(page, (q) => window.__TC3D.settings.set('quality', q), process.env.TC3D_QUALITY);
     ok('המערכת עלתה (ok)', (await E(page, () => window.__TC3D.statuses().economy)) === 'ok');
     const miss = await E(page, () => window.__TC3D.contract());
     ok('החוזה מלא (גם הגיבוי)', !Object.keys(miss).length, JSON.stringify(miss));
@@ -60,7 +61,7 @@ try {
         last = d.shot;
         await E(page, () => window.__TC3D.step(50));
         const f = path.join(SHOTS, `economy_${d.shot}.png`);
-        await page.screenshot({ path: f });
+        await page.screenshot({ path: f, timeout: 240000 });
         shotsTaken.push(f);
       }
       if (d.done) break;

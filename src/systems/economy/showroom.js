@@ -58,7 +58,7 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     const h = t.heading + 0.75;
     const [fx, fz] = fwd(h);
     const d = t.dist || 7.6;
-    const pose = { x: t.x + fx * d, y: t.y + 2.1, z: t.z + fz * d, lx: t.x, ly: t.y + 0.75, lz: t.z, duration: CUT_DUR, then: 'back' };
+    const pose = { x: t.x + fx * d, y: t.y + 1.8, z: t.z + fz * d, lx: t.x, ly: t.y + 0.75, lz: t.z, duration: CUT_DUR, then: 'back' };
     const ok = call('player', 'cameraCut', pose);
     if (!ok && ctx.test && fn('render', 'setCameraOverride')) {
       call('render', 'setCameraOverride', { x: pose.x, y: pose.y, z: pose.z, lx: pose.lx, ly: pose.ly, lz: pose.lz, fov: 48 });
@@ -71,6 +71,7 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     if (!cur) return;
     despawnShow();
     cur = null;
+    call('player', 'cameraCut', null); // חזרה מיד למצלמת המשחק (אם player תומך; אחרת — בסוף ה"חיתוך", עד 4 שנ')
     if (override) { call('render', 'setCameraOverride', null); override = false; }
     ctx.emit('garage:preview-end', {});
   }
@@ -88,7 +89,7 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     } else {
       if (!cur.vid) cur.vid = call('vehicles', 'spawn', data.type, { x: st.x, z: st.z, heading: cur.angle }, { driver: 'none', color: data.color }) || null;
       else if (data.color && fn('vehicles', 'setColor')) call('vehicles', 'setColor', cur.vid, data.color);
-      cur.target = { x: st.x, z: st.z, y: st.y, heading: st.heading, dist: 8.2 };
+      cur.target = { x: st.x, z: st.z, y: st.y, heading: st.heading, dist: 7.4 };
     }
     cameraOn(cur.target);
     return { vid: cur.vid };
