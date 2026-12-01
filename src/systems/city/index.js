@@ -50,6 +50,7 @@ export default function create() {
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
+  const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
   let graph = { nodes: [], edges: [], classes: {} };
@@ -98,13 +99,13 @@ export default function create() {
     return t[layer];
   };
 
-  function indexBox(b) {
+  function indexBox(b, grid = boxGrid) {
     const x0 = Math.floor(b.minX / CELL), x1 = Math.floor(b.maxX / CELL);
     const z0 = Math.floor(b.minZ / CELL), z1 = Math.floor(b.maxZ / CELL);
     for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
       const k = i * 1000 + j;
-      if (!boxGrid.has(k)) boxGrid.set(k, []);
-      boxGrid.get(k).push(b);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(b);
     }
   }
   // התנגשות: קופסה לאינדקס + מנסרה ל-BVH
@@ -137,7 +138,7 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); }
+    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -298,14 +299,16 @@ export default function create() {
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
     },
-    collidersNear(x, z, r = 10) {
-      if (fb) return fb.api.collidersNear(x, z, r);
+    // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה)
+    collidersNear(x, z, r = 10, only) {
+      if (fb) return only === 'rail' ? [] : fb.api.collidersNear(x, z, r);
+      const grid = only === 'rail' ? railGrid : boxGrid;
       const out = [];
       const seen = new Set();
       const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
       const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
-        const l = boxGrid.get(i * 1000 + j);
+        const l = grid.get(i * 1000 + j);
         if (!l) continue;
         for (const b of l) {
           if (seen.has(b)) continue;
