@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // שער הביצועים הקבוע (סבב 4, יעד 45 fps על Intel HD 620) — כל מכונה מריצה לפני ואחרי שינוי.
-// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names]
+// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01]
 //   ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
 //
 // מסלול נסיעה קבוע באיכות low (ברירת המחדל במחשב של הבעלים), ביום (12:00) ובלילה (22:00):
@@ -15,11 +15,15 @@
 //   limit — התקרה הנוכחית ("אסור לרדת"): חריגה → כישלון (exit 1). מתעדכנת רק כלפי מטה, כשמשפרים.
 //   target — היעד ל-45 fps על HD 620. ‏--strict: גם חריגה מהיעד = כישלון.
 // זמני CPU תלויים במכונה: מודדים עומס JS קבוע (כיול) ומכפילים את תקרות ה-מ"ש ביחס למכונת הייחוס (בגבולות 0.5–4).
+// מסלול m01 (סבב 4 — מה שהבעלים באמת משחק, tests/perf/m01.mjs): ברגל ליד הטרמינל של שדה התעופה ונסיעה עד המוסך,
+// ב-1280×720 ‏dpr 1.5 — קריאות/משולשים בכל 150 מ' מול budget.m01 (calls = הגרוע, avgCalls = הממוצע). בשער המלא תמיד;
+// ב-‎--quick רק עם ‎--m01. ‏‎--no-m01 — בלי.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { runM01 } from './m01.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -32,6 +36,7 @@ const STEPS = QUICK ? 120 : 240;
 const STOPS = ['city_square', 'old_town_market', 'river_bridge_suspension', 'port_containers'];
 const TODS = QUICK ? [12] : [12, 22];
 const FPS = BUDGET.fps || 45;
+const M01 = !argv.includes('--no-m01') && (!QUICK || argv.includes('--m01'));
 
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const gpuArgs = process.env.TC3D_GPU
@@ -160,6 +165,8 @@ for (const tod of TODS) {
   runs.push({ tod, ...r, pageErrors: errs.slice(0, 5) });
   await page.close();
 }
+// מסלול m01 (אותו דפדפן, עמוד נפרד בגודל המסך של הבעלים)
+const m01 = M01 ? await runM01(browser, server.url) : null;
 await browser.close(); await server.close();
 
 // ---------- סיכום מול התקציב ----------
@@ -197,9 +204,16 @@ function check(kind, where, key, val, lim, isMs) {
   const L = isMs ? lim * k : lim;
   if (val > L + 1e-9) (kind === 'limit' ? fails : misses).push(`${where}.${key}: ${num(val)} > ${num(L)}${isMs && k !== 1 ? ` (${lim}×${num(k)})` : ''}`);
 }
+const m01Agg = m01 && m01.points.length ? {
+  calls: Math.max(...m01.points.map((p) => p.calls)),
+  avgCalls: Math.round(m01.points.reduce((a, p) => a + p.calls, 0) / m01.points.length),
+  tris: Math.max(...m01.points.map((p) => p.tris)),
+  canvasPx: m01.canvas.w * m01.canvas.h,
+} : null;
 for (const kind of ['limit', 'target']) {
   const B = BUDGET[kind];
   if (!B) continue;
+  if (m01Agg && B.m01) for (const key of ['calls', 'avgCalls', 'tris', 'canvasPx']) check(kind, 'm01', key, m01Agg[key], B.m01[key]);
   const T = B.total || {};
   check(kind, 'total', 'calls', agg.calls, T.calls);
   check(kind, 'total', 'tris', agg.tris, T.tris);
@@ -230,11 +244,15 @@ for (const [id, a] of Object.entries(agg.sys).sort((x, y) => y[1].calls - x[1].c
   console.log(`${id.padEnd(14)}${String(num(a.updateMs, 3)).padStart(9)}${String(num(a.frameMs, 3)).padStart(12)}${String(a.calls).padStart(9)}${String(Math.round(a.tris / 1000) + 'k').padStart(10)}`);
 }
 console.log(`סה"כ (הגרוע במסלול): קריאות ${agg.calls} · משולשים ${Math.round(agg.tris / 1000)}k · תוכניות ${agg.programs} · CPU ${num(agg.cpuMs)} מ"ש/פריים · הקצאות ${num(agg.allocKBPerStep, 1)} ק"ב/צעד`);
+if (m01) {
+  const w = m01.points.reduce((a, p) => (p.calls > a.calls ? p : a), m01.points[0]);
+  console.log(`\nm01 (טרמינל ברגל → המוסך, ${m01.route} מ', 1280×720 dpr 1.5, קנבס ${m01.canvas.w}×${m01.canvas.h}): קריאות — הגרוע ${m01Agg.calls} (${w.at}, ${w.d} מ'), ממוצע ${m01Agg.avgCalls} · משולשים ${Math.round(m01Agg.tris / 1000)}k${m01.errors.length ? ' · שגיאות: ' + m01.errors.join(' | ') : ''}`);
+}
 const T = (BUDGET.target && BUDGET.target.total) || {};
 console.log(`היעד (45 fps ב-HD 620): קריאות ≤${T.calls} · משולשים ≤${Math.round((T.tris || 0) / 1000)}k · תוכניות ≤${T.programs} · CPU ≤${T.cpuMs} מ"ש · הקצאות ≤${T.allocKBPerStep} ק"ב/צעד`);
 if (misses.length) console.log(`\nעדיין מעל היעד (${misses.length}):\n  ` + misses.join('\n  '));
 if (fails.length) console.log(`\n✗ חריגה מהתקרה (limit) — ${fails.length}:\n  ` + fails.join('\n  '));
 else console.log('\n✓ בתוך התקרה (limit)');
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ calibMs, k, agg, runs, fails, misses }, null, 1));
-const bad = fails.length || (STRICT && misses.length) || runs.some((r) => r.pageErrors.length);
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ calibMs, k, agg, runs, m01, m01Agg, fails, misses }, null, 1));
+const bad = fails.length || (STRICT && misses.length) || runs.some((r) => r.pageErrors.length) || (m01 && m01.errors.length);
 process.exit(bad ? 1 : 0);
