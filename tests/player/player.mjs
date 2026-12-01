@@ -59,6 +59,9 @@ const SCRIPT = () => {
   const snap = () => T.state().player;
   T.step(2);
   out.start = snap();
+  // E (action) לא מוציא מהרכב (B11)
+  T.input.tap('action'); T.step(30);
+  out.afterE = snap();
   // יציאה (F — use; ‏E = פעולה בלבד)
   T.input.tap('use');
   out.exit1 = T.step(10).player;
@@ -148,6 +151,7 @@ try {
   const [A, B] = runs;
   const o = A.o;
   ok('מתחילים ברכב', o.start.mode === 'drive' && !!o.start.vehicle);
+  ok('E (פעולה) לא מוציא מהרכב', o.afterE.mode === 'drive' && o.afterE.state === 'drive', `${o.afterE.mode}/${o.afterE.state}`);
   ok('F: יציאה — אנימציה (exit) ואז ברגל', o.exit1.state === 'exit' && o.exit1.mode === 'foot' && o.exited.state === 'idle', `${o.exit1.state} → ${o.exited.state}`);
   const dW = Math.hypot(o.walk.x - o.spot.x, o.walk.z - o.spot.z);
   ok('הליכה (2 שניות)', o.walk.state === 'walk' && dW > 3.5 && dW < 5, `${dW.toFixed(2)} מ', ${o.walk.speed} מ"ש`);
