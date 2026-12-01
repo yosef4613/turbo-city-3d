@@ -35,7 +35,7 @@
 - **מערכת:** police (`index.js` ‏onCollision — לבדוק מי פגע), missions (`police:busted` לא מכשיל/מאפס משימה; אין `police.setEnabled(false)` במירוצים).
 - **71da639:** עדיין (הקוד זהה). **1120841:** נוספה בדיקת "מי נכנס במי" (`police/index.js:790–795`); ‏2★ בעמידה 90 שנ' → ‏`spotted → busted` בלי הסלמה; ‏2★ בנהיגה 2 דק' בכביש הטבעתי, 2 ריצות (seed 1, 2) → ‏0 ‏`hitPolice`, הרמה נשארה 2 (או busted). החלק של המשימות (busted באמצע מירוץ משאיר משימה פעילה) — לא נבדק מחדש.
 
-#### B11 מקש E (פעולה במשימה) מוציא את השחקן מהרכב — כמו F (T27) — **1120841: עדיין** (`drive→foot`)
+#### B11 מקש E (פעולה במשימה) מוציא את השחקן מהרכב — כמו F (T27) — **תוקן ב-r3-bugfix ✓** (רק `use` — F/Enter — נכנס/יוצא; ‏regress: `drive→drive`; נוספה בדיקה ב-tests/player)
 - **שחזור:** `?test` → ברכב: `T.input.tap('action'); T.step(120); T.api('player').mode()` → ‏`'foot'`. במירוץ m08.s4 — "היכנס לרכב (F)" באמצע מירוץ נגד השעון.
 - **מצופה:** PLAN 12.1 — ‏use=F/Enter, ‏action=E רק לפעולה. **מערכת:** player (`index.js:433` ‏`pressed('use') || pressed('action')`).
 
@@ -49,7 +49,7 @@
 - **שחזור:** `T.api('player').teleport(2029,2040,Math.PI); T.input.hold('up'); T.step(600)` — הגשר נוטה מזרחה, הרכב ממשיך ישר ונופל ב-z≈2114 מ-11.4 ל-‎-1.7 מ'; אירועים: רק `collision terrain`. בכניסה (2029,2050) המהירות נופלת 59→17 קמ"ש.
 - **מצופה:** מעקה עם התנגשות (יש מעקה חזותי). **מערכת:** city (colliders למעקה, רמפה), vehicles.
 
-#### B12 יציאה מסירה בלב ים — יוסף הולך על קרקעית הים (T13) — **1120841: עדיין** (‏`foot`, ‏y=-11.6, במים)
+#### B12 יציאה מסירה בלב ים — יוסף הולך על קרקעית הים (T13) — **תוקן ב-r3-bugfix ✓** (מסירה יורדים רק ליבשה/מזח עד ~10 מ'; בלב ים — הודעה "אי אפשר לצאת כאן — התקרב לחוף או למזח" ואירוע `player:exit-blocked`. ‏T14 תוקן: עלייה לסירה מיידית, `state` עובר ל-`drive`)
 - **שחזור:** `?test&tod=15&seed=5` → `const V=T.api('vehicles'),P=T.api('player'),m=T.api('world').poi('marina'); const vid=V.spawn('motorboat',{x:885,z:m.z,heading:-Math.PI/2},{driver:'none'}); T.step(30); P.teleport(885,m.z+2.5,0); T.step(10); T.input.tap('use'); T.step(300); T.input.hold('up'); T.step(300); T.input.clear(); T.step(400); T.input.tap('use'); T.step(300); T.state().player` → ‏`mode:'foot', y:-7.28`.
 - **מצופה:** "אי אפשר לצאת כאן", או שחייה/החזרה לחוף. **מערכת:** player. (גם T14: אחרי כניסה לסירה `state` נשאר `'enter'` לתמיד.)
 

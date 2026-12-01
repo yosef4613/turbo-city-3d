@@ -59,8 +59,8 @@ const SCRIPT = () => {
   const snap = () => T.state().player;
   T.step(2);
   out.start = snap();
-  // יציאה (E)
-  T.input.tap('action');
+  // יציאה (F — use; ‏E = פעולה בלבד)
+  T.input.tap('use');
   out.exit1 = T.step(10).player;
   T.step(70);
   out.exited = snap();
@@ -94,7 +94,7 @@ const SCRIPT = () => {
   const c2 = T.state().vehicles.list.find((v) => v.id === out.start.vehicle);
   P.teleport(c2.x + Math.cos(c2.heading) * 3, c2.z + Math.sin(c2.heading) * 3, 0);
   T.step(2);
-  T.input.tap('action');
+  T.input.tap('use');
   out.enter1 = T.step(3).player;
   let entered = null;
   for (let i = 0; i < 120; i++) { const s = T.step(5).player; if (s.state === 'drive') { entered = i * 5; break; } }
@@ -148,7 +148,7 @@ try {
   const [A, B] = runs;
   const o = A.o;
   ok('מתחילים ברכב', o.start.mode === 'drive' && !!o.start.vehicle);
-  ok('E: יציאה — אנימציה (exit) ואז ברגל', o.exit1.state === 'exit' && o.exit1.mode === 'foot' && o.exited.state === 'idle', `${o.exit1.state} → ${o.exited.state}`);
+  ok('F: יציאה — אנימציה (exit) ואז ברגל', o.exit1.state === 'exit' && o.exit1.mode === 'foot' && o.exited.state === 'idle', `${o.exit1.state} → ${o.exited.state}`);
   const dW = Math.hypot(o.walk.x - o.spot.x, o.walk.z - o.spot.z);
   ok('הליכה (2 שניות)', o.walk.state === 'walk' && dW > 3.5 && dW < 5, `${dW.toFixed(2)} מ', ${o.walk.speed} מ"ש`);
   ok('ריצה ב-Shift', o.run.state === 'run' && o.run.speed > 6, `${o.run.speed} מ"ש`);
@@ -213,7 +213,7 @@ async function shots() {
     const { page } = await open(`?test=player&seed=5&tod=${tod}`);
     await page.evaluate(() => {
       const T = window.__TC3D, P = T.api('player');
-      T.input.tap('action'); T.step(80);
+      T.input.tap('use'); T.step(80);
       const car = T.state().vehicles.list[0];
       const spot = window.__open(car.x, car.z, 10);
       // פונים אל השמש (בערב — אל הפנס/השמיים המערביים)
@@ -249,7 +249,7 @@ async function shots() {
     await page.evaluate(() => {
       const T = window.__TC3D, P = T.api('player');
       window.__carId = P.vehicle();
-      T.input.tap('action'); T.step(80);
+      T.input.tap('use'); T.step(80);
       const car = T.state().vehicles.list.find((v) => v.id === window.__carId) || T.state().vehicles.list[0];
       const spot = window.__open(car.x, car.z, 25);
       P.teleport(spot.x, spot.z, 0); T.step(2);
@@ -282,11 +282,11 @@ async function shots() {
       const v = T.api('vehicles').get(window.__carId) || T.state().vehicles.list[0];
       const s = Math.sin(v.heading), c = Math.cos(v.heading);
       P.teleport(v.x - 3.2 * c - 1.5 * -s, v.z - 3.2 * s - 1.5 * c, v.heading); T.step(2);
-      T.input.tap('action');
+      T.input.tap('use');
     });
     await seq('enter_a', 30); await seq('enter_b', 40); await seq('enter_c', 25); await seq('enter_d', 30); await seq('enter_e', 60);
     // יציאה — רק אחרי שהכניסה הסתיימה (הדלת נסגרה)
-    await page.evaluate(() => { const T = window.__TC3D; for (let i = 0; i < 60 && T.state().player.state !== 'drive'; i++) T.step(2); T.step(20); T.input.tap('action'); });
+    await page.evaluate(() => { const T = window.__TC3D; for (let i = 0; i < 60 && T.state().player.state !== 'drive'; i++) T.step(2); T.step(20); T.input.tap('use'); });
     await seq('exit_a', 12); await seq('exit_b', 16); await seq('exit_c', 30);
     await page.close();
   }
@@ -308,7 +308,7 @@ async function shots() {
     await shot('5_far', () => { const T = window.__TC3D; T.input.release('boost'); T.input.tap('camera'); T.step(40); });
     await shot('6_near', () => { const T = window.__TC3D; T.input.tap('camera'); T.step(40); });
     await shot('7_hood', () => { const T = window.__TC3D; T.input.tap('camera'); T.step(40); });
-    await shot('8_back', () => { const T = window.__TC3D; T.input.tap('camera'); T.input.clear(); T.input.hold('down'); T.step(150); T.input.clear(); T.input.tap('action'); T.step(30); });
+    await shot('8_back', () => { const T = window.__TC3D; T.input.tap('camera'); T.input.clear(); T.input.hold('down'); T.step(150); T.input.clear(); T.input.tap('use'); T.step(30); });
     await shot('9_foot', () => { const T = window.__TC3D; T.step(60); T.input.hold('up'); T.step(70); });
     await page.close();
   }
