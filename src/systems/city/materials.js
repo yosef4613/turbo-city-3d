@@ -141,7 +141,7 @@ else if (fKind == 3.0 || fKind == 11.0) {
   base = mix(base, frameCol, frame * (1.0 - far));
   if (far > 0.0) base = mix(base, mix(tint0 * 0.42, frameCol, 1.0 - avgCov), far);
   float panel = h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr));
-  lit = mix(step(panel, uLit * 0.38) * (1.0 - frame) * (0.6 + 0.4 * fv), uLit * 0.38 * 0.7, far);
+  lit = mix(step(panel, uLit * 0.46) * (1.0 - frame) * (0.6 + 0.4 * fv), uLit * 0.46 * 0.7, far);
   litCol = panel < 0.25 ? vec3(1.0, 0.76, 0.46) : vec3(0.74, 0.86, 1.0);
   glassTint = tint0 * 0.42 * (0.85 + 0.3 * h31(vec3(seed, col, floor(flr * 0.5) + 5.0)));
   jit = (panel - 0.5) * 0.07;
@@ -245,7 +245,7 @@ float nightLit = lit * uNight * (1.0 - 0.35 * far);
 // פנים החדר: תקרה בהירה, חלק תחתון כהה יותר, וילון חלקי לחלק מהחלונות
 float interior = mix(0.55, 1.0, smoothstep(0.3, 0.85, fv));
 float curtain = step(0.7, rnd2) * (1.0 - smoothstep(0.0, 0.04, abs(fu - 0.5) - 0.18));
-emis += litCol * nightLit * (0.32 + 0.42 * rnd2) * interior * (1.0 - 0.5 * curtain * (1.0 - far));
+emis += litCol * nightLit * (0.45 + 0.55 * rnd2) * interior * (1.0 - 0.5 * curtain * (1.0 - far));
 // ביום — מעט אור פנים כדי שהזכוכית לא תהיה שחורה לגמרי
 emis += glassTint * glass * 0.08 * (1.0 - uNight);
 diffuseColor.rgb = base;
