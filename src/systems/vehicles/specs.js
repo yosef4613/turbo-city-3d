@@ -165,7 +165,9 @@ const T = {
 };
 
 // שמות ישנים (הגיבוי, מערכות אחרות) → הדגם
-export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup' };
+export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
+  // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
+  pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 export const TYPES = Object.keys(T);
 export const PRIVATE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
 export const SERVICE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];

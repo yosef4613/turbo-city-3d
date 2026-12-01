@@ -413,7 +413,7 @@ function postStep(v, dt, E) {
   } else {
     if (v.air) {
       const dist = Math.hypot(v.p.x - v.airStart.x, v.p.z - v.airStart.z);
-      E.emit('vehicle:landed', { vid: v.id, airtime: Math.round(v.airT * 100) / 100, distance: Math.round(dist * 10) / 10, spin: Math.round((v.airSpin * 180) / Math.PI) });
+      { const at = Math.round(v.airT * 100) / 100, ds = Math.round(dist * 10) / 10; E.emit('vehicle:landed', { vid: v.id, airtime: at, airTime: at, distance: ds, dist: ds, spin: Math.round((v.airSpin * 180) / Math.PI) }); }
       v.lastJump = { airtime: v.airT, distance: dist };
     }
     v.air = false; v.airGap = 0;

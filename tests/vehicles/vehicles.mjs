@@ -105,6 +105,8 @@ try {
     R.setCameraOverride(null);
     return { t0, t1, t2, f0, f1, f2, col, sir };
   });
+  const al = await page.evaluate(() => { const { V } = window.H; return ['pickup_old', 'tow_truck', 'race_car', 'boat_motor', 'shuki_coupe'].map((t) => { const id = V.spawn(t, V.testGround().spots.lane(1), { driver: 'none' }); const g = V.get(id); V.despawn(id); return [t, g && g.type]; }); });
+  ok('כינויי סוגים לתפקידי הסיפור', al.every(([, ty]) => !!ty) && al.find((a) => a[0] === 'tow_truck')[1] === 'tow' && al.find((a) => a[0] === 'boat_motor')[1] === 'motorboat', JSON.stringify(al));
   const keys = ['nitro', 'nitroOn', 'siren', 'brake', 'slip', 'drift'];
   ok('telemetry: כל השדות קיימים', keys.every((k) => k in tel.t0), keys.filter((k) => !(k in tel.t0)).join(','));
   ok('telemetry: nitro כמות 0..1, nitroOn בוליאני', tel.t0.nitro >= 0 && tel.t0.nitro <= 1 && typeof tel.t1.nitroOn === 'boolean' && tel.t1.nitroOn && tel.t1.nitro < tel.t0.nitro, `${tel.t0.nitro}→${tel.t1.nitro}, on=${tel.t1.nitroOn}`);
@@ -234,6 +236,7 @@ try {
     return r;
   });
   ok('רמפה: airborne + landed', jump.air > 0 && !!jump.land, JSON.stringify(jump.land));
+  ok('landed: גם airTime ו-dist (למשימות)', !!jump.land && Number.isFinite(jump.land.airTime) && Number.isFinite(jump.land.dist), JSON.stringify(jump.land));
   ok('רמפה: זמן באוויר ומרחק', jump.land && jump.land.airtime > 0.5 && jump.land.distance > 12, jump.land ? `${jump.land.airtime} שנ׳, ${jump.land.distance} מ'` : '');
   ok('רמפה: נוחת על הגלגלים', jump.minUp > 0.6 && jump.upEnd > 0.95, `up.y מזערי ${jump.minUp.toFixed(2)}, בסוף ${jump.upEnd.toFixed(3)}`);
 
