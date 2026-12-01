@@ -2,6 +2,10 @@
 // high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 150 מ'.
 // החומרים: CSM צריך הגדרה לכל חומר מואר. אנחנו סורקים את הסצנה (כל כמה פריימים ובכל add) ומגדירים —
 // בשרשור: onBeforeCompile קודם של מערכת אחרת נשמר ונקרא. רשת שלא רוצה צל: userData.shadow = false.
+// סבב 3 — מי מטיל צל באיזו שכבה (layers): לכל שכבה (cascade) ביט משלה (CASCADE_LAYER + i) במצלמת הצל, וכל מטיל
+// צל מקבל את הביטים של השכבות שבהן הוא רלוונטי. רמזים ב-userData של הרשת (מטרים מהמצלמה):
+// shadowMaxDist — לא מטיל צל בשכבות שמתחילות רחוק מזה (עצים קרובים, תפאורה קטנה) · shadowMinDist — לא בשכבות שנגמרות לפני זה.
+// בלי רמז — בכל השכבות (כמו קודם). חוסך את רוב המשולשים של מעברי הצל (עצים אלפים × 3 שכבות).
 // רשת ביטחון: חומר מואר שעוד לא נסרק מקבל ברירת מחדל של USE_CSM (רק השכבה האחרונה) — כדי שלא יקבל
 // את אור השמש פעמיים או שלוש (שכבה = אור כיווני).
 import * as THREE from 'three';
@@ -12,6 +16,7 @@ export const SHADOW_Q = {
   medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
   low: { cascades: 1, size: 1024, far: 150, splits: [1], radius: 1.5 },
 };
+const CASCADE_LAYER = 10;
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 export function createShadows({ scene, camera, renderer }) {
@@ -21,6 +26,8 @@ export function createShadows({ scene, camera, renderer }) {
   let q = null;
   const setup = new Map(); // material → { obc, key, definesHad }
   const dir = new THREE.Vector3(0, -1, 0);
+  let gen = 0; // מתחלף בכל build — הסריקה מחשבת מחדש את ביטי השכבות
+  let ranges = []; // [near, far] במטרים לכל שכבה
 
   function patchDefault(cascades) {
     // ברירת מחדל לחומרים שעוד לא נסרקו: USE_CSM עם השכבה האחרונה בלבד (המדים ריקים → linearDepth אינסופי)
@@ -28,9 +35,10 @@ export function createShadows({ scene, camera, renderer }) {
   }
   let csmParsChunk = '';
 
-  function build(level) {
+  // restored — אחרי שחזור הקשר WebGL: מפות הצל הישנות כבר לא קיימות (לא משחררים, רק מסירים)
+  function build(level, restored = false) {
     q = SHADOW_Q[level] || SHADOW_Q.high;
-    if (csm) disposeCsm();
+    if (csm) disposeCsm(restored);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     csm = new CSM({
@@ -39,13 +47,24 @@ export function createShadows({ scene, camera, renderer }) {
       customSplitsCallback: (n, near, far, target) => { for (const s of q.splits) target.push(s); },
     });
     csm.fade = q.cascades > 1;
+    // עומק הפוך: CSM בונה את ה-frustum הראשי מ-NDC של WebGL (‏z ‏-1..1); בעומק הפוך הקרוב = 1 והרחוק = 0
+    if (renderer.capabilities && renderer.capabilities.reversedDepthBuffer && csm.mainFrustum) { csm.mainFrustum.zNear = 1; csm.mainFrustum.zFar = 0; }
+    // סבב 3 (דוח ה-GPU): ב-CSM_FADE ‏margin = 0.25·edge² — בשכבה הראשונה edge=0 → ‏dist/0 (‏Inf, ו-0/0 = NaN על הקצה).
+    // NaN בפיקסל אחד נמרח ב-bloom על כל המסך ("מסך שחור"). מגנים על החלוקה.
+    C.lights_fragment_begin = C.lights_fragment_begin.replace('clamp( dist / margin, 0.0, 1.0 )', 'clamp( dist / max( margin, 1e-6 ), 0.0, 1.0 )');
     csmParsChunk = C.lights_pars_begin;
     patchDefault(q.cascades);
+    gen++;
+    ranges = q.splits.map((sp, i) => [(i ? q.splits[i - 1] : 0) * q.far * 0.8, sp * q.far * 1.2]);
+    csm.lights.forEach((l, i) => l.shadow.camera.layers.set(CASCADE_LAYER + i));
     for (const l of csm.lights) {
       l.shadow.radius = q.radius;
       l.shadow.normalBias = 0.04;
       l.shadow.blurSamples = 8;
       l.name = 'tc-sun-csm';
+      // עומק הפוך (סבב 3): three מסמן את מצלמת הצל רק בזמן הציור, אבל CSM מחשב את מטריצת ההטלה שלה לפני כן
+      // (ב-updateFrustums) — בלי זה מפת הצל הפוכה, ואין צללים בכלל
+      l.shadow.camera._reversedDepth = !!(renderer.capabilities && renderer.capabilities.reversedDepthBuffer);
     }
     // כל החומרים שהוגדרו — מחדש עם מספר השכבות החדש
     const old = [...setup.entries()];
@@ -108,6 +127,15 @@ export function createShadows({ scene, camera, renderer }) {
         const transp = mats.every((m) => m.transparent && m.opacity < 0.6);
         if (!transp) o.castShadow = true;
       }
+      if (o.castShadow && o.userData.tcShadowGen !== gen) {
+        o.userData.tcShadowGen = gen;
+        const mx = o.userData.shadowMaxDist, mn = o.userData.shadowMinDist;
+        for (let i = 0; i < 3; i++) {
+          const r = ranges[i];
+          const ok = r && (mx == null || r[0] < mx) && (mn == null || r[1] > mn);
+          if (ok) o.layers.enable(CASCADE_LAYER + i); else o.layers.disable(CASCADE_LAYER + i);
+        }
+      }
     });
     return n;
   }
@@ -126,9 +154,9 @@ export function createShadows({ scene, camera, renderer }) {
 
   function updateFrustums() { if (csm) { csm.updateFrustums(); syncUniforms(); } }
 
-  function disposeCsm() {
+  function disposeCsm(restored = false) {
     if (!csm) return;
-    for (const l of csm.lights) { l.dispose && l.dispose(); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); }
+    if (!restored) for (const l of csm.lights) { l.dispose && l.dispose(); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); }
     csm.remove();
     csm = null;
   }

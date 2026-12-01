@@ -83,6 +83,37 @@ try {
   ok('אולם התצוגה: כל הדגמים חונים', base.count >= 22, `${base.count} רכבים`);
   const ext = await page.evaluate(() => { const { V } = window.H; const id = V.spawn('sedan', V.testGround().spots.lane(3), { driver: 'none' }); const r = { door: V.setDoor(id, 'left', 0.5), seat: V.seat(id, 'driver'), doors: V.doors(id).length, st: V.state(id) }; V.despawn(id); return r; });
   ok('תוספות: setDoor, seat, doors, state', ext.door === true && ext.seat && Number.isFinite(ext.seat.eye.y) && ext.doors === 2 && ext.st && Number.isFinite(ext.st.rpm), JSON.stringify(ext.seat));
+  // סבב 3: שדות ה-telemetry שנסגרו (nitro כמות 0..1, nitroOn, siren, brake, slip, drift), setColor, ולהבת הניטרו
+  const tel = await page.evaluate(() => {
+    const { V, T, car } = window.H;
+    const id = car('wedge', V.testGround().spots.lane(2));
+    const t0 = V.telemetry(id);
+    const R = T.api('render');
+    // המצלמה ליד הרכב (רכבים רחוקים מדי לא מעודכנים בציור)
+    const look = () => { const g = V.get(id); R.setCameraOverride({ x: g.x + 6, y: g.y + 2, z: g.z + 6, lx: g.x, ly: g.y, lz: g.z, fov: 50 }); };
+    const flame = () => { look(); T.render(); const o = V.object3d(id); const f = o && o.children.find((c) => c.renderOrder === 5); return f ? f.visible : null; };
+    const f0 = flame();
+    for (let i = 0; i < 6; i++) { V.setControls(id, { throttle: 1, boost: 1, brake: 0, steer: 0, handbrake: 0 }); T.step(5); }
+    const t1 = V.telemetry(id), f1 = flame();
+    V.setControls(id, { throttle: 0, boost: 0, brake: 1 }); T.step(4);
+    const t2 = V.telemetry(id), f2 = flame();
+    V.setColor(id, '#2f7fd1');
+    const col = V.object3d(id).children[0].material.color.getHexString();
+    const pol = V.spawn('police', V.testGround().spots.lane(4), { driver: 'ai' }); V.setSiren(pol, true); T.step(1);
+    const sir = V.telemetry(pol).siren;
+    V.despawn(id); V.despawn(pol);
+    R.setCameraOverride(null);
+    return { t0, t1, t2, f0, f1, f2, col, sir };
+  });
+  const al = await page.evaluate(() => { const { V } = window.H; return ['pickup_old', 'tow_truck', 'race_car', 'boat_motor', 'shuki_coupe'].map((t) => { const id = V.spawn(t, V.testGround().spots.lane(1), { driver: 'none' }); const g = V.get(id); V.despawn(id); return [t, g && g.type]; }); });
+  ok('כינויי סוגים לתפקידי הסיפור', al.every(([, ty]) => !!ty) && al.find((a) => a[0] === 'tow_truck')[1] === 'tow' && al.find((a) => a[0] === 'boat_motor')[1] === 'motorboat', JSON.stringify(al));
+  const keys = ['nitro', 'nitroOn', 'siren', 'brake', 'slip', 'drift'];
+  ok('telemetry: כל השדות קיימים', keys.every((k) => k in tel.t0), keys.filter((k) => !(k in tel.t0)).join(','));
+  ok('telemetry: nitro כמות 0..1, nitroOn בוליאני', tel.t0.nitro >= 0 && tel.t0.nitro <= 1 && typeof tel.t1.nitroOn === 'boolean' && tel.t1.nitroOn && tel.t1.nitro < tel.t0.nitro, `${tel.t0.nitro}→${tel.t1.nitro}, on=${tel.t1.nitroOn}`);
+  ok('telemetry: brake 0..1 בבלימה, slip 0..1, drift מספר', tel.t2.brake > 0.5 && tel.t2.slip >= 0 && tel.t2.slip <= 1 && Number.isFinite(tel.t2.drift), JSON.stringify({ b: tel.t2.brake, s: tel.t2.slip, d: tel.t2.drift }));
+  ok('setSiren → telemetry.siren', tel.sir === true);
+  ok('setColor משנה את צבע המרכב', tel.col !== '' && tel.col !== 'ffffff', tel.col);
+  ok('להבת ניטרו: מוסתרת → נראית כש-nitroOn → נכבית', tel.f0 === false && tel.f1 === true && tel.f2 === false, `${tel.f0}/${tel.f1}/${tel.f2}`);
 
   // ---- 1) תאוצה 0–100 ----
   const acc = await page.evaluate(() => {
@@ -205,6 +236,7 @@ try {
     return r;
   });
   ok('רמפה: airborne + landed', jump.air > 0 && !!jump.land, JSON.stringify(jump.land));
+  ok('landed: גם airTime ו-dist (למשימות)', !!jump.land && Number.isFinite(jump.land.airTime) && Number.isFinite(jump.land.dist), JSON.stringify(jump.land));
   ok('רמפה: זמן באוויר ומרחק', jump.land && jump.land.airtime > 0.5 && jump.land.distance > 12, jump.land ? `${jump.land.airtime} שנ׳, ${jump.land.distance} מ'` : '');
   ok('רמפה: נוחת על הגלגלים', jump.minUp > 0.6 && jump.upEnd > 0.95, `up.y מזערי ${jump.minUp.toFixed(2)}, בסוף ${jump.upEnd.toFixed(3)}`);
 

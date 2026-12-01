@@ -2,11 +2,28 @@
 // התנגשויות (collide.js), אפקטים (fx.js), ומגרש ניסוי ב-?test=vehicles (testground.js).
 // "רכב אחד, שני נהגים": הרכב לא קורא מקלדת — מי שנוהג (player / traffic / police / missions) כותב setControls.
 // דרגות סימולציה: full (השחקן + 8 הקרובים אליו) · simple (קינמטי, רחוקים) · sleep (חונים בלי תנועה). הכול דטרמיניסטי.
+//
+// ---- החוזה המלא (12.5 + התוספות שנסגרו בסבב 3) ----
+// telemetry(vid) → {
+//   rpm, gear (‎-1 רוורס, 0 ניוטרל), load 0..1, onGround, airborne, kmh, speed (מ"ש, עם סימן),
+//   nitro    — כמות הניטרו שנשארה 0..1 (לא "פועל"!) · nitroOn — הניטרו פועל עכשיו (בוליאני; ללהבה, לקול, לממשק)
+//   siren    — הצופר פועל (רק לרכבי חירום) · lights — הפנסים דולקים
+//   brake    — עוצמת הבלימה 0..1 · braking — brake > 0.1 · handbrake — בלם יד
+//   slip     — עוצמת ההחלקה של הצמיגים 0..1 (המרבית) · slipMs — מהירות ההחלקה במ"ש
+//   drift    — זווית ההחלקה של הגוף במעלות (חיובי/שלילי לפי הצד; |drift| > 15 ≈ דריפט)
+//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline }
+// state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
+// doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
+// setDoor(vid, 'left'|'right', 0..1) → bool — פתיחת הדלת הקדמית (אנימציה בשיידר; רק kind 'car'). מי שפותח — סוגר (0).
+// seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
+//   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
+// setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
+// חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair } from './collide.js';
 import { createGround } from './ground.js';
@@ -104,6 +121,15 @@ export default function create() {
       wheels.frustumCulled = false;
       grp.add(wheels);
     }
+    // להבת ניטרו (קריאת ציור אחת, רק כשהניטרו פועל)
+    let flame = null;
+    if (G.flame) {
+      flame = new THREE.Mesh(G.flame, flameMaterial());
+      flame.visible = false;
+      flame.renderOrder = 5;
+      flame.frustumCulled = false;
+      grp.add(flame);
+    }
     const glassM = glass.material;
     if (G.door) {
       // ציר הדלת הקדמית: z בקצה הקדמי, x — רוחב הצד שם
@@ -113,7 +139,7 @@ export default function create() {
       paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
       glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
     }
-    v.vis = { grp, shell, glass, detail, lights, glow, wheels, paint, lightM, glowM, glassM, lod: false, dents: [] };
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: false, dents: [] };
     root.add(grp);
   }
 
@@ -576,6 +602,7 @@ export default function create() {
     const cam = R && R.camera();
     const dtR = Math.min(0.1, real || 1 / 60);
     realT += dtR;
+    flameMaterial().uniforms.uT.value = realT % 1000;
     if (cam) _cam.copy(cam.position);
     const night = !!(R && R.isNight());
     const sd = R && R.sunDirection();
@@ -639,6 +666,10 @@ export default function create() {
       L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.ds && (v.info.ds.feat || []).includes('taxiSign') ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
       vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;
       vis.glowM.uniforms.uNight.value = night ? 1 : 0.45;
+      if (vis.flame) {
+        const fOn = !!v.nitroOn && !v.destroyed;
+        vis.flame.visible = fOn;
+      }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
       // אפקטים
       if (d < 140) emitFx(v, dtR);
@@ -708,9 +739,12 @@ export default function create() {
     }
     // ניטרו: להבות מהפליטה
     if (v.nitroOn && info.kind !== 'boat') {
-      const ex = (info.ds.feat || []).includes('centerExhaust') ? [0] : (info.ds.feat || []).includes('quad') ? [-info.w * 0.34, info.w * 0.34] : [-info.w * 0.3];
-      for (const x of ex) {
-        _p.set(x, info.d.gc + 0.11, info.len / 2 + 0.05).applyMatrix4(M);
+      // אותן נקודות פליטה של המודל (mesh_car → glows.ex); בלי — הערכה
+      const gx = geomsFor(v.type, false).glows.ex;
+      const ex = gx ? gx.filter((e, i) => gx.length < 3 || i % 2 === 0).map((e) => [e[0], e[1], e[2] + 0.05])
+        : [[-info.w * 0.3, info.d.gc + 0.11, info.len / 2 + 0.05]];
+      for (const [x, y, z] of ex) {
+        _p.set(x, y, z).applyMatrix4(M);
         _w.set(0, 0, 1).transformDirection(M);
         const n = poissonish(70 * dt, v.vis.lights);
         for (let k = 0; k < n; k++) {

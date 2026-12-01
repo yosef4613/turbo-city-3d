@@ -148,6 +148,9 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     near.push(mk(geos[t].lod0, Math.min(typeCount[k], 1200), treeMat, true));
     mid.push(mk(geos[t].lod1, typeCount[k], treeMat, true));
     near[k].name = 'tree-near-' + t; mid[k].name = 'tree-mid-' + t;
+    // צללים (סבב 3): עצים קרובים — רק בשכבות הקרובות; רחוקים — לא בשכבה הקרובה ביותר ולא מעבר ל-450 מ'
+    near[k].userData.shadowMaxDist = 200;
+    mid[k].userData.shadowMinDist = 90; mid[k].userData.shadowMaxDist = 450;
   });
 
   // ---------- האטלס ל-billboard ----------
@@ -209,6 +212,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   // ---------- שיחים וקנים ----------
   const bushMat = treeMat;
   const bushes = mk(buildBushGeometry(), QUALITY.high.shrubCap, bushMat, true); bushes.name = 'shrubs';
+  bushes.userData.shadowMaxDist = 120; // שיחים — צל רק קרוב
   const reeds = mk(buildReedGeometry(), Math.round(QUALITY.high.shrubCap / 2), bushMat, false); reeds.name = 'reeds';
   const grass = mk(buildGrassGeometry(), QUALITY.high.grassCap, bushMat, false); grass.name = 'grass';
 

@@ -413,11 +413,23 @@ export default function create() {
         } else t.detail = { visible: false, dummy: true };
         t.dState = 1;
       }
-      if (t.detail && !t.detail.dummy) t.detail.visible = d < detailDist * 1.15;
+      if (t.detail && !t.detail.dummy) {
+        t.detail.visible = d < detailDist * 1.15;
+        // שחרור (סבב 3): אריח שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
+        // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
+        if (d > detailDist * 1.6 + TILE) {
+          root.remove(t.detail);
+          t.detail.geometry.dispose();
+          t.detail = null;
+          stats.detailFreed = (stats.detailFreed || 0) + 1;
+        }
+      }
     }
   }
 
-  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; }
+  // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
+  const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
+  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1); }
 
   return {
     id: 'city',
@@ -496,9 +508,11 @@ export default function create() {
       R.registerMaterial(mats.base, { wet: true, kind: 'sidewalk' });
       R.registerMaterial(mats.facade, { kind: 'building' });
       ctx.on('core:system-fallback', reAdd);
-      ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(e.value); });
+      // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
+      const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
+      ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
-      setQuality(ctx.settings.get('quality'));
+      setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });

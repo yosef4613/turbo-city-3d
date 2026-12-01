@@ -118,6 +118,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const spotGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const lampSets = [];
   const nears = [];
+  let nearK = 1; // רדיוס התפאורה הקרובה לפי האיכות (סבב 3)
   const mkNear = (geo, mat, n, R) => { const m = new NearMesh(geo, mat, n, R); nears.push(m); return m; };
   for (const kind of ['modern', 'classic']) {
     const list = L[kind];
@@ -126,6 +127,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const head = new THREE.InstancedMesh(kind === 'modern' ? headModern : headClassic, headMat, list.length);
     const spot = new THREE.InstancedMesh(spotGeo, spotMat, list.length);
     pole.castShadow = true; pole.receiveShadow = false;
+    (pole.mesh || pole).userData.shadowMaxDist = 50; // צל העמודים — רק בשכבת הצל הקרובה ביותר (סבב 3)
     list.forEach((l, k) => {
       const y = env.H(l.x, l.z) + 0.1 + CURB_H;
       // הכיוון: heading → וקטור קדימה (sin h, -cos h); הזרוע (+x מקומי) לכיוון הזה
@@ -244,7 +246,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
   if (nH) group.add(sigPole.mesh, sigArm.mesh, sigHead.mesh, lens.mesh);
-  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; (m.mesh || m).userData.shadowMaxDist = 50; });
 
   // ---------- ספסלים, פחים, ברזי כיבוי ותמרורי עצור ----------
   const street = { bench: [], bin: [], hydrant: [], stop: [] };
@@ -535,7 +537,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       if (changed && lens.instanceColor) lens.instanceColor.needsUpdate = true;
     }
     applyFallen();
-    if (cam) for (const m of nears) m.refresh(cam.x, cam.z);
+    if (cam) for (const m of nears) m.refresh(cam.x, cam.z, m.R * nearK);
   }
   if (lens.instanceColor) lens.instanceColor.needsUpdate = true;
   setLampColors(0);
@@ -544,6 +546,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   function setArmMode(v) { if (v !== armMode) { armMode = v; for (const h of signalHeads) h.armState = v; sigState.fill(''); } }
   return {
     armMode: setArmMode,
+    setNearK(k) { if (k !== nearK) { nearK = k; for (const m of nears) m.dirty = true; } },
     group, breakProp, step, hits, frame, near,
     breakables, signalHeads, bbAtlas, signAtlas,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

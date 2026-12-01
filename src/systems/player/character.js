@@ -1,9 +1,12 @@
-// יוסף יהודה — הדמות בקוד בלבד (בלי קובצי מודל): SkinnedMesh אחד, 3 חומרים (בד · עור ושיער · מבריק), שלד של 18 עצמות.
-// "ריאליזם מסוגנן": פרופורציות אמיתיות (1.78 מ'), צורות נקיות, פרטים מעטים ומדויקים —
-// חולצה מכופתרת לבנה (צווארון, פס כפתורים, כיס, חפתים), מכנסיים ארוכים כהים, חגורה, נעלי עור כהות, שיער קצר.
+// יוסף יהודה — הדמות בקוד בלבד (בלי קובצי מודל): SkinnedMesh אחד, 3 חומרים = 3 קריאות ציור (בד · עור ושיער · מבריק),
+// שלד של 18 עצמות, ‎~9.8 אלף משולשים. "ריאליזם מסוגנן": פרופורציות אמיתיות (1.78 מ'), צורות נקיות, פרטים מעטים ומדויקים —
+// חולצה מכופתרת לבנה (צווארון, פס כפתורים, כיס, חפתים), מכנסיים ארוכים כהים, חגורה, נעלי עור כהות.
+// הראש (פנים חלקות, עיניים, עפעפיים, אוזניים, שיער קצר, זקן קצר אופציונלי) — head.js; כפות ידיים עם אצבעות — handParts.
+// טקסטורות Canvas קטנות בלבד: ראש 512² (+ חספוס 128²), קשתית 128², אריג 64².
 // הצירים (מרחב הדמות): Y למעלה, הדמות מסתכלת אל ‎-Z, ימין הדמות = ‎+X. כל העצמות בתנוחת הבסיס — סיבוב אפס,
 // הגפיים מצביעות אל ‎-Y (הידיים תלויות, כפות פונות פנימה). התנועה עצמה — animator.js.
 import * as THREE from 'three';
+import { buildHead, HEAD_O, patchMaterial, weaveCanvas } from './head.js';
 
 // ---------- מידות ----------
 export const DIM = {
@@ -64,7 +67,6 @@ export { PARENT };
 const MAT_CLOTH = 0, MAT_SKIN = 1, MAT_GLOSS = 2;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const gauss = (x, s) => Math.exp(-(x * x) / (s * s));
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -73,21 +75,32 @@ const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 // כל חלק: קודקודים, משולשים, צבע לקודקוד, חומר, ומשקלי עצמות (פונקציה של המיקום בתנוחת הבסיס).
 class Builder {
   constructor() {
-    this.pos = []; this.nrm = []; this.col = []; this.si = []; this.sw = [];
+    this.pos = []; this.nrm = []; this.col = []; this.uv = []; this.si = []; this.sw = [];
     this.idx = [[], [], []];
   }
-  // part: {p:[x,y,z...], i:[...], color:(x,y,z)=>[r,g,b] | [r,g,b], mat, w:(x,y,z)=>[[bone,weight]...], mirror?:bool, flat?}
+  // part: {p:[x,y,z...], i:[...], n?:[...] (נורמלים מוכנים), uv?:[...] (מפה; בלי — uv שלילי = בלי מפה),
+  //        cols?:[r,g,b...] | color:(x,y,z,nx,ny,nz)=>[r,g,b] | [r,g,b], mat, w:(x,y,z)=>[[bone,weight]...]}
+  // בד מקבל uv של אריג (הקרנה לפי הציר הדומיננטי של הנורמל). משולשים מנוונים (שטח אפס, למשל בקטבים) — מושמטים.
   add(part) {
     const { p, i } = part;
-    const n = computeNormals(p, i);
+    const n = part.n || computeNormals(p, i);
     const base = this.pos.length / 3;
-    const cf = typeof part.color === 'function' ? part.color : () => part.color;
+    const cf = part.cols ? null : typeof part.color === 'function' ? part.color : () => part.color;
+    const cloth = part.mat === MAT_CLOTH;
     for (let k = 0; k < p.length; k += 3) {
       const x = p[k], y = p[k + 1], z = p[k + 2];
       this.pos.push(x, y, z);
       this.nrm.push(n[k], n[k + 1], n[k + 2]);
-      const c = cf(x, y, z, n[k], n[k + 1], n[k + 2]);
+      const c = part.cols ? [part.cols[k], part.cols[k + 1], part.cols[k + 2]] : cf(x, y, z, n[k], n[k + 1], n[k + 2]);
       this.col.push(c[0], c[1], c[2]);
+      if (part.uv) this.uv.push(part.uv[(k / 3) * 2], part.uv[(k / 3) * 2 + 1]);
+      else if (cloth) {
+        const ax = Math.abs(n[k]), ay = Math.abs(n[k + 1]), az = Math.abs(n[k + 2]);
+        const S = 46; // ~2.2 ס"מ לאריח
+        if (ay > ax && ay > az) this.uv.push(x * S, z * S);
+        else if (ax > az) this.uv.push(z * S, y * S);
+        else this.uv.push(x * S, y * S);
+      } else this.uv.push(-1, -1);
       const ws = normW(part.w(x, y, z));
       for (let j = 0; j < 4; j++) {
         this.si.push(ws[j] ? ws[j][0] : 0);
@@ -95,9 +108,16 @@ class Builder {
       }
     }
     const dst = this.idx[part.mat];
-    for (const v of i) dst.push(v + base);
+    for (let k = 0; k < i.length; k += 3) {
+      const a = i[k] * 3, b = i[k + 1] * 3, c = i[k + 2] * 3;
+      const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+      const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * cx + cy * cy + cz * cz < 1e-18) continue;
+      dst.push(i[k] + base, i[k + 1] + base, i[k + 2] + base);
+    }
   }
-  // הגדלה קלה של כל מה שצמוד לעצם אחת (למשל הראש) סביב נקודה — "ריאליזם מסוגנן": ראש גדול ב-4%
+  // הגדלה קלה של כל מה שצמוד לעצם אחת (למשל הראש) סביב נקודה
   scaleBone(bone, center, k) {
     for (let v = 0; v < this.pos.length / 3; v++) {
       if (this.si[v * 4] !== bone || this.sw[v * 4] < 0.999) continue;
@@ -109,6 +129,7 @@ class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     const all = [];
@@ -255,7 +276,6 @@ function blob({ c = [0, 0, 0], r, seg = [16, 12], n = 2, deform = null, m = null
   return { p, i: idx };
 }
 
-const rotM = (x, y, z, order = 'XYZ') => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, order));
 
 // שיקוף חלק (שמאל → ימין): x → ‎-x והיפוך כיוון המשולשים
 function mirror(part) {
@@ -285,7 +305,8 @@ function chainW(list, blend) {
 
 // ---------- הדמות ----------
 export function buildCharacter(opts = {}) {
-  const o = { sleeves: 'long', kippah: false, stubble: true, ...opts };
+  // beard: 'short' (זקן קצר מטופח — ברירת המחדל) | 'stubble' (זיפים) | 'none'
+  const o = { sleeves: 'long', kippah: false, beard: 'short', ...opts };
   const C = Object.fromEntries(Object.entries({ ...LOOK, ...(opts.colors || {}) }).map(([k, v]) => [k, lin(v)]));
   const bld = new Builder();
 
@@ -447,241 +468,40 @@ export function buildCharacter(opts = {}) {
   // ===== צוואר =====
   {
     const rings = [];
-    for (const [y, rx, rz, z] of [[1.47, 0.062, 0.064, 0.016], [1.52, 0.058, 0.06, 0.016], [1.56, 0.056, 0.058, 0.014], [1.60, 0.057, 0.058, 0.012], [1.64, 0.058, 0.058, 0.014]]) {
-      rings.push({ c: [0, y, z], rx, rf: rz, rb: rz, n: 2 });
+    // [y, rx, rf (קדימה), rb (אחורה — העורף מתעבה אל הגולגולת), z]
+    for (const [y, rx, rz, rb, z] of [[1.47, 0.062, 0.064, 0.064, 0.016], [1.52, 0.058, 0.06, 0.06, 0.016], [1.56, 0.056, 0.058, 0.06, 0.014], [1.60, 0.057, 0.058, 0.068, 0.012], [1.64, 0.058, 0.056, 0.072, 0.014]]) {
+      rings.push({ c: [0, y, z], rx, rf: rz, rb, n: 2 });
     }
     const part = loft(rings, 16);
     const nw = chainW([[B.head, 9], [B.neck, DIM.headY + 0.015], [B.chest, DIM.neckY - 0.01]], 0.03);
     bld.add({ ...part, mat: MAT_SKIN, color: (x, y, z) => mulc(C.skin, 0.84 + 0.16 * smooth(1.5, 1.575, y) - 0.1 * gauss(y - 1.585, 0.02) * (z < 0 ? 1 : 0)), w: (x, y) => nw(y) });
   }
 
-  // ===== ראש =====
-  // רשת צפופה בפנים (אזימוט וגובה לא אחידים), האף והסנטר — עיוות של הרשת עצמה (בלי "גושים" מודבקים)
-  const HC = [0, 1.676, 0.0], HR = [0.0775, 0.112, 0.099];
-  const noseP = (X, v) => {
-    // בליטה קדימה (מטרים): גשר → קצה → בסיס, וכנפי האף
-    const vb = 0.2, vt = -0.25;
-    let P = 0;
-    if (v < vb + 0.06) {
-      const t = clamp01((vb - v) / (vb - vt));
-      const sig = 0.0058 + 0.0042 * t;
-      const ridge = (0.0018 + 0.0165 * Math.pow(t, 1.7)) * smooth(vb + 0.06, vb - 0.04, v) * (1 - smooth(vt, vt - 0.085, v));
-      P += ridge * Math.exp(-((X / sig) ** 2));
-    }
-    P += 0.0052 * gauss(v - vt + 0.012, 0.05) * Math.exp(-((X / 0.0092) ** 2)); // קצה מעוגל
-    P += 0.0062 * gauss(v + 0.295, 0.042) * (gauss(Math.abs(X) - 0.0128, 0.0062)); // כנפיים
-    return P;
-  };
-  const headDeform = (x, y, z, u, v, w) => {
-    let X = x, Y = y, Z = z;
-    const wf = -w;
-    if (wf > 0.5) Z = -(0.5 + (wf - 0.5) * 0.7) * HR[2];
-    // לסת: מתצרת למטה, אבל עם זווית לסת רחבה וסנטר מרובע מעט
-    const jaw = smooth(-0.25, -1.0, v);
-    // מתחת לעצמות הלחיים החתך "מרובע" יותר — לסת גברית ולא סנטר מחודד
-    const box = 0.28 * smooth(-0.25, -0.85, v);
-    const cmax = Math.sqrt(Math.max(1e-6, 1 - v * v));
-    X *= 1 + box * (1 - Math.min(1, (u / cmax) ** 2));
-    X *= 1 - 0.2 * jaw;
-    X *= 1 + 0.22 * smooth(-0.3, -0.75, v);
-    X *= 1 + 0.07 * gauss(v + 0.58, 0.16) * gauss(w - 0.05, 0.42); // זווית הלסת
-    if (w > 0) Z *= 1 - 0.4 * smooth(-0.1, -0.95, v); else Z *= 1 - 0.05 * jaw;
-    if (v < -0.6 && w < 0) Z -= 0.0065 * smooth(-0.6, -0.92, v) * gauss(u, 0.42); // סנטר
-    if (v < -0.85) Y -= 0.006 * smooth(-0.85, -1, v) * (w < 0 ? 1 : 0.3);
-    X *= 1 + 0.05 * gauss(v + 0.1, 0.25) * (w < 0 ? 1 : 0.35); // לחיים
-    X *= 1 - 0.03 * gauss(v - 0.32, 0.18) * gauss(w + 0.3, 0.5); // רקות
-    if (w > 0 && v > -0.2) Z *= 1.035; // עורף
-    if (w < -0.35) {
-      const fr = smooth(-0.35, -0.6, w);
-      Z -= 0.005 * gauss(v - 0.27, 0.08) * gauss(u, 0.6) * fr; // רכס הגבות
-      Z += 0.0062 * gauss(v - 0.125, 0.075) * gauss(Math.abs(u) - 0.39, 0.16) * fr; // שקעי העיניים
-      Z -= 0.003 * gauss(v + 0.08, 0.1) * gauss(Math.abs(u) - 0.5, 0.16) * fr; // עצמות לחיים
-      Z -= noseP(X, v) * fr;
-      Z -= 0.0042 * gauss(v + 0.475, 0.05) * gauss(X, 0.018) * fr; // שפה עליונה
-      Z -= 0.0046 * gauss(v + 0.6, 0.048) * gauss(X, 0.016) * fr; // שפה תחתונה
-      Z += 0.0022 * gauss(v + 0.537, 0.022) * gauss(X, 0.021) * fr; // קו הפה
-      Z += 0.003 * gauss(v + 0.7, 0.05) * gauss(X, 0.02) * fr; // שקע מתחת לשפה
-    }
-    return [X, Y, Z];
-  };
-  const headPoint = (az, el) => {
-    const u = Math.cos(el) * Math.sin(az), v = Math.sin(el), w = Math.cos(el) * Math.cos(az);
-    const q = headDeform(u * HR[0], v * HR[1], w * HR[2], u, v, w);
-    return [HC[0] + q[0], HC[1] + q[1], HC[2] + q[2]];
-  };
-  const faceZ = (x, y) => {
-    let best = null, bd = Infinity;
-    let az0 = Math.PI, el0 = 0, span = 1.2;
-    for (let pass = 0; pass < 5; pass++) {
-      for (let a = -6; a <= 6; a++) for (let e = -6; e <= 6; e++) {
-        const az = az0 + (a / 6) * span, el = el0 + (e / 6) * span;
-        const q = headPoint(az, el);
-        const d = (q[0] - x) ** 2 + (q[1] - y) ** 2;
-        if (d < bd) { bd = d; best = [az, el, q[2]]; }
-      }
-      az0 = best[0]; el0 = best[1]; span /= 4;
-    }
-    return best[2];
-  };
+  // ===== ראש (head.js): משטח חלק אחד + מפת Canvas, עיניים, עפעפיים, אוזניים =====
   const headW = () => [[B.head, 1]];
-  {
-    const NA = 42, NE = 30, EL0 = -0.22;
-    const p = [], idx = [], vv = [];
-    for (let j = 0; j <= NE; j++) {
-      const t = -1 + (2 * j) / NE;
-      const el = t >= 0 ? EL0 + (Math.PI / 2 - EL0) * Math.pow(t, 1.35) : EL0 - (Math.PI / 2 + EL0) * Math.pow(-t, 1.35);
-      for (let k = 0; k < NA; k++) {
-        const sv = -1 + (2 * k) / NA;
-        const az = Math.PI + Math.PI * Math.sign(sv) * Math.pow(Math.abs(sv), 1.45);
-        const q = headPoint(az, el);
-        p.push(q[0], q[1], q[2]);
-        vv.push(Math.sin(el));
-      }
+  const head = buildHead(C, { beard: o.beard });
+  const MATS = { cloth: MAT_CLOTH, skin: MAT_SKIN, gloss: MAT_GLOSS };
+  for (const part of head.parts) bld.add({ ...part, mat: MATS[part.mat], w: headW });
+  if (o.kippah) {
+    // כיפה קטנה על הקודקוד (אופציה — כבויה כברירת מחדל)
+    const kp = [], ki = [];
+    const R = 4, S = 20, cy = HEAD_O[1] + 0.031, cz = HEAD_O[2] + 0.012;
+    const rad = [0.0735 + 0.0075, 0.084 + 0.012, 0.097 + 0.0105];
+    const d0 = new THREE.Vector3(0, Math.sin(1.15), Math.cos(1.15));
+    const t1 = new THREE.Vector3(1, 0, 0), t2 = new THREE.Vector3().crossVectors(d0, t1);
+    for (let r = 0; r <= R; r++) for (let k = 0; k < S; k++) {
+      const ang = (0.5 * r) / R, ph = (k / S) * Math.PI * 2;
+      const d = d0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t1, Math.cos(ph) * Math.sin(ang)).addScaledVector(t2, Math.sin(ph) * Math.sin(ang));
+      const l = 1 / Math.hypot(d.x / rad[0], d.y / rad[1], d.z / rad[2]);
+      const lift = 1 + (0.002 - 0.0015 * (r / R)) / l;
+      kp.push(d.x * l * lift, cy + d.y * l * lift, cz + d.z * l * lift);
     }
-    for (let j = 0; j < NE; j++) for (let k = 0; k < NA; k++) {
-      const a = j * NA + k, b2 = j * NA + ((k + 1) % NA), c = (j + 1) * NA + k, d = (j + 1) * NA + ((k + 1) % NA);
-      idx.push(a, b2, c, b2, d, c);
+    for (let r = 0; r < R; r++) for (let k = 0; k < S; k++) {
+      const a2 = r * S + k, b2 = r * S + ((k + 1) % S), c2 = (r + 1) * S + k, d2 = (r + 1) * S + ((k + 1) % S);
+      ki.push(a2, b2, c2, b2, d2, c2);
     }
-    fixWindingRadial(p, idx, HC);
-    let vi = 0;
-    bld.add({
-      p, i: idx, mat: MAT_SKIN, w: headW,
-      color: (x, y, z, nx, ny, nz) => {
-        let c = C.skin;
-        const ly = vv[vi++];
-        const front = z < -0.05 ? 1 : 0;
-        if (o.stubble) {
-          const jaw = smooth(-0.45, -0.7, ly) * (1 - smooth(0.0, 0.05, z)) * (1 - gauss(x, 0.012) * gauss(ly + 0.53, 0.06));
-          const lipUp = gauss(ly + 0.42, 0.04) * gauss(x, 0.02) * front;
-          c = mixc(c, mixc(C.skin, C.hair, 0.5), 0.16 * Math.min(1, jaw + lipUp * 0.6));
-        }
-        let ao = 1 - 0.1 * gauss(ly - 0.12, 0.08) * gauss(Math.abs(x) - 0.03, 0.02) * front; // שקעי העיניים
-        ao *= 1 - 0.14 * smooth(-0.75, -0.98, ly) * (z > -0.05 ? 1 : 0.4); // מתחת לסנטר
-        ao *= 1 - 0.18 * gauss(ly + 0.31, 0.03) * gauss(Math.abs(x) - 0.007, 0.006) * (ny < -0.2 ? 1 : 0) * front; // נחיריים
-        c = mulc(c, ao);
-        // שפתיים — גוון ורדרד־חום
-        const lipU = gauss(ly + 0.475, 0.03) * gauss(x, 0.016), lipL = gauss(ly + 0.59, 0.035) * gauss(x, 0.014);
-        c = mixc(c, C.lip, Math.min(0.85, 0.8 * lipU + 0.9 * lipL) * front);
-        c = mulc(c, 1 - 0.5 * gauss(ly + 0.537, 0.02) * gauss(x, 0.019) * front);
-        // לחיים מעט חמות
-        c = mixc(c, C.lip, 0.1 * gauss(ly + 0.12, 0.18) * gauss(Math.abs(x) - 0.045, 0.025) * front);
-        return c;
-      },
-    });
-
-    // שפתיים: שתי בליטות דקות וקו פה כהה — עדינות, שקועות ברובן בפנים
-    {
-      const yU = 1.6215, yL = 1.6105, yM = 1.6162;
-      const up = blob({ c: [0, yU, faceZ(0, yU) + 0.0031], r: [0.0185, 0.0036, 0.0036], seg: [12, 4],
-        deform: (x, y, z) => [x, y - 0.0016 * (x / 0.0185) ** 2 + (y > 0 ? 0.0008 * gauss(x, 0.004) * -1 : 0), z + 0.0034 * (x / 0.0185) ** 2] });
-      bld.add({ ...up, mat: MAT_SKIN, w: headW, color: mixc(C.skin, C.lip, 0.55) });
-      const lo = blob({ c: [0, yL, faceZ(0, yL) + 0.0032], r: [0.0165, 0.0043, 0.0041], seg: [12, 4],
-        deform: (x, y, z) => [x, y + 0.0012 * (x / 0.0165) ** 2, z + 0.0034 * (x / 0.0165) ** 2] });
-      bld.add({ ...lo, mat: MAT_SKIN, w: headW, color: mixc(C.skin, C.lip, 0.62) });
-      const line = blob({ c: [0, yM, faceZ(0, yM) + 0.0016], r: [0.0205, 0.0009, 0.0028], seg: [12, 3],
-        deform: (x, y, z) => [x, y + 0.0011 * (x / 0.0205) ** 2, z + 0.0036 * (x / 0.0205) ** 2] });
-      bld.add({ ...line, mat: MAT_SKIN, w: headW, color: mulc(C.lip, 0.45) });
-    }
-
-    // עיניים: לובן, קשתית, אישון, קו ריסים, עפעף; גבות; אוזניים
-    for (const sx of [-1, 1]) {
-      const ex = sx * 0.0315, ey = 1.6855;
-      const ez = faceZ(ex, ey) + 0.0042;
-      const scl = blob({ c: [ex, ey, ez], r: [0.0125, 0.0078, 0.0072], seg: [12, 7] });
-      bld.add({ ...scl, mat: MAT_GLOSS, w: headW, color: C.sclera });
-      const iris = blob({ c: [ex - sx * 0.0004, ey + 0.0004, ez - 0.006], r: [0.0059, 0.0059, 0.0021], seg: [10, 4] });
-      bld.add({ ...iris, mat: MAT_GLOSS, w: headW, color: C.iris });
-      const pupil = blob({ c: [ex - sx * 0.0004, ey + 0.0004, ez - 0.0079], r: [0.0024, 0.0024, 0.0007], seg: [6, 3] });
-      bld.add({ ...pupil, mat: MAT_GLOSS, w: headW, color: [0.008, 0.008, 0.008] });
-      const lid = blob({ c: [ex, ey + 0.0074, ez - 0.004], r: [0.0138, 0.0019, 0.0046], seg: [10, 4],
-        deform: (x, y, z) => [x, y - 0.0042 * (x / 0.0138) ** 2, z + 0.0022 * (x / 0.0138) ** 2] });
-      bld.add({ ...lid, mat: MAT_SKIN, w: headW, color: mulc(C.brow, 1.1) });
-      const lidSkin = blob({ c: [ex, ey + 0.0103, ez - 0.0024], r: [0.0146, 0.0034, 0.0052], seg: [10, 4],
-        deform: (x, y, z) => [x, y - 0.0036 * (x / 0.0146) ** 2, z] });
-      bld.add({ ...lidSkin, mat: MAT_SKIN, w: headW, color: mulc(C.skin, 0.9) });
-      const low = blob({ c: [ex, ey - 0.0075, ez - 0.003], r: [0.012, 0.0018, 0.0042], seg: [8, 3],
-        deform: (x, y, z) => [x, y + 0.002 * (x / 0.012) ** 2, z + 0.0015 * (x / 0.012) ** 2] });
-      bld.add({ ...low, mat: MAT_SKIN, w: headW, color: mulc(C.skin, 0.88) });
-      const bx = sx * 0.0345, by = 1.7045;
-      const brow = blob({ c: [bx, by, faceZ(bx, by) - 0.0004], r: [0.0188, 0.0033, 0.0038], seg: [10, 4], m: rotM(0, sx * 0.22, sx * -0.06),
-        deform: (x, y, z) => [x, y - 0.0026 * (x / 0.0188) ** 2 + (sx * x > 0 ? -0.0016 * (x / 0.0188) ** 2 : 0.0006), z + 0.003 * (x / 0.0188) ** 2] });
-      bld.add({ ...brow, mat: MAT_SKIN, w: headW, color: C.brow });
-      const ear = blob({ c: [sx * (HR[0] - 0.001), 1.674, 0.012], r: [0.0085, 0.028, 0.0175], seg: [10, 7], m: rotM(-0.14, sx * 0.14, 0),
-        deform: (x, y, z) => [x * (1 - 0.35 * (y < 0 ? -y / 0.028 : 0)), y, z * (1 - 0.25 * (y < -0.01 ? 1 : 0))] });
-      bld.add({ ...ear, mat: MAT_SKIN, w: headW, color: (x) => mulc(C.skin, Math.abs(x) > HR[0] + 0.004 ? 0.97 : 0.8) });
-    }
-
-    // שיער קצר: כיפה מעל הגולגולת לפי קו שיער, עם דעיכה לעור בקצוות ("פייד")
-    {
-      const su = 32, sv = 10;
-      const p = [], idx = [], cols = [];
-      // קו השיער (גובה מנורמל v) לפי זווית: 0 = אחורה, π = קדימה
-      const hairline = (az) => {
-        const f = Math.cos(az); // 1 אחורה, ‎-1 קדימה
-        const side = Math.abs(Math.sin(az));
-        const front = 0.46 + 0.07 * gauss(Math.abs(Math.sin(az)) - 0.5, 0.17) - 0.015 * gauss(Math.sin(az), 0.12); // מצח: מפרצים קלים ברקות
-        const temple = 0.26;
-        const back = -0.42;
-        if (f < 0) return front + (temple - front) * Math.pow(side, 2.2);
-        // מאחור: מהרקה, מעל האוזן, עד העורף
-        const aboveEar = 0.2 - 0.05 * side;
-        return aboveEar + (back - aboveEar) * Math.pow(f, 1.3);
-      };
-      for (let j = 0; j <= sv; j++) {
-        for (let k = 0; k < su; k++) {
-          const az = (k / su) * Math.PI * 2;
-          const vh = hairline(az);
-          const elMin = Math.asin(Math.max(-1, Math.min(1, vh)));
-          const t = j / sv; // 0 למעלה, 1 בקו השיער
-          const el = Math.PI / 2 - (Math.PI / 2 - elMin) * Math.pow(t, 0.9);
-          const q = headPoint(az, el);
-          const dx = q[0] - HC[0], dy = q[1] - HC[1], dz = q[2] - HC[2];
-          const L = Math.hypot(dx, dy, dz);
-          // עובי: נפח קטן למעלה, דק מאוד בקצוות
-          const top = Math.sin(el);
-          const thick = (0.004 + 0.0105 * smooth(0.1, 0.9, top) + 0.002 * (Math.cos(az) > 0 ? 1 : 0)) * (1 - smooth(0.72, 1.0, t)) + 0.0009;
-          const front = Math.cos(az) < 0 ? -Math.cos(az) : 0;
-          const lift = 0.003 * front * smooth(0.6, 0.9, t) * (1 - smooth(0.95, 1, t)); // מעט נפח מעל המצח
-          const s = (L + thick + lift) / L;
-          p.push(HC[0] + dx * s, HC[1] + dy * s, HC[2] + dz * s);
-          cols.push(t);
-        }
-      }
-      for (let j = 0; j < sv; j++) for (let k = 0; k < su; k++) {
-        const a = j * su + k, b = j * su + ((k + 1) % su), c = (j + 1) * su + k, d = (j + 1) * su + ((k + 1) % su);
-        idx.push(a, b, c, b, d, c);
-      }
-      // מכסה בפסגה
-      fixWindingRadial(p, idx, HC);
-      let vi = 0;
-      bld.add({
-        p, i: idx, mat: MAT_SKIN, w: headW,
-        color: (x, y, z) => {
-          const t = cols[vi++];
-          return mixc(C.hair, mixc(C.skin, C.hair, 0.45), smooth(0.8, 1.0, t));
-        },
-      });
-      if (o.kippah) {
-        // כיפה קטנה על הקודקוד (אופציה — כבויה כברירת מחדל)
-        const kp = [], ki = [];
-        const d0 = new THREE.Vector3(0, Math.sin(1.15), Math.cos(1.15));
-        const t1 = new THREE.Vector3(1, 0, 0), t2 = new THREE.Vector3().crossVectors(d0, t1);
-        const R = 5, S = 24;
-        for (let r = 0; r <= R; r++) for (let k = 0; k < S; k++) {
-          const ang = (0.5 * r) / R, ph = (k / S) * Math.PI * 2;
-          const d = d0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t1, Math.cos(ph) * Math.sin(ang)).addScaledVector(t2, Math.sin(ph) * Math.sin(ang));
-          const q = headPoint(Math.atan2(d.x, d.z), Math.asin(d.y));
-          const s2 = 1 + (0.017 - 0.004 * (r / R)) / Math.hypot(q[0] - HC[0], q[1] - HC[1], q[2] - HC[2]);
-          kp.push(HC[0] + (q[0] - HC[0]) * s2, HC[1] + (q[1] - HC[1]) * s2, HC[2] + (q[2] - HC[2]) * s2);
-        }
-        for (let r = 0; r < R; r++) for (let k = 0; k < S; k++) {
-          const a = r * S + k, b = r * S + ((k + 1) % S), c = (r + 1) * S + k, d = (r + 1) * S + ((k + 1) % S);
-          ki.push(a, b, c, b, d, c);
-        }
-        fixWindingRadial(kp, ki, HC);
-        bld.add({ p: kp, i: ki, mat: MAT_CLOTH, w: headW, color: C.kippah });
-      }
-    }
+    fixWindingRadial(kp, ki, [0, cy, cz]);
+    bld.add({ p: kp, i: ki, mat: MAT_CLOTH, w: headW, color: C.kippah });
   }
 
   // ===== ידיים (שרוולים, חפתים, כפות) =====
@@ -743,39 +563,12 @@ export function buildCharacter(opts = {}) {
   };
   armPart(-1); armPart(1);
 
-  // כף יד (שמאל; ימין — שיקוף). הכף פונה פנימה (+X לשמאל), האגודל קדימה (‎-Z)
-  const handParts = () => {
-    const parts = [];
-    const ox = -DIM.shoulderX, oy = DIM.wristY, oz = 0.01;
-    const palm = blob({ c: [ox + 0.002, oy - 0.052, oz], r: [0.0155, 0.05, 0.041], n: 2.8, seg: [10, 7],
-      deform: (x, y, z) => [x * (1 - 0.25 * smooth(0.02, -0.05, y)), y, z * (1 + 0.08 * smooth(0.02, -0.04, y))] });
-    parts.push(palm);
-    const fingers = [[-0.0255, 0.074, 0.0095], [-0.0085, 0.081, 0.0098], [0.0085, 0.077, 0.0095], [0.0245, 0.063, 0.0087]];
-    for (const [fz, flen, fr] of fingers) {
-      const L1 = flen * 0.55, L2 = flen * 0.45;
-      const base = [ox + 0.003, oy - 0.096, oz + fz];
-      const c1 = 0.3, c2 = 0.58; // כיפוף טבעי ורפוי (לכיוון הכף)
-      const m1 = rotM(0, 0, c1);
-      const seg1 = blob({ c: [0, 0, 0], r: [fr, L1 / 2 + fr * 0.5, fr * 1.05], seg: [6, 4], n: 2.3 });
-      const t1 = new THREE.Matrix4().makeTranslation(base[0], base[1], base[2]).multiply(m1).multiply(new THREE.Matrix4().makeTranslation(0, -L1 / 2, 0));
-      parts.push(applyM(seg1, t1));
-      const tip = new THREE.Vector3(0, -L1, 0).applyMatrix4(new THREE.Matrix4().makeTranslation(base[0], base[1], base[2]).multiply(m1));
-      const seg2 = blob({ c: [0, 0, 0], r: [fr * 0.92, L2 / 2 + fr * 0.4, fr * 0.97], seg: [6, 4], n: 2.3 });
-      const t2 = new THREE.Matrix4().makeTranslation(tip.x, tip.y, tip.z).multiply(rotM(0, 0, c1 + c2)).multiply(new THREE.Matrix4().makeTranslation(0, -L2 / 2, 0));
-      parts.push(applyM(seg2, t2));
-    }
-    // אגודל
-    const th1 = blob({ c: [0, 0, 0], r: [0.0115, 0.022, 0.0115], seg: [6, 4], n: 2.2 });
-    const tm = new THREE.Matrix4().makeTranslation(ox + 0.004, oy - 0.03, oz - 0.034).multiply(rotM(0.42, 0, 0.26)).multiply(new THREE.Matrix4().makeTranslation(0, -0.02, 0));
-    parts.push(applyM(th1, tm));
-    const th2 = blob({ c: [0, 0, 0], r: [0.0102, 0.019, 0.0102], seg: [6, 4], n: 2.2 });
-    const tm2 = new THREE.Matrix4().makeTranslation(ox + 0.004, oy - 0.03, oz - 0.034).multiply(rotM(0.42, 0, 0.26)).multiply(new THREE.Matrix4().makeTranslation(0, -0.042, 0)).multiply(rotM(0.1, 0, 0.3)).multiply(new THREE.Matrix4().makeTranslation(0, -0.017, 0));
-    parts.push(applyM(th2, tm2));
-    return parts;
-  };
-  for (const part of handParts()) {
-    bld.add({ ...part, mat: MAT_SKIN, w: () => [[B.handL, 1]], color: (x) => mulc(C.skin, x > -DIM.shoulderX + 0.008 ? 0.93 : 1) });
-    bld.add({ ...mirror(part), mat: MAT_SKIN, w: () => [[B.handR, 1]], color: (x) => mulc(C.skin, x < DIM.shoulderX - 0.008 ? 0.93 : 1) });
+  // כף יד (שמאל; ימין — שיקוף): כף, 4 אצבעות בשלושה פרקים ואגודל, בכיפוף רפוי טבעי.
+  // הכף פונה פנימה (+X לשמאל), האגודל קדימה (‎-Z). צבע: כף היד בהירה וורודה מעט, ציפורניים, פרקים.
+  for (const part of handParts(C)) {
+    bld.add({ ...part, mat: MAT_SKIN, w: () => [[B.handL, 1]] });
+    const mp = mirror(part);
+    bld.add({ ...mp, cols: part.cols, mat: MAT_SKIN, w: () => [[B.handR, 1]] });
   }
 
   // ===== רגליים (מכנסיים) =====
@@ -836,7 +629,6 @@ export function buildCharacter(opts = {}) {
   };
   shoePart(-1); shoePart(1);
 
-  bld.scaleBone(B.head, [0, 1.585, 0.01], 1.04);
   const geometry = bld.build();
 
   // ---------- שלד ----------
@@ -857,10 +649,25 @@ export function buildCharacter(opts = {}) {
   }
   const skeleton = new THREE.Skeleton(BONES.map((n) => bones[n]));
 
-  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0, envMapIntensity: 0.5 });
-  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 0.4 });
-  const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.05, envMapIntensity: 0.9 });
+  // חומרים (3 = 3 קריאות ציור): בד — מחוספס עם אריג עדין (64²) · עור ושיער — מפת הראש (512²) ועטיפת אור אדמדמה
+  // · מבריק — עיניים (מפת קשתית 128²), כפתורים, אבזם, נעלי עור. קודקוד עם uv שלילי לא מושפע מהמפה.
+  const texOf = (cv, repeat) => {
+    if (!cv) return null;
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = false;
+    t.anisotropy = 4;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } else { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
+    return t;
+  };
+  const weaveTex = texOf(weaveCanvas(), true), headTex = texOf(head.canvas, false), eyeTex = texOf(head.eyeCanvas, false);
+  const roughTex = texOf(head.roughCanvas, false);
+  if (roughTex) roughTex.colorSpace = THREE.NoColorSpace;
+  const cloth = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, envMapIntensity: 0.45, map: weaveTex }));
+  const skin = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: roughTex ? 1 : 0.56, roughnessMap: roughTex, metalness: 0, envMapIntensity: 0.35, map: headTex }), { skin: true });
+  const gloss = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.0, envMapIntensity: 0.9, map: eyeTex }));
   cloth.name = 'yosef-cloth'; skin.name = 'yosef-skin'; gloss.name = 'yosef-gloss';
+  const textures = [weaveTex, headTex, eyeTex, roughTex].filter(Boolean);
   const mesh = new THREE.SkinnedMesh(geometry, [cloth, skin, gloss]);
   mesh.name = 'yosef';
   mesh.add(bones.root);
@@ -875,19 +682,10 @@ export function buildCharacter(opts = {}) {
     dispose() {
       geometry.dispose();
       for (const m of [cloth, skin, gloss]) m.dispose();
+      for (const t of textures) t.dispose();
       skeleton.dispose();
     },
   };
-}
-
-function applyM(part, m) {
-  const p = part.p.slice();
-  const v = new THREE.Vector3();
-  for (let k = 0; k < p.length; k += 3) {
-    v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(m);
-    p[k] = v.x; p[k + 1] = v.y; p[k + 2] = v.z;
-  }
-  return { p, i: part.i };
 }
 
 function fixFacing(p, idx, dir) {
@@ -910,4 +708,136 @@ function fixWindingRadial(p, idx, c) {
     score += (uy * vz - uz * vy) * (p[a] - c[0]) + (uz * vx - ux * vz) * (p[a + 1] - c[1]) + (ux * vy - uy * vx) * (p[a + 2] - c[2]);
   }
   if (score < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+}
+
+// ---------- כף היד ----------
+// צינור לאורך מסלול: טבעות ניצבות למסלול, חתך סופר־אליפסה; מכסה מעוגל בקצה
+function tube(path, seg, side0, { capEnd = true, bulge = 0.8, n = 2.2 } = {}) {
+  const p = [], idx = [];
+  const T = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), tmp = new THREE.Vector3();
+  const pts = path.map((q) => new THREE.Vector3(...q.c));
+  const ex = 2 / n;
+  const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), ex);
+  for (let j = 0; j < path.length; j++) {
+    const a = pts[Math.max(0, j - 1)], b = pts[Math.min(path.length - 1, j + 1)];
+    T.subVectors(b, a).normalize();
+    S.copy(side0).addScaledVector(T, -side0.dot(T)).normalize();
+    U.crossVectors(T, S).normalize();
+    for (let k = 0; k < seg; k++) {
+      const th = (k / seg) * Math.PI * 2;
+      tmp.copy(pts[j]).addScaledVector(S, path[j].rs * sp(Math.cos(th))).addScaledVector(U, path[j].ru * sp(Math.sin(th)));
+      p.push(tmp.x, tmp.y, tmp.z);
+    }
+  }
+  const R = path.length;
+  for (let j = 0; j < R - 1; j++) for (let k = 0; k < seg; k++) {
+    const a = j * seg + k, b = j * seg + ((k + 1) % seg), c = (j + 1) * seg + k, d = (j + 1) * seg + ((k + 1) % seg);
+    idx.push(a, c, b, b, c, d);
+  }
+  if (capEnd) {
+    const last = pts[R - 1], prev = pts[R - 2];
+    T.subVectors(last, prev).normalize();
+    const ci = p.length / 3;
+    const r = Math.max(path[R - 1].rs, path[R - 1].ru) * bulge;
+    p.push(last.x + T.x * r, last.y + T.y * r, last.z + T.z * r);
+    for (let k = 0; k < seg; k++) idx.push((R - 1) * seg + k, (R - 1) * seg + ((k + 1) % seg), ci);
+  }
+  fixWinding(p, idx, path[0].c, path[R - 1].c);
+  return { p, i: idx };
+}
+
+function handParts(C) {
+  const parts = [];
+  const W = [-DIM.shoulderX, DIM.wristY, 0.01];
+  const palmDir = new THREE.Vector3(1, 0, 0); // לשמאל: הכף פונה אל ‎+X
+  const skinC = C.skin, palmC = mixc(C.skin, C.lip, 0.18).map((v) => v * 1.06), nailC = mixc(C.skin, [0.92, 0.78, 0.74], 0.55), knC = mixc(C.skin, C.lip, 0.12);
+  const colorize = (part, fn) => {
+    const cols = [];
+    for (let k = 0; k < part.p.length; k += 3) { const c = fn(part.p[k], part.p[k + 1], part.p[k + 2], k / 3); cols.push(c[0], c[1], c[2]); }
+    part.cols = cols;
+    return part;
+  };
+  // כף: לופט לאורך ‎-Y, חתך מלבן מעוגל (רוחב לאורך Z, עובי לאורך X)
+  {
+    const prof = [
+      [0.012, 0.0215, 0.0185, 0.0], [-0.008, 0.0255, 0.0175, -0.001], [-0.032, 0.035, 0.0158, -0.0025],
+      [-0.058, 0.0405, 0.0145, -0.001], [-0.079, 0.0415, 0.0128, 0.0005], [-0.091, 0.0385, 0.0112, 0.001],
+    ];
+    const path = prof.map(([dy, hw, ht, dz]) => ({ c: [W[0] + 0.001, W[1] + dy, W[2] + dz], rs: ht, ru: hw }));
+    const part = tube(path, 12, palmDir, { capEnd: true, bulge: 0.55, n: 2.3 });
+    parts.push(colorize(part, (x, y) => {
+      const palmSide = smooth(W[0] + 0.002, W[0] + 0.012, x);
+      return mixc(skinC, palmC, palmSide * smooth(W[1] - 0.01, W[1] - 0.03, y));
+    }));
+  }
+  // אצבעות: [z בסיס, ‎dy בסיס, אורכי פרקים, רדיוס, פיזור, כיפוף נוסף]
+  const F = [
+    [-0.0275, -0.084, [0.039, 0.024, 0.02], 0.0083, -0.07, 0.0],
+    [-0.0092, -0.088, [0.043, 0.027, 0.021], 0.0086, -0.02, 0.05],
+    [0.009, -0.086, [0.04, 0.025, 0.02], 0.0081, 0.03, 0.1],
+    [0.0255, -0.079, [0.031, 0.019, 0.018], 0.0071, 0.09, 0.16],
+  ];
+  const side = new THREE.Vector3(1, 0, 0);
+  for (const [fz, dy, L, r, spread, extra] of F) {
+    const base = new THREE.Vector3(W[0] + 0.0005, W[1] + dy + 0.008, W[2] + fz);
+    const curl = [0.22 + extra, 0.42 + extra, 0.28 + extra * 0.5];
+    // כיוון: למטה, מסובב סביב Z (כיפוף אל הכף: ‎+X) וסביב X (פיזור)
+    let ang = 0;
+    const pts = [{ c: base.toArray(), rs: r * 0.95, ru: r * 1.08 }];
+    let cur = base.clone().add(new THREE.Vector3(0, -0.008, 0));
+    pts.push({ c: cur.toArray(), rs: r * 0.98, ru: r * 1.08 });
+    const radii = [[r, r * 0.95], [r * 0.93, r * 0.86], [r * 0.85, r * 0.76]];
+    for (let s2 = 0; s2 < 3; s2++) {
+      ang += curl[s2];
+      const dir = new THREE.Vector3(Math.sin(ang), -Math.cos(ang), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), spread);
+      const mid = cur.clone().addScaledVector(dir, L[s2] * 0.5);
+      const end = cur.clone().addScaledVector(dir, L[s2]);
+      pts.push({ c: mid.toArray(), rs: radii[s2][0] * 0.92, ru: radii[s2][0] });
+      if (s2 < 2) pts.push({ c: end.toArray(), rs: radii[s2][1] * 1.0, ru: radii[s2][1] * 1.04 }); // פרק מעט עבה
+      else {
+        pts.push({ c: cur.clone().addScaledVector(dir, L[s2] * 0.85).toArray(), rs: radii[s2][1] * 0.95, ru: radii[s2][1] * 1.0 });
+        pts.push({ c: end.toArray(), rs: radii[s2][1] * 0.78, ru: radii[s2][1] * 0.84 });
+      }
+      cur = end;
+    }
+    const part = tube(pts, 6, side, { capEnd: true, bulge: 0.55, n: 2.1 });
+    const nR = pts.length;
+    parts.push(colorize(part, (x, y, z, vi) => {
+      const ring = Math.floor(vi / 6);
+      // צד הגב של האצבע (‎-X ביחס לציר) בקצה — ציפורן
+      const cIdx = Math.min(nR - 1, ring);
+      const back = (pts[cIdx].c[0] - x) / (pts[cIdx].rs || 1);
+      let c = skinC;
+      if (ring >= nR - 2 && back > 0.35) c = mixc(c, nailC, 0.75);
+      if (back < -0.3) c = mixc(c, palmC, 0.6);
+      if ((ring === 3 || ring === 5) && back > 0.3) c = mixc(c, knC, 0.5);
+      return c;
+    }));
+  }
+  // אגודל: מבסיס הכף (צד הכף, קדימה) אל קדימה־מטה, מתקפל מעט אל האצבע
+  {
+    const b0 = new THREE.Vector3(W[0] + 0.006, W[1] - 0.02, W[2] - 0.02);
+    const dirs = [new THREE.Vector3(0.2, -0.86, -0.46), new THREE.Vector3(0.3, -0.9, -0.3), new THREE.Vector3(0.42, -0.88, -0.2)];
+    const L = [0.036, 0.03, 0.025], rr = [0.0112, 0.0094, 0.0084];
+    const pts = [{ c: b0.toArray(), rs: 0.012, ru: 0.014 }];
+    let cur = b0.clone();
+    for (let s2 = 0; s2 < 3; s2++) {
+      const d = dirs[s2].clone().normalize();
+      pts.push({ c: cur.clone().addScaledVector(d, L[s2] * 0.5).toArray(), rs: rr[s2] * 0.92, ru: rr[s2] * 1.02 });
+      cur = cur.clone().addScaledVector(d, L[s2]);
+      pts.push({ c: cur.toArray(), rs: rr[s2] * 0.86, ru: rr[s2] * 0.94 });
+    }
+    const part = tube(pts, 6, new THREE.Vector3(1, 0, 0.3).normalize(), { capEnd: true, bulge: 0.55, n: 2.1 });
+    const nR = pts.length;
+    parts.push(colorize(part, (x, y, z, vi) => {
+      const ring = Math.floor(vi / 6);
+      const cIdx = Math.min(nR - 1, ring);
+      const back = (pts[cIdx].c[0] - x) / (pts[cIdx].rs || 1);
+      let c = skinC;
+      if (ring >= nR - 2 && back > 0.3) c = mixc(c, nailC, 0.7);
+      if (back < -0.3) c = mixc(c, palmC, 0.5);
+      return c;
+    }));
+  }
+  return parts;
 }

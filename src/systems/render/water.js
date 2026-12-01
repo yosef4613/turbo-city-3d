@@ -281,7 +281,7 @@ void main() {
 
 	vec3 toCam = cameraPosition - vWorld;
 	float dist = length( toCam );
-	vec3 V = toCam / dist;
+	vec3 V = toCam / max( dist, 1e-3 );
 
 	// נורמלים עדינים: שתי שכבות שזזות ברוח (בנהר — עם הזרימה), ושכבה רחבה לרחוק
 	vec2 flow = inside ? texture2D( uFlow, uv * 1.0 ).xy * 2.0 - 1.0 : vec2( 0.0 );
@@ -333,7 +333,7 @@ void main() {
 	vec3 foamCol = uFoam * ( uAmbient * 0.75 + uLightCol * ( 0.2 + 0.8 * sunUp ) * 0.45 );
 	col = mix( col, foamCol, foam * 0.85 );
 
-	gl_FragColor = vec4( col, alpha );
+	gl_FragColor = vec4( min( max( col, vec3( 0.0 ) ), vec3( 6.0e4 ) ), alpha ); // בלי NaN/Inf (סבב 3)
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 	#include <fog_fragment>
