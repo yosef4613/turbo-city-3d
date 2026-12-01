@@ -16,13 +16,14 @@ const ROUTE = [
   ['mall', 0, 160, -60],
 ];
 
-export function createFlyover(world, ground, opts = {}) {
+// top(x,z) — גובה הגג הגבוה בסביבה (כדי לא לעוף לתוך מגדלים)
+export function createFlyover(world, ground, opts = {}, top = () => 0) {
   const pts = [];
   for (const [id, dx, dy, dz] of ROUTE) {
     const p = world.poi(id);
     if (!p) continue;
     const x = p.x + dx, z = p.z + dz;
-    pts.push(new THREE.Vector3(x, Math.max(0, ground(x, z)) + dy, z));
+    pts.push(new THREE.Vector3(x, Math.max(Math.max(0, ground(x, z)) + dy, top(x, z) + 45), z));
   }
   if (pts.length < 4) {
     pts.length = 0;
@@ -31,20 +32,24 @@ export function createFlyover(world, ground, opts = {}) {
       pts.push(new THREE.Vector3(2000 + Math.cos(a) * 900, 170 + 30 * Math.sin(a * 2), 2000 + Math.sin(a) * 900));
     }
   }
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
+  let curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
+  // בין נקודות הבקרה: מרימים את המסלול מעל מגדלים בדרך
+  const dense = curve.getSpacedPoints(Math.max(24, pts.length * 6)).slice(0, -1);
+  for (const q of dense) q.y = Math.max(q.y, top(q.x, q.z) + 40);
+  curve = new THREE.CatmullRomCurve3(dense, true, 'centripetal', 0.5);
   const len = curve.getLength();
   const speed = opts.speed || 24;
-  let u = 0;
+  let u = Number.isFinite(opts.start) ? ((opts.start % 1) + 1) % 1 : 0; // נקודת התחלה במסלול (0..1)
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   let roll = 0;
   return {
     frame(dt) {
       u = (u + (speed * Math.min(dt, 0.1)) / len) % 1;
       curve.getPointAt(u, a);
-      curve.getPointAt((u + 70 / len) % 1, b);
-      curve.getPointAt((u + 140 / len) % 1, c);
+      curve.getPointAt((u + 220 / len) % 1, b);
+      curve.getPointAt((u + 320 / len) % 1, c);
       // מבט: קדימה ומטה אל העיר
-      const lx = b.x, lz = b.z, ly = Math.max(ground(lx, lz), 0) + (b.y - Math.max(ground(lx, lz), 0)) * 0.35;
+      const lx = b.x, lz = b.z, ly = Math.max(ground(lx, lz), 0) + (b.y - Math.max(ground(lx, lz), 0)) * 0.5;
       // נטייה לפי עקמומיות
       const t1x = b.x - a.x, t1z = b.z - a.z, t2x = c.x - b.x, t2z = c.z - b.z;
       const cross = t1x * t2z - t1z * t2x;

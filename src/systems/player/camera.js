@@ -165,8 +165,8 @@ export function createCameraRig() {
         const gy = info.env.ground(dPos.x, dPos.z) + 0.4;
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
-        const ahead = clamp(sp * 0.12, -1, 4) * (info.lookBack ? -1 : 1);
-        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.35, anchor.z + fwd.z * ahead);
+        const ahead = (1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
+        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.55, anchor.z + fwd.z * ahead);
         // נטייה בסיבובים
         ch.roll = damp(ch.roll, clamp(-ch.yawRate * Math.abs(sp) * 0.0035, -0.065, 0.065), 4, dt);
         lookQuat(dQuat, dPos, ch.look, ch.roll);

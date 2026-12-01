@@ -572,10 +572,10 @@ export function buildCharacter(opts = {}) {
     // שפתיים: שתי בליטות דקות וקו פה כהה — עדינות, שקועות ברובן בפנים
     {
       const yU = 1.6215, yL = 1.6105, yM = 1.6162;
-      const up = blob({ c: [0, yU, faceZ(0, yU) + 0.0021], r: [0.0185, 0.0036, 0.0036], seg: [12, 4],
+      const up = blob({ c: [0, yU, faceZ(0, yU) + 0.0031], r: [0.0185, 0.0036, 0.0036], seg: [12, 4],
         deform: (x, y, z) => [x, y - 0.0016 * (x / 0.0185) ** 2 + (y > 0 ? 0.0008 * gauss(x, 0.004) * -1 : 0), z + 0.0034 * (x / 0.0185) ** 2] });
       bld.add({ ...up, mat: MAT_SKIN, w: headW, color: mixc(C.skin, C.lip, 0.55) });
-      const lo = blob({ c: [0, yL, faceZ(0, yL) + 0.0022], r: [0.0165, 0.0043, 0.0041], seg: [12, 4],
+      const lo = blob({ c: [0, yL, faceZ(0, yL) + 0.0032], r: [0.0165, 0.0043, 0.0041], seg: [12, 4],
         deform: (x, y, z) => [x, y + 0.0012 * (x / 0.0165) ** 2, z + 0.0034 * (x / 0.0165) ** 2] });
       bld.add({ ...lo, mat: MAT_SKIN, w: headW, color: mixc(C.skin, C.lip, 0.62) });
       const line = blob({ c: [0, yM, faceZ(0, yM) + 0.0016], r: [0.0205, 0.0009, 0.0028], seg: [12, 3],

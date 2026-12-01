@@ -304,6 +304,15 @@ async function shots() {
     await shot('9_foot', () => { const T = window.__TC3D; T.step(60); T.input.hold('up'); T.step(70); });
     await page.close();
   }
+  // מעוף קולנועי (מסך הפתיחה) בשעת זהב
+  {
+    const { page } = await open('?test=player&seed=5&tod=18.2');
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate((k) => { const T = window.__TC3D; T.api('player').flyover(true, { start: k / 3 }); T.render(); T.render(); }, k);
+      await page.screenshot({ path: path.join(SHOTS, `fly_${k}.png`) });
+    }
+    await page.close();
+  }
   console.log('צילומים: ' + SHOTS);
 }
 

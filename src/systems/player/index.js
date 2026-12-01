@@ -283,7 +283,8 @@ export default function createPlayer() {
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
       if (!on) { fly = null; emitCam(); return true; }
-      fly = createFlyover(W(), ground, opts);
+      const top = (x, z) => { let t = 0; for (const b of env.boxes(x, z, 70)) t = Math.max(t, b.top); return t; };
+      fly = createFlyover(W(), ground, opts, top);
       emitCam();
       return true;
     },
