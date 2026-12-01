@@ -596,9 +596,10 @@ export default function create() {
 
   // מכשולים מ-city (כשאין בניינים ב-world.json)
   function staticExtra(v) {
-    if (statics.count() > 0 || tg && tg.inside(v.p.x, v.p.z)) return null;
+    if (tg && tg.inside(v.p.x, v.p.z)) return null;
     const C = ctx.api('city');
-    const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4);
+    // יש מצולעי בניינים מ-world.json → מ-city רק מעקות הגשרים (B09)
+    const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4, statics.count() > 0 ? 'rail' : undefined);
     if (!boxes || !boxes.length) return null;
     const out = [];
     for (const b of boxes) {
@@ -606,7 +607,8 @@ export default function create() {
       let P = boxCache.get(key);
       if (!P) {
         const a = new Float64Array([b.minX, b.minZ, b.maxX, b.minZ, b.maxX, b.maxZ, b.minX, b.maxZ]);
-        P = { pts: a, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, h: b.h || 8, base: 0, top: b.h || 8, id: b.id, kind: 'building' };
+        const base = b.rail ? b.y0 : 0, top = b.rail ? b.y1 : b.h || 8;
+        P = { pts: a, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, h: top - base, base, top, id: b.id, kind: b.rail ? 'rail' : 'building' };
         if (boxCache.size > 4000) boxCache.clear();
         boxCache.set(key, P);
       }
