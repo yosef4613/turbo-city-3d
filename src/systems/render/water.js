@@ -177,6 +177,7 @@ varying vec3 vNormalW;
 varying float vCrest;
 varying vec4 vMask;
 #include <fog_pars_vertex>
+#include <common>
 #include <logdepthbuf_pars_vertex>
 
 vec4 tcMask( vec2 xz ) {

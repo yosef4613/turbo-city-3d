@@ -73,6 +73,7 @@ export function createWeatherState(seed = 1) {
 
 // ---------- טיפות הגשם ----------
 const RAIN_VERT = /* glsl */`
+#include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec4 seed;
 uniform float uTime;
