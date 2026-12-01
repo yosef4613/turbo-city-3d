@@ -323,7 +323,7 @@ export default function create() {
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
-      if (kind === 'call') { if (e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
+      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
       subtitle(e.who, e.text, ms + 400);
     });
     on('audio:voice-end', (e) => {
@@ -390,7 +390,7 @@ export default function create() {
   function phoneMessage(from, text, opts = {}) {
     if (opts && opts.app === 'call') {
       // missions שולחת גם audio.say (→ voice-start) וגם phoneMessage לאותה שורה — הכרטיס והכתובית פעם אחת בלבד
-      const dup = opts.lineId && st.lastCallLine === opts.lineId;
+      const dup = !!(st.call && opts.lineId && st.lastCallLine === opts.lineId);
       if (!dup) { callLine(from, text, opts.ms || 3200); subtitle(from, text, (opts.ms || 3200) + 400, 'בטלפון'); }
       st.lastCallLine = opts.lineId || null;
       return;
