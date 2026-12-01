@@ -1,0 +1,263 @@
+/* ===== src/systems/audio/sfx_more.js — צלילים נוספים לטורבו סיטי 3D (סבב 2) =====
+   משלים את ספריית המחצבה (lib/sfxlib.js: 34 קצרים, 16 לולאות) למה שמשחק נהיגה צריך: מנוע עשיר עם הילוכים, חריקת צמיגים,
+   ניטרו, החלפת הילוך, "פיצוצי" אגזוז, התנגשויות, נחיתה, צפירה, צלילי משימה ומשטרה, ורעש כוונון של רדיו.
+   אותו פורמט בדיוק: ONE[שם](c, out, t, p) → זמן הסוף; LOOP[שם](c, out, p) → {set(p, t), stop(t)}. נרשמים לתוך ONE / LOOP של הספרייה
+   (register), כך שהמערבל (lib/mixer.js) מכיר אותם. הכול סינתזה — בלי קבצים. ===== */
+import { ONE, LOOP, noiseBuffers, mtof } from './lib/sfxlib.js';
+
+const R = Math.random, rr = (a, b) => a + R() * (b - a), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const V = (p) => (p && p.v != null ? p.v : 1);
+function noise(c, kind, t, end, dest, rate) {
+  const s = c.createBufferSource(); s.buffer = noiseBuffers(c)[kind || 'white']; s.loop = true;
+  if (rate) s.playbackRate.value = rate; s.connect(dest); s.start(t, R() * 2.5); if (end) s.stop(end); return s;
+}
+function osc(c, type, f, t, end, dest) { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(dest); o.start(t); if (end) o.stop(end); return o; }
+function filt(c, type, f, q, dest) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(dest); return b; }
+function gn(c, v, dest) { const g = c.createGain(); g.gain.value = v; g.connect(dest); return g; }
+function env(c, dest, t, a, peak, hold, rel) {
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0, t + a + hold, rel / 4); g.connect(dest); return g;
+}
+function shaper(c, k, dest) {
+  const s = c.createWaveShaper(), n = 512, cu = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cu[i] = Math.tanh(k * x) / Math.tanh(k); }
+  s.curve = cu; s.oversample = '2x'; s.connect(dest); return s;
+}
+function lfo(c, f, depth, param, type, t) { const o = c.createOscillator(); o.type = type || 'sine'; o.frequency.value = f; const g = c.createGain(); g.gain.value = depth; o.connect(g); g.connect(param); o.start(t || c.currentTime); return o; }
+const stopAll = (a, t) => { for (const s of a) try { s.stop(t); } catch (e) { /* כבר נעצר */ } };
+/* מכה מתכתית: כמה תדרים לא הרמוניים שדועכים מהר (פח, דלת, פגוש) */
+function metal(c, o, t, v, base, n, dec) {
+  for (let i = 0; i < n; i++) {
+    const f = base * (1 + i * 0.71 + R() * 0.4), g = c.createGain();
+    g.gain.setValueAtTime(v * (1 - i / (n + 1)), t); g.gain.setTargetAtTime(0, t, (dec * (1 - i * 0.08)) / 4); g.connect(o);
+    osc(c, i % 2 ? 'triangle' : 'sine', f, t, t + dec * 1.6, g);
+  }
+}
+/* צליל פעמון רך (לצלילי משימה) */
+function bell(c, o, t, f, v, dec) {
+  for (const [k, a, tau] of [[1, 1, dec], [2.01, 0.3, dec * 0.5], [3.98, 0.1, dec * 0.25]]) {
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.004); g.gain.setTargetAtTime(0, t + 0.005, tau / 4); g.connect(o);
+    osc(c, 'sine', f * k, t, t + tau * 1.6 + 0.05, g);
+  }
+  return t + dec * 1.6;
+}
+/* "כלי נשיפה" מסונתז: שני מסורים מעט מכוונים זה מזה, מסנן שנפתח */
+function brass(c, o, t, m, d, v) {
+  const f = mtof(m), lp = filt(c, 'lowpass', f * 2, 0.8, o), g = env(c, lp, t, 0.04, v, d, 0.25);
+  lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.linearRampToValueAtTime(f * 5, t + 0.08); lp.frequency.setTargetAtTime(f * 3, t + 0.1, 0.2);
+  for (const det of [-6, 7]) { const q = osc(c, 'sawtooth', f, t, t + d + 0.5, g); q.detune.value = det; }
+  return t + d + 0.5;
+}
+
+export const MORE_ONE = {
+  /* ---------- הרכב ---------- */
+  /* התנגשות חזקה: מכת גוף נמוכה, קריסת פח, ו(אם p.glass) זכוכית. p.v — עוצמה (≈ impulse/40) */
+  crash(c, o, t, p) {
+    const v = cl(V(p), 0.2, 1.6);
+    const th = env(c, o, t, 0.002, 0.9 * v, 0.03, 0.35), s = osc(c, 'sine', 95, t, t + 0.6, th); s.frequency.exponentialRampToValueAtTime(38, t + 0.35);
+    noise(c, 'brown', t, t + 0.5, env(c, filt(c, 'lowpass', 420, 0.7, o), t, 0.002, 1.1 * v, 0.04, 0.3));
+    noise(c, 'white', t, t + 0.35, env(c, filt(c, 'bandpass', 2600, 0.9, o), t, 0.001, 0.32 * v, 0.02, 0.2));
+    metal(c, o, t + 0.005, 0.07 * v, rr(260, 340), 6, 0.55);
+    metal(c, o, t + rr(0.06, 0.12), 0.04 * v, rr(500, 700), 4, 0.3);
+    if (p && p.glass) MORE_ONE.glass(c, o, t + 0.03, { v: v * 0.8 });
+    return t + 1.1;
+  },
+  /* נגיעה קלה / פגוש בעמוד */
+  crashLight(c, o, t, p) {
+    const v = cl(V(p), 0.1, 1.2);
+    const th = env(c, o, t, 0.002, 0.5 * v, 0.02, 0.18), s = osc(c, 'sine', 130, t, t + 0.3, th); s.frequency.exponentialRampToValueAtTime(60, t + 0.18);
+    noise(c, 'pink', t, t + 0.2, env(c, filt(c, 'bandpass', 900, 0.8, o), t, 0.002, 0.35 * v, 0.015, 0.1));
+    metal(c, o, t + 0.003, 0.035 * v, rr(380, 480), 4, 0.25);
+    return t + 0.45;
+  },
+  /* זכוכית מתנפצת: רעש גבוה וחד, ואחריו "צלצולים" של רסיסים */
+  glass(c, o, t, p) {
+    const v = V(p);
+    noise(c, 'white', t, t + 0.3, env(c, filt(c, 'highpass', 3200, 0.6, o), t, 0.001, 0.4 * v, 0.01, 0.15));
+    for (let i = 0; i < 9; i++) {
+      const tt = t + 0.01 + R() * 0.5, f = rr(3000, 7800), g = env(c, o, tt, 0.001, rr(0.02, 0.05) * v, 0.005, rr(0.08, 0.25));
+      osc(c, 'sine', f, tt, tt + 0.35, g);
+    }
+    return t + 0.9;
+  },
+  /* החלפת הילוך: נקישה מכנית קצרה ו"טוק" נמוך */
+  gearShift(c, o, t, p) {
+    const v = V(p);
+    noise(c, 'white', t, t + 0.03, env(c, filt(c, 'bandpass', 1500, 2.5, o), t, 0.001, 0.12 * v, 0.004, 0.02));
+    const g = env(c, o, t + 0.01, 0.002, 0.1 * v, 0.02, 0.06); const s = osc(c, 'sine', 150, t + 0.01, t + 0.15, g); s.frequency.exponentialRampToValueAtTime(90, t + 0.08);
+    return t + 0.16;
+  },
+  /* "פיצוצי" אגזוז כשעוזבים את הגז בסל"ד גבוה. p.n — כמה (1–4) */
+  pop(c, o, t, p) {
+    const v = V(p), n = (p && p.n) || 1 + Math.floor(R() * 3); let tt = t;
+    for (let i = 0; i < n; i++) {
+      const k = rr(0.7, 1.2);
+      noise(c, 'white', tt, tt + 0.05, env(c, filt(c, 'lowpass', 1600 * k, 0.8, o), tt, 0.0008, 0.5 * v * k, 0.006, 0.04));
+      const g = env(c, o, tt, 0.001, 0.35 * v, 0.01, 0.07), s = osc(c, 'sine', 110 * k, tt, tt + 0.12, g); s.frequency.exponentialRampToValueAtTime(50, tt + 0.08);
+      tt += rr(0.05, 0.16);
+    }
+    return tt + 0.12;
+  },
+  /* שסתום טורבו: "פשששש" קצר */
+  blowoff(c, o, t, p) {
+    const v = V(p), bp = filt(c, 'bandpass', 3800, 1.4, o), g = env(c, bp, t, 0.01, 0.16 * v, 0.06, 0.35);
+    bp.frequency.setValueAtTime(4200, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.45); noise(c, 'white', t, t + 0.6, g);
+    return t + 0.6;
+  },
+  /* הדלקת ניטרו: "ווווש" עולה ומכת לחץ נמוכה */
+  nitroOn(c, o, t, p) {
+    const v = V(p), bp = filt(c, 'bandpass', 500, 1.1, o), g = env(c, bp, t, 0.03, 0.5 * v, 0.25, 0.4);
+    bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(3200, t + 0.45); noise(c, 'pink', t, t + 0.9, g);
+    const b = env(c, o, t, 0.01, 0.5 * v, 0.05, 0.4), s = osc(c, 'sine', 70, t, t + 0.6, b); s.frequency.exponentialRampToValueAtTime(42, t + 0.4);
+    return t + 0.9;
+  },
+  /* נחיתה אחרי קפיצה: מכת מתלים וחריקה קטנה. p.v לפי זמן האוויר */
+  land(c, o, t, p) {
+    const v = cl(V(p), 0.2, 1.4);
+    const g = env(c, o, t, 0.002, 0.8 * v, 0.03, 0.25), s = osc(c, 'sine', 85, t, t + 0.45, g); s.frequency.exponentialRampToValueAtTime(40, t + 0.25);
+    noise(c, 'brown', t, t + 0.3, env(c, filt(c, 'lowpass', 300, 0.7, o), t, 0.002, 0.9 * v, 0.02, 0.18));
+    metal(c, o, t + 0.02, 0.025 * v, 640, 3, 0.2);
+    const sq = env(c, o, t + 0.08, 0.02, 0.012 * v, 0.08, 0.1), q = osc(c, 'triangle', 900, t + 0.08, t + 0.35, sq); q.frequency.linearRampToValueAtTime(700, t + 0.3);
+    return t + 0.5;
+  },
+  /* פיצוץ (רכב שנהרס) */
+  boom(c, o, t, p) {
+    const v = V(p), g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.2 * v, t + 0.02); g.gain.setTargetAtTime(0, t + 0.1, 0.6); g.connect(o);
+    const lp = filt(c, 'lowpass', 1200, 0.7, g); lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(140, t + 2); noise(c, 'brown', t, t + 3, lp);
+    const sg = env(c, o, t, 0.005, 0.9 * v, 0.1, 1.2), s = osc(c, 'sine', 55, t, t + 2.5, sg); s.frequency.exponentialRampToValueAtTime(28, t + 1.5);
+    for (let i = 0; i < 10; i++) { const tt = t + 0.2 + R() * 1.6; noise(c, 'white', tt, tt + 0.03, env(c, filt(c, 'bandpass', rr(1500, 4000), 1, o), tt, 0.001, rr(0.05, 0.15) * v, 0.004, 0.02)); }
+    return t + 3;
+  },
+  /* נפילה גדולה למים */
+  splashBig(c, o, t, p) {
+    const v = V(p), e = ONE.splash(c, o, t, { v: v * 1.2 });
+    noise(c, 'brown', t, t + 0.6, env(c, filt(c, 'lowpass', 220, 0.7, o), t, 0.005, 1 * v, 0.06, 0.4));
+    ONE.splashSmall(c, o, t + 0.5, { v: v * 0.5 });
+    return Math.max(e, t + 1.2);
+  },
+  /* רכב שחולף מהר (ווש) */
+  whoosh(c, o, t, p) {
+    const v = V(p), d = (p && p.d) || 0.8, bp = filt(c, 'bandpass', 600, 0.9, o), g = c.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35 * v, t + d * 0.5); g.gain.linearRampToValueAtTime(0, t + d); g.connect(bp);
+    bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(1800, t + d * 0.5); bp.frequency.exponentialRampToValueAtTime(400, t + d);
+    noise(c, 'pink', t, t + d + 0.05, g); return t + d + 0.05;
+  },
+  /* ---------- משימות, משטרה, מירוצים ---------- */
+  missionStart(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 4200, 0.7, o);
+    [67, 71, 74, 79].forEach((m, i) => { const tt = t + i * 0.09, g = env(c, lp, tt, 0.006, 0.08 * v, 0.06, 0.4); osc(c, 'triangle', mtof(m), tt, tt + 0.7, g); });
+    bell(c, o, t + 0.27, mtof(91), 0.03 * v, 0.9); return t + 1.3;
+  },
+  missionPass(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 5000, 0.7, o);
+    brass(c, lp, t, 60, 0.16, 0.09 * v); brass(c, lp, t, 64, 0.16, 0.07 * v);
+    brass(c, lp, t + 0.18, 67, 0.16, 0.09 * v); brass(c, lp, t + 0.18, 71, 0.16, 0.06 * v);
+    for (const m of [60, 64, 67, 72]) brass(c, lp, t + 0.38, m, 0.9, 0.06 * v);
+    bell(c, o, t + 0.38, mtof(84), 0.05 * v, 1.4); bell(c, o, t + 0.5, mtof(91), 0.03 * v, 1.2);
+    noise(c, 'white', t + 0.38, t + 2, env(c, filt(c, 'highpass', 6000, 0.5, o), t + 0.38, 0.005, 0.05 * v, 0.1, 1.2));
+    return t + 2.2;
+  },
+  missionFail(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 2200, 0.7, o);
+    [[0, 67], [0.22, 63], [0.44, 58]].forEach(([dt, m]) => { const g = env(c, lp, t + dt, 0.01, 0.09 * v, 0.16, 0.4); osc(c, 'triangle', mtof(m), t + dt, t + dt + 0.8, g); osc(c, 'sine', mtof(m - 12), t + dt, t + dt + 0.8, g); });
+    const g = env(c, o, t + 0.44, 0.005, 0.4 * v, 0.05, 0.5), s = osc(c, 'sine', 70, t + 0.44, t + 1.3, g); s.frequency.exponentialRampToValueAtTime(40, t + 1);
+    return t + 1.5;
+  },
+  /* עלייה ברמת החיפוש: צליל מתוח של שני תווים צמודים */
+  wantedUp(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 2600, 1.2, o);
+    for (const [dt, m] of [[0, 62], [0.16, 63]]) { const g = env(c, lp, t + dt, 0.005, 0.07 * v, 0.1, 0.12); osc(c, 'square', mtof(m), t + dt, t + dt + 0.35, g); osc(c, 'square', mtof(m + 12), t + dt, t + dt + 0.35, gn(c, 0.4, g)); }
+    noise(c, 'white', t, t + 0.12, env(c, filt(c, 'bandpass', 2000, 0.8, o), t, 0.001, 0.12 * v, 0.01, 0.06));
+    return t + 0.6;
+  },
+  wantedClear(c, o, t, p) { const v = V(p); bell(c, o, t, mtof(76), 0.07 * v, 0.6); bell(c, o, t + 0.14, mtof(83), 0.07 * v, 0.9); return t + 1.4; },
+  busted(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 1800, 0.8, o);
+    brass(c, lp, t, 55, 0.25, 0.1 * v); brass(c, lp, t + 0.3, 54, 0.25, 0.1 * v); brass(c, lp, t + 0.6, 49, 0.9, 0.1 * v);
+    noise(c, 'white', t + 0.6, t + 0.8, env(c, filt(c, 'bandpass', 1800, 0.7, o), t + 0.6, 0.001, 0.2 * v, 0.02, 0.1));
+    return t + 1.8;
+  },
+  stunt(c, o, t, p) { const v = V(p); MORE_ONE.whoosh(c, o, t, { v: v * 0.8, d: 0.5 }); bell(c, o, t + 0.3, mtof(84), 0.06 * v, 0.6); bell(c, o, t + 0.42, mtof(88), 0.06 * v, 0.6); bell(c, o, t + 0.54, mtof(91), 0.06 * v, 0.9); return t + 1.4; },
+  /* ספירה לאחור במירוץ: p.go — הצליל הארוך של "צא!" */
+  countdown(c, o, t, p) {
+    const v = V(p), go = p && p.go, f = go ? 1320 : 660, d = go ? 0.55 : 0.16, g = env(c, filt(c, 'lowpass', 5000, 0.7, o), t, 0.004, 0.09 * v, d, 0.06);
+    osc(c, 'square', f, t, t + d + 0.1, g); osc(c, 'sine', f * 2, t, t + d + 0.1, gn(c, 0.3, g)); return t + d + 0.12;
+  },
+  /* ---------- הרדיו ---------- */
+  /* רעש כוונון בין תחנות: רחש מסונן, "גמגום", ושני ציוצים */
+  tuning(c, o, t, p) {
+    const v = V(p), d = (p && p.d) || 0.42, bp = filt(c, 'bandpass', 1800, 0.7, o), g = c.createGain(); g.connect(bp);
+    g.gain.setValueAtTime(0, t); for (let i = 0; i < 9; i++) g.gain.linearRampToValueAtTime(0.18 * v * rr(0.3, 1), t + (d * (i + 1)) / 10); g.gain.linearRampToValueAtTime(0, t + d);
+    noise(c, 'white', t, t + d + 0.02, g);
+    for (const dt of [0.05, d * 0.6]) { const sg = env(c, o, t + dt, 0.005, 0.02 * v, 0.04, 0.05), s = osc(c, 'sine', rr(900, 2400), t + dt, t + dt + 0.15, sg); s.frequency.exponentialRampToValueAtTime(rr(300, 700), t + dt + 0.1); }
+    return t + d + 0.05;
+  },
+};
+
+export const MORE_LOOP = {
+  /* המנוע של הרכב (לשחקן ולרכבים הקרובים): תדר ההצתה (סל"ד/60 × צילינדרים/2) במסור + "בטן" בחצי התדר + הרמוניה שנייה,
+     דרך עיוות שגדל עם העומס ומסנן שנפתח עם הסל"ד והמצערת; רעם אגזוז (רעש חום), יניקה (רעש ורוד בפס לפי הסל"ד), ויבבת תיבת הילוכים.
+     p: rpm, load 0–1, cyl (4), v, kind ('car'|'truck'|'bus'), ev (חשמלי) */
+  motor(c, o, p) {
+    const t = c.currentTime, out = gn(c, 0, o), lp = filt(c, 'lowpass', 600, 0.9, out), sh = shaper(c, 2.4, lp), pre = gn(c, 0.5, sh);
+    const ga = gn(c, 0.55, pre), gb = gn(c, 0.32, pre), gh = gn(c, 0.16, pre);
+    const a = osc(c, 'sawtooth', 30, t, 0, ga), b = osc(c, 'square', 15, t, 0, gb), h = osc(c, 'triangle', 60, t, 0, gh);
+    const j = lfo(c, 6.1, 0.9, a.frequency, 'sine', t);                                   // חוסר יציבות קל — לא מתנד "נקי"
+    const rlp = filt(c, 'lowpass', 160, 0.7, out), rg = gn(c, 0, rlp), rn = noise(c, 'brown', t, 0, rg);
+    const ib = filt(c, 'bandpass', 400, 1.3, out), ig = gn(c, 0, ib), inn = noise(c, 'pink', t, 0, ig);
+    const wg = gn(c, 0, out), w = osc(c, 'sine', 900, t, 0, wg);
+    return {
+      set(q, tt) {
+        const v = V(q), load = cl(q.load || 0), cyl = q.cyl || 4, heavy = q.kind === 'truck' || q.kind === 'bus';
+        const rpm = Math.max(500, q.rpm || 800), f = (rpm / 60) * (cyl / 2) * (heavy ? 0.62 : 1);
+        if (q.ev) {                                                                        // חשמלי: רק יבבה ורחש
+          out.gain.setTargetAtTime(v * 0.35, tt, 0.08); pre.gain.setTargetAtTime(0, tt, 0.05); rg.gain.setTargetAtTime(0, tt, 0.1);
+          w.frequency.setTargetAtTime(180 + rpm * 0.35, tt, 0.08); wg.gain.setTargetAtTime(v * 0.06 * (0.3 + load), tt, 0.08); ig.gain.setTargetAtTime(v * 0.04, tt, 0.1); return;
+        }
+        a.frequency.setTargetAtTime(f, tt, 0.05); b.frequency.setTargetAtTime(f * 0.5, tt, 0.05); h.frequency.setTargetAtTime(f * 2, tt, 0.05);
+        lp.frequency.setTargetAtTime(Math.min(9000, 150 + f * 4.5 + load * 1500 + (heavy ? -60 : 0)), tt, 0.06);
+        pre.gain.setTargetAtTime(0.3 + 0.75 * load, tt, 0.05);
+        out.gain.setTargetAtTime(v * (0.2 + 0.16 * load), tt, 0.06);
+        rg.gain.setTargetAtTime(v * (heavy ? 0.5 : 0.28) * (0.45 + 0.55 * load) * cl(0.5 + rpm / 6000, 0.5, 1.4), tt, 0.08);
+        rlp.frequency.setTargetAtTime(110 + f * 1.2, tt, 0.1);
+        ib.frequency.setTargetAtTime(Math.min(6000, f * 4.5), tt, 0.06); ig.gain.setTargetAtTime(v * load * 0.16, tt, 0.06);
+        w.frequency.setTargetAtTime(Math.min(7000, f * 8.5), tt, 0.06); wg.gain.setTargetAtTime(v * 0.006 * (0.2 + load) * cl(rpm / 5000, 0, 1.4), tt, 0.08);
+      },
+      stop(tt) { stopAll([a, b, h, j, rn, inn, w], tt); },
+    };
+  },
+  /* חריקת צמיגים: שני פסי רעש צרים וצליל "יללה" עם רעידה. p.s — החלקה 0–1, p.kmh */
+  skid(c, o, p) {
+    const t = c.currentTime, out = gn(c, 0, o);
+    const b1 = filt(c, 'bandpass', 1150, 7, out), b2 = filt(c, 'bandpass', 2350, 5, out), ng = gn(c, 0.7, b1); ng.connect(b2);
+    const n = noise(c, 'white', t, 0, ng);
+    const sq = gn(c, 0, filt(c, 'lowpass', 3500, 0.7, out)), s = osc(c, 'triangle', 1250, t, 0, sq), l = lfo(c, 11, 55, s.frequency, 'sine', t), l2 = lfo(c, 3.3, 0.35, sq.gain, 'sine', t);
+    return {
+      set(q, tt) {
+        const v = V(q), sl = cl(q.s || 0), k = cl((q.kmh || 40) / 90, 0.3, 1.3);
+        out.gain.setTargetAtTime(v * sl * sl * 0.9, tt, 0.05);
+        sq.gain.setTargetAtTime(0.05 * sl, tt, 0.06); s.frequency.setTargetAtTime(1050 + 380 * k + 200 * sl, tt, 0.1);
+        b1.frequency.setTargetAtTime(950 + 400 * k, tt, 0.1);
+      },
+      stop(tt) { stopAll([n, s, l, l2], tt); },
+    };
+  },
+  /* ניטרו פעיל: שריקה של גז ושאגה נמוכה עם רפרוף */
+  nitro(c, o, p) {
+    const t = c.currentTime, out = gn(c, 0, o), hp = filt(c, 'highpass', 1600, 0.6, out), hg = gn(c, 0.6, hp), n1 = noise(c, 'pink', t, 0, hg);
+    const lp = filt(c, 'lowpass', 260, 0.8, out), lg = gn(c, 0.9, lp), n2 = noise(c, 'brown', t, 0, lg), fl = lfo(c, 27, 0.3, lg.gain, 'sine', t);
+    return { set(q, tt) { out.gain.setTargetAtTime(V(q) * 0.45, tt, 0.06); }, stop(tt) { stopAll([n1, n2, fl], tt); } };
+  },
+  /* צפירה של ניידת: "יללה" עולה ויורדת (650–1450 הרץ), מעט עיוות כמו רמקול */
+  siren(c, o, p) {
+    const t = c.currentTime, out = gn(c, 0, o), lp = filt(c, 'lowpass', 3200, 0.8, out), sh = shaper(c, 1.6, lp), g = gn(c, 0.5, sh);
+    const s = osc(c, 'sawtooth', 1050, t, 0, g), l = lfo(c, 0.24, 400, s.frequency, 'triangle', t), s2 = osc(c, 'square', 1052, t, 0, gn(c, 0.15, sh)), l2 = lfo(c, 0.24, 400, s2.frequency, 'triangle', t);
+    return { set(q, tt) { out.gain.setTargetAtTime(V(q) * 0.16, tt, 0.1); }, stop(tt) { stopAll([s, l, s2, l2], tt); } };
+  },
+};
+
+/** רושם את הצלילים הנוספים בספרייה (פעם אחת) ומחזיר כמה יש בסך הכול */
+export function registerMore() {
+  Object.assign(ONE, MORE_ONE);
+  Object.assign(LOOP, MORE_LOOP);
+  return { one: Object.keys(ONE).length, loop: Object.keys(LOOP).length };
+}
