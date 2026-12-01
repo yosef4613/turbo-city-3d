@@ -103,6 +103,16 @@ export const MORE_ONE = {
     bp.frequency.setValueAtTime(4200, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.45); noise(c, 'white', t, t + 0.6, g);
     return t + 0.6;
   },
+  /* צלצול טלפון לשיחה נכנסת: שני "טרררר" (רטט של 18 הרץ על שני צלילים), ~2.1 שנ׳ */
+  phoneRing(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 3400, 0.7, o);
+    for (let r = 0; r < 2; r++) {
+      const t0 = t + r * 1.15, g = c.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.2 * v, t0 + 0.02); g.gain.setValueAtTime(0.2 * v, t0 + 0.8); g.gain.linearRampToValueAtTime(0, t0 + 0.86); g.connect(lp);
+      const am = c.createGain(); am.gain.value = 0.5; am.connect(g); const l = lfo(c, 18, 0.5, am.gain, 'square', t0); l.stop(t0 + 0.9);
+      osc(c, 'triangle', 1318, t0, t0 + 0.9, am); osc(c, 'triangle', 1568, t0, t0 + 0.9, am);
+    }
+    return t + 2.2;
+  },
   /* הדלקת ניטרו: "ווווש" עולה ומכת לחץ נמוכה */
   nitroOn(c, o, t, p) {
     const v = V(p), bp = filt(c, 'bandpass', 500, 1.1, o), g = env(c, bp, t, 0.03, 0.5 * v, 0.25, 0.4);
@@ -246,6 +256,27 @@ export const MORE_LOOP = {
     const t = c.currentTime, out = gn(c, 0, o), hp = filt(c, 'highpass', 1600, 0.6, out), hg = gn(c, 0.6, hp), n1 = noise(c, 'pink', t, 0, hg);
     const lp = filt(c, 'lowpass', 260, 0.8, out), lg = gn(c, 0.9, lp), n2 = noise(c, 'brown', t, 0, lg), fl = lfo(c, 27, 0.3, lg.gain, 'sine', t);
     return { set(q, tt) { out.gain.setTargetAtTime(V(q) * 0.45, tt, 0.06); }, stop(tt) { stopAll([n1, n2, fl], tt); } };
+  },
+  /* מנוע סילון במרחב: q.th — דחף 0..1 (המראה ≈ 1), q.dop — מקדם דופלר (גובה הצליל ו"צבע" הרעש), q.v — עוצמה */
+  jetSp(c, o, p) {
+    const t = c.currentTime, out = gn(c, 0, o);
+    const lp = filt(c, 'lowpass', 400, 0.6, out), rg = gn(c, 0, lp), r = noise(c, 'brown', t, 0, rg);
+    const bp = filt(c, 'bandpass', 1800, 0.8, out), hg = gn(c, 0, bp), h = noise(c, 'pink', t, 0, hg);
+    const wg = gn(c, 0, out), w = osc(c, 'sine', 2400, t, 0, wg);
+    const fl = filt(c, 'lowpass', 1400, 0.8, out), fg = gn(c, 0, fl), f = osc(c, 'sawtooth', 800, t, 0, fg);
+    const crackle = lfo(c, 23, 0.25, rg.gain, 'sawtooth', t);
+    return {
+      set(q, tt) {
+        const th = cl(q.th || 0), d = cl(q.dop || 1, 0.7, 1.4), v = V(q);
+        out.gain.setTargetAtTime(v, tt, 0.25);
+        rg.gain.setTargetAtTime(0.12 + 0.9 * th * th, tt, 0.4); lp.frequency.setTargetAtTime((220 + th * 1100) * d, tt, 0.3);
+        r.playbackRate.setTargetAtTime(d, tt, 0.2); h.playbackRate.setTargetAtTime(d, tt, 0.2);
+        hg.gain.setTargetAtTime(0.02 + 0.22 * th * th, tt, 0.4); bp.frequency.setTargetAtTime((1300 + th * 1700) * d, tt, 0.3);
+        w.frequency.setTargetAtTime((2100 + th * 2300) * d, tt, 0.25); wg.gain.setTargetAtTime(0.006 + 0.018 * th, tt, 0.4);
+        f.frequency.setTargetAtTime((650 + th * 550) * d, tt, 0.25); fg.gain.setTargetAtTime(0.02 * th, tt, 0.4);
+      },
+      stop(tt) { stopAll([r, h, w, f, crackle], tt); },
+    };
   },
   /* צפירה של ניידת: "יללה" עולה ויורדת (650–1450 הרץ), מעט עיוות כמו רמקול */
   siren(c, o, p) {
