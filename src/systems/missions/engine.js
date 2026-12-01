@@ -637,7 +637,7 @@ export function createEngine(ctx, story, acts) {
     }
     refreshAvailability();
   }
-  const REASONS = { time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;

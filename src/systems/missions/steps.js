@@ -143,9 +143,11 @@ const deliver = {
     }
   },
   event(M, s, st, E, type, e) {
-    if (type === 'vehicle:collision' && st.phase === 'drop' && e.vid === E.pos().vid) {
+    // מכה ברכב של השחקן (או ברכב הנגרר) — לא המגע בין הגרר לרכב שהוא גורר, ולא רעד קטן של הכביש
+    const mine = e.vid === E.pos().vid || (st.tow && st.towVid && e.vid === st.towVid);
+    if (type === 'vehicle:collision' && st.phase === 'drop' && mine && !(st.towVid && (e.otherVid === st.towVid || e.otherVid === E.pos().vid)) && (e.impulse || 4) > 2) {
       const k = s.fragile ? 2.6 : 1.3;
-      st.dmg += (e.impulse || 4) * k;
+      st.dmg += ((e.impulse || 4) - 1) * k;
       if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
     }
   },
@@ -156,8 +158,12 @@ const deliver = {
     }
     return st.drop && { ...st.drop, radius: s.radius || 15 };
   },
-  objective(M, s, st) {
+  objective(M, s, st, E) {
     let o = s.objective;
+    if (st.phase === 'pickup' && (st.tow || st.person) && E) {
+      const tp = st.towVid ? E.vehicle(st.towVid) : st.pick;
+      if (tp && D(E.pos(), tp) < 60) o += st.tow ? ' · עצור ליד הרכב — הוא יתחבר לבד' : ' · עצור לידו';
+    }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
       if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg))}%`;
@@ -267,7 +273,7 @@ const race = {
       const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
       st.result = { place: finishedBefore + 1, time: tt };
       E.emit('race:finished', { id: s.raceId || M.id, place: st.result.place, time: Math.round(tt * 100) / 100 });
-      if (s.mustWin && st.result.place > 1) return { fail: 'lost' };
+      if (s.mustWin && st.result.place > 1) return { fail: 'race' };
       if (s.timeTarget && tt > s.timeTarget) return { fail: 'slow' };
       return 'done';
     }
@@ -311,7 +317,7 @@ const race = {
     } else {
       // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
       const gap = r.drv.progress() - ps;
-      const k = gap > 220 ? 0.82 : gap > 90 ? 0.93 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
+      const k = gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);
       if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);

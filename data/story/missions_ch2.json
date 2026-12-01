@@ -53,7 +53,7 @@
      "laps": 1,
      "mustWin": true,
      "rivals": [
-      {"char": "shuki", "car": "shuki_coupe", "skill": 0.6}
+      {"char": "shuki", "car": "shuki_coupe", "skill": 0.45}
      ],
      "onLead": {
       "kind": "radio",
@@ -200,7 +200,7 @@
      "id": "m08.s1",
      "type": "deliver",
      "hint": "הבא את ערכת המנוע מתחנת הדלק למוסך",
-     "pickup": "gas_station_2",
+     "pickup": "gas_station_3",
      "dropoff": "garage_turbo",
      "cargo": "ערכת מנוע",
      "onPickup": {
