@@ -132,5 +132,17 @@
 "radio.night.06": "pack_010.js",
 "radio.weather_sun.01": "pack_010.js",
 "radio.weather_sun.02": "pack_010.js",
-"radio.weather_sun.03": "pack_010.js"
+"radio.weather_sun.03": "pack_010.js",
+"radio.weather_sun.04": "pack_010.js",
+"radio.weather_sun.05": "pack_010.js",
+"radio.weather_rain.01": "pack_010.js",
+"radio.weather_rain.02": "pack_010.js",
+"radio.weather_rain.03": "pack_011.js",
+"radio.weather_rain.04": "pack_011.js",
+"radio.weather_rain.05": "pack_011.js",
+"radio.weather_storm.01": "pack_011.js",
+"radio.weather_storm.02": "pack_011.js",
+"radio.weather_storm.03": "pack_011.js",
+"radio.weather_storm.04": "pack_011.js",
+"radio.weather_storm.05": "pack_011.js"
 }
