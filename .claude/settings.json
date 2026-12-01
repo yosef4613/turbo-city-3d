@@ -1,0 +1,9 @@
+{
+  "permissions": { "defaultMode": "auto" },
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command",
+        "command": "test -f \"$CLAUDE_PROJECT_DIR/DONE.md\" || test -f \"$CLAUDE_PROJECT_DIR/BUDGET_STOP.md\" || { echo 'הפרויקט לא גמור. עדכן PROGRESS.md, commit ו-push, והמשך לסבב הבא לפי TURBO3D_PLAN.md' >&2; exit 2; }" } ] }
+    ]
+  }
+}
