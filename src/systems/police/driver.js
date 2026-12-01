@@ -1,0 +1,174 @@
+// משטרה — הנהג: מתכנן מסלול על גרף הכבישים ונוהג בו (pure pursuit), עם האטה לפני פניות, היחלצות כשתקועים
+// (רוורס), ובקרת מהירות. הנהג רק מחשב {throttle, brake, steer, handbrake, boost} — את הרכב מזיזה vehicles.
+// אותו קוד משמש גם את הנהג האוטומטי של רצף הבדיקה (?test=police).
+import { clamp, lerp, wrapAngle, headingOf } from '../../core/util.js';
+
+// נקודת ההתחלה של מסלול: הקצה של הקטע הנוכחי שנמצא "לפנים" (לא מסתובבים בלי סיבה)
+function startOf(net, x, z, heading, gx, gz) {
+  const r = net.nearestRoad(x, z, 45);
+  const fx = Math.sin(heading), fz = -Math.cos(heading);
+  if (!r) return { node: net.nearestNode(x, z, 600), pre: [] };
+  if (r.i == null) r.i = 1;
+  const e = r.edge;
+  let best = null, bs = Infinity;
+  for (const id of [e.a, e.b]) {
+    const n = net.nodes.get(id);
+    const dx = n.x - x, dz = n.z - z;
+    const d = Math.hypot(dx, dz);
+    const behind = d > 4 && (dx * fx + dz * fz) / d < -0.2;
+    const s = d + Math.hypot(gx - n.x, gz - n.z) + (behind ? 90 : 0);
+    if (s < bs) { bs = s; best = n; }
+  }
+  const pre = net.partial(r, best.id);
+  pre.pop(); // הצומת עצמו מגיע מהמסלול
+  return { node: best, pre };
+}
+
+// מסלול מנקודה לנקודה על הכבישים: [[x,z]...] או null (אין דרך)
+export function planRoute(net, x, z, heading, gx, gz) {
+  if (!net || !net.size) return null;
+  const s = startOf(net, x, z, heading, gx, gz);
+  const gr = net.nearestRoad(gx, gz, 60);
+  let goalNode = null;
+  if (gr) {
+    // נכנסים לקטע של היעד מהצד הקרוב אלינו
+    const a = net.nodes.get(gr.edge.a), b = net.nodes.get(gr.edge.b);
+    goalNode = Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b;
+  } else goalNode = net.nearestNode(gx, gz, 600);
+  if (!s.node || !goalNode) return null;
+  const ids = net.pathNodes(s.node.id, goalNode.id);
+  if (!ids) return null;
+  const pts = s.pre.concat(net.pointsOf(ids));
+  if (gr) pts.push([gr.x, gr.z]);
+  else pts.push([gx, gz]);
+  return pts;
+}
+
+// מסלול "בורח": צומת אחרי צומת, בלי פניות פרסה — היציאה שהכי מתאימה לכיוון away (ולכיוון הנסיעה)
+export function fleeRoute(net, x, z, heading, away, length = 450) {
+  const r = net.nearestRoad(x, z, 45);
+  if (!r) return null;
+  const e = r.edge;
+  const fx = Math.sin(heading), fz = -Math.cos(heading);
+  const na = net.nodes.get(e.a), nb = net.nodes.get(e.b);
+  const da = (na.x - x) * fx + (na.z - z) * fz, db = (nb.x - x) * fx + (nb.z - z) * fz;
+  let node = db >= da ? nb : na, from = db >= da ? na.id : nb.id;
+  const pts = net.partial(r, node.id);
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  let dirH = heading;
+  for (let hop = 0; hop < 30 && acc < length; hop++) {
+    let best = null, bs = -Infinity;
+    for (const l of node.links) {
+      if (l.to === from && node.links.length > 1) continue;
+      const lp = l.edge.a === node.id ? l.edge.pts : [...l.edge.pts].reverse();
+      const q = lp[Math.min(2, lp.length - 1)];
+      const h = headingOf(q[0] - node.x, q[1] - node.z);
+      const s = Math.cos(wrapAngle(h - away)) + Math.cos(wrapAngle(h - dirH)) * 0.7;
+      if (s > bs) { bs = s; best = { l, lp }; }
+    }
+    if (!best) break;
+    for (let k = 1; k < best.lp.length; k++) {
+      acc += Math.hypot(best.lp[k][0] - best.lp[k - 1][0], best.lp[k][1] - best.lp[k - 1][1]);
+      pts.push(best.lp[k]);
+    }
+    const n = net.nodes.get(best.l.to);
+    const lp = best.lp;
+    dirH = headingOf(lp[lp.length - 1][0] - lp[lp.length - 2][0], lp[lp.length - 1][1] - lp[lp.length - 2][1]);
+    from = node.id;
+    node = n;
+  }
+  return pts;
+}
+
+export function newPilot() {
+  return { path: null, pi: 0, pathT: -99, goalKey: '', stuckT: 0, revT: 0, revSteer: 1, lastSteer: 0 };
+}
+
+// מהירות מרבית לפנייה בזווית turn (רדיאנים); v90 — המהירות בפנייה של 90°
+export function cornerSpeed(turn, v90) {
+  if (turn < 0.28) return Infinity;
+  return Math.max(5, v90 * Math.pow(1.5708 / turn, 0.75));
+}
+
+// מקדם את המצביע במסלול ומחזיר את נקודת המטרה הקרובה ואת המהירות המותרת לפני הפניות שלפנים:
+// לכל קטע במרחק הבלימה — כמה הוא סוטה מהכיוון הנוכחי, ומזה: v = √(v_פנייה² + 2·תאוטה·מרחק)
+export function followPath(p, v, look, v90 = 11, decel = 7) {
+  const path = p.path;
+  if (!path || !path.length) return null;
+  const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+  while (p.pi < path.length - 1) {
+    const a = path[p.pi];
+    const dx = a[0] - v.x, dz = a[1] - v.z;
+    const d = Math.hypot(dx, dz);
+    if (d < look || ((dx * fx + dz * fz) < 0 && d < look * 2.5)) p.pi++;
+    else break;
+  }
+  const tgt = path[p.pi];
+  const sp = Math.abs(v.speed);
+  const far = (sp * sp) / (2 * decel) + 30;
+  let cap = Infinity;
+  let px = v.x, pz = v.z, acc = 0;
+  // הקטע הראשון — מהרכב אל נקודת המטרה; אחריו — קטעי המסלול
+  for (let j = p.pi; j < path.length && acc < far; j++) {
+    const q = path[j];
+    const L = Math.hypot(q[0] - px, q[1] - pz);
+    if (L > 0.5) {
+      const turn = Math.abs(wrapAngle(headingOf(q[0] - px, q[1] - pz) - v.heading));
+      const vc = cornerSpeed(turn, v90);
+      if (vc < Infinity) cap = Math.min(cap, Math.sqrt(vc * vc + 2 * decel * Math.max(0, acc - 4)));
+    }
+    acc += L;
+    px = q[0]; pz = q[1];
+  }
+  const left = path.length - 1 - p.pi;
+  const end = path[path.length - 1];
+  return { x: tgt[0], z: tgt[1], cap, last: left === 0, endDist: Math.hypot(end[0] - v.x, end[1] - v.z) };
+}
+
+// מהמטרה ומהמהירות הרצויה → בקרות. o: {tx,tz, vT, dt, cap, corner, boostOk, avoid:{brake,steer}}
+export function steerTo(p, v, o) {
+  const ang = wrapAngle(headingOf(o.tx - v.x, o.tz - v.z) - v.heading);
+  const sp = v.speed;
+  let vT = o.vT;
+  // האטה לפני הפניות שלפנים (מ-followPath) ובפנייה עצמה
+  if (o.cap != null) vT = Math.min(vT, o.cap);
+  vT = Math.min(vT, Math.max(6, cornerSpeed(Math.abs(ang), o.corner ?? 11)));
+  const c = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0 };
+  // רוורס להיחלצות
+  if (p.revT > 0) {
+    p.revT -= o.dt;
+    c.brake = 1;
+    c.steer = p.revSteer;
+    return c;
+  }
+  if (Math.abs(ang) > 1.7) {
+    // המטרה מאחור: במהירות — בולמים; לאט — פניית פרסה
+    if (sp > 9) { c.brake = 1; c.steer = Math.sign(ang); }
+    else { c.throttle = 0.55; c.steer = Math.sign(ang); }
+  } else {
+    const dv = vT - sp;
+    if (vT < 0.8 && Math.abs(sp) < 2) c.handbrake = 1; // עצירה במקום (בלם "רגיל" בעמידה = רוורס)
+    else if (dv > 0) c.throttle = clamp(0.25 + dv * 0.3, 0, 1);
+    else if (dv < -1.2 && sp > 0.5) c.brake = clamp(-dv * 0.14, 0, 1);
+    c.steer = clamp(ang * 2.1, -1, 1);
+    if (o.boostOk && dv > 6 && Math.abs(ang) < 0.12) c.boost = 1;
+  }
+  if (o.avoid) {
+    c.brake = Math.max(c.brake, o.avoid.brake);
+    if (o.avoid.brake > 0.3) c.throttle = Math.min(c.throttle, 0.2);
+    c.steer = clamp(c.steer + o.avoid.steer, -1, 1);
+  }
+  if (sp < -0.5) c.steer = -c.steer; // נוסעים אחורה בטעות — ההיגוי הפוך
+  // תקועים: מנסים לנסוע ולא זזים → רוורס עם היגוי הפוך
+  if (c.throttle > 0.3 && Math.abs(sp) < 1.0) p.stuckT += o.dt;
+  else p.stuckT = Math.max(0, p.stuckT - o.dt * 0.5);
+  if (p.stuckT > (o.stuckTime ?? 1.4)) {
+    p.stuckT = 0;
+    p.revT = o.reverseTime ?? 1.3;
+    p.revSteer = -(Math.sign(ang) || 1);
+    p.stuck = (p.stuck || 0) + 1;
+  }
+  p.lastSteer = lerp(p.lastSteer, c.steer, 0.5);
+  return c;
+}
