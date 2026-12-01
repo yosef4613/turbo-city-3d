@@ -1,0 +1,115 @@
+// קלט מקלדת ועכבר → פעולות. לפי e.code (המקש הפיזי), כך שזה עובד גם כשהמקלדת בעברית.
+// down(a) — לחוץ עכשיו · pressed(a) — נלחץ מאז הצעד הקודם (מתאפס בסוף כל צעד סימולציה) · axis(name) — ‎-1..1
+// mouse() — תזוזת העכבר שהצטברה מאז הקריאה הקודמת (למצלמה, ב-frame). במצב בדיקה: setVirtual(action, on).
+
+export const ACTIONS = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  handbrake: ['Space'], // ברגל: קפיצה
+  boost: ['ShiftLeft', 'ShiftRight'], // ניטרו ברכב, ריצה ברגל
+  use: ['KeyF', 'Enter'], // כניסה / יציאה מרכב
+  horn: ['KeyH'],
+  camera: ['KeyC'],
+  lookBack: ['KeyQ'],
+  radio: ['KeyR'],
+  map: ['KeyM'],
+  phone: ['KeyP', 'Tab'],
+  pause: ['Escape'],
+  action: ['KeyE'], // פעולה במשימה / אינטראקציה
+};
+
+export function createInput(target = window) {
+  const codeToActions = new Map();
+  for (const [a, codes] of Object.entries(ACTIONS)) for (const c of codes) {
+    if (!codeToActions.has(c)) codeToActions.set(c, []);
+    codeToActions.get(c).push(a);
+  }
+  const keys = new Set();
+  const virtual = new Set();
+  const pressedSet = new Set();
+  const mouse = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
+  let enabled = true;
+
+  const onKey = (e, isDown) => {
+    if (!enabled) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const acts = codeToActions.get(e.code);
+    if (!acts) return;
+    if (isDown) {
+      if (!keys.has(e.code)) for (const a of acts) pressedSet.add(a);
+      keys.add(e.code);
+    } else keys.delete(e.code);
+    if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+  };
+  const kd = (e) => onKey(e, true);
+  const ku = (e) => onKey(e, false);
+  const blur = () => keys.clear();
+  const mm = (e) => {
+    mouse.dx += e.movementX || 0;
+    mouse.dy += e.movementY || 0;
+  };
+  const md = (e) => { mouse.buttons = e.buttons; };
+  const mu = (e) => { mouse.buttons = e.buttons; };
+  const wh = (e) => { mouse.wheel += Math.sign(e.deltaY); };
+  const plc = () => { mouse.locked = !!document.pointerLockElement; };
+
+  target.addEventListener('keydown', kd);
+  target.addEventListener('keyup', ku);
+  target.addEventListener('blur', blur);
+  target.addEventListener('mousemove', mm);
+  target.addEventListener('mousedown', md);
+  target.addEventListener('mouseup', mu);
+  target.addEventListener('wheel', wh, { passive: true });
+  document.addEventListener('pointerlockchange', plc);
+
+  const isDown = (a) => {
+    if (virtual.has(a)) return true;
+    const codes = ACTIONS[a];
+    if (!codes) return false;
+    for (const c of codes) if (keys.has(c)) return true;
+    return false;
+  };
+
+  return {
+    down: isDown,
+    pressed: (a) => pressedSet.has(a),
+    axis(name) {
+      if (name === 'x') return (isDown('right') ? 1 : 0) - (isDown('left') ? 1 : 0);
+      if (name === 'y') return (isDown('up') ? 1 : 0) - (isDown('down') ? 1 : 0);
+      return 0;
+    },
+    mouse() {
+      const r = { ...mouse };
+      mouse.dx = 0;
+      mouse.dy = 0;
+      mouse.wheel = 0;
+      return r;
+    },
+    endStep() { pressedSet.clear(); },
+    setVirtual(a, on) {
+      if (on) {
+        if (!virtual.has(a)) pressedSet.add(a);
+        virtual.add(a);
+      } else virtual.delete(a);
+    },
+    clearVirtual() { virtual.clear(); },
+    // מקלדת אמיתית מושבתת (למשל במצב בדיקה, או כשהטלפון פתוח ושדה טקסט פעיל)
+    setEnabled(v) { enabled = !!v; if (!v) keys.clear(); },
+    requestPointerLock(el) {
+      try { el.requestPointerLock?.(); } catch { /* לא נתמך */ }
+    },
+    dispose() {
+      target.removeEventListener('keydown', kd);
+      target.removeEventListener('keyup', ku);
+      target.removeEventListener('blur', blur);
+      target.removeEventListener('mousemove', mm);
+      target.removeEventListener('mousedown', md);
+      target.removeEventListener('mouseup', mu);
+      target.removeEventListener('wheel', wh);
+      document.removeEventListener('pointerlockchange', plc);
+    },
+  };
+}

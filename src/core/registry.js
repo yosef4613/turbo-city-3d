@@ -1,0 +1,42 @@
+// רשימת 12 המערכות. הסדר כאן קובע את סדר ה-update וה-frame (אחרי מיון לפי needs).
+// primary = index.js (המערכת המלאה), fallback = fallback.js (גרסת הגיבוי שתמיד עובדת).
+// מערכת חדשה / needs חדש — רק דרך המתאם (PLAN.md).
+import corePrimary from '../systems/core/index.js';
+import coreFallback from '../systems/core/fallback.js';
+import renderPrimary from '../systems/render/index.js';
+import renderFallback from '../systems/render/fallback.js';
+import worldPrimary from '../systems/world/index.js';
+import worldFallback from '../systems/world/fallback.js';
+import cityPrimary from '../systems/city/index.js';
+import cityFallback from '../systems/city/fallback.js';
+import vehiclesPrimary from '../systems/vehicles/index.js';
+import vehiclesFallback from '../systems/vehicles/fallback.js';
+import playerPrimary from '../systems/player/index.js';
+import playerFallback from '../systems/player/fallback.js';
+import trafficPrimary from '../systems/traffic/index.js';
+import trafficFallback from '../systems/traffic/fallback.js';
+import missionsPrimary from '../systems/missions/index.js';
+import missionsFallback from '../systems/missions/fallback.js';
+import economyPrimary from '../systems/economy/index.js';
+import economyFallback from '../systems/economy/fallback.js';
+import policePrimary from '../systems/police/index.js';
+import policeFallback from '../systems/police/fallback.js';
+import audioPrimary from '../systems/audio/index.js';
+import audioFallback from '../systems/audio/fallback.js';
+import uiPrimary from '../systems/ui/index.js';
+import uiFallback from '../systems/ui/fallback.js';
+
+export const REGISTRY = [
+  { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
+  { id: 'render', name: 'ציור ואווירה', needs: ['core'], primary: renderPrimary, fallback: renderFallback },
+  { id: 'world', name: 'עולם ושטח', needs: ['render'], primary: worldPrimary, fallback: worldFallback },
+  { id: 'city', name: 'בניינים וכבישים', needs: ['world'], primary: cityPrimary, fallback: cityFallback },
+  { id: 'vehicles', name: 'כלי רכב', needs: ['world', 'city'], primary: vehiclesPrimary, fallback: vehiclesFallback },
+  { id: 'player', name: 'השחקן והמצלמה', needs: ['vehicles'], primary: playerPrimary, fallback: playerFallback },
+  { id: 'traffic', name: 'תנועה', needs: ['city', 'vehicles'], primary: trafficPrimary, fallback: trafficFallback },
+  { id: 'economy', name: 'כסף ומוסך', needs: ['core'], primary: economyPrimary, fallback: economyFallback },
+  { id: 'missions', name: 'משימות וסיפור', needs: ['player', 'economy'], primary: missionsPrimary, fallback: missionsFallback },
+  { id: 'police', name: 'משטרה', needs: ['player'], primary: policePrimary, fallback: policeFallback },
+  { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },
+  { id: 'ui', name: 'ממשק וטלפון', needs: ['core'], primary: uiPrimary, fallback: uiFallback },
+];

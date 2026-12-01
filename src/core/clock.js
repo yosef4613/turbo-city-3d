@@ -1,0 +1,74 @@
+// שעון המשחק. מתקדם רק בצעדי הסימולציה (דטרמיניסטי).
+// t — שניות סימולציה מאז ההתחלה. tod — השעה ביום (0–24). day — מספר היום (מ-1).
+// scale — דקות משחק לכל שנייה אמיתית (ברירת מחדל 1: יום שלם = 24 דקות אמיתיות).
+// אירועים: 'clock:hour' {hour, day} · 'clock:phase' {phase, prev} (dawn|day|dusk|night)
+
+export function phaseOf(tod) {
+  if (tod >= 5 && tod < 7) return 'dawn';
+  if (tod >= 7 && tod < 18) return 'day';
+  if (tod >= 18 && tod < 20) return 'dusk';
+  return 'night';
+}
+
+export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
+  const c = { t: 0, tod, day, scale, frozen: false };
+  let lastHour = Math.floor(tod);
+  let lastPhase = phaseOf(tod);
+
+  function advance(dt) {
+    c.t += dt;
+    if (c.frozen) return;
+    c.tod += (dt * c.scale) / 60;
+    if (c.tod >= 24) {
+      c.tod -= 24;
+      c.day += 1;
+    }
+    const h = Math.floor(c.tod);
+    if (h !== lastHour) {
+      lastHour = h;
+      bus.emit('clock:hour', { hour: h, day: c.day });
+    }
+    const p = phaseOf(c.tod);
+    if (p !== lastPhase) {
+      bus.emit('clock:phase', { phase: p, prev: lastPhase });
+      lastPhase = p;
+    }
+  }
+
+  function set(hours, d = c.day) {
+    c.tod = ((hours % 24) + 24) % 24;
+    c.day = d;
+    lastHour = Math.floor(c.tod);
+    const p = phaseOf(c.tod);
+    if (p !== lastPhase) {
+      bus.emit('clock:phase', { phase: p, prev: lastPhase });
+      lastPhase = p;
+    }
+  }
+
+  return {
+    advance,
+    set,
+    get t() { return c.t; },
+    get tod() { return c.tod; },
+    get day() { return c.day; },
+    get phase() { return lastPhase; },
+    get scale() { return c.scale; },
+    set scale(v) { c.scale = v; },
+    get frozen() { return c.frozen; },
+    set frozen(v) { c.frozen = !!v; },
+    // "17:05"
+    label() {
+      const h = Math.floor(c.tod);
+      const mm = Math.floor((c.tod - h) * 60);
+      return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    },
+    save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale }),
+    load(s) {
+      if (!s) return;
+      c.t = s.t ?? c.t;
+      c.scale = s.scale ?? c.scale;
+      set(s.tod ?? c.tod, s.day ?? c.day);
+    },
+  };
+}

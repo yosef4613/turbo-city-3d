@@ -1,0 +1,77 @@
+// קול ורדיו — גרסת הגיבוי: שקט. הרדיו מחליף תחנות (R) ומדווח עליהן, ודיבור (say) "נמשך" לפי אורך הטקסט
+// ומסתיים באירוע — כך שמשימות וכתוביות עובדות גם בלי צליל. החוזה המלא: PLAN.md, סעיף 12.11.
+export const STATIONS = [
+  { id: 'kol_turbo', name: 'קול טורבו' },
+  { id: 'classic', name: 'קלאסי' },
+  { id: 'simcha', name: 'שמחה' },
+];
+
+export default function createAudioFallback() {
+  let ctx = null;
+  let station = 'kol_turbo';
+  let nextVoice = 1;
+  const voices = []; // { id, who, left }
+
+  const setStation = (id) => {
+    if (id !== 'off' && !STATIONS.some((s) => s.id === id)) return false;
+    if (id === station) return true;
+    station = id;
+    ctx.settings.set('radioStation', id);
+    ctx.emit('radio:station', { id, name: id === 'off' ? 'כבוי' : STATIONS.find((s) => s.id === id).name });
+    return true;
+  };
+
+  const api = {
+    play: () => null, // play(soundId, {x,y,z, volume, loop}) → handle
+    stop: () => {},
+    engine: () => {}, // engine(vid, {rpm, load, gear})
+    unlock: () => {},
+    stations: () => STATIONS.slice(),
+    station: () => station,
+    setStation,
+    nextStation() {
+      const ids = STATIONS.map((s) => s.id).concat('off');
+      return setStation(ids[(ids.indexOf(station) + 1) % ids.length]);
+    },
+    nowPlaying: () => (station === 'off' ? null : { station, title: '' }),
+    ticker(text) { ctx.emit('radio:ticker', { text, station }); },
+    say(who, text, opts = {}) {
+      const id = 'vo' + nextVoice++;
+      const dur = opts.duration || 0.9 + String(text || '').length * 0.06;
+      voices.push({ id, who, left: dur });
+      ctx.emit('audio:voice-start', { id, who, text: text || '', lineId: opts.lineId || null, duration: dur, recorded: false });
+      return id;
+    },
+    speaking: () => voices.length > 0,
+    stopVoice(id) {
+      const i = voices.findIndex((v) => v.id === id);
+      if (i < 0) return;
+      const v = voices.splice(i, 1)[0];
+      ctx.emit('audio:voice-end', { id: v.id, who: v.who });
+    },
+  };
+
+  return {
+    id: 'audio',
+    needs: ['core'],
+    async init(c) {
+      ctx = c;
+      const s = ctx.settings.get('radioStation');
+      if (s && (s === 'off' || STATIONS.some((x) => x.id === s))) station = s;
+    },
+    update(dt) {
+      if (ctx.input.pressed('radio') && ctx.api('player').mode() === 'drive') api.nextStation();
+      for (let i = voices.length - 1; i >= 0; i--) {
+        voices[i].left -= dt;
+        if (voices[i].left <= 0) {
+          const v = voices.splice(i, 1)[0];
+          ctx.emit('audio:voice-end', { id: v.id, who: v.who });
+        }
+      }
+    },
+    save: () => ({}),
+    load() {},
+    snapshot: () => ({ station, speaking: voices.length }),
+    api,
+  };
+}

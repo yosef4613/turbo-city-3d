@@ -1,0 +1,49 @@
+// window.__TC3D — רק במצב ?test. בדיקות מבחוץ (Playwright) שולטות במשחק דרכו.
+// step(n) — n צעדי סימולציה של 1/60 (דטרמיניסטי) ופריים אחד, ומחזיר את המצב.
+// state() — { tick, t, tod, day, paused, systems, <id>: snapshot() של כל מערכת }
+// input.hold(action) / release(action) / tap(action) / clear() — קלט וירטואלי (שמות הפעולות: src/core/input.js)
+// api(id) — ה-api של מערכת · events(n) — האירועים האחרונים · errors() — שגיאות לפי מערכת
+// save(slot) / load(slot) · setTime(hours) · render() — פריים בלי סימולציה · contract() — פונקציות api חסרות
+import { checkContracts } from './contracts.js';
+
+export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine }) {
+  const state = () => ({
+    tick: loop.ticks,
+    t: Math.round(clock.t * 1000) / 1000,
+    tod: Math.round(clock.tod * 1000) / 1000,
+    day: clock.day,
+    paused: engine.paused,
+    systems: systems.statuses(),
+    ...systems.snapshot(),
+  });
+  const api = {
+    version: 1,
+    ready: true,
+    step(n = 1) {
+      loop.step(n);
+      return state();
+    },
+    render() { loop.step(0); },
+    state,
+    statuses: () => systems.statuses(),
+    errors: () => systems.errors(),
+    api: (id) => systems.api(id),
+    events: (n = 50) => bus.history(n),
+    emit: (type, payload) => bus.emit(type, payload),
+    input: {
+      hold: (a) => input.setVirtual(a, true),
+      release: (a) => input.setVirtual(a, false),
+      tap(a) { input.setVirtual(a, true); loop.step(1, false); input.setVirtual(a, false); },
+      clear: () => input.clearVirtual(),
+    },
+    save: (slot = 'test') => saves.save(slot),
+    load: (slot = 'test') => saves.load(slot),
+    setTime: (h) => clock.set(h),
+    settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
+    fps: () => loop.fps,
+    // פונקציות api שחסרות לפי החוזה (src/core/contracts.js) — {} כשהכול תקין
+    contract: () => checkContracts(systems.entries),
+  };
+  window.__TC3D = api;
+  return api;
+}
