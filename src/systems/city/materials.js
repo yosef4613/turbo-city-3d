@@ -21,11 +21,12 @@ export const U = {
   uFakeEnv: { value: 1 },
   uTime: { value: 0 },
   uWet: { value: 0 },
+  uIntDist: { value: 420 },  // מרחק ה-interior mapping של החלונות (סבב 4; קטן ב-low)
 };
 
 const COMMON = /* glsl */`
 uniform float uNight; uniform float uLit; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol;
-uniform float uFakeEnv; uniform float uTime; uniform float uWet;
+uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist;
 varying vec2 vFac; varying vec4 vPar; varying vec3 vWPos;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -222,6 +223,11 @@ if (fKind == 14.0) {
   base = mix(base, vec3(0.12), m * midM * (1.0 - far));
   glass = mix(m * (1.0 - midM), 0.7, far);
   lit = mix(lm, 0.55, far) * (0.35 + 0.4 * step(0.25, rnd)) * step(0.12, rnd);
+  // סבב 4: בלילה חלק מהחנויות סגורות — תריס גלילה ממתכת (לא ויטרינה מוארת שטוחה)
+  float shut = step(rnd, 0.12 + 0.33 * uNight) * m;
+  float ribS = 0.78 + 0.22 * step(0.4, fract(f.y * 7.0));
+  base = mix(base, vec3(0.50, 0.52, 0.53) * mix(ribS, 0.9, far), shut);
+  glass *= 1.0 - shut; lit *= 1.0 - shut;
   litCol = mix(vec3(1.0, 0.8, 0.55), vec3(0.85, 0.92, 1.0), step(0.6, rnd));
   glassTint = vec3(0.12, 0.13, 0.13);
   rough = 0.7;
@@ -237,18 +243,131 @@ if (fKind == 12.0) {
   emis = base * (0.5 + uNight * 2.5);
   base *= 0.4;
 }
+bool tower = fKind == 3.0 || fKind == 11.0;
+// מלבן החלון בתוך התא (לווילונות/תריסים)
+float wwP = (fKind == 4.0) ? 0.5 : mix(0.30, 0.62, fract(ex));
+vec4 winR = fKind == 2.0 ? vec4(0.0, 0.30, 1.0, 0.88) : tower ? vec4(0.0, 0.10, 1.0, 0.97) : fKind == 7.0 ? vec4(0.10, 0.06, 0.90, 0.86)
+          : fKind == 14.0 ? vec4(0.06, 0.10, 0.94, 0.74) : vec4(0.5 - wwP * 0.5, 0.28, 0.5 + wwP * 0.5, 0.80);
+vec2 rc = vec2(tower ? fract(f.x * 0.5) : fu, fv);
+vec2 wl = clamp((rc - winR.xy) / max(winR.zw - winR.xy, vec2(1e-3)), 0.0, 1.0);
+// מסגרת חלון (צלב: עמודון ומשקוף עליון) בחלונות מגורים/וילות — חלון אמיתי, לא לוח
+vec2 wpx = vec2(fwidth(wl.x), fwidth(wl.y)) + 1e-4;   // מחוץ לענף (נגזרות)
+if ((fKind == 1.0 || fKind == 4.0 || fKind == 7.0) && glass > 0.01) {
+  float fw2 = 0.035;
+  float mul = 1.0 - smoothstep(fw2, fw2 + wpx.x * 1.5, abs(wl.x - 0.5));
+  float tr = 1.0 - smoothstep(fw2, fw2 + wpx.y * 1.5, abs(wl.y - 0.68));
+  float edgeF = 1.0 - bmask(wl, vec2(0.03), vec2(0.97), wpx);
+  float frmM = max(max(mul, tr), edgeF) * (1.0 - far) * step(0.02, glass);
+  vec3 frameC = rnd2 < 0.5 ? vec3(0.86, 0.85, 0.82) : vec3(0.30, 0.24, 0.18);
+  base = mix(base, frameC, frmM * glass);
+  lit *= 1.0 - frmM * 0.9;
+  glass *= 1.0 - frmM;
+}
 // זכוכית: גוון כהה ביום עם השתקפות (מתווספת אחרי התאורה), אור פנים בלילה
 vec3 gInterior = glassTint * (0.9 + 0.4 * rnd2);
-base = mix(base, gInterior, glass);
+base = mix(base, gInterior * 0.7, glass);
 rough = mix(rough, 0.08, glass);
 metal = mix(metal, 0.0, glass);
 float nightLit = lit * uNight * (1.0 - 0.35 * far);
-// פנים החדר: תקרה בהירה, חלק תחתון כהה יותר, וילון חלקי לחלק מהחלונות
-float interior = mix(0.55, 1.0, smoothstep(0.3, 0.85, fv));
-float curtain = step(0.7, rnd2) * (1.0 - smoothstep(0.0, 0.04, abs(fu - 0.5) - 0.18));
-emis += litCol * nightLit * (0.45 + 0.55 * rnd2) * interior * (1.0 - 0.5 * curtain * (1.0 - far));
-// ביום — מעט אור פנים כדי שהזכוכית לא תהיה שחורה לגמרי
-emis += glassTint * glass * 0.08 * (1.0 - uNight);
+// ---------- סבב 4: חדרים אמיתיים מאחורי החלונות (interior mapping זול) ----------
+// כל מפרץ×קומה = חדר (במגדלי זכוכית: 2 מפרצים). קרן מהמצלמה נכנסת דרך החלון ופוגעת בקיר האחורי/צדדי/תקרה/רצפה.
+// מרחוק (far) או מעבר ל-uIntDist (נמוך ב-low) — הממוצע של החדר, בלי החישוב.
+vec3 dWx = dFdx(vWPos), dWy = dFdy(vWPos);
+float dUx = dFdx(f.x), dUy = dFdy(f.x);
+vec3 Vw = vWPos - cameraPosition; float camD = length(Vw); Vw /= max(camD, 1e-3);
+float rId = tower ? h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr)) : rnd;
+float rId2 = h31(vec3(seed + 3.0, floor(f.x * (tower ? 0.5 : 1.0)) + 7.0, flr + 13.0));
+// גוון החדר: בז' חם, לבן, ירקרק-אפור, תכלת
+vec3 roomTint = rId2 < 0.35 ? vec3(0.86, 0.76, 0.62) : rId2 < 0.6 ? vec3(0.88, 0.86, 0.82) : rId2 < 0.8 ? vec3(0.70, 0.76, 0.66) : vec3(0.66, 0.74, 0.82);
+float useIM = glass > 0.01 ? (1.0 - far) * (1.0 - smoothstep(uIntDist * 0.75, uIntDist, camD)) : 0.0;
+vec3 roomL = roomTint * vec3(0.78, 0.74, 0.70);   // ממוצע (מרחוק)
+float lamp = 1.0;
+if (useIM > 0.0) {
+  vec3 Ng = normalize(cross(dWx, dWy)); if (dot(Ng, Vw) > 0.0) Ng = -Ng;
+  vec3 Tg = vec3(-Ng.z, 0.0, Ng.x);
+  float bw = clamp(length(vec2(dot(dWx, Tg), dot(dWy, Tg))) / max(length(vec2(dUx, dUy)), 1e-5), 0.8, 6.0) * (tower ? 2.0 : 1.0);
+  float rh = flH;
+  float rd = mix(0.8, 1.3, fract(rId2 * 5.3)) * max(bw, 2.8);
+  vec3 p = vec3(rc.x * bw, rc.y * rh, 0.0);
+  vec3 d = vec3(dot(Vw, Tg), Vw.y, -dot(Vw, Ng));
+  d.z = max(d.z, 0.04);
+  d.x = abs(d.x) < 1e-4 ? 1e-4 : d.x; d.y = abs(d.y) < 1e-4 ? 1e-4 : d.y;
+  float tx = (d.x > 0.0 ? bw - p.x : -p.x) / d.x;
+  float ty = (d.y > 0.0 ? rh - p.y : -p.y) / d.y;
+  float tz = rd / d.z;
+  float t = min(min(tx, ty), tz);
+  vec3 hp = p + d * t;
+  vec3 hn = clamp(hp / vec3(bw, rh, rd), 0.0, 1.0);
+  vec3 c;
+  if (t == tz) {
+    // הקיר האחורי: רהיט נמוך כהה (ספה/ארון), תמונה או מדף, דלת פתוחה כהה
+    c = roomTint * 0.78;
+    float fx0 = 0.12 + 0.45 * fract(rId * 5.7), fw = 0.25 + 0.25 * fract(rId * 9.1);
+    float furn = bmask(hn.xy, vec2(fx0, 0.0), vec2(fx0 + fw, 0.22 + 0.2 * fract(rId * 13.1)), vec2(0.01));
+    c = mix(c, vec3(0.22, 0.16, 0.12) * (0.7 + 0.6 * fract(rId * 3.7)), furn);
+    float pic = bmask(hn.xy, vec2(0.62, 0.48), vec2(0.84, 0.70), vec2(0.01)) * step(0.45, fract(rId * 3.3));
+    c = mix(c, mix(vec3(0.55, 0.35, 0.25), vec3(0.25, 0.4, 0.55), fract(rId * 17.0)), pic);
+    float door = bmask(hn.xy, vec2(0.02, 0.0), vec2(0.18, 0.72), vec2(0.01)) * step(0.6, rId2);
+    c = mix(c, c * 0.25, door);
+  } else if (t == ty) {
+    if (d.y > 0.0) {
+      // תקרה: מנורה באמצע החדר
+      vec2 q = (hn.xz - vec2(0.5, 0.55)) * vec2(1.0, 1.4);
+      float qq = dot(q, q);
+      // תקרה בגוון החדר, כהה יותר ליד החלון ובפינות; גוף התאורה — דיסקה קטנה בהירה עם הילה רכה
+      c = mix(roomTint, vec3(0.92), 0.4) * (0.32 + 0.5 * exp(-qq * 5.0)) * (0.65 + 0.35 * hn.z);
+      c += vec3(1.0) * (1.0 - smoothstep(0.004, 0.009, qq)) * 1.4 * step(0.25, fract(rId * 2.9));
+    } else {
+      // רצפה: עץ/אריחים, ושטיח
+      c = mix(vec3(0.36, 0.25, 0.17), vec3(0.55, 0.52, 0.48), step(0.5, fract(rId2 * 3.1))) * 0.8;
+      float rug = bmask(hn.xz, vec2(0.25, 0.3), vec2(0.75, 0.8), vec2(0.02)) * step(0.4, fract(rId * 7.3));
+      c = mix(c, vec3(0.45, 0.18, 0.14), rug);
+    }
+  } else {
+    c = roomTint * 0.6;
+  }
+  // אור המנורה בחדר: בהיר ליד גוף התאורה ודועך — נותן עומק גם כשרואים רק קיר צדדי בזווית חדה
+  vec3 Lp = vec3(0.5 * bw, rh - 0.35, 0.55 * rd);
+  vec3 dl = (hp - Lp) / vec3(bw, rh, rd);
+  float fall = 0.32 + 1.05 * exp(-dot(dl, dl) * 2.6);
+  // פס תקרה/קרניז כהה ושיפולים — קווי העומק של החדר
+  float edge = (t == tz || t == tx) ? (1.0 - 0.35 * step(0.93, hn.y)) * (1.0 - 0.3 * step(hn.y, 0.035)) : 1.0;
+  c *= fall * edge;
+  roomL = mix(roomL, c, useIM);
+}
+// וילונות / תריסים פנימיים על מישור החלון
+float cType = fract(rId2 * 11.3);
+vec3 cloth = cType < 0.33 ? vec3(0.92, 0.88, 0.78) : cType < 0.66 ? vec3(0.75, 0.42, 0.30) : vec3(0.45, 0.55, 0.68);
+float drape = 0.0;
+if (fKind == 2.0 || tower) {
+  // משרדים: תריס ונציאני מורד חלקית
+  float bl = step(0.7, rId2) * (0.15 + 0.45 * fract(rId2 * 7.7));
+  float slat = 0.75 + 0.25 * step(0.35, fract(wl.y * flH * 9.0));
+  drape = step(1.0 - bl, wl.y) * slat * (1.0 - far * 0.5);
+  cloth = vec3(0.82, 0.82, 0.78);
+} else if (fKind != 14.0) {
+  float ca = 0.06 + 0.14 * fract(rId2 * 23.1);
+  float side = 1.0 - smoothstep(ca - 0.02, ca + 0.02, min(wl.x, 1.0 - wl.x));
+  float fold = 0.8 + 0.2 * sin(wl.x * 60.0);
+  drape = step(0.55, fract(rId2 * 17.3)) * side * fold;
+  // וילון שקוף על כל החלון לחלק מהחלונות
+  drape = max(drape, step(0.9, rId2) * 0.4);
+}
+drape *= mix(1.0, 0.5, far);
+// צבע האור: 60% חם #FFD9A0, ‏40% קר #CFE6FF (15.1), עם וריאציה
+vec3 lampC = fract(rId * 7.77) < 0.6 ? vec3(1.0, 0.69, 0.35) : vec3(0.55, 0.70, 0.92);
+lampC = mix(lampC, litCol, 0.35) * (0.8 + 0.4 * fract(rId * 3.9));
+vec3 roomLit = mix(roomL, cloth * 0.75, drape);   // הבד מואר מאחור
+vec3 roomDay = mix(roomL, cloth * 0.9, drape);
+emis += roomLit * lampC * nightLit * 0.75;
+// חדר כבוי בלילה: כמעט חושך, ומדי פעם ריצוד כחלחל של טלוויזיה
+float dark = glass * (1.0 - step(0.02, lit)) * uNight;
+float tv = step(0.93, fract(rId2 * 31.7)) * (0.55 + 0.45 * sin(uTime * 6.0 + rId * 40.0) * sin(uTime * 2.3 + rId2 * 9.0));
+emis += dark * (roomDay * 0.03 + vec3(0.25, 0.4, 0.8) * tv * 0.35 * (1.0 - drape * 0.5));
+// ביום — החדר נראה מעומעם דרך הזכוכית (אור יום מפוזר)
+emis += roomDay * glass * 0.16 * (1.0 - uNight) * (1.0 - 0.35 * float(tower));
+// קירות בלילה: אור סביבה ליילי עדין (שמיים + זוהר העיר) — לא שחור
+emis += base * (1.0 - glass) * uNight * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
 diffuseColor.rgb = base;
 float cGlass = glass; float cJit = jit;
 `;
@@ -274,7 +393,7 @@ function patchFacade(mat) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'tc3d-facade-1';
+  mat.customProgramCacheKey = () => 'tc3d-facade-2';
   return mat;
 }
 

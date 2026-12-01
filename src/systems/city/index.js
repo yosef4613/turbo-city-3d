@@ -21,6 +21,8 @@ import createFallback from './fallback.js';
 const TILE = 500;
 const CELL = 50;
 const DETAIL = { high: 540, medium: 400, low: 260 };
+// סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
+const INT_DIST = { high: 420, medium: 280, low: 110 };
 
 function pointInPoly(x, z, poly) {
   let inside = false;
@@ -429,7 +431,7 @@ export default function create() {
 
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
-  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1); }
+  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; U.uIntDist.value = INT_DIST[q] || INT_DIST.high; if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1); }
 
   return {
     id: 'city',
