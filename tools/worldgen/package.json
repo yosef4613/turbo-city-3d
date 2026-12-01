@@ -1,0 +1,11 @@
+{
+  "name": "turbo3d-worldgen",
+  "private": true,
+  "type": "module",
+  "description": "מחולל העיר של טורבו סיטי 3D — בלי תלויות חיצוניות",
+  "scripts": {
+    "gen": "node index.mjs",
+    "check": "node check.mjs",
+    "shots": "node ../mapview/shot.cjs /tmp/mapshots"
+  }
+}

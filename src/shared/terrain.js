@@ -1,0 +1,290 @@
+// טורבו סיטי 3D — השטח המשותף (מחולל העיר + המשחק).
+// heightAt(x,z) דטרמיניסטי: אותו קלט → אותו גובה, בלי Math.random ובלי תלות בסביבה.
+// צירים: X מזרחה, Z דרומה, Y למעלה. מטרים. העיר: 0..4000 בשני הצירים. פני הים: 0.
+// השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
+
+export const WORLD_SEED = 7310;
+export const SEA_LEVEL = 0;
+export const RIVER_LEVEL = 0.3;       // פני המים בנהר (מישור אחד)
+export const WORLD_SIZE = 4000;
+
+// ---------- רעש סימפלקס דו־ממדי (מימוש משלנו, לפי האלגוריתם הידוע של Gustavson) ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const GRAD = [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]];
+function makeNoise(seed) {
+  const r = mulberry32(seed);
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
+  const perm = new Uint8Array(512);
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
+  return function (xin, yin) {
+    const s = (xin + yin) * F2;
+    const i = Math.floor(xin + s), j = Math.floor(yin + s);
+    const t = (i + j) * G2;
+    const x0 = xin - (i - t), y0 = yin - (j - t);
+    const i1 = x0 > y0 ? 1 : 0, j1 = x0 > y0 ? 0 : 1;
+    const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2;
+    const x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;
+    const ii = i & 255, jj = j & 255;
+    let n = 0;
+    let t0 = 0.5 - x0 * x0 - y0 * y0;
+    if (t0 > 0) { const g = GRAD[perm[ii + perm[jj]] & 7]; t0 *= t0; n += t0 * t0 * (g[0] * x0 + g[1] * y0); }
+    let t1 = 0.5 - x1 * x1 - y1 * y1;
+    if (t1 > 0) { const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (g[0] * x1 + g[1] * y1); }
+    let t2 = 0.5 - x2 * x2 - y2 * y2;
+    if (t2 > 0) { const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (g[0] * x2 + g[1] * y2); }
+    return 70 * n; // בערך -1..1
+  };
+}
+export const noise2 = makeNoise(WORLD_SEED);
+const noiseB = makeNoise(WORLD_SEED + 101);
+export function fbm(x, z, oct = 3) {
+  let a = 1, f = 1, s = 0, n = 0;
+  for (let o = 0; o < oct; o++) { s += a * noise2(x * f, z * f); n += a; a *= 0.5; f *= 2.03; }
+  return s / n;
+}
+
+// ---------- גאומטריה בסיסית ----------
+function catmullOpen(pts, step) {
+  // עקומת Catmull-Rom פתוחה דרך כל הנקודות, דגימה בערך כל step מטר
+  const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+    const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const k = Math.max(1, Math.ceil(L / step));
+    for (let j = 0; j < k; j++) {
+      const t = j / k, t2 = t * t, t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, z]);
+    }
+  }
+  out.push([pts[n - 1][0], pts[n - 1][1]]);
+  return out;
+}
+function catmullClosed(pts, step) {
+  const n = pts.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const k = Math.max(1, Math.ceil(L / step));
+    for (let j = 0; j < k; j++) {
+      const t = j / k, t2 = t * t, t3 = t2 * t;
+      out.push([
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  return out;
+}
+// קו עם "פינות קשות" (נקודה עם איבר שלישי 1): כל קטע טבעי בין פינות מוחלק בנפרד
+function smoothWithCorners(pts, step) {
+  const out = [];
+  let run = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    run.push(pts[i]);
+    if (pts[i][2] === 1 || i === pts.length - 1) {
+      const sm = run.length > 2 ? catmullOpen(run, step) : run.map(p => [p[0], p[1]]);
+      if (out.length) sm.shift();
+      for (const p of sm) out.push([p[0], p[1]]);
+      run = [pts[i]];
+    }
+  }
+  return out;
+}
+function r1(v) { return Math.round(v * 10) / 10; }
+export function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+  let t = L ? ((px - ax) * dx + (pz - az) * dz) / L : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = ax + t * dx - px, qz = az + t * dz - pz;
+  return Math.sqrt(qx * qx + qz * qz);
+}
+function smoothstep(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+// ---------- השלד ----------
+// קו החוף של הים (מצולע סגור; כולל שטח מחוץ למפה במערב, כדי שהים יימשך לאופק).
+// [x,z,1] = פינה קשה (רציפים של המרינה והנמל); השאר מוחלק.
+const SEA_CTRL = [
+  [-4000, -1500, 1], [60, -1500, 1], [60, 0], [110, 120], [230, 230], [380, 300], [520, 400], [640, 560], [730, 760], [790, 990, 1],
+  // מפרץ המרינה (רציפים ישרים)
+  [905, 1000, 1], [935, 1110, 1], [930, 1230, 1], [835, 1255, 1],
+  [850, 1400], [872, 1600], [890, 1800], [900, 2000], [906, 2200], [913, 2400], [918, 2555, 1],
+  // אגן הנמל
+  [1190, 2575, 1], [1205, 3000, 1], [945, 3020, 1],
+  [930, 3200], [880, 3400], [760, 3560], [560, 3680], [330, 3760], [160, 3830], [90, 3950], [80, 4100, 1], [80, 5500, 1], [-4000, 5500, 1],
+];
+export const SEA_POLY = smoothWithCorners(SEA_CTRL, 30).map(p => [r1(p[0]), r1(p[1])]);
+const ISLAND_CTRL = [[260, 1790], [420, 1755], [560, 1815], [605, 1960], [598, 2120], [525, 2270], [385, 2322], [250, 2262], [172, 2120], [178, 1935]];
+export const ISLAND_POLY = catmullClosed(ISLAND_CTRL, 30).map(p => [r1(p[0]), r1(p[1])]);
+// הנהר: ממזרח למערב, נשפך למפרץ
+const RIVER_CTRL = [[4400, 1640], [4000, 1690], [3720, 1790], [3480, 1960], [3220, 2010], [2960, 1940], [2700, 1990], [2460, 2130], [2200, 2160], [1950, 2090], [1720, 2130], [1520, 2240], [1310, 2270], [1120, 2300], [960, 2330], [780, 2345]];
+export const RIVER_LINE = catmullOpen(RIVER_CTRL, 20).map(p => [r1(p[0]), r1(p[1])]);
+const RIVER_S = []; // מרחק מצטבר לאורך הנהר
+{ let s = 0; RIVER_S.push(0); for (let i = 1; i < RIVER_LINE.length; i++) { s += Math.hypot(RIVER_LINE[i][0] - RIVER_LINE[i - 1][0], RIVER_LINE[i][1] - RIVER_LINE[i - 1][1]); RIVER_S.push(s); } }
+export const RIVER_LENGTH = RIVER_S[RIVER_S.length - 1];
+export function riverHalfWidth(s) { return lerp(27, 52, Math.min(1, Math.max(0, s / RIVER_LENGTH))); }
+export const RIVER_POLY = (() => {
+  const L = [], R = [];
+  const n = RIVER_LINE.length;
+  for (let i = 0; i < n; i++) {
+    const a = RIVER_LINE[Math.max(0, i - 1)], b = RIVER_LINE[Math.min(n - 1, i + 1)];
+    let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const w = riverHalfWidth(RIVER_S[i]);
+    L.push([r1(RIVER_LINE[i][0] - tz * w), r1(RIVER_LINE[i][1] + tx * w)]);
+    R.push([r1(RIVER_LINE[i][0] + tz * w), r1(RIVER_LINE[i][1] - tx * w)]);
+  }
+  return L.concat(R.reverse());
+})();
+// גבעות: x, z, גובה, רדיוס
+export const HILLS = [
+  { x: 3400, z: 500, h: 138, r: 520 },
+  { x: 3900, z: 1150, h: 80, r: 350 },
+  { x: 3920, z: 250, h: 95, r: 420 },
+  { x: 2850, z: 230, h: 62, r: 380 },
+  { x: 620, z: 230, h: 34, r: 260 },
+];
+// אזורים שטוחים (שדה תעופה, נמל, מרכז העסקים, קריית הספורט, רציפי המרינה): מצולע, גובה, רוחב מעבר
+export const FLATS = [
+  { id: 'airport', h: 3.0, blend: 160, poly: [[850, 3330], [2820, 3330], [2820, 3780], [850, 3780]] },
+  { id: 'port', h: 2.6, blend: 90, poly: [[915, 2530], [1390, 2530], [1390, 3060], [915, 3060]] },
+  { id: 'marina', h: 2.2, blend: 70, poly: [[780, 960], [1010, 960], [1010, 1300], [780, 1300]] },
+  { id: 'downtown', h: 6.0, blend: 260, poly: [[1620, 1180], [2440, 1130], [2500, 1980], [1660, 2010]] },
+  { id: 'sports', h: 6.5, blend: 170, poly: [[2950, 3170], [3920, 3120], [3920, 3880], [2950, 3880]] },
+];
+
+// ---------- האצה: רשימות קטעים לפי תאים ----------
+const CELL = 100, NC = 46, ORIGIN = -300; // מכסה -300..4300
+let _acc = null;
+function buildAcc() {
+  const coastSegs = [];
+  for (let i = 0; i < SEA_POLY.length; i++) { const a = SEA_POLY[i], b = SEA_POLY[(i + 1) % SEA_POLY.length]; coastSegs.push([a[0], a[1], b[0], b[1]]); }
+  for (let i = 0; i < ISLAND_POLY.length; i++) { const a = ISLAND_POLY[i], b = ISLAND_POLY[(i + 1) % ISLAND_POLY.length]; coastSegs.push([a[0], a[1], b[0], b[1]]); }
+  const riverSegs = [];
+  for (let i = 0; i < RIVER_LINE.length - 1; i++) riverSegs.push([RIVER_LINE[i][0], RIVER_LINE[i][1], RIVER_LINE[i + 1][0], RIVER_LINE[i + 1][1], RIVER_S[i], RIVER_S[i + 1]]);
+  const COAST_R = 320, RIVER_R = 420;
+  const coastCells = new Array(NC * NC), riverCells = new Array(NC * NC);
+  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+    const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL, rad = CELL * 0.7072;
+    const cl = [], rl = [];
+    for (const s of coastSegs) if (segDist(mx, mz, s[0], s[1], s[2], s[3]) < COAST_R + rad) cl.push(s);
+    for (const s of riverSegs) if (segDist(mx, mz, s[0], s[1], s[2], s[3]) < RIVER_R + rad) rl.push(s);
+    coastCells[cz * NC + cx] = cl; riverCells[cz * NC + cx] = rl;
+  }
+  _acc = { coastCells, riverCells, COAST_R, RIVER_R };
+}
+function cellIdx(x, z) {
+  const cx = Math.floor((x - ORIGIN) / CELL), cz = Math.floor((z - ORIGIN) / CELL);
+  if (cx < 0 || cz < 0 || cx >= NC || cz >= NC) return -1;
+  return cz * NC + cx;
+}
+// מרחק לחוף (כולל האי), עד COAST_R (מעבר לזה מוחזר COAST_R)
+function coastDist(x, z) {
+  if (!_acc) buildAcc();
+  const ci = cellIdx(x, z);
+  const list = ci < 0 ? null : _acc.coastCells[ci];
+  let d = _acc.COAST_R;
+  if (!list) return d;
+  for (const s of list) { const v = segDist(x, z, s[0], s[1], s[2], s[3]); if (v < d) d = v; }
+  return d;
+}
+// מרחק לקו האמצע של הנהר + המיקום לאורכו (s)
+export function riverInfo(x, z) {
+  if (!_acc) buildAcc();
+  const ci = cellIdx(x, z);
+  const list = ci < 0 ? null : _acc.riverCells[ci];
+  let best = _acc.RIVER_R, bs = 0;
+  if (list) for (const s of list) {
+    const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz;
+    let t = L ? ((x - s[0]) * dx + (z - s[1]) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = s[0] + t * dx - x, qz = s[1] + t * dz - z, d = Math.sqrt(qx * qx + qz * qz);
+    if (d < best) { best = d; bs = s[4] + t * (s[5] - s[4]); }
+  }
+  return { d: best, s: bs, hw: riverHalfWidth(bs), edge: best - riverHalfWidth(bs) };
+}
+export function inSea(x, z) { return pointInPoly(x, z, SEA_POLY) && !pointInPoly(x, z, ISLAND_POLY); }
+export function onIsland(x, z) { return pointInPoly(x, z, ISLAND_POLY); }
+export function inRiver(x, z) { const r = riverInfo(x, z); return r.edge < 0; }
+// מים: ים או נהר
+export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
+// מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
+export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
+
+function polyDistOutside(x, z, poly) {
+  if (pointInPoly(x, z, poly)) return 0;
+  let d = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const v = segDist(x, z, poly[j][0], poly[j][1], poly[i][0], poly[i][1]); if (v < d) d = v; }
+  return d;
+}
+
+// ---------- הגובה ----------
+export function heightAt(x, z) {
+  const sea = pointInPoly(x, z, SEA_POLY);
+  const isl = sea && pointInPoly(x, z, ISLAND_POLY);
+  const cd = coastDist(x, z);
+  if (sea && !isl) {
+    // קרקעית המפרץ: יורדת בהדרגה עד כ-22 מטר
+    const depth = Math.min(22, 0.085 * cd + 0.0004 * cd * cd);
+    return -depth + 1.5 * noiseB(x / 300, z / 300) * smoothstep(0, 120, cd);
+  }
+  let h;
+  if (isl) {
+    // האי: גבעה נמוכה עם צוקים קטנים במערב
+    const top = 15 + 7 * fbm(x / 260 + 11, z / 260 - 5, 2);
+    h = lerp(Math.min(1.5, cd / 25), top, smoothstep(15, 160, cd));
+  } else {
+    let land = 7 + 4 * fbm(x / 900, z / 900, 3);
+    for (const g of HILLS) {
+      const dx = x - g.x, dz = z - g.z, d2 = (dx * dx + dz * dz) / (g.r * g.r);
+      if (d2 < 9) land += g.h * Math.exp(-d2) * (1 + 0.12 * noiseB(x / 220, z / 220));
+    }
+    // החוף: חול נמוך ליד המים, עלייה הדרגתית פנימה
+    const shore = Math.min(1.5, cd / 30);
+    h = lerp(shore, land, smoothstep(25, 260, cd));
+  }
+  // הנהר: אפיק, גדה, ועמק רחב
+  const ri = riverInfo(x, z);
+  if (ri.edge < 0) {
+    h = RIVER_LEVEL - 1.2 - 2.0 * smoothstep(0, ri.hw * 0.6, -ri.edge);
+  } else if (ri.edge < 400) {
+    const bank = lerp(RIVER_LEVEL, 1.8, smoothstep(0, 14, ri.edge));
+    h = lerp(bank, Math.max(h, bank), smoothstep(10, 380, ri.edge));
+  }
+  // אזורים שטוחים (רק ביבשה, לא בנהר)
+  if (ri.edge > 0) {
+    for (const f of FLATS) {
+      const d = polyDistOutside(x, z, f.poly);
+      if (d < f.blend + 1e-9) {
+        const w = f.blend ? 1 - smoothstep(0, f.blend, d) : 1;
+        const wr = smoothstep(0, 25, ri.edge);
+        h = lerp(h, f.h, w * wr);
+      }
+    }
+  }
+  return h;
+}
+// שיפוע (מטר למטר) — לבדיקות ולשדה הכיוונים של הגבעות
+export function gradAt(x, z, e = 4) {
+  return [(heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)];
+}
+export const TERRAIN_PARAMS = { seed: WORLD_SEED, seaLevel: SEA_LEVEL, riverLevel: RIVER_LEVEL, size: WORLD_SIZE, hills: HILLS, flats: FLATS.map(f => f.id), source: 'src/shared/terrain.js' };

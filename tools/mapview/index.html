@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>טורבו סיטי 3D — מפת העולם</title>
+<style>
+  html, body { margin: 0; background: #0e1520; color: #e8eef6; font-family: system-ui, "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  #cv { display: block; cursor: grab; }
+  #hud { position: fixed; top: 8px; right: 8px; background: rgba(14,21,32,.82); padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; max-width: 340px; }
+  #hud b { color: #ffd166; }
+  #hud label { display: inline-block; margin-left: 10px; cursor: pointer; }
+  body.shot #hud { display: none; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud"><b>טורבו סיטי 3D — מפת העולם</b><div id="stats">טוען…</div><div id="layers"></div><div>גרירה להזזה · גלגלת לזום</div></div>
+<script type="module">
+import { loadWorld } from '../../src/shared/worldload.js';
+import { heightAt } from '../../src/shared/terrain.js';
+
+const Q = new URLSearchParams(location.search);
+const base = Q.get('world') || '../../data/world/';
+const W = +(Q.get('w') || innerWidth), H = +(Q.get('h') || innerHeight);
+if (Q.has('shot')) document.body.classList.add('shot');
+const cv = document.getElementById('cv'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+// תצוגה: מרכז (cx,cz) במטרים, mpp = מטרים לפיקסל
+let view = { cx: +(Q.get('cx') || 2000), cz: +(Q.get('cz') || 2000), mpp: +(Q.get('mpp') || Math.max(4000 / W, 4000 / H) * 1.02) };
+const LAYERS = { terrain: 1, districts: 1, areas: 1, roads: 1, buildings: 1, rail: 1, bus: 0, poi: 1, labels: 1, props: 1, paths: 1, names: 0 };
+for (const k of (Q.get('off') || '').split(',')) if (k) LAYERS[k] = 0;
+for (const k of (Q.get('on') || '').split(',')) if (k) LAYERS[k] = 1;
+
+const DCOL = { downtown: '#c9ced8', oldtown: '#e6d2b0', marina: '#d9e7ef', suburbs: '#dfe6cf', hills: '#cfd9b8', port_airport: '#d4d0c8', sports: '#d6e5c4', island: '#e2dcc0', rural: '#d2dcb9' };
+const BCOL = { downtown: '#7f93ad', oldtown: '#c4734f', marina: '#f2f2ee', suburbs: '#d9a27e', hills: '#efe2c9', port_airport: '#9aa3ad', sports: '#b8c4d2', island: '#e9e3d2', rural: '#c9b28f' };
+const ACOL = { park: '#9cc98a', plaza: '#e9dfc9', sand: '#f1e1ad', airfield: '#c9d4b8', runway: '#4a4f57', taxiway: '#6b7078', apron: '#8d939b', yard: '#b9b2a6', site: '#d8d2c2', infield: '#8fbf78', parking: '#a9adb3', pier: '#b58d5e', breakwater: '#8c8c8c' };
+const RCOL = { highway: '#f4a63b', avenue: '#fff3c4', street: '#ffffff', lane: '#f7efe2', dirt: '#c8b48c' };
+const ROUT = { highway: '#a35a12', avenue: '#9b8a58', street: '#8a8f99', lane: '#a3998a', dirt: '#8f7a55' };
+
+let world = null, terrainImg = null;
+const sx = x => (x - view.cx) / view.mpp + W / 2, sz = z => (z - view.cz) / view.mpp + H / 2;
+function poly(p) { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(sx(q[0]), sz(q[1])) : ctx.moveTo(sx(q[0]), sz(q[1]))); ctx.closePath(); }
+function line(p) { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(sx(q[0]), sz(q[1])) : ctx.moveTo(sx(q[0]), sz(q[1]))); }
+
+function buildTerrain() {
+  // הצללת גבהים בקוד (בלי קובץ תמונה): דגימה של התחום הנראה, פיקסל אחד לכל 3 פיקסלי מסך
+  const x0 = view.cx - W / 2 * view.mpp, z0 = view.cz - H / 2 * view.mpp;
+  const NX = Math.ceil(W / 3), NZ = Math.ceil(H / 3), step = 3 * view.mpp;
+  const c = document.createElement('canvas'); c.width = NX; c.height = NZ;
+  const g = c.getContext('2d'), img = g.createImageData(NX, NZ);
+  const hs = new Float32Array((NX + 1) * (NZ + 1));
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) hs[j * (NX + 1) + i] = heightAt(x0 + i * step, z0 + j * step);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const h = hs[j * (NX + 1) + i], hx = hs[j * (NX + 1) + i + 1] - h, hz = hs[(j + 1) * (NX + 1) + i] - h;
+    const shade = Math.max(-1, Math.min(1, (-hx - hz) / step * 4));
+    let r, gg, b;
+    if (h < 0) { const d = Math.min(1, -h / 22); r = 120 - 80 * d; gg = 200 - 90 * d; b = 220 - 40 * d; }
+    else { const t = Math.min(1, h / 160); r = 200 + 30 * t; gg = 214 - 20 * t; b = 170 - 10 * t; }
+    const k = (j * NX + i) * 4; const f = 1 + 0.35 * shade;
+    img.data[k] = r * f; img.data[k + 1] = gg * f; img.data[k + 2] = b * f; img.data[k + 3] = 255;
+    const hn = Math.max(hs[j * (NX + 1) + i + 1], hs[(j + 1) * (NX + 1) + i]);
+    if (h > 12 && Math.floor(h / 10) !== Math.floor(hn / 10)) { img.data[k] *= 0.82; img.data[k + 1] *= 0.82; img.data[k + 2] *= 0.82; }
+  }
+  g.putImageData(img, 0, 0); return { c, x0, z0, w: NX * step, h: NZ * step };
+}
+let tTimer = null;
+function refreshTerrain() { clearTimeout(tTimer); tTimer = setTimeout(() => { if (LAYERS.terrain) { terrainImg = buildTerrain(); draw(); } }, 250); }
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#5d8fb5'; ctx.fillRect(0, 0, W, H);
+  if (!world) return;
+  const m = 1 / view.mpp; // פיקסלים למטר
+  if (LAYERS.terrain && terrainImg) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(terrainImg.c, sx(terrainImg.x0), sz(terrainImg.z0), terrainImg.w * m, terrainImg.h * m);
+  }
+  // רובעים (גוון שקוף), ואז המים מעליהם
+  if (LAYERS.districts) {
+    for (const d of world.districts.slice().reverse()) {
+      if (d.style === 'rural') continue;
+      ctx.globalAlpha = 0.33; ctx.fillStyle = DCOL[d.style] || '#ccc'; poly(d.poly); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  ctx.fillStyle = '#4f8fc0';
+  poly(world.water.sea); ctx.fill('evenodd');
+  ctx.fillStyle = LAYERS.terrain ? '#e2dcc0' : '#e2dcc0'; poly(world.water.island); ctx.fill();
+  if (LAYERS.terrain && terrainImg) { ctx.save(); poly(world.water.island); ctx.clip(); ctx.drawImage(terrainImg.c, sx(terrainImg.x0), sz(terrainImg.z0), terrainImg.w * m, terrainImg.h * m); ctx.restore(); }
+  ctx.fillStyle = '#4f8fc0'; poly(world.water.river); ctx.fill();
+  if (LAYERS.districts) {
+    ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(60,60,80,.55)';
+    for (const d of world.districts) if (d.style !== 'rural') { poly(d.poly); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  if (LAYERS.areas) for (const a of world.areas) { ctx.fillStyle = ACOL[a.kind] || '#ccc'; poly(a.poly); ctx.fill(); if (a.kind === 'runway') { ctx.strokeStyle = '#fff'; ctx.setLineDash([12, 10]); const c0 = a.poly[0], c1 = a.poly[1], c2 = a.poly[2], c3 = a.poly[3]; line([[(c0[0] + c3[0]) / 2, (c0[1] + c3[1]) / 2], [(c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2]]); ctx.stroke(); ctx.setLineDash([]); } }
+  // כבישים: קו מתאר ואז מילוי, לפי סדר החשיבות
+  if (LAYERS.roads) {
+    const order = ['dirt', 'lane', 'street', 'avenue', 'highway'];
+    const E = world.roads.edges, C = world.roads.classes;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const pass of [0, 1]) for (const cls of order) for (const e of E) {
+      if (e.cls !== cls) continue;
+      const wpx = Math.max(pass ? 1.2 : 2.2, C[cls].width * m + (pass ? 0 : 2));
+      ctx.strokeStyle = pass ? (e.bridge ? '#ffe7a8' : e.tag === 'racetrack' ? '#e45b5b' : RCOL[cls]) : (e.bridge ? '#3a3a3a' : ROUT[cls]);
+      ctx.lineWidth = wpx; line(e.pts); ctx.stroke();
+    }
+    // גשרים: קו כפול
+    for (const e of E) if (e.bridge) {
+      ctx.strokeStyle = e.bridgeType === 'suspension' ? '#d33' : '#333'; ctx.lineWidth = Math.max(1, 1.5 * m);
+      ctx.setLineDash(e.bridgeType === 'suspension' ? [4, 3] : []); line(e.pts); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const n of world.roads.nodes) {
+      if (n.kind === 'roundabout') { ctx.fillStyle = '#9cc98a'; ctx.strokeStyle = '#666'; ctx.lineWidth = Math.max(1, 6 * m); ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), Math.max(3, (n.r || 14) * m), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), Math.max(2, (n.r - 6) * m), 0, 7); ctx.fill(); }
+      else if (n.signal && m > 0.6) { ctx.fillStyle = '#e33'; ctx.beginPath(); ctx.arc(sx(n.x), sz(n.z), 2.5, 0, 7); ctx.fill(); }
+    }
+  }
+  if (LAYERS.paths && world.paths) {
+    ctx.setLineDash([5, 6]); ctx.lineWidth = 1.5;
+    for (const p of world.paths.ships || []) { ctx.strokeStyle = '#1d4e7a'; line(p.pts); ctx.stroke(); }
+    for (const p of world.paths.ferry || []) { ctx.strokeStyle = '#0b6b5b'; line(p.pts); ctx.stroke(); }
+    for (const p of world.paths.planes || []) { ctx.strokeStyle = 'rgba(120,40,140,.7)'; line(p.pts.map(q => [q[0], q[2]])); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  if (LAYERS.buildings) {
+    for (const b of world.buildings) {
+      ctx.fillStyle = b.poi ? '#d94f4f' : (BCOL[b.district] || '#bbb');
+      if (b.style === 'containers') ctx.fillStyle = ['#c0392b', '#2471a3', '#239b56', '#d68910'][b.id % 4];
+      poly(b.poly); ctx.fill();
+      if (m > 0.4) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+    }
+  }
+  if (LAYERS.props && world.props && m > 0.3) {
+    ctx.fillStyle = '#3f7d3a';
+    for (const t of world.props.trees) { ctx.beginPath(); ctx.arc(sx(t[0]), sz(t[1]), Math.max(0.8, (t[2] === 'palm' ? 2.5 : 3) * m), 0, 7); ctx.fill(); }
+    if (m > 0.8) { ctx.fillStyle = '#ffd34d'; for (const l of world.props.lamps) ctx.fillRect(sx(l[0]) - 1, sz(l[1]) - 1, 2, 2); }
+    for (const b of world.props.billboards) { ctx.fillStyle = '#8e44ad'; ctx.fillRect(sx(b.x) - 2.5, sz(b.z) - 2.5, 5, 5); }
+    if (world.spawns && m > 0.8) { ctx.fillStyle = '#556'; for (const p of world.spawns.parked) ctx.fillRect(sx(p.x) - 1.5, sz(p.z) - 1.5, 3, 3); }
+  }
+  if (LAYERS.rail && world.rail && world.rail.loop.length) {
+    ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, 6 * m); line(world.rail.loop.concat([world.rail.loop[0]])); ctx.stroke();
+    ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = Math.max(1, 2 * m); ctx.setLineDash([6, 6]); line(world.rail.loop.concat([world.rail.loop[0]])); ctx.stroke(); ctx.setLineDash([]);
+    for (const s of world.rail.stations) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(s.x), sz(s.z), 5, 0, 7); ctx.fill(); ctx.stroke(); }
+  }
+  if (LAYERS.bus && world.bus) {
+    const cols = ['#e74c3c', '#2980b9', '#27ae60'];
+    const E = world.roads.edges;
+    world.bus.loops.forEach((L, i) => {
+      ctx.strokeStyle = cols[i % 3]; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
+      for (const id of L.edges) { line(E[id].pts); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = cols[i % 3];
+      for (const s of L.stops) { ctx.beginPath(); ctx.arc(sx(s.x), sz(s.z), 3.5, 0, 7); ctx.fill(); }
+    });
+  }
+  if (LAYERS.poi && world.poi) {
+    ctx.font = `bold ${m > 0.8 ? 14 : 12}px system-ui, Arial`; ctx.textAlign = 'center';
+    for (const p of world.poi) {
+      const x = sx(p.x), z = sz(p.z);
+      ctx.fillStyle = p.kind === 'water' ? '#0b3d91' : '#c0392b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, z, 5, 0, 7); ctx.fill(); ctx.stroke();
+      if (LAYERS.labels) { ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(p.name, x, z - 9); ctx.fillStyle = '#1b1b1b'; ctx.fillText(p.name, x, z - 9); }
+    }
+  }
+  if (LAYERS.names && m > 0.5) {
+    ctx.font = '11px system-ui, Arial'; ctx.fillStyle = '#333'; ctx.textAlign = 'center'; const seen = new Set();
+    for (const e of world.roads.edges) { if (seen.has(e.name) && e.cls !== 'avenue') continue; seen.add(e.name); const q = e.pts[Math.floor(e.pts.length / 2)]; ctx.fillText(e.name, sx(q[0]), sz(q[1])); }
+  }
+  // שמות הרובעים
+  if (LAYERS.districts && LAYERS.labels) {
+    ctx.font = `bold ${Math.round(Math.min(26, Math.max(14, 40 * m * 4)))}px system-ui, Arial`; ctx.textAlign = 'center';
+    for (const d of world.districts) {
+      if (d.style === 'rural' || !d.label) continue;
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.strokeText(d.name, sx(d.label[0]), sz(d.label[1]));
+      ctx.fillStyle = 'rgba(40,40,70,.85)'; ctx.fillText(d.name, sx(d.label[0]), sz(d.label[1]));
+    }
+  }
+  // סרגל קנה מידה
+  ctx.fillStyle = '#fff'; ctx.fillRect(20, H - 30, 500 * m, 5); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.fillText('500 מ׳', 22, H - 36);
+}
+
+const LABELS = { downtown: [2010, 1290], oldtown: [1330, 2050], marina: [960, 1450], port_airport: [1500, 3700], sports: [3500, 3050], hills: [3600, 300], suburbs: [3050, 2700], island: [380, 2150] };
+loadWorld(n => fetch(base + n).then(r => r.json())).then(w => {
+  world = w;
+  for (const d of world.districts) d.label = LABELS[d.id];
+  const nB = w.buildings.length, nE = w.roads.edges.length;
+  let km = 0; for (const e of w.roads.edges) for (let i = 1; i < e.pts.length; i++) km += Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]);
+  document.getElementById('stats').textContent = `${nE} קשתות · ${(km / 1000).toFixed(1)} ק"מ כבישים · ${nB} בניינים · ${w.poi.length} מקומות · ${w.props.trees.length} עצים`;
+  if (LAYERS.terrain) terrainImg = buildTerrain();
+  const lay = document.getElementById('layers');
+  for (const k of Object.keys(LAYERS)) { const l = document.createElement('label'); l.innerHTML = `<input type=checkbox ${LAYERS[k] ? 'checked' : ''}> ${k}`; l.firstChild.onchange = ev => { LAYERS[k] = ev.target.checked ? 1 : 0; if (k === 'terrain' && !terrainImg) terrainImg = buildTerrain(); draw(); }; lay.appendChild(l); }
+  draw(); window.__ready = true;
+}).catch(e => { document.getElementById('stats').textContent = 'שגיאה: ' + e.message; window.__ready = 'error:' + e.message; });
+
+let drag = null;
+cv.onmousedown = e => { drag = [e.clientX, e.clientY, view.cx, view.cz]; cv.style.cursor = 'grabbing'; };
+addEventListener('mouseup', () => { if (drag) refreshTerrain(); drag = null; cv.style.cursor = 'grab'; });
+addEventListener('mousemove', e => { if (!drag) return; view.cx = drag[2] - (e.clientX - drag[0]) * view.mpp; view.cz = drag[3] - (e.clientY - drag[1]) * view.mpp; draw(); });
+cv.onwheel = e => { e.preventDefault(); const k = e.deltaY > 0 ? 1.2 : 1 / 1.2; const wx = (e.clientX - W / 2) * view.mpp + view.cx, wz = (e.clientY - H / 2) * view.mpp + view.cz; view.mpp *= k; view.cx = wx - (e.clientX - W / 2) * view.mpp; view.cz = wz - (e.clientY - H / 2) * view.mpp; draw(); refreshTerrain(); };
+</script>
+</body>
+</html>
