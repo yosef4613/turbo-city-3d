@@ -62,16 +62,35 @@ export function createScenario({ ctx, api, net, units, heliState }) {
       // מרחק מהשוליים של העיר: פונים פנימה
       const cx = 2000 - v.x, cz = 2000 - v.z;
       if (Math.hypot(cx, cz) > 1500) away = headingOf(cx, cz);
-      pilot.path = fleeRoute(net, v.x, v.z, v.heading, away, 450);
+      pilot.path = fleeRoute(net, v.x, v.z, v.heading, away, 450, phase === 'escape' ? 1.4 : 0.7);
       pilot.pi = 0;
       pilot.pathT = t;
       goal = pilot.path ? { x: pilot.path[pilot.path.length - 1][0], z: pilot.path[pilot.path.length - 1][1] } : { x: v.x, z: v.z };
     }
     const look = clamp(8 + Math.abs(v.speed) * 0.45, 8, 28);
-    const f = followPath(pilot, v, look, corner, 8) || { x: goal.x, z: goal.z, cap: null };
-    const c = steerTo(pilot, v, { tx: f.x, tz: f.z, vT, dt, cap: f.cap, corner, boostOk: boost });
+    // תאוטה "של נהג": 6.5 מ"ש² (הפיזיקה האמיתית לא תמיד בולמת חזק יותר במהירות גבוהה)
+    const f = followPath(pilot, v, look, corner, 5.5) || { x: goal.x, z: goal.z, cap: null };
+    // מחסום לפנים: מאטים ומכוונים למעבר הצר שהוא משאיר (כמו שחקן — לא נכנסים בו ב-130 קמ"ש)
+    let tx = f.x, tz = f.z, cap = f.cap;
+    const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+    let rbd = null;
+    for (const u of units.values()) {
+      if (u.role !== 'block' || !u.rb) continue;
+      const rb = u.rb;
+      const along = (rb.x - v.x) * fx + (rb.z - v.z) * fz;
+      rbd = [Math.round(along), +Math.cos(rb.h - v.heading).toFixed(2), Math.round((rb.x - v.x) * Math.cos(v.heading) + (rb.z - v.z) * Math.sin(v.heading))];
+      if (along < -2 || along > 150 || Math.abs(Math.cos(rb.h - v.heading)) < 0.5) continue;
+      const lat = (rb.x - v.x) * Math.cos(v.heading) + (rb.z - v.z) * Math.sin(v.heading);
+      if (Math.abs(lat) > 12) continue;
+      const gx = rb.gx, gz = rb.gz;
+      if (along < 40) { tx = gx + fx * 6; tz = gz + fz * 6; }
+      const vSafe = Math.sqrt(9 * 9 + 2 * 4 * Math.max(0, along - 14));
+      cap = cap == null ? vSafe : Math.min(cap, vSafe);
+      break;
+    }
+    const c = steerTo(pilot, v, { tx, tz, vT, dt, cap, corner, boostOk: boost && cap == null });
     A('vehicles').setControls(vid, c);
-    ap = { cap: Math.round(f.cap ?? -1), goal: [Math.round(goal.x), Math.round(goal.z)], pi: pilot.pi, n: pilot.path ? pilot.path.length : 0, c: [+c.throttle.toFixed(2), +c.brake.toFixed(2), +c.steer.toFixed(2), c.boost] };
+    ap = { rbd, capR: cap == null ? null : Math.round(cap), cap: Math.round(f.cap ?? -1), goal: [Math.round(goal.x), Math.round(goal.z)], pi: pilot.pi, n: pilot.path ? pilot.path.length : 0, c: [+c.throttle.toFixed(2), +c.brake.toFixed(2), +c.steer.toFixed(2), c.boost] };
   }
 
   function stop() {
@@ -80,11 +99,12 @@ export function createScenario({ ctx, api, net, units, heliState }) {
     if (v) A('vehicles').setControls(vid, v.speed > 0.8 ? { brake: 1 } : { handbrake: 1 });
   }
 
-  function nearestUnit(P) {
+  function nearestUnit(P, rammable = false) {
     let best = null, bd = Infinity;
     for (const u of units.values()) {
       if (u.role === 'leave' || u.role === 'block') continue;
       const d = Math.hypot(u.cur.x - P.x, u.cur.z - P.z);
+      if (rammable && d < 8 && (u.cur.x - P.x) * Math.sin(P.heading) - (u.cur.z - P.z) * Math.cos(P.heading) < 0) continue;
       if (d < bd) { bd = d; best = u; }
     }
     return best ? { u: best, d: bd } : null;
@@ -121,7 +141,8 @@ export function createScenario({ ctx, api, net, units, heliState }) {
         }
         case 'escalate': {
           drive(P, dt, 16);
-          const n = nearestUnit(P);
+          // "נגיחה" בניידת: ניידת שלפניו או רחוקה (ניידת צמודה מאחור שנכנסת בו — זו לא עבירה שלו)
+          const n = nearestUnit(P, true);
           waitT += dt;
           if (n && (n.d < 45 || waitT > 8) && t - lastHitT > 2.5 && api.wanted() < 5) {
             lastHitT = t;
@@ -145,14 +166,15 @@ export function createScenario({ ctx, api, net, units, heliState }) {
           break;
         }
         case 'escape':
-          drive(P, dt, 50, 13, true);
+          drive(P, dt, 38, 11, true);
           if (escaped && escaped.t >= t - pt) { note('ברח!'); go('calm2'); }
           else if (api.wanted() === 0) { note('יצא מהמרדף בלי בריחה (נתפס?)'); go('calm2'); }
           if (pt > 300) { note('בריחה: פג הזמן'); go('calm2'); }
           break;
         case 'calm2':
-          drive(P, dt, 12);
-          if (pt > 3) { busted = null; api.setWanted(1, 'test'); note('כוכב אחד — עוצרים'); go('bust'); }
+          // יורדים מהמהירות בהדרגה (נסיעה ב-38 מ"ש ואז בלימה חדה בפנייה — התרסקות)
+          drive(P, dt, Math.max(12, 30 - pt * 6));
+          if (pt > 5) { busted = null; api.setWanted(1, 'test'); note('כוכב אחד — עוצרים'); go('bust'); }
           break;
         case 'bust':
           stop();

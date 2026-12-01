@@ -353,8 +353,15 @@ export function buildNet(world, opts = {}) {
     if (j.n.signal && arms.length >= 2) {
       const ref = arms[0].it;
       sig = { node: ni, nodeId: j.n.id, x: j.n.x, z: j.n.z, arms: [], g: [0, 0] };
+      // שני צירים: הזרוע הראשונה, והזרוע הכי ניצבת לה. כל זרוע — לציר הקרוב אליה (גם בצמתים "עקומים":
+      // זרועות כמעט נגדיות באותו שלב, וזרועות כמעט ניצבות בשלבים שונים)
+      let ax1 = null, md = 2;
+      for (const a of arms) { const d = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz); if (d < md) { md = d; ax1 = a.it; } }
+      if (md > 0.7) ax1 = null; // כל הזרועות על אותו ציר
       for (const a of arms) {
-        a.phase = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz) > 0.7 ? 0 : 1;
+        const d0 = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz);
+        const d1 = ax1 ? Math.abs(a.it.dx * ax1.dx + a.it.dz * ax1.dz) : -1;
+        a.phase = d0 >= d1 ? 0 : 1;
         const q = E[a.it.ei];
         const big = q.cls === 'highway' ? 26 : q.cls === 'avenue' ? 22 : 15;
         sig.g[a.phase] = Math.max(sig.g[a.phase], big);

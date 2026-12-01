@@ -1,0 +1,77 @@
+/* הפתיחה: מסך פתיחה חי (המעוף מאחורי התפריט), סרט הפתיחה (כרטיסי כותרת, דילוג), חלון המשבצות.
+   צבעים — רק מאסימוני ‎--tc-*‎ / ‎--ui-*‎ (src/ui/theme.css, ui.css). תנועה — ‎--tc-ease‎. */
+
+/* ===== מסך פתיחה חי: הרקע של התפריט שקוף — רואים את העיר ===== */
+.tcui .menu.title.tco-live .scrim {
+  background:
+    linear-gradient(180deg, rgba(3, 8, 13, 0.5) 0%, rgba(3, 8, 13, 0) 22%, rgba(3, 8, 13, 0) 52%, rgba(3, 8, 13, 0.72) 100%),
+    radial-gradient(ellipse at 50% 45%, rgba(3, 8, 13, 0) 55%, rgba(3, 8, 13, 0.45) 100%);
+  backdrop-filter: none !important;
+}
+.tcui .menu.title.tco-live .ttl-logo { top: 3%; width: min(760px, 50vw); }
+.tcui .menu.title.tco-live .ttl-sub { top: calc(3% + min(760px, 50vw) * 0.655); font-size: 22px; }
+.tcui .menu.title.tco-live .ttl-menu { bottom: 8%; width: 380px; }
+.tcui .menu.title.tco-live .ttl-menu .btn { background: rgba(10, 20, 29, 0.5); backdrop-filter: blur(6px) !important; }
+.tcui .menu.title.tco-live .ttl-menu .btn.primary { background: linear-gradient(180deg, rgba(255, 224, 138, 0.34), rgba(255, 224, 138, 0.12)); }
+.tcui .ttl-menu .btn.tco-cont { flex-direction: column; gap: 2px; }
+.tcui .ttl-menu .btn.tco-cont small { font-size: var(--tc-fs-xs); font-weight: 400; color: var(--ui-ink-dim); }
+.tcui .tco-tshade { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 180px rgba(0, 0, 0, 0.45); }
+
+/* מעבר דרך שחור בין השוטים — מתחת לתפריט */
+.tcui .tco-tfade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 900ms ease-in-out; }
+.tcui .tco-tfade.on { opacity: 1; }
+
+/* כיתוב המקום — למטה מימין */
+.tcui .tco-tplace { position: absolute; right: 40px; bottom: 34px; display: flex; flex-direction: column; gap: 2px; opacity: 0; transform: translateY(8px); transition: opacity 700ms var(--tc-ease), transform 700ms var(--tc-ease); pointer-events: none; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75); }
+.tcui .tco-tplace.on { opacity: 1; transform: none; }
+.tcui .tco-tplace b { font-size: var(--tc-fs-lg); font-weight: 700; color: var(--tc-ink); }
+.tcui .tco-tplace b::before { content: ''; display: inline-block; width: 26px; height: 2px; margin-left: 10px; vertical-align: middle; background: var(--tc-gold); }
+.tcui .tco-tplace small { font-size: var(--tc-fs-sm); color: var(--tc-mut); margin-right: 36px; }
+
+/* ===== המשבצות ===== */
+.tcui .scr.tco-panel .ttl-menu { display: none; }
+.tcui .tco-slots { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: 520px; padding: 18px; display: flex; flex-direction: column; gap: 10px; border-radius: 14px; animation: tco-in 220ms var(--tc-ease); }
+.tcui .tco-slots h3 { margin: 0 4px 4px; font-size: var(--tc-fs-lg); font-weight: 700; color: var(--tc-gold); }
+.tcui .tco-slot { display: flex; align-items: center; gap: 14px; padding: 12px 14px; text-align: right; justify-content: flex-start; }
+.tcui .tco-slot .n { flex: 0 0 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 var(--tc-fs-md) var(--tc-font-num); color: var(--tc-blue); border: 1px solid var(--ui-edge-hi); }
+.tcui .tco-slot .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tcui .tco-slot .tx b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-ink); }
+.tcui .tco-slot .tx small { font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcui .tco-slot.empty .n { color: var(--tc-mut); }
+.tcui .tco-slot.empty .tx b { color: var(--tc-mut); font-weight: 500; }
+.tcui .tco-slot.arm { border-color: var(--tc-red); }
+.tcui .tco-slot.arm .tx small { color: var(--tc-red); }
+.tcui .tco-slot.dis { opacity: 0.45; }
+.tcui .tco-back { justify-content: center; }
+@keyframes tco-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ===== סרט הפתיחה ===== */
+.tcui .tco-film { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 400ms; }
+.tcui .tco-film.on { opacity: 1; }
+.tcui .tco-caps { position: absolute; inset: 0; }
+.tcui .tco-cap { position: absolute; display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity 900ms var(--tc-ease), transform 900ms var(--tc-ease); text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); }
+.tcui .tco-cap.on { opacity: 1; transform: none; }
+.tcui .tco-cap b { color: var(--tc-ink); font-weight: 800; }
+.tcui .tco-cap small { color: var(--tc-gold); font-weight: 500; }
+/* מקום — למטה מימין, מעל הפס השחור */
+.tcui .tco-cap.place { right: 6vw; bottom: calc(10vh + 6vh); transform: translateX(-14px); }
+.tcui .tco-cap.place b { font-size: 46px; letter-spacing: 1px; }
+.tcui .tco-cap.place b::after { content: ''; display: block; width: 64px; height: 3px; margin-top: 10px; background: linear-gradient(90deg, transparent, var(--tc-gold)); }
+.tcui .tco-cap.place small { font-size: var(--tc-fs-lg); color: var(--tc-ink); opacity: 0.85; }
+/* שם דמות — בצד שמאל, כמו כרטיס היכרות */
+.tcui .tco-cap.name { left: 7vw; top: calc(10vh + 9vh); transform: translateX(14px); padding-left: 18px; border-left: 3px solid var(--tc-gold); }
+.tcui .tco-cap.name b { font-size: 40px; }
+.tcui .tco-cap.name small { font-size: var(--tc-fs-md); color: var(--tc-ink); opacity: 0.82; }
+/* הלוגו בסיום */
+.tcui .tco-cap.logo { left: 50%; top: 50%; transform: translate(-50%, -46%) scale(0.96); align-items: center; gap: 0; }
+.tcui .tco-cap.logo.on { transform: translate(-50%, -50%); }
+.tcui .tco-cap.logo .tco-logo { position: relative; width: min(820px, 56vw); aspect-ratio: 1536 / 1024; display: none; }
+.tcui .tco-cap.logo.has-logo .tco-logo { display: block; }
+.tcui .tco-cap.logo.has-logo > b { display: none; }
+.tcui .tco-cap.logo .tco-logo canvas { filter: drop-shadow(0 26px 50px rgba(0, 0, 0, 0.55)); }
+.tcui .tco-cap.logo > b { font-size: 110px; font-weight: 900; text-shadow: 0 8px 40px var(--ui-blue-glow); }
+.tcui .tco-cap.logo > b span { color: var(--tc-gold); }
+.tcui .tco-cap.logo small { font-size: 26px; color: var(--tc-ink); letter-spacing: 1px; margin-top: -6px; }
+/* דילוג + התקדמות */
+.tcui .tco-skip { position: absolute; left: 30px; bottom: calc(10vh / 2 - 14px); display: flex; align-items: center; gap: 8px; font-size: var(--tc-fs-sm); color: var(--ui-ink-dim); pointer-events: auto; cursor: pointer; }
+.tcui .tco-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--tc-gold); opacity: 0.5; transform-origin: right center; transform: scaleX(0); }
