@@ -1,0 +1,184 @@
+// אפליקציה: "נכסים" (business) — 10 העסקים של העיר, כל אחד עם הלוגו של המותג שלו (קנבס במטמון, brands.js).
+// הרשימה: סיכום (כמה עסקים, הכנסה לשעה, כמה מחכה בקופות + "אסוף הכול מרחוק"), העסקים שלך ואלה שלמכירה.
+// מסך העסק ('bizinfo' — view נפרד, כדי ש"חזרה" תחזיר לרשימה): לוגו גדול, סלוגן, הערה, קנה / אסוף / מכור (אישור כפול) / נווט.
+// הכול מ-economy: businesses(), buyBusiness, sellBusiness, collect(id, {remote:true}) — מרחוק בעמלה של 10%.
+// ה-DOM נבנה רק באירוע (business:* / money:changed / clock:hour → refresh), לא בכל פריים.
+import './apps.css';
+import { loadLogos, logoEl } from './brands.js';
+
+const FEE = 0.1; // העמלה על איסוף מרחוק (econ.json: businesses.remoteFee)
+const NEAR_R = 45; // ליד העסק — בלי עמלה (econ.json: businesses.collectRadius)
+
+export default function create(K) {
+  const { U, tok, h, num, fmtMoney, iconEl, sec, empty, btn } = K;
+  let armed = null; // {id} — מכירה שמחכה לאישור (עד שיוצאים ממסך העסק)
+  let keepScroll = 0; // המקום ברשימה כשחוזרים מפרטי עסק
+
+  const list = () => U.api('economy', 'businesses') || [];
+  const money = () => U.api('economy', 'money') || 0;
+  const onView = () => { const v = K.view(); return K.isOpen() && v && (v.app === 'business' || v.app === 'bizinfo'); };
+  const brandVars = (b) => { const c = b.colors || {}; return { '--bd': c.deep || tok['tc-bg'], '--ba': c.accent || tok['tc-gold'], '--bl': c.light || tok['tc-ink'] }; };
+  const logo = (b, w, hh, cls) => logoEl(b.brand || b.id, w, hh, b.colors, b.name, cls);
+  const ensureLogos = () => loadLogos(() => { if (onView()) K.rerender(); });
+  const mny = (n) => num(fmtMoney(n));
+  // כפתור עם תווית מעורבת (טקסט + סכום ב-LTR)
+  const abtn = (parts, on, cls, icon) => { const b = btn('', on, cls, icon); b.querySelector('span').replaceChildren(...parts); return b; };
+  let lastView = null; // איזה מסך שלי צויר אחרון (לשחזור המקום ברשימה רק בחזרה מפרטי עסק)
+
+  // ליד העסק? (אז האיסוף מלא, בלי עמלה)
+  function isNear(b) {
+    const p = U.playerPose && U.playerPose();
+    return !!(p && b.x != null && Math.hypot(p.x - b.x, p.z - b.z) <= NEAR_R);
+  }
+  const net = (b) => (isNear(b) ? Math.floor(b.till) : Math.floor(Math.floor(b.till) * (1 - FEE)));
+
+  function disarm() { armed = null; }
+
+  // ---------- הפעולות ----------
+  function buy(b) {
+    if (U.api('economy', 'buyBusiness', b.id)) { U.toast('קנית את ' + b.name + '! הקופה תתמלא כל שעה במשחק', { kind: 'ok', icon: 'shop' }); K.refresh(); }
+    else U.toast(b.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn', icon: 'lock' });
+  }
+  function collect(b) {
+    const got = U.api('economy', 'collect', b.id, { remote: true }) || 0;
+    if (got > 0) U.toast('אספת ' + fmtMoney(got) + ' מ' + b.name + (isNear(b) ? '' : ' (אחרי עמלה)'), { kind: 'ok', icon: 'coin' });
+    else U.toast('הקופה של ' + b.name + ' ריקה', { kind: 'info', icon: 'coin' });
+    K.refresh();
+  }
+  function collectAll() {
+    const got = U.api('economy', 'collect', null, { remote: true }) || 0;
+    if (got > 0) U.toast('אספת מכל הקופות: ' + fmtMoney(got) + ' (אחרי עמלה)', { kind: 'ok', icon: 'coin' });
+    else U.toast('הקופות ריקות', { kind: 'info', icon: 'coin' });
+    K.refresh();
+  }
+  // מכירה באישור כפול: הלחיצה הראשונה מבקשת אישור (עד שיוצאים מהמסך), השנייה מוכרת
+  function sell(b) {
+    if (!armed || armed.id !== b.id) {
+      armed = { id: b.id };
+      U.toast('לחץ שוב על "מכור" כדי לאשר — תקבל ' + fmtMoney(b.sell), { kind: 'warn', icon: 'shop' });
+      K.rerender();
+      return;
+    }
+    disarm();
+    if (U.api('economy', 'sellBusiness', b.id)) { U.toast('מכרת את ' + b.name + ' ב-' + fmtMoney(b.sell), { kind: 'ok', icon: 'coin' }); K.refresh(); }
+    else { U.toast('המכירה לא הצליחה', { kind: 'warn' }); K.rerender(); }
+  }
+  function navTo(b) {
+    let t = b.x != null ? { x: b.x, z: b.z } : null;
+    if (!t) { const p = U.poi(b.poi); if (p) t = { x: p.x, z: p.z }; }
+    if (!t) { U.toast('המיקום של ' + b.name + ' לא ידוע', { kind: 'warn' }); return; }
+    U.setGps(t, { user: true, label: b.name });
+    U.toast('ה-GPS מכוון אל ' + b.name, { kind: 'info', icon: 'nav' });
+  }
+  function openInfo(b) {
+    keepScroll = K.body.scrollTop;
+    disarm();
+    K.openApp('bizinfo', { id: b.id, title: b.name });
+  }
+
+  // ---------- רכיבים ----------
+  function till(b, big) {
+    const f = b.cap ? Math.min(1, b.till / b.cap) : 0;
+    const full = f >= 0.999;
+    return h('div', { class: 'bz-till' + (big ? ' big' : '') },
+      h('div', { class: 'meter' + (full ? ' warn' : '') }, h('i', { style: { width: Math.round(f * 100) + '%' } })),
+      h('div', { class: 'bz-till-t' }, h('span', { text: full ? 'הקופה מלאה' : 'בקופה' }), h('span', { class: 'v' }, mny(b.till), h('small', {}, ' / ', mny(b.cap)))));
+  }
+
+  function card(b) {
+    const side = b.owned ? h('span', { class: 'pill ok', text: 'שלך' })
+      : b.available ? h('span', { class: 'pill gold' }, mny(b.price))
+        : h('span', { class: 'pill' }, iconEl('lock', 12, tok['tc-mut']), b.reason && b.reason.startsWith('נפתח בפרק') ? b.reason.replace('נפתח ', '') : mny(b.price));
+    const head = h('div', { class: 'bz-row' },
+      h('div', { class: 'bz-lg' }, logo(b, 66, 44)),
+      h('div', { class: 'bz-tx' }, h('b', { text: b.name }), h('small', { text: [b.type, b.kind].filter(Boolean).join(' · ') })),
+      side);
+    const foot = b.owned
+      ? [till(b), h('div', { class: 'bz-meta' }, h('span', {}, num('+' + fmtMoney(b.income)), ' לשעה'), h('span', {}, 'הרווחת ', mny(b.earned)))]
+      : [h('div', { class: 'bz-meta' }, h('span', {}, 'הכנסה ', mny(b.income), ' לשעה'), h('span', {}, 'מחזיר את עצמו ב-', num(Math.ceil(b.price / Math.max(1, b.income))), ' שעות'))];
+    return h('button', { class: 'bz-card tc-interactive' + (b.owned ? ' own' : '') + (!b.owned && !b.available ? ' locked' : ''), data: { nav: '1', id: 'b_' + b.id, biz: b.id }, vars: brandVars(b), on: { click: () => openInfo(b) } }, head, ...foot);
+  }
+
+  function summary(all) {
+    const own = all.filter((b) => b.owned);
+    const inc = own.reduce((a, b) => a + (b.income || 0), 0);
+    const waiting = own.reduce((a, b) => a + (b.till || 0), 0);
+    const netAll = own.reduce((a, b) => a + net(b), 0);
+    const stat = (label, val, cls) => h('div', { class: 'bz-stat' + (cls ? ' ' + cls : '') }, h('small', { text: label }), h('b', {}, val));
+    const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + '/' + all.length });
+    const b2 = btn(waiting > 0 ? 'אסוף הכול מרחוק' : 'הקופות ריקות', () => collectAll(), 'primary bz-collect-all' + (waiting > 0 ? '' : ' dis'), 'coin');
+    if (waiting <= 0) b2.disabled = true;
+    return h('div', { class: 'bz-sum' },
+      h('div', { class: 'bz-stats' }, stat('עסקים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
+      own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה במשחק')) :
+        h('small', { class: 'bz-sum-hint', text: 'קנה עסק — והקופה שלו תתמלא כל שעה במשחק. אוספים בביקור, או מכאן בעמלה של 10%.' }));
+  }
+
+  // ---------- המסכים ----------
+  function listView() {
+    ensureLogos();
+    const all = list();
+    if (!all.length) return [empty('shop', 'עסקים למכירה יופיעו כאן: קנייה אחת — הכנסה קבועה כל שעה במשחק.')];
+    const own = all.filter((b) => b.owned);
+    const rest = all.filter((b) => !b.owned).sort((a, b) => (b.available - a.available) || (a.price - b.price));
+    const out = [summary(all)];
+    if (own.length) { out.push(sec('העסקים שלך')); for (const b of own) out.push(card(b)); }
+    if (rest.length) { out.push(sec('למכירה בעיר')); for (const b of rest) out.push(card(b)); }
+    if (keepScroll && lastView === 'bizinfo') { const s = keepScroll; requestAnimationFrame(() => { K.body.scrollTop = s; }); }
+    keepScroll = 0;
+    lastView = 'business';
+    disarm();
+    return out;
+  }
+
+  function infoView(v) {
+    ensureLogos();
+    lastView = 'bizinfo';
+    if (armed && armed.id !== v.id) disarm();
+    const b = list().find((x) => x.id === v.id);
+    if (!b) return [empty('shop', 'העסק לא נמצא')];
+    const out = [];
+    out.push(h('div', { class: 'bz-hero', vars: brandVars(b) },
+      h('div', { class: 'bz-hero-lg' }, logo(b, 296, 172, 'bz-logo big')),
+      h('div', { class: 'bz-hero-tx' },
+        h('div', { class: 'bz-hero-n' }, h('b', { text: b.name }), b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : null),
+        h('small', { text: [b.type, b.kind ? 'עסק ' + b.kind : ''].filter(Boolean).join(' · ') }),
+        b.slogan ? h('div', { class: 'bz-slogan', text: '״' + b.slogan + '״' }) : null)));
+    if (b.owned) out.push(h('div', { class: 'ph-card bz-till-card' }, till(b, true)));
+    const acts = h('div', { class: 'bz-acts' });
+    if (!b.owned) {
+      const can = b.available;
+      const bb = abtn(can ? ['קנה ב-', mny(b.price)] : ['קנה'], () => buy(b), 'primary bz-buy' + (can ? '' : ' dis'), can ? 'shop' : 'lock');
+      if (!can) bb.disabled = true;
+      acts.append(bb);
+      if (!can && b.reason) acts.append(h('div', { class: 'bz-reason' }, iconEl('lock', 14, tok['tc-warn']), h('span', { text: b.reason + (b.reason === 'אין מספיק כסף' ? ' — חסרים ' + fmtMoney(b.price - money()) : '') })));
+    } else {
+      const n = net(b), near = isNear(b);
+      const cb = abtn(b.till > 0 ? ['אסוף ', mny(n)] : ['הקופה ריקה'], () => collect(b), 'primary bz-collect' + (b.till > 0 ? '' : ' dis'), 'coin');
+      if (!(b.till > 0)) cb.disabled = true;
+      acts.append(cb);
+      if (b.till > 0) acts.append(h('div', { class: 'bz-fee' }, near ? 'אתה ליד העסק — בלי עמלה' : ['בקופה ', mny(b.till), ' · עמלה מרחוק 10%: ', mny(b.till - n)]));
+      const isArmed = armed && armed.id === b.id;
+      acts.append(abtn(isArmed ? ['בטוח? לחץ שוב — תקבל ', mny(b.sell)] : ['מכור ב-', mny(b.sell)], () => sell(b), 'danger bz-sell' + (isArmed ? ' armed' : ''), 'close'));
+    }
+    acts.append(btn('נווט לעסק', () => navTo(b), 'bz-nav', 'nav'));
+    out.push(acts);
+    if (b.note) out.push(h('div', { class: 'bz-note' }, iconEl('pin', 16, tok['tc-mut']), h('span', { text: b.note })));
+    const kv = (k, val, cls) => h('div', { class: 'bz-kv' + (cls ? ' ' + cls : '') }, h('small', { text: k }), h('b', {}, val));
+    out.push(h('div', { class: 'bz-grid' },
+      kv(b.owned ? 'שווי במכירה' : 'מחיר', mny(b.owned ? b.sell : b.price)),
+      kv('הכנסה לשעה', mny(b.income), 'ok'),
+      kv('תקרת הקופה', mny(b.cap)),
+      kv('הרווחת ממנו', mny(b.earned), 'gold')));
+    return out;
+  }
+
+  return {
+    views: { business: listView, bizinfo: infoView },
+    onClose() { disarm(); keepScroll = 0; },
+    onEvent(type) {
+      if (!onView()) return;
+      if (type.startsWith('business:') || type === 'money:changed' || type === 'clock:hour') K.refresh();
+    },
+  };
+}

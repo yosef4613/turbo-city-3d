@@ -556,3 +556,10 @@
 .tcui .phone .row .lab small { display: none; }
 .tcui .contact-hero { display: flex; flex-direction: column; align-items: center; }
 .tcui .contact-hero canvas.avatar { margin-bottom: -6px !important; }
+
+/* ===== זכוכית בלי טשטוש (ברירת המחדל באיכות low/medium) =====
+   backdrop-filter מעל קנבס WebGL מכריח את הדפדפן להעתיק ולטשטש את הפריים בכל ציור — יקר מאוד ב-GPU משולב (Intel HD 620).
+   כאן: אותו מראה בלי טשטוש — רקע כהה ואטום יותר, עם ברק עדין למעלה. הטשטוש נדלק רק באיכות high (data-blur="on"). */
+.tcui:not([data-blur="on"]) * { backdrop-filter: none !important; }
+.tcui:not([data-blur="on"]) .glass { background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 40%), var(--ui-glass-2); }
+.tcui:not([data-blur="on"]) .sub { background: rgba(5, 11, 17, 0.8); }
