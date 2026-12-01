@@ -1,0 +1,140 @@
+// "שחקן בדיקה" שרץ בתוך הדף (page.evaluate): מתחיל משימה ופותר את כל השלבים — טלפורט אל המטרה, כניסה/יציאה מרכב,
+// ספירה לאחור, נקודות ביקורת, מרדף ומעקב "אמיתיים" (נוסעים ליד המטרה), קפיצה (נסיעה אל הרמפה), ו-trigger רק כשאין ברירה.
+// מחזיר {ok, steps:[...], forced:[...], why}. הקובץ נטען כטקסט ומוזרק לדף.
+window.__solveMission = function solveMission(id, opts) {
+  opts = opts || {};
+  const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), POL = T.api('police');
+  const out = { id, ok: false, steps: [], forced: [], natural: 0, why: '', failed: [], premature: [] };
+  const seen = [];
+  let seq = opts.sinceSeq != null ? opts.sinceSeq : (T.events(1)[0] || { seq: 0 }).seq;
+  const pull = () => { for (const e of T.events(300)) if (e.seq > seq) { seq = e.seq; seen.push(e); } };
+  if (!opts.noStart) {
+    const ok = opts.viaG ? (T.input.tap('mission'), !!M.active()) : M.start(id, { force: true });
+    if (!ok) { out.why = 'start'; return out; }
+  }
+  const step0 = T.state().tick;
+  const tp = (t, h) => { const p = P.position(); P.teleport(t.x, t.z, h != null ? h : p.heading); };
+  let last = '', same = 0, guard = 0;
+
+  const premature = [];
+  while (guard++ < (opts.guard || 6000)) {
+    pull();
+    const a = M.active();
+    if (!a) break;
+    if (T.state().tick - step0 > (opts.maxTicks || 60 * 900)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
+    if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
+    const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
+    if (key !== last) {
+      out.steps.push(key);
+      last = key;
+      same = 0;
+      // בדיקה: השלב לא נגמר מעצמו בלי שהשחקן עשה משהו
+      if (opts.checkWait && !a.intro && !a.need && ['drive_to', 'deliver', 'collect', 'boat_to'].includes(a.type) && a.target) {
+        const p = P.position();
+        if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > (a.target.radius || 15) + 30) {
+          T.step(90);
+          const b = M.active();
+          if (!b || b.stepId !== a.stepId || (b.phase || '') !== (a.phase || '')) premature.push(key);
+        }
+      }
+    } else same++;
+    if (same > (opts.patience || 400)) {
+      out.forced.push(key);
+      M.trigger('force');
+      same = 0;
+      continue;
+    }
+    if (a.intro) { T.step(20); continue; }
+    if (a.need === 'foot') { P.exit(); T.step(2); continue; }
+    if (a.need === 'role' || a.need === 'vehicle') {
+      let vid = a.needVid;
+      const p = P.position();
+      if (!vid) vid = V.nearest(p.x, p.z, 30) || V.spawn('sedan', { x: p.x + 4, z: p.z, heading: p.heading }, { driver: 'none' });
+      const v = V.get(vid);
+      if (P.vehicle()) P.exit();
+      P.teleport(v.x + 1.2, v.z, v.heading);
+      T.step(1);
+      P.enter(vid);
+      T.step(2);
+      continue;
+    }
+    const tg = a.target;
+    switch (a.type) {
+      case 'talk':
+        if (a.objective.startsWith('E — ')) M.trigger('interact');
+        T.step(15);
+        break;
+      case 'wait_time':
+        if (tg) { tp(tg); T.step(3); } else if (/G — /.test(a.objective)) { T.input.tap('mission'); T.step(3); } else T.step(30);
+        break;
+      case 'chase': {
+        if (/★/.test(a.objective)) { POL.clear('test'); T.step(5); break; }
+        if (!tg) { T.step(10); break; }
+        if (a.objective && /מ'/.test(a.objective)) {
+          // רודפים: נצמדים למטרה (8 מ' מאחוריה)
+          const vid = V.nearest(tg.x, tg.z, 6);
+          const v = vid && V.get(vid);
+          const h = v ? v.heading : 0;
+          P.teleport(tg.x - Math.sin(h) * 8, tg.z + Math.cos(h) * 8, h);
+          T.step(10);
+        } else { tp(tg); T.step(4); }
+        break;
+      }
+      case 'follow': {
+        if (!tg) { T.step(10); break; }
+        const vid = V.nearest(tg.x, tg.z, 6);
+        const v = vid && V.get(vid);
+        const h = v ? v.heading : 0;
+        const back = opts.followBack || 50;
+        P.teleport(tg.x - Math.sin(h) * back, tg.z + Math.cos(h) * back, h);
+        T.step(30);
+        break;
+      }
+      case 'race':
+        if (a.phase === 'gather') { tp(tg); T.step(3); }
+        else if (a.phase === 'count') T.step(60);
+        else if (/\d+ \/ \d+/.test(a.objective)) {
+          // דריפט: סיבובים בתוך האזור
+          if (same === 0 || same % 120 === 0) tp(tg);
+          T.input.hold('up'); T.input.hold('right'); T.step(30); T.input.release('up'); T.input.release('right');
+        } else if (tg) { tp(tg, tg.heading); T.step(3); }
+        else T.step(5);
+        break;
+      case 'stunt': {
+        // נוסעים אל הרמפה מ-160 מ', עם ניטרו
+        if (same % 2 === 0 && tg) {
+          const r = opts.ramps && opts.ramps(a) || null;
+          const h = r ? r.heading : P.position().heading;
+          P.teleport(tg.x - Math.sin(h) * 160, tg.z + Math.cos(h) * 160, h);
+          T.input.hold('up'); T.input.hold('boost');
+          for (let k = 0; k < 40 && M.active() && M.active().stepId === a.stepId; k++) T.step(10);
+          T.input.release('up'); T.input.release('boost');
+        } else T.step(5);
+        break;
+      }
+      case 'collect':
+        if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
+        break;
+      default:
+        if (tg) {
+          // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
+          if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
+          else tp(tg);
+          T.step(a.type === 'deliver' ? 8 : 4);
+        } else {
+          if (a.objective.startsWith('E — ')) M.trigger('interact');
+          T.step(10);
+        }
+    }
+  }
+  pull();
+  out.ticks = T.state().tick - step0;
+  out.events = seen.length;
+  const ev = seen.map((e) => e.type + ':' + ((e.payload || {}).id || ''));
+  out.stepEvents = seen.filter((e) => e.type === 'mission:step' && e.payload.id === id).length;
+  out.premature = premature;
+  out.ok = !M.active() && ev.some((e) => e === 'mission:completed:' + id);
+  out.failed = ev.filter((e) => e.startsWith('mission:failed:'));
+  if (!out.ok && !out.why) out.why = M.active() ? 'לא הסתיימה: ' + JSON.stringify(M.active()) : 'אין mission:completed';
+  return out;
+};

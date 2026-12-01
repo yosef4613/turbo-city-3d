@@ -1,0 +1,688 @@
+// סוגי השלבים (data/story/SCHEMA.md) — כל אחד: enter · tick → null | 'done' | {fail} · target · objective · event · exit.
+// E = עזרי המנוע (engine.js): מיקום השחקן, פענוח מקומות, רכבים, דיבור, התראות. כל הזמנים — זמן משחק (dt).
+import { buildCourse, buildPath } from './routes.js';
+import { createDriver } from './driver.js';
+import { cumulative, progressOn, pointAlong, polyLength } from './roadnet.js';
+import { ROLES, RIVAL_COLORS } from './story.js';
+
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const fmtTime = (s) => {
+  s = Math.max(0, Math.ceil(s));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+export { fmtTime };
+
+// מה השלב דורש מהשחקן (בודקים לפני tick): {role} רכב מסוים · {boat} · {foot} · {vehicle} רכב כלשהו
+export function requirement(s) {
+  if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
+  if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
+  if (s.type === 'drive_to' && s.enterVehicle) return null;
+  if (s.onFoot) return { foot: true };
+  if (s.type === 'boat_to') return { role: s.boat || 'boat_motor', boat: true };
+  if (s.type === 'race' && s.boat) return { role: s.boat, boat: true };
+  if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
+  if (s.type === 'chase' && s.vehicleKind === 'boat') return { boat: true, role: 'boat_motor' };
+  if (s.vehicle) return { role: s.vehicle };
+  if (s.type === 'deliver' || s.type === 'race' || s.type === 'chase' || s.type === 'follow' || s.type === 'stunt' || s.type === 'speed' || s.type === 'landed') return { vehicle: true };
+  return null;
+}
+
+// ---------- הגעה ----------
+const drive_to = {
+  enter(M, s, st, E) {
+    st.tg = E.place(s.poi || s.at, s.onFoot ? 'foot' : 'road');
+    if (s.time) E.setTimeOfDay(s.time);
+    if (s.enterVehicle) E.ensureRole(M, s.enterVehicle, st.tg);
+  },
+  tick(M, s, st, E) {
+    if (s.enterVehicle) return E.inRole(M, s.enterVehicle) ? 'done' : null;
+    if (!st.tg) return 'done';
+    const r = s.radius || 20;
+    return D(E.pos(), st.tg) <= r ? 'done' : null;
+  },
+  target(M, s, st, E) {
+    if (s.enterVehicle) {
+      const v = E.roleVehicle(M, s.enterVehicle);
+      return v ? { x: v.x, z: v.z, radius: 4, label: (ROLES[s.enterVehicle] || {}).name || '' } : st.tg && { ...st.tg, radius: s.radius || 15 };
+    }
+    return st.tg ? { ...st.tg, radius: s.radius || 20 } : null;
+  },
+};
+
+// ---------- דיאלוג ----------
+const talk = {
+  enter(M, s, st, E) {
+    st.waitInteract = !!s.interact;
+    if (!st.waitInteract) talk.begin(M, s, st, E);
+  },
+  begin(M, s, st, E) {
+    st.playing = true;
+    if (s.cinematic) E.cinematic(s.cinematic);
+    E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.finished = true; });
+  },
+  interact(M, s, st, E) {
+    if (!st.waitInteract) return false;
+    st.waitInteract = false;
+    talk.begin(M, s, st, E);
+    return true;
+  },
+  tick(M, s, st) { return st.finished ? 'done' : null; },
+  objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
+  target: () => null,
+};
+
+// ---------- משלוח / נוסע / חולה / גרירה ----------
+const deliver = {
+  enter(M, s, st, E) {
+    st.phase = 'pickup';
+    st.pick = E.place(s.pickup, 'road');
+    st.drop = E.place(s.dropoff, 'road');
+    st.dmg = 0;
+    st.tow = s.cargo === 'tow';
+    st.person = s.cargo === 'passenger' || s.cargo === 'patient';
+    if (s.weather) E.weather(s.weather);
+    if (st.tow && st.pick) {
+      const role = M.id === 'm04' ? 'radio_van' : 'broken_car';
+      st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
+    }
+  },
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    const r = s.radius || 15;
+    if (st.phase === 'pickup') {
+      if (!st.pick) return 'done';
+      const tp = st.towVid ? E.vehicle(st.towVid) || st.pick : st.pick;
+      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14)) {
+        st.phase = 'drop';
+        st.t0 = M.t;
+        st.d0 = Math.max(50, D(p, st.drop || p));
+        if (st.tow && st.towVid) st.realTow = !!E.api('vehicles').attachTow(p.vid, st.towVid);
+        if (s.onPickup) E.say(M, s.onPickup);
+        else if (st.person) E.notify(s.cargo === 'patient' ? 'המטופל עלה — סע בעדינות' : 'הנוסע עלה');
+        else if (st.tow) E.notify('הרכב חובר לגרר');
+        else if (s.cargo) E.notify('נאסף: ' + s.cargo);
+        if (s.blockers) deliver.blockers(M, s, st, E);
+        E.stepChanged(M);
+      }
+      return null;
+    }
+    // הגרירה כשאין חיבור אמיתי (הגיבוי של vehicles): הרכב "נגרר" מאחורי הגרר
+    if (st.tow && st.towVid && !st.realTow && p.vid) {
+      const tv = E.vehicle(p.vid);
+      if (tv) {
+        const back = 9;
+        E.api('vehicles').teleport(st.towVid, { x: tv.x - Math.sin(tv.heading) * back, z: tv.z + Math.cos(tv.heading) * back, heading: tv.heading });
+      }
+    }
+    if (s.time) {
+      const left = s.time - (M.t - st.t0);
+      if (!st.half && left <= s.time / 2) { st.half = true; if (s.onHalfTime) E.say(M, s.onHalfTime); }
+      if (left <= 0) return { fail: 'time' };
+    }
+    if (!st.mid && st.drop && D(p, st.drop) < st.d0 / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
+    const maxD = s.maxDamage ?? (s.fragile ? 75 : null);
+    if (maxD != null && st.dmg > maxD) return { fail: 'damage' };
+    if (!st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
+      if (st.tow && st.towVid) E.api('vehicles').detachTow(p.vid);
+      st.timeLeft = s.time ? s.time - (M.t - st.t0) : null;
+      return 'done';
+    }
+    return null;
+  },
+  blockers(M, s, st, E) {
+    const n = Math.min(4, s.blockers.count || 2);
+    const path = E.routePath([st.pick, st.drop]);
+    if (!path) return;
+    const cum = cumulative(path), L = cum[cum.length - 1];
+    for (let k = 0; k < n; k++) {
+      const p = pointAlong(path, (L * (k + 1)) / (n + 1));
+      // נעמד לרוחב הכביש — חוסם נתיב אחד
+      E.spawnNpc(M, s.blockers.car || 'mm_black_suv', { x: p.x + Math.cos(p.heading) * 2, z: p.z + Math.sin(p.heading) * 2, heading: p.heading + Math.PI / 2 }, { driver: 'none' });
+    }
+  },
+  event(M, s, st, E, type, e) {
+    if (type === 'vehicle:collision' && st.phase === 'drop' && e.vid === E.pos().vid) {
+      const k = s.fragile ? 2.6 : 1.3;
+      st.dmg += (e.impulse || 4) * k;
+      if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
+    }
+  },
+  target(M, s, st, E) {
+    if (st.phase === 'pickup') {
+      const tp = st.towVid ? E.vehicle(st.towVid) : null;
+      return tp ? { x: tp.x, z: tp.z, radius: 14 } : st.pick && { ...st.pick, radius: s.radius || 15 };
+    }
+    return st.drop && { ...st.drop, radius: s.radius || 15 };
+  },
+  objective(M, s, st) {
+    let o = s.objective;
+    if (st.phase === 'drop') {
+      if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
+      if (s.maxDamage != null || s.fragile) o += ` · מטען ${Math.max(0, Math.round(100 - st.dmg))}%`;
+    }
+    return o;
+  },
+  timeLeft(M, s, st) { return st.phase === 'drop' && s.time ? Math.max(0, s.time - (M.t - st.t0)) : null; },
+};
+
+// ---------- מירוץ (גם דריפט) ----------
+const race = {
+  enter(M, s, st, E) {
+    const boat = !!s.boat;
+    st.boat = boat;
+    st.cpR = boat ? 30 : 18;
+    st.phase = 'gather';
+    if (s.drift) {
+      st.zone = s.drift.zone;
+      st.start = { x: st.zone.x, z: st.zone.z, heading: 0 };
+      st.score = 0;
+      return;
+    }
+    const c = s.course || buildCourse(s.route, E.env(), { laps: s.laps || 1, boat });
+    st.course = c;
+    st.start = c ? c.start : E.pos();
+    st.cps = c ? c.checkpoints : [];
+    st.k = 0;
+    // הקו המלא (כל ההקפות), להתקדמות היריבים ולמיקום
+    const full = [[st.start.x, st.start.z]];
+    for (const cp of st.cps) full.push([cp.x, cp.z]);
+    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
+    st.cum = cumulative(st.full);
+    st.cpS = [];
+    let hint = 1;
+    for (const cp of st.cps) { const pr = progressOn(st.full, st.cum, cp.x, cp.z, hint, 400); st.cpS.push(pr.s); hint = pr.i; }
+    st.pi = 1;
+    st.place = 1;
+    st.rivals = [];
+  },
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    if (st.phase === 'gather') {
+      if (D(p, st.start) <= 25 && p.vid) race.setup(M, s, st, E);
+      return null;
+    }
+    if (st.phase === 'count') {
+      st.cd -= dt;
+      const n = Math.ceil(st.cd);
+      if (n !== st.lastN && n > 0) { st.lastN = n; E.flash(String(n), 800); }
+      for (const r of st.rivals) E.api('vehicles').setControls(r.vid, { brake: 1 });
+      if (st.cd <= 0) {
+        st.phase = 'run';
+        st.t0 = M.t;
+        E.flash('צא!', 900, 'ok');
+        E.api('player').setControlEnabled(true);
+        E.emit('race:started', { id: s.raceId || M.id });
+        E.stepChanged(M);
+      }
+      return null;
+    }
+    const tt = M.t - st.t0;
+    st.tNow = tt;
+    if (s.drift) {
+      // ניקוד דריפט: מהירות הסיבוב × המהירות, כשמחליקים בתוך האזור (עובד גם בלי telemetry.slip)
+      const v = E.vehicle(p.vid);
+      if (v && st.lastH != null && D(p, st.zone) <= st.zone.radius) {
+        let dh = Math.abs(((v.heading - st.lastH + Math.PI * 3) % (Math.PI * 2)) - Math.PI) / dt;
+        const tel = E.api('vehicles').telemetry(p.vid);
+        const slip = tel && tel.slip ? tel.slip : 0;
+        if (Math.abs(v.speed) > 7 && (dh > 0.25 || slip > 0.25)) st.score += (dh + slip * 2) * Math.abs(v.speed) * dt * 40;
+      }
+      st.lastH = v ? v.heading : null;
+      if (st.score >= s.drift.scoreTarget) { st.result = { place: 1, time: tt }; E.emit('race:finished', { id: s.raceId || M.id, place: 1, time: Math.round(tt * 100) / 100 }); return 'done'; }
+      if (tt > s.drift.timeLimit) return { fail: 'slow' };
+      return null;
+    }
+    // נקודות ביקורת של השחקן
+    const cp = st.cps[st.k];
+    if (cp && D(p, cp) <= st.cpR) {
+      st.k++;
+      E.play('checkpoint');
+      E.stepChanged(M);
+    }
+    // התקדמות ומיקום
+    const pr = progressOn(st.full, st.cum, p.x, p.z, st.pi, 30);
+    st.pi = pr.i;
+    const lo = st.k > 0 ? st.cpS[st.k - 1] : 0, hi = st.k < st.cpS.length ? st.cpS[st.k] : st.cum[st.cum.length - 1];
+    const ps = Math.max(lo, Math.min(hi, pr.s));
+    let ahead = 0;
+    for (const r of st.rivals) {
+      race.driveRival(M, s, st, E, r, ps, dt);
+      if (r.finished != null || r.drv.progress() > ps) ahead++;
+    }
+    const place = 1 + ahead;
+    if (place !== st.place) {
+      if (place === 1 && !st.saidLead) { st.saidLead = true; if (s.onLead) E.say(M, s.onLead); }
+      if (place > 1 && st.place === 1 && !st.saidBehind && tt > 3) { st.saidBehind = true; if (s.onBehind) E.say(M, s.onBehind); }
+      st.place = place;
+    }
+    if (s.onBridge && !st.saidBridge && (st.bridgeCheck = (st.bridgeCheck || 0) + 1) % 20 === 0) {
+      const q = E.env().net.nearest(p.x, p.z, { maxDist: 14 });
+      if (q && q.bridge) { st.saidBridge = true; E.say(M, s.onBridge); }
+    }
+    if (st.k >= st.cps.length) {
+      const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
+      st.result = { place: finishedBefore + 1, time: tt };
+      E.emit('race:finished', { id: s.raceId || M.id, place: st.result.place, time: Math.round(tt * 100) / 100 });
+      if (s.mustWin && st.result.place > 1) return { fail: 'lost' };
+      if (s.timeTarget && tt > s.timeTarget) return { fail: 'slow' };
+      return 'done';
+    }
+    return null;
+  },
+  setup(M, s, st, E) {
+    const V = E.api('vehicles');
+    const p = E.pos();
+    const h = st.start.heading;
+    const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
+    // השחקן בשורה הראשונה מימין; היריבים לידו ומאחוריו
+    E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h);
+    const rivals = s.rivals || [];
+    rivals.forEach((rv, i) => {
+      const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
+      const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
+      const role = rv.car || rv.boat || 'rival';
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      if (!vid) return;
+      const skill = rv.skill ?? 0.6;
+      const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
+      st.rivals.push({ vid, skill, base, drv: createDriver(st.full, { speed: base }), finished: null, label: rv.label || (rv.char ? E.charName(rv.char) : 'יריב'), own: !E.isTrafficAi(vid) });
+    });
+    if (st.rivals.length) for (const r of st.rivals) V.setControls(r.vid, { brake: 1 });
+    E.api('player').setControlEnabled(false);
+    if (p.vid) V.setControls(p.vid, { brake: 1 });
+    st.phase = 'count';
+    st.cd = 3;
+    st.lastN = 0;
+    if (s.say && !st.saidStart) st.saidStart = true;
+    E.stepChanged(M);
+  },
+  driveRival(M, s, st, E, r, ps, dt) {
+    const v = E.vehicle(r.vid);
+    if (!v) return;
+    if (r.finished != null) { if (r.own) E.api('vehicles').setControls(r.vid, { brake: 1 }); return; }
+    if (!r.own) {
+      // התנועה נוהגת — רק מעדכנים התקדמות
+      r.drv.control(v, dt, 0);
+    } else {
+      // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
+      const gap = r.drv.progress() - ps;
+      const k = gap > 220 ? 0.82 : gap > 90 ? 0.93 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
+      const out = r.drv.control(v, dt, r.base * k);
+      E.api('vehicles').setControls(r.vid, out.controls);
+      if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);
+    }
+    if (r.drv.state.done) r.finished = M.t - st.t0;
+  },
+  event() {},
+  target(M, s, st) {
+    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: s.drift ? st.zone.radius : 25, label: 'קו הזינוק' } : null;
+    if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
+    const cp = st.cps[st.k];
+    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
+  },
+  next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
+  objective(M, s, st) {
+    if (st.phase === 'gather') return 'סע לקו הזינוק — ' + s.objective;
+    if (st.phase === 'count') return s.objective;
+    if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
+    const n = st.rivals.length + 1;
+    let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
+    if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;
+    if (s.timeTarget) o += ` · ${fmtTime(s.timeTarget - (st.tNow || 0))}`;
+    return o;
+  },
+  exit(M, s, st, E) { E.api('player').setControlEnabled(true); },
+};
+
+function densify(pts, step = 25) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(L / step));
+    for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  return out;
+}
+
+// ---------- מרדף ----------
+const chase = {
+  enter(M, s, st, E) {
+    st.mode = s.mode || 'escape';
+    if (st.mode === 'escape') {
+      if (s.stars) E.api('police').setWanted(s.stars, 'mission:' + M.id);
+      if (s.until === 'reach') st.tg = E.place(s.poi, s.vehicleKind === 'boat' ? 'water' : 'road');
+      st.level = E.api('police').wanted() || 0;
+      if (s.target && (s.target.boat || s.target.car)) {
+        const p = E.pos();
+        const role = s.target.boat || s.target.car;
+        const behind = { x: p.x - Math.sin(p.heading) * 60, z: p.z + Math.cos(p.heading) * 60, heading: p.heading };
+        st.chaser = E.spawnNpc(M, role, s.vehicleKind === 'boat' ? E.place(behind, 'water') : E.shoulder(behind, 0), { driver: 'ai', ai: { behavior: 'follow' } });
+      }
+      return;
+    }
+    // pursue: המטרה בורחת לאורך מסלול
+    const t = s.target || {};
+    const role = t.car || t.boat || 'grey_sedan';
+    let path = null;
+    if (t.route && t.route.length) path = (buildPath(t.route, E.env()) || {}).path;
+    if (!path || path.length < 2) {
+      const from = E.place(t.spawnNear || E.pos(), 'road');
+      path = E.fleePath(from, t.flee === 'alleys');
+    }
+    st.path = path;
+    const sp = { x: path[0][0], z: path[0][1], heading: pointAlong(path, 1).heading };
+    st.vid = E.spawnNpc(M, role, sp, { driver: 'ai', ai: { behavior: 'flee', route: path } });
+    st.drv = createDriver(path, { speed: 19 });
+    st.close = 0;
+    st.far = 0;
+  },
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    if (st.mode === 'escape') {
+      if (st.chaser) chase.driveChaser(M, s, st, E, dt);
+      if (s.until === 'reach') return st.tg && D(p, st.tg) <= (s.radius || 30) ? 'done' : null;
+      return M.stepT > 1 && (E.api('police').wanted() || 0) === 0 ? 'done' : null;
+    }
+    const v = E.vehicle(st.vid);
+    if (!v) { st.vid = E.spawnNpc(M, (s.target || {}).car || 'grey_sedan', st.drv.poseAt(st.drv.progress() + 10), { driver: 'ai' }); return null; }
+    const d = D(p, v);
+    if (!st.stopped) {
+      // המטרה מאטה כשהשחקן רחוק (המרדף נשאר מעניין), ממהרת כשהוא קרוב
+      const want = d > 160 ? 13 : d < 40 ? 22 : 18;
+      if (!E.isTrafficAi(st.vid)) {
+        const out = st.drv.control(v, dt, want);
+        E.api('vehicles').setControls(st.vid, out.controls);
+        if (out.teleport && d > 50) E.api('vehicles').teleport(st.vid, out.teleport);
+      } else st.drv.control(v, dt, 0);
+    } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
+    if (d < 13) st.close += dt;
+    else st.close = Math.max(0, st.close - dt * 0.3);
+    if (st.close > 3 || st.hits >= 2 || (st.drv.state.done && d < 25)) { st.stopped = true; return 'done'; }
+    const maxD = s.maxDistance || 250;
+    if (!st.saidFar && d > maxD * 0.65 && M.stepT > 6) { st.saidFar = true; if (s.onFar) E.say(M, s.onFar); }
+    if (M.stepT > 10 && d > maxD) st.far += dt;
+    else st.far = 0;
+    if (st.far > 4) return { fail: 'lost' };
+    return null;
+  },
+  driveChaser(M, s, st, E, dt) {
+    const v = E.vehicle(st.chaser);
+    if (!v || E.isTrafficAi(st.chaser)) return;
+    const p = E.pos();
+    st.rt = (st.rt || 0) - dt;
+    if (st.rt <= 0 || !st.cdrv) { st.rt = 1.5; st.cdrv = createDriver([[v.x, v.z], [p.x, p.z]], { speed: 18 }); }
+    const out = st.cdrv.control(v, dt, D(v, p) < 25 ? 8 : 20);
+    E.api('vehicles').setControls(st.chaser, out.controls);
+  },
+  event(M, s, st, E, type, e) {
+    if (type === 'police:wanted' && st.mode === 'escape') {
+      if (e.level > e.prev && !st.up && M.stepT > 1) { st.up = true; if (s.onStarUp) E.say(M, s.onStarUp); }
+      if (e.level < e.prev && e.level > 0 && !st.down) { st.down = true; if (s.onStarDown) E.say(M, s.onStarDown); }
+    }
+    if (type === 'vehicle:collision' && st.vid && e.vid === E.pos().vid && e.otherVid === st.vid) st.hits = (st.hits || 0) + 1;
+  },
+  target(M, s, st, E) {
+    if (st.mode === 'escape') return st.tg ? { ...st.tg, radius: s.radius || 30 } : null;
+    const v = E.vehicle(st.vid);
+    return v ? { x: v.x, z: v.z, radius: 13, label: (ROLES[(s.target || {}).car] || {}).name || '' } : null;
+  },
+  objective(M, s, st, E) {
+    if (st.mode === 'escape' && s.until !== 'reach') return s.objective + ' · ' + '★'.repeat(E.api('police').wanted() || 0);
+    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'`; }
+    return s.objective;
+  },
+};
+
+// ---------- מעקב ----------
+const follow = {
+  enter(M, s, st, E) {
+    const t = s.target || {};
+    const b = buildPath(t.route || [], E.env());
+    st.path = b && b.path.length > 1 ? b.path : E.fleePath(E.place(E.pos(), 'road'), false);
+    const sp = { x: st.path[0][0], z: st.path[0][1], heading: pointAlong(st.path, 1).heading };
+    st.vid = E.spawnNpc(M, t.car || 'mm_truck', sp, { driver: 'ai', ai: { behavior: 'cruise', route: st.path } });
+    st.drv = createDriver(st.path, { speed: s.lesson ? 17 : 12 });
+    st.total = polyLength(st.path);
+    st.close = 0;
+    st.far = 0;
+    st.go = false;
+  },
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    const v = E.vehicle(st.vid);
+    if (!v) { const q = st.drv.poseAt(st.drv.progress()); st.vid = E.spawnNpc(M, (s.target || {}).car || 'mm_truck', q, { driver: 'ai' }); return null; }
+    const d = D(p, v);
+    if (!st.go && d < 110) st.go = true;
+    const minD = s.minDist || 0, maxD = s.maxDist || 160;
+    let want = st.go ? (s.lesson ? 17 : 12) : 0;
+    if (s.lesson && d > maxD * 0.75) want = d > maxD ? 0 : 6; // השיעור: שוקי מחכה
+    if (!E.isTrafficAi(st.vid)) {
+      const out = st.drv.control(v, dt, want);
+      E.api('vehicles').setControls(st.vid, out.controls);
+      if (out.teleport && d > 60) E.api('vehicles').teleport(st.vid, out.teleport);
+    } else st.drv.control(v, dt, 0);
+    if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
+    if (st.drv.state.done) return d < maxD + 30 ? 'done' : null;
+    if (M.stepT < 6) return null;
+    if (minD > 0 && d < minD) {
+      if (!st.saidClose) { st.saidClose = true; if (s.onTooClose) E.say(M, s.onTooClose); }
+      st.close += dt;
+      if (!s.lesson && st.close > (s.detectTime || 4)) return { fail: 'spotted' };
+    } else st.close = Math.max(0, st.close - dt * 0.5);
+    if (d > maxD) {
+      if (!st.saidFar) { st.saidFar = true; if (s.onTooFar) E.say(M, s.onTooFar); }
+      st.far += dt;
+      if (!s.lesson && st.far > 6) return { fail: 'lost' };
+    } else st.far = 0;
+    return null;
+  },
+  target(M, s, st, E) {
+    const v = E.vehicle(st.vid);
+    return v ? { x: v.x, z: v.z, radius: s.minDist || 10, label: (ROLES[(s.target || {}).car] || {}).name || '' } : null;
+  },
+  objective(M, s, st, E) {
+    const v = E.vehicle(st.vid);
+    if (!v) return s.objective;
+    const d = Math.round(D(E.pos(), v));
+    const warn = s.minDist && d < s.minDist ? ' · קרוב מדי!' : d > (s.maxDist || 160) ? ' · רחוק מדי!' : '';
+    return `${s.objective} · ${d} מ'${warn}`;
+  },
+};
+
+// ---------- איסוף ----------
+const collect = {
+  enter(M, s, st, E) {
+    const mode = s.onFoot ? 'foot' : s.winch ? 'water' : 'road';
+    st.items = (s.items || []).map((it, i) => {
+      const src = it.poi || (Number.isFinite(it.x) ? it : null);
+      const q = E.place(src, mode) || E.pos();
+      return { id: it.id || 'item' + i, label: it.label || (src && src.label) || '', say: it.say, x: q.x, z: q.z, got: false, hold: 0 };
+    });
+  },
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    const r = s.onFoot ? 4.5 : s.winch ? 25 : 9;
+    for (const it of st.items) {
+      if (it.got) continue;
+      if (D(p, it) > r) { it.hold = 0; continue; }
+      if (s.winch) {
+        // הכננת: עומדים מעל המקום כמה שניות
+        it.hold += dt;
+        if (it.hold < 4) { st.winching = it; continue; }
+      }
+      it.got = true;
+      st.winching = null;
+      const left = st.items.filter((x) => !x.got).length;
+      if (it.say) E.say(M, it.say);
+      E.notify(`נמצא: ${it.label || 'פריט'}${st.items.length > 1 ? ` (${st.items.length - left}/${st.items.length})` : ''}`, { kind: 'ok' });
+      E.play('pickup');
+    }
+    if (s.time && M.stepT > s.time) return { fail: 'time' };
+    return st.items.every((x) => x.got) ? 'done' : null;
+  },
+  target(M, s, st, E) {
+    const p = E.pos();
+    let best = null, bd = Infinity;
+    for (const it of st.items) if (!it.got) { const d = D(p, it); if (d < bd) { bd = d; best = it; } }
+    return best ? { x: best.x, z: best.z, radius: s.onFoot ? 4.5 : 9, label: best.label } : null;
+  },
+  extra(M, s, st) { return st.items.filter((x) => !x.got).map((x) => ({ x: x.x, z: x.z, label: x.label })); },
+  objective(M, s, st) {
+    let o = s.objective;
+    if (st.items.length > 1) o += ` · ${st.items.filter((x) => x.got).length}/${st.items.length}`;
+    if (st.winching) o += ` · מוריד את הוו… ${Math.max(0, Math.ceil(4 - st.winching.hold))}`;
+    return o;
+  },
+};
+
+// ---------- קפיצה ----------
+const stunt = {
+  enter(M, s, st, E) {
+    const ramp = E.rampFor(M, s);
+    st.ramp = ramp;
+    st.land = s.landAt ? E.place(s.landAt, 'road') : null;
+    st.landR = (s.landAt && s.landAt.radius) || 40;
+  },
+  tick(M, s, st, E) {
+    const p = E.pos();
+    if (st.ok) return 'done';
+    // בלי פיזיקת קפיצות (vehicles בגיבוי): מספיק לעבור על הרמפה במהירות הנדרשת
+    if (!E.canJump() && D(p, st.ramp) < 10 && p.kmh >= (s.minSpeed || 0)) return 'done';
+    return null;
+  },
+  event(M, s, st, E, type, e) {
+    const p = E.pos();
+    if (!p.vid || e.vid !== p.vid) return;
+    if (type === 'vehicle:airborne') st.air = D(p, st.ramp) < 45 ? { kmh: p.kmh } : null;
+    if (type === 'vehicle:landed' && st.air) {
+      const fast = st.air.kmh >= (s.minSpeed || 0);
+      const far = st.land ? D(p, st.land) <= st.landR : (e.distance || 0) >= (s.minDist || 0);
+      st.air = null;
+      if (fast && far) st.ok = true;
+      else if (s.failSay) E.say(M, s.failSay);
+    }
+  },
+  target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה' } : null; },
+  objective(M, s, st, E) {
+    const p = E.pos();
+    return st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${p.kmh}/${s.minSpeed} קמ"ש` : s.objective;
+  },
+};
+
+// ---------- סירה ----------
+const boat_to = {
+  enter(M, s, st, E) {
+    st.tg = E.place(s.poi, 'water');
+    if (s.waves === 'storm') E.weather('storm');
+  },
+  tick(M, s, st, E) {
+    const p = E.pos();
+    if (s.maxDamage != null && p.vid) {
+      const v = E.vehicle(p.vid);
+      if (v && v.damage * 100 > s.maxDamage) return { fail: 'damage' };
+    }
+    return !st.tg || D(p, st.tg) <= (s.radius || 30) ? 'done' : null;
+  },
+  event(M, s, st, E, type, e) {
+    if (type === 'vehicle:collision' && e.vid === E.pos().vid && !st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
+  },
+  target(M, s, st) { return st.tg ? { ...st.tg, radius: s.radius || 30 } : null; },
+};
+
+// ---------- המתנה ----------
+const wait_time = {
+  enter(M, s, st, E) {
+    st.at = s.at ? E.place(s.at, 'road') : null;
+    st.phase = st.at ? 'go' : 'wait';
+    st.w = 0;
+    if (st.phase === 'wait') wait_time.begin(M, s, st, E);
+  },
+  begin(M, s, st, E) {
+    st.phase = 'wait';
+    if (s.say && !st.said) { st.said = true; E.say(M, s.say); }
+    if (s.cinematic) E.cinematic(s.cinematic);
+    if (s.minigame) E.api('player').setControlEnabled(false);
+    E.stepChanged(M);
+  },
+  tick(M, s, st, E, dt) {
+    if (st.phase === 'go') {
+      if (D(E.pos(), st.at) <= 18) wait_time.begin(M, s, st, E);
+      return null;
+    }
+    st.w += dt;
+    if (s.seconds) return st.w >= s.seconds && !(s.say && E.busy(M)) ? 'done' : null;
+    if (s.until) {
+      if (E.isPhase(s.until)) return 'done';
+      // לא מחכים לנצח: אחרי דקה — מקדמים את השעון
+      if (st.w > 60) { E.setTimeOfDay(s.until); return 'done'; }
+    }
+    return null;
+  },
+  skip(M, s, st, E) {
+    if (st.phase !== 'wait') return false;
+    if (s.until) E.setTimeOfDay(s.until);
+    st.w = 1e9;
+    return true;
+  },
+  target(M, s, st) { return st.phase === 'go' && st.at ? { ...st.at, radius: 18 } : null; },
+  objective(M, s, st) {
+    if (st.phase === 'go') return s.objective;
+    if (s.seconds) return `${s.objective} · ${Math.max(0, Math.ceil(s.seconds - st.w))}`;
+    return s.skippable ? `${s.objective} · G — לדלג` : s.objective;
+  },
+  exit(M, s, st, E) { if (s.minigame) E.api('player').setControlEnabled(true); },
+};
+
+// ---------- טריגרים כלליים (צורת register, PLAN.md 12.8) ----------
+const manual = { enter() {}, tick: (M, s, st) => (st.fired ? 'done' : null), target: () => null, manual(M, s, st, E, name) { if (name === s.trigger || name === s.name) { st.fired = true; return true; } return false; } };
+const timer = { enter() {}, tick: (M, s) => (M.stepT >= (s.seconds || 0) ? 'done' : null), target: () => null };
+const speed = { enter() {}, tick: (M, s, st, E) => (E.pos().kmh >= (s.minKmh || s.kmh || 0) ? 'done' : null), target: () => null };
+const money = { enter() {}, tick: (M, s, st, E) => ((E.api('economy').money() || 0) >= (s.amount || 0) ? 'done' : null), target: () => null };
+const wanted = {
+  enter() {},
+  tick(M, s, st, E) {
+    const w = E.api('police').wanted() || 0;
+    return (s.cmp === '<=' ? w <= s.level : w >= (s.level || 1)) ? 'done' : null;
+  },
+  target: () => null,
+};
+const event = {
+  enter() {},
+  tick: (M, s, st) => (st.fired ? 'done' : null),
+  target: () => null,
+  event(M, s, st, E, type, e) {
+    if (type !== s.event) return;
+    const m = s.match || {};
+    if (Object.keys(m).every((k) => e && e[k] === m[k])) st.fired = true;
+  },
+  events: (s) => [s.event],
+};
+const voice = {
+  enter() {},
+  tick: (M, s, st) => (st.fired ? 'done' : null),
+  target: () => null,
+  event(M, s, st, E, type, e) {
+    if (type === 'audio:voice-start' && e.lineId === s.lineId) st.vid = e.id;
+    if (type === 'audio:voice-end' && st.vid && e.id === st.vid) st.fired = true;
+  },
+};
+const landed = {
+  enter() {},
+  tick: (M, s, st) => (st.fired ? 'done' : null),
+  target: () => null,
+  event(M, s, st, E, type, e) { if (type === 'vehicle:landed' && e.vid === E.pos().vid && (e.distance || 0) >= (s.minDist || 0)) st.fired = true; },
+};
+const enter = {
+  enter() {},
+  tick: (M, s, st, E) => {
+    const p = E.pos();
+    if (!p.vid) return null;
+    const v = E.vehicle(p.vid);
+    return !s.vehicleType || (v && v.type === s.vehicleType) ? 'done' : null;
+  },
+  target: () => null,
+};
+
+export const HANDLERS = { drive_to, talk, deliver, race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter };
+export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time'];

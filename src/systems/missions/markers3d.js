@@ -1,0 +1,248 @@
+// הסימונים בעולם (תלת־ממד, בקוד בלבד — בלי תמונות): עמוד אור ועיגול על הקרקע לנקודות התחלה ולמטרה,
+// שער טבעת זהוב לנקודות ביקורת במירוץ, דפי יומן מרחפים (נייר בקנבס), וסימון עדין לרמפות הקפיצה.
+// הכול בחומרים "מוארים מעצמם" עם חיבור אור (additive) — נראה טוב ביום ובלילה, ונותן זוהר (bloom) כשיש.
+import * as THREE from 'three';
+
+const VERT = `
+varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`;
+
+const BEAM_FRAG = `
+uniform vec3 uColor; uniform float uTime; uniform float uAlpha;
+varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){
+  float h = vUv.y;
+  float fall = pow(1.0 - h, 2.4);
+  float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float bands = 0.82 + 0.18 * sin(uTime * 2.2 - h * 26.0);
+  float a = fall * (0.18 + 0.82 * edge * edge) * bands * uAlpha;
+  gl_FragColor = vec4(uColor * (1.2 + 0.8 * (1.0 - h)), a);
+}`;
+
+const RING_FRAG = `
+uniform vec3 uColor; uniform float uTime; uniform float uAlpha; uniform float uDash;
+varying vec2 vUv;
+void main(){
+  vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+  float ring = smoothstep(0.80, 0.90, r) * (1.0 - smoothstep(0.94, 1.0, r));
+  float inner = (1.0 - smoothstep(0.0, 0.86, r)) * 0.10;
+  float ang = atan(p.y, p.x);
+  float dash = mix(1.0, step(0.0, sin(ang * 18.0 + uTime * 1.6)), uDash);
+  float pulse = 0.75 + 0.25 * sin(uTime * 3.0);
+  float wave = smoothstep(0.06, 0.0, abs(r - fract(uTime * 0.45))) * 0.35;
+  float a = (ring * dash * pulse + inner + wave * (1.0 - r)) * uAlpha;
+  if (r > 1.0) discard;
+  gl_FragColor = vec4(uColor * 1.4, a);
+}`;
+
+const GLOW_FRAG = `
+uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
+void main(){ float r = length(vUv * 2.0 - 1.0); float a = pow(max(0.0, 1.0 - r), 2.2) * uAlpha; gl_FragColor = vec4(uColor * 1.5, a); }`;
+
+function mat(frag, color, extra = {}) {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: frag,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uAlpha: { value: 1 }, uDash: { value: 0 }, ...extra },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+}
+
+// נייר היומן: קלף, שורות "כתב יד", חותמת עגולה של "הנשר"
+function pageTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 160;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 128, 160);
+  grd.addColorStop(0, '#f3e6c4');
+  grd.addColorStop(1, '#d9c191');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 160);
+  g.strokeStyle = 'rgba(120,80,30,0.35)';
+  g.lineWidth = 3;
+  g.strokeRect(4, 4, 120, 152);
+  g.strokeStyle = 'rgba(60,40,20,0.75)';
+  g.lineWidth = 1.6;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 26; y < 128; y += 11) {
+    g.beginPath();
+    let x = 112;
+    g.moveTo(x, y);
+    while (x > 18) { const w = 6 + rnd() * 14; g.quadraticCurveTo(x - w / 2, y - 2.5 - rnd() * 2, x - w, y + rnd() * 1.5); x -= w + 3 + rnd() * 4; g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(150,40,30,0.8)';
+  g.lineWidth = 2.5;
+  g.beginPath(); g.arc(34, 136, 13, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(24, 138); g.lineTo(34, 128); g.lineTo(44, 138); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export function createMarkers3d(heightAt) {
+  const root = new THREE.Group();
+  root.name = 'missions-markers';
+  const time = { value: 0 };
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, 0.5, 0);
+  const ringGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const gateGeo = new THREE.TorusGeometry(1, 0.035, 10, 72);
+  const iconGeo = new THREE.OctahedronGeometry(0.7, 0).scale(0.8, 1.35, 0.8);
+  const pageGeo = new THREE.PlaneGeometry(0.62, 0.78);
+  const glowGeo = new THREE.PlaneGeometry(2, 2);
+  let pageTex = null;
+  const pools = { beacon: [], gate: [], page: [] };
+  const heights = new Map();
+
+  const H = (x, z) => {
+    const k = Math.round(x) * 8192 + Math.round(z);
+    if (heights.has(k)) return heights.get(k);
+    const h = heightAt(x, z) || 0;
+    if (heights.size > 400) heights.clear();
+    heights.set(k, h);
+    return h;
+  };
+
+  function beacon() {
+    const g = new THREE.Group();
+    const beamM = mat(BEAM_FRAG, '#fff');
+    beamM.uniforms.uTime = time;
+    const ringM = mat(RING_FRAG, '#fff');
+    ringM.uniforms.uTime = time;
+    const beam = new THREE.Mesh(beamGeo, beamM);
+    const ring = new THREE.Mesh(ringGeo, ringM);
+    ring.position.y = 0.12;
+    const iconM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false });
+    const icon = new THREE.Mesh(iconGeo, iconM);
+    beam.renderOrder = ring.renderOrder = 5;
+    beam.frustumCulled = ring.frustumCulled = false;
+    g.add(beam, ring, icon);
+    g.userData = { beam, ring, icon };
+    root.add(g);
+    return g;
+  }
+  function gate() {
+    const g = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const torus = new THREE.Mesh(gateGeo, m);
+    const glowM = mat(GLOW_FRAG, '#ffcc55');
+    const ringM = mat(RING_FRAG, '#ffcc55');
+    ringM.uniforms.uTime = time;
+    ringM.uniforms.uDash.value = 1;
+    const ring = new THREE.Mesh(ringGeo, ringM);
+    ring.position.y = 0.12;
+    const glow = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.14, 72), glowM);
+    g.add(torus, glow, ring);
+    g.userData = { torus, glow, ring, m };
+    root.add(g);
+    return g;
+  }
+  function page() {
+    if (!pageTex) pageTex = pageTexture();
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(pageGeo, new THREE.MeshBasicMaterial({ map: pageTex, side: THREE.DoubleSide, toneMapped: false }));
+    const glowM = mat(GLOW_FRAG, '#ffe2a0');
+    const glow = new THREE.Mesh(glowGeo, glowM);
+    glow.scale.setScalar(1.3);
+    g.add(glow, p);
+    g.userData = { p, glow };
+    root.add(g);
+    return g;
+  }
+
+  function take(kind, i, make) {
+    const pool = pools[kind];
+    while (pool.length <= i) pool.push(make());
+    const o = pool[i];
+    o.visible = true;
+    return o;
+  }
+
+  // vis = engine.visuals(); cam = {x,y,z}
+  function update(vis, cam, t, night) {
+    time.value = t;
+    const used = { beacon: 0, gate: 0, page: 0 };
+    const placeBeacon = (x, z, color, radius, height, opts = {}) => {
+      const g = take('beacon', used.beacon++, beacon);
+      const { beam, ring, icon } = g.userData;
+      const y = H(x, z);
+      g.position.set(x, y, z);
+      const d = Math.hypot(cam.x - x, cam.z - z);
+      // קרוב מאוד — העמוד שקוף (לא מסנוור); רחוק — נעלם בהדרגה
+      const near = Math.min(1, Math.max(0.12, (d - 5) / 30));
+      const far = Math.min(1, Math.max(0, (1100 - d) / 400));
+      const k = (night ? 0.75 : 1) * far;
+      beam.material.uniforms.uColor.value.set(color);
+      beam.material.uniforms.uAlpha.value = 0.95 * near * k;
+      beam.scale.set(radius * 0.55, height, radius * 0.55);
+      ring.material.uniforms.uColor.value.set(color);
+      ring.material.uniforms.uAlpha.value = 0.9 * k;
+      ring.scale.setScalar(radius);
+      icon.visible = !!opts.icon;
+      if (icon.visible) {
+        icon.material.color.set(color);
+        icon.position.y = 3.4 + Math.sin(t * 2) * 0.25;
+        icon.rotation.y = t * 1.4;
+        const s = Math.max(1, d / 60);
+        icon.scale.setScalar(Math.min(s, 6));
+      }
+    };
+    for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true });
+    if (vis.target && !vis.target.checkpoint) placeBeacon(vis.target.x, vis.target.z, vis.target.vehicle ? '#7fd3ff' : '#f2c14e', Math.min(14, Math.max(2.2, vis.target.radius * 0.6)), 60, { icon: !vis.target.vehicle });
+    for (const it of vis.items) placeBeacon(it.x, it.z, '#f2c14e', 2.2, 35, { icon: true });
+    for (const r of vis.ramps) placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, {});
+    // שערים במירוץ
+    const placeGate = (cp, color, alpha, nextCp) => {
+      const g = take('gate', used.gate++, gate);
+      const { torus, glow, ring, m } = g.userData;
+      const y = H(cp.x, cp.z);
+      const R = Math.min(9, (cp.radius || 18) * 0.5);
+      g.position.set(cp.x, y, cp.z);
+      const h = cp.heading != null ? cp.heading : nextCp ? Math.atan2(nextCp.x - cp.x, -(nextCp.z - cp.z)) : 0;
+      torus.rotation.set(0, -h, 0);
+      torus.position.y = R + 0.4;
+      torus.scale.setScalar(R);
+      glow.rotation.set(0, -h, 0);
+      glow.position.y = R + 0.4;
+      glow.scale.setScalar(R);
+      m.color.set(color);
+      m.opacity = 0.9 * alpha;
+      glow.material.uniforms.uColor.value.set(color);
+      glow.material.uniforms.uAlpha.value = 0.55 * alpha * (0.8 + 0.2 * Math.sin(t * 4));
+      ring.material.uniforms.uColor.value.set(color);
+      ring.material.uniforms.uAlpha.value = 0.8 * alpha;
+      ring.scale.setScalar(R * 1.3);
+    };
+    if (vis.target && vis.target.checkpoint) placeGate(vis.target, '#ffcc55', 1, vis.next);
+    if (vis.next) placeGate(vis.next, '#ffffff', 0.35, null);
+    // דפי היומן
+    vis.pages.sort((a, b) => (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 - ((b.x - cam.x) ** 2 + (b.z - cam.z) ** 2));
+    for (const pg of vis.pages.slice(0, 6)) {
+      const g = take('page', used.page++, page);
+      const y = H(pg.x, pg.z);
+      g.position.set(pg.x, y + 1.25 + Math.sin(t * 1.8 + pg.num) * 0.12, pg.z);
+      g.userData.p.rotation.set(Math.sin(t * 1.3 + pg.num) * 0.18, t * 0.9 + pg.num, 0);
+      g.userData.glow.lookAt(cam.x, g.position.y, cam.z);
+      g.userData.glow.material.uniforms.uAlpha.value = 0.7 + 0.2 * Math.sin(t * 3 + pg.num);
+    }
+    for (const k of Object.keys(pools)) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
+    return used.beacon + used.gate * 2 + used.page * 2;
+  }
+
+  function dispose() {
+    root.traverse((o) => {
+      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+    });
+    for (const g of [beamGeo, ringGeo, gateGeo, iconGeo, pageGeo, glowGeo]) g.dispose();
+    if (pageTex) pageTex.dispose();
+  }
+
+  return { root, update, dispose, count: () => pools.beacon.length + pools.gate.length + pools.page.length };
+}

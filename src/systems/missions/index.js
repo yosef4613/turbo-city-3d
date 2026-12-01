@@ -1,10 +1,99 @@
-// המערכת המלאה (missions) — תיבנה בסבבים הבאים לפי החוזה ב-PLAN.md.
-// עד אז: גרסת הגיבוי, מסומנת stub (הליבה מדווחת עליה במצב 'stub').
-// הבונה של המערכת מחליף את הקובץ הזה במימוש מלא עם אותו api בדיוק.
-import createFallback from './fallback.js';
+// משימות וסיפור — המערכת המלאה (PLAN.md, סעיף 12.8).
+// קורא את data/story/*.json לפי data/story/SCHEMA.md ואת data/activities/*.json (מירוצים, קפיצות, דפי יומן, ההצמדה של
+// הנקודות המשוערות). המנוע — engine.js; סוגי השלבים — steps.js; משימות הצד — side.js; הדיבור — comms.js; הסימונים — markers3d.js.
+// מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · E — פעולה במשימה, דילוג על שורה.
+// (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
+import { loadStory } from './story.js';
+import { createEngine } from './engine.js';
+import { createMarkers3d } from './markers3d.js';
 
 export default function create() {
-  const sys = createFallback();
-  sys.stub = true;
+  let ctx = null;
+  let eng = null;
+  let marks = null;
+  let gKey = false;
+  let keyTarget = null;
+  let addedTo = null;
+  let frameT = 0;
+  let pendingLoad = null;
+
+  const onKey = (e) => {
+    if (e.code !== 'KeyG' || e.repeat) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    gKey = true;
+  };
+  const addToScene = () => {
+    const r = ctx.api('render');
+    if (marks && r.add) { r.add(marks.root); addedTo = r; }
+  };
+
+  const sys = {
+    id: 'missions',
+    needs: ['player', 'economy'],
+    async init(c) {
+      ctx = c;
+      const story = await loadStory(ctx.data);
+      if (!story.defs.length) throw new Error('אין משימות ב-data/story');
+      const acts = {
+        races: await ctx.data.json('activities/races.json'),
+        stunts: await ctx.data.json('activities/stunts.json'),
+        journal: await ctx.data.json('activities/journal.json'),
+        places: await ctx.data.json('activities/places.json'),
+      };
+      eng = createEngine(ctx, story, acts);
+      sys.api = eng.api;
+      for (const k of Object.keys(api)) delete api[k];
+      Object.assign(api, eng.api);
+      const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'player:enter-vehicle', 'player:exit-vehicle'];
+      for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
+      ctx.on('ui:choice', (e) => eng.choice(e));
+      ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
+      if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
+      marks = createMarkers3d((x, z) => {
+        const r = ctx.api('city').heightOnRoad(x, z);
+        return r != null ? r : ctx.api('world').heightAt(x, z) || 0;
+      });
+      addToScene();
+      if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
+    },
+    update(dt) {
+      if (!eng) return;
+      const g = gKey || ctx.input.pressed('mission');
+      gKey = false;
+      eng.update(dt, g);
+    },
+    frame(alpha, real) {
+      if (!eng || !marks) return;
+      frameT += Math.min(real || 0.016, 0.1);
+      const cam = ctx.api('render').camera();
+      const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
+      marks.update(eng.visuals(), cp, frameT, !!ctx.api('render').isNight());
+    },
+    save: () => (eng ? eng.save() : pendingLoad || {}),
+    load(s) {
+      if (!s) return;
+      if (eng) eng.load(s);
+      else pendingLoad = s;
+    },
+    snapshot: () => (eng ? { ...eng.snapshot(), markers: marks ? marks.count() : 0 } : { ready: false }),
+    dispose() {
+      if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
+      if (marks) {
+        if (addedTo) addedTo.remove(marks.root);
+        marks.dispose();
+      }
+    },
+    api: null,
+  };
+  // ה-api זמין מהרגע הראשון (בדיקת החוזה), והפונקציות האמיתיות נכנסות בסוף init
+  const api = {};
+  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob']) {
+    api[n] = () => (n === 'list' || n === 'available' || n === 'jobs' ? [] : n === 'progress' ? { chapter: 0, done: [], flags: {} } : n === 'active' ? null : false);
+  }
+  sys.api = api;
   return sys;
 }
+
+// לבדיקות ב-Node: הקוד הטהור
+export { loadStory };

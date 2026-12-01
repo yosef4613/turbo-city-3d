@@ -1,0 +1,358 @@
+{
+ "version": 1,
+ "note": "נוצר ב-tests/missions/gen_activities.mjs מתוך data/story/side.json ו-world.json — לא לערוך ביד. הרמפה: x,z = מרכז הרמפה, heading = כיוון הקפיצה (0 צפון, עם כיוון השעון), length/width/height במטרים; landing — אזור הנחיתה.",
+ "stunts": [
+  {
+   "id": "stunt_01",
+   "name": "הקפיצה של המכולות",
+   "near": "port_containers",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 90,
+   "minDist": 35,
+   "reward": 300,
+   "ramp": {
+    "x": 1302.3,
+    "z": 2970,
+    "heading": 0,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 1300,
+     "z": 2970,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 1302.3,
+    "z": 2935,
+    "radius": 30
+   },
+   "approach": {
+    "x": 1302.3,
+    "z": 3090
+   }
+  },
+  {
+   "id": "stunt_02",
+   "name": "מדרגות העיר העתיקה",
+   "near": "old_town_market",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 70,
+   "minDist": 25,
+   "reward": 350,
+   "ramp": {
+    "x": 1387.8,
+    "z": 2177.8,
+    "heading": 4.638,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 1388,
+     "z": 2180.1,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 1362.9,
+    "z": 2179.7,
+    "radius": 30
+   },
+   "approach": {
+    "x": 1507.5,
+    "z": 2168.9
+   }
+  },
+  {
+   "id": "stunt_03",
+   "name": "גג החניון",
+   "near": "mall",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 100,
+   "minDist": 45,
+   "reward": 400,
+   "ramp": {
+    "x": 2224.3,
+    "z": 1012.2,
+    "heading": 5.845,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 2222.2,
+     "z": 1013.2,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 2206.2,
+    "z": 971,
+    "radius": 30
+   },
+   "approach": {
+    "x": 2275.2,
+    "z": 1120.9
+   }
+  },
+  {
+   "id": "stunt_04",
+   "name": "המזח הישן",
+   "near": "marina",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 95,
+   "minDist": 40,
+   "reward": 450,
+   "ramp": {
+    "x": 990.2,
+    "z": 1180.6,
+    "heading": 0.042,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 985.4,
+     "z": 1180.4,
+     "cls": "avenue"
+    }
+   },
+   "landing": {
+    "x": 990.8,
+    "z": 1140.6,
+    "radius": 30
+   },
+   "approach": {
+    "x": 985.2,
+    "z": 1300.5
+   }
+  },
+  {
+   "id": "stunt_05",
+   "name": "עקומת האצטדיון",
+   "near": "stadium",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 110,
+   "minDist": 50,
+   "reward": 500,
+   "ramp": {
+    "x": 3303.6,
+    "z": 3211.4,
+    "heading": 3.008,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 3308.3,
+     "z": 3210.8,
+     "cls": "avenue"
+    }
+   },
+   "landing": {
+    "x": 3309.8,
+    "z": 3261,
+    "radius": 30
+   },
+   "approach": {
+    "x": 3287.6,
+    "z": 3092.5
+   }
+  },
+  {
+   "id": "stunt_06",
+   "name": "מגלשת המסלול",
+   "near": "airport_runway",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 140,
+   "minDist": 70,
+   "reward": 550,
+   "ramp": {
+    "x": 1994.6,
+    "z": 3347.3,
+    "heading": 1.571,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 1994.6,
+     "z": 3345,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 2064.6,
+    "z": 3347.3,
+    "radius": 30
+   },
+   "approach": {
+    "x": 1874.6,
+    "z": 3347.3
+   }
+  },
+  {
+   "id": "stunt_07",
+   "name": "הקפיצה מעל הנהר",
+   "near": "river_bridge_suspension",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 130,
+   "minDist": 60,
+   "reward": 600,
+   "ramp": {
+    "x": 1933.7,
+    "z": 2262.3,
+    "heading": 1.445,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 1933.1,
+     "z": 2257.6,
+     "cls": "avenue"
+    }
+   },
+   "landing": {
+    "x": 1993.4,
+    "z": 2256.2,
+    "radius": 30
+   },
+   "approach": {
+    "x": 1814.6,
+    "z": 2277.3
+   }
+  },
+  {
+   "id": "stunt_08",
+   "name": "המדרון בגבעות",
+   "near": "hills_lookout",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 110,
+   "minDist": 55,
+   "reward": 650,
+   "ramp": {
+    "x": 3375.7,
+    "z": 764.9,
+    "heading": 1.479,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 3375.5,
+     "z": 762.7,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 3430.6,
+    "z": 761.8,
+    "radius": 30
+   },
+   "approach": {
+    "x": 3256.2,
+    "z": 775.9
+   }
+  },
+  {
+   "id": "stunt_09",
+   "name": "טבעת העבודות",
+   "near": "ring_road_south",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 120,
+   "minDist": 50,
+   "reward": 700,
+   "ramp": {
+    "x": 2092.1,
+    "z": 3342.8,
+    "heading": 4.712,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 2092.1,
+     "z": 3345,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 2042.1,
+    "z": 3342.8,
+    "radius": 30
+   },
+   "approach": {
+    "x": 2212.1,
+    "z": 3342.8
+   }
+  },
+  {
+   "id": "stunt_10",
+   "name": "קפיצת המגדלור",
+   "near": "lighthouse",
+   "kind": "side",
+   "mission": null,
+   "minSpeed": 100,
+   "minDist": 45,
+   "reward": 750,
+   "ramp": {
+    "x": 299.4,
+    "z": 1816.4,
+    "heading": 1.035,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 298.3,
+     "z": 1814.5,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 299.4,
+    "z": 1816.4,
+    "radius": 30
+   },
+   "approach": {
+    "x": 196.3,
+    "z": 1877.7
+   }
+  },
+  {
+   "id": "story_m14",
+   "name": "רמפת העפר באתר הבנייה",
+   "near": "hills_road_top",
+   "kind": "story",
+   "mission": "m14",
+   "minSpeed": 120,
+   "minDist": 60,
+   "reward": 0,
+   "ramp": {
+    "x": 3294.9,
+    "z": 673.6,
+    "heading": 1.571,
+    "length": 12,
+    "width": 5.5,
+    "height": 2.4,
+    "road": {
+     "x": 3294.9,
+     "z": 671.3,
+     "cls": "street"
+    }
+   },
+   "landing": {
+    "x": 3354.7,
+    "z": 669.3,
+    "radius": 30
+   },
+   "approach": {
+    "x": 3174.9,
+    "z": 673.6
+   }
+  }
+ ]
+}
