@@ -489,6 +489,7 @@ export default function create() {
       mark();
       lm = buildLandmarks(world, env);
       lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
