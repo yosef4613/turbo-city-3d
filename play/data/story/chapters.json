@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "title": "צוות טורבו וסוד המגדלור",
+ "hero": "yosef",
+ "start": "m01",
+ "afterStory": "free_roam_after_story",
+ "chapters": [
+  {
+   "id": "ch1",
+   "num": 1,
+   "name": "צוות טורבו נולד",
+   "summary": "יוסף מגיע לעיר, מקבל את המוסך של זאב ומקים צוות. ריבי מנהלת את העבודות, ומרדכי מספר עליהם ברדיו.",
+   "color": "#2f7fe0",
+   "file": "data/story/missions_ch1.json",
+   "missions": ["m01", "m02", "m03", "m04", "m05"],
+   "endRadio": "radio.chapter_1"
+  },
+  {
+   "id": "ch2",
+   "num": 2,
+   "name": "הצוות מתחבר",
+   "summary": "שוקי, שמואל ושבתי מצטרפים. גדעון מנסה לקנות את טורבו, ומנשה מספר את אגדת המגדלור.",
+   "color": "#e6402e",
+   "file": "data/story/missions_ch2.json",
+   "missions": ["m06", "m07", "m08", "m09", "m10"],
+   "endRadio": "radio.chapter_2"
+  },
+  {
+   "id": "ch3",
+   "num": 3,
+   "name": "הרמזים",
+   "summary": "יומן הספינה מהארכיון, שלושה רמזים בשלושה רובעים, מרדף בסמטאות וקפיצה בגבעות.",
+   "color": "#8e5bd6",
+   "file": "data/story/missions_ch3.json",
+   "missions": ["m11", "m12", "m13", "m14", "m15"],
+   "endRadio": "radio.chapter_3"
+  },
+  {
+   "id": "ch4",
+   "num": 4,
+   "name": "הנמל והמפרץ",
+   "summary": "המכולה של מגה־מוטורס, מעקב, מרדף משטרה, סירה חדשה, ומרוץ אל האונייה ששקעה — וחצי מפה.",
+   "color": "#0f6f8f",
+   "file": "data/story/missions_ch4.json",
+   "missions": ["m16", "m17", "m18", "m19", "m20"],
+   "endRadio": "radio.chapter_4"
+  },
+  {
+   "id": "ch5",
+   "num": 5,
+   "name": "הסערה",
+   "summary": "סערה על העיר. הצלות בגשם, תרופות לאי, מרדף אחרי החצי השני — והסוד: השטר של המייסד.",
+   "color": "#3a4a5a",
+   "file": "data/story/missions_ch5.json",
+   "missions": ["m21", "m22", "m23", "m24", "m25"],
+   "endRadio": "radio.chapter_5"
+  },
+  {
+   "id": "ch6",
+   "num": 6,
+   "name": "הפסטיבל והאור",
+   "summary": "נגד השעון לעירייה, מכונית מירוץ, תיקון המגדלור, ערב הפתיחה — והמירוץ הגדול.",
+   "color": "#f2a33a",
+   "file": "data/story/missions_ch6.json",
+   "missions": ["m26", "m27", "m28", "m29", "m30"],
+   "endRadio": "radio.chapter_6"
+  }
+ ]
+}
