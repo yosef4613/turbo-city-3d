@@ -60,7 +60,7 @@ try {
       const a = await S(page);
       if (a.demo && a.demo.phase !== last) { last = a.demo.phase; console.log(`  · ${last} (${a.demo.t} שנ׳)`); }
       if (a.demo && a.demo.done) break;
-      if (Date.now() - t0 > 240000) break;
+      if (Date.now() - t0 > 420000) break;
       await page.waitForTimeout(500);
     }
     const a = await S(page), d = a.demo || {};
@@ -68,7 +68,7 @@ try {
     console.log('  רדיו:', JSON.stringify(a.radio), '· מעבד:', JSON.stringify(a.cpu));
     ok('הרצף הסתיים', d.done);
     const P = d.phases || {};
-    for (const k of ['engine', 'drift', 'radio_kol_turbo', 'radio_classic', 'radio_simcha', 'voice_rec', 'voice_game']) ok(`יש פלט: ${k}`, P[k] && P[k].master > -50, P[k] ? `${P[k].master} dB, שיא ${P[k].peak}` : 'חסר');
+    for (const k of ['engine', 'drift', 'radio_kol_turbo', 'radio_classic', 'radio_simcha', 'voice_rec', 'voice_game', 'ring', 'nitro', 'jet']) ok(`יש פלט: ${k}`, P[k] && P[k].master > -50, P[k] ? `${P[k].master} dB, שיא ${P[k].peak}` : 'חסר');
     ok('מנוע: הערוץ של האפקטים חי', P.engine && P.engine.sfx > -45);
     for (const k of ['radio_kol_turbo', 'radio_classic', 'radio_simcha']) ok(`מוזיקה: ${k}`, P[k] && P[k].music > -45, P[k] ? `${P[k].music} dB` : '');
     ok('אין פלט מוגזם (שיא < ‎-1 dBFS)', Object.values(P).every((p) => p.peak < -1), Object.values(P).map((p) => p.peak).join(' '));
@@ -83,6 +83,17 @@ try {
     ok('עלות ב-thread הראשי ≤ 1 מ"ש לפריים', a.cpu && a.cpu.msPerFrame <= 1, JSON.stringify(a.cpu));
     timing('פרוסה ארוכה ביותר ≤ 8 מ"ש', a.cpu && a.cpu.maxTickMs <= 8, `${a.cpu && a.cpu.maxTickMs}`);
     ok('קולות במערבל ≤ 24', a.mixer && a.mixer.peak <= 24, `שיא ${a.mixer && a.mixer.peak}`);
+    // סבב 3: תוכניות, צלצול, ניטרו, סילון
+    const by = d.by || {}, lp = d.loopsSeen || {}, seen = d.seen || [], tk = (d.ticker || []).join(' | ');
+    ok('צלצול: phoneRing לפני שיחה נכנסת, יש פלט', by.phoneRing >= 1 && P.ring && P.ring.sfx > -50, `ring×${by.phoneRing || 0}, ${P.ring && P.ring.sfx} dB`);
+    ok('ניטרו: "ווש" (nitroOn) ולולאה, חזק יותר מבלי ניטרו', by.nitroOn >= 1 && lp.nitro > 0 && P.nitro && P.nitro_off && P.nitro.sfx > P.nitro_off.sfx + 0.5, `${P.nitro_off && P.nitro_off.sfx} → ${P.nitro && P.nitro.sfx} dB`);
+    ok('סילון: לולאה במרחב ויש פלט', lp.jet > 0 && P.jet && P.jet.sfx > -50, `${P.jet && P.jet.sfx} dB, שיא ${P.jet && P.jet.peak}`);
+    ok('סילון: דופלר — גבוה בהתקרבות, נמוך בהתרחקות', d.dop && d.dop[1] > 1.08 && d.dop[0] < 0.92, JSON.stringify(d.dop));
+    ok('פרסומת בין שירים: עלתה ויש פלט', seen.some((k) => k.startsWith('ad_')) && P.show_ad && P.show_ad.n > 5 && P.show_ad.music > -50, `${P.show_ad && P.show_ad.music} dB · ${seen.filter((k) => k.startsWith('ad_')).join(',')}`);
+    ok('מהדורה 1 משודרת אחרי סוף פרק 1 (story:chapter 2)', seen.includes('news_1') && P.show_news && P.show_news.n > 5 && P.show_news.music > -50, `${P.show_news && P.show_news.music} dB`);
+    ok('אירוח עולה בשעה שלו (10:00)', d.talkOk && seen.some((k) => k.startsWith('talk_')) && P.show_talk && P.show_talk.n > 5 && P.show_talk.music > -50, `${P.show_talk && P.show_talk.music} dB`);
+    ok('אירוח: חזרה "לרכב" באמצע — מצטרפים מהאמצע', (a.shows && a.shows.log || []).some((x) => x.k === 'join' && /^talk_/.test(x.id)), JSON.stringify((a.shows || {}).log));
+    ok('מסך הרדיו: כותרת התוכנית/הפרסומת (radio:ticker)', /חדשות טורבו/.test(tk) && /פרסומת/.test(tk) && /אורח באולפן/.test(tk), tk.slice(0, 200));
     ok('אין שגיאות בקונסול (?test=audio)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
