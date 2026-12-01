@@ -15,6 +15,7 @@ import { createWeatherState, createRain, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
+import { createVariants } from './variants.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
@@ -31,7 +32,7 @@ const WET_ROUGH = 0.15;
 export default function createRender() {
   let ctx = null;
   let renderer = null, scene = null, camera = null;
-  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null;
+  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null, variants = null;
   let pmrem = null, cubeRT = null, cubeCam = null, envTarget = null;
   let wx = null;
   let quality = 'high';
@@ -61,6 +62,8 @@ export default function createRender() {
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
   const sunV = new THREE.Vector3(0, 1, 0);
+  const shCam = new THREE.Vector3(1e9, 0, 0);
+  let shSkipped = false, shAuto = true, shOwn = true;
 
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -219,6 +222,7 @@ export default function createRender() {
     renderer.setPixelRatio(pixelRatioFor(level));
     resize();
     shadows.build(level, restored);
+    if (variants) variants.scan(scene);
     shadows.scan(scene);
     if (post) { if (!restored) post.dispose(); post = null; }
     try {
@@ -391,6 +395,7 @@ export default function createRender() {
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
+      if (variants) variants.scan(obj);
       if (shadows) shadows.scan(obj);
       return obj;
     },
@@ -500,6 +505,7 @@ export default function createRender() {
       water = createWater({ quality });
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer });
+      variants = createVariants({ shadows });
 
       applyQuality(quality, false);
 
@@ -559,7 +565,8 @@ export default function createRender() {
 
       applyLighting();
       if (dbg.size) applyDebug();
-      if (frames % 20 === 1) shadows.scan(scene);
+      if (frames % 20 === 1) { variants.scan(scene); shadows.scan(scene); }
+      variants.sync();
       applyWet();
 
       water.follow(camera);
@@ -578,7 +585,19 @@ export default function createRender() {
 
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
-      shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      // איכות נמוכה (סבב 3, מהירות): מפת הצל מצוירת כל פריים שני — בפריים שבינתיים גם המטריצות של מצלמת הצל לא
+      // זזות, כך שהמפה והמטריצות תואמות (צל של בניין נשאר מדויק; צל של רכב בתנועה מאחר בפריים). רק כשהמצלמה כמעט
+      // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
+      const sm = renderer.shadowMap;
+      if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
+      const skipSh = shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16;
+      if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
+      else {
+        shSkipped = false;
+        if (shOwn) { sm.autoUpdate = true; shAuto = true; }
+        shCam.copy(camera.position);
+        shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      }
 
       renderer.info.reset();
       if (post && !dbg.has('nopost')) post.render(dt);
@@ -593,9 +612,15 @@ export default function createRender() {
       const t0 = performance.now();
       applyLighting();
       shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      variants.scan(scene);
+      variants.sync();
       shadows.scan(scene);
       const hidden = [];
       scene.traverse((o) => { if (!o.visible && o !== scene) { hidden.push(o); o.visible = true; } });
+      // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר, אחרת כל תוכנית
+      // מקומפלת פעמיים (פעם ל-sRGB של הקנבס, שלא משתמשים בה, ופעם בציור הראשון — "קפיצה" ופי 2 תוכניות)
+      const prevRT = renderer.getRenderTarget();
+      if (post && post.composer && post.composer.inputBuffer) renderer.setRenderTarget(post.composer.inputBuffer);
       try {
         // בלי KHR_parallel_shader_compile — קומפילציה רגילה (חוסמת, אבל עדיין מאחורי מסך הטעינה; בלי אזהרה בקונסול)
         if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]);
@@ -604,8 +629,9 @@ export default function createRender() {
         ctx.warn('קומפילציה מראש נכשלה', err && err.message);
       } finally {
         for (const o of hidden) o.visible = false;
+        renderer.setRenderTarget(prevRT);
       }
-      const res = { ms: Math.round(performance.now() - t0), programs: renderer.info.programs ? renderer.info.programs.length : 0, hidden: hidden.length };
+      const res = { ms: Math.round(performance.now() - t0), programs: renderer.info.programs ? renderer.info.programs.length : 0, hidden: hidden.length, parallel: renderer.extensions.has('KHR_parallel_shader_compile') };
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש`);
       return res;
     },

@@ -41,6 +41,9 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     setTime: (h) => clock.set(h),
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
     fps: () => loop.fps,
+    // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
+    timing: (on = true) => systems.setTiming(on),
+    takeTiming: () => systems.takeTiming(),
     // פונקציות api שחסרות לפי החוזה (src/core/contracts.js) — {} כשהכול תקין
     contract: () => checkContracts(systems.entries),
   };
