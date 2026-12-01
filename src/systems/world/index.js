@@ -1,10 +1,249 @@
-// המערכת המלאה (world) — תיבנה בסבבים הבאים לפי החוזה ב-PLAN.md.
-// עד אז: גרסת הגיבוי, מסומנת stub (הליבה מדווחת עליה במצב 'stub').
-// הבונה של המערכת מחליף את הקובץ הזה במימוש מלא עם אותו api בדיוק.
-import createFallback from './fallback.js';
+// עולם ושטח (world) — המערכת המלאה. החוזה: PLAN.md סעיף 12.3.
+// טוענת את world.json (עם החלקים), בונה את השטח מ-heightAt המשותף (src/shared/terrain.js) באריחים עם LOD,
+// חומר קרקע פרוצדורלי לפי המסכות (areas, רובעים, כבישים), רציפים ושובר גלים, צמחייה (עצים, שיחים, דשא),
+// ומים בסיסיים עד שהמים של render בסצנה. השאלות על העולם (גובה, מים, רובע, משטח, הכביש הקרוב, אזור) — ב-api.
+//
+// עדכון רמות הפירוט: בתוך updateMatrixWorld של הקבוצה שלנו — כלומר בתוך renderer.render, אחרי שהמצלמה כבר
+// במקומה הסופי לפריים (גם עקיפת המצלמה של render), ולפני הסינון והציור. כך גם הפריים הראשון אחרי קפיצה מדויק.
+import * as THREE from 'three';
+import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
+import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
+import { buildMasks } from './masks.js';
+import { polyIndex, roadIndex, pointGrid } from './query.js';
+import { createGroundMaterial } from './ground_material.js';
+import { createTerrainTiles } from './terrain_tiles.js';
+import { createVegetation } from './vegetation.js';
+import { createBasicWater } from './water_basic.js';
+import { createAreas3d } from './areas3d.js';
+
+const SIZE = WORLD_SIZE;
+
+// בדיקת תקינות בסיסית של world.json — לא תקין → זורקים, והליבה עוברת לגיבוי
+export function validateWorld(w) {
+  if (w === null || w === undefined) return;
+  const bad = (m) => { throw new Error('world.json לא תקין: ' + m); };
+  if (typeof w !== 'object' || Array.isArray(w)) bad('לא אובייקט');
+  if (w.districts !== undefined && !Array.isArray(w.districts)) bad('districts');
+  if (w.areas !== undefined && !Array.isArray(w.areas)) bad('areas');
+  if (w.poi !== undefined && !Array.isArray(w.poi)) bad('poi');
+  if (w.roads !== undefined && (typeof w.roads !== 'object' || (w.roads.edges !== undefined && !Array.isArray(w.roads.edges)))) bad('roads');
+  if (w.props !== undefined && w.props.trees !== undefined && !Array.isArray(w.props.trees)) bad('props.trees');
+  for (const t of (w.props && w.props.trees) || []) if (!Array.isArray(t) || !Number.isFinite(t[0]) || !Number.isFinite(t[1])) bad('עץ');
+}
 
 export default function create() {
-  const sys = createFallback();
-  sys.stub = true;
-  return sys;
+  let ctx = null;
+  let world = null;
+  let pois = DEFAULT_POIS;
+  let masks = null, districts = null, areas = null, roads = null, poiGrid = null;
+  let material = null, terrain = null, veg = null, water = null, areas3d = null;
+  let pendingError = null;
+  let time = 0, frames = 0, waterMode = 'basic';
+  let inRaycast = false;
+  const root = new THREE.Group();
+  root.name = 'world';
+  const lastCam = new THREE.Vector3(1e9, 0, 1e9);
+  const camPos = new THREE.Vector3();
+
+  const reAdd = (e) => {
+    if (e.id !== 'render') return;
+    ctx.api('render').add(root);
+    // ההקשר של WebGL התחלף — ה-billboard (render target) צריך להיבנות מחדש
+    rebuildVegetation();
+  };
+  const onQuality = () => { lastCam.set(1e9, 0, 1e9); };
+
+  function quality() {
+    const q = (ctx.api('render') && ctx.api('render').quality()) || (ctx.settings && ctx.settings.get('quality')) || 'high';
+    return q === 'low' || q === 'medium' ? q : 'high';
+  }
+
+  function rebuildVegetation() {
+    if (veg) { root.remove(veg.group); veg.dispose(); veg = null; }
+    const r = ctx.api('render');
+    veg = createVegetation({ world, masks, renderer: r && r.renderer ? r.renderer() : null, quality: quality() });
+    root.add(veg.group);
+    lastCam.set(1e9, 0, 1e9);
+  }
+
+  // רענון לפי המצלמה (נקרא מתוך renderer.render, ומ-frame)
+  function refresh() {
+    const r = ctx.api('render');
+    const cam = r && r.camera ? r.camera() : null;
+    if (!cam) return;
+    if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
+    const jump = camPos.distanceTo(lastCam) > 120;
+    const sync = ctx.test || jump;
+    if (terrain) terrain.update(camPos, { sync });
+    if (veg) veg.refresh(camPos, { sync, qualityLevel: quality() });
+    lastCam.copy(camPos);
+  }
+  const baseUpdate = root.updateMatrixWorld.bind(root);
+  root.updateMatrixWorld = (force) => {
+    if (!pendingError) {
+      try { refresh(); } catch (e) { pendingError = e; }
+    }
+    baseUpdate(force);
+  };
+
+  function normalAt(x, z) {
+    const e = 1;
+    const nx = heightAt(x - e, z) - heightAt(x + e, z), nz = heightAt(x, z - e) - heightAt(x, z + e);
+    const l = Math.hypot(nx, 2 * e, nz);
+    return { x: nx / l, y: (2 * e) / l, z: nz / l };
+  }
+
+  function surfaceAt(x, z) {
+    if (isWater(x, z)) return 'water';
+    const h = heightAt(x, z);
+    const n = normalAt(x, z);
+    if (Math.hypot(n.x, n.z) / n.y > 0.55) return 'rock';
+    if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
+      if (masks.at(masks.sand, x, z) > 0.5) return 'sand';
+      if (masks.coast(x, z) > 0.4 && h < 2.4 && masks.river(x, z) < 0.3) return 'sand';
+      if (masks.at(masks.paved, x, z) > 0.5 || masks.at(masks.asphalt, x, z) > 0.5) return 'ground';
+      if (masks.at(masks.lawn, x, z) > 0.5) return 'grass';
+      if (masks.style(x, z)[1] > 0.5) return 'ground';
+      return 'grass';
+    }
+    return h < 2 ? 'sand' : 'grass';
+  }
+
+  function district(x, z) {
+    if (!districts) return null;
+    const d = districts.first(x, z);
+    return d ? { id: d.id, name: d.name, style: d.style } : null;
+  }
+
+  const api = {
+    data: () => world, // world.json המלא (או null) — קריאה בלבד!
+    size: () => [SIZE, SIZE],
+    heightAt,
+    normalAt,
+    isWater,
+    waterLevel: () => 0,
+    surfaceAt,
+    district,
+    pois: () => pois,
+    poi: (id) => pois.find((p) => p.id === id) || null,
+    spawn: () => (world && world.spawns && world.spawns.player) || DEFAULT_SPAWN,
+    parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
+    // כמו heightAt, כולל גשרים (דרך city.heightOnRoad)
+    raycastGround(x, z) {
+      const h = heightAt(x, z);
+      if (inRaycast) return h;
+      inRaycast = true;
+      try {
+        const c = ctx && ctx.api('city');
+        const r = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
+        return typeof r === 'number' && Number.isFinite(r) && r > h - 0.5 ? r : h;
+      } finally { inRaycast = false; }
+    },
+    // ---- תוספות (בקשה לחוזה בדיווח של סבב 2): ----
+    // הכביש הקרוב מ-world.roads: {edgeId, x, z, dist, heading, cls, name, width, bridge} | null
+    nearestRoad: (x, z, maxDist = 200) => (roads ? roads.nearest(x, z, maxDist) : null),
+    districtAt: (x, z) => district(x, z),
+    // מה יש באזור: גובה, מים, משטח, רובע, שטחים (areas) שמכילים את הנקודה, מקומות ועצים ברדיוס, הכביש הקרוב
+    query(x, z, r = 50) {
+      const inside = areas ? areas.all(x, z).map((a) => ({ id: a.id, kind: a.kind, name: a.name })) : [];
+      const near = poiGrid ? poiGrid.within(x, z, r).map((i) => pois[i]).map((p) => ({ id: p.id, kind: p.kind, name: p.name, dist: Math.round(Math.hypot(p.x - x, p.z - z) * 10) / 10 })).sort((a, b) => a.dist - b.dist) : [];
+      return {
+        x, z, r,
+        height: Math.round(heightAt(x, z) * 100) / 100,
+        water: isWater(x, z),
+        sea: inSea(x, z),
+        surface: surfaceAt(x, z),
+        district: district(x, z),
+        areas: inside,
+        pois: near,
+        road: roads ? roads.nearest(x, z, r) : null,
+        trees: veg ? veg.treesNear(x, z, r) : 0,
+      };
+    },
+  };
+
+  return {
+    id: 'world',
+    needs: ['render'],
+    async init(c) {
+      ctx = c;
+      const t0 = performance.now();
+      world = await ctx.data.parts('world/world');
+      validateWorld(world);
+      if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
+      if (world) {
+        masks = buildMasks(world);
+        districts = polyIndex(world.districts);
+        areas = polyIndex(world.areas);
+        roads = roadIndex(world.roads);
+      }
+      poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
+      const t1 = performance.now();
+      material = createGroundMaterial(masks);
+      terrain = createTerrainTiles({ material, masks, test: ctx.test, log: ctx.log });
+      root.add(terrain.group);
+      water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
+      root.add(water.group);
+      if (world) { areas3d = createAreas3d(world); root.add(areas3d.group); }
+      rebuildVegetation();
+      const sp = api.spawn();
+      await terrain.prepare(sp);
+      const t2 = performance.now();
+      ctx.api('render').add(root);
+      ctx.on('core:system-fallback', reAdd);
+      ctx.on('render:quality', onQuality);
+      ctx.log(`עולם: מסכות ${Math.round(t1 - t0)} מ"ש, שטח ${Math.round(t2 - t1)} מ"ש, ${veg.count} עצים, Workers: ${terrain.stats.workers}`);
+      ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
+    },
+    update() {},
+    frame(alpha, real) {
+      if (pendingError) { const e = pendingError; pendingError = null; throw e; }
+      time += Math.min(0.1, real || 0);
+      frames++;
+      if (veg) veg.setTime(time);
+      if (water) {
+        water.setTime(time);
+        if (frames % 60 === 1) {
+          const r = ctx.api('render');
+          const sc = r && r.scene ? r.scene() : null;
+          const hasRenderWater = !!(sc && sc.getObjectByName('render:water'));
+          water.group.visible = !hasRenderWater;
+          waterMode = hasRenderWater ? 'render' : 'basic';
+          const env = r && r.envMap ? r.envMap() : null;
+          if (!hasRenderWater) water.setEnv(env || null);
+        }
+      }
+      // התקדמות של בנייה אסינכרונית גם כשהמצלמה עומדת
+      refresh();
+    },
+    save: () => ({}),
+    load() {},
+    snapshot: () => ({
+      hasData: !!world,
+      pois: pois.length,
+      tiles: terrain ? terrain.stats.lod.slice() : [0, 0, 0],
+      pending: terrain ? terrain.stats.pending : 0,
+      trees: veg ? veg.count : 0,
+      treesNear: veg ? veg.stats.near : 0,
+      treesMid: veg ? veg.stats.mid : 0,
+      treesFar: veg ? veg.stats.far : 0,
+      shrubs: veg ? veg.stats.shrubs + veg.stats.reeds : 0,
+      grass: veg ? veg.stats.grass : 0,
+      water: waterMode,
+    }),
+    dispose() {
+      if (ctx) { ctx.off('core:system-fallback', reAdd); ctx.off('render:quality', onQuality); }
+      ctx && ctx.api('render') && ctx.api('render').remove(root);
+      if (terrain) terrain.dispose();
+      if (veg) veg.dispose();
+      if (water) water.dispose();
+      if (areas3d) areas3d.dispose();
+      if (material) {
+        const u = material.userData.uniforms;
+        for (const k of ['tMaskA', 'tMaskB', 'tMaskC', 'tNoise', 'tBumpN']) if (u[k].value) u[k].value.dispose();
+        material.dispose();
+      }
+    },
+    api,
+  };
 }
