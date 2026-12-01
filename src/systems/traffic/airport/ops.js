@@ -26,7 +26,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
   const standBusy = new Map(); // stand.id → plane
   const bridgeLog = [];
   const emitB = (e) => { bridgeLog.push({ stand: e.stand, dock: e.dock, instant: !!e.instant, door: { x: r1(e.door.x), y: r1(e.door.y), z: r1(e.door.z) } }); if (bridgeLog.length > 40) bridgeLog.shift(); emit('airport:bridge', e); };
-  let simT = 0, nextSlot = 25, nextKind = 'dep', serial = 0;
+  let simT = 0, nextSlot = 140, nextKind = 'arr', serial = 0;
   const stats = { landings: 0, takeoffs: 0, maxVr: 0, holds: 0 };
   const nLiv = Math.max(1, (fleet.liveries && fleet.liveries().length) || LIVERIES);
 
@@ -62,7 +62,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     const s = L.stands.find((q) => q.id === sid); if (!s) return;
     const p = newPlane(type, type === 'AC-CG-01' ? cargoLivery() : (i * 3) % nLiv);
     parkAt(p, s);
-    p.t = 60 + i * 47; // כמה זמן הוא כבר חונה
+    p.t = 60 + i * 47 + (s.bridge ? 300 : 0); // כמה זמן הוא כבר חונה (בשערים — יותר, כדי שהשרוולים יעבדו מההתחלה)
     if (s.bridge) emitB({ stand: s.id, dock: true, instant: true, door: doorOf(p) });
   });
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
@@ -83,13 +83,13 @@ export function createOps({ ctx, layout, fleet, emit }) {
   }
 
   // ---------- תזמון ----------
+  // התזמון לפי הזמן על המסלול: כל 2–3.5 דקות תנועה, לסירוגין נחיתה/המראה. כל תנועה מתחילה מוקדם ככמה שהיא צריכה
+  // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה והסעה ≈ 240 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
+  const LEAD = { arr: 125, dep: 240 };
   function schedule() {
-    if (simT < nextSlot) return;
-    const busyRunway = planes.some((q) => ['approach', 'flare', 'rollout', 'lineup', 'roll', 'rotate'].includes(q.phase) || (q.phase === 'climb' && q.t < 20));
-    if (busyRunway) { nextSlot = simT + 10; return; }
-    let did = false;
+    if (simT < nextSlot - LEAD[nextKind]) return;
     const tryDep = () => {
-      const cand = planes.filter((q) => q.phase === 'parked' && q.t > 120).sort((a, b) => b.t - a.t)[0];
+      const cand = planes.filter((q) => q.phase === 'parked' && q.t > 180).sort((a, b) => b.t - a.t)[0];
       if (!cand) return false;
       startDeparture(cand); return true;
     };
@@ -105,9 +105,10 @@ export function createOps({ ctx, layout, fleet, emit }) {
       }
       return false;
     };
-    if (nextKind === 'dep') did = tryDep() || tryArr(); else did = tryArr() || tryDep();
+    const did = nextKind === 'dep' ? tryDep() : tryArr();
+    if (!did) { nextKind = nextKind === 'dep' ? 'arr' : 'dep'; return; }   // אין מועמד — מחליפים סוג
     nextKind = nextKind === 'dep' ? 'arr' : 'dep';
-    nextSlot = simT + (did ? 120 + rand() * 120 : 20);
+    nextSlot = Math.max(nextSlot, simT + LEAD[nextKind === 'dep' ? 'arr' : 'dep']) + 120 + rand() * 90;
   }
   function startDeparture(p) {
     p.phase = 'undock'; p.t = 0;
