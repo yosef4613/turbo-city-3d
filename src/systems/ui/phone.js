@@ -1,0 +1,472 @@
+// הטלפון (P / Tab, או הקשה קצרה על ↑ כשעומדים): מסגרת בהשראת הטלפון של המשחק הקודם (quarry/ui/phone.js),
+// 360×640, עולה מלמטה מימין. אפליקציות: צוות טורבו (משימות — ריבי), אנשי קשר, הודעות, מפה, מוסך, רדיו, נכסים,
+// שמירה, הגדרות; ושיחה נכנסת (כרטיס דמות + כתוביות). במקלדת: חצים, Enter, Backspace — חזרה.
+import { h, num, nf, fmtMoney, hiCanvas, clamp, nf1 } from './dom.js';
+import { iconEl, tileEl, avatarEl, weatherEl, WEATHER_NAME } from './icons.js';
+import { drawBase, drawRoute, toScreen } from './mapdata.js';
+import { settingsSections } from './controls.js';
+import { createNav } from './nav.js';
+
+// האפליקציות (הצבעים — כמו PHONE_APPS במחצבה; "צוות טורבו" — בצבע של ריבי)
+export const APPS = [
+  { id: 'team', name: 'צוות טורבו', icon: 'team', c: '#8e5bd6' },
+  { id: 'contacts', name: 'אנשי קשר', icon: 'card', c: '#19a7c7' },
+  { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
+  { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
+  { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
+  { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
+  { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
+  { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
+  { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
+];
+const TYPE_NAME = { sedan: 'משפחתית', hatch: 'עירונית', van: 'הטנדר הישן', sport: 'מכונית ספורט', taxi: 'מונית', police: 'ניידת', ambulance: 'אמבולנס', tow: 'גרר', bus: 'אוטובוס', truck: 'משאית', firetruck: 'כבאית', pickup_old: 'הטנדר הישן', race_car: 'מכונית המירוץ' };
+const PART_NAME = { engine: 'מנוע', brakes: 'בלמים', grip: 'אחיזה', nitro: 'ניטרו' };
+const PART_ICON = { engine: 'gear', brakes: 'target', grip: 'wheel', nitro: 'bolt' };
+const PAINTS = [['#C8312B', 'אדום'], ['#2F7FD1', 'כחול'], ['#F1F1EE', 'לבן פנינה'], ['#15181C', 'שחור'], ['#AEB4BA', 'כסף'], ['#F5B700', 'צהוב טורבו'], ['#1F8A70', 'ירוק ים'], ['#E06A1A', 'כתום'], ['#6E1F2B', 'בורדו'], ['#2AA6B8', 'טורקיז'], ['#4A4F55', 'אפור כהה'], ['#E9DFC8', 'שמנת']];
+const KEEPS = [['auto', 'שמירה אוטומטית'], ['save1', 'משבצת 1'], ['save2', 'משבצת 2'], ['save3', 'משבצת 3']];
+
+export function createPhone(U) {
+  const { tok } = U;
+  const nav = createNav();
+  const timeEl = h('span', { class: 'tm', text: '--:--' });
+  const sig = hiCanvas(18, 11);
+  [[0, 7, 4], [4.6, 5, 6], [9.2, 2.5, 8.5], [13.8, 0, 11]].forEach(([x, y, hh]) => { sig.g.fillStyle = tok['tc-ink']; sig.g.beginPath(); sig.g.roundRect(x, y, 3.2, hh, 1); sig.g.fill(); });
+  const bat = hiCanvas(25, 12);
+  bat.g.strokeStyle = tok['tc-ink']; bat.g.fillStyle = tok['tc-ink'];
+  bat.g.beginPath(); bat.g.roundRect(0.5, 0.5, 21, 11, 3.5); bat.g.stroke();
+  bat.g.beginPath(); bat.g.roundRect(2.5, 2.5, 15, 7, 2); bat.g.fill();
+  bat.g.beginPath(); bat.g.roundRect(22.5, 4, 2, 4, 1); bat.g.fill();
+  const status = h('div', { class: 'status' }, timeEl, h('div', { class: 'r' }, sig.c, bat.c));
+  const backBtn = h('button', { class: 'ib tc-interactive', title: 'חזרה', on: { click: () => back() } }, iconEl('back', 18, tok['tc-ink'], 'ico', 2.4));
+  const ttl = h('div', { class: 'ttl' });
+  const head = h('div', { class: 'head home' }, backBtn, ttl);
+  const body = h('div', { class: 'pbody' });
+  const callLayer = h('div', { class: 'call-layer' });
+  const screen = h('div', { class: 'screen' }, h('div', { class: 'island' }), status, head, body, h('div', { class: 'homebar tc-interactive', title: 'מסך הבית', on: { click: () => home() } }, h('i')), callLayer);
+  const phone = h('div', { class: 'phone' }, screen);
+  const root = h('div', { class: 'phone-wrap' }, phone);
+
+  const P = { open: false, app: 'home', stack: [], call: null, refreshT: null };
+
+  // ===== ניתוב =====
+  function show(view, { push = true } = {}) {
+    if (push && P.app !== view.app) P.stack.push(P.viewArgs || { app: P.app });
+    P.app = view.app;
+    P.viewArgs = view;
+    render();
+    U.emit('ui:phone-app', { app: view.app });
+  }
+  function render() {
+    const v = P.viewArgs || { app: 'home' };
+    const isHome = v.app === 'home';
+    head.classList.toggle('home', isHome);
+    const app = APPS.find((a) => a.id === v.app);
+    ttl.textContent = v.title || (app ? app.name : '');
+    const prevScroll = P.lastApp === v.app ? body.scrollTop : 0;
+    const el = h('div', { class: 'view' }, ...[].concat(VIEWS[v.app] ? VIEWS[v.app](v) : VIEWS.home(v)));
+    if (P.lastApp === v.app) el.style.animation = 'none';
+    body.replaceChildren(el);
+    body.scrollTop = prevScroll;
+    P.lastApp = v.app;
+    nav.setScope(body, P.focusId ? body.querySelector(`[data-id="${P.focusId}"]`) || true : true);
+    P.focusId = null;
+  }
+  function back() {
+    if (P.call) return endCall(true);
+    if (!P.stack.length || P.app === 'home') return close();
+    const prev = P.stack.pop();
+    P.app = prev.app;
+    P.viewArgs = prev;
+    P.focusId = prev.focus;
+    render();
+  }
+  function home() { if (P.call && P.call.live) return; P.stack = []; P.app = 'home'; P.viewArgs = { app: 'home' }; render(); }
+  function openApp(id, args = {}) { if (P.viewArgs) P.viewArgs.focus = id; show({ app: id, ...args }); }
+  const refresh = () => { if (!P.open || P.call) return; clearTimeout(P.refreshT); P.refreshT = setTimeout(() => { if (P.open && !P.call) render(); }, 60); };
+
+  // ===== רכיבים =====
+  const sec = (t) => h('div', { class: 'ph-sec', text: t });
+  const empty = (icon, text) => h('div', { class: 'ph-empty' }, iconEl(icon, 44, tok['tc-mut']), h('div', { text }));
+  const item = (id, left, title, sub, side, on) => {
+    const b = h('button', { class: 'ph-item tc-interactive', data: { nav: '1', id }, on: { click: on } }, left, h('div', { class: 'tx' }, h('b', { text: title }), sub ? h('small', { text: sub }) : null), side || null);
+    return b;
+  };
+  const btn = (text, on, cls = '', icon) => h('button', { class: 'btn small tc-interactive ' + cls, data: { nav: '1' }, on: { click: on } }, icon ? iconEl(icon, 16, tok['tc-ink']) : null, h('span', { text }));
+
+  // ===== האפליקציות =====
+  const VIEWS = {
+    home() {
+      const t = U.time();
+      const money = U.api('economy', 'money') || 0;
+      const unread = U.unreadCount();
+      const grid = h('div', { class: 'ph-grid' }, ...APPS.map((a) => {
+        const b = h('button', { class: 'ph-app tc-interactive', data: { nav: '1', id: a.id }, on: { click: () => openApp(a.id) } }, tileEl(a, 54), h('span', { text: a.name }));
+        if (a.id === 'msg' && unread) b.append(h('i', { class: 'badge', text: String(unread) }));
+        if (a.id === 'team' && U.api('missions', 'active')) b.append(h('i', { class: 'badge', text: '!' }));
+        return b;
+      }));
+      return [
+        h('div', { class: 'ph-hero' },
+          h('div', { class: 't', text: t.label }),
+          h('div', { class: 'wx' }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
+          h('div', { class: 'd', text: 'יום ' + t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
+          h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
+        grid,
+        h('div', { class: 'ph-hint', text: 'חצים · Enter · Backspace — חזרה · P — סגירה' }),
+      ];
+    },
+
+    team() {
+      const rivi = U.char('rivi');
+      const act = U.api('missions', 'active');
+      const list = U.api('missions', 'list') || [];
+      const avail = list.filter((m) => m.status === 'available');
+      const done = list.filter((m) => m.status === 'done');
+      const jobs = (U.api('missions', 'jobs') || []).filter(Boolean);
+      const out = [];
+      const greet = act ? 'יש לנו משימה פתוחה. אני על המפה איתך.' : avail.length ? `יש ${avail.length === 1 ? 'משימה אחת שמחכה' : avail.length + ' משימות שמחכות'} לצוות.` : 'שקט כרגע. שווה לבדוק את העבודות.';
+      out.push(h('div', { class: 'rivi' }, avatarEl(rivi, 46), h('p', {}, h('b', { text: 'ריבי: ' }), greet)));
+      if (act) {
+        const m = list.find((x) => x.id === act.id) || {};
+        out.push(sec('משימה פעילה'));
+        out.push(h('div', { class: 'ph-card mis-active' },
+          h('div', { class: 'pill gold', text: m.chapter ? 'פרק ' + m.chapter : 'משימה' }),
+          h('div', { class: 'o', text: m.title || act.id }),
+          h('small', { style: { color: 'var(--tc-mut)' }, text: act.objective || '' }),
+          act.timeLeft != null ? h('div', { style: { marginTop: '6px' } }, h('span', { class: 'pill red' }, 'נשאר ', num(fmtTime(act.timeLeft)))) : null,
+          h('div', { class: 'phoneActions', style: { display: 'flex', gap: '8px', marginTop: '10px' } },
+            act.target ? btn('נווט ליעד', () => U.setGps({ x: act.target.x, z: act.target.z }, { mission: true, label: act.objective }), '', 'nav') : null)));
+      }
+      else if (U.objective()) {
+        out.push(sec('המטרה עכשיו'));
+        const tg = U.gpsRoute();
+        out.push(h('div', { class: 'ph-card mis-active' }, h('div', { class: 'pill gold', text: 'משימה' }), h('div', { class: 'o', text: U.objective() }),
+          tg && tg.mission ? h('small', { style: { color: 'var(--tc-mut)' }, text: 'ה-GPS מסומן במפה' }) : null));
+      }
+      if (avail.length) {
+        out.push(sec('זמינות עכשיו'));
+        for (const m of avail.slice(0, 8)) {
+          const giver = U.char(m.giver);
+          out.push(item(m.id, avatarEl(giver || rivi, 38), m.title, (giver ? giver.short || giver.name : 'ריבי') + (m.chapter ? ' · פרק ' + m.chapter : ''), h('span', { class: 'pill gold', text: 'התחל' }), () => {
+            if (U.api('missions', 'start', m.id)) { U.toast('משימה: ' + m.title, { kind: 'ok' }); close(); }
+            else U.toast('המשימה לא זמינה כרגע', { kind: 'warn' });
+          }));
+        }
+      }
+      if (jobs.length) {
+        out.push(sec('עבודות'));
+        for (const j of jobs) out.push(item('job_' + j.id, iconEl(jobIcon(j.id), 30, j.available ? tok['tc-gold'] : tok['tc-mut']), j.name, j.available ? 'פתוחה — אפשר להתחיל' : 'תיפתח בהמשך', j.available ? h('span', { class: 'pill ok', text: 'התחל' }) : iconEl('lock', 16, tok['tc-mut']), () => {
+          if (j.available && U.api('missions', 'startJob', j.id)) { U.toast('עבודה: ' + j.name, { kind: 'ok' }); close(); }
+        }));
+      }
+      // התקדמות לפי פרקים
+      const chs = U.chapters();
+      if (chs.length) {
+        out.push(sec('הסיפור — צוות טורבו וסוד המגדלור'));
+        const doneSet = new Set(done.map((m) => m.id).concat((U.api('missions', 'progress') || {}).done || []));
+        out.push(h('div', { class: 'ph-card' }, ...chs.map((c) => {
+          const n = (c.missions || []).filter((id) => doneSet.has(id)).length;
+          const f = c.missions && c.missions.length ? n / c.missions.length : 0;
+          return h('div', { class: 'chap' }, h('div', { class: 'n' }, h('b', { text: 'פרק ' + c.num }), h('small', { text: c.name || '' })), h('div', { class: 'meter' }, h('i', { style: { width: Math.round(f * 100) + '%', background: c.color || '' } })), num(n + '/' + (c.missions || []).length));
+        })));
+      }
+      if (!act && !avail.length && !jobs.length && !chs.length) out.push(empty('missions', 'אין משימות כרגע. ריבי תשלח הודעה כשמשהו יגיע.'));
+      return out;
+    },
+
+    contacts() {
+      const me = U.char('yosef');
+      const out = [];
+      if (me) out.push(item('me', avatarEl(me, 46), me.name + ' (אני)', me.role, null, () => openApp('contact', { id: me.id, title: me.short })));
+      out.push(sec('הצוות והעיר'));
+      for (const c of U.chars()) {
+        if (c.id === 'yosef') continue;
+        const last = U.lastMessage(c.id);
+        out.push(item('c_' + c.id, avatarEl(c, 42), c.name, last ? last.text : c.role, U.unreadFrom(c.id) ? h('i', { class: 'unread' }) : null, () => openApp('contact', { id: c.id, title: c.short || c.name })));
+      }
+      return out;
+    },
+
+    contact(v) {
+      const c = U.char(v.id);
+      if (!c) return empty('card', 'איש הקשר לא נמצא');
+      const msgs = U.thread(c.id);
+      U.markRead(c.id);
+      return [
+        h('div', { class: 'contact-hero' }, avatarEl(c, 96, { glow: true }), h('b', { text: c.name }), h('small', { text: c.role }), c.personality ? h('div', { class: 'q', text: c.personality }) : null),
+        msgs.length ? sec('הודעות') : null,
+        msgs.length ? h('div', { class: 'bubbles' }, ...msgs.slice(-12).map(bubble)) : h('div', { class: 'ph-empty', text: 'אין הודעות עדיין.' }),
+      ];
+    },
+
+    msg() {
+      const th = U.threads();
+      if (!th.length) return empty('msg', 'אין הודעות עדיין. ריבי, זאב ומרדכי ישלחו כאן עדכונים.');
+      return th.map((t) => {
+        const c = U.char(t.from) || { name: t.name, color: tok['tc-mut'], icon: 'person' };
+        return item('t_' + t.from, avatarEl(c, 44), c.name || t.name, t.last.text, h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px' } }, h('span', { class: 'side', dir: 'ltr', text: t.last.t || '' }), t.unread ? h('i', { class: 'unread' }) : null), () => openApp('thread', { id: t.from, title: c.short || c.name || t.name }));
+      });
+    },
+
+    thread(v) {
+      const msgs = U.thread(v.id);
+      U.markRead(v.id);
+      setTimeout(() => { body.scrollTop = body.scrollHeight; }, 0);
+      return h('div', { class: 'bubbles' }, ...msgs.map(bubble));
+    },
+
+    map() {
+      const box = h('div', { class: 'phmap' });
+      const W = 326, H = 330;
+      const cvx = hiCanvas(W, H);
+      box.append(cvx.c);
+      const pose = U.playerPose() || { x: 2000, z: 2000, heading: 0 };
+      const route = U.gpsRoute();
+      const s = 0.42;
+      const cam = { x: pose.x, z: pose.z, s, rot: 0, cx: W / 2, cy: H / 2, w: W, h: H };
+      if (U.map) {
+        drawBase(cvx.g, U.map, cam, U.pal, { dpr: cvx.dpr });
+        if (route) drawRoute(cvx.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: cvx.dpr, width: 5 });
+        const g = cvx.g;
+        g.setTransform(cvx.dpr, 0, 0, cvx.dpr, 0, 0);
+        for (const p of U.map.pois) { if (!p.icon) continue; const [x, y] = toScreen(cam, p.x, p.z); if (x > -10 && y > -10 && x < W + 10 && y < H + 10) U.hud.poiDot(g, x, y, p, 9); }
+        for (const m of U.allMarkers()) { const [x, y] = toScreen(cam, m.x, m.z); U.hud.markerDot(g, x, y, m, 9); }
+        g.save(); g.translate(W / 2, H / 2); g.rotate(pose.heading || 0);
+        g.fillStyle = tok['tc-ink']; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6;
+        g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 5); g.lineTo(-8, 9); g.closePath(); g.fill();
+        g.shadowBlur = 0; g.strokeStyle = tok['tc-blue']; g.lineWidth = 1.6; g.stroke();
+        g.restore();
+      }
+      const dest = (id, label, icon) => {
+        const p = U.poi(id);
+        if (!p) return null;
+        const d = Math.hypot(p.x - pose.x, p.z - pose.z);
+        return item('d_' + id, iconEl(icon, 26, tok['tc-gold']), label, p.name + ' · ' + (d >= 1000 ? nf1.format(d / 1000) + ' ק"מ' : Math.round(d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: p.x, z: p.z }, { user: true, label: p.name }); U.toast('GPS: ' + p.name, { kind: 'info', icon: 'nav' }); refresh(); });
+      };
+      const gas = U.nearestPoi(pose.x, pose.z, /^gas_station/);
+      return [
+        box,
+        h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0 4px' } },
+          btn('מפה מלאה', () => { close(); U.openMap(); }, 'primary', 'map'),
+          route ? btn('בטל GPS', () => { U.setGps(null, { user: true }); refresh(); }, '', 'close') : null),
+        sec('יעדים מהירים'),
+        dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
+        gas ? dest(gas.id, 'תחנת הדלק הקרובה', 'fuel') : null,
+        dest('hospital', 'בית החולים', 'cross'),
+        dest('radio_station', 'קול טורבו', 'mic'),
+        dest('lighthouse', 'המגדלור', 'lighthouse'),
+      ];
+    },
+
+    garage() {
+      const vid = U.api('player', 'vehicle');
+      const open = U.api('economy', 'unlocked', 'garage') || U.api('economy', 'unlocked', 'garage_upgrades');
+      const out = [];
+      const zeev = U.char('zeev');
+      if (vid) {
+        const v = U.api('vehicles', 'get', vid) || {};
+        const spec = U.api('vehicles', 'spec', v.type) || {};
+        const dmg = clamp((v.damage || 0) > 1 ? v.damage / 100 : v.damage || 0, 0, 1);
+        const cost = U.api('economy', 'repairCost', vid) || 0;
+        out.push(h('div', { class: 'ph-card' },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, iconEl('car', 34, tok['tc-gold']), h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '16px' }, text: (spec.name && /[\u0590-\u05ff]/.test(spec.name) ? spec.name : TYPE_NAME[v.type]) || 'הרכב שלך' }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' } }, 'מצב: ', num(Math.round((1 - dmg) * 100) + '%')))),
+          h('div', { class: 'meter ' + (dmg > 0.6 ? 'red' : dmg > 0.3 ? 'warn' : 'ok'), style: { margin: '10px 0' } }, h('i', { style: { width: Math.round((1 - dmg) * 100) + '%' } })),
+          h('div', { style: { display: 'flex', gap: '8px' } }, btn(cost > 0 ? 'תיקון · ' + fmtMoney(cost) : 'הרכב תקין', () => {
+            if (cost > 0 && U.api('economy', 'repair', vid)) { U.toast('הרכב תוקן', { kind: 'ok', icon: 'wrench' }); refresh(); }
+            else if (cost > 0) U.toast('אין מספיק כסף לתיקון', { kind: 'warn' });
+          }, cost > 0 ? 'primary' : 'dis', 'wrench'))));
+      } else out.push(h('div', { class: 'ph-card', style: { fontSize: '14px', color: 'var(--tc-mut)' }, text: 'כדי לשדרג, לתקן או לצבוע — שב ברכב.' }));
+      if (!open) {
+        out.push(h('div', { class: 'rivi', style: { background: 'linear-gradient(140deg, rgba(160,112,60,.32), rgba(160,112,60,.08))', borderColor: 'rgba(160,112,60,.5)' } }, avatarEl(zeev, 46), h('p', {}, h('b', { text: 'זאב: ' }), 'השדרוגים מחכים במוסך. קודם תכיר את העיר — אחר כך נדבר על מנועים.')));
+        return out;
+      }
+      const cat = U.api('economy', 'upgradeCatalog') || [];
+      const lv = U.api('economy', 'upgrades') || {};
+      out.push(sec('שדרוגים'));
+      for (const part of ['engine', 'brakes', 'grip', 'nitro']) {
+        const cur = lv[part] || 0;
+        const next = cat.find((c) => c.part === part && c.level === cur + 1);
+        const dots = h('span', { class: 'dots' }, ...[1, 2, 3].map((i) => h('i', { class: i <= cur ? 'on' : '' })));
+        const r = h('div', { class: 'ph-card upg', data: { nav: '1', id: 'u_' + part } },
+          iconEl(PART_ICON[part], 28, tok['tc-gold']),
+          h('div', {}, h('div', { class: 'nm', text: PART_NAME[part] }), dots),
+          next ? h('div', { class: 'pr', dir: 'ltr', text: fmtMoney(next.price) }) : h('span', { class: 'pill ' + (cur >= 3 ? 'ok' : ''), text: cur >= 3 ? 'מקסימום' : 'בקרוב' }));
+        r._act = () => {
+          if (!next) return;
+          if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
+          else U.toast('אין מספיק כסף', { kind: 'warn' });
+        };
+        r.addEventListener('click', r._act);
+        r.style.cursor = 'pointer';
+        out.push(r);
+      }
+      if (vid) {
+        out.push(sec('צבע'));
+        out.push(h('div', { class: 'swatches' }, ...PAINTS.map(([col, name]) => {
+          const s = h('button', { class: 'sw tc-interactive', title: name, data: { nav: '1' }, style: { background: col } });
+          s.addEventListener('click', () => { if (U.api('economy', 'paint', vid, col)) U.toast('נצבע: ' + name, { kind: 'ok' }); else U.toast('הצביעה לא זמינה כרגע', { kind: 'warn' }); });
+          return s;
+        })));
+      }
+      return out;
+    },
+
+    radio() {
+      const cur = U.api('audio', 'station') || 'off';
+      const np = U.api('audio', 'nowPlaying');
+      const out = U.stations().map((s) => {
+        const b = h('button', { class: 'stn tc-interactive' + (cur === s.id ? ' on' : ''), data: { nav: '1', id: 's_' + s.id }, vars: { '--st': s.color || tok['tc-gold'] } },
+          h('div', { class: 'fq', dir: 'ltr', text: s.freq || '' }),
+          h('div', { style: { flex: 1 } }, h('b', { text: s.name }), h('small', { text: cur === s.id && np && np.title ? '♪ ' + np.title : s.tagline || '' })),
+          cur === s.id ? iconEl('music', 22, s.color || tok['tc-gold']) : iconEl('play', 18, tok['tc-mut']));
+        b.addEventListener('click', () => { U.api('audio', 'setStation', s.id); refresh(); });
+        return b;
+      });
+      const off = h('button', { class: 'stn tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] } }, iconEl('power', 26, tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: 'כבוי' }), h('small', { text: 'שקט בדרכים' })));
+      off.addEventListener('click', () => { U.api('audio', 'setStation', 'off'); refresh(); });
+      return [...out, off, h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' })];
+    },
+
+    business() {
+      const list = U.api('economy', 'businesses') || [];
+      if (!list.length) return [empty('shop', 'עסקים למכירה יופיעו כאן: קנייה אחת — הכנסה קבועה כל שעה במשחק.')];
+      const owned = list.filter((b) => b.owned);
+      const out = [];
+      if (owned.length) {
+        const inc = owned.reduce((a, b) => a + (b.income || 0), 0);
+        out.push(h('div', { class: 'ph-card mis-active' }, h('div', { class: 'pill gold', text: 'הנכסים שלך' }), h('div', { class: 'o' }, num(owned.length), ' עסקים · ', num(fmtMoney(inc)), ' לשעה')));
+      }
+      out.push(sec('בעיר'));
+      for (const b of list) {
+        out.push(item('b_' + b.id, iconEl('shop', 28, b.owned ? tok['tc-ok'] : tok['tc-gold']), b.name, (b.owned ? 'שלך · ' : 'מחיר ' + fmtMoney(b.price) + ' · ') + 'הכנסה ' + fmtMoney(b.income) + ' לשעה', b.owned ? h('span', { class: 'pill ok', text: 'שלך' }) : h('span', { class: 'pill gold', text: 'קנה' }), () => {
+          if (b.owned) { const p = U.poi(b.poi); if (p) U.setGps({ x: p.x, z: p.z }, { user: true, label: b.name }); return; }
+          if (U.api('economy', 'buyBusiness', b.id)) { U.toast('קנית את ' + b.name + '!', { kind: 'ok' }); refresh(); }
+          else U.toast('אין מספיק כסף', { kind: 'warn' });
+        }));
+      }
+      return out;
+    },
+
+    save() {
+      const meta = U.saveMeta();
+      const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות. אפשר גם לשמור ידנית לאחת משלוש המשבצות.')];
+      for (const [sv, label] of KEEPS) {
+        const has = U.api('core', 'hasSave', sv);
+        const m = meta[sv];
+        const sub = has ? (m ? m.label : 'נשמר') : 'ריק';
+        const row = h('div', { class: 'ph-card', data: { id: 'sv_' + sv } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub }))),
+          h('div', { style: { display: 'flex', gap: '8px' } },
+            sv !== 'auto' ? btn('שמור כאן', () => { if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' }); }, 'primary', 'save') : null,
+            has ? btn('טען', () => { if (U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } }, '', 'play') : null));
+        out.push(row);
+      }
+      return out;
+    },
+
+    settings() {
+      const out = [];
+      for (const s of settingsSections(U)) {
+        if (s.id === 'keys') continue;
+        out.push(h('div', { class: 'ph-card set-body' }, ...s.build()));
+      }
+      return out;
+    },
+  };
+
+  function bubble(m) { return h('div', { class: 'bubble' + (m.me ? ' me' : '') }, m.text, h('small', { dir: 'ltr', text: m.t || '' })); }
+  function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
+  function fmtTime(s) { const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+
+  // ===== שיחה =====
+  // incoming: מסך "שיחה נכנסת" עם טבעות; אחרי רגע (או Enter) — "בשיחה" עם שעון וכתוביות
+  function startCall(ch, name) {
+    P.call = { ch, name, t0: performance.now(), live: false, lines: [] };
+    const cap = h('div', { class: 'cap', text: '' });
+    const tm = h('div', { class: 'tm', dir: 'ltr' });
+    const lbl = h('div', { class: 'lbl', text: 'שיחה נכנסת…' });
+    const okb = h('button', { class: 'cb ok tc-interactive', title: 'מענה', on: { click: () => answer() } }, iconEl('call', 28, tok['tc-bg'], 'ico', 2.4));
+    const nob = h('button', { class: 'cb no tc-interactive', title: 'ניתוק', on: { click: () => endCall(true) } }, iconEl('call', 28, tok['tc-ink'], 'ico', 2.4));
+    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
+    el.style.setProperty('--cc', (ch && ch.color) || tok['tc-blue']);
+    P.call.el = el; P.call.cap = cap; P.call.tm = tm; P.call.lbl = lbl;
+    callLayer.replaceChildren(el);
+    P.call.answerT = setTimeout(answer, 1300);
+  }
+  function answer() {
+    if (!P.call || P.call.live) return;
+    clearTimeout(P.call.answerT);
+    P.call.live = true;
+    P.call.t0 = performance.now();
+    P.call.el.classList.add('live');
+    P.call.lbl.textContent = 'בשיחה';
+  }
+  function callLine(who, text) {
+    if (!P.call) return;
+    P.call.cap.replaceChildren(h('b', { text: who + ': ' }), text);
+  }
+  function endCall(byUser, closeAfter) {
+    if (closeAfter) P.closeAfterCall = true;
+    if (!P.call) return;
+    clearTimeout(P.call.answerT);
+    const c = P.call;
+    P.call = null;
+    c.lbl.textContent = 'השיחה הסתיימה';
+    c.el.classList.add('live');
+    setTimeout(() => { if (c.el.parentNode) c.el.remove(); if (P.closeAfterCall && !P.call) { P.closeAfterCall = false; close(); } }, byUser ? 0 : 900);
+    if (byUser) U.onCallHangup && U.onCallHangup();
+  }
+
+  // ===== פתיחה וסגירה =====
+  function open(app) {
+    if (!P.open) {
+      P.open = true;
+      root.classList.add('on');
+      try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
+      if (U.rootEl) U.rootEl.dataset.phone = 'on';
+      U.emit('ui:phone', { open: true });
+    }
+    if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
+    else if (!P.viewArgs || app === 'home') home();
+    return true;
+  }
+  function close() {
+    if (!P.open) return false;
+    if (P.call && P.call.live) { P.closeAfterCall = true; }
+    P.open = false;
+    root.classList.remove('on');
+    nav.setScope(null);
+    if (U.rootEl) U.rootEl.dataset.phone = '';
+    U.emit('ui:phone', { open: false });
+    return true;
+  }
+
+  function key(code) {
+    if (!P.open) return false;
+    if (P.call) {
+      if (code === 'Enter' || code === 'NumpadEnter') { answer(); return true; }
+      if (code === 'Backspace') { endCall(true); return true; }
+      return code.startsWith('Arrow');
+    }
+    if (code === 'Backspace') { back(); return true; }
+    return nav.key(code);
+  }
+
+  function tick() {
+    if (!P.open) return;
+    timeEl.textContent = U.time().label;
+    if (P.call && P.call.live) {
+      const s = (performance.now() - P.call.t0) / 1000;
+      P.call.tm.textContent = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    }
+  }
+
+  return {
+    root, open, close, key, tick, refresh, startCall, callLine, endCall, answer,
+    get isOpen() { return P.open; },
+    get app() { return P.call ? 'call' : P.app; },
+    get inCall() { return !!P.call; },
+    openApp: (id, args) => { open(); openApp(id, args); },
+    back, home,
+  };
+}

@@ -1,0 +1,334 @@
+// המפה של העיר בקנבס — נבנית פעם אחת מ-world.json (world.data()): שכבות Path2D בקואורדינטות העולם, מחולקות
+// למשבצות של 250 מ' (כך שהמיני־מפה מציירת רק את מה שנראה), ומצוירות עם טרנספורמציה אחת (הזזה, סיבוב, קנה מידה).
+// משמשת את המיני־מפה, המפה המלאה והמפה בטלפון. הצבעים — אסימוני העיצוב ‎--ui-map-*‎ מ-ui.css.
+
+export const CELL = 250;
+const SIZE = 4000;
+const N = Math.ceil(SIZE / CELL);
+const ROAD_ORDER = ['dirt', 'lane', 'street', 'avenue', 'highway'];
+const DEFAULT_CLASSES = { highway: { width: 22 }, avenue: { width: 16 }, street: { width: 11 }, lane: { width: 7 }, dirt: { width: 6 } };
+
+// סוג מקום → אייקון וצבע (אסימון) במפה. מקומות סודיים (האונייה הטבועה) — לא מסומנים.
+export const POI_STYLE = {
+  garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
+  mega_motors: { icon: 'garage', tone: 'steel' },
+  radio_station: { icon: 'mic', tone: 'orange' },
+  city_square: { icon: 'civic', tone: 'sand' },
+  city_hall: { icon: 'civic', tone: 'sand' },
+  archive: { icon: 'book', tone: 'sand' },
+  hospital: { icon: 'cross', tone: 'red' },
+  police_hq: { icon: 'badge', tone: 'blue' },
+  fire_station: { icon: 'fire', tone: 'orange' },
+  mall: { icon: 'shop', tone: 'pink' },
+  old_town_market: { icon: 'shop', tone: 'orange' },
+  promenade: { icon: 'palm', tone: 'green' },
+  beach: { icon: 'palm', tone: 'sand' },
+  marina: { icon: 'anchor', tone: 'teal' },
+  port_gate: { icon: 'crane', tone: 'steel' },
+  port_containers: { icon: 'crane', tone: 'steel' },
+  airport_terminal: { icon: 'plane', tone: 'blue' },
+  airport_runway: { icon: 'plane', tone: 'steel' },
+  stadium: { icon: 'ball', tone: 'green' },
+  racetrack: { icon: 'flag', tone: 'red' },
+  hills_lookout: { icon: 'eye', tone: 'green' },
+  island_harbor: { icon: 'anchor', tone: 'teal' },
+  lighthouse: { icon: 'lighthouse', tone: 'gold' },
+};
+const HIDDEN_POI = new Set(['shipwreck_site', 'hills_road_top', 'ring_road_north', 'ring_road_south']);
+
+const cellKey = (i, j) => i * 64 + j;
+const cellOf = (v) => Math.max(0, Math.min(N - 1, Math.floor(v / CELL)));
+
+function ringPath(p, pts) {
+  if (!pts || pts.length < 2) return;
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+  p.closePath();
+}
+// מצולע או רשימת מצולעים
+function polyPath(p, poly) {
+  if (!poly || !poly.length) return;
+  if (Array.isArray(poly[0][0])) for (const r of poly) ringPath(p, r);
+  else ringPath(p, poly);
+}
+function linePath(p, pts) {
+  p.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+}
+function inPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) inside = !inside;
+  }
+  return inside;
+}
+const bboxOf = (pts) => {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const q of pts) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; }
+  return [a, b, c, d];
+};
+
+/** בונה את המפה מ-world.json. בלי נתונים — מפה ריקה (רק ים במערב), שעדיין עובדת. */
+export function buildMap(world) {
+  const t0 = performance.now();
+  const M = {
+    ok: !!world,
+    cells: new Map(),
+    classes: (world && world.roads && world.roads.classes) || DEFAULT_CLASSES,
+    sea: new Path2D(), river: new Path2D(), island: new Path2D(), coast: null,
+    districts: [], areas: {}, rail: new Path2D(), railStations: [], pois: [], edges: [], nodes: [],
+    segCells: new Map(),
+  };
+  const cell = (i, j) => {
+    const k = cellKey(i, j);
+    let c = M.cells.get(k);
+    if (!c) { c = { bld: new Path2D(), nb: 0, roads: {}, bridges: new Path2D() }; M.cells.set(k, c); }
+    return c;
+  };
+  if (!world) {
+    ringPath(M.sea, [[-4000, -4000], [300, -4000], [300, 8000], [-4000, 8000]]);
+    return M;
+  }
+  const w = world.water || {};
+  polyPath(M.sea, w.sea);
+  polyPath(M.river, w.river);
+  polyPath(M.island, w.island);
+
+  // הרובעים: נתיב, וגם נקודה לתווית (ממוצע הדגימות ששייכות לרובע, ואז הדגימה הקרובה לממוצע)
+  const ds = world.districts || [];
+  const samples = ds.map(() => []);
+  for (let x = 40; x < SIZE; x += 80) for (let z = 40; z < SIZE; z += 80) {
+    if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island))) continue;
+    for (let i = 0; i < ds.length; i++) if (ds[i].poly && inPoly(x, z, ds[i].poly)) { samples[i].push([x, z]); break; }
+  }
+  ds.forEach((d, i) => {
+    const p = new Path2D();
+    polyPath(p, d.poly);
+    let lx = 2000, lz = 2000;
+    const s = samples[i];
+    if (s.length) {
+      let ax = 0, az = 0;
+      for (const q of s) { ax += q[0]; az += q[1]; }
+      ax /= s.length; az /= s.length;
+      let best = s[0], bd = Infinity;
+      for (const q of s) { const dd = (q[0] - ax) ** 2 + (q[1] - az) ** 2; if (dd < bd) { bd = dd; best = q; } }
+      lx = best[0]; lz = best[1];
+    }
+    M.districts.push({ id: d.id, name: d.name, style: d.style, path: p, lx, lz, n: s.length });
+  });
+
+  for (const a of world.areas || []) {
+    const k = a.kind || 'site';
+    if (!M.areas[k]) M.areas[k] = new Path2D();
+    polyPath(M.areas[k], a.poly);
+  }
+
+  for (const b of world.buildings || []) {
+    if (!b.poly || b.poly.length < 3) continue;
+    let cx = 0, cz = 0;
+    for (const q of b.poly) { cx += q[0]; cz += q[1]; }
+    cx /= b.poly.length; cz /= b.poly.length;
+    const c = cell(cellOf(cx), cellOf(cz));
+    ringPath(c.bld, b.poly);
+    c.nb++;
+  }
+
+  const roads = world.roads || {};
+  M.nodes = roads.nodes || [];
+  M.edges = roads.edges || [];
+  for (const e of M.edges) {
+    if (!e.pts || e.pts.length < 2) continue;
+    const [x0, z0, x1, z1] = bboxOf(e.pts);
+    for (let i = cellOf(x0); i <= cellOf(x1); i++) for (let j = cellOf(z0); j <= cellOf(z1); j++) {
+      const c = cell(i, j);
+      const cls = e.cls || 'street';
+      if (!c.roads[cls]) c.roads[cls] = new Path2D();
+      linePath(c.roads[cls], e.pts);
+      if (e.bridge) linePath(c.bridges, e.pts);
+    }
+    // קטעים לחיפוש "הכביש הקרוב" (GPS)
+    for (let s = 0; s < e.pts.length - 1; s++) {
+      const a = e.pts[s], b = e.pts[s + 1];
+      const k = cellKey(cellOf((a[0] + b[0]) / 2), cellOf((a[1] + b[1]) / 2));
+      let arr = M.segCells.get(k);
+      if (!arr) { arr = []; M.segCells.set(k, arr); }
+      arr.push(e.id, s);
+    }
+  }
+  if (world.rail && world.rail.loop && world.rail.loop.length > 2) {
+    ringPath(M.rail, world.rail.loop);
+    M.railStations = (world.rail.stations || []).map((s) => ({ name: s.name, x: s.x, z: s.z }));
+  }
+  for (const p of world.poi || []) {
+    if (HIDDEN_POI.has(p.id) || p.kind === 'water') continue;
+    let st = POI_STYLE[p.id];
+    if (!st && /^gas_station/.test(p.id)) st = { icon: 'fuel', tone: 'gold' };
+    if (!st && p.kind === 'bridge') st = { icon: null, tone: 'steel', label: true };
+    if (!st) st = { icon: 'pin', tone: 'steel' };
+    M.pois.push({ id: p.id, name: p.name, x: p.x, z: p.z, ...st });
+  }
+  M.buildMs = Math.round(performance.now() - t0);
+  return M;
+}
+
+/** הכביש הקרוב לנקודה: {edge, seg, t, x, z, d} או null */
+export function nearestRoad(M, x, z, maxD = 400) {
+  let best = null;
+  const ci = cellOf(x), cj = cellOf(z);
+  for (let r = 0; r <= 2; r++) {
+    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+      const arr = M.segCells.get(cellKey(i, j));
+      if (!arr) continue;
+      for (let k = 0; k < arr.length; k += 2) {
+        const e = M.edges[arr[k]], s = arr[k + 1];
+        const a = e.pts[s], b = e.pts[s + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const L = dx * dx + dz * dz || 1;
+        let t = ((x - a[0]) * dx + (z - a[1]) * dz) / L;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const px = a[0] + dx * t, pz = a[1] + dz * t;
+        const d = Math.hypot(x - px, z - pz);
+        if (!best || d < best.d) best = { edge: e, seg: s, t, x: px, z: pz, d };
+      }
+    }
+    if (best && best.d < r * CELL) break;
+  }
+  return best && best.d <= maxD ? best : null;
+}
+
+/** המצלמה של המפה: {x, z, s (פיקסלים למטר), rot, cx, cy, w, h} */
+export function toScreen(cam, x, z) {
+  const dx = (x - cam.x) * cam.s, dz = (z - cam.z) * cam.s;
+  const c = Math.cos(cam.rot || 0), s = Math.sin(cam.rot || 0);
+  return [cam.cx + dx * c - dz * s, cam.cy + dx * s + dz * c];
+}
+export function toWorld(cam, sx, sy) {
+  const dx = sx - cam.cx, dy = sy - cam.cy;
+  const c = Math.cos(-(cam.rot || 0)), s = Math.sin(-(cam.rot || 0));
+  return [cam.x + (dx * c - dy * s) / cam.s, cam.z + (dx * s + dy * c) / cam.s];
+}
+
+/**
+ * מצייר את בסיס המפה (בלי סמנים ותוויות): קרקע, רובעים, ים ונהר, האי, שטחים, בניינים, כבישים, מסילה.
+ * pal — הצבעים (אסימונים). opts: {detail: 0..1, casing: bool, dpr}
+ */
+export function drawBase(g, M, cam, pal, opts = {}) {
+  const dpr = opts.dpr || 1;
+  const s = cam.s;
+  g.save();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = pal.land;
+  g.fillRect(0, 0, cam.w, cam.h);
+  g.translate(cam.cx, cam.cy);
+  g.rotate(cam.rot || 0);
+  g.scale(s, s);
+  g.translate(-cam.x, -cam.z);
+  const px = 1 / s; // פיקסל אחד ביחידות העולם
+
+  for (const d of M.districts) {
+    if (d.style === 'island' || d.style === 'rural') continue;
+    const tint = pal['d_' + d.style];
+    if (!tint) continue;
+    g.fillStyle = tint;
+    g.fill(d.path, 'evenodd');
+  }
+  // ים: גוף, ואז קו חוף בהיר (רדוד)
+  g.fillStyle = pal.sea;
+  g.fill(M.sea, 'evenodd');
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = pal.shallow;
+  g.lineWidth = Math.max(10, 3 * px);
+  g.stroke(M.sea);
+  g.fillStyle = pal.island;
+  g.fill(M.island);
+  const isl = M.districts.find((d) => d.style === 'island');
+  if (isl && pal.d_island) { g.fillStyle = pal.d_island; g.fill(M.island); }
+  g.fillStyle = pal.river;
+  g.fill(M.river);
+
+  for (const [k, p] of Object.entries(M.areas)) {
+    const col = pal['a_' + k];
+    if (!col) continue;
+    g.fillStyle = col;
+    g.fill(p);
+  }
+
+  // המשבצות שנראות
+  const R = Math.hypot(cam.w, cam.h) / 2 / s + CELL;
+  const i0 = cellOf(cam.x - R), i1 = cellOf(cam.x + R), j0 = cellOf(cam.z - R), j1 = cellOf(cam.z + R);
+  const vis = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = M.cells.get(cellKey(i, j)); if (c) vis.push(c); }
+
+  if (s > 0.16 && opts.buildings !== false) {
+    g.fillStyle = pal.bld;
+    for (const c of vis) if (c.nb) g.fill(c.bld);
+    if (s > 0.7) {
+      g.strokeStyle = pal.bldEdge;
+      g.lineWidth = px;
+      for (const c of vis) if (c.nb) g.stroke(c.bld);
+    }
+  }
+
+  const minW = { dirt: 1.1, lane: 1.1, street: 1.4, avenue: 2, highway: 2.8 };
+  const widthOf = (cls) => Math.max(((M.classes[cls] && M.classes[cls].width) || 8) * (opts.roadScale || 0.85), (minW[cls] || 1.2) * px);
+  if (opts.casing !== false) {
+    for (const cls of ROAD_ORDER) {
+      if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
+      g.strokeStyle = pal.casing;
+      g.lineWidth = widthOf(cls) + 2.2 * px;
+      for (const c of vis) if (c.roads[cls]) g.stroke(c.roads[cls]);
+    }
+  }
+  for (const cls of ROAD_ORDER) {
+    if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
+    g.strokeStyle = pal['r_' + cls] || pal.r_street;
+    g.lineWidth = widthOf(cls);
+    for (const c of vis) if (c.roads[cls]) g.stroke(c.roads[cls]);
+  }
+  // גשרים — קו בהיר באמצע
+  g.strokeStyle = pal.bridge;
+  g.lineWidth = Math.max(2 * px, 4);
+  for (const c of vis) g.stroke(c.bridges);
+
+  // המסילה המוגבהת
+  g.strokeStyle = pal.rail;
+  g.lineWidth = Math.max(1.6 * px, 3);
+  g.setLineDash([Math.max(6 * px, 14), Math.max(4 * px, 9)]);
+  g.stroke(M.rail);
+  g.setLineDash([]);
+  g.restore();
+}
+
+/** מסלול (GPS) על המפה: קו עם הילה */
+export function drawRoute(g, cam, pts, color, opts = {}) {
+  if (!pts || pts.length < 2) return;
+  const dpr = opts.dpr || 1;
+  g.save();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.translate(cam.cx, cam.cy);
+  g.rotate(cam.rot || 0);
+  g.scale(cam.s, cam.s);
+  g.translate(-cam.x, -cam.z);
+  const p = new Path2D();
+  linePath(p, pts);
+  const px = 1 / cam.s;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = opts.halo || 'rgba(0,0,0,.55)';
+  g.lineWidth = (opts.width || 5) * px + 3 * px;
+  g.stroke(p);
+  g.strokeStyle = color;
+  g.lineWidth = (opts.width || 5) * px;
+  g.stroke(p);
+  if (opts.dash) {
+    g.strokeStyle = 'rgba(255,255,255,.75)';
+    g.lineWidth = 1.4 * px;
+    g.setLineDash([6 * px, 10 * px]);
+    g.lineDashOffset = -(opts.dashOffset || 0) * px;
+    g.stroke(p);
+  }
+  g.restore();
+}
