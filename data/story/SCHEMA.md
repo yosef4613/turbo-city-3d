@@ -1,0 +1,107 @@
+# מבנה נתוני הסיפור — טורבו סיטי 3D
+
+מערכת המשימות **מונעת־נתונים**: כל העלילה, משימות הצד והדיאלוגים נמצאים בקובצי JSON בתיקייה הזאת, והקוד רק מריץ אותם.
+אין כאן קוד ואין כאן החלטות עיצוב של המערכת עצמה — רק החוזה בין הנתונים לבין מנוע המשימות.
+
+## הקבצים
+
+| קובץ | מה יש בו |
+|---|---|
+| `chapters.json` | 6 הפרקים: מזהה, שם, תקציר, צבע, הקובץ של המשימות, רשימת המשימות, ושורת הרדיו של סוף הפרק |
+| `missions_ch1.json` … `missions_ch6.json` | 30 המשימות (5 בכל פרק), עם כל הדיאלוגים |
+| `side.json` | משימות צד: עבודות (משלוחים, אמבולנס, מונית, גרירה, צילומים), 8 מירוצים, 10 קפיצות, 40 דפי יומן |
+| `characters.json` | הדמויות: שם, תפקיד, צבע, סמל, "קול משחק" לסינתיסייזר, וקול Gemini עם הנחיית סגנון |
+| `../radio/mordechai.json` | שורות השדרן לפי אירועים |
+| `../radio/stations.json` | 3 התחנות, עם הנחיות למלחין |
+| `../voices/QUEUE.json` | תור ההקלטות — כל השורות שצריך להקליט |
+
+## יחידות ומקומות
+- מטרים. ‏X מזרחה, ‏Z דרומה, העיר 0–4000 בשני הצירים (ראו world.json).
+- **מקום** הוא אחד משניים:
+  1. **מזהה POI** מהטבלה המשותפת (`garage_turbo`, `hospital`, `marina` …) — מחרוזת.
+  2. **נקודה משוערת**: `{ "x": 1480, "z": 1760, "approx": true, "near": "old_town_market", "label": "מגדל השעון" }`.
+     `approx: true` אומר שמחולל העיר (או המנוע בזמן הטעינה) צריך להצמיד אותה לנקודה הקרובה המתאימה (כביש, מדרכה, רציף) — עדיף באזור של `near`.
+- מקומות מיוחדים בתבניות צד: `random_street` (רחוב אקראי ליד השחקן), `random_roadside` (שוליים של כביש ראשי).
+
+## שורת דיאלוג
+```json
+{ "id": "m04.07", "char": "mordechai", "text": "בוקר טוב טורבו סיטי!…", "note": "בשידור" }
+```
+- `id` — **ייחודי בכל הפרויקט**; הוא גם המפתח של ההקלטה ב-QUEUE.json. אחרי שהוקלט — לא משנים מספור. שורה חדשה מקבלת מספר חדש בסוף (למשל `m04.21`).
+- `char` — מזהה מ-characters.json. `note` (רשות) — הערת במה: "בטלפון", "בשידור", "אבא של הילדה" וכו'.
+- תבנית המזהים: משימות `mNN.NN`; שדרן `radio.<קטגוריה>.NN`; צד `side.<סוג>.NN.<intro|done|fail>.N`, ‏`side.race.NN.<intro|win|lose>.1`, ‏`side.stunt.NN.1`, ‏`side.photo.NN.<intro|done>.1`.
+
+## קבוצת שורות (talk)
+```json
+{ "kind": "call", "lines": [ …שורות… ] }
+```
+`kind`: ‏`call` (שיחת טלפון — מסך הטלפון), ‏`msg` (הודעה באפליקציה של ריבי), ‏`radio` (בשידור/בקשר — מסך הרדיו), ‏`scene` (שיחה פנים אל פנים או ברכב — כתוביות).
+
+## משימה
+```json
+{
+  "id": "m04", "chapter": 1, "order": 4, "name": "גרירה בכביש הטבעתי", "giver": "mordechai",
+  "summary": "…",
+  "start": { "after": ["m03"], "delay": 30, "at": "garage_turbo", "time": "morning", "weather": "storm", "requireMoney": 1000 },
+  "intro": { "kind": "call", "lines": [ … ] },
+  "steps": [ …שלבים… ],
+  "reward": { "money": 250, "unlock": ["jobs:tow"] },
+  "done": [ …פעולות… ],
+  "fail": { "kind": "call", "lines": [ … ] }
+}
+```
+- `start.after` — המשימות שחייבות להסתיים קודם. `delay` — שניות אחרי שהתנאים מתקיימים. `at` (רשות) — סמן המשימה על המפה; בלי `at` המשימה מתחילה בשיחה/הודעה.
+- `start.time` (רשות): ‏`dawn` / `morning` / `noon` / `evening` / `night` — המשחק מקדם את השעון אם צריך. `start.weather` (רשות): ‏`storm` / `storm_ending` — מזג האוויר בזמן המשימה.
+- `requireMoney` (רשות) — המשימה לא נפתחת עד שיש לשחקן הסכום.
+- `reward` — מה השחקן מקבל בסיום (מוצג במסך הסיום). `done` — הפעולות שרצות בסיום (ושם גם השורות של סוף המשימה).
+- `fail` (רשות) — שורות כשהמשימה נכשלת; אחרי כישלון אפשר לנסות שוב מתחילת המשימה (או מהשלב האחרון — החלטה של מנוע המשימות).
+
+## שלב
+כל שלב: `{ "id": "m04.s2", "type": "...", "hint": "הטקסט שמופיע למעלה במסך", ... }`.
+שדות משותפים (רשות):
+- `say` — קבוצת שורות שמושמעת בתחילת השלב.
+- `onDone` — פעולות בסוף השלב. `failSay` — שורות כשהשלב נכשל.
+- אירועי ביניים: `onPickup`, ‏`onHalfTime` (חצי מהזמן עבר), ‏`onMid` (באמצע הדרך), ‏`onDamage` (פגיעה ראשונה), ‏`onLead`/`onBehind` (מירוץ — עלייה להובלה / ירידה), ‏`onBridge`, ‏`onTooClose`/`onTooFar` (מעקב/מרדף), ‏`onFar`, ‏`onStarUp`/`onStarDown` (משטרה). כל אחד — קבוצת שורות, מושמעת פעם אחת.
+- `vehicle` — הרכב שחייבים להיות בו (`pickup_old`, `tow_truck`, `race_car`, `ambulance`…); ‏`enterVehicle` — השלב נגמר כשנכנסים לרכב הזה; `onFoot: true` — ברגל.
+- `timeLimit` / `time` — זמן בשניות. `maxDamage` — אחוז נזק מרבי (למטען או לרכב). `fragile: true` — מטען עדין (נזק נספר מכל מכה).
+- `tips` — מזהי הדרכה (`tip.accelerate` …) שהממשק מציג.
+- `minigame`, ‏`cinematic`, ‏`interact` — רמזים למערכות אחרות (התקנה במוסך, צילום קולנועי, ידית במגדלור, צילום).
+
+### סוגי השלבים
+| type | שדות | נגמר כש… |
+|---|---|---|
+| `drive_to` | `poi` או `at`, `radius`, (`timeLimit`) | השחקן בתוך הרדיוס |
+| `deliver` | `pickup`, `dropoff`, `cargo` (טקסט, או `passenger` / `patient` / `tow`), `time`, (`fragile`, `maxDamage`, `blockers`) | המטען הגיע ליעד בזמן ובנזק המותר. `cargo: "tow"` — גרירה; `passenger`/`patient` — נוסע במושב |
+| `race` | `route` (רשימת מקומות — נקודות ביקורת לפי הסדר), `laps`, `rivals` [{`char`, `car`/`boat`, `skill` 0–1, `label`}], `mustWin`, (`timeTarget`, `boat`) | חציית הקו — ראשון (`mustWin`) או מתחת ל-`timeTarget` |
+| `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`}; `maxDistance` | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
+| `follow` | `target` {`car`, `route`, `char`}, `minDist`, `maxDist`, `detectTime` | המטרה הגיעה לסוף המסלול. נכשל אם קרוב מ-`minDist` יותר מ-`detectTime` שניות, או רחוק מ-`maxDist` |
+| `collect` | `items` [{`id`, `poi` או x/z, `label`, `say`}], (`time`, `onFoot`, `winch`) | כל הפריטים נאספו |
+| `stunt` | `at`, `minSpeed` (קמ"ש), `landAt` (מקום + `radius`), או `minDist` (מטרים) | קפיצה שעומדת בתנאים |
+| `boat_to` | `poi`, `radius`, `boat`, (`waves`: ‏`calm`/`storm`, `maxDamage`) | הגעה בסירה |
+| `talk` | `kind`, `lines` | כל השורות הוצגו |
+| `wait_time` | `seconds` או `until` (`night` …), (`skippable`, `at`) | הזמן עבר (מותר לנהוג בינתיים) |
+
+## פעולות (בשדה `done` ובשדות `onDone`)
+| do | שדות | מה עושה |
+|---|---|---|
+| `msg` | `lines` | הודעה באפליקציה |
+| `call` | `lines` | שיחת טלפון |
+| `radio` | `lines` | מרדכי (או מישהו אחר) בשידור/בקשר |
+| `money` | `amount` (יכול להיות שלילי — קנייה) | כסף |
+| `unlock` | `what` | פתיחה: `phone_app`, ‏`garage_save`, ‏`garage_upgrades`, ‏`jobs:delivery|taxi|tow|ambulance|races|photo`, ‏`journal_pages`, ‏`stunts`, ‏`vehicle:tow_truck|boat_motor|race_car|classic_eagle`, ‏`poi:marina_pier`, ‏`lighthouse_on`, ‏`free_roam_after_story` |
+| `set_flag` | `flag`, `value` (ברירת מחדל true) | דגל בשמירה. דגלים בשימוש: `chapter_done` (מספר), `storm` (true/false — מזג האוויר), `team_named`, `shuki_joined`, `shmuel_joined`, `shabtai_joined`, `legend_heard`, `logbook_found`, `half_map_1`, `half_map_2`, `island_saved`, `story_complete` ועוד |
+
+## משימות צד (side.json)
+- `jobs.<סוג>`: ‏`template` — איך בונים משימה (סוג שלב, מאיפה לאן, נוסחת זמן `base + perMeter × מרחק`, נוסחת תשלום); ‏`variants` — טקסטים (`intro`/`done`/`fail`) ומטען. המשחק בוחר וריאנט אקראי בלי חזרה עד שכולם נוצלו.
+- `jobs.photo.spots` — 12 צילומים למרדכי: מגיעים למקום ולוחצים "צלם" (`interact: "photo"`).
+- `races` — 8 מירוצים של שוקי (`kind`: ‏`sprint` / `circuit` / `drift`); ‏`rivals` — מספר יריבים; `unlockAfter` — המשימה שאחריה המירוץ נפתח.
+- `stunts` — 10 קפיצות: `at`, ‏`minSpeed`, ‏`minDist`, ושורת רדיו כשמצליחים.
+- `journal` — 40 דפים מיומן "הנשר": `near` (POI), ‏`hint`, ‏`text`. נפתח אחרי m11. כל הדפים — פרס ורכב מיוחד.
+
+## הדמויות (characters.json)
+`gameVoice` — "קול משחק" (הקול שעובד תמיד, בלי הקלטות): `pitch` הרץ, ‏`range` חצאי טונים, ‏`rate` הברות לשנייה, ‏`wave` (sine/triangle/square/sawtooth), ‏`vibrato` 0–1, ‏`pattern` (צורת המנגינה של המשפט), ‏`timbre` (תיאור).
+`geminiVoice` + `style` — להקלטות (כל דמות — קול אחר). הקול של מרדכי: Puck (החלטת הבעלים).
+
+## תור ההקלטות (QUEUE.json)
+`{ key, char, voice, style, text, status: "todo"|"done"|"skip", prio, src, note? }` — לפי סדר חשיבות: פרק 1 (prio 1), השדרן (2), פרקים 2–6 (3–7), משימות צד (8).
+בפרסומות של השדרן `text` במקור כולל `{brand}`; בתור נכנס `voiceText` — הנוסח בלי שם המותג (השם מופיע רק על המסך).
