@@ -228,6 +228,7 @@ export default function createRender() {
     try {
       post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces' });
       post.setSize(window.innerWidth, window.innerHeight);
+      syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
     } catch (err) {
       post = null;
@@ -253,6 +254,15 @@ export default function createRender() {
     if (!renderer) return;
     renderer.setPixelRatio(pixelRatioFor(quality));
     resize();
+    syncSharpen();
+  }
+  // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
+  function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
+  function syncSharpen() {
+    if (!post || !post.setSharpen || !renderer) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const k = renderer.getPixelRatio() / dpr;
+    post.setSharpen(ctx.params.get('sharp') === '0' ? 0 : Math.max(0, Math.min(0.8, (1 - k) * 2)));
   }
   // הגדרת האיכות: 'auto' (ברירת מחדל) או רמה קבועה
   let weak = false; // GPU משולב חלש (WEAK_GPU)
@@ -565,7 +575,8 @@ export default function createRender() {
 
       applyLighting();
       if (dbg.size) applyDebug();
-      if (frames % 20 === 1) { variants.scan(scene); shadows.scan(scene); }
+      // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
+      if (frames % 20 === 1) { if (ctx.defer && !ctx.test) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
       variants.sync();
       applyWet();
 

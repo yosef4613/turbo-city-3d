@@ -1,5 +1,5 @@
 // ציור ואווירה — צללים מדורגים (CSM של three.js), רכים (PCF עם רדיוס), לפי האיכות (PLAN 12.2):
-// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 150 מ'.
+// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 110 מ'.
 // החומרים: CSM צריך הגדרה לכל חומר מואר. אנחנו סורקים את הסצנה (כל כמה פריימים ובכל add) ומגדירים —
 // בשרשור: onBeforeCompile קודם של מערכת אחרת נשמר ונקרא. רשת שלא רוצה צל: userData.shadow = false.
 // סבב 3 — מי מטיל צל באיזו שכבה (layers): לכל שכבה (cascade) ביט משלה (CASCADE_LAYER + i) במצלמת הצל, וכל מטיל
@@ -14,7 +14,7 @@ import { CSM } from 'three/examples/jsm/csm/CSM.js';
 export const SHADOW_Q = {
   high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5 },
   medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
-  low: { cascades: 1, size: 1024, far: 150, splits: [1], radius: 1.5 },
+  low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5 }, // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר
 };
 const CASCADE_LAYER = 10;
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);

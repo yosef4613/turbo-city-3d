@@ -205,26 +205,33 @@ function coastDist(x, z) {
   const list = ci < 0 ? null : _acc.coastCells[ci];
   let d = _acc.COAST_R;
   if (!list) return d;
-  for (const s of list) { const v = segDist(x, z, s[0], s[1], s[2], s[3]); if (v < d) d = v; }
+  for (let i = 0; i < list.length; i++) { const s = list[i]; const v = segDist(x, z, s[0], s[1], s[2], s[3]); if (v < d) d = v; }
   return d;
 }
 // מרחק לקו האמצע של הנהר + המיקום לאורכו (s)
-export function riverInfo(x, z) {
+// סבב 4 (הקצאות): הגרסה הפנימית כותבת לתוצאה משותפת (_ri) — בלי אובייקט חדש בכל קריאה (heightAt נקרא
+// מאות פעמים בצעד, מגלגלי הרכבים); riverInfo הציבורי מחזיר אובייקט כמו קודם
+const _ri = { d: 0, s: 0, hw: 0, edge: 0 };
+function riverInto(x, z, out) {
   if (!_acc) buildAcc();
   const ci = cellIdx(x, z);
   const list = ci < 0 ? null : _acc.riverCells[ci];
   let best = _acc.RIVER_R, bs = 0;
-  if (list) for (const s of list) {
+  if (list) for (let i = 0; i < list.length; i++) {
+    const s = list[i];
     const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz;
     let t = L ? ((x - s[0]) * dx + (z - s[1]) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const qx = s[0] + t * dx - x, qz = s[1] + t * dz - z, d = Math.sqrt(qx * qx + qz * qz);
     if (d < best) { best = d; bs = s[4] + t * (s[5] - s[4]); }
   }
-  return { d: best, s: bs, hw: riverHalfWidth(bs), edge: best - riverHalfWidth(bs) };
+  const hw = riverHalfWidth(bs);
+  out.d = best; out.s = bs; out.hw = hw; out.edge = best - hw;
+  return out;
 }
+export function riverInfo(x, z) { return riverInto(x, z, { d: 0, s: 0, hw: 0, edge: 0 }); }
 export function inSea(x, z) { return pointInPoly(x, z, SEA_POLY) && !pointInPoly(x, z, ISLAND_POLY); }
 export function onIsland(x, z) { return pointInPoly(x, z, ISLAND_POLY); }
-export function inRiver(x, z) { const r = riverInfo(x, z); return r.edge < 0; }
+export function inRiver(x, z) { return riverInto(x, z, _ri).edge < 0; }
 // מים: ים או נהר
 export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
@@ -238,7 +245,17 @@ function polyDistOutside(x, z, poly) {
 }
 
 // ---------- הגובה ----------
+// מטמון קטן (סבב 4): הרכבים שואלים על אותן נקודות כמה פעמים בצעד (גלגלים, postStep, מגע). מפתח מדויק (x, z) —
+// התוצאה זהה בדיוק לחישוב, כך שהדטרמיניזם נשמר. 256 תאים לפי גיבוב של הקואורדינטות, בלי הקצאות.
+const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC), _hv = new Float64Array(HC);
 export function heightAt(x, z) {
+  const k = ((Math.floor(x * 7.31) * 73856093) ^ (Math.floor(z * 7.31) * 19349663)) & (HC - 1);
+  if (_hx[k] === x && _hz[k] === z) return _hv[k];
+  const v = heightCalc(x, z);
+  _hx[k] = x; _hz[k] = z; _hv[k] = v;
+  return v;
+}
+function heightCalc(x, z) {
   const sea = pointInPoly(x, z, SEA_POLY);
   const isl = sea && pointInPoly(x, z, ISLAND_POLY);
   const cd = coastDist(x, z);
@@ -254,7 +271,8 @@ export function heightAt(x, z) {
     h = lerp(Math.min(1.5, cd / 25), top, smoothstep(15, 160, cd));
   } else {
     let land = 7 + 4 * fbm(x / 900, z / 900, 3);
-    for (const g of HILLS) {
+    for (let i = 0; i < HILLS.length; i++) {
+      const g = HILLS[i];
       const dx = x - g.x, dz = z - g.z, d2 = (dx * dx + dz * dz) / (g.r * g.r);
       if (d2 < 9) land += g.h * Math.exp(-d2) * (1 + 0.12 * noiseB(x / 220, z / 220));
     }
@@ -263,7 +281,7 @@ export function heightAt(x, z) {
     h = lerp(shore, land, smoothstep(25, 260, cd));
   }
   // הנהר: אפיק, גדה, ועמק רחב
-  const ri = riverInfo(x, z);
+  const ri = riverInto(x, z, _ri);
   if (ri.edge < 0) {
     h = RIVER_LEVEL - 1.2 - 2.0 * smoothstep(0, ri.hw * 0.6, -ri.edge);
   } else if (ri.edge < 400) {
@@ -272,7 +290,8 @@ export function heightAt(x, z) {
   }
   // אזורים שטוחים (רק ביבשה, לא בנהר)
   if (ri.edge > 0) {
-    for (const f of FLATS) {
+    for (let i = 0; i < FLATS.length; i++) {
+      const f = FLATS[i];
       const d = polyDistOutside(x, z, f.poly);
       if (d < f.blend + 1e-9) {
         const w = f.blend ? 1 - smoothstep(0, f.blend, d) : 1;
