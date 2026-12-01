@@ -2,6 +2,7 @@
 //   transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root });
 // העטיפה: מפעילה את המחזור (ops.js) ואת הצי (fleet.js), מסתירה את מטוסי השדה הישנים של transit.js (המטוס הקטן מעל העיר נשאר),
 // ומחזירה transit עם אותו api — counts().planes הוא עכשיו מערך [{id,x,y,z,vx,vy,vz,phase}] (ל-audio), ו-snapshot().airport.
+import * as THREE from 'three';
 import { airportLayout } from './layout.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
@@ -26,6 +27,9 @@ export function withAirport(transit, { ctx, world, root }) {
   const hideOld = () => { for (const o of oldPlanes) o.visible = false; };
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
   let simT = 0;
+  const F = layout.field;
+  const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 45);
+  const _box = new THREE.Box3(new THREE.Vector3(F.x0 - 320, layout.ground - 5, F.z0 - 60), new THREE.Vector3(F.x1 + 60, layout.ground + 80, F.z1 + 40));
   const out = Object.create(transit);
   out.update = function (dt, focus, t) {
     transit.update(dt, focus, t);
@@ -42,6 +46,15 @@ export function withAirport(transit, { ctx, world, root }) {
       const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
       ops.frame(alpha);
       fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT);
+      // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים)
+      const fg = root.getObjectByName('airport-fleet');
+      const cam = R.camera();
+      if (fg && cam && cam.isCamera) {
+        cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+        let vis = _fr.intersectsBox(_box);
+        if (!vis) for (const p of ops.planes()) { if (p.y > layout.ground + 25) { _sph.center.set(p.x, p.y, p.z); if (_fr.intersectsSphere(_sph)) { vis = true; break; } } }
+        fg.visible = vis;
+      }
     } catch (e) { ctx.warn('שדה התעופה (frame): ' + e.message); }
   };
   out.counts = function () {

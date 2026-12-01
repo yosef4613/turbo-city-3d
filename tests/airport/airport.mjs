@@ -118,17 +118,21 @@ try {
         T.render(); const a = R.stats();
         for (const o of hidden) o.visible = true;
         kids.forEach((k, i) => { k.visible = vis[i]; });
-        return { calls: a.calls, tris: a.triangles, groups: top.map((g) => g.name) };
+        return { calls: a.calls, tris: a.triangles, groups: top.map((g) => g.name), shown: top.filter((g) => g.visible).map((g) => g.name) };
       };
-      return {
+      // הבסיס (שמיים, אפקטים מסך מלא) — מהמבט הרחוק, שבו השדה מוסתר כולו (shown ריק); מחסירים אותו מהשאר
+      const raw = {
         apron: measure({ x: 1900, y: 60, z: 3580, lx: 1900, ly: 0, lz: 3450, fov: 60 }),
         view: measure({ x: 2806, y: 7, z: 3652, lx: 2200, ly: 20, lz: 3600, fov: 60 }),
-        far: measure({ x: 2000, y: 30, z: 1200, lx: 2000, ly: 20, lz: 800, fov: 60 }),
+        far: (T.api('player').teleport(2000, 1200, 0), T.step(30), measure({ x: 2000, y: 30, z: 1200, lx: 2000, ly: 20, lz: 800, fov: 60 })),
       };
+      const B = raw.far;
+      const sub = (m) => ({ calls: m.calls - B.calls, tris: m.tris - B.tris, shown: m.shown });
+      return { apron: sub(raw.apron), view: sub(raw.view), far: { hidden: B.shown.length === 0, base: B.calls, shown: B.shown } };
     });
     ok('תקציב ליד הרחבה: ≤ 40 קריאות, ≤ 250 אלף משולשים', budget.apron.calls <= 40 && budget.apron.tris <= 250000, JSON.stringify(budget.apron));
     ok('תקציב מהתצפית: ≤ 40 קריאות, ≤ 250 אלף משולשים', budget.view.calls <= 40 && budget.view.tris <= 250000, JSON.stringify(budget.view));
-    ok('רחוק מהשדה (2.4 ק"מ צפונה, מבט הפוך): כמעט 0', budget.far.calls <= 4 && budget.far.tris <= 20000, JSON.stringify(budget.far));
+    ok('רחוק מהשדה (השחקן 2.4 ק"מ צפונה, מבט הפוך): השדה כולו מוסתר (0 קריאות)', budget.far.hidden, JSON.stringify(budget.far));
     await page.close();
   }
   // ---------- 4) דטרמיניזם ----------

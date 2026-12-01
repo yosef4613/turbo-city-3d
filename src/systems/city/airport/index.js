@@ -59,6 +59,8 @@ export function withAirport(lm, { world, env, ctx }) {
 
     const cx = (L.field.x0 + L.field.x1) / 2, cz = (L.field.z0 + L.field.z1) / 2;
     const prevStep = lm.step, prevFrame = lm.frame;
+    const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+    const _box = new THREE.Box3(new THREE.Vector3(L.field.x0 - 320, L.ground - 5, L.field.z0 - 60), new THREE.Vector3(L.field.x1 + 60, L.ground + 70, L.field.z1 + 40));
     let render = null;
     lm.step = function (dt) {
       if (prevStep) prevStep.call(lm, dt);
@@ -70,7 +72,15 @@ export function withAirport(lm, { world, env, ctx }) {
       const px = cam ? cam.x : cx, pz = cam ? cam.z : cz;
       const dx = Math.max(0, Math.abs(px - cx) - (L.field.x1 - L.field.x0) / 2), dz = Math.max(0, Math.abs(pz - cz) - (L.field.z1 - L.field.z0) / 2);
       const d = Math.hypot(dx, dz, cam && Number.isFinite(cam.y) ? Math.max(0, cam.y - 400) : 0);
-      group.visible = lm.airport && typeof lm.airport.force === 'boolean' ? lm.airport.force : d < FAR;
+      // בנוסף: כשהשדה כולו מחוץ לשדה הראייה — מוסתר (גם מעבר הצללים לא מצייר אותו)
+      if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
+      const cam3 = render && render.camera ? render.camera() : null;
+      let inView = true;
+      if (cam3 && cam3.isCamera) {
+        cam3.updateMatrixWorld(); _pm.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+        inView = _fr.intersectsBox(_box);
+      }
+      group.visible = lm.airport && typeof lm.airport.force === 'boolean' ? lm.airport.force : d < FAR && inView;
       if (!group.visible) return;
       if (parts.lights) {
         if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
