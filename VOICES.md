@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 45 מתוך 756** (עודכן 2026-12-01 08:53 UTC).
+**הוקלטו: 45 מתוך 756** (עודכן 2026-12-01 09:15 UTC).
 
-**נעצר:** 2026-12-01 08:52 UTC, בשורה `m04.01` — 429 {"error": {"message": "Rate limit exceeded for model gemini-3.8-flash-tts (limit: 3 requests per minute on Free Tier). Please retry in 1s or upgrade your tier at https://ai.dev/rate-limit.", "code
+**נעצר:** 2026-12-01 09:15 UTC, בשורה `m04.01` — 429 {"error": {"message": "Rate limit exceeded for model gemini-3.8-flash-tts (limit: 10 requests per day on Free Tier). Please retry in 22h44m14s or upgrade your tier at https://ai.dev/rate-limit.", 
 
 - **הבא בתור:** `m04.01` (mordechai, עדיפות 1)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip.
@@ -13,3 +13,4 @@
 | חבילה | שורות | גודל (ב׳) | ציון סינון (מקס׳) |
 |---|---|---|---|
 | pack_001.js | 45 | 1,150,725 | 4.9 |
+| pack_002.js | 1 | 212,188 | 3.3 |
