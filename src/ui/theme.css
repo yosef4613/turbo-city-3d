@@ -1,0 +1,71 @@
+/* טורבו סיטי 3D — אסימוני העיצוב של הממשק (תנ"ך העיצוב, PLAN.md סעיף 15.4).
+   ממשק כהה של "זכוכית", בעברית, בצבעים של טורבו סיטי (מהמשחק הקודם: 001_style.css).
+   כל מערכת שמציירת ממשק משתמשת רק במשתנים האלה — לא בצבעים קשיחים. */
+:root {
+  --tc-bg: #081018;
+  --tc-ink: #f3f7fa;
+  --tc-mut: #9fb0bd;
+  --tc-gold: #ffe08a;
+  --tc-blue: #62c8f4;
+  --tc-ok: #63d99a;
+  --tc-warn: #ffd166;
+  --tc-red: #ff6d6d;
+  --tc-line: #ffffff20;
+  --tc-glass: rgba(10, 20, 29, 0.62);
+  --tc-glass-strong: rgba(10, 20, 29, 0.9);
+  --tc-glass-blur: 14px;
+  --tc-radius: 14px;
+  --tc-radius-sm: 8px;
+  --tc-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --tc-font: 'Rubik', 'Assistant', 'Heebo', 'Segoe UI', 'Arial Hebrew', Arial, sans-serif;
+  --tc-font-num: 'Rubik', 'Segoe UI', Arial, sans-serif;
+  --tc-fs-xs: 12px;
+  --tc-fs-sm: 14px;
+  --tc-fs-md: 16px;
+  --tc-fs-lg: 22px;
+  --tc-fs-xl: 34px;
+  --tc-gap: 12px;
+  --tc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--tc-bg);
+  color: var(--tc-ink);
+  font-family: var(--tc-font);
+  user-select: none;
+}
+#app { position: fixed; inset: 0; }
+#game { position: absolute; inset: 0; }
+#game canvas { display: block; width: 100%; height: 100%; outline: none; }
+#hud { position: absolute; inset: 0; pointer-events: none; direction: rtl; }
+#hud .tc-interactive { pointer-events: auto; }
+
+.tc-glass {
+  background: var(--tc-glass);
+  backdrop-filter: blur(var(--tc-glass-blur)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--tc-glass-blur)) saturate(1.2);
+  border: 1px solid var(--tc-line);
+  border-radius: var(--tc-radius);
+  box-shadow: var(--tc-shadow);
+}
+
+/* מסך הטעינה */
+#loading {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(ellipse at 50% 35%, #12324a 0%, var(--tc-bg) 70%);
+  direction: rtl;
+  transition: opacity 0.45s var(--tc-ease);
+}
+#loading.ld-hide { opacity: 0; pointer-events: none; }
+#loading .ld-title { font-size: 46px; font-weight: 800; letter-spacing: 0.5px; color: var(--tc-ink); text-shadow: 0 4px 24px rgba(98, 200, 244, 0.35); }
+#loading .ld-title b { color: var(--tc-gold); }
+#loading .ld-sub { font-size: var(--tc-fs-md); color: var(--tc-mut); }
+#loading .ld-bar { width: min(420px, 70vw); height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
+#loading .ld-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); transition: width 0.25s var(--tc-ease); }
+#loading .ld-msg { font-size: var(--tc-fs-sm); color: var(--tc-mut); min-height: 1.4em; }
+#loading.ld-err .ld-msg { color: var(--tc-red); }

@@ -1,0 +1,81 @@
+// טעינת נתונים מ-data/ בזמן ריצה. קודם נטען data/manifest.json (נוצר בבנייה ובשרת הפיתוח),
+// וכל בקשה לקובץ שלא ברשימה מחזירה null בלי לפנות לרשת — אין 404 בקונסול.
+// json(path) · has(path) · list(prefix) · parts(base) — קובץ שמפוצל ל-base_0.json, base_1.json … (≤ 1.3 מ"ב כל אחד).
+
+// מיזוג חלקים (כמו mergeWorldPart של המחולל ב-src/shared/worldload.js): מערכים מתחברים, אובייקטים מתמזגים לעומק, ערך פשוט — האחרון גובר.
+export function mergeParts(into, part) {
+  for (const [k, v] of Object.entries(part)) {
+    if (Array.isArray(v)) into[k] = Array.isArray(into[k]) ? into[k].concat(v) : v.slice();
+    else if (v && typeof v === 'object') into[k] = mergeParts(into[k] && typeof into[k] === 'object' && !Array.isArray(into[k]) ? into[k] : {}, v);
+    else into[k] = v;
+  }
+  return into;
+}
+
+export function createData(base = './data/') {
+  let manifest = null;
+  const cache = new Map();
+
+  async function ready() {
+    if (manifest) return manifest;
+    try {
+      const r = await fetch(base + 'manifest.json', { cache: 'no-cache' });
+      manifest = r.ok ? new Set((await r.json()).files || []) : new Set();
+    } catch {
+      manifest = new Set();
+    }
+    return manifest;
+  }
+
+  async function json(path) {
+    await ready();
+    if (!manifest.has(path)) return null;
+    if (cache.has(path)) return cache.get(path);
+    const p = fetch(base + path)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    cache.set(path, p);
+    return p;
+  }
+
+  async function text(path) {
+    await ready();
+    if (!manifest.has(path)) return null;
+    try {
+      const r = await fetch(base + path);
+      return r.ok ? r.text() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // base בלי סיומת, למשל 'world/world':
+  // 1) world.json עם parts:[...] → נטען וממוזג; 2) world.json בלי parts — כמו שהוא; 3) רק world_0.json, world_1.json …
+  async function parts(baseName) {
+    await ready();
+    const dir = baseName.includes('/') ? baseName.slice(0, baseName.lastIndexOf('/') + 1) : '';
+    const head = await json(baseName + '.json');
+    let names = [];
+    if (head && Array.isArray(head.parts)) names = head.parts.map((n) => (n.includes('/') ? n : dir + n));
+    else if (!head) for (let i = 0; manifest.has(`${baseName}_${i}.json`); i++) names.push(`${baseName}_${i}.json`);
+    if (!head && !names.length) return null;
+    const out = head ? mergeParts({}, head) : {};
+    delete out.parts;
+    for (const n of names) {
+      const p = await json(n);
+      // חלק בצורת המחולל: { part, of, data } — ממזגים את data. אחרת — את כל האובייקט
+      if (p) mergeParts(out, p.data && typeof p.data === 'object' && 'part' in p ? p.data : p);
+    }
+    return out;
+  }
+
+  return {
+    ready,
+    json,
+    text,
+    parts,
+    has: (path) => !!manifest && manifest.has(path),
+    list: (prefix = '') => (manifest ? [...manifest].filter((f) => f.startsWith(prefix)) : []),
+    url: (path) => base + path,
+  };
+}

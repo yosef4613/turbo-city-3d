@@ -1,0 +1,28 @@
+// רשימת פונקציות ה-api של כל מערכת — הצורה המכונה של PLAN.md סעיף 12. בדיקת העלייה מוודאת שגם המימוש המלא
+// וגם הגיבוי מספקים את כולן (__TC3D.contract()). מותר להוסיף פונקציות — רק דרך המתאם (ועדכון PLAN.md).
+export const API_CONTRACT = {
+  core: ['mode', 'setMode', 'pause', 'resume', 'togglePause', 'save', 'load', 'hasSave', 'newGame', 'time', 'setTime', 'setTimeScale'],
+  render: ['scene', 'camera', 'renderer', 'canvas', 'hasWebGL', 'add', 'remove', 'weather', 'setWeather', 'wetness', 'sunDirection', 'isNight', 'envMap', 'quality', 'stats', 'setCameraOverride', 'registerMaterial'],
+  world: ['data', 'size', 'heightAt', 'normalAt', 'isWater', 'waterLevel', 'surfaceAt', 'district', 'pois', 'poi', 'spawn', 'parkedSpawns', 'raycastGround'],
+  city: ['roadGraph', 'nearestRoad', 'onRoad', 'route', 'routeLength', 'collidersNear', 'raycast', 'heightOnRoad', 'signals', 'signalState', 'buildingCount', 'breakProp'],
+  vehicles: ['types', 'spec', 'spawn', 'despawn', 'get', 'list', 'nearest', 'setControls', 'setDriver', 'teleport', 'repair', 'setUpgrades', 'attachTow', 'detachTow', 'object3d', 'telemetry', 'setSiren', 'setLights'],
+  player: ['mode', 'position', 'vehicle', 'enter', 'exit', 'teleport', 'setControlEnabled', 'controlEnabled', 'nearPois', 'cameraCut', 'cameraMode'],
+  traffic: ['count', 'density', 'setDensity', 'signal', 'clearArea', 'isAi', 'spawnAi', 'release', 'transit', 'boardBus'],
+  missions: ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob'],
+  economy: ['money', 'can', 'add', 'spend', 'upgradeCatalog', 'upgrades', 'buyUpgrade', 'repairCost', 'repair', 'paint', 'businesses', 'buyBusiness', 'unlock', 'unlocked'],
+  police: ['wanted', 'setWanted', 'addHeat', 'clear', 'units', 'setEnabled', 'searchArea'],
+  audio: ['play', 'stop', 'engine', 'unlock', 'stations', 'station', 'setStation', 'nextStation', 'nowPlaying', 'ticker', 'say', 'speaking', 'stopVoice'],
+  ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'fade'],
+};
+
+// מחזיר { id: [חסרות] } — ריק כשהכול תקין
+export function checkContracts(entries) {
+  const missing = {};
+  for (const [id, names] of Object.entries(API_CONTRACT)) {
+    const e = entries.get(id);
+    const api = e && e.impl && e.impl.api;
+    const miss = names.filter((n) => !api || typeof api[n] !== 'function');
+    if (miss.length) missing[id] = miss;
+  }
+  return missing;
+}

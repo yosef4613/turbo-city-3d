@@ -1,0 +1,25 @@
+/* ממשק — גרסת הגיבוי: HUD בסיסי. רק משתני העיצוב מ-src/ui/theme.css. */
+.hudfb { position: absolute; inset: 0; font-family: var(--tc-font); color: var(--tc-ink); }
+.hudfb .box { position: absolute; padding: 8px 14px; }
+.hudfb .tr { top: 16px; right: 16px; text-align: right; }
+.hudfb .tl { top: 16px; left: 16px; text-align: left; direction: ltr; }
+.hudfb .br { bottom: 18px; right: 18px; text-align: center; min-width: 120px; }
+.hudfb .money { font: 700 var(--tc-fs-lg) var(--tc-font-num); color: var(--tc-ok); direction: ltr; }
+.hudfb .stars { font-size: var(--tc-fs-lg); letter-spacing: 2px; color: var(--tc-mut); direction: ltr; }
+.hudfb .stars b { color: var(--tc-gold); font-weight: 400; }
+.hudfb .clock { font: 600 var(--tc-fs-lg) var(--tc-font-num); }
+.hudfb .radio { font-size: var(--tc-fs-sm); color: var(--tc-blue); direction: rtl; }
+.hudfb .speed { font: 800 var(--tc-fs-xl) var(--tc-font-num); line-height: 1; }
+.hudfb .unit { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.hudfb .obj { top: 16px; left: 50%; transform: translateX(-50%); max-width: 46vw; text-align: center; font-size: var(--tc-fs-md); display: none; }
+.hudfb .obj.on { display: block; }
+.hudfb .toasts { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.hudfb .toast { padding: 8px 16px; font-size: var(--tc-fs-sm); transition: opacity 0.4s var(--tc-ease); }
+.hudfb .sub { bottom: 70px; left: 50%; transform: translateX(-50%); max-width: 60vw; text-align: center; font-size: var(--tc-fs-md); display: none; }
+.hudfb .sub.on { display: block; }
+.hudfb .sub .who { color: var(--tc-gold); font-weight: 700; margin-left: 6px; }
+.hudfb .pause { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4, 8, 12, 0.55); }
+.hudfb .pause.on { display: flex; }
+.hudfb .pause .tc-glass { padding: 28px 44px; text-align: center; }
+.hudfb .pause h2 { margin: 0 0 8px; font-size: var(--tc-fs-xl); }
+.hudfb .pause p { margin: 4px 0; color: var(--tc-mut); font-size: var(--tc-fs-sm); }

@@ -1,0 +1,92 @@
+// תצורת Vite של טורבו סיטי 3D.
+// - כל קובץ בפלט ≤ 1.3 מ"ב: three בקובץ נפרד, התוספות של three והספריות האחרות בקבצים משלהן,
+//   וקוד המשחק בקובץ משלו. tools/check_build.mjs נכשל אם משהו עובר את הגבול.
+// - התיקייה data/ (נתוני העולם, הסיפור, הקולות המקודדים) לא נארזת ב-JS: בפיתוח היא מוגשת מהמאגר,
+//   ובבנייה מועתקת ל-dist/data, עם data/manifest.json שמונע בקשות לקבצים שאינם קיימים (בלי 404 בקונסול).
+import { defineConfig } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.dirname(new URL(import.meta.url).pathname);
+// TC3D_DATA — תיקיית נתונים אחרת (לבדיקה מול פלט של סוכן אחר); ברירת המחדל: data/ במאגר
+const DATA = process.env.TC3D_DATA ? path.resolve(process.env.TC3D_DATA) : path.join(ROOT, 'data');
+// מה שנכנס למשחק מ-data/: נתונים בלבד. אין קובצי תמונה במשחק, ואין מסמכים (md).
+const DATA_EXT = new Set(['.json', '.txt', '.bin', '.b64', '.nv']);
+
+function listData() {
+  const out = [];
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (DATA_EXT.has(path.extname(e.name).toLowerCase())) out.push(path.relative(DATA, p).split(path.sep).join('/'));
+    }
+  };
+  walk(DATA);
+  return out.sort();
+}
+
+function dataPlugin() {
+  return {
+    name: 'tc3d-data',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = decodeURIComponent((req.url || '').split('?')[0]);
+        const m = url.match(/\/data\/(.+)$/);
+        if (!m) return next();
+        if (m[1] === 'manifest.json') {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          return res.end(JSON.stringify({ files: listData() }));
+        }
+        const file = path.join(DATA, m[1]);
+        if (!file.startsWith(DATA) || !fs.existsSync(file) || !DATA_EXT.has(path.extname(file).toLowerCase())) return next();
+        res.setHeader('Content-Type', file.endsWith('.json') ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+    generateBundle() {
+      const files = listData();
+      for (const f of files) {
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: fs.readFileSync(path.join(DATA, f)) });
+      }
+      this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
+    },
+  };
+}
+
+export default defineConfig({
+  base: './',
+  publicDir: false,
+  plugins: [dataPlugin()],
+  server: { port: 5173, strictPort: false },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    target: 'es2022',
+    sourcemap: false,
+    assetsInlineLimit: 0,
+    modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 1300,
+    rolldownOptions: {
+      output: {
+        entryFileNames: 'assets/game-[hash].js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash][extname]',
+        codeSplitting: {
+          // בלי זה, קבוצה "גוררת" אליה את התלויות שלה (three נבלע ב-three-addons)
+          includeDependenciesRecursively: false,
+          // רשת ביטחון: קבוצה שגדלה מעבר לזה מתפצלת לכמה קבצים (הגבול האמיתי — 1.3 מ"ב, נבדק ב-check_build)
+          maxSize: 1_000_000,
+          groups: [
+            { name: 'three-addons', test: /node_modules[\\/]three[\\/]examples/, priority: 30 },
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 20 },
+            { name: 'postfx', test: /node_modules[\\/]postprocessing[\\/]/, priority: 20 },
+            { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
+            { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
+});
