@@ -21,9 +21,9 @@ const W = Number(arg('--w', 1280)), H = Number(arg('--h', 720));
 const fixed = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'shots', 'shots.json'), 'utf-8')).shots;
 // תקריבים של city (יחסית ל-POI)
 const close = [
-  { id: 'c1_oldtown_street', name: 'רחוב בעיר העתיקה', from: { poi: 'old_town_market', dx: -40, dy: 1.7, dz: 40 }, to: { poi: 'old_town_market', dx: 10, dy: 6, dz: -10 }, fov: 62, day: 10.5, night: 21.5 },
+  { id: 'c1_oldtown_street', name: 'רחוב בעיר העתיקה', road: true, from: { poi: 'old_town_market', dx: -60, dy: 1.7, dz: 60 }, to: { poi: 'old_town_market', dx: 10, dy: 6, dz: -10 }, fov: 62, day: 10.5, night: 21.5 },
   { id: 'c2_oldtown_roofs', name: 'גגות העיר העתיקה', from: { poi: 'old_town_market', dx: 80, dy: 45, dz: 90 }, to: { poi: 'old_town_market', dx: -40, dy: 0, dz: -30 }, fov: 55, day: 17.4, night: 22 },
-  { id: 'c3_downtown_street', name: 'רחוב במרכז העסקים', from: { poi: 'city_square', dx: 60, dy: 1.7, dz: -60 }, to: { poi: 'city_square', dx: 140, dy: 30, dz: -200 }, fov: 65, day: 12, night: 22 },
+  { id: 'c3_downtown_street', name: 'רחוב במרכז העסקים', road: true, from: { poi: 'city_square', dx: 90, dy: 1.7, dz: -90 }, to: { poi: 'city_square', dx: 140, dy: 30, dz: -260 }, fov: 65, day: 12, night: 22 },
   { id: 'c4_downtown_air', name: 'מרכז העסקים מלמעלה', from: { poi: 'city_square', dx: -260, dy: 140, dz: 260 }, to: { poi: 'city_square', dx: 80, dy: 20, dz: -120 }, fov: 50, day: 17.6, night: 22 },
   { id: 'c5_suspension', name: 'הגשר התלוי', from: { poi: 'river_bridge_suspension', dx: 110, dy: 18, dz: -50 }, to: { poi: 'river_bridge_suspension', dx: 0, dy: 16, dz: 0 }, fov: 55, day: 17.8, night: 21.5 },
   { id: 'c6_suspension_deck', name: 'על הגשר התלוי', from: { poi: 'river_bridge_suspension', dx: 0, dy: 1.6, dz: -75 }, to: { poi: 'river_bridge_suspension', dx: 4, dy: 8, dz: 40 }, fov: 62, day: 17.8, night: 21.5 },
@@ -47,7 +47,7 @@ for (const shot of list) {
     page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(`${server.url}?test&tod=${shot[when]}`);
-    await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 120000 });
+    await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
     // המותגים נטענים ברקע
     await page.waitForTimeout(1500);
     const res = await page.evaluate((s) => {
@@ -73,8 +73,18 @@ for (const shot of list) {
         T.step(2);
         return 'ok';
       }
-      const a = P(s.from), b = P(s.to);
+      let a = P(s.from), b = P(s.to);
       if (!a || !b) return 'אין POI';
+      if (s.road) {
+        // הצמדה לכביש הקרוב, והמבט לאורכו (לכיוון היעד)
+        const r = T.api('city').nearestRoad(a.x, a.z, 200);
+        if (r) {
+          const fx = Math.sin(r.heading), fz = -Math.cos(r.heading);
+          const sg = (b.x - r.x) * fx + (b.z - r.z) * fz >= 0 ? 1 : -1;
+          a = { x: r.x, y: W.heightAt(r.x, r.z) + (s.from.dy || 1.7), z: r.z };
+          b = { x: r.x + fx * sg * 120, y: a.y + 14, z: r.z + fz * sg * 120 };
+        }
+      }
       T.api('render').setCameraOverride({ x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: s.fov });
       T.step(2);
       return 'ok';

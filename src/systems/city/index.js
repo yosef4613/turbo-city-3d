@@ -59,7 +59,7 @@ export default function create() {
   let lm = null;
   let ng = null, finder = null, edgeByPair = null;
   let detailDist = DETAIL.high;
-  let stats = { initMs: 0, tris: 0 };
+  let stats = { initMs: 0, tris: 0, layer: {} };
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -346,6 +346,7 @@ export default function create() {
         if (!g || !g.count) continue;
         const bg = g.build();
         tris += g.count / 3;
+        stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3);
         const m = new THREE.Mesh(bg, layer === 'walls' ? mats.facade : layer === 'ground' ? mats.ground : layer === 'base' ? mats.base : mats.marks);
         m.name = `city-${layer}-${t.key}`;
         m.matrixAutoUpdate = false;
@@ -375,7 +376,7 @@ export default function create() {
           const m = new THREE.Mesh(g.build(), mats.facade);
           m.name = 'city-detail-' + t.key;
           m.matrixAutoUpdate = false;
-          m.castShadow = true; m.receiveShadow = true;
+          m.castShadow = false; m.receiveShadow = true;
           root.add(m);
           t.detail = m;
         } else t.detail = { visible: false, dummy: true };
@@ -431,6 +432,7 @@ export default function create() {
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
+        spots: [],
       };
       const { signalHeads } = buildRoads(net, env);
       mark();
@@ -514,7 +516,7 @@ export default function create() {
       const c = props.count();
       let det = 0;
       for (const t of tiles.values()) if (t.detail && !t.detail.dummy) det++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, tris: stats.tris, initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, night: Math.round(U.uNight.value * 100) / 100 };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of tiles.values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100 };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }

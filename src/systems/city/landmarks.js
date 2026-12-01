@@ -240,7 +240,7 @@ export function buildLandmarks(world, env) {
     c2.rotation.y = Math.PI;
     pivot.add(c1, c2);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff4c2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-    glow.scale.set(16, 16, 1);
+    glow.scale.set(34, 34, 1);
     pivot.add(glow);
     group.add(pivot);
     anim.beams = { pivot, mat: beamMat, glow };
@@ -452,7 +452,27 @@ export function buildLandmarks(world, env) {
     const piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly && a.poly.length >= 3).map((a) => ({ a, c: centroid(a.poly) }))
       .filter((p) => Math.hypot(p.c[0] - pc.x, p.c[1] - pc.z) < 900);
     let cranes = 0;
-    for (const p of piers) {
+    // הרציף לפי נקודת העגינה של אוניית המטען (paths.ships cargo_in): הכיוון הקצר ביותר מהמים ליבשה
+    const ship = ((world.paths && world.paths.ships) || []).find((x) => x.kind === 'cargo' && /in/.test(x.id)) || null;
+    if (ship && ship.pts && ship.pts.length) {
+      const B = ship.pts[ship.pts.length - 1];
+      let best = null;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+        for (let d = 2; d < 160; d += 2) if (!terrainWater(B[0] + dx * d, B[1] + dz * d)) { if (!best || d < best.d) best = { d, dx, dz }; break; }
+      }
+      if (best) {
+        const nx = -best.dx, nz = -best.dz; // מהיבשה אל המים
+        const ux = -nz, uz = nx;
+        for (const o of [-75, -25, 25, 75]) {
+          const x = B[0] + best.dx * (best.d + 13) + ux * o, z = B[1] + best.dz * (best.d + 13) + uz * o;
+          if (terrainWater(x, z) || !terrainWater(x + nx * 30, z + nz * 30)) continue;
+          crane(env.geo(x, z, 'walls'), x, z, ux, uz, nx, nz, cranes % 2 ? '#E06A1A' : '#2F7FD1', env.H(x, z) + 0.3);
+          cranes++;
+        }
+      }
+    }
+    for (const p of cranes ? [] : piers) {
       const ring = normRing(p.a.poly);
       // הצלע הארוכה שפונה למים
       let best = -1, bestL = 0;

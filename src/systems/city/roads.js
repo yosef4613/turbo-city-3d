@@ -160,7 +160,7 @@ export function prepareRoads(world, env) {
     const out = [];
     for (let i = 0; i < ss.length - 1; i++) {
       const a = ss[i], b = ss[i + 1];
-      const nseg = Math.max(1, Math.ceil((b - a) / 6));
+      const nseg = Math.max(1, Math.ceil((b - a) / (q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
       for (let k = 0; k < nseg; k++) out.push(a + ((b - a) * k) / nseg);
     }
     out.push(s1);

@@ -142,6 +142,21 @@ export function buildAreas(world, env) {
       }
       continue;
     }
+    // תרני תאורה גבוהים בחצרות, ברחבה ובחניונים (אור לבן בלילה)
+    if (a.kind === 'yard' || a.kind === 'apron' || a.kind === 'parking') {
+      const wg = env.geo(ax.cx, ax.cz, 'walls');
+      const P = (s2, t) => [ax.cx + ax.ux * s2 - ax.uz * t, ax.cz + ax.uz * s2 + ax.ux * t];
+      const hM = a.kind === 'parking' ? 12 : 24;
+      const step = a.kind === 'parking' ? 40 : 70;
+      for (let s2 = ax.lo + step / 2; s2 < ax.hi; s2 += step) {
+        const [x, z] = P(s2, (ax.wlo + ax.whi) / 2);
+        const y = env.H(x, z);
+        wg.cyl(x, y - 0.3, z, 0.35, 0.22, hM + 0.3, 8, col('#AEB4BA'), [K.PLAIN, 0, 3, 0]);
+        wg.box(x, y + hM, z, 3.2, 1.2, 0.5, Math.atan2(ax.uz, ax.ux), col('#5B6166'), [K.PLAIN, 0, 3, 0]);
+        wg.box(x, y + hM - 0.08, z, 3.0, 1.0, 0.1, Math.atan2(ax.uz, ax.ux), col('#F4F8FF'), [K.LAMP, 0, 3, 0], { bottom: true, noTop: true });
+        if (env.spots) env.spots.push([x, z, hM * 1.7, 0xe8f0ff, 0.6]);
+      }
+    }
     if (a.kind === 'runway') {
       const L = ax.hi - ax.lo, W = ax.whi - ax.wlo;
       const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];

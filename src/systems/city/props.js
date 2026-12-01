@@ -140,6 +140,17 @@ export function buildProps(world, net, signalHeads, env, mats) {
     lampSets.push({ kind, list, pole, head, spot });
     group.add(pole.mesh, head, spot);
   }
+  // כתמי אור נוספים (תרנים בנמל ובחניונים)
+  const xs = env.spots || [];
+  let extraSpot = null;
+  if (xs.length) {
+    extraSpot = new THREE.InstancedMesh(spotGeo, spotMat, xs.length);
+    xs.forEach(([x, z, r, c, k], i) => {
+      extraSpot.setMatrixAt(i, pose(x, env.H(x, z) + 0.4, z, 0, r, 1, r));
+      extraSpot.setColorAt(i, tmpC.set(c).multiplyScalar(k));
+    });
+    group.add(extraSpot);
+  }
   let lastNight = -1;
   function setLampColors(night) {
     for (const set of lampSets) {

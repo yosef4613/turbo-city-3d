@@ -111,8 +111,8 @@ if (fKind == 1.0 || fKind == 4.0) {
   avgCov = ww * 0.52 * 0.8;
   glass = mix(m * (1.0 - roll), avgCov, far);
   base = mix(base, vec3(0.62, 0.62, 0.60), roll * m * (1.0 - far));
-  lit = mix(step(rnd, uLit) * m * (1.0 - roll * 0.9), uLit * avgCov, far);
-  litCol = rnd2 < 0.6 ? vec3(1.0, 0.82, 0.55) : vec3(0.80, 0.90, 1.0);
+  lit = mix(step(rnd, uLit * 0.75) * m * (1.0 - roll * 0.9), uLit * 0.75 * avgCov, far);
+  litCol = rnd2 < 0.62 ? vec3(1.0, 0.68, 0.36) : vec3(0.75, 0.86, 1.0);
 }
 else if (fKind == 2.0) {
   // סרט חלונות (משרדים): פס זכוכית לכל קומה, עמודונים
@@ -121,8 +121,8 @@ else if (fKind == 2.0) {
   avgCov = 0.58;
   glass = mix(m * (1.0 - mull * 0.85), avgCov, far);
   base = mix(base, vec3(0.70, 0.73, 0.75), m * mull * (1.0 - far));
-  lit = mix(step(rnd, uLit * 0.9) * m, uLit * 0.9 * avgCov, far);
-  litCol = rnd2 < 0.35 ? vec3(1.0, 0.86, 0.62) : vec3(0.86, 0.93, 1.0);
+  lit = mix(step(rnd, uLit * 0.45) * m, uLit * 0.45 * avgCov, far);
+  litCol = rnd2 < 0.35 ? vec3(1.0, 0.75, 0.45) : vec3(0.78, 0.88, 1.0);
   rough = 0.6;
 }
 else if (fKind == 3.0 || fKind == 11.0) {
@@ -141,8 +141,8 @@ else if (fKind == 3.0 || fKind == 11.0) {
   base = mix(base, frameCol, frame * (1.0 - far));
   if (far > 0.0) base = mix(base, mix(tint0 * 0.42, frameCol, 1.0 - avgCov), far);
   float panel = h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr));
-  lit = mix(step(panel, uLit * 0.85) * (1.0 - frame) * (0.6 + 0.4 * fv), uLit * 0.85 * 0.8, far);
-  litCol = panel < 0.18 ? vec3(1.0, 0.88, 0.66) : vec3(0.82, 0.91, 1.0);
+  lit = mix(step(panel, uLit * 0.38) * (1.0 - frame) * (0.6 + 0.4 * fv), uLit * 0.38 * 0.7, far);
+  litCol = panel < 0.25 ? vec3(1.0, 0.76, 0.46) : vec3(0.74, 0.86, 1.0);
   glassTint = tint0 * 0.42 * (0.85 + 0.3 * h31(vec3(seed, col, floor(flr * 0.5) + 5.0)));
   jit = (panel - 0.5) * 0.07;
   metal = 0.35; rough = 0.25;
@@ -153,7 +153,7 @@ else if (fKind == 7.0) {
   avgCov = 0.6;
   glass = mix(m * step(0.25, rnd2), avgCov * 0.75, far);
   lit = mix(step(rnd, uLit) * glass, uLit * avgCov * 0.75, far);
-  litCol = vec3(1.0, 0.84, 0.6);
+  litCol = vec3(1.0, 0.7, 0.4);
 }
 else if (fKind == 5.0 || fKind == 8.0) {
   // גלי פח (מחסנים) / מכולה: צלעות אנכיות; במחסן — שורת חלונות עליונה
@@ -214,9 +214,14 @@ if (fKind == 14.0) {
   base = mix(base, vec3(0.16, 0.17, 0.18), (1.0 - m) * 0.0);
   base = mix(base, base * 0.55 + vec3(0.03), fasc * step(ex, 0.5));
   m = max(m, door);
-  glass = mix(m, 0.7, far);
-  lit = mix(m, 0.7, far) * (0.55 + 0.45 * step(0.25, rnd));
-  litCol = vec3(1.0, 0.9, 0.72);
+  // מוצגים בפנים: מדפים כהים בגובה שונה ועמוד באמצע
+  float shelf = (1.0 - smoothstep(0.0, 0.03, abs(fract(fu * 3.0 + rnd) - 0.5) - 0.32)) * step(f.y, 1.2 + rnd * 1.2);
+  float midM = 1.0 - smoothstep(0.0, 0.02, abs(fu - 0.5) - 0.012);
+  float lm = m * (1.0 - 0.65 * shelf) * (1.0 - midM);
+  base = mix(base, vec3(0.12), m * midM * (1.0 - far));
+  glass = mix(m * (1.0 - midM), 0.7, far);
+  lit = mix(lm, 0.55, far) * (0.35 + 0.4 * step(0.25, rnd)) * step(0.12, rnd);
+  litCol = mix(vec3(1.0, 0.8, 0.55), vec3(0.85, 0.92, 1.0), step(0.6, rnd));
   glassTint = vec3(0.12, 0.13, 0.13);
   rough = 0.7;
 }
@@ -236,8 +241,11 @@ vec3 gInterior = glassTint * (0.9 + 0.4 * rnd2);
 base = mix(base, gInterior, glass);
 rough = mix(rough, 0.08, glass);
 metal = mix(metal, 0.0, glass);
-float nightLit = lit * uNight;
-emis += litCol * nightLit * (1.6 + 1.6 * rnd2);
+float nightLit = lit * uNight * (1.0 - 0.35 * far);
+// פנים החדר: תקרה בהירה, חלק תחתון כהה יותר, וילון חלקי לחלק מהחלונות
+float interior = mix(0.55, 1.0, smoothstep(0.3, 0.85, fv));
+float curtain = step(0.7, rnd2) * (1.0 - smoothstep(0.0, 0.04, abs(fu - 0.5) - 0.18));
+emis += litCol * nightLit * (0.32 + 0.42 * rnd2) * interior * (1.0 - 0.5 * curtain * (1.0 - far));
 // ביום — מעט אור פנים כדי שהזכוכית לא תהיה שחורה לגמרי
 emis += glassTint * glass * 0.08 * (1.0 - uNight);
 diffuseColor.rgb = base;
@@ -391,9 +399,9 @@ export function nightAt(tod) {
 // כמה חלונות דולקים: הרבה בערב, מעט אחרי חצות
 export function litAt(tod) {
   const t = tod < 12 ? tod + 24 : tod; // 12..36
-  if (t < 19) return 0.55;
-  if (t < 23) return 0.62 - (t - 19) * 0.03;
-  if (t < 26) return 0.5 - (t - 23) * 0.08;
-  if (t < 29.5) return 0.26;
-  return 0.26 + (t - 29.5) * 0.1;
+  if (t < 19) return 0.5;
+  if (t < 23) return 0.55 - (t - 19) * 0.03;
+  if (t < 26) return 0.43 - (t - 23) * 0.06;
+  if (t < 29.5) return 0.25;
+  return 0.25 + (t - 29.5) * 0.08;
 }
