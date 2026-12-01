@@ -1,138 +1,447 @@
-// רכבי התנועה הרחוקים — שכבה אחת של InstancedMesh (מהירות שלב 3, איכות נמוכה: HD 620).
-// הרכב המלא שייך ל-vehicles (גוף, זכוכית, אורות, זוהר, גלגלים — כמה קריאות ציור לכל רכב). רכב תנועה רחוק מהמצלמה
-// (מעל FAR_OUT מ', חוזר מתחת ל-FAR_IN — היסטרזיס נגד הבהוב) מוסתר (object3d(vid).visible = false — אחרי frame של
-// vehicles, שמחליטה מחדש בכל פריים) ומצויר כאן כגוף פשוט: קופסת מרכב + תא נוסעים כהה, בצבע של הרכב.
-// סה"כ: 2 קריאות ציור לכל הרכבים הרחוקים (רכב / אוטובוס-משאית) + 1 לאורות בלילה. ללא הקצאות בפריים.
+// השכבה הרחוקה של התנועה — BatchedMesh אחד (קריאת ציור אחת לכל הסוגים, ועוד אחת במעבר הצל) — מהירות 45, HD 620.
+// · רכבי תנועה: הרכב המלא שייך ל-vehicles (גוף, זכוכית, פרטים, אורות, זוהר, גלגלים — ~6 קריאות לכל רכב). רכב תנועה
+//   רחוק מהמצלמה (מעל FAR_OUT מ', חוזר מתחת ל-FAR_IN — היסטרזיס נגד הבהוב; ב-low ‏55/47, אחרת 90/78) מוסתר
+//   (object3d(vid).visible = false — אחרי frame של vehicles, שמחליטה מחדש בכל פריים) ומצויר כאן כצללית לפי הדגם:
+//   חתכים לאורך הרכב שנדגמים פעם אחת מהגאומטריה של vehicles עצמה (shell + glass): מכסה מנוע, שמשה משופעת, גג, תא מטען,
+//   פס חלונות כהה, צבע הגוף (כולל חלקים בצבע קבוע — האוטובוס הלבן עם הפס), גלגלים כהים ופנסים (נדלקים בלילה).
+//   ~150 משולשים לרכב. רכבי צפירה — תמיד מלאים.
+// · ב-low: רכב תנועה קרוב שכולו מחוץ לשדה הראייה (עם שוליים לצל) מוסתר — הגלגלים של vehicles (InstancedMesh בלי חיתוך)
+//   מצוירים גם כשהרכב מאחורי המצלמה.
+// · תחבורה (transit.js): קרונות הרכבת והאוניות הרחוקים — אותה שכבה (shape + put), גוף וחלונות בקריאה אחת.
+// הצבעים: color (צבע קבוע) · aFx = [ערבוב לצבע הרכב, מילוי יום, סוג זוהר (1 פנס, 2 פנס אחורי, 3 חלון), 0].
+// ללא הקצאות בפריים (הצללית של דגם נבנית פעם אחת, בפעם הראשונה שהוא רחוק).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const FAR_OUT = 90, FAR_IN = 78;
-const CAP_CAR = 64, CAP_BIG = 24, CAP_LIGHT = CAP_CAR + CAP_BIG;
-const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Color(0xf2f2ee);
+const FAR_LOW = [55, 47], FAR_DEF = [90, 78];
+const MAX_INST = 160, CAP_CARS = 140;
+const CULL_PAD = 6;
+const NB = 48;
+const GLASS = new THREE.Color(0x0f161d), RUBBER = new THREE.Color(0x141618), HEAD = new THREE.Color(0xcfd7de), TAIL = new THREE.Color(0x6a0b10), WHITE = new THREE.Color(1, 1, 1);
+const _m = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+const _fr = new THREE.Frustum(), _sph = new THREE.Sphere();
 
-// קופסה ביחידות של הרכב: x ∈ [x0,x1] (רוחב), y ∈ [y0,y1] (גובה מהקרקע), z ∈ [z0,z1] (אורך; קדימה = ‎-z), גוון (צבע קודקוד);
-// top — גוון הפאה העליונה (גג צבוע מעל תא נוסעים כהה)
-function box(x0, x1, y0, y1, z0, z1, shade, top = shade) {
-  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
-  g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  const n = g.attributes.position.count, col = new Float32Array(n * 3).fill(shade);
-  col.fill(top, 8 * 3, 12 * 3); // סדר הפאות ב-BoxGeometry: ‎+x, ‎-x, ‎+y (8–11), ‎-y, ‎+z, ‎-z
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv');
-  return g;
+// ---------- בונה גאומטריה: משולשים עם נורמל שטוח, צבע ו-aFx לקודקוד ----------
+function builder() {
+  const P = [], N = [], C = [], F = [];
+  const tri = (a, b, c, col, fx, hint) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const l = Math.hypot(nx, ny, nz);
+    if (l < 1e-7) return;
+    nx /= l; ny /= l; nz /= l;
+    if (hint && nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) { const t = b; b = c; c = t; nx = -nx; ny = -ny; nz = -nz; }
+    for (const p of [a, b, c]) { P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); C.push(col.r, col.g, col.b); F.push(fx[0], fx[1], fx[2], fx[3]); }
+  };
+  return {
+    tri,
+    quad(a, b, c, d, col, fx, hint) { tri(a, b, c, col, fx, hint); tri(a, c, d, col, fx, hint); },
+    // גאומטריה קיימת (position, normal, אופציונלי color) — צבע קבוע או מהקודקודים, ו-fx אחד לכולם
+    add(g, col, fx) {
+      const p = g.attributes.position, n = g.attributes.normal, cc = col ? null : g.attributes.color, idx = g.index;
+      const cnt = idx ? idx.count : p.count;
+      for (let k = 0; k < cnt; k++) {
+        const i = idx ? idx.getX(k) : k;
+        P.push(p.getX(i), p.getY(i), p.getZ(i));
+        if (n) N.push(n.getX(i), n.getY(i), n.getZ(i)); else N.push(0, 1, 0);
+        if (cc) C.push(cc.getX(i), cc.getY(i), cc.getZ(i)); else C.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
+        F.push(fx[0], fx[1], fx[2], fx[3]);
+      }
+    },
+    count: () => P.length / 3,
+    build() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      g.setAttribute('aFx', new THREE.Float32BufferAttribute(F, 4));
+      g.computeBoundingSphere();
+      return g;
+    },
+  };
 }
-function quad(x0, x1, y0, y1, z, back, rgb) {
-  const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
-  if (!back) g.rotateY(Math.PI); // הפנים קדימה (‎-z)
-  g.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
-  const n = g.attributes.position.count, col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set(rgb, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv');
-  return g;
+
+// ---------- הצללית של דגם מהגאומטריה של vehicles ----------
+// עוברים על המשולשים של shell ו-glass ודוגמים NB חתכים לאורך הרכב: גובה עליון ותחתון, רוחב מתחת ומעל קו החלונות,
+// תחום הזכוכית, שמשה "עליונה" (קדמית/אחורית — נורמל כלפי מעלה), וצבע ממוצע של הצד ושל הגג (aPaint: צבע קבוע + מסכת צבע).
+function forTris(g, fn) {
+  const p = g.attributes.position, idx = g.index;
+  const n = idx ? idx.count : p.count;
+  for (let k = 0; k + 2 < n; k += 3) fn(idx ? idx.getX(k) : k, idx ? idx.getX(k + 1) : k + 1, idx ? idx.getX(k + 2) : k + 2);
+}
+function sampleProfile(o, L) {
+  const shell = o.children[0], glass = o.children[1];
+  const sg = shell && shell.isMesh ? shell.geometry : null, gg = glass && glass.isMesh ? glass.geometry : null;
+  if (!sg || !sg.attributes.position || !sg.attributes.aPaint) return null;
+  const S = {
+    top: new Float32Array(NB).fill(-1e9), bot: new Float32Array(NB).fill(1e9), xlo: new Float32Array(NB), xhi: new Float32Array(NB),
+    gb: new Float32Array(NB).fill(1e9), gt: new Float32Array(NB).fill(-1e9), gUp: new Float32Array(NB),
+    side: new Float32Array(NB * 5), roof: new Float32Array(NB * 5), // r,g,b,mix,weight
+  };
+  const binOf = (z) => Math.max(0, Math.min(NB - 1, Math.floor(((z + L / 2) / L) * NB)));
+  const pts = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // החיתוך של משולש עם המישור z=zc → עד 3 נקודות (x,y) במערך pts; מחזיר את מספרן
+  const cut = (P, i0, i1, i2, zc) => {
+    let k = 0;
+    const I = [i0, i1, i2];
+    for (let e = 0; e < 3; e++) {
+      const a = I[e], b = I[(e + 1) % 3];
+      const az = P.getZ(a), bz = P.getZ(b);
+      if ((az - zc) * (bz - zc) > 0) continue;
+      const t = bz === az ? 0 : (zc - az) / (bz - az);
+      pts[k * 2] = P.getX(a) + (P.getX(b) - P.getX(a)) * t;
+      pts[k * 2 + 1] = P.getY(a) + (P.getY(b) - P.getY(a)) * t;
+      k++;
+    }
+    return k;
+  };
+  const scan = (g, fn) => {
+    const P = g.attributes.position;
+    forTris(g, (i0, i1, i2) => {
+      const z0 = P.getZ(i0), z1 = P.getZ(i1), z2 = P.getZ(i2);
+      const zmin = Math.min(z0, z1, z2), zmax = Math.max(z0, z1, z2);
+      const b0 = binOf(zmin), b1 = binOf(zmax);
+      const ax = P.getX(i1) - P.getX(i0), ay = P.getY(i1) - P.getY(i0), az = z1 - z0;
+      const bx = P.getX(i2) - P.getX(i0), by = P.getY(i2) - P.getY(i0), bz = z2 - z0;
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, nl = Math.hypot(nx, ny, nz) || 1;
+      for (let b = b0; b <= b1; b++) {
+        const zc = Math.max(zmin, Math.min(zmax, -L / 2 + ((b + 0.5) / NB) * L));
+        const k = cut(P, i0, i1, i2, zc);
+        if (k) fn(b, k, nx / nl, ny / nl, nz / nl, nl / 2, i0, i1, i2);
+      }
+    });
+  };
+  if (gg && gg.attributes.position) {
+    scan(gg, (b, k, nx, ny) => {
+      for (let j = 0; j < k; j++) { const y = pts[j * 2 + 1]; if (y < S.gb[b]) S.gb[b] = y; if (y > S.gt[b]) S.gt[b] = y; if (y > S.top[b]) S.top[b] = y; }
+      // שמשה קדמית / אחורית (או גג זכוכית): פונה למעלה, לא לצד
+      if (Math.abs(ny) > 0.25 && Math.abs(nx) < 0.6) S.gUp[b] = 1;
+    });
+  }
+  const pa = sg.attributes.aPaint;
+  scan(sg, (b, k, nx, ny, nz, area, i0, i1, i2) => {
+    const belt = S.gt[b] > S.gb[b] + 0.06 ? S.gb[b] : 1e9;
+    let ymid = 0;
+    for (let j = 0; j < k; j++) {
+      const x = Math.abs(pts[j * 2]), y = pts[j * 2 + 1];
+      ymid += y / k;
+      if (y > S.top[b]) S.top[b] = y;
+      if (y < S.bot[b]) S.bot[b] = y;
+      if (y <= belt + 0.03) { if (x > S.xlo[b]) S.xlo[b] = x; } else if (x > S.xhi[b]) S.xhi[b] = x;
+    }
+    // צבע: הממוצע של שלושת הקודקודים (צבע קבוע / לבן לחלק הצבוע) ומסכת הצבע, משוקלל בשטח
+    const A = ny > 0.6 ? S.roof : Math.abs(nx) > 0.5 && ymid < belt ? S.side : null;
+    if (!A || area <= 0) return;
+    for (const i of [i0, i1, i2]) {
+      const m = pa.getW(i);
+      A[b * 5] += area * (m + (1 - m) * pa.getX(i)); A[b * 5 + 1] += area * (m + (1 - m) * pa.getY(i)); A[b * 5 + 2] += area * (m + (1 - m) * pa.getZ(i));
+      A[b * 5 + 3] += area * m; A[b * 5 + 4] += area;
+    }
+  });
+  // תאים ריקים — מהשכן
+  for (let pass = 0; pass < 2; pass++) for (let b = 0; b < NB; b++) {
+    if (S.top[b] > -1e8) continue;
+    const nb = pass ? b + 1 : b - 1;
+    if (nb < 0 || nb >= NB || S.top[nb] < -1e8) continue;
+    S.top[b] = S.top[nb]; S.bot[b] = S.bot[nb]; S.xlo[b] = S.xlo[nb]; S.xhi[b] = S.xhi[nb];
+  }
+  for (let b = 0; b < NB; b++) if (S.top[b] < -1e8) return null;
+  // תחתית אחת לכל האורך (הנמוכה — סף הדלתות): מעל הגלגלים בגוף המלא יש קשתות; כאן הגלגלים מצוירים על הצד
+  let bmin = 1e9;
+  for (let b = 0; b < NB; b++) if (S.bot[b] < bmin) bmin = S.bot[b];
+  S.bot.fill(Math.max(0.05, bmin));
+  return S;
+}
+
+// הצללית: חתכים בנקודות השבירה של קו הגג (דאגלס־פויקר) ובמעברי הזכוכית; בין חתכים — 4 פאות לכל צד
+function buildSilhouette(o, a, dbg = null) {
+  const L = a.len, W = a.wid, H = a.hgt;
+  const S = sampleProfile(o, L);
+  const B = builder();
+  const zc = (b) => -L / 2 + ((b + 0.5) / NB) * L;
+  const hasG = (b) => S.gt[b] > S.gb[b] + 0.06;
+  // החתכים
+  const keep = new Uint8Array(NB);
+  keep[0] = keep[NB - 1] = 1;
+  const dp = (i, j, tol) => {
+    let best = -1, bd = tol;
+    for (let k = i + 1; k < j; k++) {
+      const t = (zc(k) - zc(i)) / (zc(j) - zc(i));
+      const d = Math.abs(S.top[k] - (S.top[i] + (S.top[j] - S.top[i]) * t));
+      if (d > bd) { bd = d; best = k; }
+    }
+    if (best < 0) return;
+    keep[best] = 1;
+    dp(i, best, tol); dp(best, j, tol);
+  };
+  dp(0, NB - 1, Math.max(0.04, H * 0.03));
+  for (let b = 1; b < NB; b++) if (hasG(b) !== hasG(b - 1) || S.gUp[b] !== S.gUp[b - 1]) { keep[b] = 1; keep[b - 1] = 1; }
+  const st = [];
+  for (let b = 0; b < NB; b++) if (keep[b]) st.push(b);
+  // חתך: [z, תחתית, קו חלונות, ראש החלון, גג, רוחב למטה, רוחב בחלון, רוחב בגג]
+  const sec = st.map((b, i) => {
+    const z = i === 0 ? -L / 2 : i === st.length - 1 ? L / 2 : zc(b);
+    const T = S.top[b], Bo = Math.max(0.02, Math.min(S.bot[b], T - 0.2));
+    const xl = Math.min(W / 2, S.xlo[b] || W * 0.46);
+    if (!hasG(b)) return [z, Bo, T, T, T, xl, xl, xl];
+    const belt = Math.max(Bo + 0.1, Math.min(S.gb[b], T));
+    let win = Math.min(S.gt[b], T);
+    if (T - win < 0.12) win = T;
+    const xh = Math.min(xl, S.xhi[b] || xl * 0.9);
+    return [z, Bo, belt, win, T, xl, xl + (xh - xl) * 0.75, xh];
+  });
+  if (dbg) dbg.sec = sec;
+  // הצבע של קטע (b0..b1): ממוצע של התאים
+  const col = (A, b0, b1, out) => {
+    let r = 0, g = 0, bl = 0, m = 0, w = 0;
+    for (let b = b0; b <= b1; b++) { r += A[b * 5]; g += A[b * 5 + 1]; bl += A[b * 5 + 2]; m += A[b * 5 + 3]; w += A[b * 5 + 4]; }
+    if (w <= 0) return false;
+    out.c.setRGB(r / w, g / w, bl / w); out.m = m / w;
+    return true;
+  };
+  const frac = (f, b0, b1) => { let n = 0; for (let b = b0; b <= b1; b++) n += f(b) ? 1 : 0; return n / (b1 - b0 + 1); };
+  const sideC = { c: new THREE.Color(1, 1, 1), m: 1 }, roofC = { c: new THREE.Color(1, 1, 1), m: 1 }, prevSide = { c: new THREE.Color(1, 1, 1), m: 1 };
+  const fx = (m, glow = 0) => [m, 1, glow, 0];
+  for (let i = 0; i + 1 < sec.length; i++) {
+    const b0 = st[i], b1 = Math.max(b0, st[i + 1] - (i + 1 < sec.length - 1 ? 1 : 0));
+    if (col(S.side, b0, b1, sideC)) { prevSide.c.copy(sideC.c); prevSide.m = sideC.m; } else { sideC.c.copy(prevSide.c); sideC.m = prevSide.m; }
+    if (!col(S.roof, b0, b1, roofC)) { roofC.c.copy(sideC.c); roofC.m = sideC.m; }
+    const glassBand = frac(hasG, b0, b1) > 0.5, glassTop = frac((b) => S.gUp[b] > 0 && hasG(b), b0, b1) > 0.5;
+    const p = sec[i], q = sec[i + 1];
+    for (const s of [1, -1]) {
+      const v = (X, Y, Z) => [s * X, Y, Z];
+      const hs = [s, 0, 0], hw = [s, 0.35, 0], ht = [0, 1, 0];
+      B.quad(v(p[5], p[1], p[0]), v(q[5], q[1], q[0]), v(q[5], q[2], q[0]), v(p[5], p[2], p[0]), sideC.c, fx(sideC.m), hs);
+      B.quad(v(p[5], p[2], p[0]), v(q[5], q[2], q[0]), v(q[6], q[3], q[0]), v(p[6], p[3], p[0]), glassBand ? GLASS : sideC.c, fx(glassBand ? 0 : sideC.m), hw);
+      B.quad(v(p[6], p[3], p[0]), v(q[6], q[3], q[0]), v(q[7], q[4], q[0]), v(p[7], p[4], p[0]), sideC.c, fx(sideC.m), hw);
+      B.quad(v(p[7], p[4], p[0]), v(q[7], q[4], q[0]), [0, q[4], q[0]], [0, p[4], p[0]], glassTop ? GLASS : roofC.c, fx(glassTop ? 0 : roofC.m), ht);
+    }
+  }
+  // חזית ואחור
+  for (const [i, hz, b] of [[0, -1, st[0]], [sec.length - 1, 1, st[st.length - 1]]]) {
+    const p = sec[i], h = [0, 0, hz];
+    if (!col(S.side, Math.max(0, b - 3), Math.min(NB - 1, b + 3), sideC)) { sideC.c.set(1, 1, 1); sideC.m = 1; }
+    B.quad([-p[5], p[1], p[0]], [p[5], p[1], p[0]], [p[5], p[2], p[0]], [-p[5], p[2], p[0]], sideC.c, fx(sideC.m), h);
+    B.quad([-p[5], p[2], p[0]], [p[5], p[2], p[0]], [p[6], p[3], p[0]], [-p[6], p[3], p[0]], hasG(b) ? GLASS : sideC.c, fx(hasG(b) ? 0 : sideC.m), h);
+    B.quad([-p[6], p[3], p[0]], [p[6], p[3], p[0]], [p[7], p[4], p[0]], [-p[7], p[4], p[0]], sideC.c, fx(sideC.m), h);
+  }
+  // גלגלים: מהמופעים של vehicles (המרכז במערכת המקומית); בלי — לפי בסיס הגלגלים
+  let wheels = null;
+  for (const ch of o.children) if (ch.isInstancedMesh && ch.count >= 4) { wheels = ch; break; }
+  const wp = [];
+  if (wheels) {
+    const e = wheels.instanceMatrix.array;
+    for (let k = 0; k < Math.min(wheels.count, 8); k++) if (Math.abs(e[k * 16 + 12]) > 0.2 && e[k * 16 + 13] > 0.15) wp.push([e[k * 16 + 12], e[k * 16 + 13], e[k * 16 + 14]]);
+  }
+  if (wp.length < 4) {
+    wp.length = 0;
+    const r = Math.min(0.5, H * 0.22), hw = W / 2 - 0.15;
+    for (const z of [-a.wb / 2, a.wb / 2]) for (const s of [1, -1]) wp.push([s * hw, r, z]);
+  }
+  const atZ = (z) => S.xlo[Math.max(0, Math.min(NB - 1, Math.floor(((z + L / 2) / L) * NB)))] || W / 2;
+  // גלגל: מתומן כהה על הצד (בולט 2 ס"מ מהגוף) ופס הצמיג בחצי התחתון — נראה גם מלפנים / מאחור מתחת לפגוש
+  const f0 = [0, 0, 0, 0];
+  for (const [x, r, z] of wp) {
+    const s = Math.sign(x), xi = Math.abs(x) - 0.12, xo = Math.max(Math.abs(x) + 0.1, Math.min(W / 2, atZ(z)) + 0.02);
+    const P = (k, X) => { const t = (k + 0.5) * (Math.PI / 4); return [s * X, r - Math.cos(t) * r, z + Math.sin(t) * r]; };
+    const c = [s * xo, r, z];
+    for (let k = 0; k < 8; k++) {
+      B.tri(c, P(k, xo), P(k + 1, xo), RUBBER, f0, [s, 0, 0]);
+      const m = (k + 1) * (Math.PI / 4); // אמצע הצלע
+      if (Math.cos(m) > -0.2) B.quad(P(k, xi), P(k + 1, xi), P(k + 1, xo), P(k, xo), RUBBER, f0, [0, -Math.cos(m), Math.sin(m)]);
+    }
+  }
+  // פנסים: לפי הפנסים של vehicles (קבוצה 0 קדמי, 1 אחורי — LG ב-mesh_car), אחרת ליד קו החלונות
+  const lb = [[1e9, -1e9, 1e9, -1e9], [1e9, -1e9, 1e9, -1e9]];
+  const lg = o.children[3] && o.children[3].isMesh ? o.children[3].geometry : null;
+  if (lg && lg.attributes.aGrp) {
+    const P = lg.attributes.position, G = lg.attributes.aGrp;
+    for (let i = 0; i < P.count; i++) {
+      const g = Math.round(G.getX(i)), z = P.getZ(i);
+      if (!(g === 0 && z < 0) && !(g === 1 && z > 0)) continue;
+      const x = Math.abs(P.getX(i)), y = P.getY(i), e = lb[g];
+      if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y;
+    }
+  }
+  for (let g = 0; g < 2; g++) {
+    const e = lb[g], p = g ? sec[sec.length - 1] : sec[0];
+    if (!(e[1] > e[0] + 0.03 && e[3] > e[2] + 0.02)) { e[0] = p[5] * 0.5; e[1] = p[5] * 0.92; e[2] = Math.max(p[1] + 0.1, p[2] - 0.22); e[3] = Math.max(e[2] + 0.1, p[2] - 0.06); }
+    e[0] = Math.max(0.05, Math.min(e[0], p[5] * 0.8)); e[1] = Math.min(e[1], p[5] - 0.01);
+    const z = p[0] + (g ? 0.02 : -0.02), h = [0, 0, g ? 1 : -1];
+    for (const s of [1, -1]) B.quad([s * e[0], e[2], z], [s * e[1], e[2], z], [s * e[1], e[3], z], [s * e[0], e[3], z], g ? TAIL : HEAD, [0, 0, g ? 2 : 1, 0], h);
+  }
+  return B.build();
+}
+// דגם בלי גאומטריה מוכרת (גיבוי של vehicles): קופסה עם תא נוסעים
+function boxSilhouette(a) {
+  const L = a.len, W = a.wid, H = a.hgt, B = builder();
+  const big = a.kind !== 'car';
+  const box = (x0, x1, y0, y1, z0, z1, c, m) => {
+    const f = [m, 1, 0, 0];
+    B.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], c, f, [0, 1, 0]);
+    for (const s of [1, -1]) { const x = s > 0 ? x1 : x0; B.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], c, f, [s, 0, 0]); }
+    for (const s of [1, -1]) { const z = s > 0 ? z1 : z0; B.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, f, [0, 0, s]); }
+  };
+  if (big) { box(-W / 2, W / 2, 0.15 * H, 0.55 * H, -L / 2, L / 2, WHITE, 1); box(-W / 2 + 0.02, W / 2 - 0.02, 0.55 * H, 0.85 * H, -L / 2, L / 2, GLASS, 0); box(-W / 2, W / 2, 0.85 * H, H, -L / 2, L / 2, WHITE, 1); }
+  else { box(-W / 2, W / 2, 0.12 * H, 0.6 * H, -L / 2, L / 2, WHITE, 1); box(-W * 0.43, W * 0.43, 0.6 * H, H, -L * 0.2, L * 0.3, GLASS, 0); }
+  return B.build();
+}
+
+// לבדיקות (node): החתכים והמשולשים של צללית
+export function _debugSilhouette(o, a) {
+  const dbg = {};
+  const g = buildSilhouette(o, a, dbg);
+  return { tris: g.attributes.position.count / 3, sec: dbg.sec };
 }
 
 export function createFarCars({ ctx, root, isSiren }) {
-  // רכב: מרכב נמוך לכל האורך + תא נוסעים צר יותר (זכוכית כהה) מעט מאחורי האמצע
-  const carG = mergeGeometries([box(-0.5, 0.5, 0.1, 0.58, -0.5, 0.5, 1), box(-0.43, 0.43, 0.58, 1, -0.2, 0.3, 0.55, 1)], false);
-  // אוטובוס / משאית: קופסה אחת + פס חלונות כהה
-  const bigG = mergeGeometries([box(-0.5, 0.5, 0.08, 0.55, -0.5, 0.5, 1), box(-0.49, 0.49, 0.55, 0.85, -0.5, 0.5, 0.32), box(-0.5, 0.5, 0.85, 1, -0.5, 0.5, 1)], false);
-  const W = [1, 0.95, 0.8], Rd = [1, 0.08, 0.05];
-  const lightG = mergeGeometries([
-    quad(-0.45, -0.25, 0.38, 0.5, -0.505, false, W), quad(0.25, 0.45, 0.38, 0.5, -0.505, false, W),
-    quad(-0.45, -0.28, 0.4, 0.5, 0.505, true, Rd), quad(0.28, 0.45, 0.4, 0.5, 0.505, true, Rd),
-  ], false);
-  const bodyM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
-  // מילוי: לרכב המלא יש מפת סביבה (השתקפות שמיים) — בלי זה הגוף הפשוט נראה כהה מדי ביום. תוספת קבועה לפי צבע הרכב
-  // ועוצמת היום (כמו envMapIntensity ב-vehicles)
-  const uFill = { value: 0.3 };
-  bodyM.onBeforeCompile = (sh) => {
-    sh.uniforms.uFill = uFill;
-    sh.fragmentShader = 'uniform float uFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill;');
+  const U = { uFill: { value: 0.3 }, uHead: { value: 0 }, uTail: { value: 0 }, uWin: { value: 0.04 } };
+  // DoubleSide: המטוס (כנפיים דקות) — לגופים הסגורים אין הבדל נראה
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide });
+  // צבע: קבוע, או מעורבב לצבע של המופע (aFx.x). מילוי יום (aFx.y): לרכב המלא יש מפת סביבה — בלי זה הצללית כהה מדי ביום.
+  // זוהר (aFx.z): פנס קדמי / אחורי (כשהאורות דולקים), חלון (בלילה)
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'attribute vec4 aFx;\nvarying vec4 vFx;\n' + sh.vertexShader.replace('#include <color_vertex>', `vFx = aFx;
+      vColor = vec4( color, 1.0 );
+      #ifdef USE_BATCHING_COLOR
+        vColor.rgb = mix( color, color * getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb, aFx.x );
+      #endif`);
+    sh.fragmentShader = 'uniform float uFill, uHead, uTail, uWin;\nvarying vec4 vFx;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * ( uFill * vFx.y );
+      if ( vFx.z > 3.5 ) totalEmissiveRadiance += diffuseColor.rgb * 2.5;
+      else if ( vFx.z > 0.5 ) totalEmissiveRadiance += vFx.z < 1.5 ? vec3( 1.0, 0.93, 0.8 ) * uHead : vFx.z < 2.5 ? vec3( 1.0, 0.05, 0.03 ) * uTail : vec3( 1.0, 0.69, 0.35 ) * uWin;`);
   };
-  bodyM.customProgramCacheKey = () => 'traffic-far-fill';
-  const lightM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  const mk = (g, m, cap, name) => {
-    const im = new THREE.InstancedMesh(g, m, cap);
-    im.name = name;
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    im.frustumCulled = false; // הרכבים מפוזרים סביב השחקן — גבול משותף לא חוסך כלום
-    im.count = 0;
-    im.visible = false;
-    root.add(im);
-    return im;
-  };
-  const cars = mk(carG, bodyM, CAP_CAR, 'traffic-far-cars');
-  const bigs = mk(bigG, bodyM, CAP_BIG, 'traffic-far-big');
-  // צבע לכל מופע (setColorAt יוצר את instanceColor בפעם הראשונה — כאן, לא בפריים)
-  for (const im of [cars, bigs]) { im.setColorAt(0, _c.set(0xffffff)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
-  const lights = mk(lightG, lightM, CAP_LIGHT, 'traffic-far-lights');
-  lights.renderOrder = 3;
+  mat.customProgramCacheKey = () => 'traffic-far-batch';
 
-  function lightsOn() {
-    const R = ctx.api('render');
+  let bm = null, failed = false;
+  let used = 0, shown = 0;
+  const geoOf = new Map(); // דגם → מזהה גאומטריה
+  function ensure(verts) {
+    if (failed) return false;
+    try {
+      if (!bm) {
+        bm = new THREE.BatchedMesh(MAX_INST, Math.max(24000, verts * 2), undefined, mat);
+        bm.name = 'traffic-far';
+        bm.sortObjects = false; // אטום — בלי מיון (וקריאה ל-sort בכל פריים)
+        bm.frustumCulled = false; // החיתוך — לכל מופע (perObjectFrustumCulled)
+        bm.visible = false;
+        root.add(bm);
+      } else if (bm.unusedVertexCount < verts) bm.setGeometrySize(bm._maxVertexCount + Math.max(verts, 16000), bm._maxIndexCount);
+      return true;
+    } catch (e) { failed = true; ctx.warn('traffic: השכבה הרחוקה לא נבנתה — ' + e.message); return false; }
+  }
+  function addGeo(g) {
+    if (!ensure(g.attributes.position.count)) return -1;
+    try { return bm.addGeometry(g); } catch (e) { ctx.warn('traffic: גאומטריה רחוקה — ' + e.message); return -1; } finally { g.dispose(); }
+  }
+  // מופע: מזהה גאומטריה, מטריצה וצבע; false — אין מקום (ממשיכים לצייר את המקור)
+  function put(gid, m, color) {
+    if (gid < 0 || !bm || used >= MAX_INST) return false;
+    if (used >= bm.instanceCount) bm.addInstance(gid); else bm.setGeometryIdAt(used, gid);
+    bm.setMatrixAt(used, m);
+    bm.setColorAt(used, color);
+    bm.setVisibleAt(used, true);
+    used++;
+    return true;
+  }
+
+  function lightsOn(R) {
     if (!R || !R.isNight) return false;
     if (R.isNight()) return true;
     const w = R.weather ? R.weather() : null;
     return w === 'fog' || w === 'storm' || w === 'rain';
   }
 
-  // agents — רשימת הסוכנים של התנועה (a.vid, a.kind, a.len, a.wid, a.hgt, a.type, a.far)
-  function frame(agents) {
-    const R = ctx.api('render'), V = ctx.api('vehicles');
-    const cam = R && R.camera ? R.camera() : null;
+  let cam = null, low = false, night = false;
+  // כלי בדיקה (?test&far=all): כל רכבי התנועה בשכבה הרחוקה — לצילום הצלליות מקרוב
+  const forceAll = !!(ctx.params && ctx.params.get && ctx.params.get('test') != null && ctx.params.get('far') === 'all');
+  function begin() {
+    const R = ctx.api('render');
+    cam = R && R.camera ? R.camera() : null;
+    low = !!(R && R.quality && R.quality() === 'low');
     const sd = R && R.sunDirection ? R.sunDirection() : null;
     const day = sd ? Math.max(0, Math.min(1, sd.y * 2.2 + 0.1)) : 1;
-    uFill.value = 0.04 + 0.34 * day;
-    let nc = 0, nb = 0, nl = 0;
-    if (cam && V && V.object3d) {
-      const cp = cam.position;
-      const on = lightsOn();
-      for (let i = 0; i < agents.length; i++) {
-        const a = agents[i];
-        const o = V.object3d(a.vid);
-        // vehicles מסתירה רכב מעבר לטווח הציור — אז גם כאן לא מציירים
-        if (!o || !o.visible) { a.far = false; continue; }
-        const p = o.position;
-        const dx = p.x - cp.x, dy = p.y - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz;
-        const lim = a.far ? FAR_IN : FAR_OUT;
-        a.far = d2 > lim * lim && !isSiren(a.type);
-        if (!a.far) continue;
-        const big = a.kind !== 'car';
-        const im = big ? bigs : cars;
-        const k = big ? nb : nc;
-        if (k >= (big ? CAP_BIG : CAP_CAR)) { a.far = false; continue; }
-        _s.set(a.wid, a.hgt, a.len);
-        _m.compose(p, o.quaternion, _s);
-        im.setMatrixAt(k, _m);
-        // הצבע: חומר הצבע של הגוף (הילד הראשון — shell של vehicles), או צבע ההופעה
-        const sh = o.children[0];
-        const mc = sh && sh.material && sh.material.color;
-        if (mc && mc.isColor) _c.copy(mc); else _c.set(a.color ?? 0xd8d8d8);
-        // אוטובוס: הצבע של vehicles הוא רק הפס — רוב הגוף לבן
-        if (a.kind === 'bus') _c.lerp(_w, 0.65);
-        im.setColorAt(k, _c);
-        if (big) nb++; else nc++;
-        if (on && nl < CAP_LIGHT) lights.setMatrixAt(nl++, _m);
-        o.visible = false;
-      }
+    night = !!(R && R.isNight && R.isNight());
+    const on = lightsOn(R);
+    U.uFill.value = 0.04 + 0.34 * day;
+    U.uHead.value = on ? 1.6 : 0;
+    U.uTail.value = on ? 1.1 : 0;
+    U.uWin.value = night ? 1.6 : 0.04;
+    used = 0;
+    if (cam && low) {
+      cam.updateMatrixWorld();
+      _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      _fr.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth);
     }
-    fin(cars, nc);
-    fin(bigs, nb);
-    lights.count = nl;
-    lights.visible = nl > 0;
-    if (nl) lights.instanceMatrix.needsUpdate = true;
   }
 
-  function fin(im, n) {
-    im.count = n;
-    im.visible = n > 0;
-    if (n) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  // agents — רשימת הסוכנים של התנועה (a.vid, a.type, a.len, a.wid, a.hgt, a.kind, a.wb, a.far)
+  function cars(agents) {
+    const V = ctx.api('vehicles');
+    if (!cam || !V || !V.object3d) { for (let i = 0; i < agents.length; i++) agents[i].far = false; return; }
+    const cp = cam.position;
+    const FQ = low ? FAR_LOW : FAR_DEF, fo = FQ[0], fi = FQ[1];
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      const o = V.object3d(a.vid);
+      // vehicles מסתירה רכב מעבר לטווח הציור — אז גם כאן לא מציירים
+      if (!o || !o.visible) { a.far = false; continue; }
+      const p = o.position;
+      const dx = p.x - cp.x, dy = p.y - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz;
+      const siren = isSiren(a.type);
+      const lim = a.far ? fi : fo;
+      a.far = (d2 > lim * lim || forceAll) && !siren && used < CAP_CARS;
+      if (!a.far) {
+        // קרוב ומחוץ לשדה הראייה (low): מסתירים את כל הרכב — אחרת הגלגלים (בלי חיתוך) נשארים קריאת ציור
+        if (low && !siren) {
+          _sph.center.set(p.x, p.y + a.hgt * 0.5, p.z);
+          _sph.radius = a.len * 0.5 + CULL_PAD;
+          if (!_fr.intersectsSphere(_sph)) o.visible = false;
+        }
+        continue;
+      }
+      let gid = geoOf.get(a.type);
+      if (gid === undefined) {
+        let g = null;
+        try { g = buildSilhouette(o, a); } catch (e) { ctx.warn('traffic: צללית ' + a.type + ' — ' + e.message); }
+        gid = addGeo(g || boxSilhouette(a));
+        geoOf.set(a.type, gid);
+      }
+      _m.compose(p, o.quaternion, _one);
+      // הצבע: חומר הצבע של הגוף (הילד הראשון — shell של vehicles), או צבע ההופעה
+      const sh = o.children[0];
+      const mc = sh && sh.material && sh.material.color;
+      if (mc && mc.isColor) _c.copy(mc); else _c.set(a.color ?? 0xd8d8d8);
+      if (!put(gid, _m, _c)) { a.far = false; continue; }
+      o.visible = false;
+    }
+  }
+
+  // תחבורה: צורה מכמה חלקים [{g, glass?, glow?}] (צבעי הקודקודים; זכוכית — כהה; glow 3 חלון בלילה, 4 מואר תמיד) → מזהה,
+  // ‎-1 אם אין שכבה
+  function shape(parts) {
+    const B = builder();
+    for (const p of parts) if (p && p.g && p.g.attributes.position) B.add(p.g, p.glass ? GLASS : null, [0, 0, p.glow || 0, 0]);
+    return B.count() ? addGeo(B.build()) : -1;
+  }
+
+  function end() {
+    if (!bm) return;
+    for (let k = used; k < shown; k++) bm.setVisibleAt(k, false);
+    shown = used;
+    bm.visible = used > 0;
   }
 
   function dispose() {
-    for (const im of [cars, bigs, lights]) { root.remove(im); im.dispose(); }
-    carG.dispose(); bigG.dispose(); lightG.dispose(); bodyM.dispose(); lightM.dispose();
+    if (bm) { root.remove(bm); bm.dispose(); }
+    mat.dispose();
   }
-  return { frame, dispose, count: () => cars.count + bigs.count };
+  return {
+    begin, cars, end, shape, dispose,
+    // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
+    put: (gid, m) => put(gid, m, WHITE),
+    lowQ: () => low,
+    camera: () => cam,
+    count: () => used,
+  };
 }

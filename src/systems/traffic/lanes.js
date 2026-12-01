@@ -54,6 +54,7 @@ function mkLane(net, kind, xs, zs, extra) {
     portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
     zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
     cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined,
+    cross: undefined, act: false, mark: 0,
   }, extra || {});
   net.lanes.push(lane);
   return lane;

@@ -99,7 +99,8 @@ export function createFire({ ctx, root, rng, api, now }) {
       const t = now();
       const k = ev.state === 'start' ? 1 : ev.state === 'fighting' ? Math.max(0, 1 - ev.t / 28) : 0;
       const top = ev.y + ev.h;
-      flames.forEach((f, i) => {
+      for (let i = 0; i < flames.length; i++) {
+        const f = flames[i];
         const a = (i / flames.length) * Math.PI * 2;
         const r = ev.w * 0.45 * ((i % 3) / 3 + 0.3);
         const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph * 7) + 0.15 * Math.sin(t * 23 + i);
@@ -107,15 +108,16 @@ export function createFire({ ctx, root, rng, api, now }) {
         const sc = (3 + (i % 4)) * fl * k;
         f.s.scale.set(sc, sc * 1.5, 1);
         f.s.visible = k > 0.02;
-      });
-      smoke.forEach((p, i) => {
+      }
+      for (let i = 0; i < smoke.length; i++) {
+        const p = smoke[i];
         const u = (t * 0.06 + p.ph) % 1;
         const sm = ev.state === 'out' ? Math.max(0, 1 - ev.t / 30) : 1;
         p.s.position.set(ev.x + Math.sin(i * 2.1 + t * 0.2) * 3 + u * 14, top + 3 + u * 45, ev.z + Math.cos(i * 1.3) * 3 + u * 6);
         const sc = 6 + u * 22;
         p.s.scale.set(sc, sc, 1);
         p.s.material.opacity = (1 - u) * 0.55 * sm;
-      });
+      }
       light.position.set(ev.x, top + 3, ev.z);
       light.intensity = k * (40 + 15 * Math.sin(t * 13));
     },
