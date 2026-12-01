@@ -160,7 +160,7 @@ const deliver = {
     let o = s.objective;
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · מטען ${Math.max(0, Math.round(100 - st.dmg))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg))}%`;
     }
     return o;
   },

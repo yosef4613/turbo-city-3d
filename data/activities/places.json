@@ -2,6 +2,13 @@
  "version": 1,
  "note": "נוצר ב-tests/missions/gen_activities.mjs מתוך data/story/side.json ו-world.json — לא לערוך ביד. המפתח: \"x,z|mode\" של הנקודה המשוערת בסיפור.",
  "places": {
+  "1945,3345|foot": {
+   "x": 1945,
+   "z": 3353,
+   "heading": 1.571,
+   "label": "הטנדר הכחול של זאב",
+   "near": "airport_terminal"
+  },
   "912,1420|road": {
    "x": 902.9,
    "z": 1420.6,
@@ -21,6 +28,13 @@
    "z": 2227.6,
    "heading": 6.191,
    "label": null,
+   "near": "promenade"
+  },
+  "1035,1900|road": {
+   "x": 1045.7,
+   "z": 1899.5,
+   "heading": 3.092,
+   "label": "הכביש המקביל לטיילת",
    "near": "promenade"
   },
   "965,1265|road": {

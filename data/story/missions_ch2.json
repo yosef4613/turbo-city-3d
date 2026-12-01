@@ -46,6 +46,7 @@
       {"x": 925, "z": 1560, "approx": true, "near": "promenade"},
       "promenade",
       {"x": 935, "z": 2230, "approx": true, "near": "promenade"},
+      {"x": 1035, "z": 1900, "approx": true, "near": "promenade", "label": "הכביש המקביל לטיילת"},
       {"x": 965, "z": 1265, "approx": true, "near": "promenade", "label": "הסיבוב ליד המרינה"},
       "marina"
      ],

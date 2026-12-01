@@ -52,6 +52,8 @@ window.__bot = (() => {
     for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     const total = lens[lens.length - 1];
     const k0 = key(M.active());
+    const tg0 = (M.active() || {}).target;
+    const tkey = (t) => t ? Math.round(t.x) + ',' + Math.round(t.z) : '';
     let s = 0, i = 1, ticks = 0, stuck = 0, rev = 0, hits = 0, maxK = 0, unstuck = 0, revs = 0;
     const trail = [];
     const at = (d) => { d = Math.max(0, Math.min(total, d)); let j = 1; while (j < pts.length - 1 && lens[j] < d) j++; const t = (d - lens[j - 1]) / Math.max(1e-6, lens[j] - lens[j - 1]); return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * t, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * t]; };
@@ -86,7 +88,8 @@ window.__bot = (() => {
       vmax = Math.min(vmax, 3 + Math.sqrt(Math.max(0, left - (o.stopShort || 4))) * 2.2);
       if (o.slowEnd && left < 30) vmax = Math.min(vmax, 2.5);
       const endD = Math.hypot(pts[pts.length - 1][0] - v.x, pts[pts.length - 1][1] - v.z);
-      if (left < (o.stopShort || 4) + 1 || endD < (o.stopShort || 4) + 1) vmax = 0;
+      if (!o.race && (left < (o.stopShort || 4) + 1 || endD < (o.stopShort || 4) + 1)) vmax = 0;
+      if (o.race) vmax = Math.max(vmax, 12);
       maxK = Math.max(maxK, Math.round(spd * 3.6));
       // תקיעה: נוסעים אחורה קצת
       if (spd < 0.8 && ticks > 60) stuck += N; else stuck = Math.max(0, stuck - N);
@@ -106,7 +109,7 @@ window.__bot = (() => {
       T.step(N);
       ticks += N;
       const a = M.active();
-      if (key(a) !== k0) { off(); return { why: 'step', ticks, s, total, maxK, unstuck, trail, ms: Math.round(performance.now() - rt0) }; }
+      if (key(a) !== k0 || (o.race && tkey(a && a.target) !== tkey(tg0))) { off(); return { why: 'step', ticks, s, total, maxK, unstuck, trail, ms: Math.round(performance.now() - rt0) }; }
       if (o.until && o.until()) { off(); return { why: 'until', ticks, s, total, maxK, unstuck, trail }; }
       if (vmax === 0 && spd < 1.5) { off(); return { why: 'end', ticks, s, total, maxK, unstuck, trail }; }
     }
@@ -117,7 +120,7 @@ window.__bot = (() => {
 })();
 `;
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
 const errors = [];
@@ -224,6 +227,7 @@ async function playMission(id) {
   s = await st();
   if (!s.a || s.a.id !== id) { ok(`${id}: G מתחיל`, false, JSON.stringify(s.a) + ' p=' + Math.round(s.p.x) + ',' + Math.round(s.p.z)); return false; }
   const seq0 = seq;
+  const s0toasts = s.ui.toastsShown;
   let guard = 0, last = '', same = 0;
   let lastMoney = s.money;
   while (guard++ < 300) {
@@ -249,6 +253,16 @@ async function playMission(id) {
     }
     if (a.target) {
       const tg = a.target;
+      // היעד הוא רכב (רדיוס קטן — "קח את הגרר"): נוסעים עד לידו ונכנסים אליו
+      if ((tg.radius || 10) <= 5) {
+        const tv = await ev((t) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.nearest(t.x, t.z, 5); return id && id !== P.vehicle() ? id : null; }, tg);
+        if (tv) {
+          const p = (await st()).p;
+          if (Math.hypot(tg.x - p.x, tg.z - p.z) > 25 && s.vid) await driveTo({ x: tg.x, z: tg.z }, { stopShort: 14, slowEnd: true });
+          await enterVehicle(tv);
+          continue;
+        }
+      }
       const onFootStep = !s.vid;
       if (onFootStep) {
         await walkTo({ x: tg.x, z: tg.z });
@@ -256,7 +270,7 @@ async function playMission(id) {
         continue;
       }
       const slow = a.type === 'deliver' || a.type === 'drive_to';
-      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : 19 });
+      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : 19, race: a.type === 'race' && a.phase === 'run' });
       log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ׳ משחק, שיא ${r.maxK} קמ"ש (${r.why}${r.ms ? ', ' + Math.round(r.ms / 1000) + ' שנ׳ אמת' : ''}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''})`);
       if (r.unstuck) notes.push(`${id}/${a.stepId}: הרכב נתקע ${r.unstuck} פעמים — ${JSON.stringify(r.trail.slice(-4))}`);
       if (r.why === 'timeout') log('   מסלול: ' + JSON.stringify(r.trail));
@@ -281,10 +295,12 @@ async function playMission(id) {
   const evs = evlog.filter((e) => e.seq > seq0);
   const failed = evs.filter((e) => e.type === 'mission:failed' && e.p.id === id);
   const completed = evs.some((e) => e.type === 'mission:completed' && e.p.id === id);
-  const toasts = s.ui.toastsShown;
+  const toasts = s.ui.toastsShown - (s0toasts || 0);
+  const phoneMsgs = evs.filter((e) => e.type === 'ui:phone-message' || e.type === 'audio:voice-start').length;
   timings.push({ id, secs, failed: failed.length, money: s.money - lastMoney });
   ok(`${id}: הושלמה במשחק המשולב (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} דק׳${failed.length ? ', כישלונות: ' + failed.map((f) => f.p.reason).join(',') : ''})`, completed, completed ? '' : JSON.stringify(s.a));
   msgCount[id] = toasts;
+  log(`   הודעות קצרות (toast) במשימה: ${toasts} · שורות קול/שיחה: ${phoneMsgs} · ${(toasts / Math.max(1, secs / 60)).toFixed(1)} הודעות לדקה`);
   return completed;
 }
 

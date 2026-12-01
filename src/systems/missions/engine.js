@@ -661,15 +661,23 @@ export function createEngine(ctx, story, acts) {
     }
     if (retry) return doRetry();
     const p = readPos();
-    let best = null, bd = START_RADIUS * START_RADIUS;
-    for (const a of [...storyAvail, ...offers]) {
-      if (!a.at) continue;
-      const d = (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2;
-      if (d <= bd) { bd = d; best = a; }
-    }
-    if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
+    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמחכה ("לחץ G כדי לענות") → עבודה/מירוץ שהסמן שלהם כאן.
+    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתי)
+    const nearest = (list) => {
+      let best = null, bd = START_RADIUS * START_RADIUS;
+      for (const a of list) {
+        if (!a.at) continue;
+        const d = (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2;
+        if (d <= bd) { bd = d; best = a; }
+      }
+      return best;
+    };
+    const story = nearest(storyAvail);
+    if (story) return start(story.id);
     const call = storyAvail.find((a) => !a.at);
     if (call) return start(call.id);
+    const best = nearest(offers);
+    if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
     return false;
   }
@@ -688,7 +696,8 @@ export function createEngine(ctx, story, acts) {
   function checkPrompt(p) {
     if (M) return;
     let near = null;
-    for (const a of [...storyAvail, ...offers]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= START_RADIUS * START_RADIUS) { near = a; break; }
+    const callWaiting = storyAvail.some((a) => !a.at);
+    for (const a of [...storyAvail, ...(callWaiting ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= START_RADIUS * START_RADIUS) { near = a; break; }
     if (near && promptNear !== near.id) {
       promptNear = near.id;
       comms.notify(`G — ${near.kind === 'story' ? 'להתחלת' : 'התחל'}: ${near.def.title}`, { ms: 3500, now: true });
