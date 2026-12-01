@@ -269,7 +269,8 @@ export default function create() {
           if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
           else lastVeh = { x: p.x, z: p.z };
         }
-        if (mode === 'foot' && Math.hypot(p.x - doorOut.x, p.z - doorOut.z) < DOOR_R) {
+        const still = mode === 'foot' || (mode === 'drive' && Math.abs(p.kmh || 0) < 5);
+        if (still && Math.hypot(p.x - doorOut.x, p.z - doorOut.z) < DOOR_R) {
           say('E — להיכנס הביתה', 'home', 2200);
           if (input.pressed('action')) enter();
         }
