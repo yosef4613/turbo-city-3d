@@ -264,14 +264,7 @@ export function buildNet(world, opts = {}) {
       const xw = j.type === 'junction' && L.length >= 3 && (q.cls === 'avenue' || q.cls === 'street') && !alley && (j.n.signal || hash1(j.ni * 13 + k) < 0.45);
       if (xw) margin = 4.6;
       t = Math.min(t + margin, q.L * 0.45);
-      if (j.type === 'round') {
-        // הנתיב הנכנס/יוצא לא מתקרב לטבעת: חותכים עד שקו האמצע רחוק מהמרכז rc + 6.5
-        const need = j.rc + 6.5;
-        for (let d = t; d < q.L * 0.6; d += 0.5) {
-          const p = at(q.pts, q.cum, it.end === 0 ? d : q.L - d);
-          if (Math.hypot(p[0] - cx, p[1] - cz) >= need) { t = Math.max(t, d); break; }
-        }
-      }
+
       if (it.end === 0) { q.trimA = t; q.marginA = margin; } else { q.trimB = t; q.marginB = margin; }
     }
   }
@@ -637,7 +630,7 @@ function computeAllConflicts(net) {
 // "אזור הדדי" — מי שמגיע ראשון עובר, השני מחכה לפני האזור (drive.js).
 function computeRoadZones(net) {
   const R = 2.6, R2 = R * R, CELL = 3;
-  const roads = net.lanes.filter((l) => l.kind === 'road' && !l.bridge);
+  const roads = net.lanes.filter((l) => (l.kind === 'road' || l.kind === 'ring') && !l.bridge);
   let total = 0;
   for (const l of roads) total += Math.ceil(l.L / 1.2) + l.xs.length;
   const PX = new Float64Array(total), PZ = new Float64Array(total), PS = new Float64Array(total), PL = new Int32Array(total);
@@ -671,6 +664,7 @@ function computeRoadZones(net) {
         if (mi === li) continue;
         if ((PX[q] - x) ** 2 + (PZ[q] - z) ** 2 >= R2) continue;
         const l = lanes[li], m = lanes[mi], ms = PS[q];
+        if (l.kind === 'ring' && m.kind === 'ring') continue;
         // ההמשך הישיר (קצה של אחד ליד תחילת השני) — לא אזור
         if (l.endNode === m.startNode && s > l.L - 3 && ms < 3) continue;
         if (m.endNode === l.startNode && ms > m.L - 3 && s < 3) continue;

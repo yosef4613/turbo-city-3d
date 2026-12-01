@@ -411,7 +411,7 @@ export function createDriver(env) {
     a.s = pr.s;
     a.d = pr.d;
     a.laneDist = pr.dist;
-    if (a.tail && (a.lane !== a.tailLane || a.s - a.len / 2 > 0.2)) tailRemove(a);
+    if (a.tail && (a.lane !== a.tailLane || a.s - a.len / 2 > (a.lane.kind === "conn" ? 3.5 : 0.5))) tailRemove(a);
     // שחרור הזמנות: האחורי עבר את תחילת הנתיב שאחרי המחבר, או שהמחבר כבר לא בדרך
     for (let k = a.holds.length - 1; k >= 0; k--) {
       const c = a.holds[k];
@@ -455,6 +455,15 @@ export function createDriver(env) {
           break;
         }
       }
+      // על מחבר: מי שיצא מאותו נתיב לכיוון אחר (התפצלות) ועדיין צמוד — לפניי
+      if (depth === 0 && ln.kind === 'conn' && ln.from >= 0) {
+        const F = L[ln.from];
+        if (F.tails) for (const t of F.tails) {
+          if (t === a || t.lane === ln) continue;
+          const rel = t.s - a.s;
+          if (rel > 0.01) considerLead(rel - t.len / 2 - front, t.v, t, 'tail');
+        }
+      }
       const ts = ln.tails;
       if (ts) for (const t of ts) {
         if (t === a) continue;
@@ -466,6 +475,19 @@ export function createDriver(env) {
         if (g === a) continue;
         const rel = base + g.s;
         if (rel > 0.01) considerLead(rel - g.len / 2 - front, g.v, g, 'ghost');
+      }
+      // נכנסים לכיכר: רכב בטבעת שקרוב יותר לנקודת המיזוג — נכנס לפניי (גם אחרי שקיבלתי את המחבר)
+      if (depth > 0 && ln.kind === 'ring') {
+        const pc = depth >= 2 ? a.path[depth - 2] : a.lane;
+        if (pc && pc.kind === 'conn' && pc.entryRing >= 0) {
+          const P = net.rings[pc.entryRing].ports[pc.entryPort];
+          const U = P && P.inLane != null ? L[P.inLane] : null;
+          if (U && U.cars) for (const h of U.cars) {
+            if (h === a || h.pseudo) continue;
+            const dh = U.L - h.s;
+            if (dh < base + 1.5 && dh > -h.len) considerLead(base - dh - h.len / 2 - front, h.v, h, 'merge');
+          }
+        }
       }
       if (depth > 0 && ln.inbound) {
         for (const m of ln.inbound) {
