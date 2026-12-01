@@ -32,7 +32,8 @@ float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yz
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 float fbm2(vec2 p){ return vnoise(p) * 0.6 + vnoise(p * 2.13 + 7.1) * 0.3 + vnoise(p * 4.7 + 3.3) * 0.1; }
-float bmask(vec2 p, vec2 lo, vec2 hi, vec2 aa){ vec2 a = smoothstep(lo - aa, lo + aa, p) * (1.0 - smoothstep(hi - aa, hi + aa, p)); return a.x * a.y; }
+// aa > 0 תמיד (סבב 3): smoothstep עם קצוות זהים = חלוקה באפס בזמן קומפילציה (D3D11 X4008 ב-Windows)
+float bmask(vec2 p, vec2 lo, vec2 hi, vec2 aa){ aa = max(aa, vec2(1e-4)); vec2 a = smoothstep(lo - aa, lo + aa, p) * (1.0 - smoothstep(hi - aa, hi + aa, p)); return a.x * a.y; }
 vec3 skyRefl(vec3 r){
   float up = clamp(r.y, -1.0, 1.0);
   vec3 sky = mix(uSkyHor, uSkyTop, pow(max(up, 0.0), 0.55));
@@ -166,7 +167,7 @@ else if (fKind == 5.0 || fKind == 8.0) {
     base *= 0.85 + 0.25 * dirt;
     rough = 0.6; metal = 0.3;
   } else if (ex > 0.5) {
-    float m = bmask(vec2(0.5, f.y), vec2(0.0, ex - 2.0), vec2(1.0, ex - 0.8), vec2(0.0, aa.y * flH));
+    float m = bmask(vec2(0.5, f.y), vec2(0.0, ex - 2.0), vec2(1.0, ex - 0.8), vec2(1e-4, aa.y * flH));
     glass = m * 0.8;
     lit = m * uLit * 0.6;
     litCol = vec3(0.9, 0.95, 1.0);
@@ -210,7 +211,7 @@ if (fKind == 14.0) {
     m = inArch * step(0.08, f.y);
   }
   float door = bmask(vec2(fu, f.y), vec2(0.38, 0.0), vec2(0.62, 2.6), vec2(aa.x, aa.y * flH)) * step(0.62, rnd);
-  float fasc = bmask(vec2(0.5, f.y), vec2(0.0, 3.3), vec2(1.0, 4.4), vec2(0.0, aa.y * flH));
+  float fasc = bmask(vec2(0.5, f.y), vec2(0.0, 3.3), vec2(1.0, 4.4), vec2(1e-4, aa.y * flH));
   base = mix(base, vec3(0.16, 0.17, 0.18), (1.0 - m) * 0.0);
   base = mix(base, base * 0.55 + vec3(0.03), fasc * step(ex, 0.5));
   m = max(m, door);

@@ -97,7 +97,7 @@ const EXTRA_FINAL = /* glsl */`
 	tcCol = mix( tcCol, uGroundColor, smoothstep( 0.0, -0.12, direction.y ) );
 	#endif
 	tcCol += uFlash * vec3( 0.75, 0.8, 1.0 ) * ( 0.4 + 0.6 * tcUp );
-	gl_FragColor = vec4( tcCol, 1.0 );
+	gl_FragColor = vec4( min( max( tcCol, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 ); // בלי NaN/Inf (סבב 3)
 `;
 
 function buildFragment() {

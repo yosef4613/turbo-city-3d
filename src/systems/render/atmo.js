@@ -64,6 +64,9 @@ const FRAGMENT = /* glsl */`
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, tcFogCol, fogFactor );
 #endif
+	// הגנה (סבב 3): NaN/Inf מפיקסל אחד (חלוקה באפס בשיידר כלשהו) נמרח ב-bloom על חצי מסך — "מסך שחור".
+	// ב-D3D11 (ANGLE ב-Windows) max/min מחזירים את הערך שאינו NaN; הגבול העליון — מתחת למקסימום של HalfFloat.
+	gl_FragColor.rgb = min( max( gl_FragColor.rgb, vec3( 0.0 ) ), vec3( 6.0e4 ) );
 `;
 
 // אותה פונקציה בשיידרים שלנו (שמיים, מים): צבע הערפל לכיוון dir

@@ -1,9 +1,12 @@
 // הלולאה: צעד סימולציה קבוע של 1/60 שנייה (update), ופריים לכל ציור (frame עם alpha לאינטרפולציה).
-// עד MAX_STEPS צעדים לפריים — אם המחשב איטי, המשחק מאט במקום "להתפוצץ".
+// עד MAX_STEPS צעדים לפריים, ובתקציב זמן (STEP_BUDGET_MS) — כך שגם ב-6–10 fps המשחק רץ במהירות אמיתית
+// (קודם: 5 צעדים = "הילוך איטי" מתחת ל-12 fps — דוח ה-GPU של הבעלים). רק אם הסימולציה עצמה איטית מדי
+// (התקציב נגמר) — המשחק מאט במקום "להתפוצץ" (בלי ספירלת מוות).
 // במצב בדיקה הלולאה לא מריצה סימולציה לבד (manual) — רק step(n) מקדם אותה, כך שהתוצאה דטרמיניסטית.
 
 export const STEP = 1 / 60;
-const MAX_STEPS = 5;
+const MAX_STEPS = 15; // 0.25 שנ׳ — כמו הגבול של real
+const STEP_BUDGET_MS = 40; // זמן סימולציה מרבי לפריים
 
 export function createLoop({ update, frame, manual = false }) {
   let acc = 0;
@@ -28,12 +31,14 @@ export function createLoop({ update, frame, manual = false }) {
     if (!manual) {
       acc += real;
       let n = 0;
+      const t0 = performance.now();
       while (acc >= STEP && n < MAX_STEPS) {
         stepOnce();
         acc -= STEP;
         n++;
+        if (performance.now() - t0 > STEP_BUDGET_MS) break;
       }
-      if (n === MAX_STEPS) acc = 0;
+      if (acc >= STEP) acc = 0; // לא הספקנו — מוותרים על השארית (מאטים) במקום לצבור חוב
     }
     fps.frames++;
     fps.t += real;
