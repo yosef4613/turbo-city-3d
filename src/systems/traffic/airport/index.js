@@ -20,6 +20,16 @@ export function withAirport(transit, { ctx, world, root }) {
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
     return transit;
   }
+  // השחקן מתחיל ליד הרחבה (המיקום בעלייה, או משחק שמור שנטען — core:loaded, לפני שמסך הטעינה נעלם): הלוגואים נטענים כבר עכשיו
+  const nearPlayer = () => {
+    try {
+      if (ctx.status && ctx.status('player') !== 'ok') return false;   // לא קוראים ל-api של מערכת שעוד לא עלתה
+      const p = ctx.api('player').position();
+      return !!(p && Number.isFinite(p.x) && fleet.near(p.x, p.z));
+    } catch { return false; }
+  };
+  if (nearPlayer()) fleet.preload();
+  try { ctx.on('core:loaded', () => { if (nearPlayer()) fleet.preload(); }); } catch { /* מתעלמים */ }
   // המטוסים הישנים של השדה (transit.js) — מוסתרים; מטוס הסיבוב מעל העיר (טורבו־פרופ) נשאר
   const oldPlanes = [];
   const grp = root.getObjectByName('transit');
