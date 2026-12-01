@@ -45,7 +45,7 @@ export function planRoute(net, x, z, heading, gx, gz) {
 }
 
 // מסלול "בורח": צומת אחרי צומת, בלי פניות פרסה — היציאה שהכי מתאימה לכיוון away (ולכיוון הנסיעה)
-export function fleeRoute(net, x, z, heading, away, length = 450) {
+export function fleeRoute(net, x, z, heading, away, length = 450, straight = 0.7) {
   const r = net.nearestRoad(x, z, 45);
   if (!r) return null;
   const e = r.edge;
@@ -64,7 +64,7 @@ export function fleeRoute(net, x, z, heading, away, length = 450) {
       const lp = l.edge.a === node.id ? l.edge.pts : [...l.edge.pts].reverse();
       const q = lp[Math.min(2, lp.length - 1)];
       const h = headingOf(q[0] - node.x, q[1] - node.z);
-      const s = Math.cos(wrapAngle(h - away)) + Math.cos(wrapAngle(h - dirH)) * 0.7;
+      const s = Math.cos(wrapAngle(h - away)) + Math.cos(wrapAngle(h - dirH)) * straight;
       if (s > bs) { bs = s; best = { l, lp }; }
     }
     if (!best) break;
@@ -138,7 +138,9 @@ export function steerTo(p, v, o) {
   // רוורס להיחלצות
   if (p.revT > 0) {
     p.revT -= o.dt;
-    c.brake = 1;
+    // vehicles: רוורס של נהג מחשב = controls.reverse + גז (הבלם לבד רק עוצר)
+    c.reverse = 1;
+    c.throttle = 0.6;
     c.steer = p.revSteer;
     return c;
   }
@@ -151,7 +153,14 @@ export function steerTo(p, v, o) {
     if (vT < 0.8 && Math.abs(sp) < 2) c.handbrake = 1; // עצירה במקום (בלם "רגיל" בעמידה = רוורס)
     else if (dv > 0) c.throttle = clamp(0.25 + dv * 0.3, 0, 1);
     else if (dv < -1.2 && sp > 0.5) c.brake = clamp(-dv * 0.14, 0, 1);
-    c.steer = clamp(ang * 2.1, -1, 1);
+    // pure pursuit: זווית הגלגלים שמובילה בקשת אל נקודת המטרה, מחולקת בזווית המרבית של vehicles במהירות הזו
+    // (maxSteer 0.62 → 0.13 בין 3 ל-45 מ"ש) — בלי היגוי־יתר שזורק את הרכב לקיר במהירות
+    const dist = Math.max(3, Math.hypot(o.tx - v.x, o.tz - v.z));
+    const wb = o.wb || 2.8;
+    const delta = Math.atan((2 * wb * Math.sin(ang)) / dist);
+    const asp = Math.abs(sp);
+    const lim = 0.62 + (0.13 - 0.62) * clamp((asp - 3) / 42, 0, 1);
+    c.steer = clamp((delta / lim) * 1.05, -1, 1);
     if (o.boostOk && dv > 6 && Math.abs(ang) < 0.12) c.boost = 1;
   }
   if (o.avoid) {
@@ -160,6 +169,9 @@ export function steerTo(p, v, o) {
     c.steer = clamp(c.steer + o.avoid.steer, -1, 1);
   }
   if (sp < -0.5) c.steer = -c.steer; // נוסעים אחורה בטעות — ההיגוי הפוך
+  // נוסעים אחורה (אחרי הסתובבות / רוורס): בולמים עד עצירה — ב-vehicles הרכב נשאר בהילוך אחורי עד מהירות ‎> −1 מ"ש,
+  // וגז בזמן הזה דוחף אותו עוד אחורה
+  if (sp < -0.4) { c.throttle = 0; c.boost = 0; c.brake = 1; c.reverse = 0; }
   // תקועים: מנסים לנסוע ולא זזים → רוורס עם היגוי הפוך
   if (c.throttle > 0.3 && Math.abs(sp) < 1.0) p.stuckT += o.dt;
   else p.stuckT = Math.max(0, p.stuckT - o.dt * 0.5);

@@ -1,13 +1,13 @@
 {
-  "_": "8 נקודות הצילום הקבועות (PLAN.md סעיף 14). מיקום = POI + היסט במטרים (dx מזרחה, dy למעלה, dz דרומה). day/night — השעה לצילום.",
+  "_": "8 נקודות הצילום הקבועות (PLAN.md סעיף 14). מיקום = POI + היסט במטרים (dx מזרחה, dy מעל הקרקע בנקודה עצמה, dz דרומה); y — גובה מוחלט (מעל מים). day/night — השעה לצילום. chase.right — היסט ימינה ממרכז הכביש (נתיב אמצעי, לא על הקו הצהוב). סבב 3: כל הנקודות נבדקו — המצלמה לא בתוך/צמודה לבניין (city.collidersNear) וקו הראייה פנוי (city.raycast).",
   "shots": [
-    { "id": "s1_skyline", "name": "קו הרקיע מהגשר התלוי", "from": { "poi": "river_bridge_suspension", "dx": -70, "dy": 28, "dz": 60 }, "to": { "poi": "city_square", "dx": 0, "dy": 45, "dz": 0 }, "fov": 55, "day": 17.6, "night": 22 },
-    { "id": "s2_promenade", "name": "הטיילת והמפרץ בשעת זהב", "from": { "poi": "promenade", "dx": 40, "dy": 7, "dz": -30 }, "to": { "poi": "promenade", "dx": -300, "dy": 0, "dz": 40 }, "fov": 60, "day": 18.4, "night": 21.5 },
-    { "id": "s3_oldtown", "name": "סמטה ליד השוק בעיר העתיקה", "from": { "poi": "old_town_market", "dx": 22, "dy": 1.8, "dz": 24 }, "to": { "poi": "old_town_market", "dx": 0, "dy": 4, "dz": 0 }, "fov": 62, "day": 11, "night": 22 },
-    { "id": "s4_hills", "name": "העיר מהתצפית בגבעות", "from": { "poi": "hills_lookout", "dx": 0, "dy": 14, "dz": 0 }, "to": { "poi": "city_square", "dx": 0, "dy": 0, "dz": 0 }, "fov": 50, "day": 16, "night": 23 },
-    { "id": "s5_lighthouse", "name": "המגדלור והגשר לאי מהמרינה", "from": { "poi": "marina", "dx": -40, "dy": 14, "dz": -20 }, "to": { "poi": "lighthouse", "dx": 0, "dy": 18, "dz": 0 }, "fov": 50, "day": 9.5, "night": 21 },
-    { "id": "s6_port", "name": "העגורנים והמכולות בנמל", "from": { "poi": "port_gate", "dx": 45, "dy": 26, "dz": -45 }, "to": { "poi": "port_containers", "dx": 0, "dy": 10, "dz": 0 }, "fov": 58, "day": 13, "night": 22 },
-    { "id": "s7_chase", "name": "מצלמת המרדף על הכביש הטבעתי", "chase": { "poi": "ring_road_north", "heading": 1.5708, "steps": 150 }, "day": 15, "night": 22 },
-    { "id": "s8_downtown", "name": "רחוב במרכז העסקים — מגדלי הזכוכית", "from": { "poi": "city_square", "dx": 0, "dy": 1.7, "dz": 70 }, "to": { "poi": "mall", "dx": 0, "dy": 35, "dz": 0 }, "fov": 65, "day": 12, "night": 22 }
+    { "id": "s1_skyline", "name": "קו הרקיע מהגשר התלוי", "from": { "poi": "river_bridge_suspension", "dx": -70, "dy": 36, "dz": 40 }, "to": { "poi": "city_square", "dx": 0, "dy": 45, "dz": 0 }, "fov": 55, "day": 17.6, "night": 22 },
+    { "id": "s2_promenade", "name": "הטיילת, הדקלים והמפרץ בשעת זהב", "from": { "poi": "promenade", "dx": -6, "dy": 3, "dz": 70 }, "to": { "poi": "promenade", "dx": -70, "dy": 2, "dz": -260 }, "fov": 60, "day": 18.4, "night": 21.5 },
+    { "id": "s3_oldtown", "name": "סמטה בעיר העתיקה ליד השוק (סמטת הכובעים)", "from": { "poi": "old_town_market", "dx": -35, "dy": 1.7, "dz": 123 }, "to": { "poi": "old_town_market", "dx": 20, "dy": 5, "dz": 96 }, "fov": 62, "day": 11, "night": 22 },
+    { "id": "s4_hills", "name": "העיר מהתצפית בגבעות", "from": { "poi": "hills_lookout", "dx": -25, "dy": 30, "dz": 20 }, "to": { "poi": "city_square", "dx": 0, "dy": 30, "dz": 0 }, "fov": 36, "day": 16, "night": 23 },
+    { "id": "s5_lighthouse", "name": "הגשר לאי והמגדלור", "from": { "poi": "island_bridge", "dx": 100, "y": 34, "dz": -60 }, "to": { "poi": "lighthouse", "dx": 40, "dy": 12, "dz": 10 }, "fov": 30, "day": 9.5, "night": 21 },
+    { "id": "s6_port", "name": "העגורנים והמכולות בנמל", "from": { "poi": "port_containers", "dx": 60, "dy": 30, "dz": -80 }, "to": { "poi": "port_containers", "dx": -100, "dy": 10, "dz": 20 }, "fov": 58, "day": 13, "night": 22 },
+    { "id": "s7_chase", "name": "מצלמת המרדף על הכביש הטבעתי", "chase": { "poi": "ring_road_north", "heading": 1.5708, "right": 5.5, "steps": 150 }, "day": 15, "night": 22 },
+    { "id": "s8_downtown", "name": "שדרות העצמאות במרכז העסקים — מגדלי הזכוכית", "from": { "poi": "city_square", "dx": 50, "dy": 1.7, "dz": 118 }, "to": { "poi": "city_square", "dx": 32, "dy": 40, "dz": -300 }, "fov": 65, "day": 12, "night": 22 }
   ]
 }

@@ -89,15 +89,31 @@ export function createDriver(env) {
       for (let i = 0; i < c.length; i++) { const r = c[i].s - c[i].len / 2; if (r < free && c[i] !== a) free = r; }
     }
     if (T.ghosts) for (const g of T.ghosts) { const r = g.s - g.len / 2; if (r < free && g !== a) free = r; }
-    if (T.inbound) for (const h of T.inbound) if (h !== a) free -= h.len + 2.2;
-    // נתיב קצר מאוד — מסתכלים גם על הבא אחריו (כדי לא לחסום את הקופסה)
-    if (free >= T.L - 0.01 && T.L < 14 && T.next.length === 1) {
-      const N = L[T.next[0]];
-      if (N.cars && N.cars.length) free = T.L + Math.min(N.L, N.cars[0].s - N.cars[0].len / 2);
-      else free = T.L + N.L;
+    // מי שבדרך לנתיב הזה — אלא אם הוא מאחוריי באותו נתיב (הוא ייכנס אחריי, לא לפניי)
+    if (T.inbound) for (const h of T.inbound) if (h !== a && !behindMe(h, a)) free -= h.len + 2.2;
+    // נתיב קצר מאוד (קטע של 1–14 מ' בין צמתים/כיכר) — מסתכלים גם על הבא אחריו במסלול שלי (או היחיד):
+    // אחרת רכב לא "נכנס" לקטע שקצר ממנו ונתקע לנצח מולו
+    if (free >= T.L - 0.01 && T.L < 14) {
+      let N = null;
+      if (a && a.path) { const k = a.path.indexOf(T); if (k >= 0 && a.path[k + 1]) N = a.path[k + 1]; }
+      if (!N && T.next.length === 1) N = L[T.next[0]];
+      if (!N && T.next.length > 1) {
+        // לא ידוע לאן ממשיכים: הקטע הבא הכי פנוי (הפנייה תיבחר שם)
+        let bf = -1;
+        for (const id of T.next) { const X = L[id]; const f = X.cars && X.cars.length ? X.cars[0].s - X.cars[0].len / 2 : X.L; if (f > bf) { bf = f; N = X; } }
+      }
+      if (N) {
+        let f2 = N.L;
+        if (N.cars) for (const c2 of N.cars) { if (c2 === a) continue; const r = c2.s - c2.len / 2; if (r < f2) f2 = r; }
+        if (N.ghosts) for (const g of N.ghosts) { if (g === a) continue; const r = g.s - g.len / 2; if (r < f2) f2 = r; }
+        if (N.holders) for (const h of N.holders) if (h !== a) f2 = Math.min(f2, Math.max(0, h.lane === N ? h.s - h.len / 2 : 0));
+        if (N.inbound) for (const h of N.inbound) if (h !== a && !behindMe(h, a)) f2 -= h.len + 2.2;
+        free = T.L + Math.max(0, f2);
+      }
     }
     return free;
   }
+  const behindMe = (h, a) => !!a && h.lane === a.lane && h.s < a.s;
   function tryAcquire(a, c, dEnd, from) {
     if (holds(a, c)) return true;
     from = from || L[c.from];
@@ -107,6 +123,14 @@ export function createDriver(env) {
       const st = sigState(sg, from.sig.phase, env.now());
       if (st === 'red') { a.jrr = 'signal'; return false; }
       if (st === 'yellow' && dEnd > (a.v * a.v) / (2 * 3.2) + 1.0) { a.jrr = 'signal'; return false; }
+    }
+    // לא מזמינים צומת לפני הרכב שלפניי בנתיב (שעדיין מחכה): אחרת הוא מחכה לי ואני לו — מעגל
+    if (from.cars) for (const h of from.cars) {
+      if (h === a || h.pseudo || h.s <= a.s) continue;
+      let go = false;
+      for (const c2 of h.holds) if (c2.from === from.id) { go = true; break; }
+      if (!go) { a.jrr = 'leader'; a.jBlock = h; return false; }
+      break;
     }
     // כניסה לכיכר: רווח בטבעת
     if (c.entryRing >= 0 && !ringGap(a, c)) { a.jrr = 'yield'; return false; }
@@ -118,7 +142,7 @@ export function createDriver(env) {
       if (hs && hs.length) {
         for (let m = 0; m < hs.length; m++) {
           const h = hs[m];
-          if (h === a) continue;
+          if (h === a || behindMe(h, a)) continue;
           if (progressOn(h, C) < conf[k].end) { a.jrr = 'junction'; a.jBlock = h; return false; }
         }
       }
@@ -129,7 +153,7 @@ export function createDriver(env) {
       for (let k = 0; k < conf.length; k++) {
         const C = L[conf[k].c];
         const w = C.waiter;
-        if (w && w !== a && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
+        if (w && w !== a && !behindMe(w, a) && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
           a.jrr = 'junction'; a.jBlock = w; return false;
         }
       }
@@ -449,7 +473,13 @@ export function createDriver(env) {
           if (c === a) continue;
           const rel = base + c.s;
           if (rel <= (depth === 0 ? 0.01 : -c.len)) continue;
-          if (c.pseudo && a.overtake && a.overtake.obj === c.ref) continue;
+          if (a.overtake && (c === a.overtake.obj || (c.pseudo && c.ref === a.overtake.obj))) {
+            // עוקפים אותו: כשיש מספיק רווח לרוחב — מתעלמים; עד אז — זוחלים לאט (עוצרים רק צמוד ממש)
+            if (ovClear(a, c)) continue;
+            const g = rel - c.len / 2 - front;
+            a.ovCreep = true;
+            if (g > 0.9) continue;
+          }
           if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > 2.6) continue;
           considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
@@ -505,7 +535,7 @@ export function createDriver(env) {
       }
       // רכבים בנתיב השכן שסוטים לתוך הנתיב שלי (משאית בפנייה, אוטובוס בתחנה)
       if (depth === 0 && ln.kind === 'road') {
-        for (const side of [ln.left, ln.right]) {
+        for (let si = 0; si < 2; si++) { const side = si ? ln.right : ln.left; // בלי מערך חדש בכל צעד (אותו סדר: שמאל, ימין)
           if (side < 0) continue;
           const nb = L[side];
           const sep = Math.abs(nb.off - ln.off) || 3.5;
@@ -529,8 +559,14 @@ export function createDriver(env) {
     return lead;
   }
 
+  // עקיפה: הרווח לרוחב ביני (שמאלה, d<0) לבין המכשול מספיק
+  function ovClear(a, c) {
+    const cd = c.pseudo ? (c.lat || 0) : (c.d || 0);
+    return cd - (a.d || 0) >= (a.wid + (c.wid || 1.9)) / 2 + 0.3;
+  }
+
   // ---------- צעד לסוכן ----------
-  const out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0 };
+  const out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
   function control(a, dt, V) {
     const p = a.p;
     const v = a.v;
@@ -541,7 +577,9 @@ export function createDriver(env) {
     // מהירות רצויה: מגבלת הכביש × הנהג, עקומות לפנים
     let v0 = ln.vmax * p.vf;
     if (a.behavior === 'flee' || a.behavior === 'race') v0 *= 1.35;
-    if (a.yieldT > 0) v0 = Math.min(v0, 2.5);
+    // רכב חירום מאחור: בנתיב הימני / היחיד — זזים הצידה ומאטים כמעט לעצירה; בנתיב אחר — מאטים ומחפשים לעבור ימינה
+    if (a.yieldT > 0) v0 = Math.min(v0, ln.kind === 'road' && ln.right >= 0 ? 7 : 2.5);
+    if (a.overtake) v0 = Math.min(v0, 9);
     if (a.shakenT > 0) v0 = 0;
     const horizon = Math.max(45, (v * v) / 2.4 + 22);
     // עקומות: v_allow = √(cap² + 2·b·d)
@@ -566,7 +604,9 @@ export function createDriver(env) {
     }
     v0 = Math.max(0.5, Math.min(v0, vcap));
     // מוביל
+    a.ovCreep = false;
     scanAhead(a, horizon);
+    if (a.ovCreep) v0 = Math.min(v0, 2.6);
     let acc = idm(v, v0, lead.gap, v - lead.v, p);
     if (lead.who) { a.reason = lead.kind === 'pseudo' ? 'player' : 'leader'; a.blockAgent = lead.kind === 'pseudo' ? null : lead.who; }
     // צומת: עצירה לפני קו העצירה עד שמקבלים הזמנה
@@ -681,7 +721,7 @@ export function createDriver(env) {
       // במהירות נמוכה: בלם יד (הבלם הרגיל עלול להפוך לרוורס)
       if (v < 0.9) { hb = brk > 0.05 ? 1 : 0; brk = 0; }
     }
-    if (v < -0.2) { hb = 1; brk = 0; thr = 0; }
+    if (v < -0.2 && !(a.revT > 0)) { hb = 1; brk = 0; thr = 0; }
     // ---------- הגה: מרדף טהור אחרי נקודה על הנתיב ----------
     const ld = Math.max(4.5, 1.3 * a.wb, Math.min(15, 3 + 0.5 * Math.abs(v)));
     pathPoint(a, a.s + ld, tmp);
@@ -695,10 +735,24 @@ export function createDriver(env) {
     const dist = Math.hypot(dx, dz) || 1;
     const delta = Math.atan((2 * a.wb * Math.sin(alpha)) / dist);
     const sv = Math.abs(v);
-    const lim = 0.58 - 0.455 * Math.min(1, sv / 45);
+    // זווית ההגה המרבית — אותה עקומה כמו ב-vehicles (physics: maxSteer → steerHi בין 3 ל-45 מ"ש), אחרת הפקודה
+    // "מוגזמת" ב-10–15% והרכב חותך פנימה (בכיכר — עד אבן השפה של האי)
+    const big = a.kind !== 'car';
+    const m0 = big ? 0.6 : 0.62, m1 = big ? 0.2 : 0.13;
+    const lim = m0 + (m1 - m0) * Math.min(1, Math.max(0, (sv - 3) / 42));
     let steer = delta / lim;
+    if (a.revT > 0 && v < -0.2) steer = a.revSteer;
     if (steer > 1) steer = 1; if (steer < -1) steer = -1;
-    out.throttle = thr; out.brake = brk; out.steer = steer; out.handbrake = hb; out.boost = 0;
+    // תקוע פיזית (נוגע בשפה / ברכב / בעמוד): נותן גז ולא זז — רוורס קצר עם הגה הפוך, ושוב קדימה
+    if (a.revT > 0) {
+      a.revT -= dt;
+      thr = 0.5; brk = 0; hb = 0; steer = a.revSteer;
+      a.I = 0;
+    } else if (thr > 0.3 && Math.abs(v) < 0.35) {
+      a.pushT = (a.pushT || 0) + dt;
+      if (a.pushT > 2.2) { a.pushT = 0; a.revT = 1.3; a.revSteer = -(Math.sign(steer) || 1) * 0.8; a.unstuck = (a.unstuck || 0) + 1; }
+    } else if (a.pushT) a.pushT = Math.max(0, a.pushT - dt);
+    out.throttle = thr; out.brake = brk; out.steer = steer; out.handbrake = hb; out.boost = 0; out.reverse = a.revT > 0 ? 1 : 0;
     V.setControls(a.vid, out);
   }
   // נקודה על המסלול במרחק s מתחילת הנתיב הנוכחי (ממשיך לתוך path)
@@ -776,7 +830,7 @@ export function createDriver(env) {
       const urg = 1 - Math.min(1, distEnd / 220);
       if (prefNb && !prefCur) gain += 1.0 + 3.0 * urg;
       if (prefCur && !prefNb) gain -= 1.5 + 4 * urg;
-      if (a.yieldT > 0 && side === ln.right) gain += 1.5;
+      if (a.yieldT > 0) gain += side === ln.right ? 2.5 : -3;
       if (gain > bestGain) { bestGain = gain; best = { nb, s, d: pr.d }; }
     }
     if (!best) return false;
@@ -797,7 +851,7 @@ export function createDriver(env) {
 
   return {
     idm, tryAcquire, release, rebuildPath, extendPath, localize, control, tryLaneChange, laneAdd, laneRemove, ghostAdd, ghostRemove,
-    sortLanes, enterLane, pathPoint, tailRemove, scanAhead, freeSpace,
+    sortLanes, enterLane, pathPoint, tailRemove, scanAhead, freeSpace, ovClear,
     setStep(n) { step = n; },
     active,
   };
