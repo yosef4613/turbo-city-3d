@@ -3,7 +3,7 @@
 import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
-import { CURB_H } from './roads.js';
+import { CURB_H, ROAD_LIFT } from './roads.js';
 
 const HMAX = { suspension: 8, beam: 7, long: 8 };
 
@@ -15,7 +15,7 @@ export function makeDeckFn(world, H) {
     let d = cache.get(q);
     if (!d) {
       const p0 = q.pts[0], p1 = q.pts[q.pts.length - 1];
-      const hA = H(p0[0], p0[1]) + 0.1, hB = H(p1[0], p1[1]) + 0.1;
+      const hA = H(p0[0], p0[1]), hB = H(p1[0], p1[1]); // (סבב 5) גובה פיזי — המשטח המצויר ROAD_LIFT מעליו
       // (סבב 4) קטע "גשר" קצר שאין מתחתיו מים (חתיכה של 12 מ' בין צומת לגשר) — בלי גבנון של 7 מ' באמצע הכביש
       let wet = false;
       for (let k = 0; k <= 16 && !wet; k++) { const p = q.pts[Math.round((k / 16) * (q.pts.length - 1))]; const pm = q.pts[Math.min(q.pts.length - 1, Math.round((k / 16) * (q.pts.length - 1)) + 1)]; if (terrainWater((p[0] + pm[0]) / 2, (p[1] + pm[1]) / 2) || terrainWater(p[0], p[1])) wet = true; }
@@ -61,7 +61,7 @@ function deckStructure(q, g, env, type) {
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     const L1 = [a.x - ra0 * edge, a.z - ra1 * edge], R1 = [a.x + ra0 * edge, a.z + ra1 * edge];
     const L2 = [b.x - rb0 * edge, b.z - rb1 * edge], R2 = [b.x + rb0 * edge, b.z + rb1 * edge];
-    const ya = a.deck, yb = b.deck;
+    const ya = a.deck + ROAD_LIFT, yb = b.deck + ROAD_LIFT;
     const topA = ya + CURB_H + 0.05, topB = yb + CURB_H + 0.05;
     // דופנות הקורה (פס שפה מעט בולט)
     g.quadAuto([L2[0], yb - depth, L2[1]], [L1[0], ya - depth, L1[1]], [L1[0], topA, L1[1]], [L2[0], topB, L2[1]], concrete, par);
@@ -87,7 +87,7 @@ function deckStructure(q, g, env, type) {
     if (!p) continue;
     const gnd = Math.min(env.H(p.x, p.z), 0.3);
     const ground = terrainWater(p.x, p.z) ? -3 : env.H(p.x, p.z) - 0.5;
-    const top = p.deck - depth;
+    const top = p.deck + ROAD_LIFT - depth;
     if (top - Math.max(gnd, ground) < 2.5) continue;
     const [rx, rz] = rot(p.tx, p.tz);
     const ang = Math.atan2(p.tz, p.tx);
@@ -114,7 +114,7 @@ function railing(q, g, env, type) {
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
       const ax = a.x + ra0 * o * sd, az = a.z + ra1 * o * sd, bx = b.x + rb0 * o * sd, bz = b.z + rb1 * o * sd;
-      const ya = a.deck + CURB_H, yb = b.deck + CURB_H;
+      const ya = a.deck + ROAD_LIFT + CURB_H, yb = b.deck + ROAD_LIFT + CURB_H;
       // מראה: עמוד בתחילת הקטע, מאחז עליון ופס אמצעי
       g.box(ax, ya, az, 0.12, 0.12, RAIL_H, 0, steel, par);
       if (i + 2 === S.length || !up(S[i + 2])) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, par);
@@ -125,7 +125,7 @@ function railing(q, g, env, type) {
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;
         const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
-        const d0 = a.deck + (b.deck - a.deck) * t0, d1 = a.deck + (b.deck - a.deck) * t1;
+        const d0 = a.deck + ROAD_LIFT + (b.deck - a.deck) * t0, d1 = a.deck + ROAD_LIFT + (b.deck - a.deck) * t1;
         const y1 = Math.max(d0, d1) + CURB_H + RAIL_H;
         const gm = env.H((x0 + x1) / 2, (z0 + z1) / 2);
         env.addCollider({
@@ -239,7 +239,7 @@ function longBridgeLamps(q, g, env) {
     const sd = k % 2 ? 1 : -1;
     const off = q.hw + q.sw - 0.1;
     const x = p.x + rx * off * sd, z = p.z + rz * off * sd;
-    const y = p.deck + CURB_H;
+    const y = p.deck + ROAD_LIFT + CURB_H;
     g.cyl(x, y, z, 0.14, 0.1, 9, 6, col('#AEB4BA'), [K.PLAIN, 0, 3, 0]);
     g.beam(x, y + 9, z, x - rx * sd * 1.6, y + 9.1, z - rz * sd * 1.6, 0.14, col('#AEB4BA'), [K.PLAIN, 0, 3, 0]);
     g.box(x - rx * sd * 1.6, y + 8.75, z - rz * sd * 1.6, 0.7, 0.35, 0.22, Math.atan2(rz, rx), col('#FFE3A3'), [K.LAMP, 0, 3, 0]);

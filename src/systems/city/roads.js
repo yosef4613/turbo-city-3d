@@ -252,7 +252,9 @@ export function prepareRoads(world, env) {
 }
 
 // גובה הכביש בנקודה: סיפון (אם גשר) או קרקע
-function yAt(env, deck, x, z) { return deck != null ? deck : env.H(x, z) + ROAD_LIFT; }
+// (סבב 5) deck = הגובה הפיזי של הסיפון (מה ש-heightOnRoad מחזיר לרכבים); המשטח המצויר — ROAD_LIFT מעליו, בדיוק כמו ביבשה
+// (הרכבים ביבשה נוסעים על heightAt, והכביש מצויר 0.1 מ' מעליו) — בלי מדרגה פיזית או חזותית בקצות הגשר.
+function yAt(env, deck, x, z) { return deck != null ? deck + ROAD_LIFT : env.H(x, z) + ROAD_LIFT; }
 
 /**
  * בונה את הגאומטריה של הכבישים לאריחים. מחזיר רשימת רמזורים ומעברי חצייה (לאביזרים).
@@ -711,7 +713,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
   const Y = (x, z) => env.H(x, z) + ROAD_LIFT;
   const own = { n: j.ni };
   // (סבב 4) גובה הפה של כל זרוע: סיפון הגשר אם יש — בלי מדרגה בין גשר לצומת
-  const yArm = (it, P) => (it.deck != null ? it.deck : Y(P[0], P[1]));
+  const yArm = (it, P) => (it.deck != null ? it.deck + ROAD_LIFT : Y(P[0], P[1]));
   const poly = [], PY = [];
   const corners = [];
   let maxHw = 0;
@@ -852,7 +854,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       const d0 = it.margin - 0.7, d1 = 0.6; // מרחק אחורה מנקודת הקצה
       const stripes = Math.floor((hw * 2 - 0.8) / 1.0);
       const p = (back, off) => [it.px - it.tx * back + rx * off, it.pz - it.tz * back + rz * off];
-      const y = it.deck != null ? it.deck : Y(it.px, it.pz);
+      const y = it.deck != null ? it.deck + ROAD_LIFT : Y(it.px, it.pz);
       // (לבדיקת התנגשות: הרצועה מורחבת ב-1.5 מ' לכל צד — שני מעברים צמודים בקשת קצרה בין צמתים = אחד מיותר)
       const x = { band: [p(d0 + 1.5, -hw + 0.4), p(d1 - 1.5, -hw + 0.4), p(d1 - 1.5, hw - 0.4), p(d0 + 1.5, hw - 0.4)], stripes: [], arm };
       for (let s = 0; s < stripes; s++) {
@@ -864,7 +866,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
     if (j.n.signal) {
       // קו עצירה על הנתיבים הנכנסים (צד −r של הכיוון החוצה)
       const p = (fwd, off) => [it.px + it.tx * fwd + rx * off, it.pz + it.tz * fwd + rz * off];
-      ctx.xmarks.push({ g: mg, p: [p(0.2, -hw + 0.3), p(0.6, -hw + 0.3), p(0.6, -0.2), p(0.2, -0.2)], y: it.deck != null ? it.deck : Y(it.px, it.pz), arm });
+      ctx.xmarks.push({ g: mg, p: [p(0.2, -hw + 0.3), p(0.6, -hw + 0.3), p(0.6, -0.2), p(0.2, -0.2)], y: it.deck != null ? it.deck + ROAD_LIFT : Y(it.px, it.pz), arm });
       // הרמזור: על המדרכה בצד הנכנס, זרוע מעל הכביש
       const back = it.xw ? 0.2 : 0;
       const off = hw + Math.min(0.8, Math.max(0.5, q.sw * 0.4));

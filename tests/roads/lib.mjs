@@ -62,7 +62,7 @@ export function buildNet(world = loadWorldSync()) {
   const deckAt = (q, x, z) => {
     let best = null, bd = Infinity;
     for (const s of q.samples) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
-    return best && best.deck != null ? best.deck : null;
+    return best && best.deck != null ? best.deck + ROAD_LIFT : null; // (סבב 5) deck = הגובה הפיזי; המשטח ROAD_LIFT מעליו
   };
   const tris = [], curbs = [], marks = [];
   for (const t of raw) {
