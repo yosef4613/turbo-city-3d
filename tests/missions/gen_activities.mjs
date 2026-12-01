@@ -67,6 +67,18 @@ for (const { p, mode } of approx) {
   places[k] = { x: r1(q.x), z: r1(q.z), heading: r3(q.heading || 0), label: p.label || null, near: p.near || null };
 }
 
+// מקומות (POI) שמגיעים אליהם בסירה — הנקודה במים פתוחים (החיפוש יקר בזמן ריצה)
+for (let c = 1; c <= 6; c++) for (const m of readJson(`data/story/missions_ch${c}.json`).missions) for (const s of m.steps) {
+  const boat = s.type === 'boat_to' || s.boat || s.vehicleKind === 'boat' || s.winch;
+  if (!boat) continue;
+  const ids = [s.poi, ...(s.route || []), ...((s.items || []).map((i) => i.poi))].filter((x) => typeof x === 'string');
+  for (const id of ids) {
+    if (places[id + '|water']) continue;
+    const q = resolvePlace(id, env, 'water');
+    places[id + '|water'] = { x: r1(q.x), z: r1(q.z), heading: 0, label: null, near: id };
+  }
+}
+
 // ---------- races.json ----------
 // מסלולים שתוכננו ביד מול העיר האמיתית (המסלולים בסיפור נכתבו לפני שהעיר נוצרה; הרוח שלהם נשמרת):
 const P = (x, z) => ({ x, z });
@@ -122,6 +134,11 @@ function rampFor(at, minDist, label) {
     const room = Math.max(ahead, behind);
     const need = minDist + 45;
     if (room < need) continue;
+    // גישה ישרה: לפחות 90 מ' של כביש ישר לפני הרמפה
+    const back = fwd ? s - 90 : s + 90;
+    if (back < 0 || back > L) continue;
+    const pb = pointAlong(e.pts, back);
+    const hb = fwd ? pb.heading : (pb.heading + Math.PI) % (Math.PI * 2);
     const s1 = fwd ? s + minDist : s - minDist;
     const land = pointAlong(e.pts, s1);
     const h0 = fwd ? q.heading : (q.heading + Math.PI) % (Math.PI * 2);
@@ -129,9 +146,11 @@ function rampFor(at, minDist, label) {
     const hl = fwd ? land.heading : (land.heading + Math.PI) % (Math.PI * 2);
     let dh = Math.abs(((hl - h0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (dh > 0.3) continue;
+    const dhb = Math.abs(((hb - h0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (dhb > 0.25) continue;
     if (nodeNear(q.x, q.z, 45) || nodeNear(land.x, land.z, 25)) continue;
     if (env.isWater(land.x, land.z)) continue;
-    const score = r + dh * 200;
+    const score = r + (dh + dhb) * 200;
     if (!best || score < best.score) best = { score, x: q.x, z: q.z, heading: h0, land, cls: q.cls };
   }
   if (!best) return { x: base.x, z: base.z, heading: base.heading || 0, land: { x: base.x, z: base.z }, cls: 'street', fallback: true };

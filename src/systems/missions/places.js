@@ -17,7 +17,11 @@ export function resolvePlace(place, env, mode = 'road') {
   if (typeof place === 'string') {
     const p = env.poi(place);
     if (!p) return null;
-    if (mode === 'water') return toWater({ x: p.x, z: p.z }, p, env, place);
+    if (mode === 'water') {
+      const ov = env.overrides && env.overrides[place + '|water'];
+      if (ov) return { x: ov.x, z: ov.z, heading: 0, poi: place, label: p.name || place };
+      return toWater({ x: p.x, z: p.z }, p, env, place);
+    }
     return { x: p.x, z: p.z, heading: p.heading || 0, poi: place, label: p.name || place };
   }
   if (typeof place !== 'object' || !Number.isFinite(place.x) || !Number.isFinite(place.z)) {

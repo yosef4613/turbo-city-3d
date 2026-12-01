@@ -5,7 +5,7 @@
 import { HANDLERS, requirement, fmtTime } from './steps.js';
 import { ROLES, asGroup, normalizeDef } from './story.js';
 import { resolvePlace, toRoad } from './places.js';
-import { buildPath } from './routes.js';
+import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
 import { createSide } from './side.js';
@@ -62,9 +62,17 @@ export function createEngine(ctx, story, acts) {
     };
     return envCache;
   }
+  const placeCache = new Map();
+  const waterSpots = new Map();
+  const courses = new Map();
   function place(spec, mode = 'road') {
     if (spec == null) return null;
-    return resolvePlace(spec, env(), mode);
+    // מקומות קבועים (POI ונקודות מהסיפור) — פעם אחת; החיפוש במים יקר
+    const key = typeof spec === 'string' ? spec + '|' + mode : spec.approx ? `${spec.x},${spec.z},${spec.near || ''}|${mode}` : null;
+    if (key && placeCache.has(key)) return placeCache.get(key);
+    const r = resolvePlace(spec, env(), mode);
+    if (key && r && env().net.count) placeCache.set(key, r);
+    return r;
   }
   const placeName = (spec) => {
     if (typeof spec === 'string') { const p = api('world').poi(spec); return p ? p.name : spec; }
@@ -104,7 +112,11 @@ export function createEngine(ctx, story, acts) {
   function spawnPose(role, near) {
     const R = ROLES[role] || {};
     const p = near || readPos();
-    if (R.boat && hasBoats()) return resolvePlace({ x: p.x, z: p.z, approx: true }, { ...env(), poi: () => null }, 'water');
+    if (R.boat && hasBoats()) {
+      const k = Math.round(p.x / 25) + ',' + Math.round(p.z / 25);
+      if (!waterSpots.has(k)) waterSpots.set(k, resolvePlace({ x: p.x, z: p.z, approx: true }, { ...env(), poi: () => null }, 'water'));
+      return waterSpots.get(k);
+    }
     const q = toRoad({ x: p.x, z: p.z }, null, env());
     // לא על השחקן: קצת קדימה לאורך הכביש
     const s = shoulder(q, 0.5);
@@ -247,6 +259,10 @@ export function createEngine(ctx, story, acts) {
     isTrafficAi: (vid) => trafficAi.has(vid),
     canJump: () => ctx.status('vehicles') === 'ok',
     play: (id) => api('audio').play(id, { volume: 0.7 }),
+    courseFor(s) {
+      if (!courses.has(s.id)) courses.set(s.id, buildCourse(s.route, env(), { laps: s.laps || 1, boat: !!s.boat }));
+      return courses.get(s.id);
+    },
     routePath: (places) => { const b = buildPath(places, env()); return b ? b.path : null; },
     fleePath(from, alleys) {
       const net = env().net;
@@ -296,7 +312,7 @@ export function createEngine(ctx, story, acts) {
       const d = defs.get(sid);
       if (readyAt[sid] == null) readyAt[sid] = t;
       const money = api('economy').money() || 0;
-      const waited = t - readyAt[sid] >= (d.start.delay || 0) || resume[sid] != null || fast;
+      const waited = t - readyAt[sid] >= (d.start.delay || 0) || resume[sid] != null;
       if (d.start.requireMoney && money < d.start.requireMoney) {
         if (!announced.has(sid + ':money')) { announced.add(sid + ':money'); comms.notify(`המשימה הבאה ("${d.title}") — צריך ₪${nfmt.format(d.start.requireMoney)}`, { ms: 4500 }); }
       } else if (waited) {
@@ -365,6 +381,7 @@ export function createEngine(ctx, story, acts) {
       const ok = storyAvail.some((a) => a.id === id) || offers.some((a) => a.id === id) || (retry && retry.id === id);
       if (!ok) return false;
     }
+    stats.max = 0;
     const from = opts.from ?? resume[def.id] ?? 0;
     delete resume[def.id];
     retry = null;
@@ -451,6 +468,8 @@ export function createEngine(ctx, story, acts) {
     const out = { x: Math.round(tg.x * 10) / 10, z: Math.round(tg.z * 10) / 10, radius: tg.radius || 15 };
     if (tg.poi) out.poi = tg.poi;
     if (tg.label) out.label = tg.label;
+    if (Number.isFinite(tg.heading) && (s.type === 'stunt' || tg.checkpoint)) out.heading = tg.heading;
+    if (s.type === 'follow') { out.min = tg.min; out.max = tg.max; }
     return out;
   }
   function currentObjective() {
@@ -594,7 +613,7 @@ export function createEngine(ctx, story, acts) {
     }
     refreshAvailability();
   }
-  const REASONS = { time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;
@@ -707,12 +726,13 @@ export function createEngine(ctx, story, acts) {
       if (!M.st._half && M.stepT >= s.timeLimit / 2) { M.st._half = true; if (s.onHalfTime) say(M, s.onHalfTime); }
       if (M.stepT > s.timeLimit) return finish(false, 'time');
     }
+    M.st._act = (M.st._act || 0) + dt; // זמן פעיל בשלב (בלי ההמתנה לרכב)
     const r = H.tick(M, s, M.st, E, dt);
     if (r === 'done') completeStep();
     else if (r && r.fail) finish(false, r.fail);
   }
 
-  const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'audio:voice-start', 'audio:voice-end'];
+  const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
     if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
     const p = pos || readPos();

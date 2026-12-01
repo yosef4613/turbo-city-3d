@@ -13,6 +13,11 @@ export function createDriver(path, opts = {}) {
   const cum = cumulative(pts);
   const total = cum[cum.length - 1] || 0;
   const st = { s: 0, i: 1, stuck: 0, done: false, speed: opts.speed || 15 };
+  if (opts.startS > 0) {
+    const p = pointAlong(pts, opts.startS);
+    st.i = progressOn(pts, cum, p.x, p.z, 1, pts.length).i;
+    st.s = opts.startS;
+  }
 
   function control(v, dt, wantSpeed) {
     const pr = progressOn(pts, cum, v.x, v.z, st.i, 16);

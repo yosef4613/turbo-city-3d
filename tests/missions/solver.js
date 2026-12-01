@@ -21,7 +21,7 @@ window.__solveMission = function solveMission(id, opts) {
     pull();
     const a = M.active();
     if (!a) break;
-    if (T.state().tick - step0 > (opts.maxTicks || 60 * 900)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
+    if (T.state().tick - step0 > (opts.maxTicks || 60 * 600)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
     if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
@@ -85,7 +85,7 @@ window.__solveMission = function solveMission(id, opts) {
         const vid = V.nearest(tg.x, tg.z, 6);
         const v = vid && V.get(vid);
         const h = v ? v.heading : 0;
-        const back = opts.followBack || 50;
+        const back = tg.max ? Math.max((tg.min || 0) + 12, Math.min(tg.max * 0.5, 50)) : 50;
         P.teleport(tg.x - Math.sin(h) * back, tg.z + Math.cos(h) * back, h);
         T.step(30);
         break;
@@ -102,12 +102,11 @@ window.__solveMission = function solveMission(id, opts) {
         break;
       case 'stunt': {
         // נוסעים אל הרמפה מ-160 מ', עם ניטרו
-        if (same % 2 === 0 && tg) {
-          const r = opts.ramps && opts.ramps(a) || null;
-          const h = r ? r.heading : P.position().heading;
-          P.teleport(tg.x - Math.sin(h) * 160, tg.z + Math.cos(h) * 160, h);
+        if (tg) {
+          const h = tg.heading != null ? tg.heading : P.position().heading;
+          P.teleport(tg.x - Math.sin(h) * 170, tg.z + Math.cos(h) * 170, h);
           T.input.hold('up'); T.input.hold('boost');
-          for (let k = 0; k < 40 && M.active() && M.active().stepId === a.stepId; k++) T.step(10);
+          for (let k = 0; k < 90 && M.active() && M.active().stepId === a.stepId; k++) T.step(10);
           T.input.release('up'); T.input.release('boost');
         } else T.step(5);
         break;
@@ -134,7 +133,7 @@ window.__solveMission = function solveMission(id, opts) {
   out.stepEvents = seen.filter((e) => e.type === 'mission:step' && e.payload.id === id).length;
   out.premature = premature;
   out.ok = !M.active() && ev.some((e) => e === 'mission:completed:' + id);
-  out.failed = ev.filter((e) => e.startsWith('mission:failed:'));
+  out.failed = seen.filter((e) => e.type === 'mission:failed').map((e) => e.payload.id + ':' + (e.payload.code || e.payload.reason));
   if (!out.ok && !out.why) out.why = M.active() ? 'לא הסתיימה: ' + JSON.stringify(M.active()) : 'אין mission:completed';
   return out;
 };

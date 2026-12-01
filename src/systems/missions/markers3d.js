@@ -87,6 +87,8 @@ function pageTexture() {
   return t;
 }
 
+const WHITE = new THREE.Color(1, 1, 1);
+
 export function createMarkers3d(heightAt) {
   const root = new THREE.Group();
   root.name = 'missions-markers';
@@ -117,14 +119,22 @@ export function createMarkers3d(heightAt) {
     const ringM = mat(RING_FRAG, '#fff');
     ringM.uniforms.uTime = time;
     const beam = new THREE.Mesh(beamGeo, beamM);
+    // ליבה דקה ובהירה בתוך ההילה
+    const coreM = mat(BEAM_FRAG, '#fff');
+    coreM.uniforms.uTime = time;
+    const core = new THREE.Mesh(beamGeo, coreM);
     const ring = new THREE.Mesh(ringGeo, ringM);
     ring.position.y = 0.12;
+    // "שלולית אור" רכה על הקרקע
+    const poolM = mat(GLOW_FRAG, '#fff');
+    const pool = new THREE.Mesh(ringGeo, poolM);
+    pool.position.y = 0.08;
     const iconM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false });
     const icon = new THREE.Mesh(iconGeo, iconM);
-    beam.renderOrder = ring.renderOrder = 5;
-    beam.frustumCulled = ring.frustumCulled = false;
-    g.add(beam, ring, icon);
-    g.userData = { beam, ring, icon };
+    beam.renderOrder = core.renderOrder = ring.renderOrder = pool.renderOrder = 5;
+    beam.frustumCulled = core.frustumCulled = ring.frustumCulled = pool.frustumCulled = false;
+    g.add(pool, beam, core, ring, icon);
+    g.userData = { beam, core, ring, pool, icon };
     root.add(g);
     return g;
   }
@@ -171,7 +181,7 @@ export function createMarkers3d(heightAt) {
     const used = { beacon: 0, gate: 0, page: 0 };
     const placeBeacon = (x, z, color, radius, height, opts = {}) => {
       const g = take('beacon', used.beacon++, beacon);
-      const { beam, ring, icon } = g.userData;
+      const { beam, core, ring, pool, icon } = g.userData;
       const y = H(x, z);
       g.position.set(x, y, z);
       const d = Math.hypot(cam.x - x, cam.z - z);
@@ -180,8 +190,14 @@ export function createMarkers3d(heightAt) {
       const far = Math.min(1, Math.max(0, (1100 - d) / 400));
       const k = (night ? 0.75 : 1) * far;
       beam.material.uniforms.uColor.value.set(color);
-      beam.material.uniforms.uAlpha.value = 0.95 * near * k;
-      beam.scale.set(radius * 0.55, height, radius * 0.55);
+      beam.material.uniforms.uAlpha.value = 0.55 * near * k;
+      beam.scale.set(radius * 0.6, height, radius * 0.6);
+      core.material.uniforms.uColor.value.set(color).lerp(WHITE, 0.45);
+      core.material.uniforms.uAlpha.value = 0.9 * near * k;
+      core.scale.set(radius * 0.16, height * 0.85, radius * 0.16);
+      pool.material.uniforms.uColor.value.set(color);
+      pool.material.uniforms.uAlpha.value = 0.45 * k;
+      pool.scale.setScalar(radius * 1.9);
       ring.material.uniforms.uColor.value.set(color);
       ring.material.uniforms.uAlpha.value = 0.9 * k;
       ring.scale.setScalar(radius);

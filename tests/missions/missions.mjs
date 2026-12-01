@@ -134,16 +134,19 @@ if (needBrowser) {
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;
       let forcedAll = [];
+      const spikes = [];
       const t0 = Date.now();
       for (const id of ids) {
         const r = await page.evaluate((id) => {
-          const ramps = (a) => null;
-          return window.__solveMission(id, { ramps });
+          const res = window.__solveMission(id, {});
+          res.maxMs = window.__TC3D.state().missions.maxMs;
+          return res;
         }, id);
+        spikes.push(id + ':' + r.maxMs);
         forcedAll = forcedAll.concat(r.forced.map((f) => id + ':' + f));
         ok(`${id}: הושלמה (${Math.round(r.ticks / 60)} שנ׳ משחק, ${r.steps.length} מצבים${r.forced.length ? ', כפייה: ' + r.forced.join(',') : ''})`, r.ok && !r.failed.length, r.ok ? '' : r.why + ' ' + r.failed.join(','));
       }
-      console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳)`);
+      console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳) · השיא לצעד (מ"ש) לכל משימה: ${spikes.join(' ')}`);
       ok('אף שלב לא נפתר בכפייה (trigger force)', !forcedAll.length, forcedAll.join(' '));
       const st = await page.evaluate(() => window.__TC3D.state().missions);
       ok('כל 30 מסומנות done', st.done === ids.length, st.done + '');
@@ -216,6 +219,7 @@ if (needBrowser) {
         out.m03 = window.__solveMission('m03', { noStart: true }).ok;
         // m04 — שמירה באמצע
         T.step(60 * 31);
+        { const p = P.position(); P.teleport(p.x + 250, p.z + 120, 0); T.step(31); }
         T.input.tap('mission');
         T.step(3);
         g = 0;
@@ -234,11 +238,14 @@ if (needBrowser) {
         out.loaded = T.load('test');
         T.step(31);
         out.m04afterLoad = !M.isDone('m04') && M.available().some((a) => a.id === 'm04');
+        // רחוק מסמני משימות אחרות (G ליד סמן מתחיל אותו) — כאן G עונה לשיחה של m04
+        { const p = P.position(); P.teleport(p.x + 250, p.z + 120, 0); T.step(31); }
         T.input.tap('mission');
         T.step(3);
         out.resumeIdx = M.active() && M.active().index;
         out.m04b = window.__solveMission('m04', { noStart: true }).ok;
         T.step(60 * 61);
+        { const p = P.position(); P.teleport(p.x + 250, p.z + 120, 0); T.step(31); }
         T.input.tap('mission');
         T.step(3);
         out.m05 = window.__solveMission('m05', { noStart: true, checkWait: true }).ok;
@@ -309,9 +316,26 @@ if (needBrowser) {
         const forceRace = (id) => { M.start(id, { force: true }); const res = window.__solveMission(id, { noStart: true }); return { ok: res.ok, forced: res.forced, why: res.why }; };
         out.track = forceRace('race:race_track');
         out.drift = forceRace('race:drift_port');
-        // קפיצה (בלי פיזיקת קפיצות: מעבר על הרמפה במהירות)
-        const stunts = T.state().missions.side.stunts;
-        out.stunt0 = stunts;
+        // משימה 18: נתפסת (police:busted) → כישלון ו"נסה שוב"; ברחת (police:escaped) → הצלחה
+        M.start('m18', { force: true });
+        let g = 0;
+        while (M.active() && M.active().intro && g++ < 100) T.step(10);
+        T.step(30);
+        out.m18chase = M.active() && M.active().type;
+        T.emit('police:busted', { fine: 200, level: 3 });
+        T.step(2);
+        out.m18busted = !M.active() && T.state().missions.retry === 'm18';
+        T.input.tap('mission');
+        T.step(2);
+        out.m18retry = M.active() && M.active().id === 'm18' && M.active().index === 0;
+        g = 0;
+        while (M.active() && M.active().intro && g++ < 100) T.step(10);
+        T.step(30);
+        T.api('police').setWanted(0, 'test');
+        T.emit('police:escaped', { prev: 3 });
+        T.step(3);
+        out.m18escaped = M.active() && M.active().index === 1;
+        out.m18 = window.__solveMission('m18', { noStart: true }).ok;
         return out;
       });
       ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור', r.offers.length <= 5 && r.offers.length >= 3, r.offers.join(','));
@@ -319,6 +343,8 @@ if (needBrowser) {
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
+      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'chase' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
+      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');
       const pages = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages;
@@ -327,7 +353,7 @@ if (needBrowser) {
         const out = {};
         const m0 = EC.money();
         const h = st.ramp.heading;
-        P.teleport(st.ramp.x - Math.sin(h) * 170, st.ramp.z + Math.cos(h) * 170, h);
+        P.teleport(st.ramp.x - Math.sin(h) * 85, st.ramp.z + Math.cos(h) * 85, h);
         T.input.hold('up'); T.input.hold('boost');
         let k = 0;
         while (k++ < 60 && T.state().missions.side.stunts === 0) T.step(10);
@@ -391,19 +417,46 @@ if (needBrowser) {
     // ---------- ו) צילומים ----------
     if (run('f')) {
       console.log('— ו) צילומים →', SHOTS);
-      const { page } = await open('?test=missions&tod=19.2', { width: 1280, height: 720 });
-      const shot = async (name) => { await page.evaluate(() => { window.__TC3D.render(); }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-      await page.evaluate(() => { const T = window.__TC3D, P = T.api('player'); T.step(40); const a = T.api('missions').available()[0]; P.teleport(a.x - 30, a.z + 20, 1.2); T.step(30); });
-      await shot('m_start_terminal');
-      await page.evaluate(() => { const T = window.__TC3D; T.api('missions').start('race:race_promenade', { force: true }); const a = T.api('missions').active(); T.api('player').teleport(a.target.x, a.target.z, a.target.heading || 0); T.step(250); T.step(5); });
-      await page.evaluate(() => { const T = window.__TC3D; const a = T.api('missions').active(); const P = T.api('player'); P.teleport(a.target.x - 60 * Math.sin(1), a.target.z, 0); T.step(3); });
-      await shot('m_race_gate');
-      await page.evaluate(() => { const T = window.__TC3D; T.api('missions').abort(); T.api('economy').unlock('journal_pages'); T.step(31); });
-      const pg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages[4];
-      await page.evaluate((pg) => { const T = window.__TC3D; const P = T.api('player'); P.exit(); T.step(2); P.teleport(pg.x + 6, pg.z + 6, -2.3); T.step(5); }, pg);
-      await shot('m_journal_page');
-      ok('צילומים נשמרו', fs.existsSync(path.join(SHOTS, 'm_journal_page.png')));
-      await page.close();
+      const shots = [];
+      for (const tod of [19.0, 22.0]) {
+        const { page } = await open(`?test=missions&tod=${tod}`, { width: 1280, height: 720 });
+        const tag = tod < 20 ? 'dusk' : 'night';
+        const shot = async (name) => { await page.evaluate(() => window.__TC3D.render()); const f = path.join(SHOTS, `m_${name}_${tag}.png`); await page.screenshot({ path: f }); shots.push(f); };
+        const cam = (c) => page.evaluate((c) => window.__TC3D.api('render').setCameraOverride(c), c);
+        // 1) נקודת ההתחלה של m01 בטרמינל — עמוד האור והטבעת
+        const a = await page.evaluate(() => { const T = window.__TC3D; T.step(40); const a = T.api('missions').available()[0]; T.api('player').teleport(a.x - 40, a.z + 30, 2.2); T.step(10); return a; });
+        await cam({ x: a.x - 34, y: 7, z: a.z + 26, lx: a.x, ly: 9, lz: a.z, fov: 60 });
+        await shot('start');
+        // 2) מירוץ: שער נקודת הביקורת הבאה (ובהיר פחות — זו שאחריה)
+        const g = await page.evaluate(() => {
+          const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
+          M.start('race:race_promenade', { force: true });
+          let a = M.active(); P.teleport(a.target.x, a.target.z, 0); T.step(5); T.step(200);
+          a = M.active();
+          return a.target;
+        });
+        const h = g.heading || 0;
+        await cam({ x: g.x - Math.sin(h) * 40, y: 6, z: g.z + Math.cos(h) * 40, lx: g.x, ly: 5, lz: g.z, fov: 58 });
+        await shot('race_gate');
+        // 3) דף יומן מרחף
+        const pg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages[4];
+        await page.evaluate((pg) => { const T = window.__TC3D; T.api('missions').abort(); T.api('economy').unlock('journal_pages'); const P = T.api('player'); P.exit(); T.step(2); P.teleport(pg.x + 14, pg.z + 14, 0); T.step(31); }, pg);
+        await cam({ x: pg.x + 3.2, y: 2.1, z: pg.z + 3.2, lx: pg.x, ly: 1.3, lz: pg.z, fov: 55 });
+        await shot('journal_page');
+        // 4) מצלמת המשחק: m03 — מטרת המשלוח, מטרה ב-HUD
+        await page.evaluate(() => {
+          const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
+          T.api('render').setCameraOverride(null);
+          M.start('m03', { force: true });
+          let g = 0; while (M.active() && M.active().intro && g++ < 50) T.step(20);
+          const a = M.active(); const t = a.target;
+          P.teleport(t.x + 60, t.z + 20, Math.atan2(-60, 20)); T.step(40);
+        });
+        await shot('gameplay_target');
+        await page.close();
+      }
+      console.log('  ' + shots.join('\n  '));
+      ok('צילומים נשמרו', shots.every((f) => fs.existsSync(f)));
     }
   } finally {
     await browser.close();

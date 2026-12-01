@@ -45,7 +45,7 @@ export default function create() {
       sys.api = eng.api;
       for (const k of Object.keys(api)) delete api[k];
       Object.assign(api, eng.api);
-      const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'player:enter-vehicle', 'player:exit-vehicle'];
+      const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'police:busted', 'player:enter-vehicle', 'player:exit-vehicle'];
       for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
       ctx.on('ui:choice', (e) => eng.choice(e));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });

@@ -1,6 +1,6 @@
 // סוגי השלבים (data/story/SCHEMA.md) — כל אחד: enter · tick → null | 'done' | {fail} · target · objective · event · exit.
 // E = עזרי המנוע (engine.js): מיקום השחקן, פענוח מקומות, רכבים, דיבור, התראות. כל הזמנים — זמן משחק (dt).
-import { buildCourse, buildPath } from './routes.js';
+import { buildPath } from './routes.js';
 import { createDriver } from './driver.js';
 import { cumulative, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
@@ -178,7 +178,7 @@ const race = {
       st.score = 0;
       return;
     }
-    const c = s.course || buildCourse(s.route, E.env(), { laps: s.laps || 1, boat });
+    const c = s.course || E.courseFor(s);
     st.course = c;
     st.start = c ? c.start : E.pos();
     st.cps = c ? c.checkpoints : [];
@@ -379,10 +379,11 @@ const chase = {
   },
   tick(M, s, st, E, dt) {
     const p = E.pos();
+    if (st.busted) return { fail: 'busted' };
     if (st.mode === 'escape') {
       if (st.chaser) chase.driveChaser(M, s, st, E, dt);
       if (s.until === 'reach') return st.tg && D(p, st.tg) <= (s.radius || 30) ? 'done' : null;
-      return M.stepT > 1 && (E.api('police').wanted() || 0) === 0 ? 'done' : null;
+      return st.escaped || (M.stepT > 1 && (E.api('police').wanted() || 0) === 0) ? 'done' : null;
     }
     const v = E.vehicle(st.vid);
     if (!v) { st.vid = E.spawnNpc(M, (s.target || {}).car || 'grey_sedan', st.drv.poseAt(st.drv.progress() + 10), { driver: 'ai' }); return null; }
@@ -393,15 +394,15 @@ const chase = {
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);
-        if (out.teleport && d > 50) E.api('vehicles').teleport(st.vid, out.teleport);
+        if (out.teleport && d > 30) E.api('vehicles').teleport(st.vid, out.teleport);
       } else st.drv.control(v, dt, 0);
     } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     if (d < 13) st.close += dt;
     else st.close = Math.max(0, st.close - dt * 0.3);
     if (st.close > 3 || st.hits >= 2 || (st.drv.state.done && d < 25)) { st.stopped = true; return 'done'; }
     const maxD = s.maxDistance || 250;
-    if (!st.saidFar && d > maxD * 0.65 && M.stepT > 6) { st.saidFar = true; if (s.onFar) E.say(M, s.onFar); }
-    if (M.stepT > 10 && d > maxD) st.far += dt;
+    if (!st.saidFar && d > maxD * 0.65 && (st._act || 0) > 6) { st.saidFar = true; if (s.onFar) E.say(M, s.onFar); }
+    if ((st._act || 0) > 10 && d > maxD) st.far += dt;
     else st.far = 0;
     if (st.far > 4) return { fail: 'lost' };
     return null;
@@ -416,6 +417,9 @@ const chase = {
     E.api('vehicles').setControls(st.chaser, out.controls);
   },
   event(M, s, st, E, type, e) {
+    // נתפסת — כישלון ("נסה שוב" מנקודת הביקורת); ברחת — הצלחה בשלב "לברוח"
+    if (type === 'police:busted') st.busted = true;
+    if (type === 'police:escaped' && st.mode === 'escape' && M.stepT > 1) st.escaped = true;
     if (type === 'police:wanted' && st.mode === 'escape') {
       if (e.level > e.prev && !st.up && M.stepT > 1) { st.up = true; if (s.onStarUp) E.say(M, s.onStarUp); }
       if (e.level < e.prev && e.level > 0 && !st.down) { st.down = true; if (s.onStarDown) E.say(M, s.onStarDown); }
@@ -440,9 +444,13 @@ const follow = {
     const t = s.target || {};
     const b = buildPath(t.route || [], E.env());
     st.path = b && b.path.length > 1 ? b.path : E.fleePath(E.place(E.pos(), 'road'), false);
-    const sp = { x: st.path[0][0], z: st.path[0][1], heading: pointAlong(st.path, 1).heading };
+    // המטרה מתחילה קצת לפני השחקן (לא עליו)
+    const p0 = E.pos();
+    const s0 = Math.hypot(p0.x - st.path[0][0], p0.z - st.path[0][1]) < 60 ? Math.min(70, polyLength(st.path) / 4) : 0;
+    const q = pointAlong(st.path, s0);
+    const sp = { x: q.x, z: q.z, heading: pointAlong(st.path, s0 + 1).heading };
     st.vid = E.spawnNpc(M, t.car || 'mm_truck', sp, { driver: 'ai', ai: { behavior: 'cruise', route: st.path } });
-    st.drv = createDriver(st.path, { speed: s.lesson ? 17 : 12 });
+    st.drv = createDriver(st.path, { speed: s.lesson ? 17 : 12, startS: s0 });
     st.total = polyLength(st.path);
     st.close = 0;
     st.far = 0;
@@ -460,11 +468,11 @@ const follow = {
     if (!E.isTrafficAi(st.vid)) {
       const out = st.drv.control(v, dt, want);
       E.api('vehicles').setControls(st.vid, out.controls);
-      if (out.teleport && d > 60) E.api('vehicles').teleport(st.vid, out.teleport);
+      if (out.teleport && d > 20) E.api('vehicles').teleport(st.vid, out.teleport);
     } else st.drv.control(v, dt, 0);
     if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     if (st.drv.state.done) return d < maxD + 30 ? 'done' : null;
-    if (M.stepT < 6) return null;
+    if ((st._act || 0) < 6) return null;
     if (minD > 0 && d < minD) {
       if (!st.saidClose) { st.saidClose = true; if (s.onTooClose) E.say(M, s.onTooClose); }
       st.close += dt;
@@ -479,7 +487,7 @@ const follow = {
   },
   target(M, s, st, E) {
     const v = E.vehicle(st.vid);
-    return v ? { x: v.x, z: v.z, radius: s.minDist || 10, label: (ROLES[(s.target || {}).car] || {}).name || '' } : null;
+    return v ? { x: v.x, z: v.z, radius: s.minDist || 10, label: (ROLES[(s.target || {}).car] || {}).name || '', min: s.minDist || 0, max: s.maxDist || 160 } : null;
   },
   objective(M, s, st, E) {
     const v = E.vehicle(st.vid);
@@ -518,7 +526,7 @@ const collect = {
       E.notify(`נמצא: ${it.label || 'פריט'}${st.items.length > 1 ? ` (${st.items.length - left}/${st.items.length})` : ''}`, { kind: 'ok' });
       E.play('pickup');
     }
-    if (s.time && M.stepT > s.time) return { fail: 'time' };
+    if (s.time && (st._act || 0) > s.time) return { fail: 'time' };
     return st.items.every((x) => x.got) ? 'done' : null;
   },
   target(M, s, st, E) {
@@ -548,7 +556,7 @@ const stunt = {
     const p = E.pos();
     if (st.ok) return 'done';
     // בלי פיזיקת קפיצות (vehicles בגיבוי): מספיק לעבור על הרמפה במהירות הנדרשת
-    if (!E.canJump() && D(p, st.ramp) < 10 && p.kmh >= (s.minSpeed || 0)) return 'done';
+    if (!E.canJump() && D(p, st.ramp) < 10 && p.kmh >= (s.minSpeed || 0) * 0.85) return 'done';
     return null;
   },
   event(M, s, st, E, type, e) {
@@ -563,7 +571,7 @@ const stunt = {
       else if (s.failSay) E.say(M, s.failSay);
     }
   },
-  target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה' } : null; },
+  target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
     const p = E.pos();
     return st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${p.kmh}/${s.minSpeed} קמ"ש` : s.objective;

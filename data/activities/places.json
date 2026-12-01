@@ -218,6 +218,27 @@
    "heading": 4.567,
    "label": "הגשר הדרומי על הנהר",
    "near": null
+  },
+  "island_harbor|water": {
+   "x": 556.4,
+   "z": 1785.5,
+   "heading": 0,
+   "label": null,
+   "near": "island_harbor"
+  },
+  "marina|water": {
+   "x": 915.4,
+   "z": 1180.3,
+   "heading": 0,
+   "label": null,
+   "near": "marina"
+  },
+  "shipwreck_site|water": {
+   "x": 450,
+   "z": 2720,
+   "heading": 0,
+   "label": null,
+   "near": "shipwreck_site"
   }
  }
 }

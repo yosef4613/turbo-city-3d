@@ -242,7 +242,7 @@ export function createSide(E, side, acts) {
       if (stuntsOn() && p.vid && !E.canJump() && stuntCool <= 0) {
         // בלי פיזיקת קפיצות: מעבר על הרמפה במהירות הנדרשת
         const st = nearRamp(p);
-        if (st && Math.hypot(p.x - st.ramp.x, p.z - st.ramp.z) < 7 && p.kmh >= st.minSpeed) { stuntCool = 6; stuntSuccess(st, Math.round(p.kmh * 10 + st.minDist * 10)); }
+        if (st && Math.hypot(p.x - st.ramp.x, p.z - st.ramp.z) < 7 && p.kmh >= st.minSpeed * 0.85) { stuntCool = 6; stuntSuccess(st, Math.round(p.kmh * 10 + st.minDist * 10)); }
       }
       if (journalOn() && ++pageTick >= 10) {
         pageTick = 0;
