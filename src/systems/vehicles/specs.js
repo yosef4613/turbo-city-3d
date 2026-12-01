@@ -42,13 +42,13 @@ const T = {
   wedge: {
     q: 'VH-SP-05', name: 'מכונית־על "טריז"', kind: 'car', seats: 2, mass: 1600, power: 520, vmax: 94, drive: 'awd', mu: 1.42, gears: 6, colors: ['#8fd31a', '#ff6d10', '#ffc40c'],
     d: { L: 4.78, W: 2, H: 1.13, wb: 2.7, of: 1.1, hood: 1.12, ws: 1, roof: 0.62, rw: 1.3, trunk: 0.74, nose: 0.4, belt: 0.8, tail: 0.96, gc: 0.11, wd: 0.69 },
-    ds: { zf: 0.17, pf: 1.45, zr: 0.07, pr: 2.2, fl: 1.25, hl: 'slim', gr: 'intakes', tl: 'line', doors: 2, tumble: 0.3, rim: 'sport', feat: ['wing', 'sideIntake', 'centerExhaust'] },
+    ds: { zf: 0.13, pf: 2.5, zr: 0.07, pr: 2.2, fl: 1.25, hl: 'slim', gr: 'intakes', tl: 'line', doors: 2, tumble: 0.3, rim: 'sport', feat: ['wing', 'sideIntake', 'centerExhaust', 'superFront', 'diffuser'] },
     doors: [[1.98, 3.26, 0.16, 1.1]],
   },
   comet: {
     q: 'VH-SP-06', name: 'מכונית־על "שביט"', kind: 'car', seats: 2, mass: 1450, power: 480, vmax: 91.7, drive: 'rwd', mu: 1.36, gears: 6, colors: ['#4fb8e6', '#c8102e', '#6a34c4', '#202328'],
     d: { L: 4.8, W: 1.98, H: 1.06, wb: 2.82, of: 1, hood: 1.3, ws: 0.8, roof: 0.45, rw: 0.6, trunk: 1.65, nose: 0.34, belt: 0.64, tail: 0.72, gc: 0.1, wd: 0.66 },
-    ds: { zf: 0.22, pf: 2.2, zr: 0.16, pr: 2, fl: 1.5, hl: 'slim', gr: 'none', tl: 'line', doors: 2, tumble: 0.32, rim: 'sport', feat: ['fin', 'sideIntake', 'lightLine'] },
+    ds: { zf: 0.17, pf: 2.6, zr: 0.16, pr: 2, fl: 1.5, hl: 'slim', gr: 'none', tl: 'line', doors: 2, tumble: 0.32, rim: 'sport', feat: ['fin', 'sideIntake', 'lightLine', 'superFront', 'diffuser', 'spoiler'] },
     doors: [[2.25, 3.38, 0.16, 1.02]],
   },
   suv: {
@@ -165,7 +165,9 @@ const T = {
 };
 
 // שמות ישנים (הגיבוי, מערכות אחרות) → הדגם
-export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup' };
+export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
+  // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
+  pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 export const TYPES = Object.keys(T);
 export const PRIVATE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
 export const SERVICE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];

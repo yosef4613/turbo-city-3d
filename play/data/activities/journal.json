@@ -1,0 +1,286 @@
+{
+ "version": 1,
+ "note": "נוצר ב-tests/missions/gen_activities.mjs מתוך data/story/side.json ו-world.json — לא לערוך ביד.",
+ "pages": [
+  {
+   "id": "j01",
+   "num": 1,
+   "near": "marina",
+   "x": 945.3,
+   "z": 1231.6
+  },
+  {
+   "id": "j02",
+   "num": 2,
+   "near": "promenade",
+   "x": 935,
+   "z": 1604.9
+  },
+  {
+   "id": "j03",
+   "num": 3,
+   "near": "old_town_market",
+   "x": 1324.8,
+   "z": 1880.2
+  },
+  {
+   "id": "j04",
+   "num": 4,
+   "near": "garage_turbo",
+   "x": 1413,
+   "z": 2144.4
+  },
+  {
+   "id": "j05",
+   "num": 5,
+   "near": "city_square",
+   "x": 1996.6,
+   "z": 1696.4
+  },
+  {
+   "id": "j06",
+   "num": 6,
+   "near": "city_hall",
+   "x": 1827.1,
+   "z": 1735.2
+  },
+  {
+   "id": "j07",
+   "num": 7,
+   "near": "archive",
+   "x": 1865.2,
+   "z": 1778.1
+  },
+  {
+   "id": "j08",
+   "num": 8,
+   "near": "hills_lookout",
+   "x": 3421.3,
+   "z": 570.1
+  },
+  {
+   "id": "j09",
+   "num": 9,
+   "near": "island_harbor",
+   "x": 468.7,
+   "z": 1870.5
+  },
+  {
+   "id": "j10",
+   "num": 10,
+   "near": "lighthouse",
+   "x": 226.6,
+   "z": 1994.3
+  },
+  {
+   "id": "j11",
+   "num": 11,
+   "near": "river_bridge_suspension",
+   "x": 2052.5,
+   "z": 2179.2
+  },
+  {
+   "id": "j12",
+   "num": 12,
+   "near": "port_gate",
+   "x": 1360.6,
+   "z": 2791
+  },
+  {
+   "id": "j13",
+   "num": 13,
+   "near": "fire_station",
+   "x": 1572,
+   "z": 1564.2
+  },
+  {
+   "id": "j14",
+   "num": 14,
+   "near": "hospital",
+   "x": 2664.3,
+   "z": 1252.1
+  },
+  {
+   "id": "j15",
+   "num": 15,
+   "near": "stadium",
+   "x": 3309.7,
+   "z": 3336.5
+  },
+  {
+   "id": "j16",
+   "num": 16,
+   "near": "racetrack",
+   "x": 3393.4,
+   "z": 3456.4
+  },
+  {
+   "id": "j17",
+   "num": 17,
+   "near": "airport_terminal",
+   "x": 1855.1,
+   "z": 3353
+  },
+  {
+   "id": "j18",
+   "num": 18,
+   "near": "mall",
+   "x": 2292.2,
+   "z": 1123.3
+  },
+  {
+   "id": "j19",
+   "num": 19,
+   "near": "radio_station",
+   "x": 1709.1,
+   "z": 1347
+  },
+  {
+   "id": "j20",
+   "num": 20,
+   "near": "gas_station_1",
+   "x": 1148.9,
+   "z": 1288.4
+  },
+  {
+   "id": "j21",
+   "num": 21,
+   "near": "gas_station_2",
+   "x": 3327.9,
+   "z": 1181.5
+  },
+  {
+   "id": "j22",
+   "num": 22,
+   "near": "gas_station_3",
+   "x": 2462.4,
+   "z": 3214.8
+  },
+  {
+   "id": "j23",
+   "num": 23,
+   "near": "gas_station_4",
+   "x": 3410.6,
+   "z": 2451.8
+  },
+  {
+   "id": "j24",
+   "num": 24,
+   "near": "ring_road_north",
+   "x": 2251.5,
+   "z": 499.5
+  },
+  {
+   "id": "j25",
+   "num": 25,
+   "near": "ring_road_south",
+   "x": 2218,
+   "z": 3245.2
+  },
+  {
+   "id": "j26",
+   "num": 26,
+   "near": "hills_road_top",
+   "x": 3369.4,
+   "z": 604.1
+  },
+  {
+   "id": "j27",
+   "num": 27,
+   "near": "police_hq",
+   "x": 2388.9,
+   "z": 1906.5
+  },
+  {
+   "id": "j28",
+   "num": 28,
+   "near": "port_containers",
+   "x": 1292,
+   "z": 2758.1
+  },
+  {
+   "id": "j29",
+   "num": 29,
+   "near": "mega_motors",
+   "x": 2469.8,
+   "z": 1742.4
+  },
+  {
+   "id": "j30",
+   "num": 30,
+   "near": "promenade",
+   "x": 972.3,
+   "z": 1645
+  },
+  {
+   "id": "j31",
+   "num": 31,
+   "near": "marina",
+   "x": 975.6,
+   "z": 1157.7
+  },
+  {
+   "id": "j32",
+   "num": 32,
+   "near": "old_town_market",
+   "x": 1326.8,
+   "z": 1781.1
+  },
+  {
+   "id": "j33",
+   "num": 33,
+   "near": "city_square",
+   "x": 1999.6,
+   "z": 1746.9
+  },
+  {
+   "id": "j34",
+   "num": 34,
+   "near": "hospital",
+   "x": 2601.1,
+   "z": 1247.6
+  },
+  {
+   "id": "j35",
+   "num": 35,
+   "near": "island_harbor",
+   "x": 521.2,
+   "z": 1838.5
+  },
+  {
+   "id": "j36",
+   "num": 36,
+   "near": "lighthouse",
+   "x": 208.7,
+   "z": 2094.1
+  },
+  {
+   "id": "j37",
+   "num": 37,
+   "near": "archive",
+   "x": 1911,
+   "z": 1815.5
+  },
+  {
+   "id": "j38",
+   "num": 38,
+   "near": "hills_lookout",
+   "x": 3499.9,
+   "z": 673.2
+  },
+  {
+   "id": "j39",
+   "num": 39,
+   "near": "stadium",
+   "x": 3311.2,
+   "z": 3409.8
+  },
+  {
+   "id": "j40",
+   "num": 40,
+   "near": "garage_turbo",
+   "x": 1436.5,
+   "z": 2183.5
+  }
+ ]
+}

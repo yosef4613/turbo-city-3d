@@ -5,6 +5,8 @@ import * as THREE from 'three';
 const VS = `
 attribute vec3 iPos; attribute vec4 iData; attribute vec3 iCol;
 varying vec2 vUv; varying float vA; varying vec3 vCol; varying float vSeed;
+#include <common>
+#include <logdepthbuf_pars_vertex>
 void main() {
   vUv = position.xy; vA = iData.y; vCol = iCol; vSeed = iData.w;
   vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
@@ -12,13 +14,16 @@ void main() {
   vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
   mv.xy += q * iData.x;
   gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
 }`;
 const FS = `
 varying vec2 vUv; varying float vA; varying vec3 vCol; varying float vSeed;
 uniform float uAdd;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + vSeed * 17.0) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+#include <logdepthbuf_pars_fragment>
 void main() {
+  #include <logdepthbuf_fragment>
   float r = length(vUv);
   if (r > 1.0) discard;
   float soft = pow(1.0 - r, 1.6);

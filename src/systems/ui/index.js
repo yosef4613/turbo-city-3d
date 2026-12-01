@@ -473,6 +473,7 @@ export default function create() {
       window.addEventListener('resize', resize);
       resize();
       loadLineKinds();
+      import('../../ui/opening/index.js').then((m) => { if (hud) U.opening = m.attachOpening(U); }).catch((e) => ctx.warn('opening', e && e.message)); // הפתיחה: src/ui/opening
     },
 
     update() {

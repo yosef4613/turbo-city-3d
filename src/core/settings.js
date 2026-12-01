@@ -1,6 +1,6 @@
 // הגדרות השחקן (נשמרות בנפרד מהמשחק השמור). שינוי → 'settings:changed' {key, value}.
 export const DEFAULT_SETTINGS = {
-  quality: 'high', // high | medium | low — render קובע לפיה צללים, postfx, מרחק ציור
+  quality: 'auto', // auto | high | medium | low — render קובע לפיה צללים, postfx, מרחק ציור. auto — לפי הקצב (מתחיל בבינונית)
   volumeMaster: 0.8,
   volumeMusic: 0.6,
   volumeSfx: 0.8,
@@ -12,10 +12,23 @@ export const DEFAULT_SETTINGS = {
   speedUnit: 'kmh',
   minimapZoom: 1,
   timeScale: 1, // דקות משחק לשנייה אמיתית
+  settingsVersion: 2,
 };
 
+// הגירה: עד גרסה 2 ברירת המחדל הייתה 'high' — ונשמרה עם כל שינוי הגדרה, כך שאי אפשר לדעת אם נבחרה במפורש.
+// מי שנשאר על 'high' הישן עובר ל-'auto' (בחירה מפורשת אחרת — נשמרת).
+function migrate(stored) {
+  if (!stored || typeof stored !== 'object') return {};
+  const s = { ...stored };
+  if (!(s.settingsVersion >= 2)) {
+    if (s.quality === 'high') s.quality = 'auto';
+    s.settingsVersion = 2;
+  }
+  return s;
+}
+
 export function createSettings(storage, bus) {
-  const s = { ...DEFAULT_SETTINGS, ...(storage.get('settings') || {}) };
+  const s = { ...DEFAULT_SETTINGS, ...migrate(storage.get('settings')) };
   return {
     get: (k) => s[k],
     all: () => ({ ...s }),

@@ -130,14 +130,30 @@ export class Geo {
     const g = new THREE.BufferGeometry();
     const n = this.count;
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, n * 3), 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 3), 3));
+    // זיכרון GPU (סבב 3): נורמל ב-Int8 מנורמל (3 בתים במקום 12), צבע ב-Uint16 מנורמל (6 במקום 12) כשהוא בטווח 0..1.
+    // השיידר מקבל אותם כ-float כרגיל (normalized) — אותה תמונה; כל העיר — כ-25% פחות זיכרון גיאומטריה.
+    g.setAttribute('normal', packNormals(this.n, n));
+    g.setAttribute('color', packColors(this.c, n));
     g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
     g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;
   }
+}
+
+function packNormals(src, n) {
+  const out = new Int8Array(n * 3);
+  for (let i = 0; i < n * 3; i++) { const v = src[i]; out[i] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 127); }
+  return new THREE.BufferAttribute(out, 3, true);
+}
+function packColors(src, n) {
+  let ok = true;
+  for (let i = 0; i < n * 3; i++) { const v = src[i]; if (!(v >= 0 && v <= 1)) { ok = false; break; } }
+  if (!ok) return new THREE.BufferAttribute(src.slice(0, n * 3), 3);
+  const out = new Uint16Array(n * 3);
+  for (let i = 0; i < n * 3; i++) out[i] = Math.round(src[i] * 65535);
+  return new THREE.BufferAttribute(out, 3, true);
 }
 
 // צבע hex → [r,g,b] לינארי (הצבעים בטבלת העיצוב הם sRGB)
