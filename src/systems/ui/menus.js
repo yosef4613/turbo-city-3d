@@ -1,0 +1,194 @@
+// התפריטים: מסך הפתיחה (הלוגו החי מ-quarry/ui — "המשך / משחק חדש / הגדרות"), ההפסקה (Esc), ההגדרות
+// (קול לפי ערוצים, גרפיקה, שליטה, מקשים), חלון אישור, ובחירה (choice) של משימות.
+// הלוגו נטען בעצלתיים (import דינמי — קובץ משלו, 620 ק"ב), וכל עוד לא נטען — כותרת טקסט מעוצבת.
+import { h, num, fmtMoney } from './dom.js';
+import { iconEl } from './icons.js';
+import { settingsSections } from './controls.js';
+import { createNav } from './nav.js';
+
+export function createMenus(U) {
+  const { tok } = U;
+  const nav = createNav();
+  const scrim = h('div', { class: 'scrim' });
+  const inner = h('div', { class: 'inner' });
+  const root = h('div', { class: 'menu' }, scrim, inner);
+  const M = { screen: null, stack: [], logo: null, confirm: null, kind: null };
+
+  const btn = (text, on, cls = '', extra) => h('button', { class: 'btn tc-interactive ' + cls, data: { nav: '1' }, on: { click: on } }, h('span', { text }), extra || null);
+
+  // ===== מסך הפתיחה =====
+  const logoBox = h('div', { class: 'ttl-logo' }, h('div', { class: 'fallback-logo' }, h('b', {}, 'טורבו ', h('span', { text: 'סיטי' }))));
+  const ttlMenu = h('div', { class: 'ttl-menu' });
+  const scrTitle = h('div', { class: 'scr' }, logoBox, h('div', { class: 'ttl-sub', text: 'צוות טורבו וסוד המגדלור' }), ttlMenu,
+    h('div', { class: 'ttl-foot' }, h('span', {}, h('span', { class: 'keycap', text: '↑' }), h('span', { class: 'keycap', text: '↓' }), 'בחירה'), h('span', {}, h('span', { class: 'keycap', text: 'Enter' }), 'אישור')),
+    h('div', { class: 'ttl-ver', text: 'Turbo City 3D · v0.2' }));
+  function buildTitle() {
+    const has = U.api('core', 'hasSave', 'auto');
+    const items = [];
+    if (has) items.push(btn('המשך', () => U.menuContinue(), 'primary'));
+    items.push(btn('משחק חדש', () => {
+      if (has) confirm('משחק חדש?', 'המשחק השמור יימחק ותתחילו מההתחלה — מהטרמינל בשדה התעופה.', 'כן, מההתחלה', () => U.menuNewGame());
+      else U.menuNewGame();
+    }, has ? '' : 'primary'));
+    items.push(btn('הגדרות', () => go('settings')));
+    ttlMenu.replaceChildren(...items);
+  }
+  async function mountLogo() {
+    if (M.logo || U.test && !U.params.has('logo') && U.params.get('test') !== 'ui') return;
+    M.logo = 'loading';
+    try {
+      const L = await import('../../ui/logo.js');
+      if (M.kind !== 'title') { M.logo = null; return; }
+      M.logo = L.mountLogo(logoBox, { fps: () => (M.kind === 'title' ? (U.test ? 8 : 30) : 0), dpr: 1.25 });
+      L.logoReady().then((d) => { if (d) logoBox.classList.add('ready'); });
+    } catch { M.logo = null; }
+  }
+
+  // ===== ההפסקה =====
+  const pzCards = h('div', { class: 'pz-cards' });
+  const scrPause = h('div', { class: 'scr' },
+    h('div', { class: 'pz-side' }, h('h1', { text: 'הפסקה' }), h('p', { text: 'טורבו סיטי' }),
+      h('div', { class: 'pz-list' },
+        btn('המשך לשחק', () => U.menuResume(), 'primary', h('span', { class: 'k', text: 'Esc' })),
+        btn('מפת העיר', () => U.menuMap(), '', h('span', { class: 'k', text: 'M' })),
+        btn('הגדרות', () => go('settings')),
+        btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
+        btn('תפריט ראשי', () => U.menuTitle()))),
+    pzCards,
+    h('div', { class: 'pz-keys' }, h('span', {}, h('span', { class: 'keycap', text: 'Esc' }), 'חזרה למשחק'), h('span', {}, h('span', { class: 'keycap', text: '↑↓' }), 'בחירה'), h('span', {}, h('span', { class: 'keycap', text: 'Enter' }), 'אישור')));
+  function buildPause() {
+    const act = U.api('missions', 'active');
+    const list = U.api('missions', 'list') || [];
+    const m = act && list.find((x) => x.id === act.id);
+    const done = list.filter((x) => x.status === 'done').length;
+    const t = U.time();
+    const card = (title, ...kids) => h('div', { class: 'pz-card glass' }, h('h3', { text: title }), ...kids);
+    pzCards.replaceChildren(
+      card('המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.id) : U.objective() || 'נסיעה חופשית' }), h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
+      card('המצב', h('div', { class: 'st' },
+        h('div', {}, h('small', { text: 'כסף' }), h('b', { dir: 'ltr', text: fmtMoney(U.api('economy', 'money') || 0), style: { color: 'var(--tc-ok)' } })),
+        h('div', {}, h('small', { text: 'שעה' }), h('b', { dir: 'ltr', text: t.label })),
+        h('div', {}, h('small', { text: 'משימות שהושלמו' }), h('b', {}, num(done + (list.length ? ' / ' + list.length : '')))),
+        h('div', {}, h('small', { text: 'רובע' }), h('b', { style: { fontSize: '17px', fontFamily: 'var(--tc-font)' }, text: t.district || '—' })))),
+    );
+  }
+
+  // ===== ההגדרות =====
+  const setNav = h('div', { class: 'set-nav' });
+  const setBody = h('div', { class: 'set-body' });
+  const scrSettings = h('div', { class: 'scr' }, h('div', { class: 'set-wrap glass' }, setNav, setBody));
+  let setTab = 'sound';
+  function buildSettings() {
+    const secs = settingsSections(U);
+    setNav.replaceChildren(h('h2', { text: 'הגדרות' }), ...secs.map((s) => {
+      const b = h('button', { class: 'btn tc-interactive' + (s.id === setTab ? ' on' : ''), data: { nav: '1', tab: s.id } }, iconEl(s.icon, 20, tok['tc-ink']), h('span', { text: s.name }));
+      b.addEventListener('click', () => { setTab = s.id; buildSettings(); nav.focus(setNav.querySelector(`[data-tab="${s.id}"]`)); });
+      return b;
+    }), h('div', { class: 'sp' }), btn('חזרה', () => back(), '', h('span', { class: 'k', text: 'Backspace' })));
+    const cur = secs.find((s) => s.id === setTab) || secs[0];
+    setBody.replaceChildren(...cur.build());
+  }
+
+  const SCREENS = { title: scrTitle, pause: scrPause, settings: scrSettings };
+  inner.append(scrTitle, scrPause, scrSettings);
+
+  function go(name, { push = true } = {}) {
+    if (push && M.screen && M.screen !== name) M.stack.push(M.screen);
+    M.screen = name;
+    for (const [k, el] of Object.entries(SCREENS)) el.classList.toggle('on', k === name);
+    if (name === 'title') { buildTitle(); mountLogo(); }
+    if (name === 'pause') buildPause();
+    if (name === 'settings') buildSettings();
+    root.classList.toggle('title', M.kind === 'title');
+    nav.setScope(SCREENS[name], true);
+    U.emit('ui:menu', { open: true, screen: name });
+  }
+  function back() {
+    if (M.confirm) { closeConfirm(); return true; }
+    if (!M.stack.length) return false;
+    go(M.stack.pop(), { push: false });
+    return true;
+  }
+
+  // ===== אישור =====
+  function confirm(title, text, yes, onYes) {
+    closeConfirm();
+    const el = h('div', { class: 'confirm glass' }, h('h3', { text: title }), h('p', { text }), h('div', { class: 'acts' },
+      btn('ביטול', () => closeConfirm()),
+      btn(yes, () => { closeConfirm(); onYes(); }, 'primary danger')));
+    M.confirm = el;
+    inner.append(el);
+    nav.setScope(el, el.querySelector('.primary'));
+  }
+  function closeConfirm() {
+    if (!M.confirm) return;
+    M.confirm.remove();
+    M.confirm = null;
+    nav.setScope(SCREENS[M.screen], true);
+  }
+
+  // ===== בחירה (משימות) =====
+  const choiceEl = h('div', { class: 'choice glass' });
+  const CH = { id: null, opts: [], nav: createNav() };
+  function choice(id, question, options) {
+    CH.id = id;
+    CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i) } : { id: i, label: String(o) }));
+    choiceEl.replaceChildren(
+      h('div', { class: 'q', text: question || '' }),
+      h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
+      h('div', { class: 'hint', text: 'מספר, או חצים ו-Enter' }));
+    choiceEl.classList.add('on');
+    CH.nav.setScope(choiceEl, true);
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
+  }
+  function answer(i) {
+    if (CH.id == null) return;
+    const o = CH.opts[i];
+    if (!o) return;
+    const id = CH.id;
+    CH.id = null;
+    choiceEl.classList.remove('on');
+    CH.nav.setScope(null);
+    U.emit('ui:choice', { id, choice: o.id, index: i, label: o.label });
+  }
+  function choiceKey(code) {
+    if (CH.id == null) return false;
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    if (m) { answer(Number(m[1]) - 1); return true; }
+    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Enter' || code === 'NumpadEnter') return CH.nav.key(code);
+    return false;
+  }
+
+  return {
+    root, choiceEl, choice, choiceKey,
+    get choiceOpen() { return CH.id != null; },
+    open(kind, screen) {
+      M.kind = kind;
+      M.stack = [];
+      root.classList.add('on');
+      go(screen || kind);
+    },
+    close() {
+      if (!root.classList.contains('on')) return;
+      closeConfirm();
+      root.classList.remove('on');
+      for (const el of Object.values(SCREENS)) el.classList.remove('on');
+      nav.setScope(null);
+      if (M.logo && M.logo !== 'loading') { M.logo.stop(); M.logo = null; logoBox.classList.remove('ready'); }
+      M.kind = null;
+      M.screen = null;
+      U.emit('ui:menu', { open: false, screen: null });
+    },
+    go, back,
+    get isOpen() { return !!M.kind; },
+    get kind() { return M.kind; },
+    get screen() { return M.confirm ? 'confirm' : M.screen; },
+    get sub() { return !!M.confirm || M.stack.length > 0; },
+    key(code) {
+      if (!M.kind) return false;
+      if (code === 'Backspace') return back();
+      return nav.key(code);
+    },
+    refresh() { if (M.screen === 'pause') buildPause(); },
+  };
+}

@@ -44,5 +44,22 @@
 "m03.05": "pack_001.js",
 "m03.06": "pack_001.js",
 "m03.07": "pack_001.js",
-"shows.news.1.1": "pack_002.js"
+"shows.news.1.1": "pack_002.js",
+"shows.news.1.2": "pack_002.js",
+"shows.ad.fuel": "pack_002.js",
+"shows.ad.cafe": "pack_002.js",
+"shows.ad.shibolet": "pack_002.js",
+"shows.ad.icecream": "pack_002.js",
+"shows.ad.tools": "pack_002.js",
+"shows.ad.eyes": "pack_002.js",
+"shows.ad.books": "pack_003.js",
+"shows.ad.antenna": "pack_003.js",
+"shows.news.2.1": "pack_003.js",
+"shows.news.2.2": "pack_003.js",
+"shows.talk.shmuel.1": "pack_003.js",
+"m04.01": "pack_003.js",
+"m04.02": "pack_004.js",
+"shows.talk.shmuel.2": "pack_004.js",
+"shows.news.3.1": "pack_004.js",
+"shows.news.3.2": "pack_004.js"
 }
