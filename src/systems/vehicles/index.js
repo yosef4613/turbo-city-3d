@@ -676,10 +676,10 @@ export default function create() {
       if (sk > 0.22 && w.contact) {
         const y = info.r + v.ph.susp - v.ph.comp0 - w.sLen;
         _p.set(w.lx, y - info.r + 0.03, w.lz + v.ph.comZ).applyMatrix4(M);
-        const rate = (sk - 0.15) * 40;
+        const rate = (sk - 0.15) * 26;
         const n = poissonish(rate * dt, w);
         for (let k = 0; k < n; k++) {
-          fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.4, y: _p.y + 0.1, z: _p.z + (Math.random() - 0.5) * 0.4, vx: v.vel.x * 0.15 + (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.6, vz: v.vel.z * 0.15 + (Math.random() - 0.5) * 1.2, life: 0, max: 1.4 + Math.random() * 1.2, s0: 0.3, s1: 1.8 + sk * 1.4, a0: Math.min(0.42, 0.1 + sk * 0.3), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: 0.86, g: 0.86, b: 0.87, seed: Math.random(), drag: 1.1, lift: 0.25 });
+          fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.4, y: _p.y + 0.1, z: _p.z + (Math.random() - 0.5) * 0.4, vx: v.vel.x * 0.15 + (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.6, vz: v.vel.z * 0.15 + (Math.random() - 0.5) * 1.2, life: 0, max: 1.2 + Math.random() * 1.0, s0: 0.25, s1: 1.1 + sk * 0.9, a0: Math.min(0.26, 0.07 + sk * 0.2), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: 0.86, g: 0.86, b: 0.87, seed: Math.random(), drag: 1.1, lift: 0.25 });
         }
         if (sk > 0.3) {
           const last = w.skidLast;
