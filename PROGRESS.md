@@ -19,3 +19,5 @@
 - הושלם ומוזג (סבב 2): ui (42/42), world (22/22), traffic (16/17 — חפיפה נדירה ביציאה מכיכר), police (30/30), economy (54/54).
 - הקלטות: רדיו 28/28 ✅, דיאלוג 118/756. מגבלת Tier 1: ‏100 בקשות ביום למודל — עוברים להקלטה של כמה שורות באותה בקשה (חיתוך לפי שקט).
 - **לסבב 3 (אינטגרציה):** contracts.js — להוסיף את ה-api החדשים של economy/player/world; ui ← garageView, תצוגות, קניית רכבים, איסוף מעסקים; missions ← economy.jobQuote, ‏police:busted/escaped; city ← traffic.signal(nodeId, heading), עגורנים; vehicles ← siren/brake/nitro/nitroOn/color, ‏setDoor, ‏seat; תיקון החפיפה בכיכר; פנים של יוסף.
+- הושלם ומוזג (סבב 2): render (38/38), city (22/22), vehicles (47/47). ‏main משולב: smoke 23/23, ‏check_build עבר (ציון משולב 16.7).
+- **גרסה ראשונה לבדיקה פורסמה:** https://yosef4613.github.io/turbo-city-3d/play/ (בלי משימות). נבדקה בדפדפן: עולה, אין שגיאות.
