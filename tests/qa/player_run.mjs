@@ -249,7 +249,7 @@ try {
     });
     console.log(`• משימה: ${m.id || ''} ${m.title || ''} — התחילה: ${m.started}`);
     if (!m.started) await page.evaluate((e) => window.__QA.fail('mission', 'missions.start נכשל: ' + e), JSON.stringify(m).slice(0, 200));
-    const left = Math.max(600, STEPS_TOTAL - stepsDone);
+    const left = Math.max(2400, STEPS_TOTAL - stepsDone); // לפחות 40 שנ' למשימה
     let steps = 0, last = '';
     while (steps < left) {
       const a = await page.evaluate(() => {

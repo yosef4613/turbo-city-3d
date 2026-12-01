@@ -41,6 +41,7 @@
 - **שחזור:** `?test&nosave&tod=12` → `T.api('player').teleport(2010,2000,Math.PI); T.step(600)` → `T.api('vehicles').list().filter(v=>v.driver==='ai'&&Math.hypot(v.x-2035,v.z-2115)<75)`.
 - **מצופה:** על הסיפון (`city.heightOnRoad` ≈ 11 מ'). **קורה:** ‏y=-2.8 (קרקעית הנהר), רכב כחול נראה בתוך המים; אחד עומד שם 20 שנ'. ‏`player_run` תפס שוב: v652 ב-(2038,2158) ‏8.9 מ' מתחת לסיפון, ‏v308 בגשר לאי (902,2046).
 - **מערכת:** traffic (גובה רכבי AI — `heightAt` במקום `world.raycastGround`/`city.heightOnRoad`).
+- **על 71da639: עדיין קיים** (`player_run`: אותם v652 ו-v308).
 
 #### B09 נפילה מהצד של הגשר התלוי — אין התנגשות במעקה; ברמפה "מדרגה" (T29)
 - **שחזור:** `T.api('player').teleport(2029,2040,Math.PI); T.input.hold('up'); T.step(600)` — הגשר נוטה מזרחה, הרכב ממשיך ישר ונופל ב-z≈2114 מ-11.4 ל-‎-1.7 מ'; אירועים: רק `collision terrain`. בכניסה (2029,2050) המהירות נופלת 59→17 קמ"ש.
@@ -67,7 +68,7 @@
 | B18 | `player.teleport` על גשר מפיל את הרכב למים — משתמש ב-`heightAt` (T30) | `r=T.api('city').nearestRoad(2035,2115,100); T.api('player').teleport(r.x,r.z,r.heading); T.step(150); T.api('player').position().y` → ‏-2.5 | player (צריך `world.raycastGround`) |
 | B08 | פנסי רחוב עומדים בתוך הנהר מתחת לגשר התלוי | `T.api('render').setCameraOverride({x:2080,y:12,z:2110,lx:2035,ly:5,lz:2110,fov:60}); T.step(2)` | city (props על קטעי `bridge:true`) |
 | B19 | איזון: העבודות משלמות פי 2–6 ממשימות הסיפור (מונית ₪1,360, אמבולנס ₪3,510 מול m05 ₪600) (T32) | `T.api('missions').startJob('ambulance')` … | economy / missions |
-| B20 | קפיצה של 3.7 שנ' (זמן אמת) באמצע נסיעה — ב-`player_run`, בערך ברובע הספורט/הפרברים (237 שנ' סימולציה) | `node tests/qa/player_run.mjs` (שורת הקפיצות) | city/render (בניית אזור / הידור shaders) — לא אומת על GPU |
+| B20 | קפיצה של 3.7 שנ' (זמן אמת) באמצע נסיעה — ב-`player_run`, בערך ברובע הספורט/הפרברים (237 שנ' סימולציה) | `node tests/qa/player_run.mjs` (שורת הקפיצות) | city/render (בניית אזור / הידור shaders). **71da639: עדיין — 3.0 שנ' בכניסה לרובע הספורט** |
 | B21 | מספר תוכניות ה-shader מוכפל אחרי סיור בעיר (53→104), כל רובע מהדר חומרים חדשים | `player_run` — שורת "זיכרון אחרי סיור" | render / city (שיתוף חומרים) |
 | B03 | [GPU] אזהרת ‏X4008 (חלוקה באפס) ב-shader ‏`city-facade` | D3D11, ‏s1/s4 | city (`materials.js`) / CSM |
 | B05 | ‏smoke "נהיגה במצב רגיל" לא נוהגת — נשאר במסך הפתיחה, בודק רק שהאלמנט קיים | `tests/smoke/smoke.mjs`, צילום `02_drive` | בדיקות / ui |
