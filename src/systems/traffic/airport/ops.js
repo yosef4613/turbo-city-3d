@@ -6,7 +6,7 @@
 //           → lineup → roll (תאוצה) → rotate (ב-Vr, ‏3°/שנ׳) → climb (גלגלים מתקפלים, פנייה) → gone
 // המהירויות אמיתיות: Vr ≈ 140–155 קשר לסילון (72–80 מ'/שנ׳ ≈ 260–290 קמ"ש), ‏ATR ≈ 110 קשר; גישה 3°, נחיתה ב-~68 מ'/שנ׳.
 // נקודת הייחוס של המטוס (pose): מרכז הגלגלים הראשיים. על הקרקע — גלגל האף על הקו והראשיים נגררים אחריו (גרור).
-import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt } from './layout.js';
+import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const GLIDE = Math.tan(3 * D2R);
@@ -60,11 +60,19 @@ export function createOps({ ctx, layout, fleet, emit }) {
   const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-RJ-01'], ['G3', 'AC-MW-01'], ['G5', 'AC-NB-01'], ['G6', 'AC-MW-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R3', 'AC-RJ-01'], ['K1', 'AC-CG-01']];
   initial.forEach(([sid, type], i) => {
     const s = L.stands.find((q) => q.id === sid); if (!s) return;
-    const p = newPlane(type, type === 'AC-CG-01' ? cargoLivery() : (i * 3) % nLiv);
+    const p = newPlane(type, liveryFor(s, type, i));
     parkAt(p, s);
     p.t = 60 + i * 47 + (s.bridge ? 300 : 0); // כמה זמן הוא כבר חונה (בשערים — יותר, כדי שהשרוולים יעבדו מההתחלה)
     if (s.bridge) emitB({ stand: s.id, dock: true, instant: true, door: doorOf(p) });
   });
+  // העטיפה תואמת לחנייה: בשער — החברה של השער (כמו השלט מעליו); במטען — אחת מחברות המטען; במרוחקות — חברת נוסעים כלשהי
+  function liveryFor(s, type, k) {
+    const ls = fleet.liveries ? fleet.liveries() : [];
+    const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
+    if (type === 'AC-CG-01' || (s && s.cargo)) return pick(CARGO_AIRLINES[k % CARGO_AIRLINES.length]);
+    if (s && s.airline) return pick(s.airline);
+    return pick(PASSENGER_AIRLINES[k % PASSENGER_AIRLINES.length]);
+  }
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
 
   // ---------- מסלולים ----------
@@ -115,7 +123,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     if (p.stand && p.stand.bridge) emitB({ stand: p.stand.id, dock: false, door: doorOf(p) });
   }
   function startArrival(type, s) {
-    const liv = type === 'AC-CG-01' ? cargoLivery() : Math.floor(rand() * nLiv);
+    const liv = liveryFor(s, type, Math.floor(rand() * 64));
     const p = newPlane(type, liv);
     p.stand = s; standBusy.set(s.id, p);
     p.phase = 'approach'; p.t = 0;
@@ -352,7 +360,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     snapshot: () => ({
       t: r1(simT), next: r1(nextSlot), nextKind,
       bridges: bridgeLog.slice(), landings: stats.landings, takeoffs: stats.takeoffs, holds: stats.holds,
-      planes: planes.map((p) => ({ id: p.id, type: p.type, stand: p.stand ? p.stand.id : null, phase: p.phase, he: PHASE_HE[p.phase] || p.phase, x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
+      planes: planes.map((p) => ({ id: p.id, type: p.type, livery: String(p.livery), stand: p.stand ? p.stand.id : null, phase: p.phase, he: PHASE_HE[p.phase] || p.phase, x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
     }),
     dispose() { for (const p of planes) fleet.remove(p.h); planes.length = 0; },
   };

@@ -11,6 +11,7 @@ import { buildBridges } from './bridges.js';
 import { buildLights } from './lights.js';
 import { buildTower, buildWindsock, buildFence, buildViewpoint } from './props.js';
 import { buildEquipment } from './equipment.js';
+import { buildSigns } from './signs.js';
 
 const FAR = 3000;
 
@@ -45,9 +46,10 @@ export function withAirport(lm, { world, env, ctx }) {
     safe('view', () => buildViewpoint(L, aenv));
     safe('equipment', () => buildEquipment(L, aenv));
     safe('lights', () => buildLights(L, aenv, parts.tower));
+    safe('signs', () => buildSigns(L, aenv, ctx, world));
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
-    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view']) if (parts[k]) group.add(parts[k].group || parts[k].object);
+    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs']) if (parts[k]) group.add(parts[k].group || parts[k].object);
     if (parts.lights) group.add(parts.lights.object);
     let ownTris = 0;
     group.traverse((o) => {
@@ -91,12 +93,14 @@ export function withAirport(lm, { world, env, ctx }) {
       if (parts.tower) parts.tower.frame(night);
       if (parts.windsock) parts.windsock.frame(night, t, d < 900);
       if (parts.view) parts.view.frame(night);
+      if (parts.signs) parts.signs.frame(night, d);
     };
     lm.airport = {
       layout: L,
       force: null, // לבדיקות: true/false — מציג/מסתיר בכוח (null — לפי המרחק)
       bridges: () => (parts.bridges ? parts.bridges.list() : []),
       lights: () => (parts.lights ? parts.lights.count : 0),
+      signs: () => (parts.signs ? parts.signs.count() : null),
       stats: () => ({ tileTris: Math.round(tileTris), ownTris: Math.round(ownTris), lights: parts.lights ? parts.lights.count : 0, fresh }),
     };
     group.userData.airport = lm.airport; // לבדיקות (מוצאים בסצנה לפי השם)

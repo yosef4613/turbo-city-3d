@@ -25,8 +25,10 @@ import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
 const TABLE = [
   { id: 'aurelia:0', cargo: false }, { id: 'sunbeak:0', cargo: false }, { id: 'zebrano:0', cargo: false }, { id: 'coral:0', cargo: false },
   { id: 'tidewind:1', cargo: false }, { id: 'skyline:0', cargo: false }, { id: 'crateway:0', cargo: true }, { id: 'boxline:0', cargo: true },
+  { id: 'mirage:0', cargo: false }, { id: 'confetti:0', cargo: false }, { id: 'swiftpak:0', cargo: true }, { id: 'pelicarga:0', cargo: true },
 ];
-const ROWS = TABLE.length, RH = 256, ATLAS_H = ROWS * RH;
+// 12 שורות של 192 פיקסלים = 2048×2304 (כל 12 החברות; השורה נמוכה מעט מ-256 — מספיק לגוף בגודל אמיתי)
+const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
 const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
 const D_FULL = 300, D_LOD = 3000, D_GEAR = 900, HYST = 15, D_LOAD = 3000;
 

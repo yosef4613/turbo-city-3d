@@ -33,6 +33,10 @@ const LOADERS = {
   skyline: () => import('../../../../quarry/brands/data/hq_skyline.js'),
   crateway: () => import('../../../../quarry/brands/data/hq_crateway.js'),
   boxline: () => import('../../../../quarry/brands/data/hq_boxline.js'),
+  mirage: () => import('../../../../quarry/brands/data/hq_mirage.js'),
+  confetti: () => import('../../../../quarry/brands/data/hq_confetti.js'),
+  swiftpak: () => import('../../../../quarry/brands/data/hq_swiftpak.js'),
+  pelicarga: () => import('../../../../quarry/brands/data/hq_pelicarga.js'),
 };
 export const LOADABLE = Object.keys(LOADERS);
 const BDATA = new Map(), BLOAD = new Map();

@@ -26,6 +26,10 @@ const SHOTS = [
   { id: 'a4_tower', name: 'מגדל הפיקוח', cam: 'tower', fov: 50, day: 16, night: 21.5 },
   { id: 'a5_runway', name: 'המסלול מקצה מערבי', cam: 'runway', fov: 55, day: 12, night: 22 },
   { id: 'a6_far', name: 'השדה מרחוק', cam: 'far', fov: 50, day: 12, night: 22 },
+  { id: 'c1_landside', name: 'חזית הנוסעים: שם השדה, לוח היציאות, חנויות, מוניות, מלון', cam: 'landside', fov: 55, day: 14, night: 21.5 },
+  { id: 'c2_gates', name: 'שלטי השערים מעל השרוולים', cam: 'gates', fov: 50, day: 14, night: 21.5 },
+  { id: 'c3_cargo', name: 'מסוף המטען', cam: 'cargo', fov: 55, day: 14, night: 21.5 },
+  { id: 'c4_board', name: 'לוח היציאות מקרוב', cam: 'board', fov: 40, day: 14, night: 21.5 },
   // צילומים דינמיים: מחכים (בצעדים) לרגע הנכון
   { id: 'b1_takeoff', name: 'המראה מקרוב מהתצפית', wait: 'takeoff', fov: 50, day: 11, night: 19.6 },
   { id: 'b2_rotate', name: 'רוטציה — מהצד', wait: 'rotate', fov: 45, day: 11, night: 19.6 },
@@ -47,6 +51,8 @@ for (const shot of list) {
     await page.goto(`${server.url}?test&tod=${shot[when]}`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
     await page.waitForTimeout(1500);
+    // הלוגואים של השלטים נטענים כשהמצלמה קרובה לשדה — ממתינים להם (עד 40 שנ׳)
+    await page.evaluate(async () => { const T = window.__TC3D; T.api('render').setCameraOverride({ x: 1900, y: 60, z: 3500, lx: 1900, ly: 0, lz: 3420, fov: 50 }); for (let i = 0; i < 80; i++) { T.step(1); const g = T.api('render').scene().getObjectByName('airport-city'); const c = g && g.userData.airport && g.userData.airport.signs ? g.userData.airport.signs() : null; if (c && c.logos >= c.of) break; await new Promise((r) => setTimeout(r, 500)); } });
     const res = await page.evaluate(([s, steps]) => {
       const T = window.__TC3D;
       const tr = T.api('traffic');
@@ -60,6 +66,10 @@ for (const shot of list) {
         tower: { x: 2330, y: 30, z: 3500, lx: 2250, ly: 30, lz: 3415 },
         runway: { x: 900, y: 12, z: 3640, lx: 1600, ly: 5, lz: 3590 },
         far: { x: 1200, y: 420, z: 4300, lx: 1900, ly: 0, lz: 3500 },
+        landside: { x: 2010, y: 7, z: 3341, lx: 1935, ly: 11, lz: 3376 },
+        gates: { x: 1840, y: 13, z: 3505, lx: 1860, ly: 10, lz: 3428 },
+        cargo: { x: 1500, y: 14, z: 3540, lx: 1430, ly: 10, lz: 3469 },
+        board: { x: 1990, y: 8, z: 3360, lx: 1990, ly: 10.4, lz: 3376 },
       }[s.cam];
       if (s.wait) {
         const ap = () => T.state().traffic.transit.airport;

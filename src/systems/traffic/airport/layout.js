@@ -105,7 +105,7 @@ const bbox = (poly) => {
  *   ground: 3,                         // גובה הקרקע בשדה (שטוח)
  *   runway: {x0, x1, z, w, thr, tdz, end}, taxi: {z, x0, x1, w}, // ציר ההסעה הראשי ומסלול ההמראה (מזרחה)
  *   terminal: {x0, x1, zFace, h}, apron: {x0, x1, z0, z1},
- *   stands: [{ id, name, x, zNose, cls, gate (מספר שער או null), bridge: {rot:{x,z,y}, rest:{yaw, len}} | null, types:[…] }],
+ *   stands: [{ id, name, x, zNose, cls, gate (מספר שער או null), airline (חברת התעופה של השער; null — כל חברה), bridge: {rot:{x,z,y}, rest:{yaw, len}} | null, types:[…] }],
  *   lines: [[[x,z]…]…]                 // קווי ההסעה הצהובים (קווי אמצע)
  *   taxiEdges: [[[x,z]…]…]             // קצות מסלולי ההסעה — לאורות הכחולים
  *   paved: [[[x,z]…]…]                 // מצולעי אספלט/בטון נוספים (קישורים, הרחבת הרחבה)
@@ -133,6 +133,8 @@ export function airportLayout(world) {
   const stands = [];
   const W = { C: 43, E: 67 };
   const seq = ['C', 'C', 'E', 'C', 'C', 'E', 'C', 'C'];
+  // חברת התעופה של כל שער (השלט מעל השרוול, לוח היציאות, והעטיפה של המטוס שחונה בו — תמיד אותה חברה)
+  const GATE_AIRLINE = ['aurelia', 'zebrano', 'sunbeak', 'coral', 'confetti', 'tidewind', 'mirage', 'skyline'];
   const total = seq.reduce((a, c) => a + W[c], 0);
   let x = T.x0 + (T.x1 - T.x0 - total) / 2;
   seq.forEach((cls, i) => {
@@ -140,14 +142,14 @@ export function airportLayout(world) {
     const zNose = zFace + (cls === 'E' ? 6 : 8);
     const rx = xc - (cls === 'E' ? 16 : 12);
     stands.push({
-      id: 'G' + (i + 1), name: 'שער ' + (i + 1), gate: i + 1, x: xc, zNose, cls,
+      id: 'G' + (i + 1), name: 'שער ' + (i + 1), gate: i + 1, x: xc, zNose, cls, airline: GATE_AIRLINE[i],
       types: cls === 'E' ? ['AC-MW-01', 'AC-NB-01'] : ['AC-NB-01', 'AC-RJ-01', 'AC-TP-01'],
       bridge: { rot: { x: rx, z: zFace + 3.6, y: ground + 4.4 }, rest: { yaw: Math.atan2(-0.12, 1) + Math.PI / 2, len: 11 } },
     });
   });
   // חניות מרוחקות: אזוריות מזרחית לטרמינל, מטען מערבית (ליד ההאנגרים)
-  for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-RJ-01'], bridge: null });
-  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, x: T.x0 - 140 + i * 66, zNose: zFace + 12, cls: 'E', types: ['AC-CG-01'], bridge: null });
+  for (let i = 0; i < 3; i++) stands.push({ id: 'R' + (i + 1), name: 'חנייה ' + (21 + i), gate: null, airline: null, x: T.x1 + 26 + i * 36, zNose: zFace + 10, cls: 'C', types: ['AC-TP-01', 'AC-RJ-01'], bridge: null });
+  for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 66, zNose: zFace + 12, cls: 'E', types: ['AC-CG-01'], bridge: null });
   // ---- קווי ההסעה ----
   const lines = [];
   const xW = taxi.x0, xE = taxi.x1;
@@ -197,3 +199,7 @@ export function standOriginZ(s, type) {
   const t = PLANE_INFO[type] || PLANE_INFO['AC-NB-01'];
   return s.zNose - t.noseZ;
 }
+
+/** החברות: נוסעים (8) ומטען (4) — כמו בקטלוג העטיפות (quarry/liveries/catalog.js) */
+export const PASSENGER_AIRLINES = ['aurelia', 'sunbeak', 'zebrano', 'coral', 'tidewind', 'mirage', 'confetti', 'skyline'];
+export const CARGO_AIRLINES = ['crateway', 'boxline', 'swiftpak', 'pelicarga'];

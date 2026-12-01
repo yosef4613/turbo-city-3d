@@ -44,6 +44,22 @@ try {
     ok('traffic ו-city במצב ok', st0.st.traffic === 'ok' && st0.st.city === 'ok', JSON.stringify({ traffic: st0.st.traffic, city: st0.st.city }));
     ok('יש שדה תעופה חי: 6–10 מטוסים חונים בהתחלה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 10, st0.ap ? String(st0.ap.planes.length) : 'אין');
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
+    // העטיפה של כל מטוס שחונה בשער — החברה של השער (כמו השלט מעליו); בחניות המטען — חברת מטען
+    const match = await page.evaluate(() => {
+      const T = window.__TC3D, g = T.api('render').scene().getObjectByName('airport-city');
+      const L = g && g.userData.airport && g.userData.airport.layout;
+      const ap = T.state().traffic.transit.airport;
+      if (!L) return { ok: false, why: 'אין פריסה' };
+      const bad = [];
+      for (const p of ap.planes) {
+        const s = L.stands.find((q) => q.id === p.stand); if (!s) continue;
+        const air = p.livery.split(':')[0];
+        if (s.airline && air !== s.airline) bad.push([p.stand, s.airline, air]);
+        if (s.cargo && !['crateway', 'boxline', 'swiftpak', 'pelicarga'].includes(air)) bad.push([p.stand, 'cargo', air]);
+      }
+      return { ok: bad.length === 0, bad, n: ap.planes.length };
+    });
+    ok('העטיפה של כל מטוס תואמת לחברה של השער שלו', match.ok, JSON.stringify(match));
     // המצלמה על הרחבה — כדי שהציור (LOD) יעבוד כמו אצל שחקן
     await page.evaluate(() => window.__TC3D.api('render').setCameraOverride({ x: 1900, y: 90, z: 3640, lx: 1900, ly: 0, lz: 3460, fov: 55 }));
     const MIN = FAST ? 11 : 16;
@@ -99,6 +115,8 @@ try {
     ok('השרוולים: התחברות והתנתקות בזמן אמת (airport:bridge)', dockLive >= 1 && undock >= 1 && rec.ev.every((e) => e.door && Number.isFinite(e.door.y)), `dock ${dockLive}, undock ${undock}`);
     const br = await page.evaluate(() => { try { const g = window.__TC3D.api('render').scene().getObjectByName('airport-city'); return g && g.userData.airport ? g.userData.airport.bridges() : null; } catch { return null; } });
     ok('city: 8 שרוולים, חלקם מחוברים', Array.isArray(br) && br.length >= 8 && br.some((b) => b.state === 'docked'), JSON.stringify((br || []).slice(0, 3)));
+    const sg = await page.evaluate(() => { const g = window.__TC3D.api('render').scene().getObjectByName('airport-city'); return g && g.userData.airport && g.userData.airport.signs ? g.userData.airport.signs() : null; });
+    ok('השלטים: כל הלוגואים של השדה נטענו (חברות, מטען, חנויות, מלון, מוניות)', sg && sg.logos === sg.of && sg.of >= 21, JSON.stringify(sg));
     ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     // ---------- 3) תקציב הציור ----------
     const budget = await page.evaluate(() => {
