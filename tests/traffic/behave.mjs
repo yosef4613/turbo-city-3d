@@ -2,6 +2,7 @@
 // בדיקות התנהגות של התנועה (traffic) מול vehicles ו-city האמיתיים — ב-?test=traffic:
 // 1) עקיפה בנתיב יחיד: רכב חונה בכביש דו־סטרי צר → רכב המחשב שמאחוריו עוקף דרך הנתיב הנגדי וממשיך.
 // 2) צפירה: ניידת עם צפירה (vehicles.telemetry.siren) מאחורי רכב → הרכב מאט וזז הצידה.
+// 2ב) spawnAi(type, pose, {route}) עובר דרך כל הנקודות לפי הסדר; transit().planes — מערך מיקומים (לקול).
 // 3) רמזור לכל זרוע: traffic.signal(nodeId, heading) — heading = כיוון הזרוע החוצה מהצומת (כמו ב-city) —
 //    תואם למה שרואה רכב שמגיע בזרוע, זרועות נגדיות באותו מצב, ואין שתי זרועות ניצבות בירוק.
 // שימוש: node tests/traffic/behave.mjs [--no-build]
@@ -114,6 +115,34 @@ try {
     }
     ok('צפירה: רכב לפני ניידת עם צפירה מאט וזז ימינה', res && res.ok, JSON.stringify(res));
     ok('אין שגיאות בקונסול (צפירה)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+  // ---------- 2ב) spawnAi עם route: עובר דרך כל הנקודות לפי הסדר; transit().planes — מיקומים ----------
+  {
+    const { page, errors } = await open('?test=traffic&seed=6&tod=12');
+    const r = await page.evaluate(() => {
+      const T = window.__TC3D, D = window.__TC3D_trafficDbg, C = T.api('city'), A = T.api('traffic'), V = T.api('vehicles');
+      const sq = T.api('world').poi('city_square');
+      const s0 = C.nearestRoad(sq.x + 120, sq.z, 200), s1 = C.nearestRoad(sq.x + 120, sq.z + 520, 200);
+      const full = C.route({ x: s0.x, z: s0.z }, { x: s1.x, z: s1.z });
+      // נקודות כל ~120 מ' לאורך המסלול (כמו שמשימה נותנת)
+      const pts = [];
+      let acc = 0;
+      for (let i = 1; i < full.length; i++) { acc += Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]); if (acc > 120 || i === full.length - 1) { pts.push(full[i]); acc = 0; } }
+      T.api('player').teleport(s0.x + 30, s0.z + 30, 0);
+      T.step(10);
+      const h = Math.atan2(full[1][0] - full[0][0], -(full[1][1] - full[0][1]));
+      const vid = A.spawnAi('sedan', { x: s0.x, z: s0.z, heading: (h + Math.PI * 2) % (Math.PI * 2) }, { behavior: 'cruise', route: pts });
+      let a = null, t = 0;
+      const trace = [];
+      for (; t < 300; t += 2) { const g0 = V.get(vid); if (g0) A.clearArea(g0.x, g0.z, 90); T.step(120); a = D.agent(vid); const g = V.get(vid); if (t % 20 === 0 && g) trace.push([Math.round(g.x), Math.round(g.z), a && a.routeI, a && a.reason, a && a.v]); if (!a || a.routeI >= a.routeN) break; }
+      const planes = A.transit().planes;
+      return { n: pts.length, reached: a ? a.routeI : -1, t, st: D.stats(), pts: pts.map((p) => [Math.round(p[0]), Math.round(p[1])]), trace, planes: Array.isArray(planes) ? planes.length : planes, pl0: Array.isArray(planes) ? planes[0] : null };
+    });
+    ok('spawnAi עם route: עובר דרך כל הנקודות לפי הסדר', r.reached >= r.n && r.n >= 3, JSON.stringify(r));
+    const p0 = r.pl0;
+    ok('transit().planes: מערך מיקומים {id,x,y,z,vx,vy,vz,phase}', r.planes >= 3 && p0 && typeof p0.id === 'string' && [p0.x, p0.y, p0.z, p0.vx, p0.vy, p0.vz].every(Number.isFinite) && ['taxi', 'takeoff', 'climb', 'approach', 'landing', 'parked'].includes(p0.phase), JSON.stringify(p0));
+    ok('אין שגיאות בקונסול (מסלול)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
   // ---------- 3) רמזור לכל זרוע ----------

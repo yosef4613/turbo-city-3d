@@ -145,6 +145,7 @@ export default function create() {
     a.waitT = 0; a.stopT = 0; a.jamT = 0; a.jamMax = 0; a.reason = 'free'; a.blockAgent = null; a.jr = ''; a.jrr = ''; a.jBlock = null;
     a.owner = opts.owner || 'traffic'; a.behavior = opts.behavior || 'cruise'; a.goal = null; a.route = opts.route || null; a.routeK = 0; a.offRoute = false;
     a.ignoreSig = a.behavior === 'flee' || a.behavior === 'race';
+    a.routePts = null; a.routeI = 0; a.rMarks = null; a.goalPlayer = false;
     a.ovWait = 0; a.ovCreep = false; a.revT = 0; a.pushT = 0; a.revSteer = 0;
     a.bus = opts.bus || null; a.yieldT = 0; a.shakenT = 0; a.hornT = 0; a.lostT = 0; a.overtake = null; a.pseudo = false;
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
@@ -353,6 +354,73 @@ export default function create() {
     }
   }
 
+  // ---------- מסלול נקודות (spawnAi route) ----------
+  // גרף קבוצות הנתיבים (קשת+כיוון): מכל קבוצה — הקבוצות שאפשר להגיע אליהן דרך מחבר (וגם דרך כיכר: כניסה → טבעת → יציאה)
+  let gAdj = null;
+  function groupAdj() {
+    if (gAdj) return gAdj;
+    gAdj = new Map();
+    const ringExits = (rid) => {
+      const out = new Set();
+      for (const p of net.rings[rid].ports) if (p.type === 'X' && p.conn != null) out.add(net.lanes[net.lanes[p.conn].to].group);
+      return out;
+    };
+    for (const [g, ids] of net.groups) {
+      const nx = new Map();
+      for (const id of ids) {
+        const ln = net.lanes[id];
+        for (const cid of ln.next) {
+          const c = net.lanes[cid];
+          if (c.kind !== 'conn' || c.busOnly || c.blocked) continue;
+          const T = net.lanes[c.to];
+          if (!T || !T.main) continue;
+          if (c.entryRing >= 0) { for (const g2 of ringExits(c.entryRing)) if (g2 !== (g ^ 1)) nx.set(g2, Math.min(nx.get(g2) ?? 1e9, ln.L + 60)); }
+          else if (T.group >= 0) nx.set(T.group, Math.min(nx.get(T.group) ?? 1e9, ln.L + c.L));
+        }
+      }
+      gAdj.set(g, [...nx]);
+    }
+    return gAdj;
+  }
+  function dijkstra(g0, g1) {
+    if (g0 === g1) return [g0];
+    const adj = groupAdj();
+    const dist = new Map([[g0, 0]]), prev = new Map();
+    const heap = [[0, g0]];
+    const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    let n = 0;
+    while (heap.length && n++ < 40000) {
+      const [d, g] = pop();
+      if (d > (dist.get(g) ?? 1e18)) continue;
+      if (g === g1) break;
+      for (const [g2, w] of adj.get(g) || []) {
+        const nd = d + w;
+        if (nd < (dist.get(g2) ?? 1e18)) { dist.set(g2, nd); prev.set(g2, g); push([nd, g2]); }
+      }
+    }
+    if (!prev.has(g1)) return null;
+    const out = [g1];
+    while (out[out.length - 1] !== g0) out.push(prev.get(out[out.length - 1]));
+    return out.reverse();
+  }
+  // הקבוצה של נקודה: הנתיב הקרוב (בשני הכיוונים — בוחרים את זה שהדרך אליו קצרה, כלומר בלי פניית פרסה)
+  function planGroups(g0, pts) {
+    const groups = [g0], marks = [];
+    let cur = g0;
+    for (const q of pts) {
+      const cands = [];
+      for (const h of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { const hit = nearestLane(q.x, q.z, h, 40, ['road']); if (hit && !cands.includes(hit.lane.group)) cands.push(hit.lane.group); }
+      let best = null;
+      for (const g of cands) { const p = dijkstra(cur, g); if (p && (!best || p.length < best.length)) best = p; }
+      if (!best) continue;
+      for (let i = 1; i < best.length; i++) groups.push(best[i]);
+      cur = best[best.length - 1];
+      marks.push(groups.length - 1);
+    }
+    return marks.length ? { groups, marks } : null;
+  }
+
   // ---------- עקיפה בנתיב יחיד ----------
   // רכב שעומד לפניי (חונה, אוטובוס בתחנה, רכב שנפגע, השחקן) בכביש דו־סטרי עם נתיב אחד לכל כיוון:
   // כשהנתיב הנגדי פנוי מספיק רחוק — יוצאים אליו, עוברים, וחוזרים. רכב שמגיע מולנו רואה אותנו (מכשול) ועוצר.
@@ -547,6 +615,17 @@ export default function create() {
         }
       }
       if (a.goalPlayer) a.goal = focus;
+      else if (a.routePts) {
+        // מסלול של משימה: מתקדמים על רצף קבוצות הנתיבים; נקודה "הושגה" כשהרכב בקבוצה שלה (או אחריה במסלול)
+        const k = a.route ? a.route.groups.indexOf(a.lane.group, Math.max(0, a.routeK - 1)) : -1;
+        if (k >= 0) while (a.rMarks.length && a.rMarks[0] <= k) { a.rMarks.shift(); a.routeI++; }
+        if (!a.rMarks.length) { a.route = null; a.routePts = null; a.goal = null; a.wantFor = -1; a.nextWantFor = -1; }
+        else if (k < 0 && a.lane.kind === 'road' && (stepNo + a.id) % 30 === 0) {
+          // יצא מהמסלול (נתיב לא נכון, שחרור קיפאון) — מתכננים מחדש מהקבוצה הנוכחית לנקודות שנשארו
+          const R = planGroups(a.lane.group, a.routePts.slice(a.routeI));
+          if (R) { a.route = { groups: R.groups }; a.rMarks = R.marks; a.routeI = a.routePts.length - R.marks.length; a.routeK = 0; a.offRoute = false; a.wantFor = -1; a.nextWantFor = -1; drv.rebuildPath(a); stats.replans = (stats.replans || 0) + 1; }
+        }
+      }
       drv.control(a, dt, Vv);
       if (a.yieldT > 0 && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
       if ((stepNo + a.id) % 10 === 0) tryOvertake(a);
@@ -726,8 +805,17 @@ export default function create() {
       const lane = hit ? hit.lane : net.lanes[net.slots[0].lane];
       const a = newAgent(vid, t, sp, lane, hit ? hit.s : 0, { owner: 'mission', behavior, aggressive: behavior !== 'cruise' });
       a.x = pose.x; a.z = pose.z; a.h = h;
-      if (Array.isArray(opts.route) && opts.route.length) { const q = opts.route[opts.route.length - 1]; a.goal = { x: q[0], z: q[1] }; }
+      // מסלול: עוברים דרך כל הנקודות לפי הסדר (משימות מעקב / מירוץ) — היעד הנוכחי מכוון את הבחירה בכל צומת
+      if (Array.isArray(opts.route) && opts.route.length) {
+        a.routePts = opts.route.map((q) => (Array.isArray(q) ? { x: +q[0], z: +q[1] } : { x: +q.x, z: +q.z })).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.z));
+        a.routeI = 0;
+        const g0 = lane.kind === 'road' ? lane.group : (nearestLane(pose.x, pose.z, h, 40, ['road']) || { lane: { group: -1 } }).lane.group;
+        const R = a.routePts.length && g0 >= 0 ? planGroups(g0, a.routePts) : null;
+        if (R) { a.route = { groups: R.groups }; a.rMarks = R.marks; a.routeI = a.routePts.length - R.marks.length; a.routeK = 0; }
+        else if (a.routePts.length) { const q = a.routePts[a.routePts.length - 1]; a.goal = { x: q.x, z: q.z }; a.routePts = null; }
+      }
       if (behavior === 'follow' || behavior === 'flee') a.goalPlayer = true;
+      a.wantFor = -1; a.nextWantFor = -1; a.ringFor = -1;
       drv.rebuildPath(a);
       return vid;
     },
@@ -819,9 +907,9 @@ export default function create() {
           },
           agent(vid) {
             const a = byVid.get(vid);
-            return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake } : null;
+            return a ? { lane: a.lane.id, kind: a.lane.kind, s: r1(a.s), d: r1(a.d), lat: r1(a.lat), v: r1(a.v), reason: a.reason, yieldT: r1(a.yieldT), overtake: !!a.overtake, routeI: a.routeI, routeN: a.routePts ? a.routePts.length : a.routeI } : null;
           },
-          stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0 }),
+          stats: () => ({ overtakes: stats.overtakes || 0, ovAbort: stats.ovAbort || 0, replans: stats.replans || 0 }),
           // הזרועות של צומת עם רמזור: כיוון החוצה (heading) והמצב שרואה רכב שמגיע בזרוע
           arms(nodeId) {
             const i = sigByNode.get(nodeId);
