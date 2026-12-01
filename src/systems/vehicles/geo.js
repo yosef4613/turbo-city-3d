@@ -91,6 +91,9 @@ export class GeoBuilder {
         pa[i * 4] = this.col[i * 3]; pa[i * 4 + 1] = this.col[i * 3 + 1]; pa[i * 4 + 2] = this.col[i * 3 + 2]; pa[i * 4 + 3] = this.msk[i];
       }
       g.setAttribute('aPaint', new THREE.BufferAttribute(pa, 4));
+      g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
+    } else if (kind === 'plain') {
+      g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
     } else if (kind === 'detail') {
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
       g.setAttribute('aMR', new THREE.Float32BufferAttribute(this.mr, 2));

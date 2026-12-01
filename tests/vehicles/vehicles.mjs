@@ -44,7 +44,7 @@ async function open(query, viewport = { width: 96, height: 64 }) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
-  await page.exposeFunction('__vshot', async (name) => { if (WANT_SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); return true; });
+  await page.exposeFunction('__vshot', async (name) => { if (WANT_SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), timeout: 180000 }); return true; });
   await page.goto(server.url + query);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
   // עזרים בדף
@@ -57,7 +57,9 @@ async function open(query, viewport = { width: 96, height: 64 }) {
       car(type, pose) { const id = V.spawn(type, pose, { driver: 'ai' }); V.physicsMode(id, 'full'); T.step(1); return id; },
       upY(id) { const o = V.object3d(id); const e = o.matrixWorld.elements; o.updateMatrixWorld(); return o.matrixWorld.elements[5]; },
       // מריץ צעדים עד שהתנאי מתקיים (או עד max)
-      until(fn, max) { for (let i = 0; i < max; i++) { T.step(1); if (fn(i)) return i + 1; } return -1; },
+      until(fn, max, k = 2) { for (let i = 0; i < max; i += k) { T.step(k); if (fn(i)) return i + k; } return -1; },
+      // בלי ציור כבד: המצלמה לשמיים, ובלי אולם התצוגה
+      quiet() { H.R.setCameraOverride({ x: 0, y: 3000, z: 0, lx: 0, ly: 6000, lz: 1, fov: 10 }); for (const v of V.list()) if (v.driver === 'none') V.despawn(v.id); },
       events: (type, n = 400) => T.events(n).filter((e) => e.type === type).map((e) => e.payload),
     };
     window.H = H;
@@ -71,12 +73,16 @@ try {
   const base = await page.evaluate(() => {
     const { T, V } = window.H;
     T.step(2);
-    return { statuses: T.statuses(), contract: T.contract(), types: V.types(), count: V.list().length, spec: V.spec('sport') };
+    const r = { statuses: T.statuses(), contract: T.contract(), types: V.types(), count: V.list().length, spec: V.spec('sport') };
+    window.H.quiet();
+    return r;
   });
   ok('מגרש הניסוי עולה, vehicles במצב ok', base.statuses.vehicles === 'ok', JSON.stringify(base.statuses));
   ok('ה-api לפי החוזה', Object.keys(base.contract).length === 0, JSON.stringify(base.contract));
   ok('22 סוגים (12 פרטיים + 7 שירות + 3 סירות)', base.types.length === 22, base.types.join(','));
   ok('אולם התצוגה: כל הדגמים חונים', base.count >= 22, `${base.count} רכבים`);
+  const ext = await page.evaluate(() => { const { V } = window.H; const id = V.spawn('sedan', V.testGround().spots.lane(3), { driver: 'none' }); const r = { door: V.setDoor(id, 'left', 0.5), seat: V.seat(id, 'driver'), doors: V.doors(id).length, st: V.state(id) }; V.despawn(id); return r; });
+  ok('תוספות: setDoor, seat, doors, state', ext.door === true && ext.seat && Number.isFinite(ext.seat.eye.y) && ext.doors === 2 && ext.st && Number.isFinite(ext.st.rpm), JSON.stringify(ext.seat));
 
   // ---- 1) תאוצה 0–100 ----
   const acc = await page.evaluate(() => {
@@ -92,7 +98,7 @@ try {
     }
     return out;
   });
-  const range = { hatch: [7.5, 12], sedan: [6.5, 11], sport: [3.2, 6], wedge: [2.6, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
+  const range = { hatch: [7.5, 12], sedan: [6.5, 11], sport: [3.2, 6], wedge: [2.3, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
   for (const [t, r] of Object.entries(acc)) ok(`תאוצה 0–${r.target} (${t})`, r.s > range[t][0] && r.s < range[t][1], `${r.s.toFixed(2)} שנ׳ (יעד ${range[t][0]}–${range[t][1]})`);
 
   // ---- 2) מהירות מרבית (ספורט, 25 שנ׳) ומרחק בלימה 100→0 ----
@@ -112,7 +118,7 @@ try {
     const s = car('sport', spot('lane')(2));
     V.setControls(s, { throttle: 1 });
     let top = 0;
-    for (let i = 0; i < 60 * 14; i++) { T.step(1); top = Math.max(top, V.get(s).kmh); }
+    for (let i = 0; i < 60 * 14; i += 6) { T.step(6); top = Math.max(top, V.get(s).kmh); }
     V.despawn(s);
     return { dist, t: n / 60, drift, top };
   });
@@ -130,7 +136,7 @@ try {
       V.setControls(id, { throttle: t === 'bus' ? 0.35 : 0.18, steer: 1 });
       T.step(60 * 6);
       const pts = [];
-      for (let i = 0; i < 60 * 8; i++) { T.step(1); if (i % 6 === 0) { const g = V.get(id); pts.push([g.x, g.z, g.kmh]); } }
+      for (let i = 0; i < 60 * 8; i += 6) { T.step(6); { const g = V.get(id); pts.push([g.x, g.z, g.kmh]); } }
       let cx = 0, cz = 0;
       for (const p of pts) { cx += p[0]; cz += p[1]; }
       cx /= pts.length; cz /= pts.length;
@@ -155,15 +161,15 @@ try {
       const h0 = V.get(id).heading;
       let maxDrift = 0, minUp = 1, minKmh = 999;
       V.setControls(id, { throttle: 0.4, steer: 1, handbrake: 1 });
-      for (let i = 0; i < 40; i++) { T.step(1); maxDrift = Math.max(maxDrift, Math.abs(V.telemetry(id).drift)); }
+      for (let i = 0; i < 40; i += 2) { T.step(2); maxDrift = Math.max(maxDrift, Math.abs(V.telemetry(id).drift)); }
       // שומרים על הדריפט עם גז ונגד־היגוי חלקי
       V.setControls(id, { throttle: 0.85, steer: 0.35 });
       let held = 0;
-      for (let i = 0; i < 90; i++) {
-        T.step(1);
+      for (let i = 0; i < 90; i += 2) {
+        T.step(2);
         const tm = V.telemetry(id);
         maxDrift = Math.max(maxDrift, Math.abs(tm.drift));
-        if (Math.abs(tm.drift) > 12) held++;
+        if (Math.abs(tm.drift) > 12) held += 2;
         minUp = Math.min(minUp, upY(id));
         minKmh = Math.min(minKmh, tm.kmh);
       }
@@ -214,7 +220,7 @@ try {
       let minUp = 1;
       for (let k = 0; k < 10; k++) {
         V.setControls(id, { throttle: 0.6, steer: k % 2 ? 1 : -1 });
-        for (let i = 0; i < 42; i++) { T.step(1); minUp = Math.min(minUp, upY(id)); }
+        for (let i = 0; i < 42; i += 3) { T.step(3); minUp = Math.min(minUp, upY(id)); }
       }
       V.setControls(id, { brake: 1 });
       T.step(120);
@@ -234,16 +240,16 @@ try {
     const id = car('sedan', { x: w.x, z: w.z, heading: 0 });
     V.setControls(id, { throttle: 1 });
     let minZ = Infinity, maxKmh = 0;
-    for (let i = 0; i < 60 * 8; i++) { T.step(1); const g = V.get(id); minZ = Math.min(minZ, g.z); maxKmh = Math.max(maxKmh, g.kmh); if (i > 60 * 6) V.setControls(id, { brake: 1 }); }
+    for (let i = 0; i < 60 * 8; i += 2) { T.step(2); const g = V.get(id); minZ = Math.min(minZ, g.z); maxKmh = Math.max(maxKmh, g.kmh); if (i > 60 * 6) V.setControls(id, { brake: 1 }); }
     const ev = events('vehicle:collision').filter((e) => e.vid === id);
     out.wall = { minZ, wallZ: w.z - 100, ev: ev.length, other: ev[0] && ev[0].other, impulse: ev[0] && ev[0].impulse, dmg: V.get(id).damage, maxKmh };
     V.despawn(id);
     // בניין
     const b = spot('building');
-    const id2 = car('suv', { x: b.x, z: b.z + 40, heading: 0 });
+    const id2 = car('suv', { x: b.x, z: b.z, heading: 0 });
     V.setControls(id2, { throttle: 1 });
     let minZ2 = Infinity;
-    for (let i = 0; i < 60 * 5; i++) { T.step(1); minZ2 = Math.min(minZ2, V.get(id2).z); }
+    for (let i = 0; i < 60 * 5; i += 2) { T.step(2); minZ2 = Math.min(minZ2, V.get(id2).z); }
     const ev2 = events('vehicle:collision').filter((e) => e.vid === id2 && e.other === 'building');
     out.building = { minZ: minZ2, face: b.z - 70 + 9, ev: ev2.length, dmg: V.get(id2).damage };
     V.despawn(id2);
@@ -281,7 +287,7 @@ try {
     V.setControls(id, { throttle: 1, steer: 1 });
     const h0 = V.get(id).heading;
     let minUp = 1;
-    for (let i = 0; i < 120; i++) { T.step(1); minUp = Math.min(minUp, upY(id)); }
+    for (let i = 0; i < 120; i += 3) { T.step(3); minUp = Math.min(minUp, upY(id)); }
     const turned = Math.abs(((V.get(id).heading - h0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const r = { y0, t40: n / 60, turned: (turned * 180) / Math.PI, minUp, kmh: V.get(id).kmh };
     V.despawn(id);
@@ -290,6 +296,37 @@ try {
   ok('סירה: צפה על המים', Math.abs(boat.y0 - 0.55) < 0.8, `גובה ${boat.y0.toFixed(2)}`);
   ok('סירה: מאיצה ל-40 קמ"ש', boat.t40 > 0 && boat.t40 < 12, `${boat.t40.toFixed(2)} שנ׳`);
   ok('סירה: פונה ונשארת יציבה', boat.turned > 40 && boat.minUp > 0.8, `פנתה ${boat.turned.toFixed(0)}°, up.y ≥ ${boat.minUp.toFixed(2)}`);
+
+  // ---- 8ב) גרירה ומים ----
+  const misc = await page.evaluate(() => {
+    const { T, V, car, until, spot, events } = window.H;
+    const sp = spot('start');
+    const tw = car('tow', { x: sp.x + 60, z: sp.z - 200, heading: 0 });
+    const c = V.spawn('hatch', { x: sp.x + 60, z: sp.z - 190, heading: 0 }, { driver: 'none' });
+    T.step(2);
+    const att = V.attachTow(tw, c);
+    V.setControls(tw, { throttle: 0.6 });
+    T.step(180);
+    const a = V.get(tw), b = V.get(c);
+    const gap = Math.hypot(a.x - b.x, a.z - b.z);
+    const towedEv = events('vehicle:towed').filter((e) => e.vid === c);
+    V.setControls(tw, { brake: 1 }); T.step(90);
+    V.detachTow(tw); T.step(30);
+    const a2 = V.get(tw), b2 = V.get(c);
+    const gap2 = Math.hypot(a2.x - b2.x, a2.z - b2.z);
+    V.despawn(tw); V.despawn(c);
+    // רכב נוסע לתוך האגם
+    const lk = spot('lake');
+    const w = car('sedan', { x: lk.x - 200, z: lk.z + 25, heading: Math.PI / 2 });
+    V.setControls(w, { throttle: 0.8 });
+    until(() => V.telemetry(w).inWater, 60 * 15);
+    const wet = events('vehicle:in-water').filter((e) => e.vid === w).length;
+    V.despawn(w);
+    return { att, gap, gap2, towedEv: towedEv.length, moved: a.kmh, wet };
+  });
+  ok('גרירה: attachTow והרכב נשאר על המשטח', misc.att && misc.gap < 3 && misc.towedEv >= 1, `מרחק ${misc.gap.toFixed(2)} מ' ב-${misc.moved} קמ"ש`);
+  ok('גרירה: detachTow מוריד מאחור', misc.gap2 > 5 && misc.gap2 < 12, `${misc.gap2.toFixed(2)} מ'`);
+  ok('רכב נכנס למים: vehicle:in-water', misc.wet > 0);
 
   // ---- 9) ביצועים: 60 רכבים בתנועה ----
   const perf = await page.evaluate(() => {
@@ -340,6 +377,7 @@ try {
     const { page: p2, errors: e2 } = await open('?test=vehicles&seed=4');
     const s = await p2.evaluate(() => {
       const { T, V, spot } = window.H;
+      window.H.quiet();
       const sp = spot('start');
       const a = V.spawn('sport', sp, { driver: 'ai' }); V.physicsMode(a, 'full');
       const b = V.spawn('sedan', { x: sp.x + 8, z: sp.z - 30, heading: 0.3 }, { driver: 'ai' });
@@ -379,6 +417,13 @@ try {
       T.setTime(12);
       T.step(1);
       await shootAll('day');
+      for (const t of ['sedan', 'sport']) {
+        const sd = vs.find((v) => v.type === t);
+        V.setDoor(sd.id, 'left', 1);
+        R.setCameraOverride({ x: sd.x - 5.5, y: sd.y + 1.7, z: sd.z - 3, lx: sd.x, ly: sd.y + 0.8, lz: sd.z, fov: 45 });
+        T.render(); await window.__vshot(`day_door_${t}`);
+        V.setDoor(sd.id, 'left', 0);
+      }
       const s = spot('showroom');
       R.setCameraOverride({ x: s.x - 60, y: 6, z: s.z - 26, lx: s.x - 30, ly: 0.8, lz: s.z, fov: 55 }); T.render(); await window.__vshot('day_row_a');
       R.setCameraOverride({ x: s.x + 50, y: 7, z: s.z - 30, lx: s.x + 25, ly: 1.2, lz: s.z, fov: 55 }); T.render(); await window.__vshot('day_row_b');

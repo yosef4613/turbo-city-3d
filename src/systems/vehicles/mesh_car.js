@@ -157,7 +157,7 @@ function makeShape(dm, ds, kind) {
 // ---------- המעטפת ----------
 function stations(S, ds, lod) {
   const L = S.L, list = [];
-  const n = lod ? 18 : Math.round(Math.min(110, 40 + L * 6));
+  const n = lod ? 18 : Math.round(Math.min(90, 30 + L * 5));
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
   const zf = Math.max(0.15, ds.zf * L), zr = Math.max(0.15, ds.zr * L);
   const fr = lod ? [0.02, 0.15, 0.45] : [0.005, 0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.65, 0.85];
@@ -273,6 +273,9 @@ function loft(S, info, B, lod, opt = {}) {
   // תיקון: נורמלים בקו האמצע (x=0) — בלי רכיב x
   for (let s = 0; s < nSt; s++) for (const j of [0, NS - 1]) nor[(s * R + j) * 3] = 0;
   const cls = makeClassifier(S, info, opt);
+  // הדלת הקדמית (לאנימציה בשיידר): טווח d, ציר בקצה הקדמי
+  const fd = frontDoor(S, info);
+  const doorOn = info.kind === 'car' && !opt.cabOnly && fd;
   const P = (k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]];
   const N = (k) => [nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]];
   for (let s = 0; s < nSt - 1; s++) {
@@ -287,7 +290,8 @@ function loft(S, info, B, lod, opt = {}) {
       const nn = N(ks[0]);
       const c = cls(dmid, ym, xm, row, gS, nn[1], right);
       const tgt = c.to === 'glass' ? B.glass : c.to === 'detail' ? B.detail : B.shell;
-      const a = c.a || {};
+      let a = c.a || {};
+      if (doorOn && row >= 4 && row <= 16 && dmid > fd[0] + 0.005 && dmid < fd[1] - 0.005) a = { ...a, g: right ? 2 : 1 };
       for (const k of [ks[0], ks[2], ks[1], ks[2], ks[3], ks[1]]) {
         const p = P(k), n = N(k);
         tgt.vert(p[0], p[1], p[2], n[0], n[1], n[2], a, p[2] * 6, p[1] * 6 + p[0] * 6);
@@ -296,6 +300,15 @@ function loft(S, info, B, lod, opt = {}) {
   }
   g.dispose();
   return { st, secs };
+}
+
+// הדלת הקדמית: [d0, d1] מהחרטום
+export function frontDoor(S, info) {
+  const dm = info.d, ds = info.ds;
+  if (!dm) return null;
+  if (info.doors) return [S.L - info.doors[0][1], S.L - info.doors[0][0]];
+  const d0 = S.k0 + (S.k1 - S.k0) * 0.55;
+  return [d0, (ds.doors || 4) >= 4 ? S.dA + dm.wb * 0.5 : S.dA + dm.wb * 0.62];
 }
 
 // ---------- משטחים לפרטים ----------
@@ -318,15 +331,17 @@ export function surf(S) {
   // סריקה גסה מהקצה פנימה ואז חיפוש בינארי (הקשתות שוברות מונוטוניות — לכן לא חיפוש בינארי על כל האורך)
   function frontD(x, y) {
     const end = Math.min(S.L * 0.5, S.dA + 0.2);
-    let lo = 0, hi = end;
+    let lo = 0, hi = -1;
     for (let d = 0; d <= end; d += 0.02) { if (sideX(d, y, [0, 21]) >= x) { hi = d; lo = Math.max(0, d - 0.02); break; } }
+    if (hi < 0) return null;
     for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (sideX(m, y, [0, 21]) >= x) hi = m; else lo = m; }
     return hi;
   }
   function rearD(x, y) {
     const end = Math.max(S.L * 0.5, S.dB - 0.2);
-    let lo = end, hi = S.L;
+    let lo = -1, hi = S.L;
     for (let d = S.L; d >= end; d -= 0.02) { if (sideX(d, y, [0, 21]) >= x) { lo = d; hi = Math.min(S.L, d + 0.02); break; } }
+    if (lo < 0) return null;
     for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (sideX(m, y, [0, 21]) >= x) lo = m; else hi = m; }
     return lo;
   }
@@ -340,8 +355,8 @@ export function surf(S) {
   }
   const z = (d) => d - S.L / 2;
   // נקודה ונורמל על החזית/האחור/הצד/הגג
-  const F = (x, y) => [x, y, z(frontD(Math.abs(x), y))];
-  const Rr = (x, y) => [x, y, z(rearD(Math.abs(x), y))];
+  const F = (x, y) => { const d = frontD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
+  const Rr = (x, y) => { const d = rearD(Math.abs(x), y); return d == null ? null : [x, y, z(d)]; };
   const Sd = (d, y, side = 1) => [side * sideX(d, y), y, z(d)];
   const Tp = (d, x) => [x, topY(d, Math.abs(x)), z(d)];
   return { sideX, frontD, rearD, topY, F, R: Rr, S: Sd, T: Tp };
@@ -352,7 +367,7 @@ function decal(B, f, nu, nv, off, a, flip = false) {
   const grid = [];
   for (let i = 0; i <= nu; i++) {
     const row = [];
-    for (let j = 0; j <= nv; j++) row.push(f(i / nu, j / nv));
+    for (let j = 0; j <= nv; j++) { const p = f(i / nu, j / nv); if (!p) return; row.push(p); }
     grid.push(row);
   }
   const nrm = (i, j) => {
@@ -400,15 +415,17 @@ export const LIGHT_COLORS = ['#fff4e0', '#ff1a12', '#f4f4ff', '#ffa020', '#ffa02
 
 function details(S, info, B, glows, sf) {
   const dm = info.d, ds = info.ds, feat = new Set(ds.feat || []), kind = info.kind, L = S.L, W = S.W;
-  const { F, R, S: SD, T } = sf;
+  const Fr = sf.F, Rr = sf.R, SD = sf.S, T = sf.T;
+  const F = (x, y) => Fr(x, y) || Fr(x * 0.5, y) || [x, y, -L / 2];
+  const R = (x, y) => Rr(x, y) || Rr(x * 0.5, y) || [x, y, L / 2];
   const lensH = { c: C.headLens, mr: [0.2, 0.08], g: LG.head };
   const lensT = { c: C.tailLens, mr: [0.1, 0.15], g: LG.tail };
   const nose = dm.nose, belt = dm.belt, gc = dm.gc;
   const big = kind !== 'car';
   // ---- חזית: גריל ופתחי אוויר ----
   const yG0 = gc + Math.max(0.12, (nose - gc) * 0.32), yG1 = nose - Math.max(0.05, (nose - gc) * 0.1);
-  const front = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => F(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a, true);
-  const rear = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => R(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a);
+  const front = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Fr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a, true);
+  const rear = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Rr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a);
   const gw = W * 0.5 * ({ wide: 0.62, big: 0.5, slit: 0.55, oval: 0.3, ribs: 0.62, intakes: 0.42, none: 0.4 }[ds.gr] || 0.5);
   if (ds.gr !== 'none') {
     const fr = { wide: [0.58, 0.86], big: [0.45, 0.88], slit: [0.74, 0.88], oval: [0.52, 0.84], ribs: [0.45, 0.88], intakes: [0.56, 0.8] }[ds.gr] || [0.55, 0.85];
@@ -434,8 +451,11 @@ function details(S, info, B, glows, sf) {
     front(-plW / 2 + 0.02, -plW / 2 + 0.06, py + 0.015, py + plH - 0.015, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
   }
   // ---- פנסים ראשיים ----
-  const hy0 = Math.max(gc + 0.25, nose - (big ? 0.55 : 0.2)), hy1 = nose - (big ? 0.12 : 0.04);
-  const hx0 = W * 0.5 * (ds.hl === 'round' ? 0.62 : 0.5), hx1 = W * 0.5 * 0.93;
+  const hy1 = nose - (big ? 0.12 : 0.035), hy0 = Math.max(gc + 0.18, hy1 - (big ? 0.43 : Math.max(0.07, (nose - gc) * 0.32)));
+  // הרוחב הזמין בחזית בגובה הפנסים (לפני הקשת)
+  const wAt = (y) => { let m = 0; for (let d = 0.02; d < S.dA - S.ra * 0.8; d += 0.04) m = Math.max(m, sf.sideX(d, y, [0, 21])); return m; };
+  const wH = Math.min(wAt(hy0), wAt(hy1));
+  const hx1 = Math.min(W * 0.5 * 0.93, wH * 0.94), hx0 = Math.min(W * 0.5 * (ds.hl === 'round' ? 0.62 : 0.5), hx1 - 0.14);
   const flare = (p, n, size, g, col) => glows.push({ p, n, size, g, col });
   const headAt = [];
   if (ds.hl === 'round' || ds.hl === 'quad') {
@@ -459,7 +479,7 @@ function details(S, info, B, glows, sf) {
       front(a0, a1, y0, y1, 0.011, lensH, 5, 2, B.lights);
       // "עדשות" פנימיות כהות
       const m = (a0 + a1) / 2;
-      front(m - 0.035, m + 0.035, y0 + (y1 - y0) * 0.2, y1 - (y1 - y0) * 0.2, 0.014, { c: lin('#8a959e'), mr: [1, 0.1] }, 1, 1);
+      front(m - 0.035, m + 0.035, y0 + (y1 - y0) * 0.2, y1 - (y1 - y0) * 0.2, 0.014, { c: lin('#2a2f35'), mr: [0.5, 0.2] }, 1, 1);
       const p = F(m, (y0 + y1) / 2);
       headAt.push([[p[0], p[1], p[2] - 0.03], [0, 0, -1]]);
       // איתות בקצה
@@ -467,11 +487,13 @@ function details(S, info, B, glows, sf) {
     }
     if (feat.has('lightLine')) front(-hx0, hx0, y1 - 0.02, y1, 0.011, lensH, 6, 1, B.lights);
   }
-  for (const [p, n] of headAt) flare(p, n, big ? 0.9 : 0.7, LG.head, LIGHT_COLORS[0]);
+  for (const [p, n] of headAt) flare(p, n, big ? 0.6 : 0.45, LG.head, LIGHT_COLORS[0]);
   if (!info.cabOnly) {
   // ---- פנסי זנב ----
   const ty1 = big ? gc + 1.05 : Math.min(S.deck, dm.tail) - 0.04, ty0 = ty1 - (ds.tl === 'line' ? 0.07 : ds.tl === 'vert' ? Math.min(big ? 0.55 : 0.3, ty1 - gc - 0.3) : 0.12);
-  const tx0 = W * 0.5 * (ds.tl === 'vert' ? 0.74 : 0.55), tx1 = W * 0.5 * 0.94;
+  const wR = (y) => { let m = 0; for (let d = S.L - 0.02; d > S.dB + S.ra * 0.8; d -= 0.04) m = Math.max(m, sf.sideX(d, y, [0, 21])); return m; };
+  const wT = Math.min(wR(ty0), wR(ty1));
+  const tx1 = Math.min(W * 0.5 * 0.94, wT * 0.95), tx0 = Math.min(W * 0.5 * (ds.tl === 'vert' ? 0.74 : 0.55), tx1 - 0.12);
   const tailAt = [];
   if (ds.tl === 'round') {
     for (const sx of [-1, 1]) {
@@ -496,12 +518,12 @@ function details(S, info, B, glows, sf) {
     }
     if (ds.tl === 'line') rear(-tx0, tx0, ty1 - 0.03, ty1 - 0.005, 0.011, lensT, 6, 1, B.lights);
   }
-  for (const [p, n] of tailAt) flare(p, n, 0.42, LG.tail, LIGHT_COLORS[1]);
+  for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
   // לוחית אחורית + פגוש תחתון
   const rpy = Math.min(ty0 - 0.14, gc + (Math.min(S.deck, dm.tail) - gc) * 0.45);
   rear(-0.26, 0.26, rpy, rpy + 0.11, 0.014, A.plate, 2, 1);
   rear(-0.26, -0.22, rpy + 0.015, rpy + 0.095, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
-  rear(-W * 0.44, W * 0.44, gc + 0.06, gc + Math.min(0.16, (rpy - gc) * 0.5), 0.005, A.trim, 8, 1);
+  rear(-W * 0.42, W * 0.42, gc + (dm.tail - gc) * 0.14, gc + (dm.tail - gc) * 0.14 + 0.09, 0.008, A.trim, 10, 1);
   // פליטה
   if (!info.ev) {
     const ey = gc + 0.11;
@@ -557,8 +579,9 @@ function details(S, info, B, glows, sf) {
   // תוחמי קשתות: לוח כהה פנימי
   for (const da of [S.dA, S.dB]) for (const sx of [-1, 1]) {
     const x = sx * (W / 2 - info.tw - 0.06);
-    B.detail.box(x, S.r + 0.08, da - L / 2, 0.02, S.r * 1.6, S.ra * 2, A.under);
-    B.detail.box(0, S.r * 2 + 0.06, da - L / 2, W - info.tw * 2 - 0.1, 0.02, S.ra * 1.8, A.under);
+    const top = Math.min(S.r * 2 + 0.04, S.ytop(da) - 0.08);
+    const bot = S.r * 0.35;
+    if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
   }
   // ---- גג ----
   if (feat.has('rails')) for (const sx of [-1, 1]) {
@@ -610,7 +633,7 @@ function details(S, info, B, glows, sf) {
       const g = amber ? LG.aux : sx < 0 ? LG.sirA : LG.sirB;
       const col = amber ? C.amber : sx < 0 ? C.sirenR : C.sirenB;
       B.lights.rbox(sx * bw * 0.25, y + 0.09, d - L / 2, bw * 0.46, 0.1, 0.2, 0.04, { c: col, mr: [0, 0.1], g }, 2);
-      glows.push({ p: [sx * bw * 0.25, y + 0.1, d - L / 2], n: [0, 1, 0], size: 1.1, g, col: amber ? '#ffa020' : LIGHT_COLORS[g], omni: true });
+      glows.push({ p: [sx * bw * 0.25, y + 0.1, d - L / 2], n: [0, 1, 0], size: 0.55, g, col: amber ? '#ffa020' : LIGHT_COLORS[g], omni: true });
     }
     if (info.id === 'ambulance') for (const sx of [-1, 1]) {
       const g = sx < 0 ? LG.sirA : LG.sirB;
@@ -695,7 +718,7 @@ function truckBack(S, info, B, glows) {
 export function buildWheel(r, tw, style, lod) {
   const B = new GeoBuilder();
   const rimR = r * (style === 'sport' ? 0.74 : style === 'truck' ? 0.58 : 0.64);
-  const seg = lod ? 10 : 28;
+  const seg = lod ? 10 : 24;
   // צמיג: פרופיל מסובב (Lathe סביב Y, ואז ציר X)
   const prof = [];
   const h = tw / 2, sh = Math.min(0.045, tw * 0.18);
@@ -781,7 +804,7 @@ export function buildCar(info, lod = false) {
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   const out = {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: B.lights.build('detail'),
-    glows, wheels, S,
+    glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
   };
   return out;
 }
@@ -813,11 +836,10 @@ function lodLights(S, info, B) {
   const hy = dm.nose - 0.08, ty = Math.min(S.deck, dm.tail) - 0.08;
   const sf = surf(S);
   for (const sx of [-1, 1]) {
-    const pf = sf.F(sx * W * 0.36, hy), pr = sf.R(sx * W * 0.38, ty);
+    const pf = sf.F(sx * W * 0.36, hy) || [sx * W * 0.36, hy, -L / 2], pr = sf.R(sx * W * 0.38, ty) || [sx * W * 0.38, ty, L / 2];
     B.lights.box(pf[0], pf[1], pf[2] + 0.03, W * 0.22, 0.08, 0.06, { c: C.headLens, mr: [0, 0.1], g: LG.head });
     B.lights.box(pr[0], pr[1], pr[2] - 0.03, W * 0.2, 0.07, 0.06, { c: C.tailLens, mr: [0, 0.1], g: LG.tail });
   }
-  void L;
 }
 
 // ---------- גאומטריית ההבזקים (glow) ----------

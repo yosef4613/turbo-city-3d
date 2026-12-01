@@ -573,8 +573,13 @@ export function stepSimple(v, dt, E) {
   const cx = v.p.x + fx * nv * dt, cz = v.p.z + fz * nv * dt;
   const ox = cx + fx * back, oz = cz + fz * back; // ראשית הרכב
   const half = v.info.wb * 0.5;
-  const g0 = E.ground.info(ox, oz, v.p.y - s.comY);
-  v.gnd = g0;
+  // מידע הקרקע (נורמל, משטח, גשר, מים) — במצב הפשוט מתעדכן רק כל כמה צעדים או אחרי תזוזה של 3 מ'
+  let g0 = v.gnd;
+  v._gn = (v._gn || 0) + 1;
+  if (!g0 || v._gn > 8 || (ox - v._gx) ** 2 + (oz - v._gz) ** 2 > 9) {
+    g0 = E.ground.info(ox, oz, v.p.y - s.comY);
+    v.gnd = g0; v._gn = 0; v._gx = ox; v._gz = oz;
+  } else E.ground.setCurrent(g0);
   let hf = E.ground.height(ox + fx * half, oz + fz * half, v.p.y), hr = E.ground.height(ox - fx * half, oz - fz * half, v.p.y);
   if (g0.bridge != null && v.p.y > g0.bridge - 1.2) { hf = Math.max(hf, g0.bridge); hr = Math.max(hr, g0.bridge); }
   const pitch = Math.atan2(hf - hr, half * 2);

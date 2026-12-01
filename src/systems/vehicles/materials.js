@@ -64,20 +64,32 @@ export function fallbackEnv(renderer) {
   return ownEnv;
 }
 
+// ---- דלת נפתחת בשיידר: קודקודים עם aDoor (1 שמאל, 2 ימין) מסתובבים סביב ציר אנכי בקצה הקדמי ----
+// uDoor = (z הציר, |x| הציר, זווית שמאל, זווית ימין)
+const DOOR_N = `#include <beginnormal_vertex>
+  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+    objectNormal = vec3(objectNormal.x * dc + objectNormal.z * dn, objectNormal.y, -objectNormal.x * dn + objectNormal.z * dc); }`;
+const DOOR_P = `
+  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+    vec3 pv = vec3(dsg * uDoor.y, 0.0, uDoor.x); vec3 dq = transformed - pv;
+    transformed = pv + vec3(dq.x * dc + dq.z * dn, dq.y, -dq.x * dn + dq.z * dc); }`;
+const DOOR_DECL = 'attribute float aDoor;\nuniform vec4 uDoor;\n';
+
 // ---- צבע הרכב ----
 export function paintMaterial(color, env) {
   const m = new THREE.MeshPhysicalMaterial({
-    color, metalness: 0.5, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05,
+    color, metalness: 0.38, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05,
     envMap: env || null, envMapIntensity: 1, normalMap: flakes(), normalScale: new THREE.Vector2(0.18, 0.18),
   });
   const dentP = [], dentD = [];
   for (let i = 0; i < MAX_DENTS; i++) { dentP.push(new THREE.Vector4(0, 0, 0, 0)); dentD.push(new THREE.Vector4(0, 0, 0, 0)); }
-  const U = { uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 } };
+  const U = { uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = `attribute vec4 aPaint;\nvarying vec4 vPaint;\nvarying float vDent;\nuniform vec4 uDentP[${MAX_DENTS}];\nuniform vec4 uDentD[${MAX_DENTS}];\n` + sh.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = DOOR_DECL + `attribute vec4 aPaint;\nvarying vec4 vPaint;\nvarying float vDent;\nuniform vec4 uDentP[${MAX_DENTS}];\nuniform vec4 uDentD[${MAX_DENTS}];\n` + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', DOOR_N)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${DOOR_P}
         vPaint = aPaint; vDent = 0.0;
         for (int i = 0; i < ${MAX_DENTS}; i++) {
           float rr = uDentD[i].w;
@@ -120,16 +132,29 @@ export function detailMaterial(env) {
   }
   return shared.detail;
 }
+// זכוכית כהה — לכל רכב (בגלל הדלת הנפתחת); אותה תוכנית שיידר לכולם
+const glassAll = new Set();
 export function glassMaterial(env) {
-  if (!shared.glass) shared.glass = new THREE.MeshPhysicalMaterial({ color: 0x0f161d, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env || null, envMapIntensity: 1.4 });
-  return shared.glass;
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x0f161d, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env || null, envMapIntensity: 1.4 });
+  const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  m.userData.U = U;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = DOOR_DECL + sh.vertexShader.replace('#include <beginnormal_vertex>', DOOR_N).replace('#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P);
+  };
+  m.customProgramCacheKey = () => 'tc3d-glass';
+  glassAll.add(m);
+  const d = m.dispose.bind(m);
+  m.dispose = () => { glassAll.delete(m); d(); };
+  return m;
 }
 export function setEnv(env) {
-  for (const k of ['detail', 'glass']) if (shared[k] && shared[k].envMap !== env) { shared[k].envMap = env; shared[k].needsUpdate = true; }
+  if (shared.detail && shared.detail.envMap !== env) { shared.detail.envMap = env; shared.detail.needsUpdate = true; }
+  for (const m of glassAll) if (m.envMap !== env) { m.envMap = env; m.needsUpdate = true; }
 }
 export function sharedEnvIntensity(k) {
   if (shared.detail) shared.detail.envMapIntensity = k;
-  if (shared.glass) shared.glass.envMapIntensity = 1.4 * k;
+  for (const m of glassAll) m.envMapIntensity = 1.4 * k;
 }
 
 // ---- פנסים: עוצמה לכל קבוצה ----
@@ -179,10 +204,10 @@ void main() {
   float f;
   if (vFlat > 0.5 && vFlat < 1.5) {
     float along = vUv.y; float across = abs(vUv.x);
-    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.32;
+    f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.2;
   } else {
     float r2 = dot(vUv, vUv);
-    f = exp(-r2 * 7.0) * 1.1 + exp(-r2 * 2.2) * 0.25;
+    f = (exp(-r2 * 9.0) * 1.1 + exp(-r2 * 3.0) * 0.22) * clamp(1.0 - r2, 0.0, 1.0);
     f *= (0.35 + 0.65 * uNight);
   }
   gl_FragColor = vec4(vCol * vI * f, 1.0);

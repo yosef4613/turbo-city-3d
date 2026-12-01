@@ -97,14 +97,23 @@ export default function create() {
       wheels.frustumCulled = false;
       grp.add(wheels);
     }
-    v.vis = { grp, shell, glass, detail, lights, glow, wheels, paint, lightM, glowM, lod: false, dents: [] };
+    const glassM = glass.material;
+    if (G.door) {
+      // ציר הדלת הקדמית: z בקצה הקדמי, x — רוחב הצד שם
+      const hz = G.door[0] - info.len / 2;
+      const sec = G.S.section(G.door[0]);
+      const hx = sec.pts[9][0];
+      paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
+      glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
+    }
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, paint, lightM, glowM, glassM, lod: false, dents: [] };
     root.add(grp);
   }
 
   function disposeVisual(v) {
     if (!v.vis) return;
     root.remove(v.vis.grp);
-    v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose();
+    v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
     if (v.vis.wheels) v.vis.wheels.dispose();
     v.vis = null;
   }
@@ -306,8 +315,9 @@ export default function create() {
     repair(id) {
       const v = list.get(id);
       if (!v) return;
-      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false;
+      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false;
       syncDents(v);
+      if (v.vis) v.vis.paint.color.set(v.color);
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
     },
     setUpgrades(id, u = {}) {
@@ -361,6 +371,31 @@ export default function create() {
         out.push({ role, x: p.x, y: p.y, z: p.z, heading: v.heading + (sx < 0 ? -Math.PI / 2 : Math.PI / 2) });
       }
       return out;
+    },
+    // פתיחת דלת קדמית (0..1) — לאנימציית הכניסה/היציאה של player
+    setDoor(id, side, amount) {
+      const v = list.get(id);
+      if (!v || !v.vis || v.info.kind !== 'car') return false;
+      v.doors = v.doors || { left: 0, right: 0 };
+      v.doors[side === 'right' ? 'right' : 'left'] = Math.max(0, Math.min(1, Number(amount) || 0));
+      const a = 1.12;
+      for (const U of [v.vis.paint.userData.U, v.vis.glassM.userData.U]) { U.uDoor.value.z = v.doors.left * a; U.uDoor.value.w = v.doors.right * a; }
+      return true;
+    },
+    // המושב (במערכת המקומית של object3d: x ימינה, y למעלה מהקרקע, z אחורה) ונקודת העין
+    seat(id, which = 'driver') {
+      const v = list.get(id);
+      if (!v) return null;
+      const info = v.info, L = info.len;
+      const sx = which === 'passenger' ? 1 : -1;
+      if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
+      const G = geomsFor(v.type, false);
+      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : 1.0;
+      const big = info.kind !== 'car' || info.h > 2.2;
+      const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
+      const z = d - L / 2;
+      const eyeY = Math.min(y + (big ? 1.2 : 1.05), info.h - 0.12);
+      return { x: sx * info.w * 0.22, y, z, eye: { x: sx * info.w * 0.22, y: eyeY, z: z + 0.1 } };
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
@@ -479,7 +514,6 @@ export default function create() {
           done.add(key);
           const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
-          if (o.sleep) { o.heading = o.heading; }
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
           if (o.tier === 'simple' || o.sleep) { if (dv > 0) o.tier = 'full'; }
