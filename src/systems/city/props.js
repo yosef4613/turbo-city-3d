@@ -115,6 +115,13 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const headClassic = geoOf((g) => g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], [K.PLAIN, 0, 3, 0]));
   const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const spotMat = new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true });
+  // סבב 3 (דוח ה-GPU, s7 לילה): עיגולי האור על הכביש הם ריבועים שטוחים מחוברים (additive) — בזווית שטוחה, כמה עשרות
+  // מטרים קדימה, עיגול שלם נדחס לשורת פיקסלים אחת ונראה כמו פס כתום דק לרוחב הכביש. דועכים כשפיקסל אחד מכסה חלק
+  // גדול מהעיגול (fwidth של ה-uv) — מקרוב ומלמעלה העיגול נשאר כמו שהיה.
+  spotMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 fw = fwidth(vMapUv); diffuseColor.a *= 1.0 - smoothstep(0.06, 0.22, max(fw.x, fw.y)); }');
+  };
+  spotMat.customProgramCacheKey = () => 'tc3d-lamp-pool';
   const spotGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const lampSets = [];
   const nears = [];

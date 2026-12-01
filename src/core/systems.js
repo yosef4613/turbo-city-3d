@@ -79,6 +79,10 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     bus.emit('core:system-fallback', { id: e.id, phase, error: String(err && err.message ? err.message : err), status: e.status });
   }
 
+  // העטיפה של כל פונקציה נשמרת (לפי ה-api והפונקציה) — בלי סגור חדש ומערך ארגומנטים בכל קריאה
+  // (אלפי קריאות בצעד: world.heightAt, vehicles.get… — זבל שגרם לאיסופים תכופים). ההתנהגות זהה: מחליפים
+  // את המימוש (גיבוי) → api אחר → עטיפות חדשות.
+  const wrapCache = new WeakMap(); // api → Map(key → { fn, w })
   function api(id) {
     if (proxies.has(id)) return proxies.get(id);
     const p = new Proxy({}, {
@@ -88,14 +92,20 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         if (!a) return typeof key === 'string' ? NOOP : undefined;
         const v = a[key];
         if (typeof v !== 'function') return v;
-        return (...args) => {
+        let m = wrapCache.get(a);
+        if (!m) { m = new Map(); wrapCache.set(a, m); }
+        const c = m.get(key);
+        if (c && c.fn === v) return c.w;
+        const w = function () {
           try {
-            return v.apply(a, args);
+            return v.apply(a, arguments);
           } catch (err) {
             toFallback(e, 'api.' + String(key), err);
             return undefined;
           }
         };
+        m.set(key, { fn: v, w });
+        return w;
       },
       has(_, key) {
         const e = entries.get(id);
@@ -111,6 +121,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      const tInit = now();
       onProgress && onProgress(i / order.length, d);
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
@@ -127,6 +138,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
           await toFallback(e, 'init', err);
         }
       }
+      e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
       i++;
     }
     onProgress && onProgress(1, null);
@@ -186,6 +198,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     entries,
     reportError: (id, phase, err) => { const e = entries.get(id); if (e && e.impl) toFallback(e, phase, err); },
     statuses: () => Object.fromEntries([...entries.values()].map((e) => [e.id, e.status])),
+    initTimes: () => Object.fromEntries([...entries.values()].map((e) => [e.id, Math.round(e.initMs || 0)])),
     errors: () => Object.fromEntries([...entries.values()].filter((e) => e.errors.length).map((e) => [e.id, e.errors.slice()])),
     snapshot() {
       const out = {};

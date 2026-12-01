@@ -35,6 +35,10 @@ const FULL_N = 8;
 const FULL_R = 320;
 const LOD_FAR = 70;
 const DRAW_MAX = 900;
+// איכות נמוכה (סבב 3, מהירות שלב 2 — HD 620: החוט הראשי הוא הצוואר): פחות רכבים בפיזיקה המלאה, רכבים פשוטים
+// רחוקים מתעדכנים בחצי מהצעדים (בצעד שבין לבין — המשך בקו ישר לפי המהירות, בלי שאילתות קרקע ובלי התנגשויות),
+// וטווח ציור קצר יותר (הערפל והגודל על המסך מסתירים)
+const LOW = { fullN: 4, fullR: 200, halfR: 140, drawMax: 560 };
 const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
@@ -458,24 +462,32 @@ export default function create() {
       const pp = P && P.position();
       if (pp && Number.isFinite(pp.x)) { fx0 = pp.x; fz0 = pp.z; }
     }
-    const cand = [];
+    const cand = _cand;
+    cand.length = 0;
     for (const v of list.values()) {
+      v._d2 = -1;
       if (v.towedBy) { v.tier = 'towed'; continue; }
       let want;
       if (v.forced) want = v.forced;
       else if (v.driver === 'player') want = 'full';
       else if (fx0 == null) want = 'full';
-      else { cand.push([(v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2, v]); continue; }
+      else { v._d2 = (v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2; cand.push(v); continue; }
       setTier(v, want);
     }
-    cand.sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : 1));
+    cand.sort(byD2);
+    const fullN = lowQ ? LOW.fullN : FULL_N, fullR = lowQ ? LOW.fullR : FULL_R;
     let n = 0;
-    for (const [d2, v] of cand) {
-      const full = !v.sleep && n < FULL_N && d2 < FULL_R * FULL_R;
+    for (let i = 0; i < cand.length; i++) {
+      const v = cand[i];
+      const full = !v.sleep && n < fullN && v._d2 < fullR * fullR;
       if (full) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
+  const _cand = [];
+  const byD2 = (a, b) => a._d2 - b._d2 || (a.id < b.id ? -1 : 1);
+  // מפתח מספרי לזוג (במקום מחרוזת 'v1|v2' בכל בדיקה)
+  const numOf = (v) => v._num || (v._num = Number(String(v.id).slice(1)) || 0);
   function setTier(v, t) {
     if (v.tier === t) return;
     if (t === 'full' && v.tier === 'simple') {
@@ -502,14 +514,27 @@ export default function create() {
   }
 
   const _pairs = new Map();
+  const _pool = [];
+  const _done = new Set();
+  let lowQ = false, stepNo = 0, testMode = false;
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
+    stepNo++;
+    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode; }
     chooseTiers();
     // 1) צעד לכל רכב פעיל
+    const halfR2 = LOW.halfR * LOW.halfR;
     for (const v of list.values()) {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
+      v._coast = false;
       if (v.sleep || v.tier === 'towed') continue;
+      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות
+      if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && ((stepNo + numOf(v)) & 1)) {
+        v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
+        v._coast = true;
+        continue;
+      }
       ground.setCurrent(null);
       if (v.tier === 'full') stepFull(v, dt, E); else stepSimple(v, dt, E);
       if (!Number.isFinite(v.p.x) || !Number.isFinite(v.p.y) || !Number.isFinite(v.q.w)) {
@@ -520,20 +545,23 @@ export default function create() {
     for (const v of list.values()) if (v.towing) { const c = list.get(v.towing); if (c) stepTow(v, c); }
     // 2) התנגשויות: סטטי
     for (const v of list.values()) {
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.tier === 'towed' || v._coast) continue;
       collideStatic(v, statics, E, staticExtra(v));
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
     // 3) רכב מול רכב (רשת מרחבית)
     _pairs.clear();
     const cell = 14;
+    let pi = 0;
     for (const v of list.values()) {
       if (v.tier === 'towed') continue;
       const k = Math.floor(v.p.x / cell) * 100003 + Math.floor(v.p.z / cell);
-      if (!_pairs.has(k)) _pairs.set(k, []);
-      _pairs.get(k).push(v);
+      let l = _pairs.get(k);
+      if (!l) { l = _pool[pi] || (_pool[pi] = []); pi++; l.length = 0; _pairs.set(k, l); }
+      l.push(v);
     }
-    const done = new Set();
+    const done = _done;
+    done.clear();
     for (const v of list.values()) {
       if (v.sleep || v.tier === 'towed') continue;
       const ci = Math.floor(v.p.x / cell), cj = Math.floor(v.p.z / cell);
@@ -542,7 +570,8 @@ export default function create() {
         if (!l) continue;
         for (const o of l) {
           if (o === v) continue;
-          const key = v.id < o.id ? v.id + '|' + o.id : o.id + '|' + v.id;
+          const na = numOf(v), nb = numOf(o);
+          const key = na < nb ? na * 1e7 + nb : nb * 1e7 + na;
           if (done.has(key)) continue;
           done.add(key);
           const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
@@ -616,7 +645,7 @@ export default function create() {
       if (!vis) continue;
       applyFrame(v, v.sleep ? 1 : alpha);
       const d = vis.grp.position.distanceTo(_cam);
-      vis.grp.visible = d < DRAW_MAX;
+      vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
       // רמת פירוט
       const far = d > LOD_FAR && v.info.kind !== 'boat';
@@ -681,8 +710,8 @@ export default function create() {
 
   function updateSpot(v) {
     if (!spot) return;
-    if (!v) { spot.intensity = 0; spot.visible = false; return; }
-    spot.visible = true;
+    // הפנס תמיד "גלוי" (בעוצמה 0 כשכבוי): מספר האורות קבוע — אחרת כל החומרים המוארים עוברים קומפילציה מחדש
+    if (!v) { spot.intensity = 0; return; }
     const g = v.vis.grp;
     g.updateMatrixWorld();
     const L = v.info.len;
@@ -776,7 +805,7 @@ export default function create() {
     async init(c) {
       ctx = c;
       colorRng = ctx.rng('colors');
-      const testMode = ctx.params && ctx.params.get('test') === 'vehicles';
+      testMode = !!(ctx.params && ctx.params.get('test') === 'vehicles');
       if (testMode) {
         tg = createTestGround();
         root.add(tg.root);
@@ -803,7 +832,6 @@ export default function create() {
       spot = new THREE.SpotLight(0xfff1dc, 0, 75, 0.62, 0.55, 1.6);
       spotTarget = new THREE.Object3D();
       spot.target = spotTarget;
-      spot.visible = false;
       root.add(spot, spotTarget);
       if (testMode) spawnShowroom();
     },

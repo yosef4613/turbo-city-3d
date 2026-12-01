@@ -2,6 +2,9 @@
 // אוסף: GPU ודפדפן, רזולוציה ו-DPR, רמת האיכות (כולל האוטומטית), קצב פריימים (ממוצע/מינימום ב-10 שניות),
 // זמן לכל מערכת (update/frame), renderer.info (קריאות ציור, משולשים, גיאומטריות, טקסטורות, תוכניות), זיכרון JS,
 // אובדן/שחזור הקשר WebGL עם זמנים, "פריימים שחורים" (דגימת פיקסלים מהמסך), ושגיאות/אזהרות אחרונות בקונסול.
+// סבב 3 (מהירות שלב 2): פיצול CPU מול GPU לכל פריים — זמן הסימולציה (וכמה צעדים), זמן ה-frame של המערכות (כולל
+// הגשת הציור), וזמן ה-GPU האמיתי (EXT_disjoint_timer_query_webgl2, אם יש); הקצאות ואיסופי זבל (performance.memory),
+// משימות ארוכות מחוץ לפריים (longtask), וסיווג כל "קפיצה" (>50 מ"ש) לפי הסיבה: CPU / GPU / איסוף זבל / אחר.
 // "בדיקת ביצועים": מסלול מצלמה קבוע (~40 שניות: מרכז העסקים, העיר העתיקה, הגשר, הנמל), ביום ובלילה, בכל רמת איכות.
 // הדוח — טקסט קריא בעברית: "העתק דוח" מעתיק, והוא נשמר ב-localStorage (‏tc3d.diag.last) ונגיש ב-?diag&last.
 // &benchsec=N — אורך כל קטע במסלול (ברירת מחדל 10; בבדיקות — קצר) · &benchq=low,medium — רק הרמות האלה.
@@ -97,6 +100,95 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   }
   const BROWSER = browserInfo();
 
+  // ---------- פיצול CPU / GPU לכל פריים (טבעת קבועה, בלי הקצאות) ----------
+  const N = 2048;
+  const R_T = new Float64Array(N), R_DT = new Float32Array(N), R_SIM = new Float32Array(N), R_ST = new Uint8Array(N);
+  const R_FR = new Float32Array(N), R_GPU = new Float32Array(N).fill(-1), R_GC = new Uint8Array(N), R_AL = new Float32Array(N);
+  let fno = 0;
+  let tq = null;
+  try { tq = gl ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null; } catch { tq = null; }
+  const qPool = [], qPend = []; // [query, fno]
+  let qActive = null, gpuOk = 0, gpuDisjoint = 0;
+  const pmem = performance.memory || null;
+  let lastHeap = pmem ? pmem.usedJSHeapSize : 0;
+  const longTasks = []; // [t (שנ׳), ms]
+  try {
+    const po = new PerformanceObserver((list) => { for (const e of list.getEntries()) { longTasks.push([(e.startTime - T0) / 1000, e.duration]); if (longTasks.length > 200) longTasks.shift(); } });
+    po.observe({ type: 'longtask', buffered: false });
+  } catch { /* אין longtask (פיירפוקס) */ }
+  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { qPool.length = 0; qPend.length = 0; qActive = null; });
+  function beginFrame() {
+    fno++;
+    R_GPU[fno % N] = -1;
+    if (!tq || qActive || qPend.length > 6 || gl.isContextLost()) return;
+    try {
+      const q = qPool.pop() || gl.createQuery();
+      gl.beginQuery(tq.TIME_ELAPSED_EXT, q);
+      qActive = q;
+    } catch { qActive = null; }
+  }
+  function endGpu() {
+    if (!tq || gl.isContextLost()) return;
+    try {
+      if (qActive) { gl.endQuery(tq.TIME_ELAPSED_EXT); qPend.push([qActive, fno]); qActive = null; }
+      const disjoint = gl.getParameter(tq.GPU_DISJOINT_EXT);
+      while (qPend.length) {
+        const [q, n] = qPend[0];
+        if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
+        const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+        qPend.shift(); qPool.push(q);
+        if (disjoint) { gpuDisjoint++; continue; }
+        if (fno - n < N) { R_GPU[n % N] = ns / 1e6; gpuOk++; if (bench && bench.acc) { bench.acc.gpu += ns / 1e6; bench.acc.gn++; } }
+      }
+    } catch { /* */ }
+  }
+  function recordSplit(now, real) {
+    const i = fno % N;
+    const st = loop.stats || {};
+    // frameMs של הלולאה נמדד אחרי שהפריים (כולל האבחון) מסתיים — כלומר כאן הוא של הפריים הקודם
+    R_FR[(fno - 1 + N) % N] = st.frameMs || 0;
+    R_T[i] = now; R_DT[i] = real; R_SIM[i] = st.simMs || 0; R_ST[i] = Math.min(255, st.steps || 0); R_FR[i] = 0;
+    R_GC[i] = 0; R_AL[i] = 0;
+    if (pmem) {
+      const h = pmem.usedJSHeapSize, d = h - lastHeap;
+      lastHeap = h;
+      if (d < -524288) R_GC[i] = 1; else if (d > 0) R_AL[i] = d;
+    }
+    if (bench && bench.acc) { bench.acc.cpu += (st.simMs || 0) + (st.frameMs || 0); bench.acc.steps += st.steps || 0; bench.acc.cn++; } // frameMs — של הפריים הקודם (ממוצע — לא משנה)
+  }
+  // הסטטיסטיקה — על פריימים שהסתיימו (הנוכחי עוד בלי frameMs)
+  function splitStats() {
+    const now = (performance.now() - T0) / 1000;
+    let n = 0, sim = 0, steps = 0, fr = 0, dt = 0, gN = 0, gpu = 0, gMax = 0, gc = 0, al = 0, dropped = 0;
+    const hit = { cpu: 0, gpu: 0, gc: 0, other: 0, n: 0 };
+    for (let k = 1; k < N && k < fno; k++) {
+      const i = (fno - k) % N;
+      if (now - R_T[i] > WIN) break;
+      n++; sim += R_SIM[i]; steps += R_ST[i]; fr += R_FR[i]; dt += R_DT[i]; al += R_AL[i]; if (R_GC[i]) gc++;
+      if (R_GPU[i] >= 0) { gN++; gpu += R_GPU[i]; if (R_GPU[i] > gMax) gMax = R_GPU[i]; }
+      if (R_DT[i] > 0.05) {
+        hit.n++;
+        const ms = R_DT[i] * 1000, cpu = R_SIM[i] + R_FR[i];
+        // הפריים הארוך "שייך" לעבודה של הפריים שלפניו (dt נמדד בתחילת הפריים): בודקים את שניהם
+        const j = (fno - k - 1 + N) % N;
+        const cpuP = R_SIM[j] + R_FR[j], gpuP = Math.max(R_GPU[i], R_GPU[j]);
+        if (R_GC[i] || R_GC[j]) hit.gc++;
+        else if (gpuP >= 0.55 * ms) hit.gpu++;
+        else if (Math.max(cpu, cpuP) >= 0.55 * ms) hit.cpu++;
+        else hit.other++;
+      }
+    }
+    let lt = 0, ltMs = 0;
+    for (const [t, ms] of longTasks) if (now - t <= WIN) { lt++; ltMs += ms; }
+    const st = loop.stats || {};
+    dropped = st.droppedTotal || 0;
+    return {
+      frames: n, sim: sim / Math.max(1, n), steps: steps / Math.max(1, n), fr: fr / Math.max(1, n), frameMs: (dt * 1000) / Math.max(1, n),
+      gpu: gN ? gpu / gN : -1, gpuMax: gMax, gpuN: gN, timer: !!tq, gpuDisjoint,
+      gc, allocMBs: dt > 0 ? al / 1048576 / dt : 0, heap: !!pmem, hit, longTasks: lt, longMs: ltMs, stepAvg: st.stepAvg || 0, dropped,
+    };
+  }
+
   // ---------- קצב פריימים ----------
   const ft = []; // [t, dt] של 10 השניות האחרונות
   let frames = 0, sampleClock = 0, lastPanel = 0, lastSave = 0, timingAcc = {}, timingFrames = 0;
@@ -158,6 +250,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       lost: ctxLog.lost, restored: ctxLog.restored, isLost: !!(gl && gl.isContextLost()),
       black: { ...black }, timing: tm, statuses: systems.statuses(), tod: clock.label ? clock.label() : '', weather: R.weather ? R.weather() : '',
       up: performance.now() - T0, autoHistory: s.autoHistory || [], weak: !!s.weak, logDepth: !!s.logDepth,
+      split: splitStats(),
     };
   }
 
@@ -211,13 +304,28 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     if (c.js) L.push(`זיכרון JS: ${fmt(c.js.used)} מ"ב בשימוש מתוך ${fmt(c.js.total)} (גבול ${fmt(c.js.limit)})`);
     L.push(`הקשר WebGL: אבד ${c.lost} פעמים, שוחזר ${c.restored}${ctxLog.longest ? `, השחזור הארוך ${fmt(ctxLog.longest / 1000, 1)} שנ׳` : ''}${c.isLost ? ' · אבוד עכשיו!' : ''}`);
     L.push(`מסך שחור: ${c.black.black} דגימות שחורות מתוך ${c.black.samples} (רצף מרבי ${c.black.maxStreak})`);
-    if (timings && timings.prewarm) L.push(`טעינה: ${fmt(timings.loadMs / 1000, 1)} שנ׳ · קומפילציה מראש ${timings.prewarm.ms || 0} מ"ש (${timings.prewarm.programs || 0} תוכניות)`);
+    if (timings && timings.prewarm) L.push(`טעינה: ${fmt(timings.loadMs / 1000, 1)} שנ׳ · קומפילציה מראש ${timings.prewarm.ms || 0} מ"ש (${timings.prewarm.programs || 0} תוכניות${timings.prewarm.parallel ? ', במקביל — KHR_parallel_shader_compile' : ''})`);
+    if (systems.initTimes) {
+      const it = Object.entries(systems.initTimes()).filter(([, v]) => v >= 50).sort((a, b) => b[1] - a[1]);
+      if (it.length) L.push('טעינה לפי מערכת (מ"ש): ' + it.map(([k, v]) => `${k} ${v}`).join(' · ') + (timings && timings.dataMs ? ` · נתונים ${Math.round(timings.dataMs)}` : ''));
+    }
     const bad = Object.entries(c.statuses).filter(([, v]) => v !== 'ok' && v !== 'stub');
     L.push(`מערכות: ${bad.length ? bad.map(([k, v]) => k + '=' + v).join(', ') : 'כולן תקינות'}`);
     const tm = Object.entries(c.timing).map(([id, v]) => [id, v.u, v.f]).sort((a, b) => b[1] + b[2] - (a[1] + a[2]));
     if (tm.length) {
       L.push('זמן לפריים לכל מערכת (מ"ש, update / frame):');
       L.push('  ' + tm.map(([id, u, f]) => `${id} ${fmt(u, 2)}/${fmt(f, 2)}`).join(' · '));
+    }
+    {
+      const p = c.split;
+      const cpu = p.sim + p.fr;
+      L.push(`פיצול לפריים (ממוצע ${WIN} שנ׳, ${p.frames} פריימים, פריים ${fmt(p.frameMs, 1)} מ"ש): CPU ${fmt(cpu, 1)} מ"ש = סימולציה ${fmt(p.sim, 1)} (${fmt(p.steps, 1)} צעדים, ${fmt(p.stepAvg, 2)} מ"ש לצעד) + ציור ומערכות ${fmt(p.fr, 1)}`
+        + ` · GPU ${p.timer ? (p.gpu >= 0 ? `${fmt(p.gpu, 1)} מ"ש (מרבי ${fmt(p.gpuMax, 1)})` : 'אין עדיין מדידה') : 'אין מדידה (אין EXT_disjoint_timer_query_webgl2)'}`
+        + ` · מחוץ לפריים (המתנה לדפדפן/דרייבר/vsync) ${fmt(Math.max(0, p.frameMs - cpu), 1)} מ"ש`);
+      const bott = p.timer && p.gpu >= 0 ? (p.gpu > cpu * 1.15 ? 'GPU' : cpu > p.gpu * 1.15 ? 'CPU' : 'מאוזן') : (cpu > p.frameMs * 0.7 ? 'CPU' : 'כנראה GPU/דרייבר');
+      L.push(`הצוואר: ${bott} · קפיצות לפי סיבה: CPU ${p.hit.cpu}, GPU ${p.hit.gpu}, איסוף זבל ${p.hit.gc}, אחר ${p.hit.other} (מתוך ${p.hit.n})`
+        + ` · הקצאות ${p.heap ? `~${fmt(p.allocMBs, 1)} מ"ב/שנ׳, איסופי זבל ${p.gc} ב-${WIN} שנ׳` : 'אין performance.memory'}`
+        + ` · משימות ארוכות מחוץ לפריים ${p.longTasks} (${fmt(p.longMs)} מ"ש) · צעדים שוויתרנו עליהם (האטה) ${p.dropped}`);
     }
     if (c.autoHistory.length) L.push('האיכות האוטומטית: ' + c.autoHistory.map((h) => `${mmss(h.t * 1000)} ${h.what} ${h.from}→${h.to} (${h.fps} fps)`).join(' · '));
     L.push('');
@@ -236,9 +344,9 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   function benchText(b) {
     const L = [];
     L.push(`== בדיקת ביצועים (${b.when}, מסלול ${b.secs} שנ׳: ${BENCH_SPOTS.map((s) => s.name).join(' → ')}) ==`);
-    L.push('איכות | שעה | ממוצע fps | מינימום | 1% נמוך | פריים ארוך (מ"ש) | קפיצות | קריאות ציור | משולשים (מ׳) | גיאומטריות/טקסטורות | JS (מ"ב)');
+    L.push('איכות | שעה | ממוצע fps | מינימום | 1% נמוך | פריים ארוך (מ"ש) | קפיצות | קריאות ציור | משולשים (מ׳) | גיאומטריות/טקסטורות | JS (מ"ב) | CPU / GPU (מ"ש לפריים)');
     for (const r of b.rows) {
-      L.push(`${QNAME[r.q]} | ${r.tod === 12 ? 'יום' : 'לילה'} | ${fmt(r.avg, 1)} | ${fmt(r.min, 1)} | ${fmt(r.low1, 1)} | ${fmt(r.maxMs)} | ${r.hitches} | ${fmt(r.calls)} | ${fmt(r.tris / 1e6, 2)} | ${r.geo}/${r.tex} | ${r.js ? fmt(r.js) : '—'}`);
+      L.push(`${QNAME[r.q]} | ${r.tod === 12 ? 'יום' : 'לילה'} | ${fmt(r.avg, 1)} | ${fmt(r.min, 1)} | ${fmt(r.low1, 1)} | ${fmt(r.maxMs)} | ${r.hitches} | ${fmt(r.calls)} | ${fmt(r.tris / 1e6, 2)} | ${r.geo}/${r.tex} | ${r.js ? fmt(r.js) : '—'} | ${r.cpu != null ? fmt(r.cpu, 1) : '—'} / ${r.gpu != null && r.gpu >= 0 ? fmt(r.gpu, 1) : '—'}`);
     }
     if (b.spots) {
       L.push('לפי מקום (ממוצע fps בכל הריצות): ' + Object.entries(b.spots).map(([k, v]) => `${(BENCH_SPOTS.find((s) => s.id === k) || {}).name || k} ${fmt(v.n / Math.max(v.t, 1e-3), 1)}`).join(' · '));
@@ -298,7 +406,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     if (clock.set) clock.set(r.tod);
     bench.t = -Math.min(1.5, segSec * 0.5); // התייצבות אחרי החלפת רמה (קומפילציה, הקצאות) — לא נמדד
     bench.list = [];
-    bench.acc = { calls: 0, tris: 0, n: 0 };
+    bench.acc = { calls: 0, tris: 0, n: 0, cpu: 0, cn: 0, steps: 0, gpu: 0, gn: 0 };
   }
   function benchFrame(dt) {
     const r = BENCH_RUNS[bench.run];
@@ -321,7 +429,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       const s = fpsStats(bench.list);
       const info = renderer ? renderer.info.memory : { geometries: 0, textures: 0 };
       const pm = performance.memory;
-      bench.rows.push({ q: r.q, tod: r.tod, ...s, calls: bench.acc.calls / Math.max(1, bench.acc.n), tris: bench.acc.tris / Math.max(1, bench.acc.n), geo: info.geometries, tex: info.textures, js: pm ? pm.usedJSHeapSize / 1048576 : 0 });
+      bench.rows.push({ q: r.q, tod: r.tod, ...s, calls: bench.acc.calls / Math.max(1, bench.acc.n), tris: bench.acc.tris / Math.max(1, bench.acc.n), geo: info.geometries, tex: info.textures, js: pm ? pm.usedJSHeapSize / 1048576 : 0, cpu: bench.acc.cpu / Math.max(1, bench.acc.cn), gpu: bench.acc.gn ? bench.acc.gpu / bench.acc.gn : -1 });
       nextRun();
     }
   }
@@ -357,6 +465,8 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   function frame(real) {
     const now = (performance.now() - T0) / 1000;
     frames++;
+    endGpu();
+    recordSplit(now, real);
     if (real > 0 && real < 1) { ft.push([now, real]); while (ft.length && now - ft[0][0] > WIN) ft.shift(); }
     const tk = systems.takeTiming();
     for (const id in tk) { const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 }); a.u += tk[id].u; a.f += tk[id].f; }
@@ -385,7 +495,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   ev('start', 'מצב אבחון פעיל');
   window.addEventListener('beforeunload', () => { if (autoSave) saveReport(); });
 
-  return { frame, report: reportText, current, startBench, cancelBench: () => bench && finishBench(true), copy: copyReport, save: saveReport, testLose, get benching() { return !!bench; }, get benchResult() { return benchResult; } };
+  return { frame, beginFrame, split: splitStats, report: reportText, current, startBench, cancelBench: () => bench && finishBench(true), copy: copyReport, save: saveReport, testLose, get benching() { return !!bench; }, get benchResult() { return benchResult; } };
 }
 
 // ?diag&last לפני שהמשחק עולה (או כשהטעינה נכשלה): מציג את הדוח השמור

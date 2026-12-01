@@ -4,7 +4,8 @@
 // 2) דפדפן: ההגדרה quality='auto' (ברירת מחדל + הגירה מ-'high'), הבקר מחובר (?aq), כרטיס משולב מתחיל ב-low.
 // 3) אובדן הקשר WebGL בכפייה (WEBGL_lose_context) ושחזור: התמונה חוזרת (לא שחורה), אין שגיאות, המערכות תקינות.
 // 4) זיכרון: סיור מצלמה בכל העיר פעמיים — מספר הגיאומטריות/טקסטורות לא גדל בסיבוב השני (שחרור אריחים ופירוט).
-// 5) מצב אבחון ?diag: הלוח עולה, בדיקת ביצועים קצרה (&benchsec) נותנת טבלה ל-6 ריצות, הדוח נשמר ונקרא ב-?diag&last.
+// 5) מצב אבחון ?diag: הלוח עולה, בדיקת ביצועים קצרה (&benchsec) נותנת טבלה ל-6 ריצות, הדוח נשמר ונקרא ב-?diag&last;
+//    בלולאה האמיתית — פיצול CPU/GPU לפריים (סבב 3, מהירות שלב 2).
 // צילומים: TC3D_SHOTS או <scratchpad>/shots/r3/perf.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -235,6 +236,14 @@ try {
     const last = await p2.evaluate(() => { const pre = document.querySelector('[data-tc-diag] pre'); return pre ? pre.textContent : ''; });
     ok('?diag&last מציג את הדוח השמור', /דוח אבחון/.test(last) && /בדיקת ביצועים/.test(last), last.slice(0, 60));
     await ctx5.close();
+    // סבב 3 (מהירות שלב 2): הלולאה האמיתית (&run) — פיצול CPU/GPU לפריים, צעדי סימולציה, הקצאות וסיווג הקפיצות
+    const { page: p3, errors: e3 } = await open('?test&run&rq=low&tod=12&diag', { width: 200, height: 120 });
+    await p3.waitForTimeout(8000); // ב-SwiftShader פריים של העיר המלאה לוקח שנייה ויותר
+    const sp = await p3.evaluate(() => { const D = window.__TC3D.diag; return { s: D.split(), text: D.report() }; });
+    ok('פיצול לפריים: נמדדו פריימים, צעדי סימולציה וזמן CPU', sp.s.frames >= 2 && sp.s.steps > 0 && sp.s.sim + sp.s.fr > 0, JSON.stringify({ f: sp.s.frames, steps: +sp.s.steps.toFixed(2), sim: +sp.s.sim.toFixed(2), fr: +sp.s.fr.toFixed(2), gpu: sp.s.gpu, timer: sp.s.timer }));
+    ok('הדוח כולל את הפיצול והצוואר', /פיצול לפריים/.test(sp.text) && /הצוואר:/.test(sp.text) && /קפיצות לפי סיבה/.test(sp.text), (sp.text.split('\n').find((l) => /פיצול/.test(l)) || '').slice(0, 160));
+    ok('אין שגיאות בקונסול (אבחון בלולאה)', e3.length === 0, e3.slice(0, 3).join(' | '));
+    await p3.close();
   }
 } finally {
   await browser.close();
