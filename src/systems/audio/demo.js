@@ -17,12 +17,12 @@
 export function createDemo(H) {
   const fast = H.params.has('fast'), RADIO = fast ? 6 : 20;
   const PH = [['engine', 7], ['drift', 5], ['radio_kol_turbo', RADIO], ['radio_classic', RADIO], ['radio_simcha', RADIO], ['voice_rec', 0], ['voice_game', 0], ['ring', 3], ['nitro', 4], ['jet', 7], ['show_ad', 0], ['show_news', 0], ['show_talk', 0]];
-  const st = { running: false, done: false, phase: null, t: 0, phases: {}, events: { voiceStart: [], nowplaying: [], station: [], ticker: [] }, seen: {}, dop: [9, 0], loopsSeen: {}, t0: 0, pi: -1, phaseT: 0, voiceId: null, voiceEnded: false, errors: 0 };
+  const st = { running: false, done: false, phase: null, t: 0, phases: {}, events: { voiceStart: [], nowplaying: [], station: [], ticker: [] }, seen: {}, played: {}, dop: [9, 0], loopsSeen: {}, t0: 0, pi: -1, phaseT: 0, voiceId: null, voiceEnded: false, errors: 0 };
   const buf = new Float32Array(2048);
   const rms = (a) => { a.getFloatTimeDomainData(buf.subarray(0, a.fftSize)); let s = 0; for (let i = 0; i < a.fftSize; i++) s += buf[i] * buf[i]; return Math.sqrt(s / a.fftSize); };
   H.on('audio:voice-start', (e) => { st.events.voiceStart.push({ id: e.id, who: e.who, lineId: e.lineId, recorded: e.recorded, duration: e.duration }); });
   H.on('audio:voice-end', (e) => { if (e.id === st.voiceId) st.voiceEnded = true; });
-  H.on('radio:nowplaying', (e) => st.events.nowplaying.push(e.station + ': ' + e.title));
+  H.on('radio:nowplaying', (e) => { st.events.nowplaying.push(e.station + ': ' + e.title); st.played[e.station] = 1; });
   H.on('radio:station', (e) => st.events.station.push(e.id));
   H.on('radio:nowplaying', (e) => { const k = e.kind === 'ad' || e.kind === 'show' ? e.show || e.ad : null; if (k && st.seen[k] == null && H.A) st.seen[k] = H.A.ac.currentTime; });
   H.on('radio:ticker', (e) => { if (e.kind === 'ad' || e.kind === 'show') { st.events.ticker.push(e.text); if (st.events.ticker.length > 12) st.events.ticker.shift(); } });
@@ -32,7 +32,7 @@ export function createDemo(H) {
     st.pi = i; st.phaseT = 0; const [name] = PH[i] || [];
     st.phase = name || 'done';
     if (!name) { st.done = true; st.running = false; H.envBox.env = null; H.radio && H.radio.setActive(false); return; }
-    st.phases[name] = { n: 0, master: 0, music: 0, voice: 0, sfx: 0, peak: 0 };
+    st.phases[name] = { n: 0, master: 0, music: 0, voice: 0, sfx: 0, peak: 0, sfxPeak: 0 };
     if (name.startsWith('radio_')) { H.radio.setActive(true); H.api.setStation(name.slice(6)); }
     if (name === 'voice_rec') { H.radio.setActive(false); st.voiceEnded = false; st.voiceId = H.api.say('m01.01'); }
     if (name.startsWith('show_')) { H.radio.setActive(true); H.api.setStation('kol_turbo'); st.win = null; }
@@ -85,7 +85,7 @@ export function createDemo(H) {
         if (st.rejoin === 0 && now > s0 + 6) { st.rejoin = 1; H.radio.setActive(false); }
         else if (st.rejoin === 1 && now > s0 + 7) { st.rejoin = 2; H.radio.setActive(true); }
       }
-      if (inWin && !(name === 'show_talk' && st.rejoin === 1)) { P.n++; P.master += m; P.music += rms(A.taps.music); P.voice += rms(A.taps.voice); P.sfx += rms(A.taps.sfx); if (m > P.peak) P.peak = m; }
+      if (inWin && !(name === 'show_talk' && st.rejoin === 1)) { P.n++; P.master += m; P.music += rms(A.taps.music); P.voice += rms(A.taps.voice); const sx = rms(A.taps.sfx); P.sfx += sx; if (sx > P.sfxPeak) P.sfxPeak = sx; if (m > P.peak) P.peak = m; }
       if (pre && s0 != null && P.win == null) P.win = Math.round((s0 - st.t0) * 10) / 10;
     }
     let next = len ? st.phaseT >= len : (name === 'voice_rec' || name === 'voice_game') ? st.voiceEnded && st.phaseT > 0.5 || st.phaseT > 40 : false;
@@ -104,9 +104,9 @@ export function createDemo(H) {
     stop() { st.running = false; },
     state() {
       const ph = {};
-      for (const [k, P] of Object.entries(st.phases)) { const n = Math.max(1, P.n); ph[k] = { n: P.n, master: db(P.master / n), music: db(P.music / n), voice: db(P.voice / n), sfx: db(P.sfx / n), peak: db(P.peak) }; }
+      for (const [k, P] of Object.entries(st.phases)) { const n = Math.max(1, P.n); ph[k] = { n: P.n, master: db(P.master / n), music: db(P.music / n), voice: db(P.voice / n), sfx: db(P.sfx / n), peak: db(P.peak), sfxPeak: db(P.sfxPeak || 0) }; }
       return { phase: st.phase, t: st.t, done: st.done, phases: ph, voices: st.events.voiceStart.slice(-6), nowplaying: st.events.nowplaying.slice(-10), stations: st.events.station.slice(-4),
-        ticker: st.events.ticker.slice(), seen: Object.keys(st.seen), dop: st.dop, loopsSeen: st.loopsSeen, by: H.A ? H.A.S.state().by : {}, talkOk: !!st.talkOk };
+        ticker: st.events.ticker.slice(), seen: Object.keys(st.seen), played: Object.keys(st.played), dop: st.dop, loopsSeen: st.loopsSeen, by: H.A ? H.A.S.state().by : {}, talkOk: !!st.talkOk };
     },
   };
 }

@@ -107,7 +107,7 @@ export const MORE_ONE = {
   phoneRing(c, o, t, p) {
     const v = V(p), lp = filt(c, 'lowpass', 3400, 0.7, o);
     for (let r = 0; r < 2; r++) {
-      const t0 = t + r * 1.15, g = c.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.09 * v, t0 + 0.02); g.gain.setValueAtTime(0.09 * v, t0 + 0.8); g.gain.linearRampToValueAtTime(0, t0 + 0.86); g.connect(lp);
+      const t0 = t + r * 1.15, g = c.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.2 * v, t0 + 0.02); g.gain.setValueAtTime(0.2 * v, t0 + 0.8); g.gain.linearRampToValueAtTime(0, t0 + 0.86); g.connect(lp);
       const am = c.createGain(); am.gain.value = 0.5; am.connect(g); const l = lfo(c, 18, 0.5, am.gain, 'square', t0); l.stop(t0 + 0.9);
       osc(c, 'triangle', 1318, t0, t0 + 0.9, am); osc(c, 'triangle', 1568, t0, t0 + 0.9, am);
     }

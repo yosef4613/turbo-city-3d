@@ -138,7 +138,7 @@ export default function create() {
     if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
   }
   function hostTalk() {
-    if (!radio || !radio.active || radio.station !== 'kol_turbo' || !voices || voices.busy() || radio.inShow() || (shows && shows.live())) return false;
+    if (!radio || !radio.active || radio.station !== 'kol_turbo' || !voices || voices.busy() || radio.inShow() || (shows && shows.live()) || (radio.nowPlaying() || {}).kind === 'ad') return false;
     const line = host.next({ tod: ctx.clock.tod, weather });
     if (!line) return false;
     lastTalk = A ? A.ac.currentTime : 0;
