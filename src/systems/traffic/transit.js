@@ -12,6 +12,7 @@ import { AIRLINES } from './liveries_q.js';
 
 const RAIL_DECK = 9;
 
+const r1 = (x) => Math.round(x * 10) / 10;
 export function createTransit(E) {
   const { ctx, cfg, net, world, root, drv } = E;
   const W = () => ctx.api('world');
@@ -387,6 +388,32 @@ export function createTransit(E) {
       if (pl.s >= ph.path.L) startPhase(pl, (pl.ph + 1) % pl.phases.length);
     }
   }
+  // מצב המטוסים מהסימולציה (לא מהציור): מיקום, מהירות ושלב
+  const _p0 = { x: 0, y: 0, z: 0, h: 0 }, _p1 = { x: 0, y: 0, z: 0, h: 0 };
+  function planeStates() {
+    const out = [];
+    for (let k = 0; k < planes.length; k++) {
+      const pl = planes[k], ph = pl.phases[pl.ph];
+      if (ph.kind === 'away') continue;
+      const id = 'pl' + k + (pl.id ? ':' + pl.id : '');
+      if (ph.kind === 'park') {
+        const prev = pl.phases[pl.ph - 1];
+        samplePath(prev.path, prev.path.L, _p0);
+        out.push({ id, x: r1(_p0.x), y: r1(W().heightAt(_p0.x, _p0.z) || 0), z: r1(_p0.z), vx: 0, vy: 0, vz: 0, phase: 'parked' });
+        continue;
+      }
+      const v = phaseSpeed(ph, pl.s);
+      samplePath(ph.path, pl.s, _p0);
+      samplePath(ph.path, pl.s + 2, _p1);
+      const air = ph.kind === 'circuit' || (ph.kind === 'land' && pl.s <= ph.path.L * ph.ground) || (ph.kind === 'takeoff' && pl.s >= ph.path.L * ph.ground * 0.55);
+      const gy = W().heightAt(_p0.x, _p0.z) || 0, gy1 = W().heightAt(_p1.x, _p1.z) || 0;
+      const y0 = air ? Math.max(_p0.y, gy + 1) : gy, y1 = air ? Math.max(_p1.y, gy1 + 1) : gy1;
+      const dx = _p1.x - _p0.x, dy = y1 - y0, dz = _p1.z - _p0.z, L = Math.hypot(dx, dy, dz) || 1;
+      const phase = ph.kind === 'taxi' ? 'taxi' : ph.kind === 'land' ? (air ? 'approach' : 'landing') : ph.kind === 'takeoff' ? (air ? 'climb' : 'takeoff') : 'climb';
+      out.push({ id, x: r1(_p0.x), y: r1(y0), z: r1(_p0.z), vx: r1((dx / L) * v), vy: r1((dy / L) * v), vz: r1((dz / L) * v), phase });
+    }
+    return out;
+  }
   const _q = { x: 0, y: 0, z: 0, h: 0, pitch: 0 };
   function placePlanes(real) {
     for (const pl of planes) {
@@ -596,7 +623,8 @@ export function createTransit(E) {
     },
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
-    counts: () => ({ buses: vbus.length, trains: train ? 1 : 0, planes: planes.length, ships: ships.length }),
+    // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
+    counts: () => ({ buses: vbus.length, trains: train ? 1 : 0, planes: planeStates(), ships: ships.length }),
     snapshot() {
       return {
         buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),
