@@ -1,0 +1,596 @@
+// כלי רכב — הפיזיקה (משלנו, בלי ספריות): גוף קשיח עם 4 גלגלים על קרני מתלה, צמיגים עם עקומת אחיזה (פשטות Pacejka),
+// מעגל חיכוך (גז מוריד אחיזה צידית → החלקה אחורית בהנעה אחורית), תיבה אוטומטית, בלם יד לדריפט, ניטרו, אווירודינמיקה.
+// עזרי ארקייד: נגד־היגוי אוטומטי בהחלקה, דחיפה בדריפט, בלימת סיבוב יתר, יישור באוויר, הרמה מהתהפכות.
+// מצב "פשוט" (קינמטי, אופניים) לרכבים רחוקים, וסירות — ציפה על פני המים.
+// הצירים: x ימינה, y למעלה, ‎-z קדימה (ברכב). heading = 0 צפונה, עם כיוון השעון. ב-three: סיבוב Y = ‎-heading.
+import * as THREE from 'three';
+
+export const G = 9.81;
+const RHO = 1.2;
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
+const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3();
+const _F = new THREE.Vector3(), _T = new THREE.Vector3(), _qi = new THREE.Quaternion(), _q = new THREE.Quaternion();
+const _fw = new THREE.Vector3(), _rw = new THREE.Vector3(), _vc = new THREE.Vector3(), _n = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
+
+// ---------- פרמטרים נגזרים ----------
+function torqueCurve(kind) {
+  if (kind === 'ev') return (x) => Math.min(1, 0.32 / Math.max(0.01, x));
+  if (kind === 'diesel') return (x) => (x < 0.3 ? 0.6 + 0.4 * (x / 0.3) : x < 0.7 ? 1 : 1 - 0.35 * ((x - 0.7) / 0.3));
+  return (x) => (x < 0.12 ? 0.6 : x < 0.62 ? 0.6 + 0.4 * Math.sin(((x - 0.12) / 0.5) * Math.PI / 2) : x < 0.8 ? 1 : 1 - 0.2 * Math.pow((x - 0.8) / 0.2, 1.5));
+}
+
+export function derive(info, upg = {}) {
+  const m = info.mass;
+  const boat = info.kind === 'boat';
+  const big = info.kind === 'bus' || info.kind === 'truck' || m > 3000;
+  const sporty = info.power / m > 0.17;
+  const eng = upg.engine || 0, brk = upg.brakes || 0, grp = upg.grip || 0, nit = upg.nitro || 0;
+  const P = info.power * 1000 * (1 + 0.06 * eng);
+  const vmax = info.vmax * (1 + 0.025 * eng);
+  const Crr = boat ? 0 : 0.012;
+  const eta = 0.9;
+  const CdA = Math.max(0.2, (P * eta - Crr * m * G * vmax) / (0.5 * RHO * vmax ** 3));
+  const ev = !!info.ev;
+  const ckind = ev ? 'ev' : big || info.id === 'pickup' || info.id === 'jeep' ? 'diesel' : 'petrol';
+  const redline = ev ? 16000 : big ? 2600 : ckind === 'diesel' ? 4600 : info.id === 'oldpickup' ? 5000 : sporty ? (m < 1700 && info.power > 450 ? 8600 : 7600) : 6600;
+  const idle = big ? 650 : 850;
+  const tc = torqueCurve(ckind);
+  const wRed = (redline * 2 * Math.PI) / 60;
+  let best = 0;
+  for (let i = 1; i <= 100; i++) { const x = i / 100; best = Math.max(best, tc(x) * x * wRed); }
+  const Tpeak = P / best;
+  const r = info.r || 0.35;
+  const Rtop = (wRed * 0.97) / (vmax / r);
+  const N = Math.max(1, info.gears || 6);
+  const span = N === 1 ? 1 : big ? 5.2 : N >= 6 ? 3.7 : N === 5 ? 3.3 : 2.6;
+  const R1 = Rtop * span;
+  const ratios = [];
+  for (let i = 0; i < N; i++) ratios.push(N === 1 ? Rtop : R1 * Math.pow(Rtop / R1, i / (N - 1)));
+  const wf = info.drive === 'fwd' ? 0.6 : sporty && info.drive !== 'fwd' ? 0.46 : big ? 0.42 : 0.53; // חלק המשקל על הסרן הקדמי
+  const susp = boat ? 0 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
+  const comp0 = susp * 0.36;
+  const H = info.h, L = info.len, W = info.w;
+  const comY = boat ? info.b.fb * 0.25 : (info.d.gc + H * (big ? 0.34 : 0.26));
+  const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
+  const kI = (a, b) => (m / 12) * (a * a + b * b);
+  const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
+  return {
+    m, P, vmax, Crr, CdA, eta, Tpeak, tc, redline, idle, ratios, N, r, wf, susp, comp0,
+    kW: [((m * G * wf) / 2) / Math.max(0.01, comp0), ((m * G * (1 - wf)) / 2) / Math.max(0.01, comp0)],
+    comY, comZ, I, invI: I.map((x) => 1 / x),
+    mu: info.mu * (1 + 0.055 * grp),
+    brake: m * G * 1.2 * (1 + 0.07 * brk),
+    nitroP: P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
+    ClA: boat ? 0 : sporty ? 0.55 : 0.18,
+    maxSteer: big ? 0.6 : 0.62, steerHi: big ? 0.2 : sporty ? 0.11 : 0.13,
+    drift: info.drive === 'rwd' ? 1 : info.drive === 'awd' ? 0.8 : 0.6,
+    big, sporty, boat, shiftT: big ? 0.38 : sporty ? 0.12 : 0.2,
+    driveF: info.drive === 'rwd' ? 0 : info.drive === 'fwd' ? 1 : 0.4,
+  };
+}
+
+// ---------- הקמה ----------
+export function initDyn(v, pose, ground) {
+  const s = v.ph, info = v.info;
+  v.p = new THREE.Vector3(); v.q = new THREE.Quaternion(); v.vel = new THREE.Vector3(); v.w = new THREE.Vector3();
+  v.prevP = new THREE.Vector3(); v.prevQ = new THREE.Quaternion();
+  v.wheels = [];
+  if (!s.boat) {
+    const wx = info.d.W / 2 - info.tw / 2 - 0.02 + (info.ds.pt || 0.3) * 0.02;
+    for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) {
+      v.wheels.push({ lx: sx * wx, ly: info.r + s.susp - s.comp0 - s.comY, lz: z - s.comZ, front, left: sx < 0, c: s.comp0, sLen: s.susp - s.comp0, contact: true, slip: 0, slipL: 0, spin: 0, spinV: 0, load: 0, wx: 0, wy: 0, wz: 0, skid: 0 });
+    }
+  }
+  v.steer = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
+  v.nitro = s.nitroCap; v.nitroOn = false; v.air = false; v.airT = 0; v.airGap = 0; v.airStart = null; v.airSpin = 0;
+  v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0;
+  place(v, pose, ground);
+}
+
+// מציב את הרכב על הקרקע בכיוון heading, במנוחה
+export function place(v, pose, ground) {
+  const s = v.ph;
+  const h = pose.heading || 0;
+  const gy = ground.height(pose.x, pose.z, pose.y);
+  v.q.setFromAxisAngle(UP, -h);
+  if (s.boat) {
+    const wy = ground.water(pose.x, pose.z);
+    v.p.set(pose.x, (wy != null ? wy : gy) + s.comY - v.info.b.draft * 0.5, pose.z);
+  } else {
+    // מרכז המסה מעל הקרקע: הגלגל ברדיוס, הקפיץ בדחיסה הסטטית
+    const back = _a.set(0, 0, s.comZ).applyQuaternion(v.q);
+    v.p.set(pose.x + back.x, gy + s.comY, pose.z + back.z);
+    for (const w of v.wheels) { w.c = s.comp0; w.sLen = s.susp - s.comp0; }
+  }
+  v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+  v.prevP.copy(v.p); v.prevQ.copy(v.q);
+  v.speed = 0;
+}
+
+export function headingOfQ(q) {
+  _f.set(0, 0, -1).applyQuaternion(q);
+  return Math.atan2(_f.x, -_f.z);
+}
+
+// ---------- קלט → היגוי, דוושות, תיבה ----------
+function controlsFor(v, dt) {
+  const s = v.ph, c = v.controls;
+  let thr = clamp(c.throttle || 0, 0, 1), brk = clamp(c.brake || 0, 0, 1);
+  if (v.destroyed || v.waterKill) { thr = 0; }
+  // רוורס: השחקן — מחזיק בלם כשעומדים; מחשב — controls.reverse
+  const fwdSpeed = v.speed;
+  if (v.dir > 0) {
+    const wantRev = v.driver === 'player' ? brk > 0.2 && thr < 0.1 : !!c.reverse;
+    if (wantRev && Math.abs(fwdSpeed) < 0.8) { v.revHold += dt; if (v.revHold > (v.driver === 'player' ? 0.25 : 0)) { v.dir = -1; v.gear = -1; } } else v.revHold = 0;
+  } else {
+    const wantFwd = v.driver === 'player' ? thr > 0.1 : !c.reverse;
+    if (wantFwd && fwdSpeed > -1) { v.dir = 1; v.gear = 1; v.revHold = 0; }
+  }
+  if (v.dir < 0 && v.driver === 'player') { const t = thr; thr = brk; brk = t; }
+  if (v.dir < 0 && v.driver !== 'player' && c.reverse) { thr = Math.max(thr, 0); }
+  // היגוי: מוגבל לפי מהירות, עם החזרה חלקה ונגד־היגוי בהחלקה
+  const spd = Math.abs(fwdSpeed);
+  const lim = s.maxSteer + (s.steerHi - s.maxSteer) * clamp((spd - 3) / 42, 0, 1);
+  let target = clamp(c.steer || 0, -1, 1) * lim;
+  if (spd > 6 && Math.abs(v.beta) > 0.08 && !s.big) {
+    // נגד־היגוי אוטומטי: הגלגלים הקדמיים נמשכים לכיוון התנועה
+    const assist = clamp(v.beta, -0.6, 0.6) * 0.75;
+    target = clamp(target + assist, -s.maxSteer, s.maxSteer);
+  }
+  const rate = (Math.abs(target) < Math.abs(v.steer) ? 6 : 3.6) * (s.big ? 0.7 : 1);
+  const dS = clamp(target - v.steer, -rate * dt, rate * dt);
+  v.steer += dS;
+  return { thr, brk, hb: c.handbrake ? 1 : 0, boost: c.boost ? 1 : 0 };
+}
+
+function gearbox(v, thr, dt, vDrive) {
+  const s = v.ph;
+  const wr = Math.abs(vDrive) / s.r;
+  const toRpm = 60 / (2 * Math.PI);
+  if (v.gear < 0) {
+    v.rpmT = Math.max(s.idle, wr * s.ratios[0] * toRpm);
+    return s.ratios[0];
+  }
+  if (v.shift > 0) v.shift -= dt;
+  const g = clamp(v.gear, 1, s.N);
+  const rpmAt = (k) => wr * s.ratios[k - 1] * toRpm;
+  if (v.shift <= 0 && s.N > 1) {
+    if (g < s.N && rpmAt(g) > s.redline * (thr > 0.5 ? 0.94 : 0.72)) { v.gear = g + 1; v.shift = s.shiftT; }
+    else if (g > 1 && rpmAt(g) < s.redline * (thr > 0.5 ? 0.52 : 0.32) && rpmAt(g - 1) < s.redline * 0.86) { v.gear = g - 1; v.shift = s.shiftT * 0.7; }
+  }
+  const R = s.ratios[clamp(v.gear, 1, s.N) - 1];
+  const rpmWheel = wr * R * toRpm;
+  // מצמד: בהילוך ראשון במהירות נמוכה — הסל"ד "צף" לפי הגז
+  const launch = v.gear === 1 ? s.idle + thr * (s.redline * 0.5 - s.idle) : s.idle;
+  v.rpmT = Math.max(rpmWheel, v.gear === 1 ? launch * (1 - clamp(wr * s.r / 9, 0, 1)) + rpmWheel * clamp(wr * s.r / 9, 0, 1) : s.idle);
+  return R;
+}
+
+// ---------- צעד מלא ----------
+export function stepFull(v, dt, E) {
+  const s = v.ph;
+  const ctl = controlsFor(v, dt);
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y); return stepBoat(v, dt, E, ctl); }
+  const info = v.info;
+  const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY);
+  v.gnd = g0;
+  _n.set(g0.nx, g0.ny, g0.nz);
+  const mu0 = s.mu * g0.mu;
+  // מנוע: כוח ההנעה הכולל לגלגלים המונעים
+  const fwdV = v.speed;
+  const R = gearbox(v, ctl.thr, dt, fwdV);
+  const rpm = clamp(v.rpmT, s.idle, s.redline * 1.02);
+  v.rpm += (rpm - v.rpm) * Math.min(1, dt * 14);
+  let Fdrive = 0;
+  if ((v.shift <= 0 || v.gear < 0) && !v.waterKill && !v.destroyed) {
+    const T = s.Tpeak * s.tc(rpm / s.redline) * ctl.thr;
+    Fdrive = (T * R * s.eta) / s.r;
+    if (rpm >= s.redline * 1.0 && v.gear === s.N) Fdrive *= 0.2; // מגביל סל"ד
+    if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 4) * (Math.abs(fwdV) < 12 ? 1 : 0);
+  }
+  // ניטרו
+  const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
+  if (nitroOn) { Fdrive += s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
+  else v.nitro = Math.min(s.nitroCap, v.nitro + dt * (0.035 + (Math.abs(v.beta) > 0.2 && Math.abs(fwdV) > 10 ? 0.12 : 0)));
+  if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
+  v.load = clamp(ctl.thr, 0, 1);
+  const hb = ctl.hb;
+  if (hb) v.hbT = 0.35; else v.hbT = Math.max(0, v.hbT - dt);
+  const sub = 3;
+  const h = dt / sub;
+  const mW = s.m / 4;
+  let contacts = 0, slipSum = 0;
+  const bridgeY = g0.bridge;
+  for (let it = 0; it < sub; it++) {
+    const right = _r.set(1, 0, 0).applyQuaternion(v.q);
+    const up = _u.set(0, 1, 0).applyQuaternion(v.q);
+    const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
+    _F.set(0, -s.m * G, 0);
+    _T.set(0, 0, 0);
+    const denom = _n.dot(up);
+    // שלב 1: מתלים
+    let nC = 0, nDrive = 0;
+    for (const w of v.wheels) {
+      const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
+      let gh = E.ground.height(M.x, M.z, M.y - w.ly - s.comY);
+      if (bridgeY != null && M.y > bridgeY - 1.2) gh = Math.max(gh, bridgeY);
+      w.gh = gh;
+      if (denom < 0.25) { w.contact = false; w.sLen = Math.min(s.susp, w.sLen + h * 3); continue; }
+      const t = (_n.y * (M.y - gh)) / denom;
+      const sl = t - s.r;
+      if (sl >= s.susp) { w.contact = false; w.prevC = 0; w.c = 0; w.sLen = Math.min(s.susp, sl); continue; }
+      const c = s.susp - Math.max(sl, -s.r * 0.6);
+      w.cdot = (c - (w.contact ? w.c : c)) / h;
+      w.c = c; w.contact = true; w.sLen = Math.max(0, sl);
+      w.t = t;
+      nC++;
+      if ((s.driveF > 0 && w.front) || (s.driveF < 1 && !w.front)) nDrive++;
+    }
+    // מוטות מייצבים: הפרש הדחיסה בין שמאל לימין
+    const arb = [0, 0, 0, 0];
+    for (let ax = 0; ax < 2; ax++) {
+      const a = v.wheels[ax * 2], b = v.wheels[ax * 2 + 1];
+      const kArb = s.kW[ax] * 0.9;
+      if (a.contact && b.contact) { const d = (a.c - b.c) * kArb; arb[ax * 2] = d; arb[ax * 2 + 1] = -d; }
+    }
+    // שלב 2: כוחות
+    for (let i = 0; i < 4; i++) {
+      const w = v.wheels[i];
+      if (!w.contact) { w.load = 0; w.slip = 0; continue; }
+      const k = s.kW[w.front ? 0 : 1];
+      const zeta = 0.42;
+      const cd = 2 * zeta * Math.sqrt(k * mW);
+      let Fs = k * w.c + cd * w.cdot + arb[i];
+      if (w.c > s.susp * 0.92) Fs += k * 10 * (w.c - s.susp * 0.92);
+      Fs = Math.max(0, Math.min(Fs, s.m * G * 3));
+      w.load = Fs;
+      const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
+      const C = _b.copy(M).addScaledVector(up, -w.t);
+      // נקודת הפעלת כוחות הצמיג — מורמת לכיוון מרכז המסה (פחות גלגול, פחות התהפכות)
+      const P = _c.copy(C).addScaledVector(up, s.comY * 0.62);
+      // כיוון הגלגל
+      const st = w.front ? v.steer + (w.left ? -1 : 1) * v.steer * Math.abs(v.steer) * 0.12 : 0;
+      _fw.copy(fwd).multiplyScalar(Math.cos(st)).addScaledVector(right, Math.sin(st));
+      _fw.addScaledVector(_n, -_n.dot(_fw)).normalize();
+      _rw.crossVectors(_fw, _n);
+      _d.copy(C).sub(v.p);
+      _vc.crossVectors(v.w, _d).add(v.vel);
+      const vL = _vc.dot(_fw), vT = _vc.dot(_rw);
+      const Fz0 = (s.m * G * (w.front ? s.wf : 1 - s.wf)) / 2;
+      const mu = mu0 * (1 - 0.07 * clamp(Fs / Fz0 - 1, -1, 2));
+      const Fmax = mu * Fs;
+      let latScale = 1;
+      // הנעה ובלימה
+      const driven = (s.driveF > 0 && w.front) || (s.driveF < 1 && !w.front);
+      let Fx = 0;
+      if (driven && nDrive > 0) Fx += (Fdrive * (w.front ? s.driveF : 1 - s.driveF)) / Math.max(1, nDrive / (s.driveF > 0 && s.driveF < 1 ? 2 : 1));
+      const lim = (Math.abs(vL) * mW) / h;
+      if (ctl.brk > 0) Fx -= sgn(vL) * Math.min(s.brake * ctl.brk * (w.front ? 0.33 : 0.17), lim);
+      if (Math.abs(Fdrive) < 1 && ctl.brk <= 0) {
+        // גלגול + בלימת מנוע; עצירה מלאה כשאין נהג
+        const hold = v.driver === 'none' || v.destroyed ? s.brake * 0.25 : Fs * (s.Crr + (v.gear > 0 ? 0.012 : 0));
+        Fx -= sgn(vL) * Math.min(hold, lim);
+      }
+      if (!w.front && (hb || v.hbT > 0)) {
+        const k2 = hb ? 1 : v.hbT / 0.35;
+        Fx = Fx * (1 - k2) - sgn(vL) * Math.min(Fmax * 0.75, lim) * k2;
+        latScale = 1 - 0.62 * k2 * s.drift;
+      }
+      // צידי: זווית החלקה → עקומת האחיזה
+      const alpha = Math.atan2(vT, Math.max(Math.abs(vL), 1.2));
+      const pk = s.sporty ? 0.13 : 0.15;
+      const B = 2.33 / pk;
+      const shape = Math.sin(1.35 * Math.atan(B * Math.abs(alpha)));
+      let Fy = -sgn(alpha) * Fmax * latScale * shape;
+      const gcap = (0.8 * mW) / h;
+      if (Math.abs(Fy) > gcap * Math.abs(vT)) Fy = -sgn(vT) * gcap * Math.abs(vT);
+      // מעגל החיכוך
+      let spin = 0;
+      if (Fx * Fx + Fy * Fy > Fmax * Fmax) {
+        const fxc = clamp(Fx, -Fmax, Fmax);
+        if (Math.abs(Fx) > Fmax * 1.02 && driven) spin = Math.min(1, (Math.abs(Fx) - Fmax) / Fmax);
+        const rem = Math.sqrt(Math.max(0, Fmax * Fmax - fxc * fxc));
+        const keep = Math.max(rem, Fmax * latScale * (driven ? 0.32 + 0.3 * (1 - s.drift) : 0.5));
+        Fx = fxc;
+        if (Math.abs(Fy) > keep) Fy = sgn(Fy) * keep;
+      }
+      w.slip = Math.abs(vT); w.slipL = spin; w.vL = vL;
+      slipSum += Math.abs(vT) + spin * 6;
+      _vc.copy(_fw).multiplyScalar(Fx).addScaledVector(_rw, Fy);
+      _F.add(_vc);
+      _d.copy(P).sub(v.p);
+      _T.add(_a.crossVectors(_d, _vc));
+      // קפיץ: לאורך ציר ה-up של הרכב, בנקודת המגע
+      _vc.copy(up).multiplyScalar(Fs);
+      _F.add(_vc);
+      _d.copy(C).sub(v.p);
+      _T.add(_a.crossVectors(_d, _vc));
+      contacts++;
+    }
+    // אווירודינמיקה
+    const sp = v.vel.length();
+    _F.addScaledVector(v.vel, -0.5 * RHO * s.CdA * sp);
+    _F.addScaledVector(up, -0.5 * RHO * s.ClA * sp * sp);
+    // עזרי ארקייד
+    const vf = v.vel.dot(fwd), vr = v.vel.dot(right);
+    const beta = Math.abs(vf) > 2 ? Math.atan2(vr, Math.abs(vf)) : 0;
+    v.beta = beta;
+    const yawW = v.w.dot(up);
+    if (nC >= 2) {
+      // דריפט: דחיפה קדימה שמפצה על האיבוד (רק עם גז), ובלימת סיבוב יתר
+      if (Math.abs(beta) > 0.15 && Math.abs(vf) > 7 && v.dir > 0) {
+        _F.addScaledVector(fwd, ctl.thr * s.m * G * 0.32 * Math.min(1, Math.abs(beta) * 1.6) * s.drift);
+        // משמר מהירות: מחזיר חלק מהאנרגיה שהולכת להחלקה (תחושת "זרימה")
+        _F.addScaledVector(v.vel, (s.m * 0.18 * Math.min(1, Math.abs(beta))) / Math.max(1, sp) * Math.abs(vr) * 0.25);
+        const over = Math.abs(beta) - (hb ? 1.15 : 0.62);
+        if (over > 0 && sgn(yawW) === sgn(beta)) _T.addScaledVector(up, -yawW * s.I[1] * 6 * Math.min(1, over * 3));
+      } else if (Math.abs(vf) > 3 && Math.abs(v.controls.steer || 0) < 0.05) {
+        _T.addScaledVector(up, -yawW * s.I[1] * 0.8);
+      }
+      // בלם יד: התחלת סיבוב חדה יותר
+      if (hb && Math.abs(vf) > 5) _T.addScaledVector(up, -clamp(v.controls.steer || 0, -1, 1) * s.I[1] * 1.6 * Math.min(1, Math.abs(vf) / 15) * s.drift);
+    } else if (nC === 0) {
+      // באוויר: יישור עדין (נוחתים על הגלגלים) ובלימת סיבוב
+      _a.crossVectors(up, UP);
+      _T.addScaledVector(_a, s.I[0] * 2.2);
+      _a.copy(v.w).addScaledVector(up, -yawW);
+      _T.addScaledVector(_a, -s.I[0] * 0.9);
+      _T.addScaledVector(up, (v.controls.steer || 0) * -s.I[1] * 0.6);
+    }
+    // אינטגרציה
+    v.vel.addScaledVector(_F, h / s.m);
+    _qi.copy(v.q).invert();
+    _a.copy(_T).applyQuaternion(_qi);
+    _a.set(_a.x * s.invI[0], _a.y * s.invI[1], _a.z * s.invI[2]).applyQuaternion(v.q);
+    v.w.addScaledVector(_a, h);
+    v.w.multiplyScalar(1 - 0.4 * h);
+    v.p.addScaledVector(v.vel, h);
+    integrateQ(v.q, v.w, h);
+  }
+  v.slip = slipSum / (sub * 4);
+  v.onGround = contacts > 0;
+  postStep(v, dt, E);
+}
+
+export function integrateQ(q, w, h) {
+  _q.set(w.x * h * 0.5, w.y * h * 0.5, w.z * h * 0.5, 0).multiply(q);
+  q.set(q.x + _q.x, q.y + _q.y, q.z + _q.z, q.w + _q.w).normalize();
+}
+
+// אחרי הצעד: מהירות, אוויר, גוף מול קרקע, התהפכות, מים, סיבוב הגלגלים
+function postStep(v, dt, E) {
+  const s = v.ph;
+  const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
+  const up = _u.set(0, 1, 0).applyQuaternion(v.q);
+  v.speed = v.vel.dot(fwd);
+  v.heading = Math.atan2(fwd.x, -fwd.z);
+  // הגוף מול הקרקע: נקודות התחתית והגג לא נכנסות לאדמה
+  if (!s.boat) {
+    const info = v.info, hw = info.w * 0.46, hl = info.len * 0.47;
+    const yb = info.d.gc + 0.04 - s.comY, yt = info.h * 0.92 - s.comY;
+    let worst = 0, wx = 0, wz = 0, wy = 0;
+    for (const y of [yb, yt]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const P = _a.set(sx * hw, y, sz * hl - s.comZ).applyQuaternion(v.q).add(v.p);
+      let gh = E.ground.height(P.x, P.z, P.y);
+      if (v.gnd && v.gnd.bridge != null && P.y > v.gnd.bridge - 1.5) gh = Math.max(gh, v.gnd.bridge);
+      const d = gh - P.y;
+      if (d > worst) { worst = d; wx = P.x; wy = P.y; wz = P.z; }
+    }
+    if (worst > 0) {
+      v.p.y += worst * 0.8;
+      // מכה בנקודה: מבטלים מהירות כלפי מטה ומוסיפים חיכוך
+      _d.set(wx, wy, wz).sub(v.p);
+      _c.crossVectors(v.w, _d).add(v.vel);
+      if (_c.y < 0) {
+        const j = -_c.y * s.m * 0.6;
+        v.vel.y += j / s.m;
+        v.vel.x *= 0.96; v.vel.z *= 0.96;
+        _b.set(0, j, 0);
+        _qi.copy(v.q).invert();
+        _a.crossVectors(_d, _b).applyQuaternion(_qi);
+        _a.set(_a.x * s.invI[0], _a.y * s.invI[1], _a.z * s.invI[2]).applyQuaternion(v.q);
+        v.w.addScaledVector(_a, 0.5);
+        if (j / s.m > 4) E.hit(v, 'terrain', null, j / s.m, wx, wz, null);
+      }
+      v.w.multiplyScalar(0.97);
+    }
+  }
+  // אוויר / נחיתה
+  const air = !v.onGround && !s.boat;
+  if (air) {
+    v.airGap += dt;
+    if (!v.air && v.airGap > 0.12) {
+      v.air = true; v.airT = v.airGap; v.airStart = { x: v.p.x, z: v.p.z }; v.airSpin = 0;
+      E.emit('vehicle:airborne', { vid: v.id });
+    }
+    if (v.air) { v.airT += dt; v.airSpin += Math.abs(v.w.dot(UP)) * dt; }
+  } else {
+    if (v.air) {
+      const dist = Math.hypot(v.p.x - v.airStart.x, v.p.z - v.airStart.z);
+      E.emit('vehicle:landed', { vid: v.id, airtime: Math.round(v.airT * 100) / 100, distance: Math.round(dist * 10) / 10, spin: Math.round((v.airSpin * 180) / Math.PI) });
+      v.lastJump = { airtime: v.airT, distance: dist };
+    }
+    v.air = false; v.airGap = 0;
+  }
+  // התהפכות: ארקייד — אחרי 2 שניות על הגב/הצד ובמהירות נמוכה, הרכב מתיישר
+  if (!s.boat) {
+    if (up.y < 0.3 && v.vel.length() < 2.5) v.flipT += dt; else v.flipT = 0;
+    if (v.flipT > 2) {
+      const hd = v.heading;
+      v.q.setFromAxisAngle(UP, -hd);
+      v.p.y += 1.2;
+      v.w.set(0, 0, 0); v.vel.set(0, 0, 0);
+      v.flipT = 0;
+      v.flips = (v.flips || 0) + 1;
+    }
+  }
+  // מים
+  const wy = E.ground.water(v.p.x, v.p.z);
+  if (!s.boat) {
+    const depth = wy == null ? -1 : wy - (v.p.y - s.comY);
+    if (depth > 0.25) {
+      if (!v.inWater) { v.inWater = true; v.waterT = 0; E.emit('vehicle:in-water', { vid: v.id }); }
+      v.waterT += dt;
+      const fill = Math.max(0.55, 1.08 - v.waterT * 0.06);
+      v.vel.y += G * clamp(depth / 1.1, 0, 1) * fill * dt;
+      v.vel.multiplyScalar(1 - Math.min(0.9, 1.6 * dt));
+      v.w.multiplyScalar(1 - Math.min(0.9, 2.2 * dt));
+      v.waterKill = depth > 0.7;
+      if (depth > 1.2) E.damage(v, dt * 0.05);
+    } else { v.inWater = false; v.waterKill = false; }
+  }
+  // סיבוב הגלגלים (לציור) והחלקה — מעודכן כאן, נקרא ב-frame
+  for (const w of v.wheels) {
+    const target = (w.contact ? (w.vL != null ? w.vL : v.speed) : w.spinV * s.r) / s.r;
+    const extra = w.slipL > 0 ? w.slipL * 30 * sgn(v.speed || 1) * (v.dir) : 0;
+    w.spinV = w.contact ? target + extra : w.spinV * (1 - dt * 0.5);
+    if (v.controls.handbrake && !w.front) w.spinV = 0;
+    w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
+    w.skid = w.contact ? clamp((w.slip - 2.5) / 6, 0, 1) + w.slipL * 0.8 : 0;
+  }
+}
+
+// ---------- סירה ----------
+const BUOY = [[-0.42, -0.3], [-0.42, 0.3], [0, -0.38], [0, 0.38], [0.34, -0.25], [0.34, 0.25], [0.46, 0]];
+export function waves(x, z, t) {
+  return 0.12 * Math.sin(x * 0.045 + t * 0.9) + 0.08 * Math.sin(z * 0.06 - t * 1.13 + 1.3) + 0.04 * Math.sin((x + z) * 0.11 + t * 1.7);
+}
+function stepBoat(v, dt, E, ctl) {
+  const s = v.ph, info = v.info, b = info.b;
+  const sub = 2, h = dt / sub;
+  const kB = (s.m * G) / (BUOY.length * b.draft * 0.5);
+  let wet = 0;
+  for (let it = 0; it < sub; it++) {
+    const right = _r.set(1, 0, 0).applyQuaternion(v.q);
+    const up = _u.set(0, 1, 0).applyQuaternion(v.q);
+    const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
+    _F.set(0, -s.m * G, 0); _T.set(0, 0, 0);
+    wet = 0;
+    for (const [fx, fy] of BUOY) {
+      const P = _a.set(fy * b.B, -b.draft * 0.5 - s.comY, -fx * b.L).applyQuaternion(v.q).add(v.p);
+      const wy = E.ground.water(P.x, P.z);
+      const gh = E.ground.height(P.x, P.z, P.y);
+      _d.copy(P).sub(v.p);
+      _vc.crossVectors(v.w, _d).add(v.vel);
+      if (wy != null) {
+        const surfY = wy + waves(P.x, P.z, E.t);
+        const depth = surfY - P.y;
+        if (depth > 0) {
+          wet++;
+          const Fb = kB * Math.min(depth, b.draft * 1.6) - _vc.y * kB * 0.18;
+          _b.set(0, Math.max(0, Fb), 0);
+          _F.add(_b); _T.add(_c.crossVectors(_d, _b));
+        }
+      }
+      if (gh > P.y) {
+        // קרקע / חוף: נדחפים למעלה, חיכוך חזק
+        const pen = gh - P.y;
+        _b.set(-_vc.x * s.m * 0.8, s.m * G * 2.5 * pen - _vc.y * s.m * 0.5, -_vc.z * s.m * 0.8);
+        _F.add(_b); _T.add(_c.crossVectors(_d, _b));
+      }
+    }
+    const vf = v.vel.dot(fwd), vr = v.vel.dot(right), vu = v.vel.dot(up);
+    const inW = wet > 0 ? wet / BUOY.length : 0;
+    if (inW > 0) {
+      // התנגדות המים: קטנה קדימה, גדולה לצדדים (שדרית), ריסון אנכי
+      const cdF = (s.P * s.eta) / (s.vmax ** 3);
+      _F.addScaledVector(fwd, -cdF * vf * Math.abs(vf) * inW - s.m * 0.05 * vf * inW);
+      _F.addScaledVector(right, -s.m * (0.9 * vr + 0.25 * vr * Math.abs(vr)) * inW);
+      _F.addScaledVector(up, -s.m * 0.8 * vu * inW);
+      // מדחף
+      let thrust = 0;
+      if (!v.destroyed) {
+        if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 ? 1.5 : 1);
+        if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * (vf > 0.5 ? 1 : 0.5);
+      }
+      thrust = clamp(thrust, -s.m * 3, s.m * 6);
+      _F.addScaledVector(fwd, thrust * inW);
+      // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף
+      const steer = clamp(v.controls.steer || 0, -1, 1);
+      const yawT = -steer * s.I[1] * (0.07 * Math.abs(vf) + 0.0009 * Math.abs(thrust) / s.m * 60) * sgn(vf || 1) * inW;
+      _T.addScaledVector(up, yawT);
+      _T.addScaledVector(up, -v.w.dot(up) * s.I[1] * 1.4 * inW);
+      // נטייה פנימה בפנייה והרמת חרטום במהירות
+      _T.addScaledVector(fwd, steer * s.I[2] * 0.012 * Math.abs(vf) * inW);
+      const plane = clamp(Math.abs(vf) / s.vmax, 0, 1);
+      _T.addScaledVector(right, s.I[0] * 0.25 * plane * (1 - plane * 0.6) * inW);
+      v.load = ctl.thr;
+    }
+    // ריסון סיבוב
+    _a.copy(v.w).addScaledVector(up, -v.w.dot(up));
+    _T.addScaledVector(_a, -s.I[0] * 2.4);
+    v.vel.addScaledVector(_F, h / s.m);
+    _qi.copy(v.q).invert();
+    _a.copy(_T).applyQuaternion(_qi);
+    _a.set(_a.x * s.invI[0], _a.y * s.invI[1], _a.z * s.invI[2]).applyQuaternion(v.q);
+    v.w.addScaledVector(_a, h);
+    v.p.addScaledVector(v.vel, h);
+    integrateQ(v.q, v.w, h);
+  }
+  if (ctl.boost && v.nitro > 0.01) v.nitro = Math.max(0, v.nitro - dt * 0.2); else v.nitro = Math.min(s.nitroCap, v.nitro + dt * 0.03);
+  const toRpm = clamp(0.25 + 0.75 * (Math.abs(v.speed || 0) / s.vmax) * 0.7 + ctl.thr * 0.3, 0, 1.05);
+  v.rpm += (900 + toRpm * 4800 - v.rpm) * Math.min(1, dt * 6);
+  v.gear = v.speed < -0.3 ? -1 : 1;
+  v.onGround = wet > 0;
+  v.slip = 0;
+  postStep(v, dt, E);
+}
+
+// ---------- מצב פשוט (קינמטי): רכבים רחוקים ותנועה ----------
+export function stepSimple(v, dt, E) {
+  const s = v.ph;
+  const ctl = controlsFor(v, dt);
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y); stepBoat(v, dt, E, ctl); return; }
+  const fwdV = v.speed;
+  const R = gearbox(v, ctl.thr, dt, fwdV);
+  const rpm = clamp(v.rpmT, s.idle, s.redline);
+  v.rpm += (rpm - v.rpm) * Math.min(1, dt * 10);
+  let a = 0;
+  const spd = Math.abs(fwdV);
+  if (ctl.thr > 0 && !v.destroyed) {
+    const T = s.Tpeak * s.tc(rpm / s.redline) * ctl.thr;
+    a += Math.min((T * R * s.eta) / s.r / s.m, s.mu * G * 0.75) * (v.dir > 0 ? 1 : -1);
+    if (ctl.boost && v.nitro > 0.01) a += s.nitroP / Math.max(8, spd) / s.m;
+  }
+  if (ctl.brk > 0) a -= sgn(fwdV) * Math.min(s.brake * ctl.brk * 0.9 / s.m, spd / dt);
+  if (ctl.hb) a -= sgn(fwdV) * Math.min(6, spd / dt);
+  const drag = (0.5 * RHO * s.CdA * fwdV * Math.abs(fwdV)) / s.m + s.Crr * G * sgn(fwdV);
+  a -= Math.abs(drag) > spd / dt ? fwdV / dt : drag;
+  if (ctl.thr <= 0 && ctl.brk <= 0 && v.driver === 'none') a -= sgn(fwdV) * Math.min(5, spd / dt);
+  let nv = fwdV + a * dt;
+  if (v.dir > 0 && nv < 0 && ctl.thr <= 0) nv = 0;
+  v.speed = nv;
+  v.load = ctl.thr;
+  const yawRate = (nv / v.info.wb) * Math.tan(v.steer) * (ctl.hb ? 1.4 : 1);
+  const hd = v.heading + yawRate * dt;
+  v.heading = Math.atan2(Math.sin(hd), Math.cos(hd));
+  const fx = Math.sin(v.heading), fz = -Math.cos(v.heading);
+  const back = s.comZ;
+  // מרכז המסה זז; הגובה — מהקרקע במרכז, והנטייה מהקרקע מלפנים ומאחור
+  const cx = v.p.x + fx * nv * dt, cz = v.p.z + fz * nv * dt;
+  const ox = cx + fx * back, oz = cz + fz * back; // ראשית הרכב
+  const half = v.info.wb * 0.5;
+  const g0 = E.ground.info(ox, oz, v.p.y - s.comY);
+  v.gnd = g0;
+  let hf = E.ground.height(ox + fx * half, oz + fz * half, v.p.y), hr = E.ground.height(ox - fx * half, oz - fz * half, v.p.y);
+  if (g0.bridge != null && v.p.y > g0.bridge - 1.2) { hf = Math.max(hf, g0.bridge); hr = Math.max(hr, g0.bridge); }
+  const pitch = Math.atan2(hf - hr, half * 2);
+  v.q.setFromAxisAngle(UP, -v.heading);
+  _q.setFromAxisAngle(_a.set(1, 0, 0), pitch);
+  v.q.multiply(_q);
+  const gy = (hf + hr) / 2;
+  v.p.set(cx, gy + s.comY, cz);
+  v.vel.set(fx * nv, 0, fz * nv);
+  v.w.set(0, -yawRate, 0);
+  v.slip = 0; v.beta = 0; v.onGround = true; v.air = false;
+  for (const w of v.wheels) {
+    w.contact = true; w.c = s.comp0; w.sLen = s.susp - s.comp0; w.slip = 0; w.slipL = 0; w.skid = 0;
+    w.spinV = nv / s.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
+  }
+  const wy = E.ground.water(v.p.x, v.p.z);
+  const depth = wy == null ? -1 : wy - gy;
+  if (depth > 0.3 && !v.inWater) { v.inWater = true; E.emit('vehicle:in-water', { vid: v.id }); } else if (depth <= 0.3) v.inWater = false;
+}

@@ -1,10 +1,780 @@
-// המערכת המלאה (vehicles) — תיבנה בסבבים הבאים לפי החוזה ב-PLAN.md.
-// עד אז: גרסת הגיבוי, מסומנת stub (הליבה מדווחת עליה במצב 'stub').
-// הבונה של המערכת מחליף את הקובץ הזה במימוש מלא עם אותו api בדיוק.
-import createFallback from './fallback.js';
+// כלי רכב — המערכת המלאה (PLAN.md סעיף 12.5): 19 דגמי כביש + 3 סירות, מודלים בקוד, פיזיקה משלנו (physics.js),
+// התנגשויות (collide.js), אפקטים (fx.js), ומגרש ניסוי ב-?test=vehicles (testground.js).
+// "רכב אחד, שני נהגים": הרכב לא קורא מקלדת — מי שנוהג (player / traffic / police / missions) כותב setControls.
+// דרגות סימולציה: full (השחקן + 8 הקרובים אליו) · simple (קינמטי, רחוקים) · sleep (חונים בלי תנועה). הכול דטרמיניסטי.
+import * as THREE from 'three';
+import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS } from './specs.js';
+import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
+import { buildBoat } from './mesh_boat.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
+import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
+import { createStatic, collideStatic, collidePair } from './collide.js';
+import { createGround } from './ground.js';
+import { createTestGround } from './testground.js';
+import { createFx } from './fx.js';
+
+const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
+const FULL_N = 8;
+const FULL_R = 320;
+const LOD_FAR = 70;
+const DRAW_MAX = 900;
+const KMH = 3.6;
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1), _cam = new THREE.Vector3();
 
 export default function create() {
-  const sys = createFallback();
-  sys.stub = true;
-  return sys;
+  let ctx = null;
+  let nextId = 1;
+  const list = new Map();
+  const root = new THREE.Group();
+  root.name = 'vehicles';
+  const geoCache = new Map();
+  const wheelCache = new Map();
+  let env = null;
+  let ground = null;
+  let tg = null;
+  const statics = createStatic();
+  const fx = createFx();
+  root.add(fx.root);
+  let simT = 0;
+  let realT = 0;
+  const perf = { ms: 0, max: 0, n: 0 };
+  let spot = null, spotTarget = null;
+  const boxCache = new Map();
+  let colorRng = null;
+  const reAdd = (e) => { if (e.id === 'render') { const R = ctx.api('render'); R.add(root); env = null; } };
+
+  // ---------- גאומטריה ----------
+  function geomsFor(type, lod) {
+    const key = type + (lod ? ':far' : '');
+    if (geoCache.has(key)) return geoCache.get(key);
+    const info = mkInfo(type);
+    const g = info.kind === 'boat' ? (lod ? geomsFor(type, false) : buildBoat(info)) : buildCar(info, lod);
+    if (!g.glowGeo) g.glowGeo = buildGlow(g.glows, info);
+    if (info.kind !== 'boat') {
+      const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
+      const wk = `${info.r.toFixed(3)}:${info.tw}:${style}:${lod ? 1 : 0}`;
+      if (!wheelCache.has(wk)) wheelCache.set(wk, buildWheel(info.r, info.tw, style, lod));
+      g.wheelGeo = wheelCache.get(wk);
+    }
+    geoCache.set(key, g);
+    return g;
+  }
+
+  function envMap() {
+    if (env) return env;
+    const R = ctx.api('render');
+    env = (R && R.envMap()) || fallbackEnv(R && R.renderer());
+    setEnv(env);
+    return env;
+  }
+
+  function makeVisual(v) {
+    const info = v.info;
+    const G = geomsFor(v.type, false);
+    const grp = new THREE.Group();
+    grp.rotation.order = 'YXZ';
+    grp.name = 'vehicle-' + v.id;
+    const e = envMap();
+    const paint = paintMaterial(v.color, e);
+    const lightM = lightMaterial(e);
+    const glowM = glowMaterial(lightM.userData.U);
+    const shell = new THREE.Mesh(G.shell, paint);
+    const glass = new THREE.Mesh(G.glass, glassMaterial(e));
+    const detail = new THREE.Mesh(G.detail, detailMaterial(e));
+    const lights = new THREE.Mesh(G.lights, lightM);
+    const glow = new THREE.Mesh(G.glowGeo, glowM);
+    glow.renderOrder = 4;
+    shell.castShadow = glass.castShadow = detail.castShadow = true;
+    shell.receiveShadow = detail.receiveShadow = true;
+    grp.add(shell, glass, detail, lights, glow);
+    let wheels = null;
+    if (G.wheelGeo) {
+      wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
+      wheels.castShadow = true;
+      wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      wheels.frustumCulled = false;
+      grp.add(wheels);
+    }
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, paint, lightM, glowM, lod: false, dents: [] };
+    root.add(grp);
+  }
+
+  function disposeVisual(v) {
+    if (!v.vis) return;
+    root.remove(v.vis.grp);
+    v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose();
+    if (v.vis.wheels) v.vis.wheels.dispose();
+    v.vis = null;
+  }
+
+  // ---------- סביבה לפיזיקה ----------
+  const E = {
+    get ground() { return ground; },
+    get t() { return simT; },
+    emit: (type, p) => ctx.emit(type, p),
+    hit(v, kind, otherVid, dv, x, z, dir) {
+      if (v.sleep) wake(v);
+      if (dv > 3 && (simT - (v.lastHitT || -9) > 0.25 || dv > (v.lastHitDv || 0) + 4)) {
+        const p = { vid: v.id, other: kind, impulse: Math.round(dv * 10) / 10, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+        if (otherVid) p.otherVid = otherVid;
+        ctx.emit('vehicle:collision', p);
+        v.lastHitT = simT; v.lastHitDv = dv;
+      }
+      if (dv > 4.5) {
+        const k = Math.pow(dv - 4.5, 1.25) / 150 * (v.ph.m > 3000 ? 0.45 : 1);
+        damage(v, k);
+        if (dir) addDent(v, x, z, dir, dv);
+      }
+    },
+    damage: (v, a) => damage(v, a),
+  };
+
+  function damage(v, amt) {
+    if (amt <= 0 || v.destroyed) return;
+    const before = v.damage;
+    v.damage = Math.min(1, v.damage + amt);
+    if (Math.floor(before * 20) !== Math.floor(v.damage * 20) || v.damage >= 1) ctx.emit('vehicle:damaged', { vid: v.id, damage: Math.round(v.damage * 100) / 100 });
+    if (v.damage >= 1 && !v.destroyed) {
+      v.destroyed = true;
+      ctx.emit('vehicle:destroyed', { vid: v.id });
+    }
+  }
+
+  function addDent(v, x, z, dir, dv) {
+    // נקודת המכה במערכת המקומית של המודל (הראשית — על הקרקע במרכז)
+    const o = originOf(v, _v);
+    _q.copy(v.q).invert();
+    const lp = _w.set(x - o.x, 0, z - o.z).applyQuaternion(_q);
+    const ld = new THREE.Vector3(-dir.x, 0, -dir.z).applyQuaternion(_q).normalize();
+    lp.y = v.info.kind === 'car' ? Math.min(v.info.h * 0.55, (v.info.d.nose + v.info.d.gc) * 0.6) : 0.9;
+    // מכה עמוקה יותר באותו מקום, או מכה חדשה
+    const depth = Math.min(0.16, dv * 0.0055);
+    const rad = Math.min(1.1, 0.45 + dv * 0.02);
+    const ds = v.dents;
+    let best = null;
+    for (const d of ds) if (d.p.distanceTo(lp) < 0.45) best = d;
+    if (best) { best.depth = Math.min(0.2, best.depth + depth * 0.6); best.rad = Math.max(best.rad, rad); }
+    else {
+      if (ds.length >= MAX_DENTS) { ds.sort((a, b) => b.depth - a.depth); ds.pop(); }
+      ds.push({ p: lp.clone(), d: ld, depth, rad });
+    }
+    syncDents(v);
+  }
+  function syncDents(v) {
+    if (!v.vis) return;
+    const U = v.vis.paint.userData.U;
+    for (let i = 0; i < MAX_DENTS; i++) {
+      const d = v.dents[i];
+      if (d) { U.uDentP.value[i].set(d.p.x, d.p.y, d.p.z, d.depth); U.uDentD.value[i].set(d.d.x, d.d.y, d.d.z, d.rad); }
+      else { U.uDentP.value[i].set(0, 0, 0, 0); U.uDentD.value[i].set(0, 0, 0, 0); }
+    }
+  }
+
+  function originOf(v, out, p = v.p, q = v.q) {
+    return out.set(0, -v.ph.comY, -v.ph.comZ).applyQuaternion(q).add(p);
+  }
+
+  function wake(v) {
+    if (!v.sleep) return;
+    v.sleep = false;
+    v.still = 0;
+  }
+
+  // ---------- הרשמה ----------
+  const pub = (v) => {
+    const o = originOf(v, _v);
+    return { id: v.id, type: v.type, x: o.x, y: o.y, z: o.z, heading: v.heading, speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), driver: v.driver, damage: Math.round(v.damage * 1000) / 1000 };
+  };
+
+  function colorHex(c) {
+    if (c == null) return null;
+    if (typeof c === 'number') return '#' + c.toString(16).padStart(6, '0');
+    return String(c);
+  }
+
+  function spawn(type, pose = {}, opts = {}) {
+    let id0 = resolveType(type) || 'sedan';
+    const info = mkInfo(id0);
+    const id = 'v' + nextId++;
+    const color = colorHex(opts.color) || (info.colors.length === 1 ? info.colors[0] : colorRng.pick(info.colors));
+    const v = {
+      id, type: id0, info, driver: normDriver(opts.driver || 'none'), color, livery: opts.livery || null, plate: opts.plate || null,
+      controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
+      sleep: false, still: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+    };
+    v.ph = derive(info, v.upg);
+    let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
+    if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
+    if (v.driver === 'none') { v.controls.handbrake = 1; v.controls.brake = 1; }
+    groundFor(ps.x, ps.z);
+    initDyn(v, ps, ground);
+    v.heading = ps.heading;
+    makeVisual(v);
+    list.set(id, v);
+    applyFrame(v, 1);
+    ctx.emit('vehicle:spawned', { vid: id, type: id0, driver: v.driver });
+    return id;
+  }
+  function groundFor(x, z) { if (ground) ground.info(x, z, null); }
+  const normDriver = (d) => (d === 'input' ? 'player' : d === 'player' || d === 'ai' ? d : 'none');
+
+  function despawn(id) {
+    const v = list.get(id);
+    if (!v) return false;
+    if (v.towing) detachTow(id);
+    if (v.towedBy) { const t = list.get(v.towedBy); if (t) t.towing = null; }
+    disposeVisual(v);
+    list.delete(id);
+    ctx.emit('vehicle:despawned', { vid: id });
+    return true;
+  }
+
+  function setDriver(id, driver) {
+    const v = list.get(id);
+    if (!v) return;
+    driver = normDriver(driver);
+    if (v.driver === driver) return;
+    const prev = v.driver;
+    v.driver = driver;
+    v.revHold = 0;
+    if (driver === 'none') Object.assign(v.controls, ZERO, { handbrake: 1, brake: 1 });
+    else Object.assign(v.controls, ZERO);
+    wake(v);
+    ctx.emit('vehicle:driver', { vid: id, driver, prev });
+  }
+
+  function detachTow(towId) {
+    const t = list.get(towId);
+    if (!t || !t.towing) return;
+    const v = list.get(t.towing);
+    t.towing = null;
+    if (!v) return;
+    v.towedBy = null;
+    const o = originOf(t, _v);
+    const back = t.info.len / 2 + v.info.len / 2 + 1.2;
+    groundFor(o.x - Math.sin(t.heading) * back, o.z + Math.cos(t.heading) * back);
+    place(v, { x: o.x - Math.sin(t.heading) * back, z: o.z + Math.cos(t.heading) * back, heading: t.heading }, ground);
+    v.heading = t.heading;
+    wake(v);
+    ctx.emit('vehicle:towed', { vid: v.id, by: null });
+  }
+
+  // ---------- api ----------
+  const api = {
+    types: () => TYPES.slice(),
+    spec(type) {
+      const info = mkInfo(type);
+      if (!info) return null;
+      return { len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(info.id) ? 'boat' : 'other' };
+    },
+    spawn,
+    despawn,
+    get: (id) => (list.has(id) ? pub(list.get(id)) : null),
+    list: () => [...list.values()].map(pub),
+    nearest(x, z, r = 6, filter) {
+      let best = null, bd = r * r;
+      for (const v of list.values()) {
+        const o = originOf(v, _v);
+        const d = (o.x - x) ** 2 + (o.z - z) ** 2;
+        if (d > bd) continue;
+        if (filter && !filter(pub(v))) continue;
+        bd = d; best = v.id;
+      }
+      return best;
+    },
+    setControls(id, c) {
+      const v = list.get(id);
+      if (!v || !c) return;
+      Object.assign(v.controls, ZERO, c);
+      if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
+    },
+    setDriver,
+    teleport(id, pose) {
+      const v = list.get(id);
+      if (!v || !pose) return;
+      const ps = { x: Number(pose.x), z: Number(pose.z), heading: pose.heading != null ? Number(pose.heading) : v.heading };
+      if (!Number.isFinite(ps.x) || !Number.isFinite(ps.z)) return;
+      groundFor(ps.x, ps.z);
+      place(v, ps, ground);
+      v.heading = ps.heading; v.speed = 0; v.air = false; v.airGap = 0; v.flipT = 0;
+      v.gear = 1; v.dir = 1;
+      wake(v);
+      if (v.vis) applyFrame(v, 1);
+    },
+    repair(id) {
+      const v = list.get(id);
+      if (!v) return;
+      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false;
+      syncDents(v);
+      ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
+    },
+    setUpgrades(id, u = {}) {
+      const v = list.get(id);
+      if (!v) return;
+      for (const k of ['engine', 'brakes', 'grip', 'nitro']) if (u[k] != null) v.upg[k] = Math.max(0, Math.min(3, Math.round(u[k])));
+      const old = v.ph;
+      v.ph = derive(v.info, v.upg);
+      v.ph.comY = old.comY; v.ph.comZ = old.comZ;
+    },
+    attachTow(towId, id) {
+      const t = list.get(towId), v = list.get(id);
+      if (!t || !v || t === v || !t.info.tow || t.towing || v.towedBy) return false;
+      if (v.info.kind !== 'car' || v.info.len > 6) return false;
+      const a = originOf(t, new THREE.Vector3()), b = originOf(v, _v);
+      if (Math.hypot(a.x - b.x, a.z - b.z) > 18) return false;
+      t.towing = id; v.towedBy = towId;
+      wake(t);
+      ctx.emit('vehicle:towed', { vid: id, by: towId });
+      return true;
+    },
+    detachTow,
+    object3d: (id) => (list.has(id) && list.get(id).vis ? list.get(id).vis.grp : null),
+    telemetry(id) {
+      const v = list.get(id);
+      if (!v) return null;
+      return {
+        rpm: Math.round(v.rpm), gear: v.gear, load: Math.round(v.load * 100) / 100, slip: Math.round(skidOf(v) * 100) / 100, slipMs: Math.round(v.slip * 100) / 100,
+        nitro: !!v.nitroOn, nitroLeft: Math.round((v.nitro / v.ph.nitroCap) * 100) / 100, onGround: !!v.onGround, brake: Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100,
+        speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), drift: Math.round((v.beta * 180) / Math.PI), airborne: !!v.air,
+        braking: v.controls.brake > 0.1, handbrake: !!v.controls.handbrake, damage: v.damage, inWater: !!v.inWater,
+        ev: !!v.info.ev, kind: v.info.kind, lights: lightsOn(v), siren: !!v.siren, tier: v.sleep ? 'sleep' : v.tier, redline: v.ph.redline,
+      };
+    },
+    setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
+    setLights(id, on) { const v = list.get(id); if (v) v.lightsMode = on == null ? null : !!on; },
+    // ---- תוספות (מעבר לחוזה; ראו הדיווח) ----
+    state(id) { const g = api.get(id); return g ? { ...g, ...api.telemetry(id) } : null; },
+    doors(id) {
+      const v = list.get(id);
+      if (!v) return [];
+      const info = v.info, o = originOf(v, new THREE.Vector3());
+      const L = info.len;
+      let d = info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.45 : info.kind === 'boat' ? L * 0.5 : 1.2;
+      if (info.doors) d = L - (info.doors[0][0] + info.doors[0][1]) / 2;
+      const lz = d - L / 2;
+      const side = info.w / 2 + 0.55;
+      const out = [];
+      for (const [role, sx] of [['driver', -1], ['passenger', 1]]) {
+        const p = new THREE.Vector3(sx * side, 0, lz).applyQuaternion(v.q).add(o);
+        out.push({ role, x: p.x, y: p.y, z: p.z, heading: v.heading + (sx < 0 ? -Math.PI / 2 : Math.PI / 2) });
+      }
+      return out;
+    },
+    setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); } },
+    physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
+    perf: () => ({ ms: Math.round(perf.ms * 1000) / 1000, max: Math.round(perf.max * 1000) / 1000, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
+  };
+
+  // עוצמת ההחלקה של הצמיגים 0..1 (המרבית מבין הגלגלים)
+  function skidOf(v) {
+    let m = 0;
+    for (const w of v.wheels || []) if (w.contact && w.skid > m) m = w.skid;
+    return Math.max(0, Math.min(1, m));
+  }
+  function lightsOn(v) {
+    if (v.lightsMode != null) return v.lightsMode;
+    const R = ctx.api('render');
+    const w = R && R.weather();
+    return !!(R && (R.isNight() || w === 'fog' || w === 'storm' || w === 'rain'));
+  }
+
+  // ---------- עדכון ----------
+  function chooseTiers() {
+    let fx0 = null, fz0 = null;
+    for (const v of list.values()) if (v.driver === 'player') { fx0 = v.p.x; fz0 = v.p.z; break; }
+    if (fx0 == null) {
+      const P = ctx.api('player');
+      const pp = P && P.position();
+      if (pp && Number.isFinite(pp.x)) { fx0 = pp.x; fz0 = pp.z; }
+    }
+    const cand = [];
+    for (const v of list.values()) {
+      if (v.towedBy) { v.tier = 'towed'; continue; }
+      let want;
+      if (v.forced) want = v.forced;
+      else if (v.driver === 'player') want = 'full';
+      else if (fx0 == null) want = 'full';
+      else { cand.push([(v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2, v]); continue; }
+      setTier(v, want);
+    }
+    cand.sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : 1));
+    let n = 0;
+    for (const [d2, v] of cand) {
+      const full = !v.sleep && n < FULL_N && d2 < FULL_R * FULL_R;
+      if (full) n++;
+      setTier(v, full || v.sleep ? 'full' : 'simple');
+    }
+  }
+  function setTier(v, t) {
+    if (v.tier === t) return;
+    if (t === 'full' && v.tier === 'simple') {
+      for (const w of v.wheels) { w.c = v.ph.comp0; w.contact = true; }
+      v.w.set(0, v.w.y, 0);
+    }
+    v.tier = t;
+  }
+
+  function stepTow(t, v) {
+    // הרכב הנגרר יושב על המשטח של הגרר
+    const info = t.info;
+    const deckY = info.d.gc + 1.02;
+    const cabL = info.d.hood + info.d.ws + info.d.roof + 0.1;
+    const zc = (cabL + info.d.L) / 2 - info.d.L / 2 + 0.3;
+    const o = originOf(t, new THREE.Vector3());
+    const pos = new THREE.Vector3(0, deckY, zc).applyQuaternion(t.q).add(o);
+    v.q.copy(t.q);
+    const com = new THREE.Vector3(0, v.ph.comY, v.ph.comZ).applyQuaternion(v.q);
+    v.p.copy(pos).add(com);
+    v.vel.copy(t.vel); v.w.copy(t.w);
+    v.speed = t.speed; v.heading = t.heading;
+    for (const w of v.wheels) { w.contact = false; w.sLen = v.ph.susp; w.spinV = 0; }
+  }
+
+  const _pairs = new Map();
+  function update(dt) {
+    const t0 = performance.now();
+    simT += dt;
+    chooseTiers();
+    // 1) צעד לכל רכב פעיל
+    for (const v of list.values()) {
+      v.prevP.copy(v.p); v.prevQ.copy(v.q);
+      if (v.sleep || v.tier === 'towed') continue;
+      ground.setCurrent(null);
+      if (v.tier === 'full') stepFull(v, dt, E); else stepSimple(v, dt, E);
+      if (!Number.isFinite(v.p.x) || !Number.isFinite(v.p.y) || !Number.isFinite(v.q.w)) {
+        // הגנה: מצב לא תקין → חוזרים לנקודה האחרונה
+        v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+      }
+    }
+    for (const v of list.values()) if (v.towing) { const c = list.get(v.towing); if (c) stepTow(v, c); }
+    // 2) התנגשויות: סטטי
+    for (const v of list.values()) {
+      if (v.sleep || v.tier === 'towed') continue;
+      collideStatic(v, statics, E, staticExtra(v));
+      if (v.tier === 'full') v.heading = headingOfQ(v.q);
+    }
+    // 3) רכב מול רכב (רשת מרחבית)
+    _pairs.clear();
+    const cell = 14;
+    for (const v of list.values()) {
+      if (v.tier === 'towed') continue;
+      const k = Math.floor(v.p.x / cell) * 100003 + Math.floor(v.p.z / cell);
+      if (!_pairs.has(k)) _pairs.set(k, []);
+      _pairs.get(k).push(v);
+    }
+    const done = new Set();
+    for (const v of list.values()) {
+      if (v.sleep || v.tier === 'towed') continue;
+      const ci = Math.floor(v.p.x / cell), cj = Math.floor(v.p.z / cell);
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+        const l = _pairs.get(i * 100003 + j);
+        if (!l) continue;
+        for (const o of l) {
+          if (o === v) continue;
+          const key = v.id < o.id ? v.id + '|' + o.id : o.id + '|' + v.id;
+          if (done.has(key)) continue;
+          done.add(key);
+          const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
+          if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
+          if (o.sleep) { o.heading = o.heading; }
+          const dv = collidePair(v, o, E);
+          if (dv > 0 && o.sleep) wake(o);
+          if (o.tier === 'simple' || o.sleep) { if (dv > 0) o.tier = 'full'; }
+        }
+      }
+    }
+    // 4) שינה: חונים שעצרו
+    for (const v of list.values()) {
+      if (v.sleep || v.tier === 'towed') continue;
+      const c = v.controls;
+      const idle = v.driver === 'none' && !c.throttle && v.vel.lengthSq() < 0.0025 && v.w.lengthSq() < 0.0004 && !v.air && !v.towing;
+      v.still = idle ? (v.still || 0) + dt : 0;
+      if (v.still > 0.6) { v.sleep = true; v.vel.set(0, 0, 0); v.w.set(0, 0, 0); v.speed = 0; }
+    }
+    const ms = performance.now() - t0;
+    perf.ms = perf.n++ ? perf.ms * 0.95 + ms * 0.05 : ms;
+    perf.max = Math.max(perf.max * 0.995, ms);
+  }
+
+  // מכשולים מ-city (כשאין בניינים ב-world.json)
+  function staticExtra(v) {
+    if (statics.count() > 0 || tg && tg.inside(v.p.x, v.p.z)) return null;
+    const C = ctx.api('city');
+    const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4);
+    if (!boxes || !boxes.length) return null;
+    const out = [];
+    for (const b of boxes) {
+      const key = b.id != null ? b.id : `${b.minX},${b.minZ}`;
+      let P = boxCache.get(key);
+      if (!P) {
+        const a = new Float64Array([b.minX, b.minZ, b.maxX, b.minZ, b.maxX, b.maxZ, b.minX, b.maxZ]);
+        P = { pts: a, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, h: b.h || 8, base: 0, top: b.h || 8, id: b.id, kind: 'building' };
+        if (boxCache.size > 4000) boxCache.clear();
+        boxCache.set(key, P);
+      }
+      out.push(P);
+    }
+    return out;
+  }
+
+  // ---------- ציור ----------
+  function applyFrame(v, alpha) {
+    const vis = v.vis;
+    if (!vis) return;
+    const p = _v.copy(v.prevP).lerp(v.p, alpha);
+    const q = _q.copy(v.prevQ).slerp(v.q, alpha);
+    const o = originOf(v, _w, p, q);
+    vis.grp.position.copy(o);
+    vis.grp.quaternion.copy(q);
+  }
+
+  function frame(alpha, real) {
+    const R = ctx.api('render');
+    const cam = R && R.camera();
+    const dtR = Math.min(0.1, real || 1 / 60);
+    realT += dtR;
+    if (cam) _cam.copy(cam.position);
+    const night = !!(R && R.isNight());
+    const sd = R && R.sunDirection();
+    const day = sd ? Math.max(0, Math.min(1, sd.y * 2.2 + 0.1)) : 1;
+    const eI = 0.12 + 0.95 * day;
+    sharedEnvIntensity(eI);
+    if (tg) tg.setNight(night);
+    let spotV = null, spotD = Infinity;
+    for (const v of list.values()) {
+      const vis = v.vis;
+      if (!vis) continue;
+      applyFrame(v, v.sleep ? 1 : alpha);
+      const d = vis.grp.position.distanceTo(_cam);
+      vis.grp.visible = d < DRAW_MAX;
+      if (!vis.grp.visible) continue;
+      // רמת פירוט
+      const far = d > LOD_FAR && v.info.kind !== 'boat';
+      if (far !== vis.lod) {
+        const G = geomsFor(v.type, far);
+        vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
+        vis.detail.visible = !far;
+        if (vis.wheels) vis.wheels.geometry = G.wheelGeo;
+        vis.lod = far;
+      }
+      vis.paint.envMapIntensity = eI;
+      vis.paint.userData.U.uWear.value = Math.max(0, v.damage - 0.3) * (v.destroyed ? 2 : 1);
+      if (v.destroyed) vis.paint.color.set('#2a2624');
+      // גלגלים
+      if (vis.wheels && d < 260) {
+        for (let i = 0; i < v.wheels.length; i++) {
+          const w = v.wheels[i];
+          const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
+          const steer = w.front ? -v.steer : 0;
+          _e.set(0, steer + (w.left ? Math.PI : 0), 0);
+          _m.makeRotationFromEuler(_e);
+          _m2.makeRotationX(w.left ? w.spin : -w.spin);
+          _m.multiply(_m2);
+          _m.setPosition(w.lx, y, w.lz + v.ph.comZ);
+          vis.wheels.setMatrixAt(i, _m);
+        }
+        vis.wheels.instanceMatrix.needsUpdate = true;
+      }
+      // אורות
+      const L = vis.lightM.userData.U.uL.value;
+      const on = lightsOn(v);
+      const brake = !v.destroyed && v.driver !== 'none' && v.controls.brake > 0.1 && (v.dir > 0 || v.driver !== 'player');
+      L[LG.head] = v.destroyed ? 0 : on ? 1.15 : v.driver !== 'none' ? 0.18 : 0;
+      L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;
+      L[LG.rev] = v.gear < 0 && !v.destroyed ? 1 : 0;
+      const blink = (realT * 1.6) % 1 < 0.5 ? 1 : 0;
+      const hazard = v.damage >= 0.85 && !v.destroyed;
+      const st = v.controls.steer || 0;
+      L[LG.indL] = (hazard || (v.driver === 'ai' && st < -0.35 && Math.abs(v.speed) < 9)) ? blink : 0;
+      L[LG.indR] = (hazard || (v.driver === 'ai' && st > 0.35 && Math.abs(v.speed) < 9)) ? blink : 0;
+      if (v.siren) {
+        const ph = (realT * 2.2) % 1;
+        const a = ph < 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0, b = ph >= 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0;
+        L[LG.sirA] = a; L[LG.sirB] = b;
+      } else { L[LG.sirA] = 0; L[LG.sirB] = 0; }
+      const tow = v.info.tow && (v.towing || v.driver === 'ai');
+      L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.ds && (v.info.ds.feat || []).includes('taxiSign') ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
+      vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;
+      vis.glowM.uniforms.uNight.value = night ? 1 : 0.45;
+      if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
+      // אפקטים
+      if (d < 140) emitFx(v, dtR);
+    }
+    updateSpot(spotV);
+    fx.smoke.update(dtR, _cam);
+    fx.fire.update(dtR, null);
+  }
+
+  function updateSpot(v) {
+    if (!spot) return;
+    if (!v) { spot.intensity = 0; spot.visible = false; return; }
+    spot.visible = true;
+    const g = v.vis.grp;
+    g.updateMatrixWorld();
+    const L = v.info.len;
+    spot.position.set(0, v.info.kind === 'car' ? v.info.d.nose : 1, -L / 2 - 0.2).applyMatrix4(g.matrixWorld);
+    spotTarget.position.set(0, -1.5, -L / 2 - 26).applyMatrix4(g.matrixWorld);
+    spotTarget.updateMatrixWorld();
+    spot.intensity = 900;
+  }
+
+  // ---------- אפקטים ----------
+  const _p = new THREE.Vector3();
+  function emitFx(v, dt) {
+    const g = v.vis.grp;
+    g.updateMatrixWorld();
+    const M = g.matrixWorld;
+    const info = v.info;
+    // עשן צמיגים + סימני בלימה
+    for (let i = 0; i < v.wheels.length; i++) {
+      const w = v.wheels[i];
+      const sk = v.sleep || v.tier !== 'full' ? 0 : w.skid;
+      if (!w.skidLast) w.skidLast = null;
+      if (sk > 0.12 && w.contact) {
+        const y = info.r + v.ph.susp - v.ph.comp0 - w.sLen;
+        _p.set(w.lx, y - info.r + 0.03, w.lz + v.ph.comZ).applyMatrix4(M);
+        const rate = sk * 55;
+        const n = poissonish(rate * dt, w);
+        for (let k = 0; k < n; k++) {
+          fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.4, y: _p.y + 0.1, z: _p.z + (Math.random() - 0.5) * 0.4, vx: v.vel.x * 0.15 + (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.6, vz: v.vel.z * 0.15 + (Math.random() - 0.5) * 1.2, life: 0, max: 1.6 + Math.random() * 1.4, s0: 0.35, s1: 2.6 + sk * 1.8, a0: Math.min(0.55, 0.18 + sk * 0.35), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.2, r: 0.86, g: 0.86, b: 0.87, seed: Math.random(), drag: 1.1, lift: 0.25 });
+        }
+        if (sk > 0.3) {
+          const last = w.skidLast;
+          if (last && Math.hypot(_p.x - last[0], _p.z - last[2]) > 0.25) {
+            if (Math.hypot(_p.x - last[0], _p.z - last[2]) < 4) fx.marks.add(last[0], last[1], last[2], _p.x, _p.y, _p.z, info.tw * 0.9, last[3], Math.min(1, sk));
+            w.skidLast = [_p.x, _p.y, _p.z, Math.min(1, sk)];
+          } else if (!last) w.skidLast = [_p.x, _p.y, _p.z, Math.min(1, sk)];
+        } else w.skidLast = null;
+      } else w.skidLast = null;
+    }
+    // עשן נזק ואש
+    if (v.damage > 0.5 || v.destroyed) {
+      const front = info.kind === 'boat' ? 0 : -info.len / 2 + (info.kind === 'car' ? info.d.hood * 0.45 : 0.8);
+      const hy = info.kind === 'car' ? info.d.nose + 0.05 : info.h * 0.6;
+      _p.set(0, hy, front).applyMatrix4(M);
+      const heavy = v.damage > 0.85 || v.destroyed;
+      const n = poissonish((heavy ? 22 : 9) * dt, v);
+      for (let k = 0; k < n; k++) {
+        const c = heavy ? 0.12 : 0.55;
+        fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.6 + v.vel.x * 0.4, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6 + v.vel.z * 0.4, life: 0, max: 2.5 + Math.random() * 1.5, s0: 0.3, s1: heavy ? 3.2 : 2.2, a0: heavy ? 0.6 : 0.38, rot: Math.random() * 6, vr: (Math.random() - 0.5), r: c, g: c, b: c * 1.05, seed: Math.random(), drag: 0.6, lift: 0.5 });
+      }
+      if (heavy) {
+        const nf = poissonish(30 * dt, v.vis);
+        for (let k = 0; k < nf; k++) fx.fire.spawn({ x: _p.x + (Math.random() - 0.5) * 0.6, y: _p.y - 0.05, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.3, vy: 1.5 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.3, life: 0, max: 0.35 + Math.random() * 0.35, s0: 0.45, s1: 0.12, a0: 0.9, rot: Math.random() * 6, vr: 2, r: 1, g: 0.42 + Math.random() * 0.2, b: 0.08, seed: Math.random(), drag: 0.5, lift: 1.5 });
+      }
+    }
+    // ניטרו: להבות מהפליטה
+    if (v.nitroOn && info.kind !== 'boat') {
+      const ex = (info.ds.feat || []).includes('centerExhaust') ? [0] : (info.ds.feat || []).includes('quad') ? [-info.w * 0.34, info.w * 0.34] : [-info.w * 0.3];
+      for (const x of ex) {
+        _p.set(x, info.d.gc + 0.11, info.len / 2 + 0.05).applyMatrix4(M);
+        _w.set(0, 0, 1).transformDirection(M);
+        const n = poissonish(70 * dt, v.vis.lights);
+        for (let k = 0; k < n; k++) {
+          const sp = 6 + Math.random() * 5;
+          const hot = Math.random() < 0.55;
+          fx.fire.spawn({ x: _p.x, y: _p.y, z: _p.z, vx: _w.x * sp + v.vel.x, vy: _w.y * sp + v.vel.y + (Math.random() - 0.5) * 0.4, vz: _w.z * sp + v.vel.z, life: 0, max: 0.08 + Math.random() * 0.1, s0: hot ? 0.16 : 0.24, s1: hot ? 0.05 : 0.35, a0: 1, rot: Math.random() * 6, vr: 0, r: hot ? 0.45 : 1, g: hot ? 0.65 : 0.5, b: hot ? 1 : 0.15, seed: Math.random(), drag: 0, lift: 0 });
+        }
+      }
+    }
+    // סירה: קצף בירכתיים
+    if (info.kind === 'boat' && Math.abs(v.speed) > 2) {
+      _p.set(0, 0.1, info.len / 2).applyMatrix4(M);
+      const n = poissonish(Math.abs(v.speed) * 2.5 * dt, v);
+      for (let k = 0; k < n; k++) fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * info.w * 0.6, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 1.5, vy: 0.2, vz: (Math.random() - 0.5) * 1.5, life: 0, max: 1.6 + Math.random(), s0: 0.5, s1: 2.4, a0: 0.55, rot: Math.random() * 6, vr: 0.5, r: 0.96, g: 0.98, b: 0.98, seed: Math.random(), drag: 2, lift: -0.15 });
+    }
+  }
+  // מספר חלקיקים לפריים מתוך קצב (צבירה של השארית, כדי שקצב נמוך עדיין יפלוט)
+  function poissonish(x, o) {
+    o._acc = (o._acc || 0) + x;
+    const n = Math.floor(o._acc);
+    o._acc -= n;
+    return Math.min(n, 8);
+  }
+
+  // ---------- המערכת ----------
+  return {
+    id: 'vehicles',
+    needs: ['world', 'city'],
+    async init(c) {
+      ctx = c;
+      colorRng = ctx.rng('colors');
+      const testMode = ctx.params && ctx.params.get('test') === 'vehicles';
+      if (testMode) {
+        tg = createTestGround();
+        root.add(tg.root);
+        for (const p of tg.polys) statics.add(p.pts, p.h, p.id, p.kind, height(p.pts[0][0], p.pts[0][1]));
+      }
+      ground = createGround(ctx, tg);
+      // הבניינים מ-world.json → מצולעים להתנגשות
+      const W = ctx.api('world');
+      const data = W && W.data();
+      if (data && Array.isArray(data.buildings)) {
+        for (const b of data.buildings) {
+          if (!b.poly || b.poly.length < 3) continue;
+          let cx = 0, cz = 0;
+          for (const [x, z] of b.poly) { cx += x; cz += z; }
+          cx /= b.poly.length; cz /= b.poly.length;
+          const base = W.heightAt(cx, cz) || 0;
+          statics.add(b.poly, b.h || b.floors * 3.2 || 8, b.id, 'building', Number.isFinite(base) ? base : 0);
+        }
+      }
+      const R = ctx.api('render');
+      R.add(root);
+      ctx.on('core:system-fallback', reAdd);
+      // פנס ראשי אמיתי (אחד) לרכב של השחקן בלילה
+      spot = new THREE.SpotLight(0xfff1dc, 0, 75, 0.62, 0.55, 1.6);
+      spotTarget = new THREE.Object3D();
+      spot.target = spotTarget;
+      spot.visible = false;
+      root.add(spot, spotTarget);
+      if (testMode) spawnShowroom();
+    },
+    update,
+    frame,
+    save: () => ({ list: [...list.values()].filter((v) => v.driver === 'player').map((v) => { const o = pub(v); return { type: v.type, x: o.x, z: o.z, heading: v.heading, damage: v.damage, color: v.color, upg: v.upg }; }) }),
+    load(s) {
+      if (!s || !Array.isArray(s.list) || !s.list.length) return;
+      const mine = [...list.values()].find((v) => v.driver === 'player');
+      const sv = s.list[0];
+      if (mine && sv && sv.type === mine.type) {
+        if (Number.isFinite(sv.damage)) mine.damage = sv.damage;
+        if (sv.upg) api.setUpgrades(mine.id, sv.upg);
+        if (sv.color) api.setColor(mine.id, sv.color);
+      }
+    },
+    snapshot: () => ({
+      count: list.size,
+      list: [...list.values()].map((v) => { const o = originOf(v, _v); return { id: v.id, type: v.type, x: r3(o.x), z: r3(o.z), heading: r3(v.heading), speed: r3(v.speed), driver: v.driver }; }),
+    }),
+    dispose() {
+      if (ctx) ctx.api('render').remove(root);
+      for (const v of list.values()) disposeVisual(v);
+      for (const g of geoCache.values()) for (const k of ['shell', 'glass', 'detail', 'lights', 'glowGeo']) if (g[k] && g[k].dispose) g[k].dispose();
+      for (const g of wheelCache.values()) g.dispose();
+      geoCache.clear(); wheelCache.clear();
+    },
+    api,
+  };
+
+  function height(x, z) { return tg && tg.inside(x, z) ? tg.height(x, z) : 0; }
+
+  // אולם התצוגה במגרש: כל הדגמים חונים בשורה, והסירות באגם
+  function spawnShowroom() {
+    const s = tg.spots.showroom;
+    let x = s.x - 75;
+    for (const t of [...PRIVATE, ...SERVICE]) {
+      const info = mkInfo(t);
+      x += info.w / 2 + 1.4;
+      spawn(t, { x, z: s.z + (info.len > 6 ? (info.len - 5) / 2 : 0), heading: 0 }, { driver: 'none' });
+      x += info.w / 2 + 1.4;
+    }
+    const lk = tg.spots.lake;
+    BOATS.forEach((t, i) => spawn(t, { x: lk.x - 60 + i * 45, z: lk.z + 40, heading: 0 }, { driver: 'none' }));
+  }
 }
+
+export { waves };
