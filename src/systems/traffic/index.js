@@ -662,6 +662,7 @@ export default function create() {
       }
       drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
       transit = createTransit({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm });
+      transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root }); // שדה התעופה החי (סבב 3)
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,
         api: {

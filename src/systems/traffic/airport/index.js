@@ -1,0 +1,62 @@
+// שדה התעופה החי — החיבור ל-traffic (סבב 3). שורה אחת ב-traffic/index.js עוטפת את transit:
+//   transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root });
+// העטיפה: מפעילה את המחזור (ops.js) ואת הצי (fleet.js), מסתירה את מטוסי השדה הישנים של transit.js (המטוס הקטן מעל העיר נשאר),
+// ומחזירה transit עם אותו api — counts().planes הוא עכשיו מערך [{id,x,y,z,vx,vy,vz,phase}] (ל-audio), ו-snapshot().airport.
+import { airportLayout } from './layout.js';
+import { createFleet } from './fleet.js';
+import { createOps } from './ops.js';
+
+export function withAirport(transit, { ctx, world, root }) {
+  if (!transit) return transit;
+  let fleet = null, ops = null, layout = null;
+  try {
+    layout = airportLayout(world);
+    if (!layout) return transit;
+    fleet = createFleet({ ctx, root, layout });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p) });
+  } catch (e) {
+    ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
+    try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
+    return transit;
+  }
+  // המטוסים הישנים של השדה (transit.js) — מוסתרים; מטוס הסיבוב מעל העיר (טורבו־פרופ) נשאר
+  const oldPlanes = [];
+  const grp = root.getObjectByName('transit');
+  if (grp) for (const o of grp.children) if (o.userData && o.userData.strobe && o.userData.info && o.userData.info.id !== 'AC-TP-01') oldPlanes.push(o);
+  const hideOld = () => { for (const o of oldPlanes) o.visible = false; };
+  const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
+  let simT = 0;
+  const out = Object.create(transit);
+  out.update = function (dt, focus, t) {
+    transit.update(dt, focus, t);
+    simT += dt;
+    try { ops.update(dt); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
+  };
+  out.frame = function (alpha, real, focus) {
+    transit.frame(alpha, real, focus);
+    hideOld();
+    try {
+      const R = ctx.api('render');
+      const n = R.isNight();
+      const tod = ctx.clock.tod;
+      const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
+      ops.frame(alpha);
+      fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT);
+    } catch (e) { ctx.warn('שדה התעופה (frame): ' + e.message); }
+  };
+  out.counts = function () {
+    const c = transit.counts();
+    const planes = ops.planes();
+    // המטוס מעל העיר (transit.js)
+    if (grp) for (const o of grp.children) {
+      if (!o.userData || !o.userData.strobe || !o.visible || oldPlanes.includes(o)) continue;
+      const e = o.matrixWorld.elements;
+      planes.push({ id: 'circuit', x: e[12], y: e[13], z: e[14], vx: 0, vy: 0, vz: 0, phase: 'circuit' });
+    }
+    return { ...c, planes };
+  };
+  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats() }; };
+  out.dispose = function () { try { ops.dispose(); fleet.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
+  out.airport = { layout, ops, fleet };
+  return out;
+}
