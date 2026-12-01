@@ -1,0 +1,63 @@
+/* הדרכה למתחילים — כרטיס זכוכית קטן מתחת למטרת המשימה (מרכז־ימין). צבעים רק מ-‎--tc-*‎ / ‎--ui-*‎ (theme.css, ui.css). */
+.tcui .tco-tip-layer { pointer-events: none; transition: opacity 220ms var(--tc-ease, ease); }
+.tcui[data-hud='off'] .tco-tip-layer,
+.tcui[data-hud='cine'] .tco-tip-layer { opacity: 0; }
+
+.tcui .tco-tip {
+  position: absolute;
+  top: 84px;
+  right: calc(50% - 210px);
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 12px 14px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transition: opacity 220ms var(--tc-ease, ease), transform 220ms var(--tc-ease, ease), border-color 220ms var(--tc-ease, ease);
+  border-right: 3px solid var(--tc-blue);
+}
+.tcui .tco-tip.on { opacity: 1; transform: none; }
+.tcui .tco-tip.out { opacity: 0; transform: translateY(-4px); }
+
+/* סמל "i" עגול — CSS בלבד */
+.tcui .tco-tip-ico {
+  position: relative; flex: none; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--tc-blue);
+  box-shadow: 0 0 8px var(--ui-blue-glow, transparent);
+}
+.tcui .tco-tip-ico::before { content: ''; position: absolute; top: 4px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--tc-blue); }
+.tcui .tco-tip-ico::after { content: ''; position: absolute; top: 9px; left: 50%; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 1px; background: var(--tc-blue); }
+
+.tcui .tco-tip-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tcui .tco-tip-txt { font-size: var(--tc-fs-sm); line-height: 1.35; color: var(--tc-ink); }
+.tcui .tco-tip-keys { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tcui .tco-tip-grp { display: inline-flex; gap: 4px; }
+.tcui .tco-tip-or { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+
+/* פס הזמן שנשאר — נעצר כשהכרטיס מוסתר (השהיה/טלפון/מפה) */
+.tcui .tco-tip-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: var(--tc-blue); opacity: 0.55; transform-origin: right center;
+  animation: tco-tip-bar var(--tco-ms, 7000ms) linear forwards;
+}
+.tcui .tco-tip.paused .tco-tip-bar { animation-play-state: paused; }
+@keyframes tco-tip-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* בוצע — הבהוב ירוק קצר ואז יציאה */
+.tcui .tco-tip.done { border-right-color: var(--tc-ok); }
+.tcui .tco-tip.done .tco-tip-ico { border-color: var(--tc-ok); box-shadow: none; }
+.tcui .tco-tip.done .tco-tip-ico::before { display: none; }
+.tcui .tco-tip.done .tco-tip-ico::after {
+  top: 4px; left: 7px; margin: 0; width: 5px; height: 9px; border-radius: 0; background: none;
+  border: solid var(--tc-ok); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.tcui .tco-tip.done .tco-tip-bar { display: none; }
+
+@media (max-width: 1100px) {
+  .tcui .tco-tip { right: calc(50% - 170px); max-width: 300px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcui .tco-tip { transition-duration: 1ms; }
+}
