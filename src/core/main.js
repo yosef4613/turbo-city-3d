@@ -76,7 +76,9 @@ async function boot() {
   engine.setPaused = (v) => { engine.paused = !!v; };
 
   loading.set(0.05, 'טוען נתונים…');
+  const tData = performance.now();
   await data.ready();
+  const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(0.1 + p * 0.85, d ? `טוען: ${d.name}…` : 'כמעט מוכן…'));
 
   if (!TEST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
@@ -85,7 +87,7 @@ async function boot() {
   loading.set(0.96, 'מכין את הציור…');
   const prewarm = await systems.prewarmAll();
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
-  const timings = { loadMs: performance.now(), prewarm: prewarm.render || null };
+  const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs };
 
   const loop = createLoop({
     manual: TEST && !params.has('run'),
@@ -95,6 +97,7 @@ async function boot() {
       input.endStep();
     },
     frame(alpha, real) {
+      if (diag) diag.beginFrame();
       systems.frame(alpha, real);
       if (diag) diag.frame(real);
     },

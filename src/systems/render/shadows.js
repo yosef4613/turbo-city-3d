@@ -178,5 +178,8 @@ export function createShadows({ scene, camera, renderer }) {
     get csm() { return csm; },
     get level() { return q; },
     count: () => setup.size,
+    // וריאנטים של חומר (variants.js): המצב של חומר לפני CSM, והגדרה של עותק חדש
+    entryOf: (m) => setup.get(m) || null,
+    adopt(m) { if (csm && LIT(m)) setupMaterial(m); },
   };
 }

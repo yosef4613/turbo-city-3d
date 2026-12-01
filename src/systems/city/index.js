@@ -488,6 +488,7 @@ export default function create() {
       buildBuildings(world, env);
       mark();
       lm = buildLandmarks(world, env);
+      lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);

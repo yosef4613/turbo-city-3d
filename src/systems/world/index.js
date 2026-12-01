@@ -91,16 +91,37 @@ export default function create() {
     baseUpdate(force);
   };
 
+  // מטמון מדויק של heightAt/isWater (אותו x,z בדיוק → אותה תוצאה; heightAt דטרמיניסטי): בכל צעד כל רכב שואל
+  // את אותן נקודות כמה פעמים (normalAt + surfaceAt + הגובה עצמו), וכל קריאה — מצולעים, רעש, נהר. ~פי 2.5 פחות חישובים.
+  const HC = 4096, HM = HC - 1;
+  const hcX = new Float64Array(HC).fill(NaN), hcZ = new Float64Array(HC), hcH = new Float64Array(HC), hcW = new Int8Array(HC);
+  const hslot = (x, z) => (Math.imul(Math.floor(x * 8), 73856093) ^ Math.imul(Math.floor(z * 8), 19349663)) & HM;
+  function hAt(x, z) {
+    const i = hslot(x, z);
+    if (hcX[i] === x && hcZ[i] === z) return hcH[i];
+    const h = heightAt(x, z);
+    hcX[i] = x; hcZ[i] = z; hcH[i] = h; hcW[i] = -1;
+    return h;
+  }
+  function waterAt(x, z) {
+    const i = hslot(x, z);
+    if (hcX[i] === x && hcZ[i] === z) {
+      if (hcW[i] < 0) hcW[i] = isWater(x, z) ? 1 : 0;
+      return hcW[i] === 1;
+    }
+    return isWater(x, z);
+  }
+
   function normalAt(x, z) {
     const e = 1;
-    const nx = heightAt(x - e, z) - heightAt(x + e, z), nz = heightAt(x, z - e) - heightAt(x, z + e);
+    const nx = hAt(x - e, z) - hAt(x + e, z), nz = hAt(x, z - e) - hAt(x, z + e);
     const l = Math.hypot(nx, 2 * e, nz);
     return { x: nx / l, y: (2 * e) / l, z: nz / l };
   }
 
   function surfaceAt(x, z) {
-    if (isWater(x, z)) return 'water';
-    const h = heightAt(x, z);
+    const h = hAt(x, z); // קודם הגובה (ממלא את המטמון), ואז המים מאותה משבצת — פונקציות טהורות, הסדר לא משנה
+    if (waterAt(x, z)) return 'water';
     const n = normalAt(x, z);
     if (Math.hypot(n.x, n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
@@ -123,9 +144,9 @@ export default function create() {
   const api = {
     data: () => world, // world.json המלא (או null) — קריאה בלבד!
     size: () => [SIZE, SIZE],
-    heightAt,
+    heightAt: hAt,
     normalAt,
-    isWater,
+    isWater: waterAt,
     waterLevel: () => 0,
     surfaceAt,
     district,

@@ -37,8 +37,11 @@ export function createFire({ ctx, root, rng, api, now }) {
       group.add(s); smoke.push({ s, ph: i / 18 });
     }
   }
+  // האור — מחוץ לקבוצה (שמוסתרת כשאין שריפה) ותמיד "גלוי" בעוצמה 0: מספר האורות בסצנה קבוע, אחרת
+  // כל החומרים המוארים בעיר עוברים קומפילציה מחדש כשהשריפה מתחילה ונגמרת (קפיצה + תוכניות כפולות)
   const light = new THREE.PointLight(0xff8a3a, 0, 60, 1.6);
-  group.add(light);
+  light.name = 'fire-light';
+  root.add(light);
   let ev = null; // {x, z, y, h, state, t, vid, w}
   let next = 360 + rng.next() * 240;
 
@@ -118,7 +121,7 @@ export function createFire({ ctx, root, rng, api, now }) {
     },
     state: () => (ev ? { state: ev.state, x: Math.round(ev.x), z: Math.round(ev.z) } : null),
     dispose() {
-      root.remove(group);
+      root.remove(group); root.remove(light);
       for (const f of flames) f.s.material.dispose();
       for (const p of smoke) p.s.material.dispose();
       if (ft) ft.dispose(); if (st) st.dispose();

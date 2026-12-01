@@ -110,7 +110,10 @@ export default function create() {
   function target() {
     if (testMode) return cfg.test.count;
     const dm = cfg.districts[focus.district] ?? 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm)));
+    // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
+    const R = ctx.api('render');
+    const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm * qm)));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -882,6 +885,7 @@ export default function create() {
       }
       drv = createDriver({ net, rng: rngTurn, now: () => simT, cfg, focus, hooks: { busAcc: (a, v, v0, p) => (transit ? transit.busAcc(a, v, v0, p) : 1e9) } });
       transit = createTransit({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, agents, byVid, visible, now: () => simT, idm });
+      transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root }); // שדה התעופה החי (סבב 3)
       fire = createFire({
         ctx, root, rng: ctx.rng('fire'), now: () => simT,
         api: {

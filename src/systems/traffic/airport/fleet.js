@@ -1,0 +1,395 @@
+// שדה התעופה החי — הצי (ציור המטוסים).
+// api:
+//   createFleet({ ctx, root, layout }) → fleet
+//   fleet.add(type, livery) → handle (מספר)          type: 'AC-NB-01' | 'AC-MW-01' | 'AC-RJ-01' | 'AC-TP-01' | 'AC-CG-01'
+//                                                     livery: מספר (אינדקס בטבלה — fleet.liveries()) או מזהה 'aurelia:0'
+//   fleet.remove(handle)
+//   fleet.set(handle, pose)   pose: { x, y, z  — מרכז הגלגלים הראשיים על הקרקע (נקודת הסיבוב בהמראה),
+//                                     heading (0 צפון, עם כיוון השעון), pitch (אף למעלה +), roll (ימין למטה +),
+//                                     gear 0..1 (1 = למטה), lights: { nav, beacon, strobe, landing, taxi } (בוליאני), visible }
+//   fleet.frame(cam {x,y,z}, night 0..1, t שניות) — LOD, מטריצות, אורות
+//   fleet.liveries() → מזהי העטיפות ; fleet.stats() → { calls, tris } ; fleet.dispose()
+//
+// המימוש: InstancedMesh לכל (סוג × רמת פירוט) עם חומר אחד (MeshStandardMaterial + onBeforeCompile): אטלס עטיפות אחד 2048×2048
+// (שורה לכל עטיפה: הגליל של הפיוזלאז׳, ריבועי צבע, הזנב משני הצדדים — livery_q.js) ותכונת מופע aLiv לשורה.
+// הגלגלים והרגליים — שני InstancedMesh לכל הצי (צמיגים, רגליים) עם קיפול לפי gear; המדחפים — אחד; האורות — THREE.Points אחד.
+// רמות פירוט: מלא עד ~300 מ', פשוט עד ~3 ק"מ, מעבר לזה — מוסתר (אלא אם אורות הנחיתה דולקים).
+// מספר כשהעטיפה לא מתאימה לסוג (מטען / נוסעים) — נבחרת עטיפה מהקבוצה הנכונה לפי אותו מספר.
+import * as THREE from 'three';
+import { PLANE_INFO } from './layout.js';
+import { buildType, gearParts, unitGeos, ROW } from './fleet_mesh.js';
+import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
+import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
+
+/** טבלת העטיפות (שורה באטלס לכל אחת) */
+const TABLE = [
+  { id: 'aurelia:0', cargo: false }, { id: 'sunbeak:0', cargo: false }, { id: 'zebrano:0', cargo: false }, { id: 'coral:0', cargo: false },
+  { id: 'tidewind:1', cargo: false }, { id: 'skyline:0', cargo: false }, { id: 'crateway:0', cargo: true }, { id: 'boxline:0', cargo: true },
+  { id: 'mirage:0', cargo: false }, { id: 'confetti:0', cargo: false }, { id: 'swiftpak:0', cargo: true }, { id: 'pelicarga:0', cargo: true },
+];
+// 12 שורות של 192 פיקסלים = 2048×2304 (כל 12 החברות; השורה נמוכה מעט מ-256 — מספיק לגוף בגודל אמיתי)
+const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
+const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
+const D_FULL = 300, D_LOD = 3000, D_GEAR = 900, HYST = 15, D_LOAD = 3000;
+
+export function createFleet({ ctx, root, layout }) {
+  const group = new THREE.Group();
+  group.name = 'airport-fleet';
+  root.add(group);
+  const test = !!(ctx && ctx.test);
+  const born = performance.now();
+  let frameNo = 0;
+
+  // ---------- האטלס ----------
+  const atlas = makeCanvas(ROW.W, ATLAS_H);
+  const g2 = atlas.getContext('2d');
+  g2.fillStyle = '#f2f4f6'; g2.fillRect(0, 0, ROW.W, ATLAS_H);
+  const tex = new THREE.CanvasTexture(atlas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  const rowState = TABLE.map(() => ({ painted: false, logos: false }));
+  let loadStarted = false;
+  function paintDirty(max) {
+    let n = 0;
+    for (let r = 0; r < ROWS && n < max; r++) {
+      const st = rowState[r], has = logosLoaded(TABLE[r].id);
+      if (st.painted && st.logos === has) continue;
+      g2.save();
+      g2.clearRect(0, r * RH, ROW.W, RH);
+      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL);
+      g2.restore();
+      st.painted = true; st.logos = has; n++;
+    }
+    if (n) tex.needsUpdate = true;
+    return n;
+  }
+  function startLoad() {
+    if (loadStarted) return;
+    loadStarted = true;
+    loadLogos(TABLE.map((e) => e.id)).catch((e) => { if (ctx && ctx.warn) ctx.warn('הצי: הלוגואים לא נטענו — ' + (e && e.message)); });
+  }
+
+  // ---------- החומרים ----------
+  const uNight = { value: 0 };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.42, metalness: 0.18, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = uNight;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute float aWin;\nvarying float vWin;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (aLiv + uv.y) / ${ROWS.toFixed(1)});\n  vWin = aWin;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying float vWin;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, clamp( vMapUv, vec2( 0.0 ), vec2( 1.0 ) ) );
+  if ( vMapUv.x < 0.0 ) sampledDiffuseColor = vec4( 1.0 );
+  diffuseColor *= sampledDiffuseColor;
+#endif`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vWin * uNight * vec3( 1.0, 0.74, 0.42 ) * 1.4;');
+  };
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-1';
+  const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
+  const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+
+  // ---------- הרשתות לכל סוג (בעצלות) ----------
+  const kinds = new Map();   // type → { lv: [pool full, pool lod], gear, props, anchors, mainZ }
+  function pool(geo, tris, cap) {
+    const aLiv = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+    aLiv.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aLiv', aLiv);
+    const mesh = new THREE.InstancedMesh(geo, mat, cap);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0; mesh.visible = false;
+    group.add(mesh);
+    return { geo, tris, cap, mesh, aLiv, n: 0 };
+  }
+  function growPool(p) {
+    group.remove(p.mesh); p.mesh.dispose();
+    const np = pool(p.geo, p.tris, p.cap * 2);
+    Object.assign(p, np);
+  }
+  function kindOf(type) {
+    let k = kinds.get(type);
+    if (k) return k;
+    const full = buildType(type, false), lod = buildType(type, true);
+    const gp = gearParts(full.gear);
+    k = {
+      type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
+      gear: gp, props: full.props, anchors: full.anchors, mainZ: (PLANE_INFO[type] || PLANE_INFO['AC-NB-01']).mainZ,
+      tyreR: full.gear.tyres.length ? full.gear.tyres[0].r : 0.5,
+    };
+    kinds.set(type, k);
+    return k;
+  }
+
+  // ---------- גלגלים, רגליים, מדחפים ----------
+  const U = unitGeos();
+  function inst(geo, m, cap) {
+    const mesh = new THREE.InstancedMesh(geo, m, cap);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0; mesh.visible = false;
+    mesh.userData.tcShadowSet = true; mesh.receiveShadow = true; mesh.castShadow = false;
+    group.add(mesh);
+    return { mesh, cap, n: 0, geo, m };
+  }
+  const tyres = inst(U.tyre, gearMat, 128), struts = inst(U.strut, strutMat, 96), propsI = inst(U.prop, propMat, 16);
+  const tyreTris = U.tyre.index ? U.tyre.index.count / 3 : U.tyre.attributes.position.count / 3;
+  const strutTris = U.strut.index ? U.strut.index.count / 3 : U.strut.attributes.position.count / 3;
+  const propTris = U.prop.attributes.position.count / 3;
+  function growInst(I) {
+    group.remove(I.mesh); I.mesh.dispose();
+    const ni = inst(I.geo, I.m, I.cap * 2);
+    Object.assign(I, ni);
+  }
+  const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); I.mesh.setMatrixAt(I.n++, m4); };
+
+  // ---------- האורות ----------
+  const MAXL = 512;
+  const lPos = new Float32Array(MAXL * 3), lCol = new Float32Array(MAXL * 3), lSize = new Float32Array(MAXL), lMin = new Float32Array(MAXL);
+  const lGeo = new THREE.BufferGeometry();
+  const aP = new THREE.BufferAttribute(lPos, 3).setUsage(THREE.DynamicDrawUsage);
+  const aC = new THREE.BufferAttribute(lCol, 3).setUsage(THREE.DynamicDrawUsage);
+  const aS = new THREE.BufferAttribute(lSize, 1).setUsage(THREE.DynamicDrawUsage);
+  const aM = new THREE.BufferAttribute(lMin, 1).setUsage(THREE.DynamicDrawUsage);
+  lGeo.setAttribute('position', aP); lGeo.setAttribute('aCol', aC); lGeo.setAttribute('aSize', aS); lGeo.setAttribute('aMin', aM);
+  lGeo.setDrawRange(0, 0);
+  const uScale = { value: 360 };
+  const lMat = new THREE.ShaderMaterial({
+    uniforms: { uScale },
+    vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 aCol; attribute float aSize; attribute float aMin;
+uniform float uScale;
+varying vec3 vCol;
+void main() {
+  vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+  gl_Position = projectionMatrix * mv;
+  float px = aSize * projectionMatrix[1][1] * uScale / max( 0.5, -mv.z );
+  float s = max( px, aMin );
+  // נקודה קטנה מהמינימום — חלשה יותר (כדי שלא תהבהב), גדולה — בעוצמה מלאה
+  vCol = aCol * clamp( px / max( 0.001, aMin ), 0.35, 1.0 );
+  gl_PointSize = min( s, 96.0 );
+  #include <logdepthbuf_vertex>
+}`,
+    fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vCol;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot( d, d );
+  if ( r2 > 1.0 ) discard;
+  float a = exp( -r2 * 4.5 ) + 0.6 * exp( -r2 * 22.0 );
+  gl_FragColor = vec4( vCol * a, 1.0 );
+}`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
+  const lights = new THREE.Points(lGeo, lMat);
+  lights.frustumCulled = false;
+  lights.renderOrder = 5;
+  lights.userData.shadow = false;
+  group.add(lights);
+
+  // ---------- המטוסים ----------
+  const items = new Map();
+  let next = 1;
+  function rowFor(type, livery) {
+    const cargo = type === 'AC-CG-01';
+    const ok = (r) => TABLE[r].cargo === cargo;
+    if (typeof livery === 'string') {
+      let r = TABLE.findIndex((e) => e.id === livery);
+      if (r < 0) { const air = livery.split(':')[0]; r = TABLE.findIndex((e) => e.id.split(':')[0] === air); }
+      if (r >= 0 && ok(r)) return r;
+      let h = 0; for (const ch of livery) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      livery = h;
+    }
+    const n = Number.isFinite(livery) ? Math.abs(Math.floor(livery)) : 0;
+    if (n < ROWS && ok(n)) return n;
+    const set = TABLE.map((e, i) => i).filter(ok);
+    return set[n % set.length];
+  }
+
+  const tmpM = new THREE.Matrix4(), tmpM2 = new THREE.Matrix4(), tmpM3 = new THREE.Matrix4();
+  const tmpE = new THREE.Euler(0, 0, 0, 'YXZ'), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const qa = new THREE.Quaternion(), ax = new THREE.Vector3();
+
+  function api_add(type, livery) {
+    const t = TYPES.includes(type) ? type : 'AC-NB-01';
+    const k = kindOf(t);
+    const h = next++;
+    items.set(h, {
+      k, row: rowFor(t, livery), pose: { x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, gear: 1, lights: {}, visible: false },
+      M: new THREE.Matrix4(), lvl: -1, spin: 0, prop: Math.random() * 6, last: null,
+    });
+    return h;
+  }
+
+  let calls = 0, tris = 0, lastT = null;
+  const LCOL = { red: [1, 0.08, 0.04], green: [0.1, 1, 0.25], white: [1, 0.97, 0.9], land: [1, 0.95, 0.85] };
+  const fwd = new THREE.Vector3(), toCam = new THREE.Vector3();
+
+  function frame(cam, night, t) {
+    night = Math.max(0, Math.min(1, Number(night) || 0));
+    uNight.value = night;
+    const dt = lastT == null ? 0 : Math.max(0, Math.min(0.5, t - lastT));
+    lastT = t;
+    const cx = cam ? cam.x : 0, cy = cam ? cam.y : 0, cz = cam ? cam.z : 0;
+    // הלוגואים: רק כשהמצלמה קרובה לשדה (בבדיקות — מיד)
+    if (!loadStarted) {
+      const ax0 = layout ? (layout.apron.x0 + layout.apron.x1) / 2 : cx, az0 = layout ? (layout.apron.z0 + layout.apron.z1) / 2 : cz;
+      // הלוגואים: רק 5 שנ׳ אחרי העלייה (לא להעמיס על הדקות הראשונות של המשחק), וכשהמצלמה בטווח
+      if (test || (performance.now() - born > 5000 && Math.hypot(cx - ax0, cz - az0) < D_LOAD)) startLoad();
+    }
+    // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים
+    if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
+    try { const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2; } catch { /* מתעלמים */ }
+    for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
+    tyres.n = 0; struts.n = 0; propsI.n = 0;
+    let nl = 0;
+    const light = (k, it, a, col, size, min, inten) => {
+      if (nl >= MAXL) return;
+      tmpV.set(a[0], a[1], a[2]).applyMatrix4(it.M);
+      lPos[nl * 3] = tmpV.x; lPos[nl * 3 + 1] = tmpV.y; lPos[nl * 3 + 2] = tmpV.z;
+      lCol[nl * 3] = col[0] * inten; lCol[nl * 3 + 1] = col[1] * inten; lCol[nl * 3 + 2] = col[2] * inten;
+      lSize[nl] = size; lMin[nl] = min; nl++;
+    };
+    for (const it of items.values()) {
+      const p = it.pose, k = it.k;
+      if (!p.visible) { it.lvl = -1; it.last = null; continue; }
+      const d = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
+      const L = p.lights || {};
+      let lvl;
+      const dFull = it.lvl === 0 ? D_FULL + HYST : D_FULL - HYST;
+      if (d < dFull) lvl = 0; else if (d < D_LOD || L.landing) lvl = 1; else lvl = -1;
+      it.lvl = lvl;
+      // תנועה (לסיבוב הצמיגים)
+      if (it.last) { const mv = Math.hypot(p.x - it.last[0], p.z - it.last[2]); if (mv < 50) it.spin += mv / k.tyreR; }
+      it.last = [p.x, p.y, p.z];
+      if (lvl < 0) continue;
+      const pl = k.lv[lvl];
+      if (pl.n >= pl.cap) growPool(pl);
+      pl.mesh.setMatrixAt(pl.n, it.M);
+      pl.aLiv.array[pl.n] = it.row;
+      pl.n++;
+      // הגלגלים
+      const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
+      if (gr > 0.02 && d < D_GEAR) {
+        const fold = (1 - gr) * Math.PI * 0.5;
+        k.gear.legs.forEach((leg, li) => {
+          // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
+          if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
+          else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
+          tmpM2.compose(tmpV.set(leg.x, leg.top, leg.z), qa, one).premultiply(it.M);
+          for (const part of k.gear.parts) {
+            if (part.leg !== li) continue;
+            if (part.kind === 'tyre') {
+              tmpQ.setFromAxisAngle(ax.set(1, 0, 0), -it.spin);
+              tmpM3.compose(tmpV.set(part.pos[0], part.pos[1], part.pos[2]), tmpQ, ax.set(part.sc[0], part.sc[1], part.sc[2]));
+              pushInst(tyres, tmpM.multiplyMatrices(tmpM2, tmpM3));
+            } else pushInst(struts, tmpM.multiplyMatrices(tmpM2, part.local));
+          }
+        });
+      }
+      // המדחפים: מסתובבים כשהמנועים פועלים (ה-beacon דולק)
+      if (k.props.length && d < D_LOD) {
+        if (L.beacon) it.prop += dt * Math.PI * 2 * 4.3;
+        for (const pr of k.props) {
+          tmpQ.setFromAxisAngle(ax.set(0, 0, 1), pr.x < 0 ? it.prop : -it.prop);
+          tmpM3.compose(tmpV.set(pr.x, pr.y, pr.z - 0.02), tmpQ, ax.set(pr.r, pr.r, pr.r));
+          pushInst(propsI, tmpM.multiplyMatrices(it.M, tmpM3));
+        }
+      }
+      // האורות
+      const A = k.anchors;
+      const sNav = 0.6 + 0.5 * night, iNav = 0.35 + 3 * night, mNav = 1.5 + 2.6 * night;
+      if (L.nav) {
+        light(k, it, A.navL, LCOL.red, sNav, mNav, iNav);
+        light(k, it, A.navR, LCOL.green, sNav, mNav, iNav);
+        light(k, it, A.tail, LCOL.white, sNav * 0.8, mNav * 0.8, iNav * 0.8);
+      }
+      if (L.beacon) {
+        const ph = (t + it.row * 0.37) % 1.05;
+        const on = ph < 0.12 ? 1 - ph / 0.12 : 0;
+        if (on > 0) {
+          const ib = (0.8 + 4 * night) * on;
+          light(k, it, A.beaconTop, LCOL.red, 0.9, 2 + 2.5 * night, ib);
+          light(k, it, A.beaconBot, LCOL.red, 0.9, 2 + 2.5 * night, ib);
+        }
+      }
+      if (L.strobe) {
+        const ph = (t + it.row * 0.21) % 1.3;
+        if (ph < 0.05 || (ph > 0.14 && ph < 0.19)) {
+          const is = 2.5 + 7 * night;
+          light(k, it, A.strobeL, LCOL.white, 1.4, 3 + 3 * night, is);
+          light(k, it, A.strobeR, LCOL.white, 1.4, 3 + 3 * night, is);
+          light(k, it, A.tail, LCOL.white, 1.0, 2 + 2 * night, is * 0.6);
+        }
+      }
+      if (L.landing || L.taxi) {
+        // כיווני: חזק כשמסתכלים מקדימה
+        fwd.set(0, 0, -1).transformDirection(it.M);
+        toCam.set(cx - p.x, cy - p.y, cz - p.z).normalize();
+        const f = Math.max(0, fwd.dot(toCam)), beam = Math.pow(f, 6);
+        if (L.landing) {
+          const il = (0.6 + 2.2 * night) * (0.25 + 4 * beam);
+          const sz = 1.2 + 2.6 * beam, mn = 2 + (4 + 8 * beam) * (0.35 + 0.65 * night);
+          light(k, it, A.landL, LCOL.land, sz, mn, il);
+          light(k, it, A.landR, LCOL.land, sz, mn, il);
+          if (gr > 0.5) light(k, it, A.nose, LCOL.land, sz * 0.8, mn * 0.8, il * 0.8);
+        }
+        if (L.taxi && gr > 0.5) light(k, it, A.nose, LCOL.white, 0.8 + 1.2 * beam, 1.5 + 4 * beam * night, (0.4 + 1.6 * night) * (0.3 + 3 * beam));
+      }
+    }
+    // ---- סיכום ----
+    calls = 0; tris = 0;
+    for (const k of kinds.values()) for (const p of k.lv) {
+      p.mesh.count = p.n; p.mesh.visible = p.n > 0;
+      if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.aLiv.needsUpdate = true; p.mesh.computeBoundingSphere(); calls++; tris += p.n * p.tris; }
+    }
+    for (const [I, tt] of [[tyres, tyreTris], [struts, strutTris], [propsI, propTris]]) {
+      I.mesh.count = I.n; I.mesh.visible = I.n > 0;
+      if (I.n) { I.mesh.instanceMatrix.needsUpdate = true; I.mesh.computeBoundingSphere(); calls++; tris += I.n * tt; }
+    }
+    lGeo.setDrawRange(0, nl);
+    lights.visible = nl > 0;
+    if (nl) { aP.needsUpdate = true; aC.needsUpdate = true; aS.needsUpdate = true; aM.needsUpdate = true; calls++; }
+  }
+
+  const fleet = {
+    add: api_add,
+    remove(h) { items.delete(h); },
+    set(h, p) {
+      const it = items.get(h); if (!it || !p) return;
+      const q = it.pose;
+      q.x = +p.x || 0; q.y = +p.y || 0; q.z = +p.z || 0;
+      q.heading = +p.heading || 0; q.pitch = +p.pitch || 0; q.roll = +p.roll || 0;
+      q.gear = p.gear == null ? 1 : +p.gear; q.lights = p.lights || {}; q.visible = p.visible !== false;
+      // המטריצה: מרכז הגלגלים הראשיים → (רוטציה YXZ) → הרשת (גלגל האף ב-0 — ולכן הזזה של ‎-mainZ)
+      tmpE.set(q.pitch, -q.heading, -q.roll, 'YXZ');
+      tmpQ.setFromEuler(tmpE);
+      it.M.compose(tmpV.set(q.x, q.y, q.z), tmpQ, one);
+      it.M.multiply(tmpM.makeTranslation(0, 0, -it.k.mainZ));
+    },
+    frame,
+    liveries: () => TABLE.map((e) => e.id),
+    stats: () => ({ calls, tris: Math.round(tris) }),
+    dispose() {
+      root.remove(group);
+      for (const k of kinds.values()) for (const p of k.lv) { p.mesh.dispose(); p.geo.dispose(); }
+      for (const I of [tyres, struts, propsI]) I.mesh.dispose();
+      U.tyre.dispose(); U.strut.dispose(); U.prop.dispose(); lGeo.dispose();
+      mat.dispose(); gearMat.dispose(); strutMat.dispose(); propMat.dispose(); lMat.dispose(); tex.dispose();
+      items.clear(); kinds.clear();
+      if (globalThis.__airportFleet === fleet) delete globalThis.__airportFleet;
+    },
+  };
+  if (test) {   // לבדיקות בלבד (tests/airport/fleet_shots.mjs)
+    fleet.debug = () => ({ rows: rowState.map((r, i) => ({ id: TABLE[i].id, ...r })), items: items.size });
+    globalThis.__airportFleet = fleet; globalThis.__airportLayout = layout;
+  }
+  return fleet;
+}

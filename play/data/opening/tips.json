@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "note": "טיפים למתחילים — משימה 1. show: מה מכניס את הטיפ לתור (אירוע עם match, או auto לפי gate); בלי show — נכנס לתור כששלב המשימה מונה אותו ב-tips. gate: תנאים שחייבים להתקיים כדי להציג. need: vehicle/foot. after: טיפ שצריך לראות קודם. done: מה נחשב 'הבנתי' (כל אחד מהם). general: מותר גם מחוץ למשימה 1 עד שנראה פעם אחת. keys: קבוצות חלופיות (קבוצה = מקשים צמודים).",
+  "defaults": { "ms": 7000, "gapMs": 1500, "maxShows": 2, "retryMs": 40000 },
+  "tips": [
+    {
+      "id": "tip.walk",
+      "text": "הליכה — ועם Shift רצים",
+      "keys": [["W", "A", "S", "D"], ["↑", "←", "↓", "→"]],
+      "need": "foot",
+      "done": [{ "moved": 6 }]
+    },
+    {
+      "id": "tip.enter_vehicle",
+      "text": "היכנס לרכב",
+      "keys": [["F"], ["Enter"]],
+      "need": "foot",
+      "gate": { "nearVehicle": 9 },
+      "done": [{ "event": "player:enter-vehicle" }]
+    },
+    {
+      "id": "tip.accelerate",
+      "text": "לחץ כדי לנסוע קדימה",
+      "keys": [["W"], ["↑"]],
+      "need": "vehicle",
+      "show": [{ "event": "player:enter-vehicle" }],
+      "done": [{ "kmh": 20 }]
+    },
+    {
+      "id": "tip.brake",
+      "text": "בלימה — ובעצירה, נסיעה לאחור",
+      "keys": [["S"], ["↓"]],
+      "need": "vehicle",
+      "after": "tip.accelerate",
+      "gate": { "kmhFor": { "kmh": 25, "sec": 2 } },
+      "done": [{ "input": "down", "minKmh": 10 }]
+    },
+    {
+      "id": "tip.handbrake",
+      "text": "בלם יד בפנייה — ונכנסים לדריפט",
+      "keys": [["רווח"]],
+      "need": "vehicle",
+      "show": [{ "auto": true }],
+      "gate": { "kmhFor": { "kmh": 40, "sec": 10 } },
+      "done": [{ "input": "handbrake", "minKmh": 25 }]
+    },
+    {
+      "id": "tip.nitro",
+      "text": "ניטרו — דחיפה קצרה של מהירות",
+      "keys": [["Shift"]],
+      "need": "vehicle",
+      "general": true,
+      "show": [{ "auto": true }],
+      "gate": { "nitro": true, "kmhFor": { "kmh": 20, "sec": 1 } },
+      "done": [{ "event": "vehicle:nitro", "match": { "on": true } }, { "input": "boost", "minKmh": 15 }]
+    },
+    {
+      "id": "tip.gps",
+      "text": "עקוב אחרי הקו הצהוב במיני־מפה",
+      "keys": [],
+      "show": [{ "event": "mission:step", "target": true }],
+      "ms": 6000,
+      "done": [{ "shownFor": 5 }]
+    },
+    {
+      "id": "tip.map",
+      "text": "מפת העיר המלאה, עם היעד",
+      "keys": [["M"]],
+      "general": true,
+      "after": "tip.gps",
+      "show": [{ "auto": true }],
+      "gate": { "gpsFar": 450 },
+      "done": [{ "event": "ui:map", "match": { "open": true } }, { "input": "map" }]
+    },
+    {
+      "id": "tip.exit_vehicle",
+      "text": "יציאה מהרכב",
+      "keys": [["F"], ["Enter"]],
+      "need": "vehicle",
+      "general": true,
+      "show": [{ "event": "mission:completed", "match": { "id": "m01" } }],
+      "done": [{ "event": "player:exit-vehicle" }]
+    },
+    {
+      "id": "tip.phone",
+      "text": "הטלפון — משימות, הודעות ושמירה",
+      "keys": [["P"], ["Tab"]],
+      "general": true,
+      "show": [{ "event": "mission:completed", "match": { "id": "m01" } }],
+      "done": [{ "event": "ui:phone", "match": { "open": true } }, { "input": "phone" }]
+    },
+    {
+      "id": "tip.mission_g",
+      "text": "יש כאן משימה — לחץ כדי להתחיל",
+      "keys": [["G"]],
+      "general": true,
+      "show": [{ "auto": true }],
+      "gate": { "nearAvailable": 40 },
+      "done": [{ "event": "mission:started" }, { "key": "KeyG" }]
+    },
+    {
+      "id": "tip.radio",
+      "text": "החלפת תחנת רדיו",
+      "keys": [["R"]],
+      "show": [{ "event": "audio:voice-start", "match": { "lineId": "m01.12" } }],
+      "done": [{ "event": "radio:station" }, { "input": "radio" }]
+    },
+    {
+      "id": "tip.camera",
+      "text": "החלפת מרחק המצלמה",
+      "keys": [["C"]],
+      "need": "vehicle",
+      "after": "tip.accelerate",
+      "gate": { "drivenSec": 35 },
+      "done": [{ "input": "camera" }]
+    }
+  ]
+}
