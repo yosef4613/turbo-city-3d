@@ -227,7 +227,7 @@ function buildOne(b, env) {
   const totalH = Math.max(3, b.h);
   // רכס: לא גבוה מכדי שהקיר יישאר ≥ 2.6 — כך גובה הגג העליון (וההתנגשות) = הגובה המקורי
   let roofH = roof === 'hip' ? Math.min(3.2, Math.max(1.4, short * 0.28)) : roof === 'arch' ? Math.min(10, short * 0.2) : roof === 'low' ? 1.2 : 0;
-  if (roof === 'hip') roofH = Math.max(1.0, Math.min(roofH, totalH - 2.6));
+  if (roof === 'hip' && b.style !== 'house') roofH = Math.max(1.0, Math.min(roofH, totalH - 2.6)); // בבתים — הרכס כמו קודם (ההתנגשות לא משתנה)
   const wallH = Math.max(2.6, totalH - (roof === 'hip' ? roofH : roof === 'arch' ? roofH * 0.8 : 0) - (roof === 'flat' ? 0.9 : 0));
   const top = y0 + wallH;
   // הקיר הפונה לרחוב (לחנויות ולשלט)
