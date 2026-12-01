@@ -79,6 +79,24 @@ try {
       out.deck = C.heightOnRoad(mid[0], mid[1]);
       out.deckGround = W.heightAt(mid[0], mid[1]);
       out.noDeck = C.heightOnRoad(sb.x + 300, sb.z + 300);
+      // אין קופסת התנגשות בתוך הכביש (מרכז הקשת ושני הנתיבים) — אחרת התנועה "נתקעת" או נעלמת
+      let bad = 0, checked = 0;
+      const G = C.roadGraph();
+      for (const e of G.edges) {
+        if (e.bridge) continue;
+        const hw = (G.classes[e.cls] && G.classes[e.cls].width / 2) || 4;
+        for (let i = 0; i + 1 < e.pts.length; i++) {
+          const a = e.pts[i], b = e.pts[i + 1];
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const rx = -(b[1] - a[1]) / L, rz = (b[0] - a[0]) / L;
+          for (const o of [-(hw - 1), 0, hw - 1]) {
+            const x = (a[0] + b[0]) / 2 + rx * o, z = (a[1] + b[1]) / 2 + rz * o;
+            checked++;
+            if (C.collidersNear(x, z, 0.05).some((q) => x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ)) bad++;
+          }
+        }
+      }
+      out.roadBad = bad; out.roadChecked = checked;
       // שבירת חפץ: פנס
       const before = T.events(200).length;
       out.broke = C.breakProp('lamp:0', 'v1');
@@ -103,6 +121,7 @@ try {
     ok('raycast ≤ 50 מיקרו־שניות', r.rayUs <= 50, r.rayUs.toFixed(2) + ' µs, פגיעות ' + r.rayHits);
     ok('heightOnRoad על הגשר התלוי', r.deck != null && r.deck > r.deckGround + 5, `סיפון ${r.deck}, קרקע ${r.deckGround}`);
     ok('heightOnRoad מחוץ לגשר → null', r.noDeck === null);
+    ok('אין קופסאות התנגשות בתוך הכבישים', r.roadBad === 0, `${r.roadBad} מתוך ${r.roadChecked} נקודות`);
     ok('breakProp שובר פעם אחת', r.broke === true && r.brokeAgain === false);
     ok('city:prop-broken נפלט', r.event && r.event.id === 'lamp:0' && r.event.kind === 'lamp' && r.event.by === 'v1', JSON.stringify(r.event));
     // שמירה וטעינה בדף חדש

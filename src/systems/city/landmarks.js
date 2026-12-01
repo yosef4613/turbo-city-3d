@@ -14,7 +14,7 @@ function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[
 export function buildLandmarks(world, env) {
   const group = new THREE.Group();
   group.name = 'city-landmarks';
-  const anim = { beams: null, blink: [], t: 0, night: 0 };
+  const anim = { beams: null, blink: [], t: 0, night: 0, cranes: [] };
   const signsToDraw = [];
   const pois = new Map((world.poi || []).map((p) => [p.id, p]));
   const byPoi = new Map();
@@ -101,7 +101,7 @@ export function buildLandmarks(world, env) {
   // ---------- המוסך של טורבו ----------
   safe('garage', () => {
     const b = byPoi.get('garage_turbo'); if (!b) return;
-    const info = block(b, { color: '#F4F1EA', kind: K.PLAIN, h: 7.5 });
+    const info = block(b, { color: '#F4F1EA', kind: K.RIBBON, flH: 6.2, bay: 3.2, h: 7.5 });
     // שתי דלתות גלילה גדולות בקיר לרחוב
     const r = info.ring, i = info.streetWall;
     const a = r[i], c = r[(i + 1) % r.length];
@@ -193,6 +193,7 @@ export function buildLandmarks(world, env) {
     const blinkGeo = new Geo();
     for (const hh of [H * 0.33, H * 0.66, H + 6]) blinkGeo.box(cx, y0 + hh, cz, 0.7, 0.7, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
     const bm = new THREE.Mesh(blinkGeo.build(), new THREE.MeshBasicMaterial({ color: 0xff3020 }));
+    bm.userData.shadow = false;
     group.add(bm);
     anim.blink.push({ m: bm, rate: 1.1, ph: 0 });
     done.add('radio');
@@ -243,6 +244,7 @@ export function buildLandmarks(world, env) {
     glow.scale.set(34, 34, 1);
     pivot.add(glow);
     group.add(pivot);
+    pivot.traverse((o) => { o.userData.shadow = false; });
     anim.beams = { pivot, mat: beamMat, glow };
     done.add('lighthouse');
   });
@@ -528,6 +530,20 @@ export function buildLandmarks(world, env) {
     // אורות על הזרוע
     g.box(tip[0], tip[1] + 0.6, tip[2], 0.5, 0.5, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
+    // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame)
+    const tg = new Geo();
+    tg.box(0, -1.2, 0, 4.5, 6, 2.4, 0, col('#3A3F44'), [K.PLAIN, 0, 3, 0]);
+    const trolley = new THREE.Mesh(tg.build(), env.mats.facade);
+    const sg = new Geo();
+    sg.box(0, 0, 0, 2.6, 12.4, 0.6, 0, col('#F5B700'), [K.PLAIN, 0, 3, 0]);
+    sg.box(0, -2.6, 0, 2.44, 12.2, 2.59, 0, col(['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'][anim.cranes.length % 4]), [K.CONTAINER, 0, 3, 0], { bays: 0.3 });
+    const spreader = new THREE.Mesh(sg.build(), env.mats.facade);
+    const cg = new Geo();
+    for (const o of [-1.6, 1.6]) cg.beam(0, 0, o, 0, -1, o, 0.06, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
+    const cables = new THREE.Mesh(cg.build(), env.mats.facade);
+    const rotY = Math.atan2(-nz, nx); // ציר x מקומי → כיוון הזרוע (n)
+    for (const m of [trolley, spreader, cables]) { m.rotation.y = rotY; group.add(m); }
+    anim.cranes.push({ x, z, nx, nz, y0, H, gauge, trolley, spreader, cables, ph: anim.cranes.length * 17.3 });
     env.addCollider({ minX: Math.min(...legs.map((l) => l[0])) - 1, maxX: Math.max(...legs.map((l) => l[0])) + 1, minZ: Math.min(...legs.map((l) => l[2])) - 1, maxZ: Math.max(...legs.map((l) => l[2])) + 1, h: 4, id: 'crane', y0, y1: y0 + 4 }, null);
   }
 
@@ -696,6 +712,7 @@ export function buildLandmarks(world, env) {
       jets.add(m);
     }
     const mid = new THREE.Mesh(jg, jetMat); mid.position.set(p.x, y + 2.3, p.z); mid.scale.set(1.4, 4.5, 1.4); jets.add(mid);
+    jets.traverse((o) => { o.userData.shadow = false; });
     group.add(jets);
     anim.jets = { jets, mat: jetMat };
     done.add('fountain');
@@ -715,6 +732,21 @@ export function buildLandmarks(world, env) {
         anim.beams.glow.material.opacity = night * 0.9;
       }
       for (const b of anim.blink) b.m.visible = Math.sin(t * Math.PI * 2 * b.rate * 0.5) > 0.2;
+      // עגורנים: מחזור של 60 שנ' — העגלה נוסעת מעל האונייה, התופסן יורד ועולה, וחוזרת לרציף
+      for (const c of anim.cranes) {
+        const u = ((t + c.ph) % 60) / 60;
+        const sm = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+        const out = sm(0.05, 0.3, u) - sm(0.55, 0.8, u); // 0 — מעל הרציף, 1 — מעל המים
+        const pos = -c.gauge / 2 + 2 + out * (c.gauge + 38);
+        const drop = (sm(0.3, 0.4, u) - sm(0.45, 0.55, u)) * 0.85 + (sm(0.8, 0.88, u) - sm(0.9, 0.98, u)) * 0.85;
+        const ty = c.y0 + c.H + 1.0;
+        const sy = ty - 6 - drop * (c.H - 12);
+        const px = c.x + c.nx * pos, pz = c.z + c.nz * pos;
+        c.trolley.position.set(px, ty, pz);
+        c.spreader.position.set(px, sy, pz);
+        c.cables.position.set(px, ty - 1.2, pz);
+        c.cables.scale.set(1, Math.max(0.1, ty - 1.2 - sy), 1);
+      }
       if (anim.jets) {
         anim.jets.mat.emissiveIntensity = night * 0.8;
         anim.jets.jets.children.forEach((m, i) => { m.scale.y = (i === 8 ? 4.5 : 3.2) * (0.9 + 0.1 * Math.sin(t * 6 + i)); });

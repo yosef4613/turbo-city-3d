@@ -20,7 +20,7 @@ import createFallback from './fallback.js';
 
 const TILE = 500;
 const CELL = 50;
-const DETAIL = { high: 700, medium: 480, low: 300 };
+const DETAIL = { high: 540, medium: 400, low: 260 };
 
 function pointInPoly(x, z, poly) {
   let inside = false;
@@ -46,6 +46,7 @@ export default function create() {
   root.name = 'city';
   const tiles = new Map();
   const boxes = [];
+  const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
@@ -107,9 +108,36 @@ export default function create() {
     }
   }
   // התנגשות: קופסה לאינדקס + מנסרה ל-BVH
+  // קופסאות מדויקות: בניין מסובב מתפרק לרצועות שכולן בתוך המצולע — כך אין קופסה שבולטת לכביש
+  function tightBoxes(box, ring) {
+    const W = box.maxX - box.minX, D = box.maxZ - box.minZ;
+    let area = 0;
+    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; area += a[0] * b[1] - b[0] * a[1]; }
+    area = Math.abs(area) / 2;
+    if (area >= W * D * 0.93 || W * D > 40000) return [box];
+    const cell = Math.max(1.5, Math.min(3, Math.sqrt(area) / 8));
+    const nx = Math.ceil(W / cell), nz = Math.ceil(D / cell);
+    const out = [];
+    for (let j = 0; j < nz; j++) {
+      const z0 = box.minZ + j * cell, z1 = Math.min(box.maxZ, z0 + cell);
+      let run = -1;
+      for (let i = 0; i <= nx; i++) {
+        const x0 = box.minX + i * cell, x1 = Math.min(box.maxX, x0 + cell);
+        // התא בפנים אם כל ארבע פינותיו בפנים
+        const inside = i < nx && pointInPoly(x0 + 0.01, z0 + 0.01, ring) && pointInPoly(x1 - 0.01, z0 + 0.01, ring) && pointInPoly(x0 + 0.01, z1 - 0.01, ring) && pointInPoly(x1 - 0.01, z1 - 0.01, ring);
+        if (inside && run < 0) run = i;
+        if (!inside && run >= 0) {
+          out.push({ minX: box.minX + run * cell, maxX: Math.min(box.maxX, box.minX + i * cell), minZ: z0, maxZ: z1, h: box.h, id: box.id, y0: box.y0, y1: box.y1 });
+          run = -1;
+        }
+      }
+    }
+    return out.length ? out : [];
+  }
   function addCollider(box, ring) {
-    boxes.push(box);
-    indexBox(box);
+    if (typeof box.id === 'number') buildingIds.add(box.id);
+    const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
+    for (const b of list) { boxes.push(b); indexBox(b); }
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -316,7 +344,7 @@ export default function create() {
       const s = ctx && ctx.api('traffic').signal(nodeId);
       return s === 'red' || s === 'yellow' || s === 'green' ? s : 'green';
     },
-    buildingCount: () => (fb ? fb.api.buildingCount() : boxes.filter((b) => typeof b.id === 'number').length),
+    buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
   };
   const _ray = new THREE.Ray();
@@ -352,6 +380,8 @@ export default function create() {
         m.matrixAutoUpdate = false;
         m.castShadow = layer === 'walls';
         m.receiveShadow = true;
+        // render מדליק צל לכל רשת — למשטחים שטוחים: רק קבלת צל (בלי הטלה)
+        if (layer !== 'walls') m.userData.tcShadowSet = true;
         if (layer === 'marks') m.renderOrder = 1;
         root.add(m);
         t.meshes.push(m);
@@ -377,6 +407,7 @@ export default function create() {
           m.name = 'city-detail-' + t.key;
           m.matrixAutoUpdate = false;
           m.castShadow = false; m.receiveShadow = true;
+          m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
           root.add(m);
           t.detail = m;
         } else t.detail = { visible: false, dummy: true };
@@ -459,15 +490,17 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
-      ctx.api('render').registerMaterial(mats.ground, { wet: true });
-      ctx.api('render').registerMaterial(mats.marks, { wet: true });
-      ctx.api('render').registerMaterial(mats.base, { wet: true });
+      const R = ctx.api('render');
+      R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
+      R.registerMaterial(mats.marks, { wet: true, kind: 'road' });
+      R.registerMaterial(mats.base, { wet: true, kind: 'sidewalk' });
+      R.registerMaterial(mats.facade, { kind: 'building' });
       ctx.on('core:system-fallback', reAdd);
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(e.value); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       setQuality(ctx.settings.get('quality'));
       stats.initMs = Math.round(performance.now() - t0);
-      ctx.log(`נבנו ${boxes.length} בניינים, ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
+      ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
       brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
@@ -490,7 +523,11 @@ export default function create() {
     frame() {
       if (fb) return;
       const tod = ctx.clock.tod;
-      const night = nightAt(tod);
+      // עוצמת הלילה: העקומה לפי השעה, מתואמת עם render.isNight() (השמש מתחת לאופק)
+      let night = nightAt(tod);
+      const isN = ctx.api('render').isNight();
+      if (isN === true) night = Math.max(night, 0.6);
+      else if (isN === false) night = Math.min(night, 0.4);
       U.uNight.value = night;
       U.uLit.value = litAt(tod);
       skyAt(tod, U.uSkyTop.value, U.uSkyHor.value);
@@ -506,7 +543,14 @@ export default function create() {
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       updateDetail(cp, ctx.test ? 1e9 : 4);
-      props.frame(night, cp, (id) => api.signalState(id));
+      props.frame(night, cp, (id, heading) => {
+        // traffic תומך במצב לכל זרוע (signal(nodeId, heading)); הגיבוי מחזיר מצב אחד לצומת
+        const tr = ctx.api('traffic');
+        const st = tr.signal(id, heading);
+        const per = ctx.status('traffic') === 'ok';
+        props.armMode(per);
+        return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green';
+      });
       if (lm && lm.frame) lm.frame(night, ctx.clock.t, cp);
     },
     save: () => (props ? { broken: props.save() } : {}),

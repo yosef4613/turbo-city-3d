@@ -33,6 +33,7 @@ class NearMesh {
     this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
+    this.mesh.userData.tcShadowSet = true; // render לא ידליק צל — אנחנו קובעים
     this.dirty = true; this.cx = 1e9; this.cz = 1e9;
     const self = this;
     this.instanceMatrix = { set needsUpdate(v) { if (v) self.dirty = true; } };
@@ -121,7 +122,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   for (const kind of ['modern', 'classic']) {
     const list = L[kind];
     if (!list.length) continue;
-    const pole = mkNear(kind === 'modern' ? poleModern : poleClassic, mats.facade, list.length, 650);
+    const pole = mkNear(kind === 'modern' ? poleModern : poleClassic, mats.facade, list.length, 520);
     const head = new THREE.InstancedMesh(kind === 'modern' ? headModern : headClassic, headMat, list.length);
     const spot = new THREE.InstancedMesh(spotGeo, spotMat, list.length);
     pole.castShadow = true; pole.receiveShadow = false;
@@ -137,6 +138,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       spot.setMatrixAt(k, pose(l.x + fx * reach, env.H(l.x + fx * reach, l.z + fz * reach) + 0.36, l.z + fz * reach, 0, r, 1, r));
       addB({ id: 'lamp:' + l.i, kind: 'lamp', x: l.x, z: l.z, y, r: 0.35, sets: [pole, head, spot], idx: k, ang, M, spotM: null, broken: false, fall: 0, vx: 0, vz: 0 });
     });
+    head.userData.shadow = false; spot.userData.shadow = false;
     lampSets.push({ kind, list, pole, head, spot });
     group.add(pole.mesh, head, spot);
   }
@@ -149,6 +151,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       extraSpot.setMatrixAt(i, pose(x, env.H(x, z) + 0.4, z, 0, r, 1, r));
       extraSpot.setColorAt(i, tmpC.set(c).multiplyScalar(k));
     });
+    extraSpot.userData.shadow = false;
     group.add(extraSpot);
   }
   let lastNight = -1;
@@ -176,6 +179,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     if (!refDir.has(h.node)) refDir.set(h.node, [h.tx, h.tz]);
     const r = refDir.get(h.node);
     h.phase = Math.abs(h.tx * r[0] + h.tz * r[1]) > 0.7 ? 0 : 1;
+    h.armHeading = Math.round(((Math.atan2(h.tx, -h.tz) + Math.PI * 2) % (Math.PI * 2)) * 1000) / 1000;
   }
   const sigPoleGeo = geoOf((g) => {
     const c = col('#3E4347');
@@ -240,7 +244,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
   if (nH) group.add(sigPole.mesh, sigArm.mesh, sigHead.mesh, lens.mesh);
-  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; });
+  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
 
   // ---------- ספסלים, פחים, ברזי כיבוי ותמרורי עצור ----------
   const street = { bench: [], bin: [], hydrant: [], stop: [] };
@@ -312,8 +316,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   for (const [kind, geo, r] of kinds) {
     const list = street[kind];
     if (!list.length) continue;
-    const mesh = mkNear(geo, mats.facade, list.length, 360);
-    mesh.castShadow = true;
+    const mesh = mkNear(geo, mats.facade, list.length, 320);
+    mesh.castShadow = false; mesh.receiveShadow = true;
     let face = null;
     if (kind === 'stop') face = mkNear(stopFaceGeo, stopFaceMat, list.length, 360);
     list.forEach((o, k) => {
@@ -389,6 +393,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     fixWinding(geo);
     bbMesh = new THREE.Mesh(geo, bbMat);
     bbMesh.name = 'billboards';
+    bbMesh.userData.tcShadowSet = true; bbMesh.receiveShadow = true;
     group.add(bbMesh);
   }
 
@@ -425,6 +430,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     fixWinding(geo);
     signMesh = new THREE.Mesh(geo, signMat);
     signMesh.name = 'shop-signs';
+    signMesh.userData.shadow = false;
     group.add(signMesh);
   }
 
@@ -520,8 +526,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
       for (let k = 0; k < nH; k++) {
         const h = signalHeads[k];
         if (cam && Math.abs(h.x - cam.x) + Math.abs(h.z - cam.z) > 450) continue;
-        const st = signalOf(h.node) || 'green';
-        const mine = h.phase === 0 ? st : st === 'green' || st === 'yellow' ? 'red' : 'green';
+        // traffic.signal(nodeId, heading): מצב לזרוע (heading = כיוון הזרוע החוצה מהצומת); בלי — לפי השלב
+        const byArm = signalOf(h.node, h.armHeading);
+        const st = byArm || 'green';
+        const mine = h.armState ? st : h.phase === 0 ? st : st === 'green' || st === 'yellow' ? 'red' : 'green';
         if (paintSignal(k, mine)) changed = true;
       }
       if (changed && lens.instanceColor) lens.instanceColor.needsUpdate = true;
@@ -532,7 +540,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   if (lens.instanceColor) lens.instanceColor.needsUpdate = true;
   setLampColors(0);
 
+  let armMode = false;
+  function setArmMode(v) { if (v !== armMode) { armMode = v; for (const h of signalHeads) h.armState = v; sigState.fill(''); } }
   return {
+    armMode: setArmMode,
     group, breakProp, step, hits, frame, near,
     breakables, signalHeads, bbAtlas, signAtlas,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

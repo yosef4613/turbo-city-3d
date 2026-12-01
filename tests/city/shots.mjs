@@ -29,10 +29,10 @@ const close = [
   { id: 'c6_suspension_deck', name: 'על הגשר התלוי', from: { poi: 'river_bridge_suspension', dx: 0, dy: 1.6, dz: -75 }, to: { poi: 'river_bridge_suspension', dx: 4, dy: 8, dz: 40 }, fov: 62, day: 17.8, night: 21.5 },
   { id: 'c7_junction', name: 'צומת עם רמזורים מלמעלה', junction: true, fov: 55, day: 13, night: 22 },
   { id: 'c8_stadium', name: 'האצטדיון', from: { poi: 'stadium', dx: 160, dy: 70, dz: 170 }, to: { poi: 'stadium', dx: -200, dy: 0, dz: 0 }, fov: 50, day: 16.5, night: 22 },
-  { id: 'c9_garage', name: 'המוסך של טורבו', from: { poi: 'garage_turbo', dx: 18, dy: 3, dz: 22 }, to: { poi: 'garage_turbo', dx: -14, dy: 5, dz: -14 }, fov: 60, day: 15, night: 21 },
+  { id: 'c9_garage', name: 'המוסך של טורבו', facing: { poi: 'garage_turbo', back: 26, side: 8, dy: 3.5, look: 12, ly: 5 }, fov: 60, day: 15, night: 21 },
   { id: 'c10_marina', name: 'המרינה והטיילת', from: { poi: 'marina', dx: 60, dy: 20, dz: 140 }, to: { poi: 'marina', dx: -40, dy: 0, dz: -40 }, fov: 55, day: 17.8, night: 21.5 },
   { id: 'c11_suburbs', name: 'הפרברים', from: { poi: 'gas_station_2', dx: -60, dy: 30, dz: 80 }, to: { poi: 'gas_station_2', dx: 60, dy: 0, dz: -60 }, fov: 55, day: 16, night: 22 },
-  { id: 'c12_terminal', name: 'הטרמינל ומגדל הפיקוח', from: { poi: 'airport_terminal', dx: 120, dy: 25, dz: -140 }, to: { poi: 'airport_terminal', dx: -60, dy: 10, dz: 20 }, fov: 55, day: 14, night: 22 },
+  { id: 'c12_terminal', name: 'הטרמינל ומגדל הפיקוח', facing: { poi: 'airport_terminal', back: 120, side: 60, dy: 22, look: 30, ly: 10 }, fov: 55, day: 14, night: 22 },
 ];
 let list = process.argv.includes('--fixed') ? fixed : process.argv.includes('--close') ? close : [...fixed, ...close];
 if (only.length) list = [...fixed, ...close].filter((s) => only.includes(s.id));
@@ -70,6 +70,15 @@ for (const shot of list) {
         for (const n of sig) { const d = Math.hypot(n.x - c.x, n.z - c.z); if (!best || d < best.d) best = { d, n }; }
         const n = best.n;
         T.api('render').setCameraOverride({ x: n.x + 28, y: 26, z: n.z + 34, lx: n.x, ly: 0, lz: n.z, fov: s.fov });
+        T.step(2);
+        return 'ok';
+      }
+      if (s.facing) {
+        // מול הכניסה של המקום: לפי הכיוון של ה-POI (אל הבניין)
+        const p = W.poi(s.facing.poi);
+        const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
+        const x = p.x - fx * s.facing.back + fz * s.facing.side, z = p.z - fz * s.facing.back - fx * s.facing.side;
+        T.api('render').setCameraOverride({ x, y: W.heightAt(x, z) + s.facing.dy, z, lx: p.x + fx * s.facing.look, ly: W.heightAt(p.x, p.z) + s.facing.ly, lz: p.z + fz * s.facing.look, fov: s.fov });
         T.step(2);
         return 'ok';
       }
