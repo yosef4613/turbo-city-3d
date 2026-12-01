@@ -27,11 +27,11 @@ const SHOTS = [
   { id: 'a5_runway', name: 'המסלול מקצה מערבי', cam: 'runway', fov: 55, day: 12, night: 22 },
   { id: 'a6_far', name: 'השדה מרחוק', cam: 'far', fov: 50, day: 12, night: 22 },
   // צילומים דינמיים: מחכים (בצעדים) לרגע הנכון
-  { id: 'b1_takeoff', name: 'המראה מקרוב מהתצפית', wait: 'takeoff', fov: 50, day: 16.5, night: 21.5 },
-  { id: 'b2_rotate', name: 'רוטציה — מהצד', wait: 'rotate', fov: 45, day: 16.5, night: 21.5 },
-  { id: 'b3_landing', name: 'נחיתה — מעל הסף', wait: 'landing', fov: 45, day: 16.5, night: 21.5 },
-  { id: 'b4_dock', name: 'השרוול מתחבר', wait: 'dock', fov: 50, day: 15, night: 21 },
-  { id: 'b5_push', name: 'דחיפה לאחור', wait: 'push', fov: 50, day: 15, night: 21 },
+  { id: 'b1_takeoff', name: 'המראה מקרוב מהתצפית', wait: 'takeoff', fov: 50, day: 11, night: 19.6 },
+  { id: 'b2_rotate', name: 'רוטציה — מהצד', wait: 'rotate', fov: 45, day: 11, night: 19.6 },
+  { id: 'b3_landing', name: 'נחיתה — מעל הסף', wait: 'landing', fov: 45, day: 12, night: 20 },
+  { id: 'b4_dock', name: 'השרוול מתחבר', wait: 'dock', fov: 50, day: 12, night: 20 },
+  { id: 'b5_push', name: 'דחיפה לאחור', wait: 'push', fov: 50, day: 12, night: 20 },
 ];
 let list = only.length ? SHOTS.filter((s) => only.includes(s.id)) : SHOTS;
 
@@ -65,9 +65,11 @@ for (const shot of list) {
         const ap = () => T.state().traffic.transit.airport;
         const find = (fn) => ap().planes.find(fn);
         let p = null;
-        for (let i = 0; i < 1500 && !p; i++) {
-          T.step(30);
-          if (s.wait === 'takeoff') p = find((q) => q.phase === 'climb' && q.x > 2590);
+        // צעדים גסים עד שהרגע מתקרב, ואז עדינים (כל צעד מצייר פריים — יקר ב-SwiftShader)
+        const near = { takeoff: (q) => ['roll', 'rotate', 'climb'].includes(q.phase), rotate: (q) => q.phase === 'roll' && q.v > 40, landing: (q) => q.phase === 'approach' && q.x > -1500, dock: (q) => q.phase === 'taxi_in' && q.z < 3530, push: (q) => q.phase === 'pushback' || q.phase === 'undock' }[s.wait];
+        for (let i = 0; i < 4000 && !p; i++) {
+          T.step(find(near) ? 15 : 600);
+          if (s.wait === 'takeoff') p = find((q) => q.phase === 'climb' && q.x > 2660);
           if (s.wait === 'rotate') p = find((q) => q.phase === 'rotate' && q.pitch > 4);
           if (s.wait === 'landing') p = find((q) => (q.phase === 'approach' || q.phase === 'flare') && q.x > 880);
           if (s.wait === 'dock') p = find((q) => q.phase === 'docking' && q.stand && q.stand[0] === 'G');
