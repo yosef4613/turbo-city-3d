@@ -8,13 +8,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const FAR_OUT = 90, FAR_IN = 78;
 const CAP_CAR = 64, CAP_BIG = 24, CAP_LIGHT = CAP_CAR + CAP_BIG;
-const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Color(0xf2f2ee);
 
-// קופסה ביחידות של הרכב: x ∈ [x0,x1] (רוחב), y ∈ [y0,y1] (גובה מהקרקע), z ∈ [z0,z1] (אורך; קדימה = ‎-z), גוון (צבע קודקוד)
-function box(x0, x1, y0, y1, z0, z1, shade) {
+// קופסה ביחידות של הרכב: x ∈ [x0,x1] (רוחב), y ∈ [y0,y1] (גובה מהקרקע), z ∈ [z0,z1] (אורך; קדימה = ‎-z), גוון (צבע קודקוד);
+// top — גוון הפאה העליונה (גג צבוע מעל תא נוסעים כהה)
+function box(x0, x1, y0, y1, z0, z1, shade, top = shade) {
   const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   const n = g.attributes.position.count, col = new Float32Array(n * 3).fill(shade);
+  col.fill(top, 8 * 3, 12 * 3); // סדר הפאות ב-BoxGeometry: ‎+x, ‎-x, ‎+y (8–11), ‎-y, ‎+z, ‎-z
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.deleteAttribute('uv');
   return g;
@@ -32,15 +34,23 @@ function quad(x0, x1, y0, y1, z, back, rgb) {
 
 export function createFarCars({ ctx, root, isSiren }) {
   // רכב: מרכב נמוך לכל האורך + תא נוסעים צר יותר (זכוכית כהה) מעט מאחורי האמצע
-  const carG = mergeGeometries([box(-0.5, 0.5, 0.1, 0.58, -0.5, 0.5, 1), box(-0.43, 0.43, 0.58, 1, -0.2, 0.3, 0.28)], false);
+  const carG = mergeGeometries([box(-0.5, 0.5, 0.1, 0.58, -0.5, 0.5, 1), box(-0.43, 0.43, 0.58, 1, -0.2, 0.3, 0.55, 1)], false);
   // אוטובוס / משאית: קופסה אחת + פס חלונות כהה
-  const bigG = mergeGeometries([box(-0.5, 0.5, 0.08, 0.55, -0.5, 0.5, 1), box(-0.49, 0.49, 0.55, 0.85, -0.5, 0.5, 0.3), box(-0.5, 0.5, 0.85, 1, -0.5, 0.5, 1)], false);
+  const bigG = mergeGeometries([box(-0.5, 0.5, 0.08, 0.55, -0.5, 0.5, 1), box(-0.49, 0.49, 0.55, 0.85, -0.5, 0.5, 0.32), box(-0.5, 0.5, 0.85, 1, -0.5, 0.5, 1)], false);
   const W = [1, 0.95, 0.8], Rd = [1, 0.08, 0.05];
   const lightG = mergeGeometries([
     quad(-0.45, -0.25, 0.38, 0.5, -0.505, false, W), quad(0.25, 0.45, 0.38, 0.5, -0.505, false, W),
     quad(-0.45, -0.28, 0.4, 0.5, 0.505, true, Rd), quad(0.28, 0.45, 0.4, 0.5, 0.505, true, Rd),
   ], false);
   const bodyM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
+  // מילוי: לרכב המלא יש מפת סביבה (השתקפות שמיים) — בלי זה הגוף הפשוט נראה כהה מדי ביום. תוספת קבועה לפי צבע הרכב
+  // ועוצמת היום (כמו envMapIntensity ב-vehicles)
+  const uFill = { value: 0.3 };
+  bodyM.onBeforeCompile = (sh) => {
+    sh.uniforms.uFill = uFill;
+    sh.fragmentShader = 'uniform float uFill;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill;');
+  };
+  bodyM.customProgramCacheKey = () => 'traffic-far-fill';
   const lightM = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const mk = (g, m, cap, name) => {
     const im = new THREE.InstancedMesh(g, m, cap);
@@ -71,6 +81,9 @@ export function createFarCars({ ctx, root, isSiren }) {
   function frame(agents) {
     const R = ctx.api('render'), V = ctx.api('vehicles');
     const cam = R && R.camera ? R.camera() : null;
+    const sd = R && R.sunDirection ? R.sunDirection() : null;
+    const day = sd ? Math.max(0, Math.min(1, sd.y * 2.2 + 0.1)) : 1;
+    uFill.value = 0.04 + 0.34 * day;
     let nc = 0, nb = 0, nl = 0;
     if (cam && V && V.object3d) {
       const cp = cam.position;
@@ -95,7 +108,10 @@ export function createFarCars({ ctx, root, isSiren }) {
         // הצבע: חומר הצבע של הגוף (הילד הראשון — shell של vehicles), או צבע ההופעה
         const sh = o.children[0];
         const mc = sh && sh.material && sh.material.color;
-        if (mc && mc.isColor) im.setColorAt(k, mc); else im.setColorAt(k, _c.set(a.color ?? 0xd8d8d8));
+        if (mc && mc.isColor) _c.copy(mc); else _c.set(a.color ?? 0xd8d8d8);
+        // אוטובוס: הצבע של vehicles הוא רק הפס — רוב הגוף לבן
+        if (a.kind === 'bus') _c.lerp(_w, 0.65);
+        im.setColorAt(k, _c);
         if (big) nb++; else nc++;
         if (on && nl < CAP_LIGHT) lights.setMatrixAt(nl++, _m);
         o.visible = false;
