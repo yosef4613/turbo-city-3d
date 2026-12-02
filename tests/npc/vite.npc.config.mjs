@@ -14,6 +14,7 @@ function npcRegistry() {
     transform(code, id) {
       const file = id.split('?')[0].split(path.sep).join('/');
       if (!file.endsWith('/src/core/registry.js')) return null;
+      if (code.includes("id: 'npc'")) return null; // כבר רשומה במאגר (מאז שהמשימות משתמשות בדמויות)
       const head = "import npcPrimary from '../systems/player/npc/system.js';\nimport npcFallback from '../systems/player/npc/fallback.js';\n";
       const tail = "\nREGISTRY.push({ id: 'npc', name: 'דמויות', needs: ['player', 'audio', 'ui'], primary: npcPrimary, fallback: npcFallback });\n";
       return { code: head + code + tail, map: null };
