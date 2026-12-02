@@ -100,9 +100,21 @@ export function makeDeckFn(world, H) {
     const nA = f.dir > 0 ? f.q.e.a : f.q.e.b, nB = l.dir > 0 ? l.q.e.b : l.q.e.a;
     const tA = f.dir > 0 ? f.q.trimA : f.q.trimB, tB = l.dir > 0 ? l.q.trimB : l.q.trimA;
     const s0 = tA, s1 = Lc - tB;
-    const y0 = Hs(nodes[nA].x, nodes[nA].z), y1 = Hs(nodes[nB].x, nodes[nB].z);
-    // בצומת — שטוח (בתוך הצומת הרכב רואה את גובה קצה הסיפון כמישור); בחיבור חלק — ממשיכים את שיפוע הכביש שאחרי (g0 בכיוון השרשרת)
-    const g0 = tA > 0.01 ? 0 : -outGrade(nA, f.q.e.id), g1 = tB > 0.01 ? 0 : outGrade(nB, l.q.e.id);
+    // הקצה: בחיבור חלק — גובה הקרקע בצומת ושיפוע הכביש שממשיך (g בכיוון השרשרת). בקצה שהוא צומת — הקרקע בפה הצומת,
+    // שטוח (הצומת עצמו נשאר על הקרקע, ראו roads.js); אם פה הצומת על שפת הגדה — גובה הצומת, שטוח
+    const endOf = (m, n, t, atStart) => {
+      const N0 = nodes[n], hN = Hs(N0.x, N0.z);
+      if (t <= 0.01) return { y: hN, g: atStart ? -outGrade(n, m.q.e.id) : outGrade(n, m.q.e.id) };
+      const sl = (m.dir > 0) === atStart ? t : m.q.L - t;
+      const p = pointAt(m.q.pts, m.q.arcS, sl);
+      // פה הצומת על שפת הגדה (מים עד 15 מ' ממנו) — הסיפון בגובה הצומת, שטוח (המישור שלו ממשיך עד מרכז הצומת)
+      let bank = terrainWater(p[0], p[1]);
+      for (let k = 0; k < 8 && !bank; k++) { const a = (k / 8) * Math.PI * 2; bank = terrainWater(p[0] + Math.cos(a) * 15, p[1] + Math.sin(a) * 15); }
+      if (bank) return { y: hN, g: 0 };
+      return { y: Hs(p[0], p[1]), g: 0 }; // שטוח בפה הצומת (שיפוע לא מכריח "בור" לפני הצומת); בתוך הצומת — הקרקע
+    };
+    const eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
+    const y0 = eA.y, y1 = eB.y, g0 = eA.g, g1 = eB.g;
     const T = TYPE[root.e.bridgeType] || TYPE.beam;
     // רשת של ~1 מ' לאורך השרשרת: מים / יבשה, הקרקע בצדי הסיפון
     const N = Math.max(8, Math.ceil(Lc));

@@ -484,7 +484,7 @@ export function prepareRoads(world, env) {
     }
     { const e = q.draw[q.draw.length - 1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
     q.samples = dense;
-    // מעבר לקצה: שתי דגימות "המשך" 1 מ' מתחת לקרקע — הראשונה 5 ס"מ אחרי הקצה (קפיצה כמעט מיידית: world.raycastGround
+    // מעבר לקצה: שתי דגימות "המשך" 1 מ' מתחת לקרקע — הראשונה 2 מ"מ אחרי הקצה (קפיצה כמעט מיידית: world.raycastGround
     // מקבל את הגשר רק אם הוא מעל הקרקע − 0.5, כך שהולך רגל לא "שוקע" בירידה הדרגתית), השנייה 24 מ' בהמשך הכביש.
     // בקצה שהוא צומת — רק אם הקרקע בפה הצומת בגובה הסיפון (אחרת, בגדה נמוכה, הצומת צריך את מישור הסיפון).
     const ext = [], landEnd = [];
@@ -500,8 +500,8 @@ export function prepareRoads(world, env) {
         if (p.struct) continue;
         landEnd[end] = true;
         const d = Math.min(24, p.L * 0.5);
-        const p1 = at(p.pts, p.arcS, it.end === 0 ? 0.05 : p.L - 0.05), p2 = at(p.pts, p.arcS, it.end === 0 ? d : p.L - d);
-        ext[end] = [mk(p1[0], p1[1], 0.05), mk(p2[0], p2[1], d)];
+        const p1 = at(p.pts, p.arcS, it.end === 0 ? 0.002 : p.L - 0.002), p2 = at(p.pts, p.arcS, it.end === 0 ? d : p.L - d);
+        ext[end] = [mk(p1[0], p1[1], 0.002), mk(p2[0], p2[1], d)];
       } else if (j.type === 'junction' || j.type === 'round') {
         const hw = q.hw, rx = -smp.tz, rz = smp.tx;
         const hs = [env.H(smp.x, smp.z), env.H(smp.x + rx * hw, smp.z + rz * hw), env.H(smp.x - rx * hw, smp.z - rz * hw)];
@@ -512,7 +512,7 @@ export function prepareRoads(world, env) {
           ext[end] = [{ s: end === 0 ? smp.s - nl : smp.s + nl, x: j.n.x, z: j.n.z, tx: smp.tx, tz: smp.tz, deck: smp.deck, ext: true }];
           continue;
         }
-        ext[end] = [mk(smp.x + (nx / nl) * 0.05, smp.z + (nz / nl) * 0.05, 0.05), mk(j.n.x, j.n.z, nl)];
+        ext[end] = [mk(smp.x + (nx / nl) * 0.002, smp.z + (nz / nl) * 0.002, 0.002), mk(j.n.x, j.n.z, nl)];
       }
     }
     if (ext[0] || ext[1]) q.samples = [...(ext[0] ? ext[0].slice().reverse() : []), ...dense, ...(ext[1] || [])];
