@@ -119,7 +119,10 @@ export default function create() {
   function sleep(hour = 7) {
     if (!ready) return false;
     const t = call('core', 'time') || ctx.clock;
-    call('core', 'setTime', hour);
+    // ישנים עד הבוקר: אם השעה כבר עברה — זה מחר
+    const day = t && Number.isFinite(t.day) ? t.day : null;
+    const next = day != null && t && Number.isFinite(t.tod) && t.tod >= hour ? day + 1 : day;
+    if (next != null) call('core', 'setTime', hour, next); else call('core', 'setTime', hour);
     const saved = call('core', 'save', 'auto');
     ctx.emit('home:slept', { from: t && Number.isFinite(t.tod) ? round(t.tod) : null, to: hour, saved: !!saved });
     say('לילה טוב… בוקר טוב! השעה ‎07:00 — המשחק נשמר', 'bed', 3600);
