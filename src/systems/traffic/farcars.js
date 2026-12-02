@@ -8,7 +8,7 @@
 // · ב-low: רכב תנועה קרוב שכולו מחוץ לשדה הראייה (עם שוליים לצל) מוסתר — הגלגלים של vehicles (InstancedMesh בלי חיתוך)
 //   מצוירים גם כשהרכב מאחורי המצלמה.
 // · תחבורה (transit.js): קרונות הרכבת והאוניות הרחוקים — אותה שכבה (shape + put), גוף וחלונות בקריאה אחת.
-// הצבעים: color (צבע קבוע) · aFx = [ערבוב לצבע הרכב, מילוי יום, סוג זוהר (1 פנס, 2 פנס אחורי, 3 חלון), 0].
+// הצבעים: color (צבע קבוע) · aFx = [ערבוב לצבע הרכב, מילוי יום, סוג זוהר (1 פנס, 2 פנס אחורי, 3 חלון, 4 מואר תמיד) / 4, 0].
 // ללא הקצאות בפריים (הצללית של דגם נבנית פעם אחת, בפעם הראשונה שהוא רחוק).
 import * as THREE from 'three';
 
@@ -49,12 +49,18 @@ function builder() {
       }
     },
     count: () => P.length / 3,
+    // דחוס: נורמל Int8, צבע ו-aFx ב-Uint8 מנורמל (22 בתים לקודקוד במקום 52); aFx.z = סוג הזוהר / 4
     build() {
       const g = new THREE.BufferGeometry();
+      const q8 = (src, k = 1) => { const o = new Uint8Array(src.length); for (let i = 0; i < src.length; i++) o[i] = Math.round(Math.max(0, Math.min(1, src[i] * k)) * 255); return o; };
+      const n8 = new Int8Array(N.length);
+      for (let i = 0; i < N.length; i++) n8[i] = Math.round(Math.max(-1, Math.min(1, N[i])) * 127);
+      const f8 = new Uint8Array(F.length);
+      for (let i = 0; i < F.length; i += 4) { f8[i] = Math.round(Math.min(1, F[i]) * 255); f8[i + 1] = Math.round(Math.min(1, F[i + 1]) * 255); f8[i + 2] = Math.round((F[i + 2] / 4) * 255); f8[i + 3] = 0; }
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-      g.setAttribute('aFx', new THREE.Float32BufferAttribute(F, 4));
+      g.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true));
+      g.setAttribute('color', new THREE.BufferAttribute(q8(C), 3, true));
+      g.setAttribute('aFx', new THREE.BufferAttribute(f8, 4, true));
       g.computeBoundingSphere();
       return g;
     },
@@ -309,8 +315,9 @@ export function createFarCars({ ctx, root, isSiren }) {
       #endif`);
     sh.fragmentShader = 'uniform float uFill, uHead, uTail, uWin;\nvarying vec4 vFx;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += diffuseColor.rgb * ( uFill * vFx.y );
-      if ( vFx.z > 3.5 ) totalEmissiveRadiance += diffuseColor.rgb * 2.5;
-      else if ( vFx.z > 0.5 ) totalEmissiveRadiance += vFx.z < 1.5 ? vec3( 1.0, 0.93, 0.8 ) * uHead : vFx.z < 2.5 ? vec3( 1.0, 0.05, 0.03 ) * uTail : vec3( 1.0, 0.69, 0.35 ) * uWin;`);
+      float gk = vFx.z * 4.0;
+      if ( gk > 3.5 ) totalEmissiveRadiance += diffuseColor.rgb * 2.5;
+      else if ( gk > 0.5 ) totalEmissiveRadiance += gk < 1.5 ? vec3( 1.0, 0.93, 0.8 ) * uHead : gk < 2.5 ? vec3( 1.0, 0.05, 0.03 ) * uTail : vec3( 1.0, 0.69, 0.35 ) * uWin;`);
   };
   mat.customProgramCacheKey = () => 'traffic-far-batch';
 
@@ -333,7 +340,12 @@ export function createFarCars({ ctx, root, isSiren }) {
   }
   function addGeo(g) {
     if (!ensure(g.attributes.position.count)) return -1;
-    try { return bm.addGeometry(g); } catch (e) { ctx.warn('traffic: גאומטריה רחוקה — ' + e.message); return -1; } finally { g.dispose(); }
+    try {
+      const id = bm.addGeometry(g);
+      // מופע ראשון (מוסתר) עם צבע — טקסטורת הצבעים קיימת כבר בקומפילציה מראש (render.prewarm), בלי תוכנית חדשה בשימוש הראשון
+      if (bm.instanceCount === 0) { const k = bm.addInstance(id); bm.setColorAt(k, WHITE); bm.setVisibleAt(k, false); }
+      return id;
+    } catch (e) { ctx.warn('traffic: גאומטריה רחוקה — ' + e.message); return -1; } finally { g.dispose(); }
   }
   // מופע: מזהה גאומטריה, מטריצה וצבע; false — אין מקום (ממשיכים לצייר את המקור)
   function put(gid, m, color) {
@@ -382,6 +394,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     if (!cam || !V || !V.object3d) { for (let i = 0; i < agents.length; i++) agents[i].far = false; return; }
     const cp = cam.position;
     const FQ = low ? FAR_LOW : FAR_DEF, fo = FQ[0], fi = FQ[1];
+    let built = 0;
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       const o = V.object3d(a.vid);
@@ -393,6 +406,7 @@ export function createFarCars({ ctx, root, isSiren }) {
       const lim = a.far ? fi : fo;
       a.far = (d2 > lim * lim || forceAll) && !siren && used < CAP_CARS;
       if (!a.far) {
+        if (a.partMask) showParts(o, a, d2);
         // צל: ב-low רק לרכבים קרובים (מעבר הצל של רכב מלא — ~4 קריאות)
         const sl = a.shOff ? SH_LOW[1] : SH_LOW[0];
         setShadow(o, a, !low || d2 < sl * sl);
@@ -405,20 +419,36 @@ export function createFarCars({ ctx, root, isSiren }) {
         continue;
       }
       let gid = geoOf.get(a.type);
-      if (gid === undefined) {
-        let g = null;
-        try { g = buildSilhouette(o, a); } catch (e) { ctx.warn('traffic: צללית ' + a.type + ' — ' + e.message); }
-        gid = addGeo(g || boxSilhouette(a));
-        geoOf.set(a.type, gid);
-      }
+      // צללית חדשה — אחת בכל פריים לכל היותר (מילישניות בודדות); עד אז הרכב נשאר מלא
+      if (gid === undefined && built >= 1) { a.far = false; if (a.partMask) showParts(o, a, d2); continue; }
+      if (gid === undefined) { built++; gid = buildType(a.type, o, a); }
       _m.compose(p, o.quaternion, _one);
       // הצבע: חומר הצבע של הגוף (הילד הראשון — shell של vehicles), או צבע ההופעה
       const sh = o.children[0];
       const mc = sh && sh.material && sh.material.color;
       if (mc && mc.isColor) _c.copy(mc); else _c.set(a.color ?? 0xd8d8d8);
-      if (!put(gid, _m, _c)) { a.far = false; continue; }
-      o.visible = false;
+      if (!put(gid, _m, _c)) { a.far = false; if (a.partMask) showParts(o, a, d2); continue; }
+      // עטיפת מותג של city (brands/wraps.js — רשת 'brands-wrap' בתוך קבוצת הרכב, אוטובוס/משאית עד 160 מ'): נשארת גלויה מעל
+      // הצללית — מסתירים רק את החלקים של vehicles. בלי עטיפה — את כל הקבוצה
+      const wi = wrapIndex(o);
+      if (wi < 0) { if (a.partMask) showParts(o, a, d2); o.visible = false; } else hideParts(o, a, wi);
     }
+  }
+  function wrapIndex(o) {
+    const ch = o.children;
+    for (let k = ch.length - 1; k >= 0; k--) if (ch[k].name === 'brands-wrap') return k;
+    return -1;
+  }
+  // a.partMask — החלקים שהוסתרו (כל פריים: vehicles מחליפה LOD ומדליקה את detail בעצמה)
+  function hideParts(o, a, wi) {
+    const ch = o.children;
+    for (let k = 0; k < ch.length && k < 30; k++) if (k !== wi && ch[k].visible) { ch[k].visible = false; a.partMask |= 1 << k; }
+  }
+  // החזרה: detail (הילד השלישי) רק כש-vehicles בפירוט מלא (עד 70 מ' — LOD_FAR שלה)
+  function showParts(o, a, d2) {
+    const ch = o.children;
+    for (let k = 0; k < ch.length && k < 30; k++) if (a.partMask & (1 << k)) ch[k].visible = k !== 2 || d2 < 70 * 70;
+    a.partMask = 0;
   }
 
   // castShadow של חלקי הרכב המלא (vehicles — render/shadows.js מדליק לכל רשת מוארת): מכבים ושומרים מסכה של מה שכובה
@@ -436,11 +466,36 @@ export function createFarCars({ ctx, root, isSiren }) {
     }
   }
   function release(a) {
-    if (!a.shOff) return;
+    if (!a.shOff && !a.partMask) return;
     const V = ctx.api('vehicles');
     const o = V && V.object3d ? V.object3d(a.vid) : null;
-    if (o) setShadow(o, a, true);
-    a.shOff = 0;
+    if (o) { setShadow(o, a, true); if (a.partMask) showParts(o, a, 0); }
+    a.shOff = 0; a.partMask = 0;
+  }
+
+  // הצללית של דגם: נבנית פעם אחת (בזמן פנוי אחרי ההופעה — prepare; ואם עדיין אין — כאן, אחת בפריים)
+  function buildType(type, o, dims) {
+    let g = null;
+    try { g = buildSilhouette(o, dims); } catch (e) { ctx.warn('traffic: צללית ' + type + ' — ' + e.message); }
+    const gid = addGeo(g || boxSilhouette(dims));
+    geoOf.set(type, gid);
+    return gid;
+  }
+  // רכב תנועה חדש (index.js newAgent): אם לדגם עוד אין צללית — לבנות אותה בזמן פנוי (ctx.defer; בבדיקה — בסוף הצעד),
+  // לפני שהרכב מתרחק. לא נוגע בסימולציה
+  const pending = new Set();
+  function prepare(a) {
+    const type = a.type;
+    if (geoOf.has(type) || pending.has(type) || !ctx.defer || isSiren(type)) return;
+    pending.add(type);
+    const vid = a.vid, dims = { len: a.len, wid: a.wid, hgt: a.hgt, wb: a.wb, kind: a.kind };
+    ctx.defer(() => {
+      pending.delete(type);
+      if (geoOf.has(type)) return;
+      const V = ctx.api('vehicles');
+      const o = V && V.object3d ? V.object3d(vid) : null;
+      if (o && o.children.length >= 2) buildType(type, o, dims);
+    }, { key: 'traffic-far:' + type, maxWaitMs: 1500 });
   }
 
   // תחבורה: צורה מכמה חלקים [{g, glass?, glow?}] (צבעי הקודקודים; זכוכית — כהה; glow 3 חלון בלילה, 4 מואר תמיד) → מזהה,
@@ -464,7 +519,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     mat.dispose();
   }
   return {
-    begin, cars, end, shape, release, dispose,
+    begin, cars, end, shape, prepare, release, dispose,
     // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
     put: (gid, m) => put(gid, m, WHITE),
     lowQ: () => low,
