@@ -590,14 +590,17 @@ if (needBrowser) {
         for (let g = 0; g < 5 && a && a.need; g++) { const p = P.position(); const vid = a.needVid || V.spawn('minivan', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); }
         const tg = a.target, h = tg.heading || 0;
         V.teleport(P.vehicle(), { x: tg.x - Math.sin(h) * 16, z: tg.z + Math.cos(h) * 16, heading: h }); T.step(10);
+        T.render();
+        const ramps = (T.state().missions || {}).ramps;
         T.input.hold('up');
         let gauge = '';
         for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
         T.input.release('up');
         U.toast = orig;
         const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1];
-        return { gauge, need: Number(need), slowMsg: toasts.find((t) => t.includes('מהר יותר')) || null, still: !!M.active() };
+        return { ramps, gauge, need: Number(need), slowMsg: toasts.find((t) => t.includes('מהר יותר')) || null, still: !!M.active() };
       });
+      ok('ט: הרמפה של m14 מסומנת בזמן המשימה (לפני פתיחת הקפיצות)', r.ramps >= 1, String(r.ramps));
       ok('ט: מד מהירות-יעד ליד הרמפה', /[▰▱]+ \d+\/\d+ קמ"ש/.test(r.gauge), r.gauge);
       ok('ט: הדרישה לפי הרכב (מיניוואן — פחות מ-120)', r.need > 0 && r.need < 120, String(r.need));
       ok('ט: מעבר איטי ברמפה → "מהר יותר! צריך X קמ"ש", והשלב ממשיך', !!r.slowMsg && r.still, String(r.slowMsg));

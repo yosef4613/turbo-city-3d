@@ -1097,6 +1097,8 @@ export function createEngine(ctx, story, acts) {
       const nx = H.next ? H.next(M, M.step, M.st, E) : null;
       if (nx) out.next = nx;
       if (H.extra) out.items = H.extra(M, M.step, M.st, E) || [];
+      // רמפה של שלב קפיצה בסיפור — תמיד נראית בזמן המשימה, בלי קשר לפתיחת הקפיצות (CH3-F-03; m14 פותח אותן רק בסוף)
+      if (M.step.type === 'stunt' && M.st && M.st.ramp && !out.ramps.some((r) => r.ramp === M.st.ramp)) out.ramps = out.ramps.concat([{ ramp: M.st.ramp, story: true }]);
     }
     return out;
   }
