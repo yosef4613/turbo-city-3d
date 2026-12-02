@@ -1,0 +1,21 @@
+import { launch, openTest, toChapter2 } from './lib.mjs';
+const browser = await launch();
+const G = await openTest(browser);
+console.log('load', G.loadSec);
+let t = Date.now();
+await G.step(60);
+console.log('60 steps idle real ms', Date.now() - t);
+await toChapter2(G);
+let s = await G.st();
+console.log('after ch1', JSON.stringify({ done: s.done, money: s.money, vid: s.vid, vtype: s.vtype, avail: s.avail, tod: s.tod }));
+t = Date.now();
+for (let i = 0; i < 12; i++) await G.step(5);
+console.log('12x5 steps real ms', Date.now() - t);
+let w = 0;
+while (!(await G.st()).avail.some((a) => a.id === 'm06') && w < 60 * 120) { await G.step(60); w += 60; }
+console.log('m06 avail after', w / 60, 's');
+s = await G.st();
+console.log(JSON.stringify(s.avail), s.ui && s.ui.objective);
+const ev = await G.ev(() => window.__TC3D.events(40).map((e) => e.type + ' ' + JSON.stringify(e.payload).slice(0, 120)));
+console.log(ev.join('\n'));
+await G.close(); await browser.close();
