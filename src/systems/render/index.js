@@ -120,6 +120,7 @@ export default function createRender() {
   let statsCache = { calls: 0, triangles: 0 };
   // ?gpuprobe (gpuprobe.js): בדיקת GPU לפי רכיבים — הדגלים שהבדיקה מפעילה
   let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1, probeRt16 = false;
+  let sortActive = true;
   const wetMats = new Map();
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
@@ -331,6 +332,58 @@ export default function createRender() {
     V.x = viewR * VIEW.start; V.y = viewR;
     // camera.far ≥ R, בקפיצות של 50 מ' (לא מחשבים את ההטלה ואת שכבות הצל מחדש בכל פריים)
     if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
+  }
+
+  // ---------- depth prepass לחזיתות (ניסוי, r6-gpu): ‏?prepass=1, ו-?gpuprobe מודד ----------
+  // בתוך רשת הקירות של אריח הבניינים מצוירים בסדר קבוע — מאחור לפנים לפעמים: overdraw של שיידר החזיתות (היקר בעיר).
+  // fill.mjs: במרכז העסקים 499k פרגמנטים מוצללים מול 278k שנשארים בתמונה; בנמל (מכולות) 419k מול 92k. כאן: קודם עומק
+  // בלבד לרשתות city-facade (חומר בסיסי בלי צבע, אותו side, polygonOffset קטן לאחור — הציור הרגיל תמיד עובר את בדיקת
+  // העומק, בלי חורים), ואז הציור הרגיל בלי ניקוי — כל פיקסל של חזית מוצלל פעם אחת. המחיר: הקודקודים וקריאות הציור
+  // של החזיתות פעמיים. האורות מקבלים גם את השכבה (אחרת "מצב האורות" משתנה בין שני הציורים, וכל חומר מואר בודק תוכנית).
+  const PRE_LAYER = 21;
+  let prepassOn = false;
+  const preMats = new Map();
+  const preList = [];
+  let preAge = 1e9;
+  function preMat(side) {
+    let m = preMats.get(side);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ colorWrite: false, side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+      m.name = 'tc-prepass'; m.fog = false;
+      preMats.set(side, m);
+    }
+    return m;
+  }
+  function selectPrepass() {
+    preList.length = 0;
+    scene.traverse((o) => {
+      if (o.isLight) { o.layers.enable(PRE_LAYER); return; }
+      const m = o.material;
+      if (o.isMesh && !o.isSkinnedMesh && m && !Array.isArray(m) && m.name === 'city-facade' && !m.transparent && m.depthWrite !== false) {
+        o.layers.enable(PRE_LAYER);
+        preList.push(o);
+      }
+    });
+  }
+  function runPrepass(target) {
+    if (++preAge > 60) { preAge = 0; selectPrepass(); }
+    if (!preList.length) return false;
+    const mats = preList.map((o) => o.material);
+    for (const o of preList) o.material = preMat(o.material.side);
+    const cl = camera.layers.mask, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
+    camera.layers.mask = 1 << PRE_LAYER; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setOpaqueSort(null);
+    try {
+      renderer.setRenderTarget(target);
+      renderer.clear(true, true, false);
+      renderer.render(scene, camera);
+    } finally {
+      for (let i = 0; i < preList.length; i++) preList[i].material = mats[i];
+      camera.layers.mask = cl; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa;
+      renderer.setOpaqueSort(sortActive ? opaqueSort : null);
+      renderer.setRenderTarget(null);
+    }
+    return true;
   }
 
   // ---------- העלות המוערכת (GPU_COST למעלה) ----------
@@ -681,7 +734,9 @@ export default function createRender() {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
-      if (ctx.params.get('ro') !== '0') renderer.setOpaqueSort(opaqueSort);
+      sortActive = ctx.params.get('ro') !== '0';
+      prepassOn = ctx.params.get('prepass') === '1';
+      if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
       ctx.el.game.appendChild(renderer.domElement);
 
@@ -739,7 +794,8 @@ export default function createRender() {
             setOverride: (pose) => { override = pose || null; },
             getTime: () => ctx.clock.tod,
             setTime: (h) => { const c = ctx.api('core'); if (c && c.setTime) c.setTime(h); envDirty = true; },
-            setSort: (on) => renderer.setOpaqueSort(on && sortOn ? opaqueSort : null),
+            setSort: (on) => { sortActive = !!on && sortOn; renderer.setOpaqueSort(sortActive ? opaqueSort : null); },
+            setPrepass: (on) => { prepassOn = !!on; },
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
@@ -845,8 +901,10 @@ export default function createRender() {
       }
 
       renderer.info.reset();
-      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
-      else renderer.render(scene, camera);
+      if (post && !dbg.has('nopost') && !probeNoPost) {
+        post.setClear(!(prepassOn && runPrepass(post.composer.inputBuffer)));
+        post.render(dt);
+      } else renderer.render(scene, camera);
       if (probe) probe.end();
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },

@@ -30,6 +30,7 @@ export const PROBE_VARIANTS = [
   { id: 'nocityflat', name: 'בלי כבישים ובסיסים (city)', hide: (t, n, m) => /^city/.test(t) && /city-(ground|base|marks)/i.test(n + ' ' + m) },
   { id: 'nofacade', name: 'בלי חזיתות (city-facade)', hide: (t, n, m) => /city-facade/.test(m) },
   { id: 'nocars', name: 'בלי רכבים ודמויות', hide: (t) => /^(veh|car|vehicle|traffic|player|yosef|npc|police)/i.test(t) },
+  { id: 'prepass', name: 'עם depth prepass לחזיתות (ניסוי)', prepass: true },
   { id: 'res70', name: 'רזולוציה 70%', scale: 0.7 },
   { id: 'res50', name: 'רזולוציה 50%', scale: 0.5 },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
@@ -100,6 +101,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.shadowPass === false) hooks.setShadowPass(!on);
     if (v.shadows === false) hooks.setShadows(!on);
     if (v.rt16 && hooks.setRt16) hooks.setRt16(on);
+    if (v.prepass && hooks.setPrepass) hooks.setPrepass(on);
     if (v.scale) hooks.setScale(on ? v.scale : 1);
     hideList = null;
   }
