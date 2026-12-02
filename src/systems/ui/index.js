@@ -311,6 +311,8 @@ export default function create() {
     on('money:changed', (e) => { hud.setMoney(e.money, e.delta); phone.refresh(); });
     on('police:wanted', (e) => { hud.setWanted(e.level | 0, e.prev | 0); if (!e.level) hud.setSearch(null); });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
+    // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-F ולוקחים רכב אחר, או תיקון בטלפון
+    on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — F לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
     on('police:busted', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'נתפסת', s: e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) : null, kind: 'fail', ms: 4200 }));
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => hud.setSearching(false));

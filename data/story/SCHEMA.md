@@ -66,6 +66,9 @@
 - `timeLimit` / `time` — זמן בשניות. `maxDamage` — אחוז נזק מרבי (למטען או לרכב). `fragile: true` — מטען עדין (נזק נספר מכל מכה).
 - `tips` — מזהי הדרכה (`tip.accelerate` …) שהממשק מציג.
 - `minigame`, ‏`cinematic`, ‏`interact` — רמזים למערכות אחרות (התקנה במוסך, צילום קולנועי, ידית במגדלור, צילום).
+- `stealth: true` (ב-`drive_to` עם `onFoot`) — קטע "בשקט": המטרה על המסך מוסיפה "בשקט"; אין מנגנון גילוי (המשימה לא נכשלת בגללו).
+- `passenger: "<char>"` — דמות שנוסעת עם השחקן בשלב הזה (לכתוביות ולשיחה ברכב). לא משנה את תנאי הסיום.
+- `lesson: true` (ב-`follow`) — שיעור: המטרה מחכה כשמתרחקים, ואין כישלון על קרבה או מרחק.
 
 ### סוגי השלבים
 | type | שדות | נגמר כש… |
@@ -73,7 +76,7 @@
 | `drive_to` | `poi` או `at`, `radius`, (`timeLimit`) | השחקן בתוך הרדיוס |
 | `deliver` | `pickup`, `dropoff`, `cargo` (טקסט, או `passenger` / `patient` / `tow`), `time`, (`fragile`, `maxDamage`, `blockers`) | המטען הגיע ליעד בזמן ובנזק המותר. `cargo: "tow"` — גרירה; `passenger`/`patient` — נוסע במושב |
 | `race` | `route` (רשימת מקומות — נקודות ביקורת לפי הסדר), `laps`, `rivals` [{`char`, `car`/`boat`, `skill` 0–1, `label`}], `mustWin`, (`timeTarget`, `boat`) | חציית הקו — ראשון (`mustWin`) או מתחת ל-`timeTarget` |
-| `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`}; `maxDistance` | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
+| `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`, `flee` (`"alleys"` — בורח בסמטאות ובכבישים הצרים)}; `maxDistance` | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
 | `follow` | `target` {`car`, `route`, `char`}, `minDist`, `maxDist`, `detectTime` | המטרה הגיעה לסוף המסלול. נכשל אם קרוב מ-`minDist` יותר מ-`detectTime` שניות, או רחוק מ-`maxDist` |
 | `collect` | `items` [{`id`, `poi` או x/z, `label`, `say`}], (`time`, `onFoot`, `winch`) | כל הפריטים נאספו |
 | `stunt` | `at`, `minSpeed` (קמ"ש), `landAt` (מקום + `radius`), או `minDist` (מטרים) | קפיצה שעומדת בתנאים |

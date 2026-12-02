@@ -136,6 +136,7 @@ export default function createPlayerFallback() {
             steer: inp.axis('x'),
             handbrake: inp.down('handbrake') ? 1 : 0,
             boost: inp.down('boost') ? 1 : 0,
+            keys: 1, // מקשים: S בעמידה = רוורס, מודל ההגה של המקלדת (vehicles/physics)
           });
           if (inp.pressed('use')) exit();
         } else {

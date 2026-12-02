@@ -9,6 +9,7 @@ import { DISTRICTS } from './skeleton.mjs';
 import { buildRoads } from './roads.mjs';
 import { CLASSES } from './roadgraph.mjs';
 import { populate } from './populate.mjs';
+import { fixups } from './fixups.mjs';
 import { writeWorld } from './write.mjs';
 import { runChecks } from './check.mjs';
 
@@ -39,6 +40,8 @@ const world = {
   spawns: P.spawns,
   props: P.props,
 };
+// תיקונים נקודתיים לרשת הכבישים — אחרי האכלוס, כדי שרצף ה-RNG וכל מה ש-populate יצר יישארו זהים
+fixups(world, log);
 mkdirSync(OUT, { recursive: true });
 const files = writeWorld(world, OUT, log);
 log(`נכתב: ${files.map(f => f.name + ' ' + (f.bytes / 1e6).toFixed(2) + 'MB').join(', ')} (${((Date.now() - t0) / 1000).toFixed(1)} ש׳)`);

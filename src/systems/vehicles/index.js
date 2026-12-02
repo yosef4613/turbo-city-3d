@@ -11,8 +11,12 @@
 //   brake    — עוצמת הבלימה 0..1 · braking — brake > 0.1 · handbrake — בלם יד
 //   slip     — עוצמת ההחלקה של הצמיגים 0..1 (המרבית) · slipMs — מהירות ההחלקה במ"ש
 //   drift    — זווית ההחלקה של הגוף במעלות (חיובי/שלילי לפי הצד; |drift| > 15 ≈ דריפט)
-//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline }
+//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline,
+//   pitch, roll — נטיית המרכב במעלות (סבב 4; pitch חיובי = האף למעלה) }
 // state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
+// setControls(vid, {..., keys}) — סבב 4: keys: 1 = הקלט מהמקלדת של השחקן (player כותב אותו): S בעמידה = רוורס (והדוושות
+//   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
+//   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
 // doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
 // setDoor(vid, 'left'|'right', 0..1) → bool — פתיחת הדלת הקדמית (אנימציה בשיידר; רק kind 'car'). מי שפותח — סוגר (0).
 // seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
@@ -30,7 +34,9 @@ import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 
-const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
+// keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
+// שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
+const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
 const LOD_FAR = 70;
@@ -169,8 +175,9 @@ export default function create() {
         v.lastHitT = simT; v.lastHitDv = dv;
       }
       if (dv > 4.5) {
-        const k = Math.pow(dv - 4.5, 1.25) / 150 * (v.ph.m > 3000 ? 0.45 : 1);
-        damage(v, k);
+        // סבב 4 (משוב הבעלים: "התחיל לצאת עשן שחור ואש, ואין לי איך להמשיך"): נזק רק מעל ~22 קמ"ש מכה, ומתון יותר —
+        // נגיחה ב-70 קמ"ש ≈ 0.12 (היה 0.20), ב-36 קמ"ש ≈ 0.02 (היה 0.06). עשן רק אחרי כמה מכות חזקות, אש — רק כשהרכב הושבת.
+        if (dv > 6) damage(v, (Math.pow(dv - 6, 1.3) / 260) * (v.ph.m > 3000 ? 0.45 : 1));
         if (dir) addDent(v, x, z, dir, dv);
       }
     },
@@ -179,6 +186,8 @@ export default function create() {
 
   function damage(v, amt) {
     if (amt <= 0 || v.destroyed) return;
+    amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
+    if (amt <= 0) return;
     const before = v.damage;
     v.damage = Math.min(1, v.damage + amt);
     if (Math.floor(before * 20) !== Math.floor(v.damage * 20) || v.damage >= 1) ctx.emit('vehicle:damaged', { vid: v.id, damage: Math.round(v.damage * 100) / 100 });
@@ -349,13 +358,53 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // repair(vid) → bool: כמו חדש — destroyed=false, נזק 0, בלי שקעים, בלי עשן ואש (הם נגזרים מהנזק), האורות חוזרים, נוסע
     repair(id) {
       const v = list.get(id);
-      if (!v) return;
-      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false;
+      if (!v) return false;
+      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false; v.waterT = 0;
+      v.flipT = 0; v.lastHitDv = 0;
       syncDents(v);
       if (v.vis) v.vis.paint.color.set(v.color);
+      wake(v);
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
+      return true;
+    },
+    // setDamageMul(vid, k) → bool: מקדם נזק לרכב (ברירת מחדל 1; 0 — בלי נזק; עד 5). המשימות: 0.3 בהדרכה
+    setDamageMul(id, k) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(Number(k))) return false;
+      v.damageMul = Math.max(0, Math.min(5, Number(k)));
+      return true;
+    },
+    // respawnNear(vid, {x,z}?) → {x,z,heading}|null: "גרר" — הרכב מתוקן ומוצב על הכביש הקרוב (ליד הנקודה, או ליד הרכב),
+    // בכיוון הכביש, במקום פנוי מרכבים אחרים. פולט vehicle:respawned {vid,x,z,heading}
+    respawnNear(id, at) {
+      const v = list.get(id);
+      if (!v) return null;
+      const o = at && Number.isFinite(Number(at.x)) ? { x: Number(at.x), z: Number(at.z) } : originOf(v, new THREE.Vector3());
+      const C = ctx.api('city');
+      let pose = null;
+      for (const r of [0, 12, -12, 24, -24, 40, -40, 60]) {
+        const base = C && C.nearestRoad ? C.nearestRoad(o.x, o.z, 250) : null;
+        if (!base) break;
+        const nr = r ? C.nearestRoad(base.x + Math.sin(base.heading) * r, base.z - Math.cos(base.heading) * r, 60) : base;
+        if (!nr || !Number.isFinite(nr.x)) continue;
+        let free = true;
+        for (const u of list.values()) {
+          if (u === v) continue;
+          const uo = originOf(u, _v);
+          if ((uo.x - nr.x) ** 2 + (uo.z - nr.z) ** 2 < (u.info.len * 0.5 + v.info.len * 0.5 + 1.5) ** 2) { free = false; break; }
+        }
+        if (free) { pose = { x: nr.x, z: nr.z, heading: Number.isFinite(nr.heading) ? nr.heading : v.heading }; break; }
+      }
+      if (!pose) pose = { x: o.x, z: o.z, heading: v.heading };
+      api.repair(id);
+      api.teleport(id, pose);
+      v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+      const out = { x: Math.round(pose.x * 10) / 10, z: Math.round(pose.z * 10) / 10, heading: Math.round(pose.heading * 1000) / 1000 };
+      ctx.emit('vehicle:respawned', { vid: id, ...out });
+      return out;
     },
     setUpgrades(id, u = {}) {
       const v = list.get(id);
@@ -387,6 +436,9 @@ export default function create() {
         speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), drift: Math.round((v.beta * 180) / Math.PI), airborne: !!v.air,
         braking: v.controls.brake > 0.1, handbrake: !!v.controls.handbrake, damage: v.damage, inWater: !!v.inWater,
         ev: !!v.info.ev, kind: v.info.kind, lights: lightsOn(v), siren: !!v.siren, tier: v.sleep ? 'sleep' : v.tier, redline: v.ph.redline,
+        // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
+        pitch: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10,
+        roll: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10,
       };
     },
     setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
@@ -752,8 +804,8 @@ export default function create() {
         } else w.skidLast = null;
       } else w.skidLast = null;
     }
-    // עשן נזק ואש
-    if (v.damage > 0.5 || v.destroyed) {
+    // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
+    if (v.damage > 0.6 || v.destroyed) {
       const front = info.kind === 'boat' ? 0 : -info.len / 2 + (info.kind === 'car' ? info.d.hood * 0.45 : 0.8);
       const hy = info.kind === 'car' ? info.d.nose + 0.05 : info.h * 0.6;
       _p.set(0, hy, front).applyMatrix4(M);
@@ -763,7 +815,7 @@ export default function create() {
         const c = heavy ? 0.12 : 0.55;
         fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.6 + v.vel.x * 0.4, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6 + v.vel.z * 0.4, life: 0, max: 2.5 + Math.random() * 1.5, s0: 0.3, s1: heavy ? 3.2 : 2.2, a0: heavy ? 0.6 : 0.38, rot: Math.random() * 6, vr: (Math.random() - 0.5), r: c, g: c, b: c * 1.05, seed: Math.random(), drag: 0.6, lift: 0.5 });
       }
-      if (heavy) {
+      if (v.destroyed) {
         const nf = poissonish(30 * dt, v.vis);
         for (let k = 0; k < nf; k++) fx.fire.spawn({ x: _p.x + (Math.random() - 0.5) * 0.6, y: _p.y - 0.05, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.3, vy: 1.5 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.3, life: 0, max: 0.35 + Math.random() * 0.35, s0: 0.45, s1: 0.12, a0: 0.9, rot: Math.random() * 6, vr: 2, r: 1, g: 0.42 + Math.random() * 0.2, b: 0.08, seed: Math.random(), drag: 0.5, lift: 1.5 });
       }

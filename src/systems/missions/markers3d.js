@@ -89,6 +89,26 @@ function pageTexture() {
 
 const WHITE = new THREE.Color(1, 1, 1);
 
+// שלט מעל נקודת התחלה: "G" בעיגול + שם המשימה (קנבס → Sprite, מתעדכן רק כשהטקסט משתנה)
+function labelTexture(text, color) {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  const font = '600 34px system-ui, "Noto Sans Hebrew", Arial, sans-serif';
+  g.font = font;
+  const w = Math.min(900, Math.ceil(g.measureText(text).width) + 110);
+  c.width = w; c.height = 64;
+  g.font = font;
+  g.fillStyle = 'rgba(12,16,24,0.78)';
+  const r = 30;
+  g.beginPath(); g.moveTo(r, 2); g.arcTo(w - 2, 2, w - 2, 62, r); g.arcTo(w - 2, 62, 2, 62, r); g.arcTo(2, 62, 2, 2, r); g.arcTo(2, 2, w - 2, 2, r); g.fill();
+  g.fillStyle = color; g.beginPath(); g.arc(w - 34, 32, 24, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#10141c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('G', w - 34, 34);
+  g.fillStyle = '#ffffff'; g.textAlign = 'right'; g.direction = 'rtl'; g.fillText(text, w - 68, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return { tex: t, aspect: w / 64 };
+}
+
 export function createMarkers3d(heightAt) {
   const root = new THREE.Group();
   root.name = 'missions-markers';
@@ -133,8 +153,12 @@ export function createMarkers3d(heightAt) {
     const icon = new THREE.Mesh(iconGeo, iconM);
     beam.renderOrder = core.renderOrder = ring.renderOrder = pool.renderOrder = 5;
     beam.frustumCulled = core.frustumCulled = ring.frustumCulled = pool.frustumCulled = false;
-    g.add(pool, beam, core, ring, icon);
-    g.userData = { beam, core, ring, pool, icon };
+    const labelM = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+    const label = new THREE.Sprite(labelM);
+    label.renderOrder = 8;
+    label.visible = false;
+    g.add(pool, beam, core, ring, icon, label);
+    g.userData = { beam, core, ring, pool, icon, label, labelKey: '' };
     root.add(g);
     return g;
   }
@@ -201,6 +225,20 @@ export function createMarkers3d(heightAt) {
       ring.material.uniforms.uColor.value.set(color);
       ring.material.uniforms.uAlpha.value = 0.9 * k;
       ring.scale.setScalar(radius);
+      const { label } = g.userData;
+      label.visible = !!opts.label && d < 260;
+      if (label.visible) {
+        const key = opts.label + '|' + color;
+        if (g.userData.labelKey !== key) {
+          if (label.material.map) label.material.map.dispose();
+          const L = labelTexture(opts.label, color);
+          label.material.map = L.tex; label.material.needsUpdate = true;
+          g.userData.labelKey = key; g.userData.aspect = L.aspect;
+        }
+        const s = Math.min(3.2, Math.max(1, d / 28));
+        label.scale.set(1.1 * s * g.userData.aspect, 1.1 * s, 1);
+        label.position.y = 5.2 + s * 0.9;
+      }
       icon.visible = !!opts.icon;
       if (icon.visible) {
         icon.material.color.set(color);
@@ -210,7 +248,7 @@ export function createMarkers3d(heightAt) {
         icon.scale.setScalar(Math.min(s, 6));
       }
     };
-    for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true });
+    for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true, label: s.title });
     if (vis.target && !vis.target.checkpoint) placeBeacon(vis.target.x, vis.target.z, vis.target.vehicle ? '#7fd3ff' : '#f2c14e', Math.min(14, Math.max(2.2, vis.target.radius * 0.6)), 60, { icon: !vis.target.vehicle });
     for (const it of vis.items) placeBeacon(it.x, it.z, '#f2c14e', 2.2, 35, { icon: true });
     for (const r of vis.ramps) placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, {});

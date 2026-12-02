@@ -12,6 +12,9 @@ const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3
 const _F = new THREE.Vector3(), _T = new THREE.Vector3(), _qi = new THREE.Quaternion(), _q = new THREE.Quaternion();
 const _fw = new THREE.Vector3(), _rw = new THREE.Vector3(), _vc = new THREE.Vector3(), _n = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const _arb = [0, 0, 0, 0];
+const _body = new Float64Array(32);
+const _deck = new Float64Array(16);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
@@ -64,10 +67,21 @@ export function derive(info, upg = {}) {
     mu: info.mu * (1 + 0.055 * grp),
     brake: m * G * 1.2 * (1 + 0.07 * brk),
     nitroP: P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
+    // סבב 4 — תחושת הנהיגה (ראו tests/vehicles/handling.mjs):
+    // engBrake — האטה בלי גז (בלימת מנוע, מ"ש²; חשמלית — השבה) · brkAssist/hbAssist — בלימת ארקייד מעבר לצמיגים (חלק מ-g)
+    // hbFront — בלם היד בולם גם מלפנים (ABS, חלק מהאחיזה), hbMu — חיכוך ההחלקה של גלגל נעול
+    // steer* — ההיגוי של השחקן: הגה מלא = הפנייה החדה ביותר שהאחיזה מחזיקה (wbG/v² + slack), זמן עד הגה מלא (איטי → מהיר)
+    engBrake: boat ? 0 : big ? 1.25 : ev ? 2.3 : sporty ? 1.9 : 1.75,
+    brkAssist: big ? 0.02 : sporty ? 0.15 : 0.12, hbAssist: 0,
+    hbFront: big ? 0.75 : 0.8, hbMu: 0.9,
+    wbG: info.wb * info.mu * (1 + 0.055 * grp) * G * (big ? 0.9 : 1), steerSlack: big ? 0.1 : sporty ? 0.075 : 0.085, steerMin: big ? 0.09 : 0.07,
+    steerT0: big ? 0.2 : sporty ? 0.085 : 0.11, steerT1: big ? 0.4 : sporty ? 0.18 : 0.22,
+    revMax: big ? 5.5 : 8.5, esc: big ? 3 : sporty ? 4.5 : 5,
     ClA: boat ? 0 : sporty ? 0.55 : 0.18,
     maxSteer: big ? 0.6 : 0.62, steerHi: big ? 0.2 : sporty ? 0.11 : 0.13,
-    drift: info.drive === 'rwd' ? 1 : info.drive === 'awd' ? 0.8 : 0.6,
-    big, sporty, boat, shiftT: big ? 0.38 : sporty ? 0.12 : 0.2,
+    // כבדים (אוטובוס, משאית, כבאית, גרר): כמעט בלי דריפט — בלם יד בעיקר עוצר
+    drift: big ? 0.3 : info.drive === 'rwd' ? 1 : info.drive === 'awd' ? 0.8 : 0.6,
+    big, sporty, boat, shiftT: big ? 0.34 : sporty ? 0.09 : 0.15,
     driveF: info.drive === 'rwd' ? 0 : info.drive === 'fwd' ? 1 : 0.4,
   };
 }
@@ -86,7 +100,7 @@ export function initDyn(v, pose, ground) {
   }
   v.steer = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
   v.nitro = s.nitroCap; v.nitroOn = false; v.air = false; v.airT = 0; v.airGap = 0; v.airStart = null; v.airSpin = 0;
-  v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0;
+  v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0; v.driftT = 0;
   place(v, pose, ground);
 }
 
@@ -120,30 +134,51 @@ function controlsFor(v, dt) {
   const s = v.ph, c = v.controls;
   let thr = clamp(c.throttle || 0, 0, 1), brk = clamp(c.brake || 0, 0, 1);
   if (v.destroyed || v.waterKill) { thr = 0; }
-  // רוורס: השחקן — מחזיק בלם כשעומדים; מחשב — controls.reverse
+  // רוורס: השחקן במקלדת (driver 'player' + controls.keys) — מחזיק בלם (S) עד כמעט עצירה, ואז רוורס מיד (בלי "השהיה"
+  // מבלבלת), וברוורס הדוושות מתחלפות; עם בלם יד (רווח) — אף פעם לא רוורס.
+  // כל נהג אחר — גם תסריט שנוהג ברכב של השחקן (בדיקת המשטרה, משימות) — controls.reverse, ובלם הוא תמיד בלם.
+  // (קודם זה נקבע לפי driver בלבד: תסריט שבלם כדי לעצור גלישה לאחור "נכנס לרוורס" ודחף את הרכב אחורה עוד ועוד)
+  const player = v.driver === 'player' && !!c.keys;
   const fwdSpeed = v.speed;
   if (v.dir > 0) {
-    const wantRev = v.driver === 'player' ? brk > 0.2 && thr < 0.1 : !!c.reverse;
-    if (wantRev && Math.abs(fwdSpeed) < 0.8) { v.revHold += dt; if (v.revHold > (v.driver === 'player' ? 0.25 : 0)) { v.dir = -1; v.gear = -1; } } else v.revHold = 0;
+    const wantRev = player ? brk > 0.2 && thr < 0.1 && !c.handbrake : !!c.reverse;
+    if (wantRev && Math.abs(fwdSpeed) < (player ? 1.2 : 0.8)) { v.revHold += dt; if (v.revHold >= (player ? 0.1 : 0)) { v.dir = -1; v.gear = -1; } } else v.revHold = 0;
   } else {
-    const wantFwd = v.driver === 'player' ? thr > 0.1 : !c.reverse;
-    if (wantFwd && fwdSpeed > -1) { v.dir = 1; v.gear = 1; v.revHold = 0; }
+    const wantFwd = player ? thr > 0.1 : !c.reverse;
+    if (wantFwd && fwdSpeed > -1.2) { v.dir = 1; v.gear = 1; v.revHold = 0; }
   }
-  if (v.dir < 0 && v.driver === 'player') { const t = thr; thr = brk; brk = t; }
-  if (v.dir < 0 && v.driver !== 'player' && c.reverse) { thr = Math.max(thr, 0); }
+  if (v.dir < 0 && player) { const t = thr; thr = brk; brk = t; }
+  if (v.dir < 0 && !player && c.reverse) { thr = Math.max(thr, 0); }
   // היגוי: מוגבל לפי מהירות, עם החזרה חלקה ונגד־היגוי בהחלקה
   const spd = Math.abs(fwdSpeed);
-  const lim = s.maxSteer + (s.steerHi - s.maxSteer) * clamp((spd - 3) / 42, 0, 1);
-  let target = clamp(c.steer || 0, -1, 1) * lim;
+  const steerIn = clamp(c.steer || 0, -1, 1);
+  let lim, rIn, rOut;
+  const keys = player && !s.boat;
+  if (keys) {
+    // השחקן במקלדת (controls.keys — הגה "הכול או כלום"): הגה מלא = הפנייה החדה ביותר שהצמיגים מחזיקים במהירות הזו
+    // (בלי לגרד מעבר לשיא). חד במהירות נמוכה (עד maxSteer), יציב במהירות גבוהה; גלגל ההגה מסתובב מהר באיטי ולאט יותר במהיר.
+    // נהגים אוטומטיים (traffic/police/missions, ותסריט הבדיקה של המשטרה שנוהג ברכב של השחקן) מחשבים את זווית ההגה לפי
+    // העקומה הקבועה שלמטה — ולכן היא נשארת להם בדיוק כמו שהייתה.
+    lim = clamp(s.wbG / Math.max(1, spd * spd) + s.steerSlack, s.steerMin, s.maxSteer);
+    if (v.hbT > 0 || v.driftT > 0) lim = Math.max(lim, Math.min(s.maxSteer, 0.32));
+    const tf = s.steerT0 + (s.steerT1 - s.steerT0) * clamp((spd - 4) / 26, 0, 1);
+    rIn = lim / tf; rOut = lim / (tf * 0.55);
+  } else {
+    lim = s.maxSteer + (s.steerHi - s.maxSteer) * clamp((spd - 3) / 42, 0, 1);
+    rIn = 3.6 * (s.big ? 0.7 : 1); rOut = 6 * (s.big ? 0.7 : 1);
+  }
+  let target = steerIn * lim;
   if (spd > 6 && Math.abs(v.beta) > 0.08 && !s.big) {
     // נגד־היגוי אוטומטי: הגלגלים הקדמיים נמשכים לכיוון התנועה
     const assist = clamp(v.beta, -0.6, 0.6) * 0.75;
     target = clamp(target + assist, -s.maxSteer, s.maxSteer);
   }
-  const rate = (Math.abs(target) < Math.abs(v.steer) ? 6 : 3.6) * (s.big ? 0.7 : 1);
+  let rate = Math.abs(target) < Math.abs(v.steer) || target * v.steer < 0 ? rOut : rIn;
+  // מעבר לגבול (נגד־היגוי בדריפט) — מהר, כדי שאפשר "לתפוס" את הרכב
+  if (keys && (Math.abs(target) > lim + 1e-3 || Math.abs(v.steer) > lim + 1e-3)) rate = Math.max(rate, 4.5);
   const dS = clamp(target - v.steer, -rate * dt, rate * dt);
   v.steer += dS;
-  return { thr, brk, hb: c.handbrake ? 1 : 0, boost: c.boost ? 1 : 0 };
+  return { thr, brk, hb: c.handbrake ? 1 : 0, boost: c.boost ? 1 : 0, steer: steerIn, keys };
 }
 
 function gearbox(v, thr, dt, vDrive) {
@@ -169,6 +204,54 @@ function gearbox(v, thr, dt, vDrive) {
   return R;
 }
 
+// ---------- גשר: מישור הסיפון מתחת לרכב ----------
+// סבב 4 (משוב הבעלים: "הרכב צריך לזהות עלייה ולהטות את הרכב למעלה, ולא להמשיך באותה זווית ורק לעלות"):
+// על גשר, גובה הסיפון נדגם מתחת לכל אחד מ-4 הגלגלים (במקום גובה אחד מהמרכז לכולם — שהשאיר את הרכב אופקי ברמפות),
+// ומהדגימות — מישור: גובה במרכז + שיפוע לאורך ולרוחב. הגלגלים, גוף הרכב והנורמל של המגע משתמשים במישור.
+// 4 דגימות (חיפוש ברשת של city — זול) לצעד בפיזיקה המלאה, תמיד: גם כשרק הגלגלים הקדמיים כבר על הרמפה (קודם — רק
+// כשמרכז הרכב על הגשר, והגלגלים "קפצו" על הסיפון ברגע המעבר). גלגל מחוץ לסיפון — גובה הקרקע שלו.
+function bridgePlane(v, E, dt, bridgeY) {
+  let bp = v._bp;
+  if (!E.ground.deck) return null;
+  if (!bp) bp = v._bp = { on: false, cx: 0, cz: 0, h: 0, gx: 0, gz: 0 };
+  const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
+  const fl = Math.hypot(fwd.x, fwd.z) || 1;
+  const fx = fwd.x / fl, fz = fwd.z / fl; // קדימה, אופקי
+  const rx = -fz, rz = fx; // ימינה, אופקי
+  // קודם רק הסיפון (חיפוש ברשת — זול); אף גלגל לא על סיפון — אין מישור (הקרקע הרגילה, לכל גלגל בנפרד)
+  // מיקומי הגלגלים (באמצע הצעד) מצירי הרכב — סיבוב אחד במקום ארבעה
+  const D = _deck;
+  const rt = _r.set(1, 0, 0).applyQuaternion(v.q);
+  const ox = v.p.x + v.vel.x * dt * 0.5, oz = v.p.z + v.vel.z * dt * 0.5;
+  let nd = 0;
+  for (let i = 0; i < 4; i++) {
+    const w = v.wheels[i];
+    const mx = ox + rt.x * w.lx - fwd.x * w.lz, mz = oz + rt.z * w.lx - fwd.z * w.lz, my = v.p.y + w.ly + rt.y * w.lx - fwd.y * w.lz;
+    const y = E.ground.deck(mx, mz);
+    D[i * 4] = mx; D[i * 4 + 1] = my; D[i * 4 + 2] = mz;
+    if (y != null && my > y - 1.2) { D[i * 4 + 3] = y; nd++; } else D[i * 4 + 3] = NaN;
+  }
+  if (!nd && bridgeY == null) { bp.on = false; return null; }
+  let hf = 0, hr = 0, hl = 0, hR = 0, cx = 0, cz = 0;
+  for (let i = 0; i < 4; i++) {
+    const w = v.wheels[i];
+    // פני הכביש מתחת לגלגל: הגבוה מבין הסיפון והקרקע (בקצה גשר הסיפון יכול להיות "קבור" מתחת לקרקע של הגישה —
+    // אז הקרקע קובעת; אחרת המישור היה נוטה בלי סיבה)
+    const t = E.ground.height(D[i * 4], D[i * 4 + 2], D[i * 4 + 1]);
+    let y = D[i * 4 + 3];
+    y = y !== y ? t : Math.max(y, t);
+    if (w.front) hf += y; else hr += y;
+    if (w.left) hl += y; else hR += y;
+    cx += D[i * 4]; cz += D[i * 4 + 2];
+  }
+  const wb = v.info.wb, tr = Math.max(0.8, Math.abs(v.wheels[1].lx - v.wheels[0].lx));
+  const sF = (hf - hr) / (2 * wb), sR = (hR - hl) / (2 * tr);
+  bp.on = true; bp.cx = cx / 4; bp.cz = cz / 4; bp.h = (hf + hr) / 4;
+  bp.gx = fx * sF + rx * sR; bp.gz = fz * sF + rz * sR;
+  return bp;
+}
+const planeY = (bp, x, z) => bp.h + bp.gx * (x - bp.cx) + bp.gz * (z - bp.cz);
+
 // ---------- צעד מלא ----------
 export function stepFull(v, dt, E) {
   const s = v.ph;
@@ -185,11 +268,14 @@ export function stepFull(v, dt, E) {
   const rpm = clamp(v.rpmT, s.idle, s.redline * 1.02);
   v.rpm += (rpm - v.rpm) * Math.min(1, dt * 14);
   let Fdrive = 0;
-  if ((v.shift <= 0 || v.gear < 0) && !v.waterKill && !v.destroyed) {
+  if (!v.waterKill && !v.destroyed) {
     const T = s.Tpeak * s.tc(rpm / s.redline) * ctl.thr;
     Fdrive = (T * R * s.eta) / s.r;
+    // החלפת הילוך: לא "חור" מלא בדחיפה (מרגיש כמו גמגום) — נשאר שליש מהמומנט
+    if (v.shift > 0 && v.gear > 0) Fdrive *= 0.35;
     if (rpm >= s.redline * 1.0 && v.gear === s.N) Fdrive *= 0.2; // מגביל סל"ד
-    if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 4) * (Math.abs(fwdV) < 12 ? 1 : 0);
+    // רוורס: תאוצה עד ~3.2 מ"ש², ונחלשת בהדרגה עד המהירות המרבית לאחור (בלי "קיר" פתאומי)
+    if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 3.2) * clamp((s.revMax - Math.max(0, -fwdV)) / 2, 0, 1);
   }
   // ניטרו
   const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
@@ -200,12 +286,44 @@ export function stepFull(v, dt, E) {
   if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
   v.load = clamp(ctl.thr, 0, 1);
   const hb = ctl.hb;
-  if (hb) v.hbT = 0.35; else v.hbT = Math.max(0, v.hbT - dt);
+  if (hb) v.hbT = 0.3; else v.hbT = Math.max(0, v.hbT - dt);
+  // דריפט "מבוקש": נכנסים בבלם יד במהירות, ונשארים כל עוד מחזיקים גז והגה לתוך הפנייה. מיישרים את ההגה — יוצאים מהר,
+  // ו-ESC מיישר את הרכב. מחוץ לדריפט — ESC מרסן סחרור (סלאלום, גז בפנייה).
+  if (hb && Math.abs(fwdV) > 5) v.driftT = 0.9;
+  else if (v.driftT > 0) {
+    if (Math.abs(v.beta) > 0.12 && ctl.thr > 0.3 && ctl.steer * -sgn(v.beta) > 0.1) v.driftT = Math.max(v.driftT - dt, 0.4);
+    else v.driftT = Math.max(0, v.driftT - dt * 4);
+  }
+  // בקרת משיכה (חלק מ-ESC): מחוץ לדריפט מבוקש, כשהזנב בורח (סיבוב־יתר) — מורידים את ההנעה, כמו ESC אמיתי.
+  // ESC ובקרת המשיכה — רק לשחקן במקלדת (keys): נהגים אוטומטיים כוונו על התגובה בלי ESC (מרדף המשטרה, התנועה)
+  const esc = ctl.keys;
+  if (esc && v.driftT <= 0 && Fdrive > 0 && Math.abs(fwdV) > 4) {
+    const yaw0 = v.w.dot(_u.set(0, 1, 0).applyQuaternion(v.q));
+    const os = sgn(yaw0) === sgn(v.beta) ? Math.abs(v.beta) - 0.06 : 0;
+    if (os > 0) Fdrive *= 1 - 0.85 * Math.min(1, os / 0.15);
+  }
+  const hbK = hb ? 1 : v.hbT / 0.3; // בלם היד, כולל דעיכה קצרה אחרי השחרור
+  // בלם היד מלפנים (ABS): ישר — כמעט מלא; עם הגה — פחות (הגלגלים הקדמיים צריכים אחיזה כדי לסובב את הרכב); עם גז — כלום (דריפט)
+  const hbF = hb ? s.hbFront * clamp(1 - 2 * ctl.thr, 0, 1) * (1 - 0.8 * Math.min(1, Math.abs(ctl.steer))) : 0;
+  // כמה מהגלגל האחורי "נעול" (גז מחליש — מצב דריפט)
+  const hbLock = hbK * (1 - 0.7 * ctl.thr);
   const sub = 3;
   const h = dt / sub;
   const mW = s.m / 4;
   let contacts = 0, slipSum = 0;
   const bridgeY = g0.bridge;
+  const bp = s.boat ? null : bridgePlane(v, E, dt, bridgeY);
+  // על גשר: הנורמל של מישור הסיפון (ולא של הקרקע שמתחתיו)
+  if (bp) _n.set(-bp.gx, 1, -bp.gz).normalize();
+  // באוויר: כמה זמן עד הנחיתה (גובה מעל הקרקע/הסיפון ומהירות אנכית) — מתיישרים לקרקע רק ברגעים שלפני הנגיעה
+  let near = 0;
+  if (!v.onGround) {
+    let gy = E.ground.height(v.p.x, v.p.z, v.p.y - s.comY);
+    if (bp) gy = Math.max(gy, planeY(bp, v.p.x, v.p.z));
+    const hA = v.p.y - s.comY - gy, vy = v.vel.y;
+    const tL = hA <= 0 ? 0 : (vy + Math.sqrt(vy * vy + 2 * G * hA)) / G;
+    near = clamp(1 - tL / 0.8, 0, 1);
+  }
   for (let it = 0; it < sub; it++) {
     const right = _r.set(1, 0, 0).applyQuaternion(v.q);
     const up = _u.set(0, 1, 0).applyQuaternion(v.q);
@@ -218,7 +336,7 @@ export function stepFull(v, dt, E) {
     for (const w of v.wheels) {
       const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
       let gh = E.ground.height(M.x, M.z, M.y - w.ly - s.comY);
-      if (bridgeY != null && M.y > bridgeY - 1.2) gh = Math.max(gh, bridgeY);
+      if (bp) { const by = planeY(bp, M.x, M.z); if (M.y > by - 1.2) gh = Math.max(gh, by); }
       w.gh = gh;
       if (denom < 0.25) { w.contact = false; w.sLen = Math.min(s.susp, w.sLen + h * 3); continue; }
       const t = (_n.y * (M.y - gh)) / denom;
@@ -232,7 +350,8 @@ export function stepFull(v, dt, E) {
       if ((s.driveF > 0 && w.front) || (s.driveF < 1 && !w.front)) nDrive++;
     }
     // מוטות מייצבים: הפרש הדחיסה בין שמאל לימין
-    const arb = [0, 0, 0, 0];
+    const arb = _arb;
+    arb[0] = arb[1] = arb[2] = arb[3] = 0;
     for (let ax = 0; ax < 2; ax++) {
       const a = v.wheels[ax * 2], b = v.wheels[ax * 2 + 1];
       const kArb = s.kW[ax] * 0.9;
@@ -243,10 +362,13 @@ export function stepFull(v, dt, E) {
       const w = v.wheels[i];
       if (!w.contact) { w.load = 0; w.slip = 0; continue; }
       const k = s.kW[w.front ? 0 : 1];
-      const zeta = 0.42;
+      // בולמים א־סימטריים: רכים בדחיסה, קשים בהחזרה — נחיתה מקפיצה בלי "קפיץ" שזורק את הרכב בחזרה למעלה
+      // (בעומק המהלך — אחרי נחיתה — ההחזרה מרוסנת עוד יותר)
+      const zeta = w.cdot > 0 ? 0.38 : w.c > s.susp * 0.6 ? 0.95 : 0.68;
       const cd = 2 * zeta * Math.sqrt(k * mW);
       let Fs = k * w.c + cd * w.cdot + arb[i];
-      if (w.c > s.susp * 0.92) Fs += k * 10 * (w.c - s.susp * 0.92);
+      // מעצור הקפיץ: קשה בדחיסה, וכמעט לא מחזיר אנרגיה (בלי ניתור בנחיתה)
+      if (w.c > s.susp * 0.92) Fs += k * 10 * (w.c - s.susp * 0.92) * (w.cdot > 0 ? 1 : 0.12);
       Fs = Math.max(0, Math.min(Fs, s.m * G * 3));
       w.load = Fs;
       const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
@@ -270,17 +392,24 @@ export function stepFull(v, dt, E) {
       let Fx = 0;
       if (driven && nDrive > 0) Fx += (Fdrive * (w.front ? s.driveF : 1 - s.driveF)) / Math.max(1, nDrive / (s.driveF > 0 && s.driveF < 1 ? 2 : 1));
       const lim = (Math.abs(vL) * mW) / h;
-      if (ctl.brk > 0) Fx -= sgn(vL) * Math.min(s.brake * ctl.brk * (w.front ? 0.33 : 0.17), lim);
-      if (Math.abs(Fdrive) < 1 && ctl.brk <= 0) {
-        // גלגול + בלימת מנוע; עצירה מלאה כשאין נהג
-        const hold = v.driver === 'none' || v.destroyed ? s.brake * 0.25 : Fs * (s.Crr + (v.gear > 0 ? 0.012 : 0));
+      // בלם (S): ABS — עד 96% מגבול הצמיג, הגלגל לא ננעל: הרכב בולם ישר ונשאר נשלט בהגה
+      // (חלוקת הבלימה לפי העומס על כל גלגל — EBD: גם האחוריים עובדים, גם ברכב שכבד מאחור)
+      if (ctl.brk > 0) Fx -= sgn(vL) * Math.min((s.brake * ctl.brk * Fs) / (s.m * G), Fmax * 0.96, lim);
+      if (ctl.brk <= 0) {
+        // התנגדות גלגול תמיד; בלי גז — בלימת מנוע (נעלמת בהדרגה עם הגז), ומתחת ל-1.5 מ"ש — עצירה עדינה עד הסוף
+        // (בלי "רחיפה": הרכב לא ממשיך להתגלגל מאות מטרים אחרי שעוזבים את הגז). בלי נהג — עצירה מלאה.
+        let hold;
+        if (v.driver === 'none' || v.destroyed) hold = s.brake * 0.25;
+        else {
+          const off = ctl.thr >= 0.15 ? 0 : 1 - ctl.thr / 0.15;
+          const avL = Math.abs(vL);
+          hold = Fs * (s.Crr + off * ((s.engBrake / G) * Math.min(1, 0.45 + avL / 8) + (avL < 1.5 ? 0.1 : 0)));
+        }
         Fx -= sgn(vL) * Math.min(hold, lim);
       }
-      if (!w.front && (hb || v.hbT > 0)) {
-        const k2 = hb ? 1 : v.hbT / 0.35;
-        Fx = Fx * (1 - k2) - sgn(vL) * Math.min(Fmax * 0.75, lim) * k2;
-        latScale = 1 - 0.62 * k2 * s.drift;
-      }
+      // בלם יד מלפנים (ABS, לא נועל)
+      if (w.front && hbF > 0) Fx -= sgn(vL) * Math.min(hbF * Fmax, lim);
+      if (!w.front && hbK > 0) latScale = 1 - 0.55 * hbK * s.drift;
       // צידי: זווית החלקה → עקומת האחיזה
       const alpha = Math.atan2(vT, Math.max(Math.abs(vL), 1.2));
       const pk = s.sporty ? 0.13 : 0.15;
@@ -299,8 +428,26 @@ export function stepFull(v, dt, E) {
         Fx = fxc;
         if (Math.abs(Fy) > keep) Fy = sgn(Fy) * keep;
       }
-      w.slip = Math.abs(vT); w.slipL = spin; w.vL = vL;
-      slipSum += Math.abs(vT) + spin * 6;
+      // בלם יד מאחור: הגלגל נעול — מחליק, והחיכוך מנוגד לכיוון התנועה של נקודת המגע (בקו ישר — בולם; בהגה — הזנב
+      // מאבד אחיזה צידית ומסתובב לדריפט, אבל הרכב ממשיך להאט — בלי "החלקה אינסופית"). עם גז — חלקי (דריפט).
+      let slipV = Math.abs(vT);
+      if (!w.front && hbLock > 0) {
+        const vs = Math.hypot(vL, vT);
+        // גלגל נעול שמחליק — סימני בלימה, עשן וחריקה גם בקו ישר (ההחלקה היא לאורך, לא לרוחב)
+        if (hbLock > 0.5) slipV = Math.max(slipV, vs * hbLock);
+        let lx, ly;
+        if (vs > 0.4) {
+          const Fsl = s.hbMu * Fmax;
+          lx = clamp((-vL / vs) * Fsl, -lim, lim);
+          const lc = gcap * Math.abs(vT);
+          ly = clamp((-vT / vs) * Fsl, -lc, lc);
+        } else { lx = -sgn(vL) * Math.min(Fmax, lim); ly = Fy; } // עומדים — מחזיק במקום
+        Fx = Fx * (1 - hbLock) + lx * hbLock;
+        Fy = Fy * (1 - hbLock) + ly * hbLock;
+        if (hbLock > 0.5) spin = 0;
+      }
+      w.slip = slipV; w.slipL = spin; w.vL = vL;
+      slipSum += slipV + spin * 6;
       _vc.copy(_fw).multiplyScalar(Fx).addScaledVector(_rw, Fy);
       _F.add(_vc);
       _d.copy(P).sub(v.p);
@@ -323,24 +470,37 @@ export function stepFull(v, dt, E) {
     v.beta = beta;
     const yawW = v.w.dot(up);
     if (nC >= 2) {
+      // בלימת ארקייד (S, בלם יד בלי גז): כוח קטן נגד כיוון התנועה מעבר לצמיגים — עוצרים חזק וישר
+      const bA = ctl.brk * s.brkAssist + (hb ? s.hbAssist * (1 - ctl.thr) * (1 - 0.5 * Math.min(1, Math.abs(ctl.steer))) : 0);
+      if (bA > 0 && sp > 0.3) _F.addScaledVector(v.vel, -Math.min(bA * G * s.m, ((sp * s.m) / h) * 0.5) / sp);
       // דריפט: דחיפה קדימה שמפצה על האיבוד (רק עם גז), ובלימת סיבוב יתר
       if (Math.abs(beta) > 0.15 && Math.abs(vf) > 7 && v.dir > 0) {
         _F.addScaledVector(fwd, ctl.thr * s.m * G * 0.32 * Math.min(1, Math.abs(beta) * 1.6) * s.drift);
-        // משמר מהירות: מחזיר חלק מהאנרגיה שהולכת להחלקה (תחושת "זרימה")
-        _F.addScaledVector(v.vel, (s.m * 0.18 * Math.min(1, Math.abs(beta))) / Math.max(1, sp) * Math.abs(vr) * 0.25);
-        const over = Math.abs(beta) - (hb ? 1.15 : 0.62);
+        // משמר מהירות: מחזיר חלק מהאנרגיה שהולכת להחלקה (תחושת "זרימה") — רק עם גז
+        _F.addScaledVector(v.vel, (ctl.thr * s.m * 0.18 * Math.min(1, Math.abs(beta))) / Math.max(1, sp) * Math.abs(vr) * 0.25);
+        const over = Math.abs(beta) - (hb ? 1.0 : 0.66);
         if (over > 0 && sgn(yawW) === sgn(beta)) _T.addScaledVector(up, -yawW * s.I[1] * 6 * Math.min(1, over * 3));
-      } else if (Math.abs(vf) > 3 && Math.abs(v.controls.steer || 0) < 0.05) {
-        _T.addScaledVector(up, -yawW * s.I[1] * 0.8);
+      } else if (Math.abs(vf) > 3 && Math.abs(ctl.steer) < 0.05) {
+        _T.addScaledVector(up, -yawW * s.I[1] * 1.1);
       }
-      // בלם יד: התחלת סיבוב חדה יותר
-      if (hb && Math.abs(vf) > 5) _T.addScaledVector(up, -clamp(v.controls.steer || 0, -1, 1) * s.I[1] * 1.6 * Math.min(1, Math.abs(vf) / 15) * s.drift);
+      // ESC: מחוץ לדריפט מבוקש, מעל ~40 קמ"ש — כשהזנב מתחיל לברוח (סיבוב־יתר), מרסנים את הסיבוב לפני שהרכב מסתחרר
+      if (esc && v.driftT <= 0 && Math.abs(vf) > 11 && sgn(yawW) === sgn(beta)) {
+        const os = Math.abs(beta) - 0.05;
+        if (os > 0) _T.addScaledVector(up, -yawW * s.I[1] * s.esc * Math.min(1, os / 0.12));
+      }
+      if (hb && Math.abs(vf) > 2) {
+        // בלם יד בלי הגה: עוצרים ישר (מרסנים סיבוב ומיישרים את הרכב עם כיוון התנועה)
+        if (Math.abs(ctl.steer) < 0.1) _T.addScaledVector(up, -s.I[1] * (3 * yawW + 4 * beta));
+        // בלם יד עם הגה: התחלת סיבוב חדה יותר (הזנב יוצא לדריפט)
+        else if (Math.abs(vf) > 5) _T.addScaledVector(up, -ctl.steer * s.I[1] * 1.6 * Math.min(1, Math.abs(vf) / 15) * s.drift);
+      }
     } else if (nC === 0) {
-      // באוויר: יישור עדין (נוחתים על הגלגלים) ובלימת סיבוב
-      _a.crossVectors(up, UP);
-      _T.addScaledVector(_a, s.I[0] * 2.2);
+      // באוויר: הרכב שומר על התנע הזוויתי (ריסון ויישור חלשים), ובחצי השנייה שלפני הנחיתה — מתיישר לקרקע שמתחתיו
+      // (הנורמל של הקרקע או של סיפון הגשר), כך שנוחתים על ארבעת הגלגלים
+      _a.crossVectors(up, _n);
+      _T.addScaledVector(_a, s.I[0] * (0.6 + (s.big ? 5 : 12) * near));
       _a.copy(v.w).addScaledVector(up, -yawW);
-      _T.addScaledVector(_a, -s.I[0] * 0.9);
+      _T.addScaledVector(_a, -s.I[0] * (0.15 + (s.big ? 3 : 6) * near));
       _T.addScaledVector(up, (v.controls.steer || 0) * -s.I[1] * 0.6);
     }
     // אינטגרציה
@@ -374,30 +534,42 @@ function postStep(v, dt, E) {
   if (!s.boat) {
     const info = v.info, hw = info.w * 0.46, hl = info.len * 0.47;
     const yb = info.d.gc + 0.04 - s.comY, yt = info.h * 0.92 - s.comY;
-    let worst = 0, wx = 0, wz = 0, wy = 0;
-    for (const y of [yb, yt]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const P = _a.set(sx * hw, y, sz * hl - s.comZ).applyQuaternion(v.q).add(v.p);
+    let worst = 0;
+    const B = _body;
+    for (let k = 0; k < 8; k++) {
+      const P = _a.set(k & 1 ? hw : -hw, k < 4 ? yb : yt, (k & 2 ? hl : -hl) - s.comZ).applyQuaternion(v.q).add(v.p);
       let gh = E.ground.height(P.x, P.z, P.y);
-      if (v.gnd && v.gnd.bridge != null && P.y > v.gnd.bridge - 1.5) gh = Math.max(gh, v.gnd.bridge);
+      if (v.gnd && v.gnd.bridge != null) {
+        const by = v._bp && v._bp.on ? planeY(v._bp, P.x, P.z) : v.gnd.bridge;
+        if (P.y > by - 1.5) gh = Math.max(gh, by);
+      }
       const d = gh - P.y;
-      if (d > worst) { worst = d; wx = P.x; wy = P.y; wz = P.z; }
+      B[k * 4] = P.x; B[k * 4 + 1] = P.y; B[k * 4 + 2] = P.z; B[k * 4 + 3] = d;
+      if (d > worst) worst = d;
     }
     if (worst > 0) {
+      // כל נקודות הגוף שנכנסו לקרקע — מתקף פלסטי בכל אחת (שני מעברים, גאוס־זיידל), לפי המסה האפקטיבית (קווית + סיבובית):
+      // עוצר את הירידה של הנקודות בלי ניתור, ובלי סיבוב מלאכותי כשרק פינה אחת עמוקה מעט יותר (נחיתה כמעט ישרה)
       v.p.y += worst * 0.8;
-      // מכה בנקודה: מבטלים מהירות כלפי מטה ומוסיפים חיכוך
-      _d.set(wx, wy, wz).sub(v.p);
-      _c.crossVectors(v.w, _d).add(v.vel);
-      if (_c.y < 0) {
-        const j = -_c.y * s.m * 0.6;
-        v.vel.y += j / s.m;
-        v.vel.x *= 0.96; v.vel.z *= 0.96;
-        _b.set(0, j, 0);
-        _qi.copy(v.q).invert();
+      let hitV = 0, hx = 0, hz = 0, any = false;
+      _qi.copy(v.q).invert();
+      for (let it = 0; it < 2; it++) for (let k = 0; k < 8; k++) {
+        if (B[k * 4 + 3] <= 0) continue;
+        _d.set(B[k * 4], B[k * 4 + 1], B[k * 4 + 2]).sub(v.p);
+        _c.crossVectors(v.w, _d).add(v.vel);
+        if (_c.y >= 0) continue;
+        if (-_c.y > hitV) { hitV = -_c.y; hx = B[k * 4]; hz = B[k * 4 + 2]; }
+        _b.set(0, 1, 0);
         _a.crossVectors(_d, _b).applyQuaternion(_qi);
-        _a.set(_a.x * s.invI[0], _a.y * s.invI[1], _a.z * s.invI[2]).applyQuaternion(v.q);
-        v.w.addScaledVector(_a, 0.5);
-        if (j / s.m > 4) E.hit(v, 'terrain', null, j / s.m, wx, wz, null);
+        const kEff = 1 / s.m + _a.x * _a.x * s.invI[0] + _a.y * _a.y * s.invI[1] + _a.z * _a.z * s.invI[2];
+        const j = -_c.y / kEff;
+        v.vel.y += j / s.m;
+        _a.set(_a.x * s.invI[0] * j, _a.y * s.invI[1] * j, _a.z * s.invI[2] * j).applyQuaternion(v.q);
+        v.w.add(_a);
+        any = true;
       }
+      if (any) { v.vel.x *= 0.96; v.vel.z *= 0.96; }
+      if (hitV * 0.6 > 4) E.hit(v, 'terrain', null, hitV * 0.6, hx, hz, null);
       v.w.multiplyScalar(0.97);
     }
   }
@@ -506,8 +678,10 @@ function stepBoat(v, dt, E, ctl) {
       // מדחף
       let thrust = 0;
       if (!v.destroyed) {
-        if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 ? 1.5 : 1);
-        if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * (vf > 0.5 ? 1 : 0.5);
+        // רוורס (S מוחזק בעמידה, או controls.reverse של נהג מחשב): הדחף לאחור. קודם הדחף היה תמיד קדימה —
+        // והסירה האיצה קדימה כשהשחקן החזיק S. הבלם — נגד כיוון התנועה.
+        if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 && v.dir > 0 ? 1.5 : 1) * (v.dir < 0 ? -0.45 : 1);
+        if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
       _F.addScaledVector(fwd, thrust * inW);
@@ -563,6 +737,9 @@ export function stepSimple(v, dt, E) {
   const drag = (0.5 * RHO * s.CdA * fwdV * Math.abs(fwdV)) / s.m + s.Crr * G * sgn(fwdV);
   a -= Math.abs(drag) > spd / dt ? fwdV / dt : drag;
   if (ctl.thr <= 0 && ctl.brk <= 0 && v.driver === 'none') a -= sgn(fwdV) * Math.min(5, spd / dt);
+  // כבידה לאורך השיפוע (מהנטייה של הצעד הקודם): בעלייה מאט, בירידה מאיץ. עומדים עם בלם / בלם יד / בלי נהג — לא זזים
+  const gs = G * Math.sin(v._pitch || 0);
+  if (gs && !((ctl.hb || ctl.brk > 0.05 || v.driver === 'none') && spd < 0.5)) a -= gs;
   let nv = fwdV + a * dt;
   if (v.dir > 0 && nv < 0 && ctl.thr <= 0) nv = 0;
   v.speed = nv;
@@ -584,8 +761,15 @@ export function stepSimple(v, dt, E) {
     v.gnd = g0; v._gn = 0; v._gx = ox; v._gz = oz;
   } else E.ground.setCurrent(g0);
   let hf = E.ground.height(ox + fx * half, oz + fz * half, v.p.y), hr = E.ground.height(ox - fx * half, oz - fz * half, v.p.y);
-  if (g0.bridge != null && v.p.y > g0.bridge - 1.2) { hf = Math.max(hf, g0.bridge); hr = Math.max(hr, g0.bridge); }
+  if (g0.bridge != null && v.p.y > g0.bridge - 1.2) {
+    // על גשר: הסיפון מלפנים ומאחור (2 דגימות) — הרכב נוטה עם השיפוע של הגשר (קודם: גובה אחד — "מטפס" אופקי)
+    const df = E.ground.deck ? E.ground.deck(ox + fx * half, oz + fz * half) : g0.bridge;
+    const dr = E.ground.deck ? E.ground.deck(ox - fx * half, oz - fz * half) : g0.bridge;
+    if (df == null && dr == null) { hf = Math.max(hf, g0.bridge); hr = Math.max(hr, g0.bridge); }
+    else { if (df != null) hf = Math.max(hf, df); if (dr != null) hr = Math.max(hr, dr); }
+  }
   const pitch = Math.atan2(hf - hr, half * 2);
+  v._pitch = pitch;
   v.q.setFromAxisAngle(UP, -v.heading);
   _q.setFromAxisAngle(_a.set(1, 0, 0), pitch);
   v.q.multiply(_q);

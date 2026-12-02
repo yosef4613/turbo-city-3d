@@ -11,7 +11,7 @@ export const STEP = 1 / 60;
 const MAX_STEPS = 15; // 0.25 שנ׳ — כמו הגבול של real
 const STEP_BUDGET_MS = 24; // זמן סימולציה מרבי לפריים
 
-export function createLoop({ update, frame, manual = false }) {
+export function createLoop({ update, frame, idle = null, manual = false }) {
   let acc = 0;
   let last = 0;
   let running = false;
@@ -33,10 +33,11 @@ export function createLoop({ update, frame, manual = false }) {
     let real = last ? t - last : STEP;
     last = t;
     if (real > 0.25) real = 0.25; // חזרה מלשונית מוסתרת
+    const tStart = performance.now();
     if (!manual) {
       acc += real;
       let n = 0;
-      const t0 = performance.now();
+      const t0 = tStart;
       // כמה צעדים נכנסים בתקציב לפי עלות צעד ממוצעת (לפחות 2: גם במחשב איטי מאוד המשחק לא "קופא")
       const cap = Math.max(2, Math.min(MAX_STEPS, Math.floor(STEP_BUDGET_MS / Math.max(0.05, stats.stepAvg))));
       while (acc >= STEP && n < cap) {
@@ -60,6 +61,7 @@ export function createLoop({ update, frame, manual = false }) {
     const tf = performance.now();
     frame(manual ? 0 : acc / STEP, real);
     stats.frameMs = performance.now() - tf;
+    if (idle && !manual) idle(tStart, false);
   }
 
   return {
@@ -76,6 +78,7 @@ export function createLoop({ update, frame, manual = false }) {
     // צעדים סינכרוניים (בדיקות). בסוף — פריים אחד כדי שהתמונה תתעדכן.
     step(n = 1, render = true) {
       for (let i = 0; i < n; i++) stepOnce();
+      if (idle) idle(performance.now(), true);
       if (render) frame(0, STEP);
     },
     get ticks() { return ticks; },

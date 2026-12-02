@@ -20,6 +20,29 @@ class SanitizeEffect extends Effect {
   constructor() { super('TcSanitize', SANITIZE, { blendFunction: BlendFunction.SRC }); }
 }
 
+// חידוד זול (סבב 4, רזולוציה דינמית): כשמציירים ב-60–90% מהרזולוציה, הדפדפן מגדיל את הקנבס בסינון ליניארי
+// והתמונה "רכה". חידוד בסגנון CAS — 4 שכנים, והתוצאה מוגבלת לטווח של השכנים (בלי הילות) — בתוך המעבר היחיד
+// שכבר קיים (טון + ויגנט), כך שאין מעבר מסך נוסף: 4 דגימות טקסטורה לפיקסל. ‏strength 0 — כבוי.
+const SHARPEN = /* glsl */`
+uniform float strength;
+void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) {
+	vec3 c = inputColor.rgb;
+	if ( strength <= 0.0 ) { outputColor = inputColor; return; }
+	vec3 n = texture2D( inputBuffer, uv + vec2( 0.0, texelSize.y ) ).rgb;
+	vec3 s = texture2D( inputBuffer, uv - vec2( 0.0, texelSize.y ) ).rgb;
+	vec3 e = texture2D( inputBuffer, uv + vec2( texelSize.x, 0.0 ) ).rgb;
+	vec3 w = texture2D( inputBuffer, uv - vec2( texelSize.x, 0.0 ) ).rgb;
+	vec3 lo = min( c, min( min( n, s ), min( e, w ) ) ), hi = max( c, max( max( n, s ), max( e, w ) ) );
+	vec3 r = c + ( c - ( n + s + e + w ) * 0.25 ) * strength;
+	outputColor = vec4( clamp( r, lo, hi ), inputColor.a );
+}
+`;
+class SharpenEffect extends Effect {
+  constructor() {
+    super('TcSharpen', SHARPEN, { uniforms: new Map([['strength', new THREE.Uniform(0)]]) });
+  }
+}
+
 export const POST_Q = {
   high: { msaa: 4, bloom: true, levels: 7 },
   medium: { msaa: 2, bloom: true, levels: 5 },
@@ -55,7 +78,9 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.92, luminanceSmoothing: 0.35, intensity: 0.4, radius: 0.72, levels: q.levels });
   const toneMap = new ToneMappingEffect({ mode: tone === 'agx' ? ToneMappingMode.AGX : ToneMappingMode.ACES_FILMIC });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.25 });
-  const effects = q.bloom ? [bloom, toneMap, vignette] : [toneMap, vignette];
+  // low — חידוד לרזולוציה דינמית (לפני הטון: עובד על הצבע הליניארי של המאגר)
+  const sharpen = level === 'low' ? new SharpenEffect() : null;
+  const effects = q.bloom ? [bloom, toneMap, vignette] : sharpen ? [sharpen, toneMap, vignette] : [toneMap, vignette];
   const pass = new EffectPass(camera, ...effects);
   composer.addPass(pass);
   return {
@@ -64,6 +89,8 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     level,
     setSize(w, h) { composer.setSize(w, h); },
     setBloom(intensity) { if (q.bloom) bloom.intensity = intensity; },
+    // חוזק החידוד (0–1): לפי שיעור הרזולוציה — ב-100% כבוי
+    setSharpen(v) { if (sharpen) sharpen.uniforms.get('strength').value = v; },
     render(dt) { composer.render(dt); },
     dispose() { composer.dispose(); },
   };

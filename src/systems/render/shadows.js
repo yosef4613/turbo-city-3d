@@ -1,5 +1,5 @@
 // ציור ואווירה — צללים מדורגים (CSM של three.js), רכים (PCF עם רדיוס), לפי האיכות (PLAN 12.2):
-// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 150 מ'.
+// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 110 מ'.
 // החומרים: CSM צריך הגדרה לכל חומר מואר. אנחנו סורקים את הסצנה (כל כמה פריימים ובכל add) ומגדירים —
 // בשרשור: onBeforeCompile קודם של מערכת אחרת נשמר ונקרא. רשת שלא רוצה צל: userData.shadow = false.
 // סבב 3 — מי מטיל צל באיזו שכבה (layers): לכל שכבה (cascade) ביט משלה (CASCADE_LAYER + i) במצלמת הצל, וכל מטיל
@@ -8,18 +8,43 @@
 // בלי רמז — בכל השכבות (כמו קודם). חוסך את רוב המשולשים של מעברי הצל (עצים אלפים × 3 שכבות).
 // רשת ביטחון: חומר מואר שעוד לא נסרק מקבל ברירת מחדל של USE_CSM (רק השכבה האחרונה) — כדי שלא יקבל
 // את אור השמש פעמיים או שלוש (שכבה = אור כיווני).
+// סבב 4 (low, ‏tight): קופסת הצל הדוקה בכיוון האור. CSM שם את מצלמת הצל lightMargin מטר "מעל" (לכיוון השמש) הקופסה
+// של חרוט הראייה, עם עומק קבוע של 6 ק"מ — כל מה שבעמודה של 6 ק"מ מתחת לקופסה (רחוק מהשמש) צויר במפת הצל, אף
+// שאינו יכול להטיל צל על מה שבתוכה. כאן: far = המרווח + עומק הקופסה + ריפוד, והמרווח לפי גובה האור — מטיל צל
+// בגובה H מעל המקבל נמצא H/sin(גובה האור) מעליו לאורך הקרן (לא יותר מ-400 כמו קודם). ההטיה נשמרת במטרים
+// (‏0.0002 × 6 ק"מ ≈ 1.2 מ'), כך שהצללים עצמם — אותו מראה.
+// ועוד (tight): בכל ציור של המפה — בתוך renderer.render, אחרי עדכון המטריצות (scene.onBeforeRender: world מרענן שם
+// את הצמחייה לפי המצלמה) ולפני מעבר הצל — כל מטיל צל נבדק אם "הצל" שלו (הכדור החוסם, נמתח לאורך קרן האור עד הקרקע) נוגע
+// בחרוט הראייה עד סוף טווח הצל. אם לא — ביט השכבה שלו כבוי לפריים הזה (הצל שלו לא נופל על שום דבר שרואים בטווח).
+// חשוב במיוחד לרשתות עם frustumCulled = false (InstancedMesh של צמחייה, תפאורה, צי שדה התעופה, רכבים רחוקים) —
+// three מצייר אותן בכל מעבר צל, גם במרחק ק"מ. ‏InstancedMesh בלי מופעים (count = 0) — לא נכנס למעבר הצל בכלל.
+// הכדור של InstancedMesh — שלנו (לא נוגעים ב-boundingSphere של המערכת), מחושב מחדש רק כשהמופעים זזו (version).
 import * as THREE from 'three';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
+import { CSMFrustum } from 'three/examples/jsm/csm/CSMFrustum.js';
 
 export const SHADOW_Q = {
   high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5 },
   medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
-  low: { cascades: 1, size: 1024, far: 150, splits: [1], radius: 1.5 },
+  low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true }, // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר
 };
 const CASCADE_LAYER = 10;
+const VEH_SHADOW = 45; // low: רכבים מטילים צל רק עד כאן מהמצלמה (גוף בלבד)
+const LIGHT_FAR = 6000, LIGHT_MARGIN = 400, SHADOW_BIAS = -0.0002;
+// קופסה הדוקה (tight): הגובה המוחלט המרבי של מטיל צל (מגדלי מרכז העסקים על הקרקע: ~240 מ'), ריפוד בעומק (המצלמה
+// זזה בין ציורי המפה; ב-low המפה מצוירת כל פריים שני), ורצפה למרווח
+export const TIGHT = { top: 260, below: 30, pad: 30, minMargin: 80 };
+const BIAS_M = -SHADOW_BIAS * (LIGHT_FAR - 1); // ההטיה במטרים (קבועה)
+const _ls = new CSMFrustum({ webGL: true });
+const _orient = new THREE.Matrix4(), _orientInv = new THREE.Matrix4(), _toLight = new THREE.Matrix4();
+const _origin = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const CASCADE_BITS = (1 << CASCADE_LAYER) | (1 << (CASCADE_LAYER + 1)) | (1 << (CASCADE_LAYER + 2));
+const _view = new THREE.PerspectiveCamera(), _vp = new THREE.Matrix4(), _vf = new THREE.Frustum();
+const _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
-export function createShadows({ scene, camera, renderer }) {
+// dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
+export function createShadows({ scene, camera, renderer, dbg = '' }) {
   const C = THREE.ShaderChunk;
   const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin };
   let csm = null;
@@ -28,6 +53,15 @@ export function createShadows({ scene, camera, renderer }) {
   const dir = new THREE.Vector3(0, -1, 0);
   let gen = 0; // מתחלף בכל build — הסריקה מחשבת מחדש את ביטי השכבות
   let ranges = []; // [near, far] במטרים לכל שכבה
+  const casters = []; // מטילי הצל (נאסף בכל סריקה של הסצנה) — לבדיקה בכל ציור של המפה (tight)
+  const inst = new WeakMap(); // InstancedMesh → { ver, count, sphere } (כדור מקומי של כל המופעים)
+  let shStats = { casters: 0, culled: 0 };
+  let cullPending = false;
+  const prevBeforeRender = scene.onBeforeRender;
+  scene.onBeforeRender = function (r, sc, cam, rt) {
+    if (prevBeforeRender) prevBeforeRender.call(this, r, sc, cam, rt);
+    if (cullPending) { cullPending = false; if (csm && q && q.tight) cullCasters(); }
+  };
 
   function patchDefault(cascades) {
     // ברירת מחדל לחומרים שעוד לא נסרקו: USE_CSM עם השכבה האחרונה בלבד (המדים ריקים → linearDepth אינסופי)
@@ -38,12 +72,13 @@ export function createShadows({ scene, camera, renderer }) {
   // restored — אחרי שחזור הקשר WebGL: מפות הצל הישנות כבר לא קיימות (לא משחררים, רק מסירים)
   function build(level, restored = false) {
     q = SHADOW_Q[level] || SHADOW_Q.high;
+    cullPending = false;
     if (csm) disposeCsm(restored);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     csm = new CSM({
       camera, parent: scene, cascades: q.cascades, maxFar: q.far, mode: 'custom', shadowMapSize: q.size,
-      lightDirection: dir, lightIntensity: 3, lightNear: 1, lightFar: 6000, lightMargin: 400, shadowBias: -0.0002,
+      lightDirection: dir, lightIntensity: 3, lightNear: 1, lightFar: LIGHT_FAR, lightMargin: LIGHT_MARGIN, shadowBias: SHADOW_BIAS,
       customSplitsCallback: (n, near, far, target) => { for (const s of q.splits) target.push(s); },
     });
     csm.fade = q.cascades > 1;
@@ -116,6 +151,7 @@ export function createShadows({ scene, camera, renderer }) {
   function scan(root) {
     if (!csm) return 0;
     let n = 0;
+    if (root === scene) casters.length = 0;
     root.traverse((o) => {
       if (!o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -130,14 +166,90 @@ export function createShadows({ scene, camera, renderer }) {
       if (o.castShadow && o.userData.tcShadowGen !== gen) {
         o.userData.tcShadowGen = gen;
         const mx = o.userData.shadowMaxDist, mn = o.userData.shadowMinDist;
+        let mask = 0;
         for (let i = 0; i < 3; i++) {
           const r = ranges[i];
           const ok = r && (mx == null || r[0] < mx) && (mn == null || r[1] > mn);
-          if (ok) o.layers.enable(CASCADE_LAYER + i); else o.layers.disable(CASCADE_LAYER + i);
+          if (ok) { o.layers.enable(CASCADE_LAYER + i); mask |= 1 << (CASCADE_LAYER + i); } else o.layers.disable(CASCADE_LAYER + i);
         }
+        // רכבים ב-low (סבב 4, m01: 29 קריאות צל ברכבים בנקודה אחת): כל רכב הטיל צל ב-4–5 רשתות (גוף, זכוכית, פרטים,
+        // גלגלים). ב-low — רק הגוף (הילד הראשון של vehicle-N ב-vehicles), ורק עד VEH_SHADOW מ' מהמצלמה (cullCasters)
+        o.userData.tcShadowNear = 0;
+        // השכבה הרחוקה של התנועה (traffic-far: רכבים מעבר ל-55 מ', קרונות, אוניות) — ב-low בלי צל, כמו רכב מלא מעבר ל-45 מ'
+        if (q && q.tight && o.name === 'traffic-far') { for (let i = 0; i < 3; i++) o.layers.disable(CASCADE_LAYER + i); mask = 0; }
+        if (q && q.tight && o.parent && /^vehicle-/.test(o.parent.name) && o.parent.parent && o.parent.parent.name === 'vehicles') {
+          if (o !== o.parent.children[0]) {
+            for (let i = 0; i < 3; i++) o.layers.disable(CASCADE_LAYER + i);
+            mask = 0;
+          } else o.userData.tcShadowNear = VEH_SHADOW;
+        }
+        o.userData.tcShadowMask = mask; // השכבות המותרות (לפי הרמזים) — הבדיקה לכל ציור רק מכבה מתוכן
+        if (root !== scene) casters.push(o);
       }
+      if (root === scene && o.castShadow && o.userData.tcShadowMask) casters.push(o);
     });
     return n;
+  }
+
+  // הכדור החוסם בעולם (לתוך _s); false — אין מה לצייר (InstancedMesh ריק)
+  function worldSphere(o) {
+    const g = o.geometry;
+    if (!g) return false;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (o.isInstancedMesh) {
+      if (o.count === 0) return false;
+      let e = inst.get(o);
+      const ver = o.instanceMatrix.version;
+      if (!e) { e = { ver: -1, count: -1, sphere: new THREE.Sphere() }; inst.set(o, e); }
+      if (e.ver !== ver || e.count !== o.count) {
+        e.ver = ver; e.count = o.count;
+        const sp = e.sphere; sp.makeEmpty();
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, _m);
+          _s.copy(g.boundingSphere).applyMatrix4(_m);
+          sp.union(_s);
+        }
+      }
+      _s.copy(e.sphere);
+    } else _s.copy(g.boundingSphere);
+    _s.applyMatrix4(o.matrixWorld);
+    // תנועה מאז הציור הקודם (matrixWorld של הפריים הקודם), שלד (הכדור של תנוחת הבסיס)
+    _s.radius = (o.isSkinnedMesh ? _s.radius * 1.5 : _s.radius) + 2;
+    return true;
+  }
+
+  // מי מטיל צל לתוך מה שרואים (tight): הכדור, נמתח לאורך קרן האור עד הקרקע, מול חרוט הראייה עד סוף השכבה
+  function cullCasters() {
+    _view.fov = camera.fov; _view.aspect = camera.aspect; _view.near = camera.near; _view.far = ranges[0][1];
+    _view.zoom = camera.zoom; _view.updateProjectionMatrix();
+    _vp.multiplyMatrices(_view.projectionMatrix, camera.matrixWorldInverse);
+    _vf.setFromProjectionMatrix(_vp);
+    const P = _vf.planes;
+    const sinE = Math.max(0.05, -dir.y);
+    const yLow = camera.position.y - TIGHT.below;
+    let culled = 0;
+    for (let k = 0; k < casters.length; k++) {
+      const o = casters[k];
+      const allowed = o.userData.tcShadowMask | 0;
+      let on = allowed;
+      const near = o.userData.tcShadowNear;
+      if (!allowed || !worldSphere(o)) on = 0;
+      else if (near && camera.position.distanceToSquared(_s.center) > near * near) on = 0;
+      else {
+        const c = _s.center, r = _s.radius;
+        const L = Math.min(LIGHT_FAR, Math.max(0, c.y + r - yLow) / sinE);
+        for (let i = 0; i < 6; i++) {
+          const n = P[i].normal;
+          const da = n.dot(c) + P[i].constant;
+          const db = da + L * (n.x * dir.x + n.y * dir.y + n.z * dir.z);
+          if (da < -r && db < -r) { on = 0; break; }
+        }
+      }
+      if (!on) culled++;
+      const want = (o.layers.mask & ~CASCADE_BITS) | on;
+      if (o.layers.mask !== want) o.layers.mask = want;
+    }
+    shStats.casters = casters.length; shStats.culled = culled;
   }
 
   function update(lightDir, color, intensity) {
@@ -149,7 +261,37 @@ export function createShadows({ scene, camera, renderer }) {
       l.intensity = intensity;
       l.castShadow = intensity > 0.002;
     }
+    const tight = q.tight && dbg !== '0';
+    if (tight && dbg !== 'nofar') {
+      // המרווח לכיוון האור: מטיל בגובה top מעל המקבל הנמוך ביותר (קרקע המצלמה פחות below), לאורך הקרן
+      const sinE = Math.max(0.05, -dir.y);
+      const rel = TIGHT.top - (camera.position.y - TIGHT.below);
+      csm.lightMargin = Math.min(LIGHT_MARGIN, Math.max(TIGHT.minMargin, rel / sinE));
+    }
     csm.update();
+    if (tight && dbg !== 'nofar') tighten();
+    // הבדיקה עצמה — בציור (onBeforeRender), כשהמופעים והמטריצות של הפריים כבר מעודכנים
+    cullPending = tight && dbg !== 'nocull' && q.cascades === 1;
+  }
+
+  // עומק מצלמת הצל: מהמרווח מעל הקופסה עד תחתיתה (+ריפוד) — אותו חישוב כמו CSM.update (מערכת הצירים של האור)
+  function tighten() {
+    _orient.lookAt(_origin, csm.lightDirection, _up);
+    _orientInv.copy(_orient).invert();
+    _toLight.multiplyMatrices(_orientInv, camera.matrixWorld);
+    for (let i = 0; i < csm.frustums.length; i++) {
+      csm.frustums[i].toSpace(_toLight, _ls);
+      let lo = Infinity, hi = -Infinity;
+      for (let j = 0; j < 4; j++) {
+        const a = _ls.vertices.near[j].z, b = _ls.vertices.far[j].z;
+        if (a < lo) lo = a; if (a > hi) hi = a;
+        if (b < lo) lo = b; if (b > hi) hi = b;
+      }
+      const l = csm.lights[i], sc = l.shadow.camera;
+      const far = Math.min(LIGHT_FAR, csm.lightMargin + (hi - lo) + TIGHT.pad);
+      if (Math.abs(sc.far - far) > 0.5) { sc.far = far; sc.updateProjectionMatrix(); }
+      l.shadow.bias = -BIAS_M / (sc.far - sc.near);
+    }
   }
 
   function updateFrustums() { if (csm) { csm.updateFrustums(); syncUniforms(); } }
@@ -163,6 +305,7 @@ export function createShadows({ scene, camera, renderer }) {
 
   function dispose() {
     disposeCsm();
+    scene.onBeforeRender = prevBeforeRender;
     C.lights_fragment_begin = savedChunks.begin;
     C.lights_pars_begin = savedChunks.pars;
     for (const [m, e] of setup) {
@@ -178,6 +321,7 @@ export function createShadows({ scene, camera, renderer }) {
     get csm() { return csm; },
     get level() { return q; },
     count: () => setup.size,
+    casterStats: () => ({ ...shStats }),
     // וריאנטים של חומר (variants.js): המצב של חומר לפני CSM, והגדרה של עותק חדש
     entryOf: (m) => setup.get(m) || null,
     adopt(m) { if (csm && LIT(m)) setupMaterial(m); },

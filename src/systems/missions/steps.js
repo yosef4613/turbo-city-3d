@@ -4,6 +4,7 @@ import { buildPath } from './routes.js';
 import { createDriver } from './driver.js';
 import { runLengths, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
+import { createJumpWatch } from './jump.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -47,6 +48,7 @@ const drive_to = {
     }
     return st.tg ? { ...st.tg, radius: s.radius || 20 } : null;
   },
+  objective(M, s) { return s.stealth ? s.objective + ' · בשקט' : s.objective; },
 };
 
 // ---------- דיאלוג ----------
@@ -92,7 +94,7 @@ const deliver = {
     if (st.phase === 'pickup') {
       if (!st.pick) return 'done';
       const tp = st.towVid ? E.vehicle(st.towVid) || st.pick : st.pick;
-      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14)) {
+      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14) && (!st.tow || p.vid)) {
         st.phase = 'drop';
         st.t0 = M.t;
         st.d0 = Math.max(50, D(p, st.drop || p));
@@ -141,9 +143,11 @@ const deliver = {
     }
   },
   event(M, s, st, E, type, e) {
-    if (type === 'vehicle:collision' && st.phase === 'drop' && e.vid === E.pos().vid) {
+    // מכה ברכב של השחקן (או ברכב הנגרר) — לא המגע בין הגרר לרכב שהוא גורר, ולא רעד קטן של הכביש
+    const mine = e.vid === E.pos().vid || (st.tow && st.towVid && e.vid === st.towVid);
+    if (type === 'vehicle:collision' && st.phase === 'drop' && mine && !(st.towVid && (e.otherVid === st.towVid || e.otherVid === E.pos().vid)) && (e.impulse || 4) > (s.fragile ? 2 : 4)) {
       const k = s.fragile ? 2.6 : 1.3;
-      st.dmg += (e.impulse || 4) * k;
+      st.dmg += ((e.impulse || 4) - (s.fragile ? 1 : 3)) * k;
       if (!st.hit) { st.hit = true; if (s.onDamage) E.say(M, s.onDamage); }
     }
   },
@@ -154,11 +158,15 @@ const deliver = {
     }
     return st.drop && { ...st.drop, radius: s.radius || 15 };
   },
-  objective(M, s, st) {
+  objective(M, s, st, E) {
     let o = s.objective;
+    if (st.phase === 'pickup' && (st.tow || st.person) && E) {
+      const tp = st.towVid ? E.vehicle(st.towVid) : st.pick;
+      if (tp && D(E.pos(), tp) < 60) o += st.tow ? ' · עצור ליד הרכב — הוא יתחבר לבד' : ' · עצור לידו';
+    }
     if (st.phase === 'drop') {
       if (s.time) o += ' · ' + fmtTime(s.time - (M.t - st.t0));
-      if (s.maxDamage != null || s.fragile) o += ` · מטען ${Math.max(0, Math.round(100 - st.dmg))}%`;
+      if (s.maxDamage != null || s.fragile) o += ` · ${st.person ? 'נוחות' : st.tow ? 'הרכב הנגרר' : 'מטען'} ${Math.max(0, Math.round(100 - st.dmg))}%`;
     }
     return o;
   },
@@ -166,7 +174,14 @@ const deliver = {
 };
 
 // ---------- מירוץ (גם דריפט) ----------
+const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
 const race = {
+  travel(M, s, st, E) {
+    if (st.phase !== 'gather' || !st.start || D(E.pos(), st.start) <= FAR_START) return false;
+    const h = st.start.heading || 0;
+    E.travelTo({ x: st.start.x - Math.sin(h) * 30, z: st.start.z + Math.cos(h) * 30, heading: h });
+    return true;
+  },
   enter(M, s, st, E) {
     const boat = !!s.boat;
     st.boat = boat;
@@ -265,7 +280,7 @@ const race = {
       const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
       st.result = { place: finishedBefore + 1, time: tt };
       E.emit('race:finished', { id: s.raceId || M.id, place: st.result.place, time: Math.round(tt * 100) / 100 });
-      if (s.mustWin && st.result.place > 1) return { fail: 'lost' };
+      if (s.mustWin && st.result.place > 1) return { fail: 'race' };
       if (s.timeTarget && tt > s.timeTarget) return { fail: 'slow' };
       return 'done';
     }
@@ -309,7 +324,7 @@ const race = {
     } else {
       // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
       const gap = r.drv.progress() - ps;
-      const k = gap > 220 ? 0.82 : gap > 90 ? 0.93 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
+      const k = gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);
       if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);
@@ -324,8 +339,8 @@ const race = {
     return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
   },
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
-  objective(M, s, st) {
-    if (st.phase === 'gather') return 'סע לקו הזינוק — ' + s.objective;
+  objective(M, s, st, E) {
+    if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
     if (st.phase === 'count') return s.objective;
     if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;
@@ -548,31 +563,37 @@ const collect = {
 };
 
 // ---------- קפיצה ----------
+// טיסה אמיתית (vehicle:airborne/landed, או גובה הגוף מעל הקרקע) — ראו jump.js. בלי ויתור על המהירות.
 const stunt = {
   enter(M, s, st, E) {
     const ramp = E.rampFor(M, s);
     st.ramp = ramp;
     st.land = s.landAt ? E.place(s.landAt, 'road') : null;
     st.landR = (s.landAt && s.landAt.radius) || 40;
+    st.jw = createJumpWatch(E);
   },
-  tick(M, s, st, E) {
-    const p = E.pos();
+  judge(M, s, st, E, r) {
+    if (!r || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45) return;
+    const fast = r.kmh >= (s.minSpeed || 0);
+    let far;
+    if (st.land) {
+      // הנקודה שבה הרכב נחת (במדומה — לפי כיוון הרמפה והמרחק המחושב)
+      const p = E.pos();
+      const lx = r.virtual ? st.ramp.x + Math.sin(st.ramp.heading || 0) * r.distance : p.x;
+      const lz = r.virtual ? st.ramp.z - Math.cos(st.ramp.heading || 0) * r.distance : p.z;
+      far = Math.hypot(lx - st.land.x, lz - st.land.z) <= st.landR || (s.minDist && r.distance >= s.minDist);
+    } else far = (r.distance || 0) >= (s.minDist || 0);
+    if (fast && far) st.ok = true;
+    else if (!st.failed) { st.failed = true; if (s.failSay) E.say(M, s.failSay); else E.notify(fast ? 'קפיצה קצרה מדי — עוד מהירות' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`); }
+    else E.notify(fast ? 'קפיצה קצרה מדי' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`);
+  },
+  tick(M, s, st, E, dt) {
     if (st.ok) return 'done';
-    // בלי פיזיקת קפיצות (vehicles בגיבוי): מספיק לעבור על הרמפה במהירות הנדרשת
-    if (!E.canJump() && D(p, st.ramp) < 10 && p.kmh >= (s.minSpeed || 0) * 0.85) return 'done';
+    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, s.minSpeed));
     return null;
   },
   event(M, s, st, E, type, e) {
-    const p = E.pos();
-    if (!p.vid || e.vid !== p.vid) return;
-    if (type === 'vehicle:airborne') st.air = D(p, st.ramp) < 45 ? { kmh: p.kmh } : null;
-    if (type === 'vehicle:landed' && st.air) {
-      const fast = st.air.kmh >= (s.minSpeed || 0);
-      const far = st.land ? D(p, st.land) <= st.landR : (e.distance || 0) >= (s.minDist || 0);
-      st.air = null;
-      if (fast && far) st.ok = true;
-      else if (s.failSay) E.say(M, s.failSay);
-    }
+    if (type === 'vehicle:airborne' || type === 'vehicle:landed') stunt.judge(M, s, st, E, st.jw.event(type, e, E.pos()));
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
@@ -622,7 +643,20 @@ const wait_time = {
       return null;
     }
     st.w += dt;
-    if (s.seconds) return st.w >= s.seconds && !(s.say && E.busy(M)) ? 'done' : null;
+    if (s.seconds) {
+      const fin = st.w >= s.seconds && !(s.say && E.busy(M));
+      // ההתקנה במוסך (m08): הרכב של השחקן מקבל באמת את השדרוג (מנוע ובלמים רמה 1, לא מוריד רמה קיימת)
+      if (fin && s.minigame === 'install' && !st.installed) {
+        st.installed = true;
+        const vid = E.pos().vid, V = E.api('vehicles');
+        if (vid && V.setUpgrades) {
+          const cur = (E.api('economy').upgrades && E.api('economy').upgrades()) || {};
+          V.setUpgrades(vid, { engine: Math.max(1, cur.engine || 0), brakes: Math.max(1, cur.brakes || 0) });
+          E.notify('השדרוג הותקן: מנוע ובלמים');
+        }
+      }
+      return fin ? 'done' : null;
+    }
     if (s.until) {
       if (E.isPhase(s.until)) return 'done';
       // לא מחכים לנצח: אחרי דקה — מקדמים את השעון

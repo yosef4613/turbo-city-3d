@@ -98,8 +98,13 @@ window.__solveMission = function solveMission(id, opts) {
         else if (a.phase === 'count') T.step(60);
         else if (/\d+ \/ \d+/.test(a.objective)) {
           // דריפט: סיבובים בתוך האזור
-          if (same === 0 || same % 120 === 0) tp(tg);
-          T.input.hold('up'); T.input.hold('right'); T.step(30); T.input.release('up'); T.input.release('right');
+          // סיבובים במקום (עם בלם יד לרגע): חוזרים למרכז רק כשיוצאים מהאזור
+          // מגרש פתוח בתוך האזור (opts.driftSpot), לא המרכז שבין המכולות; חוזרים אליו כשנתקעים או מתרחקים
+          // משאית/גרר/אמבולנס לא מחליקים — לדריפט לוקחים מכונית (כמו שחקן)
+          if (same === 0) { const cv = V.get(P.vehicle() || ''); if (!cv || /tow|truck|ambulance|bus|firetruck/.test(cv.type)) { const sp0 = opts.driftSpot || tg; if (P.vehicle()) { P.exit(); T.step(40); } const nv = V.spawn('sedan', { x: sp0.x, z: sp0.z, heading: 0 }); P.teleport(sp0.x + 3, sp0.z, 0); T.step(2); if (nv) P.enter(nv); T.step(40); } }
+          { const sp = opts.driftSpot || tg; const pp = P.position(); const pv = V.get(P.vehicle() || ''); const slow = pv && Math.abs(pv.speed) < 2 && same % 8 === 0;
+            if (same < 3 || slow || Math.hypot(pp.x - sp.x, pp.z - sp.z) > Math.min(60, (tg.radius || 40) * 0.7)) { tp(sp); T.step(2); } }
+          T.input.hold('up'); T.input.hold('right'); T.step(20); T.input.hold('handbrake'); T.step(6); T.input.release('handbrake'); T.step(10); T.input.release('up'); T.input.release('right');
         } else if (tg) { tp(tg, tg.heading); T.step(3); }
         else T.step(5);
         break;
@@ -107,9 +112,19 @@ window.__solveMission = function solveMission(id, opts) {
         // נוסעים אל הרמפה מ-160 מ', עם ניטרו
         if (tg) {
           const h = tg.heading != null ? tg.heading : P.position().heading;
-          P.teleport(tg.x - Math.sin(h) * 170, tg.z + Math.cos(h) * 170, h);
+          // קפיצה אמיתית צריכה מהירות מלאה: מכונית ספורט, תנופה של 250 מ'
+          const sx = tg.x - Math.sin(h) * 250, sz = tg.z + Math.cos(h) * 250;
+          if (!opts.noSport && !(P.vehicle() && V.get(P.vehicle()) && V.get(P.vehicle()).type === 'sport')) {
+            const prev = P.vehicle();
+            if (prev) { P.exit(); T.step(40); V.teleport(prev, { x: sx + Math.cos(h) * 30, z: sz + Math.sin(h) * 30, heading: h }); } // לא להשאיר אותו על כביש התנופה
+            // אם אי אפשר ליצור רכב (מגבלת רכבים) — חוזרים לרכב הקודם, לא נשארים ברגל
+            const sv = V.spawn('sport', { x: sx, z: sz, heading: h }) || (prev && V.get(prev) ? (V.teleport(prev, { x: sx, z: sz, heading: h }), prev) : null);
+            P.teleport(sx + 3, sz, h); T.step(2); if (sv) P.enter(sv); T.step(40);
+          }
+          P.teleport(sx, sz, h);
           T.input.hold('up'); T.input.hold('boost');
-          for (let k = 0; k < 90 && M.active() && M.active().stepId === a.stepId; k++) T.step(10);
+          for (let k = 0; k < 300 && M.active() && M.active().stepId === a.stepId; k++) { T.step(5); { const pq = P.position(); if ((pq.x - tg.x) * Math.sin(h) - (pq.z - tg.z) * Math.cos(h) > 80) break; } const pv = V.get(P.vehicle() || ''); if (pv) { const lat = (pv.x - tg.x) * Math.cos(h) + (pv.z - tg.z) * Math.sin(h); const want = h - Math.atan(lat / 35); let e = want - pv.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); const far = Math.hypot(tg.x - pv.x, tg.z - pv.z) > 8; T.input[far && e < -0.03 ? 'hold' : 'release']('left'); T.input[far && e > 0.03 ? 'hold' : 'release']('right'); } }
+          T.input.release('left'); T.input.release('right');
           T.input.release('up'); T.input.release('boost');
         } else T.step(5);
         break;

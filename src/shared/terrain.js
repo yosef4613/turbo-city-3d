@@ -173,6 +173,12 @@ export const FLATS = [
   { id: 'sports', h: 6.5, blend: 170, poly: [[2950, 3170], [3920, 3120], [3920, 3880], [2950, 3880]] },
 ];
 
+// טבלאות שטוחות לחישוב הגובה (סבב 4): [x, z, h, r] לכל גבעה, [blend, h] לכל אזור שטוח
+const NH = HILLS.length, HT = new Float64Array(NH * 4);
+HILLS.forEach((g, i) => { HT[i * 4] = g.x; HT[i * 4 + 1] = g.z; HT[i * 4 + 2] = g.h; HT[i * 4 + 3] = g.r; });
+const NF = FLATS.length, FT = new Float64Array(NF * 2), FPOLY = FLATS.map((f) => f.poly);
+FLATS.forEach((f, i) => { FT[i * 2] = f.blend; FT[i * 2 + 1] = f.h; });
+
 // ---------- האצה: רשימות קטעים לפי תאים ----------
 const CELL = 100, NC = 46, ORIGIN = -300; // מכסה -300..4300
 let _acc = null;
@@ -191,12 +197,46 @@ function buildAcc() {
     for (const s of riverSegs) if (segDist(mx, mz, s[0], s[1], s[2], s[3]) < RIVER_R + rad) rl.push(s);
     coastCells[cz * NC + cx] = cl; riverCells[cz * NC + cx] = rl;
   }
-  _acc = { coastCells, riverCells, COAST_R, RIVER_R };
+  // (סבב 4, מהירות) תא שאף קטע של החוף/האי לא עובר בו — כל הנקודות בו באותו צד של קו החוף: מחשבים פעם אחת
+  // (במרכז) "בים" / "באי", ובזמן ריצה בלי מעבר על 209 קודקודי SEA_POLY. ‏-1 — תא עם קו חוף: בדיקה מלאה.
+  const seaCell = new Int8Array(NC * NC), islCell = new Int8Array(NC * NC);
+  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+    const k = cz * NC + cx;
+    if (coastCells[k].length) { seaCell[k] = -1; islCell[k] = -1; continue; }
+    const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL;
+    seaCell[k] = pointInPoly(mx, mz, SEA_POLY) ? 1 : 0;
+    islCell[k] = pointInPoly(mx, mz, ISLAND_POLY) ? 1 : 0;
+  }
+  // (סבב 4, מהירות) קטעי הנהר בכל תא — טבלה שטוחה ממוינת לפי המרחק ממרכז התא: [ax, az, bx, bz, s0, s1, מרחק, מספר]
+  // riverInto עוצר כשהחסם התחתון (מרחק הקטע מהמרכז פחות מרחק הנקודה מהמרכז) כבר גדול מהטוב ביותר.
+  const riverPack = new Array(NC * NC);
+  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+    const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL;
+    const rl = riverCells[cz * NC + cx];
+    const ord = rl.map((sg) => [segDist(mx, mz, sg[0], sg[1], sg[2], sg[3]), riverSegs.indexOf(sg), sg]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const P = new Float64Array(ord.length * 8);
+    ord.forEach(([cd, idx, sg], i) => { P.set([sg[0], sg[1], sg[2], sg[3], sg[4], sg[5], cd, idx], i * 8); });
+    riverPack[cz * NC + cx] = P;
+  }
+  _acc = { coastCells, riverCells, COAST_R, RIVER_R, seaCell, islCell, riverPack };
 }
 function cellIdx(x, z) {
   const cx = Math.floor((x - ORIGIN) / CELL), cz = Math.floor((z - ORIGIN) / CELL);
   if (cx < 0 || cz < 0 || cx >= NC || cz >= NC) return -1;
   return cz * NC + cx;
+}
+// pointInPoly(x, z, SEA_POLY) / ISLAND_POLY — אותה תוצאה, מהירה בתאים בלי קו חוף
+function seaPoly(x, z) {
+  if (!_acc) buildAcc();
+  const ci = cellIdx(x, z);
+  const c = ci >= 0 ? _acc.seaCell[ci] : -1;
+  return c >= 0 ? c === 1 : pointInPoly(x, z, SEA_POLY);
+}
+function islandPoly(x, z) {
+  if (!_acc) buildAcc();
+  const ci = cellIdx(x, z);
+  const c = ci >= 0 ? _acc.islCell[ci] : -1;
+  return c >= 0 ? c === 1 : pointInPoly(x, z, ISLAND_POLY);
 }
 // מרחק לחוף (כולל האי), עד COAST_R (מעבר לזה מוחזר COAST_R)
 function coastDist(x, z) {
@@ -205,26 +245,40 @@ function coastDist(x, z) {
   const list = ci < 0 ? null : _acc.coastCells[ci];
   let d = _acc.COAST_R;
   if (!list) return d;
-  for (const s of list) { const v = segDist(x, z, s[0], s[1], s[2], s[3]); if (v < d) d = v; }
+  for (let i = 0; i < list.length; i++) { const s = list[i]; const v = segDist(x, z, s[0], s[1], s[2], s[3]); if (v < d) d = v; }
   return d;
 }
 // מרחק לקו האמצע של הנהר + המיקום לאורכו (s)
-export function riverInfo(x, z) {
+// סבב 4 (הקצאות): הגרסה הפנימית כותבת לתוצאה משותפת (_ri) — בלי אובייקט חדש בכל קריאה (heightAt נקרא
+// מאות פעמים בצעד, מגלגלי הרכבים); riverInfo הציבורי מחזיר אובייקט כמו קודם
+const _ri = { d: 0, s: 0, hw: 0, edge: 0 };
+function riverInto(x, z, out) {
   if (!_acc) buildAcc();
   const ci = cellIdx(x, z);
-  const list = ci < 0 ? null : _acc.riverCells[ci];
-  let best = _acc.RIVER_R, bs = 0;
-  if (list) for (const s of list) {
-    const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz;
-    let t = L ? ((x - s[0]) * dx + (z - s[1]) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = s[0] + t * dx - x, qz = s[1] + t * dz - z, d = Math.sqrt(qx * qx + qz * qz);
-    if (d < best) { best = d; bs = s[4] + t * (s[5] - s[4]); }
+  const P = ci < 0 ? null : _acc.riverPack[ci];
+  let best = _acc.RIVER_R, bs = 0, bi = -1;
+  if (P && P.length) {
+    // אותו חישוב בדיוק כמו המעבר הסדרתי; בשוויון — הקטע עם המספר הנמוך (כמו "הראשון ברשימה")
+    const cx = Math.floor((x - ORIGIN) / CELL), cz = Math.floor((z - ORIGIN) / CELL);
+    const ox = x - (ORIGIN + (cx + 0.5) * CELL), oz = z - (ORIGIN + (cz + 0.5) * CELL), pr = Math.sqrt(ox * ox + oz * oz) + 1e-6;
+    for (let o = 0; o < P.length; o += 8) {
+      if (P[o + 6] - pr > best) break;
+      const ax = P[o], az = P[o + 1];
+      const dx = P[o + 2] - ax, dz = P[o + 3] - az, L = dx * dx + dz * dz;
+      let t = L ? ((x - ax) * dx + (z - az) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + t * dx - x, qz = az + t * dz - z, d = Math.sqrt(qx * qx + qz * qz);
+      const idx = P[o + 7];
+      if (d < best || (d === best && bi >= 0 && idx < bi)) { best = d; bi = idx; bs = P[o + 4] + t * (P[o + 5] - P[o + 4]); }
+    }
   }
-  return { d: best, s: bs, hw: riverHalfWidth(bs), edge: best - riverHalfWidth(bs) };
+  const hw = riverHalfWidth(bs);
+  out.d = best; out.s = bs; out.hw = hw; out.edge = best - hw;
+  return out;
 }
-export function inSea(x, z) { return pointInPoly(x, z, SEA_POLY) && !pointInPoly(x, z, ISLAND_POLY); }
-export function onIsland(x, z) { return pointInPoly(x, z, ISLAND_POLY); }
-export function inRiver(x, z) { const r = riverInfo(x, z); return r.edge < 0; }
+export function riverInfo(x, z) { return riverInto(x, z, { d: 0, s: 0, hw: 0, edge: 0 }); }
+export function inSea(x, z) { return seaPoly(x, z) && !islandPoly(x, z); }
+export function onIsland(x, z) { return islandPoly(x, z); }
+export function inRiver(x, z) { return riverInto(x, z, _ri).edge < 0; }
 // מים: ים או נהר
 export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
@@ -238,9 +292,19 @@ function polyDistOutside(x, z, poly) {
 }
 
 // ---------- הגובה ----------
+// מטמון קטן (סבב 4): הרכבים שואלים על אותן נקודות כמה פעמים בצעד (גלגלים, postStep, מגע). מפתח מדויק (x, z) —
+// התוצאה זהה בדיוק לחישוב, כך שהדטרמיניזם נשמר. 256 תאים לפי גיבוב של הקואורדינטות, בלי הקצאות.
+const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC), _hv = new Float64Array(HC);
 export function heightAt(x, z) {
-  const sea = pointInPoly(x, z, SEA_POLY);
-  const isl = sea && pointInPoly(x, z, ISLAND_POLY);
+  const k = ((Math.floor(x * 7.31) * 73856093) ^ (Math.floor(z * 7.31) * 19349663)) & (HC - 1);
+  if (_hx[k] === x && _hz[k] === z) return _hv[k];
+  const v = heightCalc(x, z);
+  _hx[k] = x; _hz[k] = z; _hv[k] = v;
+  return v;
+}
+function heightCalc(x, z) {
+  const sea = seaPoly(x, z);
+  const isl = sea && islandPoly(x, z);
   const cd = coastDist(x, z);
   if (sea && !isl) {
     // קרקעית המפרץ: יורדת בהדרגה עד כ-22 מטר
@@ -254,30 +318,36 @@ export function heightAt(x, z) {
     h = lerp(Math.min(1.5, cd / 25), top, smoothstep(15, 160, cd));
   } else {
     let land = 7 + 4 * fbm(x / 900, z / 900, 3);
-    for (const g of HILLS) {
-      const dx = x - g.x, dz = z - g.z, d2 = (dx * dx + dz * dz) / (g.r * g.r);
-      if (d2 < 9) land += g.h * Math.exp(-d2) * (1 + 0.12 * noiseB(x / 220, z / 220));
+    // (סבב 4, מהירות: הגבעות מטבלה שטוחה — עם גישה לשדות של אובייקט (g.x…) ‏V8 עשה ל-heightCalc ‏deopt חוזר
+    //  "Insufficient type feedback for generic named access", ‏~3 בשנייה בנסיעה, ובינתיים קוד לא ממוטב שמקצה
+    //  מספר לכל פעולה (~150 ק"ב לצעד). אותה תוצאה בדיוק.)
+    for (let i = 0; i < NH; i++) {
+      const o = i * 4;
+      const dx = x - HT[o], dz = z - HT[o + 1], r = HT[o + 3], d2 = (dx * dx + dz * dz) / (r * r);
+      if (d2 < 9) land += HT[o + 2] * Math.exp(-d2) * (1 + 0.12 * noiseB(x / 220, z / 220));
     }
     // החוף: חול נמוך ליד המים, עלייה הדרגתית פנימה
     const shore = Math.min(1.5, cd / 30);
     h = lerp(shore, land, smoothstep(25, 260, cd));
   }
   // הנהר: אפיק, גדה, ועמק רחב
-  const ri = riverInfo(x, z);
-  if (ri.edge < 0) {
-    h = RIVER_LEVEL - 1.2 - 2.0 * smoothstep(0, ri.hw * 0.6, -ri.edge);
-  } else if (ri.edge < 400) {
-    const bank = lerp(RIVER_LEVEL, 1.8, smoothstep(0, 14, ri.edge));
-    h = lerp(bank, Math.max(h, bank), smoothstep(10, 380, ri.edge));
+  const ri = riverInto(x, z, _ri);
+  const edge = ri.edge, hw = ri.hw; // (כנ"ל — כל השדות נקראים מחוץ לענפים)
+  if (edge < 0) {
+    h = RIVER_LEVEL - 1.2 - 2.0 * smoothstep(0, hw * 0.6, -edge);
+  } else if (edge < 400) {
+    const bank = lerp(RIVER_LEVEL, 1.8, smoothstep(0, 14, edge));
+    h = lerp(bank, Math.max(h, bank), smoothstep(10, 380, edge));
   }
   // אזורים שטוחים (רק ביבשה, לא בנהר)
-  if (ri.edge > 0) {
-    for (const f of FLATS) {
-      const d = polyDistOutside(x, z, f.poly);
-      if (d < f.blend + 1e-9) {
-        const w = f.blend ? 1 - smoothstep(0, f.blend, d) : 1;
-        const wr = smoothstep(0, 25, ri.edge);
-        h = lerp(h, f.h, w * wr);
+  if (edge > 0) {
+    for (let i = 0; i < NF; i++) {
+      const fb = FT[i * 2], fh = FT[i * 2 + 1];
+      const d = polyDistOutside(x, z, FPOLY[i]);
+      if (d < fb + 1e-9) {
+        const w = fb ? 1 - smoothstep(0, fb, d) : 1;
+        const wr = smoothstep(0, 25, edge);
+        h = lerp(h, fh, w * wr);
       }
     }
   }

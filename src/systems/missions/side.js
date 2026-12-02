@@ -1,6 +1,8 @@
 // משימות הצד והפעילויות: 5 העבודות (תבניות שחוזרות, data/story/side.json), 8 המירוצים (data/activities/races.json),
 // 12 הצילומים, 10 הקפיצות (data/activities/stunts.json) ו-40 דפי היומן (data/activities/journal.json).
 // עבודה / מירוץ / צילום → הגדרת משימה רגילה שהמנוע מריץ. קפיצות ודפים — פעילויות חופשיות (בלי "התחלה").
+import { createJumpWatch } from './jump.js';
+import { heb } from './places.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -28,7 +30,8 @@ export function createSide(E, side, acts) {
     rot: 0,
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
-  let stuntAir = null;
+  let stuntCand = null;
+  const jumps = createJumpWatch(E);
   let stuntCool = 0;
   let pageTick = 0;
 
@@ -94,7 +97,7 @@ export function createSide(E, side, acts) {
       return {
         ...base, start: { at: pick }, intro: { kind: g, lines: v.intro || [] },
         steps: [{ id: `job.${job}.s1`, type: 'deliver', pickup: pick, dropoff: drop, cargo, time, radius: 15,
-          objective: job === 'taxi' ? `אסוף נוסע מ${poiName(pick)} וסע ל${poiName(drop)}` : `אסוף ${cargo} מ${poiName(pick)} והבא ל${poiName(drop)}` }],
+          objective: job === 'taxi' ? `אסוף נוסע מ${poiName(pick)} וסע ${heb('ל', poiName(drop))}` : `אסוף ${cargo} מ${poiName(pick)} והבא ${heb('ל', poiName(drop))}` }],
         reward: { money: pay }, payBonus: (t.reward && (t.reward.timeBonus || t.reward.tipForSmooth)) || 0, quote: { distance: Math.round(d), timeLimit: time, dropoff: drop },
         done: [{ do: g, lines: v.done || [] }], fail: { kind: g, lines: v.fail || [] }, variant: v.id || null,
       };
@@ -198,6 +201,14 @@ export function createSide(E, side, acts) {
     } else E.notify(`קפיצה! ציון ${E.nf(score)}`);
   }
 
+  // נחיתה (אמיתית או מדומה) — האם זו קפיצה של אחת הרמפות, ועמדה בתנאים
+  function judgeJump(r) {
+    const st = stuntCand;
+    if (!st || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45 || stuntCool > 0) return;
+    stuntCand = null;
+    if (r.kmh >= st.minSpeed && (r.distance || 0) >= st.minDist) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
+    else E.notify(r.kmh < st.minSpeed ? `מהר יותר: צריך ${st.minSpeed} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
+  }
   function nearRamp(p) {
     for (const st of stunts) {
       if (st.kind === 'story') continue;
@@ -242,10 +253,11 @@ export function createSide(E, side, acts) {
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
       if (stuntCool > 0) stuntCool -= dt;
-      if (stuntsOn() && p.vid && !E.canJump() && stuntCool <= 0) {
-        // בלי פיזיקת קפיצות: מעבר על הרמפה במהירות הנדרשת
-        const st = nearRamp(p);
-        if (st && Math.hypot(p.x - st.ramp.x, p.z - st.ramp.z) < 7 && p.kmh >= st.minSpeed * 0.85) { stuntCool = 6; stuntSuccess(st, Math.round(p.kmh * 10 + st.minDist * 10)); }
+      if (stuntsOn() && p.vid) {
+        const near = nearRamp(p);
+        if (near) stuntCand = near;
+        const r = jumps.tick(dt, p, near && near.ramp, near && near.minSpeed);
+        if (r) judgeJump(r);
       }
       if (journalOn() && ++pageTick >= 10) {
         pageTick = 0;
@@ -269,15 +281,9 @@ export function createSide(E, side, acts) {
     },
     event(type, e, p) {
       if (!stuntsOn() || !p.vid || e.vid !== p.vid) return;
-      if (type === 'vehicle:airborne') {
-        const st = nearRamp(p);
-        stuntAir = st ? { st, kmh: p.kmh } : null;
-      } else if (type === 'vehicle:landed' && stuntAir) {
-        const { st, kmh } = stuntAir;
-        stuntAir = null;
-        if (kmh >= st.minSpeed && (e.distance || 0) >= st.minDist) stuntSuccess(st, Math.round((e.distance || 0) * 10 + (e.airtime || 0) * 100 + kmh));
-        else E.notify(kmh < st.minSpeed ? `מהר יותר: צריך ${st.minSpeed} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
-      }
+      if (type === 'vehicle:airborne') { const st = nearRamp(p); if (st) stuntCand = st; }
+      const r = jumps.event(type, e, p);
+      if (r) judgeJump(r);
     },
     visiblePages(p, r) { return journalOn() ? pages.filter((pg) => !S.pages.includes(pg.id) && Math.abs(pg.x - p.x) < r && Math.abs(pg.z - p.z) < r) : []; },
     visibleRamps(p, r) { return stuntsOn() ? stunts.filter((st) => st.kind !== 'story' && Math.abs(st.ramp.x - p.x) < r && Math.abs(st.ramp.z - p.z) < r) : []; },

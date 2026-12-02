@@ -181,7 +181,7 @@
       "char": "shuki",
       "route": [
        "racetrack",
-       {"x": 2550, "z": 1500, "approx": true, "near": "racetrack", "label": "קיצור דרך דרך החניון"},
+       {"x": 3240, "z": 3330, "approx": true, "near": "racetrack", "label": "קיצור דרך דרך החניון"},
        "river_bridge_suspension",
        {"x": 1900, "z": 1950, "approx": true, "near": "city_square", "label": "הפנייה החדה ליד הכיכר"},
        "city_square"
@@ -379,11 +379,11 @@
      "hint": "נצח את גדעון במירוץ הגדול — מהכיכר עד המגדלור",
      "route": [
       "city_square",
-      {"x": 1950, "z": 1700, "approx": true, "near": "river_bridge_suspension", "label": "העלייה לגשר"},
+      {"x": 2010, "z": 1990, "approx": true, "near": "river_bridge_suspension", "label": "העלייה לגשר"},
       "river_bridge_suspension",
       {"x": 1300, "z": 1500, "approx": true, "label": "ירידה לעיר העתיקה"},
       "promenade",
-      {"x": 560, "z": 1900, "approx": true, "near": "promenade", "label": "כביש המפרץ"},
+      {"x": 930, "z": 1880, "approx": true, "near": "promenade", "label": "כביש המפרץ"},
       "island_bridge",
       "island_harbor",
       "lighthouse"
