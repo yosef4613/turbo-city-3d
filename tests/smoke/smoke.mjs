@@ -63,9 +63,10 @@ try {
     await page.screenshot({ path: path.join(SHOTS, '01_start.png') });
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(1500);
+    // המהירות נקראת בזמן שהגז לחוץ: מסבב 4 יש בלימת מנוע, והרכב נעצר בזמן הצילום האיטי (swiftshader) אחרי שעוזבים את W
+    const hudSpeed = await page.evaluate(() => document.querySelector('.hudfb .speed')?.textContent);
     await page.keyboard.up('KeyW');
     await page.screenshot({ path: path.join(SHOTS, '02_drive.png') });
-    const hudSpeed = await page.evaluate(() => document.querySelector('.hudfb .speed')?.textContent);
     ok('ה-HUD מציג מהירות', hudSpeed != null, `מהירות: ${hudSpeed}`);
     const speedNum = Number(String(hudSpeed || '').replace(/[^\d.]/g, '')) || 0;
     ok('הרכב באמת נוסע במקלדת (מהירות > 0)', speedNum > 0, `מהירות: ${speedNum}`);

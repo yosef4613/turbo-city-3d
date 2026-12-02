@@ -25,7 +25,7 @@ export function createCameraRig() {
   // מעבר
   const blend = { on: false, t: 0, dur: 0.6, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60, anchor: new THREE.Vector3() };
   // מצב הרדיפה
-  const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0 };
+  const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0, cpitch: 0 };
   const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5 };
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
   let shake = 0, shakeT = 0;
@@ -151,7 +151,10 @@ export function createCameraRig() {
         ch.dist = damp(ch.dist, wantDist, 3, dt);
         const height = (1.25 + H * 0.55) * md.height;
         const yaw = ch.yaw + ch.orbitY + ch.lookBack;
-        const pitch = ch.orbitP;
+        // סבב 4: עוקבים בעדינות אחרי הנטייה של הרכב (עלייה/ירידה, רמפת גשר) — המצלמה נשארת "על קו השיפוע" מאחור.
+        // באוויר — מחזיקים את הערך (בלי לטלטל את המצלמה עם הסיבוב של הרכב)
+        if (!c.airborne) ch.cpitch = damp(ch.cpitch, clamp(Math.asin(clamp(fwd.y, -1, 1)), -0.45, 0.45), 2.5, dt);
+        const pitch = ch.orbitP - ch.cpitch * 0.85;
         // גובה: מסנן איטי (קפיצות ומהמורות לא מטלטלות)
         const vyRate = c.airborne ? 2.2 : 7;
         ch.y = damp(ch.y, anchor.y, vyRate, dt);
@@ -166,7 +169,7 @@ export function createCameraRig() {
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
         const ahead = (1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
-        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.55, anchor.z + fwd.z * ahead);
+        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.55 + Math.sin(ch.cpitch) * ahead, anchor.z + fwd.z * ahead);
         // נטייה בסיבובים
         ch.roll = damp(ch.roll, clamp(-ch.yawRate * Math.abs(sp) * 0.0035, -0.065, 0.065), 4, dt);
         lookQuat(dQuat, dPos, ch.look, ch.roll);

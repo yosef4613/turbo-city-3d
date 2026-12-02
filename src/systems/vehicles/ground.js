@@ -58,6 +58,12 @@ export function createGround(ctx, tg) {
       return cur ? cur.water : null;
     },
     setCurrent(g) { cur = g || null; },
+    // גובה הסיפון של גשר בנקודה (city.heightOnRoad), או null — לדגימה מתחת לכל גלגל (סבב 4: הרכב נוטה עם שיפוע הגשר)
+    deck(x, z) {
+      if (tg && tg.inside(x, z)) return null;
+      const b = Cy().heightOnRoad(x, z);
+      return Number.isFinite(b) ? b : null;
+    },
   };
   return api;
 }

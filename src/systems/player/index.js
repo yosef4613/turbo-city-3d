@@ -500,6 +500,7 @@ export default function createPlayer() {
             steer,
             handbrake: inp.down('handbrake') ? 1 : 0,
             boost: inp.down('boost') ? 1 : 0,
+            keys: 1, // הגה ממקשים — מודל ההגה של המקלדת ב-vehicles (חד באיטי, יציב במהיר)
           });
           steerS = damp(steerS, steer, 7, dt);
           if (use) {

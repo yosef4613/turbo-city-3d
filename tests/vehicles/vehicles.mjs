@@ -129,7 +129,8 @@ try {
     }
     return out;
   });
-  const range = { hatch: [7.5, 12], sedan: [6.5, 11], sport: [3.2, 6], wedge: [2.3, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
+  // (סבב 4: החלפת הילוך שומרת שליש מהמומנט — הסדאן מהיר ב-0.3 שנ׳; הגבול התחתון ירד מ-6.5 ל-6)
+  const range = { hatch: [7.5, 12], sedan: [6, 11], sport: [3.2, 6], wedge: [2.3, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
   for (const [t, r] of Object.entries(acc)) ok(`תאוצה 0–${r.target} (${t})`, r.s > range[t][0] && r.s < range[t][1], `${r.s.toFixed(2)} שנ׳ (יעד ${range[t][0]}–${range[t][1]})`);
 
   // ---- 2) מהירות מרבית (ספורט, 25 שנ׳) ומרחק בלימה 100→0 ----
