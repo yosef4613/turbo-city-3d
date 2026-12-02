@@ -103,17 +103,33 @@ export function prepareRoads(world, env) {
         const arms = byNode[n];
         if (arms.length !== 2 || nodes[n].signal) continue;
         const p = arms[0] === q ? arms[1] : arms[0];
-        if (!p || p.e.bridge || p.e.cls !== q.e.cls || p.L > 60 || p.race || p.approachOf) continue;
+        if (!p || (p.e.bridge && p.wet) || p.e.cls !== q.e.cls || p.L > 60 || p.race || p.approachOf) continue;
         const far = p.e.a === n ? p.e.b : p.e.a;
         let g = Math.abs(H0(nodes[far].x, nodes[far].z) - H0(nodes[n].x, nodes[n].z)) / Math.max(1, p.L);
         for (let k = 1; k <= 8; k++) { const u = at(p.pts, p.arcS, (p.L * (k - 1)) / 8), v = at(p.pts, p.arcS, (p.L * k) / 8); g = Math.max(g, Math.abs(H0(v[0], v[1]) - H0(u[0], u[1])) / Math.max(0.5, p.L / 8)); }
-        if (g < 0.06) continue;
+        // קטע "גשר" יבש (עוגן של הגשר על הגדה, למשל 12 מ' עד הצומת) — תמיד חלק מהגשר; כביש רגיל — רק אם השטח בו תלול
+        if (!p.e.bridge && g < 0.06) continue;
         p.e = { ...p.e, bridge: true, bridgeType: 'approach' };
         p.approachOf = q; p.sw = q.sw;
         (q.approaches || (q.approaches = [])).push(p);
       }
     }
-    for (const q of E) q.struct = !!(q.e.bridge && (q.wet || q.approachOf)); // מבנה של גשר (קורה/קירות/מעקה) — לא קטע "גשר" יבש
+    // (סבב 5) רציף: כביש רגיל שהטביעה שלו (עד שפת המדרכה) נוגעת במים — בגובה המים יש "צוק" ב-heightAt (1–1.8 מ'), והכביש
+    // והרכב צללו לתוכו (הטיילת לאורך הנהר, רחובות המרינה). כמו גישה: עותק עם bridge:true ו-bridgeType 'quay' — הסיפון בגובה
+    // היבשה (bridges.js), קיר רציף עד המים ומעקה בצד המים. הנתונים של העולם לא משתנים.
+    for (const q of E) {
+      if (q.e.bridge || q.race || q.L < 4) continue;
+      const half = q.hw + Math.max(q.sw, 0.6);
+      let wetPts = 0;
+      for (let d = 0; d <= q.L && wetPts < 2; d += 2) {
+        const p = at(q.pts, q.arcS, d), rx = -p[3], rz = p[2];
+        for (const o of [0, -half, half]) if (terrainWater(p[0] + rx * o, p[1] + rz * o)) wetPts++;
+      }
+      if (wetPts < 2) continue;
+      q.e = { ...q.e, bridge: true, bridgeType: 'quay' };
+      q.quay = true;
+    }
+    for (const q of E) q.struct = !!(q.e.bridge && (q.wet || q.approachOf || q.quay)); // מבנה (קורה/קירות/מעקה) — לא קטע "גשר" יבש
   }
   // סבב 4: שני קצוות מתים באותה נקודה (לולאה שלא נסגרה בגרף — מסלול המירוצים ועוד) → צומת אחד בבנייה
   const deg = nodes.map(() => 0);

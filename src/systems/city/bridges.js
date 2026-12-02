@@ -18,6 +18,7 @@ const TYPE = {
   suspension: { D: 1.5, clear: 3.6, k: 0.1, pierStep: 1e9 },
   long: { D: 1.9, clear: 5.0, k: 0.06, pierStep: 36 },
   approach: { D: 1.6, clear: 0, k: 0.1, pierStep: 30 },
+  quay: { D: 6, clear: 0, k: 0, pierStep: 1e9 },
 };
 const D_MIN = 0.8;      // עומק המבנה הקטן ביותר ליד הגדה (הקורה מתעבה לכיוון המרכז)
 const G_MAX = 0.07;     // השיפוע המרבי של הסיפון
@@ -55,7 +56,26 @@ export function makeDeckFn(world, H) {
     return Math.max(-0.08, Math.min(0.08, (Hs(p[0], p[1]) - Hs(nodes[n].x, nodes[n].z)) / d));
   }
 
+  // רציף: הסיפון = הקרקע בקו האמצע (כמו כביש רגיל), ובקטעים שהאמצע שלהם במים — קו בין נקודות היבשה שמשני הצדדים
+  function quay(q) {
+    const N = Math.max(2, Math.ceil(q.L));
+    const h = q.L / N, Y = new Float32Array(N + 1), ok = new Uint8Array(N + 1);
+    for (let i = 0; i <= N; i++) { const p = pointAt(q.pts, q.arcS, i * h); if (!terrainWater(p[0], p[1])) { Y[i] = Hs(p[0], p[1]); ok[i] = 1; } }
+    let last = -1;
+    for (let i = 0; i <= N; i++) {
+      if (!ok[i]) continue;
+      if (last < 0) for (let k = 0; k < i; k++) Y[k] = Y[i];
+      else for (let k = last + 1; k < i; k++) Y[k] = Y[last] + ((Y[i] - Y[last]) * (k - last)) / (i - last);
+      last = i;
+    }
+    if (last < 0) Y.fill(0.6); else for (let k = last + 1; k <= N; k++) Y[k] = Y[last];
+    const rec = { dry: false, ch: [{ q, dir: 1, off: 0 }], Lc: q.L, N, h, Y, quay: true };
+    cache.set(q, rec);
+    return rec;
+  }
+
   function build(q) {
+    if (q.quay) return quay(q);
     const root = q.approachOf || q;
     if (!root.wet) { const rec = { dry: true }; cache.set(q, rec); return rec; }
     // השרשרת לפי הסדר: גישה בקצה a של הגשר, הגשר, גישה בקצה b; dir — האם הקשת נסרקת a→b
@@ -165,6 +185,7 @@ export function buildBridges(net, env) {
     railing(q, g, env, type);
     if (type === 'suspension') info.push(suspension(q, g, env));
     if (type === 'long' || (type === 'beam' && q.e.cls === 'highway')) bridgeLamps(q, g, env, type);
+    void info;
   }
   return info;
 }
@@ -173,7 +194,7 @@ export function buildBridges(net, env) {
 function bottomAt(env, x, z, y, D) {
   if (terrainWater(x, z)) {
     const wl = inRiver(x, z) ? RIVER_LEVEL : SEA_LEVEL;
-    return { y: y - Math.max(0.45, Math.min(D, y - wl - 0.35)), wall: false };
+    return { y: y - Math.max(0.45, Math.min(D, y - wl - 0.35)), wall: D > 3 }; // ברציף (D גדול) — קיר עד המים
   }
   const gh = env.H(x, z);
   if (y - gh < WALL_MAX) return { y: Math.min(gh - 0.4, y - 0.45), wall: true };
@@ -247,27 +268,34 @@ function railing(q, g, env, type) {
   const hwy = q.e.cls === 'highway';
   const o = hwy ? q.hw + 0.55 : q.hw + q.sw + 0.12;
   const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
-  const up = (p) => p.deck - env.H(p.x, p.z) > RAIL_MIN || terrainWater(p.x, p.z);
+  // מוגבה = הסיפון מעל הקרקע או מעל מים; ברציף — נבדק בנקודת המעקה עצמה (רק בצד המים)
+  const up = (p, sd) => {
+    if (type !== 'quay' || sd == null) return p.deck - env.H(p.x, p.z) > RAIL_MIN || terrainWater(p.x, p.z);
+    const x = p.x - p.tz * o * sd, z = p.z + p.tx * o * sd;
+    return terrainWater(x, z) || p.deck - env.H(x, z) > RAIL_MIN + 0.2;
+  };
   const base = (p) => p.deck + ROAD_LIFT + (q.sw > 0 ? CURB_H : 0);
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
     const elev = up(a) || up(b);
-    if (!elev && !hwy) continue;
+    if (!elev && !hwy && type !== 'quay') continue;
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
+      const el = type === 'quay' ? up(a, sd) || up(b, sd) : elev;
+      if (!el && !hwy) continue;
       const ax = a.x + ra0 * o * sd, az = a.z + ra1 * o * sd, bx = b.x + rb0 * o * sd, bz = b.z + rb1 * o * sd;
       const ya = base(a), yb = base(b);
       if (hwy) {
         g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, guardC, PAR);
         g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, postC, PAR);
-        if (elev) g.beam(ax, ya + RAIL_H + 0.1, az, bx, yb + RAIL_H + 0.1, bz, 0.08, steel, PAR);
+        if (el) g.beam(ax, ya + RAIL_H + 0.1, az, bx, yb + RAIL_H + 0.1, bz, 0.08, steel, PAR);
       } else {
         g.box(ax, ya, az, 0.12, 0.12, RAIL_H, 0, steel, PAR);
-        if (i + 2 === S.length || !(up(S[i + 1]) || up(S[i + 2]))) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, PAR);
+        if (i + 2 === S.length || !(up(S[i + 1], sd) || up(S[i + 2], sd))) g.box(bx, yb, bz, 0.12, 0.12, RAIL_H, 0, steel, PAR);
         g.beam(ax, ya + RAIL_H, az, bx, yb + RAIL_H, bz, 0.1, steel, PAR);
         g.beam(ax, ya + RAIL_H * 0.5, az, bx, yb + RAIL_H * 0.5, bz, 0.06, steel, PAR);
       }
-      if (!elev) continue;
+      if (!el) continue;
       // התנגשות
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / RAIL_PIECE));
       for (let k = 0; k < n; k++) {
