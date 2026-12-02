@@ -171,11 +171,23 @@ export function prepareRoads(world, env) {
     if (qa.shoulder && !qa.struct && qb.struct) qa[a.end === 0 ? 'flareA' : 'flareB'] = true;
     if (qb.shoulder && !qb.struct && qa.struct) qb[b.end === 0 ? 'flareA' : 'flareB'] = true;
   }
-  // חיתוך הכבישים בצמתים
+  // חיתוך הכבישים בצמתים (סבב 5): קודם ה"דרישה" של כל זרוע (core = עד שהשוליים נפרדים מהשכנות, בלי מגבלת אורך),
+  // אחר כך צמתים צמודים מתאחדים לצומת אחד, ובסוף כל קשת מחולקת בין שני קצותיה — בלי שצומת "יחתוך" את הפינות של עצמו
+  // (המגבלה הישנה, 45% מהקשת לכל קצה, השאירה יציאות מכיכר בתוך הטבעת ופינות ישרות עם חורים ליד צמתים צמודים).
+  const GAP = 1; // רצועה מינימלית בין שני צמתים
+  const armOf = new Map(); // ei*2+end → הזרוע
   for (const j of J) {
+    j.cx = j.n.x; j.cz = j.n.z;
+    for (const it of j.list) {
+      const q = E[it.ei];
+      it.node = it.end === 0 ? q.e.a : q.e.b;
+      it.ox = nodes[it.node].x; it.oz = nodes[it.node].z; // המקור של הזרוע (בצומת מאוחד — הצומת שלה)
+      it.sig = !!nodes[it.node].signal;
+      armOf.set(it.ei * 2 + it.end, it);
+    }
+  }
+  const demand = (j) => {
     const L = j.list;
-    if (j.type === 'none' || j.type === 'end' || j.type === 'smooth') continue;
-    const cx = j.n.x, cz = j.n.z;
     const trims = L.map(() => 0);
     const trimsO = L.map(() => 0);
     if (j.type === 'round') {
@@ -187,16 +199,15 @@ export function prepareRoads(world, env) {
         const hw = E[L[k].ei].hw;
         trims[k] = Math.sqrt(Math.max(0, (j.R + 1.5) ** 2 - hw * hw)) + 2.5;
       }
-    } else {
+    } else if (L.length >= 2) {
       for (let k = 0; k < L.length; k++) {
         const a = L[k], b = L[(k + 1) % L.length];
-        if (L.length < 2) break;
         const qa = E[a.ei], qb = E[b.ei];
         const [ra0, ra1] = rot(a.dx, a.dz), [rb0, rb1] = rot(b.dx, b.dz);
         // כביש: שול ימין של a (פונה ל-b) מול שול שמאל של b
         for (const [extra, arr] of [[0, trims], [1, trimsO]]) {
           const wa = qa.hw + (extra ? qa.sw : 0), wb = qb.hw + (extra ? qb.sw : 0);
-          const hit = intersect(cx + ra0 * wa, cz + ra1 * wa, a.dx, a.dz, cx - rb0 * wb, cz - rb1 * wb, b.dx, b.dz);
+          const hit = intersect(a.ox + ra0 * wa, a.oz + ra1 * wa, a.dx, a.dz, b.ox - rb0 * wb, b.oz - rb1 * wb, b.dx, b.dz);
           const cross = a.dx * b.dz - a.dz * b.dx; // >0 — הזווית בין a ל-b קטנה מ-180
           if (hit && cross > 0.05) {
             arr[k] = Math.max(arr[k], Math.min(45, hit[0]));
@@ -207,15 +218,119 @@ export function prepareRoads(world, env) {
     }
     for (let k = 0; k < L.length; k++) {
       const it = L[k], q = E[it.ei];
-      let t = Math.max(trims[k], trimsO[k] - 1.2, q.hw * 0.7);
-      let margin = 0.6;
-      const xw = j.type === 'junction' && L.length >= 3 && (q.e.cls === 'avenue' || q.e.cls === 'street') && !q.alley &&
-        (j.n.signal || hash1(j.ni * 13 + k) < 0.45);
-      if (xw) margin = 4.6;
-      t = Math.min(t + margin, q.L * 0.45);
-      if (it.end === 0) { q.trimA = t; q.marginA = margin; q.xwA = xw; } else { q.trimB = t; q.marginB = margin; q.xwB = xw; }
+      it.core = Math.max(trims[k], trimsO[k] - 1.2, q.hw * 0.7);
+      it.xw = j.type === 'junction' && L.length >= 3 && (q.e.cls === 'avenue' || q.e.cls === 'street') && !q.alley &&
+        (it.sig || hash1(j.ni * 13 + k) < 0.45);
+      it.margin = it.xw ? 4.6 : 0.6;
+    }
+  };
+  const live = (j) => j.type === 'junction' || j.type === 'round';
+  for (const j of J) if (live(j)) demand(j);
+  const dropArm = (j, it) => { const i = j.list.indexOf(it); if (i >= 0) j.list.splice(i, 1); };
+  const noRibbon = (q) => { q.inner = true; q.trimA = q.L; q.trimB = 0; };
+  // (סבב 5) צמתים צמודים: קשת בין שני צמתים שקצרה מהדרישות של שניהם (המשטחים חופפים — z-fighting, מעבר חצייה באמצע
+  // הצומת, פינות ישרות עם חורים) → צומת אחד. הקשתות הקצרות שבתוכו לא נבנות; כל הזרועות סביב מרכז משותף,
+  // וכל זרוע נחתכת מהצומת שלה. קבוצה רחבה מדי (שרשרת צמתים) — לא מתאחדת.
+  const root = nodes.map((n, i) => i);
+  const find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  const tight = [];
+  E.forEach((q, ei) => {
+    const A = armOf.get(ei * 2), Bq = armOf.get(ei * 2 + 1);
+    if (!A || !Bq || q.e.bridge) return;
+    const ja = J[alias[q.e.a]], jb = J[alias[q.e.b]];
+    if (ja === jb || ja.type !== 'junction' || jb.type !== 'junction') return;
+    if (q.L > 16 || A.core + Bq.core <= q.L - 0.5) return;
+    tight.push(ei);
+    const ra = find(ja.ni), rb = find(jb.ni);
+    if (ra !== rb) root[rb] = ra;
+  });
+  const groups = new Map();
+  for (const ei of tight) for (const n of [alias[E[ei].e.a], alias[E[ei].e.b]]) {
+    const r = find(n);
+    if (!groups.has(r)) groups.set(r, new Set());
+    groups.get(r).add(n);
+  }
+  for (const set of groups.values()) {
+    const grp = [...set].map((n) => J[n]);
+    const cx = grp.reduce((s, j) => s + j.n.x, 0) / grp.length, cz = grp.reduce((s, j) => s + j.n.z, 0) / grp.length;
+    if (grp.length > 4 || grp.some((j) => Math.hypot(j.n.x - cx, j.n.z - cz) > 20)) continue;
+    const inner = new Set(tight.filter((ei) => set.has(alias[E[ei].e.a]) && set.has(alias[E[ei].e.b])));
+    // הצומת המייצג: עם רמזור אם יש (תמרורי העצור ב-props נקבעים לפיו), אחר כך הכי הרבה זרועות
+    const rank = (j) => (j.n.signal ? 1000 : 0) + j.list.length;
+    const rep = grp.reduce((b, j) => (rank(j) > rank(b) || (rank(j) === rank(b) && j.ni < b.ni) ? j : b));
+    const arms = [];
+    for (const j of grp) {
+      j.list = j.list.filter((it) => !inner.has(it.ei));
+      arms.push(...j.list);
+      if (j !== rep) { j.type = 'none'; j.into = rep.ni; } // הרשימה נשארת (ל-onRoad באינדקס), אבל הצומת לא נבנה
+    }
+    for (const ei of inner) noRibbon(E[ei]);
+    // סדר הזרועות סביב המרכז המשותף: לפי נקודה על הזרוע (כמו הכיוון בצומת רגיל)
+    for (const it of arms) {
+      const q = E[it.ei], d = Math.min(14, q.L / 2);
+      const p = at(q.pts, q.arcS, it.end === 0 ? d : q.L - d);
+      it.cang = Math.atan2(p[1] - cz, p[0] - cx);
+    }
+    rep.list = arms.sort((a, b) => a.cang - b.cang);
+    rep.cx = cx; rep.cz = cz;
+    demand(rep);
+  }
+  // (סבב 5) לולאה קצרה (עד 50 מ') ששני קצותיה באותו צומת היא שלוחה שחוזרת על עצמה (הרגל השנייה עוברת על הראשונה
+  // או על כביש שכן — חפיפות ורסיס רצועה): זרוע אחת, מהקצה הקרוב לנקודה הרחוקה, שנגמרת בכיפה עגולה בנקודה הרחוקה
+  for (const j of J) {
+    if (j.type !== 'junction') continue;
+    for (const A of [...j.list]) {
+      if (A.end !== 0) continue;
+      const Bq = j.list.find((it) => it.ei === A.ei && it.end === 1);
+      const q = E[A.ei];
+      if (!Bq || q.L > 50) continue;
+      let far = 0, fd = -1;
+      q.pts.forEach((p, i) => { const d = Math.hypot(p[0] - j.cx, p[1] - j.cz); if (d > fd) { fd = d; far = q.arcS[i]; } });
+      const keep = far <= q.L - far ? A : Bq, gone = keep === A ? Bq : A;
+      // אורך השלוחה: עד 2 מ' לפני הנקודה הרחוקה (הכיוון בדגימות הוא ממוצע של ±2 מ' — בפנייה החדה הוא לא אמין)
+      const reach = (keep === A ? far : q.L - far) - 2.05;
+      dropArm(j, gone);
+      demand(j);
+      if (reach - keep.core - 0.6 < GAP) { dropArm(j, keep); noRibbon(q); demand(j); continue; }
+      q.cap = gone.end; // הקצה שבו הכיפה (כמו בכל קצה מת היא בולטת hw מעבר לסוף הרצועה — עד מעבר לנקודה הרחוקה)
+      if (gone.end === 1) q.trimB = q.L - reach; else q.trimA = q.L - reach;
+      (j.stubs || (j.stubs = [])).push(gone);
     }
   }
+  // כל קשת: החלוקה בין שני הקצוות. לא נכנס — קודם בלי מעבר חצייה, אחר כך הכיכר קודמת (היציאה לא מתחילה בתוך הטבעת),
+  // ואם עדיין לא — לפי היחס בין הדרישות
+  E.forEach((q, ei) => {
+    if (q.inner) return;
+    const A = armOf.get(ei * 2), Bq = armOf.get(ei * 2 + 1);
+    const ja = J[alias[q.e.a]], jb = J[alias[q.e.b]];
+    const use = (it, jj) => it && it.core != null && q.cap !== it.end && (live(jj) || (jj.into != null && live(J[jj.into])));
+    const ua = use(A, ja) ? A : null, ub = use(Bq, jb) ? Bq : null;
+    if (!ua && !ub) return;
+    // רצועה מינימלית: בין שני צמתים GAP; מול חיבור חלק עם פנייה — מספיק כדי ששתי השורות שלה (בכיוונים שונים) לא יתהפכו
+    let rest = ua && ub ? GAP : 0.6;
+    const jf = ua ? jb : ja;
+    if (!(ua && ub) && jf.type === 'smooth') {
+      const [u, v] = jf.list, cosB = -(u.dx * v.dx + u.dz * v.dz);
+      rest = Math.max(rest, q.hw * Math.sqrt(Math.max(0, 1 - cosB * cosB)) * 0.6 + 0.3);
+    }
+    const room = q.L - (q.cap === 0 ? q.trimA : q.cap === 1 ? q.trimB : 0) - rest;
+    const want = (it) => (it ? it.core + it.margin : 0);
+    for (const it of [ua, ub]) if (it && it.xw && want(ua) + want(ub) > room) { it.xw = false; it.margin = 0.6; }
+    // שני מעברי חצייה צמודים (פחות מ-4 מ' ביניהם) על קשת קצרה בין שני צמתים — רק אחד: ליד הרמזור, או בצומת הגדול
+    if (ua && ub && ua.xw && ub.xw && room - want(ua) - want(ub) < 4) {
+      const drop = ua.sig !== ub.sig ? (ua.sig ? ub : ua) : (ja.list.length >= jb.list.length ? ub : ua);
+      drop.xw = false; drop.margin = 0.6;
+    }
+    let tA = want(ua), tB = want(ub);
+    if (tA + tB > room) {
+      const rA = ua && ja.type === 'round', rB = ub && jb.type === 'round';
+      if (rA !== rB && ua && ub) {
+        if (rA) { tA = Math.min(tA, Math.max(room - tB, room * 0.7)); tB = room - tA; } else { tB = Math.min(tB, Math.max(room - tA, room * 0.7)); tA = room - tB; }
+      } else { const k = Math.max(0, room) / (tA + tB); tA *= k; tB *= k; }
+    }
+    if (ua) { q.trimA = tA; q.marginA = ua.margin; q.xwA = ua.xw; }
+    if (ub) { q.trimB = tB; q.marginB = ub.margin; q.xwB = ub.xw; }
+  });
   // סבב 4: קצה מת שנוגע בכביש אחר (הכיפה והמדרכה שלה נכנסות לכביש השכן) — מקצרים את הקצה עד מרווח של 0.8 מ'
   const sideW = (q) => (q.sw > 0 ? q.sw : q.shoulder ? 1.6 : 0.6);
   for (const j of J) {
@@ -602,7 +717,12 @@ function emitWalk(w, ctx) {
     return A > 0.05 && wd > 0.15 && !(A < 1.5 && wd < 0.45);
   });
   for (const p of pieces) {
-    const Y = p.map((q) => yOf(q[0], q[1]));
+    // (סבב 5) קודקוד על קו החיתוך יושב על הכביש שחתך אותו: הבסיס = פני הכביש שם (אבן שפה של 15 ס"מ בדיוק). האינטרפולציה
+    // בין השפה הפנימית לחיצונית (שמורמת לקרקע במדרון) השאירה את האבן עד 7 ס"מ מעל הכביש — סדק מתחת לאבן
+    const Y = p.map((q) => {
+      const y0 = yOf(q[0], q[1]), yr = ctx.FP.yAt(q[0], q[1], y0, 1e-3);
+      return yr != null && Math.abs(yr - y0) < 0.3 ? yr : y0;
+    });
     const cxp = p.reduce((s, q) => s + q[0], 0) / p.length, czp = p.reduce((s, q) => s + q[1], 0) / p.length;
     for (let i = 1; i + 1 < p.length; i++)
       up(g, [p[0][0], Y[0] + CURB_H, p[0][1]], [p[i][0], Y[i] + CURB_H, p[i][1]], [p[i + 1][0], Y[i + 1] + CURB_H, p[i + 1][1]], w.sc, [w.surf, 0, 3, 0]);
@@ -771,24 +891,36 @@ function line(q, g, env, off, w, dash, gap, colr) {
     }
     return smp;
   };
-  const P = (smp, o) => {
-    const [rx, rz] = rot(smp.tx, smp.tz);
-    const x = smp.x + rx * o, z = smp.z + rz * o;
-    // (סבב 5) עם crown — החתך שבור באמצע, כמו ברצועה
-    const yc = (smp.yl + smp.yr) / 2 + (smp.crn || 0);
-    const y = o <= 0 ? smp.yl + (yc - smp.yl) * Math.max(0, Math.min(1, (o + q.hw) / q.hw)) : yc + (smp.yr - yc) * Math.max(0, Math.min(1, o / q.hw));
-    return [x, y + 0.015, z];
+  const fOf = (o) => Math.max(0, Math.min(1, (o + q.hw) / (2 * q.hw)));
+  // (סבב 5) כל קטע של הרצועה הוא שני משולשים על האלכסון L(a)→R(b) (במרחב t לאורך / f לרוחב: t = f). כל קודקוד של
+  // הקו — מהמפה של המשולש שהוא עליו (מיקום וגובה), לא אינטרפולציה בין השפות: בקטע "מפותל" (שיפוע רוחבי שמשתנה)
+  // על מדרון הקו ריחף עד 0.2 מ' מעל האספלט או שקע עד 0.4 מ' מתחתיו, ובעיקול "ברח" עד 15 ס"מ אל מחוץ לשפה
+  const corner = (smp, side) => { const [rx, rz] = rot(smp.tx, smp.tz); return [smp.x + rx * q.hw * side, side < 0 ? smp.yl : smp.yr, smp.z + rz * q.hw * side]; };
+  // (סבב 5) בקטע עם crown (חתך "גגון") הרצועה היא שני מרובעים עם קודקוד אמצע — כל חצי עם האלכסון שלו
+  const crowned = (a, b) => !!(a.crn || b.crn);
+  const midP = (smp) => [smp.x, (smp.yl + smp.yr) / 2 + (smp.crn || 0), smp.z];
+  const onSurf = (a, b, t, f) => {
+    let La, Lb, Rb, Ra, ff = f;
+    if (crowned(a, b)) {
+      if (f <= 0.5) { La = corner(a, -1); Lb = corner(b, -1); Rb = midP(b); Ra = midP(a); ff = f * 2; }
+      else { La = midP(a); Lb = midP(b); Rb = corner(b, 1); Ra = corner(a, 1); ff = f * 2 - 1; }
+    } else { La = corner(a, -1); Lb = corner(b, -1); Rb = corner(b, 1); Ra = corner(a, 1); }
+    return [0, 1, 2].map((k) => (t >= ff ? La[k] + (Lb[k] - La[k]) * t + (Rb[k] - Lb[k]) * ff : La[k] + (Ra[k] - La[k]) * ff + (Rb[k] - Ra[k]) * t) + (k === 1 ? 0.015 : 0));
+  };
+  const piece = (a, b, t0, t1) => {
+    const f0 = fOf(off - w / 2), f1 = fOf(off + w / 2);
+    upQuad(g, onSurf(a, b, t0, f0), onSurf(a, b, t1, f0), onSurf(a, b, t1, f1), onSurf(a, b, t0, f1), colr, par);
   };
   const quadSeg = (a, b, sa, sb) => {
     // a,b — דגימות; sa,sb — מרחקים בתוך הקטע (לחתיכת מקף)
     edgeY(a); edgeY(b);
-    const lerpS = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t, yl: a.yl + (b.yl - a.yl) * t, yr: a.yr + (b.yr - a.yr) * t, crn: (a.crn || 0) + ((b.crn || 0) - (a.crn || 0)) * t });
     const span = b.s - a.s || 1;
-    const A = lerpS((sa - a.s) / span), B = lerpS((sb - a.s) / span);
-    const l = Math.hypot(A.tx, A.tz) || 1, l2 = Math.hypot(B.tx, B.tz) || 1;
-    A.tx /= l; A.tz /= l; B.tx /= l2; B.tz /= l2;
-    const a0 = P(A, off - w / 2), a1 = P(A, off + w / 2), b0 = P(B, off - w / 2), b1 = P(B, off + w / 2);
-    upQuad(g, a0, b0, b1, a1, colr, par);
+    const ta = (sa - a.s) / span, tb = (sb - a.s) / span, fc = fOf(off);
+    // הקו חוצה את האלכסון ובקטע יש פיתול של ממש — שתי חתיכות, כל אחת על המשולש שלה
+    if (crowned(a, b)) {
+      const lf = fc <= 0.5 ? fc * 2 : fc * 2 - 1; // האלכסון של החצי שהקו עליו
+      if (ta < lf - 0.02 && tb > lf + 0.02) { piece(a, b, ta, lf); piece(a, b, lf, tb); } else piece(a, b, ta, tb);
+    } else if (Math.abs(a.yl - a.yr - (b.yl - b.yr)) * fc * (1 - fc) > 0.035 && ta < fc - 0.02 && tb > fc + 0.02) { piece(a, b, ta, fc); piece(a, b, fc, tb); } else piece(a, b, ta, tb);
   };
   if (!dash) {
     for (let i = 0; i + 1 < S.length; i++) quadSeg(S[i], S[i + 1], S[i].s, S[i + 1].s);
@@ -896,6 +1028,15 @@ function endCap(j, E, g, env, ctx) {
   }
 }
 
+// (סבב 5) הכיפה בקצה של שלוחה (לולאה מקופלת שהפכה לזרוע אחת) — כמו קצה מת
+function stubCap(j, it, E, g, env, ctx) {
+  const q = E[it.ei];
+  const S = q.draw || q.samples;
+  if (!S || S.length < 2) return;
+  const smp = it.end === 0 ? S[0] : S[S.length - 1], sign = it.end === 0 ? 1 : -1;
+  endCap({ ni: j.ni, list: [{ ei: it.ei, ok: true, px: smp.x, pz: smp.z, tx: smp.tx * sign, tz: smp.tz * sign, deck: smp.deck }] }, E, g, env, ctx);
+}
+
 // משולש שפונה למעלה (מסדר לפי הצורך)
 function up(g, a, b, c, colr, par) {
   const ux = b[0] - a[0], uz = b[2] - a[2], wx = c[0] - a[0], wz = c[2] - a[2];
@@ -920,7 +1061,8 @@ function sideFace(g, a, b, h, cx, cz, outward, par = [K.CURB, 0, 3, 0], colr = C
 function junction(j, E, g, mg, env, signalHeads, ctx) {
   const L = j.list.filter((it) => it.ok);
   if (L.length < 2 && j.type !== 'round') return;
-  const cx = j.n.x, cz = j.n.z;
+  const cx = j.cx ?? j.n.x, cz = j.cz ?? j.n.z; // (סבב 5) בצומת מאוחד — המרכז המשותף
+  for (const it of j.stubs || []) stubCap(j, it, E, g, env, ctx);
   const Y = (x, z) => env.H(x, z) + ROAD_LIFT;
   const own = { n: j.ni };
   // (סבב 4) גובה הפה של כל זרוע: סיפון הגשר אם יש — בלי מדרגה בין גשר לצומת
@@ -948,7 +1090,13 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
     } else {
       const cross = a.tx * b.tz - a.tz * b.tx;
       const hit = intersect(Pp[0], Pp[1], -a.tx, -a.tz, Qm[0], Qm[1], -b.tx, -b.tz);
-      if (hit && cross > 0.08 && hit[0] > 0 && hit[1] > 0 && hit[0] < 60 && hit[1] < 60) {
+      const rj = cross < -0.08 && a.node != null && a.node === b.node ? roundJoin(a, b, qa, qb) : null;
+      if (rj) {
+        // (סבב 5) הצד החיצוני של עיקול / זווית גדולה מ-180°: "חיבור עגול" — לאורך שפת כל זרוע עד החתך שלה בצומת, וקשת
+        // סביב הצומת ביניהן (העקומה הקודמת קיצרה את הפינה וחתכה את שולי הזרועות עצמן)
+        inner = [Pp, ...rj.inner, Qm];
+        outer = [Po, ...rj.outer, Qo];
+      } else if (hit && cross > 0.08 && hit[0] > 0 && hit[1] > 0 && hit[0] < 60 && hit[1] < 60) {
         const Cr = [Pp[0] - a.tx * hit[0], Pp[1] - a.tz * hit[0]];
         inner = bez(Pp, Cr, Qm, 8);
         const ho = intersect(Po[0], Po[1], -a.tx, -a.tz, Qo[0], Qo[1], -b.tx, -b.tz);
@@ -1046,11 +1194,22 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
     const inner = resample(c.inner, n), outer = resample(c.outer, n);
     const yIn = n === c.inner.length ? c.yIn : inner.map((p, i) => (c.deck ? c.yIn[0] + ((c.yIn[c.yIn.length - 1] - c.yIn[0]) * i) / (n - 1) : Y(p[0], p[1])));
     const sk = c.qa.dist === 'oldtown' ? K.STONE : K.PAVERS, sc = sk === K.STONE ? C.stone : C.pavers;
+    const sI = polyLen(inner), sO = polyLen(outer);
+    const yAcross = (k) => {
+      const d = sO.L > 1e-6 ? (sO.s[k] / sO.L) * sI.L : (k / (n - 1)) * sI.L;
+      let m = 1;
+      while (m < n - 1 && sI.s[m] < d) m++;
+      const t = Math.max(0, Math.min(1, (d - sI.s[m - 1]) / (sI.s[m] - sI.s[m - 1] || 1e-9)));
+      return yIn[m - 1] + (yIn[m] - yIn[m - 1]) * t;
+    };
     for (let i = 0; i + 1 < n; i++) {
       const a = inner[i], b = inner[i + 1], oa = outer[i], ob = outer[i + 1];
       const ya = yIn[i], yb = yIn[i + 1];
-      const yoa = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * i) / (n - 1) : Math.max(ya, Y(oa[0], oa[1]));
-      const yob = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * (i + 1)) / (n - 1) : Math.max(yb, Y(ob[0], ob[1]));
+      // (סבב 5) השפה החיצונית: לא נמוכה מהשפה הפנימית ה"מולה" — באותו חלק יחסי מאורך העקומה, לא באותו אינדקס (בפינה בין
+      // סמטה בלי מדרכה לרחוב עם מדרכה הנקודות של העקומה החיצונית צפופות בקצה אחד — השפה קיבלה גובה של נקודה רחוקה במעלה,
+      // עד 7 ס"מ מעל הכביש שלידה)
+      const yoa = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * i) / (n - 1) : Math.max(yAcross(i), Y(oa[0], oa[1]));
+      const yob = c.deck ? c.yo0 + ((c.yo1 - c.yo0) * (i + 1)) / (n - 1) : Math.max(yAcross(i + 1), Y(ob[0], ob[1]));
       ctx.walks.push(walkRec(g, a, b, oa, ob, ya, yb, yoa, yob, sc, sk, 0.5, own, { ring: j.type === 'round' ? j.ni : -1 }));
     }
   }
@@ -1074,7 +1233,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       }
       ctx.xmarks.push(x);
     }
-    if (j.n.signal) {
+    if (it.sig ?? j.n.signal) {
       // קו עצירה על הנתיבים הנכנסים (צד −r של הכיוון החוצה)
       const p = (fwd, off) => [it.px + it.tx * fwd + rx * off, it.pz + it.tz * fwd + rz * off];
       ctx.xmarks.push({ g: mg, p: [p(0.2, -hw + 0.3), p(0.6, -hw + 0.3), p(0.6, -0.2), p(0.2, -0.2)], y: it.deck != null ? it.deck + ROAD_LIFT : Y(it.px, it.pz), arm });
@@ -1082,9 +1241,29 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       const back = it.xw ? 0.2 : 0;
       const off = hw + Math.min(0.8, Math.max(0.5, q.sw * 0.4));
       const px = it.px - it.tx * back - rx * off, pz = it.pz - it.tz * back - rz * off;
-      signalHeads.push({ node: j.ni, x: px, z: pz, y: Y(px, pz) + (q.sw > 0 ? CURB_H : 0), tx: it.tx, tz: it.tz, rx: -rx, rz: -rz, arm: Math.min(hw - 0.8, q.e.cls === 'highway' ? 8 : 5.5), dirx: it.tx, dirz: it.tz });
+      signalHeads.push({ node: it.node ?? j.ni, x: px, z: pz, y: Y(px, pz) + (q.sw > 0 ? CURB_H : 0), tx: it.tx, tz: it.tz, rx: -rx, rz: -rz, arm: Math.min(hw - 0.8, q.e.cls === 'highway' ? 8 : 5.5), dirx: it.tx, dirz: it.tz });
     }
   });
+}
+
+// (סבב 5) חיבור עגול בצד החיצוני של זווית > 180° בין a (צד +) ל-b (צד −): החתך של כל זרוע בצומת (במרחק hw מהצומת,
+// בכיוון היציאה שלה) וקשת סביב הצומת ביניהם; לשפת המדרכה — אותו דבר ב-hw+sw. null — אם הקשת לא בכיוון הצפוי
+function roundJoin(a, b, qa, qb) {
+  const [ra0, ra1] = rot(a.dx, a.dz), [rb0, rb1] = rot(b.dx, b.dz);
+  const a0 = Math.atan2(ra1, ra0);
+  let a1 = Math.atan2(-rb1, -rb0);
+  while (a1 < a0) a1 += Math.PI * 2;
+  const sweep = a1 - a0;
+  if (sweep > Math.PI * 0.95) return null;
+  const n = Math.max(1, Math.ceil(sweep / 0.4));
+  const inner = [], outer = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, ang = a0 + sweep * t;
+    const r = qa.hw + (qb.hw - qa.hw) * t, ro = r + qa.sw + (qb.sw - qa.sw) * t;
+    inner.push([a.ox + Math.cos(ang) * r, a.oz + Math.sin(ang) * r]);
+    outer.push([a.ox + Math.cos(ang) * ro, a.oz + Math.sin(ang) * ro]);
+  }
+  return { inner, outer };
 }
 
 function arcBetween(cx, cz, P, Q, r) {
