@@ -454,7 +454,7 @@ export function createHud(U) {
     if (S.spAge >= 1 / 30 || manual) { S.spAge = 0; if (S.inCar) SPD.draw(S); }
     perf('sp', t1);
     const domTick = S.domAge >= 0.1 || manual;
-    status.tick(dt, domTick);
+    status.tick(manual ? 1 : dt, domTick); // בבדיקה ידנית (T.step = פריים אחד) — המונה מגיע לערך בצעד הבא
     if (domTick) {
       S.domAge = 0;
       SPD.dom(S, U.settings('speedUnit') === 'mph');
