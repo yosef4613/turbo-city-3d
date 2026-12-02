@@ -69,6 +69,9 @@ export default function create() {
   const signs = [];
   const colTris = { pos: [], ids: [] };
   const reAdd = (e) => { if (e && e.id === 'render') ctx.api('render').add(root); };
+  // מצב הרמזור לזרוע (traffic.signal(nodeId, heading); הגיבוי מחזיר מצב אחד לצומת) — פונקציה אחת (בלי הקצאה בכל פריים)
+  let trApi = null;
+  const sigOf = (id, heading) => { const st = trApi ? trApi.signal(id, heading) : null; return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green'; };
 
   const H = (x, z) => {
     const h = ctx.api('world').heightAt(x, z);
@@ -522,6 +525,7 @@ export default function create() {
       R.registerMaterial(mats.marks, { wet: true, kind: 'road' });
       R.registerMaterial(mats.base, { wet: true, kind: 'sidewalk' });
       R.registerMaterial(mats.facade, { kind: 'building' });
+      if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
@@ -572,14 +576,9 @@ export default function create() {
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       updateDetail(cp, ctx.test ? 1e9 : 4);
-      props.frame(night, cp, (id, heading) => {
-        // traffic תומך במצב לכל זרוע (signal(nodeId, heading)); הגיבוי מחזיר מצב אחד לצומת
-        const tr = ctx.api('traffic');
-        const st = tr.signal(id, heading);
-        const per = ctx.status('traffic') === 'ok';
-        props.armMode(per);
-        return st === 'red' || st === 'yellow' || st === 'green' ? st : 'green';
-      });
+      trApi = ctx.api('traffic');
+      props.armMode(ctx.status('traffic') === 'ok');
+      props.frame(night, cp, sigOf);
       if (lm && lm.frame) lm.frame(night, ctx.clock.t, cp);
     },
     save: () => (props ? { broken: props.save() } : {}),
