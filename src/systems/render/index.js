@@ -16,6 +16,7 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
+import { precompile } from './precompile.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -692,7 +693,7 @@ export default function createRender() {
       water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
-      variants = createVariants({ shadows });
+      variants = createVariants({ shadows, renderer, scene });
 
       applyQuality(quality, false);
 
@@ -810,36 +811,15 @@ export default function createRender() {
       else renderer.render(scene, camera);
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
-    // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם): כל החומרים בסצנה —
-    // גם של אובייקטים מוסתרים (רמות פירוט, גשם, אורות משטרה) — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
-    // KHR_parallel_shader_compile (אם יש) — הקומפילציה ברקע. מוגבל בזמן: לא תוקעים את הטעינה.
+    // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
+    // מוסתרים), חומרי העומק של הצל, וה-postfx — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
     async prewarm() {
       if (!renderer || lost) return { ms: 0, programs: 0 };
-      const t0 = performance.now();
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      variants.scan(scene);
-      variants.sync();
-      shadows.scan(scene);
-      const hidden = [];
-      scene.traverse((o) => { if (!o.visible && o !== scene) { hidden.push(o); o.visible = true; } });
-      // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר, אחרת כל תוכנית
-      // מקומפלת פעמיים (פעם ל-sRGB של הקנבס, שלא משתמשים בה, ופעם בציור הראשון — "קפיצה" ופי 2 תוכניות)
-      const prevRT = renderer.getRenderTarget();
-      if (post && post.composer && post.composer.inputBuffer) renderer.setRenderTarget(post.composer.inputBuffer);
-      try {
-        // בלי KHR_parallel_shader_compile — קומפילציה רגילה (חוסמת, אבל עדיין מאחורי מסך הטעינה; בלי אזהרה בקונסול)
-        if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]);
-        else renderer.compile(scene, camera);
-      } catch (err) {
-        ctx.warn('קומפילציה מראש נכשלה', err && err.message);
-      } finally {
-        for (const o of hidden) o.visible = false;
-        renderer.setRenderTarget(prevRT);
-      }
-      const res = { ms: Math.round(performance.now() - t0), programs: renderer.info.programs ? renderer.info.programs.length : 0, hidden: hidden.length, parallel: renderer.extensions.has('KHR_parallel_shader_compile') };
-      ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש`);
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn });
+      ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
     },
     save: () => wx.save(),
