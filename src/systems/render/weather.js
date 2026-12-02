@@ -108,6 +108,9 @@ varying float vA;
 void main() {
 	#include <logdepthbuf_fragment>
 	gl_FragColor = vec4( uColor, uOpacity * vA );
+	// ציור ישיר לקנבס (low — r6-gpu): טון ו-sRGB כמו בשאר החומרים; לתוך מאגר ה-postfx — בלי שינוי (three מבטל אותם שם)
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
 }
 `;
 
