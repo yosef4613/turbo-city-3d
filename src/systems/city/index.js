@@ -46,13 +46,20 @@ function pointInPoly(x, z, poly) {
   }
   return inside;
 }
+// המרחק מנקודה לקטע. בלי אובייקט לכל קריאה (heightOnRoad נקרא לכל גלגל בכל צעד): מחזיר את המרחק, והנקודה הקרובה
+// והפרמטר — במשתנים של המודול SD_X / SD_Z / SD_T (תקפים עד הקריאה הבאה)
+let SD_X = 0, SD_Z = 0, SD_T = 0;
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
   const L = dx * dx + dz * dz || 1e-9;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L));
-  const x = ax + dx * t, z = az + dz * t;
-  return { d: Math.hypot(px - x, pz - z), x, z, t, heading: Math.atan2(dx, -dz) };
+  let t = ((px - ax) * dx + (pz - az) * dz) / L;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const x = ax + dx * t, z = az + dz * t, ex = px - x, ez = pz - z;
+  SD_X = x; SD_Z = z; SD_T = t;
+  return Math.sqrt(ex * ex + ez * ez);
 }
+const SEEN = Symbol('collidersNear'); // חותמת "כבר נאסף בשאילתה הזו" על קופסה (במקום Set חדש לכל קריאה)
+let seenStamp = 0;
 
 export default function create() {
   let ctx = null;
@@ -68,6 +75,7 @@ export default function create() {
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
+  const nearOut = []; // collidersNear — המערך המשותף
   const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
@@ -267,25 +275,26 @@ export default function create() {
 
   // ---------- api ----------
   function nearestSeg(x, z, maxDist) {
-    let best = null;
+    let bestD = Infinity, bestS = null, bx = 0, bz = 0, bt = 0;
     const r = Math.min(maxDist, 400);
     const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
     // סריקה בטבעות מתרחבות — עוצרים כשהתא הבא רחוק מהטוב ביותר
     const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
     const maxRing = Math.max(ci - x0, x1 - ci, cj - z0, z1 - cj);
     for (let ring = 0; ring <= maxRing; ring++) {
-      if (best && best.d < (ring - 1) * CELL) break;
+      if (bestS && bestD < (ring - 1) * CELL) break;
       for (let a = ci - ring; a <= ci + ring; a++) for (let b = cj - ring; b <= cj + ring; b++) {
         if (Math.max(Math.abs(a - ci), Math.abs(b - cj)) !== ring) continue;
         const l = segGrid.get(a * 1000 + b);
         if (!l) continue;
-        for (const s of l) {
-          const r2 = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-          if (r2.d <= maxDist && (!best || r2.d < best.d)) best = { ...r2, seg: s };
+        for (let k = 0; k < l.length; k++) {
+          const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
+          if (d <= maxDist && d < bestD) { bestD = d; bestS = s; bx = SD_X; bz = SD_Z; bt = SD_T; }
         }
       }
     }
-    return best;
+    if (!bestS) return null;
+    return { d: bestD, x: bx, z: bz, t: bt, heading: Math.atan2(bestS.bx - bestS.ax, -(bestS.bz - bestS.az)), seg: bestS };
   }
   const api = {
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
@@ -343,20 +352,23 @@ export default function create() {
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
     },
-    // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה)
+    // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה).
+    // המערך שחוזר משותף ותקף עד הקריאה הבאה (כל הצרכנים עוברים עליו מיד) — בלי הקצאה לכל רכב בכל צעד
     collidersNear(x, z, r = 10, only) {
       if (fb) return only === 'rail' ? [] : fb.api.collidersNear(x, z, r);
       const grid = only === 'rail' ? railGrid : boxGrid;
-      const out = [];
-      const seen = new Set();
+      const out = nearOut;
+      out.length = 0;
+      const stamp = ++seenStamp;
       const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
       const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const l = grid.get(i * 1000 + j);
         if (!l) continue;
-        for (const b of l) {
-          if (seen.has(b)) continue;
-          seen.add(b);
+        for (let k = 0; k < l.length; k++) {
+          const b = l[k];
+          if (b[SEEN] === stamp) continue;
+          b[SEEN] = stamp;
           if (b.maxX < x - r || b.minX > x + r || b.maxZ < z - r || b.minZ > z + r) continue;
           out.push(b);
         }
@@ -379,13 +391,13 @@ export default function create() {
       if (fb) return null;
       const l = bridgeGrid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
       if (!l) return null;
-      let best = null;
-      for (const s of l) {
-        const r = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-        if (r.d <= s.w && (!best || r.d < best.d)) best = { d: r.d, y: s.ya + (s.yb - s.ya) * r.t, ext: s.ext };
+      let bestD = Infinity, y = 0, ext = true;
+      for (let k = 0; k < l.length; k++) {
+        const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
+        if (d <= s.w && d < bestD) { bestD = d; y = s.ya + (s.yb - s.ya) * SD_T; ext = !!s.ext; }
       }
       // קטעי "המשך" אחרי קצה הגשר (מטר מתחת לקרקע) — רק כדי שקצה הסיפון לא יתפשט כמישור; לצרכנים: אין כביש מוגבה כאן
-      return best && !best.ext ? Math.round(best.y * 1000) / 1000 : null;
+      return bestD !== Infinity && !ext ? Math.round(y * 1000) / 1000 : null;
     },
     signals: () => (fb ? fb.api.signals() : (graph.nodes || []).filter((n) => n.signal).map((n) => ({ nodeId: n.id, x: n.x, z: n.z }))),
     signalState(nodeId) {

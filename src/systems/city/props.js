@@ -454,14 +454,21 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     moved.clear();
   }
-  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים)
+  // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים) — ישר על תאי הרשת, בלי מערך חדש לכל רכב
   function hits(vlist) {
-    for (const v of vlist) {
+    for (let n = 0; n < vlist.length; n++) {
+      const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
-      for (const b of near(v.x, v.z, 4)) {
-        if (b.broken || b.solid) continue;
-        const d = Math.hypot(b.x - v.x, b.z - v.z);
-        if (d < b.r + 1.5) breakProp(b.id, v.id);
+      const x0 = Math.floor((v.x - 4) / CELL), x1 = Math.floor((v.x + 4) / CELL), z0 = Math.floor((v.z - 4) / CELL), z1 = Math.floor((v.z + 4) / CELL);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const l = grid.get(i * 1000 + j);
+        if (!l) continue;
+        for (let k = 0; k < l.length; k++) {
+          const b = l[k];
+          if (b.broken || b.solid) continue;
+          const dx = b.x - v.x, dz = b.z - v.z, rr = b.r + 1.5;
+          if (dx * dx + dz * dz < rr * rr) breakProp(b.id, v.id);
+        }
       }
     }
   }

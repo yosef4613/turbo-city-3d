@@ -133,11 +133,18 @@ function pullMesh(PC, cap, mat, depth, name) {
 // העלאה חלקית: טווח אחד ממוזג לכל תכונה עד ההעלאה הבאה (three מנקה את updateRanges אחרי ההעלאה) — עשרות עדכונים
 // קטנים בפריים (רמזורים, עגורנים) = bufferSubData אחד, לא עשרות
 const pend = new WeakMap();
+// אובייקט הטווח עצמו נשמר לכל תכונה ונכנס שוב ל-updateRanges (addUpdateRange יוצר אובייקט חדש בכל קריאה)
 function mark(a, lo, hi) {
   let r = pend.get(a);
-  if (!r) pend.set(a, (r = [0, 0]));
-  if (a.updateRanges.length) { r[0] = Math.min(r[0], lo); r[1] = Math.max(r[1], hi); a.clearUpdateRanges(); } else { r[0] = lo; r[1] = hi; }
-  a.addUpdateRange(r[0], r[1] - r[0]);
+  if (!r) pend.set(a, (r = { lo: 0, hi: 0, range: { start: 0, count: 0 } }));
+  const U = a.updateRanges;
+  if (U.length === 1 && U[0] === r.range) { if (lo < r.lo) r.lo = lo; if (hi > r.hi) r.hi = hi; }
+  else {
+    if (U.length) { for (let i = 0; i < U.length; i++) { const q = U[i]; if (q.start < lo) lo = q.start; if (q.start + q.count > hi) hi = q.start + q.count; } }
+    r.lo = lo; r.hi = hi;
+  }
+  r.range.start = r.lo; r.range.count = r.hi - r.lo;
+  U.length = 0; U.push(r.range);
   a.needsUpdate = true;
 }
 const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; } return t; }; })();
@@ -246,7 +253,7 @@ export class PullSet {
     this.count = k;
     this.mesh.count = k;
     this.mesh.visible = k > 0;
-    const up = (a, n) => { a.clearUpdateRanges(); mark(a, 0, Math.max(1, n)); };
+    const up = (a, n) => { a.updateRanges.length = 0; mark(a, 0, Math.max(1, n)); };
     up(this.mesh.instanceMatrix, k * 16); up(this.mesh.instanceColor, k * 3); up(this.row, k);
   }
 }
