@@ -124,14 +124,17 @@ for (const tod of TODS) {
       }
       const tu = T.takeTiming();
       // ציור בלבד (בלי סימולציה) — 20 פריימים
-      const RF = 20;
-      for (let i = 0; i < RF; i++) T.render();
-      const tf = T.takeTiming();
+      // 3 קבוצות של 10 פריימים, ולכל מערכת — החציון של הממוצעים (סבב 4): פריים בודד עם בניית אריח / איסוף זבל
+      // לא מכריע את השער (עם ממוצע של 20 היו קפיצות של פי 5 בין ריצות)
+      const RF = 10, RB = 3;
+      const tfs = [];
+      for (let b = 0; b < RB; b++) { for (let i = 0; i < RF; i++) T.render(); tfs.push(T.takeTiming()); }
       T.timing(false);
       const sys = {};
       const STEPN = STEPS + 15 * Math.ceil(STEPS / 120);
       for (const k in tu) (sys[k] || (sys[k] = {})).u = tu[k].u / STEPN;
-      for (const k in tf) (sys[k] || (sys[k] = {})).f = tf[k].f / RF;
+      const fk = new Set(tfs.flatMap((t) => Object.keys(t)));
+      for (const k of fk) { const v = tfs.map((t) => (t[k] ? t[k].f / RF : 0)).sort((a, b) => a - b); (sys[k] || (sys[k] = {})).f = v[1]; }
       // שיוך קריאות ומשולשים למערכות
       const [hc, ht] = heavy();
       const groups = new Map();
