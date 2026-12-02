@@ -1,25 +1,9 @@
 {
- "version": 1,
- "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
- "total": 756,
- "byChar": {
-  "zeev": 21,
-  "yosef": 62,
-  "mordechai": 235,
-  "yoni": 21,
-  "rivi": 95,
-  "client": 60,
-  "alon": 22,
-  "shuki": 51,
-  "shmuel": 51,
-  "menashe": 11,
-  "shabtai": 56,
-  "gideon": 24,
-  "nahum": 21,
-  "yaakov": 18,
-  "mayor": 8
- },
- "queue": [
+  "version": 1,
+  "note": "תור ההקלטות — לפי סדר חשיבות: פרק 1, השדרן, פרקים 2–6, משימות צד. status: todo / done / skip. מפתח = מזהה השורה בנתונים.",
+  "total": 764,
+  "byChar": {"zeev": 21, "yosef": 62, "mordechai": 235, "yoni": 21, "rivi": 95, "client": 60, "alon": 22, "shuki": 51, "shmuel": 51, "menashe": 11, "shabtai": 56, "gideon": 24, "nahum": 21, "yaakov": 18, "mayor": 8},
+  "queue": [
   {"key": "m01.01", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "יוסף? כאן זאב, מהמוסך. אני מחכה לך מחוץ לטרמינל, ליד הטנדר הכחול. הוא נראה עייף, אבל הלב שלו חזק. כמו שלי.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.02", "char": "yosef", "voice": "Iapetus", "style": "a calm, quiet young man in his late twenties, few words, steady and sure, understated", "text": "אני יוצא עכשיו. איך אזהה אותך?", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
   {"key": "m01.03", "char": "zeev", "voice": "Rasalgethi", "style": "an old mechanic in his seventies, warm and gravelly, full of stories, fatherly, unhurried", "text": "תחפש את האיש היחיד שמחזיק מפתח שוודי במקום מזוודה.", "status": "done", "prio": 1, "src": "data/story/missions_ch1.json"},
@@ -775,6 +759,14 @@
   {"key": "side.stunt.07.1", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מכונית קפצה מעל הנהר, מגדה לגדה, בלי גשר. אני חוזר: בלי גשר. הגשר נעלב.", "status": "todo", "prio": 8, "src": "data/story/side.json"},
   {"key": "side.stunt.08.1", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מהתצפית בגבעות מדווחים על רכב שטס מעל הכרם. הענבים בסדר. הנהג, כנראה, גם.", "status": "todo", "prio": 8, "src": "data/story/side.json"},
   {"key": "side.stunt.09.1", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "באתר העבודות בכביש הטבעתי הדרומי השאירו רמפה. מישהו השתמש בה. הפועלים מחאו כפיים, ואחר כך הורידו אותה.", "status": "todo", "prio": 8, "src": "data/story/side.json"},
-  {"key": "side.stunt.10.1", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "קפיצה על צוק המגדלור, תחת האור החדש. מאה שנה הוא חיכה להאיר — ועכשיו הוא מאיר גם על פעלולים.", "status": "todo", "prio": 8, "src": "data/story/side.json"}
- ]
+  {"key": "side.stunt.10.1", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "קפיצה על צוק המגדלור, תחת האור החדש. מאה שנה הוא חיכה להאיר — ועכשיו הוא מאיר גם על פעלולים.", "status": "todo", "prio": 8, "src": "data/story/side.json"},
+  {"key": "radio.choir.01", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "ועכשיו — מילים שאנחנו אומרים בכל חג: 'אתה בחרתנו מכל העמים, אהבת אותנו ורצית בנו'. ילדי פרחי שמיים שרים את זה כמו שצריך, בשמחה ובגאווה. 'אתה בחרתנו'.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.02", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "שיר שכל אחד מכיר מתפילת שחרית: 'אור חדש על ציון תאיר, ונזכה כולנו מהרה לאורו'. קלאסיקה של צליל וזמר, בביצוע חדש של המקהלה שלנו. 'אור חדש'.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.03", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "בסוף תפילת שמונה עשרה אנחנו מבקשים: 'פתח ליבי בתורתך, ובמצוותיך תרדוף נפשי'. בקשה קטנה עם לב גדול. פרחי שמיים — 'פתח ליבי'.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.04", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "מי זוכר את ההקפות? ספר התורה בידיים, כולם רוקדים במעגל, והשירים לא נגמרים. עכשיו רבע שעה של שמחה: מחרוזת שמחת תורה, עם שמחה פרידמן ופרחי שמיים. תגבירו!", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.05", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "יש שירים ששרים מהלב, בשקט, עם געגוע. שירי תשובה — הזמנה לחזור, לתקן, להתחיל מחדש. פרחי שמיים עם מוישי רוט, במחרוזת שירי תשובה.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.06", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "'שמע קולנו, השם אלוקינו, חוס ורחם עלינו' — כל ילד מכיר את המילים האלה מהתפילה. עכשיו תשמעו אותן מאולם מלא, מקהלה וקהל ביחד, עם מוישי רוט. 'שמע קולינו'.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.07", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "בכל ערב אנחנו אומרים על התורה: 'כי הם חיינו ואורך ימינו, ובהם נהגה יומם ולילה'. זה לא רק שיר — זו הדרך. פרחי שמיים, 'כי הם חיינו'.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"},
+  {"key": "radio.choir.08", "char": "mordechai", "voice": "Puck", "style": "a warm and joyful radio host, smiling, musical and upbeat, rhythmic delivery", "text": "ועכשיו — אהבה. אהבה ללימוד, לספר, לכל מילה. ילדי פרחי שמיים שרים 'אהבת תורה', ואני מבטיח לכם: אי אפשר לשמוע את זה בלי לחייך.", "status": "todo", "prio": 1, "src": "data/radio/choir.json"}
+  ]
 }
