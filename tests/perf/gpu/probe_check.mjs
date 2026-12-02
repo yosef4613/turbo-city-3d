@@ -25,7 +25,7 @@ const after = await page.evaluate(() => { const T = window.__TC3D; const s = T.s
 let fails = 0;
 const ok = (n, c, i = '') => { if (!c) fails++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 ok('הבדיקה הסתיימה ויש דוח', !!(res && res.report), JSON.stringify(res && !res.report ? res : {}).slice(0, 200));
-ok('כל הגרסאות נמדדו', res && res.results && res.results[0] && res.results[0].rows.length === 23, String(res && res.results && res.results[0] && res.results[0].rows.length));
+ok('כל הגרסאות נמדדו', res && res.results && res.results[0] && res.results[0].rows.length === 24, String(res && res.results && res.results[0] && res.results[0].rows.length));
 ok('הכול חזר: השמיים גלויים, מציירים', after.visibleSky && after.calls > 0, JSON.stringify(after));
 ok('שכבת הדוח על המסך', after.overlay);
 ok('אין שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));
