@@ -17,6 +17,15 @@ const _m3 = new THREE.Matrix3();
 // { gapsSide: [[z0,y0,z1,y1],…] מרווחי דלתות על הצד (במישור z–y, שני הצדדים), gapsTop: [[x0,z0,x1,z1],…] מכסה מנוע/תא מטען
 //   (במישור x–z, מלמעלה), arches: [[z, r],…] מרכזי הקשתות ורדיוס, L, W, H, belt, gc } — הכול במערכת המקומית של הרכב.
 export const LOOK = new Map();
+// lookOf(type) — מהמטמון, ואם חסר — מחושב (mesh_car.js רושם את הפונקציה). כך החומרים מקבלים את הנתונים גם כשהגאומטריה
+// נבנתה ב-Worker (geo_worker.js) — החישוב זול (צורה + פריסת דלתות, בלי גאומטריה)
+let lookProvider = null;
+export function setLookProvider(fn) { lookProvider = fn; }
+export function lookOf(type) {
+  let l = LOOK.get(type);
+  if (!l && lookProvider) { l = lookProvider(type); if (l) LOOK.set(type, l); }
+  return l || null;
+}
 
 // קבוצות האור (aGrp ברשת הפנסים): 0 פנסים ראשיים · 1 זנב/בלם · 2 רוורס · 3 איתות שמאל · 4 איתות ימין · 5 צופר אדום · 6 צופר כחול ·
 // 7 עזר (שלט, תצוגה, ענבר) · 8/9 — לא אורות: הלוחית הקדמית/האחורית (טקסטורה מהאטלס)

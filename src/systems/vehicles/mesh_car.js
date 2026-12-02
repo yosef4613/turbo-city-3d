@@ -3,9 +3,11 @@
 // 0 — כיסוי פנס), detail (תחתית, פלסטיק, כרום, תא הנוסעים), lights (פנסים + לוחיות) ו-glow; הפרטים — trim.js; הגלגל —
 // mesh_wheel.js; תא הנוסעים — mesh_cabin.js. הצירים המקומיים: x ימינה, y למעלה, z אחורה (החרטום ב-‎-L/2).
 // רמות פירוט: buildCar(info, lod) — false/0 מלא (עד ~40 מ', ורכב השחקן) · 1 קרוב (40–70 מ', מוחלף ב-look.js) ·
-// true/2 פשוט (index.js, מעל 70 מ'). לגאומטריות של L0 מוצמדות המקבילות של L1 (userData.tcAlt).
+// true/2 פשוט (index.js, מעל 70 מ'). הבנייה של L0/L2 — ב-Worker של index.js (geo_worker.js); L1 — כאן, בזמן פנוי
+// (ספק ל-look.js), ונתוני המראה לחומרים — ספק ל-geo.js (lookOf).
 import * as THREE from 'three';
-import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS } from './geo.js';
+import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS, setLookProvider } from './geo.js';
+import { setL1Provider } from './look.js';
 import { makeShape, stations, loft, surf } from './body.js';
 import { buildWheel } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
@@ -161,73 +163,46 @@ export function buildCar(info, lod = false) {
   CACHE.set(key, out);
   return out;
 }
-// בנייה מראש של כל הדגמים (מאחורי מסך הטעינה — vehicles.prewarm): L0 (+L1) ו-L2, וגלגלים בכל הרמות.
-// מחזיר Promise; בונה דגם אחד בכל "פרוסה" (setTimeout 0) כדי שמסך הטעינה לא ייתקע. → { n, ms }
-export function prebuildCars(types = null) {
-  const list = (types || TYPES).map((t) => mkInfo(t)).filter((i) => i && i.kind !== 'boat');
-  const t0 = performance.now();
-  return new Promise((resolve) => {
-    let k = 0;
-    const step = () => {
-      const t1 = performance.now();
-      while (k < list.length && performance.now() - t1 < 12) {
-        const info = list[k++];
-        linkL1(info, buildCar(info, false)); buildCar(info, true);
-        const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
-        for (const lv of [false, 1, true]) buildWheel(info.r, info.tw, style, lv, info);
-      }
-      if (k < list.length) setTimeout(step, 0); else resolve({ n: list.length, ms: Math.round(performance.now() - t0) });
-    };
-    step();
-  });
-}
-
-// בנייה מראש "בזמן פנוי" (requestIdleCallback): מיד אחרי הטעינה, דגם אחד בכל חלון פנוי של ≥ 28 מ"ש — כך שהופעה
-// ראשונה של דגם בתנועה לא בונה רשת באמצע צעד (קפיצה + הקצאות). לא כופה אף פעם בנייה בזמן משחק; prebuildCars()
-// (מ-vehicles.prewarm) משלים את מה שנשאר, מאחורי מסך הטעינה.
-const IDLE_ORDER = ['sedan', 'hatch', 'suv', 'taxi', 'minivan', 'ev', 'luxury', 'pickup', 'police', 'truck', 'bus', 'sport', 'jeep', 'ambulance', 'tow', 'firetruck', 'wedge', 'comet', 'oldpickup'];
-function idlePrebuild() {
-  if (typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') return;
-  let k = 0;
-  const next = (dl) => {
-    while (k < IDLE_ORDER.length && dl.timeRemaining() >= 28) {
-      const info = mkInfo(IDLE_ORDER[k]);
-      if (info && !CACHE.has(info.id + ':0')) {
-        buildCar(info, false);
-        const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
-        for (const lv of [false, 1]) buildWheel(info.r, info.tw, style, lv, info);
-        break; // דגם אחד לחלון; הרחוק (L2) — בחלון הבא
-      }
-      if (info && !CACHE.has(info.id + ':2')) { buildCar(info, true); buildWheel(info.r, info.tw, info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy'), true, info); }
-      k++;
-    }
-    if (k < IDLE_ORDER.length) window.requestIdleCallback(next);
-  };
-  window.requestIdleCallback(next);
-}
-idlePrebuild();
-
 function buildCarNow(info, level) {
   const out = buildLevel(info, level);
-  if (level === 0) {
-    LOOK.set(info.id, lookData(out.S, info, out.door));
-    // רמת הביניים (40–70 מ'): look.js מחליף אליה לפי המרחק. בדפדפן — בזמן פנוי (לא באמצע צעד שבו הדגם הופיע);
-    // עד שהיא מוכנה, הרכב פשוט נשאר ב-L0
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function' && !CACHE.has(info.id + ':1')) {
-      window.requestIdleCallback(() => linkL1(info, out), { timeout: 4000 });
-    } else linkL1(info, out);
-  }
+  if (level === 0 && !LOOK.has(info.id)) LOOK.set(info.id, lookData(out.S, info, out.door));
   return out;
 }
-function linkL1(info, out) {
-  if (out.l1) return;
-  const l1 = buildCar(info, 1);
-  for (const k of ['shell', 'glass', 'detail', 'lights']) {
-    out[k].userData.tcLv = 0; out[k].userData.tcAlt = l1[k];
-    l1[k].userData.tcLv = 1; l1[k].userData.tcAlt = out[k];
+
+// ---- ספקים ל-geo.js / look.js (עובדים גם כשהגאומטריה הקרובה נבנתה ב-Worker) ----
+// נתוני המראה לחומרים: צורה + פריסת דלתות בלבד (זול, בלי גאומטריה)
+setLookProvider((type) => {
+  const info = mkInfo(type);
+  if (!info || info.kind === 'boat') return null;
+  if (info.kind === 'truck') {
+    const S = makeShape(info.d, info.ds, info.kind);
+    return lookData(S, info, null);
   }
-  out.l1 = l1;
+  const S = makeShape(info.d, info.ds, info.kind);
+  return lookData(S, info, frontDoor(S, info));
+});
+// רמת הביניים: נבנית בזמן פנוי בפעם הראשונה שצריך אותה (עד אז — null, והרכב נשאר בגאומטריה הקרובה)
+const L1S = new Map(), L1Q = new Set();
+function makeL1(type) {
+  const info = mkInfo(type);
+  if (!info || info.kind === 'boat') { L1S.set(type, null); return; }
+  const G = buildCar(info, 1);
+  const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
+  const set = { shell: G.shell, glass: G.glass, detail: G.detail, lights: G.lights, wheel: buildWheel(info.r, info.tw, style, 1, info) };
+  for (const k of Object.keys(set)) if (set[k]) set[k].userData.tcL1 = true;
+  L1S.set(type, set);
 }
+setL1Provider((type) => {
+  const hit = L1S.get(type);
+  if (hit !== undefined) return hit;
+  if (!L1Q.has(type)) {
+    L1Q.add(type);
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => makeL1(type), { timeout: 1500 });
+    else makeL1(type);
+  }
+  return null;
+});
+
 // גודל התחלתי לבונים לפי הרמה (קודקודים) — כמעט בלי הגדלות והעתקות
 const CAPS = [[20000, 3600, 11000, 2400], [5600, 700, 64, 300], [2400, 300, 16, 120]];
 const builders = (level) => { const c = CAPS[level]; return { shell: new GeoBuilder(c[0]), glass: new GeoBuilder(c[1]), detail: new GeoBuilder(c[2]), lights: new GeoBuilder(c[3]) }; };

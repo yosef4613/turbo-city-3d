@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
 import { plateAtlas, plateCell, PLATE_CELL } from './plates.js';
-import { LOOK } from './geo.js';
+import { lookOf } from './geo.js';
 import { vehicleHook } from './look.js';
 
 export const MAX_DENTS = 4;
@@ -471,7 +471,7 @@ export function paintMaterial(color, env, type) {
   const dentP = [], dentD = [];
   for (let i = 0; i < MAX_DENTS; i++) { dentP.push(new THREE.Vector4(0, 0, 0, 0)); dentD.push(new THREE.Vector4(0, 0, 0, 0)); }
   // מרווחים, קשתות ומידות מ-LOOK (buildCar ממלא לפני שהחומר נוצר); בלי LOOK (סירות) — בלי מרווחים ובלי לכלוך
-  const lk = LOOK.get(type);
+  const lk = lookOf(type);
   const gap = [];
   for (let i = 0; i < GAP_S + GAP_T; i++) gap.push(new THREE.Vector4(0, 0, 0, 0));
   let ns = 0, nt = 0;
@@ -494,6 +494,7 @@ export function paintMaterial(color, env, type) {
   };
   m.userData.U = U;
   m.userData.seat = lk && lk.seat ? lk.seat : null;
+  m.userData.type = type; // look.js: רמת הביניים לפי הדגם
   m.onBeforeRender = (r, scene, camera, g, obj) => vehicleHook(m, scene, camera, obj);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, SH);
@@ -556,6 +557,9 @@ export function glassMaterial(env) {
     color: 0x0b1015, metalness: 0, roughness: 0.03, ior: 1.52, envMap: env || null, envMapIntensity: 1,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
+  // שני הצדדים במעבר אחד (בלי זה three מצייר חומר שקוף דו־צדדי פעמיים — קריאת ציור נוספת לכל רכב)
+  m.forceSinglePass = true;
+  m.userData.tcRole = 'glass';
   const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
@@ -621,6 +625,7 @@ export function detailMaterial(env) {
       sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
     };
     m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
+    m.userData.tcRole = 'detail';
     shared.detail = m;
   }
   return shared.detail;
@@ -749,6 +754,7 @@ export function lightMaterial(env, plateSeed) {
   const LC = LIGHT_COLORS.map((c) => new THREE.Color(c).multiplyScalar(3.2));
   const cell = plateCell(plateSeed);
   m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) } };
+  m.userData.tcRole = 'lights';
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.userData.U, SH);
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vPUv = uv; vOP = position; vON = normal;');
