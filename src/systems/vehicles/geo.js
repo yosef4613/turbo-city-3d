@@ -13,13 +13,21 @@ const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _m3 = new THREE.Matrix3();
 
+// LOOK — נתוני מראה לכל דגם (סבב 7): buildCar ממלא, החומרים (paintMaterial) קוראים לפי הסוג:
+// { gapsSide: [[z0,y0,z1,y1],…] מרווחי דלתות על הצד (במישור z–y, שני הצדדים), gapsTop: [[x0,z0,x1,z1],…] מכסה מנוע/תא מטען
+//   (במישור x–z, מלמעלה), arches: [[z, r],…] מרכזי הקשתות ורדיוס, L, W, H, belt, gc } — הכול במערכת המקומית של הרכב.
+export const LOOK = new Map();
+
 export class GeoBuilder {
   constructor() {
     this.pos = []; this.nor = []; this.uv = []; this.col = []; this.msk = []; this.mr = []; this.grp = [];
+    this.ao = []; this.tint = [];
   }
   get count() { return this.pos.length / 3; }
-  // a = { c:[r,g,b], m:0|1, mr:[metal,rough], g:group }
+  // a = { c:[r,g,b], m:0|1, mr:[metal,rough], g:group, ao: 0..1 (הסתרה — רק בגוף), t: סוג זכוכית (0 עדשת פנס, 1 חלון, 2 אטום) }
   vert(x, y, z, nx, ny, nz, a, u = 0, w = 0) {
+    this.ao.push(a.ao != null ? a.ao : 1);
+    this.tint.push(a.t != null ? a.t : 1);
     this.pos.push(x, y, z);
     this.nor.push(nx, ny, nz);
     this.uv.push(u, w);
@@ -92,8 +100,10 @@ export class GeoBuilder {
       }
       g.setAttribute('aPaint', new THREE.BufferAttribute(pa, 4));
       g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
+      g.setAttribute('aAO', new THREE.Float32BufferAttribute(this.ao, 1));
     } else if (kind === 'plain') {
       g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
+      g.setAttribute('aTint', new THREE.Float32BufferAttribute(this.tint, 1));
     } else if (kind === 'detail') {
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
       g.setAttribute('aMR', new THREE.Float32BufferAttribute(this.mr, 2));
