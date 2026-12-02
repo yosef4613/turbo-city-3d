@@ -12,6 +12,16 @@ import { createSide } from './side.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
+// נקודת התחלה שרחוקה מהכביש (השוק — 30 מ', הכיכר — 44 מ'): הרדיוס גדל במרחק הזה, כדי ש-G יעבוד גם מהרכב שעל הכביש
+function startR2(a, env) {
+  if (a.r2 == null) {
+    let extra = 0;
+    const n = env && env.net && env.net.count ? env.net.nearest(a.at.x, a.at.z, { maxDist: 80 }) : null;
+    if (n) extra = Math.min(40, Math.hypot(n.x - a.at.x, n.z - a.at.z));
+    a.r2 = (START_RADIUS + extra) ** 2;
+  }
+  return a.r2;
+}
 const SIDE_LIMIT = 4;
 const RESPAWN_FAR = 700;
 const TOD = { dawn: 5.8, morning: 8.5, noon: 12.5, evening: 18.4, night: 21.5 };
@@ -667,11 +677,11 @@ export function createEngine(ctx, story, acts) {
     // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמחכה ("לחץ G כדי לענות") → עבודה/מירוץ שהסמן שלהם כאן.
     // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתי)
     const nearest = (list) => {
-      let best = null, bd = START_RADIUS * START_RADIUS;
+      let best = null, bd = Infinity;
       for (const a of list) {
         if (!a.at) continue;
         const d = (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2;
-        if (d <= bd) { bd = d; best = a; }
+        if (d <= startR2(a, env()) && d < bd) { bd = d; best = a; }
       }
       return best;
     };
@@ -700,7 +710,7 @@ export function createEngine(ctx, story, acts) {
     if (M) return;
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
-    for (const a of [...storyAvail, ...(callWaiting ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= START_RADIUS * START_RADIUS) { near = a; break; }
+    for (const a of [...storyAvail, ...(callWaiting ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     if (near && promptNear !== near.id) {
       promptNear = near.id;
       comms.notify(`G — ${near.kind === 'story' ? 'להתחלת' : 'התחל'}: ${near.def.title}`, { ms: 3500, now: true });
