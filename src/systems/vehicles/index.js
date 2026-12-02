@@ -11,7 +11,8 @@
 //   brake    — עוצמת הבלימה 0..1 · braking — brake > 0.1 · handbrake — בלם יד
 //   slip     — עוצמת ההחלקה של הצמיגים 0..1 (המרבית) · slipMs — מהירות ההחלקה במ"ש
 //   drift    — זווית ההחלקה של הגוף במעלות (חיובי/שלילי לפי הצד; |drift| > 15 ≈ דריפט)
-//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline }
+//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline,
+//   pitch, roll — נטיית המרכב במעלות (סבב 4; pitch חיובי = האף למעלה) }
 // state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
 // setControls(vid, {..., keys}) — סבב 4: keys: 1 = הקלט מהמקלדת של השחקן (player כותב אותו): S בעמידה = רוורס (והדוושות
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
@@ -435,6 +436,9 @@ export default function create() {
         speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), drift: Math.round((v.beta * 180) / Math.PI), airborne: !!v.air,
         braking: v.controls.brake > 0.1, handbrake: !!v.controls.handbrake, damage: v.damage, inWater: !!v.inWater,
         ev: !!v.info.ev, kind: v.info.kind, lights: lightsOn(v), siren: !!v.siren, tier: v.sleep ? 'sleep' : v.tier, redline: v.ph.redline,
+        // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
+        pitch: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10,
+        roll: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10,
       };
     },
     setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },

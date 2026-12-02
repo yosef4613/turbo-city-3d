@@ -31,7 +31,7 @@ const ok = (name, cond, info = '') => {
   console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`);
 };
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -307,6 +307,61 @@ try {
   ok('קיר: נזק', crash.wall.dmg > 0.05, `נזק ${crash.wall.dmg}`);
   ok('בניין: התנגשות בלי לעבור דרכו', crash.building.ev > 0 && crash.building.minZ > crash.building.face - 0.6, `z מזערי ${crash.building.minZ.toFixed(2)}, החזית ${crash.building.face}`);
   ok('רכב מול רכב: אירוע עם otherVid, הרכב החונה זז', crash.car.ev > 0 && crash.car.otherVid && crash.car.moved > 0.5, `זז ${crash.car.moved.toFixed(2)} מ', נזק ${crash.car.dmgA}/${crash.car.dmgB}`);
+
+  // ---- 7ב) נזק (סבב 4, משוב הבעלים: "עשן שחור ואש, ואין לי איך להמשיך"): מתון, setDamageMul, הושבת פעם אחת, repair, respawnNear ----
+  const dmg = await page.evaluate(() => {
+    const { T, V, car, spot, events } = window.H;
+    if (typeof V.setDamageMul !== 'function' || typeof V.respawnNear !== 'function') return { missing: true };
+    const w = spot('wall');
+    // נגיחה בקיר (‎z = w.z − 100) במהירות נתונה: מאיצים ומחזיקים מהירות עד ההתנגשות
+    const crash = (id, kmh) => {
+      V.teleport(id, { x: w.x, z: w.z - 35, heading: 0 }); T.step(2);
+      const n0 = T.events(2000).length;
+      for (let i = 0; i < 60 * 9; i += 2) {
+        const g = V.get(id);
+        V.setControls(id, { throttle: g.kmh < kmh ? 1 : 0.25 });
+        T.step(2);
+        if (T.events(2000).slice(n0).some((e) => e.type === 'vehicle:collision' && e.payload.vid === id)) break;
+      }
+      V.setControls(id, { brake: 1 }); T.step(40);
+      return V.get(id).damage;
+    };
+    const a = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    const d1 = crash(a, 70), d3 = (crash(a, 70), crash(a, 70));
+    V.despawn(a);
+    const b = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    V.setDamageMul(b, 0.3);
+    const dMul = crash(b, 70);
+    V.despawn(b);
+    // הושבת: מקדם 5, נגיחות עד ההשבתה — ואז עוד אחת
+    const c = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    V.setDamageMul(c, 5);
+    let k = 0; while (!V.state(c).damage || V.state(c).damage < 1) { crash(c, 90); if (++k > 12) break; }
+    crash(c, 60);
+    const destroyed = events('vehicle:destroyed', 2000).filter((e) => e.vid === c).length;
+    V.setControls(c, { throttle: 1 }); T.step(120);
+    const deadKmh = V.get(c).kmh;
+    const rep = V.repair(c);
+    V.setLights(c, true);
+    V.setControls(c, { throttle: 1 }); T.step(150);
+    const after = { kmh: V.get(c).kmh, damage: V.get(c).damage, lights: V.telemetry(c).lights };
+    const n1 = T.events(2000).length;
+    V.setDamageMul(c, 5); crash(c, 80);
+    const pose = V.respawnNear(c);
+    const resp = T.events(2000).slice(n1).filter((e) => e.type === 'vehicle:respawned' && e.payload.vid === c).length;
+    const afterResp = V.get(c);
+    V.despawn(c);
+    return { d1, d3, dMul, k, destroyed, deadKmh, rep, after, pose, resp, respDmg: afterResp.damage };
+  });
+  ok('api הנזק: setDamageMul, respawnNear', !dmg.missing);
+  if (!dmg.missing) {
+  ok('נזק מתון: נגיחה בקיר ב-70 קמ"ש', dmg.d1 > 0.04 && dmg.d1 < 0.2, `נזק ${dmg.d1.toFixed(3)}`);
+  ok('שלוש נגיחות ב-70 — עדיין בלי עשן (נזק < 0.6)', dmg.d3 < 0.6, `נזק ${dmg.d3.toFixed(3)}`);
+  ok('setDamageMul(vid, 0.3): פחות נזק', dmg.dMul > 0 && dmg.dMul < dmg.d1 * 0.45, `${dmg.dMul.toFixed(3)} מול ${dmg.d1.toFixed(3)}`);
+  ok('vehicle:destroyed נשלח פעם אחת בדיוק, והרכב המושבת לא נוסע', dmg.destroyed === 1 && dmg.deadKmh < 3, `${dmg.destroyed} אירועים אחרי ${dmg.k} נגיחות, מהירות עם גז ${dmg.deadKmh}`);
+  ok('repair(vid): נזק 0, נוסע שוב, אורות פועלים', dmg.rep === true && dmg.after.damage === 0 && dmg.after.kmh > 10 && dmg.after.lights === true, JSON.stringify(dmg.after));
+  ok('respawnNear(vid): מתוקן ומוצב, vehicle:respawned', dmg.pose && Number.isFinite(dmg.pose.x) && Number.isFinite(dmg.pose.heading) && dmg.resp === 1 && dmg.respDmg === 0, JSON.stringify(dmg.pose));
+  }
 
   // ---- 8) סירה ----
   const boat = await page.evaluate(() => {

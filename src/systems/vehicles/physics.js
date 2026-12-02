@@ -14,6 +14,7 @@ const _fw = new THREE.Vector3(), _rw = new THREE.Vector3(), _vc = new THREE.Vect
 const UP = new THREE.Vector3(0, 1, 0);
 const _arb = [0, 0, 0, 0];
 const _body = new Float64Array(32);
+const _deck = new Float64Array(16);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sgn = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
@@ -207,25 +208,38 @@ function gearbox(v, thr, dt, vDrive) {
 // סבב 4 (משוב הבעלים: "הרכב צריך לזהות עלייה ולהטות את הרכב למעלה, ולא להמשיך באותה זווית ורק לעלות"):
 // על גשר, גובה הסיפון נדגם מתחת לכל אחד מ-4 הגלגלים (במקום גובה אחד מהמרכז לכולם — שהשאיר את הרכב אופקי ברמפות),
 // ומהדגימות — מישור: גובה במרכז + שיפוע לאורך ולרוחב. הגלגלים, גוף הרכב והנורמל של המגע משתמשים במישור.
-// 4 קריאות ל-heightOnRoad לצעד, רק כשהרכב על גשר. גלגל מחוץ לסיפון — גובה הקרקע שלו (קצה הגשר יושב על הקרקע).
+// 4 דגימות (חיפוש ברשת של city — זול) לצעד בפיזיקה המלאה, תמיד: גם כשרק הגלגלים הקדמיים כבר על הרמפה (קודם — רק
+// כשמרכז הרכב על הגשר, והגלגלים "קפצו" על הסיפון ברגע המעבר). גלגל מחוץ לסיפון — גובה הקרקע שלו.
 function bridgePlane(v, E, dt, bridgeY) {
-  const s = v.ph;
   let bp = v._bp;
-  if (bridgeY == null || !E.ground.deck) { if (bp) bp.on = false; return null; }
+  if (!E.ground.deck) return null;
   if (!bp) bp = v._bp = { on: false, cx: 0, cz: 0, h: 0, gx: 0, gz: 0 };
   const fwd = _f.set(0, 0, -1).applyQuaternion(v.q);
   const fl = Math.hypot(fwd.x, fwd.z) || 1;
   const fx = fwd.x / fl, fz = fwd.z / fl; // קדימה, אופקי
   const rx = -fz, rz = fx; // ימינה, אופקי
+  // קודם רק הסיפון (חיפוש ברשת — זול); אף גלגל לא על סיפון — אין מישור (הקרקע הרגילה, לכל גלגל בנפרד)
+  // מיקומי הגלגלים (באמצע הצעד) מצירי הרכב — סיבוב אחד במקום ארבעה
+  const D = _deck;
+  const rt = _r.set(1, 0, 0).applyQuaternion(v.q);
+  const ox = v.p.x + v.vel.x * dt * 0.5, oz = v.p.z + v.vel.z * dt * 0.5;
+  let nd = 0;
+  for (let i = 0; i < 4; i++) {
+    const w = v.wheels[i];
+    const mx = ox + rt.x * w.lx - fwd.x * w.lz, mz = oz + rt.z * w.lx - fwd.z * w.lz, my = v.p.y + w.ly + rt.y * w.lx - fwd.y * w.lz;
+    const y = E.ground.deck(mx, mz);
+    D[i * 4] = mx; D[i * 4 + 1] = my; D[i * 4 + 2] = mz;
+    if (y != null && my > y - 1.2) { D[i * 4 + 3] = y; nd++; } else D[i * 4 + 3] = NaN;
+  }
+  if (!nd && bridgeY == null) { bp.on = false; return null; }
   let hf = 0, hr = 0, hl = 0, hR = 0, cx = 0, cz = 0;
   for (let i = 0; i < 4; i++) {
     const w = v.wheels[i];
-    const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p).addScaledVector(v.vel, dt * 0.5);
-    let y = E.ground.deck(M.x, M.z);
-    if (y == null || M.y < y - 1.2) y = E.ground.height(M.x, M.z, M.y);
+    let y = D[i * 4 + 3];
+    if (y !== y) y = E.ground.height(D[i * 4], D[i * 4 + 2], D[i * 4 + 1]);
     if (w.front) hf += y; else hr += y;
     if (w.left) hl += y; else hR += y;
-    cx += M.x; cz += M.z;
+    cx += D[i * 4]; cz += D[i * 4 + 2];
   }
   const wb = v.info.wb, tr = Math.max(0.8, Math.abs(v.wheels[1].lx - v.wheels[0].lx));
   const sF = (hf - hr) / (2 * wb), sR = (hR - hl) / (2 * tr);
