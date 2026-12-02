@@ -58,6 +58,8 @@ void main(){
   float core = exp(-r2 * mix(0.8, 5.0, sharp)); float halo = exp(-r2 * 1.8) * 0.45 * sharp;
   vec3 c = vCol * (core * 1.8 + halo) * vI + vec3(1.0) * core * core * core * 0.25 * vI;
   gl_FragColor = vec4(c, 1.0);
+  // בלי טון (toneMapped:false — אורות קטנים ובהירים); הקידוד ל-sRGB — בציור הישיר ב-low (במאגר של postfx — כלום)
+  #include <colorspace_fragment>
 }`;
 
 export function buildLights(L, env, tower) {

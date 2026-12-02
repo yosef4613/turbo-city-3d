@@ -220,6 +220,8 @@ void main() {
   if ( r2 > 1.0 ) discard;
   float a = exp( -r2 * 4.5 ) + 0.6 * exp( -r2 * 22.0 );
   gl_FragColor = vec4( vCol * a, 1.0 );
+  // בלי טון (toneMapped:false); הקידוד ל-sRGB — בציור הישיר ב-low (במאגר של postfx — כלום)
+  #include <colorspace_fragment>
 }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   });

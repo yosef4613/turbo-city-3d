@@ -31,6 +31,9 @@ void main() {
   float a = soft * nz * vA;
   if (uAdd > 0.5) gl_FragColor = vec4(vCol * a, 1.0);
   else gl_FragColor = vec4(vCol, a);
+  // הטון וה-sRGB (שני הענפים) — בציור הישיר ב-low (במאגר של postfx three מבטל את שניהם)
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 function particles(max, additive) {
@@ -107,7 +110,12 @@ function skids(max) {
   g.setDrawRange(0, 0);
   const mat = new THREE.ShaderMaterial({
     vertexShader: 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(0.035,0.035,0.04, vA * 0.62); }',
+    fragmentShader: `varying float vA;
+void main(){
+  gl_FragColor = vec4(0.035,0.035,0.04, vA * 0.62);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
   const mesh = new THREE.Mesh(g, mat);
