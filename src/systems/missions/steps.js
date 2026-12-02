@@ -567,6 +567,25 @@ const collect = {
 };
 
 // ---------- קפיצה ----------
+// דרישת המהירות לפי הרכב (CH3-F-01): לא יותר מ-45% מהמהירות המרבית שלו (מעוגל ל-5), ולא יותר ממה שבנתונים
+export function jumpNeed(E, minSpeed, vid0) {
+  const want = minSpeed || 0;
+  const vid = vid0 !== undefined ? vid0 : E.pos().vid;
+  if (!want || !vid) return want;
+  try {
+    const V = E.api('vehicles');
+    const v = V.get(vid);
+    const sp = v && V.spec ? V.spec(v.type) : null;
+    const vmax = sp && Number(sp.vmax);
+    if (vmax > 0) return Math.min(want, Math.max(40, Math.round((vmax * 3.6 * 0.45) / 5) * 5));
+  } catch { /* */ }
+  return want;
+}
+// מד מהירות-יעד בגישה לרמפה: ▰▰▰▱▱ 59/85 קמ"ש
+export function speedGauge(kmh, need) {
+  const n = 8, k = Math.max(0, Math.min(n, Math.round((kmh / Math.max(1, need)) * n)));
+  return `${'▰'.repeat(k)}${'▱'.repeat(n - k)} ${Math.round(kmh)}/${need} קמ"ש${kmh >= need ? ' ✓' : ''}`;
+}
 // טיסה אמיתית (vehicle:airborne/landed, או גובה הגוף מעל הקרקע) — ראו jump.js. בלי ויתור על המהירות.
 const stunt = {
   enter(M, s, st, E) {
@@ -578,7 +597,9 @@ const stunt = {
   },
   judge(M, s, st, E, r) {
     if (!r || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45) return;
-    const fast = r.kmh >= (s.minSpeed || 0);
+    const need = jumpNeed(E, s.minSpeed);
+    if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — קח תנופה ונסה שוב`, { kind: 'warn', urgent: true }); return; }
+    const fast = r.kmh >= need;
     let far;
     if (st.land) {
       // הנקודה שבה הרכב נחת (במדומה — לפי כיוון הרמפה והמרחק המחושב)
@@ -589,12 +610,12 @@ const stunt = {
     } else far = (r.distance || 0) >= (s.minDist || 0);
     if (fast && far) st.ok = true;
     else if (r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
-    else if (!st.failed) { st.failed = true; if (s.failSay) E.say(M, s.failSay); else E.notify(fast ? 'קפיצה קצרה מדי — עוד מהירות' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`); }
-    else E.notify(fast ? 'קפיצה קצרה מדי' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`);
+    else if (!st.failed) { st.failed = true; if (s.failSay) E.say(M, s.failSay); else E.notify(fast ? 'קפיצה קצרה מדי — עוד מהירות' : `מהר יותר: צריך ${need} קמ"ש`); }
+    else E.notify(fast ? 'קפיצה קצרה מדי' : `מהר יותר: צריך ${need} קמ"ש`);
   },
   tick(M, s, st, E, dt) {
     if (st.ok) return 'done';
-    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, s.minSpeed));
+    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, jumpNeed(E, s.minSpeed)));
     return null;
   },
   event(M, s, st, E, type, e) {
@@ -603,7 +624,7 @@ const stunt = {
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
     const p = E.pos();
-    return st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${p.kmh}/${s.minSpeed} קמ"ש` : s.objective;
+    return st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, jumpNeed(E, s.minSpeed))}` : s.objective;
   },
 };
 

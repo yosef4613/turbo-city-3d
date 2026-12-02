@@ -2,6 +2,7 @@
 // 12 הצילומים, 10 הקפיצות (data/activities/stunts.json) ו-40 דפי היומן (data/activities/journal.json).
 // עבודה / מירוץ / צילום → הגדרת משימה רגילה שהמנוע מריץ. קפיצות ודפים — פעילויות חופשיות (בלי "התחלה").
 import { createJumpWatch } from './jump.js';
+import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
@@ -202,14 +203,17 @@ export function createSide(E, side, acts) {
   }
 
   // נחיתה (אמיתית או מדומה) — האם זו קפיצה של אחת הרמפות, ועמדה בתנאים
+  let lastVid = null;
   function judgeJump(r) {
     const st = stuntCand;
     if (!st || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45 || stuntCool > 0) return;
-    const good = r.kmh >= st.minSpeed && (r.distance || 0) >= st.minDist;
+    const need = jumpNeed(E, st.minSpeed, lastVid);
+    if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
+    const good = r.kmh >= need && (r.distance || 0) >= st.minDist;
     if (!good && r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
     stuntCand = null;
     if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
-    else E.notify(r.kmh < st.minSpeed ? `מהר יותר: צריך ${st.minSpeed} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
+    else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
   }
   function nearRamp(p) {
     for (const st of stunts) {
@@ -256,9 +260,10 @@ export function createSide(E, side, acts) {
     tick(dt, p) {
       if (stuntCool > 0) stuntCool -= dt;
       if (stuntsOn() && p.vid) {
+        lastVid = p.vid;
         const near = nearRamp(p);
         if (near) stuntCand = near;
-        const r = jumps.tick(dt, p, near && near.ramp, near && near.minSpeed);
+        const r = jumps.tick(dt, p, near && near.ramp, near && jumpNeed(E, near.minSpeed, p.vid));
         if (r) judgeJump(r);
       }
       if (journalOn() && ++pageTick >= 10) {
