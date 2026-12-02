@@ -4,12 +4,15 @@
 //  ג. חורים בצמתים וחפיפות של משטחי כביש (z-fighting)            ד. קצה מת שנוגע בכביש אחר
 //  ה. מדרגה בגובה בין כביש/מדרכה לצומת                            ו. כיכרות ויציאות
 //  ז. מעברי חצייה, קווי עצירה וסימונים — על הכביש
+//  ח–י. (סבב 5, tests/roads/ride.mjs) קפיצה אנכית בנסיעה (פרופיל הקרקע הפיזית בכל highway/avenue ובגשרים), הכביש מול השטח
+//       (שטח שבוקע, אספלט שמרחף/שוקע ביחס לקרקע של הרכב), שפות "תלויות"/קבורות; והדוח של הבוט (tests/roads/drive.mjs), אם קיים
 // פלט: tests/roads/report.json (רשימה עם קואורדינטות וחומרה) + סיכום. קוד יציאה 1 אם יש בעיות "גבוהות".
 // שימוש: node tests/roads/check.mjs [--out path] [--quiet]
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildNet, hits, samplesIn, inTri, triY, ROOT } from './lib.mjs';
 import { ROAD_LIFT, CURB_H } from '../../src/systems/city/roads.js';
+import { rideChecks } from './ride.mjs';
 
 const args = process.argv.slice(2);
 const outPath = args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(ROOT, 'tests', 'roads', 'report.json');
@@ -265,6 +268,21 @@ const isRoad = (t) => t.cls === 'road';
   }
 }
 
+// ---- ח–י. נסיעה והכביש מול השטח (ride.mjs) ----
+const ride = rideChecks(B, add);
+// ---- הבוט עם הפיזיקה האמיתית (tests/roads/drive.mjs) — הדוח שלו מצורף (drive_jump), אם רץ; ‎--no-drive — בלי ----
+let drive = null;
+{
+  const dp = path.join(ROOT, 'tests', 'roads', 'drive_report.json');
+  if (!args.includes('--no-drive') && fs.existsSync(dp)) {
+    try {
+      const d = JSON.parse(fs.readFileSync(dp, 'utf8'));
+      drive = { generated: d.generated, issues: (d.issues || []).length };
+      for (const i of d.issues || []) add(i.type || 'drive_jump', i.sev, i.x, i.z, i.info);
+    } catch (e) { drive = { error: String(e.message || e) }; }
+  }
+}
+
 // ---- סיכום ----
 const bySev = { high: 0, medium: 0, low: 0 };
 const byType = {};
@@ -274,7 +292,7 @@ issues.sort((a, b) => order[a.sev] - order[b.sev] || a.type.localeCompare(b.type
 let km = 0; for (const q of E) km += q.L;
 const report = {
   generated: new Date().toISOString(),
-  stats: { edges: E.length, nodes: J.length, km: +(km / 1000).toFixed(1), junctions: J.filter((j) => j.type === 'junction').length, roundabouts: J.filter((j) => j.type === 'round').length, ends: J.filter((j) => j.type === 'end').length, tris: tris.length, curbs: curbs.length, marks: marks.length, ms: Date.now() - t0 },
+  stats: { edges: E.length, nodes: J.length, km: +(km / 1000).toFixed(1), junctions: J.filter((j) => j.type === 'junction').length, roundabouts: J.filter((j) => j.type === 'round').length, ends: J.filter((j) => j.type === 'end').length, tris: tris.length, curbs: curbs.length, marks: marks.length, ms: Date.now() - t0, ride: { profiles: ride.profiles, km: +ride.km.toFixed(1), surfacePts: ride.surfacePts }, drive },
   bySev, byType, issues,
 };
 fs.mkdirSync(path.dirname(outPath), { recursive: true });

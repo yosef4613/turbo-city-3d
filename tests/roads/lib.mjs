@@ -52,7 +52,7 @@ export function buildNet(world = loadWorldSync()) {
   const net = prepareRoads(world, { H, district: districtAt, deckY });
   // סדר הקריאות ל-env.geo ב-buildRoads: קשתות (3 קריאות) ואז צמתים (2)
   const owners = [];
-  for (const q of net.E) if (q.samples && q.samples.length >= 2) owners.push({ t: 'e', id: q.e.id }, { t: 'e', id: q.e.id }, { t: 'e', id: q.e.id });
+  for (const q of net.E) if (q.draw && q.draw.length >= 2) owners.push({ t: 'e', id: q.e.id }, { t: 'e', id: q.e.id }, { t: 'e', id: q.e.id });
   for (const j of net.J) if (j.type !== 'none' && j.type !== 'smooth') owners.push({ t: 'n', id: j.ni }, { t: 'n', id: j.ni });
   const raw = [];
   let call = 0;
@@ -61,7 +61,7 @@ export function buildNet(world = loadWorldSync()) {
   // רמת הכביש בנקודה (לסיווג מוגבה/לא)
   const deckAt = (q, x, z) => {
     let best = null, bd = Infinity;
-    for (const s of q.samples) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
+    for (const s of q.draw || q.samples) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
     return best && best.deck != null ? best.deck + ROAD_LIFT : null; // (סבב 5) deck = הגובה הפיזי; המשטח ROAD_LIFT מעליו
   };
   const tris = [], curbs = [], marks = [];
