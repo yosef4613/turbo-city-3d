@@ -177,7 +177,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
-          const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6 };
+          const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
           for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -340,9 +340,10 @@ export default function create() {
       let best = null;
       for (const s of l) {
         const r = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-        if (r.d <= s.w && (!best || r.d < best.d)) best = { d: r.d, y: s.ya + (s.yb - s.ya) * r.t };
+        if (r.d <= s.w && (!best || r.d < best.d)) best = { d: r.d, y: s.ya + (s.yb - s.ya) * r.t, ext: s.ext };
       }
-      return best ? Math.round(best.y * 1000) / 1000 : null;
+      // קטעי "המשך" אחרי קצה הגשר (מטר מתחת לקרקע) — רק כדי שקצה הסיפון לא יתפשט כמישור; לצרכנים: אין כביש מוגבה כאן
+      return best && !best.ext ? Math.round(best.y * 1000) / 1000 : null;
     },
     signals: () => (fb ? fb.api.signals() : (graph.nodes || []).filter((n) => n.signal).map((n) => ({ nodeId: n.id, x: n.x, z: n.z }))),
     signalState(nodeId) {
