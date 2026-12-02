@@ -109,8 +109,10 @@ export default function create() {
   let prezOn = true;
   const prezMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   prezMat.name = 'city-prez';
-  function addPrez(m, t) {
-    const p = new THREE.Mesh(m.geometry, prezMat);
+  // geo — גיאומטריה משלה (אותם מאגרים, טווח אחר): רק החוסמים הגדולים — הבניינים ברמה 0, "שאר רחב"+מפושטים ברמה 1
+  // (בלי מעקות, פרטים קטנים ו"שאר דק": מעט פיקסלים, והמשולשים שלהם היו מוכפלים — +60k במשולשי השער)
+  function addPrez(m, t, geo) {
+    const p = new THREE.Mesh(geo, prezMat);
     p.name = 'city-prez' + m.name.slice('city-walls'.length);
     p.matrixAutoUpdate = false;
     p.castShadow = false; p.receiveShadow = false;
@@ -584,7 +586,9 @@ export default function create() {
           root.add(m);
           t.meshes.push(m);
           t.wm = m;
-          t.meshes.push(addPrez(m, t));
+          // [רמה 0: הבניינים המלאים | רמה 1: "שאר רחב" + המפושטים] — רציפים בשני הצדדים (A ישר, B במראה)
+          t.pz = t === pr.A ? [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1)] : [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1)];
+          t.pm = addPrez(m, t, share(wAttr, [t.pz[0], t.pz[1]], t.wBox));
         }
         if (gr[1] > 0) {
           tris += gr[1] / 3;
@@ -809,6 +813,7 @@ export default function create() {
     t.lod = lod;
     const o = lod * 2;
     if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
+    if (t.pm) { const p = lod >= 1 ? 2 : 0; t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]); }
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
