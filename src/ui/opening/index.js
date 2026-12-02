@@ -77,7 +77,12 @@ export function attachOpening(U) {
     if (sp && Number.isFinite(sp.x)) U.api('player', 'teleport', sp.x, sp.z, sp.heading || 0);
     film.stageAtTerminal();
     const shot = film.introShot();
-    if (shot) U.api('player', 'cameraCut', shot);
+    if (shot) {
+      U.api('player', 'cameraCut', { ...shot, then: 'hold' });
+      // נגמר לפי שעון אמיתי (במחשב איטי 2.6 שנ' משחק הן הרבה יותר), אלא אם התחיל בינתיים סרט / מסך פתיחה
+      clearTimeout(S.introT);
+      S.introT = setTimeout(() => { if (!film.playing && !title.on) U.api('player', 'cameraCut', null); }, (shot.duration || 2.6) * 1000);
+    }
     U.api('audio', 'setStation', 'off'); // זאב יבקש להדליק את הרדיו (R)
     U.api('player', 'setControlEnabled', true);
     U.handsUntil = performance.now() + 20000; // השיחה של זאב בדיבורית — הטלפון לא מכסה את יוסף ואת טיפ ההליכה
