@@ -175,6 +175,8 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
         // רכבים ב-low (סבב 4, m01: 29 קריאות צל ברכבים בנקודה אחת): כל רכב הטיל צל ב-4–5 רשתות (גוף, זכוכית, פרטים,
         // גלגלים). ב-low — רק הגוף (הילד הראשון של vehicle-N ב-vehicles), ורק עד VEH_SHADOW מ' מהמצלמה (cullCasters)
         o.userData.tcShadowNear = 0;
+        // השכבה הרחוקה של התנועה (traffic-far: רכבים מעבר ל-55 מ', קרונות, אוניות) — ב-low בלי צל, כמו רכב מלא מעבר ל-45 מ'
+        if (q && q.tight && o.name === 'traffic-far') { for (let i = 0; i < 3; i++) o.layers.disable(CASCADE_LAYER + i); mask = 0; }
         if (q && q.tight && o.parent && /^vehicle-/.test(o.parent.name) && o.parent.parent && o.parent.parent.name === 'vehicles') {
           if (o !== o.parent.children[0]) {
             for (let i = 0; i < 3; i++) o.layers.disable(CASCADE_LAYER + i);
