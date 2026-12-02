@@ -164,6 +164,191 @@ const T = {
   },
 };
 
+// ---- r7-cars2: 32 דגמים נוספים מהמחצבה (CAR_T) — המידות מותאמות לרכב האמיתי שהוא הייחוס (CAR_REF: אורך, רוחב, גובה ובין הסרנים
+// של הרכב האמיתי; האורכים והגבהים של הפרופיל — מהטבלה של המשחק הישן, ביחס), העיצוב מגיליון העיצוב (DESIGN_T + DESIGN_M) ומתוקן לפי
+// הייחוס, הצבעים לפי PAINTS (והצבעים של cars14 במשחק הישן), החישוקים לפי RIM_T. cat — הקבוצה באולם התצוגה.
+const X = {
+  // ---- עירוניות ----
+  polo: {
+    q: 'VH-HB-01', name: 'עירונית 5 דלתות', cat: 'city', kind: 'car', seats: 5, mass: 1150, power: 95, vmax: 52, drive: 'fwd', mu: 1.12, gears: 5, colors: [P.silver, P.pearl, P.blue, P.red, P.graphite, P.cream],
+    d: { L: 4.07, W: 1.75, H: 1.46, wb: 2.56, of: 0.833, hood: 1.018, ws: 0.712, roof: 1.648, rw: 0.366, trunk: 0.326, nose: 0.71, belt: 0.957, tail: 0.937, gc: 0.148, wd: 0.63 },
+    ds: { zf: 0.13, pf: 2.9, zr: 0.07, pr: 4.2, fl: 0.9, hl: 'rect', gr: 'slit', tl: 'L', doors: 4, tumble: 0.15, rim: 'alloy', feat: [] },
+  },
+  hothatch: {
+    q: 'VH-HB-02', name: 'האצ׳בק ספורטיבית', cat: 'city', kind: 'car', seats: 4, mass: 1400, power: 180, vmax: 69, drive: 'fwd', mu: 1.2, gears: 6, colors: [P.red, P.pearl, P.graphite, P.blue, P.black],
+    d: { L: 4.29, W: 1.79, H: 1.45, wb: 2.63, of: 0.935, hood: 1.126, ws: 0.794, roof: 1.609, rw: 0.429, trunk: 0.332, nose: 0.7, belt: 0.955, tail: 0.94, gc: 0.13, wd: 0.66 },
+    ds: { zf: 0.13, pf: 2.9, zr: 0.07, pr: 4.2, fl: 1.1, hl: 'slim', gr: 'wide', tl: 'L', doors: 2, tumble: 0.16, rim: 'sport', feat: ['roofBlack', 'roofSpoiler', 'lip'] },
+  },
+  micro: {
+    q: 'VH-HB-05', name: 'מיקרו', cat: 'city', kind: 'car', seats: 2, mass: 900, power: 60, vmax: 42, drive: 'rwd', mu: 1.08, gears: 6, colors: [P.red, P.pearl, P.orange, P.black, P.blue],
+    d: { L: 2.7, W: 1.66, H: 1.55, wb: 1.87, of: 0.45, hood: 0.45, ws: 0.75, roof: 1.1, rw: 0.25, trunk: 0.15, nose: 0.78, belt: 1, tail: 1, gc: 0.15, wd: 0.6 },
+    ds: { zf: 0.14, pf: 2.4, zr: 0.08, pr: 3.4, fl: 0.5, hl: 'round', gr: 'wide', tl: 'vert', doors: 2, tumble: 0.12, rim: 'alloy', feat: ['roofContrast'] },
+    doors: [[1.1, 2.2, 0.3, 1.48]],
+  },
+  evhatch: {
+    q: 'VH-HB-04', name: 'האצ׳בק חשמלית', cat: 'city', kind: 'car', seats: 5, mass: 1800, power: 150, vmax: 44, drive: 'rwd', mu: 1.12, gears: 1, ev: true, colors: [P.teal, P.pearl, P.graphite, P.silver, P.blue],
+    d: { L: 4.26, W: 1.81, H: 1.56, wb: 2.77, of: 0.734, hood: 0.745, ws: 1.054, roof: 1.747, rw: 0.405, trunk: 0.309, nose: 0.78, belt: 1, tail: 1, gc: 0.14, wd: 0.69 },
+    ds: { zf: 0.13, pf: 2.6, zr: 0.07, pr: 4, fl: 0.6, hl: 'wrap', gr: 'none', tl: 'line', doors: 4, tumble: 0.14, rim: 'aero', feat: ['roofBlack', 'lightLine'] },
+    doors: [[2.418, 3.461, 0.29, 1.5], [1.491, 2.375, 0.29, 1.5]],
+  },
+  // ---- משפחתיות ----
+  compact: {
+    q: 'VH-SD-01', name: 'סדאן קומפקטית', cat: 'family', kind: 'car', seats: 5, mass: 1350, power: 120, vmax: 55, drive: 'fwd', mu: 1.1, gears: 6, colors: CITY,
+    d: { L: 4.63, W: 1.78, H: 1.43, wb: 2.7, of: 0.876, hood: 1.331, ws: 0.598, roof: 1.447, rw: 0.434, trunk: 0.82, nose: 0.71, belt: 0.957, tail: 0.966, gc: 0.148, wd: 0.66 },
+    ds: { zf: 0.13, pf: 3.1, zr: 0.09, pr: 3.6, fl: 0.7, hl: 'rect', gr: 'slit', tl: 'L', doors: 4, rim: 'alloy', feat: [] },
+  },
+  liftback: {
+    q: 'VH-SD-03', name: 'ליפטבק', cat: 'family', kind: 'car', seats: 5, mass: 1400, power: 150, vmax: 62, drive: 'fwd', mu: 1.12, gears: 6, colors: CITY,
+    d: { L: 4.69, W: 1.83, H: 1.47, wb: 2.69, of: 0.95, hood: 1.348, ws: 0.684, roof: 1.319, rw: 0.782, trunk: 0.557, nose: 0.74, belt: 0.987, tail: 1.007, gc: 0.154, wd: 0.67 },
+    ds: { zf: 0.13, pf: 3.1, zr: 0.11, pr: 2.8, fl: 0.7, hl: 'split', gr: 'vslits', tl: 'L', doors: 4, rim: 'twin5', feat: ['hatchline'] },
+  },
+  wagon: {
+    q: 'VH-WG-01', name: 'סטיישן', cat: 'family', kind: 'car', seats: 5, mass: 1450, power: 150, vmax: 61, drive: 'fwd', mu: 1.1, gears: 6, colors: [P.silver, P.blue, P.graphite, P.pearl, P.seagreen, P.black],
+    d: { L: 4.69, W: 1.83, H: 1.47, wb: 2.69, of: 0.907, hood: 1.251, ws: 0.723, roof: 2.101, rw: 0.303, trunk: 0.313, nose: 0.72, belt: 0.97, tail: 0.95, gc: 0.14, wd: 0.64 },
+    ds: { zf: 0.12, pf: 3, zr: 0.05, pr: 5, fl: 0.7, hl: 'slim', gr: 'wide', tl: 'L', doors: 4, rim: 'alloy', feat: ['rails'] },
+    doors: [[2.413, 3.39, 0.29, 1.4], [1.417, 2.374, 0.29, 1.4]],
+  },
+  allroad: {
+    q: 'VH-WG-02', name: 'סטיישן מוגבהת', cat: 'family', kind: 'car', seats: 5, mass: 1650, power: 140, vmax: 58, drive: 'awd', mu: 1.1, gears: 6, colors: [P.seagreen, P.pearl, P.graphite, P.blue, P.cream],
+    d: { L: 4.87, W: 1.88, H: 1.6, wb: 2.75, of: 0.933, hood: 1.299, ws: 0.791, roof: 2.232, rw: 0.264, trunk: 0.284, nose: 0.8, belt: 1.02, tail: 1, gc: 0.21, wd: 0.73 },
+    ds: { zf: 0.1, pf: 3.4, zr: 0.05, pr: 4.6, fl: 1.3, hl: 'split', gr: 'big', tl: 'L', doors: 4, tumble: 0.13, rim: 'twin5', feat: ['rails', 'cladding'] }, tyre: 0.24,
+    doors: [[2.455, 3.521, 0.36, 1.55], [1.441, 2.415, 0.36, 1.55]],
+  },
+  sportsedan: {
+    q: 'VH-SD-05', name: 'סדאן ספורט', cat: 'sport', kind: 'car', seats: 5, mass: 1730, power: 375, vmax: 80, drive: 'rwd', mu: 1.28, gears: 6, colors: [P.blue, P.pearl, P.black, P.graphite, P.seagreen],
+    d: { L: 4.79, W: 1.9, H: 1.43, wb: 2.86, of: 0.836, hood: 1.417, ws: 0.719, roof: 1.297, rw: 0.619, trunk: 0.738, nose: 0.7, belt: 0.94, tail: 0.98, gc: 0.12, wd: 0.68 },
+    ds: { zf: 0.12, pf: 3.2, zr: 0.09, pr: 3.4, fl: 1.25, hl: 'slim', gr: 'vslits', tl: 'L', doors: 4, tumble: 0.2, rim: 'sport', feat: ['lip', 'roofBlack', 'quad'] }, tyre: 0.27,
+    doors: [[2.275, 3.323, 0.27, 1.38], [1.317, 2.235, 0.27, 1.38]],
+  },
+  // ---- ג׳יפים ורכבי שטח ----
+  crossover: {
+    q: 'VH-SU-01', name: 'קרוסאובר', cat: 'suv', kind: 'car', seats: 5, mass: 1600, power: 140, vmax: 52, drive: 'fwd', mu: 1.08, gears: 6, colors: CITY,
+    d: { L: 4.5, W: 1.87, H: 1.65, wb: 2.68, of: 0.837, hood: 1.125, ws: 0.675, roof: 1.969, rw: 0.375, trunk: 0.356, nose: 0.896, belt: 1.08, tail: 1.069, gc: 0.194, wd: 0.74 },
+    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'line', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['railsBlack', 'cladding'] }, tyre: 0.25,
+  },
+  minisuv: {
+    q: 'VH-SU-08', name: 'קרוסאובר קטן', cat: 'suv', kind: 'car', seats: 5, mass: 1250, power: 115, vmax: 49, drive: 'fwd', mu: 1.08, gears: 6, colors: [P.orange, P.pearl, P.graphite, P.red, P.blue],
+    d: { L: 4.18, W: 1.77, H: 1.56, wb: 2.56, of: 0.867, hood: 1.003, ws: 0.752, roof: 1.599, rw: 0.449, trunk: 0.376, nose: 0.88, belt: 1.03, tail: 1.02, gc: 0.17, wd: 0.67 },
+    ds: { zf: 0.1, pf: 3.8, zr: 0.06, pr: 4.5, fl: 1.4, hl: 'split', gr: 'big', tl: 'L', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['railsBlack', 'roofBlack', 'cladding'] },
+    doors: [[2.142, 3.125, 0.32, 1.5], [1.254, 2.1, 0.32, 1.5]],
+  },
+  offroader: {
+    q: 'VH-SU-04', name: 'רכב שטח קלאסי', cat: 'suv', kind: 'car', seats: 7, mass: 2200, power: 150, vmax: 47, drive: 'awd', mu: 1.05, gears: 6, colors: [P.pearl, P.silver, P.graphite, P.black, P.cream],
+    d: { L: 4.84, W: 1.89, H: 1.85, wb: 2.79, of: 0.85, hood: 1.16, ws: 0.484, roof: 2.84, rw: 0.121, trunk: 0.235, nose: 0.984, belt: 1.161, tail: 1.132, gc: 0.25, wd: 0.77 },
+    ds: { zf: 0.06, pf: 7, zr: 0.05, pr: 5.5, fl: 1.9, hl: 'rect', gr: 'vslits', tl: 'vert', doors: 4, tumble: 0.07, rim: 'offroad', feat: ['spare', 'rails', 'cladding'] }, tyre: 0.27,
+  },
+  coupesuv: {
+    q: 'VH-SU-05', name: 'קרוסאובר קופה', cat: 'suv', kind: 'car', seats: 5, mass: 1900, power: 250, vmax: 66, drive: 'awd', mu: 1.15, gears: 6, colors: [P.graphite, P.pearl, P.blue, P.black, P.silver],
+    d: { L: 4.75, W: 1.92, H: 1.62, wb: 2.86, of: 0.869, hood: 1.207, ws: 0.713, roof: 1.534, rw: 0.772, trunk: 0.524, nose: 0.88, belt: 1.06, tail: 1.02, gc: 0.19, wd: 0.74 },
+    ds: { zf: 0.09, pf: 4.6, zr: 0.09, pr: 3.4, fl: 1.5, hl: 'slim', gr: 'vslits', tl: 'line', doors: 4, tumble: 0.14, rim: 'twin5', feat: ['cladding'] }, tyre: 0.26,
+  },
+  evsuv: {
+    q: 'VH-SU-07', name: 'קרוסאובר חשמלי', cat: 'suv', kind: 'car', seats: 5, mass: 2000, power: 230, vmax: 51, drive: 'awd', mu: 1.12, gears: 1, ev: true, colors: [P.silver, P.pearl, P.black, P.graphite, P.teal],
+    d: { L: 4.64, W: 1.89, H: 1.61, wb: 3, of: 0.805, hood: 1.005, ws: 0.918, roof: 1.953, rw: 0.377, trunk: 0.387, nose: 0.82, belt: 1, tail: 1.05, gc: 0.16, wd: 0.74 },
+    ds: { zf: 0.06, pf: 5, zr: 0.04, pr: 5.5, fl: 1, hl: 'rect', gr: 'none', tl: 'line', doors: 4, tumble: 0.1, rim: 'aero', feat: ['railsBlack'] }, tyre: 0.25,
+    doors: [[2.533, 3.586, 0.31, 1.56], [1.498, 2.494, 0.31, 1.56]],
+  },
+  // ---- מיניוואנים ----
+  mpv: {
+    q: 'VH-MV-01', name: 'מיניוואן גדולה', cat: 'mpv', kind: 'car', seats: 8, mass: 2050, power: 180, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: CITY,
+    d: { L: 5.17, W: 1.99, H: 1.77, wb: 3.06, of: 1.009, hood: 0.912, ws: 1.014, roof: 2.737, rw: 0.203, trunk: 0.304, nose: 0.885, belt: 1.046, tail: 1.026, gc: 0.161, wd: 0.7 },
+    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'alloy', feat: [] }, tyre: 0.24,
+  },
+  // ---- טנדרים ----
+  workpickup: {
+    q: 'VH-PK-01', name: 'טנדר עבודה', cat: 'pickup', kind: 'car', seats: 2, mass: 1700, power: 150, vmax: 47, drive: 'rwd', mu: 1.05, gears: 6, colors: [P.pearl, P.silver, P.graphite, P.blue],
+    d: { L: 5.27, W: 1.8, H: 1.7, wb: 3.09, of: 0.943, hood: 1.386, ws: 0.537, roof: 0.83, rw: 0.098, trunk: 2.42, nose: 0.953, belt: 1.14, tail: 1.102, gc: 0.215, floor: 0.822, wd: 0.76 },
+    ds: { zf: 0.08, pf: 5, zr: 0.03, pr: 8, fl: 1.7, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.09, rim: 'steel', feat: ['bed'] }, tyre: 0.24,
+  },
+  offpickup: {
+    q: 'VH-PK-04', name: 'טנדר שטח', cat: 'pickup', kind: 'car', seats: 5, mass: 2450, power: 290, vmax: 52, drive: 'awd', mu: 1.08, gears: 6, colors: [P.orange, P.graphite, P.pearl, P.black, P.blue],
+    d: { L: 5.38, W: 2.03, H: 1.92, wb: 3.27, of: 0.941, hood: 1.445, ws: 0.548, roof: 1.544, rw: 0.1, trunk: 1.744, nose: 1.12, belt: 1.3, tail: 1.22, gc: 0.27, floor: 0.95, wd: 0.83 },
+    ds: { zf: 0.07, pf: 5.5, zr: 0.03, pr: 8, fl: 2.1, hl: 'rect', gr: 'big', tl: 'vert', doors: 4, tumble: 0.09, rim: 'offroad', feat: ['bed', 'cladding', 'rollbar'] }, tyre: 0.3,
+    doors: [[2.909, 3.886, 0.42, 1.78], [2.022, 2.869, 0.42, 1.78]],
+  },
+  // ---- ספורט ----
+  muscle: {
+    q: 'VH-SP-04', name: 'קופה שרירים', cat: 'sport', kind: 'car', seats: 4, mass: 1750, power: 330, vmax: 69, drive: 'rwd', mu: 1.22, gears: 6, colors: [P.orange, P.red, P.black, P.blue, P.yellow, P.graphite],
+    d: { L: 4.79, W: 1.92, H: 1.38, wb: 2.72, of: 0.95, hood: 1.703, ws: 0.724, roof: 1.064, rw: 0.585, trunk: 0.713, nose: 0.71, belt: 0.934, tail: 0.974, gc: 0.132, wd: 0.7 },
+    ds: { zf: 0.12, pf: 3.4, zr: 0.12, pr: 2.9, fl: 1.5, hl: 'rect', gr: 'big', tl: 'vert', doors: 2, tumble: 0.22, rim: 'sport', feat: ['stripes', 'spoiler'] }, tyre: 0.28,
+  },
+  midengine: {
+    q: 'VH-SP-02', name: 'מכונית־על', cat: 'sport', kind: 'car', seats: 2, mass: 1420, power: 530, vmax: 93, drive: 'rwd', mu: 1.4, gears: 6, colors: [P.orange, P.pearl, P.black, P.blue, P.yellow],
+    d: { L: 4.54, W: 1.93, H: 1.2, wb: 2.67, of: 1.022, hood: 1.009, ws: 0.989, roof: 0.726, rw: 0.928, trunk: 0.888, nose: 0.488, belt: 0.793, tail: 0.966, gc: 0.102, wd: 0.68 },
+    ds: { zf: 0.2, pf: 2.2, zr: 0.12, pr: 2.9, fl: 1.9, hl: 'slim', gr: 'intakes', tl: 'line', doors: 2, tumble: 0.28, rim: 'sport', feat: ['sideIntake', 'diffuser', 'spoiler'] }, tyre: 0.29,
+  },
+  // ---- יוקרה ----
+  exec: {
+    q: 'VH-PR-01', name: 'סדאן פרימיום', cat: 'lux', kind: 'car', seats: 5, mass: 1800, power: 250, vmax: 69, drive: 'rwd', mu: 1.18, gears: 6, colors: [P.black, P.silver, P.graphite, P.pearl, P.blue],
+    d: { L: 4.94, W: 1.87, H: 1.48, wb: 2.98, of: 0.887, hood: 1.501, ws: 0.639, roof: 1.501, rw: 0.465, trunk: 0.833, nose: 0.725, belt: 0.987, tail: 1.027, gc: 0.141, wd: 0.7 },
+    ds: { zf: 0.14, pf: 3, zr: 0.1, pr: 3.4, fl: 0.8, hl: 'split', gr: 'vslits', tl: 'L', doors: 4, tumble: 0.16, rim: 'multi', feat: ['sun', 'chromeLine'] },
+  },
+  gt: {
+    q: 'VH-PR-03', name: 'גרנד טורר', cat: 'lux', kind: 'car', seats: 4, mass: 1900, power: 390, vmax: 69, drive: 'rwd', mu: 1.25, gears: 6, colors: [P.graphite, P.black, P.silver, P.bordeaux, P.blue],
+    d: { L: 4.85, W: 1.9, H: 1.34, wb: 2.82, of: 0.884, hood: 1.664, ws: 0.685, roof: 0.999, rw: 0.666, trunk: 0.837, nose: 0.67, belt: 0.914, tail: 0.964, gc: 0.122, wd: 0.7 },
+    ds: { zf: 0.18, pf: 2.6, zr: 0.1, pr: 3.4, fl: 1, hl: 'slim', gr: 'wide', tl: 'line', doors: 2, tumble: 0.2, rim: 'multi', feat: ['hoodvents', 'quad'] }, tyre: 0.27,
+  },
+  luxsuv: {
+    q: 'VH-PR-04', name: 'שטח יוקרתי', cat: 'lux', kind: 'car', seats: 5, mass: 2100, power: 250, vmax: 68, drive: 'awd', mu: 1.15, gears: 6, colors: [P.black, P.pearl, P.silver, P.graphite, P.blue],
+    d: { L: 4.93, W: 1.98, H: 1.7, wb: 2.9, of: 0.918, hood: 1.237, ws: 0.696, roof: 2.223, rw: 0.387, trunk: 0.387, nose: 0.92, belt: 1.1, tail: 1.08, gc: 0.21, wd: 0.76 },
+    ds: { zf: 0.1, pf: 4, zr: 0.07, pr: 4.5, fl: 1.3, hl: 'split', gr: 'big', tl: 'line', doors: 4, tumble: 0.13, rim: 'multi', feat: ['rails', 'sun'] }, tyre: 0.27,
+  },
+  limo: {
+    q: 'VH-LM-01', name: 'לימוזינה', cat: 'lux', kind: 'car', seats: 8, mass: 2700, power: 240, vmax: 55, drive: 'rwd', mu: 1.1, gears: 6, colors: [P.black, P.pearl, P.silver],
+    d: { L: 8.53, W: 1.99, H: 1.48, wb: 6.17, of: 1.07, hood: 1.55, ws: 0.7, roof: 4.6, rw: 0.55, trunk: 1.13, nose: 0.73, belt: 0.98, tail: 1, gc: 0.15, wd: 0.7 },
+    // העמודים של המתיחה (מהישן: ‎3.375, 4.925, 5.90 מ׳ מהזנב → מהחרטום)
+    ds: { zf: 0.07, pf: 3.2, zr: 0.06, pr: 3.4, fl: 0.6, hl: 'slim', gr: 'big', tl: 'line', doors: 4, rim: 'multi', feat: ['chromeLine'], pillars: [2.63, 3.605, 5.155] },
+    doors: [[5.95, 7, 0.3, 1.4], [3.4, 4.9, 0.3, 1.42]],
+  },
+  // ---- מסחריות ----
+  citivan: {
+    q: 'VH-VN-03', name: 'ואן חלוקה קטן', cat: 'work', kind: 'car', seats: 2, mass: 1700, power: 110, vmax: 45, drive: 'fwd', mu: 1.05, gears: 6, colors: [P.pearl, P.silver, P.red, P.blue],
+    d: { L: 4.9, W: 1.9, H: 2, wb: 2.94, of: 0.873, hood: 0.731, ws: 0.624, roof: 3.368, rw: 0, trunk: 0.178, nose: 0.873, belt: 1, tail: 0.982, gc: 0.18, wd: 0.66, cab: 1.069 },
+    ds: { zf: 0.07, pf: 5, zr: 0.03, pr: 9, fl: 0.6, hl: 'rect', gr: 'slit', tl: 'vert', doors: 2, tumble: 0.05, rim: 'van', feat: ['vanBox'] }, tyre: 0.23,
+  },
+  cargovan: {
+    q: 'VH-VN-01', name: 'ואן מטען', cat: 'work', kind: 'car', seats: 3, mass: 2300, power: 130, vmax: 44, drive: 'rwd', mu: 1.02, gears: 6, colors: [P.pearl, P.silver, P.blue, P.graphite],
+    d: { L: 5.5, W: 2, H: 2.35, wb: 3.4, of: 0.95, hood: 0.78, ws: 0.72, roof: 3.82, rw: 0, trunk: 0.18, nose: 0.98, belt: 1.12, tail: 1.1, gc: 0.19, wd: 0.7, cab: 1.25 },
+    ds: { zf: 0.06, pf: 5.5, zr: 0.03, pr: 9, fl: 0.5, hl: 'rect', gr: 'slit', tl: 'vert', doors: 2, tumble: 0.04, rim: 'van', feat: ['vanBox'] }, tyre: 0.23,
+  },
+  delivan: {
+    q: 'VS-DL-01', name: 'ואן משלוחים', cat: 'work', kind: 'car', seats: 2, mass: 2400, power: 130, vmax: 44, drive: 'rwd', mu: 1.02, gears: 6, colors: [P.pearl], livery: 'deliv',
+    d: { L: 5.5, W: 2, H: 2.4, wb: 3.4, of: 0.95, hood: 0.78, ws: 0.72, roof: 3.82, rw: 0, trunk: 0.18, nose: 0.98, belt: 1.12, tail: 1.1, gc: 0.19, wd: 0.7, cab: 1.25 },
+    ds: { zf: 0.06, pf: 5.5, zr: 0.03, pr: 9, fl: 0.5, hl: 'wrap', gr: 'wide', tl: 'vert', doors: 2, tumble: 0.04, rim: 'van', feat: ['vanBox'] }, tyre: 0.23,
+  },
+  servicevan: {
+    q: 'VS-GS-01', name: 'ואן שירות', cat: 'work', kind: 'car', seats: 3, mass: 2100, power: 120, vmax: 44, drive: 'rwd', mu: 1.02, gears: 6, colors: ['#2E7D5B'], livery: 'svc',
+    d: { L: 5, W: 1.95, H: 2.2, wb: 3.091, of: 0.864, hood: 0.727, ws: 0.655, roof: 3.436, rw: 0, trunk: 0.182, nose: 0.937, belt: 1.071, tail: 1.052, gc: 0.19, wd: 0.7, cab: 1.136 },
+    ds: { zf: 0.06, pf: 5.5, zr: 0.03, pr: 9, fl: 0.5, hl: 'rect', gr: 'slit', tl: 'vert', doors: 2, tumble: 0.05, rim: 'van', feat: ['vanBox', 'beaconAmber'] }, tyre: 0.23,
+  },
+  lighttruck: {
+    q: 'VH-TR-01', name: 'משאית קלה', cat: 'heavy', kind: 'truck', seats: 2, mass: 6500, power: 170, vmax: 31, drive: 'rwd', mu: 0.96, gears: 6, colors: [P.blue, P.pearl, P.red, P.seagreen, P.orange],
+    d: { L: 7.4, W: 2.45, H: 2.75, wb: 4.2, of: 1.2, hood: 0.18, ws: 0.32, roof: 1.6, rw: 0.02, trunk: 5.28, nose: 1.3, belt: 1.47, tail: 1.3, gc: 0.25, wd: 0.92 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['dropside'] },
+  },
+  // ---- שירות ----
+  taximpv: {
+    q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',
+    d: { L: 4.8, W: 1.85, H: 1.72, wb: 2.9, of: 0.95, hood: 0.92, ws: 0.95, roof: 2.45, rw: 0.2, trunk: 0.28, nose: 0.88, belt: 1.04, tail: 1.02, gc: 0.16, wd: 0.68 },
+    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'van', feat: ['taxiSign'] }, tyre: 0.23,
+  },
+  policesuv: {
+    q: 'VS-PL-02', name: 'ניידת שטח', cat: 'service', kind: 'car', seats: 5, mass: 2100, power: 250, vmax: 60, drive: 'awd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
+    d: { L: 4.9, W: 1.95, H: 1.75, wb: 2.88, of: 0.94, hood: 1.22, ws: 0.66, roof: 2.42, rw: 0.25, trunk: 0.35, nose: 0.94, belt: 1.11, tail: 1.09, gc: 0.21, wd: 0.76 },
+    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'vert', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['pushguard', 'beacon'] }, tyre: 0.26,
+  },
+  maint: {
+    q: 'VS-MN-01', name: 'טנדר תחזוקה', cat: 'service', kind: 'car', seats: 5, mass: 2200, power: 150, vmax: 47, drive: 'rwd', mu: 1.05, gears: 6, colors: ['#F08A1C'], livery: 'maint',
+    d: { L: 5.35, W: 1.9, H: 1.95, wb: 3.22, of: 0.921, hood: 1.407, ws: 0.545, roof: 1.536, rw: 0.099, trunk: 1.764, nose: 1.02, belt: 1.22, tail: 1.18, gc: 0.23, floor: 0.88, wd: 0.78 },
+    ds: { zf: 0.08, pf: 5, zr: 0.03, pr: 8, fl: 1.7, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.09, rim: 'steel', feat: ['bed', 'beaconAmber'] }, tyre: 0.26,
+  },
+  pumper: {
+    q: 'VS-FR-02', name: 'כבאית מים', cat: 'service', kind: 'truck', seats: 6, mass: 13000, power: 300, vmax: 32, drive: 'rwd', mu: 0.95, gears: 6, colors: ['#C41E1E'], livery: 'fire', siren: true,
+    d: { L: 8.6, W: 2.5, H: 3.2, wb: 4.164, of: 1.267, hood: 0.272, ws: 0.317, roof: 2.037, rw: 0.018, trunk: 5.957, nose: 1.4, belt: 1.55, tail: 1.4, gc: 0.28, wd: 0.95, box: 3.2 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'quad', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.03, rim: 'truck', feat: ['beacon', 'shutters'] },
+  },
+};
+
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
 // ht/tt — הקצה העליון, hh/th — הגובה, hx0/hx1, tx0/tx1 — הקצוות; ind — איתות עגול נפרד [x, y, r]; gw/gy0/gy1 — הגריל; pf/pr — הלוחיות
