@@ -119,7 +119,8 @@ export function createCar(type, color, lod, env) {
       }
     },
     dispose() {
-      grp.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      // הגאומטריה במטמון של mesh_car (משותפת) — לא משחררים; רק את ההבזקים שנבנו כאן
+      glowGeo.dispose();
       paint.dispose(); lightM.dispose(); glowM.dispose(); glassM.dispose();
       if (wheels) wheels.dispose();
     },

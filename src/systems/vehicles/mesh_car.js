@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS } from './geo.js';
 import { makeShape, stations, loft, surf } from './body.js';
 import { buildWheel } from './mesh_wheel.js';
+import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
 
@@ -122,33 +123,71 @@ function skin(S, info, B, lod, extraSt) {
     if (af > 0 && i < 7) ao *= 1 - 0.28 * af * (1 - smooth(S.r * 1.6, S.r * 2.4, y));
     return ao;
   };
+  const ORD_R = [0, 1, 2, 1, 3, 2], ORD_L = [0, 2, 1, 1, 2, 3];
+  const doorA = new Map();
   loft(S, st, lod, (s, i0, i1, side, q) => {
     const d = (st[s] + st[s + 1]) / 2;
-    const ym = (q[0][0][1] + q[3][0][1]) / 2, xm = Math.abs((q[0][0][0] + q[3][0][0]) / 2);
+    const ym = (q[1] + q[19]) / 2, xm = Math.abs((q[0] + q[18]) / 2);
     const c = cls(d, i0, ym, xm, side > 0);
     if (c.skip) return;
     const tgt = c.to === 'glass' ? B.glass : c.to === 'detail' ? B.detail : B.shell;
     let a = c.a || {};
-    if (fd && i0 >= 2 && i0 <= 15 && d > fd[0] + 0.004 && d < fd[1] - 0.004) a = { ...a, g: side > 0 ? 2 : 1 };
+    if (fd && i0 >= 2 && i0 <= 15 && d > fd[0] + 0.004 && d < fd[1] - 0.004) {
+      // מטמון של עותק עם g (הדלת) — בלי הקצאה לכל פאה
+      let m = doorA.get(a); if (!m) { m = [{ ...a, g: 1 }, { ...a, g: 2 }]; doorA.set(a, m); }
+      a = m[side > 0 ? 1 : 0];
+    }
     // a=(s,i) b=(s,i+1) c=(s+1,i) d=(s+1,i+1); ימין — a,b,c / b,d,c (נורמל החוצה), שמאל — הפוך
-    const order = side > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3];
-    for (const k of order) {
-      const [p, n] = q[k];
-      const aa = tgt === B.shell ? { ...a, ao: AOF(p[1], i0, st[s + (k >> 1)]) } : a;
-      tgt.vert(p[0], p[1], p[2], n[0], n[1], n[2], aa, p[2] * 6, p[1] * 6 + p[0] * 6);
+    const order = side > 0 ? ORD_R : ORD_L;
+    const sh = tgt === B.shell;
+    for (let t = 0; t < 6; t++) {
+      const k = order[t], w = k * 6;
+      const x = q[w], y = q[w + 1], z = q[w + 2];
+      tgt.vert(x, y, z, q[w + 3], q[w + 4], q[w + 5], a, z * 6, y * 6 + x * 6, sh ? AOF(y, i0, st[s + (k >> 1)]) : undefined);
     }
   });
   return st;
 }
 
 // ---------- הכניסה: בונה הכול לדגם ----------
+// מטמון לפי דגם ורמה: כל דגם נבנה פעם אחת ומשותף לכל המופעים (index.js מוסיף לו glowGeo/wheelGeo — גם הם פעם אחת)
+const CACHE = new Map();
 export function buildCar(info, lod = false) {
   const level = lod === true ? 2 : lod === false || lod == null ? 0 : Math.max(0, Math.min(2, lod | 0));
+  const key = info.id + ':' + level;
+  const hit = CACHE.get(key);
+  if (hit) return hit;
+  const out = buildCarNow(info, level);
+  CACHE.set(key, out);
+  return out;
+}
+// בנייה מראש של כל הדגמים (מאחורי מסך הטעינה — vehicles.prewarm): L0 (+L1) ו-L2, וגלגלים בכל הרמות.
+// מחזיר Promise; בונה דגם אחד בכל "פרוסה" (setTimeout 0) כדי שמסך הטעינה לא ייתקע. → { n, ms }
+export function prebuildCars(types = null) {
+  const list = (types || TYPES).map((t) => mkInfo(t)).filter((i) => i && i.kind !== 'boat');
+  const t0 = performance.now();
+  return new Promise((resolve) => {
+    let k = 0;
+    const step = () => {
+      const t1 = performance.now();
+      while (k < list.length && performance.now() - t1 < 12) {
+        const info = list[k++];
+        buildCar(info, false); buildCar(info, true);
+        const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
+        for (const lv of [false, 1, true]) buildWheel(info.r, info.tw, style, lv, info);
+      }
+      if (k < list.length) setTimeout(step, 0); else resolve({ n: list.length, ms: Math.round(performance.now() - t0) });
+    };
+    step();
+  });
+}
+
+function buildCarNow(info, level) {
   const out = buildLevel(info, level);
   if (level === 0) {
     LOOK.set(info.id, lookData(out.S, info, out.door));
     // רמת הביניים (40–70 מ'): look.js מחליף אליה לפי המרחק
-    const l1 = buildLevel(info, 1);
+    const l1 = buildCar(info, 1);
     for (const k of ['shell', 'glass', 'detail', 'lights']) {
       out[k].userData.tcLv = 0; out[k].userData.tcAlt = l1[k];
       l1[k].userData.tcLv = 1; l1[k].userData.tcAlt = out[k];
@@ -215,7 +254,7 @@ function lookData(S, info, door) {
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)
 export function lightsGeo(b) {
   const g = b.build('detail');
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(), 2));
   return g;
 }
 

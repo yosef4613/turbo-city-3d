@@ -285,7 +285,7 @@ export function stations(S, lod, extra = []) {
 }
 
 // הלופט: מיקומים ונורמלים חלקים (נורמלים נפרדים לתחתית ולעור — קצה חד בסף), וקריאה ל-emit לכל פאה
-// emit(s, i, right, quad[4] = [[p,n],…] בסדר a,b,c,d) — a=(s,i) b=(s,i+1) c=(s+1,i) d=(s+1,i+1)
+// emit(s, i0, i1, side, q, st, secs) — q: Float32Array(24) = 4 פינות × [x,y,z,nx,ny,nz] בסדר a=(s,i) b=(s,i+1) c=(s+1,i) d=(s+1,i+1)
 export function loft(S, st, lod, emit) {
   const sub = SUB[lod] || null;
   const idx = sub || Array.from({ length: NS }, (_, i) => i);
@@ -323,9 +323,12 @@ export function loft(S, st, lod, emit) {
   for (let s = 0; s < nSt; s++) for (const j of [0, M - 1]) for (const gN of NN) {
     const o = (s * M + j) * 3; gN[o] = 0; const l = Math.hypot(gN[o + 1], gN[o + 2]) || 1; gN[o + 1] /= l; gN[o + 2] /= l;
   }
-  const V = (s, j, grp, side) => {
-    const o = (s * M + j) * 2, gN = NN[grp], q = (s * M + j) * 3;
-    return [[side * P[o], P[o + 1], z(s)], [side * gN[q], gN[q + 1], gN[q + 2]]];
+  // q — מאגר אחד לשימוש חוזר: 4 פינות × (מיקום 3 + נורמל 3), בסדר a,b,c,d (בלי הקצאות לכל פאה)
+  const q = new Float32Array(24);
+  const put = (k, s, j, gN, side) => {
+    const o = (s * M + j) * 2, n = (s * M + j) * 3, w = k * 6;
+    q[w] = side * P[o]; q[w + 1] = P[o + 1]; q[w + 2] = st[s] - S.L / 2;
+    q[w + 3] = side * gN[n]; q[w + 4] = gN[n + 1]; q[w + 5] = gN[n + 2];
   };
   for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
     const ax = P[(s * M + j) * 2], ay = P[(s * M + j) * 2 + 1], bx = P[(s * M + j + 1) * 2], by = P[(s * M + j + 1) * 2 + 1];
@@ -334,9 +337,9 @@ export function loft(S, st, lod, emit) {
     const e1 = Math.abs(ax - bx) + Math.abs(ay - by), e2 = Math.abs(cx - dx) + Math.abs(cy - dy);
     const e3 = Math.abs(ax - cx) + Math.abs(ay - cy) + Math.abs(st[s + 1] - st[s]);
     if ((e1 < 1e-5 && e2 < 1e-5) || e3 < 1e-6) continue;
-    const grp = grpOf(j);
-    for (const side of [1, -1]) {
-      const q = [V(s, j, grp, side), V(s, j + 1, grp, side), V(s + 1, j, grp, side), V(s + 1, j + 1, grp, side)];
+    const gN = NN[grpOf(j)];
+    for (let side = 1; side >= -1; side -= 2) {
+      put(0, s, j, gN, side); put(1, s, j + 1, gN, side); put(2, s + 1, j, gN, side); put(3, s + 1, j + 1, gN, side);
       emit(s, idx[j], idx[j + 1], side, q, st, secs);
     }
   }
@@ -370,18 +373,18 @@ export function surf(S) {
     const end = Math.min(L * 0.5, S.dA + 0.2);
     let lo = 0, hi = -1;
     const xx = Math.max(x, 0.004);
-    for (let d = 0; d <= end; d += 0.015) { if (sideX(d, y, ALL) >= xx) { hi = d; lo = Math.max(0, d - 0.015); break; } }
+    for (let d = 0; d <= end; d += 0.04) { if (sideX(d, y, ALL) >= xx) { hi = d; lo = Math.max(0, d - 0.04); break; } }
     if (hi < 0) return null;
-    for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (sideX(m, y, ALL) >= xx) hi = m; else lo = m; }
+    for (let i = 0; i < 11; i++) { const m = (lo + hi) / 2; if (sideX(m, y, ALL) >= xx) hi = m; else lo = m; }
     return hi;
   }
   function rearD(x, y) {
     const end = Math.max(L * 0.5, S.dB - 0.2);
     let lo = -1, hi = L;
     const xx = Math.max(x, 0.004);
-    for (let d = L; d >= end; d -= 0.015) { if (sideX(d, y, ALL) >= xx) { lo = d; hi = Math.min(L, d + 0.015); break; } }
+    for (let d = L; d >= end; d -= 0.04) { if (sideX(d, y, ALL) >= xx) { lo = d; hi = Math.min(L, d + 0.04); break; } }
     if (lo < 0) return null;
-    for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (sideX(m, y, ALL) >= xx) lo = m; else hi = m; }
+    for (let i = 0; i < 11; i++) { const m = (lo + hi) / 2; if (sideX(m, y, ALL) >= xx) lo = m; else hi = m; }
     return lo;
   }
   const ty1 = (pts, x) => {
