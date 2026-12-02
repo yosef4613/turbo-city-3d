@@ -26,6 +26,7 @@ export const PROBE_VARIANTS = [
   { id: 'noshpass', name: 'בלי מעבר הצל (המפה לא מצוירת)', shadowPass: false },
   { id: 'noshadow', name: 'בלי צל בכלל (גם הדגימה)', shadows: false },
   { id: 'nosky', name: 'בלי שמיים', hide: (t, n, m, o, h) => o === h.sky },
+  { id: 'skyfull', name: 'שמיים מלאים (במקום הקובייה האפויה)', skyFull: true },
   { id: 'nowater', name: 'בלי מים', hide: (t, n, m, o, h) => o === h.water || /^render:water/.test(t) || /world-(sea|river|lake)/.test(n) },
   { id: 'noveg', name: 'בלי צמחייה', hide: (t, n, m) => /^world/.test(t) && /veg|tree|shrub|reed|grass/i.test(n + ' ' + m) },
   { id: 'noterrain', name: 'בלי השטח (קרקע)', hide: (t, n, m) => /^world/.test(t) && /terrain|world-ground/i.test(n + ' ' + m) },
@@ -108,6 +109,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.shadowPass === false) hooks.setShadowPass(!on);
     if (v.shadows === false) hooks.setShadows(!on);
     if (v.composer && hooks.setComposer) hooks.setComposer(on);
+    if (v.skyFull && hooks.setSkyFull) hooks.setSkyFull(on);
     if (v.rt16 && hooks.setRt16) hooks.setRt16(on);
     if (v.city) applyCity(v.city, on);
     if (v.pcf5 && hooks.setPcf5) hooks.setPcf5(on);
