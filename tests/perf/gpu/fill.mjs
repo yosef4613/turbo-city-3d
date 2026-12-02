@@ -4,6 +4,7 @@
 // פרגמנט שנכשל בבדיקת העומק לא מוצלל בכלל. לכן לכל קטגוריה (שמיים, מים, שטח, כבישים/בסיסים, צמחייה, עיר, רכבים):
 //   · raster — כל הפרגמנטים שהרשתות שלה מייצרות (בלי בדיקת עומק) · shaded — רק אלה שעוברים את בדיקת העומק ברגע הציור
 //     (בסדר הציור האמיתי) — נספרים ב-stencil (INCR על מעבר עומק) לתוך מאגר משלנו.
+//   · visible — כמה פרגמנטים שלה נשארים בתמונה בסוף (ההפרש מ-shaded = overdraw שנשאר).
 //   · זמן SwiftShader של הקטגוריה בלי בדיקת עומק (msRaster), ושל הקודקודים בלבד (scissor ריק: msVtx).
 //   · הערכה = msVtx + (msRaster − msVtx) × shaded / raster  ("SwiftShader-ms עם early-Z"). במים (discard מעל היבשה):
 //     raster/shaded נספרים עם חומר בסיסי (כל הפרגמנטים), ופרגמנט שנזרק נחשב 10% מהעלות.
@@ -117,7 +118,11 @@ for (const tod of TODS) {
       gl.viewport(0, 0, w, h);
       const dt = gl.isEnabled(gl.DEPTH_TEST), st = gl.isEnabled(gl.STENCIL_TEST), sc = gl.isEnabled(gl.SCISSOR_TEST);
       const sm = gl.getParameter(gl.STENCIL_WRITEMASK);
-      if (mode.kind === 'shaded' || mode.kind === 'shadedReal') {
+      if (mode.kind === 'visible') {
+        // מה שנשאר בתמונה בסוף: כל פרגמנט שעובר את בדיקת העומק כותב 1 (שלנו) או 0 (אחר) ל-stencil
+        gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, cur.mine ? 1 : 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); gl.stencilMask(255);
+        draw();
+      } else if (mode.kind === 'shaded' || mode.kind === 'shadedReal') {
         if (cur.mine) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.stencilMask(255); } else gl.disable(gl.STENCIL_TEST);
         draw();
       } else if (cur.mine && mode.kind === 'count') {
@@ -186,7 +191,7 @@ for (const tod of TODS) {
     };
     const measure = (cat) => {
       const res = { cat };
-      const kinds = COUNT_OVR.has(cat) ? ['shaded', 'shadedReal', 'count', 'raster', 'raster', 'vtx', 'vtx'] : ['shaded', 'raster', 'raster', 'vtx', 'vtx'];
+      const kinds = COUNT_OVR.has(cat) ? ['shaded', 'shadedReal', 'count', 'raster', 'raster', 'vtx', 'vtx'] : ['shaded', 'visible', 'raster', 'raster', 'vtx', 'vtx'];
       for (const kind of kinds) { // פעמיים: הראשונה מחממת (קומפילציה של SwiftShader למצב החדש)
         mode = { cat, kind, ms: 0 };
         clearAll();
@@ -195,6 +200,7 @@ for (const tod of TODS) {
         mode = null;
         if (k === 'shaded') res.shaded = count().frags;
         else if (k === 'shadedReal') res.survived = count().frags;
+        else if (k === 'visible') res.visible = count().frags;
         else if (k === 'count') res.raster = count().frags;
         else if (k === 'raster') { const c = count(); if (!COUNT_OVR.has(cat)) { res.raster = c.frags; res.sat = c.sat; } res.msRaster = ms; }
         else res.msVtx = ms;
@@ -252,7 +258,7 @@ for (const run of out.runs) {
     if (s.missing) { console.log(`  ${s.id}: חסר`); continue; }
     const shadedAll = Object.values(s.cats).reduce((a, c) => a + c.shaded, 0);
     console.log(`  ${s.id}: הערכה ${f0(s.est)} (בלי early-Z ${f0(s.noZ)}) · מוצללים ${k(shadedAll)} = ${(shadedAll / s.px).toFixed(2)}× המסך · צל ${f0(s.shadow)} · post ${f0(s.post)}`);
-    console.log('     ' + Object.values(s.cats).sort((a, b) => b.est - a.est).map((c) => `${c.cat} ${f0(c.est)} [${k(c.shaded)}/${k(c.raster)}, ק ${f0(c.msVtx)}]`).join(' · '));
+    console.log('     ' + Object.values(s.cats).sort((a, b) => b.est - a.est).map((c) => `${c.cat} ${f0(c.est)} [${c.visible != null ? k(c.visible) + '/' : ''}${k(c.shaded)}/${k(c.raster)}, ק ${f0(c.msVtx)}]`).join(' · '));
   }
   if (run.errors.length) console.log('  שגיאות:', run.errors.join(' | '));
 }
