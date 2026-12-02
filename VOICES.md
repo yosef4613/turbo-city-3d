@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 258 מתוך 756** (עודכן 2026-12-02 19:50 UTC).
+**הוקלטו: 261 מתוך 756** (עודכן 2026-12-02 19:50 UTC).
 
-- **הבא בתור:** `m08.08` (yoni, עדיפות 3)
+- **הבא בתור:** `m08.09` (shabtai, עדיפות 3)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -23,4 +23,4 @@
 | pack_011.js | 39 | 1,237,569 | 5.2 |
 | pack_012.js | 44 | 1,229,182 | 7.2 |
 | pack_013.js | 45 | 1,243,126 | 3.9 |
-| pack_014.js | 20 | 668,871 | 6.0 |
+| pack_014.js | 23 | 698,489 | 5.7 |
