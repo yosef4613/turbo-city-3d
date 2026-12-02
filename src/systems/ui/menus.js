@@ -198,6 +198,7 @@ export function createMenus(U) {
   return {
     root, choiceEl, choice, choiceKey, closeChoice, choiceTick,
     get choiceOpen() { return CH.id != null; },
+    get choiceId() { return CH.id; },
     open(kind, screen) {
       M.kind = kind;
       M.stack = [];

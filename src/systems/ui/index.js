@@ -504,6 +504,14 @@ export default function create() {
     closeMap() { return fullmap ? closeMap() : false; },
     isOpen,
     choice(id, question, options) { if (menus) showChoice(id, question, options); },
+    // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
+    closeChoice(id) {
+      if (!menus) return false;
+      let did = false;
+      if (st.pendingChoice && (id == null || st.pendingChoice[0] === id)) { st.pendingChoice = null; did = true; }
+      if (menus.choiceOpen && (id == null || menus.choiceId === id)) did = menus.closeChoice('api') || did;
+      return did;
+    },
     fade(toBlack, ms = 600) {
       if (!fadeEl) return;
       fadeEl.style.transitionDuration = Math.max(0, ms | 0) + 'ms';
