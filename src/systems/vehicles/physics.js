@@ -235,8 +235,11 @@ function bridgePlane(v, E, dt, bridgeY) {
   let hf = 0, hr = 0, hl = 0, hR = 0, cx = 0, cz = 0;
   for (let i = 0; i < 4; i++) {
     const w = v.wheels[i];
+    // פני הכביש מתחת לגלגל: הגבוה מבין הסיפון והקרקע (בקצה גשר הסיפון יכול להיות "קבור" מתחת לקרקע של הגישה —
+    // אז הקרקע קובעת; אחרת המישור היה נוטה בלי סיבה)
+    const t = E.ground.height(D[i * 4], D[i * 4 + 2], D[i * 4 + 1]);
     let y = D[i * 4 + 3];
-    if (y !== y) y = E.ground.height(D[i * 4], D[i * 4 + 2], D[i * 4 + 1]);
+    y = y !== y ? t : Math.max(y, t);
     if (w.front) hf += y; else hr += y;
     if (w.left) hl += y; else hR += y;
     cx += D[i * 4]; cz += D[i * 4 + 2];
