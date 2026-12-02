@@ -22,7 +22,7 @@
      "id": "m06.s1",
      "type": "drive_to",
      "hint": "סע לקצה הצפוני של הטיילת",
-     "at": {"x": 640, "z": 1250, "approx": true, "near": "promenade", "label": "הקצה הצפוני של הטיילת"},
+     "at": {"x": 912, "z": 1420, "approx": true, "near": "promenade", "label": "הקצה הצפוני של הטיילת"},
      "radius": 20
     },
     {
@@ -42,17 +42,18 @@
      "type": "race",
      "hint": "נצח את שוקי לאורך הטיילת",
      "route": [
-      {"x": 640, "z": 1250, "approx": true, "near": "promenade", "label": "הקצה הצפוני של הטיילת"},
-      {"x": 625, "z": 1650, "approx": true, "near": "promenade"},
+      {"x": 912, "z": 1420, "approx": true, "near": "promenade", "label": "הקצה הצפוני של הטיילת"},
+      {"x": 925, "z": 1560, "approx": true, "near": "promenade"},
       "promenade",
-      {"x": 615, "z": 2350, "approx": true, "near": "promenade"},
-      {"x": 630, "z": 2700, "approx": true, "near": "promenade", "label": "הסיבוב ליד המרינה"},
+      {"x": 935, "z": 2230, "approx": true, "near": "promenade"},
+      {"x": 1035, "z": 1900, "approx": true, "near": "promenade", "label": "הכביש המקביל לטיילת"},
+      {"x": 965, "z": 1265, "approx": true, "near": "promenade", "label": "הסיבוב ליד המרינה"},
       "marina"
      ],
      "laps": 1,
      "mustWin": true,
      "rivals": [
-      {"char": "shuki", "car": "shuki_coupe", "skill": 0.6}
+      {"char": "shuki", "car": "shuki_coupe", "skill": 0.45}
      ],
      "onLead": {
       "kind": "radio",
@@ -199,7 +200,7 @@
      "id": "m08.s1",
      "type": "deliver",
      "hint": "הבא את ערכת המנוע מתחנת הדלק למוסך",
-     "pickup": "gas_station_2",
+     "pickup": "gas_station_3",
      "dropoff": "garage_turbo",
      "cargo": "ערכת מנוע",
      "onPickup": {

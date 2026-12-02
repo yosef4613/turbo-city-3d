@@ -23,8 +23,8 @@
      "id": "m01.s1",
      "type": "drive_to",
      "hint": "צא מהטרמינל ולך אל הטנדר של זאב",
-     "poi": "airport_terminal",
-     "radius": 15,
+     "at": {"x": 1945, "z": 3345, "approx": true, "near": "airport_terminal", "label": "הטנדר הכחול של זאב"},
+     "radius": 12,
      "onFoot": true,
      "tips": ["tip.walk", "tip.enter_vehicle"]
     },
