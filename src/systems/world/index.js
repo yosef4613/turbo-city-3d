@@ -132,7 +132,7 @@ export default function create() {
   function normalAt(x, z) {
     const e = 1;
     const nx = hAt(x - e, z) - hAt(x + e, z), nz = hAt(x, z - e) - hAt(x, z + e);
-    const l = Math.hypot(nx, 2 * e, nz);
+    const l = Math.sqrt(nx * nx + 4 * e * e + nz * nz); // (סבב 4: לא Math.hypot — איטי פי ~12 ומקצה מספר גם בקוד ממוטב)
     return { x: nx / l, y: (2 * e) / l, z: nz / l };
   }
 
@@ -140,7 +140,7 @@ export default function create() {
     const h = hAt(x, z); // קודם הגובה (ממלא את המטמון), ואז המים מאותה משבצת — פונקציות טהורות, הסדר לא משנה
     if (waterAt(x, z)) return 'water';
     const n = normalAt(x, z);
-    if (Math.hypot(n.x, n.z) / n.y > 0.55) return 'rock';
+    if (Math.sqrt(n.x * n.x + n.z * n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
       if (masks.at(masks.sand, x, z) > 0.5) return 'sand';
       if (masks.coast(x, z) > 0.4 && h < 2.4 && masks.river(x, z) < 0.3) return 'sand';

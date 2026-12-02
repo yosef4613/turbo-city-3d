@@ -82,7 +82,7 @@ export function roadIndex(roads) {
           let t = ((x - g[0]) * dx + (z - g[1]) * dz) / L;
           t = t < 0 ? 0 : t > 1 ? 1 : t;
           const qx = g[0] + dx * t, qz = g[1] + dz * t;
-          const d = Math.hypot(x - qx, z - qz);
+          const ex = x - qx, ez = z - qz, d = Math.sqrt(ex * ex + ez * ez);
           if (d <= bd) {
             bd = d;
             let h = Math.atan2(dx, -dz);
