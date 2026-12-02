@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // כלי (r6-flow): מי מקצה זיכרון בנסיעה — לפי פונקציה וקובץ מקור (דגימת ערימה של V8 דרך CDP, כולל מה שנאסף ב-GC).
 // צריך בנייה בלי כיווץ (יש בה הערות "// src/..." לכל קובץ): npx vite build --minify false --outDir /tmp/x ואז TC3D_DIST=/tmp/x
-// node tests/perf/r6-flow/allocsrc.mjs [quality=low] [steps=600] [batch=1] [tod=12]
+// node tests/perf/r6-flow/allocsrc.mjs [quality=low] [steps=600] [batch=1] [tod=12] · ‏WARM=צעדי חימום (300) · ‏FOCUS=regex — שרשראות הקריאה
 //   batch — צעדים לכל פריים ציור (1 ≈ משחק אמיתי ב-60 fps; ‏30 — כמו בשער)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,14 +31,14 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const page = await browser.newPage({ viewport: { width: 160, height: 90 } });
 await page.goto(server.url + `?test&tod=${tod}&rq=${q}`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 240000 });
-await page.evaluate(() => {
+await page.evaluate((WARM) => {
   const T = window.__TC3D; const W = T.api('world'); const C = T.api('city');
   const p = W.poi('city_square');
   const n = C.nearestRoad(p.x + 60, p.z + 60, 400) || { x: p.x, z: p.z, heading: 0 };
   T.api('player').teleport(n.x, n.z, n.heading || 0);
   T.step(120); T.input.hold('up');
-  for (let i = 0; i < 300; i++) T.step(1); // חימום (אופטימיזציה של V8)
-});
+  for (let i = 0; i < WARM; i++) T.step(1); // חימום (אופטימיזציה של V8)
+}, Number(process.env.WARM) || 300);
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('HeapProfiler.enable');
 await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
