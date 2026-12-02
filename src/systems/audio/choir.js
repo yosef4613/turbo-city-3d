@@ -121,7 +121,7 @@ export function createChoir(o) {
 
   function setData(d) {
     S.data = d || {};
-    S.songs = (S.data.songs || []).filter((s) => s && typeof s.id === 'string' && s.id).map((s) => ({ id: s.id, title: s.title || '', credit: s.credit || '', duration: s.duration || '', type: s.type || '' }));
+    S.songs = (S.data.songs || []).filter((s) => s && typeof s.id === 'string' && s.id).map((s) => ({ id: s.id, title: s.title || '', credit: s.credit || '', duration: s.duration || '', type: s.type || '', intro: s.intro || '', introText: s.introText || '' }));
     const h = S.data.host || {};
     S.host = { open: (h.open || []).filter(Boolean), between: (h.between || []).filter(Boolean) };
   }
@@ -249,8 +249,17 @@ export function createChoir(o) {
   }
 
   /* ---------- מרדכי ---------- */
+  // לפני כל שיר: מרדכי מספר על מילות השיר ומכריז על שמו (רק אם השורה מוקלטת — בלי "קול משחק"); אחרת — מעבר כללי
+  function talkSong(then) {
+    const c = S.cur;
+    if (c && c.intro && c.introText && (!o.recorded || o.recorded(c.intro))) talkLine(c.intro, c.introText, then);
+    else talk('between', then);
+  }
   function talk(kind, then) {
     const id = pickLine(kind), text = id ? o.lineText(id) : null;
+    talkLine(id, text, then);
+  }
+  function talkLine(id, text, then) {
     if (!id || !text || !audible() || o.busy()) { then(); return; }
     S.phase = 'talk'; S.talkThen = then;
     let v = null;
@@ -293,7 +302,7 @@ export function createChoir(o) {
     else if (!S.be && visible()) openPlayer();
     if (audible()) {
       if (S.voice) S.talkThen = wantPlay;                        // מרדכי באמצע משפט (הפתיח) — השיר אחריו
-      else if (reason === 'end') talk('between', wantPlay);
+      else if (reason === 'end') talkSong(wantPlay);
       else wantPlay();
     }
     render();
@@ -323,7 +332,7 @@ export function createChoir(o) {
   function silence() { stopTalk(); S.want = false; clearTimeout(S.startT); if (S.be && S.ready) S.be.pause(); }
   function resume() {
     if (!S.cur || S.phase === 'fail' || S.phase === 'gone') return;
-    if (!S.intro) { S.intro = true; talk('open', wantPlay); } else wantPlay();
+    if (!S.intro) { S.intro = true; talk('open', () => talkSong(wantPlay)); } else wantPlay();
   }
   function sync() {
     if (!S.on || !S.view) return;

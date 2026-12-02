@@ -377,6 +377,7 @@ export default function create() {
           stopVoice: (id) => voices.stop(id),
           busy: () => voices.speaking(),
           lineText: (id) => hostLines.get(id) || null,
+          recorded: (id) => { try { return !voices || !voices.isRecorded || voices.isRecorded(id); } catch (e) { return false; } },
           volume: () => { const c = (v) => Math.pow(Math.max(0, Math.min(1, Number.isFinite(+v) ? +v : 0.8)), 1.6); return c(ctx.settings.get('volumeMaster')) * c(ctx.settings.get('volumeMusic')); },
           off: () => setStation('off'),
           giveUp: () => setStation(prevStation && prevStation !== CHOIR_ID ? prevStation : 'kol_turbo'),
