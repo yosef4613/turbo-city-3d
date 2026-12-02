@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair } from './collide.js';
 import { createGround } from './ground.js';
@@ -336,9 +336,9 @@ export default function create() {
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
-      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5,
+      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5,
     };
-    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0;
+    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
     v.ph = derive(info, v.upg);
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
     if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
@@ -564,7 +564,8 @@ export default function create() {
       const sx = which === 'passenger' ? 1 : -1;
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geomsFor(v.type, false);
-      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : 1.0;
+      // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
+      const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : info.id === 'tow' ? 1.5 : 1.0;
       const big = info.kind !== 'car' || info.h > 2.2;
       const y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1;
       const z = d - L / 2;
@@ -688,10 +689,19 @@ export default function create() {
     chooseTiers();
     // 1) צעד לכל רכב פעיל
     const halfR2 = LOW.halfR * LOW.halfR;
+    // r6-cpu (בקשת המתאם, clock.catchUp של r6-flow): בצעד "השלמה" (עוד צעד באותו פריים — מחשב איטי) רכב פשוט רחוק
+    // מ-140 מ' לא מחושב; הזמן נצבר ומשולב בצעד האמיתי הבא (האחרון בפריים), כך שהתנועה רציפה — הציור מאנטרפל בין
+    // הצעדים. בבדיקות (צעדים ידניים) catchUp תמיד false — אין שינוי
+    const catchUp = !!(ctx.clock && ctx.clock.catchUp);
     for (const v of list.values()) {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
       if (v.sleep || v.tier === 'towed') continue;
+      if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
+        v._skipDt += dt;
+        v._coast = true;
+        continue;
+      }
       // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות
       if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && ((stepNo + numOf(v)) & 1)) {
         v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
@@ -699,7 +709,9 @@ export default function create() {
         continue;
       }
       ground.setCurrent(null);
-      if (v.tier === 'full') stepFull(v, dt, E); else stepSimple(v, dt, E);
+      if (v.tier === 'full') stepFull(v, dt, E);
+      else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
+      v._skipDt = 0;
       if (!Number.isFinite(v.p.x) || !Number.isFinite(v.p.y) || !Number.isFinite(v.q.w)) {
         // הגנה: מצב לא תקין → חוזרים לנקודה האחרונה
         v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
@@ -1036,6 +1048,9 @@ export default function create() {
       const R = ctx.api('render');
       R.add(root);
       ctx.on('core:system-fallback', reAdd);
+      // בקשת r7-cars: רמת הפירוט של החומרים לפי האיכות בפועל של render (גם 'auto' — מגיע ב-render:quality)
+      try { if (R.quality) setVehicleQuality(R.quality()); } catch { /* */ }
+      ctx.on('render:quality', (e) => { try { if (e && e.level) setVehicleQuality(e.level); } catch { /* */ } });
       // פנס ראשי אמיתי (אחד) לרכב של השחקן בלילה
       spot = new THREE.SpotLight(0xfff1dc, 0, 75, 0.62, 0.55, 1.6);
       spotTarget = new THREE.Object3D();
