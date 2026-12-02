@@ -162,7 +162,7 @@ export default function createCityFallback() {
     setCheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
     cheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
     setPrepass: () => false,
-    prepass: () => false,
+    prepass: () => ({ mode: 'off', active: false }),
   };
 
   return {
