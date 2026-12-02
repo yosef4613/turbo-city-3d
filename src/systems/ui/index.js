@@ -250,17 +250,13 @@ export default function create() {
     else setHudMode('on');
     return true;
   }
-  // אפליקציית המוסך נפתחת לבד (economy, כשעוצרים ליד המוסך) — פעם אחת להגעה (עד שמתרחקים 80 מ'), ולא מעל חלון אחר:
-  // כשיש "לנסות שוב?" / שיחה / הטלפון כבר פתוח — מחכים בתור, ונפתחים כשהם נסגרים (אם עדיין ליד המוסך). אחר כך — רק ב-P (R5-07)
+  // אפליקציית המוסך נפתחת לבד (economy, פעם אחת כשעוצרים ליד המוסך) — לא מעל חלון אחר של המערכת:
+  // כשיש "לנסות שוב?" או שיחה — מחכה בתור, ונפתחת כשהם נסגרים (אם עדיין ליד המוסך). אחר כך — רק ב-P (R5-07, "לא ברמה" 3)
   function garageAuto() {
     let g = null;
     try { g = safe('economy', 'garageView'); } catch { /* */ }
-    if (!(g && g.open)) return true; // לא ליד המוסך — זו לא הפתיחה האוטומטית (בדיקות / קיצור), פותחים רגיל
-    const p = pose();
-    if (st.garageAt && p && Math.hypot(p.x - st.garageAt.x, p.z - st.garageAt.z) < 80) return false;
-    st.garageAt = p ? { x: p.x, z: p.z } : { x: 0, z: 0 };
-    if (phone.isOpen || fullmap.isOpen) { st.garageWait = false; return false; } // השחקן כבר בטלפון / במפה — הביקור "נוצל", P פותח את המוסך
-    if (menus.choiceOpen || st.call) { st.garageAt = null; st.garageWait = true; return false; } // חלון של המערכת — בתור
+    if (!(g && g.open)) return true; // לא ליד המוסך — לא הפתיחה האוטומטית
+    if (menus.choiceOpen || st.call) { st.garageWait = true; return false; }
     st.garageWait = false;
     return true;
   }
@@ -284,13 +280,12 @@ export default function create() {
     if (list.length === 1) hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, last.name || 'הודעה', last.text, last.label);
     else hud.showNotif(last.c || { color: U.tok['tc-blue'], icon: 'msg' }, list.length + ' הודעות חדשות', last.name + ': ' + last.text, 'בטלפון (P)');
   }
-  function garageTick(p) {
-    if (st.garageAt && Math.hypot(p.x - st.garageAt.x, p.z - st.garageAt.z) > 80) st.garageAt = null;
+  function garageTick() {
     if (!st.garageWait || menus.choiceOpen || st.call || phone.isOpen || fullmap.isOpen || menus.isOpen || st.lastMode !== 'play') return;
     st.garageWait = false;
     let g = null;
     try { g = safe('economy', 'garageView'); } catch { /* */ }
-    if (g && g.open && garageAuto()) phone.open('garage');
+    if (g && g.open) phone.open('garage');
   }
   const isOpen = () => (menus && menus.isOpen ? 'menu' : fullmap && fullmap.isOpen ? 'map' : phone && phone.isOpen ? 'phone' : null);
 
@@ -651,7 +646,7 @@ export default function create() {
         const act = safe('missions', 'active');
         if (act && st.objective) hud.setObjTime(act.timeLeft);
         if (st.call && !st.call.hands && vid && Math.abs(p.kmh || 0) > 15) callToHands();
-        garageTick(p);
+        garageTick();
         notifTick();
         if (st.call && st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000);
         phone.tick();
