@@ -104,7 +104,7 @@ export function rideChecks(B, add, opts = {}) {
     const brg = !!q.e.bridge;
     if (!(cls === 'highway' || cls === 'avenue' || brg)) continue;
     if (q.L < 8) continue;
-    const v = brg && q.e.bridgeType !== 'approach' ? 110 / 3.6 : cls === 'highway' ? 90 / 3.6 : 60 / 3.6; // גישה לגשר (עד צומת) — מהירות הכביש
+    const v = brg && q.e.bridgeType !== 'approach' && q.e.bridgeType !== 'quay' ? 110 / 3.6 : cls === 'highway' ? 90 / 3.6 : 60 / 3.6; // גישה לגשר (עד צומת) ורציף — מהירות הכביש
     const lane = Math.max(1.8, q.hw * 0.5);
     for (const dir of [1, -1]) {
       const h = 0.5, n = Math.floor(q.L / h);

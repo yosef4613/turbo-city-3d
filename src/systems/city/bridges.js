@@ -60,7 +60,13 @@ export function makeDeckFn(world, H) {
   function quay(q) {
     const N = Math.max(2, Math.ceil(q.L));
     const h = q.L / N, Y = new Float32Array(N + 1), ok = new Uint8Array(N + 1);
-    for (let i = 0; i <= N; i++) { const p = pointAt(q.pts, q.arcS, i * h); if (!terrainWater(p[0], p[1])) { Y[i] = Hs(p[0], p[1]); ok[i] = 1; } }
+    // בכל נקודה: הגבוה מבין האמצע ושתי שפות הכביש שביבשה (בטיילת על שפת הנהר — גובה הצד של היבשה, והצד של המים על קיר)
+    for (let i = 0; i <= N; i++) {
+      const p = pointAt(q.pts, q.arcS, i * h), rx = -p[3], rz = p[2];
+      let y = -Infinity;
+      for (const o of [0, -q.hw, q.hw]) { const x = p[0] + rx * o, z = p[1] + rz * o; if (!terrainWater(x, z)) y = Math.max(y, Hs(x, z)); }
+      if (y > -Infinity) { Y[i] = y; ok[i] = 1; }
+    }
     let last = -1;
     for (let i = 0; i <= N; i++) {
       if (!ok[i]) continue;

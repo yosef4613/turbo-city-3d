@@ -505,9 +505,13 @@ export function prepareRoads(world, env) {
       } else if (j.type === 'junction' || j.type === 'round') {
         const hw = q.hw, rx = -smp.tz, rz = smp.tx;
         const hs = [env.H(smp.x, smp.z), env.H(smp.x + rx * hw, smp.z + rz * hw), env.H(smp.x - rx * hw, smp.z - rz * hw)];
-        if (Math.min(...hs) < smp.deck - 0.25) continue; // גדה נמוכה — משאירים את המישור
         const nx = j.n.x - smp.x, nz = j.n.z - smp.z, nl = Math.hypot(nx, nz);
         if (nl < 1) continue;
+        // גדה נמוכה / צומת במים — המישור של קצה הסיפון ממשיך עד מרכז הצומת (בגובה הסיפון), שלא יישאר בור באמצע
+        if (Math.min(...hs, env.H(j.n.x, j.n.z)) < smp.deck - 0.25 || terrainWater(j.n.x, j.n.z)) {
+          ext[end] = [{ s: end === 0 ? smp.s - nl : smp.s + nl, x: j.n.x, z: j.n.z, tx: smp.tx, tz: smp.tz, deck: smp.deck, ext: true }];
+          continue;
+        }
         ext[end] = [mk(smp.x + (nx / nl) * 0.05, smp.z + (nz / nl) * 0.05, 0.05), mk(j.n.x, j.n.z, nl)];
       }
     }
