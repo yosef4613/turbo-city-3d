@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 148 מתוך 756** (עודכן 2026-12-02 08:25 UTC).
+**הוקלטו: 151 מתוך 756** (עודכן 2026-12-02 08:26 UTC).
 
-- **הבא בתור:** `radio.police_chase.06` (mordechai, עדיפות 2)
+- **הבא בתור:** `radio.police_lost.03` (mordechai, עדיפות 2)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -20,4 +20,5 @@
 | pack_008.js | 3 | 1,066,320 | 7.2 |
 | pack_009.js | 27 | 1,245,238 | 2.6 |
 | pack_010.js | 37 | 1,242,494 | 5.8 |
-| pack_011.js | 38 | 1,202,277 | 6.0 |
+| pack_011.js | 39 | 1,237,569 | 5.2 |
+| pack_012.js | 2 | 50,258 | 6.0 |
