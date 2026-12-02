@@ -17,6 +17,7 @@ import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
+import { precompile } from './precompile.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -119,7 +120,8 @@ export default function createRender() {
   let curLight = { dir: { x: 0, y: 1, z: 0 }, int: 0, isSun: true };
   let statsCache = { calls: 0, triangles: 0 };
   // ?gpuprobe (gpuprobe.js): בדיקת GPU לפי רכיבים — הדגלים שהבדיקה מפעילה
-  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1;
+  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1, probeRt16 = false;
+  let sortActive = true;
   const wetMats = new Map();
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
@@ -333,6 +335,58 @@ export default function createRender() {
     if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
   }
 
+  // ---------- depth prepass לחזיתות (ניסוי, r6-gpu): ‏?prepass=1, ו-?gpuprobe מודד ----------
+  // בתוך רשת הקירות של אריח הבניינים מצוירים בסדר קבוע — מאחור לפנים לפעמים: overdraw של שיידר החזיתות (היקר בעיר).
+  // fill.mjs: במרכז העסקים 499k פרגמנטים מוצללים מול 278k שנשארים בתמונה; בנמל (מכולות) 419k מול 92k. כאן: קודם עומק
+  // בלבד לרשתות city-facade (חומר בסיסי בלי צבע, אותו side, polygonOffset קטן לאחור — הציור הרגיל תמיד עובר את בדיקת
+  // העומק, בלי חורים), ואז הציור הרגיל בלי ניקוי — כל פיקסל של חזית מוצלל פעם אחת. המחיר: הקודקודים וקריאות הציור
+  // של החזיתות פעמיים. האורות מקבלים גם את השכבה (אחרת "מצב האורות" משתנה בין שני הציורים, וכל חומר מואר בודק תוכנית).
+  const PRE_LAYER = 21;
+  let prepassOn = false;
+  const preMats = new Map();
+  const preList = [];
+  let preAge = 1e9;
+  function preMat(side) {
+    let m = preMats.get(side);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ colorWrite: false, side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+      m.name = 'tc-prepass'; m.fog = false;
+      preMats.set(side, m);
+    }
+    return m;
+  }
+  function selectPrepass() {
+    preList.length = 0;
+    scene.traverse((o) => {
+      if (o.isLight) { o.layers.enable(PRE_LAYER); return; }
+      const m = o.material;
+      if (o.isMesh && !o.isSkinnedMesh && m && !Array.isArray(m) && m.name === 'city-facade' && !m.transparent && m.depthWrite !== false) {
+        o.layers.enable(PRE_LAYER);
+        preList.push(o);
+      }
+    });
+  }
+  function runPrepass(target) {
+    if (++preAge > 60) { preAge = 0; selectPrepass(); }
+    if (!preList.length) return false;
+    const mats = preList.map((o) => o.material);
+    for (const o of preList) o.material = preMat(o.material.side);
+    const cl = camera.layers.mask, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
+    camera.layers.mask = 1 << PRE_LAYER; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setOpaqueSort(null);
+    try {
+      renderer.setRenderTarget(target);
+      renderer.clear(true, true, false);
+      renderer.render(scene, camera);
+    } finally {
+      for (let i = 0; i < preList.length; i++) preList[i].material = mats[i];
+      camera.layers.mask = cl; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa;
+      renderer.setOpaqueSort(sortActive ? opaqueSort : null);
+      renderer.setRenderTarget(null);
+    }
+    return true;
+  }
+
   // ---------- העלות המוערכת (GPU_COST למעלה) ----------
   const sortedDraw = () => ctx.params.get('ro') !== '0';
   function gpuCost(shSkip) {
@@ -391,7 +445,7 @@ export default function createRender() {
     shadows.scan(scene);
     if (post) { if (!restored) post.dispose(); post = null; }
     try {
-      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces' });
+      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
       post.setSize(window.innerWidth, window.innerHeight);
       syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
@@ -401,6 +455,7 @@ export default function createRender() {
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
     water.setQuality(level, weak);
+    if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -681,7 +736,9 @@ export default function createRender() {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
-      if (ctx.params.get('ro') !== '0') renderer.setOpaqueSort(opaqueSort);
+      sortActive = ctx.params.get('ro') !== '0';
+      prepassOn = ctx.params.get('prepass') === '1';
+      if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
       ctx.el.game.appendChild(renderer.domElement);
 
@@ -694,8 +751,8 @@ export default function createRender() {
       const wrefl = ctx.params.get('wrefl');
       water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
-      variants = createVariants({ shadows });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5' });
+      variants = createVariants({ shadows, renderer, scene });
 
       applyQuality(quality, false);
 
@@ -739,10 +796,23 @@ export default function createRender() {
             setOverride: (pose) => { override = pose || null; },
             getTime: () => ctx.clock.tod,
             setTime: (h) => { const c = ctx.api('core'); if (c && c.setTime) c.setTime(h); envDirty = true; },
-            setSort: (on) => renderer.setOpaqueSort(on && sortOn ? opaqueSort : null),
+            setSort: (on) => { sortActive = !!on && sortOn; renderer.setOpaqueSort(sortActive ? opaqueSort : null); },
+            setPrepass: (on) => { prepassOn = !!on; },
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
+            // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
+            setRt16: (on) => {
+              if (probeRt16 === !!on || !post) return;
+              probeRt16 = !!on;
+              try {
+                post.dispose();
+                post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'aces', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
+                post.setSize(window.innerWidth, window.innerHeight);
+                syncSharpen();
+              } catch { post = null; }
+            },
             // רזולוציה מלאה (כמו "בדיקת ביצועים" ב-?diag) × k; האוטומטית קפואה בזמן הבדיקה
             setScale: (k) => { resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
             meta: () => ({ gpu: gpuName || '?', canvas: renderer.domElement.width + '×' + renderer.domElement.height, pr: renderer.getPixelRatio(), quality }),
@@ -834,41 +904,22 @@ export default function createRender() {
       }
 
       renderer.info.reset();
-      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
-      else renderer.render(scene, camera);
+      if (post && !dbg.has('nopost') && !probeNoPost) {
+        post.setClear(!(prepassOn && runPrepass(post.composer.inputBuffer)));
+        post.render(dt);
+      } else renderer.render(scene, camera);
       if (probe) probe.end();
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
-    // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם): כל החומרים בסצנה —
-    // גם של אובייקטים מוסתרים (רמות פירוט, גשם, אורות משטרה) — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
-    // KHR_parallel_shader_compile (אם יש) — הקומפילציה ברקע. מוגבל בזמן: לא תוקעים את הטעינה.
+    // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
+    // מוסתרים), חומרי העומק של הצל, וה-postfx — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
     async prewarm() {
       if (!renderer || lost) return { ms: 0, programs: 0 };
-      const t0 = performance.now();
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      variants.scan(scene);
-      variants.sync();
-      shadows.scan(scene);
-      const hidden = [];
-      scene.traverse((o) => { if (!o.visible && o !== scene) { hidden.push(o); o.visible = true; } });
-      // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר, אחרת כל תוכנית
-      // מקומפלת פעמיים (פעם ל-sRGB של הקנבס, שלא משתמשים בה, ופעם בציור הראשון — "קפיצה" ופי 2 תוכניות)
-      const prevRT = renderer.getRenderTarget();
-      if (post && post.composer && post.composer.inputBuffer) renderer.setRenderTarget(post.composer.inputBuffer);
-      try {
-        // בלי KHR_parallel_shader_compile — קומפילציה רגילה (חוסמת, אבל עדיין מאחורי מסך הטעינה; בלי אזהרה בקונסול)
-        if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]);
-        else renderer.compile(scene, camera);
-      } catch (err) {
-        ctx.warn('קומפילציה מראש נכשלה', err && err.message);
-      } finally {
-        for (const o of hidden) o.visible = false;
-        renderer.setRenderTarget(prevRT);
-      }
-      const res = { ms: Math.round(performance.now() - t0), programs: renderer.info.programs ? renderer.info.programs.length : 0, hidden: hidden.length, parallel: renderer.extensions.has('KHR_parallel_shader_compile') };
-      ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש`);
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn });
+      ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
     },
     save: () => wx.save(),
