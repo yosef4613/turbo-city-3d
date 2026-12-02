@@ -1059,6 +1059,20 @@ export default function create() {
       ctx.on('vehicle:despawned', (e) => { const a = e && byVid.get(e.vid); if (a) dropAgent(a, false); });
     },
     update,
+    // r6-cpu (בקשה מ-HANDOFF): השחקן מתחיל ליד רחבת שדה התעופה — מסך הטעינה ממתין גם ללוגואים של הצי
+    // (fleet.preload), כמו city.prewarm לשלטים; עד 12 שנ׳. רחוק מהשדה — לא ממתינים
+    async prewarm() {
+      const ap = transit && transit.airport;
+      if (!ap || !ap.fleet || !ap.fleet.preload) return null;
+      let p = null;
+      try { const P = ctx.api('player'); p = P && P.position ? P.position() : null; } catch { p = null; }
+      if (!p || !Number.isFinite(p.x) || !(ap.fleet.near && ap.fleet.near(p.x, p.z))) return null;
+      const t0 = performance.now();
+      let timer = null;
+      const capped = await Promise.race([Promise.resolve(ap.fleet.preload()).then(() => false, () => false), new Promise((r) => { timer = setTimeout(() => r(true), 12000); })]);
+      clearTimeout(timer);
+      return { fleetMs: Math.round(performance.now() - t0), capped };
+    },
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים
