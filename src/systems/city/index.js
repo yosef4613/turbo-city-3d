@@ -41,7 +41,8 @@ const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (�
 // עומק ~130 מ' בחרוט הראייה — הפינות הרחוקות ~190 מ' מהמצלמה); נבנית מחדש כל SH_MOVE מ'; צל ארוך לכל היותר SH_MAXLEN
 const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 24000;
 // סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
-const INT_DIST = { high: 420, medium: 280, low: 110 };
+// סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
+const INT_DIST = { high: 420, medium: 280, low: 60 };
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {
@@ -873,7 +874,8 @@ export default function create() {
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
   // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
-  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [4, 300] };
+  // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 200] };
   function setQuality(q) {
     detailDist = DETAIL[q] || DETAIL.high;
     setDetailSize(DCELL[q] || DCELL.high);
