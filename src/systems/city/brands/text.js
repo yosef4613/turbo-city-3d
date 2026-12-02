@@ -3,13 +3,22 @@ export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberat
 
 // גודל הגופן המרבי (עד size) שבו הטקסט נכנס ב-maxW. סבב 4 (מהירות): הרוחב כמעט ליניארי בגודל — מדידה אחת וקפיצה
 // ישר לגודל המתאים (ועוד 1–2 צעדים לתיקון), במקום לרדת פיקסל אחר פיקסל (עשרות החלפות גופן ומדידות לשם ארוך)
+// רוחב טקסט לפי גופן+מחרוזת — שמור (אחרי כל קפיצת מצלמה אטלס המותגים מצייר שוב את אותם שלטים; measureText על
+// עברית עם צורות — עד ~15 מ"ש בקפיצה, נמדד בנמל). מוגבל ל-4000 רשומות
+const MW = new Map();
+function width(g, str) {
+  const k = g.font + '|' + str;
+  let w = MW.get(k);
+  if (w === undefined) { w = g.measureText(str).width; if (MW.size > 4000) MW.clear(); MW.set(k, w); }
+  return w;
+}
 export function fitFont(g, str, maxW, size, weight = 700, min = 9) {
   let s = size;
   g.font = `${weight} ${s}px ${FONT}`;
-  const w = g.measureText(str).width;
+  const w = width(g, str);
   if (w <= maxW || s <= min) return s;
   s = Math.max(min, Math.min(size - 1, Math.floor((size * maxW) / w)));
-  for (;;) { g.font = `${weight} ${s}px ${FONT}`; if (s <= min || g.measureText(str).width <= maxW) break; s -= 1; }
+  for (;;) { g.font = `${weight} ${s}px ${FONT}`; if (s <= min || width(g, str) <= maxW) break; s -= 1; }
   return s;
 }
 export function say(g, str, x, y, maxW, size, color, align = 'center', weight = 700) {
