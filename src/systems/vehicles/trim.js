@@ -695,7 +695,7 @@ function liveries(S, info, B, sf, coarse) {
   };
   const stripe = (y0, y1, a, d0, d1, tgt = B.shell, cells = 0) => {
     for (const sx of [-1, 1]) for (const [a0, a1] of sideSpans(y0, y1, d0, d1)) {
-      const n = coarse ? 2 : Math.max(2, Math.round((a1 - a0) / 0.12));
+      const n = coarse ? Math.max(3, Math.round((a1 - a0) / 0.35)) : Math.max(2, Math.round((a1 - a0) / 0.12));
       if (!cells) patch(tgt, (u, v) => SD(lerp(a0, a1, u), lerp(y0, y1, v), sx), n, 1, coarse ? 0.006 : 0.0025, a, [sx, 0, 0]);
       else {
         // משבצות (מונית): 2 שורות, תא של ~10 ס"מ
@@ -735,34 +735,33 @@ function liveries(S, info, B, sf, coarse) {
 
 // ---------- רמות הפירוט הנמוכות: פנסים ולוחיות פשוטים, מראות ----------
 export function lodTrim(S, info, B, glows, level) {
-  const dm = info.d, W = dm.W, L = S.L, sf = surfLite(S);
-  if (info.livery) liveries(S, info, B, surfFull(S), true);
+  const dm = info.d, W = dm.W, L = S.L, sf = surfFull(S);
+  if (info.livery) liveries(S, info, B, sf, true);
   const big = info.kind !== 'car' || dm.H > 2.2;
-  const hy = dm.nose - (big ? 0.2 : 0.07), ty = (S.boxy ? (big ? dm.gc + 1.0 : dm.belt - 0.08) : Math.min(dm.tail, dm.belt) - 0.08);
+  const F = (x, y) => sf.F(x, y) || sf.F(x * 0.6, y) || [x, y, -L / 2];
+  const R = (x, y) => sf.R(x, y) || sf.R(x * 0.6, y) || [x, y, L / 2];
+  const FW = [0, 0, -1], RW = [0, 0, 1];
+  const n = level === 1 ? 3 : 2;
+  const hy1 = dm.nose - (big ? 0.12 : 0.035), hy0 = hy1 - (big ? 0.22 : 0.1);
+  const ty1 = S.boxy ? (big ? dm.gc + 1.1 : dm.belt - 0.03) : Math.min(dm.tail, dm.belt) - 0.04, ty0 = ty1 - (S.boxy ? 0.3 : 0.11);
   for (const sx of [-1, 1]) {
-    const pf = sf.F(sx * W * 0.36, hy), pr = sf.R(sx * W * 0.38, ty);
-    B.lights.box(pf[0], pf[1], pf[2] + 0.025, W * 0.24, big ? 0.18 : 0.08, 0.05, { ...L_HEAD, mr: [0.2, 0.1] });
-    B.lights.box(pr[0], pr[1], pr[2] - 0.025, W * 0.22, big ? 0.24 : 0.09, 0.05, L_TAIL);
+    const hx = (u) => sx * lerp(W * 0.2, W * 0.42, u);
+    patch(B.lights, (u, v) => F(hx(u), lerp(hy0, hy1, v)), n, 1, 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
+    if (!info.cabOnly) patch(B.lights, (u, v) => R(sx * lerp(W * 0.22, W * 0.44, u), lerp(ty0, ty1, v)), n, 1, 0.008, L_TAIL, RW);
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
-      const md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22), p = [sx * S.section(md).hw, dm.belt + 0.08, md - L / 2];
-      B.shell.box(p[0] + sx * 0.1, p[1] + 0.02, p[2] + 0.03, 0.17, 0.1, 0.09, paint);
+      const md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
+      B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
   }
   if (level === 1) {
-    // גריל ולוחיות כמשטחים כהים
-    const pf = sf.F(0, dm.gc + (dm.nose - dm.gc) * 0.45), pr = sf.R(0, dm.gc + (Math.min(dm.tail, dm.belt) - dm.gc) * 0.45);
-    B.shell.box(0, pf[1], pf[2] + 0.015, W * 0.42, (dm.nose - dm.gc) * 0.35, 0.03, fixed('#0b0c0e'));
-    if (!info.cabOnly) B.lights.box(0, pr[1], pr[2] - 0.012, 0.52, 0.11, 0.02, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR });
+    // גריל ופתח תחתון כהים, לוחיות
+    const gy1 = hy0 - 0.02, gy0 = Math.max(dm.gc + 0.18, gy1 - (big ? 0.35 : 0.14));
+    patch(B.shell, (u, v) => F((u - 0.5) * W * 0.36, lerp(gy0, gy1, v)), 3, 1, 0.006, fixed('#0b0c0e'), FW);
+    const py = Math.max(dm.gc + 0.2, gy0 - 0.14);
+    patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
+    if (!info.cabOnly) { const ry = Math.max(dm.gc + 0.3, ty0 - 0.2); patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
   }
 }
-function surfLite(S) {
-  const L = S.L;
-  const at = (d, y) => { const p = S.section(d).pts; let best = 0; for (let k = 2; k < 18; k++) { const [x0, y0] = p[k], [x1, y1] = p[k + 1]; if ((y >= y0 && y <= y1) || (y >= y1 && y <= y0)) { const t = Math.abs(y1 - y0) < 1e-7 ? 0 : (y - y0) / (y1 - y0); best = Math.max(best, x0 + (x1 - x0) * t); } } return best; };
-  const F = (x, y) => { for (let d = 0; d < L / 2; d += 0.03) if (at(d, y) >= Math.abs(x)) return [x, y, d - L / 2]; return [x, y, -L / 2]; };
-  const R = (x, y) => { for (let d = L; d > L / 2; d -= 0.03) if (at(d, y) >= Math.abs(x)) return [x, y, d - L / 2]; return [x, y, L / 2]; };
-  return { F, R };
-}
-
 // ---------- משאיות: שלדה, תיבה / משטח / סולם, פנסים אחוריים ----------
 export function truckBack(S, info, B, glows) {
   const dm = info.d, feat = new Set(info.ds.feat || []), L = dm.L, W = dm.W;

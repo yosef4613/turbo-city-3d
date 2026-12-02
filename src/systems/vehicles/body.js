@@ -258,7 +258,7 @@ export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
   const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(16 + L * 3.6);
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
-  const fr = lod === 2 ? [0.04, 0.25] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.006, 0.025, 0.06, 0.12, 0.22, 0.38, 0.6];
+  const fr = lod === 2 ? [0.03, 0.12, 0.35] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.006, 0.025, 0.06, 0.12, 0.22, 0.38, 0.6];
   fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
     if (k < (lod ? 2 : 4)) list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u);
