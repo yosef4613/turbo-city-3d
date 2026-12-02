@@ -444,6 +444,14 @@ export default function create() {
       });
     },
     jobQuote: (job, info) => quote(job, info || {}),
+    // r7-hud: הדרגה הכללית לתצוגה (קריאה בלבד) — סכום ה-XP של כל העבודות, על אותה טבלת דרגות.
+    // {xp, rank, name, lo (ה-XP בתחילת הדרגה), next (לדרגה הבאה, או null), progress 0..1, max (מספר הדרגות)}
+    career() {
+      let xp = 0;
+      for (const s of Object.values(jobs)) xp += s.xp || 0;
+      const r = rankInfo(xp, cfg.jobs.ranks);
+      return { xp: r.xp, rank: r.rank, name: r.name, lo: cfg.jobs.ranks.xp[r.rank - 1] || 0, next: r.next, progress: Math.round(r.progress * 1000) / 1000, max: cfg.jobs.ranks.xp.length };
+    },
 
     // --- פתיחת יכולות ---
     unlock(feature) {
