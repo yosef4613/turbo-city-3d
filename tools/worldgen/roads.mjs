@@ -145,14 +145,16 @@ export function buildRoads(rng, log) {
   for (const n of nodes) {
     if (deg[n.id] === 1) n.kind = 'end';
     if (n.kind === 'junction' && deg[n.id] >= 3) {
-      const cl = clsAt[n.id];
-      const big = cl.has('highway') || cl.has('avenue');
-      const g2 = g.nodes[n._g];
-      const dt = districtAt(n.x, n.z).style === 'downtown';
-      n.signal = (big && (cl.size > 1 || deg[n.id] >= 4) && !(cl.size === 1 && cl.has('avenue') && edges.some(e => e.tag === 'racetrack' && (e.a === n.id || e.b === n.id)))) || (dt && deg[n.id] >= 4);
-      if (cl.has('lane') && !cl.has('avenue') && !cl.has('highway')) n.signal = false;
+      n.signal = junctionSignal(deg[n.id], clsAt[n.id], districtAt(n.x, n.z).style === 'downtown', edges.some(e => e.tag === 'racetrack' && (e.a === n.id || e.b === n.id)));
     }
     delete n._g;
   }
   return { nodes, edges, areas: AREAS, graph: g, roads };
+}
+
+// רמזור בצומת רגיל בדרגה ≥ 3 (cl = סוגי הכבישים בצומת). משותף לבנייה ולתיקונים שאחריה (fixups.mjs)
+export function junctionSignal(deg, cl, downtown, racetrack) {
+  if (cl.has('lane') && !cl.has('avenue') && !cl.has('highway')) return false;
+  const big = cl.has('highway') || cl.has('avenue');
+  return (big && (cl.size > 1 || deg >= 4) && !(cl.size === 1 && cl.has('avenue') && racetrack)) || (downtown && deg >= 4);
 }
