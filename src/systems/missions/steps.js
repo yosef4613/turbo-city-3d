@@ -60,6 +60,8 @@ const talk = {
   begin(M, s, st, E) {
     st.playing = true;
     if (s.cinematic) E.cinematic(s.cinematic);
+    // שיחה פנים אל פנים: אם מערכת הדמויות (npc) קיימת — הדמות מופיעה ומדברת; בלעדיה — כרגיל
+    if ((s.kind || 'scene') === 'scene') E.npcScene(s.lines || []);
     E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.finished = true; });
   },
   interact(M, s, st, E) {

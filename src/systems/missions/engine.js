@@ -268,6 +268,15 @@ export function createEngine(ctx, story, acts) {
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
     canJump: () => ctx.status('vehicles') === 'ok',
+    // מערכת הדמויות בתלת־ממד (src/systems/player/npc — npc.converse(id, lines)), כשתמוזג; בלעדיה — כלום
+    npcScene(lines) {
+      try {
+        const n = ctx.api('npc');
+        if (!n || typeof n.converse !== 'function') return;
+        const who = (lines.find((l) => l.char && l.char !== 'yosef') || {}).char;
+        if (who) n.converse(who, lines);
+      } catch { /* אין מערכת npc */ }
+    },
     // מעבר מהיר (מסך מושחר) — השחקן וברכב שלו, אם יש
     travelTo: (pose) => { const p = readPos(); if (p.vid) { api('ui').fade(true, 250); api('vehicles').teleport(p.vid, pose); api('ui').fade(false, 500); } else teleportTo(pose); },
     play: (id) => api('audio').play(id, { volume: 0.7 }),
