@@ -11,6 +11,7 @@ export function createJumpWatch(E) {
   let softAir = null;
   let t = 0;
   let land = null;
+  let slowPass = false;
   const rampsInWorld = () => {
     const c = E.api('city');
     return !!(c && typeof c.ramps === 'function' && (c.ramps() || []).length);
@@ -63,6 +64,12 @@ export function createJumpWatch(E) {
       const d = Math.hypot(p.x - ramp.x, p.z - ramp.z);
       const along = !Number.isFinite(ramp.heading) || Math.abs(wrap(p.heading - ramp.heading)) < 0.61;
       if (d < 6 && along && p.kmh >= (minSpeed || 0) && !land) land = { t, kmh: p.kmh };
+      // מעבר איטי על הרמפה (CH3-F-01) — פעם אחת לכל מעבר: משוב "מהר יותר", לא שתיקה
+      if (d < 6 && along && p.kmh < (minSpeed || 0) && p.kmh > 8 && !slowPass && !land) {
+        slowPass = true;
+        return { distance: 0, airtime: 0, kmh: p.kmh, x0: ramp.x, z0: ramp.z, slow: true };
+      }
+      if (d > 14) slowPass = false;
       // ממתינים רגע: אם הייתה טיסה אמיתית (רמפה פיזית) — היא גוברת
       if (land && t - land.t > 0.6) {
         const v = land.kmh / 3.6, k = land; land = null;

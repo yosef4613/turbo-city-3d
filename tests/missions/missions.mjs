@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// בדיקת מערכת המשימות (missions). שימוש: node tests/missions/missions.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f]
+// בדיקת מערכת המשימות (missions). שימוש: node tests/missions/missions.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f,g,h,i]
 //  א) נתונים (Node): כל סוגי השלבים והפעולות מוכרים, כל דמות ב-characters.json, כל שורה ב-QUEUE.json, כל POI קיים,
 //     כל נקודה משוערת מוצמדת לכביש/ליבשה (או למים — לסירה), הפעילויות (8 מירוצים, 10 קפיצות, 40 דפים) תקינות.
 //  ב) ?test=missions — כל 30 המשימות: start + טלפורט + פעולה לכל שלב עד הסיום, בלי שגיאות.
@@ -99,7 +99,7 @@ if (run('a')) {
 }
 
 // ---------- הדפדפן ----------
-const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g', 'h'].some(run);
+const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].some(run);
 if (needBrowser) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
@@ -573,6 +573,35 @@ if (needBrowser) {
       }
       for (const c of res.ctl) ok(`${c.how} באמצע שיחה: השליטה חוזרת והשיחה נעצרת`, c.mid && c.ctl && c.conv === null, JSON.stringify(c));
       ok('ח: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
+      await page.close();
+    }
+
+    // ---------- ט) קפיצה איטית: משוב, מד מהירות, דרישה לפי הרכב (CH3-F-01) ----------
+    if (run('i')) {
+      console.log('— ט) קפיצה איטית (m14)');
+      const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
+      const r = await page.evaluate(() => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), U = T.api('ui');
+        const toasts = [];
+        const orig = U.toast; U.toast = function (t, ...a) { toasts.push(String(t)); return orig.call(this, t, ...a); };
+        T.step(20);
+        M.start('m14', { force: true, from: 1 }); T.step(30);
+        let a = M.active();
+        for (let g = 0; g < 5 && a && a.need; g++) { const p = P.position(); const vid = a.needVid || V.spawn('minivan', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); }
+        const tg = a.target, h = tg.heading || 0;
+        V.teleport(P.vehicle(), { x: tg.x - Math.sin(h) * 16, z: tg.z + Math.cos(h) * 16, heading: h }); T.step(10);
+        T.input.hold('up');
+        let gauge = '';
+        for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
+        T.input.release('up');
+        U.toast = orig;
+        const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1];
+        return { gauge, need: Number(need), slowMsg: toasts.find((t) => t.includes('מהר יותר')) || null, still: !!M.active() };
+      });
+      ok('ט: מד מהירות-יעד ליד הרמפה', /[▰▱]+ \d+\/\d+ קמ"ש/.test(r.gauge), r.gauge);
+      ok('ט: הדרישה לפי הרכב (מיניוואן — פחות מ-120)', r.need > 0 && r.need < 120, String(r.need));
+      ok('ט: מעבר איטי ברמפה → "מהר יותר! צריך X קמ"ש", והשלב ממשיך', !!r.slowMsg && r.still, String(r.slowMsg));
+      ok('ט: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
       await page.close();
     }
 
