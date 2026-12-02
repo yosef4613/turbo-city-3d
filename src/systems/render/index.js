@@ -315,7 +315,9 @@ export default function createRender() {
     if (!on) { auto = null; resScale = 1; return; }
     const from = soft || weak ? 'low' : 'medium';
     resScale = weak ? 0.8 : 1;
-    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: 'high', minScale: weak ? 0.6 : 0.7 });
+    // בכרטיס משולב (HD 620) האוטומטית לא מנסה medium: המעבר הראשי שם 150–280 קריאות (מול ~110–136 ב-low) — ניסיון
+    // כזה נגמר בירידה, ולפעמים בחירום (רזולוציה 50%). הבעלים יכול לבחור medium/high ידנית בהגדרות.
+    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: weak ? 0.6 : 0.7 });
     return from;
   }
   // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
