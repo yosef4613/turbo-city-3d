@@ -334,9 +334,9 @@ export function prepareRoads(world, env) {
       if (i > 0 && i + 1 < S.length && dev[i] > 0.015) S[i].lift = Math.min(0.3, dev[i]);
     }
   }
-  // (סבב 5) q.draw — הדגימות שמציירים. בגשר שמסתיים בחיבור חלק לכביש רגיל מוסיפים ל-q.samples דגימת "המשך" 14 מ' לתוך
-  // הכביש שאחריו (עד 24 מ'), 0.6 מ' מתחת לקרקע: heightOnRoad (מ-q.samples) לא מחזיר יותר את גובה קצה הסיפון כ"משטח שטוח" במעגל
-  // סביב הקצה (שם הקרקע יורדת — מדרגה ברגע היציאה מהמעגל); הוא יורד בהדרגה מתחת לקרקע, והרכב נשאר על heightAt.
+  // (סבב 5) q.draw — הדגימות שמציירים; q.samples (ל-heightOnRoad) — צפופות על הגשר, ועם דגימות "המשך" מתחת לקרקע מעבר
+  // לקצה: אחרת heightOnRoad מחזיר את גובה קצה הסיפון כ"מישור" במעגל ברוחב הכביש סביב הקצה — ובמקום שהקרקע יורדת, מדרגה
+  // ברגע היציאה מהמעגל.
   for (const q of E) q.draw = q.samples;
   for (const q of E) {
     if (!q.struct || !q.samples || q.samples.length < 2) continue;
@@ -353,26 +353,40 @@ export function prepareRoads(world, env) {
     }
     { const e = q.draw[q.draw.length - 1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
     q.samples = dense;
-    const ext = [];
+    // מעבר לקצה: שתי דגימות "המשך" 1 מ' מתחת לקרקע — הראשונה 5 ס"מ אחרי הקצה (קפיצה כמעט מיידית: world.raycastGround
+    // מקבל את הגשר רק אם הוא מעל הקרקע − 0.5, כך שהולך רגל לא "שוקע" בירידה הדרגתית), השנייה 24 מ' בהמשך הכביש.
+    // בקצה שהוא צומת — רק אם הקרקע בפה הצומת בגובה הסיפון (אחרת, בגדה נמוכה, הצומת צריך את מישור הסיפון).
+    const ext = [], landEnd = [];
     for (const end of [0, 1]) {
       const j = J[alias[end === 0 ? q.e.a : q.e.b]];
-      if (j.type !== 'smooth') continue;
-      const it = j.list.find((t) => E[t.ei] !== q);
-      if (!it) continue;
-      const p = E[it.ei];
-      if (p.struct) continue;
-      const d = Math.min(24, p.L * 0.5);
-      const pt = at(p.pts, p.arcS, it.end === 0 ? d : p.L - d);
-      const smp = end === 0 ? q.samples[0] : q.samples[q.samples.length - 1];
-      ext[end] = { s: end === 0 ? -d : q.L + d, x: pt[0], z: pt[1], tx: smp.tx, tz: smp.tz, deck: env.H(pt[0], pt[1]) - 0.6, ext: true };
+      const smp = end === 0 ? q.draw[0] : q.draw[q.draw.length - 1];
+      const sgn = end === 0 ? -1 : 1;
+      const mk = (x, z, ds) => ({ s: end === 0 ? smp.s - ds : smp.s + ds, x, z, tx: smp.tx, tz: smp.tz, deck: env.H(x, z) - 1.0, ext: true });
+      if (j.type === 'smooth') {
+        const it = j.list.find((t) => E[t.ei] !== q);
+        if (!it) continue;
+        const p = E[it.ei];
+        if (p.struct) continue;
+        landEnd[end] = true;
+        const d = Math.min(24, p.L * 0.5);
+        const p1 = at(p.pts, p.arcS, it.end === 0 ? 0.05 : p.L - 0.05), p2 = at(p.pts, p.arcS, it.end === 0 ? d : p.L - d);
+        ext[end] = [mk(p1[0], p1[1], 0.05), mk(p2[0], p2[1], d)];
+      } else if (j.type === 'junction' || j.type === 'round') {
+        const hw = q.hw, rx = -smp.tz, rz = smp.tx;
+        const hs = [env.H(smp.x, smp.z), env.H(smp.x + rx * hw, smp.z + rz * hw), env.H(smp.x - rx * hw, smp.z - rz * hw)];
+        if (Math.min(...hs) < smp.deck - 0.25) continue; // גדה נמוכה — משאירים את המישור
+        const nx = j.n.x - smp.x, nz = j.n.z - smp.z, nl = Math.hypot(nx, nz);
+        if (nl < 1) continue;
+        ext[end] = [mk(smp.x + (nx / nl) * 0.05, smp.z + (nz / nl) * 0.05, 0.05), mk(j.n.x, j.n.z, nl)];
+      }
     }
-    if (ext[0] || ext[1]) q.samples = [...(ext[0] ? [ext[0]] : []), ...dense, ...(ext[1] ? [ext[1]] : [])];
+    if (ext[0] || ext[1]) q.samples = [...(ext[0] ? ext[0].slice().reverse() : []), ...dense, ...(ext[1] || [])];
     // השיפוע הרוחבי בחיבור לכביש הרגיל: הסיפון שטוח לרוחב (כמו המישור שהרכב רואה, heightOnRoad), והכביש ביבשה בנוי לפי
     // הקרקע בשתי השפות. ב-15 המ' האחרונים של הכביש שלפני הגשר החתך שלו נעשה שטוח בהדרגה (flat) — בלי מדרגה בשפה ובמדרכה,
     // והאספלט שם בגובה של הרכב (ולא הרכב "מרחף" מעל השפה הנמוכה).
     const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
     for (const end of [0, 1]) {
-      if (!ext[end]) continue;
+      if (!landEnd[end]) continue;
       const j = J[alias[end === 0 ? q.e.a : q.e.b]];
       const it = j.list.find((t) => E[t.ei] !== q);
       const p = E[it.ei];
