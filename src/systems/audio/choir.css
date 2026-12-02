@@ -1,0 +1,32 @@
+/* החלון של נגן יוטיוב — "פרחי שמיים" (choir_view.js). זכוכית כהה בלי backdrop-filter; הצבעים — רק מ-src/ui/theme.css (‎--tc-*‎).
+   הנגן עצמו לא מוקטן (המינימום של יוטיוב), ולכן החלון מחוץ ל-zoom של ui ורק המיקום שלו לפי קנה המידה. */
+.tc-yt {
+  --yt-st: var(--tc-blue);
+  position: fixed; z-index: 6; width: 224px; padding: 7px 8px 8px; border-radius: 14px; pointer-events: auto;
+  background: var(--tc-glass-strong); border: 1px solid color-mix(in srgb, var(--yt-st) 55%, transparent); box-shadow: var(--tc-shadow);
+  color: var(--tc-ink); font-family: var(--tc-font); direction: rtl; user-select: none;
+  transition: opacity 180ms var(--tc-ease);
+}
+.tc-yt.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.tc-yt-head { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; min-width: 0; }
+.tc-yt-tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; color: var(--yt-st); }
+.tc-yt-t { font-size: var(--tc-fs-sm); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-yt-c { font-size: 10.5px; color: var(--tc-mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-yt-box { position: relative; width: 208px; height: 117px; border-radius: 8px; overflow: hidden; background: var(--tc-bg); }
+.tc-yt-box iframe, .tc-yt-box .tc-yt-mount { position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: 0; display: block; }
+.tc-yt-silent { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--yt-st) 45%, transparent), transparent 70%), var(--tc-bg); }
+.tc-yt-silent b { font-size: var(--tc-fs-sm); }
+.tc-yt-silent small { font-size: 10.5px; color: var(--tc-mut); }
+.tc-yt-msg { display: none; margin-top: 6px; font-size: 11.5px; line-height: 1.35; color: var(--tc-mut); }
+.tc-yt.has-msg .tc-yt-msg { display: block; }
+.tc-yt.err .tc-yt-msg { color: var(--tc-warn); }
+.tc-yt-bar { display: flex; gap: 6px; margin-top: 7px; }
+.tc-yt-b { flex: 1; padding: 5px 6px; border-radius: 9px; border: 1px solid var(--tc-line); background: rgba(255, 255, 255, 0.07); color: var(--tc-ink);
+  font: 600 var(--tc-fs-xs) var(--tc-font); cursor: pointer; }
+.tc-yt-b:hover { background: color-mix(in srgb, var(--yt-st) 30%, transparent); }
+.tc-yt-b.off { flex: 0 0 auto; color: var(--tc-mut); }
+/* מעוגן בטלפון: רק הנגן, בגודל המקום שהאפליקציה שמרה */
+.tc-yt.docked { padding: 0; border-radius: 12px; background: var(--tc-bg); border: 0; box-shadow: none; transition: none; }
+.tc-yt.docked .tc-yt-head, .tc-yt.docked .tc-yt-msg, .tc-yt.docked .tc-yt-bar { display: none; }
+.tc-yt.docked .tc-yt-box { width: 100%; height: 100%; border-radius: 12px; }
