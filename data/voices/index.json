@@ -177,5 +177,8 @@
 "radio.police_chase.05": "pack_011.js",
 "radio.police_chase.06": "pack_011.js",
 "radio.police_lost.01": "pack_012.js",
-"radio.police_lost.02": "pack_012.js"
+"radio.police_lost.02": "pack_012.js",
+"radio.police_lost.03": "pack_012.js",
+"radio.song_transition.01": "pack_012.js",
+"radio.song_transition.02": "pack_012.js"
 }
