@@ -300,9 +300,10 @@ export function prepareRoads(world, env) {
     const row = S.map((p, i) => {
       if (p.deck != null) return null;
       const hL = H0(p.x + p.tz * hw, p.z - p.tx * hw), hR = H0(p.x - p.tz * hw, p.z + p.tx * hw), hC = H0(p.x, p.z);
+      p.hL = hL; p.hR = hR; p.hC = hC; // (גם לרצועה ולסימונים — בלי לחשב שוב)
       const dc = hC - (hL + hR) / 2;
       const crown = i > 0 && i + 1 < S.length && Math.abs(dc) > 0.05 ? dc : 0;
-      return { hL, hR, hM: (hL + hR) / 2 + crown, crown };
+      return { hL, hR, hC, hM: (hL + hR) / 2 + crown, crown, flat: Math.abs(hL - hC) < 0.03 && Math.abs(hR - hC) < 0.03 };
     });
     // החתך של שורה בהיסט o (L = −hw, R = +hw): שבור באמצע אם יש crown
     const prof = (i, o) => { const r = row[i]; return o <= 0 ? r.hL + ((r.hM - r.hL) * (o + hw)) / hw : r.hM + ((r.hR - r.hM) * o) / hw; };
@@ -310,12 +311,20 @@ export function prepareRoads(world, env) {
     for (let i = 0; i < S.length; i++) {
       if (!row[i]) continue;
       const p = S[i];
-      for (const o of offs) dev[i] = Math.max(dev[i], H0(p.x - p.tz * o, p.z + p.tx * o) - prof(i, o));
+      // שורה שטוחה לרוחב — רק האמצע (כבר ידוע); אחרת גם רבעי הרוחב
+      if (row[i].flat) dev[i] = Math.max(dev[i], row[i].hC - prof(i, 0));
+      else for (const o of offs) dev[i] = Math.max(dev[i], (o === 0 ? row[i].hC : H0(p.x - p.tz * o, p.z + p.tx * o)) - prof(i, o));
       if (i + 1 < S.length && row[i + 1]) {
         const b = S[i + 1], mx = (p.x + b.x) / 2, mz = (p.z + b.z) / 2;
         let tx = p.tx + b.tx, tz = p.tz + b.tz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
         let dm = 0;
-        for (const o of offs) dm = Math.max(dm, H0(mx - tz * o, mz + tx * o) - (prof(i, o) + prof(i + 1, o)) / 2);
+        // שתי שורות שטוחות לרוחב ובלי קמירות לאורך (לפי ההפרש השני של האמצעים) — אין מה לבדוק באמצע הקטע
+        if (row[i].flat && row[i + 1].flat) {
+          const d2 = (k) => (k > 0 && k + 1 < S.length && row[k - 1] && row[k + 1] ? row[k - 1].hC - 2 * row[k].hC + row[k + 1].hC : -1);
+          if (-Math.min(d2(i), d2(i + 1)) / 8 < 0.008) continue;
+        }
+        const oo = row[i].flat && row[i + 1].flat ? [0] : offs;
+        for (const o of oo) dm = Math.max(dm, H0(mx - tz * o, mz + tx * o) - (prof(i, o) + prof(i + 1, o)) / 2);
         dev[i] = Math.max(dev[i], dm); dev[i + 1] = Math.max(dev[i + 1], dm);
       }
     }
@@ -627,9 +636,11 @@ function ribbon(q, g, env, ctx) {
     const [rx, rz] = rot(p.tx, p.tz);
     const L = [p.x - rx * hw, p.z - rz * hw], Rr = [p.x + rx * hw, p.z + rz * hw];
     // (סבב 5) לפני גשר — החתך נעשה שטוח בהדרגה (flat, ראו prepareRoads)
-    const xs = (P) => (p.flat && p.deck == null ? p.flat * (env.H(p.x, p.z) - env.H(P[0], P[1])) : 0);
+    const land = p.deck == null && p.hL != null; // הגבהים כבר חושבו ב-prepareRoads
+    const hL = land ? p.hL + ROAD_LIFT : yAt(env, p.deck, L[0], L[1]), hR = land ? p.hR + ROAD_LIFT : yAt(env, p.deck, Rr[0], Rr[1]);
     const lf = p.lift || 0;
-    const yL = yAt(env, p.deck, L[0], L[1]) + xs(L) + lf, yR = yAt(env, p.deck, Rr[0], Rr[1]) + xs(Rr) + lf;
+    const fl = p.flat && land ? p.flat : 0;
+    const yL = hL + (fl ? fl * (p.hC - p.hL) : 0) + lf, yR = hR + (fl ? fl * (p.hC - p.hR) : 0) + lf;
     return { p, rx, rz, L, R: Rr, yL, yR, yC: (yL + yR) / 2 + (p.crown || 0) };
   });
   const own = { e: q.e.id };
@@ -668,8 +679,9 @@ function ribbon(q, g, env, ctx) {
         };
         const yoa = gy(a, oa, yia), yob = gy(b, ob, yib);
         // (סבב 5) הדופן החיצונית יורדת עד הקרקע שמעבר לשפה (קיר קטן) — במדרון שיורד מהמדרכה לא נשאר רווח מתחתיה
-        const beyond = (P, r) => env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side);
-        const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, yoa - beyond(oa, a) + 0.3, yob - beyond(ob, b) + 0.3));
+        // (רק כשהשפה כבר מעל הקרקע שתחתיה — אחרת הדופן הרגילה, 0.5 מ', מספיקה)
+        const need = (y, yi, P, r) => (y - yi < 0.02 && y > env.H(P[0], P[1]) + ROAD_LIFT + 0.05 ? y - env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side) + 0.3 : 0);
+        const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, need(yoa, yia, oa, a), need(yob, yib, ob, b)));
         ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp] }));
       }
     }
@@ -721,9 +733,10 @@ function line(q, g, env, off, w, dash, gap, colr) {
     if (smp.yl == null) {
       const [rx, rz] = rot(smp.tx, smp.tz);
       const lx = smp.x - rx * q.hw, lz = smp.z - rz * q.hw, Rx = smp.x + rx * q.hw, Rz = smp.z + rz * q.hw;
-      const xs = (x, z) => (smp.flat && smp.deck == null ? smp.flat * (env.H(smp.x, smp.z) - env.H(x, z)) : 0); // (סבב 5) כמו ב-ribbon
-      smp.yl = yAt(env, smp.deck, lx, lz) + xs(lx, lz) + (smp.lift || 0);
-      smp.yr = yAt(env, smp.deck, Rx, Rz) + xs(Rx, Rz) + (smp.lift || 0);
+      // (סבב 5) כמו ב-ribbon: הגבהים מ-prepareRoads, חתך שטוח לפני גשר (flat), הגבהה (lift)
+      const land = smp.deck == null && smp.hL != null, fl = smp.flat && land ? smp.flat : 0;
+      smp.yl = (land ? smp.hL + ROAD_LIFT + (fl ? fl * (smp.hC - smp.hL) : 0) : yAt(env, smp.deck, lx, lz)) + (smp.lift || 0);
+      smp.yr = (land ? smp.hR + ROAD_LIFT + (fl ? fl * (smp.hC - smp.hR) : 0) : yAt(env, smp.deck, Rx, Rz)) + (smp.lift || 0);
       smp.crn = smp.crown || 0;
     }
     return smp;

@@ -194,9 +194,7 @@ function deckStructure(q, g, env, type) {
     const L1 = [a.x - ra0 * edge, a.z - ra1 * edge], R1 = [a.x + ra0 * edge, a.z + ra1 * edge];
     const L2 = [b.x - rb0 * edge, b.z - rb1 * edge], R2 = [b.x + rb0 * edge, b.z + rb1 * edge];
     const ya = a.deck + ROAD_LIFT, yb = b.deck + ROAD_LIFT;
-    // ראש הדופן — לא מתחת לשפת המדרכה/הכביש בקצה שמתחבר ליבשה (שם החתך עוקב אחרי הקרקע, ראו roads.js cx)
-    const lift = (p, P, y) => (p.cx ? Math.max(y, y + p.cx * (env.H(P[0], P[1]) + ROAD_LIFT - y)) : y);
-    const topA = Math.max(lift(a, L1, ya), lift(a, R1, ya)) + walk + 0.05, topB = Math.max(lift(b, L2, yb), lift(b, R2, yb)) + walk + 0.05;
+    const topA = ya + walk + 0.05, topB = yb + walk + 0.05;
     const bl1 = bottomAt(env, L1[0], L1[1], ya, T.D), bl2 = bottomAt(env, L2[0], L2[1], yb, T.D);
     const br1 = bottomAt(env, R1[0], R1[1], ya, T.D), br2 = bottomAt(env, R2[0], R2[1], yb, T.D);
     // דופנות (קורה או קיר תומך)
@@ -250,7 +248,7 @@ function railing(q, g, env, type) {
   const o = hwy ? q.hw + 0.55 : q.hw + q.sw + 0.12;
   const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
   const up = (p) => p.deck - env.H(p.x, p.z) > RAIL_MIN || terrainWater(p.x, p.z);
-  const base = (p, x, z) => p.deck + ROAD_LIFT + (q.sw > 0 ? CURB_H : 0) + (p.cx ? p.cx * (env.H(x, z) - env.H(p.x, p.z)) : 0);
+  const base = (p) => p.deck + ROAD_LIFT + (q.sw > 0 ? CURB_H : 0);
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
     const elev = up(a) || up(b);
@@ -258,7 +256,7 @@ function railing(q, g, env, type) {
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     for (const sd of [-1, 1]) {
       const ax = a.x + ra0 * o * sd, az = a.z + ra1 * o * sd, bx = b.x + rb0 * o * sd, bz = b.z + rb1 * o * sd;
-      const ya = base(a, ax, az), yb = base(b, bx, bz);
+      const ya = base(a), yb = base(b);
       if (hwy) {
         g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, guardC, PAR);
         g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, postC, PAR);
