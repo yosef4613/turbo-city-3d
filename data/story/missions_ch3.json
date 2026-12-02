@@ -264,7 +264,7 @@
     {
      "id": "m14.s2",
      "type": "stunt",
-     "hint": "קפוץ מהרמפה מעל הסלעים — לפחות 120 קמ\"ש",
+     "hint": "קפוץ מהרמפה מעל הסלעים — במהירות מלאה",
      "at": {"x": 3330, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
      "minSpeed": 120,
      "landAt": {"x": 3455, "z": 675, "approx": true, "near": "hills_road_top", "label": "עמוד המדידה הישן בראש הגבעה", "radius": 60},

@@ -365,6 +365,7 @@ export default function createRender() {
     lastEnvFrame = frames;
     envTod = tod; envOvercast = oc; envDirty = false;
     cubeCam.update(renderer, envScene);
+    if (sky.bakeAll) sky.bakeAll(renderer); // השמיים הזולים (low) — מיד באותה שעה ובאותו מזג אוויר
     envTarget = pmrem.fromCubemap(cubeRT.texture, envTarget);
     scene.environment = dbg.has('noenvmap') ? null : envTarget.texture; // noenvmap — למדידה בלבד (tests/perf/gpu)
   }
@@ -395,6 +396,8 @@ export default function createRender() {
     buildPost(level, restored);
     water.setQuality(level, weak);
     if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
+    // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
+    if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -408,13 +411,14 @@ export default function createRender() {
   // של הדפדפן, לא ה-GPU של המשחק). אין bloom ב-low ממילא; החידוד של הרזולוציה הדינמית — רק עם postfx.
   // ‏?post=1 — ה-postfx גם ב-low (השוואה); ‏?gpuprobe מודד את שניהם. קנבס בלי עומק צף: עומק 24 ביט (בעומק הפוך — אותו
   // דיוק כמו עומק רגיל; polygonOffset של הכבישים והסימונים ביחידות של המאגר).
-  let probeComposer = false;
+  let probeComposer = false, probeSkyFull = false;
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
   function buildPost(level, restored = false) {
     if (post) { if (!restored) post.dispose(); post = null; }
     const tm = ctx.params.get('tone') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
     if (directMode(level)) {
       renderer.toneMapping = tm;
+      renderer.autoClear = true; // ה-EffectComposer (אם היה — medium/high קודם) כיבה את הניקוי האוטומטי
       setVignette(true);
       return;
     }
@@ -427,6 +431,7 @@ export default function createRender() {
     } catch (err) {
       post = null;
       renderer.toneMapping = tm;
+      renderer.autoClear = true;
       setVignette(true);
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
@@ -802,6 +807,7 @@ export default function createRender() {
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)
             setComposer: (on) => { if (probeComposer === !!on) return; probeComposer = !!on; buildPost(quality); },
+            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, quality === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull); },
             setRt16: (on) => {
               if (probeRt16 === !!on) return;
               probeRt16 = !!on;
@@ -884,6 +890,7 @@ export default function createRender() {
 
       if (probe) probe.open();
       updateEnv(false);
+      if (sky.updateCache) sky.updateCache(renderer);
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
       sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));

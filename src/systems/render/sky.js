@@ -46,7 +46,8 @@ vec3 tcNightSky( vec3 dir ) {
 	float band = exp( - up * mix( 4.0, 9.0, 1.0 - toward ) );
 	vec3 twi = mix( uTwiHigh, uTwiLow, pow( toward, 2.0 ) * exp( - up * 6.0 ) );
 	col += uTwilight * twi * band * ( 0.45 + 0.55 * toward );
-	// כוכבים
+	// כוכבים (באפייה לקובייה — לא: השיידר הזול מוסיף אותם בכל פיקסל, חדים)
+	#ifndef TC_BAKE
 	if ( uStars > 0.001 && dir.y > 0.0 ) {
 		vec3 q = dir * 380.0;
 		vec3 cell = floor( q );
@@ -59,6 +60,7 @@ vec3 tcNightSky( vec3 dir ) {
 			col += vec3( 0.75, 0.82, 1.0 ) * b * b * tw * uStars * 0.6 * smoothstep( 0.02, 0.25, dir.y );
 		}
 	}
+	#endif
 	return col;
 }
 `;
@@ -79,7 +81,7 @@ const EXTRA_FINAL = /* glsl */`
 	}
 	// הירח: דיסקה עם "ים" כהה ועטרה רכה
 	float tcMd = dot( direction, normalize( uMoonDir ) );
-	#ifndef TC_ENV
+	#if !defined( TC_ENV ) && !defined( TC_BAKE )
 	float tcDisk = smoothstep( 0.99955, 0.99968, tcMd );
 	vec2 tcMp = ( direction - normalize( uMoonDir ) * tcMd ).xz * 900.0;
 	float tcMaria = 0.82 + 0.18 * sin( tcMp.x * 1.7 + 1.0 ) * sin( tcMp.y * 2.3 );
@@ -96,8 +98,79 @@ const EXTRA_FINAL = /* glsl */`
 	// מפת הסביבה: מתחת לאופק — "קרקע" (ההחזרה מלמטה)
 	tcCol = mix( tcCol, uGroundColor, smoothstep( 0.0, -0.12, direction.y ) );
 	#endif
+	#ifdef TC_BAKE
+	// האפייה לקובייה (low): בלי ברק; באלפא — כמה רואים מבעד לעננים, לאובך ולכיסוי (לשמש, לירח ולכוכבים בשיידר הזול)
+	gl_FragColor = vec4( min( max( tcCol, vec3( 0.0 ) ), vec3( 6.0e4 ) ), ( 1.0 - tcCloudA ) * ( 1.0 - tcHz ) * ( 1.0 - uOvercast ) );
+	#else
 	tcCol += uFlash * vec3( 0.75, 0.8, 1.0 ) * ( 0.4 + 0.6 * tcUp );
 	gl_FragColor = vec4( min( max( tcCol, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 ); // בלי NaN/Inf (סבב 3)
+	#endif
+`;
+
+// השמיים הזולים (low — r6-gpu, ‏?gpuprobe על Intel UHD: עד 3 מ"ש כשרואים הרבה שמיים): השמיים המלאים (פיזור, עננים,
+// אובך) נאפים לקובייה (TC_BAKE, פאה אחת כל כמה פריימים — setCache/updateCache), והשיידר הנראה רק דוגם אותה ומוסיף את מה
+// שחייב להיות חד: דיסקת השמש (אותה נוסחה, רק ליד השמש), הירח והכוכבים — מוסתרים לפי האלפא של האפייה (עננים/אובך/כיסוי)
+const CHEAP_FRAG = /* glsl */`
+varying vec3 vWorldPosition;
+varying vec3 vSunDirection;
+varying vec3 vBetaR;
+varying vec3 vBetaM;
+varying float vSunE;
+uniform samplerCube uSkyCube;
+uniform float showSunDisc;
+uniform float uSkyScale;
+uniform float uNightMix;
+uniform float uStars;
+uniform float uOvercast;
+uniform float uFlash;
+uniform float time;
+uniform vec3 uMoonDir;
+uniform vec3 uMoonColor;
+const float pi = 3.141592653589793;
+float tcHash( vec3 p ) {
+	p = fract( p * 0.3183099 + 0.1 );
+	p *= 17.0;
+	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
+}
+void main() {
+	vec3 direction = normalize( vWorldPosition - cameraPosition );
+	vec4 c = textureCube( uSkyCube, direction );
+	vec3 col = c.rgb;
+	float vis = c.a;
+	float cosTheta = dot( direction, vSunDirection );
+	if ( cosTheta > 0.9998 && showSunDisc > 0.0 ) {
+		float zenithAngle = acos( max( 0.0, direction.y ) );
+		float inverse = 1.0 / ( cos( zenithAngle ) + 0.15 * pow( 93.885 - ( ( zenithAngle * 180.0 ) / pi ), -1.253 ) );
+		vec3 Fex = exp( -( vBetaR * 8.4E3 * inverse + vBetaM * 1.25E3 * inverse ) );
+		float sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;
+		col += ( 760.0 * sundisc ) * min( vSunE * Fex, 80.0 ) * uSkyScale * vis;
+	}
+	if ( uNightMix > 0.001 ) {
+		float tcMd = dot( direction, normalize( uMoonDir ) );
+		if ( tcMd > 0.9995 ) {
+			float tcDisk = smoothstep( 0.99955, 0.99968, tcMd );
+			vec2 tcMp = ( direction - normalize( uMoonDir ) * tcMd ).xz * 900.0;
+			float tcMaria = 0.82 + 0.18 * sin( tcMp.x * 1.7 + 1.0 ) * sin( tcMp.y * 2.3 );
+			col += uMoonColor * tcDisk * 6.0 * tcMaria * uNightMix * vis;
+		}
+		if ( uStars > 0.001 && direction.y > 0.0 ) {
+			vec3 q = direction * 380.0;
+			vec3 cell = floor( q );
+			float h = tcHash( cell );
+			if ( h > 0.9965 ) {
+				vec3 cc = cell + 0.5 + ( vec3( tcHash( cell + 3.1 ), tcHash( cell + 7.7 ), tcHash( cell + 1.3 ) ) - 0.5 ) * 0.6;
+				float d = length( q - cc );
+				float tw = 0.75 + 0.25 * sin( time * ( 1.5 + 4.0 * tcHash( cell + 5.0 ) ) + h * 50.0 );
+				float b = smoothstep( 0.5, 0.0, d ) * ( h - 0.9965 ) / 0.0035;
+				col += vec3( 0.75, 0.82, 1.0 ) * b * b * tw * uStars * 0.6 * smoothstep( 0.02, 0.25, direction.y ) * uNightMix * vis;
+			}
+		}
+	}
+	col += uFlash * vec3( 0.75, 0.8, 1.0 ) * ( 0.4 + 0.6 * clamp( direction.y, 0.0, 1.0 ) );
+	gl_FragColor = vec4( min( max( col, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}
 `;
 
 function buildFragment() {
@@ -110,7 +183,11 @@ function buildFragment() {
   const tex = 'vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );';
   must(tex);
   // שמי הלילה — רק כשהם נראים (ביום uNightMix = 0: ענף אחיד לכל הפיקסלים, בלי החישוב)
-  f = f.replace(tex, tex + '\n\t\t\tif ( uNightMix > 0.0005 ) texColor += tcNightSky( direction ) * uNightMix / max( uSkyScale, 1e-3 );');
+  f = f.replace(tex, tex + '\n\t\t\tif ( uNightMix > 0.0005 ) texColor += tcNightSky( direction ) * uNightMix / max( uSkyScale, 1e-3 );\n\t\t\tfloat tcCloudA = 0.0;');
+  // שקיפות העננים — לאלפא של האפייה (TC_BAKE)
+  const ca = 'float alpha = ( 1.0 - exp( depth * cloudDensity * -12.0 ) ) * horizonFade;';
+  must(ca);
+  f = f.replace(ca, ca + '\n\t\t\t\ttcCloudA = alpha;');
   // העננים (fbm): TC_FBM_OCT אוקטבות (ברירת מחדל 4 כמו Sky.js; ב-low — 3, ‏setQuality)
   const fbm = 'for ( int i = 0; i < 4; i ++ ) {';
   must(fbm);
@@ -124,7 +201,7 @@ function buildFragment() {
   const sd = 'float sundisc = clamp( ( cosTheta - sunAngularDiameterCos ) * 50000.0, 0.0, 1.0 ) * showSunDisc;';
   must(sd);
   // שמש קצת גדולה מהאמיתית (קריא במשחק), רכה בשוליים
-  f = f.replace(sd, '#ifdef TC_ENV\n\t\t\tfloat sundisc = 0.0;\n\t\t\t#else\n\t\t\tfloat sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;\n\t\t\t#endif');
+  f = f.replace(sd, '#if defined( TC_ENV ) || defined( TC_BAKE )\n\t\t\tfloat sundisc = 0.0;\n\t\t\t#else\n\t\t\tfloat sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;\n\t\t\t#endif');
   const out = 'gl_FragColor = vec4( texColor, 1.0 );';
   must(out);
   f = f.replace(out, EXTRA_FINAL);
@@ -162,12 +239,13 @@ export function createSky() {
   const vz = 'gl_Position.z = gl_Position.w; // set z to camera.far';
   if (!Sky.SkyShader.vertexShader.includes(vz)) throw new Error('Sky.js השתנה — לא נמצא: ' + vz.slice(0, 30));
   const vertexShader = Sky.SkyShader.vertexShader.replace(vz, vz + '\n#ifdef USE_REVERSED_DEPTH_BUFFER\ngl_Position.z = 0.0;\n#endif');
+  U.uSkyCube = { value: null };
   const make = (env) => new THREE.ShaderMaterial({
-    name: env ? 'TcSkyEnv' : 'TcSky',
+    name: env === 'bake' ? 'TcSkyBake' : env ? 'TcSkyEnv' : 'TcSky',
     uniforms: U,
     vertexShader,
     fragmentShader,
-    defines: env ? { TC_ENV: 1 } : {},
+    defines: env === 'bake' ? { TC_BAKE: 1 } : env ? { TC_ENV: 1 } : {},
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
@@ -183,19 +261,70 @@ export function createSky() {
   const envMesh = new THREE.Mesh(geo, make(true));
   envMesh.scale.setScalar(100);
   envMesh.frustumCulled = false;
+
+  // ---------- השמיים הזולים (low): אפייה לקובייה + שיידר דוגם (CHEAP_FRAG) ----------
+  const fullMat = mesh.material;
+  const cheapMat = new THREE.ShaderMaterial({
+    name: 'TcSkyCheap', uniforms: U, vertexShader, fragmentShader: CHEAP_FRAG,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  });
+  const bakeMat = make('bake');
+  const bakeMesh = new THREE.Mesh(geo, bakeMat);
+  bakeMesh.scale.setScalar(100);
+  bakeMesh.frustumCulled = false;
+  const bakeScene = new THREE.Scene();
+  bakeScene.add(bakeMesh);
+  const CACHE = { size: 384, every: 3 };
+  let cache = null; // { rt, cam, face, tick }
+  function bakeFace(renderer, f) {
+    const cam = cache.cam;
+    if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
+    const rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    renderer.setRenderTarget(cache.rt, f, 0);
+    renderer.render(bakeScene, cam.children[f]);
+    renderer.setRenderTarget(rt, face, mip);
+  }
   return {
     mesh,
     envMesh,
     uniforms: U,
     // low (r6-gpu, ‏HD 620): עננים ב-3 אוקטבות — רבע מחישוב הרעש בכל פיקסל של שמיים (בגבעות ~חצי מסך)
+    // low: השמיים הזולים (on) או המלאים; restored — אחרי שחזור הקשר (הקובייה הישנה כבר לא קיימת)
+    setCache(renderer, on, restored = false) {
+      if (cache && (!on || restored)) {
+        bakeScene.remove(cache.cam);
+        if (!restored) cache.rt.dispose();
+        cache = null;
+        U.uSkyCube.value = null;
+        mesh.material = fullMat;
+      }
+      if (on && !cache && renderer) {
+        const rt = new THREE.WebGLCubeRenderTarget(CACHE.size, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: false });
+        const cam = new THREE.CubeCamera(1, 1000, rt);
+        bakeScene.add(cam);
+        cache = { rt, cam, face: 0, tick: 0 };
+        U.uSkyCube.value = rt.texture;
+        for (let f = 0; f < 6; f++) bakeFace(renderer, f);
+        mesh.material = cheapMat;
+      }
+    },
+    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 18 פריימים; העננים והשעה זזים לאט)
+    updateCache(renderer) {
+      if (!cache || ++cache.tick % CACHE.every) return;
+      bakeFace(renderer, cache.face);
+      cache.face = (cache.face + 1) % 6;
+    },
+    // אפייה מלאה (6 פאות) — אחרי התאורה הראשונה, ובכל עדכון של מפת הסביבה (שעה / מזג אוויר — index.js)
+    bakeAll(renderer) { if (cache && renderer) for (let f = 0; f < 6; f++) bakeFace(renderer, f); },
+    get cached() { return !!cache; },
     setQuality(level) {
       const oct = level === 'low' ? 3 : 4;
-      for (const m of [mesh.material, envMesh.material]) {
+      for (const m of [fullMat, envMesh.material, bakeMat]) {
         if ((m.defines.TC_FBM_OCT || 4) === oct) continue;
         if (oct === 4) delete m.defines.TC_FBM_OCT; else m.defines.TC_FBM_OCT = oct;
         m.needsUpdate = true;
       }
     },
-    dispose() { geo.dispose(); mesh.material.dispose(); envMesh.material.dispose(); },
+    dispose() { geo.dispose(); fullMat.dispose(); cheapMat.dispose(); bakeMat.dispose(); envMesh.material.dispose(); if (cache) cache.rt.dispose(); },
   };
 }

@@ -17,6 +17,7 @@ export default function create() {
   let frameT = 0;
   let pendingLoad = null;
   let markMax = 0; // הפריים הכבד ביותר של הסימונים (מ"ש) — לבדיקות ביצועים
+  let visRamps = 0; // כמה רמפות מסומנות בפריים האחרון (לבדיקות)
 
   const onKey = (e) => {
     if (e.code !== 'KeyG' || e.repeat) return;
@@ -72,7 +73,7 @@ export default function create() {
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
       const t0 = performance.now();
-      marks.update(eng.visuals(), cp, frameT, !!ctx.api('render').isNight());
+      { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); }
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
     },
@@ -82,7 +83,7 @@ export default function create() {
       if (eng) eng.load(s);
       else pendingLoad = s;
     },
-    snapshot: () => (eng ? { ...eng.snapshot(), markers: marks ? marks.count() : 0, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
+    snapshot: () => (eng ? { ...eng.snapshot(), markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {
