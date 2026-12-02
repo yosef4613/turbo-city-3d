@@ -16,3 +16,8 @@
 - **שחזור:** m06 (או m08.s4) — מגיעים לקו הזינוק, הספירה 3…2…1 מתחילה → טלפון (P) → "טען" (‏`core.load`). אחרי הטעינה: ‏W לא עושה כלום (0 קמ"ש גם אחרי 30 שנ'), ‏F לא מוציא מהרכב. אותו דבר ב-m08.s3 (ההתקנה, ‏`minigame: install`). רק רענון הדף משחרר.
 - **הסיבה:** `src/systems/missions/engine.js:1040` (‏`load`) מאפס `M = null` בלי `exitStep` — ולכן `race.exit` (‏`steps.js:356`) ו-`wait_time.exit` (‏`steps.js:684`) לא נקראים, ו-`player.setControlEnabled(false)` מ-`steps.js:313`/`642` נשאר.
 - **מערכת:** missions (ואולי player — ‏`load` של player לא מחזיר `controlEnabled`). **תיקון מוצע:** ב-`load` — לקרוא ל-`exitStep(false)` (או לפחות `api('player').setControlEnabled(true)`) לפני `M = null`; וגם ב-`player.load` להחזיר `controlEnabled = true`.
+
+#### CH2-B01 בפרק 2 רכב השחקן שנהרס או טבע לא מכשיל את המשימה — אין "הרכב הושבת" ואין "נסה שוב"
+- **שחזור:** m06/m07/m08 — הרכב של השחקן נהרס (‏`vehicle:destroyed`) או שוקע במים באמצע מירוץ/הסעה/הקפה → אין הודעה, המשימה ממשיכה. במירוץ m06: שוקי מסיים, המשימה נשארת "נקודה 2/9" עד שהשחקן מגיע לסיום ברכב אחר (ואז "הפסדת"). ב-m07 המטופל "נשאר" ברכב שטבע.
+- **הסיבה:** `src/systems/missions/engine.js:867–871` (‏`missionVids`) — רק רכבי תפקיד (`M.vehicles`) והרכב הנגרר. בפרק 2 הדרישה היא `{vehicle:true}` (‏`steps.js:27`) — הרכב של השחקן אינו "רכב משימה", ולכן `wreckCheck` (‏`:874–906`) ו-`vehicle:destroyed` (‏`:949`) מתעלמים ממנו.
+- **מערכת:** missions. **תיקון מוצע:** כשהשלב דורש `vehicle:true` (deliver/race/chase/follow/stunt) — להוסיף ל-`missionVids` את הרכב שהשחקן נוהג בו בתחילת השלב (או `P.vehicle()` הנוכחי); הרוס/במים → `finish(false,'wrecked')` עם "נסה שוב" ברכב שלם.
