@@ -521,8 +521,9 @@ if (needBrowser) {
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
           if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
+          const p00 = P.position();
           M.start(c.id, { force: true, from: c.from });
-          let seen = false, talking = false, faces = null, steps = 0, inList = 0;
+          let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
           for (let k = 0; k < 400; k++) {
             T.step(15);
             const g = N.get(c.char);
@@ -530,12 +531,13 @@ if (needBrowser) {
               seen = true;
               inList = Math.max(inList, N.list().length);
               if (g.talking) talking = true;
+              if (g.talking) dist = Math.max(dist, Math.hypot(p00.x - g.x, p00.z - g.z));
               if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
             }
             const a = M.active();
             if (!a || a.index > c.from || (c.intro && !a.intro && N.conversing() === null && seen)) { steps = a ? a.index : -1; break; }
           }
-          r.seen = seen; r.talking = talking; r.faces = faces; r.maxNpcs = inList; r.next = steps;
+          r.seen = seen; r.talking = talking; r.faces = faces; r.maxNpcs = inList; r.next = steps; r.dist = Math.round(dist);
           r.convEnded = N.conversing() === null;
           // מתרחקים — הדמות נעלמת
           if (M.active()) M.abort();
@@ -546,6 +548,19 @@ if (needBrowser) {
           r.gone = !N.get(c.char);
           out.list.push(r);
         }
+        // קיצורי complete/fail באמצע שיחה — השיחה נעצרת והשליטה חוזרת (r7-ux)
+        out.ctl = [];
+        for (const how of ['complete', 'fail', 'abort']) {
+          if (M.active()) M.abort();
+          if (P.vehicle()) { P.exit(); T.step(40); }
+          const z = W.poi('garage_turbo'); P.teleport(z.x + 6, z.z + 6, 0); T.step(30);
+          M.start('m02', { force: true, from: 0 });
+          let mid = false;
+          for (let k = 0; k < 200 && !mid; k++) { T.step(10); mid = N.conversing() !== null && !P.controlEnabled(); }
+          if (how === 'complete') M.complete(); else if (how === 'fail') M.fail('fail'); else M.abort();
+          T.step(5);
+          out.ctl.push({ how, mid, ctl: P.controlEnabled(), conv: N.conversing() });
+        }
         return out;
       }, cases);
       ok('npc: המערכת עלתה', res.status === 'ok', res.status);
@@ -554,7 +569,9 @@ if (needBrowser) {
         ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0 + (r.id === 'm02' ? -99 : 0), JSON.stringify([r.talking, r.convEnded, r.next]));
         ok(`${r.id}: לא יותר משתי דמויות`, r.maxNpcs <= 2, String(r.maxNpcs));
         ok(`${r.id}: נעלמת כשמתרחקים`, r.gone);
+        ok(`${r.id}: הדמות נוצרה ליד יוסף, לא בבית רחוק (≤ 30 מ')`, r.dist <= 30, String(r.dist));
       }
+      for (const c of res.ctl) ok(`${c.how} באמצע שיחה: השליטה חוזרת והשיחה נעצרת`, c.mid && c.ctl && c.conv === null, JSON.stringify(c));
       ok('ח: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
       await page.close();
     }

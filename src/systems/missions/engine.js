@@ -262,12 +262,25 @@ export function createEngine(ctx, story, acts) {
     const poi = npcPoi(ch);
     // למשימה יש רכב משלה (הטנדר של m02) — הדמות בלי רכב התפאורה (חוסך ~6 קריאות ציור ולא מבלבל ברכב "שני")
     if (poi && !N.get(ch) && m && m.def.steps.some((st) => { const r = requirement(st); return r && (r.role || st.enterVehicle); })) N.scene(ch, { poi, prop: null });
-    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text })), poi ? { poi } : {});
+    // הבית של הדמות רחוק (CH2-D01: שוקי בטיילת 231 מ', שמואל בבית החולים 1.45 ק"מ) — npc מציב אותה מול יוסף, על המדרכה
+    const me = readPos();
+    const at = { x: me.x, z: me.z, heading: me.heading };
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text })), poi ? { poi, at } : { at });
     if (!handle) return false;
     npcOurs.set(ch, t);
     if (handle.done) { if (onDone) onDone(); return true; }
     npcConv = { handle, onDone, m };
     return true;
+  }
+  // יציאה מהמשימה (השלמה, כישלון, הפסקה, גם בקיצורים) באמצע שיחה פנים אל פנים — השיחה נעצרת והשליטה חוזרת
+  function npcStop() {
+    const had = !!npcConv;
+    npcConv = null;
+    const N = npcApi();
+    if (!N) return;
+    let on = had;
+    try { if (N.conversing && N.conversing()) { N.converse(null); on = true; } } catch { /* */ }
+    if (on) { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
   }
   function npcTick() {
     if (npcConv && npcConv.handle.done) { const c = npcConv; npcConv = null; if (c.onDone) c.onDone(); }
@@ -670,6 +683,7 @@ export function createEngine(ctx, story, acts) {
     if (ok) {
       exitStep(false);
       M = null;
+      npcStop();
       const reward = { ...(def.reward || {}) };
       let pay = reward.money || 0;
       if (def.payBonus && m.lastResult && m.lastResult.time) pay = Math.round((pay * (1 + def.payBonus * Math.max(0, m.lastResult.timeLeft / m.lastResult.time))) / 10) * 10;
@@ -699,7 +713,7 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       comms.cancel(def.id);
-      if (npcConv && npcConv.m === m) { npcConv = null; const N = npcApi(); if (N) N.converse(null); }
+      npcStop();
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
       if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }
       if (reason !== 'abort') {
