@@ -217,8 +217,14 @@ if (MODE === 'all' || MODE === 'timing') {
     const res = {};
     for (const id in per) {
       const s = per[id];
+      // fr — זמן המערכת בכל פריים (update של הצעדים שלפניו + frame). trim — ממוצע בלי האחוז העליון (קפיצות של
+      // SwiftShader / בנייה חד־פעמית מזיזות את הממוצע הרגיל), p50 — החציון
+      const n0 = s.fr.length;
+      while (s.fr.length < frames) s.fr.push(0);
       const a = s.fr.sort((x, y) => x - y);
-      res[id] = { u: s.u / steps, f: s.f / frames, p99: a[Math.floor(a.length * 0.99)] || 0, max: a[a.length - 1] || 0 };
+      const cut = Math.floor(a.length * 0.99);
+      let tr = 0; for (let i = 0; i < cut; i++) tr += a[i];
+      res[id] = { u: s.u / steps, f: s.f / frames, trim: cut ? tr / cut : 0, p50: a[Math.floor(a.length / 2)] || 0, p99: a[cut] || 0, max: a[a.length - 1] || 0, n0 };
     }
     const A = (id) => T.api(id);
     return { res, frames, steps, wallPerFrame: wall / frames, wanted: A('police').wanted(), units: A('police').units(), traffic: A('traffic').count(), dist: Q.dist, ui: T.state().ui ? { frameMs: T.state().ui.frameMs, frameMaxMs: T.state().ui.frameMaxMs, perf: T.state().ui.perf } : null };
@@ -226,16 +232,17 @@ if (MODE === 'all' || MODE === 'timing') {
   out.timing = r;
   const spf = 60 / 45;
   console.log(`\n=== זמן לכל מערכת (${r.frames} פריימים, ${r.steps} צעדים; משטרה ${r.wanted}★ ${r.units} ניידות, תנועה ${r.traffic}, ${Math.round(r.dist)} מ') ===`);
-  console.log('מערכת        update/צעד  frame/פריים  CPU/פריים@45  p99/פריים  שיא/פריים');
-  let mine = 0, all = 0;
+  console.log('מערכת        update/צעד  frame/פריים  CPU/פריים@45  בלי 1% עליון  חציון   p99/פריים  שיא/פריים');
+  let mine = 0, all = 0, mineT = 0;
   for (const [id, v] of Object.entries(r.res).sort((a, b) => (b[1].u * spf + b[1].f) - (a[1].u * spf + a[1].f))) {
     const cpu = v.u * spf + (id === 'render' ? 0 : v.f);
     if (id !== 'render') all += cpu;
-    if (/^(vehicles|traffic|police|player|npc|ui|audio|missions|economy|home)$/.test(id)) mine += cpu;
-    console.log(`${id.padEnd(12)}${fmt(v.u).padStart(10)}${fmt(v.f).padStart(12)}${fmt(cpu).padStart(14)}${fmt(v.p99, 2).padStart(11)}${fmt(v.max, 2).padStart(10)}`);
+    const isMine = /^(vehicles|traffic|police|player|npc|ui|audio|missions|economy|home)$/.test(id);
+    if (isMine) { mine += cpu; mineT += v.trim; }
+    console.log(`${id.padEnd(12)}${fmt(v.u).padStart(10)}${fmt(v.f).padStart(12)}${fmt(cpu).padStart(14)}${fmt(v.trim).padStart(14)}${fmt(v.p50).padStart(8)}${fmt(v.p99, 2).padStart(11)}${fmt(v.max, 2).padStart(10)}`);
   }
-  console.log(`סה"כ CPU לפריים (בלי render): ${fmt(all)} מ"ש · המערכות של r6-cpu: ${fmt(mine)} מ"ש · ui: ${JSON.stringify(r.ui)}`);
-  out.mineCpu = mine; out.allCpu = all;
+  console.log(`סה"כ CPU לפריים (בלי render): ${fmt(all)} מ"ש · המערכות של r6-cpu: ${fmt(mine)} מ"ש (בלי האחוז העליון: ${fmt(mineT)}) · ui: ${JSON.stringify(r.ui)}`);
+  out.mineCpu = mine; out.allCpu = all; out.mineTrim = mineT;
 }
 
 const cdp = await page.context().newCDPSession(page);
