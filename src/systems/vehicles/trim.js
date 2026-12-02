@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { surf as surfFull } from './body.js';
+import { lampPlan, headShape, tailShape } from './lamps.js';
 
 const C = {
   under: lin('#141618'), black: lin('#0d0f11'), trim: lin('#17191c'), grille: lin('#08090a'), chrome: lin('#dfe4e8'),
@@ -189,7 +190,11 @@ export function doorLayout(S, info) {
     // תפר הכנף / הפגוש: מפינת הפנס אל הקשת הקדמית; והאחורי — מהפנס האחורי אל הקשת האחורית
     const yF = dm.nose - 0.1;
     gapsSide.push([z(0.2), yF, z(S.dA - S.ra * 0.92), S.r + 0.2]);
-    if (!S.boxy) gapsSide.push([z(L - 0.32), Math.min(dm.tail, dm.belt) - 0.12, z(S.dB + S.ra * 0.92), S.r + 0.18]);
+    if (S.flatR) {
+      // טנדר: התפר בין הקבינה לארגז (אנכי), והדלת האחורית — שני קווים אנכיים בפינות האחוריות
+      const dc = S.k3 + 0.03;
+      gapsSide.push([z(dc), dm.belt - 0.02, z(dc), S.yb(dc) + 0.03]);
+    } else if (!S.boxy) gapsSide.push([z(L - 0.32), Math.min(dm.tail, dm.belt) - 0.12, z(S.dB + S.ra * 0.92), S.r + 0.18]);
     // מכסה המנוע (מלמעלה): קצה קדמי ושני צדדים
     const hf = Math.max(0.1, S.recTopF + 0.05);
     const hw = (d) => Math.max(0.2, S.section(d).hw - 0.13);
@@ -231,51 +236,45 @@ export function carTrim(S, info, B, glows, sf) {
   const wAtR = (y) => { let m = 0; for (let d = L - 0.02; d > S.dB + S.ra * 0.85; d -= 0.03) m = Math.max(m, sf.sideX(d, y)); return m; };
 
   // ================= החזית =================
+  // תוכנית הפנסים (lamps.js): אותם מספרים לכל רמות הפירוט — הגובה, הרוחב, המיקום והסגנון לפי הנתונים של הדגם
+  const LP = lampPlan(S, info, sf);
   const headAt = [];
   if (feat.has('superFront')) superFront();
   else {
     // ---- פנסים ראשיים ----
-    const hl = ds.hl || 'slim';
-    const hTop = nose - (big ? 0.1 : 0.03);
-    const lampH = big ? 0.24 : { slim: 0.11, rect: 0.14, split: 0.12, wrap: 0.13, line: 0.07, round: 0.16, quad: 0.13 }[hl] || 0.11;
-    const yL0 = Math.max(gc + 0.2, hTop - lampH);
-    const wH = Math.min(wAtF(yL0), wAtF(hTop));
-    const x1 = Math.min(W / 2 - 0.04, wH * 0.95), lampW = big ? 0.42 : hl === 'slim' || hl === 'line' ? 0.42 : 0.36;
-    const x0 = Math.max(W * 0.16, x1 - lampW);
-    if (hl === 'round' || hl === 'quad') {
-      const rr = feat.has('chromeBumpers') ? 0.105 : Math.min(big ? 0.11 : 0.085, lampH * 0.5);
-      const xs = hl === 'quad' ? [x1 - rr * 1.05, x1 - rr * 3.25] : [x1 - rr * 1.25];
-      const cy = hTop - rr - 0.01;
-      for (const sx of [-1, 1]) for (const x of xs) {
+    const HP = LP.head, hl = HP.s;
+    const hTop = HP.yt, yL0 = HP.yb;
+    const x1 = HP.x1, x0 = HP.x0, lampW = x1 - x0;
+    if (HP.round) {
+      const chromeRing = feat.has('chromeBumpers') || hl === 'round';
+      for (const sx of [-1, 1]) for (const [x, cy, rr] of HP.round) {
         const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.03), cy + (v - 0.5) * 0.03);
         const p = F(sx * x, cy);
         let n = nrmAt(fn, 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]];
         const at = (o) => [p[0] + n[0] * o, p[1] + n[1] * o, p[2] + n[2] * o];
-        disc(B.detail, at(0.004), n, rr * 1.16, A.chrome, 20, rr * 0.96); // טבעת כרום
-        disc(B.detail, at(0.003), n, rr * 0.97, A.housing, 20, rr * 0.55); // קערת המחזיר
-        disc(B.lights, at(0.007), n, rr * 0.55, L_HEAD, 16); // הנורה / עדשה
-        disc(B.lights, at(0.006), n, rr * 0.95, L_DRL, 20, rr * 0.86); // טבעת אור יום
-        disc(B.glass, at(0.014), n, rr * 1.0, COVER, 20); // כיסוי שקוף
+        disc(B.detail, at(0.003), n, rr * 1.18, chromeRing ? A.chrome : A.gloss, 20, rr * 0.97); // טבעת (כרום / שחור)
+        disc(B.detail, at(0.0025), n, rr * 0.98, A.housing, 20, rr * 0.55); // קערת המחזיר
+        disc(B.lights, at(0.006), n, rr * 0.55, L_HEAD, 16); // הנורה / עדשה
+        disc(B.lights, at(0.005), n, rr * 0.95, L_DRL, 20, rr * 0.86); // טבעת אור יום
+        disc(B.glass, at(0.012), n, rr * 1.0, COVER, 20); // כיסוי שקוף
         headAt.push([at(0.03), n]);
       }
-      // איתות מתחת לפנסים
-      for (const sx of [-1, 1]) front(sx * (x1 - 0.12), sx * (x1 - 0.01), cy - rr - 0.06, cy - rr - 0.025, 0.006, amberL(sx), 2, 1, B.lights);
+      // איתות: נקודה עגולה נפרדת (נתונים) או פס קטן מתחת לפנס החיצוני
+      const [ox, ocy, orr] = HP.round.reduce((m, q) => (q[0] > m[0] ? q : m));
+      for (const sx of [-1, 1]) {
+        if (LP.indF && LP.indF.round) {
+          const [ix, iy, ir] = LP.indF.round, p = F(sx * ix, iy);
+          disc(B.detail, [p[0], p[1], p[2] - 0.004], FW, ir * 1.25, A.chrome, 14, ir * 0.98);
+          disc(B.lights, [p[0], p[1], p[2] - 0.007], FW, ir, amberL(sx), 14);
+        } else front(sx * (ox - orr * 0.75), sx * (ox + orr * 0.55), ocy - orr - 0.06, ocy - orr - 0.026, 0.006, amberL(sx), 2, 1, B.lights);
+      }
     } else {
-      // צורת הפנס במישור החזית: u — מבפנים החוצה, v — מלמטה למעלה
-      const shape = (u, v) => {
-        let yb = yL0, yt = hTop;
-        if (hl === 'slim' || hl === 'line') { yb = hTop - lampH * (0.55 + 0.45 * Math.pow(u, 0.8)); yt = hTop + 0.01 * u; }
-        else if (hl === 'wrap') { yb = yL0 + lampH * 0.22 * (1 - u); yt = hTop + 0.008 * u; }
-        else if (hl === 'split') { yb = hTop - lampH; yt = hTop; }
-        else if (hl === 'rect') { yb = yL0 + lampH * 0.1 * (1 - u); yt = hTop; }
-        return lerp(yb, yt, v);
-      };
       for (const sx of [-1, 1]) {
         const a0 = sx < 0 ? -x1 : x0, a1 = sx < 0 ? -x0 : x1;
         const uu = (u) => (sx < 0 ? 1 - u : u); // u ביחס לצד (0 פנימי)
         const X = (u) => lerp(a0, a1, sx < 0 ? 1 - u : u); // u יחסי → x
-        const lampF = (e) => (u, v) => { const x = lerp(a0 - e, a1 + e, u); const y = shape(uu(u), v) + (v - 0.5) * 2 * e; return F(x, y); };
-        const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return F(X(ur), shape(ur, lerp(v0, v1, v))); };
+        const lampF = (e) => (u, v) => { const x = lerp(a0 - e, a1 + e, u); const y = headShape(HP, uu(u), v) + (v - 0.5) * 2 * e; return F(x, y); };
+        const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return F(X(ur), headShape(HP, ur, lerp(v0, v1, v))); };
         patch(B.detail, lampF(0.012), 7, 2, 0.002, A.gloss, FW); // מסגרת
         patch(B.detail, lampF(0), 7, 2, 0.004, A.reflector, FW); // מחזיר כרום
         patch(B.detail, part(0, 1, 0, 0.3), 7, 1, 0.0055, A.bezel, FW); // לוח שחור תחתון
@@ -286,8 +285,8 @@ export function carTrim(S, info, B, glows, sf) {
         const nP = lampW > 0.3 ? 2 : 1;
         for (let k = 0; k < nP; k++) {
           const u = nP === 2 ? 0.34 + k * 0.28 : 0.45, v = hl === 'split' ? 0.42 : 0.5;
-          const xc = X(u), yc = shape(u, v);
-          const rr = Math.min(0.036, (shape(u, 0.78) - shape(u, 0.28)) * 0.5);
+          const xc = X(u), yc = headShape(HP, u, v);
+          const rr = Math.min(big ? 0.06 : 0.036, (headShape(HP, u, 0.78) - headShape(HP, u, 0.28)) * 0.5);
           if (rr < 0.012) continue;
           const p = F(xc, yc); let n = nrmAt((uu2, vv) => F(xc + (uu2 - 0.5) * 0.02, yc + (vv - 0.5) * 0.02), 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]];
           const at = (o) => [p[0] + n[0] * o, p[1] + n[1] * o, p[2] + n[2] * o];
@@ -301,16 +300,13 @@ export function carTrim(S, info, B, glows, sf) {
         // כיסוי שקוף מעל הכול
         patch(B.glass, lampF(0.006), 8, 2, 0.01, COVER, FW);
       }
-      if (hl === 'line' || feat.has('lightLine')) front(-x0, x0, hTop - 0.018, hTop - 0.004, 0.008, L_DRL, 10, 1, B.lights);
     }
+    if (HP.bar || feat.has('lightLine')) front(-x0, x0, hTop - 0.018, hTop - 0.004, 0.008, L_DRL, 10, 1, B.lights);
     // ---- גריל ----
-    const gr = ds.gr || 'wide';
+    const GP = LP.grille, gr = GP.s;
     const lampY0 = yL0;
     if (gr !== 'none' && gr !== 'intakes') {
-      const gwk = { wide: 0.98, big: 0.92, slit: 0.95, oval: 0.55, ribs: 1.0, vslits: 0.8 }[gr] || 0.9;
-      const gw = Math.max(0.2, (x0 - 0.035) * gwk);
-      const gy1 = Math.min(hTop - 0.01, nose - 0.04), hgt = { wide: 0.13, big: 0.24, slit: 0.05, oval: 0.12, ribs: 0.22, vslits: 0.2 }[gr] || 0.14;
-      const gy0 = Math.max(gc + 0.15, gy1 - (big ? Math.max(hgt, 0.4) : hgt));
+      const gw = GP.w, gy1 = GP.y1, gy0 = GP.y0;
       // טרפז: צר מעט למטה (big) או למעלה (wide)
       const taperK = gr === 'big' ? 0.86 : gr === 'oval' ? 0.8 : 0.95;
       const gx = (u, v) => (u - 0.5) * 2 * gw * lerp(taperK, 1, v);
@@ -367,7 +363,7 @@ export function carTrim(S, info, B, glows, sf) {
     if (ds.gr === 'intakes' || feat.has('lip') || SPORTY.has(info.id)) splitter(ybF);
     // ---- לוחית קדמית ----
     const plW = 0.52, plH = 0.11;
-    const py = gr === 'big' || gr === 'ribs' ? Math.max(iy0 + 0.02, Math.min(iy1 - plH - 0.01, ybF + 0.08)) : Math.max(ybF + 0.07, Math.min(iy1 - plH * 0.5, iy0 + 0.05));
+    const py = LP.plateF != null ? LP.plateF : gr === 'big' || gr === 'ribs' ? Math.max(iy0 + 0.02, Math.min(iy1 - plH - 0.01, ybF + 0.08)) : Math.max(ybF + 0.07, Math.min(iy1 - plH * 0.5, iy0 + 0.05));
     plateFront(-plW / 2, plW / 2, py, py + plH);
   }
   for (const [p, n] of headAt) flare(p, n, big ? 0.6 : 0.42, LG.head, LIGHT_COLORS[0]);
@@ -428,53 +424,52 @@ export function carTrim(S, info, B, glows, sf) {
 
   // ================= האחור =================
   if (!info.cabOnly) {
-    const tl = ds.tl || 'line';
-    const tTop = (S.boxy ? (big ? gc + 1.15 : belt - 0.02) : tail - 0.035);
-    const tH = tl === 'vert' ? Math.min(big ? 0.5 : 0.34, tTop - gc - 0.35) : tl === 'line' ? 0.125 : tl === 'round' ? 0.14 : 0.15;
-    const ty0 = tTop - tH;
-    const wT = Math.min(wAtR(ty0), wAtR(tTop));
-    const tx1 = Math.min(W / 2 - 0.03, wT * 0.955), tW = tl === 'vert' ? 0.2 : tl === 'round' ? 0.16 : 0.4;
-    const tx0 = Math.max(0.12, tx1 - tW);
+    const TP = LP.tail, tl = TP.s;
+    const tTop = TP.yt, ty0 = TP.yb, tH = tTop - ty0;
+    const tx1 = TP.x1, tx0 = TP.x0;
     const tailAt = [];
-    if (tl === 'round') {
-      for (const sx of [-1, 1]) {
-        const x = tx1 - 0.08, cy = ty0 + tH * 0.5;
+    if (TP.round) {
+      for (const sx of [-1, 1]) for (const [x, cy, rr] of TP.round) {
         const p = R(sx * x, cy); let n = nrmAt((u, v) => R(sx * (x + (u - 0.5) * 0.02), cy + (v - 0.5) * 0.02), 0.5, 0.5); if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
         const at = (o) => [p[0] + n[0] * o, p[1] + n[1] * o, p[2] + n[2] * o];
-        disc(B.detail, at(0.004), n, 0.07, A.chrome, 18, 0.06);
-        disc(B.lights, at(0.006), n, 0.061, L_TAIL, 18, 0.024);
-        disc(B.lights, at(0.007), n, 0.024, L_REV, 12);
-        disc(B.glass, at(0.014), n, 0.062, COVER, 18);
+        disc(B.detail, at(0.004), n, rr * 1.15, A.chrome, 18, rr * 0.97);
+        disc(B.lights, at(0.006), n, rr, L_TAIL, 18, rr * 0.38);
+        disc(B.lights, at(0.007), n, rr * 0.38, x === TP.round[0][0] ? L_TAIL : L_REV, 12);
+        disc(B.glass, at(0.014), n, rr * 1.02, COVER, 18);
         tailAt.push([at(0.03), n]);
       }
+      // איתות אחורי: פס ענבר קטן מתחת לפנס הפנימי
+      const [ix, icy, irr] = TP.round.reduce((m, q) => (q[0] < m[0] ? q : m));
+      for (const sx of [-1, 1]) rear(sx * (ix - irr * 0.7), sx * (ix + irr * 0.7), icy - irr - 0.05, icy - irr - 0.02, 0.006, amberL(sx), 2, 1, B.lights);
     } else {
-      const tshape = (u, v) => {
-        if (tl === 'L') { const yb = lerp(ty0 + tH * 0.45, ty0 - 0.05, smoothU(u)); return lerp(yb, tTop, v); }
-        if (tl === 'line') return lerp(ty0 + tH * 0.15 * (1 - u), tTop, v);
-        return lerp(ty0, tTop, v);
-      };
-      function smoothU(u) { return u < 0.7 ? 0 : (u - 0.7) / 0.3; }
       for (const sx of [-1, 1]) {
         const a0 = sx < 0 ? -tx1 : tx0, a1 = sx < 0 ? -tx0 : tx1;
         const uu = (u) => (sx < 0 ? 1 - u : u);
         const X = (u) => lerp(a0, a1, sx < 0 ? 1 - u : u);
-        const lampF = (e) => (u, v) => R(lerp(a0 - e, a1 + e, u), tshape(uu(u), v) + (v - 0.5) * 2 * e);
-        const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return R(X(ur), tshape(ur, lerp(v0, v1, v))); };
+        const lampF = (e) => (u, v) => R(lerp(a0 - e, a1 + e, u), tailShape(TP, uu(u), v) + (v - 0.5) * 2 * e);
+        const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return R(X(ur), tailShape(TP, ur, lerp(v0, v1, v))); };
         patch(B.detail, lampF(0.01), 7, 2, 0.002, A.gloss, RW);
         patch(B.lights, lampF(0), 7, 2, 0.004, L_TAIL, RW, (u, v) => [uu(u), v]); // UV — מנסרות ומוליך אור בשיידר
-        // פסי LED (צורת C), רוורס ואיתות
-        patch(B.lights, part(0.05, 0.96, 0.74, 0.88), 8, 1, 0.006, L_TAILLED, RW);
-        patch(B.lights, part(0.05, 0.96, 0.12, 0.26), 8, 1, 0.006, L_TAILLED, RW);
-        patch(B.lights, part(0.9, 0.97, 0.26, 0.74), 1, 2, 0.006, L_TAILLED, RW);
-        patch(B.lights, part(0.1, 0.32, 0.34, 0.64), 2, 1, 0.006, L_REV, RW);
-        patch(B.lights, part(0.62, 0.84, 0.34, 0.64), 2, 1, 0.006, amberL(sx), RW);
+        // פסי LED (צורת C), רוורס ואיתות — אנכי: הרוורס למטה והאיתות באמצע
+        if (tl === 'vert') {
+          patch(B.lights, part(0.08, 0.94, 0.8, 0.92), 6, 1, 0.006, L_TAILLED, RW);
+          patch(B.lights, part(0.84, 0.95, 0.12, 0.8), 1, 3, 0.006, L_TAILLED, RW);
+          patch(B.lights, part(0.12, 0.7, 0.08, 0.3), 2, 1, 0.006, L_REV, RW);
+          patch(B.lights, part(0.12, 0.7, 0.4, 0.58), 2, 1, 0.006, amberL(sx), RW);
+        } else {
+          patch(B.lights, part(0.05, 0.96, 0.74, 0.88), 8, 1, 0.006, L_TAILLED, RW);
+          patch(B.lights, part(0.05, 0.96, 0.12, 0.26), 8, 1, 0.006, L_TAILLED, RW);
+          patch(B.lights, part(0.9, 0.97, 0.26, 0.74), 1, 2, 0.006, L_TAILLED, RW);
+          patch(B.lights, part(0.1, 0.32, 0.34, 0.64), 2, 1, 0.006, L_REV, RW);
+          patch(B.lights, part(0.62, 0.84, 0.34, 0.64), 2, 1, 0.006, amberL(sx), RW);
+        }
         patch(B.glass, lampF(0.004), 8, 2, 0.009, COVER, RW);
-        const p = R(X(0.5), tshape(0.5, 0.5));
+        const p = R(X(0.5), tailShape(TP, 0.5, 0.5));
         tailAt.push([[p[0], p[1], p[2] + 0.03], RW]);
       }
-      if (tl === 'line') { rear(-tx0 - 0.01, tx0 + 0.01, tTop - 0.034, tTop - 0.004, 0.003, A.gloss, 12, 1); rear(-tx0, tx0, tTop - 0.026, tTop - 0.012, 0.006, L_TAILLED, 12, 1, B.lights); }
+      if (TP.bar) { rear(-tx0 - 0.01, tx0 + 0.01, tTop - 0.034, tTop - 0.004, 0.003, A.gloss, 12, 1); rear(-tx0, tx0, tTop - 0.026, tTop - 0.012, 0.006, L_TAILLED, 12, 1, B.lights); }
       // קו המכסה של תא המטען על הדופן האחורית (סדאן): מתחת לפנסים, בין שני הצדדים
-      if (!S.boxy && L - S.k3 > 0.45) rear(-tx0 + 0.01, tx0 - 0.01, ty0 - 0.035, ty0 - 0.029, 0.002, A.gloss, 10, 1);
+      if (!S.boxy && !S.flatR && L - S.k3 > 0.45) rear(-tx0 + 0.01, tx0 - 0.01, ty0 - 0.035, ty0 - 0.029, 0.002, A.gloss, 10, 1);
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
@@ -484,7 +479,7 @@ export function carTrim(S, info, B, glows, sf) {
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
     }
     // לוחית אחורית (מוארת), פגוש: פס שחור תחתון, מחזירי אור
-    const rpy = Math.max(ybR + 0.12, Math.min(ty0 - 0.16, gc + (tail - gc) * (S.boxy ? 0.42 : 0.47)));
+    const rpy = LP.plateR;
     const cR = R(0, rpy + 0.055);
     const flR = (x0, x1, y0, y1) => (u, v) => { const p = R(lerp(x0, x1, u), lerp(y0, y1, v)); return p ? [p[0], p[1], cR[2] + (p[2] - cR[2]) * 0.25] : null; };
     patch(B.detail, flR(-0.29, 0.29, rpy - 0.022, rpy + 0.135), 3, 1, 0.006, A.black, RW);
@@ -492,6 +487,13 @@ export function carTrim(S, info, B, glows, sf) {
     const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.11);
     rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
     for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
+    // טנדר: פגוש מדרגה מתחת לדלת האחורית, וידית באמצע הדלת
+    if (S.flatR && !feat.has('chromeBumpers')) {
+      const pr = R(0, gc + 0.36);
+      B.detail.rbox(0, gc + 0.33, pr[2] + 0.06, W * 0.94, 0.17, 0.17, 0.035, A.metalD, 2);
+      B.detail.box(0, gc + 0.42, pr[2] + 0.13, W * 0.5, 0.012, 0.05, A.black);
+      rear(-0.13, 0.13, tail - 0.17, tail - 0.115, 0.006, A.gloss, 2, 1);
+    }
     if (feat.has('diffuser')) {
       const dy0 = gc + 0.02, dy1 = gc + Math.min(0.2, (dm.tail - gc) * 0.3);
       rear(-W * 0.4, W * 0.4, dy0, dy1, 0.009, A.grille, 10, 2);
@@ -752,12 +754,17 @@ export function lodTrim(S, info, B, glows, level) {
   const R = (x, y) => sf.R(x, y) || sf.R(x * 0.6, y) || [x, y, L / 2];
   const FW = [0, 0, -1], RW = [0, 0, 1];
   const n = level === 1 ? 3 : 2;
-  const hy1 = dm.nose - (big ? 0.12 : 0.035), hy0 = hy1 - (big ? 0.22 : 0.1);
-  const ty1 = S.boxy ? (big ? dm.gc + 1.1 : dm.belt - 0.03) : Math.min(dm.tail, dm.belt) - 0.04, ty0 = ty1 - (S.boxy ? 0.3 : 0.11);
+  // אותה תוכנית פנסים כמו ב-L0 (lamps.js) — הפנסים באותם מקומות בכל המרחקים
+  const LP = lampPlan(S, info, sf), HP = LP.head, TP = LP.tail;
+  const hy1 = HP.yt, hy0 = HP.yb;
+  const ty1 = TP ? TP.yt : 0, ty0 = TP ? TP.yb : 0;
   for (const sx of [-1, 1]) {
-    const hx = (u) => sx * lerp(W * 0.2, W * 0.42, u);
-    patch(B.lights, (u, v) => F(hx(u), lerp(hy0, hy1, v)), n, 1, 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
-    if (!info.cabOnly) patch(B.lights, (u, v) => R(sx * lerp(W * 0.22, W * 0.44, u), lerp(ty0, ty1, v)), n, 1, 0.008, L_TAIL, RW);
+    if (HP.round) for (const [x, cy, r] of HP.round) patch(B.lights, (u, v) => F(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
+    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), lerp(hy0, hy1, v)), n, 1, 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
+    if (!info.cabOnly) {
+      if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
+      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), lerp(ty0, ty1, v)), n, 1, 0.008, L_TAIL, RW);
+    }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
       const md = S.k0 + Math.min(0.2, (S.k1 - S.k0) * 0.22), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
@@ -765,11 +772,12 @@ export function lodTrim(S, info, B, glows, level) {
   }
   if (level === 1) {
     // גריל ופתח תחתון כהים, לוחיות
-    const gy1 = hy0 - 0.02, gy0 = Math.max(dm.gc + 0.18, gy1 - (big ? 0.35 : 0.14));
-    patch(B.shell, (u, v) => F((u - 0.5) * W * 0.36, lerp(gy0, gy1, v)), 3, 1, 0.006, fixed('#0b0c0e'), FW);
-    const py = Math.max(dm.gc + 0.2, gy0 - 0.14);
+    const GP = LP.grille;
+    const gy1 = GP.w ? GP.y1 : hy0 - 0.02, gy0 = GP.w ? GP.y0 : Math.max(dm.gc + 0.18, gy1 - (big ? 0.35 : 0.14)), gw = GP.w || W * 0.18;
+    if (GP.s !== 'none') patch(B.shell, (u, v) => F((u - 0.5) * 2 * gw, lerp(gy0, gy1, v)), 3, 1, 0.006, fixed('#0b0c0e'), FW);
+    const py = LP.plateF != null ? LP.plateF : Math.max(dm.gc + 0.2, Math.min(gy0, hy0) - 0.14);
     patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
-    if (!info.cabOnly) { const ry = Math.max(dm.gc + 0.3, ty0 - 0.2); patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
+    if (!info.cabOnly) { const ry = LP.plateR; patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
   }
 }
 // ---------- משאיות: שלדה, תיבה / משטח / סולם, פנסים אחוריים ----------
