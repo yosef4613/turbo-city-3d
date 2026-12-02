@@ -34,7 +34,10 @@ export function withAirport(transit, { ctx, world, root }) {
   const oldPlanes = [];
   const grp = root.getObjectByName('transit');
   if (grp) for (const o of grp.children) if (o.userData && o.userData.strobe && o.userData.info && o.userData.info.id !== 'AC-TP-01') oldPlanes.push(o);
-  const hideOld = () => { for (const o of oldPlanes) o.visible = false; };
+  // (r6-cpu: מוסתרים לתמיד — גם בלי עדכון מטריצות לכל עץ החלקים שלהם בכל פריים)
+  // (וגם לא בשכבה הרחוקה של transit — placeFar רץ לפני hideOld, והיה מצייר אותם כמופע רחוק ב-low)
+  for (const o of oldPlanes) o.userData.noFar = true;
+  const hideOld = () => { for (const o of oldPlanes) { o.visible = false; o.matrixWorldAutoUpdate = false; } };
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
   let simT = 0;
   const F = layout.field;
