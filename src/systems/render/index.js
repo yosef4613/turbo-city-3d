@@ -119,7 +119,7 @@ export default function createRender() {
   let curLight = { dir: { x: 0, y: 1, z: 0 }, int: 0, isSun: true };
   let statsCache = { calls: 0, triangles: 0 };
   // ?gpuprobe (gpuprobe.js): בדיקת GPU לפי רכיבים — הדגלים שהבדיקה מפעילה
-  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1;
+  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1, probeRt16 = false;
   const wetMats = new Map();
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
@@ -391,7 +391,7 @@ export default function createRender() {
     shadows.scan(scene);
     if (post) { if (!restored) post.dispose(); post = null; }
     try {
-      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces' });
+      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
       post.setSize(window.innerWidth, window.innerHeight);
       syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
@@ -743,6 +743,17 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
+            setRt16: (on) => {
+              if (probeRt16 === !!on || !post) return;
+              probeRt16 = !!on;
+              try {
+                post.dispose();
+                post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'aces', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
+                post.setSize(window.innerWidth, window.innerHeight);
+                syncSharpen();
+              } catch { post = null; }
+            },
             // רזולוציה מלאה (כמו "בדיקת ביצועים" ב-?diag) × k; האוטומטית קפואה בזמן הבדיקה
             setScale: (k) => { resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
             meta: () => ({ gpu: gpuName || '?', canvas: renderer.domElement.width + '×' + renderer.domElement.height, pr: renderer.getPixelRatio(), quality }),
