@@ -8,6 +8,7 @@ const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Mat
 export function createJumpWatch(E) {
   let sawEvents = false;
   let air = null; // {x, z, kmh, t, src}
+  let softAir = null;
   let t = 0;
   let land = null;
   const rampsInWorld = () => {
@@ -27,8 +28,16 @@ export function createJumpWatch(E) {
     // לכל אירוע של vehicles; מחזיר {distance, airtime, kmh, x0, z0} בנחיתה
     event(type, e, p) {
       if (!p.vid || e.vid !== p.vid) return null;
-      // אין רמפות פיזיות בעיר — קפיצונת מקרית של הכביש ליד הרמפה לא נשפטת (רק הקפיצה המדומה)
-      if (!rampsInWorld()) { air = null; return null; }
+      // אין רמפות פיזיות בעיר: טיסה אמיתית (רכס בכביש) נספרת אם היא עומדת בתנאים, אבל קפיצונת קצרה לא מכשילה
+      // (soft) ולא מבטלת את הקפיצה המדומה
+      if (!rampsInWorld()) {
+        if (type === 'vehicle:airborne') softAir = { x: p.x, z: p.z, kmh: p.kmh, t };
+        else if (type === 'vehicle:landed' && softAir) {
+          const a = softAir; softAir = null;
+          return { distance: e.distance ?? Math.hypot(p.x - a.x, p.z - a.z), airtime: e.airtime ?? t - a.t, kmh: a.kmh, x0: a.x, z0: a.z, soft: true };
+        }
+        return null;
+      }
       if (type === 'vehicle:airborne') { sawEvents = true; air = { x: p.x, z: p.z, kmh: p.kmh, t, src: 'event' }; return null; }
       if (type === 'vehicle:landed') {
         sawEvents = true;
