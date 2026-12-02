@@ -11,6 +11,7 @@ import { planeMesh } from './planes_q.js';
 import { AIRLINES } from './liveries_q.js';
 
 const RAIL_DECK = 9;
+const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
 export function createTransit(E) {
@@ -227,10 +228,14 @@ export function createTransit(E) {
     }
   }
   const _ta = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _tb = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 };
-  function placeTrain() {
+  // r6-cpu (ממצא של r6-flow): הציור לפי המצב + המהירות × alpha (החלק של הצעד הבא שכבר עבר) — ב-45 fps יש בפריים
+  // לסירוגין צעד אחד או שניים, ובלי זה הרכבת, האוניות והמטוסים "קופצים"
+  function placeTrain(alpha) {
     const T = train;
     if (!T) return;
-    const front = T.s + T.len / 2;
+    let sNow = T.s + (T.dwell > 0 ? 0 : T.v * alpha * STEP_S);
+    if (sNow >= T.path.L) sNow -= T.path.L;
+    const front = sNow + T.len / 2;
     for (let k = 0; k < T.cars.length; k++) {
       const c = T.cars[k];
       const sMid = front - T.cl / 2 - k * (T.cl + 0.8);
@@ -388,11 +393,13 @@ export function createTransit(E) {
       const pl = planes[i];
       const ph = pl.phases[pl.ph];
       if (ph.kind === 'park' || ph.kind === 'away') {
+        pl.vs = 0;
         pl.t += dt;
         if (pl.t >= ph.t) startPhase(pl, (pl.ph + 1) % pl.phases.length);
         continue;
       }
-      pl.s += phaseSpeed(ph, pl.s) * dt;
+      pl.vs = phaseSpeed(ph, pl.s);
+      pl.s += pl.vs * dt;
       if (ph.kind === 'circuit') { if (pl.s > ph.path.L) pl.s -= ph.path.L; continue; }
       if (pl.s >= ph.path.L) startPhase(pl, (pl.ph + 1) % pl.phases.length);
     }
@@ -432,7 +439,7 @@ export function createTransit(E) {
     return out;
   }
   const _q = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _ah = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 };
-  function placePlanes(real) {
+  function placePlanes(real, alpha) {
     for (let i = 0; i < planes.length; i++) {
       const pl = planes[i];
       const ph = pl.phases[pl.ph];
@@ -449,8 +456,11 @@ export function createTransit(E) {
         if (o.userData.gear) o.userData.gear.visible = true;
         continue;
       }
-      samplePath(ph.path, pl.s, _q);
-      const ahead = samplePath(ph.path, pl.s + 30, _ah);
+      // (בגבולות השלב: המעבר לשלב הבא — בצעד)
+      let sP = pl.s + (pl.vs || 0) * alpha * STEP_S;
+      if (ph.kind === 'circuit') { if (sP > ph.path.L) sP -= ph.path.L; } else if (sP > ph.path.L) sP = ph.path.L;
+      samplePath(ph.path, sP, _q);
+      const ahead = samplePath(ph.path, sP + 30, _ah);
       let y = _q.y;
       const gy = W().heightAt(_q.x, _q.z) || 0;
       const onGround = ph.kind === 'taxi' || (ph.kind === 'land' && pl.s > ph.path.L * ph.ground) || (ph.kind === 'takeoff' && pl.s < ph.path.L * ph.ground * 0.55);
@@ -575,6 +585,7 @@ export function createTransit(E) {
       const sh = ships[i];
       const ph = sh.phases[sh.ph];
       if (ph.kind !== 'move') {
+        sh.vs = 0;
         sh.t += dt;
         if (sh.t >= ph.t) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; }
         continue;
@@ -583,11 +594,12 @@ export function createTransit(E) {
       const rem = ph.path.L - sh.s;
       if (ph.slow) v = Math.min(v, 0.8 + rem * 0.04);
       if (sh.s < 60 && sh.ph > 0) v = Math.min(v, 1 + sh.s * 0.08);
+      sh.vs = v;
       sh.s += v * dt;
-      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; }
+      if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
     }
   }
-  function placeShips() {
+  function placeShips(alpha) {
     const t = E.now();
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
@@ -605,7 +617,10 @@ export function createTransit(E) {
         const f = Math.min(1, sh.t / Math.max(1, ph.t * 0.8));
         const d = Math.atan2(Math.sin(nx - h0), Math.cos(nx - h0));
         h = h0 + d * (f * f * (3 - 2 * f));
-      } else { samplePath(ph.path, sh.s, _q); h = samplePath(ph.path, sh.s + 25, _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5; }
+      } else {
+        const sS = Math.min(ph.path.L, sh.s + (sh.vs || 0) * alpha * STEP_S);
+        samplePath(ph.path, sS, _q); h = samplePath(ph.path, sS + 25, _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5;
+      }
       o.position.set(_q.x, Math.sin(t * 0.7 + i) * 0.15, _q.z);
       o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.008, -h, Math.sin(t * 0.6 + i) * (sh.kind === 'fish' ? 0.03 : 0.01), 'YXZ');
     }
@@ -644,7 +659,7 @@ export function createTransit(E) {
     for (let i = 0; i < farObjs.length; i++) {
       const o = farObjs[i], u = o.userData;
       let far = false;
-      if (on && o.visible) {
+      if (on && o.visible && !u.noFar) { // noFar — מוסתר לתמיד מבחוץ (מטוסי השדה הישנים — airport/index.js)
         const lim = u.far ? FAR_T[1] : FAR_T[0];
         far = o.position.distanceToSquared(cam.position) > lim * lim;
         if (far) {
@@ -686,9 +701,10 @@ export function createTransit(E) {
     frame(alpha, real) {
       frameN++;
       if (frameN % 30 === 1) updateNight();
-      placeTrain();
-      placePlanes(real);
-      placeShips();
+      const a = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;
+      placeTrain(a);
+      placePlanes(real, a);
+      placeShips(a);
       placeFar();
     },
     busAcc,
