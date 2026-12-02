@@ -33,7 +33,8 @@ self.onmessage = (e) => {
       x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
       const cw = x1 - x0 + 1, ch = y1 - y0 + 1, s = Math.min(1, (max || 1024) / Math.max(cw, ch));
       out = new OffscreenCanvas(Math.max(1, Math.round(cw * s)), Math.max(1, Math.round(ch * s)));
-      const g = out.getContext('2d');
+      // בתוכנה (לא בכרטיס המסך): קנבס מואץ ב-Worker מצייר בתהליך ה-GPU — אותו תהליך שמצייר את המשחק (HD 620)
+      const g = out.getContext('2d', { willReadFrequently: true });
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(src, x0, y0, cw, ch, 0, 0, out.width, out.height);
     }
