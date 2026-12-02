@@ -14,7 +14,7 @@ window.__solveMission = function solveMission(id, opts) {
   }
   const step0 = T.state().tick;
   // טלפורט (ברכב שאינו סירה — לא לתוך מים: על גשר הטלפורט מניח על הקרקע שמתחת, בנהר)
-  const tp = (t, h, center) => {
+  const tp = (t, h, center, r0) => {
     const p = P.position();
     const hh = h != null ? h : p.heading;
     P.teleport(t.x, t.z, hh);
@@ -27,7 +27,7 @@ window.__solveMission = function solveMission(id, opts) {
     if (!tm || tm.kind === 'boat') return;
     // קרקע יבשה הכי קרובה סביב היעד (עד 60 מ' — כך שמעקב/מרדף לא מאבדים את המטרה)
     const c = center || t;
-    for (let r = 15; r <= 60 && V.telemetry(vid).inWater; r += 9) {
+    for (let r = r0 || 15; r <= (r0 || 15) + 45 && V.telemetry(vid).inWater; r += 9) {
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
         P.teleport(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, hh);
@@ -108,7 +108,7 @@ window.__solveMission = function solveMission(id, opts) {
         const v = vid && V.get(vid);
         const h = v ? v.heading : 0;
         const back = tg.max ? Math.max((tg.min || 0) + 12, Math.min(tg.max * 0.5, 50)) : 50;
-        tp({ x: tg.x - Math.sin(h) * back, z: tg.z + Math.cos(h) * back }, h, tg);
+        tp({ x: tg.x - Math.sin(h) * back, z: tg.z + Math.cos(h) * back }, h, tg, Math.max(back, (tg.min || 0) + 8));
         // המטרה מתקדמת — זו לא "תקיעה"
         if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 3) same = 0;
         lastTg = { x: tg.x, z: tg.z };
