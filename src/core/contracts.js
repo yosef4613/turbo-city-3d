@@ -12,6 +12,7 @@ export const API_CONTRACT = {
   economy: ['money', 'can', 'add', 'spend', 'upgradeCatalog', 'upgrades', 'buyUpgrade', 'repairCost', 'repair', 'paint', 'businesses', 'buyBusiness', 'unlock', 'unlocked'],
   police: ['wanted', 'setWanted', 'addHeat', 'clear', 'units', 'setEnabled', 'searchArea'],
   audio: ['play', 'stop', 'engine', 'unlock', 'stations', 'station', 'setStation', 'nextStation', 'nowPlaying', 'ticker', 'say', 'speaking', 'stopVoice'],
+  home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
   ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'fade'],
 };
 
