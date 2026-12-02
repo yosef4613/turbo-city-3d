@@ -8,6 +8,7 @@
 //  ד) משימות צד: משלוח, מונית, גרירה, אמבולנס, מירוץ, צילום, קפיצה, דף יומן.
 //  ה) ?fallback=missions ו-?failrun=missions — בלי שגיאות.
 //  ז) רכב משימה שהושבת: m04 — הגרר נהרס → כישלון "הרכב הושבת" → נסה שוב → גרר שלם → הושלמה; m01 (הדרכה) — הטנדר מתוקן ולא נכשלים.
+//  ח) דמויות פנים אל פנים (npc): m01 זאב, m02 זאב בפתיח, m06 שוקי, m07 שמואל — נוצרת, פונה ליוסף, מדברת, נעלמת כשמתרחקים.
 //  ו) צילומים (ל-TC3D_SHOTS או scratchpad): עמוד ההתחלה בטרמינל, שער מירוץ, דף יומן.
 import os from 'node:os';
 import fs from 'node:fs';
@@ -98,7 +99,7 @@ if (run('a')) {
 }
 
 // ---------- הדפדפן ----------
-const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g'].some(run);
+const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g', 'h'].some(run);
 if (needBrowser) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
@@ -474,6 +475,63 @@ if (needBrowser) {
       ok('m01 (הדרכה): הרכב מתוקן, המשימה לא נכשלת', r.tutorialAlive && r.tutorialRepaired, JSON.stringify([r.tutorialAlive, r.tutorialRepaired]));
       ok('m01 הושלמה', r.m01);
       ok('ז: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
+      await page.close();
+    }
+
+    // ---------- ח) דמויות פנים אל פנים ----------
+    if (run('h')) {
+      console.log('— ח) דמויות פנים אל פנים (npc)');
+      const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
+      const cases = [
+        { id: 'm01', from: 1, char: 'zeev', at: null },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', intro: true },
+        { id: 'm06', from: 1, char: 'shuki', at: { x: 903, z: 1421 } },
+        { id: 'm07', from: 1, char: 'shmuel', at: 'old_town_market' },
+      ];
+      const res = await page.evaluate((cases) => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), N = T.api('npc'), W = T.api('world');
+        const out = { status: T.statuses().npc, list: [] };
+        T.step(30);
+        for (const c of cases) {
+          const r = { id: c.id };
+          const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
+          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
+          const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
+          M.start(c.id, { force: true, from: c.from });
+          let seen = false, talking = false, faces = null, steps = 0, inList = 0;
+          for (let k = 0; k < 400; k++) {
+            T.step(15);
+            const g = N.get(c.char);
+            if (g) {
+              seen = true;
+              inList = Math.max(inList, N.list().length);
+              if (g.talking) talking = true;
+              if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
+            }
+            const a = M.active();
+            if (!a || a.index > c.from || (c.intro && !a.intro && N.conversing() === null && seen)) { steps = a ? a.index : -1; break; }
+          }
+          r.seen = seen; r.talking = talking; r.faces = faces; r.maxNpcs = inList; r.next = steps;
+          r.convEnded = N.conversing() === null;
+          // מתרחקים — הדמות נעלמת
+          if (M.active()) M.abort();
+          T.step(5);
+          const p = P.position();
+          if (P.vehicle()) { T.api('vehicles').teleport(P.vehicle(), { x: p.x + 400, z: p.z, heading: 0 }); } else P.teleport(p.x + 400, p.z, 0);
+          T.step(90);
+          r.gone = !N.get(c.char);
+          out.list.push(r);
+        }
+        return out;
+      }, cases);
+      ok('npc: המערכת עלתה', res.status === 'ok', res.status);
+      for (const r of res.list) {
+        ok(`${r.id}: הדמות נוצרה ופונה ליוסף`, r.seen && r.faces !== false, JSON.stringify([r.seen, r.faces]));
+        ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0 + (r.id === 'm02' ? -99 : 0), JSON.stringify([r.talking, r.convEnded, r.next]));
+        ok(`${r.id}: לא יותר משתי דמויות`, r.maxNpcs <= 2, String(r.maxNpcs));
+        ok(`${r.id}: נעלמת כשמתרחקים`, r.gone);
+      }
+      ok('ח: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
       await page.close();
     }
 

@@ -60,7 +60,10 @@ const talk = {
   begin(M, s, st, E) {
     st.playing = true;
     if (s.cinematic) E.cinematic(s.cinematic);
-    E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.finished = true; });
+    const g = { kind: s.kind || 'scene', lines: s.lines || [] };
+    // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
+    if (E.converse(M, g, () => { st.finished = true; })) return;
+    E.say(M, g, () => { st.finished = true; });
   },
   interact(M, s, st, E) {
     if (!st.waitInteract) return false;
