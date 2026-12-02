@@ -1,6 +1,6 @@
 // ציור ואווירה — בדיקת GPU לפי רכיבים (‏?gpuprobe, r6-gpu): בכל נקודת צילום כבדה — מדידה של זמן ה-GPU לפריים
 // (EXT_disjoint_timer_query_webgl2 — כמו ב-?diag; אין — זמן הפריים בשעון הקיר), פעם עם הכול ופעם בלי כל רכיב בתורו:
-// העיבוד שאחרי (post), מעבר הצל, הצל כולו (גם הדגימה), השמיים, המים, הצמחייה, השטח, הכבישים והבסיסים (city), החזיתות,
+// העיבוד שאחרי (post), מאגר HalfFloat הישן, מעבר הצל, הצל כולו (גם הדגימה), השמיים, המים, הצמחייה, השטח, הכבישים והבסיסים (city), החזיתות,
 // הרכבים והדמויות, סדר הציור הישן (?ro=0), ורזולוציה 70% / 50%. ההפרש מהבסיס = מה שהרכיב עולה ב-GPU האמיתי.
 // הרשתות מוסתרות רק לזמן הציור של הפריים (ומוחזרות מיד אחריו) — המערכות האחרות לא מרגישות כלום.
 // בסוף: דוח בעברית בשכבה על המסך (כפתור העתקה), ב-localStorage (‏tc3d.gpuprobe.last) וב-snapshot().gpuProbe.
@@ -20,6 +20,7 @@ export const PROBE_VARIANTS = [
   { id: 'base', name: 'הכול' },
   { id: 'ro0', name: 'סדר הציור הישן (?ro=0)', sort: false },
   { id: 'nopost', name: 'בלי עיבוד אחרי (post)', post: false },
+  { id: 'rt16', name: 'מאגר הסצנה RGBA16F (הישן) במקום R11G11B10', rt16: true },
   { id: 'noshpass', name: 'בלי מעבר הצל (המפה לא מצוירת)', shadowPass: false },
   { id: 'noshadow', name: 'בלי צל בכלל (גם הדגימה)', shadows: false },
   { id: 'nosky', name: 'בלי שמיים', hide: (t, n, m, o, h) => o === h.sky },
@@ -29,6 +30,7 @@ export const PROBE_VARIANTS = [
   { id: 'nocityflat', name: 'בלי כבישים ובסיסים (city)', hide: (t, n, m) => /^city/.test(t) && /city-(ground|base|marks)/i.test(n + ' ' + m) },
   { id: 'nofacade', name: 'בלי חזיתות (city-facade)', hide: (t, n, m) => /city-facade/.test(m) },
   { id: 'nocars', name: 'בלי רכבים ודמויות', hide: (t) => /^(veh|car|vehicle|traffic|player|yosef|npc|police)/i.test(t) },
+  { id: 'prepass', name: 'עם depth prepass לחזיתות (ניסוי)', prepass: true },
   { id: 'res70', name: 'רזולוציה 70%', scale: 0.7 },
   { id: 'res50', name: 'רזולוציה 50%', scale: 0.5 },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
@@ -98,6 +100,8 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.post === false) hooks.setPost(!on);
     if (v.shadowPass === false) hooks.setShadowPass(!on);
     if (v.shadows === false) hooks.setShadows(!on);
+    if (v.rt16 && hooks.setRt16) hooks.setRt16(on);
+    if (v.prepass && hooks.setPrepass) hooks.setPrepass(on);
     if (v.scale) hooks.setScale(on ? v.scale : 1);
     hideList = null;
   }
