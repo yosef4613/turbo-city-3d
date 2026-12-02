@@ -402,7 +402,7 @@ export default function create() {
 - **api:**
   `play(soundId, {x?,y?,z?, volume?, loop?, rate?}) → handle|null` · `stop(handle)` · `engine(vid, {rpm, load, gear})` (לרוב — אוטומטי לפי telemetry) · `unlock()` ·
   `stations() → [{id,name}]` · `station() → id|'off'` · `setStation(id|'off') → bool` · `nextStation() → bool` · `nowPlaying() → {station,title}|null` · `ticker(text)` ·
-  `say(who, text, {lineId?, duration?}) → voiceId` · `speaking() → bool` · `stopVoice(voiceId)` · `ctxState() → "running"|"suspended"|"none"` · `preload(lineIds[]) → Promise` · `lineReady(lineId) → bool` · `line(lineId) → {ready, duration}` (סבב 6 — קול סרט הפתיחה).
+  `say(who, text, {lineId?, duration?}) → voiceId` · `speaking() → bool` · `stopVoice(voiceId)` · `ctxState() → "running"|"suspended"|"none"` · `preload(lineIds[]) → Promise` · `lineReady(lineId) → bool` · `line(lineId) → {ready, duration}` (סבב 6 — קול סרט הפתיחה) · `choir()` / `choirSkip()` / `choirDock()` — תחנת "פרחי שמיים" (יוטיוב, נגן גלוי; סבב 7).
 - **נתונים:** `data/voices/QUEUE.json` + ההקלטות המקודדות (**בעלים: סוכן הקולות**) · `data/audio/voices.json` (גובה ומקצב "קול משחק" לכל דמות) · הקוד מהמחצבה (TCSFX, TCAUDIO, TCSND) — בתוך src/systems/audio/.
 - **גיבוי:** קיים — שקט; R מחליף תחנה; `say` נמשך לפי אורך הטקסט ונגמר באירוע.
 - **גמור:** מנוע שנשמע אמיתי עם הילוכים · 3 תחנות שנשמעות טוב ולא חוזרות · מרדכי והחדשות על מסך הרדיו · כל שורת דיבור: הקלטה או קול משחק · אין צלילים חתוכים / קליקים.
