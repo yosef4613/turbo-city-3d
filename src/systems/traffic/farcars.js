@@ -334,6 +334,7 @@ export function createFarCars({ ctx, root, isSiren }) {
         bm.sortObjects = false; // אטום — בלי מיון (וקריאה ל-sort בכל פריים)
         bm.frustumCulled = false; // החיתוך — לכל מופע (perObjectFrustumCulled)
         bm.visible = false;
+        bm.matrixAutoUpdate = false; // r6-cpu: בראשית, המיקומים — במטריצות המופעים
         root.add(bm);
       } else if (bm.unusedVertexCount < verts) bm.setGeometrySize(bm._maxVertexCount + Math.max(verts, 16000), bm._maxIndexCount);
       return true;

@@ -458,6 +458,11 @@ export default function create() {
     on('business:income', (e) => { if (phone.isOpen && /^(business|bizinfo)$/.test(phone.app)) return; /* באפליקציה — הודעה מסכמת אחת משם */ const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
+    // בקשת המתאם: איכות ידנית בינונית/גבוהה בכרטיס מסך משולב (gpuWeak — render) — אזהרה (פעם אחת לכל בחירה)
+    on('settings:changed', (e) => {
+      if (!e || e.key !== 'quality' || (e.value !== 'medium' && e.value !== 'high') || !ctx.settings.get('gpuWeak')) return;
+      if (hud) hud.toast('עלול להיות איטי מאוד במחשב הזה — מומלץ: אוטומטית', { ms: 5000, kind: 'warn' });
+    });
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')

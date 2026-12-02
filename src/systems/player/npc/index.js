@@ -31,6 +31,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 
 export function createNpc(ctx) {
   let looks = {};
+  let warm = null; // דמות החימום (קומפילציה מראש) — עד הצעד הראשון
   const names = new Map(); // char → שם קצר
   const npcs = new Map();
   const arr = []; // אותם אובייקטים — לולאות בלי איטרטורים
@@ -488,8 +489,18 @@ export function createNpc(ctx) {
       R().add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
+      // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
+      // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
+      // מוסרת בצעד הראשון אחרי הטעינה
+      try {
+        warm = buildNpc({}, { lods: [0] });
+        warm.root.position.set(0, -500, 0);
+        warm.root.frustumCulled = true;
+        root.add(warm.root);
+      } catch { warm = null; }
     },
     update(dt) {
+      if (warm) { const w = warm; warm = null; root.remove(w.root); if (w.dispose) { try { w.dispose(); } catch { /* */ } } }
       for (let i = 0; i < arr.length; i++) stepNpc(arr[i], dt);
       director.update(dt);
     },
