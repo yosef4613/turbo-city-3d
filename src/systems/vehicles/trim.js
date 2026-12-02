@@ -25,7 +25,7 @@ const paint = { c: [1, 1, 1], m: 1 };
 const fixed = (c) => ({ c: typeof c === 'string' ? lin(c) : c, m: 0 });
 const L_HEAD = { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }; // עדשת הקרנה: זכוכית כהה מבריקה (דולקת — לבנה)
 const L_DRL = { c: lin('#e9eef2'), mr: [0, 0.25], g: LG.head };
-const L_TAIL = { c: lin('#9c1219'), mr: [0.05, 0.14], g: LG.tail };
+const L_TAIL = { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail };
 const L_TAILLED = { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail };
 const L_REV = { c: C.revLens, mr: [0.2, 0.15], g: LG.rev };
 const amberL = (sx) => ({ c: C.amber, mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR });
@@ -430,7 +430,7 @@ export function carTrim(S, info, B, glows, sf) {
   if (!info.cabOnly) {
     const tl = ds.tl || 'line';
     const tTop = (S.boxy ? (big ? gc + 1.15 : belt - 0.02) : tail - 0.035);
-    const tH = tl === 'vert' ? Math.min(big ? 0.5 : 0.34, tTop - gc - 0.35) : tl === 'line' ? 0.09 : tl === 'round' ? 0.14 : 0.12;
+    const tH = tl === 'vert' ? Math.min(big ? 0.5 : 0.34, tTop - gc - 0.35) : tl === 'line' ? 0.125 : tl === 'round' ? 0.14 : 0.15;
     const ty0 = tTop - tH;
     const wT = Math.min(wAtR(ty0), wAtR(tTop));
     const tx1 = Math.min(W / 2 - 0.03, wT * 0.955), tW = tl === 'vert' ? 0.2 : tl === 'round' ? 0.16 : 0.4;
@@ -473,6 +473,8 @@ export function carTrim(S, info, B, glows, sf) {
         tailAt.push([[p[0], p[1], p[2] + 0.03], RW]);
       }
       if (tl === 'line') { rear(-tx0 - 0.01, tx0 + 0.01, tTop - 0.034, tTop - 0.004, 0.003, A.gloss, 12, 1); rear(-tx0, tx0, tTop - 0.026, tTop - 0.012, 0.006, L_TAILLED, 12, 1, B.lights); }
+      // קו המכסה של תא המטען על הדופן האחורית (סדאן): מתחת לפנסים, בין שני הצדדים
+      if (!S.boxy && L - S.k3 > 0.45) rear(-tx0 + 0.01, tx0 - 0.01, ty0 - 0.035, ty0 - 0.029, 0.002, A.gloss, 10, 1);
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)

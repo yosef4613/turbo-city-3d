@@ -66,9 +66,15 @@ export function makeShape(dm, ds, kind) {
     }
     const u = clamp01((yBumpF - y) / Math.max(0.05, yBumpF - gc)); return recBotF * u * u;
   }
+  // האחור: הפגוש (הכי אחורה), מעליו מדרגה קטנה (קו הפגוש — "מדף" שתופס אור), ואז מכסה תא המטען נסוג אל השפה
+  const topR = Math.min(tail, belt + 0.05);
+  const yStepR = yBumpR + Math.min(0.12, (topR - yBumpR) * 0.32), stepR = isCar ? (boxy ? 0.018 : 0.03) : 0;
   function recR(y) {
-    const top = Math.min(tail, belt + 0.05);
-    if (y >= yBumpR) { const u = clamp01((y - yBumpR) / Math.max(0.05, top - yBumpR)); return recTopR * Math.pow(u, 1.6) + Math.max(0, y - top) * (boxy ? 0.04 : 0.3); }
+    if (y >= yBumpR) {
+      let r = 0.006 * Math.pow(clamp01((y - yBumpR) / Math.max(0.02, yStepR - yBumpR)), 2);
+      if (y > yStepR) r += stepR * smooth(yStepR, yStepR + 0.022, y) + Math.max(0, recTopR - stepR - 0.006) * Math.pow(clamp01((y - yStepR) / Math.max(0.05, topR - yStepR)), 1.6);
+      return r + Math.max(0, y - topR) * (boxy ? 0.04 : 0.3);
+    }
     const u = clamp01((yBumpR - y) / Math.max(0.05, yBumpR - gc)); return recBotR * u * u;
   }
   // הגבהים שבהם קיים משטח החזית / האחור בתחנה d (ההפוך של recF / recR): מעליהם ומתחתם הנקודות "נחתכות" לגובה הזה —
@@ -81,12 +87,13 @@ export function makeShape(dm, ds, kind) {
     if (d >= recBotF) lo = -1; else lo = yBumpF - Math.sqrt(Math.max(0, d) / recBotF) * (yBumpF - gc);
     return [lo, hi];
   }
-  const topR = Math.min(tail, belt + 0.05);
   function spanR(dd) {
     const q = L - dd;
     let hi, lo;
     const k = boxy ? 0.04 : 0.3;
-    if (q >= recTopR) hi = topR + (q - recTopR) / k; else hi = yBumpR + Math.pow(Math.max(0, q) / recTopR, 1 / 1.6) * (topR - yBumpR);
+    const rTop = recR(topR);
+    if (q >= rTop) hi = topR + (q - rTop) / k;
+    else { let a = yBumpR, b = topR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) a = m; else b = m; } hi = a; }
     if (q >= recBotR) lo = -1; else lo = yBumpR - Math.sqrt(Math.max(0, q) / recBotR) * (yBumpR - gc);
     return [lo, hi];
   }
