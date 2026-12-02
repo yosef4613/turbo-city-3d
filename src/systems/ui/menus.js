@@ -174,6 +174,9 @@ export function createMenus(U) {
       root.classList.remove('on');
       for (const el of Object.values(SCREENS)) el.classList.remove('on');
       nav.setScope(null);
+      // כפתור שנלחץ בעכבר נשאר בפוקוס גם כשהתפריט מוסתר — Enter במשחק היה "לוחץ" עליו
+      const a = document.activeElement;
+      if (a && a !== document.body && root.contains(a) && typeof a.blur === 'function') a.blur();
       if (M.logo && M.logo !== 'loading') { M.logo.stop(); M.logo = null; logoBox.classList.remove('ready'); }
       M.kind = null;
       M.screen = null;
