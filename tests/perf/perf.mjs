@@ -71,8 +71,8 @@ const ok = (name, cond, info = '') => {
 {
   const mk = (stored) => { const st = { v: stored, get: () => st.v, set: (k, v) => { st.v = v; } }; return createSettings(st, { emit() {} }); };
   ok('הגירה: high ישן → auto', mk({ quality: 'high', volumeMaster: 0.5 }).get('quality') === 'auto');
-  ok('הגירה: low ישן נשאר low', mk({ quality: 'low' }).get('quality') === 'low');
-  ok('גרסה 2: high מפורש נשאר high', mk({ quality: 'high', settingsVersion: 2 }).get('quality') === 'high');
+  ok('הגירה לגרסה 3: כל איכות ידנית ישנה → auto (פעם אחת)', mk({ quality: 'medium', settingsVersion: 2 }).get('quality') === 'auto' && mk({ quality: 'low' }).get('quality') === 'auto');
+  ok('גרסה 3: בחירה מפורשת נשמרת', mk({ quality: 'high', settingsVersion: 3 }).get('quality') === 'high' && mk({ quality: 'low', settingsVersion: 3 }).get('quality') === 'low');
   ok('בלי הגדרות שמורות: auto', mk(null).get('quality') === 'auto');
 }
 

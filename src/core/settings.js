@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   speedUnit: 'kmh',
   minimapZoom: 1,
   timeScale: 1, // דקות משחק לשנייה אמיתית
-  settingsVersion: 2,
+  settingsVersion: 3,
 };
 
 // הגירה: עד גרסה 2 ברירת המחדל הייתה 'high' — ונשמרה עם כל שינוי הגדרה, כך שאי אפשר לדעת אם נבחרה במפורש.
@@ -23,6 +23,12 @@ function migrate(stored) {
   if (!(s.settingsVersion >= 2)) {
     if (s.quality === 'high') s.quality = 'auto';
     s.settingsVersion = 2;
+  }
+  // גרסה 3 (סבב 6): בתפריט לא הייתה אפשרות "אוטומטית", כך שכל לחיצה על איכות נעלה איכות ידנית.
+  // כולם חוזרים פעם אחת ל-'auto' (עכשיו יש כפתור "אוטומטית" בהגדרות).
+  if (!(s.settingsVersion >= 3)) {
+    s.quality = 'auto';
+    s.settingsVersion = 3;
   }
   return s;
 }

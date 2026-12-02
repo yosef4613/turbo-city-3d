@@ -4,6 +4,7 @@
 // input.hold(action) / release(action) / tap(action) / clear() — קלט וירטואלי (שמות הפעולות: src/core/input.js)
 // api(id) — ה-api של מערכת · events(n) — האירועים האחרונים · errors() — שגיאות לפי מערכת
 // save(slot) / load(slot) · setTime(hours) · render() — פריים בלי סימולציה · contract() — פונקציות api חסרות
+// flow() / flowReset() — מדד הזרימה (אחוזונים של זמן הפריים) · idle() — העבודה הדחויה (core/idle.js)
 import { checkContracts } from './contracts.js';
 
 export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine }) {
@@ -41,6 +42,10 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     setTime: (h) => clock.set(h),
     settings: { get: (k) => settings.get(k), set: (k, v) => settings.set(k, v) },
     fps: () => loop.fps,
+    // מדד הזרימה (src/core/loop.js): אחוזוני זמן הפריים, פריימים מעל 33/50 מ"ש, CPU של המשחק לפריים; flowReset — מאפס
+    flow: (maxFrames) => loop.flow(maxFrames),
+    flowReset: () => loop.flowReset(),
+    idle: () => ({ ...engine.idle.stats }),
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),

@@ -23,7 +23,7 @@ const isKey = (s) => typeof s === 'string' && KEY_RE.test(s);
 
 export function createVoices(o) {
   // o: { emit, data, ac() → AudioContext|null, out() → GainNode|null, onSpeak(bool), onError(e) }
-  const lines = new Map(), presets = {}, recIndex = {}, bufs = new Map(), packs = new Map();
+  const lines = new Map(), presets = {}, recIndex = {}, bufs = new Map(), packs = new Map(), decoded = new Set();
   let linesReady = null, nextId = 1, cur = null, host = null;
   const queue = [], stats = { recorded: 0, game: 0, silent: 0, loadMs: 0, failed: 0 };
 
@@ -55,12 +55,20 @@ export function createVoices(o) {
     const ac = o.ac(); if (!ac || !isRecorded(key)) return Promise.resolve(null);
     const t0 = performance.now();
     const p = pack(recIndex[key]).then((pk) => { const s = pk[key]; if (!s) return null; return ac.decodeAudioData(decodeVoice(s)); })
-      .then((b) => { stats.loadMs = Math.round(performance.now() - t0); return b; })
+      .then((b) => { stats.loadMs = Math.round(performance.now() - t0); if (b && bufs.get(key) === p) decoded.add(key); return b; })
       .catch((e) => { bufs.delete(key); stats.failed++; return null; });
     bufs.set(key, p);
-    while (bufs.size > 24) bufs.delete(bufs.keys().next().value);
+    while (bufs.size > 24) { const k = bufs.keys().next().value; bufs.delete(k); decoded.delete(k); }
     return p;
   }
+  /** טעינה מוקדמת של שורות מסוימות (סרט הפתיחה): בלי הקשר שמע — רק החבילות (import); עם הקשר — עד AudioBuffer מפוענח.
+      מחזיר Promise שמתממש כשכולן מוכנות (או נכשלו) */
+  function preload(keys) {
+    const ac = o.ac();
+    return Promise.all((keys || []).filter(isRecorded).map((k) => (ac ? buffer(k) : pack(recIndex[k]).catch(() => null)))).then(() => true, () => false);
+  }
+  /** השורה מוכנה לניגון מיד: מפוענחת, או שאין לה הקלטה בכלל (אז "קול משחק", בלי המתנה) */
+  const lineReady = (key) => !isRecorded(key) || decoded.has(key);
   /** טעינה מוקדמת — כל השורות המוקלטות שמתחילות ב-prefix (למשל בתחילת משימה) */
   function prefetch(prefix) { if (!o.ac()) return 0; let n = 0; for (const k of Object.keys(recIndex)) if (k.startsWith(prefix) && n < 12) { buffer(k); n++; } return n; }
 
@@ -155,7 +163,7 @@ export function createVoices(o) {
     pump();
   }
   return {
-    load, say, stop, update, tick, prefetch, isRecorded,
+    load, say, stop, update, tick, prefetch, preload, lineReady, isRecorded,
     /** ההקלטה כ-AudioBuffer (תוכניות הרדיו) — null אם אין */
     buffer(key) {   // בלי מטמון: קטע של דקה הוא ~10 מ"ב מפוענח — מי שמבקש מחזיק ומשחרר
       const ac = o.ac(); if (!ac || !isRecorded(key)) return Promise.resolve(null);

@@ -1,27 +1,50 @@
 // סרט הפתיחה: מריץ את data/opening/film.json שוט אחרי שוט, במצב core 'cutscene' (הממשק עובר למצב קולנוע — פסים שחורים
 // וכתוביות). המצלמה — player.cameraCut בכל פריים; השחקנים בסרט: המטוס, זאב והאולפן (props.js — שלנו, בסצנה דרך render.add),
 // הטנדר הכחול (vehicles.spawn + teleport לאורך מסלול מ-city.route), ויוסף (player.teleport). הקול — audio.say עם lineId (מוקלט).
+// הקול: השורות נטענות מראש (preload — כבר במסך הפתיחה), והסרט ממתין להן עד 3 שנ׳ לפני השוט הראשון; הקשר השמע נפתח בכניסה לסרט
+// (audio.unlock). שורה שלא מוכנה (לא מפוענחת / הקשר מושהה) — כתובית בינתיים, והקול ברגע שמוכנה אם עוד באותו שוט; שורה לא מתחילה
+// על הקודמת (מחכה שתיגמר). הקשר מושהה (הגענו לסרט בלי מחווה) — "לחץ להפעלת קול". המוזיקה — הרדיו (התחנה של הסרט) נשמע בקטע מצולם.
 // דילוג: Enter / רווח / Esc (Esc של core מחזיר ל-play — גם זה מסיים את הסרט).
 import { createResolver, shotCamera, makePath, clamp, lerp } from './cine.js';
 import { createAirliner, createOldMan, createRadioBooth } from './props.js';
 import { h } from './dom.js';
+import { iconEl } from '../../systems/ui/icons.js';
+
+const PRELOAD_WAIT = 3000; // מ"ש — כמה הסרט ממתין לשורות המוקלטות לפני השוט הראשון
 
 export function createFilm(U, hooks = {}) {
   const R = createResolver(U);
-  const S = { data: null, on: false, i: -1, t: 0, total: 0, el: null, cap: null, skipEl: null, actors: new Map(), props: {}, vid: null, routes: new Map(), said: new Set(), voices: [], caps: new Set(), ended: false, started: 0, elapsed: 0 };
+  const S = { data: null, on: false, i: -1, t: 0, total: 0, el: null, cap: null, skipEl: null, actors: new Map(), props: {}, vid: null, routes: new Map(), said: new Set(), voices: [], caps: new Set(), ended: false, started: 0, elapsed: 0, talkUntil: 0, subbed: new Set(), muteT: 0, run: 0 };
 
-  // ===== DOM: כרטיסי כותרת + רמז דילוג =====
+  // ===== DOM: כרטיסי כותרת + רמז דילוג + "לחץ להפעלת קול" =====
   const capBox = h('div', { class: 'tco-caps' });
   const skipEl = h('div', { class: 'tco-skip' }, h('span', { class: 'keycap', text: 'Enter' }), h('span', { text: 'דילוג' }));
+  const soundEl = h('div', { class: 'tco-sound', on: { click: () => U.api('audio', 'unlock') } }, iconEl('volume', 18, '#ffffff'), h('span', { text: 'לחץ להפעלת קול' }));
   const prog = h('i', { class: 'tco-prog' });
-  const el = h('div', { class: 'tco-film' }, capBox, skipEl, prog);
+  const el = h('div', { class: 'tco-film' }, capBox, skipEl, soundEl, prog);
   U.rootEl.appendChild(el);
+
+  // הקולות של הסרט: מתי השורה הקודמת נגמרת (לפי voice-start / voice-end של השורות שלנו)
+  const onVoiceStart = (e) => {
+    if (!S.on || !e || !(S.voices.includes(e.id) || (e.lineId && e.lineId === S.lastLine))) return;
+    if (!S.voices.includes(e.id)) S.voices.push(e.id);
+    S.talkUntil = S.elapsed + (+e.duration || 3) + 0.25;
+  };
+  const onVoiceEnd = (e) => { if (e && S.voices.includes(e.id)) S.talkUntil = 0; };
+  U.ctx.on('audio:voice-start', onVoiceStart);
+  U.ctx.on('audio:voice-end', onVoiceEnd);
 
   async function load() {
     if (S.data) return S.data;
     S.data = await U.ctx.data.json('opening/film.json').catch(() => null);
     if (S.data && Array.isArray(S.data.shots)) S.total = S.data.shots.reduce((a, s) => a + (s.dur || 0), 0);
     return S.data;
+  }
+  const lineKeys = () => (S.data ? S.data.shots.flatMap((s) => (s.lines || []).map((l) => l.lineId).filter(Boolean)) : []);
+  /** טעינה מוקדמת של השורות (במסך הפתיחה, ושוב כשנפתח הקשר השמע — אז גם הפענוח). Promise */
+  async function preload() {
+    await load();
+    try { return await U.api('audio', 'preload', lineKeys()); } catch { return false; }
   }
 
   // ===== שחקנים =====
@@ -159,19 +182,67 @@ export function createFilm(U, hooks = {}) {
     if (c.kind === 'logo' && hooks.logo) hooks.logo(node);
   }
 
+  // ===== הקול =====
+  const audioState = () => U.api('audio', 'ctxState');
+  // אפשר לדבר עכשיו: הקשר השמע פועל והשורה מפוענחת. בלי WebAudio (או audio בגיבוי) — say בשקט (אירועים + כתוביות)
+  function canSpeak(ln) {
+    const st = audioState();
+    if (st === undefined || st === 'unavailable' || st === 'closed') return true;
+    if (st !== 'running') return false;
+    return U.api('audio', 'lineReady', ln.lineId) !== false;
+  }
+  function sayLine(ln) {
+    S.talkUntil = S.elapsed + 12; // עד שמגיע voice-start עם האורך האמיתי
+    S.lastLine = ln.lineId || null;
+    const v = U.api('audio', 'say', ln.char, ln.text || null, { lineId: ln.lineId, channel: ln.channel || 'dialog' });
+    if (v && !S.voices.includes(v)) S.voices.push(v);
+    if (!v) S.talkUntil = 0;
+  }
+  function subtitleLine(ln) {
+    const L = ln.lineId ? U.api('audio', 'line', ln.lineId) : null;
+    const text = ln.text || (L && L.text) || '';
+    if (text) U.api('ui', 'subtitle', ln.char || (L && L.char) || null, text, Math.round((0.9 + text.length * 0.06) * 1000));
+  }
+  function stepLines(shot) {
+    for (const [k, ln] of (shot.lines || []).entries()) {
+      const key = shot.id + ':' + k;
+      if (S.t < ln.at || S.said.has(key)) continue;
+      if (S.elapsed < S.talkUntil) continue;             // השורה הקודמת עוד נשמעת — לא מדברים עליה
+      if (canSpeak(ln)) { S.said.add(key); sayLine(ln); }
+      else if (!S.subbed.has(key)) { // בינתיים כתובית; הקול — אם יהיה מוכן עוד בשוט הזה
+        S.subbed.add(key);
+        subtitleLine(ln);
+        if (ln.lineId) U.api('audio', 'preload', [ln.lineId]); // אם נזרקה מהמטמון / עוד לא התחילה — מבקשים שוב
+      }
+    }
+  }
+  function stepSoundHint(dt) {
+    const st = audioState();
+    const mute = S.on && (st === 'suspended' || st === 'none');
+    S.muteT = mute ? S.muteT + dt : 0;
+    soundEl.classList.toggle('on', S.muteT > 0.6);
+  }
+
   // ===== הרצה =====
   async function play(opts = {}) {
     const d = await load();
     if (!d || !Array.isArray(d.shots) || !d.shots.length) { finish(true); return false; }
-    S.on = true; S.ended = false; S.i = -1; S.t = 0; S.elapsed = 0; S.said.clear(); S.voices = []; S.onEnd = opts.onEnd || null;
+    const run = ++S.run;
+    S.on = true; S.ended = false; S.i = -1; S.t = 0; S.elapsed = 0; S.said.clear(); S.subbed.clear(); S.voices = []; S.talkUntil = 0; S.muteT = 0; S.onEnd = opts.onEnd || null;
     S.started = performance.now();
     // יוסף ברגל (בלי רכב) — לפני שהסימולציה נעצרת
     if (U.api('player', 'vehicle')) U.api('player', 'exit');
     U.api('player', 'setControlEnabled', false);
+    // הקשר השמע: אם עוד לא נפתח (הגענו לסרט בלי לחיצה — "משחק חדש" שטוען את הדף מחדש) — נפתח כאן; בכל מחווה — resume
+    U.api('audio', 'unlock');
+    if (d.music) U.api('audio', 'setStation', d.music); // המוזיקה של הסרט — לפני המעבר לקטע מצולם (שם הרדיו נשמע), בלי רחש כוונון
     U.api('core', 'setMode', 'cutscene');
-    if (d.music) U.api('audio', 'setStation', d.music);
     el.classList.add('on');
     U.api('ui', 'fade', true, 0);
+    // ממתינים (עד 3 שנ׳, על מסך שחור) שהשורות של הסרט מפוענחות — בדרך כלל כבר נטענו במסך הפתיחה
+    await Promise.race([preload(), new Promise((r) => setTimeout(r, PRELOAD_WAIT))]);
+    if (!S.on || S.ended || run !== S.run) return true;
+    S.started = performance.now();
     next();
     setTimeout(() => { if (S.on) U.api('ui', 'fade', false, 1400); }, 120);
     return true;
@@ -186,21 +257,15 @@ export function createFilm(U, hooks = {}) {
   }
   function frame(dt) {
     if (!S.on) return;
+    stepSoundHint(Math.min(dt, 0.25));
+    const shot = S.data.shots[S.i];
+    if (!shot) return; // עוד ממתינים לשורות (לפני השוט הראשון)
     dt = Math.min(dt, 0.1);
     S.t += dt; S.elapsed += dt;
-    const shot = S.data.shots[S.i];
-    if (!shot) return;
     animateActors(shot, S.t);
     const c = shotCamera(R, shot, S.t, S.actors);
     U.api('player', 'cameraCut', { ...c, then: 'hold' });
-    for (const [k, ln] of (shot.lines || []).entries()) {
-      const key = shot.id + ':' + k;
-      if (S.t >= ln.at && !S.said.has(key)) {
-        S.said.add(key);
-        const v = U.api('audio', 'say', ln.char, ln.text || null, { lineId: ln.lineId, channel: ln.channel || 'dialog' });
-        if (v) S.voices.push(v);
-      }
-    }
+    stepLines(shot);
     for (const [k, c2] of (shot.captions || []).entries()) {
       const key = 'c:' + shot.id + ':' + k;
       if (S.t >= c2.at && !S.said.has(key)) { S.said.add(key); showCaption(c2, key); }
@@ -224,8 +289,10 @@ export function createFilm(U, hooks = {}) {
     S.fadingOut = false;
     for (const v of S.voices) U.api('audio', 'stopVoice', v);
     S.voices = [];
+    S.talkUntil = 0;
     clearCaps();
     el.classList.remove('on');
+    soundEl.classList.remove('on');
     for (const k of ['plane', 'booth']) if (S.props[k] && S.props[k].group) S.props[k].group.visible = false;
     const cb = S.onEnd;
     S.onEnd = null;
@@ -269,6 +336,8 @@ export function createFilm(U, hooks = {}) {
 
   function dispose() {
     finish(true);
+    U.ctx.off('audio:voice-start', onVoiceStart);
+    U.ctx.off('audio:voice-end', onVoiceEnd);
     releaseStage();
     for (const p of Object.values(S.props)) {
       if (!p) continue;
@@ -279,10 +348,11 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, play, frame, skip, finish, stageAtTerminal, startPose, releaseStage, idle, dispose,
+    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, releaseStage, idle, dispose,
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },
-    state: () => ({ playing: S.on, shot: S.data && S.data.shots[S.i] ? S.data.shots[S.i].id : null, index: S.i, t: Math.round(S.t * 10) / 10, elapsed: Math.round(S.elapsed * 10) / 10, total: S.total, shots: S.data ? S.data.shots.length : 0 }),
-    seek(i) { if (!S.on) return; S.i = i - 1; next(); },
+    state: () => ({ playing: S.on, shot: S.data && S.data.shots[S.i] ? S.data.shots[S.i].id : null, index: S.i, t: Math.round(S.t * 10) / 10, elapsed: Math.round(S.elapsed * 10) / 10, total: S.total, shots: S.data ? S.data.shots.length : 0, audio: audioState() || null, said: S.voices.length, soundHint: soundEl.classList.contains('on') }),
+    // קפיצה לשוט (בדיקות): הקול של השוט הקודם נקטע
+    seek(i) { if (!S.on || S.i < 0) return; for (const v of S.voices) U.api('audio', 'stopVoice', v); S.talkUntil = 0; S.i = i - 1; next(); },
   };
 }
