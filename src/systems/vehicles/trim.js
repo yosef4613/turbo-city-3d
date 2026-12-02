@@ -461,7 +461,7 @@ export function carTrim(S, info, B, glows, sf) {
         const lampF = (e) => (u, v) => R(lerp(a0 - e, a1 + e, u), tshape(uu(u), v) + (v - 0.5) * 2 * e);
         const part = (u0, u1, v0, v1) => (u, v) => { const ur = lerp(u0, u1, u); return R(X(ur), tshape(ur, lerp(v0, v1, v))); };
         patch(B.detail, lampF(0.01), 7, 2, 0.002, A.gloss, RW);
-        patch(B.lights, lampF(0), 7, 2, 0.004, L_TAIL, RW);
+        patch(B.lights, lampF(0), 7, 2, 0.004, L_TAIL, RW, (u, v) => [uu(u), v]); // UV — מנסרות ומוליך אור בשיידר
         // פסי LED (צורת C), רוורס ואיתות
         patch(B.lights, part(0.05, 0.96, 0.74, 0.88), 8, 1, 0.006, L_TAILLED, RW);
         patch(B.lights, part(0.05, 0.96, 0.12, 0.26), 8, 1, 0.006, L_TAILLED, RW);
