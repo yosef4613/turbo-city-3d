@@ -164,10 +164,30 @@ const T = {
   },
 };
 
+// ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
+// הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
+// ht/tt — הקצה העליון, hh/th — הגובה, hx0/hx1, tx0/tx1 — הקצוות; ind — איתות עגול נפרד [x, y, r]; gw/gy0/gy1 — הגריל; pf/pr — הלוחיות
+export const LAMP = {
+  // מיני 5 דלתות: פנסים עגולים גדולים בפינות העליונות (קוטר ~20 ס"מ), פנסים אחוריים אנכיים בפינות
+  hatch: { hs: 'round', hc: [0.56], hr: 0.1, ts: 'vert', tx0: 0.6 },
+  // לנד רובר דיפנדר (הקלאסי): עגולים 7″ בלוח החזית, האיתות בפינת הכנף, אשכול קטן ונמוך בפינות האחוריות
+  jeep: { hc: [0.6], hr: 0.092, hy: 0.93, ind: [0.79, 0.93, 0.04], tt: 1.02, th: 0.32, tx0: 0.66 },
+  // טויוטה היילקס: פנסי ארגז אנכיים גבוהים בפינות הארגז
+  pickup: { th: 0.4, tx0: 0.7 },
+  // מכונית־העל טריז: פנסי Y דקים בחלק העליון של הדופן האחורית (TC_SP05: v 0.46–0.96 מ׳)
+  wedge: { ts: 'line', tx0: 0.46, tx1: 0.95, th: 0.1, bar: 0 },
+  // הטנדר של סבא (GVAN_DETAIL של המשחק הישן, מ׳): פנס עגול ‎x 0.72, ‏y 0.86, ‏r 0.125; פנס חניה ענבר 0.72 / 0.65 / 0.045;
+  // פנס אחורי עגול אחד 0.86 / 0.95 / 0.065; הסורג: חצי רוחב 0.56, ‏0.60–0.98; הפגוש הקדמי 0.40–0.60 (הלוחית בו)
+  oldpickup: { hc: [0.72], hy: 0.86, hr: 0.125, ind: [0.72, 0.65, 0.045], tc: [0.86], ty: 0.95, tr: 0.065, gw: 0.56, gy0: 0.6, gy1: 0.98, pf: 0.445 },
+  // אוטובוס עירוני: פנסים בפינות התחתונות של החזית
+  bus: { ht: 0.86 },
+};
+
 // שמות ישנים (הגיבוי, מערכות אחרות) → הדגם
 export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
+for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
 export const TYPES = Object.keys(T);
 export const PRIVATE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
 export const SERVICE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
@@ -212,7 +232,7 @@ export function mkInfo(type) {
     const d = t.d;
     info.len = d.L; info.w = d.W; info.h = d.H; info.wb = d.wb;
     info.r = d.wd / 2;
-    info.tw = t.kind === 'car' ? (id === 'sport' || id === 'wedge' || id === 'comet' ? 0.29 : id === 'jeep' || id === 'pickup' || id === 'suv' || id === 'oldpickup' ? 0.27 : id === 'ambulance' ? 0.24 : 0.225) : 0.3;
+    info.tw = t.tyre || (t.kind === 'car' ? (id === 'sport' || id === 'wedge' || id === 'comet' ? 0.29 : id === 'jeep' || id === 'pickup' || id === 'suv' || id === 'oldpickup' ? 0.27 : id === 'ambulance' ? 0.24 : 0.225) : 0.3);
     info.zF = d.of - d.L / 2; // הסרן הקדמי (z מקומי; החרטום ב-‎-L/2)
     info.zR = d.of + d.wb - d.L / 2;
     info.track = d.W - info.tw - 0.05;

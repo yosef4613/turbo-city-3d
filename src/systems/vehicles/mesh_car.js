@@ -104,7 +104,8 @@ function makeClassifier(S, info, lod) {
     }
     // ארגז פתוח (הטנדר של סבא, L0): בלי המשטח העליון — הדפנות, הרצפה והמטען ב-trim.js
     if (feat.has('oldCargo') && !lowL && d > S.k3 + 0.04 && d < L - 0.07) return { skip: true };
-    if ((feat.has('tonneau') || feat.has('oldCargo')) && d > S.k3 + 0.05) {
+    // (רק המשטח העליון של הארגז — לא הדלת האחורית הזקופה, שהשורות העליונות "נחתכות" אליה בסוף)
+    if ((feat.has('tonneau') || feat.has('oldCargo')) && d > S.k3 + 0.05 && ym > dm.tail - 0.035) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
     }
