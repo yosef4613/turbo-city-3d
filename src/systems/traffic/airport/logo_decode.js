@@ -38,9 +38,11 @@ export function decodeLogo(part, mode = 'trim', max = 1024) {
     .catch(() => mainThread(part, mode, max));
 }
 /** תור: מייבא ומפענח אחד אחרי השני, עם הפסקה של gap מ"ש ביניהם. job() מחזיר Promise */
-let chain = Promise.resolve();
+let chain = Promise.resolve(), fast = false;
 export function queue(job, gap = 250) {
   const p = chain.then(() => job()).catch(() => null);
-  chain = p.then(() => new Promise((r) => setTimeout(r, gap)));
+  chain = p.then(() => (fast ? null : new Promise((r) => setTimeout(r, gap))));
   return p;
 }
+/** בזמן מסך הטעינה (prewarm) — בלי ההפסקות בין לוגו ללוגו */
+export function setFast(v) { fast = !!v; }

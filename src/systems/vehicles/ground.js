@@ -43,7 +43,7 @@ export function createGround(ctx, tg) {
         }
         o.water = water;
         const b = Cy().heightOnRoad(x, z);
-        o.bridge = Number.isFinite(b) && b > rawH(x, z) + 1.5 ? b : null;
+        o.bridge = Number.isFinite(b) && b > rawH(x, z) - 0.5 ? b : null;
         if (o.bridge != null && y != null && y > o.bridge - 1.5) o.water = null;
         o.mu = MU[sf] || 1;
         if (sf === 'water' && o.bridge == null) o.mu = MU.sand;
