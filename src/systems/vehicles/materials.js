@@ -3,8 +3,9 @@
 //   (מוחלק לפי גודל הפיקסל), קו רקיע של בניינים (מוארים לפי השמש, חלונות, ובלילה — חלונות דולקים ופנסי רחוב), קרקע.
 //   נצנוץ מתכתי (פתיתים) כנקודות אור של השמש מקרוב בלבד, "פנים/צד" (flop) לצבעים מתכתיים, פנינה ללבן,
 //   מרווחי פאנלים אנליטיים מ-LOOK (קו כהה + שפה מעוגלת, מוחלקים, נעלמים במרחק), לכלוך כביש, שריטות סביב מכות, שרוף.
+//   הנהג (aDoor = 3): מט, בלי לכה/פתיתים/לכלוך/מרווחים/החזרת עיר. בלילה: ברק הירח בלכה מוחלש (בלי "כוכבים").
 // · זכוכית: שקופה למחצה (רואים את תא הנוסעים), החזרה חזקה בזווית (פרנל) — לפי aTint: 0 כיסוי פנס, 1 חלון, 2 אטום.
-// · פרטים: כרום שמחזיר את העיר, גומי עם ברק עדין, חישוקים עם פנים מלוטשות, תא נוסעים בלי מראה (aGrp = 1).
+// · פרטים: הגימורים מהגאומטריה (aMR); כרום ומתכת מלוטשת מחזירים את העיר, גומי לא שחור לגמרי, תא נוסעים (aGrp = 1) בלי מראה.
 // · פנסים: עדשה מבריקה מעל מחזיר כרום/עדשת הקרנה (כבויים), ליבה בוהקת ואחידה (דולקים); לוחיות מהאטלס.
 // איכות: setVehicleQuality('low'|'medium'|'high') — מוריד את הנצנוץ ואת פרטי העיר. מספר תוכניות השיידר קבוע.
 import * as THREE from 'three';
@@ -131,12 +132,12 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 				float win = smoothstep( 0.2, 0.32, wf.x ) * ( 1.0 - smoothstep( 0.68, 0.8, wf.x ) ) * smoothstep( 0.22, 0.36, wf.y ) * ( 1.0 - smoothstep( 0.66, 0.8, wf.y ) );
 				win = mix( win, 0.2, fa );
 				float hw = tcH12( wc + vec2( id * 7.0, 3.0 ) );
-				float on = mix( step( hw, 0.4 ), 0.4, fa );
+				float on = mix( step( hw, 0.3 ), 0.3, fa );
 				vec3 wcol = mix( vec3( 1.0, 0.68, 0.38 ), vec3( 0.78, 0.87, 1.0 ), step( 0.62, tcH12( wc.yx + id ) ) );
 				fc = mix( fc, sky * 0.3, win * 0.6 * ( 1.0 - nf ) );
-				fc = mix( fc, fc * 0.3, nf ) + wcol * ( win * on * 2.4 * nf );
+				fc = mix( fc, fc * 0.3, nf ) + wcol * ( win * on * 0.9 * nf );
 			#else
-				fc = mix( fc, fc * 0.3, nf ) + vec3( 1.0, 0.8, 0.55 ) * ( 0.19 * nf );
+				fc = mix( fc, fc * 0.3, nf ) + vec3( 1.0, 0.8, 0.55 ) * ( 0.08 * nf );
 			#endif
 			col = mix( col, fc, m );
 		}
@@ -157,8 +158,8 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 			float re = max( r0, fw * 1.2 + a2 * 0.4 );
 			float core = ( r0 * r0 ) / ( re * re ) * ( 1.0 - smoothstep( re * 0.45, re, dd ) );
 			float halo = exp( - dd * dd / ( re * re * 24.0 + 0.0006 ) );
-			vec3 lc = mix( vec3( 1.0, 0.6, 0.26 ), vec3( 0.86, 0.92, 1.0 ), step( 0.6, hL ) );
-			col += lc * ( ( core * 26.0 + halo * 0.35 ) * nf );
+			vec3 lc = mix( vec3( 1.0, 0.6, 0.26 ), vec3( 0.75, 0.82, 0.95 ), step( 0.8, hL ) );
+			col += lc * ( ( core * 8.0 + halo * 0.22 ) * nf );
 		}
 	}
 	#endif
@@ -237,23 +238,36 @@ uniform float uFlake;
 uniform float uFlop;
 uniform mat3 normalMatrix;
 `;
-// אחרי lights_physical_pars: נקודות הנצנוץ — כל אור ישיר (שמש, פנס רחוב, הפנס של השחקן) "מדליק" פתיתים שמכוונים אליו
-const PAINT_GLINT = /* glsl */`
-vec3 tcFlN = vec3( 0.0, 0.0, 1.0 );
-float tcFlM = 0.0;
-#if TC_VQ >= 2
+// אחרי lights_physical_pars (בכל החומרים שלנו): עטיפה של האור הישיר (RE_Direct).
+// 1. בלילה האור הכיווני הוא הירח — חזק מהאמיתי (אור מילוי במשחק), ובלכה/זכוכית/כרום חלקים הוא נותן "כוכב" לבן
+//    שה-bloom מנפח. כאן הברק (specular) של האור הכיווני נחלש בלילה; הפיזור (diffuse) נשאר. פנסי רחוב (נקודה/זרקור) — כרגיל.
+// 2. בצבע בלבד (flakes): נקודות הנצנוץ — כל אור ישיר "מדליק" פתיתים שמכוונים אליו.
+const tcDirect = (flakes) => /* glsl */`
+${flakes ? 'vec3 tcFlN = vec3( 0.0, 0.0, 1.0 );\nfloat tcFlM = 0.0;' : ''}
 void tcRE_Direct( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	float k = 1.0;
+	#if NUM_DIR_LIGHTS > 0
+		if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.9999 ) k = 1.0 - 0.96 * tcNight();
+	#endif
+	vec3 s0 = reflectedLight.directSpecular;
+	vec3 c0 = clearcoatSpecularDirect;
 	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	reflectedLight.directSpecular = s0 + ( reflectedLight.directSpecular - s0 ) * k;
+	clearcoatSpecularDirect = c0 + ( clearcoatSpecularDirect - c0 ) * k;
+	${flakes ? `#if TC_VQ >= 2
 	if ( tcFlM > 0.0 ) {
 		vec3 h = normalize( directLight.direction + geometryViewDir );
 		float g = pow( saturate( dot( tcFlN, h ) ), 260.0 );
-		reflectedLight.directSpecular += directLight.color * ( g * saturate( dot( geometryNormal, directLight.direction ) ) * tcFlM );
+		reflectedLight.directSpecular += directLight.color * ( g * saturate( dot( geometryNormal, directLight.direction ) ) * tcFlM * k );
 	}
+	#endif` : ''}
 }
 #undef RE_Direct
 #define RE_Direct tcRE_Direct
-#endif
 `;
+const TC_DIRECT = tcDirect(false), PAINT_DIRECT = tcDirect(true);
+// TC_PARS + העטיפה — מיד אחרי lights_physical_pars (כל ההצהרות שהן צריכות כבר קיימות שם)
+const parsAt = (fs, direct) => rep(fs, '#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TC_PARS + direct);
 // קשת גלגל: לכלוך שמותז מאחורי הגלגל ועל שפת הקשת. ar = (z המרכז, רדיוס הקשת, גובה מרכז הגלגל)
 const PAINT_FUNCS = /* glsl */`
 float tcArch( vec4 ar, vec3 p ) {
@@ -306,8 +320,10 @@ const PAINT_BASE = /* glsl */`
 	tcBc = mix( tcBc, vec3( 0.1, 0.095, 0.09 ), smoothstep( 0.55, 0.9, tcN0.y ) * smoothstep( 0.4, 0.7, tcN2 ) );
 	tcC = mix( tcC, tcBc, tcBurn );
 	diffuseColor.rgb = mix( tcC, diffuseColor.rgb, tcOcc );
-	// מרווחי פאנלים: המרחק למקטע הקרוב (בצד — במישור z–y, מלמעלה — x–z), כיסוי הקו לפי גודל הפיקסל
-	float tcCov = 0.0, tcTilt = 0.0;
+	// מרווחי פאנלים: המרחק למקטע הקרוב (בצד — במישור z–y, מלמעלה — x–z), כיסוי הקו לפי גודל הפיקסל.
+	// השפה המעוגלת של הפח (tcBev) — הצללה מפורשת לפי אור הסביבה (לא הטיית נורמל: בלי נקודות ברק של השמש/הירח
+	// ובלי החזרות של פנסי העיר לאורך הקו — בלילה המרווח נשאר כהה). tcBevUp — כמה השפה פונה לשמיים (0..1).
+	float tcCov = 0.0, tcBev = 0.0, tcBevUp = 0.5;
 	vec3 tcGapG = vec3( 0.0 );
 	if ( tcViewD < 34.0 && tcOcc < 0.5 ) {
 		float fade = 1.0 - smoothstep( 20.0, 34.0, tcViewD );
@@ -338,11 +354,12 @@ const PAINT_BASE = /* glsl */`
 		float bd = useS ? bS : bT;
 		tcGapG = useS ? gS : gT;
 		#if TC_VQ >= 1
-			tcTilt = ( 1.0 - smoothstep( hw, hw + bw + tcPx * 0.5, bd ) ) * min( 1.0, bw / tcPx ) * 0.8 * fade * ( useS ? ws : wt );
+			tcBev = max( 0.0, ( 1.0 - smoothstep( hw, hw + bw + tcPx * 0.5, bd ) ) * min( 1.0, bw / tcPx ) - tcCov ) * fade * ( useS ? ws : wt );
+			tcBevUp = clamp( 0.5 + 0.5 * normalize( tcN0 - tcGapG * 0.8 ).y, 0.0, 1.0 );
 		#endif
 	}
 `;
-// אחרי normal_fragment_begin: שפת המרווח מתעגלת פנימה (הנורמל נוטה אל הקו), פנים/צד ופנינה, הכנת הפתיתים
+// אחרי normal_fragment_begin: נורמל המכה, פנים/צד ופנינה, הכנת הפתיתים
 const PAINT_NORMAL = /* glsl */`
 	// מכה: הקודקודים זזים בשיידר הקודקודים אבל הנורמלים לא — כאן "מכופפים" את הנורמל לפי שיפוע השקע,
 	// כך שהמכה נראית בהחזרה (האופק והעיר מתעוותים בתוכה), כמו במכונית אמיתית
@@ -364,10 +381,6 @@ const PAINT_NORMAL = /* glsl */`
 		normal = normalize( normal - bv );
 		nonPerturbedNormal = normalize( nonPerturbedNormal - bv );
 	}
-	if ( tcTilt > 0.001 ) {
-		normal = normalize( normal - normalize( normalMatrix * tcGapG ) * tcTilt );
-		nonPerturbedNormal = normal;
-	}
 	{
 		float nv = saturate( dot( normal, normalize( vViewPosition ) ) );
 		float keep = ( 1.0 - tcOcc ) * ( 1.0 - tcBurn );
@@ -388,7 +401,8 @@ const PAINT_NORMAL = /* glsl */`
 			vec3 cp = ( cell + 0.2 + 0.6 * r1 ) / 160.0;
 			float dt = 1.0 - smoothstep( 0.0011, 0.0011 + tcPx, length( vOP - cp ) );
 			tcFlN = normalize( normal + normalMatrix * ( tcH33( cell + 41.0 ) - 0.5 ) * 0.6 );
-			tcFlM = dt * step( 0.55, r1.z ) * vis * 4.0;
+			// בלילה (אור הירח, פנסי רחוב) — נצנוץ עדין בהרבה: לא "כוכבים" לבנים על הלכה הכהה
+			tcFlM = dt * step( 0.55, r1.z ) * vis * 4.0 * ( 1.0 - 0.85 * tcNight() );
 		}
 	}
 	#endif
@@ -397,7 +411,8 @@ const PAINT_ROUGH = `
 	roughnessFactor = mix( roughnessFactor, 0.6, tcPr );
 	roughnessFactor = mix( roughnessFactor, 0.32, tcBm );
 	roughnessFactor = mix( roughnessFactor, 0.9, max( tcDirt, max( tcTop, tcBurn ) ) );
-	roughnessFactor = mix( roughnessFactor, 0.72, tcOcc );`;
+	// הנהג: בד ועור מט — שיער (כהה) מחוספס מאוד (לא "קסדה" מבריקה), עור וחולצה בהירה ~0.6
+	roughnessFactor = mix( roughnessFactor, mix( 0.94, 0.62, smoothstep( 0.03, 0.2, dot( vPaint.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) ), tcOcc );`;
 const PAINT_METAL = `
 	metalnessFactor = mix( metalnessFactor, 0.0, max( max( tcPr, tcDirt ), max( tcOcc, tcTop ) ) );
 	metalnessFactor = mix( metalnessFactor, 1.0, tcBm );
@@ -407,8 +422,7 @@ const PAINT_COAT = `
 		// לכה עבה מעט מ-0.04 "הפיזיקלי" — ההחזרות הן מה שהעין מזהה כ"מכונית" (ריאליזם מסוגנן)
 		material.clearcoatF0 = vec3( 0.05 );
 		material.clearcoat *= ( 1.0 - max( max( tcPr, tcDirt * 0.9 ), max( tcBurn, tcOcc ) ) ) * ( 1.0 - tcTop * 0.7 ) * ( 1.0 - tcCov );
-		// השפה המעוגלת של המרווח — רדיוס קטן: ההחזרה בה מרוחה (בלי "תפרים" של נקודות אור לאורך הקו)
-		material.clearcoatRoughness = min( 1.0, material.clearcoatRoughness + tcW * 0.06 + tcScr * 0.4 + tcTilt * 0.3 );
+		material.clearcoatRoughness = min( 1.0, material.clearcoatRoughness + tcW * 0.06 + tcScr * 0.4 );
 	#endif`;
 // אחרי lights_fragment_maps: הלכה מחזירה את העיר; שכבת הבסיס — מפת הסביבה עם פס הבניינים הממוצע; לילה
 const PAINT_ENV = /* glsl */`
@@ -428,10 +442,18 @@ const PAINT_ENV = /* glsl */`
 	}
 	#endif
 `;
+// לפני הפלט: ליבת המרווח כהה; השפה — ברק עדין של השמיים בצד שפונה למעלה וצל בצד שפונה למטה, ביחס לאור
+// הסביבה בלבד (iblIrradiance), כך שבלילה היא כהה כמו שאר הפח ואין בה נקודות אור
+const PAINT_GAP_OUT = `
+	outgoingLight *= 1.0 - 0.9 * tcCov;
+	#if defined( RE_IndirectSpecular )
+		outgoingLight = outgoingLight * ( 1.0 - tcBev * 0.45 * ( 1.0 - tcBevUp ) ) + iblIrradiance * ( tcBev * tcBevUp * 0.11 * ( 1.0 - tcNight() ) );
+	#endif
+`;
 // אחרי aomap_fragment: הסתרה אפופה מהגאומטריה (aAO), והנהג (בתוך התא — פחות אור סביבה)
 const PAINT_AO = `
 	{
-		float ao = vAO * mix( 1.0, 0.55, tcOcc );
+		float ao = vAO * mix( 1.0, 0.45, tcOcc );
 		reflectedLight.indirectDiffuse *= ao;
 		reflectedLight.indirectSpecular *= ao;
 		#ifdef USE_CLEARCOAT
@@ -480,8 +502,8 @@ export function paintMaterial(color, env, type) {
     vs = rep(vs, '#include <begin_vertex>', PAINT_VS_BEGIN);
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + PAINT_VS_PARS + vs;
     let fs = sh.fragmentShader;
-    fs = rep(fs, '#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + PAINT_GLINT);
-    fs = rep(fs, 'void main() {', TC_PARS + PAINT_FUNCS + 'void main() {');
+    fs = parsAt(fs, PAINT_DIRECT);
+    fs = rep(fs, 'void main() {', PAINT_FUNCS + 'void main() {');
     fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', PAINT_BASE);
     fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + PAINT_ROUGH);
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + PAINT_METAL);
@@ -489,7 +511,7 @@ export function paintMaterial(color, env, type) {
     fs = rep(fs, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + PAINT_COAT);
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + PAINT_ENV);
     fs = rep(fs, '#include <aomap_fragment>', '#include <aomap_fragment>' + PAINT_AO);
-    fs = rep(fs, '#include <opaque_fragment>', 'outgoingLight *= 1.0 - 0.9 * tcCov;\n#include <opaque_fragment>');
+    fs = rep(fs, '#include <opaque_fragment>', PAINT_GAP_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + PAINT_FS_PARS + fs;
   };
   m.customProgramCacheKey = () => 'tc3d-paint-q' + VQ;
@@ -499,9 +521,11 @@ export function paintMaterial(color, env, type) {
 
 // ---------- זכוכית ----------
 // אחת לכל רכב (בגלל הדלת הנפתחת); אותה תוכנית לכולם. שקופה: הצבע = ההחזרה (העיר, השמש), האלפא = 1 − מעבר·(1 − פרנל).
-// מעבר (T) לפי aTint: 0 כיסוי פנס (כמעט שקוף), 1 חלון (שמשה קדמית בהירה יותר, אחורית כהה), 2 אטום (רמות בלי פנים).
-const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\n`;
-const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\n';
+// מעבר (T) לפי aTint: 0 כיסוי פנס (כמעט שקוף), 1 חלון כהה כמו זכוכית רכב אמיתית מבחוץ (שמשה קדמית ~45%, חלונות צד
+// קדמיים ~30%, אחוריים ושמשה אחורית ~20% — "פרטיות"), 2 אטום (רמות בלי פנים). רואים את הפנים, אבל עמום.
+// דו־צדדית: מבעד לחלון הקרוב רואים גם את החלון הרחוק מבפנים (שתי שכבות כהות, כמו במציאות) — לא "פתח ריק" אל השמיים.
+const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n`;
+const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n';
 const GLASS_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	{
@@ -516,17 +540,21 @@ const GLASS_OUT = /* glsl */`
 		float nv = saturate( dot( geometryNormal, geometryViewDir ) );
 		float F = 0.04 + 0.96 * pow( 1.0 - nv, 5.0 );
 		vec3 n0 = normalize( vON );
-		float Tw = mix( 0.5, n0.z < 0.0 ? 0.62 : 0.38, smoothstep( 0.3, 0.6, abs( n0.z ) ) );
+		// צד: קדמי (לפני ~מרכז הרכב) בהיר מעט מהאחורי; חזית/אחור לפי כיוון הנורמל
+		float Ts = mix( 0.3, 0.2, smoothstep( - 0.1, 0.45, vGZ ) );
+		float Tw = mix( Ts, n0.z < 0.0 ? 0.45 : 0.2, smoothstep( 0.3, 0.6, abs( n0.z ) ) );
+		float win = step( 0.5, vTint ) * step( vTint, 1.5 );
 		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : 0.0 );
 		float a = clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 );
-		outgoingLight = min( outgoingLight / a, vec3( 6.0e4 ) );
+		// חלון: ההחזרה מעט חזקה מהפיזיקלי (ריאליזם מסוגנן — השמיים והעיר "יושבים" על הזכוכית הכהה)
+		outgoingLight = min( outgoingLight * ( 1.0 + 0.3 * win ) / a, vec3( 6.0e4 ) );
 		diffuseColor.a = a;
 	}
 `;
 export function glassMaterial(env) {
   const m = new THREE.MeshPhysicalMaterial({
     color: 0x0b1015, metalness: 0, roughness: 0.03, ior: 1.52, envMap: env || null, envMapIntensity: 1,
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
   const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
@@ -534,10 +562,10 @@ export function glassMaterial(env) {
     Object.assign(sh.uniforms, U, SH);
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
-    vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal;');
+    vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vGZ = position.z;');
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + GLASS_VS_PARS + vs;
     let fs = sh.fragmentShader;
-    fs = rep(fs, 'void main() {', TC_PARS + 'void main() {');
+    fs = parsAt(fs, TC_DIRECT);
     // רק הזכוכית האטומה (2) מקבלת צבע מפוזר כהה; השקופה — רק החזרה
     fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * step( 1.5, vTint ), opacity );');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + GLASS_ENV);
@@ -549,40 +577,17 @@ export function glassMaterial(env) {
   return m;
 }
 
-// ---------- פרטים: צבע לקודקוד + מתכתיות/חספוס (aMR); aGrp: 0 חוץ · 1 תא הנוסעים · 2 צמיג · 3 חישוק ----------
-// משותף לרשת הפרטים ולגלגלים (InstancedMesh — vInst = 1, מ-USE_INSTANCING של שיידר הקודקודים; במערכת של הגלגל x הוא הציר, ‎+x החוצה).
-// בלי סימון — זיהוי לפי aMR בגלגל: גומי (מתכתיות 0, חספוס ≥ 0.86), חישוק (מתכתיות ≥ 0.5, חספוס 0.15–0.4).
-const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec3 vOP;\nvarying vec3 vON;\nvarying float vInst;\n';
-const DETAIL_FS_PARS = DETAIL_VS_PARS.replace('attribute vec2 aMR;\nattribute float aGrp;\n', '');
+// ---------- פרטים: צבע לקודקוד + מתכתיות/חספוס (aMR); aGrp: 0 חוץ · 1 תא הנוסעים ----------
+// משותף לרשת הפרטים ולגלגלים (InstancedMesh). הגימורים עצמם (כרום, חישוק מכורסם/צבוע, גומי, דיסק) — מהגאומטריה (aMR + צבע);
+// כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
+const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n';
+const DETAIL_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\n';
 const DETAIL_COLOR = /* glsl */`
-	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
 	float tcInt = step( 0.5, vGrp ) * step( vGrp, 1.5 );
-	float tcRub = max( step( 1.5, vGrp ) * step( vGrp, 2.5 ), vInst * step( vMR.x, 0.05 ) * step( 0.86, vMR.y ) );
+	float tcRub = step( vMR.x, 0.05 ) * step( 0.86, vMR.y ) * step( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.05 );
 	float tcRgh = vMR.y, tcMet = vMR.x;
-	// גומי: אפור כהה מאוד (לא שחור), ברק עדין בזווית
-	diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, vec3( 0.021, 0.021, 0.022 ) ), tcRub );
-	tcRgh = mix( tcRgh, 0.66, tcRub );
-	if ( vInst > 0.5 ) {
-		vec3 n0 = normalize( vON );
-		float side = smoothstep( 0.55, 0.8, abs( n0.x ) );
-		// צמיג: דופן חלקה יותר, סוליה מחוספסת עם חריצים (נעלמים במרחק)
-		float rad = max( length( vOP.yz ), 0.05 );
-		float s = atan( vOP.y, vOP.z ) * 9.549 + vOP.x * 7.0;
-		float fs = tcPx / rad * 9.549;
-		float e = abs( fract( s ) - 0.5 );
-		float groove = mix( tcLine( 0.5 - e, 0.08, max( fs, 1e-4 ) ), 0.16, smoothstep( 0.3, 0.8, fs ) ) * ( 1.0 - side ) * tcRub;
-		diffuseColor.rgb *= 1.0 - 0.55 * groove;
-		tcRgh = mix( tcRgh, mix( 0.8, 0.58, side ), tcRub );
-		// חישוק (מתכת בחספוס בינוני — לא כרום של האומים ולא דיסק הבלם): הפנים הפונות החוצה — מלוטשות, בהירות;
-		// צדי החישורים — צבע כסוף מחוספס יותר (לא מראה שמחזירה את האספלט)
-		float rim = max( step( 2.5, vGrp ) * step( vGrp, 3.5 ), step( 0.5, vMR.x ) * step( 0.15, vMR.y ) * step( vMR.y, 0.4 ) ) * ( 1.0 - tcRub );
-		float mach = rim * smoothstep( 0.72, 0.92, n0.x );
-		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.955, 0.96 ), mach * 0.92 );
-		diffuseColor.rgb *= mix( 1.0, 0.9, rim * ( 1.0 - mach ) );
-		tcRgh = mix( tcRgh, 0.34, mach );
-		tcRgh = mix( tcRgh, max( tcRgh, 0.5 ), rim * ( 1.0 - mach ) );
-		tcMet = mix( tcMet, 0.9, mach );
-	}
+	// גומי אמיתי: אלבדו ~0.02 (אפור כהה מאוד, לא שחור)
+	diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, vec3( 0.019, 0.019, 0.02 ) ), tcRub );
 `;
 const DETAIL_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
@@ -606,9 +611,9 @@ export function detailMaterial(env) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, SH);
-      sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vOP = position; vON = normal;\n#ifdef USE_INSTANCING\n vInst = 1.0;\n#else\n vInst = 0.0;\n#endif');
+      sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;');
       let fs = sh.fragmentShader;
-      fs = rep(fs, 'void main() {', TC_PARS + 'void main() {');
+      fs = parsAt(fs, TC_DIRECT);
       fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
       fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
       fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
@@ -748,7 +753,7 @@ export function lightMaterial(env, plateSeed) {
     Object.assign(sh.uniforms, m.userData.U, SH);
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vPUv = uv; vOP = position; vON = normal;');
     let fs = sh.fragmentShader;
-    fs = rep(fs, 'void main() {', TC_PARS + 'void main() {');
+    fs = parsAt(fs, TC_DIRECT);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + LIGHT_COLOR);
     fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
