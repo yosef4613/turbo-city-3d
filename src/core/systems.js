@@ -4,6 +4,13 @@
 // אירוע: 'core:system-fallback' {id, phase, error, status}
 
 const NOOP = () => undefined;
+// גודל ערימת ה-JS (כרום: performance.memory); ‎-1 — לא ידוע. עם gc חשוף (כלי מדידה) — אחרי איסוף
+function heapNow() {
+  const pm = typeof performance !== 'undefined' && performance.memory;
+  if (!pm) return -1;
+  if (typeof globalThis.gc === 'function') globalThis.gc();
+  return pm.usedJSHeapSize;
+}
 
 export function topoOrder(registry) {
   const byId = new Map(registry.map((d) => [d.id, d]));
@@ -153,6 +160,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         tYield = now();
       }
       const tInit = now();
+      // הזיכרון שהמערכת מחזיקה אחרי האתחול (בערך — כולל זבל שעוד לא נאסף; עם gc חשוף (‎--expose-gc) — מדויק יותר)
+      const heap0 = heapNow();
       onProgress && onProgress(done / total, d);
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
@@ -170,6 +179,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         }
       }
       e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
+      e.initHeapMB = heap0 >= 0 ? Math.round((heapNow() - heap0) / 1048576) : null;
       done += W(d.id);
     }
     onProgress && onProgress(1, null);
@@ -255,6 +265,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     reportError: (id, phase, err) => { const e = entries.get(id); if (e && e.impl) toFallback(e, phase, err); },
     statuses: () => Object.fromEntries([...entries.values()].map((e) => [e.id, e.status])),
     initTimes: () => Object.fromEntries([...entries.values()].map((e) => [e.id, Math.round(e.initMs || 0)])),
+    initHeap: () => Object.fromEntries([...entries.values()].filter((e) => e.initHeapMB != null).map((e) => [e.id, e.initHeapMB])),
     errors: () => Object.fromEntries([...entries.values()].filter((e) => e.errors.length).map((e) => [e.id, e.errors.slice()])),
     snapshot() {
       const out = {};
