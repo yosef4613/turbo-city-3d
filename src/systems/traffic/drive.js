@@ -258,13 +258,13 @@ export function createDriver(env) {
     const F = env.focus;
     if (F && F.ok && !a.goal && a.owner === 'traffic') {
       const p = pointAt(T, Math.min(T.L, 30), tmp2);
-      const fx = F.x - p.x, fz = F.z - p.z, fl = Math.hypot(fx, fz) || 1;
+      const fx = F.x - p.x, fz = F.z - p.z, fl = Math.sqrt(fx * fx + fz * fz) || 1;
       if (fl > 200) w *= Math.exp(Math.min(1.6, (fl - 200) / 120) * ((p.tx * fx + p.tz * fz) / fl));
     }
     if (a.goal) {
       const p = pointAt(T, Math.min(T.L, 30), tmp2);
       const gx = a.goal.x - p.x, gz = a.goal.z - p.z;
-      const gl = Math.hypot(gx, gz) || 1;
+      const gl = Math.sqrt(gx * gx + gz * gz) || 1;
       const dot = (p.tx * gx + p.tz * gz) / gl;
       w *= Math.exp((a.behavior === 'flee' ? -2.5 : 2.5) * dot);
     }
@@ -345,7 +345,7 @@ export function createDriver(env) {
       else if (a.goal) {
         const q = pointAt(T, Math.min(T.L, 30), tmp2);
         const gx = a.goal.x - q.x, gz = a.goal.z - q.z;
-        w *= Math.exp((a.behavior === 'flee' ? -2.5 : 2.5) * (q.tx * gx + q.tz * gz) / (Math.hypot(gx, gz) || 1));
+        w *= Math.exp((a.behavior === 'flee' ? -2.5 : 2.5) * (q.tx * gx + q.tz * gz) / (Math.sqrt(gx * gx + gz * gz) || 1));
       }
       optV[optN] = T.group; optW[optN] = w; optN++;
     }
@@ -436,8 +436,10 @@ export function createDriver(env) {
       }
     }
   }
-  // מקדם את s לאורך הנתיבים לפי המיקום האמיתי
-  function localize(a, x, z) {
+  // מקדם את s לאורך הנתיבים לפי המיקום האמיתי (a.x, a.z — שדות, לא ארגומנטים: מספר עשרוני כארגומנט לפונקציה שלא
+  // משולבת בקוד הקורא נארז כאובייקט בכל קריאה)
+  function localize(a) {
+    const x = a.x, z = a.z;
     project(a.lane, x, z, a.s, pr);
     for (let guard = 0; guard < 4 && pr.s > a.lane.L; guard++) {
       const nx = a.path[0];
@@ -474,11 +476,13 @@ export function createDriver(env) {
   }
 
   // ---------- חיפוש מוביל ----------
-  const lead = { gap: 1e9, v: 0, who: null, kind: '' };
+  const lead = { gap: 1e9, v: 0, who: null, kind: '', hz: 0 };
   function considerLead(gap, v, who, kind) {
     if (gap < lead.gap) { lead.gap = gap; lead.v = v; lead.who = who; lead.kind = kind; }
   }
-  function scanAhead(a, horizon) {
+  // horizon — lead.hz (שדה, לא ארגומנט — ראו localize)
+  function scanAhead(a) {
+    const horizon = lead.hz;
     lead.gap = 1e9; lead.v = 0; lead.who = null; lead.kind = '';
     const front = a.len / 2;
     let ln = a.lane;
@@ -552,7 +556,7 @@ export function createDriver(env) {
           // m בדרך לנתיב הזה דרך מחבר אחר. r = המרחק שלו עד תחילת הנתיב
           let c = null;
           for (let j = 0; j < m.holds.length; j++) if (m.holds[j].to === ln.id) c = m.holds[j];
-          if (!c || (depth > 0 && a.path[depth - 2] === c)) continue;
+          if (!c || (depth >= 2 && a.path[depth - 2] === c)) continue;
           let r;
           if (m.lane === c) r = c.L - m.s;
           else if (m.lane.id === c.from) r = m.lane.L - m.s + c.L;
@@ -604,7 +608,9 @@ export function createDriver(env) {
 
   // ---------- צעד לסוכן ----------
   const out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
-  function control(a, dt, V) {
+  // dt — a.udt (הזמן מאז העדכון הקודם של הרכב)
+  function control(a, V) {
+    const dt = a.udt;
     const p = a.p;
     const v = a.v;
     const ln = a.lane;
@@ -655,7 +661,8 @@ export function createDriver(env) {
     v0 = Math.max(0.5, Math.min(v0, vcap));
     // מוביל
     a.ovCreep = false;
-    scanAhead(a, horizon);
+    lead.hz = horizon;
+    scanAhead(a);
     if (a.ovCreep) v0 = Math.min(v0, 2.6);
     let acc = idm(v, v0, lead.gap, v - lead.v, p);
     if (lead.who) { a.reason = lead.kind === 'pseudo' ? 'player' : 'leader'; a.blockAgent = lead.kind === 'pseudo' ? null : lead.who; }
@@ -664,7 +671,7 @@ export function createDriver(env) {
       let base = -a.s, lnn = ln;
       for (let depth = 0; depth <= Math.min(3, a.path.length); depth++) {
         if (depth > 0) { base += lnn.L; lnn = a.path[depth - 1]; }
-        const nx = a.path[depth];
+        const nx = depth < a.path.length ? a.path[depth] : null; // (בלי קריאה מעבר לסוף המערך — deopt)
         const dEnd = base + lnn.L - front;
         // אזור של צומת אחר על הנתיב: נותנים זכות קדימה למי שמחזיק את המחבר
         if (lnn.zones) {
@@ -753,7 +760,7 @@ export function createDriver(env) {
     if (a.reason !== 'junction' && a.reason !== 'signal' && a.reason !== 'space' && a.reason !== 'yield') a.waitT = 0;
     // אוטובוס: עוצר בתחנה
     if (a.bus) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; a.reason = 'dwell'; a.blockAgent = null; } }
-    if (a.behavior === 'follow' && a.goal) { const dg = Math.hypot(a.goal.x - a.x, a.goal.z - a.z); if (dg < 40) { const ff = idm(v, v0, Math.max(0.1, dg - 14), v, p); if (ff < acc) acc = ff; } }
+    if (a.behavior === 'follow' && a.goal) { const gdx = a.goal.x - a.x, gdz = a.goal.z - a.z, dg = Math.sqrt(gdx * gdx + gdz * gdz); if (dg < 40) { const ff = idm(v, v0, Math.max(0.1, dg - 14), v, p); if (ff < acc) acc = ff; } }
     if (a.shakenT > 0) acc = Math.min(acc, -4);
     a.acc = acc;
     // ---------- גז ובלם ----------
@@ -779,7 +786,11 @@ export function createDriver(env) {
     if (v < -0.2 && !(a.revT > 0)) { hb = 1; brk = 0; thr = 0; }
     // ---------- הגה: מרדף טהור אחרי נקודה על הנתיב ----------
     const ld = Math.max(4.5, 1.3 * a.wb, Math.min(15, 3 + 0.5 * Math.abs(v)));
-    pathPoint(a, a.s + ld, tmp);
+    {
+      let s = a.s + ld, pl = a.lane, k = 0;
+      while (s > pl.L && k < a.path.length) { s -= pl.L; pl = a.path[k++]; }
+      pointAt(pl, s, tmp);
+    }
     const lat = a.lat || 0;
     const tx = tmp.x - tmp.tz * lat, tz = tmp.z + tmp.tx * lat; // ימין = (‎-tz, tx)
     const sh = Math.sin(a.h), ch = Math.cos(a.h);
@@ -787,7 +798,7 @@ export function createDriver(env) {
     const fy = dx * sh - dz * ch; // קדימה (sin h, −cos h)
     const lx = dx * ch + dz * sh; // ימין (cos h, sin h)
     const alpha = Math.atan2(lx, Math.max(0.1, fy));
-    const dist = Math.hypot(dx, dz) || 1;
+    const dist = Math.sqrt(dx * dx + dz * dz) || 1;
     const delta = Math.atan((2 * a.wb * Math.sin(alpha)) / dist);
     const sv = Math.abs(v);
     // זווית ההגה המרבית — אותה עקומה כמו ב-vehicles (physics: maxSteer → steerHi בין 3 ל-45 מ"ש), אחרת הפקודה

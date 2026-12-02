@@ -122,13 +122,13 @@ export default function create() {
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
     const dx = x - focus.x, dz = z - focus.z;
-    const d = Math.hypot(dx, dz);
+    const d = Math.sqrt(dx * dx + dz * dz); // (Math.hypot מקצה — לא בלולאות)
     if (d < 55) return true;
     if (d > 560) return false;
     const fx = Math.sin(focus.h), fz = -Math.cos(focus.h);
     // המצלמה כ-8 מ' מאחור: נקודת המבט זזה אחורה
     const cx = dx + fx * 8, cz = dz + fz * 8;
-    const c = (cx * fx + cz * fz) / (Math.hypot(cx, cz) || 1);
+    const c = (cx * fx + cz * fz) / (Math.sqrt(cx * cx + cz * cz) || 1);
     return c > 0.42;
   }
   function excluded(x, z) {
@@ -165,7 +165,7 @@ export default function create() {
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
-    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0;
+    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.shOff = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -173,6 +173,8 @@ export default function create() {
     return a;
   }
   function dropAgent(a, despawn) {
+    if (a.shOff && farCars && !despawn) farCars.release(a); // הצל של הרכב (כבוי ב-low כשרחוק) — חוזר לפני שהרכב יוצא מהתנועה
+    a.shOff = 0;
     drv.release(a);
     drv.laneRemove(a.lane, a);
     if (a.ghost) drv.ghostRemove(a.ghost, a);
@@ -260,7 +262,7 @@ export default function create() {
     const arr = net.grid.get(Math.floor(px / C) * 1000 + Math.floor(pz / C));
     if (!arr || !arr.length) return false;
     const slot = net.slots[arr[Math.floor(r.next() * arr.length)]];
-    const d = Math.hypot(slot.x - focus.x, slot.z - focus.z);
+    const sdx = slot.x - focus.x, sdz = slot.z - focus.z, d = Math.sqrt(sdx * sdx + sdz * sdz);
     if (d > sc.max + 20) return false;
     if (initial ? d < sc.initialMin : d < sc.min) {
       if (d < sc.initialMin || visible(slot.x, slot.z)) return false;
@@ -389,11 +391,12 @@ export default function create() {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
     } else addObstacle('player', focus.x, focus.z, focus.h, focus.v, 0.8, 0.8, null);
-    if (stepNo % 6 === 1 || stepNo % 6 === 3) {
+    // vehicles.list מקצה רשומה לכל רכב — פעם אחת בכל 6 צעדים לשתי הבחירות (היו שתי קריאות)
+    if (stepNo % 6 === 1) {
       const list = V().list() || EMPTY;
-      if (stepNo % 6 === 1) pickOthers(list);
+      pickOthers(list);
       // רכבי חירום עם צפירה (vehicles.telemetry.siren): ניידות, אמבולנסים, כבאיות — גם של השחקן ושל התנועה עצמה
-      else pickPolice(list);
+      pickPolice(list);
     }
     // רכב שעוקף בנתיב הנגדי — מכשול לרכבים שמגיעים מולו
     for (let i = 0; i < agents.length; i++) {
@@ -669,7 +672,7 @@ export default function create() {
       const a = agents[i];
       if (!a.tick) continue;
       const dt = a.udt;
-      drv.localize(a, a.x, a.z);
+      drv.localize(a);
       a.age += dt;
       if (a.lcCool > 0) a.lcCool -= dt;
       if (a.yieldT > 0) a.yieldT -= dt;
@@ -720,7 +723,7 @@ export default function create() {
           if (R) { a.route = { groups: R.groups }; a.rMarks = R.marks; a.routeI = a.routePts.length - R.marks.length; a.routeK = 0; a.offRoute = false; a.wantFor = -1; a.nextWantFor = -1; drv.rebuildPath(a); stats.replans = (stats.replans || 0) + 1; }
         }
       }
-      drv.control(a, dt, Vv);
+      drv.control(a, Vv);
       if (a.yieldT > 0 && a.lane.kind === 'road' && a.lane.right < 0 && !a.ghost) a.lat = Math.min(1.4, (a.lat || 0) + 0.8 * dt * 2);
       // (ברכב שמתעדכן כל k צעדים: הבדיקה בצעד העדכון הראשון שאחרי המועד)
       if (cadence(a, 10)) tryOvertake(a);
@@ -729,8 +732,8 @@ export default function create() {
       if (a.reason === 'player' && a.v < 1) {
         a.hornT -= dt;
         if (a.hornT <= 0) {
-          const d = Math.hypot(a.x - focus.x, a.z - focus.z);
-          if (d < 45) { const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: a.x, z: a.z, volume: 0.6 }); }
+          const hdx = a.x - focus.x, hdz = a.z - focus.z;
+          if (hdx * hdx + hdz * hdz < 45 * 45) { const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: a.x, z: a.z, volume: 0.6 }); }
           a.hornT = 3.5 + rngDrv.next() * 3;
         }
       } else if (a.reason !== 'player') a.hornT = Math.min(a.hornT, 1.2 + (a.id % 5) * 0.3);
@@ -789,8 +792,8 @@ export default function create() {
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
         if (a.owner !== 'traffic') continue;
-        const d = Math.hypot(a.x - focus.x, a.z - focus.z);
-        if (d > R) { dropAgent(a, true); continue; }
+        const ddx = a.x - focus.x, ddz = a.z - focus.z;
+        if (ddx * ddx + ddz * ddz > R * R) { dropAgent(a, true); continue; }
         mine++;
       }
       const T = target();
@@ -803,7 +806,7 @@ export default function create() {
         // צפיפות ירדה: מעלימים רחוק שלא רואים
         for (let i = agents.length - 1; i >= 0; i--) {
           const a = agents[i];
-          if (a.owner === 'traffic' && !visible(a.x, a.z) && Math.hypot(a.x - focus.x, a.z - focus.z) > 200) { dropAgent(a, true); break; }
+          if (a.owner === 'traffic' && !visible(a.x, a.z) && (a.x - focus.x) ** 2 + (a.z - focus.z) ** 2 > 200 * 200) { dropAgent(a, true); break; }
         }
       }
     }

@@ -87,7 +87,7 @@ export function createFire({ ctx, root, rng, api, now }) {
       ev.t += dt;
       if (ev.state === 'start') {
         const g = ev.vid && ctx.api('vehicles').get(ev.vid);
-        const near = g && Math.hypot(g.x - ev.x, g.z - ev.z) < ev.w + 30;
+        const near = g && (g.x - ev.x) ** 2 + (g.z - ev.z) ** 2 < (ev.w + 30) ** 2;
         if (near || ev.t > 90) { ev.state = 'fighting'; ev.t = 0; emit('fighting'); }
       } else if (ev.state === 'fighting') {
         if (ev.t > 28) { ev.state = 'out'; ev.t = 0; emit('out'); if (ev.vid) api.endFireTruck(ev.vid); }

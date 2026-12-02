@@ -79,7 +79,7 @@ export function pointAt(lane, s, out, hint = 0) {
 function segOut(lane, i, t, out) {
   const xs = lane.xs, zs = lane.zs;
   const dx = xs[i + 1] - xs[i], dz = zs[i + 1] - zs[i];
-  const l = Math.hypot(dx, dz) || 1;
+  const l = Math.sqrt(dx * dx + dz * dz) || 1; // (לא Math.hypot: מקצה מספר בכל קריאה ואיטי פי ~10)
   out.x = xs[i] + dx * t;
   out.z = zs[i] + dz * t;
   out.tx = dx / l;

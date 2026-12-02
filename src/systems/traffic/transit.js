@@ -100,7 +100,7 @@ export function createTransit(E) {
         const k = a.routeK >= 0 ? a.routeK : 0;
         const sg = b.line.segs[k];
         if (sg && a.lane.kind === 'road' && a.lane.group === sg.g) b.s = sg.s0 + sg.trim0 + a.s;
-        const d = Math.hypot(a.x - focus.x, a.z - focus.z);
+        const adx = a.x - focus.x, adz = a.z - focus.z, d = Math.sqrt(adx * adx + adz * adz);
         if (d > cfg.spawn.despawn - 10 || a.offRoute) { E.dropAgent(a, true); b.agent = null; b.cool = 2; }
         continue;
       }
@@ -121,7 +121,7 @@ export function createTransit(E) {
       // הופך לרכב אמיתי כשקרוב ולא רואים
       if (b.cool > 0) continue;
       samplePath(b.line.path, b.s, tmp);
-      const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);
+      const tdx = tmp.x - focus.x, tdz = tmp.z - focus.z, d = Math.sqrt(tdx * tdx + tdz * tdz);
       if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1)) continue;
       const k = segAt(b.line, b.s);
       const sg = b.line.segs[k];
@@ -425,7 +425,7 @@ export function createTransit(E) {
       const air = ph.kind === 'circuit' || (ph.kind === 'land' && pl.s <= ph.path.L * ph.ground) || (ph.kind === 'takeoff' && pl.s >= ph.path.L * ph.ground * 0.55);
       const gy = W().heightAt(_p0.x, _p0.z) || 0, gy1 = W().heightAt(_p1.x, _p1.z) || 0;
       const y0 = air ? Math.max(_p0.y, gy + 1) : gy, y1 = air ? Math.max(_p1.y, gy1 + 1) : gy1;
-      const dx = _p1.x - _p0.x, dy = y1 - y0, dz = _p1.z - _p0.z, L = Math.hypot(dx, dy, dz) || 1;
+      const dx = _p1.x - _p0.x, dy = y1 - y0, dz = _p1.z - _p0.z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
       const phase = ph.kind === 'taxi' ? 'taxi' : ph.kind === 'land' ? (air ? 'approach' : 'landing') : ph.kind === 'takeoff' ? (air ? 'climb' : 'takeoff') : 'climb';
       psRec(id, r1(_p0.x), r1(y0), r1(_p0.z), r1((dx / L) * v), r1((dy / L) * v), r1((dz / L) * v), phase);
     }

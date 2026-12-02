@@ -15,6 +15,7 @@ import * as THREE from 'three';
 const FAR_LOW = [55, 47], FAR_DEF = [90, 78];
 const MAX_INST = 160, CAP_CARS = 140;
 const CULL_PAD = 6;
+const SH_LOW = [44, 40]; // low: רכב מלא מטיל צל רק עד 40 מ' מהמצלמה (היסטרזיס 40/44); השכבה הרחוקה — בלי צל ב-low
 const NB = 48;
 const GLASS = new THREE.Color(0x0f161d), RUBBER = new THREE.Color(0x141618), HEAD = new THREE.Color(0xcfd7de), TAIL = new THREE.Color(0x6a0b10), WHITE = new THREE.Color(1, 1, 1);
 const _m = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
@@ -392,6 +393,9 @@ export function createFarCars({ ctx, root, isSiren }) {
       const lim = a.far ? fi : fo;
       a.far = (d2 > lim * lim || forceAll) && !siren && used < CAP_CARS;
       if (!a.far) {
+        // צל: ב-low רק לרכבים קרובים (מעבר הצל של רכב מלא — ~4 קריאות)
+        const sl = a.shOff ? SH_LOW[1] : SH_LOW[0];
+        setShadow(o, a, !low || d2 < sl * sl);
         // קרוב ומחוץ לשדה הראייה (low): מסתירים את כל הרכב — אחרת הגלגלים (בלי חיתוך) נשארים קריאת ציור
         if (low && !siren) {
           _sph.center.set(p.x, p.y + a.hgt * 0.5, p.z);
@@ -417,6 +421,28 @@ export function createFarCars({ ctx, root, isSiren }) {
     }
   }
 
+  // castShadow של חלקי הרכב המלא (vehicles — render/shadows.js מדליק לכל רשת מוארת): מכבים ושומרים מסכה של מה שכובה
+  // (a.shOff), ומחזירים כשהרכב מתקרב, עובר לאיכות אחרת או יוצא מהתנועה (release)
+  function setShadow(o, a, on) {
+    const ch = o.children;
+    if (on) {
+      if (!a.shOff) return;
+      for (let k = 0; k < ch.length && k < 30; k++) if (a.shOff & (1 << k)) ch[k].castShadow = true;
+      a.shOff = 0;
+    } else if (!a.shOff) {
+      let m = 0;
+      for (let k = 0; k < ch.length && k < 30; k++) if (ch[k].castShadow) { ch[k].castShadow = false; m |= 1 << k; }
+      a.shOff = m;
+    }
+  }
+  function release(a) {
+    if (!a.shOff) return;
+    const V = ctx.api('vehicles');
+    const o = V && V.object3d ? V.object3d(a.vid) : null;
+    if (o) setShadow(o, a, true);
+    a.shOff = 0;
+  }
+
   // תחבורה: צורה מכמה חלקים [{g, glass?, glow?}] (צבעי הקודקודים; זכוכית — כהה; glow 3 חלון בלילה, 4 מואר תמיד) → מזהה,
   // ‎-1 אם אין שכבה
   function shape(parts) {
@@ -430,6 +456,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     for (let k = used; k < shown; k++) bm.setVisibleAt(k, false);
     shown = used;
     bm.visible = used > 0;
+    bm.castShadow = !low;
   }
 
   function dispose() {
@@ -437,7 +464,7 @@ export function createFarCars({ ctx, root, isSiren }) {
     mat.dispose();
   }
   return {
-    begin, cars, end, shape, dispose,
+    begin, cars, end, shape, release, dispose,
     // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
     put: (gid, m) => put(gid, m, WHITE),
     lowQ: () => low,
