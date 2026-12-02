@@ -5,6 +5,9 @@ import { h, hiCanvas, clamp, rgba, nf1 } from './dom.js';
 import { iconEl, drawIcon } from './icons.js';
 import { drawBase, drawRoute, toScreen, toWorld } from './mapdata.js';
 
+// "ב" + שם עם ה' הידיעה: "בהנמל" → "בנמל" (N3)
+const inPlace = (n) => 'ב' + (/^ה[\u05d0-\u05ea]/.test(n) ? n.slice(1) : n);
+
 export function createFullMap(U) {
   const { tok } = U;
   const cv = document.createElement('canvas');
@@ -15,7 +18,8 @@ export function createFullMap(U) {
   const zout = h('button', { class: 'tc-interactive', text: '−', on: { click: () => zoomBy(1 / 1.4) } });
   const legend = h('div', { class: 'legend glass' });
   const ui = h('div', { class: 'ui' },
-    h('div', { class: 'title glass' }, iconEl('map', 30, tok['tc-gold']), h('div', {}, h('b', { text: 'מפת טורבו סיטי' }), distEl)),
+    h('div', { class: 'title glass' }, iconEl('map', 30, tok['tc-gold']), h('div', {}, h('b', { text: 'מפת טורבו סיטי' }), distEl),
+      h('button', { class: 'x tc-interactive', title: 'סגירה (Esc)', on: { click: () => U.closeMap && U.closeMap() } }, iconEl('close', 18, tok['tc-ink'], 'ico', 2.4))),
     legend, infoEl,
     h('div', { class: 'zoom' }, zin, zout),
     h('div', { class: 'keys glass' },
@@ -23,7 +27,7 @@ export function createFullMap(U) {
       h('span', {}, h('span', { class: 'keycap', text: 'גרירה' }), 'הזזה'),
       h('span', {}, h('span', { class: 'keycap', text: 'גלגלת' }), 'זום'),
       h('span', {}, h('span', { class: 'keycap', text: 'לחיצה ימנית' }), 'ביטול היעד'),
-      h('span', {}, h('span', { class: 'keycap', text: 'M' }), 'סגירה')),
+      h('span', {}, h('span', { class: 'keycap', text: 'M' }), h('span', { class: 'keycap', text: 'Esc' }), 'סגירה')),
   );
   root.append(cv, h('div', { class: 'vign' }), h('div', { class: 'cross' }), ui);
 
@@ -251,7 +255,7 @@ export function createFullMap(U) {
   function updateInfo() {
     const P = U.playerPose();
     const d = P && U.district(P.x, P.z);
-    distEl.textContent = d ? 'אתה ב' + d.name : 'צוות טורבו וסוד המגדלור';
+    distEl.textContent = d ? 'אתה ' + inPlace(d.name) : 'צוות טורבו וסוד המגדלור';
     const route = U.gpsRoute();
     const rows = [];
     if (route) {
@@ -277,7 +281,11 @@ export function createFullMap(U) {
       updateInfo();
       V.dirty = true;
     },
-    close() { V.open = false; root.classList.remove('on'); drag = null; },
+    close() {
+      V.open = false; root.classList.remove('on'); drag = null;
+      const a = document.activeElement;
+      if (a && a !== document.body && root.contains(a) && typeof a.blur === 'function') a.blur();
+    },
     get isOpen() { return V.open; },
     key,
     markDirty() { V.dirty = true; if (V.open) updateInfo(); },

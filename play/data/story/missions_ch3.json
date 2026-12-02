@@ -136,7 +136,7 @@
      "type": "collect",
      "hint": "בדוק את עמוד הברזל במזח הישן",
      "items": [
-      {"x": 700, "z": 2930, "approx": true, "near": "marina", "label": "לוחית ברזל עם מספרים", "id": "clue_numbers"}
+      {"x": 962, "z": 1200, "approx": true, "near": "marina", "label": "לוחית ברזל עם מספרים", "id": "clue_numbers"}
      ],
      "onFoot": true,
      "onDone": [
@@ -258,16 +258,16 @@
      "id": "m14.s1",
      "type": "drive_to",
      "hint": "סע לרמפת העפר באתר הבנייה",
-     "at": {"x": 3060, "z": 900, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
+     "at": {"x": 3330, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
      "radius": 30
     },
     {
      "id": "m14.s2",
      "type": "stunt",
      "hint": "קפוץ מהרמפה מעל הסלעים — לפחות 120 קמ\"ש",
-     "at": {"x": 3060, "z": 900, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
+     "at": {"x": 3330, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
      "minSpeed": 120,
-     "landAt": {"x": 3120, "z": 820, "approx": true, "near": "hills_road_top", "label": "עמוד המדידה הישן בראש הגבעה", "radius": 60},
+     "landAt": {"x": 3455, "z": 675, "approx": true, "near": "hills_road_top", "label": "עמוד המדידה הישן בראש הגבעה", "radius": 60},
      "say": {
       "kind": "call",
       "lines": [
@@ -294,7 +294,7 @@
      "type": "collect",
      "hint": "מצא את הרמז ליד עמוד המדידה הישן",
      "items": [
-      {"x": 3120, "z": 820, "approx": true, "near": "hills_road_top", "label": "שרטוט חרוט על לוח מתכת", "id": "clue_drawing"}
+      {"x": 3455, "z": 675, "approx": true, "near": "hills_road_top", "label": "שרטוט חרוט על לוח מתכת", "id": "clue_drawing"}
      ],
      "onFoot": true,
      "onDone": [

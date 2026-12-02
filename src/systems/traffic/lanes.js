@@ -48,6 +48,13 @@ function mkLane(net, kind, xs, zs, extra) {
     vmax: 13, vcap: null, next: [], prev: [], edge: -1, dir: 0, li: 0, group: -1, node: -1, from: -1, to: -1,
     turn: '', conf: [], sig: null, stop: false, ring: -1, port: null, entryRing: -1, exitRing: -1, race: false,
     spawnable: false, district: null, main: true,
+    // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
+    // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
+    cls: undefined, off: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
+    portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
+    zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
+    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined,
+    cross: undefined, act: false, mark: 0,
   }, extra || {});
   net.lanes.push(lane);
   return lane;
@@ -72,7 +79,7 @@ export function pointAt(lane, s, out, hint = 0) {
 function segOut(lane, i, t, out) {
   const xs = lane.xs, zs = lane.zs;
   const dx = xs[i + 1] - xs[i], dz = zs[i + 1] - zs[i];
-  const l = Math.hypot(dx, dz) || 1;
+  const l = Math.sqrt(dx * dx + dz * dz) || 1; // (לא Math.hypot: מקצה מספר בכל קריאה ואיטי פי ~10)
   out.x = xs[i] + dx * t;
   out.z = zs[i] + dz * t;
   out.tx = dx / l;
@@ -353,8 +360,15 @@ export function buildNet(world, opts = {}) {
     if (j.n.signal && arms.length >= 2) {
       const ref = arms[0].it;
       sig = { node: ni, nodeId: j.n.id, x: j.n.x, z: j.n.z, arms: [], g: [0, 0] };
+      // שני צירים: הזרוע הראשונה, והזרוע הכי ניצבת לה. כל זרוע — לציר הקרוב אליה (גם בצמתים "עקומים":
+      // זרועות כמעט נגדיות באותו שלב, וזרועות כמעט ניצבות בשלבים שונים)
+      let ax1 = null, md = 2;
+      for (const a of arms) { const d = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz); if (d < md) { md = d; ax1 = a.it; } }
+      if (md > 0.7) ax1 = null; // כל הזרועות על אותו ציר
       for (const a of arms) {
-        a.phase = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz) > 0.7 ? 0 : 1;
+        const d0 = Math.abs(a.it.dx * ref.dx + a.it.dz * ref.dz);
+        const d1 = ax1 ? Math.abs(a.it.dx * ax1.dx + a.it.dz * ax1.dz) : -1;
+        a.phase = d0 >= d1 ? 0 : 1;
         const q = E[a.it.ei];
         const big = q.cls === 'highway' ? 26 : q.cls === 'avenue' ? 22 : 15;
         sig.g[a.phase] = Math.max(sig.g[a.phase], big);

@@ -12,7 +12,7 @@ const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
 async function open(q) {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   const errors = [];
@@ -110,7 +110,8 @@ try {
     ok('city במצב ok', r.status === 'ok', r.status);
     ok('החוזה מלא (contract)', !Object.keys(r.contract).length, JSON.stringify(r.contract));
     ok('4,652 בניינים', r.count === 4652, String(r.count));
-    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1344, JSON.stringify(r.graph));
+    // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
+    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1347, JSON.stringify(r.graph));
     ok('224 רמזורים', r.signals === 224, String(r.signals));
     ok('signalState בגיבוי של traffic → green', r.sigState === 'green', r.sigState);
     ok('nearestRoad מוצא את הקשת', r.nearest);

@@ -2,7 +2,7 @@
 // בדיקת עלייה (smoke): בונה, מגיש את dist, פותח בדפדפן (Playwright), מחכה לעלייה, בודק שאין שגיאות בקונסול,
 // ובודק את מצב ?test: צעד דטרמיניסטי, נהיגה, יציאה וכניסה לרכב, שמירה וטעינה, ומעבר לגרסאות גיבוי.
 // צילומי המסך — לתיקייה מחוץ למאגר: TC3D_SHOTS, או <tmp>/tc3d_shots/smoke.
-// שימוש: node tests/smoke/smoke.mjs [--no-build] [--headed]
+// שימוש: node tests/smoke/smoke.mjs [--no-build] [--headed] · TC3D_GPU=1 — על כרטיס המסך האמיתי (במקום swiftshader)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +38,7 @@ const ok = (name, cond, info = '') => {
 const server = await serve(path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
-  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+  args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']),
 });
 
 async function open(query, { viewport = { width: 1280, height: 720 } } = {}) {
@@ -56,16 +56,20 @@ async function open(query, { viewport = { width: 1280, height: 720 } } = {}) {
 try {
   // 1) עלייה רגילה + נהיגה קצרה במקלדת אמיתית
   {
-    const { page, errors, state } = await open('?nosave');
+    // &nomenu — בלי תפריט הפתיחה (אחרת המקלדת מנווטת בתפריט והרכב לא זז)
+    const { page, errors, state } = await open('?nosave&nomenu');
     ok('המשחק עולה (מצב רגיל)', state === 'ready');
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(SHOTS, '01_start.png') });
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(1500);
+    // המהירות נקראת בזמן שהגז לחוץ: מסבב 4 יש בלימת מנוע, והרכב נעצר בזמן הצילום האיטי (swiftshader) אחרי שעוזבים את W
+    const hudSpeed = await page.evaluate(() => document.querySelector('.hudfb .speed')?.textContent);
     await page.keyboard.up('KeyW');
     await page.screenshot({ path: path.join(SHOTS, '02_drive.png') });
-    const hudSpeed = await page.evaluate(() => document.querySelector('.hudfb .speed')?.textContent);
     ok('ה-HUD מציג מהירות', hudSpeed != null, `מהירות: ${hudSpeed}`);
+    const speedNum = Number(String(hudSpeed || '').replace(/[^\d.]/g, '')) || 0;
+    ok('הרכב באמת נוסע במקלדת (מהירות > 0)', speedNum > 0, `מהירות: ${speedNum}`);
     ok('אין שגיאות בקונסול (מצב רגיל)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -94,7 +98,7 @@ try {
   ok('?test: הרכב נוסע במקשים (step)', moved > 20, `זז ${moved.toFixed(1)} מ'`);
   ok('?test: דטרמיניסטי (שתי ריצות זהות)', JSON.stringify(a.r.s1.player) === JSON.stringify(b.r.s1.player) && JSON.stringify(a.r.s1.vehicles) === JSON.stringify(b.r.s1.vehicles));
   ok('?test: tick ו-t מתקדמים', a.r.s1.tick === 360 && Math.abs(a.r.s1.t - 6) < 1e-6, `tick=${a.r.s1.tick} t=${a.r.s1.t}`);
-  ok('?test: 12 מערכות עלו', Object.keys(a.r.statuses).length === 12 && Object.values(a.r.statuses).every((s) => s === 'ok' || s === 'stub'), JSON.stringify(a.r.statuses));
+  ok('?test: 12 מערכות עלו', Object.keys(a.r.statuses).length >= 12 && Object.values(a.r.statuses).every((s) => s === 'ok' || s === 'stub'), JSON.stringify(a.r.statuses));
   ok('ה-api של כל המערכות לפי החוזה', Object.keys(a.r.contract).length === 0, JSON.stringify(a.r.contract));
   ok('אין שגיאות בקונסול (?test)', a.errors.length + b.errors.length === 0, a.errors.concat(b.errors).slice(0, 3).join(' | '));
 

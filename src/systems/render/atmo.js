@@ -5,6 +5,9 @@
 // המדים (uniforms) הנוספים משותפים לכל החומרים: אובייקטים פשוטים ({x,y,z} / {r,g,b}) — three לא משכפל אותם
 // (cloneUniforms משכפל רק אובייקטים של three), כך שעדכון אחד כאן מגיע לכל התוכניות.
 // חומר שאין לו את המדים (ShaderMaterial של מערכת אחרת שנבנה לפני האתחול) — atmoParams.x = 0 → ערפל רגיל של three.
+//   3. טווח ראייה (סבב 4, רק ב-low — index.js): לפני atmoView.y (= camera.far) הכול מתמזג בצבע האופק (אותו צבע כמו
+//      אובך האופק בשמיים — sky.js), כך ש-frustum culling של three מוריד אריחים רחוקים שלמים בלי קו חיתוך.
+//      atmoView.y = 0 — כבוי (medium/high, ‏?view=0, וחומר שאין לו את המדים: ערך ברירת המחדל של מדים שלא נקבעו — 0).
 // dispose מחזיר את הקטעים המקוריים.
 import * as THREE from 'three';
 
@@ -13,6 +16,8 @@ export const ATMO = {
   sunColor: { value: { r: 1, g: 0.9, b: 0.8 } },
   // x: פעיל (1) · y: 1/גובה ההחלשה (מ') · z: חזקת הזוהר לכיוון השמש · w: עוצמת הזוהר
   params: { value: { x: 1, y: 1 / 650, z: 6, w: 0.6 } },
+  // טווח הראייה: x — תחילת ההתמזגות, y — הסוף (מרחק רדיאלי, מ'); y = 0 — כבוי
+  view: { value: { x: 0, y: 0 } },
 };
 
 const PARS_VERTEX = /* glsl */`
@@ -35,6 +40,7 @@ const PARS_FRAGMENT = /* glsl */`
 	uniform vec3 atmoSunDir;
 	uniform vec3 atmoSunColor;
 	uniform vec4 atmoParams;
+	uniform vec2 atmoView;
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
 	#else
@@ -49,6 +55,7 @@ const FRAGMENT = /* glsl */`
 	#ifdef FOG_EXP2
 		float tcFogD = vFogDepth;
 		float tcHeightK = 1.0;
+		float tcView = 0.0;
 		if ( atmoParams.x > 0.5 ) {
 			float tcDist = length( vFogWorldDir );
 			vec3 tcDir = vFogWorldDir / max( tcDist, 1e-4 );
@@ -57,13 +64,18 @@ const FRAGMENT = /* glsl */`
 			tcHeightK = clamp( exp( - max( tcH - 15.0, 0.0 ) * atmoParams.y ), 0.2, 1.0 );
 			float tcSun = pow( max( dot( tcDir, atmoSunDir ), 0.0 ), atmoParams.z );
 			tcFogCol = mix( fogColor, atmoSunColor, clamp( tcSun * atmoParams.w, 0.0, 1.0 ) );
+			// טווח הראייה (low): מרחק רדיאלי ≥ עומק, כך שמה שנחתך ב-camera.far כבר בצבע האופק במלואו
+			if ( atmoView.y > 0.0 ) tcView = smoothstep( atmoView.x, atmoView.y, tcDist );
 		}
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * tcFogD * tcFogD * tcHeightK );
+		float fogFactor = max( 1.0 - exp( - fogDensity * fogDensity * tcFogD * tcFogD * tcHeightK ), tcView );
 	#else
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, tcFogCol, fogFactor );
 #endif
+	// הגנה (סבב 3): NaN/Inf מפיקסל אחד (חלוקה באפס בשיידר כלשהו) נמרח ב-bloom על חצי מסך — "מסך שחור".
+	// ב-D3D11 (ANGLE ב-Windows) max/min מחזירים את הערך שאינו NaN; הגבול העליון — מתחת למקסימום של HalfFloat.
+	gl_FragColor.rgb = min( max( gl_FragColor.rgb, vec3( 0.0 ) ), vec3( 6.0e4 ) );
 `;
 
 // אותה פונקציה בשיידרים שלנו (שמיים, מים): צבע הערפל לכיוון dir
@@ -90,6 +102,7 @@ export function installAtmosphere() {
     u.atmoSunDir = ATMO.sunDir;
     u.atmoSunColor = ATMO.sunColor;
     u.atmoParams = ATMO.params;
+    u.atmoView = ATMO.view;
   };
   add(THREE.UniformsLib.fog);
   for (const k of Object.keys(THREE.ShaderLib)) add(THREE.ShaderLib[k].uniforms);
@@ -108,5 +121,5 @@ export function uninstallAtmosphere() {
 
 // המדים לחומר משלנו (ShaderMaterial עם fog:true)
 export function atmoUniforms() {
-  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params };
+  return { atmoSunDir: ATMO.sunDir, atmoSunColor: ATMO.sunColor, atmoParams: ATMO.params, atmoView: ATMO.view };
 }

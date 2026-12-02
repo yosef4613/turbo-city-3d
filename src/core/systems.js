@@ -29,8 +29,10 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   const forceFb = new Set((params.get('fallback') || '').split(',').filter(Boolean));
   const failInit = new Set((params.get('fail') || '').split(',').filter(Boolean));
   const failRun = new Set((params.get('failrun') || '').split(',').filter(Boolean));
-  const proxies = new Map();
   let updates = 0;
+  // מדידת זמן לכל מערכת (רק במצב אבחון ?diag — אחרת בלי עלות): id → { u: מ"ש update, f: מ"ש frame } מצטבר
+  let timing = null;
+  const now = () => performance.now();
 
   for (const d of order) {
     entries.set(d.id, { id: d.id, def: d, impl: null, status: 'pending', errors: [], listeners: [], switching: false, ctx: null });
@@ -54,12 +56,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     bus.offOwner(e.listeners);
     e.listeners = [];
     e.impl = null;
+    resetFacade(e.id);
     if (e.status === 'fallback' || !e.def.fallback) {
       e.status = 'failed';
     } else {
       try {
         const fb = e.def.fallback();
         e.impl = fb;
+        resetFacade(e.id);
         e.status = 'fallback';
         await fb.init(e.ctx);
         if (slice && fb.load) fb.load(slice);
@@ -69,6 +73,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         bus.offOwner(e.listeners);
         e.listeners = [];
         e.impl = null;
+        resetFacade(e.id);
         e.status = 'failed';
       }
     }
@@ -76,8 +81,24 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     bus.emit('core:system-fallback', { id: e.id, phase, error: String(err && err.message ? err.message : err), status: e.status });
   }
 
+  // ה-api של מערכת: אובייקט קבוע לכל מערכת ("חזית"), שהאב שלו הוא Proxy.
+  // · פונקציה — עטיפה אחת לכל מפתח (try/catch → גיבוי), שנשמרת כשדה רגיל על החזית: הקריאה הבאה היא גישה רגילה
+  //   לשדה (מהירה, ממוטבת) ולא מלכודת Proxy + 3 חיפושים במפות בכל קריאה (סבב 4, מהירות: אלפי קריאות בצעד —
+  //   world.heightAt מגלגלי הרכבים, vehicles.get… — ‏~3% מזמן ה-JS). העטיפה מוצאת את הפונקציה בזמן הקריאה,
+  //   כך שהחלפת פונקציה ב-api ממשיכה לעבוד.
+  // · ערך שאינו פונקציה, מפתח חסר, מערכת בלי מימוש (NOOP) — דרך ה-Proxy בכל פעם, כמו קודם.
+  // · החלפת המימוש (גיבוי / כשל) — השדות השמורים נמחקים (resetFacade), והחזית חוזרת לשאול את ה-Proxy.
+  const facades = new Map(); // id → { f, keys }
+  function resetFacade(id) {
+    const F = facades.get(id);
+    if (!F) return;
+    for (const k of F.keys) delete F.f[k];
+    F.keys.length = 0;
+  }
   function api(id) {
-    if (proxies.has(id)) return proxies.get(id);
+    const F = facades.get(id);
+    if (F) return F.f;
+    const rec = { f: null, keys: [] };
     const p = new Proxy({}, {
       get(_, key) {
         const e = entries.get(id);
@@ -85,22 +106,31 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         if (!a) return typeof key === 'string' ? NOOP : undefined;
         const v = a[key];
         if (typeof v !== 'function') return v;
-        return (...args) => {
+        const w = function () {
+          const A = e.impl && e.impl.api;
+          const fn = A ? A[key] : undefined;
+          if (typeof fn !== 'function') return undefined;
           try {
-            return v.apply(a, args);
+            return fn.apply(A, arguments);
           } catch (err) {
             toFallback(e, 'api.' + String(key), err);
             return undefined;
           }
         };
+        if (typeof key === 'string') {
+          Object.defineProperty(rec.f, key, { value: w, writable: true, configurable: true, enumerable: false });
+          rec.keys.push(key);
+        }
+        return w;
       },
       has(_, key) {
         const e = entries.get(id);
         return !!(e && e.impl && e.impl.api && key in e.impl.api);
       },
     });
-    proxies.set(id, p);
-    return p;
+    rec.f = Object.create(p);
+    facades.set(id, rec);
+    return rec.f;
   }
 
   async function initAll(onProgress) {
@@ -108,6 +138,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      const tInit = now();
       onProgress && onProgress(i / order.length, d);
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
@@ -124,6 +155,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
           await toFallback(e, 'init', err);
         }
       }
+      e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
       i++;
     }
     onProgress && onProgress(1, null);
@@ -134,12 +166,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const e of entries.values()) {
       if (!e.impl || e.switching || !e.impl.update) continue;
       if (paused && !e.impl.alwaysUpdate) continue;
+      const t0 = timing ? now() : 0;
       try {
         if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
         e.impl.update(dt);
       } catch (err) {
         toFallback(e, 'update', err);
       }
+      if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).u += now() - t0;
     }
   }
 
@@ -148,22 +182,40 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const e of entries.values()) {
       if (!e.impl || e.switching || !e.impl.frame) continue;
       if (e.impl.late) { late.push(e); continue; }
-      try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+      runFrame(e, alpha, real);
     }
-    for (const e of late) {
-      try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    for (const e of late) runFrame(e, alpha, real);
+  }
+  function runFrame(e, alpha, real) {
+    const t0 = timing ? now() : 0;
+    try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).f += now() - t0;
+  }
+
+  // הכנה לפני שמסך הטעינה נעלם (למשל קומפילציית שיידרים מראש — render). לא חובה; כשל כאן לא מעביר לגיבוי.
+  async function prewarmAll() {
+    const out = {};
+    for (const e of entries.values()) {
+      if (!e.impl || typeof e.impl.prewarm !== 'function') continue;
+      try { out[e.id] = await e.impl.prewarm(); } catch (err) { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); }
     }
+    return out;
   }
 
   return {
     order: order.map((d) => d.id),
     initAll,
+    prewarmAll,
+    // מדידת זמנים (אבחון): setTiming(true) מפעיל; takeTiming() מחזיר את המצטבר ומאפס
+    setTiming(on) { timing = on ? {} : null; },
+    takeTiming() { const t = timing; if (timing) timing = {}; return t || {}; },
     update,
     frame,
     api,
     entries,
     reportError: (id, phase, err) => { const e = entries.get(id); if (e && e.impl) toFallback(e, phase, err); },
     statuses: () => Object.fromEntries([...entries.values()].map((e) => [e.id, e.status])),
+    initTimes: () => Object.fromEntries([...entries.values()].map((e) => [e.id, Math.round(e.initMs || 0)])),
     errors: () => Object.fromEntries([...entries.values()].filter((e) => e.errors.length).map((e) => [e.id, e.errors.slice()])),
     snapshot() {
       const out = {};

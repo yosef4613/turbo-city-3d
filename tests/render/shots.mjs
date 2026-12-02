@@ -30,7 +30,7 @@ const list = shots.filter((s) => !only.length || only.includes(s.id));
 list.sort((a, b) => (a.chase ? 1 : 0) - (b.chase ? 1 : 0));
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
 let bad = 0;
 for (const tod of times) {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });

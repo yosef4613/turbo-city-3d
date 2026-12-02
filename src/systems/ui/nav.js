@@ -44,6 +44,7 @@ export function createNav() {
     },
     clear() { focus(null); },
     current: () => cur,
+    items,
     focus,
     key(code) {
       if (!scope) return false;

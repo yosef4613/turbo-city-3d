@@ -3,6 +3,9 @@
 // תאורה לפי השעה (15.2) · צללים מדורגים רכים (CSM — shadows.js) · ערפל עומק עם פיזור לכיוון השמש (atmo.js) ·
 // מים: ים, מפרץ ונהר (Gerstner, פרנל, קצף — water.js) · מזג אוויר, גשם, ברקים, כביש רטוב (weather.js) ·
 // מפת סביבה (PMREM) מהשמיים · postprocessing: MSAA, bloom, ACES, ויגנט (post.js) · שלוש רמות איכות · אובדן הקשר WebGL.
+// איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
+// יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
+// preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
@@ -11,21 +14,44 @@ import { createWater } from './water.js';
 import { createWeatherState, createRain, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
+import { createAutoQuality, AQ } from './autoq.js';
+import { createVariants } from './variants.js';
+import { heightAt, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
-const PIXEL_RATIO = { high: 1.5, medium: 1.25, low: 1 };
+// pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
+const PIXEL_RATIO = { high: 1.25, medium: 1, low: 1 };
+const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
+// כרטיס מסך משולב חלש (Intel HD/UHD 6xx וכדומה — אצל הבעלים HD 620: ‏6–11 fps ב-high): האוטומטית מתחילה ב-low
+// וברזולוציה 80%, ויכולה לרדת עד 60%. ‏Iris Xe / Radeon משולב — מתחילים בבינונית (כמו כולם).
+export const WEAK_GPU = /Intel.*\b(U?HD) Graphics|Intel\(R\) (U?HD)\b|Intel.*\bGMA\b|Mali|Adreno|PowerVR|Mesa Intel.*\b(U?HD|HSW|BDW|SKL|KBL|CFL)\b/i;
 const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
 const OVERCAST = new THREE.Color(0x8a96a0);
 const WET_DARK = 0.6;
 const WET_ROUGH = 0.15;
+const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
+// טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
+// ה-frustum culling של three מוריד אריחים רחוקים שלמים (פחות קריאות ציור ומשולשים). R לפי גובה המצלמה מעל פני הים
+// (או מעל הקרקע כשהיא מתחת לים — נהר, ים): ברחוב near; מגבעה / גשר גבוה עולה בהדרגה עד far (בגובה h1).
+// עולה מהר (tauUp), יורד לאט ורק מעבר להיסטרזיס (hyst) — לא "נושם" בעליות וירידות קטנות. ‏?view=0 — כבוי.
+// למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
+// מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
+// הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
+export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 export default function createRender() {
   let ctx = null;
   let renderer = null, scene = null, camera = null;
-  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null;
+  let hemi = null, sky = null, envScene = null, water = null, rain = null, shadows = null, post = null, variants = null;
   let pmrem = null, cubeRT = null, cubeCam = null, envTarget = null;
   let wx = null;
   let quality = 'high';
+  let auto = null; // בקר האיכות האוטומטית (null — איכות קבועה)
+  let autoFrozen = false; // במצב בדיקה הבקר לא משנה כלום (דטרמיניזם), אלא אם ?aq
+  let resScale = 1; // רזולוציה דינמית (רק באוטומטית)
+  let lostCount = 0, lostAt = 0, restoredCount = 0;
+  let lostTimer = 0;
+  let overlay = null;
   let override = null;
   let lost = false;
   let autoWeather = false;
@@ -46,6 +72,10 @@ export default function createRender() {
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
   const sunV = new THREE.Vector3(0, 1, 0);
+  const shCam = new THREE.Vector3(1e9, 0, 0);
+  let shSkipped = false, shAuto = true, shOwn = true;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -167,13 +197,45 @@ export default function createRender() {
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
+  // ---------- טווח ראייה (low) ----------
+  function viewTarget(p) {
+    const g = heightAt(p.x, p.z);
+    const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
+    const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
+    // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
+    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+  }
+  function updateView(dt) {
+    const V = ATMO.view.value;
+    if (!viewOn || quality !== 'low') {
+      viewR = 0;
+      if (V.y) { V.x = 0; V.y = 0; }
+      if (camera.far !== CAM_FAR) camera.far = CAM_FAR;
+      return;
+    }
+    const p = camera.position;
+    const t = viewTarget(p);
+    // קפיצה (טלפורט, צילום, מצלמה מיוחדת) — מיד
+    const jump = !viewR || override !== viewOv || p.distanceToSquared(viewPrev) > VIEW.jump * VIEW.jump;
+    viewOv = override;
+    viewPrev.copy(p);
+    if (jump) viewR = t;
+    else if (t > viewR) viewR += (t - viewR) * (1 - Math.exp(-dt / VIEW.tauUp));
+    else if (t + VIEW.hyst < viewR) viewR += (t + VIEW.hyst - viewR) * (1 - Math.exp(-dt / VIEW.tauDown));
+    V.x = viewR * VIEW.start; V.y = viewR;
+    // camera.far ≥ R, בקפיצות של 50 מ' (לא מחשבים את ההטלה ואת שכבות הצל מחדש בכל פריים)
+    if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
+  }
+
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
   function updateEnv(force) {
     if (!renderer || lost) return;
     const tod = ctx.clock.tod;
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
-    if (!force && !envDirty && dt < 0.08 && Math.abs(oc - envOvercast) < 0.04) return;
+    // ב-low (סבב 4, m01): כל עדכון = קוביית שמיים + PMREM ‏(~48 קריאות ציור ומעברי טשטוש) — כל ~12 שנ' ולא כל ~5
+    const lowQ = quality === 'low';
+    if (!force && !envDirty && dt < (lowQ ? 0.2 : 0.08) && Math.abs(oc - envOvercast) < (lowQ ? 0.08 : 0.04)) return;
     // לא יותר מפעם ב-45 פריימים (כשהמחשב איטי השעה "קופצת" בין פריימים)
     if (!force && !envDirty && frames - lastEnvFrame < 45) return;
     lastEnvFrame = frames;
@@ -196,19 +258,21 @@ export default function createRender() {
   }
 
   // ---------- איכות ----------
-  function applyQuality(level, emit) {
+  function applyQuality(level, emit, restored = false) {
     if (!QUALITIES.includes(level)) level = 'high';
     quality = level;
     if (!renderer) return;
     // GPU בתוכנה (בלי ?rq) — חצי רזולוציה: אחרת פריים לוקח שניות
-    renderer.setPixelRatio(softScale ? 0.5 : Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[level]));
+    renderer.setPixelRatio(pixelRatioFor(level));
     resize();
-    shadows.build(level);
+    shadows.build(level, restored);
+    if (variants) variants.scan(scene);
     shadows.scan(scene);
-    if (post) { post.dispose(); post = null; }
+    if (post) { if (!restored) post.dispose(); post = null; }
     try {
       post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces' });
       post.setSize(window.innerWidth, window.innerHeight);
+      syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
     } catch (err) {
       post = null;
@@ -216,11 +280,57 @@ export default function createRender() {
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
     water.setQuality(level);
-    if (rain) { scene.remove(rain.mesh); rain.dispose(); }
+    if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
     camKey = '';
     if (emit) ctx.emit('render:quality', { level });
+  }
+
+  function pixelRatioFor(level) {
+    if (softScale) return 0.5;
+    // כרטיס משולב: תמיד pixelRatio 1 (אצל הבעלים DPR 1.5 = פי 2.25 פיקסלים)
+    const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
+    return Math.max(0.5, Math.round(base * (auto ? resScale : 1) * 100) / 100);
+  }
+  function setResScale(s) {
+    resScale = s;
+    if (!renderer) return;
+    renderer.setPixelRatio(pixelRatioFor(quality));
+    resize();
+    syncSharpen();
+  }
+  // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
+  function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
+  function syncSharpen() {
+    if (!post || !post.setSharpen || !renderer) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const k = renderer.getPixelRatio() / dpr;
+    post.setSharpen(ctx.params.get('sharp') === '0' ? 0 : Math.max(0, Math.min(0.8, (1 - k) * 2)));
+  }
+  // הגדרת האיכות: 'auto' (ברירת מחדל) או רמה קבועה
+  let weak = false; // GPU משולב חלש (WEAK_GPU)
+  let gpuName = '';
+  function startAuto(on) {
+    if (!on) { auto = null; resScale = 1; return; }
+    const from = soft || weak ? 'low' : 'medium';
+    resScale = weak ? 0.8 : 1;
+    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: 'high', minScale: weak ? 0.6 : 0.7 });
+    return from;
+  }
+  // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
+  // 300–1000 מ"ש (תחילת משחק כבדה ב-HD 620) החירום יגיב בזמן אמיתי ולא פי כמה לאט. בלולאה ידנית (?test) — real.
+  let lastWall = 0;
+  function onAutoFrame(real) {
+    const now = performance.now();
+    const wall = lastWall ? (now - lastWall) / 1000 : real;
+    lastWall = now;
+    if (!auto || autoFrozen || lost || document.hidden) return;
+    const manualLoop = !!ctx.test && !ctx.params.has('run');
+    const r = auto.feed(manualLoop ? real : Math.min(wall, 3));
+    if (!r) return;
+    if (r.level && r.level !== quality) { resScale = r.scale; applyQuality(r.level, true); ctx.log('איכות אוטומטית → ' + r.level + ' (' + auto.lastFps + ' fps)'); }
+    else if (r.scale !== resScale) setResScale(r.scale);
   }
 
   function resize() {
@@ -236,26 +346,102 @@ export default function createRender() {
   function onSettings(e) {
     if (e.key === 'quality' || e.key === '*') {
       const q = ctx.settings.get('quality');
-      if (q !== quality) applyQuality(q, true);
+      if (q === 'auto' || !QUALITIES.includes(q)) {
+        if (auto || ctx.params.has('rq')) return;
+        const from = startAuto(true);
+        if (from !== quality) applyQuality(from, true); else setResScale(1);
+      } else {
+        const had = !!auto;
+        startAuto(false);
+        if (q !== quality) applyQuality(q, true);
+        else if (had) setResScale(1);
+      }
     }
   }
+
+  // ---------- אובדן הקשר WebGL ----------
+  // three מטפל בעצמו בהקמה מחדש של המצב הפנימי (initGLContext) ומעלה מחדש גיאומטריות וטקסטורות לפי הצורך.
+  // אנחנו: preventDefault (בלעדיו הדפדפן לא משחזר), לא מציירים בזמן האובדן, ובשחזור — בונים מחדש את מה שמחזיק
+  // מאגרי ציור (צללים, postfx, PMREM, מפת הסביבה, הגשם) בלי לשחרר את האובייקטים של ההקשר הישן (הם כבר לא קיימים).
+  function showOverlay(kind) {
+    if (!ctx || !ctx.el || !ctx.el.game) return;
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.className = 'tc-gl-lost';
+      overlay.setAttribute('role', 'status');
+      overlay.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;'
+        + 'background:rgba(6,10,16,0.88);color:#f3f7fa;font:600 20px/1.5 var(--tc-font, system-ui, sans-serif);text-align:center;z-index:5;direction:rtl';
+      ctx.el.game.appendChild(overlay);
+    }
+    overlay.textContent = '';
+    const t = document.createElement('div');
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-weight:400;font-size:15px;opacity:0.8;max-width:520px';
+    if (kind === 'wait') {
+      t.textContent = 'הכרטיס הגרפי אותחל — משחזרים את התמונה…';
+      sub.textContent = 'זה קורה כשהכרטיס הגרפי עמוס. המשחק ממתין ולא ממשיך בינתיים.';
+      overlay.append(t, sub);
+    } else {
+      t.textContent = 'התמונה לא חזרה';
+      sub.textContent = 'הדפדפן לא החזיר את הכרטיס הגרפי. אפשר לטעון מחדש — ההתקדמות נשמרת לפני הטעינה. כדאי לבחור איכות נמוכה יותר בהגדרות.';
+      const b = document.createElement('button');
+      b.textContent = 'טעינה מחדש';
+      b.style.cssText = 'font:inherit;padding:10px 28px;border-radius:10px;border:0;background:#ffcf4a;color:#1b1f24;cursor:pointer;pointer-events:auto';
+      b.addEventListener('click', () => {
+        try { ctx.api('core').save('auto'); } catch { /* */ }
+        location.reload();
+      });
+      overlay.append(t, sub, b);
+    }
+    overlay.style.display = 'flex';
+  }
+  function hideOverlay() { if (overlay) overlay.style.display = 'none'; }
 
   function onLost(e) {
     e.preventDefault();
     if (lost) return;
     lost = true;
+    lostCount++;
+    lostAt = performance.now();
     ctx.emit('render:context-lost', {});
     ctx.warn('הקשר WebGL אבד — ממתינים לשחזור');
+    if (!ctx.test) showOverlay('wait');
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(() => { if (lost && !ctx.test) showOverlay('fail'); }, LOST_WAIT_MS);
   }
   function onRestored() {
     lost = false;
-    try { pmrem.dispose(); } catch { /* */ }
+    restoredCount++;
+    clearTimeout(lostTimer);
+    hideOverlay();
+    // האובייקטים של ההקשר הישן כבר לא קיימים — לא קוראים להם dispose (רק אזהרות "object does not belong to this context")
     pmrem = new THREE.PMREMGenerator(renderer);
     envTarget = null;
     envDirty = true;
+    post = null;
+    cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: false });
+    envScene.remove(cubeCam);
+    cubeCam = new THREE.CubeCamera(1, 1000, cubeRT);
+    envScene.add(cubeCam);
+    renderer.info.autoReset = false;
     water.refreshTextures();
-    applyQuality(quality, false);
-    ctx.log('הקשר WebGL שוחזר');
+    applyQuality(quality, false, true);
+    updateEnv(true);
+    ctx.log('הקשר WebGL שוחזר (' + Math.round(performance.now() - lostAt) + ' מ"ש)');
+  }
+
+  // האם יש EXT_clip_control (לעומק הפוך) — בהקשר זמני קטן שמשתחרר מיד
+  function hasClipControl() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      const gl = c.getContext('webgl2');
+      if (!gl) return false;
+      const ok = !!gl.getExtension('EXT_clip_control');
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      return ok;
+    } catch { return false; }
   }
 
   const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); listeners.push([target, type, fn, opt]); };
@@ -270,6 +456,7 @@ export default function createRender() {
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
+      if (variants) variants.scan(obj);
       if (shadows) shadows.scan(obj);
       return obj;
     },
@@ -311,6 +498,10 @@ export default function createRender() {
       ctx = c;
       installAtmosphere();
       dbg = new Set((ctx.params.get('rdbg') || '').split(',').filter(Boolean));
+      // ?view=0 — כבוי (השוואה, בדיקות) · ‏?view=1200 — טווח אחר ברחוב (כוונון)
+      const vp = ctx.params.get('view');
+      viewOn = vp !== '0';
+      if (Number(vp) >= 300) viewNear = Number(vp);
       still = !!ctx.test && ctx.params.has('rstill');
       wx = createWeatherState(ctx.seed);
       const wp = ctx.params.get('weather');
@@ -319,12 +510,14 @@ export default function createRender() {
       if (KINDS.includes(wp)) { wx.set(wp, 0); autoWeather = false; if (wp === 'rain' || wp === 'storm') wx.S.wet = 1; }
       // משחק חדש מתחיל בבהיר: הלוח האוטומטי נכנס לפעולה אחרי שעתיים של משחק
       if (autoWeather) wx.S.manualUntil = absHours() + 2;
-      quality = QUALITIES.includes(ctx.settings.get('quality')) ? ctx.settings.get('quality') : 'high';
+      const qs = ctx.settings.get('quality');
+      const wantAuto = !QUALITIES.includes(qs); // 'auto' (ברירת המחדל) או ערך לא מוכר
+      quality = wantAuto ? 'medium' : qs;
 
       scene = new THREE.Scene();
       scene.name = 'tc-scene';
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
-      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, 12000);
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);
       hemi = new THREE.HemisphereLight(0xc3dcf2, 0x8a7a62, 1);
       hemi.name = 'tc-hemi';
@@ -335,18 +528,35 @@ export default function createRender() {
       envScene.add(sky.envMesh);
 
       // בלי WebGL — זורקים: הליבה עוברת לגיבוי, שמציג הודעה ומריץ את המשחק בלי ציור
-      // עומק לוגריתמי: העיר עד האופק (12 ק"מ) בלי הבהוב בקו החוף ובכבישים מרחוק (בקשת world); ?ldb=0 — עומק רגיל
-      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: ctx.params.get('ldb') !== '0' });
+      // העומק: העיר עד האופק (12 ק"מ) בלי הבהוב בקו החוף ובכבישים מרחוק (בקשת world).
+      // סבב 3: עומק הפוך (reversed-Z, ‏EXT_clip_control) עם מאגר עומק צף 32 ביט ב-postfx — אותו דיוק כמו
+      // העומק הלוגריתמי, אבל בלי כתיבת gl_FragDepth בכל פיקסל, שמבטלת את בדיקת העומק המוקדמת (early-Z) —
+      // כלומר כל חזית מוסתרת "נצבעת" עד הסוף. ב-GPU משולב זה חלק גדול מהזמן. בלי ההרחבה — לוגריתמי כמו קודם.
+      // ?rz=0 — לוגריתמי בכוח · ?ldb=0 — עומק רגיל (בלי שניהם)
+      const ldb = ctx.params.get('ldb') !== '0';
+      const rz = ldb && ctx.params.get('rz') !== '0' && hasClipControl();
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, reversedDepthBuffer: rz, logarithmicDepthBuffer: ldb && !rz });
       if (!renderer.capabilities.isWebGL2) throw new Error('נדרש WebGL2');
+      // עומק הפוך: המצלמה מסומנת מההתחלה (three עושה את זה רק בציור הראשון — CSM כבר חישב את השכבות לפני כן)
+      if (renderer.capabilities.reversedDepthBuffer) { camera._reversedDepth = true; camera.updateProjectionMatrix(); }
       {
         // GPU בתוכנה → מתחילים באיכות low (אפשר לשנות בהגדרות; ?rq=high כופה רמה התחלתית — לצילומים)
         const gl = renderer.getContext();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name);
+        // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
+        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name) && ctx.params.get('rsoft') !== '0';
+        gpuName = name;
+        weak = (!soft && WEAK_GPU.test(name)) || ctx.params.get('rweak') === '1';
+        if (weak) ctx.log('כרטיס מסך משולב (' + name + ') — האוטומטית מתחילה בנמוכה, רזולוציה 80%');
         const rq = ctx.params.get('rq');
         if (QUALITIES.includes(rq)) quality = rq;
-        else if (soft) { quality = 'low'; softScale = true; ctx.log('GPU בתוכנה (' + name + ') — איכות low, חצי רזולוציה'); }
+        else if (soft && !ctx.params.has('aq')) { quality = 'low'; softScale = true; ctx.log('GPU בתוכנה (' + name + ') — איכות low, חצי רזולוציה'); }
+        else if (wantAuto) quality = startAuto(true);
+        // במצב בדיקה הבקר קפוא (דטרמיניזם); ?aq — פעיל גם בבדיקה
+        autoFrozen = !!ctx.test && !ctx.params.has('aq');
+        // ?test&aq&aqfast — חלונות מדידה קצרים (בדיקה: מאות פריימים ולא אלפים)
+        if (ctx.test && ctx.params.has('aqfast')) Object.assign(AQ, { WINDOW: 0.25, SETTLE: 0.25, PROBATION: 0.5 });
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
@@ -360,9 +570,23 @@ export default function createRender() {
 
       water = createWater({ quality });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
+      variants = createVariants({ shadows });
 
       applyQuality(quality, false);
+
+      // קומפילציה מבחוץ (למשל home.compileNow): בלי מאגר יעד three מקמפל לקנבס (sRGB + טון) — תוכנית שהציור
+      // האמיתי (למאגר ה-HDR הליניארי של ה-postfx) לא משתמש בה, ועוד קומפילציה בציור הראשון. כמו ב-prewarm:
+      // מקמפלים מול מאגר הקלט של ה-postfx. ‏compileAsync קורא ל-this.compile — עובר גם הוא דרך כאן.
+      {
+        const origCompile = renderer.compile.bind(renderer);
+        renderer.compile = function (s, c, t) {
+          const buf = post && post.composer && post.composer.inputBuffer;
+          if (!buf || renderer.getRenderTarget()) return origCompile(s, c, t);
+          renderer.setRenderTarget(buf);
+          try { return origCompile(s, c, t); } finally { renderer.setRenderTarget(null); }
+        };
+      }
 
       on(window, 'resize', resize);
       on(renderer.domElement, 'webglcontextlost', onLost, false);
@@ -395,6 +619,7 @@ export default function createRender() {
     },
     frame(alpha, real) {
       if (!renderer || lost) return;
+      onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
       const dt = Math.min(0.1, Math.max(0, real || 0));
@@ -406,6 +631,7 @@ export default function createRender() {
         camera.lookAt(override.lx, override.ly, override.lz);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
       }
+      updateView(dt);
       const key = camera.fov + ':' + camera.aspect + ':' + camera.near + ':' + camera.far;
       if (key !== camKey) { camKey = key; camera.updateProjectionMatrix(); shadows.updateFrustums(); }
 
@@ -419,7 +645,9 @@ export default function createRender() {
 
       applyLighting();
       if (dbg.size) applyDebug();
-      if (frames % 20 === 1) shadows.scan(scene);
+      // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
+      if (frames % 20 === 1) { if (ctx.defer && !ctx.test) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
+      variants.sync();
       applyWet();
 
       water.follow(camera);
@@ -438,12 +666,59 @@ export default function createRender() {
 
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
-      shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
+      sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));
+      // איכות נמוכה (סבב 3, מהירות): מפת הצל מצוירת כל פריים שני — בפריים שבינתיים גם המטריצות של מצלמת הצל לא
+      // זזות, כך שהמפה והמטריצות תואמות (צל של בניין נשאר מדויק; צל של רכב בתנועה מאחר בפריים). רק כשהמצלמה כמעט
+      // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
+      const sm = renderer.shadowMap;
+      if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
+      const skipSh = shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16;
+      if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
+      else {
+        shSkipped = false;
+        if (shOwn) { sm.autoUpdate = true; shAuto = true; }
+        shCam.copy(camera.position);
+        camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
+        shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      }
 
       renderer.info.reset();
       if (post && !dbg.has('nopost')) post.render(dt);
       else renderer.render(scene, camera);
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    },
+    // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם): כל החומרים בסצנה —
+    // גם של אובייקטים מוסתרים (רמות פירוט, גשם, אורות משטרה) — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
+    // KHR_parallel_shader_compile (אם יש) — הקומפילציה ברקע. מוגבל בזמן: לא תוקעים את הטעינה.
+    async prewarm() {
+      if (!renderer || lost) return { ms: 0, programs: 0 };
+      const t0 = performance.now();
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      variants.scan(scene);
+      variants.sync();
+      shadows.scan(scene);
+      const hidden = [];
+      scene.traverse((o) => { if (!o.visible && o !== scene) { hidden.push(o); o.visible = true; } });
+      // הציור האמיתי הולך למאגר ה-HDR של ה-postfx (מרחב צבע ליניארי) — מקמפלים מול אותו מאגר, אחרת כל תוכנית
+      // מקומפלת פעמיים (פעם ל-sRGB של הקנבס, שלא משתמשים בה, ופעם בציור הראשון — "קפיצה" ופי 2 תוכניות)
+      const prevRT = renderer.getRenderTarget();
+      if (post && post.composer && post.composer.inputBuffer) renderer.setRenderTarget(post.composer.inputBuffer);
+      try {
+        // בלי KHR_parallel_shader_compile — קומפילציה רגילה (חוסמת, אבל עדיין מאחורי מסך הטעינה; בלי אזהרה בקונסול)
+        if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]);
+        else renderer.compile(scene, camera);
+      } catch (err) {
+        ctx.warn('קומפילציה מראש נכשלה', err && err.message);
+      } finally {
+        for (const o of hidden) o.visible = false;
+        renderer.setRenderTarget(prevRT);
+      }
+      const res = { ms: Math.round(performance.now() - t0), programs: renderer.info.programs ? renderer.info.programs.length : 0, hidden: hidden.length, parallel: renderer.extensions.has('KHR_parallel_shader_compile') };
+      ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש`);
+      return res;
     },
     save: () => wx.save(),
     load(s) { if (s) { const prev = wx.S.kind; wx.load(s); if (wx.S.kind !== prev) ctx.emit('weather:changed', { kind: wx.S.kind, prev }); } },
@@ -457,7 +732,20 @@ export default function createRender() {
       env: !!envTarget,
       post: !!post,
       soft,
+      weak,
+      gpu: gpuName,
+      logDepth: renderer ? !!renderer.capabilities.logarithmicDepthBuffer : false,
+      reversedDepth: renderer ? !!renderer.capabilities.reversedDepthBuffer : false,
       shadowMats: shadows ? shadows.count() : 0,
+      shadowCasters: shadows ? shadows.casterStats() : null,
+      viewRange: Math.round(viewR),
+      far: camera ? camera.far : 0,
+      auto: !!auto,
+      resScale: Math.round(resScale * 100) / 100,
+      pixelRatio: renderer ? renderer.getPixelRatio() : 0,
+      lostCount,
+      restoredCount,
+      autoHistory: auto ? auto.history() : [],
       calls: statsCache.calls,
       triangles: statsCache.triangles,
       lost,
@@ -479,9 +767,13 @@ export default function createRender() {
       try { envTarget && envTarget.dispose(); cubeRT && cubeRT.dispose(); pmrem && pmrem.dispose(); } catch { /* */ }
       if (scene) scene.environment = null;
       uninstallAtmosphere();
+      clearTimeout(lostTimer);
+      if (overlay) { overlay.remove(); overlay = null; }
       if (renderer) {
         renderer.domElement.remove();
         renderer.dispose();
+        // משחררים את ההקשר מיד (אחרת הוא נשאר בזיכרון ה-GPU עד איסוף זבל — לצד ההקשר של הגיבוי)
+        try { renderer.forceContextLoss(); } catch { /* */ }
         renderer = null;
       }
     },

@@ -1,0 +1,258 @@
+{
+ "version": 1,
+ "note": "נוצר ב-tests/missions/gen_activities.mjs מתוך data/story/side.json ו-world.json — לא לערוך ביד. המפתח: \"x,z|mode\" של הנקודה המשוערת בסיפור.",
+ "places": {
+  "1945,3345|foot": {
+   "x": 1945,
+   "z": 3353,
+   "heading": 1.571,
+   "label": "הטנדר הכחול של זאב",
+   "near": "airport_terminal"
+  },
+  "912,1420|road": {
+   "x": 902.9,
+   "z": 1420.6,
+   "heading": 6.217,
+   "label": "הקצה הצפוני של הטיילת",
+   "near": "promenade"
+  },
+  "925,1560|road": {
+   "x": 919.8,
+   "z": 1560.5,
+   "heading": 3.042,
+   "label": null,
+   "near": "promenade"
+  },
+  "935,2230|road": {
+   "x": 960.4,
+   "z": 2227.6,
+   "heading": 6.191,
+   "label": null,
+   "near": "promenade"
+  },
+  "1035,1900|road": {
+   "x": 1045.7,
+   "z": 1899.5,
+   "heading": 3.092,
+   "label": "הכביש המקביל לטיילת",
+   "near": "promenade"
+  },
+  "965,1265|road": {
+   "x": 967.3,
+   "z": 1266.4,
+   "heading": 0.542,
+   "label": "הסיבוב ליד המרינה",
+   "near": "promenade"
+  },
+  "1480,1760|road": {
+   "x": 1477.6,
+   "z": 1750,
+   "heading": 4.48,
+   "label": "מגדל השעון בעיר העתיקה",
+   "near": "old_town_market"
+  },
+  "1480,1760|foot": {
+   "x": 1479,
+   "z": 1755.9,
+   "heading": 4.48,
+   "label": "שושנת רוח חקוקה באבן",
+   "near": "old_town_market"
+  },
+  "962,1200|foot": {
+   "x": 973.3,
+   "z": 1201,
+   "heading": 3.234,
+   "label": "לוחית ברזל עם מספרים",
+   "near": "marina"
+  },
+  "3330,668|road": {
+   "x": 3330.1,
+   "z": 669,
+   "heading": 4.621,
+   "label": "רמפת העפר באתר הבנייה",
+   "near": "hills_road_top"
+  },
+  "3455,675|road": {
+   "x": 3455.4,
+   "z": 672.4,
+   "heading": 4.88,
+   "label": "עמוד המדידה הישן בראש הגבעה",
+   "near": "hills_road_top"
+  },
+  "3455,675|foot": {
+   "x": 3454.1,
+   "z": 680.3,
+   "heading": 4.88,
+   "label": "שרטוט חרוט על לוח מתכת",
+   "near": "hills_road_top"
+  },
+  "1215,2850|foot": {
+   "x": 1292,
+   "z": 2850,
+   "heading": 3.142,
+   "label": "מזח 7, שורה 3, מכולה 11",
+   "near": "port_containers"
+  },
+  "1000,1420|road": {
+   "x": 1002.9,
+   "z": 1419.6,
+   "heading": 3,
+   "label": "הכביש למרינה",
+   "near": "marina"
+  },
+  "860,1160|water": {
+   "x": 860,
+   "z": 1160,
+   "heading": 0,
+   "label": "מצוף 1",
+   "near": "marina"
+  },
+  "640,1760|water": {
+   "x": 640,
+   "z": 1760,
+   "heading": 0,
+   "label": "מצוף 2",
+   "near": "island_bridge"
+  },
+  "560,2450|water": {
+   "x": 560,
+   "z": 2450,
+   "heading": 0,
+   "label": "מצוף 3",
+   "near": "shipwreck_site"
+  },
+  "2600,2500|road": {
+   "x": 2609.6,
+   "z": 2501.1,
+   "heading": 3.257,
+   "label": "רחוב מוצף בפרברים",
+   "near": null
+  },
+  "3285,3240|road": {
+   "x": 3311.6,
+   "z": 3236.6,
+   "heading": 3.016,
+   "label": "המעבר התחתון ליד האצטדיון",
+   "near": "stadium"
+  },
+  "1650,2050|road": {
+   "x": 1649.7,
+   "z": 2045.6,
+   "heading": 1.513,
+   "label": "סמטה מוצפת ליד הנהר",
+   "near": "old_town_market"
+  },
+  "925,1900|road": {
+   "x": 947.7,
+   "z": 1898.9,
+   "heading": 3.092,
+   "label": "כביש המפרץ",
+   "near": "promenade"
+  },
+  "915,1480|road": {
+   "x": 910.7,
+   "z": 1480.6,
+   "heading": 6.141,
+   "label": "כביש המפרץ, צפון",
+   "near": "promenade"
+  },
+  "3240,3330|road": {
+   "x": 3319.8,
+   "z": 3326,
+   "heading": 3.092,
+   "label": "קיצור דרך דרך החניון",
+   "near": "racetrack"
+  },
+  "1900,1950|road": {
+   "x": 1899.6,
+   "z": 1943.3,
+   "heading": 1.512,
+   "label": "הפנייה החדה ליד הכיכר",
+   "near": "city_square"
+  },
+  "2010,1990|road": {
+   "x": 2024.4,
+   "z": 1989.2,
+   "heading": 6.225,
+   "label": "העלייה לגשר",
+   "near": "river_bridge_suspension"
+  },
+  "1300,1500|road": {
+   "x": 1300.5,
+   "z": 1493.3,
+   "heading": 1.646,
+   "label": "ירידה לעיר העתיקה",
+   "near": null
+  },
+  "930,1880|road": {
+   "x": 946.7,
+   "z": 1879.2,
+   "heading": 3.092,
+   "label": "כביש המפרץ",
+   "near": "promenade"
+  },
+  "1520,1880|road": {
+   "x": 1519.2,
+   "z": 1880.1,
+   "heading": 2.981,
+   "label": null,
+   "near": "old_town_market"
+  },
+  "1380,1950|road": {
+   "x": 1360.7,
+   "z": 1923.6,
+   "heading": 4.08,
+   "label": null,
+   "near": "garage_turbo"
+  },
+  "3330,800|road": {
+   "x": 3323.7,
+   "z": 799.3,
+   "heading": 3.246,
+   "label": null,
+   "near": "hills_road_top"
+  },
+  "3700,2000|road": {
+   "x": 3700,
+   "z": 2155.1,
+   "heading": 2.081,
+   "label": "הכביש הטבעתי, מזרח",
+   "near": null
+  },
+  "300,2000|road": {
+   "x": 265.4,
+   "z": 1996.2,
+   "heading": 0.109,
+   "label": "הכביש הטבעתי, מערב",
+   "near": null
+  },
+  "1700,2600|road": {
+   "x": 1701.5,
+   "z": 2610.5,
+   "heading": 4.567,
+   "label": "הגשר הדרומי על הנהר",
+   "near": null
+  },
+  "island_harbor|water": {
+   "x": 556.4,
+   "z": 1785.5,
+   "heading": 0,
+   "label": null,
+   "near": "island_harbor"
+  },
+  "marina|water": {
+   "x": 915.4,
+   "z": 1180.3,
+   "heading": 0,
+   "label": null,
+   "near": "marina"
+  },
+  "shipwreck_site|water": {
+   "x": 450,
+   "z": 2720,
+   "heading": 0,
+   "label": null,
+   "near": "shipwreck_site"
+  }
+ }
+}

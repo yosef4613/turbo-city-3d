@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "המעוף של מסך הפתיחה: שוטים אוויריים בשעת זהב, בלולאה, עם מעבר דרך שחור. נקודה: {poi, dx, dy (מעל הקרקע), dz}. dur בשניות, fov [התחלה, סוף].",
+  "tod": 17.85,
+  "weather": "clear",
+  "fadeMs": 900,
+  "shots": [
+    { "id": "bay", "dur": 13, "fov": [46, 42], "ease": "linear",
+      "cam": [{ "poi": "promenade", "dx": -430, "dy": 55, "dz": 300 }, { "poi": "promenade", "dx": -400, "dy": 70, "dz": 40 }, { "poi": "promenade", "dx": -360, "dy": 80, "dz": -220 }],
+      "look": [{ "poi": "city_square", "dx": 0, "dy": 35, "dz": 160 }, { "poi": "city_square", "dx": 0, "dy": 40, "dz": -180 }] },
+    { "id": "bridge", "dur": 12, "fov": [50, 46], "ease": "linear",
+      "cam": [{ "poi": "river_bridge_suspension", "dx": -330, "dy": 18, "dz": 35 }, { "poi": "river_bridge_suspension", "dx": -110, "dy": 34, "dz": 20 }],
+      "look": [{ "poi": "river_bridge_suspension", "dx": 0, "dy": 30, "dz": 0 }, { "poi": "river_bridge_suspension", "dx": 120, "dy": 32, "dz": -10 }] },
+    { "id": "downtown", "dur": 13, "fov": [48, 48], "ease": "linear",
+      "cam": [{ "poi": "city_square", "dx": -300, "dy": 160, "dz": 260 }, { "poi": "city_square", "dx": -20, "dy": 175, "dz": 360 }, { "poi": "city_square", "dx": 260, "dy": 165, "dz": 280 }],
+      "look": [{ "poi": "city_square", "dx": 0, "dy": 40, "dz": -60 }] },
+    { "id": "lighthouse", "dur": 12, "fov": [40, 36], "ease": "linear",
+      "cam": [{ "poi": "lighthouse", "dx": 230, "dy": 26, "dz": 170 }, { "poi": "lighthouse", "dx": 120, "dy": 20, "dz": 95 }],
+      "look": [{ "poi": "lighthouse", "dx": 0, "dy": 20, "dz": 0 }, { "poi": "lighthouse", "dx": -10, "dy": 22, "dz": 0 }] },
+    { "id": "promenade", "dur": 12, "fov": [55, 52], "ease": "linear",
+      "cam": [{ "poi": "promenade", "dx": -70, "dy": 14, "dz": 240 }, { "poi": "promenade", "dx": -60, "dy": 18, "dz": -160 }],
+      "look": [{ "poi": "promenade", "dx": 40, "dy": 8, "dz": 120 }, { "poi": "promenade", "dx": 60, "dy": 10, "dz": -300 }] }
+  ]
+}

@@ -21,6 +21,8 @@ import createFallback from './fallback.js';
 const TILE = 500;
 const CELL = 50;
 const DETAIL = { high: 540, medium: 400, low: 260 };
+// סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
+const INT_DIST = { high: 420, medium: 280, low: 110 };
 
 function pointInPoly(x, z, poly) {
   let inside = false;
@@ -50,6 +52,7 @@ export default function create() {
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
+  const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
   let graph = { nodes: [], edges: [], classes: {} };
@@ -98,13 +101,13 @@ export default function create() {
     return t[layer];
   };
 
-  function indexBox(b) {
+  function indexBox(b, grid = boxGrid) {
     const x0 = Math.floor(b.minX / CELL), x1 = Math.floor(b.maxX / CELL);
     const z0 = Math.floor(b.minZ / CELL), z1 = Math.floor(b.maxZ / CELL);
     for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
       const k = i * 1000 + j;
-      if (!boxGrid.has(k)) boxGrid.set(k, []);
-      boxGrid.get(k).push(b);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(b);
     }
   }
   // התנגשות: קופסה לאינדקס + מנסרה ל-BVH
@@ -137,7 +140,7 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); }
+    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -174,7 +177,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
-          const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6 };
+          const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
           for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
@@ -298,14 +301,16 @@ export default function create() {
       for (let i = 1; i < (path || []).length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return L;
     },
-    collidersNear(x, z, r = 10) {
-      if (fb) return fb.api.collidersNear(x, z, r);
+    // only === 'rail' — רק מעקות הגשרים (רשת נפרדת וקטנה)
+    collidersNear(x, z, r = 10, only) {
+      if (fb) return only === 'rail' ? [] : fb.api.collidersNear(x, z, r);
+      const grid = only === 'rail' ? railGrid : boxGrid;
       const out = [];
       const seen = new Set();
       const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
       const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
-        const l = boxGrid.get(i * 1000 + j);
+        const l = grid.get(i * 1000 + j);
         if (!l) continue;
         for (const b of l) {
           if (seen.has(b)) continue;
@@ -335,9 +340,10 @@ export default function create() {
       let best = null;
       for (const s of l) {
         const r = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-        if (r.d <= s.w && (!best || r.d < best.d)) best = { d: r.d, y: s.ya + (s.yb - s.ya) * r.t };
+        if (r.d <= s.w && (!best || r.d < best.d)) best = { d: r.d, y: s.ya + (s.yb - s.ya) * r.t, ext: s.ext };
       }
-      return best ? Math.round(best.y * 1000) / 1000 : null;
+      // קטעי "המשך" אחרי קצה הגשר (מטר מתחת לקרקע) — רק כדי שקצה הסיפון לא יתפשט כמישור; לצרכנים: אין כביש מוגבה כאן
+      return best && !best.ext ? Math.round(best.y * 1000) / 1000 : null;
     },
     signals: () => (fb ? fb.api.signals() : (graph.nodes || []).filter((n) => n.signal).map((n) => ({ nodeId: n.id, x: n.x, z: n.z }))),
     signalState(nodeId) {
@@ -413,11 +419,31 @@ export default function create() {
         } else t.detail = { visible: false, dummy: true };
         t.dState = 1;
       }
-      if (t.detail && !t.detail.dummy) t.detail.visible = d < detailDist * 1.15;
+      if (t.detail && !t.detail.dummy) {
+        t.detail.visible = d < detailDist * 1.15;
+        // שחרור (סבב 3): אריח שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
+        // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
+        if (d > detailDist * 1.6 + TILE) {
+          root.remove(t.detail);
+          t.detail.geometry.dispose();
+          t.detail = null;
+          stats.detailFreed = (stats.detailFreed || 0) + 1;
+        }
+      }
     }
   }
 
-  function setQuality(q) { detailDist = DETAIL[q] || DETAIL.high; }
+  // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
+  const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
+  // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [4, 300] };
+  function setQuality(q) {
+    detailDist = DETAIL[q] || DETAIL.high;
+    U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
+    const lq = LAMP_Q[q] || LAMP_Q.high;
+    if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
+  }
 
   return {
     id: 'city',
@@ -473,6 +499,8 @@ export default function create() {
       buildBuildings(world, env);
       mark();
       lm = buildLandmarks(world, env);
+      lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
+      lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
@@ -496,9 +524,11 @@ export default function create() {
       R.registerMaterial(mats.base, { wet: true, kind: 'sidewalk' });
       R.registerMaterial(mats.facade, { kind: 'building' });
       ctx.on('core:system-fallback', reAdd);
-      ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(e.value); });
+      // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
+      const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
+      ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
-      setQuality(ctx.settings.get('quality'));
+      setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });

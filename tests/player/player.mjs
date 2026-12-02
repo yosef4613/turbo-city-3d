@@ -34,15 +34,17 @@ async function open(query, small = false) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + query);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
-  // עזרים בדף: מקום פתוח ליד נקודת ההתחלה
+  // עזרים בדף: מקום פתוח ליד נקודת ההתחלה (בלי בניינים, בלי מים, ולא על רכב — 6 מ' לפחות מכל רכב)
   await page.evaluate(() => {
     const T = window.__TC3D;
     window.__open = (x0, z0, r = 14) => {
       const city = T.api('city');
+      const cars = T.state().vehicles.list || [];
+      const nearCar = (x, z) => cars.some((v) => Math.hypot(v.x - x, v.z - z) < 6);
       for (let ring = 0; ring < 40; ring++) for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2, d = ring * 9;
         const x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d;
-        if (!(city.collidersNear(x, z, r) || []).length && !T.api('world').isWater(x, z)) return { x, z };
+        if (!(city.collidersNear(x, z, r) || []).length && !T.api('world').isWater(x, z) && !nearCar(x, z)) return { x, z };
       }
       return { x: x0, z: z0 };
     };
@@ -57,8 +59,11 @@ const SCRIPT = () => {
   const snap = () => T.state().player;
   T.step(2);
   out.start = snap();
-  // יציאה (E)
-  T.input.tap('action');
+  // E (action) לא מוציא מהרכב (B11)
+  T.input.tap('action'); T.step(30);
+  out.afterE = snap();
+  // יציאה (F — use; ‏E = פעולה בלבד)
+  T.input.tap('use');
   out.exit1 = T.step(10).player;
   T.step(70);
   out.exited = snap();
@@ -92,7 +97,7 @@ const SCRIPT = () => {
   const c2 = T.state().vehicles.list.find((v) => v.id === out.start.vehicle);
   P.teleport(c2.x + Math.cos(c2.heading) * 3, c2.z + Math.sin(c2.heading) * 3, 0);
   T.step(2);
-  T.input.tap('action');
+  T.input.tap('use');
   out.enter1 = T.step(3).player;
   let entered = null;
   for (let i = 0; i < 120; i++) { const s = T.step(5).player; if (s.state === 'drive') { entered = i * 5; break; } }
@@ -146,7 +151,8 @@ try {
   const [A, B] = runs;
   const o = A.o;
   ok('מתחילים ברכב', o.start.mode === 'drive' && !!o.start.vehicle);
-  ok('E: יציאה — אנימציה (exit) ואז ברגל', o.exit1.state === 'exit' && o.exit1.mode === 'foot' && o.exited.state === 'idle', `${o.exit1.state} → ${o.exited.state}`);
+  ok('E (פעולה) לא מוציא מהרכב', o.afterE.mode === 'drive' && o.afterE.state === 'drive', `${o.afterE.mode}/${o.afterE.state}`);
+  ok('F: יציאה — אנימציה (exit) ואז ברגל', o.exit1.state === 'exit' && o.exit1.mode === 'foot' && o.exited.state === 'idle', `${o.exit1.state} → ${o.exited.state}`);
   const dW = Math.hypot(o.walk.x - o.spot.x, o.walk.z - o.spot.z);
   ok('הליכה (2 שניות)', o.walk.state === 'walk' && dW > 3.5 && dW < 5, `${dW.toFixed(2)} מ', ${o.walk.speed} מ"ש`);
   ok('ריצה ב-Shift', o.run.state === 'run' && o.run.speed > 6, `${o.run.speed} מ"ש`);
@@ -203,12 +209,15 @@ async function shots() {
   const views = [
     ['front', 0, 1.25, -3.1, 0.95, 36], ['q34', 2.1, 1.35, -2.4, 0.95, 36], ['side', 3.2, 1.2, 0, 0.95, 36], ['back', -1.3, 1.5, 2.9, 0.95, 36],
     ['face', 0.25, 1.69, -0.95, 1.66, 22], ['face34', -0.62, 1.7, -0.68, 1.665, 22],
+    // פנים מקרוב (הראש ממלא את התמונה) — לבדיקת העיניים, השפתיים והזקן
+    ['faceclose', 0.12, 1.69, -1.15, 1.668, 11], ['faceclose34', -0.78, 1.7, -0.84, 1.668, 11],
+    ['hands', -0.55, 1.05, -0.75, 0.86, 30],
   ];
   for (const tod of [11, 17.5, 21]) {
     const { page } = await open(`?test=player&seed=5&tod=${tod}`);
     await page.evaluate(() => {
       const T = window.__TC3D, P = T.api('player');
-      T.input.tap('action'); T.step(80);
+      T.input.tap('use'); T.step(80);
       const car = T.state().vehicles.list[0];
       const spot = window.__open(car.x, car.z, 10);
       // פונים אל השמש (בערב — אל הפנס/השמיים המערביים)
@@ -243,8 +252,9 @@ async function shots() {
     };
     await page.evaluate(() => {
       const T = window.__TC3D, P = T.api('player');
-      T.input.tap('action'); T.step(80);
-      const car = T.state().vehicles.list[0];
+      window.__carId = P.vehicle();
+      T.input.tap('use'); T.step(80);
+      const car = T.state().vehicles.list.find((v) => v.id === window.__carId) || T.state().vehicles.list[0];
       const spot = window.__open(car.x, car.z, 25);
       P.teleport(spot.x, spot.z, 0); T.step(2);
     });
@@ -261,24 +271,26 @@ async function shots() {
       await page.evaluate((n) => {
         const T = window.__TC3D;
         T.step(n);
-        const v = T.state().vehicles.list[0];
+        const v = T.api('vehicles').get(window.__carId) || T.state().vehicles.list[0];
+        const gy = Number.isFinite(v.y) ? v.y : 0;
         const s = Math.sin(v.heading), c = Math.cos(v.heading);
-        // שמאל הרכב ומעט מלפנים
-        const lx = -5.2, lz = -1.8;
-        T.api('render').setCameraOverride({ x: v.x + lx * c - lz * s, y: 1.6, z: v.z + lx * s + lz * c, lx: v.x - 1.0 * c, ly: 1.0, lz: v.z - 1.0 * s, fov: 42 });
+        // שמאל הרכב ומעט מלפנים (הגובה — יחסית לרכב, לא לאפס)
+        const lx = -4.6, lz = -1.6;
+        T.api('render').setCameraOverride({ x: v.x + lx * c - lz * s, y: gy + 1.55, z: v.z + lx * s + lz * c, lx: v.x - 1.0 * c, ly: gy + 0.95, lz: v.z - 1.0 * s, fov: 42 });
         T.render();
       }, n);
       await page.screenshot({ path: path.join(SHOTS, `pose_${name}.png`) });
     };
     await page.evaluate(() => {
       const T = window.__TC3D, P = T.api('player');
-      const v = T.state().vehicles.list[0];
+      const v = T.api('vehicles').get(window.__carId) || T.state().vehicles.list[0];
       const s = Math.sin(v.heading), c = Math.cos(v.heading);
       P.teleport(v.x - 3.2 * c - 1.5 * -s, v.z - 3.2 * s - 1.5 * c, v.heading); T.step(2);
-      T.input.tap('action');
+      T.input.tap('use');
     });
     await seq('enter_a', 30); await seq('enter_b', 40); await seq('enter_c', 25); await seq('enter_d', 30); await seq('enter_e', 60);
-    await page.evaluate(() => window.__TC3D.input.tap('action'));
+    // יציאה — רק אחרי שהכניסה הסתיימה (הדלת נסגרה)
+    await page.evaluate(() => { const T = window.__TC3D; for (let i = 0; i < 60 && T.state().player.state !== 'drive'; i++) T.step(2); T.step(20); T.input.tap('use'); });
     await seq('exit_a', 12); await seq('exit_b', 16); await seq('exit_c', 30);
     await page.close();
   }
@@ -300,7 +312,7 @@ async function shots() {
     await shot('5_far', () => { const T = window.__TC3D; T.input.release('boost'); T.input.tap('camera'); T.step(40); });
     await shot('6_near', () => { const T = window.__TC3D; T.input.tap('camera'); T.step(40); });
     await shot('7_hood', () => { const T = window.__TC3D; T.input.tap('camera'); T.step(40); });
-    await shot('8_back', () => { const T = window.__TC3D; T.input.tap('camera'); T.input.clear(); T.input.hold('down'); T.step(150); T.input.clear(); T.input.tap('action'); T.step(30); });
+    await shot('8_back', () => { const T = window.__TC3D; T.input.tap('camera'); T.input.clear(); T.input.hold('down'); T.step(150); T.input.clear(); T.input.tap('use'); T.step(30); });
     await shot('9_foot', () => { const T = window.__TC3D; T.step(60); T.input.hold('up'); T.step(70); });
     await page.close();
   }

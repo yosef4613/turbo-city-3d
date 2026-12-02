@@ -1,8 +1,9 @@
-// התפאורה: פנסי רחוב (Instanced, ראש זוהר ושלולית אור בלילה), רמזורים (מצבים מ-traffic), שלטי חוצות ושלטי חנויות
+// התפאורה: פנסי רחוב (Instanced, ראש זוהר; שלולית האור — בשיידר הקרקע, lamps.js), רמזורים (מצבים מ-traffic), שלטי חוצות ושלטי חנויות
 // (אטלס קנבס, מאירים בלילה), ספסלים, פחים, ברזי כיבוי ותמרורי עצור — וכולם נשברים (city:prop-broken).
 import * as THREE from 'three';
 import { Geo, col, hash1 } from './geo.js';
-import { K } from './materials.js';
+import { K, U } from './materials.js';
+import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H } from './roads.js';
 
 const rot = (x, z) => [-z, x];
@@ -11,17 +12,6 @@ const CELL = 40;
 // בונה BufferGeometry ממקום מקומי (Geo) — לאינסטנסים
 function geoOf(fn) { const g = new Geo(); fn(g); return g.build(); }
 
-function radialTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.35, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(0.7, 'rgba(255,255,255,0.15)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 
 // מופעים "לפי מרחק": שומרים את כל המטריצות, ומציירים רק את אלה שקרובים למצלמה (מתעדכן כשהמצלמה זזה)
@@ -95,6 +85,29 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const sodium = d !== 'downtown' && d !== 'port_airport' && d !== 'sports';
     L[kind].push({ i, x, z, h: h || 0, d, sodium });
   });
+  // כיכרות ורחבות (world.areas מסוג plaza) — פנסים קלאסיים לאורך השוליים (2.5 מ' פנימה), כל ~22 מ', רק איפה שאין
+  // פנס קרוב; אותם InstancedMesh ואותה שבירה כמו כל פנס
+  for (const a of world.areas || []) {
+    if (a.kind !== 'plaza' || !Array.isArray(a.poly) || a.poly.length < 3) continue;
+    let cx = 0, cz = 0;
+    for (const p of a.poly) { cx += p[0]; cz += p[1]; }
+    cx /= a.poly.length; cz /= a.poly.length;
+    let n = 0;
+    for (let e = 0; e < a.poly.length; e++) {
+      const A = a.poly[e], B = a.poly[(e + 1) % a.poly.length];
+      const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      const cnt = Math.max(1, Math.round(len / 22));
+      for (let s = 0; s < cnt; s++) {
+        const t = (s + 0.5) / cnt;
+        let x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t;
+        const dx = cx - x, dz = cz - z, dl = Math.hypot(dx, dz) || 1;
+        x += (dx / dl) * 2.5; z += (dz / dl) * 2.5;
+        if (lamps.some((l) => Math.abs(l[0] - x) < 14 && Math.abs(l[1] - z) < 14)) continue;
+        const d = env.district(x, z);
+        L.classic.push({ i: 'plaza:' + a.id + ':' + n++, x, z, h: 0, d, sodium: d !== 'downtown' && d !== 'port_airport' && d !== 'sports' });
+      }
+    }
+  }
   // מוט מודרני: 8.6 מ', זרוע 2.0 לכיוון +x מקומי, ראש שטוח
   const poleModern = geoOf((g) => {
     const c = col('#5B6166');
@@ -114,18 +127,21 @@ export function buildProps(world, net, signalHeads, env, mats) {
   });
   const headClassic = geoOf((g) => g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], [K.PLAIN, 0, 3, 0]));
   const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const spotMat = new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true });
-  const spotGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  // שלוליות האור (סבב 4): במקום מישורים additive עם טקסטורה רדיאלית (טבעות, "מדבקה" בזווית שטוחה, overdraw) —
+  // טקסטורת נתונים של הפנסים שהקרקע קוראת (lamps.js). כאן רק אוספים את הרשומות.
+  const lampEntries = [];
+  const lampEntryOf = new Map(); // id של שביר → אינדקס ברשומות
   const lampSets = [];
   const nears = [];
+  let nearK = 1; // רדיוס התפאורה הקרובה לפי האיכות (סבב 3)
   const mkNear = (geo, mat, n, R) => { const m = new NearMesh(geo, mat, n, R); nears.push(m); return m; };
   for (const kind of ['modern', 'classic']) {
     const list = L[kind];
     if (!list.length) continue;
     const pole = mkNear(kind === 'modern' ? poleModern : poleClassic, mats.facade, list.length, 520);
     const head = new THREE.InstancedMesh(kind === 'modern' ? headModern : headClassic, headMat, list.length);
-    const spot = new THREE.InstancedMesh(spotGeo, spotMat, list.length);
     pole.castShadow = true; pole.receiveShadow = false;
+    (pole.mesh || pole).userData.shadowMaxDist = 50; // צל העמודים — רק בשכבת הצל הקרובה ביותר (סבב 3)
     list.forEach((l, k) => {
       const y = env.H(l.x, l.z) + 0.1 + CURB_H;
       // הכיוון: heading → וקטור קדימה (sin h, -cos h); הזרוע (+x מקומי) לכיוון הזה
@@ -134,26 +150,26 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const M = pose(l.x, y, l.z, ang);
       pole.setMatrixAt(k, M); head.setMatrixAt(k, M);
       const reach = kind === 'modern' ? 1.75 : 0;
-      const r = kind === 'modern' ? 17 : 11;
-      spot.setMatrixAt(k, pose(l.x + fx * reach, env.H(l.x + fx * reach, l.z + fz * reach) + 0.36, l.z + fz * reach, 0, r, 1, r));
-      addB({ id: 'lamp:' + l.i, kind: 'lamp', x: l.x, z: l.z, y, r: 0.35, sets: [pole, head, spot], idx: k, ang, M, spotM: null, broken: false, fall: 0, vx: 0, vz: 0 });
+      const hx = l.x + fx * reach, hz = l.z + fz * reach;
+      const hh = kind === 'modern' ? 8.44 : 4.35;
+      lampEntryOf.set('lamp:' + l.i, lampEntries.length);
+      lampEntries.push({ x: hx, z: hz, y: y + hh, h: hh, sel: l.sodium ? LAMP_SODIUM : LAMP_LED, r: kind === 'modern' ? 19 : 12.5 });
+      addB({ id: 'lamp:' + l.i, kind: 'lamp', x: l.x, z: l.z, y, r: 0.35, sets: [pole, head], idx: k, ang, M, broken: false, fall: 0, vx: 0, vz: 0 });
     });
-    head.userData.shadow = false; spot.userData.shadow = false;
-    lampSets.push({ kind, list, pole, head, spot });
-    group.add(pole.mesh, head, spot);
+    head.userData.shadow = false;
+    lampSets.push({ kind, list, pole, head });
+    group.add(pole.mesh, head);
   }
   // כתמי אור נוספים (תרנים בנמל ובחניונים)
-  const xs = env.spots || [];
-  let extraSpot = null;
-  if (xs.length) {
-    extraSpot = new THREE.InstancedMesh(spotGeo, spotMat, xs.length);
-    xs.forEach(([x, z, r, c, k], i) => {
-      extraSpot.setMatrixAt(i, pose(x, env.H(x, z) + 0.4, z, 0, r, 1, r));
-      extraSpot.setColorAt(i, tmpC.set(c).multiplyScalar(k));
-    });
-    extraSpot.userData.shadow = false;
-    group.add(extraSpot);
+  // (env.spots: [x, z, r, צבע, k]; r = גובה התורן × 1.7)
+  for (const [x, z, r] of env.spots || []) {
+    const hM = r / 1.7;
+    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: LAMP_MAST, r: Math.min(60, r * 1.15), w: 0.6 });
   }
+  const lampField = buildLampField(lampEntries, U);
+  setLampTint(U);
+  U.uLampSlots.value = LAMP_SLOTS;
+  let lampSlots = LAMP_SLOTS;
   let lastNight = -1;
   function setLampColors(night) {
     for (const set of lampSets) {
@@ -164,13 +180,13 @@ export function buildProps(world, net, signalHeads, env, mats) {
         tmpC.set(base);
         const k2 = off ? 0.05 : 0.22 + night * 3.6;
         set.head.setColorAt(k, tmpC.multiplyScalar(k2));
-        tmpC.set(base);
-        set.spot.setColorAt(k, off ? tmpC.multiplyScalar(0) : tmpC.multiplyScalar(l.sodium ? 0.9 : 0.75));
+        if (lampField.set(lampEntryOf.get('lamp:' + l.i), !off)) lampDirty = true;
       });
       set.head.instanceColor.needsUpdate = true;
-      set.spot.instanceColor.needsUpdate = true;
     }
+    if (lampDirty) { lampField.commit(); lampDirty = false; }
   }
+  let lampDirty = false;
 
   // ---------- רמזורים ----------
   // קבוצת שלב לכל ראש: 0 — הציר של הקשת הראשונה בצומת, 1 — הציר הניצב (המצב ההפוך)
@@ -244,7 +260,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
   if (nH) group.add(sigPole.mesh, sigArm.mesh, sigHead.mesh, lens.mesh);
-  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; (m.mesh || m).userData.shadowMaxDist = 50; });
 
   // ---------- ספסלים, פחים, ברזי כיבוי ותמרורי עצור ----------
   const street = { bench: [], bin: [], hydrant: [], stop: [] };
@@ -477,7 +493,6 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const e = 1 - (1 - t) * (1 - t);
       for (const mesh of b.sets) {
         if (mesh === undefined) continue;
-        if (b.kind === 'lamp' && mesh.geometry === spotGeo) { mesh.setMatrixAt(b.idx, tmpM.makeScale(0, 0, 0)); mesh.instanceMatrix.needsUpdate = true; continue; }
         const base = new THREE.Matrix4();
         mesh.getMatrixAt(b.idx, base);
         if (!b.base) b.base = new Map();
@@ -514,8 +529,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   function frame(night, cam, signalOf) {
     if (Math.abs(night - lastNight) > 0.02) {
       setLampColors(night);
-      spotMat.opacity = night * 0.42;
-      spotMat.visible = night > 0.02;
+      // הטקסטורה מחושבת רק בלילה (ביום — 0 פנסים, אפס עלות)
+      U.uLampSlots.value = night > 0.004 ? lampSlots : 0;
       if (bbMat) bbMat.emissiveIntensity = 0.04 + night * 0.85;
       if (signMat) signMat.emissiveIntensity = night * 0.95;
       lastNight = night;
@@ -535,7 +550,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       if (changed && lens.instanceColor) lens.instanceColor.needsUpdate = true;
     }
     applyFallen();
-    if (cam) for (const m of nears) m.refresh(cam.x, cam.z);
+    if (cam) for (const m of nears) m.refresh(cam.x, cam.z, m.R * nearK);
   }
   if (lens.instanceColor) lens.instanceColor.needsUpdate = true;
   setLampColors(0);
@@ -544,6 +559,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   function setArmMode(v) { if (v !== armMode) { armMode = v; for (const h of signalHeads) h.armState = v; sigState.fill(''); } }
   return {
     armMode: setArmMode,
+    setNearK(k) { if (k !== nearK) { nearK = k; for (const m of nears) m.dirty = true; } },
+    // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
+    setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
+    lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, frame, near,
     breakables, signalHeads, bbAtlas, signAtlas,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

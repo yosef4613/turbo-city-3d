@@ -2,6 +2,7 @@
 // פנסים (עוצמה לכל קבוצת אור), הבזקים (glow — אדיטיבי). מפת סביבה: של render אם יש, אחרת שמיים פשוטים משלנו (PMREM).
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
+import { plateAtlas, plateCell, PLATE_CELL } from './plates.js';
 
 export const MAX_DENTS = 4;
 
@@ -76,10 +77,44 @@ const DOOR_P = `
 const DOOR_DECL = 'attribute float aDoor;\nuniform vec4 uDoor;\n';
 
 // ---- צבע הרכב ----
-export function paintMaterial(color, env) {
+// סוג הצבע לפי הדגם: m — מתכתיות, r — חספוס שכבת הבסיס, f — עוצמת הנצנוץ (flakes), cr — חספוס הלכה (clearcoat)
+const PAINT_DEF = { m: 0.4, r: 0.3, f: 0.2, cr: 0.03 };
+const PAINT_BY = {
+  // מתכתי עמוק, לכה כמו מראה
+  sport: { m: 0.6, r: 0.26, f: 0.26, cr: 0.015 }, wedge: { m: 0.55, r: 0.24, f: 0.24, cr: 0.015 }, comet: { m: 0.62, r: 0.24, f: 0.26, cr: 0.015 },
+  luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
+  // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
+  jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
+  // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
+  taxi: { m: 0.05, r: 0.36, f: 0.04, cr: 0.04 }, police: { m: 0.05, r: 0.36, f: 0.04, cr: 0.04 }, ambulance: { m: 0.03, r: 0.36, f: 0.03, cr: 0.04 },
+  firetruck: { m: 0.05, r: 0.34, f: 0.04, cr: 0.04 }, bus: { m: 0.04, r: 0.4, f: 0.03, cr: 0.06 }, truck: { m: 0.06, r: 0.42, f: 0.04, cr: 0.07 }, tow: { m: 0.06, r: 0.42, f: 0.04, cr: 0.07 },
+  // סירות: ג'לקוט מבריק
+  motorboat: { m: 0.04, r: 0.3, f: 0.03, cr: 0.025 }, yacht: { m: 0.04, r: 0.28, f: 0.02, cr: 0.02 }, fishboat: { m: 0.03, r: 0.45, f: 0.02, cr: 0.1 },
+};
+// "רצפה" לילית (בשיידר): index.js מוריד את envMapIntensity בלילה ל-0.12 — מזה גוזרים nf (0 ביום, 1 בלילה):
+// מגבירים את ההשתקפות של שמי הלילה, מוסיפים אור סביבה כחלחל חלש, ונקודות אור (פנסי רחוב/חלונות) בלכה.
+const NIGHT_FRAG = `
+  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  {
+    float nf = clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
+    radiance *= 1.0 + 3.0 * nf;
+    iblIrradiance += vec3(0.16, 0.2, 0.32) * nf;
+    #ifdef USE_CLEARCOAT
+      clearcoatRadiance *= 1.0 + 2.6 * nf;
+      vec3 rW = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
+      float az = atan(rW.z, rW.x), el = rW.y;
+      // פנסי רחוב: טבעת נקודות חמות מעט מעל האופק; אורות העיר הרחוקים — פס דק באופק
+      float lamp = pow(max(0.0, cos(az * 6.0)), 140.0) * smoothstep(0.05, 0.16, el) * smoothstep(0.42, 0.24, el);
+      float city = pow(max(0.0, cos(az * 23.0 + 1.7)), 30.0) * smoothstep(-0.04, 0.02, el) * smoothstep(0.1, 0.03, el);
+      clearcoatRadiance += (vec3(1.0, 0.78, 0.5) * lamp * 3.5 + vec3(0.9, 0.85, 1.0) * city * 0.7) * nf;
+    #endif
+  }
+  #endif`;
+export function paintMaterial(color, env, type) {
+  const P = PAINT_BY[type] || PAINT_DEF;
   const m = new THREE.MeshPhysicalMaterial({
-    color, metalness: 0.38, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05,
-    envMap: env || null, envMapIntensity: 1, normalMap: flakes(), normalScale: new THREE.Vector2(0.18, 0.18),
+    color, metalness: P.m, roughness: P.r, clearcoat: 1, clearcoatRoughness: P.cr,
+    envMap: env || null, envMapIntensity: 1, normalMap: flakes(), normalScale: new THREE.Vector2(P.f, P.f),
   });
   const dentP = [], dentD = [];
   for (let i = 0; i < MAX_DENTS; i++) { dentP.push(new THREE.Vector4(0, 0, 0, 0)); dentD.push(new THREE.Vector4(0, 0, 0, 0)); }
@@ -105,29 +140,41 @@ export function paintMaterial(color, env) {
         float scuff = clamp(vDent * 0.85 + uWear * 0.35, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.055, 0.05), scuff * 0.7);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.85, scuff);')
-      .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\n');
+      .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\n')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_FRAG);
   };
   m.customProgramCacheKey = () => 'tc3d-paint';
   return m;
 }
 
 // ---- פרטים: צבע לקודקוד + מתכתיות/חספוס ----
-function mrInject(m, extraFrag = '') {
+// o.frag — אחרי emissivemap; o.color — אחרי color_fragment; o.night — רצפה לילית; o.plate — UV ללוחיות
+function mrInject(m, o = {}) {
   m.onBeforeCompile = (sh) => {
     if (m.userData.U) Object.assign(sh.uniforms, m.userData.U);
-    sh.vertexShader = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;');
-    sh.fragmentShader = 'varying vec2 vMR;\nvarying float vGrp;\n' + (m.userData.U ? 'uniform float uL[8];\nuniform vec3 uLC[8];\n' : '') + sh.fragmentShader
+    const pv = o.plate ? 'varying vec2 vPUv;\n' : '';
+    sh.vertexShader = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n' + pv + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;' + (o.plate ? ' vPUv = uv;' : ''));
+    let fs = sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vMR.y;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vMR.x;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + extraFrag);
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || ''));
+    if (o.color) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color);
+    if (o.night) fs = fs.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_DETAIL);
+    sh.fragmentShader = 'varying vec2 vMR;\nvarying float vGrp;\n' + pv + (m.userData.U ? 'uniform float uL[8];\nuniform vec3 uLC[8];\n' : '') + (o.plate ? 'uniform sampler2D uPlateTex;\nuniform vec4 uPlate;\n' : '') + fs;
   };
 }
+// כמו NIGHT_FRAG, בלי הלכה: הפרטים (כרום, גלגלים) לא נבלעים בשחור בלילה
+const NIGHT_DETAIL = `
+  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+    radiance *= 1.0 + 2.0 * clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
+    iblIrradiance += vec3(0.1, 0.13, 0.2) * clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
+  #endif`;
 
 const shared = {};
 export function detailMaterial(env) {
   if (!shared.detail) {
     shared.detail = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-    mrInject(shared.detail);
+    mrInject(shared.detail, { night: true });
     shared.detail.customProgramCacheKey = () => 'tc3d-detail';
   }
   return shared.detail;
@@ -141,6 +188,8 @@ export function glassMaterial(env) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = DOOR_DECL + sh.vertexShader.replace('#include <beginnormal_vertex>', DOOR_N).replace('#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P);
+    // בלילה: השתקפות שמי הלילה בשמשות (לא חור שחור)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_DETAIL);
   };
   m.customProgramCacheKey = () => 'tc3d-glass';
   glassAll.add(m);
@@ -158,12 +207,26 @@ export function sharedEnvIntensity(k) {
 }
 
 // ---- פנסים: עוצמה לכל קבוצה ----
-export function lightMaterial(env) {
+// הלוחיות (קבוצות 8/9) באותה רשת: צבע מהאטלס, התא לפי plateSeed (מזהה הרכב/הלוחית). האחורית מוארת כשהפנסים דולקים.
+const LIGHT_EMIT = `int gi = int(vGrp + 0.5);
+  if (gi < 8) {
+    // עדשה דולקת: ליבה כמעט לבנה (bloom) והצבע סביבה; כבויה — רק הצבע של העדשה
+    vec3 lc = uLC[gi] * uL[gi];
+    totalEmissiveRadiance += lc + vec3(max(lc.r, max(lc.g, lc.b))) * 0.22 * smoothstep(0.6, 1.2, uL[gi]);
+  } else if (gi == 9) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * smoothstep(0.5, 1.0, uL[0]);`;
+// הדגימה מחוץ ל-if (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
+const PLATE_COLOR = `{
+    vec2 pIn = vec2(4.0 / 256.0, 4.0 / 64.0);
+    vec3 pt = texture2D(uPlateTex, uPlate.xy + (pIn + clamp(vPUv, 0.0, 1.0) * (1.0 - 2.0 * pIn)) * uPlate.zw).rgb;
+    diffuseColor.rgb = mix(diffuseColor.rgb, pt, step(7.5, vGrp));
+  }`;
+export function lightMaterial(env, plateSeed) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
   const L = new Array(8).fill(0);
   const LC = LIGHT_COLORS.map((c) => new THREE.Color(c).multiplyScalar(3.2));
-  m.userData.U = { uL: { value: L }, uLC: { value: LC } };
-  mrInject(m, 'int gi = int(vGrp + 0.5);\n totalEmissiveRadiance += uLC[gi] * uL[gi];');
+  const cell = plateCell(plateSeed);
+  m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) } };
+  mrInject(m, { frag: LIGHT_EMIT, color: PLATE_COLOR, plate: true });
   m.customProgramCacheKey = () => 'tc3d-lights';
   return m;
 }
@@ -173,6 +236,8 @@ const GLOW_VS = `
 attribute vec2 aCorner; attribute float aGrp; attribute float aSize; attribute vec3 aCol; attribute float aFlat; attribute vec3 aDir;
 uniform float uL[8]; uniform float uBeam;
 varying vec2 vUv; varying vec3 vCol; varying float vI; varying float vFlat;
+#include <common>
+#include <logdepthbuf_pars_vertex>
 void main() {
   int gi = int(aGrp + 0.5);
   float I = uL[gi];
@@ -183,6 +248,7 @@ void main() {
     vec3 p = position + aDir * aCorner.y + side * aCorner.x * aSize * (0.25 + 1.1 * aCorner.y);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     if (vI < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    #include <logdepthbuf_vertex>
     return;
   }
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -192,22 +258,25 @@ void main() {
   vI = I * facing;
   float dist = length(mv.xyz);
   mv.xyz += toCam * 0.25;
-  float s = aSize * (0.55 + 0.45 * min(I, 1.5)) * (1.0 + dist * 0.012);
+  float s = aSize * 0.72 * (0.55 + 0.45 * min(I, 1.5)) * (1.0 + dist * 0.012);
   mv.xy += aCorner * s;
   gl_Position = projectionMatrix * mv;
   if (vI < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <logdepthbuf_vertex>
 }`;
 const GLOW_FS = `
 varying vec2 vUv; varying vec3 vCol; varying float vI; varying float vFlat;
 uniform float uNight;
+#include <logdepthbuf_pars_fragment>
 void main() {
+  #include <logdepthbuf_fragment>
   float f;
   if (vFlat > 0.5 && vFlat < 1.5) {
     float along = vUv.y; float across = abs(vUv.x);
     f = pow(1.0 - along, 1.6) * smoothstep(1.0, 0.2, across) * smoothstep(0.0, 0.12, along) * 0.2;
   } else {
     float r2 = dot(vUv, vUv);
-    f = (exp(-r2 * 9.0) * 1.1 + exp(-r2 * 3.0) * 0.22) * clamp(1.0 - r2, 0.0, 1.0);
+    f = (exp(-r2 * 10.0) * 0.6 + exp(-r2 * 3.0) * 0.1) * clamp(1.0 - r2, 0.0, 1.0);
     f *= (0.35 + 0.65 * uNight);
   }
   gl_FragColor = vec4(vCol * vI * f, 1.0);
@@ -221,3 +290,44 @@ export function glowMaterial(lightU) {
 }
 
 export { LG };
+
+// ---- להבת ניטרו: אדיטיבי, צבעים מעל 1 כדי שה-bloom יתפוס; חומר אחד משותף לכל הרכבים (uT — הזמן) ----
+const FLAME_VS = `
+attribute float aT; attribute float aL;
+uniform float uT;
+varying float vT; varying float vL; varying float vF;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  vT = aT; vL = aL;
+  vec3 p = position;
+  float w = sin(uT * 47.0 + aT * 9.0 + aL * 2.0) * 0.012 + sin(uT * 31.0 - aT * 13.0) * 0.008;
+  p.x += w * aT; p.y += w * aT * 0.7;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vF = 1.0;
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}`;
+const FLAME_FS = `
+uniform float uT;
+varying float vT; varying float vL; varying float vF;
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  float fl = 0.82 + 0.18 * sin(uT * 61.0 + vT * 17.0);
+  float a = pow(1.0 - vT, 1.4) * smoothstep(0.0, 0.08, vT + 0.04) * fl;
+  // ליבה כחולה־לבנה בפתח, חיצוני כתום שנעשה סגלגל בקצה
+  vec3 outer = mix(vec3(2.2, 0.85, 0.22), vec3(0.9, 0.25, 0.5), smoothstep(0.3, 1.0, vT));
+  vec3 core = mix(vec3(1.3, 1.8, 3.2), vec3(1.8, 1.0, 0.5), vT);
+  vec3 c = vL > 0.5 ? core : outer;
+  gl_FragColor = vec4(c * a * (vL > 0.5 ? 0.55 : 0.32), 1.0);
+}`;
+let flameMat = null;
+export function flameMaterial() {
+  if (flameMat) return flameMat;
+  flameMat = new THREE.ShaderMaterial({
+    vertexShader: FLAME_VS, fragmentShader: FLAME_FS, uniforms: { uT: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  });
+  return flameMat;
+}

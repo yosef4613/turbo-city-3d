@@ -1,0 +1,51 @@
+// שטחים שאסור שתצמח בהם צמחייה (סבב 4), מעבר למה שב-world.json:
+//   · שדה התעופה של city — המסלול, ציר ההסעה והקישורים, הרחבה (ומצולעי האספלט הנוספים). הגאומטריה — עותק של
+//     החלק הרלוונטי מ-airportLayout (src/systems/city/airport/layout.js; מערכת לא מייבאת מתיקייה של מערכת אחרת).
+//     כשמשנים שם את המסלול / ציר ההסעה / הרחבה / paved — לעדכן כאן.
+//   · מגרש הבית של יוסף (home) — המלבן (בכיוון הבית) סביב החדרים והחניה, מ-data/home (home.json + model.json),
+//     באותה המרה מקומי → עולם כמו ב-src/systems/home. ה-api של home לא חושף את המגרש (רק נקודה ומרכז).
+// פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
+
+const bbox = (poly) => {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return { x0, x1, z0, z1 };
+};
+const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const findArea = (world, id, kind) => (world.areas || []).find((a) => a.id === id) || (world.areas || []).find((a) => a.kind === kind);
+
+// שדה התעופה: [המסלול, הקישור המערבי, הקישור המזרחי, ציר ההסעה, הרחבה] (כמו runway / paved ב-airportLayout)
+export function airportKeepOut(world) {
+  if (!world) return [];
+  const rw = findArea(world, 'runway', 'runway');
+  const term = (world.buildings || []).find((b) => b.poi === 'airport_terminal') || (world.buildings || []).find((b) => b.style === 'terminal');
+  if (!rw || !Array.isArray(rw.poly) || !term || !Array.isArray(term.poly)) return [];
+  const R = bbox(rw.poly), T = bbox(term.poly);
+  const runway = { x0: R.x0, x1: R.x1, z: (R.z0 + R.z1) / 2, w: R.z1 - R.z0 };
+  const zFace = T.z1;
+  const taxi = { z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };
+  const apron = { x0: 1480, x1: 2236, z0: zFace, z1: taxi.z - taxi.w / 2 };
+  const hw = taxi.w / 2, xW = taxi.x0, xE = taxi.x1;
+  return [
+    rect(R.x0, R.z0, R.x1, R.z1),
+    rect(xW - hw, taxi.z - hw, xW + hw, runway.z - runway.w / 2 + 2),
+    rect(xE - hw, taxi.z - hw, xE + hw, runway.z - runway.w / 2 + 2),
+    rect(xW - 30, taxi.z - hw, xE + 30, taxi.z + hw),
+    rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+  ];
+}
+
+// מגרש הבית: המלבן המקומי סביב החדרים (שתי הקומות) והחניה (drive), עם שוליים; → 4 פינות בעולם
+export function homeKeepOut(cfg, model, margin = 1.5) {
+  if (!cfg || !Array.isArray(cfg.origin) || !Number.isFinite(cfg.rotY)) return [];
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+  // החדרים: z מקומי = ‎-y של המודל (כמו plan.js)
+  for (const F of Object.values((model && model.floors) || {})) for (const r of (F && F.rooms) || []) for (const p of r.poly || []) add(p[0], -p[1]);
+  for (const d of cfg.drive || []) { add(d.x0, d.z0); add(d.x1, d.z1); }
+  if (x0 > x1) { add(-16, -16); add(2, 16); } // בלי מודל — מלבן ברירת מחדל סביב הבית
+  x0 -= margin; x1 += margin; z0 -= margin; z1 += margin;
+  const c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY), ox = cfg.origin[0], oz = cfg.origin[1];
+  const W = (x, z) => [ox + x * c + z * s, oz - x * s + z * c]; // כמו toWorld של home
+  return [[W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)]];
+}

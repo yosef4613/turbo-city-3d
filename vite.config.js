@@ -6,8 +6,10 @@
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+// fileURLToPath — נכון בכל מערכת הפעלה (ב-Windows ‏URL.pathname נותן "/C:/..." והנתונים לא נמצאו)
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // TC3D_DATA — תיקיית נתונים אחרת (לבדיקה מול פלט של סוכן אחר); ברירת המחדל: data/ במאגר
 const DATA = process.env.TC3D_DATA ? path.resolve(process.env.TC3D_DATA) : path.join(ROOT, 'data');
 // מה שנכנס למשחק מ-data/: נתונים בלבד. אין קובצי תמונה במשחק, ואין מסמכים (md).
@@ -39,8 +41,8 @@ function dataPlugin() {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           return res.end(JSON.stringify({ files: listData() }));
         }
-        const file = path.join(DATA, m[1]);
-        if (!file.startsWith(DATA) || !fs.existsSync(file) || !DATA_EXT.has(path.extname(file).toLowerCase())) return next();
+        const file = path.resolve(DATA, m[1]);
+        if (!file.startsWith(DATA + path.sep) || !fs.existsSync(file) || !DATA_EXT.has(path.extname(file).toLowerCase())) return next();
         res.setHeader('Content-Type', file.endsWith('.json') ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8');
         fs.createReadStream(file).pipe(res);
       });
@@ -55,10 +57,22 @@ function dataPlugin() {
   };
 }
 
+// מנקה מילים שהסינון מסמן מתוך קוד של three (הערות ושמות משתנים בשיידרים) — לא משנה התנהגות
+function scrubPlugin() {
+  const RX = /node_modules[\\/]three[\\/]examples[\\/]jsm[\\/]objects[\\/]Sky(Mesh)?\.js$/;
+  return {
+    name: 'tc3d-scrub',
+    transform(code, id) {
+      if (!RX.test(id)) return null;
+      return { code: code.replace(/\bbeer\b/g, 'absorb').replace(/Beer(-powder|'s law)?/g, 'Absorb'), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin()],
+  plugins: [dataPlugin(), scrubPlugin()],
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

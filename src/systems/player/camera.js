@@ -11,10 +11,13 @@ const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
 const angDamp = (a, b, lambda, dt) => angleLerp(a, b, 1 - Math.exp(-lambda * dt));
 
 export const DRIVE_MODES = ['chase', 'far', 'near', 'hood'];
+// סבב 4 (משוב הבעלים: "המצלמה נמוכה מדי. אני לא רואה אם יש בכלל רכב לפניי"): chase גבוהה יותר — ‎1.9 + 0.85·H מעל
+// הקרקע (≈ 3.1 מ' ברכב רגיל, ≈ 4.5 מ' באוטובוס), ומסתכלת מעל הגג (H + 0.4), ‏4 מ' קדימה ועד 12 מ' במהירות: הרכב בשליש
+// התחתון, ורואים מעליו את הכביש ואת הרכב שלפנינו. far — גבוה ורחוק יותר; near — נשארת נמוכה (up: 0 — המבט הישן)
 const MODE = {
-  chase: { dist: 1.0, height: 1.0, fov: 62, look: 1.0 },
-  far: { dist: 1.42, height: 1.3, fov: 60, look: 1.0 },
-  near: { dist: 0.72, height: 0.82, fov: 66, look: 0.95 },
+  chase: { dist: 1.0, height: 1.0, fov: 62, look: 1.0, up: 1 },
+  far: { dist: 1.38, height: 1.3, fov: 60, look: 1.0, up: 1 },
+  near: { dist: 0.72, height: 0.82, fov: 66, look: 0.95, up: 0 },
 };
 
 export function createCameraRig() {
@@ -25,7 +28,7 @@ export function createCameraRig() {
   // מעבר
   const blend = { on: false, t: 0, dur: 0.6, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 60, anchor: new THREE.Vector3() };
   // מצב הרדיפה
-  const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0 };
+  const ch = { yaw: 0, pitch: 0, dist: 7, y: 0, lag: 0, roll: 0, acc: 0, lastSpeed: 0, lastYaw: null, yawRate: 0, coll: 99, lookBack: 0, orbitY: 0, orbitP: 0, idle: 99, look: new THREE.Vector3(), vy: 0, cpitch: 0 };
   const ft = { yaw: 0, pitch: -0.2, coll: 99, dist: 3.5 };
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
   let shake = 0, shakeT = 0;
@@ -147,11 +150,14 @@ export function createCameraRig() {
         ch.lag = damp(ch.lag, clamp(ch.acc * 0.055, -0.7, 1.1), 3.5, dt);
         const L = c.len || 4.6, H = c.h || 1.45;
         const baseDist = (L * 0.9 + 3.0) * md.dist;
-        const wantDist = baseDist + 2.3 * sf * md.dist + ch.lag;
+        const wantDist = baseDist + (md.up ? 1.8 : 2.3) * sf * md.dist + ch.lag;
         ch.dist = damp(ch.dist, wantDist, 3, dt);
-        const height = (1.25 + H * 0.55) * md.height;
+        const height = (md.up ? 1.9 + H * 0.85 : 1.25 + H * 0.55) * md.height;
         const yaw = ch.yaw + ch.orbitY + ch.lookBack;
-        const pitch = ch.orbitP;
+        // סבב 4: עוקבים בעדינות אחרי הנטייה של הרכב (עלייה/ירידה, רמפת גשר) — המצלמה נשארת "על קו השיפוע" מאחור.
+        // באוויר — מחזיקים את הערך (בלי לטלטל את המצלמה עם הסיבוב של הרכב)
+        if (!c.airborne) ch.cpitch = damp(ch.cpitch, clamp(Math.asin(clamp(fwd.y, -1, 1)), -0.45, 0.45), 2.5, dt);
+        const pitch = ch.orbitP - ch.cpitch * 0.85;
         // גובה: מסנן איטי (קפיצות ומהמורות לא מטלטלות)
         const vyRate = c.airborne ? 2.2 : 7;
         ch.y = damp(ch.y, anchor.y, vyRate, dt);
@@ -165,8 +171,9 @@ export function createCameraRig() {
         const gy = info.env.ground(dPos.x, dPos.z) + 0.4;
         if (dPos.y < gy) dPos.y = gy;
         // נקודת מבט: מעט קדימה לפי המהירות
-        const ahead = (1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
-        ch.look.set(anchor.x + fwd.x * ahead, ch.y + H * 0.62 * md.look + 0.55, anchor.z + fwd.z * ahead);
+        const ahead = (md.up ? 4 + clamp(sp * 0.3, -1, 8) : 1.5 + clamp(sp * 0.13, -1, 4.5)) * (info.lookBack ? -1 : 1);
+        const lookY = md.up ? H + 0.4 : H * 0.62 * md.look + 0.55;
+        ch.look.set(anchor.x + fwd.x * ahead, ch.y + lookY + Math.sin(ch.cpitch) * ahead, anchor.z + fwd.z * ahead);
         // נטייה בסיבובים
         ch.roll = damp(ch.roll, clamp(-ch.yawRate * Math.abs(sp) * 0.0035, -0.065, 0.065), 4, dt);
         lookQuat(dQuat, dPos, ch.look, ch.roll);

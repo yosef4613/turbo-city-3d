@@ -2,22 +2,49 @@
 // התנגשויות (collide.js), אפקטים (fx.js), ומגרש ניסוי ב-?test=vehicles (testground.js).
 // "רכב אחד, שני נהגים": הרכב לא קורא מקלדת — מי שנוהג (player / traffic / police / missions) כותב setControls.
 // דרגות סימולציה: full (השחקן + 8 הקרובים אליו) · simple (קינמטי, רחוקים) · sleep (חונים בלי תנועה). הכול דטרמיניסטי.
+//
+// ---- החוזה המלא (12.5 + התוספות שנסגרו בסבב 3) ----
+// telemetry(vid) → {
+//   rpm, gear (‎-1 רוורס, 0 ניוטרל), load 0..1, onGround, airborne, kmh, speed (מ"ש, עם סימן),
+//   nitro    — כמות הניטרו שנשארה 0..1 (לא "פועל"!) · nitroOn — הניטרו פועל עכשיו (בוליאני; ללהבה, לקול, לממשק)
+//   siren    — הצופר פועל (רק לרכבי חירום) · lights — הפנסים דולקים
+//   brake    — עוצמת הבלימה 0..1 · braking — brake > 0.1 · handbrake — בלם יד
+//   slip     — עוצמת ההחלקה של הצמיגים 0..1 (המרבית) · slipMs — מהירות ההחלקה במ"ש
+//   drift    — זווית ההחלקה של הגוף במעלות (חיובי/שלילי לפי הצד; |drift| > 15 ≈ דריפט)
+//   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline,
+//   pitch, roll — נטיית המרכב במעלות (סבב 4; pitch חיובי = האף למעלה) }
+// state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
+// setControls(vid, {..., keys}) — סבב 4: keys: 1 = הקלט מהמקלדת של השחקן (player כותב אותו): S בעמידה = רוורס (והדוושות
+//   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
+//   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
+// doors(vid) → [{role:'driver'|'passenger', x,y,z, heading}] — נקודות העמידה ליד הדלתות בעולם (driver = שמאל).
+// setDoor(vid, 'left'|'right', 0..1) → bool — פתיחת הדלת הקדמית (אנימציה בשיידר; רק kind 'car'). מי שפותח — סוגר (0).
+// seat(vid, 'driver'|'passenger') → {x,y,z, eye:{x,y,z}} — המושב ונקודת העין במערכת המקומית של object3d(vid)
+//   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
+// setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
+// חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair } from './collide.js';
 import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 
-const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
+// keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
+// שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
+const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
 const LOD_FAR = 70;
 const DRAW_MAX = 900;
+// איכות נמוכה (סבב 3, מהירות שלב 2 — HD 620: החוט הראשי הוא הצוואר): פחות רכבים בפיזיקה המלאה, רכבים פשוטים
+// רחוקים מתעדכנים בחצי מהצעדים (בצעד שבין לבין — המשך בקו ישר לפי המהירות, בלי שאילתות קרקע ובלי התנגשויות),
+// וטווח ציור קצר יותר (הערפל והגודל על המסך מסתירים)
+const LOW = { fullN: 4, fullR: 200, halfR: 140, drawMax: 560 };
 const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
@@ -84,8 +111,8 @@ export default function create() {
     grp.rotation.order = 'YXZ';
     grp.name = 'vehicle-' + v.id;
     const e = envMap();
-    const paint = paintMaterial(v.color, e);
-    const lightM = lightMaterial(e);
+    const paint = paintMaterial(v.color, e, v.type);
+    const lightM = lightMaterial(e, v.plate || v.id);
     const glowM = glowMaterial(lightM.userData.U);
     const shell = new THREE.Mesh(G.shell, paint);
     const glass = new THREE.Mesh(G.glass, glassMaterial(e));
@@ -104,6 +131,15 @@ export default function create() {
       wheels.frustumCulled = false;
       grp.add(wheels);
     }
+    // להבת ניטרו (קריאת ציור אחת, רק כשהניטרו פועל)
+    let flame = null;
+    if (G.flame) {
+      flame = new THREE.Mesh(G.flame, flameMaterial());
+      flame.visible = false;
+      flame.renderOrder = 5;
+      flame.frustumCulled = false;
+      grp.add(flame);
+    }
     const glassM = glass.material;
     if (G.door) {
       // ציר הדלת הקדמית: z בקצה הקדמי, x — רוחב הצד שם
@@ -113,7 +149,7 @@ export default function create() {
       paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
       glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
     }
-    v.vis = { grp, shell, glass, detail, lights, glow, wheels, paint, lightM, glowM, glassM, lod: false, dents: [] };
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: false, dents: [] };
     root.add(grp);
   }
 
@@ -139,8 +175,9 @@ export default function create() {
         v.lastHitT = simT; v.lastHitDv = dv;
       }
       if (dv > 4.5) {
-        const k = Math.pow(dv - 4.5, 1.25) / 150 * (v.ph.m > 3000 ? 0.45 : 1);
-        damage(v, k);
+        // סבב 4 (משוב הבעלים: "התחיל לצאת עשן שחור ואש, ואין לי איך להמשיך"): נזק רק מעל ~22 קמ"ש מכה, ומתון יותר —
+        // נגיחה ב-70 קמ"ש ≈ 0.12 (היה 0.20), ב-36 קמ"ש ≈ 0.02 (היה 0.06). עשן רק אחרי כמה מכות חזקות, אש — רק כשהרכב הושבת.
+        if (dv > 6) damage(v, (Math.pow(dv - 6, 1.3) / 260) * (v.ph.m > 3000 ? 0.45 : 1));
         if (dir) addDent(v, x, z, dir, dv);
       }
     },
@@ -149,6 +186,8 @@ export default function create() {
 
   function damage(v, amt) {
     if (amt <= 0 || v.destroyed) return;
+    amt *= v.damageMul != null ? v.damageMul : 1; // setDamageMul (משימות: 0.3 בהדרכה)
+    if (amt <= 0) return;
     const before = v.damage;
     v.damage = Math.min(1, v.damage + amt);
     if (Math.floor(before * 20) !== Math.floor(v.damage * 20) || v.damage >= 1) ctx.emit('vehicle:damaged', { vid: v.id, damage: Math.round(v.damage * 100) / 100 });
@@ -319,13 +358,53 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // repair(vid) → bool: כמו חדש — destroyed=false, נזק 0, בלי שקעים, בלי עשן ואש (הם נגזרים מהנזק), האורות חוזרים, נוסע
     repair(id) {
       const v = list.get(id);
-      if (!v) return;
-      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false;
+      if (!v) return false;
+      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false; v.waterT = 0;
+      v.flipT = 0; v.lastHitDv = 0;
       syncDents(v);
       if (v.vis) v.vis.paint.color.set(v.color);
+      wake(v);
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
+      return true;
+    },
+    // setDamageMul(vid, k) → bool: מקדם נזק לרכב (ברירת מחדל 1; 0 — בלי נזק; עד 5). המשימות: 0.3 בהדרכה
+    setDamageMul(id, k) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(Number(k))) return false;
+      v.damageMul = Math.max(0, Math.min(5, Number(k)));
+      return true;
+    },
+    // respawnNear(vid, {x,z}?) → {x,z,heading}|null: "גרר" — הרכב מתוקן ומוצב על הכביש הקרוב (ליד הנקודה, או ליד הרכב),
+    // בכיוון הכביש, במקום פנוי מרכבים אחרים. פולט vehicle:respawned {vid,x,z,heading}
+    respawnNear(id, at) {
+      const v = list.get(id);
+      if (!v) return null;
+      const o = at && Number.isFinite(Number(at.x)) ? { x: Number(at.x), z: Number(at.z) } : originOf(v, new THREE.Vector3());
+      const C = ctx.api('city');
+      let pose = null;
+      for (const r of [0, 12, -12, 24, -24, 40, -40, 60]) {
+        const base = C && C.nearestRoad ? C.nearestRoad(o.x, o.z, 250) : null;
+        if (!base) break;
+        const nr = r ? C.nearestRoad(base.x + Math.sin(base.heading) * r, base.z - Math.cos(base.heading) * r, 60) : base;
+        if (!nr || !Number.isFinite(nr.x)) continue;
+        let free = true;
+        for (const u of list.values()) {
+          if (u === v) continue;
+          const uo = originOf(u, _v);
+          if ((uo.x - nr.x) ** 2 + (uo.z - nr.z) ** 2 < (u.info.len * 0.5 + v.info.len * 0.5 + 1.5) ** 2) { free = false; break; }
+        }
+        if (free) { pose = { x: nr.x, z: nr.z, heading: Number.isFinite(nr.heading) ? nr.heading : v.heading }; break; }
+      }
+      if (!pose) pose = { x: o.x, z: o.z, heading: v.heading };
+      api.repair(id);
+      api.teleport(id, pose);
+      v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+      const out = { x: Math.round(pose.x * 10) / 10, z: Math.round(pose.z * 10) / 10, heading: Math.round(pose.heading * 1000) / 1000 };
+      ctx.emit('vehicle:respawned', { vid: id, ...out });
+      return out;
     },
     setUpgrades(id, u = {}) {
       const v = list.get(id);
@@ -357,6 +436,9 @@ export default function create() {
         speed: v.speed, kmh: Math.round(Math.abs(v.speed) * KMH), drift: Math.round((v.beta * 180) / Math.PI), airborne: !!v.air,
         braking: v.controls.brake > 0.1, handbrake: !!v.controls.handbrake, damage: v.damage, inWater: !!v.inWater,
         ev: !!v.info.ev, kind: v.info.kind, lights: lightsOn(v), siren: !!v.siren, tier: v.sleep ? 'sleep' : v.tier, redline: v.ph.redline,
+        // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
+        pitch: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10,
+        roll: Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10,
       };
     },
     setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
@@ -432,24 +514,32 @@ export default function create() {
       const pp = P && P.position();
       if (pp && Number.isFinite(pp.x)) { fx0 = pp.x; fz0 = pp.z; }
     }
-    const cand = [];
+    const cand = _cand;
+    cand.length = 0;
     for (const v of list.values()) {
+      v._d2 = -1;
       if (v.towedBy) { v.tier = 'towed'; continue; }
       let want;
       if (v.forced) want = v.forced;
       else if (v.driver === 'player') want = 'full';
       else if (fx0 == null) want = 'full';
-      else { cand.push([(v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2, v]); continue; }
+      else { v._d2 = (v.p.x - fx0) ** 2 + (v.p.z - fz0) ** 2; cand.push(v); continue; }
       setTier(v, want);
     }
-    cand.sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : 1));
+    cand.sort(byD2);
+    const fullN = lowQ ? LOW.fullN : FULL_N, fullR = lowQ ? LOW.fullR : FULL_R;
     let n = 0;
-    for (const [d2, v] of cand) {
-      const full = !v.sleep && n < FULL_N && d2 < FULL_R * FULL_R;
+    for (let i = 0; i < cand.length; i++) {
+      const v = cand[i];
+      const full = !v.sleep && n < fullN && v._d2 < fullR * fullR;
       if (full) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
+  const _cand = [];
+  const byD2 = (a, b) => a._d2 - b._d2 || (a.id < b.id ? -1 : 1);
+  // מפתח מספרי לזוג (במקום מחרוזת 'v1|v2' בכל בדיקה)
+  const numOf = (v) => v._num || (v._num = Number(String(v.id).slice(1)) || 0);
   function setTier(v, t) {
     if (v.tier === t) return;
     if (t === 'full' && v.tier === 'simple') {
@@ -476,14 +566,27 @@ export default function create() {
   }
 
   const _pairs = new Map();
+  const _pool = [];
+  const _done = new Set();
+  let lowQ = false, stepNo = 0, testMode = false;
   function update(dt) {
     const t0 = performance.now();
     simT += dt;
+    stepNo++;
+    { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode; }
     chooseTiers();
     // 1) צעד לכל רכב פעיל
+    const halfR2 = LOW.halfR * LOW.halfR;
     for (const v of list.values()) {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
+      v._coast = false;
       if (v.sleep || v.tier === 'towed') continue;
+      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות
+      if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && ((stepNo + numOf(v)) & 1)) {
+        v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
+        v._coast = true;
+        continue;
+      }
       ground.setCurrent(null);
       if (v.tier === 'full') stepFull(v, dt, E); else stepSimple(v, dt, E);
       if (!Number.isFinite(v.p.x) || !Number.isFinite(v.p.y) || !Number.isFinite(v.q.w)) {
@@ -494,20 +597,23 @@ export default function create() {
     for (const v of list.values()) if (v.towing) { const c = list.get(v.towing); if (c) stepTow(v, c); }
     // 2) התנגשויות: סטטי
     for (const v of list.values()) {
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.tier === 'towed' || v._coast) continue;
       collideStatic(v, statics, E, staticExtra(v));
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
     // 3) רכב מול רכב (רשת מרחבית)
     _pairs.clear();
     const cell = 14;
+    let pi = 0;
     for (const v of list.values()) {
       if (v.tier === 'towed') continue;
       const k = Math.floor(v.p.x / cell) * 100003 + Math.floor(v.p.z / cell);
-      if (!_pairs.has(k)) _pairs.set(k, []);
-      _pairs.get(k).push(v);
+      let l = _pairs.get(k);
+      if (!l) { l = _pool[pi] || (_pool[pi] = []); pi++; l.length = 0; _pairs.set(k, l); }
+      l.push(v);
     }
-    const done = new Set();
+    const done = _done;
+    done.clear();
     for (const v of list.values()) {
       if (v.sleep || v.tier === 'towed') continue;
       const ci = Math.floor(v.p.x / cell), cj = Math.floor(v.p.z / cell);
@@ -516,7 +622,8 @@ export default function create() {
         if (!l) continue;
         for (const o of l) {
           if (o === v) continue;
-          const key = v.id < o.id ? v.id + '|' + o.id : o.id + '|' + v.id;
+          const na = numOf(v), nb = numOf(o);
+          const key = na < nb ? na * 1e7 + nb : nb * 1e7 + na;
           if (done.has(key)) continue;
           done.add(key);
           const rr = (v.info.len + o.info.len) * 0.5 + 0.5;
@@ -541,9 +648,10 @@ export default function create() {
 
   // מכשולים מ-city (כשאין בניינים ב-world.json)
   function staticExtra(v) {
-    if (statics.count() > 0 || tg && tg.inside(v.p.x, v.p.z)) return null;
+    if (tg && tg.inside(v.p.x, v.p.z)) return null;
     const C = ctx.api('city');
-    const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4);
+    // יש מצולעי בניינים מ-world.json → מ-city רק מעקות הגשרים (B09)
+    const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4, statics.count() > 0 ? 'rail' : undefined);
     if (!boxes || !boxes.length) return null;
     const out = [];
     for (const b of boxes) {
@@ -551,7 +659,8 @@ export default function create() {
       let P = boxCache.get(key);
       if (!P) {
         const a = new Float64Array([b.minX, b.minZ, b.maxX, b.minZ, b.maxX, b.maxZ, b.minX, b.maxZ]);
-        P = { pts: a, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, h: b.h || 8, base: 0, top: b.h || 8, id: b.id, kind: 'building' };
+        const base = b.rail ? b.y0 : 0, top = b.rail ? b.y1 : b.h || 8;
+        P = { pts: a, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, h: top - base, base, top, id: b.id, kind: b.rail ? 'rail' : 'building' };
         if (boxCache.size > 4000) boxCache.clear();
         boxCache.set(key, P);
       }
@@ -576,6 +685,7 @@ export default function create() {
     const cam = R && R.camera();
     const dtR = Math.min(0.1, real || 1 / 60);
     realT += dtR;
+    flameMaterial().uniforms.uT.value = realT % 1000;
     if (cam) _cam.copy(cam.position);
     const night = !!(R && R.isNight());
     const sd = R && R.sunDirection();
@@ -589,7 +699,7 @@ export default function create() {
       if (!vis) continue;
       applyFrame(v, v.sleep ? 1 : alpha);
       const d = vis.grp.position.distanceTo(_cam);
-      vis.grp.visible = d < DRAW_MAX;
+      vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
       // רמת פירוט
       const far = d > LOD_FAR && v.info.kind !== 'boat';
@@ -639,6 +749,10 @@ export default function create() {
       L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.ds && (v.info.ds.feat || []).includes('taxiSign') ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
       vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;
       vis.glowM.uniforms.uNight.value = night ? 1 : 0.45;
+      if (vis.flame) {
+        const fOn = !!v.nitroOn && !v.destroyed;
+        vis.flame.visible = fOn;
+      }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
       // אפקטים
       if (d < 140) emitFx(v, dtR);
@@ -650,8 +764,8 @@ export default function create() {
 
   function updateSpot(v) {
     if (!spot) return;
-    if (!v) { spot.intensity = 0; spot.visible = false; return; }
-    spot.visible = true;
+    // הפנס תמיד "גלוי" (בעוצמה 0 כשכבוי): מספר האורות קבוע — אחרת כל החומרים המוארים עוברים קומפילציה מחדש
+    if (!v) { spot.intensity = 0; return; }
     const g = v.vis.grp;
     g.updateMatrixWorld();
     const L = v.info.len;
@@ -690,8 +804,8 @@ export default function create() {
         } else w.skidLast = null;
       } else w.skidLast = null;
     }
-    // עשן נזק ואש
-    if (v.damage > 0.5 || v.destroyed) {
+    // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
+    if (v.damage > 0.6 || v.destroyed) {
       const front = info.kind === 'boat' ? 0 : -info.len / 2 + (info.kind === 'car' ? info.d.hood * 0.45 : 0.8);
       const hy = info.kind === 'car' ? info.d.nose + 0.05 : info.h * 0.6;
       _p.set(0, hy, front).applyMatrix4(M);
@@ -701,16 +815,19 @@ export default function create() {
         const c = heavy ? 0.12 : 0.55;
         fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.6 + v.vel.x * 0.4, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6 + v.vel.z * 0.4, life: 0, max: 2.5 + Math.random() * 1.5, s0: 0.3, s1: heavy ? 3.2 : 2.2, a0: heavy ? 0.6 : 0.38, rot: Math.random() * 6, vr: (Math.random() - 0.5), r: c, g: c, b: c * 1.05, seed: Math.random(), drag: 0.6, lift: 0.5 });
       }
-      if (heavy) {
+      if (v.destroyed) {
         const nf = poissonish(30 * dt, v.vis);
         for (let k = 0; k < nf; k++) fx.fire.spawn({ x: _p.x + (Math.random() - 0.5) * 0.6, y: _p.y - 0.05, z: _p.z + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.3, vy: 1.5 + Math.random() * 1.2, vz: (Math.random() - 0.5) * 0.3, life: 0, max: 0.35 + Math.random() * 0.35, s0: 0.45, s1: 0.12, a0: 0.9, rot: Math.random() * 6, vr: 2, r: 1, g: 0.42 + Math.random() * 0.2, b: 0.08, seed: Math.random(), drag: 0.5, lift: 1.5 });
       }
     }
     // ניטרו: להבות מהפליטה
     if (v.nitroOn && info.kind !== 'boat') {
-      const ex = (info.ds.feat || []).includes('centerExhaust') ? [0] : (info.ds.feat || []).includes('quad') ? [-info.w * 0.34, info.w * 0.34] : [-info.w * 0.3];
-      for (const x of ex) {
-        _p.set(x, info.d.gc + 0.11, info.len / 2 + 0.05).applyMatrix4(M);
+      // אותן נקודות פליטה של המודל (mesh_car → glows.ex); בלי — הערכה
+      const gx = geomsFor(v.type, false).glows.ex;
+      const ex = gx ? gx.filter((e, i) => gx.length < 3 || i % 2 === 0).map((e) => [e[0], e[1], e[2] + 0.05])
+        : [[-info.w * 0.3, info.d.gc + 0.11, info.len / 2 + 0.05]];
+      for (const [x, y, z] of ex) {
+        _p.set(x, y, z).applyMatrix4(M);
         _w.set(0, 0, 1).transformDirection(M);
         const n = poissonish(70 * dt, v.vis.lights);
         for (let k = 0; k < n; k++) {
@@ -742,7 +859,7 @@ export default function create() {
     async init(c) {
       ctx = c;
       colorRng = ctx.rng('colors');
-      const testMode = ctx.params && ctx.params.get('test') === 'vehicles';
+      testMode = !!(ctx.params && ctx.params.get('test') === 'vehicles');
       if (testMode) {
         tg = createTestGround();
         root.add(tg.root);
@@ -769,7 +886,6 @@ export default function create() {
       spot = new THREE.SpotLight(0xfff1dc, 0, 75, 0.62, 0.55, 1.6);
       spotTarget = new THREE.Object3D();
       spot.target = spotTarget;
-      spot.visible = false;
       root.add(spot, spotTarget);
       if (testMode) spawnShowroom();
     },

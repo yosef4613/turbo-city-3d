@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // בדיקת מערכת העולם (world): Playwright על dist (צריך npm run build קודם).
 // heightAt זהה למחולל (1000 נקודות) · מהירות heightAt · השאלות (מים, רובע, משטח, כביש קרוב, אזור) ·
-// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים) · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
+// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · ‏player_home ובלי צמחייה
+// במגרש הבית וברחבת שדה התעופה · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
 import path from 'node:path';
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ for (let r = 0; r < 7; r++) {
 }
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
 async function open(q) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const errors = [];
@@ -101,6 +102,21 @@ try {
     ok('query: רובע, משטח, שטחים ומקומות באזור', q.query && q.query.district && q.query.pois.some((p) => p.id === 'city_square'), `${q.query.surface}, שטחים: ${q.query.areas.map((a) => a.id).join(',')}, עצים: ${q.query.trees}`);
     ok('normalAt/size/waterLevel/raycastGround', q.n.y > 0.5 && q.size[0] === 4000 && q.wl === 0 && Math.abs(q.rg - q.h) < 1e-9);
 
+    // סבב 4: ‏player_home (מ-home) ברשימת המקומות של world; בלי עצים במגרש הבית וברחבת שדה התעופה של city
+    const hk = await page.evaluate(() => {
+      const T = window.__TC3D, W = T.api('world'), H = T.api('home');
+      T.step(1);
+      const hp = W.poi('player_home'), hi = H && H.info ? H.info() : null, t = W.poi('airport_terminal');
+      return {
+        hp, hi: !!hi, n: W.pois().length,
+        homeTrees: hi ? W.query(hi.x, hi.z, 14).trees : -1,
+        apronTrees: t ? W.query(t.x, t.z + 70, 25).trees : -1,
+        removed: T.state().world.treesRemoved,
+      };
+    });
+    ok('player_home ב-world.pois · בלי עצים במגרש הבית וברחבה', hk.hp && hk.hp.id === 'player_home' && Number.isFinite(hk.hp.x) && hk.homeTrees === 0 && hk.apronTrees === 0,
+      `מקומות ${hk.n}, עצים: בית ${hk.homeTrees}, רחבה ${hk.apronTrees}, הוסרו ${hk.removed}`);
+
     // תקציב הציור: רק השטח, המים והצמחייה (שאר המערכות מוסתרות), בנקודות הצילום של העולם + מבט נמוך בפארק
     const views = [
       ['s2', { poi: 'promenade', d: [40, 7, -30] }, { poi: 'promenade', d: [-300, 0, 40] }, 60],
@@ -118,9 +134,11 @@ try {
         R.setCameraOverride({ x: A.x, y: A.y, z: A.z, lx: B.x, ly: B.y, lz: B.z, fov });
         T.step(2);
         T.render();
-        return { stats: R.stats(), w: T.state().world };
+        return { stats: R.stats(), w: T.state().world, q: R.quality() };
       }, { a, b, fov });
-      ok(`תקציב ציור (${name}): ≤ 120 קריאות, ≤ 700 אלף משולשים`, r.stats.calls <= 120 && r.stats.triangles <= 700000, `${r.stats.calls} קריאות, ${Math.round(r.stats.triangles / 1000)} אלף משולשים; אריחים ${r.w.tiles.join('/')}, עצים ${r.w.treesNear}/${r.w.treesMid}/${r.w.treesFar}, שיחים ${r.w.shrubs}, דשא ${r.w.grass}`);
+      // ב-low (ברירת המחדל על HD 620, סבב 4): התקציב של world עצמו — ≤ 20 קריאות, ≤ 130 אלף משולשים (כולל מעבר הצל)
+      const [maxC, maxT] = r.q === 'low' ? [20, 130000] : [120, 700000];
+      ok(`תקציב ציור (${name}, ${r.q}): ≤ ${maxC} קריאות, ≤ ${maxT / 1000} אלף משולשים`, r.stats.calls <= maxC && r.stats.triangles <= maxT, `${r.stats.calls} קריאות, ${Math.round(r.stats.triangles / 1000)} אלף משולשים; אריחים ${r.w.tiles.join('/')}, עצים ${r.w.treesNear}/${r.w.treesMid}/${r.w.treesFar}, שיחים ${r.w.shrubs}, דשא ${r.w.grass}`);
       if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `world_${name}.png`), timeout: 180000 });
     }
     ok('אין שגיאות בקונסול', errors.length === 0, errors[0] || '');

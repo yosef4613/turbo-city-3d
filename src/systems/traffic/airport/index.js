@@ -1,0 +1,85 @@
+// שדה התעופה החי — החיבור ל-traffic (סבב 3). שורה אחת ב-traffic/index.js עוטפת את transit:
+//   transit = (await import('./airport/index.js')).withAirport(transit, { ctx, world, root });
+// העטיפה: מפעילה את המחזור (ops.js) ואת הצי (fleet.js), מסתירה את מטוסי השדה הישנים של transit.js (המטוס הקטן מעל העיר נשאר),
+// ומחזירה transit עם אותו api — counts().planes הוא עכשיו מערך [{id,x,y,z,vx,vy,vz,phase}] (ל-audio), ו-snapshot().airport.
+import * as THREE from 'three';
+import { airportLayout } from './layout.js';
+import { createFleet } from './fleet.js';
+import { createOps } from './ops.js';
+
+export function withAirport(transit, { ctx, world, root }) {
+  if (!transit) return transit;
+  let fleet = null, ops = null, layout = null;
+  try {
+    layout = airportLayout(world);
+    if (!layout) return transit;
+    fleet = createFleet({ ctx, root, layout });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p) });
+  } catch (e) {
+    ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
+    try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
+    return transit;
+  }
+  // השחקן מתחיל ליד הרחבה (המיקום בעלייה, או משחק שמור שנטען — core:loaded, לפני שמסך הטעינה נעלם): הלוגואים נטענים כבר עכשיו
+  const nearPlayer = () => {
+    try {
+      if (ctx.status && ctx.status('player') !== 'ok') return false;   // לא קוראים ל-api של מערכת שעוד לא עלתה
+      const p = ctx.api('player').position();
+      return !!(p && Number.isFinite(p.x) && fleet.near(p.x, p.z));
+    } catch { return false; }
+  };
+  if (nearPlayer()) fleet.preload();
+  try { ctx.on('core:loaded', () => { if (nearPlayer()) fleet.preload(); }); } catch { /* מתעלמים */ }
+  // המטוסים הישנים של השדה (transit.js) — מוסתרים; מטוס הסיבוב מעל העיר (טורבו־פרופ) נשאר
+  const oldPlanes = [];
+  const grp = root.getObjectByName('transit');
+  if (grp) for (const o of grp.children) if (o.userData && o.userData.strobe && o.userData.info && o.userData.info.id !== 'AC-TP-01') oldPlanes.push(o);
+  const hideOld = () => { for (const o of oldPlanes) o.visible = false; };
+  const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
+  let simT = 0;
+  const F = layout.field;
+  const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 45);
+  const _box = new THREE.Box3(new THREE.Vector3(F.x0 - 320, layout.ground - 5, F.z0 - 60), new THREE.Vector3(F.x1 + 60, layout.ground + 80, F.z1 + 40));
+  const out = Object.create(transit);
+  out.update = function (dt, focus, t) {
+    transit.update(dt, focus, t);
+    simT += dt;
+    try { ops.update(dt); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
+  };
+  out.frame = function (alpha, real, focus) {
+    transit.frame(alpha, real, focus);
+    hideOld();
+    try {
+      const R = ctx.api('render');
+      const n = R.isNight();
+      const tod = ctx.clock.tod;
+      const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
+      ops.frame(alpha);
+      fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT);
+      // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים)
+      const fg = root.getObjectByName('airport-fleet');
+      const cam = R.camera();
+      if (fg && cam && cam.isCamera) {
+        cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+        let vis = _fr.intersectsBox(_box);
+        if (!vis) for (const p of ops.planes()) { if (p.y > layout.ground + 25) { _sph.center.set(p.x, p.y, p.z); if (_fr.intersectsSphere(_sph)) { vis = true; break; } } }
+        fg.visible = vis;
+      }
+    } catch (e) { ctx.warn('שדה התעופה (frame): ' + e.message); }
+  };
+  out.counts = function () {
+    const c = transit.counts();
+    const planes = ops.planes();
+    // המטוס מעל העיר (transit.js)
+    if (grp) for (const o of grp.children) {
+      if (!o.userData || !o.userData.strobe || !o.visible || oldPlanes.includes(o)) continue;
+      const e = o.matrixWorld.elements;
+      planes.push({ id: 'circuit', x: e[12], y: e[13], z: e[14], vx: 0, vy: 0, vz: 0, phase: 'circuit' });
+    }
+    return { ...c, planes };
+  };
+  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats() }; };
+  out.dispose = function () { try { ops.dispose(); fleet.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
+  out.airport = { layout, ops, fleet };
+  return out;
+}

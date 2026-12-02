@@ -233,7 +233,9 @@ export default function create() {
     let used = false;
     if (menus.choiceOpen && menus.choiceKey(code)) used = true;
     else if (menus.isOpen) {
-      if (code === 'Escape') {
+      // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
+      if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
+      else if (code === 'Escape') {
         // Esc: בתוך תת־מסך — חזרה; במסך הפתיחה — כלום; בהפסקה — ממשיך ל-core (חזרה למשחק)
         if (menus.sub) { menus.back(); used = true; } else if (menus.kind === 'title') used = true;
       } else used = menus.key(code) || SWALLOW.has(code);
@@ -244,6 +246,8 @@ export default function create() {
     } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
+  const titlePanel = () => { try { return !!(U.opening && U.opening.title && U.opening.title.state().panel); } catch { return false; } };
+  const closeTitlePanel = () => { try { U.opening.title.closePanel(); } catch { /* */ } };
   function onKeyUp(e) {
     if (e.code !== 'ArrowUp' || !st.upTap) return;
     const quick = performance.now() - st.upTap < 220;
@@ -288,6 +292,13 @@ export default function create() {
   }
 
   // ===== האירועים =====
+  // טשטוש הזכוכית רק באיכות high (ראה ui.css — "זכוכית בלי טשטוש"); ?blur=1 / ?blur=0 — בכוח
+  function setBlur(level) {
+    if (!root) return;
+    const f = ctx.params.get('blur');
+    root.dataset.blur = f === '1' ? 'on' : f === '0' ? 'off' : level === 'high' ? 'on' : 'off';
+  }
+
   function wire() {
     const on = (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); };
     on('core:mode', onMode);
@@ -300,6 +311,8 @@ export default function create() {
     on('money:changed', (e) => { hud.setMoney(e.money, e.delta); phone.refresh(); });
     on('police:wanted', (e) => { hud.setWanted(e.level | 0, e.prev | 0); if (!e.level) hud.setSearch(null); });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
+    // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-F ולוקחים רכב אחר, או תיקון בטלפון
+    on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — F לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
     on('police:busted', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'נתפסת', s: e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) : null, kind: 'fail', ms: 4200 }));
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => hud.setSearching(false));
@@ -316,7 +329,7 @@ export default function create() {
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
-      if (kind === 'call') { callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
+      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); subtitle(e.who, e.text, ms + 400, 'בטלפון'); return; }
       subtitle(e.who, e.text, ms + 400);
     });
     on('audio:voice-end', (e) => {
@@ -358,10 +371,16 @@ export default function create() {
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
-    on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
+    on('business:income', (e) => { if (phone.isOpen && /^(business|bizinfo)$/.test(phone.app)) return; /* באפליקציה — הודעה מסכמת אחת משם */ const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
+    on('render:quality', (e) => setBlur(e && e.level));
+    // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
+    for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      on(t, (e) => phone.hook('onEvent', t, e || {}));
+    }
   }
 
   // ===== שמירות (תיאור קצר לכל משבצת — בהעדפות של המערכת) =====
@@ -375,7 +394,13 @@ export default function create() {
   }
 
   function phoneMessage(from, text, opts = {}) {
-    if (opts && opts.app === 'call') { callLine(from, text, opts.ms || 3200); subtitle(from, text, (opts.ms || 3200) + 400, 'בטלפון'); return; }
+    if (opts && opts.app === 'call') {
+      // missions שולחת גם audio.say (→ voice-start) וגם phoneMessage לאותה שורה — הכרטיס והכתובית פעם אחת בלבד
+      const dup = !!(st.call && opts.lineId && st.lastCallLine === opts.lineId);
+      if (!dup) { callLine(from, text, opts.ms || 3200); subtitle(from, text, (opts.ms || 3200) + 400, 'בטלפון'); }
+      st.lastCallLine = opts.lineId || null;
+      return;
+    }
     const m = addMessage(from, text);
     const c = resolveChar(from);
     if (phone.isOpen && phone.app === 'thread') m.read = true;
@@ -429,7 +454,7 @@ export default function create() {
           for (const p of safe('world', 'pois') || []) { if (!re.test(p.id)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } }
           return b;
         },
-        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, openMap: () => openMap(false),
+        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, openMap: () => openMap(false), closeMap: () => closeMap(),
         toast: (t, o) => hud.toast(t, o),
         messages: () => st.messages, threads, thread: (id) => st.messages.filter((m) => m.from === id), lastMessage: (id) => { for (let i = st.messages.length - 1; i >= 0; i--) if (st.messages[i].from === id) return st.messages[i]; return null; },
         unreadCount: () => st.messages.filter((m) => !m.read && !m.me).length, unreadFrom: (id) => st.messages.some((m) => m.from === id && !m.read && !m.me),
@@ -461,6 +486,7 @@ export default function create() {
       root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, menus.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
+      setBlur(safe('render', 'quality'));
       hud.setMoney(safe('economy', 'money') || 0);
       hud.setWanted(safe('police', 'wanted') || 0, 0);
       st.weather = safe('render', 'weather') || 'clear';
@@ -473,6 +499,7 @@ export default function create() {
       window.addEventListener('resize', resize);
       resize();
       loadLineKinds();
+      import('../../ui/opening/index.js').then((m) => { if (hud) U.opening = m.attachOpening(U); }).catch((e) => ctx.warn('opening', e && e.message)); // הפתיחה: src/ui/opening
     },
 
     update() {

@@ -37,8 +37,11 @@ export function createFire({ ctx, root, rng, api, now }) {
       group.add(s); smoke.push({ s, ph: i / 18 });
     }
   }
+  // האור — מחוץ לקבוצה (שמוסתרת כשאין שריפה) ותמיד "גלוי" בעוצמה 0: מספר האורות בסצנה קבוע, אחרת
+  // כל החומרים המוארים בעיר עוברים קומפילציה מחדש כשהשריפה מתחילה ונגמרת (קפיצה + תוכניות כפולות)
   const light = new THREE.PointLight(0xff8a3a, 0, 60, 1.6);
-  group.add(light);
+  light.name = 'fire-light';
+  root.add(light);
   let ev = null; // {x, z, y, h, state, t, vid, w}
   let next = 360 + rng.next() * 240;
 
@@ -84,7 +87,7 @@ export function createFire({ ctx, root, rng, api, now }) {
       ev.t += dt;
       if (ev.state === 'start') {
         const g = ev.vid && ctx.api('vehicles').get(ev.vid);
-        const near = g && Math.hypot(g.x - ev.x, g.z - ev.z) < ev.w + 30;
+        const near = g && (g.x - ev.x) ** 2 + (g.z - ev.z) ** 2 < (ev.w + 30) ** 2;
         if (near || ev.t > 90) { ev.state = 'fighting'; ev.t = 0; emit('fighting'); }
       } else if (ev.state === 'fighting') {
         if (ev.t > 28) { ev.state = 'out'; ev.t = 0; emit('out'); if (ev.vid) api.endFireTruck(ev.vid); }
@@ -96,7 +99,8 @@ export function createFire({ ctx, root, rng, api, now }) {
       const t = now();
       const k = ev.state === 'start' ? 1 : ev.state === 'fighting' ? Math.max(0, 1 - ev.t / 28) : 0;
       const top = ev.y + ev.h;
-      flames.forEach((f, i) => {
+      for (let i = 0; i < flames.length; i++) {
+        const f = flames[i];
         const a = (i / flames.length) * Math.PI * 2;
         const r = ev.w * 0.45 * ((i % 3) / 3 + 0.3);
         const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph * 7) + 0.15 * Math.sin(t * 23 + i);
@@ -104,21 +108,22 @@ export function createFire({ ctx, root, rng, api, now }) {
         const sc = (3 + (i % 4)) * fl * k;
         f.s.scale.set(sc, sc * 1.5, 1);
         f.s.visible = k > 0.02;
-      });
-      smoke.forEach((p, i) => {
+      }
+      for (let i = 0; i < smoke.length; i++) {
+        const p = smoke[i];
         const u = (t * 0.06 + p.ph) % 1;
         const sm = ev.state === 'out' ? Math.max(0, 1 - ev.t / 30) : 1;
         p.s.position.set(ev.x + Math.sin(i * 2.1 + t * 0.2) * 3 + u * 14, top + 3 + u * 45, ev.z + Math.cos(i * 1.3) * 3 + u * 6);
         const sc = 6 + u * 22;
         p.s.scale.set(sc, sc, 1);
         p.s.material.opacity = (1 - u) * 0.55 * sm;
-      });
+      }
       light.position.set(ev.x, top + 3, ev.z);
       light.intensity = k * (40 + 15 * Math.sin(t * 13));
     },
     state: () => (ev ? { state: ev.state, x: Math.round(ev.x), z: Math.round(ev.z) } : null),
     dispose() {
-      root.remove(group);
+      root.remove(group); root.remove(light);
       for (const f of flames) f.s.material.dispose();
       for (const p of smoke) p.s.material.dispose();
       if (ft) ft.dispose(); if (st) st.dispose();

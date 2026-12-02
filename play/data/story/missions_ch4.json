@@ -34,7 +34,7 @@
      "id": "m16.s3",
      "type": "drive_to",
      "hint": "לך ברגל עם יעקב למזח שבע",
-     "at": {"x": 1180, "z": 3560, "approx": true, "near": "port_containers", "label": "מזח 7, שורה 3, מכולה 11"},
+     "at": {"x": 1215, "z": 2850, "approx": true, "near": "port_containers", "label": "מזח 7, שורה 3, מכולה 11"},
      "radius": 15,
      "onFoot": true,
      "stealth": true,
@@ -96,7 +96,7 @@
       "route": [
        "port_gate",
        "ring_road_south",
-       {"x": 900, "z": 3200, "approx": true, "near": "marina", "label": "הכביש למרינה"},
+       {"x": 1000, "z": 1420, "approx": true, "near": "marina", "label": "הכביש למרינה"},
        "marina"
       ]
      },
@@ -354,9 +354,9 @@
      "type": "race",
      "hint": "הגע ראשון למקום האונייה ששקעה",
      "route": [
-      {"x": 520, "z": 2950, "approx": true, "near": "marina", "label": "מצוף 1"},
-      {"x": 380, "z": 2600, "approx": true, "near": "shipwreck_site", "label": "מצוף 2"},
-      {"x": 300, "z": 2300, "approx": true, "near": "shipwreck_site", "label": "מצוף 3"},
+      {"x": 860, "z": 1160, "approx": true, "near": "marina", "label": "מצוף 1"},
+      {"x": 640, "z": 1760, "approx": true, "near": "island_bridge", "label": "מצוף 2"},
+      {"x": 560, "z": 2450, "approx": true, "near": "shipwreck_site", "label": "מצוף 3"},
       "shipwreck_site"
      ],
      "laps": 1,

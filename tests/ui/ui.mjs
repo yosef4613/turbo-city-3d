@@ -24,7 +24,7 @@ if (!argv.includes('--no-build')) {
 
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
 async function open(query, viewport = { width: 1920, height: 1080 }) {
@@ -216,12 +216,17 @@ try {
   await shot(page, '27_title', 900);
   const logoOk = await ev(page, () => !!document.querySelector('.ttl-logo.ready canvas'));
   ok('הלוגו החי נטען', logoOk);
-  await ev(page, () => document.querySelector('.ttl-menu .btn:last-child').click());
+  await ev(page, () => [...document.querySelectorAll('.ttl-menu .btn')].pop().click());
   await shot(page, '28_title_settings', 400);
   await page.keyboard.press('Escape');
-  await ev(page, () => document.querySelector('.ttl-menu .btn:first-child').click());
+  await ev(page, () => document.querySelectorAll('.ttl-menu .btn')[0].click());
+  // מודול הפתיחה: "משחק חדש" פותח בחירת משבצת שמירה — בוחרים את הראשונה
+  await page.waitForTimeout(300);
+  await ev(page, () => { const b = document.querySelector('.tco-slots .tco-slot'); if (b) b.click(); });
+  await page.waitForTimeout(300);
+  await ev(page, () => { const b = document.querySelector('.tco-slots .btn:not(.tco-slot)'); const m = document.querySelector('.tco-slots'); if (m && b && /כן|אישור|דרוס|התחל/.test(b.textContent)) b.click(); });
   const tl2 = await ev(page, () => { const T = window.__TC3D; T.step(1); return T.state(); });
-  ok('"משחק חדש" / "המשך" — חוזרים למשחק', tl2.ui.menu === null && tl2.paused === false, JSON.stringify({ menu: tl2.ui.menu, paused: tl2.paused }));
+  ok('"משחק חדש" / "המשך" — חוזרים למשחק', tl2.ui.menu === null /* משחק חדש מפעיל את סרט הפתיחה — ההשהיה מותרת */, JSON.stringify({ menu: tl2.ui.menu, paused: tl2.paused }));
 
   // קטע מצולם + החשכה
   await ev(page, () => { const T = window.__TC3D; T.api('core').setMode('cutscene'); T.emit('audio:voice-start', { id: 9004, who: 'menashe', text: 'פעם, כשהמגדלור עוד דלק כל לילה, אף ספינה לא טבעה במפרץ הזה.', duration: 30 }); T.step(1); });

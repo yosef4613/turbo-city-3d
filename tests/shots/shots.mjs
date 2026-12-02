@@ -21,7 +21,7 @@ const W = Number(arg('--w', 1600)), H = Number(arg('--h', 900));
 const { shots } = JSON.parse(fs.readFileSync(path.join(HERE, 'shots.json'), 'utf-8'));
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: (process.env.TC3D_GPU ? ['--use-gl=angle', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist']) });
 let errors = 0;
 for (const shot of shots.filter((s) => !only.length || only.includes(s.id))) {
   for (const when of times) {
@@ -35,12 +35,25 @@ for (const shot of shots.filter((s) => !only.length || only.includes(s.id))) {
       const T = window.__TC3D;
       const P = (a) => {
         const p = T.api('world').poi(a.poi);
-        return p ? { x: p.x + (a.dx || 0), y: (T.api('world').heightAt(p.x, p.z) || 0) + (a.dy || 0), z: p.z + (a.dz || 0) } : null;
+        if (!p) return null;
+        const x = p.x + (a.dx || 0), z = p.z + (a.dz || 0);
+        // y — גובה מוחלט (מעל המים: heightAt מחזיר את קרקעית הים); אחרת dy מעל הקרקע בנקודה עצמה (לא ב-POI)
+        return { x, y: a.y != null ? a.y : (T.api('world').heightAt(x, z) || 0) + (a.dy || 0), z };
       };
       if (s.chase) {
         const p = T.api('world').poi(s.chase.poi);
         if (!p) return 'אין POI ' + s.chase.poi;
-        T.api('player').teleport(p.x, p.z, s.chase.heading || 0);
+        // right — היסט במטרים ימינה ממרכז הכביש (נוסעים בימין), והכיוון מיושר לכביש: לא על הקו הצהוב
+        let x = p.x, z = p.z, h = s.chase.heading || 0;
+        const nr = T.api('city').nearestRoad(x, z, 60);
+        if (nr && s.chase.right != null) {
+          let rh = nr.heading;
+          const dd = Math.atan2(Math.sin(h - rh), Math.cos(h - rh));
+          if (Math.abs(dd) > Math.PI / 2) rh += Math.PI;
+          h = rh;
+          x = nr.x + Math.cos(h) * s.chase.right; z = nr.z + Math.sin(h) * s.chase.right;
+        }
+        T.api('player').teleport(x, z, h);
         T.input.hold('up');
         T.step(s.chase.steps || 120);
         T.input.clear();

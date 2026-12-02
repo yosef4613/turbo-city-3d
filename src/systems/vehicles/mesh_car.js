@@ -363,7 +363,8 @@ export function surf(S) {
 }
 
 // משטח "מודבק" על פני הרכב: רשת u×v של נקודות f(u,v), מוזזת החוצה לאורך הנורמל
-function decal(B, f, nu, nv, off, a, flip = false) {
+// uvf(u,v) → [s,t] — קואורדינטות טקסטורה (ללוחית); בלי — 0,0
+function decal(B, f, nu, nv, off, a, flip = false, uvf = null) {
   const grid = [];
   for (let i = 0; i <= nu; i++) {
     const row = [];
@@ -382,8 +383,8 @@ function decal(B, f, nu, nv, off, a, flip = false) {
     return [sg * nx / l, sg * ny / l, sg * nz / l, p];
   };
   const V = [];
-  for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const [nx, ny, nz, p] = nrm(i, j); r.push([p[0] + nx * off, p[1] + ny * off, p[2] + nz * off, nx, ny, nz]); } V.push(r); }
-  const put = (q) => B.vert(q[0], q[1], q[2], q[3], q[4], q[5], a);
+  for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const [nx, ny, nz, p] = nrm(i, j); const t = uvf ? uvf(i / nu, j / nv) : [0, 0]; r.push([p[0] + nx * off, p[1] + ny * off, p[2] + nz * off, nx, ny, nz, t[0], t[1]]); } V.push(r); }
+  const put = (q) => B.vert(q[0], q[1], q[2], q[3], q[4], q[5], a, q[6], q[7]);
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const p00 = V[i][j], p10 = V[i + 1][j], p01 = V[i][j + 1], p11 = V[i + 1][j + 1];
     if (!flip) { put(p00); put(p10); put(p11); put(p00); put(p11); put(p01); } else { put(p00); put(p11); put(p10); put(p00); put(p01); put(p11); }
@@ -410,7 +411,8 @@ function nrmAt(fn, u, v, h = 0.01) {
 
 // ---------- הפרטים ----------
 // קבוצות האור: 0 פנסים ראשיים · 1 זנב/בלם · 2 רוורס · 3 איתות שמאל · 4 איתות ימין · 5 צופר אדום · 6 צופר כחול · 7 עזר (שלט, תצוגה, ענבר)
-export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7 };
+// 8/9 — לא אורות: הלוחית הקדמית/האחורית (טקסטורה מהאטלס; האחורית מוארת קלות כשהפנסים דולקים)
+export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7, plateF: 8, plateR: 9 };
 export const LIGHT_COLORS = ['#fff4e0', '#ff1a12', '#f4f4ff', '#ffa020', '#ffa020', '#ff1010', '#1a50ff', '#ffb020'];
 
 function details(S, info, B, glows, sf) {
@@ -426,66 +428,139 @@ function details(S, info, B, glows, sf) {
   const yG0 = gc + Math.max(0.12, (nose - gc) * 0.32), yG1 = nose - Math.max(0.05, (nose - gc) * 0.1);
   const front = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Fr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a, true);
   const rear = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Rr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a);
-  const gw = W * 0.5 * ({ wide: 0.62, big: 0.5, slit: 0.55, oval: 0.3, ribs: 0.62, intakes: 0.42, none: 0.4 }[ds.gr] || 0.5);
-  if (ds.gr !== 'none') {
-    const fr = { wide: [0.58, 0.86], big: [0.45, 0.88], slit: [0.74, 0.88], oval: [0.52, 0.84], ribs: [0.45, 0.88], intakes: [0.56, 0.8] }[ds.gr] || [0.55, 0.85];
-    const gy0 = gc + (nose - gc) * fr[0], gy1 = gc + (nose - gc) * fr[1];
-    if (gy1 > gy0 + 0.04) {
-      front(-gw, gw, gy0, gy1, 0.01, A.grille);
-      if (ds.gr === 'ribs' || ds.gr === 'big' || ds.gr === 'wide') {
-        const n = ds.gr === 'ribs' ? 5 : 3;
-        for (let k = 0; k <= n; k++) { const y = gy0 + (gy1 - gy0) * (k / n); front(-gw, gw, y - 0.008, y + 0.008, 0.015, ds.gr === 'ribs' || feat.has('chromeBumpers') ? A.chrome : A.silver, 6, 1); }
-      }
-      front(-gw - 0.02, gw + 0.02, gy1, gy1 + 0.018, 0.013, A.chrome, 10, 1);
-    }
-  }
-  // פתח תחתון בפגוש + שפה
-  const yI0 = gc + (nose - gc) * 0.1, yI1 = gc + (nose - gc) * 0.36;
-  if (yI1 > yI0 + 0.03) front(-W * 0.36, W * 0.36, yI0, yI1, 0.005, A.grille, 8, 2);
-  if (ds.gr === 'intakes') { front(-W * 0.46, -W * 0.3, yI0 + 0.02, yG1 - 0.04, 0.006, A.grille, 2, 2); front(W * 0.3, W * 0.46, yI0 + 0.02, yG1 - 0.04, 0.006, A.grille, 2, 2); }
-  // לוחית קדמית
-  const plW = big ? 0.52 : 0.52, plH = 0.11;
-  if (kind !== 'boat') {
-    const py = gc + (nose - gc) * 0.4;
-    front(-plW / 2, plW / 2, py, py + plH, 0.014, A.plate, 2, 1);
-    front(-plW / 2 + 0.02, -plW / 2 + 0.06, py + 0.015, py + plH - 0.015, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
-  }
-  // ---- פנסים ראשיים ----
-  const hy1 = nose - (big ? 0.12 : 0.035), hy0 = Math.max(gc + 0.18, hy1 - (big ? 0.43 : Math.max(0.07, (nose - gc) * 0.32)));
-  // הרוחב הזמין בחזית בגובה הפנסים (לפני הקשת)
+  // לוחיות: ברשת הפנסים עם UV של האטלס. מלפנים הצופה רואה את ‎+x מימינו → s הפוך (אחרת הטקסט במראה); מאחור — ישר
+  const plateA = (g) => ({ c: [1, 1, 1], mr: [0, 0.38], g });
+  // הלוחית כמעט שטוחה (לוחית אמיתית לא מתעקמת עם הפגוש): z נמשך אל ה-z שבמרכז — הקצוות רק בולטים קדימה/אחורה, לא נכנסים לגוף
+  const flatPl = (fn, x0, x1, y0, y1) => {
+    const ym = (y0 + y1) / 2, c = fn((x0 + x1) / 2, ym);
+    return (u, v) => { const p = fn(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v); if (!p || !c) return p; const pc = fn((x0 + x1) / 2, y0 + (y1 - y0) * v) || c; return [p[0], p[1], pc[2] + (p[2] - pc[2]) * 0.3]; };
+  };
+  const plateFront = (x0, x1, y0, y1) => decal(B.lights, flatPl(Fr, x0, x1, y0, y1), 4, 1, 0.014, plateA(LG.plateF), true, (u, v) => [1 - u, v]);
+  const plateRear = (x0, x1, y0, y1) => decal(B.lights, flatPl(Rr, x0, x1, y0, y1), 4, 1, 0.014, plateA(LG.plateR), false, (u, v) => [u, v]);
   const wAt = (y) => { let m = 0; for (let d = 0.02; d < S.dA - S.ra * 0.8; d += 0.04) m = Math.max(m, sf.sideX(d, y, [0, 21])); return m; };
-  const wH = Math.min(wAt(hy0), wAt(hy1));
-  const hx1 = Math.min(W * 0.5 * 0.93, wH * 0.94), hx0 = Math.min(W * 0.5 * (ds.hl === 'round' ? 0.62 : 0.5), hx1 - 0.14);
   const flare = (p, n, size, g, col) => glows.push({ p, n, size, g, col });
   const headAt = [];
-  if (ds.hl === 'round' || ds.hl === 'quad') {
-    const rr = Math.min(0.1, (hy1 - hy0) * 0.6) * (big ? 1.25 : 1);
-    const cy = (hy0 + hy1) / 2;
-    const xs = ds.hl === 'quad' ? [W * 0.5 * 0.58, W * 0.5 * 0.82] : [W * 0.5 * 0.72];
-    for (const sx of [-1, 1]) for (const x of xs) {
-      const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.02), cy + (v - 0.5) * 0.02);
-      const p = F(sx * x, cy), n0 = nrmAt(fn, 0.5, 0.5), n = [-n0[0], -n0[1], -n0[2]];
-      const pp = [p[0] + n[0] * 0.022, p[1] + n[1] * 0.022, p[2] + n[2] * 0.022];
-      disc(B.detail, [p[0] + n[0] * 0.016, p[1] + n[1] * 0.016, p[2] + n[2] * 0.016], n, rr * 1.18, A.chrome, 16);
-      disc(B.lights, pp, n, rr, lensH, 16);
-      headAt.push([pp, n]);
-    }
-  } else {
-    const shape = ds.hl;
-    const y0 = shape === 'slim' || shape === 'split' ? hy1 - Math.max(0.06, (hy1 - hy0) * 0.45) : hy0, y1 = hy1;
+  const sup = feat.has('superFront');
+  // משטח מודבק שהנורמל שלו פונה לכיוון want (מחליט לבד על הכיוון)
+  const stick = (f, nu, nv, off, a, want, tgt = B.detail) => {
+    const p0 = f(0.5, 0.5), pu = f(0.52, 0.5), pv = f(0.5, 0.52);
+    if (!p0 || !pu || !pv) return;
+    const ux = pu[0] - p0[0], uy = pu[1] - p0[1], uz = pu[2] - p0[2], vx = pv[0] - p0[0], vy = pv[1] - p0[1], vz = pv[2] - p0[2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    decal(tgt, f, nu, nv, off, a, n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0);
+  };
+  // רוחב מכסה המנוע (המשטח העליון) בתחנה d
+  const topHW = (d) => S.section(Math.max(0.01, d)).pts[16][0];
+  // ---- חזית של מכונית־על: פנסים דקים על המכסה בפינות, פתחי אוויר גדולים, שפתון (splitter), פתחי מכסה ----
+  function superFront() {
+    const k0 = S.k0;
+    const dF = k0 * 0.14, dL = k0 * 0.17, slant = k0 * 0.12;
+    const comet = feat.has('lightLine');
+    const lampD = (u, v, e = 0) => dF - e + (dL + 2 * e) * v + slant * (1 - u);
+    const lampX = (d, u, sx, e = 0) => { const hw = topHW(d); return sx * (hw * (comet ? 0.5 : 0.56) - e + (hw * 0.95 - hw * (comet ? 0.5 : 0.56) + 2 * e) * u); };
+    const lamp = (sx, e) => (u, v) => { const d = lampD(u, v, e); return T(d, lampX(d, u, sx, e)); };
     for (const sx of [-1, 1]) {
-      const a0 = sx < 0 ? -hx1 : hx0, a1 = sx < 0 ? -hx0 : hx1;
-      front(a0 - 0.01, a1 + 0.01, y0 - 0.012, y1 + 0.012, 0.006, A.trim, 4, 2);
-      front(a0, a1, y0, y1, 0.011, lensH, 5, 2, B.lights);
-      // "עדשות" פנימיות כהות
-      const m = (a0 + a1) / 2;
-      front(m - 0.035, m + 0.035, y0 + (y1 - y0) * 0.2, y1 - (y1 - y0) * 0.2, 0.014, { c: lin('#2a2f35'), mr: [0.5, 0.2] }, 1, 1);
-      const p = F(m, (y0 + y1) / 2);
-      headAt.push([[p[0], p[1], p[2] - 0.03], [0, 0, -1]]);
-      // איתות בקצה
-      front(sx < 0 ? -hx1 : hx1 - 0.07, sx < 0 ? -hx1 + 0.07 : hx1, y0, y0 + Math.max(0.025, (y1 - y0) * 0.35), 0.0125, { c: C.amber, mr: [0, 0.2], g: sx < 0 ? LG.indL : LG.indR }, 1, 1, B.lights);
+      stick(lamp(sx, 0.012), 6, 2, 0.004, { c: lin('#2a2e33'), mr: [0.7, 0.3] }, [0, 1, 0]);
+      stick(lamp(sx, 0), 6, 2, 0.009, lensH, [0, 1, 0], B.lights);
+      // פס אור יום (DRL) לאורך הקצה הקדמי, ופס איתות בקצה החיצוני
+      stick((u, v) => { const uu = 0.04 + u * 0.78, d = lampD(uu, 0.04 + v * 0.16); return T(d, lampX(d, uu, sx)); }, 5, 1, 0.012, { c: lin('#ffffff'), mr: [0, 0.2], g: LG.head }, [0, 1, 0], B.lights);
+      stick((u, v) => { const uu = 0.84 + u * 0.16, d = lampD(uu, v); return T(d, lampX(d, uu, sx)); }, 1, 1, 0.012, { c: C.amber, mr: [0, 0.2], g: sx < 0 ? LG.indL : LG.indR }, [0, 1, 0], B.lights);
+      const d = lampD(0.55, 0.5), p = T(d, lampX(d, 0.55, sx));
+      const n0 = nrmAt((u, v) => T(d + (v - 0.5) * 0.04, lampX(d, 0.55, sx) + (u - 0.5) * 0.04), 0.5, 0.5);
+      const n = n0[1] < 0 ? [-n0[0], -n0[1], -n0[2]] : n0;
+      headAt.push([[p[0] + n[0] * 0.03, p[1] + n[1] * 0.03, p[2] + n[2] * 0.03 - 0.02], [0, 0.25, -1]]);
     }
-    if (feat.has('lightLine')) front(-hx0, hx0, y1 - 0.02, y1, 0.011, lensH, 6, 1, B.lights);
+    // "שביט": פס אור רציף בין הפנסים
+    if (comet) stick((u, v) => { const x = (u - 0.5) * 2 * topHW(dF + slant) * 0.46, d = dF + slant + dL * 0.15 + v * 0.025; return T(d, x); }, 10, 1, 0.009, lensH, [0, 1, 0], B.lights);
+    // פתחי אוויר בפגוש: שני צדדיים גדולים + מרכזי, עם צלעות
+    const yb0 = S.section(Math.min(dm.of * 0.35, 0.25)).yb;
+    const iy0 = yb0 + 0.035, iy1 = nose - Math.max(0.05, (nose - gc) * 0.2);
+    const wI = Math.min(wAt(iy0), wAt(iy1)) * 0.9;
+    const xa = W * 0.17;
+    if (iy1 > iy0 + 0.05) {
+      for (const sx of [-1, 1]) {
+        const x0 = sx < 0 ? -wI : xa, x1 = sx < 0 ? -xa : wI;
+        front(x0 - 0.015, x1 + 0.015, iy0 - 0.012, iy1 + 0.012, 0.005, A.trim, 6, 3);
+        front(x0, x1, iy0, iy1, 0.009, { c: lin('#08090a'), mr: [0.2, 0.6] }, 6, 3);
+        for (const t of [0.35, 0.68]) { const y = iy0 + (iy1 - iy0) * t; front(x0 + 0.01, x1 - 0.01, y - 0.007, y + 0.007, 0.014, A.trim, 6, 1); }
+      }
+      const cy1 = iy0 + (iy1 - iy0) * (comet ? 0.55 : 0.75);
+      front(-xa + 0.05, xa - 0.05, iy0, cy1, 0.009, { c: lin('#08090a'), mr: [0.2, 0.6] }, 6, 2);
+      front(-xa + 0.03, xa - 0.03, cy1, cy1 + 0.014, 0.012, A.trim, 6, 1);
+    }
+    // שפתון קדמי (splitter): משטח אופקי בולט + השפה שלו
+    const sy = yb0 + 0.01, xs = Math.min(wAt(sy + 0.04) * 0.96, W * 0.47);
+    const zAt = (x) => { const p = Fr(x, sy + 0.04) || Fr(x * 0.7, sy + 0.04); return p ? p[2] : -L / 2; };
+    stick((u, v) => { const x = (u - 0.5) * 2 * xs; return [x, sy, zAt(x) - 0.07 + v * 0.3]; }, 12, 1, 0, A.black, [0, 1, 0]);
+    stick((u, v) => { const x = (u - 0.5) * 2 * xs; return [x, sy - 0.03 + v * 0.03, zAt(x) - 0.07]; }, 12, 1, 0, A.black, [0, 0, -1]);
+    // פתחי מכסה המנוע
+    // פתחי מכסה: חריצים ארוכים לאורך הרכב (לא "עיניים")
+    const vents = comet ? [[0.62, 0.9, 0.3, 0.34], [0.62, 0.9, 0.4, 0.44]] : [[0.5, 0.88, 0.16, 0.2], [0.5, 0.88, 0.25, 0.29], [0.5, 0.88, 0.34, 0.38]];
+    for (const [a0, a1, b0, b1] of vents) for (const sx of [-1, 1]) {
+      const f = (u, v) => { const d = k0 * (a0 + (a1 - a0) * v), hw = topHW(d); return T(d, sx * hw * (b0 + (b1 - b0) * u)); };
+      stick(f, 1, 4, 0.004, { c: lin('#0a0b0c'), mr: [0.1, 0.7] }, [0, 1, 0]);
+    }
+  }
+  if (sup) superFront();
+  else {
+    const gw = W * 0.5 * ({ wide: 0.62, big: 0.5, slit: 0.55, oval: 0.3, ribs: 0.62, intakes: 0.42, none: 0.4 }[ds.gr] || 0.5);
+    if (ds.gr !== 'none') {
+      const fr = { wide: [0.58, 0.86], big: [0.45, 0.88], slit: [0.74, 0.88], oval: [0.63, 0.86], ribs: [0.45, 0.88], intakes: [0.56, 0.8] }[ds.gr] || [0.55, 0.85];
+      const gy0 = gc + (nose - gc) * fr[0], gy1 = gc + (nose - gc) * fr[1];
+      if (gy1 > gy0 + 0.04) {
+        front(-gw, gw, gy0, gy1, 0.01, A.grille);
+        if (ds.gr === 'ribs' || ds.gr === 'big' || ds.gr === 'wide') {
+          const n = ds.gr === 'ribs' ? 5 : 3;
+          for (let k = 0; k <= n; k++) { const y = gy0 + (gy1 - gy0) * (k / n); front(-gw, gw, y - 0.008, y + 0.008, 0.015, ds.gr === 'ribs' || feat.has('chromeBumpers') ? A.chrome : A.silver, 6, 1); }
+        }
+        front(-gw - 0.02, gw + 0.02, gy1, gy1 + 0.018, 0.013, A.chrome, 10, 1);
+      }
+    }
+    // פתח תחתון בפגוש + שפה
+    const yI0 = gc + (nose - gc) * 0.1, yI1 = gc + (nose - gc) * 0.36;
+    if (yI1 > yI0 + 0.03) front(-W * 0.36, W * 0.36, yI0, yI1, 0.005, A.grille, 8, 2);
+    if (ds.gr === 'intakes') { front(-W * 0.46, -W * 0.3, yI0 + 0.02, yG1 - 0.04, 0.006, A.grille, 2, 2); front(W * 0.3, W * 0.46, yI0 + 0.02, yG1 - 0.04, 0.006, A.grille, 2, 2); }
+    // לוחית קדמית
+    const plW = big ? 0.52 : 0.52, plH = 0.11;
+    if (kind !== 'boat') {
+      const py = gc + (nose - gc) * 0.4;
+      front(-plW / 2 - 0.012, plW / 2 + 0.012, py - 0.01, py + plH + 0.01, 0.008, A.trim, 2, 1);
+      plateFront(-plW / 2, plW / 2, py, py + plH);
+    }
+    // ---- פנסים ראשיים ----
+    const hy1 = nose - (big ? 0.12 : 0.035), hy0 = Math.max(gc + 0.18, hy1 - (big ? 0.43 : Math.max(0.07, (nose - gc) * 0.32)));
+    // הרוחב הזמין בחזית בגובה הפנסים (לפני הקשת)
+    const wH = Math.min(wAt(hy0), wAt(hy1));
+    const hx1 = Math.min(W * 0.5 * 0.93, wH * 0.94), hx0 = Math.min(W * 0.5 * (ds.hl === 'round' ? 0.62 : 0.5), hx1 - 0.14);
+    if (ds.hl === 'round' || ds.hl === 'quad') {
+      const rr = Math.min(0.1, (hy1 - hy0) * 0.6) * (big ? 1.25 : 1);
+      const cy = (hy0 + hy1) / 2;
+      const xs = ds.hl === 'quad' ? [W * 0.5 * 0.58, W * 0.5 * 0.82] : [W * 0.5 * 0.72];
+      for (const sx of [-1, 1]) for (const x of xs) {
+        const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.02), cy + (v - 0.5) * 0.02);
+        const p = F(sx * x, cy), n0 = nrmAt(fn, 0.5, 0.5), n = n0[2] > 0 ? [-n0[0], -n0[1], -n0[2]] : n0; // תמיד קדימה (‎-z)
+        const pp = [p[0] + n[0] * 0.022, p[1] + n[1] * 0.022, p[2] + n[2] * 0.022];
+        disc(B.detail, [p[0] + n[0] * 0.016, p[1] + n[1] * 0.016, p[2] + n[2] * 0.016], n, rr * 1.18, A.chrome, 16);
+        disc(B.lights, pp, n, rr, lensH, 16);
+        headAt.push([pp, n]);
+      }
+    } else {
+      const shape = ds.hl;
+      const y0 = shape === 'slim' || shape === 'split' ? hy1 - Math.max(0.06, (hy1 - hy0) * 0.45) : hy0, y1 = hy1;
+      for (const sx of [-1, 1]) {
+        const a0 = sx < 0 ? -hx1 : hx0, a1 = sx < 0 ? -hx0 : hx1;
+        front(a0 - 0.01, a1 + 0.01, y0 - 0.012, y1 + 0.012, 0.006, A.trim, 4, 2);
+        front(a0, a1, y0, y1, 0.011, lensH, 5, 2, B.lights);
+        // "עדשות" פנימיות כהות
+        const m = (a0 + a1) / 2;
+        front(m - 0.035, m + 0.035, y0 + (y1 - y0) * 0.2, y1 - (y1 - y0) * 0.2, 0.014, { c: lin('#2a2f35'), mr: [0.5, 0.2] }, 1, 1);
+        const p = F(m, (y0 + y1) / 2);
+        headAt.push([[p[0], p[1], p[2] - 0.03], [0, 0, -1]]);
+        // איתות בקצה
+        front(sx < 0 ? -hx1 : hx1 - 0.07, sx < 0 ? -hx1 + 0.07 : hx1, y0, y0 + Math.max(0.025, (y1 - y0) * 0.35), 0.0125, { c: C.amber, mr: [0, 0.2], g: sx < 0 ? LG.indL : LG.indR }, 1, 1, B.lights);
+      }
+      if (feat.has('lightLine')) front(-hx0, hx0, y1 - 0.02, y1, 0.011, lensH, 6, 1, B.lights);
+    }
   }
   for (const [p, n] of headAt) flare(p, n, big ? 0.6 : 0.45, LG.head, LIGHT_COLORS[0]);
   if (!info.cabOnly) {
@@ -499,7 +574,7 @@ function details(S, info, B, glows, sf) {
     for (const sx of [-1, 1]) {
       const x = W * 0.5 * 0.78, cy = ty0 + 0.04;
       const fn = (u, v) => R(sx * (x + (u - 0.5) * 0.02), cy + (v - 0.5) * 0.02);
-      const p = R(sx * x, cy), n = nrmAt(fn, 0.5, 0.5);
+      const p = R(sx * x, cy), n1 = nrmAt(fn, 0.5, 0.5), n = n1[2] < 0 ? [-n1[0], -n1[1], -n1[2]] : n1; // תמיד אחורה (+z)
       disc(B.lights, [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012, p[2] + n[2] * 0.012], n, 0.065, lensT, 14);
       tailAt.push([[p[0], p[1], p[2] + 0.03], [0, 0, 1]]);
     }
@@ -521,17 +596,25 @@ function details(S, info, B, glows, sf) {
   for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
   // לוחית אחורית + פגוש תחתון
   const rpy = Math.min(ty0 - 0.14, gc + (Math.min(S.deck, dm.tail) - gc) * 0.45);
-  rear(-0.26, 0.26, rpy, rpy + 0.11, 0.014, A.plate, 2, 1);
-  rear(-0.26, -0.22, rpy + 0.015, rpy + 0.095, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
+  rear(-0.272, 0.272, rpy - 0.01, rpy + 0.12, 0.008, A.trim, 2, 1);
+  plateRear(-0.26, 0.26, rpy, rpy + 0.11);
   rear(-W * 0.42, W * 0.42, gc + (dm.tail - gc) * 0.14, gc + (dm.tail - gc) * 0.14 + 0.09, 0.008, A.trim, 10, 1);
+  // מפזר אוויר אחורי (diffuser) עם צלעות — מכוניות־על
+  if (feat.has('diffuser')) {
+    const dy0 = gc + 0.02, dy1 = gc + Math.min(0.2, (dm.tail - gc) * 0.3);
+    rear(-W * 0.4, W * 0.4, dy0, dy1, 0.009, { c: lin('#08090a'), mr: [0.2, 0.6] }, 10, 2);
+    for (const fx of [-0.3, -0.15, 0.15, 0.3]) { const p = R(fx * W, (dy0 + dy1) / 2); B.detail.box(fx * W, (dy0 + dy1) / 2 - 0.01, p[2] - 0.1, 0.014, dy1 - dy0, 0.28, A.trim); }
+  }
   // פליטה
   if (!info.ev) {
-    const ey = gc + 0.11;
+    // הפליטה יוצאת מהפגוש/המפזר — לא מתחת לתחתית המורמת של הזנב
+    const ey = Math.max(gc + 0.11, S.section(L - 0.08).yb + 0.075);
     const xs = feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : [-W * 0.3];
     for (const x of xs) {
       const p = R(x, ey + 0.05);
       B.detail.cyl(x, ey, p[2] - 0.02, 0.035, 0.035, 0.12, 'z', A.chrome, 10, true);
       B.detail.cyl(x, ey, p[2] - 0.03, 0.026, 0.026, 0.1, 'z', A.black, 8, false);
+      (glows.ex || (glows.ex = [])).push([x, ey, p[2] + 0.03, xs.length > 2 ? 0.75 : 1]);
     }
   }
   }
@@ -579,7 +662,9 @@ function details(S, info, B, glows, sf) {
   // תוחמי קשתות: לוח כהה פנימי
   for (const da of [S.dA, S.dB]) for (const sx of [-1, 1]) {
     const x = sx * (W / 2 - info.tw - 0.06);
-    const top = Math.min(S.r * 2 + 0.04, S.ytop(da) - 0.08);
+    // לא לבלוט מעל מכסה המנוע/הכנף: הנמוך ביותר של המשטח העליון לאורך הקשת (בצד הקשת)
+    let top = Math.min(S.r * 2 + 0.04, S.ytop(da) - 0.08);
+    for (let q = -1; q <= 1; q += 0.25) top = Math.min(top, sf.topY(Math.max(0.01, Math.min(L - 0.01, da + q * S.ra)), Math.abs(x) + 0.02) - 0.05);
     const bot = S.r * 0.35;
     if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
   }
@@ -784,7 +869,7 @@ export function buildCar(info, lod = false) {
     loft(S, cab, sub, lod, { cabOnly: true });
     if (!lod) details(S, { ...cab, kind: 'truck', tw: info.tw, cabOnly: true }, sub, glows, surf(S));
     for (const k of Object.keys(sub)) {
-      const gg = sub[k].build(k === 'shell' ? 'paint' : k === 'glass' ? 'plain' : 'detail');
+      const gg = k === 'lights' ? lightsGeo(sub[k]) : sub[k].build(k === 'shell' ? 'paint' : k === 'glass' ? 'plain' : 'detail');
       gg.translate(0, 0, offZ);
       appendGeo(B[k], gg);
     }
@@ -803,10 +888,18 @@ export function buildCar(info, lod = false) {
   const wheels = [];
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   const out = {
-    shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: B.lights.build('detail'),
+    shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
+    flame: !lod && glows.ex ? buildFlame(glows.ex) : null,
   };
   return out;
+}
+
+// רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)
+export function lightsGeo(b) {
+  const g = b.build('detail');
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  return g;
 }
 
 function appendGeo(B, g) {
@@ -840,6 +933,42 @@ function lodLights(S, info, B) {
     B.lights.box(pf[0], pf[1], pf[2] + 0.03, W * 0.22, 0.08, 0.06, { c: C.headLens, mr: [0, 0.1], g: LG.head });
     B.lights.box(pr[0], pr[1], pr[2] - 0.03, W * 0.2, 0.07, 0.06, { c: C.tailLens, mr: [0, 0.1], g: LG.tail });
   }
+}
+
+// ---------- להבת ניטרו: שני חרוטים מקוננים לכל פליטה (חיצוני כתום, ליבה כחלחלה) ----------
+// aT — 0 בפתח הפליטה, 1 בקצה; aL — 0 חיצוני, 1 ליבה. הצבע והדעיכה בשיידר (materials.flameMaterial).
+export function buildFlame(ex0) {
+  // פליטות צמודות (פחות מ-12 ס"מ) מתאחדות ללהבה אחת
+  const ex = [];
+  for (const e of [...ex0].sort((a, b) => a[0] - b[0])) {
+    const last = ex[ex.length - 1];
+    if (last && Math.abs(e[0] - last[0] / last[4]) < 0.12) { last[0] += e[0]; last[4]++; last[3] = 1; } else ex.push([e[0], e[1], e[2], e[3], 1]);
+  }
+  for (const e of ex) e[0] /= e[4];
+  const P = [], T = [], Ly = [], I = [];
+  for (const [x, y, z, k] of ex) {
+    for (const [layer, r, len, seg] of [[0, 0.085 * k, 0.95 * k, 10], [1, 0.042 * k, 0.5 * k, 8]]) {
+      const rings = 5, base = P.length / 3;
+      for (let i = 0; i <= rings; i++) {
+        const t = i / rings, rr = r * (1 - t) ** 0.8 * (0.7 + 0.6 * Math.sin(Math.min(1, t * 2.2 + 0.25) * Math.PI * 0.5));
+        for (let j = 0; j < seg; j++) {
+          const a = (j / seg) * Math.PI * 2;
+          P.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + t * len); T.push(t); Ly.push(layer);
+        }
+      }
+      for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+        const a = base + i * seg + j, b = base + i * seg + ((j + 1) % seg), c = a + seg, d = b + seg;
+        I.push(a, c, b, b, c, d);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1));
+  g.setAttribute('aL', new THREE.Float32BufferAttribute(Ly, 1));
+  g.setIndex(I);
+  g.computeBoundingSphere();
+  return g;
 }
 
 // ---------- גאומטריית ההבזקים (glow) ----------

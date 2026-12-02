@@ -31,7 +31,7 @@ const ok = (name, cond, info = '') => {
   console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`);
 };
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -83,6 +83,37 @@ try {
   ok('אולם התצוגה: כל הדגמים חונים', base.count >= 22, `${base.count} רכבים`);
   const ext = await page.evaluate(() => { const { V } = window.H; const id = V.spawn('sedan', V.testGround().spots.lane(3), { driver: 'none' }); const r = { door: V.setDoor(id, 'left', 0.5), seat: V.seat(id, 'driver'), doors: V.doors(id).length, st: V.state(id) }; V.despawn(id); return r; });
   ok('תוספות: setDoor, seat, doors, state', ext.door === true && ext.seat && Number.isFinite(ext.seat.eye.y) && ext.doors === 2 && ext.st && Number.isFinite(ext.st.rpm), JSON.stringify(ext.seat));
+  // סבב 3: שדות ה-telemetry שנסגרו (nitro כמות 0..1, nitroOn, siren, brake, slip, drift), setColor, ולהבת הניטרו
+  const tel = await page.evaluate(() => {
+    const { V, T, car } = window.H;
+    const id = car('wedge', V.testGround().spots.lane(2));
+    const t0 = V.telemetry(id);
+    const R = T.api('render');
+    // המצלמה ליד הרכב (רכבים רחוקים מדי לא מעודכנים בציור)
+    const look = () => { const g = V.get(id); R.setCameraOverride({ x: g.x + 6, y: g.y + 2, z: g.z + 6, lx: g.x, ly: g.y, lz: g.z, fov: 50 }); };
+    const flame = () => { look(); T.render(); const o = V.object3d(id); const f = o && o.children.find((c) => c.renderOrder === 5); return f ? f.visible : null; };
+    const f0 = flame();
+    for (let i = 0; i < 6; i++) { V.setControls(id, { throttle: 1, boost: 1, brake: 0, steer: 0, handbrake: 0 }); T.step(5); }
+    const t1 = V.telemetry(id), f1 = flame();
+    V.setControls(id, { throttle: 0, boost: 0, brake: 1 }); T.step(4);
+    const t2 = V.telemetry(id), f2 = flame();
+    V.setColor(id, '#2f7fd1');
+    const col = V.object3d(id).children[0].material.color.getHexString();
+    const pol = V.spawn('police', V.testGround().spots.lane(4), { driver: 'ai' }); V.setSiren(pol, true); T.step(1);
+    const sir = V.telemetry(pol).siren;
+    V.despawn(id); V.despawn(pol);
+    R.setCameraOverride(null);
+    return { t0, t1, t2, f0, f1, f2, col, sir };
+  });
+  const al = await page.evaluate(() => { const { V } = window.H; return ['pickup_old', 'tow_truck', 'race_car', 'boat_motor', 'shuki_coupe'].map((t) => { const id = V.spawn(t, V.testGround().spots.lane(1), { driver: 'none' }); const g = V.get(id); V.despawn(id); return [t, g && g.type]; }); });
+  ok('כינויי סוגים לתפקידי הסיפור', al.every(([, ty]) => !!ty) && al.find((a) => a[0] === 'tow_truck')[1] === 'tow' && al.find((a) => a[0] === 'boat_motor')[1] === 'motorboat', JSON.stringify(al));
+  const keys = ['nitro', 'nitroOn', 'siren', 'brake', 'slip', 'drift'];
+  ok('telemetry: כל השדות קיימים', keys.every((k) => k in tel.t0), keys.filter((k) => !(k in tel.t0)).join(','));
+  ok('telemetry: nitro כמות 0..1, nitroOn בוליאני', tel.t0.nitro >= 0 && tel.t0.nitro <= 1 && typeof tel.t1.nitroOn === 'boolean' && tel.t1.nitroOn && tel.t1.nitro < tel.t0.nitro, `${tel.t0.nitro}→${tel.t1.nitro}, on=${tel.t1.nitroOn}`);
+  ok('telemetry: brake 0..1 בבלימה, slip 0..1, drift מספר', tel.t2.brake > 0.5 && tel.t2.slip >= 0 && tel.t2.slip <= 1 && Number.isFinite(tel.t2.drift), JSON.stringify({ b: tel.t2.brake, s: tel.t2.slip, d: tel.t2.drift }));
+  ok('setSiren → telemetry.siren', tel.sir === true);
+  ok('setColor משנה את צבע המרכב', tel.col !== '' && tel.col !== 'ffffff', tel.col);
+  ok('להבת ניטרו: מוסתרת → נראית כש-nitroOn → נכבית', tel.f0 === false && tel.f1 === true && tel.f2 === false, `${tel.f0}/${tel.f1}/${tel.f2}`);
 
   // ---- 1) תאוצה 0–100 ----
   const acc = await page.evaluate(() => {
@@ -98,7 +129,8 @@ try {
     }
     return out;
   });
-  const range = { hatch: [7.5, 12], sedan: [6.5, 11], sport: [3.2, 6], wedge: [2.3, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
+  // (סבב 4: החלפת הילוך שומרת שליש מהמומנט — הסדאן מהיר ב-0.3 שנ׳; הגבול התחתון ירד מ-6.5 ל-6)
+  const range = { hatch: [7.5, 12], sedan: [6, 11], sport: [3.2, 6], wedge: [2.3, 4.6], ev: [3.8, 6.8], bus: [10, 30], police: [4.5, 8.5] };
   for (const [t, r] of Object.entries(acc)) ok(`תאוצה 0–${r.target} (${t})`, r.s > range[t][0] && r.s < range[t][1], `${r.s.toFixed(2)} שנ׳ (יעד ${range[t][0]}–${range[t][1]})`);
 
   // ---- 2) מהירות מרבית (ספורט, 25 שנ׳) ומרחק בלימה 100→0 ----
@@ -205,6 +237,7 @@ try {
     return r;
   });
   ok('רמפה: airborne + landed', jump.air > 0 && !!jump.land, JSON.stringify(jump.land));
+  ok('landed: גם airTime ו-dist (למשימות)', !!jump.land && Number.isFinite(jump.land.airTime) && Number.isFinite(jump.land.dist), JSON.stringify(jump.land));
   ok('רמפה: זמן באוויר ומרחק', jump.land && jump.land.airtime > 0.5 && jump.land.distance > 12, jump.land ? `${jump.land.airtime} שנ׳, ${jump.land.distance} מ'` : '');
   ok('רמפה: נוחת על הגלגלים', jump.minUp > 0.6 && jump.upEnd > 0.95, `up.y מזערי ${jump.minUp.toFixed(2)}, בסוף ${jump.upEnd.toFixed(3)}`);
 
@@ -274,6 +307,61 @@ try {
   ok('קיר: נזק', crash.wall.dmg > 0.05, `נזק ${crash.wall.dmg}`);
   ok('בניין: התנגשות בלי לעבור דרכו', crash.building.ev > 0 && crash.building.minZ > crash.building.face - 0.6, `z מזערי ${crash.building.minZ.toFixed(2)}, החזית ${crash.building.face}`);
   ok('רכב מול רכב: אירוע עם otherVid, הרכב החונה זז', crash.car.ev > 0 && crash.car.otherVid && crash.car.moved > 0.5, `זז ${crash.car.moved.toFixed(2)} מ', נזק ${crash.car.dmgA}/${crash.car.dmgB}`);
+
+  // ---- 7ב) נזק (סבב 4, משוב הבעלים: "עשן שחור ואש, ואין לי איך להמשיך"): מתון, setDamageMul, הושבת פעם אחת, repair, respawnNear ----
+  const dmg = await page.evaluate(() => {
+    const { T, V, car, spot, events } = window.H;
+    if (typeof V.setDamageMul !== 'function' || typeof V.respawnNear !== 'function') return { missing: true };
+    const w = spot('wall');
+    // נגיחה בקיר (‎z = w.z − 100) במהירות נתונה: מאיצים ומחזיקים מהירות עד ההתנגשות
+    const crash = (id, kmh) => {
+      V.teleport(id, { x: w.x, z: w.z - 35, heading: 0 }); T.step(2);
+      const n0 = T.events(2000).length;
+      for (let i = 0; i < 60 * 9; i += 2) {
+        const g = V.get(id);
+        V.setControls(id, { throttle: g.kmh < kmh ? 1 : 0.25 });
+        T.step(2);
+        if (T.events(2000).slice(n0).some((e) => e.type === 'vehicle:collision' && e.payload.vid === id)) break;
+      }
+      V.setControls(id, { brake: 1 }); T.step(40);
+      return V.get(id).damage;
+    };
+    const a = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    const d1 = crash(a, 70), d3 = (crash(a, 70), crash(a, 70));
+    V.despawn(a);
+    const b = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    V.setDamageMul(b, 0.3);
+    const dMul = crash(b, 70);
+    V.despawn(b);
+    // הושבת: מקדם 5, נגיחות עד ההשבתה — ואז עוד אחת
+    const c = car('sedan', { x: w.x, z: w.z, heading: 0 });
+    V.setDamageMul(c, 5);
+    let k = 0; while (!V.state(c).damage || V.state(c).damage < 1) { crash(c, 90); if (++k > 12) break; }
+    crash(c, 60);
+    const destroyed = events('vehicle:destroyed', 2000).filter((e) => e.vid === c).length;
+    V.setControls(c, { throttle: 1 }); T.step(120);
+    const deadKmh = V.get(c).kmh;
+    const rep = V.repair(c);
+    V.setLights(c, true);
+    V.setControls(c, { throttle: 1 }); T.step(150);
+    const after = { kmh: V.get(c).kmh, damage: V.get(c).damage, lights: V.telemetry(c).lights };
+    const n1 = T.events(2000).length;
+    V.setDamageMul(c, 5); crash(c, 80);
+    const pose = V.respawnNear(c);
+    const resp = T.events(2000).slice(n1).filter((e) => e.type === 'vehicle:respawned' && e.payload.vid === c).length;
+    const afterResp = V.get(c);
+    V.despawn(c);
+    return { d1, d3, dMul, k, destroyed, deadKmh, rep, after, pose, resp, respDmg: afterResp.damage };
+  });
+  ok('api הנזק: setDamageMul, respawnNear', !dmg.missing);
+  if (!dmg.missing) {
+  ok('נזק מתון: נגיחה בקיר ב-70 קמ"ש', dmg.d1 > 0.04 && dmg.d1 < 0.2, `נזק ${dmg.d1.toFixed(3)}`);
+  ok('שלוש נגיחות ב-70 — עדיין בלי עשן (נזק < 0.6)', dmg.d3 < 0.6, `נזק ${dmg.d3.toFixed(3)}`);
+  ok('setDamageMul(vid, 0.3): פחות נזק', dmg.dMul > 0 && dmg.dMul < dmg.d1 * 0.45, `${dmg.dMul.toFixed(3)} מול ${dmg.d1.toFixed(3)}`);
+  ok('vehicle:destroyed נשלח פעם אחת בדיוק, והרכב המושבת לא נוסע', dmg.destroyed === 1 && dmg.deadKmh < 3, `${dmg.destroyed} אירועים אחרי ${dmg.k} נגיחות, מהירות עם גז ${dmg.deadKmh}`);
+  ok('repair(vid): נזק 0, נוסע שוב, אורות פועלים', dmg.rep === true && dmg.after.damage === 0 && dmg.after.kmh > 10 && dmg.after.lights === true, JSON.stringify(dmg.after));
+  ok('respawnNear(vid): מתוקן ומוצב, vehicle:respawned', dmg.pose && Number.isFinite(dmg.pose.x) && Number.isFinite(dmg.pose.heading) && dmg.resp === 1 && dmg.respDmg === 0, JSON.stringify(dmg.pose));
+  }
 
   // ---- 8) סירה ----
   const boat = await page.evaluate(() => {

@@ -195,11 +195,11 @@ export function createHud(U) {
   function stationCard(st) {
     if (!st) return;
     stationcard.style.setProperty('--st', st.color || tok['tc-gold']);
-    stationcard.replaceChildren(
+    stationcard.replaceChildren(...[
       h('div', { class: 'n', text: st.id === 'off' ? 'הרדיו כבוי' : st.name }),
       h('div', { class: 'f', dir: 'ltr', text: st.id === 'off' ? '' : (st.freq ? 'FM ' + st.freq : '') + (st.tagline ? '' : '') }),
       st.tagline && st.id !== 'off' ? h('div', { class: 'f', text: st.tagline }) : null,
-    );
+    ].filter(Boolean));
     stationcard.classList.remove('on');
     void stationcard.offsetWidth;
     stationcard.classList.add('on');
@@ -209,8 +209,8 @@ export function createHud(U) {
   function showBanner({ k, t, s, kind = 'gold', ms = 3800 }) {
     banner.className = 'banner ' + kind;
     banner.style.setProperty('--bd', ms / 1000 + 's');
-    // בלי null: ‏replaceChildren היה מציג את המילה "null" (B14)
-    banner.replaceChildren(...[k ? h('div', { class: 'k', text: k }) : null, h('div', { class: 't', text: t }), h('div', { class: 'rule' }), s ? (s instanceof Node ? h('div', { class: 's' }, s) : h('div', { class: 's', text: s })) : null].filter(Boolean));
+    // replaceChildren(null) מוסיף את המילה "null" (B14) — רק הילדים שקיימים
+    banner.replaceChildren(...[k ? h('div', { class: 'k', text: k }) : null, h('div', { class: 't', text: t || '' }), h('div', { class: 'rule' }), s ? (s instanceof Node ? h('div', { class: 's' }, s) : h('div', { class: 's', text: s })) : null].filter(Boolean));
     void banner.offsetWidth;
     banner.classList.add('on');
   }

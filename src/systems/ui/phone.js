@@ -6,6 +6,7 @@ import { iconEl, tileEl, avatarEl, weatherEl, WEATHER_NAME } from './icons.js';
 import { drawBase, drawRoute, toScreen } from './mapdata.js';
 import { settingsSections } from './controls.js';
 import { createNav } from './nav.js';
+import { APP_MODULES } from './apps/index.js';
 
 // האפליקציות (הצבעים — כמו PHONE_APPS במחצבה; "צוות טורבו" — בצבע של ריבי)
 export const APPS = [
@@ -56,21 +57,30 @@ export function createPhone(U) {
     render();
     U.emit('ui:phone-app', { app: view.app });
   }
+  const byId = (id) => { try { return id ? body.querySelector(`[data-id="${window.CSS && CSS.escape ? CSS.escape(id) : id}"]`) : null; } catch { return null; } };
   function render() {
     const v = P.viewArgs || { app: 'home' };
     const isHome = v.app === 'home';
     head.classList.toggle('home', isHome);
     const app = APPS.find((a) => a.id === v.app);
     ttl.textContent = v.title || (app ? app.name : '');
-    const prevScroll = P.lastApp === v.app ? body.scrollTop : 0;
+    const same = P.lastApp === v.app;
+    const prevScroll = same ? body.scrollTop : 0;
+    // רענון של אותו מסך (כסף, רדיו, שעה…) — המיקוד של המקלדת נשאר על אותו פריט, לא קופץ לראשון
+    let keepId = null, keepIdx = -1;
+    const cur = same && !P.focusId ? nav.current() : null;
+    if (cur && body.contains(cur)) { keepId = cur.dataset.id || null; keepIdx = nav.items().indexOf(cur); }
     const el = h('div', { class: 'view' }, ...[].concat(VIEWS[v.app] ? VIEWS[v.app](v) : VIEWS.home(v)));
-    if (P.lastApp === v.app) el.style.animation = 'none';
+    if (same) el.style.animation = 'none';
     body.replaceChildren(el);
     body.scrollTop = prevScroll;
     P.lastApp = v.app;
-    nav.setScope(body, P.focusId ? body.querySelector(`[data-id="${P.focusId}"]`) || true : true);
+    const first = P.focusId ? byId(P.focusId) : keepId ? byId(keepId) || nav.items()[keepIdx] : keepIdx >= 0 ? nav.items()[keepIdx] : null;
+    nav.setScope(body, first || true);
     P.focusId = null;
   }
+  // בכל סגירה — חזרה למסך הבית (הציור עצמו — בפתיחה הבאה, לא באמצע אנימציית הסגירה)
+  function resetHome() { P.stack = []; P.app = 'home'; P.viewArgs = { app: 'home' }; P.focusId = null; P.lastApp = null; }
   function back() {
     if (P.call) return endCall(true);
     if (!P.stack.length || P.app === 'home') return close();
@@ -374,6 +384,21 @@ export function createPhone(U) {
     },
   };
 
+  // ===== אפליקציות מקבצים נפרדים (apps/*.js) — כל מודול מקבל ערכת כלים ומחזיר {שם: view}. דורסות את המובנות =====
+  const K = {
+    U, tok, h, num, nf, nf1, fmtMoney, hiCanvas, clamp, iconEl, tileEl, avatarEl, sec, empty, item, btn,
+    refresh: () => refresh(), rerender: () => { if (P.open && !P.call) render(); }, close: () => close(), openApp: (id, args) => openApp(id, args),
+    back: () => back(), view: () => P.viewArgs, body, phoneRoot: root, isOpen: () => P.open,
+    setMode: (m) => { root.dataset.mode = m || ''; },
+  };
+  const appApis = {};
+  for (const [id, make] of Object.entries(APP_MODULES)) {
+    const mod = make(K) || {};
+    for (const [name, fn] of Object.entries(mod.views || {})) VIEWS[name] = fn;
+    appApis[id] = mod;
+  }
+  const hookAll = (name, ...a) => { for (const m of Object.values(appApis)) if (typeof m[name] === 'function') m[name](...a); };
+
   function bubble(m) { return h('div', { class: 'bubble' + (m.me ? ' me' : '') }, m.text, h('small', { dir: 'ltr', text: m.t || '' })); }
   function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
   function fmtTime(s) { const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
@@ -418,7 +443,10 @@ export function createPhone(U) {
   }
 
   // ===== פתיחה וסגירה =====
+  // ליד המוסך (economy.garageView().open) — P פותח ישר את אפליקציית המוסך ("P לפתיחת אפליקציית המוסך")
+  const atGarage = () => { try { const g = U.api('economy', 'garageView'); return !!(g && g.open); } catch { return false; } };
   function open(app) {
+    const was = P.open;
     if (!P.open) {
       P.open = true;
       root.classList.add('on');
@@ -426,16 +454,27 @@ export function createPhone(U) {
       if (U.rootEl) U.rootEl.dataset.phone = 'on';
       U.emit('ui:phone', { open: true });
     }
+    if (!app && !was && atGarage()) app = 'garage';
     if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
-    else if (!P.viewArgs || app === 'home') home();
+    // פתיחה מחדש: תמיד מסך הבית, מצויר מחדש ועם מיקוד במקלדת (גם כשיש שיחה — המסך שמתחת לשיחה)
+    else if (!was || app === 'home' || !P.viewArgs) { resetHome(); render(); }
     return true;
+  }
+  // כפתור שקיבל פוקוס בלחיצת עכבר נשאר "בפוקוס" גם כשהטלפון מוסתר — ו-Enter (כניסה לרכב) היה לוחץ עליו
+  function blurInside() {
+    const a = document.activeElement;
+    if (a && a !== document.body && root.contains(a) && typeof a.blur === 'function') a.blur();
   }
   function close() {
     if (!P.open) return false;
     if (P.call && P.call.live) { P.closeAfterCall = true; }
     P.open = false;
     root.classList.remove('on');
+    hookAll('onClose');
+    clearTimeout(P.refreshT);
     nav.setScope(null);
+    blurInside();
+    resetHome();
     if (U.rootEl) U.rootEl.dataset.phone = '';
     U.emit('ui:phone', { open: false });
     return true;
@@ -453,6 +492,7 @@ export function createPhone(U) {
   }
 
   function tick() {
+    hookAll('onTick', P.open);
     if (!P.open) return;
     timeEl.textContent = U.time().label;
     if (P.call && P.call.live) {
@@ -466,7 +506,8 @@ export function createPhone(U) {
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },
-    openApp: (id, args) => { open(); openApp(id, args); },
+    openApp: (id, args) => { if (!P.open) open('home'); openApp(id, args); },
+    apps: appApis, hook: hookAll,
     back, home,
   };
 }

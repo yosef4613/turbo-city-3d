@@ -65,7 +65,7 @@ export default function createVehiclesFallback() {
     if (hit > 0) {
       v.speed *= -0.25;
       if (hit > 3) ctx.emit('vehicle:collision', { vid: v.id, other: 'building', impulse: Math.round(hit * 10) / 10, x: v.x, z: v.z });
-      v.damage = Math.min(1, v.damage + hit / 400);
+      v.damage = Math.min(1, v.damage + (hit / 400) * (v.damageMul != null ? v.damageMul : 1));
     }
   }
 
@@ -143,7 +143,21 @@ export default function createVehiclesFallback() {
       v.x = pose.x; v.z = pose.z; v.heading = pose.heading ?? v.heading; v.speed = 0;
       v.prev = { x: v.x, z: v.z, heading: v.heading };
     },
-    repair(id) { const v = list.get(id); if (v) v.damage = 0; },
+    repair(id) { const v = list.get(id); if (v) v.damage = 0; return !!v; },
+    // כמו במערכת המלאה (סבב 4): מקדם נזק, ו"גרר" — מתוקן על הכביש הקרוב
+    setDamageMul(id, k) { const v = list.get(id); if (!v || !Number.isFinite(Number(k))) return false; v.damageMul = Math.max(0, Math.min(5, Number(k))); return true; },
+    respawnNear(id, at) {
+      const v = list.get(id);
+      if (!v) return null;
+      const p = at && Number.isFinite(Number(at.x)) ? { x: Number(at.x), z: Number(at.z) } : { x: v.x, z: v.z };
+      const C = ctx.api('city');
+      const nr = C && C.nearestRoad ? C.nearestRoad(p.x, p.z, 250) : null;
+      const pose = nr ? { x: nr.x, z: nr.z, heading: nr.heading ?? v.heading } : { x: p.x, z: p.z, heading: v.heading };
+      api.repair(id);
+      api.teleport(id, pose);
+      ctx.emit('vehicle:respawned', { vid: id, x: pose.x, z: pose.z, heading: pose.heading });
+      return pose;
+    },
     setUpgrades() {}, // הגיבוי מתעלם משדרוגים
     spec(type) {
       const s = FALLBACK_TYPES[type];
