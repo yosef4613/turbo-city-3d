@@ -454,6 +454,7 @@ export default function createRender() {
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
     water.setQuality(level, weak);
+    if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);

@@ -119,7 +119,7 @@ function groundVariant(uniforms, merged, lite, sharedHide = null) {
   else if (merged) mat.defines = { TC_FADE: '' };
   const hide = merged ? (sharedHide || { value: new Array(66).fill(0) }) : null;
   if (merged) mat.userData.hide = hide;
-  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-2' : 'tc-ground-far-3') : lite ? 'tc-ground-mid-2' : 'tc-ground-2');
+  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-2' : 'tc-ground-far-4') : lite ? 'tc-ground-mid-2' : 'tc-ground-2');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
@@ -144,7 +144,12 @@ float tcBump;
   vec3 wp = vTcWorld;
   vec3 wn = normalize(vTcNormal);
   float camD = length(cameraPosition - wp);
+#ifdef TC_FADE
+  // low (הרשת האחת של כל השטח — r6-gpu): הפרטים הקרובים (עוד דגימה של רעש) עד 200 מ' ולא 320
+  float near = 1.0 - smoothstep(45.0, 200.0, camD);
+#else
   float near = 1.0 - smoothstep(60.0, 320.0, camD);
+#endif
   vec2 muv = wp.xz / 4000.0;
   vec2 ed = min(muv, 1.0 - muv) * 4000.0;
   float fadeIn = clamp(min(ed.x, ed.y) / 80.0 + 0.5, 0.0, 1.0) * uHasMask;
