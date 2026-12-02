@@ -87,6 +87,9 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     composer,
     bloom: q.bloom ? bloom : null,
     level,
+    // לעלות המוערכת (index.js): מעברי מסך מלא אחרי הציור (ניקוי NaN + אפקטים מאוחדים), ‏MSAA בפועל
+    fullPasses: q.bloom ? 2 : 1,
+    msaa: Math.min(q.msaa, maxSamples),
     setSize(w, h) { composer.setSize(w, h); },
     setBloom(intensity) { if (q.bloom) bloom.intensity = intensity; },
     // חוזק החידוד (0–1): לפי שיעור הרזולוציה — ב-100% כבוי

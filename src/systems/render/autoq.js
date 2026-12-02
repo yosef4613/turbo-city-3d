@@ -1,126 +1,230 @@
-// ציור ואווירה — איכות אוטומטית ורזולוציה דינמית (לוגיקה טהורה, בלי three — נבדקת ב-node: tests/perf/autoq.mjs).
-// מתחילים בבינונית. כל 2 שניות — ממוצע הפריימים בחלון:
-//  · איטי (מתחת ל-DOWN_FPS בשני חלונות רצופים): קודם מורידים רזולוציה (עד MIN_SCALE), ורק אחר כך רמה.
-//  · מהיר (מעל UP_FPS ב-UP_WINDOWS חלונות רצופים): מעלים רזולוציה עד 1, ואחר כך מנסים רמה גבוהה יותר "על תנאי":
-//    אם בתוך תקופת הניסיון הקצב יורד — חוזרים, והרמה ההיא נחסמת ל-BLOCK_REVERT שניות (בלי "ריצוד" בין רמות).
-//    רמה שירדנו ממנה בגלל איטיות — נחסמת ל-BLOCK_DOWN שניות.
-//  · אחרי כל שינוי — זמן התייצבות (קומפילציה, הקצאת מאגרים) שבו לא מודדים.
-//  · פריים ארוך במיוחד (חזרה מלשונית אחרת, השהיה) — לא נספר.
-//  · חירום (סבב 4, בקשת הבעלים — 6–8 fps במשחק האמיתי על HD 620): חלון קצר של שנייה מתחת ל-EM_FPS (30) —
-//    מיד ל-low ולרזולוציה EM_SCALE (0.5), בלי לחכות לחלונות של 2 שנ׳ ולירידה בצעדים. נספרים גם פריימים איטיים
-//    מאוד (עד EM_MAX_DT) — בדיוק המצב שבו הבקר הרגיל לא ראה כלום. שנייה אחרי כל שינוי (לא 3).
+// ציור ואווירה — איכות אוטומטית ורזולוציה דינמית (לוגיקה טהורה, בלי three — נבדקת ב-node: tests/perf/perf.mjs,
+// tests/perf/gpu/autoq.mjs).
+// שתי שכבות:
+//  1. הרזולוציה (r6-gpu — ‏HD 620, יעד 45 fps): בקר לפי זמן הפריים, יעד TARGET_MS (22 מ"ש). כל RES_WINDOW שניות —
+//     החציון של זמני הפריימים בחלון (פריים בודד ארוך — איסוף זבל, טעינה — לא מוריד רזולוציה; פריימים ארוכים באמת,
+//     גם 300–2500 מ"ש, נספרים: בחלון של 1.5 שנ' יש לפחות פריים אחד). מעל TARGET·HI — יורדים בצעד יחסי (המודל: חלק
+//     PIX_FRAC מזמן הפריים תלוי בפיקסלים, כלומר ב-scale²), עד MAX_DOWN לצעד; מתחת ל-TARGET·LO — עולים ב-STEP_UP.
+//     בין שני הגבולות — לא נוגעים (היסטרזיס). שינוי לכל היותר פעם בחלון (+RES_SETTLE), בקפיצות של QUANT (בלי ריצוד).
+//     עלייה שמחזירה את הזמן מעל הגבול — חוזרים, והעלייה חסומה ל-UP_BLOCK שנ'. ירידה שלא שיפרה כמעט כלום (פחות
+//     מ-MIN_GAIN מהצפוי, פעמיים ברציפות — הצוואר הוא CPU/דרייבר ולא הפיקסלים) — מחזירים את הצעד האחרון ולא יורדים
+//     CPU_HOLD שנ' (אין טעם בתמונה מטושטשת שלא מאיצה כלום).
+//  2. הרמה (low/medium/high) — כמו קודם: ברזולוציה המינימלית ועדיין איטי (2 חלונות) — רמה למטה; ברזולוציה מלאה ומהיר
+//     (מתחת ל-1000/UP_FPS מ"ש) במשך UP_TIME שנ' — רמה למעלה "על תנאי" (נכשלה בתקופת הניסיון — חוזרים וחוסמים).
+//  · חירום (סבב 4, בקשת הבעלים — 6–8 fps על HD 620): חלון של שנייה מתחת ל-EM_FPS — מיד low ו-EM_SCALE.
 export const LEVELS = ['low', 'medium', 'high'];
 export const AQ = {
-  WINDOW: 2, // שניות לחלון מדידה
-  DOWN_FPS: 48,
+  // הרמה
   UP_FPS: 57,
-  UP_WINDOWS: 5, // 10 שניות של קצב מלא לפני עלייה
-  SETTLE: 3, // שניות התייצבות אחרי שינוי
+  UP_TIME: 10, // שניות של קצב מלא (ברזולוציה מלאה) לפני עלייה ברמה
+  SETTLE: 3, // שניות התייצבות אחרי שינוי רמה
   PROBATION: 8, // שניות ניסיון לרמה חדשה
-  MIN_SCALE: 0.7,
-  STEP_DOWN: 0.15,
-  STEP_UP: 0.1,
-  MAX_DT: 0.25,
   BLOCK_DOWN: 90,
   BLOCK_REVERT: 300,
-  EM_FPS: 30, // חירום: מתחת לזה בחלון של EM_WINDOW — ישר ל-low ב-EM_SCALE
+  // הרזולוציה
+  TARGET_MS: 22,
+  RES_WINDOW: 1.5, // שניות לחלון
+  RES_SETTLE: 0.5, // אחרי שינוי רזולוציה (הקצאת מאגרים) — לא מודדים
+  HI: 1.12, // מעל 22·1.12 ≈ 24.6 מ"ש (‏~41 fps) — יורדים
+  LO: 0.82, // מתחת ל-22·0.82 ≈ 18 מ"ש (‏~55 fps) — עולים
+  QUANT: 0.05,
+  MAX_DOWN: 0.75, // צעד ירידה: לכל היותר ×0.75 ברזולוציה (‏~×0.56 בפיקסלים)
+  STEP_UP: 0.05,
+  PIX_FRAC: 0.6, // ההנחה: 60% מזמן הפריים — פיקסלים
+  MIN_GAIN: 0.25,
+  CPU_HOLD: 20,
+  UP_BLOCK: 15,
+  MIN_SCALE: 0.7,
+  MAX_DT: 2.5, // פריים ארוך מזה (חזרה מלשונית מוסתרת, השהיה) — לא נספר בכלל
+  // חירום
+  EM_FPS: 30,
   EM_WINDOW: 1,
   EM_SCALE: 0.5,
-  EM_SETTLE: 1, // שניות אחרי שינוי לפני שהחירום מודד
-  EM_MAX_DT: 2.5, // פריים ארוך מזה (חזרה מלשונית מוסתרת) — לא נספר גם בחירום; פריים אמיתי של 1–2 שנ' (תקיעה ב-HD 620) — נספר
+  EM_SETTLE: 1,
+  EM_MAX_DT: 2.5,
 };
 
-export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'high', minScale = AQ.MIN_SCALE } = {}) {
+export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'high', minScale = AQ.MIN_SCALE, maxScale = 1, targetMs = AQ.TARGET_MS } = {}) {
   const S = {
     level: LEVELS.includes(start) ? start : 'medium',
     scale,
     blocked: new Map(), // רמה → עד מתי חסומה (שניות שעון פנימי)
     maxIdx: Math.max(0, LEVELS.indexOf(maxLevel)),
     settle: AQ.SETTLE,
-    win: { t: 0, n: 0 },
-    slow: 0,
-    fast: 0,
     probation: 0, // >0 — שניות שנותרו לניסיון של רמה חדשה
     probationFrom: null,
     changes: 0,
     lastFps: 0,
+    lastMs: 0,
     history: [], // [{t, what, from, to, fps}]
     em: { t: 0, n: 0 }, // חלון החירום
     since: 0, // שניות מאז השינוי האחרון
+    // הרזולוציה
+    rt: 0, rn: 0, rsettle: 0,
+    slowAtMin: 0, // חלונות רצופים איטיים ברזולוציה המינימלית
+    fastFull: 0, // שניות רצופות מהירות ברזולוציה המלאה
+    down: null, // הירידה האחרונה {from, to, ms} — לבדיקה בחלון הבא
+    up: null, // העלייה האחרונה {from} — "על תנאי"
+    weak: 0, // ירידות רצופות שלא עזרו
+    noDownUntil: 0,
+    noUpUntil: 0,
+    holdMul: 1,
   };
+  const ring = new Float32Array(512); // זמני הפריימים בחלון (מ"ש)
   let clock = 0;
   const idx = (l) => LEVELS.indexOf(l);
+  const q = (v) => Math.round(v / AQ.QUANT) * AQ.QUANT;
+  const r2 = (v) => Math.round(v * 100) / 100;
   const note = (what, from, to) => {
     S.history.push({ t: Math.round(clock), what, from, to, fps: S.lastFps });
     if (S.history.length > 30) S.history.shift();
     S.changes++;
-    S.settle = AQ.SETTLE;
-    S.slow = 0; S.fast = 0;
-    S.win.t = 0; S.win.n = 0;
-    S.em.t = 0; S.em.n = 0; S.since = 0;
+    S.since = 0;
+    S.em.t = 0; S.em.n = 0;
+    S.rt = 0; S.rn = 0;
   };
-  const setLevel = (l, why) => { const from = S.level; S.level = l; note(why, from, l); return { level: l, scale: S.scale }; };
-  const setScale = (s) => { const from = S.scale; S.scale = Math.round(s * 100) / 100; note('scale', from, S.scale); return { scale: S.scale }; };
+  const setLevel = (l, why) => {
+    const from = S.level; S.level = l;
+    note(why, from, l);
+    S.settle = AQ.SETTLE; S.rsettle = AQ.SETTLE;
+    S.slowAtMin = 0; S.fastFull = 0; S.down = null; S.up = null; S.weak = 0;
+    return { level: l, scale: S.scale };
+  };
+  const setScale = (s, why = 'scale') => {
+    const from = S.scale; S.scale = r2(s);
+    note(why, from, S.scale);
+    S.rsettle = AQ.RES_SETTLE;
+    return { scale: S.scale };
+  };
+  const median = (n) => {
+    const a = Array.from(ring.subarray(0, n)).sort((x, y) => x - y);
+    return n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2;
+  };
 
-  // dt — זמן אמיתי מאז הפריים הקודם. מחזיר null, או {level?, scale} כשצריך לשנות
+  const emScale = Math.min(AQ.EM_SCALE, minScale);
+  // חירום מותר: רמה גבוהה מ-low, או רזולוציה מעל המינימום — אלא אם כבר התברר שהפיקסלים לא הצוואר (cpu-bound)
+  const canEmergency = () => S.level !== 'low' || (S.scale > emScale + 1e-6 && clock >= S.noDownUntil);
+  function emergency(f) {
+    S.lastFps = Math.round(f * 10) / 10;
+    for (let i = 1; i < LEVELS.length; i++) S.blocked.set(LEVELS[i], clock + AQ.BLOCK_DOWN);
+    S.probation = 0; S.probationFrom = null;
+    const wasLow = S.level === 'low', fromScale = S.scale;
+    const from = S.level + '@' + S.scale;
+    S.level = 'low'; S.scale = emScale;
+    note('emergency', from, 'low@' + emScale);
+    S.rsettle = AQ.EM_SETTLE; S.settle = AQ.EM_SETTLE;
+    S.slowAtMin = 0; S.fastFull = 0; S.up = null; S.weak = 0;
+    // רק רזולוציה ירדה (כבר היינו ב-low) — בחלון הבא בודקים אם זה עזר; לא עזר → מחזירים מיד (צוואר CPU)
+    S.down = wasLow && fromScale > emScale ? { from: fromScale, to: emScale, ms: 1000 / Math.max(f, 1e-3), em: true } : null;
+    return { level: 'low', scale: emScale };
+  }
+
+  // dt — זמן אמיתי מאז הפריים הקודם (שניות). מחזיר null, או {level?, scale} כשצריך לשנות
   function feed(dt) {
     if (!(dt > 0) || dt > AQ.EM_MAX_DT) return null;
     clock += dt;
     S.since += dt;
-    // חירום — לפני הכול (גם בזמן ההתייצבות הרגילה, שנייה אחרי שינוי)
+    // חירום — לפני הכול (שנייה אחרי כל שינוי)
     if (S.since >= AQ.EM_SETTLE) {
       S.em.t += dt; S.em.n++;
       if (S.em.t >= AQ.EM_WINDOW) {
         const f = S.em.n / S.em.t;
         S.em.t = 0; S.em.n = 0;
-        const emScale = Math.min(AQ.EM_SCALE, minScale);
-        if (f < AQ.EM_FPS && (S.level !== 'low' || S.scale > emScale + 1e-6)) {
-          S.lastFps = Math.round(f * 10) / 10;
-          for (let i = 1; i < LEVELS.length; i++) S.blocked.set(LEVELS[i], clock + AQ.BLOCK_DOWN);
-          S.probation = 0; S.probationFrom = null;
-          const from = S.level + '@' + S.scale;
-          S.level = 'low'; S.scale = emScale;
-          note('emergency', from, 'low@' + emScale);
-          return { level: 'low', scale: emScale };
-        }
+        if (f < AQ.EM_FPS && canEmergency()) return emergency(f);
       }
     }
     if (dt > AQ.MAX_DT) return null;
-    if (S.settle > 0) { S.settle -= dt; return null; }
+    if (S.settle > 0) S.settle -= dt;
     if (S.probation > 0) S.probation -= dt;
-    S.win.t += dt; S.win.n++;
-    if (S.win.t < AQ.WINDOW) return null;
-    const fps = S.win.n / S.win.t;
-    S.lastFps = Math.round(fps * 10) / 10;
-    S.win.t = 0; S.win.n = 0;
-    if (fps < AQ.DOWN_FPS) { S.slow++; S.fast = 0; } else if (fps >= AQ.UP_FPS) { S.fast++; S.slow = 0; } else { S.slow = 0; S.fast = 0; }
+    if (S.rsettle > 0) { S.rsettle -= dt; return null; }
+    if (S.rn < ring.length) ring[S.rn] = dt * 1000;
+    S.rn++; S.rt += dt;
+    if (S.rt < AQ.RES_WINDOW) return null;
+    const n = Math.min(S.rn, ring.length);
+    const ms = median(n), win = S.rt;
+    S.rt = 0; S.rn = 0;
+    S.lastMs = Math.round(ms * 10) / 10;
+    S.lastFps = Math.round(10000 / ms) / 10;
+    const T = targetMs, hi = T * AQ.HI, lo = T * AQ.LO;
 
     // רמה חדשה שנכשלה בתקופת הניסיון — חוזרים מיד, וחוסמים אותה
-    if (S.probation > 0 && fps < AQ.DOWN_FPS && S.probationFrom) {
+    if (S.probation > 0 && S.probationFrom && ms > hi) {
       S.blocked.set(S.level, clock + AQ.BLOCK_REVERT);
       const back = S.probationFrom;
       S.probation = 0; S.probationFrom = null;
       return setLevel(back, 'revert');
     }
-    if (S.slow >= 2) {
-      if (S.scale > minScale + 1e-6) return setScale(Math.max(minScale, S.scale - AQ.STEP_DOWN));
-      const i = idx(S.level);
-      if (i > 0) { S.blocked.set(S.level, clock + AQ.BLOCK_DOWN); S.scale = Math.max(minScale, 0.85); return setLevel(LEVELS[i - 1], 'down'); }
-      S.slow = 0;
+    if (S.probation <= 0) S.probationFrom = null;
+
+    // הירידה האחרונה — האם עזרה?
+    if (S.down) {
+      const d = S.down; S.down = null;
+      const expect = AQ.PIX_FRAC * (1 - (d.to / d.from) ** 2);
+      const gain = (d.ms - ms) / d.ms;
+      if (gain < AQ.MIN_GAIN * expect) S.weak += d.em ? 2 : 1; else S.weak = 0;
+      if (S.weak >= 2) {
+        S.weak = 0;
+        S.noDownUntil = clock + AQ.CPU_HOLD * S.holdMul;
+        S.holdMul = Math.min(6, S.holdMul * 2); // שוב ושוב צוואר CPU — מנסים לעתים רחוקות יותר
+        if (d.from > S.scale) return setScale(Math.min(maxScale, d.from), 'cpu-bound');
+      }
+    }
+    // העלייה האחרונה — "על תנאי"
+    if (S.up) {
+      const u = S.up; S.up = null;
+      if (ms > hi) { S.noUpUntil = clock + AQ.UP_BLOCK; return setScale(u.from, 'scale-revert'); }
+    }
+
+    // חלון שכולו מתחת ל-EM_FPS — חירום גם כאן (החלון הזה מאפס את חלון החירום)
+    if (ms > 1000 / AQ.EM_FPS && canEmergency()) return emergency(1000 / ms);
+    if (ms > hi) {
+      S.fastFull = 0;
+      if (S.scale > minScale + 1e-6 && clock >= S.noDownUntil) {
+        S.slowAtMin = 0;
+        const k = Math.max(0.3, 1 - (ms - T) / (AQ.PIX_FRAC * ms));
+        const f = Math.max(AQ.MAX_DOWN, Math.sqrt(k));
+        let ns = Math.floor((S.scale * f + 1e-6) / AQ.QUANT) * AQ.QUANT;
+        ns = Math.max(minScale, Math.min(ns, S.scale - AQ.QUANT));
+        S.down = { from: S.scale, to: r2(ns), ms };
+        return setScale(ns);
+      }
+      // ברזולוציה המינימלית (או "צוואר CPU") ועדיין איטי — אחרי 2 חלונות: רמה למטה
+      if ((S.scale <= minScale + 1e-6 || clock < S.noDownUntil) && S.settle <= 0 && ++S.slowAtMin >= 2) {
+        S.slowAtMin = 0;
+        const i = idx(S.level);
+        if (i > 0) {
+          S.blocked.set(S.level, clock + AQ.BLOCK_DOWN);
+          S.scale = r2(Math.max(minScale, Math.min(maxScale, 0.85)));
+          return setLevel(LEVELS[i - 1], 'down');
+        }
+      }
       return null;
     }
-    if (S.fast >= AQ.UP_WINDOWS) {
-      if (S.scale < 1 - 1e-6) return setScale(Math.min(1, S.scale + AQ.STEP_UP));
-      const i = idx(S.level);
-      const next = LEVELS[i + 1];
-      if (next && i + 1 <= S.maxIdx && !((S.blocked.get(next) || 0) > clock)) {
-        S.probationFrom = S.level;
-        S.probation = AQ.PROBATION + AQ.SETTLE;
-        return setLevel(next, 'up');
+    S.slowAtMin = 0;
+    if (ms < lo) {
+      if (S.scale < maxScale - 1e-6) {
+        S.fastFull = 0;
+        if (clock < S.noUpUntil) return null;
+        S.up = { from: S.scale };
+        return setScale(Math.min(maxScale, q(S.scale + AQ.STEP_UP)));
       }
-      S.fast = 0;
+      // ברזולוציה המלאה ובקצב מלא — רמה למעלה (על תנאי)
+      if (ms < 1000 / AQ.UP_FPS && S.settle <= 0) {
+        S.fastFull += win;
+        if (S.fastFull >= AQ.UP_TIME) {
+          S.fastFull = 0;
+          const i = idx(S.level);
+          const next = LEVELS[i + 1];
+          if (next && i + 1 <= S.maxIdx && !((S.blocked.get(next) || 0) > clock)) {
+            S.probationFrom = S.level;
+            S.probation = AQ.PROBATION + AQ.SETTLE;
+            return setLevel(next, 'up');
+          }
+        }
+      } else S.fastFull = 0;
+      return null;
     }
-    if (S.probation <= 0) S.probationFrom = null;
+    S.fastFull = 0;
     return null;
   }
 
@@ -129,6 +233,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     get level() { return S.level; },
     get scale() { return S.scale; },
     get lastFps() { return S.lastFps; },
+    get lastMs() { return S.lastMs; },
     get changes() { return S.changes; },
     history: () => S.history.slice(),
     blocked: () => [...S.blocked].filter(([, u]) => u > clock).map(([l]) => l),

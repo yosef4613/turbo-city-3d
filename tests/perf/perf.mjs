@@ -34,7 +34,10 @@ const ok = (name, cond, info = '') => {
   const feedFps = (aq, fps, sec) => { const out = []; for (let t = 0; t < sec; t += 1 / fps) { const r = aq.feed(1 / fps); if (r) out.push(r); } return out; };
   const a = createAutoQuality({ start: 'medium' });
   const d1 = feedFps(a, 30, 40);
-  ok('איטי: קודם רזולוציה (1 → 0.85 → 0.7), אחר כך רמה', d1.length >= 3 && d1[0].scale === 0.85 && d1[1].scale === 0.7 && d1[2].level === 'low', JSON.stringify(d1));
+  // r6-gpu: הבקר לפי זמן הפריים (יעד 22 מ"ש) יורד בצעדים יחסיים; 30 fps קבועים שלא תלויים ברזולוציה — הירידה "לא עוזרת"
+  // (צוואר CPU) ולכן גם הרמה יורדת. העיקר: קודם רזולוציה, ורק אחריה רמה
+  const iLvl = d1.findIndex((r) => r.level === 'low');
+  ok('איטי: קודם רזולוציה, אחר כך רמה', iLvl > 0 && d1[0].scale < 1 && !d1[0].level && d1.slice(0, iLvl).every((r) => r.scale >= 0.7), JSON.stringify(d1));
   const b = createAutoQuality({ start: 'medium', scale: 0.7 });
   const u1 = feedFps(b, 60, 80);
   ok('מהיר: רזולוציה עולה עד 1 ואז רמה (על תנאי)', u1.some((r) => r.scale === 1) && u1.some((r) => r.level === 'high'), JSON.stringify(u1));
@@ -64,7 +67,7 @@ const ok = (name, cond, info = '') => {
   const s = createAutoQuality({ start: 'medium' });
   let changes = 0;
   for (let i = 0; i < 600; i++) { if (s.feed(i % 50 === 0 ? 0.4 : 1 / 60)) changes++; }
-  ok('פריימים ארוכים בודדים (לשונית, השהיה) — לא מורידים איכות', s.level === 'medium' && s.scale === 1, `${changes} שינויים`);
+  ok('פריימים ארוכים בודדים (לשונית, השהיה) — לא מורידים איכות', s.level !== 'low' && s.scale === 1, `${changes} שינויים, ${s.level}`);
 }
 
 // הגירת ההגדרות: 'high' שנשמר כברירת המחדל הישנה → 'auto'; בחירה אחרת נשמרת; גרסה 2 לא נוגעים
