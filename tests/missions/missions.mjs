@@ -465,6 +465,27 @@ if (needBrowser) {
         out.tutorialAlive = !!M.active() && M.active().id === 'm01';
         out.tutorialRepaired = !!pk && (V.get(pk).damage || 0) < 0.1;
         out.m01 = window.__solveMission('m01', { noStart: true }).ok;
+        // m02 (הדרכה): הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05)
+        M.start('m02', { force: true, from: 0 });
+        T.step(30);
+        a = M.active(); g = 0;
+        while (a && (a.need || a.intro) && g++ < 30) { if (a.need) board(a); else T.step(30); a = M.active(); }
+        const pk2 = P.vehicle();
+        if (pk2) { V.teleport(pk2, { x: 1429, z: 2215, heading: 0 }); T.step(60 * 4); }
+        const pv2 = pk2 && V.get(pk2);
+        out.rescued = !!M.active() && M.active().id === 'm02' && !!pv2 && !T.api('world').isWater(pv2.x, pv2.z);
+        // "נתפסת" באמצע משימה → נכשלת עם "נסה שוב" (R5-08)
+        if (M.active()) M.abort();
+        T.step(5);
+        M.start('m04', { force: true, from: 1 });
+        T.step(30);
+        T.emit('police:busted', { fine: 100, level: 2 });
+        T.step(5);
+        out.bustedFail = !M.active() && T.events(50).some((e) => e.type === 'mission:failed' && e.payload.id === 'm04' && e.payload.code === 'busted');
+        // ההצעה "לנסות שוב" פגה אחרי ~20 שנ' (R5-03)
+        out.retryBefore = T.state().missions.retry;
+        T.step(60 * 22);
+        out.retryAfter = T.state().missions.retry;
         return out;
       });
       ok('m04: נכנסים לגרר', r.inTow === 'tow', String(r.inTow));
@@ -474,6 +495,9 @@ if (needBrowser) {
       ok('m04: הושלמה אחרי הניסיון החוזר', r.done);
       ok('m01 (הדרכה): הרכב מתוקן, המשימה לא נכשלת', r.tutorialAlive && r.tutorialRepaired, JSON.stringify([r.tutorialAlive, r.tutorialRepaired]));
       ok('m01 הושלמה', r.m01);
+      ok('m02 (הדרכה): הטנדר שטבע מחולץ לכביש, המשימה ממשיכה', r.rescued);
+      ok('נתפסת באמצע משימה → כישלון "נתפסת"', r.bustedFail);
+      ok('ההצעה "לנסות שוב" פגה אחרי ~20 שנ\'', r.retryBefore === 'm04' && r.retryAfter === null, JSON.stringify([r.retryBefore, r.retryAfter]));
       ok('ז: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
       await page.close();
     }

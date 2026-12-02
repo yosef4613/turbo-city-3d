@@ -126,6 +126,8 @@ export function buildSports({ world, env, atlas, lm, ctx }) {
       board.list.push({ home, away, x, y, z, nx, nz });
     }
     // הסתרת המסכים הישנים (PlaneGeometry 26×13 של landmarks) — הלוח החדש באותו מקום
+    // (סבב 4: השלטים של landmarks ברשת אחת — lm.hideBoards מכווץ את שני המסכים; ה-traverse — גיבוי לרשתות נפרדות)
+    if (lm && lm.hideBoards) hidOld += lm.hideBoards();
     if (lm && lm.group) lm.group.traverse((o) => { const p = o.geometry && o.geometry.parameters; if (o.isMesh && p && p.width === 26 && p.height === 13) { o.visible = false; hidOld++; } });
   }
 

@@ -34,7 +34,10 @@ const ok = (name, cond, info = '') => {
   const feedFps = (aq, fps, sec) => { const out = []; for (let t = 0; t < sec; t += 1 / fps) { const r = aq.feed(1 / fps); if (r) out.push(r); } return out; };
   const a = createAutoQuality({ start: 'medium' });
   const d1 = feedFps(a, 30, 40);
-  ok('איטי: קודם רזולוציה (1 → 0.85 → 0.7), אחר כך רמה', d1.length >= 3 && d1[0].scale === 0.85 && d1[1].scale === 0.7 && d1[2].level === 'low', JSON.stringify(d1));
+  // r6-gpu: הבקר לפי זמן הפריים (יעד 22 מ"ש) יורד בצעדים יחסיים; 30 fps קבועים שלא תלויים ברזולוציה — הירידה "לא עוזרת"
+  // (צוואר CPU) ולכן גם הרמה יורדת. העיקר: קודם רזולוציה, ורק אחריה רמה
+  const iLvl = d1.findIndex((r) => r.level === 'low');
+  ok('איטי: קודם רזולוציה, אחר כך רמה', iLvl > 0 && d1[0].scale < 1 && !d1[0].level && d1.slice(0, iLvl).every((r) => r.scale >= 0.7), JSON.stringify(d1));
   const b = createAutoQuality({ start: 'medium', scale: 0.7 });
   const u1 = feedFps(b, 60, 80);
   ok('מהיר: רזולוציה עולה עד 1 ואז רמה (על תנאי)', u1.some((r) => r.scale === 1) && u1.some((r) => r.level === 'high'), JSON.stringify(u1));
@@ -64,15 +67,15 @@ const ok = (name, cond, info = '') => {
   const s = createAutoQuality({ start: 'medium' });
   let changes = 0;
   for (let i = 0; i < 600; i++) { if (s.feed(i % 50 === 0 ? 0.4 : 1 / 60)) changes++; }
-  ok('פריימים ארוכים בודדים (לשונית, השהיה) — לא מורידים איכות', s.level === 'medium' && s.scale === 1, `${changes} שינויים`);
+  ok('פריימים ארוכים בודדים (לשונית, השהיה) — לא מורידים איכות', s.level !== 'low' && s.scale === 1, `${changes} שינויים, ${s.level}`);
 }
 
 // הגירת ההגדרות: 'high' שנשמר כברירת המחדל הישנה → 'auto'; בחירה אחרת נשמרת; גרסה 2 לא נוגעים
 {
   const mk = (stored) => { const st = { v: stored, get: () => st.v, set: (k, v) => { st.v = v; } }; return createSettings(st, { emit() {} }); };
   ok('הגירה: high ישן → auto', mk({ quality: 'high', volumeMaster: 0.5 }).get('quality') === 'auto');
-  ok('הגירה: low ישן נשאר low', mk({ quality: 'low' }).get('quality') === 'low');
-  ok('גרסה 2: high מפורש נשאר high', mk({ quality: 'high', settingsVersion: 2 }).get('quality') === 'high');
+  ok('הגירה לגרסה 3: כל איכות ידנית ישנה → auto (פעם אחת)', mk({ quality: 'medium', settingsVersion: 2 }).get('quality') === 'auto' && mk({ quality: 'low' }).get('quality') === 'auto');
+  ok('גרסה 3: בחירה מפורשת נשמרת', mk({ quality: 'high', settingsVersion: 3 }).get('quality') === 'high' && mk({ quality: 'low', settingsVersion: 3 }).get('quality') === 'low');
   ok('בלי הגדרות שמורות: auto', mk(null).get('quality') === 'auto');
 }
 
@@ -120,7 +123,8 @@ try {
       const T = window.__TC3D; const R = T.api('render');
       const s0 = T.state().render;
       const q0 = R.quality();
-      // הבקר מקבל dt של צעד (1/60) — כלומר "60 fps": הרזולוציה עולה ל-100% ואחר כך הרמה עולה על תנאי.
+      // הבקר מקבל dt של צעד (1/60) — כלומר "60 fps": הרזולוציה עולה ל-100%. בכרטיס משולב הרמה נשארת low (maxLevel —
+      // ב-medium המעבר הראשי 150–280 קריאות, והניסיון נגמר בירידה או בחירום; סבב 5 של r4-perf45).
       // המצלמה מביטה לשמיים (כמעט בלי ציור) — כדי ש-1800 פריימים ב-SwiftShader ייקחו שניות ולא דקות
       R.setCameraOverride({ x: 2000, y: 400, z: 2000, lx: 2000, ly: 2000, lz: 1990, fov: 30 });
       for (let i = 0; i < 600; i++) T.step(1);
@@ -129,7 +133,7 @@ try {
       return { q0, s0: { auto: s0.auto, res: s0.resScale, weak: s0.weak }, q1: R.quality(), s1: { res: s1.resScale, hist: s1.autoHistory } };
     });
     ok('כרטיס משולב (?rweak): האוטומטית מתחילה ב-low, רזולוציה 80%', r.q0 === 'low' && r.s0.auto && r.s0.weak && r.s0.res === 0.8, JSON.stringify(r.s0));
-    ok('הבקר מחובר: בקצב מלא — רזולוציה ואז רמה עולות', r.s1.res === 1 && r.q1 !== 'low', JSON.stringify(r.s1.hist));
+    ok('הבקר מחובר: בקצב מלא — הרזולוציה עולה ל-100%, הרמה נשארת low (כרטיס משולב)', r.s1.res === 1 && r.q1 === 'low', JSON.stringify(r.s1.hist));
     ok('אין שגיאות בקונסול (אוטומטית)', errors.length === 0, errors.slice(0, 3).join(' | '));
     // בחירה מפורשת של המשתמש מכבה את האוטומטית
     const m = await page.evaluate(() => { const T = window.__TC3D; T.settings.set('quality', 'medium'); T.step(2); const s = T.state().render; return { q: T.api('render').quality(), auto: s.auto, res: s.resScale }; });

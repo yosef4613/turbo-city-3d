@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // בדיקות רגרסיה לתקלות הפתוחות ב-tests/qa/BUGS.md — כל בדיקה היא השחזור של התקלה.
 // ✓ = התקלה לא משתחזרת (תוקנה) · ✗ = עדיין קיימת. צריך dist בנוי (npm run build).
-// שימוש: node tests/qa/regress.mjs [--only B11,B09]
+// שימוש: node tests/qa/regress.mjs [--only B11,B09]  ·  TC3D_DIST=play — לבדוק את הגרסה שפורסמה
+// סבב 5: R501–R503 (tests/qa/BUGS_r5.md). מקרה עם run(page) רץ ב-node (משחק רגיל / מקלדת אמיתית ב-&keys).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -95,9 +96,35 @@ const CASES = [
     const hp = T.events(5000).filter((e) => e.type === 'police:wanted' && e.payload && e.payload.reason === 'hitPolice').length;
     return { fixed: hp === 0, info: `hitPolice: ${hp}, רמה: ${P.wanted()}` };
   } },
+  // ===== סבב 5 (tests/qa/BUGS_r5.md) — במשחק הרגיל (בלי ?test, אין מסך פתיחה במצב בדיקה): run(page) רץ ב-node =====
+  { id: 'R501', name: 'אחרי "משחק חדש" בעכבר יוסף לא הולך לבד (חץ למטה תקוע)', q: '?nosave', run: async (page) => {
+    await page.getByText('משחק חדש').click(); await page.waitForTimeout(800);
+    await page.getByText('משבצת ריקה').first().click();
+    await page.waitForFunction(() => document.querySelector('.tco-film.on'), null, { timeout: 60000 });
+    for (let i = 0; i < 20 && (await page.evaluate(() => !!document.querySelector('.tco-film.on'))); i++) { await page.waitForTimeout(2500); await page.keyboard.press('Enter'); }
+    await page.waitForTimeout(6000);
+    const kmh = await page.evaluate(() => { const m = document.getElementById('hud').innerText.match(/(\d+)\s*קמ"ש/); return m ? +m[1] : -1; });
+    return { fixed: kmh <= 1, info: `בלי מקשים אחרי הדילוג: ${kmh} קמ"ש` };
+  } },
+  { id: 'R502', name: 'Enter על "משחק חדש" פותח את המשבצות / הסרט (לא ישר למשחק)', q: '?nosave', run: async (page) => {
+    await page.waitForTimeout(1500);
+    const foc = await page.evaluate(() => { const f = document.querySelector('.menu .focus'); return f ? f.textContent.trim() : '—'; });
+    await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => ({ panel: !!document.querySelector('.tco-slots'), film: !!document.querySelector('.tco-film.on'), menu: !!document.querySelector('.menu.on') }));
+    return { fixed: r.panel || r.film, info: `מיקוד: ${foc} · משבצות=${r.panel} סרט=${r.film} תפריט=${r.menu}` };
+  } },
+  { id: 'R503', name: 'חלון "נסה שוב" לא נשאר במשימה הבאה ולא חוסם נהיגה בחצים', q: '?test&rstill&keys&nosave&tod=12', run: async (page) => {
+    const ev = (fn) => page.evaluate(fn);
+    await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (const id of ['m01', 'm02', 'm03']) { M.start(id, { force: true }); T.step(5); M.complete(); T.step(30); } M.start('m04', { force: true }); T.step(300); M.fail('qa'); T.step(60); M.start('m05', { force: true }); T.step(600); });
+    const stale = await ev(() => !!document.querySelector('.choice.on'));
+    await page.keyboard.down('ArrowUp'); for (let i = 0; i < 30; i++) await ev(() => window.__TC3D.step(6));
+    const kmh = await ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v ? Math.round(Math.abs(v.speed) * 3.6) : -1; });
+    await page.keyboard.up('ArrowUp');
+    return { fixed: !stale && kmh > 20, info: `חלון של m04 פתוח בתוך m05=${stale} · ↑ 3 שנ': ${kmh} קמ"ש` };
+  } },
 ];
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 let open = 0, errs = 0;
 for (const c of CASES.filter((c) => !only || only.includes(c.id))) {
@@ -107,7 +134,7 @@ for (const c of CASES.filter((c) => !only || only.includes(c.id))) {
   try {
     await page.goto(server.url + c.q);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 240000 });
-    const r = await page.evaluate(c.fn);
+    const r = c.run ? await c.run(page) : await page.evaluate(c.fn);
     if (!r.fixed) open++;
     console.log(`${r.fixed ? '✓ תוקן  ' : '✗ קיים  '} ${c.id} ${c.name} — ${r.info}${ce.length ? ' — שגיאה: ' + ce[0] : ''}`);
   } catch (e) {

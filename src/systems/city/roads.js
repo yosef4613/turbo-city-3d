@@ -99,19 +99,25 @@ export function prepareRoads(world, env) {
     }
     for (const q of E) {
       if (!q.wet) continue;
-      for (const n of [q.e.a, q.e.b]) {
-        const arms = byNode[n];
-        if (arms.length !== 2 || nodes[n].signal) continue;
-        const p = arms[0] === q ? arms[1] : arms[0];
-        if (!p || (p.e.bridge && p.wet) || p.e.cls !== q.e.cls || p.L > 60 || p.race || p.approachOf) continue;
-        const far = p.e.a === n ? p.e.b : p.e.a;
-        let g = Math.abs(H0(nodes[far].x, nodes[far].z) - H0(nodes[n].x, nodes[n].z)) / Math.max(1, p.L);
-        for (let k = 1; k <= 8; k++) { const u = at(p.pts, p.arcS, (p.L * (k - 1)) / 8), v = at(p.pts, p.arcS, (p.L * k) / 8); g = Math.max(g, Math.abs(H0(v[0], v[1]) - H0(u[0], u[1])) / Math.max(0.5, p.L / 8)); }
-        // קטע "גשר" יבש (עוגן של הגשר על הגדה, למשל 12 מ' עד הצומת) — תמיד חלק מהגשר; כביש רגיל — רק אם השטח בו תלול
-        if (!p.e.bridge && g < 0.06) continue;
-        p.e = { ...p.e, bridge: true, bridgeType: 'approach' };
-        p.approachOf = q; p.sw = q.sw;
-        (q.approaches || (q.approaches = [])).push(p);
+      // (סבב 5, גשרים גבוהים) הגישות: כל ההמשך של אותו כביש דרך צמתים של 2 זרועות בלי רמזור, עד הצומת האמיתי הראשון
+      // (או 420 מ') — הסיפון עולה עליהן בשיפוע ≤ 6.5% (על סוללה/עמודים), ונוחת על הקרקע לפני הצומת. chainA/chainB — לפי הסדר
+      // מהגשר החוצה; chainInner — הצומת שבצד הגשר.
+      for (const [n0, key] of [[q.e.a, 'chainA'], [q.e.b, 'chainB']]) {
+        const list = (q[key] = []);
+        let n = n0, cur = q, tot = 0;
+        for (let hop = 0; hop < 8; hop++) {
+          const arms = byNode[n];
+          if (arms.length !== 2 || nodes[n].signal) break;
+          const p = arms[0] === cur ? arms[1] : arms[0];
+          if (!p || p === q || (p.e.bridge && p.wet) || p.e.cls !== q.e.cls || p.race || p.approachOf) break;
+          if (tot + p.L > 420) break;
+          tot += p.L;
+          p.e = { ...p.e, bridge: true, bridgeType: 'approach' };
+          p.approachOf = q; p.sw = q.sw; p.chainInner = n;
+          list.push(p);
+          (q.approaches || (q.approaches = [])).push(p);
+          cur = p; n = p.e.a === n ? p.e.b : p.e.a;
+        }
       }
     }
     // (סבב 5) רציף: כביש רגיל שהטביעה שלו (עד שפת המדרכה) נוגעת במים — בגובה המים יש "צוק" ב-heightAt (1–1.8 מ'), והכביש
@@ -369,12 +375,20 @@ export function prepareRoads(world, env) {
     if (s1 - s0 < 0.5) { q.samples = []; continue; }
     const ss = [s0];
     // (סבב 4: בלי נקודות כפולות — קטעים באורך 0 יצרו משולשים מנוונים)
-    for (let i = 1; i < q.arcS.length - 1; i++) if (q.arcS[i] > s0 + 0.5 && q.arcS[i] < s1 - 0.5 && q.arcS[i] > ss[ss.length - 1] + 0.05) ss.push(q.arcS[i]);
+    // (סבב 5) גם נקודות שהסיפון מבקש (הפה המדומה של גשר — המעבר מכביש על הקרקע לסיפון)
+    const brk = q.e.bridge && env.deckY && env.deckY.breaks ? env.deckY.breaks(q) : [];
+    const pts = [];
+    for (let i = 1; i < q.arcS.length - 1; i++) pts.push(q.arcS[i]);
+    for (const b of brk) pts.push(b);
+    pts.sort((a, b) => a - b);
+    for (const v of pts) if (v > s0 + 0.5 && v < s1 - 0.5 && v > ss[ss.length - 1] + 0.05) ss.push(v);
     ss.push(s1);
     const out = [];
     for (let i = 0; i < ss.length - 1; i++) {
       const a = ss[i], b = ss[i + 1];
-      const nseg = Math.max(1, Math.ceil((b - a) / (q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
+      // (סבב 5) על מבנה גשר — כל 8 מ' (הפרופיל חלק: קשתות ברדיוס 300 מ', סטייה של 3 ס"מ; הפיזיקה — כל 2 מ'); מאזן את המעקות
+      // והעמודים הנוספים של הגישות הגבוהות
+      const nseg = Math.max(1, Math.ceil((b - a) / (q.struct && !q.quay ? 8 : q.e.cls === 'highway' || q.e.cls === 'avenue' || q.e.bridge ? 6 : 10)));
       for (let k = 0; k < nseg; k++) out.push(a + ((b - a) * k) / nseg);
     }
     out.push(s1);
@@ -469,12 +483,28 @@ export function prepareRoads(world, env) {
   // לקצה: אחרת heightOnRoad מחזיר את גובה קצה הסיפון כ"מישור" במעגל ברוחב הכביש סביב הקצה — ובמקום שהקרקע יורדת, מדרגה
   // ברגע היציאה מהמעגל.
   for (const q of E) q.draw = q.samples;
+  // סיפון שחוצה קרקע בשיפוע רוחבי (בפה צומת על מדרון): המשטח = max(סיפון, קרקע) בכל קודקוד — עם קודקוד אמצע ("גגון"),
+  // אחרת הקו הישר בין השפות (אחת על הקרקע, אחת על הסיפון) עובר מעל הקרקע הפיזית באמצע
+  for (const q of E) {
+    if (!q.struct || !q.draw) continue;
+    for (const p of q.draw) {
+      if (p.deck == null) continue;
+      const rx = -p.tz, rz = p.tx;
+      const yl = Math.max(p.deck, env.H(p.x - rx * q.hw, p.z - rz * q.hw)), yr = Math.max(p.deck, env.H(p.x + rx * q.hw, p.z + rz * q.hw));
+      const c = Math.max(p.deck, env.H(p.x, p.z)) - (yl + yr) / 2;
+      if (Math.abs(c) > 0.04) p.crown = c;
+    }
+  }
   for (const q of E) {
     if (!q.struct || !q.samples || q.samples.length < 2) continue;
     // הפיזיקה (heightOnRoad) מקבלת דגימות צפופות (כל 2 מ') של פרופיל הסיפון — קו שבור כל 6 מ' היה "מכה" קטנה בכל דגימה;
     // הציור נשאר עם q.draw (ההפרש בין הקו השבור לעקומה — פחות מ-2 ס"מ)
     const dense = [];
-    for (let i = 0; i + 1 < q.draw.length; i++) {
+    // (פה מדומה) הקטע שעל הקרקע (deck = null) — כביש רגיל: לא בפיזיקה של הסיפון
+    const D0 = q.draw.findIndex((p) => p.deck != null);
+    let D1 = -1; for (let i = q.draw.length - 1; i >= 0; i--) if (q.draw[i].deck != null) { D1 = i; break; }
+    if (D0 < 0 || D1 <= D0) { q.samples = []; continue; }
+    for (let i = D0; i < D1; i++) {
       const a = q.draw[i], b = q.draw[i + 1];
       const n = Math.max(1, Math.round((b.s - a.s) / 2));
       for (let k = 0; k < n; k++) {
@@ -482,17 +512,31 @@ export function prepareRoads(world, env) {
         dense.push({ s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: k ? env.deckY(q, s) : a.deck });
       }
     }
-    { const e = q.draw[q.draw.length - 1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
+    { const e = q.draw[D1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
     q.samples = dense;
     // מעבר לקצה: שתי דגימות "המשך" 1 מ' מתחת לקרקע — הראשונה 2 מ"מ אחרי הקצה (קפיצה כמעט מיידית: world.raycastGround
     // מקבל את הגשר רק אם הוא מעל הקרקע − 0.5, כך שהולך רגל לא "שוקע" בירידה הדרגתית), השנייה 24 מ' בהמשך הכביש.
     // בקצה שהוא צומת — רק אם הקרקע בפה הצומת בגובה הסיפון (אחרת, בגדה נמוכה, הצומת צריך את מישור הסיפון).
-    const ext = [], landEnd = [];
+    const ext = [], landEnd = [], virt = [];
     for (const end of [0, 1]) {
       const j = J[alias[end === 0 ? q.e.a : q.e.b]];
-      const smp = end === 0 ? q.draw[0] : q.draw[q.draw.length - 1];
+      const smp = end === 0 ? q.draw[D0] : q.draw[D1];
       const sgn = end === 0 ? -1 : 1;
       const mk = (x, z, ds) => ({ s: end === 0 ? smp.s - ds : smp.s + ds, x, z, tx: smp.tx, tz: smp.tz, deck: env.H(x, z) - 1.0, ext: true });
+      if ((end === 0 ? D0 : D1) !== (end === 0 ? 0 : q.draw.length - 1)) {
+        // הפה המדומה: הכביש ממשיך על הקרקע — רמפה קצרה ואז "המשך" מתחת לקרקע (כמו בחיבור חלק)
+        virt[end] = true;
+        const room = end === 0 ? smp.s - q.draw[0].s : q.draw[q.draw.length - 1].s - smp.s;
+        const d = Math.min(24, room), dr = Math.min(3, d * 0.5);
+        if (d < 1) continue;
+        const at2 = (u) => at(q.pts, q.arcS, smp.s + sgn * u);
+        const pr = at2(dr), p1 = at2(dr + 0.002), p2 = at2(d);
+        // הרמפה — באותו עומק מתחת לקרקע כמו הסיפון בפה (לא 12 ס"מ: כאן החתך כבר כמעט שטוח לרוחב)
+        const sink = Math.max(0.03, Math.min(0.12, env.H(smp.x, smp.z) - smp.deck));
+        const ramp = { ...mk(pr[0], pr[1], dr), deck: env.H(pr[0], pr[1]) - sink, ext: false };
+        ext[end] = [ramp, mk(p1[0], p1[1], dr + 0.002), mk(p2[0], p2[1], d)];
+        continue;
+      }
       if (j.type === 'smooth') {
         const it = j.list.find((t) => E[t.ei] !== q);
         if (!it) continue;
@@ -504,7 +548,7 @@ export function prepareRoads(world, env) {
         const d = Math.min(24, p.L * 0.5), dr = Math.min(3, d * 0.5);
         const at2 = (u) => at(p.pts, p.arcS, it.end === 0 ? u : p.L - u);
         const pr = at2(dr), p1 = at2(dr + 0.002), p2 = at2(d);
-        const ramp = { ...mk(pr[0], pr[1], dr), deck: env.H(pr[0], pr[1]) - 0.12 };
+        const ramp = { ...mk(pr[0], pr[1], dr), deck: env.H(pr[0], pr[1]) - 0.12, ext: false }; // הרמפה — משטח (לא ext)
         ext[end] = [ramp, mk(p1[0], p1[1], dr + 0.002), mk(p2[0], p2[1], d)];
       } else if (j.type === 'junction' || j.type === 'round') {
         const hw = q.hw, rx = -smp.tz, rz = smp.tx;
@@ -513,7 +557,8 @@ export function prepareRoads(world, env) {
         if (nl < 1) continue;
         // גדה נמוכה / צומת במים — המישור של קצה הסיפון ממשיך עד מרכז הצומת (בגובה הסיפון), שלא יישאר בור באמצע
         if (Math.min(...hs, env.H(j.n.x, j.n.z)) < smp.deck - 0.25 || terrainWater(j.n.x, j.n.z)) {
-          ext[end] = [{ s: end === 0 ? smp.s - nl : smp.s + nl, x: j.n.x, z: j.n.z, tx: smp.tx, tz: smp.tz, deck: smp.deck, ext: true }];
+          // (לא ext: heightOnRoad מחזיר null על קטעי ext — וכאן זה משטח אמיתי בגובה הסיפון)
+          ext[end] = [{ s: end === 0 ? smp.s - nl : smp.s + nl, x: j.n.x, z: j.n.z, tx: smp.tx, tz: smp.tz, deck: smp.deck, plane: true }];
           continue;
         }
         ext[end] = [mk(smp.x + (nx / nl) * 0.002, smp.z + (nz / nl) * 0.002, 0.002), mk(j.n.x, j.n.z, nl)];
@@ -524,6 +569,16 @@ export function prepareRoads(world, env) {
     // הקרקע בשתי השפות. ב-15 המ' האחרונים של הכביש שלפני הגשר החתך שלו נעשה שטוח בהדרגה (flat) — בלי מדרגה בשפה ובמדרכה,
     // והאספלט שם בגובה של הרכב (ולא הרכב "מרחף" מעל השפה הנמוכה).
     const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    // (פה מדומה) גם השורות של הקטע שעל הקרקע באותה קשת נעשות שטוחות לרוחב ב-15 המ' שלפני הסיפון
+    for (const end of [0, 1]) {
+      if (!virt[end]) continue;
+      const sj = (end === 0 ? q.draw[D0] : q.draw[D1]).s;
+      for (const smp of q.draw) {
+        if (smp.deck != null) continue;
+        const c = sm(1 - Math.abs(smp.s - sj) / 15);
+        if (c > 1e-3) smp.flat = Math.max(smp.flat || 0, c);
+      }
+    }
     for (const end of [0, 1]) {
       if (!landEnd[end]) continue;
       const j = J[alias[end === 0 ? q.e.a : q.e.b]];
@@ -543,7 +598,9 @@ export function prepareRoads(world, env) {
 // גובה הכביש בנקודה: סיפון (אם גשר) או קרקע
 // (סבב 5) deck = הגובה הפיזי של הסיפון (מה ש-heightOnRoad מחזיר לרכבים); המשטח המצויר — ROAD_LIFT מעליו, בדיוק כמו ביבשה
 // (הרכבים ביבשה נוסעים על heightAt, והכביש מצויר 0.1 מ' מעליו) — בלי מדרגה פיזית או חזותית בקצות הגשר.
-function yAt(env, deck, x, z) { return deck != null ? deck + ROAD_LIFT : env.H(x, z) + ROAD_LIFT; }
+// על סיפון: הגבוה מבין הסיפון והקרקע (כמו הפיזיקה — max(קרקע, heightOnRoad)): בקצה ביבשה הסיפון "נכנס" מתחת לקרקע,
+// והמשטח ממשיך עם הקרקע (והשיפוע הרוחבי שלה) עד לוח הצומת — בלי מדרגה
+function yAt(env, deck, x, z) { const h = env.H(x, z); return (deck != null && deck > h ? deck : h) + ROAD_LIFT; }
 
 /**
  * בונה את הגאומטריה של הכבישים לאריחים. מחזיר רשימת רמזורים ומעברי חצייה (לאביזרים).
@@ -1074,7 +1131,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
   const Y = (x, z) => env.H(x, z) + ROAD_LIFT;
   const own = { n: j.ni };
   // (סבב 4) גובה הפה של כל זרוע: סיפון הגשר אם יש — בלי מדרגה בין גשר לצומת
-  const yArm = (it, P) => (it.deck != null ? it.deck + ROAD_LIFT : Y(P[0], P[1]));
+  const yArm = (it, P) => yAt(env, it.deck, P[0], P[1]);
   const poly = [], PY = [];
   const corners = [];
   let maxHw = 0;
@@ -1232,7 +1289,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       const d0 = it.margin - 0.7, d1 = 0.6; // מרחק אחורה מנקודת הקצה
       const stripes = Math.floor((hw * 2 - 0.8) / 1.0);
       const p = (back, off) => [it.px - it.tx * back + rx * off, it.pz - it.tz * back + rz * off];
-      const y = it.deck != null ? it.deck + ROAD_LIFT : Y(it.px, it.pz);
+      const y = yAt(env, it.deck, it.px, it.pz);
       // (לבדיקת התנגשות: הרצועה מורחבת ב-1.5 מ' לכל צד — שני מעברים צמודים בקשת קצרה בין צמתים = אחד מיותר)
       const x = { band: [p(d0 + 1.5, -hw + 0.4), p(d1 - 1.5, -hw + 0.4), p(d1 - 1.5, hw - 0.4), p(d0 + 1.5, hw - 0.4)], stripes: [], arm };
       for (let s = 0; s < stripes; s++) {
@@ -1244,7 +1301,7 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
     if (it.sig ?? j.n.signal) {
       // קו עצירה על הנתיבים הנכנסים (צד −r של הכיוון החוצה)
       const p = (fwd, off) => [it.px + it.tx * fwd + rx * off, it.pz + it.tz * fwd + rz * off];
-      ctx.xmarks.push({ g: mg, p: [p(0.2, -hw + 0.3), p(0.6, -hw + 0.3), p(0.6, -0.2), p(0.2, -0.2)], y: it.deck != null ? it.deck + ROAD_LIFT : Y(it.px, it.pz), arm });
+      ctx.xmarks.push({ g: mg, p: [p(0.2, -hw + 0.3), p(0.6, -hw + 0.3), p(0.6, -0.2), p(0.2, -0.2)], y: yAt(env, it.deck, it.px, it.pz), arm });
       // הרמזור: על המדרכה בצד הנכנס, זרוע מעל הכביש
       const back = it.xw ? 0.2 : 0;
       const off = hw + Math.min(0.8, Math.max(0.5, q.sw * 0.4));

@@ -457,6 +457,9 @@ export function createEngine(ctx, story, acts) {
       if (!ok) return false;
     }
     stats.max = 0;
+    if (retry && retry.id !== id) dropRetry();
+    autoRepair(def);
+    tutorialPolice(def);
     promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
     const from = opts.from ?? resume[def.id] ?? 0;
     delete resume[def.id];
@@ -683,6 +686,7 @@ export function createEngine(ctx, story, acts) {
       cleanupVehicles(m);
       clearMissionUi();
       side.completed(def, m.lastResult);
+      if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
       ctx.emit('mission:completed', { id: def.id, reward });
       if (def.kind !== 'story' && def.kind !== 'custom') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
       comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
@@ -708,7 +712,7 @@ export function createEngine(ctx, story, acts) {
       if (m.ckpt) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {
-          retry = { id: def.id, index: m.ckpt.index, pose: m.ckpt.pose, def: defs.has(def.id) ? null : def };
+          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: { x: fp.x, z: fp.z } }; }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
@@ -725,6 +729,18 @@ export function createEngine(ctx, story, acts) {
     if (!silent) comms.notify('המשימה הופסקה — אפשר לחזור אליה מהסמן במפה');
   }
 
+  // ההצעה "לנסות שוב?" לא נשארת לנצח (R5-03): נסגרת כשמשימה אחרת מתחילה, אחרי 20 שנ', או כשמתרחקים 400 מ' ממקום הכישלון
+  function dropRetry() {
+    if (!retry) return;
+    retry = null;
+    const U = api('ui');
+    if (U && typeof U.closeChoice === 'function') U.closeChoice('missions:retry');
+  }
+  function retryTick(p) {
+    if (!retry || M) return;
+    const far = retry.at && Math.hypot(p.x - retry.at.x, p.z - retry.at.z) > 400; // מהמקום שבו נכשלו, לא מנקודת הביקורת
+    if (t - (retry.t0 || 0) > 20 || far) dropRetry();
+  }
   function doRetry() {
     if (!retry || M) return false;
     const r = retry;
@@ -806,6 +822,7 @@ export function createEngine(ctx, story, acts) {
     }
     side.tick(dt, p);
     npcTick();
+    retryTick(p);
     if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); }
     if (M && (++uiTick >= 15 || M.dirty)) {
       uiTick = 0;
@@ -817,6 +834,33 @@ export function createEngine(ctx, story, acts) {
     const ms = performance.now() - t0;
     stats.ms = stats.ms * 0.98 + ms * 0.02;
     if (ms > stats.max) stats.max = ms;
+  }
+
+  // נקודת ביקורת בטוחה (R5-17): על הנתיב של הכביש הקרוב, בכיוון התנועה הקרוב לכיוון המקורי — לא על מדרכה צמוד לקיר
+  function safePose(pose) {
+    if (!pose) return pose;
+    const q = toRoad({ x: pose.x, z: pose.z }, null, env());
+    if (!q || !Number.isFinite(q.x) || Math.hypot(q.x - pose.x, q.z - pose.z) > 60) return pose;
+    let h = Number.isFinite(q.heading) ? q.heading : pose.heading || 0;
+    const d = Math.atan2(Math.sin((pose.heading || 0) - h), Math.cos((pose.heading || 0) - h));
+    if (Math.abs(d) > Math.PI / 2) h += Math.PI;
+    // נתיב ימני: ~2.5 מ' ימינה מקו האמצע
+    const rx = Math.cos(h), rz = Math.sin(h);
+    return { x: q.x + rx * 2.5, z: q.z + rz * 2.5, heading: h };
+  }
+  // לפני משימה: רכב פגוע של השחקן (מעל 30%) מתוקן — לא מתחילים מירוץ/הקפה עם 49% נזק (R5-18)
+  function autoRepair(def) {
+    if (!def || def.kind !== 'story') return;
+    const vid = readPos().vid;
+    const v = vid && vehicle(vid);
+    if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
+  }
+  // הדרכה (m01–m03): בלי משטרה (R5-08). מחזירים בסוף המשימה
+  let policeOff = false;
+  function tutorialPolice(def) {
+    const P = api('police');
+    if (TUTORIAL.has(def.id)) { if (!policeOff) { P.setEnabled(false); P.clear && P.clear('tutorial'); policeOff = true; } }
+    else if (policeOff) { P.setEnabled(true); policeOff = false; }
   }
 
   // רכבי המשימה: רכב התפקיד (הטנדר, הגרר, האמבולנס…) והרכב הנגרר
@@ -838,6 +882,20 @@ export function createEngine(ctx, story, acts) {
       const dmg = Number(v.damage) || 0;
       const tm = V.telemetry ? V.telemetry(vid) : null;
       const boat = tm && tm.kind === 'boat';
+      // הדרכה: רכב במים — מחולץ אל הכביש הקרוב ומתוקן (R5-05), בלי להיכשל
+      if (TUTORIAL.has(M.id) && !boat && tm && tm.inWater) {
+        M.wet = (M.wet || 0) + step;
+        if (M.wet > 1.5) {
+          const v0 = vehicle(vid);
+          const q = toRoad({ x: v0.x, z: v0.z }, null, env());
+          let pose = q ? safePose({ x: q.x, z: q.z, heading: v0.heading }) : null;
+          for (let k = 1; pose && env().isWater(pose.x, pose.z) && k < 8; k++) pose = safePose({ x: v0.x + Math.sin(v0.heading) * -25 * k, z: v0.z - Math.cos(v0.heading) * -25 * k, heading: v0.heading });
+          if (pose) { api('ui').fade(true, 200); V.teleport(vid, pose); V.repair(vid); api('ui').fade(false, 500); }
+          M.wet = 0;
+          comms.notify('חילצנו את ' + (((ROLES[roleOf(M, vid)] || {}).name) || 'הרכב') + ' מהמים — זהירות ליד הנהר', { ms: 3500 });
+        }
+        continue;
+      }
       if (TUTORIAL.has(M.id) && (dmg > 0.8 || M.wrecked === vid)) {
         V.repair(vid);
         M.wrecked = null;
@@ -889,6 +947,8 @@ export function createEngine(ctx, story, acts) {
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
     if (type === 'vehicle:destroyed' && M && missionVids(M).includes(e.vid)) M.wrecked = e.vid;
+    // "נתפסת" באמצע משימה (R5-08) — המשימה נכשלת עם "נסה שוב" (שלב מרדף מטפל בזה בעצמו)
+    if (type === 'police:busted' && M && M.step && M.step.type !== 'chase') { finish(false, 'busted'); return; }
     if (M && M.step && !M.introWait) {
       const H = HANDLERS[M.step.type] || {};
       if (H.event) H.event(M, M.step, M.st, E, type, e);

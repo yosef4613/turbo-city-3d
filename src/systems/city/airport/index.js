@@ -2,7 +2,9 @@
 // החיבור — שורה אחת ב-city/index.js, אחרי buildLandmarks:
 //   lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx });
 // מאזין ל-'airport:bridge' {stand, dock, instant, door:{x,y,z}} מ-traffic ומניע את השרוולים.
-// קריאות הציור שלנו: 5 (שרוולים) + 1 (אורות) + 1 (גדר) + 1 (שרוול רוח) + 2 (שלט התצפית) + 1 (חלונות המגדל, רק בלילה).
+// קריאות הציור שלנו (סבב 4 · מהירות 45): השרוולים — ברשת התפאורה המשותפת של העיר (env.pull, אפס קריאות משלהם);
+// ליד השדה: אורות 1 + גדר 1 + שלטים 1 (+ שרוול רוח ושלט התצפית רק מקרוב, + חלונות המגדל בלילה).
+// מעבר ל-NEAR_ALL מ' מהשדה: רק האורות (בלילה) — הטרמינל ומגדל הפיקוח עצמם בגאומטריית האריחים (הגרסה הרחוקה).
 // השאר — בגאומטריית האריחים הממוזגת של city. כשהמצלמה רחוקה מהשדה (> 3 ק"מ) — הכול מוסתר.
 import * as THREE from 'three';
 import { airportLayout } from './layout.js';
@@ -12,8 +14,10 @@ import { buildLights } from './lights.js';
 import { buildTower, buildWindsock, buildFence, buildViewpoint } from './props.js';
 import { buildEquipment } from './equipment.js';
 import { buildSigns } from './signs.js';
+import { PullSet } from '../pull.js';
 
 const FAR = 3000;
+const NEAR_ALL = 1100; // מ' מהמלבן של השדה: מעבר לזה — רק האורות בלילה
 // הלוגואים של השלטים נטענים רק כשמתקרבים לטרמינל (מ' ממרכז החזית); בעלייה ליד השדה — כבר בזמן מסך הטעינה
 const D_LOAD = 900;
 
@@ -29,6 +33,7 @@ export function withAirport(lm, { world, env, ctx }) {
     // (= אין קריאות ציור נוספות). 'base' ממופה ל-'ground' (בעומק הלוגריתמי polygonOffset ממילא לא משפיע).
     // בדרך — ספירת המשולשים שאנחנו מוסיפים (לדיווח התקציב).
     const ax = (L.terminal.x0 + L.terminal.x1) / 2, az = L.terminal.zFace - 20;
+    if (!env.pull) env.pull = new PullSet(); // הרישום המשותף (השרוולים) — על env עצמו (לא על העותק של השדה)
     const touched = new Map(), fresh = [];
     const geo0 = env.geo;
     const aenv = Object.assign(Object.create(env), {
@@ -85,8 +90,18 @@ export function withAirport(lm, { world, env, ctx }) {
         cam3.updateMatrixWorld(); _pm.multiplyMatrices(cam3.projectionMatrix, cam3.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
         inView = _fr.intersectsBox(_box);
       }
-      group.visible = lm.airport && typeof lm.airport.force === 'boolean' ? lm.airport.force : d < FAR && inView;
+      const forced = lm.airport && typeof lm.airport.force === 'boolean' ? lm.airport.force : null;
+      group.visible = forced !== null ? forced : d < FAR && inView;
       if (!group.visible) return;
+      // ליד השדה — הכול; רחוק (מעבר ל-NEAR_ALL) — רק האורות, בלילה
+      const near = forced === true || d < NEAR_ALL;
+      if (parts.fence) parts.fence.object.visible = near;
+      if (parts.signs) parts.signs.object.visible = near;
+      if (parts.view && parts.view.object) parts.view.object.visible = !!L.view && Math.hypot(px - L.view.x, pz - L.view.z) < 220;
+      const sockOn = !!(parts.windsock && L.windsock && near && Math.hypot(px - L.windsock.x, pz - L.windsock.z) < 600);
+      if (parts.windsock) parts.windsock.object.visible = sockOn;
+      // האורות (נקודות) — בלילה; ביום הם כמעט לא נראים (uDay 0.1) — בלי קריאת ציור (גם ליד הטרמינל, תחילת המשימה הראשונה)
+      if (parts.lights) parts.lights.object.visible = forced === true || night > 0.05;
       if (parts.lights) {
         if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
         const c = render && render.camera ? render.camera() : null;
@@ -94,7 +109,7 @@ export function withAirport(lm, { world, env, ctx }) {
         parts.lights.frame(c, cv ? cv.height : 720);
       }
       if (parts.tower) parts.tower.frame(night);
-      if (parts.windsock) parts.windsock.frame(night, t, d < 900);
+      if (parts.windsock) parts.windsock.frame(night, t, sockOn);
       if (parts.view) parts.view.frame(night);
       if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d);
     };
@@ -124,6 +139,8 @@ export function withAirport(lm, { world, env, ctx }) {
       }, 50);
       try { ctx.on('core:loaded', () => { if (nearPlayer() === true) parts.signs.preload(); }); } catch { /* מתעלמים */ }
     }
+    // city.prewarm (מסך הטעינה): השחקן ליד הטרמינל — הלוגואים נטענים, מצוירים ועולים לכרטיס לפני הפריים הראשון
+    lm.airport.preloadIfNear = () => (parts.signs && nearPlayer() === true ? parts.signs.preload() : null);
     group.userData.airport = lm.airport; // לבדיקות (מוצאים בסצנה לפי השם)
     if (lm.done) lm.done.add('airport');
   } catch (e) { ctx.warn('שדה התעופה (מבנים) לא נבנה: ' + (e && e.message)); }

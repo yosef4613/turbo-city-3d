@@ -26,7 +26,13 @@ function makeNoise(seed) {
   const perm = new Uint8Array(512);
   for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
   const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
-  return function (xin, yin) {
+  // סבב 6 (r6-flow, הקצאות): גוף הרעש גדול מדי ל-inline של V8, וכל קריאה לפונקציה כזו "אורזת" כל מספר עשרוני
+  // שעובר בה — שני הארגומנטים והתוצאה (~48 בתים לקריאה, 4–8 קריאות בכל heightAt, מאות בצעד מגלגלי הרכבים).
+  // הגוף מקבל ומחזיר את המספרים דרך מערך קבוע (io), והפונקציה הציבורית — עטיפה קטנה שנכנסת ב-inline אצל הקורא.
+  // אותו חישוב בדיוק (Float64Array שומר את הערך כמו שהוא).
+  const io = new Float64Array(3);
+  function body() {
+    const xin = io[0], yin = io[1];
     const s = (xin + yin) * F2;
     const i = Math.floor(xin + s), j = Math.floor(yin + s);
     const t = (i + j) * G2;
@@ -42,8 +48,9 @@ function makeNoise(seed) {
     if (t1 > 0) { const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (g[0] * x1 + g[1] * y1); }
     let t2 = 0.5 - x2 * x2 - y2 * y2;
     if (t2 > 0) { const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (g[0] * x2 + g[1] * y2); }
-    return 70 * n; // בערך -1..1
-  };
+    io[2] = 70 * n; // בערך -1..1
+  }
+  return function (xin, yin) { io[0] = xin; io[1] = yin; body(); return io[2]; };
 }
 export const noise2 = makeNoise(WORLD_SEED);
 const noiseB = makeNoise(WORLD_SEED + 101);
@@ -51,6 +58,16 @@ export function fbm(x, z, oct = 3) {
   let a = 1, f = 1, s = 0, n = 0;
   for (let o = 0; o < oct; o++) { s += a * noise2(x * f, z * f); n += a; a *= 0.5; f *= 2.03; }
   return s / n;
+}
+// fbm(X / div + ax, Z / div + az, oct) — אותו חישוב בדיוק, אבל הארגומנטים המחושבים נבנים כאן (לא "נארזים" בקריאה)
+// והתוצאה ב-_fb[0] (סבב 6, הקצאות — heightCalc)
+const _fb = new Float64Array(1);
+function fbmInto(X, Z, div, ax, az, oct) {
+  // (בלי "+ 0" כשאין היסט — כדי ש-‎-0 יישאר ‎-0, בדיוק כמו בקריאה המקורית)
+  const x = ax ? X / div + ax : X / div, z = az ? Z / div + az : Z / div;
+  let a = 1, f = 1, s = 0, n = 0;
+  for (let o = 0; o < oct; o++) { s += a * noise2(x * f, z * f); n += a; a *= 0.5; f *= 2.03; }
+  _fb[0] = s / n;
 }
 
 // ---------- גאומטריה בסיסית ----------
@@ -284,11 +301,14 @@ export function isWater(x, z) { return inSea(x, z) || inRiver(x, z); }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 
-function polyDistOutside(x, z, poly) {
-  if (pointInPoly(x, z, poly)) return 0;
+function polyDistOutside(x, z, poly) { polyDistInto(x, z, poly); return _pd[0]; }
+// אותו חישוב, והתוצאה ב-_pd[0] — בלי "אריזת" המספר בכל קריאה (heightCalc קורא לזה 5 פעמים לכל נקודה ביבשה)
+const _pd = new Float64Array(1);
+function polyDistInto(x, z, poly) {
+  if (pointInPoly(x, z, poly)) { _pd[0] = 0; return; }
   let d = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const v = segDist(x, z, poly[j][0], poly[j][1], poly[i][0], poly[i][1]); if (v < d) d = v; }
-  return d;
+  _pd[0] = d;
 }
 
 // ---------- הגובה ----------
@@ -298,26 +318,30 @@ const HC = 256, _hx = new Float64Array(HC).fill(NaN), _hz = new Float64Array(HC)
 export function heightAt(x, z) {
   const k = ((Math.floor(x * 7.31) * 73856093) ^ (Math.floor(z * 7.31) * 19349663)) & (HC - 1);
   if (_hx[k] === x && _hz[k] === z) return _hv[k];
-  const v = heightCalc(x, z);
-  _hx[k] = x; _hz[k] = z; _hv[k] = v;
-  return v;
+  heightCalc(x, z, k);
+  _hx[k] = x; _hz[k] = z;
+  return _hv[k];
 }
-function heightCalc(x, z) {
+// הגובה — נכתב ישר לתא k במטמון (סבב 6, הקצאות: heightCalc גדולה מדי ל-inline, ומספר שמוחזר ממנה "נארז")
+function heightCalc(x, z, k) {
   const sea = seaPoly(x, z);
   const isl = sea && islandPoly(x, z);
   const cd = coastDist(x, z);
   if (sea && !isl) {
     // קרקעית המפרץ: יורדת בהדרגה עד כ-22 מטר
     const depth = Math.min(22, 0.085 * cd + 0.0004 * cd * cd);
-    return -depth + 1.5 * noiseB(x / 300, z / 300) * smoothstep(0, 120, cd);
+    _hv[k] = -depth + 1.5 * noiseB(x / 300, z / 300) * smoothstep(0, 120, cd);
+    return;
   }
   let h;
   if (isl) {
     // האי: גבעה נמוכה עם צוקים קטנים במערב
-    const top = 15 + 7 * fbm(x / 260 + 11, z / 260 - 5, 2);
+    fbmInto(x, z, 260, 11, -5, 2);
+    const top = 15 + 7 * _fb[0];
     h = lerp(Math.min(1.5, cd / 25), top, smoothstep(15, 160, cd));
   } else {
-    let land = 7 + 4 * fbm(x / 900, z / 900, 3);
+    fbmInto(x, z, 900, 0, 0, 3);
+    let land = 7 + 4 * _fb[0];
     // (סבב 4, מהירות: הגבעות מטבלה שטוחה — עם גישה לשדות של אובייקט (g.x…) ‏V8 עשה ל-heightCalc ‏deopt חוזר
     //  "Insufficient type feedback for generic named access", ‏~3 בשנייה בנסיעה, ובינתיים קוד לא ממוטב שמקצה
     //  מספר לכל פעולה (~150 ק"ב לצעד). אותה תוצאה בדיוק.)
@@ -343,7 +367,8 @@ function heightCalc(x, z) {
   if (edge > 0) {
     for (let i = 0; i < NF; i++) {
       const fb = FT[i * 2], fh = FT[i * 2 + 1];
-      const d = polyDistOutside(x, z, FPOLY[i]);
+      polyDistInto(x, z, FPOLY[i]);
+      const d = _pd[0];
       if (d < fb + 1e-9) {
         const w = fb ? 1 - smoothstep(0, fb, d) : 1;
         const wr = smoothstep(0, 25, edge);
@@ -351,7 +376,7 @@ function heightCalc(x, z) {
       }
     }
   }
-  return h;
+  _hv[k] = h;
 }
 // שיפוע (מטר למטר) — לבדיקות ולשדה הכיוונים של הגבעות
 export function gradAt(x, z, e = 4) {
