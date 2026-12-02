@@ -7,43 +7,42 @@ const VERT = `
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`;
 
-const BEAM_FRAG = `
-uniform vec3 uColor; uniform float uTime; uniform float uAlpha;
+// שיידר אחד לשלושת הסוגים (uKind: ‏0 עמוד אור, 1 טבעת על הקרקע, 2 הילה) — תוכנית אחת במקום שלוש
+const BEAM = 0, RING = 1, GLOW = 2;
+const FRAG = `
+uniform vec3 uColor; uniform float uTime; uniform float uAlpha; uniform float uDash; uniform int uKind;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){
-  float h = vUv.y;
-  float fall = pow(1.0 - h, 2.4);
-  float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-  float bands = 0.82 + 0.18 * sin(uTime * 2.2 - h * 26.0);
-  float a = fall * (0.18 + 0.82 * edge * edge) * bands * uAlpha;
-  gl_FragColor = vec4(uColor * (1.2 + 0.8 * (1.0 - h)), a);
+  if (uKind == 0) {
+    float h = vUv.y;
+    float fall = pow(1.0 - h, 2.4);
+    float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+    float bands = 0.82 + 0.18 * sin(uTime * 2.2 - h * 26.0);
+    float a = fall * (0.18 + 0.82 * edge * edge) * bands * uAlpha;
+    gl_FragColor = vec4(uColor * (1.2 + 0.8 * (1.0 - h)), a);
+  } else if (uKind == 1) {
+    vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+    if (r > 1.0) discard;
+    float ring = smoothstep(0.80, 0.90, r) * (1.0 - smoothstep(0.94, 1.0, r));
+    float inner = (1.0 - smoothstep(0.0, 0.86, r)) * 0.10;
+    float ang = atan(p.y, p.x);
+    float dash = mix(1.0, step(0.0, sin(ang * 18.0 + uTime * 1.6)), uDash);
+    float pulse = 0.75 + 0.25 * sin(uTime * 3.0);
+    float wave = smoothstep(0.06, 0.0, abs(r - fract(uTime * 0.45))) * 0.35;
+    float a = (ring * dash * pulse + inner + wave * (1.0 - r)) * uAlpha;
+    gl_FragColor = vec4(uColor * 1.4, a);
+  } else {
+    float r = length(vUv * 2.0 - 1.0);
+    float a = pow(max(0.0, 1.0 - r), 2.2) * uAlpha;
+    gl_FragColor = vec4(uColor * 1.5, a);
+  }
 }`;
 
-const RING_FRAG = `
-uniform vec3 uColor; uniform float uTime; uniform float uAlpha; uniform float uDash;
-varying vec2 vUv;
-void main(){
-  vec2 p = vUv * 2.0 - 1.0; float r = length(p);
-  float ring = smoothstep(0.80, 0.90, r) * (1.0 - smoothstep(0.94, 1.0, r));
-  float inner = (1.0 - smoothstep(0.0, 0.86, r)) * 0.10;
-  float ang = atan(p.y, p.x);
-  float dash = mix(1.0, step(0.0, sin(ang * 18.0 + uTime * 1.6)), uDash);
-  float pulse = 0.75 + 0.25 * sin(uTime * 3.0);
-  float wave = smoothstep(0.06, 0.0, abs(r - fract(uTime * 0.45))) * 0.35;
-  float a = (ring * dash * pulse + inner + wave * (1.0 - r)) * uAlpha;
-  if (r > 1.0) discard;
-  gl_FragColor = vec4(uColor * 1.4, a);
-}`;
-
-const GLOW_FRAG = `
-uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
-void main(){ float r = length(vUv * 2.0 - 1.0); float a = pow(max(0.0, 1.0 - r), 2.2) * uAlpha; gl_FragColor = vec4(uColor * 1.5, a); }`;
-
-function mat(frag, color, extra = {}) {
+function mat(kind, color, extra = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT,
-    fragmentShader: frag,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uAlpha: { value: 1 }, uDash: { value: 0 }, ...extra },
+    fragmentShader: FRAG,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uAlpha: { value: 1 }, uDash: { value: 0 }, uKind: { value: kind }, ...extra },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -134,19 +133,19 @@ export function createMarkers3d(heightAt) {
 
   function beacon() {
     const g = new THREE.Group();
-    const beamM = mat(BEAM_FRAG, '#fff');
+    const beamM = mat(BEAM, '#fff');
     beamM.uniforms.uTime = time;
-    const ringM = mat(RING_FRAG, '#fff');
+    const ringM = mat(RING, '#fff');
     ringM.uniforms.uTime = time;
     const beam = new THREE.Mesh(beamGeo, beamM);
     // ליבה דקה ובהירה בתוך ההילה
-    const coreM = mat(BEAM_FRAG, '#fff');
+    const coreM = mat(BEAM, '#fff');
     coreM.uniforms.uTime = time;
     const core = new THREE.Mesh(beamGeo, coreM);
     const ring = new THREE.Mesh(ringGeo, ringM);
     ring.position.y = 0.12;
     // "שלולית אור" רכה על הקרקע
-    const poolM = mat(GLOW_FRAG, '#fff');
+    const poolM = mat(GLOW, '#fff');
     const pool = new THREE.Mesh(ringGeo, poolM);
     pool.position.y = 0.08;
     const iconM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, toneMapped: false });
@@ -166,8 +165,8 @@ export function createMarkers3d(heightAt) {
     const g = new THREE.Group();
     const m = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const torus = new THREE.Mesh(gateGeo, m);
-    const glowM = mat(GLOW_FRAG, '#ffcc55');
-    const ringM = mat(RING_FRAG, '#ffcc55');
+    const glowM = mat(GLOW, '#ffcc55');
+    const ringM = mat(RING, '#ffcc55');
     ringM.uniforms.uTime = time;
     ringM.uniforms.uDash.value = 1;
     const ring = new THREE.Mesh(ringGeo, ringM);
@@ -182,7 +181,7 @@ export function createMarkers3d(heightAt) {
     if (!pageTex) pageTex = pageTexture();
     const g = new THREE.Group();
     const p = new THREE.Mesh(pageGeo, new THREE.MeshBasicMaterial({ map: pageTex, side: THREE.DoubleSide, toneMapped: false }));
-    const glowM = mat(GLOW_FRAG, '#ffe2a0');
+    const glowM = mat(GLOW, '#ffe2a0');
     const glow = new THREE.Mesh(glowGeo, glowM);
     glow.scale.setScalar(1.3);
     g.add(glow, p);
@@ -305,22 +304,30 @@ export function createMarkers3d(heightAt) {
     return L;
   }
 
-  // חימום מראש: עצם אחד מכל סוג (עמוד אור עם שלט, שער, דף יומן) ו-renderer.compile — כדי שהשיידרים לא יתקמפלו
-  // באמצע נסיעה כשסוג חדש מופיע לראשונה (r6-flow: פריים של 126 מ"ש בנמל)
-  function prewarm(renderer, camera) {
-    if (!renderer || !camera || typeof renderer.compile !== 'function') return false;
+  // יצירה מראש, מוסתרים (r6-flow): עמודי אור (אחד עם שלט ו"G" — לגרסת השיידר עם טקסטורה), שער ודפי יומן.
+  // החימום של הליבה (render.prewarm) מקמפל גם אובייקטים מוסתרים — כך אין קומפילציית שיידר כשסוג חדש מופיע
+  // לראשונה באמצע נסיעה (הקפיצה של 126 מ"ש בנמל: השער/הדף/השלט הראשונים)
+  function precreate() {
     for (let i = 0; i < 3; i++) take('beacon', i, beacon);
-    take('gate', 0, gate);
+    for (let i = 0; i < 2; i++) take('gate', i, gate);
     for (let i = 0; i < 2; i++) take('page', i, page);
     const b = pools.beacon[0].userData;
     const L = labelFor('G', '#f2c14e');
-    b.label.material.map = L.tex; b.label.material.needsUpdate = true; b.label.visible = true; b.icon.visible = true;
+    b.label.material.map = L.tex; b.label.material.needsUpdate = true;
     b.labelKey = 'G|#f2c14e'; b.aspect = L.aspect;
+    for (const k of Object.keys(pools)) for (const o of pools[k]) o.visible = false;
+  }
+  precreate();
+
+  // חימום נוסף משלנו (אם המערכת עלתה אחרי החימום של הליבה): הכול גלוי לרגע, renderer.compile, ושוב מוסתר
+  function prewarm(renderer, camera) {
+    if (!renderer || !camera || typeof renderer.compile !== 'function') return false;
+    const shown = [];
+    root.traverse((o) => { if (!o.visible && o !== root) { shown.push(o); o.visible = true; } });
     root.updateMatrixWorld(true);
     let ok = true;
     try { renderer.compile(root, camera); } catch { ok = false; }
-    for (const k of Object.keys(pools)) for (const o of pools[k]) o.visible = false;
-    b.label.visible = false;
+    for (const o of shown) o.visible = false;
     return ok;
   }
 
