@@ -29,6 +29,30 @@ const diagMod = DIAG ? import('./diag.js') : null;
 let diagEarly = null;
 if (diagMod) diagMod.then((m) => { diagEarly = m.earlyDiag(); }).catch(() => {});
 
+// פריימים מאחורי מסך הטעינה עד שהציור "מתייצב": אין תוכניות שיידר, גאומטריות וטקסטורות חדשות stable פריימים ברצף,
+// והתור של העבודה הדחויה ריק (loop.step(0) — ריקון התור ופריים ציור, בלי סימולציה). לכל היותר maxMs.
+async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, stable = 3, minFrames = 3 } = {}) {
+  let ren = null;
+  try { const R = systems.api('render'); ren = R && R.renderer ? R.renderer() : null; } catch { ren = null; }
+  const sig = () => {
+    const i = ren && ren.info;
+    return i ? (i.programs ? i.programs.length : 0) * 1e8 + i.memory.geometries * 1e4 + i.memory.textures : 0;
+  };
+  const t0 = performance.now();
+  let last = -1, same = 0, frames = 0;
+  while (performance.now() - t0 < maxMs) {
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    loop.step(0);
+    frames++;
+    const s = sig();
+    same = s === last ? same + 1 : 0;
+    last = s;
+    onProgress(Math.min(1, Math.max(frames / (minFrames + stable + 2), (performance.now() - t0) / maxMs)));
+    if (frames >= minFrames && same >= stable && !idle.pending) break;
+  }
+  return { frames };
+}
+
 async function boot() {
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -79,19 +103,28 @@ async function boot() {
   engine.save = saves;
   engine.setPaused = (v) => { engine.paused = !!v; };
 
-  loading.set(0.05, 'טוען נתונים…');
+  // פס ההתקדמות לפי הזמנים האמיתיים של הטעינה הקודמת (storage 'loadprof': נתונים, כל מערכת, הכנה, התייצבות) —
+  // כך שהפס זז בקצב אחיד ולא "נתקע" על מערכת כבדה. בפעם הראשונה — הערכה קבועה.
+  const prof = storage.get('loadprof', null) || { data: 400, sys: null, prewarm: 1500, settle: 600 };
+  const sysW = prof.sys || {};
+  const sysTotal = Object.values(sysW).reduce((a, b) => a + b, 0) || 3000;
+  const T_ALL = prof.data + sysTotal + prof.prewarm + prof.settle;
+  const P1 = prof.data / T_ALL, P2 = (prof.data + sysTotal) / T_ALL, P3 = (prof.data + sysTotal + prof.prewarm) / T_ALL;
+
+  loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
   await data.ready();
   const dataMs = performance.now() - tData;
-  await systems.initAll((p, d) => loading.set(0.1 + p * 0.85, d ? `טוען: ${d.name}…` : 'כמעט מוכן…'));
+  await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
   if (!TEST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
 
-  // הכנה לפני שמסך הטעינה נעלם: קומפילציית כל השיידרים מראש (render) — בלי "קפיצות" באמצע נסיעה
-  loading.set(0.96, 'מכין את הציור…');
-  const prewarm = await systems.prewarmAll();
-  // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
-  const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs };
+  // הכנה לפני שמסך הטעינה נעלם: נכסים של המערכות (במקביל) ואז קומפילציית כל השיידרים מראש (render) — בלי "קפיצות"
+  // באמצע נסיעה
+  loading.set(P2, 'מכין את הציור…');
+  const tPre = performance.now();
+  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2)));
+  const prewarmMs = performance.now() - tPre;
 
   const loop = createLoop({
     manual: TEST && !params.has('run'),
@@ -112,6 +145,17 @@ async function boot() {
   });
   let diag = null;
   engine.loop = loop;
+
+  // התייצבות (סבב 6, r6-flow): מאחורי מסך הטעינה — פריימים ראשונים (העלאת הגאומטריות והטקסטורות ל-GPU,
+  // קומפילציה של מה שעוד חסר) וריקון העבודה הדחויה, עד ששום דבר חדש לא נוצר 3 פריימים ברצף (לכל היותר ~5 שנ').
+  // בלי צעדי סימולציה — המצב לא משתנה. במצב בדיקה — פריים אחד, כמו קודם (בדיקות מהירות ודטרמיניסטיות).
+  loading.set(P3, 'כמעט מוכן…');
+  const tSettle = performance.now();
+  const settle = TEST ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  const settleMs = performance.now() - tSettle;
+  // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
+  const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };
+  if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs) });
   engine.ready = true;
 
   if (TEST) {
@@ -121,10 +165,11 @@ async function boot() {
   if (diagMod) {
     try {
       const m = await diagMod;
-      diag = m.startDiag({ early: diagEarly || m.earlyDiag(), params, systems, bus, clock, settings, loop, timings });
+      diag = m.startDiag({ early: diagEarly || m.earlyDiag(), params, systems, bus, clock, settings, loop, timings, idleStats: idle.stats, data });
       if (TEST && window.__TC3D) window.__TC3D.diag = diag;
     } catch (err) { console.warn('[אבחון] לא עלה', err && err.message); }
   }
+  data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד
   loading.done();
