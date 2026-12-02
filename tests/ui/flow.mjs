@@ -109,7 +109,8 @@ try {
     });
     ok(`[${tag}] m01 מתחילה ומגיעה שיחה של זאב — מסך שיחה בטלפון`, c1.started && c1.call === 'phone' && c1.open === 'phone', JSON.stringify({ s: c1.started, call: c1.call, n: c1.n }));
     ok(`[${tag}] כרטיס הדמות: שם, צבע, כתובית`, /זאב/.test(c1.nm || '') && !!c1.cc && (c1.cap || '').length > 5, JSON.stringify({ nm: c1.nm, cc: c1.cc, cap: (c1.cap || '').slice(0, 40) }));
-    ok(`[${tag}] כתובית "בטלפון" בתחתית — פעם אחת (בלי כפילות)`, (c1.sub || '').length > 5, (c1.sub || '').slice(0, 40));
+    // r7-ux (R5-20): כשכרטיס השיחה בטלפון מציג את המשפט — בלי כתובית נוספת בתחתית (המשפט פעם אחת על המסך)
+    ok(`[${tag}] המשפט של השיחה פעם אחת — בכרטיס, בלי כתובית כפולה בתחתית`, (c1.cap || '').length > 5 && !(c1.sub || '').length, JSON.stringify({ cap: (c1.cap || '').slice(0, 30), sub: (c1.sub || '').slice(0, 30) }));
     await shot(page, tag + '_call_m01', 200);
     // השיחה ממשיכה לשורות הבאות, ובסופה הטלפון יורד
     const c2 = await ev(page, async () => {
