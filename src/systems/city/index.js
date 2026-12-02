@@ -99,6 +99,28 @@ export default function create() {
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
   let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
+  // סבב 6 — מעבר עומק מקדים לקירות: בתוך אריח (500 מ') הבניינים לא ממוינים לפי המרחק, וכל פיקסל של חזית הוצלל בממוצע
+  // 2.1–2.2 פעמים (נמדד: s3, s8, s1) — והחזיתות הן 55–60% מעלות המילוי על HD 620 (r6-gpu). לכל רשת קירות — אחות
+  // שמציירת רק עומק (אותה גיאומטריה ואותו drawRange), לפני כל השאר (renderOrder); אחריה השיידר היקר רץ רק על הפיקסל
+  // הקרוב (וגם הקרקע שמאחורי הבניינים נדחית). ‏polygonOffset דוחף את העומק המקדים מעט אחורה — המעבר הרגיל (LessEqual)
+  // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
+  // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
+  const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  let prezOn = true;
+  const prezMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  prezMat.name = 'city-prez';
+  function addPrez(m, t) {
+    const p = new THREE.Mesh(m.geometry, prezMat);
+    p.name = 'city-prez' + m.name.slice('city-walls'.length);
+    p.matrixAutoUpdate = false;
+    p.castShadow = false; p.receiveShadow = false;
+    p.userData.tcShadowSet = true;
+    p.renderOrder = -10;
+    p.visible = false;
+    root.add(p);
+    prez.push([m, p, t]);
+    return p;
+  }
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -429,6 +451,9 @@ export default function create() {
       return api.cheap();
     },
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
+    // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
+    setPrepass(on) { prezOn = !!on; syncPrez(); return prezOn; },
+    prepass: () => prezOn,
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -559,6 +584,7 @@ export default function create() {
           root.add(m);
           t.meshes.push(m);
           t.wm = m;
+          t.meshes.push(addPrez(m, t));
         }
         if (gr[1] > 0) {
           tris += gr[1] / 3;
@@ -788,6 +814,9 @@ export default function create() {
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
   // אריח שכולו מעבר ל-camera.far (ב-low — טווח הראייה של render, העיר כבר נמזגה לאובך) — מוסתר: three בודק כדור
   // של ~350 מ' סביב אריח של 500 מ', ולכן אריחים עד ~1.7 ק"מ עברו את הבדיקה ונצבעו בצבע האובך (סבב 6: ‎~20–40k משולשים)
+  function syncPrez() {
+    for (let k = 0; k < prez.length; k++) { const e = prez[k], v = prezOn && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
+  }
   const TH = [0, 0, 0];
   function updateLod(cam, camObj) {
     const far = camObj && camObj.far > 0 ? camObj.far : Infinity;
@@ -831,6 +860,7 @@ export default function create() {
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
+    syncPrez();
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {
@@ -923,6 +953,7 @@ export default function create() {
       }
       graph = world.roads;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
+      if (ctx.params && ctx.params.get && ctx.params.get('cityprez') === '0') prezOn = false;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
