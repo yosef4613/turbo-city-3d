@@ -54,6 +54,10 @@ export default function createAudioFallback() {
     preload: () => Promise.resolve(),
     lineReady: () => false,
     line: () => ({ ready: false, duration: 0 }),
+    // "פרחי שמיים" (יוטיוב) — רק במערכת המלאה; בגיבוי אין את התחנה
+    choir: () => null,
+    choirSkip: () => false,
+    choirDock: () => false,
   };
 
   return {

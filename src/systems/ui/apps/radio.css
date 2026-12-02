@@ -15,11 +15,11 @@
 .tcui .rd-np small { display: block; font-size: 11px; color: var(--tc-mut); }
 .tcui .rd-np b { display: block; font-size: var(--tc-fs-sm); line-height: 1.3; }
 .tcui .rd-tick { margin-top: 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tcui .rd-stations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.tcui .rd-stations { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .tcui .rd-st { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 8px 4px; border-radius: 14px; cursor: pointer; outline: none; color: var(--tc-ink); font-family: var(--tc-font);
   border: 1px solid var(--ui-edge); background: linear-gradient(160deg, color-mix(in srgb, var(--st) 24%, transparent), rgba(255, 255, 255, 0.03)); }
 .tcui .rd-st b { font: 700 var(--tc-fs-md) var(--tc-font-num); color: var(--st); }
-.tcui .rd-st span { font-size: 11px; color: var(--tc-mut); white-space: nowrap; }
+.tcui .rd-st span { font-size: 11px; line-height: 1.15; text-align: center; color: var(--tc-mut); }
 .tcui .rd-st.on { border-color: var(--st); box-shadow: 0 0 0 1px var(--st); }
 .tcui .rd-st.on span { color: var(--tc-ink); }
 .tcui .rd-st.focus { box-shadow: 0 0 0 2px var(--tc-gold); }
@@ -35,6 +35,21 @@
 .tcui .rd-hint { font-size: 11px; color: var(--tc-mut); margin: -2px 6px 8px; }
 .tcui .rd-guest { display: flex; align-items: center; gap: 9px; font-size: var(--tc-fs-xs); color: var(--tc-ink); padding: 4px 4px; }
 .tcui .rd-music { font-size: var(--tc-fs-sm); color: var(--tc-mut); line-height: 1.5; margin-top: 12px; }
+/* "פרחי שמיים" (יוטיוב): המקום לנגן — נצמד לראש המסך בגלילה (הנגן חייב להישאר גלוי); הנגן עצמו (audio/choir_view.js) מעוגן מעליו.
+   הטלפון מוקטן לפי ‎--ui-k‎ — הגובה גדל בהתאם, כדי שעל המסך יהיו לפחות 200 פיקסלים (המינימום של יוטיוב) */
+.tcui .rd-yt { position: sticky; top: 0; z-index: 2; height: max(206px, calc(204px / var(--ui-k, 1))); margin: 0 0 8px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--tc-bg); border: 1px solid color-mix(in srgb, var(--st) 50%, transparent); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); }
+.tcui .rd-yt-ph { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 20px; text-align: center; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.4; }
+.tcui .phone .pbody:has(.rd-yt) { scroll-padding-top: max(216px, calc(214px / var(--ui-k, 1))); }
+.tcui .rd-choir .rd-np small.rd-cr { margin-top: 2px; }
+.tcui .rd-onair.idle { color: var(--tc-mut); }
+.tcui .rd-onair.idle i { background: var(--tc-mut); box-shadow: none; animation: none; }
+.tcui .rd-yt-msg { margin-top: 8px; font-size: var(--tc-fs-xs); line-height: 1.45; color: var(--tc-mut); }
+.tcui .rd-yt-msg.err { color: var(--tc-warn); }
+.tcui .rd-yt-acts { display: flex; gap: 8px; margin-top: 10px; }
+.tcui .rd-yt-acts .btn { flex: 1; justify-content: center; }
+.tcui .rd-yt-acts .btn:last-child { flex: 0 0 auto; }
+.tcui .rd-song .rd-tm { min-width: 34px; }
 @keyframes rdEq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes rdBlink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .tcui .rd-eq i, .tcui .rd-onair i { animation: none; } }

@@ -68,7 +68,7 @@ try {
     });
     await page.waitForTimeout(400);
     const r1b = await ev(page, () => ({ rows: document.querySelectorAll('.tcui .rd-row').length }));
-    ok(`[${tag}] אפליקציית הרדיו — התחנה, מה משודר, 4 כפתורי תחנה`, r1.app === 'radio' && r1.hero && r1.st === 4 && !!r1.np, JSON.stringify(r1));
+    ok(`[${tag}] אפליקציית הרדיו — התחנה, מה משודר, 5 כפתורי תחנה (4 תחנות + כבוי)`, r1.app === 'radio' && r1.hero && r1.st === 5 && !!r1.np, JSON.stringify(r1));
     ok(`[${tag}] לוח השידורים — חדשות + 3 שעות אירוח + פרסומות`, r1b.rows >= 5, 'שורות: ' + r1b.rows);
     await shot(page, tag + '_radio_kol_turbo');
     // אחרי פרק 2: מהדורה + אורח זמין; בשעה 16:10 — "בשידור"

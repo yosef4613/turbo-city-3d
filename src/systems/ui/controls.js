@@ -95,7 +95,7 @@ export function settingsSections(U) {
   const sound = () => [
     h('h3', { text: 'קול' }), h('p', { text: 'עוצמה לכל ערוץ. הרדיו נשמע בערוץ המוזיקה.' }),
     vol('volumeMaster', 'עוצמה כללית'),
-    vol('volumeMusic', 'מוזיקה ורדיו', 'שלוש התחנות של טורבו סיטי'),
+    vol('volumeMusic', 'מוזיקה ורדיו', 'התחנות של טורבו סיטי, וגם "פרחי שמיים"'),
     vol('volumeSfx', 'אפקטים', 'מנוע, צמיגים, התנגשויות, העיר'),
     vol('volumeVoice', 'דיבור', 'הדמויות והשדרן'),
     (() => {

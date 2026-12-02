@@ -1,15 +1,64 @@
 // אפליקציית הרדיו: התחנה הנוכחית (תדר, שם, מה משודר עכשיו — שיר / תוכנית / פרסומת), הטקסט הרץ האחרון,
 // בחירת תחנה, ולוח השידורים של "קול טורבו": "חדשות טורבו" אחרי כל פרק, ותוכניות האירוח ב-10:00, 16:00 ו-21:00.
 // הלוח נקרא מ-data/radio/shows.json (קריאה בלבד — אותו קובץ ש-audio משדרת ממנו); הפרק — missions.progress / economy.chapter.
+// "פרחי שמיים" (יוטיוב — audio/choir.js): בראש המסך מקום לנגן (‎.rd-yt‎, נצמד למעלה בגלילה, לפחות 200×200) — audio.choirDock(el) מעגנת
+// מעליו את הנגן הגלוי; כשיוצאים מהאפליקציה / סוגרים את הטלפון / יש שיחה — ‎choirDock(null)‎ והנגן חוזר לחלון הקטן בפינה.
 import './radio.css';
 
 const SLOTS = [10, 16, 21];
 const KIND_NAME = { song: 'שיר', show: 'תוכנית', ad: 'פרסומת', jingle: 'ג׳ינגל' };
+const CHOIR = 'choir';
 const MUSIC_ONLY = { classic: 'מוזיקה קלאסית ברצף — בלי פרסומות', klasi: 'מוזיקה קלאסית ברצף — בלי פרסומות', simcha: 'שירי שמחה ברצף, לכל הדרך' };
 
 export default function radioApp(K) {
   const { U, tok, h, num, iconEl, sec } = K;
-  const R = { shows: null, loading: false, now: null, tickers: [] };
+  const R = { shows: null, loading: false, now: null, tickers: [], slot: null, docked: null };
+
+  /* הנגן של "פרחי שמיים": מעוגן מעל המקום ששמרנו — רק כשהטלפון פתוח באפליקציית הרדיו, בלי שיחה */
+  function dockNow() {
+    const v = K.view();
+    const want = K.isOpen() && !(K.inCall && K.inCall()) && v && v.app === 'radio' && R.slot && R.slot.isConnected ? R.slot : null;
+    if (!want && !R.docked) return;
+    R.docked = want;
+    U.api('audio', 'choirDock', want);
+  }
+  function choirTop(s) {
+    const c = U.api('audio', 'choir') || {};
+    const col = s.color || tok['tc-gold'];
+    const slot = h('div', { class: 'rd-yt', vars: { '--st': col } },
+      h('div', { class: 'rd-yt-ph' }, iconEl('radio', 30, col), h('small', { text: c.msg || 'הנגן של יוטיוב — כאן' })));
+    R.slot = slot;
+    queueMicrotask(dockNow);    // אחרי שהמסך נכנס ל-DOM
+    const acts = h('div', { class: 'rd-yt-acts' },
+      K.btn('דלג לשיר הבא', () => { U.api('audio', 'choirSkip'); K.refresh(); }, 'primary', 'play'),
+      K.btn('כבה', () => { U.api('audio', 'setStation', 'off'); K.rerender(); }, '', 'power'));
+    const hero = h('div', { class: 'rd-hero rd-choir', vars: { '--st': col } },
+      h('div', { class: 'rd-top' }, h('span', { class: 'rd-onair' + (c.playing ? '' : ' idle') }, h('i'), c.playing ? 'בשידור' : 'מיוטיוב'), h('span', { class: 'rd-fq', dir: 'ltr', text: (s.freq || '') + ' FM' })),
+      h('div', { class: 'rd-name', text: s.name }),
+      h('div', { class: 'rd-tag', text: s.tagline || '' }),
+      h('div', { class: 'rd-np' },
+        iconEl(c.talking ? 'mic' : 'music', 20, col),
+        h('div', {},
+          h('small', { text: c.talking ? 'עכשיו · מרדכי' : c.total ? `עכשיו · שיר ${c.index} מתוך ${c.total}` : 'עכשיו' }),
+          h('b', { text: c.title || s.name }),
+          c.credit ? h('small', { class: 'rd-cr', text: c.credit }) : null)),
+      c.msg ? h('div', { class: 'rd-yt-msg' + (c.err ? ' err' : ''), text: c.msg }) : null,
+      acts);
+    return [slot, hero];
+  }
+  function choirSongs() {
+    const c = U.api('audio', 'choir') || {};
+    const out = [sec('השירים בתחנה')];
+    (c.songs || []).forEach((x, i) => {
+      const on = x.id === c.id;
+      out.push(h('div', { class: 'rd-row rd-song' + (on ? ' live' : '') },
+        h('div', { class: 'rd-tm' }, on ? iconEl('music', 18, tok['tc-gold']) : num(String(i + 1))),
+        h('div', { class: 'rd-tx' }, h('b', { text: x.title }), h('small', { text: x.credit })),
+        x.duration ? h('span', { class: 'pill', dir: 'ltr', text: x.duration }) : null));
+    });
+    out.push(h('div', { class: 'ph-card rd-music', text: 'מקהלת פרחי שמיים בניצוח מרדכי. מרדכי פותח ומחבר בין השירים; סדר אקראי, בלי חזרות. השירים מיוטיוב, בנגן הרשמי — כאן בטלפון, וכשהטלפון סגור — בחלון הקטן בפינה.' }));
+    return out;
+  }
 
   function loadShows() {
     if (R.shows || R.loading || !U.ctx || !U.ctx.data) return;
@@ -87,7 +136,8 @@ export default function radioApp(K) {
       const tick = R.tickers.find((t) => !t.station || t.station === cur);
       const out = [];
       // הכרטיס של התחנה הנוכחית
-      if (s) {
+      if (s && cur === CHOIR) out.push(...choirTop(s));
+      else if (s) {
         const kind = np && np.kind ? KIND_NAME[np.kind] || '' : '';
         out.push(h('div', { class: 'rd-hero', vars: { '--st': s.color || tok['tc-gold'] } },
           h('div', { class: 'rd-top' }, h('span', { class: 'rd-onair' }, h('i'), 'בשידור'), h('span', { class: 'rd-fq', dir: 'ltr', text: (s.freq || '') + ' FM' })),
@@ -112,7 +162,8 @@ export default function radioApp(K) {
       row.append(h('button', { class: 'rd-st off tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] }, on: { click: () => { U.api('audio', 'setStation', 'off'); K.rerender(); } } },
         iconEl('power', 18, tok['tc-mut']), h('span', { text: 'כבוי' })));
       out.push(row);
-      if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) out.push(...schedule());
+      if (cur === CHOIR) out.push(...choirSongs());
+      else if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) out.push(...schedule());
       else out.push(h('div', { class: 'ph-card rd-music', text: MUSIC_ONLY[cur] + '. החדשות ותוכניות האירוח — ב"קול טורבו".' }));
       out.push(h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' }));
       return out;
@@ -122,6 +173,7 @@ export default function radioApp(K) {
   let lastHour = -1;
   return {
     views,
+    onClose() { R.slot = null; dockNow(); },
     onEvent(type, e) {
       if (type === 'story:chapter' && Number.isFinite(e.chapter)) R.chapter = Math.max(R.chapter || 0, e.chapter);
       if (type === 'radio:nowplaying') R.now = { station: e.station, title: e.title, kind: e.kind || 'song' };
@@ -129,6 +181,7 @@ export default function radioApp(K) {
       if (type.startsWith('radio:') || type === 'story:chapter') { const v = K.view(); if (K.isOpen() && v && v.app === 'radio') K.refresh(); }
     },
     onTick(open) {
+      dockNow();
       if (!open) return;
       const v = K.view();
       if (!v || v.app !== 'radio') return;
