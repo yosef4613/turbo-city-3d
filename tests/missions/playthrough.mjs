@@ -115,7 +115,7 @@ window.__bot = (() => {
       T.step(N);
       ticks += N;
       const a = M.active();
-      if (key(a) !== k0 || (o.race && tkey(a && a.target) !== tkey(tg0))) { off(); return { why: 'step', ticks, s, total, maxK, unstuck, trail, ms: Math.round(performance.now() - rt0) }; }
+      if (key(a) !== k0 || (o.race && !o.chase && tkey(a && a.target) !== tkey(tg0))) { off(); return { why: 'step', ticks, s, total, maxK, unstuck, trail, ms: Math.round(performance.now() - rt0) }; }
       if (o.until && o.until()) { off(); return { why: 'until', ticks, s, total, maxK, unstuck, trail }; }
       if (vmax === 0 && spd < 1.5) { off(); return { why: 'end', ticks, s, total, maxK, unstuck, trail }; }
     }
@@ -296,7 +296,7 @@ async function playMission(id) {
       }
       const slow = a.type === 'deliver' || a.type === 'drive_to';
       const chase = a.type === 'chase' || a.type === 'follow';
-      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : chase ? 30 : 19, race: (a.type === 'race' && a.phase === 'run') || chase, max: chase ? 60 * 4 : undefined });
+      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : chase ? 30 : 19, race: (a.type === 'race' && a.phase === 'run') || chase, chase, max: chase ? 60 * 3 : undefined });
       log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ׳ משחק, שיא ${r.maxK} קמ"ש (${r.why}${r.ms ? ', ' + Math.round(r.ms / 1000) + ' שנ׳ אמת' : ''}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''})`);
       if (r.why === 'swap') notes.push(`${id}/${a.stepId}: הרכב נתקע (נזק ${r.dmg}%) — עברנו לרכב אחר ${r.swapped}`);
       if (r.unstuck) notes.push(`${id}/${a.stepId}: הרכב נתקע ${r.unstuck} פעמים — ${JSON.stringify(r.trail.slice(-4))}`);
@@ -345,6 +345,7 @@ try {
       // ליד הסמן, ברכב
       await step(60 * 70);
       const av = (await st()).avail.find((a) => a.id === id);
+      if (av && av.x != null) { const q = net.nearest(av.x, av.z, { maxDist: 200 }); if (q) { av.x = q.x - 30; av.z = q.z; const q2 = net.nearest(q.x - 30, q.z, { maxDist: 200 }); if (q2) { av.x = q2.x - 30; av.z = q2.z; } } }
       if (av && av.x != null) await ev((av) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); let vid = P.vehicle(); if (!vid) { vid = V.spawn('oldpickup', { x: av.x + 30, z: av.z }); T.step(2); P.enter(vid); T.step(30); } V.teleport(vid, { x: av.x + 30, z: av.z, heading: 0 }); T.step(30); }, av);
     }
     const r = await playMission(id);
