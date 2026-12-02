@@ -165,10 +165,11 @@ async function boot() {
   if (diagMod) {
     try {
       const m = await diagMod;
-      diag = m.startDiag({ early: diagEarly || m.earlyDiag(), params, systems, bus, clock, settings, loop, timings, idleStats: idle.stats });
+      diag = m.startDiag({ early: diagEarly || m.earlyDiag(), params, systems, bus, clock, settings, loop, timings, idleStats: idle.stats, data });
       if (TEST && window.__TC3D) window.__TC3D.diag = diag;
     } catch (err) { console.warn('[אבחון] לא עלה', err && err.message); }
   }
+  data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד
   loading.done();

@@ -12,9 +12,23 @@ export function mergeParts(into, part) {
   return into;
 }
 
+// סבב 6 (r6-flow): כל קובץ נרשם — גודל וזמן הפענוח (JSON.parse בחוט הראשי — "קפיצה" אם זה קורה באמצע נסיעה).
+// loads() — הרשימה (לדוח ?diag: מה נטען אחרי שהמשחק עלה); markPlaying() — מכאן והלאה טעינה מסומנת "בזמן משחק".
 export function createData(base = './data/') {
   let manifest = null;
   const cache = new Map();
+  const log = []; // { path, kb, parseMs, late }
+  let playing = false;
+  const parse = (path) => (r) => {
+    if (!r.ok) return null;
+    return r.text().then((t) => {
+      const t0 = performance.now();
+      const v = JSON.parse(t);
+      log.push({ path, kb: Math.round(t.length / 1024), parseMs: Math.round((performance.now() - t0) * 10) / 10, late: playing });
+      if (log.length > 200) log.shift();
+      return v;
+    });
+  };
 
   async function ready() {
     if (manifest) return manifest;
@@ -32,7 +46,7 @@ export function createData(base = './data/') {
     if (!manifest.has(path)) return null;
     if (cache.has(path)) return cache.get(path);
     const p = fetch(base + path)
-      .then((r) => (r.ok ? r.json() : null))
+      .then(parse(path))
       .catch(() => null);
     cache.set(path, p);
     return p;
@@ -77,5 +91,7 @@ export function createData(base = './data/') {
     has: (path) => !!manifest && manifest.has(path),
     list: (prefix = '') => (manifest ? [...manifest].filter((f) => f.startsWith(prefix)) : []),
     url: (path) => base + path,
+    loads: () => log.slice(),
+    markPlaying() { playing = true; },
   };
 }

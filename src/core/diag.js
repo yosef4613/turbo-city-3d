@@ -49,7 +49,7 @@ export function earlyDiag() {
 }
 function safeJson(o) { try { return JSON.stringify(o).slice(0, 200); } catch { return String(o); } }
 
-export function startDiag({ early, params, systems, bus, clock, settings, loop, timings, idleStats = null }) {
+export function startDiag({ early, params, systems, bus, clock, settings, loop, timings, idleStats = null, data = null }) {
   const T0 = early.T0;
   const R = systems.api('render');
   const renderer = R.renderer ? R.renderer() : null;
@@ -332,6 +332,13 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     if (c.drive) {
       const d = c.drive;
       L.push(`זרימה בנהיגה (${fmt(d.minutes, 1)} דק׳, ${d.frames} פריימים): p50 ${fmt(d.p50, 1)} · p95 ${fmt(d.p95, 1)} · p99 ${fmt(d.p99, 1)} · מרבי ${fmt(d.max)} מ"ש · מעל 33 מ"ש: ${d.over33} (${fmt(d.over33PerMin, 1)} לדקה) · מעל 50: ${d.over50} (${fmt(d.over50PerMin, 1)} לדקה)`);
+    }
+    if (data && data.loads) {
+      const ld = data.loads();
+      const late = ld.filter((x) => x.late);
+      const big = ld.filter((x) => !x.late).sort((a, b) => b.parseMs - a.parseMs).slice(0, 4);
+      L.push(`קבצי נתונים: ${ld.length} (פענוח ${fmt(ld.reduce((a, x) => a + x.parseMs, 0))} מ"ש${big.length ? '; הכבדים: ' + big.map((x) => `${x.path} ${x.kb} ק"ב/${fmt(x.parseMs, 1)}`).join(', ') : ''})`
+        + ` · בזמן משחק: ${late.length ? late.map((x) => `${x.path} ${x.kb} ק"ב/${fmt(x.parseMs, 1)} מ"ש`).join(', ') : 'אין'}`);
     }
     if (c.idle) L.push(`עבודה דחויה (idle): רצו ${c.idle.ran}, בכוח ${c.idle.forced}, ממתינות ${c.idle.pending}, מרבי לפריים ${fmt(c.idle.maxMs, 1)} מ"ש, חרגו מ-2 מ"ש: ${c.idle.over}${c.idle.slow ? ` (הכבדה: ${c.idle.slow} ${fmt(c.idle.slowMs, 1)} מ"ש)` : ''}`);
     L.push(`ציור: ${c.calls} קריאות, ${fmt(c.triangles / 1e6, 2)} מיליון משולשים · גיאומטריות ${c.geometries} · טקסטורות ${c.textures} · תוכניות שיידר ${c.programs}`);
