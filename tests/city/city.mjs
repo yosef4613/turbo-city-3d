@@ -34,6 +34,7 @@ try {
       out.graph = { nodes: C.roadGraph().nodes.length, edges: C.roadGraph().edges.length };
       out.signals = C.signals().length;
       out.sigState = C.signalState(C.signals()[0].nodeId);
+      out.trafficStatus = T.statuses().traffic;
       // nearestRoad / onRoad בנקודה על כביש
       const e = C.roadGraph().edges[5];
       const p = e.pts[Math.floor(e.pts.length / 2)];
@@ -113,7 +114,8 @@ try {
     // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
     ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1347, JSON.stringify(r.graph));
     ok('224 רמזורים', r.signals === 224, String(r.signals));
-    ok('signalState בגיבוי של traffic → green', r.sigState === 'green', r.sigState);
+    // traffic האמיתי עובד — מצב חוקי מהמחזור שלו; בגיבוי של traffic — תמיד green (הבדיקה הישנה הניחה גיבוי)
+    ok('signalState: מצב חוקי (בגיבוי של traffic — green)', r.trafficStatus === 'ok' ? ['red', 'yellow', 'green'].includes(r.sigState) : r.sigState === 'green', `${r.sigState} (traffic: ${r.trafficStatus})`);
     ok('nearestRoad מוצא את הקשת', r.nearest);
     ok('onRoad על הכביש', r.onRoad);
     ok('route בין המוסך לאצטדיון', r.routePts > 10 && r.routeLen > r.straight && r.routeLen < r.straight * 2.2, `${r.routePts} נקודות, ${Math.round(r.routeLen)} מ' (קו ישר ${Math.round(r.straight)}), ${r.routeMs.toFixed(1)} מ"ש`);
