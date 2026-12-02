@@ -2,7 +2,7 @@
 // כלי (r6-flow): מה רץ בפריים חריג — נסיעה בתחנות של השער בקצב 45 fps, Profiler של CDP סביב כל פריים, ולכל פריים
 // שה-CPU של המשחק בו (בלי הציור של render) מעל הסף — הפונקציות הכבדות (זמן עצמי) עם קובץ המקור.
 // צריך בנייה בלי כיווץ: npx vite build --minify false --outDir /tmp/x ואז TC3D_DIST=/tmp/x
-// node tests/perf/r6-flow/spike.mjs [--stop old_town_market,port_containers] [--frames 200] [--min 50]
+// node tests/perf/r6-flow/spike.mjs [--stop old_town_market,port_containers|start] [--frames 200] [--min 50] [--q low]
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,7 @@ for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) => x.endsWi
 const srcOf = (url, line) => { const f = (url || '').split('/').pop(); const m = marks.get(f); if (!m || !m.length) return f || '(native)'; let s = f; for (const [i, p] of m) { if (i <= line) s = p; else break; } return s.replace(/^src\/systems\//, ''); };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
-await page.goto(server.url + '?test&rq=low&tod=12');
+await page.goto(server.url + `?test&rq=${arg('--q', 'low')}&tod=${arg('--tod', '12')}`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Profiler.enable');
@@ -32,9 +32,13 @@ let acc = 0, nSp = 0;
 for (const id of STOPS) {
   await page.evaluate((id) => {
     const T = window.__TC3D; const W = T.api('world'); const C = T.api('city');
-    const p = W.poi(id); const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
-    T.input.clear(); T.api('player').teleport(n.x, n.z, n.heading || 0);
-    T.step(120); T.input.hold('up'); T.step(30); T.timing(true); T.takeTiming();
+    // 'start' — בלי טלפורט ובלי קלט: הפריימים הראשונים אחרי העלייה (כמו במשחק רגיל)
+    if (id !== 'start') {
+      const p = W.poi(id); const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
+      T.input.clear(); T.api('player').teleport(n.x, n.z, n.heading || 0);
+      T.step(120); T.input.hold('up'); T.step(30);
+    }
+    T.timing(true); T.takeTiming();
   }, id);
   for (let f = 0; f < FR; f++) {
     acc += 60 / 45; const k = Math.floor(acc); acc -= k;

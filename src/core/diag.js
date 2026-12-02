@@ -369,6 +369,9 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   let frames = 0, sampleClock = 0, lastPanel = 0, lastSave = 0, timingFrames = 0;
   const timingAcc = {}, frameTm = {};
   let topId = '', topMs = 0;
+  // פריימים כבדים ב-JS של המשחק (בלי הציור של render — הוא מחכה ל-GPU): מתי (מההתחלה), כמה, ומי — עד 40 אחרונים
+  const heavy = [];
+  let heavyN = 0;
   function fpsStats(list) {
     if (!list.length) return { avg: 0, min: 0, low1: 0, maxMs: 0, hitches: 0 };
     let sum = 0, maxDt = 0, hitches = 0;
@@ -545,6 +548,10 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
         + ` · הקצאות ${p.heap ? `~${fmt(p.allocMBs, 1)} מ"ב/שנ׳, איסופי זבל ${p.gc} ב-${WIN} שנ׳` : 'אין performance.memory'}`
         + ` · משימות ארוכות מחוץ לפריים ${p.longTasks} (${fmt(p.longMs)} מ"ש) · צעדים שוויתרנו עליהם (האטה) ${p.dropped}`);
     }
+    if (heavy.length) {
+      L.push(`פריימים כבדים ב-JS של המשחק (מעל 30 מ"ש, בלי הציור; ${heavyN} מאז ההתחלה): `
+        + heavy.slice(-12).map((h) => `${mmss(h.t * 1000)} ${Math.round(h.ms)} מ"ש (${h.top}${h.st > 1 ? `, ${h.st} צעדים` : ''})`).join(' · '));
+    }
     {
       const lf = loafText();
       if (lf) { L.push(`פריימים ארוכים מעל 100 מ"ש — מי גרם (Long Animation Frames, ${loafN} פריימים):`); for (const x of lf) L.push('  ' + x); }
@@ -700,9 +707,21 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     topId = ''; topMs = 0;
     if (systems.addTimingTo) {
       systems.addTimingTo(frameTm);
+      let game = 0;
       for (const id in frameTm) {
-        const f = frameTm[id], ms = f.u + f.f;
+        const f = frameTm[id], ms = f.u + (id === 'render' ? 0 : f.f);
+        game += ms;
         if (ms > topMs) { topMs = ms; topId = id; }
+      }
+      // מעל 30 מ"ש של JS (בלי ציור) — נרשם עם 3 המערכות הכבדות (הקצאה רק בפריים כזה)
+      if (game > 30) {
+        heavyN++;
+        const top = Object.keys(frameTm).map((id) => [id, frameTm[id].u + (id === 'render' ? 0 : frameTm[id].f)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        heavy.push({ t: now, ms: game, top: top.map(([id, v]) => `${id} ${Math.round(v)}`).join(', '), st: loop.stats ? loop.stats.steps : 0 });
+        if (heavy.length > 40) heavy.shift();
+      }
+      for (const id in frameTm) {
+        const f = frameTm[id];
         const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 });
         a.u += f.u; a.f += f.f; f.u = 0; f.f = 0;
       }
