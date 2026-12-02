@@ -630,6 +630,7 @@ export function buildCabin(S, info, B) {
   // סוף התא: גג "קופסה" — עד הזנב; אחרת — סוף השמשה האחורית
   const dEnd = cabinEnd(S, info);
   const boxy = boxyOf(info);
+  const nSeat0 = D.n;
   // השורה הקדמית: הנהג והנוסע (בטנדר הישן — ספסל ויניל אחד לכל הרוחב, בלי משענות ראש)
   if (info.id === 'oldpickup') {
     bench(D, sp, { ...pal, lea: true }, rig.hipD, rig.hipY, rig.rec, L, sp.side(rig.hipD, dm.belt - 0.1) - 0.08, 0);
@@ -657,6 +658,11 @@ export function buildCabin(S, info, B) {
       const d3 = dR + 0.82;
       if ((info.seats || 0) >= 7 && backRear(d3, 0.36) <= dEnd - 0.03) bench(D, sp, pal, d3, hipR + 0.02, 0.36, L, hw - 0.04, 2);
     }
+  }
+  // מכוניות נמוכות (מכוניות־על): המושב השכוב יורד מתחת לרצפת הגוף — חותכים את התחתית מעל תחתית המרכב
+  if (!bus) {
+    const yMin = dm.gc + 0.04, P = D._pos;
+    for (let i = nSeat0; i < D.n; i++) if (P[i * 3 + 1] < yMin) P[i * 3 + 1] = yMin;
   }
   if (bus) {
     busRows(D, sp, pal, S, info, yFl);

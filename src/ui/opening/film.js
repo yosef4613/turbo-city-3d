@@ -328,6 +328,19 @@ export function createFilm(U, hooks = {}) {
     const q = R.point(a.at);
     return { x: q.x, z: q.z, heading: a.heading || 0 };
   }
+  // אחרי הסרט (גם אחרי דילוג): שוט קצר מאחורי יוסף אל זאב והטנדר, ומשם המצלמה הרגילה חוזרת מאחוריו (R5-06)
+  function introShot() {
+    const shot = S.data && S.data.shots.find((x) => x.id === 'terminal');
+    if (!shot) return null;
+    const pt = (k) => { const a = (shot.actors || []).find((x) => x.kind === k); return a ? R.point(a.at) : null; };
+    const y = pt('yosef'), z = pt('zeev'), v = pt('pickup');
+    if (!y || !(z || v)) return null;
+    const tx = z && v ? (z.x * 0.6 + v.x * 0.4) : (z || v).x, tz = z && v ? (z.z * 0.6 + v.z * 0.4) : (z || v).z;
+    const dx = tx - y.x, dz = tz - y.z, L = Math.hypot(dx, dz) || 1;
+    const cx = y.x - (dx / L) * 4.2 + (dz / L) * 1.1, cz = y.z - (dz / L) * 4.2 - (dx / L) * 1.1; // מאחורי הכתף הימנית
+    const o = (S.data.intro && S.data.intro.shot) || {};
+    return { x: cx, y: R.ground(cx, cz) + (o.height || 2.1), z: cz, lx: tx, ly: R.ground(tx, tz) + 1.1, lz: tz, fov: o.fov || 48, duration: o.dur || 2.6, then: 'back' };
+  }
   function releaseStage() {
     if (S.props.zeev && S.props.zeev.group) S.props.zeev.group.visible = false;
     if (S.vid) { U.api('vehicles', 'despawn', S.vid); S.vid = null; }
@@ -348,7 +361,8 @@ export function createFilm(U, hooks = {}) {
   }
 
   return {
-    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, releaseStage, idle, dispose,
+    load, preload, play, frame, skip, finish, stageAtTerminal, startPose, introShot, releaseStage, idle, dispose,
+    get gameTod() { return S.data && Number.isFinite(S.data.gameTod) ? S.data.gameTod : null; },
     get playing() { return S.on; },
     get skipping() { return !!S.skipping; },
     state: () => ({ playing: S.on, shot: S.data && S.data.shots[S.i] ? S.data.shots[S.i].id : null, index: S.i, t: Math.round(S.t * 10) / 10, elapsed: Math.round(S.elapsed * 10) / 10, total: S.total, shots: S.data ? S.data.shots.length : 0, audio: audioState() || null, said: S.voices.length, soundHint: soundEl.classList.contains('on') }),

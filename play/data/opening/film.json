@@ -3,6 +3,8 @@
  "note": "סרט הפתיחה (כ-78 שנ׳). כל שוט: id, dur (שניות), tod (שעה), cam/look — נקודות מפתח ({poi,dx,dy,dz} מעל הקרקע, או {actor,fx,fy,fz} יחסית לשחקן בסרט: fx ימינה, fz קדימה), fov [התחלה, סוף], ease, actors (מה זז בשוט), lines (שורות מוקלטות: at, char, lineId, channel), captions (כרטיסי כותרת: at, dur, kind place|name|logo, title, sub). השורות — של מרדכי ברדיו; זאב מתקשר מיד אחרי הסרט (פתיח משימה 1).",
  "music": "classic",
  "startTod": 6.7,
+ "gameTod": 7.0,
+ "intro": { "note": "אחרי הסרט / הדילוג: שוט קצר מאחורי יוסף אל זאב והטנדר (film.introShot), ומשם המצלמה הרגילה. gameTod — השעה בתחילת המשחק, קרובה לשעה של שוט הטרמינל (המשכיות האור).", "shot": { "dur": 2.6, "height": 2.1, "fov": 48 } },
  "shots": [
   {
    "id": "bay_dawn",
@@ -62,7 +64,7 @@
   {
    "id": "approach",
    "dur": 8,
-   "tod": 6.75,
+   "tod": 6.8,
    "fov": [
     24,
     34
@@ -93,14 +95,14 @@
      "abs": true,
      "poi": "airport_runway",
      "dx": -830,
-     "dy": 4,
+     "dy": 12,
      "dz": 55
     },
     {
      "abs": true,
      "poi": "airport_runway",
      "dx": -822,
-     "dy": 4.5,
+     "dy": 10.5,
      "dz": 50
     }
    ],
