@@ -99,6 +99,8 @@ function makeClassifier(S, info, lod) {
       if ((feat.has('pano') || feat.has('glassRoof')) && i >= 20 && d > S.k1 + 0.1 && d < (S.boxy ? L - 0.35 : S.k2 - 0.12)) return { to: 'glass', a: { t: 2 } };
       return { to: 'shell', a: roofCol };
     }
+    // ארגז פתוח (הטנדר של סבא, L0): בלי המשטח העליון — הדפנות, הרצפה והמטען ב-trim.js
+    if (feat.has('oldCargo') && !lowL && d > S.k3 + 0.04 && d < L - 0.07) return { skip: true };
     if ((feat.has('tonneau') || feat.has('oldCargo')) && d > S.k3 + 0.05) {
       if (feat.has('oldCargo')) return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.wood) : { c: C.wood, mr: [0, 0.8] } };
       return { to: lowL ? 'shell' : 'detail', a: lowL ? fixed(C.tonneau) : { c: C.tonneau, mr: [0, 0.7] } };
@@ -124,6 +126,7 @@ function skin(S, info, B, lod, extraSt) {
     const d = (st[s] + st[s + 1]) / 2;
     const ym = (q[0][0][1] + q[3][0][1]) / 2, xm = Math.abs((q[0][0][0] + q[3][0][0]) / 2);
     const c = cls(d, i0, ym, xm, side > 0);
+    if (c.skip) return;
     const tgt = c.to === 'glass' ? B.glass : c.to === 'detail' ? B.detail : B.shell;
     let a = c.a || {};
     if (fd && i0 >= 2 && i0 <= 15 && d > fd[0] + 0.004 && d < fd[1] - 0.004) a = { ...a, g: side > 0 ? 2 : 1 };

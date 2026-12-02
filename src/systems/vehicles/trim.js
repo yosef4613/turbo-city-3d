@@ -169,6 +169,7 @@ export function doorLayout(S, info) {
   if (Z.ws) st.push(Z.ws[0] + 0.05, Z.ws[1] - 0.025, Z.ws[0] - 0.075);
   if (Z.rw) st.push(Z.rw[0] + 0.03, Z.rw[1] - 0.04);
   if (Z.busDoors) for (const [a, b] of Z.busDoors) st.push(a, a + 0.06, (a + b) / 2 - 0.025, (a + b) / 2 + 0.025, b - 0.06, b);
+  if ((info.ds.feat || []).includes('oldCargo')) st.push(S.k3 + 0.04, L - 0.07);
   const gapsSide = [], gapsTop = [];
   if (fd && info.kind === 'car') {
     st.push(fd[0], fd[1]);
@@ -475,7 +476,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
-    if (kind === 'car' && !big) {
+    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau')) {
       const d = S.boxy ? L - 0.03 : S.k2 + 0.02;
       if (S.boxy) { const p = R(0, dm.H - 0.08); patch(B.lights, (u, v) => R((u - 0.5) * 0.36, dm.H - 0.09 + v * 0.025) || p, 4, 1, 0.006, L_TAILLED, RW); }
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
@@ -661,9 +662,17 @@ export function carTrim(S, info, B, glows, sf) {
     B.lights.box(0, S.Hr - 0.22, p[2] + 0.03, W * 0.7, 0.2, 0.02, { c: lin('#1a1405'), mr: [0, 0.3], g: LG.aux });
   }
   if (feat.has('oldCargo')) {
-    const d0 = S.k3 + 0.25;
+    // ארגז פתוח: דפנות פנימיות, רצפת עץ, דופן הקבינה ודלת אחורית מבפנים; המטען על הרצפה
+    const b0 = S.k3 + 0.04, b1 = L - 0.07, fy = dm.floor || 0.78;
+    const edge = (d) => S.section(d).pts[18];
+    const inner = { c: lin('#2a62a4'), mr: [0, 0.55] }, wood = { c: lin('#8a6a45'), mr: [0, 0.82] };
+    for (const sx of [-1, 1]) patch(B.detail, (u, v) => { const d = lerp(b0, b1, u), e = edge(d); return [sx * e[0], lerp(e[1], fy, v), d - L / 2]; }, 10, 1, 0, inner, [-sx, 0, 0]);
+    patch(B.detail, (u, v) => { const d = lerp(b0, b1, v), e = edge(d); return [(u - 0.5) * 2 * e[0], fy, d - L / 2]; }, 2, 10, 0, wood, UP);
+    for (let k = 1; k < 6; k++) patch(B.detail, (u, v) => { const d = lerp(b0, b1, v), e = edge(d); return [(k / 6 - 0.5) * 2 * e[0] + (u - 0.5) * 0.03, fy + 0.004, d - L / 2]; }, 1, 6, 0, { c: lin('#6e5236'), mr: [0, 0.85] }, UP);
+    for (const [d, w] of [[b0, RW], [b1, FW]]) patch(B.detail, (u, v) => { const e = edge(d); return [(u - 0.5) * 2 * e[0], lerp(fy, e[1], v), d - L / 2]; }, 4, 1, 0, inner, w);
+    const d0 = b0 + 0.22;
     const crates = [[-0.35, 0.3, 0.42, 0.42, 0.4, C.wood], [0.32, 0.25, 0.5, 0.36, 0.5, C.woodD], [0.0, 1.05, 0.6, 0.3, 0.3, C.sack], [-0.42, 1.2, 0.36, 0.36, 0.34, lin('#d8402e')], [0.4, 1.25, 0.3, 0.3, 0.3, lin('#3f8a3a')]];
-    for (const [x, dd, sx, sy, sz, c] of crates) B.detail.rbox(x, S.deck - 0.08 + sy / 2, d0 + dd - L / 2, sx, sy, sz, 0.03, { c, mr: [0, 0.85] }, 1);
+    for (const [x, dd, sx, sy, sz, c] of crates) B.detail.rbox(x, fy + sy / 2, d0 + dd - L / 2, sx, sy, sz, 0.03, { c, mr: [0, 0.85] }, 1);
   }
 }
 
