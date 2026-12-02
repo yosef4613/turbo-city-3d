@@ -41,7 +41,7 @@
         "updateMs": 0.45,
         "frameMs": 0.5,
         "calls": 4,
-        "tris": 10000
+        "tris": 35000
       },
       "player": {
         "updateMs": 0.05,
@@ -104,8 +104,8 @@
       "traffic": {
         "updateMs": 0.25,
         "frameMs": 0.15,
-        "calls": 10,
-        "tris": 15000
+        "calls": 4,
+        "tris": 30000
       },
       "player": {
         "updateMs": 0.03,
