@@ -237,13 +237,13 @@ async function playMission(id) {
   const s0toasts = s.ui.toastsShown;
   let guard = 0, last = '', same = 0;
   let lastMoney = s.money;
-  while (guard++ < 300) {
+  while (guard++ < 1500) {
     s = await st();
     if (!s.a) break;
     if (s.a.id !== id) { notes.push(`${id}: פעילה אחרת ${s.a.id}`); break; }
     const k = [s.a.stepId, s.a.phase, s.a.need, s.a.intro].join('|');
     if (k !== last) { log(`${((s.tick - t0) / 60).toFixed(0).padStart(4)} שנ׳ · ${s.a.stepId} ${s.a.type}${s.a.phase ? '/' + s.a.phase : ''}${s.a.need ? ' need=' + s.a.need : ''}${s.a.intro ? ' (פתיח)' : ''} — "${s.a.objective}"${s.a.target ? ` → ${Math.round(s.a.target.x)},${Math.round(s.a.target.z)} r${s.a.target.radius}` : ''}${s.ui.gps ? '' : ' [בלי GPS]'}`); last = k; same = 0; } else same++;
-    if (same > 25) { notes.push(`${id}: תקוע ב-${k}`); break; }
+    if (same > (['chase', 'follow', 'race'].includes(s.a.type) ? 400 : 25)) { notes.push(`${id}: תקוע ב-${k}`); break; }
     const a = s.a;
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
@@ -260,6 +260,18 @@ async function playMission(id) {
     }
     // קפיצה לקו זינוק רחוק (G) — כמו שחקן שלא רוצה לנסוע 3 ק"מ
     if (/^G — /.test(a.objective || '')) { await ev(() => window.__TC3D.input.tap('mission')); await step(60); continue; }
+    // קפיצה: נוסעים לנקודת תנופה 300 מ' לפני הרמפה, ומשם בקו ישר דרכה במהירות מלאה (עם ניטרו)
+    if (a.type === 'stunt' && a.target && Number.isFinite(a.target.heading) && s.vid) {
+      const tg = a.target, h = tg.heading, fx = Math.sin(h), fz = -Math.cos(h);
+      const run = { x: tg.x - fx * 300, z: tg.z - fz * 300 };
+      await driveTo(run, { stopShort: 6, slowEnd: true });
+      await ev(() => window.__TC3D.input.hold('boost'));
+      const r = await ev(([pts]) => window.__bot.drive(pts, { speed: 45, race: true, max: 60 * 40 }), [[[run.x, run.z], [tg.x, tg.z], [tg.x + fx * 150, tg.z + fz * 150]]]);
+      await ev(() => window.__TC3D.input.release('boost'));
+      log(`   קפיצה: שיא ${r.maxK} קמ"ש (${r.why})`);
+      await step(120);
+      continue;
+    }
     if (a.target) {
       const tg = a.target;
       // היעד הוא רכב (רדיוס קטן — "קח את הגרר"): נוסעים עד לידו ונכנסים אליו
@@ -274,12 +286,17 @@ async function playMission(id) {
       }
       const onFootStep = !s.vid;
       if (onFootStep) {
+        // רחוק — חוזרים לרכב הקרוב (כמו שחקן), ולא הולכים ק"מ ברגל
+        const far = Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 150;
+        const car = far && (await ev((p) => window.__TC3D.api('vehicles').nearest(p.x, p.z, 80, (o) => o.driver !== 'ai'), s.p));
+        if (car && (await enterVehicle(car))) continue;
         await walkTo({ x: tg.x, z: tg.z });
         await waitChange(60 * 3);
         continue;
       }
       const slow = a.type === 'deliver' || a.type === 'drive_to';
-      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : 19, race: a.type === 'race' && a.phase === 'run' });
+      const chase = a.type === 'chase' || a.type === 'follow';
+      const r = await driveTo({ x: tg.x, z: tg.z }, { stopShort: Math.min(4, (tg.radius || 10) * 0.3), slowEnd: slow, speed: a.type === 'race' ? 30 : chase ? 30 : 19, race: (a.type === 'race' && a.phase === 'run') || chase, max: chase ? 60 * 4 : undefined });
       log(`   נהיגה: ${Math.round(r.s)}/${Math.round(r.total)} מ' ב-${Math.round(r.ticks / 60)} שנ׳ משחק, שיא ${r.maxK} קמ"ש (${r.why}${r.ms ? ', ' + Math.round(r.ms / 1000) + ' שנ׳ אמת' : ''}${r.unstuck ? ', חילוץ ×' + r.unstuck : ''})`);
       if (r.why === 'swap') notes.push(`${id}/${a.stepId}: הרכב נתקע (נזק ${r.dmg}%) — עברנו לרכב אחר ${r.swapped}`);
       if (r.unstuck) notes.push(`${id}/${a.stepId}: הרכב נתקע ${r.unstuck} פעמים — ${JSON.stringify(r.trail.slice(-4))}`);
@@ -314,7 +331,7 @@ async function playMission(id) {
   return completed;
 }
 
-const order = ['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10'];
+const order = ['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm13', 'm14', 'm15'];
 console.log('העמוד עלה');
 try {
   await step(60);
