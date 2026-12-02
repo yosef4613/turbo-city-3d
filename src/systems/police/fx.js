@@ -178,7 +178,7 @@ function buildHeli(envMap) {
   }
   rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12), metal));
   body.add(rotor);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); // r6-flow: מעבר אחד (שקוף דו־צדדי = שתי קריאות)
   disc.position.copy(rotor.position);
   body.add(disc);
   const tail = new THREE.Group();
@@ -226,6 +226,9 @@ function coneMaterial() {
         float fall = pow(1.0 - clamp(vH,0.0,1.0), 1.35) * 0.85 + 0.15;
         float a = uOpacity * edge * fall;
         gl_FragColor = vec4(uColor * a, a);
+        // הטון וה-sRGB — בציור הישיר ב-low (במאגר של postfx three מבטל את שניהם)
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
 }
@@ -266,6 +269,9 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   flares.frustumCulled = false;
   flares.renderOrder = 3;
   group.add(flares);
+  // r6-cpu (בקשת r4-perf45): הרשתות של המופעים יושבות בראשית (המיקום — במטריצות המופעים / בקודקודים) — בלי חישוב
+  // מטריצה מקומית בכל פריים
+  for (const m of [pools, bars, lenses, flares]) { m.updateMatrix(); m.matrixAutoUpdate = false; }
 
   // 4) אורות אמיתיים (מספר קבוע): אדום וכחול לניידת הקרובה
   const lights = [];

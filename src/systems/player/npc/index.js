@@ -31,6 +31,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 
 export function createNpc(ctx) {
   let looks = {};
+  let warm = null; // דמות החימום (קומפילציה מראש) — עד הצעד הראשון
   const names = new Map(); // char → שם קצר
   const npcs = new Map();
   const arr = []; // אותם אובייקטים — לולאות בלי איטרטורים
@@ -209,19 +210,34 @@ export function createNpc(ctx) {
   }
 
   // ---------- המקום בסיפור ----------
+  const NEAR_HOME = 30;
+  // המקום של הדמות בסיפור (ה-poi שהתבקש, הבית, או ה-alt — הקרוב)
+  function homeOf(id, want) {
+    const s = looks[id] && looks[id].scene;
+    if (!s) return null;
+    const w = W();
+    return (want && w.poi(want)) || w.poi(s.poi) || (s.alt && w.poi(s.alt)) || null;
+  }
   function scene(id, opts = {}) {
     const look = looks[id];
     const s = look && look.scene;
     if (!s) return false;
     const w = W();
-    let poi = w.poi(opts.poi || s.poi);
-    if (!poi && !opts.poi && s.alt) poi = w.poi(s.alt);
+    let poi;
+    if (opts.at) {
+      // מקום חופשי (מול יוסף): הדמות פונה אל יוסף
+      const f = opts.at.face || opts.at;
+      poi = { id: null, x: f.x, z: f.z, heading: 0 };
+    } else {
+      poi = w.poi(opts.poi || s.poi);
+      if (!poi && !opts.poi && s.alt) poi = w.poi(s.alt);
+    }
     if (!poi) return false;
     const ph = Number(poi.heading) || 0;
-    const off = Array.isArray(s.offset) ? s.offset : [0, 6];
+    const off = opts.at ? [0, 0] : Array.isArray(s.offset) ? s.offset : [0, 6];
     const rx = Math.cos(ph), rz = Math.sin(ph), fx = Math.sin(ph), fz = -Math.cos(ph);
-    const x0 = poi.x + rx * off[0] + fx * off[1], z0 = poi.z + rz * off[0] + fz * off[1];
-    const face = s.face;
+    const x0 = opts.at ? opts.at.x : poi.x + rx * off[0] + fx * off[1], z0 = opts.at ? opts.at.z : poi.z + rz * off[0] + fz * off[1];
+    const face = opts.at ? null : s.face;
     const headingFn = (x, z) => (typeof face === 'number' ? face
       : face === 'out' ? wrapAngle(headingOf(poi.x - x, poi.z - z) + Math.PI)
         : Math.hypot(poi.x - x, poi.z - z) < 0.5 ? ph : headingOf(poi.x - x, poi.z - z));
@@ -251,10 +267,10 @@ export function createNpc(ctx) {
         side = sd;
         if (spot.moved >= 0 && !spot.road) break;
       }
-    } else spot = findSpot(env, x0, z0, headingFn, pts, 16, roadPts);
+    } else spot = findSpot(env, x0, z0, headingFn, pts, opts.at ? 6 : 16, roadPts);
     placing = null;
     const gy = ground(spot.x, spot.z);
-    const state = s.pose === 'sit' || opts.state === 'sit' ? 'sit' : 'stand';
+    const state = !opts.at && (s.pose === 'sit' || opts.state === 'sit') ? 'sit' : 'stand';
     let y = gy;
     if (prop === 'studio') { studio = buildStudio(k); y = gy + studio.seatY; }
     if (!spawn(id, { x: spot.x, z: spot.z, heading: spot.heading, y, state })) { if (studio) studio.dispose(); return false; }
@@ -304,6 +320,20 @@ export function createNpc(ctx) {
     P, A, U, V, C, W, R, env,
     emit: (t, p) => ctx.emit(t, p),
     ensure(id, opts) {
+      // opts.at = {x, z, heading} — איפה יוסף עומד (missions). הבית של הדמות רחוק ממנו (> NEAR_HOME) — הדמות
+      // מוצבת 6–10 מ' מולו, על המדרכה, בלי רכב התפאורה (CH2-D01: מסגרת ריקה כשהדמות נוצרה 231 מ' / 1.45 ק"מ משם)
+      const at = opts && opts.at && Number.isFinite(opts.at.x) && Number.isFinite(opts.at.z) ? opts.at : null;
+      if (at) {
+        const n0 = npcs.get(id);
+        if (n0 && Math.hypot(n0.x - at.x, n0.z - at.z) > NEAR_HOME) despawn(id);
+        if (!npcs.has(id)) {
+          const home = homeOf(id, opts.poi);
+          if (!home || Math.hypot(home.x - at.x, home.z - at.z) > NEAR_HOME) {
+            const h = Number(at.heading) || 0;
+            if (scene(id, { at: { x: at.x + Math.sin(h) * 8, z: at.z - Math.cos(h) * 8, face: at }, prop: null })) return npcs.get(id) || null;
+          }
+        }
+      }
       if (!npcs.has(id) && !scene(id, opts && opts.poi ? { poi: opts.poi } : {})) {
         // אין מקום בסיפור — מול יוסף
         const p = P().position();
@@ -488,8 +518,18 @@ export function createNpc(ctx) {
       R().add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
+      // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
+      // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
+      // מוסרת בצעד הראשון אחרי הטעינה
+      try {
+        warm = buildNpc({}, { lods: [0] });
+        warm.root.position.set(0, -500, 0);
+        warm.root.frustumCulled = true;
+        root.add(warm.root);
+      } catch { warm = null; }
     },
     update(dt) {
+      if (warm) { const w = warm; warm = null; root.remove(w.root); if (w.dispose) { try { w.dispose(); } catch { /* */ } } }
       for (let i = 0; i < arr.length; i++) stepNpc(arr[i], dt);
       director.update(dt);
     },

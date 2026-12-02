@@ -59,6 +59,13 @@ export function createGround(ctx, tg) {
       return cur ? cur.water : null;
     },
     setCurrent(g) { cur = g || null; },
+    // R5-09: הכביש הקרוב בנקודה הוא גשר? (world.nearestRoad → bridge) — להצבה (teleport/spawn), לא לכל צעד
+    onBridgeRoad(x, z) {
+      if (tg && tg.inside(x, z)) return false;
+      const w = W();
+      const r = w && w.nearestRoad ? w.nearestRoad(x, z, 12) : null;
+      return !!(r && r.bridge);
+    },
     // גובה הסיפון של גשר בנקודה (city.heightOnRoad), או null — לדגימה מתחת לכל גלגל (סבב 4: הרכב נוטה עם שיפוע הגשר)
     deck(x, z) {
       if (tg && tg.inside(x, z)) return null;
