@@ -453,6 +453,8 @@ export function createTutorial(U, opts = {}) {
         listen();
         // התחלנו באמצע שלב של משימה 1 — הטיפים של השלב
         if (S.inM01 && act && act.stepId) for (const id of S.stepTips.get(act.stepId) || []) { const tip = S.byId.get(id); if (tip && fromStep(tip)) enqueue(id); }
+        // תחילת משימה 1 ברגל (אחרי הסרט, עוד בזמן השיחה של זאב) — טיפ ההליכה מיד, לא אחרי השיחה (R5-19)
+        if (S.inM01 && !vid()) enqueue('tip.walk');
         startTimer();
       });
       watchSettings();

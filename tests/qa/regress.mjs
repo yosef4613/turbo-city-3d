@@ -111,16 +111,25 @@ const CASES = [
     const foc = await page.evaluate(() => { const f = document.querySelector('.menu .focus'); return f ? f.textContent.trim() : '—'; });
     await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     const r = await page.evaluate(() => ({ panel: !!document.querySelector('.tco-slots'), film: !!document.querySelector('.tco-film.on'), menu: !!document.querySelector('.menu.on') }));
-    return { fixed: r.panel || r.film, info: `מיקוד: ${foc} · משבצות=${r.panel} סרט=${r.film} תפריט=${r.menu}` };
+    // r7-ux: Enter שני (על המשבצת הראשונה, שמסומנת לבד) → הסרט
+    await page.keyboard.press('Enter');
+    const film = await page.waitForFunction(() => document.querySelector('.tco-film.on'), null, { timeout: 30000 }).then(() => true, () => false);
+    return { fixed: r.panel && film, info: `מיקוד: ${foc} · משבצות=${r.panel} סרט=${r.film} תפריט=${r.menu} · Enter שני → סרט=${film}` };
   } },
   { id: 'R503', name: 'חלון "נסה שוב" לא נשאר במשימה הבאה ולא חוסם נהיגה בחצים', q: '?test&rstill&keys&nosave&tod=12', run: async (page) => {
     const ev = (fn) => page.evaluate(fn);
-    await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (const id of ['m01', 'm02', 'm03']) { M.start(id, { force: true }); T.step(5); M.complete(); T.step(30); } M.start('m04', { force: true }); T.step(300); M.fail('qa'); T.step(60); M.start('m05', { force: true }); T.step(600); });
-    const stale = await ev(() => !!document.querySelector('.choice.on'));
+    const kmh = () => ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v ? Math.round(Math.abs(v.speed) * 3.6) : -1; });
+    await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (const id of ['m01', 'm02', 'm03']) { M.start(id, { force: true }); T.step(5); M.complete(); T.step(30); } M.start('m04', { force: true }); T.step(300); M.fail('qa'); T.step(60); T.api('player').setControlEnabled(true); });
+    const open1 = await ev(() => !!document.querySelector('.choice.on'));
+    // (setControlEnabled — הקיצורים complete/fail בתוך שיחת פנים אל פנים משאירים את השליטה כבויה; לא קשור לחלון)
+    // r7-ux: החלון פתוח ונוסעים — W מתחיל, ואז ↑ ממשיך להאיץ (לא נבלע). בעמידה החצים בוחרים בחלון (כמו שכתוב בו)
+    await page.keyboard.down('KeyW'); for (let i = 0; i < 10; i++) await ev(() => window.__TC3D.step(6)); await page.keyboard.up('KeyW');
     await page.keyboard.down('ArrowUp'); for (let i = 0; i < 30; i++) await ev(() => window.__TC3D.step(6));
-    const kmh = await ev(() => { const T = window.__TC3D, v = T.api('vehicles').get(T.api('player').vehicle()); return v ? Math.round(Math.abs(v.speed) * 3.6) : -1; });
+    const up = await kmh();
     await page.keyboard.up('ArrowUp');
-    return { fixed: !stale && kmh > 20, info: `חלון של m04 פתוח בתוך m05=${stale} · ↑ 3 שנ': ${kmh} קמ"ש` };
+    await ev(() => { const T = window.__TC3D, M = T.api('missions'); M.start('m05', { force: true }); T.step(600); });
+    const stale = await ev(() => !!document.querySelector('.choice.on'));
+    return { fixed: open1 && !stale && up > 20, info: `חלון אחרי הכישלון=${open1} · ↑ בנסיעה עם החלון: ${up} קמ"ש · חלון של m04 פתוח בתוך m05=${stale}` };
   } },
 ];
 

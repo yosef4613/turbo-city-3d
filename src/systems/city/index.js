@@ -99,6 +99,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  const vlist = []; // vehicles.listInto — הרשומות נשמרות בין הקריאות
   let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
   // סבב 6 — מעבר עומק מקדים לקירות: בתוך אריח (500 מ') הבניינים לא ממוינים לפי המרחק, וכל פיקסל של חזית הוצלל בממוצע
   // 2.1–2.2 פעמים (נמדד: s3, s8, s1) — והחזיתות הן 55–60% מעלות המילוי על HD 620 (r6-gpu). לכל רשת קירות — אחות
@@ -1077,7 +1078,9 @@ export default function create() {
       props.step(dt);
       if (lm && lm.step) lm.step(dt);
       if (tick % 2 === 0) {
-        const list = ctx.api('vehicles').list();
+        // listInto — לתוך מערך שמור (בלי הקצאה); בגיבוי של vehicles בלי listInto — list
+        const V = ctx.api('vehicles');
+        const list = typeof V.listInto === 'function' ? V.listInto(vlist) : V.list();
         if (Array.isArray(list) && list.length) props.hits(list);
       }
     },
