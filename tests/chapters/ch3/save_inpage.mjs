@@ -15,7 +15,7 @@ const arg = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '='))
 const ONLY = arg('only', '').split(',').filter(Boolean);
 const C = checker();
 const browser = await launch();
-const g = await open(browser, '?test&rstill&keys&nosave&tod=12');
+const g = await open(browser, "?test&rstill&keys&nosave&tod=12", { w: 160, h: 90 });
 const page = g.page;
 const ev = (fn, a) => page.evaluate(fn, a);
 const step = (n) => ev((n) => { const T = window.__TC3D; for (let i = 0; i < n; i += 60) T.step(Math.min(60, n - i)); }, n);
@@ -25,12 +25,15 @@ const look = () => ev(() => {
   return { a: M.active(), avail: M.available().map((a) => ({ id: a.id, x: a.x, z: a.z })), prog: M.progress(), money: T.api('economy').money(), gps: T.state().ui.gps, markers: U.markers().map((m) => ({ id: m.id, x: Math.round(m.x), z: Math.round(m.z) })), conv: N.conversing ? N.conversing() : null, npcs: N.list ? N.list() : [], comms: T.state().missions.comms, retry: T.state().missions.retry };
 });
 const seqNow = () => ev(() => (window.__TC3D.events(1)[0] || { seq: 0 }).seq);
+const npcLines = (s) => ev((s) => window.__TC3D.events(300).filter((e) => e.seq > s && e.type === 'npc:line').map((e) => e.payload.lineId || ''), s);
 const linesSince = (s) => ev((s) => window.__TC3D.events(300).filter((e) => e.seq > s && (e.type === 'audio:voice-start' || e.type === 'npc:line')).map((e) => e.payload.lineId || ''), s);
 
 const STEPS = { m11: ['s1', 's2'], m12: ['s1', 's2', 's3', 's4', 's5', 's6'], m13: ['s1', 's2', 's3'], m14: ['s1', 's2', 's3'], m15: ['s1', 's2', 's3'] };
 const INTRO = { m11: ['m11.01', 'm11.02'], m12: ['m12.01'], m13: ['m13.01', 'm13.02', 'm13.03'], m14: ['m14.01', 'm14.02', 'm14.03', 'm14.04'], m15: ['m15.01'] };
 const table = [];
 let slotN = 0;
+// הדמויות של פרק 3 (זאב — שארית מהקיצור start force+complete של m01–m02: השיחה שלו נשארת "פעילה"; לא של פרק 3)
+const CH3_NPC = ['nahum', 'shabtai', 'yoni'];
 
 async function toMarker(id) {
   const av = (await look()).avail.find((a) => a.id === id);
@@ -65,7 +68,7 @@ for (const id of Object.keys(STEPS)) {
       const L = await look();
       const c1 = await census(page, { gc: false });
       const mk = L.markers.filter((m) => m.id.startsWith('mission:'));
-      row.clean = C.ok(`${name}: אחרי "טען" — לא פעילה, בלי סמן/GPS/רכב משימה/דמות מדברת, וזמינה מחדש`, !L.a && !mk.length && !L.gps && c1.grey === 0 && !L.conv && L.avail.some((a) => a.id === id), JSON.stringify({ a: L.a && L.a.stepId, mk: mk.map((m) => m.id), gps: L.gps, grey: c1.grey, own: c1.own, conv: L.conv, avail: L.avail.map((a) => a.id), lines: (L.comms || []).length })) ? '✓' : '✗';
+      row.clean = C.ok(`${name}: אחרי "טען" — לא פעילה, בלי סמן/GPS/רכב משימה/דמות מדברת, וזמינה מחדש`, !L.a && !mk.length && !L.gps && c1.grey === 0 && !CH3_NPC.includes(L.conv) && L.avail.some((a) => a.id === id), JSON.stringify({ a: L.a && L.a.stepId, mk: mk.map((m) => m.id), gps: L.gps, grey: c1.grey, own: c1.own, conv: L.conv, avail: L.avail.map((a) => a.id), lines: (L.comms || []).length })) ? '✓' : '✗';
       row.money = C.ok(`${name}: הכסף והדגלים כמו בשמירה`, L.money === before.money && JSON.stringify(L.prog.flags) === JSON.stringify(before.prog.flags) && JSON.stringify(L.prog.done) === JSON.stringify(before.prog.done), `${before.money}→${L.money}`) ? '✓' : '✗';
       // G → ממשיכים
       await toMarker(id);
@@ -117,6 +120,34 @@ for (const [id, prev, delay] of [['m12', 'm11', 10], ['m13', 'm12', 40], ['m14',
   // clock.load מחזיר את שעון המשחק לרגע השמירה (t0) — tAv-t0 = הזמן מהטעינה עד שהמשימה זמינה; צפוי: delay-half
   const left = delay - half;
   C.ok(`${id}: שמירה באמצע ההמתנה (${half}/${delay} שנ׳) → טעינה → המשימה מגיעה אחרי מה שנשאר (${left} שנ׳)`, tAv != null && tAv - t0 <= left + 1.5 && tAv - t0 >= left - 1.5, tAv == null ? 'לא הגיעה' : `אחרי ${(tAv - t0).toFixed(1)} שנ׳ משחק`);
+}
+
+// סצנה עם דמות (נחום — m12.s5, שבתי+יוני — m15.s2): "טען" באמצע השיחה → הדמות שותקת עד G? ואחרי G — כל שורה פעם אחת?
+for (const [id, k, first] of [['m12', 4, 'm12.07'], ['m15', 1, 'm15.02']]) {
+  if (ONLY.length && !ONLY.includes(id)) continue;
+  await ev(() => { const M = window.__TC3D.api('missions'); if (M.active()) M.abort(); });
+  await skipTo(page, id);
+  const tg = await ev(([id, k]) => { const T = window.__TC3D, M = T.api('missions'); M.start(id, { force: true, from: k - 1 }); T.step(5); return M.active().target; }, [id, k]);
+  await carAt(page, tg.x, tg.z, 0);
+  await step(60 * 4);
+  const slot = 'scene' + id;
+  // באמצע השיחה: אחרי השורה הראשונה
+  for (let i = 0; i < 40; i++) { const L = await look(); if (L.a && L.a.index === k && L.conv) break; await step(30); }
+  await step(60 * 3);
+  await ev((s) => window.__TC3D.save(s), slot);
+  await step(30);
+  const s0 = await seqNow();
+  await ev((s) => window.__TC3D.load(s), slot);
+  await step(60 * 8);
+  const L1 = await look();
+  const quiet = await npcLines(s0);
+  C.ok(`${id}.s${k + 1}: "טען" באמצע הסצנה — הדמות לא ממשיכה לדבר (8 שנ׳ בלי משימה פעילה)`, !L1.conv && quiet.length === 0, `conversing=${L1.conv} · שורות אחרי הטעינה: ${quiet.join(',')}`);
+  const s1 = await seqNow();
+  await tapKey('KeyG');
+  await step(60 * 12);
+  const after = await npcLines(s1);
+  const dup = after.filter((l, i) => after.indexOf(l) !== i);
+  C.ok(`${id}.s${k + 1}: G → הסצנה מההתחלה, כל שורה פעם אחת`, after.includes(first) && !dup.length, `שורות: ${after.join(',')}`);
 }
 
 console.log('\n| משימה.שלב | נוקה+זמינה | חידוש בשלב | פתיח | סמן+GPS | אפור | כסף/דגלים | טעינה כפולה |');
