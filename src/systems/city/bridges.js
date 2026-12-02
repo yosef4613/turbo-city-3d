@@ -5,24 +5,28 @@ import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
 import { CURB_H, ROAD_LIFT } from './roads.js';
 
-// (סבב 5) פרופיל הסיפון — מחדש. קודם: גבנון של 7–8 מ' מעל קו ישר, בעלייה של 22–34 מ' (שיפוע 23%–31%, ובפסגה תאוצה
-// אנכית של כמה g — הרכב "עף"), והקצה בגובה הקרקע בצומת שלפני המדרון. עכשיו, לכל "שרשרת" (גשר רטוב + גישות מוגבהות):
-//  · קצה בצומת — גובה הצומת, שיפוע 0; קצה בחיבור חלק — גובה הקרקע בחיבור והשיפוע של הכביש שממשיך (רציף C1).
-//  · בסיס: עקומה הרמיטית חלקה בין הקצוות; מעליה "קשת" sin²(πt) בגובה המינימלי שנותן מרווח מעל המים (שגדל מהגדה
-//    ועד CLEAR מטרים במרכז), ולא פחות מהקרקע בצדי הסיפון.
-//  · השיפוע המרבי ~5% והעקמומיות קטנה (ב-130 קמ"ש — פחות מ-0.5g), בלי שינוי בגדות.
-// deck(q, s) = הגובה הפיזי (מה ש-heightOnRoad מחזיר לרכבים); המשטח המצויר — ROAD_LIFT מעליו (כמו ביבשה).
-// clear — המרווח מעל המים במרכז; k — כמה הוא גדל לכל מטר מהגדה; D — עומק הקורה
+// (סבב 5) פרופיל הסיפון — גשרים גבוהים עם מרווח שיט. לכל "שרשרת" (גשר רטוב + הגישות שלו עד הצומת האמיתי הראשון):
+//  · דרישה מעל המים: פני המים + עומק הקורה (0.45 מ' בגדה, מתעבה עד D) + 0.4 מ'; ובתעלת השיט — עוד 'clear' לסוג הגשר.
+//  · המעטפת הנמוכה ביותר עם שיפוע ≤ G (6.5%) שמעל הדרישות (max_v[req(v) − G·|u−v|]), ובאזור הגשר גם מעל הקרקע; ואז
+//    ממוצע נע ברוחב W = 2·G·R (R = 300 מ') — קשת אנכית פרבולית בכל שבירה (ב-120 קמ"ש: a = v²/R ≈ 3.7 מ'/ש², פחות מ-g).
+//  · הקצוות: בגדה — גובה מרכז הצומת; צומת על רמה — הגובה שלה, והמישור ממשיך לתוכו; צומת על מדרון — הסיפון "נכנס"
+//    מתחת לקרקע ויוצא ממנה במישיק לשיפוע שלה; צומת על צלע גבעה (שיפוע רוחבי גדול) — "פה מדומה": הקטע שעל הקרקע נשאר
+//    כביש רגיל, והסיפון מתחיל איפה שהחתך נעשה שטוח. הנחיתה מסתיימת לפני הפה; אם האורך לא מספיק למרווח המלא, המרווח
+//    קטן (חיפוש בינארי) — הגשר הגבוה ביותר שנכנס בלי להזיז צמתים (ראו BRIDGE_REPORT, tests/roads/clearance.mjs).
+// deck(q, s) = הגובה הפיזי (מה ש-heightOnRoad מחזיר לרכבים); המשטח המצויר — max(סיפון, קרקע) + ROAD_LIFT (כמו ביבשה).
+// clear — מרווח השיט המבוקש מעל המים (מ'); D — עומק הקורה
 const TYPE = {
-  beam: { D: 1.6, clear: 2.6, k: 0.1, pierStep: 30 },
-  suspension: { D: 1.5, clear: 3.6, k: 0.1, pierStep: 1e9 },
-  long: { D: 1.9, clear: 5.0, k: 0.06, pierStep: 36 },
-  approach: { D: 1.6, clear: 0, k: 0.1, pierStep: 30 },
-  quay: { D: 6, clear: 0, k: 0, pierStep: 1e9 },
+  beam: { D: 1.2, clear: 8, pierStep: 30, ch: 8 }, // גשר קורות על הנהר: תעלה צרה (16 מ') — לסירות
+  suspension: { D: 1.2, clear: 13, pierStep: 1e9 },
+  long: { D: 2.2, clear: 20, pierStep: 36 },
+  approach: { D: 1.6, clear: 0, pierStep: 30 },
+  quay: { D: 6, clear: 0, pierStep: 1e9 },
 };
-const D_MIN = 0.8;      // עומק המבנה הקטן ביותר ליד הגדה (הקורה מתעבה לכיוון המרכז)
-const G_MAX = 0.07;     // השיפוע המרבי של הסיפון
+const G_MAX = 0.065;    // השיפוע המרבי של הסיפון
+const R_V = 300;        // רדיוס הקשת האנכית (מ')
+const CH_HALF = 12;      // חצי רוחב תעלת השיט (מ') — שם המרווח המלא; הקשת יורדת משני צדיה
 const WALL_MAX = 5.5;   // ביבשה: עד גובה כזה מתחת לסיפון — קיר תומך עד הקרקע; מעל — קורה ועמודים
+export const BRIDGE_REPORT = []; // מה הושג בכל גשר (לבדיקות ולדיווח)
 
 function pointAt(pts, arcS, d) {
   const L = arcS[arcS.length - 1];
@@ -41,20 +45,8 @@ export function makeDeckFn(world, H) {
   const byNode = nodes.map(() => []);
   edges.forEach((e) => { byNode[e.a].push(e); if (e.b !== e.a) byNode[e.b].push(e); });
   const cache = new Map();
+  BRIDGE_REPORT.length = 0; // דוח לכל בנייה של העיר
   const Hs = (x, z) => { const h = H(x, z); return Number.isFinite(h) ? h : 0; };
-
-  // שיפוע הקרקע של הכביש שממשיך אחרי צומת חלק (עלייה למטר, בכיוון החוצה מהגשר)
-  function outGrade(n, eId) {
-    const o = byNode[n].filter((e) => e.id !== eId);
-    if (o.length !== 1) return 0;
-    const e = o[0], pts = e.pts && e.pts.length >= 2 ? e.pts : [[nodes[e.a].x, nodes[e.a].z], [nodes[e.b].x, nodes[e.b].z]];
-    const P = e.a === n ? pts : pts.slice().reverse();
-    const arc = [0]; for (let i = 1; i < P.length; i++) arc.push(arc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-    const d = Math.min(14, arc[arc.length - 1]);
-    if (d < 2) return 0;
-    const p = pointAt(P, arc, d);
-    return Math.max(-0.08, Math.min(0.08, (Hs(p[0], p[1]) - Hs(nodes[n].x, nodes[n].z)) / d));
-  }
 
   // רציף: הסיפון = הקרקע בקו האמצע (כמו כביש רגיל), ובקטעים שהאמצע שלהם במים — קו בין נקודות היבשה שמשני הצדדים
   function quay(q) {
@@ -97,44 +89,52 @@ export function makeDeckFn(world, H) {
     if (q.quay) return quay(q);
     const root = q.approachOf || q;
     if (!root.wet) { const rec = { dry: true }; cache.set(q, rec); return rec; }
-    // השרשרת לפי הסדר: גישה בקצה a של הגשר, הגשר, גישה בקצה b; dir — האם הקשת נסרקת a→b
+    // השרשרת לפי הסדר: הגישות בצד a (מהקצה החיצוני פנימה), הגשר, הגישות בצד b. dir — האם הקשת נסרקת a→b בכיוון השרשרת
     const ch = [];
-    const ap = root.approaches || [];
-    const apA = ap.find((p) => p.e.a === root.e.a || p.e.b === root.e.a);
-    const apB = ap.find((p) => p !== apA && (p.e.a === root.e.b || p.e.b === root.e.b));
-    if (apA) ch.push({ q: apA, dir: apA.e.b === root.e.a ? 1 : -1 });
+    for (const p of (root.chainA || []).slice().reverse()) ch.push({ q: p, dir: p.e.b === p.chainInner ? 1 : -1 });
     ch.push({ q: root, dir: 1 });
-    if (apB) ch.push({ q: apB, dir: apB.e.a === root.e.b ? 1 : -1 });
+    for (const p of root.chainB || []) ch.push({ q: p, dir: p.e.a === p.chainInner ? 1 : -1 });
     let off = 0;
     for (const m of ch) { m.off = off; off += m.q.L; }
     const Lc = off;
-    // הקצוות: הצמתים, החיתוך (trim) והשיפוע
     const f = ch[0], l = ch[ch.length - 1];
     const nA = f.dir > 0 ? f.q.e.a : f.q.e.b, nB = l.dir > 0 ? l.q.e.b : l.q.e.a;
     const tA = f.dir > 0 ? f.q.trimA : f.q.trimB, tB = l.dir > 0 ? l.q.trimB : l.q.trimA;
     const s0 = tA, s1 = Lc - tB;
-    // הקצה: בחיבור חלק — גובה הקרקע בצומת ושיפוע הכביש שממשיך (g בכיוון השרשרת). בקצה שהוא צומת — הקרקע בפה הצומת,
-    // שטוח (הצומת עצמו נשאר על הקרקע, ראו roads.js); אם פה הצומת על שפת הגדה — גובה הצומת, שטוח
+    // גובה הסיפון בפה על מדרון: מתחת לנמוך לרוחב (הקרקע היא המשטח), אבל לא יותר מ-0.45 מ' מתחת לגבוה — אחרת
+    // world.raycastGround (שמקבל סיפון עד 0.5 מ' מתחת לקרקע) "קופץ" חצי מטר בצד הגבוה; כשאי אפשר את שניהם — מתחת לנמוך
+    // (שיפוע רוחבי קטן, עד 0.6 מ' לרוחב: במרכז — המדרגה בנתיב, בפיזיקה וב-raycastGround, היא לכל היותר רבע מזה)
+    const slopeY = (hc, hl, hr) => {
+      const mn = Math.min(hc, hl, hr), mx = Math.max(hc, hl, hr);
+      if (mx - mn <= 0.6) return hc - Math.min(0.06, (mx - mn) / 4 + 0.01); // מדרגה בנתיב: לרכב בצד הנמוך ~5 ס"מ, ל-raycastGround בצד הגבוה ~25
+      return mx - mn <= 0.9 ? Math.max(mn - 0.03, mx - 0.45) : mn - 0.03;
+    };
+    // הקצה: פה הצומת על הקרקע; על שפת הגדה (מים עד 15 מ') — בגובה מרכז הצומת
     const endOf = (m, n, t, atStart) => {
       const N0 = nodes[n], hN = Hs(N0.x, N0.z);
-      if (t <= 0.01) return { y: hN, g: atStart ? -outGrade(n, m.q.e.id) : outGrade(n, m.q.e.id) };
       const sl = (m.dir > 0) === atStart ? t : m.q.L - t;
       const p = pointAt(m.q.pts, m.q.arcS, sl);
-      // פה הצומת על שפת הגדה (מים עד 15 מ' ממנו) — הסיפון בגובה הצומת, שטוח (המישור שלו ממשיך עד מרכז הצומת)
       let bank = terrainWater(p[0], p[1]);
       for (let k = 0; k < 8 && !bank; k++) { const a = (k / 8) * Math.PI * 2; bank = terrainWater(p[0] + Math.cos(a) * 15, p[1] + Math.sin(a) * 15); }
-      if (bank) return { y: hN, g: 0 };
-      // בפה הצומת — שלושה רבעים משיפוע הקרקע אל מרכז הצומת (עד 6%): פחות "שבירה" בכניסה לצומת, בלי לגרום לשקע לפניו
-      const hM = Hs(p[0], p[1]), gr = Math.max(-0.06, Math.min(0.06, (0.75 * (hN - hM)) / Math.max(1, t)));
-      return { y: hM, g: atStart ? -gr : gr };
+      const rx = -p[3], rz = p[2], w = m.q.hw + sideW(m.q);
+      if (bank) return { y: hN, bank, plat: false };
+      const hc = Hs(p[0], p[1]), hl = Hs(p[0] - rx * w, p[1] - rz * w), hr = Hs(p[0] + rx * w, p[1] + rz * w);
+      // צומת על רמה (הקרקע בתוך הצומת בגובה הגבוה שבפה, ±0.3 מ'): הסיפון נכנס בגובה הזה, ומישור הסיפון ממשיך
+      // לתוך הצומת (roads.js); צומת על מדרון: הסיפון "נכנס" מתחת לקרקע (הנמוך לרוחב), והקרקע היא המשטח עד שהוא יוצא ממנה
+      const top = Math.max(hc, hl - ROAD_LIFT, hr - ROAD_LIFT);
+      let plat = Math.min(hc, hl, hr) > top - 0.7;
+      for (let f = 0.25; f <= 1.001 && plat; f += 0.25) {
+        const x = p[0] + (N0.x - p[0]) * f, z = p[1] + (N0.z - p[1]) * f;
+        for (const o of [-m.q.hw, 0, m.q.hw]) if (Math.abs(Hs(x + rx * o, z + rz * o) - top) > 0.3) plat = false;
+      }
+      return { y: plat ? top : slopeY(hc, hl, hr), bank, plat };
     };
-    const eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
-    const y0 = eA.y, y1 = eB.y, g0 = eA.g, g1 = eB.g;
+    let eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
     const T = TYPE[root.e.bridgeType] || TYPE.beam;
-    // רשת של ~1 מ' לאורך השרשרת: מים / יבשה, הקרקע בצדי הסיפון
-    const N = Math.max(8, Math.ceil(Lc));
-    const h = Lc / N;
-    const lb = new Float32Array(N + 1), wet = new Uint8Array(N + 1), wl = new Float32Array(N + 1);
+    // רשת של 1 מ' לאורך השרשרת
+    const N = Math.max(8, Math.ceil(Lc)), h = Lc / N;
+    const land = new Float64Array(N + 1), cen = new Float64Array(N + 1), ctr = new Float64Array(N + 1), wet = new Uint8Array(N + 1), wl = new Float64Array(N + 1);
+    const xc = new Float64Array(N + 1); // השיפוע הרוחבי (הפרש הגובה בין שתי שפות האספלט)
     for (let i = 0; i <= N; i++) {
       const u = i * h;
       let m = ch[0]; for (const c of ch) if (u >= c.off - 1e-6) m = c;
@@ -147,44 +147,170 @@ export function makeDeckFn(world, H) {
       wl[i] = inRiver(C[0], C[1]) || inRiver(Lp[0], Lp[1]) || inRiver(Rp[0], Rp[1]) ? RIVER_LEVEL : SEA_LEVEL;
       let b = -Infinity;
       if (!wc) b = Hs(C[0], C[1]);
+      ctr[i] = b;
+      cen[i] = wc || wL || wR ? -Infinity : slopeY(b, Hs(Lp[0], Lp[1]), Hs(Rp[0], Rp[1]));
+      xc[i] = Math.abs(Hs(p[0] - rx * m.q.hw, p[1] - rz * m.q.hw) - Hs(p[0] + rx * m.q.hw, p[1] + rz * m.q.hw));
       if (!wL) b = Math.max(b, Hs(Lp[0], Lp[1]) - ROAD_LIFT);
       if (!wR) b = Math.max(b, Hs(Rp[0], Rp[1]) - ROAD_LIFT);
-      lb[i] = b;
+      land[i] = b;
     }
-    // מרחק מהגדה (לאורך השרשרת) → המרווח הנדרש מעל המים
-    const dShore = new Float32Array(N + 1).fill(1e9);
+    // מרחק מהגדה (על הקו) — לתעלת השיט
+    const dS = new Float64Array(N + 1).fill(1e9);
     let last = -1e9;
-    for (let i = 0; i <= N; i++) { if (wet[i] < 2) last = i * h; dShore[i] = i * h - last; }
+    for (let i = 0; i <= N; i++) { if (wet[i] < 2) last = i * h; dS[i] = i * h - last; }
     last = 1e9;
-    for (let i = N; i >= 0; i--) { if (wet[i] < 2) last = i * h; dShore[i] = Math.min(dShore[i], last - i * h); }
-    for (let i = 0; i <= N; i++) {
-      if (!wet[i]) continue;
-      const need = wl[i] + D_MIN + Math.min(T.clear, T.k * (wet[i] === 2 ? dShore[i] : 0)) - ROAD_LIFT;
-      lb[i] = Math.max(lb[i], need);
+    for (let i = N; i >= 0; i--) { if (wet[i] < 2) last = i * h; dS[i] = Math.min(dS[i], last - i * h); }
+    let i0 = Math.max(0, Math.round(s0 / h)), i1 = Math.min(N, Math.round(s1 / h));
+    const W = 2 * G_MAX * R_V, half = Math.max(1, Math.round(W / 2 / h));
+    // ליד פה הצומת החלון מצטמצם (עד hs) — קשת השקע שם קצרה יותר, והסיפון נוחת בדיוק בפה ולא בתוך הצומת
+    const hs = Math.max(1, Math.round(10 / h));
+    // "פה מדומה": צומת על צלע גבעה (שיפוע רוחבי של יותר מ-0.6 מ' בין שפות האספלט בפה) — סיפון שטוח לרוחב לא נפגש איתו
+    // בלי מדרגה. שם הקטע שעל הקרקע נשאר כביש רגיל (deck = null: הקרקע, החתך שלה, הפיזיקה שלה), והסיפון מתחיל במקום
+    // הראשון בדרך פנימה שבו השיפוע הרוחבי ≤ 0.3 מ' — לפני האזור שהגשר מתרומם בו
+    let gA = -1, gB = N + 1;
+    {
+      let fw = -1, lw = -1;
+      for (let i = 0; i <= N; i++) if (wet[i]) { if (fw < 0) fw = i; lw = i; }
+      const vm = (im, dir, e) => {
+        if (e.bank || e.plat || fw < 0 || xc[im] <= 0.6) return -1;
+        const lim = dir > 0 ? fw - 2 * half - hs : lw + 2 * half + hs;
+        for (let i = im; dir > 0 ? i <= lim : i >= lim; i += dir) if (xc[i] <= 0.3 && Number.isFinite(cen[i])) return i;
+        return -1;
+      };
+      const va = vm(i0, 1, eA), vb = vm(i1, -1, eB);
+      if (va > i0) { gA = i0 = va; eA = { y: cen[va], bank: false, plat: false, virt: true }; }
+      if (vb >= 0 && vb < i1) { gB = i1 = vb; eB = { y: cen[vb], bank: false, plat: false, virt: true }; }
     }
-    // בסיס הרמיטי + קשת
-    const span = Math.max(1, s1 - s0);
-    const base = (u) => {
-      if (u <= s0) return y0;
-      if (u >= s1) return y1;
-      const t = (u - s0) / span, t2 = t * t, t3 = t2 * t;
-      return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * span * g0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * span * g1;
+    // ליד פה צומת ביבשה — הנמוך לרוחב הכביש (הסיפון "נכנס" מתחת לקרקע, והמשטח והפיזיקה — max(סיפון, קרקע) — הם הקרקע
+    // עצמה, עם השיפוע הרוחבי שלה, כמו לוח הצומת), ובהדרגה עד 50 מ' פנימה — הגבוה מבין שפות הכביש
+    const MB = Math.round(50 / h);
+    for (const [im, dir, bank] of [[i0, 1, eA.bank || eA.plat], [i1, -1, eB.bank || eB.plat]]) {
+      if (bank) continue;
+      for (let k2 = -MB; k2 <= MB; k2++) {
+        const i = im + dir * k2; if (i < 0 || i > N || !Number.isFinite(cen[i]) || !Number.isFinite(land[i])) continue;
+        const w = k2 <= 0 ? 1 : 1 - k2 / MB, sm = w * w * (3 - 2 * w);
+        land[i] = land[i] + (cen[i] - land[i]) * sm;
+      }
+    }
+    // תעלת השיט: 24 מ' (בגשר קורות 16) סביב הנקודה הרחוקה ביותר מהגדות (באמצע הנהר / המצר) — שם המרווח המלא; בשאר המים — רק מעל המים
+    let ic = -1; for (let i = 0; i <= N; i++) if (wet[i] === 2 && (ic < 0 || dS[i] > dS[ic])) ic = i;
+    const CH = Math.round((T.ch || CH_HALF) / h);
+    const crestLoss = (G_MAX * W) / 4;
+    // הקרקע בפועל (מה שהסיפון לא יכול להיות מתחתיו): ביבשה — הקרקע; בקצוות שעל שפת הגדה — גובה הצומת
+    const floor = (i) => {
+      if (i <= i0 && eA.bank) return eA.y;
+      if (i >= i1 && eB.bank) return eB.y;
+      return Number.isFinite(land[i]) ? land[i] : -Infinity;
     };
-    // החלון: sin² עד Lr מכל קצה (בגשר קצר — sin²(πt) על כל האורך; בגשר ארוך — עלייה, מישור באמצע וירידה)
-    const Lr = Math.min(span / 2, 130);
-    const win = (u) => { if (u <= s0 || u >= s1) return 0; const sn = Math.sin((Math.PI / 2) * Math.min(1, Math.min(u - s0, s1 - u) / Lr)); return sn * sn; };
-    let A = 0, gb = 0;
-    for (let i = 0; i <= N; i++) {
-      const u = i * h, w = win(u);
-      if (i < N) gb = Math.max(gb, Math.abs(base(u + h) - base(u)) / h);
-      if (w < 0.35 || !Number.isFinite(lb[i])) continue;
-      A = Math.max(A, (lb[i] - base(u)) / w);
+    // הפרופיל לגורם מרווח k (0..1):
+    //  1. מעטפת (שיפוע ≤ G) סביב הדרישות מעל המים (ובקצה על הגדה — גובה הצומת);
+    //  2. באזור המתוכנן (ו-W סביבו) גם הקרקע נכנסת למעטפת — הסיפון לא "צולל" עם מצוק בשיפוע של יותר מ-G;
+    //  3. ממוצע נע ברוחב W באזור הזה (קשתות פרבוליות), ומחוצה לו — הקרקע בדיוק כמו קודם.
+    const dg = G_MAX * h;
+    const env = (a) => { const e = Float64Array.from(a); for (let i = 1; i <= N; i++) e[i] = Math.max(e[i], e[i - 1] - dg); for (let i = N - 1; i >= 0; i--) e[i] = Math.max(e[i], e[i + 1] - dg); return e; };
+    const dilate = (act, r) => { const o = new Uint8Array(N + 1); for (let i = 0, la = -1e9; i <= N; i++) { if (act[i]) la = i; if (i - la <= r) o[i] = 1; } for (let i = N, la = 1e9; i >= 0; i--) { if (act[i]) la = i; if (la - i <= r) o[i] = 1; } return o; };
+    let designed = null, lastEnv = null;
+    const yA = eA.y, yB = eB.y;
+    // קצה ביבשה קרוב למים (עד 60 מ' — מצוק, גדה גבוהה): הסיפון לא יורד מתחת לגובה הפה עד המים (בלי "שקע" בין הצומת לגשר)
+    let padA = -1, padB = N + 1;
+    for (let i = i0; i <= i1; i++) if (wet[i]) { if ((i - i0) * h <= 60) padA = i; break; }
+    for (let i = i1; i >= i0; i--) if (wet[i]) { if ((i1 - i) * h <= 60) padB = i; break; }
+    const inside = (i) => i >= i0 && i <= i1;
+    const solve = (k) => {
+      const req = new Float64Array(N + 1).fill(-Infinity);
+      for (let i = i0; i <= i1; i++) {
+        if (wet[i]) {
+          const c = ic >= 0 && Math.abs(i - ic) <= CH ? k * T.clear : 0;
+          // הקורה מתעבה מהגדה (0.45 מ') פנימה (10 ס"מ למטר, עד D) — כמו בציור (bottomAt); ליד הגדה הסיפון יכול להיות נמוך
+          const Dq = Math.min(T.D, 0.45 + 0.1 * (wet[i] === 2 ? dS[i] : 0));
+          req[i] = wl[i] + Dq + 0.4 + c + (c > 0.5 ? crestLoss : 0) - ROAD_LIFT;
+        }
+        if (eA.bank ? i <= i0 + half : i <= padA) req[i] = Math.max(req[i], eA.y);
+        if (eB.bank ? i >= i1 - half : i >= padB) req[i] = Math.max(req[i], eB.y);
+      }
+      if (eA.bank) req[i0] = Math.max(req[i0], yA);
+      if (eB.bank) req[i1] = Math.max(req[i1], yB);
+      const E1 = env(req), act = new Uint8Array(N + 1);
+      for (let i = i0; i <= i1; i++) if (E1[i] > floor(i) + 0.01) act[i] = 1;
+      const zone = dilate(act, 2 * half);
+      for (let i = 0; i <= N; i++) if (!inside(i)) zone[i] = 0;
+      const req2 = Float64Array.from(req);
+      for (let i = 0; i <= N; i++) if (zone[i]) req2[i] = Math.max(req2[i], floor(i));
+      // מעבר לפה (בתוך הצומת) — גובה הפה: לוח הצומת שטוח
+      const E2 = env(req2), P = new Float64Array(N + 1);
+      for (let i = 0; i <= N; i++) P[i] = i < i0 ? (eA.virt && Number.isFinite(cen[i]) ? cen[i] : yA) : i > i1 ? (eB.virt && Number.isFinite(cen[i]) ? cen[i] : yB) : Math.max(E2[i], floor(i));
+      const C = new Float64Array(N + 2);
+      for (let i = 0; i <= N; i++) C[i + 1] = C[i] + P[i];
+      const sumP = (a, b) => { // סכום P[a..b] עם ריפוד בקצוות
+        let x = 0;
+        if (a < 0) { x += -a * P[0]; a = 0; }
+        if (b > N) { x += (b - N) * P[N]; b = N; }
+        return x + (b >= a ? C[b + 1] - C[a] : 0);
+      };
+      const Y = new Float64Array(N + 1);
+      for (let i = 0; i <= N; i++) {
+        const fl = floor(i);
+        if (!zone[i]) { Y[i] = inside(i) && Number.isFinite(fl) ? fl : P[i]; continue; }
+        const r = Math.min(half, Math.max(hs, Math.min(i - i0, i1 - i)));
+        Y[i] = Math.max(sumP(i - r, i + r) / (2 * r + 1), fl);
+      }
+      designed = zone; lastEnv = E2;
+      return Y;
+    };
+    // אפשרי = דרישת המרווח לא מגיעה ל-hs המטרים שלפני פה הצומת: שם המעטפת כמו בלי מרווח שיט (k = 0)
+    solve(0);
+    const base = lastEnv.map((v, i) => (Number.isFinite(floor(i)) ? Math.max(v, floor(i)) : v));
+    const okEnds = () => {
+      for (let i = Math.max(0, i0); i <= Math.min(N, i0 + hs); i++) if (lastEnv[i] > base[i] + 0.05) return false;
+      for (let i = Math.max(0, i1 - hs); i <= Math.min(N, i1); i++) if (lastEnv[i] > base[i] + 0.05) return false;
+      return true;
+    };
+    let lo = 0, hi = 1, Y = solve(1);
+    if (!okEnds()) {
+      for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; solve(m); if (okEnds()) lo = m; else hi = m; }
+      Y = solve(lo);
+    } else lo = 1;
+    // בפה הצומת בדיוק — גובה הפה (קרקע, או מרכז הצומת על הגדה): תיקון הדרגתי (smoothstep) ב-12 המ' האחרונים,
+    // ומעבר לפה (בתוך הצומת) — אותו גובה
+    const blend = Math.round(12 / h);
+    for (const [im, tgt, dir] of [[i0, yA, 1], [i1, yB, -1]]) {
+      if (im < 0 || im > N || !Number.isFinite(tgt)) continue;
+      const d = tgt - Y[im];
+      for (let k2 = 0; k2 <= blend; k2++) {
+        const i = im + dir * k2; if (i < 0 || i > N) break;
+        const w = 1 - k2 / blend; Y[i] += d * w * w * (3 - 2 * w);
+      }
+      for (let i = im - dir; i >= 0 && i <= N; i -= dir) Y[i] = (im === i0 ? eA : eB).virt && Number.isFinite(cen[i]) ? cen[i] : Y[im];
     }
-    // תקרה: השיפוע לא עובר את G_MAX (אם המרווח לא מתאפשר — הקורה ליד הגדה דקה יותר, ראו bottomAt)
-    A = Math.min(A, Math.max(0, ((G_MAX - gb) * 2 * Lr) / Math.PI));
-    const Y = new Float32Array(N + 1);
-    for (let i = 0; i <= N; i++) Y[i] = base(i * h) + A * win(i * h);
-    const rec = { dry: false, ch, Lc, N, h, Y, wet, wl, s0, s1, A, root };
+    // בפה צומת ביבשה: הסיפון יוצא באותו שיפוע כמו הקרקע שבתוך הצומת (מישיק), וחוזר לפרופיל בעקומה של 30 מ' —
+    // בלי "שבירה" בפה כשהצומת עצמו על מדרון
+    const LB = Math.round(30 / h), m6 = Math.round(6 / h);
+    for (const [im, dir, bank] of [[i0, 1, eA.bank || eA.plat], [i1, -1, eB.bank || eB.plat]]) {
+      const ib = im - dir * Math.min(m6, dir > 0 ? im : N - im);
+      if (bank || Math.abs(im - ib) < 2 || !Number.isFinite(ctr[ib]) || !Number.isFinite(ctr[im])) continue;
+      const gT = Math.max(-G_MAX * 1.5, Math.min(G_MAX * 1.5, (ctr[im] - ctr[ib]) / (Math.abs(im - ib) * h))); // שיפוע הקרקע במרכז, לכיוון פנימה
+      const gY = (Y[im + dir] - Y[im]) / h;
+      const d0 = gT - gY;
+      if (Math.abs(d0) < 0.005) continue;
+      for (let k2 = 1; k2 <= LB; k2++) {
+        const i = im + dir * k2; if (i < 0 || i > N) break;
+        const d = k2 * h, t = 1 - d / (LB * h);
+        Y[i] += d0 * d * t * t;
+      }
+    }
+    // מה הושג: המרווח המזערי מתחת לקורה בתעלה (נקודות שהאמצע שלהן מעל מים, 40 מ' ויותר מהגדה)
+    let clearMin = Infinity, gMax = 0;
+    for (let i = 0; i <= N; i++) {
+      if (ic >= 0 && Math.abs(i - ic) <= CH && wet[i] === 2) clearMin = Math.min(clearMin, Y[i] + ROAD_LIFT - T.D - wl[i]);
+      // השיפוע של מה שתוכנן (הסיפון מעל הקרקע או מעל מים); איפה שהכביש על הקרקע — השיפוע שלה
+      if (i >= i0 && i < i1 && (wet[i] || Y[i] > floor(i) + 0.3 || Y[i + 1] > floor(i + 1) + 0.3)) gMax = Math.max(gMax, Math.abs(Y[i + 1] - Y[i]) / h);
+    }
+    if (!Number.isFinite(clearMin)) for (let i = 0; i <= N; i++) if (wet[i] === 2) clearMin = Math.min(Number.isFinite(clearMin) ? clearMin : Infinity, Y[i] + ROAD_LIFT - T.D - wl[i]);
+    let top = 0; for (let i = i0; i <= i1; i++) top = Math.max(top, Y[i]);
+    const rec = { dry: false, ch, Lc, N, h, Y, wet, wl, s0, s1, root, k: lo, clear: clearMin, top, gMax, chHalf: CH * h, gA: gA >= 0 ? gA * h : -1, gB: gB <= N ? gB * h : Infinity };
+    const repo = { edge: root.e.id, type: root.e.bridgeType, chain: ch.map((c) => c.q.e.id), k: +lo.toFixed(2), want: T.clear, clear: +clearMin.toFixed(1), deck: +top.toFixed(1), grade: +(gMax * 100).toFixed(1) };
+    Object.defineProperty(repo, 'rec', { value: Object.assign(rec, { i0, i1, ic, floorA: Array.from({ length: N + 1 }, (_, i) => floor(i)), base }) });
+    BRIDGE_REPORT.push(repo);
     for (const m of ch) cache.set(m.q, rec);
     return rec;
   }
@@ -195,10 +321,24 @@ export function makeDeckFn(world, H) {
     if (rec.dry) { const p = pointAt(q.pts, q.arcS, s); return Hs(p[0], p[1]); } // קטע "גשר" בלי מים — כמו כביש רגיל
     const m = rec.ch.find((c) => c.q === q);
     const u = Math.max(0, Math.min(rec.Lc, m.off + (m.dir > 0 ? s : q.L - s)));
+    if (rec.gA != null && (u < rec.gA - 1e-3 || u > rec.gB + 1e-3)) return null; // הקטע שלפני "הפה המדומה" — כביש רגיל על הקרקע
     const k = Math.min(rec.N - 1, Math.floor(u / rec.h)), t = u / rec.h - k;
     return rec.Y[k] + (rec.Y[k + 1] - rec.Y[k]) * t;
   };
   fn.info = (q) => cache.get(q) || null;
+  // נקודות שהדגימה של הקשת חייבת לכלול (הפה המדומה) — מרחק לאורך הקשת
+  fn.breaks = (q) => {
+    if (!q.e.bridge) return [];
+    const rec = cache.get(q) || build(q);
+    if (rec.dry || rec.quay || !rec.ch) return [];
+    const m = rec.ch.find((c) => c.q === q), out = [];
+    for (const u of [rec.gA, rec.gB]) {
+      if (!(u >= 0) || !Number.isFinite(u)) continue;
+      const sl = m.dir > 0 ? u - m.off : q.L - (u - m.off);
+      if (sl > 0.5 && sl < q.L - 0.5) out.push(sl);
+    }
+    return out;
+  };
   return fn;
 }
 
@@ -244,6 +384,7 @@ function deckStructure(q, g, env, type) {
   const wallC = mixCol(concrete, [0.62, 0.58, 0.52], 0.35);
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
+    if (a.deck == null || b.deck == null) continue; // הקטע שעל הקרקע (לפני "הפה המדומה") — כביש רגיל
     const [ra0, ra1] = rot(a.tx, a.tz), [rb0, rb1] = rot(b.tx, b.tz);
     const L1 = [a.x - ra0 * edge, a.z - ra1 * edge], R1 = [a.x + ra0 * edge, a.z + ra1 * edge];
     const L2 = [b.x - rb0 * edge, b.z - rb1 * edge], R2 = [b.x + rb0 * edge, b.z + rb1 * edge];
@@ -276,7 +417,7 @@ function deckStructure(q, g, env, type) {
   const s0 = S[0].s, s1 = S[S.length - 1].s;
   for (let s = s0 + step / 2; s < s1; s += step) {
     const p = sampleAt(q, s);
-    if (!p) continue;
+    if (!p || p.deck == null) continue;
     const y = p.deck + ROAD_LIFT;
     const bt = bottomAt(env, p.x, p.z, y, T.D);
     if (bt.wall) continue;
@@ -286,7 +427,8 @@ function deckStructure(q, g, env, type) {
     const [rx, rz] = rot(p.tx, p.tz);
     const ang = Math.atan2(p.tz, p.tx);
     const off = Math.max(2.5, q.hw * 0.55);
-    for (const sd of [-1, 1]) g.cyl(p.x + rx * off * sd, ground, p.z + rz * off * sd, 1.0, 0.85, top - ground, 10, concrete, PAR);
+    // (סבב 5) 8 פאות ובלי מכסה (הראש מוסתר בקורת הראש) — עמודים רבים יותר בגישות הגבוהות, באותו תקציב משולשים
+    for (const sd of [-1, 1]) g.cyl(p.x + rx * off * sd, ground, p.z + rz * off * sd, 1.0, 0.85, top - ground, 8, concrete, PAR, { noTop: true });
     g.box(p.x, top - 1.0, p.z, 2.2, edge * 2 - 0.6, 1.0, ang, concrete, PAR);
   }
 }
@@ -303,11 +445,13 @@ function railing(q, g, env, type) {
   const steel = col(type === 'beam' ? '#B4B8BB' : '#C3C8CC'), guardC = col('#B9BEC2'), postC = col('#8E9499');
   // מוגבה = הסיפון מעל הקרקע או מעל מים; ברציף — נבדק בנקודת המעקה עצמה (רק בצד המים)
   const up = (p, sd) => {
+    if (p.deck == null) return false;
     if (type !== 'quay' || sd == null) return p.deck - env.H(p.x, p.z) > RAIL_MIN || terrainWater(p.x, p.z);
     const x = p.x - p.tz * o * sd, z = p.z + p.tx * o * sd;
     return terrainWater(x, z) || p.deck - env.H(x, z) > RAIL_MIN + 0.2;
   };
-  const base = (p) => p.deck + ROAD_LIFT + (q.sw > 0 ? CURB_H : 0);
+  // בקטע שעל הקרקע (deck = null) — מעקה הבטיחות של הכביש המהיר ממשיך על הקרקע, באותו היסט
+  const base = (p) => (p.deck != null ? p.deck : env.H(p.x, p.z)) + ROAD_LIFT + (q.sw > 0 ? CURB_H : 0);
   for (let i = 0; i + 1 < S.length; i++) {
     const a = S[i], b = S[i + 1];
     const elev = up(a) || up(b);
@@ -358,7 +502,7 @@ function sampleAt(q, s) {
   for (let i = 0; i + 1 < S.length; i++) {
     if (S[i + 1].s >= s) {
       const a = S[i], b = S[i + 1], t = (s - a.s) / (b.s - a.s || 1);
-      return { s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: a.deck + (b.deck - a.deck) * t };
+      return { s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: a.deck == null || b.deck == null ? null : a.deck + (b.deck - a.deck) * t };
     }
   }
   return S[S.length - 1];

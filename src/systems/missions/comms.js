@@ -50,7 +50,9 @@ export function createComms(env) {
     } else {
       voiceId = env.api('audio').say(who, line.text, { lineId: line.id, kind, note: line.note || null }) || null;
       // שיחת טלפון: כרטיס שיחה נכנסת עם כתוביות בממשק (בנוסף לקול)
-      if (kind === 'call') env.api('ui').phoneMessage(who, line.text, { app: 'call', lineId: line.id, ms: Math.round(readTime(line.text) * 1000), name });
+      // ms — עד שהשורה הבאה מגיעה (ההקלטה יכולה להיות ארוכה מזמן הקריאה); בלי זה כרטיס השיחה נסגר באמצע,
+      // והשורה של יוסף פותחת שיחה חדשה עם "לקוח" (R5-12). ה-ui סוגר בעצמו ~1.6 שנ' אחרי סוף הקול
+      if (kind === 'call') env.api('ui').phoneMessage(who, line.text, { app: 'call', lineId: line.id, ms: Math.round((readTime(line.text) * 2 + 4) * 1000), name });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
       // רשת ביטחון: אם הקול לא נגמר — ממשיכים אחרי זמן קריאה כפול
       left = voiceId ? readTime(line.text) * 2 + 4 : readTime(line.text);

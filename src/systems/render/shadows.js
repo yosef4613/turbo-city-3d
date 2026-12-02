@@ -279,6 +279,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
     shStats.casters = casters.length; shStats.culled = culled;
   }
 
+  let enabled = true; // ?gpuprobe: בלי צל בכלל (גם הדגימה) — לשם המדידה בלבד
   function update(lightDir, color, intensity) {
     if (!csm) return;
     dir.set(lightDir.x, lightDir.y, lightDir.z).normalize();
@@ -286,7 +287,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
     for (const l of csm.lights) {
       l.color.copy(color);
       l.intensity = intensity;
-      l.castShadow = intensity > 0.002;
+      l.castShadow = enabled && intensity > 0.002;
     }
     const tight = q.tight && dbg !== '0';
     if (tight && dbg !== 'nofar') {
@@ -346,6 +347,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
 
   return {
     build, scan, update, updateFrustums, dispose,
+    setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled && l.intensity > 0.002; },
     get csm() { return csm; },
     get level() { return q; },
     count: () => setup.size,
