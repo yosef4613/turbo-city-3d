@@ -140,6 +140,33 @@ export function rideChecks(B, add, opts = {}) {
   agg.clear();
 
   // ---- ט+י. המשטח מול השטח ----
+  // הדפנות האנכיות (אבן שפה / הדופן החיצונית של המדרכה) — לחיפוש התחתית של הדופן ליד השפה
+  // שני המשולשים של כל מרובע מאוחדים (באותם קצוות) — לכל קצה: התחתית והראש
+  const CG = 6, cgrid = new Map(), quads = new Map();
+  for (const c of B.curbs) {
+    const r = (v) => Math.round(v * 100);
+    const fwd = r(c.x0) < r(c.x1) || (r(c.x0) === r(c.x1) && r(c.z0) <= r(c.z1));
+    const e0 = fwd ? [c.x0, c.z0, c.lo0, c.hi0] : [c.x1, c.z1, c.lo1, c.hi1], e1 = fwd ? [c.x1, c.z1, c.lo1, c.hi1] : [c.x0, c.z0, c.lo0, c.hi0];
+    const key = [r(e0[0]), r(e0[1]), r(e1[0]), r(e1[1])].join(':');
+    const m = quads.get(key);
+    if (m) { m.lo0 = Math.min(m.lo0, e0[2]); m.hi0 = Math.max(m.hi0, e0[3]); m.lo1 = Math.min(m.lo1, e1[2]); m.hi1 = Math.max(m.hi1, e1[3]); continue; }
+    const f = { x0: e0[0], z0: e0[1], lo0: e0[2], hi0: e0[3], x1: e1[0], z1: e1[1], lo1: e1[2], hi1: e1[3] };
+    quads.set(key, f);
+    const k = Math.floor((f.x0 + f.x1) / 2 / CG) * 100003 + Math.floor((f.z0 + f.z1) / 2 / CG);
+    let a = cgrid.get(k); if (!a) cgrid.set(k, (a = [])); a.push(f);
+  }
+  const skirtBottom = (x, z, top) => {
+    let best = null;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of cgrid.get((Math.floor(x / CG) + i) * 100003 + Math.floor(z / CG) + j) || []) {
+      const dx = c.x1 - c.x0, dz = c.z1 - c.z0, l2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - c.x0) * dx + (z - c.z0) * dz) / l2));
+      if (Math.hypot(c.x0 + dx * t - x, c.z0 + dz * t - z) > 0.35) continue;
+      if (Math.abs(c.hi0 + (c.hi1 - c.hi0) * t - top) > 0.2) continue; // הדופן של המשטח הזה (ראש הדופן = פני המדרכה)
+      const yb = c.lo0 + (c.lo1 - c.lo0) * t;
+      if (best == null || yb < best) best = yb;
+    }
+    return best;
+  };
   let nPts = 0;
   for (const q of E) {
     const S = q.draw || q.samples;
@@ -172,8 +199,10 @@ export function rideChecks(B, add, opts = {}) {
         const xo = p[0] + rx * oo * sd, zo = p[1] + rz * oo * sd;
         if (hits(B, xo, zo, () => true, 0).length) continue; // מעבר לשפה יש משטח אחר (צומת, כביש שכן)
         const tm = meshY(xo, zo);
-        const skirt = q.sw > 0 ? CURB_H + 0.5 : 0.25;
-        const gap = yo - skirt - tm;
+        // תחתית הדופן החיצונית (נמדדת בגאומטריה); בשוליים בלי דופן — השפה עצמה
+        const xe = p[0] + rx * (q.hw + sOut) * sd, ze = p[1] + rz * (q.hw + sOut) * sd;
+        const bot = q.sw > 0 ? skirtBottom(xe, ze, yo) : null;
+        const gap = (bot != null ? bot : yo) - tm;
         if (gap > 0.05) bump(`gap|${q.e.id}|${sd}|${Math.floor(s / 30)}`, gap > 0.4 ? 'medium' : 'low', xo, zo, gap, `e${q.e.id} שפה "תלויה": רווח של ${gap.toFixed(2)} מ' מתחת ל${q.sw > 0 ? 'מדרכה' : 'שוליים'}`);
         if (tm - yo > 0.3) bump(`bury|${q.e.id}|${sd}|${Math.floor(s / 30)}`, tm - yo > 0.8 ? 'medium' : 'low', xo, zo, tm - yo, `e${q.e.id} השטח ${(tm - yo).toFixed(2)} מ' מעל שפת ה${q.sw > 0 ? 'מדרכה' : 'שוליים'} (שפה חדה)`);
       }

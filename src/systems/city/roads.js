@@ -287,6 +287,44 @@ export function prepareRoads(world, env) {
       it.xw = it.end === 0 ? q.xwA : q.xwB;
     }
   }
+  // (סבב 5) החתך של הרצועה — שתי שפות (קו ישר לרוחב), וקטעים של 6–10 מ'. בקרקע עם "גב" לרוחב (רכס, כתף של גבעה, שפת צוק)
+  // הקרקע — והרכב שנוסע עליה — גבוהה מהאספלט באמצע (הגלגלים "מרחפים"), או נמוכה ממנו (נבלעים). לכן:
+  //  · crown — בשורה פנימית שבה האמצע סוטה מהקו בין השפות ביותר מ-5 ס"מ: קודקוד אמצע בגובה הקרקע (חתך "גגון"); בקטעים
+  //    האלה הרצועה נבנית משני מרובעים (+2 משולשים לקטע, ~300 קטעים בכל העיר). שורות הקצה (מול הצומת) — בלי.
+  //  · lift — מה שנשאר (בין השורות לאורך, ובתוך כל חצי) — מגביהים את השורה (עד 0.3 מ'), כך שהאספלט ≥ הקרקע + ROAD_LIFT.
+  for (const q of E) {
+    const S = q.samples;
+    if (!S || S.length < 3) continue;
+    const hw = q.hw, offs = [-0.5 * hw, 0, 0.5 * hw];
+    const H0 = (x, z) => { const h = env.H(x, z); return Number.isFinite(h) ? h : 0; };
+    const row = S.map((p, i) => {
+      if (p.deck != null) return null;
+      const hL = H0(p.x + p.tz * hw, p.z - p.tx * hw), hR = H0(p.x - p.tz * hw, p.z + p.tx * hw), hC = H0(p.x, p.z);
+      const dc = hC - (hL + hR) / 2;
+      const crown = i > 0 && i + 1 < S.length && Math.abs(dc) > 0.05 ? dc : 0;
+      return { hL, hR, hM: (hL + hR) / 2 + crown, crown };
+    });
+    // החתך של שורה בהיסט o (L = −hw, R = +hw): שבור באמצע אם יש crown
+    const prof = (i, o) => { const r = row[i]; return o <= 0 ? r.hL + ((r.hM - r.hL) * (o + hw)) / hw : r.hM + ((r.hR - r.hM) * o) / hw; };
+    const dev = S.map(() => 0);
+    for (let i = 0; i < S.length; i++) {
+      if (!row[i]) continue;
+      const p = S[i];
+      for (const o of offs) dev[i] = Math.max(dev[i], H0(p.x - p.tz * o, p.z + p.tx * o) - prof(i, o));
+      if (i + 1 < S.length && row[i + 1]) {
+        const b = S[i + 1], mx = (p.x + b.x) / 2, mz = (p.z + b.z) / 2;
+        let tx = p.tx + b.tx, tz = p.tz + b.tz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+        let dm = 0;
+        for (const o of offs) dm = Math.max(dm, H0(mx - tz * o, mz + tx * o) - (prof(i, o) + prof(i + 1, o)) / 2);
+        dev[i] = Math.max(dev[i], dm); dev[i + 1] = Math.max(dev[i + 1], dm);
+      }
+    }
+    for (let i = 0; i < S.length; i++) {
+      if (!row[i]) continue;
+      if (row[i].crown) S[i].crown = row[i].crown;
+      if (i > 0 && i + 1 < S.length && dev[i] > 0.015) S[i].lift = Math.min(0.3, dev[i]);
+    }
+  }
   // (סבב 5) q.draw — הדגימות שמציירים. בגשר שמסתיים בחיבור חלק לכביש רגיל מוסיפים ל-q.samples דגימת "המשך" 14 מ' לתוך
   // הכביש שאחריו (עד 24 מ'), 0.6 מ' מתחת לקרקע: heightOnRoad (מ-q.samples) לא מחזיר יותר את גובה קצה הסיפון כ"משטח שטוח" במעגל
   // סביב הקצה (שם הקרקע יורדת — מדרגה ברגע היציאה מהמעגל); הוא יורד בהדרגה מתחת לקרקע, והרכב נשאר על heightAt.
@@ -301,10 +339,10 @@ export function prepareRoads(world, env) {
       const n = Math.max(1, Math.round((b.s - a.s) / 2));
       for (let k = 0; k < n; k++) {
         const s = a.s + ((b.s - a.s) * k) / n, t = k / n;
-        dense.push(k ? { s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: env.deckY(q, s) } : a);
+        dense.push({ s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: k ? env.deckY(q, s) : a.deck });
       }
     }
-    dense.push(q.draw[q.draw.length - 1]);
+    { const e = q.draw[q.draw.length - 1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
     q.samples = dense;
     const ext = [];
     for (const end of [0, 1]) {
@@ -320,15 +358,21 @@ export function prepareRoads(world, env) {
       ext[end] = { s: end === 0 ? -d : q.L + d, x: pt[0], z: pt[1], tx: smp.tx, tz: smp.tz, deck: env.H(pt[0], pt[1]) - 0.6, ext: true };
     }
     if (ext[0] || ext[1]) q.samples = [...(ext[0] ? [ext[0]] : []), ...dense, ...(ext[1] ? [ext[1]] : [])];
-    // השיפוע הרוחבי של הקרקע בחיבור לכביש הרגיל (הכביש ביבשה בנוי לפי הקרקע בשתי השפות; הסיפון — שטוח לרוחב):
-    // ב-15 המ' הראשונים הסיפון עובר בהדרגה מהחתך של הכביש לחתך השטוח — בלי מדרגה בשפה ובמדרכה
+    // השיפוע הרוחבי בחיבור לכביש הרגיל: הסיפון שטוח לרוחב (כמו המישור שהרכב רואה, heightOnRoad), והכביש ביבשה בנוי לפי
+    // הקרקע בשתי השפות. ב-15 המ' האחרונים של הכביש שלפני הגשר החתך שלו נעשה שטוח בהדרגה (flat) — בלי מדרגה בשפה ובמדרכה,
+    // והאספלט שם בגובה של הרכב (ולא הרכב "מרחף" מעל השפה הנמוכה).
     const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-    const sA = q.draw[0].s, sB = q.draw[q.draw.length - 1].s;
-    for (const smp of q.draw) {
-      let c = 0;
-      if (ext[0]) c = Math.max(c, sm(1 - (smp.s - sA) / 15));
-      if (ext[1]) c = Math.max(c, sm(1 - (sB - smp.s) / 15));
-      if (c > 1e-3) smp.cx = c;
+    for (const end of [0, 1]) {
+      if (!ext[end]) continue;
+      const j = J[alias[end === 0 ? q.e.a : q.e.b]];
+      const it = j.list.find((t) => E[t.ei] !== q);
+      const p = E[it.ei];
+      if (!p.draw || !p.draw.length) continue;
+      const sj = it.end === 0 ? p.draw[0].s : p.draw[p.draw.length - 1].s;
+      for (const smp of p.draw) {
+        const c = sm(1 - Math.abs(smp.s - sj) / 15);
+        if (c > 1e-3) smp.flat = Math.max(smp.flat || 0, c);
+      }
     }
   }
   return { E, J, nodes, edges, classes };
@@ -582,15 +626,25 @@ function ribbon(q, g, env, ctx) {
   const rows = S.map((p) => {
     const [rx, rz] = rot(p.tx, p.tz);
     const L = [p.x - rx * hw, p.z - rz * hw], Rr = [p.x + rx * hw, p.z + rz * hw];
-    // (סבב 5) בקצה הגשר שמתחבר לכביש רגיל — החתך הרוחבי עובר בהדרגה לחתך של הקרקע (cx, ראו prepareRoads)
-    const xs = (P) => (p.cx && p.deck != null ? p.cx * (env.H(P[0], P[1]) - env.H(p.x, p.z)) : 0);
-    return { p, rx, rz, L, R: Rr, yL: yAt(env, p.deck, L[0], L[1]) + xs(L), yR: yAt(env, p.deck, Rr[0], Rr[1]) + xs(Rr) };
+    // (סבב 5) לפני גשר — החתך נעשה שטוח בהדרגה (flat, ראו prepareRoads)
+    const xs = (P) => (p.flat && p.deck == null ? p.flat * (env.H(p.x, p.z) - env.H(P[0], P[1])) : 0);
+    const lf = p.lift || 0;
+    const yL = yAt(env, p.deck, L[0], L[1]) + xs(L) + lf, yR = yAt(env, p.deck, Rr[0], Rr[1]) + xs(Rr) + lf;
+    return { p, rx, rz, L, R: Rr, yL, yR, yC: (yL + yR) / 2 + (p.crown || 0) };
   });
   const own = { e: q.e.id };
   for (let i = 0; i + 1 < rows.length; i++) {
     const a = rows[i], b = rows[i + 1];
     // u = אורך (מ'), v = רוחב (מ' מהשול השמאלי) — לפסי הצמיגים
     const A = [a.L[0], a.yL, a.L[1]], Bq = [b.L[0], b.yL, b.L[1]], Cq = [b.R[0], b.yR, b.R[1]], D = [a.R[0], a.yR, a.R[1]];
+    if (a.p.crown || b.p.crown) {
+      // (סבב 5) חתך "גגון": שני מרובעים עם קודקוד אמצע
+      const Ma = [a.p.x, a.yC, a.p.z], Mb = [b.p.x, b.yC, b.p.z];
+      upQuadF(g, A, Bq, Mb, Ma, q.color, par, [a.p.s, 0], [b.p.s, 0], [b.p.s, hw], [a.p.s, hw]);
+      upQuadF(g, Ma, Mb, Cq, D, q.color, par, [a.p.s, hw], [b.p.s, hw], [b.p.s, hw * 2], [a.p.s, hw * 2]);
+      ctx.FP.add(A, Bq, Mb, own); ctx.FP.add(A, Mb, Ma, own); ctx.FP.add(Ma, Mb, Cq, own); ctx.FP.add(Ma, Cq, D, own);
+      continue;
+    }
     upQuadF(g, A, Bq, Cq, D, q.color, par, [a.p.s, 0], [b.p.s, 0], [b.p.s, hw * 2], [a.p.s, hw * 2]);
     ctx.FP.add(A, Bq, Cq, own); ctx.FP.add(A, Cq, D, own);
   }
@@ -610,10 +664,12 @@ function ribbon(q, g, env, ctx) {
         // השפה החיצונית: ביבשה — לא שוקעת בקרקע; על הסיפון — בגובה הפנימית (ובקצה שמתחבר ליבשה — עוברת בהדרגה לכלל של היבשה)
         const gy = (r, P, y) => {
           const land = Math.max(y, env.H(P[0], P[1]) + ROAD_LIFT);
-          return r.p.deck == null ? land : r.p.cx ? y + r.p.cx * (land - y) : y;
+          return r.p.deck != null ? y : r.p.flat ? land + r.p.flat * (y - land) : land;
         };
         const yoa = gy(a, oa, yia), yob = gy(b, ob, yib);
-        const down = a.p.deck != null ? 1.2 : 0.5;
+        // (סבב 5) הדופן החיצונית יורדת עד הקרקע שמעבר לשפה (קיר קטן) — במדרון שיורד מהמדרכה לא נשאר רווח מתחתיה
+        const beyond = (P, r) => env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side);
+        const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, yoa - beyond(oa, a) + 0.3, yob - beyond(ob, b) + 0.3));
         ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp] }));
       }
     }
@@ -629,8 +685,16 @@ function ribbon(q, g, env, ctx) {
         const wa = shwAt(a), wb = shwAt(b);
         const oa = [ia[0] + a.rx * wa * side, ia[1] + a.rz * wa * side], ob = [ib[0] + b.rx * wb * side, ib[1] + b.rz * wb * side];
         const dropA = a.p.deck != null ? 0 : 0.25, dropB = b.p.deck != null ? 0 : 0.25;
-        const yoa = a.p.deck != null ? yia : Math.min(yia, env.H(oa[0], oa[1]) + ROAD_LIFT) - dropA;
-        const yob = b.p.deck != null ? yib : Math.min(yib, env.H(ob[0], ob[1]) + ROAD_LIFT) - dropB;
+        // השפה החיצונית: יורדת לקרקע כשהיא נמוכה; (סבב 5) כשהקרקע גבוהה (חפירה) — עולה אליה (עד 0.8 מ') במקום להיקבר בה
+        // ובמדרון שיורד מהשוליים — השפה יורדת אל מתחת לקרקע שמעבר לה (בלי רווח מתחת לשפה; בלי משולשים נוספים)
+        const outY = (y, P, drop, r) => {
+          const land = env.H(P[0], P[1]) + ROAD_LIFT;
+          if (land > y + 0.05) return Math.min(land - 0.05, y + 0.8);
+          // (השטח שמשחק מצייר שוקע 0.22 מ' עד 1.2 מ' מעבר לאספלט — השפה יורדת עד מתחתיו)
+          return Math.min(land - drop, env.H(P[0] + r.rx * 0.6 * side, P[1] + r.rz * 0.6 * side) + ROAD_LIFT - 0.4);
+        };
+        const yoa = a.p.deck != null ? yia : outY(yia, oa, dropA, a);
+        const yob = b.p.deck != null ? yib : outY(yib, ob, dropB, b);
         const k = q.shoulder ? K.CONCRETE : q.surf;
         upQuad(g, [ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], sc, [k, 0, 3, 0]);
       }
@@ -657,22 +721,25 @@ function line(q, g, env, off, w, dash, gap, colr) {
     if (smp.yl == null) {
       const [rx, rz] = rot(smp.tx, smp.tz);
       const lx = smp.x - rx * q.hw, lz = smp.z - rz * q.hw, Rx = smp.x + rx * q.hw, Rz = smp.z + rz * q.hw;
-      const xs = (x, z) => (smp.cx && smp.deck != null ? smp.cx * (env.H(x, z) - env.H(smp.x, smp.z)) : 0); // (סבב 5) כמו ב-ribbon
-      smp.yl = yAt(env, smp.deck, lx, lz) + xs(lx, lz);
-      smp.yr = yAt(env, smp.deck, Rx, Rz) + xs(Rx, Rz);
+      const xs = (x, z) => (smp.flat && smp.deck == null ? smp.flat * (env.H(smp.x, smp.z) - env.H(x, z)) : 0); // (סבב 5) כמו ב-ribbon
+      smp.yl = yAt(env, smp.deck, lx, lz) + xs(lx, lz) + (smp.lift || 0);
+      smp.yr = yAt(env, smp.deck, Rx, Rz) + xs(Rx, Rz) + (smp.lift || 0);
+      smp.crn = smp.crown || 0;
     }
     return smp;
   };
   const P = (smp, o) => {
     const [rx, rz] = rot(smp.tx, smp.tz);
     const x = smp.x + rx * o, z = smp.z + rz * o;
-    const f = Math.max(0, Math.min(1, (o + q.hw) / (2 * q.hw)));
-    return [x, smp.yl + (smp.yr - smp.yl) * f + 0.015, z];
+    // (סבב 5) עם crown — החתך שבור באמצע, כמו ברצועה
+    const yc = (smp.yl + smp.yr) / 2 + (smp.crn || 0);
+    const y = o <= 0 ? smp.yl + (yc - smp.yl) * Math.max(0, Math.min(1, (o + q.hw) / q.hw)) : yc + (smp.yr - yc) * Math.max(0, Math.min(1, o / q.hw));
+    return [x, y + 0.015, z];
   };
   const quadSeg = (a, b, sa, sb) => {
     // a,b — דגימות; sa,sb — מרחקים בתוך הקטע (לחתיכת מקף)
     edgeY(a); edgeY(b);
-    const lerpS = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t, yl: a.yl + (b.yl - a.yl) * t, yr: a.yr + (b.yr - a.yr) * t });
+    const lerpS = (t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx + (b.tx - a.tx) * t, tz: a.tz + (b.tz - a.tz) * t, yl: a.yl + (b.yl - a.yl) * t, yr: a.yr + (b.yr - a.yr) * t, crn: (a.crn || 0) + ((b.crn || 0) - (a.crn || 0)) * t });
     const span = b.s - a.s || 1;
     const A = lerpS((sa - a.s) / span), B = lerpS((sb - a.s) / span);
     const l = Math.hypot(A.tx, A.tz) || 1, l2 = Math.hypot(B.tx, B.tz) || 1;
@@ -752,7 +819,8 @@ function rails(q, g, env) {
       const oa = offAt(a), ob = offAt(b);
       const ax = a.x + ra * oa * side, az = a.z + rb * oa * side;
       const bx = b.x + sa * ob * side, bz = b.z + sb * ob * side;
-      const ya = yAt(env, a.deck, ax, az), yb = yAt(env, b.deck, bx, bz);
+      const fl = (p, x, z) => (p.flat && p.deck == null ? p.flat * (env.H(p.x, p.z) - env.H(x, z)) : 0) + (p.lift || 0);
+      const ya = yAt(env, a.deck, ax, az) + fl(a, ax, az), yb = yAt(env, b.deck, bx, bz) + fl(b, bx, bz);
       g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, railC, [K.PLAIN, 0, 3, 0]);
       g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
     }
