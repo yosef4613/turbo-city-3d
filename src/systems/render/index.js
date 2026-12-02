@@ -16,7 +16,8 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
-import { heightAt, SEA_LEVEL } from '../../shared/terrain.js';
+import { createGpuProbe } from './gpuprobe.js';
+import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
@@ -38,6 +39,55 @@ const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד הא�
 // מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
 // הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
 export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
+
+// סדר הציור של האטומים (r6-gpu, ‏HD 620 — fill-rate): three ממיין לפי renderOrder ואז לפי מזהה החומר, כך שהשמיים
+// (renderOrder ‎-1000) והמים (‎-10) צוירו ראשונים על כל המסך, והקרקע (חומר ותיק — מזהה נמוך) לפני הבניינים: כל פיקסל
+// של קרקע/מים/שמיים שמוסתר אחר כך בבניין או ברכב — הוצלל לחינם (ב-SwiftShader: ~15% מהפריים במרכז העסקים).
+// כאן: "מחלקה" לכל רשת — קודם המסתירים הקרובים (רכבים, דמויות), אחר כך המוצקים (קירות, תפאורה), הצמחייה (alpha-test),
+// המשטחים השטוחים (שטח, כבישים, בסיסים, סימונים), המים, והשמיים אחרונים (העומק שלהם על far — sky.js). רשת אטומה שלא
+// כותבת עומק — אחרי השמיים (אחרת השמיים היו מכסים אותה). בתוך מחלקה — כמו three: renderOrder, חומר (פחות החלפות
+// תוכנית), ואז מלפנים לאחור. ‏?ro=0 — הסדר הישן.
+export const DRAW = { near: 1, solid: 2, veg: 4, flat: 6, water: 8, sky: 9, late: 10 }; // flat + 1 — השטח
+const NEAR_OWNERS = /^(veh|car|vehicle|player|yosef|npc|police|traffic|mission|home)/i;
+const VEG_RE = /veg|tree|shrub|reed|grass|palm/i;
+const FLAT_RE = /ground|terrain|base|marks|road|apron|runway|taxi|areas|pier|beach|sand/i;
+const WATER_D = [15, 40, 90, 180, 350], WATER_CS = [-0.5, 0, 0.5].flatMap((a) => [Math.cos(a), Math.sin(a)]);
+export function drawClassOf(o, m, sky, water) {
+  if (o === sky) return DRAW.sky;
+  if (o === water) return DRAW.water;
+  if (m && m.depthWrite === false) return DRAW.late;
+  let top = o;
+  while (top.parent && !top.parent.isScene) top = top.parent;
+  const tn = top.name || '';
+  const n = (o.name || '') + ' ' + ((m && m.name) || '');
+  if (NEAR_OWNERS.test(tn)) return DRAW.near;
+  // השטח — אחרון במשטחים: הקרקע שמתחת לכבישים, לבסיסים ולמדרכות (city) נדחית בבדיקת העומק (הכבישים מעליה)
+  if (/^world/i.test(tn)) return VEG_RE.test(n) ? DRAW.veg : /terrain|world-ground/i.test(n) ? DRAW.flat + 1 : FLAT_RE.test(n) ? DRAW.flat : DRAW.solid;
+  if (/^render:water|^tc-water/i.test(tn)) return DRAW.water;
+  if (/^city/i.test(tn) && /city-(ground|base|marks)|apron|runway|taxiway|road/i.test(n)) return DRAW.flat;
+  return DRAW.solid;
+}
+
+// העלות המוערכת של ה-GPU לפריים (r6-gpu; ‏R.stats().gpu, ‏snapshot().gpuCost — ל-?diag): מודל גס של כרטיס משולב
+// (Intel HD 620 ב-ANGLE/D3D11). אין כאן מדידה אמיתית — המקדמים מהערכה (משחקים ב-720p על HD 620 ≈ 20–30 מ"ש), והיחסים
+// בין הרכיבים מ-tests/perf/gpu/fill.mjs (ספירת פרגמנטים מוצללים ב-stencil):
+//   · fill — פיקסלי הקנבס × overdraw (פרגמנטים שעוברים את בדיקת העומק לכל פיקסל: ~1.8 בסדר הציור החדש, ~2.9 בישן) ×
+//     FILL_MS למיליון פרגמנטים (שיידרים של PBR + צל + ערפל) × ‏MSAA
+//   · post — כל מעבר מסך מלא (טון/ויגנט/חידוד, bloom) × POST_MS למיליון פיקסלים
+//   · צל — טקסלים של מפת הצל (כשהיא מצוירת בפריים) × SHADOW_MS למיליון; משולשים × TRI_MS; קריאות × CALL_MS
+export const GPU_COST = { FILL_MS: 10, POST_MS: 1.5, SHADOW_MS: 1.2, TRI_MS: 1.5, CALL_MS: 0.03, OD_SORTED: 1.8, OD_OLD: 2.9 };
+export function estimateGpu({ px, msaa = 0, sorted = true, postPasses = 1, bloomLevels = 0, shadowPx = 0, tris = 0, calls = 0 }) {
+  const C = GPU_COST;
+  const od = sorted ? C.OD_SORTED : C.OD_OLD;
+  const fill = (px * od / 1e6) * C.FILL_MS * (msaa > 1 ? 1 + 0.25 * (msaa - 1) : 1);
+  // bloom (mipmap blur): הורדה והעלאה בכל רמה — ~⅔ מסך × 2
+  const postPx = px * postPasses + (bloomLevels ? px * 1.33 : 0);
+  const post = (postPx / 1e6) * C.POST_MS;
+  const shadow = (shadowPx / 1e6) * C.SHADOW_MS;
+  const geo = (tris / 1e6) * C.TRI_MS + calls * C.CALL_MS;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  return { px, od, postPx: Math.round(postPx), shadowPx, fillMs: r1(fill), postMs: r1(post), shadowMs: r1(shadow), geoMs: r1(geo), estMs: r1(fill + post + shadow + geo) };
+}
 
 export default function createRender() {
   let ctx = null;
@@ -68,6 +118,8 @@ export default function createRender() {
   let L = null; // ערכי האור של הפריים האחרון
   let curLight = { dir: { x: 0, y: 1, z: 0 }, int: 0, isSun: true };
   let statsCache = { calls: 0, triangles: 0 };
+  // ?gpuprobe (gpuprobe.js): בדיקת GPU לפי רכיבים — הדגלים שהבדיקה מפעילה
+  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1;
   const wetMats = new Map();
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
@@ -77,13 +129,67 @@ export default function createRender() {
   let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
   const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
+  // סדר הציור (ראו DRAW למעלה): המחלקה נשמרת לכל רשת (WeakMap — בלי לגעת באובייקטים של מערכות אחרות)
+  const drawCache = new WeakMap();
+  function drawClass(item) {
+    const o = item.object, m = item.material;
+    let e = drawCache.get(o);
+    if (!e || e.m !== m || e.dw !== m.depthWrite) {
+      e = { m, dw: m.depthWrite, c: drawClassOf(o, m, sky && sky.mesh, water && water.mesh) };
+      drawCache.set(o, e);
+    }
+    return e.c;
+  }
+  // המים: כשרואים ים/נהר (המצלמה מול מים) — לפני השטח, כך שקרקעית הים (שיידר הקרקע, יקר) נדחית בבדיקת העומק; בלי מים
+  // בחזית — אחרי השטח: המישור של המים (שזורק פרגמנטים מעל היבשה) מוסתר כולו ביבשה ובקירות. בדיקה כל 15 פריימים:
+  // 15 נקודות על הקרקע לפני המצלמה (15–350 מ', ‎±30°)
+  let waterFirst = false;
+  const waterFwd = new THREE.Vector3();
+  function checkWater() {
+    camera.getWorldDirection(waterFwd);
+    const p = camera.position;
+    let fx = waterFwd.x, fz = waterFwd.z;
+    const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l;
+    let hits = 0;
+    for (let i = 0; i < WATER_D.length; i++) for (let j = 0; j < WATER_CS.length; j += 2) {
+      const d = WATER_D[i], c = WATER_CS[j], sn = WATER_CS[j + 1];
+      if (isWater(p.x + (fx * c - fz * sn) * d, p.z + (fz * c + fx * sn) * d)) hits++;
+    }
+    waterFirst = hits > 0;
+  }
+  function opaqueSort(a, b) {
+    if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+    let ca = drawClass(a), cb = drawClass(b);
+    if (ca === DRAW.water && waterFirst) ca = DRAW.veg + 1;
+    if (cb === DRAW.water && waterFirst) cb = DRAW.veg + 1;
+    if (ca !== cb) return ca - cb;
+    if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+    if (a.material.id !== b.material.id) return a.material.id - b.material.id;
+    if (a.z !== b.z) return a.z - b.z;
+    return a.id - b.id;
+  }
+
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 
   // ---------- התאורה לפי השעה ומזג האוויר ----------
+  // ערכי האור לשעה — פעם אחת לכל tod (r6-flow מצא ~60 ק"ב לצעד: isNight()/sunDirection() נקראים עשרות פעמים בפריים
+  // מ-vehicles/traffic/city/missions/ui, וכל קריאה בנתה את כל הטבלה מחדש)
+  let memoTod = NaN, memoL = null;
+  const sunDirOut = { x: 0, y: 1, z: 0 };
+  function lightAt(tod) {
+    if (tod !== memoTod || !memoL) {
+      memoTod = tod; memoL = lightingAt(tod);
+      sunDirOut.x = memoL.sun.x; sunDirOut.y = memoL.sun.y; sunDirOut.z = memoL.sun.z;
+    }
+    return memoL;
+  }
+  const shDir = { x: 0, y: -1, z: 0 };
+  const shadowDir = () => { shDir.x = -curLight.dir.x; shDir.y = -curLight.dir.y; shDir.z = -curLight.dir.z; return shDir; };
+
   function applyLighting() {
     const tod = ctx.clock.tod;
-    L = lightingAt(tod);
+    L = lightAt(tod);
     const W = wx.S.cur;
     const oc = W.overcast;
     const day = clamp01(L.sunInt / 3);
@@ -95,10 +201,10 @@ export default function createRender() {
     const moonInt = L.moonInt * (1 - oc * 0.85);
     if (L.sunInt > 0.001) {
       setLin(lightC, L.sunColor);
-      curLight = { dir: sun, int: sunInt, isSun: true };
+      curLight.dir = sun; curLight.int = sunInt; curLight.isSun = true;
     } else {
       lightC.set(0xcfe3ff);
-      curLight = { dir: moon, int: moonInt, isSun: false };
+      curLight.dir = moon; curLight.int = moonInt; curLight.isSun = false;
     }
     // רסיסי אור שקיעה נבלעים בעננים: הצבע מתקרר
     if (oc > 0) lightC.lerp(tmpC.set(0xdde3ea), oc * 0.6);
@@ -227,6 +333,21 @@ export default function createRender() {
     if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
   }
 
+  // ---------- העלות המוערכת (GPU_COST למעלה) ----------
+  const sortedDraw = () => ctx.params.get('ro') !== '0';
+  function gpuCost(shSkip) {
+    const c = renderer.domElement;
+    let postPasses = 0, bloomLevels = 0, msaa = 0;
+    if (post && post.composer && !dbg.has('nopost')) {
+      postPasses = post.fullPasses || 1;
+      bloomLevels = post.bloom ? 1 : 0;
+      msaa = post.msaa || 0;
+    }
+    const sq = shadows && shadows.level;
+    const shadowPx = sq && curLight.int > 0.002 && !shSkip ? sq.size * sq.size * sq.cascades : 0;
+    return estimateGpu({ px: c.width * c.height, msaa, sorted: sortedDraw(), postPasses, bloomLevels, shadowPx, tris: renderer.info.render.triangles, calls: renderer.info.render.calls });
+  }
+
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
   function updateEnv(force) {
     if (!renderer || lost) return;
@@ -242,7 +363,7 @@ export default function createRender() {
     envTod = tod; envOvercast = oc; envDirty = false;
     cubeCam.update(renderer, envScene);
     envTarget = pmrem.fromCubemap(cubeRT.texture, envTarget);
-    scene.environment = envTarget.texture;
+    scene.environment = dbg.has('noenvmap') ? null : envTarget.texture; // noenvmap — למדידה בלבד (tests/perf/gpu)
   }
 
   // ---------- כביש רטוב ----------
@@ -291,7 +412,7 @@ export default function createRender() {
     if (softScale) return 0.5;
     // כרטיס משולב: תמיד pixelRatio 1 (אצל הבעלים DPR 1.5 = פי 2.25 פיקסלים)
     const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
-    return Math.max(0.5, Math.round(base * (auto ? resScale : 1) * 100) / 100);
+    return Math.max(0.25, Math.round(base * (auto ? resScale : 1) * probeScale * 100) / 100);
   }
   function setResScale(s) {
     resScale = s;
@@ -317,7 +438,8 @@ export default function createRender() {
     resScale = weak ? 0.8 : 1;
     // בכרטיס משולב (HD 620) האוטומטית לא מנסה medium: המעבר הראשי שם 150–280 קריאות (מול ~110–136 ב-low) — ניסיון
     // כזה נגמר בירידה, ולפעמים בחירום (רזולוציה 50%). הבעלים יכול לבחור medium/high ידנית בהגדרות.
-    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: weak ? 0.6 : 0.7 });
+    // הרזולוציה (r6-gpu): לפי זמן הפריים (יעד 22 מ"ש), בכרטיס משולב 50%–100% מגודל ה-CSS (pixelRatio ≤ 1 — בלי dpr 1.5)
+    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: weak ? 0.5 : 0.7 });
     return from;
   }
   // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
@@ -327,7 +449,7 @@ export default function createRender() {
     const now = performance.now();
     const wall = lastWall ? (now - lastWall) / 1000 : real;
     lastWall = now;
-    if (!auto || autoFrozen || lost || document.hidden) return;
+    if (!auto || autoFrozen || lost || document.hidden || (probe && probe.running)) return;
     const manualLoop = !!ctx.test && !ctx.params.has('run');
     const r = auto.feed(manualLoop ? real : Math.min(wall, 3));
     if (!r) return;
@@ -471,11 +593,8 @@ export default function createRender() {
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
-    sunDirection: () => {
-      const s = lightingAt(ctx.clock.tod).sun;
-      return { x: s.x, y: s.y, z: s.z };
-    },
-    isNight: () => lightingAt(ctx.clock.tod).sun.elevDeg < 0.5,
+    sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
+    isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
     stats: () => ({ ...statsCache }),
@@ -558,10 +677,11 @@ export default function createRender() {
         // במצב בדיקה הבקר קפוא (דטרמיניזם); ?aq — פעיל גם בבדיקה
         autoFrozen = !!ctx.test && !ctx.params.has('aq');
         // ?test&aq&aqfast — חלונות מדידה קצרים (בדיקה: מאות פריימים ולא אלפים)
-        if (ctx.test && ctx.params.has('aqfast')) Object.assign(AQ, { WINDOW: 0.25, SETTLE: 0.25, PROBATION: 0.5 });
+        if (ctx.test && ctx.params.has('aqfast')) Object.assign(AQ, { RES_WINDOW: 0.25, RES_SETTLE: 0.1, SETTLE: 0.25, PROBATION: 0.5, UP_TIME: 1 });
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
+      if (ctx.params.get('ro') !== '0') renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
       ctx.el.game.appendChild(renderer.domElement);
 
@@ -609,6 +729,28 @@ export default function createRender() {
 
       applyLighting();
       updateEnv(true);
+
+      // ?gpuprobe — בדיקת GPU לפי רכיבים (gpuprobe.js): לבעלים, על הכרטיס האמיתי
+      if (ctx.params.has('gpuprobe')) {
+        const sortOn = ctx.params.get('ro') !== '0';
+        probe = createGpuProbe({
+          ctx, renderer, scene,
+          hooks: {
+            setOverride: (pose) => { override = pose || null; },
+            getTime: () => ctx.clock.tod,
+            setTime: (h) => { const c = ctx.api('core'); if (c && c.setTime) c.setTime(h); envDirty = true; },
+            setSort: (on) => renderer.setOpaqueSort(on && sortOn ? opaqueSort : null),
+            setPost: (on) => { probeNoPost = !on; },
+            setShadowPass: (on) => { probeNoShPass = !on; },
+            setShadows: (on) => shadows.setEnabled(on),
+            // רזולוציה מלאה (כמו "בדיקת ביצועים" ב-?diag) × k; האוטומטית קפואה בזמן הבדיקה
+            setScale: (k) => { resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
+            meta: () => ({ gpu: gpuName || '?', canvas: renderer.domElement.width + '×' + renderer.domElement.height, pr: renderer.getPixelRatio(), quality }),
+            sky: () => sky && sky.mesh,
+            water: () => water && water.mesh,
+          },
+        });
+      }
     },
     update(dt) {
       wx.step(dt);
@@ -626,6 +768,7 @@ export default function createRender() {
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
+      if (probe) probe.begin(real || ctx.STEP);
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
       frames++;
@@ -655,6 +798,7 @@ export default function createRender() {
       applyWet();
 
       water.follow(camera);
+      if (frames % 15 === 1 || override) checkWater();
       water.uniforms.uTime.value = time;
 
       const W = wx.S.cur;
@@ -668,6 +812,7 @@ export default function createRender() {
         RU.uWind.value.set(2.2, 1.0).multiplyScalar(W.wind * 1.6);
       }
 
+      if (probe) probe.open();
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
@@ -677,20 +822,22 @@ export default function createRender() {
       // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
-      const skipSh = shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16;
+      if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
+      const skipSh = probeNoShPass || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;
         if (shOwn) { sm.autoUpdate = true; shAuto = true; }
         shCam.copy(camera.position);
         camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
-        shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+        shadows.update(shadowDir(), lightC, curLight.int);
       }
 
       renderer.info.reset();
-      if (post && !dbg.has('nopost')) post.render(dt);
+      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
       else renderer.render(scene, camera);
-      statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      if (probe) probe.end();
+      statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם): כל החומרים בסצנה —
     // גם של אובייקטים מוסתרים (רמות פירוט, גשם, אורות משטרה) — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
@@ -700,7 +847,7 @@ export default function createRender() {
       const t0 = performance.now();
       applyLighting();
       camera.updateMatrixWorld();
-      shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      shadows.update(shadowDir(), lightC, curLight.int);
       variants.scan(scene);
       variants.sync();
       shadows.scan(scene);
@@ -752,6 +899,8 @@ export default function createRender() {
       autoHistory: auto ? auto.history() : [],
       calls: statsCache.calls,
       triangles: statsCache.triangles,
+      gpuCost: statsCache.gpu || null,
+      gpuProbe: probe ? probe.result() : null,
       waterRefl: water && water.reflStats ? water.reflStats() : null,
       lost,
     }),
@@ -764,6 +913,7 @@ export default function createRender() {
         if (o.env != null) m.envMapIntensity = o.env;
       }
       wetMats.clear();
+      try { probe && probe.dispose(); } catch { /* */ }
       try { shadows && shadows.dispose(); } catch { /* */ }
       try { post && post.dispose(); } catch { /* */ }
       try { water && water.dispose(); } catch { /* */ }

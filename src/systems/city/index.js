@@ -41,7 +41,8 @@ const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (�
 // עומק ~130 מ' בחרוט הראייה — הפינות הרחוקות ~190 מ' מהמצלמה); נבנית מחדש כל SH_MOVE מ'; צל ארוך לכל היותר SH_MAXLEN
 const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 24000;
 // סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
-const INT_DIST = { high: 420, medium: 280, low: 110 };
+// סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
+const INT_DIST = { high: 420, medium: 280, low: 60 };
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {
@@ -97,6 +98,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -413,6 +415,20 @@ export default function create() {
     },
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
+    // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
+    // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
+    setCheap(o) {
+      cheapManual = true;
+      const v = U.uCheap.value;
+      if (o && typeof o === 'object') {
+        if ('noise' in o) v.x = o.noise ? 1 : 0;
+        if ('env' in o) v.y = o.env ? 1 : 0;
+        if ('interior' in o) v.z = o.interior ? 1 : 0;
+        if ('lamps' in o) v.w = o.lamps ? 1 : 0;
+      }
+      return api.cheap();
+    },
+    cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -873,7 +889,8 @@ export default function create() {
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
   // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
-  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [4, 300] };
+  // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 200] };
   function setQuality(q) {
     detailDist = DETAIL[q] || DETAIL.high;
     setDetailSize(DCELL[q] || DCELL.high);
@@ -882,6 +899,9 @@ export default function create() {
     far2Dist = FAR2[q] || FAR2.high;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
+    // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
+    if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
     if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
     const lq = LAMP_Q[q] || LAMP_Q.high;
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
@@ -903,6 +923,7 @@ export default function create() {
       }
       graph = world.roads;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }

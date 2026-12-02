@@ -119,7 +119,7 @@ function groundVariant(uniforms, merged, lite, sharedHide = null) {
   else if (merged) mat.defines = { TC_FADE: '' };
   const hide = merged ? (sharedHide || { value: new Array(66).fill(0) }) : null;
   if (merged) mat.userData.hide = hide;
-  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-1' : 'tc-ground-far-2') : lite ? 'tc-ground-mid-1' : 'tc-ground-1');
+  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-2' : 'tc-ground-far-3') : lite ? 'tc-ground-mid-2' : 'tc-ground-2');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
@@ -195,9 +195,12 @@ float tcBump;
 #endif
     crop *= fur * (0.92 + 0.16 * tcHash(cell + 1.3)) * (0.94 + 0.12 * nMeso);
     float edgeD = min(min(f.x, 1.0 - f.x) * sz.x, min(f.y, 1.0 - f.y) * sz.y);
-    float hedge = 1.0 - smoothstep(1.5, 4.0, edgeD);
-    crop = mix(crop, c_maquis * 0.85, hedge * 0.85);
-    col = mix(col, crop, mB.g * (1.0 - smoothstep(0.12, 0.22, grad)));
+    // גבול החלקה (r6-gpu, דוח הבעלים s7: "מריחה אנכית כהה ושקופה למחצה" ליד שדה התעופה): עד עכשיו "גדר חיה" — פס
+    // ירוק כהה ברוחב 4 מ', מצויר שטוח על הקרקע ונמשך עד הכביש; מהכביש, בזווית נמוכה, זה נראה כמו כתם כהה ומרוח.
+    // עכשיו — שביל עפר דק ובהיר בין החלקות, והשדות עצמם לא מגיעים לשולי הכביש (שולי דשא לפי מסכת השוליים mB.a)
+    float hedge = 1.0 - smoothstep(0.8, 2.0, edgeD);
+    crop = mix(crop, mix(c_dirt, c_dry, 0.55) * (0.95 + 0.1 * nMeso), hedge * 0.5);
+    col = mix(col, crop, mB.g * (1.0 - smoothstep(0.12, 0.22, grad)) * (1.0 - smoothstep(0.12, 0.45, mB.a)));
   }
   // בלאי עירוני ושולי הכבישים
   col = mix(col, mix(c_dirt, c_dry, 0.5) * (0.9 + 0.2 * nMicro), mB.b * 0.28 * smoothstep(0.35, 0.75, nMeso));
@@ -223,6 +226,16 @@ float tcBump;
   float shoreW = coastL * (1.0 - smoothstep(0.9, 2.0, h + (nMeso - 0.5) * 0.9)) * (1.0 - rv);
   shoreW = max(shoreW * (1.0 - rk), mA.r);
   vec3 sandC = c_sand * (0.95 + 0.07 * nMicro) * (0.97 + 0.05 * nFine);
+  // החוף (r6-gpu, דוח הבעלים s2: "משטח כהה, גדול ושטוח") — בלי דגימות נוספות: גוונים גדולים (nMeso), אדוות רוח
+  // קרובות, קו סחף (אצות וצדפים) בגובה הגאות, ונקודות קטנות מקרוב
+  sandC *= 0.92 + 0.14 * nMeso;
+  float tcNearS = 1.0 - smoothstep(25.0, 140.0, camD);
+  float tcRip = sin(dot(wp.xz, vec2(0.83, 0.56)) * 2.6 + nMeso * 9.0 + nMacro * 4.0);
+  sandC *= 1.0 + tcRip * 0.035 * tcNearS;
+  float tcWrack = smoothstep(0.45, 0.6, h) * (1.0 - smoothstep(0.65, 0.85, h)) * smoothstep(0.4, 0.7, nB.g);
+  sandC = mix(sandC, sandC * vec3(0.72, 0.68, 0.6), tcWrack * 0.6);
+  { vec2 tcPc = fract(wp.xz * 3.0) - 0.5; // צדפים/חלוקים: נקודות עגולות קטנות בתאים של 33 ס"מ
+    sandC *= 1.0 - step(0.992, tcHash(floor(wp.xz * 3.0))) * (1.0 - smoothstep(0.12, 0.22, length(tcPc))) * tcNearS * 0.3; }
   float wet = 1.0 - smoothstep(0.08, 0.5, h);
   sandC = mix(sandC, c_sandWet, wet * 0.85);
   col = mix(col, sandC, shoreW);
@@ -284,7 +297,9 @@ float tcBump;
 `)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = tcRough;')
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-#ifndef TC_LITE
+// הבליטות — לא בגרסה הקלה, ולא ב-TC_FADE: ב-medium/high זו רק הטבעת הרחוקה (שם k = 0 ממילא), וב-low (הרשת האחת של
+// כל השטח) — דגימת טקסטורה ונרמול פחות בכל פיקסל של קרקע עד 220 מ' (r6-gpu, ‏HD 620)
+#if !defined( TC_LITE ) && !defined( TC_FADE )
 {
   vec3 wp = vTcWorld;
   float camD = length(cameraPosition - wp);

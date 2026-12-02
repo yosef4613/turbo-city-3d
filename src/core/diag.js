@@ -14,6 +14,20 @@
 import { createDiagPanel } from '../ui/diag.js';
 
 const KEY = 'tc3d.diag.last';
+// הבנייה: שם קובץ המשחק כולל את ה-hash של התוכן (game-XXXX) — מזהה ייחודי לכל בנייה; ו-BUILD_ID.txt (רק בגרסה המפורסמת, play/)
+const BUNDLE = (() => {
+  try {
+    const src = [...document.scripts].map((x) => x.src || '').find((u) => /\/game-[\w-]+\.js/.test(u)) || String(import.meta.url);
+    const m = /([\w-]+)\.js/.exec(src.split('/').pop() || '');
+    return m ? m[1] : '?';
+  } catch { return '?'; }
+})();
+let buildId = '';
+try {
+  if (/\/play(\/|$)/.test(location.pathname)) {
+    fetch('./BUILD_ID.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => { buildId = String(t || '').trim().slice(0, 60); }).catch(() => {});
+  }
+} catch { /* */ }
 const WIN = 10; // שניות לחלון הקצב
 const BENCH_SPOTS = [
   // היסטים יחסית ל-POI (כמו tests/shots/shots.json); המצלמה נעה מ-a ל-b ומביטה אל look
@@ -22,7 +36,9 @@ const BENCH_SPOTS = [
   { id: 'bridge', name: 'הגשר', poi: 'river_bridge_suspension', a: [-90, 28, 70], b: [-40, 22, 40], look: { poi: 'city_square', d: [0, 45, 0] } },
   { id: 'port', name: 'הנמל', poi: 'port_gate', a: [60, 26, -60], b: [20, 18, -30], look: { poi: 'port_containers', d: [0, 10, 0] } },
 ];
+// 'auto' — מה שהשחקן באמת מקבל (האיכות האוטומטית, כולל הורדת הרזולוציה); ראשונה, כי היא החשובה
 const ALL_RUNS = [
+  { q: 'auto', tod: 12 },
   { q: 'high', tod: 12 }, { q: 'medium', tod: 12 }, { q: 'low', tod: 12 },
   { q: 'high', tod: 22 }, { q: 'medium', tod: 22 }, { q: 'low', tod: 22 },
 ];
@@ -121,6 +137,36 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     const po = new PerformanceObserver((list) => { for (const e of list.getEntries()) { longTasks.push([(e.startTime - T0) / 1000, e.duration]); if (longTasks.length > 200) longTasks.shift(); } });
     po.observe({ type: 'longtask', buffered: false });
   } catch { /* אין longtask (פיירפוקס) */ }
+  // סבב 6 (r6-flow): מי גרם לפריים ארוך — Long Animation Frames (כרום 123+): לכל פריים מעל 50 מ"ש — הסקריפט הכבד
+  // בו (מי הפעיל אותו: rAF של המשחק, Worker.onmessage, setTimeout, Promise, אירוע…; הפונקציה, הקובץ והמקום).
+  // מצטבר לפי "מפעיל + פונקציה" (הקצאה רק בפריים ארוך).
+  const loaf = new Map(); // key → { n, ms, max, block, at }
+  let loafN = 0;
+  try {
+    const po2 = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.duration < 100 && !(e.blockingDuration > 50)) continue;
+        loafN++;
+        let top = null;
+        for (const sc of e.scripts || []) if (!top || sc.duration > top.duration) top = sc;
+        const file = top && top.sourceURL ? String(top.sourceURL).split('/').pop().split('?')[0] : '';
+        const key = top
+          ? `${top.invoker || top.invokerType || '?'}${top.sourceFunctionName ? ' → ' + top.sourceFunctionName : ''}${file ? ` (${file}${top.sourceCharPosition >= 0 ? ':' + top.sourceCharPosition : ''})` : ''}`
+          : 'בלי סקריפט (ציור/פריסה/דפדפן)';
+        const a = loaf.get(key) || { n: 0, ms: 0, max: 0, script: 0, at: 0 };
+        a.n++; a.ms += e.duration; if (e.duration > a.max) { a.max = e.duration; a.at = (e.startTime - T0) / 1000; }
+        a.script += top ? top.duration : 0;
+        loaf.set(key, a);
+        if (loaf.size > 60) { const k0 = loaf.keys().next().value; loaf.delete(k0); }
+      }
+    });
+    po2.observe({ type: 'long-animation-frame', buffered: false });
+  } catch { /* אין LoAF */ }
+  function loafText() {
+    if (!loafN) return null;
+    const top = [...loaf].sort((a, b) => b[1].ms - a[1].ms).slice(0, 8);
+    return top.map(([k, v]) => `${k}: ${v.n}× · סה"כ ${Math.round(v.ms)} מ"ש · מרבי ${Math.round(v.max)} מ"ש (ב-${mmss(v.at * 1000)}) · הסקריפט ${Math.round(v.script)} מ"ש`);
+  }
   if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { qPool.length = 0; qPend.length = 0; qActive = null; });
   function beginFrame() {
     fno++;
@@ -283,7 +329,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     }
     // קפיצה מעל 100 מ"ש — לאירועים, עם המיקום (לכל היותר אחת ל-2 שנ'; השאר נספרות)
     if (ms > 100) {
-      if (now - lastHitchEv >= 2) { lastHitchEv = now; ev('hitch', `פריים של ${Math.round(ms)} מ"ש${hitchSupp ? ` (ועוד ${hitchSupp} מאז הקודמת)` : ''} · ${whereText()}`); hitchSupp = 0; } else hitchSupp++;
+      if (now - lastHitchEv >= 2) { lastHitchEv = now; ev('hitch', `פריים של ${Math.round(ms)} מ"ש${hitchSupp ? ` (ועוד ${hitchSupp} מאז הקודמת)` : ''}${topId ? ` · הכבדה בפריים שלפניו: ${topId} ${Math.round(topMs)} מ"ש` : ''} · ${whereText()}`); hitchSupp = 0; } else hitchSupp++;
     }
   }
   function histPct(p) {
@@ -321,7 +367,8 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     return { avg: n / Math.max(sum, 1e-3), min, low1: 1 / Math.max(p99, 1e-4), maxMs: maxDt * 1000, hitches };
   }
   let frames = 0, sampleClock = 0, lastPanel = 0, lastSave = 0, timingFrames = 0;
-  const timingAcc = {};
+  const timingAcc = {}, frameTm = {};
+  let topId = '', topMs = 0;
   function fpsStats(list) {
     if (!list.length) return { avg: 0, min: 0, low1: 0, maxMs: 0, hitches: 0 };
     let sum = 0, maxDt = 0, hitches = 0;
@@ -420,7 +467,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     const c = current();
     const E = gpuEstimate();
     const L = [];
-    L.push('דוח אבחון — טורבו סיטי 3D');
+    L.push(`דוח אבחון — טורבו סיטי 3D · גרסה ${buildId || 'לא ידועה'} · קובץ ${BUNDLE}`);
     L.push(`נוצר: ${new Date().toLocaleString('he-IL')} · זמן ריצה ${mmss(c.up)} · שעה במשחק ${c.tod} · מזג אוויר ${c.weather}`);
     L.push('');
     L.push('== המחשב ==');
@@ -471,6 +518,8 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     if (systems.initTimes) {
       const it = Object.entries(systems.initTimes()).filter(([, v]) => v >= 50).sort((a, b) => b[1] - a[1]);
       if (it.length) L.push('טעינה לפי מערכת (מ"ש): ' + it.map(([k, v]) => `${k} ${v}`).join(' · ') + (timings && timings.dataMs ? ` · נתונים ${Math.round(timings.dataMs)}` : ''));
+      const hp = systems.initHeap ? Object.entries(systems.initHeap()).filter(([, v]) => v >= 5).sort((a, b) => b[1] - a[1]) : [];
+      if (hp.length) L.push('זיכרון JS שנוסף באתחול (מ"ב, בערך): ' + hp.map(([k, v]) => `${k} ${v}`).join(' · '));
     }
     const bad = Object.entries(c.statuses).filter(([, v]) => v !== 'ok' && v !== 'stub');
     L.push(`מערכות: ${bad.length ? bad.map(([k, v]) => k + '=' + v).join(', ') : 'כולן תקינות'}`);
@@ -489,6 +538,10 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       L.push(`הצוואר: ${bott} · קפיצות לפי סיבה: CPU ${p.hit.cpu}, GPU ${p.hit.gpu}, איסוף זבל ${p.hit.gc}, אחר ${p.hit.other} (מתוך ${p.hit.n})`
         + ` · הקצאות ${p.heap ? `~${fmt(p.allocMBs, 1)} מ"ב/שנ׳, איסופי זבל ${p.gc} ב-${WIN} שנ׳` : 'אין performance.memory'}`
         + ` · משימות ארוכות מחוץ לפריים ${p.longTasks} (${fmt(p.longMs)} מ"ש) · צעדים שוויתרנו עליהם (האטה) ${p.dropped}`);
+    }
+    {
+      const lf = loafText();
+      if (lf) { L.push(`פריימים ארוכים מעל 100 מ"ש — מי גרם (Long Animation Frames, ${loafN} פריימים):`); for (const x of lf) L.push('  ' + x); }
     }
     if (c.autoHistory.length) L.push('האיכות האוטומטית: ' + c.autoHistory.map((h) => `${mmss(h.t * 1000)} ${h.what} ${h.from}→${h.to} (${h.fps} fps)`).join(' · '));
     L.push('');
@@ -509,7 +562,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     L.push(`== בדיקת ביצועים (${b.when}, מסלול ${b.secs} שנ׳: ${BENCH_SPOTS.map((s) => s.name).join(' → ')}) ==`);
     L.push('איכות | שעה | ממוצע fps | מינימום | 1% נמוך | פריים ארוך (מ"ש) | קפיצות | קריאות ציור | משולשים (מ׳) | גיאומטריות/טקסטורות | JS (מ"ב) | CPU / GPU (מ"ש לפריים)');
     for (const r of b.rows) {
-      L.push(`${QNAME[r.q]} | ${r.tod === 12 ? 'יום' : 'לילה'} | ${fmt(r.avg, 1)} | ${fmt(r.min, 1)} | ${fmt(r.low1, 1)} | ${fmt(r.maxMs)} | ${r.hitches} | ${fmt(r.calls)} | ${fmt(r.tris / 1e6, 2)} | ${r.geo}/${r.tex} | ${r.js ? fmt(r.js) : '—'} | ${r.cpu != null ? fmt(r.cpu, 1) : '—'} / ${r.gpu != null && r.gpu >= 0 ? fmt(r.gpu, 1) : '—'}`);
+      L.push(`${QNAME[r.q]}${r.q === 'auto' ? ` (→${QNAME[r.lvl] || r.lvl}, ${Math.round((r.res || 1) * 100)}%)` : ''} | ${r.tod === 12 ? 'יום' : 'לילה'} | ${fmt(r.avg, 1)} | ${fmt(r.min, 1)} | ${fmt(r.low1, 1)} | ${fmt(r.maxMs)} | ${r.hitches} | ${fmt(r.calls)} | ${fmt(r.tris / 1e6, 2)} | ${r.geo}/${r.tex} | ${r.js ? fmt(r.js) : '—'} | ${r.cpu != null ? fmt(r.cpu, 1) : '—'} / ${r.gpu != null && r.gpu >= 0 ? fmt(r.gpu, 1) : '—'}`);
     }
     if (b.spots) {
       L.push('לפי מקום (ממוצע fps בכל הריצות): ' + Object.entries(b.spots).map(([k, v]) => `${(BENCH_SPOTS.find((s) => s.id === k) || {}).name || k} ${fmt(v.n / Math.max(v.t, 1e-3), 1)}`).join(' · '));
@@ -592,7 +645,8 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       const s = fpsStats(bench.list);
       const info = renderer ? renderer.info.memory : { geometries: 0, textures: 0 };
       const pm = performance.memory;
-      bench.rows.push({ q: r.q, tod: r.tod, ...s, calls: bench.acc.calls / Math.max(1, bench.acc.n), tris: bench.acc.tris / Math.max(1, bench.acc.n), geo: info.geometries, tex: info.textures, js: pm ? pm.usedJSHeapSize / 1048576 : 0, cpu: bench.acc.cpu / Math.max(1, bench.acc.cn), gpu: bench.acc.gn ? bench.acc.gpu / bench.acc.gn : -1 });
+      const rs = snap();
+      bench.rows.push({ q: r.q, tod: r.tod, ...s, lvl: R.quality ? R.quality() : '', res: rs.resScale || 1, calls: bench.acc.calls / Math.max(1, bench.acc.n), tris: bench.acc.tris / Math.max(1, bench.acc.n), geo: info.geometries, tex: info.textures, js: pm ? pm.usedJSHeapSize / 1048576 : 0, cpu: bench.acc.cpu / Math.max(1, bench.acc.cn), gpu: bench.acc.gn ? bench.acc.gpu / bench.acc.gn : -1 });
       nextRun();
     }
   }
@@ -636,8 +690,17 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     if (rawMs > 0 && rawMs < 30000 && !document.hidden) runRecord(now, rawMs);
     if (++drvCheck >= 10) { drvCheck = 0; checkDriving(); }
     if (driving && rawMs > 0 && rawMs < 30000) { drvDt[drvI] = rawMs; drvI = (drvI + 1) % DRV_N; drvN++; }
-    if (systems.addTimingTo) systems.addTimingTo(timingAcc);
-    else { const tk = systems.takeTiming(); for (const id in tk) { const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 }); a.u += tk[id].u; a.f += tk[id].f; } }
+    // הזמנים של הפריים הזה (לכל מערכת) — ומהם המערכת הכבדה ביותר (בשביל "מי אשם" בקפיצה הבאה)
+    topId = ''; topMs = 0;
+    if (systems.addTimingTo) {
+      systems.addTimingTo(frameTm);
+      for (const id in frameTm) {
+        const f = frameTm[id], ms = f.u + f.f;
+        if (ms > topMs) { topMs = ms; topId = id; }
+        const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 });
+        a.u += f.u; a.f += f.f; f.u = 0; f.f = 0;
+      }
+    } else { const tk = systems.takeTiming(); for (const id in tk) { const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 }); a.u += tk[id].u; a.f += tk[id].f; } }
     timingFrames++;
     if (bench) benchFrame(real);
     sampleClock += real;

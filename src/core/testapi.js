@@ -46,6 +46,9 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     flow: (maxFrames) => loop.flow(maxFrames),
     flowReset: () => loop.flowReset(),
     idle: () => ({ ...engine.idle.stats }),
+    // הטעינה לפי מערכת: זמן (מ"ש) וזיכרון JS שנוסף באתחול (מ"ב, בערך)
+    initTimes: () => systems.initTimes(),
+    initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),

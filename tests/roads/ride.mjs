@@ -21,13 +21,13 @@ export function rideChecks(B, add, opts = {}) {
   const E = net.E;
   const out = { profiles: 0, km: 0, samples: 0 };
 
-  // ---- עותק של city.heightOnRoad (index.js): קטעי הסיפון מ-q.samples, ברוחב hw+sw+0.6, הקטע הקרוב ----
+  // ---- עותק של city.heightOnRoad (index.js): קטעי הסיפון מ-q.samples, ברוחב hw+sw+0.6, הקטע הקרוב (קטע ext — null) ----
   const CELL = 50, grid = new Map();
   for (const q of E) {
     if (!q.e.bridge || !q.samples) continue;
     const S = q.samples;
     for (let i = 0; i + 1 < S.length; i++) {
-      const seg = { ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6 };
+      const seg = { ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
       const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
       const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
       for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a * 1000 + b; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(seg); }
@@ -41,9 +41,9 @@ export function rideChecks(B, add, opts = {}) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1e-9;
       const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L2));
       const d = Math.hypot(s.ax + dx * t - x, s.az + dz * t - z);
-      if (d <= s.w && (!best || d < best.d)) best = { d, y: s.ya + (s.yb - s.ya) * t };
+      if (d <= s.w && (!best || d < best.d)) best = { d, y: s.ya + (s.yb - s.ya) * t, ext: s.ext };
     }
-    return best ? best.y : null;
+    return best && !best.ext ? best.y : null; // כמו index.js: הקטע הקרוב הוא "המשך" אחרי קצה הגשר — אין סיפון
   };
   // הקרקע הפיזית (vehicles/ground.js + physics.js): גשר מתקבל אם הוא מעל heightAt − 0.5, ואז max(קרקע, גשר)
   const ground = (x, z) => { const h = H(x, z); const b = heightOnRoad(x, z); return b != null && b > h - 0.5 ? Math.max(h, b) : h; };

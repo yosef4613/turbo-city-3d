@@ -1,0 +1,271 @@
+// ציור ואווירה — בדיקת GPU לפי רכיבים (‏?gpuprobe, r6-gpu): בכל נקודת צילום כבדה — מדידה של זמן ה-GPU לפריים
+// (EXT_disjoint_timer_query_webgl2 — כמו ב-?diag; אין — זמן הפריים בשעון הקיר), פעם עם הכול ופעם בלי כל רכיב בתורו:
+// העיבוד שאחרי (post), מעבר הצל, הצל כולו (גם הדגימה), השמיים, המים, הצמחייה, השטח, הכבישים והבסיסים (city), החזיתות,
+// הרכבים והדמויות, סדר הציור הישן (?ro=0), ורזולוציה 70% / 50%. ההפרש מהבסיס = מה שהרכיב עולה ב-GPU האמיתי.
+// הרשתות מוסתרות רק לזמן הציור של הפריים (ומוחזרות מיד אחריו) — המערכות האחרות לא מרגישות כלום.
+// בסוף: דוח בעברית בשכבה על המסך (כפתור העתקה), ב-localStorage (‏tc3d.gpuprobe.last) וב-snapshot().gpuProbe.
+// ‏&probesec=N — שניות מדידה לכל גרסה (ברירת מחדל 1.5) · ‏&probenight — גם בלילה · ‏&probespots=s3,s8 — רק אלה.
+// לא יחד עם ?diag (שתי מדידות TIME_ELAPSED באותו זמן — שגיאת GL).
+
+// נקודות הצילום הכבדות (tests/shots/shots.json): מקום ומבט יחסית ל-POI, השעה ביום ובלילה
+export const PROBE_SPOTS = [
+  { id: 's3', name: 'סמטה בעיר העתיקה', from: ['old_town_market', -35, 1.7, 123], to: ['old_town_market', 20, 5, 96], fov: 62, day: 11, night: 22 },
+  { id: 's8', name: 'שדרות העצמאות', from: ['city_square', 50, 1.7, 118], to: ['city_square', 32, 40, -300], fov: 65, day: 12, night: 22 },
+  { id: 's4', name: 'הגבעות', from: ['hills_lookout', -25, 30, 20], to: ['city_square', 0, 30, 0], fov: 36, day: 16, night: 23 },
+  { id: 's2', name: 'הטיילת והחוף', from: ['promenade', -6, 3, 70], to: ['promenade', -70, 2, -260], fov: 60, day: 18.4, night: 21.5 },
+];
+
+// הגרסאות: id, שם, ומה לכבות. hide — רשתות שמוסתרות (לפי קבוצה עליונה / שם הרשת / שם החומר)
+export const PROBE_VARIANTS = [
+  { id: 'base', name: 'הכול' },
+  { id: 'ro0', name: 'סדר הציור הישן (?ro=0)', sort: false },
+  { id: 'nopost', name: 'בלי עיבוד אחרי (post)', post: false },
+  { id: 'noshpass', name: 'בלי מעבר הצל (המפה לא מצוירת)', shadowPass: false },
+  { id: 'noshadow', name: 'בלי צל בכלל (גם הדגימה)', shadows: false },
+  { id: 'nosky', name: 'בלי שמיים', hide: (t, n, m, o, h) => o === h.sky },
+  { id: 'nowater', name: 'בלי מים', hide: (t, n, m, o, h) => o === h.water || /^render:water/.test(t) || /world-(sea|river|lake)/.test(n) },
+  { id: 'noveg', name: 'בלי צמחייה', hide: (t, n, m) => /^world/.test(t) && /veg|tree|shrub|reed|grass/i.test(n + ' ' + m) },
+  { id: 'noterrain', name: 'בלי השטח (קרקע)', hide: (t, n, m) => /^world/.test(t) && /terrain|world-ground/i.test(n + ' ' + m) },
+  { id: 'nocityflat', name: 'בלי כבישים ובסיסים (city)', hide: (t, n, m) => /^city/.test(t) && /city-(ground|base|marks)/i.test(n + ' ' + m) },
+  { id: 'nofacade', name: 'בלי חזיתות (city-facade)', hide: (t, n, m) => /city-facade/.test(m) },
+  { id: 'nocars', name: 'בלי רכבים ודמויות', hide: (t) => /^(veh|car|vehicle|traffic|player|yosef|npc|police)/i.test(t) },
+  { id: 'res70', name: 'רזולוציה 70%', scale: 0.7 },
+  { id: 'res50', name: 'רזולוציה 50%', scale: 0.5 },
+  { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
+];
+
+const KEY = 'tc3d.gpuprobe.last';
+const med = (a) => { if (!a.length) return -1; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+const f1 = (v) => (v >= 0 ? v.toFixed(1) : '—');
+
+// hooks: setOverride(pose|null), setTime(h)/getTime(), setSort(on), setPost(on), setShadowPass(on), setShadows(on),
+//        setScale(k), meta() → {gpu, canvas, quality, pr}, sky(), water()
+export function createGpuProbe({ ctx, renderer, scene, hooks }) {
+  const params = ctx.params;
+  const SEC = Math.max(0.05, Number(params.get('probesec')) || 1.5);
+  const SETTLE = Math.max(0.05, Number(params.get('probesettle')) || Math.min(1, SEC));
+  const START = Number(params.get('probestart')) || (ctx.test ? 0.2 : 6);
+  // אחרי מעבר לנקודה — האריחים והצמחייה נטענים, והשיידרים מתקמפלים: מחכים לפני הבסיס
+  const WARM = Number(params.get('probewarm')) || (ctx.test ? 0.5 : 4);
+  const want = (params.get('probespots') || '').split(',').filter(Boolean);
+  const spots = PROBE_SPOTS.filter((s) => !want.length || want.includes(s.id));
+  const runs = [];
+  for (const s of spots) {
+    runs.push({ spot: s, tod: s.day, when: 'יום' });
+    if (params.has('probenight')) runs.push({ spot: s, tod: s.night, when: 'לילה' });
+  }
+  const gl = renderer.getContext();
+  let ext = null;
+  try { ext = params.has('diag') ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { ext = null; }
+  const pool = [], pending = [];
+  let active = null; // השאילתה הפתוחה
+  let clock = 0, lastWall = 0;
+  let state = 'wait', ri = 0, vi = 0, phaseT = 0;
+  let cur = null; // {run, variant, gpu: [], wall: []}
+  const results = []; // {spot, when, tod, rows: [{id, name, gpu, wall, n}]}
+  let hidden = [];
+  let hideList = null, hideAge = 0;
+  let overlay = null, done = false, report = '';
+  let origTime = null;
+
+  function status(text) {
+    if (!ctx.el || !ctx.el.game) return;
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.className = 'tc-gpuprobe';
+      overlay.style.cssText = 'position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:min(92vw,760px);max-height:86vh;overflow:auto;'
+        + 'padding:12px 16px;border-radius:12px;background:rgba(10,20,29,0.86);color:#f3f7fa;font:14px/1.5 var(--tc-font, system-ui, sans-serif);direction:rtl;z-index:6;white-space:pre-wrap;pointer-events:auto';
+      ctx.el.game.appendChild(overlay);
+    }
+    overlay.textContent = text;
+  }
+
+  function poseOf(spot) {
+    const W = ctx.api('world');
+    const P = (a) => {
+      const p = W && W.poi && W.poi(a[0]);
+      if (!p) return null;
+      const x = p.x + a[1], z = p.z + a[3];
+      return { x, y: ((W.heightAt && W.heightAt(x, z)) || 0) + a[2], z };
+    };
+    const a = P(spot.from), b = P(spot.to);
+    if (!a || !b) return null;
+    return { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: spot.fov };
+  }
+
+  function applyVariant(v, on) {
+    if (v.sort === false) hooks.setSort(!on);
+    if (v.post === false) hooks.setPost(!on);
+    if (v.shadowPass === false) hooks.setShadowPass(!on);
+    if (v.shadows === false) hooks.setShadows(!on);
+    if (v.scale) hooks.setScale(on ? v.scale : 1);
+    hideList = null;
+  }
+
+  // הרשתות להסתרה בגרסה הנוכחית (מתעדכן כל 30 פריימים — רשתות חדשות נטענות בזמן)
+  function collect(v) {
+    const h = { sky: hooks.sky(), water: hooks.water() };
+    const out = [];
+    scene.traverse((o) => {
+      if (!o.isMesh && !o.isLine && !o.isPoints && !o.isSprite) return;
+      let top = o;
+      while (top.parent && !top.parent.isScene) top = top.parent;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (v.hide(top.name || '', o.name || '', (m && m.name) || '', o, h)) out.push(o);
+    });
+    return out;
+  }
+
+  // ---------- מדידת הזמן ----------
+  function pollQueries() {
+    while (pending.length) {
+      const p = pending[0];
+      let avail = false;
+      try { avail = gl.getQueryParameter(p.q, gl.QUERY_RESULT_AVAILABLE); } catch { avail = true; }
+      if (!avail) break;
+      pending.shift();
+      let disjoint = false;
+      try { disjoint = !!gl.getParameter(ext.GPU_DISJOINT_EXT); } catch { /* */ }
+      if (!disjoint && p.rec) {
+        try { const ns = gl.getQueryParameter(p.q, gl.QUERY_RESULT); p.rec.gpu.push(ns / 1e6); } catch { /* */ }
+      }
+      pool.push(p.q);
+    }
+  }
+
+  // בתחילת הפריים (index.js): מתקדמים במצבים (המצלמה והשעה לנקודה, הגרסה)
+  function begin(real) {
+    if (done) return;
+    const now = performance.now();
+    const wall = lastWall ? (now - lastWall) / 1000 : real;
+    lastWall = now;
+    const manual = ctx.test && !params.has('run');
+    const dt = manual ? real : Math.min(wall, 2.5);
+    clock += dt;
+    if (ext) pollQueries();
+    step(dt, wall);
+  }
+  // מיד לפני פקודות הציור (מפת הסביבה, הצל, הסצנה, post): מסתירים רשתות ופותחים שאילתה
+  function open() {
+    if (done || !cur) return;
+    const v = cur.variant;
+    if (v.hide) {
+      if (!hideList || ++hideAge > 30) { hideList = collect(v); hideAge = 0; }
+      hidden.length = 0;
+      for (const o of hideList) if (o.visible) { o.visible = false; hidden.push(o); }
+    }
+    if (ext && !active) {
+      const q = pool.pop() || gl.createQuery();
+      try { gl.beginQuery(ext.TIME_ELAPSED_EXT, q); active = { q, rec: state === 'measure' ? cur : null }; } catch { pool.push(q); }
+    }
+  }
+  // אחרי הציור: סוגרים את השאילתה ומחזירים את הרשתות
+  function end() {
+    if (active) {
+      try { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push(active); } catch { /* */ }
+      active = null;
+    }
+    for (const o of hidden) o.visible = true;
+    hidden.length = 0;
+  }
+
+  function step(dt, wall) {
+    if (state === 'wait') {
+      status(`בדיקת GPU (?gpuprobe): מתחילים בעוד ${Math.max(0, Math.ceil(START - clock))} שנ׳…`);
+      if (clock < START) return;
+      try { origTime = hooks.getTime(); } catch { origTime = null; }
+      hooks.setScale(1); // רזולוציה מלאה לכל הבדיקה
+      state = 'spot'; ri = 0;
+    }
+    if (state === 'spot') {
+      if (ri >= runs.length) return finish();
+      const r = runs[ri];
+      const pose = poseOf(r.spot);
+      if (!pose) { ri++; return; }
+      hooks.setOverride(pose);
+      hooks.setTime(r.tod);
+      results.push({ spot: r.spot.id, name: r.spot.name, when: r.when, tod: r.tod, rows: [] });
+      vi = 0; state = 'warm'; phaseT = 0;
+      status(`בדיקת GPU: ${r.spot.name} (${r.when}) — טעינה וחימום…\nנקודה ${ri + 1}/${runs.length}`);
+      return;
+    }
+    if (state === 'warm') { phaseT += dt; if (phaseT < WARM) return; state = 'variant'; }
+    if (state === 'variant') {
+      const v = PROBE_VARIANTS[vi];
+      applyVariant(v, true);
+      cur = { variant: v, gpu: [], wall: [] };
+      phaseT = 0; state = 'settle';
+      const r = runs[ri];
+      status(`בדיקת GPU: ${r.spot.name} (${r.when}) — ${v.name}\nנקודה ${ri + 1}/${runs.length} · גרסה ${vi + 1}/${PROBE_VARIANTS.length}`);
+      return;
+    }
+    phaseT += dt;
+    if (state === 'settle') { if (phaseT >= SETTLE) { state = 'measure'; phaseT = 0; } return; }
+    if (state === 'measure') {
+      if (wall > 0 && wall < 2.5) cur.wall.push(wall * 1000);
+      if (phaseT < SEC) return;
+      state = 'drain'; phaseT = 0;
+      return;
+    }
+    if (state === 'drain') {
+      // תוצאות השאילתות מגיעות באיחור של כמה פריימים
+      if (ext && pending.some((p) => p.rec === cur) && phaseT < 1) return;
+      const v = cur.variant;
+      results[results.length - 1].rows.push({ id: v.id, name: v.name, gpu: med(cur.gpu), wall: med(cur.wall), n: cur.gpu.length || cur.wall.length });
+      applyVariant(v, false);
+      cur = null;
+      vi++;
+      state = vi < PROBE_VARIANTS.length ? 'variant' : 'spot';
+      if (state === 'spot') ri++;
+    }
+  }
+
+  function finish() {
+    done = true;
+    state = 'done';
+    hooks.setOverride(null);
+    if (origTime != null) { try { hooks.setTime(origTime); } catch { /* */ } }
+    const M = hooks.meta();
+    const L = [];
+    L.push('בדיקת GPU לפי רכיבים (?gpuprobe) — טורבו סיטי 3D');
+    L.push(`${new Date().toLocaleString('he-IL')} · ${M.gpu} · קנבס ${M.canvas} (pixelRatio ${M.pr}) · איכות ${M.quality}`);
+    L.push(ext ? 'זמן GPU לפריים (EXT_disjoint_timer_query_webgl2), חציון; בסוגריים — ההפרש מהבסיס (מה שהרכיב עולה)' : 'אין מדידת GPU (EXT_disjoint_timer_query_webgl2) — זמן פריים בשעון הקיר, חציון');
+    for (const r of results) {
+      const base = r.rows.find((x) => x.id === 'base'), base2 = r.rows.find((x) => x.id === 'base2');
+      const bv = (x) => (x ? (ext ? x.gpu : x.wall) : -1);
+      // הבסיס — ממוצע של המדידה בהתחלה ובסוף (סחיפה גדולה ביניהן = המדידה לא יציבה)
+      const b = bv(base) >= 0 && bv(base2) >= 0 ? (bv(base) + bv(base2)) / 2 : bv(base);
+      L.push('');
+      L.push(`== ${r.name} (${r.when}, ${r.tod}:00) — בסיס ${f1(b)} מ"ש${base && base.wall > 0 ? ` (פריים ${f1(base.wall)} מ"ש, ${(1000 / base.wall).toFixed(1)} fps)` : ''}`);
+      for (const x of r.rows) {
+        if (x.id === 'base') continue;
+        if (x.id === 'base2') { L.push(`  (הבסיס בהתחלה ${f1(bv(base))}, בסוף ${f1(bv(base2))})`); continue; }
+        const v = ext ? x.gpu : x.wall;
+        const d = b >= 0 && v >= 0 ? v - b : NaN;
+        L.push(`  ${x.name}: ${f1(v)} מ"ש${Number.isFinite(d) ? ` (${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}, ${b > 0 ? Math.round((d / b) * 100) : 0}%)` : ''}`);
+      }
+    }
+    report = L.join('\n');
+    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), timer: !!ext, meta: M, results, report })); } catch { /* */ }
+    try { console.log(report); } catch { /* */ }
+    status(report);
+    if (overlay) {
+      const btn = document.createElement('button');
+      btn.textContent = 'העתק דוח';
+      btn.style.cssText = 'display:block;margin-top:10px;font:inherit;padding:6px 18px;border-radius:8px;border:0;background:#ffcf4a;color:#1b1f24;cursor:pointer';
+      btn.addEventListener('click', () => { try { navigator.clipboard.writeText(report); btn.textContent = 'הועתק'; } catch { /* */ } });
+      overlay.appendChild(btn);
+    }
+  }
+
+  return {
+    begin, open, end,
+    get running() { return !done; },
+    result: () => (done ? { timer: !!ext, results, report } : { running: true, state, spot: ri, variant: vi }),
+    dispose() {
+      for (const o of hidden) o.visible = true;
+      if (overlay) { overlay.remove(); overlay = null; }
+      for (const q of pool) { try { gl.deleteQuery(q); } catch { /* */ } }
+    },
+  };
+}

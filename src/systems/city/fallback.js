@@ -158,6 +158,9 @@ export default function createCityFallback() {
     signals: () => (graph.nodes || []).filter((n) => n.signal).map((n) => ({ nodeId: n.id, x: n.x, z: n.z })),
     breakProp: () => false,
     signalState: () => 'green',
+    // מתגי "זול" של השיידרים (index.js) — בגיבוי אין שיידרים כאלה
+    setCheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
+    cheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
   };
 
   return {
