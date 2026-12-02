@@ -2,6 +2,7 @@
 // 12 הצילומים, 10 הקפיצות (data/activities/stunts.json) ו-40 דפי היומן (data/activities/journal.json).
 // עבודה / מירוץ / צילום → הגדרת משימה רגילה שהמנוע מריץ. קפיצות ודפים — פעילויות חופשיות (בלי "התחלה").
 import { createJumpWatch } from './jump.js';
+import { heb } from './places.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -96,7 +97,7 @@ export function createSide(E, side, acts) {
       return {
         ...base, start: { at: pick }, intro: { kind: g, lines: v.intro || [] },
         steps: [{ id: `job.${job}.s1`, type: 'deliver', pickup: pick, dropoff: drop, cargo, time, radius: 15,
-          objective: job === 'taxi' ? `אסוף נוסע מ${poiName(pick)} וסע ל${poiName(drop)}` : `אסוף ${cargo} מ${poiName(pick)} והבא ל${poiName(drop)}` }],
+          objective: job === 'taxi' ? `אסוף נוסע מ${poiName(pick)} וסע ${heb('ל', poiName(drop))}` : `אסוף ${cargo} מ${poiName(pick)} והבא ${heb('ל', poiName(drop))}` }],
         reward: { money: pay }, payBonus: (t.reward && (t.reward.timeBonus || t.reward.tipForSmooth)) || 0, quote: { distance: Math.round(d), timeLimit: time, dropoff: drop },
         done: [{ do: g, lines: v.done || [] }], fail: { kind: g, lines: v.fail || [] }, variant: v.id || null,
       };

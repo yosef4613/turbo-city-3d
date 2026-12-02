@@ -209,7 +209,8 @@ export function createHud(U) {
   function showBanner({ k, t, s, kind = 'gold', ms = 3800 }) {
     banner.className = 'banner ' + kind;
     banner.style.setProperty('--bd', ms / 1000 + 's');
-    banner.replaceChildren(k ? h('div', { class: 'k', text: k }) : null, h('div', { class: 't', text: t }), h('div', { class: 'rule' }), s ? (s instanceof Node ? h('div', { class: 's' }, s) : h('div', { class: 's', text: s })) : null);
+    // בלי null: ‏replaceChildren היה מציג את המילה "null" (B14)
+    banner.replaceChildren(...[k ? h('div', { class: 'k', text: k }) : null, h('div', { class: 't', text: t }), h('div', { class: 'rule' }), s ? (s instanceof Node ? h('div', { class: 's' }, s) : h('div', { class: 's', text: s })) : null].filter(Boolean));
     void banner.offsetWidth;
     banner.classList.add('on');
   }

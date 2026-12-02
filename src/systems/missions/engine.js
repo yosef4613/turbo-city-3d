@@ -4,7 +4,7 @@
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
 import { ROLES, asGroup, normalizeDef } from './story.js';
-import { resolvePlace, toRoad } from './places.js';
+import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
@@ -155,7 +155,7 @@ export function createEngine(ctx, story, acts) {
     const p = readPos();
     if (p.vid) {
       const v = vehicle(p.vid);
-      if (v && v.type === pickType(role) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
+      if (v && (Number(v.damage) || 0) < 0.999 && v.type === pickType(role) && (!ROLES[role] || !ROLES[role].boat || isBoatType(v.type) || !hasBoats())) { m.vehicles[role] = p.vid; return p.vid; }
     }
     const pose = spawnPose(role, near);
     const vid = spawnVehicle(role, pose, { driver: 'none' });
@@ -168,7 +168,7 @@ export function createEngine(ctx, story, acts) {
     if (!p.vid) return false;
     if (m.vehicles[role] === p.vid) return true;
     const v = vehicle(p.vid);
-    if (v && v.type === pickType(role)) { m.vehicles[role] = p.vid; return true; }
+    if (v && (Number(v.damage) || 0) < 0.999 && v.type === pickType(role)) { m.vehicles[role] = p.vid; return true; }
     return false;
   }
 
@@ -355,7 +355,7 @@ export function createEngine(ctx, story, acts) {
       if (a.kind === 'story' && !announced.has(a.id)) {
         announced.add(a.id);
         const where = a.def.start.at ? placeName(a.def.start.at) : '';
-        api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ב${where}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+        api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
         announced.add('offer:' + a.kind);
         comms.notify(a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
@@ -394,6 +394,7 @@ export function createEngine(ctx, story, acts) {
       if (!ok) return false;
     }
     stats.max = 0;
+    promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
     const from = opts.from ?? resume[def.id] ?? 0;
     delete resume[def.id];
     retry = null;
@@ -630,6 +631,8 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       comms.cancel(def.id);
+      // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
+      if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }
       if (reason !== 'abort') {
         if (s && s.failSay) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
         if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
@@ -649,7 +652,7 @@ export function createEngine(ctx, story, acts) {
     }
     refreshAvailability();
   }
-  const REASONS = { race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
+  const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
     if (!M) return;
@@ -660,6 +663,7 @@ export function createEngine(ctx, story, acts) {
   function doRetry() {
     if (!retry || M) return false;
     const r = retry;
+    { const pv = readPos().vid; const v = pv && vehicle(pv); if (v && (Number(v.damage) || 0) >= 0.8) api('vehicles').repair(pv); }
     return start(r.id, { force: true, from: r.index, def: r.def || undefined, pose: r.pose });
   }
 
@@ -711,12 +715,13 @@ export function createEngine(ctx, story, acts) {
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
     for (const a of [...storyAvail, ...(callWaiting ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
+    // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
     if (near && promptNear !== near.id) {
       promptNear = near.id;
-      comms.notify(`G — ${near.kind === 'story' ? 'להתחלת' : 'התחל'}: ${near.def.title}`, { ms: 3500, now: true });
+      api('ui').showObjective(`לחץ G — ${near.def.title}`);
     } else if (!near && promptNear) {
-      const a = [...storyAvail, ...offers].find((x) => x.id === promptNear);
-      if (!a || !a.at || (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 > 70 * 70) promptNear = null;
+      promptNear = null;
+      api('ui').hideObjective();
     }
   }
 
@@ -748,8 +753,41 @@ export function createEngine(ctx, story, acts) {
     if (ms > stats.max) stats.max = ms;
   }
 
+  // רכבי המשימה: רכב התפקיד (הטנדר, הגרר, האמבולנס…) והרכב הנגרר
+  function missionVids(m) {
+    const out = Object.values(m.vehicles || {});
+    if (m.st && m.st.towVid) out.push(m.st.towVid);
+    return out.filter(Boolean);
+  }
+  const TUTORIAL = new Set(['m01', 'm02', 'm03']);
+  // רכב משימה שהושבת (נהרס / טבע) → כישלון "הרכב הושבת" ו"נסה שוב"; בהדרכה — מתוקן לפני שזה קורה
+  function wreckCheck(dt) {
+    if ((M.wreckT = (M.wreckT || 0) + dt) < 0.5) return false;
+    const step = M.wreckT;
+    M.wreckT = 0;
+    const V = api('vehicles');
+    for (const vid of missionVids(M)) {
+      const v = vehicle(vid);
+      if (!v) continue;
+      const dmg = Number(v.damage) || 0;
+      const tm = V.telemetry ? V.telemetry(vid) : null;
+      const boat = tm && tm.kind === 'boat';
+      if (TUTORIAL.has(M.id) && (dmg > 0.8 || M.wrecked === vid)) {
+        V.repair(vid);
+        M.wrecked = null;
+        comms.notify(((ROLES[roleOf(M, vid)] || {}).name || 'הרכב') + ' תוקן — במשימות הראשונות הוא עמיד', { ms: 3000 });
+        continue;
+      }
+      if (M.wrecked === vid || dmg >= 0.999) return true;
+      if (!boat && tm && tm.inWater) { M.wet = (M.wet || 0) + step; if (M.wet > 4) return true; } else M.wet = 0;
+    }
+    return false;
+  }
+  function roleOf(m, vid) { for (const [r, v] of Object.entries(m.vehicles || {})) if (v === vid) return r; return null; }
+
   function tickMission(dt) {
     if (M.introWait) return;
+    if (wreckCheck(dt)) return finish(false, 'wrecked');
     const s = M.step;
     const H = HANDLERS[s.type] || HANDLERS.drive_to;
     const req = requirement(s);
@@ -784,6 +822,7 @@ export function createEngine(ctx, story, acts) {
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
+    if (type === 'vehicle:destroyed' && M && missionVids(M).includes(e.vid)) M.wrecked = e.vid;
     if (M && M.step && !M.introWait) {
       const H = HANDLERS[M.step.type] || {};
       if (H.event) H.event(M, M.step, M.st, E, type, e);
@@ -908,7 +947,7 @@ export function createEngine(ctx, story, acts) {
     const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), ramps: side.visibleRamps(p, 260) };
     if (!M) {
       for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
-        out.starts.push({ x: a.at.x, z: a.at.z, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e' });
+        out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e' });
       }
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();

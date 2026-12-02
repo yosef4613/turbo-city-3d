@@ -88,3 +88,6 @@ export function toWater(p, anchor, env, poiId) {
   }
   return { x: p.x, z: p.z, heading: 0, poi: poiId };
 }
+
+// אותיות השימוש ב/ל/כ "בולעות" את ה' הידיעה: ב+הטרמינל → בטרמינל, ל+המרינה → למרינה (מ — לא: מהטרמינל)
+export const heb = (p, name) => (name && /^[בלכ]$/.test(p) && name.startsWith('ה') ? p + name.slice(1) : p + (name || ''));
