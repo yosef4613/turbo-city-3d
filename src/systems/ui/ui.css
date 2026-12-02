@@ -103,41 +103,7 @@
 .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
 .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
 
-/* למעלה מימין — כסף וכוכבים */
-.tcui .hud-tr { position: absolute; top: 22px; right: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.tcui .money {
-  position: relative;
-  font: 700 var(--tc-fs-xl) var(--tc-font-num);
-  letter-spacing: 0.5px;
-  line-height: 1;
-  color: var(--tc-ink);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55), 0 0 1px rgba(0, 0, 0, 0.9);
-  padding: 2px 2px 0;
-}
-.tcui .money .cur { color: var(--tc-ok); margin-left: 2px; font-weight: 600; }
-.tcui .money-delta {
-  position: absolute; top: 100%; right: 4px; margin-top: 2px;
-  font: 700 var(--tc-fs-lg) var(--tc-font-num);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
-  animation: tcui-delta 1.9s var(--tc-ease) forwards;
-  white-space: nowrap;
-}
-.tcui .money-delta.plus { color: var(--tc-ok); }
-.tcui .money-delta.minus { color: var(--tc-red); }
-@keyframes tcui-delta { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px); } }
-.tcui .stars { display: flex; gap: 5px; direction: ltr; height: 26px; align-items: center; }
-.tcui .star {
-  width: 24px; height: 24px;
-  clip-path: polygon(50% 0%, 61.8% 35.1%, 98.1% 35.1%, 68.8% 56.8%, 79.4% 91.5%, 50% 70%, 20.6% 91.5%, 31.2% 56.8%, 1.9% 35.1%, 38.2% 35.1%);
-  background: rgba(255, 255, 255, 0.16);
-  transition: background var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease);
-}
-.tcui .stars.idle { opacity: 0; transform: translateY(-4px); }
-.tcui .stars { transition: opacity 400ms var(--tc-ease), transform 400ms var(--tc-ease); }
-.tcui .star.on { background: linear-gradient(180deg, #fff6cf, var(--tc-gold) 45%, var(--ui-gold-deep)); filter: drop-shadow(0 0 6px var(--ui-gold-glow)); }
-.tcui .stars.flash .star.on { animation: tcui-starflash 0.5s steps(2) 6; }
-.tcui .stars.search .star.on { animation: tcui-starpulse 1.2s ease-in-out infinite; }
-@keyframes tcui-starflash { 0% { background: var(--tc-ink); } 100% { background: var(--ui-police-blue); } }
+/* למעלה מימין — הארנק והכוכבים: hud/hud.css (r7-hud) */
 @keyframes tcui-starpulse { 50% { opacity: 0.45; } }
 
 /* הודעות (toast) בתור — מתחת לכסף */

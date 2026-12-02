@@ -53,6 +53,7 @@ export default function createEconomyFallback() {
     collect: () => 0,
     jobs: () => [],
     jobQuote: () => null,
+    career: () => ({ xp: 0, rank: 1, name: '', lo: 0, next: null, progress: 0, max: 1 }),
     chapter: () => 1,
   };
 

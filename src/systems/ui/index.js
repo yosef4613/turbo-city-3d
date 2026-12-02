@@ -11,7 +11,7 @@ import { createFullMap } from './fullmap.js';
 import { createPhone } from './phone.js';
 import { createMenus } from './menus.js';
 
-const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps',
+const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
 const PAL = {
   land: 'land', island: 'island', sea: 'sea', shallow: 'shallow', river: 'river', bld: 'bld', bldEdge: 'bld-edge', casing: 'casing', bridge: 'bridge', rail: 'rail',
@@ -343,6 +343,20 @@ export default function create() {
     if (Math.abs(k - st.k) > 0.005) { st.k = k; root.style.setProperty('--ui-k', String(Math.round(k * 1000) / 1000)); }
   }
 
+  // r7-hud: הגופן (Rubik מ-Google Fonts — רק CSS; העברית כלולה). בלי רשת — נשארים בגופני המערכת שבשרשרת של theme.css.
+  // במצב בדיקה רק עם ?fonts=1 (בדיקות בלי רשת לא ייכשלו על בקשה שנכשלה). כשהגופן נטען — הקנבסים נבנים מחדש.
+  function loadFonts() {
+    if (ctx.test && !ctx.params.has('fonts')) return;
+    if (document.getElementById('tc3d-fonts')) return;
+    const l = document.createElement('link');
+    l.id = 'tc3d-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(l);
+    if (document.fonts && document.fonts.load) {
+      l.onload = () => document.fonts.load('700 20px Rubik', '₪0123 אב').then(() => { if (hud) { U.fontKey = (U.fontKey || 0) + 1; hud.fontsChanged(); } }, () => {});
+    }
+  }
+
   // ===== נתונים (לא חוסמים) =====
   async function loadData() {
     const [chars, stations, chapters] = await Promise.all([
@@ -378,7 +392,8 @@ export default function create() {
   function setBlur(level) {
     if (!root) return;
     const f = ctx.params.get('blur');
-    root.dataset.blur = f === '1' ? 'on' : f === '0' ? 'off' : level === 'high' ? 'on' : 'off';
+    // r7-hud: בכרטיס משולב/חלש (gpuWeak) — בלי טשטוש גם ב-high (backdrop-filter מעל WebGL יקר שם)
+    root.dataset.blur = f === '1' ? 'on' : f === '0' ? 'off' : level === 'high' && !ctx.settings.get('gpuWeak') ? 'on' : 'off';
   }
 
   function wire() {
@@ -388,9 +403,9 @@ export default function create() {
       if (!ctx.test && !ctx.params.has('nomenu') && safe('core', 'mode') === 'play') safe('core', 'setMode', 'menu');
     });
     on('core:saved', (e) => { if (e && e.slot && e.slot !== 'auto') hud.toast('המשחק נשמר', { kind: 'ok', icon: 'save', ms: 1600 }); else hud.toast('נשמר אוטומטית', { kind: 'ok', icon: 'save', ms: 1300 }); saveMetaSet(e && e.slot); });
-    on('core:loaded', () => { hud.setMoney(safe('economy', 'money') || 0); hud.toast('המשחק נטען', { kind: 'ok', ms: 1600 }); });
+    on('core:loaded', () => { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.reload(); hud.toast('המשחק נטען', { kind: 'ok', ms: 1600 }); });
     on('core:save-failed', () => hud.toast('השמירה נכשלה', { kind: 'warn' }));
-    on('money:changed', (e) => { hud.setMoney(e.money, e.delta); phone.refresh(); });
+    on('money:changed', (e) => { hud.setMoney(e.money, e.delta, e.reason); phone.refresh(); });
     on('police:wanted', (e) => { hud.setWanted(e.level | 0, e.prev | 0); if (!e.level) hud.setSearch(null); });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
     // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-F ולוקחים רכב אחר, או תיקון בטלפון
@@ -455,7 +470,11 @@ export default function create() {
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
-    on('business:income', (e) => { if (phone.isOpen && /^(business|bizinfo)$/.test(phone.app)) return; /* באפליקציה — הודעה מסכמת אחת משם */ const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.toast('הכנסה' + (b ? ' מ' + b.name : '') + ': +₪' + (e.amount || 0), { kind: 'ok', icon: 'coin', ms: 2200 }); });
+    // הכנסה מעסק — הבזק עדין בארנק (מטבע מבריק + הסכום הצף עם שם העסק), בלי הודעה בתור (r7-hud)
+    on('business:income', (e) => { const b = (safe('economy', 'businesses') || []).find((x) => x.id === e.id); hud.status.income(b ? b.name : '', e.amount || 0); hud.status.markAssets(); });
+    for (const t of ['business:bought', 'business:sold']) on(t, () => hud.status.markAssets());
+    on('job:completed', () => hud.status.markCareer());
+    on('job:rank', (e) => { const j = (safe('economy', 'jobs') || []).find((x) => x.id === e.job); hud.toast('דרגה חדשה ב' + ((j && j.name) || 'עבודה') + ': ' + (e.name || ''), { kind: 'ok', icon: 'trophy' }); });
     on('economy:unlocked', (e) => { if (UNLOCK_NAME[e.feature]) hud.toast('נפתח: ' + UNLOCK_NAME[e.feature], { kind: 'ok', icon: 'lock' }); });
     on('settings:changed', (e) => { if (e.key === 'showFps' || e.key === '*') fpsEl.style.display = ctx.settings.get('showFps') ? '' : 'none'; });
     on('core:system-fallback', () => { /* המפה נבנית מנתוני העולם — לא תלויה ב-render */ });
@@ -604,7 +623,9 @@ export default function create() {
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
       setBlur(safe('render', 'quality'));
-      hud.setMoney(safe('economy', 'money') || 0);
+      hud.setMoney(safe('economy', 'money') || 0, 0, 'load');
+      hud.status.reload();
+      loadFonts();
       hud.setWanted(safe('police', 'wanted') || 0, 0);
       st.weather = safe('render', 'weather') || 'clear';
       const s0 = safe('audio', 'station');
@@ -697,7 +718,7 @@ export default function create() {
     save: () => ({ messages: st.messages.slice(-80) }),
     load(slice) {
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
-      if (hud) hud.setMoney(safe('economy', 'money') || 0);
+      if (hud) { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.markCareer(true); hud.status.markAssets(); }
     },
     snapshot: () => ({
       open: isOpen(),

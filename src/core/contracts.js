@@ -9,7 +9,7 @@ export const API_CONTRACT = {
   player: ['mode', 'position', 'vehicle', 'enter', 'exit', 'teleport', 'setControlEnabled', 'controlEnabled', 'nearPois', 'cameraCut', 'cameraMode'],
   traffic: ['count', 'density', 'setDensity', 'signal', 'clearArea', 'isAi', 'spawnAi', 'release', 'transit', 'boardBus'],
   missions: ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob'],
-  economy: ['money', 'can', 'add', 'spend', 'upgradeCatalog', 'upgrades', 'buyUpgrade', 'repairCost', 'repair', 'paint', 'businesses', 'buyBusiness', 'unlock', 'unlocked'],
+  economy: ['money', 'can', 'add', 'spend', 'upgradeCatalog', 'upgrades', 'buyUpgrade', 'repairCost', 'repair', 'paint', 'businesses', 'buyBusiness', 'unlock', 'unlocked', 'career'],
   police: ['wanted', 'setWanted', 'addHeat', 'clear', 'units', 'setEnabled', 'searchArea'],
   audio: ['play', 'stop', 'engine', 'unlock', 'stations', 'station', 'setStation', 'nextStation', 'nowPlaying', 'ticker', 'say', 'speaking', 'stopVoice', 'ctxState', 'preload', 'lineReady', 'line'],
   npc: ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'],
