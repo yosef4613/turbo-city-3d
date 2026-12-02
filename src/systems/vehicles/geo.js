@@ -32,8 +32,8 @@ export class GeoBuilder {
   }
   get count() { return this.n; }
   _grow(min) {
-    let cap = this.cap * 2;
-    while (cap < min) cap *= 2;
+    let cap = Math.ceil(this.cap * 1.5) + 16;
+    while (cap < min) cap = Math.ceil(cap * 1.5);
     for (const [k, w] of LAYOUT) { const a = new Float32Array(cap * w); a.set(this['_' + k].subarray(0, this.n * w)); this['_' + k] = a; }
     this.cap = cap;
   }

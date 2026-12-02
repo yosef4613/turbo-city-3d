@@ -172,7 +172,7 @@ export function prebuildCars(types = null) {
       const t1 = performance.now();
       while (k < list.length && performance.now() - t1 < 12) {
         const info = list[k++];
-        buildCar(info, false); buildCar(info, true);
+        linkL1(info, buildCar(info, false)); buildCar(info, true);
         const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
         for (const lv of [false, 1, true]) buildWheel(info.r, info.tw, style, lv, info);
       }
@@ -182,23 +182,58 @@ export function prebuildCars(types = null) {
   });
 }
 
+// בנייה מראש "בזמן פנוי" (requestIdleCallback): מיד אחרי הטעינה, דגם אחד בכל חלון פנוי של ≥ 28 מ"ש — כך שהופעה
+// ראשונה של דגם בתנועה לא בונה רשת באמצע צעד (קפיצה + הקצאות). לא כופה אף פעם בנייה בזמן משחק; prebuildCars()
+// (מ-vehicles.prewarm) משלים את מה שנשאר, מאחורי מסך הטעינה.
+const IDLE_ORDER = ['sedan', 'hatch', 'suv', 'taxi', 'minivan', 'ev', 'luxury', 'pickup', 'police', 'truck', 'bus', 'sport', 'jeep', 'ambulance', 'tow', 'firetruck', 'wedge', 'comet', 'oldpickup'];
+function idlePrebuild() {
+  if (typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') return;
+  let k = 0;
+  const next = (dl) => {
+    while (k < IDLE_ORDER.length && dl.timeRemaining() >= 28) {
+      const info = mkInfo(IDLE_ORDER[k]);
+      if (info && !CACHE.has(info.id + ':0')) {
+        buildCar(info, false);
+        const style = info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
+        for (const lv of [false, 1]) buildWheel(info.r, info.tw, style, lv, info);
+        break; // דגם אחד לחלון; הרחוק (L2) — בחלון הבא
+      }
+      if (info && !CACHE.has(info.id + ':2')) { buildCar(info, true); buildWheel(info.r, info.tw, info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy'), true, info); }
+      k++;
+    }
+    if (k < IDLE_ORDER.length) window.requestIdleCallback(next);
+  };
+  window.requestIdleCallback(next);
+}
+idlePrebuild();
+
 function buildCarNow(info, level) {
   const out = buildLevel(info, level);
   if (level === 0) {
     LOOK.set(info.id, lookData(out.S, info, out.door));
-    // רמת הביניים (40–70 מ'): look.js מחליף אליה לפי המרחק
-    const l1 = buildCar(info, 1);
-    for (const k of ['shell', 'glass', 'detail', 'lights']) {
-      out[k].userData.tcLv = 0; out[k].userData.tcAlt = l1[k];
-      l1[k].userData.tcLv = 1; l1[k].userData.tcAlt = out[k];
-    }
-    out.l1 = l1;
+    // רמת הביניים (40–70 מ'): look.js מחליף אליה לפי המרחק. בדפדפן — בזמן פנוי (לא באמצע צעד שבו הדגם הופיע);
+    // עד שהיא מוכנה, הרכב פשוט נשאר ב-L0
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function' && !CACHE.has(info.id + ':1')) {
+      window.requestIdleCallback(() => linkL1(info, out), { timeout: 4000 });
+    } else linkL1(info, out);
   }
   return out;
 }
+function linkL1(info, out) {
+  if (out.l1) return;
+  const l1 = buildCar(info, 1);
+  for (const k of ['shell', 'glass', 'detail', 'lights']) {
+    out[k].userData.tcLv = 0; out[k].userData.tcAlt = l1[k];
+    l1[k].userData.tcLv = 1; l1[k].userData.tcAlt = out[k];
+  }
+  out.l1 = l1;
+}
+// גודל התחלתי לבונים לפי הרמה (קודקודים) — כמעט בלי הגדלות והעתקות
+const CAPS = [[20000, 3600, 11000, 2400], [5600, 700, 64, 300], [2400, 300, 16, 120]];
+const builders = (level) => { const c = CAPS[level]; return { shell: new GeoBuilder(c[0]), glass: new GeoBuilder(c[1]), detail: new GeoBuilder(c[2]), lights: new GeoBuilder(c[3]) }; };
 
 function buildLevel(info, level) {
-  const B = { shell: new GeoBuilder(), glass: new GeoBuilder(), detail: new GeoBuilder(), lights: new GeoBuilder() };
+  const B = builders(level);
   const glows = [];
   const dm = info.d, ds = info.ds;
   let S;
@@ -211,7 +246,7 @@ function buildLevel(info, level) {
     const Sc = makeShape(cd, cds, info.kind);
     const cab = { ...info, d: cd, ds: cds, doors: null, cabOnly: true };
     const offZ = (cabL - dm.L) / 2;
-    const sub = { shell: new GeoBuilder(), glass: new GeoBuilder(), detail: new GeoBuilder(), lights: new GeoBuilder() };
+    const sub = builders(Math.max(1, level));
     const g0 = glows.length;
     skin(Sc, cab, sub, level);
     if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); buildCabin(Sc, cab, sub); } else lodTrim(Sc, cab, sub, glows, level);
