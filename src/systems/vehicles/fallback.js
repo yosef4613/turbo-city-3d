@@ -115,7 +115,22 @@ export default function createVehiclesFallback() {
       return true;
     },
     get: (id) => (list.has(id) ? pub(list.get(id)) : null),
+    // כמו במערכת המלאה (r6-cpu): לתוך אובייקט של הקורא
+    getInto(id, o) {
+      const v = list.get(id);
+      if (!v || !o) return null;
+      o.id = v.id; o.type = v.type; o.x = v.x; o.y = v.y; o.z = v.z; o.heading = v.heading; o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.driver = v.driver; o.damage = v.damage;
+      return o;
+    },
+    telemetryInto(id, o) { const t = o ? api.telemetry(id) : null; return t ? Object.assign(o, t) : null; },
     list: () => [...list.values()].map(pub),
+    listInto(arr) {
+      if (!arr) return null;
+      let n = 0;
+      for (const v of list.values()) { arr[n] = Object.assign(arr[n] || {}, pub(v)); n++; }
+      arr.length = n;
+      return arr;
+    },
     nearest(x, z, r = 6, filter) {
       let best = null, bd = r * r;
       for (const v of list.values()) {

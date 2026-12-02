@@ -32,8 +32,9 @@ const DEF_MIX = [['sedan', 1]];
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
 const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
-// דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3): עד near — כל צעד; עד mid — כל 2; מעבר — כל far (באיכות נמוכה farLow)
-const TIER = { near: 80, mid: 170, hyst: 10, far: 3, farLow: 4 };
+// דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3; r6-cpu: 60/15/4Hz): עד near — כל צעד; עד mid — כל midK צעדים;
+// מעבר — כל far (באיכות נמוכה farLow). בין העדכונים הרכב נוסע בפקודות האחרונות (הפיזיקה של vehicles רצה בכל צעד)
+const TIER = { near: 80, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };
 
 export default function create() {
   let ctx = null;
@@ -293,6 +294,8 @@ export default function create() {
     pseudos.length = 0;
   }
   const po = { s: 0, d: 0, i: 0, dist: 0 };
+  // r6-cpu: מאגרים לקריאות בלי הקצאה (vehicles.getInto / telemetryInto, player.positionInto)
+  const _g = {}, _tl = {}, _pp = {}, _list = [];
   // מכשול: רשומה בכל נתיב שהוא נוגע בו. cache — לרכב חונה: אותן רשומות בלי הטלה מחדש
   const EMPTY = [];
   function pushPseudo(ref, ln, s, lat, len, w, v, along) {
@@ -378,7 +381,8 @@ export default function create() {
       const g = list[li];
       if (!SIREN_TYPES.has(g.type) || Math.abs(g.speed) < 3) continue;
       if ((g.x - focus.x) ** 2 + (g.z - focus.z) ** 2 > 330 * 330) continue;
-      const tl = V().telemetry ? V().telemetry(g.id) : null;
+      const Vt = V();
+      const tl = Vt.telemetryInto ? Vt.telemetryInto(g.id, _tl) : Vt.telemetry ? Vt.telemetry(g.id) : null;
       const on = tl && tl.siren != null ? !!tl.siren : g.type === 'police' && wanted > 0;
       if (!on) continue;
       const pc = policePool.pop() || { x: 0, z: 0, h: 0, v: 0, vid: null };
@@ -395,7 +399,8 @@ export default function create() {
     } else addObstacle('player', focus.x, focus.z, focus.h, focus.v, 0.8, 0.8, null);
     // vehicles.list מקצה רשומה לכל רכב — פעם אחת בכל 6 צעדים לשתי הבחירות (היו שתי קריאות)
     if (stepNo % 6 === 1) {
-      const list = V().list() || EMPTY;
+      const Vl = V();
+      const list = (Vl.listInto ? Vl.listInto(_list) : Vl.list()) || EMPTY;
       pickOthers(list);
       // רכבי חירום עם צפירה (vehicles.telemetry.siren): ניידות, אמבולנסים, כבאיות — גם של השחקן ושל התנועה עצמה
       pickPolice(list);
@@ -409,9 +414,10 @@ export default function create() {
       if (po.s < -a.len || po.s > ov.opp.L + a.len) continue;
       pushPseudo(a.ovRef, ov.opp, po.s, po.d, a.len, a.wid, a.v, -a.v);
     }
+    const Vo = V();
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
-      const g = V().get(o.id);
+      const g = Vo.getInto ? Vo.getInto(o.id, _g) : Vo.get(o.id);
       if (!g) continue;
       addObstacle(o.id, g.x, g.z, g.heading, g.speed, o.len, o.w, o);
     }
@@ -633,7 +639,7 @@ export default function create() {
     const Vv = V();
     // השחקן
     const P = ctx.api('player');
-    const pp = P && P.position ? P.position() : null;
+    const pp = P ? (P.positionInto ? P.positionInto(_pp) : P.position ? P.position() : null) : null;
     if (pp && Number.isFinite(pp.x)) {
       focus.x = pp.x; focus.z = pp.z; focus.h = pp.heading || 0; focus.v = pp.speed || 0; focus.ok = true;
       focus.mode = P.mode ? P.mode() : 'drive';
@@ -653,9 +659,9 @@ export default function create() {
       // היסטרזיס: גבול הדרגה זז 10 מ' לכיוון הדרגה הנוכחית
       let k = 1;
       if (a.owner === 'traffic' && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
-        const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= 2 ? TIER.hyst : -TIER.hyst;
+        const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= TIER.midK ? TIER.hyst : -TIER.hyst;
         const n = TIER.near + hn, m = TIER.mid + hm;
-        k = d2 < n * n ? 1 : d2 < m * m ? 2 : farK;
+        k = d2 < n * n ? 1 : d2 < m * m ? TIER.midK : farK;
       }
       a.tierK = k;
       a.tick = k === 1 || (stepNo + a.id) % k === 0;
@@ -665,7 +671,7 @@ export default function create() {
         if (ds > 0 && a.s + ds < a.lane.L) { a.s += ds; a.x += Math.sin(a.h) * ds; a.z -= Math.cos(a.h) * ds; }
         continue;
       }
-      const g = Vv.get(a.vid);
+      const g = Vv.getInto ? Vv.getInto(a.vid, _g) : Vv.get(a.vid);
       if (!g || g.driver !== 'ai') { dropAgent(a, false); continue; }
       a.x = g.x; a.z = g.z; a.h = g.heading; a.v = g.speed;
     }
@@ -1053,6 +1059,20 @@ export default function create() {
       ctx.on('vehicle:despawned', (e) => { const a = e && byVid.get(e.vid); if (a) dropAgent(a, false); });
     },
     update,
+    // r6-cpu (בקשה מ-HANDOFF): השחקן מתחיל ליד רחבת שדה התעופה — מסך הטעינה ממתין גם ללוגואים של הצי
+    // (fleet.preload), כמו city.prewarm לשלטים; עד 12 שנ׳. רחוק מהשדה — לא ממתינים
+    async prewarm() {
+      const ap = transit && transit.airport;
+      if (!ap || !ap.fleet || !ap.fleet.preload) return null;
+      let p = null;
+      try { const P = ctx.api('player'); p = P && P.position ? P.position() : null; } catch { p = null; }
+      if (!p || !Number.isFinite(p.x) || !(ap.fleet.near && ap.fleet.near(p.x, p.z))) return null;
+      const t0 = performance.now();
+      let timer = null;
+      const capped = await Promise.race([Promise.resolve(ap.fleet.preload()).then(() => false, () => false), new Promise((r) => { timer = setTimeout(() => r(true), 12000); })]);
+      clearTimeout(timer);
+      return { fleetMs: Math.round(performance.now() - t0), capped };
+    },
     frame(alpha, real) {
       // השכבה הרחוקה (farcars.js, קריאת ציור אחת): רכבים רחוקים במקום הרכב המלא (אחרי frame של vehicles — היא קודמת
       // לנו בסדר המערכות), ובתוך transit.frame — קרונות ואוניות רחוקים; end סוגר את הפריים

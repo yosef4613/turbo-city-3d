@@ -60,7 +60,8 @@ export function withAirport(transit, { ctx, world, root }) {
       const fg = root.getObjectByName('airport-fleet');
       const cam = R.camera();
       if (fg && cam && cam.isCamera) {
-        cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+        // (r6-cpu: עם מערכת הקואורדינטות ועומק הפוך — בלי זה מישורי הקרוב/הרחוק יוצאים מתירניים והצי מעבר ל-camera.far לא הוסתר)
+        cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth);
         let vis = _fr.intersectsBox(_box);
         if (!vis) for (const p of ops.planes()) { if (p.y > layout.ground + 25) { _sph.center.set(p.x, p.y, p.z); if (_fr.intersectsSphere(_sph)) { vis = true; break; } } }
         fg.visible = vis;

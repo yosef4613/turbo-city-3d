@@ -25,6 +25,7 @@ export default function create() {
   let prompt = null, promptT = 0;
   let savedNear = null;
   let lastValid = null, lastVeh = null;
+  const _pos = {};
   let stats = { far: 0, near: 0, interior: 0 };
   let blockPolys = [];
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -213,12 +214,26 @@ export default function create() {
   }
 
   function inBlocked(X, Z, pad = 0) {
-    const l = toLocal(X, Z);
+    // r6-cpu: בלי אובייקטים ומערכים בכל קריאה (נקרא בכל צעד ליד הבית)
+    const c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY);
+    const dx = X - cfg.origin[0], dz = Z - cfg.origin[1];
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
     for (const p of blockPolys) {
-      if (pointIn(l.x, l.z, p)) return true;
-      if (pad > 0) for (const [ox, oz] of [[pad, 0], [-pad, 0], [0, pad], [0, -pad]]) if (pointIn(l.x + ox, l.z + oz, p)) return true;
+      if (pointIn(lx, lz, p)) return true;
+      if (pad > 0 && (pointIn(lx + pad, lz, p) || pointIn(lx - pad, lz, p) || pointIn(lx, lz + pad, p) || pointIn(lx, lz - pad, p))) return true;
     }
     return false;
+  }
+  // r6-cpu: רדיוס סביב הבית (במערכת המקומית) — רחוק ממנו אין קירות לבדוק ואין דלת
+  let farR2 = -1;
+  function nearHome(X, Z) {
+    if (farR2 < 0) {
+      let r = 0;
+      for (const p of blockPolys) for (const q of p) r = Math.max(r, Math.hypot(q[0], q[1]));
+      if (doorOut) r = Math.max(r, Math.hypot(doorOut.x - cfg.origin[0], doorOut.z - cfg.origin[1]));
+      farR2 = (r + 12) * (r + 12);
+    }
+    return (X - cfg.origin[0]) ** 2 + (Z - cfg.origin[1]) ** 2 < farR2;
   }
 
   function compileNow() {
@@ -260,8 +275,16 @@ export default function create() {
       if (promptT > 0) { promptT -= dt; if (promptT <= 0) prompt = null; }
       const input = ctx.input;
       if (!inside) {
-        const p = call('player', 'position');
+        const P = api('player');
+        const p = P && (P.positionInto ? P.positionInto(_pos) : P.position && P.position());
         if (!p) return;
+        // רחוק מהבית: רק המיקום האחרון (במקום), בלי בדיקות קירות ודלת
+        if (!nearHome(p.x, p.z)) {
+          const m = call('player', 'mode');
+          if (m === 'foot') { if (lastValid) { lastValid.x = p.x; lastValid.z = p.z; } else lastValid = { x: p.x, z: p.z }; }
+          else if (m === 'drive') { if (lastVeh) { lastVeh.x = p.x; lastVeh.z = p.z; } else lastVeh = { x: p.x, z: p.z }; }
+          return;
+        }
         const mode = call('player', 'mode');
         // לא נכנסים לקירות של הבית (ברגל וברכב)
         if (mode === 'foot') {

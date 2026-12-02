@@ -95,13 +95,32 @@ export function initDyn(v, pose, ground) {
   if (!s.boat) {
     const wx = info.d.W / 2 - info.tw / 2 - 0.02 + (info.ds.pt || 0.3) * 0.02;
     for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) {
-      v.wheels.push({ lx: sx * wx, ly: info.r + s.susp - s.comp0 - s.comY, lz: z - s.comZ, front, left: sx < 0, c: s.comp0, sLen: s.susp - s.comp0, contact: true, slip: 0, slipL: 0, spin: 0, spinV: 0, load: 0, wx: 0, wy: 0, wz: 0, skid: 0 });
+      // r6-cpu: כל השדות מראש ובאותו סדר (gh, prevC, cdot, t, vL, skidLast, _acc נוספו קודם בדרך) — צורה אחת לכל
+      // הגלגלים ב-V8, ושדות מספריים נשמרים כ-double בלי קופסה (קודם: deopt "wrong map" והקצאה בכל כתיבה)
+      v.wheels.push({ lx: sx * wx, ly: info.r + s.susp - s.comp0 - s.comY, lz: z - s.comZ, front, left: sx < 0, c: s.comp0, sLen: s.susp - s.comp0, contact: true, slip: 0, slipL: 0, spin: 0, spinV: 0, load: 0, wx: 0, wy: 0, wz: 0, skid: 0,
+        gh: 0.5, prevC: 0.5, cdot: 0.5, t: 0.5, vL: NaN, skidLast: null, _acc: 0.5 });
+      const w0 = v.wheels[v.wheels.length - 1];
+      w0.gh = 0; w0.prevC = 0; w0.cdot = 0; w0.t = 0; w0._acc = 0;
     }
   }
   v.steer = 0; v.gear = 1; v.rpm = s.idle; v.shift = 0; v.dir = 1; v.revHold = 0;
   v.nitro = s.nitroCap; v.nitroOn = false; v.air = false; v.airT = 0; v.airGap = 0; v.airStart = null; v.airSpin = 0;
   v.slip = 0; v.beta = 0; v.load = 0; v.onGround = true; v.flipT = 0; v.inWater = false; v.waterT = 0; v.hbT = 0; v.driftT = 0;
+  // r6-cpu: שדות שמקבלים ערכים עשרוניים — כבר עכשיו כ-double (ולא באמצע המשחק, כשהמעבר מ"שלם" ל-double מחליף את
+  // הצורה ב-V8 ומפיל את הקוד הממוטב של stepFull/stepSimple — "wrong map")
+  primeDoubles(v, V_DBL);
+  for (const w of v.wheels) primeDoubles(w, W_DBL);
   place(v, pose, ground);
+}
+const V_DBL = ['speed', 'heading', 'steer', 'rpm', 'shift', 'revHold', 'nitro', 'airT', 'airGap', 'airSpin', 'slip', 'beta', 'load', 'flipT', 'waterT', 'hbT', 'driftT', 'still', 'damage', 'rpmT', 'lastHitT', 'lastHitDv', '_d2', '_gx', '_gz', '_pitch', '_sxX', '_sxZ', '_acc'];
+const W_DBL = ['lx', 'ly', 'lz', 'c', 'sLen', 'slip', 'slipL', 'spin', 'spinV', 'load', 'wx', 'wy', 'wz', 'skid', 'gh', 'prevC', 'cdot', 't', '_acc'];
+export function primeDoubles(o, keys) {
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i], x = o[k];
+    if (typeof x !== 'number') continue;
+    o[k] = 0.5;
+    o[k] = x;
+  }
 }
 
 // מציב את הרכב על הקרקע בכיוון heading, במנוחה
@@ -178,8 +197,12 @@ function controlsFor(v, dt) {
   if (keys && (Math.abs(target) > lim + 1e-3 || Math.abs(v.steer) > lim + 1e-3)) rate = Math.max(rate, 4.5);
   const dS = clamp(target - v.steer, -rate * dt, rate * dt);
   v.steer += dS;
-  return { thr, brk, hb: c.handbrake ? 1 : 0, boost: c.boost ? 1 : 0, steer: steerIn, keys };
+  // r6-cpu: אובייקט אחד לשימוש חוזר (נקרא פעם אחת לרכב בצעד, לא נשמר)
+  const o = _ctl;
+  o.thr = thr; o.brk = brk; o.hb = c.handbrake ? 1 : 0; o.boost = c.boost ? 1 : 0; o.steer = steerIn; o.keys = keys;
+  return o;
 }
+const _ctl = { thr: 0, brk: 0, hb: 0, boost: 0, steer: 0, keys: false };
 
 function gearbox(v, thr, dt, vDrive) {
   const s = v.ph;
@@ -256,9 +279,9 @@ const planeY = (bp, x, z) => bp.h + bp.gx * (x - bp.cx) + bp.gz * (z - bp.cz);
 export function stepFull(v, dt, E) {
   const s = v.ph;
   const ctl = controlsFor(v, dt);
-  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y); return stepBoat(v, dt, E, ctl); }
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y, v._gi || (v._gi = {})); return stepBoat(v, dt, E, ctl); }
   const info = v.info;
-  const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY);
+  const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY, v._gi || (v._gi = {}));
   v.gnd = g0;
   _n.set(g0.nx, g0.ny, g0.nz);
   const mu0 = s.mu * g0.mu;
@@ -333,7 +356,8 @@ export function stepFull(v, dt, E) {
     const denom = _n.dot(up);
     // שלב 1: מתלים
     let nC = 0, nDrive = 0;
-    for (const w of v.wheels) {
+    for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+      const w = _WH[_wi];
       const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
       let gh = E.ground.height(M.x, M.z, M.y - w.ly - s.comY);
       if (bp) { const by = planeY(bp, M.x, M.z); if (M.y > by - 1.2) gh = Math.max(gh, by); }
@@ -618,8 +642,9 @@ function postStep(v, dt, E) {
     } else { v.inWater = false; v.waterKill = false; }
   }
   // סיבוב הגלגלים (לציור) והחלקה — מעודכן כאן, נקרא ב-frame
-  for (const w of v.wheels) {
-    const target = (w.contact ? (w.vL != null ? w.vL : v.speed) : w.spinV * s.r) / s.r;
+  for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+    const w = _WH[_wi];
+    const target = (w.contact ? (w.vL === w.vL ? w.vL : v.speed) : w.spinV * s.r) / s.r; // vL: NaN עד המגע הראשון
     const extra = w.slipL > 0 ? w.slipL * 30 * sgn(v.speed || 1) * (v.dir) : 0;
     w.spinV = w.contact ? target + extra : w.spinV * (1 - dt * 0.5);
     if (v.controls.handbrake && !w.front) w.spinV = 0;
@@ -720,7 +745,19 @@ function stepBoat(v, dt, E, ctl) {
 export function stepSimple(v, dt, E) {
   const s = v.ph;
   const ctl = controlsFor(v, dt);
-  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y); stepBoat(v, dt, E, ctl); return; }
+  if (s.boat) { v.gnd = E.ground.info(v.p.x, v.p.z, v.p.y, v._gi || (v._gi = {})); stepBoat(v, dt, E, ctl); return; }
+  // r6-cpu: עומד במקום עם בלם (רכב של התנועה ברמזור / בפקק): הצעד המלא לא משנה כלום חוץ מהסל"ד — המהירות נשארת 0,
+  // הכיוון לא זז (yawRate = 0), והגובה והנטייה נדגמים מאותה קרקע באותה נקודה. מדלגים על שאילתות הקרקע, בתנאי שהצעד
+  // הקודם היה מלא באותה נקודה בדיוק (לא הוזז מבחוץ — התנגשות / teleport) והמנוע בהילוך ראשון בלי החלפה
+  if (v.speed === 0 && ctl.thr <= 0 && (ctl.hb || ctl.brk > 0.05) && v.dir > 0 && v.gear === 1 && !(v.shift > 0) && !v.inWater
+    && v._restX === v.p.x && v._restZ === v.p.z && v._restY === v.p.y) {
+    v.rpm += (Math.max(s.idle, v.rpmT) - v.rpm) * Math.min(1, dt * 10);
+    v.load = 0;
+    v._gn = (v._gn || 0) + 1;
+    v._rest = true; // גם בלי התנגשות סטטית בצעד הזה: לא זז — לא נכנס לקיר (נדחף — יוצא מהמסלול הזה)
+    return;
+  }
+  v._rest = false;
   const fwdV = v.speed;
   const R = gearbox(v, ctl.thr, dt, fwdV);
   const rpm = clamp(v.rpmT, s.idle, s.redline);
@@ -757,7 +794,7 @@ export function stepSimple(v, dt, E) {
   let g0 = v.gnd;
   v._gn = (v._gn || 0) + 1;
   if (!g0 || v._gn > 8 || (ox - v._gx) ** 2 + (oz - v._gz) ** 2 > 9) {
-    g0 = E.ground.info(ox, oz, v.p.y - s.comY);
+    g0 = E.ground.info(ox, oz, v.p.y - s.comY, v._gi || (v._gi = {}));
     v.gnd = g0; v._gn = 0; v._gx = ox; v._gz = oz;
   } else E.ground.setCurrent(g0);
   let hf = E.ground.height(ox + fx * half, oz + fz * half, v.p.y), hr = E.ground.height(ox - fx * half, oz - fz * half, v.p.y);
@@ -778,11 +815,14 @@ export function stepSimple(v, dt, E) {
   v.vel.set(fx * nv, 0, fz * nv);
   v.w.set(0, -yawRate, 0);
   v.slip = 0; v.beta = 0; v.onGround = true; v.air = false;
-  for (const w of v.wheels) {
+  for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+    const w = _WH[_wi];
     w.contact = true; w.c = s.comp0; w.sLen = s.susp - s.comp0; w.slip = 0; w.slipL = 0; w.skid = 0;
     w.spinV = nv / s.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
   }
   const wy = E.ground.water(v.p.x, v.p.z);
   const depth = wy == null ? -1 : wy - gy;
   if (depth > 0.3 && !v.inWater) { v.inWater = true; E.emit('vehicle:in-water', { vid: v.id }); } else if (depth <= 0.3) v.inWater = false;
+  // נקודת המנוחה (לדילוג בצעד הבא) — רק כשהצעד הזה לא הזיז את הרכב
+  if (nv === 0) { v._restX = v.p.x; v._restZ = v.p.z; v._restY = v.p.y; } else v._restX = NaN;
 }

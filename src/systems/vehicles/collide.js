@@ -14,7 +14,7 @@ export function createStatic() {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     const a = new Float64Array(pts.length * 2);
     pts.forEach(([x, z], i) => { a[i * 2] = x; a[i * 2 + 1] = z; if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z; });
-    const P = { pts: a, minX, maxX, minZ, maxZ, h, base, top: base + h, id, kind };
+    const P = { pts: a, minX, maxX, minZ, maxZ, h, base, top: base + h, id, kind, _mk: 0 };
     const idx = polys.push(P) - 1;
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
       const k = key(i, j);
@@ -23,17 +23,18 @@ export function createStatic() {
     }
     return P;
   }
-  const seen = new Set();
+  // r6-cpu: סימון "כבר נבדק" בתוך המצולע (מונה) — במקום Set שמתרוקן בכל קריאה (לכל רכב בכל צעד) ומקצה מחדש
+  let mark = 0;
   function near(minX, maxX, minZ, maxZ, out) {
     out.length = 0;
-    seen.clear();
+    mark++;
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
       const l = grid.get(key(i, j));
       if (!l) continue;
-      for (const idx of l) {
-        if (seen.has(idx)) continue;
-        seen.add(idx);
-        const P = polys[idx];
+      for (let k = 0; k < l.length; k++) {
+        const P = polys[l[k]];
+        if (P._mk === mark) continue;
+        P._mk = mark;
         if (P.maxX < minX || P.minX > maxX || P.maxZ < minZ || P.minZ > maxZ) continue;
         out.push(P);
       }
