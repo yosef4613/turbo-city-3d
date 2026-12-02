@@ -250,6 +250,7 @@ function glowMaterial() {
         float a = texture2D(map, vec2(dirl ? vUv.x - 2.0 : vUv.x, vUv.y)).a;
         float f = dirl ? smoothstep(0.55, 0.97, vF) : smoothstep(0.08, 0.7, vF);
         gl_FragColor = vec4(vC * a * opacity * f, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
