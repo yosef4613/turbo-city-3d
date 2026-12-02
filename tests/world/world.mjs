@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // בדיקת מערכת העולם (world): Playwright על dist (צריך npm run build קודם).
 // heightAt זהה למחולל (1000 נקודות) · מהירות heightAt · השאלות (מים, רובע, משטח, כביש קרוב, אזור) ·
-// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
+// תקציב הציור של השטח+מים+צמחייה (≤ 120 קריאות, ≤ 700 אלף משולשים; ב-low ‏≤ 20 / ≤ 130 אלף) · ‏player_home ובלי צמחייה
+// במגרש הבית וברחבת שדה התעופה · גיבוי בכוח וכשל בריצה · בלי שגיאות קונסול.
 // שימוש: node tests/world/world.mjs [--shots <dir>]
 import path from 'node:path';
 import fs from 'node:fs';
@@ -100,6 +101,21 @@ try {
     ok('surfaceAt: מים, דשא, חול וסלע במפה', q.surf.water > 0 && q.surf.grass > 0 && (q.surf.sand > 0 || q.beachSurf === 'sand'), JSON.stringify(q.surf) + ' חוף: ' + q.beachSurf);
     ok('query: רובע, משטח, שטחים ומקומות באזור', q.query && q.query.district && q.query.pois.some((p) => p.id === 'city_square'), `${q.query.surface}, שטחים: ${q.query.areas.map((a) => a.id).join(',')}, עצים: ${q.query.trees}`);
     ok('normalAt/size/waterLevel/raycastGround', q.n.y > 0.5 && q.size[0] === 4000 && q.wl === 0 && Math.abs(q.rg - q.h) < 1e-9);
+
+    // סבב 4: ‏player_home (מ-home) ברשימת המקומות של world; בלי עצים במגרש הבית וברחבת שדה התעופה של city
+    const hk = await page.evaluate(() => {
+      const T = window.__TC3D, W = T.api('world'), H = T.api('home');
+      T.step(1);
+      const hp = W.poi('player_home'), hi = H && H.info ? H.info() : null, t = W.poi('airport_terminal');
+      return {
+        hp, hi: !!hi, n: W.pois().length,
+        homeTrees: hi ? W.query(hi.x, hi.z, 14).trees : -1,
+        apronTrees: t ? W.query(t.x, t.z + 70, 25).trees : -1,
+        removed: T.state().world.treesRemoved,
+      };
+    });
+    ok('player_home ב-world.pois · בלי עצים במגרש הבית וברחבה', hk.hp && hk.hp.id === 'player_home' && Number.isFinite(hk.hp.x) && hk.homeTrees === 0 && hk.apronTrees === 0,
+      `מקומות ${hk.n}, עצים: בית ${hk.homeTrees}, רחבה ${hk.apronTrees}, הוסרו ${hk.removed}`);
 
     // תקציב הציור: רק השטח, המים והצמחייה (שאר המערכות מוסתרות), בנקודות הצילום של העולם + מבט נמוך בפארק
     const views = [

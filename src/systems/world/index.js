@@ -15,6 +15,7 @@ import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
+import { airportKeepOut, homeKeepOut } from './keepout.js';
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -36,7 +37,7 @@ export function validateWorld(w) {
 export default function create() {
   let ctx = null;
   let world = null;
-  let pois = DEFAULT_POIS;
+  let pois = DEFAULT_POIS, basePois = DEFAULT_POIS, homePoi = null;
   let masks = null, districts = null, areas = null, roads = null, poiGrid = null;
   let material = null, terrain = null, veg = null, water = null, areas3d = null;
   let pendingError = null;
@@ -54,6 +55,20 @@ export default function create() {
     rebuildVegetation();
   };
   const onQuality = () => { lastCam.set(1e9, 0, 1e9); };
+  // ה-POI של הבית (player_home) — מ-home, שעולה אחרי world: באירוע home:ready, ובדיקה מדי פעם ב-update (גם home
+  // בגיבוי, או אירוע שהוחמץ). נוסף לרשימת המקומות של world (pois/poi/query) — סבב 4
+  let homeTry = 0;
+  function syncHomePoi() {
+    let p = null;
+    try { const h = ctx.api('home'); p = h && typeof h.poi === 'function' ? h.poi() : null; } catch (e) { p = null; }
+    if (!p || !p.id || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
+    if (homePoi && homePoi.x === p.x && homePoi.z === p.z) return true;
+    homePoi = { id: p.id, kind: p.kind || 'place', name: p.name, x: p.x, z: p.z, heading: p.heading, radius: p.radius, building: null };
+    pois = basePois.filter((q) => q.id !== homePoi.id).concat([homePoi]);
+    poiGrid = pointGrid(pois, (q) => [q.x, q.z], 64);
+    return true;
+  }
+  const onHomeReady = () => { syncHomePoi(); };
   // שחזור הקשר WebGL: אטלס העצים הרחוקים צויר ל-render target — התוכן שלו אבד, אופים מחדש (סבב 3)
   let glCanvas = null;
   const onGlRestored = () => { try { rebuildVegetation(); } catch (e) { pendingError = e; } };
@@ -199,8 +214,15 @@ export default function create() {
       world = await ctx.data.parts('world/world');
       validateWorld(world);
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
+      basePois = pois;
       if (world) {
         masks = buildMasks(world);
+        // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
+        for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
+        try {
+          const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
+          for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
+        } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
         districts = polyIndex(world.districts);
         areas = polyIndex(world.areas);
         roads = roadIndex(world.roads);
@@ -220,12 +242,16 @@ export default function create() {
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:quality', onQuality);
+      ctx.on('home:ready', onHomeReady);
       glCanvas = ctx.api('render').canvas ? ctx.api('render').canvas() : null;
       if (glCanvas) glCanvas.addEventListener('webglcontextrestored', onGlRestored);
       ctx.log(`עולם: מסכות ${Math.round(t1 - t0)} מ"ש, שטח ${Math.round(t2 - t1)} מ"ש, ${veg.count} עצים, Workers: ${terrain.stats.workers}`);
       ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
     },
-    update() {},
+    update() {
+      // ה-POI של הבית — עד שנמצא (כל 30 צעדים; עלות זניחה)
+      if (!homePoi && (homeTry++ % 30) === 0) syncHomePoi();
+    },
     frame(alpha, real) {
       if (pendingError) { const e = pendingError; pendingError = null; throw e; }
       time += Math.min(0.1, real || 0);
@@ -254,6 +280,7 @@ export default function create() {
       tiles: terrain ? terrain.stats.lod.slice() : [0, 0, 0],
       pending: terrain ? terrain.stats.pending : 0,
       trees: veg ? veg.count : 0,
+      treesRemoved: veg ? veg.stats.removed : 0, // בשטח בלי צמחייה (שדה התעופה, מגרש הבית)
       treesNear: veg ? veg.stats.near : 0,
       treesMid: veg ? veg.stats.mid : 0,
       treesFar: veg ? veg.stats.far : 0,
@@ -262,7 +289,7 @@ export default function create() {
       water: waterMode,
     }),
     dispose() {
-      if (ctx) { ctx.off('core:system-fallback', reAdd); ctx.off('render:quality', onQuality); }
+      if (ctx) { ctx.off('core:system-fallback', reAdd); ctx.off('render:quality', onQuality); ctx.off('home:ready', onHomeReady); }
       if (glCanvas) { glCanvas.removeEventListener('webglcontextrestored', onGlRestored); glCanvas = null; }
       ctx && ctx.api('render') && ctx.api('render').remove(root);
       if (terrain) terrain.dispose();

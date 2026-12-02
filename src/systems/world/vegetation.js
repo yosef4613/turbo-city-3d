@@ -179,6 +179,14 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     cTmp.setRGB(tint[0] * br * (1 + warm), tint[1] * br, tint[2] * br * (1 - warm));
     tCol[i * 3] = cTmp.r; tCol[i * 3 + 1] = cTmp.g; tCol[i * 3 + 2] = cTmp.b;
   }
+  // עצים בשטח בלי צמחייה (masks.keptOut: שדה התעופה של city, מגרש הבית — סבב 4): נשארים בנתונים (count), אבל
+  // המקום שלהם "רחוק מאוד" — אף פעם לא בטווח (בלי ענף נוסף בלולאות הרענון), וגם לא ב-treesNear
+  let removed = 0;
+  if (masks && masks.keptOut) for (let i = 0; i < NT; i++) {
+    if (!masks.keptOut(tPos[i * 3], tPos[i * 3 + 2], 2.5)) continue;
+    tPos[i * 3] = 1e7; tPos[i * 3 + 2] = 1e7;
+    removed++;
+  }
   const leaf = createLeafAtlas();
   const treeMat = windMaterial({ vertexColors: true, side: THREE.DoubleSide }, uniforms, leaf);
   treeMat.name = 'world-trees';
@@ -426,7 +434,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, n * 3); im.instanceColor.needsUpdate = true;
     if (extra) { extra.clearUpdateRanges(); extra.addUpdateRange(0, n); extra.needsUpdate = true; }
   };
-  const stats = { near: 0, mid: 0, far: 0, shrubs: 0, reeds: 0, grass: 0, pendingShrub: 0, pendingGrass: 0 };
+  const stats = { near: 0, mid: 0, far: 0, shrubs: 0, reeds: 0, grass: 0, pendingShrub: 0, pendingGrass: 0, removed };
   // list: [blockArr...]; מעתיק מופעים ברדיוס מהמקום n0 ועד cap (לא כולל), ומחזיר את הסוף. row ≥ 0 — שורת השליפה (pull)
   function fillAt(im, n0, list, cap, maxR2, cx, cz, row = -1) {
     let n = n0;
