@@ -42,6 +42,7 @@ const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (�
 const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 24000;
 // סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
 const INT_DIST = { high: 420, medium: 280, low: 110 };
+const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {
   let inside = false;
@@ -95,6 +96,7 @@ export default function create() {
   let farDist = FAR.high, midDist = MID.high, far2Dist = FAR2.high;
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
+  let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -975,12 +977,25 @@ export default function create() {
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
-      brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
+      brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
         if (props.signAtlas) props.signAtlas.refresh();
         if (props.bbAtlas) props.bbAtlas.refresh();
         if (lm && lm.onBrands) lm.onBrands();
       }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
       brands.loadCrests(['TRB', 'NML']).then(() => { if (lm && lm.onCrests) lm.onCrests(); }).catch(() => {});
+    },
+    // מסך הטעינה (core/systems.prewarmAll): קבצי המותגים, ולוגואי שדה התעופה כשמתחילים ליד הטרמינל — נטענים, מצוירים
+    // ועולים לכרטיס כאן, ולא בדקה הראשונה של המשחק (דוח GPU: התקיעות בעלייה — רק מהלוגואים). לכל היותר PREWARM_MS.
+    async prewarm() {
+      if (fb) return null;
+      const t0 = performance.now();
+      const jobs = [];
+      if (brandsP) jobs.push(brandsP.catch(() => null));
+      try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
+      let timer = null;
+      const capped = await Promise.race([Promise.all(jobs).then(() => false), new Promise((r) => { timer = setTimeout(() => r(true), PREWARM_MS); })]);
+      clearTimeout(timer);
+      return { ms: Math.round(performance.now() - t0), jobs: jobs.length, capped };
     },
     update(dt) {
       if (fb) return;
