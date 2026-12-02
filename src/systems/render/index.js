@@ -565,6 +565,19 @@ export default function createRender() {
 
       applyQuality(quality, false);
 
+      // קומפילציה מבחוץ (למשל home.compileNow): בלי מאגר יעד three מקמפל לקנבס (sRGB + טון) — תוכנית שהציור
+      // האמיתי (למאגר ה-HDR הליניארי של ה-postfx) לא משתמש בה, ועוד קומפילציה בציור הראשון. כמו ב-prewarm:
+      // מקמפלים מול מאגר הקלט של ה-postfx. ‏compileAsync קורא ל-this.compile — עובר גם הוא דרך כאן.
+      {
+        const origCompile = renderer.compile.bind(renderer);
+        renderer.compile = function (s, c, t) {
+          const buf = post && post.composer && post.composer.inputBuffer;
+          if (!buf || renderer.getRenderTarget()) return origCompile(s, c, t);
+          renderer.setRenderTarget(buf);
+          try { return origCompile(s, c, t); } finally { renderer.setRenderTarget(null); }
+        };
+      }
+
       on(window, 'resize', resize);
       on(renderer.domElement, 'webglcontextlost', onLost, false);
       on(renderer.domElement, 'webglcontextrestored', onRestored, false);

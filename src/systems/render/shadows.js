@@ -59,7 +59,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
   const prevBeforeRender = scene.onBeforeRender;
   scene.onBeforeRender = function (r, sc, cam, rt) {
     if (prevBeforeRender) prevBeforeRender.call(this, r, sc, cam, rt);
-    if (cullPending) { cullPending = false; cullCasters(); }
+    if (cullPending) { cullPending = false; if (csm && q && q.tight) cullCasters(); }
   };
 
   function patchDefault(cascades) {
@@ -71,6 +71,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
   // restored — אחרי שחזור הקשר WebGL: מפות הצל הישנות כבר לא קיימות (לא משחררים, רק מסירים)
   function build(level, restored = false) {
     q = SHADOW_Q[level] || SHADOW_Q.high;
+    cullPending = false;
     if (csm) disposeCsm(restored);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
