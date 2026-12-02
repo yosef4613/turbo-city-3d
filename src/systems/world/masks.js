@@ -108,6 +108,8 @@ export function buildMasks(world) {
   const A2 = NA * NA;
   const sand = new Uint8Array(A2), lawn = new Uint8Array(A2), paved = new Uint8Array(A2), asphalt = new Uint8Array(A2);
   const road = new Uint8Array(A2), bld = new Uint8Array(A2);
+  // keep — שטחים בלי צמחייה שנוספים מבחוץ (keepout.js: שדה התעופה של city, מגרש הבית) — addKeepOut
+  const keep = new Uint8Array(A2);
   let runway = null;
   for (const a of world.areas || []) {
     if (!Array.isArray(a.poly) || a.poly.length < 3) continue;
@@ -172,26 +174,33 @@ export function buildMasks(world) {
     texC[k + 3] = 255;
   }
 
+  // תא תפוס ברדיוס pad סביב (x,z) לפי test(k)
+  const anyIn = (x, z, pad, test) => {
+    const cs = MAP / NA;
+    const i0 = Math.floor((x - pad) / cs), i1 = Math.floor((x + pad) / cs);
+    const j0 = Math.floor((z - pad) / cs), j1 = Math.floor((z + pad) / cs);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (i < 0 || j < 0 || i >= NA || j >= NA) continue;
+      if (test(j * NA + i)) return true;
+    }
+    return false;
+  };
+  const occTest = (k) => road[k] || bld[k] || paved[k] > 128 || asphalt[k] > 128 || keep[k];
+  const keepTest = (k) => keep[k] > 0;
+
   return {
-    sand, lawn, paved, asphalt, road, bld, dIdx, dists, texA, texB, texC, runway,
+    sand, lawn, paved, asphalt, road, bld, keep, dIdx, dists, texA, texB, texC, runway,
     // דגימה (הקרוב) בערכי 0..1
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
       if (i < 0 || j < 0 || i >= N || j >= N) return 0;
       return arr[j * N + i] / 255;
     },
-    // תפוס (כביש או בניין) ברדיוס קטן — לצמחייה
-    occupied(x, z, pad = 1) {
-      const cs = MAP / NA;
-      const i0 = Math.floor((x - pad) / cs), i1 = Math.floor((x + pad) / cs);
-      const j0 = Math.floor((z - pad) / cs), j1 = Math.floor((z + pad) / cs);
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        if (i < 0 || j < 0 || i >= NA || j >= NA) continue;
-        const k = j * NA + i;
-        if (road[k] || bld[k] || paved[k] > 128 || asphalt[k] > 128) return true;
-      }
-      return false;
-    },
+    // תפוס (כביש, בניין, ריצוף/אספלט, או שטח בלי צמחייה) ברדיוס קטן — לשיחים ולדשא
+    occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
+    // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
+    keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
+    addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) rasterPolygon(keep, NA, poly, 255); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
       if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL;

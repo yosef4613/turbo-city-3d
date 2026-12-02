@@ -1,6 +1,8 @@
 // הצמחייה: 11,128 העצים מ-props.trees (InstancedMesh לכל סוג ולכל רמת פירוט + billboard אחד לכל העצים הרחוקים),
 // שיחים וקנים (נוצרים דטרמיניסטית בבלוקים של 128 מ' לפי המסכות), ודשא קרוב (בלוקים של 32 מ' סביב המצלמה).
 // הכול נבנה בקוד. ה-billboard — "צילום" של העץ הקרוב לאטלס (render target) בזמן הטעינה, בלי קובצי תמונה.
+// low (סבב 4): כל הצמחייה הקרובה (עצים מכל הסוגים, שיחים, קנים) — InstancedMesh אחד ב"שליפת קודקודים" (ראו pull),
+// כך שבראשי: קריאה אחת לקרובים + אחת ל-billboard; בצל: קריאה אחת. רשת ריקה (count = 0) — מוסתרת (בלי קריאה ריקה).
 import * as THREE from 'three';
 import { heightAt, isWater } from '../../shared/terrain.js';
 import { TREE_TYPES, buildTreeGeometries, buildBushGeometry, buildReedGeometry, buildGrassGeometry, createLeafAtlas } from './trees.js';
@@ -22,7 +24,7 @@ const QUALITY = {
   medium: { near: 120, mid: 600, far: 2400, nearCap: 260, shrubR: 180, shrubCap: 2200, grassR: 45, grassCap: 4500 },
   // low (סבב 4, יעד 45 fps על HD 620): בלי רמת הביניים — אחרי העצים הקרובים (LOD0, עם צל) ישר ה-billboard
   // (קריאת ציור אחת לכל העצים הרחוקים); צל רק לעצים הקרובים (עד ~55 מ'), לא לשיחים
-  low: { near: 55, mid: 0, far: 1500, nearCap: 90, shrubR: 100, shrubCap: 600, grassR: 0, grassCap: 0, lowShadow: true },
+  low: { near: 55, mid: 0, far: 1500, nearCap: 90, shrubR: 100, shrubCap: 600, grassR: 0, grassCap: 0, lowShadow: true, pull: true },
 };
 
 // אטלס העלים: R = בהירות, G = כיסוי. alpha שלא "נמס" במיפמפים רחוקים
@@ -35,6 +37,18 @@ const LEAF_MAP = `
   diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.25; }
 #endif`;
 
+// הרוח בקודקודים: sway — 0 בגזע → 1 בקצות (aSway, או ערך שנשלף); הפאזה לפי מקום המופע
+const windGlsl = (sway) => `
+#ifdef USE_INSTANCING
+vec2 tcP = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+#else
+vec2 tcP = vec2(0.0);
+#endif
+float tcPh = tcP.x * 0.13 + tcP.y * 0.17;
+float tcW = ${sway} * uWind;
+transformed.x += tcW * (sin(uTime * 1.6 + tcPh) * 0.7 + sin(uTime * 3.3 + tcPh * 1.7) * 0.3);
+transformed.z += tcW * cos(uTime * 1.25 + tcPh) * 0.6;`;
+
 // רוח בקודקודים (aSway) + פרמטר זמן
 function windMaterial(opts, uniforms, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({}, opts, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
@@ -45,18 +59,51 @@ function windMaterial(opts, uniforms, atlas) {
     sh.uniforms.uWind = uniforms.uWind;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-#ifdef USE_INSTANCING
-vec2 tcP = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
-#else
-vec2 tcP = vec2(0.0);
-#endif
-float tcPh = tcP.x * 0.13 + tcP.y * 0.17;
-float tcW = aSway * uWind;
-transformed.x += tcW * (sin(uTime * 1.6 + tcPh) * 0.7 + sin(uTime * 3.3 + tcPh * 1.7) * 0.3);
-transformed.z += tcW * cos(uTime * 1.25 + tcPh) * 0.6;`);
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + windGlsl('aSway'));
     // בלי היפוך הנורמל בצד האחורי (עלים דו־צדדיים מוארים כמו הצד הקדמי)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+  };
+  return m;
+}
+
+// "שליפת קודקודים" (low, סבב 4): הקודקוד נשלף מטקסטורת הנתונים uVtx — שורה aRow (חתיכה של PC קודקודים),
+// 3 טקסלים לקודקוד: (מקום, aSway) · (נורמל, u) · (צבע, v). כך עצים מכל הסוגים ושיחים — באותה קריאת ציור
+const PULL_DECL = 'attribute float aRow;\nuniform highp sampler2D uVtx;';
+const PULL_FETCH = `int tcI = gl_VertexID * 3; int tcRw = int(aRow + 0.5);
+vec4 tcV0 = texelFetch(uVtx, ivec2(tcI, tcRw), 0);
+vec4 tcV1 = texelFetch(uVtx, ivec2(tcI + 1, tcRw), 0);
+vec4 tcV2 = texelFetch(uVtx, ivec2(tcI + 2, tcRw), 0);
+vec2 tcUv = vec2(tcV1.w, tcV2.w);`;
+// אותו מראה כמו windMaterial (עלים, רוח, נורמל דו־צדדי); הצבע: צבע הקודקוד × צבע המופע
+function pullMaterial(uniforms, vtx, atlas) {
+  const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide }, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
+  m.customProgramCacheKey = () => 'tc-veg-pull';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uniforms.uTime;
+    sh.uniforms.uWind = uniforms.uWind;
+    sh.uniforms.uVtx = vtx;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + PULL_DECL + '\nuniform float uTime;\nuniform float uWind;')
+      .replace('#include <uv_vertex>', PULL_FETCH + '\n#ifdef USE_MAP\nvMapUv = tcUv;\n#endif')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= tcV2.rgb;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = tcV1.xyz;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = tcV0.xyz;' + windGlsl('tcV0.w'));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', LEAF_MAP)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+  };
+  return m;
+}
+// חומר העומק (הצל) לשליפה — כמו חומר העומק של העצים (בלי רוח); three מעתיק אליו map/alphaMap/alphaTest מהחומר הראשי
+function pullDepthMaterial(vtx, atlas) {
+  const m = new THREE.MeshDepthMaterial(Object.assign({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }, atlas ? { alphaMap: atlas, alphaTest: 0.5 } : {}));
+  m.customProgramCacheKey = () => 'tc-veg-pull-depth';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uVtx = vtx;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + PULL_DECL)
+      .replace('#include <uv_vertex>', PULL_FETCH + '\n#ifdef USE_MAP\nvMapUv = tcUv;\n#endif\n#ifdef USE_ALPHAMAP\nvAlphaMapUv = tcUv;\n#endif')
+      .replace('#include <begin_vertex>', 'vec3 transformed = tcV0.xyz;');
   };
   return m;
 }
@@ -131,6 +178,14 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const br = 0.86 + r2 * 0.26, warm = (r0 - 0.5) * 0.08;
     cTmp.setRGB(tint[0] * br * (1 + warm), tint[1] * br, tint[2] * br * (1 - warm));
     tCol[i * 3] = cTmp.r; tCol[i * 3 + 1] = cTmp.g; tCol[i * 3 + 2] = cTmp.b;
+  }
+  // עצים בשטח בלי צמחייה (masks.keptOut: שדה התעופה של city, מגרש הבית — סבב 4): נשארים בנתונים (count), אבל
+  // המקום שלהם "רחוק מאוד" — אף פעם לא בטווח (בלי ענף נוסף בלולאות הרענון), וגם לא ב-treesNear
+  let removed = 0;
+  if (masks && masks.keptOut) for (let i = 0; i < NT; i++) {
+    if (!masks.keptOut(tPos[i * 3], tPos[i * 3 + 2], 2.5)) continue;
+    tPos[i * 3] = 1e7; tPos[i * 3 + 2] = 1e7;
+    removed++;
   }
   const leaf = createLeafAtlas();
   const treeMat = windMaterial({ vertexColors: true, side: THREE.DoubleSide }, uniforms, leaf);
@@ -220,10 +275,67 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
 
   // ---------- שיחים וקנים ----------
   const bushMat = treeMat;
-  const bushes = mk(buildBushGeometry(), QUALITY.high.shrubCap, bushMat, true); bushes.name = 'shrubs';
+  const bushGeo = buildBushGeometry(), reedGeo = buildReedGeometry(), grassGeo = buildGrassGeometry();
+  const bushes = mk(bushGeo, QUALITY.high.shrubCap, bushMat, true); bushes.name = 'shrubs';
   bushes.userData.shadowMaxDist = 120; // שיחים — צל רק קרוב
-  const reeds = mk(buildReedGeometry(), Math.round(QUALITY.high.shrubCap / 2), bushMat, false); reeds.name = 'reeds';
-  const grass = mk(buildGrassGeometry(), QUALITY.high.grassCap, bushMat, false); grass.name = 'grass';
+  const reeds = mk(reedGeo, Math.round(QUALITY.high.shrubCap / 2), bushMat, false); reeds.name = 'reeds';
+  const grass = mk(grassGeo, QUALITY.high.grassCap, bushMat, false); grass.name = 'grass';
+
+  // ---------- low: כל הצמחייה הקרובה בקריאת ציור אחת (שליפת קודקודים) ----------
+  // הגאומטריות (LOD0 של 6 העצים, שיח, קנים, דשא) בטקסטורת נתונים אחת (RGBA32F), מחולקות לחתיכות של PC קודקודים —
+  // שורה לכל חתיכה. מופע = חתיכה: המטריצה והצבע של העץ/השיח + מספר השורה (aRow). קודקודי ריפוד — אפס (משולש
+  // מנוון). העצים ראשונים ואחריהם השיחים/הקנים/הדשא: במעבר הצל — רק העצים (count זמני ב-onBeforeShadow).
+  // ‏BatchedMesh לא מתאים: ב-ANGLE/D3D11 ה-multi-draw שלו הוא קריאה לכל מופע.
+  const PC = 114; // שיח = חתיכה אחת בדיוק; עץ — 7–13 חתיכות (ריפוד ממוצע ~7%)
+  const pullKinds = TREE_TYPES.map((t) => geos[t].lod0).concat([bushGeo, reedGeo, grassGeo]);
+  const NTY0 = TREE_TYPES.length, K_BUSH = NTY0, K_REED = NTY0 + 1, K_GRASS = NTY0 + 2;
+  const kRow = new Int32Array(pullKinds.length), kN = new Int32Array(pullKinds.length);
+  let pullRows = 0, maxTreeN = 0;
+  pullKinds.forEach((g, k) => {
+    kRow[k] = pullRows; kN[k] = Math.ceil(g.attributes.position.count / PC); pullRows += kN[k];
+    if (k < NTY0) maxTreeN = Math.max(maxTreeN, kN[k]);
+  });
+  const VW = PC * 3, vdat = new Float32Array(VW * pullRows * 4);
+  pullKinds.forEach((g, k) => {
+    const a = g.attributes, P = a.position.array, Nn = a.normal.array, Cc = a.color.array, U = a.uv.array, Sw = a.aSway.array;
+    for (let v = 0; v < a.position.count; v++) {
+      const o = ((kRow[k] + Math.floor(v / PC)) * VW + (v % PC) * 3) * 4;
+      vdat[o] = P[v * 3]; vdat[o + 1] = P[v * 3 + 1]; vdat[o + 2] = P[v * 3 + 2]; vdat[o + 3] = Sw[v];
+      vdat[o + 4] = Nn[v * 3]; vdat[o + 5] = Nn[v * 3 + 1]; vdat[o + 6] = Nn[v * 3 + 2]; vdat[o + 7] = U[v * 2];
+      vdat[o + 8] = Cc[v * 3]; vdat[o + 9] = Cc[v * 3 + 1]; vdat[o + 10] = Cc[v * 3 + 2]; vdat[o + 11] = U[v * 2 + 1];
+    }
+  });
+  const vtex = new THREE.DataTexture(vdat, VW, pullRows, THREE.RGBAFormat, THREE.FloatType);
+  vtex.needsUpdate = true;
+  const vtxU = { value: vtex };
+  const PT_CAP = QUALITY.low.nearCap * maxTreeN; // חתיכות העצים
+  const PULL_CAP = PT_CAP + QUALITY.low.shrubCap + Math.round(QUALITY.low.shrubCap / 2) + QUALITY.low.grassCap;
+  const pullMat = pullMaterial(uniforms, vtxU, leaf);
+  pullMat.name = 'world-veg-near';
+  const pullDepth = pullDepthMaterial(vtxU, leaf);
+  const pgeo = new THREE.BufferGeometry();
+  // position — רק מספר הקודקודים לקריאה; normal — כדי ש-three לא יעבור להצללה שטוחה (בלי vNormal). שניהם לא נקראים בשיידר
+  pgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PC * 3), 3));
+  pgeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(PC * 3), 3));
+  const rowAttr = new THREE.InstancedBufferAttribute(new Float32Array(PULL_CAP), 1);
+  rowAttr.setUsage(THREE.DynamicDrawUsage);
+  pgeo.setAttribute('aRow', rowAttr);
+  const pull = new THREE.InstancedMesh(pgeo, pullMat, PULL_CAP);
+  pull.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  pull.setColorAt(0, new THREE.Color(1, 1, 1));
+  pull.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  pull.count = 0; pull.visible = false;
+  pull.castShadow = true; pull.receiveShadow = true;
+  pull.customDepthMaterial = pullDepth;
+  pull.frustumCulled = false;
+  pull.userData.tcShadowSet = true;
+  pull.userData.shadowMaxDist = 200;
+  pull.renderOrder = -1;
+  pull.name = 'veg-near';
+  let pullTrees = 0, pullAll = 0; // חתיכות העצים / כל המופעים
+  pull.onBeforeShadow = () => { pull.count = pullTrees; };
+  pull.onAfterShadow = () => { pull.count = pullAll; };
+  group.add(pull);
 
   const SB = 128, GB = 32;
   const shrubBlocks = new Map(), grassBlocks = new Map();
@@ -298,7 +410,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const castBase = [];
   group.traverse((o) => { if (o.isInstancedMesh) castBase.push(o); });
   function applyShadows() {
-    for (const o of castBase) o.castShadow = !Q.lowShadow || near.includes(o);
+    for (const o of castBase) o.castShadow = !Q.lowShadow || near.includes(o) || o === pull;
     uniforms.uTilt.value = Q.lowShadow ? 1 : 0;
   }
   applyShadows();
@@ -312,16 +424,22 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const sList = [], bushL = [], reedL = [], gl = [];
   let sortX = 0, sortZ = 0;
   const byDist = (p, q2) => (Math.hypot(p[0] - sortX, p[2] - sortZ) || 0) - (Math.hypot(q2[0] - sortX, q2[2] - sortZ) || 0);
-  const commit = (im, n) => {
+  // רשת ריקה — מוסתרת: בלי קריאת ציור ריקה (החלפת תוכנית ומדים בלי ציור), גם במעבר הצל (סבב 4)
+  // extra — מאפיין מופע נוסף לעדכון (aRow של pull, aCell של ה-billboard)
+  const commit = (im, n, extra = null) => {
     im.count = n;
+    im.visible = n > 0;
+    if (!n) return;
     im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true;
     im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, n * 3); im.instanceColor.needsUpdate = true;
+    if (extra) { extra.clearUpdateRanges(); extra.addUpdateRange(0, n); extra.needsUpdate = true; }
   };
-  const stats = { near: 0, mid: 0, far: 0, shrubs: 0, reeds: 0, grass: 0, pendingShrub: 0, pendingGrass: 0 };
-  function fill(im, list, cap, maxR2, cx, cy, cz) {
-    // list: [blockArr...]; מעתיק עד cap מופעים ברדיוס
-    let n = 0;
-    const arr = im.instanceMatrix.array, carr = im.instanceColor.array;
+  const stats = { near: 0, mid: 0, far: 0, shrubs: 0, reeds: 0, grass: 0, pendingShrub: 0, pendingGrass: 0, removed };
+  // list: [blockArr...]; מעתיק מופעים ברדיוס מהמקום n0 ועד cap (לא כולל), ומחזיר את הסוף. row ≥ 0 — שורת השליפה (pull)
+  function fillAt(im, n0, list, cap, maxR2, cx, cz, row = -1) {
+    let n = n0;
+    cap = Math.min(cap, im.instanceMatrix.count);
+    const arr = im.instanceMatrix.array, carr = im.instanceColor.array, rw = row >= 0 ? im.geometry.attributes.aRow.array : null;
     for (let li = 0; li < list.length; li++) {
       const a = list[li];
       for (let k = 0; k < a.length && n < cap; k += 9) {
@@ -333,13 +451,90 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
         arr[o + 8] = sn; arr[o + 9] = 0; arr[o + 10] = c; arr[o + 11] = 0;
         arr[o + 12] = a[k]; arr[o + 13] = a[k + 1]; arr[o + 14] = a[k + 2]; arr[o + 15] = 1;
         carr[n * 3] = a[k + 5]; carr[n * 3 + 1] = a[k + 6]; carr[n * 3 + 2] = a[k + 7];
+        if (rw) rw[n] = row;
         n++;
       }
     }
-    im.count = n;
-    im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n * 16); im.instanceMatrix.needsUpdate = true;
-    im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, n * 3); im.instanceColor.needsUpdate = true;
     return n;
+  }
+  function fill(im, list, cap, maxR2, cx, cz) {
+    const n = fillAt(im, 0, list, cap, maxR2, cx, cz);
+    commit(im, n);
+    return n;
+  }
+
+  // ---------- סיווג העצים (סבב 4) ----------
+  // לולאות קטנות ויציבות: בלולאות על כל 11,128 העצים כל ההשוואות רצות בכל איטרציה (בלי ענף נדיר) — V8 ממטב
+  // אותן (OSR) עם משוב מלא כבר ברענון הראשון. ענף שלא רץ לפני המיטוב ("Insufficient type feedback") גרם
+  // ל-deopt חוזר בכל רענון — והלולאה רצה במפרש, עם מספר עשרוני "מאוגרף" (הקצאה) לכל חישוב.
+  // tCat: 3 קרוב · 2 בינוני · 1 billboard · 0 מחוץ לטווח. nearL/midL — רשימות האינדקסים (בלי ענף: כותבים תמיד, מקדמים לפי התנאי)
+  const tCat = new Uint8Array(NT), nearL = new Int32Array(NT), midL = new Int32Array(NT);
+  let nNear = 0, nMid = 0, pullN = 0;
+  function countNear(cx, cy, cz, r2) {
+    let cnt = 0;
+    for (let i = 0; i < NT; i++) {
+      const dx = tPos[i * 3] - cx, dy = tPos[i * 3 + 1] - cy, dz = tPos[i * 3 + 2] - cz;
+      cnt += dx * dx + dy * dy + dz * dz < r2 ? 1 : 0;
+    }
+    return cnt;
+  }
+  function classify(cx, cy, cz, n2, m2, f2) {
+    let nn = 0, nm = 0;
+    for (let i = 0; i < NT; i++) {
+      const dx = tPos[i * 3] - cx, dy = tPos[i * 3 + 1] - cy, dz = tPos[i * 3 + 2] - cz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      const a = d2 < n2, b = d2 < m2, f = d2 < f2;
+      const c = a ? 3 : b ? 2 : f ? 1 : 0;
+      tCat[i] = c;
+      nearL[nn] = i; nn += c === 3 ? 1 : 0;
+      midL[nm] = i; nm += c === 2 ? 1 : 0;
+    }
+    nNear = nn; nMid = nm;
+  }
+  // low: עץ קרוב = kN[t] מופעים (חתיכות) ב-pull עם אותה מטריצה וצבע; בלי מקום (לא אמור לקרות) — ל-billboard
+  function nearToPull(nn) {
+    const pm = pull.instanceMatrix.array, pcl = pull.instanceColor.array, prw = rowAttr.array;
+    let pn = 0, pt = 0;
+    for (let j = 0; j < nn; j++) {
+      const i = nearL[j], t = tType[i], kn = kN[t];
+      if (pn + kn > PT_CAP) { tCat[i] = 1; continue; }
+      for (let c = 0, r = kRow[t]; c < kn; c++, pn++) {
+        for (let e = 0, o = pn * 16, src = i * 16; e < 16; e++) pm[o + e] = tMat[src + e];
+        pcl[pn * 3] = tCol[i * 3]; pcl[pn * 3 + 1] = tCol[i * 3 + 1]; pcl[pn * 3 + 2] = tCol[i * 3 + 2];
+        prw[pn] = r + c;
+      }
+      pt++;
+    }
+    pullN = pn;
+    return pt;
+  }
+  // medium/high: InstancedMesh לכל סוג; בלי מקום (לא אמור לקרות) — לרמת הביניים (toMid) או ל-billboard
+  function nearToTypes(nn, toMid) {
+    for (let j = 0; j < nn; j++) {
+      const i = nearL[j], t = tType[i];
+      if (nc[t] >= near[t].instanceMatrix.count) { if (toMid) midL[nMid++] = i; else tCat[i] = 1; continue; }
+      put(near[t], nc[t]++, i);
+    }
+  }
+  function midToTypes(nm) {
+    for (let j = 0; j < nm; j++) { const i = midL[j], t = tType[i]; put(mid[t], mc[t]++, i); }
+  }
+  function put(im, k, i) {
+    const ia = im.instanceMatrix.array, ca = im.instanceColor.array;
+    for (let e = 0, o = k * 16, src = i * 16; e < 16; e++) ia[o + e] = tMat[src + e];
+    ca[k * 3] = tCol[i * 3]; ca[k * 3 + 1] = tCol[i * 3 + 1]; ca[k * 3 + 2] = tCol[i * 3 + 2];
+  }
+  function toBill() {
+    const bmat = bill.instanceMatrix.array, bcl = bill.instanceColor.array, bcell = bill.geometry.attributes.aCell.array;
+    let fc = 0;
+    for (let i = 0; i < NT; i++) {
+      if (tCat[i] !== 1) continue;
+      for (let e = 0, o = fc * 16, src = i * 16; e < 16; e++) bmat[o + e] = tBill[src + e]; // בלי subarray (הקצאה)
+      bcl[fc * 3] = tCol[i * 3]; bcl[fc * 3 + 1] = tCol[i * 3 + 1]; bcl[fc * 3 + 2] = tCol[i * 3 + 2];
+      bcell[fc] = tType[i];
+      fc++;
+    }
+    return fc;
   }
 
   // sync=true (מצב בדיקה / קפיצה של המצלמה) — בונה את כל הבלוקים החסרים מיד; אחרת עד budget בלוקים בפריים
@@ -355,47 +550,21 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // עצים
     let n2 = Q.near * Q.near;
     const m2 = Q.mid * Q.mid, f2 = Q.far * Q.far;
-    let cnt = 0;
-    for (let i = 0; i < NT; i++) {
-      const dx = tPos[i * 3] - cx, dy = tPos[i * 3 + 1] - cy, dz = tPos[i * 3 + 2] - cz;
-      if (dx * dx + dy * dy + dz * dz < n2) cnt++;
-    }
-    while (cnt > Q.nearCap && n2 > 400) {
-      n2 *= 0.75; cnt = 0;
-      for (let i = 0; i < NT; i++) {
-        const dx = tPos[i * 3] - cx, dy = tPos[i * 3 + 1] - cy, dz = tPos[i * 3 + 2] - cz;
-        if (dx * dx + dy * dy + dz * dz < n2) cnt++;
-      }
-    }
+    let cnt = countNear(cx, cy, cz, n2);
+    while (cnt > Q.nearCap && n2 > 400) { n2 *= 0.75; cnt = countNear(cx, cy, cz, n2); }
+    // בלי billboard — כל מה שבטווח הרחוק ברמת הביניים
+    classify(cx, cy, cz, n2, bill ? m2 : f2, bill ? f2 : 0);
     nc.fill(0); mc.fill(0);
-    let fc = 0;
-    const bmat = bill ? bill.instanceMatrix.array : null, bcl = bill ? bill.instanceColor.array : null, bcell = bill ? bill.geometry.attributes.aCell.array : null;
-    for (let i = 0; i < NT; i++) {
-      const dx = tPos[i * 3] - cx, dy = tPos[i * 3 + 1] - cy, dz = tPos[i * 3 + 2] - cz;
-      const d2 = dx * dx + dy * dy + dz * dz;
-      const t = tType[i];
-      let im = null, k = 0;
-      if (d2 < n2 && nc[t] < near[t].instanceMatrix.count) { im = near[t]; k = nc[t]++; }
-      else if (d2 < m2 || (!bill && d2 < f2)) { im = mid[t]; k = mc[t]++; }
-      else if (d2 < f2 && bill) {
-        for (let e = 0, o = fc * 16, src = i * 16; e < 16; e++) bmat[o + e] = tBill[src + e]; // בלי subarray (הקצאה)
-        bcl[fc * 3] = tCol[i * 3]; bcl[fc * 3 + 1] = tCol[i * 3 + 1]; bcl[fc * 3 + 2] = tCol[i * 3 + 2];
-        bcell[fc] = t;
-        fc++;
-        continue;
-      } else continue;
-      const ia = im.instanceMatrix.array;
-      for (let e = 0, o = k * 16, src = i * 16; e < 16; e++) ia[o + e] = tMat[src + e];
-      im.instanceColor.array[k * 3] = tCol[i * 3]; im.instanceColor.array[k * 3 + 1] = tCol[i * 3 + 1]; im.instanceColor.array[k * 3 + 2] = tCol[i * 3 + 2];
-    }
-    let sn = 0, sm = 0;
+    const pullOn = !!Q.pull;
+    let pn = 0, pt = 0; // pull: מופעים (חתיכות), עצים
+    if (pullOn) { pt = nearToPull(nNear); pn = pullN; } else nearToTypes(nNear, n2 <= m2 || !bill);
+    midToTypes(nMid);
+    const fc = bill ? toBill() : 0;
+    let sn = pt, sm = 0;
     for (let k = 0; k < NTY; k++) { commit(near[k], nc[k]); commit(mid[k], mc[k]); sn += nc[k]; sm += mc[k]; }
-    if (bill) {
-      commit(bill, fc);
-      const ca = bill.geometry.attributes.aCell;
-      ca.clearUpdateRanges(); ca.addUpdateRange(0, fc); ca.needsUpdate = true;
-    }
+    if (bill) commit(bill, fc, bill.geometry.attributes.aCell);
     stats.near = sn; stats.mid = sm; stats.far = fc;
+    pullTrees = pn;
 
     // שיחים
     const ground = heightAt(cx, cz);
@@ -431,8 +600,19 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       }
       bushL.push(a._split[0]); reedL.push(a._split[1]);
     }
-    stats.shrubs = fill(bushes, bushL, Q.shrubCap, sR * sR, cx, cy, cz);
-    stats.reeds = fill(reeds, reedL, Math.round(Q.shrubCap / 2), sR * sR, cx, cy, cz);
+    if (pullOn) {
+      // low: השיחים והקנים — באותה רשת של העצים הקרובים, אחריהם
+      const n0 = pn;
+      pn = fillAt(pull, pn, bushL, pn + Q.shrubCap, sR * sR, cx, cz, kRow[K_BUSH]);
+      stats.shrubs = pn - n0;
+      const n1 = pn;
+      pn = fillAt(pull, pn, reedL, pn + Math.round(Q.shrubCap / 2), sR * sR, cx, cz, kRow[K_REED]);
+      stats.reeds = pn - n1;
+      commit(bushes, 0); commit(reeds, 0);
+    } else {
+      stats.shrubs = fill(bushes, bushL, Q.shrubCap, sR * sR, cx, cz);
+      stats.reeds = fill(reeds, reedL, Math.round(Q.shrubCap / 2), sR * sR, cx, cz);
+    }
     stats.pendingShrub = pendS;
     // דשא קרוב
     let pendG = 0;
@@ -453,11 +633,20 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
         }
         gl.push(a);
       }
-      stats.grass = fill(grass, gl, Q.grassCap, gR * gR, cx, cy, cz);
+      if (pullOn) {
+        const n0 = pn;
+        pn = fillAt(pull, pn, gl, pn + Q.grassCap, gR * gR, cx, cz, kRow[K_GRASS]);
+        stats.grass = pn - n0;
+        commit(grass, 0);
+      } else stats.grass = fill(grass, gl, Q.grassCap, gR * gR, cx, cz);
       // ניקוי בלוקים רחוקים
       if (grassBlocks.size > 400) for (const [k] of grassBlocks) { const bx = Math.floor(k / 1000), bz = k % 1000; if (Math.hypot(bx * GB - cx, bz * GB - cz) > gR * 3) grassBlocks.delete(k); }
-    } else { grass.count = 0; stats.grass = 0; }
+    } else { commit(grass, 0); stats.grass = 0; }
     stats.pendingGrass = pendG;
+    // low: הרשת האחת של הקרובים; בצל — רק העצים (onBeforeShadow), ובלי עצים — בלי צל (בלי קריאה ריקה)
+    pullAll = pn;
+    commit(pull, pn, rowAttr);
+    pull.castShadow = pullTrees > 0;
     return true;
   }
 
@@ -479,6 +668,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       if (atlas) atlas.dispose();
       if (leaf) leaf.dispose();
       if (depthMat) depthMat.dispose();
+      pullDepth.dispose();
+      vtex.dispose();
     },
   };
 }

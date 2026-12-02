@@ -27,7 +27,7 @@ export const AQ = {
   EM_WINDOW: 1,
   EM_SCALE: 0.5,
   EM_SETTLE: 1, // שניות אחרי שינוי לפני שהחירום מודד
-  EM_MAX_DT: 1, // פריים ארוך מזה (לשונית מוסתרת, השהיה) — לא נספר גם בחירום
+  EM_MAX_DT: 2.5, // פריים ארוך מזה (חזרה מלשונית מוסתרת) — לא נספר גם בחירום; פריים אמיתי של 1–2 שנ' (תקיעה ב-HD 620) — נספר
 };
 
 export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'high', minScale = AQ.MIN_SCALE } = {}) {
