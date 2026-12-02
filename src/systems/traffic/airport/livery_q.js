@@ -78,7 +78,14 @@ for (const a of AIRLINES) {
 const PRIV = {};
 for (const p of PRIVATE) { const pal = {}; for (const k in p.palette) pal[k] = col(p.palette[k]); PRIV[p.id] = Object.assign({}, p, { palette: pal }); }
 
+// r6-cpu: נקרא לכל פיקסל בצביעת האטלס (sample) — התוצאה במטמון לפי המזהה (טהורה: אותו מזהה → אותה רשומה)
+const parsed = new Map();
 function parseId(id) {
+  let r = parsed.get(id);
+  if (!r) { r = parseIdRaw(id); parsed.set(id, r); }
+  return r;
+}
+function parseIdRaw(id) {
   const [a, b] = String(id).split(':');
   if (AIR[a]) { const v = b === undefined ? 0 : Number(b); if (!AIR[a].variants[v]) throw new Error('liveries: אין וריאנט ' + id); return { kind: 'air', id: a, v, q: AIR[a].variants[v] }; }
   if (PRIV[a]) { const fr = b || PRIV[a].airframe; if (!FRAMES[fr]) throw new Error('liveries: אין שלד ' + fr); return { kind: 'priv', id: a, frame: fr, s: PRIV[a] }; }

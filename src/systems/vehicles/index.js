@@ -672,7 +672,13 @@ export default function create() {
     for (const w of v.wheels) { w.contact = false; w.sLen = v.ph.susp; w.spinV = 0; }
   }
 
-  const _pairs = new Map();
+  // הרשת של התנגשויות רכב־רכב: ‏-1400..5600 מ' בשני הצירים (העיר 0..4000 + ים), תאים של 14 מ' (מיושרים ל-0 כמו קודם)
+  const G_CELL = 14, G_OFF = 100, G_N = 500;
+  const gI = (x) => { const i = Math.floor(x / G_CELL) + G_OFF; return i < 0 ? 0 : i >= G_N ? G_N - 1 : i; };
+  const gCell = (i, j) => i * G_N + j;
+  const _gHead = new Int32Array(G_N * G_N), _gTail = new Int32Array(G_N * G_N), _gStamp = new Int32Array(G_N * G_N).fill(-1);
+  let _gNext = new Int32Array(256);
+  const _gV = [];
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
   function update(dt) {
     const t0 = performance.now();
@@ -706,31 +712,35 @@ export default function create() {
       collideStatic(v, statics, E, staticExtra(v));
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
-    // 3) רכב מול רכב (רשת מרחבית)
-    // r6-cpu: התאים נשמרים בין הצעדים (תא עם stamp ישן = ריק) — במקום Map.clear() בכל צעד, שמכווץ את הטבלה ומקצה
-    // אותה מחדש כשהיא מתמלאת. מעל 4096 תאים שמורים (נסיעה ארוכה בכל העיר) — מנקים פעם אחת
-    if (_pairs.size > 4096) _pairs.clear();
-    const cell = 14;
+    // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
+    // r6-cpu: רשת שטוחה במערכים קבועים (ראש/זנב/stamp לכל תא, "הבא" לכל רכב) — במקום Map של רשימות (9 חיפושים במפה
+    // לכל רכב בכל צעד). אותם תאים ואותו סדר מעבר (לפי סדר הרכבים), כמו קודם; מחוץ לגבולות הרשת — התא שבקצה (הבדיקה
+    // המדויקת של המרחק אחר כך ממילא)
+    const vArr = _gV;
+    vArr.length = 0;
+    if (_gNext.length < list.size) _gNext = new Int32Array(Math.max(256, list.size * 2));
     for (const v of list.values()) {
       if (v.tier === 'towed') continue;
-      const k = Math.floor(v.p.x / cell) * 100003 + Math.floor(v.p.z / cell);
-      let l = _pairs.get(k);
-      if (!l) { l = []; l.stamp = -1; _pairs.set(k, l); }
-      if (l.stamp !== stepNo) { l.stamp = stepNo; l.length = 0; }
-      l.push(v);
+      const idx = vArr.length;
+      vArr.push(v);
+      const c = gCell(gI(v.p.x), gI(v.p.z));
+      _gNext[idx] = -1;
+      if (_gStamp[c] !== stepNo) { _gStamp[c] = stepNo; _gHead[c] = idx; } else _gNext[_gTail[c]] = idx;
+      _gTail[c] = idx;
     }
     // זוג שכבר נבדק בצעד הזה: r6-cpu — במקום Set של מפתחות (מספרים גדולים → הקצאה לכל זוג), כל רכב זוכר את מי
     // שכבר בדק אותו מהצד השני (v בודק את o → v נכנס ל-o._seen; כש-o יבדוק — ידלג על v). אותה סמנטיקה בדיוק.
     for (const v of list.values()) { if (v._seen) v._seen.length = 0; else v._seen = []; }
     for (const v of list.values()) {
       if (v.sleep || v.tier === 'towed') continue;
-      const ci = Math.floor(v.p.x / cell), cj = Math.floor(v.p.z / cell);
+      const ci = gI(v.p.x), cj = gI(v.p.z);
       const seen = v._seen;
-      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
-        const l = _pairs.get(i * 100003 + j);
-        if (!l || l.stamp !== stepNo) continue;
-        for (let li = 0; li < l.length; li++) {
-          const o = l[li];
+      const i0 = ci > 0 ? ci - 1 : 0, i1 = ci < G_N - 1 ? ci + 1 : G_N - 1, j0 = cj > 0 ? cj - 1 : 0, j1 = cj < G_N - 1 ? cj + 1 : G_N - 1;
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const c = gCell(i, j);
+        if (_gStamp[c] !== stepNo) continue;
+        for (let k = _gHead[c]; k >= 0; k = _gNext[k]) {
+          const o = vArr[k];
           if (o === v) continue;
           if (seen.length && seen.includes(o)) continue;
           o._seen.push(v);
