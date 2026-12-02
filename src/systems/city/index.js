@@ -17,6 +17,7 @@ import { buildAreas, buildBlocks } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
+import { createRockslide } from './rockslide.js';
 
 const TILE = 500;
 const CELL = 50;
@@ -93,6 +94,7 @@ export default function create() {
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
+  let rockslide = null, rsForce = null; // מפולת הסלעים בגבעות (פרק 3): לפי המשימות; ‎?rockslide=1|0 — בכוח
   let ng = null, finder = null, edgeByPair = null;
   let detailDist = DETAIL.high;
   let farDist = FAR.high, midDist = MID.high, far2Dist = FAR2.high;
@@ -312,6 +314,40 @@ export default function create() {
     });
   }
 
+  // ---------- מפולת הסלעים (rockslide.js): קופסאות ב-boxGrid וב-railGrid, רמפה כ"סיפון" ב-bridgeGrid — בזמן ריצה ----------
+  function gridCells(minX, maxX, minZ, maxZ, fn) {
+    for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) fn(i * 1000 + j);
+  }
+  function rockslideEnv(env) {
+    const put = (grid, k, o) => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); };
+    const drop = (grid, k, o) => { const l = grid.get(k); if (!l) return; const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); };
+    const segBox = (g) => [Math.min(g.ax, g.bx) - g.w - 2, Math.max(g.ax, g.bx) + g.w + 2, Math.min(g.az, g.bz) - g.w - 2, Math.max(g.az, g.bz) + g.w + 2];
+    return {
+      root,
+      H: env.H,
+      addBox: (b) => gridCells(b.minX, b.maxX, b.minZ, b.maxZ, (k) => { put(boxGrid, k, b); put(railGrid, k, b); }),
+      removeBox: (b) => gridCells(b.minX, b.maxX, b.minZ, b.maxZ, (k) => { drop(boxGrid, k, b); drop(railGrid, k, b); }),
+      addDeck: (g) => { const r = segBox(g); gridCells(r[0], r[1], r[2], r[3], (k) => put(bridgeGrid, k, g)); },
+      removeDeck: (g) => { const r = segBox(g); gridCells(r[0], r[1], r[2], r[3], (k) => drop(bridgeGrid, k, g)); },
+    };
+  }
+  // החלון: מ-m12 בשלב s3 ("הדרך חסומה") ועד ש-m14 (הקפיצה מעל הסלעים) הושלמה
+  // RS_AUTO: החלון לפי המשימות — כבוי עד שתיבדק הקפיצה בפיזיקה (נעצר בגלל תקציב); עכשיו רק ‎?rockslide=1
+  const RS_AUTO = false;
+  function rockslideWanted() {
+    if (rsForce != null) return rsForce;
+    if (!RS_AUTO) return false;
+    let M = null;
+    try { M = ctx.api('missions'); } catch { return false; }
+    if (!M || typeof M.isDone !== 'function') return false;
+    try {
+      if (M.isDone('m14')) return false;
+      if (M.isDone('m12') || M.isDone('m13')) return true;
+      const a = typeof M.active === 'function' ? M.active() : null;
+      return !!(a && ((a.id === 'm12' && a.index >= 2) || a.id === 'm13' || a.id === 'm14'));
+    } catch { return false; }
+  }
+
   // ---------- api ----------
   function nearestSeg(x, z, maxDist) {
     let bestD = Infinity, bestS = null, bx = 0, bz = 0, bt = 0;
@@ -462,6 +498,8 @@ export default function create() {
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
     setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
+    // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
+    rockslide: () => (rockslide ? rockslide.snapshot() : null),
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -1024,6 +1062,8 @@ export default function create() {
       buildBlocks(world, env);
       mark();
       props = buildProps(world, net, signalHeads, env, mats);
+      try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
       finishTiles();
       makeShadowMesh();
@@ -1076,6 +1116,7 @@ export default function create() {
       if (fb) return;
       tick++;
       props.step(dt);
+      if (rockslide && (tick % 30 === 0 || tick < 3)) rockslide.set(rockslideWanted());
       if (lm && lm.step) lm.step(dt);
       if (tick % 2 === 0) {
         // listInto — לתוך מערך שמור (בלי הקצאה); בגיבוי של vehicles בלי listInto — list
@@ -1124,7 +1165,7 @@ export default function create() {
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
       for (const t of tiles.values()) if (t.lod >= 2) far++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100 };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }
