@@ -19,7 +19,31 @@ const PAL = {
   hall: ['#2F7FD1', '#E06A1A', '#1F8A70', '#C8312B', '#AEB4BA'],
   fisher: ['#F4F1EA', '#F4F1EA', '#EFE6D2', '#E9F1F4', '#F2E7C9'],
   farm: ['#8E3B2A', '#A0522D', '#7B4A2A', '#E6D3B3'],
+  // טיח ים־תיכוני (סבב הפרברים): גוונים חיוורים — "כל רובע 2–4 סגנונות", לא קרקס
+  peach: ['#EBCDB6', '#E6C3A7', '#EFD5C0'],
+  paleYellow: ['#EEDFB2', '#F1E5BF', '#E8D7A2'],
+  ochreLight: ['#E0BE8C', '#DAB27C', '#E6C99D'],
+  blueGrey: ['#DCE4E2', '#D0DCDC', '#E3E8E3', '#C9D7D8'],
+  jerusalem: ['#DCC79C', '#D4BF90', '#E3D0A8', '#D9C291'],
 };
+// פלטות לפי רובע/סגנון: [שם פלטה, משקל]
+const DPAL = {
+  'suburbs|house': [['cream', 3], ['peach', 2], ['paleYellow', 1.6], ['white', 2], ['sand', 1.4]],
+  'suburbs|apartment': [['cream', 3], ['sand', 2], ['jerusalem', 2], ['peach', 1.2]],
+  'hills|villa': [['white', 4], ['jerusalem', 3], ['sand', 1.5], ['cream', 1.5]],
+  'island|fisher': [['white', 4.5], ['blueGrey', 3], ['paleYellow', 1.4], ['peach', 1.1]],
+  'marina|white': [['white', 5], ['cream', 2.5], ['blueGrey', 1.5], ['sand', 1]],
+  'oldtown|stone': [['stone', 6], ['jerusalem', 3], ['ochreLight', 0.7]],
+  'oldtown|house': [['jerusalem', 1], ['ochreLight', 1]],
+  'port_airport|house': [['cream', 1], ['sand', 1]],
+};
+function pickPal(list, r) {
+  let tot = 0;
+  for (const e of list) tot += e[1];
+  let x = r * tot;
+  for (const e of list) { x -= e[1]; if (x <= 0) return e[0]; }
+  return list[list.length - 1][0];
+}
 const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
 
 // סגנון → פרמטרים: kind (שיידר), bay (רוחב מפרץ), flH (גובה קומה), roof, palette
@@ -180,10 +204,10 @@ function buildOne(b, env) {
   const seed = (b.id % 997) * 7;
   // צבע
   let pal = st.pal;
-  if (b.style === 'house' && r() < 0.3) pal = 'white';
-  if (b.style === 'apartment' && r() < 0.35) pal = 'sand';
+  const dl = DPAL[b.district + '|' + b.style] || (b.style === 'house' ? DPAL['suburbs|house'] : b.style === 'apartment' ? DPAL['suburbs|apartment']
+    : b.style === 'villa' ? DPAL['hills|villa'] : b.style === 'fisher' ? DPAL['island|fisher'] : b.style === 'white' ? DPAL['marina|white'] : b.style === 'stone' ? DPAL['oldtown|stone'] : null);
+  if (dl) pal = pickPal(dl, hash1(b.id * 17 + 3));
   if (b.style === 'office' && r() < 0.35) pal = 'sand';
-  if (b.style === 'stone' && r() < 0.08) pal = 'ochre';
   let base = col(pick(PAL[pal], r()));
   const jitter = 0.94 + r() * 0.1;
   base = base.map((x) => x * jitter);
@@ -191,12 +215,19 @@ function buildOne(b, env) {
   let roof = st.roof;
   if (roof === 'mix') roof = r() < 0.62 && n === 4 ? 'hip' : 'flat';
   if (roof === 'hip' && n !== 4) roof = 'flat';
-  if (roof === 'villa') roof = r() < 0.3 && n === 4 ? 'hip' : 'flat';
-  if (b.style === 'house' && r() < 0.18) roof = 'flat';
+  // גגות רעפים: וילות קטנות, בתי האי (דייגים) ובתי הפרברים — רובם עם רעפים; השאר שטוחים עם מעקה
+  let short0 = Infinity, long0 = 0;
+  for (let i = 0; i < n; i++) { const L = edgeLen(ring[i], ring[(i + 1) % n]); short0 = Math.min(short0, L); long0 = Math.max(long0, L); }
+  const rr = hash1(b.id * 29 + 11);
+  if (roof === 'villa') roof = n === 4 && (rr < 0.45 || (long0 < 18 && rr < 0.7)) ? 'hip' : 'flat';
+  if (b.style === 'fisher' && n === 4 && long0 < 22 && rr < 0.58) roof = 'hip';
+  if (b.style === 'house' && rr < 0.1) roof = 'flat';
   let short = Infinity;
   for (let i = 0; i < n; i++) short = Math.min(short, edgeLen(ring[i], ring[(i + 1) % n]));
-  const roofH = roof === 'hip' ? Math.min(3.2, Math.max(1.4, short * 0.28)) : roof === 'arch' ? Math.min(10, short * 0.2) : roof === 'low' ? 1.2 : 0;
   const totalH = Math.max(3, b.h);
+  // רכס: לא גבוה מכדי שהקיר יישאר ≥ 2.6 — כך גובה הגג העליון (וההתנגשות) = הגובה המקורי
+  let roofH = roof === 'hip' ? Math.min(3.2, Math.max(1.4, short * 0.28)) : roof === 'arch' ? Math.min(10, short * 0.2) : roof === 'low' ? 1.2 : 0;
+  if (roof === 'hip' && b.style !== 'house') roofH = Math.max(1.0, Math.min(roofH, totalH - 2.6)); // בבתים — הרכס כמו קודם (ההתנגשות לא משתנה)
   const wallH = Math.max(2.6, totalH - (roof === 'hip' ? roofH : roof === 'arch' ? roofH * 0.8 : 0) - (roof === 'flat' ? 0.9 : 0));
   const top = y0 + wallH;
   // הקיר הפונה לרחוב (לחנויות ולשלט)
@@ -210,7 +241,9 @@ function buildOne(b, env) {
     const rd = env.roadDist(mx, mz);
     if (rd && rd.dist < bestD) { bestD = rd.dist; streetWall = i; }
   }
-  const groundH = shop ? 4.4 : 0;
+  // מגורים מעורבים ליד כבישים: חלק מבנייני הדירות מקבלים חזית חנויות בקומת הקרקע (מראה בלבד — בלי שלט/מותג)
+  const store = shop || ((b.style === 'apartment' || b.style === 'white' || b.style === 'stone') && (b.floors || 0) >= 3 && bestD < 9 && hash1(b.id * 53 + 1) < 0.4);
+  const groundH = store ? 4.4 : 0;
   let ex = st.ex || 0;
   if (b.style === 'glass') ex = Math.floor(r() * 4);
   if (b.style === 'tower') ex = [0, 1, 2, 2][Math.floor(r() * 4)];
@@ -232,10 +265,11 @@ function buildOne(b, env) {
     const wk = L < 1.6 ? K.PLAIN : kind;
     // יסודות
     if (y0 - yb > 0.05) wall(g, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
-    if (shop && (i === streetWall || (bestD < 12 && L > 8 && i !== streetWall && hash1(b.id * 31 + i) < 0.3))) {
+    if (store && (i === streetWall || (shop && bestD < 12 && L > 8 && i !== streetWall && hash1(b.id * 31 + i) < 0.3))) {
       const sb = Math.max(1, Math.round(L / 4.5));
       wall(g, a, c, y0, y0 + groundH, 0, groundH, sb, b.style === 'stone' ? base : mixCol(base, [0.25, 0.25, 0.26], 0.25), [K.STORE, seed + i * 13 + 5, 4.4, b.style === 'stone' ? 1 : 0]);
-      wall(g, a, c, y0 + groundH, top, 0, top - y0 - groundH, bays, base, [wk, seed + i * 13, st.flH, ex]);
+      // ex + 10: קטע עליון מעל חנויות (בשיידר — בלי פס יסוד/לכלוך תחתון, וקומה 0 היא כבר קומה א׳)
+      wall(g, a, c, y0 + groundH, top, 0, top - y0 - groundH, bays, base, [wk, seed + i * 13, st.flH, wk === K.PUNCHED ? ex + 10 : ex]);
     } else {
       wall(g, a, c, y0, top, 0, top - y0, bays, base, [wk, seed + i * 13, st.flH, ex]);
     }
@@ -245,7 +279,8 @@ function buildOne(b, env) {
   const roofCol = col(pick(PAL.concrete, r()), 0.9);
   if (roof === 'flat') {
     flatPoly(g, offsetRing(ring, -0.27), top, roofCol, [K.ROOF, seed, 3, 0]);
-    const capCol = mixCol(base, [1, 1, 1], 0.15);
+    // קופינג: בהיר; באי ובמרינה לפעמים כחול/תכלת (מסגרת ים־תיכונית)
+    const capCol = (b.style === 'fisher' || b.style === 'white') && hash1(b.id * 7 + 5) < 0.35 ? col(pick(['#3C7FA8', '#2F6E96', '#5C9BB8'], hash1(b.id))) : mixCol(base, [1, 1, 1], 0.15);
     parapet(g, ring, top, 0.9, base, capCol);
     roofTop = top + 0.9;
   } else if (roof === 'hip') {
@@ -262,7 +297,7 @@ function buildOne(b, env) {
   if (st.crown) towerCrown(g, ring, top, totalH, base, seed, b.id);
   else if (b.style === 'glass' || b.style === 'office') mechBox(g, ring, roofTop - 0.9, r);
   // פרטים קרובים
-  const info = { b, ring, cx, cz, y0, top, roof, roofTop, st, base, seed, shop, streetWall, pal };
+  const info = { b, ring, cx, cz, y0, top, roof, roofTop, st, base, seed, shop: store, streetWall, pal };
   env.detail(cx, cz, (dg) => details(dg, info));
   // שלט מותג
   if (shop && streetWall >= 0) {
@@ -407,8 +442,25 @@ function details(g, info) {
   const flH = st.flH;
   const floors = Math.max(1, Math.floor((top - y0 - (shop ? 4.4 : 0)) / flH));
   const startY = y0 + (shop ? 4.4 : 0);
+  // קרניז בולט (רק קרוב; מרחוק — הפס המצויר בשיידר): בראש הקיר בגגות שטוחים, ופס מעל קומת החנויות
+  if (st.kind === K.PUNCHED && b.style !== 'farm') {
+    const cc = mixCol(base, [1, 1, 1], 0.22);
+    const ys = [];
+    if (roof === 'flat') ys.push([top - 0.34, 0.3, 0.16]);
+    if (shop) ys.push([y0 + 4.4 - 0.06, 0.22, 0.2]);
+    for (const [yy, hh, dd] of ys) {
+      for (let i = 0; i < n; i++) {
+        const a = ring[i], c = ring[(i + 1) % n];
+        const L = edgeLen(a, c);
+        if (L < 1.6) continue;
+        const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
+        const mx = (a[0] + c[0]) / 2 + uz * (dd / 2 - 0.04), mz = (a[1] + c[1]) / 2 - ux * (dd / 2 - 0.04);
+        g.box(mx, yy, mz, L + dd * 2 - 0.08, dd + 0.08, hh, Math.atan2(uz, ux), cc, [K.PLAIN, 0, 3, 0]);
+      }
+    }
+  }
   // מרפסות
-  if ((st.balconies || st.bands) && floors >= 2) {
+  if ((st.balconies || st.bands || b.style === 'villa') && floors >= 2) {
     for (let i = 0; i < n; i++) {
       const a = ring[i], c = ring[(i + 1) % n];
       const L = edgeLen(a, c);
@@ -417,19 +469,19 @@ function details(g, info) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
       const nx = uz, nz = -ux;
       const dep = st.bands ? 1.5 : 1.3;
-      const w = st.bands ? L * 0.92 : Math.min(L * 0.5, 4.2);
+      const w = st.bands ? L * 0.92 : b.style === 'villa' ? L * 0.6 : Math.min(L * 0.5, 4.2);
       const sx = (a[0] + c[0]) / 2 + nx * dep / 2, sz = (a[1] + c[1]) / 2 + nz * dep / 2;
       const ang = Math.atan2(uz, ux);
       const slabCol = mixCol(base, [1, 1, 1], 0.2);
-      const rail = st.bands ? col('#EDEDE6') : col('#3b4146');
-      const offs = st.bands ? [0] : [-L * 0.25, L * 0.25];
+      const rail = st.bands ? col('#EDEDE6') : b.style === 'villa' ? mixCol(base, [1, 1, 1], 0.3) : col('#3b4146');
+      const offs = st.bands || b.style === 'villa' ? [0] : [-L * 0.25, L * 0.25];
       for (let f = 1; f < floors; f++) {
         const yy = startY + f * flH;
         for (const o of offs) {
           const px = sx + ux * o, pz = sz + uz * o;
           g.box(px, yy - 0.18, pz, w, dep, 0.18, ang, slabCol, [K.PLAIN, 0, 3, 0]);
           // מעקה: בבאוהאוס — קיר מלא לבן; אחרת — מעקה מתכת דק וזכוכית
-          if (st.bands) g.box(px + nx * (dep / 2 - 0.08), yy, pz + nz * (dep / 2 - 0.08), w, 0.16, 1.05, ang, rail, [K.PLAIN, 0, 3, 0]);
+          if (st.bands || b.style === 'villa') g.box(px + nx * (dep / 2 - 0.08), yy, pz + nz * (dep / 2 - 0.08), w, 0.16, 1.05, ang, rail, [K.PLAIN, 0, 3, 0]);
           else {
             g.box(px + nx * (dep / 2 - 0.03), yy + 0.95, pz + nz * (dep / 2 - 0.03), w, 0.06, 0.06, ang, rail, [K.PLAIN, 0, 3, 0]);
             g.box(px + nx * (dep / 2 - 0.03), yy, pz + nz * (dep / 2 - 0.03), w, 0.04, 0.95, ang, col('#5d6b73'), [K.GLASS, seed, 3, 0], { noTop: true });

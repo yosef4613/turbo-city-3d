@@ -27,7 +27,7 @@ const cv = document.getElementById('cv'); cv.width = W; cv.height = H;
 const ctx = cv.getContext('2d');
 // תצוגה: מרכז (cx,cz) במטרים, mpp = מטרים לפיקסל
 let view = { cx: +(Q.get('cx') || 2000), cz: +(Q.get('cz') || 2000), mpp: +(Q.get('mpp') || Math.max(4000 / W, 4000 / H) * 1.02) };
-const LAYERS = { terrain: 1, districts: 1, areas: 1, roads: 1, buildings: 1, rail: 1, bus: 0, poi: 1, labels: 1, props: 1, paths: 1, names: 0 };
+const LAYERS = { terrain: 1, districts: 1, areas: 1, roads: 1, buildings: 1, rail: 1, bus: 0, poi: 1, labels: 1, props: 1, paths: 1, names: 0, issues: 0 };
 for (const k of (Q.get('off') || '').split(',')) if (k) LAYERS[k] = 0;
 for (const k of (Q.get('on') || '').split(',')) if (k) LAYERS[k] = 1;
 
@@ -37,7 +37,9 @@ const ACOL = { park: '#9cc98a', plaza: '#e9dfc9', sand: '#f1e1ad', airfield: '#c
 const RCOL = { highway: '#f4a63b', avenue: '#fff3c4', street: '#ffffff', lane: '#f7efe2', dirt: '#c8b48c' };
 const ROUT = { highway: '#a35a12', avenue: '#9b8a58', street: '#8a8f99', lane: '#a3998a', dirt: '#8f7a55' };
 
-let world = null, terrainImg = null;
+let world = null, terrainImg = null, issues = null;
+// הדוח של בדיקת הכבישים (אם קיים): ?issues=<נתיב> או tests/roads/report.json
+const issuesP = fetch(Q.get('issues') || '../../tests/roads/report.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { issues = j; });
 const sx = x => (x - view.cx) / view.mpp + W / 2, sz = z => (z - view.cz) / view.mpp + H / 2;
 function poly(p) { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(sx(q[0]), sz(q[1])) : ctx.moveTo(sx(q[0]), sz(q[1]))); ctx.closePath(); }
 function line(p) { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(sx(q[0]), sz(q[1])) : ctx.moveTo(sx(q[0]), sz(q[1]))); }
@@ -173,6 +175,19 @@ function draw() {
       ctx.fillStyle = 'rgba(40,40,70,.85)'; ctx.fillText(d.name, sx(d.label[0]), sz(d.label[1]));
     }
   }
+  // שכבת הבעיות של בדיקת הכבישים (tests/roads/check.mjs → report.json): עיגול לפי חומרה, וסוג הבעיה בזום קרוב
+  if (LAYERS.issues && issues) {
+    const SEVC = { high: '#ff1f1f', medium: '#ff9a1a', low: '#e8d02a' };
+    const r = Math.max(5, 9 * m);
+    for (const it of issues.issues) {
+      const x = sx(it.x), z = sz(it.z);
+      if (x < -20 || z < -20 || x > W + 20 || z > H + 20) continue;
+      ctx.beginPath(); ctx.arc(x, z, r, 0, Math.PI * 2); ctx.lineWidth = it.sev === 'high' ? 3 : 2; ctx.strokeStyle = SEVC[it.sev]; ctx.stroke();
+      if (m > 0.8) { ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(it.type, x + r + 2, z); ctx.fillStyle = '#300'; ctx.fillText(it.type, x + r + 2, z); }
+    }
+    ctx.font = '13px system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff';
+    ctx.fillText(`בדיקת כבישים: גבוהה ${issues.bySev.high} · בינונית ${issues.bySev.medium} · נמוכה ${issues.bySev.low}`, 20, 24);
+  }
   // סרגל קנה מידה
   ctx.fillStyle = '#fff'; ctx.fillRect(20, H - 30, 500 * m, 5); ctx.font = '12px system-ui'; ctx.textAlign = 'left'; ctx.fillText('500 מ׳', 22, H - 36);
 }
@@ -185,6 +200,8 @@ loadWorld(n => fetch(base + n).then(r => r.json())).then(w => {
   let km = 0; for (const e of w.roads.edges) for (let i = 1; i < e.pts.length; i++) km += Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]);
   document.getElementById('stats').textContent = `${nE} קשתות · ${(km / 1000).toFixed(1)} ק"מ כבישים · ${nB} בניינים · ${w.poi.length} מקומות · ${w.props.trees.length} עצים`;
   if (LAYERS.terrain) terrainImg = buildTerrain();
+  return issuesP;
+}).then(() => {
   const lay = document.getElementById('layers');
   for (const k of Object.keys(LAYERS)) { const l = document.createElement('label'); l.innerHTML = `<input type=checkbox ${LAYERS[k] ? 'checked' : ''}> ${k}`; l.firstChild.onchange = ev => { LAYERS[k] = ev.target.checked ? 1 : 0; if (k === 'terrain' && !terrainImg) terrainImg = buildTerrain(); draw(); }; lay.appendChild(l); }
   draw(); window.__ready = true;
