@@ -163,6 +163,7 @@ export default function createCityFallback() {
     cheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
     setPrepass: () => false,
     prepass: () => ({ mode: 'off', active: false }),
+    rockslide: () => null,
   };
 
   return {
