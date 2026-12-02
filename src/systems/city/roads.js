@@ -592,7 +592,7 @@ export function prepareRoads(world, env) {
       }
     }
   }
-  return { E, J, nodes, edges, classes };
+  return { E, J, nodes, edges, classes, poi: (world.poi || []).map((p) => [p.x, p.z]) };
 }
 
 // גובה הכביש בנקודה: סיפון (אם גשר) או קרקע
@@ -618,6 +618,7 @@ export function buildRoads(net, env) {
     const gg = env.geo(mid.x, mid.z, 'ground');
     const mg = env.geo(mid.x, mid.z, 'marks');
     const wg = env.geo(mid.x, mid.z, 'walls');
+    q._wg = wg;
     ribbon(q, gg, env, ctx);
     markings(q, mg, env);
     if ((q.shoulder || q.race) && !q.struct) rails(q, wg, env); // (סבב 5) מעקה הגשרים — ב-bridges.js, ברצף עם המעקה של הכביש
@@ -629,9 +630,53 @@ export function buildRoads(net, env) {
     if (j.type === 'end') endCap(j, E, gg, env, ctx);
     else junction(j, E, gg, mg, env, signalHeads, ctx);
   }
+  // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
+  for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
   for (const w of ctx.walks) emitWalk(w, ctx);
   emitMarks(ctx);
   return { signalHeads };
+}
+
+// (סבב 5) מעקה גדה: כביש ביבשה שהמים קרובים לשפה שלו (עד 35 מ', בצד אחד) — מעקה פלדה נמוך על קו החוף (מטר לפני המים),
+// עם התנגשות (collidersNear: רכבים והולכי רגל): רכב שירד מהכביש לא נכנס לנהר (הטנדר של ההדרכה ליד המוסך). המעקה על
+// קו המים — לא על שפת הכביש: הכניסות (מוסך, חניות) נשארות פתוחות. לא ליד מקום (POI, 25 מ' — גישה למים) ולא על משטח כביש.
+const BANK_MAX = 35, BANK_POI = 25, BANK_PIECE = 1.5;
+function bankRails(q, g, env, ctx, poiPts) {
+  const S = q.draw;
+  const e0 = q.hw + (q.sw > 0 ? q.sw : q.shoulder ? 1.6 : 0.6);
+  const steel = col('#A9B0B5'), postC = col('#8E9499'), par = [K.PLAIN, 0, 3, 0];
+  for (const sd of [-1, 1]) {
+    const pts = S.map((p) => {
+      const rx = -p.tz * sd, rz = p.tx * sd; // החוצה מהכביש, בצד sd
+      let hit = -1;
+      for (let d = e0 + 0.5; d <= e0 + BANK_MAX; d += 1) if (terrainWater(p.x + rx * d, p.z + rz * d)) { hit = d; break; }
+      if (hit < 0) return null;
+      const d = Math.max(e0 + 0.3, hit - 1), x = p.x + rx * d, z = p.z + rz * d;
+      for (const [px, pz] of poiPts) if ((px - x) ** 2 + (pz - z) ** 2 < BANK_POI * BANK_POI) return null;
+      if (ctx.FP.yAt(x, z, null, 0.3) != null) return null;
+      return [x, env.H(x, z), z];
+    });
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (!a || !b || Math.hypot(b[0] - a[0], b[2] - a[2]) > 14) continue;
+      const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2;
+      if (terrainWater(mx, mz) || ctx.FP.yAt(mx, mz, null, 0.3) != null) continue;
+      g.beam(a[0], a[1] + 0.85, a[2], b[0], b[1] + 0.85, b[2], 0.1, steel, par);
+      g.beam(a[0], a[1] - 0.1, a[2], a[0], a[1] + 0.9, a[2], 0.1, postC, par);
+      if (i + 2 >= pts.length || !pts[i + 2]) g.beam(b[0], b[1] - 0.1, b[2], b[0], b[1] + 0.9, b[2], 0.1, postC, par);
+      if (!env.addCollider) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / BANK_PIECE));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n;
+        const x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[2] + (b[2] - a[2]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[2] + (b[2] - a[2]) * t1;
+        const y0 = a[1] + (b[1] - a[1]) * t0, y1 = a[1] + (b[1] - a[1]) * t1, top = Math.max(y0, y1) + 1.0;
+        env.addCollider({
+          minX: Math.min(x0, x1) - 0.15, maxX: Math.max(x0, x1) + 0.15, minZ: Math.min(z0, z1) - 0.15, maxZ: Math.max(z0, z1) + 0.15,
+          h: top - Math.min(y0, y1), id: `bank:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(y0, y1) - 0.3, y1: top, rail: true,
+        }, null);
+      }
+    }
+  }
 }
 
 // ---------- טביעת הרגל של משטחי הכביש (סבב 4) ----------
