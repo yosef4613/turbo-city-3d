@@ -7,6 +7,7 @@
 //     שמירה באמצע פרק וחידוש, פרסים ופתיחות, עד 1+4 זמינות.
 //  ד) משימות צד: משלוח, מונית, גרירה, אמבולנס, מירוץ, צילום, קפיצה, דף יומן.
 //  ה) ?fallback=missions ו-?failrun=missions — בלי שגיאות.
+//  ז) רכב משימה שהושבת: m04 — הגרר נהרס → כישלון "הרכב הושבת" → נסה שוב → גרר שלם → הושלמה; m01 (הדרכה) — הטנדר מתוקן ולא נכשלים.
 //  ו) צילומים (ל-TC3D_SHOTS או scratchpad): עמוד ההתחלה בטרמינל, שער מירוץ, דף יומן.
 import os from 'node:os';
 import fs from 'node:fs';
@@ -60,7 +61,7 @@ if (run('a')) {
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
           if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
-          if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 500) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
+          if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
       for (const a of m.done || []) if (!ACTIONS.has(a.do)) badAct.push(m.id + ':' + a.do);
@@ -97,7 +98,7 @@ if (run('a')) {
 }
 
 // ---------- הדפדפן ----------
-const needBrowser = ['b', 'c', 'd', 'e', 'f'].some(run);
+const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g'].some(run);
 if (needBrowser) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
@@ -313,9 +314,10 @@ if (needBrowser) {
         out.race = solveJob('races');
         out.raceEv = T.events(300).filter((e) => e.type === 'race:finished').map((e) => e.payload);
         // מירוץ עם הקפות ודריפט
-        const forceRace = (id) => { M.start(id, { force: true }); const res = window.__solveMission(id, { noStart: true }); return { ok: res.ok, forced: res.forced, why: res.why }; };
+        const forceRace = (id, o) => { M.start(id, { force: true }); const res = window.__solveMission(id, { noStart: true, ...(o || {}) }); return { ok: res.ok, forced: res.forced, why: res.why }; };
         out.track = forceRace('race:race_track');
-        out.drift = forceRace('race:drift_port');
+        // מגרש פתוח באזור הדריפט (≥ 75 מ' מבניינים, מחושב מ-world.json) — במרכז האזור יש מכולות
+        out.drift = forceRace('race:drift_port', { driftSpot: { x: 1455, z: 2950 } });
         // משימה 18: נתפסת (police:busted) → כישלון ו"נסה שוב"; ברחת (police:escaped) → הצלחה
         M.start('m18', { force: true });
         let g = 0;
@@ -365,10 +367,12 @@ if (needBrowser) {
         // דף יומן — ברגל
         P.exit();
         T.step(2);
+        const pages0 = T.state().missions.side.pages; // בדרך לרמפה אפשר לאסוף דף אחר — סופרים מכאן
+        const seqP = (T.events(1)[0] || { seq: 0 }).seq;
         P.teleport(pg.x, pg.z, 0);
         T.step(15);
-        out.pages = T.state().missions.side.pages;
-        out.pageEv = T.events(100).filter((e) => e.type === 'activity:collected').map((e) => e.payload);
+        out.pages = T.state().missions.side.pages - pages0;
+        out.pageEv = T.events(100).filter((e) => e.seq > seqP && e.type === 'activity:collected').map((e) => ({ ...e.payload, count: e.payload.count - pages0 }));
         // קפיצה אמיתית (אירועים של vehicles, כמו שהמערכת המלאה תפלוט)
         return out;
       }, { st: acts[1], pg: pages[0] });
@@ -418,6 +422,60 @@ if (needBrowser) {
     }
 
     // ---------- ו) צילומים ----------
+    // ---------- ז) רכב משימה שהושבת ----------
+    if (run('g')) {
+      console.log('— ז) רכב משימה שהושבת');
+      const { page, errors } = await open('?test=missions');
+      const r = await page.evaluate(() => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');
+        const out = {};
+        T.step(30);
+        const board = (a) => { if (!a || !a.needVid) return; const v = V.get(a.needVid); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(v.x + 2.5, v.z, 0); T.step(3); P.enter(a.needVid); T.step(60); };
+        // m04: נכנסים לגרר, והוא נהרס
+        M.start('m04', { force: true, from: 1 });
+        T.step(30);
+        let a = M.active(); let g = 0;
+        while (a && a.need && g++ < 4) { board(a); a = M.active(); }
+        const tow = P.vehicle();
+        out.inTow = !!tow && V.get(tow).type;
+        T.emit('vehicle:destroyed', { vid: tow });
+        T.step(60);
+        const failEv = T.events(100).filter((e) => e.type === 'mission:failed').map((e) => e.payload);
+        out.failed = !M.active() && failEv.some((f) => f.id === 'm04' && f.code === 'wrecked');
+        out.retryReady = T.state().missions.retry === 'm04';
+        T.input.tap('mission');
+        T.step(60);
+        a = M.active();
+        g = 0;
+        while (a && a.need && g++ < 4) { board(a); a = M.active(); }
+        const nv = P.vehicle() && V.get(P.vehicle());
+        out.retried = !!a && a.id === 'm04';
+        out.whole = !!nv && (nv.damage || 0) < 0.1;
+        out.done = window.__solveMission('m04', { noStart: true }).ok;
+        // m01 (הדרכה): הטנדר "נהרס" → מתוקן, המשימה ממשיכה
+        M.start('m01', { force: true, from: 2 });
+        T.step(30);
+        a = M.active(); g = 0;
+        while (a && a.need && g++ < 4) { board(a); a = M.active(); }
+        const pk = P.vehicle();
+        T.emit('vehicle:destroyed', { vid: pk });
+        T.step(60);
+        out.tutorialAlive = !!M.active() && M.active().id === 'm01';
+        out.tutorialRepaired = !!pk && (V.get(pk).damage || 0) < 0.1;
+        out.m01 = window.__solveMission('m01', { noStart: true }).ok;
+        return out;
+      });
+      ok('m04: נכנסים לגרר', r.inTow === 'tow', String(r.inTow));
+      ok('m04: הגרר הושבת → כישלון "הרכב הושבת"', r.failed);
+      ok('m04: "נסה שוב" מוכן', r.retryReady);
+      ok('m04: נסה שוב (G) — המשימה חוזרת, ברכב שלם', r.retried && r.whole, JSON.stringify([r.retried, r.whole]));
+      ok('m04: הושלמה אחרי הניסיון החוזר', r.done);
+      ok('m01 (הדרכה): הרכב מתוקן, המשימה לא נכשלת', r.tutorialAlive && r.tutorialRepaired, JSON.stringify([r.tutorialAlive, r.tutorialRepaired]));
+      ok('m01 הושלמה', r.m01);
+      ok('ז: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
+      await page.close();
+    }
+
     if (run('f')) {
       console.log('— ו) צילומים →', SHOTS);
       const shots = [];

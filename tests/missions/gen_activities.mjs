@@ -158,7 +158,7 @@ function rampFor(at, minDist, label) {
 }
 const RAMP = { length: 12, width: 5.5, height: 2.4 };
 const stuntList = side.stunts.map((s) => ({ ...s, kind: 'side' }));
-stuntList.push({ id: 'story_m14', name: 'רמפת העפר באתר הבנייה', near: 'hills_road_top', at: { x: 3060, z: 900, approx: true, near: 'hills_road_top' }, minSpeed: 120, minDist: 60, kind: 'story', mission: 'm14' });
+stuntList.push({ id: 'story_m14', name: 'רמפת העפר באתר הבנייה', near: 'hills_road_top', at: { x: 3330, z: 668, approx: true, near: 'hills_road_top' }, minSpeed: 120, minDist: 60, kind: 'story', mission: 'm14' });
 const stunts = stuntList.map((s) => {
   const b = rampFor(s.at, s.minDist || 40, s.name);
   const cls = world.roads.classes[b.cls] || { width: 11 };

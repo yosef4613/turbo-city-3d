@@ -690,7 +690,7 @@
    "laps": 1,
    "route": [
     "promenade",
-    {"x": 615, "z": 2350, "approx": true, "near": "promenade"},
+    {"x": 935, "z": 2230, "approx": true, "near": "promenade"},
     "marina"
    ],
    "rivals": 3,
@@ -717,7 +717,7 @@
    "route": [
     "old_town_market",
     {"x": 1520, "z": 1880, "approx": true, "near": "old_town_market"},
-    {"x": 1400, "z": 1700, "approx": true, "near": "garage_turbo"},
+    {"x": 1380, "z": 1950, "approx": true, "near": "garage_turbo"},
     "garage_turbo"
    ],
    "rivals": 3,
@@ -742,7 +742,7 @@
    "laps": 1,
    "route": [
     "hills_lookout",
-    {"x": 3000, "z": 950, "approx": true, "near": "hills_road_top"},
+    {"x": 3330, "z": 800, "approx": true, "near": "hills_road_top"},
     "hills_road_top"
    ],
    "rivals": 3,
@@ -887,7 +887,7 @@
    "id": "stunt_01",
    "name": "הקפיצה של המכולות",
    "near": "port_containers",
-   "at": {"x": 1250, "z": 3480, "approx": true, "near": "port_containers"},
+   "at": {"x": 1290, "z": 2900, "approx": true, "near": "port_containers"},
    "minSpeed": 90,
    "minDist": 35,
    "radio": [
@@ -913,7 +913,7 @@
    "id": "stunt_03",
    "name": "גג החניון",
    "near": "mall",
-   "at": {"x": 2100, "z": 2150, "approx": true, "near": "mall"},
+   "at": {"x": 2290, "z": 1200, "approx": true, "near": "mall"},
    "minSpeed": 100,
    "minDist": 45,
    "radio": [
@@ -926,7 +926,7 @@
    "id": "stunt_04",
    "name": "המזח הישן",
    "near": "marina",
-   "at": {"x": 690, "z": 2900, "approx": true, "near": "marina"},
+   "at": {"x": 958, "z": 1235, "approx": true, "near": "marina"},
    "minSpeed": 95,
    "minDist": 40,
    "radio": [
@@ -939,7 +939,7 @@
    "id": "stunt_05",
    "name": "עקומת האצטדיון",
    "near": "stadium",
-   "at": {"x": 2800, "z": 1250, "approx": true, "near": "stadium"},
+   "at": {"x": 3280, "z": 3150, "approx": true, "near": "stadium"},
    "minSpeed": 110,
    "minDist": 50,
    "radio": [
@@ -952,7 +952,7 @@
    "id": "stunt_06",
    "name": "מגלשת המסלול",
    "near": "airport_runway",
-   "at": {"x": 2600, "z": 3650, "approx": true, "near": "airport_runway"},
+   "at": {"x": 1900, "z": 3560, "approx": true, "near": "airport_runway"},
    "minSpeed": 140,
    "minDist": 70,
    "radio": [
@@ -991,7 +991,7 @@
    "id": "stunt_09",
    "name": "טבעת העבודות",
    "near": "ring_road_south",
-   "at": {"x": 1500, "z": 3800, "approx": true, "near": "ring_road_south"},
+   "at": {"x": 2120, "z": 3255, "approx": true, "near": "ring_road_south"},
    "minSpeed": 120,
    "minDist": 50,
    "radio": [
