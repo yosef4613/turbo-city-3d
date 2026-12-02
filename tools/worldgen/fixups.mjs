@@ -4,6 +4,8 @@
 //  3. לולאה עצמית מנוונת (קשת שיוצאת מצומת וחוזרת אליו על עצמה) → מוסרת
 //  4. כביש שהשוליים/המדרכה שלו נכנסים למים → הנקודות זזות פנימה (אם אין בניין בדרך)
 //  5. פנסים על סיפון גשר או על גישה מוגבהת אליו → מוסרים (העיר מציירת פנסים לגשרים בעצמה; פנס בגובה הקרקע נופל לנהר)
+//  6. (סבב 5, גשרים גבוהים) פנסים ליד קטעים מוגבהים של הגישות לפי פרופיל הסיפון של העיר עצמה (prepareRoads + makeDeckFn) —
+//     פנס בגובה הקרקע ליד סיפון שעולה עד 12 מ' "נבלע" בסוללה או עומד מתחת לשפה
 // דטרמיניסטי ובלי RNG — כל מה ש-populate יצר נשאר כמו שהוא, חוץ ממה שחייבים.
 // מזהים (אינדקסים) של צמתים וקשתות נשמרים: קשת/צומת חדשים רק בסוף המערך; ההפניות (קווי אוטובוס, poi.edge) מתעדכנות.
 import { heightAt, isWater } from '../../src/shared/terrain.js';
@@ -11,6 +13,8 @@ import { pointSeg, segInter, plLength, plAt, polyArea, polyBBox, polySegDist, r1
 import { hw as halfW } from './roadgraph.mjs';
 import { districtAt } from './skeleton.mjs';
 import { junctionSignal } from './roads.mjs';
+import { prepareRoads } from '../../src/systems/city/roads.js';
+import { makeDeckFn } from '../../src/systems/city/bridges.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const plDist = (x, z, pts) => { let d = Infinity; for (let i = 1; i < pts.length; i++) d = Math.min(d, pointSeg(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]).d); return d; };
@@ -363,6 +367,34 @@ export function fixups(world, log = () => {}) {
   res.lampsBridge = res.removed.lamps.filter(l => l.why === 'על גשר');
   res.approaches = approaches.map(e => e.id);
   if (res.lampsBridge.length) log(`תיקון 5: הוסרו ${res.lampsBridge.length} פנסים מסיפוני הגשרים ומהגישות המוגבהות (${approaches.map(e => 'e' + e.id).join(', ')})`);
+
+  // ---------- 6. פנסים ליד קטע מוגבה של גישה (לפי הסיפון שהעיר בונה) ----------
+  {
+    const H = (x, z) => heightAt(x, z);
+    const net = prepareRoads(world, { H, district: (x, z) => { const d = districtAt(x, z); return d ? d.id : 'rural'; }, deckY: makeDeckFn(world, H) });
+    const segs = [];
+    for (const q of net.E) {
+      if (!q.struct || !q.draw || !q.approachOf) continue; // רק הגישות (הגשר עצמו — תיקון 5; רציפים — הפנסים שלהם במקומם)
+      for (let i = 0; i + 1 < q.draw.length; i++) {
+        const a = q.draw[i], b = q.draw[i + 1];
+        if (a.deck == null || b.deck == null) continue;
+        if (Math.max(a.deck - H(a.x, a.z), b.deck - H(b.x, b.z)) < 0.8) continue; // על הקרקע — הפנס במקומו
+        segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r: q.hw + (q.sw > 0 ? q.sw : 0.6) + 3, id: q.e.id });
+      }
+    }
+    const hit = new Set();
+    dropProps('ליד גישה מוגבהת', (kind, x, z) => {
+      if (kind !== 'lamps') return false;
+      for (const s of segs) {
+        if (x < Math.min(s.ax, s.bx) - s.r || x > Math.max(s.ax, s.bx) + s.r || z < Math.min(s.az, s.bz) - s.r || z > Math.max(s.az, s.bz) + s.r) continue;
+        if (pointSeg(x, z, s.ax, s.az, s.bx, s.bz).d < s.r) { hit.add(s.id); return true; }
+      }
+      return false;
+    });
+    const n6 = res.removed.lamps.filter(l => l.why === 'ליד גישה מוגבהת').length;
+    res.lampsElevated = n6;
+    if (n6) log(`תיקון 6: הוסרו ${n6} פנסים ליד קטעים מוגבהים של גישות לגשרים (${[...hit].map(id => 'e' + id).join(', ')})`);
+  }
 
   // רציפות קווי האוטובוס, ואורכם (אם קשת בקו השתנתה)
   for (const L of world.bus.loops) L.edges.forEach((id, i) => {
