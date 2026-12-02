@@ -356,7 +356,8 @@ export function stepFull(v, dt, E) {
     const denom = _n.dot(up);
     // שלב 1: מתלים
     let nC = 0, nDrive = 0;
-    for (const w of v.wheels) {
+    for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+      const w = _WH[_wi];
       const M = _a.set(w.lx, w.ly, w.lz).applyQuaternion(v.q).add(v.p);
       let gh = E.ground.height(M.x, M.z, M.y - w.ly - s.comY);
       if (bp) { const by = planeY(bp, M.x, M.z); if (M.y > by - 1.2) gh = Math.max(gh, by); }
@@ -641,7 +642,8 @@ function postStep(v, dt, E) {
     } else { v.inWater = false; v.waterKill = false; }
   }
   // סיבוב הגלגלים (לציור) והחלקה — מעודכן כאן, נקרא ב-frame
-  for (const w of v.wheels) {
+  for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+    const w = _WH[_wi];
     const target = (w.contact ? (w.vL === w.vL ? w.vL : v.speed) : w.spinV * s.r) / s.r; // vL: NaN עד המגע הראשון
     const extra = w.slipL > 0 ? w.slipL * 30 * sgn(v.speed || 1) * (v.dir) : 0;
     w.spinV = w.contact ? target + extra : w.spinV * (1 - dt * 0.5);
@@ -813,7 +815,8 @@ export function stepSimple(v, dt, E) {
   v.vel.set(fx * nv, 0, fz * nv);
   v.w.set(0, -yawRate, 0);
   v.slip = 0; v.beta = 0; v.onGround = true; v.air = false;
-  for (const w of v.wheels) {
+  for (let _wi = 0, _WH = v.wheels; _wi < _WH.length; _wi++) { // r6-cpu: בלי איטרטור (Maglev מקצה אותו)
+    const w = _WH[_wi];
     w.contact = true; w.c = s.comp0; w.sLen = s.susp - s.comp0; w.slip = 0; w.slipL = 0; w.skid = 0;
     w.spinV = nv / s.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2);
   }
