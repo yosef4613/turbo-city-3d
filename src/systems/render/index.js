@@ -16,6 +16,7 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
+import { createGpuProbe } from './gpuprobe.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -117,6 +118,8 @@ export default function createRender() {
   let L = null; // ערכי האור של הפריים האחרון
   let curLight = { dir: { x: 0, y: 1, z: 0 }, int: 0, isSun: true };
   let statsCache = { calls: 0, triangles: 0 };
+  // ?gpuprobe (gpuprobe.js): בדיקת GPU לפי רכיבים — הדגלים שהבדיקה מפעילה
+  let probe = null, probeNoPost = false, probeNoShPass = false, probeScale = 1;
   const wetMats = new Map();
   const listeners = [];
   const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpC3 = new THREE.Color(), tmpC4 = new THREE.Color(), fogC = new THREE.Color(), lightC = new THREE.Color();
@@ -409,7 +412,7 @@ export default function createRender() {
     if (softScale) return 0.5;
     // כרטיס משולב: תמיד pixelRatio 1 (אצל הבעלים DPR 1.5 = פי 2.25 פיקסלים)
     const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
-    return Math.max(0.5, Math.round(base * (auto ? resScale : 1) * 100) / 100);
+    return Math.max(0.25, Math.round(base * (auto ? resScale : 1) * probeScale * 100) / 100);
   }
   function setResScale(s) {
     resScale = s;
@@ -446,7 +449,7 @@ export default function createRender() {
     const now = performance.now();
     const wall = lastWall ? (now - lastWall) / 1000 : real;
     lastWall = now;
-    if (!auto || autoFrozen || lost || document.hidden) return;
+    if (!auto || autoFrozen || lost || document.hidden || (probe && probe.running)) return;
     const manualLoop = !!ctx.test && !ctx.params.has('run');
     const r = auto.feed(manualLoop ? real : Math.min(wall, 3));
     if (!r) return;
@@ -726,6 +729,28 @@ export default function createRender() {
 
       applyLighting();
       updateEnv(true);
+
+      // ?gpuprobe — בדיקת GPU לפי רכיבים (gpuprobe.js): לבעלים, על הכרטיס האמיתי
+      if (ctx.params.has('gpuprobe')) {
+        const sortOn = ctx.params.get('ro') !== '0';
+        probe = createGpuProbe({
+          ctx, renderer, scene,
+          hooks: {
+            setOverride: (pose) => { override = pose || null; },
+            getTime: () => ctx.clock.tod,
+            setTime: (h) => { const c = ctx.api('core'); if (c && c.setTime) c.setTime(h); envDirty = true; },
+            setSort: (on) => renderer.setOpaqueSort(on && sortOn ? opaqueSort : null),
+            setPost: (on) => { probeNoPost = !on; },
+            setShadowPass: (on) => { probeNoShPass = !on; },
+            setShadows: (on) => shadows.setEnabled(on),
+            // רזולוציה מלאה (כמו "בדיקת ביצועים" ב-?diag) × k; האוטומטית קפואה בזמן הבדיקה
+            setScale: (k) => { resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
+            meta: () => ({ gpu: gpuName || '?', canvas: renderer.domElement.width + '×' + renderer.domElement.height, pr: renderer.getPixelRatio(), quality }),
+            sky: () => sky && sky.mesh,
+            water: () => water && water.mesh,
+          },
+        });
+      }
     },
     update(dt) {
       wx.step(dt);
@@ -743,6 +768,7 @@ export default function createRender() {
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
+      if (probe) probe.begin(real || ctx.STEP);
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
       frames++;
@@ -786,6 +812,7 @@ export default function createRender() {
         RU.uWind.value.set(2.2, 1.0).multiplyScalar(W.wind * 1.6);
       }
 
+      if (probe) probe.open();
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
@@ -795,7 +822,8 @@ export default function createRender() {
       // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
-      const skipSh = shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16;
+      if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
+      const skipSh = probeNoShPass || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;
@@ -806,8 +834,9 @@ export default function createRender() {
       }
 
       renderer.info.reset();
-      if (post && !dbg.has('nopost')) post.render(dt);
+      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
       else renderer.render(scene, camera);
+      if (probe) probe.end();
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם): כל החומרים בסצנה —
@@ -871,6 +900,7 @@ export default function createRender() {
       calls: statsCache.calls,
       triangles: statsCache.triangles,
       gpuCost: statsCache.gpu || null,
+      gpuProbe: probe ? probe.result() : null,
       waterRefl: water && water.reflStats ? water.reflStats() : null,
       lost,
     }),
@@ -883,6 +913,7 @@ export default function createRender() {
         if (o.env != null) m.envMapIntensity = o.env;
       }
       wetMats.clear();
+      try { probe && probe.dispose(); } catch { /* */ }
       try { shadows && shadows.dispose(); } catch { /* */ }
       try { post && post.dispose(); } catch { /* */ }
       try { water && water.dispose(); } catch { /* */ }
