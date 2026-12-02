@@ -25,6 +25,8 @@ import audioPrimary from '../systems/audio/index.js';
 import audioFallback from '../systems/audio/fallback.js';
 import uiPrimary from '../systems/ui/index.js';
 import uiFallback from '../systems/ui/fallback.js';
+import homePrimary from '../systems/home/index.js';
+import homeFallback from '../systems/home/fallback.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -39,4 +41,5 @@ export const REGISTRY = [
   { id: 'police', name: 'משטרה', needs: ['player'], primary: policePrimary, fallback: policeFallback },
   { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },
   { id: 'ui', name: 'ממשק וטלפון', needs: ['core'], primary: uiPrimary, fallback: uiFallback },
+  { id: 'home', name: 'הבית של יוסף', needs: ['player'], primary: homePrimary, fallback: homeFallback },
 ];

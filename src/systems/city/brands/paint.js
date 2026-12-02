@@ -1,0 +1,36 @@
+// ציור חלק של מותג/סמל לתוך תא (משותף ל-Worker ולחוט הראשי כגיבוי).
+// job: { kind: 'rects' | 'tcb', part, w, h, bg, pad (0..0.5), fit: 'contain' | 'cover', trim (חיתוך שוליים לבנים) }
+export function render(g, job, { texture, drawFine, mk }) {
+  const { w, h } = job, pad = job.pad || 0;
+  g.fillStyle = job.bg || '#ffffff'; g.fillRect(0, 0, w, h);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const bx = w * pad, by = h * pad, bw = w - 2 * bx, bh = h - 2 * by;
+  if (job.kind === 'tcb') {
+    drawFine(g, job.part, bx, by, bw, bh, job.fit || 'contain', mk);
+    return;
+  }
+  const src = texture(job.part);
+  let sx = 0, sy = 0, sw = src.width, sh = src.height;
+  if (job.trim) {
+    const d = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+    let x0 = sw, x1 = -1, y0 = sh, y1 = -1;
+    for (let y = 0; y < sh; y += 2) for (let x = 0; x < sw; x += 2) {
+      const i = (y * sw + x) * 4;
+      if (d[i + 3] > 20 && (d[i] < 232 || d[i + 1] < 232 || d[i + 2] < 232)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 > x0) { sx = x0; sy = y0; sw = x1 - x0 + 1; sh = y1 - y0 + 1; }
+  }
+  const k = job.fit === 'cover' ? Math.max(bw / sw, bh / sh) : Math.min(bw / sw, bh / sh);
+  const dw = sw * k, dh = sh * k;
+  // הקטנה בשלבים (חצי בכל פעם) — חד יותר מהקטנה אחת גדולה של 720→200
+  let img = src, iw = sw, ih = sh, ix = sx, iy = sy;
+  while (iw > dw * 2.2 && mk) {
+    const c = mk(Math.ceil(iw / 2), Math.ceil(ih / 2)), cg = c.getContext('2d');
+    cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+    cg.drawImage(img, ix, iy, iw, ih, 0, 0, c.width, c.height);
+    img = c; ix = 0; iy = 0; iw = c.width; ih = c.height;
+  }
+  g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
+  g.drawImage(img, ix, iy, iw, ih, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+  g.restore();
+}

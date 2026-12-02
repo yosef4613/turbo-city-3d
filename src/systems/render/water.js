@@ -5,6 +5,9 @@
 //   מטקסטורה שנוצרת בקוד (סכום גלי סינוס שלמים — מתאחה בלי תפרים).
 // - צבע: רדוד → אמצע → עמוק (PLAN 15.1), פרנל, השתקפות השמיים (אותו צבע אופק של הערפל), ניצוצות השמש/הירח,
 //   קצף בחוף ובפסגות בסערה, טיפות גשם. הערפל של הסצנה חל גם כאן (atmo.js).
+// - השתקפות (סבב 4): ב-medium/high — מישורית בחצי רזולוציה (high: כל פריים; medium: ~0.36, פריים כן פריים לא),
+//   מצוירת מתוך onBeforeRender של המים (בלי צלליות, בלי מעבר post נוסף; עיוות לפי הנורמלים → "פסי אור" ארוכים בלילה).
+//   ב-low — בלי מעבר ציור: קו רקיע משוער לכיוון היבשה (דגימה של המסכה בכיוון ההשתקפות) עם חלונות דולקים ופסי פנסים בלילה.
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
@@ -248,6 +251,11 @@ uniform vec3 uRiver;
 uniform vec3 uFoam;
 uniform vec2 uWind;
 uniform float uSpecPow;
+uniform sampler2D uRefl;
+uniform mat4 uReflMat;
+uniform float uReflOn;
+uniform float uSeaY;
+uniform vec3 uCityLight;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
@@ -267,6 +275,34 @@ vec3 tcSkyRefl( vec3 r ) {
 	return mix( hor, uSkyZenith, pow( up, 0.55 ) );
 }
 
+uniform float uNight;
+float tcNight() { return uNight; }
+float tcHash( float n ) { return fract( sin( n * 127.1 ) * 43758.5453 ); }
+
+// low: קו רקיע משוער — אם בכיוון ההשתקפות (אופקית) יש יבשה במסכה, "בניינים" עד זווית שתלויה בגובה אקראי לכל עמודה.
+// בלילה: חלונות דולקים בבניינים ושורת פנסים בקו המים; העמודות נמתחות אנכית בגלים (פסי אור).
+vec3 tcLowRefl( vec3 R, vec3 sky, vec2 xz, vec2 wob ) {
+	vec2 d = normalize( R.xz + 1e-4 );
+	vec2 uvA = ( xz + d * 220.0 - uBounds.xy ) * uBounds.z;
+	float landA = 1.0 - texture2D( uMask, clamp( uvA, 0.0, 1.0 ) ).r;
+	float land = landA;
+	float az = atan( d.y, d.x ) * 57.2958;
+	float col = floor( az * 1.6 );
+	float hgt = mix( 0.03, 0.36, pow( tcHash( col ), 1.7 ) ) * mix( 0.35, 1.0, landA );
+	float y = R.y + wob.y * 0.03;
+	float bld = land * ( 1.0 - smoothstep( hgt - 0.006, hgt + 0.004, y ) );
+	vec3 c = mix( sky, sky * 0.28 + uAmbient * 0.12, bld * mix( 0.75, 0.9, tcNight() ) );
+	// חלונות: רשת בעמודה (קומות ≈ שורות), חלק דולקים — רק בלילה
+	float fl = floor( y * 90.0 ), cl = floor( ( az + wob.x * 0.6 ) * 5.0 );
+	float on = step( 0.62, tcHash( fl * 3.1 + cl * 17.3 ) );
+	c += uCityLight * on * bld * tcNight() * 2.4;
+	// פנסים בקו המים: פס דק מעל האופק, נקודות במרווחים, נמתחות לפי הגלים
+	float lamp = step( 0.55, tcHash( floor( ( az + wob.x * 3.0 ) * 3.0 ) + 7.0 ) ) * land;
+	float band = 1.0 - smoothstep( 0.0, 0.012 + abs( wob.y ) * 0.06, abs( y - 0.004 ) );
+	c += uCityLight * vec3( 1.25, 0.95, 0.6 ) * lamp * band * tcNight() * 2.2;
+	return c;
+}
+
 void main() {
 	#include <logdepthbuf_fragment>
 	vec2 uv = ( vWorld.xz - uBounds.xy ) * uBounds.z;
@@ -277,7 +313,7 @@ void main() {
 	if ( alpha < 0.5 ) discard;
 	float river = smoothstep( 0.3, 0.7, m.g );
 	float depthN = clamp( ( m.b - 0.5 ) * 2.0, 0.0, 1.0 );
-	float shore = 1.0 - smoothstep( 0.3, 0.75, m.a );
+	float shore = 1.0 - smoothstep( 0.25, 0.8, m.a );
 
 	vec3 toCam = cameraPosition - vWorld;
 	float dist = length( toCam );
@@ -290,7 +326,8 @@ void main() {
 	vec3 n1 = texture2D( uNormal, p / 31.0 + drift * uTime * 0.018 ).xyz * 2.0 - 1.0;
 	vec3 n2 = texture2D( uNormal, p / 11.3 + vec2( -drift.y, drift.x ) * uTime * 0.026 + drift * uTime * 0.02 ).xyz * 2.0 - 1.0;
 	vec3 n3 = texture2D( uNormal, p / 170.0 + drift * uTime * 0.004 ).xyz * 2.0 - 1.0;
-	vec3 n4 = texture2D( uNormal, p / 3.7 + vec2( uTime * 0.31, -uTime * 0.27 ) ).xyz * 2.0 - 1.0;
+	vec4 n4t = texture2D( uNormal, p / 3.7 + vec2( uTime * 0.31, -uTime * 0.27 ) * ( 0.3 + 0.7 * uRain ) );
+	vec3 n4 = n4t.xyz * 2.0 - 1.0;
 	float near = 1.0 - smoothstep( 40.0, 900.0, dist );
 	vec2 det = n1.xy * 0.55 + n2.xy * 0.35 * mix( 0.3, 1.0, near ) + n3.xy * 0.5;
 	det += n4.xy * uRain * 0.9 * near;
@@ -299,10 +336,25 @@ void main() {
 
 	float NdV = max( dot( N, V ), 0.0 );
 	float fres = 0.02 + 0.98 * pow( 1.0 - NdV, 5.0 );
-	fres = clamp( fres, 0.0, 0.92 );
+	fres = clamp( fres, 0.0, 0.88 );
 	vec3 R = reflect( -V, N );
 	R.y = abs( R.y );
 	vec3 refl = tcSkyRefl( R );
+	vec2 wob = det * detAmp;
+	if ( uReflOn > 0.5 ) {
+		// מישורית: הנקודה על מישור המים, מוזזת לפי הנורמלים — יותר באנכי (פסי אור מתארכים), פחות למרחוק
+		vec4 rc = uReflMat * vec4( vWorld.x, uSeaY, vWorld.z, 1.0 );
+		vec2 ruv = rc.xy / max( rc.w, 1e-4 );
+		float k = 0.06 / ( 1.0 + dist * 0.006 );
+		ruv += vec2( wob.x * 0.35, wob.y * 1.0 + abs( wob.x ) * 0.4 ) * k;
+		vec3 pl = texture2D( uRefl, clamp( ruv, 0.001, 0.999 ) ).rgb;
+		refl = pl;
+	} else {
+		// נורמל רגוע יותר לקו הרקיע (פחות "רעש"), והגלים מותחים את האורות לאורך — פסים ולא נקודות
+		vec3 Rs = reflect( -V, normalize( vNormalW + vec3( det.x, 0.0, det.y ) * detAmp * 0.18 ) );
+		Rs.y = abs( Rs.y );
+		refl = tcLowRefl( Rs, refl, vWorld.xz, wob );
+	}
 
 	// גוף המים: לפי העומק; מואר באור הסביבה ובשמש
 	vec3 body = mix( uShallow, uMid, smoothstep( 0.0, 0.45, depthN ) );
@@ -321,6 +373,11 @@ void main() {
 	vec3 H = normalize( uLightDir + V );
 	float NdH = max( dot( N, H ), 0.0 );
 	float spec = pow( NdH, uSpecPow ) * 6.0 + pow( NdH, uSpecPow * 0.12 ) * 0.10;
+	// ניצוצות: נקודות קטנות שמהבהבות על הגלים בכיוון השמש (נורמל עדין נוסף, סף חד)
+	vec3 gN = normalize( N + vec3( n4.x, 0.0, n4.y ) * 0.35 * near );
+	float glint = pow( max( dot( gN, H ), 0.0 ), uSpecPow * 0.35 );
+	glint *= step( 0.78, n4t.a + n2.x * 0.3 );
+	spec += glint * 9.0 * near;
 	col += uLightCol * spec * smoothstep( -0.02, 0.06, uLightDir.y );
 
 	// קצף: בחוף (גלים שמתנפצים, פועמים) ובפסגות בסערה
@@ -366,13 +423,18 @@ export function createWater({ quality = 'high', lakes = null } = {}) {
     uAmbient: { value: new THREE.Color(0.3, 0.35, 0.4) },
     uSkyZenith: { value: new THREE.Color(0x4a90d9) },
     uSkyHorizon: { value: new THREE.Color(0xbfe3f5) },
-    uShallow: col(0x3fc1c9),
-    uMid: col(0x1e8fa6),
-    uDeep: col(0x0e5470),
+    uShallow: col(0x36c6c4),
+    uMid: col(0x138c9c),
+    uDeep: col(0x0a5a70),
     uRiver: col(0x2b7f8f),
     uFoam: col(0xf2fbfa),
     uWind: { value: new THREE.Vector2(0.8, 0.35) },
     uSpecPow: { value: 900 },
+    uRefl: { value: null },
+    uReflMat: { value: new THREE.Matrix4() },
+    uReflOn: { value: 0 },
+    uCityLight: col(0xffb866),
+    uNight: { value: 0 }, // לפי בהירות השמיים בזנית (onBeforeRender) — אורות העיר נראים כשהשמיים כהים
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     ...atmoUniforms(),
   };
@@ -394,6 +456,94 @@ export function createWater({ quality = 'high', lakes = null } = {}) {
   mesh.userData.shadow = false;
   mesh.renderOrder = -10;
 
+  // ---------- השתקפות מישורית (medium/high בלבד; ב-low — בלי מעבר ציור) ----------
+  const REFL = { high: { scale: 0.5, every: 1 }, medium: { scale: 0.36, every: 2 } };
+  let reflCfg = REFL[quality] || null;
+  let rt = null, frame = 0, busy = false;
+  const reflCam = new THREE.PerspectiveCamera();
+  reflCam.matrixAutoUpdate = true;
+  const tmpV = new THREE.Vector3(), tmpT = new THREE.Vector3(), tmpL = new THREE.Vector3(), rotM = new THREE.Matrix4();
+  const invP = new THREE.Matrix4(), q4 = new THREE.Vector4(), cp = new THREE.Vector4(), plane = new THREE.Plane();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  function ensureRT(renderer) {
+    const db = renderer.getDrawingBufferSize(tmpV);
+    const w = Math.max(64, Math.round(db.x * reflCfg.scale)), h = Math.max(64, Math.round(db.y * reflCfg.scale));
+    if (rt && rt.width === w && rt.height === h) return;
+    if (rt) { rt.setSize(w, h); return; }
+    rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: false, depthBuffer: true });
+    rt.texture.name = 'tc-water-refl';
+    // עומק הפוך: מאגר עומק צף (כמו post.js) — אחרת הדיוק מרחוק אובד
+    if (renderer.capabilities.reversedDepthBuffer) { rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.type = THREE.FloatType; }
+    uniforms.uRefl.value = rt.texture;
+  }
+  function renderReflection(renderer, scene, camera) {
+    if (busy) return;
+    const z = uniforms.uSkyZenith.value;
+    const lum = z.r * 0.2126 + z.g * 0.7152 + z.b * 0.0722;
+    uniforms.uNight.value = 1 - Math.min(1, Math.max(0, (lum - 0.004) / 0.05));
+    if (!reflCfg || !camera.isPerspectiveCamera) return;
+    const camPos = tmpL.setFromMatrixPosition(camera.matrixWorld);
+    // מתחת למים / גבוה מאוד — בלי השתקפות (וגם בלי להשאיר תמונה ישנה)
+    if (camPos.y < SEA_Y + 0.05) { uniforms.uReflOn.value = 0; return; }
+    frame++;
+    if (rt && frame % reflCfg.every !== 0) return;
+    busy = true;
+    ensureRT(renderer);
+    // המצלמה המשתקפת (כמו Reflector של three): מיקום ומטרה משתקפים במישור y = SEA_Y
+    rotM.extractRotation(camera.matrixWorld);
+    reflCam.position.set(camPos.x, 2 * SEA_Y - camPos.y, camPos.z);
+    tmpT.set(0, 0, -1).applyMatrix4(rotM).add(camPos);
+    reflCam.up.set(0, 1, 0).applyMatrix4(rotM).reflect(UP);
+    reflCam.lookAt(tmpT.x, 2 * SEA_Y - tmpT.y, tmpT.z);
+    reflCam.near = camera.near; reflCam.far = camera.far;
+    reflCam._reversedDepth = !!camera.reversedDepth;
+    reflCam.updateMatrixWorld();
+    const P = reflCam.projectionMatrix;
+    P.copy(camera.projectionMatrix);
+    P.elements[8] *= -1; P.elements[12] *= -1;
+    reflCam.projectionMatrixInverse.copy(P).invert();
+    uniforms.uReflMat.value.copy(BIAS).multiply(P).multiply(reflCam.matrixWorldInverse);
+    // מישור חיתוך אלכסוני (Lengyel): מה שמתחת למים לא נכנס להשתקפות. עובד גם בעומק הפוך (0..1).
+    plane.setFromNormalAndCoplanarPoint(UP, tmpV.set(0, SEA_Y - 0.05, 0)).applyMatrix4(reflCam.matrixWorldInverse);
+    cp.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const e = P.elements, rev = !!camera.reversedDepth;
+    invP.copy(P).invert();
+    q4.set(Math.sign(cp.x), Math.sign(cp.y), rev ? 0 : 1, 1).applyMatrix4(invP);
+    const row4 = -q4.z; // השורה הרביעית של הטלה פרספקטיבית: (0,0,-1,0)
+    const cq = cp.dot(q4);
+    if (rev) { // z' = w - a·C
+      const a = row4 / cq;
+      e[2] = -a * cp.x; e[6] = -a * cp.y; e[10] = -1 - a * cp.z; e[14] = -a * cp.w;
+    } else {   // z' = a·C - w
+      const a = (2 * row4) / cq;
+      e[2] = a * cp.x; e[6] = a * cp.y; e[10] = a * cp.z + 1; e[14] = a * cp.w;
+    }
+    reflCam.projectionMatrixInverse.copy(P).invert();
+
+    const prevRT = renderer.getRenderTarget();
+    const prevShadow = renderer.shadowMap.autoUpdate;
+    const prevXr = renderer.xr.enabled;
+    mesh.visible = false;
+    renderer.xr.enabled = false;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      renderer.setRenderTarget(rt);
+      renderer.state.buffers.depth.setMask(true);
+      if (renderer.autoClear === false) renderer.clear();
+      renderer.render(scene, reflCam);
+    } finally {
+      renderer.setRenderTarget(prevRT);
+      renderer.shadowMap.autoUpdate = prevShadow;
+      renderer.xr.enabled = prevXr;
+      mesh.visible = true;
+      busy = false;
+    }
+    if (camera.viewport) renderer.state.viewport(camera.viewport);
+    uniforms.uReflOn.value = 1;
+  }
+  mesh.onBeforeRender = renderReflection;
+
   return {
     mesh,
     uniforms,
@@ -402,6 +552,9 @@ export function createWater({ quality = 'high', lakes = null } = {}) {
       grid.geometry.dispose();
       grid = makeGrid(n);
       mesh.geometry = grid.geometry;
+      reflCfg = REFL[q] || null;
+      if (!reflCfg) { uniforms.uReflOn.value = 0; if (rt) { rt.dispose(); rt = null; uniforms.uRefl.value = null; } }
+      else if (rt) { rt.dispose(); rt = null; }
     },
     // הרשת זזה עם המצלמה בקפיצות של צעד הרשת (בלי "שחייה" של הגלים)
     follow(cam) {
@@ -413,6 +566,7 @@ export function createWater({ quality = 'high', lakes = null } = {}) {
       grid.geometry.dispose();
       material.dispose();
       baked.mask.dispose(); baked.flow.dispose(); normal.dispose();
+      if (rt) { rt.dispose(); rt = null; }
     },
   };
 }

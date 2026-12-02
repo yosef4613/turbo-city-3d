@@ -16,7 +16,10 @@ export function makeDeckFn(world, H) {
     if (!d) {
       const p0 = q.pts[0], p1 = q.pts[q.pts.length - 1];
       const hA = H(p0[0], p0[1]) + 0.1, hB = H(p1[0], p1[1]) + 0.1;
-      const hm = HMAX[q.e.bridgeType] || 8;
+      // (סבב 4) קטע "גשר" קצר שאין מתחתיו מים (חתיכה של 12 מ' בין צומת לגשר) — בלי גבנון של 7 מ' באמצע הכביש
+      let wet = false;
+      for (let k = 0; k <= 16 && !wet; k++) { const p = q.pts[Math.round((k / 16) * (q.pts.length - 1))]; const pm = q.pts[Math.min(q.pts.length - 1, Math.round((k / 16) * (q.pts.length - 1)) + 1)]; if (terrainWater((p[0] + pm[0]) / 2, (p[1] + pm[1]) / 2) || terrainWater(p[0], p[1])) wet = true; }
+      const hm = wet ? HMAX[q.e.bridgeType] || 8 : 0;
       const ramp = Math.min(0.4, (q.e.bridgeType === 'long' ? 70 : q.e.bridgeType === 'suspension' ? 34 : 44) / Math.max(1, q.L));
       d = { hA, hB, hm, ramp };
       cache.set(q, d);
