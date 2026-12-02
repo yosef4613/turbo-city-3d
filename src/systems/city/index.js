@@ -20,15 +20,17 @@ import createFallback from './fallback.js';
 
 const TILE = 500;
 const CELL = 50;
-const DETAIL = { high: 540, medium: 400, low: 170 };
+const DETAIL = { high: 540, medium: 400, low: 140 };
 // סבב 4: גודל התא של שכבת הפרטים — ב-low תאים של 250 מ' (פחות משולשים), ב-medium/high של 500 מ' (פחות קריאות)
 const DCELL = { high: 500, medium: 500, low: 250 };
 // סבב 4: רמות הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח —
 // MID: בניינים מפושטים (ההבדל — מעקה הגג והיסודות — פחות מפיקסל), בלי הפאות האנכיות של הקרקע (אבני שפה של 15 ס"מ)
 // FAR: גם בלי "שאר" קטנים (עמודי מעקה וכו') ובלי סימונים
-const MID = { high: 520, medium: 360, low: 200 };
+const MID = { high: 520, medium: 360, low: 165 };
 const FAR = { high: 900, medium: 650, low: 375 };
 const LOD_HYST = 25;
+// זוג אריחים "קל" מתאחד לאריח אחד: אחד מהם עם פחות מ-MERGE_MIN משולשים (ברמה הקרובה), או שניהם יחד פחות מ-MERGE_SUM
+const MERGE_MIN = 3000, MERGE_SUM = 14000;
 const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (לא מצויר באריח רחוק ולא מטיל צל ב-low)
 // הצל הקרוב ב-low: תאים של SH_CELL מ'; תא נכנס אם הצל שלו מגיע עד SH_REACH מ' מהמצלמה (שכבת הצל של low:
 // עומק ~130 מ' בחרוט הראייה — הפינות הרחוקות ~190 מ' מהמצלמה); נבנית מחדש כל SH_MOVE מ'; צל ארוך לכל היותר SH_MAXLEN
@@ -60,6 +62,7 @@ export default function create() {
   root.name = 'city';
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
+  const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
   const boxes = [];
   const buildingIds = new Set();
   const boxGrid = new Map();
@@ -104,7 +107,7 @@ export default function create() {
     const k = tileKey(x, z);
     let t = tiles.get(k);
     if (!t) {
-      t = { key: k, i: 0, j: 0, cx: 0, cz: 0, walls: null, ground: null, marks: null, base: null, meshes: [] };
+      t = { key: k, i: 0, j: 0, cx: 0, cz: 0, hx: TILE / 2, hz: TILE / 2, walls: null, ground: null, marks: null, base: null, meshes: [] };
       t.i = Math.max(-2, Math.min(9, Math.floor(x / TILE))); t.j = Math.max(-2, Math.min(9, Math.floor(z / TILE)));
       t.cx = (Math.floor(x / TILE) + 0.5) * TILE; t.cz = (Math.floor(z / TILE) + 0.5) * TILE;
       tiles.set(k, t);
@@ -113,11 +116,12 @@ export default function create() {
   };
   // שתי חלוקות של אותן עבודות פרטים (250 / 500 מ'); פעילה אחת לפי האיכות (dsize)
   const dsets = { 250: new Map(), 500: new Map() };
+  const dlists = { 250: [], 500: [] }; // אותם תאים כמערך (לולאה בכל פריים בלי איטרטור)
   let dsize = 500;
   const dcellOf = (map, size, x, z) => {
     const i = Math.floor(x / size), j = Math.floor(z / size), k = i * 1000 + j;
     let c = map.get(k);
-    if (!c) map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null }));
+    if (!c) { map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null })); dlists[size].push(c); }
     return c;
   };
   const addDetail = (x, z, fn) => { for (const sz of [250, 500]) dcellOf(dsets[sz], sz, x, z).jobs.push(fn); };
@@ -434,8 +438,21 @@ export default function create() {
       if (i % 2 === 0) p.A = t; else p.B = t;
       byPair.set(pk, p);
     }
+    const nearTris = (t) => (cnt(t.bld, t.walls) + cnt(t.ground, t.base, t.marks)) / 3;
     for (const pr of byPair.values()) {
       const list = [pr.A, pr.B].filter(Boolean);
+      // זוג "קל" (אחד מהם כמעט ריק — קצה העיר — או שניהם יחד קטנים): אריח אחד של 1000×500 מ' בכל הרמות — קריאה אחת
+      // במקום שתיים גם קרוב. רמת הפירוט — לפי המלבן המשותף.
+      let merged = null;
+      if (pr.A && pr.B) {
+        const a = nearTris(pr.A), b = nearTris(pr.B);
+        if (Math.min(a, b) < MERGE_MIN || a + b < MERGE_SUM) {
+          merged = [pr.A, pr.B];
+          pr.A.cx = (pr.A.cx + pr.B.cx) / 2; pr.A.hx = TILE;
+          pr.B.mergedInto = pr.A;
+          pr.B = null;
+        }
+      }
       const W = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.bld, t.walls, t.bldFar), 0)));
       const G = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.ground, t.base, t.marks), 0)));
       // A: [מלא | קטנים | שאר | מפושט] · B במראה: [מפושט | שאר | קטנים | מלא] (וכך גם בקרקע) — הרחוקים באמצע
@@ -443,7 +460,8 @@ export default function create() {
       const gPart = { v: (t) => { G.append(t.ground, 2); G.append(t.base, 2); }, m: (t) => G.append(t.marks, 0, K.MARK), h: (t) => { G.append(t.ground, 1); G.append(t.base, 1); } };
       const emit = (t, order, part, geo) => {
         const at = {};
-        for (const k of order) { at[k] = geo.count; if (t) part[k](t); at[k + '1'] = geo.count; }
+        const grp = t && merged ? merged : t ? [t] : [];
+        for (const k of order) { at[k] = geo.count; for (const x of grp) part[k](x); at[k + '1'] = geo.count; }
         return at;
       };
       const wa = emit(pr.A, ['bld', 'small', 'big', 'far'], wPart, W), ga = emit(pr.A, ['v', 'm', 'h'], gPart, G);
@@ -499,6 +517,7 @@ export default function create() {
           t.gm = m;
         }
         setTileLod(t, 0);
+        if (t.wm || t.gm) tileList.push(t);
       }
       // רשת הזוג (רק כששני האריחים קיימים): החלקים הרחוקים של שניהם — מ"שאר" של A עד "שאר" של B
       if (pr.A && pr.B) {
@@ -709,9 +728,10 @@ export default function create() {
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
   function updateLod(cam, camObj) {
     const m1 = midDist + LOD_HYST, m0 = midDist - LOD_HYST, f1 = farDist + LOD_HYST, f0 = farDist - LOD_HYST;
-    for (const t of tiles.values()) {
+    for (let ti = 0; ti < tileList.length; ti++) {
+      const t = tileList[ti];
       if (!t.wm && !t.gm) continue;
-      const dx = Math.max(0, Math.abs(cam.x - t.cx) - TILE / 2), dz = Math.max(0, Math.abs(cam.z - t.cz) - TILE / 2);
+      const dx = Math.max(0, Math.abs(cam.x - t.cx) - t.hx), dz = Math.max(0, Math.abs(cam.z - t.cz) - t.hz);
       const d = Math.sqrt(dx * dx + dz * dz);
       let lod = t.lod < 0 ? 0 : t.lod;
       if (forceLod >= 0) lod = forceLod;
@@ -752,7 +772,9 @@ export default function create() {
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
   function updateDetail(cam, budgetMs) {
     const t0 = performance.now();
-    for (const t of dsets[dsize].values()) {
+    const dl = dlists[dsize];
+    for (let di = 0; di < dl.length; di++) {
+      const t = dl[di];
       if (!t.jobs.length && !t.detail) continue;
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
       const d = Math.sqrt(ex * ex + ez * ez);
