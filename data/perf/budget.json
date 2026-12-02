@@ -1,29 +1,29 @@
 {
   "fps": 45,
-  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן בסבב 5 של r4-perf45 אחרי איחוד ה-city — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). traffic — כולל את מטוסי הצי בשדה (airport-fleet), שנראים גם מהגשר התלוי (3 קריאות, ~35k) — עד שיהיה להם LOD רחוק.",
+  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן בסבב 6 של r4-perf45 (משולשי ה-city) — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). traffic — כולל את מטוסי הצי בשדה (airport-fleet), שנראים גם מהגשר התלוי (3 קריאות, ~35k) — עד שיהיה להם LOD רחוק.",
   "calib": {
     "refMs": 41.4
   },
   "limit": {
     "total": {
-      "calls": 74,
-      "tris": 620000,
-      "programs": 78,
+      "calls": 68,
+      "tris": 480000,
+      "programs": 76,
       "cpuMs": 4.6,
       "allocKBPerStep": 360
     },
     "m01": {
-      "calls": 78,
-      "avgCalls": 66,
-      "tris": 570000,
+      "calls": 70,
+      "avgCalls": 58,
+      "tris": 470000,
       "canvasPx": 921600
     },
     "systems": {
       "city": {
         "updateMs": 0.1,
         "frameMs": 0.5,
-        "calls": 48,
-        "tris": 440000
+        "calls": 36,
+        "tris": 295000
       },
       "world": {
         "updateMs": 0.05,

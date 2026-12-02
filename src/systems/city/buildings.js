@@ -577,7 +577,10 @@ function details(g, info) {
       const ac = col(AW[Math.floor(r() * AW.length)]);
       const w = Math.min(L * 0.85, 12);
       const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
-      const d = 1.6, yA = y0 + 3.2, yB = y0 + 2.6;
+      // בעיר העתיקה (stone) החנות היא קשת אבן עד ~3.9 מ' (materials.js): סוכך ב-2.6–3.2 מ' חצה את פתח הקשת ונראה
+      // מרחף מול החלל (דוח GPU, s3) — שם הסוכך מעל הקשת, צר יותר
+      const arch = b.style === 'stone';
+      const d = arch ? 1.2 : 1.6, yA = y0 + (arch ? 4.3 : 3.2), yB = y0 + (arch ? 3.85 : 2.6);
       const p1 = [mx - ux * w / 2 + nx * 0.05, yA, mz - uz * w / 2 + nz * 0.05];
       const p2 = [mx + ux * w / 2 + nx * 0.05, yA, mz + uz * w / 2 + nz * 0.05];
       const p3 = [mx + ux * w / 2 + nx * d, yB, mz + uz * w / 2 + nz * d];

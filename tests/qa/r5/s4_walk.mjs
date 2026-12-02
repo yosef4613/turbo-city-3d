@@ -1,0 +1,13 @@
+import { open } from './lib.mjs';
+const g = await open('?nosave');
+const { page, sleep, shot, key } = g;
+await page.getByText('משחק חדש').click(); await sleep(800); await page.getByText('משבצת ריקה').first().click();
+await sleep(4000); await key('Enter'); await sleep(5000);
+const sp = () => page.evaluate(() => { const t = document.getElementById('hud').innerText; const m = t.match(/(\d+)\s*קמ"ש/); const o = document.querySelector('.objective'); const tip = document.querySelector('.tco-tip'); return (m ? m[1] : '?') + ' קמ"ש · ' + (o ? o.innerText.replace(/\s+/g, ' ') : '') + ' · טיפ: ' + (tip ? tip.innerText.replace(/\s+/g, ' ') : ''); });
+await shot('s4_0');
+await page.keyboard.down('KeyW'); await sleep(4000); console.log('W4:', await sp()); await shot('s4_w4'); await page.keyboard.up('KeyW');
+await page.keyboard.down('KeyS'); await sleep(4000); console.log('S4:', await sp()); await shot('s4_s4'); await page.keyboard.up('KeyS');
+await page.mouse.move(480, 270); await page.mouse.down(); for (let i = 0; i < 20; i++) await page.mouse.move(480 + i * 15, 270); await page.mouse.up(); await sleep(1500); await shot('s4_mouse');
+await page.keyboard.down('KeyA'); await sleep(3000); console.log('A3:', await sp()); await shot('s4_a3'); await page.keyboard.up('KeyA');
+await sleep(2000); console.log('idle:', await sp());
+await g.close();
