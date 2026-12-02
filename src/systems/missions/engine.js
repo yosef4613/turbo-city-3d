@@ -779,7 +779,7 @@ export function createEngine(ctx, story, acts) {
         continue;
       }
       if (M.wrecked === vid || dmg >= 0.999) return true;
-      if (!boat && tm && tm.inWater) { M.wet = (M.wet || 0) + step; if (M.wet > 4) return true; } else M.wet = 0;
+      if (!boat && tm && tm.inWater && (tm.kmh || 0) < 5) { M.wet = (M.wet || 0) + step; if (M.wet > 6) return true; } else M.wet = 0;
     }
     return false;
   }

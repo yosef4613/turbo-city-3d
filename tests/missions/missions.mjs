@@ -362,6 +362,7 @@ if (needBrowser) {
         while (k++ < 60 && T.state().missions.side.stunts === 0) T.step(10);
         T.input.release('up'); T.input.release('boost');
         out.stunt = T.state().missions.side.stunts;
+        { const V = T.api('vehicles'); const v = P.vehicle() && V.get(P.vehicle()); const p = P.position(); out.dbg = v ? [v.type, Math.round((v.damage || 0) * 100), Math.round(v.speed * 3.6), Math.round(Math.hypot(p.x - st.ramp.x, p.z - st.ramp.z))] : ['ברגל', Math.round(p.x), Math.round(p.z)]; }
         out.stuntEv = T.events(200).filter((e) => e.type === 'activity:stunt').map((e) => e.payload);
         out.stuntPay = EC.money() - m0;
         // דף יומן — ברגל
@@ -376,7 +377,7 @@ if (needBrowser) {
         // קפיצה אמיתית (אירועים של vehicles, כמו שהמערכת המלאה תפלוט)
         return out;
       }, { st: acts[1], pg: pages[0] });
-      ok('קפיצה: activity:stunt + פרס', r2.stunt === 1 && r2.stuntEv.length === 1 && r2.stuntPay === acts[1].reward, `${r2.stunt} ₪${r2.stuntPay}`);
+      ok('קפיצה: activity:stunt + פרס', r2.stunt === 1 && r2.stuntEv.length === 1 && r2.stuntPay === acts[1].reward, `${r2.stunt} ₪${r2.stuntPay} ${JSON.stringify(r2.dbg)}`);
       ok('דף יומן נאסף: activity:collected {count:1, total:40}', r2.pages === 1 && r2.pageEv[0] && r2.pageEv[0].count === 1 && r2.pageEv[0].total === 40, JSON.stringify(r2.pageEv));
       const se = await sysErrors(page);
       ok('צד: אין שגיאות', !se.length && !errors.length, se.concat(errors).slice(0, 3).join(' | '));

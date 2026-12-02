@@ -1,13 +1,14 @@
 // זיהוי קפיצה אמיתית — לשלב stunt ולקפיצות הצד.
 // 1) vehicle:airborne / vehicle:landed (vehicles האמיתי) — המקור המועדף, עם distance ו-airtime מהפיזיקה.
 // 2) בלי האירועים (גיבוי של vehicles / מערכת שלא פולטת): לפי גובה הגוף מעל הקרקע (telemetry.airborne, או y מול world.heightAt).
-// 3) כשבעיר אין רמפה פיזית (city לא מציב את data/activities/stunts.json): "קפיצה מדומה" — רק במהירות המלאה (לא 85%),
+// 3) כשבעיר אין רמפה פיזית (city.ramps() ריק/חסר) — רק הקפיצה המדומה נספרת; (city לא מציב את data/activities/stunts.json): "קפיצה מדומה" — רק במהירות המלאה (לא 85%),
 //    בכיוון הרמפה (±35°) ועל הרמפה עצמה; המרחק מחושב בקליעה בליסטית מרמפה של 2.4 מ'. כשיש רמפה — רק טיסה אמיתית.
 const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
 
 export function createJumpWatch(E) {
   let sawEvents = false;
   let air = null; // {x, z, kmh, t, src}
+  let softAir = null;
   let t = 0;
   let land = null;
   const rampsInWorld = () => {
@@ -27,6 +28,16 @@ export function createJumpWatch(E) {
     // לכל אירוע של vehicles; מחזיר {distance, airtime, kmh, x0, z0} בנחיתה
     event(type, e, p) {
       if (!p.vid || e.vid !== p.vid) return null;
+      // אין רמפות פיזיות בעיר: טיסה אמיתית (רכס בכביש) נספרת אם היא עומדת בתנאים, אבל קפיצונת קצרה לא מכשילה
+      // (soft) ולא מבטלת את הקפיצה המדומה
+      if (!rampsInWorld()) {
+        if (type === 'vehicle:airborne') softAir = { x: p.x, z: p.z, kmh: p.kmh, t };
+        else if (type === 'vehicle:landed' && softAir) {
+          const a = softAir; softAir = null;
+          return { distance: e.distance ?? Math.hypot(p.x - a.x, p.z - a.z), airtime: e.airtime ?? t - a.t, kmh: a.kmh, x0: a.x, z0: a.z, soft: true };
+        }
+        return null;
+      }
       if (type === 'vehicle:airborne') { sawEvents = true; air = { x: p.x, z: p.z, kmh: p.kmh, t, src: 'event' }; return null; }
       if (type === 'vehicle:landed') {
         sawEvents = true;
@@ -40,7 +51,7 @@ export function createJumpWatch(E) {
     tick(dt, p, ramp, minSpeed) {
       t += dt;
       if (!p.vid) { air = null; return null; }
-      if (!sawEvents) {
+      if (!sawEvents && rampsInWorld()) {
         const up = heightAir(p);
         if (up && !air) air = { x: p.x, z: p.z, kmh: p.kmh, t, src: 'height' };
         else if (!up && air && air.src === 'height') {
