@@ -239,6 +239,15 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     // מדידת זמנים (אבחון): setTiming(true) מפעיל; takeTiming() מחזיר את המצטבר ומאפס
     setTiming(on) { timing = on ? {} : null; },
     takeTiming() { const t = timing; if (timing) timing = {}; return t || {}; },
+    // בלי הקצאות (לוח האבחון, כל פריים): מוסיף את המצטבר ל-acc ({id: {u, f}} — אותם אובייקטים בכל פעם) ומאפס
+    addTimingTo(acc) {
+      if (!timing) return;
+      for (const id in timing) {
+        const t = timing[id];
+        const a = acc[id] || (acc[id] = { u: 0, f: 0 });
+        a.u += t.u; a.f += t.f; t.u = 0; t.f = 0;
+      }
+    },
     update,
     frame,
     api,
