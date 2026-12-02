@@ -1051,7 +1051,10 @@ export function createEngine(ctx, story, acts) {
   }
   function load(s) {
     if (!s) return;
-    if (M) { comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
+    if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    npcStop();
+    { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();
     for (const id of s.done || []) done.add(id);
     for (const k of Object.keys(flags)) delete flags[k];

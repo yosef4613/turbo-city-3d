@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// בדיקת מערכת המשימות (missions). שימוש: node tests/missions/missions.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f,g,h,i]
+// בדיקת מערכת המשימות (missions). שימוש: node tests/missions/missions.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f,g,h,i,j]
 //  א) נתונים (Node): כל סוגי השלבים והפעולות מוכרים, כל דמות ב-characters.json, כל שורה ב-QUEUE.json, כל POI קיים,
 //     כל נקודה משוערת מוצמדת לכביש/ליבשה (או למים — לסירה), הפעילויות (8 מירוצים, 10 קפיצות, 40 דפים) תקינות.
 //  ב) ?test=missions — כל 30 המשימות: start + טלפורט + פעולה לכל שלב עד הסיום, בלי שגיאות.
@@ -99,7 +99,7 @@ if (run('a')) {
 }
 
 // ---------- הדפדפן ----------
-const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].some(run);
+const needBrowser = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].some(run);
 if (needBrowser) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
@@ -605,6 +605,43 @@ if (needBrowser) {
       ok('ט: הדרישה לפי הרכב (מיניוואן — פחות מ-120)', r.need > 0 && r.need < 120, String(r.need));
       ok('ט: מעבר איטי ברמפה → "מהר יותר! צריך X קמ"ש", והשלב ממשיך', !!r.slowMsg && r.still, String(r.slowMsg));
       ok('ט: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
+      await page.close();
+    }
+
+    // ---------- י) טעינת שמירה באמצע רצף שנועל את השליטה (CH2-C01) ----------
+    if (run('j')) {
+      console.log('— י) טעינה באמצע ספירה / התקנה / שיחה');
+      const { page, errors } = await open('?test=missions', { width: 320, height: 180 });
+      const r = await page.evaluate(() => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), C = T.api('core'), N = T.api('npc'), W = T.api('world');
+        T.step(20);
+        C.save('ctltest');
+        const out = [];
+        const getCar = () => { let a = M.active(); for (let g = 0; g < 5 && a && a.need; g++) { const p = P.position(); const vid = a.needVid || V.spawn('sport', { x: p.x + 4, z: p.z, heading: 0 }); T.step(5); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(5); P.enter(vid); T.step(40); a = M.active(); } return a; };
+        const trial = (name, start, until) => {
+          if (M.active()) M.abort();
+          start();
+          let locked = false;
+          for (let k = 0; k < 300 && !locked; k++) { T.step(10); locked = !P.controlEnabled() && until(); }
+          C.load('ctltest'); T.step(20);
+          out.push({ name, locked, ctl: P.controlEnabled(), active: M.active() ? M.active().id : null, conv: N.conversing() });
+        };
+        trial('ספירה במירוץ (m06)', () => {
+          M.start('m06', { force: true, from: 2 }); T.step(30); getCar();
+          const a = M.active(); if (a && a.target) { V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: a.target.heading || 0 }); }
+        }, () => (M.active() || {}).phase === 'count');
+        trial('התקנה במוסך (m08.s3)', () => {
+          const g = W.poi('garage_turbo'); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(g.x + 3, g.z + 3, 0); T.step(10);
+          M.start('m08', { force: true, from: 2 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
+        }, () => (M.active() || {}).phase === 'wait');
+        trial('שיחה פנים אל פנים (m02)', () => {
+          if (P.vehicle()) { P.exit(); T.step(40); } const g = W.poi('garage_turbo'); P.teleport(g.x + 6, g.z + 6, 0); T.step(30);
+          M.start('m02', { force: true, from: 0 });
+        }, () => N.conversing() !== null);
+        return out;
+      });
+      for (const c of r) ok(`טעינה באמצע ${c.name}: השליטה חוזרת`, c.locked && c.ctl && c.conv === null, JSON.stringify(c));
+      ok('י: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
       await page.close();
     }
 

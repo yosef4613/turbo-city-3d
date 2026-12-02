@@ -680,6 +680,7 @@ export default function createPlayer() {
     },
     load(s) {
       if (!s || !Number.isFinite(s.x)) return;
+      controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
       const m = api.mode();
       if (s.mode === 'foot' && m === 'drive') exit(true);
