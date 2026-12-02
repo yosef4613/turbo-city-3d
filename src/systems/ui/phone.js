@@ -442,6 +442,16 @@ export function createPhone(U) {
     if (byUser) U.onCallHangup && U.onCallHangup();
   }
 
+  // השיחה עוברת לדיבורית (ui/index.js): הכרטיס הגדול יורד מיד, והטלפון נסגר אם נפתח בשביל השיחה
+  function dropCall(closePhone) {
+    if (!P.call) return;
+    clearTimeout(P.call.answerT);
+    const c = P.call;
+    P.call = null;
+    if (c.el.parentNode) c.el.remove();
+    if (closePhone) { P.closeAfterCall = false; close(); }
+  }
+
   // ===== פתיחה וסגירה =====
   // ליד המוסך (economy.garageView().open) — P פותח ישר את אפליקציית המוסך ("P לפתיחת אפליקציית המוסך")
   const atGarage = () => { try { const g = U.api('economy', 'garageView'); return !!(g && g.open); } catch { return false; } };
@@ -502,7 +512,7 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, key, tick, refresh, startCall, callLine, endCall, answer,
+    root, open, close, key, tick, refresh, startCall, callLine, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },

@@ -67,16 +67,20 @@ export function attachOpening(U) {
     S.filmSlot = slot;
     S.live = true;
     perfReset();
+    S.filmT0 = performance.now();
     film.play({ onEnd: beginMission }).then((ok) => { if (!ok) beginMission({ skipped: true }); else U.api('audio', 'preload', FIRST_CALL); });
   }
   function beginMission(info = {}) {
     U.api('player', 'cameraCut', null);
-    U.api('core', 'setTime', START_TOD);
+    U.api('core', 'setTime', film.gameTod ?? START_TOD); // המשכיות עם הסרט (data/opening/film.json gameTod)
     const sp = film.startPose() || U.api('world', 'spawn');
     if (sp && Number.isFinite(sp.x)) U.api('player', 'teleport', sp.x, sp.z, sp.heading || 0);
     film.stageAtTerminal();
+    const shot = film.introShot();
+    if (shot) U.api('player', 'cameraCut', shot);
     U.api('audio', 'setStation', 'off'); // זאב יבקש להדליק את הרדיו (R)
     U.api('player', 'setControlEnabled', true);
+    U.handsUntil = performance.now() + 20000; // השיחה של זאב בדיבורית — הטלפון לא מכסה את יוסף ואת טיפ ההליכה
     if (U.api('core', 'mode') !== 'play') U.api('core', 'setMode', 'play');
     const started = U.api('missions', 'start', 'm01') || U.api('missions', 'start', 'm01', { force: true });
     tutorial.stop(); tutorial.start(); // מסתנכרן עם השלב הנוכחי של משימה 1
@@ -206,7 +210,7 @@ export function attachOpening(U) {
   // מקשי דילוג בסרט: Enter / רווח
   const onKey = (e) => {
     if (!film.playing || e.repeat) return;
-    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && film.state().elapsed > 0.8) { film.skip(); e.preventDefault(); }
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && performance.now() - (S.filmT0 || 0) > 800) { film.skip(); e.preventDefault(); } // לפי שעון אמיתי (R5-13): במחשב איטי 0.8 שנ' של הסרט הן כמה שניות
   };
   window.addEventListener('keydown', onKey);
   const onClick = (e) => { if (film.playing && e.target && e.target.closest && e.target.closest('.tco-skip')) film.skip(); };

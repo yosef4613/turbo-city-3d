@@ -161,8 +161,9 @@ export function createTitle(U, slots, hooks) {
     scr.appendChild(T.panel);
     scr.classList.add('tco-panel');
     T.panelOpen = true;
-    // הניווט במקלדת של ui: חץ למטה בוחר את הכפתור הראשון בחלון
-    setTimeout(() => { try { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', key: 'ArrowDown', bubbles: true })); } catch { /* */ } }, 30);
+    // הניווט במקלדת של ui: מסמנים ישירות את המשבצת הראשונה (בלי keydown מלאכותי — הוא נשאר "לחוץ" ב-core, R5-01)
+    const first = T.panel.querySelector('.tco-slot:not(.dis)') || T.panel.querySelector('[data-nav]');
+    if (U.menuFocus) U.menuFocus(first);
   }
   function closePanel() {
     if (!T.panel) return;
@@ -171,6 +172,8 @@ export function createTitle(U, slots, hooks) {
     T.panel = null;
     T.panelOpen = false;
     if (scr) scr.classList.remove('tco-panel');
+    const b = T.on && scr && scr.querySelector('.ttl-menu [data-nav]');
+    if (b && U.menuFocus) U.menuFocus(b);
   }
 
   function dispose() {
@@ -179,8 +182,14 @@ export function createTitle(U, slots, hooks) {
     for (const e of [fadeEl, placeEl, shade]) e.remove();
   }
 
+  // "המשך" / "משחק חדש" של התפריט של ui (עכבר ומקלדת — menus.js → U.titleAction)
+  function menuAction(kind) {
+    if (kind === 'continue') hooks.continueGame();
+    else openPanel('new');
+  }
+
   return {
-    load, start, stop, frame, openPanel, closePanel, dispose,
+    load, start, stop, frame, openPanel, closePanel, dispose, menuAction,
     get on() { return T.on; },
     state: () => ({ on: T.on, shot: T.data && T.data.shots[T.i] ? T.data.shots[T.i].id : null, t: Math.round(T.t * 10) / 10, panel: T.panel ? T.panel.dataset.mode : null }),
   };

@@ -94,6 +94,8 @@ try {
     const fe = await filmEnd(page);
     ok('הסרט: מסתיים בלי דילוג', ended && fe && !fe.skipped, fe ? JSON.stringify({ skipped: fe.skipped, mission: fe.mission }) : 'לא הסתיים');
     await page.waitForTimeout(1500);
+    // r7-ux: אחרי הסרט יש שוט קצר (2.6 שנ') אל זאב והטנדר — מחכים שהמצלמה תחזור ליוסף
+    await page.waitForFunction(() => window.__TC3D.api('player').cameraMode() !== 'cut', null, { timeout: 15000, polling: 300 }).catch(() => {});
     const g = await page.evaluate(() => ({ mode: window.__TC3D.api('core').mode(), act: window.__TC3D.api('missions').active(), pos: window.__TC3D.api('player').position(), pm: window.__TC3D.api('player').mode(), cam: window.__TC3D.api('player').cameraMode() }));
     ok('אחרי הסרט: משחק, ברגל ליד הטרמינל, משימה 1', g.mode === 'play' && g.pm === 'foot' && g.cam !== 'cut' && g.act && g.act.id === 'm01' && Math.hypot(g.pos.x - 1900, g.pos.z - 3354) < 40, JSON.stringify({ mode: g.mode, pm: g.pm, cam: g.cam, act: g.act && g.act.id, x: Math.round(g.pos.x), z: Math.round(g.pos.z) }));
     // הדרכה
