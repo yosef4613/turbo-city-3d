@@ -24,7 +24,7 @@
      "hint": "הגע לארכיון העירייה לפני הסגירה",
      "poi": "archive",
      "radius": 15,
-     "timeLimit": 180,
+     "timeLimit": 300,
      "onHalfTime": {
       "kind": "msg",
       "lines": [
