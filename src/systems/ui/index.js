@@ -233,7 +233,9 @@ export default function create() {
     let used = false;
     if (menus.choiceOpen && menus.choiceKey(code)) used = true;
     else if (menus.isOpen) {
-      if (code === 'Escape') {
+      // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
+      if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
+      else if (code === 'Escape') {
         // Esc: בתוך תת־מסך — חזרה; במסך הפתיחה — כלום; בהפסקה — ממשיך ל-core (חזרה למשחק)
         if (menus.sub) { menus.back(); used = true; } else if (menus.kind === 'title') used = true;
       } else used = menus.key(code) || SWALLOW.has(code);
@@ -244,6 +246,8 @@ export default function create() {
     } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
+  const titlePanel = () => { try { return !!(U.opening && U.opening.title && U.opening.title.state().panel); } catch { return false; } };
+  const closeTitlePanel = () => { try { U.opening.title.closePanel(); } catch { /* */ } };
   function onKeyUp(e) {
     if (e.code !== 'ArrowUp' || !st.upTap) return;
     const quick = performance.now() - st.upTap < 220;
@@ -448,7 +452,7 @@ export default function create() {
           for (const p of safe('world', 'pois') || []) { if (!re.test(p.id)) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } }
           return b;
         },
-        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, openMap: () => openMap(false),
+        setGps: (t, o) => setGps(t, o), gpsRoute: () => st.gps, gpsTarget: () => st.gps, allMarkers, openMap: () => openMap(false), closeMap: () => closeMap(),
         toast: (t, o) => hud.toast(t, o),
         messages: () => st.messages, threads, thread: (id) => st.messages.filter((m) => m.from === id), lastMessage: (id) => { for (let i = st.messages.length - 1; i >= 0; i--) if (st.messages[i].from === id) return st.messages[i]; return null; },
         unreadCount: () => st.messages.filter((m) => !m.read && !m.me).length, unreadFrom: (id) => st.messages.some((m) => m.from === id && !m.read && !m.me),
