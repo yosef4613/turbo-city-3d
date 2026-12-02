@@ -254,7 +254,8 @@ else if (fKind == 7.0) {
   float solidBay = step(h31(vec3(seed, col, 3.0)), 0.3);   // טורים אטומים (חיפוי אבן)
   float m = bmask(vec2(fu, fv), vec2(0.12, 0.06), vec2(0.88, 0.84), aa);
   float frm = bmask(vec2(fu, fv), vec2(0.10, 0.04), vec2(0.90, 0.86), aa) - m;
-  float mull = bmask(vec2(fu, fv), vec2(0.49, 0.06), vec2(0.51, 0.84), aa) + bmask(vec2(fu, fv), vec2(0.12, 0.62), vec2(0.88, 0.64), aa) * step(0.5, rnd);
+  // בלי צלב: או קורה אנכית (שתי כנפיים) או קורה אופקית (משקוף עליון) — לעולם לא שתיהן יחד (בקשת הבעלים)
+  float mull = mix(bmask(vec2(fu, fv), vec2(0.49, 0.06), vec2(0.51, 0.84), aa), bmask(vec2(fu, fv), vec2(0.12, 0.62), vec2(0.88, 0.64), aa), step(0.5, rnd));
   // חיפוי אבן במפרצים האטומים
   vec2 st2 = vec2(f.x * 3.6 / 0.9, f.y / 0.45); st2.x += floor(st2.y) * 0.5;
   vec2 aa2 = fwidth(st2) + 1e-4;

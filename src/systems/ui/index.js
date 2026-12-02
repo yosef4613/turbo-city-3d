@@ -308,6 +308,7 @@ export default function create() {
 
   // ===== מקלדת (הממשק בלבד; חיצים/Enter/Esc בתוך חלון פתוח לא מגיעים למשחק) =====
   const SWALLOW = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Backspace']);
+  const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'KeyF']);
   function onKeyDown(e) {
     const code = e.code;
     const tag = e.target && e.target.tagName;
@@ -325,6 +326,11 @@ export default function create() {
       if (code === 'Escape') { closeMap(); used = true; } else used = fullmap.key(code) || SWALLOW.has(code);
     } else if (phone.isOpen) {
       if (code === 'Escape') { phone.close(); used = true; } else if (SWALLOW.has(code)) { phone.key(code); used = true; }
+      else if (DRIVE_KEYS.has(code)) {
+        // בקשת הבעלים: "זה לא נוסע כשהטלפון פתוח, ואין הודעה" — רמז ברור (פעם ב-4 שנ')
+        const now = performance.now();
+        if (!st.phoneHintT || now - st.phoneHintT > 4000) { st.phoneHintT = now; hud.toast('הטלפון פתוח — P או Esc לסגור, ואז אפשר לנסוע', { kind: 'warn', icon: 'phone', ms: 2600 }); }
+      }
     } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
