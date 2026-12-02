@@ -86,7 +86,8 @@ export function createTransit(E) {
     ctx.emit('transit:arrived', { kind: 'bus', line: b.line.id, stop: st.id, name: st.name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, vid: b.agent ? b.agent.vid : null });
   }
   function updateBuses(dt, focus) {
-    for (const b of vbus) {
+    for (let bi = 0; bi < vbus.length; bi++) {
+      const b = vbus[bi];
       if (b.cool > 0) b.cool -= dt;
       if (b.agent) {
         const a = b.agent;
@@ -99,7 +100,7 @@ export function createTransit(E) {
         const k = a.routeK >= 0 ? a.routeK : 0;
         const sg = b.line.segs[k];
         if (sg && a.lane.kind === 'road' && a.lane.group === sg.g) b.s = sg.s0 + sg.trim0 + a.s;
-        const d = Math.hypot(a.x - focus.x, a.z - focus.z);
+        const adx = a.x - focus.x, adz = a.z - focus.z, d = Math.sqrt(adx * adx + adz * adz);
         if (d > cfg.spawn.despawn - 10 || a.offRoute) { E.dropAgent(a, true); b.agent = null; b.cool = 2; }
         continue;
       }
@@ -120,7 +121,7 @@ export function createTransit(E) {
       // הופך לרכב אמיתי כשקרוב ולא רואים
       if (b.cool > 0) continue;
       samplePath(b.line.path, b.s, tmp);
-      const d = Math.hypot(tmp.x - focus.x, tmp.z - focus.z);
+      const tdx = tmp.x - focus.x, tdz = tmp.z - focus.z, d = Math.sqrt(tdx * tdx + tdz * tdz);
       if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1)) continue;
       const k = segAt(b.line, b.s);
       const sg = b.line.segs[k];
@@ -131,7 +132,8 @@ export function createTransit(E) {
       if (ls < 8 || ls > ln.L - 14 || !ln.main) { b.cool = 0.5; continue; }
       // מקום פנוי
       let free = true;
-      for (const c of ln.cars || []) if (Math.abs(c.s - ls) < c.len / 2 + 9) free = false;
+      const lc = ln.cars;
+      if (lc) for (let i = 0; i < lc.length; i++) if (Math.abs(lc[i].s - ls) < lc[i].len / 2 + 9) free = false;
       if (!free) { b.cool = 0.5; continue; }
       const a = E.spawnAt(ln, ls, { type: cfg.bus.type || 'bus', owner: 'bus', route: b.line.route, bus: b, color: 0x2aa6b8 });
       if (!a) { b.cool = 5; continue; }
@@ -197,6 +199,7 @@ export function createTransit(E) {
       const m = trainCarMesh(cl, k === 0, k === n - 1);
       group.add(m);
       cars.push(m);
+      farReg(m);
     }
     train = { path, stations, cars, s: stations.length ? stations[0].s + 40 : 0, v: 0, dwell: 0, next: 0, H, len: cl * n + (n - 1) * 0.8, cl };
     train.next = stations.findIndex((st) => st.s > train.s + 1);
@@ -223,6 +226,7 @@ export function createTransit(E) {
       T.next = (T.next + 1) % T.stations.length;
     }
   }
+  const _ta = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _tb = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 };
   function placeTrain() {
     const T = train;
     if (!T) return;
@@ -230,12 +234,13 @@ export function createTransit(E) {
     for (let k = 0; k < T.cars.length; k++) {
       const c = T.cars[k];
       const sMid = front - T.cl / 2 - k * (T.cl + 0.8);
-      const a = samplePath(T.path, sMid + T.cl * 0.35, { x: 0, y: 0, z: 0 });
-      const b = samplePath(T.path, sMid - T.cl * 0.35, { x: 0, y: 0, z: 0 });
+      const a = samplePath(T.path, sMid + T.cl * 0.35, _ta);
+      const b = samplePath(T.path, sMid - T.cl * 0.35, _tb);
       const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
       const ya = T.H(a.x, a.z), yb = T.H(b.x, b.z);
       c.position.set(x, (ya + yb) / 2, z);
       c.rotation.set(Math.atan2(ya - yb, T.cl * 0.7), -Math.atan2(a.x - b.x, -(a.z - b.z)), 0, 'YXZ');
+      c.visible = true;
     }
   }
 
@@ -353,7 +358,7 @@ export function createTransit(E) {
         const obj = planeObj(ids[k], liveryFor(k * 3 + 1));
         if (!obj) continue;
         group.add(obj);
-        const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k] };
+        const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k], sid: '' };
         // מפוזרים בזמן
         startPhase(pl, (k * 2) % phases.length);
         pl.t = k * 37;
@@ -364,8 +369,9 @@ export function createTransit(E) {
       const obj = planeObj('AC-TP-01', liveryFor(7));
       if (obj) {
         group.add(obj);
+        farReg(obj, true);
         const path = makePath(chaikin(circ.pts, 4, true), true);
-        planes.push({ obj, phases: [{ kind: 'circuit', path, v: null }], ph: 0, s: 0, t: 0, circuit: true });
+        planes.push({ obj, phases: [{ kind: 'circuit', path, v: null }], ph: 0, s: 0, t: 0, id: '', sid: '', circuit: true });
       }
     }
   }
@@ -378,7 +384,8 @@ export function createTransit(E) {
     return v[i] + (v[i + 1] - v[i]) * (f - i);
   }
   function updatePlanes(dt) {
-    for (const pl of planes) {
+    for (let i = 0; i < planes.length; i++) {
+      const pl = planes[i];
       const ph = pl.phases[pl.ph];
       if (ph.kind === 'park' || ph.kind === 'away') {
         pl.t += dt;
@@ -390,18 +397,26 @@ export function createTransit(E) {
       if (pl.s >= ph.path.L) startPhase(pl, (pl.ph + 1) % pl.phases.length);
     }
   }
-  // מצב המטוסים מהסימולציה (לא מהציור): מיקום, מהירות ושלב
-  const _p0 = { x: 0, y: 0, z: 0, h: 0 }, _p1 = { x: 0, y: 0, z: 0, h: 0 };
+  // מצב המטוסים מהסימולציה (לא מהציור): מיקום, מהירות ושלב. נקרא 10 פעמים בשנייה (audio) — המערך והרשומות
+  // נשמרים ומתעדכנים (הקורא מעתיק מיד; בלי אובייקטים חדשים בכל קריאה)
+  const _p0 = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _p1 = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 };
+  const psOut = [], psPool = [];
+  function psRec(id, x, y, z, vx, vy, vz, phase) {
+    const o = psPool[psOut.length] || (psPool[psOut.length] = { id: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, phase: '' });
+    o.id = id; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.phase = phase;
+    psOut.push(o);
+  }
   function planeStates() {
-    const out = [];
+    const out = psOut;
+    out.length = 0;
     for (let k = 0; k < planes.length; k++) {
       const pl = planes[k], ph = pl.phases[pl.ph];
       if (ph.kind === 'away') continue;
-      const id = 'pl' + k + (pl.id ? ':' + pl.id : '');
+      const id = pl.sid || (pl.sid = 'pl' + k + (pl.id ? ':' + pl.id : ''));
       if (ph.kind === 'park') {
         const prev = pl.phases[pl.ph - 1];
         samplePath(prev.path, prev.path.L, _p0);
-        out.push({ id, x: r1(_p0.x), y: r1(W().heightAt(_p0.x, _p0.z) || 0), z: r1(_p0.z), vx: 0, vy: 0, vz: 0, phase: 'parked' });
+        psRec(id, r1(_p0.x), r1(W().heightAt(_p0.x, _p0.z) || 0), r1(_p0.z), 0, 0, 0, 'parked');
         continue;
       }
       const v = phaseSpeed(ph, pl.s);
@@ -410,15 +425,16 @@ export function createTransit(E) {
       const air = ph.kind === 'circuit' || (ph.kind === 'land' && pl.s <= ph.path.L * ph.ground) || (ph.kind === 'takeoff' && pl.s >= ph.path.L * ph.ground * 0.55);
       const gy = W().heightAt(_p0.x, _p0.z) || 0, gy1 = W().heightAt(_p1.x, _p1.z) || 0;
       const y0 = air ? Math.max(_p0.y, gy + 1) : gy, y1 = air ? Math.max(_p1.y, gy1 + 1) : gy1;
-      const dx = _p1.x - _p0.x, dy = y1 - y0, dz = _p1.z - _p0.z, L = Math.hypot(dx, dy, dz) || 1;
+      const dx = _p1.x - _p0.x, dy = y1 - y0, dz = _p1.z - _p0.z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
       const phase = ph.kind === 'taxi' ? 'taxi' : ph.kind === 'land' ? (air ? 'approach' : 'landing') : ph.kind === 'takeoff' ? (air ? 'climb' : 'takeoff') : 'climb';
-      out.push({ id, x: r1(_p0.x), y: r1(y0), z: r1(_p0.z), vx: r1((dx / L) * v), vy: r1((dy / L) * v), vz: r1((dz / L) * v), phase });
+      psRec(id, r1(_p0.x), r1(y0), r1(_p0.z), r1((dx / L) * v), r1((dy / L) * v), r1((dz / L) * v), phase);
     }
     return out;
   }
-  const _q = { x: 0, y: 0, z: 0, h: 0, pitch: 0 };
+  const _q = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 }, _ah = { x: 0, y: 0, z: 0, h: 0, pitch: 0, i: 0, t: 0 };
   function placePlanes(real) {
-    for (const pl of planes) {
+    for (let i = 0; i < planes.length; i++) {
+      const pl = planes[i];
       const ph = pl.phases[pl.ph];
       const o = pl.obj;
       if (ph.kind === 'away') { o.visible = false; continue; }
@@ -434,7 +450,7 @@ export function createTransit(E) {
         continue;
       }
       samplePath(ph.path, pl.s, _q);
-      const ahead = samplePath(ph.path, pl.s + 30, { x: 0, y: 0, z: 0 });
+      const ahead = samplePath(ph.path, pl.s + 30, _ah);
       let y = _q.y;
       const gy = W().heightAt(_q.x, _q.z) || 0;
       const onGround = ph.kind === 'taxi' || (ph.kind === 'land' && pl.s > ph.path.L * ph.ground) || (ph.kind === 'takeoff' && pl.s < ph.path.L * ph.ground * 0.55);
@@ -451,7 +467,7 @@ export function createTransit(E) {
     }
     // הבזק
     const t = E.now();
-    for (const pl of planes) { const s = pl.obj.userData.strobe; if (s) s.visible = (t * 1.1 + pl.obj.id * 0.13) % 1 < 0.08; }
+    for (let i = 0; i < planes.length; i++) { const o = planes[i].obj, s = o.userData.strobe; if (s) s.visible = (t * 1.1 + o.id * 0.13) % 1 < 0.08; }
     void real;
   }
 
@@ -534,7 +550,7 @@ export function createTransit(E) {
     const ships0 = S.ships || [];
     const get = (id) => ships0.find((p) => p.id === id);
     const cin = get('cargo_in'), cout = get('cargo_out'), cr = get('cruise_pass'), fi = get('fishing');
-    const mk = (kind, phases) => { const obj = shipMesh(kind); group.add(obj); const sh = { kind, obj, phases, ph: 0, s: 0, t: 0, h: 0 }; ships.push(sh); return sh; };
+    const mk = (kind, phases) => { const obj = shipMesh(kind); group.add(obj); farReg(obj); const sh = { kind, obj, phases, ph: 0, s: 0, t: 0, h: 0 }; ships.push(sh); return sh; };
     const sp = cfg.ships;
     if (cin && cout) mk('cargo', [
       { kind: 'move', path: makePath(chaikin(cin.pts, 3)), v: sp.cargo, slow: 1 },
@@ -555,7 +571,8 @@ export function createTransit(E) {
     }
   }
   function updateShips(dt) {
-    for (const sh of ships) {
+    for (let i = 0; i < ships.length; i++) {
+      const sh = ships[i];
       const ph = sh.phases[sh.ph];
       if (ph.kind !== 'move') {
         sh.t += dt;
@@ -584,13 +601,62 @@ export function createTransit(E) {
         const prev = sh.phases[(sh.ph + sh.phases.length - 1) % sh.phases.length], next = sh.phases[(sh.ph + 1) % sh.phases.length];
         samplePath(prev.path, prev.path.L, _q);
         const h0 = _q.h;
-        const nx = next.path ? samplePath(next.path, 1, { x: 0, y: 0, z: 0 }).h : h0;
+        const nx = next.path ? samplePath(next.path, 1, _ah).h : h0;
         const f = Math.min(1, sh.t / Math.max(1, ph.t * 0.8));
         const d = Math.atan2(Math.sin(nx - h0), Math.cos(nx - h0));
         h = h0 + d * (f * f * (3 - 2 * f));
-      } else { samplePath(ph.path, sh.s, _q); h = samplePath(ph.path, sh.s + 25, { x: 0, y: 0, z: 0 }).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5; }
+      } else { samplePath(ph.path, sh.s, _q); h = samplePath(ph.path, sh.s + 25, _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5; }
       o.position.set(_q.x, Math.sin(t * 0.7 + i) * 0.15, _q.z);
       o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.008, -h, Math.sin(t * 0.6 + i) * (sh.kind === 'fish' ? 0.03 : 0.01), 'YXZ');
+    }
+  }
+
+  // ---------- השכבה הרחוקה (low): קרונות ואוניות רחוקים — מופע ב-farcars (גוף + חלונות בקריאה אחת לכולם) ----------
+  // הקרובים (עד FAR_T מ' מהמצלמה, היסטרזיס) — כמו קודם: גוף וזכוכית נפרדים. רק הציור משתנה, לא התנועה.
+  const FAR_T = [60, 52];
+  const farObjs = [];
+  const _mw = new THREE.Matrix4();
+  // grp: [גוף, זכוכית] (קרון, אונייה) — מוסתר כולו כשרחוק. מטוס: גוף, כן נסע ואורות ניווט (מוארים) — מוסתרים בנפרד;
+  // ההבזק (strobe) נשאר
+  function farReg(grp, plane = false) {
+    const F = E.far;
+    const u = grp.userData;
+    u.farId = -1; u.far = false; u.farHide = null; u.farShow = null;
+    if (!F) return;
+    const body = grp.children[0];
+    if (!body || !body.isMesh) return;
+    if (plane) {
+      const gear = u.gear || null, nav = grp.children.find((c) => c.isMesh && c !== body && c !== gear && c !== u.strobe) || null;
+      u.farId = F.shape([{ g: body.geometry }, gear ? { g: gear.geometry } : null, nav ? { g: nav.geometry, glow: 4 } : null]);
+      u.farHide = [body, gear, nav].filter(Boolean);
+      u.farShow = [body, nav].filter(Boolean);
+    } else {
+      const glass = grp.children[1];
+      u.farId = F.shape([{ g: body.geometry }, glass && glass.isMesh ? { g: glass.geometry, glass: true, glow: 3 } : null]);
+    }
+    if (u.farId >= 0) farObjs.push(grp);
+  }
+  function placeFar() {
+    const F = E.far;
+    const cam = F ? F.camera() : null;
+    const on = !!cam && F.lowQ();
+    // (group לא זז — matrixWorld שלו מהציור הקודם)
+    for (let i = 0; i < farObjs.length; i++) {
+      const o = farObjs[i], u = o.userData;
+      let far = false;
+      if (on && o.visible) {
+        const lim = u.far ? FAR_T[1] : FAR_T[0];
+        far = o.position.distanceToSquared(cam.position) > lim * lim;
+        if (far) {
+          o.updateMatrix();
+          _mw.multiplyMatrices(group.matrixWorld, o.matrix);
+          far = F.put(u.farId, _mw);
+          if (far) { if (u.farHide) for (let k = 0; k < u.farHide.length; k++) u.farHide[k].visible = false; else o.visible = false; }
+        }
+      }
+      // חזרה מהשכבה: מטוס — הגוף והאורות (הכן — לפי placePlanes בכל פריים)
+      if (!far && u.far && u.farShow) for (let k = 0; k < u.farShow.length; k++) u.farShow[k].visible = true;
+      u.far = far;
     }
   }
 
@@ -600,9 +666,10 @@ export function createTransit(E) {
     const n = R && R.isNight && R.isNight() ? 1 : 0;
     if (n === night) return;
     night = n;
-    for (const m of mats) if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); }
+    for (let i = 0; i < mats.length; i++) { const m = mats[i]; if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); } }
   }
 
+  const cOut = { buses: 0, trains: 0, planes: null, ships: 0 };
   // ---------- הקמה ----------
   buildLines();
   try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
@@ -622,11 +689,12 @@ export function createTransit(E) {
       placeTrain();
       placePlanes(real);
       placeShips();
+      placeFar();
     },
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
-    counts: () => ({ buses: vbus.length, trains: train ? 1 : 0, planes: planeStates(), ships: ships.length }),
+    counts() { cOut.buses = vbus.length; cOut.trains = train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
         buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),

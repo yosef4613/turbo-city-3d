@@ -16,6 +16,7 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
+import { heightAt, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
@@ -28,6 +29,15 @@ const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
 const OVERCAST = new THREE.Color(0x8a96a0);
 const WET_DARK = 0.6;
 const WET_ROUGH = 0.15;
+const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
+// טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
+// ה-frustum culling של three מוריד אריחים רחוקים שלמים (פחות קריאות ציור ומשולשים). R לפי גובה המצלמה מעל פני הים
+// (או מעל הקרקע כשהיא מתחת לים — נהר, ים): ברחוב near; מגבעה / גשר גבוה עולה בהדרגה עד far (בגובה h1).
+// עולה מהר (tauUp), יורד לאט ורק מעבר להיסטרזיס (hyst) — לא "נושם" בעליות וירידות קטנות. ‏?view=0 — כבוי.
+// למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
+// מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
+// הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
+export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 export default function createRender() {
   let ctx = null;
@@ -64,6 +74,8 @@ export default function createRender() {
   const sunV = new THREE.Vector3(0, 1, 0);
   const shCam = new THREE.Vector3(1e9, 0, 0);
   let shSkipped = false, shAuto = true, shOwn = true;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -185,13 +197,45 @@ export default function createRender() {
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
+  // ---------- טווח ראייה (low) ----------
+  function viewTarget(p) {
+    const g = heightAt(p.x, p.z);
+    const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
+    const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
+    // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
+    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+  }
+  function updateView(dt) {
+    const V = ATMO.view.value;
+    if (!viewOn || quality !== 'low') {
+      viewR = 0;
+      if (V.y) { V.x = 0; V.y = 0; }
+      if (camera.far !== CAM_FAR) camera.far = CAM_FAR;
+      return;
+    }
+    const p = camera.position;
+    const t = viewTarget(p);
+    // קפיצה (טלפורט, צילום, מצלמה מיוחדת) — מיד
+    const jump = !viewR || override !== viewOv || p.distanceToSquared(viewPrev) > VIEW.jump * VIEW.jump;
+    viewOv = override;
+    viewPrev.copy(p);
+    if (jump) viewR = t;
+    else if (t > viewR) viewR += (t - viewR) * (1 - Math.exp(-dt / VIEW.tauUp));
+    else if (t + VIEW.hyst < viewR) viewR += (t + VIEW.hyst - viewR) * (1 - Math.exp(-dt / VIEW.tauDown));
+    V.x = viewR * VIEW.start; V.y = viewR;
+    // camera.far ≥ R, בקפיצות של 50 מ' (לא מחשבים את ההטלה ואת שכבות הצל מחדש בכל פריים)
+    if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
+  }
+
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
   function updateEnv(force) {
     if (!renderer || lost) return;
     const tod = ctx.clock.tod;
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
-    if (!force && !envDirty && dt < 0.08 && Math.abs(oc - envOvercast) < 0.04) return;
+    // ב-low (סבב 4, m01): כל עדכון = קוביית שמיים + PMREM ‏(~48 קריאות ציור ומעברי טשטוש) — כל ~12 שנ' ולא כל ~5
+    const lowQ = quality === 'low';
+    if (!force && !envDirty && dt < (lowQ ? 0.2 : 0.08) && Math.abs(oc - envOvercast) < (lowQ ? 0.08 : 0.04)) return;
     // לא יותר מפעם ב-45 פריימים (כשהמחשב איטי השעה "קופצת" בין פריימים)
     if (!force && !envDirty && frames - lastEnvFrame < 45) return;
     lastEnvFrame = frames;
@@ -228,6 +272,7 @@ export default function createRender() {
     try {
       post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces' });
       post.setSize(window.innerWidth, window.innerHeight);
+      syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
     } catch (err) {
       post = null;
@@ -253,6 +298,15 @@ export default function createRender() {
     if (!renderer) return;
     renderer.setPixelRatio(pixelRatioFor(quality));
     resize();
+    syncSharpen();
+  }
+  // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
+  function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
+  function syncSharpen() {
+    if (!post || !post.setSharpen || !renderer) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const k = renderer.getPixelRatio() / dpr;
+    post.setSharpen(ctx.params.get('sharp') === '0' ? 0 : Math.max(0, Math.min(0.8, (1 - k) * 2)));
   }
   // הגדרת האיכות: 'auto' (ברירת מחדל) או רמה קבועה
   let weak = false; // GPU משולב חלש (WEAK_GPU)
@@ -264,9 +318,16 @@ export default function createRender() {
     auto = createAutoQuality({ start: from, scale: resScale, maxLevel: 'high', minScale: weak ? 0.6 : 0.7 });
     return from;
   }
+  // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
+  // 300–1000 מ"ש (תחילת משחק כבדה ב-HD 620) החירום יגיב בזמן אמיתי ולא פי כמה לאט. בלולאה ידנית (?test) — real.
+  let lastWall = 0;
   function onAutoFrame(real) {
+    const now = performance.now();
+    const wall = lastWall ? (now - lastWall) / 1000 : real;
+    lastWall = now;
     if (!auto || autoFrozen || lost || document.hidden) return;
-    const r = auto.feed(real);
+    const manualLoop = !!ctx.test && !ctx.params.has('run');
+    const r = auto.feed(manualLoop ? real : Math.min(wall, 3));
     if (!r) return;
     if (r.level && r.level !== quality) { resScale = r.scale; applyQuality(r.level, true); ctx.log('איכות אוטומטית → ' + r.level + ' (' + auto.lastFps + ' fps)'); }
     else if (r.scale !== resScale) setResScale(r.scale);
@@ -437,6 +498,10 @@ export default function createRender() {
       ctx = c;
       installAtmosphere();
       dbg = new Set((ctx.params.get('rdbg') || '').split(',').filter(Boolean));
+      // ?view=0 — כבוי (השוואה, בדיקות) · ‏?view=1200 — טווח אחר ברחוב (כוונון)
+      const vp = ctx.params.get('view');
+      viewOn = vp !== '0';
+      if (Number(vp) >= 300) viewNear = Number(vp);
       still = !!ctx.test && ctx.params.has('rstill');
       wx = createWeatherState(ctx.seed);
       const wp = ctx.params.get('weather');
@@ -452,7 +517,7 @@ export default function createRender() {
       scene = new THREE.Scene();
       scene.name = 'tc-scene';
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
-      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, 12000);
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);
       hemi = new THREE.HemisphereLight(0xc3dcf2, 0x8a7a62, 1);
       hemi.name = 'tc-hemi';
@@ -479,7 +544,8 @@ export default function createRender() {
         const gl = renderer.getContext();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name);
+        // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
+        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name) && ctx.params.get('rsoft') !== '0';
         gpuName = name;
         weak = (!soft && WEAK_GPU.test(name)) || ctx.params.get('rweak') === '1';
         if (weak) ctx.log('כרטיס מסך משולב (' + name + ') — האוטומטית מתחילה בנמוכה, רזולוציה 80%');
@@ -504,10 +570,23 @@ export default function createRender() {
 
       water = createWater({ quality });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
       variants = createVariants({ shadows });
 
       applyQuality(quality, false);
+
+      // קומפילציה מבחוץ (למשל home.compileNow): בלי מאגר יעד three מקמפל לקנבס (sRGB + טון) — תוכנית שהציור
+      // האמיתי (למאגר ה-HDR הליניארי של ה-postfx) לא משתמש בה, ועוד קומפילציה בציור הראשון. כמו ב-prewarm:
+      // מקמפלים מול מאגר הקלט של ה-postfx. ‏compileAsync קורא ל-this.compile — עובר גם הוא דרך כאן.
+      {
+        const origCompile = renderer.compile.bind(renderer);
+        renderer.compile = function (s, c, t) {
+          const buf = post && post.composer && post.composer.inputBuffer;
+          if (!buf || renderer.getRenderTarget()) return origCompile(s, c, t);
+          renderer.setRenderTarget(buf);
+          try { return origCompile(s, c, t); } finally { renderer.setRenderTarget(null); }
+        };
+      }
 
       on(window, 'resize', resize);
       on(renderer.domElement, 'webglcontextlost', onLost, false);
@@ -552,6 +631,7 @@ export default function createRender() {
         camera.lookAt(override.lx, override.ly, override.lz);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
       }
+      updateView(dt);
       const key = camera.fov + ':' + camera.aspect + ':' + camera.near + ':' + camera.far;
       if (key !== camKey) { camKey = key; camera.updateProjectionMatrix(); shadows.updateFrustums(); }
 
@@ -565,7 +645,8 @@ export default function createRender() {
 
       applyLighting();
       if (dbg.size) applyDebug();
-      if (frames % 20 === 1) { variants.scan(scene); shadows.scan(scene); }
+      // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
+      if (frames % 20 === 1) { if (ctx.defer && !ctx.test) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
       variants.sync();
       applyWet();
 
@@ -585,6 +666,8 @@ export default function createRender() {
 
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
+      // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
+      sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));
       // איכות נמוכה (סבב 3, מהירות): מפת הצל מצוירת כל פריים שני — בפריים שבינתיים גם המטריצות של מצלמת הצל לא
       // זזות, כך שהמפה והמטריצות תואמות (צל של בניין נשאר מדויק; צל של רכב בתנועה מאחר בפריים). רק כשהמצלמה כמעט
       // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
@@ -596,6 +679,7 @@ export default function createRender() {
         shSkipped = false;
         if (shOwn) { sm.autoUpdate = true; shAuto = true; }
         shCam.copy(camera.position);
+        camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
         shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
       }
 
@@ -611,6 +695,7 @@ export default function createRender() {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       const t0 = performance.now();
       applyLighting();
+      camera.updateMatrixWorld();
       shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
       variants.scan(scene);
       variants.sync();
@@ -652,6 +737,9 @@ export default function createRender() {
       logDepth: renderer ? !!renderer.capabilities.logarithmicDepthBuffer : false,
       reversedDepth: renderer ? !!renderer.capabilities.reversedDepthBuffer : false,
       shadowMats: shadows ? shadows.count() : 0,
+      shadowCasters: shadows ? shadows.casterStats() : null,
+      viewRange: Math.round(viewR),
+      far: camera ? camera.far : 0,
       auto: !!auto,
       resScale: Math.round(resScale * 100) / 100,
       pixelRatio: renderer ? renderer.getPixelRatio() : 0,

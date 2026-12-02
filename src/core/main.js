@@ -12,6 +12,7 @@ import { createInput } from './input.js';
 import { createData } from './data.js';
 import { createRngHub } from './rng.js';
 import { createLoop, STEP } from './loop.js';
+import { createIdle } from './idle.js';
 import { createSystems } from './systems.js';
 import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
@@ -39,7 +40,9 @@ async function boot() {
   const data = createData('./data/');
   const rngHub = createRngHub(SEED);
   const el = { app: document.getElementById('app'), game: document.getElementById('game'), hud: document.getElementById('hud') };
-  const engine = { paused: false, save: null, ready: false };
+  // עבודה לא דחופה — בסוף פריימים שנשאר בהם זמן (src/core/idle.js); מערכות: ctx.defer(fn, {key, maxWaitMs})
+  const idle = createIdle();
+  const engine = { paused: false, save: null, ready: false, idle };
 
   const makeCtx = (entry, { api, status }) => {
     const on = (type, fn) => {
@@ -56,6 +59,7 @@ async function boot() {
       off: (type, fn) => bus.off(type, fn),
       emit: (type, payload) => bus.emit(type, payload),
       clock,
+      defer: idle.defer,
       input,
       settings,
       storage,
@@ -100,6 +104,10 @@ async function boot() {
       if (diag) diag.beginFrame();
       systems.frame(alpha, real);
       if (diag) diag.frame(real);
+    },
+    // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי
+    idle(frameStart, manualStep) {
+      if (manualStep) idle.flush(); else idle.run(frameStart);
     },
   });
   let diag = null;

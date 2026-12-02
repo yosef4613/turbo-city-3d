@@ -101,7 +101,8 @@ export function createHeads({ ctx, net, root, signalOf }) {
       }
       if (!group || !group.visible || tick % 10 !== 0) return;
       let changed = false;
-      for (const h of heads) {
+      for (let i = 0; i < heads.length; i++) {
+        const h = heads[i];
         if (Math.abs(h.x - focus.x) + Math.abs(h.z - focus.z) > 520) continue;
         if (paint(h, signalOf(h.si, h.phase))) changed = true;
       }

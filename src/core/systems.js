@@ -29,7 +29,6 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   const forceFb = new Set((params.get('fallback') || '').split(',').filter(Boolean));
   const failInit = new Set((params.get('fail') || '').split(',').filter(Boolean));
   const failRun = new Set((params.get('failrun') || '').split(',').filter(Boolean));
-  const proxies = new Map();
   let updates = 0;
   // מדידת זמן לכל מערכת (רק במצב אבחון ?diag — אחרת בלי עלות): id → { u: מ"ש update, f: מ"ש frame } מצטבר
   let timing = null;
@@ -57,12 +56,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     bus.offOwner(e.listeners);
     e.listeners = [];
     e.impl = null;
+    resetFacade(e.id);
     if (e.status === 'fallback' || !e.def.fallback) {
       e.status = 'failed';
     } else {
       try {
         const fb = e.def.fallback();
         e.impl = fb;
+        resetFacade(e.id);
         e.status = 'fallback';
         await fb.init(e.ctx);
         if (slice && fb.load) fb.load(slice);
@@ -72,6 +73,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         bus.offOwner(e.listeners);
         e.listeners = [];
         e.impl = null;
+        resetFacade(e.id);
         e.status = 'failed';
       }
     }
@@ -79,12 +81,24 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     bus.emit('core:system-fallback', { id: e.id, phase, error: String(err && err.message ? err.message : err), status: e.status });
   }
 
-  // העטיפה של כל פונקציה נשמרת (לפי ה-api והפונקציה) — בלי סגור חדש ומערך ארגומנטים בכל קריאה
-  // (אלפי קריאות בצעד: world.heightAt, vehicles.get… — זבל שגרם לאיסופים תכופים). ההתנהגות זהה: מחליפים
-  // את המימוש (גיבוי) → api אחר → עטיפות חדשות.
-  const wrapCache = new WeakMap(); // api → Map(key → { fn, w })
+  // ה-api של מערכת: אובייקט קבוע לכל מערכת ("חזית"), שהאב שלו הוא Proxy.
+  // · פונקציה — עטיפה אחת לכל מפתח (try/catch → גיבוי), שנשמרת כשדה רגיל על החזית: הקריאה הבאה היא גישה רגילה
+  //   לשדה (מהירה, ממוטבת) ולא מלכודת Proxy + 3 חיפושים במפות בכל קריאה (סבב 4, מהירות: אלפי קריאות בצעד —
+  //   world.heightAt מגלגלי הרכבים, vehicles.get… — ‏~3% מזמן ה-JS). העטיפה מוצאת את הפונקציה בזמן הקריאה,
+  //   כך שהחלפת פונקציה ב-api ממשיכה לעבוד.
+  // · ערך שאינו פונקציה, מפתח חסר, מערכת בלי מימוש (NOOP) — דרך ה-Proxy בכל פעם, כמו קודם.
+  // · החלפת המימוש (גיבוי / כשל) — השדות השמורים נמחקים (resetFacade), והחזית חוזרת לשאול את ה-Proxy.
+  const facades = new Map(); // id → { f, keys }
+  function resetFacade(id) {
+    const F = facades.get(id);
+    if (!F) return;
+    for (const k of F.keys) delete F.f[k];
+    F.keys.length = 0;
+  }
   function api(id) {
-    if (proxies.has(id)) return proxies.get(id);
+    const F = facades.get(id);
+    if (F) return F.f;
+    const rec = { f: null, keys: [] };
     const p = new Proxy({}, {
       get(_, key) {
         const e = entries.get(id);
@@ -92,19 +106,21 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         if (!a) return typeof key === 'string' ? NOOP : undefined;
         const v = a[key];
         if (typeof v !== 'function') return v;
-        let m = wrapCache.get(a);
-        if (!m) { m = new Map(); wrapCache.set(a, m); }
-        const c = m.get(key);
-        if (c && c.fn === v) return c.w;
         const w = function () {
+          const A = e.impl && e.impl.api;
+          const fn = A ? A[key] : undefined;
+          if (typeof fn !== 'function') return undefined;
           try {
-            return v.apply(a, arguments);
+            return fn.apply(A, arguments);
           } catch (err) {
             toFallback(e, 'api.' + String(key), err);
             return undefined;
           }
         };
-        m.set(key, { fn: v, w });
+        if (typeof key === 'string') {
+          Object.defineProperty(rec.f, key, { value: w, writable: true, configurable: true, enumerable: false });
+          rec.keys.push(key);
+        }
         return w;
       },
       has(_, key) {
@@ -112,8 +128,9 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         return !!(e && e.impl && e.impl.api && key in e.impl.api);
       },
     });
-    proxies.set(id, p);
-    return p;
+    rec.f = Object.create(p);
+    facades.set(id, rec);
+    return rec.f;
   }
 
   async function initAll(onProgress) {

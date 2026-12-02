@@ -46,8 +46,21 @@ const ok = (name, cond, info = '') => {
   feedFps(c, 60, 30);
   ok('הרמה שנכשלה חסומה (בלי ריצוד)', c.level === 'medium', c.level);
   const n = createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 });
-  const w = feedFps(n, 20, 20);
-  ok('משולש חלש: עד רזולוציה 60%, לא מתחת ל-low', n.level === 'low' && n.scale === 0.6, JSON.stringify(w));
+  const w = feedFps(n, 40, 30);
+  ok('משולש חלש (40 fps): עד רזולוציה 60%, לא מתחת ל-low', n.level === 'low' && n.scale === 0.6, JSON.stringify(w));
+  // חירום (סבב 4, m01 אצל הבעלים: 6–8 fps): מתחת ל-30 — תוך 2 שנ׳ ל-low ב-50%, גם מ-medium וגם בפריימים של 300 מ"ש
+  const timed = (aq, fps, sec) => { let t = 0; for (; t < sec; t += 1 / fps) { const r = aq.feed(1 / fps); if (r) return { t: Math.round(t * 10) / 10, r }; } return null; };
+  const e1 = timed(createAutoQuality({ start: 'medium' }), 8, 6);
+  ok('חירום: medium ב-8 fps → low ב-50% תוך 2 שנ׳', e1 && e1.t <= 2 && e1.r.level === 'low' && e1.r.scale === AQ.EM_SCALE, JSON.stringify(e1));
+  const e2 = timed(createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 }), 3, 6);
+  ok('חירום: 3 fps (פריימים של 333 מ"ש נספרים) → 50% תוך 2 שנ׳', e2 && e2.t <= 2 && e2.r.scale === AQ.EM_SCALE, JSON.stringify(e2));
+  const e3 = createAutoQuality({ start: 'medium' });
+  const e3r = feedFps(e3, 30, 6);
+  ok('30 fps בדיוק — לא חירום (הירידה הרגילה)', !e3r.some((r) => r.scale === AQ.EM_SCALE), JSON.stringify(e3r));
+  const e4 = createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 });
+  feedFps(e4, 8, 3);
+  const e4r = feedFps(e4, 60, 30);
+  ok('אחרי חירום — הרזולוציה חוזרת לעלות בקצב מלא', e4.scale > AQ.EM_SCALE && e4.level === 'low', JSON.stringify(e4r));
   const s = createAutoQuality({ start: 'medium' });
   let changes = 0;
   for (let i = 0; i < 600; i++) { if (s.feed(i % 50 === 0 ? 0.4 : 1 / 60)) changes++; }
@@ -127,6 +140,32 @@ try {
   }
 
   // ---------- 3) אובדן הקשר ושחזור ----------
+  if (want(6)) {
+    // חירום במשחק האמיתי (סבב 4, m01 אצל הבעלים: 6–8 fps): לולאה רגילה (&run), כרטיס משולב מדומה (?rweak, ‏?rsoft=0 —
+    // SwiftShader כאילו כרטיס אמיתי, בלי חצי הרזולוציה של "GPU בתוכנה"), המסך של הבעלים: 1280×720 ב-dpr 1.5.
+    // SwiftShader בגודל הזה רחוק מ-30 fps — כמו HD 620: תוך כמה שניות low ב-50%, והקנבס אף פעם לא מעבר לגודל ה-CSS.
+    const ctx6 = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+    const { page, errors } = await open('?test&run&aq&rsoft=0&rweak=1&tod=12', null, null, ctx6);
+    const t0 = Date.now();
+    const samples = [];
+    let hit = null;
+    while (Date.now() - t0 < 25000) {
+      const s = await page.evaluate(() => { const T = window.__TC3D; const R = T.api('render'); const c = R.renderer().domElement; const st = T.state().render; return { q: R.quality(), res: st.resScale, w: c.width, h: c.height, pr: R.renderer().getPixelRatio(), hist: st.autoHistory }; });
+      s.t = Math.round((Date.now() - t0) / 100) / 10;
+      samples.push(s);
+      if (!hit && s.q === 'low' && s.res <= 0.5) hit = s;
+      if (hit) break;
+      await page.waitForTimeout(250);
+    }
+    const maxW = Math.max(...samples.map((s) => s.w)), maxH = Math.max(...samples.map((s) => s.h));
+    // הזמן לפי שעון הבקר (סכום זמני הפריימים, כל פריים עד 0.25 שנ' — כמו בלולאה): ב-HD 620 (‏6–8 fps) זה גם הזמן האמיתי;
+    // ב-SwiftShader פריים לוקח יותר מ-0.25 שנ', אז בשעון הקיר זה ארוך יותר
+    const em = hit && (hit.hist || []).find((h) => h.what === 'emergency');
+    ok('חירום (משחק אמיתי, 1280×720 ‏dpr 1.5, כרטיס חלש): low ב-50% תוך 2.5 שנ׳ (שעון הבקר)', !!em && em.t <= 2.5, JSON.stringify({ wall: hit && hit.t, em, last: samples[samples.length - 1] }));
+    ok('הקנבס לא גדול מגודל ה-CSS (לא 1920×1080 ולא 2880×1620)', maxW <= 1280 && maxH <= 720, `${maxW}×${maxH}`);
+    ok('אין שגיאות בקונסול (חירום)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close(); await ctx6.close();
+  }
   if (want(3)) {
     const { page, errors } = await open('?test&rstill&tod=12&rq=medium', { width: 480, height: 270 });
     const view = () => page.evaluate(() => {

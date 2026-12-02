@@ -48,6 +48,13 @@ function mkLane(net, kind, xs, zs, extra) {
     vmax: 13, vcap: null, next: [], prev: [], edge: -1, dir: 0, li: 0, group: -1, node: -1, from: -1, to: -1,
     turn: '', conf: [], sig: null, stop: false, ring: -1, port: null, entryRing: -1, exitRing: -1, race: false,
     spawnable: false, district: null, main: true,
+    // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
+    // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
+    cls: undefined, off: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
+    portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
+    zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
+    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined,
+    cross: undefined, act: false, mark: 0,
   }, extra || {});
   net.lanes.push(lane);
   return lane;
@@ -72,7 +79,7 @@ export function pointAt(lane, s, out, hint = 0) {
 function segOut(lane, i, t, out) {
   const xs = lane.xs, zs = lane.zs;
   const dx = xs[i + 1] - xs[i], dz = zs[i + 1] - zs[i];
-  const l = Math.hypot(dx, dz) || 1;
+  const l = Math.sqrt(dx * dx + dz * dz) || 1; // (לא Math.hypot: מקצה מספר בכל קריאה ואיטי פי ~10)
   out.x = xs[i] + dx * t;
   out.z = zs[i] + dz * t;
   out.tx = dx / l;
