@@ -52,7 +52,7 @@ export function buildNet(world = loadWorldSync()) {
   const net = prepareRoads(world, { H, district: districtAt, deckY });
   // סדר הקריאות ל-env.geo ב-buildRoads: קשתות (3 קריאות) ואז צמתים (2)
   const owners = [];
-  for (const q of net.E) if (q.samples && q.samples.length >= 2) owners.push({ t: 'e', id: q.e.id }, { t: 'e', id: q.e.id }, { t: 'e', id: q.e.id });
+  for (const q of net.E) if (q.draw && q.draw.length >= 2) owners.push({ t: 'e', id: q.e.id }, { t: 'e', id: q.e.id }, { t: 'e', id: q.e.id });
   for (const j of net.J) if (j.type !== 'none' && j.type !== 'smooth') owners.push({ t: 'n', id: j.ni }, { t: 'n', id: j.ni });
   const raw = [];
   let call = 0;
@@ -61,8 +61,8 @@ export function buildNet(world = loadWorldSync()) {
   // רמת הכביש בנקודה (לסיווג מוגבה/לא)
   const deckAt = (q, x, z) => {
     let best = null, bd = Infinity;
-    for (const s of q.samples) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
-    return best && best.deck != null ? best.deck : null;
+    for (const s of q.draw || q.samples) { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = s; } }
+    return best && best.deck != null ? best.deck + ROAD_LIFT : null; // (סבב 5) deck = הגובה הפיזי; המשטח ROAD_LIFT מעליו
   };
   const tris = [], curbs = [], marks = [];
   for (const t of raw) {
@@ -78,7 +78,12 @@ export function buildNet(world = loadWorldSync()) {
       const pts = [];
       for (const p of [t.a, t.b, t.c]) if (!pts.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 1e-3)) pts.push(p);
       const ext = Math.max(t.a[1], t.b[1], t.c[1]) - Math.min(t.a[1], t.b[1], t.c[1]);
-      if (pts.length === 2 && ext > 0.05 && t.k === K.CURB) curbs.push({ o: t.o, k: t.k, x0: pts[0][0], z0: pts[0][2], x1: pts[1][0], z1: pts[1][2], y: cy });
+      if (pts.length === 2 && ext > 0.05 && t.k === K.CURB) {
+        // לכל קצה של הדופן: הגובה הנמוך והגבוה בקצה הזה (במשולש — בקצה אחד שני קודקודים, בשני אחד)
+        const yr = (P) => { const ys = [t.a, t.b, t.c].filter((v) => Math.hypot(v[0] - P[0], v[2] - P[2]) < 1e-3).map((v) => v[1]); return [Math.min(...ys), Math.max(...ys)]; };
+        const [lo0, hi0] = yr(pts[0]), [lo1, hi1] = yr(pts[1]);
+        curbs.push({ o: t.o, k: t.k, x0: pts[0][0], z0: pts[0][2], x1: pts[1][0], z1: pts[1][2], y: cy, lo0, hi0, lo1, hi1, ymin: Math.min(lo0, lo1), ymax: Math.max(hi0, hi1) });
+      }
       continue;
     }
     const q = t.o.t === 'e' ? net.E[t.o.id] : null;

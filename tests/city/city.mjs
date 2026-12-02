@@ -110,7 +110,8 @@ try {
     ok('city במצב ok', r.status === 'ok', r.status);
     ok('החוזה מלא (contract)', !Object.keys(r.contract).length, JSON.stringify(r.contract));
     ok('4,652 בניינים', r.count === 4652, String(r.count));
-    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1344, JSON.stringify(r.graph));
+    // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
+    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1347, JSON.stringify(r.graph));
     ok('224 רמזורים', r.signals === 224, String(r.signals));
     ok('signalState בגיבוי של traffic → green', r.sigState === 'green', r.sigState);
     ok('nearestRoad מוצא את הקשת', r.nearest);
