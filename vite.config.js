@@ -98,6 +98,8 @@ export default defineConfig({
             { name: 'postfx', test: /node_modules[\\/]postprocessing[\\/]/, priority: 20 },
             { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
+            // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
           ],
         },
       },
