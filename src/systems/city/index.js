@@ -98,6 +98,7 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -414,6 +415,20 @@ export default function create() {
     },
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
+    // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
+    // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
+    setCheap(o) {
+      cheapManual = true;
+      const v = U.uCheap.value;
+      if (o && typeof o === 'object') {
+        if ('noise' in o) v.x = o.noise ? 1 : 0;
+        if ('env' in o) v.y = o.env ? 1 : 0;
+        if ('interior' in o) v.z = o.interior ? 1 : 0;
+        if ('lamps' in o) v.w = o.lamps ? 1 : 0;
+      }
+      return api.cheap();
+    },
+    cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -884,6 +899,9 @@ export default function create() {
     far2Dist = FAR2[q] || FAR2.high;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
+    // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
+    if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
     if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
     const lq = LAMP_Q[q] || LAMP_Q.high;
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
@@ -905,6 +923,7 @@ export default function create() {
       }
       graph = world.roads;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
