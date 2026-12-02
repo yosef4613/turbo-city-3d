@@ -126,7 +126,15 @@ export function makeShape(dm, ds, kind) {
       const u = clamp01((d - k3) / Math.max(0.1, L - k3));
       y = lerp(beltAt(k3), Math.min(tail, beltAt(k3) + 0.06) - 0.02, Math.pow(u, 0.9));
     }
-    // כתף מעט מעל הקשתות (כנף "שרירית") — עדין
+    // כנף "שרירית" מעל הקשתות: קו הכתף לא יורד מתחת לראש הקשת + עובי הכנף (מכוניות־על נמוכות — אחרת נפתח חור
+    // בראש הכנף). בליטה חלקה (קוסינוס) סביב הסרן, ורק כשצריך.
+    if (isCar) for (const da of [dA, dB]) {
+      const q = Math.abs(d - da), w = ra * 1.6;
+      if (q < w) {
+        const need = r + ra + 0.06;
+        if (need > y) y += (need - y) * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
+      }
+    }
     return y;
   }
   // ---- קו המרכז העליון ----

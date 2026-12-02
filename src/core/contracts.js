@@ -14,7 +14,7 @@ export const API_CONTRACT = {
   audio: ['play', 'stop', 'engine', 'unlock', 'stations', 'station', 'setStation', 'nextStation', 'nowPlaying', 'ticker', 'say', 'speaking', 'stopVoice', 'ctxState', 'preload', 'lineReady', 'line'],
   npc: ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
-  ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'fade'],
+  ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'closeChoice', 'fade'],
 };
 
 // מחזיר { id: [חסרות] } — ריק כשהכול תקין

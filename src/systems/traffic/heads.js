@@ -75,7 +75,7 @@ export function createHeads({ ctx, net, root, signalOf }) {
         }
       }
     });
-    for (const m of [poles, arms, hous, lens]) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; group.add(m); }
+    for (const m of [poles, arms, hous, lens]) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); } // r6-cpu: סטטי
     poles.castShadow = true;
     if (lens.instanceColor) lens.instanceColor.needsUpdate = true;
     root.add(group);

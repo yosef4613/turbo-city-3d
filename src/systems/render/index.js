@@ -365,6 +365,7 @@ export default function createRender() {
     lastEnvFrame = frames;
     envTod = tod; envOvercast = oc; envDirty = false;
     cubeCam.update(renderer, envScene);
+    if (sky.bakeAll) sky.bakeAll(renderer); // השמיים הזולים (low) — מיד באותה שעה ובאותו מזג אוויר
     envTarget = pmrem.fromCubemap(cubeRT.texture, envTarget);
     scene.environment = dbg.has('noenvmap') ? null : envTarget.texture; // noenvmap — למדידה בלבד (tests/perf/gpu)
   }
@@ -392,24 +393,63 @@ export default function createRender() {
     shadows.build(level, restored);
     if (variants) variants.scan(scene);
     shadows.scan(scene);
-    if (post) { if (!restored) post.dispose(); post = null; }
-    try {
-      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
-      post.setSize(window.innerWidth, window.innerHeight);
-      syncSharpen();
-      renderer.toneMapping = THREE.NoToneMapping;
-    } catch (err) {
-      post = null;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
-    }
+    buildPost(level, restored);
     water.setQuality(level, weak);
     if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
+    // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
+    if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
     camKey = '';
     if (emit) ctx.emit('render:quality', { level });
+  }
+
+  // ציור ישיר ב-low (r6-gpu, ‏?gpuprobe על Intel UHD אמיתי: ה-postfx — מאגר HDR עם עומק צף, ומעבר מסך מלא — היה 51–77%
+  // מזמן ה-GPU; בלעדיו בסמטה 22.5→7.6 מ"ש). ב-low: בלי EffectComposer — הסצנה ישר לקנבס, הטון (ACES / AgX — אותה פונקציה
+  // ואותה חשיפה כמו ב-postfx) וה-sRGB בתוך כל חומר. הוויניט (ב-low רק בפינות, ×0.82) — שכבת CSS עדינה מעל הקנבס (המרכיב
+  // של הדפדפן, לא ה-GPU של המשחק). אין bloom ב-low ממילא; החידוד של הרזולוציה הדינמית — רק עם postfx.
+  // ‏?post=1 — ה-postfx גם ב-low (השוואה); ‏?gpuprobe מודד את שניהם. קנבס בלי עומק צף: עומק 24 ביט (בעומק הפוך — אותו
+  // דיוק כמו עומק רגיל; polygonOffset של הכבישים והסימונים ביחידות של המאגר).
+  let probeComposer = false, probeSkyFull = false;
+  function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
+  function buildPost(level, restored = false) {
+    if (post) { if (!restored) post.dispose(); post = null; }
+    const tm = ctx.params.get('tone') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    if (directMode(level)) {
+      renderer.toneMapping = tm;
+      renderer.autoClear = true; // ה-EffectComposer (אם היה — medium/high קודם) כיבה את הניקוי האוטומטי
+      setVignette(true);
+      return;
+    }
+    try {
+      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
+      post.setSize(window.innerWidth, window.innerHeight);
+      syncSharpen();
+      renderer.toneMapping = THREE.NoToneMapping;
+      setVignette(false);
+    } catch (err) {
+      post = null;
+      renderer.toneMapping = tm;
+      renderer.autoClear = true;
+      setVignette(true);
+      ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
+    }
+  }
+  // הוויניט בציור הישיר: אותה עקומה כמו VignetteEffect (offset 0.32, darkness 0.25 — smoothstep בפינות), מקורבת בגרדיאנט
+  // אליפטי (אחוזי המרחק עד הפינה), כהות בפינה ~8% (×0.82 ליניארי ≈ ‎×0.92 ב-sRGB)
+  let vignetteEl = null;
+  function setVignette(on) {
+    if (!ctx.el || !ctx.el.game || ctx.params.get('vig') === '0') return;
+    if (!vignetteEl && on) {
+      vignetteEl = document.createElement('div');
+      vignetteEl.className = 'tc-vignette';
+      vignetteEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;'
+        + 'background:radial-gradient(ellipse farthest-corner at 50% 50%, rgba(0,0,0,0) 63%, rgba(0,0,0,0.03) 85%, rgba(0,0,0,0.085) 100%)';
+      const c = renderer && renderer.domElement;
+      if (c && c.parentNode === ctx.el.game) c.after(vignetteEl); else ctx.el.game.appendChild(vignetteEl);
+    }
+    if (vignetteEl) vignetteEl.style.display = on ? 'block' : 'none';
   }
 
   function pixelRatioFor(level) {
@@ -765,9 +805,13 @@ export default function createRender() {
             setShadows: (on) => shadows.setEnabled(on),
             setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
+            // ה-postfx הישן גם ב-low (ההשוואה לציור הישיר)
+            setComposer: (on) => { if (probeComposer === !!on) return; probeComposer = !!on; buildPost(quality); },
+            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, quality === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull); },
             setRt16: (on) => {
-              if (probeRt16 === !!on || !post) return;
+              if (probeRt16 === !!on) return;
               probeRt16 = !!on;
+              if (!post) return;
               try {
                 post.dispose();
                 post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'aces', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
@@ -846,6 +890,7 @@ export default function createRender() {
 
       if (probe) probe.open();
       updateEnv(false);
+      if (sky.updateCache) sky.updateCache(renderer);
       sky.mesh.position.copy(camera.position);
       // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
       sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));
@@ -935,6 +980,7 @@ export default function createRender() {
       uninstallAtmosphere();
       clearTimeout(lostTimer);
       if (overlay) { overlay.remove(); overlay = null; }
+      if (vignetteEl) { vignetteEl.remove(); vignetteEl = null; }
       if (renderer) {
         renderer.domElement.remove();
         renderer.dispose();

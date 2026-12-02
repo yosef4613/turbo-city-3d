@@ -655,6 +655,23 @@ export function createDriver(env) {
           const va = Math.sqrt(c * c + 2 * 1.6 * Math.max(0, d - 1));
           if (va < vcap) vcap = va;
         }
+        // R5-11 (הבודק): פינה חדה בין שני נתיבים בלי מחבר צומת ביניהם (צומת של שתי קשתות) — העקמומיות לא נמדדת באף
+        // נתיב, והרכב נכנס לפנייה של 95° ב-68 קמ"ש. מגבלה בגבול: הזווית בין הקטע האחרון לראשון, כקשת של ~6 מ'
+        const nxL = depth < a.path.length ? a.path[depth] : null;
+        if (nxL && nxL.kind !== 'conn' && lnn.kind !== 'conn') {
+          const xs = lnn.xs, zs = lnn.zs, m = xs.length;
+          const nxs = nxL.xs, nzs = nxL.zs;
+          if (m >= 2 && nxs && nxs.length >= 2) {
+            const ax = xs[m - 1] - xs[m - 2], az = zs[m - 1] - zs[m - 2], bx = nxs[1] - nxs[0], bz = nzs[1] - nzs[0];
+            const ang = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+            if (ang > 0.52) {
+              const c = Math.sqrt(2.6 * (6 / ang)) * fk;
+              const d = base + lnn.L - front;
+              const va = Math.sqrt(c * c + 2 * 1.6 * Math.max(0, d - 1));
+              if (va < vcap) vcap = va;
+            }
+          }
+        }
         base += lnn.L;
       }
     }

@@ -51,7 +51,12 @@ const PARS_FRAGMENT = /* glsl */`
 `;
 const FRAGMENT = /* glsl */`
 #ifdef USE_FOG
-	vec3 tcFogCol = fogColor;
+	// ציור לקנבס: three נותן את fogColor כבר בצבע הפלט (sRGB — getUnlitUniformColorSpace), כי הערפל בא אחרי הטון והקידוד.
+	// מחזירים לליניארי (כמו atmoSunColor), מחשבים, ובסוף — טון וקידוד (למטה). לתוך מאגר ה-postfx: ליניארי, בלי שינוי.
+	// (linearToOutputTexel(0.5) — קבוע שהמהדר מקפל: 0.735 ב-sRGB, ‏0.5 בליניארי)
+	bool tcEnc = linearToOutputTexel( vec4( 0.5 ) ).r > 0.6;
+	vec3 tcFogLin = tcEnc ? sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb : fogColor;
+	vec3 tcFogCol = tcFogLin;
 	#ifdef FOG_EXP2
 		float tcFogD = vFogDepth;
 		float tcHeightK = 1.0;
@@ -63,7 +68,7 @@ const FRAGMENT = /* glsl */`
 			float tcH = cameraPosition.y + 0.5 * vFogWorldDir.y;
 			tcHeightK = clamp( exp( - max( tcH - 15.0, 0.0 ) * atmoParams.y ), 0.2, 1.0 );
 			float tcSun = pow( max( dot( tcDir, atmoSunDir ), 0.0 ), atmoParams.z );
-			tcFogCol = mix( fogColor, atmoSunColor, clamp( tcSun * atmoParams.w, 0.0, 1.0 ) );
+			tcFogCol = mix( tcFogLin, atmoSunColor, clamp( tcSun * atmoParams.w, 0.0, 1.0 ) );
 			// טווח הראייה (low): מרחק רדיאלי ≥ עומק, כך שמה שנחתך ב-camera.far כבר בצבע האופק במלואו
 			if ( atmoView.y > 0.0 ) tcView = smoothstep( atmoView.x, atmoView.y, tcDist );
 		}
@@ -71,7 +76,20 @@ const FRAGMENT = /* glsl */`
 	#else
 		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 	#endif
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, tcFogCol, fogFactor );
+	// ציור ישיר לקנבס (low — r6-gpu): three מחיל את הערפל אחרי הטון וה-sRGB — הפיקסל כבר "למסך"; צבע הערפל עובר כאן את
+	// אותו טון ואותו קידוד (בלי זה: ערפל בלי טון, ותפר מול האובך של השמיים). לתוך מאגר ה-postfx — זהות: בלי שינוי
+	#ifdef TONE_MAPPING
+		tcFogCol = toneMapping( tcFogCol );
+	#endif
+	if ( tcEnc ) {
+		// הערבוב עצמו — בליניארי (אחרי הטון), כמו ב-postfx: ערבוב בערכי sRGB נותן ערפל חלקי כהה מדי במרחק בינוני
+		if ( fogFactor > 0.002 ) {
+			vec3 tcA = sRGBTransferEOTF( vec4( gl_FragColor.rgb, 1.0 ) ).rgb;
+			gl_FragColor.rgb = sRGBTransferOETF( vec4( mix( tcA, tcFogCol, fogFactor ), 1.0 ) ).rgb;
+		}
+	} else {
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, tcFogCol, fogFactor );
+	}
 #endif
 	// הגנה (סבב 3): NaN/Inf מפיקסל אחד (חלוקה באפס בשיידר כלשהו) נמרח ב-bloom על חצי מסך — "מסך שחור".
 	// ב-D3D11 (ANGLE ב-Windows) max/min מחזירים את הערך שאינו NaN; הגבול העליון — מתחת למקסימום של HalfFloat.

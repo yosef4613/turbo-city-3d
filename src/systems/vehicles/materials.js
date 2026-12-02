@@ -881,6 +881,9 @@ void main() {
     f *= (0.35 + 0.65 * uNight);
   }
   gl_FragColor = vec4(vCol * vI * f, 1.0);
+  // הטון וה-sRGB — בציור הישיר ב-low (במאגר של postfx three מבטל את שניהם)
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 export function glowMaterial(lightU) {
   return new THREE.ShaderMaterial({
@@ -922,6 +925,9 @@ void main() {
   vec3 core = mix(vec3(1.3, 1.8, 3.2), vec3(1.8, 1.0, 0.5), vT);
   vec3 c = vL > 0.5 ? core : outer;
   gl_FragColor = vec4(c * a * (vL > 0.5 ? 0.55 : 0.32), 1.0);
+  // הטון וה-sRGB — בציור הישיר ב-low (במאגר של postfx three מבטל את שניהם)
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 let flameMat = null;
 export function flameMaterial() {

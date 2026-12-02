@@ -565,7 +565,15 @@ export function carTrim(S, info, B, glows, sf) {
       patch(handleA === paint ? B.shell : B.detail, (u, v) => { const q = SD(d + (u - 0.5) * 0.115, yH + 0.003 + (v - 0.5) * 0.02, sx); return q; }, 2, 1, 0.008, handleA, [sx, 0, 0]);
     }
     if (feat.has('chromeLine')) for (const sx of [-1, 1]) patch(B.detail, (u, v) => SD(S.k0 + 0.15 + (S.k3 - S.k0 - 0.3) * u, belt - 0.004 + v * 0.01, sx), 10, 1, 0.004, A.chrome, [sx, 0, 0]);
-    if (feat.has('sideIntake')) for (const sx of [-1, 1]) patch(B.detail, (u, v) => SD(S.dB - S.ra - 0.55 + 0.42 * u, gc + 0.3 + v * 0.22, sx), 3, 2, 0.006, A.grille, [sx, 0, 0]);
+    // פתח אוויר צדי (מכוניות־על): טרפז — השפה הקדמית נוטה לאחור כלפי מעלה, השפה התחתונה ארוכה; מסגרת כהה מבריקה,
+    // פנים שחור עמוק ושלושה צלעות אופקיות
+    if (feat.has('sideIntake')) for (const sx of [-1, 1]) {
+      const z1 = S.dB - S.ra - 0.1, zb = z1 - 0.5, zt = z1 - 0.26, y0 = gc + 0.27, y1 = gc + 0.52;
+      const at = (u, v, e) => SD(lerp(zb - e, zt - e, v) + (z1 + e - lerp(zb - e, zt - e, v)) * u, lerp(y0 - e, y1 + e, v), sx);
+      patch(B.detail, (u, v) => at(u, v, 0.012), 4, 2, 0.004, A.gloss, [sx, 0, 0]);
+      patch(B.detail, (u, v) => at(u, v, 0), 4, 2, 0.006, A.grille, [sx, 0, 0]);
+      for (const v of [0.3, 0.55, 0.8]) patch(B.detail, (u, w) => at(u, v + (w - 0.5) * 0.06, -0.004), 3, 1, 0.008, A.gloss, [sx, 0, 0]);
+    }
   }
   // ציפוי פנימי של הקשתות: לוח כהה (בלי לראות דרך הרכב)
   for (const da of [S.dA, S.dB]) {
