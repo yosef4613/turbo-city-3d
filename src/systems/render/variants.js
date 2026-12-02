@@ -13,11 +13,11 @@
 //    החומרים הכלליים עם אותם שאר הפרמטרים חולקים תוכנית אחת (וגם חומר העומק של הצל — "עם map" אחד במקום שניים).
 //  · InstancedMesh בלי instanceColor (חומר מובנה, לא ShaderMaterial) — instanceColor לבן (צבע × 1): אותה תוכנית
 //    כמו המופעים עם הצבע (city-facade, ‏props, צי שדה התעופה, ועוד חומר העומק).
-//  · חומר שקוף דו-צדדי — three מצייר אותו פעמיים (גב ואז פנים, שתי תוכניות). כשהסדר לא משנה את התמונה — מעבר אחד
-//    (forceSinglePass): חיבור (Additive) בלי כתיבת עומק (החיבור חילופי), רשת שכל המשולשים שלה באותו מישור
-//    ובאותו כיוון (תמיד רק צד אחד נראה, באותו סדר), או חיתוך alphaTest (גדר שדה התעופה: התיל נחתך, הסדר משנה רק
-//    בפיקסלים בודדים שבהם שני חוטים באותו צבע חופפים). גם חוסך קריאת ציור ואת getProgram (פרמטרים + מפתח) פעמיים
-//    בכל ציור — needsUpdate בכל מעבר (~13 ק"ב הקצאות לצעד בגדר).
+//  · חומר שקוף דו-צדדי — three מצייר אותו פעמיים (גב ואז פנים, שתי תוכניות), עם needsUpdate בכל מעבר (getProgram —
+//    פרמטרים ומפתח — פעמיים בכל ציור; בגדר שדה התעופה ~13 ק"ב הקצאות לצעד). כשהסדר לא משנה את התמונה — מעבר אחד
+//    (forceSinglePass): חיבור (Additive) בלי כתיבת עומק (החיבור חילופי), או חיתוך alphaTest (הגדר: התיל נחתך, והסדר
+//    משנה רק בפיקסלים בודדים שבהם שני חוטים באותו צבע חופפים). ההחלטה לפי החומר בלבד — זהה לכל הרשתות שלו.
+//  · חומר העומק של הצל בלי alphaTest — בלי map (רק החיתוך קורא אותה): "עם מפה" ו"בלי מפה" — תוכנית עומק אחת.
 // חומר שכבר קומפל לא משתנה (אחרת התוכנית הקודמת נשארת במטמון בלי שימוש).
 // ועוד: חומר חדש שמגיע לציור לפני הסריקה (רכב חדש, דמות, תפאורה שנוספה לקבוצה קיימת) — עד עכשיו קומפל קודם בלי
 // CSM (וסוג הרשת, בלי הנרמול), ורק בסריקה הבאה — שוב, עם CSM: תוכנית מיותרת וקומפילציה כפולה באמצע נסיעה. כאן —
@@ -42,33 +42,6 @@ export function whiteTexture() {
     WHITE.needsUpdate = true;
   }
   return WHITE;
-}
-
-// כל המשולשים באותו מישור ובאותו כיוון (עד 4000 אינדקסים; אחרת — לא בודקים)
-const planarCache = new WeakMap();
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _n0 = new THREE.Vector3();
-function planar(g) {
-  if (!g || !g.attributes || !g.attributes.position) return false;
-  let r = planarCache.get(g);
-  if (r !== undefined) return r;
-  const p = g.attributes.position, ix = g.index;
-  const n = ix ? ix.count : p.count;
-  r = n >= 3 && n <= 4000;
-  let d0 = 0, have = false;
-  for (let t = 0; r && t + 2 < n; t += 3) {
-    _a.fromBufferAttribute(p, ix ? ix.getX(t) : t);
-    _b.fromBufferAttribute(p, ix ? ix.getX(t + 1) : t + 1);
-    _c.fromBufferAttribute(p, ix ? ix.getX(t + 2) : t + 2);
-    _n.subVectors(_c, _b).cross(_c.subVectors(_a, _b));
-    const l = _n.length();
-    if (l < 1e-10) continue;
-    _n.divideScalar(l);
-    if (!have) { _n0.copy(_n); d0 = _n0.dot(_a); have = true; continue; }
-    if (_n.dot(_n0) < 0.99999 || Math.abs(_n0.dot(_a) - d0) > 1e-3 || Math.abs(_n0.dot(_b) - d0) > 1e-3) r = false;
-  }
-  r = r && have;
-  planarCache.set(g, r);
-  return r;
 }
 
 // renderer / scene — לוו של הציור ושל compile (בלעדיהם: רק הסריקה, כמו קודם)
@@ -105,8 +78,8 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     if ('emissiveMap' in m && !m.emissiveMap) { m.emissiveMap = whiteTexture(); ch = true; }
     if (ch) { m.needsUpdate = true; stats.maps++; }
   }
-  const singleOk = (o, m) => (m.blending === THREE.AdditiveBlending && !m.depthWrite) || m.alphaTest > 0
-    || (!o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && !(o.morphTargetInfluences && o.morphTargetInfluences.length) && planar(o.geometry));
+  // רק לפי החומר (לא לפי הרשת): ההחלטה זהה לכל הרשתות שחולקות אותו חומר — גם לאלה שיגיעו אחר כך
+  const singleOk = (m) => (m.blending === THREE.AdditiveBlending && !m.depthWrite) || m.alphaTest > 0;
   // לכל רשת: instanceColor לבן, מעבר אחד לשקוף דו-צדדי
   function normalizeObj(o, m) {
     // (בלי בדיקת "כבר קומפל": חומר משותף — רכב חדש עם אותו חומר כמו הקיימים — צריך את אותו צבע מופע כמוהם)
@@ -116,8 +89,8 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     }
     if (m.transparent && m.side === THREE.DoubleSide && !m.isShaderMaterial) {
       if (!m.forceSinglePass) {
-        if (!compiled(m) && singleOk(o, m)) { m.forceSinglePass = true; single.add(m); stats.singlePass++; }
-      } else if (single.has(m) && !singleOk(o, m)) { m.forceSinglePass = false; single.delete(m); }
+        if (!compiled(m) && singleOk(m)) { m.forceSinglePass = true; single.add(m); stats.singlePass++; }
+      } else if (single.has(m) && !singleOk(m)) { m.forceSinglePass = false; single.delete(m); }
     }
   }
 
@@ -217,17 +190,22 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     if (shadows && o.material !== mat) shadows.adopt(o.material);
     return o.material;
   }
-  // מעבר הצל מגיע לפני הציור הראשי: אותה הכנה, ו-map של חומר העומק (three כבר העתיק אותו מהחומר לפני הנרמול)
+  // מעבר הצל מגיע לפני הציור הראשי: אותה הכנה, ו-map של חומר העומק עם alphaTest (three העתיק אותו לפני הנרמול)
   function shadowPrep(o, dm) {
     if (Array.isArray(o.material) || !o.material) return;
     drawPrep(o, o.material);
-    if (!o.customDepthMaterial && dm.isMeshDepthMaterial) dm.map = o.material.map;
+    if (!o.customDepthMaterial && dm.alphaTest > 0) dm.map = o.material.map;
   }
   if (renderer && scene) {
     const rbd = renderer.renderBufferDirect;
     renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
       if (sc === scene) { if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat); }
-      else if (sc === null && obj.userData.tcVariant !== obj.material && mat && mat.isMeshDepthMaterial) shadowPrep(obj, mat);
+      else if (sc === null && mat && mat.isMeshDepthMaterial) {
+        if (obj.userData.tcVariant !== obj.material) shadowPrep(obj, mat);
+        // עומק בלי alphaTest: המפה לא משפיעה (רק החיתוך קורא אותה) — בלי map: תוכנית עומק אחת לחומרים עם מפה ובלי,
+        // ובלי דגימת טקסטורה לכל פיקסל של מפת הצל. three מעתיק את המפה מהחומר מחדש לפני כל ציור צל.
+        if (mat.map !== null && !(mat.alphaTest > 0)) mat.map = null;
+      }
       return rbd.call(this, cam, sc, geo, mat, obj, grp);
     };
     const comp = renderer.compile;

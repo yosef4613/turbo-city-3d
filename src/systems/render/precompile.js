@@ -5,7 +5,7 @@
 // אורות כמו בציור עצמו (האורות כפי שהם: בלי להדליק אורות מוסתרים — אחרת התוכניות מקומפלות למספר אורות אחר):
 //  1) ה-postfx — פריים אחד דרך ה-composer כשהסצנה מוסתרת (רק מעברי המסך המלא, כמעט בלי עלות)
 //  2) הסצנה — renderer.compile עובר גם על אובייקטים מוסתרים (רמות פירוט, גשם, משטרה) — מול מאגר ה-HDR של ה-postfx
-//  3) העומק — לכל צירוף שונה של (חומר עומק, צד, map, alphaTest, סוג רשת, מאפייני גאומטריה) של מטילי הצל — "בובה":
+//  3) העומק — לכל צירוף שונה של (חומר עומק, צד, alphaTest + map, סוג רשת, מאפייני גאומטריה) של מטילי הצל — "בובה":
 //     Object.create של הרשת האמיתית (כל המאפיינים שלה דרך שרשרת ה-prototype) עם חומר עומק מוגדר כמו ש-WebGLShadowMap
 //     מגדיר, בלי ערפל (מעבר הצל מצויר בלי סצנה). כולל מטילים רחוקים / מוסתרים (מכולות בנמל, רכבים, צי שדה התעופה).
 //     שימו לב: מעבר הצל מצויר עם מצב האורות של ה-setupLights הקודם — לכן העומק אחרון (מצב האורות האמיתי של הסצנה).
@@ -17,9 +17,10 @@ const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE
 function depthSig(o, m, g) {
   const A = g.attributes || {}, M = g.morphAttributes || {};
   const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
+  const at = m.alphaToCoverage === true || m.alphaTest > 0;
   return [
     o.customDepthMaterial ? o.customDepthMaterial.uuid : 'D', side,
-    m.map ? 'm' + m.map.channel : '', m.alphaMap ? 'a' + m.alphaMap.channel : '', m.alphaToCoverage ? 0.5 : m.alphaTest > 0 ? 1 : 0,
+    at && m.map ? 'm' + m.map.channel : '', m.alphaMap ? 'a' + m.alphaMap.channel : '', at ? 1 : 0,
     m.displacementMap && m.displacementScale !== 0 ? 'd' : '',
     o.isInstancedMesh ? 'I' + (o.instanceColor ? 'C' : '') + (o.morphTexture ? 'm' : '') : '',
     o.isSkinnedMesh ? 'S' : '', o.isBatchedMesh ? 'B' + (o._colorsTexture ? 'C' : '') : '',
@@ -45,7 +46,8 @@ function depthProxies(scene, skip) {
       dm.side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
       dm.alphaMap = m.alphaMap;
       dm.alphaTest = m.alphaToCoverage === true ? 0.5 : m.alphaTest;
-      dm.map = m.map;
+      // בלי alphaTest — בלי map (variants.js מוריד אותה גם בציור הצל עצמו: היא לא משפיעה על העומק)
+      dm.map = dm.alphaTest > 0 ? m.map : null;
       dm.displacementMap = m.displacementMap;
       dm.displacementScale = m.displacementScale;
       dm.displacementBias = m.displacementBias;
