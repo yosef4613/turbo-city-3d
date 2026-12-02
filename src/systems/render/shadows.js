@@ -29,6 +29,7 @@ export const SHADOW_Q = {
   low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true }, // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר
 };
 const CASCADE_LAYER = 10;
+const VEH_SHADOW = 45; // low: רכבים מטילים צל רק עד כאן מהמצלמה (גוף בלבד)
 const LIGHT_FAR = 6000, LIGHT_MARGIN = 400, SHADOW_BIAS = -0.0002;
 // קופסה הדוקה (tight): הגובה המוחלט המרבי של מטיל צל (מגדלי מרכז העסקים על הקרקע: ~240 מ'), ריפוד בעומק (המצלמה
 // זזה בין ציורי המפה; ב-low המפה מצוירת כל פריים שני), ורצפה למרווח
@@ -171,6 +172,15 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
           const ok = r && (mx == null || r[0] < mx) && (mn == null || r[1] > mn);
           if (ok) { o.layers.enable(CASCADE_LAYER + i); mask |= 1 << (CASCADE_LAYER + i); } else o.layers.disable(CASCADE_LAYER + i);
         }
+        // רכבים ב-low (סבב 4, m01: 29 קריאות צל ברכבים בנקודה אחת): כל רכב הטיל צל ב-4–5 רשתות (גוף, זכוכית, פרטים,
+        // גלגלים). ב-low — רק הגוף (הילד הראשון של vehicle-N ב-vehicles), ורק עד VEH_SHADOW מ' מהמצלמה (cullCasters)
+        o.userData.tcShadowNear = 0;
+        if (q && q.tight && o.parent && /^vehicle-/.test(o.parent.name) && o.parent.parent && o.parent.parent.name === 'vehicles') {
+          if (o !== o.parent.children[0]) {
+            for (let i = 0; i < 3; i++) o.layers.disable(CASCADE_LAYER + i);
+            mask = 0;
+          } else o.userData.tcShadowNear = VEH_SHADOW;
+        }
         o.userData.tcShadowMask = mask; // השכבות המותרות (לפי הרמזים) — הבדיקה לכל ציור רק מכבה מתוכן
         if (root !== scene) casters.push(o);
       }
@@ -220,7 +230,9 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
       const o = casters[k];
       const allowed = o.userData.tcShadowMask | 0;
       let on = allowed;
-      if (!worldSphere(o)) on = 0;
+      const near = o.userData.tcShadowNear;
+      if (!allowed || !worldSphere(o)) on = 0;
+      else if (near && camera.position.distanceToSquared(_s.center) > near * near) on = 0;
       else {
         const c = _s.center, r = _s.radius;
         const L = Math.min(LIGHT_FAR, Math.max(0, c.y + r - yLow) / sinE);
