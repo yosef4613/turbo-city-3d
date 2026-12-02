@@ -15,7 +15,6 @@ import * as THREE from 'three';
 const FAR_LOW = [55, 47], FAR_DEF = [90, 78];
 const MAX_INST = 160, CAP_CARS = 140;
 const CULL_PAD = 6;
-const SH_LOW = [44, 40]; // low: רכב מלא מטיל צל רק עד 40 מ' מהמצלמה (היסטרזיס 40/44); השכבה הרחוקה — בלי צל ב-low
 const NB = 48;
 const GLASS = new THREE.Color(0x0f161d), RUBBER = new THREE.Color(0x141618), HEAD = new THREE.Color(0xcfd7de), TAIL = new THREE.Color(0x6a0b10), WHITE = new THREE.Color(1, 1, 1);
 const _m = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
@@ -348,12 +347,18 @@ export function createFarCars({ ctx, root, isSiren }) {
     } catch (e) { ctx.warn('traffic: גאומטריה רחוקה — ' + e.message); return -1; } finally { g.dispose(); }
   }
   // מופע: מזהה גאומטריה, מטריצה וצבע; false — אין מקום (ממשיכים לצייר את המקור)
+  // (מה שכבר במקום — הגאומטריה, הצבע, הנראות של המקום מהפריים הקודם — לא נכתב שוב; רק המטריצה בכל פריים)
+  const slotGid = new Int32Array(MAX_INST).fill(-1), slotCol = new Float32Array(MAX_INST * 3).fill(-1);
   function put(gid, m, color) {
     if (gid < 0 || !bm || used >= MAX_INST) return false;
-    if (used >= bm.instanceCount) bm.addInstance(gid); else bm.setGeometryIdAt(used, gid);
-    bm.setMatrixAt(used, m);
-    bm.setColorAt(used, color);
-    bm.setVisibleAt(used, true);
+    const k = used;
+    if (k >= bm.instanceCount) { bm.addInstance(gid); slotGid[k] = gid; } else if (slotGid[k] !== gid) { bm.setGeometryIdAt(k, gid); slotGid[k] = gid; }
+    bm.setMatrixAt(k, m);
+    if (slotCol[k * 3] !== color.r || slotCol[k * 3 + 1] !== color.g || slotCol[k * 3 + 2] !== color.b) {
+      bm.setColorAt(k, color);
+      slotCol[k * 3] = color.r; slotCol[k * 3 + 1] = color.g; slotCol[k * 3 + 2] = color.b;
+    }
+    if (k >= shown) bm.setVisibleAt(k, true);
     used++;
     return true;
   }
@@ -407,9 +412,6 @@ export function createFarCars({ ctx, root, isSiren }) {
       a.far = (d2 > lim * lim || forceAll) && !siren && used < CAP_CARS;
       if (!a.far) {
         if (a.partMask) showParts(o, a, d2);
-        // צל: ב-low רק לרכבים קרובים (מעבר הצל של רכב מלא — ~4 קריאות)
-        const sl = a.shOff ? SH_LOW[1] : SH_LOW[0];
-        setShadow(o, a, !low || d2 < sl * sl);
         // קרוב ומחוץ לשדה הראייה (low): מסתירים את כל הרכב — אחרת הגלגלים (בלי חיתוך) נשארים קריאת ציור
         if (low && !siren) {
           _sph.center.set(p.x, p.y + a.hgt * 0.5, p.z);
@@ -430,7 +432,7 @@ export function createFarCars({ ctx, root, isSiren }) {
       if (!put(gid, _m, _c)) { a.far = false; if (a.partMask) showParts(o, a, d2); continue; }
       // עטיפת מותג של city (brands/wraps.js — רשת 'brands-wrap' בתוך קבוצת הרכב, אוטובוס/משאית עד 160 מ'): נשארת גלויה מעל
       // הצללית — מסתירים רק את החלקים של vehicles. בלי עטיפה — את כל הקבוצה
-      const wi = wrapIndex(o);
+      const wi = o.children.length > 6 ? wrapIndex(o) : -1; // (רכב בלי ילדים נוספים — אין עטיפה)
       if (wi < 0) { if (a.partMask) showParts(o, a, d2); o.visible = false; } else hideParts(o, a, wi);
     }
   }
@@ -451,26 +453,13 @@ export function createFarCars({ ctx, root, isSiren }) {
     a.partMask = 0;
   }
 
-  // castShadow של חלקי הרכב המלא (vehicles — render/shadows.js מדליק לכל רשת מוארת): מכבים ושומרים מסכה של מה שכובה
-  // (a.shOff), ומחזירים כשהרכב מתקרב, עובר לאיכות אחרת או יוצא מהתנועה (release)
-  function setShadow(o, a, on) {
-    const ch = o.children;
-    if (on) {
-      if (!a.shOff) return;
-      for (let k = 0; k < ch.length && k < 30; k++) if (a.shOff & (1 << k)) ch[k].castShadow = true;
-      a.shOff = 0;
-    } else if (!a.shOff) {
-      let m = 0;
-      for (let k = 0; k < ch.length && k < 30; k++) if (ch[k].castShadow) { ch[k].castShadow = false; m |= 1 << k; }
-      a.shOff = m;
-    }
-  }
+  // הרכב יוצא מהתנועה (index.js dropAgent) — מחזירים את החלקים שהוסתרו (רכב רחוק עם עטיפה)
   function release(a) {
-    if (!a.shOff && !a.partMask) return;
+    if (!a.partMask) return;
     const V = ctx.api('vehicles');
     const o = V && V.object3d ? V.object3d(a.vid) : null;
-    if (o) { setShadow(o, a, true); if (a.partMask) showParts(o, a, 0); }
-    a.shOff = 0; a.partMask = 0;
+    if (o) showParts(o, a, 0);
+    a.partMask = 0;
   }
 
   // הצללית של דגם: נבנית פעם אחת (בזמן פנוי אחרי ההופעה — prepare; ואם עדיין אין — כאן, אחת בפריים)
@@ -511,7 +500,6 @@ export function createFarCars({ ctx, root, isSiren }) {
     for (let k = used; k < shown; k++) bm.setVisibleAt(k, false);
     shown = used;
     bm.visible = used > 0;
-    bm.castShadow = !low;
   }
 
   function dispose() {

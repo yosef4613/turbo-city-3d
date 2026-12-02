@@ -165,7 +165,7 @@ export default function create() {
     a.holdT = 0; a.age = 0; a.counted20 = false; a.counted30 = false; a.dead = false; a.prevDist = 0;
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
-    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.shOff = 0; a.partMask = 0;
+    a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -174,9 +174,9 @@ export default function create() {
     return a;
   }
   function dropAgent(a, despawn) {
-    // הצל (כבוי ב-low כשרחוק) והחלקים שהוסתרו (רכב רחוק עם עטיפה) — חוזרים לפני שהרכב יוצא מהתנועה
-    if ((a.shOff || a.partMask) && farCars && !despawn) farCars.release(a);
-    a.shOff = 0; a.partMask = 0;
+    // החלקים שהוסתרו (רכב רחוק עם עטיפת מותג) — חוזרים לפני שהרכב יוצא מהתנועה
+    if (a.partMask && farCars && !despawn) farCars.release(a);
+    a.partMask = 0;
     drv.release(a);
     drv.laneRemove(a.lane, a);
     if (a.ghost) drv.ghostRemove(a.ghost, a);
