@@ -16,6 +16,7 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
+import { heightAt, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
@@ -28,6 +29,15 @@ const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
 const OVERCAST = new THREE.Color(0x8a96a0);
 const WET_DARK = 0.6;
 const WET_ROUGH = 0.15;
+const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
+// טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
+// ה-frustum culling של three מוריד אריחים רחוקים שלמים (פחות קריאות ציור ומשולשים). R לפי גובה המצלמה מעל פני הים
+// (או מעל הקרקע כשהיא מתחת לים — נהר, ים): ברחוב near; מגבעה / גשר גבוה עולה בהדרגה עד far (בגובה h1).
+// עולה מהר (tauUp), יורד לאט ורק מעבר להיסטרזיס (hyst) — לא "נושם" בעליות וירידות קטנות. ‏?view=0 — כבוי.
+// למה 1000 מ' ברחוב: בלי occlusion culling, מגובה הרחוב רוב האריחים שבין 1 ל-3 ק"מ מוסתרים בבניינים הקרובים אבל
+// מצוירים (ליד הטרמינל, מבט אל העיר מעבר לשדה: 254 → 110 קריאות; בצילומים מהרחוב — אין הבדל נראה). לגובה —
+// הנוף נפתח (תצפית בגבעות ~3 ק"מ: כל העיר נראית).
+export const VIEW = { near: 1000, far: 3200, h0: 25, h1: 250, start: 0.7, tauUp: 0.8, tauDown: 2.5, hyst: 120, jump: 60 };
 
 export default function createRender() {
   let ctx = null;
@@ -64,6 +74,8 @@ export default function createRender() {
   const sunV = new THREE.Vector3(0, 1, 0);
   const shCam = new THREE.Vector3(1e9, 0, 0);
   let shSkipped = false, shAuto = true, shOwn = true;
+  let viewOn = true, viewR = 0, viewOv = null, viewNear = VIEW.near;
+  const viewPrev = new THREE.Vector3(1e9, 0, 0);
 
   const absHours = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
@@ -184,6 +196,36 @@ export default function createRender() {
   }
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  // ---------- טווח ראייה (low) ----------
+  function viewTarget(p) {
+    const g = heightAt(p.x, p.z);
+    const h = p.y - (g < SEA_LEVEL ? g : SEA_LEVEL);
+    const k = clamp01((h - VIEW.h0) / (VIEW.h1 - VIEW.h0));
+    // ease-out: מתון ליד h0 (כביש מוגבה לא "נושם"), נפתח מהר למעלה (תצפית בגבעות ~194 מ' → ~3 ק"מ)
+    return viewNear + Math.max(0, VIEW.far - viewNear) * (1 - (1 - k) * (1 - k));
+  }
+  function updateView(dt) {
+    const V = ATMO.view.value;
+    if (!viewOn || quality !== 'low') {
+      viewR = 0;
+      if (V.y) { V.x = 0; V.y = 0; }
+      if (camera.far !== CAM_FAR) camera.far = CAM_FAR;
+      return;
+    }
+    const p = camera.position;
+    const t = viewTarget(p);
+    // קפיצה (טלפורט, צילום, מצלמה מיוחדת) — מיד
+    const jump = !viewR || override !== viewOv || p.distanceToSquared(viewPrev) > VIEW.jump * VIEW.jump;
+    viewOv = override;
+    viewPrev.copy(p);
+    if (jump) viewR = t;
+    else if (t > viewR) viewR += (t - viewR) * (1 - Math.exp(-dt / VIEW.tauUp));
+    else if (t + VIEW.hyst < viewR) viewR += (t + VIEW.hyst - viewR) * (1 - Math.exp(-dt / VIEW.tauDown));
+    V.x = viewR * VIEW.start; V.y = viewR;
+    // camera.far ≥ R, בקפיצות של 50 מ' (לא מחשבים את ההטלה ואת שכבות הצל מחדש בכל פריים)
+    if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
+  }
 
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
   function updateEnv(force) {
@@ -447,6 +489,10 @@ export default function createRender() {
       ctx = c;
       installAtmosphere();
       dbg = new Set((ctx.params.get('rdbg') || '').split(',').filter(Boolean));
+      // ?view=0 — כבוי (השוואה, בדיקות) · ‏?view=1200 — טווח אחר ברחוב (כוונון)
+      const vp = ctx.params.get('view');
+      viewOn = vp !== '0';
+      if (Number(vp) >= 300) viewNear = Number(vp);
       still = !!ctx.test && ctx.params.has('rstill');
       wx = createWeatherState(ctx.seed);
       const wp = ctx.params.get('weather');
@@ -462,7 +508,7 @@ export default function createRender() {
       scene = new THREE.Scene();
       scene.name = 'tc-scene';
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
-      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, 12000);
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);
       camera.position.set(2000, 30, 2050);
       hemi = new THREE.HemisphereLight(0xc3dcf2, 0x8a7a62, 1);
       hemi.name = 'tc-hemi';
@@ -514,7 +560,7 @@ export default function createRender() {
 
       water = createWater({ quality });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
       variants = createVariants({ shadows });
 
       applyQuality(quality, false);
@@ -562,6 +608,7 @@ export default function createRender() {
         camera.lookAt(override.lx, override.ly, override.lz);
         if (override.fov && camera.fov !== override.fov) { camera.fov = override.fov; camera.updateProjectionMatrix(); }
       }
+      updateView(dt);
       const key = camera.fov + ':' + camera.aspect + ':' + camera.near + ':' + camera.far;
       if (key !== camKey) { camKey = key; camera.updateProjectionMatrix(); shadows.updateFrustums(); }
 
@@ -596,6 +643,8 @@ export default function createRender() {
 
       updateEnv(false);
       sky.mesh.position.copy(camera.position);
+      // הקופסה של השמיים בתוך camera.far (הפינות ב-0.87·scale; השיידר גם מצמיד את העומק ל-far)
+      sky.mesh.scale.setScalar(Math.min(2000, camera.far * 1.1));
       // איכות נמוכה (סבב 3, מהירות): מפת הצל מצוירת כל פריים שני — בפריים שבינתיים גם המטריצות של מצלמת הצל לא
       // זזות, כך שהמפה והמטריצות תואמות (צל של בניין נשאר מדויק; צל של רכב בתנועה מאחר בפריים). רק כשהמצלמה כמעט
       // לא זזה מאז הציור האחרון של המפה (קפיצת מצלמה, טלפורט, צילום — מציירים מיד).
@@ -607,6 +656,7 @@ export default function createRender() {
         shSkipped = false;
         if (shOwn) { sm.autoUpdate = true; shAuto = true; }
         shCam.copy(camera.position);
+        camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
         shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
       }
 
@@ -622,6 +672,7 @@ export default function createRender() {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       const t0 = performance.now();
       applyLighting();
+      camera.updateMatrixWorld();
       shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
       variants.scan(scene);
       variants.sync();
@@ -663,6 +714,9 @@ export default function createRender() {
       logDepth: renderer ? !!renderer.capabilities.logarithmicDepthBuffer : false,
       reversedDepth: renderer ? !!renderer.capabilities.reversedDepthBuffer : false,
       shadowMats: shadows ? shadows.count() : 0,
+      shadowCasters: shadows ? shadows.casterStats() : null,
+      viewRange: Math.round(viewR),
+      far: camera ? camera.far : 0,
       auto: !!auto,
       resScale: Math.round(resScale * 100) / 100,
       pixelRatio: renderer ? renderer.getPixelRatio() : 0,
