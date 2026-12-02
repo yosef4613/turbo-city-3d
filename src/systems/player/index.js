@@ -104,10 +104,23 @@ export default function createPlayer() {
   // ---------- עזרים ----------
   // "חניה" בזמן כניסה/יציאה/בלי שליטה: בולמים רק כשנוסעים. בעמידה — בלם יד בלבד, כי אצל נהג 'player'
   // בלם מוחזק בעמידה = הילוך אחורי (vehicles/physics) — והרכב היה זוחל אחורה מהדמות.
+  const PARK_MOVING = Object.freeze({ throttle: 0, brake: 1, steer: 0, handbrake: 1, boost: 0 });
+  const PARK_STILL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: 0 });
+  const keyCtl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, keys: 1 };
   function park(v) {
-    return v && Math.abs(v.speed) > 0.9 ? { throttle: 0, brake: 1, steer: 0, handbrake: 1, boost: 0 } : { throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: 0 };
+    return v && Math.abs(v.speed) > 0.9 ? PARK_MOVING : PARK_STILL;
   }
   function vehObj() { return vid ? V().object3d(vid) : null; }
+  // r6-cpu: מאגרים קבועים לפריים של המצלמה
+  const _tel = {}, _car = {}, EYE0 = Object.freeze({ x: -0.4, y: 1.2, z: 0.1 });
+  const _info = { mode: '', dt: 0, env: null, lookBack: false, mouse: { dx: 0, dy: 0, active: false }, car: null, foot: {}, cut: null, blendDur: undefined };
+  const specs = new Map();
+  function specOf(type) {
+    if (specs.has(type)) return specs.get(type);
+    const sp = V().spec(type) || null;
+    if (sp) specs.set(type, sp);
+    return sp;
+  }
   function carPose() {
     const v = vid && V().get(vid);
     return v || null;
@@ -119,21 +132,31 @@ export default function createPlayer() {
     return { x: v.x + lx * c - lz * s, z: v.z + lx * s + lz * c };
   }
 
-  function position() {
+  // r6-cpu: positionInto(out) — אותם שדות כמו position(), לתוך אובייקט של הקורא (בלי הקצאה; נקרא כמה פעמים בכל צעד
+  // מ-traffic, police, missions, audio, ui). הרכב נקרא דרך vehicles.getInto (אם קיים)
+  const _pv = {};
+  function carNow(id) {
+    const Va = V();
+    return Va.getInto ? Va.getInto(id, _pv) : Va.get(id);
+  }
+  function positionInto(o) {
     if (state === 'drive' && vid) {
-      const v = V().get(vid);
-      if (v) return { x: v.x, y: v.y, z: v.z, heading: v.heading, speed: v.speed, kmh: v.kmh };
+      const v = carNow(vid);
+      if (v) { o.x = v.x; o.y = v.y; o.z = v.z; o.heading = v.heading; o.speed = v.speed; o.kmh = v.kmh; return o; }
     }
     if ((state === 'enter' || state === 'exit') && vid && geo) {
-      const v = V().get(vid);
+      const v = carNow(vid);
       if (v && (state === 'exit' || !approach)) {
         const fr = state === 'enter' ? enterFrame(geo, seqT) : exitFrame(geo, seqT);
         const w = carToWorld(v, fr.rootX, fr.rootZ);
-        return { x: w.x, y: lerp(v.y + fr.rootY, ground(w.x, w.z), fr.ground), z: w.z, heading: wrapAngle(v.heading + fr.head), speed: 0, kmh: 0 };
+        o.x = w.x; o.y = lerp(v.y + fr.rootY, ground(w.x, w.z), fr.ground); o.z = w.z; o.heading = wrapAngle(v.heading + fr.head); o.speed = 0; o.kmh = 0;
+        return o;
       }
     }
-    return { x: foot.x, y: foot.y, z: foot.z, heading: foot.heading, speed: foot.speed, kmh: Math.round(Math.abs(foot.speed) * 3.6) };
+    o.x = foot.x; o.y = foot.y; o.z = foot.z; o.heading = foot.heading; o.speed = foot.speed; o.kmh = Math.round(Math.abs(foot.speed) * 3.6);
+    return o;
   }
+  function position() { return positionInto({}); }
 
   function emitCam() {
     const m = cameraMode();
@@ -309,6 +332,7 @@ export default function createPlayer() {
   const api = {
     mode: () => (state === 'drive' || state === 'enter' ? 'drive' : 'foot'),
     position,
+    positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
     enter: (id) => enter(id),
     exit: () => exit(),
@@ -490,18 +514,19 @@ export default function createPlayer() {
       } else cam.idle += dt;
 
       if (state === 'drive') {
-        const v = vid && V().get(vid);
+        const v = vid && carNow(vid);
         if (!v) { vid = null; geo = null; state = 'foot'; return; }
         if (controlEnabled && !pendingExit) {
           const steer = inp.axis('x');
-          V().setControls(vid, {
-            throttle: inp.down('up') ? 1 : 0,
-            brake: inp.down('down') ? 1 : 0,
-            steer,
-            handbrake: inp.down('handbrake') ? 1 : 0,
-            boost: inp.down('boost') ? 1 : 0,
-            keys: 1, // הגה ממקשים — מודל ההגה של המקלדת ב-vehicles (חד באיטי, יציב במהיר)
-          });
+          // r6-cpu: אותו אובייקט בכל צעד (vehicles מעתיק את השדות)
+          const k = keyCtl;
+          k.throttle = inp.down('up') ? 1 : 0;
+          k.brake = inp.down('down') ? 1 : 0;
+          k.steer = steer;
+          k.handbrake = inp.down('handbrake') ? 1 : 0;
+          k.boost = inp.down('boost') ? 1 : 0;
+          k.keys = 1; // הגה ממקשים — מודל ההגה של המקלדת ב-vehicles (חד באיטי, יציב במהיר)
+          V().setControls(vid, k);
           steerS = damp(steerS, steer, 7, dt);
           if (use) {
             if (Math.abs(v.speed) < 2.5) exit();
@@ -621,16 +646,25 @@ export default function createPlayer() {
       if (active && (ms.dx || ms.dy)) {
         if (state === 'foot' || cm === 'foot') { cam.mouseDX += ms.dx; cam.mouseDY += ms.dy; }
       }
-      const v = vid && V().get(vid);
-      const spec = v && V().spec(v.type);
-      const tel = v && V().telemetry(vid);
-      const info = {
-        mode: cm, dt: real || 1 / 60, env, lookBack: ctx.input.down('lookBack') && state === 'drive',
-        mouse: { dx: cm !== 'foot' && active ? ms.dx : 0, dy: cm !== 'foot' && active ? ms.dy : 0, active: active && cm !== 'foot' && (ms.dx !== 0 || ms.dy !== 0) },
-        car: v ? { obj: vehObj(), speed: v.speed, vmax: spec ? spec.vmax : 45, len: spec ? spec.len : 4.6, h: spec ? spec.h : 1.45, eyeLocal: geo ? geo.eye : { x: -0.4, y: 1.2, z: 0.1 }, nitro: tel ? !!tel.nitroOn : false, steer: steerS, airborne: tel ? tel.onGround === false : false } : null,
-        foot: { x: charGroup.position.x, y: state === 'foot' ? lerp(foot.prev.y, foot.y, alpha || 0) : charGroup.position.y, z: charGroup.position.z, heading: foot.heading, speed: foot.speed, run: foot.runW, camYaw: cam.yaw, camPitch: cam.pitch },
-        cut: null,
-      };
+      // r6-cpu: אותם אובייקטים בכל פריים (המצלמה לא שומרת אותם); spec של הדגם — במטמון לפי הסוג
+      const Va = V();
+      const v = vid && carNow(vid);
+      const spec = v && specOf(v.type);
+      const tel = v && (Va.telemetryInto ? Va.telemetryInto(vid, _tel) : Va.telemetry(vid));
+      const info = _info;
+      info.mode = cm; info.dt = real || 1 / 60; info.env = env; info.lookBack = ctx.input.down('lookBack') && state === 'drive';
+      const mo = info.mouse;
+      mo.dx = cm !== 'foot' && active ? ms.dx : 0; mo.dy = cm !== 'foot' && active ? ms.dy : 0; mo.active = active && cm !== 'foot' && (ms.dx !== 0 || ms.dy !== 0);
+      if (v) {
+        const c = _car;
+        c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
+        c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
+        info.car = c;
+      } else info.car = null;
+      const fo = info.foot;
+      fo.x = charGroup.position.x; fo.y = state === 'foot' ? lerp(foot.prev.y, foot.y, alpha || 0) : charGroup.position.y; fo.z = charGroup.position.z;
+      fo.heading = foot.heading; fo.speed = foot.speed; fo.run = foot.runW; fo.camYaw = cam.yaw; fo.camPitch = cam.pitch;
+      info.cut = null; info.blendDur = undefined;
       if (fly) {
         info.cut = fly.frame(real || 1 / 60);
       } else if (cut) {

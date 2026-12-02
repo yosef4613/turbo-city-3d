@@ -59,6 +59,13 @@ function particles(max, additive) {
       P.push(o);
     },
     update(dt, camPos) {
+      // r6-cpu: בלי חלקיקים — בלי עבודה ובלי קריאת ציור ריקה (instanceCount 0 עדיין נספר ונשלח לדרייבר)
+      if (!P.length) {
+        if (g.instanceCount) g.instanceCount = 0;
+        mesh.visible = false;
+        return;
+      }
+      mesh.visible = true;
       let n = 0;
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i];
@@ -86,7 +93,7 @@ function particles(max, additive) {
       pos.addUpdateRange(0, n * 3); dat.addUpdateRange(0, n * 4); col.addUpdateRange(0, n * 3);
     },
     count: () => P.length,
-    clear() { P.length = 0; g.instanceCount = 0; },
+    clear() { P.length = 0; g.instanceCount = 0; mesh.visible = false; },
   };
 }
 
@@ -106,21 +113,26 @@ function skids(max) {
   const mesh = new THREE.Mesh(g, mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
+  mesh.visible = false; // r6-cpu: בלי סימנים — בלי קריאת ציור ריקה
   let head = 0, used = 0;
   return {
     mesh,
     add(ax, ay, az, bx, by, bz, w, a0, a1) {
       const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
       const nx = (-dz / l) * w * 0.5, nz = (dx / l) * w * 0.5;
-      const q = [[ax - nx, ay, az - nz, a0], [ax + nx, ay, az + nz, a0], [bx + nx, by, bz + nz, a1], [ax - nx, ay, az - nz, a0], [bx + nx, by, bz + nz, a1], [bx - nx, by, bz - nz, a1]];
+      // r6-cpu: בלי מערכים זמניים, והעלאה ל-GPU רק של המרובע החדש (קודם — כל המאגר, 216 ק"ב, בכל סימן)
       const o = head * 6;
-      q.forEach((v, i) => { pos[(o + i) * 3] = v[0]; pos[(o + i) * 3 + 1] = v[1]; pos[(o + i) * 3 + 2] = v[2]; alpha[o + i] = v[3]; });
+      const put = (i, x, y, z, a) => { pos[(o + i) * 3] = x; pos[(o + i) * 3 + 1] = y; pos[(o + i) * 3 + 2] = z; alpha[o + i] = a; };
+      put(0, ax - nx, ay, az - nz, a0); put(1, ax + nx, ay, az + nz, a0); put(2, bx + nx, by, bz + nz, a1);
+      put(3, ax - nx, ay, az - nz, a0); put(4, bx + nx, by, bz + nz, a1); put(5, bx - nx, by, bz - nz, a1);
       head = (head + 1) % max;
       used = Math.min(max, used + 1);
       g.setDrawRange(0, used * 6);
+      pa.addUpdateRange(o * 3, 18); aa.addUpdateRange(o, 6);
       pa.needsUpdate = aa.needsUpdate = true;
+      mesh.visible = true;
     },
-    clear() { used = 0; head = 0; g.setDrawRange(0, 0); },
+    clear() { used = 0; head = 0; g.setDrawRange(0, 0); mesh.visible = false; },
     count: () => used,
   };
 }

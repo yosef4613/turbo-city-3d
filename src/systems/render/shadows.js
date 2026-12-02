@@ -69,7 +69,8 @@ const _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
-export function createShadows({ scene, camera, renderer, dbg = '' }) {
+export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true }) {
+  let pcf4On = pcf4;
   const C = THREE.ShaderChunk;
   const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin, shadow: C.shadowmap_pars_fragment };
   C.shadowmap_pars_fragment = patchPcf(C.shadowmap_pars_fragment);
@@ -162,7 +163,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
     mat.defines.USE_CSM = 1;
     mat.defines.CSM_CASCADES = csm.cascades;
     if (csm.fade) mat.defines.CSM_FADE = ''; else delete mat.defines.CSM_FADE;
-    if (q && q.pcf4) mat.defines.TC_PCF4 = ''; else delete mat.defines.TC_PCF4;
+    if (q && q.pcf4 && pcf4On) mat.defines.TC_PCF4 = ''; else delete mat.defines.TC_PCF4;
     mat.onBeforeCompile = function (shader, r) {
       if (typeof prev === 'function' && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
       shader.uniforms.CSM_cascades = shared.CSM_cascades;
@@ -280,6 +281,15 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
   }
 
   let enabled = true; // ?gpuprobe: בלי צל בכלל (גם הדגימה) — לשם המדידה בלבד
+  // ‏?pcf=5 / ?gpuprobe: הדגימה הישנה של three גם ב-low (השוואה)
+  function setPcf4(on) {
+    if (pcf4On === !!on) return;
+    pcf4On = !!on;
+    for (const m of setup.keys()) {
+      if (q && q.pcf4 && pcf4On) m.defines.TC_PCF4 = ''; else delete m.defines.TC_PCF4;
+      m.needsUpdate = true;
+    }
+  }
   function update(lightDir, color, intensity) {
     if (!csm) return;
     dir.set(lightDir.x, lightDir.y, lightDir.z).normalize();
@@ -347,6 +357,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
 
   return {
     build, scan, update, updateFrustums, dispose,
+    setPcf4,
     setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled && l.intensity > 0.002; },
     get csm() { return csm; },
     get level() { return q; },

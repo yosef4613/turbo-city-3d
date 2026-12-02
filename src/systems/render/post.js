@@ -49,7 +49,10 @@ export const POST_Q = {
   low: { msaa: 0, bloom: false, levels: 4 },
 };
 
-export function createPost({ renderer, scene, camera, level = 'high', tone = 'aces' }) {
+// rgb11 (r6-gpu, ‏low — ‏HD 620, זיכרון משותף): מאגרי הסצנה ב-R11F_G11F_B10F (‏4 בתים לפיקסל, עדיין HDR — בלי סימן ובלי
+// אלפא) במקום RGBA16F (‏8 בתים): כל פרגמנט שנכתב, וכל קריאה במעבר הטון — חצי רוחב פס. צריך EXT_color_buffer_float
+// (בלעדיו — HalfFloat כמו קודם). ‏?rt16=1 — כבוי (השוואה).
+export function createPost({ renderer, scene, camera, level = 'high', tone = 'aces', rgb11 = false }) {
   const q = POST_Q[level] || POST_Q.high;
   const gl = renderer.getContext();
   const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
@@ -72,7 +75,8 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     // שני המאגרים (הם מתחלפים בין המעברים)
     for (const b of [composer.inputBuffer, composer.outputBuffer]) { if (b) { b.resolveDepthBuffer = false; b.resolveStencilBuffer = false; } }
   }
-  composer.addPass(new RenderPass(scene, camera));
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
   // רק כשיש bloom (ב-low אין — פיקסל NaN נשאר פיקסל אחד, וחוסכים מעבר)
   if (q.bloom) composer.addPass(new EffectPass(camera, new SanitizeEffect()));
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.92, luminanceSmoothing: 0.35, intensity: 0.4, radius: 0.72, levels: q.levels });
@@ -83,14 +87,27 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
   const effects = q.bloom ? [bloom, toneMap, vignette] : sharpen ? [sharpen, toneMap, vignette] : [toneMap, vignette];
   const pass = new EffectPass(camera, ...effects);
   composer.addPass(pass);
+  // אחרי הוספת המעברים (הם מאותחלים עם הסוג HalfFloat — לא נוגעים במאגרים הפנימיים שלהם)
+  const r11 = !!rgb11 && !q.bloom && renderer.extensions.has('EXT_color_buffer_float');
+  if (r11) {
+    for (const b of [composer.inputBuffer, composer.outputBuffer]) {
+      if (!b) continue;
+      b.texture.format = THREE.RGBFormat;
+      b.texture.type = THREE.UnsignedInt101111Type;
+      b.dispose();
+    }
+  }
   return {
     composer,
     bloom: q.bloom ? bloom : null,
     level,
     // לעלות המוערכת (index.js): מעברי מסך מלא אחרי הציור (ניקוי NaN + אפקטים מאוחדים), ‏MSAA בפועל
     fullPasses: q.bloom ? 2 : 1,
+    bytesPerPx: r11 ? 4 : 8, // מאגר הסצנה
     msaa: Math.min(q.msaa, maxSamples),
     setSize(w, h) { composer.setSize(w, h); },
+    // depth prepass (index.js): המאגר כבר נוקה ומכיל עומק — מעבר הציור לא מנקה
+    setClear(on) { if (renderPass.clear !== !!on) renderPass.clear = !!on; },
     setBloom(intensity) { if (q.bloom) bloom.intensity = intensity; },
     // חוזק החידוד (0–1): לפי שיעור הרזולוציה — ב-100% כבוי
     setSharpen(v) { if (sharpen) sharpen.uniforms.get('strength').value = v; },

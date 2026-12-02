@@ -6,6 +6,8 @@
 //  5. פנסים על סיפון גשר או על גישה מוגבהת אליו → מוסרים (העיר מציירת פנסים לגשרים בעצמה; פנס בגובה הקרקע נופל לנהר)
 //  6. (סבב 5, גשרים גבוהים) פנסים ליד קטעים מוגבהים של הגישות לפי פרופיל הסיפון של העיר עצמה (prepareRoads + makeDeckFn) —
 //     פנס בגובה הקרקע ליד סיפון שעולה עד 12 מ' "נבלע" בסוללה או עומד מתחת לשפה
+//  7. (סבב 5, R5-11) פינות בניינים בפניות החדות שאחרי הקצה הצפוני של גשר הטבעת המערבי (n36 → e40 → n37 → e557):
+//     הקודקודים שקרובים לשפת הכביש מ-6 מ' זזים בניצב לכביש, הרחק ממנו (נסיגה / פינה קטומה) — מרווח וקו ראייה
 // דטרמיניסטי ובלי RNG — כל מה ש-populate יצר נשאר כמו שהוא, חוץ ממה שחייבים.
 // מזהים (אינדקסים) של צמתים וקשתות נשמרים: קשת/צומת חדשים רק בסוף המערך; ההפניות (קווי אוטובוס, poi.edge) מתעדכנות.
 import { heightAt, isWater } from '../../src/shared/terrain.js';
@@ -394,6 +396,30 @@ export function fixups(world, log = () => {}) {
     const n6 = res.removed.lamps.filter(l => l.why === 'ליד גישה מוגבהת').length;
     res.lampsElevated = n6;
     if (n6) log(`תיקון 6: הוסרו ${n6} פנסים ליד קטעים מוגבהים של גישות לגשרים (${[...hit].map(id => 'e' + id).join(', ')})`);
+  }
+
+  // ---------- 7. מרווח בפינות הפנייה אחרי גשר הטבעת המערבי (R5-11) ----------
+  // [בניין, הקשת, הצומת שבקצה שלה]: הבניין — בצד החיצוני של הפנייה ב-n37 (633, מול e557) ובפינה הפנימית של הפנייה
+  // ב-n36 (1732, מול e40). רק קודקודים שבתוך 60 מ' מהצומת; הבניין מתכווץ פנימה — לא חופף לשום דבר חדש.
+  const CORNER_CLEAR = 6;
+  for (const [bid, eid, nid] of [[633, 557, 37], [1732, 40, 36]]) {
+    const b = world.buildings[bid], e = edges[eid], n = nodes[nid];
+    if (!b || !e || !n || (e.a !== nid && e.b !== nid)) { log(`תיקון 7: דילוג (b${bid}/e${eid}/n${nid} לא נמצאו כמצופה)`); continue; }
+    const pts = e.a === nid ? e.pts : e.pts.slice().reverse();
+    const need = halfW(e.cls) + CORNER_CLEAR;
+    let moved = 0;
+    b.poly = b.poly.map(([x, z]) => {
+      if (Math.hypot(x - n.x, z - n.z) > 60) return [x, z];
+      let best = null;
+      for (let i = 1; i < pts.length; i++) { const r = pointSeg(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); if (!best || r.d < best.d) best = r; }
+      if (!best || best.d >= need) return [x, z];
+      const cx = best.x, cz = best.z; // הנקודה הקרובה על הקו
+      const ux = (x - cx) / best.d, uz = (z - cz) / best.d;
+      moved = Math.max(moved, need - best.d);
+      return [r1(cx + ux * need), r1(cz + uz * need)];
+    });
+    if (moved) log(`תיקון 7: בניין ${bid} — הפינה מול e${eid} (צומת n${nid}) נסוגה עד ${moved.toFixed(1)} מ' (מרווח ${CORNER_CLEAR} מ' משפת הכביש)`);
+    (res.corners || (res.corners = [])).push({ building: bid, edge: eid, moved: r1(moved) });
   }
 
   // רציפות קווי האוטובוס, ואורכם (אם קשת בקו השתנתה)

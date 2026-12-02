@@ -427,7 +427,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       lost: ctxLog.lost, restored: ctxLog.restored, isLost: !!(gl && gl.isContextLost()),
       black: { ...black }, timing: tm, statuses: systems.statuses(), tod: clock.label ? clock.label() : '', weather: R.weather ? R.weather() : '',
       up: performance.now() - T0, autoHistory: s.autoHistory || [], weak: !!s.weak, logDepth: !!s.logDepth,
-      split: splitStats(),
+      split: splitStats(), gpuCost: s.gpuCost || null,
       flow: loop.flow ? loop.flow(600) : null, drive: driveStats(), power: powerText(),
       run: run.frames ? { frames: run.frames, minutes: run.ms / 60000, fps: run.frames / Math.max(1e-3, run.ms / 1000), p50: histPct(0.5), p95: histPct(0.95), p99: histPct(0.99), o33p: (100 * run.o33Ms) / Math.max(1, run.ms), o33: run.o33, o50: run.o50, o100: run.o100, max: run.max } : null,
       idle: idleStats ? { ...idleStats } : null,
@@ -509,6 +509,12 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     }
     if (c.idle) L.push(`עבודה דחויה (idle): רצו ${c.idle.ran}, בכוח ${c.idle.forced}, ממתינות ${c.idle.pending}, מרבי לפריים ${fmt(c.idle.maxMs, 1)} מ"ש, חרגו מ-2 מ"ש: ${c.idle.over}${c.idle.slow ? ` (הכבדה: ${c.idle.slow} ${fmt(c.idle.slowMs, 1)} מ"ש)` : ''}`);
     L.push(`ציור: ${c.calls} קריאות, ${fmt(c.triangles / 1e6, 2)} מיליון משולשים · גיאומטריות ${c.geometries} · טקסטורות ${c.textures} · תוכניות שיידר ${c.programs}`);
+    // הערכת העלות ב-GPU (r6-gpu: מודל של כרטיס משולב — לא מדידה): מילוי פיקסלים, מעברי מסך מלא, צל, גאומטריה
+    if (c.gpuCost && Number.isFinite(c.gpuCost.estMs)) {
+      const g = c.gpuCost;
+      L.push(`GPU (הערכה, לא מדידה): ~${fmt(g.estMs, 1)} מ"ש לפריים = מילוי ${fmt(g.fillMs, 1)} + מסך מלא ${fmt(g.postMs, 1)} + צל ${fmt(g.shadowMs, 1)} + גאומטריה ${fmt(g.geoMs, 1)}`
+        + (g.px ? ` · ${fmt(g.px / 1e6, 2)} מיליון פיקסלים × overdraw ${fmt(g.od, 1)}` : ''));
+    }
     if (E) L.push(`זיכרון GPU (הערכה): טקסטורות ${fmt(E.texMB)} מ"ב (${E.texCount}) · גיאומטריה ${fmt(E.geoMB)} מ"ב (${E.geoCount}) · מאגרי ציור ~${fmt(E.rtMB)} מ"ב · צללים ${fmt(E.shadowMB)} מ"ב`);
     if (c.js) L.push(`זיכרון JS: ${fmt(c.js.used)} מ"ב בשימוש מתוך ${fmt(c.js.total)} (גבול ${fmt(c.js.limit)})`);
     L.push(`הקשר WebGL: אבד ${c.lost} פעמים, שוחזר ${c.restored}${ctxLog.longest ? `, השחזור הארוך ${fmt(ctxLog.longest / 1000, 1)} שנ׳` : ''}${c.isLost ? ' · אבוד עכשיו!' : ''}`);
