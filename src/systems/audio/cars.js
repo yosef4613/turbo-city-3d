@@ -18,6 +18,7 @@ export function createCars(S) {
   const nitroOn = new Map();
   let stepT = 0, lastT = 0, nitroSeen = false;
   const out = { engines: 0, list: [] };
+  const _list = [], candD = new Float64Array(MAX_ENGINES), candV = [], chV = [], chMine = [];
 
   function telemetryOf(V, id, v, now) {
     const m = manual.get(id);
@@ -33,20 +34,29 @@ export function createCars(S) {
    */
   function tick(env) {
     const { now, V } = env, dt = Math.max(0.02, Math.min(0.25, now - (lastT || now - 0.05))); lastT = now;
-    const list = (V && V.list && V.list()) || [];
-    const L = env.lis, cand = [];
-    for (const v of list) {
-      if (v.id === env.playerVid) continue;
+    // r6-cpu: הרשימה לתוך מערך קבוע (vehicles.listInto), והבחירה של הקרובים בלי מערך זוגות ומיון של הכול
+    const list = (V && (V.listInto ? V.listInto(_list) : V.list && V.list())) || [];
+    const L = env.lis;
+    let n = 0;
+    let pv = null;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (v.id === env.playerVid) { pv = v; continue; }
       const dx = v.x - L.x, dz = v.z - L.z, d2 = dx * dx + dz * dz;
-      if (d2 < RANGE * RANGE) cand.push([d2, v]);
+      if (d2 >= RANGE * RANGE) continue;
+      // הכנסה ממוינת ל-MAX_ENGINES הקרובים (שווים — לפי סדר הרשימה, כמו מיון יציב)
+      if (n === MAX_ENGINES && d2 >= candD[n - 1]) continue;
+      let k = n < MAX_ENGINES ? n++ : n - 1;
+      while (k > 0 && candD[k - 1] > d2) { candD[k] = candD[k - 1]; candV[k] = candV[k - 1]; k--; }
+      candD[k] = d2; candV[k] = v;
     }
-    cand.sort((a, b) => a[0] - b[0]);
-    const chosen = [];
-    if (env.playerVid && env.playerMode === 'drive') { const pv = list.find((v) => v.id === env.playerVid) || (V && V.get && V.get(env.playerVid)); if (pv) chosen.push([0, pv, true]); }
-    for (const [d2, v] of cand) { if (chosen.length >= MAX_ENGINES) break; chosen.push([d2, v, false]); }
-    for (const [id, m] of manual) if (m.until > now && !chosen.some((c) => c[1].id === id) && !list.some((v) => v.id === id)) chosen.unshift([0, { id, type: 'demo', x: L.x, y: L.y, z: L.z, kmh: m.kmh ?? 40 }, true]);
+    chV.length = 0; chMine.length = 0;
+    if (env.playerVid && env.playerMode === 'drive') { if (!pv && V && V.get) pv = V.get(env.playerVid); if (pv) { chV.push(pv); chMine.push(true); } }
+    for (let k = 0; k < n && chV.length < MAX_ENGINES; k++) { chV.push(candV[k]); chMine.push(false); }
+    for (let k = 0; k < n; k++) candV[k] = null;
+    for (const [id, m] of manual) if (m.until > now && !chV.some((c) => c.id === id) && !list.some((v) => v.id === id)) { chV.unshift({ id, type: 'demo', x: L.x, y: L.y, z: L.z, kmh: m.kmh ?? 40 }); chMine.unshift(true); }
     out.engines = 0; out.list.length = 0;
-    for (const [, v, mine] of chosen.slice(0, MAX_ENGINES)) voice(env, v, mine, now, dt);
+    for (let k = 0; k < chV.length && k < MAX_ENGINES; k++) voice(env, chV[k], chMine[k], now, dt);
     // סירנות של ניידות קרובות כשיש רמת חיפוש
     if (env.wanted > 0) {
       let n = 0;
@@ -66,7 +76,7 @@ export function createCars(S) {
         if (stepT <= 0) { stepT = iv; S.play('step', { surf: env.surface ? env.surface(env.playerPos.x, env.playerPos.z) : 'road', run: k > 11, v: 0.7 }, { sub: 'player', prio: 3 }); }
       } else stepT = 0;
     }
-    for (const id of [...prev.keys()]) if (prev.get(id).t < now - 2) prev.delete(id);
+    for (const [id, p] of prev) if (p.t < now - 2) prev.delete(id);
   }
 
   function voice(env, v, mine, now, dt) {

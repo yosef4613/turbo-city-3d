@@ -1,6 +1,21 @@
 // אריחי השטח: 8×8 אריחים של 500 מ' על כל העיר, בשלוש רמות פירוט (128 / 48 / 20 קטעים — ~3.9 / 10.4 / 25 מ'),
-// לפי המרחק מהמצלמה. מסביב — 8 אריחים גדולים (4 ק"מ, ‏100 מ') עד האופק. הגאומטריה נבנית ב-Web Worker (שניים),
-// ובמצב בדיקה / בלי Worker — בחוט הראשי, מיד (סינכרוני), כדי שהצילום יהיה מדויק כבר בפריים הראשון.
+// לפי המרחק מהמצלמה. מסביב — 8 אריחים גדולים (4 ק"מ, ‏100 מ') עד האופק.
+//
+// סטרימינג בלי תקיעות (סבב 6, r6-flow — HD 620 / i7-7600U: אף פריים ארוך בגלל השטח בנסיעה בין אזורים):
+//  · הבנייה — תמיד ב-Web Worker (שניים), הקרוב קודם, עד MAX_INFLIGHT בקשות פתוחות לכל Worker (העדיפות נקבעת
+//    מחדש כשהמצלמה זזה). בלי בנייה סינכרונית בחוט הראשי — גם לא בקפיצה (teleport): עד שהאריח מגיע, מוצגת הרמה
+//    הקרובה שכבר יש (רמה 2 תמיד קיימת).
+//  · תוצאות ה-Worker נכנסות לתור ומשולבות אחת לפריים.
+//  · העלאה ל-GPU — אריח אחד לפריים, הקרוב קודם: ב-medium/high — מעבר לגאומטריה שעוד לא הועלתה (האריח מצויר
+//    בפריים הזה גם מחוץ לחרוט הראייה, כדי שההעלאה תקרה עכשיו ולא כשהמצלמה מסתובבת אל כמה אריחים יחד);
+//    ב-low — מילוי תא אחד של lowMesh. מאגר האינדקסים של כל רמה — אחד, משותף לכל האריחים שלה
+//    (קודם כל גאומטריה העלתה עותק משלה: ‎~200 ק"ב באריח של 128 קטעים).
+//  · low: אזור האינדקסים של התאים משתנה בבלוק אחד בכל פעם (הוספה בקצה; הסרה — הבלוק האחרון עובר לחור),
+//    ולא נבנה מחדש כולו בכל שינוי בחרוט הראייה.
+//  · שחרור (dispose) — אחד לפריים.
+//  "פריים" = ציור של הרשת המאוחדת (far / lowMesh) במצלמה הראשית (onAfterRender) — update נקרא כמה פעמים בפריים.
+// במצב בדיקה (?test) — הכול מיד וסינכרונית, בלי תקציבים, כדי שהצילום יהיה מדויק כבר בפריים הראשון.
+// ‎?test&tworker — מתג בדיקה בלבד: המסלול של המשחק גם במצב בדיקה (המדידה: tests/perf/r6-flow/terrain_drive.mjs).
 import * as THREE from 'three';
 import { buildTile, tileIndex, perimeter } from './terrain_gen.js';
 
@@ -22,55 +37,120 @@ const OUTER = { segs: 40, skirt: 10 };
 // קודקודים משותף. אריח מפורט נמצא עד LOW.d1 + 60 מ' (היסטרזיס) — באריחים של 500 מ' לכל היותר 3×3
 const LOW_SLOTS = 9;
 const LOW_DETAIL = [3, 1]; // התאים (slots) של רמות הפירוט ש-low מצייר כאריח מפורט
+// סטרימינג (סבב 6)
+const MAX_INFLIGHT = 2; // בקשות פתוחות לכל Worker
+const LOW_OUT = 30; // low: קריאות update (~15 פריימים) שתא מחוץ לחרוט הראייה לפני שהבלוק שלו יוצא מהציור
+const STALL = 12; // קריאות update בלי ציור במצלמה הראשית → "פריים" חדש בכל זאת (שהסטרימינג לא ייתקע)
+// מרחק השחרור של כל תא (רמה 2 — לעולם לא)
+const FREE_D = [1700, LODS[1].dist + 900, Infinity, 1700];
+
+function hasParam(k) {
+  try {
+    const s = globalThis.location && globalThis.location.search;
+    return !!s && new URLSearchParams(s).has(k);
+  } catch (e) {
+    return false;
+  }
+}
 
 export function createTerrainTiles({ material, masks, test, log }) {
   const group = new THREE.Group();
   group.name = 'world-terrain';
+  // השטח לא זז לעולם (world לא מזיז את הקבוצה שלו ולא את world-terrain): המטריצות נקבעות פעם אחת, ו-three לא
+  // מחשב אותן מחדש בכל פריים (compose + הכפלה) לקבוצה, ל-64 האריחים, ל-far ול-lowMesh. matrixWorld נשאר
+  // היחידה — נכון כל עוד הקבוצה ואבותיה במקום. אם פעם יזיזו את world — להסיר את זה
+  const freeze = (o) => { o.updateMatrix(); o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; };
+  freeze(group);
   const road = masks ? masks.road : null, NA = masks ? 2048 : 0;
-  // מערכי האינדקסים משותפים; לכל גאומטריה — BufferAttribute משלה (כדי ש-dispose של אריח לא ימחק את המאגר של אחר)
+  // now — מצב בדיקה: הכול מיד (בנייה בחוט הראשי, בלי תקציבים). ‎&tworker — המסלול של המשחק גם במצב בדיקה
+  const now = !!test && !hasParam('tworker');
+  // האינדקסים: מערך אחד לכל רמה, ו-BufferAttribute אחד משותף לכל הגאומטריות שלה — מאגר אחד ב-GPU לכל רמה.
+  // לפני dispose של גאומטריה מנתקים ממנה את האינדקס (drop), כדי ש-three לא ימחק את המאגר המשותף — חוץ
+  // מהאחרונה של הרמה (אז המאגר משתחרר איתה, ויועלה מחדש בפעם הבאה שצריך)
   const index = LODS.map((l) => tileIndex(l.segs));
+  const indexAttr = index.map((a) => new THREE.BufferAttribute(a, 1));
+  const live = new Int32Array(NS);
   const outerIndex = tileIndex(OUTER.segs);
   const tiles = [];
-  const stats = { lod: [0, 0, 0], builds: 0, workerBuilds: 0, pending: 0, workers: 0, low: false };
+  // builds — בניות בחוט הראשי; uploads — מעברים שחיכו לתקציב ההעלאה; queued — תוצאות בתור + מעברים שממתינים
+  const stats = { lod: [0, 0, 0], builds: 0, workerBuilds: 0, pending: 0, queued: 0, workers: 0, low: false, uploads: 0, frames: 0 };
 
-  function makeGeo(data, x0, z0, size, idx) {
+  function makeGeo(data, t, l) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(data.pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(data.nor, 3));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, data.minY, z0), new THREE.Vector3(x0 + size, data.maxY, z0 + size));
+    g.setIndex(indexAttr[l]);
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(t.x0, data.minY, t.z0), new THREE.Vector3(t.x0 + TILE, data.maxY, t.z0 + TILE));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    g.userData.up = false; // כבר צוירה (= הועלתה ל-GPU) — onTileDrawn
+    live[l]++;
     return g;
+  }
+  function drop(t, l) {
+    const g = t.geo[l];
+    t.geo[l] = null;
+    if (--live[l] > 0) g.index = null;
+    g.dispose();
   }
 
   // ---------- Workers ----------
   const workers = [];
-  const waiting = new Map(); // key → {resolve}
-  let rr = 0;
-  if (!test && typeof Worker !== 'undefined') {
+  const ready = []; // תוצאות שהגיעו — משולבות אחת לפריים (update)
+  let rr = 0, inflight = 0, prepDone = null;
+  // אותו אובייקט לכל בקשה (postMessage מעתיק אותו) — גם הפרמטרים של בנייה בחוט הראשי
+  const req = { type: 'tile', key: 0, x0: 0, z0: 0, size: TILE, segs: 0, sink: 0, skirt: 0 };
+  function setReq(t, l) {
+    const L = LODS[l];
+    req.key = t.i * NS + l; req.x0 = t.x0; req.z0 = t.z0; req.segs = L.segs; req.sink = L.sink; req.skirt = L.skirt;
+    return req;
+  }
+  function onResult(e) {
+    ready.push(e.data);
+    if (prepDone) {
+      while (ready.length) integrate(ready.shift(), true);
+      if (!inflight) { const f = prepDone; prepDone = null; f(); }
+    }
+  }
+  function onWorkerFail() {
+    // Worker נכשל — ממשיכים בחוט הראשי (אריח אחד לפריים); הבקשות הפתוחות בטלות
+    for (const w of workers) w.terminate();
+    workers.length = 0; inflight = 0; stats.pending = 0; stats.workers = 0;
+    for (const t of tiles) t.pend.fill(false);
+    dirty = true;
+    if (prepDone) { const f = prepDone; prepDone = null; f(); }
+  }
+  if (!now && typeof Worker !== 'undefined') {
     try {
       for (let i = 0; i < 2; i++) {
         const w = new Worker(new URL('./terrain_worker.js', import.meta.url), { type: 'module' });
-        w.onmessage = (e) => {
-          const m = e.data;
-          const cb = waiting.get(m.key);
-          if (cb) { waiting.delete(m.key); cb(m); }
-        };
-        w.onerror = () => { /* Worker נכשל — ממשיכים בחוט הראשי */ workers.length = 0; };
+        w.onmessage = onResult;
+        w.onerror = onWorkerFail;
         if (road) w.postMessage({ type: 'init', road, NA });
         workers.push(w);
       }
     } catch (e) {
+      for (const w of workers) w.terminate();
       workers.length = 0;
     }
   }
   stats.workers = workers.length;
-  function requestAsync(key, params) {
-    return new Promise((resolve) => {
-      if (!workers.length) { resolve(Object.assign(buildTile(params, road, NA), { key })); return; }
-      waiting.set(key, resolve);
-      workers[rr++ % workers.length].postMessage(Object.assign({ type: 'tile', key }, params));
-    });
+  function post(t, l) {
+    t.pend[l] = true;
+    inflight++; stats.pending = inflight;
+    workers[rr++ % workers.length].postMessage(setReq(t, l));
+  }
+  // prep — בזמן prepare (מסך הטעינה): הכול נכנס מיד
+  function integrate(m, prep) {
+    const t = tiles[(m.key / NS) | 0], l = m.key % NS;
+    if (!t.pend[l]) return; // בקשה שבוטלה (Worker שנכשל)
+    t.pend[l] = false;
+    inflight--; stats.pending = inflight;
+    if (t.geo[l]) return;
+    // תוצאה שכבר לא צריך (המצלמה התרחקה בזמן הבנייה, או שהאיכות התחלפה) — לא נכנסת
+    if (!prep && (distTo(t, lastCam.x, lastCam.y, lastCam.z) > FREE_D[l] || (lowMode ? l === 0 : l === 3))) return;
+    t.geo[l] = makeGeo(m, t, l);
+    stats.workerBuilds++;
+    dirty = true;
   }
 
   // החומר של הרשתות המאוחדות (far, ו-lowMesh של low): החומר המלא שהפרטים הקרובים שלו דועכים עם המרחק (TC_FADE) —
@@ -79,9 +159,11 @@ export function createTerrainTiles({ material, masks, test, log }) {
   const hide = farMat ? farMat.userData.hide.value : null;
 
   // ---------- האריחים ----------
+  // צויר (במצלמה כלשהי) — הגאומטריה כבר ב-GPU
+  function onTileDrawn(r, s, c, geometry) { geometry.userData.up = true; }
   for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) {
     // החומר ההתחלתי — של הרשת המאוחדת: ב-low האריח לא מצויר בעצמו לעולם, והקומפילציה מראש של render (גם רשתות
-    // מוסתרות) לא תוסיף בגללו תוכנית; כשהאריח מוצג (לא low) — show() קובע את החומר
+    // מוסתרות) לא תוסיף בגללו תוכנית; כשהאריח מוצג (לא low) — showMid() קובע את החומר
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), farMat || material);
     // צל השטח (סבב 3): האריחים המפורטים לא מטילים צל — במקומם הרשת הגסה של כל השטח (far, ‏~77 אלף משולשים)
     // מטילה צל רק בשכבת הצל הרחוקה (צללי גבעות ארוכים). קודם האריחים (500 מ', פירוט מלא) היו כ-2/3 מכל
@@ -90,52 +172,37 @@ export function createTerrainTiles({ material, masks, test, log }) {
     mesh.userData.tcShadowSet = true;
     mesh.name = `terrain_${tx}_${tz}`;
     mesh.visible = false;
+    mesh.onAfterRender = onTileDrawn;
+    freeze(mesh);
     group.add(mesh);
-    tiles.push({ tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, mesh });
+    // cur — התא המוצג (low: התא שבתוך lowMesh, או 2); ls — התא של low (slot); d — המרחק בעדכון האחרון;
+    // need — התא שחסר ועוד לא התבקש
+    tiles.push({ i: tz * NT + tx, tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, d: 0, need: -1, mesh });
   }
-  const params = (t, l) => ({ x0: t.x0, z0: t.z0, size: TILE, segs: LODS[l].segs, sink: LODS[l].sink, skirt: LODS[l].skirt });
   function buildSync(t, l) {
-    t.geo[l] = makeGeo(buildTile(params(t, l), road, NA), t.x0, t.z0, TILE, index[l]);
+    t.geo[l] = makeGeo(buildTile(setReq(t, l), road, NA), t, l);
     stats.builds++;
-  }
-  function buildAsync(t, l) {
-    if (t.pend[l] || t.geo[l]) return;
-    t.pend[l] = true;
-    stats.pending++;
-    requestAsync(`${t.tx}_${t.tz}_${l}`, params(t, l)).then((m) => {
-      t.pend[l] = false;
-      stats.pending--;
-      if (!t.geo[l]) { t.geo[l] = makeGeo(m, t.x0, t.z0, TILE, index[l]); stats.workerBuilds++; }
-      dirty = true;
-    });
   }
   // רמה 2 (הרחוקה) מצוירת כרשת מאוחדת אחת (far) לכל האריחים + הטבעת החיצונית; אריח בפירוט גבוה "מוסתר" בה
   const midMat = material.userData.lite || null;
   let far = null, lowMesh = null;
-  // l — תא (slot); תא 2 — בתוך far (או בחלק הדליל של lowMesh)
-  function show(t, l) {
-    if (t.cur === l) return;
-    const i = t.tz * NT + t.tx;
-    if (lowMode && farMat) {
-      // low: האריח מצויר רק בתוך lowMesh — כאריח מפורט בתא משלו (syncLow), או בחלק הדליל. הגאומטריה — רק כדי
-      // שלקומפילציה מראש (גם של מוסתרים) תהיה רשת עם נורמלים (בלי נורמלים three מקמפל וריאנט "שטוח" נוסף)
-      t.mesh.visible = false;
-      t.mesh.geometry = t.geo[l];
-      hide[i] = l === 2 ? 0 : 1;
-      t.cur = l;
-      lowDirty = true;
-      return;
-    }
+  // medium/high (ולפני far): l — התא; תא 2 — בתוך far
+  function showMid(t, l) {
     if (l === 2 && far) {
       t.mesh.visible = false;
-      hide[i] = 0;
+      hide[t.i] = 0;
     } else {
       t.mesh.geometry = t.geo[l];
       t.mesh.material = LEVEL[l] === 0 || !midMat ? material : midMat;
       t.mesh.visible = true;
-      if (hide) hide[i] = 1;
+      if (hide) hide[t.i] = 1;
     }
     t.cur = l;
+  }
+  // רמה 2 לכל האריחים בסוף prepare (לפני far) — כמו קודם: ב-low בלי לגעת בחומר
+  function initShow(t) {
+    t.mesh.geometry = t.geo[2];
+    if (lowMode && farMat) { t.mesh.visible = false; hide[t.i] = 0; t.cur = 2; } else { t.cur = -1; showMid(t, 2); }
   }
 
   // האריחים החיצוניים (סביב העיר, עד האופק)
@@ -186,6 +253,8 @@ export function createTerrainTiles({ material, masks, test, log }) {
     m.receiveShadow = true; m.castShadow = true;
     m.userData.tcShadowSet = true;
     m.userData.shadowMinDist = 400; // רק בשכבת הצל הרחוקה (render/shadows.js)
+    m.onAfterRender = onMainDrawn;
+    freeze(m);
     group.add(m);
     return m;
   }
@@ -206,31 +275,34 @@ export function createTerrainTiles({ material, masks, test, log }) {
     // low: הגרסה הדלילה + מקום לאריחים המפורטים — רשת אחת, אותו מערך "הסתרה"; רק אחת מהשתיים גלויה
     lowMesh = buildLow(thinParts);
     far.visible = !lowMode; lowMesh.visible = lowMode;
-    // מעכשיו: אריח ברמה 2 — בתוך far
-    for (const t of tiles) { const c = t.cur; t.cur = -1; show(t, c < 0 ? 2 : c); }
-    if (lowMode) syncLow();
+    // מעכשיו: אריח ברמה 2 — בתוך far (ב-low: בחלק הדליל של lowMesh — initShow כבר הסתיר)
+    if (!lowMode) for (const t of tiles) { t.cur = -1; showMid(t, 2); }
   }
 
   // ---------- low: השטח כולו ברשת אחת ----------
-  // [החלק הדליל — קבוע][LOW_SLOTS תאים של SLOT_V קודקודים — האריחים המפורטים]; האינדקסים: החלק הדליל ואחריו,
-  // צמודים, האינדקסים של התאים התפוסים שבתוך חרוט הראייה בלבד (drawRange). אריח שנכנס לתא — מעתיקים את
-  // הקודקודים שלו לתא (העלאה חלקית, addUpdateRange); אזור האינדקסים נבנה מחדש רק כשקבוצת התאים הנראים
-  // משתנה (מעבר בין רמות פירוט, או סיבוב המצלמה שמכניס/מוציא אריח של 500 מ') — כמה פעמים בדקה לכל היותר.
+  // הקודקודים: [החלק הדליל — קבוע][LOW_SLOTS תאים של SLOT_V קודקודים — האריחים המפורטים]. אריח שנכנס לתא —
+  // מעתיקים את הקודקודים שלו לתא (העלאה חלקית, addUpdateRange), תא אחד לפריים.
+  // האינדקסים: [בלוקים של 48 קטעים ← גדלים אחורה][החלק הדליל — קבוע][בלוקים של 64 קטעים → גדלים קדימה];
+  // הציור (drawRange) — מהבלוק הראשון של 48 עד האחרון של 64: רק התאים שבתוך חרוט הראייה. הוספת תא — בלוק
+  // בקצה; הסרה — הבלוק האחרון באותו צד עובר לחור (copyWithin). כל שינוי = בלוק אחד (≤ ‎55 ק"ב).
+  // hide[אריח] = 1 בדיוק כשהבלוק שלו בציור (אחרת — מצויר בחלק הדליל), כך שאין חור ואין כפילות בשום שלב.
   // בלי הקצאות: כל המאגרים מוקצים פעם אחת כאן.
   const SLOT_V = Math.max(...LOW_DETAIL.map((l) => (LODS[l].segs + 1) ** 2 + 4 * LODS[l].segs));
-  const SLOT_I = Math.max(...LOW_DETAIL.map((l) => index[l].length));
   const slotT = new Array(LOW_SLOTS).fill(null), slotL = new Int8Array(LOW_SLOTS).fill(-1);
   const slotBox = Array.from({ length: LOW_SLOTS }, () => new THREE.Box3());
-  let lowFarV = 0, lowFarI = 0, lowDirty = false, lowVis = -1;
+  const slotK = new Int8Array(LOW_SLOTS).fill(-1), slotOn = new Uint8Array(LOW_SLOTS), slotOut = new Int16Array(LOW_SLOTS);
+  const regS = [new Int8Array(LOW_SLOTS), new Int8Array(LOW_SLOTS)], regN = [0, 0]; // 0 — 64 קטעים, 1 — 48
+  let lowFarV = 0, lowFarI = 0, FS = 0, B3 = 0, B1 = 0;
   const frustum = new THREE.Frustum(), frM = new THREE.Matrix4();
   function buildLow(parts) {
     let nv = 0, ni = 0;
     for (const p of parts) { nv += p.pos.length / 3; ni += p.idx.length; }
     lowFarV = nv; lowFarI = ni;
-    const NV = nv + LOW_SLOTS * SLOT_V, NI = ni + LOW_SLOTS * SLOT_I;
+    B3 = index[3].length; B1 = index[1].length; FS = LOW_SLOTS * B1;
+    const NV = nv + LOW_SLOTS * SLOT_V, NI = FS + ni + LOW_SLOTS * B3;
     const P = new Float32Array(NV * 3), N = new Float32Array(NV * 3), A = new Float32Array(NV).fill(65);
     const I = NV > 65535 ? new Uint32Array(NI) : new Uint16Array(NI);
-    let ov = 0, oi = 0;
+    let ov = 0, oi = FS;
     for (const p of parts) {
       P.set(p.pos, ov * 3); N.set(p.nor, ov * 3); A.fill(p.tile, ov, ov + p.pos.length / 3);
       for (let k = 0; k < p.idx.length; k++) I[oi + k] = p.idx[k] + ov;
@@ -241,7 +313,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
     g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     g.setAttribute('aTile', new THREE.BufferAttribute(A, 1));
     g.setIndex(new THREE.BufferAttribute(I, 1));
-    g.setDrawRange(0, lowFarI);
+    g.setDrawRange(FS, lowFarI);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(-4000, -100, -4000), new THREE.Vector3(8000, 400, 8000));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     const m = new THREE.Mesh(g, farMat);
@@ -249,162 +321,273 @@ export function createTerrainTiles({ material, masks, test, log }) {
     m.frustumCulled = false; // כל השטח; הסינון — של ה-GPU (קודקודים זולים, ~55 אלף לכל היותר)
     m.receiveShadow = true; m.castShadow = false; // בצל low (שכבה אחת, ‏110 מ') השטח לא הטיל צל ממילא
     m.userData.tcShadowSet = true;
+    m.onAfterRender = onMainDrawn;
+    freeze(m);
     group.add(m);
     return m;
   }
-  // מתאים את התאים לאריחים המפורטים (t.cur ∈ LOW_DETAIL) ובונה מחדש את אזור האינדקסים
-  function syncLow() {
-    lowDirty = false;
-    const g = lowMesh.geometry, P = g.attributes.position, N = g.attributes.normal;
-    for (let s = 0; s < LOW_SLOTS; s++) {
-      const t = slotT[s];
-      if (t && t.cur !== slotL[s]) { slotT[s] = null; slotL[s] = -1; t.ls = -1; }
-    }
-    for (const t of tiles) {
-      if (t.cur === 2 || t.cur < 0 || t.ls >= 0) continue;
-      let s = 0;
-      while (s < LOW_SLOTS && slotT[s]) s++;
-      if (s === LOW_SLOTS) { hide[t.tz * NT + t.tx] = 0; continue; } // אין תא פנוי (לא אמור לקרות) — נשאר ברשת הדלילה
-      const src = t.geo[t.cur].attributes, v0 = (lowFarV + s * SLOT_V) * 3;
-      slotT[s] = t; slotL[s] = t.cur; t.ls = s;
-      slotBox[s].copy(t.geo[t.cur].boundingBox);
-      P.array.set(src.position.array, v0); N.array.set(src.normal.array, v0);
-      P.addUpdateRange(v0, src.position.array.length); N.addUpdateRange(v0, src.normal.array.length);
-      P.needsUpdate = true; N.needsUpdate = true;
-    }
-    lowVis = -1; // האינדקסים — מחדש (cullLow)
+  const blockAt = (r, k) => (r === 0 ? FS + lowFarI + k * B3 : FS - (k + 1) * B1);
+  function setRange() {
+    lowMesh.geometry.setDrawRange(FS - regN[1] * B1, regN[1] * B1 + lowFarI + regN[0] * B3);
   }
-  // הסינון לפי חרוט הראייה (תא = אריח של 500 מ'); camera — מצלמת הציור (null → כל התאים)
+  function addBlock(s) {
+    const I = lowMesh.geometry.index, ia = I.array, r = slotL[s] === 3 ? 0 : 1, k = regN[r]++, o = blockAt(r, k);
+    const src = index[slotL[s]], base = lowFarV + s * SLOT_V;
+    for (let j = 0, n = src.length; j < n; j++) ia[o + j] = src[j] + base;
+    I.addUpdateRange(o, src.length); I.needsUpdate = true;
+    regS[r][k] = s; slotK[s] = k; slotOn[s] = 1;
+    hide[slotT[s].i] = 1;
+    setRange();
+  }
+  function removeBlock(s) {
+    const I = lowMesh.geometry.index, r = slotL[s] === 3 ? 0 : 1, k = slotK[s], last = --regN[r];
+    if (k !== last) {
+      const len = r === 0 ? B3 : B1, from = blockAt(r, last), to = blockAt(r, k);
+      I.array.copyWithin(to, from, from + len);
+      I.addUpdateRange(to, len); I.needsUpdate = true;
+      const m = regS[r][last];
+      regS[r][k] = m; slotK[m] = k;
+    }
+    slotOn[s] = 0; slotK[s] = -1;
+    hide[slotT[s].i] = 0;
+    setRange();
+  }
+  // הקודקודים של האריח (תא l שלו) לתוך התא s של lowMesh; הבלוק — ב-cullLow (באותה קריאה), אם בחרוט הראייה
+  function fill(s, t, l) {
+    const g = lowMesh.geometry, P = g.attributes.position, N = g.attributes.normal;
+    const src = t.geo[l].attributes, v0 = (lowFarV + s * SLOT_V) * 3;
+    slotT[s] = t; slotL[s] = l; slotOut[s] = 0; t.ls = s;
+    slotBox[s].copy(t.geo[l].boundingBox);
+    P.array.set(src.position.array, v0); N.array.set(src.normal.array, v0);
+    P.addUpdateRange(v0, src.position.array.length); N.addUpdateRange(v0, src.normal.array.length);
+    P.needsUpdate = true; N.needsUpdate = true;
+  }
+  function freeSlot(s) {
+    const t = slotT[s];
+    if (slotOn[s]) removeBlock(s);
+    slotT[s] = null; slotL[s] = -1; t.ls = -1;
+  }
+  // low: האריח מוצג בתא l (2 — בחלק הדליל)
+  function setLow(t, l) {
+    if (l === 2) {
+      if (t.ls >= 0) freeSlot(t.ls);
+      t.cur = 2;
+      return;
+    }
+    let s = t.ls;
+    if (s >= 0) {
+      if (slotOn[s]) removeBlock(s); // רמה אחרת באותו תא: הבלוק הישן יוצא, החדש נכנס ב-cullLow — באותה קריאה
+    } else {
+      s = 0;
+      while (s < LOW_SLOTS && slotT[s]) s++;
+      if (s === LOW_SLOTS) { t.cur = 2; return; } // אין תא פנוי (לא אמור לקרות) — נשאר ברשת הדלילה
+    }
+    fill(s, t, l);
+    t.cur = l;
+  }
+  // הסינון לפי חרוט הראייה (תא = אריח של 500 מ'); camera — מצלמת הציור (null → כל התאים). תא שנכנס לחרוט —
+  // מיד; תא שיצא — אחרי LOW_OUT קריאות, אחד בכל פעם (במצב "מיד" — מיד)
   function cullLow(camera) {
-    let mask = 0;
     if (camera) {
       camera.updateMatrixWorld(); // המצלמה כבר במקומה לפריים; three מעדכן אותה רק אחרי הסצנה
       frM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(frM, THREE.WebGLCoordinateSystem, camera.reversedDepth);
     }
-    for (let s = 0; s < LOW_SLOTS; s++) if (slotT[s] && (!camera || frustum.intersectsBox(slotBox[s]))) mask |= 1 << s;
-    if (mask === lowVis) return;
-    lowVis = mask;
-    const g = lowMesh.geometry, I = g.index, ia = I.array;
-    let o = lowFarI;
+    let removed = false;
     for (let s = 0; s < LOW_SLOTS; s++) {
-      if (!(mask & (1 << s))) continue;
-      const src = index[slotL[s]], base = lowFarV + s * SLOT_V;
-      for (let k = 0, n = src.length; k < n; k++) ia[o + k] = src[k] + base;
-      o += src.length;
+      if (!slotT[s]) continue;
+      if (!camera || frustum.intersectsBox(slotBox[s])) {
+        slotOut[s] = 0;
+        if (!slotOn[s]) addBlock(s);
+      } else if (slotOn[s] && (now || (++slotOut[s] > LOW_OUT && !removed))) {
+        removeBlock(s);
+        removed = true;
+      }
     }
-    I.clearUpdateRanges(); I.addUpdateRange(lowFarI, o - lowFarI); I.needsUpdate = true;
-    g.setDrawRange(0, o);
+  }
+  function switchMode(low) {
+    lowMode = low;
+    if (!far) return;
+    far.visible = !low; lowMesh.visible = low;
+    // מעבר בין low לשאר: כל האריחים מוצגים מחדש במצב החדש (לפי התקציב, הקרוב קודם); התאים של low מתפנים
+    for (const t of tiles) { t.cur = -1; t.ls = -1; t.mesh.visible = false; t.mesh.frustumCulled = true; hide[t.i] = 0; }
+    slotT.fill(null); slotL.fill(-1); slotK.fill(-1); slotOn.fill(0); slotOut.fill(0);
+    regN[0] = regN[1] = 0;
+    setRange();
+    upT = null;
   }
 
-  // כל האריחים ברמה הגסה — מיד (או ב-Workers ומחכים)
+  // כל האריחים ברמה הגסה (Workers, או בחוט הראשי) — ומחכים; ליד נקודת ההתחלה — גם הפירוט הקרוב
   // low — איכות low: הרמה הקרובה ליד נקודת ההתחלה היא תא 3
   async function prepare(spawn, low = false) {
     lowMode = !!low;
     const s0 = low ? 3 : 0, D0 = low ? LOW.d0 : LODS[0].dist, D1 = low ? LOW.d1 : LODS[1].dist;
-    if (!workers.length) {
-      for (const t of tiles) { buildSync(t, 2); show(t, 2); }
-      buildFar();
-      return;
+    if (workers.length) {
+      await new Promise((resolve) => {
+        prepDone = resolve;
+        for (const t of tiles) {
+          post(t, 2);
+          if (!spawn) continue;
+          const d = distTo(t, spawn.x, 3, spawn.z);
+          if (d < D0) post(t, s0);
+          else if (d < D1) post(t, 1);
+        }
+      });
     }
-    const jobs = tiles.map((t) => requestAsync(`${t.tx}_${t.tz}_2`, params(t, 2)).then((m) => { t.geo[2] = makeGeo(m, t.x0, t.z0, TILE, index[2]); show(t, 2); stats.workerBuilds++; }));
-    // ליד נקודת ההתחלה — גם פירוט גבוה
-    if (spawn) for (const t of tiles) {
-      const d = distTo(t, spawn.x, 3, spawn.z);
-      if (d < D0) jobs.push(requestAsync(`${t.tx}_${t.tz}_${s0}`, params(t, s0)).then((m) => { t.geo[s0] = makeGeo(m, t.x0, t.z0, TILE, index[s0]); }));
-      else if (d < D1) jobs.push(requestAsync(`${t.tx}_${t.tz}_1`, params(t, 1)).then((m) => { t.geo[1] = makeGeo(m, t.x0, t.z0, TILE, index[1]); }));
-    }
-    await Promise.all(jobs);
+    // בלי Worker (מצב בדיקה), או Worker שנכשל באמצע — בחוט הראשי
+    for (const t of tiles) if (!t.geo[2]) buildSync(t, 2);
+    for (const t of tiles) initShow(t);
     buildFar();
+    // העדכון הראשון — הכול בבת אחת (עוד לפני שהמשחק מתחיל)
+    dirty = true; free = !now;
   }
 
+  // המרחק מהמצלמה (בלי Math.hypot — איטי ומקצה)
   function distTo(t, x, y, z) {
     const dx = Math.max(t.x0 - x, 0, x - (t.x0 + TILE)), dz = Math.max(t.z0 - z, 0, z - (t.z0 + TILE));
     const g = t.geo[2] || t.geo[1] || t.geo[0];
     const top = g ? g.boundingBox.max.y : 10;
-    const dy = Math.max(0, y - top);
-    return Math.hypot(dx, dz, dy * 0.8);
+    const dy = Math.max(0, y - top) * 0.8;
+    return Math.sqrt(dx * dx + dz * dz + dy * dy);
   }
 
-  let dirty = true, lowMode = false;
+  let dirty = true, lowMode = false, free = false, deferred = 0;
   const lastCam = new THREE.Vector3(1e9, 0, 0);
   const LD = [0, 0, Infinity];
   const NEAR_ORDER = [1, -1, 2, -2];
-  // sync — לבנות מיד את מה שחסר (מצב בדיקה, או קפיצה גדולה של המצלמה)
+  // "פריים": tick עולה כשהרשת המאוחדת מצוירת במצלמה הראשית. התקציבים — פעולה אחת לכל tick מכל סוג:
+  // העלאה (upTick), שילוב תוצאה (intTick), שחרור (dropTick), בנייה בחוט הראשי בלי Worker (buildTick)
+  let tick = 0, seen = -1, calls = 0, mainCam = null;
+  let upTick = -1, intTick = -1, dropTick = -1, buildTick = -1, upT = null;
+  function onMainDrawn(r, s, camera) { if (camera === mainCam) tick++; }
+  // sync — במצב בדיקה: לעדכן גם בלי תזוזה (world מעביר אותו תמיד במצב בדיקה, ובקפיצה גדולה). במשחק — לא נחוץ:
+  // קפיצה היא תזוזה, והבנייה תמיד ב-Worker
   // lodK — מקדם למרחקי רמות הפירוט לפי האיכות (סבב 3); low — איכות low: מרחקים משלה, תא 3 קרוב ו-far הדליל (סבב 4)
-  // בלי הקצאות בפריים: הפרמטרים בנפרד ולא באובייקט
+  // camera — מצלמת הציור (חרוט הראייה של low, וזיהוי הפריים). בלי הקצאות בפריים: הפרמטרים בנפרד ולא באובייקט
   let lastK = 1;
-  // camera — מצלמת הציור (לסינון האריחים המפורטים של low לפי חרוט הראייה)
   function update(cam, sync = false, lodK = 1, low = false, camera = null) {
+    if (camera) mainCam = camera;
+    if (seen !== tick) { seen = tick; calls = 0; stats.frames++; }
+    else if (++calls > STALL) { tick++; seen = tick; calls = 0; stats.frames++; } // אין ציור במצלמה הראשית — ממשיכים בכל זאת
+    // האריח שהועלה בפריים הקודם כבר צויר — חוזר לסינון הרגיל
+    if (upT && upTick !== tick) { upT.mesh.frustumCulled = true; upT = null; }
+    if (ready.length && intTick !== tick) { intTick = tick; integrate(ready.shift(), false); }
     relod(cam, sync, lodK, low);
     if (lowMode && lowMesh) cullLow(camera);
+    stats.queued = ready.length + deferred;
   }
   function relod(cam, sync, lodK, low) {
     if (lodK !== lastK || low !== lowMode) {
       lastK = lodK; dirty = true;
-      if (low !== lowMode) {
-        lowMode = low;
-        if (far) {
-          far.visible = !low; lowMesh.visible = low;
-          // מעבר בין low לשאר: כל האריחים מוצגים מחדש במצב החדש; התאים של low מתפנים
-          for (const t of tiles) { t.cur = -1; t.ls = -1; t.mesh.visible = false; }
-          slotT.fill(null); slotL.fill(-1); lowVis = -1;
-        }
-      }
+      if (low !== lowMode) switchMode(low);
     }
-    if (!dirty && cam.distanceToSquared(lastCam) < 4 && !sync) return;
+    if (!dirty && !(now && sync) && cam.distanceToSquared(lastCam) < 4) return;
     const D0 = low ? LOW.d0 : LODS[0].dist * lodK, D1 = low ? LOW.d1 : LODS[1].dist * lodK;
     LD[0] = D0; LD[1] = D1;
-    const s0 = low ? 3 : 0;
+    const s0 = low ? 3 : 0, lowPath = !!(lowMode && lowMesh);
     dirty = false;
     lastCam.copy(cam);
     stats.low = low;
     stats.lod[0] = stats.lod[1] = stats.lod[2] = 0;
-    let syncBudget = workers.length ? 0 : 1; // בלי Worker: אריח אחד לפריים
-    for (const t of tiles) {
+    let best = null, bestL = -1, needs = 0;
+    deferred = 0;
+    // לולאות עם אינדקס (לא for…of): בלי אובייקט איטרטור גם לפני שהקוד עובר אופטימיזציה
+    for (let ti = 0; ti < tiles.length; ti++) {
+      const t = tiles[ti];
       const d = distTo(t, cam.x, cam.y, cam.z);
+      t.d = d; t.need = -1;
       let want = d < D0 ? 0 : d < D1 ? 1 : 2; // רמה
       // היסטרזיס: לא לרדת ברמה עד 60 מ' אחרי הגבול
       const curL = t.cur >= 0 ? LEVEL[t.cur] : -1;
       if (curL >= 0 && curL < want && d < LD[curL] + 60) want = curL;
       const ws = want === 0 ? s0 : want; // התא
-      if (!t.geo[ws]) {
-        if (sync || test) buildSync(t, ws);
-        else if (workers.length) buildAsync(t, ws);
-        else if (syncBudget > 0) { syncBudget--; buildSync(t, ws); }
-        else dirty = true;
+      if (!t.geo[ws] && !t.pend[ws]) {
+        if (now) buildSync(t, ws);
+        else { t.need = ws; needs++; }
       }
       let l = ws, lv = want;
       if (!t.geo[l]) { // הכי קרוב שיש (קודם בתאים של האיכות הנוכחית, ואז תא 0/3 של האיכות האחרת)
         l = -1;
-        for (const o of NEAR_ORDER) {
-          const k = want + o;
+        for (let oi = 0; oi < NEAR_ORDER.length; oi++) {
+          const k = want + NEAR_ORDER[oi];
           if (k < 0 || k > 2) continue;
           const sk = k === 0 ? s0 : k;
           if (t.geo[sk]) { l = sk; lv = k; break; }
           if (k === 0 && t.geo[3 - s0]) { l = 3 - s0; lv = 0; break; }
         }
       }
-      if (l >= 0) { show(t, l); stats.lod[lv]++; }
-      // שחרור פירוט גבוה רחוק (וגם התא הקרוב של האיכות האחרת)
-      if (t.geo[0] && (d > 1700 || low) && t.cur !== 0) { t.geo[0].dispose(); t.geo[0] = null; }
-      if (t.geo[3] && (d > 1700 || !low) && t.cur !== 3) { t.geo[3].dispose(); t.geo[3] = null; }
+      if (l >= 0) {
+        stats.lod[lv]++;
+        if (l !== t.cur) {
+          // מעבר שמעלה גאומטריה ל-GPU (low: מילוי תא; אחרת: גאומטריה שעוד לא צוירה) — לפי התקציב, הקרוב קודם
+          const up = lowPath ? l !== 2 : !(l === 2 && far) && !t.geo[l].userData.up;
+          if (!up || now || free) apply(t, l, lowPath, false);
+          else { deferred++; if (!best || d < best.d) { best = t; bestL = l; } }
+        }
+      }
+      // שחרור פירוט גבוה רחוק (וגם התא הקרוב של האיכות האחרת), אחד לפריים
+      if (t.geo[0] && (d > FREE_D[0] || low) && t.cur !== 0) release(t, 0);
+      if (t.geo[3] && (d > FREE_D[3] || !low) && t.cur !== 3) release(t, 3);
       // גם רמה 1 (סבב 3): בנסיעה ארוכה כל האריחים היו נשארים בפירוט בינוני בזיכרון ה-GPU
-      if (t.geo[1] && d > LODS[1].dist + 900 && t.cur !== 1) { t.geo[1].dispose(); t.geo[1] = null; }
+      if (t.geo[1] && d > FREE_D[1] && t.cur !== 1) release(t, 1);
     }
-    if (lowMode && lowMesh && lowDirty) syncLow();
+    if (best) {
+      if (upTick !== tick) { upTick = tick; apply(best, bestL, lowPath, true); deferred--; stats.uploads++; }
+      if (deferred > 0) dirty = true; // השאר — בפריימים הבאים
+    }
+    if (needs) request(needs);
+    free = false;
+  }
+  function apply(t, l, lowPath, budgeted) {
+    if (lowPath) { setLow(t, l); return; }
+    showMid(t, l);
+    // ההעלאה — עכשיו, גם אם האריח מחוץ לחרוט הראייה (עד הפריים הבא)
+    if (budgeted && t.mesh.visible) { t.mesh.frustumCulled = false; upT = t; }
+  }
+  function release(t, l) {
+    if (!now) {
+      if (dropTick === tick) { dirty = true; return; }
+      dropTick = tick;
+    }
+    drop(t, l);
+  }
+  // הבקשות: הקרוב קודם, עד MAX_INFLIGHT פתוחות לכל Worker. בלי Worker (לא אמור לקרות בדפדפן) — אריח אחד לפריים
+  // בחוט הראשי
+  function request(n) {
+    if (workers.length) {
+      for (let cap = workers.length * MAX_INFLIGHT - inflight; cap > 0 && n > 0; cap--, n--) {
+        const t = nearestNeed();
+        post(t, t.need);
+        t.need = -1;
+      }
+    } else if (buildTick !== tick) {
+      buildTick = tick;
+      const t = nearestNeed();
+      buildSync(t, t.need);
+      t.need = -1;
+      dirty = true;
+    } else dirty = true;
+  }
+  function nearestNeed() {
+    let b = null;
+    for (let ti = 0; ti < tiles.length; ti++) { const t = tiles[ti]; if (t.need >= 0 && (!b || t.d < b.d)) b = t; }
+    return b;
   }
 
-  return {
+  const api = {
     group,
     stats,
     prepare,
     update,
     dispose() {
       for (const w of workers) w.terminate();
+      workers.length = 0; ready.length = 0;
+      // האינדקס המשותף נשאר מחובר לגאומטריות החיות — dispose שלהן משחרר גם אותו
       for (const t of tiles) for (const g of t.geo) if (g) g.dispose();
       if (far) { far.geometry.dispose(); lowMesh.geometry.dispose(); }
       if (farMat) farMat.dispose();
     },
   };
+  group.userData.terrain = api; // לכלי המדידה (tests/perf/r6-flow)
+  return api;
 }

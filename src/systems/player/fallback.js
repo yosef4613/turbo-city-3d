@@ -92,6 +92,7 @@ export default function createPlayerFallback() {
   const api = {
     mode: () => mode,
     position,
+    positionInto: (o) => (o ? Object.assign(o, position()) : null), // כמו במערכת המלאה (r6-cpu)
     vehicle: () => (mode === 'drive' ? vid : null),
     enter,
     exit,

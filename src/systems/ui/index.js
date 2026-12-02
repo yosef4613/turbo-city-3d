@@ -56,6 +56,22 @@ export default function create() {
     const p = safe('player', 'position');
     return p && Number.isFinite(p.x) ? p : null;
   };
+  // r6-cpu: לפריים — אובייקטים קבועים (בלי הקצאה)
+  const EMPTY = Object.freeze({});
+  const POSE0 = Object.freeze({ x: 2000, z: 2000, heading: 0, kmh: 0 });
+  const fr = { pose: {}, tl: {}, v: {}, hs: {}, get V() { return ctx.api('vehicles'); } };
+  const poseNow = () => {
+    const P = ctx.api('player');
+    let p = null;
+    try { p = P && P.positionInto ? P.positionInto(fr.pose) : P && P.position ? P.position() : null; } catch { p = null; }
+    return p && Number.isFinite(p.x) ? p : null;
+  };
+  const specCache = new Map();
+  const specOf = (type) => {
+    let sp = specCache.get(type);
+    if (sp === undefined) { sp = safe('vehicles', 'spec', type) || null; if (sp) specCache.set(type, sp); }
+    return sp;
+  };
   const time = () => {
     const c = ctx.clock;
     const night = c.phase === 'night' || (c.phase === 'dusk' && c.tod > 19.5) || !!safe('render', 'isNight');
@@ -101,7 +117,8 @@ export default function create() {
     }
     if (!U.gpsEngine) return;
     const d = U.gpsEngine.distTo(g.pts, p.x, p.z);
-    if (d.d > 45) setGps({ x: g.x, z: g.z }, g);
+    // r6-cpu: חישוב מסלול מחדש (A* על כל העיר) — לכל היותר פעם ב-2.5 שנ׳ (בדיקה ידנית — כמו קודם, בכל בדיקה)
+    if (d.d > 45) { const now = performance.now(); if ((U.test && !(ctx.params && ctx.params.has('run'))) || now - (st.rerouteAt || -1e9) >= 2500) { st.rerouteAt = now; setGps({ x: g.x, z: g.z }, g); } }
     else if (d.i > 0) { g.pts = [[p.x, p.z]].concat(g.pts.slice(d.i + 1)); g.len = U.gpsEngine.length(g.pts); }
   }
   const allMarkers = () => {
@@ -602,6 +619,18 @@ export default function create() {
       st.openingP = import('../../ui/opening/index.js').then((m) => { if (hud) U.opening = m.attachOpening(U); }).catch((e) => { U.opening = null; ctx.warn('opening', e && e.message); }); // הפתיחה: src/ui/opening
     },
 
+    // r6-cpu: המפה (Path2D של כל העיר) וגרף ה-GPS — מאחורי מסך הטעינה, ולא בפריים הראשון של המשחק (systems.prewarmAll
+    // רץ אחרי שכל המערכות עלו, אז world.data כבר קיים). אם אין עדיין נתונים — כמו קודם, בפריים הראשון שיש
+    async prewarm() {
+      if (!hud || st.built) return null;
+      const w = safe('world', 'data');
+      if (!w) return null;
+      st.built = true;
+      U.map = buildMap(w);
+      if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
+      fullmap.markDirty();
+      return { mapMs: U.map.buildMs || 0 };
+    },
     update() {
       if (!hud) return;
       const inp = ctx.input;
@@ -624,14 +653,15 @@ export default function create() {
       }
       const dt = Math.min(0.25, real || 0.016);
       st.domAge += dt;
-      if (st.lastMode === 'play') menus.choiceTick(dt);
-      const p = pose() || { x: 2000, z: 2000, heading: 0, kmh: 0 };
+      if (st.lastMode === 'play') menus.choiceTick(dt); // עובד רק כשחלון בחירה פתוח
+      // r6-cpu: קריאות בלי הקצאה בכל פריים (positionInto / getInto / telemetryInto, ו-spec במטמון לפי הדגם)
+      const p = poseNow() || POSE0;
       const vid = safe('player', 'vehicle');
       let rpm = 800, gear = 'N', nitro = 0, vmax = 200;
       if (vid) {
-        const tl = safe('vehicles', 'telemetry', vid) || {};
-        const v = safe('vehicles', 'get', vid) || {};
-        const spec = v.type ? safe('vehicles', 'spec', v.type) || {} : {};
+        const tl = fr.V.telemetryInto ? fr.V.telemetryInto(vid, fr.tl) || EMPTY : safe('vehicles', 'telemetry', vid) || EMPTY;
+        const v = fr.V.getInto ? fr.V.getInto(vid, fr.v) || EMPTY : safe('vehicles', 'get', vid) || EMPTY;
+        const spec = v.type ? specOf(v.type) || EMPTY : EMPTY;
         rpm = tl.rpm || 800;
         nitro = Number.isFinite(tl.nitro) ? tl.nitro : 0;
         const kmh = Math.abs(p.kmh || v.kmh || 0);
@@ -639,7 +669,9 @@ export default function create() {
         const vk = spec.vmax ? spec.vmax * 3.6 : 200;
         vmax = clamp(Math.ceil((vk * 1.1) / 40) * 40, 160, 320);
       }
-      const upd = hud.frame(real, { x: p.x, z: p.z, heading: p.heading || 0, kmh: Math.abs(p.kmh || 0), rpm, gear, nitro, nitroOn: U.nitroOn, vmax, inCar: !!vid });
+      const hs = fr.hs;
+      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid;
+      const upd = hud.frame(real, hs);
       if (upd) {
         const t = time();
         hud.setClock(t.label, t.day, st.weather, t.night);
@@ -652,7 +684,7 @@ export default function create() {
         phone.tick();
         st.gpsCheck += 0.1;
         if (st.gpsCheck >= 1) { st.gpsCheck = 0; checkGps(); if (fullmap.isOpen) fullmap.markDirty(); }
-        if (fpsEl.style.display !== 'none') fpsEl.textContent = st.fps.v + ' FPS';
+        if (fpsEl.style.display !== 'none') { const ft = st.fps.v + ' FPS'; if (fpsEl.textContent !== ft) fpsEl.textContent = ft; }
       }
       fullmap.frame();
       st.fps.n++; st.fps.t += real || 0;

@@ -10,6 +10,8 @@ const plen = (pts) => {
   return L;
 };
 
+const VS = '__gps_from', VT = '__gps_to';
+
 export function createGps(M) {
   const graph = createGraph();
   const nodeXZ = new Map();
@@ -59,26 +61,34 @@ export function createGps(M) {
       out.push([B.x, B.z]);
       return { pts: out, len: plen(out) };
     }
-    let bestR = null;
-    for (const sa of [A.edge.a, A.edge.b]) for (const sb of [B.edge.a, B.edge.b]) {
-      let nodes;
-      try { nodes = finder.find(sa, sb); } catch { nodes = []; }
-      if (!nodes.length && sa !== sb) continue;
-      const ids = nodes.length ? nodes.map((n) => n.id).reverse() : [sa];
-      const head = partial(A, sa);
-      const tail = partial(B, sb).reverse();
-      let mid = [];
-      for (let i = 0; i < ids.length - 1; i++) {
-        const l = graph.getLink(ids[i], ids[i + 1]) || graph.getLink(ids[i + 1], ids[i]);
-        if (!l) continue;
-        const p = edgePts(l.data.e, ids[i]);
-        mid = mid.concat(i ? p.slice(1) : p);
-      }
-      const all = head.concat(mid.length ? mid.slice(1) : [], tail);
-      const L = plen(all);
-      if (!bestR || L < bestR.len) bestR = { pts: all, len: L };
+    // r6-cpu: חיפוש A* אחד (במקום 4 — לכל זוג קצוות של שתי הקשתות) מצומת "התחלה" וירטואלי, שמחובר לשני קצוות הקשת
+    // של המיקום באורך החלקי אליהם, אל צומת "סוף" וירטואלי שמחובר כך לקצוות של קשת היעד. המסלול הקצר ביותר ביניהם
+    // הוא בדיוק המינימום על 4 הצירופים של קודם (ראש + אמצע + זנב). הצמתים הווירטואליים מוסרים אחרי החיפוש.
+    const heads = new Map(), tails = new Map();
+    for (const sa of [A.edge.a, A.edge.b]) if (!heads.has(sa)) heads.set(sa, partial(A, sa));
+    for (const sb of [B.edge.a, B.edge.b]) if (!tails.has(sb)) tails.set(sb, partial(B, sb).reverse());
+    graph.addNode(VS); graph.addNode(VT);
+    nodeXZ.set(VS, [A.x, A.z]); nodeXZ.set(VT, [B.x, B.z]);
+    for (const [sa, h] of heads) graph.addLink(VS, sa, { virt: true, len: plen(h) });
+    for (const [sb, t] of tails) graph.addLink(sb, VT, { virt: true, len: plen(t) });
+    let nodes = [];
+    try { nodes = finder.find(VS, VT); } catch { nodes = []; }
+    graph.removeNode(VS); graph.removeNode(VT);
+    nodeXZ.delete(VS); nodeXZ.delete(VT);
+    if (!nodes.length) return null;
+    const ids = nodes.map((n) => n.id).reverse(); // VS, sa, …, sb, VT
+    const sa = ids[1], sb = ids[ids.length - 2];
+    const all = heads.get(sa).slice();
+    for (let i = 1; i < ids.length - 2; i++) {
+      const l = graph.getLink(ids[i], ids[i + 1]) || graph.getLink(ids[i + 1], ids[i]);
+      if (!l) continue;
+      const p = edgePts(l.data.e, ids[i]);
+      // הנקודה הראשונה של הקשת היא הצומת — כבר בסוף מה שנאסף
+      for (let k = 1; k < p.length; k++) all.push(p[k]);
     }
-    return bestR;
+    const tail = tails.get(sb);
+    for (let k = 1; k < tail.length; k++) all.push(tail[k]);
+    return { pts: all, len: plen(all) };
   }
 
   /** המרחק מנקודה לקו המסלול, והאינדקס של הקטע הקרוב */

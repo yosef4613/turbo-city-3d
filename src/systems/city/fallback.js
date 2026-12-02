@@ -161,6 +161,8 @@ export default function createCityFallback() {
     // מתגי "זול" של השיידרים (index.js) — בגיבוי אין שיידרים כאלה
     setCheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
     cheap: () => ({ noise: false, env: false, interior: false, lamps: false }),
+    setPrepass: () => false,
+    prepass: () => false,
   };
 
   return {

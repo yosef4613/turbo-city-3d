@@ -109,7 +109,13 @@ function buildFragment() {
   // הלילה מתחת לעננים (העננים מסתירים כוכבים)
   const tex = 'vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );';
   must(tex);
-  f = f.replace(tex, tex + '\n\t\t\ttexColor += tcNightSky( direction ) * uNightMix / max( uSkyScale, 1e-3 );');
+  // שמי הלילה — רק כשהם נראים (ביום uNightMix = 0: ענף אחיד לכל הפיקסלים, בלי החישוב)
+  f = f.replace(tex, tex + '\n\t\t\tif ( uNightMix > 0.0005 ) texColor += tcNightSky( direction ) * uNightMix / max( uSkyScale, 1e-3 );');
+  // העננים (fbm): TC_FBM_OCT אוקטבות (ברירת מחדל 4 כמו Sky.js; ב-low — 3, ‏setQuality)
+  const fbm = 'for ( int i = 0; i < 4; i ++ ) {';
+  must(fbm);
+  f = f.replace(fbm, 'for ( int i = 0; i < TC_FBM_OCT; i ++ ) {');
+  f = '#ifndef TC_FBM_OCT\n#define TC_FBM_OCT 4\n#endif\n' + f;
   // העננים בלילה — מוארים מעט (הירח, אורות העיר)
   const cc = 'cloudColor *= max( dayFactor, 0.03 );';
   must(cc);
@@ -181,6 +187,15 @@ export function createSky() {
     mesh,
     envMesh,
     uniforms: U,
+    // low (r6-gpu, ‏HD 620): עננים ב-3 אוקטבות — רבע מחישוב הרעש בכל פיקסל של שמיים (בגבעות ~חצי מסך)
+    setQuality(level) {
+      const oct = level === 'low' ? 3 : 4;
+      for (const m of [mesh.material, envMesh.material]) {
+        if ((m.defines.TC_FBM_OCT || 4) === oct) continue;
+        if (oct === 4) delete m.defines.TC_FBM_OCT; else m.defines.TC_FBM_OCT = oct;
+        m.needsUpdate = true;
+      }
+    },
     dispose() { geo.dispose(); mesh.material.dispose(); envMesh.material.dispose(); },
   };
 }

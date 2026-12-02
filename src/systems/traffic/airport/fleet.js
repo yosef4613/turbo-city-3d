@@ -36,7 +36,7 @@ const TABLE = [
 const ROWS = TABLE.length, RH = 192, ATLAS_H = ROWS * RH;
 const TYPES = ['AC-NB-01', 'AC-MW-01', 'AC-RJ-01', 'AC-TP-01', 'AC-CG-01'];
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 300, D_LOD = 3000, D_GEAR = 900, HYST = 15, D_LOAD = 900;
+const D_FULL = 300, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, HYST = 15, D_LOAD = 900;
 
 export function createFleet({ ctx, root, layout }) {
   const group = new THREE.Group();
@@ -280,7 +280,13 @@ void main() {
     // ציור שורות האטלס (שדה הצבע — חישוב לכל פיקסל): שורה אחת כל 6 פריימים, כדי לא לתקוע פריים;
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
-    try { const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2; } catch { /* מתעלמים */ }
+    let dLod = D_LOD;
+    try {
+      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
+      // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
+      // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
+      if (R && R.quality && R.quality() === 'low') dLod = D_LOD_LOW;
+    } catch { /* מתעלמים */ }
     for (const k of kinds.values()) for (const p of k.lv) p.n = 0;
     tyres.n = 0; struts.n = 0; propsI.n = 0;
     let nl = 0;
@@ -298,7 +304,7 @@ void main() {
       const L = p.lights || {};
       let lvl;
       const dFull = it.lvl === 0 ? D_FULL + HYST : D_FULL - HYST;
-      if (d < dFull) lvl = 0; else if (d < D_LOD || L.landing) lvl = 1; else lvl = -1;
+      if (d < dFull) lvl = 0; else if (d < dLod || L.landing) lvl = 1; else lvl = -1;
       it.lvl = lvl;
       // תנועה (לסיבוב הצמיגים)
       if (it.last) { const mv = Math.hypot(p.x - it.last[0], p.z - it.last[2]); if (mv < 50) it.spin += mv / k.tyreR; }
@@ -329,7 +335,7 @@ void main() {
         });
       }
       // המדחפים: מסתובבים כשהמנועים פועלים (ה-beacon דולק)
-      if (k.props.length && d < D_LOD) {
+      if (k.props.length && d < dLod) {
         if (L.beacon) it.prop += dt * Math.PI * 2 * 4.3;
         for (const pr of k.props) {
           tmpQ.setFromAxisAngle(ax.set(0, 0, 1), pr.x < 0 ? it.prop : -it.prop);

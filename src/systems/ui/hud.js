@@ -3,7 +3,7 @@
 // עדכוני DOM — עד 10 בשנייה; הקנבסים: מד המהירות ~30 פריימים, המיני־מפה — בסיס ב-10Hz וסיבוב חלק בכל פריים.
 import { h, num, nf, fmtMoney, hiCanvas, clamp, lerp, rgba } from './dom.js';
 import { iconEl, drawIcon, weatherEl, WEATHER_NAME, avatarEl } from './icons.js';
-import { drawBase, drawRoute, toScreen } from './mapdata.js';
+import { drawBaseSteps, drawRoute, toScreen } from './mapdata.js';
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const TOAST_ICON = { info: 'msg', ok: 'check', warn: 'bolt' };
@@ -56,6 +56,11 @@ export function createHud(U) {
   const mm = hiCanvas(MM, MM);
   const OFF = 330; // הבסיס (צפון למעלה), גדול מהעיגול כדי שיכסה בסיבוב ובתזוזה
   const off = hiCanvas(OFF, OFF);
+  // r6-cpu: קנבס אחורי (לא ב-DOM) — הבסיס החדש מצויר בו בשלבים, ובסוף מועתק לקנבס המוצג בהעתקה אחת
+  const offB = hiCanvas(OFF, OFF);
+  // בדיקה ידנית (?test בלי &run: כל T.step = פריים אחד, וצילום מיד אחריו) — הכול מצויר מיד, כמו קודם.
+  // במשחק וב-?test&run — בתדר המשחק: מיני־מפה ב-20Hz, הבסיס בשלבים
+  const manual = !!U.test && !(U.params && U.params.has && U.params.has('run'));
   const district = h('div', { class: 'district' });
   // הבסיס מוצג כקנבס ב-DOM ומסובב ב-CSS (transform — בקומפוזיטור, בלי לצייר מחדש בכל פריים); מעליו — שכבת סמנים
   off.c.className = 'mmbase';
@@ -75,7 +80,7 @@ export function createHud(U) {
     money: null, moneyShown: 0, moneyFrom: 0, moneyT: 1,
     wanted: 0, kmh: 0, kmhS: 0, rpm: 0, gear: 'N', nitro: 0, nitroOn: false, vmax: 200, inCar: true,
     heading: 0, headS: 0, x: 2000, z: 2000, scale: 0.6,
-    offAt: { x: 0, z: 0, s: 0.6 }, offAge: 99, spAge: 99, domAge: 99,
+    offAt: { x: 0, z: 0, s: 0.6 }, offAge: 99, spAge: 99, domAge: 99, mmAge: 99,
     search: null, toastQ: [], toastLive: [], toastShown: 0, objTimer: null,
   };
 
@@ -153,18 +158,22 @@ export function createHud(U) {
     if (changed) { objective.classList.remove('pulse'); void objective.offsetWidth; objective.classList.add('pulse'); }
   }
   function setObjTime(sec) {
-    if (sec == null || !(sec >= 0)) { objTime.textContent = ''; return; }
+    // r6-cpu: נוגעים ב-DOM רק כשהטקסט השתנה (נקרא 10 פעמים בשנייה)
+    if (sec == null || !(sec >= 0)) { if (objTime.textContent !== '') objTime.textContent = ''; return; }
     const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    objTime.textContent = m + ':' + String(s).padStart(2, '0');
-    objTime.dir = 'ltr';
+    const t = m + ':' + String(s).padStart(2, '0');
+    if (objTime.textContent !== t) objTime.textContent = t;
+    if (objTime.dir !== 'ltr') objTime.dir = 'ltr';
   }
   const hideObjective = () => objective.classList.remove('on');
 
   // ===== שעון, מזג אוויר, רובע =====
   let wxKey = '';
+  let clockLabel = null, clockDay = null;
   function setClock(label, day, weather, night) {
-    timeEl.textContent = label;
-    dayEl.textContent = 'יום ' + DAYS[((day || 1) - 1 + 7) % 7];
+    // r6-cpu: רק כשהשתנה (נקרא 10 פעמים בשנייה; השעה משתנה פעם בדקת משחק)
+    if (label !== clockLabel) { clockLabel = label; timeEl.textContent = label; }
+    if (day !== clockDay) { clockDay = day; dayEl.textContent = 'יום ' + DAYS[((day || 1) - 1 + 7) % 7]; }
     const k = weather + (night ? 'n' : 'd');
     if (k !== wxKey) {
       wxKey = k;
@@ -340,20 +349,38 @@ export function createHud(U) {
 
   // ===== המיני־מפה =====
   // הבסיס (צפון למעלה, ממורכז בשחקן) — בקנבס נסתר, ב-10Hz
-  function renderOff() {
+  // r6-cpu: ציור הבסיס הוא "עבודה" בקנבס האחורי: שכבה בכל פריים (עד ~1 מ"ש, לפחות שכבה אחת), ובסוף העתקה לקנבס המוצג.
+  // בינתיים הבסיס הקודם ממשיך לזוז ב-CSS (יש 65 פיקסלים של שוליים; העבודה מתחילה אחרי 45 ונגמרת תוך כמה פריימים).
+  let job = null;
+  function startOff() {
     const M = U.map;
-    if (!M) return;
+    if (!M) return false;
     const cam = { x: S.x, z: S.z, s: S.scale, rot: 0, cx: OFF / 2, cy: OFF / 2, w: OFF, h: OFF };
-    drawBase(off.g, M, cam, U.pal, { dpr: off.dpr, roadScale: 0.8 });
-    const route = U.gpsRoute();
-    if (route) drawRoute(off.g, cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: off.dpr, width: 6 });
-    S.offAt = { x: S.x, z: S.z, s: S.scale };
-    S.offN = (S.offN || 0) + 1;
+    job = { cam, it: drawBaseSteps(offB.g, M, cam, U.pal, { dpr: offB.dpr, roadScale: 0.8 }), route: U.gpsRoute(), steps: 0 };
+    return true;
+  }
+  // מקדם את העבודה; budget — מ"ש לפריים (0 — עד הסוף). מחזיר true כשהבסיס החדש מוצג
+  function stepOff(budget) {
+    const t0 = performance.now();
+    do {
+      job.steps++;
+      if (!job.it.next().done) continue;
+      const route = job.route;
+      if (route && route.pts) drawRoute(offB.g, job.cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: offB.dpr, width: 6 });
+      const g = off.g;
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(offB.c, 0, 0); g.restore();
+      S.offAt = { x: job.cam.x, z: job.cam.z, s: job.cam.s };
+      S.offN = (S.offN || 0) + 1;
+      job = null;
+      return true;
+    } while (!budget || performance.now() - t0 < budget);
+    return false;
   }
 
   let mmLast = '';
   function drawMinimap(force) {
-    const mk = Math.round(S.x * 4) + ':' + Math.round(S.z * 4) + ':' + Math.round(S.headS * 400) + ':' + Math.round(S.scale * 1000) + ':' + S.offN + ':' + U.allMarkers().length + ':' + (U.gpsRoute() ? 1 : 0) + ':' + (S.search ? Math.round(performance.now() / 300) : 0);
+    const marks = U.allMarkers(); // r6-cpu: פעם אחת לציור (היה פעמיים)
+    const mk = Math.round(S.x * 4) + ':' + Math.round(S.z * 4) + ':' + Math.round(S.headS * 400) + ':' + Math.round(S.scale * 1000) + ':' + S.offN + ':' + marks.length + ':' + (U.gpsRoute() ? 1 : 0) + ':' + (S.search ? Math.round(performance.now() / 300) : 0);
     if (!force && mk === mmLast) return;
     mmLast = mk;
     const g = mm.g, c = MM / 2, R = c - 2;
@@ -379,18 +406,22 @@ export function createHud(U) {
     }
 
     const cam = { x: S.x, z: S.z, s: S.scale, rot, cx: c, cy: c };
-    // מקומות (אייקונים זקופים)
+    // מקומות (אייקונים זקופים) — r6-cpu: סינון לפי מרחק בעולם לפני ההמרה למסך, בלי מערך לכל מקום
     if (U.map) {
+      const cr = Math.cos(rot), sr = Math.sin(rot), sc = S.scale, rw = (R - 10) / sc, rw2 = rw * rw;
       for (const p of U.map.pois) {
         if (!p.icon) continue;
-        const [sx, sy] = toScreen(cam, p.x, p.z);
+        const wx = p.x - S.x, wz = p.z - S.z;
+        if (wx * wx + wz * wz > rw2) continue;
+        const dx = wx * sc, dz = wz * sc;
+        const sx = c + dx * cr - dz * sr, sy = c + dx * sr + dz * cr;
         const d = Math.hypot(sx - c, sy - c);
         if (d > R - 10 || d < 14) continue;
         poiDot(g, sx, sy, p, 8);
       }
     }
     // סמנים ויעד: בתוך העיגול — במקום; מחוץ — על השפה
-    for (const m of U.allMarkers()) {
+    for (const m of marks) {
       let [sx, sy] = toScreen(cam, m.x, m.z);
       const d = Math.hypot(sx - c, sy - c);
       const edge = d > R - 12;
@@ -463,20 +494,27 @@ export function createHud(U) {
     const target = 0.62 * zoom * lerp(1, 0.5, clamp(S.kmhS / 150, 0, 1));
     S.scale = lerp(S.scale, target, Math.min(1, dt * 1.5));
 
-    S.offAge += dt; S.spAge += dt; S.domAge += dt;
+    S.offAge += dt; S.spAge += dt; S.domAge += dt; S.mmAge += dt;
     // הבסיס מצויר מחדש רק כשצריך: תזוזה של יותר מ-45 פיקסלים (יש שוליים בקנבס הנסתר), שינוי זום, או מסלול GPS חדש
+    // (r6-cpu: בשלבים על פני כמה פריימים; הראשון, ובבדיקה ידנית — מיד. בבדיקה ידנית כבר לא "בכל פריים" — אותם תנאים)
     const r0 = U.gpsRoute();
-    const moved = Math.hypot(S.x - S.offAt.x, S.z - S.offAt.z) * S.scale;
-    if (moved > 45 || Math.abs(S.scale / S.offAt.s - 1) > 0.12 || r0 !== S.offRoute || (r0 && S.offAge > 3) || U.test || !S.offN) {
-      const t0 = performance.now(); S.offAge = 0; S.offRoute = r0; renderOff(); perf('off', t0);
+    let swapped = false;
+    if (!job) {
+      const moved = Math.hypot(S.x - S.offAt.x, S.z - S.offAt.z) * S.scale;
+      if (moved > 45 || Math.abs(S.scale / S.offAt.s - 1) > 0.12 || r0 !== S.offRoute || (r0 && S.offAge > 3) || !S.offN) {
+        S.offAge = 0; S.offRoute = r0;
+        if (startOff() && (manual || !S.offN)) { const t0 = performance.now(); swapped = stepOff(0); perf('off', t0); }
+      }
     }
+    if (job) { const t0 = performance.now(); swapped = stepOff(1); perf('off', t0); }
     let t1 = performance.now();
-    drawMinimap();
+    // המיני־מפה: 20 פעמים בשנייה (וכשהבסיס הוחלף — מיד, כדי שההזזה ב-CSS תתאים לבסיס החדש)
+    if (S.mmAge >= 0.05 || swapped || manual) { S.mmAge = 0; drawMinimap(swapped); }
     perf('mm', t1);
     t1 = performance.now();
-    if (S.spAge >= 1 / 30 || U.test) { S.spAge = 0; if (S.inCar) drawSpeedo(); }
+    if (S.spAge >= 1 / 30 || manual) { S.spAge = 0; if (S.inCar) drawSpeedo(); }
     perf('sp', t1);
-    if (S.domAge >= 0.1 || U.test) {
+    if (S.domAge >= 0.1 || manual) {
       S.domAge = 0;
       const unit = U.settings('speedUnit') === 'mph' ? 'mph' : 'kmh';
       const sv = String(Math.round(unit === 'mph' ? S.kmhS * 0.6214 : S.kmhS));

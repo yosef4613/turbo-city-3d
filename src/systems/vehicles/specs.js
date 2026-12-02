@@ -181,12 +181,31 @@ export function resolveType(type) {
 
 // הטבלה המלאה של דגם, עם ערכים נגזרים (מחושב פעם אחת)
 const cache = new Map();
+// r6-cpu: צורה אחת לכל ה-info (וה-d) ב-V8 — אותם מפתחות באותו סדר לכל הדגמים. קודם {id, ...t} נתן צורה שונה לכל
+// סוג (doors, ev, siren, tow…), והגישה ל-info.len/w/kind… בפיזיקה ובציור הייתה מגה־מורפית: כל קריאה של מספר
+// עשרוני הקצתה "קופסה" חדשה (~25 ק"ב לצעד ב-stepFull). שדה שאין לדגם — undefined, כמו קודם.
+let KEYS = null, DKEYS = null;
+function shapeKeys() {
+  if (KEYS) return;
+  const k = new Set(['id']), dk = new Set();
+  for (const t of Object.values(T)) {
+    for (const key of Object.keys(t)) k.add(key);
+    if (t.d) for (const key of Object.keys(t.d)) dk.add(key);
+  }
+  KEYS = [...k]; DKEYS = [...dk];
+}
 export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
   if (cache.has(id)) return cache.get(id);
   const t = T[id];
-  const info = { id, ...t };
+  shapeKeys();
+  const info = {};
+  for (const key of KEYS) info[key] = key === 'id' ? id : t[key];
+  if (t.d) { const d = {}; for (const key of DKEYS) d[key] = t.d[key]; info.d = d; }
+  info.len = undefined; info.w = undefined; info.h = undefined; info.wb = undefined; info.r = undefined; info.tw = undefined;
+  info.zF = undefined; info.zR = undefined; info.track = undefined;
+  info.taxiSign = !!(t.ds && Array.isArray(t.ds.feat) && t.ds.feat.includes('taxiSign'));
   if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {

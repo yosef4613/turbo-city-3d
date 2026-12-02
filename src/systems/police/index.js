@@ -66,13 +66,22 @@ export default function create() {
   const lv = (key, l = level) => { const a = C.levels[key]; return a[clamp(l, 0, a.length - 1)]; };
 
   // ---- השחקן
+  // r6-cpu: ‏player() נקרא בכל צעד — אובייקט אחד לשימוש חוזר (אף אחד לא שומר אותו; מי שצריך — מעתיק ערכים),
+  // והמיקום דרך player.positionInto (בלי הקצאה)
+  const _pp = {}, _P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, kmh: 0, vid: null, mode: 'drive' };
   function player() {
-    const p = A('player').position();
+    const Pa = A('player');
+    const p = Pa.positionInto ? Pa.positionInto(_pp) : Pa.position();
     if (!p || !Number.isFinite(p.x)) return null;
-    const vid = A('player').vehicle() || null;
-    const mode = A('player').mode() || 'drive';
-    return { x: p.x, y: p.y || 0, z: p.z, heading: p.heading || 0, speed: p.speed || 0, kmh: p.kmh || 0, vid, mode };
+    const o = _P;
+    o.vid = Pa.vehicle() || null;
+    o.mode = Pa.mode() || 'drive';
+    o.x = p.x; o.y = p.y || 0; o.z = p.z; o.heading = p.heading || 0; o.speed = p.speed || 0; o.kmh = p.kmh || 0;
+    return o;
   }
+  const _cars = [], _carPool = [], _vl = [];
+  const _ul = []; // צילום של רשימת הניידות (במקום [...units.values()] בכל צעד)
+  const unitsNow = () => { _ul.length = 0; for (const u of units.values()) _ul.push(u); return _ul; };
 
   // השחקן רואה את הנקודה? (לפני יצירת ניידת / העברה — הוגנות)
   function playerSees(P, x, z) {
@@ -475,15 +484,22 @@ export default function create() {
   }
 
   // רכבים אחרים ליד הניידות (התנועה, חונים) — מתעדכן 10 פעמים בשנייה; לא כולל את השחקן ואת הניידות
-  let others = [];
+  // r6-cpu: מערך ורשומות לשימוש חוזר; בלי ניידות — אין מה לחפש (קודם: vehicles.list בכל 6 צעדים גם בלי ניידות)
+  const others = [], othersPool = [];
   function refreshOthers(P) {
-    others = [];
-    const list = V().list() || [];
+    others.length = 0;
+    if (!units.size) return;
+    const Vl = V();
+    const list = (Vl.listInto ? Vl.listInto(_vl) : Vl.list()) || [];
     for (const g of list) {
       if (g.id === P.vid || units.has(g.id)) continue;
       let near = false;
       for (const u of units.values()) if (Math.abs(g.x - u.cur.x) < 60 && Math.abs(g.z - u.cur.z) < 60) { near = true; break; }
-      if (near) others.push({ x: g.x, z: g.z, v: g.speed, h: g.heading });
+      if (near) {
+        const o = othersPool[others.length] || (othersPool[others.length] = { x: 0, z: 0, v: 0, h: 0 });
+        o.x = g.x; o.z = g.z; o.v = g.speed; o.h = g.heading;
+        others.push(o);
+      }
     }
   }
   function avoidFor(u, v) {
@@ -913,9 +929,10 @@ export default function create() {
         if (t >= release.t) finishRelease();
         return;
       }
-      // מיקום הניידות (אחרי הצעד של vehicles)
-      for (const u of [...units.values()]) {
-        const v = V().get(u.vid);
+      // מיקום הניידות (אחרי הצעד של vehicles) — לתוך אובייקט קבוע של כל ניידת (vehicles.getInto)
+      const Vu = V();
+      for (const u of unitsNow()) {
+        const v = Vu.getInto ? Vu.getInto(u.vid, u.vb || (u.vb = {})) : Vu.get(u.vid);
         if (!v) { units.delete(u.vid); continue; }
         u.prev.x = u.cur.x; u.prev.y = u.cur.y; u.prev.z = u.cur.z; u.prev.h = u.cur.h;
         u.cur.x = v.x; u.cur.y = v.y || 0; u.cur.z = v.z; u.cur.h = v.heading;
@@ -985,7 +1002,7 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      for (const u of [...units.values()]) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
       if (scenario) {
@@ -1023,13 +1040,16 @@ export default function create() {
     },
     frame(alpha) {
       if (!fx) return;
-      const cars = [];
+      // r6-cpu: המערך והרשומות נשמרים בין הפריימים (fx.update לא שומר אותם)
+      const cars = _cars;
+      let n = 0;
       for (const u of units.values()) {
-        cars.push({
-          x: lerp(u.prev.x, u.cur.x, alpha), y: lerp(u.prev.y, u.cur.y, alpha), z: lerp(u.prev.z, u.cur.z, alpha),
-          heading: angleLerp(u.prev.h, u.cur.h, alpha), h: u.spec.h || 1.5, w: u.spec.w || 1.9, siren: !!u.siren && level > 0 || u.role === 'block', phase: u.phase,
-        });
+        const c = _carPool[n] || (_carPool[n] = {});
+        c.x = lerp(u.prev.x, u.cur.x, alpha); c.y = lerp(u.prev.y, u.cur.y, alpha); c.z = lerp(u.prev.z, u.cur.z, alpha);
+        c.heading = angleLerp(u.prev.h, u.cur.h, alpha); c.h = u.spec.h || 1.5; c.w = u.spec.w || 1.9; c.siren = !!u.siren && level > 0 || u.role === 'block'; c.phase = u.phase;
+        cars[n++] = c;
       }
+      cars.length = n;
       let H = null;
       if (heli) {
         const p = heli.prev;
