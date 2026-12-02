@@ -1,83 +1,185 @@
-// כלי רכב — החומרים: צבע מבריק (Physical: clearcoat, נצנוץ מתכתי, מכות ונזק בשיידר), זכוכית כהה, פרטים (מתכתיות/חספוס לכל קודקוד),
-// פנסים (עוצמה לכל קבוצת אור), הבזקים (glow — אדיטיבי). מפת סביבה: של render אם יש, אחרת שמיים פשוטים משלנו (PMREM).
+// כלי רכב — החומרים (סבב 7, "כמו אמיתיים"). הכול בשיידר, בלי קובצי תמונה:
+// · צבע: Physical עם לכה (clearcoat). ההחזרה בלכה — "סביבה עירונית" משלנו (tcCity): השמיים ממפת הסביבה, קו אופק חד
+//   (מוחלק לפי גודל הפיקסל), קו רקיע של בניינים (מוארים לפי השמש, חלונות, ובלילה — חלונות דולקים ופנסי רחוב), קרקע.
+//   נצנוץ מתכתי (פתיתים) כנקודות אור של השמש מקרוב בלבד, "פנים/צד" (flop) לצבעים מתכתיים, פנינה ללבן,
+//   מרווחי פאנלים אנליטיים מ-LOOK (קו כהה + שפה מעוגלת, מוחלקים, נעלמים במרחק), לכלוך כביש, שריטות סביב מכות, שרוף.
+//   הנהג (aDoor = 3): מט, בלי לכה/פתיתים/לכלוך/מרווחים/החזרת עיר. בלילה: ברק הירח בלכה מוחלש (בלי "כוכבים").
+// · זכוכית: שקופה למחצה (רואים את תא הנוסעים), החזרה חזקה בזווית (פרנל) — לפי aTint: 0 כיסוי פנס, 1 חלון, 2 אטום.
+// · פרטים: הגימורים מהגאומטריה (aMR); כרום ומתכת מלוטשת מחזירים את העיר, גומי לא שחור לגמרי, תא נוסעים (aGrp = 1) בלי מראה.
+// · פנסים: עדשה מבריקה מעל מחזיר כרום/עדשת הקרנה (כבויים), ליבה בוהקת ואחידה (דולקים); לוחיות מהאטלס.
+// איכות: setVehicleQuality('low'|'medium'|'high') — מוריד את הנצנוץ ואת פרטי העיר. מספר תוכניות השיידר קבוע.
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
 import { plateAtlas, plateCell, PLATE_CELL } from './plates.js';
+import { lookOf } from './geo.js';
+import { vehicleHook } from './look.js';
 
 export const MAX_DENTS = 4;
+const GAP_S = 16, GAP_T = 8; // מקטעי מרווח: בצד (z–y) ומלמעלה (x–z)
 
-// טקסטורת נצנוץ (נורמלים אקראיים קטנים) — Canvas בזמן ריצה
-let flakeTex = null;
-function flakes() {
-  if (flakeTex) return flakeTex;
-  const N = 128;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = N;
-  const g = cv.getContext('2d');
-  const img = g.createImageData(N, N);
-  let s = 12345;
-  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  for (let i = 0; i < N * N; i++) {
-    const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 3) * 0.55;
-    img.data[i * 4] = 128 + Math.cos(a) * r * 127;
-    img.data[i * 4 + 1] = 128 + Math.sin(a) * r * 127;
-    img.data[i * 4 + 2] = 255;
-    img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  flakeTex = new THREE.CanvasTexture(cv);
-  flakeTex.wrapS = flakeTex.wrapT = THREE.RepeatWrapping;
-  flakeTex.colorSpace = THREE.NoColorSpace;
-  flakeTex.anisotropy = 4;
-  return flakeTex;
+// איכות: 0 נמוכה · 1 בינונית · 2 גבוהה (ברירת מחדל). נכנסת לשיידר כ-define ולמפתח התוכנית (אחד לכל רמה — לא לכל רכב).
+let VQ = 2;
+// מדים משותפים לכל החומרים שלנו: uTcK — עוצמת מפת הסביבה של הפריים (0.12 לילה … 1.07 יום) → מקדם הלילה
+const SH = { uTcK: { value: 1 } };
+const paintAll = new Set(), glassAll = new Set(), lightsAll = new Set();
+const shared = {};
+const track = (set, m) => { set.add(m); m.addEventListener('dispose', () => set.delete(m)); };
+
+// החלפה בקוד השיידר — עם אזהרה אם three השתנה (לא מפילים את הציור)
+function rep(src, find, by) {
+  if (!src.includes(find)) { console.warn('materials: לא נמצא בשיידר — ' + find.slice(0, 48)); return src; }
+  return src.replace(find, by);
 }
 
-// מפת סביבה משלנו: כיפה עם מעבר צבע, שמש, ו"חלונות" בהירים באופק לברק על הצבע
-let ownEnv = null;
-export function fallbackEnv(renderer) {
-  if (ownEnv || !renderer) return ownEnv;
-  const scene = new THREE.Scene();
-  const geo = new THREE.SphereGeometry(50, 32, 16);
-  const cols = [];
-  const p = geo.attributes.position;
-  const top = new THREE.Color('#4a90d9'), hor = new THREE.Color('#dcecf5'), gnd = new THREE.Color('#5d5a54'), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i) / 50;
-    if (y > 0) c.copy(hor).lerp(top, Math.pow(y, 0.6)); else c.copy(hor).lerp(gnd, Math.min(1, -y * 4));
-    cols.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 8.2, 7) }));
-  sun.position.set(25, 30, 20);
-  scene.add(sun);
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.3, 2.4), side: THREE.DoubleSide }));
-    m.position.set(Math.cos(a) * 45, 9, Math.sin(a) * 45);
-    m.lookAt(0, 9, 0);
-    scene.add(m);
-  }
-  const pm = new THREE.PMREMGenerator(renderer);
-  ownEnv = pm.fromScene(scene, 0.02).texture;
-  pm.dispose();
-  scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-  return ownEnv;
+// ---------- GLSL משותף ----------
+// גיבוב בלי sin (יציב בכל ה-GPU), רעש ערך, כיוון/צבע השמש בעולם, דגימת מפת הסביבה בחספוס נתון,
+// והסביבה העירונית של ההחזרה (tcCity).
+const TC_PARS = /* glsl */`
+uniform float uTcK;
+float tcH12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
+vec3 tcH33( vec3 p3 ) { p3 = fract( p3 * vec3( 0.1031, 0.1030, 0.0973 ) ); p3 += dot( p3, p3.yxz + 33.33 ); return fract( ( p3.xxy + p3.yxx ) * p3.zyx ); }
+float tcNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( tcH12( i ), tcH12( i + vec2( 1.0, 0.0 ) ), f.x ), mix( tcH12( i + vec2( 0.0, 1.0 ) ), tcH12( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
 }
+// כיסוי של פס ברוחב 2·hw בפיקסל ברוחב px (מסנן קופסה) — קו דק שנעלם בהדרגה במרחק, בלי ריצוד
+float tcLine( float d, float hw, float px ) { return clamp( ( min( d + 0.5 * px, hw ) - max( d - 0.5 * px, - hw ) ) / px, 0.0, 1.0 ); }
+// 0 ביום … 1 בלילה (index.js מוריד את עוצמת הסביבה בלילה)
+float tcNight() { return clamp( ( 0.62 - uTcK ) / 0.45, 0.0, 1.0 ); }
+vec3 tcSunW() {
+	#if NUM_DIR_LIGHTS > 0
+		return normalize( transformDirectionByInverseViewMatrix( directionalLights[ 0 ].direction, viewMatrix ) );
+	#else
+		return vec3( 0.42, 0.78, 0.46 );
+	#endif
+}
+vec3 tcSunC() {
+	#if NUM_DIR_LIGHTS > 0
+		return directionalLights[ 0 ].color;
+	#else
+		return vec3( 0.0 );
+	#endif
+}
+vec3 tcEnv( vec3 d, float rough ) {
+	#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+		return textureLod( envMap, envMapRotation * d, roughnessToMip( rough ) ).rgb;
+	#else
+		return mix( vec3( 0.07, 0.065, 0.06 ), mix( vec3( 0.75, 0.82, 0.9 ), vec3( 0.3, 0.5, 0.85 ), clamp( d.y * 1.5, 0.0, 1.0 ) ), smoothstep( - 0.02, 0.02, d.y ) );
+	#endif
+}
+// הסביבה העירונית: R — כיוון ההחזרה בעולם (מנורמל), rough — חספוס האונה, fw — השינוי של R לפיקסל,
+// k — עוצמת הסביבה (כמו envMapIntensity), nf — לילה. כל קצה מוחלק לפי max(fw, חספוס) — בלי ריצוד במרחק.
+vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
+	float a2 = rough * rough;
+	float w = fw * 0.7 + a2 * 0.55 + 0.0006;
+	float y = R.y;
+	vec3 sky = tcEnv( normalize( vec3( R.x, max( y, 0.02 ), R.z ) ), rough ) * k;
+	vec3 gnd = tcEnv( vec3( 0.0, - 1.0, 0.0 ), 1.0 ) * k;
+	// בלילה השמיים כהים מדי בהחזרה — מעט "זוהר עירוני" נוסף
+	sky *= 1.0 + 1.2 * nf;
+	float hz = smoothstep( - w, w, y );
+	// קרקע: ליד הרכב — כהה (אספלט, הצל של הרכב), ממש מתחת לאופק — פס אובך דק ובהיר יותר
+	float yg = min( y, 0.0 );
+	vec3 ground = gnd * ( 0.3 + 0.3 * exp( yg * 9.0 ) ) + sky * ( 0.2 * exp( yg * 50.0 ) );
+	vec3 col = mix( ground, sky, hz );
+	// בלילה: זוהר חם של העיר לאורך האופק (משני הצדדים של הקו)
+	col += vec3( 1.0, 0.68, 0.4 ) * ( 0.16 * nf * exp( - abs( y ) * 26.0 ) );
+	#if TC_VQ >= 1
+	float rh = max( length( R.xz ), 1e-3 );
+	float az = atan( R.z, R.x );
+	float wa = w / rh;
+	vec3 sunW = tcSunW();
+	vec3 sunC = tcSunC();
+	// חזית בניין שרואים בכיוון R פונה אלינו: מוארת כשהשמש מאחורינו
+	vec3 fN = - vec3( R.x, 0.0, R.z ) / rh;
+	float lit = max( dot( fN, sunW ), 0.0 ) * smoothstep( - 0.02, 0.06, sunW.y );
+	vec3 amb = sky * 0.45 + gnd * 0.55;
+	// קו רקיע רחוק: פס דק באובך מעל האופק
+	{
+		float u = az * ( 120.0 / 6.2831853 );
+		float id = floor( u );
+		float h = tcH12( vec2( id, 5.31 ) );
+		float wu = wa * ( 120.0 / 6.2831853 );
+		float top = mix( 0.008 + 0.034 * h * h, 0.018, smoothstep( 0.15, 0.6, wu ) );
+		float m = smoothstep( - w, w, y + 0.01 ) * ( 1.0 - smoothstep( top - w, top + w, y ) );
+		vec3 fc = mix( amb * 0.55 + sunC * ( lit * 0.05 ), sky, 0.5 ) * ( 1.0 - 0.6 * nf ) + vec3( 1.0, 0.74, 0.46 ) * ( 0.22 * nf * ( 0.3 + h ) );
+		col = mix( col, fc, m );
+	}
+	// בניינים קרובים: גבהים ורווחים אקראיים (חלק מהכיוונים — שמיים עד האופק), חזיתות אבן/טיח ומגדלי זכוכית, חלונות
+	{
+		float u = az * ( 40.0 / 6.2831853 ) + 0.37;
+		float id = floor( u ), fu = fract( u );
+		float hA = tcH12( vec2( id, 3.71 ) ), hB = tcH12( vec2( id, 9.13 ) ), hC = tcH12( vec2( id, 1.29 ) );
+		float q = ( hA - 0.3 ) / 0.7;
+		float top = hA < 0.3 ? 0.0 : 0.07 + 0.42 * q * ( 0.6 + 0.4 * hC );
+		float g0 = 0.03 + 0.22 * hB, g1 = 0.97 - 0.22 * hC;
+		float wu = wa * ( 40.0 / 6.2831853 );
+		float mx = smoothstep( g0 - wu, g0 + wu, fu ) * ( 1.0 - smoothstep( g1 - wu, g1 + wu, fu ) );
+		mx = mix( mx, ( g1 - g0 ) * step( 0.3, hA ), smoothstep( 0.2, 0.6, wu ) );
+		// הבסיס של בניין מעבר לרחוב נראה מעט מתחת לאופק (מגובה הדלת: ~1 מ' / ~25 מ')
+		float m = smoothstep( - w, w, y + 0.035 ) * mx * ( 1.0 - smoothstep( top - w, top + w, y ) );
+		if ( m > 0.001 ) {
+			float glassT = step( 0.86, hA );
+			vec3 alb = mix( mix( vec3( 0.36, 0.3, 0.22 ), vec3( 0.66, 0.62, 0.55 ), hB ), vec3( 0.08, 0.1, 0.13 ), glassT );
+			vec3 fc = alb * ( amb * 0.75 + sunC * ( lit * 0.32 ) );
+			fc = mix( fc, sky * 0.75, glassT * 0.45 );
+			#if TC_VQ >= 2
+				float wx = fu * 7.0, wy = y * 55.0;
+				vec2 wc = floor( vec2( wx, wy ) ), wf = fract( vec2( wx, wy ) );
+				float pw = max( wu * 7.0, w * 55.0 );
+				float fa = smoothstep( 0.3, 0.8, pw );
+				float win = smoothstep( 0.2, 0.32, wf.x ) * ( 1.0 - smoothstep( 0.68, 0.8, wf.x ) ) * smoothstep( 0.22, 0.36, wf.y ) * ( 1.0 - smoothstep( 0.66, 0.8, wf.y ) );
+				win = mix( win, 0.2, fa );
+				float hw = tcH12( wc + vec2( id * 7.0, 3.0 ) );
+				float on = mix( step( hw, 0.3 ), 0.3, fa );
+				vec3 wcol = mix( vec3( 1.0, 0.68, 0.38 ), vec3( 0.78, 0.87, 1.0 ), step( 0.62, tcH12( wc.yx + id ) ) );
+				fc = mix( fc, sky * 0.3, win * 0.6 * ( 1.0 - nf ) );
+				fc = mix( fc, fc * 0.3, nf ) + wcol * ( win * on * 0.9 * nf );
+			#else
+				fc = mix( fc, fc * 0.3, nf ) + vec3( 1.0, 0.8, 0.55 ) * ( 0.08 * nf );
+			#endif
+			col = mix( col, fc, m );
+		}
+	}
+	// פנסי רחוב בלילה: שתי שורות (רחוקים נמוכים, קרובים גבוהים), נקודה בוהקת + הילה.
+	// כשהנקודה קטנה מפיקסל — מגדילים אותה ומחלישים (אותה אנרגיה) — בלי הבהוב.
+	if ( nf > 0.01 ) {
+		for ( int j = 0; j < 2; j ++ ) {
+			float nc = j == 0 ? 15.0 : 9.0;
+			float u = az * ( nc / 6.2831853 ) + float( j ) * 0.5;
+			float id = floor( u );
+			float hL = tcH12( vec2( id, 2.17 + float( j ) * 5.0 ) );
+			float la = ( id + 0.25 + 0.5 * hL - float( j ) * 0.5 ) * ( 6.2831853 / nc );
+			float ly = j == 0 ? 0.05 + 0.1 * tcH12( vec2( id, 4.43 ) ) : 0.17 + 0.16 * tcH12( vec2( id, 6.1 ) );
+			float cy = sqrt( 1.0 - ly * ly );
+			float dd = length( R - vec3( cos( la ) * cy, ly, sin( la ) * cy ) );
+			float r0 = j == 0 ? 0.007 : 0.011;
+			float re = max( r0, fw * 1.2 + a2 * 0.4 );
+			float core = ( r0 * r0 ) / ( re * re ) * ( 1.0 - smoothstep( re * 0.45, re, dd ) );
+			float halo = exp( - dd * dd / ( re * re * 24.0 + 0.0006 ) );
+			vec3 lc = mix( vec3( 1.0, 0.6, 0.26 ), vec3( 0.75, 0.82, 0.95 ), step( 0.8, hL ) );
+			col += lc * ( ( core * 8.0 + halo * 0.22 ) * nf );
+		}
+	}
+	#endif
+	return col;
+}
+`;
 
-// ---- דלת נפתחת בשיידר: קודקודים עם aDoor (1 שמאל, 2 ימין) מסתובבים סביב ציר אנכי בקצה הקדמי ----
-// uDoor = (z הציר, |x| הציר, זווית שמאל, זווית ימין)
+// ---------- דלת נפתחת בשיידר: קודקודים עם aDoor (1 שמאל, 2 ימין) מסתובבים סביב ציר אנכי בקצה הקדמי ----------
+// uDoor = (z הציר, |x| הציר, זווית שמאל, זווית ימין). ‏aDoor = 3 — הנהג (בגוף), לא מסתובב.
 const DOOR_N = `#include <beginnormal_vertex>
-  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
     objectNormal = vec3(objectNormal.x * dc + objectNormal.z * dn, objectNormal.y, -objectNormal.x * dn + objectNormal.z * dc); }`;
 const DOOR_P = `
-  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
     vec3 pv = vec3(dsg * uDoor.y, 0.0, uDoor.x); vec3 dq = transformed - pv;
     transformed = pv + vec3(dq.x * dc + dq.z * dn, dq.y, -dq.x * dn + dq.z * dc); }`;
 const DOOR_DECL = 'attribute float aDoor;\nuniform vec4 uDoor;\n';
 
-// ---- צבע הרכב ----
-// סוג הצבע לפי הדגם: m — מתכתיות, r — חספוס שכבת הבסיס, f — עוצמת הנצנוץ (flakes), cr — חספוס הלכה (clearcoat)
+// ---------- צבע הרכב ----------
+// סוג הצבע לפי הדגם: m — מתכתיות, r — חספוס שכבת הבסיס, f — נצנוץ (פתיתים), cr — חספוס הלכה
 const PAINT_DEF = { m: 0.4, r: 0.3, f: 0.2, cr: 0.03 };
 const PAINT_BY = {
   // מתכתי עמוק, לכה כמו מראה
@@ -86,152 +188,651 @@ const PAINT_BY = {
   // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
   jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
   // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
-  taxi: { m: 0.05, r: 0.36, f: 0.04, cr: 0.04 }, police: { m: 0.05, r: 0.36, f: 0.04, cr: 0.04 }, ambulance: { m: 0.03, r: 0.36, f: 0.03, cr: 0.04 },
-  firetruck: { m: 0.05, r: 0.34, f: 0.04, cr: 0.04 }, bus: { m: 0.04, r: 0.4, f: 0.03, cr: 0.06 }, truck: { m: 0.06, r: 0.42, f: 0.04, cr: 0.07 }, tow: { m: 0.06, r: 0.42, f: 0.04, cr: 0.07 },
+  taxi: { m: 0.05, r: 0.36, f: 0.0, cr: 0.04 }, police: { m: 0.05, r: 0.36, f: 0.0, cr: 0.04 }, ambulance: { m: 0.03, r: 0.36, f: 0.0, cr: 0.04 },
+  firetruck: { m: 0.05, r: 0.34, f: 0.0, cr: 0.04 }, bus: { m: 0.04, r: 0.4, f: 0.0, cr: 0.06 }, truck: { m: 0.06, r: 0.42, f: 0.0, cr: 0.07 }, tow: { m: 0.06, r: 0.42, f: 0.0, cr: 0.07 },
   // סירות: ג'לקוט מבריק
-  motorboat: { m: 0.04, r: 0.3, f: 0.03, cr: 0.025 }, yacht: { m: 0.04, r: 0.28, f: 0.02, cr: 0.02 }, fishboat: { m: 0.03, r: 0.45, f: 0.02, cr: 0.1 },
+  motorboat: { m: 0.04, r: 0.3, f: 0.0, cr: 0.025 }, yacht: { m: 0.04, r: 0.28, f: 0.0, cr: 0.02 }, fishboat: { m: 0.03, r: 0.45, f: 0.0, cr: 0.1 },
 };
-// "רצפה" לילית (בשיידר): index.js מוריד את envMapIntensity בלילה ל-0.12 — מזה גוזרים nf (0 ביום, 1 בלילה):
-// מגבירים את ההשתקפות של שמי הלילה, מוסיפים אור סביבה כחלחל חלש, ונקודות אור (פנסי רחוב/חלונות) בלכה.
-const NIGHT_FRAG = `
-  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  {
-    float nf = clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
-    radiance *= 1.0 + 3.0 * nf;
-    iblIrradiance += vec3(0.16, 0.2, 0.32) * nf;
-    #ifdef USE_CLEARCOAT
-      clearcoatRadiance *= 1.0 + 2.6 * nf;
-      vec3 rW = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
-      float az = atan(rW.z, rW.x), el = rW.y;
-      // פנסי רחוב: טבעת נקודות חמות מעט מעל האופק; אורות העיר הרחוקים — פס דק באופק
-      float lamp = pow(max(0.0, cos(az * 6.0)), 140.0) * smoothstep(0.05, 0.16, el) * smoothstep(0.42, 0.24, el);
-      float city = pow(max(0.0, cos(az * 23.0 + 1.7)), 30.0) * smoothstep(-0.04, 0.02, el) * smoothstep(0.1, 0.03, el);
-      clearcoatRadiance += (vec3(1.0, 0.78, 0.5) * lamp * 3.5 + vec3(0.9, 0.85, 1.0) * city * 0.7) * nf;
-    #endif
-  }
-  #endif`;
+
+const PAINT_VS_PARS = `${DOOR_DECL}attribute vec4 aPaint;
+attribute float aAO;
+varying vec4 vPaint;
+varying float vDent;
+varying vec3 vOP;
+varying vec3 vON;
+varying float vAO;
+varying float vOcc;
+uniform vec4 uDentP[${MAX_DENTS}];
+uniform vec4 uDentD[${MAX_DENTS}];
+uniform float uOcc;
+`;
+// vOP/vON — המקום והנורמל במנוחה (לפני מכות ודלת): הדוגמאות (לכלוך, פתיתים, מרווחים) "דבוקות" לפח
+const PAINT_VS_BEGIN = `#include <begin_vertex>${DOOR_P}
+  vOP = position; vON = normal; vAO = aAO > 0.0 ? aAO : 1.0; vOcc = aDoor > 2.5 ? 1.0 : 0.0;
+  if (aDoor > 2.5 && uOcc < 0.5) transformed = vec3(0.0, -50.0, 0.0);
+  vPaint = aPaint; vDent = 0.0;
+  for (int i = 0; i < ${MAX_DENTS}; i++) {
+    float rr = uDentD[i].w;
+    if (rr > 0.0) {
+      float dd = distance(position, uDentP[i].xyz);
+      float f = 1.0 - smoothstep(0.0, rr, dd);
+      transformed += uDentD[i].xyz * (uDentP[i].w * f * f);
+      vDent = max(vDent, f * min(1.0, uDentP[i].w * 8.0));
+    }
+  }`;
+
+const PAINT_FS_PARS = `varying vec4 vPaint;
+varying float vDent;
+varying vec3 vOP;
+varying vec3 vON;
+varying float vAO;
+varying float vOcc;
+uniform float uWear;
+uniform vec4 uDentP[${MAX_DENTS}];
+uniform vec4 uDentD[${MAX_DENTS}];
+uniform vec4 uGap[${GAP_S + GAP_T}];
+uniform vec2 uGapN;
+uniform vec4 uArch[4];
+uniform vec4 uLook;
+uniform float uFlake;
+uniform float uFlop;
+uniform mat3 normalMatrix;
+`;
+// אחרי lights_physical_pars (בכל החומרים שלנו): עטיפה של האור הישיר (RE_Direct).
+// 1. בלילה האור הכיווני הוא הירח — חזק מהאמיתי (אור מילוי במשחק), ובלכה/זכוכית/כרום חלקים הוא נותן "כוכב" לבן
+//    שה-bloom מנפח. כאן הברק (specular) של האור הכיווני נחלש בלילה; הפיזור (diffuse) נשאר. פנסי רחוב (נקודה/זרקור) — כרגיל.
+// 2. בצבע בלבד (flakes): נקודות הנצנוץ — כל אור ישיר "מדליק" פתיתים שמכוונים אליו.
+const tcDirect = (flakes) => /* glsl */`
+${flakes ? 'vec3 tcFlN = vec3( 0.0, 0.0, 1.0 );\nfloat tcFlM = 0.0;' : ''}
+void tcRE_Direct( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	float k = 1.0;
+	#if NUM_DIR_LIGHTS > 0
+		if ( dot( directLight.direction, directionalLights[ 0 ].direction ) > 0.9999 ) k = 1.0 - 0.96 * tcNight();
+	#endif
+	vec3 s0 = reflectedLight.directSpecular;
+	vec3 c0 = clearcoatSpecularDirect;
+	RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	reflectedLight.directSpecular = s0 + ( reflectedLight.directSpecular - s0 ) * k;
+	clearcoatSpecularDirect = c0 + ( clearcoatSpecularDirect - c0 ) * k;
+	${flakes ? `#if TC_VQ >= 2
+	if ( tcFlM > 0.0 ) {
+		vec3 h = normalize( directLight.direction + geometryViewDir );
+		float g = pow( saturate( dot( tcFlN, h ) ), 260.0 );
+		reflectedLight.directSpecular += directLight.color * ( g * saturate( dot( geometryNormal, directLight.direction ) ) * tcFlM * k );
+	}
+	#endif` : ''}
+}
+#undef RE_Direct
+#define RE_Direct tcRE_Direct
+`;
+const TC_DIRECT = tcDirect(false), PAINT_DIRECT = tcDirect(true);
+// TC_PARS + העטיפה — מיד אחרי lights_physical_pars (כל ההצהרות שהן צריכות כבר קיימות שם)
+const parsAt = (fs, direct) => rep(fs, '#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + TC_PARS + direct);
+// קשת גלגל: לכלוך שמותז מאחורי הגלגל ועל שפת הקשת. ar = (z המרכז, רדיוס הקשת, גובה מרכז הגלגל)
+const PAINT_FUNCS = /* glsl */`
+float tcArch( vec4 ar, vec3 p ) {
+	if ( ar.y <= 0.0 ) return 0.0;
+	vec2 d = vec2( p.z - ar.x, p.y - ar.z );
+	float r = length( d );
+	float lip = ( 1.0 - smoothstep( 0.0, 0.08, abs( r - ar.y - 0.03 ) ) ) * ( 0.55 + 0.45 * smoothstep( - 0.1, 0.2, d.x ) );
+	float behind = smoothstep( - 0.1, 0.15, d.x ) * ( 1.0 - smoothstep( 0.2, 0.75, d.x ) ) * ( 1.0 - smoothstep( - 0.15, 0.3, d.y ) ) * smoothstep( ar.y - 0.05, ar.y + 0.05, r );
+	return max( lip * 0.8, behind );
+}
+`;
+// תחילת main: צבע הבסיס, לכלוך, מכות ושריטות, שרוף, ומרווחי הפאנלים (כיסוי + שיפוע השפה)
+const PAINT_BASE = /* glsl */`
+	vec4 diffuseColor = vec4( mix( vPaint.rgb, diffuse, vPaint.a ), opacity );
+	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
+	vec3 tcN0 = normalize( vON );
+	float tcOcc = step( 0.5, vOcc );
+	float tcViewD = length( vViewPosition );
+	float tcW = clamp( uWear, 0.0, 1.0 );
+	float tcBurn = smoothstep( 0.9, 1.3, uWear ) * ( 1.0 - tcOcc );
+	// רעש: נמוך — נמתח לאורך הרכב (פסי התזה אופקיים); גבוה — מסובב (בלי "ריבועים" של הרשת)
+	float tcN1 = tcNoise( vec2( vOP.z * 2.2 + vOP.x * 1.7, vOP.y * 8.0 ) );
+	float tcN2 = tcNoise( mat2( 0.8, 0.6, - 0.6, 0.8 ) * vOP.zy * 17.0 + vOP.x * 3.1 + 7.0 );
+	float tcNz = tcN1 * 0.65 + tcN2 * 0.35;
+	// לכלוך כביש: פס תחתון + התזה מאחורי הגלגלים; אבק על המשטחים העליונים כשהרכב שחוק
+	float tcLow = 1.0 - smoothstep( 0.02, 0.5, vOP.y - uLook.x + ( tcNz - 0.5 ) * 0.2 );
+	float tcSpray = max( max( tcArch( uArch[ 0 ], vOP ), tcArch( uArch[ 1 ], vOP ) ), max( tcArch( uArch[ 2 ], vOP ), tcArch( uArch[ 3 ], vOP ) ) );
+	float tcAmt = 0.1 + 0.9 * tcW;
+	float tcDirt = smoothstep( 0.1, 0.75, max( tcLow, tcSpray ) * tcAmt * 1.4 + ( tcNz - 0.5 ) * 0.55 * tcAmt ) * uLook.w * ( 1.0 - tcOcc );
+	float tcTop = smoothstep( 0.45, 0.9, tcN0.y ) * tcW * ( 0.25 + 0.3 * tcN1 ) * uLook.w * ( 1.0 - tcOcc );
+	// מכות: אזור משופשף, שריטות, צבע יסוד וברזל חשוף במרכז
+	float tcDz = smoothstep( 0.12, 0.55, vDent + ( tcN2 - 0.5 ) * 0.25 ) * ( 1.0 - tcOcc );
+	float tcPr = smoothstep( 0.55, 0.82, vDent + ( tcN1 - 0.5 ) * 0.3 ) * ( 1.0 - tcOcc );
+	float tcBm = smoothstep( 0.8, 0.96, vDent + ( tcN2 - 0.5 ) * 0.2 ) * ( 1.0 - tcOcc );
+	float tcSs = vOP.y * 140.0 + vOP.z * 41.0 + vOP.x * 23.0 + tcN1 * 5.0;
+	float tcSw = fwidth( tcSs );
+	float tcScr = tcLine( abs( fract( tcSs ) - 0.5 ), 0.06, max( tcSw, 1e-4 ) );
+	tcScr = mix( tcScr, 0.12, smoothstep( 0.3, 0.8, tcSw ) ) * step( 0.42, tcN2 ) * tcDz;
+	vec3 tcC = diffuseColor.rgb;
+	// לבן אמיתי אינו 0.88 — "דוחסים" את הבהירים
+	tcC *= 1.0 - 0.12 * smoothstep( 0.6, 0.95, max( max( tcC.r, tcC.g ), tcC.b ) );
+	tcC = mix( tcC, mix( tcC, vec3( 0.6, 0.6, 0.58 ), 0.6 ), tcScr );
+	tcC = mix( tcC, vec3( 0.3, 0.3, 0.28 ), tcPr );
+	tcC = mix( tcC, vec3( 0.56, 0.57, 0.6 ), tcBm );
+	// אבק כביש בהיר (אקלים יבש) עם כתמי בוץ כהים יותר
+	tcC = mix( tcC, mix( vec3( 0.25, 0.215, 0.17 ), vec3( 0.075, 0.066, 0.055 ), smoothstep( 0.45, 0.8, tcN2 ) * tcLow ), tcDirt );
+	tcC = mix( tcC, vec3( 0.3, 0.27, 0.23 ), tcTop );
+	// שרוף: פיח, כתמי חלודה, אפר למעלה
+	vec3 tcBc = mix( vec3( 0.016, 0.014, 0.013 ), vec3( 0.13, 0.05, 0.022 ), smoothstep( 0.52, 0.78, tcNz ) );
+	tcBc = mix( tcBc, vec3( 0.1, 0.095, 0.09 ), smoothstep( 0.55, 0.9, tcN0.y ) * smoothstep( 0.4, 0.7, tcN2 ) );
+	tcC = mix( tcC, tcBc, tcBurn );
+	diffuseColor.rgb = mix( tcC, diffuseColor.rgb, tcOcc );
+	// מרווחי פאנלים: המרחק למקטע הקרוב (בצד — במישור z–y, מלמעלה — x–z), כיסוי הקו לפי גודל הפיקסל.
+	// השפה המעוגלת של הפח (tcBev) — הצללה מפורשת לפי אור הסביבה (לא הטיית נורמל: בלי נקודות ברק של השמש/הירח
+	// ובלי החזרות של פנסי העיר לאורך הקו — בלילה המרווח נשאר כהה). tcBevUp — כמה השפה פונה לשמיים (0..1).
+	float tcCov = 0.0, tcBev = 0.0, tcBevUp = 0.5;
+	vec3 tcGapG = vec3( 0.0 );
+	if ( tcViewD < 34.0 && tcOcc < 0.5 ) {
+		float fade = 1.0 - smoothstep( 20.0, 34.0, tcViewD );
+		float ws = smoothstep( 0.3, 0.6, abs( tcN0.x ) ), wt = smoothstep( 0.35, 0.65, tcN0.y );
+		float bS = 1.0, bT = 1.0;
+		vec3 gS = vec3( 0.0 ), gT = vec3( 0.0 );
+		int ns = int( uGapN.x + 0.5 ), nt = int( uGapN.y + 0.5 );
+		if ( ws > 0.0 ) for ( int i = 0; i < ${GAP_S}; i ++ ) {
+			if ( i >= ns ) break;
+			vec4 s = uGap[ i ];
+			vec2 pa = vOP.zy - s.xy, ba = s.zw - s.xy;
+			vec2 dv = pa - ba * clamp( dot( pa, ba ) / max( dot( ba, ba ), 1e-8 ), 0.0, 1.0 );
+			float d = length( dv );
+			if ( d < bS ) { bS = d; gS = vec3( 0.0, dv.y, dv.x ) / max( d, 1e-5 ); }
+		}
+		if ( wt > 0.0 ) for ( int i = 0; i < ${GAP_T}; i ++ ) {
+			if ( i >= nt ) break;
+			vec4 s = uGap[ ${GAP_S} + i ];
+			vec2 pa = vOP.xz - s.xy, ba = s.zw - s.xy;
+			vec2 dv = pa - ba * clamp( dot( pa, ba ) / max( dot( ba, ba ), 1e-8 ), 0.0, 1.0 );
+			float d = length( dv );
+			if ( d < bT ) { bT = d; gT = vec3( dv.x, 0.0, dv.y ) / max( d, 1e-5 ); }
+		}
+		float hw = 0.0025, bw = 0.0035;
+		float cS = tcLine( bS, hw, tcPx ) * ws, cT = tcLine( bT, hw, tcPx ) * wt;
+		tcCov = max( cS, cT ) * fade;
+		bool useS = bS * ( 2.0 - ws ) < bT * ( 2.0 - wt );
+		float bd = useS ? bS : bT;
+		tcGapG = useS ? gS : gT;
+		#if TC_VQ >= 1
+			tcBev = max( 0.0, ( 1.0 - smoothstep( hw, hw + bw + tcPx * 0.5, bd ) ) * min( 1.0, bw / tcPx ) - tcCov ) * fade * ( useS ? ws : wt );
+			tcBevUp = clamp( 0.5 + 0.5 * normalize( tcN0 - tcGapG * 0.8 ).y, 0.0, 1.0 );
+		#endif
+	}
+`;
+// אחרי normal_fragment_begin: נורמל המכה, פנים/צד ופנינה, הכנת הפתיתים
+const PAINT_NORMAL = /* glsl */`
+	// מכה: הקודקודים זזים בשיידר הקודקודים אבל הנורמלים לא — כאן "מכופפים" את הנורמל לפי שיפוע השקע,
+	// כך שהמכה נראית בהחזרה (האופק והעיר מתעוותים בתוכה), כמו במכונית אמיתית
+	if ( vDent > 0.002 ) {
+		vec3 bend = vec3( 0.0 );
+		for ( int i = 0; i < ${MAX_DENTS}; i ++ ) {
+			float rr = uDentD[ i ].w;
+			if ( rr <= 0.0 ) continue;
+			vec3 d = vOP - uDentP[ i ].xyz;
+			float dd = length( d );
+			if ( dd >= rr ) continue;
+			float t = dd / rr;
+			float f = 1.0 - t * t * ( 3.0 - 2.0 * t );
+			float slope = uDentP[ i ].w * 2.0 * f * ( - 6.0 * t * ( 1.0 - t ) / rr ) * dot( uDentD[ i ].xyz, tcN0 );
+			vec3 rad = d - tcN0 * dot( d, tcN0 );
+			bend += rad / max( length( rad ), 1e-4 ) * slope;
+		}
+		vec3 bv = normalMatrix * bend;
+		normal = normalize( normal - bv );
+		nonPerturbedNormal = normalize( nonPerturbedNormal - bv );
+	}
+	{
+		float nv = saturate( dot( normal, normalize( vViewPosition ) ) );
+		float keep = ( 1.0 - tcOcc ) * ( 1.0 - tcBurn );
+		// פנינה (לבן): גוון חם מול העין, קר בזווית
+		float lum = min( min( diffuse.r, diffuse.g ), diffuse.b );
+		float pearl = smoothstep( 0.55, 0.8, lum ) * vPaint.a * keep * ( 1.0 - tcDirt );
+		diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.95, 0.975, 1.035 ), vec3( 1.02, 1.0, 0.965 ), nv ), pearl );
+		// מתכתי: בהיר מול העין, כהה בצד (flop) — חלש יותר בלבן/כסף בהיר (שם הפנינה עושה את העבודה)
+		diffuseColor.rgb *= mix( 1.0, 0.55 + 0.45 * nv, uFlop * keep * ( 1.0 - tcDirt ) * ( 1.0 - 0.55 * pearl ) );
+	}
+	#if TC_VQ >= 2
+	{
+		// פתיתים: תא של ~6 מ"מ, נקודה בתא, נורמל אקראי — רק כשהפיקסל קטן מהתא (מקרוב). במרחק — נעלמים בהדרגה.
+		float vis = ( 1.0 - smoothstep( 0.0019, 0.0046, tcPx ) ) * uFlake * ( 1.0 - tcOcc ) * ( 1.0 - tcBurn ) * ( 1.0 - tcDirt );
+		if ( vis > 0.002 ) {
+			vec3 cell = floor( vOP * 160.0 );
+			vec3 r1 = tcH33( cell );
+			vec3 cp = ( cell + 0.2 + 0.6 * r1 ) / 160.0;
+			float dt = 1.0 - smoothstep( 0.0011, 0.0011 + tcPx, length( vOP - cp ) );
+			tcFlN = normalize( normal + normalMatrix * ( tcH33( cell + 41.0 ) - 0.5 ) * 0.6 );
+			// בלילה (אור הירח, פנסי רחוב) — נצנוץ עדין בהרבה: לא "כוכבים" לבנים על הלכה הכהה
+			tcFlM = dt * step( 0.55, r1.z ) * vis * 4.0 * ( 1.0 - 0.85 * tcNight() );
+		}
+	}
+	#endif
+`;
+const PAINT_ROUGH = `
+	roughnessFactor = mix( roughnessFactor, 0.6, tcPr );
+	roughnessFactor = mix( roughnessFactor, 0.32, tcBm );
+	roughnessFactor = mix( roughnessFactor, 0.9, max( tcDirt, max( tcTop, tcBurn ) ) );
+	// הנהג: בד ועור מט — שיער (כהה) מחוספס מאוד (לא "קסדה" מבריקה), עור וחולצה בהירה ~0.6
+	roughnessFactor = mix( roughnessFactor, mix( 0.94, 0.62, smoothstep( 0.03, 0.2, dot( vPaint.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) ), tcOcc );`;
+const PAINT_METAL = `
+	metalnessFactor = mix( metalnessFactor, 0.0, max( max( tcPr, tcDirt ), max( tcOcc, tcTop ) ) );
+	metalnessFactor = mix( metalnessFactor, 1.0, tcBm );
+	metalnessFactor = mix( metalnessFactor, 0.12, tcBurn );`;
+const PAINT_COAT = `
+	#ifdef USE_CLEARCOAT
+		// לכה עבה מעט מ-0.04 "הפיזיקלי" — ההחזרות הן מה שהעין מזהה כ"מכונית" (ריאליזם מסוגנן)
+		material.clearcoatF0 = vec3( 0.05 );
+		material.clearcoat *= ( 1.0 - max( max( tcPr, tcDirt * 0.9 ), max( tcBurn, tcOcc ) ) ) * ( 1.0 - tcTop * 0.7 ) * ( 1.0 - tcCov );
+		material.clearcoatRoughness = min( 1.0, material.clearcoatRoughness + tcW * 0.06 + tcScr * 0.4 );
+	#endif`;
+// אחרי lights_fragment_maps: הלכה מחזירה את העיר; שכבת הבסיס — מפת הסביבה עם פס הבניינים הממוצע; לילה
+const PAINT_ENV = /* glsl */`
+	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+	{
+		float nf = tcNight();
+		float kN = 1.0 + 3.0 * nf;
+		radiance *= kN;
+		iblIrradiance += vec3( 0.13, 0.15, 0.22 ) * nf;
+		vec3 rb = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+		float band = smoothstep( - 0.015, 0.03, rb.y ) * ( 1.0 - smoothstep( 0.05, 0.22, rb.y ) );
+		radiance = radiance * ( 1.0 - 0.32 * band * ( 1.0 - nf ) ) + vec3( 1.0, 0.74, 0.46 ) * ( band * 0.035 * nf );
+		#ifdef USE_CLEARCOAT
+			vec3 rc = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );
+			clearcoatRadiance = tcCity( rc, material.clearcoatRoughness, length( fwidth( rc ) ), envMapIntensity * kN, nf );
+		#endif
+	}
+	#endif
+`;
+// לפני הפלט: ליבת המרווח כהה; השפה — ברק עדין של השמיים בצד שפונה למעלה וצל בצד שפונה למטה, ביחס לאור
+// הסביבה בלבד (iblIrradiance), כך שבלילה היא כהה כמו שאר הפח ואין בה נקודות אור
+const PAINT_GAP_OUT = `
+	outgoingLight *= 1.0 - 0.9 * tcCov;
+	#if defined( RE_IndirectSpecular )
+		outgoingLight = outgoingLight * ( 1.0 - tcBev * 0.45 * ( 1.0 - tcBevUp ) ) + iblIrradiance * ( tcBev * tcBevUp * 0.11 * ( 1.0 - tcNight() ) );
+	#endif
+`;
+// אחרי aomap_fragment: הסתרה אפופה מהגאומטריה (aAO), והנהג (בתוך התא — פחות אור סביבה)
+const PAINT_AO = `
+	{
+		float ao = vAO * mix( 1.0, 0.45, tcOcc );
+		reflectedLight.indirectDiffuse *= ao;
+		reflectedLight.indirectSpecular *= ao;
+		#ifdef USE_CLEARCOAT
+			clearcoatSpecularIndirect *= mix( 1.0, ao, 0.75 );
+		#endif
+		reflectedLight.directDiffuse *= mix( 1.0, ao, 0.3 );
+	}`;
+
 export function paintMaterial(color, env, type) {
   const P = PAINT_BY[type] || PAINT_DEF;
   const m = new THREE.MeshPhysicalMaterial({
-    color, metalness: P.m, roughness: P.r, clearcoat: 1, clearcoatRoughness: P.cr,
-    envMap: env || null, envMapIntensity: 1, normalMap: flakes(), normalScale: new THREE.Vector2(P.f, P.f),
+    color, metalness: P.m, roughness: P.r, clearcoat: 1, clearcoatRoughness: P.cr, specularIntensity: 0.45,
+    envMap: env || null, envMapIntensity: 1,
   });
   const dentP = [], dentD = [];
   for (let i = 0; i < MAX_DENTS; i++) { dentP.push(new THREE.Vector4(0, 0, 0, 0)); dentD.push(new THREE.Vector4(0, 0, 0, 0)); }
-  const U = { uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
-  m.userData.U = U;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = DOOR_DECL + `attribute vec4 aPaint;\nvarying vec4 vPaint;\nvarying float vDent;\nuniform vec4 uDentP[${MAX_DENTS}];\nuniform vec4 uDentD[${MAX_DENTS}];\n` + sh.vertexShader
-      .replace('#include <beginnormal_vertex>', DOOR_N)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${DOOR_P}
-        vPaint = aPaint; vDent = 0.0;
-        for (int i = 0; i < ${MAX_DENTS}; i++) {
-          float rr = uDentD[i].w;
-          if (rr > 0.0) {
-            float dd = distance(position, uDentP[i].xyz);
-            float f = 1.0 - smoothstep(0.0, rr, dd);
-            transformed += uDentD[i].xyz * (uDentP[i].w * f * f);
-            vDent = max(vDent, f * min(1.0, uDentP[i].w * 8.0));
-          }
-        }`);
-    sh.fragmentShader = 'varying vec4 vPaint;\nvarying float vDent;\nuniform float uWear;\n' + sh.fragmentShader
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( mix(vPaint.rgb, diffuse, vPaint.a), opacity );
-        float scuff = clamp(vDent * 0.85 + uWear * 0.35, 0.0, 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.055, 0.05), scuff * 0.7);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.85, scuff);')
-      .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\n')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_FRAG);
+  // מרווחים, קשתות ומידות מ-LOOK (buildCar ממלא לפני שהחומר נוצר); בלי LOOK (סירות) — בלי מרווחים ובלי לכלוך
+  const lk = lookOf(type);
+  const gap = [];
+  for (let i = 0; i < GAP_S + GAP_T; i++) gap.push(new THREE.Vector4(0, 0, 0, 0));
+  let ns = 0, nt = 0;
+  if (lk) {
+    for (const s of lk.gapsSide || []) if (ns < GAP_S) gap[ns++].set(s[0], s[1], s[2], s[3]);
+    for (const s of lk.gapsTop || []) if (nt < GAP_T) gap[GAP_S + nt++].set(s[0], s[1], s[2], s[3]);
+  }
+  // קשתות: [z, רדיוס, גובה המרכז?] — בלי גובה: מרכז הגלגל ≈ ‎0.86 × רדיוס הקשת (הקשת ≈ ‎1.1 × רדיוס הגלגל + 3.5 ס"מ)
+  const ar = (lk && lk.arches) || [];
+  const arch = [0, 1, 2, 3].map((k) => {
+    const a = ar[k];
+    return a ? new THREE.Vector4(a[0], a[1], a[2] != null ? a[2] : a[1] * 0.86, 1) : new THREE.Vector4(0, 0, 0, 0);
+  });
+  // uOcc — הנהג (קודקודים עם aDoor = 3) מוצג (1) או מוסתר (0); נקבע ב-look.js לפני כל ציור
+  const U = {
+    uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcc: { value: 1 },
+    uGap: { value: gap }, uGapN: { value: new THREE.Vector2(ns, nt) }, uArch: { value: arch },
+    uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
+    uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
-  m.customProgramCacheKey = () => 'tc3d-paint';
+  m.userData.U = U;
+  m.userData.seat = lk && lk.seat ? lk.seat : null;
+  m.userData.type = type; // look.js: רמת הביניים לפי הדגם
+  m.onBeforeRender = (r, scene, camera, g, obj) => vehicleHook(m, scene, camera, obj);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U, SH);
+    let vs = sh.vertexShader;
+    vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
+    vs = rep(vs, '#include <begin_vertex>', PAINT_VS_BEGIN);
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + PAINT_VS_PARS + vs;
+    let fs = sh.fragmentShader;
+    fs = parsAt(fs, PAINT_DIRECT);
+    fs = rep(fs, 'void main() {', PAINT_FUNCS + 'void main() {');
+    fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', PAINT_BASE);
+    fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + PAINT_ROUGH);
+    fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + PAINT_METAL);
+    fs = rep(fs, '#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + PAINT_NORMAL);
+    fs = rep(fs, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + PAINT_COAT);
+    fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + PAINT_ENV);
+    fs = rep(fs, '#include <aomap_fragment>', '#include <aomap_fragment>' + PAINT_AO);
+    fs = rep(fs, '#include <opaque_fragment>', PAINT_GAP_OUT + '#include <opaque_fragment>');
+    sh.fragmentShader = `#define TC_VQ ${VQ}\n` + PAINT_FS_PARS + fs;
+  };
+  m.customProgramCacheKey = () => 'tc3d-paint-q' + VQ;
+  track(paintAll, m);
   return m;
 }
 
-// ---- פרטים: צבע לקודקוד + מתכתיות/חספוס ----
-// o.frag — אחרי emissivemap; o.color — אחרי color_fragment; o.night — רצפה לילית; o.plate — UV ללוחיות
-function mrInject(m, o = {}) {
-  m.onBeforeCompile = (sh) => {
-    if (m.userData.U) Object.assign(sh.uniforms, m.userData.U);
-    const pv = o.plate ? 'varying vec2 vPUv;\n' : '';
-    sh.vertexShader = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n' + pv + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;' + (o.plate ? ' vPUv = uv;' : ''));
-    let fs = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vMR.y;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vMR.x;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.frag || ''));
-    if (o.color) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + o.color);
-    if (o.night) fs = fs.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_DETAIL);
-    sh.fragmentShader = 'varying vec2 vMR;\nvarying float vGrp;\n' + pv + (m.userData.U ? 'uniform float uL[8];\nuniform vec3 uLC[8];\n' : '') + (o.plate ? 'uniform sampler2D uPlateTex;\nuniform vec4 uPlate;\n' : '') + fs;
-  };
-}
-// כמו NIGHT_FRAG, בלי הלכה: הפרטים (כרום, גלגלים) לא נבלעים בשחור בלילה
-const NIGHT_DETAIL = `
-  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-    radiance *= 1.0 + 2.0 * clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
-    iblIrradiance += vec3(0.1, 0.13, 0.2) * clamp((0.62 - envMapIntensity) / 0.45, 0.0, 1.0);
-  #endif`;
-
-const shared = {};
-export function detailMaterial(env) {
-  if (!shared.detail) {
-    shared.detail = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-    mrInject(shared.detail, { night: true });
-    shared.detail.customProgramCacheKey = () => 'tc3d-detail';
-  }
-  return shared.detail;
-}
-// זכוכית כהה — לכל רכב (בגלל הדלת הנפתחת); אותה תוכנית שיידר לכולם
-const glassAll = new Set();
+// ---------- זכוכית ----------
+// אחת לכל רכב (בגלל הדלת הנפתחת); אותה תוכנית לכולם. שקופה: הצבע = ההחזרה (העיר, השמש), האלפא = 1 − מעבר·(1 − פרנל).
+// מעבר (T) לפי aTint: 0 כיסוי פנס (כמעט שקוף), 1 חלון כהה כמו זכוכית רכב אמיתית מבחוץ (שמשה קדמית ~45%, חלונות צד
+// קדמיים ~30%, אחוריים ושמשה אחורית ~20% — "פרטיות"), 2 אטום (רמות בלי פנים). רואים את הפנים, אבל עמום.
+// דו־צדדית: מבעד לחלון הקרוב רואים גם את החלון הרחוק מבפנים (שתי שכבות כהות, כמו במציאות) — לא "פתח ריק" אל השמיים.
+const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n`;
+const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n';
+const GLASS_ENV = /* glsl */`
+	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+	{
+		float nf = tcNight();
+		vec3 rg = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+		radiance = tcCity( rg, material.roughness, length( fwidth( rg ) ), envMapIntensity * ( 1.0 + 3.0 * nf ), nf );
+	}
+	#endif
+`;
+const GLASS_OUT = /* glsl */`
+	{
+		float nv = saturate( dot( geometryNormal, geometryViewDir ) );
+		float F = 0.04 + 0.96 * pow( 1.0 - nv, 5.0 );
+		vec3 n0 = normalize( vON );
+		// צד: קדמי (לפני ~מרכז הרכב) בהיר מעט מהאחורי; חזית/אחור לפי כיוון הנורמל
+		float Ts = mix( 0.3, 0.2, smoothstep( - 0.1, 0.45, vGZ ) );
+		float Tw = mix( Ts, n0.z < 0.0 ? 0.45 : 0.2, smoothstep( 0.3, 0.6, abs( n0.z ) ) );
+		float win = step( 0.5, vTint ) * step( vTint, 1.5 );
+		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : 0.0 );
+		float a = clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 );
+		// חלון: ההחזרה מעט חזקה מהפיזיקלי (ריאליזם מסוגנן — השמיים והעיר "יושבים" על הזכוכית הכהה)
+		outgoingLight = min( outgoingLight * ( 1.0 + 0.3 * win ) / a, vec3( 6.0e4 ) );
+		diffuseColor.a = a;
+	}
+`;
 export function glassMaterial(env) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x0f161d, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env || null, envMapIntensity: 1.4 });
+  const m = new THREE.MeshPhysicalMaterial({
+    color: 0x0b1015, metalness: 0, roughness: 0.03, ior: 1.52, envMap: env || null, envMapIntensity: 1,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+  // שני הצדדים במעבר אחד (בלי זה three מצייר חומר שקוף דו־צדדי פעמיים — קריאת ציור נוספת לכל רכב)
+  m.forceSinglePass = true;
+  m.userData.tcRole = 'glass';
   const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = DOOR_DECL + sh.vertexShader.replace('#include <beginnormal_vertex>', DOOR_N).replace('#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P);
-    // בלילה: השתקפות שמי הלילה בשמשות (לא חור שחור)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + NIGHT_DETAIL);
+    Object.assign(sh.uniforms, U, SH);
+    let vs = sh.vertexShader;
+    vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
+    vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vGZ = position.z;');
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + GLASS_VS_PARS + vs;
+    let fs = sh.fragmentShader;
+    fs = parsAt(fs, TC_DIRECT);
+    // רק הזכוכית האטומה (2) מקבלת צבע מפוזר כהה; השקופה — רק החזרה
+    fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * step( 1.5, vTint ), opacity );');
+    fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + GLASS_ENV);
+    fs = rep(fs, '#include <opaque_fragment>', GLASS_OUT + '#include <opaque_fragment>');
+    sh.fragmentShader = `#define TC_VQ ${VQ}\n` + GLASS_FS_PARS + fs;
   };
-  m.customProgramCacheKey = () => 'tc3d-glass';
-  glassAll.add(m);
-  const d = m.dispose.bind(m);
-  m.dispose = () => { glassAll.delete(m); d(); };
+  m.customProgramCacheKey = () => 'tc3d-glass-q' + VQ;
+  track(glassAll, m);
   return m;
 }
-export function setEnv(env) {
-  if (shared.detail && shared.detail.envMap !== env) { shared.detail.envMap = env; shared.detail.needsUpdate = true; }
-  for (const m of glassAll) if (m.envMap !== env) { m.envMap = env; m.needsUpdate = true; }
-}
-export function sharedEnvIntensity(k) {
-  if (shared.detail) shared.detail.envMapIntensity = k;
-  for (const m of glassAll) m.envMapIntensity = 1.4 * k;
+
+// ---------- פרטים: צבע לקודקוד + מתכתיות/חספוס (aMR); aGrp: 0 חוץ · 1 תא הנוסעים ----------
+// משותף לרשת הפרטים ולגלגלים (InstancedMesh). הגימורים עצמם (כרום, חישוק מכורסם/צבוע, גומי, דיסק) — מהגאומטריה (aMR + צבע);
+// כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
+const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\n';
+const DETAIL_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\n';
+const DETAIL_COLOR = /* glsl */`
+	float tcInt = step( 0.5, vGrp ) * step( vGrp, 1.5 );
+	float tcRub = step( vMR.x, 0.05 ) * step( 0.86, vMR.y ) * step( max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), 0.05 );
+	float tcRgh = vMR.y, tcMet = vMR.x;
+	// גומי אמיתי: אלבדו ~0.02 (אפור כהה מאוד, לא שחור)
+	diffuseColor.rgb = mix( diffuseColor.rgb, max( diffuseColor.rgb, vec3( 0.019, 0.019, 0.02 ) ), tcRub );
+`;
+const DETAIL_ENV = /* glsl */`
+	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+	{
+		float nf = tcNight();
+		float kN = 1.0 + 2.0 * nf;
+		vec3 rw = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
+		float fw = length( fwidth( rw ) );
+		// כרום ומתכת מלוטשת: העיר; כל השאר — מפת הסביבה
+		if ( metalnessFactor > 0.5 && material.roughness < 0.3 ) radiance = tcCity( rw, material.roughness, fw, envMapIntensity * kN, nf );
+		else radiance *= kN;
+		iblIrradiance += vec3( 0.1, 0.12, 0.18 ) * nf;
+		// תא הנוסעים: סגור — מעט אור סביבה ובלי מראה
+		radiance *= 1.0 - 0.88 * tcInt;
+		iblIrradiance *= 1.0 - 0.62 * tcInt;
+	}
+	#endif
+`;
+export function detailMaterial(env) {
+  if (!shared.detail) {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, SH);
+      sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;');
+      let fs = sh.fragmentShader;
+      fs = parsAt(fs, TC_DIRECT);
+      fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
+      fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
+      fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
+      fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
+      sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
+    };
+    m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
+    m.userData.tcRole = 'detail';
+    shared.detail = m;
+  }
+  return shared.detail;
 }
 
-// ---- פנסים: עוצמה לכל קבוצה ----
-// הלוחיות (קבוצות 8/9) באותה רשת: צבע מהאטלס, התא לפי plateSeed (מזהה הרכב/הלוחית). האחורית מוארת כשהפנסים דולקים.
-const LIGHT_EMIT = `int gi = int(vGrp + 0.5);
-  if (gi < 8) {
-    // עדשה דולקת: ליבה כמעט לבנה (bloom) והצבע סביבה; כבויה — רק הצבע של העדשה
-    vec3 lc = uLC[gi] * uL[gi];
-    totalEmissiveRadiance += lc + vec3(max(lc.r, max(lc.g, lc.b))) * 0.22 * smoothstep(0.6, 1.2, uL[gi]);
-  } else if (gi == 9) totalEmissiveRadiance += diffuseColor.rgb * 0.55 * smoothstep(0.5, 1.0, uL[0]);`;
-// הדגימה מחוץ ל-if (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
-const PLATE_COLOR = `{
-    vec2 pIn = vec2(4.0 / 256.0, 4.0 / 64.0);
-    vec3 pt = texture2D(uPlateTex, uPlate.xy + (pIn + clamp(vPUv, 0.0, 1.0) * (1.0 - 2.0 * pIn)) * uPlate.zw).rgb;
-    diffuseColor.rgb = mix(diffuseColor.rgb, pt, step(7.5, vGrp));
-  }`;
+// ---------- פנסים: עוצמה לכל קבוצה + לוחיות ----------
+// עדשה (לכה) מעל מבנה פנימי: פנס ראשי — עדשות הקרנה כהות בתוך קערות כרום; אחורי/רוורס/איתות — עדשה צבעונית
+// מעל מחזיר עם פסי אור דקים (מחזירי פריזמה). דולק: ליבה בוהקת (bloom) ואחידה כמו LED.
+// הלוחיות (קבוצות 8/9) באותה רשת: צבע מהאטלס, התא לפי plateSeed. האחורית מוארת כשהפנסים דולקים.
+const LIGHT_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\n';
+const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform vec4 uPlate;\nuniform mat3 normalMatrix;\n';
+// הדגימה מחוץ לתנאים (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
+const LIGHT_COLOR = /* glsl */`
+	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
+	vec3 tcPt = texture2D( uPlateTex, uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb;
+	int tcGi = int( vGrp + 0.5 );
+	// גודל הפיקסל במטרים, והמידות של הפנס מה-UV (אם יש: u לרוחב, v לגובה, 0..1) — מהנגזרות
+	vec3 tcDpx = dFdx( vOP ), tcDpy = dFdy( vOP );
+	float tcPx = max( max( length( tcDpx ), length( tcDpy ) ), 1e-5 );
+	vec2 tcDux = dFdx( vPUv ), tcDuy = dFdy( vPUv );
+	float tcDet = tcDux.x * tcDuy.y - tcDux.y * tcDuy.x;
+	float tcHasUv = step( 1e-12, abs( tcDet ) );
+	float tcDi = tcHasUv / ( tcDet + ( 1.0 - tcHasUv ) );
+	vec3 tcDu = ( tcDpx * tcDuy.y - tcDpy * tcDux.y ) * tcDi, tcDv = ( tcDpy * tcDux.x - tcDpx * tcDuy.x ) * tcDi;
+	float tcWl = max( length( tcDu ), 1e-4 ), tcHl = max( length( tcDv ), 1e-4 );
+	// tcElem — משקל הפליטה בעוצמה מלאה; tcElemLo — בעוצמה נמוכה (אור יום: רק פס ה-LED); tcCav — המחזיר בתוך בית הפנס רואה מעט סביבה
+	float tcMet = vMR.x, tcRgh = vMR.y, tcElem = 1.0, tcElemLo = -1.0, tcCcA = 1.0, tcCav = 1.0;
+	vec2 tcTilt = vec2( 0.0 );
+	// מישור הפנס והצירים שלו במערכת המקומית: מה-UV, ואם אין — לפי הציר הדומיננטי של הנורמל
+	vec3 tcAn = abs( normalize( vON ) );
+	vec2 tcQ = vOP.xy;
+	vec3 tcU = vec3( 1.0, 0.0, 0.0 ), tcV = vec3( 0.0, 1.0, 0.0 );
+	if ( tcAn.y > max( tcAn.x, tcAn.z ) ) { tcQ = vOP.xz; tcV = vec3( 0.0, 0.0, 1.0 ); }
+	else if ( tcAn.x > tcAn.z ) { tcQ = vOP.zy; tcU = vec3( 0.0, 0.0, 1.0 ); }
+	vec2 tcPm = vec2( vPUv.x * tcWl, vPUv.y * tcHl );
+	if ( tcHasUv > 0.5 ) { tcU = tcDu / tcWl; tcV = tcDv / tcHl; tcQ = tcPm; }
+	// פסי פריזמה אופקיים (מחזיר) — נעלמים כשהפס קטן מפיקסל
+	float tcPer = 0.011;
+	float tcRf = fract( tcQ.y / tcPer ) * 2.0 - 1.0;
+	float tcRfa = smoothstep( 0.35, 0.8, tcPx / tcPer );
+	if ( tcGi >= 8 ) {
+		diffuseColor.rgb = tcPt;
+		tcMet = 0.0; tcRgh = 0.42; tcCcA = 0.3;
+	} else if ( tcGi == 0 ) {
+		float drl0 = step( 0.97, vColor.r );
+		tcMet = 1.0; tcRgh = 0.13; tcCav = 0.25;
+		diffuseColor.rgb = vec3( 0.55, 0.57, 0.6 );
+		tcElem = 0.55; tcElemLo = 0.3;
+		if ( tcHasUv > 0.5 ) {
+			// פנס מודרני: פס LED (אור יום) לאורך הקצה העליון, עדשת הקרנה (או שתיים) בתוך קערת כרום
+			float far = smoothstep( 0.004, 0.012, tcPx );
+			float drl = tcLine( abs( tcPm.y - ( tcHl - 0.009 ) ), 0.0055, tcPx ) * step( 0.045, tcHl );
+			float two = step( 0.3, tcWl );
+			float pr = clamp( tcHl * 0.28, 0.013, 0.03 );
+			float pcy = min( tcHl * 0.42, tcHl - 0.026 - pr );
+			vec2 d1 = tcPm - vec2( tcWl * mix( 0.55, 0.34, two ), pcy ), d2 = tcPm - vec2( tcWl * 0.7, pcy );
+			vec2 cc = ( two > 0.5 && dot( d2, d2 ) < dot( d1, d1 ) ) ? d2 : d1;
+			float r = length( cc );
+			float lens = ( 1.0 - smoothstep( pr * 0.72, pr * 0.72 + tcPx, r ) ) * ( 1.0 - far );
+			float ring = ( 1.0 - smoothstep( pr, pr + tcPx, r ) ) * ( 1.0 - far ) - lens;
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.014, 0.018 ), lens );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95 ), ring * 0.8 );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.88, 0.9, 0.93 ), drl );
+			tcMet = mix( mix( 1.0, 0.0, lens ), 0.0, drl );
+			tcRgh = mix( mix( 0.12, 0.04, lens ), 0.3, drl );
+			tcTilt = - normalize( cc + 1e-6 ) * ( smoothstep( pr, pr * 2.4, r ) * 0.55 * ( 1.0 - far ) * ( 1.0 - drl ) );
+			tcElem = mix( mix( 0.45, 1.8, lens ) + ring * 0.4, 1.5, drl );
+			tcElemLo = mix( 0.06, 2.6, drl );
+		} else {
+			// בלי UV: מחזיר כרום עם פסים עדינים (פנס "קלאסי")
+			tcTilt = vec2( 0.0, tcRf * 0.14 * ( 1.0 - tcRfa ) );
+			tcElem = 0.8 + 0.35 * ( 1.0 - abs( tcRf ) ) * ( 1.0 - tcRfa );
+		}
+		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.92, 0.95 ), drl0 );
+		tcMet = mix( tcMet, 0.0, drl0 ); tcRgh = mix( tcRgh, 0.3, drl0 ); tcElem = mix( tcElem, 1.4, drl0 ); tcElemLo = mix( tcElemLo, 2.6, drl0 );
+		tcCav = mix( tcCav, 1.0, drl0 );
+	} else if ( tcGi <= 4 ) {
+		// עדשה צבעונית (אדום עמוק / שקוף / ענבר) מעל מחזיר עם פסי פריזמה; עם UV — גם "צינור אור" לאורך המתאר
+		tcTilt = vec2( 0.0, tcRf * 0.32 * ( 1.0 - tcRfa ) );
+		tcMet = tcGi == 1 ? 0.45 : tcGi == 2 ? 0.9 : 0.6;
+		tcRgh = 0.12; tcCav = 0.5;
+		if ( tcGi == 2 ) diffuseColor.rgb = vec3( 0.78, 0.8, 0.82 );
+		tcElem = 0.82 + 0.3 * ( 1.0 - abs( tcRf ) ) * ( 1.0 - tcRfa );
+		if ( tcHasUv > 0.5 && tcGi == 1 ) {
+			float de = min( min( tcPm.x, tcWl - tcPm.x ), min( tcPm.y, tcHl - tcPm.y ) );
+			float guide = tcLine( abs( de - 0.011 ), 0.0035, tcPx ) * step( 0.035, min( tcWl, tcHl ) );
+			diffuseColor.rgb *= 1.0 + 0.8 * guide;
+			tcTilt *= 1.0 - guide;
+			tcRgh = mix( tcRgh, 0.2, guide );
+			tcElem = mix( tcElem * 0.75, 1.7, guide );
+		}
+	} else if ( tcGi <= 6 ) {
+		tcMet = 0.1; tcRgh = 0.14;
+	}
+`;
+const LIGHT_NORMAL = `
+	if ( dot( tcTilt, tcTilt ) > 1e-6 ) normal = normalize( normal + normalMatrix * ( tcU * tcTilt.x + tcV * tcTilt.y ) );`;
+const LIGHT_EMIT = /* glsl */`
+	if ( tcGi < 8 ) {
+		float I = uL[ tcGi ];
+		vec3 lc = uLC[ tcGi ] * ( I * mix( tcElemLo < 0.0 ? tcElem : tcElemLo, tcElem, smoothstep( 0.3, 0.9, I ) ) );
+		// ליבה כמעט לבנה (bloom) והצבע סביבה; כבוי — רק העדשה
+		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( 0.24 * smoothstep( 0.6, 1.2, I ) );
+	} else if ( tcGi == 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
+`;
+const LIGHT_ENV = /* glsl */`
+	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+	{
+		float nf = tcNight();
+		float kN = 1.0 + 3.0 * nf;
+		// המחזיר בתוך בית הפנס רואה בעיקר את הבית עצמו: החזרה מעומעמת ואפרפרה (לא צבע הקרקע)
+		radiance = mix( vec3( dot( radiance, vec3( 0.3, 0.5, 0.2 ) ) ), radiance, tcCav ) * ( kN * mix( 0.55, 1.0, tcCav ) );
+		iblIrradiance += vec3( 0.1, 0.12, 0.18 ) * nf;
+		#ifdef USE_CLEARCOAT
+			vec3 rc = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );
+			clearcoatRadiance = tcCity( rc, material.clearcoatRoughness, length( fwidth( rc ) ), envMapIntensity * kN, nf );
+		#endif
+	}
+	#endif
+`;
 export function lightMaterial(env, plateSeed) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
+  const m = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env || null, envMapIntensity: 1,
+  });
   const L = new Array(8).fill(0);
   const LC = LIGHT_COLORS.map((c) => new THREE.Color(c).multiplyScalar(3.2));
   const cell = plateCell(plateSeed);
   m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) } };
-  mrInject(m, { frag: LIGHT_EMIT, color: PLATE_COLOR, plate: true });
-  m.customProgramCacheKey = () => 'tc3d-lights';
+  m.userData.tcRole = 'lights';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, m.userData.U, SH);
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vPUv = uv; vOP = position; vON = normal;');
+    let fs = sh.fragmentShader;
+    fs = parsAt(fs, TC_DIRECT);
+    fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + LIGHT_COLOR);
+    fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
+    fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
+    fs = rep(fs, '#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + LIGHT_NORMAL);
+    fs = rep(fs, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + LIGHT_EMIT);
+    fs = rep(fs, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat *= tcCcA;\n #endif');
+    fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + LIGHT_ENV);
+    sh.fragmentShader = `#define TC_VQ ${VQ}\n` + LIGHT_FS_PARS + fs;
+  };
+  m.customProgramCacheKey = () => 'tc3d-lights-q' + VQ;
+  track(lightsAll, m);
   return m;
 }
 
-// ---- הבזקים ----
+// ---------- מפת הסביבה ----------
+// מפה משלנו (כש-render לא נתן): כיפה עם מעבר צבע וקרקע כהה (PMREM)
+let ownEnv = null;
+export function fallbackEnv(renderer) {
+  if (ownEnv || !renderer) return ownEnv;
+  const scene = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(50, 32, 16);
+  const cols = [];
+  const p = geo.attributes.position;
+  const top = new THREE.Color('#4a90d9'), hor = new THREE.Color('#dcecf5'), gnd = new THREE.Color('#4a4842'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 50;
+    if (y > 0) c.copy(hor).lerp(top, Math.pow(y, 0.6)); else c.copy(hor).lerp(gnd, Math.min(1, -y * 6));
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer);
+  ownEnv = pm.fromScene(scene, 0.02).texture;
+  pm.dispose();
+  scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  return ownEnv;
+}
+
+const _setEnvOf = (m) => { if (m.envMap !== _env) { m.envMap = _env; m.needsUpdate = true; } };
+let _env = null;
+export function setEnv(env) {
+  _env = env;
+  if (shared.detail) _setEnvOf(shared.detail);
+  glassAll.forEach(_setEnvOf);
+  lightsAll.forEach(_setEnvOf);
+  paintAll.forEach(_setEnvOf);
+}
+// כל פריים (index.js): עוצמת הסביבה של השעה — לפרטים, לזכוכית ולפנסים (הצבע מקבל אותה ישירות), ולמקדם הלילה בשיידר
+let _k = 1;
+const _setK = (m) => { m.envMapIntensity = _k; };
+export function sharedEnvIntensity(k) {
+  _k = k;
+  SH.uTcK.value = k;
+  if (shared.detail) shared.detail.envMapIntensity = k;
+  glassAll.forEach(_setK);
+  lightsAll.forEach(_setK);
+}
+
+// איכות החומרים: 'low' — בלי נצנוץ, בלי בניינים/חלונות/פנסי רחוב בהחזרה (רק שמיים, אופק וקרקע), מרווחים בלי שפה;
+// 'medium' — בלי נצנוץ ובלי רשת החלונות; 'high' (ברירת מחדל) — הכול. מחליף את התוכניות פעם אחת (לא לכל רכב).
+const _upd = (m) => { m.needsUpdate = true; };
+export function setVehicleQuality(level) {
+  const q = level === 'low' ? 0 : level === 'medium' ? 1 : 2;
+  if (q === VQ) return VQ;
+  VQ = q;
+  if (shared.detail) shared.detail.needsUpdate = true;
+  paintAll.forEach(_upd);
+  glassAll.forEach(_upd);
+  lightsAll.forEach(_upd);
+  return VQ;
+}
+
+// ---------- הבזקים ----------
 const GLOW_VS = `
 attribute vec2 aCorner; attribute float aGrp; attribute float aSize; attribute vec3 aCol; attribute float aFlat; attribute vec3 aDir;
 uniform float uL[8]; uniform float uBeam;

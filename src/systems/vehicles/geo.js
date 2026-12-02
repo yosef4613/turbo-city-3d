@@ -13,22 +13,59 @@ const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _m3 = new THREE.Matrix3();
 
+// LOOK — נתוני מראה לכל דגם (סבב 7): buildCar ממלא, החומרים (paintMaterial) קוראים לפי הסוג:
+// { gapsSide: [[z0,y0,z1,y1],…] מרווחי דלתות על הצד (במישור z–y, שני הצדדים), gapsTop: [[x0,z0,x1,z1],…] מכסה מנוע/תא מטען
+//   (במישור x–z, מלמעלה), arches: [[z, r],…] מרכזי הקשתות ורדיוס, L, W, H, belt, gc } — הכול במערכת המקומית של הרכב.
+export const LOOK = new Map();
+// lookOf(type) — מהמטמון, ואם חסר — מחושב (mesh_car.js רושם את הפונקציה). כך החומרים מקבלים את הנתונים גם כשהגאומטריה
+// נבנתה ב-Worker (geo_worker.js) — החישוב זול (צורה + פריסת דלתות, בלי גאומטריה)
+let lookProvider = null;
+export function setLookProvider(fn) { lookProvider = fn; }
+export function lookOf(type) {
+  let l = LOOK.get(type);
+  if (!l && lookProvider) { l = lookProvider(type); if (l) LOOK.set(type, l); }
+  return l || null;
+}
+
+// קבוצות האור (aGrp ברשת הפנסים): 0 פנסים ראשיים · 1 זנב/בלם · 2 רוורס · 3 איתות שמאל · 4 איתות ימין · 5 צופר אדום · 6 צופר כחול ·
+// 7 עזר (שלט, תצוגה, ענבר) · 8/9 — לא אורות: הלוחית הקדמית/האחורית (טקסטורה מהאטלס)
+export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7, plateF: 8, plateR: 9 };
+export const LIGHT_COLORS = ['#fff4e0', '#ff1a12', '#f4f4ff', '#ffa020', '#ffa020', '#ff1010', '#1a50ff', '#ffb020'];
+
+// בונה עם מערכים מוקלדים שגדלים בהכפלה (בלי push ובלי המרות — בנייה מהירה, מעט איסוף זבל)
+const LAYOUT = [['pos', 3], ['nor', 3], ['uv', 2], ['col', 3], ['msk', 1], ['mr', 2], ['grp', 1], ['ao', 1], ['tint', 1]];
 export class GeoBuilder {
-  constructor() {
-    this.pos = []; this.nor = []; this.uv = []; this.col = []; this.msk = []; this.mr = []; this.grp = [];
+  constructor(cap = 4096) {
+    this.n = 0; this.cap = cap;
+    for (const [k, w] of LAYOUT) this['_' + k] = new Float32Array(cap * w);
   }
-  get count() { return this.pos.length / 3; }
-  // a = { c:[r,g,b], m:0|1, mr:[metal,rough], g:group }
-  vert(x, y, z, nx, ny, nz, a, u = 0, w = 0) {
-    this.pos.push(x, y, z);
-    this.nor.push(nx, ny, nz);
-    this.uv.push(u, w);
-    const c = a.c || [1, 1, 1];
-    this.col.push(c[0], c[1], c[2]);
-    this.msk.push(a.m ? 1 : 0);
-    const mr = a.mr || [0, 0.6];
-    this.mr.push(mr[0], mr[1]);
-    this.grp.push(a.g || 0);
+  get count() { return this.n; }
+  _grow(min) {
+    let cap = Math.ceil(this.cap * 1.5) + 16;
+    while (cap < min) cap = Math.ceil(cap * 1.5);
+    for (const [k, w] of LAYOUT) { const a = new Float32Array(cap * w); a.set(this['_' + k].subarray(0, this.n * w)); this['_' + k] = a; }
+    this.cap = cap;
+  }
+  // המערכים בגודלם האמיתי (תצוגה, בלי העתקה)
+  get pos() { return this._pos.subarray(0, this.n * 3); }
+  get uv() { return this._uv.subarray(0, this.n * 2); }
+  // a = { c:[r,g,b], m:0|1, mr:[metal,rough], g:group, ao: 0..1 (הסתרה — רק בגוף), t: סוג זכוכית (0 עדשת פנס, 1 חלון, 2 אטום) }
+  vert(x, y, z, nx, ny, nz, a, u = 0, w = 0, ao) {
+    const i = this.n;
+    if (i >= this.cap) this._grow(i + 1);
+    const P = this._pos, N = this._nor, U = this._uv, Cc = this._col, MR = this._mr;
+    P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+    N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
+    U[i * 2] = u; U[i * 2 + 1] = w;
+    const c = a.c;
+    if (c) { Cc[i * 3] = c[0]; Cc[i * 3 + 1] = c[1]; Cc[i * 3 + 2] = c[2]; } else { Cc[i * 3] = 1; Cc[i * 3 + 1] = 1; Cc[i * 3 + 2] = 1; }
+    this._msk[i] = a.m ? 1 : 0;
+    const mr = a.mr;
+    if (mr) { MR[i * 2] = mr[0]; MR[i * 2 + 1] = mr[1]; } else { MR[i * 2] = 0; MR[i * 2 + 1] = 0.6; }
+    this._grp[i] = a.g || 0;
+    this._ao[i] = ao !== undefined ? ao : a.ao != null ? a.ao : 1;
+    this._tint[i] = a.t != null ? a.t : 1;
+    this.n = i + 1;
   }
   // גאומטריה של three (עם אינדקס או בלי) אחרי מטריצה, עם תכונות קבועות
   addGeom(g, matrix, a) {
@@ -79,25 +116,38 @@ export class GeoBuilder {
     this.vert(p2[0], p2[1], p2[2], nx, ny, nz, a);
   }
   quad(p0, p1, p2, p3, a) { this.tri(p0, p1, p2, a); this.tri(p0, p2, p3, a); }
-  // kind: 'paint' (position, normal, uv, aPaint) | 'detail' (color, aMR, aGrp) | 'plain'
+  // הזזה של כל מה שנבנה עד עכשיו
+  translate(x, y, z) {
+    const P = this._pos;
+    for (let i = 0; i < this.n * 3; i += 3) { P[i] += x; P[i + 1] += y; P[i + 2] += z; }
+  }
+  // צירוף בונה אחר (כל התכונות)
+  append(o) {
+    const m = this.n + o.n;
+    if (m > this.cap) this._grow(m);
+    for (const [k, w] of LAYOUT) this['_' + k].set(o['_' + k].subarray(0, o.n * w), this.n * w);
+    this.n = m;
+  }
+  // kind: 'paint' (position, normal, uv, aPaint, aDoor, aAO) | 'detail' (color, aMR, aGrp) | 'plain' (aDoor, aTint)
   build(kind) {
+    const n = this.n, cut = (k, w) => this['_' + k].slice(0, n * w);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(cut('pos', 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(cut('nor', 3), 3));
     if (kind === 'paint') {
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-      const n = this.count, pa = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) {
-        pa[i * 4] = this.col[i * 3]; pa[i * 4 + 1] = this.col[i * 3 + 1]; pa[i * 4 + 2] = this.col[i * 3 + 2]; pa[i * 4 + 3] = this.msk[i];
-      }
+      g.setAttribute('uv', new THREE.BufferAttribute(cut('uv', 2), 2));
+      const pa = new Float32Array(n * 4), C = this._col, Mk = this._msk;
+      for (let i = 0; i < n; i++) { pa[i * 4] = C[i * 3]; pa[i * 4 + 1] = C[i * 3 + 1]; pa[i * 4 + 2] = C[i * 3 + 2]; pa[i * 4 + 3] = Mk[i]; }
       g.setAttribute('aPaint', new THREE.BufferAttribute(pa, 4));
-      g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
+      g.setAttribute('aDoor', new THREE.BufferAttribute(cut('grp', 1), 1));
+      g.setAttribute('aAO', new THREE.BufferAttribute(cut('ao', 1), 1));
     } else if (kind === 'plain') {
-      g.setAttribute('aDoor', new THREE.Float32BufferAttribute(this.grp, 1));
+      g.setAttribute('aDoor', new THREE.BufferAttribute(cut('grp', 1), 1));
+      g.setAttribute('aTint', new THREE.BufferAttribute(cut('tint', 1), 1));
     } else if (kind === 'detail') {
-      g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-      g.setAttribute('aMR', new THREE.Float32BufferAttribute(this.mr, 2));
-      g.setAttribute('aGrp', new THREE.Float32BufferAttribute(this.grp, 1));
+      g.setAttribute('color', new THREE.BufferAttribute(cut('col', 3), 3));
+      g.setAttribute('aMR', new THREE.BufferAttribute(cut('mr', 2), 2));
+      g.setAttribute('aGrp', new THREE.BufferAttribute(cut('grp', 1), 1));
     }
     g.computeBoundingSphere();
     g.computeBoundingBox();
