@@ -279,7 +279,7 @@ export default function createRender() {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
-    water.setQuality(level);
+    water.setQuality(level, weak);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -568,7 +568,9 @@ export default function createRender() {
       cubeCam = new THREE.CubeCamera(1, 1000, cubeRT);
       envScene.add(cubeCam);
 
-      water = createWater({ quality });
+      // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
+      const wrefl = ctx.params.get('wrefl');
+      water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
       variants = createVariants({ shadows });
@@ -598,7 +600,7 @@ export default function createRender() {
         const lakes = wd && wd.water && wd.water.lakes;
         if (Array.isArray(lakes) && lakes.length) {
           scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes });
+          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
           scene.add(water.mesh);
         }
       });
@@ -748,6 +750,7 @@ export default function createRender() {
       autoHistory: auto ? auto.history() : [],
       calls: statsCache.calls,
       triangles: statsCache.triangles,
+      waterRefl: water && water.reflStats ? water.reflStats() : null,
       lost,
     }),
     dispose() {
