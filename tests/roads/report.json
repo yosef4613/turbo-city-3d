@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T08:07:19.632Z",
+ "generated": "2026-12-02T08:30:37.525Z",
  "stats": {
   "edges": 1347,
   "nodes": 960,
@@ -10,21 +10,17 @@
   "tris": 124053,
   "curbs": 125886,
   "marks": 93032,
-  "ms": 6695,
+  "ms": 6088,
   "ride": {
    "profiles": 418,
    "km": 51.6,
    "surfacePts": 199988
   },
-  "drive": {
-   "generated": "2026-12-02T07:49:12.726Z",
-   "issues": 10,
-   "blocking": 0
-  }
+  "drive": null
  },
  "bySev": {
   "high": 0,
-  "medium": 23,
+  "medium": 13,
   "low": 123
  },
  "byType": {
@@ -67,84 +63,9 @@
    "high": 0,
    "medium": 0,
    "low": 1
-  },
-  "drive_jump": {
-   "high": 0,
-   "medium": 10,
-   "low": 0
   }
  },
  "issues": [
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 3612.6,
-   "z": 1571.1,
-   "info": "מדרגה 0.19 מ' · e11 b→a · 88 קמ\"ש · בכביש (raycastGround) (×2, ba, 88–88 קמ\"ש)"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 3708.8,
-   "z": 2146.6,
-   "info": "מדרגה 0.24 מ' · e14 b→a · 90 קמ\"ש · בכביש (raycastGround) (×2, ba, 90–90 קמ\"ש)"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 3691.3,
-   "z": 2146.9,
-   "info": "מדרגה 0.11 מ' · e14 a→b · 90 קמ\"ש · בכביש (raycastGround) (×2, ab, 90–90 קמ\"ש)"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 1153.5,
-   "z": 2247.2,
-   "info": "תאוצה אנכית 6.8 מ'/שנ'² · e38 a→b · 112 קמ\"ש"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 2031.6,
-   "z": 2013.9,
-   "info": "מדרגה 0.24 מ' · e82 a→b · 60 קמ\"ש · בכביש (raycastGround) (×8, ab+ba, 60–111 קמ\"ש)"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 2034.3,
-   "z": 2043.9,
-   "info": "תאוצה אנכית 7.9 מ'/שנ'² · e83 b→a · 112 קמ\"ש"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 2022.8,
-   "z": 2049.7,
-   "info": "תאוצה אנכית 6.6 מ'/שנ'² · e86 a→b · 110 קמ\"ש"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 2041.4,
-   "z": 2227,
-   "info": "תאוצה אנכית 7.1 מ'/שנ'² · e87 a→b · 111 קמ\"ש"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 1014.2,
-   "z": 2258.8,
-   "info": "מדרגה 0.08 מ' · e197 a→b · 60 קמ\"ש · בכביש (raycastGround) (×2, ab, 60–60 קמ\"ש)"
-  },
-  {
-   "type": "drive_jump",
-   "sev": "medium",
-   "x": 1016.2,
-   "z": 2270.9,
-   "info": "מדרגה 0.08 מ' · e198 a→b · 61 קמ\"ש · בכביש (raycastGround) (×2, ab, 61–61 קמ\"ש)"
-  },
   {
    "type": "edge_gap",
    "sev": "medium",
