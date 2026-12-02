@@ -160,11 +160,11 @@ try {
   console.log('הכבישים:', JSON.stringify({ susp: routes.susp && [routes.susp.id, routes.susp.L, routes.susp.type], long: routes.long && [routes.long.id, routes.long.L, routes.long.type], hill: routes.hill && [routes.hill.id, routes.hill.L], flat: routes.flat && [routes.flat.id, routes.flat.L] }));
 
   const legs = [
-    // [שם, קטע, הפוך, מהירות, שיפוע מזערי שחייב להימדד]. סבב 5: סיפוני הגשרים נבנו מחדש בשיפוע עדין (≤ 6.6%,
-    // כ-1.5°–2.5° בפועל), ולכן על הגשרים הדרישה 1° — מספיק כדי לוודא שהרכב באמת נוטה
-    ['הגשר התלוי מעל הנהר', routes.susp, false, 50, 1],
+    // [שם, קטע, הפוך, מהירות, שיפוע מזערי שחייב להימדד]. סבב 5 (גשרים גבוהים עם מרווח שיט): הסיפונים עולים ויורדים
+    // בשיפוע של עד 6.5% (3.7°) בקשת פרבולית — על הגשרים שוב הדרישה 3°
+    ['הגשר התלוי מעל הנהר', routes.susp, false, 50, 3],
     ['הגשר התלוי — בכיוון השני', routes.susp, true, 50, 0],
-    ['גשר האי הארוך', routes.long, false, 60, 1],
+    ['גשר האי הארוך', routes.long, false, 60, 3],
     ['הרחוב התלול והמפותל בגבעות — עלייה', routes.hill, false, 35, 3],
     ['הרחוב התלול והמפותל בגבעות — ירידה', routes.hill, true, 35, 3],
   ];
