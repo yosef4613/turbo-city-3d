@@ -233,7 +233,9 @@ export default function createRender() {
     const tod = ctx.clock.tod;
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
-    if (!force && !envDirty && dt < 0.08 && Math.abs(oc - envOvercast) < 0.04) return;
+    // ב-low (סבב 4, m01): כל עדכון = קוביית שמיים + PMREM ‏(~48 קריאות ציור ומעברי טשטוש) — כל ~12 שנ' ולא כל ~5
+    const lowQ = quality === 'low';
+    if (!force && !envDirty && dt < (lowQ ? 0.2 : 0.08) && Math.abs(oc - envOvercast) < (lowQ ? 0.08 : 0.04)) return;
     // לא יותר מפעם ב-45 פריימים (כשהמחשב איטי השעה "קופצת" בין פריימים)
     if (!force && !envDirty && frames - lastEnvFrame < 45) return;
     lastEnvFrame = frames;
@@ -316,9 +318,16 @@ export default function createRender() {
     auto = createAutoQuality({ start: from, scale: resScale, maxLevel: 'high', minScale: weak ? 0.6 : 0.7 });
     return from;
   }
+  // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
+  // 300–1000 מ"ש (תחילת משחק כבדה ב-HD 620) החירום יגיב בזמן אמיתי ולא פי כמה לאט. בלולאה ידנית (?test) — real.
+  let lastWall = 0;
   function onAutoFrame(real) {
+    const now = performance.now();
+    const wall = lastWall ? (now - lastWall) / 1000 : real;
+    lastWall = now;
     if (!auto || autoFrozen || lost || document.hidden) return;
-    const r = auto.feed(real);
+    const manualLoop = !!ctx.test && !ctx.params.has('run');
+    const r = auto.feed(manualLoop ? real : Math.min(wall, 3));
     if (!r) return;
     if (r.level && r.level !== quality) { resScale = r.scale; applyQuality(r.level, true); ctx.log('איכות אוטומטית → ' + r.level + ' (' + auto.lastFps + ' fps)'); }
     else if (r.scale !== resScale) setResScale(r.scale);
@@ -535,7 +544,8 @@ export default function createRender() {
         const gl = renderer.getContext();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name);
+        // ?rsoft=0 — לבדיקות: GPU בתוכנה כאילו הוא כרטיס אמיתי (המסלול של המשחק האמיתי — האוטומטית, גודל הקנבס)
+        soft = /swiftshader|llvmpipe|softpipe|software/i.test(name) && ctx.params.get('rsoft') !== '0';
         gpuName = name;
         weak = (!soft && WEAK_GPU.test(name)) || ctx.params.get('rweak') === '1';
         if (weak) ctx.log('כרטיס מסך משולב (' + name + ') — האוטומטית מתחילה בנמוכה, רזולוציה 80%');
