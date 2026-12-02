@@ -1,63 +1,63 @@
 {
   "fps": 45,
-  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן בסבב 6 של r4-perf45 (משולשי ה-city) — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). traffic — כולל את מטוסי הצי בשדה (airport-fleet), שנראים גם מהגשר התלוי (3 קריאות, ~35k) — עד שיהיה להם LOD רחוק. city.tris — כולל את מעבר העומק המקדים של הקירות (city-prez, ~35k משולשים בשיידר עומק זול; חוסך ~מחצית מהצללת החזיתות). total.allocKBPerStep — בגשר יש התפרצות חד־פעמית של vehicles (בניית דגם מכונית חדש, ~40–50 מ\"ב) שמנפחת את הממוצע לתחנה.",
+  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן אחרי סיום r6-cpu/r6-flow ו-r4-perf45 (שער מלא על main ‏e0a9066; render — של r6-gpu, לא הודק) — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). city.tris — כולל את מעבר העומק המקדים של הקירות (city-prez, ~35k משולשים בשיידר עומק זול; חוסך ~מחצית מהצללת החזיתות). total.allocKBPerStep — בגשר יש התפרצות חד־פעמית של vehicles (בניית דגם מכונית חדש, ~40–50 מ\"ב) שמנפחת את הממוצע לתחנה.",
   "calib": {
     "refMs": 41.4
   },
   "limit": {
     "total": {
-      "calls": 70,
-      "tris": 500000,
+      "calls": 66,
+      "tris": 470000,
       "programs": 76,
-      "cpuMs": 4.6,
-      "allocKBPerStep": 360
+      "cpuMs": 4.0,
+      "allocKBPerStep": 300
     },
     "m01": {
-      "calls": 70,
-      "avgCalls": 58,
-      "tris": 490000,
+      "calls": 66,
+      "avgCalls": 56,
+      "tris": 440000,
       "canvasPx": 921600
     },
     "systems": {
       "city": {
-        "updateMs": 0.1,
-        "frameMs": 0.5,
-        "calls": 40,
-        "tris": 315000
+        "updateMs": 0.05,
+        "frameMs": 0.45,
+        "calls": 36,
+        "tris": 295000
       },
       "world": {
         "updateMs": 0.05,
-        "frameMs": 0.3,
-        "calls": 8,
+        "frameMs": 0.15,
+        "calls": 7,
         "tris": 90000
       },
       "vehicles": {
-        "updateMs": 0.65,
-        "frameMs": 0.45,
-        "calls": 15,
-        "tris": 30000
+        "updateMs": 0.55,
+        "frameMs": 0.2,
+        "calls": 10,
+        "tris": 25000
       },
       "traffic": {
-        "updateMs": 0.45,
-        "frameMs": 0.5,
-        "calls": 5,
-        "tris": 58000
+        "updateMs": 0.35,
+        "frameMs": 0.3,
+        "calls": 3,
+        "tris": 30000
       },
       "player": {
         "updateMs": 0.05,
-        "frameMs": 0.75,
+        "frameMs": 0.3,
         "calls": 8,
         "tris": 25000
       },
       "police": {
-        "updateMs": 0.6,
-        "frameMs": 0.1,
+        "updateMs": 0.4,
+        "frameMs": 0.05,
         "calls": 4,
         "tris": 5000
       },
       "missions": {
         "updateMs": 0.05,
-        "frameMs": 0.1,
+        "frameMs": 0.06,
         "calls": 6,
         "tris": 5000
       },
