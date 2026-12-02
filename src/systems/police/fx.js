@@ -306,15 +306,18 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   const dir = new THREE.Vector3();
 
   // דפוס ההבהוב: אדום — שני הבזקים, אחריו כחול — שני הבזקים (מחזור 0.7 שנ׳), לכל ניידת היסט משלה
+  // r6-cpu: התוצאה ב-flR / flB (בלי מערך וסגור לכל ניידת בכל פריים)
+  let flR = 0, flB = 0;
+  const near = { c: null, r: 0, b: 0, roofY: 0 };
+  const dbl = (k, a) => {
+    const u = k - a;
+    if (u < 0 || u >= 0.5) return 0.12;
+    return (u < 0.13) || (u >= 0.2 && u < 0.33) ? 1 : 0.35;
+  };
   function flash(t, phase) {
     const k = ((t * 1.3 + phase) % 1 + 1) % 1;
     // חצי מחזור לכל צבע: שני הבזקים חזקים ו"זנב" רך ביניהם (כמו פס LED אמיתי), כמעט אף פעם לא חושך מלא
-    const dbl = (a) => {
-      const u = k - a;
-      if (u < 0 || u >= 0.5) return 0.12;
-      return (u < 0.13) || (u >= 0.2 && u < 0.33) ? 1 : 0.35;
-    };
-    return [dbl(0), dbl(0.5)];
+    flR = dbl(k, 0); flB = dbl(k, 0.5);
   }
 
   // cars: [{x,y,z,heading,h,w,siren,phase}] בפריים (אחרי אינטרפולציה); night 0..1; camera — לבחירת האור הקרוב
@@ -325,22 +328,25 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
     const fpos = flareGeo.attributes.position.array, fcol = flareGeo.attributes.color.array;
     const poolStrength = 0.18 + night * 0.62;
     let nearest = null, nd = Infinity;
-    let bi = 0, li = 0;
+    let bi = 0, li = 0, pi = 0;
     for (let i = 0; i < nPool; i++) {
       const c = cars[i];
-      const [r, b] = c.siren ? flash(t, c.phase) : [0, 0];
+      let r = 0, b = 0;
+      if (c.siren) { flash(t, c.phase); r = flR; b = flB; }
       const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
       const rx = Math.cos(c.heading), rz = Math.sin(c.heading); // ימינה
       const R = 7.5 + c.w;
-      for (let k = 0; k < 2; k++) {
+      // שלוליות האור על הכביש (חיבורי — בלי צפירה הן שחורות ולא תורמות כלום): r6-cpu — רק ניידות עם צפירה
+      // (פחות משולשים ומילוי ב-GPU; ניידות סיור בלי צפירה — בלי שלוליות)
+      if (c.siren) for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;
         const on = k ? b : r;
         p.set(c.x + rx * side * 2.2 + fx * 0.4, c.y + 0.06, c.z + rz * side * 2.2 + fz * 0.4);
         q.setFromAxisAngle(up, -c.heading);
         m4.compose(p, q, s.set(R, 1, R * 1.25));
-        pools.setMatrixAt(i * 2 + k, m4);
+        pools.setMatrixAt(pi, m4);
         tmpC.copy(k ? BLUE : RED).multiplyScalar(on * poolStrength);
-        pools.setColorAt(i * 2 + k, tmpC);
+        pools.setColorAt(pi++, tmpC);
       }
       // הגג: בגיבוי של vehicles הקופסה גבוהה מ-h (‎0.3 + 0.97·h); ברכב האמיתי — h
       const roofY = c.y + (showOverlay ? 0.3 + c.h * 0.97 : c.h) + 0.1;
@@ -370,13 +376,13 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
       }
       if (camera && c.siren) {
         const d = (camera.position.x - c.x) ** 2 + (camera.position.z - c.z) ** 2;
-        if (d < nd) { nd = d; nearest = { c, r, b, roofY }; }
+        if (d < nd) { nd = d; near.c = c; near.r = r; near.b = b; near.roofY = roofY; nearest = near; }
       }
     }
-    pools.count = nPool * 2;
+    pools.count = pi;
     pools.instanceMatrix.needsUpdate = true;
     if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-    pools.visible = nPool > 0;
+    pools.visible = pi > 0;
     bars.count = bi;
     lenses.count = li;
     bars.instanceMatrix.needsUpdate = true;

@@ -18,9 +18,10 @@ export function createGround(ctx, tg) {
       if (cur && cur.fakeFloor && cur.water != null && h >= cur.water - 0.02) return cur.water - 6;
       return h;
     },
-    // פעם אחת לרכב בצעד
-    info(x, z, y) {
-      const o = { ...res };
+    // פעם אחת לרכב בצעד. out — אובייקט של הרכב לשימוש חוזר (r6-cpu: בלי הקצאה בכל צעד); בלי — אובייקט חדש
+    info(x, z, y, out) {
+      const o = out || {};
+      o.nx = res.nx; o.ny = res.ny; o.nz = res.nz; o.mu = res.mu; o.surf = res.surf; o.bridge = res.bridge; o.water = res.water; o.fakeFloor = res.fakeFloor;
       if (tg && tg.inside(x, z)) {
         const n = tg.normal(x, z);
         o.nx = n[0]; o.ny = n[1]; o.nz = n[2];

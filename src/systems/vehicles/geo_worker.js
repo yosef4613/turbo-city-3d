@@ -1,0 +1,43 @@
+// כלי רכב — בניית הגאומטריה של הדגמים ב-Worker (r6-cpu).
+// buildCar לוקח 40–100 מ"ש לדגם (מלא) ו-4–25 (רחוק). קודם זה קרה בחוט הראשי בפעם הראשונה שכל דגם הופיע בתנועה —
+// "תקיעה" של עשרות מ"ש באמצע נסיעה. כאן נבנים כל הדגמים ברקע מיד בעלייה; החוט הראשי רק עוטף את המערכים ב-BufferGeometry.
+// אותו קוד בדיוק (mesh_car.js) — אותה גאומטריה. הודעה: {type, lod} → {type, lod, ok, G} (המערכים מועברים, לא מועתקים).
+import { mkInfo } from './specs.js';
+import { buildCar, buildGlow, buildWheel } from './mesh_car.js';
+
+function ser(g, tr) {
+  if (!g) return null;
+  const attrs = {};
+  for (const k of Object.keys(g.attributes)) {
+    const a = g.attributes[k];
+    attrs[k] = [a.array, a.itemSize, !!a.normalized];
+    tr.add(a.array.buffer);
+  }
+  const idx = g.index ? g.index.array : null;
+  if (idx) tr.add(idx.buffer);
+  const s = g.boundingSphere;
+  return { attrs, idx, groups: g.groups.map((x) => ({ start: x.start, count: x.count, materialIndex: x.materialIndex })), bs: s ? [s.center.x, s.center.y, s.center.z, s.radius] : null };
+}
+
+self.onmessage = (e) => {
+  const { type, lod, style } = e.data || {};
+  try {
+    const info = mkInfo(type);
+    if (!info || info.kind === 'boat') { self.postMessage({ type, lod, ok: false }); return; }
+    const G = buildCar(info, lod);
+    const glow = buildGlow(G.glows, info);
+    const wheel = buildWheel(info.r, info.tw, style, lod);
+    let doorHx = null;
+    if (G.door) { const sec = G.S.section(G.door[0]); doorHx = sec.pts[9][0]; }
+    const tr = new Set();
+    const out = {
+      shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
+      flame: ser(G.flame, tr), glowGeo: ser(glow, tr), wheelGeo: ser(wheel, tr),
+      // glows — מערך עם שדה ex (נקודות הפליטה): שדה כזה לא עובר בהעתקה, אז בנפרד
+      glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: G.door, doorHx,
+    };
+    self.postMessage({ type, lod, ok: true, G: out }, [...tr]);
+  } catch (err) {
+    self.postMessage({ type, lod, ok: false, error: String(err && err.message) });
+  }
+};
