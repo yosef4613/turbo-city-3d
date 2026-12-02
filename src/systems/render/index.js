@@ -383,7 +383,7 @@ export default function createRender() {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
-    water.setQuality(level);
+    water.setQuality(level, weak);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -419,8 +419,10 @@ export default function createRender() {
     if (!on) { auto = null; resScale = 1; return; }
     const from = soft || weak ? 'low' : 'medium';
     resScale = weak ? 0.8 : 1;
-    // כרטיס משולב: הבקר לפי זמן הפריים (יעד 22 מ"ש) בטווח 50%–100% מגודל ה-CSS (pixelRatio ≤ 1 — בלי dpr 1.5)
-    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: 'high', minScale: weak ? 0.5 : 0.7 });
+    // בכרטיס משולב (HD 620) האוטומטית לא מנסה medium: המעבר הראשי שם 150–280 קריאות (מול ~110–136 ב-low) — ניסיון
+    // כזה נגמר בירידה, ולפעמים בחירום (רזולוציה 50%). הבעלים יכול לבחור medium/high ידנית בהגדרות.
+    // הרזולוציה (r6-gpu): לפי זמן הפריים (יעד 22 מ"ש), בכרטיס משולב 50%–100% מגודל ה-CSS (pixelRatio ≤ 1 — בלי dpr 1.5)
+    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: weak ? 0.5 : 0.7 });
     return from;
   }
   // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
@@ -674,7 +676,9 @@ export default function createRender() {
       cubeCam = new THREE.CubeCamera(1, 1000, cubeRT);
       envScene.add(cubeCam);
 
-      water = createWater({ quality });
+      // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
+      const wrefl = ctx.params.get('wrefl');
+      water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
       variants = createVariants({ shadows });
@@ -704,7 +708,7 @@ export default function createRender() {
         const lakes = wd && wd.water && wd.water.lakes;
         if (Array.isArray(lakes) && lakes.length) {
           scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes });
+          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
           scene.add(water.mesh);
         }
       });
@@ -856,6 +860,7 @@ export default function createRender() {
       calls: statsCache.calls,
       triangles: statsCache.triangles,
       gpuCost: statsCache.gpu || null,
+      waterRefl: water && water.reflStats ? water.reflStats() : null,
       lost,
     }),
     dispose() {

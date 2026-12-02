@@ -464,19 +464,23 @@ export function draw(ctx, id, part = 'atlas', x = 0, y = 0, w = 512, h = 512, op
    paintRow(ctx, id, x, y, W, H, fusW, tailW): הגליל של הפיוזלאז׳ (fusW × H; ‏u אף→זנב, ‏v מ-0.05- עד 1.05 — שוליים נגד התפר בשדרה),
    ארבעה ריבועי צבע (eng, t, b, u) ברוחב W − fusW − 2·tailW, וזנב שמאל / ימין (tailW × H). בלי לוגו טעון — בלי הסמלים. */
 export const ROW_V0 = -0.05, ROW_V1 = 1.05;
-export function paintRow(ctx, id, x, y, W, H, fusW, tailW) {
+//   marksOnly — השורה כבר צוירה בלי הסמלים (הלוגו הגיע עכשיו): רק הסמלים והזנבות מעליה. שדה הצבע (חישוב לכל פיקסל,
+//   ‏~280 אלף פיקסלים) לא משתנה, ובציור המלא הסמלים מצוירים אחריו בדיוק כך — אותה תוצאה בלי החישוב.
+export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false) {
   const r = parseId(id);
   if (r.kind !== 'air') throw new Error('liveries: הצי צריך עטיפה של חברה ' + id);
   const q = r.q, has = isLoaded(id), span = ROW_V1 - ROW_V0;
-  const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), ROW_V0 + (py / (H - 1)) * span));
-  ctx.drawImage(fc, x, y);
+  if (!marksOnly) {
+    const fc = paintField(fusW, H, (px, py) => field(q, px / (fusW - 1), ROW_V0 + (py / (H - 1)) * span));
+    ctx.drawImage(fc, x, y);
+  }
   if (has) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, fusW, H); ctx.clip();
     ctx.translate(x, y); ctx.scale(fusW, H); ctx.scale(1, 1 / span); ctx.translate(0, -ROW_V0);
     markFuselage(ctx, r.id, q); ctx.restore();
   }
   const sw = W - fusW - 2 * tailW, cells = [q.eng, q.t, q.b, q.u];
-  cells.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x + fusW, y + (i * H) / 4, sw, H / 4); });
+  if (!marksOnly) cells.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x + fusW, y + (i * H) / 4, sw, H / 4); });
   drawSurface(ctx, id, 'tail_left', x + W - 2 * tailW, y, tailW, H);
   drawSurface(ctx, id, 'tail_right', x + W - tailW, y, tailW, H);
 }

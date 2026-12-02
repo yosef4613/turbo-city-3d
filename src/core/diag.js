@@ -8,6 +8,9 @@
 // "בדיקת ביצועים": מסלול מצלמה קבוע (~40 שניות: מרכז העסקים, העיר העתיקה, הגשר, הנמל), ביום ובלילה, בכל רמת איכות.
 // הדוח — טקסט קריא בעברית: "העתק דוח" מעתיק, והוא נשמר ב-localStorage (‏tc3d.diag.last) ונגיש ב-?diag&last.
 // &benchsec=N — אורך כל קטע במסלול (ברירת מחדל 10; בבדיקות — קצר) · &benchq=low,medium — רק הרמות האלה.
+// סבב 6 (r6-flow): זרימה (אחוזונים של זמן הפריים, גם בנהיגה בלבד), סיכום מתחילת הריצה (היסטוגרמה, אחוז הזמן מעל 33 מ"ש,
+// 3 החלונות הגרועים של 10 שנ' עם המיקום), מיקום לכל קפיצה מעל 100 מ"ש, חשמל/סוללה, F9 / Ctrl+Shift+D — העתקת הדוח,
+// שמירה גם כשהלשונית מוסתרת. כל פריים — בלי הקצאות (מאגרים קבועים).
 import { createDiagPanel } from '../ui/diag.js';
 
 const KEY = 'tc3d.diag.last';
@@ -24,6 +27,8 @@ const ALL_RUNS = [
   { q: 'high', tod: 22 }, { q: 'medium', tod: 22 }, { q: 'low', tod: 22 },
 ];
 const QNAME = { high: 'גבוהה', medium: 'בינונית', low: 'נמוכה', auto: 'אוטומטית' };
+const WXNAME = { clear: 'בהיר', cloudy: 'מעונן', rain: 'גשם', fog: 'ערפל', storm: 'סערה' };
+const MODENAME = { pause: 'השהיה', menu: 'בתפריט', cutscene: 'קטע מצולם' };
 
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : '—');
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -49,7 +54,7 @@ export function earlyDiag() {
 }
 function safeJson(o) { try { return JSON.stringify(o).slice(0, 200); } catch { return String(o); } }
 
-export function startDiag({ early, params, systems, bus, clock, settings, loop, timings }) {
+export function startDiag({ early, params, systems, bus, clock, settings, loop, timings, idleStats = null, data = null }) {
   const T0 = early.T0;
   const R = systems.api('render');
   const renderer = R.renderer ? R.renderer() : null;
@@ -189,10 +194,135 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     };
   }
 
+  // ---------- זרימה בנהיגה (סבב 6, r6-flow) ----------
+  // רק פריימים שבהם השחקן נוהג (ברכב, מעל 2 מ'/שנ'): אחוזוני זמן הפריים, וכמה פריימים מעל 33 / 50 מ"ש לדקת נהיגה
+  const DRV_N = 8192;
+  const drvDt = new Float32Array(DRV_N), drvScratch = new Float32Array(DRV_N);
+  let drvI = 0, drvN = 0, driving = false, drvCheck = 0;
+  function checkDriving() {
+    try {
+      const P = systems.api('player');
+      if (!P || !P.mode || P.mode() !== 'drive') { driving = false; return; }
+      const p = P.position();
+      driving = !!p && Math.abs(p.speed || 0) > 2;
+    } catch { driving = false; }
+  }
+  function driveStats() {
+    const n = Math.min(drvN, DRV_N);
+    if (!n) return null;
+    for (let k = 0; k < n; k++) drvScratch[k] = drvDt[(drvI - n + k + DRV_N) % DRV_N];
+    const a = drvScratch.subarray(0, n); a.sort();
+    let sum = 0, o33 = 0, o50 = 0;
+    for (let k = 0; k < n; k++) { sum += a[k]; if (a[k] > 33.4) o33++; if (a[k] > 50) o50++; }
+    const min = sum / 60000;
+    return { frames: n, minutes: min, p50: a[Math.floor(n * 0.5)], p95: a[Math.min(n - 1, Math.floor(n * 0.95))], p99: a[Math.min(n - 1, Math.floor(n * 0.99))], max: a[n - 1], over33: o33, over50: o50, over33PerMin: o33 / Math.max(min, 1e-6), over50PerMin: o50 / Math.max(min, 1e-6) };
+  }
+
+  // ---------- איפה השחקן (למיקום של קפיצות וחלונות גרועים — נקרא לעיתים רחוקות, מותר להקצות) ----------
+  function snapOf(id) { const e = systems.entries.get(id); try { return (e && e.impl && e.impl.snapshot && e.impl.snapshot()) || {}; } catch { return {}; } }
+  function whereText() {
+    try {
+      const P = systems.api('player');
+      const p = P && P.position ? P.position() : null;
+      const sp = snapOf('player');
+      const W = systems.api('world');
+      const d = p && W && W.district ? W.district(p.x, p.z) : null;
+      const M = systems.api('missions');
+      const act = M && M.active ? M.active() : null;
+      const C = systems.api('core');
+      const mode = C && C.mode ? C.mode() : '';
+      const how = sp.state === 'drive' || (P && P.mode && P.mode() === 'drive') ? 'ברכב' : 'ברגל';
+      return `${p ? `x ${Math.round(p.x)}, z ${Math.round(p.z)}` : '?'}${d && (d.name || d.id) ? ` (${d.name || d.id})` : sp.district ? ` (${sp.district})` : ''}`
+        + ` · ${how} ${p ? Math.round(Math.abs(p.kmh != null ? p.kmh : (p.speed || 0) * 3.6)) : 0} קמ"ש · משימה ${act && act.id ? act.id : '—'}`
+        + ` · ${clock.label ? clock.label() : ''} · ${WXNAME[R.weather ? R.weather() : ''] || (R.weather ? R.weather() : '')}${mode && mode !== 'play' ? ' · ' + (MODENAME[mode] || mode) : ''}`;
+    } catch { return '?'; }
+  }
+
+  // ---------- חשמל (סוללה): על סוללה ה-HD 620 מאט מאוד ----------
+  let batt = null;
+  try {
+    if (navigator.getBattery) {
+      navigator.getBattery().then((b) => {
+        batt = b;
+        b.addEventListener('chargingchange', () => ev('power', 'חשמל: ' + powerText()));
+      }).catch(() => {});
+    }
+  } catch { /* */ }
+  function powerText() {
+    if (!batt) return navigator.getBattery ? 'לא ידוע' : 'לא ידוע (הדפדפן לא מדווח)';
+    return `${batt.charging ? 'מחובר לחשמל' : 'על סוללה (המחשב עלול להאט)'} · ${Math.round(batt.level * 100)}%`;
+  }
+
+  // ---------- מתחילת הריצה (סבב 6): היסטוגרמה של זמן הפריים, הזמן מעל 33 מ"ש, וחלונות של 10 שנ' — בלי הקצאות ----------
+  // סלים: חצי מ"ש עד 250 מ"ש, ומשם 10 מ"ש עד 5 שנ' (תקיעות ארוכות); האחרון — הכול מעבר
+  const HB = 0.5, HC = 500, HB2 = 10, HN = HC + 475;
+  const hist = new Uint32Array(HN + 1);
+  const hIdx = (ms) => (ms < 250 ? (ms / HB) | 0 : Math.min(HN, HC + (((ms - 250) / HB2) | 0)));
+  const hVal = (i) => (i < HC ? (i + 0.5) * HB : 250 + (i - HC + 0.5) * HB2);
+  const run = { frames: 0, ms: 0, o33: 0, o33Ms: 0, o50: 0, o100: 0, max: 0 };
+  const win = { t0: -1, frames: 0, ms: 0, o33Ms: 0, max: 0 };
+  const worst = []; // עד 3: { fps, o33p, max, at, where } — הגרועים (הכי מעט פריימים לשנייה)
+  let lastHitchEv = -10, hitchSupp = 0;
+  function runRecord(now, ms) {
+    hist[hIdx(ms)]++;
+    run.frames++; run.ms += ms;
+    if (ms > 33.4) { run.o33++; run.o33Ms += ms; }
+    if (ms > 50) run.o50++;
+    if (ms > 100) run.o100++;
+    if (ms > run.max) run.max = ms;
+    if (win.t0 < 0) win.t0 = now;
+    win.frames++; win.ms += ms; if (ms > 33.4) win.o33Ms += ms; if (ms > win.max) win.max = ms;
+    if (now - win.t0 >= 10) {
+      const fps = win.frames / Math.max(1e-3, win.ms / 1000);
+      if (worst.length < 3 || fps < worst[worst.length - 1].fps) {
+        worst.push({ fps, o33p: (100 * win.o33Ms) / Math.max(1, win.ms), max: win.max, at: win.t0, where: whereText() });
+        worst.sort((a, b) => a.fps - b.fps);
+        if (worst.length > 3) worst.length = 3;
+      }
+      win.t0 = now; win.frames = 0; win.ms = 0; win.o33Ms = 0; win.max = 0;
+    }
+    // קפיצה מעל 100 מ"ש — לאירועים, עם המיקום (לכל היותר אחת ל-2 שנ'; השאר נספרות)
+    if (ms > 100) {
+      if (now - lastHitchEv >= 2) { lastHitchEv = now; ev('hitch', `פריים של ${Math.round(ms)} מ"ש${hitchSupp ? ` (ועוד ${hitchSupp} מאז הקודמת)` : ''} · ${whereText()}`); hitchSupp = 0; } else hitchSupp++;
+    }
+  }
+  function histPct(p) {
+    const target = Math.max(1, Math.ceil(p * run.frames));
+    let c = 0;
+    for (let i = 0; i <= HN; i++) { c += hist[i]; if (c >= target) return i === HN ? run.max : Math.min(run.max, hVal(i)); }
+    return run.max;
+  }
+
   // ---------- קצב פריימים ----------
-  const ft = []; // [t, dt] של 10 השניות האחרונות
-  let frames = 0, sampleClock = 0, lastPanel = 0, lastSave = 0, timingAcc = {}, timingFrames = 0;
-  function fpsStats(list = ft) {
+  // 10 השניות האחרונות — מאגר טבעתי (בלי מערך חדש לכל פריים)
+  const FT_N = 4096;
+  const ftT = new Float64Array(FT_N), ftD = new Float32Array(FT_N), ftS = new Float32Array(FT_N);
+  let ftI = 0, ftC = 0;
+  function ftPush(t, dt) { ftT[ftI] = t; ftD[ftI] = dt; ftI = (ftI + 1) % FT_N; if (ftC < FT_N) ftC++; }
+  function fpsRing() {
+    const now = (performance.now() - T0) / 1000;
+    let n = 0;
+    while (n < ftC && now - ftT[(ftI - 1 - n + FT_N) % FT_N] <= WIN) n++;
+    if (!n) return { avg: 0, min: 0, low1: 0, maxMs: 0, hitches: 0 };
+    const at = (k) => (ftI - n + k + FT_N) % FT_N; // k=0 — הישן
+    let sum = 0, maxDt = 0, hitches = 0, min = Infinity, j = 0, acc = 0;
+    const t0 = ftT[at(0)];
+    for (let k = 0; k < n; k++) {
+      const dt = ftD[at(k)];
+      sum += dt; if (dt > maxDt) maxDt = dt; if (dt > 0.05) hitches++;
+      ftS[k] = dt;
+      acc += dt;
+      while (acc > 1 && j < k) { acc -= ftD[at(j)]; j++; }
+      if (ftT[at(k)] - t0 >= 1) min = Math.min(min, (k - j + 1) / Math.max(acc, 1e-3));
+    }
+    if (!Number.isFinite(min)) min = n / Math.max(sum, 1e-3);
+    const a = ftS.subarray(0, n); a.sort();
+    const p99 = a[Math.max(0, n - 1 - Math.floor(n * 0.01))];
+    return { avg: n / Math.max(sum, 1e-3), min, low1: 1 / Math.max(p99, 1e-4), maxMs: maxDt * 1000, hitches };
+  }
+  let frames = 0, sampleClock = 0, lastPanel = 0, lastSave = 0, timingFrames = 0;
+  const timingAcc = {};
+  function fpsStats(list) {
     if (!list.length) return { avg: 0, min: 0, low1: 0, maxMs: 0, hitches: 0 };
     let sum = 0, maxDt = 0, hitches = 0;
     for (const [, dt] of list) { sum += dt; if (dt > maxDt) maxDt = dt; if (dt > 0.05) hitches++; }
@@ -235,7 +365,7 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   function current() {
     const s = snap();
     const info = renderer ? renderer.info : null;
-    const st = fpsStats();
+    const st = fpsRing();
     const pm = performance.memory;
     const tm = {};
     for (const id in timingAcc) tm[id] = { u: timingAcc[id].u / Math.max(1, timingFrames), f: timingAcc[id].f / Math.max(1, timingFrames) };
@@ -251,6 +381,9 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       black: { ...black }, timing: tm, statuses: systems.statuses(), tod: clock.label ? clock.label() : '', weather: R.weather ? R.weather() : '',
       up: performance.now() - T0, autoHistory: s.autoHistory || [], weak: !!s.weak, logDepth: !!s.logDepth,
       split: splitStats(),
+      flow: loop.flow ? loop.flow(600) : null, drive: driveStats(), power: powerText(),
+      run: run.frames ? { frames: run.frames, minutes: run.ms / 60000, fps: run.frames / Math.max(1e-3, run.ms / 1000), p50: histPct(0.5), p95: histPct(0.95), p99: histPct(0.99), o33p: (100 * run.o33Ms) / Math.max(1, run.ms), o33: run.o33, o50: run.o50, o100: run.o100, max: run.max } : null,
+      idle: idleStats ? { ...idleStats } : null,
     };
   }
 
@@ -295,16 +428,46 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     L.push(`WebGL: ${GPU.version} · טקסטורה מרבית ${GPU.maxTex} · MSAA עד ${GPU.maxSamples} · הרחבות: ${(GPU.exts || []).join(', ') || '—'}`);
     L.push(`דפדפן: ${BROWSER.short} · ${BROWSER.platform} · ליבות ${BROWSER.cores}${BROWSER.mem ? ' · זיכרון ~' + BROWSER.mem + ' ג"ב' : ''}`);
     L.push(`מסך: חלון ${innerWidth}×${innerHeight}, מסך ${screen.width}×${screen.height}, DPR ${devicePixelRatio} · קנבס ${c.canvas[0]}×${c.canvas[1]} (pixelRatio ${c.pixelRatio})`);
+    L.push(`חשמל: ${c.power}`);
     L.push('');
+    if (c.run) {
+      const r = c.run;
+      L.push('== מתחילת הריצה ==');
+      L.push(`${fmt(r.minutes, 1)} דק׳, ${r.frames} פריימים · ממוצע ${fmt(r.fps, 1)} fps · זמן פריים p50 ${fmt(r.p50, 1)} · p95 ${fmt(r.p95, 1)} · p99 ${fmt(r.p99, 1)} · מרבי ${fmt(r.max)} מ"ש`
+        + ` · מעל 33 מ"ש: ${r.o33} פריימים (${fmt(r.o33p, 1)}% מהזמן) · מעל 50: ${r.o50} · מעל 100: ${r.o100}`);
+      if (worst.length) {
+        L.push('3 החלונות הגרועים (10 שנ׳ כל אחד):');
+        worst.forEach((w, i) => L.push(`  ${i + 1}. ${mmss(w.at * 1000)} · ${fmt(w.fps, 1)} fps · ${fmt(w.o33p)}% מהזמן מעל 33 מ"ש · פריים ארוך ${fmt(w.max)} מ"ש · ${w.where}`));
+      }
+      L.push('');
+    }
     L.push('== עכשיו ==');
+    L.push(`איפה: ${whereText()}`);
     L.push(`איכות: ${QNAME[c.quality] || c.quality}${c.auto ? ` (אוטומטית, רזולוציה ${Math.round(c.resScale * 100)}%)` : ''} · הגדרה: ${QNAME[c.setting] || c.setting}${c.weak ? ' · כרטיס משולב (מתחילים נמוך)' : ''} · עומק לוגריתמי: ${c.logDepth ? 'כן' : 'לא (?ldb=0)'}`);
     L.push(`קצב: עכשיו ${c.fpsNow} · ב-10 שנ׳: ממוצע ${fmt(c.fps.avg, 1)}, מינימום ${fmt(c.fps.min, 1)}, 1% נמוך ${fmt(c.fps.low1, 1)}, פריים ארוך ${fmt(c.fps.maxMs)} מ"ש, קפיצות (>50 מ"ש) ${c.fps.hitches}`);
+    if (c.flow && c.flow.frames) {
+      const f = c.flow;
+      L.push(`זרימה (${f.frames} הפריימים האחרונים): זמן פריים p50 ${fmt(f.p50, 1)} · p95 ${fmt(f.p95, 1)} · p99 ${fmt(f.p99, 1)} · מרבי ${fmt(f.max)} מ"ש · מעל 33 מ"ש: ${f.over33}, מעל 50: ${f.over50} · CPU של המשחק p95 ${fmt(f.cpu.p95, 1)} / p99 ${fmt(f.cpu.p99, 1)} / מרבי ${fmt(f.cpu.max, 1)} מ"ש`);
+    }
+    if (c.drive) {
+      const d = c.drive;
+      L.push(`זרימה בנהיגה (${fmt(d.minutes, 1)} דק׳, ${d.frames} פריימים): p50 ${fmt(d.p50, 1)} · p95 ${fmt(d.p95, 1)} · p99 ${fmt(d.p99, 1)} · מרבי ${fmt(d.max)} מ"ש · מעל 33 מ"ש: ${d.over33} (${fmt(d.over33PerMin, 1)} לדקה) · מעל 50: ${d.over50} (${fmt(d.over50PerMin, 1)} לדקה)`);
+    }
+    if (data && data.loads) {
+      const ld = data.loads();
+      const late = ld.filter((x) => x.late);
+      const big = ld.filter((x) => !x.late).sort((a, b) => b.parseMs - a.parseMs).slice(0, 4);
+      L.push(`קבצי נתונים: ${ld.length} (פענוח ${fmt(ld.reduce((a, x) => a + x.parseMs, 0))} מ"ש${big.length ? '; הכבדים: ' + big.map((x) => `${x.path} ${x.kb} ק"ב/${fmt(x.parseMs, 1)}`).join(', ') : ''})`
+        + ` · בזמן משחק: ${late.length ? late.map((x) => `${x.path} ${x.kb} ק"ב/${fmt(x.parseMs, 1)} מ"ש`).join(', ') : 'אין'}`);
+    }
+    if (c.idle) L.push(`עבודה דחויה (idle): רצו ${c.idle.ran}, בכוח ${c.idle.forced}, ממתינות ${c.idle.pending}, מרבי לפריים ${fmt(c.idle.maxMs, 1)} מ"ש, חרגו מ-2 מ"ש: ${c.idle.over}${c.idle.slow ? ` (הכבדה: ${c.idle.slow} ${fmt(c.idle.slowMs, 1)} מ"ש)` : ''}`);
     L.push(`ציור: ${c.calls} קריאות, ${fmt(c.triangles / 1e6, 2)} מיליון משולשים · גיאומטריות ${c.geometries} · טקסטורות ${c.textures} · תוכניות שיידר ${c.programs}`);
     if (E) L.push(`זיכרון GPU (הערכה): טקסטורות ${fmt(E.texMB)} מ"ב (${E.texCount}) · גיאומטריה ${fmt(E.geoMB)} מ"ב (${E.geoCount}) · מאגרי ציור ~${fmt(E.rtMB)} מ"ב · צללים ${fmt(E.shadowMB)} מ"ב`);
     if (c.js) L.push(`זיכרון JS: ${fmt(c.js.used)} מ"ב בשימוש מתוך ${fmt(c.js.total)} (גבול ${fmt(c.js.limit)})`);
     L.push(`הקשר WebGL: אבד ${c.lost} פעמים, שוחזר ${c.restored}${ctxLog.longest ? `, השחזור הארוך ${fmt(ctxLog.longest / 1000, 1)} שנ׳` : ''}${c.isLost ? ' · אבוד עכשיו!' : ''}`);
     L.push(`מסך שחור: ${c.black.black} דגימות שחורות מתוך ${c.black.samples} (רצף מרבי ${c.black.maxStreak})`);
-    if (timings && timings.prewarm) L.push(`טעינה: ${fmt(timings.loadMs / 1000, 1)} שנ׳ · קומפילציה מראש ${timings.prewarm.ms || 0} מ"ש (${timings.prewarm.programs || 0} תוכניות${timings.prewarm.parallel ? ', במקביל — KHR_parallel_shader_compile' : ''})`);
+    if (timings && timings.prewarm) L.push(`טעינה: ${fmt(timings.loadMs / 1000, 1)} שנ׳ · קומפילציה מראש ${timings.prewarm.ms || 0} מ"ש (${timings.prewarm.programs || 0} תוכניות${timings.prewarm.parallel ? ', במקביל — KHR_parallel_shader_compile' : ''})`
+      + (timings.prewarmMs != null ? ` · הכנה (כל המערכות) ${Math.round(timings.prewarmMs)} מ"ש · התייצבות ${Math.round(timings.settleMs || 0)} מ"ש (${timings.settleFrames || 0} פריימים)` : ''));
     if (systems.initTimes) {
       const it = Object.entries(systems.initTimes()).filter(([, v]) => v >= 50).sort((a, b) => b[1] - a[1]);
       if (it.length) L.push('טעינה לפי מערכת (מ"ש): ' + it.map(([k, v]) => `${k} ${v}`).join(' · ') + (timings && timings.dataMs ? ` · נתונים ${Math.round(timings.dataMs)}` : ''));
@@ -467,9 +630,14 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     frames++;
     endGpu();
     recordSplit(now, real);
-    if (real > 0 && real < 1) { ft.push([now, real]); while (ft.length && now - ft[0][0] > WIN) ft.shift(); }
-    const tk = systems.takeTiming();
-    for (const id in tk) { const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 }); a.u += tk[id].u; a.f += tk[id].f; }
+    // הזמן האמיתי של הפריים (הלולאה חותכת את real ל-250 מ"ש; תקיעה של 2 שנ' צריכה להיראות כמו שהיא)
+    const rawMs = loop.stats && loop.stats.rawMs > 0 ? loop.stats.rawMs : real * 1000;
+    if (real > 0 && real < 1) ftPush(now, real);
+    if (rawMs > 0 && rawMs < 30000 && !document.hidden) runRecord(now, rawMs);
+    if (++drvCheck >= 10) { drvCheck = 0; checkDriving(); }
+    if (driving && rawMs > 0 && rawMs < 30000) { drvDt[drvI] = rawMs; drvI = (drvI + 1) % DRV_N; drvN++; }
+    if (systems.addTimingTo) systems.addTimingTo(timingAcc);
+    else { const tk = systems.takeTiming(); for (const id in tk) { const a = timingAcc[id] || (timingAcc[id] = { u: 0, f: 0 }); a.u += tk[id].u; a.f += tk[id].f; } }
     timingFrames++;
     if (bench) benchFrame(real);
     sampleClock += real;
@@ -478,7 +646,8 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       lastPanel = now;
       if (panel) panel.update(current(), benchProgress());
       // הזמנים: ממוצע של החצי שנייה האחרונה
-      timingAcc = {}; timingFrames = 0;
+      for (const id in timingAcc) { timingAcc[id].u = 0; timingAcc[id].f = 0; }
+      timingFrames = 0;
     }
     // שמירה אוטומטית (כדי שאחרי מסך שחור/קריסה הדוח יחכה ב-?diag&last); עם &last — לא דורסים את הדוח הישן
     if (autoSave && now - lastSave >= 30) { lastSave = now; saveReport(); }
@@ -494,6 +663,15 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
   });
   ev('start', 'מצב אבחון פעיל');
   window.addEventListener('beforeunload', () => { if (autoSave) saveReport(); });
+  // גם כשהלשונית מוסתרת / נסגרת בנייד (beforeunload לא תמיד נקרא) — הדוח נשמר
+  window.addEventListener('pagehide', () => { if (autoSave) saveReport(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && autoSave) saveReport(); });
+  // F9 (או Ctrl+Shift+D) — מעתיק את הדוח בלי לפתוח את הלוח
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'F9' && !(e.ctrlKey && e.shiftKey && e.code === 'KeyD')) return;
+    e.preventDefault();
+    copyReport().then((ok) => { if (panel && panel.flash) panel.flash(ok ? 'הדוח הועתק' : 'ההעתקה נחסמה — הדוח נשמר (?diag&last)'); });
+  });
 
   return { frame, beginFrame, split: splitStats, report: reportText, current, startBench, cancelBench: () => bench && finishBench(true), copy: copyReport, save: saveReport, testLose, get benching() { return !!bench; }, get benchResult() { return benchResult; } };
 }
