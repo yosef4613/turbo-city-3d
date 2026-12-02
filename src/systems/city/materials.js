@@ -30,17 +30,20 @@ export const U = {
   uLampGrid: { value: new THREE.Vector4(0, 0, 1 / 16, 0) },
   uLampCol: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   uLampSlots: { value: 0 },
+  // סבב 6: מתגי "זול" (מילוי פיקסלים על GPU משולב) — x רעש (vnoise/fbm2 → קבוע), y השתקפות השמיים המזויפת בזכוכית,
+  // z חדרים בחלונות (interior mapping), w אור הפנסים על הקירות. ענף לפי uniform — בלי וריאנט שיידר. city.setCheap()
+  uCheap: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 const COMMON = /* glsl */`
 uniform float uNight; uniform float uLit; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol;
-uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist;
+uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist; uniform vec4 uCheap;
 varying vec2 vFac; varying vec4 vPar; varying vec3 vWPos;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float vnoise(vec2 p){ if (uCheap.x > 0.5) return 0.5; vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-float fbm2(vec2 p){ return vnoise(p) * 0.6 + vnoise(p * 2.13 + 7.1) * 0.3 + vnoise(p * 4.7 + 3.3) * 0.1; }
+float fbm2(vec2 p){ if (uCheap.x > 0.5) return 0.5; return vnoise(p) * 0.6 + vnoise(p * 2.13 + 7.1) * 0.3 + vnoise(p * 4.7 + 3.3) * 0.1; }
 // aa > 0 תמיד (סבב 3): smoothstep עם קצוות זהים = חלוקה באפס בזמן קומפילציה (D3D11 X4008 ב-Windows)
 float bmask(vec2 p, vec2 lo, vec2 hi, vec2 aa){ aa = max(aa, vec2(1e-4)); vec2 a = smoothstep(lo - aa, lo + aa, p) * (1.0 - smoothstep(hi - aa, hi + aa, p)); return a.x * a.y; }
 vec3 skyRefl(vec3 r){
@@ -401,7 +404,7 @@ float rId = tower ? h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr)) : rnd;
 float rId2 = h31(vec3(seed + 3.0, floor(f.x * (tower ? 0.5 : 1.0)) + 7.0, flr + 13.0));
 // גוון החדר: בז' חם, לבן, ירקרק-אפור, תכלת
 vec3 roomTint = rId2 < 0.35 ? vec3(0.86, 0.76, 0.62) : rId2 < 0.6 ? vec3(0.88, 0.86, 0.82) : rId2 < 0.8 ? vec3(0.70, 0.76, 0.66) : vec3(0.66, 0.74, 0.82);
-float useIM = glass > 0.01 ? (1.0 - far) * (1.0 - smoothstep(uIntDist * 0.75, uIntDist, camD)) : 0.0;
+float useIM = glass > 0.01 && uCheap.z < 0.5 ? (1.0 - far) * (1.0 - smoothstep(uIntDist * 0.75, uIntDist, camD)) : 0.0;
 vec3 roomL = roomTint * vec3(0.78, 0.74, 0.70);   // ממוצע (מרחוק)
 float lamp = 1.0;
 if (useIM > 0.0) {
@@ -496,7 +499,7 @@ float cGlass = glass; float cJit = jit;
 
 // סבב 4: פנסי הרחוב מאירים גם את הקירות והקומות התחתונות (אותה טקסטורת פנסים כמו בקרקע; לא אורות אמיתיים)
 const FACADE_LAMP = /* glsl */`
-if (uNight > 0.004 && vWPos.y < 40.0) {
+if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
   vec3 fNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
   vec3 fl = lampLight(vWPos, fNw) * uNight;
   totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
@@ -512,7 +515,7 @@ function patchFacade(mat) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;\n' + FACADE_LAMP)
       .replace('#include <opaque_fragment>', /* glsl */`
-        {
+        if (uCheap.y < 0.5 && cGlass > 0.001) {
           vec3 Nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
           vec3 Vw = normalize((vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
           vec3 R = reflect(Vw, Nw);

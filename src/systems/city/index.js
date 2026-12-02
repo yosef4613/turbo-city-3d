@@ -41,7 +41,8 @@ const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (�
 // עומק ~130 מ' בחרוט הראייה — הפינות הרחוקות ~190 מ' מהמצלמה); נבנית מחדש כל SH_MOVE מ'; צל ארוך לכל היותר SH_MAXLEN
 const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 24000;
 // סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
-const INT_DIST = { high: 420, medium: 280, low: 110 };
+// סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
+const INT_DIST = { high: 420, medium: 280, low: 60 };
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {
@@ -97,6 +98,31 @@ export default function create() {
   let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let brandsP = null; // טעינת קבצי המותגים (prewarm ממתין לה)
+  let cheapManual = false; // setCheap נקרא — ברירת המחדל לפי האיכות לא דורסת
+  // סבב 6 — מעבר עומק מקדים לקירות: בתוך אריח (500 מ') הבניינים לא ממוינים לפי המרחק, וכל פיקסל של חזית הוצלל בממוצע
+  // 2.1–2.2 פעמים (נמדד: s3, s8, s1) — והחזיתות הן 55–60% מעלות המילוי על HD 620 (r6-gpu). לכל רשת קירות — אחות
+  // שמציירת רק עומק (אותה גיאומטריה ואותו drawRange), לפני כל השאר (renderOrder); אחריה השיידר היקר רץ רק על הפיקסל
+  // הקרוב (וגם הקרקע שמאחורי הבניינים נדחית). ‏polygonOffset דוחף את העומק המקדים מעט אחורה — המעבר הרגיל (LessEqual)
+  // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
+  // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
+  const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  let prezOn = true;
+  const prezMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  prezMat.name = 'city-prez';
+  // geo — גיאומטריה משלה (אותם מאגרים, טווח אחר): רק החוסמים הגדולים — הבניינים ברמה 0, "שאר רחב"+מפושטים ברמה 1
+  // (בלי מעקות, פרטים קטנים ו"שאר דק": מעט פיקסלים, והמשולשים שלהם היו מוכפלים — +60k במשולשי השער)
+  function addPrez(m, t, geo) {
+    const p = new THREE.Mesh(geo, prezMat);
+    p.name = 'city-prez' + m.name.slice('city-walls'.length);
+    p.matrixAutoUpdate = false;
+    p.castShadow = false; p.receiveShadow = false;
+    p.userData.tcShadowSet = true;
+    p.renderOrder = -10;
+    p.visible = false;
+    root.add(p);
+    prez.push([m, p, t]);
+    return p;
+  }
   let tick = 0;
   let districts = [];
   const signs = [];
@@ -413,6 +439,23 @@ export default function create() {
     },
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
+    // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
+    // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
+    setCheap(o) {
+      cheapManual = true;
+      const v = U.uCheap.value;
+      if (o && typeof o === 'object') {
+        if ('noise' in o) v.x = o.noise ? 1 : 0;
+        if ('env' in o) v.y = o.env ? 1 : 0;
+        if ('interior' in o) v.z = o.interior ? 1 : 0;
+        if ('lamps' in o) v.w = o.lamps ? 1 : 0;
+      }
+      return api.cheap();
+    },
+    cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
+    // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
+    setPrepass(on) { prezOn = !!on; syncPrez(); return prezOn; },
+    prepass: () => prezOn,
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -543,6 +586,9 @@ export default function create() {
           root.add(m);
           t.meshes.push(m);
           t.wm = m;
+          // [רמה 0: הבניינים המלאים | רמה 1: "שאר רחב" + המפושטים] — רציפים בשני הצדדים (A ישר, B במראה)
+          t.pz = t === pr.A ? [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1)] : [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1)];
+          t.pm = addPrez(m, t, share(wAttr, [t.pz[0], t.pz[1]], t.wBox));
         }
         if (gr[1] > 0) {
           tris += gr[1] / 3;
@@ -767,11 +813,15 @@ export default function create() {
     t.lod = lod;
     const o = lod * 2;
     if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
+    if (t.pm) { const p = lod >= 1 ? 2 : 0; t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]); }
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
   // אריח שכולו מעבר ל-camera.far (ב-low — טווח הראייה של render, העיר כבר נמזגה לאובך) — מוסתר: three בודק כדור
   // של ~350 מ' סביב אריח של 500 מ', ולכן אריחים עד ~1.7 ק"מ עברו את הבדיקה ונצבעו בצבע האובך (סבב 6: ‎~20–40k משולשים)
+  function syncPrez() {
+    for (let k = 0; k < prez.length; k++) { const e = prez[k], v = prezOn && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
+  }
   const TH = [0, 0, 0];
   function updateLod(cam, camObj) {
     const far = camObj && camObj.far > 0 ? camObj.far : Infinity;
@@ -815,6 +865,7 @@ export default function create() {
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
+    syncPrez();
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {
@@ -873,7 +924,8 @@ export default function create() {
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
   // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
-  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [4, 300] };
+  // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 200] };
   function setQuality(q) {
     detailDist = DETAIL[q] || DETAIL.high;
     setDetailSize(DCELL[q] || DCELL.high);
@@ -882,6 +934,9 @@ export default function create() {
     far2Dist = FAR2[q] || FAR2.high;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
+    // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
+    if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
     if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
     const lq = LAMP_Q[q] || LAMP_Q.high;
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
@@ -903,6 +958,8 @@ export default function create() {
       }
       graph = world.roads;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
+      if (ctx.params && ctx.params.get && ctx.params.get('cityprez') === '0') prezOn = false;
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }

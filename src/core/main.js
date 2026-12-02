@@ -118,6 +118,12 @@ async function boot() {
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
   if (!TEST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
+  // עובדות על המחשב — ל-ui (אזהרה כשבוחרים איכות גבוהה בכרטיס משולב): settings.get('gpuWeak') / get('gpuName')
+  try {
+    const re = systems.entries.get('render');
+    const rs = re && re.impl && re.impl.snapshot ? re.impl.snapshot() : null;
+    if (rs) { settings.setRuntime('gpuWeak', !!rs.weak); settings.setRuntime('gpuName', rs.gpu || ''); }
+  } catch { /* render בגיבוי — בלי הדגלים */ }
 
   // הכנה לפני שמסך הטעינה נעלם: נכסים של המערכות (במקביל) ואז קומפילציית כל השיידרים מראש (render) — בלי "קפיצות"
   // באמצע נסיעה
@@ -129,6 +135,7 @@ async function boot() {
   const loop = createLoop({
     manual: TEST && !params.has('run'),
     update(dt) {
+      clock.catchUp = loop.stats.stepLeft > 0;
       if (!engine.paused) clock.advance(dt);
       systems.update(dt, engine.paused);
       input.endStep();

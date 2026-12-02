@@ -33,10 +33,17 @@ function migrate(stored) {
   return s;
 }
 
+// ערכים "של ריצה" (סבב 6, r6-flow): עובדות על המחשב שהליבה קובעת אחרי שהמערכות עלו — לא נשמרים ולא נכנסים ל-all().
+// gpuWeak — כרטיס מסך משולב/חלש (לפי הזיהוי של render; למשל Intel HD 620): ui מזהיר כשבוחרים ידנית medium/high.
+// gpuName — שם הכרטיס כפי שהדפדפן מדווח.
+export const RUNTIME_KEYS = ['gpuWeak', 'gpuName'];
 export function createSettings(storage, bus) {
   const s = { ...DEFAULT_SETTINGS, ...migrate(storage.get('settings')) };
+  const rt = Object.create(null);
   return {
-    get: (k) => s[k],
+    get: (k) => (k in rt ? rt[k] : s[k]),
+    // רק הליבה קוראת לזה (main.js)
+    setRuntime(k, v) { if (rt[k] === v) return; rt[k] = v; bus.emit('settings:changed', { key: k, value: v }); },
     all: () => ({ ...s }),
     set(k, v) {
       if (s[k] === v) return;

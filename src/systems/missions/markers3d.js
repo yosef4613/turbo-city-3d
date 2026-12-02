@@ -230,8 +230,7 @@ export function createMarkers3d(heightAt) {
       if (label.visible) {
         const key = opts.label + '|' + color;
         if (g.userData.labelKey !== key) {
-          if (label.material.map) label.material.map.dispose();
-          const L = labelTexture(opts.label, color);
+          const L = labelFor(opts.label, color);
           label.material.map = L.tex; label.material.needsUpdate = true;
           g.userData.labelKey = key; g.userData.aspect = L.aspect;
         }
@@ -293,13 +292,47 @@ export function createMarkers3d(heightAt) {
     return used.beacon + used.gate * 2 + used.page * 2;
   }
 
+  // הטקסטורות של השלטים — לפי הטקסט (לא נבנות מחדש כשהסדר של הנקודות משתנה)
+  const labelCache = new Map();
+  function labelFor(text, color) {
+    const k = text + '|' + color;
+    let L = labelCache.get(k);
+    if (!L) {
+      if (labelCache.size > 24) { for (const v of labelCache.values()) v.tex.dispose(); labelCache.clear(); }
+      L = labelTexture(text, color);
+      labelCache.set(k, L);
+    }
+    return L;
+  }
+
+  // חימום מראש: עצם אחד מכל סוג (עמוד אור עם שלט, שער, דף יומן) ו-renderer.compile — כדי שהשיידרים לא יתקמפלו
+  // באמצע נסיעה כשסוג חדש מופיע לראשונה (r6-flow: פריים של 126 מ"ש בנמל)
+  function prewarm(renderer, camera) {
+    if (!renderer || !camera || typeof renderer.compile !== 'function') return false;
+    for (let i = 0; i < 3; i++) take('beacon', i, beacon);
+    take('gate', 0, gate);
+    for (let i = 0; i < 2; i++) take('page', i, page);
+    const b = pools.beacon[0].userData;
+    const L = labelFor('G', '#f2c14e');
+    b.label.material.map = L.tex; b.label.material.needsUpdate = true; b.label.visible = true; b.icon.visible = true;
+    b.labelKey = 'G|#f2c14e'; b.aspect = L.aspect;
+    root.updateMatrixWorld(true);
+    let ok = true;
+    try { renderer.compile(root, camera); } catch { ok = false; }
+    for (const k of Object.keys(pools)) for (const o of pools[k]) o.visible = false;
+    b.label.visible = false;
+    return ok;
+  }
+
   function dispose() {
+    for (const v of labelCache.values()) v.tex.dispose();
+    labelCache.clear();
     root.traverse((o) => {
-      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      if (o.material) { if (o.material.map && !o.isSprite) o.material.map.dispose(); o.material.dispose(); }
     });
     for (const g of [beamGeo, ringGeo, gateGeo, iconGeo, pageGeo, glowGeo]) g.dispose();
     if (pageTex) pageTex.dispose();
   }
 
-  return { root, update, dispose, count: () => pools.beacon.length + pools.gate.length + pools.page.length };
+  return { root, update, dispose, prewarm, count: () => pools.beacon.length + pools.gate.length + pools.page.length };
 }
