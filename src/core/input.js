@@ -48,6 +48,7 @@ export function createInput(target = window) {
   const kd = (e) => onKey(e, true);
   const ku = (e) => onKey(e, false);
   const blur = () => keys.clear();
+  const vis = () => { if (document.hidden) keys.clear(); }; // מעבר לכרטיסייה אחרת — keyup לא יגיע
   const mm = (e) => {
     mouse.dx += e.movementX || 0;
     mouse.dy += e.movementY || 0;
@@ -60,6 +61,7 @@ export function createInput(target = window) {
   target.addEventListener('keydown', kd);
   target.addEventListener('keyup', ku);
   target.addEventListener('blur', blur);
+  document.addEventListener('visibilitychange', vis);
   target.addEventListener('mousemove', mm);
   target.addEventListener('mousedown', md);
   target.addEventListener('mouseup', mu);
@@ -98,6 +100,8 @@ export function createInput(target = window) {
       } else virtual.delete(a);
     },
     clearVirtual() { virtual.clear(); },
+    // שחרור כל המקשים האמיתיים (מעבר תפריט ↔ משחק / סרט): מקש שנשאר "לחוץ" לא ימשיך לנהוג לבד. מקש שעדיין מוחזק חוזר בחזרה האוטומטית
+    clearKeys() { keys.clear(); },
     // מקלדת אמיתית מושבתת (למשל במצב בדיקה, או כשהטלפון פתוח ושדה טקסט פעיל)
     setEnabled(v) { enabled = !!v; if (!v) keys.clear(); },
     requestPointerLock(el) {
@@ -107,6 +111,7 @@ export function createInput(target = window) {
       target.removeEventListener('keydown', kd);
       target.removeEventListener('keyup', ku);
       target.removeEventListener('blur', blur);
+      document.removeEventListener('visibilitychange', vis);
       target.removeEventListener('mousemove', mm);
       target.removeEventListener('mousedown', md);
       target.removeEventListener('mouseup', mu);

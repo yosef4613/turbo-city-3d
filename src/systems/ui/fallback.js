@@ -57,6 +57,7 @@ export default function createUiFallback() {
     isOpen: () => null,
     phoneMessage(from, text) { api.toast((from ? from + ': ' : '') + text, { ms: 4000 }); },
     choice: () => {}, // הגיבוי: אין בחירה — המשימה צריכה ברירת מחדל
+    closeChoice: () => false,
     fade: () => {},
   };
 

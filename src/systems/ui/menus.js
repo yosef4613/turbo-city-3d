@@ -17,16 +17,26 @@ export function createMenus(U) {
   const btn = (text, on, cls = '', extra) => h('button', { class: 'btn tc-interactive ' + cls, data: { nav: '1' }, on: { click: on } }, h('span', { text }), extra || null);
 
   // ===== מסך הפתיחה =====
+  // הגרסה האמיתית: BUILD_ID.txt שליד index.html בגרסה שפורסמה (‎/play/‎ — רק שם הקובץ קיים, אז בלי 404 בקונסול בבנייה מקומית)
+  const verEl = h('div', { class: 'ttl-ver', text: 'Turbo City 3D' });
+  if (!U.test && /\/play\/(index\.html)?$/.test(location.pathname)) {
+    fetch('BUILD_ID.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+      t = String(t || '').trim();
+      if (/^[\w.\-]{2,40}$/.test(t)) verEl.textContent = 'Turbo City 3D · ' + t;
+    }).catch(() => { /* */ });
+  }
   const logoBox = h('div', { class: 'ttl-logo' }, h('div', { class: 'fallback-logo' }, h('b', {}, 'טורבו ', h('span', { text: 'סיטי' }))));
   const ttlMenu = h('div', { class: 'ttl-menu' });
   const scrTitle = h('div', { class: 'scr' }, logoBox, h('div', { class: 'ttl-sub', text: 'צוות טורבו וסוד המגדלור' }), ttlMenu,
     h('div', { class: 'ttl-foot' }, h('span', {}, h('span', { class: 'keycap', text: '↑' }), h('span', { class: 'keycap', text: '↓' }), 'בחירה'), h('span', {}, h('span', { class: 'keycap', text: 'Enter' }), 'אישור')),
-    h('div', { class: 'ttl-ver', text: 'Turbo City 3D · v0.2' }));
+    verEl);
   function buildTitle() {
     const has = U.api('core', 'hasSave', 'auto');
     const items = [];
-    if (has) items.push(btn('המשך', () => U.menuContinue(), 'primary'));
+    // הפתיחה (src/ui/opening) מחליפה את "המשך" / "משחק חדש" (משבצות, סרט) — אותה דרך לעכבר ולמקלדת (R5-02)
+    if (has) items.push(btn('המשך', () => { if (!U.titleAction('continue')) U.menuContinue(); }, 'primary'));
     items.push(btn('משחק חדש', () => {
+      if (U.titleAction('new')) return;
       if (has) confirm('משחק חדש?', 'המשחק השמור יימחק ותתחילו מההתחלה — מהטרמינל בשדה התעופה.', 'כן, מההתחלה', () => U.menuNewGame());
       else U.menuNewGame();
     }, has ? '' : 'primary'));
@@ -129,14 +139,17 @@ export function createMenus(U) {
 
   // ===== בחירה (משימות) =====
   const choiceEl = h('div', { class: 'choice glass' });
-  const CH = { id: null, opts: [], nav: createNav() };
+  const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0 };
   function choice(id, question, options) {
     CH.id = id;
+    CH.age = 0;
+    const p = U.playerPose && U.playerPose();
+    CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
     CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i) } : { id: i, label: String(o) }));
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
       h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
-      h('div', { class: 'hint', text: 'מספר, או חצים ו-Enter' }));
+      h('div', { class: 'hint', text: 'לחץ מספר · חצים ו-Enter כשעומדים' }));
     choiceEl.classList.add('on');
     CH.nav.setScope(choiceEl, true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
@@ -151,17 +164,41 @@ export function createMenus(U) {
     CH.nav.setScope(null);
     U.emit('ui:choice', { id, choice: o.id, index: i, label: o.label });
   }
+  // מקשים: מספר — תמיד; חצים / Enter — רק כשעומדים (בנסיעה הם של הנהיגה, R5-03)
   function choiceKey(code) {
     if (CH.id == null) return false;
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
     if (m) { answer(Number(m[1]) - 1); return true; }
-    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Enter' || code === 'NumpadEnter') return CH.nav.key(code);
+    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'Enter' || code === 'NumpadEnter') {
+      const p = U.playerPose && U.playerPose();
+      if (p && Math.abs(p.kmh || 0) > 3) return false;
+      return CH.nav.key(code);
+    }
     return false;
+  }
+  // חלון שלא נענה נסגר לבד: אחרי ~20 שנ' משחק, ביציאה מהאזור (150 מ'), או כשמתחילה משימה אחרת (closeChoice מבחוץ).
+  // ui:choice עם choice:null, expired:true — כמו "לא עכשיו" (missions מנקה את ההצעה)
+  function closeChoice(reason) {
+    if (CH.id == null) return false;
+    const id = CH.id;
+    CH.id = null;
+    choiceEl.classList.remove('on');
+    CH.nav.setScope(null);
+    U.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: reason || 'closed' });
+    return true;
+  }
+  function choiceTick(dt) {
+    if (CH.id == null) return;
+    CH.age += dt;
+    const p = U.playerPose && U.playerPose();
+    if (CH.age > 20) closeChoice('timeout');
+    else if (p && Math.hypot(p.x - CH.x, p.z - CH.z) > 150) closeChoice('left');
   }
 
   return {
-    root, choiceEl, choice, choiceKey,
+    root, choiceEl, choice, choiceKey, closeChoice, choiceTick,
     get choiceOpen() { return CH.id != null; },
+    get choiceId() { return CH.id; },
     open(kind, screen) {
       M.kind = kind;
       M.stack = [];
@@ -193,5 +230,7 @@ export function createMenus(U) {
       return nav.key(code);
     },
     refresh() { if (M.screen === 'pause') buildPause(); },
+    // מיקוד במקלדת על אלמנט בתוך המסך הפתוח (למשל הכפתור הראשון בחלון המשבצות) — בלי אירועי מקלדת מלאכותיים
+    navFocus(el) { if (M.kind && el) nav.focus(el); },
   };
 }

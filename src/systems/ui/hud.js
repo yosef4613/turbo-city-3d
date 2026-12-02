@@ -111,22 +111,33 @@ export function createHud(U) {
   function setSearching(on) { stars.classList.toggle('search', !!on && S.wanted > 0); }
 
   // ===== הודעות בתור: עד 3 על המסך, השאר מחכות (אף אחת לא נזרקת) =====
+  // בנהיגה מהירה במשימה (מירוץ — U.busy) מאגדים: הודעת מידע אחת על המסך, והחדשה מחליפה את הטקסט שלה ("לא ברמה" 5)
   function toast(text, opts = {}) {
-    S.toastQ.push({ text: String(text), kind: opts.kind || 'info', ms: opts.ms || 3200, icon: opts.icon });
+    const t = { text: String(text), kind: opts.kind || 'info', ms: opts.ms || 3200, icon: opts.icon };
+    if (t.kind === 'info' && U.busy && U.busy()) {
+      const live = S.toastLive.find((r) => r.kind === 'info' && !r.out);
+      if (live) { live.span.textContent = t.text; S.toastMerged = (S.toastMerged || 0) + 1; return; }
+      const qi = S.toastQ.findIndex((x) => x.kind === 'info');
+      if (qi >= 0) { S.toastQ[qi] = t; S.toastMerged = (S.toastMerged || 0) + 1; return; }
+    }
+    S.toastQ.push(t);
     pumpToasts();
   }
   function pumpToasts() {
-    while (S.toastLive.length < 3 && S.toastQ.length) {
+    const max = U.busy && U.busy() ? 1 : 3;
+    while (S.toastLive.length < max && S.toastQ.length) {
       const t = S.toastQ.shift();
       const col = t.kind === 'ok' ? tok['tc-ok'] : t.kind === 'warn' ? tok['tc-warn'] : tok['tc-blue'];
-      const el = h('div', { class: 'toast glass ' + t.kind }, iconEl(t.icon || TOAST_ICON[t.kind] || 'msg', 18, col), h('span', { text: t.text }));
+      const span = h('span', { text: t.text });
+      const el = h('div', { class: 'toast glass ' + t.kind }, iconEl(t.icon || TOAST_ICON[t.kind] || 'msg', 18, col), span);
       toasts.append(el);
-      const rec = { el };
+      const rec = { el, span, kind: t.kind, out: false };
       S.toastLive.push(rec);
       S.toastShown++;
       // כשיש תור — מקצרים קצת את הזמן, אבל לא פחות מ-1.6 שניות
       const ms = S.toastQ.length > 2 ? Math.max(1600, t.ms * 0.6) : t.ms;
       setTimeout(() => {
+        rec.out = true;
         el.classList.add('out');
         setTimeout(() => {
           el.remove();
@@ -181,15 +192,18 @@ export function createHud(U) {
 
   // ===== רדיו =====
   function setRadio(st) {
-    if (!st || st.id === 'off') { radio.classList.add('off'); return; }
+    if (!st || st.id === 'off') { radio.classList.add('off'); rTick.replaceChildren(); return; }
     radio.classList.remove('off');
     radio.style.setProperty('--st', st.color || tok['tc-gold']);
     rSt.textContent = st.name;
     rFq.textContent = st.freq ? st.freq : '';
     rFq.dir = 'ltr';
   }
-  function setSong(title) {
-    rSong.replaceChildren(title ? h('b', { text: title }) : h('span', { text: 'משדרים עכשיו' }));
+  // שם השיר / התוכנית. לפני שהגיע שם (מיד אחרי החלפת תחנה) — הסלוגן של התחנה, לא "משדרים עכשיו" ריק (R5-15)
+  function setSong(title, sub) {
+    if (title) { rSong.replaceChildren(h('b', { text: title })); S.songSub = null; return; }
+    if (sub !== undefined) S.songSub = sub || null;
+    rSong.replaceChildren(h('span', { text: S.songSub || 'משדרים עכשיו' }));
   }
   let tickTimer = null;
   function setTicker(text, who) {
