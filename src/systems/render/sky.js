@@ -150,10 +150,16 @@ export function createSky() {
     uNightCloud: c(0x1c2230),
     ...atmoUniforms(),
   });
+  // העומק של השמיים — בדיוק על far (r6-gpu): Sky.js שם z = w, כלומר far בעומק רגיל אבל near בעומק הפוך (reversed-Z).
+  // כך אפשר לצייר את השמיים אחרי כל האטומים (index.js, סדר הציור) — רק הפיקסלים שבאמת רואים בהם שמיים עוברים את
+  // בדיקת העומק (early-Z), ולא כל המסך כמו קודם (השמיים צוירו ראשונים, והכול צויר מעליהם).
+  const vz = 'gl_Position.z = gl_Position.w; // set z to camera.far';
+  if (!Sky.SkyShader.vertexShader.includes(vz)) throw new Error('Sky.js השתנה — לא נמצא: ' + vz.slice(0, 30));
+  const vertexShader = Sky.SkyShader.vertexShader.replace(vz, vz + '\n#ifdef USE_REVERSED_DEPTH_BUFFER\ngl_Position.z = 0.0;\n#endif');
   const make = (env) => new THREE.ShaderMaterial({
     name: env ? 'TcSkyEnv' : 'TcSky',
     uniforms: U,
-    vertexShader: Sky.SkyShader.vertexShader,
+    vertexShader,
     fragmentShader,
     defines: env ? { TC_ENV: 1 } : {},
     side: THREE.BackSide,
@@ -165,6 +171,7 @@ export function createSky() {
   mesh.name = 'tc-sky';
   mesh.scale.setScalar(2000);
   mesh.frustumCulled = false;
+  // סדר הציור נקבע ב-index.js (אחרי כל האטומים); renderOrder נשאר לגיבוי (?ro=0 — הסדר הישן: ראשון)
   mesh.renderOrder = -1000;
   mesh.userData.shadow = false;
   const envMesh = new THREE.Mesh(geo, make(true));
