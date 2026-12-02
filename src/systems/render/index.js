@@ -170,9 +170,23 @@ export default function createRender() {
   const setLin = (color, rgb) => color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 
   // ---------- התאורה לפי השעה ומזג האוויר ----------
+  // ערכי האור לשעה — פעם אחת לכל tod (r6-flow מצא ~60 ק"ב לצעד: isNight()/sunDirection() נקראים עשרות פעמים בפריים
+  // מ-vehicles/traffic/city/missions/ui, וכל קריאה בנתה את כל הטבלה מחדש)
+  let memoTod = NaN, memoL = null;
+  const sunDirOut = { x: 0, y: 1, z: 0 };
+  function lightAt(tod) {
+    if (tod !== memoTod || !memoL) {
+      memoTod = tod; memoL = lightingAt(tod);
+      sunDirOut.x = memoL.sun.x; sunDirOut.y = memoL.sun.y; sunDirOut.z = memoL.sun.z;
+    }
+    return memoL;
+  }
+  const shDir = { x: 0, y: -1, z: 0 };
+  const shadowDir = () => { shDir.x = -curLight.dir.x; shDir.y = -curLight.dir.y; shDir.z = -curLight.dir.z; return shDir; };
+
   function applyLighting() {
     const tod = ctx.clock.tod;
-    L = lightingAt(tod);
+    L = lightAt(tod);
     const W = wx.S.cur;
     const oc = W.overcast;
     const day = clamp01(L.sunInt / 3);
@@ -184,10 +198,10 @@ export default function createRender() {
     const moonInt = L.moonInt * (1 - oc * 0.85);
     if (L.sunInt > 0.001) {
       setLin(lightC, L.sunColor);
-      curLight = { dir: sun, int: sunInt, isSun: true };
+      curLight.dir = sun; curLight.int = sunInt; curLight.isSun = true;
     } else {
       lightC.set(0xcfe3ff);
-      curLight = { dir: moon, int: moonInt, isSun: false };
+      curLight.dir = moon; curLight.int = moonInt; curLight.isSun = false;
     }
     // רסיסי אור שקיעה נבלעים בעננים: הצבע מתקרר
     if (oc > 0) lightC.lerp(tmpC.set(0xdde3ea), oc * 0.6);
@@ -576,11 +590,8 @@ export default function createRender() {
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
-    sunDirection: () => {
-      const s = lightingAt(ctx.clock.tod).sun;
-      return { x: s.x, y: s.y, z: s.z };
-    },
-    isNight: () => lightingAt(ctx.clock.tod).sun.elevDeg < 0.5,
+    sunDirection: () => { lightAt(ctx.clock.tod); return sunDirOut; }, // אותו אובייקט (מתעדכן לפי השעה) — לקריאה בלבד
+    isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
     stats: () => ({ ...statsCache }),
@@ -791,7 +802,7 @@ export default function createRender() {
         if (shOwn) { sm.autoUpdate = true; shAuto = true; }
         shCam.copy(camera.position);
         camera.updateMatrixWorld(); // CSM והבדיקה של מטילי הצל — לפי המצלמה של הפריים הזה (לא של הקודם)
-        shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+        shadows.update(shadowDir(), lightC, curLight.int);
       }
 
       renderer.info.reset();
@@ -807,7 +818,7 @@ export default function createRender() {
       const t0 = performance.now();
       applyLighting();
       camera.updateMatrixWorld();
-      shadows.update({ x: -curLight.dir.x, y: -curLight.dir.y, z: -curLight.dir.z }, lightC, curLight.int);
+      shadows.update(shadowDir(), lightC, curLight.int);
       variants.scan(scene);
       variants.sync();
       shadows.scan(scene);
