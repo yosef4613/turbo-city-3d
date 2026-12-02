@@ -499,9 +499,13 @@ export function prepareRoads(world, env) {
         const p = E[it.ei];
         if (p.struct) continue;
         landEnd[end] = true;
-        const d = Math.min(24, p.L * 0.5);
-        const p1 = at(p.pts, p.arcS, it.end === 0 ? 0.002 : p.L - 0.002), p2 = at(p.pts, p.arcS, it.end === 0 ? d : p.L - d);
-        ext[end] = [mk(p1[0], p1[1], 0.002), mk(p2[0], p2[1], d)];
+        // רמפה קצרה (3 מ') עד 12 ס"מ מתחת לקרקע ורק אז הירידה המיידית: בשיפוע רוחבי, לגלגלים בצד הנמוך אין מדרגה
+        // (הולך רגל שוקע לכל היותר 12 ס"מ לאורך 3 מ')
+        const d = Math.min(24, p.L * 0.5), dr = Math.min(3, d * 0.5);
+        const at2 = (u) => at(p.pts, p.arcS, it.end === 0 ? u : p.L - u);
+        const pr = at2(dr), p1 = at2(dr + 0.002), p2 = at2(d);
+        const ramp = { ...mk(pr[0], pr[1], dr), deck: env.H(pr[0], pr[1]) - 0.12 };
+        ext[end] = [ramp, mk(p1[0], p1[1], dr + 0.002), mk(p2[0], p2[1], d)];
       } else if (j.type === 'junction' || j.type === 'round') {
         const hw = q.hw, rx = -smp.tz, rz = smp.tx;
         const hs = [env.H(smp.x, smp.z), env.H(smp.x + rx * hw, smp.z + rz * hw), env.H(smp.x - rx * hw, smp.z - rz * hw)];

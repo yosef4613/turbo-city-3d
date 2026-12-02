@@ -75,6 +75,19 @@ export function makeDeckFn(world, H) {
       last = i;
     }
     if (last < 0) Y.fill(0.6); else for (let k = last + 1; k <= N; k++) Y[k] = Y[last];
+    // בקצוות: גובה אחד לצומת (הגבוה ביבשה בטבעת סביבו) — לכל הרציפים שנפגשים בו אותו גובה, בלי מדרגה ביניהם
+    const nodeY = (n) => {
+      const N0 = nodes[n], r = q.hw;
+      let y = terrainWater(N0.x, N0.z) ? -Infinity : Hs(N0.x, N0.z);
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, x = N0.x + Math.cos(a) * r, z = N0.z + Math.sin(a) * r; if (!terrainWater(x, z)) y = Math.max(y, Hs(x, z)); }
+      return y;
+    };
+    for (const [n, i0, dir] of [[q.e.a, 0, 1], [q.e.b, N, -1]]) {
+      const yn = nodeY(n);
+      if (!Number.isFinite(yn)) continue;
+      const K = Math.min(N, Math.round(8 / h));
+      for (let k = 0; k <= K; k++) { const i = i0 + dir * k, w = 1 - k / K, sm = w * w * (3 - 2 * w); Y[i] = Y[i] + (yn - Y[i]) * sm; }
+    }
     const rec = { dry: false, ch: [{ q, dir: 1, off: 0 }], Lc: q.L, N, h, Y, quay: true };
     cache.set(q, rec);
     return rec;
@@ -111,7 +124,9 @@ export function makeDeckFn(world, H) {
       let bank = terrainWater(p[0], p[1]);
       for (let k = 0; k < 8 && !bank; k++) { const a = (k / 8) * Math.PI * 2; bank = terrainWater(p[0] + Math.cos(a) * 15, p[1] + Math.sin(a) * 15); }
       if (bank) return { y: hN, g: 0 };
-      return { y: Hs(p[0], p[1]), g: 0 }; // שטוח בפה הצומת (שיפוע לא מכריח "בור" לפני הצומת); בתוך הצומת — הקרקע
+      // בפה הצומת — שלושה רבעים משיפוע הקרקע אל מרכז הצומת (עד 6%): פחות "שבירה" בכניסה לצומת, בלי לגרום לשקע לפניו
+      const hM = Hs(p[0], p[1]), gr = Math.max(-0.06, Math.min(0.06, (0.75 * (hN - hM)) / Math.max(1, t)));
+      return { y: hM, g: atStart ? -gr : gr };
     };
     const eA = endOf(f, nA, tA, true), eB = endOf(l, nB, tB, false);
     const y0 = eA.y, y1 = eB.y, g0 = eA.g, g1 = eB.g;
