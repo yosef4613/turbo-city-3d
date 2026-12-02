@@ -26,8 +26,33 @@ import { CSMFrustum } from 'three/examples/jsm/csm/CSMFrustum.js';
 export const SHADOW_Q = {
   high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5 },
   medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
-  low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true }, // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר
+  // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר. ‏pcf4 (r6-gpu): דגימת צל זולה — ראו PCF4 למטה
+  low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true, pcf4: true },
 };
+// דגימת הצל הזולה (r6-gpu, ‏low — ‏HD 620): ה-PCF של three (r187) לוקח 5 דגימות בדיסק Vogel מסובב לכל פיקסל
+// (interleavedGradientNoise) — ‏sqrt, ‏cos ו-sin לכל דגימה, כלומר ~10 פונקציות טרנסצנדנטיות בכל פיקסל מואר (קירות, קרקע,
+// רכבים). ב-low: 4 דגימות קבועות ברשת מסובבת — כל אחת כבר PCF חומרתי 2×2 (סינון ליניארי) — בלי טריגו ובלי רעש.
+// אותו רדיוס; קצה הצל מעט פחות "רך" (בלי הדיתור), באותה מפה. החומר מקבל את TC_PCF4 ב-setupMaterial.
+const PCF_IGN = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;';
+const PCF4 = `
+				#ifdef TC_PCF4
+				shadow = (
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( -0.6, -0.2 ) * radius, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( 0.2, -0.6 ) * radius, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( 0.6, 0.2 ) * radius, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( -0.2, 0.6 ) * radius, shadowCoord.z ) )
+				) * 0.25;
+				#else
+`;
+// החלפה בקטע של getShadow (PCF) בלבד: מהשורה של phi ועד סוף הסכום (‎* 0.2;) — עטוף ב-#ifdef. לא נמצא → בלי שינוי
+function patchPcf(chunk) {
+  const a = chunk.indexOf('#if defined( SHADOWMAP_TYPE_PCF )');
+  const i = chunk.indexOf(PCF_IGN, a);
+  const j = i < 0 ? -1 : chunk.indexOf(') * 0.2;', i);
+  if (a < 0 || i < 0 || j < 0) return chunk;
+  const end = j + ') * 0.2;'.length;
+  return chunk.slice(0, i) + PCF4 + chunk.slice(i, end) + '\n\t\t\t\t#endif\n' + chunk.slice(end);
+}
 const CASCADE_LAYER = 10;
 const VEH_SHADOW = 45; // low: רכבים מטילים צל רק עד כאן מהמצלמה (גוף בלבד)
 const LIGHT_FAR = 6000, LIGHT_MARGIN = 400, SHADOW_BIAS = -0.0002;
@@ -46,7 +71,8 @@ const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
 export function createShadows({ scene, camera, renderer, dbg = '' }) {
   const C = THREE.ShaderChunk;
-  const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin };
+  const savedChunks = { begin: C.lights_fragment_begin, pars: C.lights_pars_begin, shadow: C.shadowmap_pars_fragment };
+  C.shadowmap_pars_fragment = patchPcf(C.shadowmap_pars_fragment);
   let csm = null;
   let q = null;
   const setup = new Map(); // material → { obc, key, definesHad }
@@ -136,6 +162,7 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
     mat.defines.USE_CSM = 1;
     mat.defines.CSM_CASCADES = csm.cascades;
     if (csm.fade) mat.defines.CSM_FADE = ''; else delete mat.defines.CSM_FADE;
+    if (q && q.pcf4) mat.defines.TC_PCF4 = ''; else delete mat.defines.TC_PCF4;
     mat.onBeforeCompile = function (shader, r) {
       if (typeof prev === 'function' && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
       shader.uniforms.CSM_cascades = shared.CSM_cascades;
@@ -308,9 +335,10 @@ export function createShadows({ scene, camera, renderer, dbg = '' }) {
     scene.onBeforeRender = prevBeforeRender;
     C.lights_fragment_begin = savedChunks.begin;
     C.lights_pars_begin = savedChunks.pars;
+    C.shadowmap_pars_fragment = savedChunks.shadow;
     for (const [m, e] of setup) {
       m.onBeforeCompile = e.obc;
-      if (e.had) m.defines = e.had; else { delete m.defines.USE_CSM; delete m.defines.CSM_CASCADES; delete m.defines.CSM_FADE; }
+      if (e.had) m.defines = e.had; else { delete m.defines.USE_CSM; delete m.defines.CSM_CASCADES; delete m.defines.CSM_FADE; delete m.defines.TC_PCF4; }
       m.needsUpdate = true;
     }
     setup.clear();

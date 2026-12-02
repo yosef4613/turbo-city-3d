@@ -139,6 +139,8 @@ export function withAirport(lm, { world, env, ctx }) {
       }, 50);
       try { ctx.on('core:loaded', () => { if (nearPlayer() === true) parts.signs.preload(); }); } catch { /* מתעלמים */ }
     }
+    // city.prewarm (מסך הטעינה): השחקן ליד הטרמינל — הלוגואים נטענים, מצוירים ועולים לכרטיס לפני הפריים הראשון
+    lm.airport.preloadIfNear = () => (parts.signs && nearPlayer() === true ? parts.signs.preload() : null);
     group.userData.airport = lm.airport; // לבדיקות (מוצאים בסצנה לפי השם)
     if (lm.done) lm.done.add('airport');
   } catch (e) { ctx.warn('שדה התעופה (מבנים) לא נבנה: ' + (e && e.message)); }

@@ -1,0 +1,12 @@
+import { open } from './lib.mjs';
+const g = await open('?nosave');
+const { page, sleep, shot, key } = g;
+await page.getByText('משחק חדש').click(); await sleep(800); await page.getByText('משבצת ריקה').first().click();
+await sleep(4000); await key('Enter'); await sleep(3000); await key('ArrowDown', 100);
+await sleep(25000);
+const ph = () => page.evaluate(() => { const r = document.querySelector('.phone-wrap'); const f = r && r.querySelector('.focus'); return { on: !!(r && r.classList.contains('on')), cls: r && r.className, focus: f ? f.innerText.replace(/\s+/g, ' ').slice(0, 30) : null, items: r ? [...r.querySelectorAll('[data-nav]')].map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 15)).join('|') : '' }; });
+console.log('לפני P', JSON.stringify(await ph())); await shot('s8b_0');
+await key('KeyP'); await sleep(1500);
+console.log('אחרי P', JSON.stringify(await ph())); await shot('s8b_1');
+await key('ArrowDown'); await sleep(500); console.log('חץ', JSON.stringify(await ph()));
+await g.close();

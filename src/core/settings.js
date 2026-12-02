@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   speedUnit: 'kmh',
   minimapZoom: 1,
   timeScale: 1, // דקות משחק לשנייה אמיתית
-  settingsVersion: 2,
+  settingsVersion: 3,
 };
 
 // הגירה: עד גרסה 2 ברירת המחדל הייתה 'high' — ונשמרה עם כל שינוי הגדרה, כך שאי אפשר לדעת אם נבחרה במפורש.
@@ -24,13 +24,26 @@ function migrate(stored) {
     if (s.quality === 'high') s.quality = 'auto';
     s.settingsVersion = 2;
   }
+  // גרסה 3 (סבב 6): בתפריט לא הייתה אפשרות "אוטומטית", כך שכל לחיצה על איכות נעלה איכות ידנית.
+  // כולם חוזרים פעם אחת ל-'auto' (עכשיו יש כפתור "אוטומטית" בהגדרות).
+  if (!(s.settingsVersion >= 3)) {
+    s.quality = 'auto';
+    s.settingsVersion = 3;
+  }
   return s;
 }
 
+// ערכים "של ריצה" (סבב 6, r6-flow): עובדות על המחשב שהליבה קובעת אחרי שהמערכות עלו — לא נשמרים ולא נכנסים ל-all().
+// gpuWeak — כרטיס מסך משולב/חלש (לפי הזיהוי של render; למשל Intel HD 620): ui מזהיר כשבוחרים ידנית medium/high.
+// gpuName — שם הכרטיס כפי שהדפדפן מדווח.
+export const RUNTIME_KEYS = ['gpuWeak', 'gpuName'];
 export function createSettings(storage, bus) {
   const s = { ...DEFAULT_SETTINGS, ...migrate(storage.get('settings')) };
+  const rt = Object.create(null);
   return {
-    get: (k) => s[k],
+    get: (k) => (k in rt ? rt[k] : s[k]),
+    // רק הליבה קוראת לזה (main.js)
+    setRuntime(k, v) { if (rt[k] === v) return; rt[k] = v; bus.emit('settings:changed', { key: k, value: v }); },
     all: () => ({ ...s }),
     set(k, v) {
       if (s[k] === v) return;

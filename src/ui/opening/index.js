@@ -11,6 +11,7 @@ import { createTutorial } from './tutorial.js';
 
 const BOOT_KEY = 'opening.boot';
 const START_TOD = 7.3;
+const FIRST_CALL = ['m01.01', 'm01.02', 'm01.03']; // זאב מתקשר מיד אחרי הסרט (פתיח משימה 1) — נטען מראש בזמן הסרט
 
 export function attachOpening(U) {
   const ctx = U.ctx;
@@ -24,7 +25,7 @@ export function attachOpening(U) {
   const film = createFilm(U, { logo: mountLogo });
   const title = createTitle(U, slots, {
     continueGame, loadSlot, newGame,
-    onStart: () => perfReset(),
+    onStart: () => { perfReset(); film.preload(); }, // השורות של הסרט נטענות כבר במסך הפתיחה
     onStop: () => perfRestore(),
   });
 
@@ -66,7 +67,7 @@ export function attachOpening(U) {
     S.filmSlot = slot;
     S.live = true;
     perfReset();
-    film.play({ onEnd: beginMission }).then((ok) => { if (!ok) beginMission({ skipped: true }); });
+    film.play({ onEnd: beginMission }).then((ok) => { if (!ok) beginMission({ skipped: true }); else U.api('audio', 'preload', FIRST_CALL); });
   }
   function beginMission(info = {}) {
     U.api('player', 'cameraCut', null);
@@ -172,6 +173,7 @@ export function attachOpening(U) {
     }
   });
   on('core:saved', (e) => slots.onCoreSaved(e));
+  on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
   on('mission:step', (e) => { if (e.id === 'm01' && e.index >= 2) film.releaseStage(); });
   on('mission:completed', (e) => { if (e.id === 'm01') film.releaseStage(); });
