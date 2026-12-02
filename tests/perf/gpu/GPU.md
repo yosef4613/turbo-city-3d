@@ -8,6 +8,8 @@
 | `node tests/perf/gpu/autoq.mjs` | סימולציה של בקר הרזולוציה (node, בלי דפדפן). |
 | `node tests/perf/gpu/shot.mjs <id> day out.png [params] [--hide re] [--crop x,y,w,h] [--weak]` | צילום נקודה אחת עם פרמטרים / הסתרת רשתות (בידוד תקלות מראה). |
 | `node tests/perf/gpu/probe.mjs` | סדר הציור בפועל, שקיפות, מעבר הצל. |
+| **`?gpuprobe`** (במשחק, על הכרטיס האמיתי) | render/gpuprobe.js: בכל נקודה כבדה (s3, s8, s4, s2) — זמן GPU (timer query) עם הכול, ואז בלי כל רכיב בתורו: post, מעבר הצל, הצל כולו, שמיים, מים, צמחייה, שטח, כבישים/בסיסים, חזיתות, רכבים, הסדר הישן, רזולוציה 70%/50%. ~3 דק'. דוח בעברית על המסך (העתקה), ב-localStorage ‏`tc3d.gpuprobe.last` וב-`__TC3D.state().render.gpuProbe`. הרצה: `?gpuprobe&nomenu&nosave` (‏`&probenight` — גם לילה, ‏`&probesec=N`, ‏`&probespots=s3,s8`). לא יחד עם `?diag`. |
+| `node tests/perf/gpu/probe_check.mjs` | בדיקה ש-?gpuprobe רץ עד הסוף ב-SwiftShader ומחזיר הכול למצבו. |
 
 כולם בתנאים של הבעלים: 1280×720 CSS ב-dpr 1.5, ‏`?rweak=1&rsoft=0` (low, רזולוציה 80% → קנבס 1024×576).
 
