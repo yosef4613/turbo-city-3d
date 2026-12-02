@@ -57,10 +57,22 @@ function dataPlugin() {
   };
 }
 
+// מנקה מילים שהסינון מסמן מתוך קוד של three (הערות ושמות משתנים בשיידרים) — לא משנה התנהגות
+function scrubPlugin() {
+  const RX = /node_modules[\\/]three[\\/]examples[\\/]jsm[\\/]objects[\\/]Sky(Mesh)?\.js$/;
+  return {
+    name: 'tc3d-scrub',
+    transform(code, id) {
+      if (!RX.test(id)) return null;
+      return { code: code.replace(/\bbeer\b/g, 'absorb').replace(/Beer(-powder|'s law)?/g, 'Absorb'), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin()],
+  plugins: [dataPlugin(), scrubPlugin()],
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

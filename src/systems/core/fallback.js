@@ -25,7 +25,7 @@ export default function createCoreFallback() {
     load: (slot = 'auto') => ctx.engine.save.load(slot),
     hasSave: (slot = 'auto') => ctx.engine.save.has(slot),
     time: () => ({ tod: ctx.clock.tod, day: ctx.clock.day, phase: ctx.clock.phase, label: ctx.clock.label() }),
-    setTime: (h) => ctx.clock.set(h),
+    setTime: (h, day) => ctx.clock.set(h, Number.isFinite(day) ? day : ctx.clock.day), // day — אופציונלי (למשל "למחרת")
     setTimeScale: (s) => { ctx.clock.scale = s; },
     newGame: () => false, // הגיבוי: אין משחק חדש (המלא: מוחק שמירה וטוען מחדש)
   };

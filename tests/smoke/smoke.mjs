@@ -98,7 +98,7 @@ try {
   ok('?test: הרכב נוסע במקשים (step)', moved > 20, `זז ${moved.toFixed(1)} מ'`);
   ok('?test: דטרמיניסטי (שתי ריצות זהות)', JSON.stringify(a.r.s1.player) === JSON.stringify(b.r.s1.player) && JSON.stringify(a.r.s1.vehicles) === JSON.stringify(b.r.s1.vehicles));
   ok('?test: tick ו-t מתקדמים', a.r.s1.tick === 360 && Math.abs(a.r.s1.t - 6) < 1e-6, `tick=${a.r.s1.tick} t=${a.r.s1.t}`);
-  ok('?test: 12 מערכות עלו', Object.keys(a.r.statuses).length === 12 && Object.values(a.r.statuses).every((s) => s === 'ok' || s === 'stub'), JSON.stringify(a.r.statuses));
+  ok('?test: 12 מערכות עלו', Object.keys(a.r.statuses).length >= 12 && Object.values(a.r.statuses).every((s) => s === 'ok' || s === 'stub'), JSON.stringify(a.r.statuses));
   ok('ה-api של כל המערכות לפי החוזה', Object.keys(a.r.contract).length === 0, JSON.stringify(a.r.contract));
   ok('אין שגיאות בקונסול (?test)', a.errors.length + b.errors.length === 0, a.errors.concat(b.errors).slice(0, 3).join(' | '));
 

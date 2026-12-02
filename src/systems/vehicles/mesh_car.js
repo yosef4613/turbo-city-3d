@@ -363,7 +363,8 @@ export function surf(S) {
 }
 
 // משטח "מודבק" על פני הרכב: רשת u×v של נקודות f(u,v), מוזזת החוצה לאורך הנורמל
-function decal(B, f, nu, nv, off, a, flip = false) {
+// uvf(u,v) → [s,t] — קואורדינטות טקסטורה (ללוחית); בלי — 0,0
+function decal(B, f, nu, nv, off, a, flip = false, uvf = null) {
   const grid = [];
   for (let i = 0; i <= nu; i++) {
     const row = [];
@@ -382,8 +383,8 @@ function decal(B, f, nu, nv, off, a, flip = false) {
     return [sg * nx / l, sg * ny / l, sg * nz / l, p];
   };
   const V = [];
-  for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const [nx, ny, nz, p] = nrm(i, j); r.push([p[0] + nx * off, p[1] + ny * off, p[2] + nz * off, nx, ny, nz]); } V.push(r); }
-  const put = (q) => B.vert(q[0], q[1], q[2], q[3], q[4], q[5], a);
+  for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const [nx, ny, nz, p] = nrm(i, j); const t = uvf ? uvf(i / nu, j / nv) : [0, 0]; r.push([p[0] + nx * off, p[1] + ny * off, p[2] + nz * off, nx, ny, nz, t[0], t[1]]); } V.push(r); }
+  const put = (q) => B.vert(q[0], q[1], q[2], q[3], q[4], q[5], a, q[6], q[7]);
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const p00 = V[i][j], p10 = V[i + 1][j], p01 = V[i][j + 1], p11 = V[i + 1][j + 1];
     if (!flip) { put(p00); put(p10); put(p11); put(p00); put(p11); put(p01); } else { put(p00); put(p11); put(p10); put(p00); put(p01); put(p11); }
@@ -410,7 +411,8 @@ function nrmAt(fn, u, v, h = 0.01) {
 
 // ---------- הפרטים ----------
 // קבוצות האור: 0 פנסים ראשיים · 1 זנב/בלם · 2 רוורס · 3 איתות שמאל · 4 איתות ימין · 5 צופר אדום · 6 צופר כחול · 7 עזר (שלט, תצוגה, ענבר)
-export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7 };
+// 8/9 — לא אורות: הלוחית הקדמית/האחורית (טקסטורה מהאטלס; האחורית מוארת קלות כשהפנסים דולקים)
+export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7, plateF: 8, plateR: 9 };
 export const LIGHT_COLORS = ['#fff4e0', '#ff1a12', '#f4f4ff', '#ffa020', '#ffa020', '#ff1010', '#1a50ff', '#ffb020'];
 
 function details(S, info, B, glows, sf) {
@@ -426,6 +428,15 @@ function details(S, info, B, glows, sf) {
   const yG0 = gc + Math.max(0.12, (nose - gc) * 0.32), yG1 = nose - Math.max(0.05, (nose - gc) * 0.1);
   const front = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Fr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a, true);
   const rear = (x0, x1, y0, y1, off, a, nu = 10, nv = 4, tgt = B.detail) => decal(tgt, (u, v) => Rr(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v), nu, nv, off, a);
+  // לוחיות: ברשת הפנסים עם UV של האטלס. מלפנים הצופה רואה את ‎+x מימינו → s הפוך (אחרת הטקסט במראה); מאחור — ישר
+  const plateA = (g) => ({ c: [1, 1, 1], mr: [0, 0.38], g });
+  // הלוחית כמעט שטוחה (לוחית אמיתית לא מתעקמת עם הפגוש): z נמשך אל ה-z שבמרכז — הקצוות רק בולטים קדימה/אחורה, לא נכנסים לגוף
+  const flatPl = (fn, x0, x1, y0, y1) => {
+    const ym = (y0 + y1) / 2, c = fn((x0 + x1) / 2, ym);
+    return (u, v) => { const p = fn(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v); if (!p || !c) return p; const pc = fn((x0 + x1) / 2, y0 + (y1 - y0) * v) || c; return [p[0], p[1], pc[2] + (p[2] - pc[2]) * 0.3]; };
+  };
+  const plateFront = (x0, x1, y0, y1) => decal(B.lights, flatPl(Fr, x0, x1, y0, y1), 4, 1, 0.014, plateA(LG.plateF), true, (u, v) => [1 - u, v]);
+  const plateRear = (x0, x1, y0, y1) => decal(B.lights, flatPl(Rr, x0, x1, y0, y1), 4, 1, 0.014, plateA(LG.plateR), false, (u, v) => [u, v]);
   const wAt = (y) => { let m = 0; for (let d = 0.02; d < S.dA - S.ra * 0.8; d += 0.04) m = Math.max(m, sf.sideX(d, y, [0, 21])); return m; };
   const flare = (p, n, size, g, col) => glows.push({ p, n, size, g, col });
   const headAt = [];
@@ -513,8 +524,8 @@ function details(S, info, B, glows, sf) {
     const plW = big ? 0.52 : 0.52, plH = 0.11;
     if (kind !== 'boat') {
       const py = gc + (nose - gc) * 0.4;
-      front(-plW / 2, plW / 2, py, py + plH, 0.014, A.plate, 2, 1);
-      front(-plW / 2 + 0.02, -plW / 2 + 0.06, py + 0.015, py + plH - 0.015, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
+      front(-plW / 2 - 0.012, plW / 2 + 0.012, py - 0.01, py + plH + 0.01, 0.008, A.trim, 2, 1);
+      plateFront(-plW / 2, plW / 2, py, py + plH);
     }
     // ---- פנסים ראשיים ----
     const hy1 = nose - (big ? 0.12 : 0.035), hy0 = Math.max(gc + 0.18, hy1 - (big ? 0.43 : Math.max(0.07, (nose - gc) * 0.32)));
@@ -585,8 +596,8 @@ function details(S, info, B, glows, sf) {
   for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
   // לוחית אחורית + פגוש תחתון
   const rpy = Math.min(ty0 - 0.14, gc + (Math.min(S.deck, dm.tail) - gc) * 0.45);
-  rear(-0.26, 0.26, rpy, rpy + 0.11, 0.014, A.plate, 2, 1);
-  rear(-0.26, -0.22, rpy + 0.015, rpy + 0.095, 0.016, { c: lin('#1f4fa8'), mr: [0, 0.5] }, 1, 1);
+  rear(-0.272, 0.272, rpy - 0.01, rpy + 0.12, 0.008, A.trim, 2, 1);
+  plateRear(-0.26, 0.26, rpy, rpy + 0.11);
   rear(-W * 0.42, W * 0.42, gc + (dm.tail - gc) * 0.14, gc + (dm.tail - gc) * 0.14 + 0.09, 0.008, A.trim, 10, 1);
   // מפזר אוויר אחורי (diffuser) עם צלעות — מכוניות־על
   if (feat.has('diffuser')) {
@@ -858,7 +869,7 @@ export function buildCar(info, lod = false) {
     loft(S, cab, sub, lod, { cabOnly: true });
     if (!lod) details(S, { ...cab, kind: 'truck', tw: info.tw, cabOnly: true }, sub, glows, surf(S));
     for (const k of Object.keys(sub)) {
-      const gg = sub[k].build(k === 'shell' ? 'paint' : k === 'glass' ? 'plain' : 'detail');
+      const gg = k === 'lights' ? lightsGeo(sub[k]) : sub[k].build(k === 'shell' ? 'paint' : k === 'glass' ? 'plain' : 'detail');
       gg.translate(0, 0, offZ);
       appendGeo(B[k], gg);
     }
@@ -877,11 +888,18 @@ export function buildCar(info, lod = false) {
   const wheels = [];
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
   const out = {
-    shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: B.lights.build('detail'),
+    shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
     flame: !lod && glows.ex ? buildFlame(glows.ex) : null,
   };
   return out;
+}
+
+// רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)
+export function lightsGeo(b) {
+  const g = b.build('detail');
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  return g;
 }
 
 function appendGeo(B, g) {

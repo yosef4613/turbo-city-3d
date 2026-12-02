@@ -111,8 +111,8 @@ export default function create() {
     grp.rotation.order = 'YXZ';
     grp.name = 'vehicle-' + v.id;
     const e = envMap();
-    const paint = paintMaterial(v.color, e);
-    const lightM = lightMaterial(e);
+    const paint = paintMaterial(v.color, e, v.type);
+    const lightM = lightMaterial(e, v.plate || v.id);
     const glowM = glowMaterial(lightM.userData.U);
     const shell = new THREE.Mesh(G.shell, paint);
     const glass = new THREE.Mesh(G.glass, glassMaterial(e));
