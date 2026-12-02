@@ -62,5 +62,6 @@ export function createAreas3d(world) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
   mat.name = 'world-areas';
   if (b.p.length) { const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = m.receiveShadow = true; m.name = 'piers-breakwater'; group.add(m); }
+  group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); // סטטי
   return { group, count: n, deckHeight: DECK, dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); mat.dispose(); } };
 }

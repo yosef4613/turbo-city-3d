@@ -83,6 +83,8 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     chunkSizeWarningLimit: 1300,
     rolldownOptions: {
+      // שני דפים: המשחק (index.html) ואולם התצוגה של הרכבים (showroom.html — סבב 7, r7-cars)
+      input: { index: path.join(ROOT, 'index.html'), showroom: path.join(ROOT, 'showroom.html') },
       output: {
         entryFileNames: 'assets/game-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',

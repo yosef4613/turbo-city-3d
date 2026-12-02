@@ -75,8 +75,7 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     // שני המאגרים (הם מתחלפים בין המעברים)
     for (const b of [composer.inputBuffer, composer.outputBuffer]) { if (b) { b.resolveDepthBuffer = false; b.resolveStencilBuffer = false; } }
   }
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
+  composer.addPass(new RenderPass(scene, camera));
   // רק כשיש bloom (ב-low אין — פיקסל NaN נשאר פיקסל אחד, וחוסכים מעבר)
   if (q.bloom) composer.addPass(new EffectPass(camera, new SanitizeEffect()));
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.92, luminanceSmoothing: 0.35, intensity: 0.4, radius: 0.72, levels: q.levels });
@@ -106,8 +105,6 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
     bytesPerPx: r11 ? 4 : 8, // מאגר הסצנה
     msaa: Math.min(q.msaa, maxSamples),
     setSize(w, h) { composer.setSize(w, h); },
-    // depth prepass (index.js): המאגר כבר נוקה ומכיל עומק — מעבר הציור לא מנקה
-    setClear(on) { if (renderPass.clear !== !!on) renderPass.clear = !!on; },
     setBloom(intensity) { if (q.bloom) bloom.intensity = intensity; },
     // חוזק החידוד (0–1): לפי שיעור הרזולוציה — ב-100% כבוי
     setSharpen(v) { if (sharpen) sharpen.uniforms.get('strength').value = v; },

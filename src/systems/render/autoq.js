@@ -11,7 +11,10 @@
 //     CPU_HOLD שנ' (אין טעם בתמונה מטושטשת שלא מאיצה כלום).
 //  2. הרמה (low/medium/high) — כמו קודם: ברזולוציה המינימלית ועדיין איטי (2 חלונות) — רמה למטה; ברזולוציה מלאה ומהיר
 //     (מתחת ל-1000/UP_FPS מ"ש) במשך UP_TIME שנ' — רמה למעלה "על תנאי" (נכשלה בתקופת הניסיון — חוזרים וחוסמים).
-//  · חירום (סבב 4, בקשת הבעלים — 6–8 fps על HD 620): חלון של שנייה מתחת ל-EM_FPS — מיד low ו-EM_SCALE.
+//  · חירום (סבב 4, בקשת הבעלים — 6–8 fps על HD 620): חלון של שנייה מתחת ל-EM_FPS — מיד low ורזולוציה EM_SCALE, אבל לא
+//    מתחת לרצפה (minScale — ב-index.js לפי ~540 שורות; דוח הבודק R5-04).
+//  · התחלה (דוח GPU v1-r6b: הפריים הראשון אחרי הטעינה ~1.3 שנ' → חירום ל-50% ולא חזר 25 שנ'): GRACE שניות בלי החלטות,
+//    וכל החלטה רק אחרי MIN_FRAMES פריימים בחלון — פריים חריג בודד לא מוריד. עלייה מהירה (STEP_UP_FAST) כשיש מרווח.
 export const LEVELS = ['low', 'medium', 'high'];
 export const AQ = {
   // הרמה
@@ -30,6 +33,11 @@ export const AQ = {
   QUANT: 0.05,
   MAX_DOWN: 0.75, // צעד ירידה: לכל היותר ×0.75 ברזולוציה (‏~×0.56 בפיקסלים)
   STEP_UP: 0.05,
+  STEP_UP_FAST: 0.1, // כשזמן הפריים מתחת ל-FAST·יעד (‏~17.6 מ"ש — כולל vsync של 60Hz): עולים בצעדים כפולים
+  FAST: 0.8,
+  GRACE: 2, // שניות בהתחלה (הפריים הראשון אחרי הטעינה — 1–2 שנ' ב-HD 620) בלי שום החלטה
+  MIN_FRAMES: 3, // החלטה (גם חירום) רק אחרי לפחות 3 פריימים בחלון; פריים חריג בודד — לא מוריד
+  MAX_WIN: 5, // ...אבל לא מחכים יותר מ-5 שנ' (פחות מ-0.6 fps — כן מחליטים)
   PIX_FRAC: 0.6, // ההנחה: 60% מזמן הפריים — פיקסלים
   MIN_GAIN: 0.25,
   CPU_HOLD: 20,
@@ -57,7 +65,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     lastFps: 0,
     lastMs: 0,
     history: [], // [{t, what, from, to, fps}]
-    em: { t: 0, n: 0 }, // חלון החירום
+    em: { t: 0, n: 0, lastN: 0 }, // חלון החירום
     since: 0, // שניות מאז השינוי האחרון
     // הרזולוציה
     rt: 0, rn: 0, rsettle: 0,
@@ -69,6 +77,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     noDownUntil: 0,
     noUpUntil: 0,
     holdMul: 1,
+    grace: AQ.GRACE,
   };
   const ring = new Float32Array(512); // זמני הפריימים בחלון (מ"ש)
   let clock = 0;
@@ -101,36 +110,40 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     return n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2;
   };
 
-  const emScale = Math.min(AQ.EM_SCALE, minScale);
+  // החירום יורד לרצפה — לא מתחתיה (דוח הבודק R5-04: הרצפה לא נאכפה, ו-640×360 מטושטש מדי)
+  const emScale = () => Math.max(AQ.EM_SCALE, minScale);
   // חירום מותר: רמה גבוהה מ-low, או רזולוציה מעל המינימום — אלא אם כבר התברר שהפיקסלים לא הצוואר (cpu-bound)
-  const canEmergency = () => S.level !== 'low' || (S.scale > emScale + 1e-6 && clock >= S.noDownUntil);
+  const canEmergency = () => S.level !== 'low' || (S.scale > emScale() + 1e-6 && clock >= S.noDownUntil);
   function emergency(f) {
     S.lastFps = Math.round(f * 10) / 10;
     for (let i = 1; i < LEVELS.length; i++) S.blocked.set(LEVELS[i], clock + AQ.BLOCK_DOWN);
     S.probation = 0; S.probationFrom = null;
     const wasLow = S.level === 'low', fromScale = S.scale;
     const from = S.level + '@' + S.scale;
-    S.level = 'low'; S.scale = emScale;
-    note('emergency', from, 'low@' + emScale);
+    const es = emScale();
+    S.level = 'low'; S.scale = es;
+    note('emergency', from, 'low@' + es);
     S.rsettle = AQ.EM_SETTLE; S.settle = AQ.EM_SETTLE;
     S.slowAtMin = 0; S.fastFull = 0; S.up = null; S.weak = 0;
     // רק רזולוציה ירדה (כבר היינו ב-low) — בחלון הבא בודקים אם זה עזר; לא עזר → מחזירים מיד (צוואר CPU)
-    S.down = wasLow && fromScale > emScale ? { from: fromScale, to: emScale, ms: 1000 / Math.max(f, 1e-3), em: true } : null;
-    return { level: 'low', scale: emScale };
+    S.down = wasLow && fromScale > es ? { from: fromScale, to: es, ms: 1000 / Math.max(f, 1e-3), em: true } : null;
+    return { level: 'low', scale: es };
   }
 
   // dt — זמן אמיתי מאז הפריים הקודם (שניות). מחזיר null, או {level?, scale} כשצריך לשנות
   function feed(dt) {
     if (!(dt > 0) || dt > AQ.EM_MAX_DT) return null;
     clock += dt;
+    if (S.grace > 0) { S.grace -= dt; return null; }
     S.since += dt;
     // חירום — לפני הכול (שנייה אחרי כל שינוי)
     if (S.since >= AQ.EM_SETTLE) {
       S.em.t += dt; S.em.n++;
       if (S.em.t >= AQ.EM_WINDOW) {
         const f = S.em.n / S.em.t;
+        S.em.lastN = S.em.n;
         S.em.t = 0; S.em.n = 0;
-        if (f < AQ.EM_FPS && canEmergency()) return emergency(f);
+        if (f < AQ.EM_FPS && S.em.lastN >= AQ.MIN_FRAMES && canEmergency()) return emergency(f);
       }
     }
     if (dt > AQ.MAX_DT) return null;
@@ -140,6 +153,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     if (S.rn < ring.length) ring[S.rn] = dt * 1000;
     S.rn++; S.rt += dt;
     if (S.rt < AQ.RES_WINDOW) return null;
+    if (S.rn < AQ.MIN_FRAMES && S.rt < AQ.MAX_WIN) return null; // מעט מדי פריימים — מחכים עוד (פריים חריג בודד)
     const n = Math.min(S.rn, ring.length);
     const ms = median(n), win = S.rt;
     S.rt = 0; S.rn = 0;
@@ -206,7 +220,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
         S.fastFull = 0;
         if (clock < S.noUpUntil) return null;
         S.up = { from: S.scale };
-        return setScale(Math.min(maxScale, q(S.scale + AQ.STEP_UP)));
+        return setScale(Math.min(maxScale, q(S.scale + (ms < T * AQ.FAST ? AQ.STEP_UP_FAST : AQ.STEP_UP))));
       }
       // ברזולוציה המלאה ובקצב מלא — רמה למעלה (על תנאי)
       if (ms < 1000 / AQ.UP_FPS && S.settle <= 0) {
@@ -228,8 +242,17 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
     return null;
   }
 
+  // הרצפה לפי גודל החלון (index.js: לפחות ~540 שורות אמיתיות) — מתעדכנת בשינוי גודל; מחזיר סקאלה חדשה אם השתנתה
+  function setMinScale(m) {
+    minScale = Math.max(0.25, Math.min(maxScale, m));
+    if (S.scale < minScale - 1e-6) { S.scale = Math.round(minScale * 100) / 100; return S.scale; }
+    return null;
+  }
+
   return {
     feed,
+    setMinScale,
+    get minScale() { return minScale; },
     get level() { return S.level; },
     get scale() { return S.scale; },
     get lastFps() { return S.lastFps; },

@@ -1,7 +1,7 @@
 // ציור ואווירה — בדיקת GPU לפי רכיבים (‏?gpuprobe, r6-gpu): בכל נקודת צילום כבדה — מדידה של זמן ה-GPU לפריים
 // (EXT_disjoint_timer_query_webgl2 — כמו ב-?diag; אין — זמן הפריים בשעון הקיר), פעם עם הכול ופעם בלי כל רכיב בתורו:
 // העיבוד שאחרי (post), מאגר HalfFloat הישן, מעבר הצל, הצל כולו (גם הדגימה), השמיים, המים, הצמחייה, השטח, הכבישים והבסיסים (city), החזיתות,
-// הרכבים והדמויות, סדר הציור הישן (?ro=0), ורזולוציה 70% / 50%. ההפרש מהבסיס = מה שהרכיב עולה ב-GPU האמיתי.
+// הרכבים והדמויות, סדר הציור הישן (?ro=0), מתגי city (המעבר המקדים של הקירות, רעש, זכוכית, חדרים, פנסים), ורזולוציה 70% / 50%. ההפרש מהבסיס = מה שהרכיב עולה ב-GPU האמיתי.
 // הרשתות מוסתרות רק לזמן הציור של הפריים (ומוחזרות מיד אחריו) — המערכות האחרות לא מרגישות כלום.
 // בסוף: דוח בעברית בשכבה על המסך (כפתור העתקה), ב-localStorage (‏tc3d.gpuprobe.last) וב-snapshot().gpuProbe.
 // ‏&probesec=N — שניות מדידה לכל גרסה (ברירת מחדל 1.5) · ‏&probenight — גם בלילה · ‏&probespots=s3,s8 — רק אלה.
@@ -31,7 +31,12 @@ export const PROBE_VARIANTS = [
   { id: 'nocityflat', name: 'בלי כבישים ובסיסים (city)', hide: (t, n, m) => /^city/.test(t) && /city-(ground|base|marks)/i.test(n + ' ' + m) },
   { id: 'nofacade', name: 'בלי חזיתות (city-facade)', hide: (t, n, m) => /city-facade/.test(m) },
   { id: 'nocars', name: 'בלי רכבים ודמויות', hide: (t) => /^(veh|car|vehicle|traffic|player|yosef|npc|police)/i.test(t) },
-  { id: 'prepass', name: 'עם depth prepass לחזיתות (ניסוי)', prepass: true },
+  // מתגי city (r4-perf45): המעבר המקדים של הקירות (דלוק ב-low), ומתגי "זול" בשיידרים — כל אחד לחוד
+  { id: 'cityprez0', name: 'city: בלי מעבר העומק המקדים של הקירות', city: { prepass: false } },
+  { id: 'citynoise', name: 'city: עם רעש הטיח/האספלט (כבוי ב-low)', city: { cheap: { noise: false } } },
+  { id: 'cityenv', name: 'city: בלי השתקפות הזכוכית (env)', city: { cheap: { env: true } } },
+  { id: 'cityint', name: 'city: בלי חדרים בחלונות (interior)', city: { cheap: { interior: true } } },
+  { id: 'citylamps', name: 'city: בלי אור הפנסים על הקירות', city: { cheap: { lamps: true } } },
   { id: 'res70', name: 'רזולוציה 70%', scale: 0.7 },
   { id: 'res50', name: 'רזולוציה 50%', scale: 0.5 },
   { id: 'base2', name: 'הכול שוב (יציבות המדידה)' },
@@ -102,10 +107,28 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.shadowPass === false) hooks.setShadowPass(!on);
     if (v.shadows === false) hooks.setShadows(!on);
     if (v.rt16 && hooks.setRt16) hooks.setRt16(on);
-    if (v.prepass && hooks.setPrepass) hooks.setPrepass(on);
+    if (v.city) applyCity(v.city, on);
     if (v.pcf5 && hooks.setPcf5) hooks.setPcf5(on);
     if (v.scale) hooks.setScale(on ? v.scale : 1);
     hideList = null;
+  }
+
+  // מתגי city — שומרים את המצב לפני, ומחזירים אותו בדיוק (גם setCheap של city "נזכר" שנקרא ידנית — זה רק באבחון)
+  let citySaved = null;
+  function applyCity(c, on) {
+    const C = hooks.city && hooks.city();
+    if (!C) return;
+    try {
+      if (on) {
+        citySaved = { cheap: typeof C.cheap === 'function' ? C.cheap() : null, prepass: typeof C.prepass === 'function' ? C.prepass() : null };
+        if (c.prepass != null && typeof C.setPrepass === 'function') C.setPrepass(c.prepass);
+        if (c.cheap && typeof C.setCheap === 'function') C.setCheap(c.cheap);
+      } else if (citySaved) {
+        if (citySaved.prepass != null && typeof C.setPrepass === 'function') C.setPrepass(citySaved.prepass);
+        if (citySaved.cheap && typeof C.setCheap === 'function') C.setCheap(citySaved.cheap);
+        citySaved = null;
+      }
+    } catch { /* city בגיבוי — בלי המתגים */ }
   }
 
   // הרשתות להסתרה בגרסה הנוכחית (מתעדכן כל 30 פריימים — רשתות חדשות נטענות בזמן)
