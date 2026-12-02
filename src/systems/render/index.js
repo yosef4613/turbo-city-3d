@@ -455,6 +455,7 @@ export default function createRender() {
       ctx.warn('postprocessing לא זמין — ציור ישיר', err && err.message);
     }
     water.setQuality(level, weak);
+    if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -750,7 +751,7 @@ export default function createRender() {
       const wrefl = ctx.params.get('wrefl');
       water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5' });
       variants = createVariants({ shadows, renderer, scene });
 
       applyQuality(quality, false);
@@ -800,6 +801,7 @@ export default function createRender() {
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
+            setPcf5: (on) => shadows.setPcf4(!on && ctx.params.get('pcf') !== '5'),
             // מאגר הסצנה HalfFloat במקום R11G11B10 (בונים את ה-postfx מחדש)
             setRt16: (on) => {
               if (probeRt16 === !!on || !post) return;

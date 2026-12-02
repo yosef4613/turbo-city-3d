@@ -21,6 +21,7 @@ export const PROBE_VARIANTS = [
   { id: 'ro0', name: 'סדר הציור הישן (?ro=0)', sort: false },
   { id: 'nopost', name: 'בלי עיבוד אחרי (post)', post: false },
   { id: 'rt16', name: 'מאגר הסצנה RGBA16F (הישן) במקום R11G11B10', rt16: true },
+  { id: 'pcf5', name: 'דגימת הצל הישנה (5 דגימות + טריגו)', pcf5: true },
   { id: 'noshpass', name: 'בלי מעבר הצל (המפה לא מצוירת)', shadowPass: false },
   { id: 'noshadow', name: 'בלי צל בכלל (גם הדגימה)', shadows: false },
   { id: 'nosky', name: 'בלי שמיים', hide: (t, n, m, o, h) => o === h.sky },
@@ -102,6 +103,7 @@ export function createGpuProbe({ ctx, renderer, scene, hooks }) {
     if (v.shadows === false) hooks.setShadows(!on);
     if (v.rt16 && hooks.setRt16) hooks.setRt16(on);
     if (v.prepass && hooks.setPrepass) hooks.setPrepass(on);
+    if (v.pcf5 && hooks.setPcf5) hooks.setPcf5(on);
     if (v.scale) hooks.setScale(on ? v.scale : 1);
     hideList = null;
   }
