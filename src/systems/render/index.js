@@ -590,7 +590,7 @@ export default function createRender() {
       if (wx.set(kind, Number.isFinite(transitionSec) ? transitionSec : 20)) ctx.emit('weather:changed', { kind, prev });
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
-    sunDirection: () => { lightAt(ctx.clock.tod); return sunDirOut; }, // אותו אובייקט (מתעדכן לפי השעה) — לקריאה בלבד
+    sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
