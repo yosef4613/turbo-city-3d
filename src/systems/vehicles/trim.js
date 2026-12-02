@@ -393,8 +393,8 @@ export function carTrim(S, info, B, glows, sf) {
     const lampX = (d, u, sx, e = 0) => { const hw = topHW(d); return sx * (hw * (comet ? 0.52 : 0.56) - e + (hw * 0.97 - hw * (comet ? 0.52 : 0.56) + 2 * e) * u); };
     const lamp = (sx, e) => (u, v) => { const d = lampD(u, v, e); return T(d, lampX(d, u, sx, e)); };
     for (const sx of [-1, 1]) {
-      patch(B.detail, lamp(sx, 0.012), 6, 2, 0.004, A.trim, UP);
-      patch(B.detail, lamp(sx, 0), 6, 2, 0.006, A.housing, UP);
+      patch(B.detail, lamp(sx, 0.012), 6, 2, 0.004, A.gloss, UP);
+      patch(B.detail, lamp(sx, 0), 6, 2, 0.006, A.bezel, UP);
       patch(B.lights, (u, v) => { const uu = 0.04 + u * 0.78, d = lampD(uu, 0.06 + v * 0.18); return T(d, lampX(d, uu, sx)); }, 5, 1, 0.01, L_DRL, UP);
       patch(B.lights, (u, v) => { const uu = 0.25 + u * 0.4, d = lampD(uu, 0.45 + v * 0.35); return T(d, lampX(d, uu, sx)); }, 3, 1, 0.01, L_HEAD, UP);
       patch(B.lights, (u, v) => { const uu = 0.84 + u * 0.15, d = lampD(uu, v); return T(d, lampX(d, uu, sx)); }, 1, 1, 0.01, amberL(sx), UP);
@@ -404,7 +404,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     if (comet) patch(B.lights, (u, v) => { const x = (u - 0.5) * 2 * topHW(dF + slant) * 0.48, d = dF + slant + dL * 0.15 + v * 0.022; return T(d, x); }, 10, 1, 0.01, L_DRL, UP);
     const yb0 = ybF;
-    const iy0 = yb0 + 0.035, iy1 = nose - Math.max(0.05, (nose - gc) * 0.2);
+    const iy0 = yb0 + 0.065, iy1 = nose - Math.max(0.06, (nose - gc) * 0.24);
     const wI = Math.min(wAtF(iy0), wAtF(iy1)) * 0.9, xa = W * 0.17;
     if (iy1 > iy0 + 0.05) {
       for (const sx of [-1, 1]) {
