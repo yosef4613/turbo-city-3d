@@ -496,7 +496,12 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // מחלקות המרחק: 0 — פנסים ורמזורים, 1 — תפאורת רחוב, 2 — החלקים הנעים של העגורנים, 3 — השרוולים בשדה התעופה
     if (cam) {
       const R = set.radii;
-      R[0] = 520 * nearK; R[1] = 320 * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
+      // ב-low הפנסים והרמזורים עד 200 מ' (היה 260 — ראש פנס שם 1–2 פיקסלים; שלוליות האור על הכביש — בשיידר, לא מכאן)
+      // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
+      const lo = nearK <= 0.5;
+      R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
+      const sr = lo ? 80 : 120;
+      if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
       set.refresh(cam.x, cam.z);
     }
   }

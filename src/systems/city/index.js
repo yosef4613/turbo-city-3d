@@ -20,14 +20,19 @@ import createFallback from './fallback.js';
 
 const TILE = 500;
 const CELL = 50;
-const DETAIL = { high: 540, medium: 400, low: 140 };
+const DETAIL = { high: 540, medium: 400, low: 100 }; // סבב 6: low 140→100 (מרפסות וכרכובים — מעבר ל-100 מ' 1–2 פיקסלים)
 // סבב 4: גודל התא של שכבת הפרטים — ב-low תאים של 250 מ' (פחות משולשים), ב-medium/high של 500 מ' (פחות קריאות)
 const DCELL = { high: 500, medium: 500, low: 250 };
 // סבב 4: רמות הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח —
 // MID: בניינים מפושטים (ההבדל — מעקה הגג והיסודות — פחות מפיקסל), בלי הפאות האנכיות של הקרקע (אבני שפה של 15 ס"מ)
 // FAR: גם בלי "שאר" קטנים (עמודי מעקה וכו') ובלי סימונים
 const MID = { high: 520, medium: 360, low: 165 };
-const FAR = { high: 900, medium: 650, low: 375 };
+const FAR = { high: 900, medium: 650, low: 320 };
+// FAR2 (סבב 6): רמה 3 — גם בלי המשולשים ה"דקים" בשאר הקירות (רוחב < THIN: מעקות, כבלים, סריג העגורנים, עמודים) —
+// מעבר ל-~600 מ' ב-low הם צרים מפיקסל. פנסים ונורות (LAMP/GLOW) נשארים בכל הרמות.
+const FAR2 = { high: 1400, medium: 1000, low: 420 };
+const THIN = 0.5; // מ' — רוחב משולש = 2·שטח / הצלע הארוכה
+const THIN_G = 1.2; // מ' — בקרקע ברמה 3: בלי רצועות צרות (ראשי אבני שפה, שוליים, איי תנועה צרים); הכבישים והמדרכות נשארים
 const LOD_HYST = 25;
 // זוג אריחים "קל" מתאחד לאריח אחד: אחד מהם עם פחות מ-MERGE_MIN משולשים (ברמה הקרובה), או שניהם יחד פחות מ-MERGE_SUM
 const MERGE_MIN = 3000, MERGE_SUM = 14000;
@@ -87,8 +92,8 @@ export default function create() {
   let lm = null;
   let ng = null, finder = null, edgeByPair = null;
   let detailDist = DETAIL.high;
-  let farDist = FAR.high, midDist = MID.high;
-  let forceLod = -1; // ?citylod=0|1|2 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
+  let farDist = FAR.high, midDist = MID.high, far2Dist = FAR2.high;
+  let forceLod = -1; // ?citylod=0|1|2|3 — רמת פירוט קבועה לכל האריחים (להשוואת צילומים)
   let stats = { initMs: 0, tris: 0, layer: {} };
   let tick = 0;
   let districts = [];
@@ -441,8 +446,27 @@ export default function create() {
   function finishTiles() {
     let tris = 0;
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
-    const small = (g, i) => { const k = g.q[i * 4]; return k !== K.LAMP && k !== K.GLOW && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI; };
-    const big = (g, i) => !small(g, i);
+    const light = (g, i) => { const k = g.q[i * 4]; return k === K.LAMP || k === K.GLOW; };
+    const small = (g, i) => !light(g, i) && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI;
+    // "דק": רוחב (2·שטח / הצלע הארוכה) קטן מ-THIN — לא נראה מרחוק
+    const thin = (g, i) => {
+      const P = g.p, a = i * 3;
+      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
+      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      return Math.sqrt(cx * cx + cy * cy + cz * cz) < THIN * Math.sqrt(triMaxEdge2(g, i));
+    };
+    const mid = (g, i) => !light(g, i) && !small(g, i) && thin(g, i);
+    const huge = (g, i) => light(g, i) || (!small(g, i) && !thin(g, i));
+    const width2 = (g, i) => {
+      const P = g.p, a = i * 3;
+      const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2];
+      const vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      return (cx * cx + cy * cy + cz * cz) / (triMaxEdge2(g, i) || 1e-9);
+    };
+    const hThin = (g, i) => Geo.pick(g, 1, i) && width2(g, i) < THIN_G * THIN_G;
+    const hWide = (g, i) => Geo.pick(g, 1, i) && width2(g, i) >= THIN_G * THIN_G;
     const shCells = new Map();
     const cnt = (...l) => l.reduce((n, g) => n + (g ? g.count : 0), 0);
     const byPair = new Map();
@@ -471,23 +495,24 @@ export default function create() {
       }
       const W = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.bld, t.walls, t.bldFar), 0)));
       const G = new Geo(Math.max(3, list.reduce((n, t) => n + cnt(t.ground, t.base, t.marks), 0)));
-      // A: [מלא | קטנים | שאר | מפושט] · B במראה: [מפושט | שאר | קטנים | מלא] (וכך גם בקרקע) — הרחוקים באמצע
-      const wPart = { bld: (t) => W.append(t.bld), small: (t) => W.append(t.walls, small), big: (t) => W.append(t.walls, big), far: (t) => W.append(t.bldFar) };
-      const gPart = { v: (t) => { G.append(t.ground, 2); G.append(t.base, 2); }, m: (t) => G.append(t.marks, 0, K.MARK), h: (t) => { G.append(t.ground, 1); G.append(t.base, 1); } };
+      // A: [מלא | קטנים | שאר דק | שאר רחב | מפושט] · B במראה: [מפושט | שאר רחב | שאר דק | קטנים | מלא] (וכך גם בקרקע)
+      // — הרחוקים באמצע
+      const wPart = { bld: (t) => W.append(t.bld), small: (t) => W.append(t.walls, small), mid: (t) => W.append(t.walls, mid), huge: (t) => W.append(t.walls, huge), far: (t) => W.append(t.bldFar) };
+      const gPart = { v: (t) => { G.append(t.ground, 2); G.append(t.base, 2); }, m: (t) => G.append(t.marks, 0, K.MARK), ht: (t) => { G.append(t.ground, hThin); G.append(t.base, hThin); }, hw: (t) => { G.append(t.ground, hWide); G.append(t.base, hWide); } };
       const emit = (t, order, part, geo) => {
         const at = {};
         const grp = t && merged ? merged : t ? [t] : [];
         for (const k of order) { at[k] = geo.count; for (const x of grp) part[k](x); at[k + '1'] = geo.count; }
         return at;
       };
-      const wa = emit(pr.A, ['bld', 'small', 'big', 'far'], wPart, W), ga = emit(pr.A, ['v', 'm', 'h'], gPart, G);
-      const wb = emit(pr.B, ['far', 'big', 'small', 'bld'], wPart, W), gb = emit(pr.B, ['h', 'm', 'v'], gPart, G);
+      const wa = emit(pr.A, ['bld', 'small', 'mid', 'huge', 'far'], wPart, W), ga = emit(pr.A, ['v', 'm', 'ht', 'hw'], gPart, G);
+      const wb = emit(pr.B, ['far', 'huge', 'mid', 'small', 'bld'], wPart, W), gb = emit(pr.B, ['hw', 'ht', 'm', 'v'], gPart, G);
       const wAll = W.count, gAll = G.count;
-      // טווחים [התחלה, אורך] לכל רמה: 0 קרוב, 1 בינוני, 2 רחוק
+      // טווחים [התחלה, אורך] לכל רמה: 0 קרוב, 1 בינוני, 2 רחוק, 3 רחוק מאוד (בקרקע — כמו 2)
       const R = (a, b) => [a, b - a];
       const sides = [
-        [pr.A, [...R(wa.bld, wa.big1), ...R(wa.small, wa.far1), ...R(wa.big, wa.far1)], [...R(ga.v, ga.h1), ...R(ga.m, ga.h1), ...R(ga.h, ga.h1)], [wa.big, wa.far1]],
-        [pr.B, [...R(wb.big, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.big1)], [...R(gb.h, gb.v1), ...R(gb.h, gb.m1), ...R(gb.h, gb.h1)], [wb.far, wb.big1]],
+        [pr.A, [...R(wa.bld, wa.huge1), ...R(wa.small, wa.far1), ...R(wa.mid, wa.far1), ...R(wa.huge, wa.far1)], [...R(ga.v, ga.hw1), ...R(ga.m, ga.hw1), ...R(ga.ht, ga.hw1), ...R(ga.hw, ga.hw1)], [wa.mid, wa.far1]],
+        [pr.B, [...R(wb.huge, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.mid1), ...R(wb.far, wb.huge1)], [...R(gb.hw, gb.v1), ...R(gb.hw, gb.m1), ...R(gb.hw, gb.ht1), ...R(gb.hw, gb.hw1)], [wb.far, wb.mid1]],
       ];
       const wAttr = wAll ? W.build(true) : null, gAttr = gAll ? G.build(true) : null;
       const share = (src, range, box) => {
@@ -537,26 +562,27 @@ export default function create() {
       }
       // רשת הזוג (רק כששני האריחים קיימים): החלקים הרחוקים של שניהם — מ"שאר" של A עד "שאר" של B
       if (pr.A && pr.B) {
-        const pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false };
-        if (pr.A.wm && pr.B.wm && wb.big1 > wa.big) {
-          const box = rangeBox(W, wa.big, wb.big1);
-          const m = new THREE.Mesh(share(wAttr, [wa.big, wb.big1 - wa.big], box), mats.facade);
+        // r2 / r3 — הטווח של רמה 2 / 3 (רמה 3 רק כששני האריחים ברמה 3)
+        const pair = { A: pr.A, B: pr.B, wm: null, gm: null, on: false, lv: 2, r2: [wa.mid, wb.mid1 - wa.mid], r3: [wa.huge, wb.huge1 - wa.huge], g2: [ga.ht, gb.ht1 - ga.ht], g3: [ga.hw, gb.hw1 - ga.hw] };
+        if (pr.A.wm && pr.B.wm && wb.mid1 > wa.mid) {
+          const box = rangeBox(W, wa.mid, wb.mid1);
+          const m = new THREE.Mesh(share(wAttr, [wa.mid, wb.mid1 - wa.mid], box), mats.facade);
           m.name = `city-walls-${pr.A.key}-${pr.B.key}`;
           m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; m.userData.tcShadowSet = true;
           m.visible = false;
           root.add(m);
           pair.wm = m;
         }
-        if (pr.A.gm && pr.B.gm && gb.h1 > ga.h) {
-          const box = rangeBox(G, ga.h, gb.h1);
-          const m = new THREE.Mesh(share(gAttr, [ga.h, gb.h1 - ga.h], box), mats.ground);
+        if (pr.A.gm && pr.B.gm && gb.ht1 > ga.ht) {
+          const box = rangeBox(G, ga.ht, gb.ht1);
+          const m = new THREE.Mesh(share(gAttr, [ga.ht, gb.ht1 - ga.ht], box), mats.ground);
           m.name = `city-ground-${pr.A.key}-${pr.B.key}`;
           m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false; m.userData.tcShadowSet = true;
           m.visible = false;
           root.add(m);
           pair.gm = m;
         }
-        if (pair.wm || pair.gm) pairs.push(pair);
+        if (pair.wm || pair.gm) { pairs.push(pair); pr.A.pair = pair; pr.B.pair = pair; }
       }
       for (const t of list) t.walls = t.bld = t.bldFar = t.ground = t.marks = t.base = null;
     }
@@ -742,18 +768,25 @@ export default function create() {
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
+  // אריח שכולו מעבר ל-camera.far (ב-low — טווח הראייה של render, העיר כבר נמזגה לאובך) — מוסתר: three בודק כדור
+  // של ~350 מ' סביב אריח של 500 מ', ולכן אריחים עד ~1.7 ק"מ עברו את הבדיקה ונצבעו בצבע האובך (סבב 6: ‎~20–40k משולשים)
+  const TH = [0, 0, 0];
   function updateLod(cam, camObj) {
-    const m1 = midDist + LOD_HYST, m0 = midDist - LOD_HYST, f1 = farDist + LOD_HYST, f0 = farDist - LOD_HYST;
+    const far = camObj && camObj.far > 0 ? camObj.far : Infinity;
+    TH[0] = midDist; TH[1] = farDist; TH[2] = far2Dist;
     for (let ti = 0; ti < tileList.length; ti++) {
       const t = tileList[ti];
       if (!t.wm && !t.gm) continue;
       const dx = Math.max(0, Math.abs(cam.x - t.cx) - t.hx), dz = Math.max(0, Math.abs(cam.z - t.cz) - t.hz);
       const d = Math.sqrt(dx * dx + dz * dz);
+      t.cull = d > far;
       let lod = t.lod < 0 ? 0 : t.lod;
       if (forceLod >= 0) lod = forceLod;
-      else if (d > f1) lod = 2;
-      else if (lod === 2 && d < f0) lod = d > m1 ? 1 : 0;
-      else if (lod < 2) lod = d > m1 ? 1 : d < m0 ? 0 : lod;
+      else {
+        // גבול עולים כשעוברים אותו ב-LOD_HYST, יורדים כשחוזרים ממנו ב-LOD_HYST
+        while (lod < 3 && d > TH[lod] + LOD_HYST) lod++;
+        while (lod > 0 && d < TH[lod - 1] - LOD_HYST) lod--;
+      }
       setTileLod(t, lod);
     }
     // זוג ששני האריחים שלו רחוקים ושניהם בחרוט הראייה — קריאה אחת במקום שתיים. אחד מהם מחוץ לחרוט — כל אחד לבד
@@ -761,12 +794,24 @@ export default function create() {
     const fr = camObj ? camFrustum(camObj) : null;
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
-      let on = p.A.lod === 2 && p.B.lod === 2;
+      let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
+      const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;
+      if (lv !== p.lv) {
+        if (p.wm) { const r = lv === 3 ? p.r3 : p.r2; p.wm.geometry.setDrawRange(r[0], r[1]); }
+        if (p.gm) { const r = lv === 3 ? p.g3 : p.g2; p.gm.geometry.setDrawRange(r[0], r[1]); }
+      }
+      p.lv = lv;
       if (on === p.on) continue;
       p.on = on;
-      if (p.wm) { p.wm.visible = on; p.A.wm.visible = !on; p.B.wm.visible = !on; }
-      if (p.gm) { p.gm.visible = on; p.A.gm.visible = !on; p.B.gm.visible = !on; }
+      if (p.wm) p.wm.visible = on;
+      if (p.gm) p.gm.visible = on;
+    }
+    for (let ti = 0; ti < tileList.length; ti++) {
+      const t = tileList[ti], p = t.pair && t.pair.on ? t.pair : null;
+      const vw = !t.cull && !(p && p.wm), vg = !t.cull && !(p && p.gm);
+      if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
+      if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
     }
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
@@ -832,6 +877,7 @@ export default function create() {
     setDetailSize(DCELL[q] || DCELL.high);
     farDist = FAR[q] || FAR.high;
     midDist = MID[q] || MID.high;
+    far2Dist = FAR2[q] || FAR2.high;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
     if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
@@ -854,7 +900,7 @@ export default function create() {
         return;
       }
       graph = world.roads;
-      { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2') forceLod = Number(f); }
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (const p of d.poly || []) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
@@ -985,7 +1031,7 @@ export default function create() {
       let det = 0;
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
-      for (const t of tiles.values()) if (t.lod === 2) far++;
+      for (const t of tiles.values()) if (t.lod >= 2) far++;
       return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100 };
     },
     dispose() {
