@@ -6,9 +6,12 @@
 //  3) G — נסה שוב (מקום, רכב שלם, משטרה). 4) שוב נגמר הזמן → "1" בחלון (נסה שוב פעמיים ברצף).
 //  5) שוב נגמר הזמן → "2" (לא עכשיו) → G מתחיל מחדש. 6) נוהגים במקלדת לארכיון — האם מספיקים ב-180 שנ' — וסיום.
 // תוצאה: ✓/✗ לכל בדיקה, שורת MATRIX (ל-fail_all.mjs), יציאה ≠0 כשיש ✗.
-import { open, checker, completeUpTo, flushComms, carAt, onRoad, roadPath, drive, waitUntil, finishTalks } from './fail_lib.mjs';
+import fs from 'node:fs';
+import { ROOT, open, checker, completeUpTo, flushComms, carAt, onRoad, roadPath, drive, waitUntil, finishTalks } from './fail_lib.mjs';
 
 const SHOTS = process.argv.includes('--shots');
+// מגבלת הזמן — מהנתונים (m11.s1)
+const LIMIT = JSON.parse(fs.readFileSync(ROOT + '/data/story/missions_ch3.json', 'utf8')).missions.find((m) => m.id === 'm11').steps[0].timeLimit;
 const C = checker('m11 ');
 const M = { id: 'm11', rows: {} };
 const g = await open('?test&rstill&keys&nosave&tod=10');
@@ -19,7 +22,7 @@ const where = () => g.ev(() => { const T = window.__TC3D, P = T.api('player'), p
 async function failByTime(label) {
   const seq = await g.seq();
   const t0 = (await g.info()).t;
-  const n = await waitUntil(g, (T) => !T.api('missions').active(), 60 * 200, 60);
+  const n = await waitUntil(g, (T) => !T.api('missions').active(), 60 * (LIMIT + 20), 60);
   const s = await g.info();
   const evs = await g.events(['mission:failed'], seq);
   const rec = await g.rec(t0);
@@ -44,7 +47,7 @@ try {
   const ckpt = { x: s.x, z: s.z };
   const route = await roadPath(g, { x: 1871, z: 1847 });
   let L = 0; for (let i = 1; i < route.length; i++) L += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
-  console.log(`   מרחק בכביש מהתצפית לארכיון: ${Math.round(L)} מ' · ממוצע נדרש ב-180 שנ': ${Math.round((L / 180) * 3.6)} קמ"ש`);
+  console.log(`   מרחק בכביש מהתצפית לארכיון: ${Math.round(L)} מ' · ממוצע נדרש ב-${LIMIT} שנ': ${Math.round((L / LIMIT) * 3.6)} קמ"ש`);
   M.dist = Math.round(L);
 
   // ---- כישלון 1: עומדים
@@ -56,7 +59,7 @@ try {
   C.ok('החלון "לנסות שוב?" פתוח', /הארכיון — לנסות שוב/.test(f1.s.choice || '') && /נסה שוב/.test(f1.s.choice) && /לא עכשיו/.test(f1.s.choice), f1.s.choice);
   C.ok('אחרי כישלון: GPS ומטרה נוקו', !f1.s.gps && !f1.s.objective, `gps=${f1.s.gps} objective=${f1.s.objective}`);
   C.ok('הכסף לא זז בכישלון', f1.s.money === money0, `${money0}→${f1.s.money}`);
-  C.ok('הזמן: נכשל ב-180±2 שנ׳', Math.abs(f1.secs - 180) < 3, f1.secs.toFixed(1));
+  C.ok(`הזמן: נכשל ב-${LIMIT}±2 שנ׳`, Math.abs(f1.secs - LIMIT) < 3, f1.secs.toFixed(1));
   M.rows.time = { msg: f1.failToast.length === 1 && f1.evs.length === 1 };
 
   // ---- נסה שוב 1: G
@@ -75,7 +78,7 @@ try {
   C.ok('רכב שלם, לא במים', s.vid && s.dmg === 0 && !s.wet);
   C.ok('החלון נסגר', !s.choice);
   C.ok('המשטרה מתאפסת אחרי נסה שוב', s.wanted === 0, `★${s.wanted}`);
-  C.ok('הזמן התאפס (180)', s.a && s.a.tl >= 178, String(s.a && s.a.tl));
+  C.ok(`הזמן התאפס (${LIMIT})`, s.a && s.a.tl >= LIMIT - 2, String(s.a && s.a.tl));
   const r1 = await g.rec(t1);
   const intro1 = r1.lines.filter((x) => x.lineId === 'm11.01').length;
   console.log(`   שורות אחרי נסה שוב: ${r1.lines.map((x) => x.lineId).join(',')}`);
@@ -122,12 +125,12 @@ try {
   const ck2 = { x: s.x, z: s.z };
   const pts = await roadPath(g, { x: 1871, z: 1847 });
   const tStart = (await g.info()).t;
-  const r = await drive(g, pts, { speed: 27, max: 60 * 240, stopShort: 6, until: (o) => !o.a || o.a.stepId !== 'm11.s1' });
+  const r = await drive(g, pts, { speed: 27, N: 6, max: 60 * (LIMIT + 30), stopShort: 6, until: (o) => !o.a || o.a.stepId !== 'm11.s1' });
   s = await g.info();
   const used = s.t - tStart;
   console.log(`   נהיגה: ${r.why} · ${used.toFixed(0)} שנ' · שיא ${r.maxK} קמ"ש · ${place(s)} · ${JSON.stringify(s.a)}`);
   M.driveSecs = Math.round(used);
-  C.ok(`מהתצפית: הגעה לארכיון בזמן בנהיגה במקלדת (תקרה ~97 קמ"ש) — ${used.toFixed(0)}/180 שנ׳`, s.a && s.a.step === 'm11.s2', JSON.stringify(s.a));
+  C.ok(`מהתצפית: הגעה לארכיון בזמן בנהיגה במקלדת (תקרה ~97 קמ"ש) — ${used.toFixed(0)}/${LIMIT} שנ׳`, s.a && s.a.step === 'm11.s2', JSON.stringify(s.a));
   if (!s.a || s.a.step !== 'm11.s2') {
     // לא הספקנו: ממשיכים מהכישלון — כדי לבדוק את הסיום — נסה שוב, ואז "הנחה": טלפורט לחצי הדרך (קיצור)
     if (!s.a) { await g.tap('KeyG'); await g.step(30); }

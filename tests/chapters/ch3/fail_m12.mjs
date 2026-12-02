@@ -113,9 +113,25 @@ try {
     await g.step(90);
     const s3 = await g.info();
     console.log(`   יצאנו מהרכב במים: ${place(s3)} · ${JSON.stringify(await where())}`);
-    const tg = s3.a && s3.a.tg;
+    // ברגל (הרכב בים) — נתפסת → נסה שוב: חוזרים לנקודת הביקורת (ראש הגבעה) ברגל? יש רכב?
+    {
+      await g.ev(() => window.__TC3D.api('police').setWanted(1, 'qa'));
+      await waitUntil(g, (T) => !T.api('missions').active(), 60 * 120, 20);
+      await g.fstep(60 * 3);
+      await g.tap('KeyG');
+      await g.step(60 * 3);
+      const sf = await g.info();
+      const near = await g.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), p = T.api('player').position(); const id = V.nearest(p.x, p.z, 300, (o) => o.driver === 'none' || o.driver === 'player'); const v = id && V.get(id); return v ? { id, d: Math.round(Math.hypot(v.x - p.x, v.z - p.z)) } : null; });
+      await shot('foot_retry');
+      console.log(`   נתפסת ברגל → G: ${place(sf)} · ${JSON.stringify(sf.a)} · רכב קרוב שלא בתנועה: ${JSON.stringify(near)}`);
+      const okFoot = sf.vid || (near && near.d < 40);
+      C.ok('נסה שוב כשהשחקן ברגל (הרכב בים): יש רכב בנקודת הביקורת', okFoot, `mode=${sf.mode} · רכב קרוב: ${JSON.stringify(near)} · היעד ${sf.a && sf.a.tg ? Math.round(Math.hypot(sf.a.tg.x - sf.x, sf.a.tg.z - sf.z)) + ' מ\'' : '?'}`);
+      MX.rows.foot = { msg: true, place: true, car: !!okFoot, note: `נסה שוב ברגל: ${sf.vid ? 'ברכב' : 'ברגל, בלי רכב ליד נקודת הביקורת'}` };
+    }
+    const s4 = await g.info();
+    const tg = s4.a && s4.a.tg;
     if (tg) {
-      const d = Math.hypot(tg.x - s3.x, tg.z - s3.z);
+      const d = Math.hypot(tg.x - s4.x, tg.z - s4.z);
       await g.fstep(Math.round((d / 5) * 60));
       await g.ev((tg) => window.__TC3D.api('player').teleport(tg.x, tg.z, 0), tg);
       await g.step(60);

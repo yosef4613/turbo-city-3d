@@ -275,7 +275,7 @@ export async function onRoad(g, x, z, maxDist = 200) {
 
 // מחכה שהמשימה תהיה זמינה, מביא את הרכב (קיצור — טלפורט) ~12 מ' מהסמן שלה על הכביש, ולוחץ G (מקלדת). מחזיר info
 export async function startAt(g, id, { type = 'pickup', off = 12 } = {}) {
-  await waitUntil(g, (T) => T.state().missions.available.includes(id), 60 * 120, 60);
+  await waitUntil(g, new Function('T', `return T.state().missions.available.includes('${id}');`), 60 * 120, 60);
   const av = await g.ev((id) => window.__TC3D.api('missions').available().find((a) => a.id === id), id);
   if (!av) throw new Error(id + ' לא זמינה');
   if (av.x != null) {
