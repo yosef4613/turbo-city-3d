@@ -37,7 +37,8 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
   const fps = { value: 0, frames: 0, t: 0 };
   // מדידות הפריים האחרון (לאבחון; אותו אובייקט, בלי הקצאות): צעדים, זמן הסימולציה, זמן ה-frame, צעדים שוויתרנו עליהם
   // rawMs — הזמן האמיתי מאז הפריים הקודם (לפני החיתוך ל-0.25 שנ'; 0 בפריים הראשון ובצעדים ידניים)
-  const stats = { steps: 0, simMs: 0, frameMs: 0, idleMs: 0, dropped: 0, stepAvg: 1, droppedTotal: 0, rawMs: 0 };
+  // stepLeft — כמה צעדים עוד נשארו בפריים הזה אחרי הצעד שרץ עכשיו (0 = האחרון; ‏clock.catchUp לפי זה)
+  const stats = { steps: 0, simMs: 0, frameMs: 0, idleMs: 0, dropped: 0, stepAvg: 1, droppedTotal: 0, rawMs: 0, stepLeft: 0 };
   // מדד הזרימה: dt בין פריימים (מ"ש, לפני החיתוך ל-0.25 שנ׳) ו-CPU של המשחק בפריים (מ"ש)
   const flowDt = new Float32Array(FLOW_N), flowCpu = new Float32Array(FLOW_N), flowScratch = new Float32Array(FLOW_N);
   let flowI = 0, flowCount = 0;
@@ -63,7 +64,9 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
       const t0 = tStart;
       // כמה צעדים נכנסים בתקציב לפי עלות צעד ממוצעת (לפחות 2: גם במחשב איטי מאוד המשחק לא "קופא")
       const cap = Math.max(2, Math.min(MAX_STEPS, Math.floor(STEP_BUDGET_MS / Math.max(0.05, stats.stepAvg))));
+      const planned = Math.min(cap, Math.floor(acc / STEP));
       while (acc >= STEP && n < cap) {
+        stats.stepLeft = Math.max(0, planned - n - 1);
         stepOnce();
         acc -= STEP;
         n++;
@@ -121,7 +124,7 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
     },
     // צעדים סינכרוניים (בדיקות). בסוף — פריים אחד כדי שהתמונה תתעדכן.
     step(n = 1, render = true) {
-      stats.rawMs = 0;
+      stats.rawMs = 0; stats.stepLeft = 0;
       for (let i = 0; i < n; i++) stepOnce();
       if (idle) idle(performance.now(), true);
       if (render) frame(0, STEP);

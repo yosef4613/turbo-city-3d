@@ -41,8 +41,9 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('✓', name, 
   let steps = 0, frames = 0, alphaOk = true;
   const stepCounts = [];
   let lastSteps = 0;
+  const lefts = [];
   const loop = createLoop({
-    update() { steps++; },
+    update() { steps++; lefts.push(loop.stats.stepLeft); },
     frame(alpha) { frames++; if (!(alpha >= 0 && alpha < 1)) alphaOk = false; stepCounts.push(steps - lastSteps); lastSteps = steps; },
   });
   loop.start();
@@ -55,6 +56,8 @@ const ok = (c, name, extra = '') => { if (c) { pass++; console.log('✓', name, 
   ok(alphaOk, 'loop: alpha תמיד בין 0 ל-1');
   const normal = stepCounts.slice(2, 20);
   ok(normal.every((n) => n === 1 || n === 2), 'loop: 1–2 צעדים לפריים ב-45 fps', `(${normal.join('')})`);
+  // צעד השלמה (clock.catchUp): בפריים עם 2 צעדים — הראשון "נשאר עוד 1", האחרון 0; אחרי קפיצה של 80 מ"ש — 4,3,2,1,0
+  ok(lefts.slice(0, 25).every((x) => x === 0 || x === 1) && lefts.includes(1) && lefts.join('').includes('43210'), 'loop: stepLeft (צעדי השלמה)', `(${lefts.slice(30, 50).join('')})`);
   const f = loop.flow();
   ok(f.frames === 449 && f.over50 === 9 && f.over33 === 9, 'loop: flow סופר פריימים חריגים', JSON.stringify({ frames: f.frames, over33: f.over33, over50: f.over50 }));
   ok(Math.abs(f.p50 - 22.2) < 0.2 && Math.abs(f.p99 - 80) < 0.5, 'loop: אחוזונים', `(p50 ${f.p50}, p95 ${f.p95}, p99 ${f.p99}, max ${f.max})`);

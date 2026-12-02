@@ -11,7 +11,9 @@ export function phaseOf(tod) {
 }
 
 export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
-  const c = { t: 0, tod, day, scale, frozen: false };
+  // catchUp (סבב 6, r6-flow): true בצעד סימולציה שאחריו יש עוד צעד באותו פריים (מחשב איטי: 2–6 צעדים לפריים).
+  // מערכת יכולה לדלג בו על עבודה שרק התמונה צריכה (או על רכבים רחוקים) — בלי להאט את המשחק. בצעדים ידניים (בדיקות) — תמיד false.
+  const c = { t: 0, tod, day, scale, frozen: false, catchUp: false };
   let lastHour = Math.floor(tod);
   let lastPhase = phaseOf(tod);
 
@@ -56,6 +58,8 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     get scale() { return c.scale; },
     set scale(v) { c.scale = v; },
     get frozen() { return c.frozen; },
+    get catchUp() { return c.catchUp; },
+    set catchUp(v) { c.catchUp = !!v; },
     set frozen(v) { c.frozen = !!v; },
     // "17:05"
     label() {
