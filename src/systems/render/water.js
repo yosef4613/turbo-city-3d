@@ -333,12 +333,14 @@ vec3 tcLowRefl( vec3 R, vec3 sky, vec2 xz, vec2 wob ) {
 	float y = R.y + wob.y * 0.03;
 	float bld = land * ( 1.0 - smoothstep( hgt - 0.006, hgt + 0.004, y ) );
 	vec3 c = mix( sky, sky * 0.28 + uAmbient * 0.12, bld * mix( 0.75, 0.9, tcNight() ) );
-	// חלונות: רשת בעמודה (קומות ≈ שורות), חלק דולקים — רק בלילה
-	float fl = floor( y * 90.0 ), cl = floor( ( az + wob.x * 0.6 ) * 5.0 );
-	float on = step( 0.62, tcHash( fl * 3.1 + cl * 17.3 ) );
-	c += uCityLight * on * bld * tcNight() * 2.4;
+	// חלונות דולקים (רק בלילה): פסים אנכיים רכים — בהירות אחת לכל עמודה (~0.6°), שמתנדנדת קצת עם הגלים.
+	// (היה: רשת קומות×עמודות עם סף חד לפי y המעוות בגל — כל פיקסל קיבל תא אחר, והמפרץ כולו נצנץ בנקודות; דוח GPU s5)
+	float cw = ( az + wob.x * 0.25 ) * 1.6;
+	float on = smoothstep( 0.5, 0.95, tcHash( floor( cw ) * 17.3 + 3.0 ) );
+	on *= smoothstep( 0.0, 0.25, fract( cw ) ) * smoothstep( 1.0, 0.75, fract( cw ) );
+	c += uCityLight * on * bld * tcNight() * 1.1;
 	// פנסים בקו המים: פס דק מעל האופק, נקודות במרווחים, נמתחות לפי הגלים
-	float lamp = step( 0.55, tcHash( floor( ( az + wob.x * 3.0 ) * 3.0 ) + 7.0 ) ) * land;
+	float lamp = step( 0.55, tcHash( floor( ( az + wob.x * 1.0 ) * 3.0 ) + 7.0 ) ) * land;
 	float band = 1.0 - smoothstep( 0.0, 0.012 + abs( wob.y ) * 0.06, abs( y - 0.004 ) );
 	c += uCityLight * vec3( 1.25, 0.95, 0.6 ) * lamp * band * tcNight() * 2.2;
 	return c;
