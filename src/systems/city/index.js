@@ -42,7 +42,8 @@ const SMALL_TRI = 0.8; // מ' — "משולש קטן" ב"שאר הקירות" (�
 const SH_CELL = 50, SH_REACH = 180, SH_MOVE = 20, SH_MAXLEN = 250, SH_CAP0 = 24000;
 // סבב 4: עד איזה מרחק החלונות מקבלים חדר בעומק (interior mapping); ב-low — רק קרוב
 // סבב 6: low 110→60 (דוח GPU אמיתי ב-low קבוע: הצוואר הוא מילוי פיקסלים — 49 מ"ש ביום, 56 בלילה; 46 קריאות בלבד)
-const INT_DIST = { high: 420, medium: 280, low: 60 };
+// ‏?gpuprobe (UHD, ‏low): בגבעות בלילה החזיתות 7.7 מ"ש (29%) — וילות עם זכוכית מהרצפה לתקרה קרוב לתצפית → low 60→35
+const INT_DIST = { high: 420, medium: 280, low: 35 };
 const PREWARM_MS = 12000; // city.prewarm — לא יותר מזה (מסך הטעינה)
 
 function pointInPoly(x, z, poly) {
@@ -106,6 +107,10 @@ export default function create() {
   // תמיד עובר על אותו משטח (three הופך את הסימן בעומק הפוך). ‎?cityprez=0 / api.setPrepass(false) — בלי (להשוואה)
   // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
   const prez = []; // [רשת הקירות, רשת העומק, האריח]
+  // ‏?gpuprobe אמיתי (Intel UHD, ‏low): ברחוב המעבר עולה 0.5–1.3 מ"ש ולא חוסך (השיידר של החזית זול שם); חוסך 2–3 מ"ש
+  // רק במבט מגובה על הרבה בניינים (התצפית בגבעות). לכן ב-low — 'auto': רק כשהמצלמה גבוהה מהקרקע (>18 מ', יורד ב-<12);
+  // ב-medium/high — תמיד (שם החזית יקרה יותר). setPrepass(true|false|'auto') — בכוח / כבוי / לפי הגובה
+  let prezMode = 'auto', prezAlways = true, prezHigh = false, prezWant = true;
   let prezOn = true;
   const prezMat = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   prezMat.name = 'city-prez';
@@ -454,8 +459,8 @@ export default function create() {
     },
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
-    setPrepass(on) { prezOn = !!on; syncPrez(); return prezOn; },
-    prepass: () => prezOn,
+    setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
+    prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;
@@ -786,6 +791,7 @@ export default function create() {
   const sunDir = new THREE.Vector3(0, 1, 0);
   function beforeRender(cam) {
     if (!cam) return;
+    prezDecide(cam.position);
     updateLod(cam.position, cam);
     updateShadowProxy(cam.position, sunDir);
   }
@@ -819,8 +825,18 @@ export default function create() {
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
   // אריח שכולו מעבר ל-camera.far (ב-low — טווח הראייה של render, העיר כבר נמזגה לאובך) — מוסתר: three בודק כדור
   // של ~350 מ' סביב אריח של 500 מ', ולכן אריחים עד ~1.7 ק"מ עברו את הבדיקה ונצבעו בצבע האובך (סבב 6: ‎~20–40k משולשים)
+  function prezDecide(cam) {
+    if (prezMode !== 'auto') { prezWant = prezMode === 'on'; return; }
+    if (prezAlways) { prezWant = true; return; }
+    let g = 0;
+    try { g = ctx.api('world').heightAt(cam.x, cam.z); } catch { g = 0; }
+    const h = cam.y - (Number.isFinite(g) ? g : 0);
+    if (prezHigh) { if (h < 12) prezHigh = false; } else if (h > 18) prezHigh = true;
+    prezWant = prezHigh;
+  }
   function syncPrez() {
-    for (let k = 0; k < prez.length; k++) { const e = prez[k], v = prezOn && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
+    const on = prezOn && prezWant;
+    for (let k = 0; k < prez.length; k++) { const e = prez[k], v = on && e[0].visible && e[2].lod <= 1; if (e[1].visible !== v) e[1].visible = v; }
   }
   const TH = [0, 0, 0];
   function updateLod(cam, camObj) {
@@ -925,7 +941,7 @@ export default function create() {
   const NEAR_K = { high: 1, medium: 0.8, low: 0.5 };
   // שלוליות האור של הפנסים (lamps.js): [פנסים לכל היותר בתא, מרחק דעיכה מהמצלמה (0 = בלי)]
   // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
-  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 200] };
+  const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 150] };
   function setQuality(q) {
     detailDist = DETAIL[q] || DETAIL.high;
     setDetailSize(DCELL[q] || DCELL.high);
@@ -934,6 +950,7 @@ export default function create() {
     far2Dist = FAR2[q] || FAR2.high;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    prezAlways = q !== 'low';
     // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
     // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
     if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
@@ -958,7 +975,7 @@ export default function create() {
       }
       graph = world.roads;
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citylod') : null; if (f === '0' || f === '1' || f === '2' || f === '3') forceLod = Number(f); }
-      if (ctx.params && ctx.params.get && ctx.params.get('cityprez') === '0') prezOn = false;
+      { const f = ctx.params && ctx.params.get ? ctx.params.get('cityprez') : null; if (f === '0') { prezMode = 'off'; prezOn = false; } else if (f === '1') prezMode = 'on'; }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('citycheap') : null; if (f) { const l = f.split(','); api.setCheap({ noise: l.includes('noise'), env: l.includes('env'), interior: l.includes('interior'), lamps: l.includes('lamps') }); } }
       districts = (world.districts || []).map((d) => {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;

@@ -42,7 +42,7 @@ const ok = (name, cond, info = '') => {
   const u1 = feedFps(b, 60, 80);
   ok('מהיר: רזולוציה עולה עד 1 ואז רמה (על תנאי)', u1.some((r) => r.scale === 1) && u1.some((r) => r.level === 'high'), JSON.stringify(u1));
   const c = createAutoQuality({ start: 'medium' });
-  feedFps(c, 60, 12 + AQ.SETTLE);
+  feedFps(c, 60, 12 + AQ.SETTLE + (AQ.GRACE || 0));
   ok('עלייה ל-high אחרי 10 שנ׳ מלאות', c.level === 'high', c.level);
   const rv = feedFps(c, 30, 6);
   ok('רמה שנכשלה בתקופת הניסיון — חוזרים מיד', rv.length && rv[0].level === 'medium' && c.blocked().includes('high'), JSON.stringify(rv));
@@ -53,17 +53,19 @@ const ok = (name, cond, info = '') => {
   ok('משולש חלש (40 fps): עד רזולוציה 60%, לא מתחת ל-low', n.level === 'low' && n.scale === 0.6, JSON.stringify(w));
   // חירום (סבב 4, m01 אצל הבעלים: 6–8 fps): מתחת ל-30 — תוך 2 שנ׳ ל-low ב-50%, גם מ-medium וגם בפריימים של 300 מ"ש
   const timed = (aq, fps, sec) => { let t = 0; for (; t < sec; t += 1 / fps) { const r = aq.feed(1 / fps); if (r) return { t: Math.round(t * 10) / 10, r }; } return null; };
-  const e1 = timed(createAutoQuality({ start: 'medium' }), 8, 6);
-  ok('חירום: medium ב-8 fps → low ב-50% תוך 2 שנ׳', e1 && e1.t <= 2 && e1.r.level === 'low' && e1.r.scale === AQ.EM_SCALE, JSON.stringify(e1));
-  const e2 = timed(createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 }), 3, 6);
-  ok('חירום: 3 fps (פריימים של 333 מ"ש נספרים) → 50% תוך 2 שנ׳', e2 && e2.t <= 2 && e2.r.scale === AQ.EM_SCALE, JSON.stringify(e2));
+  // r6-gpu: אחרי GRACE שניות בהתחלה (הפריים הראשון אחרי הטעינה), ולרצפה — לא מתחתיה (R5-04: max(EM_SCALE, minScale))
+  const G = AQ.GRACE || 0;
+  const e1 = timed(createAutoQuality({ start: 'medium' }), 8, 6 + G);
+  ok('חירום: medium ב-8 fps → low ברצפה תוך 2 שנ׳ (אחרי ההתחלה)', e1 && e1.t <= 2 + G && e1.r.level === 'low' && e1.r.scale === Math.max(AQ.EM_SCALE, AQ.MIN_SCALE), JSON.stringify(e1));
+  const e2 = timed(createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 }), 3, 6 + G);
+  ok('חירום: 3 fps (פריימים של 333 מ"ש נספרים) → הרצפה (60%) תוך 2 שנ׳', e2 && e2.t <= 2 + G && e2.r.scale === 0.6, JSON.stringify(e2));
   const e3 = createAutoQuality({ start: 'medium' });
   const e3r = feedFps(e3, 30, 6);
-  ok('30 fps בדיוק — לא חירום (הירידה הרגילה)', !e3r.some((r) => r.scale === AQ.EM_SCALE), JSON.stringify(e3r));
+  ok('30 fps בדיוק — לא חירום (הירידה הרגילה)', !e3.history().some((h) => h.what === 'emergency'), JSON.stringify(e3r));
   const e4 = createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.6 });
-  feedFps(e4, 8, 3);
+  feedFps(e4, 8, 3 + G);
   const e4r = feedFps(e4, 60, 30);
-  ok('אחרי חירום — הרזולוציה חוזרת לעלות בקצב מלא', e4.scale > AQ.EM_SCALE && e4.level === 'low', JSON.stringify(e4r));
+  ok('אחרי חירום — הרזולוציה חוזרת לעלות בקצב מלא', e4.scale > 0.6 && e4.level === 'low', JSON.stringify(e4r));
   const s = createAutoQuality({ start: 'medium' });
   let changes = 0;
   for (let i = 0; i < 600; i++) { if (s.feed(i % 50 === 0 ? 0.4 : 1 / 60)) changes++; }
@@ -118,7 +120,8 @@ try {
     await page.close();
   }
   if (want(2)) {
-    const { page, errors } = await open('?test&rstill&tod=12&aq&aqfast&rweak=1', { width: 320, height: 180 });
+    // r6-gpu: חלון 1280×720 — הרצפה של הרזולוציה (540 שורות → 75%) מתחת להתחלה (80%); בחלון זעיר הרצפה היא 100%
+    const { page, errors } = await open('?test&rstill&tod=12&aq&aqfast&rweak=1', { width: 1280, height: 720 });
     const r = await page.evaluate(() => {
       const T = window.__TC3D; const R = T.api('render');
       const s0 = T.state().render;
@@ -157,7 +160,7 @@ try {
       const s = await page.evaluate(() => { const T = window.__TC3D; const R = T.api('render'); const c = R.renderer().domElement; const st = T.state().render; return { q: R.quality(), res: st.resScale, w: c.width, h: c.height, pr: R.renderer().getPixelRatio(), hist: st.autoHistory }; });
       s.t = Math.round((Date.now() - t0) / 100) / 10;
       samples.push(s);
-      if (!hit && s.q === 'low' && s.res <= 0.5) hit = s;
+      if (!hit && s.q === 'low' && s.res <= 0.75 && (s.hist || []).some((h) => h.what === 'emergency')) hit = s;
       if (hit) break;
       await page.waitForTimeout(250);
     }
@@ -165,7 +168,9 @@ try {
     // הזמן לפי שעון הבקר (סכום זמני הפריימים, כל פריים עד 0.25 שנ' — כמו בלולאה): ב-HD 620 (‏6–8 fps) זה גם הזמן האמיתי;
     // ב-SwiftShader פריים לוקח יותר מ-0.25 שנ', אז בשעון הקיר זה ארוך יותר
     const em = hit && (hit.hist || []).find((h) => h.what === 'emergency');
-    ok('חירום (משחק אמיתי, 1280×720 ‏dpr 1.5, כרטיס חלש): low ב-50% תוך 2.5 שנ׳ (שעון הבקר)', !!em && em.t <= 2.5, JSON.stringify({ wall: hit && hit.t, em, last: samples[samples.length - 1] }));
+    // r6-gpu: אחרי 2 שנ' של התחלה (הפריים הראשון אחרי הטעינה), ולרצפה של 540 שורות (720 שורות CSS → 75%), לא ל-50%.
+    // החלטה רק אחרי 3 פריימים בחלון (פריים חריג בודד לא מוריד) — ב-SwiftShader (~1 fps) זה עד 5 שנ'; ב-HD 620 (6–8 fps) — שנייה
+    ok('חירום (משחק אמיתי, 1280×720 ‏dpr 1.5, כרטיס חלש): low ברצפה (75%), בלי להגיב לפריים בודד (שעון הבקר ≤ 8 שנ׳)', !!em && em.t <= 8, JSON.stringify({ wall: hit && hit.t, em, last: samples[samples.length - 1] }));
     ok('הקנבס לא גדול מגודל ה-CSS (לא 1920×1080 ולא 2880×1620)', maxW <= 1280 && maxH <= 720, `${maxW}×${maxH}`);
     ok('אין שגיאות בקונסול (חירום)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close(); await ctx6.close();

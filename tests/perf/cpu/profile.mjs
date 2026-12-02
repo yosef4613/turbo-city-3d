@@ -91,7 +91,8 @@ await page.waitForFunction(() => document.body.dataset.state === 'ready' || docu
 // הקול: אצל הבעלים ה-AudioContext פתוח (לחיצה ראשונה) — המנועים, הרדיו והמאזין עולים CPU. ‏--no-audio — בלי
 if (!argv.includes('--no-audio')) { await page.mouse.click(4, 4); await page.keyboard.press('ShiftLeft'); }
 
-const setup = await page.evaluate(({ MISSION, WANTED }) => {
+const WARM = Number(arg('--warm', 75));
+const setup = await page.evaluate(({ MISSION, WANTED, WARM }) => {
   const T = window.__TC3D, A = (id) => T.api(id), V = A('vehicles'), P = A('player'), C = A('city'), W = A('world');
   const dt = (W.districts ? W.districts() : []).find((d) => d.id === 'downtown');
   const poly = dt && dt.poly ? dt.poly : [[1583, 1161], [2460.5, 1109.4], [2513.2, 2006.9], [1635.8, 2058.5]];
@@ -180,10 +181,10 @@ const setup = await page.evaluate(({ MISSION, WANTED }) => {
       T.step(2); if (perFrame) perFrame();
     }
   };
-  Q.run(75); // התייצבות: תנועה, ניידות, אריחים
+  Q.run(WARM); // התייצבות: תנועה, ניידות, אריחים (‏--warm N קבוצות של 4 צעדים; ברירת מחדל 75 = 5 שנ׳)
   const au = T.state().audio || {};
   return { vid, mode: P.mode(), mission, wanted: A('police').wanted(), traffic: A('traffic').count(), vehicles: V.list().length, pos: P.position(), audio: au.ctx || 'none' };
-}, { MISSION, WANTED });
+}, { MISSION, WANTED, WARM });
 console.log('הכנה:', JSON.stringify(setup));
 
 const GROUPS = Math.round((SEC * 60) / 4);
