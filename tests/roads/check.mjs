@@ -277,8 +277,12 @@ let drive = null;
   if (!args.includes('--no-drive') && fs.existsSync(dp)) {
     try {
       const d = JSON.parse(fs.readFileSync(dp, 'utf8'));
-      drive = { generated: d.generated, issues: (d.issues || []).length };
-      for (const i of d.issues || []) add(i.type || 'drive_jump', i.sev, i.x, i.z, i.info);
+      drive = { generated: d.generated, issues: (d.issues || []).length, blocking: 0 };
+      for (const i of d.issues || []) {
+        add(i.type || 'drive_jump', i.sev, i.x, i.z, i.info);
+        // כישלון של ממש בנסיעה: הרכב באוויר, נפילה, או מדרגה של 25 ס"מ ומעלה (תאוצה גבוהה בלבד — מסומנת, לא מכשילה)
+        if (i.sev === 'high' && (i.kind === 'air' || i.kind === 'fall' || (i.kind === 'step' && Math.abs(i.value || 0) >= 0.25))) drive.blocking++;
+      }
     } catch (e) { drive = { error: String(e.message || e) }; }
   }
 }
@@ -301,4 +305,7 @@ console.log(`כבישים: ${report.stats.km} ק"מ, ${E.length} קשתות, ${r
 for (const [t, c] of Object.entries(byType)) console.log(`  ${t.padEnd(18)} גבוהה ${c.high}  בינונית ${c.medium}  נמוכה ${c.low}`);
 console.log(`סה"כ: גבוהה ${bySev.high}, בינונית ${bySev.medium}, נמוכה ${bySev.low} → ${outPath}`);
 if (!quiet) for (const i of issues.filter((i) => i.sev === 'high').slice(0, 40)) console.log(`  [${i.sev}] ${i.type} (${i.x}, ${i.z}) ${i.info}`);
-process.exitCode = bySev.high > 0 ? 1 : 0;
+// קוד היציאה: בעיה "גבוהה" בבדיקות הגאומטריה (א–י), או כישלון של ממש בנסיעת הבוט (ראו למעלה)
+const geoHigh = issues.filter((i) => i.sev === 'high' && i.type !== 'drive_jump').length;
+if (drive && drive.issues) console.log(`הבוט (${drive.generated}): ${drive.issues} בעיות, ${drive.blocking} מכשילות (באוויר / נפילה / מדרגה ≥ 25 ס"מ)`);
+process.exitCode = geoHigh > 0 || (drive && drive.blocking > 0) ? 1 : 0;

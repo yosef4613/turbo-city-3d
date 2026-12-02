@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T01:38:11.209Z",
+ "generated": "2026-12-02T01:38:39.841Z",
  "stats": {
   "edges": 1347,
   "nodes": 960,
@@ -10,7 +10,7 @@
   "tris": 124259,
   "curbs": 125950,
   "marks": 93000,
-  "ms": 5447,
+  "ms": 5852,
   "ride": {
    "profiles": 418,
    "km": 51.6,
@@ -18,7 +18,8 @@
   },
   "drive": {
    "generated": "2026-12-02T01:37:50.800Z",
-   "issues": 21
+   "issues": 21,
+   "blocking": 0
   }
  },
  "bySev": {
