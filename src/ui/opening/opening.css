@@ -74,4 +74,7 @@
 .tcui .tco-cap.logo small { font-size: 26px; color: var(--tc-ink); letter-spacing: 1px; margin-top: -6px; }
 /* דילוג + התקדמות */
 .tcui .tco-skip { position: absolute; left: 30px; bottom: calc(10vh / 2 - 14px); display: flex; align-items: center; gap: 8px; font-size: var(--tc-fs-sm); color: var(--ui-ink-dim); pointer-events: auto; cursor: pointer; }
+/* "לחץ להפעלת קול" — כשהקשר השמע מושהה (הגענו לסרט בלי לחיצה) */
+.tcui .tco-sound { position: absolute; left: 50%; top: calc(10vh / 2 - 17px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.25); font-size: var(--tc-fs-sm); color: var(--tc-ink); opacity: 0; pointer-events: none; transition: opacity 300ms; cursor: pointer; }
+.tcui .tco-sound.on { opacity: 1; pointer-events: auto; }
 .tcui .tco-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--tc-gold); opacity: 0.5; transform-origin: right center; transform: scaleX(0); }

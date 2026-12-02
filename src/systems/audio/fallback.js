@@ -49,6 +49,11 @@ export default function createAudioFallback() {
       const v = voices.splice(i, 1)[0];
       ctx.emit('audio:voice-end', { id: v.id, who: v.who });
     },
+    // גיבוי — בלי קול אמיתי: אין הקשר שמע, שום שורה מוקלטת לא "מוכנה"
+    ctxState: () => 'none',
+    preload: () => Promise.resolve(),
+    lineReady: () => false,
+    line: () => ({ ready: false, duration: 0 }),
   };
 
   return {
