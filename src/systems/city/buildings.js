@@ -1,6 +1,10 @@
 // הבניינים: שחול לפי המצולע והגובה, בסגנון לפי הרובע (תנ"ך העיצוב, סעיף 15): אבן וגגות רעפים בעתיקה, זכוכית במרכז,
 // לבן "באוהאוס" במרינה, בתים עם רעפים בפרברים, וילות לבנות בגבעות, פח ומכולות בנמל.
 // החלונות — בשיידר (materials.js). פרטים קרובים (מרפסות, דודי שמש, מזגנים, סוככים) — בשכבת "detail" שנבנית לפי מרחק.
+// סבב 4 (מהירות): כל בניין נבנה פעמיים — מלא בשכבה 'bld', ומפושט בשכבה 'bldFar' (לאריחים רחוקים, index.js):
+// אותם קירות ואותו שיידר (אותם חלונות ביום ובלילה), בלי מה שקטן מפיקסל מרחוק — היסודות נמתחים לתוך הקיר,
+// המעקה על הגג (שלוש פאות לכל צלע) הופך לפס אחד והגג עולה לגובה הקופינג. (תחתית המרזב נשארת — היא סוגרת את הגג
+// במפת הצל: הרשת המפושטת משמשת גם כמטילת הצל הקרובה ב-low.)
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
 
@@ -171,6 +175,13 @@ export function parapet(g, ring, y, hgt, colr, capCol) {
   }
 }
 
+// מעקה גג מרחוק (סבב 4): פס קיר אחד לכל צלע, והגג — בגובה הקופינג (2 משולשים לצלע במקום 6)
+function parapetFar(g, ring, y, hgt, colr, roofCol, seed) {
+  const par = [K.PLAIN, 0, 3, 0];
+  for (let i = 0; i < ring.length; i++) wall(g, ring[i], ring[(i + 1) % ring.length], y, y + hgt, 0, hgt, 1, colr, par);
+  flatPoly(g, ring, y + hgt, roofCol, [K.ROOF, seed, 3, 0]);
+}
+
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
@@ -196,7 +207,8 @@ function buildOne(b, env) {
   cx /= n; cz /= n;
   const r = rngOf(b.id * 7919 + 13);
   const st = STYLE[b.style] || STYLE.house;
-  const g = env.geo(cx, cz, 'walls');
+  const g = env.geo(cx, cz, 'bld');
+  const gf = env.geo(cx, cz, 'bldFar');
   // גובה הקרקע בפינות
   let gMin = Infinity, gMax = -Infinity;
   for (const p of ring) { const h = env.H(p[0], p[1]); if (h < gMin) gMin = h; if (h > gMax) gMax = h; }
@@ -249,7 +261,7 @@ function buildOne(b, env) {
   if (b.style === 'tower') ex = [0, 1, 2, 2][Math.floor(r() * 4)];
   const kind = st.kind;
   if (b.style === 'tower' && n === 4) {
-    const t = towerMass(g, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall);
+    const t = towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall);
     const info = { b, ring, cx, cz, y0, top: t.top, roof: 'flat', roofTop: t.top + 1, st, base, seed, shop: false, streetWall, pal };
     env.detail(cx, cz, (dg) => details(dg, info));
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -263,15 +275,20 @@ function buildOne(b, env) {
     const L = edgeLen(a, c);
     const bays = Math.max(1, Math.round(L / st.bay));
     const wk = L < 1.6 ? K.PLAIN : kind;
-    // יסודות
+    // יסודות (מרחוק: הקיר עצמו יורד עד yb — בשיידר קואורדינטה שלילית = יסוד כהה בלי חלונות)
     if (y0 - yb > 0.05) wall(g, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
     if (store && (i === streetWall || (shop && bestD < 12 && L > 8 && i !== streetWall && hash1(b.id * 31 + i) < 0.3))) {
       const sb = Math.max(1, Math.round(L / 4.5));
-      wall(g, a, c, y0, y0 + groundH, 0, groundH, sb, b.style === 'stone' ? base : mixCol(base, [0.25, 0.25, 0.26], 0.25), [K.STORE, seed + i * 13 + 5, 4.4, b.style === 'stone' ? 1 : 0]);
+      const sc = b.style === 'stone' ? base : mixCol(base, [0.25, 0.25, 0.26], 0.25), sp = [K.STORE, seed + i * 13 + 5, 4.4, b.style === 'stone' ? 1 : 0];
+      const up = [wk, seed + i * 13, st.flH, wk === K.PUNCHED ? ex + 10 : ex];
+      wall(g, a, c, y0, y0 + groundH, 0, groundH, sb, sc, sp);
       // ex + 10: קטע עליון מעל חנויות (בשיידר — בלי פס יסוד/לכלוך תחתון, וקומה 0 היא כבר קומה א׳)
-      wall(g, a, c, y0 + groundH, top, 0, top - y0 - groundH, bays, base, [wk, seed + i * 13, st.flH, wk === K.PUNCHED ? ex + 10 : ex]);
+      wall(g, a, c, y0 + groundH, top, 0, top - y0 - groundH, bays, base, up);
+      wall(gf, a, c, yb, y0 + groundH, -(y0 - yb), groundH, sb, sc, sp);
+      wall(gf, a, c, y0 + groundH, top, 0, top - y0 - groundH, bays, base, up);
     } else {
       wall(g, a, c, y0, top, 0, top - y0, bays, base, [wk, seed + i * 13, st.flH, ex]);
+      wall(gf, a, c, yb, top, -(y0 - yb), top - y0, bays, base, [wk, seed + i * 13, st.flH, ex]);
     }
   }
   // פסי מרפסות "באוהאוס" (לבן): בליטה אופקית לכל קומה בצלע הארוכה
@@ -282,20 +299,23 @@ function buildOne(b, env) {
     // קופינג: בהיר; באי ובמרינה לפעמים כחול/תכלת (מסגרת ים־תיכונית)
     const capCol = (b.style === 'fisher' || b.style === 'white') && hash1(b.id * 7 + 5) < 0.35 ? col(pick(['#3C7FA8', '#2F6E96', '#5C9BB8'], hash1(b.id))) : mixCol(base, [1, 1, 1], 0.15);
     parapet(g, ring, top, 0.9, base, capCol);
+    parapetFar(gf, ring, top, 0.9, base, roofCol, seed);
     roofTop = top + 0.9;
   } else if (roof === 'hip') {
     const tc = b.style === 'house' && pal === 'white' && r() < 0.35 ? col(pick(PAL.greyRoof, r())) : col(pick(PAL.terracotta, r()));
     hipRoof(g, ring, top, roofH, tc, [K.TILES, seed, 3, 0]);
+    hipRoof(gf, ring, top, roofH, tc, [K.TILES, seed, 3, 0]);
     roofTop = top + roofH;
   } else if (roof === 'low' || roof === 'arch') {
     const mc = col(pick(PAL.metal, r()), 0.85);
-    if (roof === 'arch' && n === 4) archRoof(g, ring, top, roofH, mc, seed);
-    else hipRoof(g, ring, top, roofH, mc, [K.METAL, seed, 3, 0], 0.3);
+    if (roof === 'arch' && n === 4) { archRoof(g, ring, top, roofH, mc, seed); archRoof(gf, ring, top, roofH, mc, seed); } else {
+      hipRoof(g, ring, top, roofH, mc, [K.METAL, seed, 3, 0], 0.3);
+      hipRoof(gf, ring, top, roofH, mc, [K.METAL, seed, 3, 0], 0.3);
+    }
     roofTop = top + roofH;
   }
   // עטרה למגדלים: נסיגה עליונה + חדר מכונות + תורן עם אור אדום
-  if (st.crown) towerCrown(g, ring, top, totalH, base, seed, b.id);
-  else if (b.style === 'glass' || b.style === 'office') mechBox(g, ring, roofTop - 0.9, r);
+  if (st.crown) { towerCrown(g, ring, top, totalH, base, seed, b.id); towerCrown(gf, ring, top, totalH, base, seed, b.id, true); } else if (b.style === 'glass' || b.style === 'office') mechBox(g, ring, roofTop - 0.9, r, gf);
   // פרטים קרובים
   const info = { b, ring, cx, cz, y0, top, roof, roofTop, st, base, seed, shop: store, streetWall, pal };
   env.detail(cx, cz, (dg) => details(dg, info));
@@ -365,7 +385,7 @@ function ringWalls(g, ring, y0, y1, v0, colr, par, bay) {
     wall(g, a, c, y0, y1, v0, v0 + (y1 - y0), Math.max(1, Math.round(L / bay)), colr, L < 1.6 ? [K.PLAIN, par[1], par[2], 0] : [par[0], par[1] + i * 13, par[2], par[3]]);
   }
 }
-function towerMass(g, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall) {
+function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall) {
   const flH = 3.7;
   const podH = 4.4 + flH * 2;
   const plinth = mixCol(base, [0.3, 0.3, 0.3], 0.4);
@@ -376,9 +396,12 @@ function towerMass(g, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWal
     const a = ring[i], c = ring[(i + 1) % ring.length], L = edgeLen(a, c);
     wall(g, a, c, y0, y0 + 4.4, 0, 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
     wall(g, a, c, y0 + 4.4, y0 + podH, 0, podH - 4.4, Math.max(1, Math.round(L / 3)), podCol, [K.RIBBON, seed + i * 13, flH, 0]);
+    wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
+    wall(gf, a, c, y0 + 4.4, y0 + podH, 0, podH - 4.4, Math.max(1, Math.round(L / 3)), podCol, [K.RIBBON, seed + i * 13, flH, 0]);
   }
   flatPoly(g, ring, y0 + podH, col('#9b978f'), [K.ROOF, seed, 3, 0]);
   parapet(g, ring, y0 + podH, 1.0, podCol, mixCol(podCol, [1, 1, 1], 0.2));
+  parapetFar(gf, ring, y0 + podH, 1.0, podCol, col('#9b978f'), seed);
   // הגוף
   let shaft = offsetRing(ring, -1.6);
   if (r() < 0.45) shaft = chamfer(shaft, 3.2);
@@ -386,21 +409,26 @@ function towerMass(g, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWal
   const setback = r() < 0.55 && totalH > 80;
   const midY = setback ? y0 + podH + (top - y0 - podH) * 0.72 : top;
   ringWalls(g, shaft, y0 + podH, midY, 0, base, [K.CURTAIN, seed, flH, ex], 1.6);
+  ringWalls(gf, shaft, y0 + podH, midY, 0, base, [K.CURTAIN, seed, flH, ex], 1.6);
   if (setback) {
     const upper = offsetRing(shaft, -2.2);
     flatPoly(g, shaft, midY, col('#9b978f'), [K.ROOF, seed, 3, 0]);
     parapet(g, shaft, midY, 1.1, mixCol(base, [0.85, 0.87, 0.9], 0.6), col('#C9D3DA'));
     ringWalls(g, upper, midY, top, midY - y0 - podH, mixCol(base, [1, 1, 1], 0.06), [K.CURTAIN, seed + 3, flH, ex], 1.6);
+    parapetFar(gf, shaft, midY, 1.1, mixCol(base, [0.85, 0.87, 0.9], 0.6), col('#9b978f'), seed);
+    ringWalls(gf, upper, midY, top, midY - y0 - podH, mixCol(base, [1, 1, 1], 0.06), [K.CURTAIN, seed + 3, flH, ex], 1.6);
     shaft = upper;
   }
   flatPoly(g, shaft, top, col('#8f8b84'), [K.ROOF, seed, 3, 0]);
   parapet(g, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
+  parapetFar(gf, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#8f8b84'), seed);
   towerCrown(g, shaft, top, totalH, base, seed, b.id);
+  towerCrown(gf, shaft, top, totalH, base, seed, b.id, true);
   void streetWall; void env;
   return { top };
 }
 
-function towerCrown(g, ring, top, totalH, base, seed, id) {
+function towerCrown(g, ring, top, totalH, base, seed, id, far = false) {
   // נסיגה: שתי קומות זכוכית מוקטנות + חדר מכונות + תורן
   const inner = offsetRing(ring, -1.6);
   const glassCol = mixCol(base, [1, 1, 1], 0.12);
@@ -411,14 +439,17 @@ function towerCrown(g, ring, top, totalH, base, seed, id) {
     wall(g, a, c, top + 0.9, top + 0.9 + h1, 0, h1, Math.max(1, Math.round(edgeLen(a, c) / 1.6)), glassCol, [K.CURTAIN, seed + 3, 3.7, 0]);
   }
   const t2 = top + 0.9 + h1;
-  flatPoly(g, inner, t2, col('#9a9a96'), [K.ROOF, seed, 3, 0]);
-  parapet(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
+  if (far) parapetFar(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#9a9a96'), seed);
+  else {
+    flatPoly(g, inner, t2, col('#9a9a96'), [K.ROOF, seed, 3, 0]);
+    parapet(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
+  }
   let cx = 0, cz = 0;
   for (const p of inner) { cx += p[0]; cz += p[1]; }
   cx /= inner.length; cz /= inner.length;
   if (hash1(id * 3) < 0.55 || totalH > 140) {
     const mh = 6 + hash1(id) * 10 + (totalH > 140 ? 14 : 0);
-    g.cyl(cx, t2, cz, 0.45, 0.2, mh, 6, col('#C9D3DA'), [K.PLAIN, 0, 3, 0]);
+    g.cyl(cx, t2, cz, 0.45, 0.2, mh, far ? 4 : 6, col('#C9D3DA'), [K.PLAIN, 0, 3, 0], far ? { noTop: true } : {});
     g.box(cx, t2 + mh, cz, 0.7, 0.7, 0.7, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
   } else {
     g.box(cx, t2, cz, 6, 5, 3.4, 0.3, col('#B9B6AF'), [K.LOUVER, seed, 3, 0]);
@@ -426,12 +457,14 @@ function towerCrown(g, ring, top, totalH, base, seed, id) {
   }
 }
 
-function mechBox(g, ring, y, r) {
+function mechBox(g, ring, y, r, gf = null) {
   let cx = 0, cz = 0;
   for (const p of ring) { cx += p[0]; cz += p[1]; }
   cx /= ring.length; cz /= ring.length;
   const a = Math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0]);
-  g.box(cx, y, cz, 5 + r() * 4, 4 + r() * 3, 3, a, col('#B5B1AA'), [K.LOUVER, 1, 3, 0]);
+  const w = 5 + r() * 4, d = 4 + r() * 3;
+  g.box(cx, y, cz, w, d, 3, a, col('#B5B1AA'), [K.LOUVER, 1, 3, 0]);
+  if (gf) gf.box(cx, y, cz, w, d, 3, a, col('#B5B1AA'), [K.LOUVER, 1, 3, 0]);
 }
 
 // ---------- שכבת הפרטים (נבנית רק לאריחים קרובים) ----------

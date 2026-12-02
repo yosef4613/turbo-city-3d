@@ -68,9 +68,11 @@ export function createFleet({ ctx, root, layout }) {
     for (let r = 0; r < ROWS && n < max; r++) {
       const st = rowState[r], has = logosLoaded(TABLE[r].id);
       if (st.painted && st.logos === has) continue;
+      // הלוגו הגיע לשורה שכבר צוירה בלי הסמלים — רק הסמלים והזנבות (בלי לחשב שוב את שדה הצבע)
+      const marksOnly = st.painted && !st.logos && has;
       g2.save();
-      g2.clearRect(0, r * RH, ROW.W, RH);
-      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL);
+      if (!marksOnly) g2.clearRect(0, r * RH, ROW.W, RH);
+      paintRow(g2, TABLE[r].id, 0, r * RH, ROW.W, RH, ROW.FUS, ROW.TAIL, marksOnly);
       g2.restore();
       st.painted = true; st.logos = has; n++;
       patcher.patch(0, r * RH, ROW.W, RH);   // לפני ההעלאה הראשונה — כלום (היא תיקח את הקנבס כמו שהוא)

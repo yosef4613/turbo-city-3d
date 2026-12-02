@@ -105,7 +105,7 @@ export function buildWindsock(L, env) {
   const sock = new THREE.Mesh(geo, mat);
   sock.name = 'airport-windsock';
   sock.position.set(W.x, G + 6.15, W.z);
-  sock.castShadow = true;
+  sock.castShadow = false; sock.userData.tcShadowSet = true; // קטן — בלי הטלת צל (סבב 4)
   const shape = (t) => {
     // הרוח ממזרח (נוחתים מזרחה מול הרוח) → השרוול מצביע מערבה (‎-X), עם תנודה
     const yaw = Math.PI + Math.sin(t * 0.37) * 0.12 + Math.sin(t * 1.3) * 0.04;
@@ -229,6 +229,7 @@ export function buildFence(L, env) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.computeBoundingSphere();
   const mat = new THREE.MeshStandardMaterial({ map: fenceTexture(), transparent: true, depthWrite: false, alphaTest: 0.03, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2, color: 0xffffff });
+  mat.forceSinglePass = true; // שקוף דו־צדדי: מעבר אחד (three מצייר אחרת פעמיים — גב ופנים)
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'airport-fence';
   mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true;

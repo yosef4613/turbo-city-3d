@@ -267,6 +267,7 @@ export function buildSigns(L, env, ctx, world) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'airport-signs';
   mesh.receiveShadow = true;
+  mesh.castShadow = false; mesh.userData.tcShadowSet = true; // שלטים — בלי הטלת צל (סבב 4: קריאה במעבר הצל)
 
   // ---------- טעינת הלוגואים ----------
   const born = performance.now();

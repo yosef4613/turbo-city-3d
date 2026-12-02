@@ -10,7 +10,7 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
   let R = null, gpu = null, cpu = null, cpuG = null, tex = null, dirtyCpu = false, lastCpu = 0;
   const q = [];             // { cell, src (canvas | ImageBitmap) | draw(g, w, h), done }
   const scratch = new Map(); // "w×h" → קנבס עבודה לציור טקסט
-  let uploads = 0, bytes = 0;
+  let uploads = 0, bytes = 0, credit = 0;
   try { R = ctx.api('render').renderer(); } catch { R = null; }
   if (R && typeof R.copyTextureToTexture === 'function' && typeof R.initRenderTarget === 'function') {
     gpu = new THREE.WebGLRenderTarget(size, size, {
@@ -69,10 +69,14 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
     /** תמונה מוכנה (ImageBitmap / קנבס) לתא */
     put(cell, img, prio = 0, done = null) { q.push({ cell, img, prio, done }); },
     pending: () => q.length,
-    /** פעם בפריים: עד budget העלאות */
-    flush(n = budget) {
+    /** פעם בפריים: עד budget העלאות, בתקציב זמן ממוצע של ~ms מ"ש לפריים (סבב 4 · מהירות 45: אחרי קפיצה/טעינה התור
+     *  מתמלא בעשרות תאים — כל אחד ציור טקסט והעלאה, ~0.3–0.6 מ"ש; בלי תקציב זה 1–2 מ"ש לכל פריים במשך שניות).
+     *  "אשראי": כל פריים מוסיף ms (עד 4 פריימים), כל תא מוריד את הזמן שלקח — תא יקר מחכה כמה פריימים. */
+    flush(n = budget, ms = 0.15) {
       if (q.length > 1) q.sort((a, b) => a.prio - b.prio);
-      for (let i = 0; i < n && q.length; i++) {
+      credit = Math.min(credit + ms, q.length ? ms * 4 : ms);
+      for (let i = 0; i < n && q.length && credit > 0; i++) {
+        const t0 = performance.now();
         const j = q.shift();
         try {
           if (j.img) { blit(j.cell, j.img); if (j.img.close) j.img.close(); }
@@ -83,6 +87,7 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
           }
           if (j.done) j.done();
         } catch (e) { /* תא אחד שנכשל לא עוצר את האטלס */ }
+        credit -= performance.now() - t0;
       }
       if (cpu && dirtyCpu && performance.now() - lastCpu > 1000) { dirtyCpu = false; lastCpu = performance.now(); tex.needsUpdate = true; }
     },
