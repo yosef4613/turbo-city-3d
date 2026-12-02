@@ -40,6 +40,7 @@ export default function create() {
         stunts: await ctx.data.json('activities/stunts.json'),
         journal: await ctx.data.json('activities/journal.json'),
         places: await ctx.data.json('activities/places.json'),
+        npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
       };
       eng = createEngine(ctx, story, acts);
       sys.api = eng.api;

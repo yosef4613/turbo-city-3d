@@ -223,6 +223,67 @@ export function createEngine(ctx, story, acts) {
     api('player').cameraCut({ x: p.x + 45, y: h + 28, z: p.z + 45, lx: p.x, ly: h + 12, lz: p.z, duration: 6, then: 'back' });
   }
 
+  // ---------- דמויות פנים אל פנים (מערכת npc) ----------
+  // שיחת scene עם דמות שקיימת ב-npc_looks — הדמות מופיעה במקום שלה (או מול יוסף), פונה אליו ומדברת (npc.converse:
+  // מצלמה, קול, כתוביות). ריבי — רק בטלפון ובקול (חוק קבוע); מרדכי — באולפן, ברדיו או בשיחה; יוסף — לא דמות.
+  const NO_NPC = new Set(['yosef', 'rivi', 'mordechai', 'client']);
+  const npcLooks = (acts.npcLooks && acts.npcLooks.characters) || {};
+  const npcOurs = new Map(); // char → זמן יצירה (כדי לסלק כשמתרחקים, ולא יותר מ-2)
+  let npcConv = null; // {handle, onDone, m}
+  function npcApi() {
+    try { const n = ctx.status('npc') ? ctx.api('npc') : null; return n && typeof n.converse === 'function' ? n : null; } catch { return null; }
+  }
+  function npcSpeaker(lines) {
+    // הדמות הראשונה שיש לה מראה (מנשה — אין; שמואל לידו — יש)
+    const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char]);
+    return l ? l.char : null;
+  }
+  // המקום של הדמות: הקרוב לשחקן מבין הבית שלה וה-alt (זאב — בטרמינל ב-m01); רחוק מכולם — מול יוסף
+  function npcPoi(ch) {
+    const sc = (npcLooks[ch] && npcLooks[ch].scene) || {};
+    const p = readPos();
+    let best = null, bd = 220 * 220;
+    for (const id of [sc.poi, sc.alt]) {
+      const q = id && api('world').poi(id);
+      if (!q) continue;
+      const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+  function npcConverse(m, g, onDone) {
+    const N = npcApi();
+    const group = asGroup(g);
+    if (!N || !group || (group.kind || 'scene') !== 'scene') return false;
+    const ch = npcSpeaker(group.lines);
+    if (!ch) return false;
+    // לא יותר משתי דמויות בבת אחת
+    for (const [id] of [...npcOurs].sort((a, b) => a[1] - b[1])) { if (npcOurs.size < 2 || id === ch) break; N.despawn(id); npcOurs.delete(id); }
+    const poi = npcPoi(ch);
+    // למשימה יש רכב משלה (הטנדר של m02) — הדמות בלי רכב התפאורה (חוסך ~6 קריאות ציור ולא מבלבל ברכב "שני")
+    if (poi && !N.get(ch) && m && m.def.steps.some((st) => { const r = requirement(st); return r && (r.role || st.enterVehicle); })) N.scene(ch, { poi, prop: null });
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text })), poi ? { poi } : {});
+    if (!handle) return false;
+    npcOurs.set(ch, t);
+    if (handle.done) { if (onDone) onDone(); return true; }
+    npcConv = { handle, onDone, m };
+    return true;
+  }
+  function npcTick() {
+    if (npcConv && npcConv.handle.done) { const c = npcConv; npcConv = null; if (c.onDone) c.onDone(); }
+    if (!npcOurs.size || (++npcCheck % 30)) return;
+    const N = npcApi();
+    if (!N) return;
+    const p = readPos();
+    for (const [id] of npcOurs) {
+      if (npcConv && npcConv.handle.id === id) continue;
+      const g = N.get(id);
+      if (!g) { npcOurs.delete(id); continue; }
+      if (Math.hypot(g.x - p.x, g.z - p.z) > 150) { N.despawn(id); npcOurs.delete(id); }
+    }
+  }
+  let npcCheck = 0;
+
   // ---------- דיבור ופעולות ----------
   function say(m, g, onDone) {
     const group = asGroup(g);
@@ -268,15 +329,8 @@ export function createEngine(ctx, story, acts) {
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
     canJump: () => ctx.status('vehicles') === 'ok',
-    // מערכת הדמויות בתלת־ממד (src/systems/player/npc — npc.converse(id, lines)), כשתמוזג; בלעדיה — כלום
-    npcScene(lines) {
-      try {
-        const n = ctx.api('npc');
-        if (!n || typeof n.converse !== 'function') return;
-        const who = (lines.find((l) => l.char && l.char !== 'yosef') || {}).char;
-        if (who) n.converse(who, lines);
-      } catch { /* אין מערכת npc */ }
-    },
+    // שיחה פנים אל פנים עם דמות (npc.converse); false — אין דמות/מערכת, ואז מדברים כרגיל
+    converse: (m, g, onDone) => npcConverse(m, g, onDone),
     // מעבר מהיר (מסך מושחר) — השחקן וברכב שלו, אם יש
     travelTo: (pose) => { const p = readPos(); if (p.vid) { api('ui').fade(true, 250); api('vehicles').teleport(p.vid, pose); api('ui').fade(false, 500); } else teleportTo(pose); },
     play: (id) => api('audio').play(id, { volume: 0.7 }),
@@ -424,11 +478,12 @@ export function createEngine(ctx, story, acts) {
       if (first && first.type === 'talk') {
         M.introWait = true;
         const m = M;
-        say(M, def.intro, () => { if (M === m) { m.introWait = false; enterStep(from); } });
+        const go = () => { if (M === m) { m.introWait = false; enterStep(from); } };
+        if (!npcConverse(M, def.intro, go)) say(M, def.intro, go);
         refreshAvailability();
         return true;
       }
-      say(M, def.intro);
+      if (!npcConverse(M, def.intro, null)) say(M, def.intro);
     }
     enterStep(from);
     if (opts.pose) teleportTo(opts.pose);
@@ -640,6 +695,7 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       comms.cancel(def.id);
+      if (npcConv && npcConv.m === m) { npcConv = null; const N = npcApi(); if (N) N.converse(null); }
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
       if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }
       if (reason !== 'abort') {
@@ -749,6 +805,7 @@ export function createEngine(ctx, story, acts) {
       tickMission(dt);
     }
     side.tick(dt, p);
+    npcTick();
     if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); }
     if (M && (++uiTick >= 15 || M.dirty)) {
       uiTick = 0;
