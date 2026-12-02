@@ -584,6 +584,7 @@ const stunt = {
       far = Math.hypot(lx - st.land.x, lz - st.land.z) <= st.landR || (s.minDist && r.distance >= s.minDist);
     } else far = (r.distance || 0) >= (s.minDist || 0);
     if (fast && far) st.ok = true;
+    else if (r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
     else if (!st.failed) { st.failed = true; if (s.failSay) E.say(M, s.failSay); else E.notify(fast ? 'קפיצה קצרה מדי — עוד מהירות' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`); }
     else E.notify(fast ? 'קפיצה קצרה מדי' : `מהר יותר: צריך ${s.minSpeed} קמ"ש`);
   },

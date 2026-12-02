@@ -205,8 +205,10 @@ export function createSide(E, side, acts) {
   function judgeJump(r) {
     const st = stuntCand;
     if (!st || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45 || stuntCool > 0) return;
+    const good = r.kmh >= st.minSpeed && (r.distance || 0) >= st.minDist;
+    if (!good && r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
     stuntCand = null;
-    if (r.kmh >= st.minSpeed && (r.distance || 0) >= st.minDist) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
+    if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
     else E.notify(r.kmh < st.minSpeed ? `מהר יותר: צריך ${st.minSpeed} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
   }
   function nearRamp(p) {
