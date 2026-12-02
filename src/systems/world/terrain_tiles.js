@@ -18,6 +18,10 @@ const LEVEL = [0, 1, 2, 0]; // התא → רמת הפירוט
 // בגרסה "דלילה" (10 קטעים, 50 מ' לאריח העיר; 20 לטבעת החיצונית). כ-‏200 אלף → ~70–90 אלף משולשים במבט רחוב.
 export const LOW = { d0: 140, d1: 420 };
 const OUTER = { segs: 40, skirt: 10 };
+// low — כל השטח בקריאת ציור אחת (סבב 4): הרשת הדלילה + האריחים המפורטים (64 / 48 קטעים) ב"תאים" של מאגר
+// קודקודים משותף. אריח מפורט נמצא עד LOW.d1 + 60 מ' (היסטרזיס) — באריחים של 500 מ' לכל היותר 3×3
+const LOW_SLOTS = 9;
+const LOW_DETAIL = [3, 1]; // התאים (slots) של רמות הפירוט ש-low מצייר כאריח מפורט
 
 export function createTerrainTiles({ material, masks, test, log }) {
   const group = new THREE.Group();
@@ -69,9 +73,16 @@ export function createTerrainTiles({ material, masks, test, log }) {
     });
   }
 
+  // החומר של הרשתות המאוחדות (far, ו-lowMesh של low): החומר המלא שהפרטים הקרובים שלו דועכים עם המרחק (TC_FADE) —
+  // מעבר ל-320 מ' זהה לגרסה הקלה, כך שגם far (תמיד רחוק) נראה בדיוק כמו קודם. תוכנית אחת לשתיהן (סבב 4)
+  const farMat = material.userData.merged ? material.userData.merged(true) : null;
+  const hide = farMat ? farMat.userData.hide.value : null;
+
   // ---------- האריחים ----------
   for (let tz = 0; tz < NT; tz++) for (let tx = 0; tx < NT; tx++) {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    // החומר ההתחלתי — של הרשת המאוחדת: ב-low האריח לא מצויר בעצמו לעולם, והקומפילציה מראש של render (גם רשתות
+    // מוסתרות) לא תוסיף בגללו תוכנית; כשהאריח מוצג (לא low) — show() קובע את החומר
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), farMat || material);
     // צל השטח (סבב 3): האריחים המפורטים לא מטילים צל — במקומם הרשת הגסה של כל השטח (far, ‏~77 אלף משולשים)
     // מטילה צל רק בשכבת הצל הרחוקה (צללי גבעות ארוכים). קודם האריחים (500 מ', פירוט מלא) היו כ-2/3 מכל
     // משולשי מעברי הצל, בכל שכבה — ובעיר השטוחה השטח כמעט לא מטיל צל על עצמו קרוב למצלמה
@@ -80,7 +91,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
     mesh.name = `terrain_${tx}_${tz}`;
     mesh.visible = false;
     group.add(mesh);
-    tiles.push({ tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, mesh });
+    tiles.push({ tx, tz, x0: tx * TILE, z0: tz * TILE, geo: new Array(NS).fill(null), pend: new Array(NS).fill(false), cur: -1, ls: -1, mesh });
   }
   const params = (t, l) => ({ x0: t.x0, z0: t.z0, size: TILE, segs: LODS[l].segs, sink: LODS[l].sink, skirt: LODS[l].skirt });
   function buildSync(t, l) {
@@ -99,14 +110,22 @@ export function createTerrainTiles({ material, masks, test, log }) {
     });
   }
   // רמה 2 (הרחוקה) מצוירת כרשת מאוחדת אחת (far) לכל האריחים + הטבעת החיצונית; אריח בפירוט גבוה "מוסתר" בה
-  const farMat = material.userData.merged ? material.userData.merged() : null;
   const midMat = material.userData.lite || null;
-  const hide = farMat ? farMat.userData.hide.value : null;
-  let far = null, farLow = null;
-  // l — תא (slot); תא 2 — בתוך far / farLow
+  let far = null, lowMesh = null;
+  // l — תא (slot); תא 2 — בתוך far (או בחלק הדליל של lowMesh)
   function show(t, l) {
     if (t.cur === l) return;
     const i = t.tz * NT + t.tx;
+    if (lowMode && farMat) {
+      // low: האריח מצויר רק בתוך lowMesh — כאריח מפורט בתא משלו (syncLow), או בחלק הדליל. הגאומטריה — רק כדי
+      // שלקומפילציה מראש (גם של מוסתרים) תהיה רשת עם נורמלים (בלי נורמלים three מקמפל וריאנט "שטוח" נוסף)
+      t.mesh.visible = false;
+      t.mesh.geometry = t.geo[l];
+      hide[i] = l === 2 ? 0 : 1;
+      t.cur = l;
+      lowDirty = true;
+      return;
+    }
     if (l === 2 && far) {
       t.mesh.visible = false;
       hide[i] = 0;
@@ -184,11 +203,98 @@ export function createTerrainTiles({ material, masks, test, log }) {
       thinParts.push(Object.assign(thin(d.pos, d.nor, OUTER.segs, OUTER.skirt), { idx: idx20, tile: 64 }));
     }
     far = mergeFar(full, 'terrain_far');
-    // הגרסה הדלילה (low): אותו חומר ואותו מערך "הסתרה" — רק אחת מהשתיים גלויה
-    farLow = mergeFar(thinParts, 'terrain_far_low');
-    far.visible = !lowMode; farLow.visible = lowMode;
+    // low: הגרסה הדלילה + מקום לאריחים המפורטים — רשת אחת, אותו מערך "הסתרה"; רק אחת מהשתיים גלויה
+    lowMesh = buildLow(thinParts);
+    far.visible = !lowMode; lowMesh.visible = lowMode;
     // מעכשיו: אריח ברמה 2 — בתוך far
     for (const t of tiles) { const c = t.cur; t.cur = -1; show(t, c < 0 ? 2 : c); }
+    if (lowMode) syncLow();
+  }
+
+  // ---------- low: השטח כולו ברשת אחת ----------
+  // [החלק הדליל — קבוע][LOW_SLOTS תאים של SLOT_V קודקודים — האריחים המפורטים]; האינדקסים: החלק הדליל ואחריו,
+  // צמודים, האינדקסים של התאים התפוסים שבתוך חרוט הראייה בלבד (drawRange). אריח שנכנס לתא — מעתיקים את
+  // הקודקודים שלו לתא (העלאה חלקית, addUpdateRange); אזור האינדקסים נבנה מחדש רק כשקבוצת התאים הנראים
+  // משתנה (מעבר בין רמות פירוט, או סיבוב המצלמה שמכניס/מוציא אריח של 500 מ') — כמה פעמים בדקה לכל היותר.
+  // בלי הקצאות: כל המאגרים מוקצים פעם אחת כאן.
+  const SLOT_V = Math.max(...LOW_DETAIL.map((l) => (LODS[l].segs + 1) ** 2 + 4 * LODS[l].segs));
+  const SLOT_I = Math.max(...LOW_DETAIL.map((l) => index[l].length));
+  const slotT = new Array(LOW_SLOTS).fill(null), slotL = new Int8Array(LOW_SLOTS).fill(-1);
+  const slotBox = Array.from({ length: LOW_SLOTS }, () => new THREE.Box3());
+  let lowFarV = 0, lowFarI = 0, lowDirty = false, lowVis = -1;
+  const frustum = new THREE.Frustum(), frM = new THREE.Matrix4();
+  function buildLow(parts) {
+    let nv = 0, ni = 0;
+    for (const p of parts) { nv += p.pos.length / 3; ni += p.idx.length; }
+    lowFarV = nv; lowFarI = ni;
+    const NV = nv + LOW_SLOTS * SLOT_V, NI = ni + LOW_SLOTS * SLOT_I;
+    const P = new Float32Array(NV * 3), N = new Float32Array(NV * 3), A = new Float32Array(NV).fill(65);
+    const I = NV > 65535 ? new Uint32Array(NI) : new Uint16Array(NI);
+    let ov = 0, oi = 0;
+    for (const p of parts) {
+      P.set(p.pos, ov * 3); N.set(p.nor, ov * 3); A.fill(p.tile, ov, ov + p.pos.length / 3);
+      for (let k = 0; k < p.idx.length; k++) I[oi + k] = p.idx[k] + ov;
+      ov += p.pos.length / 3; oi += p.idx.length;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.setAttribute('aTile', new THREE.BufferAttribute(A, 1));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.setDrawRange(0, lowFarI);
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(-4000, -100, -4000), new THREE.Vector3(8000, 400, 8000));
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, farMat);
+    m.name = 'terrain_low';
+    m.frustumCulled = false; // כל השטח; הסינון — של ה-GPU (קודקודים זולים, ~55 אלף לכל היותר)
+    m.receiveShadow = true; m.castShadow = false; // בצל low (שכבה אחת, ‏110 מ') השטח לא הטיל צל ממילא
+    m.userData.tcShadowSet = true;
+    group.add(m);
+    return m;
+  }
+  // מתאים את התאים לאריחים המפורטים (t.cur ∈ LOW_DETAIL) ובונה מחדש את אזור האינדקסים
+  function syncLow() {
+    lowDirty = false;
+    const g = lowMesh.geometry, P = g.attributes.position, N = g.attributes.normal;
+    for (let s = 0; s < LOW_SLOTS; s++) {
+      const t = slotT[s];
+      if (t && t.cur !== slotL[s]) { slotT[s] = null; slotL[s] = -1; t.ls = -1; }
+    }
+    for (const t of tiles) {
+      if (t.cur === 2 || t.cur < 0 || t.ls >= 0) continue;
+      let s = 0;
+      while (s < LOW_SLOTS && slotT[s]) s++;
+      if (s === LOW_SLOTS) { hide[t.tz * NT + t.tx] = 0; continue; } // אין תא פנוי (לא אמור לקרות) — נשאר ברשת הדלילה
+      const src = t.geo[t.cur].attributes, v0 = (lowFarV + s * SLOT_V) * 3;
+      slotT[s] = t; slotL[s] = t.cur; t.ls = s;
+      slotBox[s].copy(t.geo[t.cur].boundingBox);
+      P.array.set(src.position.array, v0); N.array.set(src.normal.array, v0);
+      P.addUpdateRange(v0, src.position.array.length); N.addUpdateRange(v0, src.normal.array.length);
+      P.needsUpdate = true; N.needsUpdate = true;
+    }
+    lowVis = -1; // האינדקסים — מחדש (cullLow)
+  }
+  // הסינון לפי חרוט הראייה (תא = אריח של 500 מ'); camera — מצלמת הציור (null → כל התאים)
+  function cullLow(camera) {
+    let mask = 0;
+    if (camera) {
+      camera.updateMatrixWorld(); // המצלמה כבר במקומה לפריים; three מעדכן אותה רק אחרי הסצנה
+      frM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(frM, THREE.WebGLCoordinateSystem, camera.reversedDepth);
+    }
+    for (let s = 0; s < LOW_SLOTS; s++) if (slotT[s] && (!camera || frustum.intersectsBox(slotBox[s]))) mask |= 1 << s;
+    if (mask === lowVis) return;
+    lowVis = mask;
+    const g = lowMesh.geometry, I = g.index, ia = I.array;
+    let o = lowFarI;
+    for (let s = 0; s < LOW_SLOTS; s++) {
+      if (!(mask & (1 << s))) continue;
+      const src = index[slotL[s]], base = lowFarV + s * SLOT_V;
+      for (let k = 0, n = src.length; k < n; k++) ia[o + k] = src[k] + base;
+      o += src.length;
+    }
+    I.clearUpdateRanges(); I.addUpdateRange(lowFarI, o - lowFarI); I.needsUpdate = true;
+    g.setDrawRange(0, o);
   }
 
   // כל האריחים ברמה הגסה — מיד (או ב-Workers ומחכים)
@@ -228,12 +334,22 @@ export function createTerrainTiles({ material, masks, test, log }) {
   // lodK — מקדם למרחקי רמות הפירוט לפי האיכות (סבב 3); low — איכות low: מרחקים משלה, תא 3 קרוב ו-far הדליל (סבב 4)
   // בלי הקצאות בפריים: הפרמטרים בנפרד ולא באובייקט
   let lastK = 1;
-  function update(cam, sync = false, lodK = 1, low = false) {
+  // camera — מצלמת הציור (לסינון האריחים המפורטים של low לפי חרוט הראייה)
+  function update(cam, sync = false, lodK = 1, low = false, camera = null) {
+    relod(cam, sync, lodK, low);
+    if (lowMode && lowMesh) cullLow(camera);
+  }
+  function relod(cam, sync, lodK, low) {
     if (lodK !== lastK || low !== lowMode) {
       lastK = lodK; dirty = true;
       if (low !== lowMode) {
         lowMode = low;
-        if (far) { far.visible = !low; farLow.visible = low; }
+        if (far) {
+          far.visible = !low; lowMesh.visible = low;
+          // מעבר בין low לשאר: כל האריחים מוצגים מחדש במצב החדש; התאים של low מתפנים
+          for (const t of tiles) { t.cur = -1; t.ls = -1; t.mesh.visible = false; }
+          slotT.fill(null); slotL.fill(-1); lowVis = -1;
+        }
       }
     }
     if (!dirty && cam.distanceToSquared(lastCam) < 4 && !sync) return;
@@ -276,6 +392,7 @@ export function createTerrainTiles({ material, masks, test, log }) {
       // גם רמה 1 (סבב 3): בנסיעה ארוכה כל האריחים היו נשארים בפירוט בינוני בזיכרון ה-GPU
       if (t.geo[1] && d > LODS[1].dist + 900 && t.cur !== 1) { t.geo[1].dispose(); t.geo[1] = null; }
     }
+    if (lowMode && lowMesh && lowDirty) syncLow();
   }
 
   return {
@@ -286,7 +403,8 @@ export function createTerrainTiles({ material, masks, test, log }) {
     dispose() {
       for (const w of workers) w.terminate();
       for (const t of tiles) for (const g of t.geo) if (g) g.dispose();
-      if (far) { far.geometry.dispose(); farLow.geometry.dispose(); farMat.dispose(); }
+      if (far) { far.geometry.dispose(); lowMesh.geometry.dispose(); }
+      if (farMat) farMat.dispose();
     },
   };
 }

@@ -81,7 +81,7 @@ export default function create() {
     const sync = ctx.test || jump;
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality();
-    if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low');
+    if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
     if (veg) veg.refresh(camPos, sync, q);
     lastCam.copy(camPos);
   }

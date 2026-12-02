@@ -1,4 +1,5 @@
-// שטחים שבולטים מהמים (areas: pier — רציפים, breakwater — שובר גלים): גאומטריה פשוטה בקוד, קריאת ציור אחת לכל חומר.
+// שטחים שבולטים מהמים (areas: pier — רציפים, breakwater — שובר גלים): גאומטריה פשוטה בקוד.
+// סבב 4: הרציפים ושובר הגלים — רשת אחת (אותו חומר, צבעי קודקוד) — קריאת ציור אחת במקום שתיים.
 import * as THREE from 'three';
 import { Builder } from './trees.js';
 
@@ -33,7 +34,8 @@ function prism(b, poly, top, bottom, color) {
 export function createAreas3d(world) {
   const group = new THREE.Group();
   group.name = 'world-areas';
-  const deck = new Builder(), rocks = new Builder();
+  const b = new Builder();
+  const deck = b, rocks = b;
   const concrete = new THREE.Color('#CFCBC4'), rock = new THREE.Color('#8E877C');
   let n = 0;
   for (const a of world.areas || []) {
@@ -59,7 +61,6 @@ export function createAreas3d(world) {
   }
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
   mat.name = 'world-areas';
-  if (deck.p.length) { const m = new THREE.Mesh(deck.geometry(), mat); m.castShadow = m.receiveShadow = true; m.name = 'piers'; group.add(m); }
-  if (rocks.p.length) { const m = new THREE.Mesh(rocks.geometry(), mat); m.castShadow = m.receiveShadow = true; m.name = 'breakwater'; group.add(m); }
+  if (b.p.length) { const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = m.receiveShadow = true; m.name = 'piers-breakwater'; group.add(m); }
   return { group, count: n, deckHeight: DECK, dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); mat.dispose(); } };
 }

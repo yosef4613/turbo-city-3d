@@ -102,24 +102,29 @@ export function createGroundMaterial(masks) {
   mat.userData.uniforms = uniforms;
   // גרסה "קלה" (TC_LITE) לאריחים בפירוט בינוני: בלי פרטים קרובים (רעש עדין, בליטות, תלמים, מרצפות, סימוני מסלול)
   mat.userData.lite = groundVariant(uniforms, false, true);
-  // גרסה לרשת המאוחדת של האריחים הרחוקים (קלה): aTile + uHide[65] — אריח שמצויר בפירוט גבוה "מתקפל" לנקודה
-  mat.userData.merged = () => groundVariant(uniforms, true, true);
+  // גרסה לרשת המאוחדת של האריחים הרחוקים: aTile + uHide[66] — אריח שמצויר בפירוט גבוה "מתקפל" לנקודה
+  // (0–63 — אריחי העיר, 64 — הטבעת החיצונית, 65 — האריחים המפורטים של low, אף פעם לא מוסתרים).
+  // full = false — קלה (TC_LITE); full = true — כמו החומר המלא, והפרטים הקרובים דועכים עם המרחק עד לגרסה הקלה
+  // (TC_FADE; מעבר ל-320 מ' — זהה לקלה) — ל-far ולרשת האחת של כל השטח באיכות low (סבב 4).
+  // hide — מערך ההסתרה המשותף ({value: [...]}) או חדש
+  mat.userData.merged = (full = false, hide = null) => groundVariant(uniforms, true, !full, hide);
   return mat;
 }
 
-function groundVariant(uniforms, merged, lite) {
+function groundVariant(uniforms, merged, lite, sharedHide = null) {
   // Lambert (לא Standard): הקרקע מחוספסת ממילא, והחישוב זול בהרבה — הקרקע ממלאת את רוב המסך
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  mat.name = merged ? 'world-ground-far' : lite ? 'world-ground-mid' : 'world-ground';
+  mat.name = merged ? (lite ? 'world-ground-far-lite' : 'world-ground-far') : lite ? 'world-ground-mid' : 'world-ground';
   if (lite) mat.defines = { TC_LITE: '' };
-  const hide = merged ? { value: new Array(65).fill(0) } : null;
+  else if (merged) mat.defines = { TC_FADE: '' };
+  const hide = merged ? (sharedHide || { value: new Array(66).fill(0) }) : null;
   if (merged) mat.userData.hide = hide;
-  mat.customProgramCacheKey = () => (merged ? 'tc-ground-far-1' : lite ? 'tc-ground-mid-1' : 'tc-ground-1');
+  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-1' : 'tc-ground-far-2') : lite ? 'tc-ground-mid-1' : 'tc-ground-1');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;' + (merged ? '\nattribute float aTile;\nuniform float uHide[65];' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;' + (merged ? '\nattribute float aTile;\nuniform float uHide[66];' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>' + (merged ? '\nif (uHide[int(aTile + 0.5)] > 0.5) transformed = vec3(0.0, -20000.0, 0.0);' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTcWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTcNormal = normalize(mat3(modelMatrix) * objectNormal);');
     const decl = Object.keys(GROUND_COLORS).map((k) => `uniform vec3 c_${k};`).join('\n');
@@ -185,6 +190,9 @@ float tcBump;
 #else
     float fur = 0.9 + 0.1 * sin((hs > 0.5 ? fp.x : fp.y) * 2.4) * near;
 #endif
+#ifdef TC_FADE
+    fur = mix(1.0, fur, near);
+#endif
     crop *= fur * (0.92 + 0.16 * tcHash(cell + 1.3)) * (0.94 + 0.12 * nMeso);
     float edgeD = min(min(f.x, 1.0 - f.x) * sz.x, min(f.y, 1.0 - f.y) * sz.y);
     float hedge = 1.0 - smoothstep(1.5, 4.0, edgeD);
@@ -230,6 +238,9 @@ float tcBump;
 #ifndef TC_LITE
   if (under > 0.0) pg = smoothstep(0.55, 0.7, nB.g * 0.7 + nMicro * 0.3) * smoothstep(3.0, 7.0, depth);
 #endif
+#ifdef TC_FADE
+  pg *= near;
+#endif
   floorC = mix(floorC, c_seagrass, pg * 0.7);
   floorC = mix(floorC, c_mud * 0.8, rv);
   col = mix(col, floorC * (0.94 + 0.1 * nMicro), under);
@@ -258,6 +269,9 @@ float tcBump;
       m += step(W - 2.5, abs(v)) * step(abs(v), W - 1.5);
       float thr = step(u, 40.0) + step(L - 40.0, u);
       m += thr * step(10.0, u) * step(u, L - 10.0) * step(fract(v / 3.6), 0.5) * step(abs(v), W - 4.0);
+#ifdef TC_FADE
+      m *= near;
+#endif
       pv = mix(pv, c_line, clamp(m, 0.0, 1.0) * 0.85);
     }
 #endif
