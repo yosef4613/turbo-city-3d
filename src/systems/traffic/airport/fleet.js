@@ -137,6 +137,7 @@ export function createFleet({ ctx, root, layout }) {
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0; mesh.visible = false;
+    mesh.matrixAutoUpdate = false; // r6-cpu: בראשית (המיקומים — במטריצות המופעים)
     group.add(mesh);
     return { geo, tris, cap, mesh, aLiv, n: 0 };
   }
@@ -166,6 +167,7 @@ export function createFleet({ ctx, root, layout }) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0; mesh.visible = false;
     mesh.userData.tcShadowSet = true; mesh.receiveShadow = true; mesh.castShadow = false;
+    mesh.matrixAutoUpdate = false;
     group.add(mesh);
     return { mesh, cap, n: 0, geo, m };
   }
@@ -225,6 +227,7 @@ void main() {
   lights.frustumCulled = false;
   lights.renderOrder = 5;
   lights.userData.shadow = false;
+  lights.matrixAutoUpdate = false;
   group.add(lights);
 
   // ---------- המטוסים ----------
@@ -281,6 +284,7 @@ void main() {
     // כל שורה עולה לכרטיס לבד (2048×192), והמיפמפים — פעם אחת בסוף
     if (items.size && (test || (frameNo++ % 6) === 0)) paintDirty(test ? ROWS : 1);
     let dLod = D_LOD;
+    const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
       const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
@@ -304,7 +308,8 @@ void main() {
       const L = p.lights || {};
       let lvl;
       const dFull = it.lvl === 0 ? D_FULL + HYST : D_FULL - HYST;
-      if (d < dFull) lvl = 0; else if (d < dLod || L.landing) lvl = 1; else lvl = -1;
+      // מעבר ל-dLod: מטוס באוויר (או בנחיתה עם אורות) — נשאר, ברמה הרחוקה; על הקרקע — לא מצויר
+      if (d < dFull) lvl = 0; else if (d < dLod || L.landing || (dLod < D_LOD && p.y > groundY + 15)) lvl = 1; else lvl = -1;
       it.lvl = lvl;
       // תנועה (לסיבוב הצמיגים)
       if (it.last) { const mv = Math.hypot(p.x - it.last[0], p.z - it.last[2]); if (mv < 50) it.spin += mv / k.tyreR; }

@@ -135,7 +135,13 @@ export function place(v, pose, ground) {
   } else {
     // מרכז המסה מעל הקרקע: הגלגל ברדיוס, הקפיץ בדחיסה הסטטית
     const back = _a.set(0, 0, s.comZ).applyQuaternion(v.q);
-    v.p.set(pose.x + back.x, gy + s.comY, pose.z + back.z);
+    // R5-09 (הבודק): על רמפה או סיפון של גשר — על הסיפון, כמו world.raycastGround (max של city.heightOnRoad והשטח).
+    // קודם רק heightAt — רכב שהוצב ליד גשר (teleport, "נסה שוב", respawnNear) נפל מתחת לסיפון
+    // סיפון גבוה מעל כביש שעובר מתחתיו — רק אם הכביש הקרוב בנקודה הוא הגשר עצמו; רמפה נמוכה (עד 5 מ') או מים מתחת — תמיד
+    let ry = gy;
+    const dk = ground.deck ? ground.deck(pose.x, pose.z) : null;
+    if (dk != null && dk > ry && (dk - ry < 5 || (ground.water && ground.water(pose.x, pose.z) != null) || (ground.onBridgeRoad && ground.onBridgeRoad(pose.x, pose.z)))) ry = dk;
+    v.p.set(pose.x + back.x, ry + s.comY, pose.z + back.z);
     for (const w of v.wheels) { w.c = s.comp0; w.sLen = s.susp - s.comp0; }
   }
   v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
