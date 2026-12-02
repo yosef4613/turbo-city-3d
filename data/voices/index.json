@@ -165,5 +165,8 @@
 "radio.race_win.02": "pack_011.js",
 "radio.race_win.03": "pack_011.js",
 "radio.race_win.04": "pack_011.js",
-"radio.race_win.05": "pack_011.js"
+"radio.race_win.05": "pack_011.js",
+"radio.race_win.06": "pack_011.js",
+"radio.race_lose.01": "pack_011.js",
+"radio.race_lose.02": "pack_011.js"
 }
