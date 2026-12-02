@@ -264,10 +264,10 @@ export default function create() {
     st.garageWait = false;
     return true;
   }
-  // תור: חלון אחד בכל פעם. "לנסות שוב?" מחכה לסוף שיחה בטלפון, וסוגר את הטלפון אם הוא פתוח (אפליקציה)
+  // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
   function showChoice(id, question, options) {
-    if (st.call && !st.call.hands) { st.pendingChoice = [id, question, options]; return; }
     st.pendingChoice = null;
+    if (st.call && !st.call.hands) callToHands();
     if (phone.isOpen) phone.close();
     menus.choice(id, question, options);
   }
