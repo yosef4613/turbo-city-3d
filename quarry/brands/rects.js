@@ -53,11 +53,42 @@ let makeCanvas = (w, h) => {
 export function setCanvasFactory(fn) { makeCanvas = fn; }
 export function canvas(w, h) { const c = makeCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return c; }
 
+/** כל השכבות → פיקסלים (RGBA לא מוכפל, רקע שקוף), בלי קנבס. אותה תוצאה בדיוק כמו drawGeometry (מלבנים שלמים, צבעים
+ *  אטומים #rrggbb), אבל בלי מאות אלפי fillRect: על כרטיס מסך משולב (HD 620) הקנבס בדפדפן מואץ, והציור של לוגו אחד
+ *  (~200 אלף מלבנים) רץ בתהליך ה-GPU — שמצייר גם את המשחק — ותקע פריימים לחצי שנייה ויותר (דוח GPU v1-r4c: 31/60 שנ'
+ *  תקועות בעלייה, כולן מהלוגואים של שדה התעופה). כאן — מילוי מערך במעבד, ~פי 50 מהר מ-fillRect בתוכנה.
+ *  מחזיר null כשיש צבע בפורמט אחר (אז — drawGeometry). */
+export function rasterize(part) {
+  const w = Math.max(1, Math.ceil(part.w)), h = Math.max(1, Math.ceil(part.h)), px = new Uint32Array(w * h);
+  const le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  for (const [col] of part.layers) if (!/^#[0-9a-fA-F]{6}$/.test(col)) return null;
+  for (const [col, s] of part.layers) {
+    const n = parseInt(col.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const v = le ? ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
+    eachRect(part, s, (x, y, rw, rh) => {
+      const x0 = x < 0 ? 0 : x, x1 = x + rw > w ? w : x + rw, y1 = y + rh > h ? h : y + rh;
+      if (x1 <= x0) return;
+      for (let yy = y < 0 ? 0 : y; yy < y1; yy++) { const o = yy * w; if (x1 - x0 === 1) px[o + x0] = v; else px.fill(v, o + x0, o + x1); }
+    });
+  }
+  return { data: new Uint8ClampedArray(px.buffer), w, h };
+}
+
 const TEX = new WeakMap();
-/** הטקסטורה של חלק בגודל המקורי — מצוירת פעם אחת ונשמרת */
+/** הטקסטורה של חלק בגודל המקורי — מצוירת פעם אחת ונשמרת. קנבס בתוכנה (willReadFrequently — לא בכרטיס המסך),
+ *  והפיקסלים מ-rasterize (putImageData); בלי ImageData או בצבע בפורמט אחר — fillRect כמו קודם. */
 export function texture(part) {
   let c = TEX.get(part); if (c) return c;
-  c = canvas(part.w, part.h); drawGeometry(c.getContext('2d'), part); TEX.set(part, c); return c;
+  c = canvas(part.w, part.h);
+  let ok = false;
+  if (typeof ImageData === 'function') {
+    try {
+      const r = rasterize(part);
+      if (r) { c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(r.data, r.w, r.h), 0, 0); ok = true; }
+    } catch { ok = false; }
+  }
+  if (!ok) drawGeometry(c.getContext('2d'), part);
+  TEX.set(part, c); return c;
 }
 
 /** חלק מורכב (שלט של חברת תעופה): חיתוכים מהלוגו + מלבנים, על רקע */

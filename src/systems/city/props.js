@@ -1,66 +1,33 @@
-// התפאורה: פנסי רחוב (Instanced, ראש זוהר; שלולית האור — בשיידר הקרקע, lamps.js), רמזורים (מצבים מ-traffic), שלטי חוצות ושלטי חנויות
+// התפאורה: פנסי רחוב (ראש זוהר; שלולית האור — בשיידר הקרקע, lamps.js), רמזורים (מצבים מ-traffic), שלטי חוצות ושלטי חנויות
 // (אטלס קנבס, מאירים בלילה), ספסלים, פחים, ברזי כיבוי ותמרורי עצור — וכולם נשברים (city:prop-broken).
+// סבב 4 (מהירות 45): כל התפאורה הקרובה (פנסים, רמזורים, ספסלים, פחים, ברזים, תמרורים) — רשת "שליפה" אחת (pull.js):
+// קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
 import * as THREE from 'three';
 import { Geo, col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H } from './roads.js';
+import { partOf, PullSet, K_LENS } from './pull.js';
+import { SignBoard } from './signs.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
-
-// בונה BufferGeometry ממקום מקומי (Geo) — לאינסטנסים
-function geoOf(fn) { const g = new Geo(); fn(g); return g.build(); }
-
-
-
-// מופעים "לפי מרחק": שומרים את כל המטריצות, ומציירים רק את אלה שקרובים למצלמה (מתעדכן כשהמצלמה זזה)
-class NearMesh {
-  constructor(geo, mat, n, radius) {
-    this.geometry = geo; this.n = n; this.R = radius;
-    this.mats = new Float32Array(n * 16); this.cols = null;
-    this.px = new Float32Array(n); this.pz = new Float32Array(n);
-    this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.userData.tcShadowSet = true; // render לא ידליק צל — אנחנו קובעים
-    this.dirty = true; this.cx = 1e9; this.cz = 1e9;
-    const self = this;
-    this.instanceMatrix = { set needsUpdate(v) { if (v) self.dirty = true; } };
-    this.instanceColor = { set needsUpdate(v) { if (v) self.dirty = true; } };
-  }
-  set castShadow(v) { this.mesh.castShadow = v; }
-  set receiveShadow(v) { this.mesh.receiveShadow = v; }
-  set count(v) { void v; }
-  setMatrixAt(i, M) { M.toArray(this.mats, i * 16); this.px[i] = M.elements[12]; this.pz[i] = M.elements[14]; this.dirty = true; }
-  getMatrixAt(i, M) { return M.fromArray(this.mats, i * 16); }
-  setColorAt(i, c) { if (!this.cols) this.cols = new Float32Array(this.n * 3); c.toArray(this.cols, i * 3); this.dirty = true; }
-  refresh(cx, cz, R = this.R) {
-    if (!this.dirty && Math.abs(cx - this.cx) + Math.abs(cz - this.cz) < 30) return;
-    this.dirty = false; this.cx = cx; this.cz = cz;
-    const m = this.mesh, A = m.instanceMatrix.array;
-    if (this.cols && !m.instanceColor) m.setColorAt(0, new THREE.Color());
-    const C = m.instanceColor ? m.instanceColor.array : null;
-    let k = 0;
-    const R2 = R * R;
-    for (let i = 0; i < this.n; i++) {
-      const dx = this.px[i] - cx, dz = this.pz[i] - cz;
-      if (dx * dx + dz * dz > R2) continue;
-      A.set(this.mats.subarray(i * 16, i * 16 + 16), k * 16);
-      if (C && this.cols) { C[k * 3] = this.cols[i * 3]; C[k * 3 + 1] = this.cols[i * 3 + 1]; C[k * 3 + 2] = this.cols[i * 3 + 2]; }
-      k++;
-    }
-    m.count = k;
-    m.instanceMatrix.needsUpdate = true;
-    if (C) m.instanceColor.needsUpdate = true;
-  }
+// האטלס של רשת התפאורה: חצי שמאלי לבן (כל החפצים — צבע הקודקוד), חצי ימני — פני תמרור עצור
+const WHITE_UV = [0.25, 0.5], STOP_UV = [0.5, 0, 1, 1];
+function propAtlas() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128);
+  g.save(); g.translate(128, 0); drawStop(g); g.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 export function buildProps(world, net, signalHeads, env, mats) {
   const group = new THREE.Group();
   group.name = 'city-props';
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const tmpC = new THREE.Color();
   const breakables = []; // {id, kind, x, z, y, r, mesh(s), idx, broken, ang}
   const grid = new Map();
   const addB = (b) => {
@@ -108,57 +75,59 @@ export function buildProps(world, net, signalHeads, env, mats) {
       }
     }
   }
-  // מוט מודרני: 8.6 מ', זרוע 2.0 לכיוון +x מקומי, ראש שטוח
-  const poleModern = geoOf((g) => {
+  // ---------- הסוגים (גאומטריה מקומית) — כולם ברשת "שליפה" אחת (pull.js): קריאת ציור אחת לכל התפאורה הקרובה ----------
+  // (סבב 4 · מהירות 45: קודם 13 רשתות — עמוד וראש לכל סוג פנס, עמוד/זרוע/ראש/עדשות לרמזור, ספסל, פח, ברז, תמרור ופניו)
+  // הרישום המשותף (env.pull): גם העגורנים בנמל והשרוולים בשדה התעופה נרשמים בו (נבנו לפני התפאורה); כאן — finish
+  const set = env.pull || (env.pull = new PullSet());
+  const kindOf = (key, mk) => set.kindOf(key, mk);
+  const P = (fn, uvFn) => { const g = new Geo(); fn(g); const geo = g.build(); const a = partOf(geo, uvFn, WHITE_UV); geo.dispose(); return a; };
+  const LAMP_P = [K.LAMP, 0, 3, 0];
+  // מוט מודרני: 8.6 מ', זרוע 2.0 לכיוון +x מקומי, ראש שטוח; הראש (LAMP) נצבע בצבע המופע (נתרן/LED/כבוי)
+  const poleModern = (g) => {
     const c = col('#5B6166');
     g.cyl(0, -0.3, 0, 0.13, 0.08, 8.9, 8, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, -0.3, 0, 0.22, 0.2, 0.9, 8, c, [K.PLAIN, 0, 3, 0]);
     g.beam(0, 8.45, 0, 2.0, 8.62, 0, 0.09, c, [K.PLAIN, 0, 3, 0]);
     g.box(1.75, 8.52, 0, 0.95, 0.36, 0.14, 0, c, [K.PLAIN, 0, 3, 0]);
-  });
-  const headModern = geoOf((g) => g.box(1.75, 8.44, 0, 0.82, 0.3, 0.08, 0, [1, 1, 1], [K.PLAIN, 0, 3, 0]));
+    g.box(1.75, 8.44, 0, 0.82, 0.3, 0.08, 0, [1, 1, 1], LAMP_P, { bottom: true });
+  };
   // פנס קלאסי (העיר העתיקה): עמוד 4.4 מ' עם פנס ארבע־צדדי
-  const poleClassic = geoOf((g) => {
+  const poleClassic = (g) => {
     const c = col('#2B2F2C');
     g.cyl(0, -0.3, 0, 0.12, 0.07, 4.5, 8, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, -0.3, 0, 0.24, 0.16, 0.8, 8, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, 4.2, 0, 0.12, 0.26, 0.15, 6, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, 4.95, 0, 0.3, 0.05, 0.35, 6, c, [K.PLAIN, 0, 3, 0]);
-  });
-  const headClassic = geoOf((g) => g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], [K.PLAIN, 0, 3, 0]));
-  const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], LAMP_P);
+  };
+  const K_MODERN = kindOf('lamp-modern', () => [P(poleModern)]);
+  const K_CLASSIC = kindOf('lamp-classic', () => [P(poleClassic)]);
+  const lampTint = { sodium: new THREE.Color(0xffb35c), led: new THREE.Color(0xe8f0ff) };
+  const OFF_K = 0.05; // ראש פנס שבור
   // שלוליות האור (סבב 4): במקום מישורים additive עם טקסטורה רדיאלית (טבעות, "מדבקה" בזווית שטוחה, overdraw) —
   // טקסטורת נתונים של הפנסים שהקרקע קוראת (lamps.js). כאן רק אוספים את הרשומות.
   const lampEntries = [];
   const lampEntryOf = new Map(); // id של שביר → אינדקס ברשומות
-  const lampSets = [];
-  const nears = [];
   let nearK = 1; // רדיוס התפאורה הקרובה לפי האיכות (סבב 3)
-  const mkNear = (geo, mat, n, R) => { const m = new NearMesh(geo, mat, n, R); nears.push(m); return m; };
+  // פריט: [סוג, מטריצה, צבע, מחלקת מרחק (0 — פנסים/רמזורים, 1 — תפאורת רחוב), מטיל צל]
+  const item = (kind, M, tint, cls, sh) => set.add(kind, M, tint, cls, sh);
   for (const kind of ['modern', 'classic']) {
     const list = L[kind];
-    if (!list.length) continue;
-    const pole = mkNear(kind === 'modern' ? poleModern : poleClassic, mats.facade, list.length, 520);
-    const head = new THREE.InstancedMesh(kind === 'modern' ? headModern : headClassic, headMat, list.length);
-    pole.castShadow = true; pole.receiveShadow = false;
-    (pole.mesh || pole).userData.shadowMaxDist = 50; // צל העמודים — רק בשכבת הצל הקרובה ביותר (סבב 3)
-    list.forEach((l, k) => {
+    list.forEach((l) => {
       const y = env.H(l.x, l.z) + 0.1 + CURB_H;
       // הכיוון: heading → וקטור קדימה (sin h, -cos h); הזרוע (+x מקומי) לכיוון הזה
       const fx = Math.sin(l.h), fz = -Math.cos(l.h);
       const ang = Math.atan2(-fz, fx);
       const M = pose(l.x, y, l.z, ang);
-      pole.setMatrixAt(k, M); head.setMatrixAt(k, M);
       const reach = kind === 'modern' ? 1.75 : 0;
       const hx = l.x + fx * reach, hz = l.z + fz * reach;
       const hh = kind === 'modern' ? 8.44 : 4.35;
       lampEntryOf.set('lamp:' + l.i, lampEntries.length);
       lampEntries.push({ x: hx, z: hz, y: y + hh, h: hh, sel: l.sodium ? LAMP_SODIUM : LAMP_LED, r: kind === 'modern' ? 19 : 12.5 });
-      addB({ id: 'lamp:' + l.i, kind: 'lamp', x: l.x, z: l.z, y, r: 0.35, sets: [pole, head], idx: k, ang, M, broken: false, fall: 0, vx: 0, vz: 0 });
+      const t = l.sodium ? lampTint.sodium : lampTint.led;
+      const it = item(kind === 'modern' ? K_MODERN : K_CLASSIC, M, [t.r, t.g, t.b], 0, true);
+      addB({ id: 'lamp:' + l.i, kind: 'lamp', x: l.x, z: l.z, y, r: 0.35, item: it, tint: [t.r, t.g, t.b], ang, M, broken: false, fall: 0, vx: 0, vz: 0 });
     });
-    head.userData.shadow = false;
-    lampSets.push({ kind, list, pole, head });
-    group.add(pole.mesh, head);
   }
   // כתמי אור נוספים (תרנים בנמל ובחניונים)
   // (env.spots: [x, z, r, צבע, k]; r = גובה התורן × 1.7)
@@ -171,22 +140,6 @@ export function buildProps(world, net, signalHeads, env, mats) {
   U.uLampSlots.value = LAMP_SLOTS;
   let lampSlots = LAMP_SLOTS;
   let lastNight = -1;
-  function setLampColors(night) {
-    for (const set of lampSets) {
-      set.list.forEach((l, k) => {
-        const b = breakablesById.get('lamp:' + l.i);
-        const off = b && b.broken;
-        const base = l.sodium ? 0xffb35c : 0xe8f0ff;
-        tmpC.set(base);
-        const k2 = off ? 0.05 : 0.22 + night * 3.6;
-        set.head.setColorAt(k, tmpC.multiplyScalar(k2));
-        if (lampField.set(lampEntryOf.get('lamp:' + l.i), !off)) lampDirty = true;
-      });
-      set.head.instanceColor.needsUpdate = true;
-    }
-    if (lampDirty) { lampField.commit(); lampDirty = false; }
-  }
-  let lampDirty = false;
 
   // ---------- רמזורים ----------
   // קבוצת שלב לכל ראש: 0 — הציר של הקשת הראשונה בצומת, 1 — הציר הניצב (המצב ההפוך)
@@ -197,70 +150,53 @@ export function buildProps(world, net, signalHeads, env, mats) {
     h.phase = Math.abs(h.tx * r[0] + h.tz * r[1]) > 0.7 ? 0 : 1;
     h.armHeading = Math.round(((Math.atan2(h.tx, -h.tz) + Math.PI * 2) % (Math.PI * 2)) * 1000) / 1000;
   }
-  const sigPoleGeo = geoOf((g) => {
-    const c = col('#3E4347');
+  // רמזור = סוג אחד לכל אורך זרוע (מעוגל ל-25 ס"מ): עמוד עם ראש קטן (בגובה 3 מ'), זרוע, ראש עליון ו-6 עדשות.
+  // העדשות (K_LENS) דולקות לפי צבע המופע: r — אדום, g — צהוב, b — ירוק (pull.js)
+  const LENS_Y = [0.36, 0, -0.36]; // אדום, צהוב, ירוק (יחסית למרכז הראש)
+  const LENS_C = [col('#ff2a1a'), col('#ffb000'), col('#19e07a')];
+  const lens = (g, x, y, z, s, slot) => {
+    const n = 12, r = 0.12 * s;
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + 0.5) / n) * Math.PI * 2, a1 = ((i + 1.5) / n) * Math.PI * 2;
+      // פונה ל-−z
+      g.tri([x, y, z], [x + Math.cos(a1) * r, y + Math.sin(a1) * r, z], [x + Math.cos(a0) * r, y + Math.sin(a0) * r, z], [0, 0, -1], LENS_C[slot], [0, 0], [0, 0], [0, 0], [K_LENS, slot, 3, 0]);
+    }
+  };
+  const signalKind = (arm) => kindOf('signal:' + arm, () => [P((g) => {
+    const c = col('#3E4347'), dk = col('#15181C');
     g.cyl(0, -0.3, 0, 0.14, 0.12, 6.4, 8, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, -0.3, 0, 0.25, 0.2, 0.7, 8, c, [K.PLAIN, 0, 3, 0]);
     // ראש קטן על העמוד (בגובה 3 מ'), הפנים לכיוון −z מקומי
-    g.box(0, 2.4, -0.25, 0.34, 0.26, 1.0, 0, col('#15181C'), [K.PLAIN, 0, 3, 0]);
-    g.box(0, 2.42, -0.39, 0.5, 0.02, 1.16, 0, col('#15181C'), [K.PLAIN, 0, 3, 0]);
-  });
-  const sigArmGeo = geoOf((g) => {
-    const c = col('#3E4347');
-    g.beam(0, 6.0, 0, 1, 6.0, 0, 0.12, c, [K.PLAIN, 0, 3, 0]);
-  });
-  const sigHeadGeo = geoOf((g) => {
-    g.box(0, -1.15, -0.2, 0.36, 0.28, 1.15, 0, col('#15181C'), [K.PLAIN, 0, 3, 0]);
-    g.box(0, -1.2, -0.35, 0.56, 0.02, 1.3, 0, col('#F2C230', 0.9), [K.PLAIN, 0, 3, 0]); // לוח רקע עם שפה צהובה
-  });
-  const lensGeo = new THREE.CircleGeometry(0.12, 12).rotateY(Math.PI); // פונה ל-−z
+    g.box(0, 2.4, -0.25, 0.34, 0.26, 1.0, 0, dk, [K.PLAIN, 0, 3, 0]);
+    g.box(0, 2.42, -0.39, 0.5, 0.02, 1.16, 0, dk, [K.PLAIN, 0, 3, 0]);
+    // הזרוע והראש העליון (בקצה הזרוע, 6 מ')
+    g.beam(0, 6.0, 0, arm, 6.0, 0, 0.12, c, [K.PLAIN, 0, 3, 0]);
+    g.box(arm, 6.0 - 1.15, -0.2, 0.36, 0.28, 1.15, 0, dk, [K.PLAIN, 0, 3, 0]);
+    g.box(arm, 6.0 - 1.2, -0.35, 0.56, 0.02, 1.3, 0, col('#F2C230', 0.9), [K.PLAIN, 0, 3, 0]); // לוח רקע עם שפה צהובה
+    for (let i = 0; i < 3; i++) {
+      lens(g, 0, 2.9 + LENS_Y[i] * 0.8, -0.42, 0.8, i);
+      lens(g, arm, 6.0 - 0.575 + LENS_Y[i], -0.38, 1, i);
+    }
+  })]);
   const nH = signalHeads.length;
-  const sigPole = mkNear(sigPoleGeo, mats.facade, nH, 520);
-  const sigArm = mkNear(sigArmGeo, mats.facade, nH, 520);
-  const sigHead = mkNear(sigHeadGeo, mats.facade, nH, 520);
-  const lensMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const lens = mkNear(lensGeo, lensMat, nH * 6, 520);
-  const LENS_Y = [0.36, 0, -0.36]; // אדום, צהוב, ירוק (יחסית למרכז הראש)
+  const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {
     const ax = -h.rx, az = -h.rz; // הזרוע: מהמדרכה אל הכביש
     const ang = Math.atan2(-az, ax);
-    const M = pose(h.x, h.y, h.z, ang);
-    sigPole.setMatrixAt(k, M);
-    sigArm.setMatrixAt(k, pose(h.x, h.y, h.z, ang, h.arm, 1, 1));
-    const hx = h.x + ax * h.arm, hz = h.z + az * h.arm;
-    sigHead.setMatrixAt(k, pose(hx, h.y + 6.0, hz, ang));
-    h.lensBase = k * 6;
-    // הפנים של העדשות: −z מקומי
-    const fz = new THREE.Vector3(0, 0, -1).applyAxisAngle(up, ang);
-    for (let i = 0; i < 3; i++) lens.setMatrixAt(k * 6 + 3 + i, pose(h.x + fz.x * 0.42, h.y + 2.9 + LENS_Y[i] * 0.8, h.z + fz.z * 0.42, ang, 0.8, 0.8, 0.8));
-    addB({ id: 'signal:' + k, kind: 'signal', x: h.x, z: h.z, y: h.y, r: 0.3, sets: [], idx: k, solid: true });
+    const arm = Math.max(0.5, Math.round(h.arm * 4) / 4);
+    sigItem[k] = item(signalKind(arm), pose(h.x, h.y, h.z, ang), [0, 0, 0], 0, true);
+    addB({ id: 'signal:' + k, kind: 'signal', x: h.x, z: h.z, y: h.y, r: 0.3, item: -1, idx: k, solid: true });
   });
-  // העדשות בראש העליון (מרכז הראש: 6.0 − 0.575)
-  signalHeads.forEach((h, k) => {
-    const ax = -h.rx, az = -h.rz;
-    const ang = Math.atan2(-az, ax);
-    const fz = new THREE.Vector3(0, 0, -1).applyAxisAngle(up, ang);
-    const hx = h.x + ax * h.arm, hz = h.z + az * h.arm;
-    const cy = h.y + 6.0 - 0.575;
-    for (let i = 0; i < 3; i++) lens.setMatrixAt(k * 6 + i, pose(hx + fz.x * 0.38, cy + LENS_Y[i], hz + fz.z * 0.38, ang));
-  });
-  const LCOL = { red: new THREE.Color(0xff2a1a), yellow: new THREE.Color(0xffb000), green: new THREE.Color(0x19e07a) };
-  const OFF = new THREE.Color(0x1a1c1e);
   const sigState = new Array(nH).fill('');
+  const sigTint = [0, 0, 0];
   function paintSignal(k, st) {
     if (sigState[k] === st) return false;
     sigState[k] = st;
-    const on = st === 'red' ? 0 : st === 'yellow' ? 1 : 2;
-    for (let i = 0; i < 3; i++) {
-      const c = i === on ? tmpC.copy(LCOL[i === 0 ? 'red' : i === 1 ? 'yellow' : 'green']).multiplyScalar(3.2) : OFF;
-      lens.setColorAt(k * 6 + i, c);
-      lens.setColorAt(k * 6 + 3 + i, c);
-    }
+    sigTint[0] = st === 'red' ? 1 : 0; sigTint[1] = st === 'yellow' ? 1 : 0; sigTint[2] = st === 'green' ? 1 : 0;
+    set.setTint(sigItem[k], sigTint[0], sigTint[1], sigTint[2]);
     return true;
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
-  if (nH) group.add(sigPole.mesh, sigArm.mesh, sigHead.mesh, lens.mesh);
-  [sigPole, sigArm, sigHead].forEach((m) => { m.castShadow = true; m.receiveShadow = true; (m.mesh || m).userData.shadowMaxDist = 50; });
 
   // ---------- ספסלים, פחים, ברזי כיבוי ותמרורי עצור ----------
   const street = { bench: [], bin: [], hydrant: [], stop: [] };
@@ -305,64 +241,70 @@ export function buildProps(world, net, signalHeads, env, mats) {
       street.stop.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }
   }
-  const benchGeo = geoOf((g) => {
-    const wood = col('#8A5A35'), iron = col('#2B2F2C');
-    g.box(0, 0.42, 0, 1.8, 0.45, 0.06, 0, wood, [K.PLAIN, 0, 3, 0]);
-    g.box(0, 0.62, 0.22, 1.8, 0.06, 0.4, 0, wood, [K.PLAIN, 0, 3, 0]);
-    for (const x of [-0.75, 0.75]) { g.box(x, 0, 0, 0.06, 0.5, 0.45, 0, iron, [K.PLAIN, 0, 3, 0]); g.box(x, 0.45, 0.22, 0.06, 0.06, 0.6, 0, iron, [K.PLAIN, 0, 3, 0]); }
-  });
-  const binGeo = geoOf((g) => {
-    g.cyl(0, 0, 0, 0.26, 0.28, 0.85, 10, col('#2F5873'), [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, 0.85, 0, 0.29, 0.22, 0.08, 10, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
-  });
-  const hydrantGeo = geoOf((g) => {
-    const r = col('#C8312B');
-    g.cyl(0, 0, 0, 0.14, 0.14, 0.7, 8, r, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, 0.7, 0, 0.16, 0.06, 0.16, 8, r, [K.PLAIN, 0, 3, 0]);
-    g.box(0, 0.42, 0, 0.42, 0.1, 0.1, 0, r, [K.PLAIN, 0, 3, 0]);
-  });
-  const stopGeo = geoOf((g) => {
-    g.cyl(0, -0.2, 0, 0.04, 0.04, 2.5, 6, col('#AEB4BA'), [K.PLAIN, 0, 3, 0]);
-  });
-  const stopFaceTex = stopTexture();
-  const stopFaceGeo = new THREE.CircleGeometry(0.38, 8).rotateZ(Math.PI / 8);
-  const stopFaceMat = new THREE.MeshStandardMaterial({ map: stopFaceTex, roughness: 0.5, side: THREE.DoubleSide });
-  const kinds = [['bench', benchGeo, 0.9], ['bin', binGeo, 0.3], ['hydrant', hydrantGeo, 0.25], ['stop', stopGeo, 0.15]];
-  const streetSets = {};
-  for (const [kind, geo, r] of kinds) {
+  const STREET = {
+    bench: [0.9, (g) => {
+      const wood = col('#8A5A35'), iron = col('#2B2F2C');
+      g.box(0, 0.42, 0, 1.8, 0.45, 0.06, 0, wood, [K.PLAIN, 0, 3, 0]);
+      g.box(0, 0.62, 0.22, 1.8, 0.06, 0.4, 0, wood, [K.PLAIN, 0, 3, 0]);
+      for (const x of [-0.75, 0.75]) { g.box(x, 0, 0, 0.06, 0.5, 0.45, 0, iron, [K.PLAIN, 0, 3, 0]); g.box(x, 0.45, 0.22, 0.06, 0.06, 0.6, 0, iron, [K.PLAIN, 0, 3, 0]); }
+    }],
+    bin: [0.3, (g) => {
+      g.cyl(0, 0, 0, 0.26, 0.28, 0.85, 10, col('#2F5873'), [K.PLAIN, 0, 3, 0]);
+      g.cyl(0, 0.85, 0, 0.29, 0.22, 0.08, 10, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
+    }],
+    hydrant: [0.25, (g) => {
+      const r = col('#C8312B');
+      g.cyl(0, 0, 0, 0.14, 0.14, 0.7, 8, r, [K.PLAIN, 0, 3, 0]);
+      g.cyl(0, 0.7, 0, 0.16, 0.06, 0.16, 8, r, [K.PLAIN, 0, 3, 0]);
+      g.box(0, 0.42, 0, 0.42, 0.1, 0.1, 0, r, [K.PLAIN, 0, 3, 0]);
+    }],
+  };
+  // תמרור עצור: העמוד + פני התמרור (מתומן, הטקסטורה מהאטלס של הרשת) וגב אפור — המופע מסובב לכיוון הפנים
+  // (העמוד עגול — הסיבוב לא משנה אותו)
+  const stopFace = (g, back) => {
+    const n = 8, r = 0.38, y = 2.0;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2 + Math.PI / 8, a1 = ((i + 1) / n) * Math.PI * 2 + Math.PI / 8;
+      const A = [0, y, 0], B = [Math.cos(a0) * r, y + Math.sin(a0) * r, 0], C = [Math.cos(a1) * r, y + Math.sin(a1) * r, 0];
+      if (back) { A[2] = B[2] = C[2] = -0.012; g.tri(A, C, B, [0, 0, -1], col('#AEB4BA'), [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]); }
+      else g.tri(A, B, C, [0, 0, 1], [1, 1, 1], [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]);
+    }
+  };
+  const stopUv = (x, y) => [STOP_UV[0] + ((x / 0.38 + 1) / 2) * (STOP_UV[2] - STOP_UV[0]), STOP_UV[1] + (((y - 2.0) / 0.38 + 1) / 2) * (STOP_UV[3] - STOP_UV[1])];
+  const K_STOP = kindOf('stop', () => [
+    P((g) => g.cyl(0, -0.2, 0, 0.04, 0.04, 2.5, 6, col('#AEB4BA'), [K.PLAIN, 0, 3, 0])),
+    P((g) => stopFace(g, false), stopUv),
+    P((g) => stopFace(g, true)),
+  ]);
+  for (const kind of ['bench', 'bin', 'hydrant', 'stop']) {
     const list = street[kind];
     if (!list.length) continue;
-    const mesh = mkNear(geo, mats.facade, list.length, 320);
-    mesh.castShadow = false; mesh.receiveShadow = true;
-    let face = null;
-    if (kind === 'stop') face = mkNear(stopFaceGeo, stopFaceMat, list.length, 360);
-    list.forEach((o, k) => {
-      const M = pose(o.x, o.y, o.z, o.ang);
-      mesh.setMatrixAt(k, M);
-      const sets = [mesh];
-      if (face) {
-        // הפנים פונה אל הנהגים שמגיעים (כיוון החוצה מהצומת)
-        const fa = Math.atan2(o.fx, o.fz);
-        const FM = new THREE.Matrix4().compose(new THREE.Vector3(o.x, o.y + 2.0, o.z), new THREE.Quaternion().setFromAxisAngle(up, fa), new THREE.Vector3(1, 1, 1));
-        face.setMatrixAt(k, FM);
-        sets.push(face);
-      }
-      addB({ id: kind + ':' + o.id, kind, x: o.x, z: o.z, y: o.y, r, sets, idx: k, ang: o.ang, broken: false, fall: 0 });
+    const kk = kind === 'stop' ? K_STOP : kindOf(kind, () => [P(STREET[kind][1])]);
+    const r = kind === 'stop' ? 0.15 : STREET[kind][0];
+    list.forEach((o) => {
+      // התמרור: הפנים פונות אל הנהגים שמגיעים (כיוון החוצה מהצומת)
+      const M = kind === 'stop' ? pose(o.x, o.y, o.z, Math.atan2(o.fx, o.fz)) : pose(o.x, o.y, o.z, o.ang);
+      const it = item(kk, M, null, 1, false);
+      addB({ id: kind + ':' + o.id, kind, x: o.x, z: o.z, y: o.y, r, item: it, ang: o.ang, M, broken: false, fall: 0 });
     });
-    streetSets[kind] = mesh;
-    group.add(mesh.mesh);
-    if (face) group.add(face.mesh);
   }
+  // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
+  const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
+  const propMat = set.material;
+  pullMeshObj.castShadow = true; pullMeshObj.receiveShadow = true;
+  pullMeshObj.userData.shadowMaxDist = 50; // צל — רק בשכבת הצל הקרובה ביותר (סבב 3), ורק מהפריטים הקרובים שמטילים צל
+  group.add(pullMeshObj);
   const breakablesById = new Map(breakables.map((b) => [b.id, b]));
 
   // ---------- שלטי חוצות ----------
   const bbs = (world.props && world.props.billboards) || [];
-  let bbMesh = null, bbMat = null;
+  // שלטי החוצות ושלטי החנויות — באטלס השלטים הסטטיים של העיר (signs.js; יחד עם שלטי בנייני הציון — רשת אחת)
+  const board = env.signBoard || (env.signBoard = new SignBoard());
+  const atlasCell = (a) => board.cell(a.canvas.width, a.canvas.height, (g, w, h) => g.drawImage(a.canvas, 0, 0, w, h), 2048);
   const bbBrands = bbs.map((bb, i) => env.brandForBillboard(bb, i));
   let bbAtlas = null;
   if (bbs.length) {
     bbAtlas = env.makeBillboardAtlas(bbBrands);
-    bbMat = new THREE.MeshStandardMaterial({ map: bbAtlas.tex, emissiveMap: bbAtlas.tex, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.55 });
     const pos = [], uv = [], nrm = [];
     bbs.forEach((bb, i) => {
       const large = bb.size !== 'medium';
@@ -407,19 +349,17 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     // ודא כיוון הפנים (CCW מול הנורמל)
     fixWinding(geo);
-    bbMesh = new THREE.Mesh(geo, bbMat);
-    bbMesh.name = 'billboards';
-    bbMesh.userData.tcShadowSet = true; bbMesh.receiveShadow = true;
-    group.add(bbMesh);
+    const cell = atlasCell(bbAtlas), a0 = bbAtlas;
+    board.add(cell, geo, 0, 0, 0, 0, [0.04, 0.85]);
+    bbAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (i) => a0.uv(i), refresh() { a0.refresh(); board.redraw(cell); } };
   }
 
   // ---------- שלטי החנויות ----------
-  let signMesh = null, signMat = null, signAtlas = null;
+  let signAtlas = null;
   const signs = env.signs;
   if (signs.length) {
     const ids = [...new Set(signs.map((s) => s.brand))];
     signAtlas = env.makeSignAtlas(ids);
-    signMat = new THREE.MeshStandardMaterial({ map: signAtlas.tex, emissiveMap: signAtlas.tex, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.5 });
     const pos = [], uv = [], nrm = [];
     for (const s of signs) {
       const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1];
@@ -444,14 +384,24 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    signMesh = new THREE.Mesh(geo, signMat);
-    signMesh.name = 'shop-signs';
-    signMesh.userData.shadow = false;
-    group.add(signMesh);
+    const cell = atlasCell(signAtlas), a0 = signAtlas;
+    board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
+    signAtlas = { tex: null, cells: a0.cells, canvas: a0.canvas, uv: (id) => a0.uv(id), refresh() { a0.refresh(); board.redraw(cell); } };
   }
+
+  // כל השלטים הסטטיים (בנייני ציון, חוצות, חנויות) — רשת אחת
+  const boardMesh = board.finish('city-signs');
+  if (boardMesh) group.add(boardMesh);
 
   // ---------- שבירה ----------
   const falling = [];
+  const moved = new Set(); // חפצים שהמטריצה שלהם השתנתה (נפילה / שחזור) — מעדכנים ב-frame
+  function setLampOff(b, off) {
+    const t = b.tint, k = off ? OFF_K : 1;
+    set.setTint(b.item, t[0] * k, t[1] * k, t[2] * k);
+    const idx = lampEntryOf.get(b.id);
+    if (idx != null && lampField.set(idx, !off)) lampField.commit();
+  }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
     if (!b || b.broken || b.solid) return false;
@@ -466,7 +416,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     b.dx = dx; b.dz = dz; b.fall = 0;
     falling.push(b);
     env.emit('city:prop-broken', { id, kind: b.kind, x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10, by: by || null });
-    if (b.kind === 'lamp') lastNight = -1; // לכבות את הפנס
+    if (b.kind === 'lamp') setLampOff(b, true); // לכבות את הפנס
     return true;
   }
   const near = (x, z, r) => {
@@ -481,36 +431,28 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const b = falling[i];
       b.fall = Math.min(1, b.fall + dt * (b.kind === 'lamp' ? 0.9 : 2.2));
       if (b.fall >= 1) { b.done = true; falling.splice(i, 1); }
-      b.dirty = true;
+      moved.add(b);
     }
   }
   const tmpM = new THREE.Matrix4(), tq = new THREE.Quaternion(), axis = new THREE.Vector3();
+  const _P = new THREE.Vector3(), _Q = new THREE.Quaternion(), _S = new THREE.Vector3();
   function applyFallen() {
-    for (const b of breakables) {
-      if (!b.dirty) continue;
-      b.dirty = false;
+    if (!moved.size) return;
+    for (const b of moved) {
+      if (b.item < 0 || !b.M) continue;
       const t = b.fall;
       const e = 1 - (1 - t) * (1 - t);
-      for (const mesh of b.sets) {
-        if (mesh === undefined) continue;
-        const base = new THREE.Matrix4();
-        mesh.getMatrixAt(b.idx, base);
-        if (!b.base) b.base = new Map();
-        if (!b.base.has(mesh)) b.base.set(mesh, base.clone());
-        const B0 = b.base.get(mesh);
-        const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
-        B0.decompose(P, Q, S);
-        // סיבוב סביב ציר אופקי ניצב לכיוון הנפילה
-        axis.set(b.dz, 0, -b.dx).normalize();
-        tq.setFromAxisAngle(axis, -e * (b.kind === 'lamp' ? 1.48 : 1.4));
-        const Q2 = tq.clone().multiply(Q);
-        const slide = b.kind === 'lamp' ? 0 : e * 1.5;
-        if (b.kind !== 'lamp' && t >= 1) S.set(0, 0, 0); // חפצים קטנים נעלמים בסוף
-        tmpM.compose(P.add(new THREE.Vector3(b.dx * slide, 0, b.dz * slide)), Q2, S);
-        mesh.setMatrixAt(b.idx, tmpM);
-        mesh.instanceMatrix.needsUpdate = true;
-      }
+      b.M.decompose(_P, _Q, _S);
+      // סיבוב סביב ציר אופקי ניצב לכיוון הנפילה
+      axis.set(b.dz, 0, -b.dx).normalize();
+      tq.setFromAxisAngle(axis, -e * (b.kind === 'lamp' ? 1.48 : 1.4));
+      _Q.premultiply(tq);
+      const slide = b.kind === 'lamp' ? 0 : e * 1.5;
+      if (b.kind !== 'lamp' && t >= 1) _S.set(0, 0, 0); // חפצים קטנים נעלמים בסוף
+      _P.x += b.dx * slide; _P.z += b.dz * slide;
+      set.setMatrix(b.item, tmpM.compose(_P, _Q, _S).elements);
     }
+    moved.clear();
   }
   // בדיקת פגיעה של רכבים בחפצים (כל 2 צעדים)
   function hits(vlist) {
@@ -525,50 +467,53 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
 
   // ---------- עדכון בכל פריים ----------
+  // ראשי הפנסים נדלקים לבד (סוג LAMP בחומר הבניינים — uNight); כאן רק השלטים, שלוליות האור והרמזורים
   let sigTick = 0;
   function frame(night, cam, signalOf) {
     if (Math.abs(night - lastNight) > 0.02) {
-      setLampColors(night);
       // הטקסטורה מחושבת רק בלילה (ביום — 0 פנסים, אפס עלות)
       U.uLampSlots.value = night > 0.004 ? lampSlots : 0;
-      if (bbMat) bbMat.emissiveIntensity = 0.04 + night * 0.85;
-      if (signMat) signMat.emissiveIntensity = night * 0.95;
       lastNight = night;
     }
-    // רמזורים: רק עד 320 מ' מהמצלמה, 6 פעמים בשנייה
+    // רמזורים: רק עד 450 מ' (מנהטן) מהמצלמה, 6 פעמים בשנייה
     if (++sigTick % 10 === 0 && nH) {
-      let changed = false;
       for (let k = 0; k < nH; k++) {
         const h = signalHeads[k];
         if (cam && Math.abs(h.x - cam.x) + Math.abs(h.z - cam.z) > 450) continue;
         // traffic.signal(nodeId, heading): מצב לזרוע (heading = כיוון הזרוע החוצה מהצומת); בלי — לפי השלב
-        const byArm = signalOf(h.node, h.armHeading);
-        const st = byArm || 'green';
-        const mine = h.armState ? st : h.phase === 0 ? st : st === 'green' || st === 'yellow' ? 'red' : 'green';
-        if (paintSignal(k, mine)) changed = true;
+        const st = signalOf(h.node, h.armHeading) || 'green';
+        paintSignal(k, h.armState ? st : h.phase === 0 ? st : st === 'green' || st === 'yellow' ? 'red' : 'green');
       }
-      if (changed && lens.instanceColor) lens.instanceColor.needsUpdate = true;
     }
     applyFallen();
-    if (cam) for (const m of nears) m.refresh(cam.x, cam.z, m.R * nearK);
+    // מחלקות המרחק: 0 — פנסים ורמזורים, 1 — תפאורת רחוב, 2 — החלקים הנעים של העגורנים, 3 — השרוולים בשדה התעופה
+    if (cam) {
+      const R = set.radii;
+      R[0] = 520 * nearK; R[1] = 320 * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
+      set.refresh(cam.x, cam.z);
+    }
   }
-  if (lens.instanceColor) lens.instanceColor.needsUpdate = true;
-  setLampColors(0);
 
   let armMode = false;
   function setArmMode(v) { if (v !== armMode) { armMode = v; for (const h of signalHeads) h.armState = v; sigState.fill(''); } }
   return {
     armMode: setArmMode,
-    setNearK(k) { if (k !== nearK) { nearK = k; for (const m of nears) m.dirty = true; } },
+    setNearK(k) { if (k !== nearK) { nearK = k; set.dirty = true; } },
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, frame, near,
-    breakables, signalHeads, bbAtlas, signAtlas,
+    breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
+    pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],
     save: () => breakables.filter((b) => b.broken).map((b) => b.id),
-    restore(ids) { for (const id of ids || []) { const b = breakablesById.get(id); if (b && !b.broken) { b.broken = true; b.fall = 1; b.dx = 1; b.dz = 0; b.dirty = true; } } lastNight = -1; },
+    restore(ids) {
+      for (const id of ids || []) {
+        const b = breakablesById.get(id);
+        if (b && !b.broken && !b.solid) { b.broken = true; b.fall = 1; b.dx = 1; b.dz = 0; moved.add(b); if (b.kind === 'lamp') setLampOff(b, true); }
+      }
+    },
   };
 }
 
@@ -596,9 +541,7 @@ function fixWinding(geo) {
   }
 }
 
-function stopTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
+function drawStop(g) {
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128);
   g.fillStyle = '#C8312B';
   g.beginPath();
@@ -606,7 +549,4 @@ function stopTexture() {
   g.fill();
   g.fillStyle = '#fff'; g.font = '800 34px "Rubik","Arial","Liberation Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
   g.fillText('עצור', 64, 66);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }

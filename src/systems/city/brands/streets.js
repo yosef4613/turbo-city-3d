@@ -2,7 +2,7 @@
 //   · שני להבים כחולים — שמות שני הרחובות שנפגשים (world.roads.edges[].name), ניצבים זה לזה, דו־צדדיים
 //   · להב חום — שם מקום מ-quarry/brands/places.js (סט 12), פונה לנהגים שמגיעים בזרוע הראשונה
 //   · בצומת הקרוב למרכז כל רובע — שלט ירוק גדול עם שם הרובע
-// הטקסט: מאגר תאים דינמי באטלס (147 × 288×48). כל חצי שנייה — השמות של השלטים בטווח ~600 מ' מקבלים תאים לפי הקרבה;
+// הטקסט: מאגר תאים דינמי באטלס (147 × 288×48). כל חצי שנייה — השמות של השלטים בטווח ~320 מ' מקבלים תאים לפי הקרבה;
 // תא שמתפנה — הלהב חוזר לצבע ריק. ציור הטקסט בחוט הראשי (קנבס קטן) והעלאה חלקית, עד 3 לפריים. רשת לכל משבצת 800 מ'.
 import * as THREE from 'three';
 import { PLACES } from '../../../../quarry/brands/places.js';
@@ -11,7 +11,7 @@ import { builder, setQuadUV } from './geom.js';
 import { poolCell, POOL_N, flatCell, flatPt } from './cells.js';
 import { say } from './text.js';
 
-const RANGE = 600, CHUNK = 800, SHOW = 1150, BW = 1.5, BH = 0.25;
+const RANGE = 320, CHUNK = 800, SHOW = 1150, BW = 1.5, BH = 0.25; // RANGE (סבב 4: 600→320) — מעבר לזה להב של 1.5 מ׳ קטן מכמה פיקסלים
 const STYLE = {
   street: { bg: '#1d4f91', fg: '#ffffff', rim: '#ffffff', flat: 'blue' },
   place: { bg: '#6b4226', fg: '#fbefd5', rim: '#fbefd5', flat: 'brown' },

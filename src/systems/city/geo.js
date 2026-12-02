@@ -3,6 +3,17 @@
 // aPar = (kind, seed, floorH, extra): kind — סוג המשטח בשיידר (ראו materials.js, K).
 import * as THREE from 'three';
 
+// ריבוע הצלע הארוכה של משולש (i — הקודקוד הראשון)
+export function triMaxEdge2(src, i) {
+  const P = src.p, a = i * 3;
+  let x = P[a] - P[a + 3], y = P[a + 1] - P[a + 4], z = P[a + 2] - P[a + 5];
+  let m = x * x + y * y + z * z;
+  x = P[a + 3] - P[a + 6]; y = P[a + 4] - P[a + 7]; z = P[a + 5] - P[a + 8];
+  m = Math.max(m, x * x + y * y + z * z);
+  x = P[a + 6] - P[a]; y = P[a + 7] - P[a + 1]; z = P[a + 8] - P[a + 2];
+  return Math.max(m, x * x + y * y + z * z);
+}
+
 export class Geo {
   constructor(cap = 1024) {
     this.cap = cap;
@@ -126,7 +137,41 @@ export class Geo {
       if (!opts.noTop && r1 > 0) this.tri([x, y1, z], [x + c1 * r1, y1, z + s1 * r1], [x + c0 * r1, y1, z + s0 * r1], [0, 1, 0], opts.topCol || col, [0, 0], [0, 0], [0, 0], opts.topPar || par);
     }
   }
-  build() {
+  // בחירת משולשים ל-append: sel — 0 הכול, 1 רק אופקיים (|ny| ≥ 0.7), 2 רק "אנכיים" (השאר), או פונקציה (src, i) → bool
+  // (i — הקודקוד הראשון של המשולש)
+  static pick(src, sel, i) {
+    if (typeof sel === 'function') return sel(src, i);
+    return (Math.abs(src.n[i * 3 + 1]) >= 0.7) === (sel === 1);
+  }
+  static countSel(src, sel) {
+    if (!sel) return src.count;
+    let n = 0;
+    for (let i = 0; i < src.count; i += 3) if (Geo.pick(src, sel, i)) n += 3;
+    return n;
+  }
+  // הוספת המשולשים של Geo אחר (סבב 4 — איחוד שכבות לרשת אחת לאריח). kind — דורס את aPar.x (סוג המשטח בשיידר)
+  append(src, sel = 0, kind = null) {
+    if (!src || !src.count) return;
+    const need = this.count + Geo.countSel(src, sel);
+    while (this.cap < need) this.grow();
+    const o = this.count;
+    if (!sel) {
+      const n = src.count;
+      this.p.set(src.p.subarray(0, n * 3), o * 3); this.n.set(src.n.subarray(0, n * 3), o * 3); this.c.set(src.c.subarray(0, n * 3), o * 3);
+      this.f.set(src.f.subarray(0, n * 2), o * 2); this.q.set(src.q.subarray(0, n * 4), o * 4);
+      this.count += n;
+    } else {
+      for (let i = 0; i < src.count; i += 3) {
+        if (!Geo.pick(src, sel, i)) continue;
+        const d = this.count;
+        this.p.set(src.p.subarray(i * 3, i * 3 + 9), d * 3); this.n.set(src.n.subarray(i * 3, i * 3 + 9), d * 3); this.c.set(src.c.subarray(i * 3, i * 3 + 9), d * 3);
+        this.f.set(src.f.subarray(i * 2, i * 2 + 6), d * 2); this.q.set(src.q.subarray(i * 4, i * 4 + 12), d * 4);
+        this.count += 3;
+      }
+    }
+    if (kind != null) for (let i = o; i < this.count; i++) this.q[i * 4] = kind;
+  }
+  build(noBounds = false) {
     const g = new THREE.BufferGeometry();
     const n = this.count;
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
@@ -136,8 +181,7 @@ export class Geo {
     g.setAttribute('color', packColors(this.c, n));
     g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
     g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
+    if (!noBounds) { g.computeBoundingSphere(); g.computeBoundingBox(); }
     return g;
   }
 }

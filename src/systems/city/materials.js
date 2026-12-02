@@ -1,5 +1,5 @@
 // החומרים של העיר — הכול פרוצדורלי בשיידר (בלי טקסטורות): חלונות, חזיתות חנויות, רעפים, גלי פח, מכולות, אספלט, מרצפות.
-// חומר אחד לכל הבניינים (facade), אחד לכבישים ולמדרכות (ground) ואחד לסימונים (marks) — מעט קריאות ציור.
+// חומר אחד לכל הבניינים (facade) ואחד לכבישים, למדרכות ולסימונים (ground) — מעט קריאות ציור.
 // המדים המשותפים (U) מתעדכנים פעם בפריים מ-index.js: לילה, אחוז חלונות דולקים, צבעי השמיים להשתקפות.
 import * as THREE from 'three';
 import { LAMPS_GLSL } from './lamps.js';
@@ -10,6 +10,8 @@ export const K = {
   LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14,
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
+  // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
+  MARK: 29,
 };
 
 export const U = {
@@ -590,6 +592,10 @@ else if (fKind == 27.0) {
   base = mix(vec3(0.85, 0.85, 0.83), vec3(0.75, 0.1, 0.08), s);
   rough = 0.6;
 }
+else if (fKind == 29.0) {
+  // סימונים (היו חומר נפרד, חספוס 0.65): הצבע מהקודקוד בלי רעש
+  rough = 0.65;
+}
 diffuseColor.rgb = base;
 `;
 
@@ -603,23 +609,6 @@ if (uNight > 0.004) {
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.9 * uWet) + 0.025 * uWet);
 }
 `;
-
-// הסימונים (קווים, מעברי חצייה): אותו אור — אחרת קו לבן נשאר כהה בתוך שלולית אור
-function patchMarks(mat) {
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      { vec4 cwp = vec4(transformed, 1.0);
-      #ifdef USE_INSTANCING
-      cwp = instanceMatrix * cwp;
-      #endif
-      vWPos = (modelMatrix * cwp).xyz; }`);
-    sh.fragmentShader = 'uniform float uNight; uniform float uWet; varying vec3 vWPos;\n' + LAMPS_GLSL + sh.fragmentShader
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP);
-  };
-  mat.customProgramCacheKey = () => 'tc3d-marks-lamp';
-  return mat;
-}
 
 function patchGround(mat, key) {
   mat.onBeforeCompile = (sh) => {
@@ -637,15 +626,13 @@ function patchGround(mat, key) {
 export function makeMaterials() {
   const facade = patchFacade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
   facade.name = 'city-facade';
-  // הכבישים "מנצחים" את השטח (polygonOffset שלילי); הריצוף שמתחת — באמצע; הסימונים — מעל הכול
+  // הכבישים "מנצחים" את השטח (polygonOffset שלילי). סבב 4: הקרקע, הריצוף שמתחת (base) והסימונים (marks) — רשת אחת
+  // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
+  // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
   const ground = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-1');
   ground.name = 'city-ground';
-  const base = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), 'ground-base');
-  base.name = 'city-base';
-  const marks = patchMarks(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
-  marks.name = 'city-marks';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
-  return { facade, ground, marks, base };
+  return { facade, ground };
 }
 
 // צבעי השמיים להשתקפות לפי השעה (תואם לטבלה 15.2 — קירוב)
