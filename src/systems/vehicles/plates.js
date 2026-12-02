@@ -1,5 +1,6 @@
 // כלי רכב — לוחיות רישוי ישראליות: אטלס אחד (CanvasTexture אחת) של 64 לוחיות בגריד 4×16, כל לוחית עם מספר אחר.
-// צהוב, מספר שחור בפורמט ישראלי (123-45-678 או 12-345-67), פס כחול משמאל עם דגל קטן ו-IL.
+// צהוב מחזיר־אור, מספר שחור צר ו"מוטבע" (קצה בהיר למעלה, צל למטה) בפורמט ישראלי (123-45-678 או 12-345-67),
+// מסגרת שחורה בולטת, פס כחול משמאל עם דגל קטן ו-IL.
 // כל רכב מקבל תא אחר דרך uniform בחומר הפנסים שלו (הלוחית היא חלק מרשת הפנסים — בלי קריאת ציור נוספת).
 import * as THREE from 'three';
 
@@ -32,12 +33,12 @@ function flag(g, x, y, w, h) {
   g.fillStyle = '#ffffff';
   g.fillRect(x, y, w, h);
   g.fillStyle = '#0038b8';
-  const sh = Math.max(1.5, h * 0.14);
+  const sh = Math.max(1.4, h * 0.15);
   g.fillRect(x, y + h * 0.1, w, sh);
   g.fillRect(x, y + h * 0.9 - sh, w, sh);
-  const cx = x + w / 2, cy = y + h / 2, r = h * 0.2;
+  const cx = x + w / 2, cy = y + h / 2, r = h * 0.19;
   g.strokeStyle = '#0038b8';
-  g.lineWidth = Math.max(1, h * 0.06);
+  g.lineWidth = Math.max(0.9, h * 0.06);
   for (const a0 of [-Math.PI / 2, Math.PI / 2]) {
     g.beginPath();
     for (let k = 0; k < 3; k++) { const a = a0 + (k * Math.PI * 2) / 3; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (k) g.lineTo(px, py); else g.moveTo(px, py); }
@@ -46,42 +47,65 @@ function flag(g, x, y, w, h) {
   }
 }
 
+// טקסט "מוטבע": קצה עליון בהיר (אור מלמעלה), צל מתחת, ואז הדיו — כמו ספרות בולטות בלוחית מתכת
+function emboss(g, text, x, y, ink, hi, lo) {
+  g.fillStyle = hi;
+  g.fillText(text, x - 0.5, y - 1.1);
+  g.fillStyle = lo;
+  g.fillText(text, x + 0.7, y + 1.3);
+  g.fillStyle = ink;
+  g.fillText(text, x, y);
+}
+
+const NARROW = '"Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", "Helvetica Neue", Arial, "Liberation Sans", Helvetica, sans-serif';
+
 function drawPlate(g, ox, oy, text) {
   const m = 4; // שוליים בתוך התא — בלי זליגה בין לוחיות במיפמאפים
   const x = ox + m, y = oy + m, w = CW - m * 2, h = CH - m * 2;
   // הרקע מחוץ ללוחית — צהוב כהה (אם המיפמאפ "גונב" פיקסלים מהשוליים)
-  g.fillStyle = '#c9a020';
+  g.fillStyle = '#b8901a';
   g.fillRect(ox, oy, CW, CH);
-  // מסגרת שחורה דקה ורקע צהוב
-  g.fillStyle = '#151515';
+  // הלוחית: מסגרת בולטת (שחורה, עם קצה מואר למעלה) ורקע צהוב מחזיר־אור עם מעבר עדין
+  g.fillStyle = '#121212';
   rrect(g, x, y, w, h, 6); g.fill();
-  g.fillStyle = '#f7c81e';
+  const bg = g.createLinearGradient(0, y, 0, y + h);
+  bg.addColorStop(0, '#ffd426');
+  bg.addColorStop(0.55, '#f8c81a');
+  bg.addColorStop(1, '#e9b612');
+  g.fillStyle = bg;
   rrect(g, x + 2.5, y + 2.5, w - 5, h - 5, 4.5); g.fill();
-  // הפס הכחול משמאל
-  const bw = Math.round(w * 0.135);
-  g.fillStyle = '#1446a8';
+  // הקצה הפנימי של המסגרת: פס בהיר דק למעלה ומשמאל, כהה למטה ומימין (הטבעה)
+  g.lineWidth = 1;
+  g.strokeStyle = 'rgba(255,246,190,0.55)';
+  g.beginPath(); g.moveTo(x + 4, y + h - 4); g.lineTo(x + 4, y + 4); g.lineTo(x + w - 4, y + 4); g.stroke();
+  g.strokeStyle = 'rgba(80,52,0,0.4)';
+  g.beginPath(); g.moveTo(x + w - 4, y + 4); g.lineTo(x + w - 4, y + h - 4); g.lineTo(x + 4, y + h - 4); g.stroke();
+  // הפס הכחול משמאל (בתוך המסגרת)
+  const bw = Math.round(w * 0.13);
   g.save();
   rrect(g, x + 2.5, y + 2.5, w - 5, h - 5, 4.5); g.clip();
+  const bb = g.createLinearGradient(0, y, 0, y + h);
+  bb.addColorStop(0, '#2a5cc4');
+  bb.addColorStop(1, '#173f9e');
+  g.fillStyle = bb;
   g.fillRect(x + 2.5, y + 2.5, bw, h - 5);
   g.restore();
-  const fw = bw - 9, fh = Math.round(fw * 0.72);
+  const fw = bw - 8, fh = Math.round(fw * 0.72);
   flag(g, x + 2.5 + (bw - fw) / 2, y + 7, fw, fh);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 17px Arial, Helvetica, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.fillText('IL', x + 2.5 + bw / 2, y + h - 6);
-  // המספר: שחור, צר וגבוה (כמו הגופן של הלוחיות) — מכווצים לרוחב
-  const tx0 = x + bw + 6, tw = w - bw - 12;
-  g.fillStyle = '#111111';
-  g.font = 'bold 44px "Arial Narrow", Arial, Helvetica, sans-serif';
+  g.font = 'bold 16px ' + NARROW;
+  g.fillStyle = '#ffffff';
+  g.fillText('IL', x + 2.5 + bw / 2, y + h - 7.5);
+  // המספר: שחור, צר וגבוה (כמו הגופן של הלוחיות), מוטבע — מכווצים לרוחב שנשאר
+  const tx0 = x + bw + 7, tw = w - bw - 14;
+  g.font = 'bold 47px ' + NARROW;
   const mw = g.measureText(text).width;
-  const sx = Math.min(1, tw / mw);
+  const sx = Math.min(0.92, tw / mw);
   g.save();
-  g.translate(tx0 + tw / 2, y + h / 2 + 15);
-  g.scale(sx, 1.05);
-  g.textAlign = 'center';
-  g.fillText(text, 0, 0);
+  g.translate(tx0 + tw / 2, y + h / 2 + 16.5);
+  g.scale(sx, 1.0);
+  emboss(g, text, 0, 0, '#141414', 'rgba(255,248,205,0.75)', 'rgba(70,45,0,0.42)');
   g.restore();
 }
 
