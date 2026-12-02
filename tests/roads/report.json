@@ -1,0 +1,432 @@
+{
+ "generated": "2026-12-01T21:46:10.843Z",
+ "stats": {
+  "edges": 1344,
+  "nodes": 960,
+  "km": 110.9,
+  "junctions": 823,
+  "roundabouts": 7,
+  "ends": 100,
+  "tris": 123396,
+  "curbs": 126700,
+  "marks": 90640,
+  "ms": 3534
+ },
+ "bySev": {
+  "high": 0,
+  "medium": 26,
+  "low": 28
+ },
+ "byType": {
+  "cross_no_node": {
+   "high": 0,
+   "medium": 0,
+   "low": 3
+  },
+  "hole": {
+   "high": 0,
+   "medium": 15,
+   "low": 0
+  },
+  "road_overlap": {
+   "high": 0,
+   "medium": 5,
+   "low": 10
+  },
+  "height_step": {
+   "high": 0,
+   "medium": 0,
+   "low": 11
+  },
+  "roundabout": {
+   "high": 0,
+   "medium": 4,
+   "low": 0
+  },
+  "marking_off_road": {
+   "high": 0,
+   "medium": 2,
+   "low": 4
+  }
+ },
+ "issues": [
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1474.3,
+   "z": 2806.8,
+   "info": "e31 ליד n27 — 4 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1130.2,
+   "z": 2235.7,
+   "info": "e40 ליד n35 — 2 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1154.8,
+   "z": 2232.9,
+   "info": "e41 ליד n35 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 2087.2,
+   "z": 2477.6,
+   "info": "e93 ליד n88 — 6 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1265.3,
+   "z": 1800.2,
+   "info": "e156 ליד n150 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 479.8,
+   "z": 1882.6,
+   "info": "e234 ליד n235 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 2897.8,
+   "z": 1366,
+   "info": "e267 ליד n268 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 2900.9,
+   "z": 1370,
+   "info": "e267 ליד n268 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 3246.8,
+   "z": 1691.7,
+   "info": "e308 ליד n310 — 5 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 2399,
+   "z": 2602.4,
+   "info": "e327 ליד n331 — 2 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1359.2,
+   "z": 1504.8,
+   "info": "e500 ליד n426 — 2 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1369,
+   "z": 1505.6,
+   "info": "e502 ליד n426 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 2909.8,
+   "z": 1144.5,
+   "info": "e614 ליד n262 — 3 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 1174.6,
+   "z": 1380.3,
+   "info": "e779 ליד n617 — 1 נקודות בלי משטח"
+  },
+  {
+   "type": "hole",
+   "sev": "medium",
+   "x": 3008.5,
+   "z": 2593,
+   "info": "e1292 ליד n934 — 2 נקודות בלי משטח"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "medium",
+   "x": 993.1,
+   "z": 2265.9,
+   "info": "e197 קו נתיב — 2.19 מ\"ר מחוץ לכביש"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "medium",
+   "x": 2935.3,
+   "z": 1458.3,
+   "info": "n141 מעבר חצייה/קו עצירה — 0.26 מ\"ר מחוץ לכביש (על מדרכה)"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "medium",
+   "x": 3279.5,
+   "z": 2982.1,
+   "info": "e18|n18 חפיפה 22.0 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "medium",
+   "x": 1899.6,
+   "z": 3209.6,
+   "info": "e26|n23 חפיפה 53.8 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "medium",
+   "x": 1492.6,
+   "z": 2800.6,
+   "info": "e28|e29 חפיפה 14.6 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "medium",
+   "x": 480.4,
+   "z": 1875.4,
+   "info": "n235|n237 חפיפה 6.6 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "medium",
+   "x": 2383.6,
+   "z": 2606.7,
+   "info": "n329|n331 חפיפה 107.4 מ\"ר"
+  },
+  {
+   "type": "roundabout",
+   "sev": "medium",
+   "x": 2941.5,
+   "z": 1457.4,
+   "info": "n141 — יציאה e521 מתחילה בתוך הטבעת"
+  },
+  {
+   "type": "roundabout",
+   "sev": "medium",
+   "x": 3189.2,
+   "z": 1651.6,
+   "info": "n314 — יציאה e1104 מתחילה בתוך הטבעת"
+  },
+  {
+   "type": "roundabout",
+   "sev": "medium",
+   "x": 3097.3,
+   "z": 2459.7,
+   "info": "n318 — יציאה e1267 מתחילה בתוך הטבעת"
+  },
+  {
+   "type": "roundabout",
+   "sev": "medium",
+   "x": 2948.6,
+   "z": 1175.6,
+   "info": "n509 — יציאה e1148 מתחילה בתוך הטבעת"
+  },
+  {
+   "type": "cross_no_node",
+   "sev": "low",
+   "x": 1931.5,
+   "z": 2029.1,
+   "info": "e84 × e401 — קצה מת, קוצר בבנייה (צומת חסר בגרף)"
+  },
+  {
+   "type": "cross_no_node",
+   "sev": "low",
+   "x": 2269.8,
+   "z": 1308,
+   "info": "e423 × e433 — קצה מת, קוצר בבנייה (צומת חסר בגרף)"
+  },
+  {
+   "type": "cross_no_node",
+   "sev": "low",
+   "x": 2405.7,
+   "z": 2001.2,
+   "info": "e432 × e462 — קצה מת, קוצר בבנייה (צומת חסר בגרף)"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 3666.9,
+   "z": 1772,
+   "info": "e11|e13 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 1157.4,
+   "z": 2227.5,
+   "info": "e41|n35 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 1270.2,
+   "z": 1802.5,
+   "info": "e156|n152 מדרגה 0.04 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 1270.2,
+   "z": 1802.5,
+   "info": "n150|n152 מדרגה 0.04 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 258.4,
+   "z": 1985.8,
+   "info": "e606|n253 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 3202.9,
+   "z": 814.8,
+   "info": "e663|n541 מדרגה 0.04 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 3265.8,
+   "z": 606.9,
+   "info": "e668|e669 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 3265.8,
+   "z": 606.9,
+   "info": "e668|n300 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 1908.1,
+   "z": 3208.8,
+   "info": "e26|n23 מדרגה 0.04 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 2888.6,
+   "z": 1139,
+   "info": "e257|n262 מדרגה 0.07 מ'"
+  },
+  {
+   "type": "height_step",
+   "sev": "low",
+   "x": 2956.7,
+   "z": 1175.8,
+   "info": "e1148|n509 מדרגה 0.05 מ'"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "low",
+   "x": 2028.2,
+   "z": 2040.8,
+   "info": "e83 קו נתיב — 1.38 מ\"ר מחוץ לכביש"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "low",
+   "x": 3347.4,
+   "z": 766.1,
+   "info": "e294 קו נתיב — 0.18 מ\"ר מחוץ לכביש"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "low",
+   "x": 766.5,
+   "z": 865.7,
+   "info": "e943 קו נתיב — 0.36 מ\"ר מחוץ לכביש"
+  },
+  {
+   "type": "marking_off_road",
+   "sev": "low",
+   "x": 780.5,
+   "z": 922.2,
+   "info": "e944 קו נתיב — 0.36 מ\"ר מחוץ לכביש"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1484,
+   "z": 2802.4,
+   "info": "e28|n25 חפיפה 2.2 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1489.5,
+   "z": 2800.4,
+   "info": "e29|n27 חפיפה 2.5 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1492.6,
+   "z": 2801.7,
+   "info": "e29|n25 חפיפה 4.0 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1057.8,
+   "z": 666.3,
+   "info": "e47|n42 חפיפה 3.5 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1049.9,
+   "z": 662.5,
+   "info": "e47|n1 חפיפה 5.2 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1051.3,
+   "z": 664.1,
+   "info": "e48|n42 חפיפה 5.1 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1054.5,
+   "z": 664.3,
+   "info": "e47|e48 חפיפה 1.4 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 480.1,
+   "z": 1876.1,
+   "info": "e234|n235 חפיפה 1.3 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 2397.4,
+   "z": 2613.1,
+   "info": "e324|n329 חפיפה 5.4 מ\"ר"
+  },
+  {
+   "type": "road_overlap",
+   "sev": "low",
+   "x": 1045.6,
+   "z": 660.9,
+   "info": "n1|n42 חפיפה 4.6 מ\"ר"
+  }
+ ]
+}
