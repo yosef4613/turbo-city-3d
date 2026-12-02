@@ -21,6 +21,7 @@ import { precompile } from './precompile.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
+const AUTO_MIN_ROWS = 540;
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
 const PIXEL_RATIO = { high: 1.25, medium: 1, low: 1 };
 const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
@@ -335,58 +336,6 @@ export default function createRender() {
     if (viewR > camera.far || viewR < camera.far - 100) camera.far = Math.ceil(viewR / 50) * 50 + 50;
   }
 
-  // ---------- depth prepass לחזיתות (ניסוי, r6-gpu): ‏?prepass=1, ו-?gpuprobe מודד ----------
-  // בתוך רשת הקירות של אריח הבניינים מצוירים בסדר קבוע — מאחור לפנים לפעמים: overdraw של שיידר החזיתות (היקר בעיר).
-  // fill.mjs: במרכז העסקים 499k פרגמנטים מוצללים מול 278k שנשארים בתמונה; בנמל (מכולות) 419k מול 92k. כאן: קודם עומק
-  // בלבד לרשתות city-facade (חומר בסיסי בלי צבע, אותו side, polygonOffset קטן לאחור — הציור הרגיל תמיד עובר את בדיקת
-  // העומק, בלי חורים), ואז הציור הרגיל בלי ניקוי — כל פיקסל של חזית מוצלל פעם אחת. המחיר: הקודקודים וקריאות הציור
-  // של החזיתות פעמיים. האורות מקבלים גם את השכבה (אחרת "מצב האורות" משתנה בין שני הציורים, וכל חומר מואר בודק תוכנית).
-  const PRE_LAYER = 21;
-  let prepassOn = false;
-  const preMats = new Map();
-  const preList = [];
-  let preAge = 1e9;
-  function preMat(side) {
-    let m = preMats.get(side);
-    if (!m) {
-      m = new THREE.MeshBasicMaterial({ colorWrite: false, side, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-      m.name = 'tc-prepass'; m.fog = false;
-      preMats.set(side, m);
-    }
-    return m;
-  }
-  function selectPrepass() {
-    preList.length = 0;
-    scene.traverse((o) => {
-      if (o.isLight) { o.layers.enable(PRE_LAYER); return; }
-      const m = o.material;
-      if (o.isMesh && !o.isSkinnedMesh && m && !Array.isArray(m) && m.name === 'city-facade' && !m.transparent && m.depthWrite !== false) {
-        o.layers.enable(PRE_LAYER);
-        preList.push(o);
-      }
-    });
-  }
-  function runPrepass(target) {
-    if (++preAge > 60) { preAge = 0; selectPrepass(); }
-    if (!preList.length) return false;
-    const mats = preList.map((o) => o.material);
-    for (const o of preList) o.material = preMat(o.material.side);
-    const cl = camera.layers.mask, ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate;
-    camera.layers.mask = 1 << PRE_LAYER; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
-    renderer.setOpaqueSort(null);
-    try {
-      renderer.setRenderTarget(target);
-      renderer.clear(true, true, false);
-      renderer.render(scene, camera);
-    } finally {
-      for (let i = 0; i < preList.length; i++) preList[i].material = mats[i];
-      camera.layers.mask = cl; renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sa;
-      renderer.setOpaqueSort(sortActive ? opaqueSort : null);
-      renderer.setRenderTarget(null);
-    }
-    return true;
-  }
-
   // ---------- העלות המוערכת (GPU_COST למעלה) ----------
   const sortedDraw = () => ctx.params.get('ro') !== '0';
   function gpuCost(shSkip) {
@@ -490,12 +439,21 @@ export default function createRender() {
   function startAuto(on) {
     if (!on) { auto = null; resScale = 1; return; }
     const from = soft || weak ? 'low' : 'medium';
-    resScale = weak ? 0.8 : 1;
+    const min = autoMinScale(from);
+    resScale = Math.max(min, weak ? 0.8 : 1);
     // בכרטיס משולב (HD 620) האוטומטית לא מנסה medium: המעבר הראשי שם 150–280 קריאות (מול ~110–136 ב-low) — ניסיון
     // כזה נגמר בירידה, ולפעמים בחירום (רזולוציה 50%). הבעלים יכול לבחור medium/high ידנית בהגדרות.
-    // הרזולוציה (r6-gpu): לפי זמן הפריים (יעד 22 מ"ש), בכרטיס משולב 50%–100% מגודל ה-CSS (pixelRatio ≤ 1 — בלי dpr 1.5)
-    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: weak ? 0.5 : 0.7 });
+    // הרזולוציה (r6-gpu): לפי זמן הפריים (יעד 22 מ"ש), מגודל ה-CSS (pixelRatio ≤ 1 בכרטיס משולב — בלי dpr 1.5) ועד
+    // הרצפה של autoMinScale
+    auto = createAutoQuality({ start: from, scale: resScale, maxLevel: weak ? 'low' : 'high', minScale: min });
     return from;
+  }
+  // הרצפה של הרזולוציה הדינמית (דוח הבודק R5-04: ‏640×360 — מדורג ומטושטש מאוד): לפחות AUTO_MIN_ROWS שורות אמיתיות
+  // בקנבס, ולא פחות מ-50% (כרטיס משולב) / 70% (השאר). בחלון 1920×953 (‏DPR 1): ‏57% → ‏540 שורות; ‏1280×720: ‏75%.
+  function autoMinScale(level) {
+    const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
+    const rows = Math.max(1, window.innerHeight * base);
+    return Math.min(1, Math.max(weak ? 0.5 : 0.7, Math.ceil((AUTO_MIN_ROWS / rows) * 100) / 100));
   }
   // הלולאה חותכת את זמן הפריים ב-0.25 שנ' (חזרה מלשונית); לבקר — זמן הקיר האמיתי (עד 2.5 שנ'), כדי שבפריימים של
   // 300–1000 מ"ש (תחילת משחק כבדה ב-HD 620) החירום יגיב בזמן אמיתי ולא פי כמה לאט. בלולאה ידנית (?test) — real.
@@ -515,6 +473,11 @@ export default function createRender() {
   function resize() {
     if (!camera) return;
     const w = window.innerWidth, h = Math.max(1, window.innerHeight);
+    // גודל החלון השתנה — הרצפה של הרזולוציה הדינמית בהתאם (בלי רקורסיה: setResScale קורא ל-resize)
+    if (auto && !probe) {
+      const ns = auto.setMinScale(autoMinScale(quality));
+      if (ns != null && ns !== resScale) { resScale = ns; if (renderer) renderer.setPixelRatio(pixelRatioFor(quality)); syncSharpen(); }
+    }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (renderer) renderer.setSize(w, h);
@@ -732,12 +695,11 @@ export default function createRender() {
         // במצב בדיקה הבקר קפוא (דטרמיניזם); ?aq — פעיל גם בבדיקה
         autoFrozen = !!ctx.test && !ctx.params.has('aq');
         // ?test&aq&aqfast — חלונות מדידה קצרים (בדיקה: מאות פריימים ולא אלפים)
-        if (ctx.test && ctx.params.has('aqfast')) Object.assign(AQ, { RES_WINDOW: 0.25, RES_SETTLE: 0.1, SETTLE: 0.25, PROBATION: 0.5, UP_TIME: 1 });
+        if (ctx.test && ctx.params.has('aqfast')) Object.assign(AQ, { RES_WINDOW: 0.25, RES_SETTLE: 0.1, SETTLE: 0.25, PROBATION: 0.5, UP_TIME: 1, GRACE: 0.1 });
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
       sortActive = ctx.params.get('ro') !== '0';
-      prepassOn = ctx.params.get('prepass') === '1';
       if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
       ctx.el.game.appendChild(renderer.domElement);
@@ -797,7 +759,7 @@ export default function createRender() {
             getTime: () => ctx.clock.tod,
             setTime: (h) => { const c = ctx.api('core'); if (c && c.setTime) c.setTime(h); envDirty = true; },
             setSort: (on) => { sortActive = !!on && sortOn; renderer.setOpaqueSort(sortActive ? opaqueSort : null); },
-            setPrepass: (on) => { prepassOn = !!on; },
+            city: () => ctx.api('city'),
             setPost: (on) => { probeNoPost = !on; },
             setShadowPass: (on) => { probeNoShPass = !on; },
             setShadows: (on) => shadows.setEnabled(on),
@@ -904,10 +866,8 @@ export default function createRender() {
       }
 
       renderer.info.reset();
-      if (post && !dbg.has('nopost') && !probeNoPost) {
-        post.setClear(!(prepassOn && runPrepass(post.composer.inputBuffer)));
-        post.render(dt);
-      } else renderer.render(scene, camera);
+      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
+      else renderer.render(scene, camera);
       if (probe) probe.end();
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
