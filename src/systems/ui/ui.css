@@ -455,6 +455,8 @@
 .tcui .fullmap .title { position: absolute; top: 26px; right: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
 .tcui .fullmap .title b { font-size: 26px; font-weight: 800; }
 .tcui .fullmap .title small { display: block; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .fullmap .title .x { width: 38px; height: 38px; margin-inline-start: 6px; border-radius: 12px; border: 1px solid var(--tc-line); background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.tcui .fullmap .title .x:hover { background: rgba(255, 255, 255, 0.14); }
 .tcui .fullmap .legend { position: absolute; top: 112px; right: 30px; width: 250px; padding: 14px 16px; max-height: calc(100% - 220px); overflow: auto; scrollbar-width: none; }
 .tcui .fullmap .legend h4 { margin: 0 0 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); letter-spacing: 1px; }
 .tcui .fullmap .legend .li { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-sm); padding: 4px 0; }

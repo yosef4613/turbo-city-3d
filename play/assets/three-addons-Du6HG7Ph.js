@@ -209,11 +209,11 @@ import{Jn as e,O as t,On as n,a as r,c as i,ir as a,it as o,o as s,ot as c,rr as
 				vec3 sunColor = vSunE * Fex * 0.22 * 0.04; // 0.22 ~ albedo/pi, 0.04 = exposure; the aerial composite adds the eye-leg extinction
 				vec3 skyAmbient = Lin * 0.04 + vec3( 0.0, 0.0003, 0.00075 );
 
-				// Beer-powder self-shadow from the sampled density
+				// Absorb self-shadow from the sampled density
 				float depth = max( 0.0, cloudNoise - threshold );
-				float beer = exp( depth * -4.0 );
-				float powder = 1.0 - beer * beer; // beer*beer == exp(-8*depth)
-				float shade = mix( 0.45, 1.0, clamp( beer * powder * 2.6, 0.0, 1.0 ) ); // 2.6 = 1/0.385, normalizes beer*powder peak to 1
+				float absorb = exp( depth * -4.0 );
+				float powder = 1.0 - absorb * absorb; // absorb*absorb == exp(-8*depth)
+				float shade = mix( 0.45, 1.0, clamp( absorb * powder * 2.6, 0.0, 1.0 ) ); // 2.6 = 1/0.385, normalizes absorb*powder peak to 1
 
 				// Henyey-Greenstein forward lobe ( g = 0.7 ): silver lining on rims toward the sun
 				float silver = clamp( 0.51 / pow( 1.49 - cosTheta * 1.4, 1.5 ), 0.0, 3.0 ); // 0.51=1-g^2, 1.49=1+g^2, 1.4=2g
@@ -223,7 +223,7 @@ import{Jn as e,O as t,On as n,a as r,c as i,ir as a,it as o,o as s,ot as c,rr as
 				cloudColor += sunColor * silver * edge * 0.6;
 				cloudColor *= max( dayFactor, 0.03 );
 
-				// Cloud opacity via Beer's law: density sets how solid the clouds get
+				// Cloud opacity via Absorb: density sets how solid the clouds get
 				float alpha = ( 1.0 - exp( depth * cloudDensity * -12.0 ) ) * horizonFade;
 
 				// Occlude the sun disc/glow behind opaque cloud
