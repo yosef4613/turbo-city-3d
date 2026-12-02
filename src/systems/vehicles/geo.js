@@ -18,6 +18,11 @@ const _m3 = new THREE.Matrix3();
 //   (במישור x–z, מלמעלה), arches: [[z, r],…] מרכזי הקשתות ורדיוס, L, W, H, belt, gc } — הכול במערכת המקומית של הרכב.
 export const LOOK = new Map();
 
+// קבוצות האור (aGrp ברשת הפנסים): 0 פנסים ראשיים · 1 זנב/בלם · 2 רוורס · 3 איתות שמאל · 4 איתות ימין · 5 צופר אדום · 6 צופר כחול ·
+// 7 עזר (שלט, תצוגה, ענבר) · 8/9 — לא אורות: הלוחית הקדמית/האחורית (טקסטורה מהאטלס)
+export const LG = { head: 0, tail: 1, rev: 2, indL: 3, indR: 4, sirA: 5, sirB: 6, aux: 7, plateF: 8, plateR: 9 };
+export const LIGHT_COLORS = ['#fff4e0', '#ff1a12', '#f4f4ff', '#ffa020', '#ffa020', '#ff1010', '#1a50ff', '#ffb020'];
+
 export class GeoBuilder {
   constructor() {
     this.pos = []; this.nor = []; this.uv = []; this.col = []; this.msk = []; this.mr = []; this.grp = [];
@@ -87,6 +92,14 @@ export class GeoBuilder {
     this.vert(p2[0], p2[1], p2[2], nx, ny, nz, a);
   }
   quad(p0, p1, p2, p3, a) { this.tri(p0, p1, p2, a); this.tri(p0, p2, p3, a); }
+  // הזזה של כל מה שנבנה עד עכשיו
+  translate(x, y, z) {
+    for (let i = 0; i < this.pos.length; i += 3) { this.pos[i] += x; this.pos[i + 1] += y; this.pos[i + 2] += z; }
+  }
+  // צירוף בונה אחר (כל התכונות)
+  append(o) {
+    for (const k of ['pos', 'nor', 'uv', 'col', 'msk', 'mr', 'grp', 'ao', 'tint']) { const a = this[k], b = o[k]; for (let i = 0; i < b.length; i++) a.push(b[i]); }
+  }
   // kind: 'paint' (position, normal, uv, aPaint) | 'detail' (color, aMR, aGrp) | 'plain'
   build(kind) {
     const g = new THREE.BufferGeometry();
