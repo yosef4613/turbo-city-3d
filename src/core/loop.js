@@ -36,7 +36,8 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
   let ticks = 0;
   const fps = { value: 0, frames: 0, t: 0 };
   // מדידות הפריים האחרון (לאבחון; אותו אובייקט, בלי הקצאות): צעדים, זמן הסימולציה, זמן ה-frame, צעדים שוויתרנו עליהם
-  const stats = { steps: 0, simMs: 0, frameMs: 0, idleMs: 0, dropped: 0, stepAvg: 1, droppedTotal: 0 };
+  // rawMs — הזמן האמיתי מאז הפריים הקודם (לפני החיתוך ל-0.25 שנ'; 0 בפריים הראשון ובצעדים ידניים)
+  const stats = { steps: 0, simMs: 0, frameMs: 0, idleMs: 0, dropped: 0, stepAvg: 1, droppedTotal: 0, rawMs: 0 };
   // מדד הזרימה: dt בין פריימים (מ"ש, לפני החיתוך ל-0.25 שנ׳) ו-CPU של המשחק בפריים (מ"ש)
   const flowDt = new Float32Array(FLOW_N), flowCpu = new Float32Array(FLOW_N), flowScratch = new Float32Array(FLOW_N);
   let flowI = 0, flowCount = 0;
@@ -52,6 +53,7 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
     const t = now / 1000;
     let real = last ? t - last : STEP;
     const rawMs = last ? real * 1000 : 0;
+    stats.rawMs = rawMs;
     last = t;
     if (real > 0.25) real = 0.25; // חזרה מלשונית מוסתרת
     const tStart = performance.now();
@@ -119,6 +121,7 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
     },
     // צעדים סינכרוניים (בדיקות). בסוף — פריים אחד כדי שהתמונה תתעדכן.
     step(n = 1, render = true) {
+      stats.rawMs = 0;
       for (let i = 0; i < n; i++) stepOnce();
       if (idle) idle(performance.now(), true);
       if (render) frame(0, STEP);
