@@ -74,12 +74,28 @@ const minGap = (ch) => { let g = Infinity; for (let i = 1; i < ch.length; i++) i
   const r = sim(aq, () => (++k % 50 === 0 ? 400 : 16.7), 30);
   ok('תקיעות בודדות לא מורידות', aq.scale === 1 && aq.level !== 'low' && !r.changes.some((c) => c.scale < 1), JSON.stringify(r.changes));
 }
-// 7) חירום (כמו קודם): medium ב-8 fps → low ב-50% תוך 2 שנ'
+// 7) חירום: medium ב-8 fps → low ברצפה תוך 2 שנ' (אחרי GRACE); לא מתחת לרצפה (R5-04)
 {
-  const aq = createAutoQuality({ start: 'medium' });
-  const r = sim(aq, () => 125, 4);
+  const aq = createAutoQuality({ start: 'medium', minScale: 0.57 });
+  const r = sim(aq, () => 125, 4 + AQ.GRACE);
   const em = aq.history().find((h) => h.what === 'emergency');
-  ok('חירום: 8 fps → low@0.5 תוך 2 שנ\'', !!em && em.t <= 2 && aq.level === 'low' && aq.scale === AQ.EM_SCALE, JSON.stringify(r.changes));
+  ok('חירום: 8 fps → low ברצפה (57%) תוך 2 שנ\' אחרי ההתחלה', !!em && em.t <= 2 + AQ.GRACE && aq.level === 'low' && aq.scale === 0.57, JSON.stringify(r.changes));
+}
+// 8) דוח GPU v1-r6b: הפריים הראשון אחרי הטעינה 1300 מ"ש, ואחריו 16 מ"ש קבוע — בלי חירום, והרזולוציה עולה ל-100%
+{
+  const aq = createAutoQuality({ start: 'low', scale: 0.8, minScale: 0.57, maxLevel: 'low' });
+  let k = 0;
+  const r = sim(aq, () => (k++ === 0 ? 1300 : 16.4), 15);
+  ok('פריים ראשון של 1.3 שנ\' — בלי חירום', !aq.history().some((h) => h.what === 'emergency'), JSON.stringify(aq.history()));
+  const full = r.changes.find((c) => c.scale === 1);
+  ok('...והרזולוציה עולה ל-100% תוך ~8 שנ\'', !!full && full.t <= 8, JSON.stringify(r.changes));
+}
+// 9) פריים חריג בודד באמצע (קומפילציה, 1.5 שנ') — לא מוריד
+{
+  const aq = createAutoQuality({ start: 'low', scale: 1, minScale: 0.57, maxLevel: 'low' });
+  let t = 0;
+  const r = sim(aq, (s, tt) => { t = tt; return Math.abs(tt - 10) < 0.02 ? 1500 : 16.4; }, 20);
+  ok('פריים חריג בודד של 1.5 שנ\' — לא מוריד רזולוציה', !r.changes.some((c) => c.scale < 1), JSON.stringify(r.changes));
 }
 console.log(fails ? `\n${fails} נכשלו` : '\nהכול עבר');
 process.exit(fails ? 1 : 0);

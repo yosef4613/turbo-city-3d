@@ -650,6 +650,9 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     return true;
   }
 
+  // סטטיים (המקומות במטריצות המופעים) — בלי חישוב המטריצה המקומית בכל פריים (scene.updateMatrixWorld)
+  group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+
   return {
     group,
     uniforms,

@@ -3,6 +3,10 @@
 //   B (512², ‏~8 מ'): יובש (לפי הרובע) · שדות · בלאי עירוני · שולי כביש (מטושטש)
 //   C (256², ‏~16 מ'): קרבה לחוף · קרבה לנהר · האי
 //   road/bld (2048²): טביעת הכבישים (בלי גשרים) והבניינים — לשקיעת השטח מתחת לכביש ולצמחייה (לא על כביש ולא בתוך בניין)
+// זיכרון (r6-gpu, ממצא של r6-flow: 7 מערכים של 2048² — ‏~28 מ"ב שנשארו לכל המשחק): חול/מדשאה/ריצוף/אספלט נשמרים רק
+// ב-texA (הם בדיוק הערוצים שלה — הטקסטורה צריכה אותם בכל מקרה), והבניינים והשטחים בלי צמחייה — מערך ביטים אחד (blk).
+// masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
+// כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
 import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
 
@@ -139,6 +143,9 @@ export function buildMasks(world) {
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
   for (let i = 0; i < A2; i++) { texA[i * 4] = sand[i]; texA[i * 4 + 1] = lawn[i]; texA[i * 4 + 2] = paved[i]; texA[i * 4 + 3] = asphalt[i]; }
+  // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
+  const CH = (c) => ({ ch: c });
+  const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
 
   // טקסטורה B — לפי הרובעים (הראשון שמכיל קובע: מציירים בסדר הפוך ודורסים)
   const B2 = NB * NB;
@@ -151,14 +158,18 @@ export function buildMasks(world) {
     const s = (d && STYLE[d.style]) || RURAL;
     dry[i] = s[0] * 255; fields[i] = s[1] * 255; urban[i] = s[2] * 255;
   }
-  const occ = new Float32Array(A2);
+  let occ = new Float32Array(A2);
   for (let i = 0; i < A2; i++) occ[i] = road[i] > bld[i] * 0.7 ? road[i] : bld[i] * 0.7;
   const verge = blur(downsample(occ, NA, NA / NB), NB, 1, 2);
   const bd = blur(dry, NB, 5), bf = blur(fields, NB, 3), bu = blur(urban, NB, 5);
+  occ = null;
   const texB = new Uint8Array(B2 * 4);
   for (let i = 0; i < B2; i++) {
     texB[i * 4] = bd[i]; texB[i * 4 + 1] = bf[i]; texB[i * 4 + 2] = bu[i]; texB[i * 4 + 3] = Math.min(255, verge[i] * 1.6);
   }
+  // הבניינים (ביט 1) והשטחים בלי צמחייה (ביט 2, addKeepOut) — מערך אחד
+  const blk = new Uint8Array(A2);
+  for (let i = 0; i < A2; i++) blk[i] = (bld[i] ? 1 : 0) | (keep[i] ? 2 : 0);
 
   // טקסטורה C — מהשטח המשותף
   const C2 = NC * NC, csC = MAP / NC;
@@ -185,22 +196,45 @@ export function buildMasks(world) {
     }
     return false;
   };
-  const occTest = (k) => road[k] || bld[k] || paved[k] > 128 || asphalt[k] > 128 || keep[k];
-  const keepTest = (k) => keep[k] > 0;
+  const occTest = (k) => road[k] || blk[k] || texA[k * 4 + 2] > 128 || texA[k * 4 + 3] > 128;
+  const keepTest = (k) => (blk[k] & 2) !== 0;
+  // ביט 2 במצולע (addKeepOut) — אותה סריקה כמו rasterPolygon, לתוך מערך זמני קטן לפי התחום
+  const keepPoly = (poly) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const p of poly) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
+    const cs = MAP / NA;
+    const i0 = Math.max(0, Math.floor(x0 / cs) - 1), i1 = Math.min(NA - 1, Math.ceil(x1 / cs) + 1);
+    const j0 = Math.max(0, Math.floor(z0 / cs) - 1), j1 = Math.min(NA - 1, Math.ceil(z1 / cs) + 1);
+    const n = poly.length, xs = [];
+    for (let j = j0; j <= j1; j++) {
+      const z = (j + 0.5) * cs;
+      xs.length = 0;
+      for (let a = 0, b = n - 1; a < n; b = a++) {
+        const za = poly[a][1], zb = poly[b][1];
+        if ((za > z) !== (zb > z)) xs.push(poly[a][0] + ((z - za) / (zb - za)) * (poly[b][0] - poly[a][0]));
+      }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const a0 = Math.max(i0, Math.ceil(xs[k] / cs - 0.5)), a1 = Math.min(i1, Math.floor(xs[k + 1] / cs - 0.5));
+        for (let i = a0; i <= a1; i++) blk[j * NA + i] |= 2;
+      }
+    }
+  };
 
   return {
-    sand, lawn, paved, asphalt, road, bld, keep, dIdx, dists, texA, texB, texC, runway,
-    // דגימה (הקרוב) בערכי 0..1
+    sand: chSand, lawn: chLawn, paved: chPaved, asphalt: chAsphalt, road, dIdx, dists, texA, texB, texC, runway,
+    // דגימה (הקרוב) בערכי 0..1 — מערך, או סמן ערוץ של texA (sand/lawn/paved/asphalt)
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
       if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+      if (arr && arr.ch !== undefined) return texA[(j * NA + i) * 4 + arr.ch] / 255;
       return arr[j * N + i] / 255;
     },
     // תפוס (כביש, בניין, ריצוף/אספלט, או שטח בלי צמחייה) ברדיוס קטן — לשיחים ולדשא
     occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
-    addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) rasterPolygon(keep, NA, poly, 255); },
+    addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
       if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL;
