@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "note": "התחנה \"פרחי שמיים\" — שירי המקהלה שמרדכי מנצח עליה, מיוטיוב (הנגן הרשמי, גלוי: בטלפון או בחלון הקטן בפינה). הרשימה — מהאתר של המקהלה. host — שורות מוקלטות של מרדכי (data/voices): open בבחירת התחנה, between בין השירים.",
+ "station": "choir",
+ "host": {
+  "open": [
+   "radio.festival.06",
+   "radio.show_open.07",
+   "radio.show_open.02"
+  ],
+  "between": [
+   "radio.festival.02",
+   "radio.song_transition.01",
+   "radio.song_transition.03",
+   "radio.song_transition.04",
+   "radio.song_transition.06",
+   "radio.song_transition.07"
+  ]
+ },
+ "songs": [
+  {
+   "id": "-4sE-rfQI1k",
+   "title": "אתה בחרתנו",
+   "duration": "4:10",
+   "type": "קליפ",
+   "credit": "מקהלת ביתר עילית · לחן: מרדכי וישראל מאיר גורדון"
+  },
+  {
+   "id": "rWHE6woblu4",
+   "title": "אור חדש",
+   "duration": "6:20",
+   "type": "קליפ",
+   "credit": "פרחי שמיים · קאבר לצליל וזמר"
+  },
+  {
+   "id": "aFhQjhm1if8",
+   "title": "פתח ליבי",
+   "duration": "5:45",
+   "type": "קליפ",
+   "credit": "מקהלת רמת אשכול · לחן וניצוח: מרדכי גורדון"
+  },
+  {
+   "id": "yjBQLelJDKw",
+   "title": "מחרוזת שמחת תורה",
+   "duration": "15:10",
+   "type": "מחרוזת",
+   "credit": "פרחי שמיים עם שמחה פרידמן"
+  },
+  {
+   "id": "sAeFaXlxv0E",
+   "title": "מחרוזת שירי תשובה",
+   "duration": "7:15",
+   "type": "מחרוזת",
+   "credit": "פרחי שמיים עם מוישי רוט"
+  },
+  {
+   "id": "n6tLDS_ioYk",
+   "title": "שמע קולינו",
+   "duration": "4:34",
+   "type": "מופע",
+   "credit": "מקהלולם · עם מוישי רוט"
+  },
+  {
+   "id": "s_CNJzzsA8g",
+   "title": "כי הם חיינו",
+   "duration": "6:04",
+   "type": "מופע",
+   "credit": "מקהלת פרחי שמיים · מתוך הערוץ"
+  },
+  {
+   "id": "_eX_k4H5WHo",
+   "title": "אהבת תורה",
+   "duration": "4:47",
+   "type": "מופע",
+   "credit": "מקהלת פרחי שמיים · מתוך הערוץ"
+  }
+ ]
+}
