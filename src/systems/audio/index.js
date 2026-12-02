@@ -74,7 +74,7 @@ export default function create() {
       onItemStart,
     });
     radio.set(station, false);
-    radio.setActive(driving || demoMode);
+    radio.setActive(radioOn());
     applyMode();
     pumpTimer = setInterval(() => measure(pump), 100);
     if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -199,7 +199,7 @@ export default function create() {
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
     on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
-    on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); });
+    on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioOn()); });
     on('settings:changed', (e) => {
       if (e.key === '*' || VOL_KEYS[e.key]) applyVolumes();
       if (e.key === 'radioStation' && e.value !== station && valid(ALIAS[e.value] || e.value)) setStation(ALIAS[e.value] || e.value);
@@ -207,8 +207,10 @@ export default function create() {
   }
   function setDriving(on) {
     driving = !!on;
-    if (radio) radio.setActive(driving || demoMode);
+    if (radio) radio.setActive(radioOn());
   }
+  /* הרדיו נשמע: ברכב, ברצף הבדיקה, ובקטע מצולם (סרט הפתיחה — המוזיקה של הסרט) */
+  const radioOn = () => driving || demoMode || mode === 'cutscene';
 
   /* ---------- העולם: 20 פעמים בשנייה ---------- */
   function worldEnv() {
@@ -261,6 +263,12 @@ export default function create() {
     stop(handle) { loops.delete(handle); },
     engine(vid, q = {}) { if (A && cars) cars.manual(vid, { rpm: +q.rpm || 900, load: q.load ?? 0.5, gear: q.gear || 1, slip: q.slip || 0, kmh: q.kmh, nitro: q.nitro || 0 }, A.ac.currentTime); },
     unlock,
+    /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */
+    ctxState: () => (A ? A.ac.state : unlockTried ? 'unavailable' : 'none'),
+    /** טעינה מוקדמת של שורות מוקלטות (מפתחות) → Promise כשהן מפוענחות; lineReady — שורה מוכנה לניגון מיד; line — {char, text} */
+    preload: (keys) => (voices ? voices.preload(keys) : Promise.resolve(false)),
+    lineReady: (key) => !voices || voices.lineReady(key),
+    line: (key) => (voices ? voices.line(key) : null),
     stations: () => stationList.map((s) => ({ id: s.id, name: s.name })),
     station: () => station,
     setStation,
@@ -322,7 +330,7 @@ export default function create() {
       try { const w = ctx.api('render').weather(); if (w) weather = w; } catch (e) { /* render בגיבוי */ }
       bindEvents();
       const u = () => unlock();
-      for (const t of ['pointerdown', 'keydown', 'touchstart']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
+      for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
       const vis = () => { if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
       if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
