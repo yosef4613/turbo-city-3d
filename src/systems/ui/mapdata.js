@@ -220,6 +220,7 @@ export function drawBase(g, M, cam, pal, opts = {}) {
   const it = drawBaseSteps(g, M, cam, pal, opts);
   while (!it.next().done) { /* */ }
 }
+const CHUNK = 10; // משבצות בין עצירה לעצירה (כבישים, בניינים)
 export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   const dpr = opts.dpr || 1;
   const s = cam.s;
@@ -273,7 +274,8 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
 
   if (s > 0.16 && opts.buildings !== false) {
     g.fillStyle = pal.bld;
-    for (const c of vis) if (c.nb) g.fill(c.bld);
+    let nb = 0;
+    for (const c of vis) if (c.nb) { g.fill(c.bld); if (++nb % CHUNK === 0) yield; }
     if (s > 0.7) {
       g.strokeStyle = pal.bldEdge;
       g.lineWidth = px;
@@ -289,7 +291,8 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
       if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
       g.strokeStyle = pal.casing;
       g.lineWidth = widthOf(cls) + 2.2 * px;
-      for (const c of vis) if (c.roads[cls]) g.stroke(c.roads[cls]);
+      let nc = 0;
+      for (const c of vis) if (c.roads[cls]) { g.stroke(c.roads[cls]); if (++nc % CHUNK === 0) yield; }
       yield;
     }
   }
@@ -297,7 +300,8 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     if (s < 0.12 && (cls === 'lane' || cls === 'dirt')) continue;
     g.strokeStyle = pal['r_' + cls] || pal.r_street;
     g.lineWidth = widthOf(cls);
-    for (const c of vis) if (c.roads[cls]) g.stroke(c.roads[cls]);
+    let nr = 0;
+    for (const c of vis) if (c.roads[cls]) { g.stroke(c.roads[cls]); if (++nr % CHUNK === 0) yield; }
     yield;
   }
   // גשרים — קו בהיר באמצע

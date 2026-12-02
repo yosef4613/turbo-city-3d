@@ -335,7 +335,7 @@ export function createHud(U) {
 
   // ===== המיני־מפה =====
   // הבסיס (צפון למעלה, ממורכז בשחקן) — בקנבס נסתר, ב-10Hz
-  // r6-cpu: ציור הבסיס הוא "עבודה" בקנבס האחורי: שכבה או שתיים בכל פריים (עד ~2 מ"ש), ובסוף העתקה לקנבס המוצג.
+  // r6-cpu: ציור הבסיס הוא "עבודה" בקנבס האחורי: שכבה בכל פריים (עד ~1 מ"ש, לפחות שכבה אחת), ובסוף העתקה לקנבס המוצג.
   // בינתיים הבסיס הקודם ממשיך לזוז ב-CSS (יש 65 פיקסלים של שוליים; העבודה מתחילה אחרי 45 ונגמרת תוך כמה פריימים).
   let job = null;
   function startOff() {
@@ -492,7 +492,7 @@ export function createHud(U) {
         if (startOff() && (manual || !S.offN)) { const t0 = performance.now(); swapped = stepOff(0); perf('off', t0); }
       }
     }
-    if (job) { const t0 = performance.now(); swapped = stepOff(2); perf('off', t0); }
+    if (job) { const t0 = performance.now(); swapped = stepOff(1); perf('off', t0); }
     let t1 = performance.now();
     // המיני־מפה: 20 פעמים בשנייה (וכשהבסיס הוחלף — מיד, כדי שההזזה ב-CSS תתאים לבסיס החדש)
     if (S.mmAge >= 0.05 || swapped || manual) { S.mmAge = 0; drawMinimap(swapped); }
