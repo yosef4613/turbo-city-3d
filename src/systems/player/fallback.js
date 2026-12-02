@@ -195,6 +195,7 @@ export default function createPlayerFallback() {
       return { mode, x: p.x, z: p.z, heading: p.heading };
     },
     load(s) {
+      controlEnabled = true;
       if (s && Number.isFinite(s.x)) teleport(s.x, s.z, s.heading || 0);
     },
     snapshot() {
