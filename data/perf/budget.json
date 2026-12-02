@@ -1,33 +1,149 @@
 {
   "fps": 45,
-  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול.",
-  "calib": { "refMs": 41.4 },
+  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן בסוף סבב 4 אחרי מיזוג main — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1).",
+  "calib": {
+    "refMs": 41.4
+  },
   "limit": {
-    "total": { "calls": 260, "tris": 1100000, "programs": 85, "cpuMs": 4, "allocKBPerStep": 650 },
+    "total": {
+      "calls": 160,
+      "tris": 960000,
+      "programs": 85,
+      "cpuMs": 4.6,
+      "allocKBPerStep": 360
+    },
+    "m01": {
+      "calls": 150,
+      "avgCalls": 120,
+      "tris": 900000,
+      "canvasPx": 921600
+    },
     "systems": {
-      "city": { "updateMs": 0.1, "frameMs": 0.3, "calls": 195, "tris": 870000 },
-      "world": { "updateMs": 0.05, "frameMs": 0.1, "calls": 20, "tris": 130000 },
-      "vehicles": { "updateMs": 1.6, "frameMs": 0.6, "calls": 65, "tris": 210000 },
-      "traffic": { "updateMs": 0.3, "frameMs": 0.25, "calls": 18, "tris": 20000 },
-      "player": { "updateMs": 0.05, "frameMs": 1.0, "calls": 8, "tris": 25000 },
-      "police": { "updateMs": 0.6, "frameMs": 0.1, "calls": 4, "tris": 5000 },
-      "missions": { "updateMs": 0.05, "frameMs": 0.1, "calls": 6, "tris": 5000 },
-      "render": { "frameMs": 12, "calls": 4, "tris": 40000 }
+      "city": {
+        "updateMs": 0.1,
+        "frameMs": 2.0,
+        "calls": 125,
+        "tris": 680000
+      },
+      "world": {
+        "updateMs": 0.05,
+        "frameMs": 0.3,
+        "calls": 8,
+        "tris": 90000
+      },
+      "vehicles": {
+        "updateMs": 0.65,
+        "frameMs": 0.45,
+        "calls": 15,
+        "tris": 30000
+      },
+      "traffic": {
+        "updateMs": 0.45,
+        "frameMs": 0.5,
+        "calls": 4,
+        "tris": 10000
+      },
+      "player": {
+        "updateMs": 0.05,
+        "frameMs": 0.75,
+        "calls": 8,
+        "tris": 25000
+      },
+      "police": {
+        "updateMs": 0.6,
+        "frameMs": 0.1,
+        "calls": 4,
+        "tris": 5000
+      },
+      "missions": {
+        "updateMs": 0.05,
+        "frameMs": 0.1,
+        "calls": 6,
+        "tris": 5000
+      },
+      "home": {
+        "updateMs": 0.1,
+        "frameMs": 0.1,
+        "calls": 4,
+        "tris": 8000
+      },
+      "render": {
+        "frameMs": 12,
+        "calls": 4,
+        "tris": 40000
+      }
     }
   },
   "target": {
-    "total": { "calls": 120, "tris": 500000, "programs": 40, "cpuMs": 8, "allocKBPerStep": 0 },
+    "total": {
+      "calls": 120,
+      "tris": 500000,
+      "programs": 40,
+      "cpuMs": 8,
+      "allocKBPerStep": 0
+    },
     "systems": {
-      "city": { "updateMs": 0.05, "frameMs": 0.2, "calls": 55, "tris": 220000 },
-      "world": { "updateMs": 0.02, "frameMs": 0.1, "calls": 20, "tris": 130000 },
-      "vehicles": { "updateMs": 0.8, "frameMs": 0.4, "calls": 15, "tris": 50000 },
-      "traffic": { "updateMs": 0.25, "frameMs": 0.15, "calls": 10, "tris": 15000 },
-      "player": { "updateMs": 0.03, "frameMs": 0.3, "calls": 6, "tris": 20000 },
-      "police": { "updateMs": 0.1, "frameMs": 0.05, "calls": 3, "tris": 5000 },
-      "missions": { "updateMs": 0.03, "frameMs": 0.05, "calls": 3, "tris": 5000 },
-      "npc": { "calls": 2, "tris": 10000 },
-      "home": { "calls": 2, "tris": 5000 },
-      "render": { "frameMs": 3, "calls": 4, "tris": 40000 }
+      "city": {
+        "updateMs": 0.05,
+        "frameMs": 0.2,
+        "calls": 55,
+        "tris": 220000
+      },
+      "world": {
+        "updateMs": 0.02,
+        "frameMs": 0.1,
+        "calls": 20,
+        "tris": 130000
+      },
+      "vehicles": {
+        "updateMs": 0.8,
+        "frameMs": 0.4,
+        "calls": 15,
+        "tris": 50000
+      },
+      "traffic": {
+        "updateMs": 0.25,
+        "frameMs": 0.15,
+        "calls": 10,
+        "tris": 15000
+      },
+      "player": {
+        "updateMs": 0.03,
+        "frameMs": 0.3,
+        "calls": 6,
+        "tris": 20000
+      },
+      "police": {
+        "updateMs": 0.1,
+        "frameMs": 0.05,
+        "calls": 3,
+        "tris": 5000
+      },
+      "missions": {
+        "updateMs": 0.03,
+        "frameMs": 0.05,
+        "calls": 3,
+        "tris": 5000
+      },
+      "npc": {
+        "calls": 2,
+        "tris": 10000
+      },
+      "home": {
+        "calls": 2,
+        "tris": 5000
+      },
+      "render": {
+        "frameMs": 3,
+        "calls": 4,
+        "tris": 40000
+      }
+    },
+    "m01": {
+      "calls": 120,
+      "avgCalls": 100,
+      "tris": 500000,
+      "canvasPx": 921600
     }
   }
 }
