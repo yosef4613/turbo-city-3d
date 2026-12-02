@@ -88,6 +88,8 @@ export function createDiagPanel({ onBench, onCancel, onCopy, onLose, gpu, browse
       live.append(row('קצב (עכשיו)', String(c.fpsNow), fc(c.fpsNow)));
       live.append(row('ממוצע / מינימום (10 שנ׳)', `${f1(c.fps.avg)} / ${f1(c.fps.min)}`, fc(c.fps.min)));
       live.append(row('פריים ארוך / קפיצות', `${Math.round(c.fps.maxMs)} ms / ${c.fps.hitches}`, c.fps.hitches > 3 ? 'warn' : ''));
+      if (c.flow && c.flow.frames) live.append(row('זרימה p95 / p99', `${f1(c.flow.p95)} / ${f1(c.flow.p99)} ms`, c.flow.p99 > 33.4 ? 'warn' : 'good'));
+      if (c.drive) live.append(row('בנהיגה: מעל 33ms לדקה', `${f1(c.drive.over33PerMin)} (p99 ${f1(c.drive.p99)} ms)`, c.drive.over33PerMin > 6 ? 'warn' : 'good'));
       live.append(row('איכות', `${QN[c.quality] || c.quality}${c.auto ? ` · אוטו ${Math.round(c.resScale * 100)}%` : ''}`));
       live.append(row('רזולוציה', `${c.canvas[0]}×${c.canvas[1]} · DPR ${devicePixelRatio} → ${c.pixelRatio}`));
       live.append(row('קריאות ציור / משולשים', `${c.calls} / ${(c.triangles / 1e6).toFixed(2)}M`, c.calls > 900 ? 'warn' : ''));

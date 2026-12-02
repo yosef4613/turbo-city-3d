@@ -37,6 +37,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   for (const d of order) {
     entries.set(d.id, { id: d.id, def: d, impl: null, status: 'pending', errors: [], listeners: [], switching: false, ctx: null });
   }
+  // אותן רשומות במערך (לפי הסדר): הלולאות של update/frame בכל צעד ופריים — בלי איטרטור של Map ובלי מערך זמני
+  const list = [...entries.values()];
 
   function record(e, phase, err) {
     const msg = (err && (err.stack || err.message)) || String(err);
@@ -95,9 +97,13 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     for (const k of F.keys) delete F.f[k];
     F.keys.length = 0;
   }
+  // הדרך המהירה בלי סגירות: כשפונקציה מגדירה סגירות שתופסות את הפרמטרים שלה, V8 מקצה "הקשר" בכל קריאה —
+  // גם כשהחזית כבר קיימת (24 בתים לכל ctx.api(id), מאות פעמים בצעד — r6-flow). הבנייה עצמה — בפונקציה נפרדת.
   function api(id) {
     const F = facades.get(id);
-    if (F) return F.f;
+    return F ? F.f : makeFacade(id);
+  }
+  function makeFacade(id) {
     const rec = { f: null, keys: [] };
     const p = new Proxy({}, {
       get(_, key) {
@@ -133,13 +139,21 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     return rec.f;
   }
 
-  async function initAll(onProgress) {
-    let i = 0;
+  // weights — משקל לכל מערכת בפס ההתקדמות (זמן הטעינה שלה בפעם הקודמת, מ"ש); בלי — משקל שווה.
+  // בין מערכת למערכת — הפסקה קצרה לציור (רק אחרי מערכת שלקחה זמן), כדי שהפס באמת יזוז על המסך.
+  async function initAll(onProgress, weights = null) {
+    const W = (id) => Math.max(20, (weights && weights[id]) || 200);
+    const total = order.reduce((a, d) => a + W(d.id), 0);
+    let done = 0, tYield = now();
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        tYield = now();
+      }
       const tInit = now();
-      onProgress && onProgress(i / order.length, d);
+      onProgress && onProgress(done / total, d);
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
         await toFallback(e, 'forced', new Error('גיבוי בכוח (?fallback)'));
@@ -156,14 +170,15 @@ export function createSystems({ registry, bus, makeCtx, params }) {
         }
       }
       e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
-      i++;
+      done += W(d.id);
     }
     onProgress && onProgress(1, null);
   }
 
   function update(dt, paused) {
     updates++;
-    for (const e of entries.values()) {
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
       if (!e.impl || e.switching || !e.impl.update) continue;
       if (paused && !e.impl.alwaysUpdate) continue;
       const t0 = timing ? now() : 0;
@@ -177,14 +192,18 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     }
   }
 
+  // קודם כל המערכות הרגילות, ואחריהן ה"מאוחרות" (late — render), בשני מעברים על אותו מערך
   function frame(alpha, real) {
-    const late = [];
-    for (const e of entries.values()) {
-      if (!e.impl || e.switching || !e.impl.frame) continue;
-      if (e.impl.late) { late.push(e); continue; }
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.impl || e.switching || !e.impl.frame || e.impl.late) continue;
       runFrame(e, alpha, real);
     }
-    for (const e of late) runFrame(e, alpha, real);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.impl || e.switching || !e.impl.frame || !e.impl.late) continue;
+      runFrame(e, alpha, real);
+    }
   }
   function runFrame(e, alpha, real) {
     const t0 = timing ? now() : 0;
@@ -193,12 +212,23 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   }
 
   // הכנה לפני שמסך הטעינה נעלם (למשל קומפילציית שיידרים מראש — render). לא חובה; כשל כאן לא מעביר לגיבוי.
-  async function prewarmAll() {
+  // סבב 6 (r6-flow): קודם כל המערכות הרגילות במקביל (טעינת נכסים, אטלסים — מוסיפות אובייקטים לסצנה), ורק אחריהן
+  // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs), כדי לא לתקוע את הטעינה.
+  async function prewarmAll(onProgress, timeoutMs = 15000) {
     const out = {};
-    for (const e of entries.values()) {
-      if (!e.impl || typeof e.impl.prewarm !== 'function') continue;
-      try { out[e.id] = await e.impl.prewarm(); } catch (err) { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); }
-    }
+    const run = (e) => {
+      let to = 0;
+      const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, timeoutMs); });
+      return Promise.race([Promise.resolve().then(() => e.impl.prewarm()), t])
+        .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
+        .finally(() => clearTimeout(to));
+    };
+    const all = list.filter((e) => e.impl && typeof e.impl.prewarm === 'function');
+    const early = all.filter((e) => !e.impl.late), late = all.filter((e) => e.impl.late);
+    let n = 0;
+    const tick = () => { n++; if (onProgress) onProgress(n / Math.max(1, all.length)); };
+    await Promise.all(early.map((e) => run(e).then(tick)));
+    for (const e of late) { await run(e); tick(); }
     return out;
   }
 

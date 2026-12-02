@@ -30,6 +30,7 @@ export function createInput(target = window) {
   const virtual = new Set();
   const pressedSet = new Set();
   const mouse = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
+  const mOut = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   let enabled = true;
 
   const onKey = (e, isDown) => {
@@ -81,12 +82,13 @@ export function createInput(target = window) {
       if (name === 'y') return (isDown('up') ? 1 : 0) - (isDown('down') ? 1 : 0);
       return 0;
     },
+    // אותו אובייקט בכל קריאה (בלי הקצאה בכל פריים) — קוראים ממנו מיד, לא שומרים אותו
     mouse() {
-      const r = { ...mouse };
+      mOut.dx = mouse.dx; mOut.dy = mouse.dy; mOut.wheel = mouse.wheel; mOut.buttons = mouse.buttons; mOut.locked = mouse.locked;
       mouse.dx = 0;
       mouse.dy = 0;
       mouse.wheel = 0;
-      return r;
+      return mOut;
     },
     endStep() { pressedSet.clear(); },
     setVirtual(a, on) {
