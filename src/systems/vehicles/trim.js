@@ -242,7 +242,7 @@ export function carTrim(S, info, B, glows, sf) {
     const x1 = Math.min(W / 2 - 0.04, wH * 0.95), lampW = big ? 0.42 : hl === 'slim' || hl === 'line' ? 0.42 : 0.36;
     const x0 = Math.max(W * 0.16, x1 - lampW);
     if (hl === 'round' || hl === 'quad') {
-      const rr = Math.min(big ? 0.11 : 0.085, lampH * 0.5);
+      const rr = feat.has('chromeBumpers') ? 0.105 : Math.min(big ? 0.11 : 0.085, lampH * 0.5);
       const xs = hl === 'quad' ? [x1 - rr * 1.05, x1 - rr * 3.25] : [x1 - rr * 1.25];
       const cy = hTop - rr - 0.01;
       for (const sx of [-1, 1]) for (const x of xs) {
@@ -704,6 +704,8 @@ function liveries(S, info, B, sf, coarse) {
   if (lv === 'taxi') stripe(belt - 0.19, belt - 0.07, coarse ? fixed('#e8e4da') : null, S.k0 + 0.1, S.k3 - 0.05, B.shell, coarse ? 0 : 0.1);
   if (lv === 'fire') stripe(1.0, 1.16, fixed('#f1f1ee'));
   if (lv === 'bus') stripe(0.5, 0.62, fixed('#f1f1ee'));
+  // הטנדר של סבא: פס לבן לאורך הצד (spear)
+  if (feat.has('chromeBumpers')) stripe(belt - 0.23, belt - 0.19, fixed('#f1efe6'));
   if (feat.has('cladding') && !coarse) {
     const clad = { c: lin('#1d1f22'), mr: [0, 0.78] };
     // קשתות: רצועה ברוחב ~7 ס"מ סביב הפתח, וסף תחתון לאורך הדלתות

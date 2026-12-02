@@ -37,7 +37,9 @@ export function makeShape(dm, ds, kind) {
   const kick = isCar && !boxy ? 0.025 + (ds.fl || 0.7) * 0.008 : 0.0; // עליית קו החלונות לאחור
   const crownHood = isCar ? 0.028 : 0.012, crownRoof = isCar ? 0.022 : 0.01, crownDeck = isCar ? 0.02 : 0.01;
   const ledgeW = big ? 0.012 : 0.02;
-  const tuck = big ? 0.014 : 0.04;
+  // "קופסתיות": דגמים עם חרטום זקוף (pf גבוה — ג'יפ, טנדר, ואן) מקבלים צד שטוח יותר
+  const flat = clamp01(((ds.pf || 3) - 4) / 4);
+  const tuck = big ? 0.014 : lerp(0.04, 0.014, flat);
   const rr0 = big ? 0.05 : 0.045;
 
   // ---- מבט מלמעלה: עיגול החרטום/הזנב ----
@@ -51,7 +53,8 @@ export function makeShape(dm, ds, kind) {
   // מעל הפגוש: פנים כמעט זקופות (נטייה קלה), ובקצה העליון עיגול קטן אל שפת מכסה המנוע (רבע עיגול ברדיוס rE)
   const rE = isCar ? 0.055 : 0.03;
   // מעל שפת המכסה: מכונית — מכסה המנוע (0.35 מ' של d לכל מ' גובה); רכב גדול/קבינה — השמשה כמעט זקופה
-  const above = isCar && dm.hood > 0.5 ? 0.35 : Math.max(0.03, Math.min(0.35, dm.ws / Math.max(0.3, H - nose)));
+  // קבינה מעל המנוע (אוטובוס, משאית): השמשה עצמה היא החזית (yC) — בלי נסיגה נוספת מעל שפת המכסה
+  const above = isCar && dm.hood > 0.5 ? 0.35 : dm.hood < 0.4 ? 0 : Math.max(0.03, Math.min(0.35, dm.ws / Math.max(0.3, H - nose)));
   const slopeF = isCar ? Math.max(0, (recTopF - rE) / Math.max(0.1, nose - rE - yBumpF)) : 0.04;
   function recF(y) {
     if (y >= yBumpF) {
@@ -73,7 +76,7 @@ export function makeShape(dm, ds, kind) {
   function spanF(d) {
     let hi, lo;
     // ההפוך של recF בענף העליון (חיפוש בינארי — הפונקציה עולה)
-    if (d >= recF(nose)) hi = nose + (d - recF(nose)) / above;
+    if (d >= recF(nose)) hi = above > 0 ? nose + (d - recF(nose)) / above : 1e9;
     else { let a = yBumpF, b = nose; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recF(m) <= d) a = m; else b = m; } hi = a; }
     if (d >= recBotF) lo = -1; else lo = yBumpF - Math.sqrt(Math.max(0, d) / recBotF) * (yBumpF - gc);
     return [lo, hi];
@@ -164,7 +167,7 @@ export function makeShape(dm, ds, kind) {
   function section(d) {
     d = Math.max(0, Math.min(L, d));
     const yB = yb(d), yS = ySh(d), yc = yC(d);
-    const hw = hwM(d), hwB = hw - (big ? 0.025 : 0.04), hwS = hw - tuck;
+    const hw = hwM(d), hwB = hw - (big ? 0.025 : lerp(0.04, 0.022, flat)), hwS = hw - tuck;
     const rr = Math.max(0.008, Math.min(rr0, (yS - yB) * 0.22));
     // רצועת החלונות: מקו החלונות עד שפת הגג (מתחת למרכז העליון בגובה הקשת + הפינה)
     const crown = d > k1 && (d < k2 || boxy) ? crownRoof : d < k0 ? crownHood : crownDeck;
@@ -253,18 +256,21 @@ export function makeShape(dm, ds, kind) {
 // תחנות הלופט: צפוף בעיגול החרטום/הזנב, בקשתות ובקווי תא הנוסעים
 export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
-  const n = lod === 2 ? 12 : lod === 1 ? 22 : Math.round(Math.min(64, 26 + L * 5));
+  const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(16 + L * 3.6);
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
-  const fr = lod === 2 ? [0.03, 0.18, 0.5] : lod === 1 ? [0.015, 0.06, 0.18, 0.4, 0.7] : [0.004, 0.015, 0.035, 0.07, 0.12, 0.2, 0.3, 0.45, 0.62, 0.8];
-  for (const u of fr) { list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u); list.push(u * S.zfL, L - u * S.zrL); }
+  const fr = lod === 2 ? [0.04, 0.25] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.006, 0.025, 0.06, 0.12, 0.22, 0.38, 0.6];
+  fr.forEach((u, k) => {
+    list.push(u * S.zfL, L - u * S.zrL);
+    if (k < (lod ? 2 : 4)) list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u);
+  });
   const ks = [S.k0, S.k1, S.k2, S.k3];
-  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (lod !== 2) list.push(k - 0.035, k + 0.035); }
-  const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.7, -0.3, 0, 0.3, 0.7, 1] : [-1.02, -0.95, -0.82, -0.62, -0.38, -0.12, 0.12, 0.38, 0.62, 0.82, 0.95, 1.02];
+  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) list.push(k - 0.035, k + 0.035); }
+  const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.02, -0.9, -0.66, -0.36, 0, 0.36, 0.66, 0.9, 1.02];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
   for (const e of extra) list.push(e);
   list.sort((a, b) => a - b);
   const out = [];
-  const minGap = lod === 2 ? 0.05 : lod === 1 ? 0.03 : 0.012;
+  const minGap = lod === 2 ? 0.06 : lod === 1 ? 0.045 : 0.014;
   for (const d of list) if (d >= 0 && d <= L && (!out.length || d - out[out.length - 1] > minGap)) out.push(d);
   if (out[0] > 0) out.unshift(0);
   if (out[out.length - 1] < L) out.push(L);
