@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 324 מתוך 756** (עודכן 2026-12-02 20:08 UTC).
+**הוקלטו: 327 מתוך 764** (עודכן 2026-12-02 21:03 UTC).
 
-- **הבא בתור:** `m13.02` (yosef, עדיפות 4)
+- **הבא בתור:** `radio.choir.04` (mordechai, עדיפות 1)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -24,4 +24,5 @@
 | pack_012.js | 44 | 1,229,182 | 7.2 |
 | pack_013.js | 45 | 1,243,126 | 3.9 |
 | pack_014.js | 46 | 1,239,699 | 5.8 |
-| pack_015.js | 40 | 1,149,577 | 3.7 |
+| pack_015.js | 42 | 1,248,923 | 3.8 |
+| pack_016.js | 1 | 48,398 | 2.1 |
