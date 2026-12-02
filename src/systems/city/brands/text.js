@@ -1,8 +1,14 @@
 // ציור טקסט עברי (RTL) מותאם לרוחב — לתאי האטלס.
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 
+// גודל הגופן המרבי (עד size) שבו הטקסט נכנס ב-maxW. סבב 4 (מהירות): הרוחב כמעט ליניארי בגודל — מדידה אחת וקפיצה
+// ישר לגודל המתאים (ועוד 1–2 צעדים לתיקון), במקום לרדת פיקסל אחר פיקסל (עשרות החלפות גופן ומדידות לשם ארוך)
 export function fitFont(g, str, maxW, size, weight = 700, min = 9) {
   let s = size;
+  g.font = `${weight} ${s}px ${FONT}`;
+  const w = g.measureText(str).width;
+  if (w <= maxW || s <= min) return s;
+  s = Math.max(min, Math.min(size - 1, Math.floor((size * maxW) / w)));
   for (;;) { g.font = `${weight} ${s}px ${FONT}`; if (s <= min || g.measureText(str).width <= maxW) break; s -= 1; }
   return s;
 }

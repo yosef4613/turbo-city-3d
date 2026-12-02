@@ -1,11 +1,13 @@
 // שדה התעופה החי — 8 שרוולים (jet bridges) מונפשים בשערים G1–G8.
-// הרוטונדה והחיבור לטרמינל — סטטיים, בגאומטריית האריחים. החלקים הנעים — InstancedMesh אחד לכל סוג חלק
-// (מנהרה חיצונית, פנימית, תא, עמוד הנעה, גלגלים) = 5 קריאות ציור לכל השרוולים. המטריצות מתעדכנות רק כששרוול זז.
+// הרוטונדה והחיבור לטרמינל — סטטיים, בגאומטריית האריחים. החלקים הנעים (מנהרה חיצונית, פנימית, תא, עמוד הנעה, גלגלים)
+// — פריטים ברשת התפאורה המשותפת של העיר (env.pull, pull.js — סבב 4: קריאת ציור אחת לכל השרוולים ולכל התפאורה הקרובה,
+// במקום 5 + 3 בצל). המטריצות מתעדכנות רק כששרוול זז.
 // מצב שרוול: yaw (כיוון המנהרה במישור: (cos, sin) ב-XZ), len (מרחק אופקי מהרוטונדה אל ציר התא), y (גובה רצפת התא),
 // cy (כיוון התא). חזית התא (המפוח) — 2 מ' לפני הציר. הכול דטרמיניסטי לפי dt.
 import * as THREE from 'three';
 import { Geo, col } from '../geo.js';
 import { K } from '../materials.js';
+import { partOf } from '../pull.js';
 
 const OUT0 = 1.8, OUT_L = 9.0;          // המנהרה החיצונית (קבועה): מ-1.8 עד 10.8 מ' מציר הרוטונדה
 const IN_L = 8.6, CAB_BACK = 1.5;       // הפנימית (נשלפת): מסתיימת 1.5 מ' לפני ציר התא
@@ -102,21 +104,19 @@ export function buildBridges(L, env, ctx) {
   const list = L.stands.filter((s) => s.bridge);
   const n = list.length;
   if (!n) return null;
+  const pull = env.pull;
+  if (!pull) return null;
   const P = partGeos();
   const group = new THREE.Group();
   group.name = 'airport-bridges';
-  const mk = (geo, name) => {
-    const m = new THREE.InstancedMesh(geo.build(), env.mats.facade, n);
-    m.name = 'airport-bridge-' + name;
-    m.frustumCulled = false; // השרוולים זזים — הגבולות משתנים; ההסתרה לפי מרחק נעשית בקבוצה
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.castShadow = true; m.receiveShadow = true;
-    group.add(m);
-    return m;
-  };
-  const M = { outer: mk(P.outer, 'outer'), inner: mk(P.inner, 'inner'), cab: mk(P.cab, 'cab'), column: mk(P.column, 'column'), wheels: mk(P.wheels, 'wheels') };
-  M.column.castShadow = M.wheels.castShadow = false;
-  M.column.userData.tcShadowSet = M.wheels.userData.tcShadowSet = true;
+  // סוג לכל חלק; פריט לכל חלק בכל שרוול (מחלקת מרחק 3 — השדה; צל: המנהרות והתא, בלי העמוד והגלגלים)
+  const kind = (name) => pull.kindOf('airport-bridge-' + name, () => { const geo = P[name].build(); const a = partOf(geo); geo.dispose(); return [a]; });
+  const K5 = { outer: kind('outer'), inner: kind('inner'), cab: kind('cab'), column: kind('column'), wheels: kind('wheels') };
+  const SH = { outer: true, inner: true, cab: true, column: false, wheels: false };
+  const I = new THREE.Matrix4();
+  const items = list.map(() => { const o = {}; for (const k in K5) o[k] = pull.add(K5[k], I, null, 3, SH[k]); return o; });
+  const M = {};
+  for (const k in K5) M[k] = { setMatrixAt: (i, m) => pull.setMatrix(items[i][k], m.elements) };
 
   const B = list.map((s, i) => {
     buildStatic(L, s, env);
@@ -153,9 +153,7 @@ export function buildBridges(L, env, ctx) {
     b.dirty = false;
   }
   function flush() {
-    let any = false;
-    for (const b of B) if (b.dirty) { place(b); any = true; }
-    if (any) for (const k in M) M[k].instanceMatrix.needsUpdate = true;
+    for (const b of B) if (b.dirty) place(b);
   }
 
   const lerpA = (a, b, t) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * t; };

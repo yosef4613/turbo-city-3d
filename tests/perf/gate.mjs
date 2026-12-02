@@ -135,28 +135,39 @@ for (const tod of TODS) {
       for (const k in tu) (sys[k] || (sys[k] = {})).u = tu[k].u / STEPN;
       const fk = new Set(tfs.flatMap((t) => Object.keys(t)));
       for (const k of fk) { const v = tfs.map((t) => (t[k] ? t[k].f / RF : 0)).sort((a, b) => a - b); (sys[k] || (sys[k] = {})).f = v[1]; }
-      // שיוך קריאות ומשולשים למערכות
-      const [hc, ht] = heavy();
-      const groups = new Map();
+      // שיוך קריאות ומשולשים למערכות — ספירה ישירה בזמן הציור (סבב 4): עוטפים את renderBufferDirect ומשייכים כל
+      // קריאה (גם במעבר הצל) לקבוצה העליונה בסצנה. קודם — הסתרה ומדידת ההפרש, שהושפעה מהמעבר המתחלף של הצל ומהבדיקה
+      // של מטילי הצל (police ו-home יצאו שניהם בדיוק 6,749 משולשים)
+      const topOf = (x) => { while (x && x.parent && x.parent !== scene) x = x.parent; return x; };
+      const trisOf = (geometry, object, group) => {
+        if (object.isBatchedMesh && object._multiDrawCounts) { let t = 0; for (let i = 0; i < object._multiDrawCount; i++) t += object._multiDrawCounts[i]; return Math.round(t / 3); }
+        const idx = geometry.index, cnt = idx ? idx.count : geometry.attributes.position ? geometry.attributes.position.count : 0;
+        const n = group ? group.count : Math.min(cnt, geometry.drawRange.count);
+        return Math.round(n / 3) * (object.isInstancedMesh ? object.count : 1);
+      };
+      const origRBD = ren.renderBufferDirect;
+      let rec = null;
+      ren.renderBufferDirect = function (camera, sc, geometry, material, object, group) {
+        if (rec) {
+          const t = topOf(object);
+          const o = t ? owner(t) : null;
+          if (o) { const e = rec[o] || (rec[o] = { calls: 0, tris: 0 }); e.calls++; e.tris += object.isPoints || object.isLine ? 0 : trisOf(geometry, object, group); }
+        }
+        return origRBD.call(this, camera, sc, geometry, material, object, group);
+      };
+      // הפריים הכבד (שני ציורים — ב-low מפת הצל כל פריים שני): המקסימום, והשיוך שלו
+      let hc = 0, ht = 0, by = {};
+      for (let i = 0; i < 2; i++) {
+        rec = {};
+        T.render();
+        const st = R.stats();
+        if (st.calls > hc) { hc = st.calls; ht = st.triangles; by = rec; }
+      }
+      rec = null;
+      ren.renderBufferDirect = origRBD;
       const tops = [];
-      for (const c of scene.children) {
-        if (!c.visible) continue;
-        const o = owner(c);
-        if (!o) continue;
-        if (!groups.has(o)) groups.set(o, []);
-        groups.get(o).push(c);
-        if (NAMES) tops.push(c.name || c.type);
-      }
-      const by = {};
-      // מסתירים רק רשתות (לא אורות): שינוי במספר האורות היה מקמפל מחדש את כל החומרים המוארים
+      if (NAMES) for (const c of scene.children) if (c.visible) tops.push(c.name || c.type);
       const progs = ren.info.programs.length;
-      for (const [o, list] of groups) {
-        const hid = [];
-        for (const g of list) g.traverse((x) => { if ((x.isMesh || x.isPoints || x.isLine || x.isSprite) && x.visible) { x.visible = false; hid.push(x); } });
-        const [c2, t2] = heavy();
-        for (const x of hid) x.visible = true;
-        by[o] = { calls: hc - c2, tris: ht - t2 };
-      }
       stops.push({
         id, calls: hc, tris: ht, callsMax: Math.max(cMax, hc), trisMax: Math.max(tMax, ht), callsAvg: Math.round(cSum / nS), trisAvg: Math.round(tSum / nS),
         allocKBPerStep: allocN ? (alloc / allocN) / 1024 : 0, programs: progs, sys, by, tops: NAMES ? tops : undefined,

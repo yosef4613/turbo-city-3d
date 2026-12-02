@@ -41,6 +41,7 @@ export function createDiagPanel({ onBench, onCancel, onCopy, onLose, gpu, browse
   const btns = el('div', 'btns');
   const bBench = el('button', 'main', 'בדיקת ביצועים');
   const bCopy = el('button', null, 'העתק דוח');
+  bCopy.title = 'קיצור: F9 (או Ctrl+Shift+D) — גם כשהלוח ממוזער';
   const bLose = el('button', null, 'בדיקת שחזור');
   bLose.title = 'מאבד את הקשר ה-WebGL בכוח ומשחזר אחרי 2 שניות — התמונה צריכה לחזור';
   const msg = el('div', 'msg');
@@ -88,7 +89,11 @@ export function createDiagPanel({ onBench, onCancel, onCopy, onLose, gpu, browse
       live.append(row('קצב (עכשיו)', String(c.fpsNow), fc(c.fpsNow)));
       live.append(row('ממוצע / מינימום (10 שנ׳)', `${f1(c.fps.avg)} / ${f1(c.fps.min)}`, fc(c.fps.min)));
       live.append(row('פריים ארוך / קפיצות', `${Math.round(c.fps.maxMs)} ms / ${c.fps.hitches}`, c.fps.hitches > 3 ? 'warn' : ''));
+      if (c.flow && c.flow.frames) live.append(row('זרימה p95 / p99', `${f1(c.flow.p95)} / ${f1(c.flow.p99)} ms`, c.flow.p99 > 33.4 ? 'warn' : 'good'));
+      if (c.drive) live.append(row('בנהיגה: מעל 33ms לדקה', `${f1(c.drive.over33PerMin)} (p99 ${f1(c.drive.p99)} ms)`, c.drive.over33PerMin > 6 ? 'warn' : 'good'));
       live.append(row('איכות', `${QN[c.quality] || c.quality}${c.auto ? ` · אוטו ${Math.round(c.resScale * 100)}%` : ''}`));
+      if (c.power) live.append(row('חשמל', c.power, /סוללה/.test(c.power) ? 'warn' : ''));
+      if (c.run) live.append(row('מההתחלה: p95 / p99 / מעל 33', `${f1(c.run.p95)} / ${f1(c.run.p99)} ms · ${f1(c.run.o33p)}%`, c.run.o33p > 10 ? 'warn' : ''));
       live.append(row('רזולוציה', `${c.canvas[0]}×${c.canvas[1]} · DPR ${devicePixelRatio} → ${c.pixelRatio}`));
       live.append(row('קריאות ציור / משולשים', `${c.calls} / ${(c.triangles / 1e6).toFixed(2)}M`, c.calls > 900 ? 'warn' : ''));
       live.append(row('גיאומטריות / טקסטורות / שיידרים', `${c.geometries} / ${c.textures} / ${c.programs}`));
@@ -103,6 +108,18 @@ export function createDiagPanel({ onBench, onCancel, onCopy, onLose, gpu, browse
       if (bp) { progText.textContent = `ריצה ${bp.run}/${bp.runs}: ${bp.q}, ${bp.when}`; barI.style.width = Math.round(bp.p * 100) + '%'; }
     },
     showBench(text) { out.style.display = ''; out.textContent = text; },
+    // הודעה קטנה באמצע המסך (גם כשהלוח ממוזער) — למשל "הדוח הועתק" אחרי F9
+    flash(text) {
+      let t = document.getElementById('tc-diag-flash');
+      if (!t) {
+        t = el('div');
+        t.id = 'tc-diag-flash';
+        t.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:100000;background:rgba(20,24,32,.92);color:#fff;font:600 15px system-ui,sans-serif;padding:8px 16px;border-radius:8px;pointer-events:none;direction:rtl';
+        document.body.appendChild(t);
+      }
+      t.textContent = text; t.style.display = '';
+      clearTimeout(t._tm); t._tm = setTimeout(() => { t.style.display = 'none'; }, 2200);
+    },
     el: root,
   };
 }
