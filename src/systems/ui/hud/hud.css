@@ -222,6 +222,7 @@
 .tcui .hud .minimap { left: 24px; bottom: 24px; }
 .tcui .minimap .bezel { position: absolute; inset: -7px; border-radius: 50%; background: conic-gradient(from 200deg, rgba(255, 224, 138, 0.85), rgba(63, 193, 201, 0.75), rgba(255, 224, 138, 0.15), rgba(63, 193, 201, 0.75), rgba(255, 224, 138, 0.85)); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
 .tcui .minimap .bezel::after { content: ''; position: absolute; inset: 1.5px; border-radius: 50%; background: var(--ui-card-solid); }
+.tcui .minimap > canvas.mmcomp { transform-origin: 50% 50%; will-change: transform; }
 .tcui .minimap .ring { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 18px rgba(0, 0, 0, 0.35); }
 .tcui .hud .district { left: 246px; }
 

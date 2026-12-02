@@ -19,7 +19,7 @@ export function createSpeedo(U) {
   const nlab = h('div', { class: 'nlab' }, iconEl('bolt', 12, tok['tc-blue']), h('span', { text: 'ניטרו' }));
   const el = h('div', { class: 'speedo hide-cine' }, sp.c, h('div', { class: 'read' }, speedEl, unitEl), gearEl, nlab);
 
-  let stat = null, statKey = '', last = '';
+  let stat = null, statKey = '', last = '', grad = null;
   const turq = tok['ui-turq'] || tok['tc-blue'];
 
   function buildStatic(vmax) {
@@ -89,7 +89,7 @@ export function createSpeedo(U) {
     if (key === last) return;
     last = key;
     const sk = S.vmax + ':' + (U.fontKey || 0);
-    if (!stat || statKey !== sk) { stat = buildStatic(S.vmax); statKey = sk; }
+    if (!stat || statKey !== sk) { stat = buildStatic(S.vmax); statKey = sk; grad = null; }
     const g = sp.g, vmax = S.vmax;
     g.clearRect(0, 0, SP, SP);
     g.drawImage(stat, 0, 0, SP, SP);
@@ -99,11 +99,15 @@ export function createSpeedo(U) {
     const ae = A0 + SWEEP * f;
     if (f > 0.002) {
       // הקשת: טורקיז → כחול → זהב, עם הילה זולה (קו רחב ושקוף — בלי shadowBlur)
-      const gr = g.createConicGradient(A0, 0, 0);
-      gr.addColorStop(0, turq);
-      gr.addColorStop(0.4, tok['tc-blue']);
-      gr.addColorStop(0.68, tok['tc-gold']);
-      gr.addColorStop(0.75, tok['tc-red']);
+      // המעבר נבנה פעם אחת (במערכת הצירים של המרכז — אותה בכל ציור)
+      if (!grad) {
+        grad = g.createConicGradient(A0, 0, 0);
+        grad.addColorStop(0, turq);
+        grad.addColorStop(0.4, tok['tc-blue']);
+        grad.addColorStop(0.68, tok['tc-gold']);
+        grad.addColorStop(0.75, tok['tc-red']);
+      }
+      const gr = grad;
       g.lineCap = 'butt';
       g.strokeStyle = rgba(tok['tc-blue'], 0.16);
       g.lineWidth = 16;

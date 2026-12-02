@@ -63,7 +63,46 @@ export function createHud(U) {
   // הבסיס מוצג כקנבס ב-DOM ומסובב ב-CSS (transform — בקומפוזיטור, בלי לצייר מחדש בכל פריים); מעליו — שכבת סמנים
   off.c.className = 'mmbase';
   const mmClip = h('div', { class: 'mmclip' }, off.c, h('i', { class: 'mmvig' }));
-  const minimap = h('div', { class: 'minimap hide-cine' }, h('i', { class: 'bezel' }), mmClip, mm.c, h('div', { class: 'ring' }));
+  // r7-hud: טבעת המצפן (פס כהה ושנתות, צפון למעלה) — קנבס קבוע שמסתובב ב-CSS; האותיות — ספרייטים מוכנים (בלי fillText בכל ציור)
+  const comp = hiCanvas(MM, MM, 'mmcomp');
+  let compKey = '';
+  const compSpr = {};
+  function buildCompass() {
+    const g = comp.g, c = MM / 2, R = c - 2;
+    g.clearRect(0, 0, MM, MM);
+    g.save();
+    g.translate(c, c);
+    g.lineWidth = 13;
+    g.strokeStyle = rgba(tok['tc-bg'], 0.55);
+    g.beginPath(); g.arc(0, 0, R - 6.5, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 24; i++) {
+      if (i % 6 === 0) continue; // במקום הרוחות — אותיות
+      const a = -Math.PI / 2 + (i * Math.PI) / 12;
+      const big = i % 3 === 0;
+      const r0 = R - (big ? 9 : 5), r1 = R - 1.5;
+      g.strokeStyle = big ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.25)';
+      g.lineWidth = big ? 1.6 : 1;
+      g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke();
+    }
+    g.restore();
+    ['צ', 'מז', 'ד', 'מע'].forEach((t, i) => {
+      const L = hiCanvas(20, 20), q = L.g;
+      q.textAlign = 'center'; q.textBaseline = 'middle';
+      if (!i) {
+        q.fillStyle = tok['tc-gold'];
+        q.beginPath(); q.arc(10, 10, 9, 0, Math.PI * 2); q.fill();
+        q.fillStyle = tok['tc-bg'];
+        q.font = '800 11px ' + tok['tc-font'];
+      } else {
+        q.fillStyle = rgba(tok['tc-ink'], 0.78);
+        q.font = '600 9px ' + tok['tc-font'];
+      }
+      q.fillText(t, 10, 10.5);
+      compSpr[i] = L.c;
+    });
+    compKey = String(U.fontKey || 0);
+  }
+  const minimap = h('div', { class: 'minimap hide-cine' }, h('i', { class: 'bezel' }), mmClip, comp.c, mm.c, h('div', { class: 'ring' }));
   root.append(minimap, district);
 
   // ---- כרזות, התראות
@@ -336,39 +375,14 @@ export function createHud(U) {
         poiDot(g, sx, sy, p, 8);
       }
     }
-    // r7-hud: מצפן — טבעת כהה בשפה עם שנתות כל 15° (ארוכות בכל 45°), שמסתובבת עם המפה; "צ" בתג זהב ושאר הרוחות קטנות
-    g.save();
-    g.translate(c, c);
-    g.lineWidth = 13;
-    g.strokeStyle = rgba(tok['tc-bg'], 0.55);
-    g.beginPath(); g.arc(0, 0, R - 6.5, 0, Math.PI * 2); g.stroke();
-    for (let i = 0; i < 24; i++) {
-      const a = rot - Math.PI / 2 + (i * Math.PI) / 12;
-      if (i % 6 === 0) continue; // במקום הרוחות — אותיות
-      const big = i % 3 === 0;
-      const r0 = R - (big ? 9 : 5), r1 = R - 1.5;
-      g.strokeStyle = big ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.25)';
-      g.lineWidth = big ? 1.6 : 1;
-      g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke();
-    }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    const CARD = ['צ', 'מז', 'ד', 'מע'];
+    // r7-hud: מצפן — הטבעת מסתובבת ב-CSS (בקומפוזיטור), והאותיות (ספרייטים) זקופות על הטבעת
+    if (compKey !== String(U.fontKey || 0)) buildCompass();
+    const ct = `rotate(${rot.toFixed(4)}rad)`;
+    if (comp.c.style.transform !== ct) comp.c.style.transform = ct;
     for (let i = 0; i < 4; i++) {
       const a = rot - Math.PI / 2 + (i * Math.PI) / 2;
-      const x = Math.cos(a) * (R - 7), y = Math.sin(a) * (R - 7);
-      if (i === 0) {
-        g.fillStyle = tok['tc-gold'];
-        g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
-        g.fillStyle = tok['tc-bg'];
-        g.font = '800 11px ' + tok['tc-font'];
-        g.fillText('צ', x, y + 0.5);
-      } else {
-        g.fillStyle = rgba(tok['tc-ink'], 0.78);
-        g.font = '600 9px ' + tok['tc-font'];
-        g.fillText(CARD[i], x, y + 0.5);
-      }
+      g.drawImage(compSpr[i], c + Math.cos(a) * (R - 7) - 10, c + Math.sin(a) * (R - 7) - 10, 20, 20);
     }
-    g.restore();
     // סמנים ויעד: בתוך העיגול — במקום; מחוץ — על השפה
     for (const m of marks) {
       let [sx, sy] = toScreen(cam, m.x, m.z);
