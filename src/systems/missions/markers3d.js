@@ -36,6 +36,8 @@ void main(){
     float a = pow(max(0.0, 1.0 - r), 2.2) * uAlpha;
     gl_FragColor = vec4(uColor * 1.5, a);
   }
+  // כל הענפים: בלי טון (toneMapped:false), הקידוד ל-sRGB — בציור הישיר ב-low (במאגר של postfx — כלום)
+  #include <colorspace_fragment>
 }`;
 
 function mat(kind, color, extra = {}) {

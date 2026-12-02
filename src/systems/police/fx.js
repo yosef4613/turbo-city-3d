@@ -226,6 +226,9 @@ function coneMaterial() {
         float fall = pow(1.0 - clamp(vH,0.0,1.0), 1.35) * 0.85 + 0.15;
         float a = uOpacity * edge * fall;
         gl_FragColor = vec4(uColor * a, a);
+        // הטון וה-sRGB — בציור הישיר ב-low (במאגר של postfx three מבטל את שניהם)
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
 }
