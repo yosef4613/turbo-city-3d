@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
 import { plateAtlas, plateCell, PLATE_CELL } from './plates.js';
+import { LOOK } from './geo.js';
+import { vehicleHook } from './look.js';
 
 export const MAX_DENTS = 4;
 
@@ -68,10 +70,10 @@ export function fallbackEnv(renderer) {
 // ---- דלת נפתחת בשיידר: קודקודים עם aDoor (1 שמאל, 2 ימין) מסתובבים סביב ציר אנכי בקצה הקדמי ----
 // uDoor = (z הציר, |x| הציר, זווית שמאל, זווית ימין)
 const DOOR_N = `#include <beginnormal_vertex>
-  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
     objectNormal = vec3(objectNormal.x * dc + objectNormal.z * dn, objectNormal.y, -objectNormal.x * dn + objectNormal.z * dc); }`;
 const DOOR_P = `
-  if (aDoor > 0.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
+  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
     vec3 pv = vec3(dsg * uDoor.y, 0.0, uDoor.x); vec3 dq = transformed - pv;
     transformed = pv + vec3(dq.x * dc + dq.z * dn, dq.y, -dq.x * dn + dq.z * dc); }`;
 const DOOR_DECL = 'attribute float aDoor;\nuniform vec4 uDoor;\n';
@@ -118,13 +120,18 @@ export function paintMaterial(color, env, type) {
   });
   const dentP = [], dentD = [];
   for (let i = 0; i < MAX_DENTS; i++) { dentP.push(new THREE.Vector4(0, 0, 0, 0)); dentD.push(new THREE.Vector4(0, 0, 0, 0)); }
-  const U = { uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  // uOcc — הנהג (קודקודים עם aDoor = 3) מוצג (1) או מוסתר (0); נקבע ב-look.js לפני כל ציור
+  const U = { uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcc: { value: 1 } };
   m.userData.U = U;
+  const lk = LOOK.get(type);
+  m.userData.seat = lk && lk.seat ? lk.seat : null;
+  m.onBeforeRender = (r, scene, camera, g, obj) => vehicleHook(m, scene, camera, obj);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = DOOR_DECL + `attribute vec4 aPaint;\nvarying vec4 vPaint;\nvarying float vDent;\nuniform vec4 uDentP[${MAX_DENTS}];\nuniform vec4 uDentD[${MAX_DENTS}];\n` + sh.vertexShader
+    sh.vertexShader = DOOR_DECL + `attribute vec4 aPaint;\nvarying vec4 vPaint;\nvarying float vDent;\nuniform vec4 uDentP[${MAX_DENTS}];\nuniform vec4 uDentD[${MAX_DENTS}];\nuniform float uOcc;\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', DOOR_N)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${DOOR_P}
+        if (aDoor > 2.5 && uOcc < 0.5) transformed = vec3(0.0, -50.0, 0.0);
         vPaint = aPaint; vDent = 0.0;
         for (int i = 0; i < ${MAX_DENTS}; i++) {
           float rr = uDentD[i].w;

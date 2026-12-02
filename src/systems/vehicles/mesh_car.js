@@ -2,7 +2,7 @@
 // ופרטים לכל דגם (ניידת, מונית, אמבולנס, כבאית, אוטובוס, משאית, גרר). הצירים המקומיים: x ימינה, y למעלה, z אחורה (החרטום ב-‎-L/2),
 // הראשית — על הקרקע מתחת למרכז הרכב. התוצאה: shell (צבע), glass, detail, lights, glow + נקודות הגלגלים.
 import * as THREE from 'three';
-import { GeoBuilder, lin, roundRectShape } from './geo.js';
+import { GeoBuilder, lin, roundRectShape, LOOK } from './geo.js';
 import { buildWheel } from './mesh_wheel.js';
 import { buildCabin } from './mesh_cabin.js';
 
@@ -847,7 +847,26 @@ export function buildCar(info, lod = false) {
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
     flame: !lod && glows.ex ? buildFlame(glows.ex) : null,
   };
+  if (!lod) LOOK.set(info.id, lookData(S, info, out.door));
   return out;
+}
+
+// נתוני המראה לחומרים (geo.js LOOK): מושב הנהג (כמו seat() ב-index.js), הקשתות, מרווחי הדלתות
+function lookData(S, info, door) {
+  const dm = info.d, L = info.len;
+  const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
+  const big = info.kind !== 'car' || info.h > 2.2;
+  const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
+  const gapsSide = [], gapsTop = [];
+  if (info.kind === 'car') {
+    const ds = info.ds;
+    let edges = [];
+    if (info.doors) for (const [x0, x1] of info.doors) edges.push(L - x1, L - x0);
+    else if ((ds.doors || 4) >= 4) edges = [S.k0 + (S.k1 - S.k0) * 0.55, S.dA + dm.wb * 0.5, S.dB - S.r * 1.15];
+    else edges = [S.k0 + (S.k1 - S.k0) * 0.55, S.dA + dm.wb * 0.62];
+    for (const e of edges) gapsSide.push([e - L / 2, dm.gc + 0.2, e - L / 2, dm.belt - 0.015]);
+  }
+  return { seat, gapsSide, gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: info.d.belt, gc: info.d.gc };
 }
 
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)
