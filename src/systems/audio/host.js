@@ -1,7 +1,8 @@
 /* ===== src/systems/audio/host.js — השדרן מרדכי: איזו שורה לומר עכשיו (סבב 2) =====
    השורות: data/radio/mordechai.json (25 קטגוריות). העדיפות: חדשות שקרו במשחק (ניצחון במירוץ, סוף פרק, מרדף, מזג אוויר — בתור, עד 4),
    ואחר כך פתיחה (בפעם הראשונה ובתחילת שעה עגולה של בוקר/ערב/לילה), ואחר כך סבב: מעברים, חדשות העיר, תנועה, ספורט, פרסומות,
-   ומזג האוויר הנוכחי. בכל קטגוריה — סדר מעורבב בלי חזרות עד שנגמרות השורות. {brand} בפרסומות — שם עסק מהעיר (מותגי המחצבה). ===== */
+   ומזג האוויר הנוכחי. בכל קטגוריה — סדר מעורבב בלי חזרות עד שנגמרות השורות. {brand} בפרסומות — שם עסק מהעיר (מותגי המחצבה).
+   pick — שורת חדשות למבזק בתחנות האחרות (flash.js), בלי לשנות את "קול טורבו"; draw — הפרסומת הבאה מאותו סבב (גם בתחנות האחרות). ===== */
 
 /* מותגי העיר לפי מילת מפתח בפרסומת (quarry/brands — השמות בלבד) */
 const BRAND_BY_WORD = [
@@ -21,7 +22,9 @@ export function createHost(data) {
   function take(id) {
     const c = cats.get(id); if (!c || !c.lines.length) return null;
     if (c.i >= c.order.length) { c.order = shuffle(c.lines.length); c.i = 0; }
-    const ln = c.lines[c.order[c.i++]];
+    return mk(c.lines[c.order[c.i++]], id);
+  }
+  function mk(ln, id) {
     let text = ln.text;
     if (text.includes('{brand}')) {
       const w = BRAND_BY_WORD.find(([k]) => text.includes(k));
@@ -32,6 +35,18 @@ export function createHost(data) {
   const weatherCat = (w) => (w === 'rain' ? 'weather_rain' : w === 'storm' ? 'weather_storm' : w === 'fog' ? 'weather_fog' : 'weather_sun');
   const timeCat = (tod) => (tod >= 6 && tod < 11 ? 'morning' : tod >= 17 && tod < 21 ? 'evening' : tod >= 21 || tod < 6 ? 'night' : null);
   return {
+    /** שורה מהקטגוריה למבזק בתחנות האחרות (flash.js) — רק מה ש-ok מאשר (מוקלטת); בלי לגעת בסדר ובתור של "קול טורבו" */
+    pick(cat, ok) {
+      const c = cats.get(cat); if (!c) return null;
+      const L = c.lines.filter((ln) => ln && ln.id && (!ok || ok(ln.id)));
+      return L.length ? mk(L[Math.floor(Math.random() * L.length)], cat) : null;
+    },
+    /** השורה הבאה בסבב המשותף של הקטגוריה ("קול טורבו" לוקחת מאותו סבב — בלי חזרה בין התחנות); רק מה ש-ok מאשר (מוקלטת) */
+    draw(cat, ok) {
+      const c = cats.get(cat); if (!c) return null;
+      for (let n = 0; n < c.lines.length; n++) { const l = take(cat); if (l && l.key && (!ok || ok(l.key))) return l; }
+      return null;
+    },
     /** אירוע במשחק → חדשות (urgent — לומר עכשיו אם אפשר) */
     news(cat, urgent) { if (!cats.has(cat)) return false; if (!news.some((n) => n.cat === cat)) news.push({ cat, urgent: !!urgent }); while (news.length > 4) news.shift(); return true; },
     hasUrgent: () => news.some((n) => n.urgent),

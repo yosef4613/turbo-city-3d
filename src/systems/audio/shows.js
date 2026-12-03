@@ -5,6 +5,7 @@
    - אירוח: זמין מ-afterChapter שלו; משודר "חי" בשעות קבועות במשחק (10:00, 16:00, 21:00). מי שנכנס לרכב / מכוון לתחנה
      באמצע — מצטרף מהמקום שבו התוכנית נמצאת (radio.program). שני הקטעים ברצף, ג׳ינגל לפני ואחרי.
    - פרסומות: בין שירים, אחת ל-2–3 שירים, בלי חזרה מיידית (שקית מעורבבת). ההקלטה הבאה נטענת מראש.
+     takeAd — אותה שקית לתחנות האחרות (flash.js): הפרסומת המוכנה עוברת לשם, והבאה נטענת (סבב אחד לכל התחנות).
    - אין הקלטה לקטע כלשהו — לא משדרים את התוכנית (בלי "קול משחק" לתוכניות ארוכות).
    - קלאסי ושמחה — רק מוזיקה וג׳ינגל (כאן מחזירים null לכל תחנה שאינה kol_turbo). ===== */
 
@@ -108,6 +109,13 @@ export function createShows(o) {
     note('ad', r.ad.id);
     return { kind: 'voice', buf: r.buf, gain: r.gain, title: r.ad.title, ad: r.ad.id };
   }
+  /* פרסומת ארוכה לתחנה אחרת (מבזק הפרסומות, flash.js) — המוכנה מהשקית המשותפת; null — עוד לא נטענה / אין מוקלטות */
+  function takeAd() {
+    if (!adReady) return null;
+    const r = adReady; adReady = null; S.lastAd = r.ad.id; S.aired[r.ad.id] = (S.aired[r.ad.id] || 0) + 1;
+    note('ad:x', r.ad.id);
+    return { id: r.ad.id, key: r.ad.key, text: r.ad.text || '', title: r.ad.title, buf: r.buf, gain: r.gain, char: 'mordechai' };
+  }
   /* הרדיו מתחיל סשן (כניסה לרכב, כוונון לתחנה): תוכנית חיה באמצע? */
   function program(sid) {
     if (sid !== SID || !live) return null;
@@ -118,7 +126,7 @@ export function createShows(o) {
   }
 
   return {
-    setData, chapterDone, hour, update, tick, breakItem, program,
+    setData, chapterDone, hour, update, tick, breakItem, program, takeAd,
     get done() { return S.done; },
     live: () => (live ? { id: live.show.id, kind: live.kind, title: live.title, at: Math.round((now() - live.T0) * 10) / 10, dur: Math.round(live.dur) } : null),
     /* לבדיקה (?test=audio) בלבד */

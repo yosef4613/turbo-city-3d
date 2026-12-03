@@ -1,0 +1,310 @@
+{
+ "version": 1,
+ "note": "שירים מיוטיוב שקול טורבו משמיע מדי פעם בין פודקאסט לפודקאסט (בקשת הבעלים: בני פרידמן, שמחה פרידמן, אבי אילסון). nfOpen=true — הבעלים בדק שהשיר פתוח אצלו (03.12); השאר — מנסים, ואם השיר חסום (לא מתחיל לנגן תוך כמה שניות / שגיאה) מדלגים בשקט וזוכרים. הושמט \"חראשו\" (בתמונה ילדות). netube=true — מופיע ב-netube.co.il (אתר של סרטונים מאושרים בנטפרי) — כנראה פתוח; סדר עדיפות: nfOpen ← netube ← השאר.",
+ "songs": [
+  {
+   "id": "aii3fDdZnrM",
+   "title": "עברי אנכי",
+   "artist": "בני פרידמן",
+   "duration": "4:30",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "MScVEbVjAVc",
+   "title": "תודה",
+   "artist": "בני פרידמן",
+   "duration": "4:27",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "nUY6TMUza6g",
+   "title": "ימה",
+   "artist": "בני פרידמן",
+   "duration": "3:30",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "zCw-h4ikn_c",
+   "title": "לא לפחד",
+   "artist": "בני פרידמן",
+   "duration": "4:01",
+   "nfOpen": true,
+   "netube": true
+  },
+  {
+   "id": "zCa0KTNJCH0",
+   "title": "הריני מקבל",
+   "artist": "בני פרידמן",
+   "duration": "3:31",
+   "nfOpen": true,
+   "netube": false
+  },
+  {
+   "id": "aYKsYDVdPU0",
+   "title": "הכל מלמעלה",
+   "artist": "בני פרידמן",
+   "duration": "3:01",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "u3ZIypuDFoc",
+   "title": "Thinkin' About Thankin'",
+   "artist": "בני פרידמן",
+   "duration": "3:12",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "zGz_eVHddfo",
+   "title": "A Yid",
+   "artist": "בני פרידמן",
+   "duration": "5:01",
+   "nfOpen": true,
+   "netube": false
+  },
+  {
+   "id": "Maz-S05Z2aA",
+   "title": "מי כעמך",
+   "artist": "בני פרידמן",
+   "duration": "3:43",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "xCzkzTR_zd4",
+   "title": "בקרוב (יתגדל)",
+   "artist": "שמחה פרידמן",
+   "duration": "4:24",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "p1dyfxHQ5jo",
+   "title": "לא לפחד",
+   "artist": "שמחה פרידמן",
+   "duration": "3:45",
+   "nfOpen": true,
+   "netube": true
+  },
+  {
+   "id": "C9A2TM5C2WA",
+   "title": "בוא לפה",
+   "artist": "שמחה פרידמן",
+   "duration": "3:25",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "nfEMelrrJFY",
+   "title": "תדליק את האש",
+   "artist": "שמחה פרידמן",
+   "duration": "3:51",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "F9x1_etaEiQ",
+   "title": "מוכנים",
+   "artist": "שמחה פרידמן",
+   "duration": "3:21",
+   "nfOpen": true,
+   "netube": true
+  },
+  {
+   "id": "47pHhH7OAUU",
+   "title": "אם ירצה השם",
+   "artist": "שמחה פרידמן",
+   "duration": "4:28",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "VOPGLw-vrbk",
+   "title": "מאיר בלילה",
+   "artist": "שמחה פרידמן",
+   "duration": "3:36",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "Dm2vCwM_kWs",
+   "title": "לא עוד רגע",
+   "artist": "שמחה פרידמן",
+   "duration": "3:09",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "mVTlbvQ_010",
+   "title": "ילד טרמפולינה",
+   "artist": "שמחה פרידמן",
+   "duration": "4:03",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "pJMXeJRm7cg",
+   "title": "תן לי אור",
+   "artist": "אבי אילסון",
+   "duration": "3:58",
+   "nfOpen": true,
+   "netube": true
+  },
+  {
+   "id": "QvMw_b25qfU",
+   "title": "שיבוא",
+   "artist": "אבי אילסון",
+   "duration": "3:50",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "CK5ZSK3G-r4",
+   "title": "יש לי הכל",
+   "artist": "אבי אילסון",
+   "duration": "3:48",
+   "nfOpen": true,
+   "netube": true
+  },
+  {
+   "id": "YwdKAROtGuY",
+   "title": "ארץ ישראל",
+   "artist": "אבי אילסון",
+   "duration": "3:09",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "zZrsedKH1bg",
+   "title": "שבילים",
+   "artist": "אבי אילסון",
+   "duration": "4:07",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "_OPS5H1VTwI",
+   "title": "ישתבח המלך",
+   "artist": "אבי אילסון",
+   "duration": "3:22",
+   "nfOpen": true,
+   "netube": false
+  },
+  {
+   "id": "uHEOB_X7fAk",
+   "title": "מקום לחלום",
+   "artist": "אבי אילסון",
+   "duration": "3:57",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "4vnrb2y0uD4",
+   "title": "מחילה",
+   "artist": "אבי אילסון",
+   "duration": "4:41",
+   "nfOpen": false,
+   "netube": false
+  },
+  {
+   "id": "qfk12gSqtBw",
+   "title": "בזכותם",
+   "artist": "אבי אילסון",
+   "duration": "5:03",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "SCAXg6Qu4SA",
+   "title": "פריילאך כל הזמן (עם ג׳ואי ניוקומב)",
+   "artist": "בני פרידמן",
+   "duration": "3:10",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "wg3g6yoQROg",
+   "title": "בין כוכבים (עם משה קליין)",
+   "artist": "בני פרידמן",
+   "duration": "3:30",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "_QqPW4AyIBE",
+   "title": "ניסים גלויים",
+   "artist": "בני פרידמן",
+   "duration": "3:13",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "n2AOLypCNEw",
+   "title": "טו טו טו",
+   "artist": "בני פרידמן",
+   "duration": "2:56",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "zyxAQ8RpzPI",
+   "title": "L'chai Olamim (עם מאט דאב ומרדכי שפירא)",
+   "artist": "בני פרידמן",
+   "duration": "2:35",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "Yd4Onv0BAtg",
+   "title": "הקהל (עם עמי כהן)",
+   "artist": "שמחה פרידמן",
+   "duration": "3:50",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "7yxYDcpUtvY",
+   "title": "פורים חסידי — מחרוזת",
+   "artist": "שמחה פרידמן",
+   "duration": "8:14",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "nlwwXhIh46s",
+   "title": "מוכרחים לרקוד",
+   "artist": "שמחה פרידמן",
+   "duration": "3:32",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "-o7RMEKNRE4",
+   "title": "דיבור של הלב (עם מוטי איידנסון)",
+   "artist": "אבי אילסון",
+   "duration": "3:45",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "a6bCSddLXF0",
+   "title": "המלמד תורה (עם אהרל׳ע סאמעט)",
+   "artist": "אבי אילסון",
+   "duration": "4:51",
+   "nfOpen": false,
+   "netube": true
+  },
+  {
+   "id": "93G095E1Hyg",
+   "title": "אורה ושמחה",
+   "artist": "אבי אילסון",
+   "duration": "3:11",
+   "nfOpen": false,
+   "netube": true
+  }
+ ]
+}
