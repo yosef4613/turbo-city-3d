@@ -808,5 +808,13 @@
 "side.race.05.lose.1": "pack_026.js",
 "side.race.06.intro.1": "pack_026.js",
 "side.race.06.win.1": "pack_026.js",
-"side.race.06.lose.1": "pack_026.js"
+"side.race.06.lose.1": "pack_026.js",
+"side.race.07.intro.1": "pack_026.js",
+"side.race.07.win.1": "pack_026.js",
+"side.race.07.lose.1": "pack_026.js",
+"side.race.08.intro.1": "pack_026.js",
+"side.race.08.win.1": "pack_026.js",
+"side.race.08.lose.1": "pack_026.js",
+"side.stunt.01.1": "pack_026.js",
+"side.stunt.02.1": "pack_026.js"
 }
