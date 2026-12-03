@@ -9,7 +9,7 @@
 //    אף פעם שני קולות ברדיו יחד; זמן השידור — מרדכי נשמע יותר מכל דמות אחרת (ההערכה מודפסת).
 // 2) ?test&kt=1&rec=all&ktfast=10 (בשקט, כל השורות "מוקלטות"): פודקאסט אחרי פתיחה של מרדכי, "עכשיו" באפליקציית הרדיו ורשימת הפודקאסטים,
 //    שיר מיוטיוב (נגן שקט) עם הקדמה, "דלג" → הפודקאסט הבא, מבזק דחוף באמצע פודקאסט (עצירה, שורות, המשך), שמירה וטעינה של הסבב.
-// 3) ?test&kt=1 (רק ההקלטות האמיתיות): רק pod_bus מוקלט — השאר "בקרוב"; אחריו — "קול טורבו" הישנה (legacy).
+// 3) ?test&kt=1 (רק ההקלטות האמיתיות): מה שמוקלט לפי QUEUE_shows.json זמין ומתנגן; השאר "בקרוב".
 // 4) ?test&kt=1&yt=1&rec=all + IFrame API מדומה: שיר חסום בקול טורבו — מיד לפודקאסט, בלי הודעה, ונזכר; "רדיו לולי" — שמואל מארח
 //    ("האורח של לולי") בין שירים, השיר הבא מחכה ("שיחה באולפן"); "פרחי שמיים" — "מאחורי השירים".
 // שימוש: node tests/audio/kolturbo.mjs [--no-build] [--headed] [--only=1,2]   (TC3D_DIST — תיקיית בנייה אחרת)
@@ -473,14 +473,20 @@ if (want(2) || want(3) || want(4)) {
       const { page, errors } = await open('?test&kt=1&ktfast=20&seed=4');
       await ev(page, () => { const T = window.__TC3D; T.step(20); T.api('audio').setStation('kol_turbo'); T.step(5); });
       const I = await ev(page, () => window.__TC3D.api('audio').kolTurbo());
+      // ההקלטות האמיתיות משתנות (03.12: רוב הפודקאסטים כבר מוקלטים) — הציפיות מחושבות מ-QUEUE_shows.json
+      const QS = J('data/voices/QUEUE_shows.json').queue;
+      const podDone = (id) => { const ks = QS.filter((x) => x.key.startsWith('shows.pod.' + id.replace(/^pod_/, '') + '.')); return ks.length > 0 && ks.every((x) => x.status === 'done'); };
       const recd = I.pods.filter((p) => p.state !== 'norec' && p.state !== 'locked').map((p) => p.id);
-      ok('רק pod_bus מוקלט — השאר "בקרוב" / "אחרי פרק N"', recd.length === 1 && recd[0] === 'pod_bus' && I.pods.filter((p) => p.state === 'norec').length >= 1, I.pods.map((p) => p.id.replace('pod_', '') + ':' + (p.state || '-')).join(' '));
+      const norec = I.pods.filter((p) => p.state === 'norec').map((p) => p.id);
+      ok('הפודקאסטים המוקלטים זמינים, והלא מוקלטים — "בקרוב" (לפי QUEUE_shows.json)', recd.length >= 1 && recd.every(podDone) && norec.every((id) => !podDone(id)), I.pods.map((p) => p.id.replace('pod_', '') + ':' + (p.state || '-')).join(' '));
       const s0 = await mark(page);
-      const p = await stepUntil(page, 'kt && kt.item && kt.item.id === "pod_bus"', 6000);
-      const lg = await stepUntil(page, 'kt && kt.mode === "legacy"', 30000, 60, 5);
+      const p = await stepUntil(page, 'kt && kt.item && /^pod_/.test(kt.item.id || "")', 6000);
+      const first = await ev(page, () => { const k = window.__TC3D.api('audio').kolTurbo(); return k && k.item ? k.item.id : (window.__TC3D.state().audio.kt || {}).item?.id; });
+      await stepUntil(page, 'false', 1500, 60, 5);
       const E = await since(page, s0);
-      const shown = [...new Set(E.filter((e) => e.type === 'audio:voice-start' && /^shows\./.test(e.p.lineId || '')).map((e) => e.p.lineId))];
-      ok('pod_bus מתנגן (רק הקטעים המוקלטים), ואחריו — "קול טורבו" הישנה', p && lg && shown.length && shown.every((k) => /^shows\.pod\.bus\./.test(k)), shown.join(','));
+      const shown = [...new Set(E.filter((e) => e.type === 'audio:voice-start' && /^shows\.pod\./.test(e.p.lineId || '')).map((e) => e.p.lineId))];
+      const okPod = (k) => { const m = /^shows\.pod\.(.+)\.\d+$/.exec(k); return !!m && podDone('pod_' + m[1]); };
+      ok('פודקאסט מוקלט מתנגן — רק קטעים מוקלטים', p && shown.length >= 1 && shown.every(okPod), (first || '?') + ' · ' + shown.join(','));
       ok('?test&kt=1: אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
       await page.close();
     }
