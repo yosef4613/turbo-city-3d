@@ -483,7 +483,8 @@ try {
     await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kids'); T.step(2); T.emit('activity:stunt', {}); });
     const c1 = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 100 * 60, 60, 5);
     const fc1 = await FS(page);
-    await ev(page, () => { const T = window.__TC3D; T.step(2); T.emit('clock:hour', { hour: 7 }); });
+    // מעבר תחנה (ל"קול טורבו" וחזרה) — המבזק הראשון נגמר; השני (בוקר) מחכה ל-4 דק׳ מהקודם
+    await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); T.step(2); T.api('audio').setStation('kids'); T.step(2); T.emit('clock:hour', { hour: 7 }); });
     const c2 = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 120 * 60, 60, 5);
     const fc2 = await FS(page);
     ok('לא דחוף במלחין: מבזק ראשון יוצא; השני מחכה (פעם ב-4 דק׳)', c1 && fc1.step && !c2 && fc2.queue.some((q) => q.cat === 'morning'), JSON.stringify({ first: fc1.log.slice(-1), q: fc2.queue }));
