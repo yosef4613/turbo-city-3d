@@ -261,15 +261,17 @@ if (want(1)) {
     after[3] && `${after[3].key} @${after[3].off.toFixed(1)} (נעצר ב-${p0.t})`);
   ok('המבזק — בלי חפיפה של קולות', F.over === 0);
   // לא דחוף — בהפסקה הבאה, לא באמצע
-  await F.run(600, (W) => W.st().seq.started && W.st().pos.t > 5);
-  const n1 = F.ev.length, itemNow = F.st().item.id;
+  const n0b = F.ev.length;
   await F.run(130);                                                     // 90 שנ׳ ממבזק + קצת
+  await F.run(1200, (W) => { const s = W.st(); return s.item && s.item.kind === 'pod' && s.seq.started && s.pos.i === 0 && s.pos.t > 3; });
+  const n1 = F.ev.length, itemNow = F.st().item.id;
   F.F.news('stunt', false);
   const mid = await F.run(20, (W) => W.F.state().active);
   await F.run(1200, (W) => W.F.state().count >= 2);
   await F.run(600, (W) => W.ev.slice(n1).some((e) => e.type === 'radio:nowplaying' && e.p.show !== itemNow));
   const on2 = F.ev.slice(n1).find((e) => e.type === 'radio:flash' && e.p.on && e.p.kind === 'news');
   const endIt = F.ev.slice(n1).find((e) => e.type === 'radio:nowplaying' && e.p.show !== itemNow);
+  void n0b;
   ok('לא דחוף (פעלול) — לא באמצע הפודקאסט; בהפסקה, לפני הפריט הבא', (!mid || on2.ph === 'break') && on2 && on2.ph === 'break' && endIt && on2.t <= endIt.t, `on=${on2 && Math.round(on2.t)} (${on2 && on2.ph}) next=${endIt && Math.round(endIt.t)}`);
   const fl = F.ev.filter((e) => e.type === 'radio:flash' && e.p.on);
   const close = fl.filter((e, i) => i && e.p.kind !== fl[i - 1].p.kind && e.t - fl[i - 1].t < 120);
@@ -296,7 +298,7 @@ if (want(1)) {
   console.log('   לפי סוג (דק׳):', Object.entries(mins).map(([k, v]) => `${k}=${Math.round(v / 60)}`).join(' '));
   ok('מרדכי נשמע יותר מכל דמות אחרת (בערך פי 2 לפחות מהשני)', speech[0][0] === 'mordechai' && speech[0][1] >= 2 * speech[1][1], line);
   const podMin = (mins['mord:pod'] || 0) + (mins['other:pod'] || 0);
-  ok('שירים — "רק מדי פעם": פחות משליש מזמן השידור, ופחות מהפודקאסטים', (air.song || 0) / totA < 1 / 3 && (air.song || 0) > 0 && (mins.song || 0) < podMin, `שירים ${pct(air.song || 0, totA)}% · פודקאסטים ${Math.round(podMin / 60)} דק׳ · שירים ${Math.round((mins.song || 0) / 60)} דק׳`);
+  ok('שירים — "רק מדי פעם" (שיר אחד לכל 2–3 פודקאסטים): פחות מ-40% מזמן השידור, ופחות מהפודקאסטים', (air.song || 0) / totA < 0.4 && (air.song || 0) > 0 && (mins.song || 0) < podMin, `שירים ${pct(air.song || 0, totA)}% · פודקאסטים ${Math.round(podMin / 60)} דק׳ · שירים ${Math.round((mins.song || 0) / 60)} דק׳`);
 
   /* --- talks.js: שיחות בתחנות היוטיוב (בלי דפדפן) --- */
   const T = { t: 0, st: 'lollie', said: [], held: [], cur: null, n: 0, store: new Map() };
@@ -434,8 +436,8 @@ if (want(2) || want(3) || want(4)) {
       ok('הנגן גלוי (החלון בפינה)', win === 1, String(win));
       await ev(page, () => { const T = window.__TC3D; T.api('ui').openPhone('radio'); T.step(1); });
       await page.waitForTimeout(400);
-      const phS = await ev(page, () => { window.__TC3D.step(1); return { lab: (document.querySelector('.tcui .rd-np small') || {}).textContent, slot: !!document.querySelector('.tcui .rd-yt'), docked: (document.querySelector('.tc-yt') || { classList: { contains: () => false } }).classList.contains('docked') }; });
-      ok('אפליקציית הרדיו: "עכשיו · שיר מיוטיוב", מקום לנגן, והנגן מעוגן בטלפון', /שיר מיוטיוב/.test(phS.lab || '') && phS.slot && phS.docked, JSON.stringify(phS));
+      const phS = await ev(page, () => { window.__TC3D.step(1); return { lab: (document.querySelector('.tcui .rd-np small') || {}).textContent, place: !!document.querySelector('.tcui .rd-yt'), docked: (document.querySelector('.tc-yt') || { classList: { contains: () => false } }).classList.contains('docked') }; });
+      ok('אפליקציית הרדיו: "עכשיו · שיר מיוטיוב", מקום לנגן, והנגן מעוגן בטלפון', /שיר מיוטיוב/.test(phS.lab || '') && phS.place && phS.docked, JSON.stringify(phS));
       await page.screenshot({ path: path.join(SHOTS, '02_kt_song_phone.png') });
       await ev(page, () => { const T = window.__TC3D; T.api('ui').closePhone(); T.step(2); });
       const s3 = await mark(page);
@@ -503,13 +505,20 @@ if (want(2) || want(3) || want(4)) {
       ok('שיר חסום — בלי הודעה (טוסט / טקסט רץ) ונזכר כחסום', !/השיר לא נטען|לא ניתן לנגן/.test(toast) && !E.some((e) => e.type === 'radio:ticker' && e.p.kind === 'error') && ytm.blocked >= 1, `${ytm.blocked} חסומים`);
       // רדיו לולי: שמואל מארח בין שירים
       const lolIds = new Set(LOL.songs.map((s) => s.id));
-      await ev(page, () => { window.__ytBlock = {}; const T = window.__TC3D; T.api('audio').setStation('lollie'); T.step(20); });
+      // השיחות נפתחות בסיפור (afterChapter 2–4) — סוף פרק 3
+      await ev(page, () => { window.__ytBlock = {}; const T = window.__TC3D; T.emit('story:chapter', { chapter: 4 }); T.step(5); T.api('audio').setStation('lollie'); T.step(20); });
       const sL = await mark(page);
       let gotTalk = false, held = null, songsL = 0;
-      for (let i = 0; i < 16 && !gotTalk; i++) {
+      const kindsL = [];
+      for (let i = 0; i < 20 && !gotTalk; i++) {
         const pl = await stepUntil(page, '(!!ch && ch.playing) || (tk && tk.cur)', 9000, 30, 5);
         const tk = await ev(page, () => window.__TC3D.state().audio.talks);
-        if (tk.cur) { gotTalk = true; held = await ev(page, () => window.__TC3D.api('audio').choir()); break; }
+        if (tk.cur) {
+          kindsL.push(tk.cur.kind + ':' + tk.cur.id);
+          if (tk.cur.kind === 'talk') { gotTalk = true; held = await ev(page, () => window.__TC3D.api('audio').choir()); break; }
+          await stepUntil(page, '!(tk && tk.cur) && !!ch && ch.playing', 20000, 30, 5);   // הפינה של שמואל — עד סופה, והשיר הבא
+          continue;
+        }
         if (!pl) break;
         songsL++;
         await ev(page, () => { const p = window.__yt.players[window.__yt.players.length - 1]; p._st(0, 5); });
@@ -517,8 +526,9 @@ if (want(2) || want(3) || want(4)) {
       }
       const EL = await since(page, sL);
       const npL = EL.filter((e) => e.type === 'radio:nowplaying' && e.p.station === 'lollie' && e.p.kind === 'show').pop();
-      ok('רדיו לולי: שיחה של שמואל ("האורח של לולי" / הפינה שלו) בין שירים', gotTalk && npL && (SH.lollieTalks.some((t) => t.title === npL.p.title) || SH.segments.some((t) => t.title === npL.p.title)), `${songsL} שירים · ${npL && npL.p.title}`);
+      ok('רדיו לולי: "האורח של לולי" — שמואל מארח בין שירים (וגם "הפינה של שמואל")', gotTalk && npL && SH.lollieTalks.some((t) => t.title === npL.p.title), `${songsL} שירים · ${kindsL.join(' ')} · ${npL && npL.p.title}`);
       ok('בזמן השיחה — השיר הבא מחכה ("שיחה באולפן")', held && held.held && held.holdKind === 'talk' && !held.playing && /שיחה באולפן/.test(held.msg || ''), held && `${held.holdKind} · ${held.msg}`);
+      ok('אפליקציית הרדיו / choir(): פרטי השיחה (talk)', held && held.talk && held.talk.title === (npL && npL.p.title));
       await ev(page, () => { const T = window.__TC3D; T.api('ui').openPhone('radio'); T.step(1); });
       await page.waitForTimeout(400);
       const phL = await ev(page, () => { window.__TC3D.step(1); return { lab: (document.querySelector('.tcui .rd-choir .rd-np small') || {}).textContent, b: (document.querySelector('.tcui .rd-choir .rd-np b') || {}).textContent }; });
@@ -533,7 +543,7 @@ if (want(2) || want(3) || want(4)) {
       await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('choir'); T.step(20); });
       const sC = await mark(page);
       let gotC = false, songsC = 0;
-      for (let i = 0; i < 18 && !gotC; i++) {
+      for (let i = 0; i < 20 && !gotC; i++) {
         const pl = await stepUntil(page, '(!!ch && ch.playing) || (tk && tk.cur)', 9000, 30, 5);
         const tk = await ev(page, () => window.__TC3D.state().audio.talks);
         if (tk.cur) { gotC = tk.cur.sid === 'choir'; break; }

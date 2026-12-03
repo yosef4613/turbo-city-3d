@@ -72,8 +72,8 @@ export default function radioApp(K) {
     const col = s.color || tok['tc-gold'];
     const n = I.now || {}, song = n.kind === 'song', out = [];
     if (song) {
-      const slot = h('div', { class: 'rd-yt', vars: { '--st': col } }, h('div', { class: 'rd-yt-ph' }, iconEl('radio', 30, col), h('small', { text: 'הנגן של יוטיוב — כאן' })));
-      R.slot = slot; out.push(slot);
+      const place = h('div', { class: 'rd-yt', vars: { '--st': col } }, h('div', { class: 'rd-yt-ph' }, iconEl('radio', 30, col), h('small', { text: 'הנגן של יוטיוב — כאן' })));
+      R.slot = place; out.push(place);
     } else R.slot = null;
     queueMicrotask(dockNow);
     let lab = 'עכשיו', title = n.title || '', sub = '';

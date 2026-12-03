@@ -60,10 +60,10 @@ const splitTitle = (t) => { const m = /^([^:]{2,40}):\s*(.+)$/.exec(String(t || 
  */
 export function createKolTurbo(o) {
   const D = { pods: [], segs: [], songs: [] };
-  const P0 = () => ({ heard: [], last: null, lastAt: {}, listen: 0, segHeard: [], segLast: null, songHeard: [], lastSong: null, slots: 0,
+  const P0 = () => ({ heard: [], last: null, lastAt: {}, listen: 0, segHeard: [], segLast: null, songHeard: [], lastSong: null, songN: 0,
     gSong: 0, gSeg: 0, songNext: rndIn(SONG_EVERY), segNext: rndIn(SEG_EVERY), rot: 0, intro: 0, cur: null, played: 0, mins: {} });
   let P = P0();
-  const R = { mode: null, phase: 'idle', item: null, slot: null, B: null, held: false, heldWhy: '', lastKind: null, opened: false, wasL: false,
+  const R = { mode: null, phase: 'idle', item: null, trk: null, B: null, held: false, heldWhy: '', lastKind: null, opened: false, wasL: false,
     muted: false, want: false, ytDownAt: -1e9, keepAt: 0, lastTime: null, log: [], stamp: 0 };
   const note = (k, x) => { R.log.push({ k, x: x || '', t: Math.round(P.listen) }); if (R.log.length > LOG_MAX) R.log.shift(); };
   const tnow = (audio) => o.now(audio);
@@ -76,7 +76,7 @@ export function createKolTurbo(o) {
     const num = (x, def) => (Number.isFinite(+x) ? +x : def);
     const out = { ...d, heard: arr(s.heard), segHeard: arr(s.segHeard), songHeard: arr(s.songHeard), last: typeof s.last === 'string' ? s.last : null,
       segLast: typeof s.segLast === 'string' ? s.segLast : null, lastSong: typeof s.lastSong === 'string' ? s.lastSong : null,
-      listen: Math.max(0, num(s.listen, 0)), slots: num(s.slots, 0) | 0, gSong: num(s.gSong, 0) | 0, gSeg: num(s.gSeg, 0) | 0,
+      listen: Math.max(0, num(s.listen, 0)), songN: num(s.songN, 0) | 0, gSong: num(s.gSong, 0) | 0, gSeg: num(s.gSeg, 0) | 0,
       songNext: num(s.songNext, d.songNext) | 0, segNext: num(s.segNext, d.segNext) | 0, rot: num(s.rot, 0) | 0, intro: num(s.intro, 0) | 0, played: num(s.played, 0) | 0 };
     out.lastAt = {}; if (s.lastAt && typeof s.lastAt === 'object') for (const [k, v] of Object.entries(s.lastAt)) if (Number.isFinite(+v)) out.lastAt[k] = +v;
     out.mins = {}; if (s.mins && typeof s.mins === 'object') for (const [k, v] of Object.entries(s.mins)) if (Number.isFinite(+v)) out.mins[k] = +v;
@@ -147,14 +147,14 @@ export function createKolTurbo(o) {
   function takeSong() {
     const open = songOpen(); if (!open.length) return null;
     const G = open.filter(good), U = open.filter((s) => !good(s));
-    const explore = U.length && (!G.length || P.slots % EXPLORE_EVERY === EXPLORE_EVERY - 1);
-    let pool = explore ? (U.some((s) => s.netube) ? U.filter((s) => s.netube) : U) : G;
+    const explore = U.length && (!G.length || P.songN % EXPLORE_EVERY === EXPLORE_EVERY - 1);
+    let cands = explore ? (U.some((s) => s.netube) ? U.filter((s) => s.netube) : U) : G;
     const H = new Set(P.songHeard);
-    let c = pool.filter((s) => !H.has(s.id) && s.id !== P.lastSong);
-    if (!c.length) { const ids = new Set(pool.map((s) => s.id)); P.songHeard = P.songHeard.filter((id) => !ids.has(id)); c = pool.filter((s) => s.id !== P.lastSong); }
-    if (!c.length) c = pool;
+    let c = cands.filter((s) => !H.has(s.id) && s.id !== P.lastSong);
+    if (!c.length) { const ids = new Set(cands.map((s) => s.id)); P.songHeard = P.songHeard.filter((id) => !ids.has(id)); c = cands.filter((s) => s.id !== P.lastSong); }
+    if (!c.length) c = cands;
     const s = c[Math.floor(Math.random() * c.length)];
-    P.slots++; P.lastSong = s.id; P.songHeard.push(s.id); if (P.songHeard.length > 200) P.songHeard.shift();
+    P.songN++; P.lastSong = s.id; P.songHeard.push(s.id); if (P.songHeard.length > 200) P.songHeard.shift();
     return s;
   }
   function songIntro() {
@@ -285,50 +285,50 @@ export function createKolTurbo(o) {
   function startSong(next) {
     const song = next.song, intro = next.intro && next.intro.key ? { key: next.intro.key } : null;
     R.phase = 'song'; R.item = null;
-    const slot = { song, id: song.id, first: null, done: false, playing: false, t0: P.listen, c: null };
-    R.slot = slot;
+    const trk = { song, id: song.id, first: null, done: false, playing: false, t0: P.listen, c: null };
+    R.trk = trk;
     note('song', song.id);
     const hooks = {
       /* כל אירוע של הנגן: הודעות שגיאה — לא מציגים (שיר חסום — בשקט); שיר אחר / נכשל — הפריט נגמר */
       emit(t, p) {
         if (t === 'radio:ticker' && p && (p.kind === 'error' || p.kind === 'info')) {
           // "השיר לא נטען" — לא מציגים; הנגן עצמו לא עלה (phase fail / gone) — יוטיוב כנראה חסום כאן; אחרת — השיר הזה
-          if (p.kind === 'error' && R.slot === slot && !slot.done) {
-            let ph = ''; try { ph = slot.c ? slot.c.info(false).phase : ''; } catch (e) { ph = ''; }
-            queueMicrotask(() => songDone(slot, ph === 'fail' || ph === 'gone' ? 'fail' : 'blocked'));
+          if (p.kind === 'error' && R.trk === trk && !trk.done) {
+            let ph = ''; try { ph = trk.c ? trk.c.info(false).phase : ''; } catch (e) { ph = ''; }
+            queueMicrotask(() => songDone(trk, ph === 'fail' || ph === 'gone' ? 'fail' : 'blocked'));
           }
           return;
         }
-        if (t === 'radio:choir' && p && R.slot === slot && !slot.done && p.on) {
-          if (p.phase === 'fail' || p.phase === 'gone') { queueMicrotask(() => songDone(slot, 'fail')); }
-          else if (p.id && p.id !== slot.id) queueMicrotask(() => songDone(slot, 'moved'));
+        if (t === 'radio:choir' && p && R.trk === trk && !trk.done && p.on) {
+          if (p.phase === 'fail' || p.phase === 'gone') { queueMicrotask(() => songDone(trk, 'fail')); }
+          else if (p.id && p.id !== trk.id) queueMicrotask(() => songDone(trk, 'moved'));
         }
-        if (t === 'radio:nowplaying' && R.slot === slot) {
-          if (slot.playing) { queueMicrotask(() => songDone(slot, 'end')); return; }   // אותו שיר מתחיל שוב (onBreak לא נקרא) — נגמר
-          slot.playing = true; note('play', slot.id);
+        if (t === 'radio:nowplaying' && R.trk === trk) {
+          if (trk.playing) { queueMicrotask(() => songDone(trk, 'end')); return; }   // אותו שיר מתחיל שוב (onBreak לא נקרא) — נגמר
+          trk.playing = true; note('play', trk.id);
         }
         o.emit(t, p);
       },
-      blocked() { if (R.slot === slot) queueMicrotask(() => songDone(slot, 'blocked')); },
-      giveUp() { if (R.slot === slot) songDone(slot, 'fail'); },
-      onBreak() { if (R.slot !== slot) return false; songDone(slot, 'end'); return true; },
+      blocked() { if (R.trk === trk) queueMicrotask(() => songDone(trk, 'blocked')); },
+      giveUp() { if (R.trk === trk) songDone(trk, 'fail'); },
+      onBreak() { if (R.trk !== trk) return false; songDone(trk, 'end'); return true; },
     };
     let c = null;
     try { c = o.makeChoir(song, intro, hooks); } catch (e) { c = null; }
-    if (!c) { R.slot = null; R.lastKind = 'song'; beginBreak({ quick: true }); return; }
-    slot.c = c;
-    Promise.resolve().then(() => c.start()).catch(() => { if (R.slot === slot) songDone(slot, 'fail'); });
+    if (!c) { R.trk = null; R.lastKind = 'song'; beginBreak({ quick: true }); return; }
+    trk.c = c;
+    Promise.resolve().then(() => c.start()).catch(() => { if (R.trk === trk) songDone(trk, 'fail'); });
   }
-  function songDone(slot, why) {
-    if (!slot || slot.done) return;
-    slot.done = true;
-    const c = slot.c;
+  function songDone(trk, why) {
+    if (!trk || trk.done) return;
+    trk.done = true;
+    const c = trk.c;
     if (c) queueMicrotask(() => { try { c.stop(); } catch (e) { /* */ } });
-    if (R.slot !== slot) return;
-    R.slot = null;
+    if (R.trk !== trk) return;
+    R.trk = null;
     if (why === 'fail') R.ytDownAt = P.listen;                     // יוטיוב לא עלה כאן — בלי שירים לזמן מה
     R.lastKind = 'song';
-    keep(); note('song:' + why, slot.id);
+    keep(); note('song:' + why, trk.id);
     if (why === 'abort') { R.phase = 'idle'; return; }
     const quick = why === 'blocked' || why === 'fail';               // שיר חסום — מיד לפודקאסט הבא, בלי הודעה ובלי מעבר
     if (R.mode === 'pod' && o.listening() && o.canPlay()) beginBreak({ quick }); else R.phase = 'idle';
@@ -382,13 +382,13 @@ export function createKolTurbo(o) {
       const B = R.B;
       if (B.voice && tnow(false) > B.until) { const v = B.voice; B.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
       if (!B.voice) stepBreak();
-    } else if (R.phase === 'song' && !R.slot) beginBreak({ quick: true });
+    } else if (R.phase === 'song' && !R.trk) beginBreak({ quick: true });
     // המקום בפודקאסט — לשמירה (טעינה / רענון הדף ממשיכים מאותה נקודה)
     if (R.item && R.item.kind === 'pod' && P.listen - R.keepAt >= KEEP_EVERY) { R.keepAt = P.listen; keepPos(); }
     // זמן שידור לפי סוג (לבדיקה ולדוח: כמה מרדכי נשמע) — פריט עם / בלי מרדכי, שיר, שורות המעבר שלו, מבזק / פרסומת
     const f = o.flash ? o.flash() : null;
     const k = f && f.active && f.station === SID ? 'mord:' + (f.kind || 'news') : R.item ? (R.item.mord ? 'mord' : 'other') + ':' + R.item.kind
-      : R.slot ? 'song' : R.B && R.B.voice ? 'mord:line' : null;
+      : R.trk ? 'song' : R.B && R.B.voice ? 'mord:line' : null;
     if (k && dt) P.mins[k] = Math.round(((P.mins[k] || 0) + dt) * 10) / 10;
   }
 
@@ -403,7 +403,7 @@ export function createKolTurbo(o) {
     songStart() { if (R.mode === 'legacy' && R.want) { takeover(); return true; } return false; },
     /** מעבר תחנה (מכל תחנה לכל תחנה): שיר — נגמר; פודקאסט — נעצר וממשיך כשחוזרים; מרדכי — בפתיחה כשחוזרים */
     stationChanged() {
-      if (R.slot) songDone(R.slot, 'abort');
+      if (R.trk) songDone(R.trk, 'abort');
       if (R.phase === 'break') { if (R.B && R.B.voice) { const v = R.B.voice; try { o.stopVoice(v); } catch (e) { /* */ } } R.B = null; R.phase = 'idle'; }
       if (R.phase === 'item') { seq.pause(); keepPos(); }
       R.opened = false; R.wasL = false; R.held = false;
@@ -416,21 +416,21 @@ export function createKolTurbo(o) {
       R.held = on; R.heldWhy = on ? why || 'news' : '';
       if (on) {
         if (R.phase === 'item') seq.pause();
-        else if (R.phase === 'song' && R.slot && R.slot.c) R.slot.c.hold(true, why);
+        else if (R.phase === 'song' && R.trk && R.trk.c) R.trk.c.hold(true, why);
         else if (R.phase === 'break' && R.B) R.B.waitFlash = true;
         note('hold', why);
         return;
       }
       note('unhold', why);
       if (R.phase === 'item') { if (o.listening() && o.canPlay()) seq.resume(); }
-      else if (R.phase === 'song' && R.slot && R.slot.c) R.slot.c.hold(false, why);
+      else if (R.phase === 'song' && R.trk && R.trk.c) R.trk.c.hold(false, why);
       else if (R.phase === 'break' && R.B) { R.B.waitFlash = false; stepBreak(); }
     },
     /** מבזק דחוף יכול להתחיל עכשיו: פודקאסט / פינה מתנגנים, או שיר מתנגן */
     canHold() {
       if (R.held || !o.listening() || !o.canPlay()) return false;
       if (R.phase === 'item') return seq.playing;
-      if (R.phase === 'song') return !!(R.slot && R.slot.c && R.slot.c.canHold());
+      if (R.phase === 'song') return !!(R.trk && R.trk.c && R.trk.c.canHold());
       return false;
     },
     /** שורות הפתיחה / החזרה של המבזק: בהפסקה — בלי (מרדכי הוא השדרן); באמצע פודקאסט — שלנו; באמצע שיר — null (flash.json) */
@@ -443,18 +443,18 @@ export function createKolTurbo(o) {
     },
     /** "דלג" (באפליקציה / בחלון): השיר נגמר — ממשיכים לפריט הבא */
     skip() {
-      if (R.slot) { songDone(R.slot, 'skip'); return true; }
+      if (R.trk) { songDone(R.trk, 'skip'); return true; }
       return false;
     },
     /** מופע הנגן של השיר הנוכחי (choir.js) — או null */
-    choir: () => (R.slot && R.slot.c ? R.slot.c : null),
+    choir: () => (R.trk && R.trk.c ? R.trk.c : null),
     /** מה מתנגן עכשיו בקול טורבו (במצב פודקאסטים) — לאפליקציית הרדיו */
     nowPlaying() {
       if (R.mode !== 'pod') return null;
       const f = o.flash ? o.flash() : null;
       if (f && f.active && f.station === SID) return { station: SID, title: f.kind === 'ad' ? f.title || 'פרסומת' : 'מבזק חדשות', kind: f.kind === 'ad' ? 'ad' : 'news' };
       if (R.item) return { station: SID, title: R.item.title, kind: R.item.kind === 'pod' ? 'podcast' : R.item.kind === 'seg' ? 'segment' : 'show', series: R.item.series, episode: R.item.episode, guest: R.item.guest, guestName: R.item.guestName, show: R.item.id };
-      if (R.slot) return { station: SID, title: R.slot.song.title, kind: 'song', credit: R.slot.song.artist || '', artist: R.slot.song.artist || '', loading: !R.slot.playing };
+      if (R.trk) return { station: SID, title: R.trk.song.title, kind: 'song', credit: R.trk.song.artist || '', artist: R.trk.song.artist || '', loading: !R.trk.playing };
       if (R.B && R.B.voice) return { station: SID, title: 'מרדכי', kind: 'host' };
       return { station: SID, title: '', kind: 'host' };
     },
@@ -469,8 +469,8 @@ export function createKolTurbo(o) {
       };
     },
     state: () => ({ mode: R.mode, phase: R.phase, held: R.held, item: R.item ? { kind: R.item.kind, id: R.item.id, title: R.item.title } : null,
-      pos: seq.pos(), seq: seq.state(), song: R.slot ? { id: R.slot.id, playing: R.slot.playing } : null, brk: R.B ? { st: R.B.st, line: R.B.line || null, voice: !!R.B.voice, flash: R.B.waitFlash } : null,
-      heard: P.heard.slice(), last: P.last, cur: P.cur, listen: Math.round(P.listen), played: P.played, slots: P.slots, gSong: P.gSong, songNext: P.songNext, gSeg: P.gSeg, segNext: P.segNext,
+      pos: seq.pos(), seq: seq.state(), song: R.trk ? { id: R.trk.id, playing: R.trk.playing } : null, brk: R.B ? { st: R.B.st, line: R.B.line || null, voice: !!R.B.voice, flash: R.B.waitFlash } : null,
+      heard: P.heard.slice(), last: P.last, cur: P.cur, listen: Math.round(P.listen), played: P.played, songN: P.songN, gSong: P.gSong, songNext: P.songNext, gSeg: P.gSeg, segNext: P.segNext,
       segHeard: P.segHeard.slice(), avail: podsNow().map((p) => p.id), mins: { ...P.mins }, muted: R.muted, log: R.log.slice(-16) }),
     save: () => { if (R.item && R.item.kind === 'pod') { const q = seq.pos(); if (q) P.cur = { id: R.item.id, i: q.i, t: q.t }; } return JSON.parse(JSON.stringify(P)); },
     load(s) {
@@ -480,6 +480,6 @@ export function createKolTurbo(o) {
       if (curNow && (!P.cur || P.cur.id !== curNow)) { seq.stop(); R.item = null; R.phase = 'idle'; }   // מתנגן פודקאסט אחר — מתחילים מהשמור
       keep();
     },
-    stop() { seq.stop(); if (R.slot) songDone(R.slot, 'abort'); R.B = null; R.phase = 'idle'; },
+    stop() { seq.stop(); if (R.trk) songDone(R.trk, 'abort'); R.B = null; R.phase = 'idle'; },
   };
 }
