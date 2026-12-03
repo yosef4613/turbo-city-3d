@@ -706,5 +706,6 @@
 "side.ambulance.03.intro.1": "pack_023.js",
 "side.ambulance.03.done.1": "pack_024.js",
 "side.ambulance.03.fail.1": "pack_024.js",
-"side.ambulance.04.intro.1": "pack_024.js"
+"side.ambulance.04.intro.1": "pack_024.js",
+"side.ambulance.04.done.1": "pack_024.js"
 }
