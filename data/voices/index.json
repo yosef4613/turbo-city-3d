@@ -691,5 +691,8 @@
 "side.delivery.11.done.1": "pack_023.js",
 "side.delivery.10.done.1": "pack_023.js",
 "side.delivery.10.fail.1": "pack_023.js",
-"side.ambulance.02.done.1": "pack_023.js"
+"side.ambulance.02.done.1": "pack_023.js",
+"side.delivery.11.fail.1": "pack_023.js",
+"side.tow.01.fail.1": "pack_023.js",
+"side.tow.02.fail.1": "pack_023.js"
 }
