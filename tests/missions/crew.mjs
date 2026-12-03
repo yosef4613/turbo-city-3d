@@ -48,8 +48,8 @@ if (run('a')) {
   ok('כל אירוע ותנאי מוכרים', !badEv.length, badEv.map((l) => l.id).join(' '));
   const badRef = L.filter((l) => { const k = l.condition || {}; return (k.after && !ids.has(k.after)) || (k.mission && !ids.has(k.mission)) || (k.near && !(k.near in D.rules.places)); });
   ok('תנאים מפנים למשימות ולמקומות קיימים', !badRef.length && Object.values(D.join).every((m) => ids.has(m)), badRef.map((l) => l.id).join(' '));
-  const badQ = L.concat(H).filter((l) => { const q = Q.get(l.id); const c = C.get(l.char); return !q || q.text !== l.text || q.char !== l.char || q.status !== 'todo' || q.prio !== 3 || q.voice !== c.geminiVoice || q.style !== c.style || q.src !== 'data/story/crew_chatter.json'; });
-  ok('כל שורה בתור ההקלטות (טקסט, todo, ‏prio 3, קול וסגנון)', !badQ.length, badQ.map((l) => l.id).join(' '));
+  const badQ = L.concat(H).filter((l) => { const q = Q.get(l.id); const c = C.get(l.char); return !q || q.text !== l.text || q.char !== l.char || !['todo', 'done'].includes(q.status) || q.prio !== 3 || q.voice !== c.geminiVoice || q.style !== c.style || q.src !== 'data/story/crew_chatter.json'; });
+  ok('כל שורה בתור ההקלטות (טקסט, todo או done, ‏prio 3, קול וסגנון)', !badQ.length, badQ.map((l) => l.id).join(' '));
   const QQ = readJson('data/voices/QUEUE.json');
   const sum = Object.values(QQ.byChar).reduce((a, b) => a + b, 0);
   ok('QUEUE: total ו-byChar מעודכנים', QQ.total === QQ.queue.length && sum === QQ.total, `${QQ.total} / ${QQ.queue.length} / ${sum}`);
@@ -77,7 +77,7 @@ if (run('a')) {
     const q = QS.get(it.key);
     const sp = it.speakers;
     if (!q) { badS.push(it.key + ' חסר'); continue; }
-    if (q.status !== 'todo' || q.src !== 'data/radio/shows.json' || q.chars.join() !== sp.join() || q.voices.join() !== sp.map((c) => C.get(c).geminiVoice).join()) badS.push(it.key + ' דוברים/קולות');
+    if (!['todo', 'done'].includes(q.status) || q.src !== 'data/radio/shows.json' || q.chars.join() !== sp.join() || q.voices.join() !== sp.map((c) => C.get(c).geminiVoice).join()) badS.push(it.key + ' דוברים/קולות');
     if (it.turns) {
       if (q.kind !== 'talk' || JSON.stringify(q.turns) !== JSON.stringify(it.turns)) badS.push(it.key + ' turns');
       for (const c of sp) if (!sty(q, c)) badS.push(it.key + ' סגנון ' + c);
