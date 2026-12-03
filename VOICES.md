@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 697 מתוך 798** (עודכן 2026-12-03 16:17 UTC).
+**הוקלטו: 700 מתוך 798** (עודכן 2026-12-03 16:18 UTC).
 
-- **הבא בתור:** `side.taxi.02.intro.1` (client, עדיפות 8)
+- **הבא בתור:** `side.taxi.03.intro.1` (client, עדיפות 8)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -33,4 +33,4 @@
 | pack_021.js | 34 | 1,192,987 | 4.7 |
 | pack_022.js | 49 | 1,234,154 | 6.5 |
 | pack_023.js | 48 | 1,236,647 | 7.1 |
-| pack_024.js | 20 | 500,735 | 3.6 |
+| pack_024.js | 23 | 560,882 | 4.3 |
