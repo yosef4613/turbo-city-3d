@@ -131,6 +131,69 @@
    "style": "a precise engineer in his forties, measured and thoughtful, every word counted, calm confidence"
   },
   {
+   "id": "chani",
+   "name": "חני",
+   "short": "חני",
+   "role": "המוקדנית של מוקד העבודות של הצוות — מקבלת את הקריאות ושולחת את העבודות (לפעמים מתווכחת עם ריבי מי מנהלת)",
+   "personality": "יעילה, חמה, מדברת מהר. דואגת לכולם כמו אמא, ונותנת הוראות עם חיוך.",
+   "color": "#c43b8e",
+   "symbol": "🎧",
+   "icon": "headset",
+   "gameVoice": {
+    "pitch": 200,
+    "range": 7,
+    "rate": 6.6,
+    "wave": "triangle",
+    "vibrato": 0.15,
+    "timbre": "חם, מהיר, אימהי",
+    "pattern": "rapid"
+   },
+   "geminiVoice": "Zephyr",
+   "style": "a warm, efficient dispatcher in her forties, fast-talking, motherly, a little bossy with a smile"
+  },
+  {
+   "id": "esti",
+   "name": "אסתי",
+   "short": "אסתי",
+   "role": "כתבת התנועה ומזג האוויר של \"קול טורבו\" — \"אסתי מהשטח\"; מדווחת למרדכי מהכבישים",
+   "personality": "חדה, עניינית וקצבית, עם קריצה. תמיד בשטח, תמיד עם עדכון, ותמיד מחזירה למרדכי.",
+   "color": "#f2c12e",
+   "symbol": "📻",
+   "icon": "radio",
+   "gameVoice": {
+    "pitch": 215,
+    "range": 6,
+    "rate": 6.4,
+    "wave": "sine",
+    "vibrato": 0.1,
+    "timbre": "צלול, מהיר, חדשותי",
+    "pattern": "news"
+   },
+   "geminiVoice": "Kore",
+   "style": "a crisp, upbeat radio traffic and weather reporter in her thirties, quick and clear, a wink in her voice"
+  },
+  {
+   "id": "malki",
+   "name": "מלכי",
+   "short": "מלכי",
+   "role": "בעלת חנות הפרחים והמאפייה הקטנה בשוק — ידידה של ריבי; מככבת בפרסומות",
+   "personality": "שנונה, מצחיקה, אוהבת לספר מה חדש בשוק (רק טוב). אמא לחמישה, ותמיד עם עוגה ביד.",
+   "color": "#35b56a",
+   "symbol": "🌷",
+   "icon": "flower",
+   "gameVoice": {
+    "pitch": 210,
+    "range": 10,
+    "rate": 5.8,
+    "wave": "triangle",
+    "vibrato": 0.3,
+    "timbre": "עליז, צוחק, מתגלגל",
+    "pattern": "bouncy"
+   },
+   "geminiVoice": "Sulafat",
+   "style": "a witty, cheerful market baker and florist in her forties, warm laugh, talkative, playful"
+  },
+  {
    "id": "zeev",
    "name": "זאב",
    "short": "זאב",
