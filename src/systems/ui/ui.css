@@ -282,6 +282,7 @@
 .tcui .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--ui-edge); gap: 2px; }
 .tcui .seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: 8px; font-size: var(--tc-fs-sm); color: var(--tc-mut); cursor: pointer; }
 .tcui .seg button.on { background: linear-gradient(180deg, rgba(255, 224, 138, 0.3), rgba(255, 224, 138, 0.14)); color: var(--tc-ink); box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.4); }
+.tcui .seg.wrap { flex-wrap: wrap; justify-content: flex-start; max-width: 460px; }
 .tcui .tog { position: relative; width: 44px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); border: 0; cursor: pointer; transition: background 180ms var(--tc-ease); flex: none; }
 .tcui .tog::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--tc-ink); transition: right 180ms var(--tc-ease); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
 .tcui .tog.on { background: var(--tc-ok); }

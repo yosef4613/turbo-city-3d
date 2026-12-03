@@ -190,7 +190,7 @@ try {
   // ===== 2) רשת חסומה ליוטיוב — מסלול הגיבוי =====
   {
     const { page, errors, yt } = await open('?test&yt=1&seed=3', 'block');
-    await ev(page, () => { const T = window.__TC3D; T.step(20); T.api('audio').setStation('simcha'); T.step(2); T.api('audio').setStation('choir'); T.step(20); });
+    await ev(page, () => { const T = window.__TC3D; T.step(20); T.api('audio').setStation('english'); T.step(2); T.api('audio').setStation('choir'); T.step(20); });   // r8: "שמחה" כבר לא תחנה — הקודמת: "אנגלית" (שידור חי מדומה ב-?test)
     const m1 = await until(page, () => { window.__TC3D.step(1); const w = document.querySelector('.tc-yt-msg'); return w && /השיר לא נטען/.test(w.textContent) ? w.textContent : null; }, 10000);
     ok('חסום: "השיר לא נטען (ייתכן שהסינון חוסם) — עוברים לשיר הבא"', m1 && /ייתכן שהסינון חוסם/.test(m1) && /עוברים לשיר הבא/.test(m1), m1 || JSON.stringify(await C(page)));
     const toast1 = await ev(page, () => [...document.querySelectorAll('.tcui .toast')].map((t) => t.textContent).join(' | '));
@@ -200,7 +200,7 @@ try {
     ok('חסום: אחרי 2 כישלונות — "לא ניתן לנגן מיוטיוב כאן"', !!m2, (m2 || '').slice(0, 160));
     await page.screenshot({ path: path.join(SHOTS, '05_blocked_gone.png') });
     const back = await until(page, () => { window.__TC3D.step(1); const a = window.__TC3D.api('audio'); return a.station() !== 'choir' ? { st: a.station(), win: !!document.querySelector('.tc-yt'), ifr: document.querySelectorAll('iframe').length } : null; }, 6000);
-    ok('חסום: חזרה לתחנה הקודמת, בלי חלון ובלי iframe', back && back.st === 'simcha' && !back.win && back.ifr === 0, JSON.stringify(back));
+    ok('חסום: חזרה לתחנה הקודמת (אנגלית), בלי חלון ובלי iframe', back && back.st === 'english' && !back.win && back.ifr === 0, JSON.stringify(back));
     ok('חסום: ניסה לטעון את ה-API הרשמי (iframe_api)', yt.some((u) => /youtube\.com\/iframe_api/.test(u)), yt.slice(0, 2).join(' '));
     const re = realErrors(errors);
     ok('חסום: בלי שגיאות לא מטופלות (רק "נכשלה הורדה" של הדפדפן)', re.length === 0, re.slice(0, 3).join(' | '));

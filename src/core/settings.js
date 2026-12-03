@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS = {
   volumeMusic: 0.6,
   volumeSfx: 0.8,
   volumeVoice: 0.9,
-  radioStation: 'kol_turbo', // kol_turbo | classic | simcha | off
+  radioStation: 'kol_turbo', // kol_turbo | classic | calm | choir | lollie | kids | english | electronic | off (data/radio/stations.json)
   mouseSensitivity: 1,
   invertY: false,
   showFps: false,

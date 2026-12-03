@@ -1,0 +1,57 @@
+{
+ "version": 1,
+ "station": "classic",
+ "note": "התחנה \"קלאסי\" — הקלטות ארוכות של מוזיקה קלאסית מיוטיוב, **כלי נגינה בלבד** (בלי שירה ובלי יצירות כנסייה), תמונות בלי דמויות נשיות. netube=true — מאושר בנטפרי לפי netube.co.il. אין שדרן; רק המבזקים. מתחילים מנקודה אקראית בסרטון (start), כדי שלא תמיד יתחיל מאותו מקום. אם הכול חסום — \"נעימות\" של קול חי מיוזיק (fallbackStream), ואם גם זה לא — המלחין. במשחק: nfOpen — מה שסומן netube (נבדק פתוח); long — הקלטה ארוכה אחת, בלי שדרן ובלי הקדמות (audio/choir.js, o.long).",
+ "fallbackStream": "https://live.kcm.fm/10/hls.m3u8",
+ "long": true,
+ "songs": [
+  {
+   "id": "HV44B1JtIHM",
+   "title": "מוצרט — 50 יצירות לפסנתר",
+   "duration": "5:21:05",
+   "nfOpen": true
+  },
+  {
+   "id": "4fezP875xOQ",
+   "title": "שופן — 4 שעות לפסנתר",
+   "duration": "4:00:37",
+   "nfOpen": true
+  },
+  {
+   "id": "IVpuTD-2SEo",
+   "title": "שופן — הנוקטורנים",
+   "duration": "1:54:27",
+   "nfOpen": true
+  },
+  {
+   "id": "eLa685J5uA8",
+   "title": "מוצרט — מוזיקה קלאסית",
+   "duration": "3:04:43",
+   "nfOpen": true
+  },
+  {
+   "id": "EQkNmAARSe0",
+   "title": "באך — סוויטות לצ׳לו",
+   "duration": "10:00:00",
+   "nfOpen": false
+  },
+  {
+   "id": "vRX91S7SKIU",
+   "title": "באך — צ׳לו",
+   "duration": "3:12:07",
+   "nfOpen": false
+  },
+  {
+   "id": "VB6SIKl8Md0",
+   "title": "מוצרט — פסנתר",
+   "duration": "3:03:53",
+   "nfOpen": false
+  },
+  {
+   "id": "-gDinVAmtA0",
+   "title": "שופן — נוקטורנים",
+   "duration": "1:50:55",
+   "nfOpen": false
+  }
+ ]
+}

@@ -20,7 +20,9 @@ const PAL = {
   a_park: 'a-park', a_plaza: 'a-plaza', a_sand: 'a-sand', a_airfield: 'a-airfield', a_runway: 'a-runway', a_taxiway: 'a-taxiway', a_apron: 'a-apron', a_yard: 'a-yard', a_site: 'a-site', a_infield: 'a-infield', a_parking: 'a-parking', a_pier: 'a-pier', a_breakwater: 'a-breakwater',
 };
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, klasi: { freq: '89.3', color: '#7aa7d9' }, simcha: { freq: '94.5', color: '#e85d8c' }, choir: { freq: '97.2', color: '#9d8cf0' }, lollie: { freq: '92.6', color: '#ffb020' } };
+// ברירת מחדל לתדר ולצבע (stations.json דורס) — 8 התחנות (r8)
+const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, calm: { freq: '90.7', color: '#4fc3a1' }, choir: { freq: '97.2', color: '#9d8cf0' },
+  lollie: { freq: '92.6', color: '#ffb020' }, kids: { freq: '95.8', color: '#ff7ac8' }, english: { freq: '99.4', color: '#ff5a52' }, electronic: { freq: '104.1', color: '#26d9ff' } };
 const UNLOCK_NAME = { garage: 'המוסך של טורבו', garage_upgrades: 'השדרוגים במוסך', garage_save: 'השמירה במוסך', phone_app: 'אפליקציית הצוות' };
 const FAST_KMH = 50; // מעל זה — שיחה נכנסת בדיבורית, בלי להרים את הטלפון
 

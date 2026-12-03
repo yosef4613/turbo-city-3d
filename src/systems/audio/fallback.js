@@ -1,9 +1,15 @@
 // קול ורדיו — גרסת הגיבוי: שקט. הרדיו מחליף תחנות (R) ומדווח עליהן, ודיבור (say) "נמשך" לפי אורך הטקסט
 // ומסתיים באירוע — כך שמשימות וכתוביות עובדות גם בלי צליל. החוזה המלא: PLAN.md, סעיף 12.11.
+// 8 התחנות (data/radio/stations.json — r8); "שמחה" של המלחין היא רק גיבוי, לא תחנה
 export const STATIONS = [
   { id: 'kol_turbo', name: 'קול טורבו' },
   { id: 'classic', name: 'קלאסי' },
-  { id: 'simcha', name: 'שמחה' },
+  { id: 'calm', name: 'רוגע' },
+  { id: 'choir', name: 'פרחי שמיים' },
+  { id: 'lollie', name: 'רדיו לולי' },
+  { id: 'kids', name: 'שירים שילדים אוהבים' },
+  { id: 'english', name: 'אנגלית' },
+  { id: 'electronic', name: 'אלקטרוני' },
 ];
 
 export default function createAudioFallback() {

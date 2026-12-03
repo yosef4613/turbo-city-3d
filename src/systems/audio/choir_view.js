@@ -1,4 +1,4 @@
-/* ===== src/systems/audio/choir_view.js — החלון של נגן יוטיוב בתחנות "פרחי שמיים" ו"רדיו לולי" (בקשת הבעלים; השם, התדר והצבע — station()) =====
+/* ===== src/systems/audio/choir_view.js — החלון של נגן יוטיוב בתחנות "פרחי שמיים", "רדיו לולי", "קלאסי" ו"רוגע" (בקשת הבעלים; השם, התדר והצבע — station()) =====
    אלמנט אחד וקבוע (position: fixed, בתוך #hud) — ה-iframe של יוטיוב לא זז ב-DOM אף פעם (הזזה טוענת אותו מחדש). שני מצבים:
    - פינה: מעל המיני־מפה (פינה תחתונה), נגן 208×117 (מעל המינימום של יוטיוב 200×113) + שם השיר, "דלג" ו"כבה".
    - עיגון: אפליקציית הרדיו בטלפון שומרת מקום (dock(el)) — החלון "יושב" מעליו, לפחות 200×200, וחותך את מה שגולש מגוף הטלפון.
@@ -10,7 +10,7 @@ const MIN = 200;
 const uiK = () => Math.min(1.4, Math.max(0.62, Math.min(innerWidth / 1920, innerHeight / 1080)));   // כמו ‎--ui-k‎ של ui
 
 export function createChoirView(o) {
-  // o: { parent: HTMLElement, onSkip(), onOff() }
+  // o: { parent: HTMLElement, onSkip(), onOff(), skipText (ברירת מחדל: "דלג לשיר הבא"; בהקלטות הארוכות — "להקלטה הבאה") }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const root = el('div', 'tc-yt hidden');
   root.dir = 'rtl';
@@ -26,7 +26,7 @@ export function createChoirView(o) {
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); b.blur(); fn(); });
     return b;
   };
-  const skipB = btn('דלג לשיר הבא', '', () => o.onSkip && o.onSkip());
+  const skipB = btn(o.skipText || 'דלג לשיר הבא', '', () => o.onSkip && o.onSkip());
   const offB = btn('כבה', 'off', () => o.onOff && o.onOff());
   root.append(el('div', 'tc-yt-head'), box, msg, el('div', 'tc-yt-bar'));
   root.children[0].append(tag, title, credit);

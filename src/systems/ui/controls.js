@@ -95,13 +95,14 @@ export function settingsSections(U) {
   const sound = () => [
     h('h3', { text: 'קול' }), h('p', { text: 'עוצמה לכל ערוץ. הרדיו נשמע בערוץ המוזיקה.' }),
     vol('volumeMaster', 'עוצמה כללית'),
-    vol('volumeMusic', 'מוזיקה ורדיו', 'התחנות של טורבו סיטי, וגם "פרחי שמיים"'),
+    vol('volumeMusic', 'מוזיקה ורדיו', 'כל התחנות — גם יוטיוב והשידור החי'),
     vol('volumeSfx', 'אפקטים', 'מנוע, צמיגים, התנגשויות, העיר'),
     vol('volumeVoice', 'דיבור', 'הדמויות והשדרן'),
     (() => {
       const st = U.stations();
       const opts = [...st.map((s) => [s.id, s.name]), ['off', 'כבוי']];
       const sg = seg(opts, U.api('audio', 'station') || S.get('radioStation'), (v) => { if (!U.api('audio', 'setStation', v)) set('radioStation', v); });
+      sg.el.classList.add('wrap');                                 // 8 תחנות + כבוי — בכמה שורות
       return row('תחנת רדיו', null, [sg.el], (d) => sg.nudge(-d));
     })(),
     (() => {

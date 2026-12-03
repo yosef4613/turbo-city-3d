@@ -494,6 +494,14 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
       const au = snapOf('audio'), y = au && au.yt;
       if (y) L.push(`יוטיוב: תחנה ${au.station}${au.choir ? ` (${au.choir.title || '—'}${au.choir.probe ? `, בדיקה ${au.choir.probe.ok === null ? 'רצה' : au.choir.probe.ok ? 'עברה' : 'נכשלה'} ${au.choir.probe.ms} מ"ש` : ''})` : ''} · חסומים ${y.blocked} · התנגנו ${y.ok}`
         + (y.log.length ? ' · ' + y.log.map((x) => `${x.title || x.id}: ${x.res === 'ok' ? 'עבר' : x.res === 'blocked' ? 'חסום' : x.res === 'probe' ? 'נבדק' : x.res}${x.why ? ' (' + x.why + ')' : ''}`).join(' | ') : ''));
+      const so = au && au.source, sm = au && au.stream;             // r8: מה מתנגן בתחנה (יוטיוב / שידור חי / המלחין), ומה לא עלה בביקור הזה
+      if (so) {
+        const SRC = { yt: 'יוטיוב', stream: 'שידור חי (קול חי מיוזיק)', composer: 'המלחין' }, PH = { off: 'כבוי', idle: 'מחכה (לא ברכב)', load: 'מתחבר', play: 'מתנגן', fail: 'נכשל' };
+        L.push(`רדיו: ${au.station} · מקור ${SRC[so.kind] || '—'}${so.kind === 'composer' && so.composer ? ' (' + so.composer + ')' : ''}`
+          + (sm && sm.phase !== 'off' ? ` · שידור חי: ${PH[sm.phase] || sm.phase}${sm.how ? ', ' + sm.how : ''}${sm.ok ? ', ' + sm.time + ' שנ׳' : ''}${sm.failed ? ' — ' + sm.failed : ''}` : '')
+          + (so.dead.length ? ' · לא עלו: ' + so.dead.map((u) => u.replace(/^https?:\/\/[^/]+\//, '')).join(', ') : '')
+          + (so.ytApiDead ? ' · הנגן של יוטיוב לא עלה' : so.ytGone.length ? ' · יוטיוב חסום: ' + so.ytGone.join(', ') : ''));
+      }
       const f = au && au.flash;                                     // מבזק / פרסומות בתחנות האחרות (audio/flash.js)
       if (f) L.push(`מבזק: ${f.count} מבזקים · בתור ${f.queue.length ? f.queue.map((q) => q.cat + (q.urgent ? '!' : '')).join(',') : '—'} · פרסומות ${f.ads.count} (ביוטיוב: ${f.ads.songs}/${f.ads.adNext} שירים, במלחין: עוד ${f.ads.nextIn} שנ׳)${f.active ? ' · עכשיו: ' + (f.kind === 'ad' ? 'פרסומת' : 'מבזק') : ''}`);
     }

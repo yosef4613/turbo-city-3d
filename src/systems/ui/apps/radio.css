@@ -15,7 +15,8 @@
 .tcui .rd-np small { display: block; font-size: 11px; color: var(--tc-mut); }
 .tcui .rd-np b { display: block; font-size: var(--tc-fs-sm); line-height: 1.3; }
 .tcui .rd-tick { margin-top: 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tcui .rd-stations { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+/* 8 תחנות + כבוי (r8) — 3 בשורה; שמות ארוכים ("שירים שילדים אוהבים") — עד שתי שורות */
+.tcui .rd-stations { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tcui .rd-st { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 8px 4px; border-radius: 14px; cursor: pointer; outline: none; color: var(--tc-ink); font-family: var(--tc-font);
   border: 1px solid var(--ui-edge); background: linear-gradient(160deg, color-mix(in srgb, var(--st) 24%, transparent), rgba(255, 255, 255, 0.03)); }
 .tcui .rd-st b { font: 700 var(--tc-fs-md) var(--tc-font-num); color: var(--st); }
@@ -50,6 +51,9 @@
 .tcui .rd-yt-acts .btn { flex: 1; justify-content: center; }
 .tcui .rd-yt-acts .btn:last-child { flex: 0 0 auto; }
 .tcui .rd-song .rd-tm { min-width: 34px; }
+/* שידור חי (קול חי מיוזיק) */
+.tcui .rd-gap { height: 10px; }
+.tcui .rd-live .rd-np small.rd-live-by { margin-top: 2px; color: var(--st); opacity: 0.9; }
 .tcui .rd-song.blocked { opacity: 0.45; }
 @keyframes rdEq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes rdBlink { 50% { opacity: 0.25; } }

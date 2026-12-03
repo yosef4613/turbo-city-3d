@@ -8,6 +8,14 @@
 // תחנות יוטיוב (choir.js — "פרחי שמיים", "רדיו לולי": source 'youtube' ב-stations.json): הנגן הרשמי והגלוי — לא דרך המלחין;
 // מודול לכל תחנה, אבל רק אחת פעילה: הנגן נוצר כשבוחרים בה, ומושמד במעבר תחנה.
 // מבזק (flash.js): עדכוני החדשות של המשחק, והפרסומות (אותו סבב), בכל התחנות חוץ מ"קול טורבו" (שם — השדרן עצמו).
+// r8 — 8 תחנות (בקשת הבעלים): "קלאסי" ו"רוגע" — יוטיוב, הקלטה ארוכה מנקודה אקראית (choir.js, long; בלי שדרן);
+// "שירים שילדים אוהבים", "אנגלית", "אלקטרוני" — שידור חי מקול חי מיוזיק (stream.js: ‏<audio>, HLS ישיר או hls.js שנטען רק אז).
+// המלחין (radio.js) מנגן את "קול טורבו", ו"מתחת" לתחנות האחרות הוא הגיבוי (composer ב-stations.json — klasi / simcha, שאינם תחנות):
+//   "קלאסי": יוטיוב → "נעימות" בשידור חי (fallbackStream) → המלחין; "רוגע": יוטיוב → המלחין; השידורים החיים → "שמחה".
+//   מקור שנכשל לא נוסה שוב באותו ביקור (streamDead / ytGone / ytApiDead). מחוץ למשחק עצמו (מסך הפתיחה, הסרט — menu / cutscene)
+//   יוטיוב לא מתנגן, ולכן ב"קלאסי" / "רוגע" מתנגן אז המלחין (המוזיקה של הפתיחה).
+// המבזק בתחנות הרציפות (הקלטה ארוכה, שידור חי, המלחין) — כמו במלחין: לא דחוף כל 4 דק׳ לכל היותר, פרסומת כל ~10 דק׳ האזנה;
+//   ביוטיוב — עצירה והמשך מאותה נקודה, בשידור החי — duck בעוצמה של ה-<audio>.
 import { STATIONS as FB_STATIONS } from './fallback.js';
 import { createAudioBus } from './lib/bus.js';
 import { createSfx } from './lib/mixer.js';
@@ -23,12 +31,15 @@ import { createShows } from './shows.js';
 import { createPlanes } from './planes.js';
 import { createChoir, createYtMemo } from './choir.js';
 import { createFlash } from './flash.js';
+import { createStream } from './stream.js';
 
 const ALIAS = { klasi: 'classic' };
 const VOL_KEYS = { volumeMaster: 'master', volumeMusic: 'music', volumeSfx: 'sfx', volumeVoice: 'voice' };
 const SURF = { sand: 'sand', grass: 'grass', rock: 'road', ground: 'road', water: 'road' };
 const r2 = (x) => Math.round(x * 100) / 100;
 const HOST_NAME = { mordechai: 'מרדכי', shmuel: 'שמואל' };
+const LIVE_BY = 'בשידור חי מקול חי מיוזיק';
+const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'classic', name: 'קלאסי' }, { id: 'simcha', name: 'שמחה' }];
 
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
@@ -36,9 +47,13 @@ export default function create() {
   const yts = new Map();                                            // תחנות יוטיוב: id → מודול (choir.js); רק אחד on בכל רגע
   let ytMemo = null;                                                // שירים חסומים / שהתנגנו במחשב הזה (משותף לכל תחנות היוטיוב)
   const ytOn = () => { for (const c of yts.values()) if (c.on) return c; return null; };
+  let stream = null, streamData = {};                               // השידור החי (stream.js) — אחד לכל התחנות; הכתובות: radio/streams.json
+  const streamDead = new Set(), ytGone = new Set();                 // מה שנכשל בביקור הזה — לא מנסים שוב (כתובות של שידור חי / תחנות יוטיוב ארוכות)
+  let ytApiDead = false;                                            // הנגן של יוטיוב לא עלה בכלל בביקור הזה
   const hostLines = new Map();
   let lastCall = -1e9, planeSrc = null, planeLook = -1e9, progressRead = false;
   let station = 'kol_turbo', stationList = FB_STATIONS.map((s) => ({ ...s, titles: [] })), hostEvery = [1, 3];
+  let composerList = FB_COMPOSERS.map((s) => ({ ...s, titles: [] }));   // התחנות של המלחין (radio.js): קול טורבו, והגיבויים klasi→classic, simcha
   let mode = 'play', driving = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0 };
@@ -47,8 +62,36 @@ export default function create() {
   const P = () => ctx.api('player'), V = () => ctx.api('vehicles'), W = () => ctx.api('world'), Rn = () => ctx.api('render');
   const stName = (id) => (id === 'off' ? 'כבוי' : (stationList.find((s) => s.id === id) || {}).name || id);
   const valid = (id) => id === 'off' || stationList.some((s) => s.id === id);
+  const stOf = (id) => stationList.find((s) => s.id === id) || null;
   const isYt = (id) => yts.has(id);
-  const stKind = (id) => (id === 'off' || !valid(id) ? null : id === 'kol_turbo' ? 'turbo' : isYt(id) ? 'yt' : 'composer');
+  const songYt = (id) => isYt(id) && !(stOf(id) || {}).long;       // יוטיוב עם שירים ושדרן (פרחי שמיים, רדיו לולי)
+  /* מה מתנגן בתחנה עכשיו: 'yt' | 'stream' | 'composer' (null — כבוי / לא קיים) */
+  function src(id) {
+    const s = stOf(id); if (!s) return null;
+    if (s.yt && (!s.long || (!ytApiDead && !ytGone.has(id)))) return 'yt';
+    const url = s.url || s.fallbackStream;
+    if (url && !streamDead.has(url)) return 'stream';
+    return 'composer';
+  }
+  const streamUrl = (id) => { const s = stOf(id); return s ? s.url || s.fallbackStream || null : null; };
+  /* התחנה של המלחין שמתנגנת עכשיו בתחנה (null — לא המלחין): הגיבוי; וב"קלאסי" / "רוגע" — גם מחוץ למשחק עצמו (הפתיחה, הסרט) */
+  function composerFor(id) {
+    const s = stOf(id); if (!s || !s.composer) return null;
+    const k = src(id);
+    if (k === 'composer') return s.composer;
+    if (k === 'yt' && s.long && (mode === 'cutscene' || mode === 'menu')) return s.composer;
+    return null;
+  }
+  const radioId = (id) => (id === 'off' ? 'off' : composerFor(id) || '~' + id);   // '~' — אין מלחין בתחנה (שקט; רחש הכוונון עדיין נשמע)
+  /* אירוע של המלחין (station — תחנה של המלחין) → התחנה שהשחקן שומע */
+  const visOf = (cid) => (cid && composerFor(station) === cid ? station : cid);
+  /* המבזק (flash.js): 'turbo' — בלי; 'yt' — בין שירים; 'composer' — רציף (המלחין, הקלטה ארוכה, שידור חי) */
+  const stKind = (id) => {
+    if (id === 'off' || !valid(id)) return null;
+    if (id === 'kol_turbo') return 'turbo';
+    return songYt(id) && src(id) === 'yt' ? 'yt' : 'composer';
+  };
+  const musicVol = () => { const c = (v) => Math.pow(Math.max(0, Math.min(1, Number.isFinite(+v) ? +v : 0.8)), 1.6); return c(ctx.settings.get('volumeMaster')) * c(ctx.settings.get('volumeMusic')); };
   const charOf = (id, def) => ((voices && voices.line(id)) || {}).char || def || 'mordechai';
   const textOf = (id) => hostLines.get(id) || ((voices && voices.line(id)) || {}).text || null;
   const measure = (fn) => { const t = performance.now(); try { return fn(); } finally { const d = performance.now() - t; perf.ms += d; if (d > perf.tickMax) perf.tickMax = d; } };
@@ -79,16 +122,16 @@ export default function create() {
     S.hook(() => { const env = envBox.env; if (env) { cars.tick(env); amb.tick(env); planes.tick(env); } });
     S.hook(() => { for (const [h, L] of loops) S.loop('api:' + h, L.name, L.p, L.o); });
     radio = createRadio({
-      ac, out: radioOut, emit: (t, p) => ctx.emit(t, p), onError: warn,
+      ac, out: radioOut, emit: (t, p) => ctx.emit(t, p && p.station ? { ...p, station: visOf(p.station) } : p), onError: warn,
       store: { get: () => ctx.storage.get('audioRadio'), set: (v) => ctx.storage.set('audioRadio', v) },
-      stations: stationList.filter((s) => !s.yt), night: () => { const t = ctx.clock.tod; return t < 5.5 || t > 21; },
+      stations: composerList, night: () => { const t = ctx.clock.tod; return t < 5.5 || t > 21; },
       onSongStart,
       songLen: demoMode ? [10, 14] : null,
       program: (sid) => shows.program(sid),
       breakItem: (sid) => shows.breakItem(sid),
       onItemStart,
     });
-    radio.set(station, false);
+    radio.set(radioId(station), false);
     radio.setActive(radioOn());
     applyMode();
     pumpTimer = setInterval(() => measure(pump), 100);
@@ -98,6 +141,7 @@ export default function create() {
   }
   function applyVolumes() {
     for (const c of yts.values()) c.applyVolume();
+    if (stream) stream.applyVolume();
     if (!A) return;
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
   }
@@ -112,6 +156,7 @@ export default function create() {
   function duck(on) {
     speakOn = !!on;
     for (const c of yts.values()) c.setDuck(on);                    // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
+    if (stream) stream.setDuck(on, flashOn);                         // השידור החי: יורד בדיבור, ועמוק במבזק / פרסומת
     if (!A) return;
     const t = A.ac.currentTime;
     A.duckG.gain.setTargetAtTime(flashOn ? 0.06 : on ? 0.3 : 1, t, on || flashOn ? 0.08 : 0.45);
@@ -139,8 +184,8 @@ export default function create() {
   }
 
   /* ---------- השדרן ---------- */
-  function onSongStart(id) {
-    const s = stationList.find((x) => x.id === id);
+  function onSongStart(cid) {
+    const id = visOf(cid), s = stOf(id);                            // המלחין כגיבוי — בשם התחנה שהשחקן שומע
     ctx.emit('radio:ticker', { text: `${s ? s.name : id}${s && s.freq ? ' ' + s.freq : ''} · ${radio.nowPlaying() ? radio.nowPlaying().title : ''}`, station: id, kind: 'song' });
     if (!s || !s.host) return;
     hostCount++;
@@ -219,8 +264,8 @@ export default function create() {
     on('traffic:hit', (e) => { if (Number.isFinite(e.x)) sfxAt('crashLight', { v: 0.7 }, e.x, e.z); });
     on('city:prop-broken', (e) => { if (Number.isFinite(e.x)) sfxAt('clank', { v: 0.8 }, e.x, e.z); });
     on('transit:arrived', (e) => { if (Number.isFinite(e.x)) sfxAt(e.kind === 'train' ? 'trainHorn' : 'airBrake', { v: 0.7 }, e.x, e.z, { ref: 20, max: 250, prio: 2 }); });
-    on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioOn()); syncChoir(); choirEnv(); });
-    on('core:ready', () => setTimeout(() => { booted = true; syncChoir(); }, 0));
+    on('core:mode', (e) => { mode = e.mode || 'play'; applyMode(); if (radio) radio.setActive(radioOn()); syncSources(); });
+    on('core:ready', () => setTimeout(() => { booted = true; syncSources(); }, 0));
     on('audio:voice-start', (e) => { const c = ytOn(); if (c) c.voiceStart(e.id, +e.duration || 0); if (flash) flash.voiceStart(e.id, +e.duration || 0); });
     on('audio:voice-end', (e) => { const c = ytOn(); if (c) c.voiceEnd(e.id); if (flash) flash.voiceEnd(e.id); });
     on('settings:changed', (e) => {
@@ -238,22 +283,39 @@ export default function create() {
     try { const m = P().mode ? P().mode() : null; if (m) return m === 'drive'; } catch (e) { /* player בגיבוי */ }
     return driving;
   }
-  /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו */
+  /* תחנת יוטיוב: נשמעת ברכב במצב משחק (כמו כל תחנה). נבדק גם בלי הקשר שמע — יוטיוב לא צריך אותו. השידור החי — אותו דבר (וגם בקטע מצולם, כמו המלחין) */
   function choirEnv() {
     const c = ytOn(); if (c) c.setEnv(inCar(), mode);
+    if (stream) stream.setAudible(!document.hidden && ((mode === 'play' && inCar()) || mode === 'cutscene'));
   }
-  /* התחנה נבחרה (גם משמירה) — מתחילים רק אחרי שהמשחק עלה ובמצב משחק (לא מאחורי מסך הפתיחה); מעבר תחנה — מפרקים הכול (קודם את הישנה) */
-  function syncChoir() {
-    for (const [id, c] of yts) if (id !== station && c.on) c.stop();
-    const c = yts.get(station);
-    if (c && !c.on && booted && mode === 'play') { c.start(); choirEnv(); }
+  /* התחנה נבחרה (גם משמירה) / המקור התחלף (גיבוי) / מצב המשחק השתנה: יוטיוב מתחיל רק אחרי שהמשחק עלה ובמצב משחק (לא מאחורי מסך הפתיחה);
+     השידור החי — כשהמשחק עלה; המלחין — מה שמתנגן בתחנה עכשיו (radioId). מעבר תחנה — מפרקים הכול (קודם את הישנה) */
+  function syncSources() {
+    const k = src(station);
+    for (const [id, c] of yts) if (c.on && (id !== station || k !== 'yt')) c.stop();
+    const c = k === 'yt' ? yts.get(station) : null;
+    if (c && !c.on && booted && mode === 'play') c.start();
+    if (stream) { const url = k === 'stream' && booted ? streamUrl(station) : null; if (url) stream.open(url); else stream.close(); }
+    choirEnv();
+    if (radio && !demoMode) radio.set(radioId(station), false);
+  }
+  /* המקור של התחנה התחלף לגיבוי (בשקט — בלי טוסט; המסך והטקסט הרץ מתעדכנים) */
+  function fellBack(id, why) {
+    if (id !== station) return;
+    syncSources();
+    const k = src(id), s = stOf(id) || {};
+    ctx.emit('radio:source', { station: id, source: k, why: why || '' });
+    if (k === 'stream') ctx.emit('radio:ticker', { text: `${s.name} · ${LIVE_BY}`, station: id, kind: 'info' });
   }
   /* המבזק יכול להתחיל: בתחנת יוטיוב — השיר מתנגן; בתחנת המלחין — הרדיו מתנגן ברכב */
   function flashReady() {
     if (mode !== 'play' || demoMode) return false;
-    const k = stKind(station);
+    const k = src(station);
+    if (!k || station === 'kol_turbo') return false;
     if (k === 'yt') { const c = yts.get(station); return !!(c && c.on && c.canHold()); }
-    return k === 'composer' && !!(A && radio && radio.active && radio.station === station && A.ac.state === 'running') && inCar();
+    if (k === 'stream') return !!(stream && stream.playing()) && inCar();
+    const cid = composerFor(station);
+    return !!cid && !!(A && radio && radio.active && radio.station === cid && A.ac.state === 'running') && inCar();
   }
   /* המבזק / הפרסומת: יוטיוב — pause / ממשיכים; המלחין — duck עמוק */
   function flashHold(on, why) {
@@ -335,10 +397,17 @@ export default function create() {
       const ids = stationList.map((s) => s.id).concat('off');
       return setStation(ids[(ids.indexOf(station) + 1) % ids.length]);
     },
+    /** מה מתנגן: {station, title, kind, source: 'yt' | 'stream' | 'composer', fallback (המקור של התחנה לא עלה — הגיבוי), live, by, status} */
     nowPlaying() {
       if (station === 'off') return null;
-      if (isYt(station)) return yts.get(station).nowPlaying();
-      return (radio && radio.nowPlaying()) || { station, title: '' };
+      const k = src(station), s = stOf(station) || {};
+      if (k === 'yt') return { ...yts.get(station).nowPlaying(), source: 'yt', long: !!s.long };
+      if (k === 'stream') {
+        const st = stream ? stream.state() : { phase: 'off' };
+        return { station, title: s.name || station, kind: 'live', source: 'stream', live: true, by: LIVE_BY, sub: s.yt ? 'נעימות' : '', fallback: !!s.yt, status: st.phase };
+      }
+      const cid = composerFor(station), np = radio && cid && radio.station === cid ? radio.nowPlaying() : null;
+      return { ...(np || { title: '' }), station, source: 'composer', fallback: !!(s.yt || s.url) };
     },
     ticker(text) { ctx.emit('radio:ticker', { text: String(text || ''), station }); },
     say(who, text, opts) {
@@ -365,13 +434,13 @@ export default function create() {
     id = ALIAS[id] || id;
     if (!valid(id)) return false;
     if (id === station) return true;
-    if (isYt(id) && !isYt(station)) prevStation = station;       // אם יוטיוב לא עובד כאן — חוזרים אליה
+    if (songYt(id) && !songYt(station)) prevStation = station;   // אם יוטיוב לא עובד כאן — חוזרים אליה (לתחנות האחרות יש גיבוי משלהן)
     if (flash) flash.abort();                                    // מבזק באמצע — נגמר עם התחנה
     station = id;
     ctx.settings.set('radioStation', id);
     ctx.emit('radio:station', { id, name: stName(id) });
-    if (radio) radio.set(id, true);
-    syncChoir();
+    if (radio && !demoMode) radio.set(radioId(id), true);
+    syncSources();
     return true;
   }
 
@@ -382,13 +451,19 @@ export default function create() {
       ctx = c;
       registerMore();
       demoMode = ctx.test && ctx.params.get('test') === 'audio';
-      const [sd, md, showsD, fd] = await Promise.all([ctx.data.json('radio/stations.json'), ctx.data.json('radio/mordechai.json'), ctx.data.json('radio/shows.json'),
-        Promise.resolve(ctx.data.json('radio/flash.json')).catch(() => null)]);
+      const [sd, md, showsD, fd, sdat] = await Promise.all([ctx.data.json('radio/stations.json'), ctx.data.json('radio/mordechai.json'), ctx.data.json('radio/shows.json'),
+        Promise.resolve(ctx.data.json('radio/flash.json')).catch(() => null), Promise.resolve(ctx.data.json('radio/streams.json')).catch(() => null)]);
+      for (const x of (sdat && sdat.streams) || []) if (x && x.id && x.url) streamData[x.id] = x;
       flashData = { breakin: (fd && fd.breakin) || [], back: (fd && fd.back) || [] };
       editions = (showsD && showsD.news) || [];
       if (sd && Array.isArray(sd.stations) && sd.stations.length) {
         stationList = sd.stations.slice().sort((a, b) => (a.order || 0) - (b.order || 0))
-          .map((s) => ({ id: ALIAS[s.id] || s.id, name: s.name, freq: s.freq || '', color: s.color || '', host: s.host || null, tagline: s.tagline || '', titles: s.songTitles || [], yt: s.source === 'youtube', songs: s.songs || null }));
+          .map((s) => ({ id: ALIAS[s.id] || s.id, name: s.name, freq: s.freq || '', color: s.color || '', host: s.host || null, tagline: s.tagline || '', titles: s.songTitles || [],
+            yt: s.source === 'youtube', long: !!s.long, songs: s.songs || null, url: s.source === 'stream' ? (streamData[s.stream || s.id] || {}).url || null : null, fallbackStream: null,
+            composer: s.source ? (s.composer ? ALIAS[s.composer] || s.composer : null) : ALIAS[s.id] || s.id }));
+        // המלחין: התחנות בלי source (קול טורבו), והגיבויים (composers — klasi, simcha; לא תחנות)
+        composerList = sd.stations.filter((s) => !s.source).concat(sd.composers || [])
+          .map((s) => ({ id: ALIAS[s.id] || s.id, name: s.name, freq: s.freq || '', host: s.host || null, tagline: s.tagline || '', titles: s.songTitles || [] }));
         const k = sd.stations.find((s) => s.hostTalk && Array.isArray(s.hostTalk.everySongs));
         if (k) hostEvery = k.hostTalk.everySongs;
       }
@@ -407,9 +482,16 @@ export default function create() {
       const recAll = !!ctx.test && ctx.params.get('rec') === 'all';
       const recorded = (id) => { if (recAll) return true; try { return !voices || !voices.isRecorded || voices.isRecorded(id); } catch (e) { return false; } };
       ytMemo = createYtMemo(ctx.storage);
+      // "קלאסי": הגיבוי הראשון — "נעימות" בשידור חי (fallbackStream בקובץ ההקלטות; קובץ קטן, נקרא מיד)
+      for (const cs of stationList.filter((x) => x.yt && x.long && x.songs)) {
+        Promise.resolve(ctx.data.json(cs.songs)).then((d) => { cs.fallbackStream = (d && d.fallbackStream) || null; }).catch(() => {});
+      }
       for (const cs of stationList.filter((x) => x.yt && x.songs)) {
         yts.set(cs.id, createChoir({
           id: cs.id,
+          long: cs.long,
+          skipText: cs.long ? 'להקלטה הבאה' : '',
+          goneMsg: cs.long ? 'יוטיוב לא זמין כאן — ממשיכים בשידור גיבוי' : '',
           memo: ytMemo,
           test: !!ctx.test && !ctx.params.has('yt'),
           data: () => voices.whenLines().then(() => ctx.data.json(cs.songs)),
@@ -427,14 +509,34 @@ export default function create() {
           lineText: textOf,
           recorded,
           talker: (id) => { const ch = charOf(id, cs.host); return HOST_NAME[ch] || ch; },
-          volume: () => { const c = (v) => Math.pow(Math.max(0, Math.min(1, Number.isFinite(+v) ? +v : 0.8)), 1.6); return c(ctx.settings.get('volumeMaster')) * c(ctx.settings.get('volumeMusic')); },
+          volume: musicVol,
           off: () => setStation('off'),
-          giveUp: () => setStation(prevStation && !isYt(prevStation) ? prevStation : 'kol_turbo'),
+          // why: 'api' — הנגן של יוטיוב לא עלה כאן (כל תחנות היוטיוב הארוכות — ישר לגיבוי); 'songs' / 'blocked' — הסרטונים של התחנה חסומים
+          giveUp: (why) => {
+            if (why === 'api') ytApiDead = true;
+            if (cs.long) { ytGone.add(cs.id); fellBack(cs.id, why); return; }
+            setStation(prevStation && !songYt(prevStation) ? prevStation : 'kol_turbo');
+          },
           onBreak: () => !!(flash && !demoMode && station === cs.id && flash.atBreak()),
           warn,
         }));
       }
-      syncChoir();
+      stream = createStream({
+        volume: musicVol,
+        fake: ctx.test && !ctx.params.has('stream') ? 'ok' : ctx.test && ctx.params.get('stream') === 'fail' ? 'fail' : null,
+        forceJs: ctx.params.get('hls') === 'js',
+        parent: () => (ctx.el && ctx.el.hud) || document.body,
+        store: ctx.storage,
+        warn,
+        // לא עלה (חסום / אין רשת / אין CORS) — בשקט לגיבוי, ולא מנסים שוב באותו ביקור
+        onFail: (url, why) => { streamDead.add(url); const id = stationList.find((s) => s.id === station && streamUrl(s.id) === url) ? station : null; if (id) fellBack(id, why); },
+        onPlaying: () => {
+          const s = stOf(station) || {};
+          ctx.emit('radio:nowplaying', { station, title: s.name || station, kind: 'live', live: true, by: LIVE_BY });
+          ctx.emit('radio:ticker', { text: `${s.name}${s.freq ? ' ' + s.freq : ''} · ${LIVE_BY}${s.yt ? ' (נעימות)' : ''}`, station, kind: 'song' });
+        },
+      });
+      syncSources();
       flash = createFlash({
         now: () => ctx.clock.t,
         station: () => station,
@@ -462,7 +564,7 @@ export default function create() {
       });
       const u = () => unlock();
       for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
-      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
+      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
       if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
       perf.t0 = performance.now();
@@ -496,6 +598,8 @@ export default function create() {
     load(slice) { if (slice && slice.shows && shows) shows.load(slice.shows); if (slice && slice.station && valid(ALIAS[slice.station] || slice.station)) setStation(ALIAS[slice.station] || slice.station); },
     snapshot() {
       const out = { unlocked: !!A, ctx: A ? A.ac.state : 'none', station, title: (api.nowPlaying() || {}).title || '', speaking: api.speaking(), driving };
+      out.source = { kind: src(station), composer: composerFor(station), dead: [...streamDead], ytGone: [...ytGone], ytApiDead };   // ?diag: מה מתנגן בתחנה, ומה נכשל בביקור הזה
+      if (stream) out.stream = stream.state();
       const yc = ytOn(); if (yc) out.choir = yc.info(false);
       if (ytMemo) out.yt = ytMemo.state();                          // ?diag: מה נבדק, מה נחסם, מה עבר
       if (flash) out.flash = flash.state();
@@ -521,6 +625,7 @@ export default function create() {
       try { voices && voices.stopAll(); } catch (e) { /* */ }
       try { radio && radio.dispose(); } catch (e) { /* */ }
       for (const c of yts.values()) { try { c.stop(); } catch (e) { /* */ } }
+      try { stream && stream.close(); } catch (e) { /* */ }
       try { flash && flash.abort(); } catch (e) { /* */ }
       if (A) { const ac = A.ac; A = null; try { ac.close(); } catch (e) { /* */ } }
     },

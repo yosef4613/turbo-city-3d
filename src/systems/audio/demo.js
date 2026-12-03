@@ -2,7 +2,8 @@
    מתחיל מעצמו כשהשמע נפתח (לחיצה ראשונה), ומנגן לפי הסדר — בלי שאר המשחק (העולם, המצלמה והרכבים לא נוגעים):
      engine   (0–7 שנ׳)   מנוע בסרק, ואז מאיץ בהילוכים 1→5 (סל"ד עולה, נקישת הילוך, "פיצוץ" אגזוז בעזיבה)
      drift    (7–12)       דריפט: החלקה (חריקת צמיגים), ניטרו, בלימה חזקה, ובסוף התנגשות
-     radio_*  (20 שנ׳ לכל תחנה; ‎&fast — 6)  קול טורבו → קלאסי → שמחה (החלפה עם רחש כוונון וג׳ינגל)
+     radio_*  (20 שנ׳ לכל תחנה; ‎&fast — 6)  המלחין: קול טורבו → קלאסי → שמחה (החלפה עם רחש כוונון וג׳ינגל; r8 — "קלאסי" ו"שמחה" הם
+                          הגיבוי של התחנות, ולכן ישירות דרך radio.js, לא דרך setStation)
      voice_rec            השורה המוקלטת m01.01 (זאב) — מ-data/voices, בטעינה לפי דרישה
      voice_game           שורה של מרדכי שלא הוקלטה — "קול משחק"
    סבב 3:
@@ -33,9 +34,9 @@ export function createDemo(H) {
     st.phase = name || 'done';
     if (!name) { st.done = true; st.running = false; H.envBox.env = null; H.radio && H.radio.setActive(false); return; }
     st.phases[name] = { n: 0, master: 0, music: 0, voice: 0, sfx: 0, peak: 0, sfxPeak: 0 };
-    if (name.startsWith('radio_')) { H.radio.setActive(true); H.api.setStation(name.slice(6)); }
+    if (name.startsWith('radio_')) { H.radio.setActive(true); H.api.setStation('kol_turbo'); H.radio.set(name.slice(6), true); }
     if (name === 'voice_rec') { H.radio.setActive(false); st.voiceEnded = false; st.voiceId = H.api.say('m01.01'); }
-    if (name.startsWith('show_')) { H.radio.setActive(true); H.api.setStation('kol_turbo'); st.win = null; }
+    if (name.startsWith('show_')) { H.radio.setActive(true); H.api.setStation('kol_turbo'); H.radio.set('kol_turbo', false); st.win = null; }
     if (name === 'show_ad') { st.seen = Object.fromEntries(Object.entries(st.seen).filter(([k]) => !k.startsWith('ad_'))); H.shows.test.forceAd(); }
     if (name === 'show_news') H.emit('story:chapter', { chapter: 2, title: 'בדיקה' });
     if (name === 'show_talk') { H.shows.test.stopLive(); H.shows.chapterDone(2, true); st.talkOk = H.shows.hour(10); st.rejoin = 0; }

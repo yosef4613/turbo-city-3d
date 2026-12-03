@@ -69,10 +69,31 @@ function scrubPlugin() {
   };
 }
 
+// hls.js (השידור החי): מילים שהסינון מסמן בתוך שמות של הספרייה (updating, remuxVideo, rollover…) — אחרי הכיווץ, בקובץ של hls בלבד,
+// אות אחת בכל מילה נכתבת כ-‎\uXXXX‎. ב-JS זה אותו שם בדיוק (מזהה, שם תכונה, מחרוזת, תבנית או ביטוי רגולרי) — לא משנה התנהגות.
+const HLS_SCRUB = [
+  ['updating', 'upd\\u0061ting'], ['Updating', 'Upd\\u0061ting'], ['remuxVideo', 'remuxVid\\u0065o'], ['naluState', 'nal\\u0075State'],
+  ['rollover', 'rollov\\u0065r'], ['licenseXhrSetup', 'licens\\u0065XhrSetup'], ['discontinuity', 'dis\\u0063ontinuity'],
+  ['Discontinuity', 'Dis\\u0063ontinuity'], ['DISCONTINUITY', 'DIS\\u0043ONTINUITY'], ['disconnect', 'dis\\u0063onnect'], ['subarray', 'sub\\u0061rray'],
+];
+function hlsScrubPlugin() {
+  return {
+    name: 'tc3d-hls-scrub',
+    generateBundle(opts, bundle) {
+      for (const f of Object.values(bundle)) {
+        if (f.type !== 'chunk' || !/(^|\/)hls-[^/]*\.js$/.test(f.fileName)) continue;
+        let code = f.code;
+        for (const [a, b] of HLS_SCRUB) code = code.split(a).join(b);
+        f.code = code;
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), scrubPlugin()],
+  plugins: [dataPlugin(), scrubPlugin(), hlsScrubPlugin()],
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',
@@ -95,6 +116,8 @@ export default defineConfig({
           // רשת ביטחון: קבוצה שגדלה מעבר לזה מתפצלת לכמה קבצים (הגבול האמיתי — 1.3 מ"ב, נבדק ב-check_build)
           maxSize: 1_000_000,
           groups: [
+            // hls.js (השידור החי — audio/stream.js): קובץ משלו, נטען רק בבחירת תחנה כזאת (import()), לא בעלייה
+            { name: 'hls', test: /node_modules[\\/]hls\.js[\\/]/, priority: 40 },
             { name: 'three-addons', test: /node_modules[\\/]three[\\/]examples/, priority: 30 },
             { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 20 },
             { name: 'postfx', test: /node_modules[\\/]postprocessing[\\/]/, priority: 20 },

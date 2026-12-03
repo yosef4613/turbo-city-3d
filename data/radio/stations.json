@@ -1,6 +1,6 @@
 {
- "version": 1,
- "note": "שלוש תחנות של המלחין ושתי תחנות מיוטיוב (source: youtube — השירים ב-songs: choir — radio/choir.json, lollie — radio/lollie.json). המוזיקה נוצרת בקוד (המלחין התזמורתי), בלי קבצים. music — הנחיות למלחין. מבזקי החדשות בתחנות שאינן קול טורבו — radio/flash.json (ובלולי — host.breakin / back ב-lollie.json).",
+ "version": 2,
+ "note": "8 תחנות (בקשת הבעלים, r8: \"כבר יהיה איזה 8 ערוצים\"): \"קול טורבו\" — המלחין והשדרן מרדכי; יוטיוב (source: youtube, השירים ב-songs) — פרחי שמיים (radio/choir.json) ורדיו לולי (radio/lollie.json) עם שדרן, ו\"קלאסי\" (radio/classic_yt.json) ו\"רוגע\" (radio/calm.json) — long: הקלטה ארוכה מנקודה אקראית, בלי שדרן; שידור חי (source: stream — radio/streams.json, קול חי מיוזיק): \"שירים שילדים אוהבים\", \"אנגלית\", \"אלקטרוני\". composer — המלחין שמנגן כשהמקור לא עולה (composers: klasi — התזמורתי, simcha — כלייזמר; הם לא תחנות, ואין להם תדר). music — הנחיות למלחין. מבזקי החדשות בתחנות שאינן קול טורבו — radio/flash.json (ובלולי — host.breakin / back ב-lollie.json).",
  "stations": [
   {
    "id": "kol_turbo",
@@ -28,51 +28,32 @@
    "songTitles": ["כביש פתוח", "הילוך חמישי", "רמזור ירוק", "שקיעה על הטיילת", "מהירות האור", "הכביש הטבעתי", "רוח במפרש", "נסיעת לילה", "גשר תלוי", "אורות העיר", "מנוע חם", "פנייה חדה", "ישורת אחרונה", "צוות טורבו", "בדרך הביתה", "מרכז העסקים", "שבע בבוקר", "קצב הנהר", "הדרך לאי"]
   },
   {
-   "id": "klasi",
+   "id": "classic",
    "name": "קלאסי",
    "freq": "89.3",
    "host": null,
    "color": "#7aa7d9",
    "order": 2,
-   "tagline": "תזמורת לכל נסיעה",
-   "description": "מוזיקה תזמורתית — החוזקה של המלחין מהמשחק הקודם. בלי שדרן; רק שם היצירה על המסך.",
-   "jingle": {"text": "קלאסי", "notes": "פתיחה קצרה של כלי קשת בפיציקטו, ואקורד של קרן יער; 2 שניות", "bpm": 84, "key": "D major"},
-   "music": {
-    "tempo": [60, 126],
-    "meter": ["4/4", "3/4", "6/8"],
-    "scales": ["major", "harmonic minor", "melodic minor", "lydian"],
-    "keys": ["D", "G", "F", "Bb", "A minor", "E minor"],
-    "instruments": ["strings (violins I/II, violas, cellos, basses)", "flute", "oboe", "clarinet", "bassoon", "French horns", "trumpets", "trombones", "timpani", "harp", "celesta (night only)"],
-    "form": "overture, theme and variations, slow movement (adagio), scherzo, rondo; 3–5 minutes",
-    "harmony": "functional: I–IV–V–I, ii–V–I, modulation to the dominant and back; slow pieces with suspensions",
-    "mood": "majestic in the morning, lyrical in the evening, gentle and sparse at night; storm — dramatic minor with low strings and timpani rolls",
-    "dynamics": "crescendo across sections; festival week — a triumphant march in 2/4"
-   },
-   "songTitles": ["פתיחה למפרץ", "אדג׳ו לגשר התלוי", "וריאציות על נושא של מגדלור", "סקרצו לשוק העתיק", "רונדו של הגבעות", "נוקטורן לטיילת", "מרש הפסטיבל", "סוויטת הנהר", "רפסודיה לסערה", "פסטורלה לאי", "טוקטה למכונות", "שיר ערש לנמל", "הרמוניה של רחובות", "סימפוניית הבוקר"]
+   "source": "youtube",
+   "long": true,
+   "songs": "radio/classic_yt.json",
+   "composer": "klasi",
+   "tagline": "מוזיקה קלאסית — הקלטות ארוכות",
+   "description": "הקלטות ארוכות של מוזיקה קלאסית, כלי נגינה בלבד (מוצרט, שופן, באך), מיוטיוב — בנגן הרשמי (גלוי: בטלפון או בחלון הקטן בפינה). כל הקלטה מתחילה מנקודה אחרת, ובסופה — ההקלטה הבאה. בלי שדרן; רק מבזקי החדשות והפרסומות, ואחריהם המוזיקה ממשיכה מאותה נקודה. כשיוטיוב לא עולה — \"נעימות\" בשידור חי מקול חי מיוזיק, ואם גם הוא לא — המלחין של טורבו סיטי."
   },
   {
-   "id": "simcha",
-   "name": "שמחה",
-   "freq": "94.5",
+   "id": "calm",
+   "name": "רוגע",
+   "freq": "90.7",
    "host": null,
-   "color": "#e85d8c",
+   "color": "#4fc3a1",
    "order": 3,
-   "tagline": "כלייזמר וניגונים",
-   "description": "כלייזמר וחסידי כלי: קלרינט, כינור, אקורדיון. ניגון איטי שהופך למהיר, ושמחה שמתגלגלת.",
-   "jingle": {"text": "שמחה!", "notes": "טריל של קלרינט שעולה בסולם פרייגיש, ושתי נקישות של תוף; 1.8 שניות", "bpm": 132, "key": "D freygish"},
-   "music": {
-    "tempo": [80, 168],
-    "meter": ["2/4", "4/4", "3/8 (hora)"],
-    "accelerando": "many pieces start slow (rubato, 70–90) and speed up step by step to 150+",
-    "scales": ["freygish (Phrygian dominant)", "Mi Sheberach (Ukrainian Dorian)", "Adonai Malach (major with lowered 7th)", "natural minor", "major"],
-    "keys": ["D", "A", "G", "E", "C"],
-    "instruments": ["clarinet (lead, krekhts ornaments, trills)", "violin (lead and counter-melody)", "accordion (chords, oom-pah)", "tsimbl / cimbalom (arpeggios)", "double bass (oom-pah on 1 and 2)", "frame drum and snare", "trumpet (festival pieces)"],
-    "form": "nigun (slow, free) → freylekhs (fast 2/4) → bulgar → hora (3/8) → closing fast section; 3–6 minutes, often with a slow doina introduction",
-    "harmony": "i–bII–i in freygish; iv–i cadences; major sections in the relative key; bass alternating root and fifth",
-    "mood": "joyful, warm, communal; Friday-afternoon feeling; festival evening — biggest and fastest",
-    "dynamics": "call and response between clarinet and violin; every repeat a little faster and louder"
-   },
-   "songTitles": ["ניגון הבוקר", "פריילעך של השוק", "הורה של המפרץ", "בולגר של הגשר", "דוינה למגדלור", "ניגון של מלחים", "שמחת הפסטיבל", "רגליים קלות", "ניגון בלי מילים", "קלרינט על הגבעה", "כינור בכיכר", "אקורדיון בעיר העתיקה", "שער הנמל", "סיבוב שלם"]
+   "source": "youtube",
+   "long": true,
+   "songs": "radio/calm.json",
+   "composer": "klasi",
+   "tagline": "חלילים, מים ונהר",
+   "description": "חלילים בסגנון המזרח הרחוק, רגוע ושקט, עם רעשי מים ונהר — הקלטות ארוכות מיוטיוב, בנגן הרשמי (גלוי: בטלפון או בחלון הקטן בפינה). כל הקלטה מתחילה מנקודה אחרת. בלי שדרן; רק מבזקי החדשות והפרסומות. כשיוטיוב לא עולה — המלחין של טורבו סיטי, ברך."
   },
   {
    "id": "choir",
@@ -97,6 +78,90 @@
    "songs": "radio/lollie.json",
    "tagline": "השירים של שמואל — לולי, הליצן הרפואי",
    "description": "השירים של שמואל גורדון — לולי, הליצן הרפואי — מיוטיוב, בנגן הרשמי (גלוי — בטלפון או בחלון הקטן בפינה). שמואל פותח, מספר על כל שיר לפני שהוא מתחיל ומחבר בין השירים; וכשיש חדשות בעיר — מרדכי מתפרץ לשידור עם מבזק מקול טורבו, והשיר ממשיך מאותה נקודה. סדר אקראי, בלי חזרות."
+  },
+  {
+   "id": "kids",
+   "name": "שירים שילדים אוהבים",
+   "freq": "95.8",
+   "host": null,
+   "color": "#ff7ac8",
+   "order": 6,
+   "source": "stream",
+   "stream": "kids",
+   "composer": "simcha",
+   "tagline": "בשידור חי מקול חי מיוזיק",
+   "description": "השירים שילדים אוהבים — בשידור חי מקול חי מיוזיק, ברצף. מבזקי החדשות והפרסומות של טורבו סיטי — מעל השידור (המוזיקה יורדת ברקע). כשהשידור לא עולה — המלחין של טורבו סיטי."
+  },
+  {
+   "id": "english",
+   "name": "אנגלית",
+   "freq": "99.4",
+   "host": null,
+   "color": "#ff5a52",
+   "order": 7,
+   "source": "stream",
+   "stream": "english",
+   "composer": "simcha",
+   "tagline": "בשידור חי מקול חי מיוזיק",
+   "description": "שירים באנגלית — בשידור חי מקול חי מיוזיק, ברצף. מבזקי החדשות והפרסומות של טורבו סיטי — מעל השידור (המוזיקה יורדת ברקע). כשהשידור לא עולה — המלחין של טורבו סיטי."
+  },
+  {
+   "id": "electronic",
+   "name": "אלקטרוני",
+   "freq": "104.1",
+   "host": null,
+   "color": "#26d9ff",
+   "order": 8,
+   "source": "stream",
+   "stream": "electronic",
+   "composer": "simcha",
+   "tagline": "בשידור חי מקול חי מיוזיק",
+   "description": "מוזיקה אלקטרונית — בשידור חי מקול חי מיוזיק, ברצף. מבזקי החדשות והפרסומות של טורבו סיטי — מעל השידור (המוזיקה יורדת ברקע). כשהשידור לא עולה — המלחין של טורבו סיטי."
+  }
+ ],
+ "composers": [
+  {
+   "id": "klasi",
+   "name": "קלאסי",
+   "host": null,
+   "color": "#7aa7d9",
+   "tagline": "תזמורת לכל נסיעה",
+   "description": "המלחין התזמורתי (המוזיקה של המשחק הקודם): הגיבוי של \"קלאסי\" ושל \"רוגע\" כשיוטיוב והשידור החי לא עולים, והמוזיקה של מסך הפתיחה והסרט (התחנה \"קלאסי\" מחוץ למשחק עצמו).",
+   "jingle": {"text": "קלאסי", "notes": "פתיחה קצרה של כלי קשת בפיציקטו, ואקורד של קרן יער; 2 שניות", "bpm": 84, "key": "D major"},
+   "music": {
+    "tempo": [60, 126],
+    "meter": ["4/4", "3/4", "6/8"],
+    "scales": ["major", "harmonic minor", "melodic minor", "lydian"],
+    "keys": ["D", "G", "F", "Bb", "A minor", "E minor"],
+    "instruments": ["strings (violins I/II, violas, cellos, basses)", "flute", "oboe", "clarinet", "bassoon", "French horns", "trumpets", "trombones", "timpani", "harp", "celesta (night only)"],
+    "form": "overture, theme and variations, slow movement (adagio), scherzo, rondo; 3–5 minutes",
+    "harmony": "functional: I–IV–V–I, ii–V–I, modulation to the dominant and back; slow pieces with suspensions",
+    "mood": "majestic in the morning, lyrical in the evening, gentle and sparse at night; storm — dramatic minor with low strings and timpani rolls",
+    "dynamics": "crescendo across sections; festival week — a triumphant march in 2/4"
+   },
+   "songTitles": ["פתיחה למפרץ", "אדג׳ו לגשר התלוי", "וריאציות על נושא של מגדלור", "סקרצו לשוק העתיק", "רונדו של הגבעות", "נוקטורן לטיילת", "מרש הפסטיבל", "סוויטת הנהר", "רפסודיה לסערה", "פסטורלה לאי", "טוקטה למכונות", "שיר ערש לנמל", "הרמוניה של רחובות", "סימפוניית הבוקר"]
+  },
+  {
+   "id": "simcha",
+   "name": "שמחה",
+   "host": null,
+   "color": "#e85d8c",
+   "tagline": "כלייזמר וניגונים",
+   "description": "כלייזמר וחסידי כלי: קלרינט, כינור, אקורדיון — לא תחנה (בקשת הבעלים, r8): הגיבוי של השידורים החיים (\"שירים שילדים אוהבים\", \"אנגלית\", \"אלקטרוני\") כשהם לא עולים.",
+   "jingle": {"text": "שמחה!", "notes": "טריל של קלרינט שעולה בסולם פרייגיש, ושתי נקישות של תוף; 1.8 שניות", "bpm": 132, "key": "D freygish"},
+   "music": {
+    "tempo": [80, 168],
+    "meter": ["2/4", "4/4", "3/8 (hora)"],
+    "accelerando": "many pieces start slow (rubato, 70–90) and speed up step by step to 150+",
+    "scales": ["freygish (Phrygian dominant)", "Mi Sheberach (Ukrainian Dorian)", "Adonai Malach (major with lowered 7th)", "natural minor", "major"],
+    "keys": ["D", "A", "G", "E", "C"],
+    "instruments": ["clarinet (lead, krekhts ornaments, trills)", "violin (lead and counter-melody)", "accordion (chords, oom-pah)", "tsimbl / cimbalom (arpeggios)", "double bass (oom-pah on 1 and 2)", "frame drum and snare", "trumpet (festival pieces)"],
+    "form": "nigun (slow, free) → freylekhs (fast 2/4) → bulgar → hora (3/8) → closing fast section; 3–6 minutes, often with a slow doina introduction",
+    "harmony": "i–bII–i in freygish; iv–i cadences; major sections in the relative key; bass alternating root and fifth",
+    "mood": "joyful, warm, communal; Friday-afternoon feeling; festival evening — biggest and fastest",
+    "dynamics": "call and response between clarinet and violin; every repeat a little faster and louder"
+   },
+   "songTitles": ["ניגון הבוקר", "פריילעך של השוק", "הורה של המפרץ", "בולגר של הגשר", "דוינה למגדלור", "ניגון של מלחים", "שמחת הפסטיבל", "רגליים קלות", "ניגון בלי מילים", "קלרינט על הגבעה", "כינור בכיכר", "אקורדיון בעיר העתיקה", "שער הנמל", "סיבוב שלם"]
   }
  ]
 }

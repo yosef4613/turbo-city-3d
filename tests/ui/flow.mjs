@@ -68,7 +68,7 @@ try {
     });
     await page.waitForTimeout(400);
     const r1b = await ev(page, () => ({ rows: document.querySelectorAll('.tcui .rd-row').length }));
-    ok(`[${tag}] אפליקציית הרדיו — התחנה, מה משודר, 6 כפתורי תחנה (5 תחנות + כבוי)`, r1.app === 'radio' && r1.hero && r1.st === 6 && !!r1.np, JSON.stringify(r1));
+    ok(`[${tag}] אפליקציית הרדיו — התחנה, מה משודר, 9 כפתורי תחנה (8 תחנות + כבוי)`, r1.app === 'radio' && r1.hero && r1.st === 9 && !!r1.np, JSON.stringify(r1));
     ok(`[${tag}] לוח השידורים — חדשות + 3 שעות אירוח + פרסומות`, r1b.rows >= 5, 'שורות: ' + r1b.rows);
     await shot(page, tag + '_radio_kol_turbo');
     // אחרי פרק 2: מהדורה + אורח זמין; בשעה 16:10 — "בשידור"
@@ -84,7 +84,7 @@ try {
     await shot(page, tag + '_radio_schedule');
     const r3 = await ev(page, () => {
       const T = window.__TC3D;
-      document.querySelector('.tcui .rd-st[data-id="s_simcha"], .tcui .rd-st:nth-child(3)').click(); T.step(1);
+      document.querySelector('.tcui .rd-st[data-id="s_kids"], .tcui .rd-st:nth-child(6)').click(); T.step(1);
       return { st: T.api('audio').station(), music: !!document.querySelector('.tcui .rd-music') };
     });
     ok(`[${tag}] לחיצה על תחנה מחליפה תחנה`, r3.st !== 'kol_turbo' && r3.st !== 'off', JSON.stringify(r3));

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "earcut": "3.2.4",
+    "hls.js": "1.7.4",
     "mitt": "3.0.1",
     "ngraph.graph": "20.1.2",
     "ngraph.path": "1.6.1",
