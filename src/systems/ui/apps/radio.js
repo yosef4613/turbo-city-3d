@@ -4,10 +4,13 @@
 // תחנות יוטיוב ("פרחי שמיים", "רדיו לולי" — source: 'youtube'; audio/choir.js): בראש המסך מקום לנגן (‎.rd-yt‎, נצמד למעלה בגלילה, לפחות 200×200) —
 // audio.choirDock(el) מעגנת מעליו את הנגן הגלוי; כשיוצאים מהאפליקציה / סוגרים את הטלפון / יש שיחה — ‎choirDock(null)‎ והנגן חוזר לחלון הקטן בפינה.
 // מבזק חדשות (audio/flash.js) בתחנת יוטיוב — "עכשיו · מבזק חדשות" והשיר עצור.
+// r8 — "קול טורבו" במצב פודקאסטים (audio.kolTurbo): מה מתנגן (פודקאסט · הסדרה, הפרק והאורח / פינה / שיר מיוטיוב והזמר / מבזק / פרסומת / מרדכי),
+// מקום לנגן כשמתנגן שיר, ורשימת הפודקאסטים (מה נשמע בסבב, מה עכשיו, מה נפתח בהמשך). בתחנות היוטיוב — "שיחה באולפן" / "פינה" בין השירים.
 import './radio.css';
 
 const SLOTS = [10, 16, 21];
-const KIND_NAME = { song: 'שיר', show: 'תוכנית', ad: 'פרסומת', jingle: 'ג׳ינגל' };
+const KIND_NAME = { song: 'שיר', show: 'תוכנית', ad: 'פרסומת', jingle: 'ג׳ינגל', podcast: 'פודקאסט', segment: 'פינה', news: 'מבזק חדשות', host: 'מרדכי' };
+const KT_ABOUT = 'פודקאסטים מוקלטים בסבב — בלי חזרות עד שכולם נשמעו. מרדכי מגיש ומחבר, החדשות והפרסומות — כרגיל, ומדי פעם, בין פודקאסט לפודקאסט — שיר של בני פרידמן, שמחה פרידמן או אבי אילסון מיוטיוב.';
 const isYt = (s, c) => !!s && (s.source === 'youtube' || !!(c && c.station === s.id));
 // הטקסט מתחת לרשימת השירים (ברירת המחדל — description מ-stations.json)
 const YT_ABOUT = { choir: 'מקהלת פרחי שמיים בניצוח מרדכי. מרדכי פותח ומחבר בין השירים; סדר אקראי, בלי חזרות. השירים מיוטיוב, בנגן הרשמי — כאן בטלפון, וכשהטלפון סגור — בחלון הקטן בפינה.' };
@@ -42,9 +45,9 @@ export default function radioApp(K) {
       h('div', { class: 'rd-np' },
         iconEl(c.talking || c.held ? 'mic' : 'music', 20, col),
         h('div', {},
-          h('small', { text: c.held ? (c.holdKind === 'ad' ? 'עכשיו · פרסומת' : 'עכשיו · מבזק חדשות') : c.talking ? 'עכשיו · ' + (c.talker || 'השדרן') : c.total ? `עכשיו · שיר ${c.index} מתוך ${c.total}` : 'עכשיו' }),
-          h('b', { text: c.title || s.name }),
-          c.credit ? h('small', { class: 'rd-cr', text: c.credit }) : null)),
+          h('small', { text: c.held ? (c.holdKind === 'ad' ? 'עכשיו · פרסומת' : c.holdKind === 'talk' ? 'עכשיו · ' + (c.talk && c.talk.talk === 'seg' ? 'פינה' : 'שיחה באולפן') : 'עכשיו · מבזק חדשות') : c.talking ? 'עכשיו · ' + (c.talker || 'השדרן') : c.total ? `עכשיו · שיר ${c.index} מתוך ${c.total}` : 'עכשיו' }),
+          h('b', { text: (c.held && c.holdKind === 'talk' && c.talk ? c.talk.title : c.title) || s.name }),
+          c.held && c.holdKind === 'talk' ? h('small', { class: 'rd-cr', text: 'השיר הבא — ' + (c.title || '') }) : c.credit ? h('small', { class: 'rd-cr', text: c.credit }) : null)),
       c.msg ? h('div', { class: 'rd-yt-msg' + (c.err ? ' err' : ''), text: c.msg }) : null,
       acts);
     return [slot, hero];
@@ -61,6 +64,51 @@ export default function radioApp(K) {
         x.duration ? h('span', { class: 'pill', dir: 'ltr', text: x.duration }) : null));
     });
     out.push(h('div', { class: 'ph-card rd-music', text: YT_ABOUT[s.id] || s.description || '' }));
+    return out;
+  }
+
+  /* "קול טורבו" — פודקאסטים: מה מתנגן עכשיו (ומקום לנגן כשמתנגן שיר מיוטיוב) */
+  function ktTop(s, I, tick) {
+    const col = s.color || tok['tc-gold'];
+    const n = I.now || {}, song = n.kind === 'song', out = [];
+    if (song) {
+      const slot = h('div', { class: 'rd-yt', vars: { '--st': col } }, h('div', { class: 'rd-yt-ph' }, iconEl('radio', 30, col), h('small', { text: 'הנגן של יוטיוב — כאן' })));
+      R.slot = slot; out.push(slot);
+    } else R.slot = null;
+    queueMicrotask(dockNow);
+    let lab = 'עכשיו', title = n.title || '', sub = '';
+    if (n.kind === 'podcast') { lab = 'עכשיו · פודקאסט' + (n.series ? ' · ' + n.series : ''); title = n.episode || n.title; sub = n.guestName ? 'עם ' + n.guestName : ''; }
+    else if (n.kind === 'segment') { lab = 'עכשיו · פינה'; }
+    else if (n.kind === 'show') { lab = /^חדשות/.test(title) ? 'עכשיו · חדשות טורבו' : 'עכשיו · אירוח באולפן'; }
+    else if (song) { lab = n.loading ? 'עכשיו · שיר מיוטיוב (נטען)' : 'עכשיו · שיר מיוטיוב'; sub = n.artist || n.credit || ''; }
+    else if (n.kind === 'news') { lab = 'עכשיו · מבזק חדשות'; title = 'מרדכי מקול טורבו'; }
+    else if (n.kind === 'ad') { lab = 'עכשיו · פרסומת'; }
+    else { lab = 'עכשיו · מרדכי'; title = 'מרדכי באולפן'; }
+    out.push(h('div', { class: 'rd-hero', vars: { '--st': col } },
+      h('div', { class: 'rd-top' }, h('span', { class: 'rd-onair' }, h('i'), 'בשידור'), h('span', { class: 'rd-fq', dir: 'ltr', text: (s.freq || '') + ' FM' })),
+      h('div', { class: 'rd-name', text: s.name }),
+      h('div', { class: 'rd-tag', text: s.tagline || '' }),
+      song ? null : h('div', { class: 'rd-eq' }, ...Array.from({ length: 14 }, (_, i) => h('i', { style: { animationDelay: (i % 5) * -0.17 + 's', height: 30 + ((i * 37) % 60) + '%' } }))),
+      h('div', { class: 'rd-np' },
+        iconEl(song ? 'music' : n.kind === 'ad' ? 'shop' : 'mic', 20, col),
+        h('div', {}, h('small', { text: lab }), h('b', { text: title || s.name }), sub ? h('small', { class: 'rd-cr', text: sub }) : null)),
+      song ? h('div', { class: 'rd-yt-acts' }, K.btn('דלג — לפודקאסט הבא', () => { U.api('audio', 'choirSkip'); K.refresh(); }, 'primary', 'play')) : null,
+      tick ? h('div', { class: 'rd-tick', text: tick.text }) : null));
+    return out;
+  }
+  /* רשימת הפודקאסטים: מה עכשיו, מה כבר נשמע בסבב הזה, מה נפתח בהמשך */
+  function ktPods(I) {
+    const out = [sec('הפודקאסטים בקול טורבו')];
+    (I.pods || []).forEach((p, i) => {
+      const on = p.state === 'now';
+      const pill = on ? h('span', { class: 'pill gold', text: 'עכשיו' }) : p.state === 'heard' ? h('span', { class: 'pill', text: 'נשמע' })
+        : p.state === 'locked' ? h('span', { class: 'pill', text: 'אחרי פרק ' + p.after }) : p.state === 'norec' ? h('span', { class: 'pill', text: 'בקרוב' }) : null;
+      out.push(h('div', { class: 'rd-row rd-song' + (on ? ' live' : '') },
+        h('div', { class: 'rd-tm' }, on ? iconEl('mic', 18, tok['tc-gold']) : num(String(i + 1))),
+        h('div', { class: 'rd-tx' }, h('b', { text: p.series || p.title }), h('small', { text: [p.series ? p.episode : '', p.guestName ? 'עם ' + p.guestName : ''].filter(Boolean).join(' · ') })),
+        pill));
+    });
+    out.push(h('div', { class: 'ph-card rd-music', text: KT_ABOUT }));
     return out;
   }
 
@@ -85,7 +133,7 @@ export default function radioApp(K) {
     return hh ? `בעוד ${hh} ש׳ ${mm} ד׳` : `בעוד ${mm} ד׳`;
   }
 
-  function schedule() {
+  function schedule(pod) {
     const out = [];
     const done = doneChapters();
     const S = R.shows || { news: [], talks: [] };
@@ -95,7 +143,7 @@ export default function radioApp(K) {
     const talks = (S.talks || []).filter((t) => t.afterChapter <= done);
     const lockedTalk = (S.talks || []).filter((t) => t.afterChapter > done).sort((a, b) => a.afterChapter - b.afterChapter)[0];
     // תוכנית "חיה" עכשיו — שעה עגולה של אירוח, בתוך החצי שעה הראשונה
-    const liveSlot = SLOTS.find((s) => tod >= s && tod < s + 0.5);
+    const liveSlot = pod ? null : SLOTS.find((s) => tod >= s && tod < s + 0.5);   // פודקאסטים: האירוח — בהפסקה שאחרי השעה, ולא בכל שעה
     const nextSlot = SLOTS.find((s) => s > tod) ?? SLOTS[0];
 
     out.push(sec('לוח השידורים · קול טורבו'));
@@ -115,7 +163,7 @@ export default function radioApp(K) {
       const sub = talks.length ? (talks.length === 1 ? talks[0].title : 'אורח מתחלף · ' + talks.length + ' תוכניות') : lockedTalk ? 'נפתח אחרי פרק ' + lockedTalk.afterChapter : 'אין אורח היום';
       out.push(h('div', { class: 'rd-row' + (live ? ' live' : '') + (isNext ? ' next' : '') },
         h('div', { class: 'rd-tm' }, num(hhmm(s))),
-        h('div', { class: 'rd-tx' }, h('b', { text: 'אורח באולפן עם מרדכי' }), h('small', { text: sub.replace(/^אורח באולפן:\s*/, '') })),
+        h('div', { class: 'rd-tx' }, h('b', { text: 'אורח באולפן עם מרדכי' }), h('small', { text: sub.replace(/^אורח באולפן:\s*/, '') + (pod && talks.length ? ' · בין הפודקאסטים, לא בכל יום' : '') })),
         live && talks.length ? h('span', { class: 'pill red rd-live' }, h('i'), 'בשידור') : isNext && talks.length ? h('span', { class: 'pill blue', text: untilText(tod, s) }) : null));
     }
     if (talks.length > 1) {
@@ -125,7 +173,7 @@ export default function radioApp(K) {
         out.push(h('div', { class: 'rd-guest' }, K.avatarEl(g || { name: '?', color: tok['tc-mut'], icon: 'person' }, 30), h('span', { text: t.title.replace(/^אורח באולפן:\s*/, '') })));
       }
     }
-    out.push(h('div', { class: 'rd-row' }, h('div', { class: 'rd-tm' }, iconEl('shop', 18, tok['tc-mut'])), h('div', { class: 'rd-tx' }, h('b', { text: 'פרסומות של העיר' }), h('small', { text: 'בין השירים, אחת לשניים–שלושה שירים' }))));
+    out.push(h('div', { class: 'rd-row' }, h('div', { class: 'rd-tm' }, iconEl('shop', 18, tok['tc-mut'])), h('div', { class: 'rd-tx' }, h('b', { text: 'פרסומות של העיר' }), h('small', { text: pod ? 'בין הפודקאסטים, אחת לשניים–שלושה מעברים' : 'בין השירים, אחת לשניים–שלושה שירים' }))));
     return out;
   }
 
@@ -140,8 +188,10 @@ export default function radioApp(K) {
       const tick = R.tickers.find((t) => !t.station || t.station === cur);
       const out = [];
       const yt = isYt(s, U.api('audio', 'choir'));
+      const ktI = cur === 'kol_turbo' ? U.api('audio', 'kolTurbo') : null, pod = !!(ktI && ktI.mode === 'pod');
       // הכרטיס של התחנה הנוכחית
       if (yt) out.push(...choirTop(s));
+      else if (s && pod) out.push(...ktTop(s, ktI, tick));
       else if (s) {
         const kind = np && np.kind ? KIND_NAME[np.kind] || '' : '';
         out.push(h('div', { class: 'rd-hero', vars: { '--st': s.color || tok['tc-gold'] } },
@@ -168,7 +218,7 @@ export default function radioApp(K) {
         iconEl('power', 18, tok['tc-mut']), h('span', { text: 'כבוי' })));
       out.push(row);
       if (yt) out.push(...choirSongs(s));
-      else if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) out.push(...schedule());
+      else if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) { if (pod) out.push(...ktPods(ktI)); out.push(...schedule(pod)); }
       else out.push(h('div', { class: 'ph-card rd-music', text: MUSIC_ONLY[cur] + '. החדשות ותוכניות האירוח — ב"קול טורבו".' }));
       out.push(h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' }));
       return out;
