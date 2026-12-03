@@ -214,7 +214,7 @@ export function createChoir(o) {
   /* ---------- מה מוצג ---------- */
   function statusText() {
     if (!S.on) return '';
-    if (S.held) return S.heldWhy === 'ad' ? 'פרסומת — השיר הבא מיד אחריה' : 'מבזק חדשות מקול טורבו — ' + (S.announced ? 'השיר ימשיך מיד אחריו' : 'השיר הבא מיד אחריו');
+    if (S.held) return S.heldWhy === 'talk' ? 'שיחה באולפן — השיר הבא מיד אחריה' : S.heldWhy === 'ad' ? 'פרסומת — השיר הבא מיד אחריה' : 'מבזק חדשות מקול טורבו — ' + (S.announced ? 'השיר ימשיך מיד אחריו' : 'השיר הבא מיד אחריו');
     if (S.phase === 'talk') return (S.talker || 'השדרן') + ' מדבר — השיר מיד אחריו';
     if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — היכנסו לרכב והשיר יתחיל';
     if (S.phase === 'load' || probing() || (S.be && !S.ready)) return 'טוען את השיר מיוטיוב…';

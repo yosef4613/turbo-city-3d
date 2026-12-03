@@ -78,7 +78,8 @@ export function createVoices(o) {
     v.state = 'playing';
     if (v.buf && ac && out) {
       const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = v.buf; g.gain.value = 1; src.connect(g); g.connect(out);
-      src.start(ac.currentTime + 0.03); v.node = { src, g }; v.dur = v.buf.duration + 0.05; v.end = ac.currentTime + 0.03 + v.dur; v.recorded = true; stats.recorded++;
+      const off = Math.max(0, Math.min(+v.opts.offset || 0, v.buf.duration - 0.2));   // offset — המשך של תוכנית שנעצרה (r8)
+      src.start(ac.currentTime + 0.03, off); v.node = { src, g }; v.dur = v.buf.duration - off + 0.05; v.end = ac.currentTime + 0.03 + v.dur; v.recorded = true; stats.recorded++;
       src.onended = () => finish(v);
     } else if (ac && out && ac.state === 'running') {
       const gv = gameVoice(ac, v.text, { ...preset(v.who), v: 0.55, dest: out });

@@ -206,7 +206,7 @@ try {
     ok('מעבר בין 8 התחנות — המקור בכל אחת: המלחין / יוטיוב / שידור חי', ORDER.every((id) => per[id] && per[id].st === id && per[id].src === SRC[id]), ORDER.map((id) => `${id}:${per[id] ? per[id].src : '—'}`).join(' '));
     ok('"קלאסי" ו"רוגע": הקלטה מהרשימה, long, בלי שדרן (אף שורה לא נאמרה)', ['classic', 'calm'].every((id) => per[id] && per[id].c && per[id].c.station === id && per[id].c.long && per[id].c.said === 0 && (id === 'classic' ? CL : CA).songs.some((s) => s.title === per[id].title)), ['classic', 'calm'].map((id) => per[id] && `${per[id].title} @${per[id].c && per[id].c.start}`).join(' · '));
     ok('"קלאסי" ו"רוגע": החלון בפינה — השם והתדר', per.classic && per.classic.win === 'קלאסי · 89.3' && per.calm && per.calm.win === 'רוגע · 90.7', `${per.classic && per.classic.win} / ${per.calm && per.calm.win}`);
-    ok('השידורים החיים: הכתובת מ-streams.json, מתנגן, "בשידור חי מקול חי מיוזיק", בלי חלון יוטיוב', ['kids', 'english', 'electronic'].every((id) => per[id] && per[id].sm.url === URL_OF[id] && per[id].sm.phase === 'play' && per[id].by === LIVE_BY && per[id].title === NAME[id] && per[id].win === null), ['kids', 'english', 'electronic'].map((id) => per[id] && `${id}:${per[id].sm.phase}`).join(' '));
+    ok('השידורים החיים: הכתובת מ-streams.json, מתנגן, "בשידור חי מקול חי מיוזיק", בלי חלון יוטיוב', ['kids', 'english', 'electronic'].every((id) => per[id] && per[id].sm.url === URL_OF[id] && per[id].sm.phase === 'play' && per[id].by === LIVE_BY && per[id].title === LIVE_BY && per[id].win === null), ['kids', 'english', 'electronic'].map((id) => per[id] && `${id}:${per[id].sm.phase}`).join(' '));
     // R — 8 התחנות וכבוי, במעגל
     const cyc = await ev(page, () => { const T = window.__TC3D, a = T.api('audio'); a.setStation('kol_turbo'); const out = []; for (let i = 0; i < 9; i++) { a.nextStation(); out.push(a.station()); } return out; });
     ok('nextStation (R): 8 התחנות, כבוי, וחזרה לקול טורבו', cyc.join() === ORDER.slice(1).concat('off', 'kol_turbo').join(), cyc.join(','));
@@ -389,7 +389,7 @@ try {
     const fb = await until(page, () => { const T = window.__TC3D; T.step(1); const s = T.state().audio; return s.source.kind === 'composer' ? s : null; }, 14000);
     const dt = Date.now() - t0;
     ok('השידור לא עלה: אחרי ~8 שנ׳ — "שמחה" (המלחין), באותה תחנה', ld.stream.phase === 'load' && fb && fb.station === 'kids' && fb.source.composer === 'simcha' && fb.source.dead.includes(URL_OF.kids) && dt >= 7000 && dt < 13000, `${ld.stream.phase} → ${fb && fb.source.kind} אחרי ${dt} מ"ש`);
-    const mus = await until(page, () => { const T = window.__TC3D; T.step(2); const s = T.state().audio; return s.radio && s.radio.chunks > 0 && s.level.music > -60 ? s : null; }, 15000);
+    const mus = await until(page, () => { const T = window.__TC3D; T.step(2); const s = T.state().audio; return s.radio && s.radio.chunks > 0 && (s.level.radio ?? s.level.music) > -60 ? s : null; }, 15000);
     const np = await ev(page, () => window.__TC3D.api('audio').nowPlaying());
     ok('"שמחה" מתנגנת (הקשר שמע), nowPlaying — התחנה שנבחרה, fallback', !!mus && np.station === 'kids' && np.source === 'composer' && np.fallback, mus ? `${mus.level.music} dB · ${JSON.stringify(np)}` : '');
     await until(page, () => { const T = window.__TC3D; T.step(2); return T.events(300).some((e) => e.type === 'radio:ticker' && e.payload.kind === 'song'); }, 20000);
@@ -415,13 +415,13 @@ try {
     const cf = await until(page, () => { const T = window.__TC3D; T.step(1); const s = T.state().audio; return s.source.kind === 'composer' ? s : null; }, 45000);
     const E1 = await since(page, s1);
     ok('"קלאסי": יוטיוב לא עולה → "נעימות" לא עולה → המלחין התזמורתי', cf && cf.station === 'classic' && cf.source.composer === 'classic' && cf.source.ytApiDead && cf.source.dead.includes('https://live.kcm.fm/10/hls.m3u8') && E1.some((e) => e.type === 'radio:source' && e.p.source === 'stream'), JSON.stringify(cf && cf.source));
-    const mus2 = await until(page, () => { const T = window.__TC3D; T.step(2); const s = T.state().audio; return s.radio && s.radio.chunks > 0 && s.level.music > -60 ? s.level.music : null; }, 15000);
+    const mus2 = await until(page, () => { const T = window.__TC3D; T.step(2); const s = T.state().audio; return s.radio && s.radio.chunks > 0 && (s.level.radio ?? s.level.music) > -60 ? (s.level.radio ?? s.level.music) : null; }, 15000);
     ok('"קלאסי" בגיבוי: המוזיקה של המלחין נשמעת', mus2 !== null, String(mus2));
     // המבזק בגיבוי — duck עמוק במלחין
     await page.waitForTimeout(1500);
     await stepUntil(page, SETTLE, 6 * 60 * 60, 30, 2);
     await page.waitForTimeout(1500);
-    const level = async () => { let sum = 0; for (let i = 0; i < 5; i++) { await page.waitForTimeout(300); sum += await ev(page, () => { window.__TC3D.step(1); return window.__TC3D.state().audio.level.music; }); } return Math.round(sum / 5 * 10) / 10; };
+    const level = async () => { let sum = 0; for (let i = 0; i < 5; i++) { await page.waitForTimeout(300); sum += await ev(page, () => { window.__TC3D.step(1); const L = window.__TC3D.state().audio.level; return L.radio ?? L.music; }); } return Math.round(sum / 5 * 10) / 10; };
     const lv0 = await level();
     await ev(page, () => window.__TC3D.emit('race:finished', { place: 2 }));
     const fo = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 600, 6, 40);

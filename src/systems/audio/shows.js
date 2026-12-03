@@ -7,14 +7,18 @@
    - פרסומות: בין שירים, אחת ל-2–3 שירים, בלי חזרה מיידית (שקית מעורבבת). ההקלטה הבאה נטענת מראש.
      takeAd — אותה שקית לתחנות האחרות (flash.js): הפרסומת המוכנה עוברת לשם, והבאה נטענת (סבב אחד לכל התחנות).
    - אין הקלטה לקטע כלשהו — לא משדרים את התוכנית (בלי "קול משחק" לתוכניות ארוכות).
-   - קלאסי ושמחה — רק מוזיקה וג׳ינגל (כאן מחזירים null לכל תחנה שאינה kol_turbo). ===== */
+   - קלאסי ושמחה — רק מוזיקה וג׳ינגל (כאן מחזירים null לכל תחנה שאינה kol_turbo).
+   - r8 — "קול טורבו" במצב פודקאסטים (o.director() — kolturbo.js מנהל את התחנה): לא משדרים "חי" בעצמנו — המהדורה שהגיעה זמנה
+     ותוכנית האירוח של השעה (talkDue) מחכות להפסקה הבאה של המנהל (takeDue). מהדורה שהמבזק כבר השמיע — newsAired.
+     אירוח במצב הזה — לכל היותר פעם ב-40 דק׳ משחק (TALK_GAP_POD), כדי שהפודקאסטים יישארו העיקר (4 תוכניות אירוח, 3 שעות ביום משחק של 24 דק׳). ===== */
 
-const SID = 'kol_turbo', SLOTS = [10, 16, 21], NEWS_EVERY = 20 * 60, AD_EVERY = [2, 3];
+const SID = 'kol_turbo', SLOTS = [10, 16, 21], NEWS_EVERY = 20 * 60, AD_EVERY = [2, 3], TALK_GAP_POD = 40 * 60;
 
 export function createShows(o) {
   // o: { voices, ac() → AudioContext|null, radio() → radio|null, emit, listening() → bool, onError }
   const D = { news: [], talks: [], ads: [] };
-  const S = { done: 0, newsN: 0, newsDue: false, playT: 0, lastNewsT: -1e9, aired: {}, adBag: [], lastAd: null, songs: 0, adNext: 2 };
+  const S = { done: 0, newsN: 0, newsDue: false, playT: 0, lastNewsT: -1e9, aired: {}, adBag: [], lastAd: null, songs: 0, adNext: 2, talkDue: null, lastTalkT: -1e9 };
+  const directed = () => !!(o.director && o.director());
   let live = null, loading = null, adReady = null, adLoading = false, forceAd = false;
   const log = [];
 
@@ -50,6 +54,10 @@ export function createShows(o) {
     const av = D.talks.filter((t) => t.afterChapter <= S.done && recorded(t));
     if (!av.length) return false;
     av.sort((a, b) => (S.aired[a.id] || 0) - (S.aired[b.id] || 0) || b.afterChapter - a.afterChapter);
+    if (directed()) {                                             // מצב פודקאסטים — בהפסקה הבאה של המנהל (ולא יותר מפעם ב-40 דק׳)
+      if (S.playT - S.lastTalkT < TALK_GAP_POD) { note('gap', av[0].id); return false; }
+      S.talkDue = av[0].id; note('due', av[0].id); return true;
+    }
     start(av[0], now(), 'talk');
     return true;
   }
@@ -83,7 +91,7 @@ export function createShows(o) {
   }
   function tick() {
     if (live && now() > live.T0 + live.dur + 1) { note('end', live.show.id); live = null; }
-    if (!live && !loading && S.newsDue && o.listening()) {
+    if (!live && !loading && S.newsDue && o.listening() && !directed()) {
       const ed = D.news.find((x) => x.afterChapter === S.newsN);
       if (ed && recorded(ed)) start(ed, now() + 0.5, 'news'); else S.newsDue = false;
     }
@@ -116,6 +124,21 @@ export function createShows(o) {
     note('ad:x', r.ad.id);
     return { id: r.ad.id, key: r.ad.key, text: r.ad.text || '', title: r.ad.title, buf: r.buf, gain: r.gain, char: 'mordechai' };
   }
+  /* מצב פודקאסטים (kolturbo.js): מה שהגיע זמנו — המהדורה (אם כל הקטעים מוקלטים), ואחריה תוכנית האירוח של השעה */
+  function takeDue() {
+    if (S.newsDue) {
+      const ed = D.news.find((x) => x.afterChapter === S.newsN);
+      if (ed && recorded(ed)) { S.newsDue = false; S.lastNewsT = S.playT; S.aired[ed.id] = (S.aired[ed.id] || 0) + 1; note('take', ed.id); return { show: ed, kind: 'news' }; }
+      S.newsDue = false;
+    }
+    if (S.talkDue) {
+      const t = D.talks.find((x) => x.id === S.talkDue); S.talkDue = null;
+      if (t && recorded(t)) { S.aired[t.id] = (S.aired[t.id] || 0) + 1; S.lastTalkT = S.playT; note('take', t.id); return { show: t, kind: 'talk' }; }
+    }
+    return null;
+  }
+  /* המהדורה כבר שודרה במבזק (סוף פרק) — לא חוזרים עליה עכשיו */
+  function newsAired() { if (S.newsDue) { S.newsDue = false; S.lastNewsT = S.playT; } }
   /* הרדיו מתחיל סשן (כניסה לרכב, כוונון לתחנה): תוכנית חיה באמצע? */
   function program(sid) {
     if (sid !== SID || !live) return null;
@@ -126,7 +149,7 @@ export function createShows(o) {
   }
 
   return {
-    setData, chapterDone, hour, update, tick, breakItem, program, takeAd,
+    setData, chapterDone, hour, update, tick, breakItem, program, takeAd, takeDue, newsAired,
     get done() { return S.done; },
     live: () => (live ? { id: live.show.id, kind: live.kind, title: live.title, at: Math.round((now() - live.T0) * 10) / 10, dur: Math.round(live.dur) } : null),
     /* לבדיקה (?test=audio) בלבד */
@@ -137,6 +160,6 @@ export function createShows(o) {
       S.done = +s.done || 0; S.newsN = +s.newsN || 0; S.newsDue = !!s.newsDue; S.aired = s.aired && typeof s.aired === 'object' ? { ...s.aired } : {};
       S.playT = 0; S.lastNewsT = -(Math.min(NEWS_EVERY, +s.sinceNews || 0));
     },
-    state: () => ({ done: S.done, newsN: S.newsN, newsDue: S.newsDue, live: live ? live.show.id : null, loading, adReady: adReady ? adReady.ad.id : null, songs: S.songs, adNext: S.adNext, log: log.slice(-12) }),
+    state: () => ({ done: S.done, newsN: S.newsN, newsDue: S.newsDue, talkDue: S.talkDue, live: live ? live.show.id : null, loading, adReady: adReady ? adReady.ad.id : null, songs: S.songs, adNext: S.adNext, log: log.slice(-12) }),
   };
 }

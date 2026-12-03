@@ -1,9 +1,12 @@
-// "הצוות מדבר" (סבב 8, r8-crew): ריבי, שמואל ושוקי נוכחים גם בין המשימות — שיחה קצרה, הודעה קולית או הודעה בטלפון,
+// "הצוות מדבר" (סבב 8, r8-crew): ריבי, שמואל ושוקי (ומ-r8: חני מהמוקד, אסתי מהשטח ומלכי מהשוק) נוכחים גם בין המשימות — שיחה קצרה, הודעה קולית או הודעה בטלפון,
 // לפי מה שקורה במשחק: עבודה שנגמרה או נכשלה, מכה, קפיצה, דריפט, מהירות, שדרוג, כסף, בוקר/ערב/לילה, גשם, עמידה במקום,
 // ליד בית החולים/הטיילת/המסלול, ושקט ארוך (בדיחה, בדיקה, הזמנה למירוץ). הנתונים: data/story/crew_chatter.json.
 // כללים: רק דמות שהצטרפה לסיפור (join) · לא בזמן משימה, שיחה, סרטון, מרדף משטרה או חלון פתוח · שורה אחת לכל 2–3 דק׳
 // בסך הכול (תגובה לסוף משימת סיפור — אחרי storyGap) · אותה שורה לא חוזרת ברצף (recent), ואותה דמות — רק כשאין אחרת.
 // שורה מוקלטת → קול: ברכב בתנועה — שיחה בדיבורית (call), אחרת הודעה קולית עם כתובית (scene). לא מוקלטת → הודעה בטלפון (msg).
+// cast (בנתונים) — לכל דמות: weight (המשקל בבחירת הדמות; ריבי — הראשית), every (שניות לפחות בין שתי שורות שלה),
+// delivery: 'radio' — שורת רדיו (אסתי): רק ברכב עם רדיו דולק; מוקלטת → radio (קול, ticker וכתובית "ברדיו"), ולפניה
+// המעבר של מרדכי (handoff) אם הוקלט; לא מוקלטת → ticker (מרדכי ואסתי בפס הרדיו, בלי קול).
 // המנוע עוטף כל קריאה לכאן: שגיאה מכבה את "הצוות מדבר" בלבד (הגיבוי — בלי פטפוט), והמשימות ממשיכות.
 const RECENT = 24;
 const WET = new Set(['rain', 'storm', 'storm_ending']);
@@ -17,10 +20,17 @@ export function createCrew(E, data) {
   const EV = (data && data.events) || {};
   const join = (data && data.join) || {};
   const lines = ((data && data.lines) || []).filter((l) => l && l.id && l.char && l.text && l.event);
+  const CAST = (data && data.cast) || {};
+  const cast = (ch) => CAST[ch] || {};
+  const via = (l) => l.delivery || cast(l.char).delivery || '';
+  const every = (ch) => { const s = Number(cast(ch).every) || 0; return E.gap > 0 ? Math.min(s, E.gap) : s; };
+  const weight = (ch) => { const w = cast(ch).weight; return Number.isFinite(w) && w >= 0 ? w : 1; };
+  const handoff = ((data && data.handoff) || []).filter((l) => l && l.id && l.char && l.text);
   const byEvent = new Map();
   for (const l of lines) for (const ev of [].concat(l.event)) (byEvent.get(ev) || byEvent.set(ev, []).get(ev)).push(l);
 
   const S = { recent: [], used: {}, moneyStep: null, last: null, n: 0 };
+  const lastBy = {}; // דמות → מתי דיברה (t) — ל-every
   const pending = new Map(); // אירוע → {c, until, prio}
   let t = 0, nextAt = R.firstDelay, lastAt = -1e9, idleSince = 0, hushUntil = 0;
   let acc = 0, slow = 0, block = '';
@@ -50,6 +60,7 @@ export function createCrew(E, data) {
   function fits(l, c, st) {
     const k = l.condition;
     if (!joined(l.char)) return false;
+    if (via(l) === 'radio' && !st.radio) return false;
     if (!k) return true;
     if (k.after && !E.isDone(k.after)) return false;
     if (k.mission && k.mission !== c.mission) return false;
@@ -61,17 +72,30 @@ export function createCrew(E, data) {
     return true;
   }
 
-  // הבחירה: דמות (לא זו שדיברה אחרונה, אם יש אחרת) ← שורה (לא מהאחרונות; הכי פחות בשימוש)
-  function pick(evs, c) {
-    const st = E.open() || {};
+  // רדיו: ברכב, והרדיו לא כבוי (כל תחנה)
+  function radioOn(p) {
+    if (!p || !p.vid) return false;
+    const a = E.api('audio');
+    return !(a && a.station && a.station() === 'off');
+  }
+
+  // הבחירה: דמות (לא זו שדיברה אחרונה, אם יש אחרת; לפי המשקל, ולא לפני every שלה) ← שורה (לא מהאחרונות; הכי פחות בשימוש)
+  function pick(evs, c, p) {
+    const st = { ...(E.open() || {}), radio: radioOn(p) };
     let cand = [];
     for (const ev of evs) for (const l of byEvent.get(ev) || []) if (fits(l, c, st)) cand.push(l);
     // סוף משימת סיפור — רק שורות של המשימה הזאת
     if (evs.includes('story_done')) cand = cand.filter((l) => !(l.event === 'story_done') || (l.condition && l.condition.mission));
+    // "סתם" — רק דמות שיש לה שורה שלא נאמרה לאחרונה
+    if (evs.includes('ambient')) cand = cand.filter((l) => !S.recent.includes(l.id));
+    cand = cand.filter((l) => lastBy[l.char] == null || t - lastBy[l.char] >= every(l.char));
     if (!cand.length) return null;
     const chars = [...new Set(cand.map((l) => l.char))];
     const who = chars.length > 1 ? chars.filter((ch) => ch !== S.last) : chars;
-    const ch = who[Math.floor(r01() * who.length)];
+    const tot = who.reduce((a, x) => a + weight(x), 0);
+    const w = (x) => (tot > 0 ? weight(x) : 1); // כל המשקלים 0 — שווה בשווה
+    let r = r01() * (tot > 0 ? tot : who.length), ch = who[who.length - 1];
+    for (const x of who) { r -= w(x); if (r < 0) { ch = x; break; } }
     const mine = cand.filter((l) => l.char === ch);
     // "סתם" — רק שורות שלא נאמרו לאחרונה; לאירוע — אם אין, הישנה מבין האחרונות (אבל לא האחרונה עצמה)
     const fresh = mine.filter((l) => !S.recent.includes(l.id));
@@ -83,16 +107,33 @@ export function createCrew(E, data) {
     return best[Math.floor(r01() * best.length)];
   }
 
+  // המעבר של מרדכי לפני שורת רדיו ("ועכשיו — אסתי מהשטח"): הפחות משומש, ולא זה של הפעם הקודמת
+  let lastIntro = null;
+  function intro() {
+    const hs = handoff.length > 1 ? handoff.filter((h) => h.id !== lastIntro) : handoff;
+    if (!hs.length) return null;
+    const min = Math.min(...hs.map((h) => S.used[h.id] || 0));
+    const best = hs.filter((h) => (S.used[h.id] || 0) === min);
+    const h = best[Math.floor(r01() * best.length)];
+    lastIntro = h.id;
+    return h;
+  }
+
   function fire(l, ev, p) {
     const rec = E.recorded(l.id);
-    const kind = !rec ? 'msg' : p.vid && Math.abs(p.kmh || 0) > 8 ? 'call' : 'scene';
-    E.play({ kind, lines: [{ id: l.id, char: l.char, text: l.text }] });
+    const radio = via(l) === 'radio';
+    const kind = radio ? (rec ? 'radio' : 'ticker') : !rec ? 'msg' : p.vid && Math.abs(p.kmh || 0) > 8 ? 'call' : 'scene';
+    const group = [{ id: l.id, char: l.char, text: l.text }];
+    const h = radio ? intro() : null;
+    if (h && (kind === 'ticker' || E.recorded(h.id))) { group.unshift({ id: h.id, char: h.char, text: h.text }); S.used[h.id] = (S.used[h.id] || 0) + 1; }
+    E.play({ kind, lines: group });
     const ri = S.recent.indexOf(l.id);
     if (ri >= 0) S.recent.splice(ri, 1);
     S.recent.push(l.id);
     if (S.recent.length > RECENT) S.recent.shift();
     S.used[l.id] = (S.used[l.id] || 0) + 1;
     S.last = l.char;
+    lastBy[l.char] = t;
     S.n++;
     lastAt = t;
     nextAt = t + R.gapMin + r01() * (R.gapMax - R.gapMin);
@@ -104,7 +145,14 @@ export function createCrew(E, data) {
   // ---------- אירועי המשחק ----------
   function event(type, e) {
     if (type === 'settings:changed') { if (e.key === 'crewChatter' && e.value === false) { pending.clear(); E.cancel(); } return; }
-    if (type === 'weather:changed') { const w = WET.has(e.kind); if (w && !wet) push('rain'); wet = w; return; }
+    if (type === 'weather:changed') {
+      const w = WET.has(e.kind);
+      if (w && !wet) push('rain');
+      else if (!w && wet && e.kind === 'clear') push('dry'); // הגשם נעצר
+      if (e.kind === 'fog' && e.prev !== 'fog') push('fog');
+      wet = w;
+      return;
+    }
     // בוקר — כשהיום מתחיל (גם אחרי מנוחה), לא כשמשימה מקדמת את השעון לצהריים
     if (type === 'clock:phase') { phase = e.phase; const ev = e.phase === 'day' ? (E.tod() < 11 ? 'morning' : null) : e.phase === 'dusk' ? 'evening' : e.phase === 'night' ? 'night' : null; if (ev) push(ev); return; }
     if (type === 'money:changed') { money(e); return; }
@@ -136,6 +184,7 @@ export function createCrew(E, data) {
       case 'vehicle:destroyed': if (mine(e.vid)) { lastHitT = t; push('crash', { big: true }); } break;
       case 'garage:upgraded': if (!e.gift) push('upgrade'); break;
       case 'garage:vehicle': push('new_car'); break;
+      case 'police:escaped': push('escaped'); break; // מרדף משטרה נגמר (בזמן מרדף עצמו — שקט)
       default: break;
     }
   }
@@ -205,7 +254,7 @@ export function createCrew(E, data) {
     if (!best) { block = 'gap'; return; }
     const [ev, x] = best;
     const evs = ev === 'ambient' ? ['ambient'].concat(phase === 'night' ? ['night'] : [], wet ? ['rain'] : []) : [ev];
-    const l = pick(evs, x.c);
+    const l = pick(evs, x.c, p);
     pending.delete(ev);
     if (l) fire(l, ev, p);
   }
@@ -225,6 +274,7 @@ export function createCrew(E, data) {
       S.moneyStep = Number.isFinite(s.moneyStep) ? s.moneyStep : null;
       S.last = s.last || null;
       S.n = s.n || 0;
+      for (const k of Object.keys(lastBy)) delete lastBy[k];
     },
     snapshot: () => ({ on: on(), lines: lines.length, n: S.n, last: fired, block, pending: [...pending.keys()], nextIn: Math.max(0, Math.round(nextAt - t)), still: Math.round(still) }),
   };

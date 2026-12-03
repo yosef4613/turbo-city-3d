@@ -406,6 +406,13 @@ export default function create() {
       if (ctx.data.has && !ctx.data.has(f)) return;
       try { walk(await ctx.data.json(f), null); } catch { /* לא חובה */ }
     }));
+    // "הצוות מדבר": שורות רדיו (אסתי — cast.<דמות>.delivery או delivery של השורה) והמעבר של מרדכי (handoff) — כתובית "ברדיו"
+    try {
+      const cr = ctx.data.has && !ctx.data.has('story/crew_chatter.json') ? null : await ctx.data.json('story/crew_chatter.json');
+      const cast = (cr && cr.cast) || {};
+      for (const l of (cr && cr.lines) || []) if (l && l.id && (l.delivery || (cast[l.char] || {}).delivery) === 'radio') st.lineKinds.set(l.id, 'radio');
+      for (const l of (cr && cr.handoff) || []) if (l && l.id) st.lineKinds.set(l.id, 'radio');
+    } catch { /* לא חובה */ }
   }
 
   // ===== האירועים =====
