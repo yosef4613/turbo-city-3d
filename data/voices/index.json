@@ -661,5 +661,8 @@
 "m30.25": "pack_023.js",
 "side.delivery.01.intro.1": "pack_023.js",
 "side.delivery.01.fail.1": "pack_023.js",
-"side.delivery.02.intro.1": "pack_023.js"
+"side.delivery.02.intro.1": "pack_023.js",
+"side.delivery.01.done.1": "pack_023.js",
+"side.delivery.02.done.1": "pack_023.js",
+"side.delivery.03.done.1": "pack_023.js"
 }
