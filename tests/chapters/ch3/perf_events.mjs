@@ -8,7 +8,7 @@
 // האירועים (קיצורי __TC3D רק כדי להגיע למקום; ההתחלה/המענה — G במקלדת, הקפיצה — W+Shift במקלדת):
 //   m11 התחלה+שיחה נכנסת+קפיצת שעון · m11 החלפת שלב (הגעה לארכיון) · m11 סיום (מסך הצלחה) · m12 התחלה (הודעה) ·
 //   m12.s5 נחום מופיע · m13 הופעת האפור+תחילת המרדף+שיחה · m13 המרדף בעיר העתיקה (נהיגה במקלדת אחרי האפור) ·
-//   m13 שיחה נכנסת (אלון) · m14 שיחה נכנסת · m14 קפיצה · m14 נחיתה+רדיו · m15 שבתי+יוני בסצנה · m15 סיום+רדיו.
+//   m13 שיחה נכנסת (אלון) · m14 שיחה נכנסת · m14 קפיצה · m14 נחיתה+רדיו · m15 שבתאי+יוני בסצנה · m15 סיום+רדיו.
 // יציאה ≠0 אם פריים כלשהו מעל --min (ברירת מחדל 100 מ"ש) — באירוע; את הקפיצות כדאי לאמת בריצה חוזרת (4 דפדפנים על 4 מעבדים).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -190,7 +190,7 @@ try {
   await waitAvail('m14');
   if (want('m14') || want('jump')) {
     await tapKey('KeyG');
-    await frames('m14 שיחה נכנסת — שבתי (פתיח)', 150);
+    await frames('m14 שיחה נכנסת — שבתאי (פתיח)', 150);
     const a0 = await active();
     if (a0 && a0.stepId === 'm14.s1') await ev(() => window.__TC3D.api('missions').advance());
     await fast(5);
@@ -216,13 +216,13 @@ try {
   await waitAvail('m15');
   if (want('m15')) {
     await tapKey('KeyG');
-    await frames('m15 התחלה — שיחה נכנסת (שבתי)', 90);
+    await frames('m15 התחלה — שיחה נכנסת (שבתאי)', 90);
     const tg = (await active()).target;
     const pts = roadPath({ x: tg.x + 150, z: tg.z + 150 }, tg); const q = pts[Math.max(0, pts.length - 5)];
     await carTo(q[0], q[1], Math.atan2(tg.x - q[0], -(tg.z - q[1])));
     await fast(30);
     await key('KeyW', true);
-    await frames('m15.s2 שבתי + יוני בסצנה (מוסך)', 300);
+    await frames('m15.s2 שבתאי + יוני בסצנה (מוסך)', 300);
     await key('KeyW', false);
     for (let i = 0; i < 14 && (await active()); i++) { await tapKey('KeyE'); await fast(20); }
     if (await active()) { await ev(() => { const M = window.__TC3D.api('missions'); M.complete(); }); }

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // שימוש: node tests/chapters/ch3/fail_m14.mjs [--shots]   (אחרי npx vite build --logLevel warn; צילומים ל-/tmp/ch3/fail)
 // m14 "קפיצה בגבעות" — קפיצות שנכשלו וכישלונות המשימה, במקלדת אמיתית (?test&rstill&keys):
-//  1) G עונה לשבתי, נוסעים לרמפה (m14.s1). 2) מעבר איטי (~80 קמ"ש) דרך הרמפה — איזו הודעה? איפה הרכב נעצר? אפשר לחזור לתנופה?
+//  1) G עונה לשבתאי, נוסעים לרמפה (m14.s1). 2) מעבר איטי (~80 קמ"ש) דרך הרמפה — איזו הודעה? איפה הרכב נעצר? אפשר לחזור לתנופה?
 //  3) כיוון הפוך דרך הרמפה. 4) מהר מדי (רכב ספורט, ~170 קמ"ש) — נחיתה מעבר ל-landAt: איזו הודעה?
 //  5) "נתפסת" באמצע הפעלול → G (מקום, רכב, failSay) → שוב נתפסת → "1" (פעמיים ברצף).
-//  6) קפיצה נכונה (~125–150 קמ"ש) → m14.s3 ברגל → סיום, כסף פעם אחת. failSay של שבתי — פעם אחת בכל הניסיונות?
+//  6) קפיצה נכונה (~125–150 קמ"ש) → m14.s3 ברגל → סיום, כסף פעם אחת. failSay של שבתאי — פעם אחת בכל הניסיונות?
 import { open, checker, completeUpTo, flushComms, carAt, onRoad, roadPath, drive, waitUntil } from './fail_lib.mjs';
 
 const SHOTS = process.argv.includes('--shots');
@@ -65,14 +65,14 @@ try {
   await completeUpTo(g, 'm14');
   await flushComms(g);
   const money0 = (await g.info()).money;
-  // כמו אחרי m13: נוסעים לגבעות; עונים לשבתי ליד הכביש לרמפה
+  // כמו אחרי m13: נוסעים לגבעות; עונים לשבתאי ליד הכביש לרמפה
   const r0 = await onRoad(g, at(-330).x, at(-330).z, 120);
   await carAt(g, { x: r0.x, z: r0.z, heading: r0.heading }, 'pickup');
   await waitUntil(g, (T) => T.state().missions.available.includes('m14'), 60 * 120, 60);
   await g.tap('KeyG');
   await g.step(30);
   let s = await g.info();
-  C.ok('G עונה לשבתי — m14 מתחילה', s.a && s.a.id === 'm14', JSON.stringify(s.a));
+  C.ok('G עונה לשבתאי — m14 מתחילה', s.a && s.a.id === 'm14', JSON.stringify(s.a));
   // m14.s1: נוסעים לרמפה
   const s1 = s.a && s.a.tg;
   const pts = await roadPath(g, s1);
@@ -145,7 +145,7 @@ try {
     const bl = recB.lines.map((x) => x.lineId).filter(Boolean);
     console.log(`   נתפסת: ${JSON.stringify(evs.map((e) => e.p))} · ${place(s)} · שורות ${bl.join(',')} · toasts ${JSON.stringify(recB.toasts.map((x) => x.text))} · חלון ${s.choice}`);
     C.ok('נתפסת בפעלול → כישלון "נתפסת" + חלון', evs.length === 1 && evs[0].p.code === 'busted' && /לנסות שוב/.test(s.choice || ''));
-    C.ok('אחרי "נתפסת" שבתי לא אומר "מהירות לא מספיקה" (failSay של הקפיצה)', !bl.includes('m14.06'), bl.join(','));
+    C.ok('אחרי "נתפסת" שבתאי לא אומר "מהירות לא מספיקה" (failSay של הקפיצה)', !bl.includes('m14.06'), bl.join(','));
     MX.rows.busted = { msg: evs.length === 1 && !bl.includes('m14.06') };
     await g.tap('KeyG');
     await g.step(60 * 3);
@@ -202,7 +202,7 @@ try {
     await g.ev(() => { const T = window.__TC3D; T.api('missions').trigger('force'); T.step(30); });
     jumped = true;
   }
-  C.ok('failSay של שבתי (m14.06) לא חוזרת יותר מפעם בניסיון', f06 <= 3, `${f06} פעמים`);
+  C.ok('failSay של שבתאי (m14.06) לא חוזרת יותר מפעם בניסיון', f06 <= 3, `${f06} פעמים`);
   await shot('jumped');
   // m14.s3 ברגל: יוצאים והולכים לפריט
   if (jumped) {

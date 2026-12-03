@@ -816,7 +816,7 @@ export function createEngine(ctx, story, acts) {
     if (retry) return doRetry();
     const p = readPos();
     // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמחכה ("לחץ G כדי לענות") → עבודה/מירוץ שהסמן שלהם כאן.
-    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתי)
+    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתאי)
     const nearest = (list) => {
       let best = null, bd = Infinity;
       for (const a of list) {
@@ -910,7 +910,7 @@ export function createEngine(ctx, story, acts) {
     if (!def || def.kind !== 'story') return;
     const vid = readPos().vid;
     const v = vid && vehicle(vid);
-    if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
+    if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתאי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
   }
   // הדרכה (m01–m03): בלי משטרה (R5-08). מחזירים בסוף המשימה
   let policeOff = false;

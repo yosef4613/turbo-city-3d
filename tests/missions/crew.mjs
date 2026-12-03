@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // בדיקת "הצוות מדבר" (סבב 8, r8-crew): src/systems/missions/crew_chatter.js + data/story/crew_chatter.json.
 //  א) נתונים (Node): 32/27/27 שורות, מזהים crew.<char>.NN ייחודיים, אירועים ותנאים מוכרים, כל שורה בתור ההקלטות
-//     (אותו טקסט, todo, ‏prio 3, הקול והסגנון של הדמות), "שבתאי" (לא "שבתי").
+//     (אותו טקסט, todo, ‏prio 3, הקול והסגנון של הדמות), "שבתאי" (לא "שבתאי").
 //  ב) בדפדפן (?test=missions&crew&crewgap=20): תגובה לסוף משימה (m07 → ריבי), הקצב (שורה אחת בכל מרווח, העדיפות הגבוהה),
 //     לא אותה שורה ברצף, שקט בזמן משימה / טלפון פתוח / הגדרה כבויה, עמידה במקום ("נרדמת?"), שמירה וטעינה, קול (?crewvoice).
 // שימוש: node tests/missions/crew.mjs [--no-build] [--only=a|b]
@@ -41,7 +41,7 @@ if (run('a')) {
   const QQ = readJson('data/voices/QUEUE.json');
   const sum = Object.values(QQ.byChar).reduce((a, b) => a + b, 0);
   ok('QUEUE: total ו-byChar מעודכנים', QQ.total === QQ.queue.length && sum === QQ.total, `${QQ.total} / ${QQ.queue.length} / ${sum}`);
-  ok('"שבתאי" — לא "שבתי"', !L.some((l) => /שבתי/.test(l.text)));
+  ok('"שבתאי" — לא "שבתאי"', !L.some((l) => /שבתאי/.test(l.text)));
   ok('שורות קצרות (≤ 120 תווים)', L.every((l) => l.text.length <= 120), Math.max(...L.map((l) => l.text.length)) + '');
 }
 

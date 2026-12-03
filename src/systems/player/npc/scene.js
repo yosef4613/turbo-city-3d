@@ -346,7 +346,7 @@ export function buildStudio(k = 1) {
   };
 }
 
-// ---------- שולחן השרטוטים של שבתי ----------
+// ---------- שולחן השרטוטים של שבתאי ----------
 export function buildBlueprints() {
   const group = new THREE.Group();
   group.name = 'npc-blueprints';

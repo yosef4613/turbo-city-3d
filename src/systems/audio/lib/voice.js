@@ -17,7 +17,7 @@ export const VOICE_PRESETS = {
   shuki: { he: 'שוקי', pitch: 2, rate: 1.35, timbre: 'bright' },
   shmuel: { he: 'שמואל', pitch: 4, rate: 1.2, timbre: 'bubble' },
   rivi: { he: 'ריבי', pitch: 9, rate: 1.15, timbre: 'soft' },
-  shabtai: { he: 'שבתי', pitch: -1, rate: .9, timbre: 'reed' },
+  shabtai: { he: 'שבתאי', pitch: -1, rate: .9, timbre: 'reed' },
   zeev: { he: 'זאב', pitch: -9, rate: .82, timbre: 'warm' },
   gideon: { he: 'גדעון ברק', pitch: -4, rate: 1.05, timbre: 'reed' },
   alon: { he: 'רס"ר אלון', pitch: -8, rate: .95, timbre: 'reed' },

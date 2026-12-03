@@ -1,8 +1,8 @@
-// m08 "השדרוג של שבתי" — 2 משלוחים, התקנה במוסך, הקפה במסלול מתחת ל-95 שנ'. דרכי הכישלון ו"נסה שוב".
+// m08 "השדרוג של שבתאי" — 2 משלוחים, התקנה במוסך, הקפה במסלול מתחת ל-95 שנ'. דרכי הכישלון ו"נסה שוב".
 // א. רכב פגוע מ-m07 (נגיחות אמיתיות, ~50%) → G ל-m08 → מתוקן? (R5-18)
 // ב. נפילה למים ליד שער הנמל עם הבלמים (שלב s2) → מה קורה?
 // ג. נתפסת בזמן המשלוח (s1) → החלון, איפה, G.
-// ד. הקפה איטית (מעל 95 שנ') → "לא מספיק מהר" + שבתי (m08.17) → 1 → לאן? (נקודת הביקורת של s4) → הקפה איטית שוב → 1 → הקפה מהירה → הושלמה.
+// ד. הקפה איטית (מעל 95 שנ') → "לא מספיק מהר" + שבתאי (m08.17) → 1 → לאן? (נקודת הביקורת של s4) → הקפה איטית שוב → 1 → הקפה מהירה → הושלמה.
 // ה. השעון מגיע ל-0:00 באמצע ההקפה — האם נכשלים מיד או רק בקו הסיום? יציאה מהרכב (F) באמצע ההקפה.
 // שימוש: node tests/chapters/ch2/fail/m08_upgrade.mjs [a b c d e]
 import { open, reach, startByG, play, retryKey, sanity, bot, driveTo, approach, ram, faceWater, passTalks, walkIn, waitFor, fmt, OUT } from './lib.mjs';
@@ -102,7 +102,7 @@ try {
     const n = await waitFor(g, () => { const T = window.__TC3D; return !!document.querySelector('.choice.on') || !T.api('missions').active(); }, 60 * 200, 30);
     const f = await failInfo('נתפסת');
     ok('m08 נתפסת: "נתפסת" + חלון', f.failed.some((x) => x.code === 'busted') && /לנסות שוב/.test(f.choice || ''), fmt(f.failed) + ` אחרי ${Math.round(n / 60)} שנ׳`);
-    ok('m08 נתפסת: שורת השבתי "לא עמדנו בזמן" לא מתאימה ל"נתפסת"', !f.voices.includes('m08.17') && !f.calls.some((c) => /לא עמדנו בזמן/.test(c)), fmt({ v: f.voices, c: f.calls }));
+    ok('m08 נתפסת: שורת השבתאי "לא עמדנו בזמן" לא מתאימה ל"נתפסת"', !f.voices.includes('m08.17') && !f.calls.some((c) => /לא עמדנו בזמן/.test(c)), fmt({ v: f.voices, c: f.calls }));
     await g.step(150);
     const s2 = await g.info();
     console.log('   2.5 שנ׳ אחרי', fmt({ pos: s2.pos, choice: s2.choice, retry: s2.retry }));
@@ -125,7 +125,7 @@ try {
     const r1 = await lap(13);
     const f1 = await failInfo('הקפה 1');
     ok('m08 הקפה איטית: "לא מספיק מהר"', f1.failed.some((x) => x.code === 'slow' && x.reason === 'לא מספיק מהר'), fmt({ f: f1.failed, fin: f1.fin }));
-    ok('m08 הקפה איטית: הודעה + שבתי (m08.17) + חלון', f1.toasts.some((t) => /השדרוג של שבתי — נכשלה: לא מספיק מהר/.test(t)) && (f1.voices.includes('m08.17') || f1.calls.some((c) => /לא עמדנו בזמן/.test(c))) && /לנסות שוב/.test(f1.choice || ''), fmt({ t: f1.toasts, v: f1.voices, c: f1.calls, ch: f1.choice }));
+    ok('m08 הקפה איטית: הודעה + שבתאי (m08.17) + חלון', f1.toasts.some((t) => /השדרוג של שבתאי — נכשלה: לא מספיק מהר/.test(t)) && (f1.voices.includes('m08.17') || f1.calls.some((c) => /לא עמדנו בזמן/.test(c))) && /לנסות שוב/.test(f1.choice || ''), fmt({ t: f1.toasts, v: f1.voices, c: f1.calls, ch: f1.choice }));
     await g.shot('m08_d_slow');
     await retryKey(g);
     const z1 = await sanity(g, TRACK);

@@ -11,7 +11,7 @@ const HIST_MAX = 40;
 const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
-const UNLOCK_TEXT = { garage: 'נפתח במשימה 2 — המפתחות', garage_upgrades: 'נפתח במשימה 8 — השדרוג של שבתי', lighthouse_on: 'נפתח אחרי המירוץ הגדול' };
+const UNLOCK_TEXT = { garage: 'נפתח במשימה 2 — המפתחות', garage_upgrades: 'נפתח במשימה 8 — השדרוג של שבתאי', lighthouse_on: 'נפתח אחרי המירוץ הגדול' };
 
 export default function create() {
   let ctx = null;

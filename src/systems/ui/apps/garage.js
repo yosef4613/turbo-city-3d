@@ -151,7 +151,7 @@ export default function createGarage(K) {
   function upgradesTab(gv) {
     const cat = eco('upgradeCatalog') || [];
     const out = [];
-    if (!gv.unlocked.upgrades) out.push(h('div', { class: 'gr-note' }, iconEl('lock', 16, tok['tc-warn'], 'ico', 2.2), h('span', { text: 'השדרוגים הגדולים נפתחים במשימה 8 — השדרוג של שבתי. רמה 1 — כבר עכשיו.' })));
+    if (!gv.unlocked.upgrades) out.push(h('div', { class: 'gr-note' }, iconEl('lock', 16, tok['tc-warn'], 'ico', 2.2), h('span', { text: 'השדרוגים הגדולים נפתחים במשימה 8 — השדרוג של שבתאי. רמה 1 — כבר עכשיו.' })));
     for (const u of gv.upgrades) {
       const levels = cat.filter((c) => c.part === u.part).sort((a, b) => a.level - b.level);
       const next = u.next;

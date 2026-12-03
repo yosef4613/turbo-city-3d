@@ -84,7 +84,7 @@ try {
   const q = await ev(page, () => {
     window.__q0 = window.__TC3D.state().ui.toastsShown;
     const U = window.__TC3D.api('ui');
-    ['המשחק נשמר', 'קיבלת ₪250 מזאב', 'שבתי: השדרוג מוכן במוסך', 'רמזור אדום!', 'נכנסת לעיר העתיקה', 'מרדכי מחכה לטלפון'].forEach((t, i) => U.toast(t, { kind: ['ok', 'ok', 'info', 'warn', 'info', 'info'][i] }));
+    ['המשחק נשמר', 'קיבלת ₪250 מזאב', 'שבתאי: השדרוג מוכן במוסך', 'רמזור אדום!', 'נכנסת לעיר העתיקה', 'מרדכי מחכה לטלפון'].forEach((t, i) => U.toast(t, { kind: ['ok', 'ok', 'info', 'warn', 'info', 'info'][i] }));
     return window.__TC3D.state().ui;
   });
   ok('הודעות בתור — 3 מוצגות והשאר מחכות', q.toastsLive === 3 && q.toastsQueued === 3, JSON.stringify(q));

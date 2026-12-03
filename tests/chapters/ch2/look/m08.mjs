@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// [סוכן D] m08 "השדרוג של שבתי" — שיחת הפתיחה, שני משלוחים (שיחה בדיבורית בנסיעה), המוסך (אפליקציה / שיחה / הודעות),
-// ההתקנה במוסך (שבתי ויוני — רואים אותם?), מסלול המירוצים: G לקפיצה, שערים ביום ובלילה, HUD זמן, הצלחה, כישלון (איטי).
+// [סוכן D] m08 "השדרוג של שבתאי" — שיחת הפתיחה, שני משלוחים (שיחה בדיבורית בנסיעה), המוסך (אפליקציה / שיחה / הודעות),
+// ההתקנה במוסך (שבתאי ויוני — רואים אותם?), מסלול המירוצים: G לקפיצה, שערים ביום ובלילה, HUD זמן, הצלחה, כישלון (איטי).
 // שימוש: npx vite build && R_OUT=/tmp/ch2/D node tests/chapters/ch2/look/m08.mjs
 import { open, roadPath, straightOn, approach } from './lib.mjs';
 
@@ -18,11 +18,11 @@ try {
   await E((gp) => { const h = window.__h; h.car('pickup_old'); h.tp(1440, 2175, 1.42); }, gp);
   for (let i = 0; i < 6; i++) { const av = await E(() => window.__TC3D.api('missions').available().map((a) => a.id)); if (av.includes('m08')) break; await step(600, 300); }
   await step(30);
-  await moment('m08_00_offer', 'ההצעה של שבתי');
+  await moment('m08_00_offer', 'ההצעה של שבתאי');
   await key('KeyG');
   await burst('m08_01_banner_call', 'G — הכרזה + שיחה', 12);
   await step(240);
-  await moment('m08_02_call', 'שיחת שבתי — כרטיס השיחה');
+  await moment('m08_02_call', 'שיחת שבתאי — כרטיס השיחה');
   for (let i = 0; i < 30; i++) { await step(60); if (!(await E(() => window.__TC3D.state().ui.call))) break; }
   await moment('m08_03_after_call', 'אחרי השיחה — מטרה 1 (תחנת הדלק)');
   console.log('car dmg at start:', JSON.stringify(await E(() => window.__h.pos())));
@@ -66,7 +66,7 @@ try {
   for (let i = 0; i < 10; i++) { await step(30); const a = await act(); if (a && a.type === 'wait_time') break; }
   await step(30);
   await moment('m08_11_install_go', 'ההתקנה — שלב wait_time במוסך');
-  // ההתקנה (say scene): צילום בכל שורה — שבתי ויוני נראים?
+  // ההתקנה (say scene): צילום בכל שורה — שבתאי ויוני נראים?
   let n = 0;
   for (let i = 0; i < 40; i++) {
     await step(30);
@@ -122,7 +122,7 @@ try {
   console.log('cps:', cps.length);
   await burst('m08_30_success', 'הצלחה — באנר', 2);
   await step(150);
-  await moment('m08_31_success_call', 'הצלחה +2.5 שנ\' — שבתי "תשעים ושתיים שניות"');
+  await moment('m08_31_success_call', 'הצלחה +2.5 שנ\' — שבתאי "תשעים ושתיים שניות"');
   await step(600, 120);
   await moment('m08_32_success_after', 'הצלחה +12 שנ\' — נפתחו השדרוגים');
   // ---- כישלון: לא מספיק מהר ----
@@ -141,7 +141,7 @@ try {
   }
   await burst('m08_41_fail', 'כישלון — לא מספיק מהר', 2);
   await step(150);
-  await moment('m08_42_fail2', 'כישלון +2.5 שנ\' — שיחת שבתי + "לנסות שוב?"');
+  await moment('m08_42_fail2', 'כישלון +2.5 שנ\' — שיחת שבתאי + "לנסות שוב?"');
   await step(300);
   await moment('m08_43_fail3', 'כישלון +7.5 שנ\'');
   await grab();

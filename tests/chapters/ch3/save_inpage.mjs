@@ -122,7 +122,7 @@ for (const [id, prev, delay] of [['m12', 'm11', 10], ['m13', 'm12', 40], ['m14',
   C.ok(`${id}: שמירה באמצע ההמתנה (${half}/${delay} שנ׳) → טעינה → המשימה מגיעה אחרי מה שנשאר (${left} שנ׳)`, tAv != null && tAv - t0 <= left + 1.5 && tAv - t0 >= left - 1.5, tAv == null ? 'לא הגיעה' : `אחרי ${(tAv - t0).toFixed(1)} שנ׳ משחק`);
 }
 
-// סצנה עם דמות (נחום — m12.s5, שבתי+יוני — m15.s2): "טען" באמצע השיחה → הדמות שותקת עד G? ואחרי G — כל שורה פעם אחת?
+// סצנה עם דמות (נחום — m12.s5, שבתאי+יוני — m15.s2): "טען" באמצע השיחה → הדמות שותקת עד G? ואחרי G — כל שורה פעם אחת?
 for (const [id, k, first] of [['m12', 4, 'm12.07'], ['m15', 1, 'm15.02']]) {
   if (ONLY.length && !ONLY.includes(id)) continue;
   await ev(() => { const M = window.__TC3D.api('missions'); if (M.active()) M.abort(); });
