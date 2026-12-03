@@ -720,5 +720,8 @@
 "side.ambulance.07.intro.1": "pack_024.js",
 "side.ambulance.07.fail.1": "pack_024.js",
 "side.ambulance.08.intro.1": "pack_024.js",
-"side.ambulance.08.fail.1": "pack_024.js"
+"side.ambulance.08.fail.1": "pack_024.js",
+"side.taxi.01.intro.1": "pack_024.js",
+"side.taxi.01.done.1": "pack_024.js",
+"side.taxi.01.fail.1": "pack_024.js"
 }
