@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 547 מתוך 798** (עודכן 2026-12-03 15:14 UTC).
+**הוקלטו: 550 מתוך 798** (עודכן 2026-12-03 15:15 UTC).
 
-- **הבא בתור:** `radio.lollie.06` (shmuel, עדיפות 1)
+- **הבא בתור:** `radio.lollie.09` (shmuel, עדיפות 1)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -30,4 +30,4 @@
 | pack_018.js | 44 | 1,239,416 | 3.2 |
 | pack_019.js | 48 | 1,245,908 | 5.1 |
 | pack_020.js | 35 | 1,228,361 | 5.2 |
-| pack_021.js | 1 | 55,959 | 5.4 |
+| pack_021.js | 4 | 251,537 | 4.8 |
