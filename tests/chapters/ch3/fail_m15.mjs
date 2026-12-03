@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // שימוש: node tests/chapters/ch3/fail_m15.mjs [--shots]   (אחרי npx vite build --logLevel warn; צילומים ל-/tmp/ch3/fail)
-// m15 "שבתי מפענח" + נטישת משימה (כל הפרק):
+// m15 "שבתאי מפענח" + נטישת משימה (כל הפרק):
 //  1) נטישה: איך שחקן נוטש משימה? Esc (תפריט ההפסקה), הטלפון (P → צוות טורבו) — יש כפתור "הפסק/נטוש"? (קריאת הטקסט במסך)
 //  2) m15.s1 "הבא את הרמזים למוסך": נהר ליד המוסך — נוסעים לנהר; רכב הרוס; נתפסת → G → שוב נתפסת → "1".
 //  3) abort דרך ה-api (אין דרך במשחק) — "המשימה הופסקה", אפשר לחזור מהסמן/השיחה. 4) סיום, כסף פעם אחת.
@@ -78,7 +78,7 @@ try {
     const evs = await g.events(['mission:failed'], seq);
     const rec = await g.rec(t0);
     console.log(`   נתפסת: ${JSON.stringify(evs.map((e) => e.p))} · toasts ${JSON.stringify(rec.toasts.map((x) => x.text))}`);
-    C.ok('נתפסת → "שבתי מפענח — נכשלה: נתפסת. G — נסה שוב"', rec.toasts.some((x) => /שבתי מפענח — נכשלה: נתפסת/.test(x.text)));
+    C.ok('נתפסת → "שבתאי מפענח — נכשלה: נתפסת. G — נסה שוב"', rec.toasts.some((x) => /שבתאי מפענח — נכשלה: נתפסת/.test(x.text)));
     await g.tap('KeyG');
     await g.step(60 * 3);
     s = await g.info();

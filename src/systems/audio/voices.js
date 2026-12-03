@@ -113,7 +113,7 @@ export function createVoices(o) {
     }
     if (!v.who) v.who = 'client';
     if (!v.text) v.text = '';
-    if (isRecorded(v.lineId) && o.ac()) {
+    if (!v.buf && isRecorded(v.lineId) && o.ac()) {
       const t = new Promise((r) => setTimeout(() => r(null), LOAD_TIMEOUT * 1000));
       v.buf = await Promise.race([buffer(v.lineId), t]);
     }
@@ -121,7 +121,7 @@ export function createVoices(o) {
   }
   function enqueue(v) {
     v.state = 'wait';
-    const needsWork = (!v.text && v.lineId) || (isRecorded(v.lineId) && o.ac());
+    const needsWork = (!v.text && v.lineId) || (!v.buf && isRecorded(v.lineId) && o.ac());
     if (needsWork) prepare(v).then(pump, (e) => { o.onError && o.onError(e); v.state = 'ready'; pump(); });
     else { if (!v.who) v.who = 'client'; v.state = 'ready'; }
     if (v.ch === 'radio') { host = v; } else queue.push(v);
@@ -144,7 +144,7 @@ export function createVoices(o) {
     if (who && typeof who === 'object') { opts = { ...who, ...opts }; lineId = who.lineId || who.key || lineId; text = who.text; who = who.char || who.who || null; }
     else if (text == null && isKey(who)) { lineId = who; who = null; }
     if (!text && !lineId && isKey(String(who))) { lineId = who; who = null; }
-    const v = { id: 'vo' + nextId++, who: who || null, text: text != null ? String(text) : '', lineId, opts, ch: opts.channel === 'radio' ? 'radio' : 'dialog' };
+    const v = { id: 'vo' + nextId++, who: who || null, text: text != null ? String(text) : '', lineId, opts, ch: opts.channel === 'radio' ? 'radio' : 'dialog', buf: opts.buf || null };   // buf — הקלטה מוכנה (מהדורה ארוכה, בלי מטמון)
     if (opts.pre > 0) v.notBefore = performance.now() + opts.pre * 1000;   // למשל צלצול לפני שיחה נכנסת
     if (!v.text && !lineId) v.text = '…';
     return enqueue(v);

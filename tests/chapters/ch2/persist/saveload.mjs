@@ -208,7 +208,7 @@ try {
     await point('m08_done_before_m09', { noG: true, after: async (A, B) => {
       row('m08_done_before_m09', 'm08 גמורה + garage_upgrades + shabtai_joined', B.done.includes('m08') && B.unlocked.includes('garage_upgrades') && B.flags.shabtai_joined === true);
       const u3 = await upg();
-      row('m08_done_before_m09', 'השדרוג של שבתי (מנוע ובלמים) נשאר על הרכב אחרי טעינה', u3 && u3.engine >= 1 && u3.brakes >= 1, `upg=${JSON.stringify(u3)} economy.up=${JSON.stringify(B.up)}`);
+      row('m08_done_before_m09', 'השדרוג של שבתאי (מנוע ובלמים) נשאר על הרכב אחרי טעינה', u3 && u3.engine >= 1 && u3.brakes >= 1, `upg=${JSON.stringify(u3)} economy.up=${JSON.stringify(B.up)}`);
     } });
   }
   // ============ m09 ============

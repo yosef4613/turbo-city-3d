@@ -1,11 +1,16 @@
 // משימות וסיפור — המערכת המלאה (PLAN.md, סעיף 12.8).
 // קורא את data/story/*.json לפי data/story/SCHEMA.md ואת data/activities/*.json (מירוצים, קפיצות, דפי יומן, ההצמדה של
-// הנקודות המשוערות). המנוע — engine.js; סוגי השלבים — steps.js; משימות הצד — side.js; הדיבור — comms.js; הסימונים — markers3d.js.
+// הנקודות המשוערות). המנוע — engine.js; סוגי השלבים — steps.js; משימות הצד — side.js; הדיבור — comms.js; הסימונים — markers3d.js;
+// "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · E — פעולה במשימה, דילוג על שורה.
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { createMarkers3d } from './markers3d.js';
+
+// האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
+const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
+  'garage:upgraded', 'garage:vehicle', 'money:changed', 'clock:phase', 'weather:changed', 'settings:changed', 'police:escaped'];
 
 export default function create() {
   let ctx = null;
@@ -43,6 +48,9 @@ export default function create() {
         journal: await ctx.data.json('activities/journal.json'),
         places: await ctx.data.json('activities/places.json'),
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
+        // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
+        crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
+        voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
       };
       eng = createEngine(ctx, story, acts);
       sys.api = eng.api;
@@ -51,6 +59,7 @@ export default function create() {
       const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'police:busted', 'player:enter-vehicle', 'player:exit-vehicle'];
       for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
       ctx.on('ui:choice', (e) => eng.choice(e));
+      for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
       marks = createMarkers3d((x, z) => {

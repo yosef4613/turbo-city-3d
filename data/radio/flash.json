@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "note": "מבזקי החדשות של קול טורבו בתחנות האחרות (src/systems/audio/flash.js): מרדכי מתפרץ (breakin) ← שורת החדשות מ-mordechai.json (או מהדורת סוף הפרק מ-shows.json) ← חוזרים למוזיקה (back). רק שורות מוקלטות; פתיחה / חזרה שלא הוקלטה — מדלגים. ברדיו לולי — host.breakin / back מ-lollie.json במקום אלה.",
+ "breakin": [
+  "radio.flash.breakin.01",
+  "radio.flash.breakin.02",
+  "radio.flash.breakin.03",
+  "radio.flash.breakin.04"
+ ],
+ "back": [
+  "radio.flash.back.01",
+  "radio.flash.back.02",
+  "radio.flash.back.03"
+ ]
+}

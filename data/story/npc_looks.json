@@ -59,7 +59,7 @@
    "scene": { "poi": "hospital", "offset": [-5, 8], "face": "poi", "pose": "stand", "prop": "ambulance" }
   },
   "shabtai": {
-   "name": "שבתי", "height": 1.81, "age": 45,
+   "name": "שבתאי", "height": 1.81, "age": 45,
    "build": { "width": 0.92, "belly": 0.1, "shoulders": 0.96 },
    "skin": "#d1a283",
    "hair": { "style": "short", "color": "#2b2622" },

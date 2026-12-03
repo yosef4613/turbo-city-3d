@@ -490,6 +490,13 @@ export function startDiag({ early, params, systems, bus, clock, settings, loop, 
     }
     L.push('== עכשיו ==');
     L.push(`איפה: ${whereText()}`);
+    { // יוטיוב (audio/choir.js): השירים שנבדקו — נחסמו בסינון / התנגנו (הזיכרון ב-localStorage, tc3d.yt.*)
+      const au = snapOf('audio'), y = au && au.yt;
+      if (y) L.push(`יוטיוב: תחנה ${au.station}${au.choir ? ` (${au.choir.title || '—'}${au.choir.probe ? `, בדיקה ${au.choir.probe.ok === null ? 'רצה' : au.choir.probe.ok ? 'עברה' : 'נכשלה'} ${au.choir.probe.ms} מ"ש` : ''})` : ''} · חסומים ${y.blocked} · התנגנו ${y.ok}`
+        + (y.log.length ? ' · ' + y.log.map((x) => `${x.title || x.id}: ${x.res === 'ok' ? 'עבר' : x.res === 'blocked' ? 'חסום' : x.res === 'probe' ? 'נבדק' : x.res}${x.why ? ' (' + x.why + ')' : ''}`).join(' | ') : ''));
+      const f = au && au.flash;                                     // מבזק / פרסומות בתחנות האחרות (audio/flash.js)
+      if (f) L.push(`מבזק: ${f.count} מבזקים · בתור ${f.queue.length ? f.queue.map((q) => q.cat + (q.urgent ? '!' : '')).join(',') : '—'} · פרסומות ${f.ads.count} (ביוטיוב: ${f.ads.songs}/${f.ads.adNext} שירים, במלחין: עוד ${f.ads.nextIn} שנ׳)${f.active ? ' · עכשיו: ' + (f.kind === 'ad' ? 'פרסומת' : 'מבזק') : ''}`);
+    }
     L.push(`איכות: ${QNAME[c.quality] || c.quality}${c.auto ? ` (אוטומטית, רזולוציה ${Math.round(c.resScale * 100)}%)` : ''} · הגדרה: ${QNAME[c.setting] || c.setting}${c.weak ? ' · כרטיס משולב (מתחילים נמוך)' : ''} · עומק לוגריתמי: ${c.logDepth ? 'כן' : 'לא (?ldb=0)'}`);
     L.push(`קצב: עכשיו ${c.fpsNow} · ב-10 שנ׳: ממוצע ${fmt(c.fps.avg, 1)}, מינימום ${fmt(c.fps.min, 1)}, 1% נמוך ${fmt(c.fps.low1, 1)}, פריים ארוך ${fmt(c.fps.maxMs)} מ"ש, קפיצות (>50 מ"ש) ${c.fps.hitches}`);
     if (c.flow && c.flow.frames) {

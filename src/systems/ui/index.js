@@ -20,7 +20,7 @@ const PAL = {
   a_park: 'a-park', a_plaza: 'a-plaza', a_sand: 'a-sand', a_airfield: 'a-airfield', a_runway: 'a-runway', a_taxiway: 'a-taxiway', a_apron: 'a-apron', a_yard: 'a-yard', a_site: 'a-site', a_infield: 'a-infield', a_parking: 'a-parking', a_pier: 'a-pier', a_breakwater: 'a-breakwater',
 };
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, klasi: { freq: '89.3', color: '#7aa7d9' }, simcha: { freq: '94.5', color: '#e85d8c' }, choir: { freq: '97.2', color: '#9d8cf0' } };
+const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, klasi: { freq: '89.3', color: '#7aa7d9' }, simcha: { freq: '94.5', color: '#e85d8c' }, choir: { freq: '97.2', color: '#9d8cf0' }, lollie: { freq: '92.6', color: '#ffb020' } };
 const UNLOCK_NAME = { garage: 'המוסך של טורבו', garage_upgrades: 'השדרוגים במוסך', garage_save: 'השמירה במוסך', phone_app: 'אפליקציית הצוות' };
 const FAST_KMH = 50; // מעל זה — שיחה נכנסת בדיבורית, בלי להרים את הטלפון
 
@@ -325,14 +325,27 @@ export default function create() {
     } else if (fullmap.isOpen) {
       if (code === 'Escape') { closeMap(); used = true; } else used = fullmap.key(code) || SWALLOW.has(code);
     } else if (phone.isOpen) {
-      if (code === 'Escape') { phone.close(); used = true; } else if (SWALLOW.has(code)) { phone.key(code); used = true; }
-      else if (DRIVE_KEYS.has(code)) {
-        // בקשת הבעלים: "זה לא נוסע כשהטלפון פתוח, ואין הודעה" — רמז ברור (פעם ב-4 שנ')
-        const now = performance.now();
-        if (!st.phoneHintT || now - st.phoneHintT > 4000) { st.phoneHintT = now; hud.toast('הטלפון פתוח — P או Esc לסגור, ואז אפשר לנסוע', { kind: 'warn', icon: 'phone', ms: 2600 }); }
-      }
+      // בקשת הבעלים (03.12): "צריך שיהיה אפשר לנסוע גם כשהטלפון פתוח — גם בשיחה עם דובר המשימה". WASD / רווח / Shift תמיד מגיעים למשחק;
+      // החיצים — למשחק כשיש שיחה (בשיחה הם לא עושים כלום בטלפון), וברכב: כשהוא נוסע או כשמחזיקים את החץ (לחיצה קצרה ברכב עומד — ניווט בטלפון)
+      if (code === 'Escape') { phone.close(); used = true; }
+      else if (code.startsWith('Arrow') && arrowsDrive(e)) { if (safe('player', 'vehicle')) phoneDriveHint(); } // נוהגים — לא בולעים
+      else if (SWALLOW.has(code)) { phone.key(code); used = true; }
+      else if (DRIVE_KEYS.has(code) && !e.repeat && safe('player', 'vehicle')) phoneDriveHint();
     } else if (code === 'ArrowUp' && !e.repeat) st.upTap = performance.now();
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }
+  function arrowsDrive(e) {
+    if (phone.inCall) return true;
+    if (!safe('player', 'vehicle')) return false;
+    const p = pose();
+    return e.repeat || (!!p && Math.abs(p.kmh || 0) > 2);
+  }
+  // רמז פעם בדקה, ורק ברכב: שאפשר להמשיך לנסוע ואיך סוגרים
+  function phoneDriveHint() {
+    const now = performance.now();
+    if (st.phoneHintT && now - st.phoneHintT < 60000) return;
+    st.phoneHintT = now;
+    hud.toast('אפשר לנסוע גם כשהטלפון פתוח · P או Esc — לסגור', { kind: 'info', icon: 'phone', ms: 2400 });
   }
   const titlePanel = () => { try { return !!(U.opening && U.opening.title && U.opening.title.state().panel); } catch { return false; } };
   const closeTitlePanel = () => { try { U.opening.title.closePanel(); } catch { /* */ } };
@@ -391,6 +404,13 @@ export default function create() {
       if (ctx.data.has && !ctx.data.has(f)) return;
       try { walk(await ctx.data.json(f), null); } catch { /* לא חובה */ }
     }));
+    // "הצוות מדבר": שורות רדיו (אסתי — cast.<דמות>.delivery או delivery של השורה) והמעבר של מרדכי (handoff) — כתובית "ברדיו"
+    try {
+      const cr = ctx.data.has && !ctx.data.has('story/crew_chatter.json') ? null : await ctx.data.json('story/crew_chatter.json');
+      const cast = (cr && cr.cast) || {};
+      for (const l of (cr && cr.lines) || []) if (l && l.id && (l.delivery || (cast[l.char] || {}).delivery) === 'radio') st.lineKinds.set(l.id, 'radio');
+      for (const l of (cr && cr.handoff) || []) if (l && l.id) st.lineKinds.set(l.id, 'radio');
+    } catch { /* לא חובה */ }
   }
 
   // ===== האירועים =====
@@ -405,6 +425,8 @@ export default function create() {
   function wire() {
     const on = (t, fn) => { ctx.on(t, fn); listeners.push([t, fn]); };
     on('core:mode', onMode);
+    // סגרו את הטלפון באמצע שיחה (P / Esc) — השיחה ממשיכה בדיבורית (כרטיס קטן וכתוביות), וההמשך שלה לא פותח את הטלפון שוב
+    on('ui:phone', (e) => { if (e && e.open === false && st.call && !st.call.hands) callToHands(); });
     on('core:ready', () => {
       if (!ctx.test && !ctx.params.has('nomenu') && safe('core', 'mode') === 'play') safe('core', 'setMode', 'menu');
     });
@@ -492,7 +514,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }

@@ -2,7 +2,7 @@
 // שימוש: node tests/chapters/ch3/fail_normal.mjs [--shots] [--only=m13,m14,m11]
 // המשחק הרגיל (בלי ?test, בלי __TC3D): שמירה שתולה ב-localStorage (קיצור כדי להגיע לפרק 3) → "המשך" בעכבר → מקלדת ועכבר בלבד.
 //  m13: G ליד השוק → עומדים → "איבדת אותו" → עכבר על "נסה שוב" → שוב איבוד → G.
-//  m14: G (שבתי) ליד הרמפה → W דרך הרמפה (איטי) → איזו הודעה? (צפוי: אף אחת — CH3-F-01)
+//  m14: G (שבתאי) ליד הרמפה → W דרך הרמפה (איטי) → איזו הודעה? (צפוי: אף אחת — CH3-F-01)
 //  m11: G (ריבי) בתצפית → עומדים עד "נגמר הזמן" (180 שנ' משחק — בהילוך איטי זה ארוך) → "1".
 // הכול נקרא מהמסך (DOM): המטרה, הטוסטים, הכתוביות, החלון. צילומים ל-/tmp/ch3/fail/normal_*.png
 import { open, checker, plantedSave, OUT } from './fail_lib.mjs';
@@ -81,7 +81,7 @@ try {
       const seen = [];
       await g.page.keyboard.press('KeyG');
       let r = await waitScreen(g, (r) => /קפוץ מהרמפה/.test(r.obj), 180, seen);
-      C.ok('m14: G עונה לשבתי ומגיעים לשלב הקפיצה', /קפוץ מהרמפה/.test(r.obj), r.obj);
+      C.ok('m14: G עונה לשבתאי ומגיעים לשלב הקפיצה', /קפוץ מהרמפה/.test(r.obj), r.obj);
       await g.page.keyboard.down('KeyW');
       await g.page.keyboard.down('ShiftLeft');
       let maxK = 0;

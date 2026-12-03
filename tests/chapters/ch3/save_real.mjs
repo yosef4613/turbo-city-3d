@@ -9,7 +9,7 @@
 //  R3 m12 אחרי שושנת הרוח (s3) — הרמז לא אבד                          R4 m12.s5 נחום בסצנה
 //  R5 m13 באמצע המרדף + שמירה בטלפון + "טען משחק" במסך הפתיחה          R6 בין m12 ל-m13: שמירה באמצע ה-delay (40)
 //  R7 m14: delay (30) → G → הרמפה (s2) → טעינה → s2                    R8 m14.s3 → סיום → שמירה אוטומטית → m15 מיד (delay 0)
-//  R9 m15.s2 שבתי+יוני → סיום הפרק → שמירה אוטומטית (chapter_done=3)
+//  R9 m15.s2 שבתאי+יוני → סיום הפרק → שמירה אוטומטית (chapter_done=3)
 import fs from 'node:fs';
 import path from 'node:path';
 import { launch, open, waitReady, real, buildSave, saveInfo, checker, OUT, sleep } from './save_lib.mjs';
@@ -30,7 +30,7 @@ const P = {
 };
 const OBJ = {
   'm11.s1': /הגע לארכיון/, 'm11.s2': /שמע מה ריבי/, 'm12.s1': /מגדל השעון/, 'm12.s3': /הדרך המפותלת/, 'm12.s5': /קפטן נחום/, 'm12.s6': /עמוד הברזל/,
-  'm13.s1': /הרכב האפור/, 'm13.prompt': /לחץ G — מישהו עוקב/, 'm14.s1': /רמפת העפר/, 'm14.s2': /קפוץ מהרמפה/, 'm14.s3': /עמוד המדידה/, 'm15.s1': /למוסך/, 'm15.s2': /שבתי מפענח/,
+  'm13.s1': /הרכב האפור/, 'm13.prompt': /לחץ G — מישהו עוקב/, 'm14.s1': /רמפת העפר/, 'm14.s2': /קפוץ מהרמפה/, 'm14.s3': /עמוד המדידה/, 'm15.s1': /למוסך/, 'm15.s2': /שבתאי מפענח/,
 };
 const INTRO = { m11: /אני בארכיון העירייה/, m13: /אל תסתובב/, m14: /חישבתי\. ליד הכביש/, m15: /יש לך שלושה רמזים/ };
 
@@ -250,7 +250,7 @@ await session('R7', buildSave('m14', { p: P.rampS1, readyIn: { m14: 15 }, announ
   for (let i = 0; i < 8; i++) { seen.push(await R.hud()); await sleep(700); }
   const o2 = await gUntil(OBJ['m14.s2'], 30000);
   ok('G → s2 (הרמפה) מחדש', !!o2, o2 || await R.objective());
-  ok('הפתיח של m14 (שבתי: "חישבתי…") לא חוזר', !seen.some((t) => INTRO.m14.test(t)), '');
+  ok('הפתיח של m14 (שבתאי: "חישבתי…") לא חוזר', !seen.some((t) => INTRO.m14.test(t)), '');
 });
 
 // R8 — m14.s3 (ברגל ליד הלוח) → סיום → שמירה אוטומטית → m15 מיד (delay 0)
@@ -265,11 +265,11 @@ await session('R8', buildSave('m14', { p: P.drawingFoot, mode: 'foot', resume: {
   ok('m15 זמינה מיד (delay 0) → G → "הבא את הרמזים למוסך"', !!o, o || await R.objective());
 });
 
-// R9 — m15.s2: שבתי ויוני; שמירה → טעינה → G → s2 → E עד הסוף → שמירה אוטומטית: chapter_done=3
+// R9 — m15.s2: שבתאי ויוני; שמירה → טעינה → G → s2 → E עד הסוף → שמירה אוטומטית: chapter_done=3
 await session('R9', buildSave('m15', { p: P.garage, readyIn: { m15: 0 }, announce: true }), async ({ R, shot, gUntil, reload, ok }) => {
   await R.continueGame();
   const o1 = await gUntil(OBJ['m15.s2']);
-  ok('G ליד המוסך → s1 מיד → s2 (שבתי מפענח)', !!o1, o1 || await R.objective());
+  ok('G ליד המוסך → s1 מיד → s2 (שבתאי מפענח)', !!o1, o1 || await R.objective());
   await sleep(4000);
   await shot('shabtai_yoni');
   const ps = await R.pauseSave();
@@ -286,7 +286,7 @@ await session('R9', buildSave('m15', { p: P.garage, readyIn: { m15: 0 }, announc
   await reload();
   await R.continueGame();
   const ps2 = await R.pauseSave();
-  ok('רענון → "המשך" → פרק 3 גמור, אין משימה פעילה', /נסיעה חופשית|ריבי תודיע/.test(ps2.cards[0] || '') || !/שבתי מפענח/.test(ps2.cards[0] || ''), ps2.cards[0]);
+  ok('רענון → "המשך" → פרק 3 גמור, אין משימה פעילה', /נסיעה חופשית|ריבי תודיע/.test(ps2.cards[0] || '') || !/שבתאי מפענח/.test(ps2.cards[0] || ''), ps2.cards[0]);
 });
 
 console.log('\n| תרחיש | תוצאות |');

@@ -9,6 +9,7 @@ import { buildPath, buildCourse } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
 import { createSide } from './side.js';
+import { createCrew } from './crew_chatter.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -377,6 +378,44 @@ export function createEngine(ctx, story, acts) {
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
   const side = createSide(E, story.side, acts);
 
+  // ---------- "הצוות מדבר" (crew_chatter.js): ריבי, שמואל ושוקי בין המשימות ----------
+  // בבדיקות (?test) — כבוי, חוץ מ-?crew (‏?crewgap=שניות — מרווח קצר; ‏?crewvoice — כל שורה כאילו הוקלטה: "קול משחק").
+  // שגיאה כאן מכבה רק את הפטפוט (crew = null), לא את המשימות.
+  let crew = null, crewRng = null;
+  const voiceIdx = (acts.voiceIndex && typeof acts.voiceIndex === 'object') ? acts.voiceIndex : {};
+  const voiceOn = () => (ctx.settings.get('volumeVoice') ?? 1) > 0.02 && (ctx.settings.get('volumeMaster') ?? 1) > 0.02;
+  function crewQuiet() {
+    if (M) return 'mission';
+    if (retry) return 'retry';
+    if (comms.busy()) return 'talk';
+    if (npcConv) return 'npc';
+    const mode = api('core').mode();
+    if (mode && mode !== 'play') return 'mode';
+    if (api('ui').isOpen()) return 'ui';
+    if ((api('police').wanted() || 0) > 0) return 'police';
+    const N = npcApi();
+    if (N && N.conversing && N.conversing()) return 'npc';
+    if (api('audio').speaking()) return 'voice';
+    return '';
+  }
+  function crewSafe(fn) {
+    if (!crew) return;
+    try { fn(); } catch (err) { ctx.warn('"הצוות מדבר" נכבה:', err && err.message); crew = null; comms.cancel('crew'); }
+  }
+  if (acts.crew) {
+    try {
+      crew = createCrew({
+        api, isDone: (id) => done.has(id), rng: () => crewRng || (crewRng = ctx.rng('crew')), pos: () => pos || readPos(),
+        quiet: crewQuiet, play: (g) => comms.play(g, { owner: 'crew' }), cancel: () => comms.cancel('crew'), commsBusy: () => comms.busy(),
+        emit: (type, e) => ctx.emit(type, e), setting: (k) => ctx.settings.get(k),
+        enabled: !ctx.test || ctx.params.has('crew'), gap: Number(ctx.params.get('crewgap')) || 0,
+        recorded: (key) => ctx.params.has('crewvoice') || (!!voiceIdx[key] && ctx.status('audio') === 'ok' && api('audio').ctxState() === 'running' && voiceOn()),
+        open: () => ({ raceOpen: offers.some((o) => o.kind === 'race'), jobsOpen: offers.some((o) => o.kind === 'job') }),
+        phase: () => ctx.clock.phase, tod: () => ctx.clock.tod,
+      }, acts.crew);
+    } catch (err) { ctx.warn('"הצוות מדבר" לא עלה:', err && err.message); crew = null; }
+  }
+
   // ---------- זמינות ----------
   function defOf(id) {
     if (defs.has(id)) return defs.get(id);
@@ -430,10 +469,12 @@ export function createEngine(ctx, story, acts) {
       ctx.emit('mission:available', { id: a.id, poi: typeof a.def.start.at === 'string' ? a.def.start.at : null });
       if (a.kind === 'story' && !announced.has(a.id)) {
         announced.add(a.id);
+        crewSafe(() => crew.hush(15));
         const where = a.def.start.at ? placeName(a.def.start.at) : '';
         api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
         announced.add('offer:' + a.kind);
+        crewSafe(() => crew.hush(10));
         comms.notify(a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
       }
     }
@@ -470,6 +511,7 @@ export function createEngine(ctx, story, acts) {
       if (!ok) return false;
     }
     stats.max = 0;
+    comms.cancel('crew');
     if (retry && retry.id !== id) dropRetry();
     autoRepair(def);
     tutorialPolice(def);
@@ -774,7 +816,7 @@ export function createEngine(ctx, story, acts) {
     if (retry) return doRetry();
     const p = readPos();
     // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמחכה ("לחץ G כדי לענות") → עבודה/מירוץ שהסמן שלהם כאן.
-    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתי)
+    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתאי)
     const nearest = (list) => {
       let best = null, bd = Infinity;
       for (const a of list) {
@@ -835,6 +877,7 @@ export function createEngine(ctx, story, acts) {
       tickMission(dt);
     }
     side.tick(dt, p);
+    crewSafe(() => crew.tick(dt, p));
     npcTick();
     retryTick(p);
     if (++availTick >= 30) { availTick = 0; refreshAvailability(); checkPrompt(p); }
@@ -867,7 +910,7 @@ export function createEngine(ctx, story, acts) {
     if (!def || def.kind !== 'story') return;
     const vid = readPos().vid;
     const v = vid && vehicle(vid);
-    if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
+    if (v && (Number(v.damage) || 0) > 0.3) { api('vehicles').repair(vid); comms.notify('שבתאי תיקן את הרכב לפני המשימה', { ms: 3000 }); }
   }
   // הדרכה (m01–m03): בלי משטרה (R5-08). מחזירים בסוף המשימה
   let policeOff = false;
@@ -1047,6 +1090,7 @@ export function createEngine(ctx, story, acts) {
       resume: { ...resume, ...(M && M.ckpt ? { [M.id]: M.ckpt.index } : {}) },
       announced: [...announced],
       side: side.save(),
+      crew: crew ? crew.save() : null,
     };
   }
   function load(s) {
@@ -1067,6 +1111,7 @@ export function createEngine(ctx, story, acts) {
     announced.clear();
     for (const a of s.announced || []) announced.add(a);
     side.load(s.side);
+    crewSafe(() => crew.load(s.crew));
     retry = null;
     refreshAvailability();
   }
@@ -1079,6 +1124,7 @@ export function createEngine(ctx, story, acts) {
       retry: retry ? retry.id : null,
       comms: comms.pending(),
       side: side.snapshot(),
+      crew: crew ? crew.snapshot() : null,
       ms: Math.round(stats.ms * 1000) / 1000,
       maxMs: Math.round(stats.max * 100) / 100,
     };
@@ -1109,7 +1155,9 @@ export function createEngine(ctx, story, acts) {
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
     choice(e) { if (e && e.id === 'missions:retry') { if (e.choice === 0 || e.choice === 'נסה שוב') doRetry(); else retry = null; } },
+    // "הצוות מדבר": אירועי המשחק (index.js מעביר)
+    crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות
-    _debug: { defs, side, env, place, defOf, comms },
+    _debug: { defs, side, env, place, defOf, comms, crew: () => crew },
   };
 }

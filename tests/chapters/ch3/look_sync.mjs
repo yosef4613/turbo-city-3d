@@ -114,7 +114,7 @@ try {
     await wait(9000); await S.shot('sync_m11_done');
   }
   if (ONLY.includes('m12')) {
-    console.log('— m12: מהשלב s4 (מרינה) → סצנה פנים אל פנים עם נחום → רמז ברגל → שיחה (שבתי, m12.12 ארוכה)');
+    console.log('— m12: מהשלב s4 (מרינה) → סצנה פנים אל פנים עם נחום → רמז ברגל → שיחה (שבתאי, m12.12 ארוכה)');
     const ma = await poi('marina');
     await carAt(ma.x + 10, ma.z + 6);
     await wait(1000);
@@ -150,7 +150,7 @@ try {
     await wait(5000);
   }
   if (ONLY.includes('m14')) {
-    console.log('— m14: פתיח (שיחה עם שבתי, 4 שורות) ברכב שעומד → s2 הושלם (רדיו של מרדכי) → רמז → שיחה → הודעה של שוקי');
+    console.log('— m14: פתיח (שיחה עם שבתאי, 4 שורות) ברכב שעומד → s2 הושלם (רדיו של מרדכי) → רמז → שיחה → הודעה של שוקי');
     const hp = await ev(() => { const p = window.__TC3D.api('world').poi('hills_road_top'); return { x: p.x, z: p.z }; });
     await carAt(3300, 668, Math.PI / 2);
     await wait(800);
@@ -173,7 +173,7 @@ try {
     void hp;
   }
   if (ONLY.includes('m15')) {
-    console.log('— m15: פתיח (שיחה) → במוסך: סצנה עם שבתי ויוני → שיחה עם ריבי → הצלחה + הרדיו של מרדכי');
+    console.log('— m15: פתיח (שיחה) → במוסך: סצנה עם שבתאי ויוני → שיחה עם ריבי → הצלחה + הרדיו של מרדכי');
     const gr = await poi('garage_turbo');
     await carAt(gr.x + 30, gr.z + 10);
     await wait(800);

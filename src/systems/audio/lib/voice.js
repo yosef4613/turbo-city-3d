@@ -17,14 +17,18 @@ export const VOICE_PRESETS = {
   shuki: { he: 'שוקי', pitch: 2, rate: 1.35, timbre: 'bright' },
   shmuel: { he: 'שמואל', pitch: 4, rate: 1.2, timbre: 'bubble' },
   rivi: { he: 'ריבי', pitch: 9, rate: 1.15, timbre: 'soft' },
-  shabtai: { he: 'שבתי', pitch: -1, rate: .9, timbre: 'reed' },
+  shabtai: { he: 'שבתאי', pitch: -1, rate: .9, timbre: 'reed' },
   zeev: { he: 'זאב', pitch: -9, rate: .82, timbre: 'warm' },
   gideon: { he: 'גדעון ברק', pitch: -4, rate: 1.05, timbre: 'reed' },
   alon: { he: 'רס"ר אלון', pitch: -8, rate: .95, timbre: 'reed' },
   nachum: { he: 'קפטן נחום', pitch: -10, rate: .85, timbre: 'warm' },
   yaakov: { he: 'יעקב', pitch: -5, rate: 1.1, timbre: 'soft' },
   mayor: { he: 'ראש העיר', pitch: -2, rate: .95, timbre: 'bright' },
-  yoni: { he: 'יוני', pitch: 6, rate: 1.25, timbre: 'soft' }
+  yoni: { he: 'יוני', pitch: 6, rate: 1.25, timbre: 'soft' },
+  // r8: אסתי מהשטח (רדיו), חני מהמוקד, מלכי מהשוק
+  esti: { he: 'אסתי', pitch: 8, rate: 1.3, timbre: 'bright' },
+  chani: { he: 'חני', pitch: 7, rate: 1.3, timbre: 'soft' },
+  malki: { he: 'מלכי', pitch: 8, rate: 1.15, timbre: 'bubble' }
 };
 
 // הפורמנטים (הרץ) של חמש תנועות — ממוצע של דובר, מוזזים לפי הגובה

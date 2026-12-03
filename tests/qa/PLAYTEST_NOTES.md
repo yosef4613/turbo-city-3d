@@ -160,7 +160,7 @@
 
 ### T17. מוסך בטלפון: שורת "ניטרו ₪900" מוצגת כרגילה למרות שהיא נעולה עד משימה 8
 - **חומרה:** נמוך · **מערכת:** ui (‏garageView בטלפון)
-- **שחזור:** `?test` → `E=T.api('economy'); E.add(20000,'qa'); E.unlock('garage'); E.buyUpgrade('nitro')` → ‏`false` (‏`upgradeCatalog()` → ‏`reason:'נפתח במשימה 8 — השדרוג של שבתי'`), אבל `T.api('ui').openPhone('garage')` מציג "ניטרו ₪900" בלי מנעול/סיבה.
+- **שחזור:** `?test` → `E=T.api('economy'); E.add(20000,'qa'); E.unlock('garage'); E.buyUpgrade('nitro')` → ‏`false` (‏`upgradeCatalog()` → ‏`reason:'נפתח במשימה 8 — השדרוג של שבתאי'`), אבל `T.api('ui').openPhone('garage')` מציג "ניטרו ₪900" בלי מנעול/סיבה.
 
 ### T18. `ui.openPhone(app)` עם מזהה לא קיים מחזיר true ופותח את מסך הבית; missions שולח `app:'messages'` (המזהה הוא `msg`)
 - **חומרה:** נמוך · **מערכות:** ui (‏`phone.js` ‏APPS), missions (`comms.js:49`, ‏`engine.js:346`)

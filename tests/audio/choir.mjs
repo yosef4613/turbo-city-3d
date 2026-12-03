@@ -29,7 +29,7 @@ const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const YT_RE = /youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|youtu\.be/;
 const CHOIR = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/radio/choir.json'), 'utf-8'));
-const OPEN = new Set(CHOIR.host.open), BETWEEN = new Set(CHOIR.host.between);
+const OPEN = new Set(CHOIR.host.open), BETWEEN = new Set(CHOIR.host.between), INTRO = new Set(CHOIR.songs.map((x) => x.intro).filter(Boolean));
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({
@@ -237,17 +237,18 @@ try {
     // סוף שיר → מרדכי (מעבר) → השיר הבא
     const tA = (await C(page)).title;
     await ev(page, () => { window.__yt.end(); });
-    await page.waitForTimeout(150);
-    const mid = await ev(page, () => { window.__TC3D.step(1); return window.__TC3D.api('audio').choir(); });
+    // r8: קודם בדיקה מושתקת של השיר הבא (עד רבע שנייה), ואז מרדכי — מחכים שיתחיל לדבר
+    const mid = (await until(page, () => { window.__TC3D.step(1); const c = window.__TC3D.api('audio').choir(); return c && c.talking ? c : null; }, 4000)) || {};
     const nextOk = await stepUntil(page, `!!ch && ch.playing && ch.title !== ${JSON.stringify(tA)}`, 2400);
     const host2 = await hostEvents(page);
-    ok('סוף שיר: מרדכי מחבר (שורה מוקלטת), השיר הבא מחכה ואז מתנגן', mid.talking && host2.some((k) => BETWEEN.has(k)) && nextOk, `${tA} → ${(await C(page)).title} · ${host2.slice(-2).join(', ')}`);
+    ok('סוף שיר: מרדכי מחבר (שורה מוקלטת — ההקדמה של השיר הבא, או מעבר כשאין), השיר הבא מחכה ואז מתנגן', mid.talking && host2.slice(-1).some((k) => BETWEEN.has(k) || INTRO.has(k)) && nextOk, `${tA} → ${(await C(page)).title} · ${host2.slice(-2).join(', ')}`);
     // סרטון חסום (onError) → הודעה והשיר הבא; הצלחה מאפסת את המונה
     const tB = (await C(page)).title;
     await ev(page, () => { window.__yt.errNext = true; window.__TC3D.api('audio').choirSkip(); });
     const errMsg = await until(page, () => { const c = window.__TC3D.api('audio').choir(); return c && /השיר לא נטען/.test(c.msg) ? c : null; }, 4000);
-    const recovered = await until(page, (t) => { window.__TC3D.step(1); const c = window.__TC3D.api('audio').choir(); return c && c.playing && c.fails === 0 && c.title !== t ? c : null; }, 8000, errMsg ? errMsg.title : tB);
-    ok('סרטון חסום (onError): הודעה, ואז השיר הבא מתנגן', errMsg && recovered && (await ev(page, () => window.__TC3D.api('audio').station())) === 'choir', `${errMsg && errMsg.title} → ${recovered && recovered.title}`);
+    // r8: שיר חסום — מדלגים מיד (בלי טוסט) לשיר "טוב" אחר; ההודעה כבר מוצגת עם השיר הבא, שאינו זה שדילגנו ממנו
+    const recovered = await until(page, (t) => { window.__TC3D.step(1); const c = window.__TC3D.api('audio').choir(); return c && c.playing && c.fails === 0 && c.title !== t ? c : null; }, 8000, tB);
+    ok('סרטון חסום (onError): הודעה, ואז השיר הבא מתנגן', errMsg && recovered && (await ev(page, () => window.__TC3D.api('audio').station())) === 'choir', `${tB} → (חסום) → ${recovered && recovered.title}`);
     // מעבר תחנה → destroy והסרת ה-iframe
     const sw = await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); T.step(2); return { destroy: window.__yt.calls.some((c) => c[0] === 'destroy'), ifr: document.querySelectorAll('iframe').length, win: !!document.querySelector('.tc-yt') }; });
     ok('מעבר תחנה: destroy, וה-iframe הוסר מהדף', sw.destroy && sw.ifr === 0 && !sw.win, JSON.stringify(sw));

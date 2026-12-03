@@ -1,4 +1,4 @@
-/* ===== src/systems/audio/choir_view.js — החלון של נגן יוטיוב בתחנה "פרחי שמיים" (בקשת הבעלים) =====
+/* ===== src/systems/audio/choir_view.js — החלון של נגן יוטיוב בתחנות "פרחי שמיים" ו"רדיו לולי" (בקשת הבעלים; השם, התדר והצבע — station()) =====
    אלמנט אחד וקבוע (position: fixed, בתוך #hud) — ה-iframe של יוטיוב לא זז ב-DOM אף פעם (הזזה טוענת אותו מחדש). שני מצבים:
    - פינה: מעל המיני־מפה (פינה תחתונה), נגן 208×117 (מעל המינימום של יוטיוב 200×113) + שם השיר, "דלג" ו"כבה".
    - עיגון: אפליקציית הרדיו בטלפון שומרת מקום (dock(el)) — החלון "יושב" מעליו, לפחות 200×200, וחותך את מה שגולש מגוף הטלפון.
@@ -14,7 +14,7 @@ export function createChoirView(o) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const root = el('div', 'tc-yt hidden');
   root.dir = 'rtl';
-  const tag = el('span', 'tc-yt-tag', 'פרחי שמיים · 97.2');
+  const tag = el('span', 'tc-yt-tag', '');
   const title = el('b', 'tc-yt-t', '');
   const credit = el('small', 'tc-yt-c', '');
   const box = el('div', 'tc-yt-box');

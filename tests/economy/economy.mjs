@@ -128,7 +128,7 @@ try {
     ok('m02 פותח את המוסך', !r.garageBefore && r.garageAfter);
     ok('mission:completed לא משלם פעמיים (התגמול — דרך add של missions)', r.moneyNoDouble === r.afterJob);
     ok('סוף פרק 1 → פרק 2', r.chapter === 2, r.chapter);
-    ok('m08: שבתי מתקין מנוע ובלמים', r.gift.engine === 1 && r.gift.brakes === 1, JSON.stringify(r.gift));
+    ok('m08: שבתאי מתקין מנוע ובלמים', r.gift.engine === 1 && r.gift.brakes === 1, JSON.stringify(r.gift));
     ok('vehicle:tow_truck — הגרר במוסך', r.towOwned);
     ok('10 עסקים, כל אחד עם POI ומיקום', r.biz.length === 10 && r.biz.every((b) => b[1] && b[3]), r.biz.map((b) => `${b[0]}@${b[2]}`).join(' '));
     ok('10 עסקים בבניינים שונים', new Set(r.biz.map((b) => b[2]).filter((x) => x != null)).size === r.biz.filter((b) => b[2] != null).length);
