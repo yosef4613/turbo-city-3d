@@ -801,6 +801,6 @@
   {"key": "radio.flash.breakin.04", "char": "mordechai", "voice": "Puck", "style": "a warm radio host breaking into another show with an urgent news flash, excited and quick but friendly", "text": "קול טורבו מתפרץ לשידור, עם עדכון חשוב לכל הנהגים.", "status": "done", "prio": 1, "src": "data/radio/flash.json"},
   {"key": "radio.flash.back.01", "char": "mordechai", "voice": "Puck", "style": "a warm radio host breaking into another show with an urgent news flash, excited and quick but friendly", "text": "זה היה מבזק מקול טורבו. ועכשיו — חוזרים למוזיקה.", "status": "done", "prio": 1, "src": "data/radio/flash.json"},
   {"key": "radio.flash.back.02", "char": "mordechai", "voice": "Puck", "style": "a warm radio host breaking into another show with an urgent news flash, excited and quick but friendly", "text": "תודה שהקשבתם. ממשיכים בשידור.", "status": "done", "prio": 1, "src": "data/radio/flash.json"},
-  {"key": "radio.flash.back.03", "char": "mordechai", "voice": "Puck", "style": "a warm radio host breaking into another show with an urgent news flash, excited and quick but friendly", "text": "זהו לעכשיו. עוד עדכונים — כשיהיו. חוזרים לשיר.", "status": "todo", "prio": 1, "src": "data/radio/flash.json"}
+  {"key": "radio.flash.back.03", "char": "mordechai", "voice": "Puck", "style": "a warm radio host breaking into another show with an urgent news flash, excited and quick but friendly", "text": "זהו לעכשיו. עוד עדכונים — כשיהיו. חוזרים לשיר.", "status": "done", "prio": 1, "src": "data/radio/flash.json"}
 ]
 }
