@@ -71,7 +71,7 @@ export default function create() {
     const S = createSfx(ac, { dest: bus.bus.sfx, maxVoices: 20 });
     const duckG = ac.createGain(), radioOut = ac.createGain(), pauseG = ac.createGain();
     radioOut.connect(duckG); duckG.connect(pauseG); pauseG.connect(bus.bus.music);
-    A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx) }, duckG, pauseG, radioOut, buf: new Float32Array(2048) };
+    A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx), radio: tap(pauseG) }, duckG, pauseG, radioOut, buf: new Float32Array(2048) };
     applyVolumes();
     cars = createCars(S);
     amb = createAmbience(S);
@@ -530,6 +530,6 @@ export default function create() {
   function levels() {
     const rms = (a) => { a.getFloatTimeDomainData(A.buf.subarray(0, a.fftSize)); let s = 0; for (let i = 0; i < a.fftSize; i++) s += A.buf[i] * A.buf[i]; return Math.sqrt(s / a.fftSize); };
     const db = (x) => (x > 1e-6 ? Math.round(20 * Math.log10(x) * 10) / 10 : -120);
-    return { master: db(rms(A.ana)), music: db(rms(A.taps.music)), voice: db(rms(A.taps.voice)), sfx: db(rms(A.taps.sfx)) };
+    return { master: db(rms(A.ana)), music: db(rms(A.taps.music)), voice: db(rms(A.taps.voice)), sfx: db(rms(A.taps.sfx)), radio: db(rms(A.taps.radio)) }; // radio — הרדיו בלבד (אחרי duck/pause), בלי רעשי העיר שעל אותו ערוץ
   }
 }

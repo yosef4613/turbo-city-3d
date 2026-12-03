@@ -312,19 +312,20 @@ try {
     await page.close();
   }
 
-  // ===== 2) ?test — השורות של שמואל עוד לא מוקלטות =====
+  // ===== 2) ?test — עם ההקלטות האמיתיות של שמואל ומרדכי =====
   if (want(2)) {
     const { page, errors } = await open('?test&seed=5');
     await ev(page, () => { const T = window.__TC3D; T.step(20); T.api('audio').setStation('lollie'); T.step(20); });
     const s0 = await mark(page);
     const pl = await stepUntil(page, '!!ch && ch.playing', 2400);
     const said = (await since(page, s0)).filter((e) => e.type === 'audio:voice-start').map((e) => e.p.lineId);
-    ok('בלי הקלטות של שמואל: השיר מתחיל בלי פתיח ובלי הקדמה', pl && said.length === 0, said.join(', '));
+    // השורות של שמואל הוקלטו (03.12) — עכשיו: פתיח ו/או הקדמה מוקלטים של שמואל לפני השיר, ורק מה שמוקלט
+    ok('עם ההקלטות של שמואל: לפני השיר — פתיח/הקדמה מוקלטים שלו (radio.lollie.*)', pl && said.length >= 1 && said.every((k) => /^radio\.lollie\./.test(k)), said.join(', '));
     const s1 = await mark(page);
     await ev(page, () => window.__TC3D.emit('police:escaped', {}));
     const d = await stepUntil(page, 'fl && fl.count >= 1 && !fl.active && !!ch && ch.playing', 3000);
     const F = flashSeq(await since(page, s1));
-    ok('המבזק: רק שורת החדשות המוקלטת (police_lost) — בלי breakin / back', d && F && F.lines.length === 1 && isNews(F.lines[0], 'police_lost') && F.pausedMid, F && F.lines.join(' → '));
+    ok('המבזק בלולי: breakin של מרדכי → police_lost → back (הכול מוקלט)', d && F && F.lines.length === 3 && /^radio\.lollie\.breakin\./.test(F.lines[0]) && isNews(F.lines[1], 'police_lost') && /^radio\.lollie\.back\./.test(F.lines[2]) && F.pausedMid, F && F.lines.join(' → '));
     ok('?test: אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -461,12 +462,12 @@ try {
     const run = await until(page, () => { window.__TC3D.step(2); const s = window.__TC3D.state().audio; return s.ctx === 'running' && s.radio && s.radio.chunks > 0 ? s : null; }, 15000);
     ok('הקשר שמע פועל, שמחה מתנגנת ברכב', !!run, run ? `chunks=${run.radio.chunks}` : JSON.stringify((await ev(page, () => window.__TC3D.state().audio)).ctx));
     await page.waitForTimeout(2500);
-    const lv0 = await ev(page, () => { window.__TC3D.step(1); return window.__TC3D.state().audio.level.music; });
+    const lv0 = await ev(page, () => { window.__TC3D.step(1); const L = window.__TC3D.state().audio.level; return L.radio ?? L.music; });
     const s1 = await mark(page);
     await ev(page, () => window.__TC3D.emit('story:chapter', { chapter: 2 }));
     const on = await stepUntil(page, 'fl && fl.active && fl.kind === "news"', 600, 6, 40);
     await page.waitForTimeout(1500);
-    const mid = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.music, fl: s.flash }; });
+    const mid = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash }; });
     const E = await since(page, s1);
     const fon = E.find((e) => e.type === 'radio:flash' && e.p.on);
     ok('סוף פרק בשמחה: מבזק עם המהדורה המלאה (shows.news.1.1 → 1.2) בין breakin ל-back', on && fon && fon.p.station === 'simcha' && fon.p.edition && fon.p.steps.join(',').includes('shows.news.1.1,shows.news.1.2') && FL.breakin.includes(fon.p.steps[0]) && FL.back.includes(fon.p.steps[fon.p.steps.length - 1]), fon ? fon.p.steps.join(' → ') : JSON.stringify(mid.fl));
@@ -475,7 +476,7 @@ try {
     // מעבר תחנה באמצע — המבזק נגמר, המוזיקה חוזרת
     await ev(page, () => { const T = window.__TC3D; T.api('audio').setStation('classic'); T.step(4); });
     await page.waitForTimeout(2500);
-    const aft = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.music, fl: s.flash, sp: window.__TC3D.api('audio').speaking() }; });
+    const aft = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash, sp: window.__TC3D.api('audio').speaking() }; });
     ok('מעבר תחנה באמצע המבזק: המבזק נגמר והמוזיקה חוזרת', !aft.fl.active && aft.lv > mid.lv + 10, `${mid.lv} → ${aft.lv} dB · ${JSON.stringify(aft.fl.log.slice(-2))}`);
     // לא דחוף בתחנת המלחין: הראשון — אחרי 90 שנ׳; השני — רק אחרי 4 דק׳ מהקודם
     await ev(page, () => window.__TC3D.emit('activity:stunt', {}));
@@ -488,10 +489,10 @@ try {
     // פרסומת במלחין: אחרי ~10 דק׳ האזנה — duck עמוק לפרסומת מוקלטת (ארוכה מ-shows.json או קצרה של מרדכי), מהסבב המשותף עם "קול טורבו"
     const adReady0 = await ev(page, () => window.__TC3D.state().audio.shows.adReady);
     const sP = await mark(page);
-    const lv1 = await ev(page, () => { window.__TC3D.step(1); return window.__TC3D.state().audio.level.music; });
+    const lv1 = await ev(page, () => { window.__TC3D.step(1); const L = window.__TC3D.state().audio.level; return L.radio ?? L.music; });
     const adc = await stepUntil(page, 'fl && fl.active && fl.kind === "ad"', 12 * 60 * 60, 60, 3);
     await page.waitForTimeout(1500);
-    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.music, fl: s.flash, adReady: s.shows.adReady }; });
+    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash, adReady: s.shows.adReady }; });
     const AP = adSeq(await since(page, sP));
     ok('המלחין: פרסומת אחרי ~10 דק׳ האזנה (9–11), מוקלטת, וה-duck עמוק', adc && AP && isAd(AP.on.steps[0]) && am.fl.ads.heard >= 535 && am.lv < lv1 - 15, `${AP ? AP.on.steps[0] : ''} · heard=${am.fl.ads.heard} · ${lv1} → ${am.lv} dB`);
     ok('פרסומת ארוכה — מהשקית של "קול טורבו" (הבאה נטענת), קצרה — מהסבב של מרדכי', AP && (/^shows\.ad\./.test(AP.on.steps[0]) ? AP.on.ad === adReady0 && am.adReady !== adReady0 : isNews(AP.on.steps[0], 'ads')), `${AP && AP.on.ad} · לפני: ${adReady0} · אחרי: ${am.adReady}`);
