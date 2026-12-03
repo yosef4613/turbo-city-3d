@@ -1,6 +1,6 @@
 // הדיבור וההודעות של המשימות — תור אחד, בלי הצפה.
 // שורות (call/scene/radio) → audio.say, שורה אחת בכל פעם: הבאה רק אחרי audio:voice-end (או אחרי זמן קריאה, אם הקול לא ענה).
-// הודעות (msg) → ui.phoneMessage, בזמן קריאה. התראות קצרות (notify) → ui.toast, עם מרווח מינימלי, בלי כפילויות.
+// הודעות (msg) → ui.phoneMessage, בזמן קריאה. פס הרדיו (ticker) → audio.ticker, בזמן קריאה, בלי קול (שורת רדיו שלא הוקלטה). התראות קצרות (notify) → ui.toast, עם מרווח מינימלי, בלי כפילויות.
 // כל קבוצה שייכת ל"בעלים" (מזהה משימה) — cancel(owner) מוחק את מה שעוד לא הושמע (למשל כשהמשימה נכשלה).
 const LINE_GAP = 0.35; // שניות בין שורות
 const GROUP_GAP = 0.8; // בין קבוצות
@@ -47,6 +47,8 @@ export function createComms(env) {
     let left = readTime(line.text);
     if (kind === 'msg') {
       env.api('ui').phoneMessage(who, line.text, { app: 'messages', lineId: line.id, name });
+    } else if (kind === 'ticker') {
+      env.api('audio').ticker(name + ': ' + line.text);
     } else {
       voiceId = env.api('audio').say(who, line.text, { lineId: line.id, kind, note: line.note || null }) || null;
       // שיחת טלפון: כרטיס שיחה נכנסת עם כתוביות בממשק (בנוסף לקול)

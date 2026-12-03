@@ -1,7 +1,7 @@
 // משימות וסיפור — המערכת המלאה (PLAN.md, סעיף 12.8).
 // קורא את data/story/*.json לפי data/story/SCHEMA.md ואת data/activities/*.json (מירוצים, קפיצות, דפי יומן, ההצמדה של
 // הנקודות המשוערות). המנוע — engine.js; סוגי השלבים — steps.js; משימות הצד — side.js; הדיבור — comms.js; הסימונים — markers3d.js;
-// "הצוות מדבר" (ריבי, שמואל ושוקי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
+// "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · E — פעולה במשימה, דילוג על שורה.
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
 import { loadStory } from './story.js';
@@ -10,7 +10,7 @@ import { createMarkers3d } from './markers3d.js';
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
-  'garage:upgraded', 'garage:vehicle', 'money:changed', 'clock:phase', 'weather:changed', 'settings:changed'];
+  'garage:upgraded', 'garage:vehicle', 'money:changed', 'clock:phase', 'weather:changed', 'settings:changed', 'police:escaped'];
 
 export default function create() {
   let ctx = null;

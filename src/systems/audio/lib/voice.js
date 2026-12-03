@@ -24,7 +24,11 @@ export const VOICE_PRESETS = {
   nachum: { he: 'קפטן נחום', pitch: -10, rate: .85, timbre: 'warm' },
   yaakov: { he: 'יעקב', pitch: -5, rate: 1.1, timbre: 'soft' },
   mayor: { he: 'ראש העיר', pitch: -2, rate: .95, timbre: 'bright' },
-  yoni: { he: 'יוני', pitch: 6, rate: 1.25, timbre: 'soft' }
+  yoni: { he: 'יוני', pitch: 6, rate: 1.25, timbre: 'soft' },
+  // r8: אסתי מהשטח (רדיו), חני מהמוקד, מלכי מהשוק
+  esti: { he: 'אסתי', pitch: 8, rate: 1.3, timbre: 'bright' },
+  chani: { he: 'חני', pitch: 7, rate: 1.3, timbre: 'soft' },
+  malki: { he: 'מלכי', pitch: 8, rate: 1.15, timbre: 'bubble' }
 };
 
 // הפורמנטים (הרץ) של חמש תנועות — ממוצע של דובר, מוזזים לפי הגובה
