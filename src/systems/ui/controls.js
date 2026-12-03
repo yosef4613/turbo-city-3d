@@ -104,6 +104,10 @@ export function settingsSections(U) {
       const sg = seg(opts, U.api('audio', 'station') || S.get('radioStation'), (v) => { if (!U.api('audio', 'setStation', v)) set('radioStation', v); });
       return row('תחנת רדיו', null, [sg.el], (d) => sg.nudge(-d));
     })(),
+    (() => {
+      const tg = toggle(S.get('crewChatter') !== false, (v) => set('crewChatter', v));
+      return row('הצוות מדבר', 'ריבי, שמואל ושוקי מתקשרים גם בין המשימות', [tg.el], null, () => tg.flip());
+    })(),
   ];
   const gfx = () => {
     const q = seg([['auto', 'אוטומטית'], ['high', 'גבוהה'], ['medium', 'בינונית'], ['low', 'נמוכה']], S.get('quality') || 'auto', (v) => set('quality', v));
