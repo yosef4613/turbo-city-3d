@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "station": "calm",
+ "note": "התחנה \"רוגע\" (בקשת הבעלים): חלילים בסגנון המזרח הרחוק, רגוע, עם רעשי מים ונהר — הקלטות ארוכות מיוטיוב, כולן מאושרות בנטפרי לפי netube.co.il, בתמונות רק טבע. השמות בתחנה — שלנו (בלי המונחים הדתיים שבכותרות המקור). אין שדרן; רק המבזקים. start אקראי. במשחק: nfOpen — מה שסומן netube (נבדק פתוח); long — הקלטה ארוכה אחת, בלי שדרן ובלי הקדמות (audio/choir.js, o.long). הגיבוי — המלחין (קלאסי, רך).",
+ "long": true,
+ "songs": [
+  {
+   "id": "J-dq44k98iw",
+   "title": "מנגינה עם מים זורמים",
+   "duration": "3:00:11",
+   "nfOpen": true
+  },
+  {
+   "id": "2u6zdkAHWIw",
+   "title": "חליל ופסנתר עם טפטוף מים",
+   "duration": "3:00:27",
+   "nfOpen": true
+  },
+  {
+   "id": "Gq3mW43kpkU",
+   "title": "מוזיקה יפנית רגועה",
+   "duration": "3:05:10",
+   "nfOpen": true
+  },
+  {
+   "id": "V1RPi2MYptM",
+   "title": "מוזיקה רגועה עם צלילי מים",
+   "duration": "3:05:48",
+   "nfOpen": true
+  },
+  {
+   "id": "lDSYAZt0Zs8",
+   "title": "מפל ומוזיקה שקטה",
+   "duration": "2:59:04",
+   "nfOpen": true
+  },
+  {
+   "id": "A1IYf7fKdhY",
+   "title": "חלימה — מוזיקה ומים",
+   "duration": "9:58:03",
+   "nfOpen": true
+  },
+  {
+   "id": "SBacM0ENACA",
+   "title": "חליל ביער עם גשם",
+   "duration": "3:05:26",
+   "nfOpen": true
+  }
+ ]
+}
