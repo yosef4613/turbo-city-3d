@@ -21,7 +21,7 @@ export function createShows(o) {
     if (!d) return;
     D.news = (d.news || []).slice().sort((a, b) => a.afterChapter - b.afterChapter);
     D.talks = d.talks || [];
-    D.ads = (d.ads || []).map((a) => ({ ...a, title: 'פרסומת · ' + ((/"([^"]+)"/.exec(a.text || '') || [])[1] || a.brandId) }));
+    D.ads = (d.ads || []).map((a) => ({ ...a, title: 'פרסומת · ' + ((/"([^"]+)"/.exec(a.text || (a.turns || []).map((t) => t.text).join(' ')) || [])[1] || a.brandId) }));
   }
   const keys = (show) => (show.segments ? show.segments.map((s) => s.key) : [show.key]);
   const recorded = (show) => keys(show).every((k) => o.voices.isRecorded(k));
