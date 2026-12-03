@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   speedUnit: 'kmh',
   minimapZoom: 1,
   timeScale: 1, // דקות משחק לשנייה אמיתית
+  crewChatter: true, // "הצוות מדבר": ריבי, שמואל ושוקי מתקשרים גם בין המשימות (missions/crew_chatter.js)
   settingsVersion: 3,
 };
 
