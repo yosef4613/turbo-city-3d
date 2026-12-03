@@ -1,0 +1,148 @@
+{
+ "version": 1,
+ "note": "התחנה \"רדיו לולי\" — השירים של שמואל גורדון (לולי) מהערוץ שלו ביוטיוב (הנגן הרשמי והגלוי, כמו בתחנה \"פרחי שמיים\"). השדרן — שמואל עצמו (host.open / between, ולכל שיר intro עם הקדמה על מילות השיר ושמו). בעדכון חדשות (אירוע news דחוף) מרדכי מתפרץ: host.breakin ← שורת החדשות של קול טורבו ← host.back של שמואל, ואז השיר ממשיך. הושמטו שני שירים שבתמונה שלהם מופיעות דמויות נשיות (Wedding of Kings, יש עניין להיות שמח תמיד).",
+ "station": "lollie",
+ "host": {
+  "open": [
+   "radio.lollie.open.01",
+   "radio.lollie.open.02",
+   "radio.lollie.open.03"
+  ],
+  "between": [
+   "radio.lollie.between.01",
+   "radio.lollie.between.02",
+   "radio.lollie.between.03",
+   "radio.lollie.between.04"
+  ],
+  "back": [
+   "radio.lollie.back.01",
+   "radio.lollie.back.02",
+   "radio.lollie.back.03"
+  ],
+  "breakin": [
+   "radio.lollie.breakin.01",
+   "radio.lollie.breakin.02",
+   "radio.lollie.breakin.03",
+   "radio.lollie.breakin.04"
+  ]
+ },
+ "songs": [
+  {
+   "id": "Y6dIO4szNmI",
+   "title": "לקום למניין זה לעניין",
+   "duration": "",
+   "type": "קליפ",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.01",
+   "introText": "בוקר טוב, טורבו סיטי! השעון מצלצל, הפיג'מה עוד עלינו — אבל יש מניין שמחכה. חמישה חברים יוצאים לדרך, וכל ירושלים מתעוררת איתם, עד הכותל. ותחפשו בקליפ את שומר הדקות! 'לקום למניין זה לעניין'."
+  },
+  {
+   "id": "NXf9jkfm6jM",
+   "title": "It's Lollie, Baby!",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.02",
+   "introText": "ועכשיו — שיר הנושא שלי! אף אדום, גיטרה ביד, וחיוך שלא יורד מהפנים. זה מי שאני, וזה מה שאני הכי אוהב לעשות: לשמח אנשים. It's Lollie, Baby!"
+  },
+  {
+   "id": "mlhS43jfBUU",
+   "title": "It's Ashreinu, Baby!",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.03",
+   "introText": "את השיר הזה עשיתי לישיבת אשרינו. כל בוקר הוא הזדמנות חדשה: לא קמים לשחרית כי חייבים — קמים כי רוצים להיות שם. להתפלל ביחד, ללמוד ביחד, ולגדול ביחד. It's Ashreinu, Baby!"
+  },
+  {
+   "id": "QR63xdyzsuM",
+   "title": "Help Others, Judge Yourself",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.04",
+   "introText": "קל מאוד לראות את הטעויות של אחרים. האתגר האמיתי הוא להסתכל פנימה — לשפר את עצמנו, ובאותו זמן לעזור למי שעומד לידנו. Help Others, Judge Yourself."
+  },
+  {
+   "id": "mcBDG8merms",
+   "title": "Try To Be Who You Could Be",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.05",
+   "introText": "אל תנסו להיות מישהו אחר — תנסו להיות מי שאתם יכולים להיות. לכל אחד יש כוחות משלו, רק צריך להאמין בהם. Don't Try To Be Someone Else."
+  },
+  {
+   "id": "d9KscIKiMsc",
+   "title": "מצווה גדולה... שרק נחייך",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.06",
+   "introText": "מצווה גדולה להיות בשמחה! אז הנה שיר על חיוך, על אהבת החיים, ועל להפיץ קצת אור בעולם. ואני, בתור ליצן, אומר לכם מניסיון — זה עובד. 'מצווה גדולה — שרק נחייך'."
+  },
+  {
+   "id": "ZEn0nj2W7MI",
+   "title": "Breathe It Away",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.07",
+   "introText": "וכשהלחץ עולה, כשהכול נהיה כבד — לוקחים נשימה עמוקה. נשימה אחת בכל פעם, והחושך מתפזר. רגאיי רגוע, ותזכרו: יהיה בסדר. Breathe It Away."
+  },
+  {
+   "id": "u1La1Ela280",
+   "title": "אני יהודי",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.08",
+   "introText": "את השיר הזה כתבתי במוצאי פורים, עוד עם השמחה של החג בלב. שיר על גאווה: להיות יהודי בכל מקום ובכל מצב — ברחוב, בבית הכנסת, ובלב. 'אני יהודי' — איך בין א ייד!"
+  },
+  {
+   "id": "DY6fyzn7sW0",
+   "title": "עטרת יעקב – שיר הישיבה",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.09",
+   "introText": "ועכשיו — שיר של ישיבה! תורה, שמחה, חברים, משפחה וצמיחה. מי שלמד בישיבה מכיר את ההרגשה הזאת. 'עטרת יעקב' — Yes yes yes, it's my yeshiva!"
+  },
+  {
+   "id": "DcrvpRdhywU",
+   "title": "I'm Allergic to Sadness",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.10",
+   "introText": "יש לי בשורה רפואית: אני אלרגי לעצב. באמת! ומכור לשמחה. גם כשיש כאב ופחד, אפשר לבחור בשמחה — וללמוד לחיות באמת. I'm Allergic to Sadness, I'm Addicted to Happiness."
+  },
+  {
+   "id": "ZZR59gkFx58",
+   "title": "Stop Chasing Tomorrow",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.11",
+   "introText": "לפעמים אנחנו כל כך מחכים למחר, שאנחנו שוכחים לחיות את היום. אז הנה שיר קטן עם תקווה גדולה: להפסיק לרדוף אחרי מחר — ולהתחיל לחיות היום. Stop Chasing Tomorrow."
+  },
+  {
+   "id": "cGuJ4JxFS6U",
+   "title": "Leave Your Past, Live Your Present",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.12",
+   "introText": "מה שהיה — היה. לא נשארים תקועים מאחור: לוקחים את מה שלמדנו, וחיים את הרגע הזה, עכשיו. Leave Your Past, Live Your Present."
+  },
+  {
+   "id": "suc1MVaYV0g",
+   "title": "אל תאשים את העבר — תבנה את העתיד",
+   "duration": "",
+   "type": "שיר",
+   "credit": "שמואל גורדון — לולי",
+   "intro": "radio.lollie.13",
+   "introText": "עוד שיר על להסתכל קדימה: אל תאשים את העבר — תבנה את העתיד. כל יום אפשר להתחיל לבנות, אבן אחרי אבן. Don't Blame Your Past, Build Your Future."
+  }
+ ]
+}
