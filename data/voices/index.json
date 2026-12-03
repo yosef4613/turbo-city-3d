@@ -735,5 +735,8 @@
 "side.taxi.04.fail.1": "pack_024.js",
 "side.taxi.05.intro.1": "pack_024.js",
 "side.taxi.05.done.1": "pack_024.js",
-"side.taxi.05.fail.1": "pack_024.js"
+"side.taxi.05.fail.1": "pack_024.js",
+"side.taxi.06.intro.1": "pack_024.js",
+"side.taxi.06.done.1": "pack_024.js",
+"side.taxi.06.fail.1": "pack_024.js"
 }
