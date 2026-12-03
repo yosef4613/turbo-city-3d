@@ -713,5 +713,8 @@
 "side.ambulance.05.fail.1": "pack_024.js",
 "side.ambulance.05.done.1": "pack_024.js",
 "side.ambulance.07.done.1": "pack_024.js",
-"side.ambulance.08.done.1": "pack_024.js"
+"side.ambulance.08.done.1": "pack_024.js",
+"side.ambulance.06.intro.1": "pack_024.js",
+"side.ambulance.06.done.1": "pack_024.js",
+"side.ambulance.06.fail.1": "pack_024.js"
 }
