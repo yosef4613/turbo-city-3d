@@ -20,7 +20,7 @@ const PAL = {
   a_park: 'a-park', a_plaza: 'a-plaza', a_sand: 'a-sand', a_airfield: 'a-airfield', a_runway: 'a-runway', a_taxiway: 'a-taxiway', a_apron: 'a-apron', a_yard: 'a-yard', a_site: 'a-site', a_infield: 'a-infield', a_parking: 'a-parking', a_pier: 'a-pier', a_breakwater: 'a-breakwater',
 };
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, klasi: { freq: '89.3', color: '#7aa7d9' }, simcha: { freq: '94.5', color: '#e85d8c' }, choir: { freq: '97.2', color: '#9d8cf0' } };
+const STATION_DEFAULT = { kol_turbo: { freq: '101.7', color: '#f2a33a' }, classic: { freq: '89.3', color: '#7aa7d9' }, klasi: { freq: '89.3', color: '#7aa7d9' }, simcha: { freq: '94.5', color: '#e85d8c' }, choir: { freq: '97.2', color: '#9d8cf0' }, lollie: { freq: '92.6', color: '#ffb020' } };
 const UNLOCK_NAME = { garage: 'המוסך של טורבו', garage_upgrades: 'השדרוגים במוסך', garage_save: 'השמירה במוסך', phone_app: 'אפליקציית הצוות' };
 const FAST_KMH = 50; // מעל זה — שיחה נכנסת בדיבורית, בלי להרים את הטלפון
 
@@ -507,7 +507,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }

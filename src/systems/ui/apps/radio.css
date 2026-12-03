@@ -50,6 +50,7 @@
 .tcui .rd-yt-acts .btn { flex: 1; justify-content: center; }
 .tcui .rd-yt-acts .btn:last-child { flex: 0 0 auto; }
 .tcui .rd-song .rd-tm { min-width: 34px; }
+.tcui .rd-song.blocked { opacity: 0.45; }
 @keyframes rdEq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 @keyframes rdBlink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .tcui .rd-eq i, .tcui .rd-onair i { animation: none; } }

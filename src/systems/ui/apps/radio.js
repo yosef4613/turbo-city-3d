@@ -1,20 +1,23 @@
 // אפליקציית הרדיו: התחנה הנוכחית (תדר, שם, מה משודר עכשיו — שיר / תוכנית / פרסומת), הטקסט הרץ האחרון,
 // בחירת תחנה, ולוח השידורים של "קול טורבו": "חדשות טורבו" אחרי כל פרק, ותוכניות האירוח ב-10:00, 16:00 ו-21:00.
 // הלוח נקרא מ-data/radio/shows.json (קריאה בלבד — אותו קובץ ש-audio משדרת ממנו); הפרק — missions.progress / economy.chapter.
-// "פרחי שמיים" (יוטיוב — audio/choir.js): בראש המסך מקום לנגן (‎.rd-yt‎, נצמד למעלה בגלילה, לפחות 200×200) — audio.choirDock(el) מעגנת
-// מעליו את הנגן הגלוי; כשיוצאים מהאפליקציה / סוגרים את הטלפון / יש שיחה — ‎choirDock(null)‎ והנגן חוזר לחלון הקטן בפינה.
+// תחנות יוטיוב ("פרחי שמיים", "רדיו לולי" — source: 'youtube'; audio/choir.js): בראש המסך מקום לנגן (‎.rd-yt‎, נצמד למעלה בגלילה, לפחות 200×200) —
+// audio.choirDock(el) מעגנת מעליו את הנגן הגלוי; כשיוצאים מהאפליקציה / סוגרים את הטלפון / יש שיחה — ‎choirDock(null)‎ והנגן חוזר לחלון הקטן בפינה.
+// מבזק חדשות (audio/flash.js) בתחנת יוטיוב — "עכשיו · מבזק חדשות" והשיר עצור.
 import './radio.css';
 
 const SLOTS = [10, 16, 21];
 const KIND_NAME = { song: 'שיר', show: 'תוכנית', ad: 'פרסומת', jingle: 'ג׳ינגל' };
-const CHOIR = 'choir';
+const isYt = (s, c) => !!s && (s.source === 'youtube' || !!(c && c.station === s.id));
+// הטקסט מתחת לרשימת השירים (ברירת המחדל — description מ-stations.json)
+const YT_ABOUT = { choir: 'מקהלת פרחי שמיים בניצוח מרדכי. מרדכי פותח ומחבר בין השירים; סדר אקראי, בלי חזרות. השירים מיוטיוב, בנגן הרשמי — כאן בטלפון, וכשהטלפון סגור — בחלון הקטן בפינה.' };
 const MUSIC_ONLY = { classic: 'מוזיקה קלאסית ברצף — בלי פרסומות', klasi: 'מוזיקה קלאסית ברצף — בלי פרסומות', simcha: 'שירי שמחה ברצף, לכל הדרך' };
 
 export default function radioApp(K) {
   const { U, tok, h, num, iconEl, sec } = K;
   const R = { shows: null, loading: false, now: null, tickers: [], slot: null, docked: null };
 
-  /* הנגן של "פרחי שמיים": מעוגן מעל המקום ששמרנו — רק כשהטלפון פתוח באפליקציית הרדיו, בלי שיחה */
+  /* הנגן של תחנת היוטיוב: מעוגן מעל המקום ששמרנו — רק כשהטלפון פתוח באפליקציית הרדיו, בלי שיחה */
   function dockNow() {
     const v = K.view();
     const want = K.isOpen() && !(K.inCall && K.inCall()) && v && v.app === 'radio' && R.slot && R.slot.isConnected ? R.slot : null;
@@ -37,26 +40,27 @@ export default function radioApp(K) {
       h('div', { class: 'rd-name', text: s.name }),
       h('div', { class: 'rd-tag', text: s.tagline || '' }),
       h('div', { class: 'rd-np' },
-        iconEl(c.talking ? 'mic' : 'music', 20, col),
+        iconEl(c.talking || c.held ? 'mic' : 'music', 20, col),
         h('div', {},
-          h('small', { text: c.talking ? 'עכשיו · מרדכי' : c.total ? `עכשיו · שיר ${c.index} מתוך ${c.total}` : 'עכשיו' }),
+          h('small', { text: c.held ? (c.holdKind === 'ad' ? 'עכשיו · פרסומת' : 'עכשיו · מבזק חדשות') : c.talking ? 'עכשיו · ' + (c.talker || 'השדרן') : c.total ? `עכשיו · שיר ${c.index} מתוך ${c.total}` : 'עכשיו' }),
           h('b', { text: c.title || s.name }),
           c.credit ? h('small', { class: 'rd-cr', text: c.credit }) : null)),
       c.msg ? h('div', { class: 'rd-yt-msg' + (c.err ? ' err' : ''), text: c.msg }) : null,
       acts);
     return [slot, hero];
   }
-  function choirSongs() {
+  function choirSongs(s) {
     const c = U.api('audio', 'choir') || {};
     const out = [sec('השירים בתחנה')];
     (c.songs || []).forEach((x, i) => {
       const on = x.id === c.id;
-      out.push(h('div', { class: 'rd-row rd-song' + (on ? ' live' : '') },
+      const bl = x.state === 'blocked';                            // נחסם בסינון במחשב הזה — מדלגים (ניסיון חוזר אחרי 3 ימים)
+      out.push(h('div', { class: 'rd-row rd-song' + (on ? ' live' : '') + (bl ? ' blocked' : '') },
         h('div', { class: 'rd-tm' }, on ? iconEl('music', 18, tok['tc-gold']) : num(String(i + 1))),
-        h('div', { class: 'rd-tx' }, h('b', { text: x.title }), h('small', { text: x.credit })),
+        h('div', { class: 'rd-tx' }, h('b', { text: x.title }), h('small', { text: bl ? 'לא נפתח כאן (הסינון) — מדלגים' : x.credit })),
         x.duration ? h('span', { class: 'pill', dir: 'ltr', text: x.duration }) : null));
     });
-    out.push(h('div', { class: 'ph-card rd-music', text: 'מקהלת פרחי שמיים בניצוח מרדכי. מרדכי פותח ומחבר בין השירים; סדר אקראי, בלי חזרות. השירים מיוטיוב, בנגן הרשמי — כאן בטלפון, וכשהטלפון סגור — בחלון הקטן בפינה.' }));
+    out.push(h('div', { class: 'ph-card rd-music', text: YT_ABOUT[s.id] || s.description || '' }));
     return out;
   }
 
@@ -135,8 +139,9 @@ export default function radioApp(K) {
       const np = api && api.title ? api : R.now && R.now.station === cur ? R.now : api;
       const tick = R.tickers.find((t) => !t.station || t.station === cur);
       const out = [];
+      const yt = isYt(s, U.api('audio', 'choir'));
       // הכרטיס של התחנה הנוכחית
-      if (s && cur === CHOIR) out.push(...choirTop(s));
+      if (yt) out.push(...choirTop(s));
       else if (s) {
         const kind = np && np.kind ? KIND_NAME[np.kind] || '' : '';
         out.push(h('div', { class: 'rd-hero', vars: { '--st': s.color || tok['tc-gold'] } },
@@ -162,7 +167,7 @@ export default function radioApp(K) {
       row.append(h('button', { class: 'rd-st off tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] }, on: { click: () => { U.api('audio', 'setStation', 'off'); K.rerender(); } } },
         iconEl('power', 18, tok['tc-mut']), h('span', { text: 'כבוי' })));
       out.push(row);
-      if (cur === CHOIR) out.push(...choirSongs());
+      if (yt) out.push(...choirSongs(s));
       else if (cur === 'kol_turbo' || cur === 'off' || !MUSIC_ONLY[cur]) out.push(...schedule());
       else out.push(h('div', { class: 'ph-card rd-music', text: MUSIC_ONLY[cur] + '. החדשות ותוכניות האירוח — ב"קול טורבו".' }));
       out.push(h('div', { class: 'ph-hint', text: 'R — החלפת תחנה גם בלי הטלפון' }));

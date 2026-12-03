@@ -1,24 +1,35 @@
-/* ===== src/systems/audio/choir.js — התחנה "פרחי שמיים": שירי המקהלה שמרדכי מנצח עליה, מיוטיוב (בקשת הבעלים) =====
-   - השירים: data/radio/choir.json (מהאתר של המקהלה). סדר אקראי, בלי חזרה עד שכולם נוגנו.
-   - מרדכי: בבחירת התחנה — פתיח, ובין שיר לשיר — מעבר קצר; רק שורות שכבר מוקלטות (data/voices, radio.*). כשהוא מדבר השיר מחכה,
-     ושיחות טלפון / משימה מנמיכות את השיר (setDuck — אותו "דיבור" שמנמיך את שאר הרדיו).
+/* ===== src/systems/audio/choir.js — תחנת יוטיוב: "פרחי שמיים" (המקהלה של מרדכי) ו"רדיו לולי" (השירים של שמואל) — בקשת הבעלים =====
+   - כל תחנה ב-stations.json עם source: 'youtube' ו-songs (data/radio/choir.json, lollie.json) — מודול משלה (o.id); רק אחת פעילה בכל רגע.
+     השירים: {id, title, credit | artist, duration, intro, introText, nfOpen} (אותו מבנה גם ל-kolturbo_songs.json).
+   - השדרן (host.open / between, ו-intro לכל שיר): בבחירת התחנה — פתיח, ובין שיר לשיר — מעבר קצר; רק שורות שכבר מוקלטות (o.recorded).
+     כשהוא מדבר השיר מחכה, ושיחות טלפון / משימה מנמיכות את השיר (setDuck — אותו "דיבור" שמנמיך את שאר הרדיו).
+   - בדיקת שיר (חסימות הסינון — בקשת הבעלים): לפני ההקדמה השיר נטען מושתק (loadVideoById + mute), ומחכים ל-PLAYING עם currentTime
+     שמתקדם, עד 8 שנ׳ (בזמן הזה השדרן יכול לדבר — הפתיח, או "מעבר" אם הבדיקה מתארכת). הצליח → pause + seekTo(0), ההקדמה, ואז unmute ו-play.
+     נכשל (onError, תקוע ב-UNSTARTED/BUFFERING, אין התקדמות) → "חסום" נזכר (createYtMemo — localStorage ‏tc3d.yt.blocked, ניסיון חוזר אחרי
+     3 ימים), ועוברים מיד לשיר הבא — בלי הקדמה ובלי טוסט. באמצע שיר: אין התקדמות 10 שנ׳ (בלי pause שלנו) → לשיר הבא.
+     הסדר: ערבוב — קודם שירים "טובים" (nfOpen, או שכבר התנגנו במחשב הזה — tc3d.yt.ok), ושירים שלא נבדקו ביניהם; אחרי שיר חסום — שיר טוב.
+     כל השירים חסומים / 4 כישלונות ברצף בלי אף הצלחה — הגיבוי (כמו כשיוטיוב חסום לגמרי).
+   - מבזק חדשות (flash.js): hold(true) — השיר נעצר (pause) באמצע, hold(false) — ממשיך מאותה נקודה; עדכון לא דחוף — בין שירים (o.onBreak).
+     גם הפרסומות (כל 2–3 שירים) — בין שירים, דרך אותו hold (why: 'ad').
    - הנגן: YouTube IFrame Player API הרשמי בלבד (‎https://www.youtube.com/iframe_api‎), נטען רק בפעם הראשונה שהתחנה נבחרת ומוצגת —
      אפס עלות כשהתחנה לא בשימוש. הנגן תמיד גלוי (choir_view.js: בטלפון או בחלון בפינה), ומושמד (destroy) במעבר תחנה / כיבוי.
      איכות נמוכה (vq / setPlaybackQuality — ממילא רק שומעים); הווליום — "עוצמה כללית" × "מוזיקה ורדיו" (אותה עקומה כמו TCAUDIO).
    - כמו כל תחנה: נשמעת ברכב, במצב משחק. ברגל / בהפסקה / בתפריט — השיר נעצר (והחלון מוסתר אם הוא לא בטלפון).
-   - גיבוי: ה-API לא נטען / אין onReady תוך 8 שנ׳ / onError / אין ניגון תוך 15 שנ׳ — "השיר לא נטען (ייתכן שהסינון חוסם) — עוברים לשיר הבא";
-     שני כישלונות ברצף — "לא ניתן לנגן מיוטיוב כאן" וחזרה לתחנה הקודמת. כל קריאה לנגן בתוך try — בלי שגיאות לא מטופלות.
+   - גיבוי: ה-API לא נטען / אין onReady תוך 8 שנ׳ — "השיר לא נטען (ייתכן שהסינון חוסם) — עוברים לשיר הבא";
+     שני כישלונות כאלה ברצף — "לא ניתן לנגן מיוטיוב כאן" וחזרה לתחנה הקודמת. כל קריאה לנגן בתוך try — בלי שגיאות לא מטופלות.
    - בבדיקות (?test) לא טוענים את יוטיוב בכלל: "נגן שקט" עם הכותרת (‎?test&yt=1‎ — המסלול האמיתי, לבדיקה עם רשת חסומה / מדומה). ===== */
 import { createChoirView } from './choir_view.js';
 
-export const CHOIR_ID = 'choir';
+export const CHOIR_ID = 'choir';                                 // התחנה הראשונה; כל תחנת יוטיוב — o.id
 const API_URL = 'https://www.youtube.com/iframe_api';
-const READY_MS = 8000, START_MS = 15000, NEXT_MS = 2800, BACK_MS = 1600;
+const READY_MS = 8000, START_MS = 15000, NEXT_MS = 2800, BACK_MS = 1600, PROBE_MS = 8000, FILL_MS = 1500, STALL_MS = 10000, POLL_MS = 250;
+const MAX_BAD = 4, RETRY_MS = 3 * 864e5;
 const ENDED = 0, PLAYING = 1, PAUSED = 2, CUED = 5;
 const Q = 'tiny';
 const MSG_FAIL = 'השיר לא נטען (ייתכן שהסינון חוסם) — עוברים לשיר הבא';
 const MSG_GONE = 'לא ניתן לנגן מיוטיוב כאן — חוזרים לתחנה הקודמת';
 const readTime = (t) => 0.9 + String(t || '').length * 0.06;
+const now = () => performance.now();
 
 /* ---------- טעינת ה-API (פעם אחת לדף; אחרי כישלון — ניסיון חדש בפעם הבאה) ---------- */
 let apiP = null;
@@ -47,10 +58,33 @@ function loadYtApi() {
   return apiP;
 }
 
+/* ---------- הזיכרון: שירים חסומים / שהתנגנו במחשב הזה (משותף לכל תחנות היוטיוב) ---------- */
+/** createYtMemo(store) — store: {get(key), set(key, v)} (ctx.storage: ‏'tc3d.' + key ב-localStorage; בבדיקות — זיכרון בלבד) */
+export function createYtMemo(store) {
+  const rd = (k) => { try { const v = store && store.get(k); return v && typeof v === 'object' && !Array.isArray(v) ? { ...v } : {}; } catch (e) { return {}; } };
+  const M = { blocked: rd('yt.blocked'), ok: rd('yt.ok') };
+  const keep = (k) => { try { if (store) store.set('yt.' + k, M[k]); } catch (e) { /* אחסון חסום — רק לריצה הזאת */ } };
+  const log = [];
+  return {
+    /** חסום — אם נחסם בשלושת הימים האחרונים (אחר כך מנסים שוב: אולי נפתח) */
+    blocked: (id) => { const t = +M.blocked[id]; return !!t && Date.now() - t < RETRY_MS; },
+    good: (id) => !!M.ok[id],
+    mark(id, ok, why, title) {
+      if (!id) return;
+      if (ok) { if (!M.ok[id] || M.blocked[id]) { M.ok[id] = Date.now(); delete M.blocked[id]; keep('ok'); keep('blocked'); } }
+      else { M.blocked[id] = Date.now(); delete M.ok[id]; keep('blocked'); keep('ok'); }
+      log.push({ id, title: title || '', res: ok ? 'ok' : 'blocked', why: why || '', at: Math.round(now() / 1000) });
+      if (log.length > 40) log.shift();
+    },
+    note(id, res, why, title) { log.push({ id, title: title || '', res, why: why || '', at: Math.round(now() / 1000) }); if (log.length > 40) log.shift(); },
+    state: () => ({ blocked: Object.keys(M.blocked).filter((id) => Date.now() - M.blocked[id] < RETRY_MS).length, ok: Object.keys(M.ok).length, log: log.slice(-12) }),
+  };
+}
+
 /* ---------- הנגן: יוטיוב / שקט (בדיקות) — אותו ממשק ---------- */
 function ytBackend(view, H) {
   let p = null, ready = false, dead = false;
-  const call = (fn, ...a) => { if (!p || !ready || dead || typeof p[fn] !== 'function') return; try { p[fn](...a); } catch (e) { H.warn(e); } };
+  const call = (fn, ...a) => { if (!p || !ready || dead || typeof p[fn] !== 'function') return undefined; try { return p[fn](...a); } catch (e) { H.warn(e); return undefined; } };
   return {
     kind: 'yt',
     async open(id) {
@@ -72,25 +106,31 @@ function ytBackend(view, H) {
     play() { call('playVideo'); },
     pause() { call('pauseVideo'); },
     stop() { call('stopVideo'); },
+    seek(t) { call('seekTo', t, true); },
+    /** המיקום בשיר (שנ׳); NaN — אם אין (נגן לא מוכן / API בלי getCurrentTime) */
+    time() { const t = call('getCurrentTime'); return typeof t === 'number' ? t : NaN; },
     quality() { call('setPlaybackQuality', Q); },
     volume(v) { call('setVolume', v); if (v <= 0) call('mute'); else call('unMute'); },
     destroy() { dead = true; const q = p; p = null; try { if (q && typeof q.destroy === 'function') q.destroy(); } catch (e) { H.warn(e); } view.clear(); },
   };
 }
 function silentBackend(view, H) {
-  let dead = false;
+  let dead = false, pos = 0, since = 0, on = false;
   const later = (f, ms) => setTimeout(() => { if (!dead) f(); }, ms);
+  const run = (v) => { if (on) pos += (now() - since) / 1000; on = v; since = now(); };
   return {
     kind: 'silent',
     open(id) { if (!dead) { view.silent(H.title(id)); later(H.onReady, 120); } return Promise.resolve(); },
-    cue(id) { view.silent(H.title(id)); later(() => H.onState(CUED), 20); },
-    load(id) { view.silent(H.title(id)); later(() => H.onState(PLAYING), 60); },
-    play() { later(() => H.onState(PLAYING), 60); },
-    pause() { later(() => H.onState(PAUSED), 10); },
-    stop() { later(() => H.onState(CUED), 10); },
+    cue(id) { view.silent(H.title(id)); run(false); pos = 0; later(() => H.onState(CUED), 20); },
+    load(id) { view.silent(H.title(id)); run(false); pos = 0; later(() => { run(true); H.onState(PLAYING); }, 60); },
+    play() { later(() => { run(true); H.onState(PLAYING); }, 60); },
+    pause() { run(false); later(() => H.onState(PAUSED), 10); },
+    stop() { run(false); pos = 0; later(() => H.onState(CUED), 10); },
+    seek(t) { run(on); pos = t; },
+    time() { return pos + (on ? (now() - since) / 1000 : 0); },
     quality() {},
     volume() {},
-    destroy() { dead = true; view.clear(); },
+    destroy() { dead = true; on = false; view.clear(); },
   };
 }
 
@@ -100,38 +140,60 @@ function shuffle(n, avoidFirst) {
   if (n > 1 && a[0] === avoidFirst) [a[0], a[n - 1]] = [a[n - 1], a[0]];   // לא אותו שיר פעמיים ברצף בין סבבים
   return a;
 }
+const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 
 /**
- * createChoir(o) — o: { data() → Promise<choir.json>, test (נגן שקט), parent() → HTMLElement, station() → {name, freq, color},
+ * createChoir(o) — o: { id (התחנה), data() → Promise<choir.json / lollie.json>, test (נגן שקט), parent() → HTMLElement, station() → {name, freq, color},
  *   emit(type, payload), toast(text, opts), say(lineId, text) → voiceId, stopVoice(id), busy() → bool (שיחה / משימה מדברת),
- *   lineText(lineId), volume() → 0..1, off(), giveUp(), warn(e) }
+ *   lineText(lineId), recorded(lineId), talker(lineId) → שם הדובר, memo (createYtMemo), onBreak() → מבזק בין שירים התחיל, volume() → 0..1, off(), giveUp(), warn(e) }
  */
 export function createChoir(o) {
+  const SID = o.id || CHOIR_ID;
+  const memo = o.memo || createYtMemo(null);
   const S = {
     on: false, gen: 0, data: null, songs: [], host: { open: [], between: [] }, bags: {},
-    order: [], oi: -1, cur: null, announced: false, played: 0, phase: 'idle', msg: '', err: false, fails: 0, log: [], said: [],
-    driving: false, mode: 'play', duck: false, docked: false, intro: false,
-    voice: null, talkThen: null, talkT: null, readyT: null, startT: null, nextT: null, backT: null,
-    be: null, ready: false, ys: -1, want: false, loaded: null, view: null, sig: '', hid: false,
+    cycle: new Set(), lastGood: true, cur: null, announced: false, played: 0, phase: 'idle', msg: '', err: false, fails: 0, pfails: 0, okRun: 0, log: [], said: [],
+    driving: false, mode: 'play', duck: false, docked: false, opened: false, introFor: null, fillFor: null, needBetween: false,
+    voice: null, talkThen: null, talkT: null, readyT: null, startT: null, nextT: null, backT: null, pollT: null,
+    be: null, ready: false, ys: -1, want: false, loaded: null, view: null, sig: '', hid: false, held: false, talker: '', muted: false,
+    pr: null, mv: { t: NaN, at: 0 },
   };
   const warn = (e) => { try { o.warn && o.warn(e); } catch (x) { /* */ } };
   const audible = () => S.on && S.driving && S.mode === 'play';
-  const visible = () => S.on && S.mode === 'play' && (S.docked || S.driving || S.ys === PLAYING);
-  const clearAll = () => { for (const k of ['talkT', 'readyT', 'startT', 'nextT', 'backT']) { clearTimeout(S[k]); S[k] = null; } };
+  const probing = () => !!(S.pr && S.pr.ok === null);
+  const playing = () => S.ys === PLAYING && !probing();
+  const visible = () => S.on && S.mode === 'play' && (S.docked || S.driving || playing());
+  const clearAll = () => { for (const k of ['talkT', 'readyT', 'startT', 'nextT', 'backT']) { clearTimeout(S[k]); S[k] = null; } clearInterval(S.pollT); S.pollT = null; };
 
   function setData(d) {
     S.data = d || {};
-    S.songs = (S.data.songs || []).filter((s) => s && typeof s.id === 'string' && s.id).map((s) => ({ id: s.id, title: s.title || '', credit: s.credit || '', duration: s.duration || '', type: s.type || '', intro: s.intro || '', introText: s.introText || '' }));
+    S.songs = (S.data.songs || []).filter((s) => s && typeof s.id === 'string' && s.id).map((s) => ({ id: s.id, title: s.title || '', credit: s.credit || s.artist || '', duration: s.duration || '', type: s.type || '', intro: s.intro || '', introText: s.introText || '', nfOpen: !!s.nfOpen }));
     const h = S.data.host || {};
-    S.host = { open: (h.open || []).filter(Boolean), between: (h.between || []).filter(Boolean) };
+    S.host = {};
+    for (const k of ['open', 'between', 'back', 'breakin']) S.host[k] = (h[k] || []).filter(Boolean);
   }
-  function pickNext() {
-    if (++S.oi >= S.order.length) { S.order = shuffle(S.songs.length, S.cur ? S.songs.indexOf(S.cur) : -1); S.oi = 0; }
-    S.cur = S.songs[S.order[S.oi]] || null;
-    S.announced = false;
+  const rec = (id) => !o.recorded || o.recorded(id);
+  const isGood = (s) => s.nfOpen || memo.good(s.id);
+  /* השיר הבא: בלי חסומים; קודם "טוב" ואז "לא נבדק" לסירוגין; אחרי שיר שנכשל — שיר טוב (גם אם כבר התנגן בסבב, רק לא אותו שיר).
+     false — אין אף שיר שאפשר לנסות (כולם חסומים) */
+  function pickNext(failed) {
+    const prev = S.cur, notNow = (s) => s !== prev && s.id !== S.lastId;   // לא השיר הנוכחי, ולא זה שהתנגן עכשיו (אחרי שיר חסום)
+    const open = S.songs.filter((s) => !memo.blocked(s.id));
+    if (!open.length) { S.cur = null; return false; }
+    let left = open.filter((s) => !S.cycle.has(s.id) && notNow(s));
+    if (!left.length) { S.cycle.clear(); left = open.filter(notNow); if (!left.length) left = open.filter((s) => s !== prev); if (!left.length) left = open; }
+    const G = left.filter(isGood), U = left.filter((s) => !isGood(s));
+    let c;
+    if (failed && !G.length) { const g = open.filter((s) => isGood(s) && notNow(s)); c = g.length ? rnd(g) : rnd(left); }
+    else if (failed || !S.lastGood) c = G.length ? rnd(G) : rnd(U);
+    else c = U.length ? rnd(U) : rnd(G);
+    S.lastGood = isGood(c);
+    S.cycle.add(c.id);
+    S.cur = c; S.announced = false; S.pr = null;
+    return true;
   }
   function pickLine(kind) {
-    const L = S.host[kind] || [];
+    const L = (S.host[kind] || []).filter(rec);                   // רק שורות מוקלטות (הרשימה קבועה בבנייה — האינדקסים יציבים)
     if (!L.length) return null;
     let b = S.bags[kind];
     if (!b || !b.length) { b = S.bags[kind] = shuffle(L.length, S.bags[kind + '_last']); }
@@ -142,20 +204,24 @@ export function createChoir(o) {
   /* ---------- מה מוצג ---------- */
   function statusText() {
     if (!S.on) return '';
-    if (S.phase === 'talk') return 'מרדכי מדבר — השיר מיד אחריו';
-    if (S.mode === 'play' && !S.driving && S.ys !== PLAYING) return 'הרדיו נשמע ברכב — היכנסו לרכב והשיר יתחיל';
-    if (S.phase === 'load' || (S.be && !S.ready)) return 'טוען את השיר מיוטיוב…';
+    if (S.held) return S.heldWhy === 'ad' ? 'פרסומת — השיר הבא מיד אחריה' : 'מבזק חדשות מקול טורבו — ' + (S.announced ? 'השיר ימשיך מיד אחריו' : 'השיר הבא מיד אחריו');
+    if (S.phase === 'talk') return (S.talker || 'השדרן') + ' מדבר — השיר מיד אחריו';
+    if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — היכנסו לרכב והשיר יתחיל';
+    if (S.phase === 'load' || probing() || (S.be && !S.ready)) return 'טוען את השיר מיוטיוב…';
     return '';
   }
   function info(full) {
     const c = S.cur || {};
     const out = {
       on: S.on, phase: S.phase, id: c.id || null, title: c.title || '', credit: c.credit || '', duration: c.duration || '', type: c.type || '',
-      index: S.cur ? S.oi + 1 : 0, total: S.songs.length, msg: S.msg || statusText(), err: !!S.err, playing: S.ys === PLAYING, ytState: S.ys,
+      index: S.cur ? S.songs.indexOf(S.cur) + 1 : 0, total: S.songs.length, msg: S.msg || statusText(), err: !!S.err, playing: playing(), ytState: S.ys,
       ready: S.ready, backend: S.be ? S.be.kind : null, visible: !!(S.view && S.view.shown), docked: S.docked, driving: S.driving,
-      fails: S.fails, played: S.played, talking: !!S.voice, duck: S.duck, log: S.log.slice(-6), said: S.said.slice(),
+      fails: S.fails, played: S.played, talking: !!S.voice, talker: S.voice ? S.talker : '', duck: S.duck, held: S.held, holdKind: S.held ? S.heldWhy : null, log: S.log.slice(-6), said: S.said.slice(),
+      station: SID, stationName: (o.station() || {}).name || '',
+      probe: S.pr ? { id: S.pr.id, ok: S.pr.ok, ms: Math.round((S.pr.end || now()) - S.pr.t0) } : null,
+      yt: memo.state(),
     };
-    if (full) out.songs = S.songs.map((s) => ({ ...s }));
+    if (full) out.songs = S.songs.map((s) => ({ ...s, state: memo.blocked(s.id) ? 'blocked' : memo.good(s.id) ? 'ok' : s.nfOpen ? 'open' : '' }));
     return out;
   }
   function render() {
@@ -163,16 +229,16 @@ export function createChoir(o) {
     if (S.view) S.view.show(visible());
     const i = info(false);
     if (S.view) S.view.setInfo({ title: i.title, credit: i.credit, msg: i.msg, err: i.err });
-    const sig = [i.phase, i.id, i.msg, i.playing, i.visible, i.docked, i.ready, i.talking].join('|');
+    const sig = [i.phase, i.id, i.msg, i.playing, i.visible, i.docked, i.ready, i.talking, i.held].join('|');
     if (sig !== S.sig) { S.sig = sig; o.emit('radio:choir', i); }
   }
-  function message(text, err) {
+  function message(text, err, toast) {
     S.msg = text || ''; S.err = !!err;
-    if (text) { o.emit('radio:ticker', { text, station: CHOIR_ID, kind: err ? 'error' : 'info' }); if (err) o.toast(text, { kind: 'warn', icon: 'radio', ms: 5200 }); }
+    if (text) { o.emit('radio:ticker', { text, station: SID, kind: err ? 'error' : 'info' }); if (err && toast !== false) o.toast(text, { kind: 'warn', icon: 'radio', ms: 5200 }); }
   }
 
   /* ---------- הנגן ---------- */
-  const volNow = () => Math.round(Math.max(0, Math.min(1, +o.volume() || 0)) * (S.duck ? 0.22 : 1) * 100);
+  const volNow = () => (S.muted ? 0 : Math.round(Math.max(0, Math.min(1, +o.volume() || 0)) * (S.duck ? 0.22 : 1) * 100));
   function applyVolume() { if (S.be && S.ready) S.be.volume(volNow()); }
   function openPlayer() {
     if (S.be || !S.cur || !S.view) return;
@@ -181,7 +247,7 @@ export function createChoir(o) {
     const H = {
       onReady: () => { if (g === S.gen) onReady(); },
       onState: (ys) => { if (g === S.gen) onState(ys); },
-      onError: (code) => { if (g === S.gen) { S.log.push({ k: 'error', code, id: S.cur && S.cur.id }); fail('error'); } },
+      onError: (code) => { if (g === S.gen) { S.log.push({ k: 'error', code, id: S.cur && S.cur.id }); if (probing()) probeEnd(false, 'error ' + code); else fail('error', code); } },
       title: (id) => (S.songs.find((s) => s.id === id) || {}).title || '',
       warn,
     };
@@ -191,32 +257,38 @@ export function createChoir(o) {
     S.readyT = setTimeout(() => { if (g === S.gen && S.be && !S.ready) { S.log.push({ k: 'timeout', id: S.cur && S.cur.id }); fail('ready'); } }, READY_MS);
     const be = S.be, id = S.cur.id;
     Promise.resolve().then(() => be.open(id)).catch((e) => { if (g === S.gen) { S.log.push({ k: 'api', m: String((e && e.message) || e) }); fail('api'); } });
+    clearInterval(S.pollT); S.pollT = setInterval(() => { if (g === S.gen) poll(); }, POLL_MS);
     render();
   }
   function killPlayer() {
-    clearTimeout(S.readyT); clearTimeout(S.startT);
-    const be = S.be; S.be = null; S.ready = false; S.ys = -1; S.want = false; S.loaded = null;
+    clearTimeout(S.readyT); clearTimeout(S.startT); clearInterval(S.pollT); S.pollT = null;
+    const be = S.be; S.be = null; S.ready = false; S.ys = -1; S.want = false; S.loaded = null; S.pr = null; S.muted = false;
     if (be) be.destroy();
   }
   function onReady() {
     if (!S.on || !S.be) return;
     S.ready = true; clearTimeout(S.readyT);
+    S.pfails = 0;
     S.be.quality(); applyVolume();
-    if (S.want && audible()) playCur();
+    advance();
     render();
   }
   function onState(ys) {
     S.ys = ys;
+    if (probing()) { if (ys === PLAYING) poll(); render(); return; }   // הבדיקה — מושתק, בלי "מתנגן"
+    if (ys === PLAYING && S.held) { if (S.be && S.ready) S.be.pause(); render(); return; }   // מבזק — השיר נשאר עצור
     if (ys === PLAYING) {
       clearTimeout(S.startT);
-      S.fails = 0;
+      S.fails = 0; S.okRun++;
       if (S.err) { S.msg = ''; S.err = false; }
       if (S.phase !== 'talk') S.phase = 'play';
+      S.mv = { t: NaN, at: now() };
       if (!S.announced && S.cur) {
-        S.announced = true; S.played++;
+        S.announced = true; S.played++; S.lastId = S.cur.id;
+        memo.mark(S.cur.id, true, 'play', S.cur.title);
         const st = o.station() || {};
-        o.emit('radio:nowplaying', { station: CHOIR_ID, title: S.cur.title, kind: 'song', credit: S.cur.credit });
-        o.emit('radio:ticker', { text: `${st.name || 'פרחי שמיים'} · ${S.cur.title} · ${S.cur.credit}`, station: CHOIR_ID, kind: 'song' });
+        o.emit('radio:nowplaying', { station: SID, title: S.cur.title, kind: 'song', credit: S.cur.credit });
+        o.emit('radio:ticker', { text: `${st.name || SID} · ${S.cur.title} · ${S.cur.credit}`, station: SID, kind: 'song' });
       }
       S.be && S.be.quality(); applyVolume();
     } else if (ys === ENDED && S.phase !== 'fail' && S.phase !== 'gone') {
@@ -227,12 +299,90 @@ export function createChoir(o) {
     }
     render();
   }
-  /* מנגנים את השיר הנוכחי: אם הוא כבר בנגן (cue) — playVideo; אחרת loadVideoById (טוען ומנגן) */
+
+  /* ---------- בדיקת השיר (מושתק) ---------- */
+  function probe() {
+    if (!S.be || !S.ready || !S.cur) return;
+    S.pr = { id: S.cur.id, t0: now(), ok: null, base: NaN, end: 0 };
+    S.want = false; clearTimeout(S.startT);
+    S.muted = true; applyVolume();
+    S.loaded = S.cur.id; S.be.load(S.cur.id);
+    render();
+  }
+  function probeEnd(ok, why) {
+    const P = S.pr; if (!P || P.ok !== null) return;
+    P.ok = ok; P.end = now();
+    if (ok) {
+      if (S.be) { S.be.pause(); S.be.seek(0); S.ys = PAUSED; }  // מחכה בתחילת השיר (מושתק) — אחרי ההקדמה: unmute ו-play
+      memo.note(P.id, 'probe', Math.round(P.end - P.t0) + ' מ"ש', S.cur && S.cur.title);
+      advance();
+    } else {
+      S.log.push({ k: 'blocked', id: P.id, why });
+      memo.mark(P.id, false, why, S.cur && S.cur.title);
+      if (S.be) { S.be.stop(); S.ys = CUED; }
+      songFail(why);
+    }
+    render();
+  }
+  /* כל 250 מ"ש כשיש נגן: הבדיקה (התקדמות ב-currentTime), ושיר שנתקע באמצע */
+  function poll() {
+    if (!S.on || !S.be || !S.ready) return;
+    const P = S.pr;
+    if (P && P.ok === null) {
+      const t = S.be.time(), el = now() - P.t0;
+      if (S.ys === PLAYING) {
+        if (!Number.isFinite(t)) { probeEnd(true); return; }   // נגן בלי getCurrentTime — PLAYING מספיק
+        if (!Number.isFinite(P.base)) P.base = t;
+        else if (t - P.base > 0.2) { probeEnd(true); return; }
+      }
+      if (el > PROBE_MS) { probeEnd(false, S.ys === PLAYING ? 'אין התקדמות' : 'לא התחיל (מצב ' + S.ys + ')'); return; }
+      if (el > FILL_MS && S.fillFor !== P.id && !S.voice) advance();   // הבדיקה מתארכת — השדרן ממלא
+      return;
+    }
+    // באמצע שיר: אין התקדמות 10 שנ׳ (בלי pause שלנו) → לשיר הבא
+    if (S.want && !S.held && !S.hid && audible() && (S.phase === 'play' || S.phase === 'load') && (S.ys === PLAYING || S.ys === 3)) {
+      const t = S.be.time();
+      if (!Number.isFinite(t)) return;
+      if (!Number.isFinite(S.mv.t) || Math.abs(t - S.mv.t) > 0.05) { S.mv = { t, at: now() }; return; }
+      if (now() - S.mv.at > STALL_MS) { S.log.push({ k: 'stall', id: S.cur && S.cur.id, t: Math.round(t) }); memo.note(S.cur && S.cur.id, 'stall', Math.round(t) + ' שנ׳', S.cur && S.cur.title); next('stall'); }
+    } else S.mv = { t: NaN, at: now() };
+  }
+
+  /* ---------- המהלך: פתיח / בדיקה / הקדמה / נגינה ---------- */
+  // נקרא אחרי כל שינוי (הנגן מוכן, הבדיקה הסתיימה, השדרן סיים, חזרה לרכב, סוף מבזק) — מה הצעד הבא
+  function advance() {
+    if (!S.on || !S.cur || S.held || S.phase === 'fail' || S.phase === 'gone' || !audible()) return;
+    if (S.want && (S.phase === 'play' || S.phase === 'load')) return;    // כבר מתנגן / נטען לנגינה
+    if (!S.be) openPlayer();
+    const P = S.pr && S.pr.id === S.cur.id ? S.pr : null;
+    if (!P && S.ready) probe();
+    if (S.voice) return;                                          // השדרן מדבר — talkDone קורא שוב
+    if (!S.opened) { S.opened = true; talk('open', advance); return; }
+    const c = S.cur, Q2 = S.pr && S.pr.id === c.id ? S.pr : null;
+    if (!Q2 || Q2.ok !== true) {
+      // בזמן הבדיקה: "מעבר" — בסוף שיר כשלשיר הבא אין הקדמה מוקלטת, או כשהבדיקה מתארכת (שלא יהיה שקט)
+      const slow = Q2 && Q2.ok === null && now() - Q2.t0 > FILL_MS;
+      if (S.fillFor !== c.id && ((S.needBetween && !hasIntro(c)) || slow)) { S.fillFor = c.id; talk('between', advance); }
+      render();
+      return;
+    }
+    if (S.introFor !== c.id) {
+      S.introFor = c.id;
+      if (hasIntro(c)) { talkLine(c.intro, c.introText, advance); return; }
+      if (S.needBetween && S.fillFor !== c.id) { S.fillFor = c.id; talk('between', advance); return; }
+    }
+    playCur();
+  }
+  const hasIntro = (c) => !!(c && c.intro && c.introText && rec(c.intro));
+  /* מנגנים את השיר הנוכחי: אחרי הבדיקה הוא בנגן (מושתק, עצור בהתחלה) — unmute ו-playVideo; אחרת loadVideoById */
   function playCur() {
     if (!S.be || !S.ready || !S.cur) return;
+    S.want = true; S.muted = false; S.needBetween = false;
+    if (!playing()) S.phase = 'load';
     applyVolume();
     if (S.loaded !== S.cur.id) { S.loaded = S.cur.id; S.be.load(S.cur.id); } else S.be.play();
     armStart();
+    render();
   }
   function armStart() {
     clearTimeout(S.startT);
@@ -240,21 +390,12 @@ export function createChoir(o) {
     S.startT = setTimeout(() => { if (g === S.gen && S.cur === cur && S.want && S.ys !== PLAYING && audible()) { S.log.push({ k: 'start', id: cur && cur.id }); fail('start'); } }, START_MS);
   }
   function wantPlay() {
-    if (!audible() || !S.cur || S.phase === 'fail' || S.phase === 'gone') return;
-    S.want = true;
-    if (S.ys !== PLAYING) S.phase = 'load';
-    if (!S.be) openPlayer();
-    else playCur();
+    if (!audible() || !S.cur || S.held || S.phase === 'fail' || S.phase === 'gone') return;
+    advance();
     render();
   }
 
-  /* ---------- מרדכי ---------- */
-  // לפני כל שיר: מרדכי מספר על מילות השיר ומכריז על שמו (רק אם השורה מוקלטת — בלי "קול משחק"); אחרת — מעבר כללי
-  function talkSong(then) {
-    const c = S.cur;
-    if (c && c.intro && c.introText && (!o.recorded || o.recorded(c.intro))) talkLine(c.intro, c.introText, then);
-    else talk('between', then);
-  }
+  /* ---------- השדרן (מרדכי / שמואל) ---------- */
   function talk(kind, then) {
     const id = pickLine(kind), text = id ? o.lineText(id) : null;
     talkLine(id, text, then);
@@ -265,7 +406,7 @@ export function createChoir(o) {
     let v = null;
     try { v = o.say(id, text); } catch (e) { warn(e); }
     if (!v) { S.talkThen = null; S.phase = 'wait'; then(); return; }
-    S.voice = v;
+    S.voice = v; S.talker = o.talker ? o.talker(id) || '' : '';
     S.said.push(id); if (S.said.length > 8) S.said.shift();
     armTalk(2.5 + readTime(text) * 1.4 + 1.5);   // הקלטה נטענת עד 2.5 שנ׳; voice-start מעדכן לפי האורך האמיתי
     render();
@@ -295,25 +436,46 @@ export function createChoir(o) {
     clearTimeout(S.startT); clearTimeout(S.nextT);
     S.want = false;
     if (reason === 'skip') stopTalk();
-    pickNext();
+    if (S.be && S.ready && S.ys === PLAYING) S.be.pause();
+    if (!pickNext(reason === 'fail')) { allBlocked(); return; }
     S.phase = S.voice ? 'talk' : 'wait';
-    const later = !audible() || !!S.voice || reason === 'end';
-    if (S.be && S.ready && S.cur && later) { S.loaded = S.cur.id; S.be.cue(S.cur.id); }   // השיר הבא מחכה (cue) בזמן שמרדכי מדבר
-    else if (!S.be && visible()) openPlayer();
-    if (audible()) {
-      if (S.voice) S.talkThen = wantPlay;                        // מרדכי באמצע משפט (הפתיח) — השיר אחריו
-      else if (reason === 'end') talkSong(wantPlay);
-      else wantPlay();
-    }
+    S.needBetween = reason === 'end';
+    if (reason !== 'end') S.introFor = S.cur.id;                 // דילוג / שיר שנכשל — בלי הקדמה, ישר לשיר
+    if (!S.be && visible()) openPlayer();
+    // הפסקה טבעית (שיר נגמר): עדכוני החדשות שבתור (flash.js) — עכשיו, לפני השיר הבא; ה"חזרה" של המבזק במקום ה"מעבר"
+    if (reason === 'end' && audible() && !S.voice && o.onBreak) { let b = false; try { b = o.onBreak(); } catch (e) { warn(e); } if (b) { S.needBetween = false; render(); return; } }
+    if (S.voice) S.talkThen = wantPlay;                          // השדרן באמצע משפט (הפתיח) — השיר אחריו
+    else wantPlay();
     render();
   }
-  function fail(why) {
+  /* שיר שלא מתנגן (חסום / שגיאה / לא התחיל) — מיד לשיר הבא (שיר "טוב"), בלי הקדמה ובלי טוסט; 4 ברצף בלי אף הצלחה — כנראה יוטיוב חסום כאן */
+  function songFail(why) {
+    S.fails++; S.want = false; clearTimeout(S.startT);
+    if (S.fails >= MAX_BAD && !S.okRun) { giveUp(); return; }
+    message(MSG_FAIL, true, false);
+    const filled = !!S.cur && S.fillFor === S.cur.id;
+    if (!pickNext(true)) { allBlocked(); return; }
+    S.introFor = S.cur.id;
+    if (filled) S.fillFor = S.cur.id;                            // ה"מעבר" כבר נאמר במעבר הזה
+    S.phase = S.voice ? 'talk' : 'wait';
+    wantPlay();
+    render();
+  }
+  function allBlocked() { S.log.push({ k: 'all-blocked' }); giveUp(); }
+  /* הנגן עצמו לא עלה (ה-API / onReady) — מפרקים ובונים מחדש לשיר הבא; שני כישלונות ברצף — הגיבוי.
+     סרטון חסום / שלא מתחיל באמצע — השיר הבא (songFail) */
+  function fail(why, code) {
     if (!S.on || S.phase === 'fail' || S.phase === 'gone') return;
     clearTimeout(S.readyT); clearTimeout(S.startT);
-    S.fails++; S.want = false;
-    // נגן שלא עלה (ה-API / onReady) — מפרקים ובונים מחדש לשיר הבא; סרטון חסום / שלא מתחיל — הנגן תקין, רק עוצרים אותו
-    if (why === 'api' || why === 'ready') killPlayer(); else if (S.be && S.ready) S.be.stop();
-    if (S.fails >= 2) { giveUp(); return; }
+    if (why === 'error' || why === 'start') {
+      if (why === 'error' && S.cur) memo.mark(S.cur.id, false, 'error ' + code, S.cur.title);
+      if (S.be && S.ready) S.be.stop();
+      songFail(why);
+      return;
+    }
+    S.pfails++; S.fails++; S.want = false;
+    killPlayer();
+    if (S.pfails >= 2) { giveUp(); return; }
     S.phase = 'fail';
     message(MSG_FAIL, true);
     const g = S.gen;
@@ -329,10 +491,10 @@ export function createChoir(o) {
     render();
   }
   /* נהיגה / מצב המשחק השתנו */
-  function silence() { stopTalk(); S.want = false; clearTimeout(S.startT); if (S.be && S.ready) S.be.pause(); }
-  function resume() {
-    if (!S.cur || S.phase === 'fail' || S.phase === 'gone') return;
-    if (!S.intro) { S.intro = true; talk('open', () => talkSong(wantPlay)); } else wantPlay();
+  function silence() {
+    stopTalk(); S.want = false; clearTimeout(S.startT);
+    if (probing()) { S.pr = null; if (S.be && S.ready) S.be.stop(); }   // בדיקה באמצע — מתחילים אותה מחדש כשחוזרים
+    else if (S.be && S.ready) S.be.pause();
   }
   function sync() {
     if (!S.on || !S.view) return;
@@ -353,7 +515,8 @@ export function createChoir(o) {
     async start() {
       if (S.on) return;
       S.on = true; const g = ++S.gen;
-      S.fails = 0; S.intro = false; S.phase = 'wait'; S.msg = ''; S.err = false; S.log = []; S.said = []; S.sig = ''; S.cur = null; S.order = []; S.oi = -1;
+      S.fails = 0; S.pfails = 0; S.okRun = 0; S.opened = false; S.introFor = null; S.fillFor = null; S.needBetween = false; S.phase = 'wait'; S.msg = ''; S.err = false;
+      S.log = []; S.said = []; S.sig = ''; S.cur = null; S.cycle.clear(); S.lastGood = false; S.lastId = null; S.pr = null; S.muted = false;
       S.view = createChoirView({ parent: o.parent(), onSkip: skip, onOff: () => o.off() });
       S.view.station(o.station());
       if (!S.data) {
@@ -362,10 +525,10 @@ export function createChoir(o) {
         if (g !== S.gen || !S.on) return;
         setData(d);
       }
-      if (!S.songs.length) { message('אין שירים בתחנה (data/radio/choir.json)', true); render(); return; }
-      pickNext();
+      if (!S.songs.length) { message('אין שירים בתחנה', true); render(); return; }
+      if (!pickNext(false)) { allBlocked(); return; }
       sync();
-      if (audible()) resume();
+      if (audible()) wantPlay();
       render();
     },
     stop() {
@@ -373,7 +536,7 @@ export function createChoir(o) {
       S.on = false; S.gen++;
       clearAll(); stopTalk(); killPlayer();
       if (S.view) { S.view.destroy(); S.view = null; }
-      S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = '';
+      S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = ''; S.held = false;
       o.emit('radio:choir', info(false));
     },
     /** driving — השחקן ברכב; mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */
@@ -383,18 +546,32 @@ export function createChoir(o) {
       const was = audible(), wasPlay = S.mode === 'play';
       S.driving = driving; S.mode = mode;
       if (!S.on) return;
-      const now = audible();
-      if (was && !now) silence();
+      const now2 = audible();
+      if (was && !now2) silence();
       else if (wasPlay && mode !== 'play' && S.ys === PLAYING) silence();   // ברגל, השחקן הפעיל בעצמו — ואז הפסקה / תפריט
-      else if (!was && now && S.cur) resume();
+      else if (!was && now2 && S.cur) wantPlay();
       sync();
     },
     setDuck(on) { on = !!on; if (on === S.duck) return; S.duck = on; applyVolume(); },
     /** הלשונית הוסתרה — כמו שאר הקול של המשחק (AudioContext.suspend): השיר נעצר, וממשיך כשחוזרים */
     setHidden(h) {
       if (!S.on || !S.be || !S.ready) return;
-      if (h && S.ys === PLAYING) { S.hid = true; S.be.pause(); } else if (!h && S.hid) { S.hid = false; if (S.want && audible()) S.be.play(); }
+      if (h && probing()) { S.pr = null; S.be.stop(); S.hid = true; return; }   // בדיקה באמצע — מחדש כשחוזרים (בלי "חסום" בטעות)
+      if (h && S.ys === PLAYING) { S.hid = true; S.be.pause(); }
+      else if (!h && S.hid) { S.hid = false; S.mv = { t: NaN, at: now() }; if (S.want && audible() && !S.held) S.be.play(); else wantPlay(); }
     },
+    /** מבזק חדשות (flash.js) יכול להתחיל: התחנה נשמעת והשיר מתנגן (לא בדיבור, לא בבדיקה, לא בטעינה) */
+    canHold: () => audible() && !S.held && !S.voice && S.phase === 'play' && playing(),
+    /** מבזק / פרסומת (why: 'news' | 'ad'): true — השיר נעצר (pause) באמצע; false — ממשיך מאותה נקודה */
+    hold(on, why) {
+      on = !!on; if (!S.on || on === S.held) return;
+      S.held = on; S.heldWhy = on ? why || 'news' : '';
+      if (on) { stopTalk(); S.want = false; clearTimeout(S.startT); if (S.be && S.ready && S.ys !== ENDED) S.be.pause(); }
+      else if (S.phase !== 'fail' && S.phase !== 'gone') { if (S.phase === 'play') S.phase = 'wait'; wantPlay(); }
+      render();
+    },
+    /** שורות השדרן מקובץ התחנה (למשל breakin / back של רדיו לולי — המבזק) */
+    lines: (kind) => (S.host[kind] || []).slice(),
     applyVolume,
     skip,
     /** el — המקום לנגן באפליקציית הרדיו (או null — חזרה לחלון בפינה) */
@@ -408,7 +585,7 @@ export function createChoir(o) {
     voiceStart(id, dur) { if (id && id === S.voice && dur > 0) armTalk(dur + 1.5); },
     voiceEnd(id) { if (id && id === S.voice) talkDone(id); },
     info,
-    nowPlaying: () => (S.cur ? { station: CHOIR_ID, title: S.cur.title, kind: 'song', credit: S.cur.credit } : { station: CHOIR_ID, title: '' }),
+    nowPlaying: () => (S.cur ? { station: SID, title: S.cur.title, kind: 'song', credit: S.cur.credit } : { station: SID, title: '' }),
     /** לבדיקות: המיקום והגודל של החלון והנגן */
     rect: () => (S.view ? S.view.rect() : null),
     iframe: () => !!(S.view && S.view.iframe()),
