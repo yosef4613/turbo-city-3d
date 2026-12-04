@@ -193,6 +193,8 @@
 .tcui .hud .objective .mk::after { content: ''; width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--tc-gold); box-shadow: 0 0 10px var(--ui-gold-glow); }
 .tcui .hud .objective .ob { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .tcui .hud .objective .oh { font: 700 11px/1.2 var(--tc-font); color: var(--tc-gold); letter-spacing: 1.5px; }
+.tcui .hud .objective.next .oh { color: var(--ui-turq); }
+.tcui .hud .objective.next .ot { font-size: 15px; }
 .tcui .hud .objective .ot { font: 600 17px/1.3 var(--tc-font); color: var(--tc-ink); }
 .tcui .hud .objective .od { font: 500 12px/1 var(--tc-font); color: var(--tc-mut); border-right: 1px solid rgba(255, 255, 255, 0.12); padding-right: 14px; white-space: nowrap; }
 .tcui .hud .objective .od .num { font: 700 16px/1 var(--tc-font-num); color: var(--ui-turq); }

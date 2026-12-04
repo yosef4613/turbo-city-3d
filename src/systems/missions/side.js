@@ -4,6 +4,7 @@
 import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
+import { createJournalHint } from './journal_hint.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -29,6 +30,7 @@ export function createSide(E, side, acts) {
     pages: [], // collected ids
     jobsDone: {}, // job → count
     rot: 0,
+    jhint: null, // רמז שנקנה לדף: {id}
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
   let stuntCand = null;
@@ -223,8 +225,14 @@ export function createSide(E, side, acts) {
     return null;
   }
 
+  // ---------- היומן: מצב לטלפון ורמז בקנייה (journal_hint.js) ----------
+  const jh = createJournalHint(E, S, pages, journalSrc, journalOn);
+  const jhintSync = jh.sync;
+
   return {
     races, stunts, pages, photos,
+    journal: jh.status,
+    journalHint: jh.buy,
     offers,
     jobUnlocked,
     makeJob,
@@ -276,7 +284,8 @@ export function createSide(E, side, acts) {
           E.emit('activity:collected', { id: pg.id, count: n, total });
           const reward = (journalSrc.reward && journalSrc.reward.perPage) || 100;
           E.api('economy').add(reward, 'journal:' + pg.id);
-          E.notify(`דף ${pg.num} מיומן "הנשר" · ${n} מתוך ${total}`, { kind: 'ok', urgent: true });
+          E.notify(`דף ${n} מתוך ${total} — יומן "הנשר" (עמוד ${pg.num})`, { kind: 'ok', urgent: true });
+          if (S.jhint && S.jhint.id === pg.id) { S.jhint = null; jhintSync(); }
           if (pg.text) E.api('ui').phoneMessage(journalSrc.author || 'יומן "הנשר"', pg.text, { app: 'journal', page: pg.num });
           if (n === total && journalSrc.reward) {
             if (journalSrc.reward.all) E.api('economy').add(journalSrc.reward.all, 'journal:all');
@@ -299,6 +308,8 @@ export function createSide(E, side, acts) {
     load(s) {
       if (!s) return;
       for (const k of Object.keys(S)) if (s[k] != null) S[k] = s[k];
+      if (!s.jhint) S.jhint = null;
+      jhintSync();
     },
     snapshot: () => ({ pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
     S,

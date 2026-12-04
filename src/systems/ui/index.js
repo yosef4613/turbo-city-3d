@@ -37,8 +37,10 @@ export default function create() {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
     chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), messages: [],
     call: null, subId: null, subTimer: null, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
-    lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 },
+    lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null,
   };
+  // כשאין מטרה של משימה — "הבא בסיפור" (missions.storyNext) באותו מקום, או כלום
+  const objFallback = () => { if (!hud) return; if (st.storyNext) hud.showObjective(st.storyNext, null, 'הבא בסיפור'); else hud.hideObjective(); };
   let subEl = null, subWho = null, subSrc = null, subTxt = null, fadeEl = null, fpsEl = null;
 
   // ===== עזרים =====
@@ -478,7 +480,7 @@ export default function create() {
       } else if (st.missionTarget) { st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); }
       phone.refresh();
     });
-    const endMission = () => { hud.hideObjective(); st.objective = null; st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
+    const endMission = () => { st.objective = null; objFallback(); st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
     on('mission:completed', (e) => {
       endMission();
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
@@ -516,7 +518,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -552,8 +554,10 @@ export default function create() {
   const api = {
     toast(text, opts = {}) { if (hud) hud.toast(text, opts); },
     subtitle(who, text, ms = 3000) { subtitle(who, text, ms); },
-    showObjective(text) { st.objective = text || null; if (hud) hud.showObjective(text); },
-    hideObjective() { st.objective = null; if (hud) hud.hideObjective(); },
+    showObjective(text) { st.objective = text || null; if (hud) { if (text) hud.showObjective(text); else objFallback(); } },
+    hideObjective() { st.objective = null; objFallback(); },
+    // "הבא בסיפור" — מוצג כשאין מטרה של משימה (missions/engine.js, syncStoryNext)
+    storyNext(text) { st.storyNext = text || null; if (!st.objective) objFallback(); },
     setMarker(id, m) { if (m && Number.isFinite(m.x) && Number.isFinite(m.z)) { markers.set(id, { ...m }); fullmap && fullmap.markDirty(); } },
     removeMarker(id) { markers.delete(id); fullmap && fullmap.markDirty(); },
     markers: () => [...markers.entries()].map(([id, m]) => ({ id, ...m })),
@@ -760,6 +764,7 @@ export default function create() {
       phoneApp: phone && phone.isOpen ? phone.app : null,
       menu: menus && menus.isOpen ? menus.screen : null,
       objective: st.objective,
+      storyNext: st.storyNext,
       gps: st.gps ? { x: Math.round(st.gps.x), z: Math.round(st.gps.z), len: Math.round(st.gps.len), pts: st.gps.pts.length, onRoads: !st.gps.straight } : null,
       markers: markers.size,
       lines: st.lineKinds.size,
