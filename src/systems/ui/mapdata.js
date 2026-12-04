@@ -11,6 +11,7 @@ const DEFAULT_CLASSES = { highway: { width: 22 }, avenue: { width: 16 }, street:
 // סוג מקום → אייקון וצבע (אסימון) במפה. מקומות סודיים (האונייה הטבועה) — לא מסומנים.
 export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
+  player_home: { icon: 'home', tone: 'green', big: true }, // הבית של יוסף (r9-home) — נוסף מ-home אחרי שהמפה נבנית
   mega_motors: { icon: 'garage', tone: 'steel' },
   radio_station: { icon: 'mic', tone: 'orange' },
   city_square: { icon: 'civic', tone: 'sand' },

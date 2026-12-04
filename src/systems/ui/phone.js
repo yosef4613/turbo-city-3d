@@ -262,6 +262,7 @@ export function createPhone(U) {
           btn('מפה מלאה', () => { close(); U.openMap(); }, 'primary', 'map'),
           route ? btn('בטל GPS', () => { U.setGps(null, { user: true }); refresh(); }, '', 'close') : null),
         sec('יעדים מהירים'),
+        dest('player_home', 'הבית שלי', 'home'),
         dest('garage_turbo', 'המוסך של טורבו', 'wrench'),
         gas ? dest(gas.id, 'תחנת הדלק הקרובה', 'fuel') : null,
         dest('hospital', 'בית החולים', 'cross'),

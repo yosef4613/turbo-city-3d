@@ -4,7 +4,7 @@
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
-import { buildMap } from './mapdata.js';
+import { buildMap, POI_STYLE } from './mapdata.js';
 import { createGps } from './gps.js';
 import { createHud } from './hud.js';
 import { createFullMap } from './fullmap.js';
@@ -132,6 +132,18 @@ export default function create() {
     if (st.gps && !out.some((m) => Math.hypot(m.x - st.gps.x, m.z - st.gps.z) < 8)) out.push({ id: '__gps', kind: 'gps', x: st.gps.x, z: st.gps.z, label: st.gps.label, color: st.gps.mission ? U.pal.gpsMission : U.pal.gps });
     return out;
   };
+
+  // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
+  function addHomePoi() {
+    if (!U || !U.map || !U.map.pois) return false;
+    const p = safe('home', 'poi');
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
+    const rec = { id: p.id, name: 'הבית שלי', x: p.x, z: p.z, ...POI_STYLE.player_home };
+    const i = U.map.pois.findIndex((q) => q.id === p.id);
+    if (i >= 0) U.map.pois[i] = rec; else U.map.pois.push(rec);
+    if (fullmap) fullmap.markDirty();
+    return true;
+  }
 
   // ===== הודעות הטלפון =====
   function addMessage(from, text, { me = false, read = false } = {}) {
@@ -498,7 +510,9 @@ export default function create() {
     on('player:district', (e) => { st.district = e.name; hud.showDistrict(e.name); });
     on('player:poi-enter', (e) => {
       if (e.poi === 'garage_turbo') hud.toast('המוסך של טורבו — P לפתיחת אפליקציית המוסך', { kind: 'info', icon: 'wrench', ms: 3600 });
+      if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · E או F ליד הדלת', { kind: 'info', icon: 'home', ms: 4200 });
     });
+    on('home:ready', () => addHomePoi());
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
@@ -575,6 +589,10 @@ export default function create() {
     isOpen,
     choice(id, question, options) { if (menus) showChoice(id, question, options); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
+    // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['E','F'], text, sub } · null — מסתירה (r9-home: דלת הבית)
+    prompt(p) { if (hud) hud.setPrompt(p || null); },
+    // מסלול ה-GPS הנוכחי (קריאה בלבד, עותק): { x, z, label, len, pts:[[x,z]...] } או null
+    gps() { const g = st.gps; return g ? { x: g.x, z: g.z, label: g.label, len: g.len, user: g.user, pts: g.pts.map((q) => [q[0], q[1]]) } : null; },
     closeChoice(id) {
       if (!menus) return false;
       let did = false;
@@ -687,6 +705,7 @@ export default function create() {
       if (!w) return null;
       st.built = true;
       U.map = buildMap(w);
+      addHomePoi();
       if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
       fullmap.markDirty();
       return { mapMs: U.map.buildMs || 0 };
@@ -707,6 +726,7 @@ export default function create() {
         if (w || !ctx.api('world') || ctx.status('world') === 'failed' || st.domAge > 5) {
           st.built = true;
           U.map = buildMap(w || null);
+          addHomePoi();
           if (w && w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
           fullmap.markDirty();
         }
@@ -773,7 +793,7 @@ export default function create() {
       messages: st.messages.length,
       unread: st.messages.filter((m) => !m.read && !m.me).length,
       call: st.call ? (st.call.hands ? 'handsfree' : 'phone') : null,
-      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0 } : null,
+      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home') } : null,
       ...(hud ? hud.snapshot() : {}),
     }),
     dispose() {
