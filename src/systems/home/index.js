@@ -1,6 +1,6 @@
 // הבית של יוסף (home) — הבית האמיתי של הבעלים (הנביאים 5, מהמודל haneviim-home גרסה 5) בראש הגבעה.
 // מבחוץ: רמת פירוט רחוקה (רשת אחת) ומעטפת קרובה עד ~150 מ' (אבן, חלונות שמאירים בלילה, גג, חצרות, חניה).
-// מבפנים: נבנה רק כשנכנסים (E ליד דלת הכניסה) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
+// מבפנים: נבנה רק כשנכנסים (E או F ליד דלת הכניסה; מרכב שעצר ליד הבית — E) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
 // פעולות: מיטה — "לישון עד הבוקר" (core.setTime) + שמירה (core.save). ה-POI ‏player_home — דרך ה-api.
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
@@ -11,7 +11,10 @@ import { createHomeMaterial, createGlassMaterial, HOME_UNIFORMS, nightFactor } f
 import { pointIn } from './geom.js';
 
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
-const DOOR_R = 2.4;                   // רדיוס ההנחיה ליד הדלת
+const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
+const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: E נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
+const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — F ליד הדלת עם רכב צמוד נכנס לרכב, לא הביתה
+const freeCar = (v) => v.driver === 'none' || v.driver === 'ai';
 
 export default function create() {
   let ctx = null, R = null;
@@ -23,6 +26,7 @@ export default function create() {
   let Hb = 0, plinth = 1;
   let doorOut = null, doorIn = null, bedSpot = null, exitSpot = null;
   let prompt = null, promptT = 0;
+  let hintKey = '', prevMode = null; // r9-home: ההנחיה הגדולה (ui.prompt) והמצב בצעד הקודם (F ביציאה מרכב ≠ כניסה הביתה)
   let savedNear = null;
   let lastValid = null, lastVeh = null;
   const _pos = {};
@@ -54,6 +58,22 @@ export default function create() {
   function poiObj() {
     if (!doorOut) return null;
     return { id: cfg.poi.id, kind: cfg.poi.kind, name: cfg.poi.name, x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading), radius: cfg.poi.radius, building: null };
+  }
+
+  // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
+  const HINTS = {
+    door: { keys: ['E', 'F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
+    doorCar: { keys: ['E'], text: 'להיכנס הביתה', sub: 'F — לרכב' },
+    car: { keys: ['E'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · F — לצאת מהרכב' },
+    exit: { keys: ['E', 'F'], text: 'לצאת מהבית', sub: '' },
+    bed: { keys: ['E'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
+  };
+  function hint(key) {
+    if (key === hintKey) return;
+    hintKey = key;
+    const s = api('ui');
+    if (s && typeof s.prompt === 'function') { try { s.prompt(key ? HINTS[key] : null); } catch (e) { /* ui בגיבוי */ } }
+    else if (key) say(HINTS[key].keys.join(' / ') + ' — ' + HINTS[key].text, key === 'bed' ? 'bed' : 'home', 2600);
   }
 
   function say(text, icon = 'home', ms = 2600) {
@@ -96,7 +116,8 @@ export default function create() {
     HOME_UNIFORMS.uInterior.value = 1;
     call('ui', 'fade', false, 500);
     ctx.emit('home:entered', { poi: cfg.poi.id, ms: Math.round(performance.now() - t0) });
-    say('ברוך הבא הביתה · E ליד המיטה — לישון · E ליד הדלת — לצאת', 'home', 4200);
+    hint('');
+    say('ברוך הבא הביתה · E ליד המיטה — לישון · E או F ליד הדלת — לצאת', 'home', 4200);
     return true;
   }
 
@@ -113,6 +134,7 @@ export default function create() {
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); savedNear = null; }
     call('player', 'teleport', doorOut.x, doorOut.z, doorOut.heading);
     call('player', 'setControlEnabled', true);
+    hint(''); prevMode = 'foot';
     ctx.emit('home:exited', { poi: cfg.poi.id });
     return true;
   }
@@ -281,6 +303,8 @@ export default function create() {
         // רחוק מהבית: רק המיקום האחרון (במקום), בלי בדיקות קירות ודלת
         if (!nearHome(p.x, p.z)) {
           const m = call('player', 'mode');
+          if (hintKey) hint('');
+          prevMode = m;
           if (m === 'foot') { if (lastValid) { lastValid.x = p.x; lastValid.z = p.z; } else lastValid = { x: p.x, z: p.z }; }
           else if (m === 'drive') { if (lastVeh) { lastVeh.x = p.x; lastVeh.z = p.z; } else lastVeh = { x: p.x, z: p.z }; }
           return;
@@ -295,11 +319,20 @@ export default function create() {
           if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
           else lastVeh = { x: p.x, z: p.z };
         }
-        const still = mode === 'foot' || (mode === 'drive' && Math.abs(p.kmh || 0) < 5);
-        if (still && Math.hypot(p.x - doorOut.x, p.z - doorOut.z) < DOOR_R) {
-          say('E — להיכנס הביתה', 'home', 2200);
+        // r9-home: ברגל ליד הדלת — E או F (F רק כשאין רכב צמוד: player כבר טיפל ב-F לפנינו — needs; ורק אם היינו
+        // ברגל גם בצעד הקודם, כדי ש-F שמוציא מהרכב לא יכניס גם הביתה). ברכב שעצר ליד הבית — E (יוצאים ונכנסים)
+        const dDoor = Math.hypot(p.x - doorOut.x, p.z - doorOut.z);
+        const was = prevMode;
+        prevMode = mode;
+        if (mode === 'foot' && dDoor < DOOR_R) {
+          const V = api('vehicles');
+          const carNear = !!(V && V.nearest && V.nearest(p.x, p.z, CAR_ENTER_R, freeCar));
+          hint(carNear ? 'doorCar' : 'door');
+          if (input.pressed('action') || (input.pressed('use') && was === 'foot' && !carNear)) enter();
+        } else if (mode === 'drive' && dDoor < CAR_R && Math.abs(p.kmh || 0) < 6) {
+          hint('car');
           if (input.pressed('action')) enter();
-        }
+        } else if (hintKey) hint('');
         return;
       }
       // ---- בפנים ----
@@ -309,9 +342,9 @@ export default function create() {
       const st = walker.st;
       const nearBed = Math.abs(st.h - bedSpot.h) < 0.5 && Math.hypot(st.x - bedSpot.x, st.z - bedSpot.z) < 2.0;
       const nearExit = Math.abs(st.h - exitSpot.h) < 0.5 && Math.hypot(st.x - exitSpot.x, st.z - exitSpot.z) < 1.3;
-      if (nearBed) { say('E — לישון עד הבוקר (ושמירה)', 'bed', 2200); if (input.pressed('action')) sleep(7); }
-      else if (nearExit) { say('E — לצאת מהבית', 'home', 2200); if (input.pressed('action')) exit(); }
-      if (input.pressed('use') && nearExit) exit();
+      if (nearBed) { hint('bed'); if (input.pressed('action')) sleep(7); }
+      else if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
+      else if (hintKey) hint('');
     },
     frame(alpha, real) {
       if (!ready) return;
@@ -355,6 +388,7 @@ export default function create() {
     },
     dispose() {
       if (inside) exit();
+      hint('');
       if (group) {
         const r = api('render');
         if (r) r.remove(group);

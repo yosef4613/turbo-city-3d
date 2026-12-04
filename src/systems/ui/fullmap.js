@@ -45,6 +45,7 @@ export function createFullMap(U) {
     const line = (col) => h('span', { class: 'ln', style: { background: col } });
     legend.replaceChildren(
       h('h4', { text: 'מקרא' }),
+      li(disc('home', 'green'), 'הבית שלי'),
       li(disc('wrench', 'gold'), 'המוסך של טורבו'),
       li(disc('fuel', 'gold'), 'תחנת דלק'),
       li(disc('cross', 'red'), 'בית חולים'),

@@ -112,6 +112,26 @@ export function createHud(U) {
   const handsfree = h('div', { class: 'handsfree glass' });
   root.append(banner, stationcard, notif, handsfree);
 
+  // ---- r9-home: הנחיית פעולה קבועה וגדולה (ליד דלת הבית): מקשים + טקסט, במרכז למטה. DOM מתעדכן רק כשהתוכן משתנה
+  const apKeys = h('span', { class: 'ap-keys' });
+  const apText = h('b', { class: 'ap-t' });
+  const apSub = h('small', { class: 'ap-s' });
+  const actPrompt = h('div', { class: 'actprompt tc-card' }, apKeys, h('div', { class: 'ap-b' }, apText, apSub));
+  root.append(actPrompt);
+  let apKey = '';
+  function setPrompt(p) {
+    const key = p ? (p.keys || []).join('|') + '~' + (p.text || '') + '~' + (p.sub || '') : '';
+    if (key === apKey) return;
+    apKey = key;
+    if (!p) { actPrompt.classList.remove('on'); return; }
+    const ks = [];
+    (p.keys || []).forEach((k, i) => { if (i) ks.push(h('i', { class: 'ap-or', text: 'או' })); ks.push(h('kbd', { text: k })); });
+    apKeys.replaceChildren(...ks);
+    apText.textContent = p.text || '';
+    apSub.textContent = p.sub || '';
+    actPrompt.classList.add('on');
+  }
+
   // ===== מצב =====
   const S = {
     kmh: 0, kmhS: 0, rpm: 0, gear: 'N', nitro: 0, nitroOn: false, vmax: 200, inCar: true,
@@ -482,9 +502,10 @@ export function createHud(U) {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
     setRadio, setSong, setTicker, stationCard, showBanner, rankBanner, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
+    setPrompt,
     get state() { return S; },
     speedEl, poiDot, markerDot, fontsChanged() { SPD.invalidate(); mmLast = ''; },
-    snapshot: () => ({ perf: { off: +PF.off.toFixed(2), offMax: +PF.offMax.toFixed(1), mm: +PF.mm.toFixed(2), sp: +PF.sp.toFixed(2) }, toastsLive: S.toastLive.length, toastsQueued: S.toastQ.length, toastsShown: S.toastShown, kmh: Math.round(S.kmhS), ...status.snapshot() }),
+    snapshot: () => ({ perf: { off: +PF.off.toFixed(2), offMax: +PF.offMax.toFixed(1), mm: +PF.mm.toFixed(2), sp: +PF.sp.toFixed(2) }, toastsLive: S.toastLive.length, toastsQueued: S.toastQ.length, toastsShown: S.toastShown, prompt: apKey ? apText.textContent : null, kmh: Math.round(S.kmhS), ...status.snapshot() }),
   };
 }
 
