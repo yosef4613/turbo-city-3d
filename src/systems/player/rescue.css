@@ -1,0 +1,9 @@
+/* פינוי לבית החולים והנחיית "R — להחזיר את הרכב לכביש" (player/rescue.js) */
+.tcr-veil { position: fixed; inset: 0; z-index: 60; background: #04080c; opacity: 0; pointer-events: none; transition: opacity 0.8s ease-in-out; display: flex; align-items: center; justify-content: center; }
+.tcr-veil.on { opacity: 1; }
+.tcr-card { direction: rtl; text-align: center; color: var(--tc-ink, #f3f7fa); font-family: var(--tc-font, Arial, sans-serif); opacity: 0; transform: translateY(8px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.tcr-veil.txt .tcr-card { opacity: 1; transform: none; }
+.tcr-t { font-size: 34px; font-weight: 700; letter-spacing: 0.2px; }
+.tcr-s { margin-top: 10px; font-size: 17px; color: var(--tc-mut, #9fb0bd); }
+.tcr-hint { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); z-index: 40; direction: rtl; padding: 9px 18px; border-radius: var(--tc-radius-sm, 8px); background: var(--tc-glass-strong, rgba(10, 20, 29, 0.9)); color: var(--tc-ink, #f3f7fa); font: 600 16px var(--tc-font, Arial, sans-serif); box-shadow: var(--tc-shadow, none); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; white-space: nowrap; }
+.tcr-hint.on { opacity: 1; }

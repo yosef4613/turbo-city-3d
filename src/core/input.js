@@ -93,6 +93,8 @@ export function createInput(target = window) {
       return mOut;
     },
     endStep() { pressedSet.clear(); },
+    // הלחיצה נבלעה (r9-wasted: R בהנחיה "להחזיר את הרכב לכביש" — לא מחליף גם תחנה)
+    consume(a) { pressedSet.delete(a); },
     setVirtual(a, on) {
       if (on) {
         if (!virtual.has(a)) pressedSet.add(a);

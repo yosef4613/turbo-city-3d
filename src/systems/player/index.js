@@ -12,6 +12,7 @@ import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
 import { seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
+import { createRescue } from './rescue.js'; // r9-wasted: פינוי לבית החולים, R לרכב תקוע
 
 const POI_RADIUS = 30;
 const ENTER_RADIUS = 5;
@@ -48,6 +49,7 @@ export default function createPlayer() {
   charGroup.name = 'yosef-root';
   root.add(charGroup);
   const rig = createCameraRig();
+  const rescue = createRescue({ exitNow: () => exit(true) });
   const pose = newPose(), poseA = newPose(), poseB = newPose(), poseFrom = newPose(), lastPose = newPose();
   let fadeT = 1, fadeDur = 0.25, lastAnimKey = '';
   let canvasEl = null;
@@ -481,6 +483,7 @@ export default function createPlayer() {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
+      rescue.init(ctx);
       canvasEl = ctx.api('render').canvas();
       if (canvasEl) canvasEl.addEventListener('mousedown', onMouseDown);
       const sp = W().spawn() || { x: 2000, z: 2000, heading: 0 };
@@ -497,6 +500,7 @@ export default function createPlayer() {
     update(dt) {
       const inp = ctx.input;
       simT += dt;
+      rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
       // כניסה/יציאה — רק F/Enter (use). ‏E (action) שמור לפעולה במשימה (PLAN 12.1)
@@ -695,7 +699,7 @@ export default function createPlayer() {
       return {
         mode: api.mode(), vehicle: api.vehicle(), x: +p.x.toFixed(3), z: +p.z.toFixed(3), y: +p.y.toFixed(3), heading: +p.heading.toFixed(4), speed: +p.speed.toFixed(3),
         near: [...near], state: state === 'foot' ? (!foot.grounded ? 'air' : foot.speed > 3.2 ? 'run' : foot.speed > 0.2 ? 'walk' : 'idle') : state,
-        cam: cameraMode(), grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null,
+        cam: cameraMode(), grounded: foot.grounded, seq: +seqT.toFixed(3), district: district ? district.id : null, rescue: rescue.snapshot(),
       };
     },
     dispose() {
