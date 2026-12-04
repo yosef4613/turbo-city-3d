@@ -1,0 +1,252 @@
+<title>תוכנית טורבו סיטי 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — a roadmap the owner reads to understand what comes next
+   IDEA a city bus line map: the plan is "Line Turbo", each phase a stop with its own colour
+   PICTURE the full route across the first screen, 9 stops, "you are here" on v1-r8a
+   COLOUR white ground, black ink, a line colour per phase (red, amber, blue, green, teal, orange, navy, magenta)
+   TYPE Rubik 800 for titles and stop names + Assistant for text
+   LAYOUT laptop: title row, then the route full width, then definitions; phone: title, vertical route, cards */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121418,#eef1f5);--mute:light-dark(#5b616b,#a3abb7);--rule:light-dark(#e2e5ea,#262c36);--card:light-dark(#f6f7f9,#161b23);--c0:light-dark(#121418,#eef1f5);--c1:#e6261f;--c2:#f0a500;--c3:#0a5cff;--c4:#00a05a;--c5:#00a3b4;--c6:#ff6a13;--c7:light-dark(#1d3a8a,#5d8bff);--c8:#c2187a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Assistant",Arial,sans-serif;margin:0;overflow-x:clip;direction:rtl}
+h1,h2,h3,.stop b{font-family:"Rubik",Arial,sans-serif;letter-spacing:-.01em}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;margin:0 0 12px;font-weight:800}
+.lead{font-size:19px;max-width:62ch;margin:0}
+.always{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 0 0;padding:0;list-style:none;font-weight:700}
+.always li{display:flex;align-items:center;gap:8px}
+.always li::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--ink)}
+.route{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}
+.stop{position:relative;border-top:12px solid var(--c);padding:30px 6px 0 10px}
+.stop::before{content:"";position:absolute;top:-21px;right:4px;width:30px;height:30px;border-radius:50%;background:var(--bg);border:6px solid var(--c)}
+.stop.now::before{background:var(--c);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 22%,transparent)}
+.stop.today::before{background:var(--c)}
+.stop .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font:800 14px "Rubik",sans-serif;margin-bottom:6px}
+.stop.now .n{color:var(--bg)}
+.stop b{display:block;font-size:17px;line-height:1.2;font-weight:800}
+.stop span{display:block;font-size:14px;color:var(--mute);line-height:1.35;margin-top:4px}
+.stop em{display:inline-block;font-style:normal;font-size:13px;font-weight:700;margin-top:6px;padding:1px 8px;border-radius:20px;background:var(--c);color:#fff}
+.stop.now em{color:var(--bg)}
+.defs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 28px;margin-top:38px;padding-top:22px;border-top:1px solid var(--rule)}
+.defs h3{margin:0 0 4px;font-size:18px}
+.defs p{margin:0;color:var(--mute);font-size:16px}
+.defs code{font:700 15px "Rubik",sans-serif;color:var(--ink);direction:ltr;unicode-bidi:isolate}
+h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;font-weight:800;line-height:1.15}
+.sub{color:var(--mute);margin:0 0 22px}
+.done{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px 26px;margin:0;padding:0;list-style:none}
+.done li{padding:10px 0;border-bottom:1px solid var(--rule)}
+.done b{display:block;font-weight:700}
+.done span{color:var(--mute);font-size:15px}
+.alt{background:var(--card)}
+.phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.ph{background:var(--bg);border:1px solid var(--rule);border-radius:14px;padding:20px 22px 16px}
+.ph header{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.ph .n{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--c);color:#fff;font:800 19px "Rubik",sans-serif}
+.ph h3{margin:0;font-size:21px;line-height:1.2}
+.ph .meta{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.ph .meta bdi{font-weight:700;color:var(--ink)}
+.ph ul{margin:0;padding:0 18px 0 0}
+.ph li{margin:5px 0}
+.ph .story{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--rule);font-size:15px;color:var(--mute)}
+.ph .story b{color:var(--ink)}
+.ph.today{border:2px solid var(--c)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:16px 28px;counter-reset:r;margin:0;padding:0;list-style:none}
+.rules li{counter-increment:r;padding-top:12px;border-top:3px solid var(--ink)}
+.rules li::before{content:counter(r);font:800 28px "Rubik",sans-serif;display:block;line-height:1}
+.rules b{display:block;margin:6px 0 2px;font-size:18px}
+.rules span{color:var(--mute);font-size:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700;color:var(--mute);font-size:14px}
+td .pill{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:14px;background:var(--c);color:#fff;font:800 14px "Rubik",sans-serif;padding:0 8px;white-space:nowrap}
+.time{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:16px;border-radius:8px;background:var(--c)}
+.bar s{text-decoration:none;color:var(--mute);white-space:nowrap}
+.note{font-size:16px;color:var(--mute);margin:0}
+.note b{color:var(--ink)}
+@media(max-width:860px){.route{grid-template-columns:1fr;margin-top:26px}.stop{border-top:0;border-right:12px solid var(--c);padding:0 34px 20px 0;min-height:64px}.stop::before{top:-2px;right:-21px}.stop .n{display:none}.defs{grid-template-columns:1fr}.phases{grid-template-columns:1fr}.time{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}}
+</style>
+
+<div lang="he" dir="rtl">
+<section class="band"><div class="wrap">
+  <h1>התוכנית של טורבו סיטי 3D</h1>
+  <p class="lead">מכאן ועד המשחק המלא יש 8 תחנות. כל תחנה מסתיימת בגרסה חדשה בקישור, ואפשר לשחק בה מיד. אנחנו בתחנה הראשונה. התחנה הבאה, תיקונים דחופים, כבר בעבודה.</p>
+  <ul class="always" aria-label="בכל תחנה">
+    <li>מהירות וזרימה כל הזמן</li><li>איכות גבוהה</li><li>לא נתקעים אף פעם</li><li>הסיפור גדל עם המשחק</li>
+  </ul>
+
+  <ol class="route" aria-label="קו התחנות">
+    <li class="stop now" style="--c:var(--c0)"><span class="n">✓</span><b>עכשיו</b><span>8 תחנות רדיו, 30 משימות, עיר מלאה</span><em><bdi>v1-r8a</bdi></em></li>
+    <li class="stop today" style="--c:var(--c1)"><span class="n">1</span><b>תיקונים דחופים</b><span>ים, 40 הדפים, הכניסה הביתה</span><em>היום</em></li>
+    <li class="stop" style="--c:var(--c2)"><span class="n">2</span><b>ברור ונוח</b><span>הוראות, משימות אמיתיות</span><em>יום</em></li>
+    <li class="stop" style="--c:var(--c3)"><span class="n">3</span><b>רכבים ואנשים</b><span>32 דגמים, דמויות, הולכי רגל</span><em>1–2 ימים</em></li>
+    <li class="stop" style="--c:var(--c4)"><span class="n">4</span><b>הבית ובתי הכנסת</b><span>8 רמות לבית, ישיבה</span><em>1–2 ימים</em></li>
+    <li class="stop" style="--c:var(--c5)"><span class="n">5</span><b>נכנסים לבניינים</b><span>חנויות, עסקים, טרמינל</span><em>2 ימים</em></li>
+    <li class="stop" style="--c:var(--c6)"><span class="n">6</span><b>תחבורה חיה</b><span>קווי אוטובוס, נמל, שדה</span><em>2 ימים</em></li>
+    <li class="stop" style="--c:var(--c7)"><span class="n">7</span><b>ים ושמיים</b><span>שיט, דייג, מסוק ומטוס</span><em>2–3 ימים</em></li>
+    <li class="stop" style="--c:var(--c8)"><span class="n">8</span><b>הסיפור המלא</b><span>פרקים 7–8, ליטוש אחרון</span><em>2 ימים</em></li>
+  </ol>
+
+  <div class="defs">
+    <div><h3>גרסה</h3><p>מה שיש עכשיו בקישור. בשם <code>v1-r8a</code>: ‏v1 הוא המשחק, r8 הוא סבב 8, ו-a הוא הפרסום הראשון בסבב.</p></div>
+    <div><h3>סבב</h3><p>כמה סוכנים עובדים במקביל כמה שעות, כל אחד על נושא אחר. בסוף כל סבב מפרסמים גרסה חדשה.</p></div>
+    <div><h3>תחנה</h3><p>שלב בתוכנית. יש לו מטרה אחת שרואים במשחק, והוא נמשך סבב אחד או כמה.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>מה כבר יש במשחק</h2>
+  <p class="sub">גרסה <bdi>v1-r8a</bdi>, ‏3 בדצמבר</p>
+  <ul class="done">
+    <li><b>עיר של 4×4 ק"מ</b><span>מפרץ וטיילת, נהר עם גשרים, גבעות, אי עם מגדלור, 7 רובעים</span></li>
+    <li><b>נהיגה ויוסף ברגל</b><span>נכנסים ויוצאים מרכבים, 4 מצלמות, נזק ותיקון</span></li>
+    <li><b>תנועה בעיר</b><span>רמזורים וכיכרות, אוטובוסים ורכבת בלולאה, אוניות ומטוסים</span></li>
+    <li><b>שדה תעופה חי</b><span>8 שערים, 21 לוגואים, מטוסים ממריאים ונוחתים</span></li>
+    <li><b>30 משימות ב-6 פרקים</b><span>ומשימות צד: מירוצים, קפיצות, 40 דפי יומן</span></li>
+    <li><b>משטרה</b><span>מרדף עד 5 כוכבים</span></li>
+    <li><b>טלפון, מוסך ו-10 עסקים</b><span>כסף, שדרוגים, קניית רכבים</span></li>
+    <li><b>רדיו: 8 תחנות</b><span>פודקאסטים, מבזקים ופרסומות. 840 מתוך 921 שורות מוקלטות</span></li>
+    <li><b>רכבים בעיצוב חדש</b><span>גוף מעוגל, צבע עם לכה, גלגלים, פנסים. יש גם אולם תצוגה</span></li>
+    <li><b>הבית של יוסף</b><span>רמה אחת, עם פנים. הכניסה מתוקנת עכשיו</span></li>
+    <li><b>ביצועים</b><span>45–60 פריימים בשנייה במחשב חלש</span></li>
+  </ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>התחנות, אחת אחת</h2>
+  <p class="sub">מה תראה במשחק בסוף כל תחנה</p>
+  <div class="phases">
+    <article class="ph today" style="--c:var(--c1)"><header><span class="n">1</span><div><h3>תיקונים דחופים</h3><p class="meta">גרסה <bdi>v1-r9</bdi> · היום · כבר בעבודה</p></div></header>
+      <ul>
+        <li>מי שנופל לים או לנהר מפונה לבית החולים, משלם סכום קטן וממשיך לשחק. המשחק לא נתקע.</li>
+        <li>רכב שהתהפך או נתקע: R מחזיר אותו לכביש.</li>
+        <li>40 הדפים: בטלפון רואים כמה נמצאו ורמז לכל דף. אפשר לקנות רמז לדף הבא, והוא מסומן במפה וב-GPS.</li>
+        <li>תמיד ברור מה המשימה הבאה בסיפור. הדפים הם תוספת, ואי אפשר להיתקע בגללם.</li>
+        <li>הבית שלך מסומן במפה ויש לו דלת בולטת. נכנסים ב-E או ב-F.</li>
+        <li>מקליטים את מה שנשאר: 81 שורות ו-20 קטעי רדיו.</li>
+      </ul></article>
+
+    <article class="ph" style="--c:var(--c2)"><header><span class="n">2</span><div><h3>ברור ונוח</h3><p class="meta">גרסה <bdi>v1-r10</bdi> · יום עבודה</p></div></header>
+      <ul>
+        <li>על המסך תמיד כתוב אילו מקשים אפשר ללחוץ עכשיו: ברגל, ברכב, ליד דלת, בטלפון או במשימה. ב-F1 יש מסך עם כל המקשים.</li>
+        <li>לפני כל משימה מופיע מסך הוראות: מה עושים, לאן נוסעים, כמה זמן יש ומה מקבלים.</li>
+        <li>משימות אמיתיות. במשלוח רואים את החבילה, מרימים אותה, מעמיסים, נוסעים בזהירות, פורקים ומוסרים ללקוח. במונית רואים את הנוסע עולה ויורד. גם הגרר והאמבולנס מתוקנים באותה דרך.</li>
+        <li>רמז לקנייה בכל איסוף ובכל משימה שנתקעים בה.</li>
+        <li>בוטים ובודק עוברים על פרקים 1–6 מההתחלה עד הסוף, וכל מה שנמצא מתוקן.</li>
+      </ul></article>
+
+    <article class="ph" style="--c:var(--c3)"><header><span class="n">3</span><div><h3>רכבים ואנשים</h3><p class="meta">גרסה <bdi>v1-r11</bdi> · 1–2 ימי עבודה</p></div></header>
+      <ul>
+        <li>32 דגמי רכב חדשים (הנתונים כבר מוכנים), עם הפנסים במקום הנכון בכל דגם. רואים אותם בתנועה, במוסך ובאולם התצוגה.</li>
+        <li>יוסף ו-10 הדמויות מקבלים פנים, ידיים, לבוש ותנועות טבעיות יותר.</li>
+        <li>הולכי רגל ברחובות (גברים ובחורים) ונהגים שרואים בתוך הרכבים, בלי להאט את המשחק.</li>
+      </ul>
+      <p class="story"><b>בסיפור:</b> משימות עם הדגמים החדשים, למשל אספנות ומכירה.</p></article>
+
+    <article class="ph" style="--c:var(--c4)"><header><span class="n">4</span><div><h3>הבית, בתי הכנסת והישיבה</h3><p class="meta">גרסה <bdi>v1-r12</bdi> · 1–2 ימי עבודה</p></div></header>
+      <ul>
+        <li>הבית שלך ב-8 רמות, עם פנים לכל רמה, לפי הבית של המשחק הקודם. מרמה 5 יש בריכה, וברמות 7–8 מנחת למסוק.</li>
+        <li>אפליקציית "שדרוג הבית" בטלפון. אפשר להציץ בכל רמה לפני שקונים.</li>
+        <li>בתי כנסת בשכונות, בית כנסת גדול במרכז וישיבה. נכנסים פנימה: ספסלים, ארון קודש, בימה וארונות ספרים.</li>
+      </ul>
+      <p class="story"><b>בסיפור:</b> משלוח ספרים לישיבה, הסעה לבית הכנסת בזמן, ומעבר לבית חדש.</p></article>
+
+    <article class="ph" style="--c:var(--c5)"><header><span class="n">5</span><div><h3>נכנסים לבניינים</h3><p class="meta">גרסה <bdi>v1-r13</bdi> · 2 ימי עבודה</p></div></header>
+      <ul>
+        <li>חנויות שנכנסים אליהן וקונים בהן: מאפייה, מכולת, פיצרייה, כלי עבודה וספרים.</li>
+        <li>10 העסקים שלך: נכנסים, רואים את העובדים, משדרגים ורואים כמה הכניסו.</li>
+        <li>הטרמינל של שדה התעופה מבפנים, עם האולם, הדלפקים והשערים. אפשר גם לעלות למטוס.</li>
+        <li>דירות ובתים שאפשר לקנות ולהיכנס אליהם.</li>
+        <li>הבניין נבנה רק כשנכנסים אליו ומשתחרר ביציאה, כך שהמהירות לא נפגעת.</li>
+      </ul>
+      <p class="story"><b>בסיפור:</b> משימות בתוך חנויות, בעסקים ובטרמינל.</p></article>
+
+    <article class="ph" style="--c:var(--c6)"><header><span class="n">6</span><div><h3>תחבורה חיה</h3><p class="meta">גרסה <bdi>v1-r14</bdi> · 2 ימי עבודה</p></div></header>
+      <ul>
+        <li>קווי אוטובוס עם מספרים, תחנות עם שלט ולוח, ומסלול במפה. אפשר לנסוע כנוסע או לעבוד כנהג.</li>
+        <li>הנמל: אוניות משא נכנסות ויוצאות, עגורנים פורקים וטוענים מכולות, ומשאיות לוקחות אותן. אפשר לעבוד כנהג משאית מכולות.</li>
+        <li>שדה תעופה פעיל: טיסות לפי לוח, נוסעים בטרמינל, ורכבי שירות ליד המטוסים.</li>
+      </ul>
+      <p class="story"><b>בסיפור:</b> משימות בנמל, בתחנה המרכזית ובשדה.</p></article>
+
+    <article class="ph" style="--c:var(--c7)"><header><span class="n">7</span><div><h3>ים ושמיים</h3><p class="meta">גרסה <bdi>v1-r15</bdi> · 2–3 ימי עבודה</p></div></header>
+      <ul>
+        <li>שיט: סירות מכל מזח, כמה סוגים, ומירוצי סירות.</li>
+        <li>דייג מהחוף ובים העמוק, לפי מערכת הדייג של המשחק הקודם: חכה ופיתיון, 24 סוגי דגים ומכירה במועדון.</li>
+        <li>טיסה במסוק ובמטוס קטן, מהשדה ומהמנחת שבבית. אפשר לנחות במנחתים בעיר.</li>
+      </ul>
+      <p class="story"><b>בסיפור:</b> "הדייג הוותיק מהמרינה", ומשימות בים ובאוויר.</p></article>
+
+    <article class="ph" style="--c:var(--c8)"><header><span class="n">8</span><div><h3>הסיפור המלא</h3><p class="meta">גרסה <bdi>v1-r16</bdi> · 2 ימי עבודה</p></div></header>
+      <ul>
+        <li>הסיפור מתעדכן. פרקים 7–8 מחברים את כל החדש: שיט, טיסה, דייג, הנמל, האוטובוסים והבית.</li>
+        <li>משימות צד חדשות ואתגרים.</li>
+        <li>כל השורות החדשות מוקלטות.</li>
+        <li>סבב ליטוש אחרון על כל המשחק.</li>
+      </ul></article>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>בכל תחנה, בלי יוצא מן הכלל</h2>
+  <p class="sub">גרסה שלא עומדת באחד מאלה לא מתפרסמת</p>
+  <ol class="rules">
+    <li><b>מהירות וזרימה</b><span>לפני כל פרסום מודדים על מחשב חלש: 45–60 פריימים בשנייה, בלי קפיצות. תוספת שמאטה את המשחק לא נכנסת.</span></li>
+    <li><b>איכות</b><span>צילומים קבועים מ-8 נקודות בעיר, ביום ובלילה, ואולם תצוגה לרכבים ולדמויות.</span></li>
+    <li><b>ליטוש ובדיקות</b><span>בוט משחק כל משימה מההתחלה עד הסוף, בדיקה שאי אפשר להיתקע, ובודק שמשחק כמו שחקן. מה שנמצא מתוקן באותה תחנה.</span></li>
+    <li><b>הסיפור גדל</b><span>כל תחנה מוסיפה משימות שמשתמשות במה שנבנה בה.</span></li>
+    <li><b>קולות</b><span>כל שורה חדשה מוקלטת. המגבלה היא כ-100 הקלטות ביום לכל מודל.</span></li>
+  </ol>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>מה לוקחים מהמשחק הקודם</h2>
+  <p class="sub">כל מה שאפשר, גם אם רק חלק ממנו, ומשדרגים לתלת־ממד</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>במשחק הקודם</th><th>מה לוקחים</th><th>תחנה</th></tr></thead>
+    <tbody>
+      <tr><td data-l="במשחק הקודם">הבית: 8 רמות ופנים לכל רמה</td><td data-l="מה לוקחים">המבנים, החדרים, המחירים שקבעת ומסך השדרוג</td><td data-l="תחנה"><span class="pill" style="--c:var(--c4)">4</span></td></tr>
+      <tr><td data-l="במשחק הקודם">הדייג בשלבים, 24 סוגי דגים</td><td data-l="מה לוקחים">חכה ופיתיון, נקודות דייג, סירת דייג, מכירה</td><td data-l="תחנה"><span class="pill" style="--c:var(--c7)">7</span></td></tr>
+      <tr><td data-l="במשחק הקודם">23 סוגי סירות</td><td data-l="מה לוקחים">4–6 סוגים בצורה חדשה</td><td data-l="תחנה"><span class="pill" style="--c:var(--c7)">7</span></td></tr>
+      <tr><td data-l="במשחק הקודם">14 כלי טיס</td><td data-l="מה לוקחים">מסוק ומטוס קטן להטסה</td><td data-l="תחנה"><span class="pill" style="--c:var(--c7)">7</span></td></tr>
+      <tr><td data-l="במשחק הקודם">קווי אוטובוס עם לוחות זמנים</td><td data-l="מה לוקחים">הקווים, התחנות והמסלולים</td><td data-l="תחנה"><span class="pill" style="--c:var(--c6)">6</span></td></tr>
+      <tr><td data-l="במשחק הקודם">הנמל והמטען</td><td data-l="מה לוקחים">אוניות, עגורנים ומכולות</td><td data-l="תחנה"><span class="pill" style="--c:var(--c6)">6</span></td></tr>
+      <tr><td data-l="במשחק הקודם">13 קריירות</td><td data-l="מה לוקחים">נהג אוטובוס, נהג משאית ועוד</td><td data-l="תחנה"><span class="pill" style="--c:var(--c6)">6</span></td></tr>
+      <tr><td data-l="במשחק הקודם">23 עסקים ודירות</td><td data-l="מה לוקחים">עסקים נוספים ודירות לקנייה</td><td data-l="תחנה"><span class="pill" style="--c:var(--c5)">5</span></td></tr>
+      <tr><td data-l="במשחק הקודם">58 דגמי רכב במידות אמיתיות</td><td data-l="מה לוקחים">32 דגמים חדשים</td><td data-l="תחנה"><span class="pill" style="--c:var(--c3)">3</span></td></tr>
+      <tr><td data-l="במשחק הקודם">החווה ועונות השנה</td><td data-l="מה לוקחים">אחרי 8 התחנות</td><td data-l="תחנה">אחר כך</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt"><div class="wrap time">
+  <div>
+    <h2>כמה זמן</h2>
+    <p class="sub">ימי עבודה לכל תחנה</p>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div>
+    <p class="note"><b>בסך הכול כ-12–15 ימי עבודה.</b> כמה ימים בלוח השנה זה ייקח תלוי בתקציב השבועי. כשהתקציב מתקרב לתקרה עובדים עם פחות סוכנים, והמשחק שבקישור תמיד נשאר עובד.</p>
+    <p class="note" style="margin-top:12px"><b>הסדר יכול להשתנות לפי מה שתבקש.</b> תחנה שחשובה לך יותר עוברת קדימה.</p>
+  </div>
+</div></section>
+</div>
+
+<script>
+{
+  const rows = [["תיקונים דחופים",.5,"היום","--c1"],["ברור ונוח",1,"יום","--c2"],["רכבים ואנשים",1.5,"1–2","--c3"],["הבית ובתי הכנסת",1.5,"1–2","--c4"],["נכנסים לבניינים",2,"2","--c5"],["תחבורה חיה",2,"2","--c6"],["ים ושמיים",2.5,"2–3","--c7"],["הסיפור המלא",2,"2","--c8"]];
+  const max = 3;
+  document.getElementById('bars').innerHTML = rows.map(([n, d, t, c]) =>
+    `<div class="bar"><span>${n}</span><i style="--c:var(${c});width:${(d / max * 100).toFixed(1)}%"></i><s>${t}</s></div>`).join('');
+}
+</script>
