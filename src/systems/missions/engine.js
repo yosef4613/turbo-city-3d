@@ -479,6 +479,41 @@ export function createEngine(ctx, story, acts) {
       }
     }
     syncStartMarkers();
+    syncStoryNext();
+  }
+
+  // "הבא בסיפור" (בקשת הבעלים, 04.12 — "אי אפשר להתקדם בסיפור"): כשאין משימה פעילה, השורה למעלה אומרת תמיד מה המשימה
+  // הבאה ואיך מתחילים אותה. במיוחד משימה בלי מקום (שיחה — m12 אחרי m11): בלי זה הסימן היחיד היה הודעה אחת בטלפון,
+  // והסמנים במפה הראו רק עבודות, מירוצים ודפי יומן. הדפים — צד; הסיפור לא תלוי בהם.
+  function storyNext() {
+    const sid = nextStory();
+    if (!sid || (M && M.id === sid)) return null;
+    const d = defs.get(sid);
+    const a = storyAvail.find((x) => x.id === sid);
+    const out = { id: sid, title: d.title, chapter: d.chapter || 0, giver: d.giver || null, giverName: comms.charName(d.giver || 'rivi') };
+    if (a) {
+      out.state = 'ready';
+      out.call = !a.at;
+      if (a.at) { out.x = a.at.x; out.z = a.at.z; out.place = placeName(d.start.at); }
+    } else if (d.start.requireMoney && (api('economy').money() || 0) < d.start.requireMoney) { out.state = 'money'; out.need = d.start.requireMoney; }
+    else { out.state = 'soon'; out.inSec = Math.max(1, Math.ceil((d.start.delay || 0) - (t - (readyAt[sid] ?? t)))); }
+    if (d.start.time) out.time = d.start.time;
+    return out;
+  }
+  function storyNextText(n) {
+    if (!n) return '';
+    const q = `"${n.title}"`;
+    if (n.state === 'ready') return n.call ? `${q} — ${n.giverName} על הקו · לחץ G לענות` : `${q} — סע ${heb('ל', n.place || 'הסמן במפה')} (מסומן במפה) · G כשתגיע`;
+    if (n.state === 'money') return `${q} — צריך ₪${nfmt.format(n.need)} · עבודות בטלפון (P)`;
+    return `${q} — ${n.giverName} ${n.giver === 'rivi' ? 'תתקשר' : 'יתקשר'} בעוד ${n.inSec > 60 ? Math.ceil(n.inSec / 60) + " דק'" : Math.ceil(n.inSec / 10) * 10 + " שנ'"}`;
+  }
+  let storyNextShown = null;
+  function syncStoryNext() {
+    const txt = M || retry ? '' : storyNextText(storyNext());
+    if (txt === storyNextShown) return;
+    storyNextShown = txt;
+    const U = api('ui');
+    if (U && typeof U.storyNext === 'function') U.storyNext(txt || null);
   }
 
   function syncStartMarkers() {
@@ -832,6 +867,13 @@ export function createEngine(ctx, story, acts) {
     if (call) return start(call.id);
     const best = nearest(offers);
     if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
+    // אין כאן משימה — אומרים מה הבא בסיפור (ולמשימה עם מקום: יעד GPS אל נקודת ההתחלה). בקשת הבעלים: "G אומר שאין כלום"
+    const n = storyNext();
+    if (n) {
+      if (n.state === 'ready' && !n.call && Number.isFinite(n.x)) api('ui').setGps({ x: n.x, z: n.z, kind: 'user', label: n.title });
+      comms.notify(n.state === 'ready' && !n.call ? `הבא בסיפור: "${n.title}" — סע ${heb('ל', n.place || 'הסמן')}, ה-GPS מכוון לשם` : 'הבא בסיפור: ' + storyNextText(n), { ms: 4500 });
+      return false;
+    }
     comms.notify('אין כאן משימה. הטלפון (P) → "צוות טורבו"', { ms: 2500 });
     return false;
   }
@@ -1075,6 +1117,11 @@ export function createEngine(ctx, story, acts) {
     flag: (name) => flags[name],
     setFlag,
     jobs: () => side.jobs(),
+    // מה המשימה הבאה בסיפור: {id, title, state: 'ready'|'soon'|'money', call, x, z, place, text} | null
+    storyNext() { const n = storyNext(); return n ? { ...n, text: storyNextText(n) } : null; },
+    // יומן רב־החובל (journal_hint.js): המצב לטלפון, ורמז בקנייה לדף הבא
+    journal: () => side.journal(),
+    journalHint: () => side.journalHint(),
     startJob(id) {
       const def = side.defForJob(id);
       if (!def || M) return false;

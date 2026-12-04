@@ -38,8 +38,9 @@ export function createHud(U) {
   const objText = h('span', { class: 'ot' });
   const objTime = h('span', { class: 'tl' });
   const objDist = h('span', { class: 'od' });
+  const objHead = h('small', { class: 'oh', text: 'המשימה' });
   const objective = h('div', { class: 'objective glass tc-card' }, h('i', { class: 'mk' }),
-    h('div', { class: 'ob' }, h('small', { class: 'oh', text: 'המשימה' }), objText), objDist, objTime);
+    h('div', { class: 'ob' }, objHead, objText), objDist, objTime);
   root.append(objective);
 
   // ---- מד מהירות (hud/speedo.js)
@@ -164,8 +165,11 @@ export function createHud(U) {
   }
 
   // ===== מטרה =====
-  function showObjective(text, timeLeft) {
+  // head — הכותרת הקטנה ('המשימה'; כשאין משימה פעילה — 'הבא בסיפור', ui/index.js)
+  function showObjective(text, timeLeft, head) {
     if (!text) { objective.classList.remove('on'); return; }
+    const hd = head || 'המשימה';
+    if (objHead.textContent !== hd) { objHead.textContent = hd; objective.classList.toggle('next', hd !== 'המשימה'); }
     const changed = objText.textContent !== text;
     objText.textContent = text;
     objective.classList.add('on');

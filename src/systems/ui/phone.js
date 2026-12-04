@@ -19,6 +19,8 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
+  // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
+  { id: 'journal', name: 'יומן', icon: 'book', c: '#b8874a', when: (U) => { const j = U.api('missions', 'journal'); return !!(j && j.on); } },
 ];
 const TYPE_NAME = { sedan: 'משפחתית', hatch: 'עירונית', van: 'הטנדר הישן', sport: 'מכונית ספורט', taxi: 'מונית', police: 'ניידת', ambulance: 'אמבולנס', tow: 'גרר', bus: 'אוטובוס', truck: 'משאית', firetruck: 'כבאית', pickup_old: 'הטנדר הישן', race_car: 'מכונית המירוץ' };
 const PART_NAME = { engine: 'מנוע', brakes: 'בלמים', grip: 'אחיזה', nitro: 'ניטרו' };
@@ -109,7 +111,7 @@ export function createPhone(U) {
       const t = U.time();
       const money = U.api('economy', 'money') || 0;
       const unread = U.unreadCount();
-      const grid = h('div', { class: 'ph-grid' }, ...APPS.map((a) => {
+      const grid = h('div', { class: 'ph-grid' }, ...APPS.filter((a) => !a.when || a.when(U)).map((a) => {
         const b = h('button', { class: 'ph-app tc-interactive', data: { nav: '1', id: a.id }, on: { click: () => openApp(a.id) } }, tileEl(a, 54), h('span', { text: a.name }));
         if (a.id === 'msg' && unread) b.append(h('i', { class: 'badge', text: String(unread) }));
         if (a.id === 'team' && U.api('missions', 'active')) b.append(h('i', { class: 'badge', text: '!' }));
