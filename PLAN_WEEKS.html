@@ -1,0 +1,250 @@
+<title>תוכנית טורבו סיטי 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — the owner's roadmap: one version a week, clear and final
+   IDEA a city bus line map: "Line Turbo", each weekly version a stop with its own colour and date
+   PICTURE the full route across the first screen, 8 stops with dates, version 1 filled as done
+   COLOUR white ground, black ink, a line colour per version
+   TYPE Rubik 800 for titles and stop names + Assistant for text
+   LAYOUT laptop: title + how-it-works row, then the route full width; phone: title, vertical route, cards */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121418,#eef1f5);--mute:light-dark(#5b616b,#a3abb7);--rule:light-dark(#e2e5ea,#262c36);--card:light-dark(#f6f7f9,#161b23);--idea:light-dark(#fff6dc,#2a2414);--c1:light-dark(#121418,#eef1f5);--c2:#e6261f;--c3:#0a5cff;--c4:#00a05a;--c5:#00a3b4;--c6:light-dark(#1d3a8a,#5d8bff);--c7:#ff6a13;--c8:#c2187a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Assistant",Arial,sans-serif;margin:0;overflow-x:clip;direction:rtl}
+h1,h2,h3,.stop b{font-family:"Rubik",Arial,sans-serif;letter-spacing:-.01em}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.08;margin:0 0 12px;font-weight:800}
+.lead{font-size:19px;max-width:64ch;margin:0}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 28px;margin-top:24px}
+.how div{border-top:3px solid var(--ink);padding-top:10px}
+.how h3{margin:0 0 2px;font-size:18px}
+.how p{margin:0;color:var(--mute);font-size:16px}
+.how bdi{font-weight:700;color:var(--ink)}
+.route{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.stop{position:relative;border-top:12px solid var(--c);padding:30px 6px 0 10px}
+.stop::before{content:"";position:absolute;top:-21px;right:4px;width:30px;height:30px;border-radius:50%;background:var(--bg);border:6px solid var(--c)}
+.stop.done::before,.stop.next::before{background:var(--c)}
+.stop.next::before{box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 25%,transparent)}
+.stop .v{font:800 14px "Rubik",sans-serif;color:var(--c)}
+.stop b{display:block;font-size:17px;line-height:1.2;font-weight:800;margin-top:2px}
+.stop span{display:block;font-size:14px;color:var(--mute);line-height:1.35;margin-top:4px}
+.stop em{display:inline-block;font-style:normal;font-size:13px;font-weight:700;margin-top:6px;padding:1px 9px;border-radius:20px;background:var(--c);color:#fff;white-space:nowrap}
+.stop.done em{color:var(--bg)}
+h2{font-size:clamp(26px,3vw,34px);margin:0 0 6px;font-weight:800;line-height:1.15}
+.sub{color:var(--mute);margin:0 0 22px}
+.alt{background:var(--card)}
+.now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.now ul{margin:0;padding:0 18px 0 0}
+.now li{margin:5px 0}
+.now h3{margin:0 0 6px;font-size:20px}
+.vers{display:grid;gap:18px}
+.ver{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:0 26px;background:var(--bg);border:1px solid var(--rule);border-radius:14px;padding:20px 22px}
+.ver header{grid-column:1/-1;display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.ver .n{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--c);color:#fff;font:800 22px "Rubik",sans-serif}
+.ver h3{margin:0;font-size:23px;line-height:1.15}
+.ver .meta{margin:2px 0 0;font-size:15px;color:var(--mute)}
+.col h4{margin:0 0 6px;font:700 15px "Rubik",sans-serif;color:var(--mute)}
+.col ul{margin:0;padding:0 18px 0 0}
+.col li{margin:4px 0;font-size:16px}
+.col.idea{background:var(--idea);border-radius:10px;padding:12px 14px}
+.col.idea h4{color:var(--ink)}
+.col.story p{margin:0;font-size:16px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:16px 28px;counter-reset:r;margin:0;padding:0;list-style:none}
+.rules li{counter-increment:r;padding-top:12px;border-top:3px solid var(--ink)}
+.rules li::before{content:counter(r);font:800 28px "Rubik",sans-serif;display:block;line-height:1}
+.rules b{display:block;margin:6px 0 2px;font-size:18px}
+.rules span{color:var(--mute);font-size:16px}
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:10px 26px;margin:0;padding:0;list-style:none}
+.bank li{padding:10px 0;border-bottom:1px solid var(--rule)}
+.bank b{display:block}
+.bank span{color:var(--mute);font-size:15px}
+@media(max-width:900px){.ver{grid-template-columns:1fr}.col{margin-top:12px}.ver header{margin-bottom:0}.now{grid-template-columns:1fr}}
+@media(max-width:860px){.route{grid-template-columns:1fr;margin-top:30px}.stop{border-top:0;border-right:12px solid var(--c);padding:0 34px 20px 0;min-height:64px}.stop::before{top:-2px;right:-21px}.how{grid-template-columns:1fr}}
+</style>
+
+<div lang="he" dir="rtl">
+<section class="band"><div class="wrap">
+  <h1>התוכנית של טורבו סיטי 3D</h1>
+  <p class="lead">כל שבוע יוצאת גרסה אחת עם נושא אחד. בשלישי וברביעי בונים, עד 65% מהשימוש השבועי, ובסוף מפרסמים. בשאר השבוע אתה משחק ושולח הערות, והן נכנסות לגרסה הבאה.</p>
+  <div class="how">
+    <div><h3>גרסה = שבוע</h3><p>גרסה 2 נבנית ב-8–9.12, גרסה 3 ב-15–16.12, וכן הלאה עד גרסה 8.</p></div>
+    <div><h3>עדכון = פרסום בתוך השבוע</h3><p>בקישור יופיע <bdi>v2.1</bdi>, ואחריו <bdi>v2.2</bdi>. כל עדכון הוא אותה גרסה, עם עוד תיקונים.</p></div>
+    <div><h3>"סבב" — מילה פנימית</h3><p>ככה אני מחלק את העבודה בין הסוכנים. לא תראה אותה יותר בקישור.</p></div>
+  </div>
+
+  <ol class="route" aria-label="הגרסאות לפי שבועות">
+    <li class="stop done" style="--c:var(--c1)"><span class="v">גרסה 1 ✓</span><b>הבסיס</b><span>עיר, נהיגה, 30 משימות, 8 תחנות רדיו</span><em>1–4.12</em></li>
+    <li class="stop next" style="--c:var(--c2)"><span class="v">גרסה 2</span><b>ברור ואמיתי</b><span>הוראות, משימות אמיתיות, חנוכה</span><em>8–9.12</em></li>
+    <li class="stop" style="--c:var(--c3)"><span class="v">גרסה 3</span><b>עיר חיה</b><span>אנשים בכל מקום, 32 דגמים</span><em>15–16.12</em></li>
+    <li class="stop" style="--c:var(--c4)"><span class="v">גרסה 4</span><b>הבית והשכונה</b><span>8 רמות, בתי כנסת, חנויות</span><em>22–23.12</em></li>
+    <li class="stop" style="--c:var(--c5)"><span class="v">גרסה 5</span><b>ים</b><span>נמל, שיט, דייג</span><em>29–30.12</em></li>
+    <li class="stop" style="--c:var(--c6)"><span class="v">גרסה 6</span><b>שמיים</b><span>מסוק, מטוס, שדה פעיל</span><em>5–6.1</em></li>
+    <li class="stop" style="--c:var(--c7)"><span class="v">גרסה 7</span><b>העיר עובדת</b><span>אוטובוסים, קריירות, עסקים</span><em>12–13.1</em></li>
+    <li class="stop" style="--c:var(--c8)"><span class="v">גרסה 8</span><b>הסיפור הגדול</b><span>פרקים 7–8, העיר משתנה</span><em>19–20.1</em></li>
+  </ol>
+</div></section>
+
+<section class="band alt"><div class="wrap now">
+  <div>
+    <h2>השבוע: גרסה 1 נסגרת</h2>
+    <p class="sub">עד 90% מהשימוש, רק מה שדחוף</p>
+    <ul>
+      <li>מי שנופל לים או לנהר מפונה לבית החולים וממשיך לשחק. רכב שהתהפך חוזר לכביש ב-R.</li>
+      <li>40 הדפים: רמז לכל דף בטלפון, רמז לקנייה שמסומן במפה, והסיפור לא נחסם בגללם.</li>
+      <li>הבית מסומן במפה, ונכנסים אליו ב-E או ב-F.</li>
+      <li>ההקלטות שנשארו (81 שורות ו-20 קטעי רדיו). הן כמעט לא צורכות שימוש.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>מה כבר יש בגרסה 1</h3>
+    <ul>
+      <li>עיר של 4×4 ק"מ: מפרץ, נהר, גבעות, אי עם מגדלור</li>
+      <li>נהיגה, יוסף ברגל, תנועה, משטרה עד 5 כוכבים</li>
+      <li>30 משימות ב-6 פרקים, מירוצים, קפיצות ו-40 דפים</li>
+      <li>טלפון, מוסך, 10 עסקים, שדה תעופה חי</li>
+      <li>8 תחנות רדיו עם פודקאסטים, 840 שורות מוקלטות</li>
+      <li>רכבים בעיצוב חדש, 45–60 פריימים במחשב חלש</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>הגרסאות, אחת אחת</h2>
+  <p class="sub">מה תראה בסוף כל שבוע. בצהוב — רעיונות שלי, מעבר למה שביקשת.</p>
+  <div class="vers">
+
+    <article class="ver" style="--c:var(--c2)"><header><span class="n">2</span><div><h3>ברור ואמיתי</h3><p class="meta">8–9.12 · שלישי–רביעי</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>על המסך תמיד כתוב מה אפשר ללחוץ עכשיו. ב-F1 יש מסך עם כל המקשים.</li>
+        <li>לפני כל משימה מופיע מסך הוראות: מה עושים, לאן, כמה זמן יש ומה מקבלים.</li>
+        <li>משימות אמיתיות: חבילה שמרימים, מעמיסים ופורקים. במונית רואים את הנוסע עולה ויורד.</li>
+        <li>רמז לקנייה בכל מקום שאפשר להיתקע בו.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>משלוחים עם אופי:</b> ביצים וזכוכית צריך להסיע בעדינות, אוכל חם צריך להביא מהר, וספרי קודש — בלי אף מכה.</li>
+        <li><b>נוסעים עם אופי:</b> אחד ממהר לתפילה, אחד לטיסה, ואחד מבקש נסיעה שקטה. הטיפ תלוי באיך שנהגת.</li>
+        <li><b>חנוכה בעיר:</b> חנוכיות בחלונות בלילה, חנוכייה גדולה בכיכר, ומשימה של סופגניות חמות.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>עוברים על פרקים 1–6 מההתחלה עד הסוף: הבוטים והבודק משחקים ומתקנים כל מקום שנתקעים בו.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c3)"><header><span class="n">3</span><div><h3>עיר חיה</h3><p class="meta">15–16.12</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>ברחובות יש אנשים (גברים, בחורים וילדים). הם הולכים במדרכות, מחכים בתחנות, קונים בשוק ויוצאים מבית הכנסת.</li>
+        <li>הם מגיבים לך: זזים מהדרך, חוצים במעבר חציה ומנפנפים למונית.</li>
+        <li>רואים נהגים בתוך הרכבים, ובתנועה נוסעים 32 דגמי רכב חדשים.</li>
+        <li>יוסף והדמויות מקבלים פנים, ידיים ותנועות טבעיות.</li>
+        <li>אנשים רחוקים מצוירים בזול, כך שהמשחק לא מתאט.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>העיר לפי השעה:</b> בבוקר יש עומס ואוטובוסים מלאים, ובלילה הרחובות שקטים.</li>
+        <li><b>שוק חי:</b> רוכלים קוראים, ילדים משחקים בגינה, ובחורים בדרך לישיבה עם ספרים.</li>
+        <li><b>עבודה מהרחוב:</b> מישהו מנפנף למונית, ומשם מתחילה נסיעה.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>משימה בשוק הצפוף, ומרדף ברחובות מלאים.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c4)"><header><span class="n">4</span><div><h3>הבית והשכונה</h3><p class="meta">22–23.12</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>הבית שלך ב-8 רמות, עם פנים לכל רמה, לפי הבית של המשחק הקודם. מרמה 5 יש בריכה, וברמות 7–8 מנחת. בטלפון משדרגים, ואפשר להציץ בכל רמה לפני שקונים.</li>
+        <li>בתי כנסת בשכונות, בית כנסת גדול במרכז וישיבה. נכנסים פנימה: ספסלים, ארון קודש, בימה וארונות ספרים.</li>
+        <li>חנויות שנכנסים אליהן וקונים בהן: מאפייה, מכולת, פיצרייה, ספרים וכלי עבודה.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>אוסף רכבים:</b> חניון בבית שמתמלא בכל רכב שקנית, וכל דגם מקבל כרטיס משלו.</li>
+        <li><b>סדנת עיטוף:</b> צובעים ומעטפים את הרכב בלוגואים של העיר.</li>
+        <li><b>משימות חסד:</b> חלוקת סלי מזון לפני שבת, הסעה דחופה לבית החולים, וגמ"ח רכבים.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>מעבר לבית חדש, משלוח ספרים לישיבה, והסעה לבית הכנסת שצריך להספיק בזמן.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c5)"><header><span class="n">5</span><div><h3>ים</h3><p class="meta">29–30.12</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>נמל חי: אוניות משא נכנסות, עגורנים פורקים וטוענים מכולות, ומשאיות לוקחות אותן.</li>
+        <li>שיט: סירות מכל מזח, 4–6 סוגים.</li>
+        <li>דייג מהחוף ובים העמוק, לפי מערכת הדייג של המשחק הקודם: חכה, פיתיון ו-24 סוגי דגים.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>רישיונות:</b> מבחן קצר ומהנה לכל כלי, שפותח אותו. מתחילים ברישיון סירה.</li>
+        <li><b>מירוצי סירות</b> בין מצופים במפרץ, ומונית ים לאי.</li>
+        <li><b>גשר נפתח:</b> כשעוברת אונייה, הגשר על הנהר עולה. אפשר לחכות, או לקפוץ.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>"הדייג הוותיק מהמרינה", ונהג משאית מכולות בנמל.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c6)"><header><span class="n">6</span><div><h3>שמיים</h3><p class="meta">5–6.1</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>מטיסים מסוק ומטוס קטן, מהשדה ומהמנחת שבבית.</li>
+        <li>שדה תעופה פעיל: טיסות לפי לוח, נוסעים, ורכבי שירות ליד המטוסים.</li>
+        <li>הטרמינל מבפנים, ואפשר לעלות למטוס.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>רישיון טיס</b> במבחן קצר.</li>
+        <li><b>טבעות בשמיים:</b> מסלול טבעות ומירוץ אווירי מעל המפרץ.</li>
+        <li><b>מסוק חילוץ:</b> משימות הצלה בגבעות ובים.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>טיסה ראשונה אל המגדלור, וחילוץ בסערה.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c7)"><header><span class="n">7</span><div><h3>העיר עובדת</h3><p class="meta">12–13.1</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>קווי אוטובוס עם מספרים, תחנות עם לוח, ומסלול במפה. אפשר לנסוע כנוסע או לעבוד כנהג.</li>
+        <li>קריירות נוספות מהמשחק הקודם.</li>
+        <li>10 העסקים שלך מבפנים, עם עובדים ולקוחות, ודירות לקנייה.</li>
+        <li>אימפריית עסקים: קונים את חברת האוטובוסים, את מסוף הנמל ואת חברת התעופה.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>צוות טורבו גדל:</b> מגייסים נהגים לצוות ושולחים אותם לעבודות. הם מדווחים בקשר ומכניסים כסף.</li>
+        <li><b>אירועים ליד השחקן:</b> שריפה, רכב תקוע, סופה בטיילת. אפשר לעצור ולעזור.</li>
+        <li><b>לוח עברי במשחק:</b> בערב שבת יש עומס של משלוחי חלות ופרחים.</li>
+        <li><b>אתגר יומי והישגים.</b></li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>משימות בתחנה המרכזית, ויום עבודה מלא בצוות טורבו.</p></div>
+    </article>
+
+    <article class="ver" style="--c:var(--c8)"><header><span class="n">8</span><div><h3>הסיפור הגדול</h3><p class="meta">19–20.1</p></div></header>
+      <div class="col"><h4>מה תראה</h4><ul>
+        <li>פרקים 7–8 מחברים את כל מה שנבנה: ים, שמיים, הנמל, האוטובוסים והבית.</li>
+        <li>כל השורות החדשות מוקלטות.</li>
+        <li>ליטוש אחרון על כל המשחק.</li>
+      </ul></div>
+      <div class="col idea"><h4>הצעות שלי</h4><ul>
+        <li><b>העיר משתנה עם הסיפור:</b> המגדלור נדלק, נבנה גשר חדש ונפתחת שכונה. רואים בעיר עצמה כמה התקדמת.</li>
+        <li><b>מצב צילום</b> לתמונות יפות מהמשחק.</li>
+      </ul></div>
+      <div class="col story"><h4>בסיפור</h4><p>סוד המגדלור נפתר, והסיום מתרחש בכל העיר.</p></div>
+    </article>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>בכל גרסה, בלי יוצא מן הכלל</h2>
+  <p class="sub">גרסה שלא עומדת באחד מאלה לא מתפרסמת</p>
+  <ol class="rules">
+    <li><b>מהירות וזרימה</b><span>מודדים על מחשב חלש: 45–60 פריימים בשנייה, בלי קפיצות. מה שמאט את המשחק לא נכנס.</span></li>
+    <li><b>כיף קודם</b><span>בונים מה שמרגישים במשחק, ולא מערכות מסובכות שלא רואים.</span></li>
+    <li><b>לא נתקעים</b><span>בוטים משחקים כל משימה מההתחלה עד הסוף, ובודק משחק כמו שחקן. מה שנמצא מתוקן באותו שבוע.</span></li>
+    <li><b>הסיפור גדל</b><span>כל גרסה מוסיפה משימות שמשתמשות במה שנבנה בה.</span></li>
+    <li><b>65% ועוצרים</b><span>אם משהו לא נגמר בשבוע שלו, הוא נגמר ביום שלישי הבא, לפני הנושא החדש.</span></li>
+  </ol>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>עוד רעיונות במאגר</h2>
+  <p class="sub">לא משובצים עדיין. כל אחד מהם יכול להחליף נושא בגרסה, לפי מה שתבחר.</p>
+  <ul class="bank">
+    <li><b>פורים</b><span>משלוחי מנות בכל העיר נגד השעון</span></li>
+    <li><b>סוכות</b><span>סוכות במרפסות, ומשלוחי סכך וקישוטים</span></li>
+    <li><b>ל"ג בעומר</b><span>מדורות בעיר ומשימות כבאית</span></li>
+    <li><b>החווה</b><span>גידולים מהמשחק הקודם, וטרקטור</span></li>
+    <li><b>עונות השנה</b><span>חורף עם גשם כבד, ושלג בגבעות</span></li>
+    <li><b>ראלי בגבעות</b><span>מסלולי עפר וקפיצות</span></li>
+    <li><b>מבחן חניה ונהיגה מדויקת</b><span>אתגרים קצרים עם כוכבים</span></li>
+    <li><b>הרדיו מספר עליך</b><span>מרדכי מדווח על מה שעשית במשחק</span></li>
+  </ul>
+</div></section>
+</div>
