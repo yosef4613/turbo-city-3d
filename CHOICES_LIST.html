@@ -285,16 +285,16 @@ const VERS = V.map(([v, name, dates, color, rounds]) => {
   return { v, name, dates, color, rs };
 });
 let state = { marks: {}, notes: {}, extra: [] };
-let ref = null, saving = false, dirty = false, timer = 0;
+let db = null, fails = 0;
+const touched = new Set(), want = {}, busy = new Set(), noteT = {};
 const $ = (id) => document.getElementById(id);
 const status = (t, bad) => { const s = $("status"); s.textContent = t; s.className = bad ? "bad" : ""; };
-
 function rowHtml(it, mine) {
   const m = state.marks[it.id] || "";
   const note = state.notes[it.id] || "";
   return `<div class="row${it.idea ? " idea" : ""}${mine ? " mine" : ""}" data-id="${esc(it.id)}" data-s="${m}">
     <div class="mk"><button class="y" data-m="y" aria-pressed="${m === "y"}" aria-label="רוצה: ${esc(it.t)}">✓</button><button class="n" data-m="n" aria-pressed="${m === "n"}" aria-label="לא רוצה: ${esc(it.t)}">✗</button></div>
-    <div class="txt"><b>${esc(it.t)}</b>${it.d ? `<p>${esc(it.d)}</p>` : ""}<button class="nb" data-note="1">${note ? "הערה: " + esc(note.slice(0, 60)) + (note.length > 60 ? "…" : "") : "+ הערה"}</button></div>
+    <div class="txt"><b>${esc(it.t)}</b>${it.d ? `<p>${esc(it.d)}</p>` : ""}<button class="nb" data-note="1">${esc(noteLabel(note))}</button></div>
     <div class="ag">${it.a ? it.a + " סוכנים" : ""}</div>
   </div>`;
 }
@@ -317,17 +317,39 @@ function counts() {
   for (const id of ids) { if (state.marks[id] === "y") y++; else if (state.marks[id] === "n") n++; }
   $("cy").textContent = y; $("cn").textContent = n; $("co").textContent = ids.length - y - n;
 }
-function queueSave() {
-  if (!ref) return;
-  dirty = true; clearTimeout(timer); timer = setTimeout(flush, 600); status("שומר…");
+const noteLabel = (v) => v ? "הערה: " + v.slice(0, 60) + (v.length > 60 ? "…" : "") : "+ הערה";
+function showStatus() {
+  if (!db) return;
+  if (fails) status("השמירה נכשלה — סמן שוב את השורה האחרונה", true);
+  else status(busy.size ? "שומר…" : "נשמר");
 }
-async function flush() {
-  if (saving || !dirty || !ref) return;
-  saving = true; dirty = false;
-  try { await ref.set({ marks: state.marks, notes: state.notes, extra: state.extra }); status("נשמר"); }
-  catch (e) { status("השמירה נכשלה. הסימון האחרון לא נשמר — נסה שוב", true); }
-  saving = false;
-  if (dirty) flush();
+// כל שורה נשמרת במסמך משלה, אחת אחרי השנייה, ותמיד עם הערך האחרון
+async function write(coll, id, body) {
+  if (!db) return;
+  const key = coll + "/" + id;
+  want[key] = body;
+  if (busy.has(key)) return;
+  busy.add(key); showStatus();
+  for (;;) {
+    const b = want[key];
+    try { await db.collection(coll).doc(id).set(b); fails = 0; } catch (e) { fails++; }
+    if (want[key] === b) break;
+  }
+  delete want[key]; busy.delete(key); showStatus();
+}
+function saveMark(id) {
+  touched.add(id);
+  write("marks", id, { m: state.marks[id] || "", n: state.notes[id] || "" });
+}
+function applyRow(id) {
+  const row = [...$("list").querySelectorAll(".row")].find((r) => r.dataset.id === id);
+  if (!row) return;
+  const m = state.marks[id] || "";
+  row.dataset.s = m;
+  for (const b of row.querySelectorAll("button[data-m]")) b.setAttribute("aria-pressed", String(b.dataset.m === m));
+  const ta = row.querySelector("textarea");
+  if (ta && document.activeElement !== ta) ta.value = state.notes[id] || "";
+  row.querySelector("button[data-note]").textContent = noteLabel(state.notes[id] || "");
 }
 $("vnav").innerHTML = VERS.map((V) => `<a class="chip" href="#v${V.v}" style="--c:${V.color}"><i></i>גרסה ${V.v}</a>`).join("");
 $("filters").addEventListener("click", (e) => {
@@ -342,17 +364,19 @@ $("list").addEventListener("click", (e) => {
   if (mb) {
     const m = state.marks[id] === mb.dataset.m ? "" : mb.dataset.m;
     if (m) state.marks[id] = m; else delete state.marks[id];
-    row.dataset.s = m;
-    for (const b of row.querySelectorAll("button[data-m]")) b.setAttribute("aria-pressed", String(b.dataset.m === m));
-    counts(); queueSave(); return;
+    applyRow(id); counts(); saveMark(id); return;
   }
   if (e.target.closest("button[data-note]")) {
     let ta = row.querySelector("textarea");
     if (!ta) {
       ta = document.createElement("textarea"); ta.className = "note"; ta.maxLength = 500; ta.setAttribute("aria-label", "הערה");
       ta.value = state.notes[id] || ""; row.appendChild(ta);
-      ta.addEventListener("input", () => { const v = ta.value.trim(); if (v) state.notes[id] = v; else delete state.notes[id]; queueSave(); });
-      ta.addEventListener("blur", () => { const nb = row.querySelector("button[data-note]"); const v = state.notes[id] || ""; nb.textContent = v ? "הערה: " + v.slice(0, 60) + (v.length > 60 ? "…" : "") : "+ הערה"; });
+      ta.addEventListener("input", () => {
+        const v = ta.value.trim(); if (v) state.notes[id] = v; else delete state.notes[id];
+        touched.add(id); clearTimeout(noteT[id]); noteT[id] = setTimeout(() => saveMark(id), 500);
+        if (db) status("שומר…");
+      });
+      ta.addEventListener("blur", () => { row.querySelector("button[data-note]").textContent = noteLabel(state.notes[id] || ""); });
     }
     ta.focus();
   }
@@ -360,29 +384,51 @@ $("list").addEventListener("click", (e) => {
 $("list").addEventListener("submit", (e) => {
   const f = e.target.closest("form.add"); if (!f) return;
   e.preventDefault();
-  const t = f.elements.t.value.trim(); if (!t) return;
-  const id = "x-" + Date.now().toString(36);
-  state.extra.push({ id, v: Number(f.dataset.v), t: t.slice(0, 200) });
+  const t = f.elements.t.value.trim().slice(0, 200); if (!t) return;
+  const id = "x-" + Date.now().toString(36), v = Number(f.dataset.v);
+  touched.add(id);
+  state.extra.push({ id, v, t });
   state.marks[id] = "y";
-  render(); queueSave();
-  const s = document.getElementById("v" + f.dataset.v); if (s) s.scrollIntoView({ block: "end" });
+  render();
+  write("extra", id, { v, t }); saveMark(id);
+  const s = document.getElementById("v" + v); if (s) s.scrollIntoView({ block: "end" });
 });
 render();
 (async () => {
-  const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  db = window.claude && window.claude.use ? await window.claude.use("db") : null;
   if (!db) { status("השמירה לא זמינה כאן — הסימונים לא יישמרו", true); return; }
-  ref = db.doc("plan/choices");
-  let first = true;
   const t10 = setTimeout(() => status("לא מצליח להתחבר לשמירה עדיין — הסימונים עלולים לא להישמר", true), 10000);
-  ref.onSnapshot((snap) => {
-    if (!snap.metadata || !snap.metadata.fromCache) clearTimeout(t10);
-    if (dirty || saving) return;
-    if (snap.metadata && snap.metadata.hasPendingWrites) return;
-    const d = snap.exists ? snap.data() : null;
-    state = { marks: (d && d.marks) || {}, notes: (d && d.notes) || {}, extra: Array.isArray(d && d.extra) ? d.extra : [] };
-    render();
-    if (first) { status(d ? "נשמר" : "מוכן — אפשר להתחיל לסמן"); first = false; }
-  }, () => { clearTimeout(t10); status("אין חיבור לשמירה — הסימונים לא יישמרו", true); });
+  const fresh = (snap) => { if (!snap.metadata || !snap.metadata.fromCache) clearTimeout(t10); };
+  const fail = () => { clearTimeout(t10); status("אין חיבור לשמירה — הסימונים לא יישמרו", true); };
+  let first = true;
+  // שורה שסימנת בדף הזה לא משתנה ממה שחוזר מהשרת — מה שסימנת נשאר
+  db.collection("marks").onSnapshot((snap) => {
+    fresh(snap);
+    let changed = false;
+    for (const d of snap.docs) {
+      if (touched.has(d.id)) continue;
+      const x = d.data() || {};
+      const m = x.m === "y" || x.m === "n" ? x.m : "", n = typeof x.n === "string" ? x.n.slice(0, 500) : "";
+      if ((state.marks[d.id] || "") === m && (state.notes[d.id] || "") === n) continue;
+      if (m) state.marks[d.id] = m; else delete state.marks[d.id];
+      if (n) state.notes[d.id] = n; else delete state.notes[d.id];
+      applyRow(d.id); changed = true;
+    }
+    if (changed) counts();
+    if (first && !busy.size) status(snap.empty ? "מוכן — אפשר להתחיל לסמן" : "הסימונים נטענו");
+    first = false;
+  }, fail);
+  db.collection("extra").onSnapshot((snap) => {
+    fresh(snap);
+    const known = new Set(state.extra.map((x) => x.id));
+    let added = false;
+    for (const d of snap.docs) {
+      const x = d.data() || {};
+      if (known.has(d.id) || typeof x.t !== "string" || !VERS.some((V) => V.v === Number(x.v))) continue;
+      state.extra.push({ id: d.id, v: Number(x.v), t: x.t.slice(0, 200) }); added = true;
+    }
+    if (added) render();
+  }, fail);
 })();
 }
 </script>
