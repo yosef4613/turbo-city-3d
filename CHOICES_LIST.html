@@ -1,0 +1,388 @@
+<title>בחירות טורבו סיטי</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — the owner's own checklist for the whole roadmap
+   IDEA a site foreman's punch list: version → round → machine, each line ticked ✓ or ✗
+   PICTURE the list itself, opening at the top under a short title and live counters
+   COLOUR white ground, black ink, green for yes, red for no, a line colour per version, pale yellow for my ideas
+   TYPE Rubik for headings and counters + Assistant for text
+   LAYOUT title and counters, filter row, version chips; then versions stacked, rounds as ruled groups, rows with ✓ ✗ at the start */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121418,#eef1f5);--mute:light-dark(#5b616b,#a3abb7);--rule:light-dark(#e2e5ea,#262c36);--card:light-dark(#f6f7f9,#161b23);--yes:#00a05a;--no:#e03127;--idea:light-dark(#fff3cf,#2c2512);--ideak:light-dark(#7a5a00,#f2c94c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Assistant",Arial,sans-serif;margin:0;overflow-x:clip;direction:rtl}
+h1,h2,h3{font-family:"Rubik",Arial,sans-serif;letter-spacing:-.01em;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;font-weight:800}
+.intro{margin:8px 0 0;max-width:70ch;color:var(--mute);font-size:17px}
+.intro b{color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-top:18px}
+.count{display:flex;gap:18px;flex-wrap:wrap}
+.count div{font:800 26px "Rubik",sans-serif;line-height:1}
+.count small{display:block;font:600 13px "Assistant",sans-serif;color:var(--mute);margin-top:4px}
+.count .y{color:var(--yes)}.count .n{color:var(--no)}
+#status{font-size:14px;color:var(--mute);margin-inline-start:auto}
+#status.bad{color:var(--no);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font:600 15px "Assistant",sans-serif;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:20px;padding:6px 14px;min-height:36px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.ver{margin-top:34px;scroll-margin-top:12px}
+.vh{display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:4px solid var(--c)}
+.vh .n{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--c);color:#fff;font:800 22px "Rubik",sans-serif}
+.vh h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;line-height:1.15}
+.vh p{margin:2px 0 0;color:var(--mute);font-size:15px}
+.round{margin-top:18px}
+.round h3{font-size:17px;font-weight:700;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.round h3 span{font:600 14px "Assistant",sans-serif;color:var(--mute)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:10px 0;border-bottom:1px solid var(--rule)}
+.row.idea .txt b::after{content:"הצעה שלי";font:700 12px "Assistant",sans-serif;color:var(--ideak);background:var(--idea);border-radius:10px;padding:1px 8px;margin-inline-start:8px;white-space:nowrap}
+.row.mine .txt b::after{content:"בקשה שלך";font:700 12px "Assistant",sans-serif;color:var(--bg);background:var(--ink);border-radius:10px;padding:1px 8px;margin-inline-start:8px;white-space:nowrap}
+.mk{display:flex;gap:6px}
+.mk button{width:44px;height:44px;border-radius:10px;border:2px solid var(--rule);background:var(--bg);color:var(--mute);font:800 20px "Rubik",sans-serif;cursor:pointer}
+.mk button.y[aria-pressed=true]{background:var(--yes);border-color:var(--yes);color:#fff}
+.mk button.n[aria-pressed=true]{background:var(--no);border-color:var(--no);color:#fff}
+.mk button:focus-visible,.chip:focus-visible,.nb:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.txt b{font-weight:700;font-size:16px}
+.txt p{margin:1px 0 0;color:var(--mute);font-size:15px}
+.ag{font-size:13px;color:var(--mute);white-space:nowrap;padding-top:4px;text-align:left}
+.nb{display:block;margin-top:4px;font:600 13px "Assistant",sans-serif;color:var(--mute);background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+.note{grid-column:2/-1;width:100%;font:16px "Assistant",sans-serif;border:1px solid var(--rule);border-radius:8px;padding:8px 10px;background:var(--card);color:var(--ink);min-height:44px;resize:vertical}
+.row[data-s=n] .txt b{text-decoration:line-through;text-decoration-color:var(--no)}
+.add{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.add input{flex:1 1 16em;font:16px "Assistant",sans-serif;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink);min-height:44px}
+.add button{font:700 15px "Assistant",sans-serif;border:0;border-radius:10px;padding:0 18px;min-height:44px;background:var(--c);color:#fff;cursor:pointer}
+body[data-f=open] .row[data-s=y],body[data-f=open] .row[data-s=n]{display:none}
+body[data-f=y] .row:not([data-s=y]){display:none}
+body[data-f=n] .row:not([data-s=n]){display:none}
+body[data-f=idea] .row:not(.idea){display:none}
+.foot{color:var(--mute);font-size:15px;margin-top:30px}
+@media(max-width:600px){.row{grid-template-columns:auto minmax(0,1fr)}.ag{grid-column:2;text-align:right;padding-top:0}.mk button{width:42px;height:42px}}
+</style>
+
+<div lang="he" dir="rtl">
+<section class="band"><div class="wrap">
+  <h1>הבחירות שלך לטורבו סיטי</h1>
+  <p class="intro">כל שורה היא מכונה אחת בסבב, עם 2–4 סוכנים. <b>✓ — רוצה, ✗ — לא רוצה.</b> אפשר לשנות בכל רגע ולהוסיף הערה או בקשה משלך. הבחירות נשמרות, ואני קורא אותן לפני כל גרסה.</p>
+  <div class="bar">
+    <div class="count" aria-live="polite">
+      <div><span id="cy" class="y">0</span><small>✓ רוצה</small></div>
+      <div><span id="cn" class="n">0</span><small>✗ לא רוצה</small></div>
+      <div><span id="co">0</span><small>עוד לא סומנו</small></div>
+    </div>
+    <span id="status">מתחבר…</span>
+  </div>
+  <div class="chips" id="filters" role="group" aria-label="הצגה">
+    <button class="chip" data-f="all" aria-pressed="true">הכול</button>
+    <button class="chip" data-f="open" aria-pressed="false">עוד לא סומנו</button>
+    <button class="chip" data-f="y" aria-pressed="false">✓ רק מה שרוצה</button>
+    <button class="chip" data-f="n" aria-pressed="false">✗ רק מה שלא</button>
+    <button class="chip" data-f="idea" aria-pressed="false">רק ההצעות שלי</button>
+  </div>
+  <nav class="chips" id="vnav" aria-label="גרסאות"></nav>
+  <div id="list"></div>
+  <p class="foot">ביום שלישי, אחרי הסריקה של המשחק הקודם (גרסה 2, סבב 1), יתווספו לכאן עוד שורות: כל עסק, שירות ופעולה שהיו שם ועוד לא ברשימה.</p>
+</div></section>
+</div>
+
+<script>
+{
+const STD = [["מהירות וזרימה", "מדידה על מחשב חלש ותיקון כל האטה", 3], ["בודק שמשחק כמו שחקן", "משחק בכל מה שנבנה, ומה שנמצא מתוקן באותו סבב", 3], ["מראה ואיכות", "צילומים מ-8 נקודות ביום ובלילה, ותיקוני מראה", 2], ["קולות ופרסום", "הקלטת השורות החדשות, כל הבדיקות, ופרסום הגרסה", 2]];
+// [גרסה, שם, תאריכים, צבע, [[סבב, [[כותרת, פירוט, סוכנים, הצעה שלי?]]]]]
+const V = [
+ [2, "ברור ואמיתי", "8–9.12", "#e6261f", [
+  ["סריקה לעומק של המשחק הקודם", [
+   ["עסקים, חנויות ונכסים", "כל עסק: מה קונים, מה מוכרים, הכנסות, שדרוגים וכל פעולה שהייתה אפשרית", 4],
+   ["פנים ושירותים", "הקניון, הבית, בית החולים, הטרמינל, התחנות והמשרדים — כל חדר וכל שירות", 4],
+   ["כלי רכב, סירות, כלי טיס וקריירות", "כל דגם, כל מקצוע, השכר וההתקדמות", 3],
+   ["מקומות, אירועים ומערכות", "כל אזור במפה, האירועים, החווה, הדייג, העונות ובעלי החיים", 3],
+   ["בוט שעובר על פרקים 1–6", "מההתחלה עד הסוף, ורשימה של כל מקום שנתקעים בו", 3]]],
+  ["הוראות ומשימות אמיתיות", [
+   ["מקשים תמיד על המסך", "שורת מקשים לפי מה שעושים עכשיו, ומסך מקשים ב-F1", 2],
+   ["מסך הוראות לפני כל משימה", "מה עושים, לאן, כמה זמן ומה מקבלים", 2],
+   ["משלוח אמיתי", "חבילה שרואים, מרימים, מעמיסים, פורקים ומוסרים ללקוח", 4],
+   ["מונית אמיתית", "נוסע מחכה, עולה, מדבר ויורד ביעד", 3],
+   ["גרר ואמבולנס אמיתיים", "מחברים את הרכב, מעמיסים את הפצוע, מגיעים בזמן", 3]]],
+  ["בלי תקיעות", [
+   ["שומר כללי", "מתחת לקרקע, שליטה נעולה, מסך שחור — תמיד יש דרך החוצה", 2],
+   ["רמזים בכל מקום", "רמז לקנייה בכל איסוף ומשימה, וניצוץ מעל הדפים", 2],
+   ["תיקון כל מה שהבוט מצא", "בפרקים 1–6", 4],
+   ["הדלת של הבית", "אור, שטיח ושלט, ו-GPS עד תחילת השביל", 2]]],
+  ["התוספות", [
+   ["משלוחים עם אופי", "ביצים וזכוכית בעדינות, אוכל חם מהר, ספרי קודש בלי אף מכה", 3, 1],
+   ["נוסעים עם אופי", "ממהר לתפילה, ממהר לטיסה, מבקש נסיעה שקטה — והטיפ לפי הנהיגה", 3, 1],
+   ["חנוכה בעיר", "חנוכיות בחלונות בלילה, חנוכייה גדולה בכיכר, משימת סופגניות חמות", 3, 1],
+   ["משימות סיפור חדשות", "שמשתמשות במשלוחים ובמונית האמיתיים", 3]]]]],
+ [3, "עיר חיה ומגוונת", "15–16.12", "#0a5cff", [
+  ["אנשים בעיר", [
+   ["הולכי רגל", "גברים, בחורים וילדים שהולכים ליעד במדרכות", 4],
+   ["אנשים בכל מקום", "בתחנות, בשוק, ליד בית הכנסת ובגינות", 3],
+   ["אנשים מגיבים", "זזים מהדרך, חוצים במעבר חציה, מנופפים למונית", 3],
+   ["נהגים בתוך הרכבים", "רואים את הנהג בכל רכב בתנועה", 2],
+   ["מהירות עם אנשים", "אנשים רחוקים מצוירים בזול, והמשחק לא מאט", 2]]],
+  ["רכבים", [
+   ["32 הדגמים החדשים", "בתנועה, במוסך ובסוכנות", 4],
+   ["פרטים לכל דגם", "פנסים במקום הנכון, פנים, אולם תצוגה", 3],
+   ["רכבים חונים", "אנשים נכנסים לרכב חונה ונוסעים, ומחנים כשמגיעים", 3],
+   ["עומס לפי השעה", "בבוקר עומס ואוטובוסים מלאים, בלילה רחובות שקטים", 2, 1]]],
+  ["עיר מגוונת", [
+   ["מגדל־על", "הגבוה בעיר, עם אגם ומזרקות שרוקדות ומוארות בערב", 4, 1],
+   ["מגדלים שונים זה מזה", "זכוכית, מדורגים, מסתובבים, עם כתר מואר — אף מגדל לא כמו השני", 4],
+   ["בנייני מגורים לכל רובע", "אבן, טיח, מרפסות סוכה, חזיתות שונות", 3],
+   ["בתים פרטיים מגוונים", "גגות, גדרות, גינות וחניות שונות", 3],
+   ["כיכרות ומזרקות", "גינות ציבוריות, פסלים ומזרקות בכל רובע", 3]]],
+  ["דמויות ותוכן", [
+   ["יוסף והדמויות", "פנים, ידיים ותנועות טבעיות", 4],
+   ["שוק חי", "רוכלים קוראים, דוכנים, עגלות", 3, 1],
+   ["עבודה מהרחוב", "מישהו מנופף למונית, ומשם מתחילה נסיעה", 2, 1],
+   ["משימות סיפור", "בשוק הצפוף, ומרדף ברחובות מלאים", 3]]]]],
+ [4, "הבית והשכונה", "22–23.12", "#00a05a", [
+  ["הבית", [
+   ["8 רמות מבחוץ", "לפי הבית של המשחק הקודם", 4],
+   ["פנים לכל רמה", "חדרים, מטבח, חדר שינה, מרפסת ומשרד", 4],
+   ["אפליקציית שדרוג", "בטלפון, עם הצצה לכל רמה לפני שקונים", 2],
+   ["בריכה ומנחת", "בריכה מרמה 5, מנחת ברמות 7–8", 2],
+   ["אוסף רכבים", "חניון בבית שמתמלא בכל רכב שקנית", 2, 1]]],
+  ["בתי כנסת וישיבה", [
+   ["בתי כנסת בשכונות", "בכל רובע, בסגנון שלו", 3],
+   ["בית כנסת גדול במרכז", "נכנסים: ספסלים, ארון קודש, בימה, ארונות ספרים", 4],
+   ["ישיבה", "בית מדרש, ספרייה וחדר אוכל", 4],
+   ["אנשים נכנסים ויוצאים", "בבוקר ובערב יש תנועה ליד בתי הכנסת", 3]]],
+  ["הקניון והחנויות", [
+   ["הקניון מבפנים", "קומות, מדרגות נעות, חנויות ומעליות", 4],
+   ["מתחם אוכל בקניון", "דוכנים, שולחנות, תורים", 3],
+   ["אולם משחקים בקניון", "משחקונים: מירוץ, חידות וזריזות", 3, 1],
+   ["חנויות ברחוב", "מאפייה, מכולת, פיצרייה, ספרים, כלי עבודה", 4],
+   ["קנייה אמיתית", "בוחרים, משלמים בקופה, ושקיות לתא המטען", 3]]],
+  ["שירותים ושכונה", [
+   ["שירותים מבפנים", "מספרה, מכבסה, דואר, בנק, מרפאה ובית החולים", 3],
+   ["משימות חסד", "סלי מזון לפני שבת, הסעה דחופה, גמ\"ח רכבים", 3, 1],
+   ["סדנת עיטוף", "צובעים ומעטפים את הרכב בלוגואים של העיר", 2, 1],
+   ["משימות סיפור", "מעבר בית, ספרים לישיבה, הסעה לבית הכנסת בזמן", 3]]]]],
+ [5, "ים", "29–30.12", "#00a3b4", [
+  ["הנמל", [
+   ["אוניות משא", "נכנסות, עוגנות ויוצאות", 3],
+   ["עגורנים ומכולות", "פורקים וטוענים, ערימות מכולות", 4],
+   ["נהג משאית מכולות", "עבודה: מהנמל למחסנים", 3],
+   ["מזח הנפט", "אוניית מכלית וצינור, כמו במשחק הקודם", 2]]],
+  ["שיט", [
+   ["סירות מכל מזח", "4–6 סוגים", 4],
+   ["פיזיקת סירה", "גלים, רוח, סחף ושובל", 3],
+   ["מונית ים לאי", "עבודה ונסיעה", 2, 1],
+   ["מירוצי סירות", "בין מצופים במפרץ", 2, 1]]],
+  ["דייג", [
+   ["דייג מהחוף", "חכה, פיתיון ומקומות דייג", 3],
+   ["דייג בים העמוק", "מסירה, עם עומק ורשת", 3],
+   ["24 סוגי דגים", "בגודל אמיתי, ומכירה במועדון ובחנות", 3],
+   ["רישיון סירה", "מבחן קצר ומהנה", 2, 1]]],
+  ["האי והגשר", [
+   ["הגשר המתרומם", "עולה כשאונייה עוברת — מחכים או קופצים", 3, 1],
+   ["האי", "מרינה, מעגנים ומסוף מעבורת", 3],
+   ["סערה בים", "גלים גבוהים ומשימת חילוץ", 2, 1],
+   ["משימות סיפור", "הדייג הוותיק מהמרינה, ונהג המכולות", 3]]]]],
+ [6, "שמיים", "5–6.1", "#1d3a8a", [
+  ["מסוק", [
+   ["מטיסים מסוק", "המראה, ריחוף ונחיתה", 4],
+   ["מנחתים", "בשדה, על גגות ובבית", 2],
+   ["מסוק חילוץ", "משימות הצלה בגבעות ובים", 3, 1],
+   ["מסוק התנועה של הרדיו", "מרדכי מדווח מהאוויר", 2, 1]]],
+  ["מטוס", [
+   ["מטוס קטן", "המראה, טיסה ונחיתה במסלול", 4],
+   ["רישיון טיס", "מבחן קצר", 2, 1],
+   ["טבעות בשמיים", "מסלול טבעות ומירוץ אווירי מעל המפרץ", 3, 1],
+   ["כלי טיס נוספים", "מתוך 14 של המשחק הקודם", 3]]],
+  ["השדה הפעיל", [
+   ["טיסות לפי לוח", "מטוסים ממריאים ונוחתים בזמנים", 3],
+   ["רכבי שירות", "מזוודות, דלק ומדרגות ליד המטוסים", 3],
+   ["הטרמינל מבפנים", "אולם, דלפקים, ביקורת ושערים", 4],
+   ["עלייה למטוס", "תא נוסעים, ונוסעים שעולים", 3]]],
+  ["חירום מהאוויר", [
+   ["כבאות ומסוק כיבוי", "שריפה ומסוק שמכבה", 3],
+   ["רפואת חירום", "אמבולנס ומסוק", 3],
+   ["מסוק משטרה", "במרדפים", 2],
+   ["משימות סיפור", "טיסה למגדלור, חילוץ בסערה", 3]]]]],
+ [7, "העיר עובדת", "12–13.1", "#ff6a13", [
+  ["תחבורה ציבורית", [
+   ["קווי אוטובוס", "מספרים, לוחות זמנים ומסלול במפה", 4],
+   ["תחנות", "שלט ולוח, נוסעים עולים ויורדים", 3],
+   ["נהג אוטובוס", "עבודה", 3],
+   ["רכבת הנוסעים", "תחנות, מסוף וחצר רכבות", 4]]],
+  ["קריירות", [
+   ["13 הקריירות", "מהמשחק הקודם: עבודות, שכר והתקדמות", 4],
+   ["מקצועות חדשים", "נהג משאית, טכנאי, מחלק לחם", 3],
+   ["צוות טורבו גדל", "מגייסים נהגים ושולחים אותם לעבודות", 3, 1],
+   ["אתגר יומי והישגים", "", 2, 1]]],
+  ["עסקים ונכסים", [
+   ["10 העסקים מבפנים", "עובדים, לקוחות ושדרוגים", 4],
+   ["עסקים נוספים", "מהמשחק הקודם", 3],
+   ["דירות", "קנייה והשכרה", 3],
+   ["אימפריה", "חברת האוטובוסים, מסוף הנמל, חברת התעופה", 3, 1]]],
+  ["תעשייה ואירועים", [
+   ["בית הזיקוק ושרשרת הדלק", "מסוף הנפט, מכליות ותחנות דלק", 3],
+   ["תעשייה ומחסנים", "ותחנת הכוח", 3],
+   ["אירועים ליד השחקן", "אש וכבאית, אמבולנס, שוטר ובורח", 3],
+   ["ערב שבת בעיר", "עומס משלוחי חלות ופרחים", 2, 1]]]]],
+ [8, "הצפון והחווה", "19–20.1", "#8a6d1f", [
+  ["הצפון", [
+   ["יער ורכס", "דרכים מתפתלות ותצפיות", 4],
+   ["כפר", "בתים, בית כנסת ומכולת", 3],
+   ["שדות ואגם", "", 3],
+   ["ראלי ביער", "דרכי עפר וקפיצות", 2, 1]]],
+  ["החווה", [
+   ["גידולים", "זריעה, השקיה וקציר", 4],
+   ["טרקטור וכלים", "", 3],
+   ["מהשדה לעיר", "קמח למאפייה, ירקות למכולת", 2, 1],
+   ["שוק איכרים", "בכפר", 2, 1]]],
+  ["דרכים ומעבורת", [
+   ["מעבורת לאי", "עם רכבים", 3],
+   ["כביש לצפון", "עם תחנת דלק ומסעדת דרכים", 2],
+   ["משימה בכפר", "", 3],
+   ["תעלומה ביער", "", 3]]]]],
+ [9, "עונות וחגים", "26–27.1", "#7b4fd6", [
+  ["עונות", [
+   ["4 עונות", "צבעי עצים ואור משתנים", 4],
+   ["חורף", "גשם כבד, שלג בגבעות, כביש חלק", 4],
+   ["מפונה שלג", "עבודה שפותחת את הדרך לגבעות", 2, 1],
+   ["ערפל ושקיעות", "ערפל בוקר בנמל ושקיעות צבעוניות", 2, 1]]],
+  ["בעלי חיים", [
+   ["ציפורים ויונים", "בכיכרות ובחוף", 3],
+   ["חתולים ברחובות", "", 2],
+   ["פרות ותרנגולות", "בחווה", 2],
+   ["דגים באגם ובים", "רואים אותם מהסירה", 2]]],
+  ["חגים לפי הלוח העברי", [
+   ["פורים", "משלוחי מנות בכל העיר נגד השעון", 3, 1],
+   ["סוכות", "סוכות במרפסות, ומשלוחי סכך וקישוטים", 3, 1],
+   ["ל\"ג בעומר", "מדורות בעיר ומשימות כבאית", 3, 1],
+   ["חנוכה משופר", "על מה שנבנה בגרסה 2", 2]]]]],
+ [10, "הסיפור הגדול", "2–3.2", "#c2187a", [
+  ["פרקים 7–8", [
+   ["כתיבת הפרקים", "מחברים את כל מה שנבנה", 3],
+   ["בניית המשימות", "", 4],
+   ["סרטון סיום", "במנוע, בקוד", 3],
+   ["הקלטות", "כל השורות החדשות", 2]]],
+  ["העיר משתנה", [
+   ["העיר גדלה עם הסיפור", "המגדלור נדלק, גשר חדש נבנה, שכונה נפתחת", 4, 1],
+   ["הרדיו מספר עליך", "מרדכי מדווח על מה שעשית", 2, 1],
+   ["סיכום והישגים", "", 2],
+   ["אחרי הסיום", "ממשיכים לשחק בעיר", 2]]],
+  ["מוצר", [
+   ["מצב צילום", "", 2, 1],
+   ["הגדרות ושמירה", "הגדרות מלאות, שמירה וגיבוי", 3],
+   ["ביצועים על כל מחשב", "", 3],
+   ["בדיקה של כל המשחק", "מההתחלה עד הסוף", 4]]]]]
+];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hash = (s) => { let x = 5381; for (const c of s) x = (x * 33 + c.codePointAt(0)) >>> 0; return x.toString(36); };
+const ALL = [];
+const VERS = V.map(([v, name, dates, color, rounds]) => {
+  const rs = rounds.concat([["ליטוש ופרסום", STD.map((s) => s.slice())]]).map(([title, ms], ri) => ({
+    title, ms: ms.map(([t, d, a, idea]) => { const it = { id: v + "-" + hash(t), v, t, d, a, idea: !!idea }; ALL.push(it); return it; })
+  }));
+  return { v, name, dates, color, rs };
+});
+let state = { marks: {}, notes: {}, extra: [] };
+let ref = null, saving = false, dirty = false, timer = 0;
+const $ = (id) => document.getElementById(id);
+const status = (t, bad) => { const s = $("status"); s.textContent = t; s.className = bad ? "bad" : ""; };
+
+function rowHtml(it, mine) {
+  const m = state.marks[it.id] || "";
+  const note = state.notes[it.id] || "";
+  return `<div class="row${it.idea ? " idea" : ""}${mine ? " mine" : ""}" data-id="${esc(it.id)}" data-s="${m}">
+    <div class="mk"><button class="y" data-m="y" aria-pressed="${m === "y"}" aria-label="רוצה: ${esc(it.t)}">✓</button><button class="n" data-m="n" aria-pressed="${m === "n"}" aria-label="לא רוצה: ${esc(it.t)}">✗</button></div>
+    <div class="txt"><b>${esc(it.t)}</b>${it.d ? `<p>${esc(it.d)}</p>` : ""}<button class="nb" data-note="1">${note ? "הערה: " + esc(note.slice(0, 60)) + (note.length > 60 ? "…" : "") : "+ הערה"}</button></div>
+    <div class="ag">${it.a ? it.a + " סוכנים" : ""}</div>
+  </div>`;
+}
+function render() {
+  $("list").innerHTML = VERS.map((V) => {
+    const nm = V.rs.reduce((n, r) => n + r.ms.length, 0), na = V.rs.reduce((n, r) => n + r.ms.reduce((k, m) => k + m.a, 0), 0);
+    const extra = state.extra.filter((e) => e.v === V.v);
+    return `<section class="ver" id="v${V.v}" style="--c:${V.color}">
+      <div class="vh"><span class="n">${V.v}</span><div><h2>גרסה ${V.v} · ${esc(V.name)}</h2><p>${V.dates} · ${V.rs.length} סבבים · ${nm} מכונות · ${na} סוכנים</p></div></div>
+      ${V.rs.map((r, i) => `<div class="round"><h3>סבב ${i + 1}: ${esc(r.title)} <span>${r.ms.length} מכונות</span></h3>${r.ms.map((it) => rowHtml(it)).join("")}</div>`).join("")}
+      ${extra.length ? `<div class="round"><h3>הבקשות שלך לגרסה הזו</h3>${extra.map((e) => rowHtml({ id: e.id, t: e.t, d: "", a: 0 }, true)).join("")}</div>` : ""}
+      <form class="add" data-v="${V.v}"><input id="add${V.v}" name="t" placeholder="בקשה משלך לגרסה ${V.v}" aria-label="בקשה משלך לגרסה ${V.v}" maxlength="200"><button type="submit">הוסף</button></form>
+    </section>`;
+  }).join("");
+  counts();
+}
+function counts() {
+  const ids = ALL.map((i) => i.id).concat(state.extra.map((e) => e.id));
+  let y = 0, n = 0;
+  for (const id of ids) { if (state.marks[id] === "y") y++; else if (state.marks[id] === "n") n++; }
+  $("cy").textContent = y; $("cn").textContent = n; $("co").textContent = ids.length - y - n;
+}
+function queueSave() {
+  if (!ref) return;
+  dirty = true; clearTimeout(timer); timer = setTimeout(flush, 600); status("שומר…");
+}
+async function flush() {
+  if (saving || !dirty || !ref) return;
+  saving = true; dirty = false;
+  try { await ref.set({ marks: state.marks, notes: state.notes, extra: state.extra }); status("נשמר"); }
+  catch (e) { status("השמירה נכשלה. הסימון האחרון לא נשמר — נסה שוב", true); }
+  saving = false;
+  if (dirty) flush();
+}
+$("vnav").innerHTML = VERS.map((V) => `<a class="chip" href="#v${V.v}" style="--c:${V.color}"><i></i>גרסה ${V.v}</a>`).join("");
+$("filters").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  document.body.dataset.f = b.dataset.f;
+  for (const x of $("filters").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+});
+$("list").addEventListener("click", (e) => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const id = row.dataset.id;
+  const mb = e.target.closest("button[data-m]");
+  if (mb) {
+    const m = state.marks[id] === mb.dataset.m ? "" : mb.dataset.m;
+    if (m) state.marks[id] = m; else delete state.marks[id];
+    row.dataset.s = m;
+    for (const b of row.querySelectorAll("button[data-m]")) b.setAttribute("aria-pressed", String(b.dataset.m === m));
+    counts(); queueSave(); return;
+  }
+  if (e.target.closest("button[data-note]")) {
+    let ta = row.querySelector("textarea");
+    if (!ta) {
+      ta = document.createElement("textarea"); ta.className = "note"; ta.maxLength = 500; ta.setAttribute("aria-label", "הערה");
+      ta.value = state.notes[id] || ""; row.appendChild(ta);
+      ta.addEventListener("input", () => { const v = ta.value.trim(); if (v) state.notes[id] = v; else delete state.notes[id]; queueSave(); });
+      ta.addEventListener("blur", () => { const nb = row.querySelector("button[data-note]"); const v = state.notes[id] || ""; nb.textContent = v ? "הערה: " + v.slice(0, 60) + (v.length > 60 ? "…" : "") : "+ הערה"; });
+    }
+    ta.focus();
+  }
+});
+$("list").addEventListener("submit", (e) => {
+  const f = e.target.closest("form.add"); if (!f) return;
+  e.preventDefault();
+  const t = f.elements.t.value.trim(); if (!t) return;
+  const id = "x-" + Date.now().toString(36);
+  state.extra.push({ id, v: Number(f.dataset.v), t: t.slice(0, 200) });
+  state.marks[id] = "y";
+  render(); queueSave();
+  const s = document.getElementById("v" + f.dataset.v); if (s) s.scrollIntoView({ block: "end" });
+});
+render();
+(async () => {
+  const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  if (!db) { status("השמירה לא זמינה כאן — הסימונים לא יישמרו", true); return; }
+  ref = db.doc("plan/choices");
+  let first = true;
+  const t10 = setTimeout(() => status("לא מצליח להתחבר לשמירה עדיין — הסימונים עלולים לא להישמר", true), 10000);
+  ref.onSnapshot((snap) => {
+    if (!snap.metadata || !snap.metadata.fromCache) clearTimeout(t10);
+    if (dirty || saving) return;
+    if (snap.metadata && snap.metadata.hasPendingWrites) return;
+    const d = snap.exists ? snap.data() : null;
+    state = { marks: (d && d.marks) || {}, notes: (d && d.notes) || {}, extra: Array.isArray(d && d.extra) ? d.extra : [] };
+    render();
+    if (first) { status(d ? "נשמר" : "מוכן — אפשר להתחיל לסמן"); first = false; }
+  }, () => { clearTimeout(t10); status("אין חיבור לשמירה — הסימונים לא יישמרו", true); });
+})();
+}
+</script>
