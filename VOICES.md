@@ -1,8 +1,8 @@
 # מצב ההקלטות
 
-**הוקלטו: 916 מתוך 921** (עודכן 2026-12-04 09:19 UTC).
+**הוקלטו: 919 מתוך 921** (עודכן 2026-12-04 09:21 UTC).
 
-- **הבא בתור:** `crew.mordechai.01` (mordechai, עדיפות 3)
+- **הבא בתור:** `crew.mordechai.04` (mordechai, עדיפות 3)
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
@@ -61,4 +61,4 @@
 | pack_049.js | 27 | 1,228,100 | 5.9 |
 | pack_050.js | 40 | 1,248,036 | 7.7 |
 | pack_051.js | 43 | 1,228,266 | 6.5 |
-| pack_052.js | 10 | 393,042 | 3.6 |
+| pack_052.js | 13 | 437,807 | 4.8 |
