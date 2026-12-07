@@ -1,0 +1,79 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מפת האוטובוסים</title><style>
+:root{--bg:#f7f6f2;--fg:#1d1d1b;--mut:#6b6a64;--line:#d9d6cc;--core:#e6eefb;--ln:#e7f5ea;--dead:#eeeeee;--warn:#fde3df;--dup:#fff4cf;--ok:#e3f3e6;--acc:#2f6fd0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#ecebe6;--mut:#a3a199;--line:#3a3a38;--core:#1f2d44;--ln:#1e3526;--dead:#2a2a2a;--warn:#4a2522;--dup:#463c1c;--ok:#1f3a26;--acc:#7aa7ff}}
+:root[data-theme="dark"]{--bg:#17181a;--fg:#ecebe6;--mut:#a3a199;--line:#3a3a38;--core:#1f2d44;--ln:#1e3526;--dead:#2a2a2a;--warn:#4a2522;--dup:#463c1c;--ok:#1f3a26;--acc:#7aa7ff}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif;margin:0;padding:16px;max-width:980px;margin-inline:auto}
+h1{font-size:22px;margin:8px 0} h2{font-size:18px;margin-top:28px} h3{font-size:15px} .muted{color:var(--mut)}
+.dia{width:100%;height:auto;display:block} .dia rect{stroke:var(--line);stroke-width:1.5} .dia .core{fill:var(--core)} .dia .ln{fill:var(--ln)} .dia .dead{fill:var(--dead);stroke-dasharray:6 4}
+.dia .warn{fill:var(--warn)} .dia .dup{fill:var(--dup)} .dia .ok{fill:var(--ok)} .dia .t{font-weight:700;font-size:14px;text-anchor:middle;fill:var(--fg)} .dia .s{font-size:12px;text-anchor:middle;fill:var(--mut)}
+.dia .ar{stroke:var(--acc);stroke-width:3} .dia .arx{stroke:var(--mut);stroke-width:2;stroke-dasharray:4 4} .dia .thin{stroke:var(--line);stroke-width:1}
+.tw{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:13.5px} td,th{border-bottom:1px solid var(--line);padding:6px;text-align:right;vertical-align:top} th{color:var(--mut);font-weight:600}
+.code{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;text-align:left;unicode-bidi:plaintext}
+</style></head><body><a href="../" style="position:fixed;top:10px;right:10px;z-index:2147483647;background:#1d5f8c;color:#fff;padding:7px 14px;border-radius:8px;font:600 15px Arial,sans-serif;text-decoration:none;box-shadow:0 2px 8px #0004" dir="rtl">→ חזרה לרשימת הציורים</a>
+<h1>מפת האוטובוסים</h1>
+<p class="muted">סבב 17.11 · buses · הבסיס S7F299 (int299 930919a) · עודכן 14:05 · הבעלים 12.11 01:40: "יותר פושים ופחות זהירים איפה שצריך, ועוצרים סתם איפה שלא צריך".</p>
+<h2>השכבות — מי מזיז את האוטובוס, ומה מעליו</h2>
+<svg viewBox="0 0 760 430" role="img" aria-label="השכבות של האוטובוסים מעל מנוע הכבישים" class="dia">
+<rect x="250" y="20" width="260" height="120" rx="10" class="core"/>
+<text x="380.0" y="42" class="t">V2 — מנוע הכבישים (071)</text>
+<text x="380.0" y="62" class="s">מכוניות · מוניות · משאיות · אוטובוסי הקווים</text>
+<text x="380.0" y="79" class="s">תורים, שערים, רמזורים, keep-clear</text>
+<text x="380.0" y="96" class="s">hardBlock2 · backout · ghost_yield</text>
+<rect x="20" y="20" width="200" height="120" rx="10" class="dead"/>
+<text x="120.0" y="42" class="t">הפרופיל &quot;bus&quot; הישן</text>
+<text x="120.0" y="62" class="s">BUS_VEHICLES = 0</text>
+<text x="120.0" y="79" class="s">BUS_LINES_PAUSED (056)</text>
+<text x="120.0" y="96" class="s">שריד — לא רץ</text>
+<rect x="540" y="20" width="200" height="120" rx="10" class="ln"/>
+<text x="640.0" y="42" class="t">LN — הקווים 1–6</text>
+<text x="640.0" y="62" class="s">בפרופיל c5 בכביש</text>
+<text x="640.0" y="79" class="s">074f · 074n · 074t · 074l5</text>
+<text x="640.0" y="96" class="s">(קואץ׳ קו 5, קו 4 של השדה)</text>
+<line x1="540" y1="80" x2="512" y2="80" class="ar"/>
+<line x1="220" y1="80" x2="248" y2="80" class="arx"/>
+<rect x="20" y="175" width="230" height="80" rx="10" class="warn"/>
+<text x="135.0" y="197" class="t">bend</text>
+<text x="135.0" y="217" class="s">074p (8)</text>
+<text x="135.0" y="234" class="s">עוצר בלי סיבה</text>
+<line x1="135" y1="175" x2="380" y2="142" class="thin"/>
+<rect x="265" y="175" width="230" height="80" rx="10" class="ok"/>
+<text x="380.0" y="197" class="t">bay-full</text>
+<text x="380.0" y="217" class="s">074p (2)</text>
+<text x="380.0" y="234" class="s">משלים</text>
+<line x1="380" y1="175" x2="380" y2="142" class="thin"/>
+<rect x="510" y="175" width="230" height="80" rx="10" class="ok"/>
+<text x="625.0" y="197" class="t">rb-bus</text>
+<text x="625.0" y="217" class="s">074j</text>
+<text x="625.0" y="234" class="s">משלים</text>
+<line x1="625" y1="175" x2="380" y2="142" class="thin"/>
+<rect x="20" y="270" width="230" height="80" rx="10" class="dup"/>
+<text x="135.0" y="292" class="t">מפרץ: פער</text>
+<text x="135.0" y="312" class="s">074f</text>
+<text x="135.0" y="329" class="s">כפול</text>
+<line x1="135" y1="270" x2="640" y2="142" class="thin"/>
+<rect x="265" y="270" width="230" height="80" rx="10" class="ok"/>
+<text x="380.0" y="292" class="t">המסוף W/X/Y</text>
+<text x="380.0" y="312" class="s">074g/p</text>
+<text x="380.0" y="329" class="s">של הקווים</text>
+<line x1="380" y1="270" x2="640" y2="142" class="thin"/>
+<rect x="510" y="270" width="230" height="80" rx="10" class="warn"/>
+<text x="625.0" y="292" class="t">&quot;ראשון&quot; — דרך הגוף</text>
+<text x="625.0" y="312" class="s">074f</text>
+<text x="625.0" y="329" class="s">דוחף</text>
+<line x1="625" y1="270" x2="640" y2="142" class="thin"/>
+<text x="380" y="416" class="s">אדום — שם האוטובוס מתנהג אחרת מהמכונית בלי צורך · צהוב — כלל כפול לכלל של V2 · ירוק — משלים (הגוף הארוך)</text>
+</svg>
+<h2>כל שכבה מול מה שמכונית עושה באותו מצב</h2>
+<div class="tw"><table><tr><th>השכבה</th><th>איפה</th><th>האוטובוס</th><th>מכונית (V2)</th><th>הקביעה</th></tr><tr><td>הפרופיל &quot;bus&quot; של V2 — מרווח 1.35, עצירה בשפה, המסוף הישן, airport4, שומר הקיפאון</td><td class="code">071: routeSegments2 / stopPoint2 / externalCap2 / busCurb2 / busTick / busFreezeWatch2; 056:217</td><td>לא רץ: BUS_LINES_PAUSED=true מרוקן את BUS_VEHICLES (0 אוטובוסים); כ-30 חלקים קוראים את הרשימה הריקה</td><td>—</td><td><b>שריד כבוי. ברירת המחדל: נשאר כבוי ולא נמחק (כלל 2); לא מחברים את LN אליו — מי שמתקן אוטובוסים מתקן ב-LN (074f ומעליו, ‏074zu)</b></td></tr><tr><td>המנוע של הקווים LN — כל קווים 1–6 (גם הקואץ׳ של קו 5 וקו 4 של השדה)</td><td class="code">074f + 074n (2, 6) + 074t (4) + 074l5 (5)</td><td>רכב של V2 בפרופיל c5 (כמו משאית אספקה) בכביש; מחוץ ל-V2 בדרך משלו (ln-path) במפרץ, בשער, במסוף ובחניון</td><td>רכב של V2 בפרופיל car</td><td><b>הדרך האחת</b></td></tr><tr><td>bend — עצירה לפני פנייה חדה בצומת מעבר</td><td class="code">074p (8): holdLines2 / leBendLanes</td><td>עוצר כל עוד יש רכב כלשהו עד 260 פיקס׳ בנתיב שממול — גם עומד ורחוק, שלא נוגע בגוף</td><td>אין כלל כזה: נוסעת, ונעצרת רק בגוף שלפניה (hardBlock2)</td><td><b>עצירה בלי סיבה כשהרכב ממול עומד מחוץ לגוף. תוקן: 074zu (3) — עוצר רק כשיש מי שייפגש עם הגוף; ובלי תקרה — היה: אחרי 30 שנ׳ רצופות מול רכב שעומד בשטח של הגוף, הרכב נסוג (השחרור של המנוע), בלי שהאוטובוס נכנס לגוף</b></td></tr><tr><td>bay-full — לא נכנס לצומת כשהמפרץ שאחריו תפוס</td><td class="code">074p (2): movementReady2; ‏074n; ‏074l5</td><td>מחכה בקו העצירה של הצומת</td><td>V2: לא נכנסת לצומת בלי מקום ביציאה (gate:space)</td><td><b>משלים (המפרץ מחוץ לנתיב)</b></td></tr><tr><td>rb-bus — מי שנכנס לכיכר מחכה לגוף של האוטובוס</td><td class="code">074j: lcRbBusYield (מ-rbYield2)</td><td>האחרים מחכים לו</td><td>V2: נותנת זכות למי שבטבעת</td><td><b>משלים (הגוף הארוך)</b></td></tr><tr><td>היציאה מהמפרץ — פער בנתיב</td><td class="code">074f: lnMergeBy (+ lcBayHold / lcBayHoldGate של 074j)</td><td>מחכה לפער של 280 פיקס׳ ממי שנוסע, 40 ממי שעומד</td><td>V2: laneChangeClear2 — מרווח + 1.2 שנ׳ ממי שמאחור</td><td><b>כפול לכלל של V2 — בכלי אחר; נשאר (האוטובוס מחוץ לנתיב, ו-V2 לא יודע להכניס אותו)</b></td></tr><tr><td>הנסיעה בדרך משלו — &quot;המתנה הדדית, האוטובוס ראשון&quot;</td><td class="code">074f: lnDrive (B.ign אחרי 8 שנ׳) + lcCycleGo (074j)</td><td>אחרי 8 שנ׳ מול מכונית עומדת — עובר דרך הגוף שלה</td><td>V2: לא עוברת דרך גוף; נסיגה (backout / laneBack)</td><td><b>דחיפה — עובר דרך מכונית. תוקן: 074zu (4) — מכונית שמחכה לרמזור / להולך רגל / בנסיגה: האוטובוס מחכה לה כמו מכונית (עד 40 שנ׳); המתנה הדדית: המכונית נסוגה בשחרור של המנוע (laneBack + השרשרת (19), ‏backout); המעבר דרך הגוף — רק כמוצא אחרון (אחרי 30 שנ׳ בהמתנה הדדית, 70 מול מכונית שמחכה לדבר שלה), נספר, היעד 0</b></td></tr><tr><td>המסוף E3 — נעילות W / X / Y, רציפים, מרווח</td><td class="code">074g / 074h / 074p (9, 10, 14, 16, 17)</td><td>מחכה לנעילה / לרציף / למרווח</td><td>—</td><td><b>של הקווים בלבד</b></td></tr><tr><td>תווית ההמתנה waitBy</td><td class="code">074f / 074g / 074j / 074p</td><td>נקבעת ואף פעם לא יורדת (חוץ משתיים) — תווית ישנה ב-F9 ובבדיקות; 074p (12) קורא אותה</td><td>—</td><td><b>תוקן: 074zu</b></td></tr></table></div>
+<h2>מנגנוני השחרור בפקק</h2>
+<div class="tw"><table><tr><th>המנגנון</th><th>איפה</th><th>על מי</th></tr><tr><td>backout — נסיגה מצומת</td><td class="code">071: backoutStep2 (BACKOUT_AFTER 12 שנ׳) + 074p (15)</td><td>כל רכבי V2 (גם אוטובוס הקווים בכביש)</td></tr><tr><td>ghost_yield + laneBack — נסיגה מרוח של רכב מערכת</td><td class="code">071: ghostYield2 (אחרי 3 שנ׳, 44 פיקס׳) / laneBackStep2</td><td>מכוניות מול אוטובוס בדרך משלו, מכלית, משאית</td></tr><tr><td>הנסיגה בשרשרת (19)</td><td class="code">074p: laneBackStep2 — מבקש גם ממי שמאחור</td><td>מכוניות</td></tr><tr><td>keep-clear — אזורים שלא עוצרים בהם</td><td class="code">071: keepClearOk2 (closures2)</td><td>כל רכבי V2</td></tr><tr><td>&quot;האוטובוס ראשון&quot; — מעבר דרך הגוף</td><td class="code">074f: lnDrive (B.ign) / 074j: lcCycleGo; ‏074zu (4) — מכונית: רק כמוצא אחרון אחרי 30 / 70 שנ׳ (נספר); לפני כן — הנסיגה של המנוע</td><td>אוטובוסי הקווים בדרך משלהם</td></tr><tr><td>שומר הקיפאון של האוטובוסים</td><td class="code">071: busFreezeWatch2</td><td>לא רץ (BUS_VEHICLES ריק)</td></tr></table></div>
+<h2>הערות הבקר (planrev 07:35) — מה נעשה</h2>
+<div class="tw"><table><tr><th>ההערה</th><th>מה נעשה</th></tr><tr><td>1. &quot;האוטובוס ראשון&quot; — לא דרך הגוף</td><td>תוקן (074zu (4), ‏80654ab): מכונית שמחכה לדבר שלה — האוטובוס מחכה לה כמו מכונית (עד 40 שנ׳); המתנה הדדית / סיבה לא ידועה / אחרי 40 שנ׳ — המכונית נסוגה בשחרור של המנוע (laneBack + השרשרת (19) של 074p; בצומת — backout), בקשה כל 6 שנ׳; המעבר דרך הגוף — רק כמוצא אחרון אחרי 120 שנ׳ בלי תזוזה, נספר (BSV.passN) — היעד 0 בלילה של הקווים.</td></tr><tr><td>2. המדידה</td><td>q_busbeh — הבסיס S7F299 מול הניסיון, לכל קו: זמן העמידה והסיבות (הטבלה למטה); ‏stuckmax 1500 והלילה של הקווים — בהחזרה.</td></tr><tr><td>3. אוטובוס תקוע</td><td>עותק מתוקן: deliver/2026-11-17/buses/tools/stuckmax_bus.js — אותה ספירה של stuckmax.js, ועוד אוטובוסי הקווים לפי המקום (לא לפי v.stuck); בדיקה חוסמת אצלי. הכלי המשותף צריך את התיקון — בהחזרה.</td></tr><tr><td>4. השריד</td><td>ברירת המחדל: נשאר כבוי (BUS_LINES_PAUSED של הבעלים, p475) ולא נמחק; ‏BUS_VEHICLES ריק, וכ-30 החלקים שקוראים אותו עוברים על רשימה ריקה. לא מחברים את LN אליו — מתקנים אוטובוסים ב-LN (074f ומעליו, ‏074zu).</td></tr><tr><td>5. האי (קווים 5 ו-5א)</td><td>LN נוסע בכביש ב-V2 לפי מסלול של קטעים (c5.route) — לולאה סופית חד-סטרית היא מסלול, בלי ראש סיבוב (כך כבר היום: הלולאה של ST-21 / ‏ISE-0, ‏074l5 / ‏074l7). ההמתנה של 30 שנ׳ במפרץ של הלולאה — שלב ‏bay (layover), לא בשלבי הנסיעה ש-LN.aud.frz סופר. הגשר המתרומם: הקואץ׳ בכביש עוצר במחסומים כמו כל רכב; המחזור 10+40+10+40 = ~100 שנ׳ עצירה, פחות מ-180 של LN.aud.frz — לא נספר כקיפאון; ב-stuckmax_bus נרשם מצב הגשר ליד כל עמידה. תלות: island.</td></tr><tr><td>6. חזית הטרמינל (pier)</td><td>bay-full (074p (2)) סופר רק אוטובוסים של הקווים במפרץ (lnBayFree, ‏074f) — רכב של השחקן במפרץ לא נועל את הקו בצומת; ליד המפרץ עצמו האוטובוס מחכה לגוף של השחקן (lnDrive לא עובר אף פעם דרך PLAYER-CAR). תלות: pier.</td></tr></table></div>
+<h2>המדידה — האוטובוסים מול המכוניות</h2>
+<p class="muted">הרצה מהירה בתוך המשחק (q_busbeh.js): כל שנייה — כל רכב בכביש, הסוג, האם עומד ולמה. "ln1"–"ln6" — אוטובוסי הקווים לפי קו, "coach5" — הקואץ׳ של קו 5.</p>
+<p class="muted">ההשוואה — כשיש את שתי ההרצות.</p>
+<p class="muted">הבסיס: עוד לא נמדד.</p>
+<p class="muted">הניסיון: עוד לא נמדד.</p>
+<h2>הכיכרות בכבישים הראשיים (הבעלים 17.11 ~10:45)</h2><p>בצומת רגיל של V2 יש תור הוגן (tryGrant2: מי שמחכה ראשון ותנועה שלו מתנגשת בשלי — נכנס לפניי). בכיכר, rbRebuild2 מוחק את ההתנגשויות של כל התנועות, ולכן התור ההוגן לא חל: כניסה שהזרם בטבעת עובר מולה מחכה בלי סוף. התיקון (074zu (6)): אותו תור הוגן גם בכיכר — לפי הכניסות שהדרך שלי בטבעת עוברת מולן.</p><svg class="dia" viewBox="0 0 640 400" role="img" aria-label="כיכר הספורט: ארבע הזרועות, כיוון הטבעת, הכניסה מדרום שחיכתה, והתור ההוגן"><rect class="core" x="290" y="0" width="60" height="400"/><rect class="dup" x="0" y="170" width="640" height="60"/><circle cx="320" cy="200" r="92" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/><circle cx="320" cy="200" r="58" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="7 6"/><circle cx="320" cy="200" r="34" class="ok" stroke="var(--line)"/><text class="s" x="320" y="204">אי</text><path class="ar" fill="none" d="M 262 190 A 58 58 0 0 0 312 258"/><path class="ar" fill="none" d="M 330 258 A 58 58 0 0 0 378 208"/><path class="ar" fill="none" d="M 376 186 A 58 58 0 0 0 328 142"/><path class="ar" fill="none" d="M 310 142 A 58 58 0 0 0 264 186"/><text class="t" x="320" y="24">B3-CLW-S — הציר הראשי, צפון</text><text class="t" x="320" y="392">B4-CLW-N — הציר הראשי, דרום</text><text class="t" x="70" y="160">A3-RD — האצטדיון</text><text class="t" x="566" y="160">B3-LCSCH</text><rect class="warn" x="330" y="300" width="22" height="56"/><text class="s" x="452" y="318">הכניסה מדרום — בבסיס: עד 86 שנ׳</text><text class="s" x="452" y="336">(אוטובוסים של קו 6, ‏rb-yield)</text><rect class="warn" x="150" y="176" width="22" height="22"/><rect class="warn" x="330" y="76" width="22" height="22"/><rect class="warn" x="468" y="202" width="22" height="22"/><rect class="warn" x="334" y="282" width="14" height="14"/><text class="s" x="150" y="252">ריבוע אדום קטן — רמזור כניסה (הצעה, לאישורך)</text><line class="arx" x1="172" y1="208" x2="300" y2="300"/><text class="s" x="196" y="300">התור ההוגן: הכניסה שלפני (מערב / צפון)</text><text class="s" x="196" y="316">עוצרת לרגע כשהדרומית מחכה ראשונה 6 שנ׳</text></svg><h3>לפני → אחרי (q_rb.js, ‏1500 שנ׳ במהירות; הבסיס S7F299 → try6932, המיזוג של S7F302)</h3><div class="tw"><table><tr><th>הכיכר</th><th>רכבים</th><th>עמידות מעל 5 שנ׳</th><th>מעל 30</th><th>הארוכה (שנ׳)</th><th>זמן בעמידה</th></tr><tr><td>כיכר הספורט (ליד האצטדיון)</td><td>55 → 49</td><td>38 → 18</td><td>0 → 0</td><td>26 → 13</td><td>18% → 11%</td></tr><tr><td>כיכר העיר (LC-SQ-E)</td><td>47 → 42</td><td>34 → 18</td><td>2 → 0</td><td>245 → 21</td><td>30% → 16%</td></tr><tr><td>כיכר הכפר</td><td>16 → 16</td><td>0 → 0</td><td>0 → 0</td><td>0 → 0</td><td>0% → 0%</td></tr><tr><td>כיכר האי (island)</td><td>19 → 21</td><td>0 → 0</td><td>0 → 0</td><td>0 → 0</td><td>0% → 3%</td></tr></table></div><p class="muted">רמזור כניסה (הצעה, לאישורך): אם כיכר הספורט לא נשארת זורמת — מנורה לכל כניסה לפני המעבר, אדום לזרוע שלפני כניסה שמחכה מעל 15 שנ׳ (לפי התור). היום הבדיקה p573_roundabouts_as_the_map (058) אוסרת רמזור בכיכר.</p>
+</body></html>
