@@ -210,6 +210,7 @@ export function createSide(E, side, acts) {
     const st = stuntCand;
     if (!st || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45 || stuntCool > 0) return;
     const need = jumpNeed(E, st.minSpeed, lastVid);
+    if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
     const good = r.kmh >= need && (r.distance || 0) >= st.minDist;
     if (!good && r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון

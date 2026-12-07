@@ -366,7 +366,7 @@ export function createEngine(ctx, story, acts) {
     },
     rampFor(m, s) {
       const st = ((acts.stunts && acts.stunts.stunts) || []).find((x) => x.mission === m.id);
-      if (st) return { x: st.ramp.x, z: st.ramp.z, heading: st.ramp.heading };
+      if (st) return { x: st.ramp.x, z: st.ramp.z, heading: st.ramp.heading, approach: st.approach || null };
       return place(s.at, 'road');
     },
     stepChanged: (m) => { m.dirty = true; },

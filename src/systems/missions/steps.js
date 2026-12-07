@@ -594,11 +594,27 @@ const stunt = {
     st.land = s.landAt ? E.place(s.landAt, 'road') : null;
     st.landR = (s.landAt && s.landAt.radius) || 40;
     st.jw = createJumpWatch(E);
+    // נקודת התנופה: ישר מול הרמפה, בכיוון החץ (מ-stunts.json, או 130 מ' לפני הרמפה). G מעביר לשם — בקשת הבעלים: "לא מבין מה לעשות שם"
+    const h = ramp.heading || 0;
+    st.run = ramp.approach && Number.isFinite(ramp.approach.x) ? { x: ramp.approach.x, z: ramp.approach.z } : { x: ramp.x - Math.sin(h) * 130, z: ramp.z + Math.cos(h) * 130 };
+  },
+  // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
+  need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
+  travel(M, s, st, E) {
+    if (!st.run || D(E.pos(), st.run) < 25) return false;
+    E.travelTo({ x: st.run.x, z: st.run.z, heading: st.ramp.heading || 0 });
+    E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
+    return true;
   },
   judge(M, s, st, E, r) {
     if (!r || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45) return;
-    const need = jumpNeed(E, s.minSpeed);
-    if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — קח תנופה ונסה שוב`, { kind: 'warn', urgent: true }); return; }
+    const need = stunt.need(E, s, st);
+    if (r.wrong) { E.notify('הרמפה בכיוון השני — עולים עליה מהצד של החץ. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
+    if (r.slow) {
+      E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — G לנקודת התנופה, ונסה שוב`, { kind: 'warn', urgent: true });
+      if ((st.relax || 0) < 20 && r.kmh > need * 0.6) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
+      return;
+    }
     const fast = r.kmh >= need;
     let far;
     if (st.land) {
@@ -615,7 +631,7 @@ const stunt = {
   },
   tick(M, s, st, E, dt) {
     if (st.ok) return 'done';
-    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, jumpNeed(E, s.minSpeed)));
+    stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, stunt.need(E, s, st)));
     return null;
   },
   event(M, s, st, E, type, e) {
@@ -624,7 +640,8 @@ const stunt = {
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
     const p = E.pos();
-    return st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, jumpNeed(E, s.minSpeed))}` : s.objective;
+    const g = st.run && D(p, st.run) >= 25 ? ' · G — לנקודת התנופה מול הרמפה' : ' · גז מלא ישר לאמצע הרמפה';
+    return (st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, stunt.need(E, s, st))}` : s.objective) + g;
   },
 };
 
