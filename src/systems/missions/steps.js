@@ -595,21 +595,38 @@ const stunt = {
     st.landR = (s.landAt && s.landAt.radius) || 40;
     st.jw = createJumpWatch(E);
     // נקודת התנופה: ישר מול הרמפה, בכיוון החץ (מ-stunts.json, או 130 מ' לפני הרמפה). G מעביר לשם — בקשת הבעלים: "לא מבין מה לעשות שם"
-    const h = ramp.heading || 0;
-    st.run = ramp.approach && Number.isFinite(ramp.approach.x) ? { x: ramp.approach.x, z: ramp.approach.z } : { x: ramp.x - Math.sin(h) * 130, z: ramp.z + Math.cos(h) * 130 };
+    // הרמפה של הסיפור עובדת בשני הכיוונים (רוב השחקנים מגיעים מהצומת שבצד השני). נקודת התנופה — על הכביש עצמו,
+    // 90–130 מ' מהרמפה, בצד שהגישה בו נוחה יותר (גבוה יותר = פחות עלייה), והרכב מכוון ישר לרמפה
+    const h = ramp.heading || 0, fx = Math.sin(h), fz = -Math.cos(h);
+    const W = E.api('world');
+    let run = null;
+    for (const sgn of [1, -1]) {
+      for (const back of [110, 100, 120, 90, 130]) {
+        const x = ramp.x - fx * back * sgn, z = ramp.z - fz * back * sgn;
+        const q = W && W.nearestRoad ? W.nearestRoad(x, z, 12) : null;
+        if (!q || q.dist >= 8) continue;
+        const y = W.heightAt ? W.heightAt(q.x, q.z) || 0 : 0;
+        if (!run || y > run.y + 2) run = { x: q.x, z: q.z, y };
+        break;
+      }
+    }
+    if (!run) run = ramp.approach && Number.isFinite(ramp.approach.x) ? { x: ramp.approach.x, z: ramp.approach.z } : { x: ramp.x - fx * 110, z: ramp.z - fz * 110 };
+    run.heading = Math.atan2(ramp.x - run.x, -(ramp.z - run.z));
+    st.run = run;
+    st.ramp = { ...ramp, both: true, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
   },
   // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
   need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
   travel(M, s, st, E) {
     if (!st.run || D(E.pos(), st.run) < 25) return false;
-    E.travelTo({ x: st.run.x, z: st.run.z, heading: st.ramp.heading || 0 });
+    E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;
   },
   judge(M, s, st, E, r) {
     if (!r || Math.hypot(r.x0 - st.ramp.x, r.z0 - st.ramp.z) > 45) return;
     const need = stunt.need(E, s, st);
-    if (r.wrong) { E.notify('הרמפה בכיוון השני — עולים עליה מהצד של החץ. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
+    if (r.wrong) { E.notify('עוברים על הרמפה לאורך הכביש, ישר דרך האמצע — לא מהצד. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
     if (r.slow) {
       E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — G לנקודת התנופה, ונסה שוב`, { kind: 'warn', urgent: true });
       if ((st.relax || 0) < 20 && r.kmh > need * 0.6) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
@@ -617,12 +634,11 @@ const stunt = {
     }
     const fast = r.kmh >= need;
     let far;
-    if (st.land) {
+    if (r.virtual) far = true; // אין רמפה פיזית: המרחק נגזר מהמהירות, והמהירות כבר נבדקה
+    else if (st.land) {
       // הנקודה שבה הרכב נחת (במדומה — לפי כיוון הרמפה והמרחק המחושב)
       const p = E.pos();
-      const lx = r.virtual ? st.ramp.x + Math.sin(st.ramp.heading || 0) * r.distance : p.x;
-      const lz = r.virtual ? st.ramp.z - Math.cos(st.ramp.heading || 0) * r.distance : p.z;
-      far = Math.hypot(lx - st.land.x, lz - st.land.z) <= st.landR || (s.minDist && r.distance >= s.minDist);
+      far = Math.hypot(p.x - st.land.x, p.z - st.land.z) <= st.landR || (s.minDist && r.distance >= s.minDist);
     } else far = (r.distance || 0) >= (s.minDist || 0);
     if (fast && far) st.ok = true;
     else if (r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון

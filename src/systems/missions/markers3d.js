@@ -121,7 +121,18 @@ export function createMarkers3d(heightAt) {
   const pageGeo = new THREE.PlaneGeometry(0.62, 0.78);
   const glowGeo = new THREE.PlaneGeometry(2, 2);
   let pageTex = null;
-  const pools = { beacon: [], gate: [], page: [] };
+  const pools = { beacon: [], gate: [], page: [], chev: [] };
+  // חץ על הכביש לפני רמפה ("^" שטוח, מצביע קדימה = ‎-z המקומי) — בקשת הבעלים: "מאיזה צד צריך להגיע"
+  const chevGeo = (() => {
+    const sh = new THREE.Shape([[-2.4, -1.1], [0, 1.3], [2.4, -1.1], [2.4, -2.1], [0, 0.3], [-2.4, -2.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+    return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+  })();
+  function chev() {
+    const m = new THREE.Mesh(chevGeo, new THREE.MeshBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }));
+    m.renderOrder = 2;
+    root.add(m);
+    return m;
+  }
   const heights = new Map();
 
   const H = (x, z) => {
@@ -203,7 +214,7 @@ export function createMarkers3d(heightAt) {
   // vis = engine.visuals(); cam = {x,y,z}
   function update(vis, cam, t, night) {
     time.value = t;
-    const used = { beacon: 0, gate: 0, page: 0 };
+    const used = { beacon: 0, gate: 0, page: 0, chev: 0 };
     const placeBeacon = (x, z, color, radius, height, opts = {}) => {
       const g = take('beacon', used.beacon++, beacon);
       const { beam, core, ring, pool, icon } = g.userData;
@@ -251,7 +262,22 @@ export function createMarkers3d(heightAt) {
     for (const s of vis.starts) placeBeacon(s.x, s.z, s.color, s.kind === 'story' ? 3.2 : 2.6, s.kind === 'story' ? 70 : 45, { icon: true, label: s.title });
     if (vis.target && !vis.target.checkpoint) placeBeacon(vis.target.x, vis.target.z, vis.target.vehicle ? '#7fd3ff' : '#f2c14e', Math.min(14, Math.max(2.2, vis.target.radius * 0.6)), 60, { icon: !vis.target.vehicle });
     for (const it of vis.items) placeBeacon(it.x, it.z, '#f2c14e', 2.2, 35, { icon: true });
-    for (const r of vis.ramps) placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, {});
+    for (const r of vis.ramps) {
+      placeBeacon(r.ramp.x, r.ramp.z, '#ff8a3d', 1.6, 18, {});
+      // 7 חצים על הכביש עד הרמפה, נדלקים בגל לכיוון הנסיעה
+      const hp = Number.isFinite(r.ramp.pad) ? r.ramp.pad : r.ramp.heading;
+      if (!Number.isFinite(hp) || Math.hypot(cam.x - r.ramp.x, cam.z - r.ramp.z) > 320) continue;
+      const fx = Math.sin(hp), fz = -Math.cos(hp);
+      for (let k = 0; k < 7; k++) {
+        const back = 6 + (6 - k) * 7;
+        const x = r.ramp.x - fx * back, z = r.ramp.z - fz * back;
+        const c = take('chev', used.chev++, chev);
+        c.position.set(x, H(x, z) + 0.3, z);
+        c.rotation.set(0, -hp, 0);
+        const w = ((t * 1.6 - k / 7) % 1 + 1) % 1;
+        c.material.opacity = 0.6 + 0.4 * Math.max(0, 1 - w * 3);
+      }
+    }
     // שערים במירוץ
     const placeGate = (cp, color, alpha, nextCp) => {
       const g = take('gate', used.gate++, gate);

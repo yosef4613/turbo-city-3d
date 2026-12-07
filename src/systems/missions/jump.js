@@ -62,7 +62,8 @@ export function createJumpWatch(E) {
       }
       if (!ramp || air || rampsInWorld()) { land = null; return null; }
       const d = Math.hypot(p.x - ramp.x, p.z - ramp.z);
-      const along = !Number.isFinite(ramp.heading) || Math.abs(wrap(p.heading - ramp.heading)) < 0.8;
+      const dh = Number.isFinite(ramp.heading) ? Math.abs(wrap(p.heading - ramp.heading)) : 0;
+      const along = dh < 0.8 || (ramp.both && dh > Math.PI - 0.8); // both — רמפת הסיפור: משני הכיוונים
       if (d < 8 && along && p.kmh >= (minSpeed || 0) && !land) land = { t, kmh: p.kmh };
       // עבר על הרמפה בכיוון ההפוך / מהצד — פעם אחת לכל מעבר: משוב, לא שתיקה
       if (d < 8 && !along && p.kmh > 15 && !wrongPass && !land) {
