@@ -394,6 +394,29 @@ try {
       return { inside: I.inside(), puppet: P.puppetOn(), cam: P.cameraMode(), proj: H.proj() };
     });
     ok('פנים המוסך: יציאה — המצלמה של החוץ חוזרת, הדמות בשכבה הרגילה', !g2.inside && !g2.puppet && g2.cam === 'foot' && g2.proj.inFrame && (g2.proj.layers & 256) === 0, JSON.stringify(g2));
+    // המגדל (שלב 5 — מטה צוות טורבו): קומות (st.y), K.onWalk — מצוירת רק הקומה הנוכחית; המצלמה נשארת בקומה
+    const g3 = await page.evaluate(async () => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), Gr = A('growth'), I = Gr.interior();
+      if (!Gr.setStage) return { skip: 'אין setStage' };
+      Gr.setStage(5); H.f(10);
+      const pl = I.places().find((p) => p.stage === 5 && p.id !== 'showroom') || I.places().find((p) => p.stage === 5);
+      if (!pl) return { skip: 'אין מקום של שלב 5' };
+      const ok0 = await I.enter(pl.id); H.f(30);
+      if (!ok0 || !I.inside()) return { skip: 'לא נכנסו (' + pl.id + ')' };
+      // קומה 3 (y = 12) בתוך המגדל: מחפשים נקודה פנויה
+      let at = null;
+      for (const [x, z] of [[66, 12], [60, 14], [72, 10], [56, 10], [76, 16], [64, 8]]) { if (!I.blocked(x, z, 12)) { at = [x, z]; break; } }
+      if (!at) return { skip: 'אין נקודה פנויה בקומה 3' };
+      I.walkTo(at[0], at[1], Math.PI, 0, 12); H.f(40); await H.settle(() => I.view());
+      const v = I.view(), p = I.pos(), proj = H.proj();
+      return { place: pl.id, at, y: p.y, v, proj };
+    });
+    if (g3.skip) console.log('— המגדל: ' + g3.skip);
+    else {
+      ok('המגדל (שלב 5): בקומה 3 — המצלמה בתוך הקומה (מעל הרצפה, מתחת לתקרה), לא בקיר, יוסף בפריים', Math.abs(g3.y - 12) < 0.05 && g3.v.mode === 'behind' && g3.v.cam.y > 12 + 0.8 && g3.v.cam.y < 12 + 4 - 0.1 && !g3.v.blocked && g3.proj.inFrame && g3.proj.visible, JSON.stringify(g3));
+      await shot('garage_tower');
+    }
+    await page.evaluate(() => { const T = window.__TC3D, I = T.api('growth').interior(); if (I.inside()) I.exit(); window.__H.f(30); });
   } else console.log('— פנים המוסך לא קיים בענף הזה — מדלגים');
 
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 4).join(' | '));
