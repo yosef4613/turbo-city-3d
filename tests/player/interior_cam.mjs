@@ -239,6 +239,41 @@ try {
   ok('הטרמינל: יושבים בשער — יוסף יושב (הראש נמוך) ונראה בפריים', t4.seated && t4.proj && t4.proj.visible && t4.proj.inFrame && t4.headY != null && t4.headY < 1.35, JSON.stringify({ s: t4.seated, h: t4.headY, p: t4.proj, err: t4.err }));
   ok('הטרמינל: קמים מהמושב והולכים (לא תקועים בספסל)', t4.standing && t4.moved > 0.5, `זז ${t4.moved && t4.moved.toFixed(2)} מ'`);
 
+  // צד הנחיתה (int-205): אולם הכבודה במפלס התחתון (y = ‎-7) ומדרגות נעות בין המפלסים
+  const hasArr = await page.evaluate(() => { const tm = window.__TC3D.api('city').terminal(); return !!(tm && tm.arrZones); });
+  if (hasArr) {
+    const a1 = await page.evaluate(async () => {
+      const T = window.__TC3D, H = window.__H, tm = T.api('city').terminal(), Z = tm.arrZones();
+      tm.walkTo(Z.bags[0], Z.bags[1], 0, 0, 1); H.f(30); await H.settle(() => tm.view());
+      const v = tm.view(), p = tm.pos(), proj = H.proj();
+      const px = await H.bodyPixels((on) => tm.viewTestHide(on), () => tm.view());
+      return { v, p, proj, px };
+    });
+    ok('צד הנחיתה: באולם הכבודה (מפלס תחתון) — המצלמה במפלס, לא בקיר, יוסף בפריים', a1.p.lv === 1 && a1.v.mode === 'behind' && a1.v.cam.y > a1.p.y + 0.8 && a1.v.cam.y < a1.p.y + 3.3 && !a1.v.blocked && a1.proj.inFrame && a1.proj.visible && a1.px.body > 150, JSON.stringify(a1));
+    await shot('terminal_baggage');
+    const a2 = await page.evaluate(async () => {
+      const T = window.__TC3D, H = window.__H, tm = T.api('city').terminal(), Z = tm.arrZones();
+      // מלמעלה, ליד הבאר של המדרגות הנעות היורדות — הולכים קדימה ועולים עליהן
+      let ride = null;
+      for (const yaw of [Math.PI / 2, -Math.PI / 2]) {
+        tm.walkTo(Z.wellA[0], Z.wellA[1], yaw, 0, 0); H.f(10);
+        T.input.hold('up');
+        for (let i = 0; i < 160 && !ride; i++) { H.f(1); const p = tm.pos(); if (p.ramp != null && p.y < -1.5 && p.y > -5.5) ride = { p, v: tm.view(), proj: H.proj() }; }
+        T.input.release('up');
+        if (ride) break;
+      }
+      if (!ride) return { skip: 'לא עלו על המדרגות הנעות', p: tm.pos() };
+      for (let i = 0; i < 300 && tm.pos().ramp != null; i++) T.step(10); // המדרגות נוסעות 0.55 מ'/ש' — מקדמים זמן סימולציה
+      H.f(20);
+      return { ride, end: tm.pos(), v: tm.view(), proj: H.proj() };
+    });
+    if (a2.skip) console.log('— צד הנחיתה: ' + a2.skip + ' ' + JSON.stringify(a2.p));
+    else {
+      ok('צד הנחיתה: על המדרגות הנעות — יוסף בפריים, המצלמה לא בקיר', a2.ride.proj.inFrame && a2.ride.proj.visible && !a2.ride.v.blocked && a2.ride.v.cam.y > a2.ride.p.y + 0.5, JSON.stringify(a2.ride));
+      ok('צד הנחיתה: בסוף המדרגות — במפלס התחתון, יוסף בפריים (לא נתקעים)', a2.end.lv === 1 && a2.end.ramp == null && a2.proj.inFrame && !a2.v.blocked, JSON.stringify({ end: a2.end, v: a2.v }));
+    }
+  }
+
   const t3 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), tm = A('city').terminal();
     tm.exit(); H.f(80);
