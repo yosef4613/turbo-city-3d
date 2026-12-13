@@ -227,7 +227,8 @@ export function createEngine(ctx, story, acts) {
   }
   function cinematic(name) {
     if (name === 'lighthouse_on') setFlag('lighthouse_lit', true); // האלומה נדלקת עכשיו (city: רק אחרי ההדלקה)
-    const target = name === 'lighthouse_on' ? api('world').poi('lighthouse') : name === 'festival_opening' ? api('world').poi('city_square') : null;
+    if (name === 'lighthouse_test') setFlag('lighthouse_test', true); // m28: הבהוב בדיקה קצר, ואז כבוי שוב עד m30
+    const target = name === 'lighthouse_on' || name === 'lighthouse_test' ? api('world').poi('lighthouse') : name === 'festival_opening' ? api('world').poi('city_square') : null;
     const p = target || readPos();
     const h = api('world').heightAt(p.x, p.z) || 0;
     api('player').cameraCut({ x: p.x + 45, y: h + 28, z: p.z + 45, lx: p.x, ly: h + 12, lz: p.z, duration: 6, then: 'back' });
@@ -636,6 +637,7 @@ export function createEngine(ctx, story, acts) {
       dynListeners.push([type, fn]);
     }
     H.enter(M, s, M.st, E);
+    if (M.def.roadblock && !M.roadblocked) { M.roadblocked = true; roadblock(M, M.def.roadblock); }
     const req = requirement(s);
     // CH1-10: שלב שדורש רכב — שורות הנסיעה מתחילות רק אחרי שנכנסים לרכב (tickMission)
     if (s.say && s.type !== 'wait_time') { if (req && (req.vehicle || req.role || req.boat) && gate()) M.st._pendSay = true; else say(M, s.say); }
@@ -655,6 +657,16 @@ export function createEngine(ctx, story, acts) {
     M.retryPose = null;
     M.dirty = true;
     emitStep();
+  }
+
+  // מחסום אמיתי בעולם (m23: "הגשר לאי סגור"): ניידות חונות לרוחב הכביש, עד סוף המשימה (נמחקות עם רכבי המשימה)
+  function roadblock(m, rb) {
+    const n = Math.max(1, Math.min(5, rb.count || 3)), h = rb.heading || 0, gap = rb.gap || 4.6;
+    const rx = Math.cos(h), rz = Math.sin(h);
+    for (let k = 0; k < n; k++) {
+      const o = (k - (n - 1) / 2) * gap;
+      spawnNpc(m, rb.car || 'police_block', { x: rb.x - rz * o, z: rb.z + rx * o, heading: h }, { driver: 'none' });
+    }
   }
 
   function lastTarget(i) {

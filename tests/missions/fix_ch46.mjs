@@ -98,6 +98,8 @@ async function reset(x, z, heading = 0) {
 {
   await reset(960, 1180);
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); M.start('m23', { force: true, from: 1 }); T.step(30); });
+  const blk = await ev(() => { const V = window.__TC3D.api('vehicles'); let n = 0; for (const [dz] of [[-6], [0], [6]]) { const id = V.nearest(926, 2040 + dz, 3); const v = id && V.get(id); if (v && v.type === 'police') n++; } return n; });
+  ok('m23: מחסום ניידות על גשר האי ("הגשר סגור")', blk >= 2, 'ניידות: ' + blk);
   // נכנסים לסירה, שטים קצת, ונכשלים (נזק בסערה)
   await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), a = T.api('missions').active(); const t = a && a.target; const id = t && V.nearest(t.x, t.z, 6); if (id) T.api('player').enter(id); T.step(30); const vid = T.api('player').vehicle(); if (vid) V.teleport(vid, { x: 760, z: 1500, heading: 3.6 }); T.step(30); T.api('missions').fail('damage'); T.step(30); });
   let s = await S();
