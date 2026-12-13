@@ -895,8 +895,9 @@ export function truckBack(S, info, B, glows) {
     const boxA = isFire ? paint : fixed('#eef0f1');
     B.shell.rbox(0, by, (z0 + z1) / 2, W, bh, z1 - z0, 0.05, boxA, 2);
     if (!isFire) {
-      patch(B.shell, (u, v) => [W / 2 + 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, paint, [1, 0, 0]);
-      patch(B.shell, (u, v) => [-W / 2 - 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, paint, [-1, 0, 0]);
+      const band = info.livery === 'ambulance' ? fixed('#d02a2a') : paint; // אמבולנס עם תיבה: פס אדום
+      patch(B.shell, (u, v) => [W / 2 + 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, band, [1, 0, 0]);
+      patch(B.shell, (u, v) => [-W / 2 - 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, band, [-1, 0, 0]);
       B.detail.box(0, by, z1 + 0.003, 0.02, bh * 0.94, 0.01, A.black);
       for (const sx of [-0.5, 0.5]) B.detail.box(sx * W * 0.5, by, z1 + 0.006, 0.04, bh * 0.85, 0.015, A.steel);
       // מסילות ותפרים על הדופן
