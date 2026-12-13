@@ -1160,7 +1160,7 @@ export default function create() {
         if (props.bbAtlas) props.bbAtlas.refresh();
         if (lm && lm.onBrands) lm.onBrands();
       }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
-      brands.loadCrests(['TRB', 'NML']).then(() => { if (lm && lm.onCrests) lm.onCrests(); }).catch(() => {});
+      // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },
     // מסך הטעינה (core/systems.prewarmAll): קבצי המותגים, ולוגואי שדה התעופה כשמתחילים ליד הטרמינל — נטענים, מצוירים
     // ועולים לכרטיס כאן, ולא בדקה הראשונה של המשחק (דוח GPU: התקיעות בעלייה — רק מהלוגואים). לכל היותר PREWARM_MS.

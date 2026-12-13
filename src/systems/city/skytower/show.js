@@ -47,6 +47,7 @@ export function createShow({ ctx, WY }) {
     uniforms: { uJ, uC, uNight: U.uNight, uTime: U.uTime, uSunCol: U.uSunCol },
     vertexShader: JET_VERT.replace('__N__', String(n)), fragmentShader: JET_FRAG,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    forceSinglePass: true, // שקוף ודו־צדדי: בלי זה three מצייר פעמיים (אחורי ואז קדמי) — קריאת ציור כפולה
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'skytower-fountains';
