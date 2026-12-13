@@ -280,13 +280,13 @@
     {
      "id": "side.ambulance.08",
      "intro": [
-      {"id": "side.ambulance.08.intro.1", "char": "shmuel", "text": "שחקן כדורגל נפגע באימון באצטדיון. הקבוצה כולה רוצה לנסוע איתו. אמרתי: רק הקפטן."}
+      {"id": "side.ambulance.08.intro.1", "char": "shmuel", "text": "מארגן תערוכה נפל מהסולם בהיכל התערוכות. כל הצוות רוצה לנסוע איתו. אמרתי: רק המנהל."}
      ],
      "done": [
-      {"id": "side.ambulance.08.done.1", "char": "client", "text": "תודה, צוות טורבו! עכשיו אתם האוהדים הרשמיים שלנו.", "note": "הקפטן"}
+      {"id": "side.ambulance.08.done.1", "char": "client", "text": "תודה, צוות טורבו! עכשיו אתם האורחים הרשמיים שלנו.", "note": "המנהל"}
      ],
      "fail": [
-      {"id": "side.ambulance.08.fail.1", "char": "shmuel", "text": "הגענו אחרי השריקה. הוא יחזור לשחק — אבל לא במשחק הזה."}
+      {"id": "side.ambulance.08.fail.1", "char": "shmuel", "text": "הגענו מאוחר מדי. הוא יחזור לעבוד — אבל לא בפתיחה הזאת."}
      ]
     }
    ]
@@ -321,13 +321,13 @@
     {
      "id": "side.taxi.02",
      "intro": [
-      {"id": "side.taxi.02.intro.1", "char": "client", "text": "לאצטדיון! המשחק מתחיל עוד רגע, ואני עם החולצה, הצעיף והכובע. חסר רק אתה."}
+      {"id": "side.taxi.02.intro.1", "char": "client", "text": "להיכל התערוכות! פתיחת תערוכת הרכב מתחילה עוד רגע, ואני עם התג והמצלמה. חסר רק אתה."}
      ],
      "done": [
-      {"id": "side.taxi.02.done.1", "char": "client", "text": "הגענו בשריקת הפתיחה! איזה נהג! אתה בא איתי? יש לי כרטיס נוסף!"}
+      {"id": "side.taxi.02.done.1", "char": "client", "text": "הגענו בדיוק לגזירת הסרט! איזה נהג! אתה בא איתי? יש לי כרטיס נוסף!"}
      ],
      "fail": [
-      {"id": "side.taxi.02.fail.1", "char": "client", "text": "פספסתי את השער הראשון. מקווה שיהיה שני."}
+      {"id": "side.taxi.02.fail.1", "char": "client", "text": "פספסתי את גזירת הסרט. מקווה שנספיק לפחות לראות את המכוניות."}
      ]
     },
     {
@@ -591,14 +591,14 @@
     {
      "id": "photo_stadium",
      "poi": "stadium",
-     "title": "האצטדיון המלא",
+     "title": "היכל התערוכות המלא",
      "step": {"type": "drive_to", "poi": "stadium", "radius": 60, "interact": "photo"},
      "reward": 600,
      "intro": [
-      {"id": "side.photo.06.intro.1", "char": "mordechai", "text": "האצטדיון לפני משחק, כשהאורות דולקים. אני רוצה את האנרגיה."}
+      {"id": "side.photo.06.intro.1", "char": "mordechai", "text": "היכל התערוכות ביום הפתיחה, כשהאורות דולקים. אני רוצה את האנרגיה."}
      ],
      "done": [
-      {"id": "side.photo.06.done.1", "char": "mordechai", "text": "האנרגיה הגיעה! אפשר לשמוע את הקהל דרך התמונה."}
+      {"id": "side.photo.06.done.1", "char": "mordechai", "text": "האנרגיה הגיעה! אפשר לשמוע את ההמולה דרך התמונה."}
      ]
     },
     {
@@ -937,13 +937,13 @@
   },
   {
    "id": "stunt_05",
-   "name": "עקומת האצטדיון",
+   "name": "עקומת היכל התערוכות",
    "near": "stadium",
    "at": {"x": 3280, "z": 3150, "approx": true, "near": "stadium"},
    "minSpeed": 110,
    "minDist": 50,
    "radio": [
-    {"id": "side.stunt.05.1", "char": "mordechai", "text": "קפיצה מעל חניון האצטדיון! הקהל בפנים חשב שזה גול. מחיאות כפיים בכל מקרה."}
+    {"id": "side.stunt.05.1", "char": "mordechai", "text": "קפיצה מעל חניון היכל התערוכות! המבקרים בפנים חשבו שזה מופע פתיחה. מחיאות כפיים בכל מקרה."}
    ],
    "type": "stunt",
    "reward": 500
