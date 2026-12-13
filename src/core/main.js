@@ -2,6 +2,9 @@
 // פרמטרים בכתובת: ?test (מצב בדיקה: סימולציה ידנית, window.__TC3D, אחסון בזיכרון) · &run (במצב בדיקה — גם לולאה רגילה)
 // &seed=N · &fallback=all|id,id (גרסאות גיבוי בכוח) · &fail=id (כשל מכוון ב-init) · &failrun=id (כשל מכוון ב-update)
 // &tod=17.5 (שעה בהתחלה) · &nosave (לא לטעון שמירה)
+// &budget (r3-perf3, מצב מדידה) — במצב בדיקה, אבל עם תקציבי המשחק האמיתיים: step() מריץ את העבודה הדחויה בתקציב של
+//   פריים (idle.run) ולא מרוקן את התור, ו-ctx.sync=false (city/world/hud מתנהגים כמו בלולאה האמיתית). כך כלי הזרימה
+//   רואים את הקפיצות שהמשחק באמת רואה. בלי &budget — ctx.sync=true, כמו קודם (בדיקות דטרמיניסטיות).
 // ?diag — מצב אבחון (לוח בפינה, בדיקת ביצועים, דוח להעתקה — src/core/diag.js) · ?diag&last — הדוח השמור האחרון
 import '../ui/theme.css';
 import { createBus } from './bus.js';
@@ -21,6 +24,7 @@ import { createLoading } from '../ui/loading.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
+const SYNC = TEST && !params.has('budget'); // בבדיקה רגילה: בנייה ועבודה דחויה בלי תקציב (דטרמיניסטי)
 const SEED = Number(params.get('seed')) || 1;
 const loading = createLoading(document.getElementById('loading'));
 const DIAG = params.has('diag');
@@ -53,6 +57,15 @@ async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, sta
   return { frames };
 }
 
+function createMarks() {
+  const idx = new Map(), names = [], val = new Float64Array(64);
+  return {
+    add(k, ms) { let i = idx.get(k); if (i === undefined) { if (names.length >= 64) return; i = names.length; idx.set(k, i); names.push(k); } val[i] += ms; },
+    clear() { val.fill(0); },
+    take() { const o = {}; for (let i = 0; i < names.length; i++) if (val[i]) { o[names[i]] = val[i]; val[i] = 0; } return o; },
+  };
+}
+
 async function boot() {
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -66,7 +79,12 @@ async function boot() {
   const el = { app: document.getElementById('app'), game: document.getElementById('game'), hud: document.getElementById('hud') };
   // עבודה לא דחופה — בסוף פריימים שנשאר בהם זמן (src/core/idle.js); מערכות: ctx.defer(fn, {key, maxWaitMs})
   const idle = createIdle();
-  const engine = { paused: false, save: null, ready: false, idle };
+  // hook — ?test&budget: זמן ה-CPU של city/world שרץ בתוך renderer.render (onBeforeRender / updateMatrixWorld), כדי
+  // שכלי הנסיעה ישייכו אותו למערכת ולא ל"ציור" (render מפחית אותו מ-drawMs). מחוץ למצב המדידה — null (בלי מדידה)
+  // marks — ?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
+  // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
+  // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
+  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: TEST && !SYNC ? createMarks() : null };
 
   const makeCtx = (entry, { api, status }) => {
     const on = (type, fn) => {
@@ -76,6 +94,7 @@ async function boot() {
     return {
       id: entry.id,
       test: TEST,
+      sync: SYNC,
       params,
       seed: SEED,
       STEP,
@@ -134,6 +153,7 @@ async function boot() {
 
   const loop = createLoop({
     manual: TEST && !params.has('run'),
+    budgeted: TEST && !SYNC,
     update(dt) {
       clock.catchUp = loop.stats.stepLeft > 0;
       if (!engine.paused) clock.advance(dt);
@@ -147,7 +167,8 @@ async function boot() {
     },
     // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי
     idle(frameStart, manualStep) {
-      if (manualStep) idle.flush(); else idle.run(frameStart);
+      // ?test&budget: זמן הציור לא נספר (ב-SwiftShader הוא המתנה ל-GPU בתוכנה) — התקציב כמו במחשב עם כרטיס
+      if (manualStep && SYNC) idle.flush(); else idle.run(manualStep ? frameStart + (engine.drawMs || 0) : frameStart);
     },
   });
   let diag = null;

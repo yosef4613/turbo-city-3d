@@ -77,8 +77,11 @@ export function withAirport(lm, { world, env, ctx }) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
     };
+    const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
     lm.frame = function (night, t, cam) {
+      const tp = MK ? performance.now() : 0;
       if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (MK) MK.add('city.lm.base', performance.now() - tp);
       // מרחק מהשדה (מהמלבן, לא מהמרכז)
       const px = cam ? cam.x : cx, pz = cam ? cam.z : cz;
       const dx = Math.max(0, Math.abs(px - cx) - (L.field.x1 - L.field.x0) / 2), dz = Math.max(0, Math.abs(pz - cz) - (L.field.z1 - L.field.z0) / 2);

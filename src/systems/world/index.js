@@ -94,17 +94,24 @@ export default function create() {
     if (!cam) return;
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
-    const sync = ctx.test || jump;
+    const sync = (ctx.sync ?? ctx.test) || jump; // ?test&budget — כמו במשחק
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality();
+    const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+    const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
+    const t1 = M ? performance.now() : 0;
     if (veg) veg.refresh(camPos, sync, q);
+    if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
   const baseUpdate = root.updateMatrixWorld.bind(root);
   root.updateMatrixWorld = (force) => {
     if (!pendingError) {
+      const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
+      const t0 = hk ? performance.now() : 0;
       try { refresh(); } catch (e) { pendingError = e; }
+      if (hk) hk.world += performance.now() - t0;
     }
     baseUpdate(force);
   };

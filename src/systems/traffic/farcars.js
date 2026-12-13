@@ -497,9 +497,11 @@ export function createFarCars({ ctx, root, isSiren }) {
     pending.add(type);
     const vid = a.vid, dims = { len: a.len, wid: a.wid, hgt: a.hgt, wb: a.wb, kind: a.kind };
     // r2-perf1: במנות — כל הרצה מקדמת את המחולל עד ה-deadline של העבודה הדחויה, ו-true מחזיר אותה לתור
-    let it = null;
+    let it = null, built = null;
     ctx.defer((deadline) => {
       if (geoOf.has(type)) { pending.delete(type); return false; }
+      // r3-perf3: ההוספה ל-BatchedMesh (העתקה + העלאה) — במנה נפרדת, לא באותה מנה עם סוף בניית הצללית
+      if (built) { pending.delete(type); finishType(type, built.g, dims); return false; }
       if (!it) {
         const V = ctx.api('vehicles');
         const o = V && V.object3d ? V.object3d(vid) : null;
@@ -514,9 +516,8 @@ export function createFarCars({ ctx, root, isSiren }) {
           if (performance.now() >= deadline) return true;
         }
       } catch (e) { ctx.warn('traffic: צללית ' + type + ' — ' + e.message); g = null; }
-      pending.delete(type);
-      if (!geoOf.has(type)) finishType(type, g, dims);
-      return false;
+      built = { g };
+      return true;
     }, { key: 'traffic-far:' + type, maxWaitMs: 1500 });
   }
 

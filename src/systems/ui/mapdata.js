@@ -241,16 +241,18 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     if (!tint) continue;
     g.fillStyle = tint;
     g.fill(d.path, 'evenodd');
+    yield; // r3-perf3: שלב לכל רובע (מילוי מצולע של כל העיר — עד כמה מ"ש בקנבס בתוכנה)
   }
-  yield;
-  // ים: גוף, ואז קו חוף בהיר (רדוד)
+  // ים: גוף, ואז קו חוף בהיר (רדוד) — r3-perf3: כל מילוי/קו גדול בשלב משלו (קודם — שלב אחד של 4–7 מ"ש)
   g.fillStyle = pal.sea;
   g.fill(M.sea, 'evenodd');
+  yield;
   g.lineJoin = 'round';
   g.lineCap = 'round';
   g.strokeStyle = pal.shallow;
   g.lineWidth = Math.max(10, 3 * px);
   g.stroke(M.sea);
+  yield;
   g.fillStyle = pal.island;
   g.fill(M.island);
   const isl = M.districts.find((d) => d.style === 'island');
@@ -259,11 +261,13 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   g.fill(M.river);
   yield;
 
+  let na = 0;
   for (const [k, p] of Object.entries(M.areas)) {
     const col = pal['a_' + k];
     if (!col) continue;
     g.fillStyle = col;
     g.fill(p);
+    if (++na % 3 === 0) yield;
   }
   yield;
 

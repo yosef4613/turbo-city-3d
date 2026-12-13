@@ -842,9 +842,13 @@ export default function create() {
   const sunDir = new THREE.Vector3(0, 1, 0);
   function beforeRender(cam) {
     if (!cam) return;
+    const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+    const t0 = M ? performance.now() : 0;
     prezDecide(cam.position);
     updateLod(cam.position, cam);
+    const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
+    if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }
   }
   function installHook() {
     const R = ctx.api('render');
@@ -852,7 +856,10 @@ export default function create() {
     if (!scene || scene.userData.tcCityLod) { hooked = !!(scene && scene.userData.tcCityLod); return; }
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function (r, sc, cam, rt) {
-      if (!fb && cam && cam === ctx.api('render').camera()) beforeRender(cam);
+      if (!fb && cam && cam === ctx.api('render').camera()) {
+        const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
+        if (hk) { const t0 = performance.now(); beforeRender(cam); hk.city += performance.now() - t0; } else beforeRender(cam);
+      }
       if (prev) prev.call(this, r, sc, cam, rt);
     };
     scene.userData.tcCityLod = true;
@@ -1063,6 +1070,7 @@ export default function create() {
         addCollider, addColliderTris,
         addSign: (s) => { s.brand = brands.brandForBuilding({ ...s, id: s.bid, brand: s.brand }); signs.push(s); },
         emit: (type, p) => ctx.emit(type, p),
+        marks: ctx.engine ? ctx.engine.marks : null, // ?test&budget — מקטעי זמן (core/main.js)
         signs,
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
@@ -1175,17 +1183,22 @@ export default function create() {
       if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
-      updateDetail(cp, ctx.test ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+      let tm = M ? performance.now() : 0;
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
       if (!hooked) beforeRender(cam);
       trApi = ctx.api('traffic');
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
+      if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < 1)) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
         lm.frame(night, ctx.clock.t, cp, lhOn);
+        if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
     save: () => (props ? { broken: props.save() } : {}),

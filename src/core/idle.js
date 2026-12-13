@@ -17,7 +17,8 @@ const MIN_SLICE_MS = 1; // פחות מזה — לא מתחילים משימה
 export function createIdle({ now = () => performance.now() } = {}) {
   const queue = []; // { fn, key, t, maxWait }
   const byKey = new Map();
-  const stats = { ran: 0, forced: 0, pending: 0, lastMs: 0, maxMs: 0, over: 0, slow: null, slowMs: 0 };
+  // frameKey/frameMs — המשימה הכבדה בפריים האחרון (מתאפס בכל run; כלי הזרימה מייחסים לפיו קפיצה לגורם)
+  const stats = { ran: 0, forced: 0, pending: 0, lastMs: 0, maxMs: 0, over: 0, slow: null, slowMs: 0, frameKey: null, frameMs: 0 };
 
   function defer(fn, { key = null, maxWaitMs = 2000 } = {}) {
     if (typeof fn !== 'function') return;
@@ -33,12 +34,14 @@ export function createIdle({ now = () => performance.now() } = {}) {
     const t0 = now();
     try { again = job.fn(deadline) === true; } catch (err) { console.warn('[idle] משימה נכשלה', err && err.message); }
     const ms = now() - t0;
+    if (ms > stats.frameMs) { stats.frameMs = ms; stats.frameKey = job.key; }
     if (ms > SLICE_MS) { stats.over++; if (ms > stats.slowMs) { stats.slowMs = ms; stats.slow = job.key; } }
     if (again) { job.t = now(); queue.push(job); } else if (job.key != null) byKey.delete(job.key);
   }
 
   // frameStart — performance.now() בתחילת הפריים. מריץ משימות עד התקציב; לפחות אחת אם יש משימה שחיכתה יותר מדי
   function run(frameStart, budgetMs = FRAME_BUDGET_MS, sliceMs = SLICE_MS) {
+    stats.frameMs = 0; stats.frameKey = null;
     if (!queue.length) return;
     const t0 = now();
     const deadline = Math.min(frameStart + budgetMs, t0 + sliceMs);

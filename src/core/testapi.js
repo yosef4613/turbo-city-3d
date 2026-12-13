@@ -46,6 +46,11 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     flow: (maxFrames) => loop.flow(maxFrames),
     flowReset: () => loop.flowReset(),
     idle: () => ({ ...engine.idle.stats }),
+    // ?test&budget: מדידות הפריים האחרון (loop.stats: simMs/frameMs/idleMs) וזמן הציור (render) — כלי הנסיעה tests/perf/drive.mjs
+    // מקטעי הזמן בתוך המערכות מאז הקריאה הקודמת (?test&budget), ומאפס
+    takeMarks: () => (engine.marks ? engine.marks.take() : {}),
+    clearMarks: () => { if (engine.marks) engine.marks.clear(); },
+    loopStats: () => ({ ...loop.stats, drawMs: engine.drawMs || 0, pending: engine.idle.pending, hookCity: engine.hook ? engine.hook.city : 0, hookWorld: engine.hook ? engine.hook.world : 0 }),
     // הטעינה לפי מערכת: זמן (מ"ש) וזיכרון JS שנוסף באתחול (מ"ב, בערך)
     initTimes: () => systems.initTimes(),
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),

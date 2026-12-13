@@ -54,16 +54,19 @@ export function createHud(U) {
   const MM = 200;
   const mm = hiCanvas(MM, MM);
   const OFF = 330; // הבסיס (צפון למעלה), גדול מהעיגול כדי שיכסה בסיבוב ובתזוזה
-  const off = hiCanvas(OFF, OFF);
-  // r6-cpu: קנבס אחורי (לא ב-DOM) — הבסיס החדש מצויר בו בשלבים, ובסוף מועתק לקנבס המוצג בהעתקה אחת
-  const offB = hiCanvas(OFF, OFF);
+  let off = hiCanvas(OFF, OFF);
+  // r6-cpu: קנבס אחורי — הבסיס החדש מצויר בו בשלבים. r3-perf3: בסוף מחליפים תפקידים (שני הקנבסים ב-DOM, האחורי
+  // מוסתר) במקום העתקת 330² פיקסלים × dpr² לקנבס המוצג (drawImage מלא: 3–10 מ"ש בפריים אחד)
+  let offB = hiCanvas(OFF, OFF);
   // בדיקה ידנית (?test בלי &run: כל T.step = פריים אחד, וצילום מיד אחריו) — הכול מצויר מיד, כמו קודם.
   // במשחק וב-?test&run — בתדר המשחק: מיני־מפה ב-20Hz, הבסיס בשלבים
-  const manual = !!U.test && !(U.params && U.params.has && U.params.has('run'));
+  const manual = !!U.test && !(U.params && U.params.has && (U.params.has('run') || U.params.has('budget')));
   const district = h('div', { class: 'district' });
   // הבסיס מוצג כקנבס ב-DOM ומסובב ב-CSS (transform — בקומפוזיטור, בלי לצייר מחדש בכל פריים); מעליו — שכבת סמנים
   off.c.className = 'mmbase';
-  const mmClip = h('div', { class: 'mmclip' }, off.c, h('i', { class: 'mmvig' }));
+  offB.c.className = 'mmbase';
+  offB.c.style.visibility = 'hidden';
+  const mmClip = h('div', { class: 'mmclip' }, off.c, offB.c, h('i', { class: 'mmvig' }));
   // r7-hud: טבעת המצפן (פס כהה ושנתות, צפון למעלה) — קנבס קבוע שמסתובב ב-CSS; האותיות — ספרייטים מוכנים (בלי fillText בכל ציור)
   const comp = hiCanvas(MM, MM, 'mmcomp');
   let compKey = '';
@@ -346,8 +349,9 @@ export function createHud(U) {
       if (!job.it.next().done) continue;
       const route = job.route;
       if (route && route.pts) drawRoute(offB.g, job.cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: offB.dpr, width: 6 });
-      const g = off.g;
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(offB.c, 0, 0); g.restore();
+      const shown = offB; offB = off; off = shown;
+      off.c.style.transform = offB.c.style.transform; // drawMinimap(true) מעדכן מיד לפי הבסיס החדש
+      off.c.style.visibility = ''; offB.c.style.visibility = 'hidden';
       S.offAt = { x: job.cam.x, z: job.cam.z, s: job.cam.s };
       S.offN = (S.offN || 0) + 1;
       job = null;
@@ -449,7 +453,12 @@ export function createHud(U) {
 
   // מדידה (ממוצע נע, מ"ש) — לבדיקת הביצועים
   const PF = { off: 0, mm: 0, sp: 0, offMax: 0 };
-  function perf(k, t0) { const d = performance.now() - t0; PF[k] = PF[k] * 0.95 + d * 0.05; if (k === 'off') PF.offMax = Math.max(PF.offMax * 0.9, d); }
+  const MK = U.ctx && U.ctx.engine ? U.ctx.engine.marks : null; // ?test&budget — מקטעי זמן (core/main.js)
+  const MKN = { off: 'ui.mmBase', mm: 'ui.minimap', sp: 'ui.speedo' };
+  function perf(k, t0) {
+    const d = performance.now() - t0; PF[k] = PF[k] * 0.95 + d * 0.05; if (k === 'off') PF.offMax = Math.max(PF.offMax * 0.9, d);
+    if (MK) MK.add(MKN[k], d);
+  }
 
   // ===== כל פריים =====
   function frame(real, st) {

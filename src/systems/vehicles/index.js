@@ -100,9 +100,20 @@ export default function create() {
       if (!wheelCache.has(wk)) wheelCache.set(wk, buildWheel(info.r, info.tw, wheelStyle(info), lod));
       g.wheelGeo = wheelCache.get(wk);
     }
-    if (geoW) geoW.built++;
+    if (geoW) { geoW.built++; (geoW.syncKeys || (geoW.syncKeys = [])).push(key); }
     geoCache.set(key, g);
     return g;
+  }
+  // r3-perf3: ה-Worker עוד עובד, והדגם הזה בתור — מקדימים אותו (true אם עדיין לא מוכן ויגיע מה-Worker)
+  function geoPending(type, lod) {
+    if (!geoW || geoW.done || geoW.dead) return false;
+    const key = type + (lod ? ':far' : '');
+    if (geoCache.has(key)) return false;
+    const q = geoW.queue;
+    for (let i = 0; i < q.length; i++) {
+      if (q[i].type === type && q[i].lod === lod) { if (i > 0) q.unshift(q.splice(i, 1)[0]); return true; }
+    }
+    return geoW.inflight > 0 && geoW.want === key; // כבר נשלח ל-Worker
   }
 
   // r6-cpu: בניית כל הדגמים ברקע (geo_worker.js) מיד בעלייה — כדי שהופעה ראשונה של דגם בתנועה לא תתקע את הפריים
@@ -128,6 +139,7 @@ export default function create() {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
+        geoW.want = q.type + (q.lod ? ':far' : '');
         const qi = mkInfo(q.type);
         w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
@@ -140,7 +152,7 @@ export default function create() {
       if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
       pump();
     };
-    w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; try { w.terminate(); } catch { /* */ } } };
+    w.onerror = () => { if (geoW) { geoW.failed++; geoW.dead = true; geoW.queue.length = 0; geoW.inflight = 0; try { w.terminate(); } catch { /* */ } } };
     pump();
   }
   function deser(d) {
@@ -604,7 +616,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
   };
 
@@ -884,7 +896,9 @@ export default function create() {
       if (!vis.grp.visible) continue;
       // רמת פירוט
       const far = d > LOD_FAR && v.info.kind !== 'boat';
-      if (far !== vis.lod) {
+      // r3-perf3: הרמה הרחוקה עוד לא הגיעה מה-Worker — נשארים עם הקרובה (רק עוד משולשים לרגע) ומקדימים אותה בתור,
+      // במקום לבנות אותה כאן (buildCar בחוט הראשי: 15–40 מ"ש בפריים אחד)
+      if (far !== vis.lod && !(far && geoPending(v.type, true))) {
         const G = geomsFor(v.type, far);
         vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
         vis.detail.visible = !far;

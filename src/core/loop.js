@@ -28,7 +28,7 @@ function ringStats(buf, end, n, scratch) {
   return { n, sumMs: sum, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: n ? a[n - 1] : 0, over33: o33, over50: o50 };
 }
 
-export function createLoop({ update, frame, idle = null, manual = false }) {
+export function createLoop({ update, frame, idle = null, manual = false, budgeted = false }) {
   let acc = 0;
   let last = 0;
   let running = false;
@@ -114,6 +114,8 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
   return {
     start() {
       if (running) return;
+      // ?test&budget: הפריימים — רק מ-step() (כלי המדידה); בלי לולאת rAF שמציירת פריימים נוספים בין הצעדים
+      if (manual && budgeted) return;
       running = true;
       last = 0;
       rafId = requestAnimationFrame(tick);
@@ -123,8 +125,20 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
       cancelAnimationFrame(rafId);
     },
     // צעדים סינכרוניים (בדיקות). בסוף — פריים אחד כדי שהתמונה תתעדכן.
+    // budgeted (?test&budget) — כמו פריים אמיתי: הפריים מצויר לפני העבודה הדחויה, שרצה בתקציב מתחילת הצעד,
+    // ו-real = n צעדים (פריים של 45 fps = 1–2 צעדים). stats.simMs/frameMs/idleMs — כמו בלולאה.
     step(n = 1, render = true) {
       stats.rawMs = 0; stats.stepLeft = 0;
+      if (budgeted) {
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) { stats.stepLeft = n - i - 1; stepOnce(); }
+        const t1 = performance.now();
+        if (render) frame(0, Math.max(1, n) * STEP);
+        const t2 = performance.now();
+        if (idle) idle(t0, true);
+        stats.steps = n; stats.simMs = t1 - t0; stats.frameMs = t2 - t1; stats.idleMs = performance.now() - t2;
+        return;
+      }
       for (let i = 0; i < n; i++) stepOnce();
       if (idle) idle(performance.now(), true);
       if (render) frame(0, STEP);
