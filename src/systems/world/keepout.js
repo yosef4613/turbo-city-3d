@@ -66,5 +66,20 @@ export function railKeepOut(world, heightAt) {
     out.push([[a.x + a.tz * wa, a.z - a.tx * wa], [b.x + b.tz * wb, b.z - b.tx * wb], [b.x - b.tz * wb, b.z + b.tx * wb], [a.x - a.tz * wa, a.z + a.tx * wa]]);
   }
   for (const st of R.stations || []) for (const ex of [st.exit, st.exit2]) if (ex) out.push(rect(ex.x - 6, ex.z - 6, ex.x + 6, ex.z + 6));
+  // רכבת המשא: כל הקו על הקרקע, והמסופים (עגורן, ערימות, מחסן) — מלבן לאורך המסילה
+  const F = R.freight;
+  if (F && Array.isArray(F.pts) && Array.isArray(F.y)) {
+    const FP = railPath(F), w = (F.hw || 2.4) + 4;
+    for (let s = 0; s < FP.L; s += step) {
+      FP.at(s, a); FP.at(Math.min(FP.L, s + step), b);
+      out.push([[a.x + a.tz * w, a.z - a.tx * w], [b.x + b.tz * w, b.z - b.tx * w], [b.x - b.tz * w, b.z + b.tx * w], [a.x - a.tz * w, a.z + a.tx * w]]);
+    }
+    for (const t of F.terminals || []) {
+      FP.at(t.s, a);
+      const L2 = (t.len || 110) / 2 + 6, sg = t.stack || 1, nx = -a.tz * sg, nz = a.tx * sg;
+      const c = (al, lat) => [a.x + a.tx * al + nx * lat, a.z + a.tz * al + nz * lat];
+      out.push([c(-L2, -8), c(L2, -8), c(L2, 26), c(-L2, 26)]);
+    }
+  }
   return out;
 }

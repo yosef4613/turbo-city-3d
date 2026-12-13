@@ -57,6 +57,19 @@
 - **אדנים, פסים וחוטי החשמל — בשכבת הפרטים של העיר** (env.detail): נבנים רק לתאים הקרובים למצלמה (~400 מ') ומשתחררים כשמתרחקים — זה ה-LOD במקום אינסטנסים (אותו מנגנון שהבניינים משתמשים בו; קריאה אחת לתא).
 - הנוסעים — רק ליד השחקן; הקרונות — עם מנגנון הרחוק הקיים (farReg).
 
+## צילומים (לפני ← אחרי)
+| המקום | לפני | אחרי |
+|---|---|---|
+| הנמל — כביש הטבעת (מסלול m17; צילום הבעלים) | ![](before_port_highway.jpg) | ![](after_port_highway.jpg) |
+| שער הנמל — דרך הנמל וכביש הטבעת | ![](before_port_gate_ring.jpg) | ![](after_port_gate_ring.jpg) |
+| הטבעת הדרומית ליד שדה התעופה (עמודים על הקו הצהוב; צילום הבעלים) | ![](before_south_ring.jpg) | ![](after_south_ring.jpg) |
+| הכביש המהיר המתעקל ליד שדה התעופה | ![](before_airport_ring.jpg) | ![](after_airport_ring.jpg) |
+| רחוב בפרברים המזרחיים (עמוד בפינת הצומת) | ![](before_east_street.jpg) | ![](after_east_street.jpg) |
+| מרכז העסקים — מעל השדרה | ![](before_downtown_crossing.jpg) | ![](after_downtown_crossing.jpg) |
+| הקניון (קודם: המסילה דרך הבניין) | ![](before_mall.jpg) | ![](after_mall.jpg) |
+
+אחרי בלבד: [ירידה לשדה](after_sw_field.jpg) · [השדה מלמעלה](after_sw_field_wide.jpg) · [סוללה בשדה היכל התערוכות](after_stadium_field.jpg) · [תחנת הטרמינל והמעבר המקורה](after_terminal.jpg) · [מסבך מעל הטבעת](after_ring_truss.jpg) · [מדרום לבית החולים](after_hospital.jpg) · [רציף, דלתות פתוחות](after_st_port_doors.jpg) · [נוסעים יורדים](after_st_port_passengers.jpg) · [תחנת הנמל](after_st_port_wide.jpg) · [מסוף המשא בנמל](after_freight_port.jpg) · [מסוף המטען האווירי](after_freight_air.jpg) · [המפה: הקו, העמודים והתחנות](rail_map.jpg) · [הדרום־מערב: קרקע, סוללה ורכבת המשא](rail_sw.jpg)
+
 ## מה נלקח מהמשחק הקודם
 - docs/old_game/04 פריט 49 (E3 — תחנת הרכבת המרכזית: מוניות, מסוף אוטובוסים, חניה) → תחנת אוטובוס ושלט מוניות ליד כל תחנה.
 - פריט 52 (RB-74 / UX-1 — גשר רכבת מעל כביש) → מסבך מעל כבישים רחבים, גשרונים לאורך רחובות.
