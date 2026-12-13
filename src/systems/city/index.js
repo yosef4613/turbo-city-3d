@@ -333,6 +333,7 @@ export default function create() {
     });
   }
 
+  function addDeckSeg(g) { const w = g.w; gridCells(Math.min(g.ax, g.bx) - w - 2, Math.max(g.ax, g.bx) + w + 2, Math.min(g.az, g.bz) - w - 2, Math.max(g.az, g.bz) + w + 2, (k) => { if (!bridgeGrid.has(k)) bridgeGrid.set(k, []); bridgeGrid.get(k).push(g); }); }
   // ---------- מפולת הסלעים (rockslide.js): קופסאות ב-boxGrid וב-railGrid, רמפה כ"סיפון" ב-bridgeGrid — בזמן ריצה ----------
   function gridCells(minX, maxX, minZ, maxZ, fn) {
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) fn(i * 1000 + j);
@@ -393,6 +394,8 @@ export default function create() {
   const api = {
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
+    // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
+    cablecar: () => (lm && lm.cablecar) || null,
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
@@ -1097,6 +1100,7 @@ export default function create() {
         H, geo, district: districtAt, roadDist,
         detail: addDetail,
         addCollider, addColliderTris,
+        addDeck: addDeckSeg, // סיפון שאפשר ללכת/לנהוג עליו (r3-cablecar: רציפי התחנות והחניה) — כמו קטע גשר
         addSign: (s) => { s.brand = brands.brandForBuilding({ ...s, id: s.bid, brand: s.brand }); signs.push(s); },
         emit: (type, p) => ctx.emit(type, p),
         signs,
@@ -1124,6 +1128,7 @@ export default function create() {
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
       lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       try { (await import('./mall/index.js')).withMall(lm, { world, env, ctx }); if (mallSave && lm.mall) lm.mall.load(mallSave); } catch (e) { ctx.warn('הקניון מבפנים לא נבנה: ' + (e && e.message)); } // הקניון מבפנים (גרסה 2)
+      lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
