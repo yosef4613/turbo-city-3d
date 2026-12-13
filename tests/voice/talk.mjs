@@ -143,7 +143,13 @@ async function logic() {
         const a = M.active();
         if (!a) return true;
         if (idx0 === null) idx0 = a.index;
-        if (a.need && a.index === c.from) {   // שלב שצריך רכב לפני השיחה — נותנים אחד
+        // סבב 3 (מכונה 31, docs/v2/MISSIONS_REAL.md): m20.s4 ו-m24.s2 הפכו לבדיקה אמיתית (inspect) — ניגשים ברגל ולוחצים F.
+        // השורות עדיין נשמעות מרחוק, בלי שיחה פנים אל פנים ובלי דמות מול יוסף — זה מה שנבדק כאן
+        if (a.index === c.from && a.type === 'inspect') {
+          if (a.need === 'foot') { window.__foot(); return false; }
+          if (a.target) { P.teleport(a.target.x, a.target.z, P.position().heading); return false; }
+          if (/^[EF] — /.test(a.objective || '') && (window.__k % 15 === 0)) M.trigger('interact');
+        } else if (a.need && a.index === c.from) {   // שלב שצריך רכב לפני השיחה — נותנים אחד
           const p = P.position(); const vid = a.needVid || V.spawn('minivan', { x: p.x + 4, z: p.z, heading: 0 });
           window.__foot(); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(3); P.enter(vid); T.step(30);
         }
