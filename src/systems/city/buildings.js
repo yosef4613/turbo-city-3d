@@ -579,12 +579,12 @@ function buildOne(b, env) {
   }
   // פנסי קיר בעיר העתיקה (r3-buildings-gfx): פנס ברזל על הקיר לרחוב — אור חם על הסמטה בלילה (שדה הפנסים, env.spots)
   let lantern = null;
-  if (b.style === 'stone' && streetWall >= 0 && ROLL(b.id, 6) < 0.75 && env.spots) {
+  if (b.style === 'stone' && streetWall >= 0 && ROLL(b.id, 6) < 0.6 && env.spots) {
     const a = ring[streetWall], c = ring[(streetWall + 1) % n], L = edgeLen(a, c);
     if (L > 6) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux;
       const ly = y0 + (store ? 4.95 : 3.3);
-      const ts = L > 16 ? [0.15, 0.85] : [ROLL(b.id, 7) < 0.5 ? 0.18 : 0.82];
+      const ts = L > 20 ? [0.15, 0.85] : [ROLL(b.id, 7) < 0.5 ? 0.18 : 0.82];
       lantern = ts.map((t) => {
         const lx = a[0] + (c[0] - a[0]) * t + nx * 0.55, lz = a[1] + (c[1] - a[1]) * t + nz * 0.55;
         env.spots.push([lx + nx * 0.4, lz + nz * 0.4, 9.5, 0xffb35c, 1, LAMP_SODIUM, ly - env.H(lx, lz) + 0.1]);
@@ -1070,9 +1070,8 @@ function entrance(g, info, env) {
 // פנס קיר מברזל (העיר העתיקה): זרוע מהקיר, גוף פנס כהה וזכוכית זוהרת (K.LAMP — רק בלילה)
 function wallLantern(g, L) {
   const ang = Math.atan2(L.uz, L.ux), dk = col('#26292A');
-  g.beam(L.x - L.nx * 0.55, L.y + 0.55, L.z - L.nz * 0.55, L.x, L.y + 0.55, L.z, 0.06, dk, [K.PLAIN, 0, 3, 0]);
-  g.box(L.x, L.y + 0.42, L.z, 0.34, 0.34, 0.1, ang, dk, [K.PLAIN, 0, 3, 0]);
-  g.box(L.x, L.y - 0.02, L.z, 0.24, 0.24, 0.42, ang, col('#FFD9A0'), [K.LAMP, 0, 3, 0], { noTop: true, bottom: true });
+  g.beam(L.x - L.nx * 0.55, L.y + 0.45, L.z - L.nz * 0.55, L.x, L.y + 0.45, L.z, 0.06, dk, [K.PLAIN, 0, 3, 0]);
+  g.box(L.x, L.y - 0.02, L.z, 0.24, 0.24, 0.42, ang, col('#FFD9A0'), [K.LAMP, 0, 3, 0], { topCol: dk, topPar: [K.PLAIN, 0, 3, 0] });
 }
 
 // פרגולה מעץ על הגג, ליד חדר היציאה
