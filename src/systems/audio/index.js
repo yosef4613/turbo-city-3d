@@ -21,7 +21,7 @@
 import { STATIONS as FB_STATIONS } from './fallback.js';
 import { createAudioBus } from './lib/bus.js';
 import { createSfx } from './lib/mixer.js';
-import { ONE, LOOP } from './lib/sfxlib.js';
+import { ONE, LOOP, warmNoise } from './lib/sfxlib.js';
 import { registerMore } from './sfx_more.js';
 import { createRadio } from './radio.js';
 import { createComposer } from './lib/composer.js';
@@ -66,7 +66,7 @@ export default function create() {
   let composerList = FB_COMPOSERS.map((s) => ({ ...s, titles: [] }));   // התחנות של המלחין (radio.js): קול טורבו, והגיבויים klasi→classic, simcha
   let mode = 'play', driving = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
-  const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0 };
+  const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
   const placed = new Map(); // placeMusic: ידית → { g, player }
   const envBox = { env: null };
 
@@ -106,7 +106,9 @@ export default function create() {
   const musicVol = () => { const c = (v) => Math.pow(Math.max(0, Math.min(1, Number.isFinite(+v) ? +v : 0.8)), 1.6); return c(ctx.settings.get('volumeMaster')) * c(ctx.settings.get('volumeMusic')); };
   const charOf = (id, def) => ((voices && voices.line(id)) || {}).char || def || 'mordechai';
   const textOf = (id) => hostLines.get(id) || ((voices && voices.line(id)) || {}).text || null;
-  const measure = (fn) => { const t = performance.now(); try { return fn(); } finally { const d = performance.now() - t; perf.ms += d; if (d > perf.tickMax) perf.tickMax = d; } };
+  const measure = (fn) => { const t = performance.now(); try { return fn(); } finally { const d = performance.now() - t; perf.ms += d; if (d > perf.tickMax) perf.tickMax = d; if (d > 8) slow(d); } };
+  // פרוסות ארוכות (> 8 מ"ש): כמה, והחמש הארוכות — כדי להבדיל בין קפיצה בודדת (GC, מחשב עמוס) לפרוסה שחוזרת
+  function slow(d) { perf.over8++; perf.top.push(Math.round(d * 10) / 10); perf.top.sort((a, b) => b - a); perf.top.length = Math.min(perf.top.length, 5); }
   const warn = (e) => { if (ctx) ctx.warn('audio:', e && e.message ? e.message : String(e)); };
 
   /* ---------- הקשר השמע ---------- */
@@ -147,9 +149,12 @@ export default function create() {
     radio.setActive(radioLive());
     applyMode();
     pumpTimer = setInterval(() => measure(pump), 100);
+    // הרעשים של האפקטים (מנוע, צמיגים, רוח) — מחממים בפרוסות בזמן פנוי, לא בשימוש הראשון (r3-voice: ~20 מ"ש ברצף)
+    const warmed = warmNoise(ac, () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 200 }) : setTimeout(r, 0)))).catch(warn);
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     ctx.emit('audio:unlocked', {});
-    if (demoMode) demo.start();
+    // רצף הבדיקה מתחיל אחרי החימום — כמו במשחק, שבו הלחיצה הראשונה (והחימום) קורים בתפריט / בסרט, הרבה לפני הנסיעה
+    if (demoMode) warmed.then(() => { if (A) demo.start(); });
   }
   function applyVolumes() {
     for (const c of ytAll()) c.applyVolume();
@@ -807,7 +812,7 @@ export default function create() {
       out.amb = amb.state();
       out.planes = planes.stats();
       out.voice = { current: voices.current(), ...voices.stats() };
-      out.cpu = { msPerSec: r2((perf.totMs / Math.max(1, perf.totT)) * 1000), peakMsPerSec: r2(perf.peakSec), msPerFrame: r2((perf.totMs / Math.max(1, perf.totT)) * 1000 / 60), maxTickMs: r2(perf.max) };
+      out.cpu = { msPerSec: r2((perf.totMs / Math.max(1, perf.totT)) * 1000), peakMsPerSec: r2(perf.peakSec), msPerFrame: r2((perf.totMs / Math.max(1, perf.totT)) * 1000 / 60), maxTickMs: r2(perf.max), over8: perf.over8 + ((radio && radio.stats().over8) || 0), top: perf.top.slice() };
       if (demo) out.demo = demo.state();
       return out;
     },

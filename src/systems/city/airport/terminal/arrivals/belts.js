@@ -174,6 +174,9 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     b.emitT -= dt;
     if (b.emitT > 0) return;
     b.emitT = EVERY;
+    // יש מקום? (הסרט לא מלא, והמזוודה הקודמת כבר התקדמה במסוע ההזנה) — רק אז לוקחים את המזוודה הבאה מהתור
+    if (b.list.length >= b.cap) return;
+    for (const o of b.list) if (o.feed && o.f < 0.3) return;
     let fid = null;
     if (b.pend > 0) { b.pend--; fid = 'cart'; }
     else {
@@ -184,11 +187,10 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       }
     }
     if (!fid) return;
-    // יש מקום בנקודת הנחיתה?
-    const j = JOIN(b);
-    for (const o of b.list) if (o.feed || Math.abs(((o.s - j + b.Lp * 1.5) % b.Lp) - b.Lp / 2) < GAP * 1.2) { if (!o.feed || o.f < 0.6) return; }
-    addBag(b, false, 0, (fnv(fid) + (emitted.get(fid) || b.pend) * 977) >>> 0, fid);
+    b.seq = (b.seq || 0) + 1;
+    addBag(b, false, 0, (fnv(fid) + b.seq * 977) >>> 0, fid);
   }
+
 
   // הלוחות שעל הלולאות חוזרים על עצמם כל SLAT מטר: 32 שלבים מחושבים פעם אחת, ובכל צעד — העתקה אחת של מערך
   const PH = 32;
@@ -201,17 +203,26 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       m4.compose(v, q, sc); m4.toArray(phaseTab, (k * loopN + b.l0 + i) * 16);
     }
   }
-  let off = 0;
+  let off = 0, lastNow = 0;
   const api = {
     belts,
     gates,
     tex,
     uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / 1024, 1 - (r[1] + r[3]) / 512, (r[0] + r[2]) / 1024, 1 - r[1] / 512]; },
     prefill,
+    // סרט "פעיל": יש עליו מזוודות, מזוודות בדרך מעגלה, או טיסה שנחתה ובדרך אליו — רק שם עומדים נוסעים ומחכים
+    activeBelt(n) {
+      const b = belts.find((x) => x.c.n === n);
+      if (!b) return false;
+      if (b.list.length || b.pend > 0) return true;
+      const now = lastNow;
+      return getFlights().some((f) => f.kind === 'arr' && beltOfGate(f.gate) === n && (beltStatus(f, now) === 'way' || beltStatus(f, now) === 'belt'));
+    },
     // מזוודות מעגלות המטען (שירותי הקרקע): לפי שער → סרט
     addFromCart(gate, n) { const b = belts.find((x) => x.c.n === beltOfGate(gate)); if (b) b.pend += Math.max(0, Math.min(60, n | 0)); return !!b; },
     // takers: [{x, z, belt, ready, take(colorHex)}] — נוסעים שמחכים ליד הסרט
     update(dt, now, active, takers = []) {
+      lastNow = now;
       const m = Math.floor(now); if (active && m !== lastMin) { lastMin = m; paintBoards(m); }   // הלוחות — רק כשרואים את המפלס
       // השערים האוטומטיים — תמיד (זול)
       let fl = false;

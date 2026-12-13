@@ -48,11 +48,15 @@ const FRAME_SIT = [0.2, 0.9, -0.4];
 export const NPC_SIT = { seatH: 0.46, deskY: 0.76, deskEdgeZ: -0.32, handZ: -0.45, footZ: -0.45 };
 
 const STATES = ['stand', 'walk', 'sit'], SIDES = ['L', 'R'];
+// ריצה קלה מעל 2.2 מ'/שנ' (החבר שמדביק את יוסף)
+const runOf = (v) => smooth(2.2, 3.6, v);
 const IK_KEYS = ['ikLx', 'ikLy', 'ikLz', 'ikRx', 'ikRy', 'ikRz'];
 const BODY_KEYS = POSE_KEYS.filter((k) => !IK_KEYS.includes(k) && k !== 'ikLw' && k !== 'ikRw');
 
+// ברכב (r3-companion-riders): נשענים לאחור על המשענת, הידיים על הירכיים, המבט אל הדרך
+export const NPC_CAR = { lapY: 0.6, lapZ: -0.24, lapX: 0.13 };
 // ---------- הישיבה (כיסא, זקוף; אמות הידיים על השולחן) ----------
-function chairPose(p, t, rest) {
+function chairPose(p, t, rest, car) {
   const br = Math.sin(t * 1.5);
   p.hx = 0; p.hy = 0.495; p.hz = 0.035; p.hp = -0.06; p.hyaw = 0; p.hr = 0;
   p.sp = 0.12 + 0.006 * br; p.sy = 0; p.sr = 0; p.cp = 0.15 + 0.01 * br; p.cy = 0; p.cr = 0;
@@ -66,6 +70,14 @@ function chairPose(p, t, rest) {
   p.ikLw = 1; p.ikLx = -0.19; p.ikLy = NPC_SIT.deskY + 0.03; p.ikLz = NPC_SIT.handZ;
   p.ikRw = 1; p.ikRx = 0.19; p.ikRy = NPC_SIT.deskY + 0.03; p.ikRz = NPC_SIT.handZ + 0.01;
   p.elbL = -0.1; p.elbR = 0.1;
+  if (car) {
+    // גב אל המשענת, ראש ישר; כפות הידיים על הירכיים
+    p.hz = 0.06; p.hp = -0.12; p.sp = -0.03 + 0.005 * br; p.cp = 0.02 + 0.008 * br; p.np = 0.02; p.hdp = 0.02;
+    p.ikLx = -NPC_CAR.lapX; p.ikLy = NPC_CAR.lapY; p.ikLz = NPC_CAR.lapZ;
+    p.ikRx = NPC_CAR.lapX; p.ikRy = NPC_CAR.lapY; p.ikRz = NPC_CAR.lapZ + 0.01;
+    p.elbL = -0.25; p.elbR = 0.25;
+    p.aLhp = p.aRhp = 0.45; p.aLhr = p.aRhr = 0.15;
+  }
   return p;
 }
 
@@ -89,6 +101,10 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let t = 0;
   let talkOn = false, tk = 0; // דיבור: מטרה, ומשקל מוחלק
   let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
+  let pointOn = false, pw = 0, pointSide = 1; // הצבעה קדימה (החבר ברכב מראה משהו בדרך): מטרה, משקל, יד (1 = ימין)
+  let car = false; // ישיבה ברכב במקום ליד שולחן
+  // מחוות קצרות (jobs/taxi.js): 'brace' — נאחז בשתי ידיים · 'watch' — מסתכל בשעון שביד שמאל · 'thanks' — יד על הלב והנהון
+  let gKind = null, gUntil = 0, gw = 0, gShow = null;
   // מבט
   let lookYT = 0, lookPT = 0, lookY = 0, lookP = 0, lookYv = 0, lookPv = 0;
   // הליכה
@@ -164,8 +180,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     const inner = 1 - smooth(0.2, 0.3, x);
     z = Math.min(z, lerp(0.2, -0.24, chestH * inner));
     if (wSit > 0.01) {
-      // מעל השולחן — לא דרכו
-      if (z < NPC_SIT.deskEdgeZ + 0.04) y = Math.max(y, lerp(-1, NPC_SIT.deskY + 0.08, wSit));
+      // מעל השולחן — לא דרכו (ברכב אין שולחן: מעל הירכיים)
+      if (car) y = Math.max(y, lerp(-1, NPC_CAR.lapY + 0.1, wSit));
+      else if (z < NPC_SIT.deskEdgeZ + 0.04) y = Math.max(y, lerp(-1, NPC_SIT.deskY + 0.08, wSit));
     }
     tmp[0] = sx * x; tmp[1] = y; tmp[2] = z;
     return tmp;
@@ -191,13 +208,18 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     // דיבור
     tk = talkOn ? Math.min(1, tk + dt / 0.45) : Math.max(0, tk - dt / 0.6);
     wv = waveOn && st === 'stand' ? Math.min(1, wv + dt / 0.4) : Math.max(0, wv - dt / 0.5);
+    pw = pointOn && st !== 'walk' ? Math.min(1, pw + dt / 0.35) : Math.max(0, pw - dt / 0.5);
+    const gOn = gKind && t < gUntil;
+    if (gOn) gShow = gKind;
+    gw = gOn ? Math.min(1, gw + dt / 0.25) : Math.max(0, gw - dt / 0.4);
+    if (!gOn && gw <= 0) gShow = null;
     // מבט (מרוסן, קריטי)
     const lw = 7;
     lookYv += (lw * lw * (lookYT + glance - lookY) - 2 * lw * lookYv) * dt; lookY += lookYv * dt;
     lookPv += (lw * lw * (lookPT - lookP) - 2 * lw * lookPv) * dt; lookP += lookPv * dt;
     // הליכה
     walkSpeed += (walkSpeedT - walkSpeed) * Math.min(1, dt * 3);
-    if (W.walk > 0 || st === 'walk') phase = (phase + (walkSpeed / GAIT.cycle(walkSpeed, 0)) * dt) % 1;
+    if (W.walk > 0 || st === 'walk') phase = (phase + (walkSpeed / GAIT.cycle(walkSpeed, runOf(walkSpeed))) * dt) % 1;
     // העברת משקל
     if (t >= shiftNext) {
       shiftT = rnd() < 0.5 ? rand(-1, -0.4) : rand(0.4, 1);
@@ -235,7 +257,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       const g = gestureTarget(side, wSit);
       // יד לא פעילה: חוזרת למקום נח (תלויה, או מונחת על השולחן) — שהמעבר יהיה רציף
       const a = act[side];
-      const rx = lerp(sx * 0.23, sx * 0.19, wSit), ry = lerp(0.93, NPC_SIT.deskY + 0.03, wSit), rz = lerp(-0.07, NPC_SIT.handZ, wSit);
+      const rx = lerp(sx * 0.23, sx * (car ? NPC_CAR.lapX : 0.19), wSit), ry = lerp(0.93, car ? NPC_CAR.lapY : NPC_SIT.deskY + 0.03, wSit), rz = lerp(-0.07, car ? NPC_CAR.lapZ : NPC_SIT.handZ, wSit);
       springStep(spr[side], lerp(rx, g[0], a), lerp(ry, g[1], a), lerp(rz, g[2], a), dt, S.stiff * (0.8 + 0.4 * energy));
     }
     // פה: הברות (סכום סינוסים) בתוך מעטפת של מילים והפסקות
@@ -275,8 +297,8 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     const sum = ws + ww + wt || 1;
     ws /= sum; ww /= sum; wt /= sum;
     if (ws > 0) { standPose(pStand); applyPosture(pStand, posture); pStand.hy -= 0.025 * posture; }
-    if (ww > 0) { gaitPose(pWalk, phase, walkSpeed, 0, 0, t); applyPosture(pWalk, posture * 0.8); pWalk.hy -= 0.015 * posture; }
-    if (wt > 0) { chairPose(pSit, t + ofs, REST_HAND); applyPosture(pSit, posture * 0.6); }
+    if (ww > 0) { gaitPose(pWalk, phase, walkSpeed, runOf(walkSpeed), 0, t); applyPosture(pWalk, posture * 0.8); pWalk.hy -= 0.015 * posture; }
+    if (wt > 0) { chairPose(pSit, t + ofs, REST_HAND, car); applyPosture(pSit, posture * 0.6); }
     // מיזוג: גוף — סכום משוקלל; מטרות IK — משוקללות גם במשקל ה-IK של כל תנוחה (בלי "זבל" של תנוחה בלי IK)
     for (let i = 0; i < BODY_KEYS.length; i++) {
       const k = BODY_KEYS[i];
@@ -353,6 +375,50 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       pose.aRhp = lerp(pose.aRhp, -0.1, e); pose.aRhr = lerp(pose.aRhr, 0.9 + 0.25 * sw, e);
       pose.cr -= 0.03 * e; pose.hdp -= 0.06 * e;
     }
+    // הצבעה: יד מושטת קדימה ומעט למעלה (מבעד לשמשה), אצבע אל הדרך; גוף מעט קדימה
+    if (pw > 0.001) {
+      const e = ease(pw), sw = 0.015 * Math.sin(t * 2.3);
+      const sd = pointSide > 0 ? 'R' : 'L', sx = pointSide > 0 ? 1 : -1;
+      const kw = sd === 'L' ? 'ikLw' : 'ikRw', ix = sd === 'L' ? 'ikLx' : 'ikRx', iy = sd === 'L' ? 'ikLy' : 'ikRy', iz = sd === 'L' ? 'ikLz' : 'ikRz';
+      const w0 = pose[kw] * (1 - e), wn = w0 + e;
+      const tx = sx * (0.12 + sw), ty = (wt > 0.5 ? 1.0 : 1.32) + sw, tz = wt > 0.5 ? -0.5 : -0.52;
+      pose[ix] = (pose[ix] * w0 + tx * e) / wn; pose[iy] = (pose[iy] * w0 + ty * e) / wn; pose[iz] = (pose[iz] * w0 + tz * e) / wn;
+      pose[kw] = wn;
+      const ek = sd === 'L' ? 'elbL' : 'elbR';
+      pose[ek] = lerp(pose[ek], sx * 0.35, e);
+      const hp = sd === 'L' ? 'aLhp' : 'aRhp', hr = sd === 'L' ? 'aLhr' : 'aRhr';
+      pose[hp] = lerp(pose[hp], 0.05, e); pose[hr] = lerp(pose[hr], 0.2, e);
+      pose.cp += 0.04 * e; pose.cy -= sx * 0.06 * e;
+    }
+    // מחווה קצרה (מעל הכול): המטרות של היד ביחס לגובה האגן (pose.hy) — עובד בעמידה ובישיבה
+    if (gw > 0.001 && gShow) {
+      const e = ease(gw);
+      const put = (sd, x, y, z, elb) => {
+        const kw = sd === 'L' ? 'ikLw' : 'ikRw', ix = sd === 'L' ? 'ikLx' : 'ikRx', iy = sd === 'L' ? 'ikLy' : 'ikRy', iz = sd === 'L' ? 'ikLz' : 'ikRz';
+        const w0 = pose[kw] * (1 - e), wn = w0 + e;
+        pose[ix] = (pose[ix] * w0 + x * e) / wn; pose[iy] = (pose[iy] * w0 + y * e) / wn; pose[iz] = (pose[iz] * w0 + z * e) / wn;
+        pose[kw] = wn;
+        const ek = sd === 'L' ? 'elbL' : 'elbR';
+        pose[ek] = lerp(pose[ek], elb, e);
+      };
+      const hy = pose.hy;
+      if (gShow === 'brace') {
+        // נאחז: שתי הידיים קדימה וקצת למעלה (ידית / לוח המחוונים), גב נצמד לאחור, ראש מתכווץ
+        const j = Math.sin(t * 23) * 0.006;
+        put('L', -0.2, hy + 0.36 + j, -0.4, -0.35); put('R', 0.2, hy + 0.36 - j, -0.4, 0.35);
+        pose.cp -= 0.08 * e; pose.hdp += 0.06 * e;
+      } else if (gShow === 'watch') {
+        // מסתכל בשעון: שורש כף יד שמאל מורם לפני החזה, הראש מוטה אליו
+        put('L', -0.04, hy + 0.5, -0.27, -0.6);
+        pose.aLhr = lerp(pose.aLhr, -0.9, e);
+        pose.hdp += 0.32 * e; pose.np += 0.12 * e; pose.hdy += 0.18 * e;
+      } else if (gShow === 'thanks') {
+        // תודה: יד ימין על הלב, הנהון קטן
+        put('R', -0.05, hy + 0.34, -0.16, 0.5);
+        const nod = Math.max(0, Math.sin(t * 5));
+        pose.hdp += (0.1 + 0.08 * nod) * e; pose.cp += 0.06 * e;
+      }
+    }
     // מבט: ראש, צוואר, מעט חזה
     pose.hdy += lookY * 0.58; pose.ny += lookY * 0.3; pose.cy += lookY * 0.12;
     pose.hdp -= lookP * 0.62; pose.np -= lookP * 0.38;
@@ -368,11 +434,18 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     talking: () => talkOn,
     wave(on) { waveOn = !!on; },
     waving: () => waveOn,
+    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks'); null — מפסיקים
+    gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return; } gKind = kind; gUntil = t + Math.max(0.2, sec); },
+    gesturing: () => (gw > 0.05 ? gShow : null),
     setLook(yaw, pitch) { lookYT = clamp(+yaw || 0, -1.1, 1.1); lookPT = clamp(+pitch || 0, -0.5, 0.5); },
-    setWalk(speed) { walkSpeedT = clamp(+speed || 0, 0.4, 2.0); },
+    setWalk(speed) { walkSpeedT = clamp(+speed || 0, 0.4, 4.5); },
+    point(on, side) { pointOn = !!on; if (side === 'L' || side === -1) pointSide = -1; else if (side === 'R' || side === 1) pointSide = 1; },
+    pointing: () => pointOn,
+    // 'car' — ישיבה ברכב (ידיים על הירכיים, גב למשענת) · 'chair' — ליד שולחן (ברירת המחדל)
+    setSeat(mode) { car = mode === 'car'; },
     update,
     apply,
     pose,
-    snapshot: () => ({ state: st, talking: talkOn, waving: waveOn, t: Math.round(t * 1000) / 1000, gesture: styleName }),
+    snapshot: () => ({ state: st, talking: talkOn, waving: waveOn, gesture2: gw > 0.05 ? gShow : null, t: Math.round(t * 1000) / 1000, gesture: styleName }),
   };
 }

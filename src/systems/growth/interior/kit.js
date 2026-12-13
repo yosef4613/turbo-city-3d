@@ -7,6 +7,7 @@ import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
 import { carGeo, liftGeo, mechanic } from '../../city/growth/props3d.js';
+import { occludable } from '../../../shared/interior_cam.js';
 
 export const FACE = { door: Math.PI, back: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 const P0 = [KK.PLAIN, 0, 3, 0];
@@ -19,6 +20,7 @@ function mats() {
   const glass = new THREE.MeshStandardMaterial({ color: 0xcfeaf6, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.65 });
   main.fog = glow.fog = glass.fog = metal.fog = false;
+  occludable(main); occludable(metal); // r3-interior-cam: מה שבין מצלמת הפנים ליוסף — שקוף
   MATS = { main, glow, glass, metal };
   return MATS;
 }
@@ -52,6 +54,7 @@ export function createKit({ layer, stage, place }) {
   let gcur = L0.group;
   group.name = 'garage-interior-' + place + '-' + stage;
   const segs = [], boxes = [], anims = [], lights = [], parts = new Set();
+  const rooms = []; // r3-interior-cam: [x0,z0,x1,z1,h] — גובה התקרה למצלמת הפנים (ceilingAt)
   let lightN = 0;
   const C = (c) => (typeof c === 'string' || typeof c === 'number' ? col(c) : c);
   const pick = (o) => (o && o.glow ? glow : o && o.metal ? metal : geo);
@@ -81,6 +84,7 @@ export function createKit({ layer, stage, place }) {
     // חדר מלבני: קירות פנימיים (פונים פנימה) עם פתחים. doors: [{side:'front'|'back'|'left'|'right', a, b, h}] —
     // a..b בקואורדינטות מוחלטות: x בצלעות front (z0) / back (z1), ‏z בצלעות left (x0) / right (x1). both — גם הצד החיצוני (outer)
     room(x0, z0, x1, z1, h, o = {}) {
+      rooms.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), h]);
       const wc = o.wall || '#e8e4dc', dd = o.doors || [];
       // כל צלע: [ציר, קבוע, מ, עד, כיוון (+1/‎-1 — כך שהנורמל פונה פנימה)]
       const sides = { front: ['x', z0, x0, x1, 1], back: ['x', z1, x0, x1, -1], left: ['z', x0, z0, z1, -1], right: ['z', x1, z0, z1, 1] };
@@ -205,6 +209,9 @@ export function createKit({ layer, stage, place }) {
     },
     showLevels(pred) { for (const [n, L] of LV) L.group.visible = !!pred(n); },
     colliders: () => ({ segs, boxes }),
+    // r3-interior-cam: גובה התקרה מעל הרצפה בנקודה — החדר הנמוך שמכיל אותה (מחוץ לכל חדר — def). יחסי לקומה: גם בשלב רב־קומתי
+    // (stage5 מזיז כל קומה ב-dy, ו-K.room נרשם בגובה של הקומה עצמה)
+    ceilingAt(x, z, def = 6) { let c = null; for (const r of rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3] && (c == null || r[4] < c)) c = r[4]; return c == null ? def : c; },
     parts: () => [...parts],
     stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.geo.count + L.glow.count + L.metal.count, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: lights.length, moving: anims.length, colliders: segs.length + boxes.length }),
     // ---- בסוף ----

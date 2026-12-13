@@ -343,6 +343,8 @@ const lit = { km: 0, darkKm: 0 };
     if (classicD.has(d)) heads.push([l[0], l[1], 12.5 * 0.7]);
     else heads.push([l[0] + Math.sin(l[2]) * 1.75, l[1] - Math.cos(l[2]) * 1.75, 19 * 0.65]);
   }
+  // (r3-rail) תאורה מתחת לסיפון הרכבת, איפה שהגשר עובר מעל רחוב מואר (city/rail.js — כתם אור בגובה ~6 מ')
+  for (const l of (world.rail && world.rail.lights) || []) heads.push([l[0], l[1], 12]);
   for (const a of world.areas || []) {
     if (a.kind !== 'plaza' || !a.poly) continue;
     for (const p of a.poly) heads.push([p[0], p[1], 12.5 * 0.7]); // (כיכרות — פנסים לאורך השוליים; קירוב גס)

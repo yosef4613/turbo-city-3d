@@ -136,7 +136,7 @@ async function logic() {
       if (M.active()) M.abort();
       window.__run(10);
       for (const id of N.list()) N.despawn(id);
-      window.__log = [];
+      window.__log = []; window.__vw = null;
       M.start(c.id, { force: true, from: c.from });
       let conv = false, spawned = false, idx0 = null;
       const n = window.__run(4000, () => {
@@ -152,6 +152,13 @@ async function logic() {
         } else if (a.need && a.index === c.from) {   // שלב שצריך רכב לפני השיחה — נותנים אחד
           const p = P.position(); const vid = a.needVid || V.spawn('minivan', { x: p.x + 4, z: p.z, heading: 0 });
           window.__foot(); P.teleport(V.get(vid).x + 2, V.get(vid).z, 0); T.step(3); P.enter(vid); T.step(30);
+        }
+        // שלב "בדיקה" (inspect, int-205): הולכים ברגל אל החפץ ולוחצים E — ואז נשמעות השורות
+        if (a.type === 'inspect' && a.index === c.from && !(window.__vw && window.__vw.pressed)) {
+          if (P.vehicle()) { P.exit(); T.step(40); }
+          const tg = a.target;
+          if (tg) { P.teleport(tg.x + 0.8, tg.z + 0.8, 0); T.step(5); }
+          if (M.trigger('interact')) window.__vw = { pressed: true };
         }
         if (N.conversing() !== null) conv = true;
         if (N.get(c.char)) spawned = true;

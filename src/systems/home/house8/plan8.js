@@ -1,0 +1,280 @@
+// בית השחקן — מחולל הפנים: חדרים → קירות פנימיים, דלתות ומעברים פתוחים, ריהוט ונקודות פעולה. הועתק מהמשחק הקודם
+// (074zz7_home_in_data.js HIN.gen / tpl / K / reach / blocked — "אותו קוד בדף התוכנית ובמשחק") והותאם:
+//   · הפריסה (החדרים, הדלת, המדרגות) — לפי רמת החוץ (גודל הבניין); הריהוט, הפלטה והאיכות — לפי רמת הפנים (t).
+//   · לפי הכללים: בלי טלוויזיה ובלי קולנוע — "tv" → מזנון / שידת איפור / ספרייה, "console" → שולחן שחמט, "arcade" → כדורגל שולחן,
+//     "cinema" → hobby (חדר הדגמים: ויטרינות ושולחן דגמים).
+// הקואורדינטות: מטרים במרחב הבניין — x מזרחה, y דרומה, 0,0 = הפינה הצפון-מערבית (כמו במקור).
+import { PAL, ROOM_NAME } from './levels.js';
+
+export const WT = 0.16, DW = 1.0;
+const CIRC = { entry: 1, hall: 1, living: 1, lounge: 1 };
+
+// סוגי הריהוט: [רוחב לאורך הקיר, עומק, גובה, הפעולה]
+export const K = {
+  cot1: [1, 2, 0.55, 'sleep'], cot2: [1.6, 2.1, 0.55, 'sleep'], cot3: [2, 2.2, 0.6, 'sleep'], night: [0.5, 0.45, 0.55], wardrobe: [1, 0.62, 2.2, 'wear'], mirror: [0.7, 0.12, 1.85, 'wear'],
+  shoes: [1, 0.38, 1.1, 'wear'], shoewall: [2.2, 0.4, 2.1, 'wear'], ottoman: [0.9, 0.55, 0.45], fridge: [0.8, 0.7, 2, 'fridge'], stove: [0.8, 0.65, 0.92, 'cook'], sink: [1, 0.65, 0.92],
+  counter: [1.2, 0.65, 0.92], pantry: [0.8, 0.6, 2.1, 'fridge'], island: [2, 1, 0.92, 'cook'], table2: [0.8, 0.8, 0.75, 'eat'], table4: [1.4, 0.9, 0.75, 'eat'], table6: [2, 1, 0.75, 'eat'],
+  table8: [2.6, 1.1, 0.75, 'eat'], table10: [3.2, 1.2, 0.75, 'eat'], chair: [0.48, 0.48, 0.95], sofa: [2.1, 0.9, 0.85, 'sit'], sofa3: [2.6, 0.95, 0.85, 'sit'], arm: [0.9, 0.9, 0.9, 'sit'],
+  coffee: [1.1, 0.6, 0.42], cabinet: [1.7, 0.45, 0.85, 'shelf'], vanity: [1.1, 0.5, 0.78, 'wear'], fire: [1.6, 0.55, 1.3, 'sit'], desk: [1.4, 0.7, 1.15, 'work'], dchair: [0.55, 0.55, 1],
+  books: [1.1, 0.36, 2.05, 'read'], trophy: [1.5, 0.42, 1.95, 'trophy'], vitrine: [1.4, 0.5, 1.65, 'shelf'], shelf: [1.1, 0.4, 1.6, 'shelf'], tools: [1.2, 0.5, 2, 'tools'], rods: [0.9, 0.3, 1.85, 'tools'],
+  pingpong: [1.5, 2.7, 0.78, 'play'], cue: [1.4, 2.5, 0.85, 'play'], foosball: [0.75, 1.4, 0.92, 'play'], chess: [0.8, 0.8, 0.75, 'play'], tread: [0.85, 1.8, 1.25, 'gym'], bench: [0.6, 1.4, 0.5, 'gym'],
+  weights: [1.2, 0.45, 1.3, 'gym'], minis: [2.2, 1.1, 0.9, 'view'], tub: [0.8, 1.7, 0.6, 'wash'], rain: [0.95, 0.95, 2, 'wash'], wc: [0.42, 0.62, 0.75], basin: [0.7, 0.45, 0.9, 'wash'],
+  plant: [0.5, 0.5, 1.3], lamp: [0.4, 0.4, 1.6], coat: [0.5, 0.5, 1.8], shoebench: [1.1, 0.4, 0.48], panel: [0.7, 0.12, 1.5, 'house'], mat: [1.2, 0.6, 0.02, 'exit'], rug: [2, 1.4, 0.01],
+  chairs2: [1.6, 0.7, 0.9, 'view'], stairs: [1.1, 3, 2.6, 'stairs'], turntable: [4.6, 4.6, 0.25, 'car'], ddesk: [2.4, 0.8, 1.25, 'design'], swatch: [2.4, 0.12, 2, 'design'], chand: [1, 1, 0.01],
+  statue: [0.7, 0.7, 1.9], piano: [1.5, 1.4, 1.1, 'play'], snack: [1.6, 0.6, 1.05, 'eat'],
+};
+
+// מה כתוב ליד כל פריט שאפשר לעשות בו משהו (HIN.KL / ACT_HE)
+export const KL = {
+  wardrobe: 'להתלבש — הארון', mirror: 'להתלבש — המראה', shoes: 'להתלבש — הנעליים', shoewall: 'להתלבש — קיר הנעליים', vanity: 'להתלבש — שידת האיפור', fridge: 'המקרר', pantry: 'המזווה',
+  stove: 'לבשל', island: 'לבשל — האי', table2: 'לאכול', table4: 'לאכול', table6: 'לאכול', table8: 'לאכול', table10: 'לאכול', snack: 'לאכול — הבר', sofa: 'לשבת', sofa3: 'לשבת',
+  arm: 'לשבת — הכורסה', fire: 'לשבת ליד האח', desk: 'המחשב — עבודות', books: 'יומן המשימות', trophy: 'הגביעים', vitrine: 'מה שקנית — הוויטרינה', shelf: 'מה שקנית — המדף',
+  cabinet: 'המזנון', tools: 'הציוד — ארון הכלים', rods: 'הציוד — החכות', pingpong: 'לשחק פינג־פונג', cue: 'לשחק ביליארד', foosball: 'לשחק כדורגל שולחן', chess: 'לשחק שחמט',
+  piano: 'לנגן בפסנתר', tread: 'להתאמן — הליכון', bench: 'להתאמן — ספסל', weights: 'להתאמן — משקולות', minis: 'הדגמים', tub: 'אמבטיה', rain: 'להתרענן', basin: 'לשטוף פנים',
+  chairs2: 'המרפסת — הנוף', panel: 'לוח הבית', mat: 'לצאת', turntable: 'הסטודיו — עיצוב הרכב', ddesk: 'הסטודיו — עיצוב הבית', swatch: 'הסטודיו — עיצוב הבית',
+  cot1: 'לישון', cot2: 'לישון', cot3: 'לישון', stairs: 'מדרגות',
+};
+
+// התבנית: מה כל חדר מקבל, לפי הסוג והרמה t
+function tpl(type, t, ctx) {
+  const I = [], add = (k, w, a, o) => I.push(Object.assign({ k, w, a: a || 'c' }, o || {}));
+  switch (type) {
+    case 'entry': add('mat', 'DOOR'); add('panel', 'S', 's'); add('coat', 'W', 's'); add('shoebench', 'E', 'e'); if (t >= 3) add('plant', 'N', 's'); if (t >= 6) add('statue', 'N', 'e'); if (t >= 7) add('chand', 'C'); if (t >= 2 && !ctx.display) add('shelf', 'N', 'c'); break;
+    case 'hall': add('plant', 'N', 'e'); if (t >= 5) add('lamp', 'S', 'e'); break;
+    case 'kitchen': add('fridge', 'N', 'e'); add('stove', 'N', 'c'); add('sink', 'N', 's'); add('counter', 'N', 's'); add('counter', 'N', 'e'); if (t >= 4) add('pantry', 'S', 'e'); if (t >= 3) add('island', 'C'); if (t === 1) add('shelf', 'E', 'e'); break;
+    case 'dining': add(t >= 8 ? 'table10' : t >= 6 ? 'table8' : t >= 4 ? 'table6' : t >= 2 ? 'table4' : 'table2', 'C'); if (t >= 5) add('snack', 'N', 'c'); if (t >= 6) add('chand', 'C'); add('plant', 'S', 'e'); break;
+    case 'living': add('cabinet', 'N', 'c'); add(t >= 4 ? 'sofa3' : 'sofa', 'C', null, { face: 'N', oy: 0.15 }); add('coffee', 'C', null, { oy: -0.08 }); add('rug', 'C', null, { oy: 0 }); if (t >= 2) add('arm', 'E', 'c'); if (t >= 5) add('fire', 'W', 'c'); if (t >= 6) add('books', 'S', 's'); add('plant', 'N', 's'); add('lamp', 'S', 'e'); if (t >= 8) add('piano', 'W', 's'); if (t >= 7) add('chand', 'C'); break;
+    case 'lounge': add('books', 'N', 'c'); add('sofa', 'C', null, { face: 'N', oy: 0.15 }); add('coffee', 'C', null, { oy: -0.08 }); add('rug', 'C'); if (t >= 7) add('chess', 'S', 'c'); add('plant', 'N', 'e'); break;
+    case 'master': add(t >= 5 ? 'cot3' : t >= 2 ? 'cot2' : 'cot1', 'N', 'c', { night: 1, alt: ['cot2', 'cot1'] }); add('rug', 'C', null, { oy: 0.25 }); if (!ctx.closet) { add('wardrobe', 'E', 's'); add('mirror', 'E', 'e'); } if (t >= 5 && ctx.h >= 3.8) add('vanity', 'S', 'c'); if (t >= 4 && ctx.w >= 4.6) add('arm', 'W', 'e'); add('lamp', 'S', 's'); break;
+    case 'guest': add('cot2', 'N', 'c', { night: 1, alt: ['cot1'] }); add('wardrobe', 'E', 's'); add('rug', 'C', null, { oy: 0.25 }); add('plant', 'S', 'e'); break;
+    case 'closet': { const n = Math.max(2, Math.min(6, Math.floor((ctx.w - 0.6) / 1.05))); for (let i = 0; i < n; i++) add('wardrobe', 'N', i % 2 ? 'e' : 's'); add('mirror', 'W', 'c'); add('ottoman', 'C'); if (t >= 3) add('shoes', 'E', 's'); if (t >= 6) add('shoewall', 'S', 'c'); if (t >= 5) add('shoes', 'E', 'e'); break; }
+    case 'wet': if (t >= 3 && ctx.w >= 2.6) add('tub', 'W', 's'); else add('rain', 'W', 's'); add('basin', 'N', 'e'); add('wc', 'E', 'e'); add('plant', 'S', 'e'); break;
+    case 'office': add('desk', 'N', 'c', { chair: 1 }); add('books', 'W', 's'); if (t >= 3) add('trophy', 'E', 's'); add('plant', 'S', 'e'); break;
+    case 'storage': add('tools', 'N', 's'); add('rods', 'N', 'e'); add('shelf', 'E', 's'); if (t >= 5) add('shelf', 'W', 'e'); break;
+    case 'game': if (t >= 5) add('cue', 'C'); else add('pingpong', 'C'); if (t >= 6) add('foosball', 'N', 's'); add('chess', 'S', 'c'); add('plant', 'S', 'e'); break;
+    case 'gym': add('tread', 'N', 's'); add('bench', 'C'); add('weights', 'N', 'e'); add('mirror', 'E', 'c', { act: null }); break;
+    case 'hobby': add('minis', 'C'); add('vitrine', 'N', 's'); add('vitrine', 'N', 'e'); add('shelf', 'E', 'c'); add('plant', 'S', 'e'); break;
+    case 'library': add('books', 'N', 's'); add('books', 'N', 'e'); add('books', 'E', 'c'); add('arm', 'C', null, { ox: -0.15 }); add('lamp', 'C', null, { ox: 0.12 }); break;
+    case 'trophy': add('trophy', 'N', 's'); add('trophy', 'N', 'e'); if (ctx.w >= 5) add('trophy', 'N', 'c'); add('statue', 'C'); add('plant', 'S', 'e'); break;
+    case 'display': add('vitrine', 'N', 's'); add('vitrine', 'N', 'e'); add('vitrine', 'E', 'c'); add('vitrine', 'W', 'c'); add('statue', 'C'); break;
+    case 'balcony': case 'terrace': add('chairs2', 'C'); add('plant', 'N', 'e'); if (type === 'terrace') { add('plant', 'N', 's'); add('chairs2', 'C', null, { ox: 0.25 }); } break;
+    case 'studio': add('mat', 'DOOR'); add('turntable', 'C', null, { ox: -0.12 }); add('ddesk', 'N', 'e'); add('swatch', 'N', 's'); add('shelf', 'E', 'c'); add('plant', 'S', 'e'); break;
+    default: break;
+  }
+  return I;
+}
+
+// site: { W, D, doorX, st, floors, pal } (מ-layout), t — רמת הפנים, f — הקומה
+export function gen(site, t, f) {
+  const rooms0 = site.floors[f];
+  if (!rooms0) return null;
+  const W = site.W, D = site.D, doorX = site.doorX, nf = site.floors.length;
+  const P = Object.assign({}, PAL[site.pal || t]);
+  const rooms = rooms0.map((r, i) => ({ i, t: r[0], x0: r[1], y0: r[2], x1: r[3], y1: r[4], he: r[5] || ROOM_NAME[r[0]] || r[0] }));
+  const has = (k) => rooms.some((r) => r.t === k) || site.floors.some((fl) => fl.some((r) => r[0] === k));
+  // הצלעות המשותפות
+  const E = [];
+  for (let a = 0; a < rooms.length; a++) for (let c = a + 1; c < rooms.length; c++) {
+    const A = rooms[a], B = rooms[c];
+    let e = null;
+    if (Math.abs(A.x1 - B.x0) < 1e-6 || Math.abs(B.x1 - A.x0) < 1e-6) { const x = Math.abs(A.x1 - B.x0) < 1e-6 ? A.x1 : A.x0, y0 = Math.max(A.y0, B.y0), y1 = Math.min(A.y1, B.y1); if (y1 - y0 >= 0.99) e = { v: 1, x, y0, y1 }; }
+    else if (Math.abs(A.y1 - B.y0) < 1e-6 || Math.abs(B.y1 - A.y0) < 1e-6) { const y = Math.abs(A.y1 - B.y0) < 1e-6 ? A.y1 : A.y0, x0 = Math.max(A.x0, B.x0), x1 = Math.min(A.x1, B.x1); if (x1 - x0 >= 0.99) e = { v: 0, y, x0, x1 }; }
+    if (e) { e.a = A; e.b = B; E.push(e); }
+  }
+  const pair = (e, p, q) => (e.a.t === p && e.b.t === q) || (e.a.t === q && e.b.t === p);
+  for (const e of E) {
+    const open = pair(e, 'kitchen', 'dining') || (t <= 3 && (pair(e, 'dining', 'living') || pair(e, 'kitchen', 'living'))) || (t <= 1 && pair(e, 'kitchen', 'living'));
+    const door = CIRC[e.a.t] || CIRC[e.b.t] || pair(e, 'master', 'closet') || pair(e, 'master', 'wet') || pair(e, 'dining', 'living') || pair(e, 'kitchen', 'living');
+    e.k = open ? 'open' : door ? 'door' : 'wall';
+  }
+  const PRI = { hall: 0, entry: 1, master: 2, guest: 3, living: 4, lounge: 5, closet: 6, office: 7, kitchen: 8 };
+  for (const r of rooms) {
+    if (r.t !== 'wet' && r.t !== 'storage') continue;
+    const ds = E.filter((e) => e.k !== 'wall' && (e.a === r || e.b === r));
+    if (ds.length < 2) continue;
+    ds.sort((p, q) => { const o = (e) => (e.a === r ? e.b : e.a); return (PRI[o(p).t] ?? 9) - (PRI[o(q).t] ?? 9); });
+    for (const e of ds.slice(1)) e.k = 'wall';
+  }
+  for (const e of E) if (e.a.t === 'balcony' || e.b.t === 'balcony') { const o = e.a.t === 'balcony' ? e.b : e.a; e.k = (CIRC[o.t] || o.t === 'master' || o.t === 'lounge') ? 'door' : 'wall'; }
+  const st0 = rooms.find((r) => r.t === 'entry') || rooms.find((r) => r.t === 'hall') || rooms[0], seen = new Set([st0]);
+  let grow = true;
+  while (grow) {
+    grow = false;
+    for (const e of E) { if (e.k === 'wall') continue; const A = seen.has(e.a), B = seen.has(e.b); if (A !== B) { seen.add(A ? e.b : e.a); grow = true; } }
+    if (!grow) { const r = rooms.find((q) => !seen.has(q)); if (r) { const e = E.find((q) => q.k === 'wall' && ((q.a === r && seen.has(q.b)) || (q.b === r && seen.has(q.a)))); if (e) { e.k = 'door'; grow = true; } } }
+  }
+  const unreach = rooms.filter((r) => !seen.has(r)).map((r) => r.he);
+  const gaps = [];
+  for (const e of E) if (e.k === 'door') {
+    if (e.v) { const m = (e.y0 + e.y1) / 2; e.g = [m - DW / 2, m + DW / 2]; gaps.push({ v: 1, x: e.x, a: e.g[0], b: e.g[1], r: [e.a, e.b] }); }
+    else { const m = (e.x0 + e.x1) / 2; e.g = [m - DW / 2, m + DW / 2]; gaps.push({ v: 0, y: e.y, a: e.g[0], b: e.g[1], r: [e.a, e.b] }); }
+  }
+  const front = f === 0 ? { x: doorX, y: D, a: doorX - DW / 2, b: doorX + DW / 2 } : null;
+  // הקירות הפנימיים (המשותפים) — עם הדלת שלהם; הקירות החיצוניים בנויים כבר במעטפת (רק מעקה במרפסת)
+  const walls = [], seg = (x0, y0, x1, y1, o) => { if (Math.hypot(x1 - x0, y1 - y0) > 0.02) walls.push(Object.assign({ x0, y0, x1, y1 }, o)); };
+  const cut = (x0, y0, x1, y1, gs, o) => {
+    const v = Math.abs(x1 - x0) < 1e-6;
+    let s = v ? y0 : x0;
+    const e = v ? y1 : x1;
+    for (const g of gs.slice().sort((p, q) => p[0] - q[0])) { if (g[1] <= s || g[0] >= e) continue; if (v) seg(x0, s, x0, g[0], o); else seg(s, y0, g[0], y0, o); s = g[1]; }
+    if (v) seg(x0, s, x0, e, o); else seg(s, y0, e, y0, o);
+  };
+  for (const e of E) { if (e.k === 'open') continue; const bal = e.a.t === 'balcony' || e.b.t === 'balcony', o = { k: 'in', bal }; if (e.v) cut(e.x, e.y0, e.x, e.y1, e.g ? [e.g] : [], o); else cut(e.x0, e.y, e.x1, e.y, e.g ? [e.g] : [], o); }
+  // צלעות חיצוניות (לבדיקת ההליכה ולמעקים במרפסת)
+  const outer = [];
+  for (const r of rooms) {
+    const sides = [['N', r.x0, r.y0, r.x1, r.y0], ['S', r.x0, r.y1, r.x1, r.y1], ['W', r.x0, r.y0, r.x0, r.y1], ['E', r.x1, r.y0, r.x1, r.y1]];
+    for (const [sd, x0, y0, x1, y1] of sides) {
+      const v = sd === 'W' || sd === 'E', cov = [];
+      for (const q of rooms) {
+        if (q === r) continue;
+        if (v) { if (Math.abs((sd === 'W' ? q.x1 : q.x0) - x0) < 1e-6) { const a = Math.max(y0, q.y0), b = Math.min(y1, q.y1); if (b > a) cov.push([a, b]); } }
+        else if (Math.abs((sd === 'N' ? q.y1 : q.y0) - y0) < 1e-6) { const a = Math.max(x0, q.x0), b = Math.min(x1, q.x1); if (b > a) cov.push([a, b]); }
+      }
+      const gs = cov.slice();
+      if (front && sd === 'S' && Math.abs(y0 - D) < 1e-6 && front.a >= x0 - 1e-6 && front.b <= x1 + 1e-6 && r.t !== 'balcony') gs.push([front.a, front.b]);
+      const rail = (r.t === 'balcony' || r.t === 'terrace') && sd !== 'N';
+      const before = walls.length;
+      cut(x0, y0, x1, y1, gs, { k: 'out', side: sd, rail, room: r.t });
+      for (const w of walls.splice(before)) outer.push(w);
+    }
+  }
+  // הריהוט
+  const items = [], stairs = site.st ? { x0: site.st[0], y0: site.st[1], x1: site.st[0] + site.st[2], y1: site.st[1] + site.st[3] } : null;
+  const solid = (it) => !(it.k === 'rug' || it.k === 'mat' || it.k === 'chand' || it.k === 'panel' || it.k === 'swatch');
+  const clear = [];
+  for (const g of gaps) {
+    const m = (g.a + g.b) / 2;
+    for (const r of g.r) {
+      if (g.v) { const left = r.x1 <= g.x + 1e-6; clear.push({ x0: left ? g.x - 1.15 : g.x, y0: m - 0.62, x1: left ? g.x : g.x + 1.15, y1: m + 0.62 }); }
+      else { const up = r.y1 <= g.y + 1e-6; clear.push({ x0: m - 0.62, y0: up ? g.y - 1.15 : g.y, x1: m + 0.62, y1: up ? g.y : g.y + 1.15 }); }
+    }
+  }
+  // החלונות של הקירות החיצוניים (דלתות זכוכית / מרפסת) — גם לפניהן שטח פנוי
+  for (const o of site.openings || []) {
+    if (o.f !== f || (o.kind !== 'french' && o.kind !== 'garden')) continue;
+    if (o.side === 'S') clear.push({ x0: o.a - 0.1, y0: D - 1.1, x1: o.b + 0.1, y1: D });
+    else if (o.side === 'N') clear.push({ x0: o.a - 0.1, y0: 0, x1: o.b + 0.1, y1: 1.1 });
+    else if (o.side === 'E') clear.push({ x0: W - 1.1, y0: o.a - 0.1, x1: W, y1: o.b + 0.1 });
+    else clear.push({ x0: 0, y0: o.a - 0.1, x1: 1.1, y1: o.b + 0.1 });
+  }
+  if (front) clear.push({ x0: front.a - 0.15, y0: D - 1.25, x1: front.b + 0.15, y1: D });
+  if (stairs) { clear.push({ x0: stairs.x0 - 0.1, y0: stairs.y1, x1: stairs.x1 + 0.1, y1: stairs.y1 + 0.9 }); clear.push({ x0: stairs.x0 - 0.1, y0: stairs.y0 - 0.9, x1: stairs.x1 + 0.1, y1: stairs.y0 }); clear.push(Object.assign({}, stairs)); }
+  const hit = (a, b) => a.x0 < b.x1 - 1e-6 && a.x1 > b.x0 + 1e-6 && a.y0 < b.y1 - 1e-6 && a.y1 > b.y0 + 1e-6;
+  const free = (q, r) => q.x0 >= r.x0 + WT / 2 - 1e-6 && q.x1 <= r.x1 - WT / 2 + 1e-6 && q.y0 >= r.y0 + WT / 2 - 1e-6 && q.y1 <= r.y1 - WT / 2 + 1e-6 && !items.some((o) => solid(o) && solid(q) && hit(o, q)) && !clear.some((c) => solid(q) && hit(c, q));
+  if (stairs && (f < nf - 1 || f > 0)) {
+    const r = rooms.find((q) => (stairs.x0 + stairs.x1) / 2 > q.x0 && (stairs.x0 + stairs.x1) / 2 < q.x1 && (stairs.y0 + stairs.y1) / 2 > q.y0 && (stairs.y0 + stairs.y1) / 2 < q.y1);
+    if (r) items.push({ k: 'stairs', act: 'stairs', room: r.i, h: 2.6, x0: stairs.x0, y0: stairs.y0, x1: stairs.x1, y1: stairs.y1, face: 'S', up: f < nf - 1, down: f > 0 });
+  }
+  for (const r of rooms) {
+    const rw = r.x1 - r.x0, rh = r.y1 - r.y0, ctx = { w: rw, h: rh, closet: has('closet'), display: has('display') }, list = tpl(r.t, t, ctx);
+    for (const s0 of list) {
+     for (const kk of [s0.k, ...(s0.alt || [])]) {
+      const s = kk === s0.k ? s0 : Object.assign({}, s0, { k: kk });
+      const d0 = K[s.k];
+      if (!d0) break;
+      let [w, d, h, act] = d0;
+      const it = { k: s.k, act: ('act' in s) ? s.act : (act || null), room: r.i, h };
+      const put = (q) => { Object.assign(it, q); if (!free(it, r) && !(s.w === 'DOOR')) return false; items.push(it); return true; };
+      if (s.w === 'DOOR') { if (!front || !(front.x >= r.x0 && front.x <= r.x1 && Math.abs(r.y1 - D) < 1e-6)) continue; put({ x0: front.x - w / 2, y0: D - d - 0.05, x1: front.x + w / 2, y1: D - 0.05, face: 'N' }); continue; }
+      const cands = [], stp = 0.2;
+      if (s.w === 'C') {
+        if (s.face === 'E' || s.face === 'W') [w, d] = [d, w];
+        const cx = (r.x0 + r.x1) / 2 + (s.ox || 0) * rw, cy = (r.y0 + r.y1) / 2 + (s.oy || 0) * rh;
+        for (const [dx, dy] of [[0, 0], [0, 0.4], [0, -0.4], [0.4, 0], [-0.4, 0], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0.8], [0, -0.8], [0.8, 0], [-0.8, 0]]) cands.push({ x0: cx - w / 2 + dx, y0: cy - d / 2 + dy, x1: cx + w / 2 + dx, y1: cy + d / 2 + dy, face: s.face || 'S' });
+      } else {
+        const v = s.w === 'E' || s.w === 'W', ww = w, dd = d, lo = (v ? r.y0 : r.x0) + WT / 2 + 0.05, hi = (v ? r.y1 : r.x1) - WT / 2 - 0.05 - ww, pos = [];
+        if (hi < lo) continue;
+        const mid = (lo + hi) / 2;
+        if (s.a === 's') for (let p = lo; p <= hi + 1e-6; p += stp) pos.push(p);
+        else if (s.a === 'e') for (let p = hi; p >= lo - 1e-6; p -= stp) pos.push(p);
+        else { pos.push(mid); for (let k = 1; k < 60; k++) { if (mid + k * stp <= hi) pos.push(mid + k * stp); if (mid - k * stp >= lo) pos.push(mid - k * stp); } }
+        for (const p of pos) {
+          if (s.w === 'N') cands.push({ x0: p, y0: r.y0 + WT / 2 + 0.02, x1: p + ww, y1: r.y0 + WT / 2 + 0.02 + dd, face: 'S' });
+          else if (s.w === 'S') cands.push({ x0: p, y0: r.y1 - WT / 2 - 0.02 - dd, x1: p + ww, y1: r.y1 - WT / 2 - 0.02, face: 'N' });
+          else if (s.w === 'W') cands.push({ x0: r.x0 + WT / 2 + 0.02, y0: p, x1: r.x0 + WT / 2 + 0.02 + dd, y1: p + ww, face: 'E' });
+          else cands.push({ x0: r.x1 - WT / 2 - 0.02 - dd, y0: p, x1: r.x1 - WT / 2 - 0.02, y1: p + ww, face: 'W' });
+        }
+      }
+      let ok = false;
+      for (const c of cands) if (put(c)) { ok = true; break; }
+      if (!ok) continue; // החלופה הבאה (מיטה קטנה יותר)
+      if (it.k === 'panel' || it.k === 'mirror') { const F = it.face, dd = 0.85; clear.push(F === 'N' ? { x0: it.x0 - 0.1, y0: it.y0 - dd, x1: it.x1 + 0.1, y1: it.y0 } : F === 'S' ? { x0: it.x0 - 0.1, y0: it.y1, x1: it.x1 + 0.1, y1: it.y1 + dd } : F === 'E' ? { x0: it.x1, y0: it.y0 - 0.1, x1: it.x1 + dd, y1: it.y1 + 0.1 } : { x0: it.x0 - dd, y0: it.y0 - 0.1, x1: it.x0, y1: it.y1 + 0.1 }); }
+      if (s.night) for (const sx of [-1, 1]) { const q = { k: 'night', act: null, room: r.i, h: K.night[2], face: 'S', y0: it.y0, y1: it.y0 + K.night[1] }; q.x0 = sx < 0 ? it.x0 - 0.06 - K.night[0] : it.x1 + 0.06; q.x1 = q.x0 + K.night[0]; if (free(q, r)) items.push(q); }
+      if (/^table/.test(it.k)) {
+        const tw = it.x1 - it.x0, nx = Math.max(1, Math.round(tw / 0.75)), cw = K.chair[0];
+        for (const sd of [-1, 1]) for (let k = 0; k < nx; k++) { const cx = it.x0 + (tw * (k + 0.5)) / nx, q = { k: 'chair', act: null, room: r.i, h: K.chair[2], face: sd < 0 ? 'S' : 'N', x0: cx - cw / 2, x1: cx + cw / 2, y0: sd < 0 ? it.y0 - 0.05 - cw : it.y1 + 0.05, y1: sd < 0 ? it.y0 - 0.05 : it.y1 + 0.05 + cw, seat: it }; if (free(q, r)) items.push(q); }
+        for (const sx of [-1, 1]) { const cy = (it.y0 + it.y1) / 2, q = { k: 'chair', act: null, room: r.i, h: K.chair[2], face: sx < 0 ? 'E' : 'W', y0: cy - cw / 2, y1: cy + cw / 2, x0: sx < 0 ? it.x0 - 0.05 - cw : it.x1 + 0.05, x1: sx < 0 ? it.x0 - 0.05 : it.x1 + 0.05 + cw, seat: it }; if (free(q, r)) items.push(q); }
+      }
+      if (s.chair) { const q = { k: 'dchair', act: null, room: r.i, h: K.dchair[2], face: 'N', x0: (it.x0 + it.x1) / 2 - 0.28, x1: (it.x0 + it.x1) / 2 + 0.28, y0: it.y1 + 0.08, y1: it.y1 + 0.64 }; if (free(q, r)) items.push(q); }
+      if (it.k === 'island' || it.k === 'snack') { const q0 = it.y1 + 0.06, nn = it.k === 'snack' ? 2 : 3; for (let k = 0; k < nn; k++) { const cx = it.x0 + ((it.x1 - it.x0) * (k + 0.5)) / nn, q = { k: 'chair', act: null, room: r.i, h: 0.9, stool: 1, face: 'N', x0: cx - 0.2, x1: cx + 0.2, y0: q0, y1: q0 + 0.4 }; if (free(q, r)) items.push(q); } }
+      break; // הוצב
+     }
+    }
+  }
+  // נקודות הפעולה: מסביב לכל פריט עם פעולה (הצד הפתוח קודם); הראשונה שאפשר להגיע אליה מהדלת / מהמדרגות
+  const G0 = { W, D, rooms, walls: walls.concat(outer.filter((w) => !w.rail)), items, front, stairs };
+  for (const it of items) {
+    if (!it.act) continue;
+    const cx = (it.x0 + it.x1) / 2, cy = (it.y0 + it.y1) / 2, F = it.face, g = 0.42, Cc = [];
+    if (it.k === 'stairs') Cc.push([cx, it.y1 + 0.42], [it.x1 + 0.4, it.y1 - 0.35], [it.x0 - 0.4, it.y1 - 0.35], [cx, it.y0 - 0.42]);
+    else if (it.k === 'mat') { it.act = 'exit'; Cc.push([cx, it.y0 + 0.1]); }
+    else if (/^table|^snack$/.test(it.k)) { for (const ch of items.filter((q) => q.seat === it || (it.k === 'snack' && q.stool && q.y0 >= it.y1 - 0.01 && q.x0 >= it.x0 - 0.01 && q.x1 <= it.x1 + 0.01))) Cc.push([(ch.x0 + ch.x1) / 2, (ch.y0 + ch.y1) / 2, ch]); }
+    else { const sides = { S: [cx, it.y1 + g], N: [cx, it.y0 - g], E: [it.x1 + g, cy], W: [it.x0 - g, cy] }; const ord = F === 'S' ? 'SEWN' : F === 'N' ? 'NEWS' : F === 'E' ? 'ENSW' : 'WNSE'; for (const ch of ord) Cc.push(sides[ch]); }
+    it.apC = Cc;
+  }
+  const RC = reach(G0);
+  for (const it of items) {
+    if (!it.apC) continue;
+    const c = it.apC.find((p) => RC.can(p[0], p[1]) && (p[2] || !blocked(G0, p[0], p[1], 0.25)));
+    if (c) { it.ap = [c[0], c[1]]; if (c[2]) it.chair = c[2]; } else { it.noAp = it.act; it.act = null; }
+    delete it.apC;
+  }
+  return { t, f, nf, W, D, P, rooms, walls, outer, items, gaps, front, stairs, unreach, doorX, reachRooms: RC.rooms };
+}
+
+// האם השחקן יכול לעמוד ב-(x, y) ברדיוס r
+export function blocked(G, x, y, r) {
+  r = r == null ? 0.24 : r;
+  let inRoom = false;
+  for (const q of G.rooms) if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) { inRoom = true; break; }
+  if (!inRoom) return 'out';
+  for (const w of G.walls) {
+    const h = WT / 2 + r;
+    if (Math.abs(w.x1 - w.x0) < 1e-6) { if (x > w.x0 - h && x < w.x0 + h && y > Math.min(w.y0, w.y1) - r * 0.2 && y < Math.max(w.y0, w.y1) + r * 0.2) return w; }
+    else if (y > w.y0 - h && y < w.y0 + h && x > Math.min(w.x0, w.x1) - r * 0.2 && x < Math.max(w.x0, w.x1) + r * 0.2) return w;
+  }
+  for (const it of G.items) {
+    if (it.k === 'rug' || it.k === 'mat' || it.k === 'chand' || it.k === 'panel' || it.k === 'swatch' || it.k === 'chair' || it.k === 'dchair' || it.k === 'stairs') continue;
+    if (x > it.x0 - r && x < it.x1 + r && y > it.y0 - r && y < it.y1 + r) return it;
+  }
+  return null;
+}
+
+// בדיקת ההליכה: מהדלת (או מהמדרגות) לכל חדר ולכל נקודת פעולה, ברשת של 0.15 מ'
+export function reach(G) {
+  const s = 0.15, nx = Math.ceil(G.W / s) + 1, ny = Math.ceil((G.D + 1.5) / s) + 1, ok = new Uint8Array(nx * ny), q = [];
+  const st = G.front ? [G.front.x, G.D - 0.45] : G.stairs ? [(G.stairs.x0 + G.stairs.x1) / 2, G.stairs.y1 + 0.45] : [(G.rooms[0].x0 + G.rooms[0].x1) / 2, (G.rooms[0].y0 + G.rooms[0].y1) / 2];
+  const id = (x, y) => Math.round(y / s) * nx + Math.round(x / s);
+  if (blocked(G, st[0], st[1], 0.22)) { let f = null; for (let k = 1; k < 14 && !f; k++) for (let a = 0; a < 16 && !f; a++) { const X = st[0] + Math.cos((a / 16) * Math.PI * 2) * k * s, Y = st[1] + Math.sin((a / 16) * Math.PI * 2) * k * s; if (!blocked(G, X, Y, 0.22)) f = [X, Y]; } if (f) { st[0] = f[0]; st[1] = f[1]; } }
+  const i0 = id(st[0], st[1]); ok[i0] = 1; q.push(i0);
+  while (q.length) {
+    const i = q.pop(), x = (i % nx) * s, y = Math.floor(i / nx) * s;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx * s, Y = y + dy * s;
+      if (X < 0 || Y < 0 || X > G.W + 0.01 || Y > G.D + 1.5) continue;
+      const j = id(X, Y);
+      if (ok[j] || blocked(G, X, Y, 0.22)) continue;
+      ok[j] = 1; q.push(j);
+    }
+  }
+  const can = (x, y) => { for (let k = -2; k <= 2; k++) for (let l = -2; l <= 2; l++) { const X = x + k * s, Y = y + l * s; if (X < 0 || Y < 0) continue; if (ok[id(X, Y)]) return true; } return false; };
+  const rooms = G.rooms.filter((r) => { for (let x = r.x0 + 0.3; x < r.x1; x += 0.3) for (let y = r.y0 + 0.3; y < r.y1; y += 0.3) if (ok[id(x, y)]) return false; return true; }).map((r) => r.he);
+  return { start: st, rooms, can };
+}
+
+export function label(it, f) {
+  if (!it || !it.act) return '';
+  if (it.k === 'stairs') return it.up && it.down ? 'מדרגות — למעלה / למטה' : it.up ? 'לעלות לקומה ' + ((f | 0) + 2) : 'לרדת לקומה ' + (f | 0);
+  return KL[it.k] || it.act;
+}
