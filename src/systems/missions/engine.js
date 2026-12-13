@@ -862,8 +862,10 @@ export function createEngine(ctx, story, acts) {
       // רכב משימה הרוס שהשחקן לא בתוכו — מסולק (בניסיון החוזר נוצר חדש ושלם)
       if (reason === 'wrecked') { const pv = readPos().vid; for (const vid of missionVids(m)) { const v = vehicle(vid); if (v && vid !== pv && (Number(v.damage) || 0) >= 0.999) { api('vehicles').despawn(vid); m.touched.delete(vid); } } }
       if (reason !== 'abort') {
-        if (s && s.failSay) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
-        if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
+        // השורה לפי הסיבה בפועל (דוח ch4-6 שורה 5, באג הבעלים ב-m17): failSay רק כשהסיבה מתאימה (failSayReason), ואז בלי def.fail
+        const fsOk = s && s.failSay && (!s.failSayReason || s.failSayReason === reason);
+        if (fsOk) comms.play(asGroup(s.failSay), { owner: 'fail:' + def.id });
+        else if (def.fail) comms.play(asGroup(def.fail), { owner: 'fail:' + def.id });
       }
       cleanupVehicles(m);
       clearMissionUi();
