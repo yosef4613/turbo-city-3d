@@ -6,6 +6,9 @@
 //  5. פנסים על סיפון גשר או על גישה מוגבהת אליו → מוסרים (העיר מציירת פנסים לגשרים בעצמה; פנס בגובה הקרקע נופל לנהר)
 //  6. (סבב 5, גשרים גבוהים) פנסים ליד קטעים מוגבהים של הגישות לפי פרופיל הסיפון של העיר עצמה (prepareRoads + makeDeckFn) —
 //     פנס בגובה הקרקע ליד סיפון שעולה עד 12 מ' "נבלע" בסוללה או עומד מתחת לשפה
+//  8–10. (r2-roads-clean, clearprops.mjs) עץ/פנס/שלט על משטח נסיעה → זז אחורה; בניין שנכנס למשטח → נסוג; קטע חשוך → פנסים
+//  1ג. (r2-roads-clean) שתי קשתות בין אותם שני צמתים (לולאה סביב קשת קצרה) → נשארת אחת
+//  1ב. (r2-roads-clean) שלוחה ללא מוצא קצרה מ-12 מ' שיוצאת מצומת → מוסרת; תיקון 1 מחבר גם קצה שנגמר עד 8 מ' לפני כביש
 //  7. (סבב 5, R5-11) פינות בניינים בפניות החדות שאחרי הקצה הצפוני של גשר הטבעת המערבי (n36 → e40 → n37 → e557):
 //     הקודקודים שקרובים לשפת הכביש מ-6 מ' זזים בניצב לכביש, הרחק ממנו (נסיגה / פינה קטומה) — מרווח וקו ראייה
 // דטרמיניסטי ובלי RNG — כל מה ש-populate יצר נשאר כמו שהוא, חוץ ממה שחייבים.
@@ -17,6 +20,7 @@ import { districtAt } from './skeleton.mjs';
 import { junctionSignal } from './roads.mjs';
 import { prepareRoads } from '../../src/systems/city/roads.js';
 import { makeDeckFn } from '../../src/systems/city/bridges.js';
+import { clearProps } from './clearprops.mjs';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const plDist = (x, z, pts) => { let d = Infinity; for (let i = 1; i < pts.length; i++) d = Math.min(d, pointSeg(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]).d); return d; };
@@ -24,7 +28,12 @@ const bbox = pts => polyBBox(pts);
 const STUB_KEEP = 20;     // קטע אחרי החצייה: קצר מזה — נחתך; ארוך — נשאר כקשת (צומת של 4)
 const PARK_CLEAR = 20;    // populate לא מחנה רכבים ב-20 מ' הראשונים של רחוב (ליד צומת)
 const BANK_LOW = 1.5;     // צומת בקצה גשר נמוך מזה (מ') — על הגדה
-const BANK_STEP = 20;     // אורך מרבי של קטע ההמשך (C) מקצה הגשר לצומת הבא
+const BANK_STEP = 20;
+const END_REACH = 20;     // (r2-roads-clean) כמה מעבר לקצה מת מחפשים כביש לחבר אליו
+const STUB_MIN = 12;      // (r2-roads-clean) שלוחה ללא מוצא קצרה מזה — מוסרת
+const PAR_SHORT = 40;     // (r2-roads-clean) קשת כפולה: הקצרה קצרה מזה — אחת מוסרת
+const PAR_NEAR = 25;      // ... או שהארוכה עוברת עד כאן מהקצרה
+const END_GAP = 8;        // ... ועד כמה מעבר לשפת האספלט שלו     // אורך מרבי של קטע ההמשך (C) מקצה הגשר לצומת הבא
 
 export function fixups(world, log = () => {}) {
   const { nodes, edges } = world.roads;
@@ -80,7 +89,9 @@ export function fixups(world, log = () => {}) {
 
   // ---------- 1. קצה מת שנגמר על כביש אחר ----------
   const ebb = edges.map(e => bbox(e.pts));
-  for (const N of nodes) {
+  // (r2-roads-clean) שני מעברים: הראשון כמו בסבב 5 (הארכה של מטר), השני — עד END_REACH. כך המזהים של הצמתים והקשתות
+  // שסבב 5 יצר נשארים כמו שהם, והחדשים נוספים אחריהם
+  for (const reach of [1, END_REACH]) for (const N of nodes) {
     if (degree(N.id) !== 1) continue;
     const D = incident(N.id)[0];
     if (D.bridge || D.a === D.b) continue;
@@ -90,8 +101,11 @@ export function fixups(world, log = () => {}) {
     let best = null, acc = 0;
     for (let i = Q.length - 2; i >= 0; i--) {
       const a = Q[i], b0 = Q[i + 1], L = dist(a, b0) || 1;
-      // הקטע האחרון מוארך במטר — קצה שנח בדיוק על קו האמצע של כביש אחר
-      const b = i === Q.length - 2 ? [b0[0] + (b0[0] - a[0]) / L, b0[1] + (b0[1] - a[1]) / L] : b0;
+      // הקטע האחרון מוארך — קצה שנח בדיוק על קו האמצע של כביש אחר. (r2-roads-clean) עד END_REACH מ': גם קצה שנגמר בתוך
+      // האספלט של כביש אחר (n395 — 1.6 מ' בתוך e432) או ממש לפני השוליים שלו (n228 — שדרה שנגמרת 5.5 מ' לפני כביש מהיר);
+      // הנקודה מתקבלת רק אם היא עד חצי רוחב הכביש החצוי + END_GAP מעבר לקצה (בדיקה למטה)
+      const last = i === Q.length - 2;
+      const b = last ? [b0[0] + ((b0[0] - a[0]) / L) * reach, b0[1] + ((b0[1] - a[1]) / L) * reach] : b0;
       const sx0 = Math.min(a[0], b[0]), sx1 = Math.max(a[0], b[0]), sz0 = Math.min(a[1], b[1]), sz1 = Math.max(a[1], b[1]);
       for (const F of edges) {
         if (F === D || F.bridge) continue;
@@ -103,6 +117,7 @@ export function fixups(world, log = () => {}) {
           if (!h) continue;
           const X = [h.x, h.z];
           if (dist(X, far) < 1) continue; // בצומת הרחוק של הקשת עצמה
+          if (last && dist(a, X) > L + 1 && dist(a, X) - L > halfW(F.cls) + END_GAP) continue; // רחוק מדי מעבר לקצה
           const stub = acc + Math.max(0, L - dist(a, X));
           if (!best || stub < best.stub) best = { i, X, F, j, stub };
         }
@@ -112,7 +127,7 @@ export function fixups(world, log = () => {}) {
     if (!best) continue;
     const { i, F, j, stub } = best;
     const X = [r1(best.X[0]), r1(best.X[1])];
-    if (dist(X, [nodes[F.a].x, nodes[F.a].z]) < 6 || dist(X, [nodes[F.b].x, nodes[F.b].z]) < 6) { log(`תיקון 1: e${D.id} נגמר ליד צומת של e${F.id} — לא טופל`); continue; }
+    if (dist(X, [nodes[F.a].x, nodes[F.a].z]) < 6 || dist(X, [nodes[F.b].x, nodes[F.b].z]) < 6) { if (reach > 1) continue; log(`תיקון 1: e${D.id} נגמר ליד צומת של e${F.id} — לא טופל`); continue; }
     // הכביש החצוי: פיצול בנקודה (או בקודקוד קיים קרוב)
     const fp = F.pts;
     let F1, F2;
@@ -143,6 +158,71 @@ export function fixups(world, log = () => {}) {
     const n = nodes[jid];
     log(`תיקון 1: e${D.id} (${D.name}) × e${F.id} (${F.name}) → צומת n${jid} (${n.x}, ${n.z}) ${n.kind}${n.signal ? ' רמזור' : ''}, קשת חדשה e${ne.id}${kept ? `, המשך e${kept.id}` : `, נחתכו ${stub.toFixed(1)} מ'`}`);
     res.junctions.push({ node: jid, deadEnd: D.id, crossed: F.id, newEdge: ne.id, kept: kept && kept.id, stub: r1(stub), from: old, at: [n.x, n.z] });
+  }
+
+  // ---------- 1ב. (r2-roads-clean) שלוחה ללא מוצא קצרה מ-STUB_MIN מ' שיוצאת מצומת ----------
+  // המשטח שלה נבלע כולו בצומת (לא נבנה כלום), אבל בגרף היא "רחוב ללא מוצא" — התנועה יכולה לפנות אליה ולהיתקע.
+  // מוסרים את הקשת (כמו בתיקון 3: הקשת האחרונה עוברת למקום שלה); הצומת של הקצה נשאר בלי קשתות (המשחק מדלג עליו)
+  for (let id = 0; id < edges.length; id++) {
+    const e = edges[id];
+    if (e.a === e.b || e.bridge || plLength(e.pts) >= STUB_MIN) continue;
+    const endN = degree(e.a) === 1 ? e.a : degree(e.b) === 1 ? e.b : -1;
+    const hub = endN === e.a ? e.b : e.a;
+    if (endN < 0 || degree(hub) < 3) continue;
+    if (world.bus.loops.some(L => L.edges.includes(id)) || world.poi.some(p => p.edge === id)) continue;
+    const last = edges.pop();
+    let moved = null;
+    if (last !== e) {
+      moved = last.id;
+      last.id = id; edges[id] = last;
+      for (const L of world.bus.loops) L.edges = L.edges.map(x => (x === moved ? id : x));
+      for (const p of world.poi) if (p.edge === moved) p.edge = id;
+      res.newEdges = res.newEdges.map(x => (x === moved ? id : x));
+    }
+    retype(hub); retype(endN);
+    log(`תיקון 1ב: הוסרה השלוחה e${id} (${e.name}, ${plLength(e.pts).toFixed(1)} מ' מ-n${hub}; n${endN} נשאר בלי קשתות)${moved != null ? `; הקשת e${moved} עברה למקום ${id}` : ''}`);
+    (res.stubs || (res.stubs = [])).push({ edge: id, node: endN, hub, movedFrom: moved });
+    id--;
+  }
+
+  // ---------- 1ג. (r2-roads-clean) שתי קשתות בין אותם שני צמתים ----------
+  // המחולל השאיר חמישה זוגות כאלה (למשל e17 כביש מהיר 24 מ' ו-e18 שדרה 68 מ' בין n16 ל-n18): השנייה מסתובבת סביב
+  // הראשונה, הרצועות והמשטחים של הצמתים נבלעים זה בזה — "משולש" אספלט עם קווים שבורים, מדרכות שנחתכות וחור (n235).
+  // אם הן קרובות (נקודת האמצע של הארוכה עד PAR_NEAR מ' מהקצרה, או שהקצרה קצרה מ-PAR_SHORT) — נשארת אחת: זו שיש אליה
+  // הפניות (קו אוטובוס / מקום), אחרת הסוג הגבוה, אחרת הקצרה. ההסרה — כמו בתיקון 3
+  const RANK = { highway: 5, avenue: 4, street: 3, lane: 2, dirt: 1 };
+  const refd = (id) => world.bus.loops.some(L => L.edges.includes(id)) || world.poi.some(p => p.edge === id);
+  const removeEdge = (id, why) => {
+    const e = edges[id], last = edges.pop();
+    let moved = null;
+    if (last !== e) {
+      moved = last.id; last.id = id; edges[id] = last;
+      for (const L of world.bus.loops) L.edges = L.edges.map(x => (x === moved ? id : x));
+      for (const p of world.poi) if (p.edge === moved) p.edge = id;
+      res.newEdges = res.newEdges.map(x => (x === moved ? id : x));
+    }
+    retype(e.a); retype(e.b);
+    log(`${why}: הוסרה e${id} (${e.cls} '${e.name}', ${plLength(e.pts).toFixed(0)} מ', n${e.a}–n${e.b})${moved != null ? `; הקשת e${moved} עברה למקום ${id}` : ''}`);
+    return e;
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    const byPair = new Map();
+    for (const e of edges) { if (e.a === e.b || e.bridge) continue; const k = Math.min(e.a, e.b) * 100000 + Math.max(e.a, e.b); if (!byPair.has(k)) byPair.set(k, []); byPair.get(k).push(e); }
+    for (const pair of byPair.values()) {
+      if (pair.length < 2) continue;
+      const [A, Bq] = pair.sort((x, y) => plLength(x.pts) - plLength(y.pts));
+      const mid = plAt(Bq.pts, plLength(Bq.pts) / 2);
+      if (plLength(A.pts) >= PAR_SHORT && plDist(mid.x, mid.z, A.pts) > PAR_NEAR) continue;
+      const score = (e) => (refd(e.id) ? 100 : 0) + RANK[e.cls] * 10 - plLength(e.pts) / 1000;
+      if (refd(A.id) && refd(Bq.id)) continue;
+      const drop = score(A) >= score(Bq) ? Bq : A;
+      const removed = removeEdge(drop.id, 'תיקון 1ג');
+      (res.parallel || (res.parallel = [])).push({ removed: removed.name, cls: removed.cls, a: removed.a, b: removed.b });
+      dropProps(`קשת כפולה n${removed.a}–n${removed.b}`, (kind, x, z) => kind === 'parked' && plDist(x, z, removed.pts) < halfW(removed.cls) + 0.5 && plDist(x, z, (drop === A ? Bq : A).pts) > halfW((drop === A ? Bq : A).cls));
+      changed = true;
+      break;
+    }
   }
 
   // ---------- 2. צומת בקצה גשר על גדת הנהר ----------
@@ -421,6 +501,9 @@ export function fixups(world, log = () => {}) {
     if (moved) log(`תיקון 7: בניין ${bid} — הפינה מול e${eid} (צומת n${nid}) נסוגה עד ${moved.toFixed(1)} מ' (מרווח ${CORNER_CLEAR} מ' משפת הכביש)`);
     (res.corners || (res.corners = [])).push({ building: bid, edge: eid, moved: r1(moved) });
   }
+
+  // ---------- 8–10. (r2-roads-clean) עצמים ובניינים על משטח הנסיעה, ותאורה — clearprops.mjs ----------
+  Object.assign(res, { clean: clearProps(world, log) });
 
   // רציפות קווי האוטובוס, ואורכם (אם קשת בקו השתנתה)
   for (const L of world.bus.loops) L.edges.forEach((id, i) => {
