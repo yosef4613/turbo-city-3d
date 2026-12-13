@@ -56,7 +56,7 @@ export function createRadio(o) {
     stations.set(s.id, { ...s, style: STYLE[s.id] || 'turbo', n: (saved.n && saved.n[s.id]) || 0, perm, sinceJingle: 0, jingleEvery: 1, resume: null, cur: null });
   }
   const st = { station: null, active: false, gen: 0, sess: null, prod: null, items: [], chunks: [], busyGen: -1, inflight: 0, fx: null, jingles: {},
-    stats: { renders: 0, renderMs: 0, schedMs: 0, late: 0, maxSliceMs: 0, starved: 0, songs: 0 } };
+    stats: { renders: 0, renderMs: 0, schedMs: 0, late: 0, maxSliceMs: 0, starved: 0, songs: 0, over8: 0 } };
 
   const keep = () => { try { const n = {}; for (const [id, s] of stations) n[id] = s.n; o.store && o.store.set({ base, n }); } catch (e) { /* אחסון לא זמין */ } };
 
@@ -100,7 +100,7 @@ export function createRadio(o) {
   const yieldNow = () => new Promise((r) => (hasIdle ? requestIdleCallback((d) => r(d), { timeout: 200 }) : setTimeout(() => r(null), 0)));
   function slicer() {
     let t0 = performance.now(), budget = SLICE_MS, starved = false;
-    const stop = () => { const d = performance.now() - t0; st.stats.schedMs += d; if (starved) st.stats.starved++; else if (d > st.stats.maxSliceMs) st.stats.maxSliceMs = d; };
+    const stop = () => { const d = performance.now() - t0; st.stats.schedMs += d; if (starved) st.stats.starved++; else { if (d > st.stats.maxSliceMs) st.stats.maxSliceMs = d; if (d > 8) st.stats.over8++; } };
     return {
       async check() {
         if (performance.now() - t0 < budget) return;
