@@ -109,6 +109,8 @@ try {
   });
   ok('שלב 2: ההשקעה עוברת, 2,000 ₪ יורדים, אתר בנייה', s2.inv.ok && s2.paid === 2000 && s2.building, JSON.stringify(s2));
   ok('שלב 2 נפתח אחרי הבנייה', s2.stage === 2);
+  const fl2 = await ev(() => { const T = window.__TC3D; return { flag: T.api('missions').flag('growth_stage'), ev: T.events(400).filter((e) => e.type === 'growth:stage').map((e) => e.payload.stage) }; });
+  ok('מעבר שלב: האירוע growth:stage {stage} נשלח והדגל growth_stage במשימות מתעדכן (משימות הצמיחה g2–g5)', fl2.flag === 2 && fl2.ev.includes(2), JSON.stringify(fl2));
   await page.waitForFunction(() => { const s = window.__TC3D.api('growth').site(); return s && s.parts && s.parts.includes('annex'); }, null, { timeout: 60000 }).catch(() => {});
   const site2 = await ev(() => window.__TC3D.api('growth').site());
   ok('שלב 2 בעולם: חזית משופצת, אולם 3 התאים, מתקן הרמה ומכונאים', site2 && ['renovated', 'annex', 'lift'].every((p) => site2.parts.includes(p)) && site2.parts.some((p) => p.startsWith('crew')), JSON.stringify(site2 && site2.parts));
@@ -117,7 +119,7 @@ try {
   await shot('stage2_bays_close', [1436, 2.2, 2180], [1434, 1.2, 2196], 70);
 
   const in2 = await inside('old', [['entry', -4.8, 1.8, Math.PI, -0.12], ['reception', 6.0, 7.4, 0.75, -0.15], ['ghall_bays', 21, 2.2, Math.PI, -0.18], ['ghall_lift', 19.2, 3.4, -2.4, 0.05], ['rooms', 21, 8.6, Math.PI, -0.05], ['paintbooth', 21, 12.4, Math.PI, -0.12]], 'interior2');
-  ok('פנים שלב 2 (GHALL): 3 תאים, גג שקוף, 3 חדרים, קבלה וקופה, תא צבע, צמיגים', in2.ok && ['bays3', 'glassroof', 'reception', 'paintbooth', 'tires', 'lift', 'crew'].every((p) => in2.info.parts.includes(p)), JSON.stringify(in2.info && in2.info.parts));
+  ok('פנים שלב 2 (GHALL): 3 תאים, גג שקוף, 3 חדרים, קבלה וקופה, תא צבע, צמיגים', in2.ok && ['bays3', 'glassroof', 'reception', 'paintbooth', 'tires', 'lift', 'crew', 'screen'].every((p) => in2.info.parts.includes(p)), JSON.stringify(in2.info && in2.info.parts));
   ok('פנים שלב 2: הולכים ויוצאים', in2.moved > 1 && in2.out && !in2.after, `זז ${in2.moved && in2.moved.toFixed(1)} מ'`);
 
   // 3) שלב 3: הסניף. דרגת מקצוען (XP) + m15

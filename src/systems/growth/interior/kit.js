@@ -173,9 +173,23 @@ export function createKit({ layer, stage, place }) {
       ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.02, cz); group.add(ground);
       anims.push((t, dt, tod) => { const n = tod < 6 || tod > 19.5 ? 1 : tod < 7 ? 1 - (tod - 6) : tod > 18.5 ? tod - 18.5 : 0; sky.material.color.setRGB(0.62 * (1 - n) + 0.04 * n, 0.83 * (1 - n) + 0.07 * n, 0.94 * (1 - n) + 0.14 * n); });
     },
+    // התנגשות; y0/y1 — רק לקומה מסוימת (רב־קומתיות: חוסם רק כשההולך בטווח הגובה)
     col: {
-      seg(ax, az, bx, bz, t = 0.12) { segs.push([ax, az, bx, bz, t]); },
-      box(x, z, hw, hd) { boxes.push({ x, z, hw, hd }); },
+      seg(ax, az, bx, bz, t = 0.12, y0, y1) { segs.push(Number.isFinite(y0) ? [ax, az, bx, bz, t, y0, y1] : [ax, az, bx, bz, t]); },
+      box(x, z, hw, hd, y0, y1) { boxes.push(Number.isFinite(y0) ? { x, z, hw, hd, y0, y1 } : { x, z, hw, hd }); },
+    },
+    // מסך / לוח חי: קנבס משלו (CanvasTexture) שמצויר מחדש כל 1/fps שניות — draw(g, w, h, t, tod). מחזיר את המישור
+    screen(x, y, z, w, h, face, draw, fps = 2, px = 512) {
+      const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.max(16, Math.round((px * h) / w));
+      const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      m.position.set(x, y + h / 2, z); m.rotation.y = face; group.add(m);
+      let next = 0;
+      const paint = (t, tod) => { try { draw(g, cv.width, cv.height, t, tod); tex.needsUpdate = true; } catch (e) { /* */ } };
+      paint(0, 12);
+      anims.push((t, dt, tod) => { if (t >= next) { next = t + 1 / Math.max(0.1, fps); paint(t, tod); } });
+      parts.add('screen');
+      return m;
     },
     colliders: () => ({ segs, boxes }),
     parts: () => [...parts],
