@@ -15,7 +15,7 @@ import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
-import { airportKeepOut, homeKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut } from './keepout.js';
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -65,11 +65,25 @@ export default function create() {
     if (!p || !p.id || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
     if (homePoi && homePoi.x === p.x && homePoi.z === p.z) return true;
     homePoi = { id: p.id, kind: p.kind || 'place', name: p.name, x: p.x, z: p.z, heading: p.heading, radius: p.radius, building: null };
-    pois = basePois.filter((q) => q.id !== homePoi.id).concat([homePoi]);
-    poiGrid = pointGrid(pois, (q) => [q.x, q.z], 64);
+    mergePois();
     return true;
   }
   const onHomeReady = () => { syncHomePoi(); };
+  // מוסך טורבו גדל (growth, גרסה 2 סבב 3): growth.pois() — מקומות שמחליפים (garage_turbo אחרי המעבר למתחם) או נוספים
+  // (turbo_branch). באירוע growth:poi. כל מי שקורא poi('garage_turbo') — משימות, גרר, דמויות, המוסך — מקבל את המקום החדש.
+  let growthPois = [];
+  function mergePois() {
+    let list = basePois;
+    if (growthPois.length) { const ids = new Set(growthPois.map((q) => q.id)); list = list.filter((q) => !ids.has(q.id)).concat(growthPois); }
+    if (homePoi) list = list.filter((q) => q.id !== homePoi.id).concat([homePoi]);
+    pois = list;
+    poiGrid = pointGrid(pois, (q) => [q.x, q.z], 64);
+  }
+  const onGrowthPoi = (e) => {
+    const l = e && Array.isArray(e.pois) ? e.pois : [];
+    growthPois = l.filter((q) => q && q.id && Number.isFinite(q.x) && Number.isFinite(q.z)).map((q) => ({ id: q.id, kind: q.kind || 'place', name: q.name, x: q.x, z: q.z, heading: q.heading, radius: q.radius, building: null }));
+    mergePois();
+  };
   // שחזור הקשר WebGL: אטלס העצים הרחוקים צויר ל-render target — התוכן שלו אבד, אופים מחדש (סבב 3)
   let glCanvas = null;
   const onGlRestored = () => { try { rebuildVegetation(); } catch (e) { pendingError = e; } };
@@ -232,6 +246,7 @@ export default function create() {
           const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
           for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
         } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
+        try { for (const poly of growthKeepOut(await ctx.data.json('garage/growth.json'))) masks.addKeepOut(poly); } catch (e) { /* בלי נתוני המוסך */ }
         districts = polyIndex(world.districts);
         areas = polyIndex(world.areas);
         roads = roadIndex(world.roads);
@@ -252,6 +267,7 @@ export default function create() {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:quality', onQuality);
       ctx.on('home:ready', onHomeReady);
+      ctx.on('growth:poi', onGrowthPoi);
       glCanvas = ctx.api('render').canvas ? ctx.api('render').canvas() : null;
       if (glCanvas) glCanvas.addEventListener('webglcontextrestored', onGlRestored);
       ctx.log(`עולם: מסכות ${Math.round(t1 - t0)} מ"ש, שטח ${Math.round(t2 - t1)} מ"ש, ${veg.count} עצים, Workers: ${terrain.stats.workers}`);

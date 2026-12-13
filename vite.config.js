@@ -128,6 +128,9 @@ export default defineConfig({
             // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
             { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
+            // הקבוצות והסמלים (quarry/teams) — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS עוד לא מוגדר
+            // באתחול של city (קרה כש-growth טוען בניינים מ-city בייבוא דינמי)
+            { name: 'micro', test: /quarry[\\/]teams[\\/](meta|micro)\.js$/, priority: 6 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
