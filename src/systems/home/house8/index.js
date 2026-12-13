@@ -74,6 +74,7 @@ export function createHouse8(env) {
     nearGlass = new THREE.Mesh(built.glass, mat); nearGlass.name = 'house8-near-glass';
     far = new THREE.Mesh(farG.main, mat); far.name = 'house8-far';
     for (const m of [near, nearGlass, far]) { m.castShadow = true; m.receiveShadow = true; }
+    nearGlass.castShadow = false; // זכוכית דקה — בלי מעבר צל (חוסך קריאות בכל שכבת צל)
     far.userData.shadowMinDist = 0;
     sign = makeSign();
     const gx = layout.gate.x - 0.32, gz = layout.gate.z1;
