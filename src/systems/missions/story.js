@@ -19,7 +19,7 @@ export const ROLES = {
   mm_black_suv: { types: ['mm_black_suv', 'VH-SU-06', 'suv', 'sedan'], name: 'ג׳יפ שחור', color: 0x0d0d0d },
   festival_racer_1: { types: ['festival_racer_1', 'VH-SP-06', 'sport'], name: 'נהג מהפסטיבל', color: 0x2fb36b },
   festival_racer_2: { types: ['festival_racer_2', 'VH-SP-01', 'sport'], name: 'נהג מהפסטיבל', color: 0x8e5bd6 },
-  radio_van: { types: ['radio_van', 'VH-MV-02', 'van'], name: 'הניידת של קול טורבו', color: 0xf2a33a },
+  radio_van: { types: ['radio_van', 'VH-MV-02', 'minivan', 'van'], name: 'הניידת של קול טורבו', color: 0xf2a33a },
   broken_car: { types: ['VH-SD-02', 'VH-HB-03', 'sedan', 'hatch'], name: 'הרכב התקוע', color: 0x9a3b2b },
   rival: { types: ['VH-SP-01', 'VH-SP-05', 'sport', 'sedan'], name: 'יריב', color: 0x3a7bd5 },
 };
