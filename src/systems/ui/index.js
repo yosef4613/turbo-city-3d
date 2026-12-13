@@ -728,6 +728,7 @@ export default function create() {
       window.addEventListener('resize', resize);
       resize();
       loadLineKinds();
+      import('../../ui/warp.js').then((m) => { if (hud) U.warp = m.attachWarp(U); }).catch((e) => ctx.warn('warp', e && e.message)); // F4 — קפיצה למקום (לבדיקה)
       st.openingP = import('../../ui/opening/index.js').then((m) => { if (hud) U.opening = m.attachOpening(U); }).catch((e) => { U.opening = null; ctx.warn('opening', e && e.message); }); // הפתיחה: src/ui/opening
     },
 

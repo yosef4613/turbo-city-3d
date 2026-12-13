@@ -1,0 +1,41 @@
+// F4 — קפיצה למקום (src/ui/warp.js): נפתח ב-F4, יש רשימה עם חיפוש, לחיצה מעבירה את השחקן לכביש ליד המקום, Esc סוגר
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { serve } from '../../tools/serve.mjs';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let pass = 0, fail = 0;
+const ok = (name, c, info = '') => { if (c) pass++; else fail++; console.log(`${c ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+const server = await serve(path.join(ROOT, 'dist'), 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url + '?nosave&nomenu');
+  await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__TC3D && window.__TC3D.api('player'), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const p0 = await page.evaluate(() => window.__TC3D.api('player').position());
+  await page.keyboard.press('F4');
+  await page.waitForTimeout(300);
+  const st = await page.evaluate(() => { const b = [...document.querySelectorAll('div[dir=rtl] button')]; const inp = document.querySelector('div[dir=rtl] input'); return { n: b.length, names: b.slice(0, 14).map((x) => x.firstChild.textContent), focus: document.activeElement === inp }; });
+  ok('F4 פותח רשימת מקומות', st.n > 20, `${st.n} מקומות · ${st.names.join(' | ')}`);
+  ok('תיבת החיפוש בפוקוס', st.focus);
+  await page.keyboard.type('מגדלור');
+  await page.waitForTimeout(150);
+  const f = await page.evaluate(() => [...document.querySelectorAll('div[dir=rtl] button')].map((x) => x.firstChild.textContent));
+  ok('חיפוש מסנן', f.length >= 1 && f.length < 6 && f.some((t) => /מגדלור/.test(t)), f.join(' | '));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1200);
+  const r = await page.evaluate(() => { const T = window.__TC3D; const p = T.api('player').position(); const L = T.api('world').poi('lighthouse'); const vis = [...document.querySelectorAll('div[dir=rtl]')].some((d) => d.style.display === 'flex'); return { p, L, vis }; });
+  const d = r.L ? Math.hypot(r.p.x - r.L.x, r.p.z - r.L.z) : -1;
+  ok('Enter קופץ למגדלור (קרוב, והחלון נסגר)', r.L && d < 320 && !r.r && !r.vis && Math.hypot(r.p.x - p0.x, r.p.z - p0.z) > 50, `מרחק ${Math.round(d)} מ' · מ-(${Math.round(p0.x)},${Math.round(p0.z)}) ל-(${Math.round(r.p.x)},${Math.round(r.p.z)})`);
+  await page.keyboard.press('F4'); await page.waitForTimeout(200);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  const closed = await page.evaluate(() => ![...document.querySelectorAll('div[dir=rtl]')].some((d) => d.style.display === 'flex' && d.querySelector('input')));
+  ok('Esc סוגר', closed);
+  ok('בלי שגיאות דף', errors.length === 0, errors.slice(0, 3).join(' | '));
+} finally { await browser.close(); server.close && server.close(); }
+console.log(`\n${pass}/${pass + fail}`);
+process.exit(fail ? 1 : 0);
