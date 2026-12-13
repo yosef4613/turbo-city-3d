@@ -247,15 +247,16 @@ export function buildSigns(L, env, ctx, world) {
   panel(mid + 90, G + 7.4, zN - 0.5, 9, 5.6, -1, CELL.board, 0.4);   // בין העמודים של החזית (כל 12 מ')
   const shopX = [T.x0 + 24, T.x0 + 60, T.x0 + 96, T.x0 + 132, T.x0 + 168, mid + 114, mid + 150];   // באמצע בין העמודים
   SHOPS.forEach((id, i) => panel(shopX[i], G + 4.1, zN - 0.45, 4.4, 1.1, -1, CELL.shop(i), 0.25));
-  // מלון השדה: עמוד מערבית לטרמינל
-  const hx = T.x0 - 22, hz = zN - 14;
-  box(hx, G + 4.5, hz, 0.6, 9, 0.6, pt(CELL.metal));
-  panel(hx, G + 11.5, hz - 0.35, 3.6, 4.8, -1, CELL.hotel, 0.4);
-  // תחנת המוניות: סככה ליד המדרכה, מזרחית לכניסה
-  const tx = mid + 105, tz = zN - 20;
-  for (const dx of [-4, 4]) box(tx + dx, G + 1.5, tz, 0.18, 3, 0.18, pt(CELL.metal));
-  box(tx, G + 3.1, tz, 9.4, 0.25, 3.2, pt(CELL.metal));
-  panel(tx, G + 3.95, tz - 1.0, 4.6, 1.8, -1, CELL.taxi, 0.2);
+  // מלון השדה (עמוד) ותחנת המוניות (סככה): כשיש landside (הצד של העיר, מכונה 35) — הם נבנים שם, בגרסה מלאה
+  if (!L.landside) {
+    const hx = T.x0 - 22, hz = zN - 14;
+    box(hx, G + 4.5, hz, 0.6, 9, 0.6, pt(CELL.metal));
+    panel(hx, G + 11.5, hz - 0.35, 3.6, 4.8, -1, CELL.hotel, 0.4);
+    const tx = mid + 105, tz = zN - 20;
+    for (const dx of [-4, 4]) box(tx + dx, G + 1.5, tz, 0.18, 3, 0.18, pt(CELL.metal));
+    box(tx, G + 3.1, tz, 9.4, 0.25, 3.2, pt(CELL.metal));
+    panel(tx, G + 3.95, tz - 1.0, 4.6, 1.8, -1, CELL.taxi, 0.2);
+  }
   // מסוף המטען: ההאנגר הקרוב לחניות המטען — שלט על החזית הדרומית
   const hang = hangars.slice().sort((a, b) => Math.abs(a.x - L.stands.find((s) => s.cargo).x) - Math.abs(b.x - L.stands.find((s) => s.cargo).x))[0];
   if (hang) panel(hang.x, G + 12.5, hang.zS + 0.4, Math.min(52, hang.w - 8), Math.min(52, hang.w - 8) / 8, +1, CELL.cargo, 0.4);

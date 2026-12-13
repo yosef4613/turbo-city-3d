@@ -16,6 +16,7 @@ import { buildEquipment } from './equipment.js';
 import { buildSigns } from './signs.js';
 import { PullSet } from '../pull.js';
 import { withTerminal } from './terminal/index.js';
+import { buildLandside } from './landside/index.js';
 
 const FAR = 3000;
 const NEAR_ALL = 1100; // מ' מהמלבן של השדה: מעבר לזה — רק האורות בלילה
@@ -54,6 +55,9 @@ export function withAirport(lm, { world, env, ctx }) {
     safe('view', () => buildViewpoint(L, aenv));
     safe('equipment', () => buildEquipment(L, aenv));
     safe('lights', () => buildLights(L, aenv, parts.tower));
+    // הצד של העיר של הטרמינל (מכונה 35, גרסה 2): חזית, תחנות, חניון, השכרה, מלון — בקובץ נפרד; מחליף את סככת המוניות ועמוד המלון הישנים של signs.js
+    let landside = null;
+    try { landside = buildLandside(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
     safe('signs', () => buildSigns(L, aenv, ctx, world));
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
@@ -79,6 +83,7 @@ export function withAirport(lm, { world, env, ctx }) {
     };
     lm.frame = function (night, t, cam) {
       if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (landside) landside.frame(night, t, cam);
       // מרחק מהשדה (מהמלבן, לא מהמרכז)
       const px = cam ? cam.x : cx, pz = cam ? cam.z : cz;
       const dx = Math.max(0, Math.abs(px - cx) - (L.field.x1 - L.field.x0) / 2), dz = Math.max(0, Math.abs(pz - cz) - (L.field.z1 - L.field.z0) / 2);
@@ -120,6 +125,7 @@ export function withAirport(lm, { world, env, ctx }) {
       bridges: () => (parts.bridges ? parts.bridges.list() : []),
       lights: () => (parts.lights ? parts.lights.count : 0),
       signs: () => (parts.signs ? parts.signs.count() : null),
+      landside: landside,
       stats: () => ({ tileTris: Math.round(tileTris), ownTris: Math.round(ownTris), lights: parts.lights ? parts.lights.count : 0, fresh }),
     };
     // השחקן מתחיל ליד הטרמינל: לוגואי השלטים נטענים כבר בזמן מסך הטעינה. city עולה לפני player — לכן בודקים כשהשחקן מוכן
