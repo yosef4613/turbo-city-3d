@@ -56,7 +56,10 @@ export function createFleet(ctx) {
       }
       if (cool > 0) { cool--; return; }
       const M = A('missions');
-      if (cars.length < want && !(M && M.active && M.active())) { trySpawn(p); cool = 3; }
+      // איכות נמוכה (שער הביצועים): עד 3 רכבי צי — כל רכב AI הוא עוד פיזיקה ונהג וירטואלי
+      const R = A('render'), cap = R && R.quality && R.quality() === 'low' ? Math.min(3, want) : want;
+      while (cars.length > cap) drop(cars.length - 1);
+      if (cars.length < cap && !(M && M.active && M.active())) { trySpawn(p); cool = 3; }
     },
     info: () => ({ want, count: cars.length, spawned, failed, vids: cars.map((c) => c.vid), types: cars.map((c) => c.type) }),
     dispose() { while (cars.length) drop(cars.length - 1); },

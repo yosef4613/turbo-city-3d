@@ -24,6 +24,12 @@ export const OCC_UNIFORMS = {
   uOccB: { value: new THREE.Vector3() },
   uOccR: { value: 0 },
 };
+// אותו דבר בקואורדינטות עולם (occludable — לחומרים רגילים שרשתות שלהם מוזזות/מסובבות: מכוניות, אנשים, מתקנים)
+export const OCC_W_UNIFORMS = {
+  uOccWA: { value: new THREE.Vector3() },
+  uOccWB: { value: new THREE.Vector3() },
+  uOccWR: { value: 0 },
+};
 const OCC_HEAD = /* glsl */`
 uniform vec3 uOccA;
 uniform vec3 uOccB;
@@ -31,24 +37,40 @@ uniform float uOccR;
 `;
 // הרדיוס קטן ליד המצלמה (לא חותכים את הקיר שהמצלמה צמודה אליו) וליד השחקן (לא חותכים את מה שמולו);
 // בשוליים — דפוס שחמט (שקיפות חלקית), במרכז — חור מלא
-const OCC_BODY = /* glsl */`
-if (uOccR > 0.0) {
-  vec3 oab = uOccB - uOccA;
-  float otq = clamp(dot(vLoc - uOccA, oab) / max(dot(oab, oab), 1e-4), 0.0, 1.0);
-  float orr = uOccR * smoothstep(0.06, 0.3, otq) * (1.0 - smoothstep(0.86, 1.0, otq));
-  float odq = length(vLoc - uOccA - oab * otq);
+const occBody = (P, A, B, Rr) => /* glsl */`
+if (${Rr} > 0.0) {
+  vec3 oab = ${B} - ${A};
+  float otq = clamp(dot(${P} - ${A}, oab) / max(dot(oab, oab), 1e-4), 0.0, 1.0);
+  float orr = ${Rr} * smoothstep(0.06, 0.3, otq) * (1.0 - smoothstep(0.86, 1.0, otq));
+  float odq = length(${P} - ${A} - oab * otq);
   if (odq < orr) {
     float ock = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0);
     if (odq < orr * 0.62 || ock < 0.5) discard;
   }
 }
 `;
+const OCC_BODY = occBody('vLoc', 'uOccA', 'uOccB', 'uOccR');
 // לקרוא מתוך onBeforeCompile של החומר — אחרי שה-FRAG_HEAD שלו (עם varying vec3 vLoc) כבר נוסף
 export function patchOccluder(sh) {
   Object.assign(sh.uniforms, OCC_UNIFORMS);
   sh.fragmentShader = OCC_HEAD + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + OCC_BODY);
 }
 export const OCC_KEY = '-occ1';
+// חומר רגיל (MeshStandard וכו'): מוסיף מיקום בעולם (vOccW) והשקיפות בקואורדינטות עולם — עובד גם לרשתות מוזזות/מסובבות.
+// לא נוגע בחומר שכבר יש לו onBeforeCompile משלו (שם — patchOccluder מתוך ה-onBeforeCompile שלו).
+export function occludable(mat) {
+  if (!mat || mat.userData.tcOcc || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return mat;
+  mat.userData.tcOcc = true;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, OCC_W_UNIFORMS);
+    sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vOccW;\nuniform vec3 uOccWA;\nuniform vec3 uOccWB;\nuniform float uOccWR;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + occBody('vOccW', 'uOccWA', 'uOccWB', 'uOccWR'));
+  };
+  const prev = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
+  mat.customProgramCacheKey = () => prev() + OCC_KEY + 'v';
+  mat.needsUpdate = true;
+  return mat;
+}
 
 // ---------- חסימה גנרית: קטעי קיר [ax,az,bx,bz,t] ומלבנים מסובבים {x,z,hw,hd,c,s,top?} ----------
 // מלבן בלי top (או נמוך מהמצלמה) לא חוסם את המצלמה; קטע דק מ-minT (מעקה) — לא חוסם
@@ -212,7 +234,10 @@ export function createInteriorView(ctx, o) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
         OCC_UNIFORMS.uOccR.value = 0.5;
-      } else OCC_UNIFORMS.uOccR.value = 0;
+        OCC_W_UNIFORMS.uOccWA.value.copy(wA);
+        toW(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z, OCC_W_UNIFORMS.uOccWB.value);
+        OCC_W_UNIFORMS.uOccWR.value = 0.5;
+      } else { OCC_UNIFORMS.uOccR.value = 0; OCC_W_UNIFORMS.uOccWR.value = 0; }
       // הדמות: אותו יוסף של player, במקום ההולך
       const fy = st.y || 0;
       v.vy = damp(v.vy, (fy - v.lastY) / dt, 8, dt); v.lastY = fy;
@@ -232,7 +257,7 @@ export function createInteriorView(ctx, o) {
       return out;
     },
     release() {
-      OCC_UNIFORMS.uOccR.value = 0;
+      OCC_UNIFORMS.uOccR.value = 0; OCC_W_UNIFORMS.uOccWR.value = 0;
       call('player', 'puppet', null);
       v.started = false; v.blend = null;
     },
