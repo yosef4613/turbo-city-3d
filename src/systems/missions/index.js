@@ -7,6 +7,7 @@
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { createMarkers3d } from './markers3d.js';
+import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
@@ -86,6 +87,7 @@ export default function create() {
       { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); }
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
+      frameJobs(real);
     },
     save: () => (eng ? eng.save() : pendingLoad || {}),
     load(s) {
