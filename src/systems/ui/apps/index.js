@@ -6,5 +6,6 @@ import team from './team.js';
 import radio from './radio.js';
 import journal from './journal.js';
 import growth from './growth.js';
+import house from './house.js';
 
-export const APP_MODULES = { garage, business, team, radio, journal, growth };
+export const APP_MODULES = { garage, business, team, radio, journal, growth, house };
