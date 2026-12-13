@@ -9,6 +9,7 @@ import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
+import { withRealDeliver, withHandoff, withCompanion, withRealCollect, inspect, install } from './actions/real.js'; // הפעולות האמיתיות (docs/v2/MISSIONS_REAL.md)
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -17,8 +18,10 @@ const fmtTime = (s) => {
 };
 export { fmtTime };
 
-// מה השלב דורש מהשחקן (בודקים לפני tick): {role} רכב מסוים · {boat} · {foot} · {vehicle} רכב כלשהו
-export function requirement(s) {
+// מה השלב דורש מהשחקן (בודקים לפני tick): {role} רכב מסוים · {boat} · {foot} · {vehicle} רכב כלשהו (+vid — רכב מסוים: המטען בתוכו)
+// st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
+export function requirement(s, st) {
+  if (st && st.req !== undefined) return st.req;
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
@@ -63,10 +66,14 @@ const talk = {
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   begin(M, s, st, E) {
+    // שורות של המשימה עוד מתנגנות — השיחה מתחילה רק אחריהן (ב-tick), כדי שהקולות לא ייערמו
+    if (E.busy(M)) { st.pending = true; return; }
+    st.pending = false;
     st.playing = true;
     // קטע מצולם (הדלקת המגדלור, m30.s3): קודם רואים אותו — השיחה מתחילה רק אחריו (דוח ch4-6: converse החליף את המצלמה מיד)
     if (s.cinematic && !st.cineDone) { E.cinematic(s.cinematic); st.cineT = 6.2; return; }
-    const g = { kind: s.kind || 'scene', lines: s.lines || [] };
+    // npc: false — השיחה בלי דמות מול יוסף (קול וכתוביות בלבד)
+    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
     E.say(M, g, () => { st.finished = true; });
@@ -79,9 +86,10 @@ const talk = {
   },
   tick(M, s, st, E, dt) {
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
+    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
     return st.finished ? 'done' : null;
   },
-  objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
+  objective(M, s, st) { return st.waitInteract ? 'F — ' + s.objective : s.objective; },
   target: () => null,
 };
 
@@ -847,5 +855,5 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to, talk, deliver: withTaxi(deliver), race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance };
-export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time'];
+export const HANDLERS = { drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance };
+export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install'];

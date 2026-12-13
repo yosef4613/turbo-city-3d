@@ -3,6 +3,7 @@
 // בלי שום תמונה: הכול רעש ופונקציות בשיידר (במקום 24 התמונות של המודל המקורי).
 // aBake — אור פנים אפוי (מנורות התקרה בכל חדר) / זוהר חלון בלילה. uNight — 0 ביום, 1 בלילה.
 import * as THREE from 'three';
+import { patchOccluder, OCC_KEY } from '../../shared/interior_cam.js';
 
 export const HOME_UNIFORMS = {
   uNight: { value: 0 },      // 0..1
@@ -165,8 +166,9 @@ export function createHomeMaterial({ transparent = false, opacity = 1 } = {}) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
+    patchOccluder(sh); // r3-interior-cam: מה שבין מצלמת הפנים לשחקן — שקוף
   };
-  mat.customProgramCacheKey = () => 'tc3d-home-1' + (transparent ? 't' : '');
+  mat.customProgramCacheKey = () => 'tc3d-home-1' + OCC_KEY + (transparent ? 't' : '');
   return mat;
 }
 

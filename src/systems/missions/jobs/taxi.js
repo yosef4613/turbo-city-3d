@@ -492,7 +492,8 @@ const TX = {
   },
   target(M, s, st, E) {
     if (st.phase === 'pickup' || st.phase === 'board') {
-      const tg = st.spot && st.pick ? { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 } : st.pick;
+      // הנוסע רחוק מנקודת הכביש (כיכר, רחבה — m05) — הסמן ליד הנוסע עצמו, כדי שעצירה בסמן תעלה אותו
+      const tg = st.spot && st.pick ? (D(st.spot, st.pick) > 12 ? { x: st.spot.x, z: st.spot.z } : { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 }) : st.pick;
       return tg && { ...tg, radius: s.radius || 15, label: 'איסוף נוסע' };
     }
     return st.drop && { ...st.drop, radius: s.radius || 15, label: 'הורדת נוסע' };

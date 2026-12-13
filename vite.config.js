@@ -123,6 +123,11 @@ export default defineConfig({
             { name: 'postfx', test: /node_modules[\\/]postprocessing[\\/]/, priority: 20 },
             { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
+            // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
+            // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
+            { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
+            // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
+            { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב

@@ -53,6 +53,7 @@ const CELL = {
   shop: (i) => [1024 + (i % 2) * 512, 896 + Math.floor(i / 2) * 128, 512, 128],
   hotel: [0, 1536, 384, 512],
   taxi: [384, 1536, 640, 256],
+  board2: [1024, 1408, 1024, 600],   // לוח הנחיתות (במגדל הפיקוח)
   dark: [2032, 2032, 16, 16],
   metal: [2000, 2032, 16, 16],
 };
@@ -116,18 +117,34 @@ function paintCargo(g) {
   const n = CARGO_AIRLINES.length, cw = (w - 640 - 30 * (n + 1)) / n;
   CARGO_AIRLINES.forEach((id, k) => logoBox(g, id, x + 30 + k * (cw + 30), y + 28, cw, h - 56, 12));
 }
-function paintBoard(g, gates, tod) {
-  const [x, y, w, h] = CELL.board;
+function paintBoard(g, gates, tod, live, arr = false) {
+  const [x, y, w, h] = arr ? CELL.board2 : CELL.board;
   g.fillStyle = '#0b0d10'; g.fillRect(x, y, w, h);
   g.fillStyle = '#1c2a3a'; g.fillRect(x, y, w, 78);
-  text(g, 'המראות', x + w - 24, y + 40, 300, 52, '#ffffff');
-  text(g, 'DEPARTURES', x + 24, y + 40, 300, 34, '#9fb7cc', 'left', 600);
+  text(g, arr ? 'נחיתות' : 'המראות', x + w - 24, y + 40, 300, 52, '#ffffff');
+  text(g, arr ? 'ARRIVALS' : 'DEPARTURES', x + 24, y + 40, 300, 34, '#9fb7cc', 'left', 600);
   // עמודות (RTL): שעה · טיסה · יעד · חברה · שער · מצב
-  const cols = { time: w - 24, flight: w - 140, dest: w - 290, logo: 300, gate: 170, st: 24 };
+  const cols = { time: x + w - 24, flight: x + w - 140, dest: x + w - 290, logo: x + 300, gate: x + 210, st: x + 24 };   // (יחסית לתא — לוח הנחיתות לא ב-x=0)
   const hh = 60;
   g.fillStyle = '#7d8a96';
-  const head = [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], ['יעד', cols.dest, 'right'], ['חברה', cols.logo + 70, 'center'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']];
+  const head = [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], [arr ? 'מוצא' : 'יעד', cols.dest, 'right'], ['חברה', cols.logo + 70, 'center'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']];
   for (const [s, cx, al] of head) text(g, s, cx, y + 102, 140, 24, '#7d8a96', al, 600);
+  // הטיסות האמיתיות (traffic: 'airport:flights' — מהמטוסים שבאמת בשדה): שעה, טיסה, יעד, חברה, שער, מצב
+  if (arr || (live && live.length)) {
+    if (!live || !live.length) { text(g, 'אין נחיתות כרגע', x + w / 2, y + 300, 600, 40, '#7d8a96', 'center', 600); return; }
+    live.slice(0, 7).forEach((r, k) => {
+      const ry = y + 122 + k * hh;
+      if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x, ry, w, hh); }
+      const amber = '#ffc34d';
+      text(g, r.time, cols.time, ry + hh / 2, 110, 34, amber, 'right', 700);
+      text(g, r.flight, cols.flight, ry + hh / 2, 140, 32, amber, 'right', 600);
+      text(g, r.city, cols.dest, ry + hh / 2, 230, 34, '#f3f7fa', 'right', 600);
+      logoBox(g, r.airline, cols.logo, ry + 6, 140, hh - 12, 4);
+      text(g, String(r.gate), cols.gate, ry + hh / 2, 70, 38, '#F2C230', 'center', 800);
+      text(g, r.he, cols.st + 145, ry + hh / 2, 145, 25, r.c || '#cfd8e0', 'right', 600);
+    });
+    return;
+  }
   const base = Math.ceil((tod * 60 + 15) / 5) * 5;
   gates.forEach((gt, k) => {
     const ry = y + 122 + k * hh;
@@ -189,7 +206,9 @@ export function buildSigns(L, env, ctx, world) {
   cells.set('main', { rect: CELL.main, draw: () => paintMain(g), ids: [] });
   gates.forEach((gt, i) => cells.set('gate' + i, { rect: CELL.gate(i), draw: () => paintGate(g, i, gt.airline), ids: [gt.airline] }));
   cells.set('cargo', { rect: CELL.cargo, draw: () => paintCargo(g), ids: CARGO_AIRLINES.slice() });
-  cells.set('board', { rect: CELL.board, draw: () => paintBoard(g, gates, tod), ids: gates.map((gt) => gt.airline) });
+  let live = null, liveKey = '', liveArr = null, liveArrKey = '';
+  cells.set('board', { rect: CELL.board, draw: () => paintBoard(g, gates, tod, live), ids: gates.map((gt) => gt.airline) });
+  cells.set('board2', { rect: CELL.board2, draw: () => paintBoard(g, gates, tod, liveArr, true), ids: gates.map((gt) => gt.airline) });
   SHOPS.forEach((id, i) => cells.set('shop' + i, { rect: CELL.shop(i), draw: () => paintShop(g, i, id), ids: [id] }));
   cells.set('hotel', { rect: CELL.hotel, draw: () => paintHotel(g), ids: ['apt-hotel'] });
   cells.set('taxi', { rect: CELL.taxi, draw: () => paintTaxi(g), ids: ['airport-taxi'] });
@@ -257,6 +276,12 @@ export function buildSigns(L, env, ctx, world) {
     box(tx, G + 3.1, tz, 9.4, 0.25, 3.2, pt(CELL.metal));
     panel(tx, G + 3.95, tz - 1.0, 4.6, 1.8, -1, CELL.taxi, 0.2);
   }
+  // מגדל הפיקוח: לוח הנחיתות על הקיר הדרומי (אל הרחבה) ולוח ההמראות על הצפוני (אל הכביש) — בגובה 5 מ'
+  const twb = ((world && world.buildings) || []).find((b) => b.style === 'control_tower');
+  if (twb) {
+    const q = bb(twb.poly), cxT = (q.x0 + q.x1) / 2, wT = Math.min(6, (q.x1 - q.x0) - 1);
+    if (wT > 3) { panel(cxT, G + 5.2, q.z1 + 0.05, wT, wT * 0.6, +1, CELL.board2, 0.25); panel(cxT, G + 5.2, q.z0 - 0.05, wT, wT * 0.625, -1, CELL.board, 0.25); }
+  }
   // מסוף המטען: ההאנגר הקרוב לחניות המטען — שלט על החזית הדרומית
   const hang = hangars.slice().sort((a, b) => Math.abs(a.x - L.stands.find((s) => s.cargo).x) - Math.abs(b.x - L.stands.find((s) => s.cargo).x))[0];
   if (hang) panel(hang.x, G + 12.5, hang.zS + 0.4, Math.min(52, hang.w - 8), Math.min(52, hang.w - 8) / 8, +1, CELL.cargo, 0.4);
@@ -307,6 +332,17 @@ export function buildSigns(L, env, ctx, world) {
   }
   // האטלס (בלי הלוגואים) עולה לכרטיס כבר בבנייה (init — מסך הטעינה מוצג), עם מיפמפים
   patcher.prime();
+  // לוח היציאות בחזית — מהטיסות האמיתיות (traffic/airport/flights.js); מציירים מחדש רק כשמשהו בלוח השתנה
+  try {
+    ctx.on('airport:flights', (e) => {
+      const rows = ((e && e.dep) || []).filter((r) => !r.cargo).slice(0, 8);
+      const key = rows.map((r) => r.time + r.flight + r.st + r.gate).join('|');
+      if (key !== liveKey) { liveKey = key; live = rows; dirty.add('board'); pending = true; }
+      const ra = ((e && e.arr) || []).slice(0, 7);
+      const ka = ra.map((r) => r.time + r.flight + r.st + r.gate).join('|');
+      if (ka !== liveArrKey) { liveArrKey = ka; liveArr = ra; dirty.add('board2'); pending = true; }
+    });
+  } catch { /* מתעלמים */ }
   return {
     object: mesh,
     load,

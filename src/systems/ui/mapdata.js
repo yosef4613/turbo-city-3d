@@ -16,6 +16,7 @@ export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // הבית של יוסף (r9-home) — נוסף מ-home אחרי שהמפה נבנית
   mega_motors: { icon: 'garage', tone: 'steel' },
+  turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
   twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'target', tone: 'gold' }, sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
@@ -39,6 +40,8 @@ export const POI_STYLE = {
   hills_lookout: { icon: 'eye', tone: 'green' },
   island_harbor: { icon: 'anchor', tone: 'teal' },
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
+  cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
+  cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
 };
 const HIDDEN_POI = new Set(['shipwreck_site', 'hills_road_top', 'ring_road_north', 'ring_road_south']);
 
@@ -83,7 +86,7 @@ export function buildMap(world) {
     cells: new Map(),
     classes: (world && world.roads && world.roads.classes) || DEFAULT_CLASSES,
     sea: new Path2D(), river: new Path2D(), island: new Path2D(), coast: null,
-    districts: [], areas: {}, rail: new Path2D(), railGround: new Path2D(), freight: new Path2D(), railStations: [], pois: [], edges: [], nodes: [],
+    districts: [], areas: {}, rail: new Path2D(), railGround: new Path2D(), freight: new Path2D(), railStations: [], pois: [], edges: [], nodes: [], cable: null,
     segCells: new Map(),
   };
   const cell = (i, j) => {
@@ -183,6 +186,7 @@ export function buildMap(world) {
       return { id: s.id, name: s.name, x: s.x, z: s.z, gx: w ? w[0] : e ? e.x : s.x, gz: w ? w[1] : e ? e.z : s.z };
     });
   }
+  if (world.cablecar && world.cablecar.line && world.cablecar.line.length > 1) { M.cable = new Path2D(); linePath(M.cable, world.cablecar.line); } // קו הרכבל (r3-cablecar)
   for (const p of world.poi || []) {
     if (HIDDEN_POI.has(p.id) || p.kind === 'water') continue;
     let st = POI_STYLE[p.id];
@@ -332,6 +336,13 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   g.lineWidth = Math.max(2 * px, 4);
   for (const c of vis) g.stroke(c.bridges);
 
+  // קו הרכבל (r3-cablecar): קו רציף בצבע הרכבל עם נקודות בעמודים
+  if (M.cable) {
+    g.strokeStyle = pal.cable || '#0e8f86';
+    g.lineWidth = Math.max(1.8 * px, 3.2);
+    g.lineJoin = 'round';
+    g.stroke(M.cable);
+  }
   // המסילה המוגבהת
   g.strokeStyle = pal.rail;
   g.lineWidth = Math.max(1.6 * px, 3);

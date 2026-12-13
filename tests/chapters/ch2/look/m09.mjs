@@ -57,7 +57,7 @@ try {
   const a2 = await act();
   await approach(g, 25, a2.target);
   await step(10);
-  await key('KeyF'); await step(90);
+  await key('KeyE'); await step(90);
   await E((t) => { const P = window.__TC3D.api('player'); P.teleport(t.x, t.z + 6, 0); }, a2.target);
   await step(10);
   const rows2 = await talkShots(g, 'm09_4', 'gideon', { all, maxIter: 6 });

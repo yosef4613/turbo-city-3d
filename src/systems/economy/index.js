@@ -38,7 +38,7 @@ export default function create() {
   let appliedKey = '';
   const myCars = new Map(); // vid → מזהה דגם (רכבים שהמערכת הוציאה מהמוסך)
   const knownColor = new Map(); // vid → hex
-  let garage = { at: false, park: 0, opened: false };
+  let garage = { at: false, opened: false };
   let showroom = null;
   let demo = null;
 
@@ -538,14 +538,22 @@ export default function create() {
       ctx.on('mission:completed', onMissionCompleted);
       ctx.on('job:completed', onJobCompleted);
       ctx.on('story:chapter', (e) => { if (e && Number.isFinite(e.chapter)) chapter = Math.max(chapter, Math.min(6, e.chapter)); });
-      ctx.on('player:poi-enter', (e) => { if (e && e.poi === cfg.vehicles.spot.poi) { garage.at = true; garage.park = 0; } });
+      ctx.on('player:poi-enter', (e) => { if (e && e.poi === cfg.vehicles.spot.poi) { garage.at = true; } });
       ctx.on('player:poi-leave', (e) => {
         if (!e || e.poi !== cfg.vehicles.spot.poi) return;
         if (garage.opened) ctx.emit('garage:close', { poi: e.poi });
-        garage = { at: false, park: 0, opened: false };
+        garage = { at: false, opened: false };
         showroom.stop();
       });
       ctx.on('ui:phone', (e) => { if (e && e.open === false) showroom.stop(); });
+      // מסך המוסך נפתח רק כשהשחקן מבקש: F ליד המוסך (ui/places.js) או P (בקשת הבעלים 13.12 — בלי פתיחה אוטומטית בעצירה)
+      ctx.on('ui:phone-app', (e) => {
+        if (!e || e.app !== 'garage' || !garage.at || garage.opened || !isUnlocked('garage')) return;
+        garage.opened = true;
+        const vid = playerVid();
+        ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
+      });
+      ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         lastAbsHour = absHour();
@@ -564,16 +572,6 @@ export default function create() {
       const key = vid ? vid + ':' + PARTS.map((p) => up[p]).join('') : '';
       if (vid && key !== appliedKey) applyUpgrades(vid);
       if (!vid) appliedKey = '';
-      // חניה במוסך → מסך המוסך (פעם אחת לביקור)
-      if (garage.at && !garage.opened && isUnlocked('garage')) {
-        const p = call('player', 'position');
-        if (p && Math.abs(p.speed || 0) < 1.5) garage.park += 0.25; else garage.park = 0;
-        if (garage.park >= 1.5) {
-          garage.opened = true;
-          call('ui', 'openPhone', 'garage');
-          ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
-        }
-      }
       // איסוף אוטומטי של הקופה כשעוברים ליד עסק שלך (פעם בשנייה)
       if (tick % 60 === 0) {
         const p = call('player', 'position');

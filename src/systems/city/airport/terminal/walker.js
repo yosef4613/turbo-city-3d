@@ -1,13 +1,14 @@
 // הטרמינל מבפנים — הליכה במבט עיניים על רצפה אחת (כמו ההולך של הבית, src/systems/home/walker.js — אותם קדימה/ימינה,
 // אותה החלקה לאורך קירות, אותו גובה עיניים), עם התנגשות בקירות (קטעים עם עובי) ובדלפקים/מושבים/מדפים (מלבנים),
 // רשת חיפוש לפי תאים של 8 מ' (מאות מלבנים), ומסועי הליכה שמזיזים את מי שעומד עליהם.
+// משותף גם לקניון (city/mall): bounds — גבולות האולם (ברירת מחדל: אולם הטרמינל).
 import { EYE } from '../../../home/walker.js';
 import { HALL } from './plan.js';
 
 const R = 0.28;
 const CS = 8;
 
-export function createWalker(colliders, walkways = [], extraBlock = null) {
+export function createWalker(colliders, walkways = [], extraBlock = null, bounds = HALL) {
   const st = { x: 0, z: 0, yaw: 0, pitch: -0.04, eyeY: EYE, speed: 0, belt: 0, seated: false };
   const grid = new Map();
   const key = (i, j) => i * 4099 + j;
@@ -19,7 +20,7 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
   for (const b of colliders.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b });
 
   function blocked(x, z) {
-    if (x < HALL.x0 + R || x > HALL.x1 - R || z < HALL.z0 + 0.5 || z > HALL.z1 - 0.5) return true;
+    if (x < bounds.x0 + R || x > bounds.x1 - R || z < bounds.z0 + 0.5 || z > bounds.z1 - 0.5) return true;
     if (extraBlock && extraBlock(x, z)) return true;
     const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
     if (!list) return false;
@@ -34,6 +35,20 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
         const qx = Math.max(Math.abs(x - b.x) - b.hw, 0), qz = Math.max(Math.abs(z - b.z) - b.hd, 0);
         if (qx * qx + qz * qz < R * R * 0.81) return true;
       }
+    }
+    return false;
+  }
+  // r3-interior-cam: חסימה למצלמה — רק קירות (רדיוס r), בלי דלפקים/מושבים (המצלמה עוברת מעליהם) ובלי גבולות לוגיים
+  function camBlocked(x, z, r = 0.2) {
+    if (x < HALL.x0 + r || x > HALL.x1 - r || z < HALL.z0 + r || z > HALL.z1 - r) return true;
+    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
+    if (!list) return false;
+    for (const it of list) {
+      if (!it.seg) continue;
+      const [ax, az, bx, bz, t] = it.seg;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      let u = ((x - ax) * dx + (z - az) * dz) / L2; u = Math.max(0, Math.min(1, u));
+      if (Math.hypot(x - ax - dx * u, z - az - dz * u) < r + t) return true;
     }
     return false;
   }
@@ -54,7 +69,14 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;
       const len = Math.hypot(fwd, side);
-      if (st.seated && len > 0.01) st.seated = false;
+      if (st.seated && len > 0.01) {
+        st.seated = false;
+        // r3-interior-cam: קמים מהמושב — צעד קדימה מחוץ למלבן של הספסל (אחרת כל צעד חסום)
+        for (let d = 0.1; d <= 1.3 && blocked(st.x, st.z); d += 0.1) {
+          const nx = st.x + Math.sin(st.yaw) * 0.1, nz = st.z - Math.cos(st.yaw) * 0.1;
+          st.x = nx; st.z = nz;
+        }
+      }
       const sp = (run ? 5.2 : 2.3) * dt;
       if (len > 0.01) {
         const f = fwd / Math.max(1, len), s = side / Math.max(1, len);
@@ -72,6 +94,6 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     },
     look(dyaw, dpitch) { st.yaw += dyaw; st.pitch = Math.max(-1.2, Math.min(1.0, st.pitch + dpitch)); },
     sit(on = true) { st.seated = !!on; },
-    blocked,
+    blocked, camBlocked,
   };
 }

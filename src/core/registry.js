@@ -29,6 +29,10 @@ import homePrimary from '../systems/home/index.js';
 import homeFallback from '../systems/home/fallback.js';
 import npcPrimary from '../systems/player/npc/lazy.js';
 import npcFallback from '../systems/player/npc/fallback.js';
+import growthPrimary from '../systems/growth/lazy.js';
+import growthFallback from '../systems/growth/fallback.js';
+import pedsPrimary from '../systems/peds/index.js';
+import pedsFallback from '../systems/peds/fallback.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -44,5 +48,7 @@ export const REGISTRY = [
   { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },
   { id: 'ui', name: 'ממשק וטלפון', needs: ['core'], primary: uiPrimary, fallback: uiFallback },
   { id: 'home', name: 'הבית של יוסף', needs: ['player'], primary: homePrimary, fallback: homeFallback },
+  { id: 'growth', name: 'מוסך טורבו גדל', needs: ['world', 'economy'], primary: growthPrimary, fallback: growthFallback },
   { id: 'npc', name: 'דמויות הסיפור', needs: ['player', 'audio', 'ui'], primary: npcPrimary, fallback: npcFallback },
+  { id: 'peds', name: 'הולכי רגל', needs: ['city', 'player'], primary: pedsPrimary, fallback: pedsFallback }, // r3-pedestrians
 ];

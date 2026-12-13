@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // r3-car-types — כל דגם נבנה (בלי דפדפן): לכל דגם כביש, בשלוש רמות הפירוט (L0 מלא, L1 קרוב, L2 רחוק):
-//   · נבנה בלי שגיאה ובלי NaN · משולשים בגבולות (L0 4–17 אלף, L1 ≤ 4,500, L2 ≤ 1,800)
-//   · ב-L0: פנסים ראשיים (קבוצה 0), אחוריים (1), איתותים (3/4), ולוחיות קדמית ואחורית (8/9) — מה שנדלק בלילה
+//   · נבנה בלי שגיאה ובלי NaN · משולשים בגבולות (L0 4–17 אלף — דו־גלגלי/טרקטורון 2–8 אלף, L1 ≤ 4,500, L2 ≤ 1,800)
+//   · ב-L0: פנסים ראשיים (קבוצה 0), אחוריים (1), איתותים (3/4), ולוחיות קדמית ואחורית (8/9) — מה שנדלק בלילה (לדו־גלגלי — רק אחורית)
 //   · כל דגם שונה מהאחרים: "חתימה" (מידות + מספר הקודקודים בכל חלק) — אין שני דגמים זהים
 //   · כל דגם מופיע בתמהיל התנועה של אזור אחד לפחות (data/traffic/config.json), חוץ מרכבי חירום ואוטובוס (מערכות משלהם)
 // שימוש: node tests/vehicles/models.mjs
@@ -31,11 +31,12 @@ for (const t of road) {
       if (a) for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) { nan.push(`${t}/L${l}/${p}`); break; }
     }
     row.push(Math.round(k));
-    if (k < LIM[l][0] || k > LIM[l][1]) over.push(`${t}/L${l}: ${Math.round(k)}`);
+    const lim = info.form && l === 0 ? [2000, 8000] : LIM[l];
+    if (k < lim[0] || k > lim[1]) over.push(`${t}/L${l}: ${Math.round(k)}`);
     if (l === 0) {
       const g = G.lights.attributes.aGrp, c = new Map();
       for (let i = 0; i < g.count; i++) { const q = Math.round(g.getX(i)); c.set(q, (c.get(q) || 0) + 1); }
-      const miss = [[0, 'ראשי'], [1, 'אחורי'], [3, 'איתות'], [8, 'לוחית קדמית'], [9, 'לוחית אחורית']].filter(([q]) => !c.get(q)).map((x) => x[1]);
+      const miss = [[0, 'ראשי'], [1, 'אחורי'], [3, 'איתות'], [8, 'לוחית קדמית'], [9, 'לוחית אחורית']].filter(([q]) => !c.get(q) && !(info.form && q === 8)).map((x) => x[1]);
       if (info.cabOnly) void 0;
       if (miss.length) lamps.push(`${t}: ${miss.join(', ')}`);
       const s = [info.len, info.w, info.h, ...['shell', 'glass', 'detail', 'lights'].map((p) => G[p].attributes.position.count)].join(':');
@@ -46,7 +47,7 @@ for (const t of road) {
 }
 ok(`כל ${road.length} דגמי הכביש נבנים בשלוש רמות הפירוט`, !errs.length && road.length >= 51, errs.join('; '));
 ok('בלי NaN בגאומטריה', !nan.length, nan.join(', '));
-ok('משולשים בגבולות (L0 4–17 אלף, L1 ≤ 4,500, L2 ≤ 1,800)', !over.length, over.join(', '));
+ok('משולשים בגבולות (L0 4–17 אלף / דו־גלגלי 2–8 אלף, L1 ≤ 4,500, L2 ≤ 1,800)', !over.length, over.join(', '));
 ok('ב-L0: פנסים ראשיים, אחוריים, איתותים ולוחיות בכל דגם', !lamps.length, lamps.join('; '));
 ok('כל דגם שונה מהאחרים (מידות + גאומטריה)', sig.size === road.length, `${sig.size} חתימות שונות`);
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));

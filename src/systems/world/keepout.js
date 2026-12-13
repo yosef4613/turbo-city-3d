@@ -83,3 +83,19 @@ export function railKeepOut(world, heightAt) {
   }
   return out;
 }
+
+// מוסך טורבו גדל (growth, data/garage/growth.json): המגרש של המתחם והסניף — בלי עצים ושיחים (שם נבנים המתחם והמטה, ושם האספלט)
+export function growthKeepOut(cfg, margin = 2) {
+  if (!cfg) return [];
+  const out = [];
+  const rect = (x, z, w, d, h) => {
+    const f = [Math.sin(h), -Math.cos(h)], r = [Math.cos(h), Math.sin(h)], hu = w / 2 + margin, hv = d / 2 + margin;
+    const P = (u, v) => [x + r[0] * u + f[0] * v, z + r[1] * u + f[1] * v];
+    out.push([P(-hu, hv), P(hu, hv), P(hu, -hv), P(-hu, -hv)]);
+  };
+  const L = cfg.lots && (cfg.lots[cfg.lot] || cfg.lots.A);
+  if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
+  const b = cfg.branch;
+  if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
+  return out;
+}
