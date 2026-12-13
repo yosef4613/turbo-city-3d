@@ -28,7 +28,8 @@ export function createShows(o) {
     D.talks = d.talks || [];
     D.ads = (d.ads || []).map((a) => ({ ...a, title: 'פרסומת · ' + ((/"([^"]+)"/.exec(a.text || (a.turns || []).map((t) => t.text).join(' ')) || [])[1] || a.brandId) }));
   }
-  const keys = (show) => (show.segments ? show.segments.map((s) => s.key) : [show.key]);
+  // מהדורת חדשות (afterChapter): הכותרות (הקטע הראשון) חייבות להיות מוקלטות; קטע שעוד לא הוקלט מחדש (טקסט שהשתנה) — מדלגים עליו
+  const keys = (show) => (show.segments ? show.segments.map((s) => s.key).filter((k, i) => show.afterChapter == null || i === 0 || o.voices.isRecorded(k)) : [show.key]);
   const recorded = (show) => keys(show).every((k) => o.voices.isRecorded(k));
   const now = () => { const ac = o.ac(); return ac ? ac.currentTime : 0; };
   const note = (k, x) => { log.push({ k, id: x, t: Math.round(now() * 10) / 10 }); if (log.length > 30) log.shift(); };
