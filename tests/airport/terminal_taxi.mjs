@@ -55,11 +55,11 @@ try {
     T.step(60 * 4);
     const p1 = N.get('taxi_pax');
     out.walking = p1 ? { state: p1.state, d: Math.round(Math.hypot(p1.x - st.x, p1.z - st.z) * 10) / 10 } : null;
-    T.step(60 * 20);   // מהדלתות לתחנה כ-25 מ' (‎1.25 מ'/ש')
+    T.step(60 * 34);   // מהדלתות לסככה כ-38 מ' (‎1.25 מ'/ש')
     const p2 = N.get('taxi_pax');
     out.atStand = p2 ? { state: p2.state, d: Math.round(Math.hypot(p2.x - st.x, p2.z - st.z) * 10) / 10 } : null;
     // עוצרים ליד התחנה
-    V.teleport(P.vehicle(), { x: st.x + 3.5, z: st.z - 3.2, heading: -Math.PI / 2 }); T.input.clear(); T.step(30);
+    V.teleport(P.vehicle(), { x: st.road.x + 2, z: st.road.z, heading: st.road.heading }); T.input.clear(); T.step(30);   // בנתיב המוניות מול הסככה
     out.board = until(() => M.active() && (M.active().phase === 'board' || M.active().phase === 'drop'), 600, 5);
     out.drop = until(() => M.active() && M.active().phase === 'drop', 900, 5);
     out.phase = M.active() && M.active().phase;

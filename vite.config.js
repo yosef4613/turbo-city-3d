@@ -124,6 +124,8 @@ export default defineConfig({
             { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
+            // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
+            { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },

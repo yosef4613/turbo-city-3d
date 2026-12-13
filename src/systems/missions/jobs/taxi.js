@@ -172,7 +172,7 @@ export function makeTaxiJob(E, j, h, force) {
   const night = E.isPhase('night') || E.isPhase('evening');
   let rides = RIDES.filter((x) => !x.airport && (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
   // מהשדה: טיסה נחתה לאחרונה → לפעמים הנוסע יוצא מאולם הנחיתות לתחנת המוניות של הטרמינל
-  const air = airportRide(E, h, r);
+  const air = force ? null : airportRide(E, h, r);   // משימת צד כפויה — תמיד הנסיעה שלה
   if (air) return air;
   // לא אותה נסיעה פעמיים ברצף
   const S = makeTaxiJob.last || (makeTaxiJob.last = []);
@@ -241,12 +241,13 @@ function airportRide(E, h, r) {
   const est = fareFor(dist, 0, night);
   const destName = h.poiName(dest);
   const lines = { board: ride.board, thanks: ride.thanks, late: null, wild: ride.wild, ride: ride.ride.slice(0, 2), kidThanks: null };
+  const note = 'הנוסע נחת עכשיו ויוצא עם מזוודה. הטיפ — לפי איך שנהגת: מהירות, מכות, בלימות.';
   return {
-    ...h.base, start: { at: 'airport_terminal' },
+    ...h.base, start: { at: 'airport_terminal' }, summary: '', note,
     intro: { kind: 'msg', lines: [{ id: 'taxi.dispatch', char: 'rivi', text: `נסיעה מהשדה: נוסע שנחת עכשיו מ${fl.city} (${fl.code} ${fl.num}) יוצא מאולם הנחיתות לתחנת המוניות של הטרמינל. עצור לידו — הוא יעלה עם המזוודה.` }] },
     steps: [{
       id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger',
-      taxi: { ride: ride.id, type: ride.type, look: lk, seed: Math.floor(r() * 1e6), kid: false, deadline: null, lines, est, drop: h.heb('ל', destName), stand, flight: fl },
+      taxi: { ride: ride.id, type: ride.type, look: lk, seed: Math.floor(r() * 1e6), kid: false, deadline: null, lines, est, drop: h.heb('ל', destName), request: '', name: null, stand, flight: fl },
       pickup: 'airport_terminal', dropoff: dest, radius: 15,
       objective: `איסוף נוסע: תחנת המוניות של הטרמינל · הורדת נוסע ${h.heb('ב', destName)}`,
     }],
@@ -419,7 +420,7 @@ const TX = {
     st.drop = E.place(s.dropoff, 'road');
     st.spot = sidewalk(E, st.pick, 1);
     // מהשדה: התחנה של הטרמינל (המכונית עוצרת בכביש שמולה), והנוסע יוצא מדלתות אולם הנחיתות
-    if (T.stand) { st.spot = { x: T.stand.x, z: T.stand.z, heading: T.stand.heading || 0, along: Math.PI / 2 }; st.pick = { x: T.stand.x, z: T.stand.z - 7, heading: Math.PI / 2 }; }
+    if (T.stand) { st.spot = { x: T.stand.x, z: T.stand.z, heading: T.stand.heading || 0, along: Math.PI / 2 }; st.pick = T.stand.road ? { ...T.stand.road } : { x: T.stand.x, z: T.stand.z - 7, heading: Math.PI / 2 }; }
     st.meters = 0; st.slow = 0; st.comfort = 100; st.hits = 0; st.inc = {}; st.cool = {}; st.log = [];
     st.night = E.isPhase('night');
     st.wait = 0; st.say = ''; st.sayT = 0; st.lineT = 0; st.rideIdx = 0; st.prevKmh = 0; st.overT = 0;

@@ -11,19 +11,26 @@
 // מצייר רק את המפלס של השחקן (ואת שניהם ליד הבארות). המזוודות מעגלות המטען של שירותי הקרקע: האירוע 'airport:bags' {gate, n}.
 import * as THREE from 'three';
 import { makePlan, schedule, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
-import { buildTerminal } from './build.js';
-import { createTerminalMaterial, createTerminalUniforms, createGlass, nightFactor } from './material.js';
-import { createLabels, createBoard, signGeometry } from './labels.js';
-import { createWalker } from './walker.js';
-import { createPeople } from './people.js';
-import { createSky, createBridges, skyColors } from './outside.js';
+import { createWalker, LOWER_Y } from './walker.js';
 import { showOverlay } from './overlay.js';
 import { makeArrivals, LOW, XBC, ZB, beltOfGate } from './arrivals/plan.js';
-import { buildArrivals } from './arrivals/build.js';
-import { bake } from './build.js';
-import { createArrivalsLabels, opsPlaced } from './arrivals/labels.js';
-import { createArrivalsDynamic, makeProp as makePropRaw, propFactory } from './arrivals/belts.js';
-import { LOWER_Y } from './walker.js';
+// הפנים עצמו (הגאומטריה, החומרים, השלטים, הדמויות, צד הנחיתה) — נטען רק בכניסה הראשונה (import דינמי; קובץ נפרד בבנייה,
+// הקבוצה 'terminal-in' ב-vite.config.js), כדי שקובץ העיר לא יגדל ושלא נטען בעלייה קוד שרק מי שנכנס לטרמינל צריך
+let LIBT = null;
+async function loadInterior() {
+  if (LIBT) return LIBT;
+  const [b, m, l, pe, o, ab, al, ad] = await Promise.all([
+    import('./build.js'), import('./material.js'), import('./labels.js'), import('./people.js'), import('./outside.js'),
+    import('./arrivals/build.js'), import('./arrivals/labels.js'), import('./arrivals/belts.js'),
+  ]);
+  LIBT = {
+    buildTerminal: b.buildTerminal, bake: b.bake, createTerminalMaterial: m.createTerminalMaterial, createTerminalUniforms: m.createTerminalUniforms, createGlass: m.createGlass,
+    nightFactor: m.nightFactor, createLabels: l.createLabels, createBoard: l.createBoard, signGeometry: l.signGeometry, createPeople: pe.createPeople,
+    createSky: o.createSky, createBridges: o.createBridges, skyColors: o.skyColors, buildArrivals: ab.buildArrivals, createArrivalsLabels: al.createArrivalsLabels,
+    opsPlaced: al.opsPlaced, createArrivalsDynamic: ad.createArrivalsDynamic, makePropRaw: ad.makeProp, propFactory: ad.propFactory,
+  };
+  return LIBT;
+}
 import { HALL } from './plan.js';
 
 export const TERMINAL_LAYER = 7;
@@ -38,7 +45,11 @@ export function withTerminal(lm, { L, ctx, world }) {
   const A = makeArrivals(P);
   const flights = schedule(P.gates);
   const getFlights = () => flights;   // נקודת החיבור ללוח הטיסות (שירותי הקרקע / ops.js יכולים להחליף את הרשימה)
-  const taxiW = { x: P.OX + 105, z: P.OZ - 17.5, heading: 0 };   // תחנת המוניות בחוץ (airport/signs.js: mid+105, zN-20)
+  // בחוץ (מתואם עם מכונה 35, airport/landside): דלתות "יציאה · מוניות" ב-(OX+124, OZ-1.5); סככת הנוסעים של תחנת המוניות
+  // (OX+160, OZ-11.8), נתיב המוניות z = OZ-20.1 (פונה מזרחה), ראש התור (OX+182)
+  const taxiW = { x: P.OX + A.exitTaxi.x, z: P.OZ - 3.5, heading: 0 };           // השחקן יוצא מהדלתות (ברגל, פונה צפונה)
+  const shelterW = { x: P.OX + 160, z: P.OZ - 11.8, heading: 0 };
+  const laneW = { x: P.OX + 160, z: P.OZ - 20.1, heading: Math.PI / 2, head: { x: P.OX + 182, z: P.OZ - 20.1 } };
   const cartBags = new Map();         // מזוודות מעגלות המטען שהגיעו כשהשחקן בחוץ: שער → כמה
   const doorW = { x: P.OX, z: P.OZ - 1.6, heading: 0 };       // מבחוץ, מול הדלת (פונים צפונה ביציאה)
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -103,6 +114,8 @@ export function withTerminal(lm, { L, ctx, world }) {
   }
 
   async function buildAll(ov) {
+    const { buildTerminal, bake, createTerminalMaterial, createTerminalUniforms, createGlass, createLabels, createBoard, signGeometry, createPeople,
+      createSky, createBridges, buildArrivals, createArrivalsLabels, createArrivalsDynamic, makePropRaw, propFactory } = await loadInterior();
     const o = { tris: 0 };
     const group = new THREE.Group();
     group.name = 'airport-terminal-interior';
@@ -464,8 +477,8 @@ export function withTerminal(lm, { L, ctx, world }) {
 
   // ================= בכל פריים =================
   function applyLight(o, t) {
-    const nf = nightFactor(t);
-    const c = skyColors(t);
+    const nf = LIBT.nightFactor(t);
+    const c = LIBT.skyColors(t);
     o.U.uNight.value = nf; o.U.uSky.value.copy(c.horizon).lerp(c.zenith, 0.4);
     o.U.uTime.value = ctx.clock ? ctx.clock.t : 0;
     o.hemi.intensity = 0.58 + 0.72 * (1 - nf);
@@ -575,11 +588,11 @@ export function withTerminal(lm, { L, ctx, world }) {
     customsPassed: () => cusPassed,
     arrStats() {
       if (!T) return null;
-      return { belts: T.arrDyn.stats(), people: T.people.count(), lowerVisible: T.lower.visible, upperVisible: T.main.visible, ops: opsPlaced(T.AR.signs), cells: T.arrLabels.cells, tris: T.AR.tris };
+      return { belts: T.arrDyn.stats(), people: T.people.count(), lowerVisible: T.lower.visible, upperVisible: T.main.visible, ops: LIBT.opsPlaced(T.AR.signs), cells: T.arrLabels.cells, tris: T.AR.tris };
     },
     beltRows: (n) => (T ? T.arrDyn.rows(n, nowMin()) : []),
     // תחנת המוניות שבחוץ (עולם) ודלתות היציאה של אולם הנחיתות (לעבודת המונית)
-    taxiStand: () => ({ x: taxiW.x, z: taxiW.z, heading: taxiW.heading, door: { x: P.OX + A.exitTaxi.x, z: P.OZ - 1.5 } }),
+    taxiStand: () => ({ x: shelterW.x, z: shelterW.z, heading: shelterW.heading, door: { x: P.OX + A.exitTaxi.x, z: P.OZ - 1.5 }, road: { x: laneW.x, z: laneW.z, heading: laneW.heading }, head: { ...laneW.head }, exit: { x: taxiW.x, z: taxiW.z } }),
     // הטיסה שנחתה לאחרונה (תוך maxAgo דקות) — לנוסע שיוצא לתחנת המוניות
     recentArrival(maxAgo = 70) {
       const now = nowMin(); let best = null;

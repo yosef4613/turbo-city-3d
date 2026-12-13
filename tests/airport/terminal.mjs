@@ -361,7 +361,7 @@ try {
     tm.walkTo(Z.taxi[0], Z.taxi[1], 0, 0, 1); T.step(3);
     T.input.tap('action'); T.step(5);
     const p = A('player').position(), ts = tm.taxiStand();
-    return { state: tm.state(), dist: Math.hypot(p.x - ts.x, p.z - ts.z), ctl: A('player').controlEnabled(), mode: A('player').mode(), recent: tm.recentArrival(200) };
+    return { state: tm.state(), dist: Math.hypot(p.x - ts.exit.x, p.z - ts.exit.z), ctl: A('player').controlEnabled(), mode: A('player').mode(), recent: tm.recentArrival(200) };
   });
   ok('יציאה לתחנת המוניות שבחוץ (ברגל, השליטה חוזרת)', a5.state === 'out' && a5.dist < 3 && a5.ctl === true && a5.mode === 'foot', JSON.stringify(a5));
 
