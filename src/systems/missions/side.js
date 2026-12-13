@@ -172,9 +172,21 @@ export function createSide(E, side, acts) {
       const spot = photos.find((p) => !S.photos.includes(p.id));
       if (spot) cand.push({ id: 'photo:' + spot.id, kind: 'photo', def: () => photoDef(spot) });
     }
-    // משימת צד (jobs/gigs.js) — נוספת מעבר לרשימה, ולא תופסת מקום של עבודה (שלא ישתנו ההצעות וזרם האקראיות שלהן)
+    // משימת צד (jobs/gigs.js): בתוך המגבלה. מקום פנוי — נוספת; אחרת מחליפה צילום/מירוץ (ההגדרות שלהם לא צורכות
+    // אקראיות), ורק אם אין — את העבודה האחרונה. כך ההצעות של העבודות וזרם האקראיות שלהן לא משתנים (tests/jobs/ambulance.mjs)
+    const out = cand.slice(0, limit);
     const gig = gigs && gigs.offer();
-    return gig ? cand.slice(0, limit).concat(gig) : cand.slice(0, limit);
+    if (gig) {
+      // ההגדרות של העבודות ברשימה נבנות קודם (ונשמרות ב-inst עד שמסיימים) — אותה צריכת אקראיות כמו בלי משימת הצד
+      for (const o of out) if (o.kind === 'job') o.def();
+      if (out.length < limit) out.push(gig);
+      else {
+        let k = -1;
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'photo' || out[i].kind === 'race') { k = i; break; }
+        out[k >= 0 ? k : out.length - 1] = gig;
+      }
+    }
+    return out;
   }
 
   function instFor(job) {
