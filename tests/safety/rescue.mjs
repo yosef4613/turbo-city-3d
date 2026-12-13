@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // "לא נתקעים אף פעם" (r9-wasted) — player/rescue.js: בכל תרחיש מגיעים לבית החולים / "נסה שוב" / הכביש, והשליטה עובדת אחר כך.
-// 1) נסיעה לים במפרץ (ליד החוף) → בית החולים, חשבון, השעה +2, הרכב מתוקן מול הכניסה, נוסעים.
+// 1) נסיעה לים במפרץ (ליד החוף) → הרכב עם יוסף על הכביש בחוף, מתוקן, בחינם, נוסעים (r2-unstuck; קודם: בית החולים).
 // 2) יוסף ברגל בנהר → הכביש הקרוב (r2-unstuck; קודם: בית החולים), הולכים.
 // 3) בתוך משימה (m04) — הרכב של השחקן נכנס לנהר → כישלון עם "נסה שוב" → G → המשימה חוזרת מחוץ למים, נוסעים.
 // 4) רכב תקוע במעקה של גשר האי > 5 שנ' → "R — להחזיר את הרכב לכביש" → R → על הכביש (התחנה לא התחלפה), נוסעים.
@@ -68,23 +68,19 @@ try {
       R.driveInto(b);
       const v1 = V.get(vid), tm1 = V.telemetry(vid);
       const inSea = !!tm1.inWater && v1.y < -0.3;
-      const done = R.until(() => R.rs().count > 0 && !R.rs().busy, 900);
-      const hosp = W.poi('hospital'), p = P.position(), v2 = V.get(vid);
-      const out = { inSea, done, rs: R.rs(), mode: P.mode(), ctl: P.controlEnabled(), dHosp: Math.round(Math.hypot(p.x - hosp.x, p.z - hosp.z)), dCar: v2 ? Math.round(Math.hypot(v2.x - hosp.x, v2.z - hosp.z)) : null, carDmg: v2 ? v2.damage : null, carWet: v2 ? V.telemetry(vid).inWater : null, paid: m0 - E.money(), dTod: Math.round(((T.state().tod - tod0 + 24) % 24) * 10) / 10, walk: R.moved('up', 180) };
-      // ונכנסים לרכב ונוסעים
-      T.input.tap('use'); R.until(() => P.mode() === 'drive' && T.state().player.state === 'drive', 600);
-      out.inCar = P.vehicle() === vid;
+      // r2-unstuck: הרכב (עם יוסף בתוכו) חוזר לכביש על החוף, בחינם — בית החולים רק כשאין כביש ביבשה
+      const done = R.until(() => R.rs().unstuck > 0 && !R.rs().busy && P.controlEnabled(), 900);
+      const p = P.position(), v2 = V.get(vid), rd = W.nearestRoad(p.x, p.z, 100);
+      const out = { inSea, done, rs: R.rs(), mode: P.mode(), inCar: P.vehicle() === vid, ctl: P.controlEnabled(), road: rd ? Math.round(rd.dist * 10) / 10 : null, carDmg: v2 ? v2.damage : null, carWet: v2 ? V.telemetry(vid).inWater : null, paid: m0 - E.money(), dTod: Math.round(((T.state().tod - tod0 + 24) % 24) * 10) / 10 };
       const a = V.get(vid); T.input.hold('up'); T.step(180); T.input.release('up'); const c = V.get(vid);
       out.drove = Math.round(Math.hypot(c.x - a.x, c.z - a.z));
       return out;
     });
     ok('ים: הרכב נכנס למים ונעצר', r.inSea, JSON.stringify(r.rs));
-    ok('ים: פינוי לבית החולים (בלי להיתקע)', r.done && r.rs.last && r.rs.last.reason === 'car-water');
-    ok('ים: יוסף ברגל ליד בית החולים, השליטה חזרה', r.mode === 'foot' && r.ctl && r.dHosp < 80, `מרחק ${r.dHosp} מ'`);
-    ok('ים: חשבון דרך economy, השעה +2 (ועוד הזמן שעבר)', r.paid > 0 && r.paid === r.rs.last.bill && r.dTod >= 2 && r.dTod < 2.6, `₪${r.paid}, ‏+${r.dTod} שע'`);
-    ok('ים: הרכב תוקן ומחכה מול בית החולים', r.dCar != null && r.dCar < 200 && r.carDmg < 0.01 && !r.carWet, `מרחק ${r.dCar} מ'`);
-    ok('ים: הולכים אחרי הפינוי', r.walk > 2, `${r.walk.toFixed(1)} מ' ב-3 שנ'`);
-    ok('ים: נכנסים לרכב ונוסעים', r.inCar && r.drove > 10, `${r.drove} מ' ב-3 שנ'`);
+    ok('ים: הרכב חזר לכביש על החוף, יוסף בתוכו, השליטה חזרה', r.done && r.rs.lastUnstuck && r.rs.lastUnstuck.reason === 'car-water' && r.inCar && r.ctl && r.road != null && r.road < 8, JSON.stringify({ u: r.rs.lastUnstuck, road: r.road }));
+    ok('ים: בלי בית חולים, בלי חשבון, השעה לא קפצה', r.rs.count === 0 && r.paid === 0 && r.dTod < 0.5, `₪${r.paid}, ‏+${r.dTod} שע'`);
+    ok('ים: הרכב תוקן, לא במים', r.carDmg < 0.01 && !r.carWet);
+    ok('ים: נוסעים', r.drove > 10, `${r.drove} מ' ב-3 שנ'`);
     // 2) ברגל לנהר (באותו דף)
     const f = await page.evaluate(() => {
       const T = window.__TC3D, R = window.__R, P = T.api('player'), W = T.api('world');

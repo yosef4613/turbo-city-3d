@@ -809,7 +809,7 @@ export function createEngine(ctx, story, acts) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {
           // "נתפסת": המשטרה מעבירה את השחקן לתחנה (police_hq) — ההצעה לא נסגרת בגלל המרחק (היה: 1.5 ק"מ ו"נסה שוב" נעלם, m14)
-          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z } }; }
+          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
@@ -835,6 +835,13 @@ export function createEngine(ctx, story, acts) {
   }
   function retryTick(p) {
     if (!retry || M) return;
+    // אחרי "נתפסת": כשהמשטרה סיימה להעביר את השחקן (הוא רחוק ממקום הכישלון) — החלון "לנסות שוב?" מוצג שוב, פעם אחת, שם
+    if (retry.busted && !retry.reshown && retry.failAt && Math.hypot(p.x - retry.failAt.x, p.z - retry.failAt.z) > 150) {
+      retry.reshown = true;
+      retry.t0 = t;
+      const d = retry.def || defOf(retry.id);
+      api('ui').choice('missions:retry', `${d ? d.title : ''} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
+    }
     const far = retry.at && Math.hypot(p.x - retry.at.x, p.z - retry.at.z) > 400; // מהמקום שבו נכשלו, לא מנקודת הביקורת
     if (t - (retry.t0 || 0) > 20 || far) dropRetry();
   }
@@ -1207,7 +1214,14 @@ export function createEngine(ctx, story, acts) {
 
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
-    choice(e) { if (e && e.id === 'missions:retry') { if (e.choice === 0 || e.choice === 'נסה שוב') doRetry(); else retry = null; } },
+    // r2-unstuck: חלון שנסגר לבד כי השחקן זז (150 מ' — למשל המשטרה העבירה אותו לתחנה) או אחרי 20 שנ' — לא מבטל את ההצעה;
+    // retryTick מחליט (20 שנ', 400 מ' — ואחרי "נתפסת" בלי מרחק). רק "לא עכשיו" מבטל
+    choice(e) {
+      if (!e || e.id !== 'missions:retry') return;
+      if (e.choice === 0 || e.choice === 'נסה שוב') { doRetry(); return; }
+      if (e.expired && (e.reason === 'left' || e.reason === 'timeout')) return;
+      retry = null;
+    },
     // "הצוות מדבר": אירועי המשחק (index.js מעביר)
     crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות

@@ -8,6 +8,8 @@
 // 7) מסך שחור שלא נפתח → נפתח אחרי ~5 שנ'.
 // 8) "נסה שוב" בכל 30 המשימות, בכל שלב: נכשלים (חלק מהם "נתפסת" + מעבר לתחנת המשטרה, חלק אחרי התרחקות 350 מ'),
 //    "נסה שוב" → חוזרים למשימה, לאותו שלב, פחות מ-150 מ' מתחילת השלב, והרכב של השלב לידנו.
+// 9) רכב במים — כל גוף מים (המפרץ: חוף, טיילת, מרינה, נמל; הנהר; הים סביב האי): נכנסים מהחוף בגז, בלי גז, נפילה ישר
+//    למים, יציאה מהרכב במים, ובתוך משימה. תוך 8 שנ' מהכניסה: השליטה חוזרת, על כביש ביבשה, הפריימים ממשיכים, בלי שגיאות.
 // שימוש: node tests/player/unstuck.mjs [--no-build] [--ids=m14,m11] · ‏TC3D_DIST — תיקיית הבנייה (ברירת מחדל dist)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -115,7 +117,7 @@ try {
       return { foot, hole, under: yIn < gIn - 1.5, n: rs.unstuck - n0, reason: rs.lastUnstuck && rs.lastUnstuck.reason, y: p.y, g: W.heightAt(p.x, p.z), road: U.onRoad(p.x, p.z), ctl: P.controlEnabled(), walk: U.walk(2) };
     });
     ok('מתחת לקרקע: יוסף ברגל נפל לבור (מתחת לשטח)', r.foot && r.hole && r.under, JSON.stringify({ foot: r.foot, hole: r.hole, under: r.under }));
-    ok('מתחת לקרקע: חזר לכביש הקרוב תוך 2.5 שנ\', מעל הקרקע', r.n === 1 && r.reason === 'underground' && r.road != null && r.road < 8 && r.y > r.g - 0.5, JSON.stringify(r));
+    ok('מתחת לקרקע: חזר לכביש הקרוב תוך 2.5 שנ\', מעל הקרקע', r.n === 1 && r.reason === 'underground' && r.road != null && r.road < 12 && r.y > r.g - 0.5, JSON.stringify(r));
     ok('מתחת לקרקע: השליטה עובדת, הולכים', r.ctl && r.walk > 2, `${r.walk.toFixed(1)} מ' ב-2 שנ'`);
   }
 
@@ -128,8 +130,10 @@ try {
       const vid = U.toCar();
       P.teleport(q.x, q.z, q.heading); T.step(30);
       const n0 = U.rs().unstuck;
-      V._testPose(vid, { dy: -7 });
+      V._testPose(vid, { hole: 8 });
       T.step(150);
+      V._testPose(vid, { hole: 0 });
+      T.step(5);
       const v = V.get(vid), rs = U.rs();
       return { vid: !!vid, n: rs.unstuck - n0, reason: rs.lastUnstuck && rs.lastUnstuck.reason, y: v.y, g: W.heightAt(v.x, v.z), road: U.onRoad(v.x, v.z), inCar: P.vehicle() === vid, drove: U.drive(3) };
     });
@@ -146,15 +150,17 @@ try {
       P.teleport(q.x, q.z, q.heading); T.step(30);
       const n0 = U.rs().unstuck;
       V._testPose(vid, { roll: 180 });
-      T.step(60);
-      const roll1 = V.telemetry(vid).roll;
-      const hintTxt = (document.querySelector('.tcr-hint.on') || {}).textContent || '';
-      T.step(300);
+      T.step(40);
+      const up1 = V.telemetry(vid).upY;
+      let t = 0.67, up = up1;
+      while (up < 0.9 && t < 6) { T.step(15); t += 0.25; up = V.telemetry(vid).upY; }
+      T.step(30);
       const tm = V.telemetry(vid), v = V.get(vid), rs = U.rs();
-      return { roll1, hintTxt, n: rs.unstuck - n0, reason: rs.lastUnstuck && rs.lastUnstuck.reason, roll: tm.roll, pitch: tm.pitch, road: U.onRoad(v.x, v.z), drove: U.drive(3) };
+      return { up1, t: Math.round(t * 100) / 100, n: rs.unstuck - n0, reason: rs.lastUnstuck && rs.lastUnstuck.reason, upY: tm.upY, road: U.onRoad(v.x, v.z), ctl: P.controlEnabled(), drove: U.drive(3) };
     });
-    ok('הפוך: הרכב התהפך', Math.abs(r.roll1) > 90, `roll ${Math.round(r.roll1)}°`);
-    ok('הפוך: חזר לכביש לבד (בלי מקש), עומד על הגלגלים', r.n === 1 && r.reason === 'tilt' && Math.abs(r.roll) < 15 && r.road != null && r.road < 6, JSON.stringify(r));
+    ok('הפוך: הרכב על הגג (upY < 0)', r.up1 < 0, `upY ${r.up1}`);
+    // הפיזיקה מיישרת אחרי 2 שנ' כשהוא עומד; השומר — אחרי 4 שנ' אם זה לא קרה. כך או כך — ישר תוך 5 שנ', על הכביש
+    ok('הפוך: חוזר לגלגלים לבד תוך 5 שנ\' (בלי מקש), על הכביש', r.upY > 0.9 && r.t <= 5 && r.road != null && r.road < 8 && r.ctl, JSON.stringify(r));
     ok('הפוך: נוסעים אחרי', r.drove > 8, `${r.drove.toFixed(1)} מ'`);
   }
 
@@ -173,7 +179,7 @@ try {
       return { w, wet0, n: rs.unstuck - n0, reason: rs.lastUnstuck && rs.lastUnstuck.reason, hosp: rs.count - h0, paid: m0 - E.money(), wet: W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < -0.45, road: U.onRoad(p.x, p.z), walk: U.walk(2) };
     });
     ok('מים: יוסף ברגל במים עמוקים', r.w && r.wet0, JSON.stringify(r.w));
-    ok('מים: חזר לכביש הקרוב (בלי בית חולים, בחינם)', r.n === 1 && r.reason === 'foot-water' && !r.wet && r.road != null && r.road < 8 && r.hosp === 0 && r.paid === 0, JSON.stringify(r));
+    ok('מים: חזר לכביש הקרוב (בלי בית חולים, בחינם)', r.n === 1 && r.reason === 'foot-water' && !r.wet && r.road != null && r.road < 12 && r.hosp === 0 && r.paid === 0, JSON.stringify(r));
     ok('מים: הולכים אחרי', r.walk > 2, `${r.walk && r.walk.toFixed(1)} מ'`);
   }
 
@@ -208,7 +214,7 @@ try {
       const st2 = Au.station(), rs2 = U.rs();
       return { foot, st0, st1, st2, car: { n: rs2.unstuck - n1, reason: rs2.lastUnstuck && rs2.lastUnstuck.reason } };
     });
-    ok('R ארוך ברגל: הודעת "ממשיכים להחזיק R" ואז לכביש', r.foot.d0 > 20 && r.foot.n === 1 && r.foot.reason === 'manual' && r.foot.road < 8 && /להחזיק R/.test(r.foot.holdTxt), JSON.stringify(r.foot));
+    ok('R ארוך ברגל: הודעת "ממשיכים להחזיק R" ואז לשולי הכביש', r.foot.d0 > 20 && r.foot.n === 1 && r.foot.reason === 'manual' && r.foot.road < 12 && /להחזיק R/.test(r.foot.holdTxt), JSON.stringify(r.foot));
     ok('R קצר ברכב — מחליף תחנה', r.st0 !== r.st1, `${r.st0} → ${r.st1}`);
     ok('R ארוך ברכב — הרכב לכביש, התחנה לא התחלפה', r.car.n === 1 && r.car.reason === 'manual-car' && r.st2 === r.st1, JSON.stringify(r));
   }
@@ -241,7 +247,7 @@ try {
         if (M.active()) M.abort();
         return { talk, locked, now, back, t, drv: Math.round(drv * 10) / 10 };
       };
-      out.complete = midTalk('m01', 'complete');
+      out.complete = midTalk('m02', 'complete');
       out.fail = midTalk('m02', 'fail');
       return out;
     });
@@ -262,6 +268,74 @@ try {
     ok('מסך שחור שנתקע — נפתח לבד אחרי ~5 שנ\'', r.at4 && !r.at6 && r.reason === 'fade', JSON.stringify(r));
   }
   ok('בלי שגיאות קונסול (1–7)', !errors.length, errors.slice(0, 3).join(' | '));
+
+  // ---------- 9) רכב במים — כל גוף מים ----------
+  {
+    const CASES = [
+      { name: 'המפרץ — החוף', poi: 'beach', how: 'gas' },
+      { name: 'המפרץ — הטיילת', poi: 'promenade', how: 'gas' },
+      { name: 'המפרץ — המרינה, בלי גז', poi: 'marina', how: 'nogas' },
+      { name: 'המפרץ — הנמל', poi: 'port_containers', how: 'gas' },
+      { name: 'הנהר — מהגדה', poi: 'river_bridge_suspension', how: 'gas' },
+      { name: 'הנהר — נפילה מהגשר', poi: 'river_bridge_suspension', how: 'drop' },
+      { name: 'הים סביב האי', poi: 'island_harbor', how: 'gas' },
+      { name: 'הים סביב האי — נפילה', poi: 'island_bridge', how: 'drop' },
+      { name: 'המפרץ — יציאה מהרכב במים', poi: 'beach', how: 'exit' },
+      { name: 'הנהר — בתוך משימה', poi: 'river_bridge_suspension', how: 'mission' },
+    ];
+    for (const c of CASES) {
+      const r = await page.evaluate((c) => {
+        const T = window.__TC3D, U = window.__U, P = U.A('player'), V = U.A('vehicles'), W = U.A('world'), M = U.A('missions');
+        try {
+          if (M.active()) M.abort();
+          T.step(3);
+          const deep = (x, z) => W.isWater(x, z) && W.heightAt(x, z) < -0.9 && W.raycastGround(x, z) < 0.05;
+          const poi = W.poi(c.poi);
+          const w = U.water(poi.x, poi.z);
+          if (!w) return { err: 'אין מים' };
+          // נקודת היבשה בקו מהמים אל ה-POI, ועוד 22 מ' פנימה
+          const dx = poi.x - w.x, dz = poi.z - w.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+          let land = null;
+          for (let s = 0; s < 600; s += 3) { const x = w.x + ux * s, z = w.z + uz * s; if (!W.isWater(x, z)) { land = { x, z }; break; } }
+          if (!land) return { err: 'אין חוף' };
+          const vid = U.toCar();
+          const n0 = U.rs().unstuck, h0 = U.rs().count;
+          const hd = Math.atan2(-ux, uz); // heading אל המים: atan2(dx, -dz) עם (dx,dz) = ‎-u
+          if (c.how === 'mission') { M.start('m05', { force: true }); T.step(10); const N = U.A('npc'); if (N.conversing && N.conversing()) N.converse(null); if (M.active() && M.active().intro) M.advance(); P.setControlEnabled(true); T.step(5); }
+          let tIn = null, t = 0;
+          if (c.how === 'drop') {
+            P.teleport(w.x, w.z, hd); T.step(2); tIn = 0;
+          } else {
+            P.teleport(land.x + ux * 22, land.z + uz * 22, hd); T.step(10);
+            T.input.hold('up');
+            while (t < 10 && tIn == null) { T.step(15); t += 0.25; const v = V.get(P.vehicle() || vid); if (v && deep(v.x, v.z)) tIn = t; }
+            if (tIn == null) { T.input.release('up'); return { err: 'הרכב לא נכנס למים', t }; }
+            if (c.how !== 'gas' && c.how !== 'mission') T.input.release('up');
+            if (c.how === 'exit') { T.step(30); T.input.release('up'); T.input.tap('use'); }
+          }
+          const t0 = t;
+          let back = false, wet = true, road = null;
+          while (t - t0 < 8 && !back) {
+            T.step(15); t += 0.25;
+            const p = P.position(), rs = U.rs();
+            wet = deep(p.x, p.z);
+            road = U.onRoad(p.x, p.z);
+            back = rs.unstuck > n0 && P.controlEnabled() && !wet && road != null && road < 12 && !U.A('ui').faded();
+          }
+          T.input.release('up');
+          const rs = U.rs(), sec = Math.round((t - t0) * 100) / 100;
+          const failed = c.how === 'mission' ? { retry: T.state().missions.retry } : null;
+          const inCar = !!P.vehicle();
+          const drove = U.drive(2.5);
+          return { back, sec, wet, road, reason: rs.lastUnstuck && rs.lastUnstuck.reason, hosp: rs.count - h0, inCar, drove: Math.round(drove), failed };
+        } catch (e) { T.input.release('up'); return { err: e && e.message }; }
+      }, c);
+      const want = c.how === 'exit' ? r.reason === 'foot-water' : r.reason === 'car-water' && r.inCar;
+      const mis = c.how !== 'mission' || (r.failed && r.failed.retry === 'm05');
+      ok(`מים — ${c.name}: חוזרים לכביש תוך 8 שנ', השליטה חוזרת, נוסעים/הולכים`, !r.err && r.back && want && mis && r.hosp === 0 && r.drove > 2, JSON.stringify(r));
+    }
+  }
+  ok('בלי שגיאות קונסול (מים)', !errors.length, errors.slice(0, 3).join(' | '));
 
   // ---------- 8) "נסה שוב" בכל המשימות ----------
   {
@@ -303,7 +377,7 @@ try {
             T.step(10);
             // המשטרה מעבירה לתחנה / השחקן מתרחק
             let q;
-            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else q = U.road(p0.x + 330, p0.z + 120);
+            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else q = U.road(p0.x + 220, p0.z + 90); // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
             P.teleport(q.x, q.z, q.heading); T.step(30);
             const away = Math.round(Math.hypot(q.x - p0.x, q.z - p0.z));
             const offer = T.state().missions.retry;

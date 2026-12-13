@@ -459,6 +459,8 @@ export default function create() {
       const v = list.get(id);
       if (!v) return false;
       if (Number.isFinite(o.dy)) v.p.y += o.dy;
+      // hole: r — בור ברדיוס r סביב הרכב (0 — ביטול); הרכב נופל דרכו
+      if (o.hole != null && ground) ground.hole = o.hole ? { x: v.p.x, z: v.p.z, r: o.hole } : null;
       if (Number.isFinite(o.roll) && o.roll) {
         const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(v.q).normalize();
         v.q.premultiply(new THREE.Quaternion().setFromAxisAngle(fwd, (o.roll * Math.PI) / 180));
@@ -603,6 +605,9 @@ export default function create() {
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
     o.roll = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.x * v.q.y - v.q.w * v.q.z)))) * 573) / 10;
+    // r2-unstuck: upY — רכיב ה-Y של ציר ה"למעלה" של המרכב (1 = ישר, 0 = על הצד, ‎-1 = על הגג). pitch/roll (asin) לא מבחינים
+    // בין רכב ישר לרכב הפוך לגמרי (שניהם 0)
+    o.upY = Math.round((1 - 2 * (v.q.x * v.q.x + v.q.z * v.q.z)) * 100) / 100;
     return o;
   }
   // עוצמת ההחלקה של הצמיגים 0..1 (המרבית מבין הגלגלים)

@@ -20,10 +20,11 @@
 // ---------- השומר הכללי (גרסה 2, r2-unstuck: "תמיד יש דרך החוצה") ----------
 // כל מצב תקוע מתגלה לבד אחרי כמה שניות, ומחזיר לנקודה בטוחה על הכביש הקרוב (world.nearestRoad), עם הודעה קצרה:
 // · מתחת לקרקע/לכביש (שחקן או רכב, ‎>1.5 מ' מתחת לשטח, או מתחת ל-30-) — שנייה אחת.
-// · רכב הפוך (‎>70° ועומד) — 4 שנ' (ההנחיה "R" כבר אחרי 2). רכב שנתקע בתוך בניין (גז בלי תזוזה) — 3 שנ'.
+// · רכב הפוך (על הצד או על הגג — upY) — 4 שנ' (ההנחיה "R" כבר אחרי 2). רכב שנתקע בתוך בניין (גז בלי תזוזה) — 3 שנ'.
 //   רכב תקוע רגיל (גז/רוורס בלי תזוזה) — ההנחיה אחרי 5 שנ' כמו קודם, והחזרה לבד אחרי 12.
 // · יוסף ברגל במים — 3 שנ' → לכביש הקרוב, בחינם (כמו במשחק הקודם, 074d_water_walk: "היית במים — עברת ליבשה הקרובה").
-//   רכב שטבע — כמו קודם: בית החולים, או "נסה שוב" בתוך משימה.
+// · רכב במים (בלי תנאי מהירות; עם היסטרזיס) — 3 שנ' → המסך מתכהה → הרכב עם יוסף על הכביש הקרוב בחוף, מתוקן, והודעה.
+//   בתוך משימה — אחרי 3.5 שנ': כישלון עם "נסה שוב", והרכב חוזר מיד לחוף. בית החולים — רק כשאין כביש ביבשה ב-600 מ'.
 // · שליטה נעולה בלי סיבה (אין שיחה, לא בבית, לא בסרט, לא בספירה/התקנה של משימה) — 6 שנ'; ואחרי שמשימה הושלמה או נכשלה
 //   — 2.5 שנ'. תקרה מוחלטת לכל נעילה — 90 שנ' (במשחק הקודם: 60 לסצנה, 074zu_cutscenes S.max).
 // · מסך שחור (ui.fade) שלא נפתח — 5 שנ'.
@@ -34,7 +35,7 @@ import './rescue.css';
 import { headingOf } from '../../core/util.js';
 
 const CHECK = 0.25; // שניות בין בדיקות
-const WET_FREE = 3, WET_MISSION_CAR = 6.5;
+const WET_FREE = 3, WET_MISSION_CAR = 3.5, DRY_RESET = 1.2;
 const STUCK_T = 5;
 const RETRY_WAIT = 21; // ההצעה "נסה שוב" של missions פגה אחרי 20 שנ'
 const T_OUT = 0.8, T_HOLD = 3.4, T_IN = 4.2; // רצף הפינוי (שניות סימולציה)
@@ -53,6 +54,7 @@ const MSG = {
   stuck: 'הרכב היה תקוע — הוחזר לכביש',
   'foot-building': 'נתקעת — חזרת לכביש הקרוב',
   'foot-water': 'היית במים — עברת לכביש הקרוב',
+  'car-water': 'הרכב נכנס למים — הוחזר לכביש על החוף',
   control: 'השליטה חזרה אליך',
   fade: '',
   manual: 'חולצת — חזרת לכביש הקרוב',
@@ -73,6 +75,7 @@ export function createRescue({ exitNow }) {
   let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
   let lockSoon = 0; // אחרי שמשימה הושלמה/נכשלה — בודקים את השליטה מהר
   let lastSafe = null, unstuck = 0, lastUnstuck = null;
+  let dryT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
   const A = (id) => ctx.api(id);
 
   function dom() {
@@ -395,15 +398,20 @@ export function createRescue({ exitNow }) {
       const tm = V.telemetryInto ? V.telemetryInto(vid, _t) : V.telemetry(vid);
       if (!v || !tm) return;
       boat = tm.kind === 'boat';
-      wet = !boat && !!tm.inWater && (tm.kmh || 0) < 5 && v.y < -0.3;
+      // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
+      // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)
+      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < -0.9 && v.y < 1.2) || (!!tm.inWater && v.y < -0.3));
       // תקוע: גז/רוורס בלי תזוזה, נטוי מאוד, או מושבת — 5 שנ' ברצף
       // מתחת לקרקע/לכביש (שומר כללי) — גם סירה שנפלה מתחת לקרקעית
       if (underCheck(v.x, v.y, v.z, step, true)) { autoCar(vid, 'car-underground'); return; }
       if (!boat && !wet && P.controlEnabled()) {
         const inp = ctx.input;
         const dead = (v.damage || 0) >= 0.999;
-        const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55;
-        const flipped = (Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1;
+        // upY (r2-unstuck): גם רכב הפוך לגמרי (על הגג — pitch/roll מראים 0). הפיזיקה מיישרת לבד אחרי 2 שנ' כשהוא כמעט עומד;
+        // השומר — כשזה לא קרה (מחליק, נתקע על הצד בין קירות) — אחרי 4 שנ', בלי תנאי מהירות
+        const upY = Number.isFinite(tm.upY) ? tm.upY : 1;
+        const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
+        const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
         const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
         const stuck = dead || tilt || pushing || (tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
@@ -427,15 +435,52 @@ export function createRescue({ exitNow }) {
       if (buildT >= BUILD_AUTO) { toRoad('foot-building'); return; }
     }
     if (!wet) trackSafe(step, vid);
-    wetT = wet ? wetT + step : 0;
+    // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
+    if (wet) { wetT += step; dryT = 0; } else if ((dryT += step) >= DRY_RESET) wetT = 0;
     if (!wet || retryWait > 0) return;
     const M = A('missions');
     const act0 = M.active ? M.active() : null;
     if (act0 && vid) {
-      if (wetT > WET_MISSION_CAR) { retryWait = RETRY_WAIT; M.fail('wrecked'); }
+      // בתוך משימה: כישלון רגיל עם "נסה שוב" — והרכב חוזר מיד לכביש על החוף (לא נשארים במים עד שבוחרים)
+      if (wetT > WET_MISSION_CAR) { wetT = 0; M.fail('wrecked'); shore(vid, true); }
       return;
     }
-    if (wetT > WET_FREE) { if (vid) startHospital('car-water'); else { wetT = 0; toRoad('foot-water'); } }
+    if (wetT > WET_FREE) { wetT = 0; if (vid) shore(vid, false); else toRoad('foot-water'); }
+  }
+  // רכב במים → המסך מתכהה → הרכב (עם יוסף בתוכו) על הכביש הקרוב בחוף, מתוקן → המסך נפתח, הודעה.
+  // בית החולים — רק כשאין כביש ביבשה ב-600 מ'.
+  function shore(vid, inMission) {
+    const W = A('world');
+    const v = A('vehicles').get(vid);
+    if (!v) return;
+    let r = null;
+    for (const R of [250, 600]) {
+      const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
+      if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
+    }
+    if (!r) { if (!inMission) startHospital('car-water'); return; }
+    pend = { t: 0.45, vid, at: { x: r.x, z: r.z }, inMission };
+    A('ui').fade(true, 300);
+    A('player').setControlEnabled(false);
+  }
+  function shoreNow() {
+    const p = pend;
+    pend = null;
+    const P = A('player'), V = A('vehicles'), W = A('world');
+    P.setControlEnabled(true);
+    let res = V.get(p.vid) && V.respawnNear ? V.respawnNear(p.vid, p.at) : null;
+    if (res && W.isWater(res.x, res.z) && W.heightAt(res.x, res.z) < -0.45 && W.raycastGround(res.x, res.z) < 0.05) res = null;
+    if (!res) {
+      // לא הצלחנו — יוסף ברגל לשולי הכביש (והרכב נשאר)
+      if (P.vehicle()) exitNow();
+      const s = roadSpot(p.at.x, p.at.z, true);
+      P.teleport(s.x, s.z, s.heading);
+      res = s;
+    }
+    A('ui').fade(false, 500);
+    recovered++;
+    report('car-water', res.x, res.z, p.vid);
+    if (p.inMission && lastUnstuck) lastUnstuck.mission = true;
   }
 
   return {
@@ -451,12 +496,14 @@ export function createRescue({ exitNow }) {
         if (seq) { seq = null; if (veil) veil.classList.remove('on', 'txt'); }
         wetT = 0; stuckT = 0; retryWait = 0; setHint(null);
         underT = 0; buildT = 0; lockT = 0; lockAll = 0; fadeT = 0; holdT = 0; lockSoon = 0; lastSafe = null;
+        if (pend) { pend = null; A('ui').fade(false, 300); A('player').setControlEnabled(true); }
       });
     },
     update(dt) {
       if (!ctx) return;
       try {
         if (seq) { tickSeq(dt); return; }
+        if (pend) { pend.t -= dt; if (pend.t <= 0) shoreNow(); return; }
         if (retryWait > 0) retryWait -= dt;
         if (cool > 0) cool -= dt;
         if (lockSoon > 0) lockSoon -= dt;
