@@ -58,7 +58,7 @@ await page.evaluate(({ TH }) => {
       gl.finish(); // ה-GPU בתוכנה מתרוקן מחוץ למדידה — קריאות GL בפריים לא מחכות לפריים הקודם
       T.takeTiming();
       const t0 = performance.now();
-      T.step(k);
+      T.stepOnly(k);
       const wall = performance.now() - t0;
       const tf = performance.now(); gl.finish(); S.gpuMs += performance.now() - tf;
       const tm = T.takeTiming();
@@ -81,6 +81,18 @@ await page.evaluate(({ TH }) => {
     },
     run(label, n, each) { for (let i = 0; i < n; i++) { if (each && each(i) === false) break; S.frame(label); } },
     until(label, max, cond) { for (let i = 0; i < max; i++) { if (cond()) return true; S.frame(label); } return cond(); },
+    // כמו until, אבל נותן ללולאת האירועים לרוץ בין הפריימים (כניסות לפנים — async עם setTimeout)
+    // עבודה שרצה בין הפריימים (בנייה בתוך async — הדפדפן קפוא גם אז) נרשמת כ"פריים" נפרד עם התווית ‎:async
+    async untilA(label, max, cond) {
+      for (let i = 0; i < max; i++) {
+        if (cond()) return true;
+        const t0 = performance.now(); await new Promise((r) => setTimeout(r, 0)); const gap = performance.now() - t0;
+        if (gap > S.TH) { S.frames.push([label + ':async', gap, 0, gap, 0, 0, 0, 0]); S.heavy.push({ l: label + ':async', t0, wall: gap, cpu: +gap.toFixed(1), rf: 0, f: S.frames.length - 1, top: 'בין פריימים (async)', idle: 0, pg: 0, g: 0, tx: 0, gc: 0 }); }
+        S.frame(label);
+      }
+      return cond();
+    },
+    calm() { try { const PO = A('police'); PO.clear('perf'); PO.setWanted(0, 'perf'); } catch (e) { /* */ } T.input.clear(); },
     T, A,
   };
   T.timing(true);
@@ -119,47 +131,48 @@ const SEG = {
     });
     return { frames: f, pts: pts.length, done: i + 1 >= pts.length };
   },
-  mall: () => {
-    const S = window.__CD, T = S.T, A = S.A, P = A('player');
+  mall: async () => {
+    const S = window.__CD, T = S.T, A = S.A, P = A('player'); S.calm();
     const m = A('city').mall(); const d = m.door();
     if (P.mode() === 'drive') { P.exit(); S.run('mall:exitcar', 40); }
     P.teleport(d.x + 3, d.z + 3, 0); S.run('mall:walk', 30);
-    m.enter(); const ok = S.until('mall:enter', 400, () => m.inside());
+    m.enter(); const ok = await S.untilA('mall:enter', 400, () => m.inside());
     S.run('mall:inside', 200, (k) => { if (k === 20) T.input.hold('up'); if (k === 150) T.input.release('up'); });
-    T.input.clear(); m.exit(); S.until('mall:exit', 300, () => !m.inside() && P.controlEnabled()); S.run('mall:out', 90);
+    T.input.clear(); m.exit(); await S.untilA('mall:exit', 300, () => !m.inside() && P.controlEnabled()); S.run('mall:out', 90);
     return { ok };
   },
-  terminal: () => {
-    const S = window.__CD, T = S.T, A = S.A, P = A('player');
+  terminal: async () => {
+    const S = window.__CD, T = S.T, A = S.A, P = A('player'); S.calm();
     const tm = A('city').terminal(); const d = tm.door();
     if (P.mode() === 'drive') { P.exit(); S.run('term:exitcar', 40); }
     P.teleport(d.x + 3, d.z + 3, 0); S.run('term:walk', 60);
-    tm.enter(); const ok = S.until('term:enter', 400, () => tm.inside());
+    tm.enter(); const ok = await S.untilA('term:enter', 400, () => tm.inside());
     S.run('term:inside', 200, (k) => { if (k === 20) T.input.hold('up'); if (k === 150) T.input.release('up'); });
-    T.input.clear(); tm.exit(); S.until('term:exit', 300, () => tm.state() === 'out' && P.controlEnabled()); S.run('term:out', 90);
+    T.input.clear(); tm.exit(); await S.untilA('term:exit', 300, () => tm.state() === 'out' && P.controlEnabled()); S.run('term:out', 90);
     return { ok };
   },
-  home: () => {
-    const S = window.__CD, T = S.T, A = S.A, P = A('player'), Hm = A('home');
+  home: async () => {
+    const S = window.__CD, T = S.T, A = S.A, P = A('player'), Hm = A('home'); S.calm();
     const d = Hm.info().door;
     if (P.mode() === 'drive') { P.exit(); S.run('home:exitcar', 40); }
     P.teleport(d.x, d.z, 0); S.run('home:walk', 60);
-    T.input.tap('action'); const ok = S.until('home:enter', 300, () => Hm.inside());
+    T.input.tap('action'); const ok = await S.untilA('home:enter', 300, () => Hm.inside());
     S.run('home:inside', 150);
-    Hm.exit(); S.until('home:exit', 300, () => !Hm.inside() && P.controlEnabled()); S.run('home:out', 90);
+    Hm.exit(); await S.untilA('home:exit', 300, () => !Hm.inside() && P.controlEnabled()); S.run('home:out', 90);
     return { ok };
   },
   garage: async () => {
-    const S = window.__CD, A = S.A;
+    const S = window.__CD, A = S.A; S.calm();
     const I = A('growth').interior();
-    const p = I.enter('old'); if (p && p.then) await p;
-    const ok = S.until('garage:enter', 300, () => I.inside());
+    const p = I.enter('old');
+    const ok = await S.untilA('garage:enter', 300, () => I.inside());
+    if (p && p.then) await p;
     S.run('garage:inside', 150);
-    I.exit(); S.until('garage:exit', 300, () => !I.inside()); S.run('garage:out', 90);
+    I.exit(); await S.untilA('garage:exit', 300, () => !I.inside()); S.run('garage:out', 90);
     return { ok };
   },
   jobs: () => {
-    const S = window.__CD, T = S.T, A = S.A, P = A('player'), V = A('vehicles'), M = A('missions'), EC = A('economy');
+    const S = window.__CD, T = S.T, A = S.A, P = A('player'), V = A('vehicles'), M = A('missions'), EC = A('economy'); S.calm();
     const out = {};
     for (const id of ['jobs:delivery', 'jobs:taxi', 'jobs:ambulance', 'jobs:ground']) try { EC.unlock(id); } catch (e) { /* */ }
     for (const job of ['delivery', 'taxi', 'ambulance', 'ground']) {
@@ -206,7 +219,7 @@ const SEG = {
   },
   cable: () => {
     const S = window.__CD, T = S.T, A = S.A, P = A('player');
-    const C = A('city').cablecar(); if (!C) return { ok: false };
+    S.calm(); const C = A('city').cablecar(); if (!C) return { ok: false };
     if (P.mode() === 'drive') { P.exit(); S.run('cable:exitcar', 40); }
     const pl = C.platform('bottom', 12, 6.3); P.teleport(pl.x, pl.z, 0); S.run('cable:walk', 40);
     let ok = false;

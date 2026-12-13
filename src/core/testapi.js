@@ -24,6 +24,8 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
       loop.step(n);
       return state();
     },
+    // בלי state() (תמונת מצב של כל המערכות — מקצה ולוקח זמן): למדידות זמן והקצאות (tests/perf/cpu_drive.mjs)
+    stepOnly(n = 1) { loop.step(n); },
     render() { loop.step(0); },
     state,
     statuses: () => systems.statuses(),
