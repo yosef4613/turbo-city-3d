@@ -45,21 +45,14 @@ const CASES = [
     after: (r) => (r.left && r.left.some((p) => p.kind === 'sign' && p.y > 1.5) ? '' : 'השלט לא תלוי על הקיר אחרי המשימה: ' + JSON.stringify(r.left)),
   },
   {
-    id: 'm05', title: 'עוגה, משקפיים לאלון, ונוסע שעולה ויורד',
+    id: 'm05', title: 'עוגה, ומשקפיים לידיים של אלון',
     actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']],
     stops: [
       { step: 'm05.s2', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
       { step: 'm05.s3', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
-      { step: 'm05.s4', phase: 'board', wait: 40, shot: 'm05_passenger_boarding', check: () => '' },
     ],
-    phases: ['m05.s4|board', 'm05.s4|drop', 'm05.s4|alight'],
   },
   // ---------- פרק 2 ----------
-  {
-    id: 'm07', title: 'שמואל ומנשה עולים לרכב ויורדים בבית החולים',
-    actions: [['board', 'shmuel'], ['board', 'menashe'], ['alight', 'shmuel'], ['alight', 'menashe']],
-    stops: [{ step: 'm07.s3', phase: 'board', wait: 50, shot: 'm07_boarding', check: () => '' }],
-  },
   {
     id: 'm08', title: 'ערכת המנוע והבלמים, וההתקנה עם שבתאי ויוני',
     actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['install', null]],
@@ -114,7 +107,6 @@ const CASES = [
       { step: 'm21.s3', phase: 'install', hold: 120, shot: 'm21_generator_install', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) },
     ],
   },
-  { id: 'm22', title: 'שלושה פצועים עולים לרכב ויורדים בבית החולים', actions: [['board', 'm22_elder'], ['alight', 'm22_elder'], ['board', 'm22_driver'], ['alight', 'm22_driver'], ['board', 'm22_father'], ['alight', 'm22_father']], stops: [{ step: 'm22.s1', phase: 'board', wait: 50, shot: 'm22_flood_rescue', check: () => '' }] },
   { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['give', 'parcel']], stops: [] },
   { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
   { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },

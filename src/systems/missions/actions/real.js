@@ -3,6 +3,7 @@
 //   · בדיקה (inspect): ניגשים ברגל, F — מצלמה קרובה, יוסף מתכופף/מסתכל, ומשהו מתגלה (חותמת, כרטיס, חריטה)
 //   · התקנה (install): מחזיקים F — פס התקדמות, אנימציית עבודה, החלק נכנס למקום (דלק, מנוע, גלגל שיניים, ידית)
 //   · מסירה (talk + handoff): חפץ עובר מיד ליד (מפתחות, ההוכחות, השטר)
+// נוסעים ופצועים שעולים לרכב — מכונה 32 (jobs/riders_story.js, npc.board/alight), לא כאן.
 // הקוד המשותף עם עבודת המשלוחים (jobs/delivery.js): ציור הקופסאות, המקום ברכב (carSlotFor), תא המטען (trunkPointOf), הסמן,
 // המדרכה (curbSpot), גובה הקרקע. התנוחות של יוסף — player.setAction (player/action_pose.js).
 // מצב אחד פעיל (משימה אחת בכל רגע): CUR — החפצים בעולם, מה ביד, מה ברכב. realEnd() — בסוף כל משימה (engine.clearMissionUi).
@@ -230,117 +231,11 @@ function cargoVid(E, st) {
   return null;
 }
 
-// ---------- דמויות הסיפור עולות לרכב ויורדות (deliver + board:['shmuel','menashe']) ----------
-// go → board (הולכים אל הדלת הימנית, הדלת נפתחת, נכנסים) → drop (הנסיעה — deliver) → alight (יוצאים והולכים אל הכניסה)
-function doorOf(E, vid, k) {
-  const V = E.api('vehicles');
-  const v = V.get(vid);
-  if (!v) return null;
-  const sp = V.spec ? V.spec(v.type) : null;
-  const W = sp ? sp.w : 1.8;
-  const h = v.heading;
-  const back = k * 1.05;
-  return { x: v.x + Math.cos(h) * (W / 2 + 0.75) - fwdX(h) * back, z: v.z + Math.sin(h) * (W / 2 + 0.75) - fwdZ(h) * back, h };
-}
-const BOARD = {
-  enter(M, s, st, E) {
-    // דמות של הסיפור (מחרוזת) או דמות כללית: {id, look:'elder'|'man'|'child'…} (רק גברים, בחורים וילדים)
-    st.bd = { list: s.board.map((b) => (typeof b === 'string' ? { id: b, st: 'wait', t: 0 } : { id: b.id, look: LOOKS[b.look] || LOOKS.man, st: 'wait', t: 0 })) };
-    st.phase = 'go';
-    st.req = { vehicle: true };
-    const N = npcOf(E);
-    const sp = sidewalkNear(E, s.pickup, 2.2);
-    if (N && sp) st.bd.list.forEach((b, i) => { if (!N.get(b.id)) N.spawn(b.id, { x: sp.x + Math.cos(sp.h) * (i * 0.9), z: sp.z + Math.sin(sp.h) * (i * 0.9), heading: wrap(sp.h + Math.PI), look: b.look }); });
-    st.bdSpot = sp;
-  },
-  tick(M, s, st, E, dt, base, R) {
-    const p = E.pos();
-    const N = npcOf(E);
-    const V = E.api('vehicles');
-    if (st.phase === 'go') {
-      const tg = st.bdSpot || st.pick;
-      if (p.vid && tg && D(p, tg) <= 22 && p.kmh <= 6) {
-        st.vid = p.vid;
-        st.phase = 'board';
-        st.req = null;
-        st.bd.list.forEach((b, i) => { b.st = 'walk'; b.t = 0; b.k = i; const d = doorOf(E, st.vid, i); if (N && d) { N.walkTo(b.id, d.x, d.z); N.talk(b.id, false); } });
-        E.stepChanged(M);
-      }
-      return null;
-    }
-    if (st.phase === 'board') {
-      let all = true;
-      for (const b of st.bd.list) {
-        b.t += dt;
-        if (b.st === 'in') continue;
-        all = false;
-        const d = doorOf(E, st.vid, b.k);
-        const g = N && N.get(b.id);
-        if (b.st === 'walk') {
-          if (!g || !d || D(g, d) < 0.9 || b.t > 9) { b.st = 'door'; b.t = 0; try { V.setDoor(st.vid, 'right', 1); } catch { /* */ } }
-          else if (b.t > 1 && g.state !== 'walk') N.walkTo(b.id, d.x, d.z);
-        } else if (b.st === 'door' && b.t > 0.7) {
-          if (N) N.despawn(b.id);
-          b.st = 'in';
-          act(M, s, E, 'board', { kind: b.id });
-          try { V.setDoor(st.vid, 'right', 0); } catch { /* */ }
-        }
-      }
-      if (all) {
-        st.t0 = M.t;
-        st.d0 = Math.max(50, D(p, st.drop || p));
-        if (s.onPickup) E.say(M, s.onPickup);
-        else E.notify('עלו לרכב — סע בעדינות', { kind: 'ok' });
-        st.phase = 'drop';
-        st.req = { vehicle: true, vid: st.vid };
-        E.stepChanged(M);
-      }
-      return null;
-    }
-    if (st.phase === 'drop') {
-      const r = base.tick(M, s, st, E, dt);
-      if (r !== 'done') return r;
-      st.timeLeft = s.time ? s.time - (M.t - st.t0) : null;
-      st.phase = 'alight';
-      st.req = null;
-      st.at = 0;
-      const sp = sidewalkNear(E, s.dropoff, 4);
-      st.bd.list.forEach((b, i) => {
-        const d = doorOf(E, p.vid || st.vid, i);
-        if (N && d) { N.spawn(b.id, { x: d.x, z: d.z, heading: d.h, look: b.look }); if (sp) setTimeout(() => { try { N.walkTo(b.id, sp.x + i * 0.8, sp.z); } catch { /* */ } }, 300); }
-        act(M, s, E, 'alight', { kind: b.id });
-      });
-      try { V.setDoor(p.vid || st.vid, 'right', 1); } catch { /* */ }
-      E.stepChanged(M);
-      return null;
-    }
-    if (st.phase === 'alight') {
-      st.at += dt;
-      if (st.at > 1) { try { V.setDoor(st.vid, 'right', 0); } catch { /* */ } }
-      if (st.at > 3.2) { if (N) for (const b of st.bd.list) N.despawn(b.id); return 'done'; }
-      return null;
-    }
-    return null;
-  },
-  target(M, s, st, E, base) {
-    if (st.phase === 'go') { const tg = st.bdSpot || st.pick; return tg && { x: tg.x, z: tg.z, radius: 15, label: s.boardLabel || '' }; }
-    if (st.phase === 'drop') return base.target(M, s, st, E);
-    return null;
-  },
-  objective(M, s, st, E, base) {
-    if (st.phase === 'go') return s.objective + (st.bdSpot && D(E.pos(), st.bdSpot) < 60 ? ' · עצור לידם' : '');
-    if (st.phase === 'board') return 'עולים לרכב… חכה רגע';
-    if (st.phase === 'alight') return 'יורדים ונכנסים פנימה…';
-    return base.objective(M, s, st, E);
-  },
-};
-
 export function withRealDeliver(base) {
   const R = {
     wantsInteract: (M, s) => !!s.prop,
     enter(M, s, st, E) {
       base.enter(M, s, st, E);
-      if (s.board && !s.prop) { BOARD.enter(M, s, st, E); return; }
       if (!s.prop) return;
       const c = rt(E);
       const P = s.prop;
@@ -370,7 +265,6 @@ export function withRealDeliver(base) {
       st.req = st.phase === 'go' ? { vehicle: true } : null;
     },
     tick(M, s, st, E, dt) {
-      if (s.board && !s.prop) return BOARD.tick(M, s, st, E, dt, base, R);
       if (!s.prop) return base.tick(M, s, st, E, dt);
       const c = rt(E);
       const p = E.pos();
@@ -576,7 +470,6 @@ export function withRealDeliver(base) {
       return false;
     },
     target(M, s, st, E) {
-      if (s.board && !s.prop) return BOARD.target(M, s, st, E, base);
       if (!s.prop) return base.target(M, s, st, E);
       const p = E.pos();
       const list = st.rp.list;
@@ -595,7 +488,6 @@ export function withRealDeliver(base) {
       return null;
     },
     objective(M, s, st, E) {
-      if (s.board && !s.prop) return BOARD.objective(M, s, st, E, base);
       if (!s.prop) return base.objective(M, s, st, E);
       const P = s.prop, k = KEY(), p = E.pos();
       const name = P.label || s.cargo || 'החפץ';
@@ -621,7 +513,6 @@ export function withRealDeliver(base) {
     event(M, s, st, E, type, e) { if (base.event) base.event(M, s, st, E, type, e); },
     timeLeft(M, s, st) { return st.phase === 'drop' && s.time ? Math.max(0, s.time - (M.t - st.t0)) : null; },
     exit(M, s, st, E) {
-      if (st.bd && st.phase !== 'alight') { const N = npcOf(E); if (N) for (const b of st.bd.list) if (b.st === 'walk' || b.st === 'door') N.despawn(b.id); }
       if (base.exit) base.exit(M, s, st, E);
       holdEnd(st, E);
     },

@@ -222,6 +222,11 @@ export default function create() {
     voices.say({ char: 'mordechai', text: line.text, lineId: line.key }, null, { channel: 'radio' });
     return true;
   }
+  // שלב המוסך (לפרסומות של טורבו שגדלות עם השלבים — shows.json ads[].growth): מערכת growth, אחרת הדגל growth_stage של המשימות
+  function growthStage() {
+    try { if (ctx.status('growth')) { const n = +ctx.api('growth').stage(); if (n > 0) return n; } } catch { /* */ }
+    try { return +ctx.api('missions').flag('growth_stage') || 1; } catch { return 1; }
+  }
   /* ed — הפרק שנגמר עכשיו (המהדורה המלאה במבזק של התחנות האחרות) */
   function news(cat, urgent, ed) {
     if (flash && !demoMode) { try { flash.news(cat, urgent, ed || 0); } catch (e) { warn(e); } }
@@ -260,6 +265,10 @@ export default function create() {
     on('mission:failed', () => ui('missionFail', { v: 0.9 }, 5));
     on('story:chapter', (e) => { const c = +e.chapter || 0; if (c > 1) { const fresh = shows.chapterDone(c - 1); news('chapter_' + (c - 1), true, fresh ? c - 1 : 0); } ui('level', { v: 0.8 }, 5); });
     on('story:flag', (e) => { if ((e.name === 'ending' || e.name === 'game_complete' || e.name === 'story_complete') && e.value) { const fresh = shows.chapterDone(6); news('chapter_6', true, fresh ? 6 : 0); } });
+    // צמיחת המוסך (מכונה 28 — growth:*): מבזק על כל שלב, על תחילת הבנייה, ועל העקיפה של מגה־מוטורס (data/radio/mordechai.json — growth_*)
+    on('growth:building', () => news('growth_building', false));
+    on('growth:stage', (e) => { const n = +(e && e.stage) || 0; if (n >= 2) news('growth_' + n, true); });
+    on('growth:overtake', () => news('growth_overtake', true));
     on('race:started', () => { if (!A) return; const t = A.ac.currentTime; for (let i = 0; i < 4; i++) A.S.play('countdown', { go: i === 3, v: 0.9 }, { sub: 'ui', prio: 5, at: t + i }); });
     on('race:finished', (e) => { if (e.place === 1) { ui('cheer', { v: 0.6 }, 4); ui('level', { v: 0.8 }, 5); news('race_win', true); } else news('race_lose', true); });
     on('activity:collected', () => ui('ding', { v: 0.7 }, 4));
@@ -646,7 +655,8 @@ export default function create() {
       await voices.load();
       shows = createShows({ voices, ac: () => (A ? A.ac : null), radio: () => radio, emit: (t, p) => ctx.emit(t, p), onError: warn,
         listening: () => !!(A && radio && radio.active && radio.station === 'kol_turbo' && A.ac.state === 'running'),
-        director: () => !!(kt && kt.owns()) });
+        director: () => !!(kt && kt.owns()),
+        growth: () => growthStage() });
       shows.setData(showsD);
       const s = ALIAS[ctx.settings.get('radioStation')] || ctx.settings.get('radioStation');
       if (s && valid(s)) station = s;

@@ -100,10 +100,13 @@ export function createShows(o) {
 
   /* ---------- פרסומות ---------- */
   function preloadAd() {
-    const pool = D.ads.filter((a) => recorded(a)); if (!pool.length) return;
+    // growth: [מ-, עד] — פרסומת של מוסך טורבו לשלב מסוים (גדלה עם המוסך); בלי — תמיד
+    const st = o.growth ? +o.growth() || 1 : 1;
+    const pool = D.ads.filter((a) => recorded(a) && (!a.growth || (st >= a.growth[0] && st <= a.growth[1]))); if (!pool.length) return;
     if (!S.adBag.length) { S.adBag = pool.map((a) => a.id); for (let i = S.adBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.adBag[i], S.adBag[j]] = [S.adBag[j], S.adBag[i]]; } }
     if (S.adBag[0] === S.lastAd && S.adBag.length > 1) S.adBag.push(S.adBag.shift());
     const ad = D.ads.find((a) => a.id === S.adBag.shift()); if (!ad) return;
+    if (ad.growth && !(st >= ad.growth[0] && st <= ad.growth[1])) return; // השלב השתנה מאז שהשקית עורבבה
     adLoading = true;
     o.voices.buffer(ad.key).then((b) => { adLoading = false; if (b) adReady = { ad, buf: b, gain: gainOf(b) }; }, () => { adLoading = false; });
   }
