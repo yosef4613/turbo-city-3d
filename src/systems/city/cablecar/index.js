@@ -86,7 +86,7 @@ export function withCablecar(lm, { world, env, ctx }) {
   }
 
   function buy(k) {
-    if (!open()) { toast('הרכבל סגור עכשיו · פתוח 05:00–24:00', 'clock'); return false; }
+    if (!open()) { toast('הרכבל סגור עכשיו · פתוח 06:00–24:00', 'clock'); return false; }
     if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     if (S.mode !== 'idle' || S.ticket) return false;
     if (call('economy', 'can', FARE) === false) { toast(`אין מספיק כסף — כרטיס לרכבל עולה ₪${FARE}`, 'coin'); return false; }
@@ -157,7 +157,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     if (ns && ns.inZone && mode === 'drive' && open() && Math.abs(p.speed || 0) < 8) { prompt({ keys: [keyLabel('use')], text: 'לרדת מהרכב ולנסוע ברכבל', sub: `כרטיס ₪${FARE} · הרכב מחכה כאן` }); return; }
     if (!ns || !ns.inZone || mode !== 'foot') { if (S.ptxt) prompt(null); return; }
     const k = ns.k;
-    if (!open()) { prompt({ keys: [], text: 'הרכבל סגור', sub: 'פתוח 05:00–24:00' }); return; }
+    if (!open()) { prompt({ keys: [], text: 'הרכבל סגור', sub: 'פתוח 06:00–24:00' }); return; }
     if (S.ticket) {
       if (S.ticket.from !== k) { prompt({ keys: [], text: 'הכרטיס שלך לתחנה השנייה', sub: 'חזרו אל התחנה ' + (S.ticket.from === 'top' ? 'העליונה' : 'התחתונה') }); return; }
       const i = boardable(k);
@@ -166,7 +166,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
       return;
     }
-    prompt({ keys: [keyLabel('action')], text: `כרטיס לרכבל · ₪${FARE}`, sub: 'אל ' + nameOf(other(k)) + ' · כ-3 דקות · F בנסיעה — לדלג' });
+    prompt({ keys: [keyLabel('action')], text: `כרטיס לרכבל · ₪${FARE}`, sub: 'אל ' + nameOf(other(k)) + ' · כ-3 דקות · ' + keyLabel('action') + ' בנסיעה — לדלג' });
     if (ctx.input.pressed('action')) buy(k);
   }
 

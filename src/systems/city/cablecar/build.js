@@ -167,8 +167,8 @@ export function buildStatic(plan, { env, ctx, world }) {
       x2.strokeStyle = '#F2D28E'; x2.lineWidth = 8; x2.strokeRect(10, 10, w - 20, h - 20);
       x2.direction = 'rtl'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
       x2.font = `900 96px ${FONT}`; x2.fillStyle = '#FFF4DA'; x2.fillText('הרכבל · ' + (kind === 'top' ? 'התצפית בגבעות' : 'פארק העיר'), w / 2, 78);
-      x2.font = `700 58px ${FONT}`; x2.fillStyle = '#F2D28E'; x2.fillText('כרטיס ₪' + C.fare + ' · פתוח 05:00–24:00', w / 2, 168);
-      x2.font = `600 46px ${FONT}`; x2.fillStyle = '#E6EEE9'; x2.fillText(kind === 'top' ? 'הנסיעה למטה כ-3 דקות · F — כרטיס' : 'תחנת הרכבת "תחנת הפארק" — 200 מ\' צפון־מזרחה · F — כרטיס', w / 2, 238);
+      x2.font = `700 58px ${FONT}`; x2.fillStyle = '#F2D28E'; x2.fillText('כרטיס ₪' + C.fare + ' · פתוח 06:00–24:00', w / 2, 168);
+      x2.font = `600 46px ${FONT}`; x2.fillStyle = '#E6EEE9'; x2.fillText(kind === 'top' ? 'הנסיעה למטה כ-3 דקות · הכרטיס בתחנה' : 'תחנת הרכבת "תחנת הפארק" — 200 מ\' צפון־מזרחה', w / 2, 238);
     });
     for (const s of [-1, 1]) {
       const q = W(15, s * (hh - 0.35)), nn = [st.b[0] * s, st.b[1] * s];

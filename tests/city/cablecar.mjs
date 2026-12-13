@@ -72,7 +72,7 @@ ok('כבל: שיפוע סביר (≤0.7) ושקיעה טבעית בין עמוד
 }
 ok('לולאה: זמן סיבוב 300–700 ש\' ומרווח בין קרונות 30–90 ש\'', st.ttot >= 300 && st.ttot <= 700 && st.headway >= 30 && st.headway <= 90, `${st.ttot} ש' · ${st.headway} ש'`);
 { let sMax = 0, sMin = 99; for (let d = 0; d < plan.loop; d += 1) { const v = plan.speedAt(d); sMax = Math.max(sMax, v); sMin = Math.min(sMin, v); } ok('מהירות: בקו 6.5 מ"ש, בתחנה זוחל ≤1.2', Math.abs(sMax - CABLE.speed) < 0.01 && sMin <= 1.2, `${sMin.toFixed(2)}–${sMax.toFixed(2)}`); }
-ok('שעות: סגור 00:00–05:00 בלבד', !plan.isOpen(0) && !plan.isOpen(4.9) && plan.isOpen(5) && plan.isOpen(12) && plan.isOpen(23.9));
+ok('שעות: סגור 00:00–06:00 בלבד', !plan.isOpen(0) && !plan.isOpen(5.9) && plan.isOpen(6) && plan.isOpen(12) && plan.isOpen(23.9));
 ok('מחיר: ₪20 (כמו במשחק הקודם ISL6CAB.FARE)', CABLE.fare === 20);
 
 // ---------- ב. בדפדפן ----------
@@ -292,7 +292,7 @@ try {
     E.add(500, 'test');
     return out;
   });
-  ok('סגור 00:00–05:00: אין כרטיס, כסף לא נגבה, הנחיה "הרכבל סגור"', neg.closedBuy === false && neg.closedMoney && /סגור/.test(neg.closedPrompt || ''), neg.closedPrompt || '');
+  ok('סגור 00:00–06:00: אין כרטיס, כסף לא נגבה, הנחיה "הרכבל סגור"', neg.closedBuy === false && neg.closedMoney && /סגור/.test(neg.closedPrompt || ''), neg.closedPrompt || '');
   ok('משטרה מחפשת: לא קונים כרטיס', neg.wantedBuy === false && neg.wantedMoney);
   ok('אין מספיק כסף: לא קונים, הכסף לא משתנה', neg.poorBuy === false && neg.poorMoney === 5, String(neg.poorMoney));
 

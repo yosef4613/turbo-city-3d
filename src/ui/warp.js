@@ -48,7 +48,7 @@ export function attachWarp(U) {
       const S = CC.stations();
       for (const [k, label] of [['top', 'הרכבל — התחנה העליונה (התצפית)'], ['bottom', 'הרכבל — התחנה התחתונה (פארק העיר)']]) {
         const st = S[k]; if (!st) continue;
-        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה, F — כרטיס', go: () => goStation(st.door) });
+        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה ברגל', go: () => goStation(st.door) });
       }
     }
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
