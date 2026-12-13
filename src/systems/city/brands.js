@@ -8,6 +8,8 @@ import { texture as rectTexture } from '../../../quarry/brands/rects.js';
 import { TEAMS } from '../../../quarry/teams/meta.js';
 import { MICRO } from '../../../quarry/teams/micro.js';
 import { hash1 } from './geo.js';
+import { buildShopMap, brandInfo, BANNED } from './shops.js';
+import { drawExtraLogo, EXTRA } from './marks.js';
 
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 
@@ -32,8 +34,9 @@ export async function loadFiles(names) {
     loaded.add(n);
   }));
 }
-export const brandMeta = (id) => BRANDS[id] || null;
+export const brandMeta = (id) => brandInfo(id);
 export const hasPart = (id, part) => PARTS.has(id + '/' + part);
+export const hasExtra = (id) => !!EXTRA[id];
 function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
 export function drawBrand(g, id, part, x, y, w, h, fit = 'contain') {
   const P = PARTS.get(id + '/' + part);
@@ -43,23 +46,19 @@ export function drawBrand(g, id, part, x, y, w, h, fit = 'contain') {
 }
 
 // ---------- חלוקת מותגים ----------
-const TCB = Object.keys(BRANDS).filter((id) => BRANDS[id].src === 'tcb');
-const SHOP_SET = {
-  downtown: ['bay', 'dept', 'eyes', 'antenna', 'books', 'cinema', 'cafe', 'table', 'sole', 'post', 'hq', 'tech', 'squaretower', 'theatre', 'rental'],
-  oldtown: ['market', 'cafe', 'table', 'flowers', 'haircut', 'books', 'vine', 'icecream', 'shibolet', 'post', 'tools', 'sole', 'museum', 'library'],
-  marina: ['coastcafe', 'coastfishing', 'fishing', 'icecream', 'boatrental', 'fishmarket', 'lakec', 'cafe', 'table', 'flowers'],
-  suburbs: ['shibolet', 'market', 'vine', 'post', 'tools', 'sole', 'haircut', 'driverscafe', 'flowers', 'antenna', 'cafe', 'bay', 'community', 'garage'],
-  hills: ['cafe', 'flowers', 'hostel', 'farmmarket', 'icecream'],
-  port_airport: ['depot', 'distribution', 'metal', 'driverscafe', 'customs', 'tools', 'rental'],
-  sports: ['sportscenter', 'cafe', 'icecream', 'driverscafe', 'antenna'],
-  island: ['fishmarket', 'fishing', 'coastcafe', 'boatrental', 'icecream'],
-  rural: ['farmmarket', 'driverscafe', 'tools'],
-};
+// גרסה 2: מיפוי קבוע בניין → מותג (shops.js — הרחובות והמקומות של המשחק הקודם). setShopWorld נקרא פעם אחת לפני הבניינים.
+const TCB = Object.keys(BRANDS).filter((id) => BRANDS[id].src === 'tcb' && !BANNED.has(id));
+let SHOPS = new Map();
+export function setShopWorld(world) { SHOPS = buildShopMap(world); return SHOPS; }
+export const shopMap = () => SHOPS;
 const HOTELS = { marina: 'seahotel', downtown: 'hotel', default: 'hotel2' };
 export function brandForBuilding(b) {
-  if (b.brand && BRANDS[b.brand]) return b.brand;
+  if (b.brand && brandInfo(b.brand) && !BANNED.has(b.brand)) return b.brand;
+  const rec = SHOPS.get(b.id);
+  if (rec) return rec.brand;
+  // גיבוי (בניין שלא במיפוי — לא אמור לקרות): מלון לפי הרובע, אחרת לפי המזהה
   if (b.use === 'hotel') return HOTELS[b.district] || HOTELS.default;
-  const cand = (SHOP_SET[b.district] || SHOP_SET.suburbs).filter((id) => BRANDS[id]);
+  const cand = ['cafe', 'corner', 'vine', 'post', 'flowers', 'haircut'];
   return cand[Math.floor(hash1(b.id * 7 + 3) * cand.length) % cand.length];
 }
 const POSTER = TCB.filter((id) => BRANDS[id].parts.poster);
@@ -102,7 +101,7 @@ function fitText(g, text, maxW, size, weight = 700) {
   do { g.font = `${weight} ${s}px ${FONT}`; s -= 2; } while (g.measureText(text).width > maxW && s > 10);
 }
 export function drawShopSign(g, id, x, y, w, h) {
-  const m = BRANDS[id];
+  const m = brandInfo(id);
   const deep = (m && m.colors && m.colors.deep) || '#1f3b4d';
   const accent = (m && m.colors && m.colors.accent) || '#FFE08A';
   const light = (m && m.colors && m.colors.light) || '#F4F1EA';
@@ -123,6 +122,9 @@ export function drawShopSign(g, id, x, y, w, h) {
     drawBrand(g, id, 'logo', x + w - 14 - lw, y + 8, lw, lh, 'contain');
     g.restore();
     textRight = x + w - 26 - lw;
+  } else if (EXTRA[id]) {
+    drawExtraLogo(g, id, x + w - 14 - lh, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
+    textRight = x + w - 26 - lh;
   }
   const name = m ? m.name : id;
   g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
