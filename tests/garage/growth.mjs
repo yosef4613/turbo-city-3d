@@ -171,6 +171,10 @@ try {
   await shot('stage4_compound', [1700, 32, 2928], [1626, 3, 3008], 60);
   await shot('stage4_hall_bays', [1612, 2.5, 2994], [1606, 2.2, 3030], 72);
   await shot('stage4_museum_old_garage', [1436, 5, 2166], [1418, 2.5, 2192], 60);
+  // 4ב) הפנים של שלב 4 — המתחם: אולם 8 תאים + תא צבע, מחסן חלקים, קבלה, משרד מנהל העבודה, חדר אוכל, מלתחה (data/garage/interiors.json)
+  const in4 = await inside('compound', [['entry', 0, 2.6, Math.PI, -0.1], ['hall', 0, 3, Math.PI, -0.12], ['lift_bay1', -25, 3, 3.4, -0.1], ['pit_bay2', -25.3, 5.5, Math.PI, -0.5], ['engine_bay4', -8.5, 4.5, 3.4, -0.15], ['dyno_bay8', 19, 4, Math.PI, -0.15], ['paint_booth', 30, 5, 2.2, -0.1], ['parts', -26, 18, Math.PI, -0.02], ['tires', 20, 18, Math.PI, -0.05], ['reception', 54, 9, Math.PI, -0.1], ['jobs_board', 64, 12, Math.PI, -0.05], ['foreman', 41, 10, Math.PI, -0.1], ['canteen', 80, 8, Math.PI, -0.1]], 'interior4');
+  ok('פנים שלב 4: אולם 9 פתחים (8 תאים + תא צבע), בור, מתקן הרמה, מחסן חלקים, קבלה, לוח עבודות, משרד מנהל העבודה, חדר אוכל, מלתחה', in4.ok && in4.inside && ['hall', 'pit', 'lift', 'paintbooth', 'parts', 'tires', 'reception', 'jobsboard', 'waiting', 'foreman', 'canteen', 'lockers'].every((p) => in4.info.parts.includes(p)) && in4.info.moving >= 15, JSON.stringify(in4.info && in4.info.parts));
+  ok('פנים שלב 4: הולכים ויוצאים', in4.moved > 1 && in4.out && !in4.after, `זז ${in4.moved && in4.moved.toFixed(1)} מ'`);
 
   // 5) משימות שמתחילות / נגמרות במוסך — אחרי המעבר
   const ms = await ev(() => {
