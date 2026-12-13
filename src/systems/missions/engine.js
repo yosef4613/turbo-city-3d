@@ -736,7 +736,7 @@ export function createEngine(ctx, story, acts) {
     if (req.vid && p.vid !== req.vid) {
       // המטען ברכב מסוים (הפעולות האמיתיות) — חוזרים אליו
       const v = vehicle(req.vid);
-      if (v) return { need: 'vehicle', vid: req.vid, objective: 'חזור לרכב עם המטען (F)', target: { x: v.x, z: v.z, radius: 4, label: 'המטען' } };
+      if (v) return { need: 'vehicle', vid: req.vid, objective: 'חזור לרכב עם המטען (E)', target: { x: v.x, z: v.z, radius: 4, label: 'המטען' } };
     }
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
