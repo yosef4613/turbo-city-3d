@@ -1,8 +1,8 @@
 // מערכת הדמויות (npc) בטעינה עצלה: אותה מעטפת כמו system.js, אבל הקוד הכבד (index.js — מחולל הדמויות, אנימציה,
 // שיחה) נטען ב-init בקובץ נפרד, כדי שקובץ המשחק הראשי יישאר מתחת ל-1.3 מ"ב (tools/check_build.mjs).
 // ה-api יציב מרגע היצירה (בדיקת החוזה) ומעביר אל המימוש אחרי init.
-export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow'];
-const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false };
+export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow', 'gesture'];
+const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false, gesture: false };
 
 export default function create() {
   let inst = null;
