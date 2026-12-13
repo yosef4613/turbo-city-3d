@@ -121,7 +121,7 @@ export function createWalker(colliders, walkways = [], extraBlock = null, opts =
       if (st.seated && len > 0.01) {
         st.seated = false;
         // r3-interior-cam: קמים מהמושב — צעד קדימה מחוץ למלבן של הספסל (אחרת כל צעד חסום)
-        for (let d = 0.1; d <= 1.3 && blocked(st.x, st.z); d += 0.1) {
+        for (let d = 0.1; d <= 1.3 && blockedLv(st.x, st.z, st.lv); d += 0.1) {
           const nx = st.x + Math.sin(st.yaw) * 0.1, nz = st.z - Math.cos(st.yaw) * 0.1;
           st.x = nx; st.z = nz;
         }
