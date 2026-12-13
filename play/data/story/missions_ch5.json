@@ -53,7 +53,7 @@
      "pickup": "port_gate",
      "dropoff": "hospital",
      "cargo": "גנרטור",
-     "time": 240,
+     "time": 280,
      "maxDamage": 50,
      "onPickup": {
       "kind": "call",
@@ -104,7 +104,7 @@
      "pickup": {"x": 2600, "z": 2500, "approx": true, "label": "רחוב מוצף בפרברים"},
      "dropoff": "hospital",
      "cargo": "patient",
-     "time": 200,
+     "time": 260,
      "fragile": true,
      "flooded": true,
      "say": {
@@ -129,7 +129,7 @@
      "pickup": {"x": 3285, "z": 3240, "approx": true, "near": "stadium", "label": "המעבר התחתון ליד האצטדיון"},
      "dropoff": "hospital",
      "cargo": "patient",
-     "time": 220,
+     "time": 300,
      "flooded": true,
      "say": {
       "kind": "call",
@@ -208,7 +208,7 @@
      "pickup": "hospital",
      "dropoff": "marina",
      "cargo": "תרופות",
-     "time": 200
+     "time": 300
     },
     {
      "id": "m23.s2",
@@ -281,9 +281,10 @@
     {
      "id": "m24.s1",
      "type": "drive_to",
-     "hint": "עלה למגדלור",
+     "hint": "עלה למגדלור בג׳יפ של הנמל",
      "poi": "lighthouse",
      "radius": 20,
+     "vehicle": "island_jeep",
      "say": {
       "kind": "scene",
       "lines": [
@@ -311,9 +312,12 @@
      "hint": "רדוף אחרי גדעון — מעל הגשר ועל כביש המפרץ",
      "mode": "pursue",
      "until": "stop",
+     "vehicle": "island_jeep",
+     "startDist": 150,
      "target": {
       "car": "gideon_gt",
       "route": [
+       {"x": 273, "z": 2140, "approx": true, "near": "lighthouse", "label": "דרך המגדלור"},
        "island_bridge",
        {"x": 925, "z": 1900, "approx": true, "near": "promenade", "label": "כביש המפרץ"},
        {"x": 915, "z": 1480, "approx": true, "near": "promenade", "label": "כביש המפרץ, צפון"}
@@ -370,7 +374,7 @@
     ]
    },
    "steps": [
-    {"id": "m25.s1", "type": "drive_to", "hint": "חזור למוסך", "poi": "garage_turbo", "radius": 15},
+    {"id": "m25.s1", "type": "drive_to", "hint": "חזור למוסך — הג׳יפ של הנמל נשאר אצלך הלילה", "poi": "garage_turbo", "radius": 15},
     {
      "id": "m25.s2",
      "type": "talk",
