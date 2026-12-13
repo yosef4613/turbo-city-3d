@@ -1,0 +1,262 @@
+// הטרמינל מבפנים — השלטים: אטלס קנבס קבוע (דלפקי הצ'ק-אין עם הלוגואים של 8 חברות התעופה, 7 החנויות ומלון השדה עם
+// הלוגואים של המעצב, המזנונים, שלטי הכיוון, השערים) וקנבס חי (לוח הטיסות הגדול + מסך לכל שער) שמתעדכן לפי שעון המשחק.
+// הלוגואים — אותם לוגואים מפוענחים של השלטים שבחוץ (../signs.js · logoOf); עד שנטענו — השם בטקסט, ואחר כך ציור מחדש.
+import * as THREE from 'three';
+import { FONT, drawBrand } from '../../brands.js';
+import { logoOf } from '../signs.js';
+import { BRANDS } from '../../../../../quarry/brands/meta.js';
+import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
+
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function fit(g, str, maxW, size, weight) {
+  let s = size;
+  do { g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(str).width <= maxW) break; s -= 2; } while (s > 8);
+  return s;
+}
+function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
+  g.save(); g.direction = 'rtl'; g.textAlign = align; g.textBaseline = 'middle'; fit(g, str, maxW, size, weight); g.fillStyle = color; g.fillText(str, x, y); g.restore();
+}
+const bname = (id) => (BRANDS[id] && BRANDS[id].name) || id;
+const bcol = (id) => (BRANDS[id] && BRANDS[id].colors) || {};
+function logoBox(g, id, x, y, w, h, pad = 6, bg = '#ffffff') {
+  g.save(); rr(g, x, y, w, h, Math.min(12, h * 0.12)); g.fillStyle = bg; g.fill(); g.clip();
+  const c = logoOf(id);
+  let ok = false;
+  if (c) {
+    const s = Math.min((w - 2 * pad) / c.width, (h - 2 * pad) / c.height), dw = c.width * s, dh = c.height * s;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(c, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); ok = true;
+  } else text(g, AIRLINES[id] ? AIRLINES[id].name : bname(id), x + w / 2, y + h / 2, w - 2 * pad, h * 0.42, bcol(id).deep || '#1f3b4d', 'center');
+  g.restore();
+  return ok;
+}
+// שלט כיוון בסגנון שדה תעופה: רקע כחול כהה, טקסט לבן, סמל צהוב
+function wayfind(g, x, y, w, h, main, sub, icon, iconSide = 'right', bg = '#14324a') {
+  g.fillStyle = '#0b0d10'; g.fillRect(x, y, w, h);
+  rr(g, x + 3, y + 3, w - 6, h - 6, 8); g.fillStyle = bg; g.fill();
+  const iw = icon ? h * 0.8 : 0;
+  if (icon) {
+    const ix = iconSide === 'right' ? x + w - iw - h * 0.1 : x + h * 0.1;
+    rr(g, ix, y + h * 0.1, iw, h * 0.8, 8); g.fillStyle = '#f2c230'; g.fill();
+    text(g, icon, ix + iw / 2, y + h / 2 + 2, iw * 0.9, h * 0.6, '#111', 'center', 800);
+  }
+  const tx = iconSide === 'right' ? x + w - iw - h * 0.3 : x + w - h * 0.25;
+  const avail = w - iw - h * 0.55;
+  if (sub) { text(g, main, tx, y + h * 0.38, avail, h * 0.42, '#ffffff'); text(g, sub, tx, y + h * 0.76, avail, h * 0.22, '#9fc3dd', 'right', 600); }
+  else text(g, main, tx, y + h / 2 + 2, avail, h * 0.52, '#ffffff');
+}
+
+// ---------- התאים (שם → [רוחב, גובה] בפיקסלים, וציור) ----------
+function cellList() {
+  const L = [];
+  const add = (name, w, h, draw) => L.push({ name, w, h, draw });
+  add('welcome', 1600, 196, (g, x, y, w, h) => {
+    g.fillStyle = '#0d2f37'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#d4b376'; g.fillRect(x + 24, y + h - 22, w - 48, 6);
+    const ls = h - 40;
+    g.save(); rr(g, x + w - 30 - ls * 1.3, y + 16, ls * 1.3, ls, 12); g.fillStyle = '#e9dab9'; g.fill(); g.clip();
+    const ok = drawBrand(g, 'airport', 'logo', x + w - 30 - ls * 1.3 + 4, y + 20, ls * 1.3 - 8, ls - 8, 'contain');
+    if (!ok) text(g, '✈', x + w - 30 - ls * 0.65, y + 16 + ls / 2, ls, ls * 0.7, '#03262d', 'center');
+    g.restore();
+    text(g, 'ברוכים הבאים לנמל התעופה טורבו סיטי', x + w - 60 - ls * 1.3, y + h * 0.42, w - 120 - ls * 1.3, 86, '#f3f7fa');
+    text(g, 'WELCOME · TURBO CITY AIRPORT', x + w - 60 - ls * 1.3, y + h * 0.78, w - 120 - ls * 1.3, 34, '#d4b376', 'right', 600);
+  });
+  add('exit', 320, 100, (g, x, y, w, h) => { g.fillStyle = '#0f7a3b'; g.fillRect(x, y, w, h); text(g, 'יציאה ⟵', x + w / 2, y + h / 2 + 2, w - 20, 60, '#ffffff', 'center', 800); });
+  add('info', 380, 124, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'מודיעין', 'INFORMATION', 'i'));
+  add('security', 1250, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'בידוק ביטחוני · שערים 1–8', 'SECURITY CHECK · GATES 1–8', '↓'));
+  add('dutyfree-in', 1250, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'שערים 1–8 · דיוטי פרי · מזנונים', 'GATES · DUTY FREE · FOOD', '↓'));
+  add('to-west', 770, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'שערים 1–4 · חדר תפילה · שירותים', 'GATES 1–4', '←', 'left'));
+  add('to-east', 770, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'שערים 5–8 · מתחם המזון · טרקלין', 'GATES 5–8', '→'));
+  add('foodcourt', 1000, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'מתחם המזון', 'FOOD COURT', '🍴'));
+  add('kids', 600, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'פינת ילדים', 'KIDS CORNER', '☺', 'right', '#7d3c98'));
+  add('wc', 380, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'שירותים', 'TOILETS', 'WC'));
+  add('prayer', 380, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'חדר תפילה', 'PRAYER ROOM', '✡', 'right', '#1d2f5e'));
+  add('lounge', 380, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'טרקלין עסקים', 'BUSINESS LOUNGE', '★', 'right', '#3b2a1a'));
+  add('rental', 670, 100, (g, x, y, w, h) => {
+    wayfind(g, x, y, w * 0.72, h, 'השכרת רכב · מוניות', 'CAR RENTAL · TAXI', '🚕', 'right', '#a0522d');
+    logoBox(g, 'airport-taxi', x + 4, y + 4, w * 0.28 - 8, h - 8, 4);
+  });
+  add('atm', 380, 80, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'כספומט', null, '₪', 'right', '#2e5c8a'));
+  add('lost', 520, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'אבידות ומציאות', 'LOST & FOUND', '?', 'right', '#55606b'));
+  add('cafe', 740, 100, (g, x, y, w, h) => { g.fillStyle = CAFE.color; g.fillRect(x, y, w, h); g.fillStyle = '#f5e6c8'; g.fillRect(x + 8, y + h - 14, w - 16, 5); text(g, CAFE.name + ' ☕', x + w / 2, y + h / 2, w - 30, 62, '#fff7ea', 'center', 800); });
+  add('hotel', 460, 160, (g, x, y, w, h) => {
+    const c = bcol(HOTEL.id); g.fillStyle = c.deep || '#2b2440'; g.fillRect(x, y, w, h);
+    logoBox(g, HOTEL.id, x + w - 12 - 150, y + 12, 150, h - 24, 6);
+    text(g, bname(HOTEL.id), x + w - 180, y + h * 0.38, w - 200, 52, '#ffffff');
+    text(g, `חדר ללילה · ₪${HOTEL.night}`, x + w - 180, y + h * 0.72, w - 200, 30, c.accent || '#e2c27a', 'right', 600);
+  });
+  add('ad-w', 690, 256, (g, x, y, w, h) => adPanel(g, x, y, w, h, 'aurelia', 'טסים רחוק — מרגישים בבית'));
+  add('ad-e', 690, 256, (g, x, y, w, h) => adPanel(g, x, y, w, h, 'apt-dutyfree', 'הקניות הכי טובות מחכות אחרי הבידוק'));
+  for (const id of Object.keys(AIRLINES)) add('ck-' + id, 820, 130, (g, x, y, w, h) => {
+    const a = AIRLINES[id], c = bcol(id);
+    g.fillStyle = c.deep || a.color; g.fillRect(x, y, w, h);
+    g.fillStyle = c.accent || '#ffffff'; g.fillRect(x, y + h - 10, w, 6);
+    logoBox(g, id, x + w - 14 - 250, y + 12, 250, h - 30, 6);
+    text(g, a.name, x + w - 290, y + h * 0.36, w - 420, 50, '#ffffff');
+    text(g, "צ'ק-אין · CHECK-IN", x + w - 290, y + h * 0.72, w - 420, 26, '#e8eef4', 'right', 600);
+    rr(g, x + 14, y + 22, 110, h - 50, 10); g.fillStyle = 'rgba(255,255,255,0.92)'; g.fill();
+    text(g, a.code, x + 69, y + h / 2 - 3, 96, 48, c.deep || a.color, 'center', 800);
+  });
+  for (const s of SHOPS) add('shop-' + s.id, 900, 100, (g, x, y, w, h) => {
+    const c = bcol(s.id), deep = c.deep || '#1f3b4d';
+    g.fillStyle = deep; g.fillRect(x, y, w, h);
+    g.fillStyle = c.accent || '#FFE08A'; g.fillRect(x, y + h - 9, w, 5);
+    logoBox(g, s.id, x + w - 10 - 200, y + 8, 200, h - 22, 5);
+    text(g, s.name, x + w - 230, y + h / 2 - 3, w - 250, 56, '#ffffff');
+  });
+  for (const f of FOOD) {
+    add('food-' + f.id, 1000, 100, (g, x, y, w, h) => { g.fillStyle = f.color; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(x + 10, y + h - 12, w - 20, 4); text(g, f.name, x + w / 2, y + h / 2 - 2, w - 40, 64, '#ffffff', 'center', 800); });
+    add('menu-' + f.id, 800, 140, (g, x, y, w, h) => {
+      g.fillStyle = '#121418'; g.fillRect(x, y, w, h);
+      f.items.forEach((it, i) => {
+        const yy = y + 24 + i * 40;
+        text(g, it[0], x + w - 24, yy, w * 0.62, 28, '#f3f3f0', 'right', 600);
+        text(g, '₪' + it[1], x + 24, yy, 140, 30, '#f2c230', 'left', 800);
+      });
+    });
+  }
+  for (let n = 1; n <= 8; n++) add('gate-' + n, 512, 192, (g, x, y, w, h) => {
+    g.fillStyle = '#0f2233'; g.fillRect(x, y, w, h);
+    rr(g, x + w - 4 - 168, y + 4, 168, h - 8, 10); g.fillStyle = '#F2C230'; g.fill();
+    text(g, 'שער', x + w - 88, y + 42, 150, 34, '#111', 'center');
+    text(g, String(n), x + w - 88, y + 118, 150, 110, '#111', 'center', 800);
+    const id = GATE_AIRLINE[n];
+    if (id) logoBox(g, id, x + 14, y + 14, w - 196, h - 28, 8);
+  });
+  return L;
+}
+let GATE_AIRLINE = {};
+function adPanel(g, x, y, w, h, id, line) {
+  const c = bcol(id);
+  const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, c.deep || '#13294b'); grd.addColorStop(1, '#0b1520');
+  g.fillStyle = grd; g.fillRect(x, y, w, h);
+  logoBox(g, id, x + w * 0.5 - 150, y + 24, 300, h * 0.5, 10);
+  text(g, line, x + w / 2, y + h * 0.8, w - 40, 36, '#ffffff', 'center', 700);
+}
+
+/** createLabels(P) → { tex, uvOf(name), refresh(), logos() } — אטלס 2048×4096 עם אריזה במדפים */
+export function createLabels(P) {
+  GATE_AIRLINE = {};
+  for (const g of P.gates) GATE_AIRLINE[g.gate] = g.airline;
+  const W = 2048, H = 4096;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const cells = cellList();
+  const rect = new Map();
+  let x = 0, y = 0, rowH = 0;
+  for (const c of cells.slice().sort((a, b) => b.h - a.h)) {
+    if (x + c.w > W) { x = 0; y += rowH + 4; rowH = 0; }
+    rect.set(c.name, [x, y, c.w, c.h]); c.rect = rect.get(c.name);
+    x += c.w + 4; rowH = Math.max(rowH, c.h);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  let seen = -1;
+  function countLogos() { let n = 0; for (const id of Object.keys(AIRLINES).concat(SHOPS.map((s) => s.id), [HOTEL.id, 'airport-taxi'])) if (logoOf(id)) n++; return n; }
+  function repaint() {
+    g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
+    for (const c of cells) { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); }
+    tex.needsUpdate = true;
+    seen = countLogos();
+  }
+  repaint();
+  return {
+    tex,
+    uvOf(name) { const r = rect.get(name); if (!r) return null; return [r[0] / W, 1 - (r[1] + r[3]) / H, (r[0] + r[2]) / W, 1 - r[1] / H]; },
+    // לוגואים שנטענו בינתיים — ציור מחדש (מוחזר true כשצויר)
+    refresh() { const n = countLogos(); if (n !== seen) { repaint(); return true; } return false; },
+    logos: () => countLogos(),
+    dispose() { tex.dispose(); },
+  };
+}
+
+// ---------- הלוח החי ----------
+// board: 1024×512 (המראות מימין, נחיתות משמאל; 5 עמודות מימין לשמאל: שעה, טיסה, יעד, שער, מצב — כמו הלוח הישן)
+// gscreen-N: 8 מסכים של 256×128 (הטיסה הבאה מהשער)
+export function createBoard(P, flights) {
+  const W = 1024, H = 1024;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.anisotropy = 4;
+  const RECT = { board: [0, 0, 1024, 512] };
+  P.gates.forEach((gt, i) => { RECT['gscreen-' + gt.gate] = [(i % 4) * 256, 528 + Math.floor(i / 4) * 136, 256, 128]; });
+  let lastMin = -1;
+  function side(rows, x0, w, title, en) {
+    const y0 = 0;
+    g.fillStyle = '#1c2a3a'; g.fillRect(x0, y0, w, 64);
+    text(g, title, x0 + w - 18, y0 + 33, 220, 40, '#ffffff');
+    text(g, en, x0 + 18, y0 + 33, 200, 24, '#9fb7cc', 'left', 600);
+    const cols = { time: x0 + w - 14, flight: x0 + w - 104, city: x0 + w - 214, gate: x0 + 120, st: x0 + 12 };
+    for (const [s, cx, al] of [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], [title === 'המראות' ? 'יעד' : 'מוצא', cols.city, 'right'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']]) text(g, s, cx, y0 + 84, 100, 18, '#7d8a96', al, 600);
+    const rh = 50;
+    rows.forEach((r, k) => {
+      const ry = y0 + 100 + k * rh;
+      if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x0, ry, w, rh); }
+      const f = r.f, st = STATUS[r.st];
+      const amber = '#ffc34d';
+      text(g, hhmm(f.t), cols.time, ry + rh / 2, 80, 26, f.late ? '#8a96a3' : amber, 'right', 700);
+      if (f.late) text(g, hhmm(f.t + f.late), cols.time - 2, ry + rh - 8, 80, 14, '#ff7a5c', 'right', 700);
+      text(g, `${f.code} ${f.num}`, cols.flight, ry + rh / 2, 100, 24, amber, 'right', 600);
+      text(g, f.city, cols.city, ry + rh / 2, cols.city - cols.gate - 40, 26, '#f3f7fa', 'right', 600);
+      text(g, String(f.gate), cols.gate, ry + rh / 2, 40, 28, '#F2C230', 'center', 800);
+      text(g, st.he, cols.st, ry + rh / 2, 92, 20, st.c, 'left', 700);
+    });
+  }
+  function paint(now) {
+    g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
+    side(boardRows(flights, now, 'dep', 8), 512, 512, 'המראות', 'DEPARTURES');
+    side(boardRows(flights, now, 'arr', 8), 0, 508, 'נחיתות', 'ARRIVALS');
+    g.fillStyle = '#2a3440'; g.fillRect(508, 0, 4, 512);
+    // השעון באמצע למטה
+    g.fillStyle = '#0f151c'; g.fillRect(412, 486, 200, 26);
+    text(g, hhmm(now), 512, 499, 180, 22, '#ffffff', 'center', 700);
+    for (const gt of P.gates) {
+      const [x, y, w, h] = RECT['gscreen-' + gt.gate];
+      g.fillStyle = '#0d1823'; g.fillRect(x, y, w, h);
+      const r = boardRows(flights, now, 'dep', 1, gt.gate)[0];
+      g.fillStyle = '#F2C230'; g.fillRect(x + w - 50, y, 50, h);
+      text(g, String(gt.gate), x + w - 25, y + h / 2, 44, 44, '#111', 'center', 800);
+      if (r) {
+        const st = STATUS[r.st];
+        text(g, `${r.f.city}`, x + w - 60, y + 30, w - 70, 30, '#ffffff');
+        text(g, `${r.f.code} ${r.f.num} · ${hhmm(r.f.t + r.f.late)}`, x + w - 60, y + 68, w - 70, 22, '#ffc34d', 'right', 600);
+        text(g, st.he, x + w - 60, y + 102, w - 70, 22, st.c, 'right', 700);
+      } else text(g, 'אין טיסה כרגע', x + w - 60, y + h / 2, w - 70, 22, '#9aa3ad');
+    }
+    tex.needsUpdate = true;
+  }
+  return {
+    tex,
+    uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / W, 1 - (r[1] + r[3]) / H, (r[0] + r[2]) / W, 1 - r[1] / H]; },
+    // now — דקות מחצות; מצייר רק כשהדקה משתנה
+    update(now) { const m = Math.floor(now); if (m === lastMin) return false; lastMin = m; paint(m); return true; },
+    nextFor(gate, now) { return boardRows(flights, now, 'dep', 1, gate)[0] || null; },
+    rows: (now, kind = 'dep', n = 8) => boardRows(flights, now, kind, n).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, gate: r.f.gate, time: hhmm(r.f.t + r.f.late), status: STATUS[r.st].he, st: r.st })),
+    statusOf,
+    dispose() { tex.dispose(); },
+  };
+}
+
+/** geometry of sign quads: signs [{cell,x,y,z,w,h,face}] → BufferGeometry עם UV מהאטלס (uvOf) */
+export function signGeometry(list, uvOf) {
+  const P = [], N = [], UV = [];
+  const D = { n: [0, 0, -1], s: [0, 0, 1], e: [1, 0, 0], w: [-1, 0, 0] };
+  for (const s of list) {
+    const uv = uvOf(s.cell); if (!uv) continue;
+    const n = D[s.face] || D.s;
+    // ימין של השלט כשמביטים בו (מול הנורמל): n=(0,0,1) → ימין = ‎+x
+    const rx = n[2], rz = -n[0];
+    const hw = s.w / 2, hh = s.h / 2;
+    const a = [s.x - rx * hw, s.y - hh, s.z - rz * hw], b = [s.x + rx * hw, s.y - hh, s.z + rz * hw];
+    const c = [b[0], s.y + hh, b[2]], d = [a[0], s.y + hh, a[2]];
+    const t = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]];
+    for (const [p, q] of [[a, t[0]], [b, t[1]], [c, t[2]], [a, t[0]], [c, t[2]], [d, t[3]]]) { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); UV.push(q[0], q[1]); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+  geo.computeBoundingSphere();
+  return geo;
+}

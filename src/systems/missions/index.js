@@ -7,6 +7,7 @@
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { createMarkers3d } from './markers3d.js';
+import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
@@ -47,6 +48,7 @@ export default function create() {
         stunts: await ctx.data.json('activities/stunts.json'),
         journal: await ctx.data.json('activities/journal.json'),
         places: await ctx.data.json('activities/places.json'),
+        delivery: await ctx.data.json('jobs/delivery.json').catch(() => null), // עבודת המשלוחים (jobs/delivery.js)
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
@@ -85,6 +87,7 @@ export default function create() {
       { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); }
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
+      frameJobs(real);
     },
     save: () => (eng ? eng.save() : pendingLoad || {}),
     load(s) {
@@ -104,8 +107,8 @@ export default function create() {
   };
   // ה-api זמין מהרגע הראשון (בדיקת החוזה), והפונקציות האמיתיות נכנסות בסוף init
   const api = {};
-  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob']) {
-    api[n] = () => (n === 'list' || n === 'available' || n === 'jobs' ? [] : n === 'progress' ? { chapter: 0, done: [], flags: {} } : n === 'active' ? null : false);
+  for (const n of ['list', 'available', 'active', 'start', 'advance', 'complete', 'fail', 'abort', 'trigger', 'register', 'isDone', 'progress', 'flag', 'setFlag', 'jobs', 'startJob', 'brief']) {
+    api[n] = () => (n === 'list' || n === 'available' || n === 'jobs' ? [] : n === 'progress' ? { chapter: 0, done: [], flags: {} } : n === 'active' || n === 'brief' ? null : false);
   }
   sys.api = api;
   return sys;

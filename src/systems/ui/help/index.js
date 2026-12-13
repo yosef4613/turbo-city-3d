@@ -1,0 +1,292 @@
+// עזרה: (1) שורת מקשים קטנה וקבועה בפינה, שמשתנה לפי מה שעושים עכשיו — ותמיד "F1 — כל המקשים וההוראות" (בקשת הבעלים);
+// (2) מסך F1 — כל המקשים לפי נושאים, "איך משחקים" והמשימה הנוכחית. המשחק עוצר כשהוא פתוח; F1 או Esc סוגרים;
+// (3) כרטיס הוראות בתחילת כל משימה (סיפור / צד): מה עושים, לאן, כמה זמן, עם איזה רכב, מה מקבלים, והמקשים החשובים.
+//     נסגר ב-Enter / רווח / לחיצה, או לבד אחרי כמה שניות של נסיעה. לא קוטע שיחה (מחכה כשהטלפון / חלון בחירה פתוחים,
+//     ובפתיח שחוסם) ולא חוסם את השליטה ברכב (WASD, Shift ושאר המקשים ממשיכים למשחק). J — הכרטיס שוב.
+// מהמשחק הקודם: הרמז הקבוע ‎#help‎ (‎.key‎), טבלת המקשים (TCSET.KEYS), "איך משחקים" (sHowto), כרטיס המשימה ‎#tcMbCard‎
+// והעיצוב של ‎#tcoRoot‎ (הפאנל, ‎kbd‎, ‎h3::after‎) — מותאמים לפלטה של theme.css.
+import './help.css';
+import { h } from '../dom.js';
+import { iconEl, avatarEl } from '../icons.js';
+import { KEY_GROUPS, HOWTO, barFor } from './keys.js';
+import { formatBrief, minimalBrief } from './brief.js';
+
+const CARD_DRIVE_SEC = 6;     // נסיעה רצופה (מעל DRIVE_KMH) עד שהכרטיס נסגר לבד
+const CARD_MIN_SEC = 2.5;     // לפחות כך הכרטיס על המסך לפני שנסגר לבד
+const DRIVE_KMH = 12;
+const REPEAT_SEC = 180;       // "נסה שוב" מיד אחרי כישלון — בלי כרטיס אוטומטי נוסף (J עדיין פותח)
+const BAR_EVERY = 0.12;       // עדכון השורה — כמה פעמים בשנייה (ה-DOM רק כשהתוכן משתנה)
+
+/** מקש אחד או כמה ("W A S D", "↑ ↓") → ‎<kbd>‎ */
+function kbds(key, cls = '') {
+  const parts = String(key).split(' ').filter(Boolean);
+  return parts.map((p) => h('kbd', { class: cls, text: p }));
+}
+
+/**
+ * @param U    האובייקט של ui
+ * @param env  () → { mode, menuKind, open, choice, nChoices, call, subOn, storyNext, hud }
+ */
+export function createHelp(U, env) {
+  const S = {
+    screen: false, pauseOwned: false, card: null, pending: null, barKey: '', barId: '', barKeys: [], barT: 0,
+    lastClosed: new Map(), cardsShown: 0, briefCache: null,
+  };
+  const api = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
+
+  // ===== DOM =====
+  const bar = h('div', { class: 'kbar', 'aria-live': 'polite' });
+  const card = h('div', { class: 'mbrief tc-interactive', role: 'dialog', 'aria-label': 'הוראות המשימה' });
+  const cardBar = h('i', { class: 'mb-auto' });
+  const scr = h('div', { class: 'helpscr tc-interactive', role: 'dialog', 'aria-label': 'כל המקשים וההוראות' });
+  scr.addEventListener('pointerdown', (e) => { if (e.target === scr) closeScreen(); });
+  const root = h('div', { class: 'helpl' }, bar, card, scr);
+
+  // ===== תקציר המשימה =====
+  function briefOf(id) {
+    let b = null;
+    try { const M = U.ctx.api('missions'); b = M && typeof M.brief === 'function' ? M.brief(id) : null; } catch { b = null; }
+    if (!b && id) {
+      const a = api('missions', 'active');
+      const l = (api('missions', 'list') || []).find((x) => x.id === id);
+      b = minimalBrief(id, (l && l.title) || id, a && a.objective);
+    }
+    return b;
+  }
+  const activeBrief = (act) => {
+    if (!act) { S.briefCache = null; return null; }
+    if (!S.briefCache || S.briefCache.id !== act.id) S.briefCache = briefOf(act.id);
+    return S.briefCache;
+  };
+
+  // ===== השורה הקבועה =====
+  function barState() {
+    const e = env();
+    if (S.screen) return null;
+    if (e.mode === 'cutscene' || e.hud === 'cine') return null;
+    const p = U.playerPose ? U.playerPose() : null;
+    const kmh = p ? Math.abs(p.kmh || 0) : 0;
+    const inCar = !!api('player', 'vehicle');
+    const s = { ctx: 'free', inCar, kmh, mission: null, phoneCall: e.call === 'phone', nChoices: e.nChoices };
+    if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
+    else if (e.mode === 'menu') s.ctx = 'title';
+    else if (e.open === 'map') s.ctx = 'map';
+    else if (e.open === 'phone') s.ctx = 'phone';
+    else if (e.choice) s.ctx = 'choice';
+    else if (api('home', 'inside')) s.ctx = 'home';
+    else {
+      const act = api('missions', 'active');
+      // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "E — המשפט הבא"
+      const talking = (act && (act.type === 'talk' || act.intro)) || (!act && e.call === 'hands');
+      s.sub = !!e.subOn || e.call === 'hands';
+      if (talking) s.ctx = 'talk';
+      else if (act) {
+        const b = activeBrief(act);
+        const st = b && b.steps ? b.steps[act.index] || {} : {};
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+      }
+    }
+    return s;
+  }
+  function renderBar() {
+    const s = barState();
+    if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
+    const b = barFor(s);
+    const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
+    if (key === S.barKey) return;
+    S.barKey = key;
+    S.barId = b.id;
+    S.barKeys = b.keys.map((k) => k[0] + ' — ' + k[1]);
+    bar.replaceChildren(...b.keys.map(([k, t, hot]) => h('div', { class: 'kb-row' + (hot === 'f1' ? ' f1' : hot ? ' hot' : '') }, h('span', { class: 'kb-k' }, ...kbds(k)), h('span', { class: 'kb-t', text: t }))));
+    bar.dataset.ctx = b.id;
+    bar.classList.add('on');
+  }
+
+  // ===== כרטיס ההוראות =====
+  function buildCard(b, manual) {
+    const f = formatBrief(b);
+    const ch = b.giver && U.char ? U.char(b.giver) : null;
+    const close = h('button', { class: 'mb-x', 'aria-label': 'סגירה', on: { click: () => closeCard('click') } }, iconEl('close', 16, '#ffffff'));
+    const head = h('div', { class: 'mb-head' },
+      ch ? avatarEl(ch, 40) : h('span', { class: 'mb-ico' }, iconEl('missions', 22, '#ffe08a')),
+      h('div', { class: 'mb-ht' }, h('small', { text: f.label + (ch ? ' · ' + (ch.short || ch.name) : '') }), h('b', { text: f.title })),
+      close);
+    const rows = h('dl', { class: 'mb-rows' }, ...f.rows.flatMap(([id, lab, val]) => [h('dt', { class: 'r-' + id, text: lab }), h('dd', { class: 'r-' + id, text: val })]));
+    const keys = h('div', { class: 'mb-keys' }, ...f.keys.map(([k, t]) => h('span', { class: 'mb-key' }, ...kbds(k), h('i', { text: t }))));
+    const foot = h('button', { class: 'mb-foot', on: { click: () => closeCard('click') } },
+      h('span', {}, ...kbds('Enter'), h('i', { text: 'או' }), ...kbds('רווח')), h('b', { text: 'הבנתי, יוצאים לדרך' }), h('small', { text: manual ? 'J — שוב' : 'נסגר לבד בנסיעה' }));
+    card.replaceChildren(head, rows, h('div', { class: 'mb-kh', text: 'המקשים למשימה הזאת' }), keys, foot, cardBar);
+    cardBar.style.transform = 'scaleX(0)';
+    return f;
+  }
+  function showCard(id, { manual = false } = {}) {
+    const b = briefOf(id);
+    if (!b) return false;
+    S.pending = null;
+    buildCard(b, manual);
+    S.card = { id: b.id, manual, age: 0, moveT: 0, visible: false };
+    S.cardsShown++;
+    return true;
+  }
+  function closeCard(why = 'api') {
+    if (!S.card) return false;
+    S.lastClosed.set(S.card.id, performance.now());
+    S.card = null;
+    card.classList.remove('on');
+    bar.classList.remove('slim');
+    U.emit('ui:brief', { open: false, why });
+    return true;
+  }
+  /** משימה התחילה → כרטיס בתור (מוצג כשמותר) */
+  function missionStarted(id) {
+    if (!id) return;
+    S.briefCache = null;
+    const last = S.lastClosed.get(id);
+    if (last && performance.now() - last < REPEAT_SEC * 1000) return;
+    if (S.card) closeCard('replaced');
+    S.pending = { id, t: 0 };
+  }
+  function missionEnded(id) {
+    if (S.pending && (!id || S.pending.id === id)) S.pending = null;
+    if (S.card && (!id || S.card.id === id)) closeCard('mission-end');
+    S.briefCache = null;
+  }
+  // מתי מותר להציג: משחק רץ, בלי חלון פתוח, בלי שיחה בטלפון / חלון בחירה, ולא בפתיח שחוסם (שיחה שהיא השלב הראשון)
+  function cardAllowed(e) {
+    if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
+    const act = api('missions', 'active');
+    if (act && act.intro && act.type === 'talk') return false;
+    return true;
+  }
+  function tickCard(dt, e) {
+    if (S.pending) {
+      const act = api('missions', 'active');
+      S.pending.t += dt;
+      if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      else if (cardAllowed(e)) showCard(S.pending.id);
+    }
+    const c = S.card;
+    if (!c) return;
+    const allow = cardAllowed(e);
+    if (allow !== c.visible) {
+      c.visible = allow;
+      card.classList.toggle('on', allow);
+      bar.classList.toggle('slim', allow); // הכרטיס כבר מראה את המקשים — בשורה נשאר רק F1
+      if (allow) U.emit('ui:brief', { open: true, id: c.id });
+    }
+    if (!allow) return;
+    c.age += dt;
+    const p = U.playerPose ? U.playerPose() : null;
+    const kmh = p ? Math.abs(p.kmh || 0) : 0;
+    if (kmh > DRIVE_KMH) c.moveT += dt;
+    cardBar.style.transform = 'scaleX(' + Math.min(1, c.moveT / CARD_DRIVE_SEC).toFixed(3) + ')';
+    if (c.moveT >= CARD_DRIVE_SEC && c.age >= CARD_MIN_SEC) closeCard('drive');
+  }
+  function toggleCardJ() {
+    if (S.card) { closeCard('key'); return true; }
+    const act = api('missions', 'active');
+    if (!act) { U.toast('אין משימה פעילה · G — ליד עמוד האור הצהוב · F1 — כל ההוראות', { kind: 'info', icon: 'missions', ms: 2600 }); return false; }
+    return showCard(act.id, { manual: true });
+  }
+
+  // ===== מסך F1 =====
+  function missionBox() {
+    const act = api('missions', 'active');
+    const box = h('section', { class: 'hs-mission' }, h('h3', {}, iconEl('target', 20, '#ffe08a'), h('span', { text: 'המשימה עכשיו' })));
+    if (!act) {
+      const e = env();
+      box.append(h('p', { class: 'hs-none', text: 'אין משימה פעילה.' }));
+      if (e.storyNext) box.append(h('p', { class: 'hs-next' }, h('b', { text: 'הבא בסיפור: ' }), e.storyNext));
+      box.append(h('p', { class: 'hs-tip' }, ...kbds('G'), ' ליד עמוד האור הצהוב — מתחילים משימה. בלי סמן קרוב, G אומר לאן לנסוע.'));
+      return box;
+    }
+    const b = briefOf(act.id);
+    if (!b) return box;
+    const f = formatBrief(b);
+    box.append(h('div', { class: 'hs-mt' }, h('small', { text: f.label }), h('b', { text: f.title })));
+    if (act.objective) box.append(h('p', { class: 'hs-obj' }, h('b', { text: 'עכשיו: ' }), act.objective));
+    box.append(h('dl', { class: 'mb-rows' }, ...f.rows.flatMap(([id, lab, val]) => [h('dt', { text: lab }), h('dd', { text: val })])));
+    box.append(h('div', { class: 'mb-keys' }, ...f.keys.map(([k, t]) => h('span', { class: 'mb-key' }, ...kbds(k), h('i', { text: t })))));
+    box.append(h('button', { class: 'hs-btn', on: { click: () => { closeScreen(); showCard(act.id, { manual: true }); } } }, ...kbds('J'), h('span', { text: 'הכרטיס על המסך' })));
+    return box;
+  }
+  function buildScreen() {
+    const groups = KEY_GROUPS.map(([title, ico, rows]) => h('section', { class: 'hs-grp' },
+      h('h3', {}, iconEl(ico, 20, '#ffe08a'), h('span', { text: title })),
+      h('table', { class: 'hs-tbl' }, h('tbody', {}, ...rows.map(([lab, a, b]) => h('tr', {},
+        h('td', { class: 'k' }, ...a.flatMap((k) => kbds(k)), b ? h('i', { class: 'or', text: 'או' }) : null, ...(b || []).flatMap((k) => kbds(k))),
+        h('td', { text: lab })))))));
+    const howto = h('section', { class: 'hs-howto' }, h('h3', {}, iconEl('book', 20, '#ffe08a'), h('span', { text: 'איך משחקים' })),
+      h('div', { class: 'hs-cards' }, ...HOWTO.map(([t, ico, ps]) => h('div', { class: 'hc' }, h('h4', {}, iconEl(ico, 18, '#ffe08a'), h('span', { text: t })), ...ps.map((p) => h('p', { text: p }))))));
+    const pan = h('div', { class: 'hs-pan' },
+      h('header', { class: 'hs-ph' }, h('span', { class: 'hs-logo' }, iconEl('keyboard', 28, '#10141c')),
+        h('div', { class: 'hs-t' }, h('h2', { text: 'כל המקשים וההוראות' }), h('small', { text: 'המקשים לפי המקום במקלדת — עובדים גם כשהמקלדת בעברית. המשחק עוצר כל עוד המסך פתוח.' })),
+        h('button', { class: 'hs-x', on: { click: () => closeScreen() } }, ...kbds('F1'), h('i', { text: 'או' }), ...kbds('Esc'), h('span', { text: 'סגירה' }))),
+      h('div', { class: 'hs-pb' }, h('div', { class: 'hs-grid' }, ...groups), h('div', { class: 'hs-low' }, missionBox(), howto)));
+    scr.replaceChildren(pan);
+  }
+  function openScreen() {
+    if (S.screen) return true;
+    const e = env();
+    if (e.mode === 'cutscene') return false;
+    buildScreen();
+    S.screen = true;
+    if (e.mode === 'play') { S.pauseOwned = true; api('core', 'pause'); }
+    scr.classList.add('on');
+    bar.classList.remove('on'); S.barKey = '';
+    try { U.ctx.input.clearKeys?.(); } catch { /* */ }
+    U.emit('ui:help', { open: true });
+    return true;
+  }
+  function closeScreen() {
+    if (!S.screen) return false;
+    S.screen = false;
+    scr.classList.remove('on');
+    if (S.pauseOwned) { S.pauseOwned = false; if (api('core', 'mode') === 'pause') api('core', 'resume'); }
+    U.emit('ui:help', { open: false });
+    renderBar();
+    return true;
+  }
+
+  // ===== מקלדת (נקרא מ-onKeyDown של ui, לפני כל השאר) — true: המקש נבלע =====
+  function key(e) {
+    const code = e.code;
+    if (S.screen) {
+      if (!e.repeat && (code === 'F1' || code === 'Escape')) closeScreen();
+      return true; // המשחק עוצר — שום מקש לא מגיע אליו
+    }
+    if (code === 'F1') { if (!e.repeat) openScreen(); return true; }
+    const en = env();
+    if (code === 'KeyJ' && !e.repeat && !en.open && en.mode === 'play') { toggleCardJ(); return true; }
+    if (S.card && S.card.visible && !e.repeat) {
+      if (code === 'Enter' || code === 'NumpadEnter') { closeCard('key'); return true; }
+      if (code === 'Space') {
+        closeCard('key');
+        const p = U.playerPose ? U.playerPose() : null;
+        return !(p && Math.abs(p.kmh || 0) > 5); // בנסיעה — הרווח ממשיך גם לבלם היד
+      }
+    }
+    return false;
+  }
+
+  return {
+    root,
+    key,
+    frame(dt) {
+      const e = env();
+      tickCard(dt, e);
+      S.barT += dt;
+      if (S.barT >= BAR_EVERY || U.test) { S.barT = 0; renderBar(); }
+    },
+    missionStarted, missionEnded, missionStep() { S.briefCache = null; S.barT = BAR_EVERY; },
+    openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
+    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
+    get pausing() { return S.pauseOwned; },
+    get screenOpen() { return S.screen; },
+    snapshot: () => ({
+      bar: S.barId, barKeys: S.barKeys.slice(), screen: S.screen,
+      card: S.card ? { id: S.card.id, visible: S.card.visible, manual: S.card.manual, age: Math.round(S.card.age * 10) / 10 } : null,
+      pending: S.pending ? S.pending.id : null, cardsShown: S.cardsShown,
+    }),
+  };
+}

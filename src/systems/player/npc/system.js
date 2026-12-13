@@ -3,8 +3,8 @@
 // ה-api יציב מרגע היצירה (מעביר אל המימוש אחרי init).
 import { createNpc } from './index.js';
 
-export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'];
-const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null };
+export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow'];
+const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false };
 
 export default function create() {
   let inst = null;

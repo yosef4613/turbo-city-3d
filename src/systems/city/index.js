@@ -372,6 +372,8 @@ export default function create() {
     return { d: bestD, x: bx, z: bz, t: bt, heading: Math.atan2(bestS.bx - bestS.ax, -(bestS.bz - bestS.az)), seg: bestS };
   }
   const api = {
+    // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
+    terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);

@@ -88,6 +88,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let blendDur = 0.35;
   let t = 0;
   let talkOn = false, tk = 0; // דיבור: מטרה, ומשקל מוחלק
+  let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
   // מבט
   let lookYT = 0, lookPT = 0, lookY = 0, lookP = 0, lookYv = 0, lookPv = 0;
   // הליכה
@@ -189,6 +190,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     }
     // דיבור
     tk = talkOn ? Math.min(1, tk + dt / 0.45) : Math.max(0, tk - dt / 0.6);
+    wv = waveOn && st === 'stand' ? Math.min(1, wv + dt / 0.4) : Math.max(0, wv - dt / 0.5);
     // מבט (מרוסן, קריטי)
     const lw = 7;
     lookYv += (lw * lw * (lookYT + glance - lookY) - 2 * lw * lookYv) * dt; lookY += lookYv * dt;
@@ -339,6 +341,18 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       // בישיבה: נטייה אל המיקרופון שמול הפנים
       pose.cp += tk * wt * 0.08; pose.np += tk * wt * 0.05; pose.hdp -= tk * wt * 0.1;
     }
+    // נפנוף: יד ימין מורמת מעל הכתף, כף פתוחה, הלוך ושוב (‎~1.6 הרץ); הראש מעט למעלה
+    if (wv > 0.001) {
+      const e = ease(wv), sw = Math.sin(t * TAU * 1.6);
+      const w0 = pose.ikRw * (1 - e), wn = w0 + e;
+      pose.ikRx = (pose.ikRx * w0 + (0.36 + 0.09 * sw) * e) / wn;
+      pose.ikRy = (pose.ikRy * w0 + (1.78 + 0.03 * Math.abs(sw)) * e) / wn;
+      pose.ikRz = (pose.ikRz * w0 + (-0.12) * e) / wn;
+      pose.ikRw = wn;
+      pose.elbR = lerp(pose.elbR, 0.55, e);
+      pose.aRhp = lerp(pose.aRhp, -0.1, e); pose.aRhr = lerp(pose.aRhr, 0.9 + 0.25 * sw, e);
+      pose.cr -= 0.03 * e; pose.hdp -= 0.06 * e;
+    }
     // מבט: ראש, צוואר, מעט חזה
     pose.hdy += lookY * 0.58; pose.ny += lookY * 0.3; pose.cy += lookY * 0.12;
     pose.hdp -= lookP * 0.62; pose.np -= lookP * 0.38;
@@ -352,11 +366,13 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     state: () => st,
     talk(on) { talkOn = !!on; },
     talking: () => talkOn,
+    wave(on) { waveOn = !!on; },
+    waving: () => waveOn,
     setLook(yaw, pitch) { lookYT = clamp(+yaw || 0, -1.1, 1.1); lookPT = clamp(+pitch || 0, -0.5, 0.5); },
     setWalk(speed) { walkSpeedT = clamp(+speed || 0, 0.4, 2.0); },
     update,
     apply,
     pose,
-    snapshot: () => ({ state: st, talking: talkOn, t: Math.round(t * 1000) / 1000, gesture: styleName }),
+    snapshot: () => ({ state: st, talking: talkOn, waving: waveOn, t: Math.round(t * 1000) / 1000, gesture: styleName }),
   };
 }

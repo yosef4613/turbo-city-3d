@@ -5,6 +5,10 @@ import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
+import { towJob } from './jobs/tow.js';
+import { ambulanceJob } from './jobs/ambulance.js';
+import { createDelivery } from './jobs/delivery.js';
+import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -31,12 +35,16 @@ export function createSide(E, side, acts) {
     jobsDone: {}, // job → count
     rot: 0,
     jhint: null, // רמז שנקנה לדף: {id}
+    dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
   let stuntCand = null;
   const jumps = createJumpWatch(E);
   let stuntCool = 0;
   let pageTick = 0;
+  // המשלוחים "כמו באמת" (jobs/delivery.js, data/jobs/delivery.json); בלי נתונים / בשגיאה — המשלוח הפשוט שלמטה
+  let dlv = null;
+  try { dlv = createDelivery(E, acts.delivery, jobs.delivery, () => S.dlv); } catch (e) { dlv = null; }
 
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
@@ -82,11 +90,16 @@ export function createSide(E, side, acts) {
   function makeJob(job, from) {
     const j = jobs[job];
     if (!j) return null;
+    if (job === 'delivery' && dlv) {
+      try { const d = dlv.makeJob(from || E.pos()); if (d) return d; } catch (e) { console.warn('משלוחים:', e); }
+    }
     const t = j.template || {};
     const v = pickVariant(job) || {};
     const here = from || E.pos();
     const base = { id: 'job:' + job, kind: 'job', job, title: j.name, giver: j.giver, chapter: 0, start: {}, reward: { money: 0 } };
     const g = j.giver === 'rivi' ? 'msg' : 'call';
+    // מונית "כמו באמת" — jobs/taxi.js (נוסע על המדרכה, מונה, טיפ)
+    if (job === 'taxi') { const td = makeTaxiJob(E, j, { here, choosePoi, poiName, heb, base, variants: j.variants }); if (td) return td; }
     if (job === 'delivery' || job === 'taxi') {
       const pick = choosePoi(t.pickupFrom, here, 0, 900);
       const pp = E.api('world').poi(pick) || here;
@@ -105,34 +118,10 @@ export function createSide(E, side, acts) {
         done: [{ do: g, lines: v.done || [] }], fail: { kind: g, lines: v.fail || [] }, variant: v.id || null,
       };
     }
-    if (job === 'ambulance') {
-      const hosp = E.api('world').poi('hospital') || here;
-      const n = t.shiftLength || 4;
-      const steps = [];
-      let pay = 0, distT = 0, timeT = 0;
-      for (let i = 0; i < n; i++) {
-        const vv = i === 0 ? v : pickVariant(job) || v;
-        const p = randomRoad(hosp, 400, 1300, false);
-        const d = dist(p, hosp) * 1.3;
-        const time = Math.round((t.time.base + t.time.perMeter * d * 2) / 5) * 5;
-        pay += Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
-        distT += d;
-        timeT += time;
-        steps.push({ id: `job.ambulance.s${i + 1}`, type: 'deliver', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', cargo: 'patient', fragile: true, time, radius: 15,
-          objective: `קריאה ${i + 1} מתוך ${n}: אסוף את המטופל והבא לבית החולים`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
-      }
-      return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0, quote: { distance: Math.round(distT), timeLimit: timeT, dropoff: 'hospital' },
-        done: [{ do: 'radio', lines: v.done || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
-    }
-    if (job === 'tow') {
-      const gar = E.api('world').poi('garage_turbo') || here;
-      const p = randomRoad(gar, 700, 1800, true);
-      const d = dist(p, gar) * 1.3;
-      const pay = Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
-      return { ...base, start: { at: 'garage_turbo' }, intro: { kind: 'call', lines: v.intro || [] },
-        steps: [{ id: 'job.tow.s1', type: 'deliver', vehicle: 'tow_truck', pickup: p, dropoff: 'garage_turbo', cargo: 'tow', maxDamage: t.maxDamage || 50, radius: 18, objective: 'סע אל הרכב התקוע, חבר אותו וגרור למוסך' }],
-        reward: { money: pay }, quote: { distance: Math.round(d), timeLimit: 0, dropoff: 'garage_turbo' }, done: [{ do: 'call', lines: v.done || [] }], fail: { kind: 'call', lines: v.fail || [] } };
-    }
+    // הגרר והאמבולנס "כמו באמת" — jobs/tow.js, jobs/ambulance.js
+    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
+    if (job === 'ambulance') return ambulanceJob(J);
+    if (job === 'tow') return towJob(J);
     return null;
   }
 
@@ -267,7 +256,9 @@ export function createSide(E, side, acts) {
     failed(def) { if (def.kind === 'job') inst.delete(def.job); },
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
+      if (dlv) dlv.tick(dt, p);
       if (stuntCool > 0) stuntCool -= dt;
+      tickTaxiLeavers(E, dt);
       if (stuntsOn() && p.vid) {
         lastVid = p.vid;
         const near = nearRamp(p);
@@ -312,7 +303,7 @@ export function createSide(E, side, acts) {
       if (!s.jhint) S.jhint = null;
       jhintSync();
     },
-    snapshot: () => ({ pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
+    snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
     S,
   };
 }

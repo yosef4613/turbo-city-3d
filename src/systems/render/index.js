@@ -105,6 +105,7 @@ export default function createRender() {
   let lostTimer = 0;
   let overlay = null;
   let override = null;
+  let interior = 0; // טרמינל (city/airport/terminal): שכבת הפנים — המצלמה רואה רק אותה, ובלי מעבר הצל של העיר
   let lost = false;
   let autoWeather = false;
   let still = false;
@@ -657,6 +658,8 @@ export default function createRender() {
     quality: () => quality,
     stats: () => ({ ...statsCache }),
     setCameraOverride(pose) { override = pose || null; },
+    // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
+    setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;
       wetMats.set(mat, {
@@ -900,7 +903,7 @@ export default function createRender() {
       const sm = renderer.shadowMap;
       if (sm.autoUpdate !== shAuto) shOwn = false; // מישהו מבחוץ (כלי מדידה) שולט — לא מתערבים
       if (probeNoShPass) { sm.autoUpdate = false; sm.needsUpdate = false; shAuto = false; }
-      const skipSh = probeNoShPass || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
+      const skipSh = interior > 0 || probeNoShPass || (shOwn && quality === 'low' && !shSkipped && camera.position.distanceToSquared(shCam) < 16);
       if (skipSh) { shSkipped = true; if (shOwn) { sm.autoUpdate = false; shAuto = false; } }
       else {
         shSkipped = false;

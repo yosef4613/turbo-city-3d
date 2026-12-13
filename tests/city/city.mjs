@@ -112,8 +112,10 @@ try {
     ok('החוזה מלא (contract)', !Object.keys(r.contract).length, JSON.stringify(r.contract));
     ok('4,652 בניינים', r.count === 4652, String(r.count));
     // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
-    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1347, JSON.stringify(r.graph));
-    ok('224 רמזורים', r.signals === 224, String(r.signals));
+    // (r2-roads-clean) 1344: +2 צמתים במקום קצוות מתים (n228, n395), −1 שלוחה של 6 מ' (e281), −4 קשתות כפולות בין אותם צמתים;
+    // 223 רמזורים: +n228 (שדרה שמתחברת לכביש הטבעת), −n16 ו-−n25 (בלי הקשת הכפולה נשארו המשך ישר של הכביש, בלי צומת)
+    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1344, JSON.stringify(r.graph));
+    ok('223 רמזורים', r.signals === 223, String(r.signals));
     // traffic האמיתי עובד — מצב חוקי מהמחזור שלו; בגיבוי של traffic — תמיד green (הבדיקה הישנה הניחה גיבוי)
     ok('signalState: מצב חוקי (בגיבוי של traffic — green)', r.trafficStatus === 'ok' ? ['red', 'yellow', 'green'].includes(r.sigState) : r.sigState === 'green', `${r.sigState} (traffic: ${r.trafficStatus})`);
     ok('nearestRoad מוצא את הקשת', r.nearest);
