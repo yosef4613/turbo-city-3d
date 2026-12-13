@@ -11,6 +11,7 @@ import { CLASSES } from './roadgraph.mjs';
 import { populate } from './populate.mjs';
 import { fixups } from './fixups.mjs';
 import { landsideData } from './landside.mjs';
+import { skytowerSite } from './skytower.mjs';
 import { writeWorld } from './write.mjs';
 import { runChecks } from './check.mjs';
 
@@ -43,6 +44,8 @@ const world = {
 };
 // תיקונים נקודתיים לרשת הכבישים — אחרי האכלוס, כדי שרצף ה-RNG וכל מה ש-populate יצר יישארו זהים
 fixups(world, log);
+// מגדל הרקיע (r3-skytower): המגרש בגוש 191 — אחרי התיקונים (המזהים של הבניינים נשמרים)
+skytowerSite(world, log);
 landsideData(world, log); // הצד של העיר של הטרמינל (מכונה 35): תחנות אוטובוס, דקלים, פנסים, רכבים חונים
 mkdirSync(OUT, { recursive: true });
 const files = writeWorld(world, OUT, log);

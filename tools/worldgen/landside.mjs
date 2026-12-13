@@ -39,6 +39,6 @@ export function landsideData(world, log) {
   for (const t of S.trees) world.props.trees.push(t);
   for (const c of S.parked) world.spawns.parked.push(c);
 
-  log(`landside: ${added} תחנות אוטובוס בקו 2 · +${S.trees.length} עצים (−${treesCut}) · +${S.lamps.length} פנסים (−${lampsCut}) · +${S.parked.length} רכבים חונים · חניון ${S.eastLot.stalls.length} מקומות, השכרה ${S.rentLot.stalls.length}`);
+  log(`landside: עצים בעולם ${world.props.trees.length} (לפני ${treesBefore}) · ${added} תחנות אוטובוס בקו 2 · +${S.trees.length} עצים (−${treesCut}) · +${S.lamps.length} פנסים (−${lampsCut}) · +${S.parked.length} רכבים חונים · חניון ${S.eastLot.stalls.length} מקומות, השכרה ${S.rentLot.stalls.length}`);
   return S;
 }

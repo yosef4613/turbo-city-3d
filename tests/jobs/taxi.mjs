@@ -4,6 +4,8 @@
 //  ב) ?test=missions — נסיעה שלמה ונקייה: נוסע מחכה ומנופף → עולה (הולך, נכנס, יושב) → מונה על המסך → יורד,
 //     משלם מונה + טיפ, אומר תודה והולך משם (ואחר כך נעלם).
 //  ג) נסיעה פרועה: נהיגה אמיתית (המונה רץ), אור אדום אמיתי ברמזור, ומכות — הנוחות יורדת והטיפ יורד (עד 0).
+//  ה) נוסעים עם אופי: נוסע שקט (בקשה במונה, מבקש לכבות את הרדיו, צפירות ובלימות מורידות את הטיפ, פירוט הטיפ) מול
+//     נסיעה שקטה ונקייה; ממהר לטיסה לא נפגע מצפירה כמו השקט · שורת הבקשה בכרטיס ההוראות.
 //  ד) צילומים (deviceScaleFactor 2) ל-TC3D_SHOTS או ל-‎/tmp/tc3d_shots/taxi: הנוסע מחכה · הנוסע ברכב · הנוסע יורד.
 import os from 'node:os';
 import fs from 'node:fs';
@@ -12,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
-import { TARIFF, TIP, TYPES, RIDES, fareFor, tipFor } from '../../src/systems/missions/jobs/taxi.js';
+import { TARIFF, TIP, TYPES, RIDES, PENALTY, fareFor, tipFor, tipBreakdown } from '../../src/systems/missions/jobs/taxi.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -40,6 +42,16 @@ const vids = new Set(side.jobs.taxi.variants.map((v) => v.id));
 const badRide = RIDES.filter((r) => !pois.has(r.dest) || !TYPES[r.type] || (r.from && !vids.has(r.from)) || (!r.from && !(r.board && r.thanks)) || r.dest === 'stadium');
 ok(`${RIDES.length} נסיעות: יעד קיים, סוג מוכר, שורות לעלייה ולתודה`, !badRide.length, badRide.map((r) => r.id).join(','));
 ok('שלושת הסוגים שהתבקשו: תפילה, טיסה, שקטה', ['prayer', 'flight', 'quiet'].every((t) => RIDES.some((r) => r.type === t)));
+// נוסעים עם אופי: בקשה לכל סוג, ולמה כל סוג רגיש
+ok('לכל סוג עם בקשה — שורת בקשה (תפילה, טיסה, שקטה, ילד)', ['prayer', 'flight', 'quiet', 'family'].every((t) => TYPES[t].request && TYPES[t].request.length > 5), ['prayer', 'flight', 'quiet'].map((t) => TYPES[t].request).join(' | '));
+ok('השקט רגיש לצפירות, לבלימות ולרדיו יותר מכולם', ['horn', 'brake', 'radio'].every((k) => Object.values(TYPES).every((t) => t === TYPES.quiet || (t.tol[k] ?? 1) < TYPES.quiet.tol[k])), JSON.stringify(TYPES.quiet.tol));
+ok('הממהרים (תפילה, טיסה) סובלים מהירות יותר מהשקט', TYPES.prayer.tol.speed < TYPES.quiet.tol.speed && TYPES.flight.tol.speed < TYPES.quiet.tol.speed);
+ok('רדיו לא מפריע לנוסע רגיל / ממהר', ['regular', 'prayer', 'flight', 'rush'].every((t) => !TYPES[t].tol.radio));
+const bq = tipBreakdown('quiet', { horn: 2, brake: 1, radio: 1, speed: 0 });
+ok('פירוט הטיפ לשקט: צפירות, בלימות ורדיו', bq.length === 3 && bq.some((b) => b.name === 'צפירות' && b.n === 2) && bq.some((b) => b.kind === 'radio'), JSON.stringify(bq));
+ok('פירוט הטיפ לממהר: רדיו לא נספר', !tipBreakdown('flight', { radio: 3, speed: 1 }).some((b) => b.kind === 'radio'));
+ok('הטיפ עולה עם הנוחות (לכל סוג)', Object.keys(TYPES).filter((t) => t !== 'fan').every((t) => tipFor(500, 95, { type: t }) > tipFor(500, 60, { type: t }) && tipFor(500, 60, { type: t }) >= tipFor(500, 35, { type: t })));
+ok('השקט נותן את הטיפ הגדול ביותר על נסיעה מושלמת', Object.keys(TYPES).every((t) => tipFor(500, 100, { type: t }) <= tipFor(500, 100, { type: 'quiet' })));
 
 // ---------- הדפדפן ----------
 if (!argv.includes('--no-build')) {
@@ -247,6 +259,75 @@ try {
   const se = await sysErrors(page);
   ok('אין שגיאות מערכת', !se.length && !errors.filter((e) => !/favicon|requestfailed/.test(e)).length, se.concat(errors).slice(0, 4).join(' | '));
   await page.close();
+
+  // ---------- ה) נוסעים עם אופי ----------
+  console.log('— ה) נוסעים עם אופי');
+  const { page: cp, errors: cErr } = await open('?test=missions');
+  const ch = await cp.evaluate(() => {
+    const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), A = T.api('audio'), H = window.__taxi;
+    T.step(30);
+    T.api('economy').unlock('jobs:taxi');
+    // נסיעה מסוג מסוים: דרך jobs/gigs.js (אותו בנאי של המונית)
+    const ride = (id, fn) => {
+      if (M.active()) { M.abort(); T.step(5); }
+      const def = window.__TC3D_GIGS.taxiDef(id);
+      if (!def || !M.start(def.id, { def, force: true })) return { err: 'no start ' + id };
+      H.until(() => !M.active() || !M.active().intro, 2000, 10);
+      const out = { brief: M.brief() };
+      const p = P.position();
+      if (!P.vehicle()) { const vid = V.spawn('sedan', { x: p.x + 4, z: p.z, heading: p.heading || 0 }, { driver: 'none' }); P.teleport(p.x + 5.2, p.z, 0); T.step(1); P.enter(vid); T.step(60); }
+      const tg = M.active().target;
+      H.park(tg.x, tg.z, P.position().heading);
+      out.drop = H.until(() => M.active() && M.active().phase === 'drop', 900, 5);
+      const inc0 = H.incidents().length;
+      fn && fn(out);
+      out.inc = H.incidents().slice(inc0);
+      out.req = (document.querySelector('.tc-taxi .req') || {}).textContent || '';
+      const d = M.active().target;
+      H.park(d.x, d.z, P.position().heading);
+      H.until(() => !M.active(), 900, 5);
+      out.fare = H.fares().slice(-1)[0];
+      return out;
+    };
+    const say = () => (document.querySelector('.tc-taxi .say') || {}).textContent || '';
+    const honk = () => { T.input.hold('horn'); T.step(3); T.input.release('horn'); T.step(150); };
+    const out = {};
+    // שקט ונקי: הרדיו כבוי, בלי צפירות
+    A.setStation('off');
+    out.calm = ride('headache', () => { T.step(400); });
+    // שקט ופרוע: רדיו דולק (מבקש לכבות), שתי צפירות, אחר כך מכבים — "תודה"
+    const st = (A.stations()[0] || {}).id || 'kol_turbo';
+    A.setStation(st);
+    out.loud = ride('headache', (o) => {
+      o.radioOn = A.station();
+      let asked = false;
+      for (let i = 0; i < 80 && !asked; i++) { T.step(10); asked = /לכבות את הרדיו/.test(say()); }
+      o.asked = asked;
+      T.step(60 * 9);
+      honk(); honk();
+      A.setStation('off');
+      let thanks = false;
+      for (let i = 0; i < 60 && !thanks; i++) { T.step(10); thanks = /תודה/.test(say()); }
+      o.thanks = thanks;
+    });
+    // ממהר לטיסה וצפירה
+    A.setStation('off');
+    out.flight = ride('passport', () => { honk(); });
+    return out;
+  });
+  const c = ch.calm || {}, l = ch.loud || {}, f = ch.flight || {};
+  ok('הבקשה של הנוסע — בכרטיס ההוראות ובמונה', c.brief && /בלי צפירות/.test(c.brief.note) && /בקשה: .*בלי צפירות/.test(c.req), (c.brief && c.brief.note) + ' · ' + c.req);
+  ok('נסיעה שקטה ונקייה: טיפ, ובלי פירוט של הורדות', c.fare && c.fare.tip > 0 && c.fare.breakdown && !c.fare.breakdown.length, JSON.stringify(c.fare));
+  ok('רדיו דולק — הנוסע השקט מבקש לכבות', l.asked && l.radioOn && l.radioOn !== 'off', String(l.radioOn));
+  ok('צפירות נספרות (H)', l.inc && l.inc.filter((x) => x.kind === 'horn').length >= 2, l.inc && l.inc.map((x) => x.kind + x.delta).join(','));
+  ok('כיבו את הרדיו — "תודה"', l.thanks);
+  ok('הטיפ של השקט יורד אחרי צפירות ורדיו, והפירוט מסביר למה', l.fare && l.fare.tip < c.fare.tip && l.fare.breakdown.some((b) => b.kind === 'horn'), `נקייה ₪${c.fare && c.fare.tip} · רועשת ₪${l.fare && l.fare.tip} · ${JSON.stringify(l.fare && l.fare.breakdown)}`);
+  const hq = (l.inc || []).find((x) => x.kind === 'horn'), hf = (f.inc || []).find((x) => x.kind === 'horn');
+  ok('צפירה מפריעה לממהר לטיסה הרבה פחות מלשקט', hq && hf && Math.abs(hf.delta) < Math.abs(hq.delta), `טיסה ${hf && hf.delta} · שקט ${hq && hq.delta}`);
+  ok('ממהר לטיסה — בקשה: שדה התעופה', f.brief && /שדה התעופה/.test(f.brief.note), f.brief && f.brief.note);
+  const se2 = await sysErrors(cp);
+  ok('אין שגיאות מערכת (ה)', !se2.length && !cErr.filter((e) => !/favicon|requestfailed/.test(e)).length, se2.concat(cErr).slice(0, 4).join(' | '));
+  await cp.close();
 
   // ---------- ד) צילומים ----------
   if (!argv.includes('--no-shots')) {

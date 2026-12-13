@@ -5,7 +5,16 @@ export function createLoading(root) {
   const msg = root && root.querySelector('.ld-msg');
   const title = root && root.querySelector('.ld-title');
   let logo = null;
+  let tips = null;
   let finished = false;
+  // כרטיסי הטיפים של המשחק הקודם (src/ui/tips.js — איורים בקוד, מתחלפים כל 5 שנ'), מתחת לפס ההתקדמות
+  if (root && msg) {
+    import('./tips.js').then((T) => {
+      if (finished) return;
+      tips = T.mountTips(root);
+      root.tips = tips;
+    }).catch(() => {});
+  }
   if (root && title && typeof DecompressionStream === 'function') {
     import('./logo.js').then((L) => {
       if (finished) return;
@@ -26,7 +35,7 @@ export function createLoading(root) {
       if (!root) return;
       finished = true;
       root.classList.add('ld-hide');
-      setTimeout(() => { root.style.display = 'none'; if (logo) { logo.stop(); logo = null; } }, 500);
+      setTimeout(() => { root.style.display = 'none'; if (logo) { logo.stop(); logo = null; } if (tips) { tips.stop(); tips = null; } }, 500);
     },
     fail(text) {
       if (!root) return;

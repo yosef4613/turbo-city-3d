@@ -49,8 +49,9 @@ try {
     ok('world עולה במצב ok', st.s.world === 'ok', st.s.world);
     ok('החוזה של world מלא', !st.c.world, JSON.stringify(st.c.world || []));
     // (r2-roads-clean) 11,119: 94 עצים עמדו על אספלט של צמתים — 85 זזו אחורה למדרכה, 9 בלי מקום פנוי הוסרו (worldgen/clearprops.mjs)
-    // (r3-terminal-landside) 11,168: +51 דקלים ועצי זית בחזית הטרמינל, בחניון ובהשכרה, −2 שעמדו בשטח שלהם (worldgen/landside.mjs)
-    ok('world.json נטען (11,168 עצים)', st.w.hasData && st.w.trees === 11168, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
+    // (r3-skytower) 11,144: ‏25 דקלים בטיילות של אגם מגדל הרקיע (tools/worldgen/skytower.mjs)
+    // (r3-terminal-landside) +49: +51 דקלים ועצי זית בחזית הטרמינל, בחניון ובהשכרה, −2 שעמדו בשטח שלהם (worldgen/landside.mjs)
+    ok('world.json נטען (11,193 עצים)', st.w.hasData && st.w.trees === 11193, `עצים ${st.w.trees}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;
