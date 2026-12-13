@@ -3,14 +3,16 @@
 // והריצוף של הבלוקים העירוניים (world.blocks) לבין משטח הכביש (רצועה/שוליים/צומת) — בדגימה של 1 מ'.
 // החפיפה נמדדת בדיוק על הגאומטריה שהמחולל מייצר (src/systems/city/areas.js — buildAreas/buildBlocks עם מקליט),
 // מול המשולשים של הכביש (tests/roads/lib.mjs). חפיפה = נקודה שבתוך משולש של משטח וגם בתוך משולש של כביש (לא גשר מעל).
-// פלט: מספר החפיפות (מ"ר) לכל מקור + 20 המקומות הגרועים; קוד יציאה 1 אם יש חפיפה כלשהי (מעל 0.5 מ"ר).
-// שימוש: node tests/roads/areas_overlap.mjs [--json out.json] [--quiet]
+// נספרת חפיפה גלויה: המשטח לא מוסתר לפחות 3 ס"מ מתחת לאספלט (‎--all — כל חפיפה אופקית, גם מוסתרת).
+// פלט: מספר החפיפות (מ"ר) לכל מקור + 20 המקומות הגרועים; קוד יציאה 1 אם יש חפיפה כלשהי.
+// שימוש: node tests/roads/areas_overlap.mjs [--json out.json] [--quiet] [--all]
 import fs from 'node:fs';
 import { buildNet, hits, inTri, triY, Grid } from './lib.mjs';
 import { buildAreas, buildBlocks } from '../../src/systems/city/areas.js';
 
 const args = process.argv.slice(2);
 const quiet = args.includes('--quiet');
+const ALL = args.includes('--all');
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
 
 const t0 = Date.now();
@@ -57,7 +59,9 @@ for (const r of recs) {
       const y = triY(r, x, z);
       const hs = hits(B, x, z, isRoad, 0.05);
       // רק כביש באותו מפלס (לא גשר שעובר מעל ולא כביש במנהרה/בתעלה עמוקה)
-      const h = hs.find((t) => Math.abs(triY(t, x, z) - y) < 1.5);
+      // חפיפה גלויה: המשטח לא מוסתר מתחת לאספלט (פחות מ-3 ס"מ מתחתיו, או מעליו); משטח שמתחת לכביש ב-3 ס"מ ויותר
+      // (הבלוקים בשכבת base, ‏0.05 מעל הקרקע מול 0.1 של הכביש) מוסתר — לא נספר (--all: כל חפיפה אופקית)
+      const h = hs.find((t) => { const d = y - triY(t, x, z); return Math.abs(d) < 1.5 && (ALL || d >= -0.03); });
       if (!h) continue;
       total++;
       per.set(r.src, (per.get(r.src) || 0) + 1);
@@ -71,10 +75,10 @@ for (const r of recs) {
 }
 const list = [...spots.values()].sort((a, b) => b.n - a.n);
 const bySrc = [...per.entries()].sort((a, b) => b[1] - a[1]);
-const out = { generated: new Date().toISOString(), ms: Date.now() - t0, overlapM2: total, sources: bySrc.length, bySrc: Object.fromEntries(bySrc), worst: list.slice(0, 40) };
+const out = { generated: new Date().toISOString(), ms: Date.now() - t0, tris: recs.length, overlapM2: total, sources: bySrc.length, bySrc: Object.fromEntries(bySrc), worst: list.slice(0, 40) };
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
 if (!quiet) {
-  console.log(`חפיפות משטח↔כביש: ${total} מ"ר ב-${bySrc.length} מקורות (${out.ms} מ"ש)`);
+  console.log(`חפיפות משטח↔כביש: ${total} מ"ר ב-${bySrc.length} מקורות · ${recs.length} משולשי משטח (${out.ms} מ"ש)`);
   for (const [s, n] of bySrc.slice(0, 25)) console.log('  ', n.toString().padStart(6), s);
   console.log('המקומות הגרועים (x,z — מ"ר, מהם מעל הכביש):');
   for (const s of list.slice(0, 20)) console.log('  ', s.x, s.z, '—', s.n, '/', s.above, s.src, s.road);

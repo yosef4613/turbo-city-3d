@@ -42,8 +42,9 @@ function clipRect(poly, x0, z0, x1, z1) {
   return out;
 }
 
-// (r3-pedestrians) "יש על הכביש מדרכה": משטח של שטח/בלוק לא נכנס לכביש. כל משולש של המשטח נחתך לפי טביעת הרגל של
-// משטחי הכביש (net.FP — רצועות וצמתים) ושל השוליים (net.SH), באותו מפלס (לא גשר שעובר מעל) — נשארים חלקים קמורים מחוצה לה.
+// (r3-pedestrians) "יש על הכביש מדרכה": משטח של שטח/בלוק לא נראה על הכביש. כל משולש של המשטח נחתך לפי טביעת הרגל של
+// משטחי הכביש (net.FP — רצועות וצמתים) ושל השוליים של כביש מהיר (net.SH), איפה שהוא לא מוסתר מתחת לאספלט, באותו מפלס
+// (לא גשר שעובר מעל) — נשארים חלקים קמורים מחוצה לה.
 // הגובה של מישור משולש הכביש בנקודה (גם מחוץ לו — המשך המישור)
 function planeY(t, x, z) {
   const [a, b, c] = t.p;
@@ -73,9 +74,11 @@ function roadCutter(env) {
           for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; ar += A[0] * B[1] - B[0] * A[1]; mx += A[0]; mz += A[1]; }
           mx /= r.length; mz /= r.length;
           if (Math.abs(ar) / 2 < 1e-4) { next.push(p); continue; }
-          let dmin = Math.abs(planeY(t, mx, mz) - yOf(mx, mz));
-          for (const v of r) dmin = Math.min(dmin, Math.abs(planeY(t, v[0], v[1]) - yOf(v[0], v[1])));
-          if (dmin > 1.5) { next.push(p); continue; }
+          // d = המשטח פחות הכביש: מוסתר מתחת לאספלט (≥ 4 ס"מ בכל נקודה; הבדיקה סופרת מ-3 ס"מ — מרווח) — לא חותכים (בלי
+          // שברים מיותרים = בלי משולשים נוספים); הכביש רחוק מתחת (תעלה) או מעל (גשר) — מפלס אחר, לא חותכים
+          let dmax = yOf(mx, mz) - planeY(t, mx, mz), dabs = Math.abs(dmax);
+          for (const v of r) { const d = yOf(v[0], v[1]) - planeY(t, v[0], v[1]); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
+          if (dmax < -0.04 || dabs > 1.5) { next.push(p); continue; }
           for (const o of subtractTri(p, t.p)) next.push(o);
         }
         pieces = next;
@@ -108,7 +111,14 @@ function fillPoly(g, ring, yOf, colr, par, cut = null) {
       for (let i = 0; i < tri.length; i += 3) {
         const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
         if (cut) {
-          for (const pc of cut([a, b, c], yOf)) emitPiece(g, pc, yOf, colr, par);
+          // ההחלטה אם לחתוך — לפי המישור של המשולש כמו שהוא מצויר (בלי חיתוך), לא לפי הקרקע בנקודה
+          const pa = yOf(a[0], a[1]), pb = yOf(b[0], b[1]), pcY = yOf(c[0], c[1]);
+          const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+          const yP = Math.abs(den) < 1e-9 ? yOf : (x, z) => {
+            const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den, w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den;
+            return w0 * pa + w1 * pb + (1 - w0 - w1) * pcY;
+          };
+          for (const pc of cut([a, b, c], yP)) emitPiece(g, pc, yP, colr, par); // החלקים — על אותו מישור (רק חורים במקום הכביש)
           continue;
         }
         const A = [a[0], yOf(a[0], a[1]), a[1]], B = [b[0], yOf(b[0], b[1]), b[1]], C = [c[0], yOf(c[0], c[1]), c[1]];
