@@ -8,7 +8,7 @@
 //  ד) משימות צד: משלוח, מונית, גרירה, אמבולנס, מירוץ, צילום, קפיצה, דף יומן.
 //  ה) ?fallback=missions ו-?failrun=missions — בלי שגיאות.
 //  ז) רכב משימה שהושבת: m04 — הגרר נהרס → כישלון "הרכב הושבת" → נסה שוב → גרר שלם → הושלמה; m01 (הדרכה) — הטנדר מתוקן ולא נכשלים.
-//  ח) דמויות פנים אל פנים (npc): m01 זאב, m02 זאב בפתיח, m06 שוקי, m07 שמואל — נוצרת, פונה ליוסף, מדברת, נעלמת כשמתרחקים.
+//  ח) דמויות פנים אל פנים (npc): m01 זאב, m02 זאב בפתיח, m06 שוקי, m07 מנשה — נוצרת, פונה ליוסף, מדברת, נעלמת כשמתרחקים.
 //  ו) צילומים (ל-TC3D_SHOTS או scratchpad): עמוד ההתחלה בטרמינל, שער מירוץ, דף יומן.
 import os from 'node:os';
 import fs from 'node:fs';
@@ -206,8 +206,8 @@ if (needBrowser) {
         // כישלון: אוספים ונותנים לזמן לעבור
         let g = 0;
         while (M.active() && M.active().intro && g++ < 200) T.step(10);
-        const s1 = M.active();
-        P.teleport(s1.target.x, s1.target.z, 0);
+        // האיסוף אמיתי (MISSIONS_REAL): נוסעים לשוק, יוצאים, מרימים את השלט ומעמיסים — עד שלב הנסיעה (drop)
+        window.__solveMission('m03', { noStart: true, untilPhase: 'drop' });
         T.step(20);
         out.m03phase = M.active() && M.active().phase;
         out.m03timeLeft = M.active() && M.active().timeLeft;
@@ -357,6 +357,8 @@ if (needBrowser) {
         const out = {};
         const m0 = EC.money();
         const h = st.ramp.heading;
+        // m18 מסתיים עכשיו ברגל (ההוכחות נמסרות לאלון ביד — MISSIONS_REAL) — לקפיצה צריך רכב
+        if (!P.vehicle()) { const V = T.api('vehicles'); const pp = P.position(); const vid = V.spawn('sedan', { x: pp.x + 4, z: pp.z, heading: 0 }); T.step(2); P.teleport(pp.x + 2.6, pp.z, 0); T.step(1); if (vid) P.enter(vid); T.step(40); }
         P.teleport(st.ramp.x - Math.sin(h) * 85, st.ramp.z + Math.cos(h) * 85, h);
         T.input.hold('up'); T.input.hold('boost');
         let k = 0;
@@ -510,7 +512,7 @@ if (needBrowser) {
         { id: 'm01', from: 1, char: 'zeev', at: null },
         { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', intro: true },
         { id: 'm06', from: 1, char: 'shuki', at: { x: 903, z: 1421 } },
-        { id: 'm07', from: 1, char: 'shmuel', at: 'old_town_market' },
+        { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
       const res = await page.evaluate((cases) => {
         const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), N = T.api('npc'), W = T.api('world');
@@ -633,7 +635,15 @@ if (needBrowser) {
         trial('התקנה במוסך (m08.s3)', () => {
           const g = W.poi('garage_turbo'); if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(g.x + 3, g.z + 3, 0); T.step(10);
           M.start('m08', { force: true, from: 2 }); T.step(30); const a = getCar(); if (a && a.target && P.vehicle()) V.teleport(P.vehicle(), { x: a.target.x, z: a.target.z, heading: 0 });
-        }, () => (M.active() || {}).phase === 'wait');
+          // ההתקנה אמיתית (MISSIONS_REAL): עוצרים במוסך, יוצאים, ניגשים למכסה המנוע ומחזיקים את מקש הפעולה — השליטה ננעלת בזמן העבודה
+          for (let k = 0; k < 60; k++) {
+            T.step(10);
+            const b = M.active(); if (!b) break;
+            if (b.need === 'foot') { P.exit(); T.step(40); continue; }
+            if (b.phase === 'work') { M.trigger('interact'); break; }
+            if (b.target) { if (P.vehicle()) V.teleport(P.vehicle(), { x: b.target.x, z: b.target.z, heading: 0 }); else P.teleport(b.target.x, b.target.z, 0); T.step(5); }
+          }
+        }, () => (M.active() || {}).phase === 'work');
         trial('שיחה פנים אל פנים (m02)', () => {
           if (P.vehicle()) { P.exit(); T.step(40); } const g = W.poi('garage_turbo'); P.teleport(g.x + 6, g.z + 6, 0); T.step(30);
           M.start('m02', { force: true, from: 0 });
