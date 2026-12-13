@@ -165,8 +165,8 @@ export function createInteriors(ctx, places) {
         toWorld: (x, y, z, out) => out.copy(grp.localToWorld(vv.set(x, y, z))),
         heading: (yaw) => yaw - pl.origin.rotY,
         block: (x, z) => walker.camBlocked(x, z),
-        // תקרה: של הבונה, או החדר הנמוך שמכיל את הנקודה ושהתקרה שלו מעל הקומה של ההולך
-        ceiling: (x, z) => (B.ceiling || K.ceilingAt(x, z, 6, walker.st.y)),
+        // תקרה: הקומה של ההולך + גובה החדר (של הבונה, או החדר הנמוך שמכיל את הנקודה)
+        ceiling: (x, z) => walker.st.y + (B.ceiling || K.ceilingAt(x, z, 6)),
         floor: () => walker.st.y,
         layer: GARAGE_LAYER,
       });
@@ -260,6 +260,7 @@ export function createInteriors(ctx, places) {
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
+    if (typeof I.K.onWalk === 'function') I.K.onWalk(st);   // שלב רב־קומתי (stage5): מציגים רק את הקומה הנוכחית (ואת הסמוכה בזמן מדרגות)
     wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0;
     if (I.view) I.view.frame(wst, dt || 1 / 60);
   }

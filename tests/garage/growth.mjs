@@ -58,16 +58,17 @@ try {
       T.step(10);
       return { ok, inside: I.inside(), info: I.info(), actions: I.actions().map((a) => a.id) };
     }, place);
-    for (const [name, x, z, yaw, pitch] of views) {
-      await page.evaluate(async ([x, z, yaw, pitch]) => { const T = window.__TC3D, I = T.api('growth').interior(); I.walkTo(x, z, yaw, pitch); T.step(4); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 80)); T.step(2); } }, [x, z, yaw, pitch]);
+    for (const [name, x, z, yaw, pitch, yy] of views) {
+      await page.evaluate(async ([x, z, yaw, pitch, yy]) => { const T = window.__TC3D, I = T.api('growth').interior(); I.walkTo(x, z, yaw, pitch, yy); T.step(4); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 80)); T.step(2); } }, [x, z, yaw, pitch, yy]);
       await page.screenshot({ path: path.join(SHOTS, prefix + '_' + name + '.jpg'), type: 'jpeg', quality: 84 });
     }
     const walk = await page.evaluate((v0) => {
       const T = window.__TC3D, I = T.api('growth').interior();
       I.walkTo(v0[1], v0[2], v0[3], 0); T.step(2);
       const p0 = I.pos();
+      if (!p0) return { moved: 0, out: false, after: I.inside(), err: 'לא נכנסו לפנים' };
       T.input.hold('up'); T.step(60); T.input.release('up');
-      const p1 = I.pos();
+      const p1 = I.pos() || p0;
       const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
       const out = I.exit(); T.step(10);
       return { moved, out, after: I.inside() };
@@ -173,6 +174,10 @@ try {
   await shot('stage4_compound', [1700, 32, 2928], [1626, 3, 3008], 60);
   await shot('stage4_hall_bays', [1612, 2.5, 2994], [1606, 2.2, 3030], 72);
   await shot('stage4_museum_old_garage', [1436, 5, 2166], [1418, 2.5, 2192], 60);
+  // 4ב) הפנים של שלב 4 — המתחם: אולם 8 תאים + תא צבע, מחסן חלקים, קבלה, משרד מנהל העבודה, חדר אוכל, מלתחה (data/garage/interiors.json)
+  const in4 = await inside('compound', [['entry', 0, 2.6, Math.PI, -0.1], ['hall', 0, 3, Math.PI, -0.12], ['lift_bay1', -25, 3, 3.4, -0.1], ['pit_bay2', -25.3, 5.5, Math.PI, -0.5], ['engine_bay4', -8.5, 4.5, 3.4, -0.15], ['dyno_bay8', 19, 4, Math.PI, -0.15], ['paint_booth', 30, 5, 2.2, -0.1], ['parts', -26, 18, Math.PI, -0.02], ['tires', 20, 18, Math.PI, -0.05], ['reception', 54, 9, Math.PI, -0.1], ['jobs_board', 64, 12, Math.PI, -0.05], ['foreman', 41, 10, Math.PI, -0.1], ['canteen', 80, 8, Math.PI, -0.1]], 'interior4');
+  ok('פנים שלב 4: אולם 9 פתחים (8 תאים + תא צבע), בור, מתקן הרמה, מחסן חלקים, קבלה, לוח עבודות, משרד מנהל העבודה, חדר אוכל, מלתחה', in4.ok && in4.inside && ['hall', 'pit', 'lift', 'paintbooth', 'parts', 'tires', 'reception', 'jobsboard', 'waiting', 'foreman', 'canteen', 'lockers'].every((p) => in4.info.parts.includes(p)) && in4.info.moving >= 15, JSON.stringify(in4.info && in4.info.parts));
+  ok('פנים שלב 4: הולכים ויוצאים', in4.moved > 1 && in4.out && !in4.after, `זז ${in4.moved && in4.moved.toFixed(1)} מ'`);
 
   // 4ב) F — תפריט המקום (ui/places.js): המוסך במקום החדש, ותפריט משלו לסניף
   const pl = await ev(() => {
@@ -242,6 +247,35 @@ try {
   await shot('stage5_hq', [1720, 45, 2905], [1636, 12, 3010], 60);
   await shot('stage5_showroom', [1596, 4, 2986], [1594, 2, 3046], 66);
   await shot('stage5_helipad', [1700, 60, 2960], [1678, 33, 2990], 55);
+  // 5ב) הפנים של שלב 5 — המטה: אולם 9 פתחים ברמה גבוהה, מגדל 8 קומות (מעלית ומדרגות הליכה), גג עם מסוק; אולם תצוגה; אולם שירות מהיר (תאים 9–13)
+  await ev(() => { const T = window.__TC3D; try { T.api('police').clear('test'); } catch (e) { /* */ } T.step(5); });
+  const in5 = await inside('compound', [['hall', 0, 3, Math.PI, -0.12, 0], ['link', 42, 10, 0, -0.05, 0], ['lobby', 66, 6, Math.PI, -0.08, 0], ['f1_control', 66, 15, 1.5708, -0.02, 4], ['f2_meeting', 60, 9, 2.6, -0.05, 8], ['f3_shabtai', 60, 8, Math.PI, -0.05, 12], ['f4_yosef', 78, 10, 2.9, -0.05, 16], ['f5_trophies', 60, 12, 1.5708, -0.02, 20], ['f6_library', 60, 8, Math.PI, -0.05, 24], ['f7_heli_lounge', 60, 8, Math.PI, -0.05, 28], ['roof_helipad', 66, 20, 0.2, -0.05, 32]], 'interior5');
+  ok('פנים שלב 5: אולם 9 פתחים, לובי, 7 קומות (בקרה, ישיבות, שבתאי, יוסף, גביעים, ספרייה, מנחת) וגג', in5.ok && in5.inside && ['hall', 'pit', 'paintbooth', 'lobby', 'screen', 'control', 'meeting', 'shabtai', 'yosef', 'trophies', 'library', 'heli', 'roof'].every((p) => in5.info.parts.includes(p)), JSON.stringify(in5.info && in5.info.parts));
+  ok('פנים שלב 5: הולכים ויוצאים', in5.moved > 1 && in5.out && !in5.after, `זז ${in5.moved && in5.moved.toFixed(1)} מ'`);
+  const tw = await ev(async () => {
+    const T = window.__TC3D, I = T.api('growth').interior(); const o = {};
+    await I.enter('compound'); T.step(5);
+    o.lift = I.run('lift_up_0'); T.step(2); o.liftY = I.pos().y;                                                  // מעלית: קומה 0 → 1
+    I.walkTo(57.3, 23.0, Math.PI, 0, 0); T.step(2); T.input.hold('up'); T.step(240); T.input.release('up'); o.stairsY = I.pos().y;   // מדרגות הליכה: 0 → 4
+    I.walkTo(60.7, 23.0, Math.PI, 0, 28); T.step(2); T.input.hold('up'); T.step(240); T.input.release('up'); o.roofY = I.pos().y;   // מדרגות: קומה 7 → הגג (32)
+    o.exit = I.exit(); T.step(5); return o; });
+  ok('פנים שלב 5: מעלית מקומה 0 לקומה 1, מדרגות הליכה מקומה 0 לקומה 1 וקומה 7 אל הגג', tw.liftY === 4 && Math.abs(tw.stairsY - 4) < 0.05 && Math.abs(tw.roofY - 32) < 0.05 && tw.exit, JSON.stringify(tw));
+  // גבול ציור: בפנים המגדל קריאות הציור (draw calls) לא עולות על אלה של הפנים של שלב 2 — מצויר רק הקומה הנוכחית
+  const callsAt = (place, pts) => ev(async ([place, pts]) => {
+    const T = window.__TC3D, I = T.api('growth').interior(); const out = [];
+    await I.enter(place); T.step(5);
+    for (const [x, z, yaw, y] of pts) { I.walkTo(x, z, yaw, -0.05, y); T.step(4); await new Promise((r) => setTimeout(r, 800)); T.step(3); await new Promise((r) => setTimeout(r, 500)); const st = T.api('render').stats(); out.push([st.calls, st.triangles]); }
+    I.exit(); T.step(5); return out; }, [place, pts]);
+  const c2 = await callsAt('old', [[-4.8, 1.8, Math.PI, undefined], [20, 6, Math.PI, undefined]]);
+  const c5 = await callsAt('compound', [[66, 8, Math.PI, 0], [66, 15, 1.5708, 4], [60, 9, 2.6, 8], [60, 8, Math.PI, 12], [78, 10, 2.9, 16], [72, 8, 3.3, 20], [60, 8, Math.PI, 24], [60, 8, Math.PI, 28], [66, 20, 0.2, 32]]);
+  const max2 = Math.max(...c2.map((c) => c[0])), max5 = Math.max(...c5.map((c) => c[0])), maxT5 = Math.max(...c5.map((c) => c[1])), maxT2 = Math.max(...c2.map((c) => c[1]));
+  ok('פנים שלב 5: בכל קומה של המגדל קריאות הציור ≤ שלב 2 (מצויר רק הקומה הנוכחית)', max5 <= max2 + 1 && maxT5 <= maxT2, `שלב 2: ${max2} קריאות / ${maxT2} משולשים · מגדל: ${max5} / ${maxT5}`);
+  const inSh = await inside('showroom', [['entry', 0, 2.4, Math.PI, -0.1], ['turntable', -6, 3, 2.6, -0.1], ['flagships', 10, 3, 3.4, -0.08], ['sales', 0, 10, 0.4, -0.05]], 'interior5_showroom');
+  ok('פנים שלב 5 — אולם תצוגה: במה מסתובבת ורכבי הדגל', inSh.ok && inSh.inside && ['showroom', 'turntable'].every((p) => inSh.info.parts.includes(p)), JSON.stringify(inSh.info && inSh.info.parts));
+  ok('פנים שלב 5 — אולם תצוגה: הולכים ויוצאים', inSh.moved > 1 && inSh.out && !inSh.after, `זז ${inSh.moved && inSh.moved.toFixed(1)} מ'`);
+  const inFa = await inside('fast', [['entry', 0, 2.0, Math.PI, -0.1], ['bays', -6, 3, 3.4, -0.1], ['bays_right', 8, 3, 2.8, -0.08]], 'interior5_fast');
+  ok('פנים שלב 5 — אולם שירות מהיר: תאים 9–13', inFa.ok && inFa.inside && ['fast', 'lift', 'crew'].every((p) => inFa.info.parts.includes(p)), JSON.stringify(inFa.info && inFa.info.parts));
+  ok('פנים שלב 5 — אולם שירות מהיר: הולכים ויוצאים', inFa.moved > 1 && inFa.out && !inFa.after, `זז ${inFa.moved && inFa.moved.toFixed(1)} מ'`);
 
   // 7ב) האפליקציה בטלפון
   const app = await ev(() => {
