@@ -148,13 +148,15 @@ if (hk == 1.0) {
   emis += diffuseColor.rgb * 0.08 * uNight;
 }
 // בחוץ (מעבר לקירות הזכוכית) — חשוך בלילה; בפנים — האור האפוי של המנורות (חם, מתחזק בלילה)
-bool outside = vLoc.z > 52.3 || vLoc.z < -0.5;
+bool outside = OUTSIDE_TEST;
 if (outside && hk != 18.0) base *= 1.0 - 0.82 * uNight;
 if (hk != 9.0 && hk != 15.0 && hk != 18.0) emis += base * vBake * (outside ? 1.6 * uNight : 0.3 + 0.42 * uNight) * vec3(1.0, 0.88, 0.72);
 diffuseColor.rgb = base;
 `;
 
-export function createTerminalMaterial(uniforms, { transparent = false, opacity = 1 } = {}) {
+// inside (משותף לקניון): מה נחשב "בחוץ" (חשוך בלילה, אור עמודי התאורה) — ביטוי GLSL על vLoc; ברירת המחדל — הטרמינל
+const TERMINAL_OUTSIDE = 'vLoc.z > 52.3 || vLoc.z < -0.5';
+export function createTerminalMaterial(uniforms, { transparent = false, opacity = 1, outside = TERMINAL_OUTSIDE, key = '' } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.8, metalness: 0, transparent, opacity, depthWrite: !transparent,
   });
@@ -163,13 +165,13 @@ export function createTerminalMaterial(uniforms, { transparent = false, opacity 
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BODY)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_BODY.replace('OUTSIDE_TEST', '(' + outside + ')'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
     patchOccluder(sh); // r3-interior-cam: מה שבין מצלמת הפנים לשחקן — שקוף
   };
-  mat.customProgramCacheKey = () => 'tc3d-terminal-1' + OCC_KEY + (transparent ? 't' : '');
+  mat.customProgramCacheKey = () => 'tc3d-terminal-1' + OCC_KEY + (transparent ? 't' : '') + key;
   return mat;
 }
 
