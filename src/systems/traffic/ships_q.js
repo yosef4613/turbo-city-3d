@@ -54,6 +54,9 @@ export function createShipAtlas() {
     }
     lampUV[k] = R(x + 6, y + 6, 52, 52);
   });
+  // תא החלון: זכוכית כהה ביום, ובמפת הזוהר — אור חם (החלונות מתמזגים לרשת המדבקות — קריאת ציור אחת פחות לכל אונייה)
+  g.fillStyle = '#2b4157'; g.fillRect(384, 512, 64, 64);
+  ge.fillStyle = '#b08850'; ge.fillRect(384, 512, 64, 64);
   // "PILOT" — לסירת הנתב
   g.fillStyle = '#1d2328'; g.fillRect(512, 512, 256, 64);
   g.font = `900 46px ${FONT}`; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PILOT', 640, 546);
@@ -89,13 +92,14 @@ export function createShipAtlas() {
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.5, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.05 });
   let nameN = 0;
   return {
-    mat, tex, lampUV, brandUV, flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
+    mat, tex, lampUV, brandUV, winUV: [416 / N, 1 - 546 / N], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
     // תא שם (טקסט עברי, צבע) — אותו טקסט ואותו צבע → אותו תא
     // bg — צבע הדופן (רקע אטום: בלי זה המיפמאפ של אותיות דקות "נחתך" ב-alphaTest מרחוק)
     name(text, fg = '#ffffff', bg = null) {
       const key = text + '|' + fg + '|' + bg;
       if (names.has(key)) return names.get(key);
-      const i = nameN++ % 16, x = (i % 2) * 512, y = Math.floor(i / 2) * 64;
+      if (nameN >= 16) return names.values().next().value; // (האטלס מלא — לא דורסים שם קיים)
+      const i = nameN++, x = (i % 2) * 512, y = Math.floor(i / 2) * 64;
       g.clearRect(x, y, 512, 64);
       if (bg) { g.fillStyle = bg; g.fillRect(x, y, 512, 64); }
       g.font = `800 46px ${FONT}`; g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
@@ -241,11 +245,12 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   };
   // השם: על שני צדי החרטום ועל הירכתיים
   const names = (fg, y, zBow, size) => {
+    if (!name) return;
     const uv = atlas.name(name, fg, lv.hull);
-    for (const sd of [1, -1]) {
-      const hw = H.halfW(zBow);
-      d.quad([sd * (hw * 1.0 + 0.08), y, zBow], [sd, 0, 0], [0, 1, 0], size * 8, size, uv);
-    }
+    // הלוח מחוץ לדופן לכל אורכו: הרוחב המרבי של הגוף לאורך הלוח (בחרטום הגוף מתרחב לכיוון הירכתיים)
+    const half = size * 4;
+    let hw = 0; for (let k = -1; k <= 1; k += 0.25) hw = Math.max(hw, H.halfW(zBow + k * half));
+    for (const sd of [1, -1]) d.quad([sd * (hw * 1.03 + 0.1), y, zBow], [sd, 0, 0], [0, 1, 0], size * 8, size, uv);
     const hs = H.halfW(L / 2 - 0.5);
     d.quad([0, y * 0.85, L / 2 + 0.06], [0, 0, 1], [0, 1, 0], Math.min(size * 8, hs * 1.7), Math.min(size, hs * 0.22), uv);
   };
@@ -284,7 +289,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
         k++;
       }
     }
-    names(nameFg, H.fb * 0.62, -L / 2 + L * 0.13, 2.4);
+    names(nameFg, H.fb * 0.62, -L / 2 + L * 0.2, 2.4);
   } else if (kind === 'tanker') {
     const deck = H.fb;
     const zH = L * 0.37;
@@ -304,7 +309,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     g.box(-B * 0.22 + 3, deck + 7.6, 0, 7, 0.4, 0.4, '#e0b93a');
     // כיפות המכלים (פתחי ביקורת)
     for (let z = z0 + 6; z < z1 - 4; z += 12) for (const sd of [1, -1]) g.box(sd * B * 0.28, deck + 0.4, z, 1.6, 0.8, 1.6, '#7d878c');
-    names(nameFg, H.fb * 0.6, -L / 2 + L * 0.13, 2.3);
+    names(nameFg, H.fb * 0.6, -L / 2 + L * 0.2, 2.3);
   } else if (kind === 'cruise' || kind === 'tour') {
     const deck = H.fb, decks = kind === 'cruise' ? 6 : 2;
     for (let i = 0; i < decks; i++) {
@@ -429,7 +434,37 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     navLights(-L * 0.05, deck + 1.0, B * 0.36, 0.35);
     if (L >= 12) names(nameFg, H.fb * 0.55, L / 2 - 2.4, 0.5);
   }
-  return { body: g.build(), glass: w.build(), decal: d.count() ? d.build() : null, L, B, fb: H.fb };
+  const glass = w.build();
+  return { body: g.build(), glass, decal: withWindows(d.count() ? d.build() : null, glass, atlas.winUV), L, B, fb: H.fb };
+}
+// החלונות (רשת הזכוכית, בלי UV) → לתוך רשת המדבקות, כל הקודקודים על תא החלון באטלס
+function withWindows(dec, glass, uv) {
+  const gp = glass.attributes.position, gn = glass.attributes.normal;
+  if (!gp || !gp.count || !uv) return dec;
+  const nd = dec ? dec.attributes.position.count : 0, n = nd + gp.count;
+  const P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), U = new Float32Array(n * 2);
+  if (dec) { P.set(dec.attributes.position.array); Nn.set(dec.attributes.normal.array); U.set(dec.attributes.uv.array); }
+  P.set(gp.array, nd * 3); Nn.set(gn.array, nd * 3);
+  for (let i = nd; i < n; i++) { U[i * 2] = uv[0]; U[i * 2 + 1] = uv[1]; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  out.computeBoundingSphere();
+  if (dec) dec.dispose();
+  return out;
+}
+// גרסה פשוטה של סירה למרינה מרחוק: מנסרת גוף מקו הסיפון (~10 נקודות) ותא אחד — עשרות משולשים
+function farBoat(t, liv) {
+  const T = BOAT_T[t], lv = T.lv[liv % T.lv.length], L = T.real[0], B = T.real[1];
+  const g = createGB();
+  const o = boatOutline(t, L, B).P;
+  const step = Math.max(1, Math.floor(o.length / 10));
+  const poly = []; for (let i = 0; i < o.length; i += step) poly.push([o[i][1], -o[i][0]]);
+  g.prism(poly, -0.2, T.fb, lv.hull, lv.deck);
+  if (t === 'sail') g.box(0, T.fb + T.real[2] / 2, -L * 0.08, 0.15, T.real[2], 0.15, '#d6d8d6');
+  else g.box(0, T.fb + 0.8, L * 0.05, B * 0.62, 1.6, L * 0.42, lv.sup || '#ffffff');
+  return g.build();
 }
 
 // ---------- המרינה: סירות קשורות לרציפים ומצופים — רשת אחת לגוף ואחת לחלונות/אורות ----------
@@ -465,7 +500,9 @@ function mergeBob(items) {
 export function buildMarinaQ(piers, buoys, rng, atlas) {
   const cache = new Map();
   const typeGeo = (t, liv) => { const k = t + liv; if (!cache.has(k)) cache.set(k, buildShipQ(t, '', atlas, liv)); return cache.get(k); };
-  const bodyI = [], glassI = [];
+  const bodyI = [], glassI = [], farI = [];
+  const farCache = new Map();
+  const farGeo = (t, liv) => { const k = t + liv; if (!farCache.has(k)) farCache.set(k, farBoat(t, liv)); return farCache.get(k); };
   const total = MOOR.reduce((s, m) => s + m[1], 0);
   const pick = (maxL) => {
     for (let k = 0; k < 8; k++) { let r = rng() * total; for (const [t, w] of MOOR) { r -= w; if (r <= 0) { if (BOAT_T[t].real[0] <= maxL) return t; break; } } }
@@ -492,6 +529,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
         q.setFromAxisAngle(up, ang); m.compose(new THREE.Vector3(cx, 0.05, cz), q, one);
         const bob = [cx, cz, rng() * 6.28, Math.max(0.25, 1.4 - L * 0.06)];
         bodyI.push({ g: geo.body, m: m.clone(), bob });
+        farI.push({ g: farGeo(t, liv), m: m.clone(), bob });
         glassI.push({ g: geo.glass, m: m.clone(), bob, col: new THREE.Color('#ffd9a0') });
         boats++;
         s += B + 2.2;
@@ -508,10 +546,13 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     w.box(0, 2.75, 0, 0.32, 0.32, 0.32, '#ffffff');
     m.makeTranslation(x, 0.05, z);
     const bob = [x, z, rng() * 6.28, 1.6];
-    bodyI.push({ g: g.build(), m: m.clone(), bob });
+    const bg = g.build();
+    bodyI.push({ g: bg, m: m.clone(), bob });
+    farI.push({ g: bg, m: m.clone(), bob });
     glassI.push({ g: w.build(), m: m.clone(), bob: [x, z, bob[2], -1.6], col: new THREE.Color(c === 'red' ? '#ff3020' : c === 'green' ? '#30ff70' : '#ffd040') }); // משרעת שלילית = מהבהב
   }
-  return { body: mergeBob(bodyI), glass: mergeBob(glassI), boats, buoys: buoys.length };
+  let cx = 0, cz = 0; for (const it of bodyI) { cx += it.bob[0]; cz += it.bob[1]; } cx /= Math.max(1, bodyI.length); cz /= Math.max(1, bodyI.length);
+  return { body: mergeBob(bodyI), glass: mergeBob(glassI), far: mergeBob(farI), boats, buoys: buoys.length, cx, cz };
 }
 // החומר המנדנד: stdMat עם bob בשיידר הקודקודים. glow — לחלונות ולאורות: הפליטה בצבע הקודקוד, ואורות המצופים מהבהבים
 export function marinaMat(uTime, glow) {

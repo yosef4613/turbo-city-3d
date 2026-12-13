@@ -496,9 +496,10 @@ export function createTransit(E) {
     const grp = new THREE.Group();
     const body = new THREE.Mesh(q.body, stdMat({ roughness: 0.6, metalness: 0.1 }));
     body.castShadow = true;
-    const glass = new THREE.Mesh(q.glass, glowMat('#FFD9A0'));
-    grp.add(body, glass);
+    grp.add(body);
+    // החלונות כבר בתוך רשת המדבקות (שם, דגל, אורות, לוגואים) — שתי קריאות ציור לאונייה; לשכבה הרחוקה — הזכוכית בנפרד
     if (q.decal) { const dm = new THREE.Mesh(q.decal, atlas.mat); dm.userData.shadow = false; grp.add(dm); }
+    grp.userData.farGlass = q.glass;
     grp.userData.info = { kind, name, L: q.L, B: q.B };
     grp.userData.farR = q.L * 2;
     grp.name = 'ship:' + name;
@@ -618,7 +619,14 @@ export function createTransit(E) {
   }
   // ---------- המרינה: סירות קשורות לרציפים (pier_*), מצופים בכניסה למרינה ובתעלת הנמל, ומתנדנדות בשיידר ----------
   const uTime = { value: 0 };
-  let marina = null, marinaGlass = null, marinaInfo = null;
+  let marina = null, marinaGlass = null, marinaFar = null, marinaInfo = null;
+  // מקרוב (עד ~450 מ' מהמרכז) — הסירות המפורטות והחלונות; רחוק יותר — הגרסה הפשוטה (אותו נדנוד); מעבר ל-2.5 ק"מ — כלום
+  function marinaLod(cp) {
+    if (!marina || !cp) return;
+    const d = Math.hypot(cp.x - marinaInfo.cx, cp.z - marinaInfo.cz);
+    const near = d < (marina.visible ? 480 : 440);
+    marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1800;
+  }
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
     if (!piers.length) return;
@@ -644,8 +652,12 @@ export function createTransit(E) {
     marinaGlass.userData.shadow = false;
     marinaGlass.material.userData.marinaGlow = true;
     mats.push(marina.material, marinaGlass.material);
-    group.add(marina, marinaGlass);
-    marinaInfo = { boats: B.boats, buoys: B.buoys };
+    marinaFar = new THREE.Mesh(B.far, marina.material);
+    marinaFar.name = 'marina-far';
+    marinaFar.userData.shadow = false;
+    marinaFar.visible = false;
+    group.add(marina, marinaGlass, marinaFar);
+    marinaInfo = { boats: B.boats, buoys: B.buoys, cx: B.cx, cz: B.cz };
   }
   // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
   // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
@@ -668,7 +680,6 @@ export function createTransit(E) {
     g.box(0, 0.95, -8.0, 2.4, 0.5, 0.3, '#2a2f35');
     const gb = createGB();
     gb.box(0, 0, 0, 2.44, 2.59, 12.2, '#ffffff', { noBottom: true });
-    for (let k = -5; k <= 5; k++) for (const sd of [1, -1]) gb.box(sd * 1.235, 0, k * 1.1, 0.04, 2.4, 0.12, '#d0d0d0');
     const tm = new THREE.InstancedMesh(g.build(), stdMat({ roughness: 0.6 }), NTRUCK);
     const bm = new THREE.InstancedMesh(gb.build(), stdMat({ roughness: 0.6 }), NTRUCK);
     tm.name = 'port-trucks'; bm.name = 'port-boxes';
@@ -713,9 +724,13 @@ export function createTransit(E) {
     }
   }
   const _tm4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tup = new THREE.Vector3(0, 1, 0), _tz = new THREE.Vector3(0, 0, 0);
-  function placeTrucks() {
+  function placeTrucks(cp) {
     if (!trk) return;
     const { path, T, tm, bm } = trk;
+    // רחוק מהנמל (מעל 1.4 ק"מ) — לא מציירים את המשאיות
+    const vis = !cp || Math.abs(cp.x - path.pts[3][0]) + Math.abs(cp.z - 2800) < 1400;
+    tm.visible = vis; bm.visible = vis;
+    if (!vis) return;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
       if (t.st === 'gone') { _tm4.makeScale(0, 0, 0); tm.setMatrixAt(i, _tm4); bm.setMatrixAt(i, _tm4); continue; }
@@ -838,7 +853,7 @@ export function createTransit(E) {
       u.farHide = [body, gear, nav].filter(Boolean);
       u.farShow = [body, nav].filter(Boolean);
     } else {
-      const glass = grp.children[1];
+      const glass = u.farGlass ? { geometry: u.farGlass, isMesh: true } : grp.children[1];
       u.farId = F.shape([{ g: body.geometry }, glass && glass.isMesh ? { g: glass.geometry, glass: true, glow: 3 } : null]);
     }
     if (u.farId >= 0) farObjs.push(grp);
@@ -903,8 +918,8 @@ export function createTransit(E) {
       placePlanes(real, a);
       placeShips(a);
       uTime.value = E.now();
-      try { placeTrucks(); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
-      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
+      try { let cp0 = null; try { const c = ctx.api('render').camera(); cp0 = c ? c.position : null; } catch { /* */ } placeTrucks(cp0); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
+      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } marinaLod(cp); try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
       if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
       placeFar();
     },
