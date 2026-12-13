@@ -51,6 +51,15 @@ const TCB = Object.keys(BRANDS).filter((id) => BRANDS[id].src === 'tcb' && !BANN
 let SHOPS = new Map();
 export function setShopWorld(world) { SHOPS = buildShopMap(world); return SHOPS; }
 export const shopMap = () => SHOPS;
+// לשימוש משותף (הקניון, הבניינים, התפריטים): המותג הקבוע של בניין, ורשומת החנות המלאה (shops.js)
+export const brandFor = (bid) => { const r = SHOPS.get(bid); return r ? r.brand : null; };
+export const shopFor = (bid) => SHOPS.get(bid) || null;
+// הלוגו של מותג על קנבס: לוגו וקטורי מ-quarry (אחרי loadFiles) או הסימן הישן (marks.js). → true כשצויר
+export function drawLogo(g, id, x, y, w, h, fit = 'contain') {
+  if (drawBrand(g, id, 'logo', x, y, w, h, fit)) return true;
+  if (EXTRA[id]) { const s = Math.min(w, h); return drawExtraLogo(g, id, x + (w - s) / 2, y + (h - s) / 2, s); }
+  return false;
+}
 const HOTELS = { marina: 'seahotel', downtown: 'hotel', default: 'hotel2' };
 export function brandForBuilding(b) {
   if (b.brand && brandInfo(b.brand) && !BANNED.has(b.brand)) return b.brand;

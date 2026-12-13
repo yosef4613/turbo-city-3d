@@ -37,3 +37,9 @@
 
 ## בדיקה
 `node tests/city/signs.mjs [--shots]` — אותו מותג בשתי טעינות, אין שלטים זהים צמודים, השלט בעולם תואם למיפוי, כל מותג מצויר, אין קולנוע או תאטרון, ועסקי הכלכלה תואמים. הצילומים נשמרים מחוץ למאגר (`<tmp>/tc3d_shots/signs`).
+
+## לשימוש משותף (הקניון, הבניינים)
+`import { brandFor, shopFor, drawLogo, brandMeta, drawShopSign, loadFiles } from 'src/systems/city/brands.js'`
+- `brandFor(bid)` — המותג הקבוע של הבניין. ‏`shopFor(bid)` — הרשומה המלאה (מקום ראשי, רובע, עסק).
+- `drawLogo(g, id, x, y, w, h)` — הלוגו של המותג (וקטורי מ-quarry אחרי `loadFiles(['city_0.js','city_1.js','city_2.js'])`, או הסימן הישן). ‏`drawShopSign(g, id, x, y, w, h)` — השלט המלא (ארגז, לוגו ושם). ‏`brandMeta(id)` — השם, הסוג והצבעים.
+- בזמן ריצה: `api('city').shops()` / `shopAt(x, z)`.
