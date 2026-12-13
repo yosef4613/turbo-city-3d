@@ -380,6 +380,18 @@ export function buildProps(world, net, signalHeads, env, mats) {
       pos.push(...A, ...B, ...C2, ...A, ...C2, ...D);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
       for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
+      // גרסה 2: מדבקת הלוגו על חלון הראווה (תא "id#d" באותו אטלס — בלי קריאת ציור נוספת), בצד של הדלת
+      if (s.y0 != null) {
+        const ds = s.style === 'stone' ? 0.62 : 0.72, dy = s.y0 + (s.style === 'stone' ? 1.55 : 1.3);
+        const off = Math.min(w * 0.3, 2.2);
+        const qx = mx - nx * 0.12 + ux * off, qz = mz - nz * 0.12 + uz * off; // 0.16 של השלט פחות 0.12 — 4 ס"מ מהזכוכית
+        const P1 = [qx + ux * ds / 2, dy, qz + uz * ds / 2], P2 = [qx - ux * ds / 2, dy, qz - uz * ds / 2];
+        const P3 = [P2[0], dy + ds, P2[2]], P4 = [P1[0], dy + ds, P1[2]];
+        const [d0, e0, d1, e1] = signAtlas.uv(s.brand + '#d');
+        pos.push(...P1, ...P2, ...P3, ...P1, ...P3, ...P4);
+        uv.push(d0, e0, d1, e0, d1, e1, d0, e0, d1, e1, d0, e1);
+        for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
+      }
       // ארגז השלט (עובי)
       const g = env.geo(mx, mz, 'walls');
       g.box(mx - nx * 0.08, s.y - 0.06, mz - nz * 0.08, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);
