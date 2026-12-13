@@ -116,11 +116,11 @@ try {
     C.ok('רכב השחקן הרוס באמצע m15.s1 → הודעה/כישלון "הרכב הושבת" עם נסה שוב', !s.a || !(s.dmg >= 0.999), MX.rows.wreck.note);
     // ממשיכים: יוצאים ולוקחים רכב אחר / או נסה שוב
     if (s.a) {
-      await g.tap('KeyF');
+      await g.tap('KeyE');
       await g.step(90);
       const other = await g.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), p = T.api('player').position(); return V.nearest(p.x, p.z, 120, (o) => o.driver !== 'player' && o.type !== 'police' && o.damage < 0.5); });
       console.log('   רכב אחר קרוב:', other);
-      if (other) { await g.ev((id) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), v = V.get(id); P.teleport(v.x + 2, v.z, 0); T.step(2); }, other); await g.tap('KeyF'); await g.step(120); }
+      if (other) { await g.ev((id) => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'), v = V.get(id); P.teleport(v.x + 2, v.z, 0); T.step(2); }, other); await g.tap('KeyE'); await g.step(120); }
       s = await g.info();
       console.log(`   אחרי החלפת רכב: ${place(s)}`);
       MX.rows.wreck.place = true; MX.rows.wreck.car = !!s.vid && s.dmg < 0.5;
@@ -154,7 +154,7 @@ try {
     console.log(`   בנהר: ${place(s)} → רוורס: ${place(s2)} · ${JSON.stringify(s.a)} · חלון ${s.choice}`);
     MX.rows.water = { msg: !!s.choice, note: `בנהר: המשימה ${s.a ? 'ממשיכה' : 'נכשלה'}; הרכב ${stuck ? 'תקוע, אין חילוץ/הודעה' : 'יצא'}`, place: true, car: !stuck };
     // ממשיכים ברגל
-    await g.tap('KeyF');
+    await g.tap('KeyE');
     await g.step(90);
   }
   // ---- 4) סיום: ברגל למוסך, ואז השיחות

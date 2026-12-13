@@ -141,6 +141,8 @@
    "accessories": ["wrench", "kippah"],
    "anim": { "posture": 0.0, "energy": 0.8, "gesture": "eager" },
    "scene": { "poi": "garage_turbo", "offset": [6, 4], "face": "poi", "pose": "stand", "prop": null }
-  }
+  },
+  "menashe": {"name": "מנשה", "height": 1.68, "age": 91, "build": {"width": 0.98, "belly": 0.35, "shoulders": 0.94}, "skin": "#c99673", "hair": {"style": "receding", "color": "#dcd9d3"}, "brows": {"thick": 0.9, "color": "#e2e0da"}, "beard": {"style": "full", "color": "#eceae5"}, "glasses": {"style": "round", "color": "#3a3226"}, "face": {"jaw": 0.98, "nose": "big", "cheeks": 0.5, "wrinkles": 0.95}, "outfit": {"top": "suit", "shirt": "#f6f4ee", "main": "#2a2b30", "trousers": "#2a2b30", "trim": "#2a2b30", "shoes": "#141012"}, "accessories": ["kippah", "scarf"], "anim": {"posture": 0.6, "energy": 0.25, "gesture": "storyteller"}, "scene": {"poi": "hospital", "alt": "old_town_market", "offset": [-3, 6], "face": "poi", "pose": "stand", "prop": null}},
+  "yaakov": {"name": "יעקב", "height": 1.79, "age": 52, "build": {"width": 1.12, "belly": 0.45, "shoulders": 1.08}, "skin": "#b9845e", "hair": {"style": "short", "color": "#4a4038"}, "brows": {"thick": 0.8, "color": "#3a322c"}, "beard": {"style": "short", "color": "#5b5048"}, "glasses": null, "face": {"jaw": 1.1, "nose": "big", "cheeks": 0.5, "wrinkles": 0.5}, "outfit": {"top": "vest", "shirt": "#d8d2c4", "main": "#f2b705", "trousers": "#2f3a4a", "trim": "#e8e8e0", "shoes": "#2a1e16"}, "accessories": ["kippah", "radio", "pen"], "anim": {"posture": 0.1, "energy": 0.6, "gesture": "firm"}, "scene": {"poi": "port_gate", "offset": [4, 6], "face": "poi", "pose": "stand", "prop": null}}
  }
 }

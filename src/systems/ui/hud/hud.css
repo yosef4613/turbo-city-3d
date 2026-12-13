@@ -220,6 +220,11 @@
 .tcui .hud .actprompt .ap-s { font: 500 14px/1.2 var(--tc-font); color: var(--tc-gold); }
 .tcui .hud .actprompt .ap-s:empty { display: none; }
 .tcui[data-hud='cine'] .hud .actprompt { opacity: 0; }
+/* תפריט המקום (places.js): אותה הנחיה, קטנה ונמוכה יותר — לא מסתירה את הכביש */
+.tcui .hud .actprompt.sm { bottom: 118px; gap: 11px; padding: 8px 16px 8px 12px; border-color: rgba(255, 224, 138, 0.3); }
+.tcui .hud .actprompt.sm kbd { min-width: 32px; height: 32px; padding: 0 7px; border-radius: 8px; font-size: 18px; }
+.tcui .hud .actprompt.sm .ap-t { font-size: 17px; }
+.tcui .hud .actprompt.sm .ap-s { font-size: 12px; }
 
 /* ===== למטה מימין — מד המהירות ===== */
 .tcui .hud .speedo { right: 22px; bottom: 18px; width: 244px; height: 244px; }

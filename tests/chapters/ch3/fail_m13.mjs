@@ -106,7 +106,7 @@ try {
   // ---- E) יציאה מהרכב באמצע המרדף
   await g.step(60 * 4);
   const e0 = await g.info();
-  await g.tap('KeyF');
+  await g.tap('KeyE');
   await g.step(60 * 25);
   const e1 = await g.info();
   console.log(`   יציאה מהרכב: לפני ${JSON.stringify(e0.a)} · אחרי 25 שנ' ברגל: ${place(e1)} · ${JSON.stringify(e1.a)}`);
@@ -115,7 +115,7 @@ try {
   // הרכב האפור: עוצר/ממשיך בלי נהג?
   const gp = await g.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), Tr = T.api('traffic'); return V.list().filter((x) => x.type === 'sedan' && x.driver === 'ai' && !Tr.isAi(x.id)).map((x) => ({ id: x.id, x: Math.round(x.x), z: Math.round(x.z), kmh: x.kmh, dmg: x.damage })); });
   console.log('   הרכב האפור בזמן שהשחקן ברגל:', JSON.stringify(gp));
-  await g.tap('KeyF');
+  await g.tap('KeyE');
   await g.step(60 * 3);
   const e2 = await g.info();
   console.log(`   חזרה לרכב: ${place(e2)} · ${JSON.stringify(e2.a)}`);

@@ -1,8 +1,11 @@
 // הבמאי של שיחה פנים אל פנים: יוסף ↔ דמות סיפור.
 // השוט הראשון — שוט כפול מהצד (שני הראשים במסגרת); אחר כך "מעל הכתף" על מי שמדבר. כל המצלמות באותו צד של
 // קו השיחה (כלל 180°), בגובה העיניים. הדמות מסתכלת על יוסף, מדברת בשורות שלה ומקשיבה (הנהונים) בשורות שלו.
-// כל שורה: audio.say + ui.subtitle; המעבר לשורה הבאה — בסוף הקול (audio:voice-end) או בטיימר שסופר צעדי סימולציה
-// (דטרמיניסטי: אותם צעדים → אותן שורות). בסוף: המצלמה חוזרת, השליטה חוזרת, npc:converse-end.
+// כל שורה: audio.say + ui.subtitle; המעבר לשורה הבאה — רק בסוף הקול (audio:voice-end). הקול נכנס לתור הקולות המשותף:
+// אם תור אחר מדבר (comms), השורה מחכה לתורה ולא נזרקת (r3-voice: שורות נקטעו כשהטיימר רץ לפני שהקול התחיל).
+// רשת ביטחון: משך השורה ×2 + 4 שנ' מתחילת הקול; קול שלא התחיל אחרי WAIT_MAX — מדלגים. בלי מערכת קול — טיימר (צעדי סימולציה).
+// דובר שאינו הדמות שבסצנה (ולא יוסף), או שורה "בטלפון/בקשר/בשידור" — קול בלבד (מחוץ לתמונה): הדמות מקשיבה, שוט כפול.
+// בסוף: המצלמה חוזרת, השליטה חוזרת, npc:converse-end.
 import { clamp, wrapAngle, headingOf } from '../../../core/util.js';
 import { spotFree, ringPts } from './scene.js';
 
@@ -10,6 +13,10 @@ const STAND_DIST = 1.45; // מרחק השיחה (מטרים, בין הגופים
 const STAND_DIST_SIT = 1.75; // מול שולחן
 const GAP = 0.3; // הפסקה קצרה אחרי סוף הקול
 const MIN_LINE = 1.8;
+const WAIT_MAX = 30; // שניות שהקול יכול לחכות בתור לפני שמדלגים על השורה
+// שורה שנאמרת מרחוק — לא מפי הדמות שעומדת מול יוסף
+export const REMOTE_NOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/;
+export const isRemote = (line) => !!(line && line.note && REMOTE_NOTE.test(String(line.note)));
 
 // משך שורה (שניות) — לפי ms, או לפי האורך
 export function lineDuration(line) {
@@ -162,25 +169,46 @@ export function createDirector(host) {
     if (cur.i >= cur.lines.length) { finish(false); return; }
     const line = cur.lines[cur.i];
     const who = line.char || cur.id;
-    const npcTalks = who !== 'yosef';
+    // מי מדבר בתמונה: הדמות שבסצנה (רק בשורות שלה), יוסף, או אף אחד (קול מחוץ לתמונה)
+    const remote = isRemote(line) || (who !== 'yosef' && who !== cur.id);
+    const npcTalks = who === cur.id && !remote;
     const n = cur.n;
     host.talk(n, npcTalks);
     n.listen = !npcTalks;
     n.listenT = 0;
     cur.dur = lineDuration(line);
-    // השוט: הראשון — כפול; אחר כך על הדובר. אותו דובר שלוש פעמים ברצף — חוזרים לשוט הכפול
+    cur.started = false; cur.wait = 0;
+    // השוט: הראשון — כפול; אחר כך על הדובר. אותו דובר שלוש פעמים ברצף — חוזרים לשוט הכפול. קול מחוץ לתמונה — כפול
     let kind = 'two';
-    if (cur.i > 0) {
+    if (cur.i > 0 && !remote) {
       const sp = npcTalks ? 'npc' : 'yosef';
       if (who === cur.lastWho) { cur.run++; kind = cur.run % 3 === 2 ? 'two' : sp; } else { cur.run = 0; kind = sp; }
     }
     cur.lastWho = who;
     if (kind !== cur.shot || cur.i === 0) cut(kind, cur.dur);
     const text = String(line.text || '');
-    const vid = host.A().say(who, text, { lineId: line.id || undefined });
+    let vid = null;
+    try { vid = host.A().say(who, text, { lineId: line.id || undefined, note: line.note || null }); } catch { vid = null; }
     cur.voice = vid || null;
-    host.U().subtitle(host.nameOf(who), text, Math.round(cur.dur * 1000) + 300);
-    host.emit('npc:line', { id: cur.id, index: cur.i, char: who, lineId: line.id || null });
+    // הקול יכול להתחיל כבר בתוך say (התור ריק) — audio:voice-start נשלח לפני שידענו את המזהה
+    const early = cur.voice && recentStart.get(cur.voice);
+    cur.sub = { name: host.nameOf(who) + (/בטלפון/.test(String(line.note || '')) ? ' (בטלפון)' : ''), text };
+    // הכתובית — כשהקול מתחיל (onVoiceStart); בלי קול — מיד
+    if (!cur.voice) showSub(cur.dur);
+    else if (early) markStarted(early);
+    host.emit('npc:line', { id: cur.id, index: cur.i, char: who, lineId: line.id || null, remote, voice: cur.voice });
+  }
+
+  const recentStart = new Map(); // voiceId → אירוע voice-start (האחרונים)
+  function markStarted(e) {
+    cur.started = true; cur.t = 0;
+    const d = Number(e.duration);
+    if (Number.isFinite(d) && d > cur.dur) cur.dur = d;
+    showSub(cur.dur);
+  }
+  function showSub(sec) {
+    if (!cur || !cur.sub) return;
+    host.U().subtitle(cur.sub.name, cur.sub.text, Math.round(sec * 1000) + 300);
   }
 
   function finish(cancelled) {
@@ -229,23 +257,35 @@ export function createDirector(host) {
     // צעד סימולציה
     update(dt) {
       if (!cur) return;
-      cur.t += dt;
       if (cur.gap >= 0) {
         cur.gap -= dt;
         if (cur.gap <= 0) next();
         return;
       }
-      if (cur.t >= cur.dur - 1e-9) next();
+      // בלי קול — טיימר לפי האורך
+      if (!cur.voice) { cur.t += dt; if (cur.t >= cur.dur - 1e-9) next(); return; }
+      // הקול מחכה בתור (שורה של שיחה אחרת מתנגנת) — מחכים, לא זורקים
+      if (!cur.started) { cur.wait += dt; if (cur.wait >= WAIT_MAX) next(); return; }
+      // רשת ביטחון: הקול לא הודיע שנגמר
+      cur.t += dt;
+      if (cur.t >= cur.dur * 2 + 4) next();
+    },
+    onVoiceStart(e) {
+      if (!e || !e.id) return;
+      recentStart.set(e.id, e);
+      if (recentStart.size > 8) recentStart.delete(recentStart.keys().next().value);
+      if (!cur || e.id !== cur.voice || cur.started) return;
+      markStarted(e);
     },
     onVoiceEnd(e) {
       if (!cur || !e || e.id !== cur.voice) return;
       cur.voiceEnded = true;
-      if (cur.gap < 0 && cur.t > 0.6) cur.gap = GAP;
+      if (cur.gap < 0) cur.gap = GAP;
     },
     active: () => (cur ? cur.id : null),
     npc: () => (cur ? cur.n : null),
     cam: () => (cur ? cur.cam : null),
-    state: () => (cur ? { id: cur.id, index: cur.i, shot: cur.shot, t: Math.round(cur.t * 1000) / 1000, side: cur.side } : null),
+    state: () => (cur ? { id: cur.id, index: cur.i, shot: cur.shot, t: Math.round(cur.t * 1000) / 1000, side: cur.side, voice: cur.voice, started: !!cur.started, talking: !!cur.n.talking } : null),
     // שוטים לצילומים / בדיקות (בלי להפעיל)
     preview(kind, out) { if (!cur) return null; refreshHeads(); return compute(kind, cur.side, out || {}); },
   };

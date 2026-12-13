@@ -1133,6 +1133,26 @@
      0.25
     ],
     "defaultPrize": 600
+   },
+   "ground": {
+    "name": "שירותי קרקע",
+    "rate": 230,
+    "unlock": "jobs:ground",
+    "vehicle": "maint",
+    "time": {
+     "base": 120,
+     "perMeter": 0.12
+    },
+    "fee": {
+     "base": 180,
+     "per10m": 1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.2,
+     "label": "בלי שריטה ליד המטוס"
+    },
+    "storm": 0.25
    }
   },
   "alias": {

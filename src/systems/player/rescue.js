@@ -176,7 +176,7 @@ export function createRescue({ exitNow }) {
   const HINTS = {
     stuck: 'הרכב תקוע · R — להחזיר את הרכב לכביש',
     tilt: 'הרכב הפוך · R — להחזיר את הרכב לכביש',
-    dead: 'הרכב הושבת · R — גרירה לכביש ותיקון · F — לצאת',
+    dead: 'הרכב הושבת · R — גרירה לכביש ותיקון · E — לצאת',
   };
   function setHint(kind) {
     if (hint === kind) return;
@@ -199,7 +199,7 @@ export function createRescue({ exitNow }) {
     const r = V.respawnNear ? V.respawnNear(vid) : null;
     A('ui').fade(false, 450);
     recovered++;
-    A('ui').toast(r ? (fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — F לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
+    A('ui').toast(r ? (fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — E לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
     ctx.emit('player:recovered', { vid, kind, fee, ok: !!r });
   }
 
@@ -333,6 +333,7 @@ export function createRescue({ exitNow }) {
       const m = A('missions').active();
       if (m && (m.type === 'race' || m.type === 'wait_time')) return 'mission';
     } catch { /* */ }
+    try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;
   }
   function lockCheck(step) {
@@ -340,7 +341,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
-    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && lockAll >= LOCK_MAX) {
+    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
       return releaseLock('max');

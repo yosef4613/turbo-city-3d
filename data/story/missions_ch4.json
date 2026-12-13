@@ -43,12 +43,20 @@
       "lines": [
        {"id": "m16.06", "char": "yaakov", "text": "לאט, בצל של המכולות. השומר של גדעון עושה סיבוב כל שלוש דקות. אני יודע, כי אני מגיש לו קפה."}
       ]
-     }
+     },
+     "companion": "yaakov"
     },
     {
      "id": "m16.s4",
-     "type": "talk",
+     "type": "inspect",
      "hint": "בדוק את המכולה",
+     "at": {"x": 1215, "z": 2850, "approx": true, "near": "port_containers", "label": "מזח 7, שורה 3, מכולה 11"},
+     "prop": {"kind": "container", "label": "המכולה", "far": 5.5},
+     "act": "בדוק את הצד של המכולה",
+     "reveal": true,
+     "open": true,
+     "reach": 3.2,
+     "cam": {"dist": 3.6, "up": 0.4, "fov": 48, "time": 6},
      "kind": "scene",
      "lines": [
       {"id": "m16.07", "char": "yaakov", "text": "מזח שבע, שורה שלוש, מכולה אחת־עשרה. מגה־מוטורס. היא כאן שלושה חודשים, ואף אחד לא פותח אותה ביום."},
@@ -220,7 +228,8 @@
      "lines": [
       {"id": "m18.08", "char": "yaakov", "text": "הנה. יומן המשמרת: כל חלק שיצא מכאן — עם קבלה וחתימה. הבלמים שלך שולמו עד הגרוש האחרון."},
       {"id": "m18.09", "char": "yaakov", "text": "ופה — תמונה מהמצלמה שלי: מישהו ממגה־מוטורס מתקשר למשטרה מהמשרד בנמל. הוא אפילו לא טרח לצאת מהשער."}
-     ]
+     ],
+     "handoff": {"from": "yaakov", "to": "yosef", "keep": true, "prop": {"kind": "briefcase", "label": "ההוכחות"}, "label": "קיבלת את ההוכחות: יומן משמרת ותמונות"}
     },
     {
      "id": "m18.s4",
@@ -228,7 +237,8 @@
      "hint": "הבא את ההוכחות למטה המשטרה",
      "pickup": "port_gate",
      "dropoff": "police_hq",
-     "cargo": "יומן משמרת ותמונות"
+     "cargo": "יומן משמרת ותמונות",
+     "prop": {"from": "hand", "kind": "briefcase", "label": "ההוכחות", "small": true, "handTo": "alon", "dropLabel": "רס\"ר אלון"}
     },
     {
      "id": "m18.s5",
@@ -288,9 +298,8 @@
       {"id": "m19.05", "char": "yosef", "text": "סגרנו."},
       {"id": "m19.06", "char": "nahum", "text": "סגרנו! אתה יודע לסגור עסקה כמו שאתה יודע לנהוג. בלי מילים מיותרות."}
      ],
-     "onDone": [
-      {"do": "money", "amount": -1000}
-     ]
+     "onDone": [{"do": "money", "amount": -1000}],
+     "handoff": {"from": "nahum", "to": "yosef", "prop": {"kind": "keys", "label": "המפתח של \"הדולפין\""}, "label": "קיבלת את המפתח של \"הדולפין\""}
     },
     {
      "id": "m19.s3",
@@ -364,9 +373,7 @@
      "laps": 1,
      "mustWin": true,
      "boat": "boat_motor",
-     "rivals": [
-      {"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.75}
-     ],
+     "rivals": [{"char": null, "label": "הסירה של מגה־מוטורס", "boat": "speedboat_mm", "skill": 0.75}],
      "onLead": {
       "kind": "radio",
       "lines": [
@@ -384,9 +391,7 @@
      "id": "m20.s2",
      "type": "collect",
      "hint": "הורד את הוו ומשוך את התיבה מהקרקעית",
-     "items": [
-      {"poi": "shipwreck_site", "id": "eagle_chest", "label": "תיבה עם נשר על המכסה"}
-     ],
+     "items": [{"poi": "shipwreck_site", "id": "eagle_chest", "label": "תיבה עם נשר על המכסה"}],
      "winch": true,
      "onDone": [
       {
@@ -415,8 +420,12 @@
     },
     {
      "id": "m20.s4",
-     "type": "talk",
+     "type": "inspect",
      "hint": "פתח את התיבה",
+     "at": "marina",
+     "prop": {"kind": "chest", "label": "התיבה"},
+     "act": "פתח את התיבה",
+     "open": true,
      "kind": "scene",
      "lines": [
       {"id": "m20.07", "char": "yosef", "text": "חצי מפה. קרועה באלכסון. ובפינה כתוב משהו."},
@@ -442,8 +451,24 @@
       {"id": "m20.14", "char": "mordechai", "text": "וכך נסגר עוד פרק. ובעיר שלנו? רוח מתחזקת מהמערב. נדבר על זה מחר. בינתיים — שיר של מלחים."}
      ]
     },
-    {"do": "set_flag", "flag": "chapter_done", "value": 4},
-    {"do": "set_flag", "flag": "half_map_1", "value": true}
+    {
+     "do": "call",
+     "lines": [
+      {"id": "m20.18", "char": "zeev", "text": "שמעתי על התיבה. כל הכבוד, בני. ועוד דבר: המוסך שלי כבר צר עליכם. ליד הכניסה לעיר, מול שדה התעופה, יש מגרש גדול."},
+      {"id": "m20.19", "char": "yosef", "text": "ומה עם הסדנה שלך?"},
+      {"id": "m20.20", "char": "zeev", "text": "הסדנה תישאר סדנה. אני אשאר בה ואספר סיפורים. אתם — תגדלו."}
+     ]
+    },
+    {
+     "do": "set_flag",
+     "flag": "chapter_done",
+     "value": 4
+    },
+    {
+     "do": "set_flag",
+     "flag": "half_map_1",
+     "value": true
+    }
    ],
    "fail": {
     "kind": "radio",

@@ -154,6 +154,9 @@ export function buildLights(L, env, tower) {
     for (const dz of [-0.36, 0.36]) add(x - 0.7, G + 0.63, z + dz, 0xffffff, 1.6, 2, th[i]);
   }
 
+  // ---- הצד של העיר (landside, מכונה 35): הילות של הגגונים, השלטים, החניון והמלון — באותה קריאת ציור ----
+  if (L.extraHalos) for (const h of L.extraHalos) add(h[0], h[1], h[2], h[3], h[4] || 2, 4);
+
   // ---- אורות מכשול: ראש המגדל (מהבהב), שרוול הרוח ----
   if (tower) add(tower.x, tower.top + 0.3, tower.z, 0xff2010, 4.5, 1, 0);
   if (L.windsock) add(L.windsock.x, G + 6.55, L.windsock.z, 0xff2010, 1.6, 4);

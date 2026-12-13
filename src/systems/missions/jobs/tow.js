@@ -446,11 +446,11 @@ export const tow = {
       if (h && h.near) o += h.a > HOOK_ANGLE ? ' · יישר את הגרר: גב הגרר מול ' + (h.sgn > 0 ? 'חזית' : 'אחורי') + ' הרכב' : ' · התקרב בגב הגרר (' + Math.max(0, h.d - HOOK_DIST).toFixed(1) + ' מ\')';
       return o;
     }
-    if (st.phase === 'hook') return 'E — חבר את הרכב לגרר' + tm;
+    if (st.phase === 'hook') return 'F — חבר את הרכב לגרר' + tm;
     if (st.phase === 'hooking') return 'מחבר ומרים את הרכב…';
     const cond = ` · מצב הרכב ${Math.round(st.cond)}%`;
     if (st.phase === 'tow') return 'גרור את הרכב לעמדת השירות במוסך' + (left > 0 ? tm : ' · באיחור') + cond;
-    if (st.phase === 'drop') return 'E — הורד את הרכב' + cond;
+    if (st.phase === 'drop') return 'F — הורד את הרכב' + cond;
     if (st.phase === 'lowering') return 'מוריד את הרכב…';
     return s.objective;
   },

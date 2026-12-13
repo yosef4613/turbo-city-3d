@@ -28,7 +28,7 @@ const close = [
   { id: 'c5_suspension', name: 'הגשר התלוי', from: { poi: 'river_bridge_suspension', dx: 110, dy: 18, dz: -50 }, to: { poi: 'river_bridge_suspension', dx: 0, dy: 16, dz: 0 }, fov: 55, day: 17.8, night: 21.5 },
   { id: 'c6_suspension_deck', name: 'על הגשר התלוי', from: { poi: 'river_bridge_suspension', dx: 0, dy: 1.6, dz: -75 }, to: { poi: 'river_bridge_suspension', dx: 4, dy: 8, dz: 40 }, fov: 62, day: 17.8, night: 21.5 },
   { id: 'c7_junction', name: 'צומת עם רמזורים מלמעלה', junction: true, fov: 55, day: 13, night: 22 },
-  { id: 'c8_stadium', name: 'האצטדיון', from: { poi: 'stadium', dx: 160, dy: 70, dz: 170 }, to: { poi: 'stadium', dx: -200, dy: 0, dz: 0 }, fov: 50, day: 16.5, night: 22 },
+  { id: 'c8_stadium', name: 'היכל התערוכות', from: { poi: 'stadium', dx: 160, dy: 70, dz: 170 }, to: { poi: 'stadium', dx: -200, dy: 0, dz: 0 }, fov: 50, day: 16.5, night: 22 },
   { id: 'c9_garage', name: 'המוסך של טורבו', facing: { poi: 'garage_turbo', back: 26, side: 8, dy: 3.5, look: 12, ly: 5 }, fov: 60, day: 15, night: 21 },
   { id: 'c10_marina', name: 'המרינה והטיילת', from: { poi: 'marina', dx: 60, dy: 20, dz: 140 }, to: { poi: 'marina', dx: -40, dy: 0, dz: -40 }, fov: 55, day: 17.8, night: 21.5 },
   { id: 'c11_suburbs', name: 'הפרברים', from: { poi: 'gas_station_2', dx: -60, dy: 30, dz: 80 }, to: { poi: 'gas_station_2', dx: 60, dy: 0, dz: -60 }, fov: 55, day: 16, night: 22 },

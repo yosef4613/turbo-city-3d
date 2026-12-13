@@ -10,7 +10,8 @@ export const KEY_GROUPS = [
     ['היגוי', ['A', 'D'], ['←', '→']],
     ['בלם יד', ['רווח']],
     ['ניטרו', ['Shift']],
-    ['יציאה מהרכב', ['F'], ['Enter']],
+    ['יציאה מהרכב', ['E'], ['Enter']],
+    ['תפריט המקום שלידו (המוסך, עסק)', ['F']],
     ['צופר', ['H']],
     ['מבט לאחור', ['Q']],
   ]],
@@ -18,12 +19,12 @@ export const KEY_GROUPS = [
     ['הליכה', ['W', 'A', 'S', 'D'], ['חצים']],
     ['ריצה', ['Shift']],
     ['קפיצה', ['רווח']],
-    ['כניסה לרכב (ליד הדלת)', ['F'], ['Enter']],
-    ['פעולה: דלת הבית, מיטה, חפץ', ['E']],
+    ['כניסה לרכב (ליד הדלת)', ['E'], ['Enter']],
+    ['תפריט המקום: הבית, המוסך, הטרמינל, עסק · מיטה, דלפק', ['F']],
   ]],
   ['משימות', 'missions', [
     ['התחלת משימה ליד הסמן · מענה לשיחה · "נסה שוב" · מה הבא בסיפור', ['G']],
-    ['פעולה במשימה (צילום, ידית) · דילוג על משפט', ['E']],
+    ['פעולה במשימה (להרים, לצלם, לחבר) · דילוג על משפט', ['F']],
     ['הוראות המשימה — הכרטיס שוב', ['J']],
     ['מפת העיר וה-GPS', ['M']],
   ]],
@@ -37,6 +38,7 @@ export const KEY_GROUPS = [
   ]],
   ['מצלמה ורדיו', 'radio', [
     ['מצלמה (3 מרחקים)', ['C']],
+    ['בתוך מבנה: מאחור / גוף ראשון', ['C']],
     ['סיבוב המצלמה', ['עכבר']],
     ['החלפת תחנת רדיו', ['R']],
   ]],
@@ -54,14 +56,15 @@ export const F1_HINT = ['F1', 'כל המקשים וההוראות'];
 
 // "איך משחקים" — מהמשחק הקודם (sHowto, ארבעה כרטיסים), מותאם למקשים ולמערכות של המשחק החדש
 export const HOWTO = [
-  ['נוסעים', 'car', ['W A S D או החצים — נוסעים, או הולכים ברגל.', 'F — יוצאים מהרכב ונכנסים · רווח — בלם יד · Shift — ניטרו (ברגל: ריצה).']],
+  ['נוסעים', 'car', ['W A S D או החצים — נוסעים, או הולכים ברגל.', 'E — יוצאים מהרכב ונכנסים · F — התפריט של המקום שלידו (המוסך, הבית, הטרמינל) · רווח — בלם יד · Shift — ניטרו (ברגל: ריצה).']],
   ['משימות — G', 'missions', ['עמוד אור צהוב עם "G" — שם מתחילה משימה. עומדים בתוכו ולוחצים G.', 'G גם עונה לשיחה ואומר מה הבא בסיפור. J — ההוראות של המשימה שוב.']],
   ['הטלפון — P', 'phone', ['המשימות של הצוות, הודעות, הרדיו, המוסך והשמירה.', 'P או Esc — סגירה. אפשר להמשיך לנסוע כשהטלפון פתוח.']],
   ['המפה — M', 'map', ['כל העיר, השכונות והמקומות. לחיצה על המפה — יעד ל-GPS.', 'המפה הקטנה תמיד בפינה. המשחק נשמר לבד, ו-Esc ← "שמירה" שומר מתי שרוצים.']],
 ];
 
 /**
- * השורה הקבועה לפי המצב. s: { ctx, inCar, kmh, mission:{type,need,minSpeed,interact,skippable}|null, phoneCall, nChoices }
+ * השורה הקבועה לפי המצב. s: { ctx, inCar, kmh, mission:{type,need,minSpeed,interact,skippable}|null, phoneCall, nChoices, place }
+ * place — שם המקום שלידו (יש לו תפריט ב-F: "המוסך של טורבו") או null
  * מחזירה { id, keys:[[מקש, טקסט, חשוב?]...] } — F1 תמיד בסוף (בקשת הבעלים)
  */
 export function barFor(s) {
@@ -87,36 +90,39 @@ export function barFor(s) {
       if (!s.kmh || s.kmh < 3) add('↑ ↓ Enter', 'בחירה ואישור');
       break;
     case 'talk':
-      add('E', 'המשפט הבא', true);
+      add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
     case 'home':
-      add('W A S D', 'הליכה'); add('E', 'פעולה ליד דלת או מיטה', true); add('F', 'לצאת מהבית');
+      add('W A S D', 'הליכה'); add('F', 'פעולה ליד דלת או מיטה', true); add('E', 'לצאת מהבית (ליד הדלת)');
       break;
     case 'card':
       add('Enter', 'הבנתי — סגירת הכרטיס', true); add('W A S D', 'אפשר כבר לנסוע');
       break;
     default: {
       const m = s.mission;
-      if (s.sub) add('E', 'המשפט הבא');
+      if (s.sub) add('F', 'המשפט הבא');
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
-        if (m.need === 'vehicle' || m.need === 'role') add('F', 'היכנס לרכב', true);
-        else if (m.need === 'foot' && s.inCar) add('F', 'צא מהרכב — ממשיכים ברגל', true);
+        if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
+        else if (m.need === 'foot' && s.inCar) add('E', 'צא מהרכב — ממשיכים ברגל', true);
         else if (m.type === 'stunt') add('Shift', 'ניטרו — צריך ' + (m.minSpeed || 120) + ' קמ"ש', true);
-        else if (m.interact) add('E', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
+        else if (m.interact) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
+        else if (s.place) add('F', s.place, true);
         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
         else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
         add('J', 'הוראות המשימה');
-        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', 'ניטרו'); if (m.need !== 'foot') add('F', 'יציאה מהרכב'); }
-        else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('F', 'כניסה לרכב'); }
+        if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase') add('Shift', 'ניטרו'); if (m.need !== 'foot') add('E', 'יציאה מהרכב'); }
+        else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
         add('M', 'מפה');
       } else if (s.inCar) {
         id = 'car';
-        add('G', 'המשימה הבאה', true); add('Shift', 'ניטרו'); add('F', 'יציאה מהרכב'); add('R', 'רדיו'); add('C', 'מצלמה');
+        if (s.place) add('F', s.place, true);
+        add('G', 'המשימה הבאה', !s.place); add('Shift', 'ניטרו'); add('E', 'יציאה מהרכב'); add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
-        add('G', 'המשימה הבאה', true); add('F', 'כניסה לרכב'); add('Shift', 'ריצה'); add('רווח', 'קפיצה');
+        if (s.place) add('F', s.place, true);
+        add('G', 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }
@@ -132,12 +138,12 @@ export function briefKeys(b) {
   const types = new Set((b.steps || []).map((s) => s.type));
   const st = b.steps || [];
   if (b.onFoot && !b.driving && !b.vehicles.length) { add('W A S D', 'הליכה'); add('Shift', 'ריצה'); }
-  if (b.vehicles.length || b.driving || b.boat) add('F', b.boat ? 'עלייה לסירה ויציאה' : 'כניסה לרכב ויציאה');
+  if (b.vehicles.length || b.driving || b.boat) add('E', b.boat ? 'עלייה לסירה ויציאה' : 'כניסה לרכב ויציאה');
   if (types.has('stunt')) { const sp = st.find((s) => s.type === 'stunt'); add('Shift', 'ניטרו — ' + ((sp && sp.minSpeed) || 120) + ' קמ"ש לקפיצה'); }
   if (types.has('race') || types.has('chase')) add('Shift', 'ניטרו');
-  if (st.some((s) => s.interact === 'photo')) add('E', 'צלם');
-  else if (st.some((s) => s.interact)) add('E', 'פעולה במשימה');
-  if (types.has('talk')) add('E', 'המשפט הבא בשיחה');
+  if (st.some((s) => s.interact === 'photo')) add('F', 'צלם');
+  else if (st.some((s) => s.interact)) add('F', 'פעולה במשימה');
+  if (types.has('talk')) add('F', 'המשפט הבא בשיחה');
   if (st.some((s) => s.type === 'wait_time' && s.skippable)) add('G', 'דלג על ההמתנה');
   if (types.has('deliver') && st.some((s) => s.fragile)) add('S', 'בלם — המטען עדין');
   if (b.driving && !has('Shift')) add('Shift', 'ניטרו');

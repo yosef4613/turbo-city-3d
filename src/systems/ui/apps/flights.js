@@ -1,0 +1,55 @@
+// אפליקציה: לוח הטיסות (flights) — הטיסות שבאמת קורות בשדה התעופה, בזמן אמת.
+// הנתונים: האירוע 'airport:flights' מ-traffic (src/systems/traffic/airport/flights.js) — { now, arr: [...], dep: [...] },
+// כל שורה: { time, flight, name (החברה), city, gate, he (סטטוס), c (צבע), cargo }. נשלח כל 2 שניות סימולציה.
+// שתי לשוניות: המראות / נחיתות. שעה · טיסה · חברה · יעד/מוצא · שער · סטטוס (כמו הלוח בטרמינל).
+import './apps.css';
+
+export default function create(K) {
+  const { h, sec, empty, iconEl, tok } = K;
+  const S = { data: null, tab: 'dep', cargo: false };
+  const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'flights'; };
+
+  function row(r, kind) {
+    return h('div', { class: 'fl-row', style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.07)', fontSize: '13px' } },
+      h('span', { dir: 'ltr', style: { fontVariantNumeric: 'tabular-nums', fontWeight: '700' }, text: r.time }),
+      h('span', { dir: 'ltr', style: { fontWeight: '600', color: tok['tc-gold'] || '#f5b700' }, text: r.flight }),
+      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+        h('b', { text: r.city }), h('span', { style: { opacity: '0.65', fontSize: '11px', marginInlineStart: '5px' }, text: r.name + (r.cargo ? ' · מטען' : '') })),
+      h('span', { style: { textAlign: 'center', fontWeight: '700' }, text: r.gate || '—' }),
+      h('span', { style: { color: r.c, fontWeight: '700', textAlign: 'end' }, text: r.he }),
+    );
+    void kind;
+  }
+  function view() {
+    const out = [];
+    const tabs = h('div', { style: { display: 'flex', gap: '6px', margin: '4px 0 8px' } },
+      ...[['dep', 'המראות', 'plane'], ['arr', 'נחיתות', 'plane']].map(([k, label]) => h('button', {
+        class: 'pill ' + (S.tab === k ? 'gold' : ''), style: { flex: '1', padding: '7px 0', cursor: 'pointer' }, text: label,
+        onclick: () => { S.tab = k; K.refresh(); },
+      })));
+    out.push(tabs);
+    const D = S.data;
+    if (!D) { out.push(empty('plane', 'הלוח מתעדכן מהשדה… (טיסות מופיעות כשהשדה פעיל)')); return out; }
+    const list = (D[S.tab] || []).filter((r) => S.cargo || !r.cargo);
+    out.push(sec((S.tab === 'dep' ? 'המראות' : 'נחיתות') + ' · שדה התעופה טורבו סיטי'));
+    out.push(h('div', { style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', padding: '2px 4px 6px', fontSize: '11px', opacity: '0.6' } },
+      h('span', { text: 'שעה' }), h('span', { text: 'טיסה' }), h('span', { text: S.tab === 'dep' ? 'יעד' : 'מוצא' }), h('span', { text: 'שער' }), h('span', { style: { textAlign: 'end' }, text: 'מצב' })));
+    if (!list.length) out.push(empty('plane', S.tab === 'dep' ? 'אין המראות כרגע' : 'אין נחיתות כרגע'));
+    for (const r of list.slice(0, 14)) out.push(row(r, S.tab));
+    out.push(h('label', { style: { display: 'flex', gap: '6px', alignItems: 'center', fontSize: '12px', opacity: '0.75', marginTop: '10px', cursor: 'pointer' } },
+      h('input', { type: 'checkbox', checked: S.cargo, onchange: (e) => { S.cargo = !!e.target.checked; K.refresh(); } }), h('span', { text: 'להציג גם טיסות מטען' })));
+    void iconEl;
+    return out;
+  }
+  let last = 0;
+  return {
+    views: { flights: view },
+    onEvent(type, e) {
+      if (type !== 'airport:flights' || !e) return;
+      S.data = e;
+      // מרעננים את המסך רק כשהוא פתוח, ולכל היותר פעם בשנייה
+      const t = Date.now();
+      if (onView() && t - last > 900) { last = t; K.refresh(); }
+    },
+  };
+}

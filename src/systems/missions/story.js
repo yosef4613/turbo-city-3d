@@ -10,6 +10,7 @@ export const ROLES = {
   tow_truck: { types: ['tow_truck', 'VS-TW-01', 'tow'], name: 'הגרר', color: 0xe06a1a },
   race_car: { types: ['race_car', 'sport'], name: 'מכונית המירוץ', color: 0xf2a33a },
   ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
+  apron: { types: ['maint', 'servicevan', 'pickup'], name: 'כלי הרחבה', color: 0xf2b01e },   // שירותי קרקע (jobs/ground.js) — במקומו מצויר הכלי האמיתי
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
@@ -80,6 +81,11 @@ export async function loadStory(data) {
       }
     }
   }
+  // משימות צמיחת המוסך (data/story/missions_growth.json): נפתחות כשהמוסך מגיע לשלב (start.growth) — לא חלק מסדר הסיפור
+  try {
+    const g = await data.json('story/missions_growth.json');
+    for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'growth', chapter: 0, title: m.name }));
+  } catch { /* אין קובץ — אין משימות צמיחה */ }
   const lines = new Map();
   const walk = (o) => {
     if (Array.isArray(o)) return o.forEach(walk);
@@ -92,12 +98,28 @@ export async function loadStory(data) {
   return { chapters: (chapters && chapters.chapters) || [], meta: chapters || {}, defs, order, chars, side, lines };
 }
 
+// צמיחת המוסך (docs/v2/MISSIONS_REAL.md §3): שורה יכולה להיות שונה לפי שלב המוסך — byStage: {"2": {id, char, text}, "4": {...}}.
+// בכל השמעה נבחרת הגרסה של השלב הגבוה ביותר שהגענו אליו (לכל גרסה מזהה והקלטה משלה). המקור לשלב — המנוע (setStageSource).
+let stageOf = () => 1;
+export function setStageSource(fn) { if (typeof fn === 'function') stageOf = fn; }
+export function lineForStage(l, stage) {
+  if (!l || !l.byStage) return l;
+  const st = stage != null ? stage : stageOf();
+  let best = null, bk = 0;
+  for (const [k, v] of Object.entries(l.byStage)) { const n = Number(k); if (n <= st && n > bk && v) { bk = n; best = v; } }
+  if (!best) return l;
+  const { byStage, ...rest } = l;
+  void byStage;
+  return { ...rest, ...best, char: best.char || l.char };
+}
+const staged = (lines) => (lines.some((l) => l && l.byStage) ? lines.map((l) => lineForStage(l)) : lines);
+
 // קבוצת שורות מכל צורה: {kind, lines} · [שורות] · שורה אחת
 export function asGroup(g, kind = 'scene') {
   if (!g) return null;
-  if (Array.isArray(g)) return g.length ? { kind, lines: g } : null;
-  if (g.lines) return g.lines.length ? { kind: g.kind || kind, lines: g.lines } : null;
-  if (g.text) return { kind, lines: [g] };
+  if (Array.isArray(g)) return g.length ? { kind, lines: staged(g) } : null;
+  if (g.lines) return g.lines.length ? { kind: g.kind || kind, lines: staged(g.lines) } : null;
+  if (g.text) return { kind, lines: staged([g]) };
   return null;
 }
 
