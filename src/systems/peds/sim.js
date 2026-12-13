@@ -68,8 +68,8 @@ function makeLook(seed, commercial) {
   return L;
 }
 
-const ST = { WALK: 0, LINK: 1, WAIT: 2, SIT: 3, STOP: 4, IDLE: 5, DODGE: 6, FALL: 7, LOOK: 8, INSIDE: 9 };
-const ST_NAME = ['walk', 'link', 'wait', 'sit', 'stop', 'idle', 'dodge', 'fall', 'look', 'inside'];
+const ST = { WALK: 0, LINK: 1, WAIT: 2, SIT: 3, STOP: 4, IDLE: 5, DODGE: 6, FALL: 7, LOOK: 8, INSIDE: 9, PLAZA: 10 };
+const ST_NAME = ['walk', 'link', 'wait', 'sit', 'stop', 'idle', 'dodge', 'fall', 'look', 'inside', 'plaza'];
 
 export function createPedSim(ctx) {
   let graph = null, pn = null;
@@ -85,6 +85,7 @@ export function createPedSim(ctx) {
   let noCull = false; // בדיקות עם מצלמה מוחלפת (render.setCameraOverride חל אחרי הפריים שלנו): בלי סינון לפי חרוט הראייה
   const poiPts = []; // נקודות משימה ודלתות — לא עומדים לידן
   const stops = [];  // תחנות אוטובוס
+  const plazas = []; // רחבות
   const stat = { spawned: 0, despawned: 0, dodges: 0, falls: 0, looks: 0, crossed: 0, crossStarts: 0, redCross: 0, sat: 0, shops: 0, uturns: 0, maxMs: 0, ms: 0, frameMs: 0 };
   let candidates = []; // נתיבים בטווח
   let candW = 0;
@@ -112,6 +113,14 @@ export function createPedSim(ctx) {
       }
     }
     for (const p of (world && world.poi) || []) if (Number.isFinite(p.x) && Number.isFinite(p.z)) poiPts.push([p.x, p.z]);
+    // רחבות (כיכר העיר, השוק, התצפית): מטיילים בהן — בין נקודות אקראיות בתוך הרחבה, לא על כביש ולא בתוך בניין
+    for (const ar of (world && world.areas) || []) {
+      if (ar.kind !== 'plaza' || !ar.poly || ar.poly.length < 3) continue;
+      let A = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let i = 0; i < ar.poly.length; i++) { const a = ar.poly[i], b = ar.poly[(i + 1) % ar.poly.length]; A += a[0] * b[1] - b[0] * a[1]; minX = Math.min(minX, a[0]); maxX = Math.max(maxX, a[0]); minZ = Math.min(minZ, a[1]); maxZ = Math.max(maxZ, a[1]); }
+      plazas.push({ id: ar.id, poly: ar.poly, area: Math.abs(A) / 2, minX, maxX, minZ, maxZ, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, n: 0 });
+    }
+    graph.stats.plazas = plazas.length;
     graph.stats.ms = Math.round(performance.now() - t0);
     graph.stats.stops = stops.length;
     meshes = makePedMeshes(Q.high.near, Q.high.max + 16);
@@ -260,9 +269,58 @@ export function createPedSim(ctx) {
     }
     return false;
   }
+  function inPoly(x, z, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-9) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  const plazaY = (x, z) => pn.H(x, z) + 0.13; // גובה המשטח של הרחבה (areas.js: plaza lift 0.13)
+  function plazaFree(x, z) { return !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !nearAvoid(x, z, 3); }
+  function plazaPoint(P) {
+    for (let k = 0; k < 12; k++) {
+      const x = P.minX + Math.random() * (P.maxX - P.minX), z = P.minZ + Math.random() * (P.maxZ - P.minZ);
+      if (inPoly(x, z, P.poly) && plazaFree(x, z)) return [x, z];
+    }
+    return null;
+  }
+  function plazaSegClear(P, ax, az, bx, bz) {
+    const L = Math.hypot(bx - ax, bz - az), k = Math.max(2, Math.ceil(L / 1.5));
+    for (let i = 1; i < k; i++) { const t = i / k, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (!inPoly(x, z, P.poly) || !plazaFree(x, z)) return false; }
+    return true;
+  }
+  function plazaNext(a) {
+    const P = a.plaza;
+    for (let k = 0; k < 6; k++) {
+      const q = plazaPoint(P);
+      if (q && Math.hypot(q[0] - a.x, q[1] - a.z) > 4 && plazaSegClear(P, a.x, a.z, q[0], q[1])) { a.tgt = q; return; }
+    }
+    a.tgt = null; a.t = 0; a.tEnd = 3 + Math.random() * 4; // אין לאן — עומד ומסתכל
+  }
+  function spawnPlaza(px, pz, R, ci, initial) {
+    const tod = ctx.clock ? ctx.clock.tod : 12;
+    for (const P of plazas) {
+      if (Math.hypot(P.cx - px, P.cz - pz) > R) continue;
+      const want = Math.min(14, Math.round((P.area / 200) * hourFactor(tod) * density));
+      if (P.n >= want) continue;
+      const q = plazaPoint(P);
+      if (!q) continue;
+      if (!initial && ci && Math.hypot(q[0] - ci.x, q[1] - ci.z) < 70 && inView(ci, q[0], q[1], 0.15)) continue;
+      const look = makeLook(nextId * 6151 + 3, true);
+      const a = newAgent(look, q[0], plazaY(q[0], q[1]), q[1]);
+      a.st = ST.PLAZA; a.plaza = P; P.n++;
+      a.yaw = Math.random() * TAU;
+      plazaNext(a);
+      return true;
+    }
+    return false;
+  }
   function removeAgent(i) {
     const a = agents[i];
     if (a.stop) a.stop.n = Math.max(0, a.stop.n - 1);
+    if (a.plaza) a.plaza.n = Math.max(0, a.plaza.n - 1);
     if (a.bench) a.bench.busy = Math.max(0, a.bench.busy - 1);
     if (a.link && a.link.X) a.link.X.users = Math.max(0, a.link.X.users - 1);
     agents[i] = agents[agents.length - 1];
@@ -377,7 +435,7 @@ export function createPedSim(ctx) {
       }
       case ST.LINK: {
         const lk = a.link;
-        const crossing = lk && lk.kind === 'cross' && a.pi >= lk.wait && a.pi < lk.wait + 3;
+        const crossing = lk && ((lk.kind === 'cross' && a.pi >= lk.wait && a.pi < lk.wait + 3) || (lk.kind === 'cross-on' && a.pi < a.path.length - 2) || lk.kind === 'off-road');
         if (lk && lk.kind === 'cross' && a.pi === lk.wait && a.pt === 0 && !a.crossGo) {
           // ממתינים על השפה
           if (!crossOk(lk.X, a)) {
@@ -414,6 +472,16 @@ export function createPedSim(ctx) {
         break;
       }
       case ST.WAIT: break;
+      case ST.PLAZA: {
+        if (!a.tgt) { a.t += dt; a.amp = Math.max(0, a.amp - dt * 3); if (a.t > a.tEnd) plazaNext(a); break; }
+        const dx = a.tgt[0] - a.x, dz = a.tgt[1] - a.z, d = Math.hypot(dx, dz);
+        if (d < 0.3) { a.tgt = null; a.t = 0; a.tEnd = Math.random() < 0.5 ? 0.5 : 2 + Math.random() * 6; break; }
+        const st = Math.min(d, a.vCur * 0.9 * dt);
+        a.x += (dx / d) * st; a.z += (dz / d) * st; a.y = plazaY(a.x, a.z);
+        a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 5);
+        a.amp = Math.min(1, (a.vCur * 0.9) / 1.25);
+        break;
+      }
       case ST.SIT:
       case ST.STOP:
       case ST.IDLE: {
@@ -468,7 +536,8 @@ export function createPedSim(ctx) {
     if (!lk) { a.st = ST.WALK; return; }
     if (lk.kind === 'sit') { a.st = ST.SIT; a.t = 0; a.tEnd = 15 + Math.random() * 35; a.amp = 0; return; }
     if (lk.kind === 'shop-in') { a.st = ST.INSIDE; a.gone = true; stat.shops++; return; }
-    if (lk.kind === 'door-out' || lk.kind === 'return') { placeOnLane(a, lk.to, Math.max(0.01, Math.min(lk.to.len - 0.01, lk.s)), lk.dir || a.dir); return; }
+    if (lk.kind === 'cross-on') { enterLane(a, lk.to, lk.toEnd); return; }
+    if (lk.kind === 'door-out' || lk.kind === 'return' || lk.kind === 'off-road') { placeOnLane(a, lk.to, Math.max(0.01, Math.min(lk.to.len - 0.01, lk.s)), lk.dir || a.dir); return; }
     if (lk.kind === 'back') { // חזרה לקצה הנתיב — פרסה
       a.lane = lk.to; a.dir = -a.dir; placeOnLane(a, lk.to, a.dir > 0 ? 0.01 : lk.to.len - 0.01, a.dir); return;
     }
@@ -498,6 +567,12 @@ export function createPedSim(ctx) {
     setPath(a, [[a.x, a.z, a.y], [dr.x, dr.z, dr.y], [dr.x + dr.ox * 1.2, dr.z + dr.oz * 1.2, dr.y]], ST.LINK, { kind: 'shop-in', to: l });
   }
   function backToLane(a) {
+    if (a.resume) {
+      const r = a.resume; a.resume = null;
+      setPath(a, [[a.x, a.z, a.y], ...r.pts], ST.LINK, { kind: 'cross-on', to: r.lk.to, toEnd: r.lk.toEnd, n: r.pts.length });
+      return;
+    }
+    if (a.plaza) { a.st = ST.PLAZA; if (a.tgt && !plazaSegClear(a.plaza, a.x, a.z, a.tgt[0], a.tgt[1])) a.tgt = null; if (!a.tgt) { a.t = 0; a.tEnd = 1; } return; }
     const l = a.lane;
     if (!l) { a.st = ST.WALK; return; }
     const hit = graph.nearestLane(a.x, a.z, 12);
@@ -505,7 +580,8 @@ export function createPedSim(ctx) {
     const dir = L2 === l ? a.dir : Math.random() < 0.5 ? 1 : -1;
     const off = dir * Math.min(a.look.k, L2.w * 0.5 - 0.35);
     const p = sampleLane(L2, s, _ls);
-    setPath(a, [[a.x, a.z, a.y], [p.x + p.nx * off, p.z + p.nz * off, p.y]], ST.LINK, { kind: 'return', to: L2, s, dir });
+    const fromRoad = onRoadAt(a.x, a.z, a.y - 0.15);
+    setPath(a, [[a.x, a.z, a.y], [p.x + p.nx * off, p.z + p.nz * off, p.y]], ST.LINK, { kind: fromRoad ? 'off-road' : 'return', to: L2, s, dir });
     if (a.path && a.pathL[1] < 0.05) finishLink(a);
   }
   function startLook(a, at, dur) {
@@ -542,6 +618,16 @@ export function createPedSim(ctx) {
     }
   }
   function onRoadAt(x, z, y) { return !!(pn.FP && pn.FP.yAt(x, z, y) != null); }
+  // באמצע מעבר חצייה: אחרי ההתחמקות ממשיכים את החצייה אל הצד השני (לא חוזרים באלכסון על הכביש)
+  function rememberCross(a) {
+    a.resume = null;
+    const lk = a.link;
+    if (a.st === ST.LINK && lk && lk.X) {
+      lk.X.users = Math.max(0, lk.X.users - 1);
+      if (a.crossing) a.resume = { pts: a.path.slice(a.pi + 1), lk };
+    }
+    a.crossGo = false; a.crossing = false;
+  }
   function dodge(a, v, fx, fz, lat, hw) {
     const rx = -fz, rz = fx;
     let sd = lat >= 0 ? 1 : -1;
@@ -553,15 +639,13 @@ export function createPedSim(ctx) {
       const ux = a.x - rx * sd * dist, uz = a.z - rz * sd * dist;
       if (!onRoadAt(ux, uz, a.y - 0.15)) { sd = -sd; tx = ux; tz = uz; } else { tx = a.x + rx * sd * 0.6; tz = a.z + rz * sd * 0.6; }
     }
-    if (a.link && a.link.X && a.st === ST.LINK) { a.link.X.users = Math.max(0, a.link.X.users - 1); }
-    a.crossGo = false; a.crossing = false;
+    rememberCross(a);
     a.st = ST.DODGE; a.t = 0; a.d0 = [a.x, a.z]; a.d1 = [tx, tz]; a.threat = { x: v.x, z: v.z }; a.pose = 2;
     a.yaw = Math.atan2(v.x - a.x, v.z - a.z);
     stat.dodges++;
   }
   function fall(a, v, fx, fz, sp) {
-    if (a.link && a.link.X && a.st === ST.LINK) a.link.X.users = Math.max(0, a.link.X.users - 1);
-    a.crossGo = false; a.crossing = false;
+    rememberCross(a);
     a.st = ST.FALL; a.t = 0; a.pose = 0; a.threat = { x: v.x, z: v.z };
     a.yaw = Math.atan2(v.x - a.x, v.z - a.z); // פונה אל הרכב ונופל אחורה
     const k = Math.min(3, sp * 0.25);
@@ -611,15 +695,16 @@ export function createPedSim(ctx) {
       const ci = camInfo();
       const want = targetCount();
       let walkers = 0;
-      for (const a of agents) if (!a.stop) walkers++;
+      for (const a of agents) if (!a.stop && !a.plaza) walkers++;
       const n = jump ? want : Math.min(3, want - walkers);
       for (let i = 0; i < n; i++) spawnOne(px, pz, q.R, ci, jump);
       for (let i = 0; i < (jump ? 12 : 1); i++) spawnStopWaiters(px, pz, q.R, ci, jump);
+      for (let i = 0; i < (jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump);
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
         const d = Math.hypot(a.x - px, a.z - pz);
         const seen = ci && inView(ci, a.x, a.z, 0.1) && Math.hypot(a.x - ci.x, a.z - ci.z) < 90;
-        if (a.gone || d > q.R + 60 || (d > q.R + 15 && !seen) || (walkers > want + 4 && d > q.R * 0.7 && !seen && !a.stop)) { if (!a.stop || d > q.R) { removeAgent(i); if (!a.stop) walkers--; } }
+        if (a.gone || d > q.R + 60 || (d > q.R + 15 && !seen) || (walkers > want + 4 && d > q.R * 0.7 && !seen && !a.stop && !a.plaza)) { if (!a.stop || d > q.R) { const w = !a.stop && !a.plaza; removeAgent(i); if (w) walkers--; } }
       }
     }
     if (tick % 2 === 0) {
@@ -700,7 +785,7 @@ export function createPedSim(ctx) {
   function pub(a) {
     return { id: a.id, x: +a.x.toFixed(2), y: +a.y.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(3), state: stateName(a), kind: a.look.kind, h: +a.look.h.toFixed(2), flags: a.look.flags,
       lane: a.lane ? a.lane.id : -1, dist: a.lane ? a.lane.dist : null, waiting: a.st === ST.LINK && a.link && a.link.kind === 'cross' && !a.crossGo && a.pi === a.link.wait,
-      crossSig: a.link && a.link.X ? a.link.X.sig : null, crossLight: a.link && a.link.X ? a.link.X.last : null };
+      link: a.st === ST.LINK && a.link ? a.link.kind : null, crossSig: a.link && a.link.X ? a.link.X.sig : null, crossLight: a.link && a.link.X ? a.link.X.last : null };
   }
   const apiObj = {
     count: () => agents.filter((a) => a.st !== ST.INSIDE).length,

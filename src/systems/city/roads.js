@@ -1031,8 +1031,8 @@ function ribbon(q, g, env, ctx) {
         const yob = b.p.deck != null ? yib : outY(yib, ob, dropB, b);
         const k = q.shoulder ? K.CONCRETE : q.surf;
         upQuad(g, [ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], sc, [k, 0, 3, 0]);
-        // (r3-pedestrians) השוליים — בטביעת רגל נפרדת (לא ב-FP: המדרכות והעמודים לא נחתכים לפיהם); השטחים נחתכים גם לפיהן
-        if (ctx.SH) { ctx.SH.add([ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], own); ctx.SH.add([ia[0], yia, ia[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], own); }
+        // (r3-pedestrians) השוליים של כביש מהיר — בטביעת רגל נפרדת (רצועת השפה הצרה של כביש רגיל יורדת אל הקרקע — לא) (לא ב-FP: המדרכות והעמודים לא נחתכים לפיהם); השטחים נחתכים גם לפיהן
+        if (ctx.SH && q.shoulder && !q.struct) { ctx.SH.add([ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], own); ctx.SH.add([ia[0], yia, ia[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], own); }
       }
     }
   }

@@ -57,22 +57,33 @@ if (SHOTS) {
   const dir = path.join(ROOT, 'docs', 'v2', 'pedestrians');
   fs.mkdirSync(dir, { recursive: true });
   const tag = BEFORE ? 'before' : 'after';
+  // המקומות: שני רחובות מסחריים (העתיקה, מרכז העסקים), והמקום מהצילום של הבעלים בנמל (חצר המכולות שעלתה על הכביש — ביום)
+  // top — מבט מלמעלה על נקודה (המקומות שבהם משטח השטח/הבלוק בצבץ מעל הכביש לפני התיקון: tests/roads/areas_overlap.mjs)
+  const SPOTS = [{ name: 'oldtown', poi: 'old_town_market' }, { name: 'downtown', poi: 'city_square' },
+    { name: 'port_yard', x: 1371, z: 2591, dayOnly: true, top: true }, { name: 'oldtown_edge', x: 1145, z: 2228, dayOnly: true, top: true }];
   for (const [tod, tn] of [[11, 'day'], [21.5, 'night']]) {
     const { page } = await open(tod, { width: 1100, height: 660 });
-    for (const [poi, pn] of [['old_town_market', 'oldtown'], ['city_square', 'downtown']]) {
-      const n = await goTo(page, poi, 400);
-      // מבט מוגבה מעט מעל המדרכה, לאורך הרחוב (אותו מבט בלפני ובאחרי)
-      await page.evaluate(([n]) => {
+    for (const sp of SPOTS) {
+      if (sp.dayOnly && tn !== 'day') continue;
+      const n = await page.evaluate(([sp]) => {
+        const T = window.__TC3D; const W = T.api('world'), C = T.api('city');
+        const p = sp.poi ? W.poi(sp.poi) : sp; const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
+        T.input.clear(); T.api('player').teleport(n.x, n.z, n.heading || 0); T.step(400);
+        return n;
+      }, [sp]);
+      // מבט מעל הכביש, לאורך הרחוב: שתי המדרכות בתמונה (אותו מבט בלפני ובאחרי)
+      await page.evaluate(([n, sp]) => {
         const T = window.__TC3D;
-        const fx = Math.sin(n.heading), fz = -Math.cos(n.heading), rx = -fz, rz = fx;
+        const fx = Math.sin(n.heading), fz = -Math.cos(n.heading);
         const y = T.api('world').heightAt(n.x, n.z);
         const P = T.api('peds');
-        const cam = { x: n.x - fx * 14 + rx * 9, y: y + 4.2, z: n.z - fz * 14 + rz * 9, lx: n.x + fx * 25 + rx * 4, ly: y + 1.2, lz: n.z + fz * 25 + rz * 4, fov: 55 };
+        const cam = sp.top ? { x: sp.x - 9, y: T.api('world').heightAt(sp.x, sp.z) + 16, z: sp.z - 9, lx: sp.x, ly: T.api('world').heightAt(sp.x, sp.z), lz: sp.z, fov: 50 }
+          : { x: n.x - fx * 16, y: y + 7.5, z: n.z - fz * 16, lx: n.x + fx * 26, ly: y + 0.5, lz: n.z + fz * 26, fov: 55 };
         if (P && P.setCull) P.setCull(false, { x: cam.x, z: cam.z });
         T.api('render').setCameraOverride(cam);
         T.step(30); T.render(); T.render();
-      }, [n]);
-      const f = path.join(dir, `${tag}_${pn}_${tn}.jpg`);
+      }, [n, sp]);
+      const f = path.join(dir, `${tag}_${sp.name}_${tn}.jpg`);
       await page.locator('canvas').first().screenshot({ path: f, type: 'jpeg', quality: 78 });
       console.log('צילום:', path.relative(ROOT, f));
     }
@@ -123,6 +134,9 @@ if (SHOTS) {
   const r5 = await page.evaluate(() => {
     const T = window.__TC3D; const P = T.api('peds');
     const l0 = P.snapshot().stats.looks;
+    const me = T.api('player').position();
+    P.place(me.x + 6, me.z + 6); P.place(me.x - 6, me.z - 6); // שניים קרוב לרכב (על המדרכה הקרובה)
+    T.step(2);
     T.input.hold('horn'); T.step(45); T.input.release('horn'); T.step(5);
     const looking = P.list().filter((p) => p.state === 'look').length;
     return { looks: P.snapshot().stats.looks - l0, looking, near: P.near(T.api('player').position().x, T.api('player').position().z, 35).length };

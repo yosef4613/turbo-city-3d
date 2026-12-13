@@ -44,7 +44,8 @@ for (const b of world.blocks || []) {
 }
 
 // מול משולשי הכביש: road/shoulder (לא מדרכה — המשטח מתחת למדרכה מוסתר; לא אי)
-const isRoad = (t) => t.cls === 'road' || t.cls === 'shoulder';
+// השוליים — רק של כביש מהיר (רצועת השפה הצרה של כביש רגיל יורדת אל הקרקע מתחת לשטח — מוסתרת, לא חפיפה)
+const isRoad = (t) => t.cls === 'road' || (t.cls === 'shoulder' && t.o.t === 'e' && B.net.E[t.o.id] && B.net.E[t.o.id].shoulder);
 const per = new Map();
 const spots = new Map();
 let total = 0;
