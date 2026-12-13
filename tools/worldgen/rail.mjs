@@ -23,7 +23,7 @@ const headingOf = (tx, tz) => { let h = Math.atan2(tx, -tz) % TAU; if (h < 0) h 
 const DS = 2;            // צעד הפרופיל (מ')
 const LOOP_STEP = 8;     // מרווח הנקודות בלולאה השמורה
 const CTRL_STEP = 40;    // נקודות הבקרה של התוואי
-const MIN_GROUND = 150;  // קטע קרקע קצר מזה — נשאר גשר נמוך
+const MIN_GROUND = 40;   // קטע קרקע קצר מזה — נשאר גשר נמוך (בשדה האצטדיון יוצאת סוללה של ~100 מ' בין שני גשרים)
 const LOW_BRIDGE = 5.0;  // ... בגובה הזה לפחות
 const DENSE = new Set(['downtown', 'oldtown']);
 

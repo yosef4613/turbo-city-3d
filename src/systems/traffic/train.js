@@ -182,11 +182,12 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
       if (kind === 'off') {
         // יוצאים מהדלת, צעד אל הרציף, והולכים ליציאה
         const pts = [platPt(T, st, ds, Math.abs(T.off) + 0.6), platPt(T, st, ds, sideLat), platPt(T, st, exitS + (i - 1) * 1.2, RAIL.hw + RAIL.platformW - 1.6)];
-        walkers.push({ it, pts, i: 0, speed: 1.15 + (i % 2) * 0.15, wait: 0.4 + i * 0.7, kind, life: 40 });
+        walkers.push({ it, pts, i: 0, speed: 1.15 + (i % 2) * 0.15, wait: 0.3 + i * 0.7, kind, life: 45, gate: () => T.at === st && T.door > 0.85 });
       } else {
         // מחכים על הרציף ליד הדלת, ואחרי שהדלת נפתחת — עולים
         const pts = [platPt(T, st, ds + (i % 2 ? 1.5 : -1.5), sideLat + 0.8), platPt(T, st, ds, Math.abs(T.off) + 1.7), platPt(T, st, ds, Math.abs(T.off) + 0.3)];
-        walkers.push({ it, pts, i: 0, speed: 1.1, wait: 4.2 + i * 0.8, kind, life: 30, waiting: true });
+        // אחרי שהיורדים יצאו (3 שנ' מפתיחת הדלת) — ועד שהדלת נסגרת
+        walkers.push({ it, pts, i: 0, speed: 1.1, wait: 3.0 + i * 0.8, kind, life: 70, gate: () => T.at === st && T.door > 0.85 });
       }
     }
   }
@@ -195,8 +196,10 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
       const k = walkers[w], o = k.it.p.root;
       k.life -= dt;
       if (k.i === 0 && !k.placed) { o.position.set(k.pts[0][0], k.pts[0][1], k.pts[0][2]); k.placed = true; const b = k.pts[1]; o.rotation.y = -Math.atan2(b[0] - k.pts[0][0], -(b[2] - k.pts[0][2])); }
-      if (k.wait > 0) { k.wait -= dt; k.it.p.set('stand'); }
+      if (k.gate && !k.gate()) { k.it.p.set('stand'); if (k.i > 0) k.life = Math.min(k.life, 0.01); }
+      else if (k.wait > 0) { k.wait -= dt; k.it.p.set('stand'); }
       else if (k.i < k.pts.length - 1) {
+        if (k.gate && k.wait <= 0) k.gate = null;
         const b = k.pts[k.i + 1], dx = b[0] - o.position.x, dz = b[2] - o.position.z, d = Math.hypot(dx, dz);
         if (d < 0.15) k.i++;
         else { const st = Math.min(d, k.speed * dt); o.position.x += (dx / d) * st; o.position.z += (dz / d) * st; o.position.y = b[1]; o.rotation.y = -Math.atan2(dx, -dz); k.it.p.set('walk'); }

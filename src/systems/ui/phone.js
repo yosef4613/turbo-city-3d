@@ -256,6 +256,9 @@ export function createPhone(U) {
         return item('d_' + id, iconEl(icon, 26, tok['tc-gold']), label, p.name + ' · ' + (d >= 1000 ? nf1.format(d / 1000) + ' ק"מ' : Math.round(d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: p.x, z: p.z }, { user: true, label: p.name }); U.toast('GPS: ' + p.name, { kind: 'info', icon: 'nav' }); refresh(); });
       };
       const gas = U.nearestPoi(pose.x, pose.z, /^gas_station/);
+      // (r3-rail) תחנות הרכבת — היעד: הכניסה לתחנה מהמדרכה
+      const stations = ((U.map && U.map.railStations) || []).map((st) => ({ ...st, d: Math.hypot(st.gx - pose.x, st.gz - pose.z) })).sort((a, b) => a.d - b.d);
+      const stItem = (st, label) => item('rail_' + st.id + (label ? '_n' : ''), iconEl('train', 26, tok['tc-gold']), label || st.name, (label ? st.name + ' · ' : '') + (st.d >= 1000 ? nf1.format(st.d / 1000) + ' ק"מ' : Math.round(st.d) + " מ'"), h('span', { class: 'pill blue', text: 'נווט' }), () => { U.setGps({ x: st.gx, z: st.gz }, { user: true, label: st.name }); U.toast('GPS: ' + st.name, { kind: 'info', icon: 'nav' }); refresh(); });
       return [
         box,
         h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0 4px' } },
@@ -269,6 +272,9 @@ export function createPhone(U) {
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
         dest('sky_tower', 'מגדל הרקיע ומופע המזרקות', 'skytower'),
+        stations.length ? stItem(stations[0], 'תחנת הרכבת הקרובה') : null,
+        stations.length ? sec('תחנות הרכבת') : null,
+        ...stations.map((st) => stItem(st)),
       ];
     },
 

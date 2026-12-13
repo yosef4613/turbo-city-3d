@@ -127,14 +127,14 @@ export function buildRailV2(world, env) {
       const ax = X[kk] + NX[kk] * (hw + 0.3) * sg, az = Z[kk] + NZ[kk] * (hw + 0.3) * sg;
       g.box(ax + TX[kk] * 2.5 * dir, gy, az + TZ[kk] * 2.5 * dir, 5.0, 0.5, Y[kk] - FORM - gy + 0.2, ang, C.concreteD, par);
     }
-    env.addCollider({ minX: X[kk] - hw - 1, maxX: X[kk] + hw + 1, minZ: Z[kk] - hw - 1, maxZ: Z[kk] + hw + 1, h: Y[kk] - gy, y0: gy, y1: Y[kk], id: 'rail-abut-' + k }, null);
+    env.addCollider({ minX: X[kk] - hw - 1, maxX: X[kk] + hw + 1, minZ: Z[kk] - hw - 1, maxZ: Z[kk] + hw + 1, h: Y[kk] - gy, y0: gy, y1: Y[kk], id: 'rail-abut-' + k, rail: true }, null);
   }
   // סוללה גבוהה — קיר התנגשות (רכב לא נכנס לתוך העפר)
   for (let k = 0; k < n; k += 2) {
     if (KIND[k] !== 'e' || Y[k] - FORM - G[k] < 1.0) continue;
     const e = Y[k] - FORM - G[k];
     const r = hw + 1.5 * e * 0.6;
-    env.addCollider({ minX: X[k] - r, maxX: X[k] + r, minZ: Z[k] - r, maxZ: Z[k] + r, h: e, y0: G[k] - 0.5, y1: Y[k] - FORM, id: 'rail-bank-' + k }, null);
+    env.addCollider({ minX: X[k] - r, maxX: X[k] + r, minZ: Z[k] - r, maxZ: Z[k] + r, h: e, y0: G[k] - 0.5, y1: Y[k] - FORM, id: 'rail-bank-' + k, rail: true }, null);
   }
 
   // ---- עמודים ----
@@ -142,7 +142,7 @@ export function buildRailV2(world, env) {
   const gAt = (x, z) => (isWater(x, z) ? -3 : H(x, z) - 0.4);
   const colBox = (x, z, r, y0, y1, id) => {
     const ring = [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]];
-    env.addCollider({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, h: y1 - y0, y0, y1, id }, ring);
+    env.addCollider({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, h: y1 - y0, y0, y1, id, rail: true }, ring); // rail: true — רכבים בודקים רק את הרשת הזו (vehicles queryExtra)
   };
   (R.piers || []).forEach((p, i) => {
     const a = P.at(p.s, {});
