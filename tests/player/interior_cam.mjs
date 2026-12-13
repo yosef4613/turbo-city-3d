@@ -241,6 +241,58 @@ try {
   ok('הטרמינל: יציאה — המצלמה של החוץ חוזרת, הדמות בשכבה הרגילה', !t3.inside && !t3.puppet && t3.cam === 'foot' && t3.proj.inFrame && (t3.proj.layers & 128) === 0 && (t3.proj.layers & 1) === 1 && t3.proj.camLayers === 1, JSON.stringify(t3));
   await shot('terminal_out');
 
+  // ---------- 3) הקניון (r3-mall) ----------
+  const hasMall = await page.evaluate(() => { const c = window.__TC3D.api('city'); return !!(c && c.mall && c.mall()); });
+  if (hasMall) {
+    await page.evaluate(() => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), m = A('city').mall();
+      const d = m.door(), pl = m.plan();
+      const ux = d.x - pl.OX, uz = d.z - pl.OZ, L = Math.hypot(ux, uz) || 1;
+      P.teleport(d.x + ux / L * 1.2, d.z + uz / L * 1.2, 0); H.f(10);
+      m.enter();
+    });
+    await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').mall().inside(); }, null, { timeout: 120000, polling: 300 });
+    await page.waitForTimeout(1300);
+    const m1 = await page.evaluate(() => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), m = A('city').mall();
+      H.f(60);
+      const door = m.view(), pd = H.proj();
+      // האטריום: מקום פתוח (מזרקה מקדימה) — מחפשים את הנקודה עם המרחק הגדול
+      let v = null;
+      for (const [x, z, yaw] of [[-6, 22, 0], [6, 22, 0], [-20, 32, Math.PI / 2], [20, 32, -Math.PI / 2], [0, 34, 0]]) { m.walkTo(x, z, yaw); H.f(50); v = m.view(); if (v.dist >= 2.5 && !v.blocked) break; }
+      const proj = H.proj(), px = H.bodyPixels((on) => m.viewTestHide(on));
+      const cBehind = H.calls();
+      T.input.tap('camera'); H.f(40);
+      const first = m.view(), pf = H.proj(), cFirst = H.calls();
+      T.input.tap('camera'); H.f(40);
+      const back = m.view();
+      return { door, pd, puppet: P.puppetOn(), v, proj, px, cBehind, first, pf, cFirst, back };
+    });
+    ok('הקניון: המצלמה מאחור ויוסף מוצג בשכבת הקניון', m1.door && m1.door.mode === 'behind' && m1.puppet && m1.pd.visible && (m1.pd.layers & m1.pd.camLayers) !== 0 && m1.pd.inFrame, JSON.stringify({ v: m1.door, l: m1.pd.layers, c: m1.pd.camLayers }));
+    ok('הקניון: ליד הכניסה — המצלמה לא בתוך הקיר', !m1.door.blocked, `מרחק ${m1.door.dist}`);
+    ok('הקניון: באטריום — 2.2–3 מ\' מאחור, לא בקיר, יוסף בפריים (פיקסלים)', m1.v.dist >= 2.2 && m1.v.dist <= 3.0 && !m1.v.blocked && m1.proj.inFrame && m1.px.body > 150 && m1.px.body > m1.px.noise * 1.5 + 60, JSON.stringify({ v: m1.v, px: m1.px }));
+    ok('הקניון: C → גוף ראשון ושוב → מאחור', m1.first.mode === 'first' && !m1.pf.visible && m1.back.mode === 'behind', `${m1.first.mode}/${m1.back.mode}`);
+    ok('הקניון: מהירות — מאחור ≤ גוף ראשון + 1 קריאות ציור', m1.cBehind <= m1.cFirst + 1, `גוף ראשון ${m1.cFirst} · מאחור ${m1.cBehind}`);
+    await shot('mall_atrium');
+    const m2 = await page.evaluate(() => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), m = A('city').mall();
+      const b = m.actions().find((q) => q.id.startsWith('bench-'));
+      if (!b) return { err: 'no bench' };
+      m.walkTo(b.x, b.z, 0); H.f(5); T.input.tap('action'); H.f(50);
+      const p = m.pos(), proj = H.proj();
+      return { seated: p.seated, proj };
+    });
+    ok('הקניון: יושבים על ספסל — יוסף יושב ונראה', m2.seated && m2.proj && m2.proj.visible && m2.proj.inFrame, JSON.stringify(m2));
+    await shot('mall_bench');
+    const m3 = await page.evaluate(() => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), m = A('city').mall();
+      T.input.hold('up'); H.f(30); T.input.release('up'); H.f(5);
+      m.exit(); H.f(80);
+      return { inside: m.inside(), puppet: P.puppetOn(), cam: P.cameraMode(), proj: H.proj() };
+    });
+    ok('הקניון: יציאה — המצלמה של החוץ חוזרת, הדמות בשכבה הרגילה', !m3.inside && !m3.puppet && m3.cam === 'foot' && m3.proj.inFrame && (m3.proj.layers & 256) === 0 && m3.proj.camLayers === 1, JSON.stringify(m3));
+  } else console.log('— הקניון לא קיים בענף הזה — מדלגים');
+
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (e) {
   console.error(e);

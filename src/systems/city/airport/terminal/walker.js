@@ -1,13 +1,14 @@
 // הטרמינל מבפנים — הליכה במבט עיניים על רצפה אחת (כמו ההולך של הבית, src/systems/home/walker.js — אותם קדימה/ימינה,
 // אותה החלקה לאורך קירות, אותו גובה עיניים), עם התנגשות בקירות (קטעים עם עובי) ובדלפקים/מושבים/מדפים (מלבנים),
 // רשת חיפוש לפי תאים של 8 מ' (מאות מלבנים), ומסועי הליכה שמזיזים את מי שעומד עליהם.
+// משותף גם לקניון (city/mall): bounds — גבולות האולם (ברירת מחדל: אולם הטרמינל).
 import { EYE } from '../../../home/walker.js';
 import { HALL } from './plan.js';
 
 const R = 0.28;
 const CS = 8;
 
-export function createWalker(colliders, walkways = [], extraBlock = null) {
+export function createWalker(colliders, walkways = [], extraBlock = null, bounds = HALL) {
   const st = { x: 0, z: 0, yaw: 0, pitch: -0.04, eyeY: EYE, speed: 0, belt: 0, seated: false };
   const grid = new Map();
   const key = (i, j) => i * 4099 + j;
@@ -19,7 +20,7 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
   for (const b of colliders.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b });
 
   function blocked(x, z) {
-    if (x < HALL.x0 + R || x > HALL.x1 - R || z < HALL.z0 + 0.5 || z > HALL.z1 - 0.5) return true;
+    if (x < bounds.x0 + R || x > bounds.x1 - R || z < bounds.z0 + 0.5 || z > bounds.z1 - 0.5) return true;
     if (extraBlock && extraBlock(x, z)) return true;
     const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
     if (!list) return false;
@@ -39,7 +40,7 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
   }
   // r3-interior-cam: חסימה למצלמה — רק קירות (רדיוס r), בלי דלפקים/מושבים (המצלמה עוברת מעליהם) ובלי גבולות לוגיים
   function camBlocked(x, z, r = 0.2) {
-    if (x < HALL.x0 + r || x > HALL.x1 - r || z < HALL.z0 + r || z > HALL.z1 - r) return true;
+    if (x < bounds.x0 + r || x > bounds.x1 - r || z < bounds.z0 + r || z > bounds.z1 - r) return true;
     const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
     if (!list) return false;
     for (const it of list) {
