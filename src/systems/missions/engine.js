@@ -814,6 +814,8 @@ export function createEngine(ctx, story, acts) {
         if (reason !== 'abort') {
           // "נתפסת": המשטרה מעבירה את השחקן לתחנה (police_hq) — ההצעה לא נסגרת בגלל המרחק (היה: 1.5 ק"מ ו"נסה שוב" נעלם, m14)
           { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
+          // r3-police-fair: אחרי "נתפסת" — חוזרים קרוב למקום שבו נעצרו (לא לתחילת שלב נסיעה ארוך), כשהשלב לא תלוי בנקודת ההתחלה
+          if (reason === 'busted') { const fp = readPos(), st0 = def.steps[m.ckpt.index], cp = m.ckpt.pose; if (st0 && BUST_NEAR.has(st0.type) && cp && Math.hypot(cp.x - fp.x, cp.z - fp.z) > 150) retry.pose = safePose({ x: fp.x, z: fp.z, heading: fp.heading }); }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
@@ -822,6 +824,7 @@ export function createEngine(ctx, story, acts) {
     }
     refreshAvailability();
   }
+  const BUST_NEAR = new Set(['drive_to', 'deliver', 'collect']); // שלבי נסיעה — לא שיחה במקום / המתנה במקום
   const REASONS = { wrecked: 'הרכב הושבת', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', fail: 'המשימה נכשלה' };
 
   function abort(silent) {
@@ -842,7 +845,8 @@ export function createEngine(ctx, story, acts) {
     // אחרי "נתפסת": כשהמשטרה סיימה להעביר את השחקן (הוא רחוק ממקום הכישלון) — החלון "לנסות שוב?" מוצג שוב, פעם אחת, שם
     if (retry.busted && !retry.reshown && retry.failAt && Math.hypot(p.x - retry.failAt.x, p.z - retry.failAt.z) > 150) {
       retry.reshown = true;
-      retry.t0 = t;
+      retry.t0 = t + 10; // r3-police-fair: בתחנה — 30 שנ' להחליט, ו-400 מ' מהתחנה (לא ממקום המעצר)
+      retry.at = { x: p.x, z: p.z };
       const d = retry.def || defOf(retry.id);
       api('ui').choice('missions:retry', `${d ? d.title : ''} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
     }
