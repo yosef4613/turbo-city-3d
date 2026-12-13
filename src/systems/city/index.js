@@ -91,6 +91,16 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
+  let lhT = -9, lhOn = true;
+  const lighthouseLit = () => {
+    try {
+      const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
+      if (m && typeof m.flag === 'function' && m.flag('lighthouse_lit')) return true;
+      const e = ctx.status('economy') === 'ok' ? ctx.api('economy') : null;
+      if (e && typeof e.unlocked === 'function') return !!e.unlocked('lighthouse_on');
+      return !m; // בלי מערכת המשימות/הכלכלה (בדיקות העיר) — דולקת כמו קודם
+    } catch { return true; }
+  };
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
@@ -173,7 +183,7 @@ export default function create() {
   const dcellOf = (map, size, x, z) => {
     const i = Math.floor(x / size), j = Math.floor(z / size), k = i * 1000 + j;
     let c = map.get(k);
-    if (!c) { map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null })); dlists[size].push(c); }
+    if (!c) { map.set(k, (c = { key: k, size, cx: (i + 0.5) * size, cz: (j + 0.5) * size, jobs: [], detail: null, pg: null, pj: 0 })); dlists[size].push(c); }
     return c;
   };
   const addDetail = (x, z, fn) => { for (const sz of [250, 500]) dcellOf(dsets[sz], sz, x, z).jobs.push(fn); };
@@ -182,7 +192,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      c.detail = null;
+      c.detail = null; c.pg = null; c.pj = 0;
     }
     dsize = sz;
   }
@@ -332,8 +342,8 @@ export default function create() {
     };
   }
   // החלון: מ-m12 בשלב s3 ("הדרך חסומה") ועד ש-m14 (הקפיצה מעל הסלעים) הושלמה
-  // RS_AUTO: החלון לפי המשימות — כבוי עד שתיבדק הקפיצה בפיזיקה (נעצר בגלל תקציב); עכשיו רק ‎?rockslide=1
-  const RS_AUTO = false;
+  // RS_AUTO: החלון לפי המשימות. (r3) הקפיצה נבדקה בפיזיקה: סדאן/טנדר/גרר עם ניטרו עוברים את הערימה (CH3-L-01)
+  const RS_AUTO = true;
   function rockslideWanted() {
     if (rsForce != null) return rsForce;
     if (!RS_AUTO) return false;
@@ -950,10 +960,26 @@ export default function create() {
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
       const d = Math.sqrt(ex * ex + ez * ez);
       const want = d < detailDist;
+      // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
+      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
-        const g = new Geo();
-        for (const fn of t.jobs) { try { fn(g); } catch (e) { /* פרט פגום */ } }
+        // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
+        // קודם כל התא נבנה בבת אחת: 5–10 מ"ש בפריים אחד (התקציב נבדק רק לפני התחלת תא). אותן עבודות, באותו סדר,
+        // לתוך אותו Geo — אותה גאומטריה; התא מוצג רק כשהוא שלם. (בבדיקה — תקציב בלי גבול: הכול בפריים אחד, כמו קודם)
+        let g = t.pg;
+        if (!g) { g = t.pg = new Geo(); t.pj = 0; }
+        let ran = false;
+        while (t.pj < t.jobs.length) {
+          const fn = t.jobs[t.pj++];
+          ran = true;
+          try { fn(g); } catch (e) { /* פרט פגום */ }
+          if (performance.now() - t0 > budgetMs) break;
+        }
+        if (t.pj < t.jobs.length) continue;
+        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף): אם הפריים הזה כבר עבד על התא — בפריים הבא
+        if (ran && performance.now() - t0 > budgetMs * 0.5) continue;
+        t.pg = null; t.pj = 0;
         if (g.count) {
           const m = new THREE.Mesh(g.build(), mats.facade);
           m.name = 'city-detail-' + t.size + '-' + t.key;
@@ -1149,14 +1175,18 @@ export default function create() {
       if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
-      updateDetail(cp, ctx.test ? 1e9 : 4);
+      updateDetail(cp, ctx.test ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
       if (!hooked) beforeRender(cam);
       trApi = ctx.api('traffic');
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
-      if (lm && lm.frame) lm.frame(night, ctx.clock.t, cp);
+      if (lm && lm.frame) {
+        // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
+        if (!(Math.abs(ctx.clock.t - lhT) < 1)) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
+        lm.frame(night, ctx.clock.t, cp, lhOn);
+      }
     },
     save: () => (props ? { broken: props.save() } : {}),
     load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); },

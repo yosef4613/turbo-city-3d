@@ -77,14 +77,16 @@ export function createTutorial(U, opts = {}) {
         .then((d) => { if (!S.byId.size) setDefs(d); })
         .catch(() => { /* בלי נתונים — בלי טיפים */ });
     }
-    // שלבי המשימות → הטיפים שלהם (stepId → [tipId])
-    Promise.resolve()
-      .then(() => (ctx.data && ctx.data.json ? ctx.data.json('story/missions_ch1.json') : null))
-      .then((d) => {
-        const ms = d && (Array.isArray(d.missions) ? d.missions : Array.isArray(d) ? d : []);
-        for (const m of ms || []) for (const s of (m && m.steps) || []) if (s && s.id && Array.isArray(s.tips)) S.stepTips.set(s.id, s.tips.slice());
-      })
-      .catch(() => { /* */ });
+    // שלבי המשימות → הטיפים שלהם (stepId → [tipId]). פרק 4: הטיפים של הסירה (m19.s3, דוח ch4-6)
+    for (const file of ['story/missions_ch1.json', 'story/missions_ch4.json']) {
+      Promise.resolve()
+        .then(() => (ctx.data && ctx.data.json ? ctx.data.json(file) : null))
+        .then((d) => {
+          const ms = d && (Array.isArray(d.missions) ? d.missions : Array.isArray(d) ? d : []);
+          for (const m of ms || []) for (const s of (m && m.steps) || []) if (s && s.id && Array.isArray(s.tips)) S.stepTips.set(s.id, s.tips.slice());
+        })
+        .catch(() => { /* */ });
+    }
     return S.loading;
   }
 
@@ -343,8 +345,8 @@ export function createTutorial(U, opts = {}) {
       if (!e) return;
       if (e.id === M01) S.inM01 = true;
       S.target = e.target && Number.isFinite(e.target.x) ? { x: e.target.x, z: e.target.z } : null;
-      if (e.id !== M01) return;
-      for (const id of S.stepTips.get(e.stepId) || []) { const tip = S.byId.get(id); if (tip && fromStep(tip)) enqueue(id); }
+      // מחוץ למשימה 1 — רק טיפים כלליים שהשלב מונה (הסירה ב-m19)
+      for (const id of S.stepTips.get(e.stepId) || []) { const tip = S.byId.get(id); if (tip && fromStep(tip) && (e.id === M01 || general(tip))) enqueue(id); }
     },
     'mission:completed': (e) => { if (e && e.id === M01) endM01(); S.target = null; },
     'mission:failed': (e) => { if (e && e.id === M01) endM01(); S.target = null; },
