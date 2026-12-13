@@ -96,7 +96,7 @@ export function createRadio(o) {
 
   /* ---------- רינדור קטע ---------- */
   /* פרוסות זמן ב-thread הראשי: מחכים לזמן פנוי בין פריימים (requestIdleCallback, עד 200 מ"ש), ובכל פרוסה עובדים לפי הזמן הפנוי
-     (2–6 מ"ש, כדי שהתווים האחרונים לא יעברו 8; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
+     (2–7 מ"ש, ובדיקה אחרי כל תו — כדי שלא יעברו 8; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
   const hasIdle = typeof requestIdleCallback === 'function';
   const yieldNow = () => new Promise((r) => (hasIdle ? requestIdleCallback((d) => r(d), { timeout: 200 }) : setTimeout(() => r(null), 0)));
   function slicer() {
@@ -106,7 +106,7 @@ export function createRadio(o) {
       async check() {
         if (performance.now() - t0 < budget) return;
         stop(); const tEnd = performance.now(), d = await yieldNow(), gap = performance.now() - tEnd;
-        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(6, d.timeRemaining() - 1)) : SLICE_MS;
+        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(7, d.timeRemaining() - 1)) : SLICE_MS;
         t0 = performance.now();
       },
       end: stop,
@@ -151,7 +151,7 @@ export function createRadio(o) {
     for (let i = lo; i < ev.length; i++) {
       const e = ev[i]; if (e.t >= b) break;
       if (e.k === 'n') { const f = C.INST[e.i]; if (f) try { f(e.t - a + LEAD, e.m, e.d, e.v, S.mus, e.o || {}); } catch (x) { /* תו פגום — מדלגים */ } }
-      if (i & 1) await sl.check();   // כל שני תווים — מרווח עד 8 מ"ש גם כשתו של כלי כבד לוקח כמה מ"ש
+      await sl.check();   // אחרי כל תו — לכל היותר תו אחד מעבר לתקציב (תו של כלי כבד: עד ~1 מ"ש)
     }
     sl.end();
     const r0 = performance.now(), buf = await off.startRendering();
