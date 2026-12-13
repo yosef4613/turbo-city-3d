@@ -109,7 +109,7 @@ export default function create() {
     if (!cam) return;
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
-    const sync = ctx.test || jump;
+    const sync = (ctx.sync ?? ctx.test) || jump;
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality();
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);

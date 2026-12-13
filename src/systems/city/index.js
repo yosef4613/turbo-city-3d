@@ -1231,7 +1231,7 @@ export default function create() {
       if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
-      updateDetail(cp, ctx.test ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
       if (!hooked) beforeRender(cam);

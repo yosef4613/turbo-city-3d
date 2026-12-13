@@ -79,6 +79,8 @@ async function boot() {
     return {
       id: entry.id,
       test: TEST,
+      // sync — לעשות הכול מיד, בלי תקציב לפריים (דטרמיניזם בבדיקות); ב-?test&realidle — לא: התקציבים כמו במשחק
+      sync: TEST && !REALIDLE,
       params,
       seed: SEED,
       STEP,

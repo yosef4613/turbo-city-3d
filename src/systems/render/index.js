@@ -872,7 +872,7 @@ export default function createRender() {
       applyLighting();
       if (dbg.size) applyDebug();
       // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
-      if (frames % 20 === 1) { if (ctx.defer && !ctx.test) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
+      if (frames % 20 === 1) { if (ctx.defer && !(ctx.sync ?? ctx.test)) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
       variants.sync();
       applyWet();
 

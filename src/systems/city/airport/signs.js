@@ -353,7 +353,7 @@ export function buildSigns(L, env, ctx, world) {
     frame(night, near, camD) {
       mat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
       if (!started) { started = true; setFast(false); if (near && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
-      if (!loading && (ctx.test ? camD < 2500 : near && performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
+      if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
       if (!airportLogo && (fn++ % 60) === 0) { const t0 = document.createElement('canvas').getContext('2d'); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; dirty.add('main'); pending = true; } }
       flush();

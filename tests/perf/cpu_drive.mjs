@@ -4,8 +4,9 @@
 //                                [--json out.json] [--prof] [--th 12]
 // ‏?test&realidle — צעדים ידניים בקצב 45 fps (1 או 2 צעדי סימולציה לפריים, כמו הלולאה האמיתית), העבודה הדחויה רצה
 // בתקציב כמו במשחק (לא מתרוקנת בכל צעד), וההתייצבות שאחרי הטעינה מלאה.
-// לכל פריים: wall = כל הפריים (צעדים + עבודה דחויה + ציור); render = ה-frame של render (ב-SwiftShader כולל המתנה ל-GPU
-// בתוכנה); cpu = wall − render (המשחק עצמו, כולל איסופי זבל שקרו בתוכו). הגורם לפריים כבד: המערכות הכבדות, קומפילציות
+// לכל פריים: לפני ואחרי — gl.finish() מחוץ למדידה (ה-GPU בתוכנה מתרוקן, כך שקריאות GL לא מחכות לפריים הקודם);
+// cpu = כל הפריים פחות ה-frame של render (צעדים + עבודה דחויה + איסופי זבל שקרו בתוכם); render = ה-frame של render
+// (ב-SwiftShader ב-high הוא נחסם בתוך קריאות GL, אז הוא נמדד בנפרד; קומפילציות/העלאות — לפי מספר התוכניות/הטקסטורות). הגורם לפריים כבד: המערכות הכבדות, קומפילציות
 // (תוכניות חדשות), גאומטריות/טקסטורות חדשות (העלאות ל-GPU), ואיסוף זבל (ירידה בערימה).
 // ‏--prof — גם פרופיל CDP לכל פריים כבד (הפונקציות הכבדות + קובץ המקור). צריך בנייה בלי כיווץ:
 //   npx vite build --minify false --outDir <dir> ואז TC3D_DIST=<dir>. ‏TC3D_DIST — בנייה אחרת.
@@ -45,26 +46,28 @@ if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSampli
 // כלי עזר בתוך העמוד
 await page.evaluate(({ TH }) => {
   const T = window.__TC3D; const A = (id) => T.api(id);
-  const R = A('render'); const info = R.renderer().info;
+  const R = A('render'); const info = R.renderer().info; const gl = R.renderer().getContext();
   const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
   let acc = 0;
   const S = window.__CD = {
-    frames: [], heavy: [], TH,
+    frames: [], heavy: [], TH, gpuMs: 0,
     last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
     // פריים אחד: 1 או 2 צעדים (45 fps), ומדידה
     frame(label, k) {
       if (k == null) { acc += 60 / 45; k = Math.floor(acc); acc -= k; }
+      gl.finish(); // ה-GPU בתוכנה מתרוקן מחוץ למדידה — קריאות GL בפריים לא מחכות לפריים הקודם
       T.takeTiming();
       const t0 = performance.now();
       T.step(k);
       const wall = performance.now() - t0;
+      const tf = performance.now(); gl.finish(); S.gpuMs += performance.now() - tf;
       const tm = T.takeTiming();
       let u = 0, fr = 0, rf = 0;
       for (const s in tm) { u += tm[s].u; if (s === 'render') rf = tm[s].f; else fr += tm[s].f; }
       const L = S.last;
       const pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
       const gc = h < L.h - 256 * 1024 ? Math.round((L.h - h) / 1048576 * 10) / 10 : 0;
-      const cpu = wall - rf;
+      const cpu = wall - rf; // בלי ה-frame של render: ב-SwiftShader ב-high הוא נחסם בקריאות GL (התור של ה-GPU מתמלא בתוך הפריים)
       const rec = { l: label, t0, wall: +wall.toFixed(2), cpu: +cpu.toFixed(2), rf: +rf.toFixed(2), u: +u.toFixed(2), fr: +fr.toFixed(2), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc };
       S.frames.push([label, rec.cpu, rec.rf, rec.wall, rec.pg, rec.g, rec.tx, gc]);
       if (cpu > S.TH || pg > L.pg || (tx > L.tx && rf > S.TH)) {
@@ -242,10 +245,10 @@ for (const seg of SEGS) {
     for (const h of heavy) {
       const agg = new Map(); let tot = 0;
       for (let k = 0; k < ts.length; k++) {
-        if (ts[k] < h.t0 || ts[k] > h.t0 + h.wall - h.rf * 0) continue;
+        if (ts[k] < h.t0 || ts[k] > h.t0 + h.wall) continue;
         const n = byId.get(profile.samples[k]); if (!n) continue;
         const fn = n.callFrame.functionName;
-        if (fn === '(idle)' || fn === '(program)') continue;
+        if (fn === '(idle)' || fn === '(program)' || (n.callFrame.url === '' && fn !== '(garbage collector)')) continue;
         tot++;
         const key = `${fn || '(anon)'} @ ${srcOf(n.callFrame.url, n.callFrame.lineNumber + 1)}`;
         agg.set(key, (agg.get(key) || 0) + 1);
