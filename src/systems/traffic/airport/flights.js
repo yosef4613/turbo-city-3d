@@ -143,7 +143,7 @@ export function createFlights({ clock }) {
     // "היום": עד 12 שעות קדימה (ההמראות הרחוקות יותר — עוד לא על הלוח)
     const list = flights.filter((f) => !(passengersOnly && f.cargo) && f.t < now + 720).sort((a, b) => a.t - b.t);
     for (const f of list) {
-      const row = { id: f.id, kind: f.kind, time: hhmm(f.t), t: f.t, est: hhmm(f.est), flight: f.flight, code: f.code, num: f.num, airline: f.airline, name: f.name, city: f.city, gate: f.gate, st: f.st, he: STATUS[f.st].he, c: STATUS[f.st].c, cargo: f.cargo, type: f.type, plane: f.plane };
+      const row = { id: f.id, kind: f.kind, time: hhmm(f.t), t: f.t, est: hhmm(f.est), estT: Math.round(f.est), flight: f.flight, code: f.code, num: f.num, airline: f.airline, name: f.name, city: f.city, gate: f.gate, st: f.st, he: STATUS[f.st].he, c: STATUS[f.st].c, cargo: f.cargo, type: f.type, plane: f.plane };
       out[f.kind].push(row);
     }
     return out;
