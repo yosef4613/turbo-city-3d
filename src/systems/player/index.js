@@ -82,6 +82,7 @@ export default function createPlayer() {
     water: (x, z) => {
       const w = W();
       if (!w.isWater(x, z)) return false;
+      if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
       return !Number.isFinite(h) || h < -0.45;
     },

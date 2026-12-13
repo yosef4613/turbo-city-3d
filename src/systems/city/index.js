@@ -91,6 +91,16 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
+  let lhT = -9, lhOn = true;
+  const lighthouseLit = () => {
+    try {
+      const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
+      if (m && typeof m.flag === 'function' && m.flag('lighthouse_lit')) return true;
+      const e = ctx.status('economy') === 'ok' ? ctx.api('economy') : null;
+      if (e && typeof e.unlocked === 'function') return !!e.unlocked('lighthouse_on');
+      return !m; // בלי מערכת המשימות/הכלכלה (בדיקות העיר) — דולקת כמו קודם
+    } catch { return true; }
+  };
   let mats = null;
   let bvh = null, bvhIds = null;
   let lm = null;
@@ -332,8 +342,8 @@ export default function create() {
     };
   }
   // החלון: מ-m12 בשלב s3 ("הדרך חסומה") ועד ש-m14 (הקפיצה מעל הסלעים) הושלמה
-  // RS_AUTO: החלון לפי המשימות — כבוי עד שתיבדק הקפיצה בפיזיקה (נעצר בגלל תקציב); עכשיו רק ‎?rockslide=1
-  const RS_AUTO = false;
+  // RS_AUTO: החלון לפי המשימות. (r3) הקפיצה נבדקה בפיזיקה: סדאן/טנדר/גרר עם ניטרו עוברים את הערימה (CH3-L-01)
+  const RS_AUTO = true;
   function rockslideWanted() {
     if (rsForce != null) return rsForce;
     if (!RS_AUTO) return false;
@@ -1172,7 +1182,11 @@ export default function create() {
       trApi = ctx.api('traffic');
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
-      if (lm && lm.frame) lm.frame(night, ctx.clock.t, cp);
+      if (lm && lm.frame) {
+        // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
+        if (!(Math.abs(ctx.clock.t - lhT) < 1)) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
+        lm.frame(night, ctx.clock.t, cp, lhOn);
+      }
     },
     save: () => (props ? { broken: props.save() } : {}),
     load(slice) { if (props && slice && slice.broken) props.restore(slice.broken); },

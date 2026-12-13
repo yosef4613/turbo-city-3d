@@ -10,7 +10,8 @@ import * as THREE from 'three';
 
 export const SPEC = {
   // ערימת הסלעים: מרכז, כיוון הכביש (רדיאנים, ב-xz: 0 = ‎+x), אורך לאורך הכביש ורוחב לרוחבו
-  rocks: { x: 3389, z: 666.5, dir: Math.PI, len: 22, wid: 22, n: 34, seed: 7 },
+  // (r3) ערימה קצרה צמוד אחרי קצה הרמפה (3418): בגרר/טנדר מגיעים ל-60–75 קמ"ש בעלייה ועפים ~15 מ' — הערימה הישנה (22 מ', 20 מ' אחרי הקצה) לא הייתה עבירה
+  rocks: { x: 3409, z: 667.5, dir: Math.PI, len: 8.5, wid: 22, n: 26, seed: 7 },
   // הרמפה: התחלה (על הקרקע), כיוון הנסיעה, אורך, גובה הקצה, רוחב. 12° ≈ ‎atan(2.1/10)
   ramp: { x: 3428, z: 668.5, dir: Math.PI + 0.06, len: 10, rise: 2.1, wid: 5 },
 };
@@ -85,7 +86,8 @@ export function createRockslide(env, spec = SPEC) {
   // ---------- התנגשות: 3 רצועות לרוחב הכביש (קופסאות מיושרות לצירים סביב רצועה מסובבת — הערימה לאורך x) ----------
   const boxes = [];
   const gC = env.H(R.x, R.z);
-  const topY = Math.max(gC + 1.6, ...rocksTop.map((y) => Math.min(y, gC + 2.6)));
+  // גובה ההתנגשות נמוך מהאבנים הגבוהות (רכב שעף מעליהן לא "נתפס" בקצה); עדיין חוסם נסיעה רגילה
+  const topY = gC + 1.3;
   for (let j = 0; j < 3; j++) {
     const b0 = -R.wid / 2 + (j * R.wid) / 3, b1 = b0 + R.wid / 3;
     const pts = [[-R.len * 0.42, b0], [R.len * 0.42, b0], [R.len * 0.42, b1], [-R.len * 0.42, b1]].map(([a, b]) => [R.x + cu * a + cv * b, R.z + su * a + sv * b]);
