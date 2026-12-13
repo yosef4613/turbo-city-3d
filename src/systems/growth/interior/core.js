@@ -1,5 +1,5 @@
 // מוסך טורבו גדל — מנוע הפנים המשותף (בקשת הבעלים: "למוסך שזה המרכז של המשחק חייב לכל רמה עיצוב פנים מדויק מאוד").
-// כמו הטרמינל והבית: נכנסים ברגל (E ליד הדלת; או מרכב שעצר ליד הכניסה), מסך מעבר קצר, ובפנים — הליכה במבט עיניים
+// כמו הטרמינל והבית: נכנסים ברגל (F ליד הדלת; ברכב F פותח את תפריט המוסך — ui/places.js), מסך מעבר קצר, ובפנים — הליכה במבט עיניים
 // (חצים/WASD, Shift ריצה, עכבר) עם התנגשות בקירות (קטעים עם עובי) וברהיטים (מלבנים). הפנים נבנה רק בכניסה ומשוחרר ביציאה;
 // בפנים מציירים רק את שכבת המוסך (render.setInterior(GARAGE_LAYER)); השחקן נשאר ליד הדלת מבחוץ בלי שליטה, והמצלמה שלנו.
 //
@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { createKit } from './kit.js';
 
 export const GARAGE_LAYER = 8;
-const DOOR_R = 3.6, CAR_R = 14;
+const DOOR_R = 1.7; // צמוד לדלת: מי שיוצא מהרכב ליד המוסך מקבל קודם את תפריט המוסך (F), ולפנים — הולכים עד הדלת
 const R = 0.27, CS = 6;
 const WARM = new THREE.Color(1, 0.9, 0.78);
 
@@ -150,7 +150,7 @@ export function createInteriors(ctx, places) {
       buildMs = Math.round(performance.now() - t0);
       ov.close(Math.max(0, 700 - buildMs));
       ctx.emit('growth:interior', { place: pl.id, stage: pl.stage, inside: true, ms: buildMs, tris: K.stats().tris });
-      setTimeout(() => toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, E — פעולה ליד שולחן או כלי', 'garage', 5200), 900);
+      setTimeout(() => toast((B.title || pl.name) + ' · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד שולחן או כלי', 'garage', 5200), 900);
       return true;
     } catch (e) {
       lastErr = e && e.message;
@@ -203,12 +203,10 @@ export function createInteriors(ctx, places) {
     let best = null, bd = 1e9;
     for (const pl of places()) { const d = Math.hypot(p.x - pl.door.x, p.z - pl.door.z); if (d < bd) { bd = d; best = pl; } }
     if (!best || bd > 60) { if (hintKey) hint(null); return; }
+    // ברגל ליד הדלת: F — להיכנס (ההנחיה שלנו גוברת על תפריט המקום, כמו בבית ובטרמינל). ברכב — F פותח את תפריט המוסך (ui/places.js)
     if (mode === 'foot' && bd < DOOR_R) {
-      hint({ keys: ['E'], text: 'להיכנס — ' + best.name });
-      if (ctx.input.pressed('action') && was === 'foot') enter(best);
-    } else if (mode === 'drive' && bd < CAR_R && Math.abs(p.kmh || 0) < 5) {
-      hint({ keys: ['E'], text: 'להיכנס ברגל — ' + best.name });
-      if (ctx.input.pressed('action')) enter(best);
+      hint({ keys: ['F'], text: 'להיכנס — ' + best.name, sub: 'הפנים של המוסך' });
+      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume && ctx.input.consume('action'); enter(best); }
     } else if (hintKey) hint(null);
   }
   function stepIn(dt) {
@@ -218,8 +216,9 @@ export function createInteriors(ctx, places) {
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     const a = nearestAction(W.st.x, W.st.z);
     if (a) {
-      hint({ keys: ['E'], text: a.text });
+      hint({ keys: ['F'], text: a.text });
       if (input.pressed('action') || (a.exit && input.pressed('use'))) {
+        if (input.consume) input.consume('action');
         if (a.exit) exit();
         else { try { const msg = a.run ? a.run(runCtx()) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
       }
