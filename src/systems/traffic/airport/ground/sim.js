@@ -34,7 +34,7 @@ export function createGroundSim({ layout, rng, emit }) {
   const tas = new Map();   // plane.id → סבב
   const seen = new Map();  // plane.id → השלב הקודם
   let serial = 0, simT = 0, lastPlanes = [];
-  const stats = { turnarounds: 0, bagsDown: 0, bagsUp: 0, fuelled: 0, catered: 0, pushes: 0, paxDown: 0, paxUp: 0, bagTrainsIn: 0, conflicts: 0 };
+  const stats = { playerJobs: 0, turnarounds: 0, bagsDown: 0, bagsUp: 0, fuelled: 0, catered: 0, pushes: 0, paxDown: 0, paxUp: 0, bagTrainsIn: 0, conflicts: 0 };
 
   // ---------- חניון הכלים (מערב הרחבה, בין עמדות המטען לטרמינל): כלים חונים כשהם לא בעבודה ----------
   const DEPOT = (() => {
@@ -194,6 +194,8 @@ export function createGroundSim({ layout, rng, emit }) {
       bags: { down: 0, up: 0, nDown: 0, nUp: 0 }, veh: {}, workers: [], pushReq: false, push: null, gone: false };
     tas.set(p.id, ta);
     stats.turnarounds++;
+    const pc = pending.get(p.id);
+    if (pc) { pending.delete(p.id); ta.player = { name: pc.name, kind: pc.kind }; if (PJ && PJ.plane === p) { PJ.ta = ta; PJ.wait = false; PJ.veh.ta = ta; PJ.veh.sv = P.svc[pc.name]; } }
     const nB = 14 + Math.floor(rand() * 10);   // מזוודות (n+n: אותה כמות יורדת ועולה)
     ta.bags.nDown = nB; ta.bags.nUp = nB;
     // לוח הזמנים
@@ -229,6 +231,7 @@ export function createGroundSim({ layout, rng, emit }) {
 
   function dispatch(ta, name, sv) {
     if (ta.gone || ta.veh[name] || ta.done[name]) return;
+    if (ta.player && ta.player.name === name) return;   // השחקן עושה את השירות הזה (עבודת שירותי קרקע)
     const kind = sv.kind;
     let slot = null;
     if (kind === 'bus') { idleBus.busy++; }
@@ -281,7 +284,7 @@ export function createGroundSim({ layout, rng, emit }) {
     if (v.kind === 'push' || !sv.leave) { v.state = 'gone'; return; }
     drive(v, legsOf(sv.leave), () => {
       v.state = 'gone';
-      if (sv.toDoor) { stats.bagTrainsIn++; emit && emit('airport:bags', { stand: ta.stand.id, plane: ta.id, n: ta.bags.down, dir: 'in' }); }
+      if (sv.toDoor) { stats.bagTrainsIn++; emit && emit('airport:bags', { stand: ta.stand.id, plane: ta.id, n: ta.bags.down, dir: 'in', gate: ta.stand.gate || (ta.stand.cargo ? null : 8) }); }  // gate — לסרט הכבודה בטרמינל (המרוחקות → כמו שער 8; מטען — null)
     });
   }
 
@@ -481,6 +484,7 @@ export function createGroundSim({ layout, rng, emit }) {
     const ta = tas.get(p.id);
     if (!ta || ta.pushReq) return !!ta;
     ta.pushReq = true; ta.tReq = simT;
+    if (ta.player && ta.player.name === 'push') { rampAgent(ta, 'clear'); return true; }   // הגורר — של השחקן
     const sv = ta.P.svc.push;
     const slot = takeSlot('push');
     const v = newVehicle('push', ta, sv, { name: 'push', slot });
@@ -501,6 +505,7 @@ export function createGroundSim({ layout, rng, emit }) {
   function pushReady(p) {
     const ta = tas.get(p.id);
     if (!ta) return true;
+    if (ta.player && ta.player.name === 'push') return !!(PJ && PJ.ta === ta && PJ.phase === 'hooked' && ta.cleared);
     return !!(ta.push && ta.push.state === 'hooked' && ta.cleared);
   }
   function ready(p) { const ta = tas.get(p.id); return !ta || ta.ready; }
@@ -515,7 +520,7 @@ export function createGroundSim({ layout, rng, emit }) {
     // איש עם אוזניות הולך ליד האף בזמן הדחיפה
     const w = ta.headset;
     if (w && !w.gone) w.follow = (me) => {
-      const v = ta.push; if (!v || v.state !== 'push') return false;
+      const v = PJ && PJ.ta === ta && PJ.kind === 'push' ? PJ.veh : ta.push; if (!v || (v.state !== 'push' && !v.player)) return false;
       const c = Math.cos(v.h), s = Math.sin(v.h);
       me.x = v.x + 2.6 * c + 1.0 * s; me.z = v.z + 2.6 * s - 1.0 * c; me.h = v.h; me.pose = p.phase === 'pushback' && p.v > 0.1 ? 'walk' : 'stand';
       return true;
@@ -542,7 +547,9 @@ export function createGroundSim({ layout, rng, emit }) {
     }
   }
   function onPushEnd(p) {
-    const ta = tas.get(p.id); if (!ta || !ta.push) return;
+    const ta0 = tas.get(p.id);
+    if (ta0 && PJ && PJ.ta === ta0 && PJ.kind === 'push') { PJ.phase = 'done'; stats.pushes++; stats.playerJobs++; ta0.gone = true; const w = ta0.headset; if (w && !w.gone) { w.follow = null; walkTo(w, [[w.x, ZR - 2], [ta0.P.staffDoor.x, ta0.P.staffDoor.z]], () => { w.gone = true; }); } return; }
+    const ta = ta0; if (!ta || !ta.push) return;
     ta.push.detach = true;
     const w = ta.headset;
     if (w && !w.gone) { w.follow = null; const D = ta.P.staffDoor; setTimeoutW(w, 4, () => walkTo(w, [[w.x, ZR - 2], [D.x + 2, ZR - 2], [D.x, D.z]], () => { w.gone = true; })); }
@@ -556,6 +563,130 @@ export function createGroundSim({ layout, rng, emit }) {
     if (k >= 1) { v.state = 'leave'; v.li = 0; v.s = 0; v.v = 0; v.then = () => { v.state = 'gone'; }; }
   };
 
+  // ---------- עבודת "שירותי קרקע": השחקן נוהג באחד הכלים ----------
+  // claim(kind) — בוחר מטוס אמיתי שצריך עכשיו את השירות ושומר אותו לשחקן (הכלי האוטומטי לא נשלח):
+  //   'fuel' — לתדלק (המכלית מול הכנף), 'bags' — לפרוק מזוודות לעגלות ולהביא לדלת הכבודה, 'push' — לדחוף מטוס מהשער.
+  // player(pose) — בכל צעד מהמשימה: { x, z, h, v } של הרכב של השחקן; מחזיר { phase, pct, target, pose? }.
+  //   phase: 'drive' (לנסוע ליעד) → 'work' (תדלוק / פריקה) → 'deliver' (מזוודות לדלת) / 'wait' (הגורר מחכה לאישור)
+  //   → 'hooked' (הגורר צמוד לגלגל האף — pose: איפה הרכב צריך להיות) → 'done'.  release() — ביטול (הכלי האוטומטי חוזר לעבודה).
+  let PJ = null;
+  const pending = new Map();   // plane.id → { name, kind } — שירות שהשחקן לקח למטוס שעוד לא הגיע לעמדה
+  const KIND_OF = { fuel: 'fuel', bags: 'train', push: 'push' };
+  function claim(kind) {
+    if (PJ) release();
+    const name = kind === 'bags' ? 'unload' : kind;
+    let best = null;
+    for (const ta of tas.values()) {
+      if (ta.gone || ta.player || ta.done[name]) continue;
+      const p = ta.plane;
+      if (kind === 'push') {
+        if (p.phase !== 'parked' || !ta.ready) continue;
+        if (ta.push && ta.push.state !== 'drive' && ta.push.state !== 'pivot' && ta.push.state !== 'hooked') continue;
+        const sc = (ta.pushReq ? 1e6 : 0) + p.t;   // מי שכבר ממתין לגורר — קודם
+        if (!best || sc > best.sc) best = { ta, sc };
+        continue;
+      }
+      const sv = ta.P.svc[name]; if (!sv || ta.veh[name]) continue;
+      if (p.phase !== 'parked' && p.phase !== 'docking') continue;
+      const wait = sv.at - ta.t;              // עוד כמה שנ׳ השירות מתחיל
+      if (wait < -20 || wait > 260) continue;
+      const sc = -Math.abs(wait - 60);
+      if (!best || sc > best.sc) best = { ta, sc };
+    }
+    // אין מטוס חונה שצריך את השירות עכשיו — מטוס שבדרך לעמדה (בגישה / בהסעה): השחקן מחכה לו ליד העמדה
+    if (!best && kind !== 'push' && lastPlanes) {
+      let arr = null;
+      for (const p of lastPlanes) {
+        if (!p.stand || tas.has(p.id) || !['approach', 'flare', 'rollout', 'taxi_in'].includes(p.phase)) continue;
+        if (pending.has(p.id)) continue;
+        const P0 = planFor(p.stand, p.type, standOriginZ(p.stand, p.type), C);
+        if (!P0.svc[name]) continue;
+        const sc = p.phase === 'taxi_in' ? 3 : p.phase === 'approach' ? 1 : 2;
+        if (!arr || sc > arr.sc) arr = { p, P0, sc };
+      }
+      if (!arr) return null;
+      const sv0 = arr.P0.svc[name], pos0 = sv0.pos;
+      pending.set(arr.p.id, { name, kind });
+      PJ = { kind, name, ta: null, plane: arr.p, phase: 'drive', t: 0, target: { x: pos0.x, z: pos0.z, h: pos0.h }, veh: null, trail: [], pct: 0, wait: true };
+      PJ.veh = { id: 'GP' + (++serial), kind: KIND_OF[kind], player: true, ta: null, sv: sv0, name, legs: [], x: pos0.x, z: pos0.z, h: pos0.h, v: 0, state: 'player', anim: { lift: 0, ramp: 0, hose: 0, pivot: 0, doors: 0 }, carts: kind === 'bags' ? [0, 0] : [], scale: sv0.scale || 1, crew: [], t: 0 };
+      const s0 = arr.p.stand;
+      return { kind, plane: arr.p.id, type: arr.p.type, stand: s0.id, standName: s0.name, gate: s0.gate || null, target: { ...PJ.target }, arriving: true,
+        door: { x: C.bagDoor.x, z: C.bagDoor.z + 3 }, depot: { x: C.gate.x, z: C.gate.z - 18, h: Math.PI } };
+    }
+    if (!best) return null;
+    const ta = best.ta, sv = ta.P.svc[name];
+    if (kind === 'push' && ta.push) { const v = ta.push; ta.push = null; ta.veh.push = null; v.ta = null; v.state = 'leave'; drive(v, legsOf([{ pts: [[v.x, v.z], [v.x, ZR], [C.gate.x - 6, ZR]], r: 4 }]), () => { v.state = 'gone'; }); }
+    ta.player = { name, kind };
+    const pos = sv.pos;
+    PJ = { kind, name, ta, phase: kind === 'push' && !ta.pushReq ? 'drive' : 'drive', t: 0, target: { x: pos.x, z: pos.z, h: pos.h }, veh: null, trail: [], pct: 0 };
+    const veh = { id: 'GP' + (++serial), kind: KIND_OF[kind], player: true, ta, sv, name, legs: [], x: pos.x, z: pos.z, h: pos.h, v: 0, state: 'player', anim: { lift: 0, ramp: 0, hose: 0, pivot: 0, doors: 0 }, carts: kind === 'bags' ? [0, 0] : [], scale: sv.scale || 1, crew: [], t: 0 };
+    PJ.veh = veh;
+    const s = ta.stand;
+    return { kind, plane: ta.id, type: ta.type, stand: s.id, standName: s.name, gate: s.gate || null, target: { ...PJ.target },
+      door: { x: C.bagDoor.x, z: C.bagDoor.z + 3 }, depot: { x: C.gate.x, z: C.gate.z - 18, h: Math.PI } };
+  }
+  function release() {
+    if (!PJ) return;
+    if (PJ.plane) pending.delete(PJ.plane.id);
+    const ta = PJ.ta;
+    if (ta && ta.player) {
+      ta.player = null;
+      // השירות לא נעשה — הכלי האוטומטי יוצא מיד (אם עוד צריך)
+      if (!ta.gone && !ta.done[PJ.name] && PJ.name !== 'push') { const sv = ta.P.svc[PJ.name]; if (sv) dispatch(ta, PJ.name, sv); }
+      if (PJ.name === 'unload' && PJ.veh && PJ.veh.carts) { /* המזוודות שכבר ירדו נשארות */ }
+    }
+    PJ = null;
+  }
+  function stepPlayer(pose, dt) {
+    if (!PJ) return null;
+    const P = PJ, v = P.veh, ta = P.ta;
+    P.t += dt;
+    if (pose && P.phase !== 'hooked') {
+      v.x = pose.x; v.z = pose.z; v.h = pose.h; v.v = pose.v || 0;
+      // עקבות (לעגלות שנגררות אחרי הטרקטור)
+      const last = P.trail[P.trail.length - 1];
+      if (!last || Math.hypot(last.x - v.x, last.z - v.z) > 0.4) { P.trail.push({ x: v.x, z: v.z, h: v.h, s: last ? last.s + Math.hypot(last.x - v.x, last.z - v.z) : 0 }); if (P.trail.length > 200) P.trail.shift(); }
+      v.trail = { pts: P.trail, s0: 0 }; v.ts = P.trail.length ? P.trail[P.trail.length - 1].s : 0;
+    }
+    if (!ta) {   // המטוס עוד בדרך לעמדה — מחכים לו (הזמן לא רץ)
+      if (!P.plane || P.plane.phase === 'gone' || !P.plane.stand) { P.phase = 'done'; P.lost = true; return { phase: 'lost', pct: 0, target: P.target, plane: P.plane ? P.plane.id : null, planePhase: 'gone', wait: true }; }
+      return { phase: P.phase, pct: 0, target: P.target, pose: null, plane: P.plane.id, planePhase: P.plane.phase, wait: true };
+    }
+    const near = (r, ang) => Math.hypot(v.x - P.target.x, v.z - P.target.z) < r && Math.abs(v.v) < 1.2 && (ang == null || Math.abs(dAng(v.h, P.target.h)) < ang);
+    if (P.kind === 'fuel') {
+      if (P.phase === 'drive' && near(4, 0.5)) { P.phase = 'work'; P.t = 0; v.state = 'work'; }
+      if (P.phase === 'work') {
+        if (!near(5.5)) { P.phase = 'drive'; v.anim.hose = 0; v.state = 'player'; }
+        else { if (P.t > 3) v.anim.hose = Math.min(1, v.anim.hose + dt / 3); P.pct = Math.min(1, P.t / 24); if (P.pct >= 1) { P.phase = 'done'; v.anim.hose = 0; ta.done.fuel = true; stats.fuelled++; stats.playerJobs++; ta.player = null; } }
+      }
+    } else if (P.kind === 'bags') {
+      if (P.phase === 'drive' && near(4.5)) { P.phase = 'work'; P.t = 0; v.state = 'work'; v.t = 0; v.name = 'unload'; v.sv = ta.P.svc.unload; }
+      if (P.phase === 'work') {
+        if (!near(6)) { P.phase = 'drive'; v.state = 'player'; }
+        else {
+          v.t += dt; stepBags(v, dt);
+          P.pct = ta.bags.nDown ? ta.bags.down / ta.bags.nDown : 1;
+          if (ta.bags.down >= ta.bags.nDown && !(v.flying && v.flying.length)) { P.phase = 'deliver'; v.state = 'player'; ta.done.unload = true; P.target = { x: C.bagDoor.x, z: C.bagDoor.z + 3, h: 0 }; }
+        }
+      }
+      if (P.phase === 'deliver' && Math.hypot(v.x - P.target.x, v.z - P.target.z) < 9) {
+        P.phase = 'done'; stats.bagTrainsIn++; stats.playerJobs++; ta.player = null; v.carts = [0, 0];
+        emit && emit('airport:bags', { stand: ta.stand.id, plane: ta.id, n: ta.bags.down, dir: 'in', gate: ta.stand.gate || (ta.stand.cargo ? null : 8), player: true });
+      }
+    } else if (P.kind === 'push') {
+      const p = ta.plane;
+      const pp = ta.P.svc.push;
+      if (P.phase === 'drive' && near(3, 0.6)) { P.phase = 'hooked'; v.state = 'player'; }
+      if (P.phase === 'hooked') {
+        const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
+        v.x = p.nx + fx * pp.off; v.z = p.nz + fz * pp.off; v.h = wrapA(p.heading + Math.PI);
+        P.pose = { x: v.x, z: v.z, h: v.h };
+      }
+      P.pct = p.phase === 'pushback' ? 0.5 : p.phase === 'start' ? 1 : P.phase === 'hooked' ? 0.1 : 0;
+    }
+    return { phase: P.phase, pct: P.pct, target: P.target, pose: P.pose || null, plane: ta.id, planePhase: ta.plane.phase, wait: P.phase === 'drive' && ta.t < (ta.P.svc[P.name] ? ta.P.svc[P.name].at - 30 : 0) };
+  }
+
   // ---------- ציור: מה יש בעולם עכשיו ----------
   const _carts = [];
   /** visit(cb): cb(type, data) לכל דבר שצריך לצייר. type: 'veh' | 'cart' | 'item' | 'worker' | 'bag' | 'hose' */
@@ -566,7 +697,8 @@ export function createGroundSim({ layout, rng, emit }) {
       else cb('veh', { kind: s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: 1 });
     }
     if (!idleBus.busy) cb('veh', { kind: 'bus', x: idleBus.x, z: idleBus.z, h: idleBus.h, anim: null, scale: 1 });
-    for (const v of vehicles) {
+    const list = PJ && PJ.veh && PJ.phase !== 'done' ? [...vehicles, PJ.veh] : vehicles;
+    for (const v of list) {
       if (v.state === 'gone') continue;
       if (v.kind === 'train') {
         cb('veh', { kind: 'tug', x: v.x, z: v.z, h: v.h });
@@ -630,6 +762,8 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const v of vehicles) if (v.state === 'pivot2') _pivot2(v, dt);
     },
     ready, readyIn, requestPush, pushReady, clearFor, visit, C, depot: DEPOT,
+    job: { claim, release, step: stepPlayer, active: () => (PJ ? { kind: PJ.kind, phase: PJ.phase, plane: PJ.ta ? PJ.ta.id : PJ.plane.id, pct: PJ.pct, target: { ...PJ.target }, planePhase: (PJ.ta ? PJ.ta.plane : PJ.plane).phase } : null),
+      prefer: (p) => !!(PJ && PJ.kind === 'push' && PJ.ta.plane === p) },
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};

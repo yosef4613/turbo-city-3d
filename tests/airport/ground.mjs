@@ -179,6 +179,8 @@ if (!NODE_ONLY) {
     ok('מזוודות על המסוע, רכבות נכנסו לדלת הכבודה', rec.bagsOnBelt > 0 && rec.end.stats.bagsDown > 20 && rec.end.stats.bagsUp > 20 && rec.end.stats.bagTrainsIn >= 1, JSON.stringify(rec.end.stats));
     const FD = rec.fids;
     ok('לוח הטיסות: שורות מהטיסות האמיתיות, הסטטוס תואם לשלב של המטוס', FD.rows > 40 && FD.bad.length === 0 && ['ontime', 'atgate'].every((k) => FD.st[k] > 0) && (FD.st.gone > 0 || FD.st.dep > 0) && (FD.st.landed > 0 || FD.st.approach > 0), JSON.stringify({ rows: FD.rows, st: FD.st, bad: FD.bad.slice(0, 3) }));
+    const term = await page.evaluate(() => { const g = window.__TC3D.api('render').scene().getObjectByName('airport-city'); const t = g && g.userData.airport && g.userData.airport.terminal; return t ? { n: t.flights(), live: t.liveFlights ? t.liveFlights() : -1 } : null; });
+    ok('הלוח בתוך הטרמינל (ומסכי השערים) מהטיסות האמיתיות', term && term.live > 0 && term.live === term.n, JSON.stringify(term));
     ok('לוח הטיסות: ההמראה = מספר הנחיתה + 1, אותה חברה', FD.pairs > 0 && FD.pairBad.length === 0, `${FD.pairs} זוגות ${JSON.stringify(FD.pairBad.slice(0, 2))}`);
     ok('0 הפרות: אף כלי לא בתוך מטוס', rec.viol.length === 0, JSON.stringify(rec.viol.slice(0, 2)));
     // תקציב הציור של שירותי הקרקע (המצלמה מעל הרחבה; רחוק — מוסתר)

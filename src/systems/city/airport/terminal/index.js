@@ -6,7 +6,7 @@
 // והמצלמה שלנו. בפנים מציירים רק את הפנים: render.setInterior(שכבה) — המצלמה רואה רק את שכבת הטרמינל (ובלי מעבר הצל).
 // החיבור: שורה אחת ב-airport/index.js (withTerminal), ו-city.api.terminal() לבדיקות.
 import * as THREE from 'three';
-import { makePlan, schedule, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
+import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { buildTerminal } from './build.js';
 import { createTerminalMaterial, createTerminalUniforms, createGlass, nightFactor } from './material.js';
 import { createLabels, createBoard, signGeometry } from './labels.js';
@@ -26,6 +26,15 @@ const MIN_SHOW = 1100;  // מסך המעבר — לפחות (מ"ש)
 export function withTerminal(lm, { L, ctx, world }) {
   const P = makePlan(L);
   const flights = schedule(P.gates);
+  // הטיסות האמיתיות (traffic/airport/flights.js — כל 2 שנ׳): מחליפים את התוכן של אותו מערך (הלוח, מסכי השערים והפעולות
+  // קוראים ממנו); עד שמגיע האירוע הראשון — לוח הזמנים הקבוע
+  try {
+    ctx.on('airport:flights', (e) => {
+      const list = liveFlights(e, ctx.clock ? ctx.clock.tod : 12);
+      if (!list) return;
+      flights.length = 0; flights.push(...list);
+    });
+  } catch { /* מתעלמים */ }
   const doorW = { x: P.OX, z: P.OZ - 1.6, heading: 0 };       // מבחוץ, מול הדלת (פונים צפונה ביציאה)
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
@@ -460,6 +469,7 @@ export function withTerminal(lm, { L, ctx, world }) {
       return { inside: state === 'in', buildMs, ms: T.ms, tris: T.tris, people: T.people.count(), logos: T.labels.logos(), flights: flights.length, calls: r ? r.info.render.calls : null, frameTris: r ? r.info.render.triangles : null };
     },
     flights: () => flights.length,
+    liveFlights: () => flights.filter((f) => f.live).length,   // כמה מהטיסות בלוח הן מהשדה החי (airport:flights)
   };
   lm.airport.terminal = tapi;
   return tapi;
