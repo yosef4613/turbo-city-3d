@@ -199,23 +199,36 @@ export function buildExtras({ world, env, ctx, safe }) {
     C.box(0, -3.1, 0, 2.4, 2.6, 2.5, 0, col('#E8F0F6'), [K.CURTAIN, 7401, 2.5, 1], { topCol: col('#F05A4A'), bottom: true, bays: 1.2 });
     C.box(0, -0.6, 0, 0.25, 0.25, 0.6, 0, steel, [K.PLAIN, 0, 3, 0]);
     C.box(0, -3.25, 0, 2.2, 2.3, 0.12, 0, col('#FFF0C8'), [K.LAMP, 0, 3, 0], { noTop: true });
-    const cabins = new THREE.InstancedMesh(C.build(), env.mats.facade, 24);
-    cabins.name = 'beach-wheel-cabins'; cabins.castShadow = false; cabins.receiveShadow = false; cabins.userData.tcShadowSet = true;
-    cabins.frustumCulled = false;
+    // רשת אחת רגילה (לא instanced — בלי תוכנית שיידר נוספת): 24 עותקים של התא; בכל פריים רק המיקומים זזים (התאים זקופים)
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Wd.ang);
+    const tpl = C.build(); tpl.applyQuaternion(q);
+    const NC = 24, nv = tpl.attributes.position.count;
+    const cg = new THREE.BufferGeometry();
+    for (const name of Object.keys(tpl.attributes)) {
+      const a = tpl.attributes[name], arr = new a.array.constructor(a.array.length * NC);
+      for (let k = 0; k < NC; k++) arr.set(a.array, k * a.array.length);
+      cg.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    }
+    const cpos = cg.attributes.position, base = tpl.attributes.position.array;
+    cpos.setUsage(THREE.DynamicDrawUsage);
     const hub = new THREE.Vector3(cx, hy, cz);
-    const m = new THREE.Matrix4(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
+    cg.boundingSphere = new THREE.Sphere(hub.clone(), Rr + 6);
+    const cabins = new THREE.Mesh(cg, env.mats.facade);
+    cabins.name = 'beach-wheel-cabins'; cabins.castShadow = false; cabins.receiveShadow = false; cabins.userData.tcShadowSet = true;
+    cabins.matrixAutoUpdate = false;
+    const m = new THREE.Matrix4(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1), rx = new THREE.Matrix4();
     const set = (th) => {
       // החישוק: סיבוב סביב הציר (u בעולם), מסביב לרכזת
-      m.compose(hub, q, s1).multiply(new THREE.Matrix4().makeRotationX(th));
+      m.compose(hub, q, s1).multiply(rx.makeRotationX(th));
       rim.matrix.copy(m); rim.matrixWorldNeedsUpdate = true;
-      for (let k = 0; k < 24; k++) {
-        const a = (k / 24) * Math.PI * 2 - th; // אותו כיוון כמו החישוק (RotX)
+      const P = cpos.array;
+      for (let k = 0; k < NC; k++) {
+        const a = (k / NC) * Math.PI * 2 - th; // אותו כיוון כמו החישוק (RotX)
         v.set(0, Math.sin(a) * Rr, Math.cos(a) * Rr).applyQuaternion(q).add(hub);
-        cabins.setMatrixAt(k, new THREE.Matrix4().compose(v, q, s1));
+        const o = k * nv * 3;
+        for (let i = 0; i < nv * 3; i += 3) { P[o + i] = base[i] + v.x; P[o + i + 1] = base[i + 1] + v.y; P[o + i + 2] = base[i + 2] + v.z; }
       }
-      cabins.instanceMatrix.needsUpdate = true;
-      cabins.computeBoundingSphere();
+      cpos.needsUpdate = true;
     };
     set(0);
     parts.wheel = { rim, cabins, set, x: cx, z: cz };
