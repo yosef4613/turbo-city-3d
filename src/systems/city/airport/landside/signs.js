@@ -266,11 +266,13 @@ export function createLandsideSigns(ctx, S) {
         for (const [cell, ids] of Object.entries(WITH_LOGO)) { const n = ids.filter((id) => logoOf(id)).length; if (n !== (seen[cell] || 0)) { seen[cell] = n; dirty.add(cell); } }
         if (brandSeen < 2) { const t0 = probeG(); /* r3-perf3: קנבס בדיקה אחד (היה חדש כל 45 פריימים) */ const ok = ['airport', 'rental'].filter((id) => drawBrand(t0, id, 'logo', 0, 0, 4, 4)).length; if (ok !== brandSeen) { brandSeen = ok; for (const c of WITH_BRAND) dirty.add(c); } }
       }
+      // r3-perf3: תא אחר תא עד ~1.5 מ"ש לפריים (לפחות אחד); קודם — כל התאים בפריים אחד (עד ~40 מ"ש כשהלוגואים נטענו),
+      // והמיפמפים — רק אחרי שכולם צוירו
       if (dirty.size) {
-        for (const k of dirty) { paint(k); const r = CELLS[k]; patcher.patch(...r); }
-        dirty.clear();
+        const t0 = performance.now();
+        for (const k of dirty) { paint(k); const r = CELLS[k]; patcher.patch(...r); dirty.delete(k); if (performance.now() - t0 > 1.5) break; }
       }
-      if (patcher.stale()) patcher.mips();
+      if (!dirty.size && patcher.stale()) patcher.mips();
     },
     dispose() { patcher.dispose(); tex.dispose(); },
   };

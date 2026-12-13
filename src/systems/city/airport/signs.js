@@ -370,6 +370,9 @@ export function buildSigns(L, env, ctx, world) {
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
       // r3-perf3: קנבס בדיקה אחד (היה קנבס חדש כל 60 פריימים עד שהלוגו נטען)
       if (!airportLogo && (fn++ % 60) === 0) { const t0 = probeG(); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; dirty.add('main'); pending = true; } }
+      // r3-perf3: השלטים מוסתרים (רחוק מהשדה — index.js) — לא מציירים: אירועי airport:flights מגיעים כל הזמן, וכל
+      // ציור של הלוח הוא 6–10 מ"ש. התאים נשארים מסומנים ומצוירים כשחוזרים לטווח (תא לפריים)
+      if (started && !mesh.visible) return;
       flush();
     },
     dispose() { patcher.dispose(); },
