@@ -242,7 +242,7 @@ try {
     for (let i = 0; i < 10; i++) { T.step(120); await new Promise((r) => setTimeout(r, 30)); }
     return Gr.fleet();
   });
-  ok('הצי של טורבו נוסע ברחובות (שלב 5: עד 5 רכבים)', fl && fl.want === 5 && fl.count >= 2, JSON.stringify(fl));
+  ok('הצי של טורבו נוסע ברחובות (שלב 5: עד 5 רכבים; באיכות נמוכה עד 3)', fl && fl.want === 5 && fl.count >= 2, JSON.stringify(fl));
 
   const errs = await ev(() => window.__TC3D.errors());
   ok('אין שגיאות מערכת', !errs.growth && !errs.world && !errs.ui, JSON.stringify(errs).slice(0, 300));
