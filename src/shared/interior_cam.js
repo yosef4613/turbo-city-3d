@@ -176,7 +176,8 @@ export function createInteriorView(ctx, o) {
     const ce = Math.cos(elev), se = Math.sin(elev);
     const bx = -Math.sin(yaw) * ce, by = se, bz = Math.cos(yaw) * ce;
     v.coll = allow < v.coll ? allow : damp(v.coll, allow, 4, dt);
-    v.dist = Math.max(C.minDist, Math.min(want, v.coll));
+    // לא נכנסים לקיר גם במרחק המינימלי: צמוד מאוד לקיר — המצלמה בציר (והדמות מוסתרת, כמו גוף ראשון)
+    v.dist = Math.max(Math.min(C.minDist, allow), Math.min(want, v.coll));
     v.pos.set(px + bx * v.dist, py + by * v.dist, pz + bz * v.dist);
     // מבט: מעט לפני השחקן ומתחת לראש — כל הגוף בפריים (הראש בשליש העליון, הרגליים מעל תחתית המסך)
     const ahead = 2.0;

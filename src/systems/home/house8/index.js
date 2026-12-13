@@ -234,6 +234,8 @@ export function createHouse8(env) {
     let ms = 0;
     try { ms = mountInterior(int); } catch (e) { ctx.warn('בניית הפנים של בית השחקן נכשלה', e && e.message); unmountInterior(); return false; }
     walker.place(I.entry.x, I.entry.z, 0, 0);
+    // r3-interior-cam: מטר פנימה מהדלת (אם פנוי) — שהמצלמה שמאחור תראה את יוסף כבר ברגע הכניסה
+    for (const d of [1.2, 0.9, 0.6]) if (walker.free(0, I.entry.x, I.entry.z - d)) { walker.place(I.entry.x, I.entry.z - d, 0, 0); break; }
     view = makeView();
     inside = true;
     near.visible = true; far.visible = false; nearGlass.visible = false; sign.visible = false; lod = 'near';
