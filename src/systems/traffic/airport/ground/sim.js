@@ -504,6 +504,8 @@ export function createGroundSim({ layout, rng, emit }) {
     return !!(ta.push && ta.push.state === 'hooked' && ta.cleared);
   }
   function ready(p) { const ta = tas.get(p.id); return !ta || ta.ready; }
+  /** לוח הטיסות: בעוד כמה שניות הסבב בעמדה צפוי להיגמר (0 — מוכן) */
+  function readyIn(p) { const ta = tas.get(p.id); if (!ta || ta.ready) return 0; return Math.max(5, ta.P.S.dwell - ta.t); }
   function onUndock(p) {
     const ta = tas.get(p.id); if (!ta) return;
     // מי שעוד ליד המטוס — יוצא (חשמל, ומה שלא סיים)
@@ -627,7 +629,7 @@ export function createGroundSim({ layout, rng, emit }) {
       update(dt, planes);
       for (const v of vehicles) if (v.state === 'pivot2') _pivot2(v, dt);
     },
-    ready, requestPush, pushReady, clearFor, visit, C, depot: DEPOT,
+    ready, readyIn, requestPush, pushReady, clearFor, visit, C, depot: DEPOT,
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};

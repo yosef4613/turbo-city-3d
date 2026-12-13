@@ -130,7 +130,9 @@ if (!NODE_ONLY) {
     const MIN = FAST ? 11 : 16;
     const rec = await page.evaluate(async (min) => {
       const T = window.__TC3D, G = T.api('render').scene().getObjectByName('airport-ground').userData.ground;
-      const out = { moves: [], viol: [], kinds: {}, marshal: 0, undockReady: [], maxVeh: 0, carts: 0, bagsOnBelt: 0 };
+      const out = { moves: [], viol: [], kinds: {}, marshal: 0, undockReady: [], maxVeh: 0, carts: 0, bagsOnBelt: 0, fids: { rows: 0, bad: [], st: {}, pairs: 0, pairBad: [] } };
+      const ARR_OK = { approach: ['ontime', 'approach', 'late'], flare: ['approach'], rollout: ['landed'], taxi_in: ['landed'], docking: ['atgate'], parked: ['atgate'] };
+      const DEP_OK = { parked: ['ontime', 'board', 'final', 'late'], undock: ['gone'], pushback: ['gone'], start: ['gone'], taxi_out: ['gone'], hold: ['gone'], lineup: ['gone'], roll: ['dep'], rotate: ['dep'], climb: ['dep'] };
       const prev = {};
       for (let sec = 0; sec < min * 60; sec += 2) {
         T.step(120);
@@ -144,6 +146,18 @@ if (!NODE_ONLY) {
           }
           const ta = gs.stands.find((q) => q.plane === p.id);
           if (ta) prev[p.id + 's'] = ta.ready;
+        }
+        // לוח הטיסות: הסטטוס של כל שורה תואם לשלב האמיתי של המטוס; ההמראה = מספר הנחיתה + 1, אותה חברה כמו העטיפה
+        if (sec % 10 === 0 && ap.flights) {
+          const F = ap.flights;
+          for (const [kind, OK] of [['arr', ARR_OK], ['dep', DEP_OK]]) for (const r of F[kind]) {
+            out.fids.rows++; out.fids.st[r.st] = (out.fids.st[r.st] || 0) + 1;
+            const p = ap.planes.find((q) => q.id === r.plane);
+            if (p && OK[p.phase] && !OK[p.phase].includes(r.st) && out.fids.bad.length < 6) out.fids.bad.push([kind, r.flight, r.st, p.phase]);
+            if (p && p.livery.split(':')[0] !== r.airline && out.fids.bad.length < 6) out.fids.bad.push(['livery', r.flight, r.airline, p.livery]);
+            if (!/^\d\d:\d\d$/.test(r.time) || !r.city || !r.he) out.fids.bad.push(['format', JSON.stringify(r).slice(0, 80)]);
+          }
+          for (const a of F.arr) { const d2 = F.dep.find((x) => x.plane === a.plane); if (d2) { out.fids.pairs++; if (d2.num !== a.num + 1 || d2.airline !== a.airline) out.fids.pairBad.push([a.flight, d2.flight]); } }
         }
         const d = G.sim.debug();
         out.maxVeh = Math.max(out.maxVeh, d.vehicles.length);
@@ -163,6 +177,9 @@ if (!NODE_ONLY) {
     ok('בעבודה על הרחבה: מסוע, רכבת מזוודות, מכלית, קייטרינג, גורר', ['belt', 'train', 'fuel', 'cater', 'push'].every((k) => K[k] > 0), JSON.stringify(K));
     ok('המכוון מנפנף למטוס שנכנס', rec.marshal > 0, String(rec.marshal));
     ok('מזוודות על המסוע, רכבות נכנסו לדלת הכבודה', rec.bagsOnBelt > 0 && rec.end.stats.bagsDown > 20 && rec.end.stats.bagsUp > 20 && rec.end.stats.bagTrainsIn >= 1, JSON.stringify(rec.end.stats));
+    const FD = rec.fids;
+    ok('לוח הטיסות: שורות מהטיסות האמיתיות, הסטטוס תואם לשלב של המטוס', FD.rows > 40 && FD.bad.length === 0 && ['ontime', 'atgate'].every((k) => FD.st[k] > 0) && (FD.st.gone > 0 || FD.st.dep > 0) && (FD.st.landed > 0 || FD.st.approach > 0), JSON.stringify({ rows: FD.rows, st: FD.st, bad: FD.bad.slice(0, 3) }));
+    ok('לוח הטיסות: ההמראה = מספר הנחיתה + 1, אותה חברה', FD.pairs > 0 && FD.pairBad.length === 0, `${FD.pairs} זוגות ${JSON.stringify(FD.pairBad.slice(0, 2))}`);
     ok('0 הפרות: אף כלי לא בתוך מטוס', rec.viol.length === 0, JSON.stringify(rec.viol.slice(0, 2)));
     // תקציב הציור של שירותי הקרקע (המצלמה מעל הרחבה; רחוק — מוסתר)
     const budget = await page.evaluate(() => {
