@@ -64,7 +64,8 @@ const talk = {
   },
   begin(M, s, st, E) {
     st.playing = true;
-    if (s.cinematic) E.cinematic(s.cinematic);
+    // קטע מצולם (הדלקת המגדלור, m30.s3): קודם רואים אותו — השיחה מתחילה רק אחריו (דוח ch4-6: converse החליף את המצלמה מיד)
+    if (s.cinematic && !st.cineDone) { E.cinematic(s.cinematic); st.cineT = 6.2; return; }
     const g = { kind: s.kind || 'scene', lines: s.lines || [] };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
@@ -76,7 +77,10 @@ const talk = {
     talk.begin(M, s, st, E);
     return true;
   },
-  tick(M, s, st) { return st.finished ? 'done' : null; },
+  tick(M, s, st, E, dt) {
+    if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
+    return st.finished ? 'done' : null;
+  },
   objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
   target: () => null,
 };
@@ -186,7 +190,21 @@ const deliver = {
 const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
 const race = {
   travel(M, s, st, E) {
-    if (st.phase !== 'gather' || !st.start || D(E.pos(), st.start) <= FAR_START) return false;
+    if (st.phase !== 'gather' || !st.start) return false;
+    // מירוץ סירות והשחקן לא בסירה: לא מקפיצים מכונית לים (דוח ch4-6, m20) — מעלים אותו לסירה של השלב, ורק אז לקו הזינוק
+    if (st.boat && !isBoatVid(E, E.pos().vid)) {
+      const bv = E.ensureRole(M, s.boat || 'boat_motor', null);
+      if (!bv) return false;
+      const P = E.api('player');
+      if (E.pos().vid) P.exit(true);
+      E.api('ui').fade(true, 200);
+      P.enter(bv, true);
+      E.api('ui').fade(false, 500);
+      E.notify('עלית ל' + ((ROLES[s.boat || 'boat_motor'] || {}).name || 'סירה').replace(/^ה/, '') + ' — G שוב לקו הזינוק', { kind: 'ok', urgent: true });
+      E.stepChanged(M);
+      return true;
+    }
+    if (D(E.pos(), st.start) <= FAR_START) return false;
     const h = st.start.heading || 0;
     E.travelTo({ x: st.start.x - Math.sin(h) * 30, z: st.start.z + Math.cos(h) * 30, heading: h });
     return true;
@@ -350,6 +368,7 @@ const race = {
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
   objective(M, s, st, E) {
     if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
+    // (מירוץ סירות כשהשחקן ביבשה — ה-gate של המנוע מראה "היכנס לדולפין"; G מעלה לסירה)
     if (st.phase === 'count') return s.objective;
     if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;
@@ -360,6 +379,12 @@ const race = {
   },
   exit(M, s, st, E) { E.api('player').setControlEnabled(true); },
 };
+
+function isBoatVid(E, vid) {
+  if (!vid) return false;
+  const V = E.api('vehicles'), v = V.get(vid), sp = v && V.spec ? V.spec(v.type) : null;
+  return !!(sp && sp.kind === 'boat');
+}
 
 function densify(pts, step = 25) {
   const out = [pts[0]];
@@ -403,6 +428,9 @@ const chase = {
     st.drv = createDriver(path, { speed: 19 });
     st.close = 0;
     st.far = 0;
+    // המטרה מחכה במקום עד שהשחקן מתקרב (startDist, ברירת מחדל 150 מ') — כמו st.go במעקב; "רחוק מדי" נספר רק אחרי היציאה
+    st.go = false;
+    st.goT = 0;
   },
   tick(M, s, st, E, dt) {
     const p = E.pos();
@@ -415,7 +443,10 @@ const chase = {
     const v = E.vehicle(st.vid);
     if (!v) { st.vid = E.spawnNpc(M, (s.target || {}).car || 'grey_sedan', st.drv.poseAt(st.drv.progress() + 10), { driver: 'ai' }); return null; }
     const d = D(p, v);
-    if (!st.stopped) {
+    if (!st.go && d < (s.startDist || 150)) { st.go = true; E.stepChanged(M); }
+    if (st.go) st.goT += dt;
+    if (!st.go) E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
+    else if (!st.stopped) {
       // המטרה מאטה כשהשחקן רחוק (המרדף נשאר מעניין), ממהרת כשהוא קרוב
       // rubber-band (STUCK #5): השחקן מאחור/תקוע — האפור כמעט עוצר ומחכה לו
       const want = d > 220 ? 6 : d > 150 ? 9 : d > 90 ? 13 : d < 40 ? 20 : 16;
@@ -425,12 +456,13 @@ const chase = {
         if (out.teleport && d > 30) E.api('vehicles').teleport(st.vid, out.teleport);
       } else st.drv.control(v, dt, 0);
     } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
+    if (!st.go) return null;
     if (d < 13) st.close += dt;
     else st.close = Math.max(0, st.close - dt * 0.3);
     if (st.close > 3 || st.hits >= 2 || (st.drv.state.done && d < 25)) { st.stopped = true; return 'done'; }
     const maxD = s.maxDistance || 250;
-    if (!st.saidFar && d > maxD * 0.65 && (st._act || 0) > 6) { st.saidFar = true; if (s.onFar) E.say(M, s.onFar); }
-    if ((st._act || 0) > 10 && d > maxD) st.far += dt;
+    if (!st.saidFar && d > maxD * 0.65 && st.goT > 6) { st.saidFar = true; if (s.onFar) E.say(M, s.onFar); }
+    if (st.goT > 10 && d > maxD) st.far += dt;
     else st.far = 0;
     if (st.far > 4) return { fail: 'lost' };
     return null;
@@ -461,7 +493,7 @@ const chase = {
   },
   objective(M, s, st, E) {
     if (st.mode === 'escape' && s.until !== 'reach') return s.objective + ' · ' + '★'.repeat(E.api('police').wanted() || 0);
-    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'`; }
+    if (st.mode === 'pursue' && st.vid) { const v = E.vehicle(st.vid); if (v) return s.objective + ` · ${Math.round(D(E.pos(), v))} מ'` + (st.go ? '' : ' · התקרב — הוא עוד לא יצא'); }
     return s.objective;
   },
 };
@@ -483,6 +515,8 @@ const follow = {
     st.close = 0;
     st.far = 0;
     st.go = false;
+    // sayAt: שורות לפי ההתקדמות — כשהשחקן מגיע למקום (near, ברדיוס r) או לחלק מהמסלול (at: 0–1). השיעור של שוקי (m27)
+    st.sayAt = (s.sayAt || []).map((x) => ({ ...x, pt: x.near ? E.place(x.near, 'road') : null, said: false }));
   },
   tick(M, s, st, E, dt) {
     const p = E.pos();
@@ -499,6 +533,11 @@ const follow = {
       if (out.teleport && d > 20) E.api('vehicles').teleport(st.vid, out.teleport);
     } else st.drv.control(v, dt, 0);
     if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
+    for (const x of st.sayAt) {
+      if (x.said) continue;
+      const hit = x.pt ? D(p, x.pt) <= (x.r || 80) : Number.isFinite(x.at) && st.drv.progress() >= x.at * st.total;
+      if (hit) { x.said = true; E.say(M, x.say); break; }
+    }
     if (st.drv.state.done) return d < maxD + 30 ? 'done' : null;
     if ((st._act || 0) < 6) return null;
     if (minD > 0 && d < minD) {
@@ -712,7 +751,7 @@ const wait_time = {
   },
   tick(M, s, st, E, dt) {
     if (st.phase === 'go') {
-      if (D(E.pos(), st.at) <= 18) wait_time.begin(M, s, st, E);
+      if (D(E.pos(), st.at) <= (s.radius || 18)) wait_time.begin(M, s, st, E);
       return null;
     }
     st.w += dt;
@@ -721,7 +760,8 @@ const wait_time = {
       // ההתקנה במוסך (m08): הרכב של השחקן מקבל באמת את השדרוג (מנוע ובלמים רמה 1, לא מוריד רמה קיימת)
       if (fin && s.minigame === 'install' && !st.installed) {
         st.installed = true;
-        const vid = E.pos().vid, V = E.api('vehicles');
+        // installTo: השדרוג נכנס לרכב של התפקיד (מכונית המירוץ ב-m27), לא לרכב שהשחקן הגיע בו
+        const vid = s.installTo ? E.ensureRole(M, s.installTo, st.at || E.pos()) : E.pos().vid, V = E.api('vehicles');
         if (vid && V.setUpgrades) {
           const cur = (E.api('economy').upgrades && E.api('economy').upgrades()) || {};
           V.setUpgrades(vid, { engine: Math.max(1, cur.engine || 0), brakes: Math.max(1, cur.brakes || 0) });
@@ -743,7 +783,7 @@ const wait_time = {
     st.w = 1e9;
     return true;
   },
-  target(M, s, st) { return st.phase === 'go' && st.at ? { ...st.at, radius: 18 } : null; },
+  target(M, s, st) { return st.phase === 'go' && st.at ? { ...st.at, radius: s.radius || 18 } : null; },
   objective(M, s, st) {
     if (st.phase === 'go') return s.objective;
     if (s.seconds) return `${s.objective} · ${Math.max(0, Math.ceil(s.seconds - st.w))}`;

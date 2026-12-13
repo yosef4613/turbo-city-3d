@@ -77,7 +77,7 @@ try {
     console.log('   ' + log.filter((l) => /כוכבים|ברח|נתפס|בשיא|מרדף/.test(l)).join('\n   '));
     ok('police במצב ok', r.statuses.police === 'ok', JSON.stringify(r.statuses.police));
     ok('ה-api לפי החוזה', !r.contract.police, JSON.stringify(r.contract));
-    ok('עבירה (2 פגיעות ברכבים) → כוכב אחד', r.afterOffense === 1, `רמה ${r.afterOffense}`);
+    ok('עבירה (4 פגיעות ברכבים) → כוכב אחד', r.afterOffense === 1, `רמה ${r.afterOffense}`);
     ok('מרדף: לפחות 2 ניידות', r.chaseUnits >= 2, `${r.chaseUnits}`);
     ok('הסלמה עד 5 כוכבים', r.levels5);
     ok('בשיא: 8 ניידות (כולל מחסום)', r.peakUnits >= 8, `${r.peakUnits}`);
@@ -122,7 +122,8 @@ try {
       out.w = P.wanted();
       out.wantedEv = T.events(50).filter((e) => e.type === 'police:wanted').map((e) => e.payload);
       let s;
-      for (let i = 0; i < 8; i++) s = T.step(60).police;
+      // r3-police-fair: משימה שמזעיקה — חסד של missionGrace (10) שנ' עד שהניידות יוצאות
+      for (let i = 0; i < 18; i++) s = T.step(60).police;
       out.units = P.units();
       out.heli = !!s.heli;
       // השחקן עומד במקום — הניידות מגיעות, מקיפות, ו"נתפסת"
@@ -138,16 +139,14 @@ try {
       for (let i = 0; i < 10; i++) s = T.step(60).police;
       out.offUnits = P.units();
       out.offTotal = s.total;
-      T.emit('traffic:hit', { vid: T.api('player').vehicle(), aiVid: 'x1' });
-      T.emit('traffic:hit', { vid: T.api('player').vehicle(), aiVid: 'x2' });
+      for (const a of ['x1', 'x2', 'x3', 'x4']) T.emit('traffic:hit', { vid: T.api('player').vehicle(), aiVid: a, impulse: 9 });
       T.step(2);
       out.offHit = P.wanted();
       P.setEnabled(true);
       // עבירות דרך האירועים
       const vid = T.api('player').vehicle();
-      T.emit('traffic:hit', { vid, aiVid: 'a1' });
-      T.step(30);
-      T.emit('traffic:hit', { vid, aiVid: 'a2' });
+      // r3-police-fair: פגיעה ב-~32 קמ"ש (impulse 9 מ'/ש') = 3 חום; 4 פגיעות → כוכב
+      for (const a of ['a1', 'a2', 'a3', 'a4']) { T.emit('traffic:hit', { vid, aiVid: a, impulse: 9 }); T.step(10); }
       T.step(2);
       out.hit2 = P.wanted();
       T.emit('city:prop-broken', { id: 'p1', kind: 'lamp', x: 0, z: 0, by: vid });
@@ -164,7 +163,7 @@ try {
     ok('עומד במקום → נתפסת (קנס) וחזרה ליד המטה', r.busted && r.busted.payload.fine > 0 && r.hqDist >= 0 && r.hqDist < 160, `${r.busted ? JSON.stringify(r.busted.payload) : '-'} · ${Math.round(r.hqDist)} מ'`);
     ok('police:spotted / police:search נפלטו', r.ev.includes('police:spotted') || r.ev.includes('police:search'));
     ok('setEnabled(false) → אין כוכבים, הניידות עוזבות, עבירות לא נספרות', r.offW === 0 && r.offUnits === 0 && r.offHit === 0, `units ${r.offUnits}/${r.offTotal}`);
-    ok('שתי פגיעות ברכבים (traffic:hit) → כוכב', r.hit2 === 1, `${r.hit2}`);
+    ok('4 פגיעות ברכבים (traffic:hit) → כוכב', r.hit2 === 1, `${r.hit2}`);
     ok('addHeat(1) → כוכב נוסף', r.add1 === 2, `${r.add1}`);
     ok('clear() → 0, אין עיגול חיפוש', r.cleared === 0 && r.search === null);
     ok('אין שגיאות בקונסול (api)', errors.length === 0, errors.slice(0, 3).join(' | '));
