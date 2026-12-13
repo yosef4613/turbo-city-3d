@@ -24,13 +24,17 @@ export function createCompanion(sys) {
   let state = 'idle'; // idle · board · ride · exit · foot · wait · home
   let waitAt = null, exitDelay = 0, stuckT = 0, homeT = 0;
   let lookT = 0, lookKind = 0, talkId = null, pointT = 0, lastLineT = -1e9, simT = 0, rideT = 0, lastKmh = 0, airT = 0;
-  let lineIx = 0;
+  let lineIx = 0, telT = 0, tel = null;
 
   async function init() {
     try { const d = await sys.data('story/companion.json'); if (d && d.lines) cfg = { ...cfg, ...d }; } catch { /* בלי שורות — רק תנועה */ }
   }
 
-  const player = () => { const p = sys.P().position(); return p && Number.isFinite(p.x) ? p : null; };
+  const PP = {};
+  const player = () => { const P = sys.P(); const p = P.positionInto ? P.positionInto(PP) : P.position(); return p && Number.isFinite(p.x) ? p : null; };
+  // מצב הרכב בלי הקצאה (getInto)
+  const VV = {};
+  const car = (vid) => { const V = sys.V(); return V.getInto ? V.getInto(vid, VV) : V.get(vid); };
   function garagePoi() { try { return sys.W().poi('garage_turbo'); } catch { return null; } }
   function storyCheck() {
     // m02 הושלמה? המשימה הפעילה — אחת שבה יוני במקום אחר?
@@ -140,7 +144,7 @@ export function createCompanion(sys) {
       const r = n && sys.N.riding(ID);
       if (r && (r.phase === 'in' || r.phase === 'swap')) {
         // יושב ברכב — יוצא כשהרכב עומד
-        const v = sys.V().get(r.vid);
+        const v = car(r.vid);
         if (v && Math.abs(v.speed || 0) < 1) { sys.N.alight(ID, { despawn: true }); state = 'exit'; mode = 'garage'; say('home', true); }
         else updateRide(n, p, pv, dt);
       } else goHome(!!n && Math.hypot(n.x - p.x, n.z - p.z) < 30);
@@ -159,15 +163,17 @@ export function createCompanion(sys) {
         if (state === 'ride') updateRide(n, p, pv, dt);
       } else if (state === 'wait' && waitAt) {
         // מחכה בצד: עולה כשהתפנה מקום והרכב עומד לידו
-        const v = sys.V().get(pv);
+        const v = car(pv);
         const d = v ? Math.hypot(v.x - n.x, v.z - n.z) : 1e9;
         if (v && d < 20 && Math.abs(v.speed || 0) < 0.8 && sys.N.freeSeat(pv)) { if (sys.N.board(ID, { vid: pv, priority: 0, speed: d > 8 ? 2.6 : 1.5 })) state = 'board'; }
         else if (d > LOST_R) goHome(false);
       } else if (!r || r.vid !== pv || r.phase === 'stood') {
         // יוסף נכנס לרכב: הולך אליו ונכנס; רחוק (קפיצה/משימה) — כבר בפנים
-        const v = sys.V().get(pv);
+        const v = car(pv);
         const d = v ? Math.hypot(v.x - n.x, v.z - n.z) : 1e9;
-        const moving = v && Math.abs(v.speed || 0) > 3;
+        // סירה — עולים ישר (אין דלת, ומסביב יש מים); רכב בתנועה — כבר בפנים
+        const sp = v ? sys.V().spec(v.type) : null;
+        const moving = (v && Math.abs(v.speed || 0) > 3) || !!(sp && sp.kind === 'boat');
         let ok = null;
         if (d < 35 && !moving) ok = sys.N.board(ID, { vid: pv, priority: 0, speed: d > 9 ? 2.8 : d > 4 ? 1.8 : 1.4, onAbort: () => { state = 'idle'; } });
         if (!ok && (d >= 35 || moving)) ok = sys.N.board(ID, { vid: pv, priority: 0, instant: true });
@@ -204,15 +210,16 @@ export function createCompanion(sys) {
   const LK = { x: 0, y: 0, z: 0 };
   function updateRide(n, p, pv, dt) {
     rideT += dt;
-    const v = sys.V().get(pv);
+    const v = car(pv);
     if (!v) return;
-    let tel = null;
-    try { tel = sys.V().telemetry(pv); } catch { tel = null; }
+    // הטלמטריה (מקצה אובייקט) — פעם ב-6 צעדים מספיקה לתגובות
+    let fresh = false;
+    if ((telT -= 1) <= 0) { telT = 6; fresh = true; try { tel = sys.V().telemetry(pv); } catch { tel = null; } }
     const kmh = tel ? Math.abs(tel.kmh || 0) : 0;
     // תגובות לנהיגה
     if (rideT > 2.5 && rideT < 3 + dt && rideT - dt <= 2.5 && (hashOf(String(Math.floor(simT))) % 3 === 0)) say('start');
     if (kmh > 115 && lastKmh <= 115) say('fast');
-    if (tel && tel.airborne) airT += dt; else { if (airT > 0.6) say('air'); airT = 0; }
+    if (fresh) { if (tel && tel.airborne) airT += dt * 6; else { if (airT > 0.6) say('air'); airT = 0; } }
     lastKmh = kmh;
     if (rideT > 40 && kmh > 25 && simT - lastLineT > 150) say('idle');
     // מבט: הדרך קדימה (רוב הזמן), מבט ביוסף, החלון בצד; כשמדבר — ליוסף
@@ -259,7 +266,8 @@ export function createCompanion(sys) {
       if (cmd.with === false) { want = false; if (mode === 'with') goHome(false); }
       if (cmd.with === true) { want = true; if (mode !== 'with' && joined && !away) { mode = 'with'; state = 'idle'; } }
     }
-    const r = sys.N.riding(ID);
+    const r0 = sys.N.riding(ID);
+    const r = r0 ? { vid: r0.vid, seat: r0.seat ? r0.seat.id : null, phase: r0.phase } : null;
     const n = sys.N.get(ID);
     return { who: ID, mode, state, want, joined, away, mission: missionId, visible: !!(n && n.visible), riding: r, x: n ? Math.round(n.x * 100) / 100 : null, z: n ? Math.round(n.z * 100) / 100 : null, talking: !!(n && n.talking) };
   }

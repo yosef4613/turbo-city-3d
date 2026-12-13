@@ -49,6 +49,9 @@ export const storyRiders = {
       const off = (i - (cast.length - 1) / 2) * 0.95;
       const x = spot.x + Math.sin(spot.along || 0) * off, z = spot.z - Math.cos(spot.along || 0) * off;
       // דמות הסיפור (שמואל) — המראה שלה מ-npc_looks; הזהות נפרדת ('rider_shmuel') כדי לא להתנגש בשיחות הסיפור
+      // דמות הסיפור כבר כאן (שמואל אחרי השיחה בשוק) — היא עצמה נכנסת לרכב, בלי כפיל
+      const live = N.get(ch);
+      if (live) { ids.push({ id: ch, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel', live: true }); return; }
       const own = N.lookOf ? N.lookOf(ch) : null;
       if (N.spawn(id, { x, z, heading: spot.heading, look: own || lk })) ids.push({ id, ch, hurt: s.cargo === 'patient' && ch !== 'shmuel' });
     });

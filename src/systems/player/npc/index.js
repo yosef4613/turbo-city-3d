@@ -174,7 +174,7 @@ export function createNpc(ctx) {
     talk: (id, on) => { const n = npcs.get(id); if (n) talk(n, on); },
     board: (id, opts) => { const n = npcs.get(id); return n ? riders.board(n, opts || {}, bump) : null; },
     alight: (id, opts) => { const n = npcs.get(id); return n ? riders.alight(n, opts || {}) : false; },
-    riding: (id) => { const n = npcs.get(id); return n ? riders.info(n) : null; },
+    riding: (id) => { const n = npcs.get(id); return n ? n.rider || null : null; }, // הרשומה עצמה (vid, phase) — בלי הקצאה
     rider: (id, v) => { const n = npcs.get(id); if (n && v === null && n.rider) riders.drop(n); },
     follow: (id, fn) => api.follow(id, fn),
     freeSeat: (vid) => riders.freeSeat(vid, 'any'),
