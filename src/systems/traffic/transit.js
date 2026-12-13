@@ -9,6 +9,10 @@ import { createGB, chaikin, makePath, samplePath } from './geo.js';
 import { project } from './lanes.js';
 import { planeMesh } from './planes_q.js';
 import { AIRLINES } from './liveries_q.js';
+import { buildShipQ, createShipAtlas, CARGO_BRANDS, buildMarinaQ, marinaMat } from './ships_q.js';
+import { createWakes } from './wakes.js';
+import { PORT } from '../../shared/portstate.js';
+import { isWater, heightAt } from '../../shared/terrain.js';
 
 const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
@@ -481,112 +485,294 @@ export function createTransit(E) {
     void real;
   }
 
-  // ---------- אוניות ----------
-  function shipMesh(kind) {
-    const g = createGB(), w = createGB();
+  // ---------- אוניות (סבב 2 של גרסה 2: הצי של הנמל מהמשחק הקודם — ships_q.js) ----------
+  // אוניית המכולות "נשר הים" (עוגנת ברציף, העגורנים פורקים ממנה — PORT), המכלית "אורה" (רציף הדלק בדרום האגן),
+  // אוניית הנוסעים "כוכב הים" וספינת הרכבים "גלי הכרמל" (חולפות בים), המכמורות "הדולפין" ו"הכריש" וסירת הדייגים,
+  // המעבורת לאי, הגוררות "עוז", "איתן" ו"גבור" שמלוות את האוניות הגדולות פנימה והחוצה, וסירת הנתב.
+  let atlas = null;
+  function shipMesh(kind, name, liv) {
+    if (!atlas) atlas = createShipAtlas();
+    const q = buildShipQ(kind, name, atlas, liv || 0);
     const grp = new THREE.Group();
-    if (kind === 'cargo') {
-      const L = 132, B = 21;
-      hull(g, L, B, 4.5, 9.5, '#23364A', '#B5523B');
-      // מבנה הפיקוד מאחור
-      g.box(0, 9.5 + 7, L * 0.36, B * 0.8, 14, 10, '#F4F1EA');
-      g.box(0, 9.5 + 14.8, L * 0.36, B * 0.95, 1.6, 7, '#F4F1EA');
-      g.box(0, 9.5 + 18, L * 0.42, 2.6, 6, 2.6, '#2F5873');
-      for (let i = 0; i < 4; i++) w.box(0, 9.5 + 4 + i * 2.8, L * 0.36 - 5.05, B * 0.7, 1.0, 0.1, '#FFFFFF');
-      // מכולות
-      const cc = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A', '#F5B700', '#6E1F2B', '#AEB4BA', '#2AA6B8', '#4A4F55'];
-      let k = 0;
-      for (let z = -L * 0.4; z < L * 0.28; z += 6.4) {
-        const rows = 3 + ((k * 7) % 3);
-        for (let x = -B / 2 + 1.6; x < B / 2 - 1.4; x += 2.55) {
-          const hh = rows - ((k + Math.round(x)) % 2);
-          for (let y = 0; y < hh; y++) g.box(x, 9.5 + 1.3 + y * 2.6, z, 2.4, 2.5, 6.0, cc[(k * 3 + y * 5 + Math.round(x * 3)) % cc.length]);
-          k++;
-        }
-      }
-    } else if (kind === 'cruise') {
-      const L = 165, B = 26;
-      hull(g, L, B, 4, 10, '#F1F1EE', '#1E3A5F');
-      for (let d = 0; d < 6; d++) {
-        const len = L * (0.78 - d * 0.06), z0 = -L * 0.05 + d * 2;
-        g.box(0, 10 + 1.5 + d * 3, z0, B * (0.96 - d * 0.05), 3, len, '#F4F1EA');
-        for (const sx of [-1, 1]) w.box(sx * (B * (0.96 - d * 0.05)) / 2, 10 + 1.6 + d * 3, z0, 0.12, 1.2, len - 4, '#FFFFFF');
-      }
-      g.box(0, 10 + 21, L * 0.15, 8, 7, 12, '#1E3A5F');
-      g.box(0, 10 + 25.2, L * 0.15, 8.4, 1.4, 12.4, '#C8312B');
-    } else if (kind === 'ferry') {
-      const L = 46, B = 12;
-      hull(g, L, B, 2.2, 4.5, '#F1F1EE', '#2F7FD1');
-      g.box(0, 4.5 + 2.2, 0, B * 0.9, 4.4, L * 0.62, '#F4F1EA');
-      g.box(0, 4.5 + 5.6, -L * 0.08, B * 0.7, 2.4, L * 0.3, '#F4F1EA');
-      g.box(0, 4.5 + 7.2, -L * 0.08, B * 0.75, 0.6, L * 0.32, '#2F7FD1');
-      for (const sx of [-1, 1]) w.box(sx * B * 0.45, 4.5 + 2.6, 0, 0.1, 1.3, L * 0.55, '#FFFFFF');
-      w.box(0, 4.5 + 5.7, -L * 0.08 - L * 0.15, B * 0.62, 1.1, 0.1, '#FFFFFF');
-    } else {
-      const L = 15, B = 4.4;
-      hull(g, L, B, 1.0, 2.2, '#E9DFC8', '#1F8A70');
-      g.box(0, 2.2 + 1.3, L * 0.1, B * 0.6, 2.6, L * 0.25, '#F4F1EA');
-      g.box(0, 2.2 + 2.7, L * 0.1, B * 0.66, 0.2, L * 0.28, '#1F8A70');
-      g.box(0, 2.2 + 5, -L * 0.18, 0.18, 8, 0.18, '#8E9499');
-      g.box(0, 2.2 + 3.6, -L * 0.05, 0.12, 0.12, 6, '#8E9499');
-      w.box(0, 2.2 + 1.6, L * 0.1 - L * 0.125, B * 0.5, 0.8, 0.1, '#FFFFFF');
-    }
-    const body = new THREE.Mesh(g.build(), stdMat({ roughness: 0.6, metalness: 0.1 }));
+    const body = new THREE.Mesh(q.body, stdMat({ roughness: 0.6, metalness: 0.1 }));
     body.castShadow = true;
-    const glass = new THREE.Mesh(w.build(), glowMat('#FFD9A0'));
+    const glass = new THREE.Mesh(q.glass, glowMat('#FFD9A0'));
     grp.add(body, glass);
+    if (q.decal) { const dm = new THREE.Mesh(q.decal, atlas.mat); dm.userData.shadow = false; grp.add(dm); }
+    grp.userData.info = { kind, name, L: q.L, B: q.B };
+    grp.userData.farR = q.L * 2;
+    grp.name = 'ship:' + name;
     return grp;
   }
-  // גוף ספינה: חרטום מחודד ל-‎−Z, קו מים צבעוני
-  function hull(g, L, B, draft, top, color, band) {
-    const n = 12;
-    const poly = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const z = -L / 2 + t * L * 0.28;
-      const w = (B / 2) * Math.sqrt(Math.max(0.02, t));
-      poly.push([w, z]);
-    }
-    poly.push([B / 2, L / 2 - 2]);
-    poly.push([B / 2 - 1.2, L / 2]);
-    poly.push([-B / 2 + 1.2, L / 2]);
-    poly.push([-B / 2, L / 2 - 2]);
-    for (let i = n; i >= 0; i--) { const [x, z] = poly[i]; if (i < n) poly.push([-x, z]); }
-    g.prism(poly, -draft, 1.2, band, band);
-    g.prism(poly, 1.2, top, color, '#9C978E');
+  // הלוגואים האמיתיים של חברות המטען (quarry/brands, החלק sign) — נטענים רק כשהמצלמה מתקרבת לנמל, אחד אחרי השני
+  // (כמו שלטי שדה התעופה: ייבוא מפורש של קובץ המותג, ופענוח הלוגו ב-Worker דרך התור של airport/logo_decode.js)
+  const HQ_CARGO = {
+    boxline: () => import('../../../quarry/brands/data/hq_boxline.js'),
+    crateway: () => import('../../../quarry/brands/data/hq_crateway.js'),
+    pelicarga: () => import('../../../quarry/brands/data/hq_pelicarga.js'),
+    swiftpak: () => import('../../../quarry/brands/data/hq_swiftpak.js'),
+  };
+  let logosState = 0, logosN = 0;
+  function loadLogos() {
+    if (logosState || !atlas) return;
+    logosState = 1;
+    import('./airport/logo_decode.js').then(({ decodeLogo, queue }) => Promise.all(CARGO_BRANDS.map((b, i) => queue(() => HQ_CARGO[b.id]().then((m) => {
+      const d = m.default || {};
+      if (!d.logo) return;
+      return decodeLogo(d.logo, 'trim', 400).then((r) => {
+        const im = r.bmp;
+        atlas.drawLogo(i, (c, x, y, w, h) => { const k = Math.min(w / r.w, h / r.h); c.drawImage(im, x + (w - r.w * k) / 2, y + (h - r.h * k) / 2, r.w * k, r.h * k); });
+        logosN++;
+      });
+    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; });
   }
+  const PORTX = 1182; // קו העגינה מול רציף המכולות (שפת היבשה ב-x≈1196)
   function buildShips() {
     const S = (world && world.paths) || {};
     const ships0 = S.ships || [];
     const get = (id) => ships0.find((p) => p.id === id);
     const cin = get('cargo_in'), cout = get('cargo_out'), cr = get('cruise_pass'), fi = get('fishing');
-    const mk = (kind, phases) => { const obj = shipMesh(kind); group.add(obj); farReg(obj); const sh = { kind, obj, phases, ph: 0, s: 0, t: 0, h: 0 }; ships.push(sh); return sh; };
+    const mk = (kind, name, phases, liv) => { const obj = shipMesh(kind, name, liv); group.add(obj); farReg(obj); const sh = { kind, name, obj, phases, ph: 0, s: 0, t: 0, h: 0, x: 0, z: 0, L: obj.userData.info.L }; ships.push(sh); return sh; };
+    const P = (pts) => makePath(chaikin(pts, 3));
     const sp = cfg.ships;
-    if (cin && cout) mk('cargo', [
-      { kind: 'move', path: makePath(chaikin(cin.pts, 3)), v: sp.cargo, slow: 1 },
-      { kind: 'dock', t: 90 },
-      { kind: 'move', path: makePath(chaikin(cout.pts, 3)), v: sp.cargo },
-      { kind: 'away', t: 140 },
-    ]).t = 0;
-    if (cr) { const s = mk('cruise', [{ kind: 'move', path: makePath(chaikin(cr.pts, 3)), v: sp.cruise }, { kind: 'away', t: 240 }]); s.s = makePath(chaikin(cr.pts, 3)).L * 0.35; }
-    if (fi) mk('fish', [
-      { kind: 'move', path: makePath(chaikin(fi.pts, 3)), v: sp.fishing },
-      { kind: 'away', t: 120 },
-      { kind: 'move', path: makePath(chaikin(fi.pts.slice().reverse(), 3)), v: sp.fishing, slow: 1 },
-      { kind: 'dock', t: 80 },
-    ]);
+    let cargo = null, tanker = null;
+    if (cin && cout) {
+      const B = cin.pts[cin.pts.length - 1];
+      const dz = B[1] - 2700; // (אם המחולל הזיז את הרציף)
+      const inP = cin.pts.slice(0, 4).concat([[1140, 2860 + dz], [PORTX - 2, 2790 + dz], [PORTX, 2700 + dz]]);
+      const outP = [[PORTX, 2700 + dz], [1162, 2630 + dz], [1100, 2606 + dz], [1032, 2660 + dz], [1020, 2780 + dz], [1000, 2930 + dz]].concat(cout.pts.slice(3));
+      cargo = mk('container', 'נשר הים', [
+        { kind: 'move', path: P(inP), v: sp.cargo, slow: 1, berth: 1 },
+        { kind: 'dock', t: 300, cranes: 1 },
+        { kind: 'move', path: P(outP), v: sp.cargo * 0.8, unberth: 1 },
+        { kind: 'away', t: 120 },
+      ], 0);
+      cargo.ph = 1; cargo.t = 20; // בתחילת המשחק האונייה כבר ברציף והעגורנים עובדים
+      const tin = [[-3000, 3010], [-600, 2990], [700, 2960], [1000, 2950], [1060, 2830 + dz], [1130, 2808 + dz], [PORTX - 4, 2850 + dz], [PORTX + 1, 2935 + dz]];
+      const tout = [[PORTX + 1, 2935 + dz], [1172, 2990 + dz], [1100, 3004 + dz], [1000, 2985], [700, 2990], [-600, 3030], [-3000, 3080]];
+      tanker = mk('tanker', 'אורה', [
+        { kind: 'move', path: P(tin), v: sp.cargo * 0.9, slow: 1, berth: 1 },
+        { kind: 'dock', t: 240 },
+        { kind: 'move', path: P(tout), v: sp.cargo * 0.8, unberth: 1 },
+        { kind: 'away', t: 200 },
+      ], 0);
+      tanker.s = tanker.phases[0].path.L * 0.55; // בדרך פנימה
+    }
+    if (cr) {
+      const pc = P(cr.pts), pr = P(cr.pts.slice().reverse());
+      const s = mk('cruise', 'כוכב הים', [{ kind: 'move', path: pc, v: sp.cruise }, { kind: 'away', t: 240 }], 0); s.s = pc.L * 0.35;
+      const r = mk('roro', 'גלי הכרמל', [{ kind: 'move', path: pr, v: sp.cargo }, { kind: 'away', t: 300 }], 0); r.s = pr.L * 0.1;
+    }
+    if (fi) {
+      const out = P(fi.pts), back = P(fi.pts.slice().reverse());
+      const fishPh = (vk) => [
+        { kind: 'move', path: out, v: sp.fishing * vk },
+        { kind: 'away', t: 120 },
+        { kind: 'move', path: back, v: sp.fishing * vk, slow: 1 },
+        { kind: 'dock', t: 80 },
+      ];
+      mk('trawl', 'הדולפין', fishPh(1), 0);
+      const k2 = mk('trawl', 'הכריש', fishPh(0.95), 1); k2.ph = 2; k2.s = back.L * 0.3;
+      const k3 = mk('fish', 'שושנת הים', fishPh(1.1), 0); k3.ph = 0; k3.s = out.L * 0.5;
+    }
     for (const f of S.ferry || []) {
-      const P0 = makePath(chaikin(f.pts, 3)), P1 = makePath(chaikin(f.pts.slice().reverse(), 3));
-      mk('ferry', [{ kind: 'move', path: P0, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }, { kind: 'move', path: P1, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }]);
+      const P0 = P(f.pts), P1 = P(f.pts.slice().reverse());
+      mk('ferry', 'מעבורת האי', [{ kind: 'move', path: P0, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }, { kind: 'move', path: P1, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }], 0);
+    }
+    // הגוררות וסירת הנתב: עוקבות אחרי האונייה שהן מלוות (ליד הרציף), ובשאר הזמן קשורות במעגן הגוררות בצפון האגן
+    if (cargo) {
+      const dz = 0;
+      const fol = (kind, name, liv, home, lead, off, when) => { const sh = mk(kind, name, [{ kind: 'follow' }], liv); Object.assign(sh, { home, lead, off, when, x: home[0], z: home[1], h: home[2] }); return sh; };
+      const near = (L) => (sh) => { const ph = sh.phases[sh.ph]; if (ph.kind === 'dock') return sh.t > ph.t - 45; if (ph.kind !== 'move') return false; return (ph.berth && ph.path.L - sh.s < L) || (ph.unberth && sh.s < 420); };
+      fol('tug', 'עוז', 0, [1186, 2606 + dz, 0], cargo, [0, -cargo.L / 2 - 26], near(520));
+      fol('tug', 'איתן', 1, [1186, 2580 + dz, 0], cargo, [0, cargo.L / 2 + 22], near(520));
+      if (tanker) fol('tug', 'גבור', 2, [1160, 2584 + dz, 0], tanker, [-14, 0], near(480));
+      fol('pilot', 'נתב 1', 0, [1150, 2600 + dz, 0], cargo, [22, -10], (sh) => { const ph = sh.phases[sh.ph]; return ph.kind === 'move' && ph.berth && ph.path.L - sh.s < 1400 && ph.path.L - sh.s > 250; });
     }
   }
+  // עוקבת: נוסעת אל המטרה (מהירות מוגבלת, פנייה הדרגתית); קרוב — מקבלת את הכיוון של המטרה
+  function updateFollower(sh, dt) {
+    const L = sh.lead;
+    let tx, tz, th;
+    if (L && sh.when(L) && L.phases[L.ph].kind !== 'away') {
+      const c = Math.cos(L.h), s = Math.sin(L.h); // הכיוון של המובילה: קדימה (sin h, ‎−cos h)
+      const fx = s, fz = -c, rx = c, rz = s;
+      tx = L.x + rx * sh.off[0] - fx * sh.off[1];
+      tz = L.z + rz * sh.off[0] - fz * sh.off[1];
+      th = L.h;
+      sh.busy = true;
+    } else { tx = sh.home[0]; tz = sh.home[1]; th = sh.home[2]; sh.busy = false; }
+    const dx = tx - sh.x, dz = tz - sh.z, dist = Math.hypot(dx, dz);
+    const vmax = sh.kind === 'pilot' ? 11 : 8;
+    const v = Math.min(vmax, dist * 0.6);
+    let want = dist > 6 ? Math.atan2(dx, -dz) : th;
+    const dh = Math.atan2(Math.sin(want - sh.h), Math.cos(want - sh.h));
+    sh.h += Math.max(-0.5 * dt, Math.min(0.5 * dt, dh));
+    const step = Math.min(dist, v * dt);
+    if (dist > 0.01) {
+      // לא עולים על היבשה: אם הצעד נוחת על החוף — מחליקים לאורכו (רק x או רק z), ואם גם זה לא — עוצרים
+      const nx = sh.x + (dx / dist) * step, nz = sh.z + (dz / dist) * step;
+      if (isWater(nx, nz)) { sh.x = nx; sh.z = nz; } else if (isWater(nx, sh.z)) sh.x = nx; else if (isWater(sh.x, nz)) sh.z = nz;
+    }
+    sh.vs = step / Math.max(1e-4, dt);
+  }
+  // ---------- המרינה: סירות קשורות לרציפים (pier_*), מצופים בכניסה למרינה ובתעלת הנמל, ומתנדנדות בשיידר ----------
+  const uTime = { value: 0 };
+  let marina = null, marinaGlass = null, marinaInfo = null;
+  function buildMarina() {
+    const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
+    if (!piers.length) return;
+    const zs = piers.map((p) => (p.poly[0][1] + p.poly[2][1]) / 2), zMin = Math.min(...zs), zMax = Math.max(...zs);
+    const P = piers.map((p) => {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of p.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const along = x1 - x0 >= z1 - z0, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2;
+      const a = along ? [x0, cz] : [cx, z0], b = along ? [x1, cz] : [cx, z1];
+      return { a, b, hw: (along ? z1 - z0 : x1 - x0) / 2, wide: cz === zMin ? -1 : cz === zMax ? 1 : 0 };
+    });
+    let seed = 7310;
+    const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const buoys = [];
+    // תעלת הכניסה לנמל (נכנסים מזרחה: אדום משמאל — צפון, ירוק מימין — דרום)
+    for (const x of [760, 860, 960, 1060]) { const zc = x < 1000 ? 2900 : 2880; buoys.push([x, zc - 48, 'red'], [x, zc + 48, 'green']); }
+    // שני קצות שובר הגלים של המרינה, ומצוף צהוב בין הרציפים
+    for (const [x, z, c] of [[786, 1012, 'red'], [812, 1012, 'green'], [812, 1226, 'red'], [838, 1222, 'green'], [930, 1118, 'yellow'], [930, 1162, 'yellow']]) buoys.push([x, z, c]);
+    const B = buildMarinaQ(P, buoys.filter((b) => isWater(b[0], b[1])), rng, atlas || (atlas = createShipAtlas()));
+    marina = new THREE.Mesh(B.body, marinaMat(uTime, false));
+    marina.name = 'marina-boats';
+    marinaGlass = new THREE.Mesh(B.glass, marinaMat(uTime, true));
+    marinaGlass.userData.shadow = false;
+    marinaGlass.material.userData.marinaGlow = true;
+    mats.push(marina.material, marinaGlass.material);
+    group.add(marina, marinaGlass);
+    marinaInfo = { boats: B.boats, buoys: B.buoys };
+  }
+  // ---------- משאיות המכולות: נכנסות בשער, עוברות בנתיב שבין רגלי העגורנים, עוצרות מתחת לעגורן שמוריד מכולה,
+  // מקבלות אותה (PORT.cranes — landmarks.js) ויוצאות בשער. שתי קריאות ציור (InstancedMesh: משאיות, מכולות) ----------
+  const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
+  let trk = null, trkTry = 0;
+  function buildTrucksLazy() {
+    const cr = PORT.cranes.filter(Boolean);
+    if (trk || cr.length < 1) return;
+    let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
+    const gate = (world.poi || []).find((p) => p.id === 'port_gate');
+    const gx = gate ? gate.x - 2 : 1398, gz = gate ? gate.z : 2801;
+    const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, 3048], [1296, 3048], [1296, gz + 4], [gx, gz + 4]], 2));
+    // נקודת העצירה של כל עגורן על המסלול
+    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ss += 1) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    const g = createGB();
+    // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
+    g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
+    g.box(0, 0.9, 0, 2.4, 0.35, 15.5, '#3a3f44');
+    for (const z of [-7, -4.6, -3.4, 4.6, 5.8, 7.0]) for (const sd of [1, -1]) g.box(sd * 1.05, 0.5, z, 0.5, 1.0, 1.0, '#1d1f22');
+    g.box(0, 0.95, -8.0, 2.4, 0.5, 0.3, '#2a2f35');
+    const gb = createGB();
+    gb.box(0, 0, 0, 2.44, 2.59, 12.2, '#ffffff', { noBottom: true });
+    for (let k = -5; k <= 5; k++) for (const sd of [1, -1]) gb.box(sd * 1.235, 0, k * 1.1, 0.04, 2.4, 0.12, '#d0d0d0');
+    const tm = new THREE.InstancedMesh(g.build(), stdMat({ roughness: 0.6 }), NTRUCK);
+    const bm = new THREE.InstancedMesh(gb.build(), stdMat({ roughness: 0.6 }), NTRUCK);
+    tm.name = 'port-trucks'; bm.name = 'port-boxes';
+    tm.castShadow = true; bm.castShadow = true;
+    const cc = new THREE.Color();
+    for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
+    group.add(tm, bm);
+    const T = [];
+    for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
+    for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + Math.random() * 20; }
+    trk = { path, stops, T, tm, bm, picked: 0 };
+    PORT.trucks = true;
+  }
+  function updateTrucks(dt) {
+    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1) buildTrucksLazy(); return; }
+    const { path, stops, T } = trk;
+    for (let i = 0; i < T.length; i++) {
+      const t = T[i];
+      if (t.st === 'gone') { t.t -= dt; if (t.t <= 0 && !T.some((o) => o !== t && o.st !== 'gone' && o.s < 25)) { t.st = 'drive'; t.s = 0; t.box = -1; t.v = 0; } continue; }
+      // המשאית שלפניה
+      let gap = 1e9;
+      for (const o of T) if (o !== t && o.st !== 'gone' && o.s > t.s) gap = Math.min(gap, o.s - t.s);
+      let vmax = 8.5;
+      if (gap < 22) vmax = Math.max(0, (gap - 19) * 1.5);
+      // עגורן שמכין מכולה — עוצרים מתחתיו (רק משאית ריקה, אחת לכל עגורן)
+      if (t.box < 0 && !t.stop) for (const st of stops) {
+        const c = PORT.cranes[st.k];
+        const ahead = st.s - t.s;
+        if (ahead > 0 && ahead < 45 && !st.truck && c && (c.pending || (c.work && c.u > 0.45))) { st.truck = t; t.stop = st; break; }
+      }
+      if (t.stop) {
+        const ahead = t.stop.s - t.s, c = PORT.cranes[t.stop.k];
+        vmax = Math.min(vmax, Math.max(0, ahead * 0.6));
+        if (ahead < 0.6) {
+          if (c && c.pending) { c.pending = false; t.box = c.ci; PORT.picked++; trk.picked++; t.stop.truck = null; t.stop = null; }
+          else if (!c || (!c.work && !c.pending)) { t.stop.truck = null; t.stop = null; }
+        }
+      }
+      t.v += Math.max(-4 * dt, Math.min(1.5 * dt, vmax - t.v));
+      t.s += Math.max(0, t.v) * dt;
+      if (t.s >= path.L) { t.st = 'gone'; t.t = 8 + Math.random() * 18; if (t.stop) { t.stop.truck = null; t.stop = null; } }
+    }
+  }
+  const _tm4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tup = new THREE.Vector3(0, 1, 0), _tz = new THREE.Vector3(0, 0, 0);
+  function placeTrucks() {
+    if (!trk) return;
+    const { path, T, tm, bm } = trk;
+    for (let i = 0; i < T.length; i++) {
+      const t = T[i];
+      if (t.st === 'gone') { _tm4.makeScale(0, 0, 0); tm.setMatrixAt(i, _tm4); bm.setMatrixAt(i, _tm4); continue; }
+      samplePath(path, t.s, _q);
+      const y = heightAt(_q.x, _q.z) + 0.05;
+      _tq.setFromAxisAngle(_tup, -_q.h);
+      _tm4.compose(_tv.set(_q.x, y, _q.z), _tq, _ts.set(1, 1, 1)); tm.setMatrixAt(i, _tm4);
+      if (t.box >= 0) { _tm4.compose(_tv.set(_q.x, y + 1.08 + 1.3, _q.z), _tq, _ts.set(1, 1, 1)); bm.setColorAt(i, _cc.set(BOXC[t.box])); }
+      else _tm4.compose(_tz, _tq, _ts.set(0, 0, 0));
+      bm.setMatrixAt(i, _tm4);
+    }
+    tm.instanceMatrix.needsUpdate = true; bm.instanceMatrix.needsUpdate = true; if (bm.instanceColor) bm.instanceColor.needsUpdate = true;
+    tm.computeBoundingSphere(); bm.computeBoundingSphere();
+  }
+  const _cc = new THREE.Color();
+  // ---------- השובל ----------
+  let wakes = null, lastNow = 0;
+  function feedWakes() {
+    if (!wakes) return;
+    for (let i = 0; i < ships.length; i++) {
+      const sh = ships[i];
+      if (!sh.obj.visible && sh.phases[sh.ph].kind === 'away') continue;
+      if ((sh.vs || 0) > 0.6) wakes.feed(i, sh.x, sh.z, sh.h, sh.vs, sh.obj.userData.info.B / 2, sh.L);
+    }
+    // הסירה של השחקן
+    try {
+      const Pl = ctx.api('player');
+      if (Pl && Pl.mode && Pl.mode() === 'drive') {
+        const vid = Pl.vehicle ? Pl.vehicle() : null;
+        if (vid !== wakeVid) { wakeVid = vid; wakeBoat = null; const g = vid ? ctx.api('vehicles').get(vid) : null; if (g && /boat|yacht/.test(g.type)) wakeBoat = g.type; }
+        if (wakeBoat) {
+          const p = Pl.position();
+          if (p && Number.isFinite(p.x) && isWater(p.x, p.z)) {
+            const dx = p.x - (wakeP.x ?? p.x), dz = p.z - (wakeP.z ?? p.z), d = Math.hypot(dx, dz);
+            if (d > 0.05) wakeP.h = Math.atan2(dx, -dz);
+            const dtw = Math.max(1e-3, E.now() - (wakeP.t || 0));
+            const v = Math.min(40, d / dtw);
+            wakeP.x = p.x; wakeP.z = p.z; wakeP.t = E.now();
+            const len = wakeBoat === 'yacht' ? 20 : wakeBoat === 'fishboat' ? 11 : 6;
+            if (d < 30) wakes.feed('player', p.x, p.z, wakeP.h || 0, v, len === 20 ? 2.6 : len === 11 ? 1.8 : 1.25, len);
+          }
+        }
+      }
+    } catch { /* מתעלמים */ }
+  }
+  let wakeVid = null, wakeBoat = null;
+  const wakeP = { x: null, z: null, h: 0, t: 0 };
   function updateShips(dt) {
+    let docked = false, dockT = 0;
     for (let i = 0; i < ships.length; i++) {
       const sh = ships[i];
       const ph = sh.phases[sh.ph];
+      if (ph.kind === 'follow') { updateFollower(sh, dt); continue; }
       if (ph.kind !== 'move') {
         sh.vs = 0;
         sh.t += dt;
+        if (ph.cranes && sh.t < ph.t - 50) { docked = true; dockT = sh.t; }
         if (sh.t >= ph.t) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; }
         continue;
       }
@@ -598,6 +784,7 @@ export function createTransit(E) {
       sh.s += v * dt;
       if (sh.s >= ph.path.L) { sh.ph = (sh.ph + 1) % sh.phases.length; sh.s = 0; sh.t = 0; sh.vs = 0; }
     }
+    PORT.docked = docked; PORT.dockT = dockT;
   }
   function placeShips(alpha) {
     const t = E.now();
@@ -608,21 +795,26 @@ export function createTransit(E) {
       if (ph.kind === 'away') { o.visible = false; continue; }
       o.visible = true;
       let h;
-      if (ph.kind === 'dock') {
-        // ברציף: מסתובבים לאט לכיוון היציאה הבאה
+      if (ph.kind === 'follow') {
+        _q.x = sh.x; _q.z = sh.z; h = sh.h;
+      } else if (ph.kind === 'dock') {
+        // ברציף: מסתובבים לאט לכיוון היציאה הבאה (רק אחרי שהעגורנים סיימו — ברבע האחרון, עם הגוררות)
         const prev = sh.phases[(sh.ph + sh.phases.length - 1) % sh.phases.length], next = sh.phases[(sh.ph + 1) % sh.phases.length];
         samplePath(prev.path, prev.path.L, _q);
         const h0 = _q.h;
         const nx = next.path ? samplePath(next.path, 1, _ah).h : h0;
-        const f = Math.min(1, sh.t / Math.max(1, ph.t * 0.8));
+        const f = Math.max(0, Math.min(1, (sh.t - ph.t * 0.75) / Math.max(1, ph.t * 0.25)));
         const d = Math.atan2(Math.sin(nx - h0), Math.cos(nx - h0));
         h = h0 + d * (f * f * (3 - 2 * f));
+        samplePath(prev.path, prev.path.L, _q);
       } else {
         const sS = Math.min(ph.path.L, sh.s + (sh.vs || 0) * alpha * STEP_S);
-        samplePath(ph.path, sS, _q); h = samplePath(ph.path, sS + 25, _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5;
+        samplePath(ph.path, sS, _q); h = samplePath(ph.path, sS + Math.max(25, sh.L * 0.3), _ah).h; h = _q.h + Math.atan2(Math.sin(h - _q.h), Math.cos(h - _q.h)) * 0.5;
       }
-      o.position.set(_q.x, Math.sin(t * 0.7 + i) * 0.15, _q.z);
-      o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.008, -h, Math.sin(t * 0.6 + i) * (sh.kind === 'fish' ? 0.03 : 0.01), 'YXZ');
+      sh.x = _q.x; sh.z = _q.z; sh.h = h;
+      const big = Math.min(1, 30 / Math.max(6, sh.L)); // אוניות גדולות מתנדנדות פחות
+      o.position.set(_q.x, Math.sin(t * 0.7 + i) * 0.25 * big + 0.05, _q.z);
+      o.rotation.set(Math.sin(t * 0.5 + i * 2) * 0.02 * big, -h, Math.sin(t * 0.6 + i) * 0.05 * big, 'YXZ');
     }
   }
 
@@ -660,7 +852,7 @@ export function createTransit(E) {
       const o = farObjs[i], u = o.userData;
       let far = false;
       if (on && o.visible && !u.noFar) { // noFar — מוסתר לתמיד מבחוץ (מטוסי השדה הישנים — airport/index.js)
-        const lim = u.far ? FAR_T[1] : FAR_T[0];
+        const lim = (u.far ? FAR_T[1] : FAR_T[0]) + (u.farR || 0); // farR — אוניות גדולות: השם, הדגל והלוגואים נראים מרחוק יותר
         far = o.position.distanceToSquared(cam.position) > lim * lim;
         if (far) {
           o.updateMatrix();
@@ -682,6 +874,8 @@ export function createTransit(E) {
     if (n === night) return;
     night = n;
     for (let i = 0; i < mats.length; i++) { const m = mats[i]; if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); } }
+    if (atlas) atlas.night(n);
+    if (marinaGlass) marinaGlass.material.emissiveIntensity = n ? 1.8 : 0.05;
   }
 
   const cOut = { buses: 0, trains: 0, planes: null, ships: 0 };
@@ -690,6 +884,8 @@ export function createTransit(E) {
   try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
   try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
   try { buildShips(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
+  try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
+  try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
     update(dt, focus) {
@@ -697,6 +893,7 @@ export function createTransit(E) {
       updateTrain(dt);
       updatePlanes(dt);
       updateShips(dt);
+      updateTrucks(dt);
     },
     frame(alpha, real) {
       frameN++;
@@ -705,6 +902,10 @@ export function createTransit(E) {
       placeTrain(a);
       placePlanes(real, a);
       placeShips(a);
+      uTime.value = E.now();
+      try { placeTrucks(); } catch (e) { ctx.warn('משאיות הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); trk = null; }
+      if (wakes) { const nw = E.now(); const dtw = Math.min(0.2, Math.max(0, nw - lastNow)); lastNow = nw; if (frameN % 2 === 0) { try { feedWakes(); } catch (e) { ctx.warn('שובל feed: ' + e.message); } } let cp = null; try { const c = ctx.api('render').camera(); cp = c ? c.position : null; } catch { /* */ } try { wakes.frame(dtw, cp); } catch (e) { ctx.warn('שובל: ' + e.message); wakes.mesh.visible = false; } }
+      if (frameN % 60 === 7 && !logosState) { try { const c = ctx.api('render').camera(); if (c && Math.abs(c.position.x - 1200) + Math.abs(c.position.z - 2760) < 1600) loadLogos(); } catch { /* מתעלמים */ } }
       placeFar();
     },
     busAcc,
@@ -717,9 +918,15 @@ export function createTransit(E) {
         train: train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
         planes: planes.map((p) => p.phases[p.ph].kind),
         ships: ships.map((s) => s.phases[s.ph].kind),
+        fleet: ships.map((s) => ({ kind: s.kind, name: s.name, ph: s.phases[s.ph].kind, x: Math.round(s.x), z: Math.round(s.z), busy: !!s.busy })),
+        marina: marinaInfo,
+        wakes: wakes ? wakes.count() : 0,
+        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length } : null,
+        port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, logos: logosState, logosN },
       };
     },
     dispose() {
+      if (wakes) wakes.dispose();
       root.remove(group);
       group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       for (const m of mats) m.dispose();
