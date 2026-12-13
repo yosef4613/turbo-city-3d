@@ -42,7 +42,7 @@ await page.evaluate((WARM) => {
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('HeapProfiler.enable');
 await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-await page.evaluate(([S, B]) => { const T = window.__TC3D; for (let d = 0; d < S; d += B) { T.step(B); if (d % 240 === 210) { T.input.hold('left'); for (let i = 0; i < 20; i += B) T.step(B); T.input.release('left'); } } }, [STEPS, BATCH]);
+await page.evaluate(([S, B]) => { const T = window.__TC3D; for (let d = 0; d < S; d += B) { (T.stepOnly || T.step)(B); if (d % 240 === 210) { T.input.hold('left'); for (let i = 0; i < 20; i += B) (T.stepOnly || T.step)(B); T.input.release('left'); } } }, [STEPS, BATCH]);
 const { profile } = await cdp.send('HeapProfiler.stopSampling');
 let tot = 0;
 const self = new Map(), bySrc = new Map();
