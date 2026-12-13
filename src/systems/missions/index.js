@@ -6,6 +6,7 @@
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
+import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
@@ -48,12 +49,14 @@ export default function create() {
         journal: await ctx.data.json('activities/journal.json'),
         places: await ctx.data.json('activities/places.json'),
         delivery: await ctx.data.json('jobs/delivery.json').catch(() => null), // עבודת המשלוחים (jobs/delivery.js)
+        gigs: await ctx.data.json('jobs/gigs.json').catch(() => null), // משימות צד על המשלוחים והמונית (jobs/gigs.js)
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
         voiceIndex: await ctx.data.json('voices/index.json').catch(() => null),
       };
       eng = createEngine(ctx, story, acts);
+      setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
       sys.api = eng.api;
       for (const k of Object.keys(api)) delete api[k];
       Object.assign(api, eng.api);
