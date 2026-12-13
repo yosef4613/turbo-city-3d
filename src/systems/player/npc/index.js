@@ -14,7 +14,8 @@ import { createRiders } from './riders.js';
 import { createCompanion } from './companion.js';
 
 const VIS_R = 60, VIS_H = 4; // נראות (מטרים) + היסטרזיס
-const VIS_RIDE = 45; // יושב ברכב: רואים אותו רק דרך החלון — מעבר לזה לא מציירים (r3-companion-riders, ביצועים)
+const VIS_RIDE = 45;
+const RIDE_LOD_R = 3.2; // ברכב: LOD0 רק כשהמצלמה עד 3.2 מ' ממנו // יושב ברכב: רואים אותו רק דרך החלון — מעבר לזה לא מציירים (r3-companion-riders, ביצועים)
 const LOD_R = 14, LOD_H = 2.5;
 const WALK_SPEED = 1.2;
 const TURN_RATE = 2.4; // רד'/ש — סיבוב הגוף
@@ -547,7 +548,15 @@ export function createNpc(ctx) {
     const vr = n.ride && n.ride.vid ? VIS_RIDE : VIS_R;
     n.visible = n.visible ? d < vr + VIS_H : d < vr;
     if (n.focus) n.lod = 0;
-    else n.lod = n.lod === 0 ? (d > LOD_R + LOD_H ? 1 : 0) : (d < LOD_R ? 0 : 1);
+    else if (n.ride && n.ride.vid) {
+      // יושב ברכב: הפירוט המלא רק כשהמצלמה ממש לידו (מבט מבפנים); מבחוץ, דרך החלון — LOD1 (‎~‎14 קריאות ו-‎76k משולשים פחות)
+      const cam = R().camera ? R().camera() : null;
+      const cd = cam ? Math.hypot(cam.position.x - n.x, cam.position.y - n.y - 1, cam.position.z - n.z) : d;
+      n.lod = n.lod === 0 ? (cd > RIDE_LOD_R + 0.5 ? 1 : 0) : (cd < RIDE_LOD_R ? 0 : 1);
+    } else n.lod = n.lod === 0 ? (d > LOD_R + LOD_H ? 1 : 0) : (d < LOD_R ? 0 : 1);
+    // בתוך רכב — בלי צל (הוא ממילא בצל של הגג; חוסך את מעבר הצל)
+    const rideNow = !!(n.ride && n.ride.vid);
+    if (rideNow !== !!n.noShadow) { n.noShadow = rideNow; n.group.traverse((o) => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = rideNow ? false : o.userData.cs0; } }); }
     if (n.visible) n.anim.update(dt);
   }
 
