@@ -311,6 +311,7 @@ try {
   await key('KeyF', 2);
   s = await S();
   ok('F — נפתח שוב', s.app === 'garage', brief(s));
+  await page.waitForTimeout(900); await step(5); // אנימציית הפתיחה של הטלפון — לפני לחיצת עכבר (באמצע היא עוד מחוץ למסך)
   await click('.tcui .phone .pbody [data-id="tab_upgrades"]');
   await click('.tcui .phone .pbody [data-id="u_grip"]');
   s = await S();
