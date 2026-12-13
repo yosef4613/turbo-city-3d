@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SKY, siteBuildings, plazaPoly, sitePalms, siteLamps, sitePoi, inLot } from '../../src/systems/city/skytower/layout.js';
+import { SKY, siteBuildings, plazaPoly, sitePalms, siteLamps, sitePoi, inLot, EXTRA, extraBuildings, EXTRA_POI } from '../../src/systems/city/skytower/layout.js';
 
 export function skytowerSite(world, log = () => {}) {
   const res = { buildings: 0, trees: 0, lamps: 0 };
@@ -50,7 +50,50 @@ export function skytowerSite(world, log = () => {}) {
   }
   if (best) poi.edge = best.id;
   world.poi.push(poi);
+  extrasSite(world, log);
   log(`מגדל הרקיע: ${res.buildings} בניינים בגוש ${SKY.block} (מגדל ${SKY.H.toFixed(0)} מ'), יצאו ${res.trees} עצים ו-${res.lamps} פנסים מהמגרש, נכנסו ${sitePalms().length} דקלים ו-${siteLamps().length} פנסים; המקום sky_tower ליד הקשת e${poi.edge}`);
+  return res;
+}
+
+// ---------- שלב 2: מגדלי התאומים, כיפת המוזיאון, הגלגל בטיילת, מלון המפרש (רק מקום — הוא בים) ----------
+const nearestEdge = (world, x, z) => {
+  let best = null;
+  for (const e of world.roads.edges) for (let i = 0; i + 1 < e.pts.length; i++) {
+    const a = e.pts[i], b = e.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
+    const d = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+    if (!best || d < best.d) best = { d, id: e.id };
+  }
+  return best;
+};
+const TAU = Math.PI * 2;
+const hdg = (fx, fz) => { let h = Math.atan2(fx, -fz) % TAU; if (h < 0) h += TAU; return Math.round(h * 1000) / 1000; };
+const cen = (poly) => { let x = 0, z = 0; for (const p of poly) { x += p[0]; z += p[1]; } return [x / poly.length, z / poly.length]; };
+export function extrasSite(world, log = () => {}) {
+  const byId = new Map(world.buildings.map((b) => [b.id, b]));
+  const res = { updated: 0, added: 0, trees: 0 };
+  for (const n of extraBuildings()) {
+    let b = n.id != null ? byId.get(n.id) : world.buildings.find((q) => q.lm === n.lm);
+    if (n.id != null && (!b || b.block !== EXTRA.twins.block)) throw new Error('extras: בניין ' + n.id + ' לא בגוש ' + EXTRA.twins.block);
+    if (!b) { b = { id: world.buildings.length, block: null, district: n.district }; world.buildings.push(b); res.added++; } else res.updated++;
+    b.poly = n.poly; b.h = n.h; b.floors = n.floors; b.style = n.style; b.use = n.use;
+    if (n.lm) { b.lm = n.lm; b.district = n.district; }
+    delete b.brand; delete b.poi;
+  }
+  // עצים מתחת לבניינים החדשים (ומעגל פנוי סביב הכיפה)
+  const P = world.props, t0 = P.trees.length;
+  const [dx, dz] = EXTRA.dome.C, [wx, wz] = EXTRA.wheel.C;
+  const twins = extraBuildings().filter((q) => q.style === 'twin').map((q) => cen(q.poly));
+  P.trees = P.trees.filter((t) => Math.hypot(t[0] - dx, t[1] - dz) > EXTRA.dome.R + 9 && Math.hypot(t[0] - wx, t[1] - wz) > 13 && twins.every((c) => Math.hypot(t[0] - c[0], t[1] - c[1]) > EXTRA.twins.R + 3));
+  res.trees = t0 - P.trees.length;
+  // המקומות
+  const ids = new Set(EXTRA_POI.map((p) => p.id));
+  world.poi = world.poi.filter((p) => !ids.has(p.id));
+  for (const q of EXTRA_POI) {
+    const e = nearestEdge(world, q.at[0], q.at[1]);
+    world.poi.push({ id: q.id, kind: 'place', name: q.name, x: q.at[0], z: q.at[1], heading: hdg(q.face[0] - q.at[0], q.face[1] - q.at[1]), edge: e ? e.id : undefined });
+  }
+  log(`בנייני ציון: ${res.updated} עודכנו (התאומים), ${res.added} נוספו בסוף המערך (כיפה, גלגל), ${res.trees} עצים פונו, ${EXTRA_POI.length} מקומות`);
   return res;
 }
 
@@ -85,6 +128,10 @@ if (isMain) {
   for (const s of srcOf) { if (s.props && s.props.trees) for (const k of have(s.props.trees)) hT.add(k); if (s.props && s.props.lamps) for (const k of have(s.props.lamps)) hL.add(k); }
   for (const t of sitePalms()) if (!hT.has(t.join(','))) firstT.push(t);
   for (const l of siteLamps()) if (!hL.has(l.join(','))) firstL.push(l);
+  // בניינים חדשים (שלב 2) — לסוף מערך הבניינים בחלק האחרון שיש בו בניינים
+  const known = new Set(); for (const s of srcOf) if (s.buildings) for (const b of s.buildings) known.add(b);
+  const lastB = [...srcOf].reverse().find((s) => s.buildings && s.buildings.length);
+  for (const b of w.buildings) if (!known.has(b)) lastB.buildings.push(b);
   main.areas = w.areas; main.poi = w.poi;
   const out = [['world.json', main], ...parts.map((p) => [p.n, p.j])];
   for (const [n, j] of out) {

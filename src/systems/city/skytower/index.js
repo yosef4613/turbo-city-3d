@@ -16,6 +16,7 @@ import { normRing, wall, flatPoly, offsetRing } from '../buildings.js';
 import { FONT } from '../brands.js';
 import { SKY, toWorld, yOutline, wingLengths, tierY, ledgePairs, lakeRing, siteBuildings, headingOf } from './layout.js';
 import { createShow } from './show.js';
+import { buildExtras } from './extras.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const TW = (p) => toWorld(p[0], p[1]);
@@ -379,6 +380,11 @@ export function withSkytower(lm, { world, env, ctx }) {
   // ---------- המזרקות והמופע ----------
   safe('show', () => createShow({ ctx, G0, WY }));
 
+  // ---------- שלב 2: בנייני הציון הנוספים (extras.js) ----------
+  let extras = null;
+  try { extras = buildExtras({ world, env, ctx, safe }); } catch (e) { warn('בנייני הציון — ' + (e && e.message)); }
+  if (extras && extras.group) env.extra.push(extras.group);
+
   // ---------- הרכבה ----------
   const group = new THREE.Group();
   group.name = 'skytower';
@@ -395,6 +401,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   lm.step = function (dt) { if (prevStep) prevStep.call(lm, dt); };
   lm.frame = function (night, t, cam) {
     if (prevFrame) prevFrame.call(lm, night, t, cam);
+    if (extras) extras.frame(night, t, cam);
     const px = cam ? cam.x : tx, pz = cam ? cam.z : tz;
     const [lx, lz] = toWorld(0, 30);
     const d = Math.hypot(px - lx, pz - lz);
@@ -427,7 +434,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
-    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor)$/.test(n)), far: far.on }),
+    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor|twins|dome|wheel|sail)$/.test(n)), far: far.on, extras: extras ? extras.state() : null }),
     show: () => (parts.show && parts.show.state ? parts.show.state() : null),
     startShow: (delay) => (parts.show && parts.show.start ? parts.show.start(delay) : false),
     jets: () => (parts.show && parts.show.mesh) || null, // לבדיקות (מחיר הציור של הסילונים)

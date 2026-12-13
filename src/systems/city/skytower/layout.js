@@ -156,3 +156,45 @@ export function sitePoi() {
 }
 // בתוך המגרש (מקומי, עם שוליים)
 export function inLot(x, z, pad = 0) { const [v, s] = toLocal(x, z); return Math.abs(v) < SKY.lotV - pad && Math.abs(s) < SKY.lotS - pad; }
+
+// ================= שלב 2: בנייני ציון נוספים (שמות בדויים) =================
+// lm — מפתח יציב בנתונים (b.lm), כדי שהרצה חוזרת של המחולל תעדכן במקום ולא תוסיף שוב (מזהים חדשים — בסוף המערך).
+const ring = (cx, cz, r, n, a0 = 0) => Array.from({ length: n }, (_, k) => { const a = a0 + (k / n) * Math.PI * 2; return R1([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); });
+export const EXTRA = {
+  // מגדלי התאומים עם גשר השמיים — גוש 165 (מרכז העסקים, ליד קול טורבו): שני הבניינים שהיו בגוש מקבלים את הצורה
+  twins: { block: 165, ids: [1118, 1126], M: [1650, 1316], ang: 0.06, gap: 21, R: 13, H: 262, bridgeY: 118, name: 'מגדלי התאומים' },
+  // כיפת הזכוכית של מוזיאון המדע — בצפון פארק העיר
+  dome: { lm: 'dome', C: [2700, 1566], R: 30, drum: 7, name: 'מוזיאון המדע' },
+  // הגלגל הענק בטיילת — על רצועת החוף, המישור שלו לאורך החוף
+  wheel: { lm: 'wheel', C: [880, 1452], D: 64, hub: 38, ang: 0.08, name: 'גלגל הטיילת' },
+  // מלון המפרש — על אי קטן בים מול החוף, עם גשר אל הטיילת (לא בנתוני הבניינים: הוא במים)
+  sail: { C: [778, 1700], islandR: 30, H: 168, shore: [905, 1704], name: 'מלון המפרש' },
+};
+export function twinCenters() {
+  const { M, ang, gap } = EXTRA.twins, ca2 = Math.cos(ang), sa2 = Math.sin(ang);
+  return [-1, 1].map((k) => [M[0] + k * gap * ca2, M[1] - k * gap * sa2]);
+}
+// תוכנית כוכב של 8 קצוות (שני ריבועים בזווית 45°) — לכל מגדל
+export function starPlan(cx, cz, R, rot = 0) {
+  const ri = R * Math.cos(Math.PI / 4) / Math.cos(Math.PI / 8);
+  return Array.from({ length: 16 }, (_, k) => { const a = rot + (k * Math.PI) / 8, r = k % 2 ? ri : R; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
+}
+export function extraBuildings() {
+  const out = [];
+  const [A, B] = twinCenters();
+  EXTRA.twins.ids.forEach((id, i) => { const c = i ? B : A; out.push({ id, poly: ring(c[0], c[1], EXTRA.twins.R + 0.5, 8, Math.PI / 8), h: EXTRA.twins.H, floors: 88, style: 'twin', use: 'office' }); });
+  const d = EXTRA.dome;
+  out.push({ lm: 'dome', poly: ring(d.C[0], d.C[1], d.R + 1, 12), h: d.R + d.drum, floors: 3, style: 'dome', use: 'civic', district: 'suburbs' });
+  const w = EXTRA.wheel, ca2 = Math.cos(w.ang), sa2 = Math.sin(w.ang);
+  // הבסיס: 14 (לרוחב, מזרח־מערב) × 22 (לאורך החוף)
+  const P = (u, v) => R1([w.C[0] + u * ca2 - v * sa2, w.C[1] + u * sa2 + v * ca2]);
+  out.push({ lm: 'wheel', poly: [P(-7, -11), P(7, -11), P(7, 11), P(-7, 11)], h: w.hub + w.D / 2 + 2, floors: 1, style: 'wheel', use: 'landmark', district: 'marina' });
+  return out;
+}
+// המקומות (מפה, מיני־מפה, טלפון): נקודה ליד כביש, מול בניין הציון
+export const EXTRA_POI = [
+  { id: 'twin_towers', name: 'מגדלי התאומים', at: [1649, 1268], face: [1650, 1316] },
+  { id: 'science_museum', name: 'מוזיאון המדע', at: [2697, 1478], face: [2700, 1566] },
+  { id: 'beach_wheel', name: 'גלגל הטיילת', at: [897, 1452], face: [880, 1452] },
+  { id: 'sail_hotel', name: 'מלון המפרש', at: [918, 1704], face: [778, 1700] },
+];
