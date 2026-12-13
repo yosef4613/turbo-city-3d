@@ -9,6 +9,8 @@
 //   · הנוסע נכנס ויוצא בדלת שבצד המדרכה — 074zf_doors ‏drTaxiDoor; הסבלנות לפני האיסוף (150 שנ') — 049_F2 ‏M-F2-PICKUP.
 //   · הטקסטים: 'הנוסע עלה · סע ליעד', 'איסוף נוסע', 'הורדת נוסע' — 039_B2_D4_B1 ‏M-TAXI-01.
 //   סוגי נוסעים, טיפ, מונה חי ומשפטים של נוסעים לא היו במשחק הקודם — נבנו כאן מחדש.
+// מהשדה (גרסה 2, הטרמינל — צד הנחיתה): כשטיסה נחתה לאחרונה (city.terminal().recentArrival), חלק מהנסיעות מתחילות בתחנת המוניות
+//   של הטרמינל — הנוסע יוצא מדלתות "יציאה · מוניות" של אולם הנחיתות והולך לתחנה (במשחק הקודם הנוסע הנוחת פשוט נעלם בדלת D5).
 // הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
@@ -112,6 +114,11 @@ export const RIDES = [
     ride: [L('passport.ride1', 'הנה הוא, בכיס. הדרכון. בדקתי כבר שלוש פעמים.')],
     thanks: L('passport.thanks', 'הצ׳ק־אין עוד פתוח! אתה נהג אמיתי. תודה!'), late: L('passport.late', 'הדלפק נסגר. אחכה לטיסה הבאה — לפחות הדרכון איתי.') },
   { id: 'sunset', type: 'quiet', dest: 'promenade', looks: ['elder'], from: 'side.taxi.04' },
+  // מהשדה: נוסע שנחת עכשיו (רק כשיש טיסה שנחתה — makeTaxiJob; היעד נבחר מהרשימה dests)
+  { id: 'landed', type: 'regular', airport: true, dest: 'city_square', dests: ['city_square', 'old_town_market', 'marina', 'promenade', 'city_hall', 'mall', 'hospital'], looks: ['suit', 'tourist', 'avrech', 'father'],
+    board: L('landed.board', 'שלום! נחתתי עכשיו, והמזוודה שלי יצאה ראשונה על הסרט — יום של מזל. סע, בבקשה.'),
+    ride: [L('landed.ride1', 'כל פעם שאני חוזר מטיסה, העיר נראית לי קצת יותר גדולה.'), L('landed.ride2', 'בביקורת הגבולות היה תור ארוך, אבל השער האוטומטי עבד מהר.')],
+    thanks: L('landed.thanks', 'תודה! אחרי טיסה ארוכה — אין כמו נהג טוב.'), wild: L('landed.wild', 'שרדתי טיסה עם מערבולות… אבל הנסיעה הזאת הייתה גרועה יותר.') },
   { id: 'headache', type: 'quiet', dest: 'archive', looks: ['elder', 'avrech'],
     board: L('headache.board', 'לארכיון העירייה, בבקשה. ואם אפשר — בשקט ובלי מהירות. יש לי כאב ראש.'),
     thanks: L('headache.thanks', 'נסיעה שקטה, בדיוק כמו שביקשתי. תודה רבה.'), wild: L('headache.wild', 'ביקשתי בשקט… הראש שלי.') },
@@ -163,7 +170,10 @@ export function makeTaxiJob(E, j, h, force) {
   const t = (j && j.template) || {};
   const pool = (t.pickupFrom || []).filter((x) => x !== 'stadium');
   const night = E.isPhase('night') || E.isPhase('evening');
-  let rides = RIDES.filter((x) => (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
+  let rides = RIDES.filter((x) => !x.airport && (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
+  // מהשדה: טיסה נחתה לאחרונה → לפעמים הנוסע יוצא מאולם הנחיתות לתחנת המוניות של הטרמינל
+  const air = force ? null : airportRide(E, h, r);   // משימת צד כפויה — תמיד הנסיעה שלה
+  if (air) return air;
   // לא אותה נסיעה פעמיים ברצף
   const S = makeTaxiJob.last || (makeTaxiJob.last = []);
   const fresh = rides.filter((x) => !S.includes(x.id));
@@ -207,6 +217,41 @@ export function makeTaxiJob(E, j, h, force) {
     }],
     reward: { money: est }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
     done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
+  };
+}
+
+function terminalApi(E) { try { const c = E.api('city'); return c && typeof c.terminal === 'function' ? c.terminal() : null; } catch { return null; } }
+function airportRide(E, h, r) {
+  const tm = terminalApi(E);
+  if (!tm || typeof tm.recentArrival !== 'function' || typeof tm.taxiStand !== 'function') return null;
+  const fl = tm.recentArrival();
+  const ap = E.api('world').poi('airport_terminal');
+  if (!fl || !ap) return null;
+  const near = D(h.here, ap) < 1400;
+  if (r() > (near ? 0.55 : 0.25)) return null;
+  const ride = RIDES.find((x) => x.id === 'landed');
+  const dests = ride.dests.filter((d) => E.api('world').poi(d));
+  if (!dests.length) return null;
+  const dest = dests[Math.floor(r() * dests.length)];
+  const stand = tm.taxiStand();
+  const dp = E.api('world').poi(dest);
+  const dist = Math.max(400, D(stand, dp) * 1.3);
+  const lk = ride.looks[Math.floor(r() * ride.looks.length)];
+  const night = E.isPhase('night') || E.isPhase('evening');
+  const est = fareFor(dist, 0, night);
+  const destName = h.poiName(dest);
+  const lines = { board: ride.board, thanks: ride.thanks, late: null, wild: ride.wild, ride: ride.ride.slice(0, 2), kidThanks: null };
+  const note = 'הנוסע נחת עכשיו ויוצא עם מזוודה. הטיפ — לפי איך שנהגת: מהירות, מכות, בלימות.';
+  return {
+    ...h.base, start: { at: 'airport_terminal' }, summary: '', note,
+    intro: { kind: 'msg', lines: [{ id: 'taxi.dispatch', char: 'rivi', text: `נסיעה מהשדה: נוסע שנחת עכשיו מ${fl.city} (${fl.code} ${fl.num}) יוצא מאולם הנחיתות לתחנת המוניות של הטרמינל. עצור לידו — הוא יעלה עם המזוודה.` }] },
+    steps: [{
+      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger',
+      taxi: { ride: ride.id, type: ride.type, look: lk, seed: Math.floor(r() * 1e6), kid: false, deadline: null, lines, est, drop: h.heb('ל', destName), request: '', name: null, stand, flight: fl },
+      pickup: 'airport_terminal', dropoff: dest, radius: 15,
+      objective: `איסוף נוסע: תחנת המוניות של הטרמינל · הורדת נוסע ${h.heb('ב', destName)}`,
+    }],
+    reward: { money: est }, done: [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.id, taxiRide: ride.id,
   };
 }
 
@@ -374,6 +419,8 @@ const TX = {
     st.pick = E.place(s.pickup, 'road');
     st.drop = E.place(s.dropoff, 'road');
     st.spot = sidewalk(E, st.pick, 1);
+    // מהשדה: התחנה של הטרמינל (המכונית עוצרת בכביש שמולה), והנוסע יוצא מדלתות אולם הנחיתות
+    if (T.stand) { st.spot = { x: T.stand.x, z: T.stand.z, heading: T.stand.heading || 0, along: Math.PI / 2 }; st.pick = T.stand.road ? { ...T.stand.road } : { x: T.stand.x, z: T.stand.z - 7, heading: Math.PI / 2 }; }
     st.meters = 0; st.slow = 0; st.comfort = 100; st.hits = 0; st.inc = {}; st.cool = {}; st.log = [];
     st.night = E.isPhase('night');
     st.wait = 0; st.say = ''; st.sayT = 0; st.lineT = 0; st.rideIdx = 0; st.prevKmh = 0; st.overT = 0;
@@ -385,7 +432,18 @@ const TX = {
     if (st.N && st.spot) {
       for (const id of [PAX, KID]) { st.N.follow && st.N.follow(id, null); st.N.despawn(id); leavers.splice(0, leavers.length, ...leavers.filter((l) => l.id !== id)); }
       const lp = look(T.look, st.r) || look('bochur', st.r);
-      st.hasPax = st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading, look: lp });
+      const door = T.stand && T.stand.door;
+      st.hasPax = st.N.spawn(PAX, { x: door ? door.x : st.spot.x, z: door ? door.z : st.spot.z, heading: st.spot.heading, look: lp });
+      if (door && st.hasPax) {
+        // הולך מהדלתות אל התחנה (עם המזוודה מהסרט)
+        const L2 = D(door, st.spot), self = st;
+        st.exitW = { from: { x: door.x, z: door.z }, t: 0, dur: Math.max(1, L2 / 1.25), h: headingOf(st.spot.x - door.x, st.spot.z - door.z) };
+        st.N.follow(PAX, () => {
+          const w = self.exitW; if (!w) return { x: self.spot.x, z: self.spot.z, heading: self.spot.heading, state: 'stand' };
+          const k = clamp(w.t / w.dur, 0, 1);
+          return { x: lerp(w.from.x, self.spot.x, k), z: lerp(w.from.z, self.spot.z, k), heading: w.h, state: 'walk', speed: 1.25 };
+        });
+      }
       if (T.kid) {
         const kp = kidSpot(st.spot);
         st.hasKid = st.N.spawn(KID, { x: kp.x, z: kp.z, heading: st.spot.heading, look: look('kid', st.r) });
@@ -403,6 +461,10 @@ const TX = {
     // ---- מחכה על המדרכה
     if (st.phase === 'pickup') {
       st.wait += dt;
+      if (st.exitW) {
+        st.exitW.t += dt;
+        if (st.exitW.t >= st.exitW.dur && st.N) { st.exitW = null; st.N.follow(PAX, null); st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading }); }
+      }
       if (st.wait > PATIENCE && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'time' }; }
       const near = D(p, st.spot || st.pick) < WAVE_R;
       if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
@@ -554,6 +616,7 @@ function timeLeftOf(M, s, st) {
 // ---- הנוסע הולך אל הרכב
 function startBoard(M, s, st, E) {
   const p = E.pos();
+  if (st.exitW) { st.exitW = null; if (st.N) st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading }); }
   st.vid = p.vid;
   const V = E.api('vehicles');
   const v = V.get(st.vid);
