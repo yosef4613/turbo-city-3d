@@ -46,6 +46,11 @@ export function buildLandside(L, world, env, ctx) {
   safe('parking', buildParking);
   safe('hotel', buildHotel);
   safe('walkways', buildWalkways);
+  // רכבים חונים — גושי התנגשות (כל רכב, בציר ראשי: הרכבים בחניונים ובמפרצים עומדים בכיוון x או z)
+  S.cars.forEach((c, i) => {
+    const alongX = Math.abs(Math.sin(c.h)) > 0.7, hl = c.type === 'van' ? 2.5 : c.taxi || c.type === 'sedan' || c.type === 'suv' ? 2.3 : 1.95, hw = 0.98;
+    Z.colliders.push({ minX: c.x - (alongX ? hl : hw), maxX: c.x + (alongX ? hl : hw), minZ: c.z - (alongX ? hw : hl), maxZ: c.z + (alongX ? hw : hl), h: 1.5, id: 'ls-car-' + i, y0: S.G, y1: S.G + 1.6 });
+  });
   let tileTris = 0;
   for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
   for (const c of Z.colliders) { try { env.addCollider(c); } catch (e) { warn('collider ' + c.id); } }

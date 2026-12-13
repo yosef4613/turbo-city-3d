@@ -202,6 +202,12 @@ export function buildFront(Z) {
     Z.colliders.push({ minX: bo.x - 1.2, maxX: bo.x + 1.2, minZ: bo.z - 1.2, maxZ: bo.z + 1.2, h: 3, id: 'ls-booth', y0: G, y1: G + 3 });
   }
 
+  // אנשים בכיכר ובגגון: נוסעים עם מזוודות, עומדים או בדרכם אל הדלת (גברים בלבד)
+  for (const [x, z, ang, sh, tr, hat, bag] of [[cx + 7, zN - 5.5, 0, '#3a6a8a', '#2b2e33', null, true], [cx - 6, zN - 8, 0.3, '#d8d2c0', '#3a3f48', '#2b2e33', true], [cx + 12, curbS + 5.5, -0.5, '#8a5a34', '#2b2e33', null, false], [cx - 17, curbS + 9.5, Math.PI / 2, '#4a5a7a', '#2b2e33', '#1f2a3a', true], [cx + 3.2, zN - 2.6, Math.PI, '#7a8a5a', '#26303a', null, true]]) man(gw(x, z), x, yB, z, ang, sh, tr, hat, 1.74 + ((x * 7) % 5) * 0.02, '#c99673', bag);
+
+  // שלטי הגג של המוניות (אור לילה) — הילה לכל מונית בתור
+  for (const q of TX.queue) Z.halos.push([q.x, G + 2.2, q.z, 0xfff1b0, 1.3]);
+
   // ---------- מעברי חצייה בדרך הטרמינל (מול הכיכר) ----------
   for (const xc of [cx - 34, cx + 34]) {
     for (let k = 0; k < 9; k++) stripe(gm(xc + k, S.road.z), xc - 4 + k * 1.0, S.road.z - S.road.hw + 0.2, xc - 4 + k * 1.0, S.road.z + S.road.hw - 0.2, 0.55, G + 0.135, C.white);
