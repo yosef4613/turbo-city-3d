@@ -1,0 +1,571 @@
+{
+  "version": 1,
+  "note": "פריסות הפנים של מוסך טורבו — שלבים 3, 4, 5 (מכונת פנים המוסך). מטרים, Y למעלה. ראשית הצירים = מרכז רצפת הבניין; x מזרחה, z דרומה (הכניסה בצד +z), yaw=0 פונה דרומה (+z), חיובי בכיוון ההפוך לשעון מלמעלה. מלבן = [x0,z0,x1,z1]. רכבים: yaw לפי כיוון החרטום. כל הדמויות גברים/בחורים/ילד אחד (מתחת ל-12) — בלי נשים.",
+  "palette": {
+    "turboBlue": "#2f7fe0", "turboYellow": "#f5b700", "navy": "#14284a", "epoxyGrey": "#8a9097", "epoxyBlue": "#3a5f8f",
+    "concrete": "#b9bbbd", "steel": "#c9ced3", "darkSteel": "#4a5058", "safetyYellow": "#f2c230", "safetyRed": "#c8312b",
+    "white": "#f1f1ee", "wood": "#a4774c", "woodDark": "#6e4a2c", "glass": "#bcd3dc", "rubber": "#1c1e21"
+  },
+  "stages": {
+    "3": {
+      "name": "טורבו — תחנת חילוץ",
+      "size": { "w": 50, "d": 36 },
+      "heights": { "hall": 7.5, "wing": 3.6 },
+      "door": { "x": 16, "z": 18, "w": 1.4, "to": "outside", "label": "יציאה לרחוב האפרסק" },
+      "spawn": { "x": 16, "z": 14.5, "yaw": 3.1416 },
+      "zones": [
+        { "id": "apparatus", "name": "אולם הכוננות — שני תאים", "rect": [-25, -18, 7, 18], "h": 7.5, "floor": "epoxyGrey", "note": "בטון מוחלק עם אפוקסי אפור, קווי סימון צהובים, תעלת ניקוז בכל תא, פסי לד על קורות פלדה, מסילת מנוף שרשרת מעל תא הגרר" },
+        { "id": "standby", "name": "חדר כוננות", "rect": [7, -18, 25, -2], "h": 3.6, "floor": "carpetNavy" },
+        { "id": "crew_wash", "name": "מלתחה ומקלחות לצוות", "rect": [7, -2, 25, 8], "h": 3.6, "floor": "tile" },
+        { "id": "entry", "name": "כניסת צוות ופינת קשר", "rect": [7, 8, 25, 18], "h": 3.6, "floor": "tile" }
+      ],
+      "gates": [
+        { "id": "gateTow", "x": -17, "z": 18, "w": 5.4, "h": 4.4, "state": "open", "label": "תא 1 — גרר" },
+        { "id": "gateAmb", "x": -1, "z": 18, "w": 5.4, "h": 4.4, "state": "open", "label": "תא 2 — אמבולנס" }
+      ],
+      "openings": [
+        { "from": "apparatus", "to": "standby", "x": 7, "z0": -9.5, "z1": -7, "kind": "door" },
+        { "from": "apparatus", "to": "crew_wash", "x": 7, "z0": 2.5, "z1": 4.5, "kind": "door" },
+        { "from": "apparatus", "to": "entry", "x": 7, "z0": 12, "z1": 15.5, "kind": "wide" },
+        { "from": "standby", "to": "crew_wash", "z": -2, "x0": 12, "x1": 13.4, "kind": "door" },
+        { "from": "standby", "to": "apparatus", "x": 7, "z0": -16.5, "z1": -12, "kind": "glassWindow", "note": "חלון זכוכית מחדר הכוננות אל התאים" }
+      ],
+      "vehicles": [
+        { "kind": "tow", "x": -17, "z": 5, "yaw": 0, "color": "#f5b700", "livery": "turboRescue", "note": "גרר פלטה בצהוב טורבו, פס כחול, ביקון כתום; הפלטה מוטה אחורה (מורדת) והכבל מפורס" },
+        { "kind": "ambulance", "x": -1, "z": 4, "yaw": 0, "color": "#f1f1ee", "livery": "turboRescue", "open": ["rearDoors"], "note": "אמבולנס לבן עם פס כחול־צהוב; דלתות אחוריות פתוחות, אלונקה נראית" }
+      ],
+      "props": [
+        { "type": "floorBay", "x": -17, "z": 0, "w": 15, "d": 32, "label": "1", "paint": "yellowLines" },
+        { "type": "floorBay", "x": -1, "z": 0, "w": 15, "d": 32, "label": "2", "paint": "yellowLines" },
+        { "type": "drainChannel", "x": -17, "z": -4, "w": 8, "d": 0.3 },
+        { "type": "drainChannel", "x": -1, "z": -4, "w": 8, "d": 0.3 },
+        { "type": "monorailHoist", "x0": -22, "x1": -12, "z": 0, "y": 5.6, "note": "מסילה עם מנוף שרשרת מעל תא 1" },
+        { "type": "ledStrip", "pattern": "rows", "x0": -24, "x1": 6, "zs": [-12, -4, 4, 12], "y": 6.8 },
+        { "type": "pillar", "x": -9, "z": -10, "size": 0.5, "stripe": "safety" },
+        { "type": "pillar", "x": -9, "z": 10, "size": 0.5, "stripe": "safety" },
+
+        { "type": "wallRail", "id": "equipWall", "x0": -24.5, "x1": 6.5, "z": -17.9, "y0": 0.4, "y1": 3.6, "note": "קיר ציוד החילוץ — לוח חורים אפור" },
+        { "type": "cableReel", "x": -23, "z": -17.2, "cableColor": "#c8312b", "n": 2 },
+        { "type": "chainHang", "x": -20, "z": -17.7, "n": 4, "note": "שרשראות גרירה תלויות על ווים" },
+        { "type": "chainHang", "x": -18.2, "z": -17.7, "n": 3 },
+        { "type": "strapRack", "x": -15.5, "z": -17.6, "n": 6, "color": "#f2c230", "note": "רצועות גרירה צהובות" },
+        { "type": "hydraulicJack", "x": -13, "z": -16.8, "kind": "trolley" },
+        { "type": "hydraulicJack", "x": -11.6, "z": -17, "kind": "bottle" },
+        { "type": "jackStands", "x": -10, "z": -17, "n": 4 },
+        { "type": "hydraulicSpreader", "x": -7.5, "z": -17.3, "note": "ציוד חילוץ הידראולי (מפסקים וחותך) על מעמד" },
+        { "type": "airTank", "x": -5.5, "z": -17.2, "n": 2 },
+        { "type": "firstAidCabinet", "x": -3, "z": -17.9, "w": 1.1 },
+        { "type": "firstAidCabinet", "x": -1.6, "z": -17.9, "w": 1.1 },
+        { "type": "stretcherRack", "x": 0.5, "z": -17.2, "n": 2 },
+        { "type": "extinguisher", "x": 2.5, "z": -17.9 },
+        { "type": "extinguisher", "x": 4.6, "z": -17.9 },
+        { "type": "helmetShelf", "x": 5.5, "z": -17.7, "n": 6 },
+        { "type": "toolChest", "x": -22.5, "z": -14.5, "w": 1.6, "color": "#c8312b" },
+        { "type": "compressorTank", "x": -24, "z": -8, "d": 1.4 },
+        { "type": "airHoseReel", "x": -24.6, "z": 3, "y": 3.2 },
+        { "type": "tireStack", "x": -23.6, "z": 12, "n": 5 },
+        { "type": "oilDrum", "x": -24, "z": 9, "n": 3 },
+        { "type": "signBoard", "x": -8.2, "y": 4.4, "z": 17.6, "w": 6, "h": 0.9, "text": "תחנת חילוץ · מוסך טורבו", "face": "z-", "glow": true },
+        { "type": "bayNumber", "x": -17, "z": 16.4, "n": 1 },
+        { "type": "bayNumber", "x": -1, "z": 16.4, "n": 2 },
+
+        { "type": "wall", "x0": 7, "z0": -18, "x1": 7, "z1": 18, "t": 0.3, "h": 7.5, "note": "הקיר בין התאים לאגף הצוות, עם הפתחים לעיל" },
+
+        { "type": "mapWall", "id": "cityMap", "x": 24.85, "z0": -17, "z1": -3, "y0": 0.9, "y1": 3.2, "face": "x-", "note": "מפת העיר על הקיר המזרחי: ציור קווי כבישים ונהר, סיכות אדומות (קריאות), הצי באור" },
+        { "type": "radioDesk", "x0": 9, "x1": 16.5, "z": -17.4, "chargers": 5, "baseRadios": 2, "phone": true },
+        { "type": "chair", "x": 12.5, "z": -15.3, "yaw": 3.1416, "style": "office" },
+        { "type": "shiftBoard", "x0": 17.5, "x1": 23.5, "z": -17.9, "y0": 1.1, "y1": 2.9, "cols": 7, "rows": 4, "note": "לוח משמרות א׳–ז׳ עם שמות (גברים) לפי הצוות" },
+        { "type": "sofa", "x": 12, "z": -10.5, "w": 3.2, "yaw": 0, "color": "#2f5a8a" },
+        { "type": "sofa", "x": 17, "z": -7, "w": 3.2, "yaw": 1.5708, "color": "#2f5a8a" },
+        { "type": "coffeeTable", "x": 14.5, "z": -8, "w": 1.6, "d": 0.8 },
+        { "type": "rug", "x": 14.5, "z": -8.5, "w": 6, "d": 4, "color": "#14284a" },
+        { "type": "kitchenette", "x0": 19, "x1": 24.7, "z0": -3, "z1": -13.5, "side": "east", "fridge": true, "sink": true, "kettle": true, "cabinets": 5, "note": "מטבחון לאורך הקיר המזרחי" },
+        { "type": "table", "x": 21, "z": -8, "w": 1.6, "d": 1.6, "round": true },
+        { "type": "chair", "x": 19.9, "z": -8, "yaw": 1.5708 },
+        { "type": "chair", "x": 22.1, "z": -8, "yaw": -1.5708 },
+        { "type": "chair", "x": 21, "z": -9.1, "yaw": 0 },
+        { "type": "clock", "x": 8, "z": -14, "y": 2.8, "face": "x+", "note": "שעון קיר" },
+        { "type": "noticeBoard", "x": 8, "z": -11, "y0": 1.2, "y1": 2.4, "w": 1.6 },
+        { "type": "plant", "x": 24, "z": -16.5, "s": 1 },
+
+        { "type": "lockerRow", "x0": 8, "x1": 14, "z": -1.5, "side": "south", "n": 8, "color": "#4a5058", "note": "לוקרים של הצוות — שמות על הדלתות" },
+        { "type": "lockerRow", "x0": 19, "x1": 24.8, "z": 7.5, "side": "north", "n": 7, "color": "#4a5058" },
+        { "type": "bench", "x0": 9, "x1": 13.5, "z": 1.2 },
+        { "type": "bench", "x0": 20, "x1": 24, "z": 5 },
+        { "type": "showerStall", "x": 16, "z": 6.2, "n": 3, "w": 1.1, "curtain": "#2f7fe0", "tileH": 2.2 },
+        { "type": "washBasin", "x": 11, "z": 7.3, "n": 2, "mirror": true },
+        { "type": "bootRack", "x": 15, "z": -1, "n": 6 },
+        { "type": "coatHooks", "x0": 15, "x1": 18, "z": 0.2, "y": 1.9 },
+        { "type": "towelShelf", "x": 24.6, "z": 2.5 },
+
+        { "type": "deskCounter", "x": 15, "z": 14.8, "w": 3.4, "d": 0.9, "id": "dispatch", "note": "דלפק מוקדן קטן עם מכשיר קשר ובסיס טלפון" },
+        { "type": "keyCabinet", "x": 24.7, "z": 14, "w": 1.0, "n": 12, "note": "ארון מפתחות של הרכבים" },
+        { "type": "doorFrame", "x": 16, "z": 18, "w": 1.4, "h": 2.4, "glass": true },
+        { "type": "noticeBoard", "x": 9, "z": 17.8, "y0": 1.2, "y1": 2.3, "w": 1.5 },
+        { "type": "bench", "x0": 20, "x1": 23, "z": 17.3, "note": "ספסל להחלפת נעליים" }
+      ],
+      "people": [
+        { "id": "s3_a", "role": "mechanic", "x": -13.2, "z": -13.5, "yaw": 2.2, "pose": "stand_check", "outfit": "turboOveralls", "look": "mech1" },
+        { "id": "s3_b", "role": "crew", "x": 14.5, "z": -13.5, "yaw": 3.1416, "pose": "sit_radio", "outfit": "turboOveralls", "look": "crew1", "note": "מוקדן יושב ליד מכשירי הקשר" },
+        { "id": "s3_c", "role": "crew", "x": 12, "z": -9.2, "yaw": 0, "pose": "sit_sofa", "outfit": "turboOveralls", "look": "crew2" },
+        { "id": "s3_d", "role": "crew", "x": 22.4, "z": -10, "yaw": 1.5708, "pose": "stand_kettle", "outfit": "turboOveralls", "look": "crew3" }
+      ],
+      "lights": [
+        { "x": -17, "y": 6.6, "z": 0, "r": 16, "i": 1.1 },
+        { "x": -1, "y": 6.6, "z": 0, "r": 16, "i": 1.1 },
+        { "x": 16, "y": 3.2, "z": -10, "r": 9, "i": 0.9, "warm": true },
+        { "x": 16, "y": 3.2, "z": 3, "r": 8, "i": 0.8 },
+        { "x": 16, "y": 3.2, "z": 13, "r": 8, "i": 0.8, "warm": true }
+      ],
+      "anim": [
+        { "id": "beacon", "target": "ambulance+tow", "kind": "rotatingBeacon", "note": "ביקון מסתובב כבוי כשאין קריאה; נדלק כשיש משימת חילוץ פעילה" },
+        { "id": "mapPins", "target": "cityMap", "kind": "pulse", "note": "סיכות המפה מהבהבות לפי קריאות פתוחות" },
+        { "id": "hoist", "target": "monorailHoist", "kind": "swing", "amp": 0.05 }
+      ],
+      "actions": [
+        { "id": "shiftBoard", "x": 20.5, "z": -16.4, "label": "לוח משמרות", "action": "use" },
+        { "id": "map", "x": 23.6, "z": -10, "label": "מפת העיר", "action": "use" },
+        { "id": "keys", "x": 23.5, "z": 14, "label": "ארון המפתחות", "action": "use" }
+      ]
+    },
+
+    "4": {
+      "name": "מתחם טורבו — המוסך הגדול",
+      "size": { "w": 112, "d": 64 },
+      "lot": { "w": 140, "d": 90 },
+      "heights": { "hall": 10, "wing": 5.5, "booth": 6 },
+      "door": { "x": 36, "z": 32, "w": 2.2, "to": "outside", "label": "יציאה מהמתחם" },
+      "spawn": { "x": 36, "z": 27.5, "yaw": 3.1416 },
+      "zones": [
+        { "id": "hall", "name": "אולם הכוננות — 6 תאים", "rect": [-56, -8, 16, 32], "h": 10, "floor": "epoxyGrey", "note": "בטון מוחלק, אפוקסי אפור־כחול בתאים, קווי סימון צהובים, פסי לד, חלונות גג משוננים (נוף קבוע לשמיים), תא 6 על דינמומטר" },
+        { "id": "parts", "name": "מחסן חלקים", "rect": [-56, -32, -26, -8], "h": 7, "floor": "concrete" },
+        { "id": "paint", "name": "תא צבע", "rect": [-26, -32, 0, -8], "h": 6, "floor": "epoxyGrey", "note": "תא סגור עם זכוכית; ליד התא ממתינים רכבים לצבע; חדר ערבוב צבעים בצד" },
+        { "id": "tires", "name": "חישוקים וצמיגים", "rect": [0, -32, 16, -8], "h": 5.5, "floor": "concrete" },
+        { "id": "reception", "name": "קבלה ולקוחות", "rect": [16, 2, 56, 32], "h": 5.5, "floor": "terrazzo" },
+        { "id": "foreman", "name": "משרד מנהל העבודה", "rect": [16, -10, 40, 2], "h": 3.4, "floor": "carpetNavy" },
+        { "id": "crew_room", "name": "מלתחה ושירותים", "rect": [40, -10, 56, 2], "h": 3.4, "floor": "tile" },
+        { "id": "canteen", "name": "חדר אוכל לצוות", "rect": [16, -32, 56, -10], "h": 5.5, "floor": "terrazzo" }
+      ],
+      "bays": [
+        { "n": 1, "name": "תיקון", "x": -50, "w": 12, "state": "lift_raised", "vehicle": { "kind": "sedan", "color": "#c8312b", "yaw": 3.1416, "y": 1.6 }, "people": ["mech_lift_a", "mech_lift_b"], "note": "מתקן הרמה דו־עמודי, הרכב מורם 1.6 מ׳, מכונאי מתחתיו עם מפתח, השני על עגלת כלים" },
+        { "n": 2, "name": "שירות", "x": -38, "w": 12, "state": "pit", "vehicle": { "kind": "hatch", "color": "#f5b700", "yaw": 3.1416, "y": 0 }, "people": ["mech_pit"], "note": "בור שירות 1.1×5.5×1.5 מ׳ מתחת לרכב, מדרגות ברזל, מעקה, מכונאי בבור (ראשו מעל הרצפה)" },
+        { "n": 3, "name": "קבלת רכב גרור", "x": -26, "w": 12, "state": "tow_drop", "vehicle": { "kind": "jeep", "color": "#2f7fe0", "yaw": 3.1416, "y": 0, "damaged": true }, "people": ["mech_tow"], "note": "רכב שהגיע בגרירה עם נזק קל בקצה; מכונאי רושם נזקים בלוח" },
+        { "n": 4, "name": "שדרוגים", "x": -14, "w": 12, "state": "engine_hoist", "vehicle": { "kind": "sport", "color": "#15181c", "yaw": 3.1416, "y": 0, "hoodOpen": true }, "people": ["mech_engine", "mech_weld"], "note": "מנוף מנועים, מנוע תלוי מעל הרכב, מכונאי מרתך ליד שולחן ריתוך (ניצוצות, אנימציה)" },
+        { "n": 5, "name": "חישוקים וצמיגים", "x": -2, "w": 12, "state": "wheels_off", "vehicle": { "kind": "suv", "color": "#aeb4ba", "yaw": 3.1416, "y": 0, "wheelsOff": true, "onStands": true }, "people": ["mech_tire"], "note": "הרכב על כנים, גלגלים בצד, מכונת צמיגים ומאזנת קרובות" },
+        { "n": 6, "name": "מבחן כוח", "x": 10, "w": 12, "state": "dyno", "vehicle": { "kind": "comet", "color": "#c8312b", "yaw": 3.1416, "y": 0 }, "people": ["mech_dyno"], "note": "דינמומטר שלדה: הגלגלים על גלילים מסתובבים, מסך עקומת הספק, מאוורר קירור גדול" }
+      ],
+      "bayRow": { "z0": -8, "z1": 32, "carZ": 8, "doorW": 5.2, "doorH": 4.6, "doors": "open", "aisleZ": [-8, -2], "note": "דלתות גלילה פתוחות בכל תא. מספר תא צבוע על הרצפה (1.8 מ׳) ושלט תלוי מעל התא." },
+      "props": [
+        { "type": "floorMark", "kind": "bayLines", "x0": -56, "x1": 16, "z0": 0, "z1": 32, "step": 12 },
+        { "type": "floorMark", "kind": "aisle", "z": 24, "x0": -56, "x1": 16, "color": "#f2c230", "note": "נתיב נסיעה פנימה — קו צהוב מקווקו" },
+        { "type": "floorMark", "kind": "arrows", "z": 28, "x0": -50, "x1": 10, "step": 12 },
+        { "type": "skylight", "kind": "sawtooth", "x0": -56, "x1": 16, "z0": -8, "z1": 32, "n": 6 },
+        { "type": "ledStrip", "pattern": "rows", "x0": -55, "x1": 15, "zs": [-4, 6, 16, 26], "y": 9.4 },
+        { "type": "bayHangSign", "n": 1, "x": -50, "z": 28, "y": 5.4 },
+        { "type": "bayHangSign", "n": 2, "x": -38, "z": 28, "y": 5.4 },
+        { "type": "bayHangSign", "n": 3, "x": -26, "z": 28, "y": 5.4 },
+        { "type": "bayHangSign", "n": 4, "x": -14, "z": 28, "y": 5.4 },
+        { "type": "bayHangSign", "n": 5, "x": -2, "z": 28, "y": 5.4 },
+        { "type": "bayHangSign", "n": 6, "x": 10, "z": 28, "y": 5.4 },
+        { "type": "progressBoard", "x0": -56, "x1": 16, "z": 20, "y": 3.2, "note": "שלט התקדמות מעל כל תא: שם העבודה + פס התקדמות (GSVC)" },
+
+        { "type": "twoPostLift", "x": -50, "z": 8, "armSpan": 3.4 },
+        { "type": "servicePit", "x": -38, "z": 8, "w": 1.1, "d": 5.5, "depth": 1.5, "grating": true, "rail": true, "stairs": "z-" },
+        { "type": "toolTrolley", "x": -46, "z": 12, "color": "#c8312b" },
+        { "type": "creeper", "x": -49, "z": 11 },
+        { "type": "engineHoist", "x": -14, "z": 12, "engine": "V8" },
+        { "type": "weldTable", "x": -19, "z": 3, "sparks": true },
+        { "type": "engineStand", "x": -9, "z": 3, "engine": "V6" },
+        { "type": "tireChanger", "x": 3, "z": 14 },
+        { "type": "wheelBalancer", "x": 5.5, "z": 14.8 },
+        { "type": "wheelPile", "x": -8, "z": 14, "n": 4 },
+        { "type": "jackStands", "x": -2, "z": 8, "n": 4, "size": 1.5 },
+        { "type": "dyno", "x": 10, "z": 8, "rollerR": 0.22, "fan": true, "screen": true },
+        { "type": "rollCab", "x": -31, "z": 4, "color": "#4a5058" },
+        { "type": "diagCart", "x": -22, "z": 6, "screen": true },
+        { "type": "airHoseReel", "x": -55.6, "z": 6, "y": 3.2 },
+        { "type": "airHoseReel", "x": 15.6, "z": 6, "y": 3.2 },
+
+        { "type": "toolWall", "x0": -55, "x1": -27, "z": -7.9, "y0": 0.9, "y1": 3.2, "note": "קיר כלים: לוח חורים, צללית לכל כלי (שיטת 5S), מפתחות ברגים בגדלים" },
+        { "type": "toolWall", "x0": -25, "x1": 15, "z": -7.9, "y0": 0.9, "y1": 3.0 },
+        { "type": "bench", "x0": -55, "x1": -45, "z": -6.8, "vise": true, "note": "שולחן עבודה עם ידית לחץ (ויז) ושעון" },
+        { "type": "compressorTank", "x": -23, "z": -5.5, "d": 2.0 },
+        { "type": "waterFountain", "x": 12, "z": -6.5 },
+        { "type": "oilReel", "x": -30, "z": -7, "y": 3.0, "n": 3, "note": "גלילי שמן, גריז ונוזל קירור" },
+
+        { "type": "palletRack", "id": "partsA", "x0": -54, "x1": -30, "z": -30, "levels": 4, "h": 6, "color": "#2f7fe0", "boxes": "parts" },
+        { "type": "palletRack", "id": "partsB", "x0": -54, "x1": -30, "z": -24, "levels": 4, "h": 6, "color": "#2f7fe0", "boxes": "parts", "doubleSided": true },
+        { "type": "palletRack", "id": "partsC", "x0": -54, "x1": -36, "z": -16.5, "levels": 3, "h": 5, "color": "#2f7fe0", "boxes": "tires" },
+        { "type": "forklift", "x": -36, "z": -19, "yaw": 1.5708, "color": "#f5b700", "fork": 0.8 },
+        { "type": "palletStack", "x": -30, "z": -13, "n": 3 },
+        { "type": "partsCounter", "x": -31, "z": -8.6, "w": 4, "window": true, "note": "מסירת חלקים לצוות — חלון מהאולם" },
+        { "type": "partsLabelBoard", "x": -54.8, "z": -20, "y": 2.4 },
+        { "type": "doorFrame", "x": -28, "z": -8, "w": 3.2, "h": 3.4, "kind": "rollShutter" },
+        { "type": "barcodeStation", "x": -33, "z": -9.5 },
+
+        { "type": "paintBooth", "x0": -24, "z0": -30, "x1": -4, "z1": -14, "glass": [-24, -14, -4, -14], "h": 5, "filters": "ceiling", "ductX": -14, "lightStrips": 4, "doorsGlass": true, "note": "תא סגור עם קירות זכוכית ותקרת מסננים, צינור פליטה לגג, מדי לחץ ליד הדלת" },
+        { "type": "vehicle", "kind": "sedan", "x": -14, "z": -22, "yaw": 3.1416, "color": "#8a9097", "primer": true, "wheelsCover": true, "note": "רכב בצביעה — שכבת פריימר אפור, חלק מהצבע כבר עם צבע טורבו (חצי רכב)" },
+        { "type": "paintGun", "x": -17, "z": -19, "hose": true },
+        { "type": "maskingTable", "x": -20, "z": -11, "n": 2 },
+        { "type": "sandingStation", "x": -8, "z": -11 },
+        { "type": "paintMixRoom", "x0": -4, "z0": -22, "x1": 0, "z1": -8, "cans": 36, "shaker": true, "scale": true },
+        { "type": "paintColorWall", "x0": -3.9, "x1": -0.1, "z": -21.9, "note": "קיר דוגמיות צבע (9 צבעים כמו ב-econ.json)" },
+        { "type": "spotLight", "kind": "boothBar", "x": -14, "z": -22, "i": 1.3 },
+        { "type": "warningLight", "x": -24, "z": -13.7, "y": 3.4, "text": "צובעים — אסור להיכנס" },
+
+        { "type": "tireRack", "x0": 1, "x1": 15, "z": -30.8, "tiers": 4, "n": 14 },
+        { "type": "rimWall", "x0": 1, "x1": 15, "z": -9.2, "y0": 1.0, "y1": 3.8, "rims": 12, "note": "קיר חישוקים — 12 דגמי חישוק מוארים" },
+        { "type": "tireMachine", "x": 8, "z": -22 },
+        { "type": "balancer", "x": 12, "z": -22 },
+        { "type": "doorFrame", "x": 8, "z": -8, "w": 2.6, "h": 3.4, "kind": "open" },
+
+        { "type": "receptionDesk", "x": 36, "z": 20, "w": 9, "d": 1.4, "curve": true, "logo": true, "id": "reception", "note": "דלפק קבלה מעוגל, עליו שלט 'קבלה', קופה, מסכים, מחזיק מפתחות. מאחורי הדלפק לוח מפתחות." },
+        { "type": "logoWall", "x": 36, "z": 15.2, "w": 11, "h": 3.2, "y": 1.2, "face": "z+", "text": "טורבו", "note": "לוגו טורבו גדול על הקיר מאחורי הקבלה" },
+        { "type": "keyBoard", "x": 31, "z": 15.3, "n": 40 },
+        { "type": "jobsBoard", "id": "jobsWall", "x": 16.2, "z0": 14, "z1": 30, "y0": 1.0, "y1": 4.2, "face": "x+", "slots": 8, "note": "קיר לוח עבודות — כרטיס לכל רכב בתור: דגם, מספר רכב, עבודה, תא, שעה. 8 שורות: 6 בתאים + 2 בתור" },
+        { "type": "waitingArea", "x0": 20, "x1": 31, "z0": 22, "z1": 31, "sofas": 2, "coffeeTable": true, "magazines": true },
+        { "type": "sofa", "x": 24, "z": 29, "w": 3, "yaw": 3.1416, "color": "#2f5a8a" },
+        { "type": "sofa", "x": 20.8, "z": 26, "w": 3, "yaw": -1.5708, "color": "#2f5a8a" },
+        { "type": "coffeeMachine", "x": 52, "z": 24, "w": 1.8, "d": 0.8, "cups": true, "id": "coffee" },
+        { "type": "waterCooler", "x": 53.5, "z": 19 },
+        { "type": "plant", "x": 18, "z": 30.5, "s": 1.3 },
+        { "type": "plant", "x": 54, "z": 30.5, "s": 1.3 },
+        { "type": "vendingBoard", "x": 53.5, "z": 27, "kind": "snacks" },
+        { "type": "glassFront", "x0": 16, "x1": 56, "z": 32, "h": 4.8, "doorX": 36, "doorW": 2.2 },
+        { "type": "carPoster", "x": 55.8, "z": 8, "w": 4, "h": 2.3, "kind": "turbo_fleet", "note": "פוסטר דגמי הצי: רכבים בלבד, ללא אנשים" },
+        { "type": "showcaseCar", "kind": "comet", "x": 44, "z": 28, "yaw": 3.5, "color": "#2f7fe0", "plinth": true, "note": "רכב תצוגה קטן בקבלה (דגם מוקטן 1:1 עם רצפה מוגבהת)" },
+
+        { "type": "glassWall", "x": 16, "z0": -9, "z1": 0, "h": 2.4, "y0": 0.9, "id": "foremanWindow", "note": "חלון המשרד של מנהל העבודה לאולם (מעל הקיר התחתון)" },
+        { "type": "desk", "x": 28, "z": -4, "w": 2.4, "d": 1.0, "yaw": 3.1416, "monitor": 2, "id": "foremanDesk" },
+        { "type": "chair", "x": 28, "z": -2.5, "yaw": 3.1416, "style": "office" },
+        { "type": "drawingTable", "x": 34, "z": -8.5, "w": 2.2, "d": 1.2, "note": "שולחן עם שרטוט של רכב" },
+        { "type": "bookShelf", "x": 39.7, "z": -4, "w": 5, "h": 2.2, "yaw": -1.5708, "kind": "manuals" },
+        { "type": "filingCabinet", "x": 39.4, "z": 1, "n": 2 },
+        { "type": "clipboardRack", "x": 20, "z": -9.7, "n": 6 },
+        { "type": "plant", "x": 39, "z": -9, "s": 0.8 },
+        { "type": "doorFrame", "x": 25, "z": 2, "w": 1.1, "h": 2.2 },
+
+        { "type": "lockerRow", "x0": 41, "x1": 55, "z": -9.5, "side": "south", "n": 14, "color": "#4a5058" },
+        { "type": "bench", "x0": 43, "x1": 53, "z": -6 },
+        { "type": "showerStall", "x": 48, "z": 0.2, "n": 3, "w": 1.1, "curtain": "#2f7fe0", "tileH": 2.2 },
+        { "type": "washBasin", "x": 42, "z": 0.6, "n": 3, "mirror": true },
+        { "type": "doorFrame", "x": 40, "z": -4, "w": 1.1, "h": 2.2 },
+
+        { "type": "longTable", "x": 30, "z": -22, "w": 7, "d": 1.2, "chairs": 6, "style": "canteen" },
+        { "type": "longTable", "x": 42, "z": -22, "w": 7, "d": 1.2, "chairs": 6, "style": "canteen" },
+        { "type": "kitchenette", "x0": 17, "x1": 55, "z0": -31.5, "z1": -29.5, "side": "north", "fridge": 2, "sink": true, "microwave": 2, "coffee": true, "cabinets": 14 },
+        { "type": "serveCounter", "x": 36, "z": -27, "w": 6, "d": 0.8, "note": "דלפק הגשה לארוחות צוות" },
+        { "type": "noticeBoard", "x": 55.7, "z": -20, "y0": 1.2, "y1": 2.6, "w": 3 },
+        { "type": "clock", "x": 36, "z": -31.8, "y": 4.2, "face": "z+" },
+        { "type": "doorFrame", "x": 22, "z": -10, "w": 2.0, "h": 2.4 },
+
+        { "type": "yardDoorSign", "text": "מוסך טורבו — המתחם", "x": 36, "y": 5.0, "z": 32.4, "w": 10, "h": 0.8, "face": "z+" }
+      ],
+      "people": [
+        { "id": "mech_lift_a", "role": "mechanic", "bay": 1, "x": -50.5, "z": 9.5, "yaw": 0.6, "pose": "under_car_wrench", "outfit": "turboOveralls" },
+        { "id": "mech_lift_b", "role": "mechanic", "bay": 1, "x": -46.5, "z": 12.5, "yaw": 3.9, "pose": "tool_trolley", "outfit": "turboOveralls" },
+        { "id": "mech_pit", "role": "mechanic", "bay": 2, "x": -38, "z": 8, "yaw": 0, "pose": "in_pit", "pitDepth": 1.2, "outfit": "turboOveralls" },
+        { "id": "mech_tow", "role": "mechanic", "bay": 3, "x": -23, "z": 10, "yaw": 3.1416, "pose": "clipboard", "outfit": "turboOveralls", "look": "zeev_like" },
+        { "id": "mech_engine", "role": "mechanic", "bay": 4, "x": -12, "z": 6, "yaw": 2.4, "pose": "lean_engine_bay", "outfit": "turboOveralls" },
+        { "id": "mech_weld", "role": "mechanic", "bay": 4, "x": -19, "z": 4.5, "yaw": 3.1416, "pose": "weld", "outfit": "turboOveralls", "mask": true, "sparks": true },
+        { "id": "mech_tire", "role": "mechanic", "bay": 5, "x": 1.2, "z": 13.5, "yaw": 4.7, "pose": "crouch_tire", "outfit": "turboOveralls" },
+        { "id": "mech_dyno", "role": "mechanic", "bay": 6, "x": 15, "z": 11, "yaw": 3.1416, "pose": "stand_screen", "outfit": "turboOveralls" },
+        { "id": "painter", "role": "painter", "x": -16.5, "z": -19, "yaw": 3.1416, "pose": "spray", "outfit": "paintSuit", "mask": true },
+        { "id": "partsClerk", "role": "clerk", "x": -31, "z": -10.5, "yaw": 3.1416, "pose": "counter", "outfit": "turboOveralls" },
+        { "id": "forkliftDriver", "role": "driver", "x": -36, "z": -19, "yaw": 1.5708, "pose": "sit_forklift", "outfit": "turboOveralls" },
+        { "id": "tireman", "role": "mechanic", "x": 8.5, "z": -20.5, "yaw": 3.1416, "pose": "stand_tire_machine", "outfit": "turboOveralls" },
+        { "id": "foreman", "role": "foreman", "x": 28, "z": -3.9, "yaw": 3.1416, "pose": "stand_desk", "outfit": "foremanShirt", "look": "yoni_like", "note": "מנהל העבודה (ההדרכה בהקלטות אחר כך)" },
+        { "id": "recep_a", "role": "clerk", "x": 33, "z": 18.6, "yaw": 0, "pose": "stand_counter", "outfit": "turboPolo" },
+        { "id": "recep_b", "role": "clerk", "x": 39, "z": 18.6, "yaw": 0, "pose": "sit_desk", "outfit": "turboPolo" },
+        { "id": "cust_a", "role": "customer", "x": 24, "z": 29, "yaw": 3.1416, "pose": "sit_sofa", "outfit": "casual" },
+        { "id": "cust_b", "role": "customer", "x": 22, "z": 26, "yaw": 1.5708, "pose": "sit_sofa", "outfit": "casual" },
+        { "id": "cust_c", "role": "customer_boy", "x": 22.3, "z": 26.8, "yaw": 1.5708, "pose": "sit_sofa", "outfit": "casual", "age": 10 },
+        { "id": "cust_d", "role": "customer", "x": 51, "z": 24.4, "yaw": 1.5708, "pose": "coffee", "outfit": "casual" },
+        { "id": "canteen_a", "role": "mechanic", "x": 28, "z": -22, "yaw": 3.1416, "pose": "sit_table", "outfit": "turboOveralls" },
+        { "id": "canteen_b", "role": "mechanic", "x": 32, "z": -22, "yaw": 3.1416, "pose": "sit_table", "outfit": "turboOveralls" },
+        { "id": "canteen_c", "role": "mechanic", "x": 44, "z": -28, "yaw": 0, "pose": "stand_kettle", "outfit": "turboOveralls" }
+      ],
+      "lights": [
+        { "x": -50, "y": 8.5, "z": 14, "r": 18, "i": 1.1 },
+        { "x": -30, "y": 8.5, "z": 14, "r": 18, "i": 1.1 },
+        { "x": -10, "y": 8.5, "z": 14, "r": 18, "i": 1.1 },
+        { "x": 8, "y": 8.5, "z": 14, "r": 18, "i": 1.1 },
+        { "x": -42, "y": 6, "z": -20, "r": 16, "i": 0.9 },
+        { "x": -14, "y": 5, "z": -22, "r": 14, "i": 1.4, "cool": true },
+        { "x": 8, "y": 4.8, "z": -20, "r": 12, "i": 0.9 },
+        { "x": 36, "y": 4.8, "z": 18, "r": 20, "i": 1.0, "warm": true },
+        { "x": 28, "y": 3.0, "z": -4, "r": 8, "i": 0.8, "warm": true },
+        { "x": 36, "y": 4.8, "z": -22, "r": 18, "i": 0.9, "warm": true }
+      ],
+      "anim": [
+        { "id": "liftCycle", "target": "bay1", "kind": "liftRaiseLower", "y0": 0.1, "y1": 1.6, "period": 90 },
+        { "id": "weldSparks", "target": "mech_weld", "kind": "sparks", "rate": 1.4 },
+        { "id": "dynoRollers", "target": "bay6", "kind": "spin", "rpm": 600 },
+        { "id": "dynoFan", "target": "bay6", "kind": "spin", "rpm": 900 },
+        { "id": "paintFog", "target": "paintBooth", "kind": "mistFlicker" },
+        { "id": "forklift", "target": "forklift", "kind": "slowPatrol", "path": [[-36, -19], [-36, -12], [-36, -19]], "period": 40 },
+        { "id": "jobsBoard", "target": "jobsWall", "kind": "canvasBoard", "refresh": 10, "note": "מציג את התור האמיתי: רכבים שהשחקן שלח לתיקון, כרטיסים אקראיים מהמאגר עד שיש" },
+        { "id": "coffeeSteam", "target": "coffee", "kind": "steam" },
+        { "id": "progress", "target": "bay1..6", "kind": "progressBar", "note": "שלט התקדמות לכל תא — לפי GSVC.DUR (תיקון 4, צבע 5, חישוקים 4, שדרוג 3 שנ׳)" }
+      ],
+      "actions": [
+        { "id": "reception", "x": 36, "z": 21.6, "label": "דלפק הקבלה", "action": "use", "opens": "garage-app" },
+        { "id": "coffee", "x": 52, "z": 22.6, "label": "מכונת קפה", "action": "use" },
+        { "id": "jobsWall", "x": 18, "z": 22, "label": "לוח עבודות", "action": "use" },
+        { "id": "foreman", "x": 28, "z": 0, "label": "מנהל העבודה", "action": "use" }
+      ]
+    },
+
+    "5": {
+      "name": "מטה צוות טורבו — המגדל",
+      "size": { "w": 36, "d": 28 },
+      "floors": 8,
+      "heights": { "ground": 7.0, "floor": 3.6, "roof": 32.2 },
+      "levels": [
+        { "n": 0, "name": "אולם תצוגה ולובי", "y": 0, "h": 7.0 },
+        { "n": 1, "name": "חדר בקרה של צוות טורבו", "y": 7.0, "h": 3.6 },
+        { "n": 2, "name": "חדר ישיבות", "y": 10.6, "h": 3.6 },
+        { "n": 3, "name": "החדר של שבתאי", "y": 14.2, "h": 3.6 },
+        { "n": 4, "name": "משרד של יוסף", "y": 17.8, "h": 3.6 },
+        { "n": 5, "name": "גביעים וסיפור הצוות", "y": 21.4, "h": 3.6 },
+        { "n": 6, "name": "חדר צוות וספרייה", "y": 25.0, "h": 3.6 },
+        { "n": 7, "name": "טרקלין המנחת", "y": 28.6, "h": 3.6 },
+        { "n": 8, "name": "גג — מנחת מסוקים", "y": 32.2, "h": 0 }
+      ],
+      "core": {
+        "elevators": { "rect": [10, -14, 18, -8], "cars": [ { "x": 12.2, "z": -11.2 }, { "x": 15.8, "z": -11.2 } ], "carSize": [2.2, 2.4], "doors": "z+", "speed": 3.2, "note": "שתי מעליות, דלתות נפתחות לכיוון +z; לחצנים בכל קומה; תא המעלית נע כשנכנסים ולוחצים על קומה" },
+        "stairs": { "rect": [2, -14, 10, -8], "kind": "dogleg", "rise": 3.6, "landing": 1.6, "rail": true, "note": "מדרגות דו־זרועיות. בקומה 0 גובה 7 — שתי טיסות. חיבור חזותי כמו שביל נעה בין רמות" }
+      },
+      "door": { "x": 6, "z": 14, "w": 3.0, "to": "outside", "label": "יציאה לחצר המתחם" },
+      "spawn": { "x": 8, "z": 10.5, "yaw": 3.1416, "level": 0 },
+      "levelsLayout": {
+        "0": {
+          "zones": [
+            { "id": "showroom", "name": "אולם תצוגה מזכוכית", "rect": [-18, -14, 2, 14], "h": 7, "walls": "glass", "floor": "polishedConcrete" },
+            { "id": "lobby", "name": "לובי", "rect": [2, -8, 18, 14], "h": 7, "floor": "terrazzo", "note": "דלפק קבלה, לוגו ענק, ספה, פינת המתנה, קיר נוף" }
+          ],
+          "props": [
+            { "type": "turntable", "x": -8, "z": 0, "r": 3.4, "h": 0.35, "rpm": 3, "ringLights": true, "id": "stage", "note": "במה מסתובבת — הרכב מסתובב לאט, פס לד מקיף" },
+            { "type": "vehicle", "kind": "comet", "on": "stage", "color": "#2f7fe0", "yaw": 0, "note": "הרכב הראשי של הבמה — כחול טורבו, שביל" },
+            { "type": "vehicle", "kind": "wedge", "x": -14.5, "z": -9, "yaw": 0.7, "color": "#f5b700", "plinth": true },
+            { "type": "vehicle", "kind": "sport", "x": -14.5, "z": 9, "yaw": 2.4, "color": "#15181c", "plinth": true },
+            { "type": "vehicle", "kind": "tow", "x": -4, "z": -10, "yaw": 0.2, "color": "#f5b700", "plinth": true, "note": "הגרר המפואר של הצי" },
+            { "type": "vehicle", "kind": "ambulance", "x": -4, "z": 10, "yaw": 2.9, "color": "#f1f1ee", "plinth": true },
+            { "type": "glassFacade", "x0": -18, "z0": 14, "x1": 2, "z1": 14, "h": 7, "mullions": 6, "doorX": null },
+            { "type": "glassFacade", "x0": -18, "z0": -14, "x1": -18, "z1": 14, "h": 7, "mullions": 8 },
+            { "type": "spotRail", "x0": -17, "x1": 1, "zs": [-9, 0, 9], "y": 6.6 },
+            { "type": "ledRing", "x": -8, "z": 0, "r": 6, "y": 6.8 },
+            { "type": "wallLogo", "x": -17.8, "z": 0, "w": 9, "h": 3, "y": 2.8, "face": "x+", "text": "טורבו", "note": "לוגו על קיר הזכוכית" },
+            { "type": "specPlate", "x": -14.5, "z": -9, "text": "הטריז · שם הדגם ושורת נתונים", "note": "שלט דגם ליד כל רכב (שם, ספק)" },
+            { "type": "receptionDesk", "x": 10, "z": 9.5, "w": 6, "d": 1.4, "curve": true, "logo": true },
+            { "type": "logoWall", "x": 10, "z": 13.8, "w": 14, "h": 5.2, "y": 1.2, "face": "z-", "text": "טורבו", "giant": true, "note": "לוגו ענק של טורבו — אותיות 3D מוארות" },
+            { "type": "sofa", "x": 4.5, "z": 1, "w": 3.2, "yaw": 1.5708, "color": "#2f5a8a" },
+            { "type": "sofa", "x": 4.5, "z": -3, "w": 3.2, "yaw": 1.5708, "color": "#2f5a8a" },
+            { "type": "coffeeTable", "x": 6.5, "z": -1, "w": 1.2, "d": 1.6 },
+            { "type": "plant", "x": 16.5, "z": 0, "s": 1.6 },
+            { "type": "plant", "x": 16.5, "z": 6, "s": 1.6 },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6, "buttons": true, "indicator": true },
+            { "type": "directory", "x": 6, "z": -6.8, "w": 3, "h": 1.8, "rows": 8, "note": "שלט קומות: מה בכל קומה" },
+            { "type": "stairs", "x0": 2, "z0": -14, "x1": 10, "z1": -8, "rise": 7.0, "flights": 2, "note": "מדרגות לקומה 1 (בקומה 0 — ארוכות כי גובה 7)" }
+          ],
+          "people": [
+            { "id": "g_recep", "role": "clerk", "x": 9, "z": 11.2, "yaw": 3.1416, "pose": "stand_counter", "outfit": "suit" },
+            { "id": "g_guide", "role": "guide", "x": -10, "z": 4.5, "yaw": 3.7, "pose": "gesture_car", "outfit": "turboPolo", "note": "מציג את הרכב ללקוח" },
+            { "id": "g_visitor_a", "role": "customer", "x": -11.5, "z": 6, "yaw": 0.6, "pose": "look", "outfit": "casual" },
+            { "id": "g_visitor_b", "role": "customer_boy", "x": -6, "z": -5.5, "yaw": 2.0, "pose": "look", "outfit": "casual", "age": 9 }
+          ]
+        },
+        "1": {
+          "zones": [
+            { "id": "control", "name": "חדר בקרה", "rect": [-18, -8, 10, 14], "h": 3.6, "floor": "carpetDark", "ceiling": "tilesDark" },
+            { "id": "briefing", "name": "חדר תדריכים", "rect": [10, -8, 18, 14], "h": 3.6, "floor": "carpetNavy", "walls": "glass" }
+          ],
+          "props": [
+            { "type": "videoWall", "id": "cityWall", "x": -17.8, "z0": -6, "z1": 12, "y0": 0.4, "y1": 3.4, "face": "x+", "panels": [ { "kind": "cityMap", "w": 8 }, { "kind": "fleetList", "w": 5 }, { "kind": "missionFeed", "w": 5 } ], "note": "קיר מסכים: מפת העיר חיה, רשימת הצי (מיקום, מהירות, מצב), יומן משימות. מצויר בקנבס ומתעדכן" },
+            { "type": "dispatchDesk", "x": -11, "z": -2, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "dispatchDesk", "x": -11, "z": 2.5, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "dispatchDesk", "x": -11, "z": 7, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "dispatchDesk", "x": -6, "z": -2, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "dispatchDesk", "x": -6, "z": 2.5, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "dispatchDesk", "x": -6, "z": 7, "yaw": 1.5708, "screens": 3, "chair": true },
+            { "type": "supervisorStation", "x": 4, "z": 2.5, "yaw": 1.5708, "raised": 0.3, "note": "עמדת אחראי משמרת מורמת" },
+            { "type": "radioStack", "x": 8.5, "z": -6.5, "n": 4 },
+            { "type": "clock", "x": -17.8, "z": 12.5, "y": 3.2, "face": "x+" },
+            { "type": "briefingTable", "x": 14, "z": 3, "w": 5, "d": 1.4, "chairs": 6 },
+            { "type": "whiteboard", "x": 17.8, "z": 3, "w": 4, "h": 1.6, "y": 1.0, "face": "x-" },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.9, "outside": "city" }
+          ],
+          "people": [
+            { "id": "c1", "role": "dispatcher", "x": -10.4, "z": -2, "yaw": 4.71, "pose": "sit_desk", "outfit": "turboPolo" },
+            { "id": "c2", "role": "dispatcher", "x": -10.4, "z": 2.5, "yaw": 4.71, "pose": "sit_desk", "outfit": "turboPolo" },
+            { "id": "c3", "role": "dispatcher", "x": -5.4, "z": 7, "yaw": 4.71, "pose": "sit_desk", "outfit": "turboPolo" },
+            { "id": "c4", "role": "supervisor", "x": 4.6, "z": 2.5, "yaw": 4.71, "pose": "stand_look", "outfit": "turboPolo" }
+          ],
+          "anim": [
+            { "id": "cityWall", "kind": "canvasBoard", "refresh": 1.0, "source": "fleet+missions", "note": "מציג את מיקומי הצי האמיתיים (traffic.spawnAi של הצי), הרכב של השחקן ומשימה פעילה" }
+          ]
+        },
+        "2": {
+          "zones": [
+            { "id": "meeting", "name": "חדר ישיבות", "rect": [-18, -8, 18, 14], "h": 3.6, "floor": "woodDark" }
+          ],
+          "props": [
+            { "type": "longTable", "x": 0, "z": 4, "w": 16, "d": 2.0, "chairs": 18, "style": "conference", "inlay": "turboLogo" },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.1, "outside": "city", "note": "נוף לעיר מחלון מהרצפה עד התקרה" },
+            { "type": "windowWall", "x0": -18, "z0": -8, "x1": -18, "z1": 14, "h": 3.6, "sill": 0.1, "outside": "city" },
+            { "type": "presentWall", "x": 0, "z": -7.9, "w": 14, "h": 2.6, "face": "z+", "note": "קיר הצגה: מסך גדול עם מפת העיר ומדד טורבו מול מגה" },
+            { "type": "sideboard", "x": 14, "z": -7, "w": 4, "coffee": true, "water": true, "cups": 12 },
+            { "type": "pendantLights", "n": 5, "x0": -12, "x1": 12, "z": 4, "y": 3.2 },
+            { "type": "turboModel", "x": 14, "z": 8, "kind": "garageScale", "note": "דגם קטן של המתחם על שולחן צד" },
+            { "type": "plant", "x": 17, "z": 12, "s": 1.2 },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": []
+        },
+        "3": {
+          "zones": [
+            { "id": "shabtai", "name": "חדר העבודה של שבתאי", "rect": [-18, -8, 10, 14], "h": 3.6, "floor": "epoxyBlue" },
+            { "id": "lab", "name": "מעבדה קטנה", "rect": [10, -8, 18, 14], "h": 3.6, "floor": "concrete" }
+          ],
+          "props": [
+            { "type": "draftingTable", "x": -12, "z": 8, "w": 2.4, "d": 1.6, "tilt": 0.35, "blueprint": "turbo_engine" },
+            { "type": "draftingTable", "x": -7, "z": 8, "w": 2.4, "d": 1.6, "tilt": 0.35, "blueprint": "chassis" },
+            { "type": "draftingTable", "x": -2, "z": 8, "w": 2.4, "d": 1.6, "tilt": 0.35, "blueprint": "gearbox" },
+            { "type": "blueprintWall", "x0": -17.8, "x1": -17.8, "z0": -6, "z1": 10, "n": 7, "face": "x+", "note": "שרטוטים על הקיר: מנוע, שלדה, תיבת הילוכים, רכב על, מטוס" },
+            { "type": "modelShelf", "x": -17.4, "z0": -6, "z1": 6, "levels": 3, "models": ["comet", "wedge", "sport", "tow", "plane", "ship", "heli"], "note": "דגמי רכבים, מטוס, אונייה ומסוק בקנה מידה" },
+            { "type": "engineOnStand", "x": -6, "z": -1, "engine": "V8", "cutaway": true, "rotates": true, "note": "מנוע על מעמד, חתך חשוף עם בוכנות — מסתובב לאט" },
+            { "type": "workbench", "x": 2, "z": -6.5, "w": 4, "d": 0.9, "vise": true, "tools": true },
+            { "type": "toolWall", "x0": -1, "x1": 5, "z": -7.9, "y0": 0.9, "y1": 3.0 },
+            { "type": "desk", "x": 4, "z": 11.8, "w": 2.2, "d": 1.0, "yaw": 3.1416, "monitor": 2, "id": "shabtaiDesk", "clutter": true },
+            { "type": "chair", "x": 4, "z": 10.2, "yaw": 0, "style": "office" },
+            { "type": "whiteboard", "x": 8.8, "z": 4, "w": 3, "h": 1.6, "y": 1.0, "face": "x-", "formulas": true },
+            { "type": "oscilloscope", "x": 12, "z": -6 },
+            { "type": "partsBins", "x0": 11, "x1": 17, "z": -7.5, "n": 12 },
+            { "type": "benchGrinder", "x": 14, "z": -3 },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.9, "outside": "city" },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": [
+            { "id": "shabtai", "role": "npc", "npc": "shabtai", "x": 4, "z": 10.7, "yaw": 0, "pose": "sit_desk_draw" }
+          ]
+        },
+        "4": {
+          "zones": [
+            { "id": "yosef", "name": "משרד של יוסף", "rect": [-18, -8, 8, 14], "h": 3.6, "floor": "woodDark" },
+            { "id": "assistant", "name": "לשכה", "rect": [8, -8, 18, 14], "h": 3.6, "floor": "carpetNavy" }
+          ],
+          "props": [
+            { "type": "desk", "x": -2, "z": 8, "w": 3.2, "d": 1.4, "yaw": 3.1416, "style": "executive", "monitor": 1, "id": "yosefDesk" },
+            { "type": "chair", "x": -2, "z": 6.4, "yaw": 0, "style": "leather" },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 8, "z1": 14, "h": 3.6, "sill": 0.1, "outside": "city" },
+            { "type": "bookShelf", "x": -17.5, "z": 0, "w": 12, "h": 3.0, "yaw": 1.5708, "kind": "mixed" },
+            { "type": "loungeSet", "x": -9, "z": 2, "sofa": true, "armchairs": 2, "coffeeTable": true },
+            { "type": "roundTable", "x": 1, "z": -1, "chairs": 4 },
+            { "type": "rug", "x": -8, "z": 8, "w": 8, "d": 6, "color": "#14284a", "logo": true },
+            { "type": "safe", "x": 7.5, "z": -7, "w": 0.8 },
+            { "type": "wallPhoto", "kind": "zeevVan", "x": -4, "z": -7.9, "w": 2.2, "h": 1.5, "face": "z+", "note": "תצלום ציור של הטנדר הכחול של סבא" },
+            { "type": "wallPhoto", "kind": "cityAerial", "x": 2, "z": -7.9, "w": 3, "h": 1.5, "face": "z+" },
+            { "type": "modelTower", "x": -14, "z": 11.5, "note": "דגם של המגדל בקנה מידה על ארון" },
+            { "type": "plant", "x": 7, "z": 12, "s": 1.3 },
+            { "type": "flag", "x": -15.5, "z": 12.5, "kind": "turbo" },
+            { "type": "deskCounter", "x": 13, "z": 8, "w": 4, "d": 0.9, "id": "reception4" },
+            { "type": "sofa", "x": 16.5, "z": 2, "w": 2.8, "yaw": -1.5708, "color": "#2f5a8a" },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": [
+            { "id": "yosef", "role": "npc", "npc": "yosef", "x": -2, "z": 7.1, "yaw": 3.1416, "pose": "sit_desk", "note": "יוסף — הדמות מהסיפור; ישוב או יעמוד ליד החלון. אם אין npc_looks ליוסף, רק מקום ריק" }
+          ]
+        },
+        "5": {
+          "zones": [
+            { "id": "trophies", "name": "גביעים וסיפור הצוות", "rect": [-18, -8, 18, 14], "h": 3.6, "floor": "polishedConcrete" }
+          ],
+          "props": [
+            { "type": "trophyCase", "x": -17.4, "z": -4, "w": 6, "yaw": 1.5708, "levels": 3, "cups": 9, "glass": true, "note": "ויטרינת גביעים: שעון זהב מהמירוץ במפרץ (m20), גביע המירוץ הגדול (m30), מדליות צוות" },
+            { "type": "trophyCase", "x": -17.4, "z": 6, "w": 6, "yaw": 1.5708, "levels": 3, "cups": 8, "glass": true },
+            { "type": "trophyStand", "x": 0, "z": 0, "kind": "bigCup", "pedestal": true, "light": true, "note": "הגביע של המירוץ הגדול על מעמד במרכז, מואר מלמעלה" },
+            { "type": "founderMap", "x": 0, "z": -7.9, "w": 6, "h": 3.2, "face": "z+", "note": "המפה של המייסד — מפה ישנה ממוסגרת (ציור קנבס: כבישי העיר הישנה, ידיים כותבות)" },
+            { "type": "wallPhoto", "kind": "zeevGarage", "x": 8, "z": -7.9, "w": 2.8, "h": 1.9, "face": "z+", "note": "תמונת המוסך של זאב — החזית הקטנה של המוסך הראשון (ציור קנבס)" },
+            { "type": "timelineWall", "x0": 17.8, "z0": -6, "z1": 12, "y0": 0.9, "y1": 3.0, "face": "x-", "chapters": 6, "note": "ציר זמן מ-6 הפרקים (שמות מ-chapters.json) — עם קו צהוב וכחול" },
+            { "type": "plaque", "x": -9, "z": -7.9, "w": 3, "text": "צוות טורבו — מאז ההתחלה", "face": "z+" },
+            { "type": "displayPlinth", "x": 8, "z": 6, "kind": "carModel", "model": "sport", "scale": 0.25 },
+            { "type": "displayPlinth", "x": -8, "z": 8, "kind": "carModel", "model": "comet", "scale": 0.25 },
+            { "type": "bench", "x0": -3, "x1": 3, "z": 8, "style": "gallery" },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.9, "outside": "city" },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": [
+            { "id": "zeev_g", "role": "npc", "npc": "zeev", "x": 7, "z": -4.6, "yaw": 3.1416, "pose": "look_photo", "note": "זאב נשאר רק אם הוא לא במוסך הישן באותה שעה; אחרת ריק" }
+          ]
+        },
+        "6": {
+          "zones": [
+            { "id": "lounge", "name": "חדר צוות וספרייה", "rect": [-18, -8, 18, 14], "h": 3.6, "floor": "woodLight" }
+          ],
+          "props": [
+            { "type": "bookShelf", "x": -17.5, "z": 4, "w": 14, "h": 3.2, "yaw": 1.5708, "kind": "library", "ladder": true },
+            { "type": "readingTable", "x": -10, "z": 4, "w": 3, "d": 1.4, "chairs": 6, "lamps": 2 },
+            { "type": "loungeSet", "x": 4, "z": 6, "sofa": true, "armchairs": 2, "coffeeTable": true },
+            { "type": "kitchenette", "x0": 0, "x1": 14, "z0": -7.5, "z1": -6.5, "side": "north", "fridge": 2, "sink": true, "coffee": true, "cabinets": 12 },
+            { "type": "table", "x": 8, "z": -3, "w": 2.6, "d": 1.0, "chairs": 6 },
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.1, "outside": "city" },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": [
+            { "id": "l1", "role": "crew", "x": -9, "z": 3, "yaw": 3.1416, "pose": "sit_read", "outfit": "casual" },
+            { "id": "l2", "role": "crew", "x": 10, "z": -3.6, "yaw": 0, "pose": "sit_table", "outfit": "turboPolo" }
+          ]
+        },
+        "7": {
+          "zones": [
+            { "id": "heliLounge", "name": "טרקלין המנחת", "rect": [-18, -8, 18, 14], "h": 3.6, "floor": "carpetNavy" }
+          ],
+          "props": [
+            { "type": "windowWall", "x0": -18, "z0": 14, "x1": 18, "z1": 14, "h": 3.6, "sill": 0.1, "outside": "city" },
+            { "type": "pilotDesk", "x": -10, "z": -4, "w": 2.4, "d": 1.0, "weatherMonitor": true },
+            { "type": "lockerRow", "x0": -17, "x1": -13, "z": -7.5, "side": "south", "n": 4, "color": "#4a5058", "note": "לוקרים של הטייסים עם קסדות" },
+            { "type": "loungeSet", "x": 4, "z": 6, "sofa": true, "armchairs": 2, "coffeeTable": true },
+            { "type": "windSock", "x": 16, "z": 12.5, "y": 2.8, "note": "שרוול רוח נראה דרך החלון" },
+            { "type": "roofStairs", "x0": -4, "z0": -8, "x1": 4, "z1": -2, "rise": 3.6, "to": 8, "note": "מדרגות לגג, אל הדלת" },
+            { "type": "roofDoor", "x": 0, "z": -2, "w": 1.6, "h": 2.2, "to": "roof", "label": "יציאה למנחת בגג" },
+            { "type": "elevatorLobby", "x": 14, "z": -7, "w": 8, "d": 2.6 }
+          ],
+          "people": [
+            { "id": "pilot", "role": "pilot", "x": -10, "z": -2.8, "yaw": 3.1416, "pose": "sit_desk", "outfit": "pilotSuit" }
+          ]
+        },
+        "8": {
+          "zones": [
+            { "id": "roof", "name": "גג — מנחת", "rect": [-18, -14, 18, 14], "h": 0, "floor": "roofConcrete" }
+          ],
+          "props": [
+            { "type": "helipad", "x": 0, "z": 4, "r": 7, "marking": "H", "ring": "yellow", "lights": 16 },
+            { "type": "helicopter", "x": 0, "z": 4, "yaw": 0.6, "color": "#2f7fe0", "rotorSpin": false, "note": "מסוק הצוות — כחול טורבו, חצי מהרוטורים נעים כשפעיל" },
+            { "type": "roofRail", "x0": -18, "z0": -14, "x1": 18, "z1": 14, "h": 1.1 },
+            { "type": "windSock", "x": 15, "z": -12, "y": 2.5 },
+            { "type": "antennaMast", "x": -14, "z": -11, "h": 8 },
+            { "type": "turboSign", "x": 0, "z": -13.4, "w": 14, "h": 1.5, "y": 1.2, "face": "z+", "text": "טורבו" },
+            { "type": "roofDoor", "x": 0, "z": -2, "w": 1.6, "h": 2.2, "to": "interior7" },
+            { "type": "acUnits", "n": 3, "x0": 10, "z0": -10 }
+          ],
+          "people": []
+        }
+      },
+      "anim": [
+        { "id": "turntable", "kind": "spin", "rpm": 3 },
+        { "id": "elevator", "kind": "lift", "speed": 3.2, "levels": 8, "note": "תא המעלית מתקרב לקומה, הדלתות נפתחות ונסגרות" },
+        { "id": "cityWall", "kind": "canvasBoard", "refresh": 1.0 },
+        { "id": "engineRotate", "kind": "spin", "rpm": 4 },
+        { "id": "heliRotor", "kind": "spin", "rpm": 0 },
+        { "id": "ledRing", "kind": "pulse" }
+      ],
+      "actions": [
+        { "id": "elevatorCall0", "level": 0, "x": 14, "z": -6.4, "label": "קריאה למעלית", "action": "use" },
+        { "id": "stairs0", "level": 0, "x": 6, "z": -7.4, "label": "מדרגות", "action": "use" },
+        { "id": "roofDoor", "level": 7, "x": 0, "z": -2.8, "label": "יציאה לגג", "action": "use" },
+        { "id": "garageApp", "level": 0, "x": 10, "z": 11.2, "label": "דלפק הקבלה — מוסך טורבו", "action": "use", "opens": "garage-app" },
+        { "id": "stage", "level": 0, "x": -8, "z": 4.8, "label": "במה מסתובבת", "action": "use", "opens": "showroom" }
+      ]
+    }
+  }
+}
