@@ -45,6 +45,8 @@ window.__solveMission = function solveMission(id, opts) {
     if (!a) break;
     if (T.state().tick - step0 > (opts.maxTicks || 60 * 600)) { out.why = 'יותר מדי זמן משחק: ' + JSON.stringify(a); out.ticks = T.state().tick - step0; return out; }
     if (a.id !== id) { out.why = 'אחרת פעילה: ' + a.id; return out; }
+    // untilPhase (בדיקות): עוצרים כשהשלב הפנימי מגיע לשלב מסוים (למשל 'drop' — הכול הועמס ויוצאים לדרך)
+    if (opts.untilPhase && a.phase === opts.untilPhase) { out.ok = true; out.at = a; return out; }
     const key = a.stepId + '|' + (a.phase || '') + '|' + (a.need || '') + (a.intro ? '|intro' : '');
     if (key !== last) {
       out.steps.push(key);
@@ -83,7 +85,7 @@ window.__solveMission = function solveMission(id, opts) {
     const tg = a.target;
     switch (a.type) {
       case 'talk':
-        if (a.objective.startsWith('E — ')) M.trigger('interact');
+        if (/^[EF] — /.test(a.objective)) M.trigger('interact');
         T.step(15);
         break;
       case 'wait_time':
@@ -153,7 +155,7 @@ window.__solveMission = function solveMission(id, opts) {
       }
       case 'tow': {
         // גרר: נעמדים בגב הגרר מול חזית הרכב התקוע (כמו שחקן), E לחיבור; במוסך — E להורדה
-        if (/^E — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
+        if (/^[EF] — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (a.phase === 'drive' && tg) {
           const cid = V.nearest(tg.x, tg.z, 6, (v) => v.id !== P.vehicle());
           const c = cid && V.get(cid);
@@ -178,7 +180,7 @@ window.__solveMission = function solveMission(id, opts) {
           else tp(tg);
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
-          if (a.objective.startsWith('E — ')) M.trigger('interact');
+          if (/^[EF] — /.test(a.objective)) M.trigger('interact');
           T.step(10);
         }
     }

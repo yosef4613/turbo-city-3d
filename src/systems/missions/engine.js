@@ -3,6 +3,7 @@
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
+import { realEnd } from './actions/real.js';
 import { ROLES, asGroup, normalizeDef } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
@@ -374,6 +375,7 @@ export function createEngine(ctx, story, acts) {
     isDone: (id) => done.has(id),
     rng: () => rng(),
     isWater: (x, z) => env().isWater(x, z),
+    actionDown: () => !!(ctx.input && ctx.input.down && ctx.input.down('action')), // החזקת מקש הפעולה (התקנה)
     nf: (n) => nfmt.format(n),
   };
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
@@ -672,7 +674,7 @@ export function createEngine(ctx, story, acts) {
   // דרישת השלב לא מתקיימת → מטרה זמנית ("היכנס לגרר", "צא מהרכב")
   function gate() {
     const s = M.step;
-    const req = requirement(s);
+    const req = requirement(s, M.st);
     if (!req) return null;
     const p = pos || readPos();
     if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (F) והמשך ברגל', target: null };
@@ -683,6 +685,11 @@ export function createEngine(ctx, story, acts) {
       return { need: 'role', vid: v ? v.id : null, objective: `היכנס ל${name.replace(/^ה/, '')} (F)`, target: v ? { x: v.x, z: v.z, radius: 4, label: name } : null };
     }
     if (req.boat && !p.vid) return { need: 'vehicle', objective: 'עלה לסירה (F)', target: null };
+    if (req.vid && p.vid !== req.vid) {
+      // המטען ברכב מסוים (הפעולות האמיתיות) — חוזרים אליו
+      const v = vehicle(req.vid);
+      if (v) return { need: 'vehicle', vid: req.vid, objective: 'חזור לרכב עם המטען (F)', target: { x: v.x, z: v.z, radius: 4, label: 'המטען' } };
+    }
     if (req.vehicle && !p.vid) return { need: 'vehicle', objective: 'היכנס לרכב (F)', target: null };
     return null;
   }
@@ -722,6 +729,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   function clearMissionUi() {
+    realEnd(); // הפעולות האמיתיות: החפצים, מה ביד, התנוחה של יוסף
     api('ui').hideObjective();
     api('ui').removeMarker('mission:target');
     for (let k = 0; k < 6; k++) api('ui').removeMarker('mission:extra:' + k);
@@ -903,7 +911,7 @@ export function createEngine(ctx, story, acts) {
     if (!M || !M.step || M.introWait) return comms.skip();
     const s = M.step;
     const H = HANDLERS[s.type] || {};
-    if (s.interact && H.interact && H.interact(M, s, M.st, E)) return true;
+    if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact && H.interact(M, s, M.st, E)) return true;
     if (s.interact && H.manual && H.manual(M, s, M.st, E, s.trigger)) return true;
     if (s.type === 'talk' || comms.busy(M.id)) return comms.skip();
     return false;
