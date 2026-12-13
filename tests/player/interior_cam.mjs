@@ -206,25 +206,32 @@ try {
   await shot('terminal_hall');
 
   // ישיבה בשער (תפריט "לשבת ולחכות"): יוסף יושב על המושב ונראה; צעד קדימה — קם ויוצא מהספסל (לא תקוע)
-  const t4 = await page.evaluate(() => {
+  let t4 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), tm = A('city').terminal();
     const a = tm.actions().find((q) => q.id.startsWith('gate-'));
     tm.walkTo(a.x, a.z, 0); H.f(5);
     T.input.tap('action'); H.f(3);
     const m = tm.menu();
     if (!m) return { err: 'no menu', near: tm.nearAction() };
-    T.emit('ui:choice', { id: 'terminal:' + m.id, choice: 1 }); H.f(50);
+    T.emit('ui:choice', { id: 'terminal:' + m.id, choice: 1 });
+    try { A('ui').closeChoice('terminal:' + m.id); } catch { /* */ }
+    H.f(50);
     const sc = A('render').scene(), g = sc.getObjectByName('yosef-root'), head = sc.getObjectByName('yosef');
     const sitPos = tm.pos(), v = tm.view(), proj = H.proj();
     // גובה הראש: עצם הראש של השלד
     let headY = null; head.traverse((o) => { if (o.isBone && /head/i.test(o.name) && headY === null) { const w = o.getWorldPosition(g.position.clone()); headY = w.y - (tm.plan().G); } });
+    window.__H.sitPos = sitPos;
+    return { seated: sitPos.seated, v, proj, headY };
+  });
+  await shot('terminal_seated');
+  Object.assign(t4, await page.evaluate(() => {
+    const T = window.__TC3D, H = window.__H, tm = T.api('city').terminal(), sitPos = H.sitPos;
     T.input.hold('up'); H.f(30); T.input.release('up'); H.f(5);
     const after = tm.pos();
-    return { seated: sitPos.seated, v, proj, headY, moved: Math.hypot(after.x - sitPos.x, after.z - sitPos.z), standing: !after.seated };
-  });
+    return { moved: Math.hypot(after.x - sitPos.x, after.z - sitPos.z), standing: !after.seated };
+  }));
   ok('הטרמינל: יושבים בשער — יוסף יושב (הראש נמוך) ונראה בפריים', t4.seated && t4.proj && t4.proj.visible && t4.proj.inFrame && t4.headY != null && t4.headY < 1.35, JSON.stringify({ s: t4.seated, h: t4.headY, p: t4.proj, err: t4.err }));
   ok('הטרמינל: קמים מהמושב והולכים (לא תקועים בספסל)', t4.standing && t4.moved > 0.5, `זז ${t4.moved && t4.moved.toFixed(2)} מ'`);
-  await shot('terminal_seated');
 
   const t3 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), tm = A('city').terminal();
