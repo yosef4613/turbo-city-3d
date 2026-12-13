@@ -151,6 +151,23 @@ window.__solveMission = function solveMission(id, opts) {
         } else T.step(5);
         break;
       }
+      case 'tow': {
+        // גרר: נעמדים בגב הגרר מול חזית הרכב התקוע (כמו שחקן), E לחיבור; במוסך — E להורדה
+        if (/^E — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
+        if (a.phase === 'drive' && tg) {
+          const cid = V.nearest(tg.x, tg.z, 6, (v) => v.id !== P.vehicle());
+          const c = cid && V.get(cid);
+          const tv = V.get(P.vehicle() || '');
+          if (c && tv) {
+            const dd = ((V.spec(c.type) || {}).len || 4.5) / 2 + ((V.spec(tv.type) || {}).len || 6.8) / 2 + 1.6;
+            P.teleport(c.x + Math.sin(c.heading) * dd, c.z - Math.cos(c.heading) * dd, c.heading);
+            T.step(30);
+            break;
+          }
+        }
+        if (tg) { tp(tg); T.step(8); } else T.step(10);
+        break;
+      }
       case 'collect':
         if (tg) { tp(tg); T.step(/הוו/.test(a.objective) ? 60 : 4); } else T.step(5);
         break;

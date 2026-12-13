@@ -1,0 +1,383 @@
+// משמרת האמבולנס "כמו באמת" (side.json → jobs.ambulance): 4 קריאות, כל אחת שלב מסוג 'ambulance':
+//   drive     — סירנה ואורות, נוסעים אל הפצוע (גבר, בחור, ילד או זקן — לעולם לא אישה או בת) ששוכב בצד הכביש.
+//   load      — עוצרים לידו: שני חובשים (שמואל — מראה הדמות שלו ממערכת הדמויות — ועוד חובש) יוצאים עם אלונקה,
+//               מעלים אותו ומכניסים לאמבולנס. זזים באמצע — מתחילים מחדש.
+//   transport — "בדרך למיון": זמן קצוב, ומצב הפצוע (100%) יורד במכות, בבלימות חדות, בפניות חדות ובקפיצות.
+//   unload    — עוצרים בכניסת המיון: האלונקה יוצאת ונכנסת פנימה, הפצוע נמסר.
+// התשלום: economy.jobQuote('ambulance') בסוף המשמרת (לפי הזמן והמצב הממוצע — בונוס "נסיעה עדינה"), ועוד בונוס זמן
+// לכל קריאה שמשולם כאן. מהמשחק הקודם (074x3_events, אירוע "אדם נפל"): השלבים down/coming/load/drive/unload,
+// הכריעה ליד הפצוע 2.6 שנ', הנשיאה ב-0.8 ממהירות ההליכה, ההכנסה 1.4 שנ', והטקסטים.
+import * as THREE from 'three';
+import { addFx, removeFx, groundY, fwd, headingOf, angDiff, clamp, ease, round10, mat, box, cyl, textSign, sceneGroup, makePerson, LOOKS } from './fx.js';
+
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+// דרגות האמבולנס (הסף — economy: ‏0/300/900/2000/4000 XP; רישיון LIC-07 "חירום" של המשחק הקודם)
+export const AMB_RANKS = ['מתנדב', 'חובש', 'חובש בכיר', 'פראמדיק', 'ראש צוות חירום'];
+const WALK = 1.4, CARRY = WALK * 0.8; // מ'/שנ'
+const KNEEL = 2.6, IN = 1.4; // שנ' (EVT.cfg.fall של המשחק הקודם)
+// המטופל לפי הקריאה (side.ambulance.NN) — רק גברים, בחורים וילדים
+const PATIENT = { '01': 'youth', '02': 'elder', '03': 'child', '04': 'worker', '05': 'man', '06': 'youth' };
+const CYCLE = ['man', 'youth', 'child', 'elder'];
+const OUCH = {
+  child: ['אאוץ׳! זה כמו רכבת שדים!', 'אפשר לאט? הבטן שלי מסתובבת', 'אני רוצה הביתה…'],
+  elder: ['בחור, אני בן תשעים — לא בן תשע!', 'הכובע! תיזהר על הכובע!', 'בזמני נסעו לאט יותר'],
+  def: ['אוי! לאט!', 'כל מהמורה מרגישה כמו הר', 'אפשר קצת יותר בעדינות?', 'הראש שלי מסתובב…'],
+};
+
+// ---------- ההגדרה (מ-side.js) ----------
+// J: { E, t, v, base, here, randomRoad, dist, pickVariant, acts }
+export function ambulanceJob(J) {
+  const { E, t, v, base, randomRoad, dist, pickVariant } = J;
+  const hosp = E.api('world').poi('hospital') || J.here;
+  const n = t.shiftLength || 4;
+  const medic = (J.acts && J.acts.npcLooks && J.acts.npcLooks.characters && J.acts.npcLooks.characters.shmuel) || null;
+  const steps = [];
+  let pay = 0, distT = 0, timeT = 0;
+  for (let i = 0; i < n; i++) {
+    const vv = i === 0 ? v : pickVariant('ambulance') || v;
+    const p = randomRoad(hosp, 400, 1300, false);
+    const d = dist(p, hosp) * 1.3;
+    const time = Math.round((t.time.base + t.time.perMeter * d * 2) / 5) * 5;
+    pay += Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
+    distT += d;
+    timeT += time;
+    const key = String(vv.id || '').slice(-2);
+    steps.push({ id: `job.ambulance.s${i + 1}`, type: 'ambulance', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', time, call: i + 1, calls: n, dist: Math.round(d),
+      patient: PATIENT[key] || CYCLE[i % CYCLE.length], medic,
+      objective: `קריאה ${i + 1} מתוך ${n}: סע אל הפצוע`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
+  }
+  return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0,
+    quote: { distance: Math.round(distT), timeLimit: timeT, dropoff: 'hospital' },
+    done: [{ do: 'radio', lines: v.done || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
+}
+
+// ---------- הציור ----------
+function makeStretcher() {
+  const g = new THREE.Group();
+  const frame = mat(0xb8bcc2, { m: 0.8, r: 0.3 }), pad = mat(0xe8742a, { r: 0.7 }), wheel = mat(0x1b1b1b, { r: 0.8 }), sheet = mat(0xf4f4f0, { r: 0.8 });
+  const top = box(0.62, 0.06, 2.0, frame); top.position.y = 0.72; g.add(top);
+  const mattress = box(0.58, 0.09, 1.92, pad); mattress.position.y = 0.795; g.add(mattress);
+  const pillow = box(0.5, 0.08, 0.32, sheet); pillow.position.set(0, 0.87, 0.78); g.add(pillow);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = cyl(0.025, 0.62, frame); leg.position.set(sx * 0.26, 0.38, sz * 0.82); g.add(leg);
+    const w = cyl(0.06, 0.05, wheel); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.26, 0.06, sz * 0.82); g.add(w);
+  }
+  const rail = box(0.03, 0.12, 1.4, frame); rail.position.set(0.32, 0.86, 0); g.add(rail);
+  const rail2 = rail.clone(); rail2.position.x = -0.32; g.add(rail2);
+  return g;
+}
+
+// מיקום ובפנים: x,z בעולם, yaw — כיוון "הראש" של האלונקה/הדמות (heading)
+const setYaw = (o, h) => { o.rotation.y = -h; };
+
+function buildScene(E, s, st) {
+  const world = sceneGroup(E, 'job-ambulance');
+  st.vis = { world, stretcher: makeStretcher(), patient: null, medics: [], sign: null };
+  st.vis.stretcher.visible = false;
+  st.vis.stretcher.name = 'amb-stretcher';
+  world.add(st.vis.stretcher);
+  const look = LOOKS[s.patient] || LOOKS.man;
+  makePerson(look, 11 + (s.call || 1)).then((h) => {
+    if (!h) return;
+    if (!st.vis || st.ended) { h.dispose(); return; }
+    // שוכב על הגב: הדמות מסתובבת סביב X (הראש אל +Z), מורמת מעט ומרוכזת
+    h.body.rotation.x = Math.PI / 2;
+    h.body.position.set(0, 0.12, -(look.height || 1.76) / 2);
+    st.vis.patient = h;
+    h.root.name = 'amb-patient';
+    h.root.userData.look = s.patient;
+    world.add(h.root);
+    placePatientOnGround(E, st);
+  });
+  const looks = [s.medic || LOOKS.medic, LOOKS.medic];
+  looks.forEach((lk, i) => makePerson(lk, 40 + i).then((h) => {
+    if (!h) return;
+    if (!st.vis || st.ended) { h.dispose(); return; }
+    h.root.visible = false;
+    h.root.name = 'amb-medic';
+    st.vis.medics[i] = h;
+    world.add(h.root);
+  }));
+}
+
+function placePatientOnGround(E, st) {
+  const P = st.vis && st.vis.patient;
+  if (!P || !st.lie) return;
+  P.root.position.set(st.lie.x, groundY(E, st.lie.x, st.lie.z) + 0.02, st.lie.z);
+  setYaw(P.root, st.lie.heading);
+}
+
+function erSign(E, st, pt) {
+  if (!st.drop || !st.vis || st.vis.sign) return;
+  // דלת המיון: 9 מ' מהגב של האמבולנס — לצד (או לאחור) שהכי רחוק מהכביש, כך שהאלונקה לא עוברת דרך הרכב
+  const hp = E.api('world').poi('hospital');
+  const net = E.env().net;
+  const A = pt ? pt.A : st.drop, h = pt ? pt.h : 0;
+  const f = fwd(h);
+  const dirs = [{ x: Math.cos(h), z: Math.sin(h) }, { x: -Math.cos(h), z: -Math.sin(h) }, { x: -f.x, z: -f.z }];
+  let ux = dirs[0].x, uz = dirs[0].z, best = -1e9;
+  for (const d of dirs) {
+    const x = A.x + d.x * 9, z = A.z + d.z * 9;
+    if (E.isWater(x, z)) continue;
+    const q = net.nearest(x, z, { maxDist: 60 });
+    let sc = q ? Math.hypot(q.x - x, q.z - z) : 60;
+    if (hp) sc += (Math.hypot(hp.x - A.x, hp.z - A.z) - Math.hypot(hp.x - x, hp.z - z)) * 0.3; // מעט לכיוון הבניין
+    if (sc > best) { best = sc; ux = d.x; uz = d.z; }
+  }
+  st.door = { x: A.x + ux * 9, z: A.z + uz * 9 };
+  const g = new THREE.Group();
+  const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, cross: true });
+  sign.position.y = 2.5;
+  const post = cyl(0.05, 2.2, mat(0x9aa0a6, { m: 0.7, r: 0.4 })); post.position.y = 1.1;
+  const back = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, cross: true }); back.rotation.y = Math.PI; back.position.set(0, 2.5, -0.01);
+  g.add(post, sign, back);
+  g.name = 'amb-sign';
+  const sx = st.door.x - uz * 1.8 + ux * 0.6, sz = st.door.z + ux * 1.8 + uz * 0.6;
+  g.position.set(sx, groundY(E, sx, sz), sz);
+  g.rotation.y = Math.atan2(-ux, -uz); // הפנים אל הכביש
+  st.vis.world.add(g);
+  st.vis.sign = g;
+}
+
+// הצבה של האלונקה, הפצוע (עליה או על הקרקע) והחובשים לפי מצב האנימציה
+function poseScene(E, st, dt) {
+  const vis = st.vis;
+  if (!vis) return;
+  const P = vis.patient;
+  for (const m of vis.medics) if (m) m.update(dt);
+  if (P) P.update(dt);
+  const sc = st.scene;
+  if (!sc) {
+    vis.stretcher.visible = false;
+    for (const m of vis.medics) if (m) m.root.visible = false;
+    if (P) P.root.visible = st.phase === 'drive';
+    return;
+  }
+  const S = vis.stretcher;
+  S.visible = sc.show !== false;
+  const y = groundY(E, sc.x, sc.z);
+  S.position.set(sc.x, y, sc.z);
+  setYaw(S, sc.h);
+  if (P) {
+    P.root.visible = sc.patient !== 'hidden';
+    if (sc.patient === 'stretcher') { P.root.position.set(sc.x, y + 0.72, sc.z); setYaw(P.root, sc.h); }
+    else if (sc.patient === 'lift' && st.lie) {
+      const k = sc.k;
+      const gy = groundY(E, st.lie.x, st.lie.z);
+      P.root.position.set(st.lie.x + (sc.x - st.lie.x) * k, gy + 0.02 + (y + 0.72 - gy) * k + Math.sin(k * Math.PI) * 0.25, st.lie.z + (sc.z - st.lie.z) * k);
+      setYaw(P.root, st.lie.heading + angDiff(sc.h, st.lie.heading) * k);
+    } else if (sc.patient === 'ground') placePatientOnGround(E, st);
+  }
+  // החובשים: בראש ובסוף האלונקה, פונים לכיוון התנועה
+  const f = fwd(sc.h);
+  vis.medics.forEach((m, i) => {
+    if (!m) return;
+    m.root.visible = sc.medics !== false;
+    const sgn = i === 0 ? 1 : -1;
+    const mx = sc.x + f.x * sgn * 1.3 + (sc.kneel ? Math.cos(sc.h) * 0.8 * sgn : 0), mz = sc.z + f.z * sgn * 1.3 + (sc.kneel ? Math.sin(sc.h) * 0.8 * sgn : 0);
+    m.root.position.set(mx, groundY(E, mx, mz), mz);
+    setYaw(m.root, sc.kneel && st.lie ? headingOf(st.lie.x - mx, st.lie.z - mz) : sc.moveH ?? sc.h);
+    m.set(sc.walking ? 'walk' : 'stand');
+  });
+}
+
+// נקודות סביב האמבולנס: מאחוריו (A) ובתוכו (IN)
+function ambPoints(E, st, av) {
+  const sp = E.api('vehicles').spec(av.type) || { len: 6 };
+  const f = fwd(av.heading), L = (sp.len || 6) / 2;
+  return { A: { x: av.x - f.x * (L + 1.3), z: av.z - f.z * (L + 1.3) }, IN: { x: av.x - f.x * (L - 1.4), z: av.z - f.z * (L - 1.4) }, h: av.heading };
+}
+const lerp2 = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k });
+
+// ---------- השלב ----------
+export const ambulance = {
+  enter(M, s, st, E) {
+    st.phase = 'drive';
+    st.pick = E.place(s.pickup, 'road');
+    st.drop = E.place(s.dropoff, 'road');
+    st.cond = 100;
+    st.T = s.time || 120;
+    st.hitT = 0; st.ouchT = 0;
+    const sh = st.pick ? E.shoulder(st.pick, 3.4) : null;
+    st.lie = sh ? { x: sh.x, z: sh.z, heading: sh.heading } : null;
+    if (!M.amb || s.call === 1) M.amb = { left: 0, T: 0, conds: [], bonus: 0 };
+    const J = (E.api('economy').jobs() || []).find((x) => x.id === 'ambulance');
+    st.rank = (J && J.rank) || 1;
+    st.fast = st.rank >= 3 ? 0.75 : 1;
+    st.soft = st.rank >= 5 ? 0.8 : 1;
+    if (s.call === 1) E.notify(`אמבולנס · דרגה ${st.rank}: ${AMB_RANKS[st.rank - 1] || AMB_RANKS[0]}`, { ms: 2600 });
+    E.notify('אדם נפל ברחוב — אמבולנס בדרך', { kind: 'warn' });
+    ambulance.siren(E, true);
+    buildScene(E, s, st);
+    st.fx = addFx({ frame: (dt) => poseScene(E, st, dt) });
+  },
+  siren(E, on) { const vid = E.pos().vid; if (vid) E.api('vehicles').setSiren(vid, on); },
+
+  tick(M, s, st, E, dt) {
+    const p = E.pos();
+    const av = p.vid ? E.vehicle(p.vid) : null;
+    // סירנה ואורות בנסיעה (גם כשנכנסים לאמבולנס רק אחרי תחילת הקריאה)
+    if ((st.phase === 'drive' || st.phase === 'transport') && p.vid && st.sirenVid !== p.vid) { st.sirenVid = p.vid; E.api('vehicles').setSiren(p.vid, true); }
+    if (st.phase === 'drive') {
+      if (!st.pick) return 'done';
+      if (av && st.lie && D(av, st.lie) <= 13 && av.kmh < 3) {
+        st.phase = 'load'; st.lt = 0; st.loadPos = { x: av.x, z: av.z };
+        ambulance.siren(E, false); st.sirenVid = null;
+        E.emit('job:ambulance-load', { state: 'start', call: s.call });
+        E.notify('החובשים מעלים אותו על האלונקה');
+        E.stepChanged(M);
+      }
+      return null;
+    }
+    if (st.phase === 'load') {
+      if (!av) return null;
+      if (D(av, st.loadPos) > 1.5) {
+        st.phase = 'drive'; st.scene = null; st.sirenVid = null;
+        E.flash('חכה! החובשים עוד לא סיימו', 1600, 'warn');
+        E.emit('job:ambulance-load', { state: 'reset', call: s.call });
+        E.stepChanged(M);
+        return null;
+      }
+      st.lt += dt;
+      const pt = ambPoints(E, st, av);
+      const B = { x: st.lie.x + (pt.A.x - st.lie.x) * (0.9 / Math.max(0.9, D(pt.A, st.lie))), z: st.lie.z + (pt.A.z - st.lie.z) * (0.9 / Math.max(0.9, D(pt.A, st.lie))) };
+      const dAB = D(pt.A, B);
+      const t1 = clamp(dAB / WALK, 1, 9) * st.fast, t2 = KNEEL * st.fast, t3 = clamp(dAB / CARRY, 1, 11) * st.fast, t4 = IN;
+      const hAB = headingOf(B.x - pt.A.x, B.z - pt.A.z);
+      let t = st.lt;
+      if (t < t1) st.scene = { ...lerp2(pt.A, B, ease(t / t1)), h: hAB, moveH: hAB, walking: true, patient: 'ground' };
+      else if ((t -= t1) < t2) st.scene = { ...B, h: st.lie.heading, kneel: true, patient: 'lift', k: ease((t - t2 * 0.45) / (t2 * 0.55)) };
+      else if ((t -= t2) < t3) st.scene = { ...lerp2(B, pt.A, ease(t / t3)), h: hAB + Math.PI, moveH: hAB + Math.PI, walking: true, patient: 'stretcher' };
+      else if ((t -= t3) < t4) st.scene = { ...lerp2(pt.A, pt.IN, ease(t / t4)), h: pt.h, walking: false, patient: 'stretcher', medics: t < t4 * 0.6 };
+      else {
+        st.scene = null; st.phase = 'transport'; st.t0 = M.t;
+        st.prev = null;
+        E.notify(`בדרך למיון — ${fmt(st.T)}. בלי בלימות חדות!`, { kind: 'ok' });
+        E.stepChanged(M);
+      }
+      return null;
+    }
+    if (st.phase === 'transport') {
+      const left = st.T - (M.t - st.t0);
+      if (left <= 0) { E.notify('איחרנו — צוות אחר לקח אותו מאיתנו בדרך', { kind: 'warn' }); return { fail: 'time' }; }
+      if (av) ambulance.feel(M, s, st, E, av, dt);
+      if (st.cond <= 20) { E.notify('מצב הפצוע הידרדר — ניידת טיפול נמרץ לקחה אותו', { kind: 'warn' }); return { fail: 'fail' }; }
+      if (av && st.drop && D(av, st.drop) <= 12 && av.kmh < 3) {
+        st.phase = 'unload'; st.ut = 0; st.loadPos = { x: av.x, z: av.z }; st.leftAt = left;
+        ambulance.siren(E, false); st.sirenVid = null;
+        erSign(E, st, ambPoints(E, st, av));
+        E.stepChanged(M);
+      }
+      return null;
+    }
+    if (st.phase === 'unload') {
+      st.ut += dt;
+      const pt = av ? ambPoints(E, st, av) : st.lastPt;
+      if (!pt) return null;
+      st.lastPt = pt;
+      if (!st.door) erSign(E, st, pt);
+      const door = st.door || pt.A;
+      const dD = D(pt.A, door);
+      const t1 = 1.0, t2 = clamp(dD / 1.3, 1, 10), t3 = 0.8;
+      const hD = headingOf(door.x - pt.A.x, door.z - pt.A.z);
+      let t = st.ut;
+      if (t < t1) st.scene = { ...lerp2(pt.IN, pt.A, ease(t / t1)), h: pt.h, walking: false, patient: 'stretcher', medics: t > t1 * 0.4 };
+      else if ((t -= t1) < t2) st.scene = { ...lerp2(pt.A, door, ease(t / t2)), h: hD, moveH: hD, walking: true, patient: 'stretcher' };
+      else if ((t -= t2) < t3) st.scene = { ...door, h: hD, walking: false, patient: 'stretcher' };
+      else {
+        st.scene = { ...door, h: hD, show: false, patient: 'hidden', medics: false };
+        const T = st.T, left = Math.max(0, st.leftAt);
+        M.amb.left += left; M.amb.T += T; M.amb.conds.push(st.cond);
+        const avg = M.amb.conds.reduce((a, b) => a + b, 0) / M.amb.conds.length;
+        st.result = { timeLeft: M.amb.left, time: M.amb.T, dmg: Math.round(100 - avg) };
+        // בונוס זמן לקריאה (עד 25% מהחלק שלה בשכר)
+        const q = E.api('economy').jobQuote('ambulance', { distance: s.dist || 800, damage: (100 - st.cond) / 100 });
+        const bonus = q && q.pay > 0 ? round10(q.pay * 0.25 * clamp((left / T) * 2, 0, 1)) : 0;
+        E.notify(`המטופל הגיע למיון בבית החולים · מצב ${Math.round(st.cond)}% · נשאר ${fmt(left)}`, { kind: 'ok', ms: 3500 });
+        if (bonus > 0) { M.amb.bonus += bonus; E.api('economy').add(bonus, 'job:ambulance:time'); E.notify(`בונוס זמן, קריאה ${s.call}: ₪${E.nf(bonus)}`, { kind: 'ok' }); }
+        E.emit('job:patient-delivered', { call: s.call, cond: Math.round(st.cond), timeLeft: Math.round(left) });
+        return 'done';
+      }
+      return null;
+    }
+    return null;
+  },
+
+  // מצב הפצוע: בלימה חדה, פנייה חדה, מכה, קפיצה — וגם הזמן עצמו (לאט)
+  feel(M, s, st, E, av, dt) {
+    st.hitT -= dt; st.ouchT -= dt;
+    const sp = av.speed || 0;
+    if (!st.prev || Math.hypot(av.x - st.prev.x, av.z - st.prev.z) > 15) { st.prev = { x: av.x, z: av.z, sp, h: av.heading, dec: 0, lat: 0 }; return; }
+    const pr = st.prev;
+    const dec = Math.max(0, (Math.abs(pr.sp) - Math.abs(sp)) / dt);
+    const lat = Math.abs(sp * angDiff(av.heading, pr.h) / dt);
+    pr.dec = pr.dec * 0.75 + dec * 0.25;
+    pr.lat = pr.lat * 0.8 + lat * 0.2;
+    pr.x = av.x; pr.z = av.z; pr.sp = sp; pr.h = av.heading;
+    let loss = 0.12 * dt; // הפצוע ממתין לטיפול
+    if (pr.dec > 5.5) loss += (pr.dec - 5.5) * 1.3 * dt;
+    if (pr.lat > 5) loss += (pr.lat - 5) * 0.9 * dt;
+    st.cond = Math.max(0, st.cond - loss * st.soft);
+    if ((pr.dec > 7 || pr.lat > 7) && st.ouchT <= 0) ambulance.ouch(M, s, st, E, pr.dec > 7 ? 'בלימה חדה!' : 'פנייה חדה!');
+    if (loss > 0.12 * dt) M.dirty = true;
+  },
+  ouch(M, s, st, E, why) {
+    st.ouchT = 3.5;
+    const L = OUCH[s.patient] || OUCH.def;
+    E.flash(`${why} · "${L[Math.floor(E.rng().next() * L.length)]}"`, 1700, 'warn');
+  },
+
+  event(M, s, st, E, type, e) {
+    if (st.phase !== 'transport') return;
+    if (e.vid !== E.pos().vid) return;
+    if (type === 'vehicle:collision') {
+      const imp = e.impulse || 4;
+      if (imp <= 3 || (e.other === 'terrain' && imp < 6)) return;
+      st.cond = Math.max(0, st.cond - (imp - 2) * 1.8 * st.soft);
+      if (st.ouchT <= 0) ambulance.ouch(M, s, st, E, 'מכה!');
+      M.dirty = true;
+    }
+    if (type === 'vehicle:landed') { st.cond = Math.max(0, st.cond - 8 * st.soft); ambulance.ouch(M, s, st, E, 'בלי קפיצות!'); M.dirty = true; }
+  },
+
+  interact() { return false; },
+
+  target(M, s, st) {
+    if (st.phase === 'drive') return st.pick && { ...st.pick, radius: 13, label: 'הפצוע' };
+    if (st.phase === 'transport') return st.drop && { ...st.drop, radius: 12, label: 'כניסת המיון' };
+    return null; // בזמן הטעינה והמסירה — עומדים במקום
+  },
+  objective(M, s, st, E) {
+    if (st.phase === 'drive') {
+      let o = s.objective;
+      const av = E && E.pos().vid ? E.vehicle(E.pos().vid) : null;
+      if (av && st.lie && D(av, st.lie) < 50) o += ' · עצור לידו';
+      return o;
+    }
+    if (st.phase === 'load') return 'החובשים מעלים אותו לאמבולנס…';
+    if (st.phase === 'transport') {
+      const left = st.T - (M.t - st.t0);
+      let o = `קריאה ${s.call} מתוך ${s.calls}: בדרך למיון · ${fmt(left)} · מצב הפצוע ${Math.round(st.cond)}%`;
+      const av = E && E.pos().vid ? E.vehicle(E.pos().vid) : null;
+      if (av && st.drop && D(av, st.drop) < 60) o += ' · עצור בכניסת המיון';
+      return o;
+    }
+    if (st.phase === 'unload') return 'נכנס למיון…';
+    return s.objective;
+  },
+  timeLeft(M, s, st) { return st.phase === 'transport' ? Math.max(0, st.T - (M.t - st.t0)) : null; },
+  exit(M, s, st, E) {
+    st.ended = true;
+    ambulance.siren(E, false);
+    if (st.fx) removeFx(st.fx);
+    const vis = st.vis;
+    if (vis) {
+      if (vis.patient) vis.patient.dispose();
+      for (const m of vis.medics) if (m) m.dispose();
+      vis.world.userData.dispose();
+      st.vis = null;
+    }
+  },
+  debug: (st) => ({ phase: st.phase, cond: Math.round(st.cond), T: st.T, scene: !!st.scene }),
+};
