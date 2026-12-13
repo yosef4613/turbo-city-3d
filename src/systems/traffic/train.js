@@ -54,8 +54,12 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
   const limAt = (s, dir) => vLim[dir][((Math.round(P.wrap(s) / DS) % NS) + NS) % NS];
 
   // ---- הקרון: גוף, חלונות, פתחי דלתות וכנפי הזזה (בצד +X — ימין הנסיעה, צד הרציף) ----
+  // ביצועים (שער m01): 2 קריאות לקרון בנסיעה — הגוף (עם הכנפיים הסגורות) והחלונות. בתחנה, כשהדלתות נפתחות:
+  // הגוף מתחלף לגרסה עם פתחי הדלתות הכהים בצד הרציף, והכנפיים של הצד הזה — InstancedMesh אחד (4 מופעים).
+  const _lm = new THREE.Matrix4();
   function carMesh(L, head, tail) {
-    const g = createGB(), w = createGB(), dk = createGB();
+    const gc = createGB(), go = createGB(), w = createGB();
+    const g = { box: (...a) => { gc.box(...a); go.box(...a); } };
     const W2 = 1.45, Hc = 3.3, y0 = 0.55;
     const white = '#F1F1EE', teal = '#2AA6B8', dark = '#2B3036', grey = '#9AA1A8';
     const noseL = 3.2;
@@ -78,32 +82,56 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     g.box(0, y0 - 0.15, 0, W2 * 1.7, 0.5, L - 1.5, dark);
     for (const zz of [-L / 2 + 3.2, L / 2 - 3.2]) g.box(0, 0.35, zz, W2 * 1.6, 0.7, 2.6, '#1A1D21');
     for (const sx of [-1, 1]) w.box(sx * (W2 + 0.02), y0 + Hc * 0.6, (zf + zb) / 2, 0.06, 1.15, zb - zf - 1.2, '#FFFFFF');
-    // פתחי הדלתות (כהים — "פנים" הקרון כשהדלת פתוחה), שתי דלתות בכל צד
+    // הדלתות: שתיים בכל צד. כנף = לוח וחלון (החלון כלפי חוץ בשני הצדדים)
     const doorZ = [-L / 4, L / 4];
-    for (const sx of [-1, 1]) for (const dz of doorZ) dk.box(sx * (W2 + 0.025), y0 + 0.15 + 1.05, dz, 0.05, 2.1, DOOR_W + 0.1, '#20262C');
-    const body = new THREE.Mesh(g.build(), stdMat({ roughness: 0.35, metalness: 0.25 }));
-    const glass = new THREE.Mesh(w.build(), glowMat('#FFD9A0'));
-    const doorway = new THREE.Mesh(dk.build(), stdMat({ roughness: 0.6 }));
-    const grp = new THREE.Group();
-    grp.add(body, glass, doorway);
-    body.castShadow = true;
-    // כנפי הדלתות (גאומטריה אחת לכל הכנפיים)
-    const lg = createGB();
-    lg.box(0, 0, 0, 0.06, 2.1, DOOR_W / 2, '#E9E9E5');
-    lg.box(0.035, 0.35, 0, 0.02, 0.9, DOOR_W / 2 - 0.16, '#5E7480');
-    const leafGeo = lg.build(), leafMat = stdMat({ roughness: 0.4, metalness: 0.3 });
-    const leaves = [];
+    const yD = y0 + 0.15 + 1.05;
+    const leafInto = (b, sx, z) => {
+      b.box(sx * (W2 + 0.06), yD, z, 0.06, 2.1, DOOR_W / 2, '#E9E9E5');
+      b.box(sx * (W2 + 0.095), yD + 0.35, z, 0.02, 0.9, DOOR_W / 2 - 0.16, '#5E7480');
+    };
     for (const sx of [-1, 1]) for (const dz of doorZ) for (const sgn of [-1, 1]) {
-      const m = new THREE.Mesh(leafGeo, leafMat);
       const z0 = dz + sgn * DOOR_W / 4;
-      m.position.set(sx * (W2 + 0.06), y0 + 0.15 + 1.05, z0);
-      m.userData = { z0, sgn, side: sx };
-      grp.add(m);
-      leaves.push(m);
+      leafInto(gc, sx, z0);                // סגור: כל הכנפיים בגוף
+      if (sx < 0) leafInto(go, sx, z0);    // פתוח: הצד שמול הרציף נשאר סגור
     }
-    grp.userData.leaves = leaves;
+    // פתחי הדלתות (כהים — "פנים" הקרון כשהדלת פתוחה) — רק בגרסה הפתוחה, בצד הרציף
+    for (const dz of doorZ) go.box(W2 + 0.025, yD, dz, 0.05, 2.1, DOOR_W + 0.1, '#20262C');
+    const mat = stdMat({ roughness: 0.35, metalness: 0.25 });
+    const geoClosed = gc.build(), geoOpen = go.build();
+    const body = new THREE.Mesh(geoClosed, mat);
+    const glass = new THREE.Mesh(w.build(), glowMat('#FFD9A0'));
+    const grp = new THREE.Group();
+    grp.add(body, glass);
+    body.castShadow = true;
+    // כנפי צד הרציף (גאומטריה אחת, מופע לכל כנף) — מוצגות רק כשהדלתות לא סגורות
+    const lg = createGB();
+    leafInto(lg, 1, 0);
+    const lgeo = lg.build();
+    lgeo.translate(-(W2 + 0.06), -yD, 0);
+    const slots = [];
+    for (const dz of doorZ) for (const sgn of [-1, 1]) slots.push({ z0: dz + sgn * DOOR_W / 4, sgn });
+    const leaves = new THREE.InstancedMesh(lgeo, mat, slots.length);
+    leaves.visible = false;
+    grp.add(leaves);
+    grp.userData.car = { body, leaves, slots, geoClosed, geoOpen, x: W2 + 0.06, y: yD, open: -1 };
     grp.userData.doorZ = doorZ;
     return grp;
+  }
+  // מצב הדלתות של קרון (openX — כמה כל כנף זזה, 0 = סגור)
+  function setDoors(c, openX) {
+    const u = c.userData.car;
+    const o = Math.round(openX * 100) / 100;
+    if (o === u.open) return;
+    u.open = o;
+    if (o <= 0) { u.body.geometry = u.geoClosed; u.leaves.visible = false; return; }
+    u.body.geometry = u.geoOpen;
+    u.leaves.visible = true;
+    for (let i = 0; i < u.slots.length; i++) {
+      const sl = u.slots[i];
+      u.leaves.setMatrixAt(i, _lm.makeTranslation(u.x, u.y, sl.z0 + sl.sgn * o));
+    }
+    u.leaves.instanceMatrix.needsUpdate = true;
+    u.leaves.boundingSphere = null;
   }
 
   // ---- הרכבות ----
@@ -255,15 +283,14 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
         c.position.set(mx - tz * T.off, (ta.y + tb.y) / 2, mz + tx * T.off);
         c.rotation.set(Math.atan2(ta.y - tb.y, cl * 0.7), -Math.atan2(ta.x - tb.x, -(ta.z - tb.z)), 0, 'YXZ');
         c.visible = true;
-        const lv = c.userData.leaves;
-        for (let i = 0; i < lv.length; i++) { const m = lv[i], u = m.userData; m.position.z = u.side > 0 ? u.z0 + u.sgn * openX : u.z0; }
+        setDoors(c, openX);
       }
     }
   }
   // ---- רכבת המשא (נמל ↔ שדה התעופה) ----
   const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, stdMat, glowMat }) : null;
   const update0 = update, place0 = place;
-  function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt); }
+  function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
   function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
   return {
     trains, stations, path: P, freight,
@@ -277,7 +304,8 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
 
 // ---------- רכבת המשא: קטר דיזל ו-5 קרונות מכולות, הלוך וחזור בין המסופים; בכל עצירה העגורן מעביר מכולה ----------
 // (העגורן עצמו מצויר ב-city/rail.js — FR_CRANE: קורה ב-15 מ' מעל ראש המסילה; כאן העגלה, הכבלים, התופסן והמכולה)
-const FR = { h: 15, stackLat: 12.4, vmax: 8, dwell: 36, wagons: 5, wagonL: 13.6, locoL: 17.5, gap: 0.9 };
+const FR = { h: 15, stackLat: 12.4, vmax: 8, dwell: 36, wagons: 5, wagonL: 13.6, locoL: 17.5, gap: 0.9, rigNear: 200 };
+// rigNear — עגלת העגורן, התופסן והמכולות שלו מוצגים רק כשהשחקן במרחק ≤ 200 מ' (מעבר לזה — כמה פיקסלים; קריאת ציור לכל עגורן)
 function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
   const F = R.freight;
   const P = railPath(F);
@@ -321,38 +349,66 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
   const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); group.add(m); farReg(m); return m; });
   // הקרון שמתחת לעגורן: ריק כשמגיעים לנמל (טוענים), מלא כשמגיעים לשדה התעופה (פורקים)
   const craneWagon = meshes[3];
-  // העגלה של כל עגורן: עגלה, כבלים, תופסן, מכולה מוחזקת; ומכולה שהונחה (על הרציף בשדה התעופה / בערימה בנמל)
+  // העגלה של כל עגורן: עגלה, כבל, תופסן, מכולה מוחזקת ומכולה שהונחה (על הרציף בשדה התעופה / בערימה בנמל) —
+  // רשת אחת לכל עגורן (קריאת ציור אחת במקום חמש; שער m01). הקודקודים (~200) נכתבים מחדש רק כשהמצב משתנה.
+  const partGeo = (fn, rot) => { const gb = createGB(); fn(gb); const g = gb.build(); if (rot) g.rotateY(Math.PI / 2); return g; };
   const cranes = terms.map((t) => {
-    const g = new THREE.Group(); g.name = 'freight-crane-' + t.id;
-    const tg = createGB(); tg.box(0, 0, 0, 3.2, 1.4, 3.0, '#C79A16'); tg.box(0, -0.9, 0, 2.6, 0.4, 2.6, '#3A3F44');
-    const trolley = new THREE.Mesh(tg.build(), mat);
-    const sg = createGB(); sg.box(0, 0, 0, 2.5, 0.35, 12.2, '#E3B11F');
-    const spreader = new THREE.Mesh(sg.build(), mat);
-    const cbg = createGB(); cbg.box(0, -0.5, 0, 0.06, 1, 0.06, '#202428');
-    const cable = new THREE.Mesh(cbg.build(), mat);
-    const ccg = createGB(); ccg.box(0, -1.3, 0, 2.44, 2.59, 12.19, t.id === 'fr_port' ? '#1E8449' : '#C0392B');
-    const carried = new THREE.Mesh(ccg.build(), mat); carried.castShadow = true;
-    const placed = carried.clone(); placed.visible = t.id === 'fr_port'; // בנמל — מכולה שמחכה לטעינה
-    g.add(trolley, spreader, cable, carried, placed);
-    group.add(g);
+    const parts = [
+      partGeo((b) => { b.box(0, 0, 0, 3.2, 1.4, 3.0, '#C79A16'); b.box(0, -0.9, 0, 2.6, 0.4, 2.6, '#3A3F44'); }), // עגלה
+      partGeo((b) => b.box(0, -0.5, 0, 0.06, 1, 0.06, '#202428')),                                              // כבל
+      partGeo((b) => b.box(0, 0, 0, 2.5, 0.35, 12.2, '#E3B11F'), true),                                         // תופסן
+    ];
+    const cont = partGeo((b) => b.box(0, -1.3, 0, 2.44, 2.59, 12.19, t.id === 'fr_port' ? '#1E8449' : '#C0392B'), true);
+    parts.push(cont, cont); // מוחזקת, שהונחה
+    const base = parts.map((g) => g.attributes.position.array);
+    const cat = (k) => { const n = parts.reduce((m, g) => m + g.attributes[k].array.length, 0), out = new Float32Array(n); let o = 0; for (const g of parts) { out.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } return out; };
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(cat('position'), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(cat('normal'), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(cat('color'), 3));
+    const rig = new THREE.Mesh(geo, mat); rig.castShadow = true;
+    rig.name = 'freight-crane-' + t.id;
     const a = P.at(t.s, {});
     const sgn = t.stack || 1;
-    return { t, g, trolley, spreader, cable, carried, placed, a, nx: -a.tz * sgn, nz: a.tx * sgn, phase: 0 };
+    const ang = Math.atan2(a.tz, a.tx), ytop = t.y + FR.h - 0.6;
+    rig.position.set(a.x, ytop, a.z); rig.rotation.y = -ang;
+    group.add(rig);
+    // לרוחב (לצד הערימה) במערכת של העגורן
+    const lat = new THREE.Vector3(-a.tz * sgn, 0, a.tx * sgn).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+    return { t, rig, geo, base, a, nx: -a.tz * sgn, nz: a.tx * sgn, lx: lat.x, lz: lat.z, lat: 0, hang: 2, carry: false, placedVis: t.id === 'fr_port', pl: [0, 0, 0], phase: 0 };
   });
+  function writeRig(c) {
+    const pos = c.geo.attributes.position.array;
+    let o = 0;
+    const put = (src, ox, oy, oz, sy, show) => {
+      for (let i = 0; i < src.length; i += 3) {
+        if (show) { pos[o] = src[i] + ox; pos[o + 1] = src[i + 1] * sy + oy; pos[o + 2] = src[i + 2] + oz; } else { pos[o] = ox; pos[o + 1] = oy; pos[o + 2] = oz; }
+        o += 3;
+      }
+    };
+    const x = c.lx * c.lat, z = c.lz * c.lat;
+    put(c.base[0], x, 0, z, 1, true);
+    put(c.base[1], x, -1.1, z, c.hang + 0.1, true);
+    put(c.base[2], x, -1.2 - c.hang, z, 1, true);
+    put(c.base[3], x, -1.4 - c.hang, z, 1, c.carry);
+    put(c.base[4], c.pl[0], c.pl[1], c.pl[2], 1, c.placedVis);
+    c.geo.attributes.position.needsUpdate = true;
+  }
+  function setPlaced(c, v) { v = !!v; if (v !== c.placedVis) { c.placedVis = v; writeRig(c); } }
   const T = { s: stopS(A), v: 0, dir: 1, dwell: FR.dwell, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
   craneWagon.userData.cont.visible = false; // מתחיל בנמל, ריק
   function craneSet(c, lat, hang, carry) {
-    const y0 = c.t.y;
-    const x = c.a.x + c.nx * lat, z = c.a.z + c.nz * lat, ytop = y0 + FR.h - 0.6;
-    const ang = Math.atan2(c.a.tz, c.a.tx);
-    c.trolley.position.set(x, ytop, z); c.trolley.rotation.y = -ang;
-    const ys = ytop - 1.2 - hang;
-    c.spreader.position.set(x, ys, z); c.spreader.rotation.y = -ang + Math.PI / 2;
-    c.cable.position.set(x, ytop - 1.1, z); c.cable.scale.set(1, hang + 0.1, 1);
-    c.carried.visible = !!carry; c.carried.position.set(x, ys - 0.2, z); c.carried.rotation.y = -ang + Math.PI / 2;
+    c.lat = lat; c.hang = hang; c.carry = !!carry;
+    writeRig(c);
   }
-  // מצב מנוחה: העגלה מעל הערימה, התופסן למעלה
-  for (const c of cranes) { craneSet(c, FR.stackLat, 2, false); const y0 = c.t.y; c.placed.position.set(c.a.x + c.nx * FR.stackLat, (c.t.id === 'fr_port' ? y0 - 0.3 : y0 + 1.0) + 1.3 + 0.0, c.a.z + c.nz * FR.stackLat); c.placed.rotation.y = -Math.atan2(c.a.tz, c.a.tx) + Math.PI / 2; }
+  // מצב מנוחה: העגלה מעל הערימה, התופסן למעלה; המכולה שהונחה — על הערימה/הרציף (בגובה המקורי: +1.3 למרכז הגאומטריה)
+  for (const c of cranes) {
+    const y0 = c.t.y, py = (c.t.id === 'fr_port' ? y0 - 0.3 : y0 + 1.0) + 1.3;
+    c.pl = [c.lx * FR.stackLat, py - c.rig.position.y, c.lz * FR.stackLat];
+    craneSet(c, FR.stackLat, 2, false);
+    // גבול לחיתוך: כל טווח התנועה (מהמסילה עד הערימה, ומהעגלה עד הקרקע)
+    c.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.lx * FR.stackLat / 2, -FR.h / 2, c.lz * FR.stackLat / 2), FR.stackLat / 2 + FR.h / 2 + 8);
+  }
   // לוח זמנים של העגורן בעצירה (שנ' מתחילת העצירה): [t, lat, hang, carry]
   const deckH = (c) => c.t.y + FR.h - 0.6 - 1.2 - (c.t.y + 1.33 + 2.59 + 0.2); // מהעגלה עד ראש המכולה על הקרון
   function craneAnim(c, tt, load) {
@@ -366,7 +422,8 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
     craneSet(c, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, carry);
     return i; // שלב
   }
-  function update(dt) {
+  function update(dt, focus) {
+    if (focus) for (const c of cranes) c.rig.visible = (c.a.x - focus.x) ** 2 + (c.a.z - focus.z) ** 2 < FR.rigNear * FR.rigNear;
     if (T.dwell > 0) {
       const c = cranes.find((q) => q.t === T.at);
       const tt = FR.dwell - T.dwell;
@@ -375,13 +432,13 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
         const load = c.t.id === 'fr_port';
         const ph = craneAnim(c, tt, load);
         // החלפות: בנמל — המכולה מהערימה עוברת לתופסן ואז לקרון; בשדה התעופה — מהקרון לתופסן ואז לרציף
-        if (load) { if (ph >= 2) c.placed.visible = false; if (ph >= 6) craneWagon.userData.cont.visible = true; }
-        else { if (ph >= 3) craneWagon.userData.cont.visible = false; if (ph >= 7) c.placed.visible = true; }
+        if (load) { if (ph >= 2) setPlaced(c, false); if (ph >= 6) craneWagon.userData.cont.visible = true; }
+        else { if (ph >= 3) craneWagon.userData.cont.visible = false; if (ph >= 7) setPlaced(c, true); }
       }
       if (T.dwell <= 0) {
         if (c) craneSet(c, FR.stackLat, 2, false);
         // המכולה שהונחה בשדה התעופה "נאספת" (משאית) כשהרכבת יוצאת; בנמל — מכולה חדשה מחכה
-        for (const q of cranes) q.placed.visible = q.t.id === 'fr_port' ? T.at === B || q.placed.visible : q.placed.visible && T.at !== q.t;
+        for (const q of cranes) setPlaced(q, q.t.id === 'fr_port' ? T.at === B || q.placedVis : q.placedVis && T.at !== q.t);
         ctx.emit('transit:departed', { kind: 'freight', line: 'freight', stop: T.at.id });
         T.dir = T.at === A ? 1 : -1; T.at = null;
       }

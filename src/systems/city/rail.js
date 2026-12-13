@@ -5,8 +5,9 @@
 // · עמודי חשמל (קטנרי) לאורך כל הקו.
 // · תחנות: רציפים בשני הצדדים, גגון עם תאורה, ספסלים, שלט שם, לוח זמנים, מגדל מדרגות ומעלית, כניסה מהמדרכה עם שביל,
 //   תחנת אוטובוס ומוניות; מעבר מקורה לטרמינל ולקניון.
-// LOD: מבנה (סיפון, עמודים, סוללה) — באריחי העיר (הסתרה אוטומטית של פרטים קטנים/דקים במרחק); אדנים, פסים וחוטי החשמל —
-// בשכבת הפרטים של העיר (env.detail: נבנים רק לתאים קרובים למצלמה ומשתחררים כשמתרחקים).
+// LOD: מבנה (סיפון, עמודים, סוללה, חוטי החשמל) — באריחי העיר (הסתרה אוטומטית של פרטים קטנים/דקים במרחק; בגשר גבוה
+// קטעים ישרים מפושטים לאורך); אדנים ופסים — בשכבת הפרטים של העיר (env.detail: נבנים רק לתאים קרובים למצלמה, ורק איפה
+// שרואים אותם מהרחוב).
 import * as THREE from 'three';
 import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
@@ -16,11 +17,51 @@ import { RAIL, railKind, railPath } from '../../shared/rail.js';
 
 const STEP = 4;                 // אורך מקטע הציור (מ')
 const BALLAST = 0.37;           // ראש החצץ מתחת לראש המסילה
+const CRIB = 0.21;              // החצץ בין האדנים (ברצועת האדנים) מתחת לראש המסילה
+const SLEEPER = 0.19;           // ראש האדן מתחת לראש המסילה
 const FORM = 0.72;              // משטח הסוללה (מתחת לחצץ) מתחת לראש המסילה
 const PARAPET = 0.95;           // גובה המעקה מעל ראש המסילה
 const PLAT_UP = 0.95;           // גובה הרציף מעל ראש המסילה (רצפת הקרון)
 const TRUSS_H = 6.6;            // גובה המסבך מעל ראש המסילה (מעל חוטי החשמל)
 const WIRE_H = 5.6;             // חוט המגע
+
+// מרובע שפונה לכיוון dir (החומרים חד־צדדיים)
+function fqDir(L, a, b, c, d, dir, colr, pp) {
+  const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
+  const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+  if (nx * dir[0] + ny * dir[1] + nz * dir[2] >= 0) L.quadAuto(a, b, c, d, colr, pp); else L.quadAuto(a, d, c, b, colr, pp);
+}
+// אדנים ופסים של קטע [s0,s1] (שכבת הפרטים): אדן = המשטח העליון בלבד (2 משולשים — החצץ ממולא סביבו עד כמעט הראש),
+// פס = ראש ושני צדדים (6 משולשים, רציף לאורך הקטע). centers — מרכזי המסילות (היסט לרוחב); vis(s) — איפה לבנות.
+function trackDetail(dg, P, s0, s1, centers, vis, C, par, parM) {
+  const UPV = [0, 1, 0];
+  const q = {}, q2 = {};
+  const at = (p, o, y) => [p.x - p.tz * o, y, p.z + p.tx * o];
+  for (let s = s0; s < s1; s += 0.65) {
+    if (vis && !vis(s)) continue;
+    P.at(s, q);
+    const y = q.y - SLEEPER, ax = q.tx * 0.11, az = q.tz * 0.11;
+    for (const c of centers) {
+      const l = at(q, c - 1.3, y), r = at(q, c + 1.3, y);
+      fqDir(dg, [l[0] - ax, y, l[2] - az], [r[0] - ax, y, r[2] - az], [r[0] + ax, y, r[2] + az], [l[0] + ax, y, l[2] + az], UPV, C.sleeper, par);
+    }
+  }
+  const hw = 0.036;
+  for (let s = s0; s < s1 - 0.01; s += STEP) {
+    const e = Math.min(s + STEP, s1);
+    if (vis && !vis(s) && !vis(e)) continue;
+    P.at(s, q); P.at(e, q2);
+    const ya = q.y, yb = q2.y;
+    for (const c of centers) for (const r of [-RAIL.gauge / 2, RAIL.gauge / 2]) {
+      const o = c + r;
+      fqDir(dg, at(q, o - hw, ya), at(q, o + hw, ya), at(q2, o + hw, yb), at(q2, o - hw, yb), UPV, C.rail, parM);
+      for (const sg of [-1, 1]) {
+        const oo = o + hw * sg, dir = [-q.tz * sg, 0, q.tx * sg];
+        fqDir(dg, at(q, oo, ya), at(q2, oo, yb), at(q2, oo, yb - SLEEPER), at(q, oo, ya - SLEEPER), dir, C.rail, parM);
+      }
+    }
+  }
+}
 
 export function buildRailV2(world, env) {
   const R = world.rail;
@@ -34,6 +75,7 @@ export function buildRailV2(world, env) {
     platform: col('#CFC8BA'), edge: col('#E8C33A'), roof: col('#F2EFE8'), roofU: col('#F4F7FA'), glass: col('#9FC8D8'),
     lamp: col('#EAF2FF'), bench: col('#2F6F8F'), benchLeg: col('#5A6066'), tower: col('#E6E1D6'), path: col('#BDB5A6'),
   };
+  const BAND_MIX = mixCol(C.ballast, C.sleeperBand, 0.55);
   const par = [K.PLAIN, 0, 3, 0], parM = [K.METAL, 0, 3, 0], parG = [K.GLASS, 3, 1.0, 0], parL = [K.LAMP, 0, 3, 0];
   const gDirt = [K.DIRT, 0, 3, 0], gGrass = [K.GRASS, 0, 3, 0], gPav = [K.PAVERS, 0, 3, 0], gConc = [K.CONCRETE, 0, 3, 0];
 
@@ -69,17 +111,51 @@ export function buildRailV2(world, env) {
   const sdist = (a, b) => { let d = (a - b) % P.L; if (d > P.L / 2) d -= P.L; if (d < -P.L / 2) d += P.L; return d; };
   const stationAt = (s) => stations.find((st) => Math.abs(sdist(s, st.s)) <= half);
 
+  // איפה רואים את האדנים והפסים: על הקרקע, בסוללה, בתחנות ובגשר נמוך. בגשר גבוה (ראש המסילה יותר מ-4.2 מ' מעל הקרקע)
+  // קירות קורת ה-U מסתירים אותם מהרחוב — שם אין אדנים (שכבת הפרטים) ורצועת האדנים נשארת בגובה החצץ (בלי מדרגה).
+  const VIS = new Uint8Array(n);
+  for (let k = 0; k < n; k++) VIS[k] = KIND[k] !== 'v' || Y[k] - G[k] < 4.2 || stationAt((k + 0.5) * ds) ? 1 : 0;
+  const railVis = (s) => VIS[((Math.floor(P.wrap(s) / ds) % n) + n) % n] === 1;
+  // פישוט לאורך (שער הביצועים): בגשר גבוה, קטע ישר (סטייה ≤ 4 ס"מ מהקו — גם בגובה) מצויר כמקטע אחד עד 40 מ'
+  // במקום מקטע לכל 4 מ' — הסיפון נראה מכל העיר, וכל משולש שלו מצויר גם מרחוק. סוללה, קרקע, תחנות ומעברים — כל 4 מ'.
+  const simple = (k) => segV(k) && VIS[k] === 0 && !stationAt((k + 0.5) * ds);
+  const nodes = [];
+  {
+    const TOL = 0.04, MAXJ = Math.max(1, Math.round(40 / ds));
+    const dev = (k, e) => {
+      const ke = e % n;
+      for (let i = k + 1; i < e; i++) {
+        const t = (i - k) / (e - k), ii = i % n;
+        if (Math.hypot(X[ii] - (X[k] + (X[ke] - X[k]) * t), Z[ii] - (Z[k] + (Z[ke] - Z[k]) * t), Y[ii] - (Y[k] + (Y[ke] - Y[k]) * t)) > TOL) return false;
+      }
+      return true;
+    };
+    for (let k = 0; k < n;) {
+      nodes.push(k);
+      let j = k + 1;
+      if (simple(k)) while (j < n && j - k < MAXJ && simple(j) && dev(k, j + 1)) j++;
+      k = j;
+    }
+  }
   // ---- הסיפון, הסוללה והחצץ ----
-  for (let k = 0; k < n; k++) {
-    const j = (k + 1) % n;
+  for (let ni = 0; ni < nodes.length; ni++) {
+    const k = nodes[ni];
+    const j = (ni + 1 < nodes.length ? nodes[ni + 1] : n) % n;
     const g = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'walls');
     const gr = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'ground');
-    const ya = Y[k], yb = Y[j];
     const st = stationAt((k + 0.5) * ds);
+    const crib = VIS[k] === 1;
     const Q = (kk, o, dy) => off(kk, o, Y[kk] + dy);
     // החצץ: כתפיים, רצועת האדנים לכל מסילה, ובאמצע (נראה גם מרחוק — האדנים והפסים עצמם רק בקרבה)
     const bands = [[-hw + 0.45, -RAIL.track - 1.35, C.shoulder], [-RAIL.track - 1.35, -RAIL.track + 1.35, C.sleeperBand], [-RAIL.track + 1.35, RAIL.track - 1.35, C.ballast], [RAIL.track - 1.35, RAIL.track + 1.35, C.sleeperBand], [RAIL.track + 1.35, hw - 0.45, C.shoulder]];
-    for (const [o0, o1, c] of bands) fq(gr, Q(k, o0, -BALLAST), Q(j, o0, -BALLAST), Q(j, o1, -BALLAST), Q(k, o1, -BALLAST), UP, c, gDirt);
+    // בגשר גבוה (לא רואים את החצץ מהרחוב — רק מלמעלה ומרחוק): רצועה אחת בצבע ממוצע (2 משולשים במקום 10)
+    if (!crib) bands.splice(0, bands.length, [-hw + 0.45, hw - 0.45, BAND_MIX]);
+    for (const [o0, o1, c] of bands) {
+      // רצועת האדנים — חצץ ממולא עד כמעט ראש האדן (האדן עצמו בשכבת הפרטים: רק המשטח העליון), עם מדרגה קטנה בשוליים
+      const yb = c === C.sleeperBand && crib ? -CRIB : -BALLAST;
+      fq(gr, Q(k, o0, yb), Q(j, o0, yb), Q(j, o1, yb), Q(k, o1, yb), UP, c, gDirt);
+      if (yb !== -BALLAST) for (const [o, sg] of [[o0, -1], [o1, 1]]) fq(gr, Q(k, o, -BALLAST), Q(j, o, -BALLAST), Q(j, o, yb), Q(k, o, yb), side(k, sg), c, gDirt);
+    }
     if (segV(k)) {
       // קורת U: דפנות חיצוניות, מעקה, תחתית עם שיפוע (מעל רציף — אין מעקה בצד הרציף)
       for (const sg of [-1, 1]) {
@@ -224,28 +300,21 @@ export function buildRailV2(world, env) {
     g.beam(x, top - 1.3, z, ex, top - 0.45, ez, 0.08, C.mast, parM);
     masts.push(s);
   }
-  // ---- אדנים, פסים וחוטים — בשכבת הפרטים (רק ליד המצלמה) ----
+  // ---- חוטי המגע — באריחים (מיתרים של 16 מ'; דקים — האריח מסתיר אותם במרחק) ----
+  for (let s = 0; s < P.L - 0.01; s += 16) {
+    const q = P.at(s, {}), q2 = P.at(Math.min(P.L, s + 16), {});
+    const g = env.geo((q.x + q2.x) / 2, (q.z + q2.z) / 2, 'walls');
+    for (const c of [-RAIL.track, RAIL.track]) g.beam(q.x - q.tz * c, q.y + WIRE_H, q.z + q.tx * c, q2.x - q2.tz * c, q2.y + WIRE_H, q2.z + q2.tx * c, 0.04, C.wire, parM);
+  }
+  // ---- אדנים ופסים — בשכבת הפרטים (רק ליד המצלמה), ורק איפה שרואים אותם (railVis) ----
   const CH = 60; // אורך עבודה (מ')
   for (let s0 = 0; s0 < P.L; s0 += CH) {
     const s1 = Math.min(P.L, s0 + CH);
+    let any = false;
+    for (let s = s0; s < s1 && !any; s += STEP) any = railVis(s);
+    if (!any) continue;
     const mid = P.at((s0 + s1) / 2, {});
-    env.detail(mid.x, mid.z, (dg) => {
-      const q = {}, q2 = {};
-      for (let s = s0; s < s1; s += 0.65) {
-        P.at(s, q);
-        const ang = Math.atan2(q.tz, q.tx) + Math.PI / 2;
-        for (const c of [-RAIL.track, RAIL.track]) dg.box(q.x - q.tz * c, q.y - BALLAST - 0.02, q.z + q.tx * c, 2.6, 0.26, 0.2, ang, C.sleeper, par);
-      }
-      for (let s = s0; s < s1; s += STEP) {
-        P.at(s, q); P.at(Math.min(s + STEP, s1), q2);
-        for (const c of [-RAIL.track, RAIL.track]) for (const r of [-RAIL.gauge / 2, RAIL.gauge / 2]) {
-          const o = c + r;
-          dg.box((q.x + q2.x) / 2 - ((q.tz + q2.tz) / 2) * o, (q.y + q2.y) / 2 - 0.2, (q.z + q2.z) / 2 + ((q.tx + q2.tx) / 2) * o, Math.hypot(q2.x - q.x, q2.z - q.z) + 0.05, 0.08, 0.2, Math.atan2(q2.z - q.z, q2.x - q.x), C.rail, parM);
-          // חוט המגע מעל כל מסילה
-          if (r < 0) dg.beam(q.x - q.tz * c, q.y + WIRE_H, q.z + q.tx * c, q2.x - q2.tz * c, q2.y + WIRE_H, q2.z + q2.tx * c, 0.04, C.wire, parM);
-        }
-      }
-    });
+    env.detail(mid.x, mid.z, (dg) => trackDetail(dg, P, s0, s1, [-RAIL.track, RAIL.track], railVis, C, par, parM));
   }
 
   // ---- תחנות ----
@@ -385,12 +454,20 @@ export function buildRailV2(world, env) {
         for (let fl = 0; fl < 2; fl++) {
           const lat = (fl === 0 ? -0.8 : 0.8) * sg;
           const bx = sx - q.tz * lat, bz = sz + q.tx * lat;
+          // המדרגות: שן מסור (משטח וזקף לכל מדרגה — 4 משולשים; קודם תיבה לכל מדרגה, 10), שתי דפנות ותחתית
+          const cl = fl === 0 ? -1 : 1, L1 = runL / steps, y0f = gy + fl * half2, aS = fl === 0 ? 0 : -runL;
+          const P3 = (al, lo, y) => [bx + ux * al - q.tz * lo, y, bz + uz * al + q.tx * lo];
+          const fwd = [ux * cl, 0, uz * cl], back = [-ux * cl, 0, -uz * cl];
+          let yPrev = y0f;
           for (let i = 0; i < steps; i++) {
-            const t = i / steps;
-            const along = fl === 0 ? -t * runL : -runL + t * runL;
-            const y = gy + (fl === 0 ? t * half2 : half2 + t * half2);
-            g.box(bx + ux * along, y, bz + uz * along, runL / steps + 0.02, 1.5, 0.17, ang, C.tower, par);
+            const a0 = aS + cl * i * L1, a1 = a0 + cl * L1, yT = y0f + (i / steps) * half2 + 0.17;
+            fq(g, P3(a0, -0.75, yPrev), P3(a0, 0.75, yPrev), P3(a0, 0.75, yT), P3(a0, -0.75, yT), back, C.tower, par); // זקף
+            fq(g, P3(a0, -0.75, yT), P3(a0, 0.75, yT), P3(a1, 0.75, yT), P3(a1, -0.75, yT), UP, C.tower, par);           // משטח
+            yPrev = yT;
           }
+          const aE = aS + cl * runL, yTop = yPrev;
+          for (const lo of [-0.75, 0.75]) fq(g, P3(aS, lo, y0f), P3(aE, lo, yTop - 0.35), P3(aE, lo, yTop + 0.1), P3(aS, lo, y0f + 0.27), [-q.tz * Math.sign(lo), 0, q.tx * Math.sign(lo)], mixCol(C.tower, C.concreteD, 0.5), par);
+          fq(g, P3(aS, -0.75, y0f), P3(aS, 0.75, y0f), P3(aE, 0.75, yTop - 0.35), P3(aE, -0.75, yTop - 0.35), [fwd[0] * 0.3, -1, fwd[2] * 0.3], C.concreteD, par);
           // מעקה
           const y0 = gy + fl * half2, a0 = fl === 0 ? 0 : -runL, a1 = fl === 0 ? -runL : 0;
           g.beam(bx + ux * a0 - q.tz * 0.75 * Math.sign(lat), y0 + 1.0, bz + uz * a0 + q.tx * 0.75 * Math.sign(lat), bx + ux * a1 - q.tz * 0.75 * Math.sign(lat), y0 + half2 + 1.0, bz + uz * a1 + q.tx * 0.75 * Math.sign(lat), 0.06, C.mast, parM);
@@ -503,7 +580,11 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
     P.at(s, q); P.at(Math.min(P.L, s + STEP_F), q2);
     const gr = env.geo(q.x, q.z, 'ground');
     // חצץ: רצועת אדנים באמצע וכתפיים
-    for (const [o0, o1, c] of [[-hw + 0.4, -1.35, C.shoulder], [-1.35, 1.35, C.sleeperBand], [1.35, hw - 0.4, C.shoulder]]) fq(gr, A(q, o0, q.y - BALLAST), A(q2, o0, q2.y - BALLAST), A(q2, o1, q2.y - BALLAST), A(q, o1, q.y - BALLAST), UP, c, gDirt);
+    for (const [o0, o1, c] of [[-hw + 0.4, -1.35, C.shoulder], [-1.35, 1.35, C.sleeperBand], [1.35, hw - 0.4, C.shoulder]]) {
+      const yb = c === C.sleeperBand ? CRIB : BALLAST; // רצועת האדנים — חצץ ממולא עד כמעט ראש האדן (כמו בקו הנוסעים)
+      fq(gr, A(q, o0, q.y - yb), A(q2, o0, q2.y - yb), A(q2, o1, q2.y - yb), A(q, o1, q.y - yb), UP, c, gDirt);
+      if (yb !== BALLAST) for (const [o, sg] of [[o0, -1], [o1, 1]]) fq(gr, A(q, o, q.y - BALLAST), A(q2, o, q2.y - BALLAST), A(q2, o, q2.y - yb), A(q, o, q.y - yb), [-q.tz * sg, 0, q.tx * sg], c, gDirt);
+    }
     for (const sg of [-1, 1]) {
       const fa = q.y - FORM, fb = q2.y - FORM;
       const ga = H(q.x - q.tz * (hw + 1) * sg, q.z + q.tx * (hw + 1) * sg), gb = H(q2.x - q2.tz * (hw + 1) * sg, q2.z + q2.tx * (hw + 1) * sg);
@@ -516,14 +597,7 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
   // אדנים ופסים — בשכבת הפרטים
   for (let s0 = 0; s0 < P.L; s0 += 60) {
     const s1 = Math.min(P.L, s0 + 60), mid = P.at((s0 + s1) / 2, {});
-    env.detail(mid.x, mid.z, (dg) => {
-      const a = {}, b = {};
-      for (let s = s0; s < s1; s += 0.65) { P.at(s, a); dg.box(a.x, a.y - BALLAST - 0.02, a.z, 2.6, 0.26, 0.2, Math.atan2(a.tz, a.tx) + Math.PI / 2, C.sleeper, par); }
-      for (let s = s0; s < s1 - 0.01; s += STEP_F) {
-        P.at(s, a); P.at(Math.min(s1, s + STEP_F), b);
-        for (const r of [-RAIL.gauge / 2, RAIL.gauge / 2]) dg.box((a.x + b.x) / 2 - ((a.tz + b.tz) / 2) * r, (a.y + b.y) / 2 - 0.2, (a.z + b.z) / 2 + ((a.tx + b.tx) / 2) * r, Math.hypot(b.x - a.x, b.z - a.z) + 0.05, 0.08, 0.2, Math.atan2(b.z - a.z, b.x - a.x), C.rail, parM);
-      }
-    });
+    env.detail(mid.x, mid.z, (dg) => trackDetail(dg, P, s0, s1, [0], null, C, par, parM));
   }
   // עוצרי סוף
   for (const se of [0.6, P.L - 0.6]) {

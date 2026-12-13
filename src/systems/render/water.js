@@ -526,7 +526,10 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     all: { high: { scale: 0.5, every: 1 }, medium: { scale: 0.36, every: 2 } },
     // dist — השער: מים עד כמה מטרים בכיוון המבט (+3 מ' לכל מטר גובה מעל 10, עד פי 2); minAng — גובה זוויתי מזערי
     // (רדיאנים) של אריח / ציון דרך; max — הכי הרבה אובייקטים מסוננים (הגדולים בזווית קודם)
-    full: { high: { scale: 0.5, every: 1, dist: 1800, minAng: 0.012, max: 1e9 }, medium: { scale: 0.36, every: 2, dist: 1500, minAng: 0.012, max: 1e9 } },
+    // r3-perf-gpu (high): כל פריים שני (כמו medium — התמונה הקודמת נדגמת עם המטריצה שלה, שוליים של 8% לסיבוב),
+    // רזולוציה 0.42 (ההשתקפות מעוותת בגלים ממילא), ושער של 1,000 מ' (היה 1,800 — מים במרחק 1–1.8 ק"מ הם פס דק באופק,
+    // וההשתקפות המשוערת שם כמעט זהה). המעבר היה ~13% מזמן הציור ב-high בכל תחנה ליד מים — ב-medium אין אותו שם בכלל.
+    full: { high: { scale: 0.42, every: 2, dist: 1000, minAng: 0.012, max: 1e9 }, medium: { scale: 0.36, every: 2, dist: 1500, minAng: 0.012, max: 1e9 } },
     cheap: { high: { scale: 0.36, every: 2, dist: 900, minAng: 0.04, max: 14 }, medium: { scale: 0.33, every: 2, dist: 800, minAng: 0.045, max: 12 } },
     weak: { high: { scale: 0.3, every: 2, dist: 700, minAng: 0.05, max: 10 }, medium: { scale: 0.25, every: 3, dist: 600, minAng: 0.06, max: 8 } },
   };
