@@ -21,6 +21,12 @@ let CARMAT = null, DY = 0, CUR = 0;
 const LANES = [[56.6, 58.0], [60.0, 61.4]], SZB = 22.8, SZT = 27.4, CABS = [49, 53.4];   // מדרגות: מסלול A/B לסירוגין (קומה זוגית — A), בסיס z=22.8, ראש z=27.4
 const laneOf = (k) => LANES[k % 2];
 const carMat = () => CARMAT || (CARMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
+// דגם קטן סטטי (קופסאות במיזוג הגאומטריה — בלי קריאת ציור): גוף, תא וגלגלים; הכיוון לאורך z
+function boxCar(K, x, y, z, color, s = 1, yaw = 0) {
+  const P = at(x, z, yaw), b = (lx, ly, lz, w, d, h, c) => { const [px, pz] = P(lx * s, lz * s); K.box(px, y + ly * s, pz, w * s, d * s, h * s, c, { yaw }); };
+  b(0, 0.12, 0, 1.8, 4.3, 0.5, color); b(0, 0.62, 0.3, 1.5, 2.1, 0.45, '#24384a'); b(0, 1.05, 0.3, 1.4, 1.8, 0.1, color);
+  for (const [a, c] of [[-0.95, -1.4], [0.95, -1.4], [-0.95, 1.4], [0.95, 1.4]]) b(a, 0, c, 0.22, 0.7, 0.5, '#16191d');
+}
 // מכונית ברשת עצמאית (דגם קטן / תצוגה): בלי התנגשות
 function miniCar(K, x, y, z, yaw, color, s = 1, o = {}) { const m = new THREE.Mesh(carGeo(color, o), carMat()); m.position.set(x, y + DY, z); m.rotation.y = yaw; m.scale.setScalar(s); K.moving(m, () => {}); return m; }
 const grp = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y + DY, z); return g; };
@@ -29,6 +35,7 @@ const grp = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y + DY
 // כל קומה: scope(K, n) מזיז את כל הציור ב-n·4 מ' (y) ורושם התנגשויות רק לקומה הזו. מחזיר פונקציית שחזור.
 function scope(K, n, colOnly = false) {
   CUR = n; DY = n * FL; const dy = DY;
+  K.level(n);
   if (!dy && colOnly) {   // קומת הקרקע של המגדל (הלובי): רק התנגשויות עם טווח גובה, כדי שלא יחסמו את הקומות שמעליו
     const oc0 = { seg: K.col.seg, box: K.col.box };
     K.col.seg = (ax, az, bx, bz, t = 0.12, y0, y1) => oc0.seg(ax, az, bx, bz, t, Number.isFinite(y0) ? y0 : 0, Number.isFinite(y1) ? y1 : FL);
@@ -52,7 +59,7 @@ function scope(K, n, colOnly = false) {
   K.lamp = (x, y, z, w, d, c) => { K.box(x, y - 0.08, z, w, d, 0.08, c, { glow: true }); K.box(x, y, z, w + 0.1, d + 0.1, 0.06, '#3a3f44'); };   // בלי נורת PointLight (עד 8 בכל הפנים — בהם הקרקע)
   K.col.seg = (ax, az, bx, bz, t = 0.12, y0, y1) => oc.seg(ax, az, bx, bz, t, Number.isFinite(y0) ? y0 : dy, Number.isFinite(y1) ? y1 : dy + FL);
   K.col.box = (x, z, hw, hd, y0, y1) => oc.box(x, z, hw, hd, Number.isFinite(y0) ? y0 : dy, Number.isFinite(y1) ? y1 : dy + FL);
-  return () => { Object.assign(K, o); K.col.seg = oc.seg; K.col.box = oc.box; CUR = 0; DY = 0; };
+  return () => { Object.assign(K, o); K.col.seg = oc.seg; K.col.box = oc.box; CUR = 0; DY = 0; K.level(0); };
 }
 // משטח (רצפה/תקרה) מלבני עם חור מלבני (פתח גרם מדרגות): ארבע חתיכות
 function slab(K, x0, z0, x1, z1, y, c, up, hole) {
@@ -78,12 +85,15 @@ export async function build(K, opt = {}) {
 // ====================== המטה: האולם + המגדל ======================
 function buildMain(K) {
   K.outside(25, -14, 170);
-  buildHall(K, true);
+  K.level(100); buildHall(K, true); K.level(0);   // האולם ברמת ציור משלו — מצויר רק כשההולך בקומה 0 ליד האולם
   const acts = [];
   linkCorridor(K);
   { const done = scope(K, 0, true); lobby(K, acts); done(); }
   for (let n = 1; n <= 7; n++) { const done = scope(K, n); coreFloor(K, n, acts); floors[n](K, acts); done(); }
   { const done = scope(K, 8); roof(K, acts); done(); }
+  K.level(0);
+  // מצויר רק הקומה הנוכחית (ובזמן מדרגות — גם הסמוכה); הקרקע (האולם והלובי) — רק כשההולך בקומה 0
+  K.onWalk = (st) => { const lo = Math.floor((st.y + 0.02) / FL), mid = ((st.y + 0.02) % FL) > 0.1; K.showLevels((n) => (n === 100 ? lo === 0 && st.x < 52 : n === 0 ? lo === 0 && st.x > 30 : n === lo || (mid && n === lo + 1))); };
   const bounds = [-38, 0, TX1, TZ1];
   return { title: 'מטה צוות טורבו', bounds, groundAt, spawn: { x: 0, z: 2.6, yaw: Math.PI, y: 0 }, actions: acts.concat(hallActions()) };
 }
@@ -128,13 +138,12 @@ function lobby(K, acts) {
   // דלפק קבלה: שלושה קטעים, מסכים, שני פקידים, שלט
   { const dz = 17; counter(K, 72, dz, 5.4, 1.3, 0, C.navy, '#e9e3d6', 1.05); counter(K, 76.3, dz - 1.0, 3.4, 1.3, 0.55, C.navy, '#e9e3d6', 1.05); counter(K, 67.7, dz - 1.0, 3.4, 1.3, -0.55, C.navy, '#e9e3d6', 1.05);
     K.box(72, 1.12, dz + 0.5, 0.5, 0.4, 0.2, '#30343a'); K.box(72, 1.32, dz + 0.4, 0.44, 0.02, 0.2, '#62C8F4', { glow: true }); K.box(70.5, 1.12, dz + 0.4, 0.5, 0.08, 0.36, '#1d1f22'); K.box(70.5, 1.15, dz + 0.4, 0.46, 0.01, 0.3, '#9fd3ea', { glow: true });
-    K.sign(72, 1.15, dz - 0.68, 3.4, 0.5, K.text('קבלה — מטה טורבו', { bg: '#0a141d', frame: C.yel }), FACE.door, [0.6, 0.7], 512); K.person(70.4, dz + 1.3, Math.PI, '#14284a'); K.person(74.4, dz + 1.3, Math.PI, '#14284a'); }
+    K.sign(72, 1.15, dz - 0.68, 3.4, 0.5, K.text('קבלה — מטה טורבו', { bg: '#0a141d', frame: C.yel }), FACE.door, [0.6, 0.7], 512); K.person(72, dz + 1.3, Math.PI, '#14284a'); }
   // מפה ענקית על הקיר המזרחי + שלט קומות
   K.sign(TX1 - 0.05, 0.7, 16, 14, 2.9, mapDraw(2), FACE.left, [0.6, 0.7], 1024); K.box(TX1 - 0.04, 0.65, 16, 0.08, 14.2, 0.06, '#222'); K.box(TX1 - 0.04, 3.55, 16, 0.08, 14.2, 0.06, '#222');
   K.sign(TX0 + 10.2, 1.0, TZ1 - 0.06, 3.4, 2.2, (g, w, h) => { g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h); g.fillStyle = C.turbo; g.fillRect(0, 0, w, h * 0.14); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `800 ${h * 0.1}px Arial`; g.fillText('מדריך קומות', w / 2, h * 0.07); g.textAlign = 'right'; g.font = `700 ${h * 0.082}px Arial`; LVN.forEach((n, i) => { g.fillStyle = i % 2 ? '#9fd3ea' : C.yel; g.fillText(`${i === 0 ? 'קרקע' : i === 8 ? 'גג' : i} · ${n}`, w * 0.94, h * (0.22 + i * 0.085)); }); }, FACE.door, [0.5, 0.6], 512);
   // פינת המתנה, בר קפה, צמחים
   sofa(K, 52, 8.6, 3, 0, '#2f5a8a'); sofa(K, 56, 8.6, 3, 0, '#5a6c80'); table(K, 54, 10.6, 1.8, 0.9, 0.42, '#6b4a2e'); K.box(54, 0.004, 10, 6.6, 3.2, 0.008, '#243a58');
-  K.person(51.6, 9.6, Math.PI, '#5d7486'); K.person(55.8, 9.6, Math.PI, '#7a5a3a');
   counter(K, 84.2, 10.0, 0.8, 4.0, 0, '#14284a', '#e9e3d6', 0.95); K.box(84.2, 0.98, 9.0, 0.5, 0.6, 0.7, '#30343a', { solid: true }); K.box(84.2, 0.98, 11.0, 0.5, 0.5, 0.4, '#e8ebee');
   plant(K, 48, 6, 1.4); plant(K, 85, 6, 1.4); plant(K, 85, 26.6, 1.3); plant(K, 61, 26.6, 1.2);
   // מעלית ומדרגות: בלובי רק הכניסות (ליבה באותו מקום בכל הקומות)
@@ -211,8 +220,8 @@ floors[1] = (K, acts) => {
   K.box(TX1 - 0.03, 0.4, 15, 0.1, 20.3, 0.06, '#8e969c', { metal: true }); K.box(TX1 - 0.03, 3.45, 15, 0.1, 20.3, 0.06, '#8e969c', { metal: true });
   // 6 עמדות מוקדנים (שתי שורות, פונות אל קיר המסכים), עמדת אחראי מורמת
   for (const [row, xr] of [[0, 70], [1, 75.5]]) for (let k = 0; k < 3; k++) {
-    const zz = 9 + k * 5; desk(K, xr, zz, 3.2, 1.0, Math.PI / 2, '#2a3440', { top: '#3b4654', screens: 3 }); chair(K, xr - 1.0, zz, Math.PI / 2, '#14284a'); K.person(xr - 1.2, zz, Math.PI / 2, '#14284a');
-    K.lamp(xr, FL - 0.06, zz, 0.2, 2.0, '#cfe6ff', row === 0 && k === 1 ? 8 : 0, 10);
+    const zz = 9 + k * 5; desk(K, xr, zz, 3.2, 1.0, Math.PI / 2, '#2a3440', { top: '#3b4654', screens: 3 }); chair(K, xr - 1.0, zz, Math.PI / 2, '#14284a'); if (row === 0 && k === 1) K.person(xr - 1.2, zz, Math.PI / 2, '#14284a');   // מוקדן אחד עומד ליד העמדה (שאר העמדות — ללא דמות, כדי לחסוך קריאות ציור)
+    K.lamp(xr, FL - 0.06, zz, 0.2, 2.0, '#cfe6ff', 0, 10);
   }
   K.box(62, 0, 14, 4.2, 6.4, 0.3, '#2a3440', { solid: true }); desk(K, 62.4, 14, 2.6, 1.0, Math.PI / 2, '#2a3440', { top: '#3b4654', screens: 2 }); K.person(61.4, 14, Math.PI / 2, '#2f5a8a');
   K.sign(TX0 + 0.1, 1.9, 14, 5, 0.6, K.text('חדר בקרה — צוות טורבו', { bg: '#0a141d', frame: C.turbo, fg: C.yel }), FACE.right, [0.6, 0.7], 512);
@@ -259,13 +268,13 @@ floors[3] = (K, acts) => {
   K.sign(TX0 + 0.06, 0.9, 14, 15, 2.6, (g, w, h) => { g.fillStyle = '#e9e3d6'; g.fillRect(0, 0, w, h); ['engine', 'chassis', 'plane', 'gear', 'engine', 'chassis'].forEach((k, i) => { g.save(); g.translate(w * (i / 6) + 8, 8); bp(k)(g, w / 6 - 16, h - 16); g.restore(); }); }, FACE.right, [0.4, 0.5], 1536);
   for (let k = 0; k < 3; k++) { const z = 9 + k * 4.2; table(K, 56, z, 2.6, 1.6, 0.9, '#caa56b', Math.PI / 2); K.box(56, 0.92, z, 2.4, 1.4, 0.03, '#f1f1ee'); chair(K, 54.6, z, Math.PI / 2, '#2f5a8a'); }
   // מדף דגמים: מכוניות קטנות, מטוס, אונייה, מסוק
-  K.shelf(84, 12, 8, 0.6, 2.6, 3, -Math.PI / 2); for (const [i, c] of ['#2f7fe0', '#f5b700', '#c8312b', '#15181c', '#f1f1ee'].entries()) miniCar(K, 83.6, 0.45 + (i % 2) * 0.9, 8.5 + i * 1.4, Math.PI / 2, c, 0.22);
-  { const pl = grp(83.9, 1.9, 13), b = mbox(0.9, 0.08, 0.2, '#e9eef1'); pl.add(b); const wg = mbox(0.12, 0.04, 0.9, '#c9ced2'); pl.add(wg); K.moving(pl, () => {}); const sh = grp(83.9, 1.1, 15), hull = mbox(1.0, 0.12, 0.26, '#2f7fe0'); sh.add(hull); const sup = mbox(0.4, 0.14, 0.2, '#f1f1ee'); sup.position.set(0.1, 0.12, 0); sh.add(sup); K.moving(sh, () => {}); }
-  // מנוע על מעמד: גוש + 8 בוכנות שזזות + גל, מסתובב לאט
-  { const eg = grp(66, 0, 15), stand = mbox(1.8, 0.1, 1.0, '#4a5058', { metal: true }); stand.position.y = 0.55; eg.add(stand); for (const sx of [-0.7, 0.7]) { const lg = mbox(0.08, 0.55, 0.08, '#4a5058'); lg.position.set(sx, 0.27, 0); eg.add(lg); }
-    const blk = mbox(1.6, 0.5, 0.8, '#8e969c', { metal: true }); blk.position.y = 0.9; eg.add(blk); const pist = [];
-    for (let i = 0; i < 4; i++) for (const sz of [-0.3, 0.3]) { const p = mcyl(0.11, 0.11, 0.5, '#c9ced2', 10, { metal: true }); p.position.set(-0.6 + i * 0.4, 1.35, sz); eg.add(p); pist.push(p); const hd = mbox(0.26, 0.1, 0.26, '#2a2d30'); hd.position.set(-0.6 + i * 0.4, 1.62, sz); eg.add(hd); }
-    K.moving(eg, (t) => { eg.rotation.y = t * 0.2; pist.forEach((p, i) => { p.position.y = 1.3 + Math.sin(t * 5 + i * 1.57) * 0.07; }); }); K.col.box(66, 15, 1.1, 0.7); }
+  K.shelf(84, 12, 8, 0.6, 2.6, 3, -Math.PI / 2); for (const [i, c] of ['#2f7fe0', '#f5b700', '#c8312b', '#15181c', '#f1f1ee'].entries()) boxCar(K, 83.6, 0.45 + (i % 2) * 0.9, 8.5 + i * 1.4, c, 0.18, Math.PI / 2);
+  K.box(83.9, 1.9, 13, 0.9, 0.2, 0.08, '#e9eef1'); K.box(83.9, 1.9, 13, 0.12, 0.9, 0.04, '#c9ced2'); K.box(83.9, 1.1, 15, 1.0, 0.26, 0.12, C.turbo); K.box(84.0, 1.22, 15, 0.4, 0.2, 0.14, '#f1f1ee');   // דגמי מטוס ואונייה
+  // מנוע על מעמד: גוש וראשים סטטיים; ארבע בוכנות זזות (רשת אחת לכל בוכנה)
+  { K.box(66, 0.5, 15, 1.8, 1.0, 0.1, '#4a5058', { metal: true }); for (const sx of [-0.7, 0.7]) K.box(66 + sx, 0, 15, 0.08, 0.08, 0.55, '#4a5058'); K.box(66, 0.6, 15, 1.6, 0.8, 0.5, '#8e969c', { metal: true });
+    for (let i = 0; i < 4; i++) for (const sz of [-0.3, 0.3]) K.box(-0.6 + 66 + i * 0.4, 1.25, 15 + sz, 0.26, 0.26, 0.1, '#2a2d30');
+    const pg = grp(66, 1.15, 15), bank = mbox(1.5, 0.3, 0.9, '#c9ced2', { metal: true }); pg.add(bank);
+    K.moving(pg, (t) => { bank.position.y = Math.sin(t * 5) * 0.07; bank.rotation.z = Math.sin(t * 2.5) * 0.05; }); K.col.box(66, 15, 1.1, 0.7); }
   // שולחן עבודה עם כלים וקיר כלים, מעבדה קטנה
   K.bench(78, 24.6, 5, 0); K.toolWall(78, 1.2, 27.94, 5.4, 1.8, FACE.door); K.box(70, 0, 25, 1.0, 0.7, 1.0, '#2a3138', { solid: true }); K.box(70, 1.0, 25, 0.9, 0.5, 0.5, '#04141c', { glow: true });
   K.sign(70, 1.2, 24.65, 0.8, 0.5, (g, w, h) => { g.fillStyle = '#04141c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#38e0a0'; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 40; k++) { const px = k / 39 * w, py = h * (0.5 + Math.sin(k * 0.9) * 0.3); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }, FACE.door, [0.8, 0.9], 256);
@@ -287,7 +296,7 @@ floors[4] = (K, acts) => {
   K.shelf(TX0 + 0.5, 12, 12, 0.5, 3.0, 5, Math.PI / 2); sofa(K, 56, 9, 3.2, 0, '#1f4f7a'); sofa(K, 52.5, 11.5, 2.4, Math.PI / 2, '#1f4f7a'); table(K, 56, 11, 1.4, 0.9, 0.42, '#3a2a1c');
   table(K, 80, 9, 1.8, 1.8, 0.76, '#caa56b'); for (let k = 0; k < 4; k++) chair(K, 80 + Math.cos(k * 1.57) * 1.2, 9 + Math.sin(k * 1.57) * 1.2, k * 1.57 + 1.57, '#4a3022');
   K.box(84.6, 0, 22.0, 0.8, 0.8, 1.2, '#2a2d30', { solid: true }); K.cyl(84.6, 0.6, 21.55, 0.12, 0.12, 0.05, 10, C.steel, { metal: true });
-  { const tw = grp(82, 0.96, 21), stm = mbox(0.4, 1.3, 0.3, '#cfe3ee'); stm.position.y = 0.65; tw.add(stm); K.moving(tw, () => {}); table(K, 82, 21, 1.2, 0.8, 0.9, '#caa56b'); }
+  table(K, 82, 21, 1.2, 0.8, 0.9, '#caa56b'); K.box(82, 0.96, 21, 0.4, 0.3, 1.3, '#cfe3ee'); K.box(82, 2.26, 21, 0.44, 0.34, 0.06, C.yel);
   K.cyl(TX0 + 1.0, 0, 21, 0.04, 0.04, 2.6, 6, '#c9ced2'); K.box(TX0 + 1.0, 2.0, 21.4, 0.05, 0.9, 0.6, C.turbo); K.box(TX0 + 1.0, 2.35, 21.45, 0.05, 0.9, 0.25, C.yel);
   // תצלום ציור של הטנדר של סבא ותצלום העיר מלמעלה
   K.sign(60, 1.2, 22.1, 2.4, 1.6, (g, w, h) => { g.fillStyle = '#e8d9b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fd3ea'; g.fillRect(w * 0.05, h * 0.05, w * 0.9, h * 0.5); g.fillStyle = '#6b8a5a'; g.fillRect(w * 0.05, h * 0.55, w * 0.9, h * 0.4); g.fillStyle = '#2f6fb0'; g.fillRect(w * 0.2, h * 0.45, w * 0.55, h * 0.22); g.fillRect(w * 0.55, h * 0.32, w * 0.22, h * 0.15); g.fillStyle = '#1b1d20'; g.beginPath(); g.arc(w * 0.32, h * 0.7, h * 0.07, 0, 7); g.arc(w * 0.64, h * 0.7, h * 0.07, 0, 7); g.fill(); g.fillStyle = '#5a3a22'; g.direction = 'rtl'; g.textAlign = 'center'; g.font = `700 ${h * 0.08}px Arial`; g.fillText('הטנדר של סבא', w / 2, h * 0.93); }, FACE.door, [0.5, 0.6], 512);
@@ -304,8 +313,8 @@ floors[5] = (K, acts) => {
   K.glassPane(66, 0.9, TZ0 + 0.05, 38, 2.6, 0); K.wall(TX0 + 0.5, TZ0 + 0.03, TX1 - 0.5, TZ0 + 0.03, 0, 0.9, '#cfd5d9', { both: true });
   // גביע: בסיס, גוף קונוס, ידיות; ויטרינה: מסגרת + זכוכית
   const cup = (x, y, z, s = 1) => { K.box(x, y, z, 0.3 * s, 0.3 * s, 0.05 * s, '#6b4a2e'); K.cyl(x, y + 0.05 * s, z, 0.04 * s, 0.04 * s, 0.18 * s, 8, '#e0b020', { metal: true }); K.cyl(x, y + 0.23 * s, z, 0.1 * s, 0.17 * s, 0.22 * s, 12, '#f2c230', { metal: true }); for (const sx of [-1, 1]) K.box(x + sx * 0.17 * s, y + 0.3 * s, z, 0.04 * s, 0.04 * s, 0.1 * s, '#e0b020', { metal: true }); };
-  const vit = (x, z, w, yaw, n) => { const P = at(x, z, yaw); K.box(x, 0, z, w, 0.6, 0.8, '#2a2d30', { yaw }); K.box(x, 0.8, z, w, 0.6, 1.5, '#cfe8f4', { yaw, glow: false }); const [gx, gz] = P(0, -0.31); K.glassPane(gx, 0.8, gz, w, 1.6, yaw === 0 ? 0 : yaw); K.box(x, 2.4, z, w + 0.05, 0.62, 0.06, '#e0b020', { yaw, glow: true }); K.col.box(x, z, (Math.abs(Math.cos(yaw)) > 0.5 ? w : 0.6) / 2, (Math.abs(Math.cos(yaw)) > 0.5 ? 0.6 : w) / 2); for (let k = 0; k < n; k++) { const [cx, cz] = P(-w / 2 + (k + 0.5) * (w / n), 0); cup(cx, 0.82 + (k % 2) * 0.55, cz, 1.0); } };
-  vit(52, 24, 8, 0, 8); vit(64, 24, 6, 0, 6); vit(80, 24, 8, 0, 8); K.sign(58, 3.0, 27.9, 6, 0.6, K.text('גביעי הצוות', { bg: '#0a141d', frame: C.yel }), FACE.door, [0.6, 0.7], 512);
+  const vit = (x, z, w, yaw, n) => { const P = at(x, z, yaw); K.box(x, 0, z, w, 0.6, 0.8, '#2a2d30', { yaw }); K.box(x, 0.8, z, w, 0.6, 1.5, '#cfe8f4', { yaw, glow: false }); K.box(x, 2.4, z, w + 0.05, 0.62, 0.06, '#e0b020', { yaw, glow: true }); K.col.box(x, z, (Math.abs(Math.cos(yaw)) > 0.5 ? w : 0.6) / 2, (Math.abs(Math.cos(yaw)) > 0.5 ? 0.6 : w) / 2); for (let k = 0; k < n; k++) { const [cx, cz] = P(-w / 2 + (k + 0.5) * (w / n), 0); cup(cx, 0.82 + (k % 2) * 0.55, cz, 1.0); } };
+  vit(52, 24, 8, 0, 8); vit(64, 24, 6, 0, 6); vit(80, 24, 8, 0, 8); K.glassPane(66, 0.8, 23.68, 36, 1.6, 0);   // זכוכית אחת לכל הוויטרינות (חוסך קריאות ציור) K.sign(58, 3.0, 27.9, 6, 0.6, K.text('גביעי הצוות', { bg: '#0a141d', frame: C.yel }), FACE.door, [0.6, 0.7], 512);
   // הגביע הגדול על מעמד מואר
   K.cyl(66, 0, 14, 0.9, 0.9, 0.9, 16, '#2a2d30', { solid: true }); K.cyl(66, 0.9, 14, 0.8, 0.8, 0.05, 16, '#caa56b'); cup(66, 0.95, 14, 3.0); K.cyl(66, 3.9, 14, 0.9, 0.9, 0.04, 16, '#fff6df', { glow: true });
   K.sign(66, 0.95, 12.9, 1.8, 0.45, K.text('המירוץ הגדול', { bg: '#0a141d', fg: C.yel, frame: '#e0b020' }), FACE.door, [0.5, 0.6], 256);
@@ -321,10 +330,9 @@ floors[5] = (K, acts) => {
     K.sign(TX1 - 0.05, 0.9, 12.5, 15, 2.6, (g, w, h) => { g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h); g.strokeStyle = C.yel; g.lineWidth = 6; g.beginPath(); g.moveTo(w * 0.04, h * 0.5); g.lineTo(w * 0.96, h * 0.5); g.stroke(); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
       ch.forEach((c, i) => { const x = w * (0.92 - i * 0.16), up = i % 2 === 0; g.fillStyle = c.color || C.turbo; g.beginPath(); g.arc(x, h * 0.5, 18, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `900 ${h * 0.1}px Arial`; g.fillText(String(c.num || i + 1), x, h * 0.5 + 2); g.fillStyle = C.yel; g.font = `800 ${h * 0.085}px Arial`; g.fillText(c.name, x, h * (up ? 0.28 : 0.74)); }); g.fillStyle = '#9fd3ea'; g.font = `800 ${h * 0.09}px Arial`; g.fillText('סיפור צוות טורבו', w / 2, h * 0.08); }, FACE.left, [0.5, 0.6], 1536); }
   // תצוגות: דגמי רכב על במה קטנה
-  K.cyl(54, 0, 12, 0.7, 0.7, 0.5, 16, '#2a2d30', { solid: true }); miniCar(K, 54, 0.5, 12, 0.6, '#2f7fe0', 0.45); K.cyl(78, 0, 8.5, 0.7, 0.7, 0.5, 16, '#2a2d30', { solid: true }); miniCar(K, 78, 0.5, 8.5, 2.4, '#f5b700', 0.45);
+  K.cyl(54, 0, 12, 0.7, 0.7, 0.5, 16, '#2a2d30', { solid: true }); boxCar(K, 54, 0.5, 12, '#2f7fe0', 0.4, 0.6); K.cyl(78, 0, 8.5, 0.7, 0.7, 0.5, 16, '#2a2d30', { solid: true }); boxCar(K, 78, 0.5, 8.5, '#f5b700', 0.4, 2.4);
   K.box(60, 0, 8.5, 3.6, 0.5, 0.45, '#2a2d30', { solid: true }); K.box(60, 0.45, 8.5, 3.6, 0.5, 0.06, '#caa56b');
   K.lamp(60, FL - 0.06, 12, 2, 0.3, '#fff6df', 9, 16); K.lamp(76, FL - 0.06, 12, 2, 0.3, '#fff6df', 9, 16);
-  K.person(75, 20.0, Math.PI, '#3f5a78', false);
   acts.push({ id: 'cup5', y: 20, x: 66, z: 12.2, r: 2.4, text: 'הגביע של המירוץ הגדול', run: () => 'הגביע של המירוץ הגדול — ההוכחה שצוות טורבו הגיע לפסגה.' });
   acts.push({ id: 'map5f', y: 20, x: 70, z: 20.6, r: 2.8, text: 'המפה של המייסד', run: () => 'המפה של המייסד: כל הדרכים שבהן התחיל הצוות, בדיו על נייר ישן.' });
   acts.push({ id: 'zeev5', y: 20, x: 79, z: 20.6, r: 2.2, text: 'תמונת המוסך של זאב', run: () => 'המוסך הקטן של זאב בעיר העתיקה — ממנו גדל הכול.' });
@@ -368,15 +376,17 @@ function roof(K, acts) {
   { const [a, b] = laneOf(7); K.col.seg(a - 0.05, SZB, a - 0.05, SZT, 0.05); K.col.seg(b + 0.05, SZB, b + 0.05, SZT, 0.05); K.col.seg(a, SZB, b, SZB, 0.05); K.beam(a - 0.04, 0.9, SZB, a - 0.04, 0.9, SZT, 0.05, '#c9ced2', { metal: true }); K.beam(b + 0.04, 0.9, SZB, b + 0.04, 0.9, SZT, 0.05, '#c9ced2', { metal: true }); }
   K.sign(59, 2.1, 22.3, 1.6, 0.4, K.text('ירידה — קומה 7', { bg: '#0a141d', fg: '#9fd3ea', frame: '#38e06a' }), FACE.door, [0.8, 0.9], 256);
   // עיגול מנחת צהוב, H, נוריות היקף
-  { const cx = 66, cz = 14, g = grp(cx, 0.02, cz); const ring = new THREE.Mesh(new THREE.RingGeometry(6.6, 7.0, 40), new THREE.MeshBasicMaterial({ color: '#f2c230', side: THREE.DoubleSide, toneMapped: false })); ring.rotation.x = -Math.PI / 2; g.add(ring); K.moving(g, () => {});
+  { const cx = 66, cz = 14, YW = 0.6;
+    // טבעת המנחת (קטעים צהובים), H על הרצפה, נוריות היקף — הכול בגאומטריה ממוזגת (בלי קריאות ציור נוספות)
+    for (let k = 0; k < 44; k++) { const a = k * Math.PI * 2 / 44; K.box(cx + Math.cos(a) * 6.8, 0.012, cz + Math.sin(a) * 6.8, 0.75, 0.75, 0.02, '#f2c230'); }
     K.floorText(cx, cz, 5, 6, (gc, w, h) => { gc.clearRect(0, 0, w, h); gc.fillStyle = '#f2f2ee'; gc.font = `900 ${h * 0.95}px Arial`; gc.textAlign = 'center'; gc.textBaseline = 'middle'; gc.fillText('H', w / 2, h / 2); }, Math.PI, 0.03);
-    for (let k = 0; k < 16; k++) K.box(cx + Math.cos(k * 0.3927) * 6.8, 0.03, cz + Math.sin(k * 0.3927) * 6.8, 0.2, 0.2, 0.12, k % 2 ? '#38e06a' : '#ff5a3a', { glow: true });
-    // מסוק: גוף, זנב, רוטור ראשי (מסתובב), רוטור זנב, מגלשיים
-    const h = grp(cx, 0.03, cz), body = mbox(2.0, 1.6, 3.2, '#2f7fe0'); body.position.set(0, 1.2, 0); h.add(body); const cab = mbox(1.8, 0.9, 1.4, '#24384a'); cab.position.set(0, 1.5, -1.3); h.add(cab);
-    const tail = mbox(0.4, 0.5, 3.4, '#2f7fe0'); tail.position.set(0, 1.5, 3.0); h.add(tail); const fin = mbox(0.08, 1.0, 0.6, '#f5b700'); fin.position.set(0, 1.9, 4.5); h.add(fin);
-    for (const sx of [-0.9, 0.9]) { const sk = mbox(0.08, 0.08, 3.0, '#30343a'); sk.position.set(sx, 0.2, 0); h.add(sk); for (const sz of [-0.8, 0.8]) { const st = mbox(0.06, 0.8, 0.06, '#30343a'); st.position.set(sx, 0.5, sz); h.add(st); } }
-    const rot = grp(0, 2.15, 0); for (let k = 0; k < 2; k++) { const bl = mbox(8.4, 0.05, 0.3, '#1d1f22'); bl.rotation.y = k * Math.PI / 2; rot.add(bl); } h.add(rot); K.moving(h, (t) => { rot.rotation.y = t * 1.4; });
-    h.rotation.y = 0.6; K.col.box(cx, cz, 2.2, 2.2); }
+    for (let k = 0; k < 16; k++) K.box(cx + Math.cos(k * 0.3927) * 7.4, 0.03, cz + Math.sin(k * 0.3927) * 7.4, 0.2, 0.2, 0.12, k % 2 ? '#38e06a' : '#ff5a3a', { glow: true });
+    // מסוק צוות טורבו: גוף, תא, זנב, סנפיר, מגלשיים ותומכים — סטטי; רק הרוטור הראשי מסתובב
+    const P = at(cx, cz, YW), hb = (lx, ly, lz, w, d, h, c) => { const [px, pz] = P(lx, lz); K.box(px, ly, pz, w, d, h, c, { yaw: YW }); };
+    hb(0, 0.5, 0, 2.0, 3.2, 1.5, C.turbo); hb(0, 0.9, -1.3, 1.8, 1.4, 0.9, '#24384a'); hb(0, 1.4, 3.0, 0.4, 3.4, 0.5, C.turbo); hb(0, 1.5, 4.5, 0.08, 0.6, 1.0, C.yel); hb(0, 2.0, 0, 0.2, 0.2, 0.3, '#30343a');
+    for (const sx of [-0.9, 0.9]) { hb(sx, 0.2, 0, 0.08, 3.0, 0.08, '#30343a'); for (const sz of [-0.8, 0.8]) hb(sx, 0.2, sz, 0.06, 0.06, 0.4, '#30343a'); }
+    const rot = grp(cx, 2.35, cz); for (let k = 0; k < 2; k++) { const bl = mbox(8.4, 0.05, 0.3, '#1d1f22'); bl.rotation.y = k * Math.PI / 2; rot.add(bl); } K.moving(rot, (t) => { rot.rotation.y = t * 1.4; });
+    K.col.box(cx, cz, 2.2, 2.2); }
   // מעקה, שרוול רוח, תורן אנטנה, מזגנים, שלט טורבו, דלת היציאה
   for (const [x0, z0, x1, z1] of [[TX0, TZ0, TX1, TZ0], [TX0, TZ1, TX1, TZ1], [TX0, TZ0, TX0, TZ1], [TX1, TZ0, TX1, TZ1]]) { K.wall(x0, z0, x1, z1, 0, 1.1, '#cfd5d9', { both: true }); K.wall(x0, z0, x1, z1, 1.1, 1.18, C.yel, { both: true, solid: false }); }
   K.cyl(TX1 - 3, 0, TZ0 + 3, 0.05, 0.05, 3.2, 6, '#c9ced2'); { const sock = mbox(1.2, 0.4, 0.4, '#ff6a2a'); sock.position.set(0.7, 3.0, 0); const sg = grp(TX1 - 3, 0, TZ0 + 3); sg.add(sock); K.moving(sg, (t) => { sg.rotation.y = 0.5 + Math.sin(t * 0.7) * 0.25; }); }

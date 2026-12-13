@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // צילומי הטרמינל מבפנים (deviceScaleFactor 2): הכניסה, הצ'ק-אין, לוח הטיסות, החנויות, השער עם המטוס בחלון, מתחם המזון,
-// חדר התפילה, ובלילה. צריך dist בנוי (או בלי ‎--no-build — בונה). התיקייה: TC3D_SHOTS או ‎<tmp>/tc3d_shots/terminal
+// חדר התפילה, ובלילה; ושלב 2 — המדרגות הנעות, ביקורת הגבולות, השערים האוטומטיים, אולם הכבודה, המכס, מקבלי הפנים, היציאה למוניות,
+// חדר הצוות וחדר העובדים. צריך dist בנוי (או בלי ‎--no-build — בונה). התיקייה: TC3D_SHOTS או ‎<tmp>/tc3d_shots/terminal
 // שימוש: node tests/airport/terminal_shots.mjs [--no-build]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +28,18 @@ const SHOTS = [
   ['6_food', 12, 124, 40.5, 0.25, 0.08],
   ['7_prayer', 12, -163, 32.6, 0, 0.1],
   ['8_night', 21.5, 30, 40.8, 2.75, 0.06],
+  // שלב 2 — צד הנחיתה (העמודה האחרונה: המפלס — 1 = מפלס הנחיתות)
+  ['9_escalator_top', 12, 16.5, 38.0, Math.PI / 2, -0.28, 0],
+  ['10_escalator_ride', 12, 31, 38.0, Math.PI / 2, -0.18, 0],
+  ['11_border', 12, 50, 46, 0.72, 0.04, 1],
+  ['12_egates', 12, 59.5, 44.2, Math.PI / 2 - 0.15, -0.06, 1],
+  ['13_baggage_hall', 12, 76, 46.5, 0.95, -0.1, 1],
+  ['14_belt_close', 12, 104.2, 36.5, Math.PI / 2 + 0.25, -0.38, 1],
+  ['15_customs', 12, 146, 47, 0.78, 0.02, 1],
+  ['16_greeters', 12, 160, 15.5, -1.33, 0.0, 1],
+  ['17_hall_taxi', 12, 141, 12.5, -1.01, 0.04, 1],
+  ['18_crew_room', 12, 41.5, 16.2, -1.24, -0.12, 1],
+  ['19_staff_room', 12, 46.6, 16.2, 1.23, -0.1, 1],
 ];
 const server = await serve(path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -46,15 +59,15 @@ try {
   });
   await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').terminal().inside(); }, null, { timeout: 180000, polling: 400 });
   await page.waitForTimeout(1800);
-  for (const [name, tod, x, z, yaw, pitch] of SHOTS) {
-    await page.evaluate(([tod, x, z, yaw, pitch]) => {
+  for (const [name, tod, x, z, yaw, pitch, lv] of SHOTS) {
+    await page.evaluate(([tod, x, z, yaw, pitch, lv]) => {
       const T = window.__TC3D, tm = T.api('city').terminal();
       T.setTime(tod);
-      tm.walkTo(x, z, yaw, pitch);
-      T.step(60); // האנשים משובצים לנקודות הקרובות, הלוח מתעדכן
-      tm.walkTo(x, z, yaw, pitch);
+      tm.walkTo(x, z, yaw, pitch, lv);
+      T.step(lv === 1 ? 900 : 60); // האנשים משובצים לנקודות הקרובות, הלוח מתעדכן (במפלס הנחיתות — גם המזוודות נעות)
+      tm.walkTo(x, z, yaw, pitch, lv);
       T.step(2);
-    }, [tod, x, z, yaw, pitch]);
+    }, [tod, x, z, yaw, pitch, lv == null ? null : lv]);
     await page.waitForTimeout(600);
     await page.evaluate(() => { window.__TC3D.render(); });
     const f = path.join(OUT, name + '.png');

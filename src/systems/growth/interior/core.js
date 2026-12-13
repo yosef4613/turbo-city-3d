@@ -232,6 +232,7 @@ export function createInteriors(ctx, places) {
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
+    if (typeof I.K.onWalk === 'function') I.K.onWalk(st);   // שלב רב־קומתי (stage5): מציגים רק את הקומה הנוכחית (ואת הסמוכה בזמן מדרגות)
     tmp.set(st.x, st.y + st.eyeY, st.z); I.group.localToWorld(tmp);
     const cp = Math.cos(st.pitch);
     tmp2.set(st.x + Math.sin(st.yaw) * cp, st.y + st.eyeY + Math.sin(st.pitch), st.z - Math.cos(st.yaw) * cp); I.group.localToWorld(tmp2);
