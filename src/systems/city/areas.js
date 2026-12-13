@@ -182,6 +182,11 @@ export function buildAreas(world, env) {
         for (let s = ax.lo + 3; s < ax.hi - 3; s += 2.6) { const A = P(s, row + 6.5 + 0.0), B = P(s, row + 11.5); if (row + 11.5 < ax.whi - 1) stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
       }
       void W;
+    } else if (a.kind === 'yard') {
+      // r3-buildings-gfx: חצר המכולות — נתיבי נסיעה צהובים לאורך, וקווי משבצות לבנים לשורות המכולות (בשכבת הסימונים, בלי קריאות)
+      const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
+      for (let t = ax.wlo + 6; t < ax.whi - 4; t += 24) { const A = P(ax.lo + 4, t), B = P(ax.hi - 4, t); stripe(mg, A[0], A[1], B[0], B[1], 0.22, yM, yellow); }
+      for (let s = ax.lo + 8; s < ax.hi - 8; s += 13) for (let t = ax.wlo + 9; t + 12 < ax.whi - 4; t += 24) { const A = P(s, t), B = P(s, t + 12); stripe(mg, A[0], A[1], B[0], B[1], 0.12, yM, white); }
     } else if (a.kind === 'apron') {
       const P = (s, t) => [ax.cx + ax.ux * s - ax.uz * t, ax.cz + ax.uz * s + ax.ux * t];
       for (let s = ax.lo + 30; s < ax.hi - 30; s += 60) { const A = P(s, ax.wlo + 4), B = P(s, ax.whi - 4); stripe(mg, A[0], A[1], B[0], B[1], 0.25, yM, yellow); }

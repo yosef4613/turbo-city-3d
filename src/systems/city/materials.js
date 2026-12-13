@@ -229,7 +229,9 @@ if (fKind == 1.0 || fKind == 4.0) {
   }
   avgCov = ww * 0.52 * 0.8 * (1.0 - 0.5 * clamp(shut / max(ww, 0.01), 0.0, 1.0)) * (1.0 - 0.4 * isBal);
   glass = mix(m * (1.0 - roll), avgCov, far);
-  lit = mix(step(rnd, uLit * 0.75) * m * (1.0 - roll * 0.9), uLit * 0.75 * avgCov, far);
+  // בתי האבן (וריאנט 1, קומה > 3.05 — העיר העתיקה): יותר חלונות דולקים — שהסמטאות לא יהיו חשוכות (r3-buildings-gfx)
+  float litK = (variant == 1.0 && flH > 3.05) ? 1.05 : 0.75;
+  lit = mix(step(rnd, uLit * litK) * m * (1.0 - roll * 0.9), uLit * litK * avgCov, far);
   litCol = rnd2 < 0.62 ? vec3(1.0, 0.68, 0.36) : vec3(0.75, 0.86, 1.0);
 }
 else if (fKind == 2.0) {

@@ -411,6 +411,11 @@ export function buildLandmarks(world, env) {
     g.box(cw[0], y0 + H - 1, cw[2], 7, 5, 3.4, Math.atan2(uz, ux), col('#4A4F55'), par);
     // אורות על הזרוע
     g.box(tip[0], tip[1] + 0.6, tip[2], 0.5, 0.5, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    // r3-buildings-gfx: אורות אזהרה אדומים בראש המגדל ובקצה האחורי, ופנסי הצפה לבנים מתחת לזרוע שמאירים את הרציף
+    g.box(top[0], top[1] + 0.5, top[2], 0.7, 0.7, 0.6, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    g.box(back[0], back[1] + 0.5, back[2], 0.5, 0.5, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    for (const sd of [-1, 1]) { const F = P(sd * 6, 0, y0 + H - 0.6); g.box(F[0], F[1], F[2], 1.6, 0.9, 0.35, Math.atan2(uz, ux), col('#F4F8FF'), [K.LAMP, 0, 3, 0], { bottom: true }); }
+    if (env.spots) { env.spots.push([x, z, 70, 0xe8f0ff, 0.6]); const S2 = P(0, gauge / 2 + 14, 0); env.spots.push([S2[0], S2[2], 60, 0xe8f0ff, 0.6]); }
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
     // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame) — פריטים ברשת התפאורה המשותפת (env.pull, מחלקה 2)
     const PP = (fn) => { const g2 = new Geo(); fn(g2); const geo = g2.build(); const a = partOf(geo); geo.dispose(); return [a]; };
