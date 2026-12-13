@@ -49,6 +49,12 @@ export function attachWarp(U) {
     if (M && M.door) top.push({ id: '@mall_in', name: 'הקניון מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('mall') });
     if (U.api('home', 'info')) top.push({ id: '@home_in', name: 'הבית מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('home') });
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
+    // מגדל הרקיע מבפנים (r3-skytower-in): הלובי, וקומת התצפית (148)
+    const SK = U.api('city', 'skytower');
+    if (SK && SK.enter) {
+      top.push({ id: '@skytower_lobby', name: 'מגדל הרקיע — הלובי', sub: 'קופצים לדלת ונכנסים', go: () => { leaveInteriors(); setTimeout(() => { try { SK.enter('lobby'); } catch { /* */ } }, 300); } });
+      top.push({ id: '@skytower_deck', name: 'מגדל הרקיע — קומת התצפית', sub: '272 מטר · עם כרטיס', go: () => { leaveInteriors(); setTimeout(() => { try { SK.enter('deck'); } catch { /* */ } }, 300); } });
+    }
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
     // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
@@ -70,6 +76,7 @@ export function attachWarp(U) {
     try { const T = U.api('city', 'terminal'); if (T && T.inside && T.inside()) T.exit(); } catch { /* */ }
     try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
+    try { const SK = U.api('city', 'skytower'); if (SK && SK.inside && SK.inside()) SK.exit(); } catch { /* */ }
   }
 
   function jump(x, z, heading) {
