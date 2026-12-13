@@ -1,20 +1,20 @@
 {
   "fps": 45,
-  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן אחרי סיום r6-cpu/r6-flow ו-r4-perf45 (שער מלא על main ‏e0a9066; render — של r6-gpu, לא הודק) — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). city.tris — כולל את מעבר העומק המקדים של הקירות (city-prez, ~35k משולשים בשיידר עומק זול; חוסך ~מחצית מהצללת החזיתות). total.allocKBPerStep — בגשר יש התפרצות חד־פעמית של vehicles (בניית דגם מכונית חדש, ~40–50 מ\"ב) שמנפחת את הממוצע לתחנה.",
+  "note": "תקציב הביצועים ב-low (tests/perf/gate.mjs). limit — התקרה הנוכחית (אסור לחרוג; מורידים רק כשמשפרים; עודכן אחרי סיום r6-cpu/r6-flow ו-r4-perf45 (שער מלא על main ‏e0a9066; render — של r6-gpu, לא הודק) — נמדד + ~10–15%). target — היעד ל-45 fps על Intel HD 620. מ\"ש — במכונת הייחוס (calib.refMs), מוכפל במקדם הכיול. m01 — מסלול המשימה הראשונה (tests/perf/m01.mjs, ‏1280×720 dpr 1.5): calls = הגרוע, avgCalls = הממוצע, canvasPx = גודל הקנבס בפיקסלים (pixelRatio ≤ 1). city.tris — כולל את מעבר העומק המקדים של הקירות (city-prez, ~35k משולשים בשיידר עומק זול; חוסך ~מחצית מהצללת החזיתות). total.allocKBPerStep — בגשר יש התפרצות חד־פעמית של vehicles (בניית דגם מכונית חדש, ~40–50 מ\"ב) שמנפחת את הממוצע לתחנה. r3-perf3 (13.12, באישור המתאם): אחרי התוכן של v2.0.5 (מגדל הרקיע ליד הכיכר, רכבל, צד העיר של הטרמינל, הולכי רגל, מרינה) — programs 88, total.tris 490k, city.calls 41, city.tris 320k, m01.calls 74, m01.avgCalls 60 (כולם בתוך יעד HD 620: ≤120 קריאות, ≤500k משולשים). m01.tris לא הועלה (נמדד 500.5k אחרי המסילה — מעל יעד ה-500k).",
   "calib": {
     "refMs": 41.4
   },
   "limit": {
     "total": {
       "calls": 66,
-      "tris": 470000,
-      "programs": 76,
+      "tris": 490000,
+      "programs": 88,
       "cpuMs": 4.0,
       "allocKBPerStep": 300
     },
     "m01": {
-      "calls": 66,
-      "avgCalls": 56,
+      "calls": 74,
+      "avgCalls": 60,
       "tris": 440000,
       "canvasPx": 921600
     },
@@ -22,8 +22,8 @@
       "city": {
         "updateMs": 0.05,
         "frameMs": 0.45,
-        "calls": 36,
-        "tris": 295000
+        "calls": 41,
+        "tris": 320000
       },
       "world": {
         "updateMs": 0.05,
@@ -66,6 +66,12 @@
         "frameMs": 0.1,
         "calls": 4,
         "tris": 8000
+      },
+      "peds": {
+        "updateMs": 0.25,
+        "frameMs": 0.15,
+        "calls": 2,
+        "tris": 14000
       },
       "render": {
         "frameMs": 12,
