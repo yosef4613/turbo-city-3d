@@ -125,8 +125,8 @@
     {
      "id": "m22.s2",
      "type": "deliver",
-     "hint": "קריאה 2: נהג תקוע במעבר התחתון ליד האצטדיון",
-     "pickup": {"x": 3285, "z": 3240, "approx": true, "near": "stadium", "label": "המעבר התחתון ליד האצטדיון"},
+     "hint": "קריאה 2: נהג תקוע במעבר התחתון ליד היכל התערוכות",
+     "pickup": {"x": 3285, "z": 3240, "approx": true, "near": "stadium", "label": "המעבר התחתון ליד היכל התערוכות"},
      "dropoff": "hospital",
      "cargo": "patient",
      "time": 300,

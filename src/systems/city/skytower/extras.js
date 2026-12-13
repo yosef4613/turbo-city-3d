@@ -353,7 +353,7 @@ void main(){
   float seam = max(seamU, seamV) * 0.12;
   vec3 base = vec3(0.93, 0.93, 0.91) * (1.0 - seam);
   float dif = max(dot(N, normalize(uSun)), 0.0);
-  vec3 c = base * (uSkyHor * 0.55 + uSunCol * dif * 0.75) * (1.0 - uNight * 0.85);
+  vec3 c = base * (uSkyHor * 0.85 + uSunCol * dif * 0.55 + 0.12) * (1.0 - uNight * 0.85);
   vec3 glow = hue(fract(uTime * 0.02 + vUv.y * 0.35)) * (0.55 + 0.45 * vUv.x * (1.0 - vUv.x) * 4.0);
   c += glow * uNight * 1.3 * (1.0 - seam * 2.0);
   gl_FragColor = vec4(c, 1.0);

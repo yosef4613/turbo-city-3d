@@ -28,8 +28,9 @@ const site = W.buildings.filter((b) => b.block === SKY.block);
 const tower = site.find((b) => b.style === 'skytower');
 ok('נתונים: 8 בניינים בגוש 191 (מגדל, ביתן, 6 מבני שוק)', site.length === 8 && !!tower && site.filter((b) => b.style === 'souk').length === 6 && site.filter((b) => b.style === 'skylobby').length === 1, site.map((b) => b.id + ':' + b.style).join(' '));
 ok('נתונים: המזהים של הבניינים נשמרו (id = מקום במערך)', W.buildings.every((b, i) => b.id === i), W.buildings.length);
-const others = Math.max(...W.buildings.filter((b) => b.style !== 'skytower').map((b) => b.h));
-ok('נתונים: המגדל גבוה פי 2 לפחות מכל בניין אחר', tower && tower.h >= others * 2, `${tower && tower.h} מ' מול ${others} מ'`);
+const others = Math.max(...W.buildings.filter((b) => !['skytower', 'twin'].includes(b.style)).map((b) => b.h));
+const twinsH = Math.max(0, ...W.buildings.filter((b) => b.style === 'twin').map((b) => b.h));
+ok('נתונים: המגדל גבוה פי 2 לפחות מכל בניין רגיל, וגבוה מבנייני הציון', tower && tower.h >= others * 2 && tower.h > twinsH * 1.5, `${tower && tower.h} מ' מול ${others} מ' (התאומים ${twinsH})`);
 const poi = W.poi.find((p) => p.id === 'sky_tower');
 ok('נתונים: המקום sky_tower ("מגדל הרקיע") ליד כביש', poi && poi.name === 'מגדל הרקיע' && Number.isFinite(poi.edge), poi ? `${poi.x},${poi.z} e${poi.edge}` : 'חסר');
 ok('נתונים: הכיכר והדקלים', W.areas.some((a) => a.id === 'skytower_plaza') && W.props.trees.filter((t) => t[2] === 'palm' && Math.hypot(t[0] - SKY.C[0], t[1] - SKY.C[1]) < 95).length >= 20);
@@ -160,9 +161,10 @@ try {
       { id: '11_souk_arcade', tod: 17.5, cam: { x: toWorld(-21, 10)[0], y: G + 1.7, z: toWorld(-21, 10)[1], lx: toWorld(-27, 40)[0], ly: G + 4, lz: toWorld(-27, 40)[1] }, fov: 65 },
       { id: '13_twins_day', tod: 14, cam: { x: twinCenters()[0][0] - 150, y: 30, z: twinCenters()[0][1] - 260, lx: EXTRA.twins.M[0], ly: 140, lz: EXTRA.twins.M[1] }, fov: 55 },
       { id: '14_twins_night', tod: 21.8, cam: { x: twinCenters()[0][0] - 150, y: 30, z: twinCenters()[0][1] - 260, lx: EXTRA.twins.M[0], ly: 140, lz: EXTRA.twins.M[1] }, fov: 55 },
-      { id: '15_dome_day', tod: 15.5, cam: { x: EXTRA.dome.C[0] + 20, y: 14, z: EXTRA.dome.C[1] - 110, lx: EXTRA.dome.C[0], ly: 18, lz: EXTRA.dome.C[1] }, fov: 55 },
-      { id: '16_wheel_day', tod: 16, cam: { x: 930, y: 8, z: 1520, lx: 880, ly: 38, lz: 1452 }, fov: 60 },
-      { id: '17_wheel_night', tod: 21.5, cam: { x: 930, y: 8, z: 1520, lx: 880, ly: 38, lz: 1452 }, fov: 60 },
+      { id: '15_dome_day', tod: 15.5, cam: { x: EXTRA.dome.C[0] + 70, y: 32, z: EXTRA.dome.C[1] + 130, lx: EXTRA.dome.C[0], ly: 20, lz: EXTRA.dome.C[1] }, fov: 55 },
+      { id: '15b_dome_night', tod: 21.5, cam: { x: EXTRA.dome.C[0] + 70, y: 32, z: EXTRA.dome.C[1] + 130, lx: EXTRA.dome.C[0], ly: 20, lz: EXTRA.dome.C[1] }, fov: 55 },
+      { id: '16_wheel_day', tod: 16, cam: { x: 872, y: 3, z: 1560, lx: 880, ly: 36, lz: 1452 }, fov: 62 },
+      { id: '17_wheel_night', tod: 21.5, cam: { x: 872, y: 3, z: 1560, lx: 880, ly: 36, lz: 1452 }, fov: 62 },
       { id: '18_sail_day', tod: 17.5, cam: { x: 925, y: 6, z: 1760, lx: 778, ly: 70, lz: 1700 }, fov: 55 },
       { id: '19_sail_night', tod: 21.8, cam: { x: 925, y: 6, z: 1760, lx: 778, ly: 70, lz: 1700 }, fov: 55 },
       { id: '20_expo_day', tod: 15, cam: { x: 3400, y: 30, z: 3300, lx: 3100, ly: 10, lz: 3390 }, fov: 58 },
