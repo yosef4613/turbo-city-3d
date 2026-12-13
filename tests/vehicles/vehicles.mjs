@@ -79,8 +79,10 @@ try {
   });
   ok('מגרש הניסוי עולה, vehicles במצב ok', base.statuses.vehicles === 'ok', JSON.stringify(base.statuses));
   ok('ה-api לפי החוזה', Object.keys(base.contract).length === 0, JSON.stringify(base.contract));
-  ok('22 סוגים (12 פרטיים + 7 שירות + 3 סירות)', base.types.length === 22, base.types.join(','));
-  ok('אולם התצוגה: כל הדגמים חונים', base.count >= 22, `${base.count} רכבים`);
+  // r3-car-types: 19 הוותיקים + 32 של r7-cars2 + 3 סירות (ודו־גלגליים — אם נוספו)
+  const BASE22 = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup', 'taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow', 'motorboat', 'yacht', 'fishboat'];
+  ok('כל הדגמים: ≥ 54 סוגים, כולל 22 הוותיקים', base.types.length >= 54 && BASE22.every((t) => base.types.includes(t)), `${base.types.length}: ${base.types.join(',')}`);
+  ok('אולם התצוגה: כל הדגמים חונים', base.count >= base.types.length, `${base.count} רכבים`);
   const ext = await page.evaluate(() => { const { V } = window.H; const id = V.spawn('sedan', V.testGround().spots.lane(3), { driver: 'none' }); const r = { door: V.setDoor(id, 'left', 0.5), seat: V.seat(id, 'driver'), doors: V.doors(id).length, st: V.state(id) }; V.despawn(id); return r; });
   ok('תוספות: setDoor, seat, doors, state', ext.door === true && ext.seat && Number.isFinite(ext.seat.eye.y) && ext.doors === 2 && ext.st && Number.isFinite(ext.st.rpm), JSON.stringify(ext.seat));
   // סבב 3: שדות ה-telemetry שנסגרו (nitro כמות 0..1, nitroOn, siren, brake, slip, drift), setColor, ולהבת הניטרו
@@ -459,6 +461,33 @@ try {
   });
   ok('רכב: ≤ 15 אלף משולשים', tri.maxT <= 15000, `המרבי ${Math.round(tri.maxT)} (${tri.worst})`);
   ok('רכב: ≤ 6 קריאות ציור', tri.maxC <= 6, `${tri.maxC}`);
+  // ---- 10ב) פנסים: בכל דגם יש פנסים ראשיים, אחוריים ולוחיות, והם נדלקים (לילה / setLights) ----
+  const lamps = await page.evaluate(async () => {
+    const { V } = window.H;
+    const bad = [], off = [];
+    const cars = V.list().filter((v) => V.spec(v.type).kind !== 'boat');
+    for (const v of cars) {
+      const o = V.object3d(v.id);
+      let head = 0, tail = 0, plate = 0;
+      o.traverse((m) => {
+        const a = m.geometry && m.geometry.attributes.aGrp, U = m.material && m.material.userData && m.material.userData.U;
+        if (!a || !U || !U.uL) return;
+        for (let i = 0; i < a.count; i++) { const g = Math.round(a.getX(i)); if (g === 0) head++; else if (g === 1) tail++; else if (g === 8 || g === 9) plate++; }
+      });
+      if (!head || !tail) bad.push(`${v.type}:${head}/${tail}`); // הלוחיות — בפירוט הקרוב (tests/vehicles/models.mjs)
+      V.setLights(v.id, true);
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+    for (const v of cars) {
+      let L = null;
+      V.object3d(v.id).traverse((m) => { const U = m.material && m.material.userData && m.material.userData.U; if (U && U.uL && !L) L = U.uL.value; });
+      if (!L || !(L[0] > 1) || !(L[1] > 0.2)) off.push(v.type + ':' + (L ? L[0] + '/' + L[1] : 'אין'));
+      V.setLights(v.id, null);
+    }
+    return { n: cars.length, bad, off };
+  });
+  ok('פנסים ראשיים ואחוריים בכל רכב (כל רמת פירוט)', !lamps.bad.length, `${lamps.n} דגמים; חסר: ${lamps.bad.join(', ') || '—'}`);
+  ok('הפנסים נדלקים (setLights / לילה) בכל דגם', !lamps.off.length, lamps.off.join(', ') || `${lamps.n} דגמים`);
 
   // ---- 11) דטרמיניזם: אותה סדרה פעמיים ----
   const runSeq = async () => {
