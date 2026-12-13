@@ -108,6 +108,7 @@ export default function create() {
     stage = Math.max(stage, n);
     if (build && build.stage <= n) build = null;
     ctx.emit('growth:stage', { stage, prev });
+    syncFlag();
     const s = S(stage);
     msg('rivi', 'opened', { name: s.name }, 'opened:' + stage);
     if (stage >= 4 && prev < 4) {
@@ -119,6 +120,9 @@ export default function create() {
     if (fleet) fleet.setCount(s.fleet || 0);
     checkOvertake();
   }
+
+  // הדגל growth_stage במשימות (מכונה 31 פותחת לפיו את משימות הצמיחה g2–g5) — יחד עם האירוע growth:stage
+  function syncFlag() { const M = A('missions'); if (M && typeof M.flag === 'function' && M.flag('growth_stage') !== stage) call('missions', 'setFlag', 'growth_stage', stage); }
 
   function checkOvertake() {
     const ix = index();
@@ -145,9 +149,19 @@ export default function create() {
   const wrap = (h) => { h %= Math.PI * 2; return h < 0 ? h + Math.PI * 2 : h; };
   function syncPois(force) {
     const key = JSON.stringify(pois());
+    syncPlace();
     if (!force && key === poiKey) return;
     poiKey = key;
     ctx.emit('growth:poi', { pois: pois(), stage });
+  }
+  // תפריט המקום (F — ui/places.js) לסניף: "טורבו גדל" (השלבים וההשקעה). המוסך עצמו — מובנה ב-places לפי ה-POI garage_turbo
+  let placeOn = false;
+  function syncPlace() {
+    const b = pois().find((p) => p.id === 'turbo_branch');
+    if (b) {
+      call('ui', 'addPlace', { id: 'turbo_branch', name: b.name, sub: 'השלבים של טורבו וההשקעה הבאה', x: b.x, z: b.z, r: 26, app: ['growth'], open: () => { call('ui', 'openPhone', 'growth'); return true; } });
+      placeOn = true;
+    } else if (placeOn) { call('ui', 'removePlace', 'turbo_branch'); placeOn = false; }
   }
 
   // ---------- הבניינים ----------
@@ -214,6 +228,7 @@ export default function create() {
       const prev = stage;
       stage = n;
       ctx.emit('growth:stage', { stage, prev, forced: true });
+      syncFlag();
       syncPois(true);
       refresh3d();
       if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
@@ -246,6 +261,7 @@ export default function create() {
       ctx.on('core:ready', () => {
         lastHour = absHour();
         if (forced) api.setStage(forced);
+        syncFlag();
         syncPois(true);
         refresh3d();
         if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
@@ -271,6 +287,7 @@ export default function create() {
       seen.clear();
       if (Array.isArray(s.seen)) for (const k of s.seen) seen.add(k);
       earned = s.earned || 0; bonusPaid = s.bonusPaid || 0;
+      syncFlag();
       syncPois(true);
       refresh3d();
       if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
