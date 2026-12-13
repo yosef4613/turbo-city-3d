@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// הטרמינל של שדה התעופה מבפנים (גרסה 2): ממשחק חדש (?test) — יוצאים מהרכב, הולכים ברגל לדלת הראשית → הנחיה "E — להיכנס
+// הטרמינל של שדה התעופה מבפנים (גרסה 2): ממשחק חדש (?test) — יוצאים מהרכב, הולכים ברגל לדלת הראשית → הנחיה "F — להיכנס
 // לטרמינל" → מסך מעבר → בפנים מציירים רק את הפנים (שכבת המצלמה, אין מעבר צל) → עוברים בכל האזורים (כניסה, מודיעין,
 // צ'ק-אין, לוח הטיסות, בידוק — עוברים בגלאי, דיוטי פרי, חנויות, מתחם המזון, שערים, חדר תפילה, שירותים, פינת ילדים, טרקלין)
-// → קונים בחנות (תפריט "E — …", מקש 1 — הכסף יורד במחיר) → בודקים טיסה בצ'ק-אין → יושבים בשער (השעה מתקדמת) → לוח
+// → קונים בחנות (תפריט "F — …", מקש 1 — הכסף יורד במחיר) → בודקים טיסה בצ'ק-אין → יושבים בשער (השעה מתקדמת) → לוח
 // הטיסות מתעדכן לפי שעון המשחק → אנשים: עובדים בדלפקים, נוסעים בתור ובמושבים → לילה → יציאה (חזרה לעולם, השליטה חוזרת)
 // → כניסה ויציאה שנייה (בלי דליפת זיכרון). ביצועים: בפנים פחות קריאות ציור ולא יותר CPU לפריים מאשר בחוץ ליד הטרמינל.
 // שימוש: node tests/airport/terminal.mjs [--no-build]
@@ -94,7 +94,7 @@ try {
   });
   ok('הטרמינל קיים (city.terminal) עם לוח זמנים של טיסות', s1.ok && s1.flights > 50, `${s1.flights} טיסות`);
   ok('ברגל — הולכים לדלת הראשית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
-  ok('ליד הדלת: "E — להיכנס לטרמינל"', !!s1.prompt && s1.prompt.includes('להיכנס לטרמינל'), s1.prompt);
+  ok('ליד הדלת: "F — להיכנס לטרמינל"', !!s1.prompt && s1.prompt.includes('להיכנס לטרמינל'), s1.prompt);
   // מדידה בחוץ, ליד הטרמינל (מבט אל הבניין)
   const outM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(30); return H.flow(120); });
 
@@ -171,7 +171,7 @@ try {
   await page.keyboard.press('Digit2');
   const b1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); return { after: T.api('economy').money(), bought: H.tm().bought(), open: H.choiceOpen() }; });
   const price = b1.bought.length ? b1.bought[0].price : 0;
-  ok('בחנות: "E — לקנות" ותפריט עם מחירים', !!s5.prompt && s5.prompt.includes('לקנות') && s5.open && s5.menu && s5.menu.options.every((o) => o.includes('₪')), JSON.stringify(s5.menu));
+  ok('בחנות: "F — לקנות" ותפריט עם מחירים', !!s5.prompt && s5.prompt.includes('לקנות') && s5.open && s5.menu && s5.menu.options.every((o) => o.includes('₪')), JSON.stringify(s5.menu));
   ok('קנייה: הכסף ירד במחיר המוצר', b1.bought.length === 1 && s5.before - b1.after === price && price > 0, `${s5.before} → ${b1.after} (${b1.bought[0] && b1.bought[0].item} ₪${price})`);
 
   // ---------- 6) מערב: פינת ילדים, שירותים, חדר תפילה; מזרח: מתחם המזון (קנייה) והטרקלין ----------

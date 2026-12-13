@@ -81,7 +81,7 @@ try {
     ok('m08 מים בנמל: נכשלת ("הרכב הושבת") עם "נסה שוב"', f.failed.length > 0 && /לנסות שוב/.test(f.choice || ''), fmt({ failed: f.failed, wet: s.wet, dmg: s.dmg, destroyed: s.destroyed, a: s.a && s.a.obj }));
     await g.shot('m08_b_water');
     // מה עושה שחקן: F ויוצא? W?
-    await g.tap('KeyF'); await g.step(120);
+    await g.tap('KeyE'); await g.step(120);
     const s2 = await g.info();
     await g.page.keyboard.down('KeyW'); await g.step(240); await g.page.keyboard.up('KeyW');
     const s3 = await g.info();
@@ -162,7 +162,7 @@ try {
       await forceStep(3, TRACK);
       await lap(18, { until: (s) => s.a && s.a.phase === 'run' && /נקודה 3\//.test(s.a.obj) });
       await g.markEvents(); await g.seen();
-      await g.tap('KeyF'); await g.step(120);
+      await g.tap('KeyE'); await g.step(120);
       const s1 = await g.info();
       console.log('   F:', fmt({ mode: s1.mode, a: s1.a }));
       ok('m08 F באמצע ההקפה: "היכנס לרכב (F)"', /היכנס לרכב/.test((s1.a && s1.a.obj) || ''), s1.a && s1.a.obj);

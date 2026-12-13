@@ -64,7 +64,7 @@ const st = () => ev(() => {
   const p = P.position(), vid = P.vehicle(), v = vid ? V.get(vid) : null;
   return { tick: T.state().tick, a: M.active(), avail: M.available(), p: { x: p.x, z: p.z, h: p.heading }, vid, vtype: v ? v.type : null, kmh: v ? Math.round(Math.abs(v.speed) * 3.6) : 0 };
 });
-const TAPC = { use: 'KeyF', mission: 'KeyG', e: 'KeyE' };
+const TAPC = { use: 'KeyE', mission: 'KeyG', e: 'KeyF' };
 const tap = async (a) => { await page.keyboard.down(TAPC[a]); await step(1); await page.keyboard.up(TAPC[a]); };
 
 // ---------- אירועים וצילומים ----------

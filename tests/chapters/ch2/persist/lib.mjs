@@ -193,7 +193,7 @@ export function makeHelpers(page, errors) {
     const s = T.state();
     return { tick: s.tick, tod: s.tod, a: M.active(), avail: M.available(), p: { x: p.x, z: p.z, h: p.heading }, vid, vtype: v ? v.type : null, dmg: v ? v.damage : 0, money: T.api('economy').money(), retry: s.missions.retry, done: s.missions.done, ui: s.ui };
   });
-  const TAPC = { use: 'KeyF', mission: 'KeyG', action: 'KeyE' };
+  const TAPC = { use: 'KeyE', mission: 'KeyG', action: 'KeyF' };
   G.tap = async (a) => { await page.keyboard.down(TAPC[a] || a); await page.keyboard.up(TAPC[a] || a); };
   G.step = (n) => ev((n) => { window.__TC3D.step(n); }, n);
   // הליכה/ריצה ~5 מ'/שנ׳ (הזמן עובר באמת), ואז השחקן במקום

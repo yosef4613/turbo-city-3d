@@ -149,9 +149,19 @@ export default function create() {
   const wrap = (h) => { h %= Math.PI * 2; return h < 0 ? h + Math.PI * 2 : h; };
   function syncPois(force) {
     const key = JSON.stringify(pois());
+    syncPlace();
     if (!force && key === poiKey) return;
     poiKey = key;
     ctx.emit('growth:poi', { pois: pois(), stage });
+  }
+  // תפריט המקום (F — ui/places.js) לסניף: "טורבו גדל" (השלבים וההשקעה). המוסך עצמו — מובנה ב-places לפי ה-POI garage_turbo
+  let placeOn = false;
+  function syncPlace() {
+    const b = pois().find((p) => p.id === 'turbo_branch');
+    if (b) {
+      call('ui', 'addPlace', { id: 'turbo_branch', name: b.name, sub: 'השלבים של טורבו וההשקעה הבאה', x: b.x, z: b.z, r: 26, app: ['growth'], open: () => { call('ui', 'openPhone', 'growth'); return true; } });
+      placeOn = true;
+    } else if (placeOn) { call('ui', 'removePlace', 'turbo_branch'); placeOn = false; }
   }
 
   // ---------- הבניינים ----------

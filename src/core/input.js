@@ -9,7 +9,7 @@ export const ACTIONS = {
   right: ['KeyD', 'ArrowRight'],
   handbrake: ['Space'], // ברגל: קפיצה
   boost: ['ShiftLeft', 'ShiftRight'], // ניטרו ברכב, ריצה ברגל
-  use: ['KeyF', 'Enter'], // כניסה / יציאה מרכב
+  use: ['KeyE', 'Enter'], // כניסה / יציאה מרכב (כמו במשחק הקודם: E — רכב)
   horn: ['KeyH'],
   camera: ['KeyC'],
   lookBack: ['KeyQ'],
@@ -17,7 +17,7 @@ export const ACTIONS = {
   map: ['KeyM'],
   phone: ['KeyP', 'Tab'],
   pause: ['Escape'],
-  action: ['KeyE'], // פעולה במשימה / אינטראקציה
+  action: ['KeyF'], // "תפריט המקום" (מוסך, בית, טרמינל, עסק) + פעולה במשימה + דילוג על משפט (כמו במשחק הקודם: F — מקום)
 };
 
 export function createInput(target = window) {

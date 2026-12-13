@@ -83,7 +83,7 @@ window.__solveMission = function solveMission(id, opts) {
     const tg = a.target;
     switch (a.type) {
       case 'talk':
-        if (a.objective.startsWith('E — ')) M.trigger('interact');
+        if (a.objective.startsWith('F — ')) M.trigger('interact');
         T.step(15);
         break;
       case 'wait_time':
@@ -153,7 +153,7 @@ window.__solveMission = function solveMission(id, opts) {
       }
       case 'tow': {
         // גרר: נעמדים בגב הגרר מול חזית הרכב התקוע (כמו שחקן), E לחיבור; במוסך — E להורדה
-        if (/^E — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
+        if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(10); break; }
         if (a.phase === 'drive' && tg) {
           const cid = V.nearest(tg.x, tg.z, 6, (v) => v.id !== P.vehicle());
           const c = cid && V.get(cid);
@@ -178,7 +178,7 @@ window.__solveMission = function solveMission(id, opts) {
           else tp(tg);
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
-          if (a.objective.startsWith('E — ')) M.trigger('interact');
+          if (a.objective.startsWith('F — ')) M.trigger('interact');
           T.step(10);
         }
     }

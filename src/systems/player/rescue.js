@@ -176,7 +176,7 @@ export function createRescue({ exitNow }) {
   const HINTS = {
     stuck: 'הרכב תקוע · R — להחזיר את הרכב לכביש',
     tilt: 'הרכב הפוך · R — להחזיר את הרכב לכביש',
-    dead: 'הרכב הושבת · R — גרירה לכביש ותיקון · F — לצאת',
+    dead: 'הרכב הושבת · R — גרירה לכביש ותיקון · E — לצאת',
   };
   function setHint(kind) {
     if (hint === kind) return;
@@ -199,7 +199,7 @@ export function createRescue({ exitNow }) {
     const r = V.respawnNear ? V.respawnNear(vid) : null;
     A('ui').fade(false, 450);
     recovered++;
-    A('ui').toast(r ? (fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — F לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
+    A('ui').toast(r ? (fee ? `הרכב נגרר לכביש ותוקן · ₪ ${fee}` : 'הרכב חזר לכביש') : 'לא הצלחנו להזיז את הרכב — E לצאת', { kind: r ? 'ok' : 'warn', ms: 2500 });
     ctx.emit('player:recovered', { vid, kind, fee, ok: !!r });
   }
 
