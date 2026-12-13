@@ -25,7 +25,7 @@
      "pickup": "archive",
      "dropoff": "city_hall",
      "cargo": "השטר של המייסד",
-     "time": 300,
+     "time": 80,
      "blockers": {"car": "mm_black_suv", "count": 3},
      "onPickup": {
       "kind": "radio",
@@ -131,7 +131,7 @@
        }
       },
       {
-       "poi": "airport_runway",
+       "poi": "airport_terminal",
        "id": "part_wheels",
        "label": "גלגלים קלים מהסדנה",
        "say": {
@@ -161,6 +161,7 @@
      "seconds": 10,
      "at": "garage_turbo",
      "minigame": "install",
+     "installTo": "race_car",
      "say": {
       "kind": "scene",
       "lines": [
@@ -174,6 +175,14 @@
     },
     {
      "id": "m27.s3",
+     "type": "drive_to",
+     "hint": "סע במכונית המירוץ למסלול המירוצים — שוקי מחכה שם",
+     "poi": "racetrack",
+     "radius": 40,
+     "vehicle": "race_car"
+    },
+    {
+     "id": "m27.s4",
      "type": "follow",
      "hint": "נסע אחרי שוקי ולמד את הקיצורים",
      "target": {
@@ -194,12 +203,14 @@
      "say": {
       "kind": "radio",
       "lines": [
-       {"id": "m27.13", "char": "shuki", "text": "פנייה ראשונה: אל תבלום. תוריד גז ותסמוך על האחיזה. שבתאי חישב, אני ניסיתי."},
-       {"id": "m27.14", "char": "shuki", "text": "עכשיו — דרך החניון! זה חוקי, בדקתי. טוב, ריבי בדקה."},
-       {"id": "m27.15", "char": "shuki", "text": "בגשר הרוח באה מימין. תחזיק את ההגה קצת שמאלה. ככה. יפה!"},
-       {"id": "m27.16", "char": "shuki", "text": "והפנייה ליד הכיכר — פה גדעון תמיד בולם מוקדם מדי. פה אתה עוקף."}
+       {"id": "m27.13", "char": "shuki", "text": "פנייה ראשונה: אל תבלום. תוריד גז ותסמוך על האחיזה. שבתאי חישב, אני ניסיתי."}
       ]
      },
+     "sayAt": [
+      {"near": {"x": 3240, "z": 3330, "approx": true, "near": "racetrack"}, "r": 90, "say": {"kind": "radio", "lines": [{"id": "m27.14", "char": "shuki", "text": "עכשיו — דרך החניון! זה חוקי, בדקתי. טוב, ריבי בדקה."}]}},
+      {"near": "river_bridge_suspension", "r": 110, "say": {"kind": "radio", "lines": [{"id": "m27.15", "char": "shuki", "text": "בגשר הרוח באה מימין. תחזיק את ההגה קצת שמאלה. ככה. יפה!"}]}},
+      {"near": {"x": 1900, "z": 1950, "approx": true, "near": "city_square"}, "r": 110, "say": {"kind": "radio", "lines": [{"id": "m27.16", "char": "shuki", "text": "והפנייה ליד הכיכר — פה גדעון תמיד בולם מוקדם מדי. פה אתה עוקף."}]}}
+     ],
      "onTooFar": {
       "kind": "radio",
       "lines": [
@@ -228,6 +239,7 @@
    "giver": "shabtai",
    "summary": "שבתאי מתקן את המנגנון של המגדלור. יוסף מביא באמצע הלילה את החלק האחרון — גלגל השיניים הראשי.",
    "start": {"after": ["m27"], "delay": 20, "time": "night"},
+   "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
    "intro": {
     "kind": "call",
     "lines": [
@@ -269,6 +281,7 @@
      "type": "talk",
      "hint": "שבתאי מתקין את הגלגל",
      "kind": "scene",
+     "cinematic": "lighthouse_test",
      "lines": [
       {"id": "m28.06", "char": "shabtai", "text": "עכשיו… סיבוב אחד ביד. שומע? זה הצליל של מאה שנה שמתעוררות."},
       {"id": "m28.07", "char": "yosef", "text": "נדליק?"},
@@ -311,6 +324,7 @@
      "hint": "הבא את הרמקולים מ\"קול טורבו\" לכיכר העיר",
      "pickup": "radio_station",
      "dropoff": "city_square",
+     "radius": 30,
      "cargo": "רמקולים",
      "time": 240,
      "onPickup": {
@@ -326,6 +340,7 @@
      "hint": "צפה במופע הפתיחה",
      "seconds": 45,
      "at": "city_square",
+     "radius": 30,
      "cinematic": "festival_opening",
      "say": {
       "kind": "radio",
@@ -381,9 +396,8 @@
       "city_square",
       {"x": 2010, "z": 1990, "approx": true, "near": "river_bridge_suspension", "label": "העלייה לגשר"},
       "river_bridge_suspension",
-      {"x": 1300, "z": 1500, "approx": true, "label": "ירידה לעיר העתיקה"},
-      "promenade",
-      {"x": 930, "z": 1880, "approx": true, "near": "promenade", "label": "כביש המפרץ"},
+      {"x": 2045, "z": 2240, "approx": true, "label": "הירידה מהגשר התלוי"},
+      {"x": 1160, "z": 2300, "approx": true, "label": "גשר כביש הטבעת"},
       "island_bridge",
       "island_harbor",
       "lighthouse"
@@ -392,7 +406,7 @@
      "mustWin": true,
      "vehicle": "race_car",
      "rivals": [
-      {"char": "gideon", "car": "gideon_gt", "skill": 0.9},
+      {"char": "gideon", "car": "gideon_gt", "skill": 0.8},
       {"char": null, "label": "נהג מירוצים מהפסטיבל", "car": "festival_racer_1", "skill": 0.7},
       {"char": null, "label": "נהג מירוצים מהפסטיבל", "car": "festival_racer_2", "skill": 0.65}
      ],
