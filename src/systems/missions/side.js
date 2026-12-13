@@ -5,6 +5,8 @@ import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
+import { towJob } from './jobs/tow.js';
+import { ambulanceJob } from './jobs/ambulance.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { createGigs } from './jobs/gigs.js';
@@ -121,34 +123,10 @@ export function createSide(E, side, acts) {
         done: [{ do: g, lines: v.done || [] }], fail: { kind: g, lines: v.fail || [] }, variant: v.id || null,
       };
     }
-    if (job === 'ambulance') {
-      const hosp = E.api('world').poi('hospital') || here;
-      const n = t.shiftLength || 4;
-      const steps = [];
-      let pay = 0, distT = 0, timeT = 0;
-      for (let i = 0; i < n; i++) {
-        const vv = i === 0 ? v : pickVariant(job) || v;
-        const p = randomRoad(hosp, 400, 1300, false);
-        const d = dist(p, hosp) * 1.3;
-        const time = Math.round((t.time.base + t.time.perMeter * d * 2) / 5) * 5;
-        pay += Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
-        distT += d;
-        timeT += time;
-        steps.push({ id: `job.ambulance.s${i + 1}`, type: 'deliver', vehicle: 'ambulance', pickup: p, dropoff: 'hospital', cargo: 'patient', fragile: true, time, radius: 15,
-          objective: `קריאה ${i + 1} מתוך ${n}: אסוף את המטופל והבא לבית החולים`, say: i > 0 ? { kind: 'radio', lines: vv.intro || [] } : null });
-      }
-      return { ...base, start: { at: 'hospital' }, intro: { kind: 'radio', lines: v.intro || [] }, steps, reward: { money: pay }, payBonus: (t.reward && t.reward.gentleBonus) || 0, quote: { distance: Math.round(distT), timeLimit: timeT, dropoff: 'hospital' },
-        done: [{ do: 'radio', lines: v.done || [] }], fail: { kind: 'radio', lines: v.fail || [] } };
-    }
-    if (job === 'tow') {
-      const gar = E.api('world').poi('garage_turbo') || here;
-      const p = randomRoad(gar, 700, 1800, true);
-      const d = dist(p, gar) * 1.3;
-      const pay = Math.round((t.reward.base + t.reward.perMeter * d) / 10) * 10;
-      return { ...base, start: { at: 'garage_turbo' }, intro: { kind: 'call', lines: v.intro || [] },
-        steps: [{ id: 'job.tow.s1', type: 'deliver', vehicle: 'tow_truck', pickup: p, dropoff: 'garage_turbo', cargo: 'tow', maxDamage: t.maxDamage || 50, radius: 18, objective: 'סע אל הרכב התקוע, חבר אותו וגרור למוסך' }],
-        reward: { money: pay }, quote: { distance: Math.round(d), timeLimit: 0, dropoff: 'garage_turbo' }, done: [{ do: 'call', lines: v.done || [] }], fail: { kind: 'call', lines: v.fail || [] } };
-    }
+    // הגרר והאמבולנס "כמו באמת" — jobs/tow.js, jobs/ambulance.js
+    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
+    if (job === 'ambulance') return ambulanceJob(J);
+    if (job === 'tow') return towJob(J);
     return null;
   }
 
