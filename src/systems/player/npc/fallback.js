@@ -33,6 +33,8 @@ export default function createFallback() {
     talk: () => false,
     lookAt: () => false,
     walkTo: () => false,
+    wave: () => false,
+    follow: () => false,
     converse(id, lines) {
       if (cur) end(true);
       if (id === null || id === undefined) return null;

@@ -6,6 +6,7 @@ import { runLengths, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
 import { createJumpWatch } from './jump.js';
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
+import { withTaxi } from './jobs/taxi.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -790,5 +791,5 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to, talk, deliver, race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS };
+export const HANDLERS = { drive_to, talk, deliver: withTaxi(deliver), race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS };
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time'];
