@@ -567,6 +567,8 @@ export function createEngine(ctx, story, acts) {
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
     // (ולא במקום שבו נכשלו), והרכב של השלב מוצב לידו
     if (opts.pose) { teleportTo(opts.pose); M.retryPose = { x: opts.pose.x, z: opts.pose.z }; }
+    // נקודת ההתחלה של המשימה — גיבוי לנקודת הביקורת כשנכשלים עוד בפתיח (לפני שנכנסו לשלב הראשון)
+    { const sp = readPos(); M.startPose = { x: sp.x, z: sp.z, heading: sp.heading }; }
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
@@ -805,6 +807,7 @@ export function createEngine(ctx, story, acts) {
       cleanupVehicles(m);
       clearMissionUi();
       side.failed(def);
+      if (!m.ckpt && m.startPose) m.ckpt = { index: Math.max(0, m.index), pose: m.startPose }; // נכשלו בפתיח
       if (m.ckpt) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {

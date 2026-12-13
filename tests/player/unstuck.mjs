@@ -7,7 +7,8 @@
 // 6) שליטה נעולה: בלי סיבה → חוזרת אחרי ~6 שנ'; משימה שהושלמה / נכשלה באמצע שיחה פנים אל פנים → השליטה חוזרת.
 // 7) מסך שחור שלא נפתח → נפתח אחרי ~5 שנ'.
 // 8) "נסה שוב" בכל 30 המשימות, בכל שלב: נכשלים (חלק מהם "נתפסת" + מעבר לתחנת המשטרה, חלק אחרי התרחקות 350 מ'),
-//    "נסה שוב" → חוזרים למשימה, לאותו שלב, פחות מ-150 מ' מתחילת השלב, והרכב של השלב לידנו.
+//    "נסה שוב" → חוזרים למשימה, לאותו שלב, פחות מ-150 מ' מתחילת השלב, והרכב של השלב לידנו (עד 120 מ' — סירה מחכה
+//    על המים הקרובים; נבדק כשהשלב הקודם נגמר ביעד ידוע).
 // 9) רכב במים — כל גוף מים (המפרץ: חוף, טיילת, מרינה, נמל; הנהר; הים סביב האי): נכנסים מהחוף בגז, בלי גז, נפילה ישר
 //    למים, יציאה מהרכב במים, ובתוך משימה. תוך 8 שנ' מהכניסה: השליטה חוזרת, על כביש ביבשה, הפריימים ממשיכים, בלי שגיאות.
 // שימוש: node tests/player/unstuck.mjs [--no-build] [--ids=m14,m11] · ‏TC3D_DIST — תיקיית הבנייה (ברירת מחדל dist)
@@ -67,6 +68,11 @@ async function open() {
         const vid = V.spawn('sedan', { x: p.x + 3, z: p.z, heading: p.heading }, { driver: 'none' });
         P.enter(vid); T.step(180);
         return P.vehicle();
+      },
+      // הפתיח (שיחה) — מבטלים את השיחה ומחכים שהשלב הראשון יתחיל
+      skipIntro() {
+        const M = A('missions'), N = A('npc');
+        for (let i = 0; i < 80 && M.active() && M.active().intro; i++) { if (N.conversing && N.conversing()) N.converse(null); M.trigger('skip'); T.step(30); }
       },
       // נקודה על כביש (מרכז) ליד x,z
       road(x, z) { const r = A('world').nearestRoad(x, z, 400); return r ? { x: r.x, z: r.z, heading: r.heading } : { x, z, heading: 0 }; },
@@ -297,11 +303,11 @@ try {
           const dx = poi.x - w.x, dz = poi.z - w.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
           let land = null;
           for (let s = 0; s < 600; s += 3) { const x = w.x + ux * s, z = w.z + uz * s; if (!W.isWater(x, z)) { land = { x, z }; break; } }
-          if (!land) return { err: 'אין חוף' };
+          if (!land && c.how !== 'drop') return { err: 'אין חוף' };
           const vid = U.toCar();
           const n0 = U.rs().unstuck, h0 = U.rs().count;
           const hd = Math.atan2(-ux, uz); // heading אל המים: atan2(dx, -dz) עם (dx,dz) = ‎-u
-          if (c.how === 'mission') { M.start('m05', { force: true }); T.step(10); const N = U.A('npc'); if (N.conversing && N.conversing()) N.converse(null); if (M.active() && M.active().intro) M.advance(); P.setControlEnabled(true); T.step(5); }
+          if (c.how === 'mission') { M.start('m05', { force: true }); T.step(10); const N = U.A('npc'); if (N.conversing && N.conversing()) N.converse(null); U.skipIntro(); P.setControlEnabled(true); T.step(5); }
           let tIn = null, t = 0;
           if (c.how === 'drop') {
             P.teleport(w.x, w.z, hd); T.step(2); tIn = 0;
@@ -351,13 +357,15 @@ try {
             if (M.active()) M.abort();
             T.step(3);
             P.setControlEnabled(true);
+            let known = k === 0;
             // מגיעים לשלב k כמו בשחקן: מתחילים בשלב k-1, נוסעים ליעד שלו, ומסיימים אותו
             if (k > 0) {
               if (!M.start(id, { force: true, from: k - 1 })) return { err: 'start' };
               T.step(5);
-              if (M.active() && M.active().intro) { M.advance(); T.step(3); }
+              U.skipIntro();
               const a = M.active();
               const tg = a && a.target;
+              known = !!(tg && Number.isFinite(tg.x));
               if (tg && Number.isFinite(tg.x)) {
                 const q = U.road(tg.x, tg.z);
                 const far = Math.hypot(q.x - tg.x, q.z - tg.z) > 60;
@@ -367,7 +375,7 @@ try {
             } else {
               if (!M.start(id, { force: true, from: 0 })) return { err: 'start' };
               T.step(5);
-              if (M.active() && M.active().intro) { M.advance(); T.step(3); }
+              U.skipIntro();
             }
             const a0 = M.active();
             if (!a0 || a0.id !== id || a0.index !== k) return { skip: true, why: a0 ? a0.id + ':' + a0.index : 'done' };
@@ -389,14 +397,14 @@ try {
             const d = Math.round(Math.hypot(p.x - p0.x, p.z - p0.z));
             if (M.active()) M.abort();
             T.step(3);
-            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh };
+            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh: known ? veh : null };
           } catch (e) { return { err: e && e.message }; }
         }, [id, k, mode]);
         rows.push({ id, k, mode, ...r });
       }
     }
     const ran = rows.filter((r) => !r.skip && !r.err);
-    const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && r.d < 150 && (r.veh == null || r.veh < 40)));
+    const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && r.d < 150 && (r.veh == null || r.veh < 120)));
     const busted = ran.filter((r) => r.mode === 'busted');
     const m14 = ran.filter((r) => r.id === 'm14');
     const maxD = ran.reduce((m, r) => Math.max(m, r.d || 0), 0);
