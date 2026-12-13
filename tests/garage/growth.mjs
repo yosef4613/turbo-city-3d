@@ -260,6 +260,16 @@ try {
     I.walkTo(60.7, 23.0, Math.PI, 0, 28); T.step(2); T.input.hold('up'); T.step(240); T.input.release('up'); o.roofY = I.pos().y;   // מדרגות: קומה 7 → הגג (32)
     o.exit = I.exit(); T.step(5); return o; });
   ok('פנים שלב 5: מעלית מקומה 0 לקומה 1, מדרגות הליכה מקומה 0 לקומה 1 וקומה 7 אל הגג', tw.liftY === 4 && Math.abs(tw.stairsY - 4) < 0.05 && Math.abs(tw.roofY - 32) < 0.05 && tw.exit, JSON.stringify(tw));
+  // גבול ציור: בפנים המגדל קריאות הציור (draw calls) לא עולות על אלה של הפנים של שלב 2 — מצויר רק הקומה הנוכחית
+  const callsAt = (place, pts) => ev(async ([place, pts]) => {
+    const T = window.__TC3D, I = T.api('growth').interior(); const out = [];
+    await I.enter(place); T.step(5);
+    for (const [x, z, yaw, y] of pts) { I.walkTo(x, z, yaw, -0.05, y); T.step(4); await new Promise((r) => setTimeout(r, 800)); T.step(3); await new Promise((r) => setTimeout(r, 500)); const st = T.api('render').stats(); out.push([st.calls, st.triangles]); }
+    I.exit(); T.step(5); return out; }, [place, pts]);
+  const c2 = await callsAt('old', [[-4.8, 1.8, Math.PI, undefined], [20, 6, Math.PI, undefined]]);
+  const c5 = await callsAt('compound', [[66, 8, Math.PI, 0], [66, 15, 1.5708, 4], [60, 9, 2.6, 8], [60, 8, Math.PI, 12], [78, 10, 2.9, 16], [72, 8, 3.3, 20], [60, 8, Math.PI, 24], [60, 8, Math.PI, 28], [66, 20, 0.2, 32]]);
+  const max2 = Math.max(...c2.map((c) => c[0])), max5 = Math.max(...c5.map((c) => c[0])), maxT5 = Math.max(...c5.map((c) => c[1])), maxT2 = Math.max(...c2.map((c) => c[1]));
+  ok('פנים שלב 5: בכל קומה של המגדל קריאות הציור ≤ שלב 2 (מצויר רק הקומה הנוכחית)', max5 <= max2 + 1 && maxT5 <= maxT2, `שלב 2: ${max2} קריאות / ${maxT2} משולשים · מגדל: ${max5} / ${maxT5}`);
   const inSh = await inside('showroom', [['entry', 0, 2.4, Math.PI, -0.1], ['turntable', -6, 3, 2.6, -0.1], ['flagships', 10, 3, 3.4, -0.08], ['sales', 0, 10, 0.4, -0.05]], 'interior5_showroom');
   ok('פנים שלב 5 — אולם תצוגה: במה מסתובבת ורכבי הדגל', inSh.ok && inSh.inside && ['showroom', 'turntable'].every((p) => inSh.info.parts.includes(p)), JSON.stringify(inSh.info && inSh.info.parts));
   ok('פנים שלב 5 — אולם תצוגה: הולכים ויוצאים', inSh.moved > 1 && inSh.out && !inSh.after, `זז ${inSh.moved && inSh.moved.toFixed(1)} מ'`);
