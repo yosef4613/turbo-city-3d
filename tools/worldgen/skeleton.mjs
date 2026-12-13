@@ -244,10 +244,11 @@ export function areas() {
   add('stadium_parking', 'parking', rectPoly(3160, 3640, 1, 0, 150, 90));
   add('lookout', 'plaza', ellipsePoly(3452, 552, 26, 22, 12), 'התצפית');
   // מרינה: רציפים צפים ושובר גלים (במים)
-  for (let i = 0; i < 4; i++) add('pier_' + i, 'pier', rectPoly(880, 1050 + i * 45, 1, 0, 80, 5));
+  // הרציפים מגיעים עד החוף (x=936) — הולכים עליהם ברגל אל הסירה (דוח התקיעות ch4-6, m19)
+  for (let i = 0; i < 4; i++) add('pier_' + i, 'pier', rectPoly(888, 1050 + i * 45, 1, 0, 96, 5));
   add('breakwater', 'breakwater', rectPoly(800, 1120, 0.15, 0.99, 170, 10));
   add('isl_pier', 'pier', rectPoly(548, 1800, 0.7, -0.7, 50, 6));
-  add('ferry_pier', 'pier', rectPoly(890, 1232, 1, 0, 60, 6));
+  add('ferry_pier', 'pier', rectPoly(894, 1232, 1, 0, 68, 6));
   return A;
 }
 // אזורים שאסור לגדל בהם רחובות אורגניים

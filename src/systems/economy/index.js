@@ -592,10 +592,12 @@ export default function create() {
     },
     load(s) {
       if (!s) return;
-      if (Array.isArray(s.unlocked)) for (const f of s.unlocked) unlockedSet.add(f);
+      // CH1-03: טעינה באותו סשן — הפתיחות והעבודות של השמירה בלבד (לא "מהעתיד")
+      if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
       if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
+      if (s.jobs) for (const k of Object.keys(jobs)) jobs[k] = { xp: 0, count: 0, earned: 0 };
       if (s.jobs) for (const [k, x] of Object.entries(s.jobs)) jobs[k] = { xp: x.xp || 0, count: x.count || 0, earned: x.earned || 0 };
       if (Array.isArray(s.done)) { done.clear(); for (const id of s.done) done.add(id); }
       if (Number.isFinite(s.chapter)) chapter = Math.max(1, Math.min(6, s.chapter));

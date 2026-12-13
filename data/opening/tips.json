@@ -113,6 +113,23 @@
       "after": "tip.accelerate",
       "gate": { "drivenSec": 35 },
       "done": [{ "input": "camera" }]
+    },
+    {
+      "id": "tip.boat_throttle",
+      "text": "סירה: גז קדימה — ובעצירה, אחורה",
+      "keys": [["W", "S"], ["↑", "↓"]],
+      "need": "vehicle",
+      "general": true,
+      "done": [{ "kmh": 18 }]
+    },
+    {
+      "id": "tip.boat_steer",
+      "text": "היגוי בסירה — היא מסתובבת לאט, מתחילים לפנות מוקדם",
+      "keys": [["A", "D"], ["←", "→"]],
+      "need": "vehicle",
+      "general": true,
+      "after": "tip.boat_throttle",
+      "done": [{ "shownFor": 6 }]
     }
   ]
 }
