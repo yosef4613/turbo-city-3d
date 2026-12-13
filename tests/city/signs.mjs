@@ -44,7 +44,11 @@ try {
       const brands = C.shopBrands();
       let biz = [];
       try { biz = T.api('economy').businesses().map((b) => ({ id: b.id, brand: b.brand, building: b.building })); } catch { biz = []; }
-      return { shops: shops.map((s) => ({ bid: s.bid, brand: s.brand, x: s.x, z: s.z, district: s.district, why: s.why, place: s.place, sign: s.sign })), brands , biz, status: T.statuses().city };
+      let poles = [];
+      const find = (o) => { if (o.userData && o.userData.brands && o.userData.brands.poles) poles = o.userData.brands.poles(); for (const c of o.children || []) find(c); };
+      try { find(T.api('render').scene()); } catch { poles = []; }
+      const placeNames = poles.map((p) => p.place).filter(Boolean);
+      return { shops: shops.map((s) => ({ bid: s.bid, brand: s.brand, x: s.x, z: s.z, district: s.district, why: s.why, place: s.place, sign: s.sign })), brands , biz, placeNames, status: T.statuses().city };
     });
     runs.push(r);
     ok(`טעינה ${k + 1}: city פעילה בלי שגיאות`, r.status === 'ok' || r.status === 'active' || r.status === 'ready' || !!r.shops.length, `status ${r.status}, חנויות ${r.shops.length}${errors.length ? ' · ' + errors.slice(0, 2).join(' | ') : ''}`);
@@ -73,6 +77,10 @@ try {
   ok('כל מותג על שלט מצויר', A.brands.length >= 20 && undrawn.length === 0, `${A.brands.length} מותגים (${A.brands.filter((b) => b.logo === 'tcb').length} לוגו וקטורי, ${A.brands.filter((b) => b.logo === 'g7').length} סימן ישן)${undrawn.length ? ' · חסר: ' + undrawn.map((b) => b.id).join(',') : ''}`);
   const banned = A.shops.filter((s) => BANNED.has(s.brand));
   ok('בלי קולנוע ותאטרון בשלטים', banned.length === 0, banned.map((s) => s.bid).join(','));
+  const badPlace = A.placeNames.filter((n) => /קולנוע|תיאטרון|תאטרון|אצטדיון|ליגה/.test(n));
+  ok('אין קולנוע/תאטרון בשמות המקומות בצמתים', A.placeNames.length > 100 && badPlace.length === 0, `${A.placeNames.length} מקומות${badPlace.length ? ' · ' + badPlace.join(', ') : ''}`);
+  const badBiz = A.biz.filter((b) => BANNED.has(b.brand) || BANNED.has(b.id));
+  ok('אין עסק אסור בכלכלה', badBiz.length === 0, badBiz.map((b) => b.id).join(','));
   // 4. הכלכלה
   const byBid = new Map(A.shops.map((s) => [s.bid, s]));
   const bizBad = [];
