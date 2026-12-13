@@ -97,13 +97,13 @@ try {
   ok('המופע: כל הקטעים (גל, קשתות, מרדף, עמודים, נדנוד, בנייה, שיא)', ['גל', 'קשתות', 'מרדף', 'עמודים', 'נדנוד', 'בנייה', 'שיא'].every((x) => s.segs.includes(x)), s.segs.join(','));
   ok('המופע: הסילונים זזים וגבוהים', s.maxActive >= 40 && s.maxH >= 30, `עד ${s.maxActive} סילונים פעילים, גובה עד ${s.maxH.toFixed(1)} מ'`);
   ok('המופע נגמר אחרי ~64 שניות', s.end && !s.end.running, JSON.stringify(s.end));
-  ok('המופע: עד 2 קריאות ציור נוספות', s.on.calls - s.off.calls <= 2, `${s.off.calls} → ${s.on.calls} (משולשים ${s.off.triangles} → ${s.on.triangles})`);
+  ok('המופע: עד 3 קריאות ציור נוספות (הסילונים, גם בהשתקפות)', s.on.calls - s.off.calls <= 3, `${s.off.calls} → ${s.on.calls} (משולשים ${s.off.triangles} → ${s.on.triangles})`);
   ok('המופע: הרשת מוצגת בזמן המופע', s.mid.visible === true);
 
   // התחלה אוטומטית כשמגיעים לאגם (המצלמה ליד התצפית, בלי startShow)
   const a = await page.evaluate(([vx, vz]) => {
     const T = window.__TC3D, sk = T.api('city').skytower(), R = T.api('render');
-    T.step(60 * 50); // אחרי סוף המופע הקודם + הצינון
+    T.step(60 * 110); // אחרי סוף המופע הקודם + הצינון (40 שנ')
     R.setCameraOverride({ x: vx + 900, y: 30, z: vz, lx: vx, ly: 20, lz: vz, fov: 60 }); T.step(2);
     R.setCameraOverride({ x: vx, y: 2, z: vz, lx: vx, ly: 20, lz: vz - 100, fov: 60 }); T.step(2);
     const q0 = sk.show(); T.step(60 * 8); const q1 = sk.show();
@@ -143,14 +143,14 @@ try {
     for (const c of cams) {
       const { page: p2, errs: e2 } = await open('tod=' + c.tod, 1600, 900);
       await p2.waitForTimeout(1200);
-      await p2.evaluate(([c]) => {
+      const url = await p2.evaluate(([c]) => {
         const T = window.__TC3D, R = T.api('render'), sk = T.api('city').skytower();
         R.setCameraOverride({ ...c.cam, fov: c.fov });
         T.step(2);
         if (c.show != null) { sk.startShow(0); T.step(1); T.step(Math.round(60 * c.show)); }
         T.step(2); T.render();
+        return R.canvas().toDataURL('image/jpeg', 0.86); // באותה משימה מיד אחרי הציור (בלי preserveDrawingBuffer)
       }, [c]);
-      const url = await p2.evaluate(() => window.__TC3D.api('render').canvas().toDataURL('image/jpeg', 0.86));
       fs.writeFileSync(path.join(SHOTS, c.id + '.jpg'), Buffer.from(url.split(',')[1], 'base64'));
       const st = await p2.evaluate(() => window.__TC3D.api('render').stats());
       console.log(`  צילום ${c.id}: ${st.calls} קריאות, ${st.triangles} משולשים${e2.length ? ' · שגיאות: ' + e2.slice(0, 2).join(' | ') : ''}`);
