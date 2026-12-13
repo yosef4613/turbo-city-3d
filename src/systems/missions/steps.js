@@ -448,7 +448,7 @@ const chase = {
     if (!st.go) E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     else if (!st.stopped) {
       // המטרה מאטה כשהשחקן רחוק (המרדף נשאר מעניין), ממהרת כשהוא קרוב
-      const want = d > 160 ? 13 : d < 40 ? 22 : 18;
+      const want = d > 230 ? 9 : d > 160 ? 13 : d < 40 ? 22 : 18;
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);

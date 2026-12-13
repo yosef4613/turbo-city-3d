@@ -324,7 +324,7 @@
        {"x": 915, "z": 1480, "approx": true, "near": "promenade", "label": "כביש המפרץ, צפון"}
       ]
      },
-     "maxDistance": 300,
+     "maxDistance": 400,
      "say": {
       "kind": "call",
       "lines": [
