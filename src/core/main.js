@@ -24,6 +24,9 @@ const TEST = params.has('test');
 const SEED = Number(params.get('seed')) || 1;
 const loading = createLoading(document.getElementById('loading'));
 const DIAG = params.has('diag');
+// ?test&realidle (כלי הגמגומים, tests/perf/cpu_drive.mjs): העבודה הדחויה רצה בתקציב כמו בלולאה האמיתית (לא מתרוקנת בכל צעד),
+// וההתייצבות שאחרי הטעינה מלאה — כך שהמדידה בצעדים ידניים מראה את מה שהשחקן מרגיש
+const REALIDLE = params.has('realidle');
 // האבחון נטען רק עם ?diag (קובץ נפרד). המאזינים לשגיאות — מההתחלה, כדי שגם כשל בטעינה ייכנס לדוח
 const diagMod = DIAG ? import('./diag.js') : null;
 let diagEarly = null;
@@ -147,7 +150,7 @@ async function boot() {
     },
     // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי
     idle(frameStart, manualStep) {
-      if (manualStep) idle.flush(); else idle.run(frameStart);
+      if (manualStep && !REALIDLE) idle.flush(); else idle.run(frameStart);
     },
   });
   let diag = null;
@@ -158,7 +161,7 @@ async function boot() {
   // בלי צעדי סימולציה — המצב לא משתנה. במצב בדיקה — פריים אחד, כמו קודם (בדיקות מהירות ודטרמיניסטיות).
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
-  const settle = TEST ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };

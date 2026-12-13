@@ -125,8 +125,9 @@ export function createLoop({ update, frame, idle = null, manual = false }) {
     // צעדים סינכרוניים (בדיקות). בסוף — פריים אחד כדי שהתמונה תתעדכן.
     step(n = 1, render = true) {
       stats.rawMs = 0; stats.stepLeft = 0;
+      const t0 = performance.now();
       for (let i = 0; i < n; i++) stepOnce();
-      if (idle) idle(performance.now(), true);
+      if (idle) idle(t0, true);
       if (render) frame(0, STEP);
     },
     flow,
