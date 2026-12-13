@@ -62,7 +62,7 @@ try {
     // כמה פיקסלים הדמות תופסת: עם/בלי (ובקרה — פעמיים "עם", לשינויים אחרים בתמונה)
     // המצלמה מחליקה לפי זמן אמיתי (בטרמינל/בקניון/במוסך) — מחכים שתתייצב לפני השוואת פיקסלים
     // (זמן אמיתי בין הפריימים — בבדיקה הפריימים מהירים מאוד, וההחלקה כמעט לא זזה בכל אחד)
-    H.settle = async (view) => { if (!view) return 0; let last = null, calm = 0, n = 0; for (; n < 80 && calm < 4; n++) { H.f(1); await new Promise((r) => setTimeout(r, 40)); const d = view().dist; calm = last != null && Math.abs(d - last) < 0.003 ? calm + 1 : 0; last = d; } return n; };
+    H.settle = async (view) => { if (!view) return 0; let last = null, calm = 0, n = 0; for (; n < 80 && calm < 4; n++) { H.f(1); await new Promise((r) => setTimeout(r, 40)); const c = view().cam; calm = last && Math.abs(c.x - last.x) + Math.abs(c.y - last.y) + Math.abs(c.z - last.z) < 0.006 ? calm + 1 : 0; last = c; } return n; };
     H.bodyPixels = async (hide, view) => {
       hide(false); H.f(2); await H.settle(view);
       const p = H.proj();
@@ -212,7 +212,7 @@ try {
   await shot('terminal_hall');
 
   // ישיבה בשער (תפריט "לשבת ולחכות"): יוסף יושב על המושב ונראה; צעד קדימה — קם ויוצא מהספסל (לא תקוע)
-  let t4 = await page.evaluate(() => {
+  let t4 = await page.evaluate(async () => {
     const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), tm = A('city').terminal();
     const a = tm.actions().find((q) => q.id.startsWith('gate-'));
     tm.walkTo(a.x, a.z, 0); H.f(5);
@@ -221,7 +221,7 @@ try {
     if (!m) return { err: 'no menu', near: tm.nearAction() };
     T.emit('ui:choice', { id: 'terminal:' + m.id, choice: 1 });
     try { A('ui').closeChoice('terminal:' + m.id); } catch { /* */ }
-    H.f(50);
+    H.f(50); await H.settle(() => tm.view());
     const sc = A('render').scene(), g = sc.getObjectByName('yosef-root'), head = sc.getObjectByName('yosef');
     const sitPos = tm.pos(), v = tm.view(), proj = H.proj();
     // גובה הראש: עצם הראש של השלד
