@@ -756,7 +756,7 @@ export default function createRender() {
       const wrefl = ctx.params.get('wrefl');
       water = createWater({ quality, weak, refl: wrefl });
       scene.add(water.mesh);
-      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5' });
+      shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
 
       applyQuality(quality, false);
