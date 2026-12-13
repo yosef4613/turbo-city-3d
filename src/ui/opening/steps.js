@@ -9,6 +9,11 @@
 // מצב: storage 'opening.steps' = { state: 'run'|'done'|'skipped', i }. במצב בדיקה (?test) — רק עם ‎&steps.
 // בדיקות: אירוע 'opening:steps' {i, id, state} · snapshot() · tests/opening/steps.mjs
 import './steps.css';
+import { ACTIONS } from '../../core/input.js';
+
+// המקשים מהקלט עצמו (src/core/input.js) — כך שההדרכה נשארת נכונה גם כשמחליפים מקשים (E/F, כמו במשחק הקודם)
+const keyName = (code) => (!code ? '?' : code.startsWith('Key') ? code.slice(3) : code.startsWith('Digit') ? code.slice(5) : code);
+const VEH = keyName((ACTIONS.use || [])[0]);   // כניסה / יציאה מרכב
 
 const KEY = 'opening.steps';
 const SETTING = 'tutorialTips';
@@ -83,12 +88,12 @@ export function createSteps(U, tutorial) {
       text: (cx) => (inCar() ? 'אתה כבר ברכב — מצוין.' : `הולכים במקשים שלמטה, ועם השיפט — רצים. לך אל הרכב — החץ הצהוב מראה לאן. ${Math.min(8, Math.round(cx.dist || 0))} / 8 מ׳`),
       ok: (cx) => { if (inCar()) return true; cx.dist = (cx.dist || 0) + moved(cx); return cx.dist >= 8; },
       aim: () => carTarget() || missionTarget() },
-    { id: 'enter', title: 'F — נכנסים לרכב', k: ['F'],
-      text: () => { const t = carTarget(), p = pose(); const near = t && p && Math.hypot(t.x - p.x, t.z - p.z) < 8; return near ? 'אתה ליד הרכב — לחץ F (או Enter).' : 'לך לרכב שהחץ מראה ולחץ F (או Enter) — נכנסים.'; },
+    { id: 'enter', title: VEH + ' — נכנסים לרכב', k: [VEH],
+      text: () => { const t = carTarget(), p = pose(); const near = t && p && Math.hypot(t.x - p.x, t.z - p.z) < 8; return near ? `אתה ליד הרכב — לחץ ${VEH}.` : `לך לרכב שהחץ מראה ולחץ ${VEH} — נכנסים.`; },
       ok: () => inCar(),
       aim: () => (inCar() ? null : carTarget()) },
     { id: 'drive', title: 'נוסעים', k: ['W', 'A', 'S', 'D'],
-      text: (cx) => (inCar() ? `גז ‏(W), בלם ואחורה ‏(S), הגה ‏(A / D) — גם החצים. סע קצת: ${Math.min(25, Math.round(cx.dist || 0))} / 25 מ׳` : 'היכנס לרכב ‏(F) — ואז סע 25 מ׳.'),
+      text: (cx) => (inCar() ? `גז ‏(W), בלם ואחורה ‏(S), הגה ‏(A / D) — גם החצים. סע קצת: ${Math.min(25, Math.round(cx.dist || 0))} / 25 מ׳` : `היכנס לרכב ‏(${VEH}) — ואז סע 25 מ׳.`),
       ok: (cx) => { if (inCar()) cx.dist = (cx.dist || 0) + moved(cx); else cx.p = null; return (cx.dist || 0) >= 25; },
       aim: () => (inCar() ? missionTarget() : carTarget()) },
     { id: 'phone', title: 'P — הטלפון', k: ['P'],
@@ -99,12 +104,12 @@ export function createSteps(U, tutorial) {
       text: (cx) => (cx.saw && openNow() === 'map' ? 'היעד מסומן במפה, והקו הצהוב מוביל אליו. ‏M שוב — סגירה.' : 'לחץ M — המפה הגדולה של העיר. הקטנה תמיד בפינה, עם הקו הצהוב ליעד.'),
       ok: (cx) => { if (openNow() === 'map') cx.saw = true; return !!cx.saw && openNow() !== 'map'; },
       aim: () => ({ dom: '.minimap', label: 'המיני־מפה' }) },
-    { id: 'exit', title: 'F — יוצאים מהרכב', k: ['F'],
+    { id: 'exit', title: VEH + ' — יוצאים מהרכב', k: [VEH],
       text: () => {
         const a = act();
         if (!inCar()) return 'יצאת מהרכב.';
         if (missionNeedsCar(a)) return 'עכשיו — ' + (a.objective || 'סע אל היעד') + '. בסוף הנסיעה — הצעד הבא.';
-        return kmh() > 4 ? 'עצור (S או רווח), ואז F — יוצאים מהרכב.' : 'לחץ F — יוצאים מהרכב.';
+        return kmh() > 4 ? `עצור (S או רווח), ואז ${VEH} — יוצאים מהרכב.` : `לחץ ${VEH} — יוצאים מהרכב.`;
       },
       wait: () => inCar() && missionNeedsCar(act()),
       ok: () => !inCar(),

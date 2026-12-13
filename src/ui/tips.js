@@ -70,6 +70,11 @@ const FONT = '"Segoe UI","Noto Sans Hebrew",Arial,sans-serif';
     '<g transform="translate(30 132)"><rect width="34" height="52" rx="17" fill="#e7f0f8" stroke="#8aa0b6" stroke-width="2"/><rect x="14" y="8" width="6" height="14" rx="3" fill="#1f85cc"/><path d="M17 -10v-8M11 -14l6 -6 6 6" fill="none" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/></g>'+K(84,146,'F4',1.25))}];
  var ARR='<svg width="0" height="0" style="position:absolute" aria-hidden="true">'+grad().replace('</defs>','')+'<marker id="ldArr" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffd27a"/></marker></defs></svg>';
 /* ---------- 3D ---------- */
+// המקשים מהקלט עצמו (src/core/input.js): כניסה/יציאה מרכב (use) ופעולה ליד דלת/מקום (action)
+import { ACTIONS } from '../core/input.js';
+const keyName = (code) => (!code ? '?' : code.startsWith('Key') ? code.slice(3) : code);
+const VEH = keyName((ACTIONS.use || [])[0]);
+const ACT = keyName((ACTIONS.action || [])[0]);
 // מקש רחב (Shift / רווח / F1) — כמו K, ברוחב לפי הטקסט
 function KW(x, y, ch, s, w0) {
   s = s || 1; const w = (w0 || 64) * s, hh = 34 * s, f = 15 * s;
@@ -98,8 +103,8 @@ const NEW_ART = {
 };
 
 export const TIPS = [
-  { k: 'car', t: 'לצאת מהרכב ולהיכנס — F', p: 'עומדים ולוחצים <kbd>F</kbd> (או <kbd>Enter</kbd>): יוצאים מהרכב, ונכנסים לרכב שלך או לרכב שעומד ליד. <kbd>Shift</kbd> — ריצה ברגל.', a: swapKey(BY.E.a, 'E', 'F') },
-  { k: 'door', t: 'ליד דלת — E', p: 'ליד הבית, דלת או מקום של משימה לוחצים <kbd>E</kbd>. הבית שלך — הדלת בסוף השביל, ליד החניה.', a: swapKey(BY.F.a, 'F', 'E') },
+  { k: 'car', t: 'לצאת מהרכב ולהיכנס — ' + VEH, p: 'עומדים ולוחצים <kbd>' + VEH + '</kbd>: יוצאים מהרכב, ונכנסים לרכב שלך או לרכב שעומד ליד. <kbd>Shift</kbd> — ריצה ברגל.', a: swapKey(BY.E.a, 'E', VEH) },
+  { k: 'door', t: 'ליד דלת — ' + ACT, p: 'ליד הבית, דלת או מקום של משימה לוחצים <kbd>' + ACT + '</kbd>. הבית שלך — הדלת בסוף השביל, ליד החניה.', a: swapKey(BY.F.a, 'F', ACT) },
   { k: 'phone', t: 'הטלפון — P', p: '<kbd>P</kbd> (או <kbd>Tab</kbd>) פותח את הטלפון: צוות טורבו, הודעות, מפה, מוסך, רדיו, נכסים ושמירה. <kbd>P</kbd> או <kbd>Esc</kbd> — סגירה. אפשר לנסוע גם כשהטלפון פתוח.', a: swapKey(BY.T.a, 'T', 'P') },
   { k: 'map', t: 'המפה — M', p: '<kbd>M</kbd> פותח את המפה של כל העיר: המפרץ, הנהר, הגבעות והאי; "אני" — איפה אתה עכשיו. המפה הקטנה תמיד בפינה, עם הקו הצהוב ליעד.', a: BY.M.a },
   { k: 'nitro', t: 'ניטרו ובלם יד', p: '<kbd>Shift</kbd> — ניטרו, דחיפה קצרה של מהירות. <kbd>רווח</kbd> — בלם יד; בפנייה — נכנסים לדריפט.', a: NEW_ART.nitro },

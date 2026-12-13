@@ -80,7 +80,7 @@ try {
     });
     ok('טעינה: 10 כרטיסים, לכל אחד איור בקוד', info.n === 10 && info.art, `${info.n} כרטיסים`);
     ok('טעינה: הכרטיסים מתחלפים', info.a && info.b && info.a.index !== info.b.index && info.on === 1, info.a && info.b ? `${info.a.card} → ${info.b.card}` : '');
-    ok('טעינה: המקשים של 3D (P לטלפון, F לרכב, בלי T)', /הטלפון — P/.test(info.text) && /— F/.test(info.text) && !/— T\b/.test(info.text));
+    ok('טעינה: המקשים של 3D (P לטלפון, מקש הרכב מהקלט, בלי T)', /הטלפון — P/.test(info.text) && /לצאת מהרכב ולהיכנס — [EF]\b/.test(info.text) && !/— T\b/.test(info.text));
     await page.waitForTimeout(300);
     await shot(page, 'loading_tips');
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 90000 });
