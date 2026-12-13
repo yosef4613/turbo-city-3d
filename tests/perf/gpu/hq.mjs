@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const QS = arg('--q', 'medium,high').split(',');
-const FRAMES = Number(arg('--frames', 3));
+const FRAMES = Number(arg('--frames', 4)); // זוגי (עבודה של כל פריים שני)
 const CONDS = arg('--conds', 'day,night,rain').split(',');
 const EXTRA = arg('--params', '');
 const SHOTS = arg('--shots', null);
@@ -35,6 +35,7 @@ const STOPS = {
   skytower: { how: 'show' },
   port: { poi: 'port_containers', how: 'road' },
   airport: { poi: 'airport_terminal', how: 'road' },
+  bay: { poi: 'promenade', how: 'look', look: [929, 0, 1650, 400, 4, 1700] }, // הטיילת מול הים — ההשתקפות במים
   hills: { poi: 'hills_lookout', how: 'look', look: [3452, 0, 552, 2000, 60, 1800] },
   mall_in: { how: 'inside', place: 'mall' },
   terminal_in: { how: 'inside', place: 'terminal' },
@@ -172,12 +173,15 @@ async function measure(page) {
       const s = R.stats();
       frames.push({ wall, rec, calls: ren.info.render.calls, tris: ren.info.render.triangles, statsCalls: s.calls });
       rec = null;
-      T.step(1);
+      // בלי T.step בין הפריימים: step מצייר פריים נוסף (לא נמדד), וכך כל הנמדדים יצאו באותה זוגיות — ועבודה שנעשית כל
+      // פריים שני (שכבות הצל המדורגות, ההשתקפות) הייתה נמדדת תמיד או אף פעם. ‏FRAMES זוגי → בדיוק חצי מכל סוג.
     }
     ren.renderBufferDirect = origRBD; ren.render = origRender;
     const catNames = [...new Set(frames.flatMap((f) => Object.keys(f.rec.cats)))];
     const cats = {};
-    for (const c of catNames) cats[c] = { ms: med(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))) };
+    // ממוצע (לא חציון): עם עדכון מדורג של שכבות הצל / השתקפות כל פריים שני — הפריימים מתחלפים, והממוצע הוא העלות האמיתית
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+    for (const c of catNames) cats[c] = { ms: mean(frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].ms : 0))), n: Math.max(...frames.map((f) => (f.rec.cats[c] ? f.rec.cats[c].n : 0))) };
     const objAgg = {};
     for (const f of frames) for (const [k, v] of Object.entries(f.rec.objs)) (objAgg[k] || (objAgg[k] = [])).push(v);
     const top = Object.entries(objAgg).map(([k, v]) => [k, med(v.concat(new Array(Math.max(0, frames.length - v.length)).fill(0)))]).sort((a, b) => b[1] - a[1]).slice(0, 10);
