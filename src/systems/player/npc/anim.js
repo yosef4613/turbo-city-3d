@@ -103,6 +103,8 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
   let pointOn = false, pw = 0, pointSide = 1; // הצבעה קדימה (החבר ברכב מראה משהו בדרך): מטרה, משקל, יד (1 = ימין)
   let car = false; // ישיבה ברכב במקום ליד שולחן
+  // מחוות קצרות (jobs/taxi.js): 'brace' — נאחז בשתי ידיים · 'watch' — מסתכל בשעון שביד שמאל · 'thanks' — יד על הלב והנהון
+  let gKind = null, gUntil = 0, gw = 0, gShow = null;
   // מבט
   let lookYT = 0, lookPT = 0, lookY = 0, lookP = 0, lookYv = 0, lookPv = 0;
   // הליכה
@@ -207,6 +209,10 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     tk = talkOn ? Math.min(1, tk + dt / 0.45) : Math.max(0, tk - dt / 0.6);
     wv = waveOn && st === 'stand' ? Math.min(1, wv + dt / 0.4) : Math.max(0, wv - dt / 0.5);
     pw = pointOn && st !== 'walk' ? Math.min(1, pw + dt / 0.35) : Math.max(0, pw - dt / 0.5);
+    const gOn = gKind && t < gUntil;
+    if (gOn) gShow = gKind;
+    gw = gOn ? Math.min(1, gw + dt / 0.25) : Math.max(0, gw - dt / 0.4);
+    if (!gOn && gw <= 0) gShow = null;
     // מבט (מרוסן, קריטי)
     const lw = 7;
     lookYv += (lw * lw * (lookYT + glance - lookY) - 2 * lw * lookYv) * dt; lookY += lookYv * dt;
@@ -384,6 +390,35 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       pose[hp] = lerp(pose[hp], 0.05, e); pose[hr] = lerp(pose[hr], 0.2, e);
       pose.cp += 0.04 * e; pose.cy -= sx * 0.06 * e;
     }
+    // מחווה קצרה (מעל הכול): המטרות של היד ביחס לגובה האגן (pose.hy) — עובד בעמידה ובישיבה
+    if (gw > 0.001 && gShow) {
+      const e = ease(gw);
+      const put = (sd, x, y, z, elb) => {
+        const kw = sd === 'L' ? 'ikLw' : 'ikRw', ix = sd === 'L' ? 'ikLx' : 'ikRx', iy = sd === 'L' ? 'ikLy' : 'ikRy', iz = sd === 'L' ? 'ikLz' : 'ikRz';
+        const w0 = pose[kw] * (1 - e), wn = w0 + e;
+        pose[ix] = (pose[ix] * w0 + x * e) / wn; pose[iy] = (pose[iy] * w0 + y * e) / wn; pose[iz] = (pose[iz] * w0 + z * e) / wn;
+        pose[kw] = wn;
+        const ek = sd === 'L' ? 'elbL' : 'elbR';
+        pose[ek] = lerp(pose[ek], elb, e);
+      };
+      const hy = pose.hy;
+      if (gShow === 'brace') {
+        // נאחז: שתי הידיים קדימה וקצת למעלה (ידית / לוח המחוונים), גב נצמד לאחור, ראש מתכווץ
+        const j = Math.sin(t * 23) * 0.006;
+        put('L', -0.2, hy + 0.36 + j, -0.4, -0.35); put('R', 0.2, hy + 0.36 - j, -0.4, 0.35);
+        pose.cp -= 0.08 * e; pose.hdp += 0.06 * e;
+      } else if (gShow === 'watch') {
+        // מסתכל בשעון: שורש כף יד שמאל מורם לפני החזה, הראש מוטה אליו
+        put('L', -0.04, hy + 0.5, -0.27, -0.6);
+        pose.aLhr = lerp(pose.aLhr, -0.9, e);
+        pose.hdp += 0.32 * e; pose.np += 0.12 * e; pose.hdy += 0.18 * e;
+      } else if (gShow === 'thanks') {
+        // תודה: יד ימין על הלב, הנהון קטן
+        put('R', -0.05, hy + 0.34, -0.16, 0.5);
+        const nod = Math.max(0, Math.sin(t * 5));
+        pose.hdp += (0.1 + 0.08 * nod) * e; pose.cp += 0.06 * e;
+      }
+    }
     // מבט: ראש, צוואר, מעט חזה
     pose.hdy += lookY * 0.58; pose.ny += lookY * 0.3; pose.cy += lookY * 0.12;
     pose.hdp -= lookP * 0.62; pose.np -= lookP * 0.38;
@@ -399,6 +434,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     talking: () => talkOn,
     wave(on) { waveOn = !!on; },
     waving: () => waveOn,
+    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks'); null — מפסיקים
+    gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return; } gKind = kind; gUntil = t + Math.max(0.2, sec); },
+    gesturing: () => (gw > 0.05 ? gShow : null),
     setLook(yaw, pitch) { lookYT = clamp(+yaw || 0, -1.1, 1.1); lookPT = clamp(+pitch || 0, -0.5, 0.5); },
     setWalk(speed) { walkSpeedT = clamp(+speed || 0, 0.4, 4.5); },
     point(on, side) { pointOn = !!on; if (side === 'L' || side === -1) pointSide = -1; else if (side === 'R' || side === 1) pointSide = 1; },
@@ -408,6 +446,6 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     update,
     apply,
     pose,
-    snapshot: () => ({ state: st, talking: talkOn, waving: waveOn, t: Math.round(t * 1000) / 1000, gesture: styleName }),
+    snapshot: () => ({ state: st, talking: talkOn, waving: waveOn, gesture2: gw > 0.05 ? gShow : null, t: Math.round(t * 1000) / 1000, gesture: styleName }),
   };
 }

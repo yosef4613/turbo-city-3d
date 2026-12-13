@@ -375,6 +375,12 @@ const W2 = {
     d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
     ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
   },
+  // אופניים (W17-BK, 600 ₪ בישן, בלי רישיון; מהירות מרבית לשחקן 22 קמ"ש — capKmh; צבע ‎#1f9aa6)
+  bicycle: {
+    q: 'W17-BK', name: 'אופניים', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 95, power: 0.8, vmax: 6.2, drive: 'rwd', mu: 1.0, gears: 1, ev: true, colors: ['#1f9aa6', P.red, P.black, P.yellow, P.pearl],
+    d: { L: 1.76, W: 0.6, H: 1.72, wb: 1.07, of: 0.34, wd: 0.68, gc: 0.3, nose: 1.0, belt: 0.9, tail: 0.9, hood: 0.4, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.04, pTrack: 0.95,
+    ds: { rim: 'bicycle', bk: 'bicycle', feat: [] },
+  },
   atv: {
     q: 'W17-AT', name: 'טרקטורון', cat: 'moto', kind: 'car', form: 'atv', seats: 1, mass: 330, power: 22, vmax: 19.4, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c8262b', '#2f6b3a', P.yellow, P.blue, P.graphite],
     d: { L: 2.05, W: 1.18, H: 1.65, wb: 1.27, of: 0.4, wd: 0.6, gc: 0.25, nose: 0.85, belt: 0.88, tail: 0.85, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.24, pTrack: 1.2,
@@ -429,7 +435,7 @@ const X3 = {
   heavytow: {
     q: 'VS-TW-02', name: 'גרר כבד', cat: 'service', kind: 'truck', seats: 2, mass: 11000, power: 280, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.yellow, P.orange, P.pearl], tow: true,
     d: { L: 9.5, W: 2.55, H: 3.1, wb: 5.383, of: 1.425, hood: 0.317, ws: 0.369, roof: 1.794, rw: 0.021, trunk: 6.998, nose: 1.395, belt: 1.55, tail: 1.24, gc: 0.28, wd: 0.95 },
-    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['flatdeck', 'beaconAmber'] },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['flatdeck', 'beaconAmber', 'boom'] },
   },
   cabrio: {
     q: 'VH-PR-05', name: 'קבריולט יוקרה', cat: 'lux', kind: 'car', seats: 4, mass: 2000, power: 350, vmax: 75, drive: 'rwd', mu: 1.24, gears: 10, colors: [P.pearl, P.bordeaux, P.blue, P.black, P.silver],

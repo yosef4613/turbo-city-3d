@@ -5,7 +5,8 @@
 //     משלם מונה + טיפ, אומר תודה והולך משם (ואחר כך נעלם).
 //  ג) נסיעה פרועה: נהיגה אמיתית (המונה רץ), אור אדום אמיתי ברמזור, ומכות — הנוחות יורדת והטיפ יורד (עד 0).
 //  ה) נוסעים עם אופי: נוסע שקט (בקשה במונה, מבקש לכבות את הרדיו, צפירות ובלימות מורידות את הטיפ, פירוט הטיפ) מול
-//     נסיעה שקטה ונקייה; ממהר לטיסה לא נפגע מצפירה כמו השקט · שורת הבקשה בכרטיס ההוראות.
+//     נסיעה שקטה ונקייה; ממהר לטיסה לא נפגע מצפירה כמו השקט · שורת הבקשה בכרטיס ההוראות ·
+//     ורואים את זה: נאחז במכה/בלימה, הממהר מסתכל בשעון, ובסוף נסיעה טובה — יד על הלב.
 //  ד) צילומים (deviceScaleFactor 2) ל-TC3D_SHOTS או ל-‎/tmp/tc3d_shots/taxi: הנוסע מחכה · הנוסע ברכב · הנוסע יורד.
 import os from 'node:os';
 import fs from 'node:fs';
@@ -271,6 +272,7 @@ try {
     const ride = (id, fn) => {
       if (M.active()) { M.abort(); T.step(5); }
       const def = window.__TC3D_GIGS.taxiDef(id);
+      var seqS = (T.events(1)[0] || { seq: 0 }).seq;
       if (!def || !M.start(def.id, { def, force: true })) return { err: 'no start ' + id };
       H.until(() => !M.active() || !M.active().intro, 2000, 10);
       const out = { brief: M.brief() };
@@ -282,11 +284,13 @@ try {
       const inc0 = H.incidents().length;
       fn && fn(out);
       out.inc = H.incidents().slice(inc0);
+      out.gseq = out.gseq || 0;
       out.req = (document.querySelector('.tc-taxi .req') || {}).textContent || '';
       const d = M.active().target;
       H.park(d.x, d.z, P.position().heading);
       H.until(() => !M.active(), 900, 5);
       out.fare = H.fares().slice(-1)[0];
+      out.gest = [...new Set([...((out.fare && out.fare.gestures) || []), ...T.events(300).filter((e) => e.seq > seqS && e.type === 'taxi:gesture').map((e) => e.payload.kind)])];
       return out;
     };
     const say = () => (document.querySelector('.tc-taxi .say') || {}).textContent || '';
@@ -312,7 +316,16 @@ try {
     });
     // ממהר לטיסה וצפירה
     A.setStation('off');
-    out.flight = ride('passport', () => { honk(); });
+    out.flight = ride('passport', (o) => {
+      honk();
+      o.hornInc = H.incidents().filter((x) => x.kind === 'horn').slice(-1);
+      // מכה (כמו שהפיזיקה פולטת) — נאחז
+      T.emit('vehicle:collision', { vid: P.vehicle(), other: 'vehicle', otherVid: 'x', impulse: 9 }); T.step(30);
+      // הזמן אוזל — מסתכל בשעון (עד שנשאר פחות מ-60% מהזמן, ועוד קצת)
+      const a0 = M.active(), tl0 = a0 && a0.timeLeft;
+      H.until(() => !M.active() || (M.active().timeLeft != null && M.active().timeLeft < (tl0 || 60) * 0.6), 60 * 120, 30);
+      T.step(60 * 4);
+    });
     return out;
   });
   const c = ch.calm || {}, l = ch.loud || {}, f = ch.flight || {};
@@ -322,8 +335,12 @@ try {
   ok('צפירות נספרות (H)', l.inc && l.inc.filter((x) => x.kind === 'horn').length >= 2, l.inc && l.inc.map((x) => x.kind + x.delta).join(','));
   ok('כיבו את הרדיו — "תודה"', l.thanks);
   ok('הטיפ של השקט יורד אחרי צפירות ורדיו, והפירוט מסביר למה', l.fare && l.fare.tip < c.fare.tip && l.fare.breakdown.some((b) => b.kind === 'horn'), `נקייה ₪${c.fare && c.fare.tip} · רועשת ₪${l.fare && l.fare.tip} · ${JSON.stringify(l.fare && l.fare.breakdown)}`);
-  const hq = (l.inc || []).find((x) => x.kind === 'horn'), hf = (f.inc || []).find((x) => x.kind === 'horn');
+  const hq = (l.inc || []).find((x) => x.kind === 'horn'), hf = (f.hornInc || []).concat(f.inc || []).find((x) => x.kind === 'horn');
   ok('צפירה מפריעה לממהר לטיסה הרבה פחות מלשקט', hq && hf && Math.abs(hf.delta) < Math.abs(hq.delta), `טיסה ${hf && hf.delta} · שקט ${hq && hq.delta}`);
+  // רואים את זה: הנוסע נאחז במכה / בלימה, הממהר מסתכל בשעון, ובסוף נסיעה טובה — יד על הלב
+  ok('במכה — הנוסע מגיב בתנועה (נאחז)', (l.gest || []).includes('brace') || (f.gest || []).includes('brace'), JSON.stringify({ quiet: l.gest, flight: f.gest }));
+  ok('ממהר לטיסה — מסתכל בשעון', (f.gest || []).includes('watch'), JSON.stringify(f.gest));
+  ok('נסיעה טובה — יד על הלב ביציאה ("תודה")', (c.gest || []).includes('thanks'), JSON.stringify(c.gest));
   ok('ממהר לטיסה — בקשה: שדה התעופה', f.brief && /שדה התעופה/.test(f.brief.note), f.brief && f.brief.note);
   const se2 = await sysErrors(cp);
   ok('אין שגיאות מערכת (ה)', !se2.length && !cErr.filter((e) => !/favicon|requestfailed/.test(e)).length, se2.concat(cErr).slice(0, 4).join(' | '));

@@ -15,6 +15,7 @@ import { makeSong, JINGLE } from './lib/songs.js';
 import { ONE } from './lib/sfxlib.js';
 
 const SR = 30000, LEAD = 0.05, TAIL = 3, AHEAD = 22, SLICE_MS = 3, XFADE = 0.35;
+const WET_MASTER = Math.pow(0.8, 1.6) * 0.95, WET_COMP = 1.8;   // ההד החי: עוצמת המאסטר של המלחין, ופיצוי על הקומפרסור — נמדד (A/B על 4 שירים: אותו RMS כולל בטווח ~1%)
 const CHUNK = [6, 12, 24];
 
 /* הג׳ינגלים (לפי data/radio/stations.json): קול טורבו — מהמחצבה; קלאסי — פיציקטו וקרן יער; שמחה — טריל קלרינט בפרייגיש ושתי נקישות תוף */
@@ -56,7 +57,7 @@ export function createRadio(o) {
     stations.set(s.id, { ...s, style: STYLE[s.id] || 'turbo', n: (saved.n && saved.n[s.id]) || 0, perm, sinceJingle: 0, jingleEvery: 1, resume: null, cur: null });
   }
   const st = { station: null, active: false, gen: 0, sess: null, prod: null, items: [], chunks: [], busyGen: -1, inflight: 0, fx: null, jingles: {},
-    stats: { renders: 0, renderMs: 0, schedMs: 0, late: 0, maxSliceMs: 0, starved: 0, songs: 0 } };
+    stats: { renders: 0, renderMs: 0, schedMs: 0, late: 0, maxSliceMs: 0, starved: 0, songs: 0, over8: 0 } };
 
   const keep = () => { try { const n = {}; for (const [id, s] of stations) n[id] = s.n; o.store && o.store.set({ base, n }); } catch (e) { /* אחסון לא זמין */ } };
 
@@ -95,17 +96,17 @@ export function createRadio(o) {
 
   /* ---------- רינדור קטע ---------- */
   /* פרוסות זמן ב-thread הראשי: מחכים לזמן פנוי בין פריימים (requestIdleCallback, עד 200 מ"ש), ובכל פרוסה עובדים לפי הזמן הפנוי
-     (2–8 מ"ש; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
+     (2–7 מ"ש, ובדיקה אחרי כל תו — כדי שלא יעברו 8; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
   const hasIdle = typeof requestIdleCallback === 'function';
   const yieldNow = () => new Promise((r) => (hasIdle ? requestIdleCallback((d) => r(d), { timeout: 200 }) : setTimeout(() => r(null), 0)));
   function slicer() {
     let t0 = performance.now(), budget = SLICE_MS, starved = false;
-    const stop = () => { const d = performance.now() - t0; st.stats.schedMs += d; if (starved) st.stats.starved++; else if (d > st.stats.maxSliceMs) st.stats.maxSliceMs = d; };
+    const stop = () => { const d = performance.now() - t0; st.stats.schedMs += d; if (starved) st.stats.starved++; else { if (d > st.stats.maxSliceMs) st.stats.maxSliceMs = d; if (d > 8) st.stats.over8++; } };
     return {
       async check() {
         if (performance.now() - t0 < budget) return;
         stop(); const tEnd = performance.now(), d = await yieldNow(), gap = performance.now() - tEnd;
-        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(8, d.timeRemaining() - 1)) : SLICE_MS;
+        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(7, d.timeRemaining() - 1)) : SLICE_MS;
         t0 = performance.now();
       },
       end: stop,
@@ -138,15 +139,19 @@ export function createRadio(o) {
   async function render(it, a, b) {
     const ev = it.events || (it.events = planner.build(it.spec));
     const fx = await buildFx();
-    const len = b - a + TAIL, off = new OfflineAudioContext(2, Math.ceil(len * SR), SR);
+    // 4 ערוצים: 0–1 יבש (אחרי הקומפרסור), 2–3 השליחה להד — ההד עצמו חי, ב-Convolver אחד (liveWet). ההשמה של הד
+    // ל-Convolver חדש בכל רינדור הייתה בלוק של 10–15 מ"ש ב-thread הראשי (r3-voice)
+    const len = b - a + TAIL, off = new OfflineAudioContext(4, Math.ceil(len * SR), SR);
     const sl = slicer();
-    const C = createComposer(off, { dest: off.destination, vol: 0.8 });
+    const wetSend = off.createGain(), wsp = off.createChannelSplitter(2), wmg = off.createChannelMerger(4);
+    wetSend.connect(wsp); wsp.connect(wmg, 0, 2); wsp.connect(wmg, 1, 3); wmg.connect(off.destination);
+    const C = createComposer(off, { dest: off.destination, vol: 0.8, revOut: wetSend });
     C.ensure(); C.setFx(fx); const S = C.session();
     let lo = 0, hi = ev.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ev[m].t < a) lo = m + 1; else hi = m; }
     for (let i = lo; i < ev.length; i++) {
       const e = ev[i]; if (e.t >= b) break;
       if (e.k === 'n') { const f = C.INST[e.i]; if (f) try { f(e.t - a + LEAD, e.m, e.d, e.v, S.mus, e.o || {}); } catch (x) { /* תו פגום — מדלגים */ } }
-      if ((i & 3) === 3) await sl.check();
+      await sl.check();   // אחרי כל תו — לכל היותר תו אחד מעבר לתקציב (תו של כלי כבד: עד ~1 מ"ש)
     }
     sl.end();
     const r0 = performance.now(), buf = await off.startRendering();
@@ -156,24 +161,51 @@ export function createRadio(o) {
   function rmsOf(buf) { const d = buf.getChannelData(0); let s = 0, n = 0; for (let i = 0; i < d.length; i += 7) { s += d[i] * d[i]; n++; } return Math.sqrt(s / Math.max(1, n)); }
 
   /* ---------- ניגון ---------- */
+  /* ההד החי: Convolver אחד לכל הרדיו (ההד מחושב פעם אחת, בפרוסות, ומושם בזמן פנוי — liveIR). אחריו כמו במלחין:
+     הטון (peaking 3200, ‏-3.5) ועוצמת המאסטר (0.8^1.6 × 0.95), ו-WET_COMP — פיצוי על כך שההד כבר לא עובר בקומפרסור */
+  function liveWet() {
+    if (st.wet) return st.wet;
+    const conv = ac.createConvolver(), tone = ac.createBiquadFilter();
+    tone.type = 'peaking'; tone.frequency.value = 3200; tone.Q.value = 0.8; tone.gain.value = -3.5;
+    conv.connect(tone);
+    st.wet = { conv, tone, ready: false };
+    liveIR();
+    return st.wet;
+  }
+  async function liveIR() {
+    const sr = ac.sampleRate, n = Math.floor(sr * 2.8), ir = ac.createBuffer(2, n, sr), R = Math.random;
+    const sl = slicer();
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < n; i++) { const t = i / n; d[i] = (R() * 2 - 1) * Math.pow(1 - t, 3.2) * (t < 0.012 ? 0 : 1); if ((i & 2047) === 2047) await sl.check(); }
+      for (const [ms, g] of [[11, 0.5], [19, 0.35], [27, 0.3], [41, 0.22]]) { const i = Math.floor(((sr * ms) / 1000) * (ch ? 1.07 : 1)); if (i < n) d[i] += g * (ch ? -1 : 1); }
+    }
+    sl.end();
+    await yieldNow();   // ההשמה (חישוב ההד בדפדפן) — פעם אחת, בזמן פנוי; לא בתוך פרוסה
+    try { st.wet.conv.buffer = ir; st.wet.ready = true; } catch (e) { o.onError && o.onError(e); }
+  }
   function openSession() {
-    const g = ac.createGain(); g.gain.value = 1; g.connect(o.out);
-    st.sess = { g, gen: ++st.gen }; st.items = []; st.chunks = []; st.prod = null;
+    const out = ac.createGain(); out.gain.value = 1; out.connect(o.out);
+    const g = ac.createGain(); g.channelInterpretation = 'discrete'; g.gain.value = 1;   // 4 ערוצים: יבש + שליחה להד
+    const sp = ac.createChannelSplitter(4), dm = ac.createChannelMerger(2), wm = ac.createChannelMerger(2), wg = ac.createGain();
+    g.connect(sp); sp.connect(dm, 0, 0); sp.connect(dm, 1, 1); sp.connect(wm, 2, 0); sp.connect(wm, 3, 1); dm.connect(out);
+    const W = liveWet(); wm.connect(W.conv); wg.gain.value = WET_MASTER * WET_COMP; W.tone.connect(wg); wg.connect(out);
+    st.sess = { g, out, wm, wg, gen: ++st.gen }; st.items = []; st.chunks = []; st.prod = null;
     return st.sess;
   }
   function closeSession(fade) {
     const S = st.sess; if (!S) return; st.sess = null; st.prod = null; st.gen++;
     const t = ac.currentTime, f = fade || 0.12;
-    try { S.g.gain.cancelScheduledValues(t); S.g.gain.setValueAtTime(S.g.gain.value, t); S.g.gain.linearRampToValueAtTime(0, t + f); } catch (e) { /* */ }
+    try { S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(S.out.gain.value, t); S.out.gain.linearRampToValueAtTime(0, t + f); } catch (e) { /* */ }
     for (const c of st.chunks) try { c.src.stop(t + f + 0.02); } catch (e) { /* */ }
     st.chunks = []; st.items = [];
-    setTimeout(() => { try { S.g[DC](); } catch (e) { /* */ } }, (f + 0.3) * 1000);
+    setTimeout(() => { try { S.wm[DC](); st.wet.tone[DC](S.wg); S.out[DC](); } catch (e) { /* */ } }, (f + 0.3) * 1000);
   }
   function play(it, a, buf) {
     const S = st.sess; if (!S) return;
     const now = ac.currentTime;
     if (itemT0(it) == null) it.T0 = now + 0.06 - a;                 // הפריט הראשון בסשן — מתחיל ברגע שהקטע מוכן
-    if (!it.g) { it.g = ac.createGain(); it.g.connect(S.g); if (a > 0.5) { it.g.gain.setValueAtTime(0, now); it.g.gain.linearRampToValueAtTime(it.gain, now + 0.35); } else it.g.gain.value = it.gain; }
+    if (!it.g) { it.g = ac.createGain(); it.g.channelInterpretation = 'discrete'; it.g.connect(S.g); if (a > 0.5) { it.g.gain.setValueAtTime(0, now); it.g.gain.linearRampToValueAtTime(it.gain, now + 0.35); } else it.g.gain.value = it.gain; }
     const at = it.T0 + a - LEAD, src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
     if (at >= now + 0.01) src.start(at); else { const off = now + 0.02 - at; if (off >= buf.duration) return; st.stats.late++; src.start(now + 0.02, off); }
     const c = { it, a, src, end: at + buf.duration };
@@ -186,7 +218,7 @@ export function createRadio(o) {
     const S = st.sess; if (!S) return;
     const now = ac.currentTime;
     if (itemT0(it) == null) it.T0 = now + 0.06 - a;
-    if (!it.g) { it.g = ac.createGain(); it.g.connect(S.g); it.g.gain.value = it.gain; }
+    if (!it.g) { it.g = ac.createGain(); it.g.channelInterpretation = 'discrete'; it.g.connect(S.g); it.g.gain.value = it.gain; }
     const at = it.T0 + a, src = ac.createBufferSource(); src.buffer = buf; src.connect(it.g);
     let off = a; if (at < now + 0.02) { off += now + 0.02 - at; }
     if (off >= buf.duration) return;

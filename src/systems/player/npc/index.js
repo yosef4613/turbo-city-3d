@@ -657,6 +657,13 @@ export function createNpc(ctx) {
       n.anim.wave(on);
       return true;
     },
+    // מחווה קצרה: 'brace' (נאחז) · 'watch' (מסתכל בשעון) · 'thanks' (יד על הלב) — jobs/taxi.js
+    gesture(id, kind, sec) {
+      const n = npcs.get(id);
+      if (!n || !n.anim.gesture) return false;
+      n.anim.gesture(kind, sec);
+      return true;
+    },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
     follow(id, fn) {
       const n = npcs.get(id);
@@ -711,7 +718,7 @@ export function createNpc(ctx) {
       return {
         id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk || (n.driving && n.driveOk) ? 'walk' : (n.follow || n.rider) && n.fstate ? n.fstate : n.state, talking: n.talking,
         ride: n.ride && n.ride.vid ? n.ride.vid : null, rider: riders.info(n), belt: !!(n.belt && n.belt.visible), pointing: n.anim.pointing ? n.anim.pointing() : false,
-        waving: n.anim.waving ? n.anim.waving() : false,
+        waving: n.anim.waving ? n.anim.waving() : false, gesture: n.anim.gesturing ? n.anim.gesturing() : null,
         lod: n.lod, visible: n.visible, triangles: (n.b.triangles || []).slice(), prop: n.prop ? n.prop.kind : null,
         vid: n.prop ? n.prop.vid : null, poi: n.sceneInfo ? n.sceneInfo.poi : null, onAir: n.studio ? n.studio.onAir() : null,
       };
