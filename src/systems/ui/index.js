@@ -136,6 +136,21 @@ export default function create() {
     return out;
   };
 
+  // מוסך טורבו גדל (growth): המוסך עובר למתחם (garage_turbo) והסניף נוסף (turbo_branch) — מעדכנים את המפה מ-world.pois
+  function syncGrowthPois() {
+    if (!U || !U.map || !U.map.pois) return false;
+    const W = ctx.api('world');
+    for (const id of ['garage_turbo', 'turbo_branch']) {
+      const p = W && W.poi ? W.poi(id) : null;
+      const i = U.map.pois.findIndex((q) => q.id === id);
+      if (!p) { if (i >= 0 && id !== 'garage_turbo') U.map.pois.splice(i, 1); continue; }
+      const rec = { ...(i >= 0 ? U.map.pois[i] : {}), id, name: p.name, x: p.x, z: p.z, ...(POI_STYLE[id] || POI_STYLE.garage_turbo) };
+      if (i >= 0) U.map.pois[i] = rec; else U.map.pois.push(rec);
+    }
+    if (fullmap) fullmap.markDirty();
+    return true;
+  }
+
   // r9-home: הבית של השחקן (home, ‏player_home) — במפה המלאה, במיני־מפה ובמפה בטלפון ("הבית שלי"). world.json לא כולל אותו
   function addHomePoi() {
     if (!U || !U.map || !U.map.pois) return false;
@@ -529,6 +544,7 @@ export default function create() {
       if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · E או F ליד הדלת', { kind: 'info', icon: 'home', ms: 4200 });
     });
     on('home:ready', () => addHomePoi());
+    on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'business:bought']) on(t, () => phone.refresh());
@@ -548,7 +564,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'growth:stage', 'growth:building', 'growth:overtake']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -739,7 +755,7 @@ export default function create() {
       if (!w) return null;
       st.built = true;
       U.map = buildMap(w);
-      addHomePoi();
+      addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
       if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
       fullmap.markDirty();
       return { mapMs: U.map.buildMs || 0 };
@@ -760,7 +776,7 @@ export default function create() {
         if (w || !ctx.api('world') || ctx.status('world') === 'failed' || st.domAge > 5) {
           st.built = true;
           U.map = buildMap(w || null);
-          addHomePoi();
+          addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
           if (w && w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
           fullmap.markDirty();
         }
