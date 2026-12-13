@@ -41,7 +41,13 @@ export function createStatic() {
     }
     return out;
   }
-  return { add, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
+  // growth (מוסך טורבו גדל): הסרת מצולעים לפי id — המצולע נשאר במערך אבל "מחוץ לעולם" (near מדלג עליו)
+  function remove(id) {
+    let n = 0;
+    for (const P of polys) if (P.id === id && P.minX !== Infinity) { P.minX = Infinity; P.maxX = -Infinity; P.minZ = Infinity; P.maxZ = -Infinity; n++; }
+    return n;
+  }
+  return { add, remove, near, count: () => polys.length, clear() { polys.length = 0; grid.clear(); } };
 }
 
 function inPoly(x, z, a) {

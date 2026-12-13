@@ -553,6 +553,7 @@ export default function create() {
         const vid = playerVid();
         ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
       });
+      ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         lastAbsHour = absHour();

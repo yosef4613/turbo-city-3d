@@ -10,6 +10,7 @@ const PIN = [
   ['beach_wheel', 'גלגל הטיילת'],
   ['sail_hotel', 'מלון המפרש'],
   ['garage_turbo', 'מוסך טורבו'],
+  ['turbo_branch', 'טורבו — תחנת החילוץ'],
   ['player_home', 'הבית שלי'],
   ['neighbor_home', 'בית השכן'],
   ['mall', 'הקניון'],
@@ -46,6 +47,8 @@ export function attachWarp(U) {
     const T = U.api('city', 'terminal');
     if (U.api('home', 'info')) top.push({ id: '@home_in', name: 'הבית מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('home') });
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
+    // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
+    try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
     const rest = P.filter((p) => !PIN.some(([id]) => id === p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
     return { top, rest };
@@ -54,6 +57,7 @@ export function attachWarp(U) {
   function leaveInteriors() {
     try { if (U.api('home', 'inside')) U.api('home', 'exit'); } catch { /* */ }
     try { const T = U.api('city', 'terminal'); if (T && T.inside && T.inside()) T.exit(); } catch { /* */ }
+    try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
   }
 
   function jump(x, z, heading) {
@@ -73,6 +77,9 @@ export function attachWarp(U) {
       if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
       U.api('player', 'teleport', inf.door.x, inf.door.z, inf.door.heading || 0);
       setTimeout(() => { try { U.api('home', 'enter'); } catch { /* */ } }, 400);
+    } else if (kind.startsWith('garage:')) {
+      const GI = U.api('growth', 'interior');
+      if (GI && GI.enter) setTimeout(() => { try { GI.enter(kind.slice(7)); } catch { /* */ } }, 300);
     } else {
       const T = U.api('city', 'terminal');
       if (!T || !T.door) return;
