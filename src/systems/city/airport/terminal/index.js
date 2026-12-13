@@ -596,6 +596,7 @@ export function withTerminal(lm, { L, ctx, world }) {
       return { inside: state === 'in', buildMs, ms: T.ms, tris: T.tris, people: T.people.count(), logos: T.labels.logos(), flights: flights.length, calls: r ? r.info.render.calls : null, frameTris: r ? r.info.render.triangles : null };
     },
     flights: () => flights.length,
+    _internal: () => T, // לבדיקות ביצועים בלבד
   };
   lm.airport.terminal = tapi;
   // המזוודות מעגלות המטען של שירותי הקרקע → סרט הכבודה של השער

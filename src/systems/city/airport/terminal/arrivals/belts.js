@@ -57,17 +57,18 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
   const disp = [mat, slatMat, bagGeo, slatGeo];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 
-  let slatN = 0, bagN = 0;
+  let loopN = 0, feedN = 0, bagN = 0;
   const belts = A.carousels.map((c) => {
     const Ls = c.z1 - c.z0, Lc = Math.PI * c.r, Lp = 2 * Ls + 2 * Lc;
     const fz0 = c.feedZ - 0.1, fz1 = c.z1 + c.r + 0.62 - 0.2, fy0 = 2.1, fy1 = 0.72;
     const Lf = Math.hypot(fz0 - fz1, fy0 - fy1);
     const nS = Math.floor(Lp / SLAT), nF = Math.floor(Lf / 0.38);
     const cap = Math.floor(Lp / GAP);
-    const b = { c, Ls, Lc, Lp, Lf, fz0, fz1, fy0, fy1, nS, nF, s0: slatN, cap, list: [], emitT: 0, pend: 0 };
-    slatN += nS + nF; bagN += cap + 6;
+    const b = { c, Ls, Lc, Lp, Lf, fz0, fz1, fy0, fy1, nS, nF, l0: loopN, f0: feedN, cap, list: [], emitT: 0, pend: 0 };
+    loopN += nS; feedN += nF; bagN += cap + 6;
     return b;
   });
+  const slatN = loopN + feedN;   // קודם כל לוחות הלולאות (טבלת שלבים מוכנה מראש), אחריהם לוחות ההזנה
   // קריאת ציור אחת לכל הלוחות של שלושת הסרטים, ואחת לכל המזוודות
   const slats = new THREE.InstancedMesh(slatGeo, slatMat, slatN);
   slats.name = 'terminal-belt-slats'; slats.frustumCulled = false;
@@ -189,6 +190,17 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     addBag(b, false, 0, (fnv(fid) + (emitted.get(fid) || b.pend) * 977) >>> 0, fid);
   }
 
+  // הלוחות שעל הלולאות חוזרים על עצמם כל SLAT מטר: 32 שלבים מחושבים פעם אחת, ובכל צעד — העתקה אחת של מערך
+  const PH = 32;
+  let phaseTab = null, lastPh = -1;
+  function buildPhases() {
+    phaseTab = new Float32Array(PH * loopN * 16);
+    for (let k = 0; k < PH; k++) for (const b of belts) for (let i = 0; i < b.nS; i++) {
+      loopAt(b, i * SLAT + k / PH * SLAT, P);
+      e.set(0, -P.a, 0); q.setFromEuler(e); v.set(P.x, Y + 0.38, P.z);
+      m4.compose(v, q, sc); m4.toArray(phaseTab, (k * loopN + b.l0 + i) * 16);
+    }
+  }
   let off = 0;
   const api = {
     belts,
@@ -200,7 +212,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     addFromCart(gate, n) { const b = belts.find((x) => x.c.n === beltOfGate(gate)); if (b) b.pend += Math.max(0, Math.min(60, n | 0)); return !!b; },
     // takers: [{x, z, belt, ready, take(colorHex)}] — נוסעים שמחכים ליד הסרט
     update(dt, now, active, takers = []) {
-      const m = Math.floor(now); if (m !== lastMin) { lastMin = m; paintBoards(m); }
+      const m = Math.floor(now); if (active && m !== lastMin) { lastMin = m; paintBoards(m); }   // הלוחות — רק כשרואים את המפלס
       // השערים האוטומטיים — תמיד (זול)
       let fl = false;
       gates.forEach((g, i) => {
@@ -213,21 +225,18 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       if (fl) flaps.instanceMatrix.needsUpdate = true;
       if (!active) return;
       off = (off + dt * LOOP_V) % 1e6;
+      if (!phaseTab) buildPhases();
+      const ph = Math.floor(((off % SLAT) / SLAT) * PH) % PH;
+      if (ph !== lastPh) { lastPh = ph; slats.instanceMatrix.array.set(phaseTab.subarray(ph * loopN * 16, (ph + 1) * loopN * 16), 0); }
       let n = 0;
       for (const b of belts) {
         feedTick(b, dt, now);
-        // לוחות הסרט
-        for (let i = 0; i < b.nS; i++) {
-          loopAt(b, i * SLAT + off, P);
-          e.set(0, -P.a, 0); q.setFromEuler(e); v.set(P.x, Y + 0.38, P.z);
-          m4.compose(v, q, sc); slats.setMatrixAt(b.s0 + i, m4);
-        }
         // לוחות ההזנה (משופע)
         const ang = Math.atan2(b.fy0 - b.fy1, b.fz0 - b.fz1);
         for (let i = 0; i < b.nF; i++) {
           const t = (((i * 0.38 + off * (FEED_V / LOOP_V)) % b.Lf) + b.Lf) % b.Lf / b.Lf;
           e.set(-ang, 0, 0); q.setFromEuler(e); v.set(b.c.x, Y + b.fy0 + (b.fy1 - b.fy0) * t + 0.03, b.fz0 + (b.fz1 - b.fz0) * t);
-          m4.compose(v, q, sc); slats.setMatrixAt(b.s0 + b.nS + i, m4);
+          m4.compose(v, q, sc); slats.setMatrixAt(loopN + b.f0 + i, m4);
         }
         // המזוודות
         const tk = takers.filter((t) => t.belt === b.c.n && t.ready);

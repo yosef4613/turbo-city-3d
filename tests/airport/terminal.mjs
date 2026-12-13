@@ -212,14 +212,15 @@ try {
   const g0 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm();
     const a = tm.actions().find((x) => x.id === 'gate-5');
-    H.walkIn(177.6, 39.5, 800, 0.9, true); H.walkIn(44, 35.6, 4000, 0.9, true); H.walkIn(a.x, 35.6, 4000, 0.9, true); H.walkIn(a.x, 42.6, 600, 0.6); // עוקפים את באר המדרגות לנחיתות H.walkIn(a.x, a.z - 1.4, 600, 0.5);
+    const ws = [H.walkIn(177.6, 39.5, 800, 0.9, true), H.walkIn(44, 39.5, 4000, 0.9, true), H.walkIn(44, 35.6, 600, 0.6), H.walkIn(a.x, 35.6, 4000, 0.9, true), H.walkIn(a.x, 42.6, 600, 0.6)]; // עוקפים את באר המדרגות לנחיתות
+    ws.push(H.walkIn(a.x, a.z - 1.4, 600, 0.5));
     const rows = tm.board('dep', 8);
     T.step(2); T.input.tap('action'); T.step(2);
-    return { act: tm.nearAction(), open: H.choiceOpen(), menu: tm.menu(), tod: T.state().tod, rows };
+    return { act: tm.nearAction(), open: H.choiceOpen(), menu: tm.menu(), tod: T.state().tod, rows, ws: ws.map((w) => (w.ok ? 1 : w.at)) };
   });
   await page.keyboard.press('Digit2');
   const g1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); T.step(5); return { tod: T.state().tod, seated: tm.pos().seated, rows: tm.board('dep', 8) }; });
-  ok('שער 5: תפריט הדלפק', g0.act === 'gate-5' && g0.open && g0.menu.options.length === 2, JSON.stringify(g0.menu));
+  ok('שער 5: תפריט הדלפק', g0.act === 'gate-5' && g0.open && g0.menu.options.length === 2, JSON.stringify(g0.menu) + ' ' + g0.act + ' ' + JSON.stringify(g0.ws));
   ok('לשבת ולחכות: יושבים, והשעה מתקדמת בחצי שעה', g1.seated && Math.abs((g1.tod - g0.tod) - 0.5) < 0.1, `${g0.tod.toFixed(2)} → ${g1.tod.toFixed(2)}`);
   const rowKey = (r) => r.map((x) => x.code + x.num + x.status).join('|');
   ok('לוח הטיסות: שעות, יעדים וסטטוסים — ומתעדכן עם השעה', g0.rows.length >= 6 && g0.rows.every((r) => /^\d\d:\d\d$/.test(r.time) && r.city && r.status) && rowKey(g0.rows) !== rowKey(g1.rows), g0.rows.slice(0, 3).map((r) => `${r.time} ${r.code}${r.num} ${r.city} ש${r.gate} ${r.status}`).join(' · '));
