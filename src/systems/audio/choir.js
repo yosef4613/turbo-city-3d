@@ -248,7 +248,7 @@ export function createChoir(o) {
   }
 
   /* ---------- הנגן ---------- */
-  const volNow = () => (S.muted ? 0 : Math.round(Math.max(0, Math.min(1, +o.volume() || 0)) * (S.duck ? 0.22 : 1) * 100));
+  const volNow = () => (S.muted ? 0 : Math.round(Math.max(0, Math.min(1, +o.volume() || 0)) * (S.duck ? 0.05 : 1) * 100));
   function applyVolume() { if (S.be && S.ready) S.be.volume(volNow()); }
   function openPlayer() {
     if (S.be || !S.cur || !S.view) return;
