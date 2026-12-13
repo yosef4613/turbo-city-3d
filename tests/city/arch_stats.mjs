@@ -1,3 +1,5 @@
+// סטטיסטיקה של הטיפוסים (r3-buildings-gfx): כמה בניינים מכל סגנון קיבלו נסיגה / קומת עמודים / חדר מדרגות / חיפוי / סוג גג.
+// בלי דפדפן: node tests/city/arch_stats.mjs
 import fs from 'node:fs';
 import { Geo } from '../../src/systems/city/geo.js';
 import { buildBuildings } from '../../src/systems/city/buildings.js';
