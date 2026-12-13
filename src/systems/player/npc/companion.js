@@ -36,14 +36,19 @@ export function createCompanion(sys) {
   const VV = {};
   const car = (vid) => { const V = sys.V(); return V.getInto ? V.getInto(vid, VV) : V.get(vid); };
   function garagePoi() { try { return sys.W().poi('garage_turbo'); } catch { return null; } }
+  // m02 הושלמה? (list() — קריאה בלבד). המשימה הפעילה — מהאירועים mission:started/completed/failed, לא מ-active():
+  // active() מחשב את שער הדרישה (gate), שעלול ליצור רכב שמחכה לשחקן — אסור לקרוא לו מבחוץ (שינה את m14)
   function storyCheck() {
-    // m02 הושלמה? המשימה הפעילה — אחת שבה יוני במקום אחר?
+    if (joined) return;
     let list = [];
     try { list = sys.M().list() || []; } catch { list = []; }
     joined = joinForce || list.some((m) => m.id === cfg.joinAfter && m.status === 'done');
-    let act = null;
-    try { act = sys.M().active(); } catch { act = null; }
-    missionId = act ? act.id : null;
+  }
+  function onMission(type, e) {
+    const id = e && e.id;
+    if (type === 'started') missionId = id || null;
+    else if (id && id === missionId) missionId = null;
+    if (type === 'completed' && id === cfg.joinAfter) joined = true;
     away = !!(missionId && (cfg.awayIn || []).includes(missionId));
   }
   const allowed = () => want && mode !== 'off' && joined && !away;
@@ -101,7 +106,7 @@ export function createCompanion(sys) {
   // ---------- הצעד ----------
   function update(dt) {
     simT += dt;
-    if ((checkT -= dt) <= 0) { checkT = 1.5; storyCheck(); }
+    if ((checkT -= dt) <= 0) { checkT = 5; storyCheck(); }
     const p = player();
     if (!p) return;
     const pv = sys.P().vehicle ? sys.P().vehicle() : null;
@@ -278,7 +283,7 @@ export function createCompanion(sys) {
     if (s.mode === 'with') { mode = 'with'; state = 'idle'; }
   }
 
-  return { init, update, api, save, load, onVoiceStart, onVoiceEnd, note: (kind) => say(kind, true) };
+  return { init, update, api, save, load, onVoiceStart, onVoiceEnd, onMission, note: (kind) => say(kind, true) };
 }
 
 function hashOf(s) {

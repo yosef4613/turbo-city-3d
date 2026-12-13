@@ -721,6 +721,7 @@ export function createNpc(ctx) {
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => { director.onVoiceEnd(e); comp.onVoiceEnd(e); };
   const onVoiceStart = (e) => comp.onVoiceStart(e);
+  const onMStart = (e) => comp.onMission('started', e), onMDone = (e) => comp.onMission('completed', e), onMFail = (e) => comp.onMission('failed', e);
 
   return {
     async init() {
@@ -733,6 +734,7 @@ export function createNpc(ctx) {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
       ctx.on('audio:voice-start', onVoiceStart);
+      ctx.on('mission:started', onMStart); ctx.on('mission:completed', onMDone); ctx.on('mission:failed', onMFail);
       await comp.init();
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
@@ -778,6 +780,7 @@ export function createNpc(ctx) {
       ctx.off && ctx.off('core:system-fallback', reAdd);
       ctx.off && ctx.off('audio:voice-end', onVoiceEnd);
       ctx.off && ctx.off('audio:voice-start', onVoiceStart);
+      if (ctx.off) { ctx.off('mission:started', onMStart); ctx.off('mission:completed', onMDone); ctx.off('mission:failed', onMFail); }
       R().remove(root);
     },
     api,
