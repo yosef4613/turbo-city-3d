@@ -533,8 +533,11 @@ const follow = {
     const v = E.vehicle(st.vid);
     if (!v) { const q = st.drv.poseAt(st.drv.progress()); st.vid = E.spawnNpc(M, (s.target || {}).car || 'mm_truck', q, { driver: 'ai' }); return null; }
     const d = D(p, v);
-    if (!st.go && d < 110) st.go = true;
     const minD = s.minDist || 0, maxD = s.maxDist || 160;
+    // המעקב מתחיל רק כשהשחקן מגיע אל המטרה (גם בהמשך משימה, אחרי "נסה שוב" או אחרי שעזב): עד אז היא חונה ומחכה,
+    // המטרה על המסך מכוונת אליה, ואין שום כישלון (באג של הבעלים ב-m17: "מצפה שאעקוב מ-2 ק"מ")
+    if (!st.go && d < Math.min(110, maxD * 0.8)) { st.go = true; E.stepChanged(M); }
+    if (st.go) st.goT = (st.goT || 0) + dt;
     let want = st.go ? (s.lesson ? 17 : 12) : 0;
     if (s.lesson && d > maxD * 0.75) want = d > maxD ? 0 : 6; // השיעור: שוקי מחכה
     if (!E.isTrafficAi(st.vid)) {
@@ -549,7 +552,7 @@ const follow = {
       if (hit) { x.said = true; E.say(M, x.say); break; }
     }
     if (st.drv.state.done) return d < maxD + 30 ? 'done' : null;
-    if ((st._act || 0) < 6) return null;
+    if (!st.go || st.goT < 6) return null;
     if (minD > 0 && d < minD) {
       if (!st.saidClose) { st.saidClose = true; if (s.onTooClose) E.say(M, s.onTooClose); }
       st.close += dt;
@@ -564,12 +567,14 @@ const follow = {
   },
   target(M, s, st, E) {
     const v = E.vehicle(st.vid);
+    if (v && !st.go) return { x: v.x, z: v.z, radius: 25, label: (ROLES[(s.target || {}).car] || {}).name || '' };
     return v ? { x: v.x, z: v.z, radius: s.minDist || 10, label: (ROLES[(s.target || {}).car] || {}).name || '', min: s.minDist || 0, max: s.maxDist || 160 } : null;
   },
   objective(M, s, st, E) {
     const v = E.vehicle(st.vid);
     if (!v) return s.objective;
     const d = Math.round(D(E.pos(), v));
+    if (!st.go) return `סע אל ${(ROLES[(s.target || {}).car] || {}).name || 'המטרה'} — המעקב מתחיל כשתתקרב · ${d} מ'`;
     const warn = s.minDist && d < s.minDist ? ' · קרוב מדי!' : d > (s.maxDist || 160) ? ' · רחוק מדי!' : '';
     return `${s.objective} · ${d} מ'${warn}`;
   },

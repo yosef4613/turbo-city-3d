@@ -30,8 +30,14 @@ export const TARIFF = {
 // (בנסיעה קצרה הבונוסים קטנים יותר: עד 15% / 25% מהמונה — שהטיפ לא יהיה גדול מהנסיעה)
 export const TIP = { clean: 40, early: 80, cleanMax: 0.15, earlyMax: 0.25, floor: 30 }; // floor — מתחת לנוחות הזו אין טיפ בכלל
 // עונשי הנוחות לכל אירוע (לפני מקדם הסבלנות של סוג הנוסע), וזמן הצינון בין אירועים מאותו סוג
-export const PENALTY = { hit: 12, red: 20, speed: 6, skid: 8, brake: 5, air: 15 };
-const COOL = { hit: 1.2, red: 8, speed: 5, skid: 3, brake: 3, air: 3 };
+// horn — צפירה (H) · radio — רדיו דולק (כל 8 שנ', אחרי 7 שנ' חסד בעלייה)
+export const PENALTY = { hit: 12, red: 20, speed: 6, skid: 8, brake: 5, air: 15, horn: 6, radio: 7 };
+const COOL = { hit: 1.2, red: 8, speed: 5, skid: 3, brake: 3, air: 3, horn: 2, radio: 8 };
+const RADIO_GRACE = 7;
+// הקלט (צופר) — missions/index.js מחבר את ctx.input; בלי — אין צפירות
+let INPUT = null;
+export function setTaxiInput(inp) { INPUT = inp || null; }
+const hornDown = () => { try { return !!(INPUT && INPUT.down('horn')); } catch { return false; } };
 const RED = { radius: 9, minKmh: 25 }; // כמו data/police/config.json ‏redLight
 const PATIENCE = 150; // שניות — הנוסע מחכה, ואחר כך מזמין מונית אחרת
 const BOARD_STOP = 8; // קמ"ש — "עצרת"
@@ -39,15 +45,18 @@ const WAVE_R = 70;
 
 // ---------- סוגי הנוסעים ----------
 // tipMax — הטיפ המרבי (חלק מהמונה) · tol — כמה כל סוג אירוע מפריע לו (שלילי = נהנה) · rush — יש שעה שצריך להגיע עד אליה
+// request — הבקשה של הנוסע (במונה ובכרטיס ההוראות)
 export const TYPES = {
-  prayer: { name: 'ממהר לתפילה', rush: true, tipMax: 0.3, tol: { hit: 1.2, red: 1.4, speed: 0.4, skid: 1, brake: 0.8, air: 1.2 } },
-  flight: { name: 'ממהר לטיסה', rush: true, tipMax: 0.35, tol: { hit: 1, red: 1, speed: 0.3, skid: 0.8, brake: 0.6, air: 1 } },
-  quiet: { name: 'מבקש נסיעה שקטה', quiet: true, tipMax: 0.4, tol: { hit: 1.8, red: 1.5, speed: 1.8, skid: 2, brake: 1.8, air: 2 } },
-  family: { name: 'אבא עם ילד', tipMax: 0.3, kid: true, tol: { hit: 1.6, red: 1.5, speed: 1.5, skid: 1.6, brake: 1.4, air: 1.6 } },
-  rush: { name: 'ממהר', rush: true, tipMax: 0.3, tol: { hit: 1, red: 1, speed: 0.5, skid: 0.9, brake: 0.7, air: 1 } },
-  regular: { name: 'נוסע', tipMax: 0.25, tol: { hit: 1, red: 1, speed: 1, skid: 1, brake: 1, air: 1 } },
-  fan: { name: 'אוהב מהירות', tipMax: 0.3, tol: { hit: 1, red: 1, speed: -0.6, skid: -0.5, brake: 0.3, air: -0.6 } },
+  prayer: { name: 'ממהר לתפילה', rush: true, tipMax: 0.3, request: 'להגיע לתפילה בזמן — מהר, אבל בלי לסכן', tol: { hit: 1.2, red: 1.4, speed: 0.4, skid: 1, brake: 0.8, air: 1.2, horn: 0.5, radio: 0 } },
+  flight: { name: 'ממהר לטיסה', rush: true, tipMax: 0.35, request: 'לשדה התעופה לפני שהדלפק נסגר', tol: { hit: 1, red: 1, speed: 0.3, skid: 0.8, brake: 0.6, air: 1, horn: 0.3, radio: 0 } },
+  quiet: { name: 'מבקש נסיעה שקטה', quiet: true, tipMax: 0.4, request: 'נסיעה שקטה: בלי צפירות, בלי בלמים חזקים, בלי רדיו', tol: { hit: 1.8, red: 1.5, speed: 1.8, skid: 2, brake: 2.4, air: 2, horn: 2.5, radio: 1 } },
+  family: { name: 'אבא עם ילד', tipMax: 0.3, kid: true, request: 'יש ילד ברכב — לאט ובעדינות', tol: { hit: 1.6, red: 1.5, speed: 1.5, skid: 1.6, brake: 1.4, air: 1.6, horn: 1.2, radio: 0 } },
+  rush: { name: 'ממהר', rush: true, tipMax: 0.3, request: 'להגיע מהר', tol: { hit: 1, red: 1, speed: 0.5, skid: 0.9, brake: 0.7, air: 1, horn: 0.3, radio: 0 } },
+  regular: { name: 'נוסע', tipMax: 0.25, request: '', tol: { hit: 1, red: 1, speed: 1, skid: 1, brake: 1, air: 1, horn: 0.6, radio: 0 } },
+  fan: { name: 'אוהב מהירות', tipMax: 0.3, request: 'נסיעה עם קצת אקשן', tol: { hit: 1, red: 1, speed: -0.6, skid: -0.5, brake: 0.3, air: -0.6, horn: -0.3, radio: -0.3 } },
 };
+// שמות האירועים בפירוט הטיפ
+export const INC_NAMES = { hit: 'מכות', red: 'אור אדום', speed: 'מהירות', skid: 'החלקות', brake: 'בלימות חזקות', air: 'קפיצות', horn: 'צפירות', radio: 'רדיו' };
 
 // ---------- המראות (במערכת הדמויות) ----------
 const SKIN = ['#d6aa8a', '#c99673', '#cf9f80', '#b98262', '#d2a487'];
@@ -133,6 +142,11 @@ const GEN = {
   family: [L('gen.family1', 'יש פה ילד! לאט, בבקשה.'), L('gen.family2', 'נהג, בעדינות — הילד מפחד.')],
   quiet: [L('gen.quiet1', 'שקט ולאט, ביקשתי…')],
   fan: [L('gen.fan1', 'כן! עוד אחד כזה!'), L('gen.fan2', 'וואו! אתה נוהג כמו שוקי!')],
+  horn: [L('gen.horn1', 'בלי צפירות, בבקשה… זה עושה לי כאב ראש.'), L('gen.horn2', 'הצפירה הזאת הקפיצה אותי.')],
+  brakeQ: [L('gen.brakeq1', 'בעדינות עם הבלם… כמעט נפלתי קדימה.')],
+  radioAsk: L('gen.radioask', 'אפשר לכבות את הרדיו? ביקשתי נסיעה שקטה.'),
+  radio: [L('gen.radio1', 'הרדיו עדיין דולק… שקט, בבקשה.')],
+  radioThanks: L('gen.radiothanks', 'תודה. ככה הרבה יותר נעים.'),
   hurry: [L('gen.hurry1', 'אפשר קצת יותר מהר? אני ממש ממהר.'), L('gen.hurry2', 'עוד רחוק? השעון לא מחכה.')],
   meh: L('gen.meh', 'הגענו. נו, העיקר שהגענו. תודה.'),
   bad: L('gen.bad', 'הנה הכסף. טיפ? אחרי נסיעה כזאת? להתראות.'),
@@ -141,9 +155,10 @@ const GEN = {
 
 // ---------- בניית העבודה (נקרא מ-side.js) ----------
 // h: { here, choosePoi, poiName, heb, base, variants } → הגדרת משימה, או null (ואז side.js בונה כרגיל)
-export function makeTaxiJob(E, j, h) {
+// force (משימות צד, jobs/gigs.json): {gig, ride: {…כמו ב-RIDES}, pickup: POI, title, giver, kind, intro, done}
+export function makeTaxiJob(E, j, h, force) {
   const r = () => E.rng().next();
-  const t = j.template || {};
+  const t = (j && j.template) || {};
   const pool = (t.pickupFrom || []).filter((x) => x !== 'stadium');
   const night = E.isPhase('night') || E.isPhase('evening');
   let rides = RIDES.filter((x) => (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
@@ -151,12 +166,12 @@ export function makeTaxiJob(E, j, h) {
   const S = makeTaxiJob.last || (makeTaxiJob.last = []);
   const fresh = rides.filter((x) => !S.includes(x.id));
   if (fresh.length) rides = fresh; else S.length = 0;
-  if (!rides.length) return null;
-  const ride = rides[Math.floor(r() * rides.length)];
-  S.push(ride.id);
-  if (S.length > 6) S.shift();
+  const fr = force && force.ride && E.api('world').poi(force.ride.dest) ? force.ride : null;
+  if (!rides.length && !fr) return null;
+  const ride = fr || rides[Math.floor(r() * rides.length)];
+  if (!fr) { S.push(ride.id); if (S.length > 6) S.shift(); }
   const type = TYPES[ride.type] || TYPES.regular;
-  const pick = h.choosePoi(pool.filter((x) => x !== ride.dest), h.here, 0, 900);
+  const pick = (force && force.pickup && E.api('world').poi(force.pickup) && force.pickup) || h.choosePoi(pool.filter((x) => x !== ride.dest), h.here, 0, 900);
   const pp = E.api('world').poi(pick) || h.here;
   const dp = E.api('world').poi(ride.dest) || pp;
   const dist = Math.max(400, D(pp, dp) * 1.3);
@@ -174,16 +189,22 @@ export function makeTaxiJob(E, j, h) {
   const deadline = type.rush ? Math.round((dist / 11 + 25) / 5) * 5 : null;
   const destName = h.poiName(ride.dest), pickName = h.poiName(pick);
   const est = fareFor(dist, 0, night);
+  // הבקשה של הנוסע והכלל של הטיפ — שורה בכרטיס ההוראות
+  const request = ride.request || type.request || '';
+  const note = (request ? 'הנוסע מבקש: ' + request + '. ' : '') + 'הטיפ — לפי איך שנהגת: מהירות, מכות, בלימות' + (type.quiet ? ', צפירות ורדיו.' : '.');
+  const dispatch = [{ id: 'taxi.dispatch', char: (j && j.giver) || 'rivi', text: `נסיעה חדשה: ${type.name === 'נוסע' ? 'נוסע' : 'נוסע ' + type.name} מחכה ליד ${pickName}. עצור לידו — הוא יעלה לבד.` }];
   return {
     ...h.base, start: { at: pick },
-    intro: { kind: 'msg', lines: [{ id: 'taxi.dispatch', char: j.giver || 'rivi', text: `נסיעה חדשה: ${type.name === 'נוסע' ? 'נוסע' : 'נוסע ' + type.name} מחכה ליד ${pickName}. עצור לידו — הוא יעלה לבד.` }] },
+    ...(force && force.gig ? { id: 'gig:' + force.gig, gig: force.gig, title: force.title || h.base.title, giver: force.giver || h.base.giver } : {}),
+    summary: (force && force.summary) || '', note,
+    intro: { kind: (force && force.kind) || 'msg', lines: force && force.intro ? force.intro : dispatch },
     steps: [{
-      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger', taxi: { ride: ride.id, type: ride.type, look: lk, seed, kid: !!type.kid, deadline, lines, est, drop: h.heb('ל', destName) },
+      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger', taxi: { ride: ride.id, type: ride.type, look: lk, seed, kid: !!type.kid, deadline, lines, est, drop: h.heb('ל', destName), request, name: ride.name || null },
       pickup: pick, dropoff: ride.dest, radius: 15,
       objective: `איסוף נוסע: ${pickName} · הורדת נוסע ${h.heb('ב', destName)}`,
     }],
     reward: { money: est }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
-    done: [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
+    done: force && force.done ? [{ do: force.kind || 'call', lines: force.done }] : [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
   };
 }
 
@@ -204,6 +225,14 @@ export function tipFor(meter, comfort, info = {}) {
   return Math.round(tip / 5) * 5;
 }
 
+// מה הוריד מהטיפ: האירועים שמפריעים לסוג הנוסע הזה (tol>0), מהכבד לקל → [{kind, name, n}]
+export function tipBreakdown(typeId, inc) {
+  const type = TYPES[typeId] || TYPES.regular;
+  return Object.entries(inc || {}).filter(([k, n]) => n > 0 && ((type.tol[k] ?? 1) > 0))
+    .map(([k, n]) => ({ kind: k, name: INC_NAMES[k] || k, n, w: n * (PENALTY[k] || 5) * (type.tol[k] ?? 1) }))
+    .sort((a, b) => b.w - a.w).map(({ kind, name, n }) => ({ kind, name, n }));
+}
+
 // ---------- מונה על המסך (DOM קטן משלו) ----------
 function createMeter() {
   if (typeof document === 'undefined' || !document.body) return null;
@@ -221,6 +250,7 @@ function createMeter() {
 .tc-taxi .stars{direction:ltr;color:#ffd23c;letter-spacing:1px}.tc-taxi .stars i{color:#4a4a52;font-style:normal}
 .tc-taxi .say{margin-top:6px;padding:6px 9px;border-radius:12px 12px 12px 4px;background:rgba(255,255,255,.1);font-weight:500;font-size:12.5px;max-width:230px}
 .tc-taxi .say:empty{display:none}
+.tc-taxi .req{margin-top:5px;font-size:11.5px;font-weight:500;color:#ffe9a8;max-width:230px}.tc-taxi .req:empty{display:none}
 .tc-taxi.pulse{border-color:#ff6a4a;box-shadow:0 0 0 2px rgba(255,106,74,.45),0 6px 22px rgba(0,0,0,.45)}`;
     document.head.appendChild(css);
   }
@@ -228,10 +258,10 @@ function createMeter() {
   el.className = 'tc-taxi';
   el.innerHTML = '<div class="tt"><span>מונה</span><b class="tar">תעריף 1</b></div><div class="fare">₪ 0.00</div>'
     + '<div class="row"><span>נוחות</span><span class="stars"></span></div><div class="row"><span class="tl">טיפ צפוי</span><span class="tip">₪0</span></div>'
-    + '<div class="row time" style="display:none"><span>להגיע תוך</span><span class="tm"></span></div><div class="say"></div>';
+    + '<div class="row time" style="display:none"><span>להגיע תוך</span><span class="tm"></span></div><div class="req"></div><div class="say"></div>';
   document.body.appendChild(el);
   const q = (s) => el.querySelector(s);
-  const parts = { fare: q('.fare'), tar: q('.tar'), stars: q('.stars'), tip: q('.tip'), time: q('.time'), tm: q('.tm'), say: q('.say') };
+  const parts = { fare: q('.fare'), tar: q('.tar'), stars: q('.stars'), tip: q('.tip'), time: q('.time'), tm: q('.tm'), say: q('.say'), req: q('.req') };
   const last = {};
   const put = (k, v, prop = 'textContent') => { if (last[k] !== v) { last[k] = v; parts[k][prop] = v; } };
   let pulseT = 0;
@@ -249,6 +279,7 @@ function createMeter() {
         put('tm', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
       }
       put('say', m.say || '');
+      put('req', m.req ? 'בקשה: ' + m.req : '');
       if (m.pulse && pulseT <= 0) { el.classList.add('pulse'); pulseT = 0.6; }
       if (pulseT > 0) { pulseT -= m.dt || 0.016; if (pulseT <= 0) el.classList.remove('pulse'); }
     },
@@ -313,6 +344,7 @@ const TX = {
     st.meters = 0; st.slow = 0; st.comfort = 100; st.hits = 0; st.inc = {}; st.cool = {}; st.log = [];
     st.night = E.isPhase('night');
     st.wait = 0; st.say = ''; st.sayT = 0; st.lineT = 0; st.rideIdx = 0; st.prevKmh = 0; st.overT = 0;
+    st.hornPrev = false; st.radioAsk = null; st.radioAsked = false; st.radioThanked = false; st.rideT = 0;
     st.r = mulberry(T.seed || 1);
     // הנוסע (והילד) מחכים על המדרכה
     const N = npcOf(E);
@@ -343,7 +375,9 @@ const TX = {
       if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
       if (st.N && near) st.N.lookAt(PAX, p.x, null, p.z);
       const tgt = st.spot || st.pick;
-      if (p.vid && D(p, tgt) <= (s.radius || 15) + 2 && p.kmh < BOARD_STOP) startBoard(M, s, st, E);
+      // עוצרים ליד הנוסע — או ליד נקודת ה-GPS (באמצע בין הכביש למדרכה; כשהמדרכה רחוקה מהכביש היא רחוקה ממנו)
+      const mid = st.spot && st.pick ? { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 } : tgt;
+      if (p.vid && (D(p, tgt) <= (s.radius || 15) + 2 || D(p, mid) <= 8) && p.kmh < BOARD_STOP) startBoard(M, s, st, E);
       return null;
     }
     // ---- עולה לרכב (riders.js: הליכה אל הדלת, פתיחה, ישיבה, סגירה)
@@ -363,6 +397,8 @@ const TX = {
         st.meter = createMeter();
         E.notify('הנוסע עלה · סע ליעד', { kind: 'ok' });
         if (T.lines.board) sayLine(M, st, E, T.lines.board);
+        // נוסע שקט והרדיו דולק — מבקש לכבות (אחרי שורת העלייה)
+        if ((TYPES[T.type] || {}).quiet && radioOn(E)) st.radioAsk = M.t + (T.lines.board ? readTime(T.lines.board.text) + 0.8 : 1.5);
         E.stepChanged(M);
       }
       return null;
@@ -378,6 +414,8 @@ const TX = {
         st.prevKmh = kmh;
       }
       for (const k of Object.keys(st.cool)) st.cool[k] -= dt;
+      st.rideT += dt;
+      watchRadio(M, s, st, E);
       // משפטים בדרך: אחרי 6 שנ', ובערך באמצע
       const left = st.drop ? D(p, st.drop) : 0;
       const prog = 1 - left / st.d0;
@@ -523,7 +561,7 @@ function startAlight(M, s, st, E) {
   const meter = Math.round(st.fare);
   st.tip = tipFor(meter, st.comfort, { type: T.type, hits: st.hits, early, late });
   st.pay = meter + st.tip;
-  st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline };
+  st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline, breakdown: tipBreakdown(T.type, st.inc) };
   M.def.reward = { ...(M.def.reward || {}), money: st.pay };
   E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc } });
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה (riders.js)
@@ -538,6 +576,8 @@ function startAlight(M, s, st, E) {
   sayLine(M, st, E, line);
   if (T.kid && good && T.lines.kidThanks) E.say(M, { kind: 'scene', lines: [T.lines.kidThanks] });
   E.notify(`מונה ₪${meter}${st.tip ? ' + טיפ ₪' + st.tip : ' · בלי טיפ'}${st.night ? ' · תעריף לילה' : ''}`, { kind: st.tip ? 'ok' : 'warn', urgent: true, ms: 3500 });
+  // פירוט: מה הוריד מהטיפ (רק מה שמפריע לנוסע הזה)
+  E.notify(st.result.breakdown.length ? 'הטיפ ירד בגלל: ' + st.result.breakdown.map((b) => `${b.name} ×${b.n}`).join(' · ') : late ? 'איחור — בלי טיפ' : 'נסיעה חלקה — הנוסע מרוצה', { kind: st.result.breakdown.length ? 'warn' : 'ok', ms: 4000 });
   E.stepChanged(M);
 }
 
@@ -549,7 +589,31 @@ function signals(E) {
   try { for (const n of (E.api('city').roadGraph() || {}).nodes || []) if (n.signal) SIGNALS.push({ id: n.id, x: n.x, z: n.z }); } catch { /* */ }
   return SIGNALS;
 }
+function radioOn(E) {
+  try { const id = E.api('audio').station(); return !!id && id !== 'off'; } catch { return false; }
+}
+// הרדיו: נוסע שקט מבקש לכבות; אם לא כיבו — הנוחות יורדת כל 8 שנ'. אוהב מהירות נהנה ממנו
+function watchRadio(M, s, st, E) {
+  const T = s.taxi;
+  const type = TYPES[T.type] || TYPES.regular;
+  const k = (type.tol && type.tol.radio) || 0;
+  if (!k) return;
+  const on = radioOn(E);
+  if (st.radioAsk != null && M.t >= st.radioAsk) {
+    st.radioAsk = null;
+    if (on) { st.radioAsked = true; st.radioAskedT = st.rideT; sayLine(M, st, E, GEN.radioAsk); }
+  }
+  if (type.quiet && st.radioAsked && !on && !st.radioThanked) { st.radioThanked = true; sayLine(M, st, E, GEN.radioThanks); }
+  if (!on) return;
+  if (type.quiet && (st.radioAsk != null || st.rideT - (st.radioAskedT ?? 0) < RADIO_GRACE)) return;
+  if (st.rideT < RADIO_GRACE) return;
+  incident(M, s, st, E, 'radio', PENALTY.radio);
+}
 function watchDriving(M, s, st, E, p, tel, kmh, dt) {
+  // צפירה (H): כל לחיצה — אירוע
+  const hd = hornDown();
+  if (hd && !st.hornPrev) incident(M, s, st, E, 'horn', PENALTY.horn);
+  st.hornPrev = hd;
   // אור אדום
   if (kmh > RED.minKmh) {
     for (const n of signals(E)) {
@@ -576,6 +640,7 @@ function incident(M, s, st, E, kind, amount) {
   const type = TYPES[T.type] || TYPES.regular;
   const k = type.tol[kind] ?? 1;
   const d = amount * k;
+  if (!d) return; // לא מפריע לו בכלל
   st.comfort = clamp(st.comfort - d, 0, 100);
   st.inc[kind] = (st.inc[kind] || 0) + 1;
   if (kind === 'hit') st.hits++;
@@ -586,6 +651,9 @@ function incident(M, s, st, E, kind, amount) {
   st.lastGripe = M.t;
   let pool;
   if (d < 0) pool = GEN.fan;
+  else if (kind === 'horn') pool = GEN.horn;
+  else if (kind === 'radio') pool = GEN.radio;
+  else if (type.quiet && kind === 'brake') pool = GEN.brakeQ;
   else if (type.kid) pool = GEN.family;
   else if (type.quiet) pool = T.lines.wild ? [T.lines.wild, ...GEN.quiet] : GEN.quiet;
   else pool = kind === 'hit' ? GEN.hit : kind === 'red' ? GEN.red : GEN.wild;
@@ -600,7 +668,7 @@ function updateMeter(s, st, dt) {
   st.meter.set({
     fare: meter, night: st.night, comfort: st.comfort, dt,
     tip: st.phase === 'alight' ? st.tip : tipFor(Math.round(st.fare), st.comfort, { type: T.type, hits: st.hits }),
-    timeLeft: st.phase === 'drop' ? st.tl : null, say: st.say, pulse: st.pulse,
+    timeLeft: st.phase === 'drop' ? st.tl : null, say: st.say, pulse: st.pulse, req: T.request || '',
   });
   st.pulse = false;
 }

@@ -602,12 +602,12 @@
     "note": "הדוכנים בשוק"
    },
    {
-    "id": "cinema",
-    "src": "D2-CINEMA",
-    "brand": "cinema",
-    "name": "קולנוע השדרה",
+    "id": "books",
+    "src": "D2-BOOKS",
+    "brand": "books",
+    "name": "דף ועט",
     "kind": "בינוני",
-    "type": "קולנוע",
+    "type": "חנות ספרים",
     "poi": "mall",
     "use": [
      "commercial",
@@ -618,12 +618,12 @@
     "price": 1800,
     "chapter": 2,
     "colors": {
-     "deep": "#4a0f1c",
-     "accent": "#f2c45a",
+     "deep": "#3c0812",
+     "accent": "#ebc57c",
      "light": "#ffffff"
     },
-    "slogan": "כל ערב — סרט על המסך הגדול",
-    "note": "קולנוע במרכז העסקים"
+    "slogan": "סיפור טוב לכל ספסל",
+    "note": "חנות הספרים של השדרה, ליד הקניון"
    },
    {
     "id": "fuel",
@@ -951,7 +951,7 @@
    "car:wedge",
    "biz:table",
    "biz:market",
-   "biz:cinema",
+   "biz:books",
    "engine3",
    "biz:fuel",
    "nitro2",
@@ -1173,9 +1173,9 @@
     "path": true
    },
    {
-    "key": "biz:cinema",
+    "key": "biz:books",
     "kind": "business",
-    "name": "קולנוע השדרה",
+    "name": "דף ועט",
     "price": 1800,
     "min": 128,
     "chapter": 4,
