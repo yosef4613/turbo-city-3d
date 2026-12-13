@@ -7,12 +7,16 @@
 //  4. "הגענו" (סוף m01) לא נופלת על הפתיח של m02: השיחה עם זאב מתחילה רק אחרי שהשורה נגמרה (CH1-11).
 //  5. שורות הנסיעה של זאב (m01.s3) — רק אחרי שנכנסים לטנדר (CH1-10).
 //  6. כישלון באמצע שיחה: השיחה נעצרת והקול שלה נעצר.
+//  7. רדיו דולק (הקשר שמע אמיתי, ברכב, "קול טורבו") + שיחת משימה: אף פעם לא שני דוברים יחד (מעקב אחרי כל מקורות הקול —
+//     overlap_lib.mjs), והרדיו חוזר אחרי השיחה.
+//  --measure: m01–m10 ברצף בזמן אמיתי עם רדיו — כמה פעמים שני קולות נשמעו יחד (היעד 0). ‏--measure-only — רק המדידה.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { openAudio, intoCar, idle, runMissions } from './overlap_lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -27,7 +31,8 @@ const m1 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch1.j
 const LINES = m1.steps.find((s) => s.id === 'm01.s2').lines.slice(0, 4).map((l) => ({ id: l.id, char: l.char, text: l.text }));
 
 const server = await serve(path.join(ROOT, 'dist'), 0);
-const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const MEASURE_ONLY = argv.includes('--measure-only');
 const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
 page.setDefaultTimeout(240000);
 const errors = [];
@@ -35,6 +40,47 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 
 try {
+  if (!MEASURE_ONLY) await logic();
+  await radioCheck();
+  if (argv.includes('--measure') || MEASURE_ONLY) await measure();
+} finally {
+  await browser.close();
+  server.close && server.close();
+}
+const bad = results.filter((r) => !r.pass);
+console.log(`\n${results.length - bad.length}/${results.length} עברו`);
+process.exit(bad.length ? 1 : 0);
+
+// ---------- 7. רדיו + שיחת משימה ----------
+async function radioCheck() {
+  const { page: pg, errors: er } = await openAudio(browser, server.url + '?test=missions&kt');
+  await intoCar(pg);
+  await idle(pg, 6, 'radio');
+  const before = await pg.evaluate(() => window.__ov.count);
+  const r = await runMissions(pg, ['m03'], { maxSec: 120 });
+  // אחרי השיחה: הרדיו חוזר (רמת הרדיו, או קול של התחנה)
+  await idle(pg, 8, 'after');
+  const back = await pg.evaluate(() => { const a = window.__TC3D.state().audio || {}; return { radio: (a.level || {}).radio, rad: window.__ov.rad.size, station: a.station, speaking: a.speaking }; });
+  ok('7: רדיו + שיחת משימה — אין שני דוברים יחד', r.count - before === 0 && r.count === 0, JSON.stringify({ count: r.count, sec: r.sec, log: r.log.slice(0, 4) }));
+  ok('7: הרדיו חוזר אחרי השיחה', back.station === 'kol_turbo' && !back.speaking && ((back.radio != null && back.radio > -60) || back.rad > 0), JSON.stringify(back));
+  ok('7: אין שגיאות', !er.length, er.slice(0, 2).join(' | '));
+  await pg.close();
+}
+
+// ---------- מדידה: m01–m10 ----------
+async function measure() {
+  const { page: pg } = await openAudio(browser, server.url + '?test=missions&kt');
+  await intoCar(pg);
+  await idle(pg, 5, 'radio');
+  const ids = ['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10'];
+  const r = await runMissions(pg, ids, { maxSec: 300 });
+  console.log('מדידה m01–m10: ' + JSON.stringify({ overlaps: r.count, seconds: r.sec, perMission: r.perMission }));
+  for (const l of r.log) console.log('  חפיפה: ' + JSON.stringify(l));
+  fs.writeFileSync(path.join(process.env.TC3D_SHOTS || '/tmp', 'voice_measure.json'), JSON.stringify(r, null, 1));
+  await pg.close();
+}
+
+async function logic() {
   await page.goto(server.url + '?test=missions');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
   await page.evaluate(() => {
@@ -213,10 +259,4 @@ try {
 
   const sys = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k]) => k));
   ok('אין שגיאות', !errors.length && !sys.length, errors.slice(0, 2).join(' | ') + sys.join(','));
-} finally {
-  await browser.close();
-  server.close && server.close();
 }
-const bad = results.filter((r) => !r.pass);
-console.log(`\n${results.length - bad.length}/${results.length} עברו`);
-process.exit(bad.length ? 1 : 0);
