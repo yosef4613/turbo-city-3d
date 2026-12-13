@@ -7,6 +7,7 @@ import { ROLES, RIVAL_COLORS } from './story.js';
 import { createJumpWatch } from './jump.js';
 import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
+import { ground } from './jobs/ground.js'; // שירותי קרקע בשדה התעופה (jobs/ground.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 
@@ -847,5 +848,5 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to, talk, deliver: withTaxi(deliver), race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance };
+export const HANDLERS = { drive_to, talk, deliver: withTaxi(deliver), race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time'];

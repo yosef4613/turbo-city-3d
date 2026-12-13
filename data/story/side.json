@@ -429,6 +429,53 @@
     }
    ]
   },
+  "ground": {
+   "name": "שירותי קרקע",
+   "giver": "rivi",
+   "unlock": "jobs:ground",
+   "template": {"type": "ground", "vehicle": "apron", "reward": {"base": 230, "kind": {"fuel": 20, "bags": 40, "push": 60}}, "time": {"fuel": 300, "bags": 330, "push": 300}},
+   "variants": [
+    {
+     "id": "side.ground.01",
+     "kind": "fuel",
+     "intro": [
+      {"id": "side.ground.01.intro.1", "char": "rivi", "text": "השדה מבקש עזרה: מטוס בשער צריך תדלוק, והמכלית שלהם בלי נהג. המכלית מחכה בחניון הכלים. תעמוד מול הכנף, לא מתחתיה."}
+     ],
+     "done": [
+      {"id": "side.ground.01.done.1", "char": "client", "text": "מלא עד הסוף. הטייס אמר שזה התדלוק הכי עדין שהיה לו. אני לא בטוח שהוא שם לב."}
+     ],
+     "fail": [
+      {"id": "side.ground.01.fail.1", "char": "rivi", "text": "מכלית אחרת הגיעה לפניך. בפעם הבאה — פחות לעצור לקפה בדרך."}
+     ]
+    },
+    {
+     "id": "side.ground.02",
+     "kind": "bags",
+     "intro": [
+      {"id": "side.ground.02.intro.1", "char": "rivi", "text": "מטוס נחת ואין מי שיפרוק את המזוודות. טרקטור עם שתי עגלות מחכה ברחבה. מהמסוע — לעגלות — לדלת הכבודה."}
+     ],
+     "done": [
+      {"id": "side.ground.02.done.1", "char": "client", "text": "כל המזוודות בסרט. אף אחת לא נפלה. אחת הייתה כבדה מאוד, אבל זה כבר לא עניין שלנו."}
+     ],
+     "fail": [
+      {"id": "side.ground.02.fail.1", "char": "rivi", "text": "הנוסעים כבר עומדים ליד הסרט הריק. צוות אחר לקח את העגלות."}
+     ]
+    },
+    {
+     "id": "side.ground.03",
+     "kind": "push",
+     "intro": [
+      {"id": "side.ground.03.intro.1", "char": "rivi", "text": "המגדל צריך גורר לדחיפה לאחור. הגורר מחכה בחניון. נכנסים מול האף, פנים אל המטוס — ולא זזים עד האישור."}
+     ],
+     "done": [
+      {"id": "side.ground.03.done.1", "char": "client", "text": "דחיפה נקייה. המטוס על הציר. המגדל אמר תודה, ואצלם זה כמעט חיבוק."}
+     ],
+     "fail": [
+      {"id": "side.ground.03.fail.1", "char": "rivi", "text": "המטוס יצא עם גורר אחר. המגדל לא מחכה לאף אחד."}
+     ]
+    }
+   ]
+  },
   "tow": {
    "name": "גרירה",
    "giver": "rivi",

@@ -102,7 +102,9 @@ export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   // שירותי הקרקע (ground/): מטוס יוצא רק כשהסבב בעמדה גמור; הגורר נשלח ~150 שנ׳ לפני (כדי שיגיע ויתחבר בזמן)
   const TUG_LEAD = 150;
   let preCand = null;
-  const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => b.t - a.t)[0];
+  // (השחקן בעבודת שירותי קרקע עם הגורר על מטוס — הוא הבא בתור)
+  const pref = (q) => (ground && ground.job && ground.job.prefer(q) ? 1 : 0);
+  const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
   function schedule() {
     if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }

@@ -10,6 +10,7 @@ export const ROLES = {
   tow_truck: { types: ['tow_truck', 'VS-TW-01', 'tow'], name: 'הגרר', color: 0xe06a1a },
   race_car: { types: ['race_car', 'sport'], name: 'מכונית המירוץ', color: 0xf2a33a },
   ambulance: { types: ['ambulance', 'VS-AM-01'], name: 'האמבולנס', color: 0xffffff },
+  apron: { types: ['maint', 'servicevan', 'pickup'], name: 'כלי הרחבה', color: 0xf2b01e },   // שירותי קרקע (jobs/ground.js) — במקומו מצויר הכלי האמיתי
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },

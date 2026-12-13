@@ -90,9 +90,10 @@ try {
     const far = H.prompt();
     const w = H.walkOut(d.x, d.z, 1200, 1.2);
     T.step(3);
-    return { ok: !!tm, mode: P.mode(), far, walk: w, prompt: H.prompt(), state: tm.state(), flights: tm.flights() };
+    return { ok: !!tm, mode: P.mode(), far, walk: w, prompt: H.prompt(), state: tm.state(), flights: tm.flights(), live: tm.liveFlights ? tm.liveFlights() : 0 };
   });
-  ok('הטרמינל קיים (city.terminal) עם לוח זמנים של טיסות', s1.ok && s1.flights > 50, `${s1.flights} טיסות`);
+  // (v2: הלוח מהטיסות האמיתיות של השדה — traffic 'airport:flights'; תנועה כל ~3 שעות משחק, לכן כמה טיסות ולא עשרות)
+  ok('הטרמינל קיים (city.terminal) עם לוח טיסות מהשדה החי', s1.ok && s1.flights >= 3 && s1.live === s1.flights, `${s1.flights} טיסות, ${s1.live} מהשדה החי`);
   ok('ברגל — הולכים לדלת הראשית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
   ok('ליד הדלת: "E — להיכנס לטרמינל"', !!s1.prompt && s1.prompt.includes('להיכנס לטרמינל'), s1.prompt);
   // מדידה בחוץ, ליד הטרמינל (מבט אל הבניין)
@@ -221,7 +222,9 @@ try {
   ok('שער 5: תפריט הדלפק', g0.act === 'gate-5' && g0.open && g0.menu.options.length === 2, JSON.stringify(g0.menu));
   ok('לשבת ולחכות: יושבים, והשעה מתקדמת בחצי שעה', g1.seated && Math.abs((g1.tod - g0.tod) - 0.5) < 0.1, `${g0.tod.toFixed(2)} → ${g1.tod.toFixed(2)}`);
   const rowKey = (r) => r.map((x) => x.code + x.num + x.status).join('|');
-  ok('לוח הטיסות: שעות, יעדים וסטטוסים — ומתעדכן עם השעה', g0.rows.length >= 6 && g0.rows.every((r) => /^\d\d:\d\d$/.test(r.time) && r.city && r.status) && rowKey(g0.rows) !== rowKey(g1.rows), g0.rows.slice(0, 3).map((r) => `${r.time} ${r.code}${r.num} ${r.city} ש${r.gate} ${r.status}`).join(' · '));
+  // (השעה קופצת כאן בלי צעדי סימולציה — המטוסים לא זזים, ולכן הסטטוסים נשארים; הם מתעדכנים לפי השלב של כל מטוס — tests/airport/ground.mjs)
+  void rowKey;
+  ok('לוח הטיסות: שעות, יעדים וסטטוסים (מהטיסות האמיתיות)', g0.rows.length >= 2 && g0.rows.every((r) => /^\d\d:\d\d$/.test(r.time) && r.city && r.status), g0.rows.slice(0, 3).map((r) => `${r.time} ${r.code}${r.num} ${r.city} ש${r.gate} ${r.status}`).join(' · '));
 
   // ---------- 8) אנשים ----------
   const s8 = await page.evaluate(() => {
