@@ -96,7 +96,7 @@ export function createRadio(o) {
 
   /* ---------- רינדור קטע ---------- */
   /* פרוסות זמן ב-thread הראשי: מחכים לזמן פנוי בין פריימים (requestIdleCallback, עד 200 מ"ש), ובכל פרוסה עובדים לפי הזמן הפנוי
-     (2–7 מ"ש, ובדיקה אחרי כל תו — כדי שלא יעברו 8; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
+     (2–6 מ"ש, ובדיקה אחרי כל תו — כדי שלא יעברו 8; ברירת מחדל 3). אם ה-thread "חנוק" (עברו > 120 מ"ש בין פרוסות — פריימים כבדים מאוד) — פרוסה של עד 20 מ"ש, כדי שהמוזיקה לא תאחר. */
   const hasIdle = typeof requestIdleCallback === 'function';
   const yieldNow = () => new Promise((r) => (hasIdle ? requestIdleCallback((d) => r(d), { timeout: 200 }) : setTimeout(() => r(null), 0)));
   function slicer() {
@@ -106,7 +106,7 @@ export function createRadio(o) {
       async check() {
         if (performance.now() - t0 < budget) return;
         stop(); const tEnd = performance.now(), d = await yieldNow(), gap = performance.now() - tEnd;
-        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(7, d.timeRemaining() - 1)) : SLICE_MS;
+        starved = gap > 120; budget = starved ? 20 : d && !d.didTimeout ? Math.max(2, Math.min(6, d.timeRemaining() - 1)) : SLICE_MS;
         t0 = performance.now();
       },
       end: stop,
@@ -147,6 +147,7 @@ export function createRadio(o) {
     wetSend.connect(wsp); wsp.connect(wmg, 0, 2); wsp.connect(wmg, 1, 3); wmg.connect(off.destination);
     const C = createComposer(off, { dest: off.destination, vol: 0.8, revOut: wetSend });
     C.ensure(); C.setFx(fx); const S = C.session();
+    await sl.check();   // אחרי הכנת המלחין — התווים מתחילים בפרוסה חדשה אם צריך
     let lo = 0, hi = ev.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ev[m].t < a) lo = m + 1; else hi = m; }
     for (let i = lo; i < ev.length; i++) {
       const e = ev[i]; if (e.t >= b) break;

@@ -454,6 +454,44 @@ try {
     await page.evaluate(() => { const T = window.__TC3D, I = T.api('growth').interior(); if (I.inside()) I.exit(); window.__H.f(30); });
   } else console.log('— פנים המוסך לא קיים בענף הזה — מדלגים');
 
+  // ---------- 6) מגדל הרקיע מבפנים (מכונה 26, על createInteriorView): לובי, מעלית, קומת התצפית ----------
+  const hasSky = await page.evaluate(() => { const c = window.__TC3D.api('city'); return !!(c && c.skytower && c.skytower() && c.skytower().enter); });
+  if (hasSky) {
+    await page.evaluate(() => {
+      const T = window.__TC3D, H = window.__H, A = (id) => T.api(id), P = A('player'), SK = A('city').skytower();
+      try { if (A('missions').active()) A('missions').abort(); } catch { /* */ }
+      if (P.mode() === 'drive') { P.exit(); H.f(30); }
+      const d = SK.door(); P.teleport(d.x, d.z + 1.5, 0); H.f(10);
+      SK.enter('lobby');
+    });
+    await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').skytower().inside(); }, null, { timeout: 90000, polling: 300 });
+    const k1 = await page.evaluate(async () => {
+      const T = window.__TC3D, H = window.__H, C = T.api('city').skytower().in();
+      H.f(40);
+      const entry = { v: C.view(), proj: H.proj() };
+      // לובי: הולכים פנימה כמה צעדים
+      T.input.hold('up'); H.f(40); T.input.release('up'); H.f(10); await H.settle(() => C.view());
+      return { entry, v: C.view(), proj: H.proj(), pos: C.pos() };
+    });
+    ok('מגדל הרקיע — לובי: המצלמה מאחור, לא בקיר/זכוכית, יוסף בפריים', k1.v.mode === 'behind' && !k1.v.blocked && k1.proj.inFrame && k1.proj.visible && !k1.entry.v.blocked, JSON.stringify(k1));
+    await shot('skytower_lobby');
+    const k2 = await page.evaluate(async () => {
+      const T = window.__TC3D, H = window.__H, C = T.api('city').skytower().in();
+      C.goAction('desk'); H.f(2); C.buyTicket(); C.goAction('lift'); H.f(2); C.act('lift');
+      let ride = null;
+      for (let i = 0; i < 300 && !ride; i++) { H.f(1); const L = C.lift(); if (L && L.phase === 'ride') { H.f(20); ride = { v: C.view(), proj: H.proj(), L: C.lift() }; } }
+      for (let i = 0; i < 400 && !(C.floor() === 'deck' && C.mode() === 'walk'); i++) T.step(10);
+      H.f(30);
+      T.input.hold('up'); H.f(30); T.input.release('up'); H.f(10); await H.settle(() => C.view());
+      return { ride, floor: C.floor(), mode: C.mode(), v: C.view(), proj: H.proj(), pos: C.pos() };
+    });
+    ok('מגדל הרקיע — במעלית: המצלמה לא יוצאת מהפיר (לא בקיר)', k2.ride && !k2.ride.v.blocked, JSON.stringify(k2.ride));
+    ok('מגדל הרקיע — קומת התצפית: המצלמה מאחור, לא בקיר/זכוכית, יוסף בפריים', k2.floor === 'deck' && k2.mode === 'walk' && k2.v.mode === 'behind' && !k2.v.blocked && k2.proj.inFrame && k2.proj.visible, JSON.stringify({ f: k2.floor, m: k2.mode, v: k2.v, p: k2.proj }));
+    await shot('skytower_deck');
+    if (k2.ride) console.log('  (במעלית: מרחק ' + k2.ride.v.dist + ', הדמות ' + (k2.ride.proj.visible ? 'מוצגת' : 'מוסתרת — התא צר') + ')');
+    await page.evaluate(() => { const T = window.__TC3D, SK = T.api('city').skytower(); try { const C = SK.in(); C.goAction('lift'); } catch { /* */ } if (SK.exit) SK.exit(); window.__H.f(20); });
+  } else console.log('— מגדל הרקיע מבפנים לא קיים בענף הזה — מדלגים');
+
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (e) {
   console.error(e);
