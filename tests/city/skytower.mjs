@@ -163,8 +163,8 @@ try {
       { id: '14_twins_night', tod: 21.8, cam: { x: twinCenters()[0][0] - 150, y: 30, z: twinCenters()[0][1] - 260, lx: EXTRA.twins.M[0], ly: 140, lz: EXTRA.twins.M[1] }, fov: 55 },
       { id: '15_dome_day', tod: 15.5, cam: { x: EXTRA.dome.C[0] + 70, y: 32, z: EXTRA.dome.C[1] + 130, lx: EXTRA.dome.C[0], ly: 20, lz: EXTRA.dome.C[1] }, fov: 55 },
       { id: '15b_dome_night', tod: 21.5, cam: { x: EXTRA.dome.C[0] + 70, y: 32, z: EXTRA.dome.C[1] + 130, lx: EXTRA.dome.C[0], ly: 20, lz: EXTRA.dome.C[1] }, fov: 55 },
-      { id: '16_wheel_day', tod: 16, cam: { x: 872, y: 3, z: 1560, lx: 880, ly: 36, lz: 1452 }, fov: 62 },
-      { id: '17_wheel_night', tod: 21.5, cam: { x: 872, y: 3, z: 1560, lx: 880, ly: 36, lz: 1452 }, fov: 62 },
+      { id: '16_wheel_day', tod: 16, cam: { x: 985, y: 5, z: 1478, lx: 880, ly: 34, lz: 1452 }, fov: 62 },
+      { id: '17_wheel_night', tod: 21.5, cam: { x: 985, y: 5, z: 1478, lx: 880, ly: 34, lz: 1452 }, fov: 62 },
       { id: '18_sail_day', tod: 17.5, cam: { x: 925, y: 6, z: 1760, lx: 778, ly: 70, lz: 1700 }, fov: 55 },
       { id: '19_sail_night', tod: 21.8, cam: { x: 925, y: 6, z: 1760, lx: 778, ly: 70, lz: 1700 }, fov: 55 },
       { id: '20_expo_day', tod: 15, cam: { x: 3400, y: 30, z: 3300, lx: 3100, ly: 10, lz: 3390 }, fov: 58 },
@@ -181,7 +181,7 @@ try {
         T.step(2);
         if (c.show != null) { sk.startShow(0); T.step(1); T.step(Math.round(60 * c.show)); }
         T.step(2); T.render();
-        return R.canvas().toDataURL('image/jpeg', 0.86); // באותה משימה מיד אחרי הציור (בלי preserveDrawingBuffer)
+        return R.canvas().toDataURL('image/jpeg', 0.8); // באותה משימה מיד אחרי הציור (בלי preserveDrawingBuffer)
       }, [c]);
       fs.writeFileSync(path.join(SHOTS, c.id + '.jpg'), Buffer.from(url.split(',')[1], 'base64'));
       const st = await p2.evaluate(() => window.__TC3D.api('render').stats());
