@@ -423,7 +423,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     }
     if (parts.beacon && parts.beacon.pts) {
       const b = parts.beacon.pts;
-      b.visible = night > 0.05 || d < 2500;
+      b.visible = night > 0.05; // אורות הצריח — רק כשמחשיך (ביום: בלי קריאת ציור ובלי תוכנית שיידר)
       b.matrix.copy(_far); b.matrixWorldNeedsUpdate = true;
       if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * cv.height) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     }
@@ -493,7 +493,7 @@ void main(){
   refl = mix(refl, mix(towerDay, towerNight, uNight), hit * 0.92);
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
   vec3 deep = mix(vec3(0.015, 0.075, 0.105), vec3(0.006, 0.012, 0.02), uNight);
-  vec3 c = mix(deep, refl * 0.85, clamp(fres * 0.95 + 0.06, 0.0, 1.0));
+  vec3 c = mix(deep, refl * mix(0.85, 0.35, uNight), clamp(fres * 0.95 + 0.06, 0.0, 1.0));
   // אור המופע על המים
   c += uShowCol * uShow.x * (1.0 - smoothstep(0.0, uShow.w, dS)) * mix(0.15, 0.9, uNight);
   gl_FragColor = vec4(c, 1.0);

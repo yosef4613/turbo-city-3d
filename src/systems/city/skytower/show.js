@@ -11,7 +11,7 @@ import { makeSong } from '../../audio/lib/songs.js';
 export const SHOW_LEN = 64;
 export const SHOW_EVERY = 240;
 const RING = 6, SEG = 10;
-const PAL = [[0.35, 0.75, 1.0], [1.0, 0.82, 0.35], [0.95, 0.4, 0.75], [0.4, 1.0, 0.7], [0.75, 0.55, 1.0], [1.0, 1.0, 1.0]];
+const PAL = [[0.35, 0.75, 1.0], [1.0, 0.82, 0.35], [0.95, 0.4, 0.75], [0.4, 1.0, 0.7], [0.75, 0.55, 1.0], [1.0, 0.78, 0.4]];
 
 export function createShow({ ctx, WY }) {
   const J = jetList();
@@ -183,7 +183,7 @@ void main(){
   float a = vA * (1.0 - smoothstep(0.62, 1.0, vT)) * (0.35 + 0.45 * (1.0 - vRim)) * spray;
   a *= mix(1.0, 0.75, smoothstep(0.4, 1.0, vT));
   vec3 day = vec3(0.90, 0.95, 1.0) * (0.75 + 0.35 * uSunCol);
-  vec3 night = vCol * (1.4 + 0.8 * (1.0 - vT)) + vec3(0.12);
+  vec3 night = vCol * (0.85 + 0.65 * (1.0 - vT)) + vec3(0.04);
   vec3 c = mix(day, night, uNight);
   gl_FragColor = vec4(c, clamp(a * mix(1.0, 1.25, uNight), 0.0, 1.0));
   #include <tonemapping_fragment>
