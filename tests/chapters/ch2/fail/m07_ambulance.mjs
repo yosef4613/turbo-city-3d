@@ -104,7 +104,7 @@ try {
     await g.step(60 * 10);
     const before = await deliverState();
     await g.markEvents(); await g.seen();
-    await g.tap('KeyF'); await g.step(120);
+    await g.tap('KeyE'); await g.step(120);
     const s1 = await g.info();
     const d1 = await deliverState();
     console.log('   אחרי F', fmt({ mode: s1.mode, d1 }));
@@ -131,7 +131,7 @@ try {
     await g.step(60 * 5);
     await g.markEvents(); await g.seen();
     const v0 = (await g.info()).vid;
-    await g.tap('KeyF'); await g.step(120);
+    await g.tap('KeyE'); await g.step(120);
     const other = await g.ev(() => { const T = window.__TC3D, V = T.api('vehicles'), p = T.api('player').position(); return V.spawn('sedan', { x: p.x + 6, z: p.z + 6, heading: 0 }, { driver: 'none' }); });
     await g.step(5);
     await walkIn(g, other);

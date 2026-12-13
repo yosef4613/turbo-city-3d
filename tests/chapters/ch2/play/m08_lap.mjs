@@ -103,9 +103,9 @@ if (!argv.includes('--no-install')) {
   const afterInstall = upgOf(await G.saveData()).upg;
   const ev1 = await G.events();
   const toast = ev1.find((e) => e.type === '__toast' && /שדרוג/.test(e.p.text));
-  await G.tap('KeyF', 90);
+  await G.tap('KeyE', 90);
   const onFoot = await G.ev(() => window.__TC3D.api('player').vehicle());
-  await G.tap('KeyF', 120);
+  await G.tap('KeyE', 120);
   await G.step(40);
   const afterReenter = upgOf(await G.saveData()).upg;
   const econ = await G.ev(() => { const E = window.__TC3D.api('economy'); return E.upgrades ? E.upgrades() : null; });

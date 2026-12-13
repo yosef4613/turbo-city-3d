@@ -81,7 +81,7 @@ const talk = {
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
     return st.finished ? 'done' : null;
   },
-  objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
+  objective(M, s, st) { return st.waitInteract ? 'F — ' + s.objective : s.objective; },
   target: () => null,
 };
 

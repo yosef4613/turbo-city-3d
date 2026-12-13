@@ -88,7 +88,7 @@ async function enter(vid) {
     if (!info) return false;
     if (info.cur === vid) return true;
     if (info.d > 3.5) await G.ev(([x, z, d]) => { const T = window.__TC3D; T.step(Math.round((d / 5) * 60)); T.api('player').teleport(x, z, 0); T.step(5); }, [info.x + Math.cos(info.h) * 2.2, info.z + Math.sin(info.h) * 2.2, info.d]);
-    await G.tap('KeyF', 90);
+    await G.tap('KeyE', 90);
   }
   return (await G.ev(() => window.__TC3D.api('player').vehicle())) === vid;
 }
@@ -180,7 +180,7 @@ async function playMission(id) {
       continue;
     }
     if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid || vid0; await enter(v); continue; }
-    if (a.need === 'foot' || a.need === 'exit') { await G.tap('KeyF', 90); continue; }
+    if (a.need === 'foot' || a.need === 'exit') { await G.tap('KeyE', 90); continue; }
     if (a.type === 'wait_time') {
       if (a.target) { await driveTo(a.target, 'reasonable', { stopShort: 3 }); await G.step(30); continue; }
       if (/G — לדלג/.test(a.objective || '')) {
