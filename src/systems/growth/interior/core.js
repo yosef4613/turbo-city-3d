@@ -5,7 +5,8 @@
 //
 // כל מקום (place): 'old' — המוסך הישן (שלב 1: הסדנה של זאב; משלב 2: האולם המורחב לפי GHALL), 'branch' — תחנת החילוץ (שלב 3+),
 // 'compound' — המתחם (שלב 4) / המטה (שלב 5). כל שלב נבנה בקובץ משלו: interior/stageN.js — export async function build(K) →
-//   { colliders: {segs:[[ax,az,bx,bz,t]…], boxes:[{x,z,hw,hd}…]}, bounds:[x0,z0,x1,z1], spawn:{x,z,yaw}, actions:[{id,x,z,r,text,run}], title, sub }
+//   { colliders: {segs:[[ax,az,bx,bz,t,y0?,y1?]…], boxes:[{x,z,hw,hd,y0?,y1?}…]}, bounds:[x0,z0,x1,z1], spawn:{x,z,yaw,y?}, actions:[{id,x,z,y?,r,text,run}],
+//   groundAt?(x,z,y) → גובה הרצפה או null (קומות, מדרגות — הפרש עד 0.45 מ' בצעד; מעלית — פעולה עם moveTo), title }
 // מערכת הצירים המקומית (לכל הבונים): x לאורך החזית — באותו כיוון כמו u של מסגרת החוץ (frames.js; כשהחזית צפונה: מזרחה). שימו לב: כשעומדים בפנים ומסתכלים פנימה, x חיובי בצד שמאל, z פנימה אל עומק הבניין, y למעלה מרצפת הכניסה.
 // ‏K (ערכת הכלים — interior/kit.js): box/cyl/beam/plane/sign/floorText/light/wall/car/lift/mechanic/person… + col.seg/col.box.
 import * as THREE from 'three';
@@ -37,8 +38,11 @@ function overlay(title, sub) {
   };
 }
 
-function createWalker(col, bounds) {
-  const st = { x: 0, z: 0, yaw: 0, pitch: -0.05, eyeY: 1.62, speed: 0 };
+// groundAt(x, z, y) → גובה הרצפה (קומות, מדרגות, רמפות) או null (אין רצפה — חסום). בלי groundAt — רצפה אחת ב-0.
+// מכשולים עם y0/y1 (seg[5], seg[6] / box.y0, box.y1) חוסמים רק כשההולך בטווח הגובה שלהם (רב־קומתיות).
+function createWalker(col, bounds, groundAt) {
+  const st = { x: 0, z: 0, y: 0, yaw: 0, pitch: -0.05, eyeY: 1.62, speed: 0 };
+  const STEP = 0.45;
   const grid = new Map();
   const key = (i, j) => i * 4099 + j;
   const addTo = (x0, z0, x1, z1, it) => {
@@ -47,11 +51,14 @@ function createWalker(col, bounds) {
   };
   for (const s of col.segs) addTo(Math.min(s[0], s[2]) - s[4], Math.min(s[1], s[3]) - s[4], Math.max(s[0], s[2]) + s[4], Math.max(s[1], s[3]) + s[4], { seg: s });
   for (const b of col.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b });
-  function blocked(x, z) {
+  const inY = (y0, y1, y) => !(Number.isFinite(y0) && Number.isFinite(y1)) || (y + 1.7 > y0 && y < y1 - 0.05);
+  function blocked(x, z, y = st.y) {
     if (bounds && (x < bounds[0] + R || x > bounds[2] - R || z < bounds[1] + R || z > bounds[3] - R)) return true;
     const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
     if (!list) return false;
     for (const it of list) {
+      if (it.seg && !inY(it.seg[5], it.seg[6], y)) continue;
+      if (it.box && !inY(it.box.y0, it.box.y1, y)) continue;
       if (it.seg) {
         const [ax, az, bx, bz, t] = it.seg;
         const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
@@ -65,10 +72,15 @@ function createWalker(col, bounds) {
     }
     return false;
   }
-  const tryMove = (nx, nz) => { if (blocked(nx, nz)) return false; st.x = nx; st.z = nz; return true; };
+  const tryMove = (nx, nz) => {
+    let ny = st.y;
+    if (groundAt) { const g = groundAt(nx, nz, st.y); if (g == null || !Number.isFinite(g) || Math.abs(g - st.y) > STEP) return false; ny = g; }
+    if (blocked(nx, nz, ny)) return false;
+    st.x = nx; st.z = nz; st.y = ny; return true;
+  };
   return {
     st, blocked,
-    place(x, z, yaw) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.05; },
+    place(x, z, yaw, y) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.05; if (Number.isFinite(y)) st.y = y; else if (groundAt) { const g = groundAt(x, z, st.y); if (Number.isFinite(g)) st.y = g; } },
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;
       const len = Math.hypot(fwd, side), sp = (run ? 5 : 2.3) * dt;
@@ -125,13 +137,13 @@ export function createInteriors(ctx, places) {
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
-      const walker = createWalker(B.colliders || K.colliders(), B.bounds || null);
+      const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
       I = { group, K, B, walker, actions: (B.actions || []).concat([{ id: 'exit', x: (B.spawn || { x: 0 }).x, z: 0.6, r: 2.6, text: 'לצאת', exit: true }]), t: 0 };
       if (R0 && typeof R0.setInterior === 'function') R0.setInterior(GARAGE_LAYER);
       const cam = call('render', 'camera');
       if (cam) { I.savedNear = cam.near; cam.near = 0.06; cam.updateProjectionMatrix(); }
       const sp = B.spawn || { x: 0, z: 1.6, yaw: Math.PI };
-      walker.place(sp.x, sp.z, sp.yaw);
+      walker.place(sp.x, sp.z, sp.yaw, sp.y);
       curPlace = pl;
       state = 'in';
       frameIn(0);
@@ -174,9 +186,12 @@ export function createInteriors(ctx, places) {
     return true;
   }
 
+  // ההקשר של פעולה: toast, call, ctx, ו-moveTo(x, z, y, yaw) — מעלית / מעבר קומה (בלי בדיקת קירות), pos() — איפה ההולך
+  const runCtx = () => ({ toast, call, ctx, moveTo: (x, z, y, yaw) => { if (!I) return false; I.walker.place(x, z, Number.isFinite(yaw) ? yaw : I.walker.st.yaw, y); return true; }, pos: () => (I ? { ...I.walker.st } : null) });
   function nearestAction(x, z) {
     let best = null, bd = 1e9;
-    for (const a of I.actions) { const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    const y = I.walker.st.y;
+    for (const a of I.actions) { if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
     return best;
   }
   function stepOut() {
@@ -206,7 +221,7 @@ export function createInteriors(ctx, places) {
       hint({ keys: ['E'], text: a.text });
       if (input.pressed('action') || (a.exit && input.pressed('use'))) {
         if (a.exit) exit();
-        else { try { const msg = a.run ? a.run({ toast, call, ctx }) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
+        else { try { const msg = a.run ? a.run(runCtx()) : null; if (msg) toast(msg, a.icon || 'garage', 4200); } catch (e) { ctx.warn && ctx.warn('מוסך — פעולה: ' + (e && e.message)); } }
       }
     } else if (hintKey) hint(null);
   }
@@ -218,9 +233,9 @@ export function createInteriors(ctx, places) {
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
-    tmp.set(st.x, st.eyeY, st.z); I.group.localToWorld(tmp);
+    tmp.set(st.x, st.y + st.eyeY, st.z); I.group.localToWorld(tmp);
     const cp = Math.cos(st.pitch);
-    tmp2.set(st.x + Math.sin(st.yaw) * cp, st.eyeY + Math.sin(st.pitch), st.z - Math.cos(st.yaw) * cp); I.group.localToWorld(tmp2);
+    tmp2.set(st.x + Math.sin(st.yaw) * cp, st.y + st.eyeY + Math.sin(st.pitch), st.z - Math.cos(st.yaw) * cp); I.group.localToWorld(tmp2);
     call('render', 'setCameraOverride', { x: tmp.x, y: tmp.y, z: tmp.z, lx: tmp2.x, ly: tmp2.y, lz: tmp2.z, fov: 70 });
   }
 
@@ -236,11 +251,14 @@ export function createInteriors(ctx, places) {
       places: () => places().map((p) => ({ id: p.id, stage: p.stage, name: p.name, door: { ...p.door } })),
       enter: (id) => { const pl = places().find((p) => p.id === id) || places()[0]; return enter(pl); },
       exit: () => exit(),
-      pos: () => (I ? { x: I.walker.st.x, z: I.walker.st.z, yaw: I.walker.st.yaw } : null),
-      walkTo(x, z, yaw, pitch) { if (!I) return false; I.walker.place(x, z, Number.isFinite(yaw) ? yaw : I.walker.st.yaw); if (Number.isFinite(pitch)) I.walker.st.pitch = pitch; return true; },
-      blocked: (x, z) => (I ? I.walker.blocked(x, z) : null),
+      // מיקום ההולך (מקומי): x, z, y (גובה הרצפה — קומה), yaw, pitch, eyeY, speed; ‏world — נקודת העין בעולם (למצלמה המשותפת)
+      pos: () => { if (!I) return null; const st = I.walker.st; const w = new THREE.Vector3(st.x, st.y + st.eyeY, st.z); I.group.localToWorld(w); return { x: st.x, z: st.z, y: st.y, yaw: st.yaw, pitch: st.pitch, eyeY: st.eyeY, speed: st.speed, world: { x: w.x, y: w.y, z: w.z }, rotY: I.group.rotation.y }; },
+      walkTo(x, z, yaw, pitch, y) { if (!I) return false; I.walker.place(x, z, Number.isFinite(yaw) ? yaw : I.walker.st.yaw, y); if (Number.isFinite(pitch)) I.walker.st.pitch = pitch; return true; },
+      blocked: (x, z, y) => (I ? I.walker.blocked(x, z, y) : null),
+      // מקומי → עולם (למצלמה המשותפת ולצילומים)
+      toWorld(x, y, z) { if (!I) return null; const v = new THREE.Vector3(x, y, z); I.group.localToWorld(v); return { x: v.x, y: v.y, z: v.z }; },
       actions: () => (I ? I.actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
-      run(id) { if (!I) return null; const a = I.actions.find((q) => q.id === id); if (!a) return null; if (a.exit) return exit(); return a.run ? a.run({ toast, call, ctx }) : null; },
+      run(id) { if (!I) return null; const a = I.actions.find((q) => q.id === id); if (!a) return null; if (a.exit) return exit(); return a.run ? a.run(runCtx()) : null; },
       info: () => (I ? { ...I.K.stats(), ms: buildMs, place: curPlace && curPlace.id, stage: curPlace && curPlace.stage, title: I.B.title || '', parts: I.K.parts() } : { inside: false, err: lastErr }),
     },
     dispose() { if (state === 'in') exit(); dispose(); },

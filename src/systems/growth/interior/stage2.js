@@ -53,6 +53,15 @@ export async function build(K, opt = {}) {
   K.col.box(6.2, 2.1, 0.9, 0.35);
   K.box(3.6, 0, 1.0, 0.5, 0.45, 1.5, '#30343a', { solid: true }); K.box(3.6, 1.0, 0.76, 0.3, 0.02, 0.3, '#c8312b', { glow: true }); // מכונת קפה
   K.col.box(9.1, RZ1 - 0.35, 1.7, 0.35);
+  // מסך חי מעל הדלפק: השעה במשחק והתור לתאים (K.screen — מתעדכן פעמיים בשנייה)
+  K.screen(X1 - 0.06, 2.6, 6.2, 2.0, 1.1, -Math.PI / 2, (g, w, h, t, tod) => {
+    g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h);
+    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#F5B700'; g.font = `900 ${h * 0.16}px Arial`; g.fillText('תור לתאים', w - 16, h * 0.2);
+    const hh = Math.floor(tod), mm = Math.floor((tod - hh) * 60);
+    g.textAlign = 'left'; g.fillStyle = '#62C8F4'; g.fillText(String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'), 16, h * 0.2);
+    g.textAlign = 'right'; g.font = `700 ${h * 0.12}px Arial`;
+    [['תא 1', 'שדרוג מנוע', '#6fd08c'], ['תא 2', 'שירות שוטף', '#F5B700'], ['תא 3', 'ממתין לגרר', '#9aa4ab']].forEach(([a, b, c], i) => { g.fillStyle = c; g.fillText(a + ' · ' + b, w - 16, h * (0.42 + i * 0.2)); });
+  }, 2);
   K.part('reception');
 
   // ===== המעבר המקורה אל האולם (x 10.8..13.6, z 5..9) =====
