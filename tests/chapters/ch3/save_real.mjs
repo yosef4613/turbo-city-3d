@@ -104,7 +104,7 @@ await session('R2', buildSave('m11', { p: P.archive, readyIn: { m11: 30 }, annou
   ok('הפתיח של m11 ("אני בארכיון העירייה…") לא חוזר', !seen.some((t) => INTRO.m11.test(t)), '');
   await shot('s2_resumed');
   const money0 = await R.money();
-  for (let i = 0; i < 40; i++) { if (!OBJ['m11.s2'].test(await R.objective())) break; await R.key('KeyE'); await sleep(1200); }
+  for (let i = 0; i < 40; i++) { if (!OBJ['m11.s2'].test(await R.objective())) break; await R.key('KeyF'); await sleep(1200); }
   await sleep(4000);
   const a = await R.ls('auto');
   const si = saveInfo(a);
@@ -152,7 +152,7 @@ await session('R4', buildSave('m12', { p: P.marina, resume: { m12: 3 }, announce
   ok('G → s5 שוב (נחום)', !!o2, o2 || await R.objective());
   await sleep(4000);
   await shot('nahum_again');
-  for (let i = 0; i < 20; i++) { if (!OBJ['m12.s5'].test(await R.objective())) break; await R.key('KeyE'); await sleep(1200); }
+  for (let i = 0; i < 20; i++) { if (!OBJ['m12.s5'].test(await R.objective())) break; await R.key('KeyF'); await sleep(1200); }
   const o3 = await R.objective();
   ok('E על השורות → s6 (עמוד הברזל)', OBJ['m12.s6'].test(o3) || /צא מהרכב/.test(o3), o3);
 });
@@ -281,7 +281,7 @@ await session('R9', buildSave('m15', { p: P.garage, readyIn: { m15: 0 }, announc
   await sleep(3000);
   await shot('shabtai_yoni_again');
   let a = null;
-  for (let i = 0; i < 50; i++) { a = saveInfo(await R.ls('auto')); if (a && a.done.includes('m15')) break; await R.key('KeyE'); await sleep(1300); }
+  for (let i = 0; i < 50; i++) { a = saveInfo(await R.ls('auto')); if (a && a.done.includes('m15')) break; await R.key('KeyF'); await sleep(1300); }
   ok('E על השורות → m15 הושלמה → שמירה אוטומטית: chapter_done=3, clues_decoded, ₪+400', a && a.done.includes('m15') && a.flags.chapter_done === 3 && a.flags.clues_decoded === true && a.money === 5050 + 400, JSON.stringify(a && { flags: a.flags, money: a.money }));
   await reload();
   await R.continueGame();

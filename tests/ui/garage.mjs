@@ -102,7 +102,7 @@ async function setup(page) {
     return { vid: T.api('player').vehicle(), money: E.money() };
   });
 }
-// לנסוע (טלפורט) למוסך ולעצור — economy פותח את מסך המוסך
+// לנסוע (טלפורט) למוסך ולעצור — שום דבר לא נפתח לבד (בקשת הבעלים 13.12), רק הנחיה "F — המוסך של טורבו"; F פותח את מסך המוסך
 async function toGarage(page) {
   return ev(page, () => {
     const T = window.__TC3D;
@@ -111,9 +111,10 @@ async function toGarage(page) {
     T.api('ui').closePhone();
     P.teleport(g.x, g.z, Number.isFinite(g.heading) ? g.heading : 0);
     T.input.clear();
-    for (let i = 0; i < 40; i++) { T.step(10); if (T.api('economy').garageView().open && T.state().ui.phoneApp === 'garage') break; }
-    T.step(5);
-    return { open: T.api('economy').garageView().open, app: T.state().ui.phoneApp };
+    T.step(240); // 4 שנ' עומדים ליד המוסך
+    const auto = T.state().ui.phoneApp, place = T.state().ui.place;
+    T.input.tap('action'); T.step(5);
+    return { open: T.api('economy').garageView().open, app: T.state().ui.phoneApp, auto, place };
   });
 }
 
@@ -151,7 +152,8 @@ try {
 
   // מסך המוסך
   const g = await toGarage(page);
-  ok('עצירה במוסך פותחת את מסך המוסך', g.open && g.app === 'garage', JSON.stringify(g));
+  ok('עצירה במוסך לא פותחת כלום — רק הנחיה "F — המוסך של טורבו"', g.auto === null && g.place === 'garage', JSON.stringify(g));
+  ok('F ליד המוסך פותח את מסך המוסך', g.open && g.app === 'garage', JSON.stringify(g));
   s = await st(page);
   ok('מסך המוסך — data-mode=garage, פאנל רחב לכל הגובה', s.mode === 'garage' && fits(s) && s.rect.right - s.rect.left >= 420 && s.rect.bottom - s.rect.top > 900, JSON.stringify({ mode: s.mode, rect: s.rect }));
   await tabsPass(page, '1080_garage', 'מסך המוסך 1080');

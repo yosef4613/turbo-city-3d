@@ -345,7 +345,7 @@ async function real() {
     await L.page.waitForTimeout(3000);
     const raw = await lsGet('tc3d.save.auto');
     if (raw && raw !== before) { const b = JSON.parse(raw); if (b.systems.missions.done.includes('m02')) { auto = b; break; } }
-    if (waited % 15 === 0) await L.page.keyboard.press('KeyE'); // דילוג על שורה, כמו שחקן חסר סבלנות
+    if (waited % 15 === 0) await L.page.keyboard.press('KeyF'); // דילוג על שורה, כמו שחקן חסר סבלנות
   }
   await shot('real_m02_done');
   ok('רגיל: סוף m02 → שמירה אוטומטית עם m02 ב-done', !!auto, `אחרי ~${waited} שנ'`);

@@ -56,7 +56,7 @@ try {
     const a0 = await g.info();
     const rv0 = await trackRivals();
     await g.ev(() => { window.__TC3D.step(1); });
-    await g.tap('KeyF');
+    await g.tap('KeyE');
     await g.step(240);
     const a1 = await g.info();
     const rpos = await g.ev((ids) => ids.map((id) => { const v = window.__TC3D.api('vehicles').get(id); return v && [Math.round(v.x), Math.round(v.z), Math.round(Math.abs(v.speed) * 3.6)]; }), rv0);
@@ -112,7 +112,7 @@ try {
     ok('m06 נפילה למים: המשימה נכשלת "הרכב הושבת" + "נסה שוב"', f.failed.some((x) => x.code === 'wrecked') && /לנסות שוב/.test(f.choice || ''), fmt({ failed: f.failed, wet: s.wet, dmg: s.dmg, a: s.a && s.a.obj }));
     await g.shot('m06_e_water');
     // השחקן מנסה לצאת (F) וללכת
-    await g.tap('KeyF'); await g.step(120);
+    await g.tap('KeyE'); await g.step(120);
     const s2 = await g.info();
     // כל מה ששחקן ינסה: W, ‏A/D (סיבוב), ‏S, ‏Shift (ריצה), ‏Space (קפיצה) — 3 שנ' כל אחד
     const tries = [];
@@ -126,7 +126,7 @@ try {
     console.log('   F במים:', fmt({ mode: s2.mode, pos: s2.pos, water: s2.water }), '→ ניסיונות', tries.join(' | '), fmt({ mode: s3.mode, pos: s3.pos, water: s3.water, a: s3.a && s3.a.obj }));
     ok('m06 ברגל במים: אפשר לצאת מהמים (לא תקוע)', !s3.water, tries.join(' | '));
     // F שוב — חזרה לרכב הטבוע
-    await g.tap('KeyF'); await g.step(150);
+    await g.tap('KeyE'); await g.step(150);
     await g.page.keyboard.down('KeyW'); await g.step(180); await g.page.keyboard.up('KeyW');
     const s4 = await g.info();
     console.log('   F + W ברכב הטבוע:', fmt({ mode: s4.mode, pos: s4.pos, kmh: s4.kmh, water: s4.water }));

@@ -399,14 +399,14 @@ export async function play(g, o = {}) {
 export async function walkIn(g, vid) {
   const cur = await g.ev(() => window.__TC3D.api('player').vehicle());
   if (cur === vid) return true;
-  if (cur) { await g.tap('KeyF'); await g.step(90); }
+  if (cur) { await g.tap('KeyE'); await g.step(90); }
   const v = await g.ev((vid) => { const V = window.__TC3D.api('vehicles'), v = V.get(vid), p = window.__TC3D.api('player').position(); return v && { x: v.x, z: v.z, h: v.heading, d: Math.hypot(v.x - p.x, v.z - p.z) }; }, vid);
   if (!v) return false;
   await g.step(Math.min(600, Math.round((v.d / 5) * 60)));
   await g.ev((v) => window.__TC3D.api('player').teleport(v.x + Math.cos(v.h) * 2.4, v.z + Math.sin(v.h) * 2.4, 0), v);
   await g.step(10);
   for (let k = 0; k < 3; k++) {
-    await g.tap('KeyF'); await g.step(150);
+    await g.tap('KeyE'); await g.step(150);
     if ((await g.ev(() => window.__TC3D.api('player').vehicle())) === vid) return true;
   }
   return false;
