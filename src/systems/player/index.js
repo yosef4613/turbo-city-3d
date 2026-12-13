@@ -25,6 +25,7 @@ export default function createPlayer() {
   let state = 'drive'; // foot | enter | drive | exit
   let vid = null; // הרכב של השחקן (גם בזמן כניסה/יציאה)
   let controlEnabled = true;
+  let hiddenBy = false; // r3-cablecar: הדמות מוסתרת בזמן נסיעה ברכבל (היא בתוך הקרון, והמצלמה שם)
   let geo = null; // גאומטריית המושב של הרכב הנוכחי
   let seqT = 0, prevSeqT = 0; // זמן ברצף הכניסה/היציאה
   let approach = null; // נקודות דרך אל הדלת
@@ -343,6 +344,8 @@ export default function createPlayer() {
     exit: () => exit(),
     teleport,
     setControlEnabled(v) { controlEnabled = !!v; },
+    setHidden(v) { hiddenBy = !!v; },
+    hidden: () => hiddenBy,
     controlEnabled: () => controlEnabled,
     nearPois: () => [...near],
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
@@ -656,7 +659,7 @@ export default function createPlayer() {
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
       const placed = placeCharacter(alpha || 0);
       const cm = cameraMode();
-      char.mesh.visible = placed && !(cm === 'hood' && state === 'drive') && !fly;
+      char.mesh.visible = placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);

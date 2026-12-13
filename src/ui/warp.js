@@ -42,8 +42,17 @@ export function attachWarp(U) {
     const T = U.api('city', 'terminal');
     if (U.api('home', 'info')) top.push({ id: '@home_in', name: 'הבית מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('home') });
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
+    // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
+    const CC = U.api('city', 'cablecar');
+    if (CC && CC.stations) {
+      const S = CC.stations();
+      for (const [k, label] of [['top', 'הרכבל — התחנה העליונה (התצפית)'], ['bottom', 'הרכבל — התחנה התחתונה (פארק העיר)']]) {
+        const st = S[k]; if (!st) continue;
+        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה, F — כרטיס', go: () => goStation(st.door) });
+      }
+    }
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
-    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id) && !/^cablecar_/.test(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
     return { top, rest };
   }
 
@@ -59,6 +68,13 @@ export function attachWarp(U) {
     const h = r && Number.isFinite(r.heading) ? r.heading : heading || 0;
     U.api('player', 'teleport', tx, tz, h);
     U.emit('debug:warp', { x: tx, z: tz });
+  }
+
+  function goStation(d) {
+    leaveInteriors();
+    if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
+    U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0);
+    U.emit('debug:warp', { x: d.x, z: d.z });
   }
 
   function goInside(kind) {

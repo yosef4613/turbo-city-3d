@@ -16,6 +16,7 @@ import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { airportKeepOut, homeKeepOut } from './keepout.js';
+import { planCablecar } from '../../shared/cablecar.js';
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -222,12 +223,23 @@ export default function create() {
       const t0 = performance.now();
       world = await ctx.data.parts('world/world');
       validateWorld(world);
+      // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
+      let cableKeep = [];
+      try {
+        if (world && world.roads && Array.isArray(world.poi) && !world.cablecar) {
+          const cc = planCablecar(world);
+          for (const q of cc.poi) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+          world.cablecar = { line: cc.mapLine, pylons: cc.pylons.map((p) => [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10]), stations: cc.poi.map((q) => ({ id: q.id, name: q.name, x: q.x, z: q.z })) };
+          cableKeep = cc.keepOut;
+        }
+      } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
         masks = buildMasks(world);
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
+        for (const poly of cableKeep) masks.addKeepOut(poly);
         try {
           const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
           for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
