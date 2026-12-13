@@ -71,14 +71,12 @@ function builder() {
 // ---------- הצללית של דגם מהגאומטריה של vehicles ----------
 // עוברים על המשולשים של shell ו-glass ודוגמים NB חתכים לאורך הרכב: גובה עליון ותחתון, רוחב מתחת ומעל קו החלונות,
 // תחום הזכוכית, שמשה "עליונה" (קדמית/אחורית — נורמל כלפי מעלה), וצבע ממוצע של הצד ושל הגג (aPaint: צבע קבוע + מסכת צבע).
-function forTris(g, fn) {
-  const p = g.attributes.position, idx = g.index;
-  const n = idx ? idx.count : p.count;
-  for (let k = 0; k + 2 < n; k += 3) fn(idx ? idx.getX(k) : k, idx ? idx.getX(k + 1) : k + 1, idx ? idx.getX(k + 2) : k + 2);
-}
-function sampleProfile(o, L) {
-  const shell = o.children[0], glass = o.children[1];
-  const sg = shell && shell.isMesh ? shell.geometry : null, gg = glass && glass.isMesh ? glass.geometry : null;
+// סבב r2-perf1: הדגימה היא מחולל (yield כל SCAN_CHUNK משולשים) — העבודה הדחויה של prepare מתחלקת על פני כמה
+// פריימים בתקציב של core/idle.js, במקום משימה אחת של 15–40 מ"ש (בפעם הראשונה, לפני שה-JIT התחמם). אותו חישוב
+// בדיוק, באותו סדר — אותה צללית.
+const SCAN_CHUNK = 192;
+// sg / gg — הגאומטריות של הגוף והזכוכית (נלקחות מהרכב פעם אחת, בהתחלה)
+function* sampleProfile(sg, gg, L) {
   if (!sg || !sg.attributes.position || !sg.attributes.aPaint) return null;
   const S = {
     top: new Float32Array(NB).fill(-1e9), bot: new Float32Array(NB).fill(1e9), xlo: new Float32Array(NB), xhi: new Float32Array(NB),
@@ -102,9 +100,12 @@ function sampleProfile(o, L) {
     }
     return k;
   };
-  const scan = (g, fn) => {
-    const P = g.attributes.position;
-    forTris(g, (i0, i1, i2) => {
+  function* scan(g, fn) {
+    const P = g.attributes.position, idx = g.index;
+    const n = idx ? idx.count : P.count;
+    for (let k = 0, c = 0; k + 2 < n; k += 3) {
+      if (++c === SCAN_CHUNK) { c = 0; yield; }
+      const i0 = idx ? idx.getX(k) : k, i1 = idx ? idx.getX(k + 1) : k + 1, i2 = idx ? idx.getX(k + 2) : k + 2;
       const z0 = P.getZ(i0), z1 = P.getZ(i1), z2 = P.getZ(i2);
       const zmin = Math.min(z0, z1, z2), zmax = Math.max(z0, z1, z2);
       const b0 = binOf(zmin), b1 = binOf(zmax);
@@ -116,17 +117,17 @@ function sampleProfile(o, L) {
         const k = cut(P, i0, i1, i2, zc);
         if (k) fn(b, k, nx / nl, ny / nl, nz / nl, nl / 2, i0, i1, i2);
       }
-    });
-  };
+    }
+  }
   if (gg && gg.attributes.position) {
-    scan(gg, (b, k, nx, ny) => {
+    yield* scan(gg, (b, k, nx, ny) => {
       for (let j = 0; j < k; j++) { const y = pts[j * 2 + 1]; if (y < S.gb[b]) S.gb[b] = y; if (y > S.gt[b]) S.gt[b] = y; if (y > S.top[b]) S.top[b] = y; }
       // שמשה קדמית / אחורית (או גג זכוכית): פונה למעלה, לא לצד
       if (Math.abs(ny) > 0.25 && Math.abs(nx) < 0.6) S.gUp[b] = 1;
     });
   }
   const pa = sg.attributes.aPaint;
-  scan(sg, (b, k, nx, ny, nz, area, i0, i1, i2) => {
+  yield* scan(sg, (b, k, nx, ny, nz, area, i0, i1, i2) => {
     const belt = S.gt[b] > S.gb[b] + 0.06 ? S.gb[b] : 1e9;
     let ymid = 0;
     for (let j = 0; j < k; j++) {
@@ -161,9 +162,21 @@ function sampleProfile(o, L) {
 }
 
 // הצללית: חתכים בנקודות השבירה של קו הגג (דאגלס־פויקר) ובמעברי הזכוכית; בין חתכים — 4 פאות לכל צד
-function buildSilhouette(o, a, dbg = null) {
+// מחולל (ראו sampleProfile): כל מה שנקרא מהרכב (הגוף, הזכוכית, הפנסים, מיקומי הגלגלים) — נלקח בהתחלה, לפני ה-yield
+// הראשון: התוצאה זהה לבנייה ברגע ההתחלה גם אם הרכב זז, החליף רמת פירוט או נעלם בינתיים
+function* silhouetteGen(o, a, dbg = null) {
   const L = a.len, W = a.wid, H = a.hgt;
-  const S = sampleProfile(o, L);
+  const shell = o.children[0], glass = o.children[1];
+  const sg = shell && shell.isMesh ? shell.geometry : null, gg = glass && glass.isMesh ? glass.geometry : null;
+  let wheels = null;
+  for (const ch of o.children) if (ch.isInstancedMesh && ch.count >= 4) { wheels = ch; break; }
+  const wp = [];
+  if (wheels) {
+    const e = wheels.instanceMatrix.array;
+    for (let k = 0; k < Math.min(wheels.count, 8); k++) if (Math.abs(e[k * 16 + 12]) > 0.2 && e[k * 16 + 13] > 0.15) wp.push([e[k * 16 + 12], e[k * 16 + 13], e[k * 16 + 14]]);
+  }
+  const lg = o.children[3] && o.children[3].isMesh ? o.children[3].geometry : null;
+  const S = yield* sampleProfile(sg, gg, L);
   const B = builder();
   const zc = (b) => -L / 2 + ((b + 0.5) / NB) * L;
   const hasG = (b) => S.gt[b] > S.gb[b] + 0.06;
@@ -232,14 +245,7 @@ function buildSilhouette(o, a, dbg = null) {
     B.quad([-p[5], p[2], p[0]], [p[5], p[2], p[0]], [p[6], p[3], p[0]], [-p[6], p[3], p[0]], hasG(b) ? GLASS : sideC.c, fx(hasG(b) ? 0 : sideC.m), h);
     B.quad([-p[6], p[3], p[0]], [p[6], p[3], p[0]], [p[7], p[4], p[0]], [-p[7], p[4], p[0]], sideC.c, fx(sideC.m), h);
   }
-  // גלגלים: מהמופעים של vehicles (המרכז במערכת המקומית); בלי — לפי בסיס הגלגלים
-  let wheels = null;
-  for (const ch of o.children) if (ch.isInstancedMesh && ch.count >= 4) { wheels = ch; break; }
-  const wp = [];
-  if (wheels) {
-    const e = wheels.instanceMatrix.array;
-    for (let k = 0; k < Math.min(wheels.count, 8); k++) if (Math.abs(e[k * 16 + 12]) > 0.2 && e[k * 16 + 13] > 0.15) wp.push([e[k * 16 + 12], e[k * 16 + 13], e[k * 16 + 14]]);
-  }
+  // גלגלים: מהמופעים של vehicles (המרכז במערכת המקומית; wp — נאסף בהתחלה); בלי — לפי בסיס הגלגלים
   if (wp.length < 4) {
     wp.length = 0;
     const r = Math.min(0.5, H * 0.22), hw = W / 2 - 0.15;
@@ -260,7 +266,6 @@ function buildSilhouette(o, a, dbg = null) {
   }
   // פנסים: לפי הפנסים של vehicles (קבוצה 0 קדמי, 1 אחורי — LG ב-mesh_car), אחרת ליד קו החלונות
   const lb = [[1e9, -1e9, 1e9, -1e9], [1e9, -1e9, 1e9, -1e9]];
-  const lg = o.children[3] && o.children[3].isMesh ? o.children[3].geometry : null;
   if (lg && lg.attributes.aGrp) {
     const P = lg.attributes.position, G = lg.attributes.aGrp;
     for (let i = 0; i < P.count; i++) {
@@ -278,6 +283,11 @@ function buildSilhouette(o, a, dbg = null) {
     for (const s of [1, -1]) B.quad([s * e[0], e[2], z], [s * e[1], e[2], z], [s * e[1], e[3], z], [s * e[0], e[3], z], g ? TAIL : HEAD, [0, 0, g ? 2 : 1, 0], h);
   }
   return B.build();
+}
+// בנייה מלאה ברצף (בדיקות, ובלי ctx.defer)
+function buildSilhouette(o, a, dbg = null) {
+  const it = silhouetteGen(o, a, dbg);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
 }
 // דגם בלי גאומטריה מוכרת (גיבוי של vehicles): קופסה עם תא נוסעים
 function boxSilhouette(a) {
@@ -424,7 +434,9 @@ export function createFarCars({ ctx, root, isSiren }) {
         continue;
       }
       let gid = geoOf.get(a.type);
-      // צללית חדשה — אחת בכל פריים לכל היותר (מילישניות בודדות); עד אז הרכב נשאר מלא
+      // צללית שעוד לא מוכנה: נבנית במנות בעבודה הדחויה (prepare; r2-perf1 — לא בתוך הפריים) ועד אז הרכב נשאר מלא.
+      // בלי ctx.defer — כאן, אחת בכל פריים לכל היותר
+      if (gid === undefined && ctx.defer) { prepare(a); a.far = false; if (a.partMask) showParts(o, a, d2); continue; }
       if (gid === undefined && built >= 1) { a.far = false; if (a.partMask) showParts(o, a, d2); continue; }
       if (gid === undefined) { built++; gid = buildType(a.type, o, a); }
       _m.compose(p, o.quaternion, _one);
@@ -469,6 +481,9 @@ export function createFarCars({ ctx, root, isSiren }) {
   function buildType(type, o, dims) {
     let g = null;
     try { g = buildSilhouette(o, dims); } catch (e) { ctx.warn('traffic: צללית ' + type + ' — ' + e.message); }
+    return finishType(type, g, dims);
+  }
+  function finishType(type, g, dims) {
     const gid = addGeo(g || boxSilhouette(dims));
     geoOf.set(type, gid);
     return gid;
@@ -481,12 +496,27 @@ export function createFarCars({ ctx, root, isSiren }) {
     if (geoOf.has(type) || pending.has(type) || !ctx.defer || isSiren(type)) return;
     pending.add(type);
     const vid = a.vid, dims = { len: a.len, wid: a.wid, hgt: a.hgt, wb: a.wb, kind: a.kind };
-    ctx.defer(() => {
+    // r2-perf1: במנות — כל הרצה מקדמת את המחולל עד ה-deadline של העבודה הדחויה, ו-true מחזיר אותה לתור
+    let it = null;
+    ctx.defer((deadline) => {
+      if (geoOf.has(type)) { pending.delete(type); return false; }
+      if (!it) {
+        const V = ctx.api('vehicles');
+        const o = V && V.object3d ? V.object3d(vid) : null;
+        if (!o || o.children.length < 2) { pending.delete(type); return false; }
+        it = silhouetteGen(o, dims);
+      }
+      let g = null;
+      try {
+        for (;;) {
+          const r = it.next();
+          if (r.done) { g = r.value; break; }
+          if (performance.now() >= deadline) return true;
+        }
+      } catch (e) { ctx.warn('traffic: צללית ' + type + ' — ' + e.message); g = null; }
       pending.delete(type);
-      if (geoOf.has(type)) return;
-      const V = ctx.api('vehicles');
-      const o = V && V.object3d ? V.object3d(vid) : null;
-      if (o && o.children.length >= 2) buildType(type, o, dims);
+      if (!geoOf.has(type)) finishType(type, g, dims);
+      return false;
     }, { key: 'traffic-far:' + type, maxWaitMs: 1500 });
   }
 
