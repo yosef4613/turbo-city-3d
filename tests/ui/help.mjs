@@ -135,7 +135,8 @@ try {
   const c14 = await waitCard('m14');
   const t14 = await cardText();
   ok('הכרטיס של m14 מופיע', !!(c14.h.card && c14.h.card.visible && c14.h.card.id === 'm14'), JSON.stringify(c14));
-  ok('m14: הסיכום, רמפת העפר, ₪500, ניטרו 120 קמ"ש', /שבתאי מחשב קפיצה/.test(t14) && /רמפת העפר/.test(t14) && /₪500/.test(t14) && /120/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260));
+  // מהירות הקפיצה — מהנתונים (minSpeed של m14.s2; סבב 3: ‏60, היה 120)
+  ok('m14: הסיכום, רמפת העפר, ₪500, ניטרו + מהירות הקפיצה', /שבתאי מחשב קפיצה/.test(t14) && /רמפת העפר/.test(t14) && /₪500/.test(t14) && /ניטרו — \d+ קמ"ש/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260) + ' … ' + (t14.match(/ניטרו[^·]{0,30}/) || [''])[0]);
   const k14 = await kmh();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');
