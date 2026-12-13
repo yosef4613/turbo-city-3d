@@ -63,10 +63,14 @@ const talk = {
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   begin(M, s, st, E) {
+    // שורות של המשימה עוד מתנגנות — השיחה מתחילה רק אחריהן (ב-tick), כדי שהקולות לא ייערמו
+    if (E.busy(M)) { st.pending = true; return; }
+    st.pending = false;
     st.playing = true;
     // קטע מצולם (הדלקת המגדלור, m30.s3): קודם רואים אותו — השיחה מתחילה רק אחריו (דוח ch4-6: converse החליף את המצלמה מיד)
     if (s.cinematic && !st.cineDone) { E.cinematic(s.cinematic); st.cineT = 6.2; return; }
-    const g = { kind: s.kind || 'scene', lines: s.lines || [] };
+    // npc: false — השיחה בלי דמות מול יוסף (קול וכתוביות בלבד)
+    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
     E.say(M, g, () => { st.finished = true; });
@@ -79,6 +83,7 @@ const talk = {
   },
   tick(M, s, st, E, dt) {
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
+    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
     return st.finished ? 'done' : null;
   },
   objective(M, s, st) { return st.waitInteract ? 'F — ' + s.objective : s.objective; },

@@ -59,7 +59,8 @@ export function createEngine(ctx, story, acts) {
   const stats = { ms: 0, max: 0 };
   let markerIds = new Set();
 
-  const comms = createComms({ api, chars: story.chars, fast });
+  // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv });
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
   function env() {
@@ -238,6 +239,7 @@ export function createEngine(ctx, story, acts) {
   // שיחת scene עם דמות שקיימת ב-npc_looks — הדמות מופיעה במקום שלה (או מול יוסף), פונה אליו ומדברת (npc.converse:
   // מצלמה, קול, כתוביות). ריבי — רק בטלפון ובקול (חוק קבוע); מרדכי — באולפן, ברדיו או בשיחה; יוסף — לא דמות.
   const NO_NPC = new Set(['yosef', 'rivi', 'mordechai', 'client']);
+  const REMOTE_NOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/; // כמו converse.js
   const npcLooks = (acts.npcLooks && acts.npcLooks.characters) || {};
   const npcOurs = new Map(); // char → זמן יצירה (כדי לסלק כשמתרחקים, ולא יותר מ-2)
   let npcConv = null; // {handle, onDone, m}
@@ -246,7 +248,8 @@ export function createEngine(ctx, story, acts) {
   }
   function npcSpeaker(lines) {
     // הדמות הראשונה שיש לה מראה (מנשה — אין; שמואל לידו — יש)
-    const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char]);
+    // שורה "בטלפון / בקשר / בשידור / מרחוק" — הדובר לא בסצנה (r3-voice: גדעון ב-m17, שבתאי ב-m20/m24)
+    const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char] && !REMOTE_NOTE.test(String(x.note || '')));
     return l ? l.char : null;
   }
   // המקום של הדמות: הקרוב לשחקן מבין הבית שלה וה-alt (זאב — בטרמינל ב-m01); רחוק מכולם — מול יוסף
@@ -265,7 +268,7 @@ export function createEngine(ctx, story, acts) {
   function npcConverse(m, g, onDone) {
     const N = npcApi();
     const group = asGroup(g);
-    if (!N || !group || (group.kind || 'scene') !== 'scene') return false;
+    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false)) return false;
     const ch = npcSpeaker(group.lines);
     if (!ch) return false;
     // לא יותר משתי דמויות בבת אחת
@@ -276,7 +279,7 @@ export function createEngine(ctx, story, acts) {
     // הבית של הדמות רחוק (CH2-D01: שוקי בטיילת 231 מ', שמואל בבית החולים 1.45 ק"מ) — npc מציב אותה מול יוסף, על המדרכה
     const me = readPos();
     const at = { x: me.x, z: me.z, heading: me.heading };
-    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text })), poi ? { poi, at } : { at });
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note })), poi ? { poi, at } : { at });
     if (!handle) return false;
     npcOurs.set(ch, t);
     if (handle.done) { if (onDone) onDone(); return true; }

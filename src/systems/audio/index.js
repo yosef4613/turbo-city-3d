@@ -171,7 +171,9 @@ export default function create() {
     if (stream) stream.setDuck(on, flashOn);                         // השידור החי: יורד בדיבור, ועמוק במבזק / פרסומת
     if (!A) return;
     const t = A.ac.currentTime;
-    A.duckG.gain.setTargetAtTime(flashOn ? 0.06 : on ? 0.3 : 1, t, on || flashOn ? 0.08 : 0.45);
+    // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
+    const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
+    A.duckG.gain.setTargetAtTime(flashOn ? 0.06 : talkItem ? 0.02 : on ? 0.3 : 1, t, on || flashOn ? 0.08 : 0.45);
     A.S.subLevel('env', on && mode === 'play' ? 0.7 : mode === 'play' ? 1 : A.S.sub.env.gain.value, 0.3);
   }
 
@@ -197,6 +199,7 @@ export default function create() {
 
   /* ---------- השדרן ---------- */
   function onSongStart(cid) {
+    if (speakOn) duck(true);                                         // חזרה לשיר — הדאק הרגיל
     if (cid === 'kol_turbo' && kt) setTimeout(() => { if (kt) kt.songStart(); }, 0);   // פודקאסט זמין שוב — לוקחים את השידור בתחילת השיר
     const id = visOf(cid), s = stOf(id);                            // המלחין כגיבוי — בשם התחנה שהשחקן שומע
     ctx.emit('radio:ticker', { text: `${s ? s.name : id}${s && s.freq ? ' ' + s.freq : ''} · ${radio.nowPlaying() ? radio.nowPlaying().title : ''}`, station: id, kind: 'song' });
@@ -209,6 +212,7 @@ export default function create() {
   }
   /* קטע מוקלט מתחיל ברדיו (תוכנית / פרסומת / ג׳ינגל של תוכנית) → מסך הרדיו */
   function onItemStart(id, it) {
+    if (speakOn) duck(true);                                         // קטע דיבור מתחיל בזמן דיבור של משימה — יורד עמוק
     if (it.kind === 'jingle' && it.prev && it.prev.show) return;     // ג׳ינגל הסיום — הכותרת כבר על המסך
     ctx.emit('radio:nowplaying', { station: id, title: it.title, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
     if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
