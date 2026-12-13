@@ -14,6 +14,7 @@ import { buildHotel } from './hotel.js';
 import { buildWalkways } from './walkway.js';
 import { buildCars } from './cars.js';
 import { buildBarriers } from './barrier.js';
+import * as PLAN from '../terminal/plan.js';
 import { makePlan, schedule } from '../terminal/plan.js';
 import { createBoard, signGeometry } from '../terminal/labels.js';
 
@@ -96,7 +97,8 @@ export function buildLandside(L, world, env, ctx) {
     halos,
     board: () => board,
     flights: () => flights,
-    setFlights(list) { flights = list; if (board && board.setFlights) board.setFlights(list); },
+    // טיסות אמיתיות (מכונה 27: האירוע airport:flights → plan.liveFlights): מחליפים את תוכן המערך שהלוח קורא ממנו, ומציירים מחדש
+    setFlights(list) { if (!flights || !Array.isArray(list)) return; flights.splice(0, flights.length, ...list); lastMin = -1; },
     barriers: () => (barriers ? barriers.state() : []),
     stats: () => ({ cars: cars.count, carMeshes: cars.meshes, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
     lot: () => lotFree(S, (ctx.clock && ctx.clock.tod) || 12),
@@ -127,5 +129,9 @@ export function buildLandside(L, world, env, ctx) {
     lastT = t;
   }
   api.frame = frame;
+  // חיבור לטיסות האמיתיות כשיש: plan.liveFlights (ענף r3-airport-ground, ייכנס ל-main ב-v2.0.5) — עד אז הלוח מציג את לוח הזמנים הקבוע
+  try {
+    if (typeof PLAN.liveFlights === 'function' && ctx.on) ctx.on('airport:flights', (e) => { try { const l = PLAN.liveFlights(e, (ctx.clock && ctx.clock.tod) || 12); if (l) api.setFlights(l); } catch { /* */ } });
+  } catch { /* */ }
   return api;
 }
