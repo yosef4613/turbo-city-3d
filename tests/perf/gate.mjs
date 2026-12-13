@@ -245,7 +245,7 @@ for (const kind of ['limit', 'target']) {
   }
 }
 
-console.log(`שער ביצועים — low, ${TODS.length > 1 ? 'יום ולילה' : 'יום'}, ${STOPS.length} תחנות × ${STEPS} צעדים · כיול ${num(calibMs)} מ"ש (מקדם ${num(k)})`);
+console.log(`שער ביצועים — ${Q}, ${TODS.length > 1 ? 'יום ולילה' : 'יום'}, ${STOPS.length} תחנות × ${STEPS} צעדים · כיול ${num(calibMs)} מ"ש (מקדם ${num(k)})`);
 for (const run of runs) {
   console.log(`\n— ${run.tod}:00 · תוכניות שיידר ${run.programs}${run.pageErrors.length ? ' · שגיאות: ' + run.pageErrors.join(' | ') : ''}`);
   for (const s of run.stops) {
