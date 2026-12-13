@@ -34,8 +34,14 @@ export const VEH = {
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-/** הגאומטריה של מטוס מסוג type (במערכת המטוס) */
+/** הגאומטריה של מטוס מסוג type (במערכת המטוס) — מחושבת פעם אחת לכל סוג */
+const SHAPES = new Map();
 export function shapeOf(type) {
+  let S = SHAPES.get(type);
+  if (!S) { S = makeShape(type); SHAPES.set(type, S); }
+  return S;
+}
+function makeShape(type) {
   const I = PLANE_INFO[type] || PLANE_INFO['AC-NB-01'], E = EXTRA[type] || EXTRA['AC-NB-01'];
   const R = I.fw / 2, H = I.span / 2, nz = I.noseZ, L = I.L;
   const zLE = I.mainZ - 0.6 * E.wc, zTEr = I.mainZ + 0.45 * E.wc, zTEt = zLE + E.sw + E.tc;
