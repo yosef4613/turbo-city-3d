@@ -9,6 +9,7 @@ import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
+import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -95,14 +96,20 @@ const deliver = {
       const role = M.id === 'm04' ? 'radio_van' : 'broken_car';
       st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
     }
+    // נוסע / מטופל אמיתי: מחכה על המדרכה, נכנס לרכב, יושב בו ויוצא ביעד (jobs/riders_story.js)
+    if (st.person) storyRiders.enter(M, s, st, E);
   },
+  exit(M, s, st, E) { if (st.rd) storyRiders.exit(M, s, st, E); },
   tick(M, s, st, E, dt) {
     const p = E.pos();
     const r = s.radius || 15;
     if (st.phase === 'pickup') {
       if (!st.pick) return 'done';
-      const tp = st.towVid ? E.vehicle(st.towVid) || st.pick : st.pick;
-      if (D(p, tp) <= (st.tow ? 14 : r) && (!(st.person || st.tow) || p.kmh < 14) && (!st.tow || p.vid)) {
+      // נוסע שרואים — מחכה על המדרכה של הכביש הקרוב (לא באמצע כיכר / מתחם): עוצרים לידו
+      const tp = st.towVid ? E.vehicle(st.towVid) || st.pick : st.rd ? st.rd.spot : st.pick;
+      const there = D(p, tp) <= (st.tow ? 14 : st.rd ? Math.min(r, 12) : r) && (!(st.person || st.tow) || p.kmh < 14) && (!st.tow || p.vid);
+      // עם נוסעים שרואים — ממשיכים רק כשהם ישבו ברכב
+      if (st.rd ? storyRiders.pickup(M, s, st, E, dt, there) : there) {
         st.phase = 'drop';
         st.t0 = M.t;
         st.d0 = Math.max(50, D(p, st.drop || p));
@@ -132,7 +139,9 @@ const deliver = {
     if (!st.mid && st.drop && D(p, st.drop) < st.d0 / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     const maxD = s.maxDamage ?? (s.fragile ? 75 : null);
     if (maxD != null && st.dmg > maxD) return { fail: 'damage' };
-    if (!st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
+    if (st.alighting || !st.drop || (D(p, st.drop) <= r && (!(st.person || st.tow) || p.kmh < 16))) {
+      // הנוסעים יוצאים מהרכב לפני שהצעד נגמר
+      if (st.rd && !storyRiders.dropoff(M, s, st, E, dt)) { st.alighting = true; return null; }
       if (st.tow && st.towVid) E.api('vehicles').detachTow(p.vid);
       st.timeLeft = s.time ? s.time - (M.t - st.t0) : null;
       return 'done';
@@ -163,6 +172,7 @@ const deliver = {
   target(M, s, st, E) {
     if (st.phase === 'pickup') {
       const tp = st.towVid ? E.vehicle(st.towVid) : null;
+      if (st.rd && st.rd.spot) return { ...st.pick, x: st.rd.spot.x, z: st.rd.spot.z, radius: Math.min(s.radius || 15, 12) };
       return tp ? { x: tp.x, z: tp.z, radius: 14 } : st.pick && { ...st.pick, radius: s.radius || 15 };
     }
     return st.drop && { ...st.drop, radius: s.radius || 15 };
@@ -170,7 +180,7 @@ const deliver = {
   objective(M, s, st, E) {
     let o = s.objective;
     if (st.phase === 'pickup' && (st.tow || st.person) && E) {
-      const tp = st.towVid ? E.vehicle(st.towVid) : st.pick;
+      const tp = st.towVid ? E.vehicle(st.towVid) : st.rd ? st.rd.spot : st.pick;
       if (tp && D(E.pos(), tp) < 60) o += st.tow ? ' · עצור ליד הרכב — הוא יתחבר לבד' : ' · עצור לידו';
     }
     if (st.phase === 'drop') {
