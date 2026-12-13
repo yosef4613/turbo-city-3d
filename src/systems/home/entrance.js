@@ -114,7 +114,7 @@ export function buildEntrance({ door, sign }) {
     const pt = plateTexture(); if (pt) texs.push(pt);
     const plateM = add(new THREE.MeshBasicMaterial({ map: pt, color: 0xffffff, toneMapped: false }));
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), plateM);
-    plate.position.set(0.85, 1.42, 0.03); // מתחת לפנס הימני (בצד השמאלי יש חלון)
+    plate.position.set(0.85, 1.42, 0.19); // מתחת לפנס הימני (בצד השמאלי יש חלון)
     dg.add(plate);
     dg.userData.plate = plateM;
     root.add(dg);
