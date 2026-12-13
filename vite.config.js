@@ -123,6 +123,10 @@ export default defineConfig({
             { name: 'postfx', test: /node_modules[\\/]postprocessing[\\/]/, priority: 20 },
             { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
+            // גרסה 2 (r3-mall): המותגים והקבוצות (quarry) שמשותפים ל-game ול-city — קובץ משלהם (כמו קודם); בתוך game הם נכנסו למעגל ה-import
+            { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
+            // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
+            { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
