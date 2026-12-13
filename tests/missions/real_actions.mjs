@@ -196,6 +196,7 @@ try {
     }, [C.id, C.stage || 0]);
     const keys = [];
     const forcedStops = [];
+    await page.setViewportSize({ width: 960, height: 540 });
     for (const S of C.stops) {
       const r = await page.evaluate(({ id, S }) => {
         const T = window.__TC3D, M = T.api('missions');
@@ -211,6 +212,8 @@ try {
       let why; try { why = r.solved ? S.check(r.state) : 'לא הגיע לנקודה: ' + (S.step || '') + ' ' + (S.phase || ''); } catch (e) { why = 'מצב: ' + JSON.stringify(r.state).slice(0, 200); }
       ok(`${C.id}: ${S.shot} (${r.at})`, !why, why);
     }
+    // סוף המשימה בלי צילומים — בחלון קטן (כל צעד מצייר פריים; בציור בתוכנה זה היקר)
+    await page.setViewportSize({ width: 192, height: 108 });
     const fin = await page.evaluate(({ id, seq0 }) => {
       const T = window.__TC3D, M = T.api('missions');
       const r = window.__solveMission(id, { noStart: true });
