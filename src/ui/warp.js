@@ -1,6 +1,6 @@
 // F4 — "קפיצה למקום" לבדיקה: רשימת כל המקומות בעיר (world.pois), חיפוש, ולחיצה מעבירה את השחקן (ואת הרכב, אם הוא נוהג)
 // לכביש הקרוב למקום. בלי לייבא קוד של העיר (רק דרך U.api) — כדי לא ליצור מעגל מודולים.
-// פנים: "הבית מבפנים" / "הטרמינל מבפנים" — קופצים לדלת ונכנסים.
+// פנים: "הקניון מבפנים" / "הבית מבפנים" / "הטרמינל מבפנים" — קופצים לדלת ונכנסים.
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
@@ -39,7 +39,8 @@ export function attachWarp(U) {
   function entries() {
     const P = pois(), byId = new Map(P.map((p) => [p.id, p]));
     const top = [];
-    const T = U.api('city', 'terminal');
+    const T = U.api('city', 'terminal'), M = U.api('city', 'mall');
+    if (M && M.door) top.push({ id: '@mall_in', name: 'הקניון מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('mall') });
     if (U.api('home', 'info')) top.push({ id: '@home_in', name: 'הבית מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('home') });
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
@@ -50,6 +51,7 @@ export function attachWarp(U) {
   function leaveInteriors() {
     try { if (U.api('home', 'inside')) U.api('home', 'exit'); } catch { /* */ }
     try { const T = U.api('city', 'terminal'); if (T && T.inside && T.inside()) T.exit(); } catch { /* */ }
+    try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
   }
 
   function jump(x, z, heading) {
@@ -69,6 +71,13 @@ export function attachWarp(U) {
       if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
       U.api('player', 'teleport', inf.door.x, inf.door.z, inf.door.heading || 0);
       setTimeout(() => { try { U.api('home', 'enter'); } catch { /* */ } }, 400);
+    } else if (kind === 'mall') {
+      const M = U.api('city', 'mall');
+      if (!M || !M.door) return;
+      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
+      const d = M.door();
+      U.api('player', 'teleport', d.x, d.z, 0);
+      setTimeout(() => { try { M.enter(); } catch { /* */ } }, 600);
     } else {
       const T = U.api('city', 'terminal');
       if (!T || !T.door) return;

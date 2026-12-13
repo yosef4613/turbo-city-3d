@@ -313,6 +313,18 @@ try {
   ok('כניסה ויציאה חוזרות — בלי דליפה (גאומטריות, ואין שאריות בסצנה)', s12.inside && s12.g1 <= s12.g0 && s12.left === 0, `${s12.g0} → ${s12.g1} · שאריות ${s12.left}`);
   ok('התיק נשמר (city.save כולל את הקניות)', s12.bag >= 2 && s12.saved === s12.bag, `${s12.bag} פריטים`);
 
+  // ---------- 13) F4 (קפיצה למקום): "הקניון מבפנים" בראש הרשימה — קופץ לדלת ונכנס; קפיצה אחרת יוצאת מהקניון ----------
+  await page.keyboard.press('F4'); await page.waitForTimeout(300);
+  const f4 = await page.evaluate(() => [...document.querySelectorAll('div[dir=rtl] button')].map((x) => x.firstChild.textContent));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('div[dir=rtl] button')].find((x) => x.firstChild.textContent === 'הקניון מבפנים'); if (b) b.click(); });
+  await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return window.__H.m().inside(); }, null, { timeout: 120000, polling: 300 }).catch(() => null);
+  const f4in = await page.evaluate(() => window.__H.m().inside());
+  await page.keyboard.press('F4'); await page.waitForTimeout(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('div[dir=rtl] button')].find((x) => x.firstChild.textContent === 'כיכר העיר'); if (b) b.click(); });
+  await page.waitForTimeout(500);
+  const f4out = await page.evaluate(() => { window.__TC3D.step(3); return window.__H.m().state(); });
+  ok('F4: "הקניון מבפנים" ראשון ברשימה, נכנס; קפיצה אחרת יוצאת מהקניון', f4[0] === 'הקניון מבפנים' && f4in && f4out === 'out', `${f4.slice(0, 3).join(' | ')} · בפנים ${f4in} · אחר כך ${f4out}`);
+
   const sysErr = await page.evaluate(() => window.__TC3D.errors());
   const errs = errors.filter((e) => !/GL Driver|GPU stall|ReadPixels/.test(e));
   ok('אין שגיאות', !errs.length && !Object.keys(sysErr || {}).length, errs.slice(0, 3).join(' | ') + ' ' + JSON.stringify(sysErr));
