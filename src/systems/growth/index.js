@@ -1,0 +1,289 @@
+// מוסך טורבו גדל (growth) — מכונה 27, גרסה 2 סבב 3. התוכנית: docs/v2/GARAGE_GROWTH_PLAN.md. הנתונים: data/garage/growth.json.
+// חמישה שלבים: המוסך של זאב → שיפוץ והרחבה → הסניף (תחנת החילוץ) → המתחם החדש (מעבר) → מטה צוות טורבו.
+// כל שלב נפתח אחרי משימה בסיפור (missions.isDone), בכסף (economy.spend) ובמוניטין (economy.career / jobs). אחרי הקנייה —
+// אתר בנייה לכמה שעות משחק, ואז השלב נפתח. שלב 4 מעביר את ה-POI ‏garage_turbo למתחם (world שואלת את pois() — כמו player_home),
+// כך שכל המשימות, הגרר, זאב/שבתאי/יוני ואפליקציית המוסך עוברים איתו בלי לערוך אף משימה.
+// הכנסה לשעת משחק (clock:hour), תוספת לשכר עבודות הצוות (job:completed), מדד "טורבו מול מגה", הודעות בטלפון (טקסט בלבד),
+// והצי בצבעי טורבו ברחובות (fleet.js, traffic.spawnAi). הבניינים — world3d.js (נטען ב-import(), קובץ משלו).
+// ?growth=N — קפיצה לשלב N (בדיקות / הבעלים).
+import { createFleet } from './fleet.js';
+import { interiorPlaces } from './frames.js';
+
+export const GROWTH_API = ['stage', 'info', 'stages', 'invest', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
+
+export default function create() {
+  let ctx = null, cfg = null;
+  // ---- המצב (נשמר) ----
+  let stage = 1;
+  let build = null;            // {stage, until (שעת משחק מוחלטת)} — אתר בנייה
+  const seen = new Set();      // הודעות שכבר נשלחו (ready:N, opened:N, overtake…)
+  let earned = 0, bonusPaid = 0;
+  // ---- ריצה ----
+  let world3d = null, w3dLoading = false, w3dFailed = false;
+  let fleet = null;
+  let interiors = null; // מנוע הפנים (interior/core.js): נכנסים ברגל לכל שלב
+  let tick = 0;
+  let poiKey = '';
+  let lastHour = null;
+  let forced = 0;
+
+  const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
+  const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
+  const absHour = () => (ctx.clock.day - 1) * 24 + ctx.clock.tod;
+  const S = (n) => (cfg ? cfg.stages.find((s) => s.id === n) : null);
+  const lot = () => (cfg ? cfg.lots[cfg.lot] || cfg.lots.A : null);
+  const fmt = (t, o) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (o[k] != null ? o[k] : m));
+  const missionsOk = () => (ctx.status ? ctx.status('missions') === 'ok' : true);
+  const freeRoam = () => !ctx.test && !missionsOk();
+  const isDone = (id) => !id || freeRoam() || !!call('missions', 'isDone', id);
+  const rank = () => { const c = call('economy', 'career'); return c && Number.isFinite(c.rank) ? c.rank : 1; };
+  const jobsDone = () => { const j = call('economy', 'jobs'); return Array.isArray(j) ? j.reduce((n, x) => n + (x.count || 0), 0) : 0; };
+  const money = () => { const m = call('economy', 'money'); return Number.isFinite(m) ? m : 0; };
+  const RANKS = ['מתחיל', 'מקצוען', 'ותיק', 'מומחה', 'אגדה'];
+  const missionTitle = (id) => { const l = call('missions', 'list'); const m = Array.isArray(l) ? l.find((x) => x.id === id) : null; return m ? m.title : id; };
+  const activeMission = () => !!call('missions', 'active');
+
+  function msg(from, key, o = {}, once = key) {
+    if (once && seen.has(once)) return;
+    if (once) seen.add(once);
+    const text = fmt(cfg.messages[key], o);
+    if (!text) return;
+    call('ui', 'phoneMessage', from, text, { app: 'team' });
+  }
+
+  // ---------- המדד: טורבו מול מגה ----------
+  function index() {
+    const s = S(stage) || { score: 10 };
+    const js = Math.min(cfg.jobScore.max, Math.floor(jobsDone() / cfg.jobScore.per));
+    let mega = cfg.mega.base;
+    for (const [id, d] of Object.entries(cfg.mega.drops)) if (call('missions', 'isDone', id)) mega -= d;
+    const turbo = s.score + js;
+    return { turbo, mega, passed: turbo > mega, stage, jobs: js };
+  }
+
+  // ---------- התנאים לשלב הבא ----------
+  function status(n) {
+    const s = S(n);
+    if (!s) return null;
+    const owned = stage >= n;
+    const building = !!(build && build.stage === n);
+    const reasons = [];
+    if (!owned && !building) {
+      if (n !== stage + 1) reasons.push('קודם השלב הקודם');
+      if (!isDone(s.after)) reasons.push(`נפתח אחרי המשימה "${missionTitle(s.after)}"`);
+      if (rank() < s.rank) reasons.push(`דרגת הצוות: ${RANKS[s.rank - 1] || s.rank}`);
+      if (jobsDone() < s.jobs) reasons.push(`${s.jobs} עבודות צוות (עשית ${jobsDone()})`);
+      if (build) reasons.push('בנייה אחרת עוד לא נגמרה');
+      if (money() < s.price) reasons.push(`חסרים ${s.price - money()} ₪`);
+    }
+    return {
+      id: s.id, key: s.key, name: s.name, short: s.short, desc: s.desc, price: s.price, income: s.income, jobBonus: s.jobBonus, fleet: s.fleet,
+      bays: s.bays, totalBays: s.totalBays, area: s.area, height: s.height, rooms: s.rooms,
+      after: s.after, afterTitle: missionTitle(s.after), rank: s.rank, rankName: RANKS[s.rank - 1] || '', jobs: s.jobs,
+      owned, building, until: building ? Math.round(build.until * 100) / 100 : null,
+      hoursLeft: building ? Math.max(0, Math.round((build.until - absHour()) * 10) / 10) : null,
+      can: !owned && !building && reasons.length === 0, reasons,
+    };
+  }
+
+  function invest(n = stage + 1) {
+    const st = status(n);
+    if (!st || !st.can) return { ok: false, reasons: st ? st.reasons : ['אין שלב כזה'] };
+    const s = S(n);
+    if (s.price > 0) {
+      const ok = call('economy', 'spend', s.price, 'garage:growth:' + s.key);
+      if (ok === false) return { ok: false, reasons: ['אין מספיק כסף'] };
+    }
+    if (s.build > 0) {
+      build = { stage: n, until: absHour() + s.build };
+      ctx.emit('growth:building', { stage: n, until: build.until });
+      msg('rivi', 'started', { name: s.name, hours: s.build }, null);
+      refresh3d();
+    } else complete(n);
+    return { ok: true, stage: n, building: !!build };
+  }
+
+  function complete(n) {
+    const prev = stage;
+    stage = Math.max(stage, n);
+    if (build && build.stage <= n) build = null;
+    ctx.emit('growth:stage', { stage, prev });
+    const s = S(stage);
+    msg('rivi', 'opened', { name: s.name }, 'opened:' + stage);
+    if (stage >= 4 && prev < 4) {
+      msg('rivi', 'moved', { lot: lot().name }, 'moved');
+      msg('zeev', 'zeev', {}, 'zeev');
+    }
+    syncPois(true);
+    refresh3d();
+    if (fleet) fleet.setCount(s.fleet || 0);
+    checkOvertake();
+  }
+
+  function checkOvertake() {
+    const ix = index();
+    if (ix.passed && !seen.has('overtake')) { msg('rivi', 'overtake', {}, 'overtake'); ctx.emit('growth:overtake', ix); refresh3d(); }
+  }
+
+  // ---------- ה-POI ----------
+  // garage_turbo — רק משלב 4 (המתחם); turbo_branch — משלב 3
+  function pois() {
+    const out = [];
+    if (!cfg) return out;
+    if (stage >= 3) {
+      const b = cfg.branch, f = [Math.sin(b.heading), -Math.cos(b.heading)];
+      out.push({ id: b.id, kind: 'place', name: b.name, x: r1(b.x + f[0] * (b.d / 2 + 4)), z: r1(b.z + f[1] * (b.d / 2 + 4)), heading: wrap(b.heading + Math.PI), building: null });
+    }
+    if (stage >= 4) {
+      const L = lot(), f = [Math.sin(L.heading), -Math.cos(L.heading)];
+      // נקודת ההגעה: על הרחבה מול האולם (במרכז המגרש, קצת לפנים) — פונה אל האולם
+      out.push({ id: 'garage_turbo', kind: 'place', name: 'המוסך של טורבו', x: r1(L.x + f[0] * 4), z: r1(L.z + f[1] * 4), heading: wrap(L.heading + Math.PI), radius: 22, building: null });
+    }
+    return out;
+  }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const wrap = (h) => { h %= Math.PI * 2; return h < 0 ? h + Math.PI * 2 : h; };
+  function syncPois(force) {
+    const key = JSON.stringify(pois());
+    if (!force && key === poiKey) return;
+    poiKey = key;
+    ctx.emit('growth:poi', { pois: pois(), stage });
+  }
+
+  // ---------- הבניינים ----------
+  function refresh3d() {
+    if (world3d) { try { world3d.set(view()); } catch (e) { w3dFailed = true; ctx.warn && ctx.warn('growth', e && e.message); } return; }
+    if (w3dLoading || w3dFailed) return;
+    w3dLoading = true;
+    import('../city/growth/world3d.js').then((m) => {
+      world3d = m.createGrowthWorld(ctx);
+      world3d.set(view());
+    }).catch((e) => { w3dFailed = true; ctx.warn && ctx.warn('growth', e && e.message); }).finally(() => { w3dLoading = false; });
+  }
+  const view = () => ({ stage, build: build ? { stage: build.stage, t: buildT() } : null, lot: lot(), branch: cfg.branch, annex: cfg.annex, overtake: seen.has('overtake') });
+  const buildT = () => { if (!build) return 0; const s = S(build.stage); const tot = (s && s.build) || 1; return Math.max(0, Math.min(1, 1 - (build.until - absHour()) / tot)); };
+
+  // ---------- אירועים ----------
+  function onHour() {
+    const h = absHour();
+    if (lastHour == null) { lastHour = h; return; }
+    const n = Math.max(0, Math.min(24, Math.round(h - lastHour)));
+    lastHour = h;
+    const s = S(stage);
+    if (s && s.income > 0 && n > 0) { const v = s.income * n; earned += v; call('economy', 'add', v, 'garage:growth:income'); }
+  }
+  function onJob(e) {
+    const s = S(stage);
+    if (!e || !s || !(s.jobBonus > 0) || !(e.pay > 0)) return;
+    const v = Math.round(e.pay * s.jobBonus);
+    if (v > 0) { bonusPaid += v; call('economy', 'add', v, 'garage:growth:bonus'); }
+  }
+  function onMission() {
+    // שלב חדש נפתח לקנייה → הודעה מריבי (פעם אחת לשלב)
+    const n = stage + 1;
+    const st = status(n);
+    if (st && isDone(st.after) && !seen.has('ready:' + n)) msg('rivi', 'ready', { name: st.name }, 'ready:' + n);
+    if (n === 4 && isDone(S(4).after)) msg('gideon', 'gideon', {}, 'gideon');
+    checkOvertake();
+  }
+
+  function finishBuildIfDue(force) {
+    if (!build) return false;
+    if (!force && absHour() < build.until) return false;
+    // המעבר (שלב 4) מחכה שהמשימה הפעילה תיגמר — שהיעד לא יזוז באמצע
+    if (!force && build.stage === 4 && activeMission()) return false;
+    complete(build.stage);
+    return true;
+  }
+
+  const api = {
+    stage: () => stage,
+    info: () => ({ stage, build: build ? { ...status(build.stage) } : null, next: status(stage + 1), cur: status(stage), money: money(), rank: rank(), rankName: RANKS[rank() - 1] || '', jobs: jobsDone(), index: index(), earned, bonusPaid, lot: lot() ? { ...lot() } : null }),
+    stages: () => (cfg ? cfg.stages.map((s) => status(s.id)) : []),
+    invest: (n) => invest(n),
+    pois: () => pois(),
+    poi: (id) => pois().find((p) => p.id === id) || null,
+    index: () => index(),
+    lot: () => (lot() ? { ...lot() } : null),
+    // לבדיקות: מה בנוי בעולם (מ-world3d)
+    site: () => (world3d ? world3d.info() : { loading: w3dLoading, failed: w3dFailed }),
+    // לבדיקות / ?growth: קפיצה לשלב (בלי כסף ובלי בנייה)
+    setStage(n) {
+      n = Math.max(1, Math.min(5, Math.round(n) || 1));
+      build = null;
+      const prev = stage;
+      stage = n;
+      ctx.emit('growth:stage', { stage, prev, forced: true });
+      syncPois(true);
+      refresh3d();
+      if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
+      return stage;
+    },
+    finishBuild: () => finishBuildIfDue(true),
+    fleet: () => (fleet ? fleet.info() : null),
+    // הפנים: inside/state/place/places/enter(id)/exit/pos/walkTo/blocked/actions/run/info
+    interior: () => (interiors ? interiors.api : null),
+  };
+
+  return {
+    id: 'growth',
+    needs: ['world', 'economy'],
+    async init(c) {
+      ctx = c;
+      cfg = await ctx.data.json('garage/growth.json');
+      if (!cfg || !Array.isArray(cfg.stages)) throw new Error('growth.json חסר');
+      fleet = createFleet(ctx);
+      try {
+        const H = (x, z) => { const W = A('world'); const v = W && W.heightAt ? W.heightAt(x, z) : 0; return Number.isFinite(v) ? v : 0; };
+        const m = await import('./interior/core.js');
+        interiors = m.createInteriors(ctx, () => interiorPlaces(stage, cfg, H, stage >= 4));
+      } catch (e) { interiors = null; ctx.warn && ctx.warn('growth: פנים — ' + (e && e.message)); }
+      const f = ctx.params && ctx.params.get ? Number(ctx.params.get('growth')) : NaN;
+      if (Number.isFinite(f) && f >= 1) forced = Math.min(5, Math.round(f));
+      ctx.on('clock:hour', onHour);
+      ctx.on('job:completed', onJob);
+      ctx.on('mission:completed', onMission);
+      ctx.on('core:ready', () => {
+        lastHour = absHour();
+        if (forced) api.setStage(forced);
+        syncPois(true);
+        refresh3d();
+        if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
+      });
+    },
+    update(dt) {
+      tick++;
+      if (fleet) fleet.update(dt, tick);
+      if (interiors) interiors.step(dt);
+      if (tick % 30 === 0) {
+        if (finishBuildIfDue(false)) return;
+        if (build && world3d && tick % 120 === 0) world3d.set(view());
+      }
+    },
+    frame(alpha, real) { if (world3d) world3d.frame(real || 0.016); if (interiors) interiors.frame(Math.min(0.1, real || 0.016)); },
+    save() {
+      return { v: 1, stage, build: build ? { stage: build.stage, left: Math.max(0, Math.round((build.until - absHour()) * 100) / 100) } : null, seen: [...seen], earned, bonusPaid };
+    },
+    load(s) {
+      if (!s) return;
+      stage = Math.max(1, Math.min(5, Math.round(s.stage) || 1));
+      build = s.build && s.build.stage > stage ? { stage: s.build.stage, until: absHour() + (Number(s.build.left) || 0) } : null;
+      seen.clear();
+      if (Array.isArray(s.seen)) for (const k of s.seen) seen.add(k);
+      earned = s.earned || 0; bonusPaid = s.bonusPaid || 0;
+      syncPois(true);
+      refresh3d();
+      if (fleet) fleet.setCount((S(stage) || {}).fleet || 0);
+    },
+    snapshot() {
+      return { stage, build: build ? { stage: build.stage, left: Math.round((build.until - absHour()) * 100) / 100 } : null, pois: pois().map((p) => p.id), index: cfg ? index() : null, site: world3d ? world3d.info() : null, fleet: fleet ? fleet.info() : null };
+    },
+    dispose() {
+      if (fleet) fleet.dispose();
+      if (interiors) interiors.dispose();
+      if (world3d) world3d.dispose();
+      world3d = null;
+    },
+    api,
+  };
+}

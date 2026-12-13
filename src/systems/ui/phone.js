@@ -15,6 +15,8 @@ export const APPS = [
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
   { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
+  // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
+  { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
@@ -268,6 +270,7 @@ export function createPhone(U) {
         dest('hospital', 'בית החולים', 'cross'),
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
+        dest('sky_tower', 'מגדל הרקיע ומופע המזרקות', 'skytower'),
       ];
     },
 

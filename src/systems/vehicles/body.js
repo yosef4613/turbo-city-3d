@@ -48,7 +48,9 @@ export function makeShape(dm, ds, kind) {
   const pf = (ds.pf || 3) * (isCar ? 1.3 : 1), pr = (ds.pr || 3.5) * (isCar ? 1.4 : 1);
   const yBumpF = gc + (nose - gc) * 0.42, yBumpR = gc + (Math.min(tail, belt) - gc) * 0.48;
   const recTopF = isCar ? Math.min(0.17, ds.zf * L * 0.22 + 0.04) : 0.05, recBotF = isCar ? 0.06 : 0.03;
-  const recTopR = isCar && !boxy ? Math.min(0.11, ds.zr * L * 0.25 + 0.03) : 0.025, recBotR = isCar ? 0.07 : 0.03;
+  // טנדר (ארגז): דלת אחורית זקופה ושטוחה — בלי נסיגה של "מכסה תא מטען" ובלי מדרגה
+  const flatR = (ds.feat || []).some((f) => f === 'tonneau' || f === 'oldCargo' || f === 'bed');
+  const recTopR = isCar && !boxy && !flatR ? Math.min(0.11, ds.zr * L * 0.25 + 0.03) : flatR ? 0.012 : 0.025, recBotR = isCar ? 0.07 : 0.03;
   // הנסיגה (d) של החזית בגובה y: הפגוש — הכי קדימה; מעליו נסוג עד שפת מכסה המנוע, מתחתיו — השפה התחתונה
   // מעל הפגוש: פנים כמעט זקופות (נטייה קלה), ובקצה העליון עיגול קטן אל שפת מכסה המנוע (רבע עיגול ברדיוס rE)
   const rE = isCar ? 0.055 : 0.03;
@@ -67,13 +69,13 @@ export function makeShape(dm, ds, kind) {
     const u = clamp01((yBumpF - y) / Math.max(0.05, yBumpF - gc)); return recBotF * u * u;
   }
   // האחור: הפגוש (הכי אחורה), מעליו מדרגה קטנה (קו הפגוש — "מדף" שתופס אור), ואז מכסה תא המטען נסוג אל השפה
-  const topR = Math.min(tail, belt + 0.05);
-  const yStepR = yBumpR + Math.min(0.12, (topR - yBumpR) * 0.32), stepR = isCar ? (boxy ? 0.018 : 0.03) : 0;
+  const topR = flatR ? tail : Math.min(tail, belt + 0.05);
+  const yStepR = yBumpR + Math.min(0.12, (topR - yBumpR) * 0.32), stepR = isCar && !flatR ? (boxy ? 0.018 : 0.03) : 0;
   function recR(y) {
     if (y >= yBumpR) {
       let r = 0.006 * Math.pow(clamp01((y - yBumpR) / Math.max(0.02, yStepR - yBumpR)), 2);
       if (y > yStepR) r += stepR * smooth(yStepR, yStepR + 0.022, y) + Math.max(0, recTopR - stepR - 0.006) * Math.pow(clamp01((y - yStepR) / Math.max(0.05, topR - yStepR)), 1.6);
-      return r + Math.max(0, y - topR) * (boxy ? 0.04 : 0.3);
+      return r + Math.max(0, y - topR) * (boxy || flatR ? 0.04 : 0.3);
     }
     const u = clamp01((yBumpR - y) / Math.max(0.05, yBumpR - gc)); return recBotR * u * u;
   }
@@ -90,7 +92,7 @@ export function makeShape(dm, ds, kind) {
   function spanR(dd) {
     const q = L - dd;
     let hi, lo;
-    const k = boxy ? 0.04 : 0.3;
+    const k = boxy || flatR ? 0.04 : 0.3;
     const rTop = recR(topR);
     if (q >= rTop) hi = topR + (q - rTop) / k;
     else { let a = yBumpR, b = topR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) a = m; else b = m; } hi = a; }
@@ -160,7 +162,7 @@ export function makeShape(dm, ds, kind) {
       // שמשה אחורית: קמורה (fastback) — יורדת לאט בהתחלה
       return Hr - (Hr - y1) * Math.pow(t, 1.35);
     }
-    return deckC(d) + (isCar ? 0.012 * smooth(L - 0.45, L - 0.08, d) : 0);
+    return deckC(d) + (isCar && !flatR ? 0.012 * smooth(L - 0.45, L - 0.08, d) : 0);
   }
   // ---- התחתית וקשתות הגלגלים ----
   function yb(d) {
@@ -265,6 +267,7 @@ export function makeShape(dm, ds, kind) {
   return {
     L, W, H, r, dA, dB, k0, k1, k2, k3, Hr, deck: tail, boxy, ra, rC, tanA, gc, belt, nose, tail, big, isCar,
     section, ytop: yC, ySh, yb, taper, taperY, archFac, recF, recR, tableAt, recTopF, recTopR, zfL, zrL,
+    topR, yBumpF, yBumpR, flatR,
   };
 }
 

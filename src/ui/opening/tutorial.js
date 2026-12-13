@@ -36,6 +36,7 @@ export function createTutorial(U, opts = {}) {
     timer: null, offs: [], keyT: new Map(), keyG: 0,
     kmhFor: 0, kmhForLvl: new Map(), driven: 0, moved: 0, lastPos: null, available: new Map(), tick: 0,
     loading: null, disposed: false, target: null, levels: [],
+    held: new Set(), // טיפים שההדרכה בצעדים (steps.js) מכסה כרגע — לא מוצגים, כדי שלא יופיעו שני כרטיסים על אותו דבר
   };
   let layer = null, card = null;
 
@@ -76,14 +77,16 @@ export function createTutorial(U, opts = {}) {
         .then((d) => { if (!S.byId.size) setDefs(d); })
         .catch(() => { /* בלי נתונים — בלי טיפים */ });
     }
-    // שלבי המשימות → הטיפים שלהם (stepId → [tipId])
-    Promise.resolve()
-      .then(() => (ctx.data && ctx.data.json ? ctx.data.json('story/missions_ch1.json') : null))
-      .then((d) => {
-        const ms = d && (Array.isArray(d.missions) ? d.missions : Array.isArray(d) ? d : []);
-        for (const m of ms || []) for (const s of (m && m.steps) || []) if (s && s.id && Array.isArray(s.tips)) S.stepTips.set(s.id, s.tips.slice());
-      })
-      .catch(() => { /* */ });
+    // שלבי המשימות → הטיפים שלהם (stepId → [tipId]). פרק 4: הטיפים של הסירה (m19.s3, דוח ch4-6)
+    for (const file of ['story/missions_ch1.json', 'story/missions_ch4.json']) {
+      Promise.resolve()
+        .then(() => (ctx.data && ctx.data.json ? ctx.data.json(file) : null))
+        .then((d) => {
+          const ms = d && (Array.isArray(d.missions) ? d.missions : Array.isArray(d) ? d : []);
+          for (const m of ms || []) for (const s of (m && m.steps) || []) if (s && s.id && Array.isArray(s.tips)) S.stepTips.set(s.id, s.tips.slice());
+        })
+        .catch(() => { /* */ });
+    }
     return S.loading;
   }
 
@@ -92,7 +95,7 @@ export function createTutorial(U, opts = {}) {
   const contextOk = (t) => S.inM01 || general(t);
   function enqueue(id) {
     const t = S.byId.get(id);
-    if (!t || S.seen.has(id) || !contextOk(t)) return false;
+    if (!t || S.seen.has(id) || S.held.has(id) || !contextOk(t)) return false;
     if ((S.cur && S.cur.id === id) || S.queue.includes(id)) return false;
     if ((S.retryAt.get(id) || 0) > now()) return false;
     S.queue.push(id);
@@ -342,8 +345,8 @@ export function createTutorial(U, opts = {}) {
       if (!e) return;
       if (e.id === M01) S.inM01 = true;
       S.target = e.target && Number.isFinite(e.target.x) ? { x: e.target.x, z: e.target.z } : null;
-      if (e.id !== M01) return;
-      for (const id of S.stepTips.get(e.stepId) || []) { const tip = S.byId.get(id); if (tip && fromStep(tip)) enqueue(id); }
+      // מחוץ למשימה 1 — רק טיפים כלליים שהשלב מונה (הסירה ב-m19)
+      for (const id of S.stepTips.get(e.stepId) || []) { const tip = S.byId.get(id); if (tip && fromStep(tip) && (e.id === M01 || general(tip))) enqueue(id); }
     },
     'mission:completed': (e) => { if (e && e.id === M01) endM01(); S.target = null; },
     'mission:failed': (e) => { if (e && e.id === M01) endM01(); S.target = null; },
@@ -475,6 +478,13 @@ export function createTutorial(U, opts = {}) {
       HANDLERS['settings:changed']({ key: SETTING, value: !!v });
     },
     seen: () => [...S.seen],
+    // ההדרכה בצעדים (steps.js): hold(ids) — לא להציג את הטיפים האלה (ריק — משחרר); markSeen(ids) — הצעד נעשה, הטיפ כבר לא נחוץ
+    hold(ids) {
+      S.held = new Set(Array.isArray(ids) ? ids : []);
+      if (S.held.size) S.queue = S.queue.filter((id) => !S.held.has(id));
+      if (S.cur && S.held.has(S.cur.id)) finish(false, true);
+    },
+    markSeen(ids) { for (const id of Array.isArray(ids) ? ids : [ids]) markSeen(id); },
     reset() {
       S.seen.clear();
       saveSeen();
@@ -491,7 +501,7 @@ export function createTutorial(U, opts = {}) {
       if (obs) { obs.disconnect(); obs = null; }
       if (hasDom) for (const r of U.rootEl.querySelectorAll(`[${ROW_ATTR}]`)) r.remove();
     },
-    snapshot: () => ({ enabled: enabled(), current: S.cur ? S.cur.id : null, seen: [...S.seen], queue: S.queue.length }),
+    snapshot: () => ({ enabled: enabled(), current: S.cur ? S.cur.id : null, seen: [...S.seen], queue: S.queue.length, held: [...S.held] }),
   };
   watchSettings();
   return api_;

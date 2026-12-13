@@ -9,6 +9,7 @@ import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
+import { createGigs } from './jobs/gigs.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -36,6 +37,7 @@ export function createSide(E, side, acts) {
     rot: 0,
     jhint: null, // רמז שנקנה לדף: {id}
     dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
+    gigs: { done: [], told: [] }, // משימות הצד (jobs/gigs.js): אילו הושלמו, ועל אילו כבר הודיעו
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
   let stuntCand = null;
@@ -45,6 +47,8 @@ export function createSide(E, side, acts) {
   // המשלוחים "כמו באמת" (jobs/delivery.js, data/jobs/delivery.json); בלי נתונים / בשגיאה — המשלוח הפשוט שלמטה
   let dlv = null;
   try { dlv = createDelivery(E, acts.delivery, jobs.delivery, () => S.dlv); } catch (e) { dlv = null; }
+  // משימות צד על המשלוחים והמונית (jobs/gigs.js, data/jobs/gigs.json) — נפתחות לפי הדרגה
+  let gigs = null;
 
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
@@ -85,6 +89,7 @@ export function createSide(E, side, acts) {
     const pool = cand.length ? cand : list.filter((id) => E.api('world').poi(id));
     return pool[Math.floor(E.rng().next() * pool.length)];
   }
+  try { gigs = createGigs(E, acts.gigs, { state: () => S, dlv: () => dlv, jobs, jobUnlocked, choosePoi, poiName, heb }); } catch (e) { gigs = null; }
 
   // ---------- עבודה → הגדרת משימה ----------
   function makeJob(job, from) {
@@ -161,6 +166,8 @@ export function createSide(E, side, acts) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
     }
+    const gig = gigs && gigs.offer();
+    if (gig) cand.push(gig);
     const order = JOB_ORDER.slice(S.rot % JOB_ORDER.length).concat(JOB_ORDER.slice(0, S.rot % JOB_ORDER.length));
     for (const job of order) if (jobUnlocked(job)) cand.push({ id: 'job:' + job, kind: 'job', job, def: () => instFor(job) });
     if (jobUnlocked('photo')) {
@@ -249,11 +256,13 @@ export function createSide(E, side, acts) {
       return instFor(id);
     },
     completed(def, result) {
-      if (def.kind === 'job') { S.jobsDone[def.job] = (S.jobsDone[def.job] || 0) + 1; inst.delete(def.job); S.rot++; }
+      if (def.kind === 'job') { S.jobsDone[def.job] = (S.jobsDone[def.job] || 0) + 1; inst.delete(def.job); S.rot++; if (def.gig && gigs) gigs.completed(def); }
       if (def.kind === 'race') { const id = def.id.slice(5); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
       if (def.kind === 'photo') { const id = def.id.slice(6); if (!S.photos.includes(id)) S.photos.push(id); S.rot++; }
     },
-    failed(def) { if (def.kind === 'job') inst.delete(def.job); },
+    failed(def) { if (def.kind === 'job') inst.delete(def.job); if (def.gig && gigs) gigs.failed(def); },
+    gigs: () => (gigs ? gigs.status() : []),
+    gigDef: (id) => (gigs ? gigs.def(id) : null),
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
       if (dlv) dlv.tick(dt, p);
@@ -303,7 +312,7 @@ export function createSide(E, side, acts) {
       if (!s.jhint) S.jhint = null;
       jhintSync();
     },
-    snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
+    snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, gigs: gigs ? gigs.status() : [], pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
     S,
   };
 }
