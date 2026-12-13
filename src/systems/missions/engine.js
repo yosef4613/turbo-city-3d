@@ -1313,7 +1313,7 @@ export function createEngine(ctx, story, acts) {
   // מה לצייר בתלת־ממד (markers3d.js)
   function visuals() {
     const p = pos || readPos();
-    const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), ramps: side.visibleRamps(p, 260) };
+    const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), sparks: side.visiblePages(p, 650), ramps: side.visibleRamps(p, 260) };
     if (!M) {
       for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
         out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e' });
