@@ -7,12 +7,14 @@
 // במפת הצל: הרשת המפושטת משמשת גם כמטילת הצל הקרובה ב-low.)
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
+import { LAMP_SODIUM } from './lamps.js';
 
 // לוח הצבעים (15.1)
 const PAL = {
   white: ['#F4F1EA', '#EFE6D2', '#F2EEE6', '#E9E4DA'],
   sand: ['#E0C9A2', '#D6BF94', '#DEC6A0', '#CFB689'],
-  stone: ['#D2B98E', '#DCC69E', '#C9AE80', '#D6BF94', '#C4A676'],
+  // אבן העיר העתיקה — חמה יותר (r3-buildings-gfx: בצילומים יצאה אפורה־ירקרקה)
+  stone: ['#D9BC8A', '#E2C898', '#D0B07C', '#DCC08E', '#CCA870'],
   cream: ['#EFE6D2', '#F4F1EA', '#E8DCC2', '#E6D3B3', '#F1E4C9'],
   ochre: ['#C98E4B', '#D8A866', '#E0B987'],
   terracotta: ['#B5523B', '#C0643F', '#9E4430', '#B85A40'],
@@ -32,7 +34,7 @@ const PAL = {
   paleYellow: ['#EEDFB2', '#F1E5BF', '#E8D7A2'],
   ochreLight: ['#E0BE8C', '#DAB27C', '#E6C99D'],
   blueGrey: ['#DCE4E2', '#D0DCDC', '#E3E8E3', '#C9D7D8'],
-  jerusalem: ['#DCC79C', '#D4BF90', '#E3D0A8', '#D9C291'],
+  jerusalem: ['#DFC797', '#D8BE8A', '#E6D0A2', '#DCC28C'],
 };
 // פלטות לפי רובע/סגנון: [שם פלטה, משקל]
 const DPAL = {
@@ -573,8 +575,23 @@ function buildOne(b, env) {
       env.addCollider({ minX: mnX, maxX: mxX, minZ: mnZ, maxZ: mxZ, h: y0 + sh - gMin, id: b.id, y0: yb, y1: y0 + sh }, normRing(cs));
     }
   }
+  // פנסי קיר בעיר העתיקה (r3-buildings-gfx): פנס ברזל על הקיר לרחוב — אור חם על הסמטה בלילה (שדה הפנסים, env.spots)
+  let lantern = null;
+  if (b.style === 'stone' && streetWall >= 0 && ROLL(b.id, 6) < 0.75 && env.spots) {
+    const a = ring[streetWall], c = ring[(streetWall + 1) % n], L = edgeLen(a, c);
+    if (L > 6) {
+      const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux;
+      const ly = y0 + (store ? 4.95 : 3.3);
+      const ts = L > 16 ? [0.15, 0.85] : [ROLL(b.id, 7) < 0.5 ? 0.18 : 0.82];
+      lantern = ts.map((t) => {
+        const lx = a[0] + (c[0] - a[0]) * t + nx * 0.55, lz = a[1] + (c[1] - a[1]) * t + nz * 0.55;
+        env.spots.push([lx + nx * 0.4, lz + nz * 0.4, 9.5, 0xffb35c, 1, LAMP_SODIUM, ly - env.H(lx, lz) + 0.1]);
+        return { x: lx, z: lz, y: ly, ux, uz, nx, nz };
+      });
+    }
+  }
   // פרטים קרובים
-  const info = { b, ring, cx, cz, y0, top, roof, roofTop, st, base, seed, shop: store, streetWall, pal, ringTop, wallTop: midTop, groundH, A, stair, bestD, eave, roofY };
+  const info = { b, ring, cx, cz, y0, top, roof, roofTop, lantern, st, base, seed, shop: store, streetWall, pal, ringTop, wallTop: midTop, groundH, A, stair, bestD, eave, roofY };
   env.detail(cx, cz, (dg) => details(dg, info, env));
   // שלט מותג (מכונה 17 — שלט אמיתי לכל חנות; לא נוגעים)
   if (shop && streetWall >= 0) {
@@ -857,6 +874,7 @@ function details(g, info, env) {
     }
   }
   entrance(g, info, env);
+  if (info.lantern) for (const L of info.lantern) wallLantern(g, L);
   // תחתית הבליטה של הגג (מרזב) — רק מקרוב
   if (info.eave) eaves(g, ringTop, top, info.eave.tc, info.eave.gable);
   if (A.pilotis) pilotisCols(g, ring, y0, gH, base);
@@ -1041,6 +1059,14 @@ function entrance(g, info, env) {
   if (!tall && !ind) wall(g, P(-w / 2 - 0.72, 0.03), P(-w / 2 - 0.38, 0.03), y0 + 1.9, y0 + 2.12, 0, 1, 1, col('#1F4E9A'), [K.PLAIN, 0, 3, 0]);
   void q;
   if (env) (env.entrances || (env.entrances = [])).push({ bid: b.id, x: px + nx * 0.3, y: y0, z: pz + nz * 0.3, nx, nz, ang, w, h: dh, use: b.use, style: b.style });
+}
+
+// פנס קיר מברזל (העיר העתיקה): זרוע מהקיר, גוף פנס כהה וזכוכית זוהרת (K.LAMP — רק בלילה)
+function wallLantern(g, L) {
+  const ang = Math.atan2(L.uz, L.ux), dk = col('#26292A');
+  g.beam(L.x - L.nx * 0.55, L.y + 0.55, L.z - L.nz * 0.55, L.x, L.y + 0.55, L.z, 0.06, dk, [K.PLAIN, 0, 3, 0]);
+  g.box(L.x, L.y + 0.42, L.z, 0.34, 0.34, 0.1, ang, dk, [K.PLAIN, 0, 3, 0]);
+  g.box(L.x, L.y - 0.02, L.z, 0.24, 0.24, 0.42, ang, col('#FFD9A0'), [K.LAMP, 0, 3, 0], { noTop: true, bottom: true });
 }
 
 // פרגולה מעץ על הגג, ליד חדר היציאה

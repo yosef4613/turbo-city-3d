@@ -133,9 +133,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // כתמי אור נוספים (תרנים בנמל ובחניונים)
   // (env.spots: [x, z, r, צבע, k]; r = גובה התורן × 1.7)
-  for (const [x, z, r] of env.spots || []) {
-    const hM = r / 1.7;
-    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: LAMP_MAST, r: Math.min(60, r * 1.15), w: 0.6 });
+  // (r3-buildings-gfx: אופציונלי — [5] סוג האור (LAMP_SODIUM לפנסי קיר חמים בעיר העתיקה), [6] גובה הראש מעל הקרקע)
+  for (const [x, z, r, , , sel, hh] of env.spots || []) {
+    const hM = hh || r / 1.7;
+    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
   }
   const lampField = buildLampField(lampEntries, U);
   setLampTint(U);

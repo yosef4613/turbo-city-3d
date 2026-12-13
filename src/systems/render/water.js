@@ -408,7 +408,8 @@ void main() {
 	body = mix( body, uRiver, river );
 	float sunUp = clamp( uLightDir.y, 0.0, 1.0 );
 	vec3 lit = uAmbient + uLightCol * ( 0.25 + 0.75 * sunUp ) * 0.35;
-	vec3 col = body * lit;
+	// r3-buildings-gfx: ביום גוף המים בהיר יותר — טורקיז ברדוד (התכנון, סעיף 6: "ים טורקיז"), לא אפור־ירקרק
+	vec3 col = body * lit * ( 1.0 + 0.55 * sunUp * ( 1.0 - depthN * 0.6 ) * ( 1.0 - river ) );
 	// פיזור בתוך הגל (טורקיז בפסגות מול השמש)
 	float sss = pow( max( dot( V, -normalize( vec3( uLightDir.x, 0.0, uLightDir.z ) + 1e-4 ) ), 0.0 ), 3.0 ) * clamp( vCrest * 2.0 + 0.3, 0.0, 1.0 );
 	col += uShallow * uLightCol * sss * 0.12 * ( 1.0 - river );
@@ -422,8 +423,11 @@ void main() {
 	// ניצוצות: נקודות קטנות שמהבהבות על הגלים בכיוון השמש (נורמל עדין נוסף, סף חד)
 	vec3 gN = normalize( N + vec3( n4.x, 0.0, n4.y ) * 0.35 * near );
 	float glint = pow( max( dot( gN, H ), 0.0 ), uSpecPow * 0.35 );
-	glint *= step( 0.78, n4t.a + n2.x * 0.3 );
+	// שמש נמוכה (זריחה/שקיעה): שביל אור מנצנץ על המים לכיוון השמש — אונה רחבה שהגלים מפרקים לפסים, ויותר ניצוצות
+	float lowSun = smoothstep( 0.42, 0.06, uLightDir.y ) * smoothstep( -0.02, 0.05, uLightDir.y );
+	glint *= step( 0.78 - 0.16 * lowSun, n4t.a + n2.x * 0.3 );
 	spec += glint * 9.0 * near;
+	spec += lowSun * ( pow( NdH, 90.0 ) * 2.2 + pow( NdH, 900.0 ) * 6.0 ) * ( 0.55 + 0.45 * step( 0.5, n2.y + n1.x * 0.5 + 0.5 ) );
 	col += uLightCol * spec * smoothstep( -0.02, 0.06, uLightDir.y );
 
 	// קצף: בחוף (גלים שמתנפצים, פועמים) ובפסגות בסערה
