@@ -13,6 +13,7 @@ import { buildWheel } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
+import { buildMoto } from './mesh_moto.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
@@ -52,7 +53,10 @@ function makeClassifier(S, info, lod) {
     }
     return null;
   }
+  const open = feat.has('openTop');
   return function cls(d, i, ym, xm, right) {
+    // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
+    if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
@@ -165,6 +169,12 @@ export function buildCar(info, lod = false) {
   return out;
 }
 function buildCarNow(info, level) {
+  if (info.form) {
+    // דו־גלגלי / טרקטורון (mesh_moto.js)
+    const out = buildMoto(info, level);
+    if (!LOOK.has(info.id)) LOOK.set(info.id, motoLook(info, out.seat));
+    return out;
+  }
   const out = buildLevel(info, level);
   if (level === 0 && !LOOK.has(info.id)) LOOK.set(info.id, lookData(out.S, info, out.door));
   return out;
@@ -175,6 +185,7 @@ function buildCarNow(info, level) {
 setLookProvider((type) => {
   const info = mkInfo(type);
   if (!info || info.kind === 'boat') return null;
+  if (info.form) return motoLook(info, buildMoto(info, 2).seat);
   if (info.kind === 'truck') {
     const S = makeShape(info.d, info.ds, info.kind);
     return lookData(S, info, null);
@@ -250,6 +261,12 @@ function buildLevel(info, level) {
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
     flame: level === 0 && glows.ex ? buildFlame(glows.ex) : null,
   };
+}
+
+// דו־גלגלי: המושב (לזיהוי יוסף על האוכף), בלי מרווחי פחים
+function motoLook(info, seat) {
+  const s = seat || [info.d.gc + 0.7, 0];
+  return { seat: [0, s[0], s[1]], gapsSide: [], gapsTop: [], arches: [[info.zF, info.r + 0.03], [info.zR, info.r + 0.03]], L: info.len, W: info.w, H: info.h, belt: info.d.belt, gc: info.d.gc };
 }
 
 // נתוני המראה לחומרים (geo.js LOOK): מושב הנהג (כמו seat() ב-index.js), הקשתות, מרווחי הפחים

@@ -106,7 +106,7 @@ function ellipsoid(B, c, rx, ry, rz, a, rot = [0, 0, 0], su = 14, sv = 8, phi = 
 // ---------- הדלתות, החלונות והעמודים ----------
 export function frontDoor(S, info) {
   const dm = info.d, ds = info.ds;
-  if (!dm || info.kind !== 'car') return null;
+  if (!dm || info.kind !== 'car' || info.form) return null;
   if (info.doors) return [S.L - info.doors[0][1], S.L - info.doors[0][0]];
   const d0 = S.k0 + (S.k1 - S.k0) * 0.5;
   return [d0, (ds.doors || 4) >= 4 ? S.dA + dm.wb * 0.5 : S.dA + dm.wb * 0.62];
@@ -479,7 +479,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
-    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau')) {
+    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop')) {
       const d = S.boxy ? L - 0.03 : S.k2 + 0.02;
       if (S.boxy) { const p = R(0, dm.H - 0.08); patch(B.lights, (u, v) => R((u - 0.5) * 0.36, dm.H - 0.09 + v * 0.025) || p, 4, 1, 0.006, L_TAILLED, RW); }
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
@@ -517,7 +517,7 @@ export function carTrim(S, info, B, glows, sf) {
       }
     }
     // שמשה אחורית על הדופן האחורית (רכב "קופסה": שטח, מיניוואן, ג'יפ, ואן) — זכוכית כהה ומסגרת
-    if (S.boxy && !feat.has('vanBox') && kind !== 'bus') {
+    if (S.boxy && !feat.has('vanBox') && kind !== 'bus' && !feat.has('openTop')) {
       const gy0 = belt + 0.06, gy1 = dm.H - 0.1, gx = Math.min(wAtR(gy0), wAtR(gy1)) - 0.12;
       if (gx > 0.3 && gy1 > gy0 + 0.15) {
         rear(-gx - 0.03, gx + 0.03, gy0 - 0.03, gy1 + 0.03, 0.004, A.gloss, 8, 3, B.detail);
@@ -730,7 +730,7 @@ function extraFeat(S, info, B, glows, sf, h) {
     for (const sx of [-1, 1]) {
       B.detail.cyl(sx * xe, (rollY0 + top) / 2, z(rollD), 0.032, 0.032, top - rollY0, 'y', tube, 10);
       // תמיכות אלכסוניות לאחור
-      const dl = 0.9, m = new THREE.Matrix4().makeRotationX(Math.atan2(dl, top - rollY0)).setPosition(sx * xe, (rollY0 + top) / 2, z(rollD + dl / 2));
+      const dl = 0.9, m = new THREE.Matrix4().makeRotationX(-Math.atan2(dl, top - rollY0)).setPosition(sx * xe, (rollY0 + top) / 2, z(rollD + dl / 2));
       B.detail.addGeom(new THREE.CylinderGeometry(0.026, 0.026, Math.hypot(dl, top - rollY0), 8), m, tube);
     }
     B.detail.cyl(0, top, z(rollD), 0.034, 0.034, xe * 2 + 0.06, 'x', tube, 10);

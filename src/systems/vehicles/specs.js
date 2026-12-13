@@ -349,7 +349,46 @@ const X = {
   },
 };
 
-Object.assign(T, X);
+// ---- r3-car-types: דו־גלגליים, טרקטורון וג׳יפ פתוח (W17 של המשחק הישן — 074zd_w17_kit.js: W17K.TYPES / dims, ‏074ze_w17_live.js:
+// W17.prof, ‏074zv_w17_ride.js: capKmh, המחירים והצבעים). form — צורת הבנייה (mesh_moto.js): 'bike' (שני גלגלים, נוטה בפניות),
+// 'atv' (טרקטורון). המידות — של כלי אמיתי מקביל (קטנוע 125 סמ״ק, אופנוע 650, אופנוע משטרה תיור, טרקטורון 450); המהירות לפי
+// capKmh / הפרופיל (קטנוע 50 קמ״ש, אופנוע — הכי מהיר מבין W17, טרקטורון איטי); הצבע הבסיסי מ-W17.prof (קטנוע ‎#b9c0c7, אופנוע
+// וטרקטורון ‎#c8262b). H — הגובה עם הרוכב. הפיזיקה: אותו מודל של 4 גלגלים, במסלול פיזיקלי רחב (pTrack) כדי שלא יתהפך; בתמונה הגלגלים על הציר.
+const W2 = {
+  scooter: {
+    q: 'W17-SC', name: 'קטנוע עירוני', cat: 'moto', kind: 'car', form: 'bike', seats: 2, mass: 150, power: 9, vmax: 15.3, drive: 'rwd', mu: 1.05, gears: 1, colors: ['#b9c0c7', P.red, P.pearl, P.black, P.teal, P.cream],
+    d: { L: 1.9, W: 0.72, H: 1.62, wb: 1.32, of: 0.3, wd: 0.5, gc: 0.14, nose: 0.9, belt: 0.8, tail: 0.85, hood: 0.45, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.12, pTrack: 1.05,
+    ds: { rim: 'alloy', bk: 'scooter', feat: [] },
+  },
+  courier: {
+    q: 'W17-CR', name: 'קטנוע שליח "שליח טורבו"', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 165, power: 9, vmax: 15.3, drive: 'rwd', mu: 1.05, gears: 1, colors: ['#E06A1A'], livery: 'courier',
+    d: { L: 1.95, W: 0.72, H: 1.62, wb: 1.32, of: 0.3, wd: 0.5, gc: 0.14, nose: 0.9, belt: 0.8, tail: 0.85, hood: 0.45, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.12, pTrack: 1.05,
+    ds: { rim: 'alloy', bk: 'scooter', feat: ['topBox'] },
+  },
+  motorbike: {
+    q: 'W17-MC', name: 'אופנוע', cat: 'moto', kind: 'car', form: 'bike', seats: 2, mass: 200, power: 50, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: ['#c8262b', P.black, P.blue, P.graphite, P.yellow, P.pearl],
+    d: { L: 2.12, W: 0.8, H: 1.58, wb: 1.43, of: 0.33, wd: 0.62, gc: 0.15, nose: 1.0, belt: 0.82, tail: 0.86, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.17, pTrack: 1.1,
+    ds: { rim: 'sport', bk: 'naked', feat: [] },
+  },
+  policebike: {
+    q: 'W17-PM', name: 'אופנוע משטרה', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 260, power: 70, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
+    d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
+    ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
+  },
+  atv: {
+    q: 'W17-AT', name: 'טרקטורון', cat: 'moto', kind: 'car', form: 'atv', seats: 1, mass: 330, power: 22, vmax: 19.4, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c8262b', '#2f6b3a', P.yellow, P.blue, P.graphite],
+    d: { L: 2.05, W: 1.18, H: 1.65, wb: 1.27, of: 0.4, wd: 0.6, gc: 0.25, nose: 0.85, belt: 0.88, tail: 0.85, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.24, pTrack: 1.2,
+    ds: { rim: 'offroad', bk: 'atv', feat: [] },
+  },
+  // ג׳יפ פתוח (W17 ‏"ג׳יפ פתוח", 14,500 ₪): בסיס הדיפנדר הקצר — בלי גג ובלי חלונות צד, קשת גלגול, שמשה קדמית
+  jeepopen: {
+    q: 'W17-OJ', name: 'ג׳יפ פתוח', cat: 'suv', kind: 'car', seats: 4, mass: 1650, power: 110, vmax: 41.7, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c9b27a', P.seagreen, P.orange, P.graphite, P.red],
+    d: { L: 4.0, W: 1.79, H: 1.9, wb: 2.36, of: 0.62, hood: 1.15, ws: 0.3, roof: 2.25, rw: 0.04, trunk: 0.26, nose: 1.1, belt: 1.25, tail: 1.25, gc: 0.25, wd: 0.81 },
+    ds: { zf: 0.04, pf: 8, zr: 0.03, pr: 9, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.04, rim: 'offroad', feat: ['openTop', 'rollbar', 'spare', 'cladding'], lamp: { hc: [0.6], hr: 0.092, hy: 0.93 } },
+    doors: [[2.2, 3.08, 0.45, 1.25]],
+  },
+};
+Object.assign(T, X, W2);
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
