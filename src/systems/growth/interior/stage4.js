@@ -13,18 +13,18 @@ import {
 const BAYS = ['תיקון ושדרוגים', 'שירות', 'קבלת רכב גרור', 'מנוע וגיר', 'אבחון ממוחשב', 'ליטוש וניקיון', 'צמיגים וחישוקים', 'מבחן כוח', 'תא צבע'];
 const bx = (i) => -33.78 + 8.44 * i;                    // מרכז תא i (0..8)
 
-export async function build(K, opt = {}) {
+// האולם הראשי (9 פתחים: 8 תאים + תא צבע). hq=true — המטה (שלב 5): אפוקסי כחול־טורבו, פס לד נוסף, מצלמות, דגלים, פתח זכוכית רחב אל המגדל
+export function buildHall(K, hq = false) {
   const HX0 = -38, HX1 = 38, HZ1 = 28, HH = 9.5, CZ = 11.5;
-  K.outside(25, -14, 160);
 
   // ===== האולם הראשי: 9 פתחים, רצפה מחולקת (בור שירות בתא 2) =====
   const gates = Array.from({ length: 9 }, (_, i) => ({ side: 'front', a: bx(i) - 2.7, b: bx(i) + 2.7, h: 4.8 }));
   K.room(HX0, 0, HX1, HZ1, HH, {
-    wall: '#e6eaec', ceil: '#cdd1d4', floor: false,
-    doors: [...gates, { side: 'right', a: 22.5, b: 24.1, h: 2.3 }, { side: 'right', a: 6, b: 20, h: 3.2 }],
+    wall: hq ? '#dce4ea' : '#e6eaec', ceil: '#cdd1d4', floor: false,
+    doors: [...gates, ...(hq ? [{ side: 'right', a: 7, b: 21, h: 3.2 }] : [{ side: 'right', a: 22.5, b: 24.1, h: 2.3 }, { side: 'right', a: 6, b: 20, h: 3.2 }])],
   });
   // רצפת אפוקסי: חור לבור שירות בתא 2 (x = bx(1) ± 0.6, z 8.2..13.8)
-  { const px = bx(1), a = px - 0.6, b = px + 0.6, z0 = 8.2, z1 = 13.8, F = '#7d858b';
+  { const px = bx(1), a = px - 0.6, b = px + 0.6, z0 = 8.2, z1 = 13.8, F = hq ? '#4f78a8' : '#7d858b';
     K.flat(HX0, 0, HX1, z0, 0, F); K.flat(HX0, z1, HX1, HZ1, 0, F); K.flat(HX0, z0, a, z1, 0, F); K.flat(b, z0, HX1, z1, 0, F);
     // בור: קירות פנימיים, תחתית, מדרגות ברזל, מעקה צהוב וסורגים
     for (const [ax, az, cx, cz] of [[a, z0, b, z0], [b, z0, b, z1], [b, z1, a, z1], [a, z1, a, z0]]) K.wall(ax, az, cx, cz, -1.5, 0, '#6b747a', { solid: false });
@@ -154,6 +154,21 @@ export async function build(K, opt = {}) {
     K.part('tires'); }
   // מחזיק ארגזי כלים לאורך מחיצת הקצה + חלון מערבי
   hoseReel(K, HX0 + 0.3, 3.4, 20); K.shelf(HX0 + 0.45, 14, 5, 0.6, 2.4, 4, Math.PI / 2); K.tires(HX0 + 1.2, 3.5, 5);
+
+  if (hq) {
+    // המטה: פסי אור כחולים על הרצפה לאורך קווי התאים, מצלמות בקרה, דגלי טורבו על העמודים, פס לד נוסף
+    for (let i = 0; i <= 9; i++) K.box(-38 + 8.44 * i, 0.012, 10.5, 0.06, 20, 0.006, '#62C8F4', { glow: true });
+    for (const [x, z] of [[-36, 2], [36, 2], [-36, 26], [36, 26], [0, 26]]) { K.box(x, 6.6, z, 0.3, 0.3, 0.25, '#2a2d30'); K.box(x, 6.56, z, 0.1, 0.1, 0.06, '#ff3a2a', { glow: true }); }
+    for (const x of [-38 + 8.44 * 3, -38 + 8.44 * 6]) { K.box(x + 0.3, 3.6, 3.6, 0.04, 1.2, 1.6, C.turbo); K.box(x + 0.3, 3.6, 3.6, 0.045, 1.2, 0.4, C.yel); }
+    for (const z of [8, 20]) K.lamp(-38 + 8.44 * 4.5, HH - 0.22, z, 0.2, 14, '#9fd3ff', 0, 10);
+    K.sign(0, 7.4, HZ1 - 0.06, 14, 1.3, K.text('מטה צוות טורבו — האולם הראשי', { bg: '#0a141d', frame: C.turbo, fg: C.yel }), FACE.door, [0.8, 0.9], 1024);
+  }
+}
+
+export async function build(K, opt = {}) {
+  const HX0 = -38, HX1 = 38, HZ1 = 28, HH = 9.5;
+  K.outside(25, -14, 160);
+  buildHall(K, false);
 
   // ===== מעבר הקישור = משרד מנהל העבודה (x 38..44, z 6..28): חלון זכוכית אל תא הצבע והאולם =====
   K.room(38, 6, 44, HZ1, 4.4, { wall: '#eceae4', floor: '#2b3a52', ceil: '#dcdcd8', doors: [{ side: 'left', a: 22.5, b: 24.1, h: 2.3 }, { side: 'left', a: 6.5, b: 20, h: 3.2 }, { side: 'right', a: 12.5, b: 14.5, h: 2.6 }] });

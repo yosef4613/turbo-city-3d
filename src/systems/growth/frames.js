@@ -31,6 +31,14 @@ export function interiorPlaces(stage, cfg, H, museum) {
     const L = cfg.lots[cfg.lot] || cfg.lots.A, fr = frame(L.x, L.z, L.heading || 0);
     let y = -Infinity; for (const [u, v] of [[-66, -42], [10, -42], [10, -14], [-66, -14], [-28, -28]]) y = Math.max(y, H(...fr.p(u, v)));
     mk('compound', fr, -28, -14, -28, stage >= 5 ? 'מטה צוות טורבו' : 'המתחם של טורבו', stage >= 5 ? 5 : 4, y + 0.07);
+    if (stage >= 5) {
+      // שני בניינים נפרדים במטה (פנים: stage5.js לפי place): אולם התצוגה (הכניסה בצד הרחוב, v=36) ואולם השירות המהיר (מסגרת מסובבת π; הכניסה בצד החניה)
+      let ys = -Infinity; for (const [u, v] of [[-64, 12], [-28, 12], [-28, 36], [-64, 36]]) ys = Math.max(ys, H(...fr.p(u, v)));
+      mk('showroom', fr, -46, 36, -46, 'אולם התצוגה של טורבו', 5, ys + 0.08);
+      const c2 = fr.p(45, 32.5), fr2 = frame(c2[0], c2[1], fr.h + Math.PI);
+      let yf = -Infinity; for (const [u, v] of [[-21, -10], [21, -10], [21, 10.5], [-21, 10.5]]) yf = Math.max(yf, H(...fr2.p(u, v)));
+      mk('fast', fr2, 0, 10.5, 0, 'שירות מהיר — תאים 9–13', 5, yf + 0.07);
+    }
   }
   return out;
 }
