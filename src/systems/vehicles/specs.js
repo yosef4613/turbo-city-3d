@@ -375,6 +375,12 @@ const W2 = {
     d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
     ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
   },
+  // אופניים (W17-BK, 600 ₪ בישן, בלי רישיון; מהירות מרבית לשחקן 22 קמ"ש — capKmh; צבע ‎#1f9aa6)
+  bicycle: {
+    q: 'W17-BK', name: 'אופניים', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 95, power: 0.8, vmax: 6.2, drive: 'rwd', mu: 1.0, gears: 1, ev: true, colors: ['#1f9aa6', P.red, P.black, P.yellow, P.pearl],
+    d: { L: 1.76, W: 0.6, H: 1.72, wb: 1.07, of: 0.34, wd: 0.68, gc: 0.3, nose: 1.0, belt: 0.9, tail: 0.9, hood: 0.4, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.04, pTrack: 0.95,
+    ds: { rim: 'bicycle', bk: 'bicycle', feat: [] },
+  },
   atv: {
     q: 'W17-AT', name: 'טרקטורון', cat: 'moto', kind: 'car', form: 'atv', seats: 1, mass: 330, power: 22, vmax: 19.4, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c8262b', '#2f6b3a', P.yellow, P.blue, P.graphite],
     d: { L: 2.05, W: 1.18, H: 1.65, wb: 1.27, of: 0.4, wd: 0.6, gc: 0.25, nose: 0.85, belt: 0.88, tail: 0.85, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.24, pTrack: 1.2,

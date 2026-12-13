@@ -64,6 +64,8 @@ const ST = {
   van: { ar: 0.6, lip: 0.68, tyre: 'road', cover: 'van', lipF: FIN.steel, lugs: 6 },
   truck: { ar: 0.62, lip: 0.6, tyre: 'truck', cover: 'truck', lipF: FIN.truck, lugs: 10 },
   bus: { ar: 0.62, lip: 0.6, tyre: 'truck', cover: 'bus', lipF: FIN.truck, lugs: 10 },
+  // אופניים (r3-car-types): צמיג דק, חישוק גבוה, 20 חישורי תיל, בלי דיסק ובלי מגן אבק — רואים דרך הגלגל
+  bicycle: { ar: 0.9, lip: 0.7, tyre: 'classic', sp: { n: 20, kind: 'single', wH: 0.014, wL: 0.012, dep: 0.3, th: 0.004 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.silver, cap: FIN.silver, ring: FIN.black, disc: 0.5, lugs: 0, hub: 0.14, noDisc: true },
 };
 const ALIAS = { turbine: 'aero', mesh: 'multi', classic: 'steel' };
 // הצמיגים: te — קצה הסוליה (חלק מחצי הרוחב), gx/gw — מיקום החריצים ההיקפיים וחצי רוחבם, sq — כתף מרובעת, lugs — גושי שטח בכתף
@@ -452,7 +454,8 @@ function make(r, tw, sty, lv) {
       lathe(B, [[rimR - 0.016, xl], [hubR, xh + 0.01], [0, xh + 0.016]], 10, [st.side, st.cap || FIN.black]);
     } else {
       // מאחורי החישורים: הדיסק (L0) או רקע כהה (L1)
-      if (lv === 0) brake(B, rimR, st.disc, xh - 0.045, h, seg0, st.sp.n < 10);
+      if (st.noDisc) void 0; // אופניים: שקוף בין החישורים
+      else if (lv === 0) brake(B, rimR, st.disc, xh - 0.045, h, seg0, st.sp.n < 10);
       else fan(B, xh - 0.03, rimR - 0.02, 10, MET.discEdge, 1);
       spokes(B, st, rimR, xl, xh, hubR, lv);
       hub(B, hubR, capR, xh, st, lv === 0 ? 12 : 10, lv);
