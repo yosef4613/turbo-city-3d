@@ -16,6 +16,7 @@ const PIN = [
   ['mall', 'הקניון'],
   ['airport_terminal', 'הטרמינל'],
   ['airport', 'שדה התעופה'],
+  ['airport_apron', 'רחבת שדה התעופה'],
   ['stadium', 'היכל התערוכות'],
   ['port', 'הנמל'],
   ['lighthouse', 'המגדלור'],
