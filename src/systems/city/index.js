@@ -392,6 +392,8 @@ export default function create() {
   const api = {
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
+    // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
+    skytower: () => (lm && lm.skytower) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1117,6 +1119,7 @@ export default function create() {
       lm = buildLandmarks(world, env);
       lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
+      lm = (await import('./skytower/index.js')).withSkytower(lm, { world, env, ctx }); // מגדל הרקיע ואגם המזרקות (r3-skytower)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
