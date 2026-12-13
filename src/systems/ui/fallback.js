@@ -59,6 +59,8 @@ export default function createUiFallback() {
     choice: () => {}, // הגיבוי: אין בחירה — המשימה צריכה ברירת מחדל
     closeChoice: () => false,
     fade: () => {},
+    faded: () => false,
+    cinematic: () => false,
   };
 
   return {

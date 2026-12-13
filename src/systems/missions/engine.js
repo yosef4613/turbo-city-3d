@@ -563,8 +563,13 @@ export function createEngine(ctx, story, acts) {
       const ch = story.chapters.find((c) => c.num === chapter);
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0 });
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, retry: !!opts.pose });
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
+    // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
+    // (ולא במקום שבו נכשלו), והרכב של השלב מוצב לידו
+    if (opts.pose) { teleportTo(opts.pose); M.retryPose = { x: opts.pose.x, z: opts.pose.z }; }
+    // נקודת ההתחלה של המשימה — גיבוי לנקודת הביקורת כשנכשלים עוד בפתיח (לפני שנכנסו לשלב הראשון)
+    { const sp = readPos(); M.startPose = { x: sp.x, z: sp.z, heading: sp.heading }; }
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
@@ -580,7 +585,6 @@ export function createEngine(ctx, story, acts) {
       if (!npcConverse(M, def.intro, null)) say(M, def.intro);
     }
     enterStep(from);
-    if (opts.pose) teleportTo(opts.pose);
     refreshAvailability();
     return true;
   }
@@ -613,7 +617,9 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s);
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
-      ensureRole(M, req.role, lastTarget(i) || null);
+      const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
+      // "נסה שוב": יוסף ברגל → נכנס מיד לרכב הנכון שליד
+      if (M.retryPose && vidR && !readPos().vid) { try { api('player').enter(vidR); } catch { /* */ } }
     } else if (s.type === 'drive_to' && s.onFoot && M.st.tg) {
       // הולכים ברגל אל רכב שנצטרך מיד אחר כך (הטנדר של זאב) — הרכב מחכה כבר ביעד
       for (let k = i + 1; k <= i + 2 && k < M.def.steps.length; k++) {
@@ -622,6 +628,7 @@ export function createEngine(ctx, story, acts) {
         if (r2 && !r2.role) break;
       }
     }
+    M.retryPose = null;
     M.dirty = true;
     emitStep();
   }
@@ -801,10 +808,12 @@ export function createEngine(ctx, story, acts) {
       cleanupVehicles(m);
       clearMissionUi();
       side.failed(def);
+      if (!m.ckpt && m.startPose) m.ckpt = { index: Math.max(0, m.index), pose: m.startPose }; // נכשלו בפתיח
       if (m.ckpt) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {
-          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: { x: fp.x, z: fp.z } }; }
+          // "נתפסת": המשטרה מעבירה את השחקן לתחנה (police_hq) — ההצעה לא נסגרת בגלל המרחק (היה: 1.5 ק"מ ו"נסה שוב" נעלם, m14)
+          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
@@ -830,6 +839,13 @@ export function createEngine(ctx, story, acts) {
   }
   function retryTick(p) {
     if (!retry || M) return;
+    // אחרי "נתפסת": כשהמשטרה סיימה להעביר את השחקן (הוא רחוק ממקום הכישלון) — החלון "לנסות שוב?" מוצג שוב, פעם אחת, שם
+    if (retry.busted && !retry.reshown && retry.failAt && Math.hypot(p.x - retry.failAt.x, p.z - retry.failAt.z) > 150) {
+      retry.reshown = true;
+      retry.t0 = t;
+      const d = retry.def || defOf(retry.id);
+      api('ui').choice('missions:retry', `${d ? d.title : ''} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
+    }
     const far = retry.at && Math.hypot(p.x - retry.at.x, p.z - retry.at.z) > 400; // מהמקום שבו נכשלו, לא מנקודת הביקורת
     if (t - (retry.t0 || 0) > 20 || far) dropRetry();
   }
@@ -1212,7 +1228,14 @@ export function createEngine(ctx, story, acts) {
 
   return {
     api: publicApi, update, onEvent, save, load, snapshot, visuals, refreshAvailability,
-    choice(e) { if (e && e.id === 'missions:retry') { if (e.choice === 0 || e.choice === 'נסה שוב') doRetry(); else retry = null; } },
+    // r2-unstuck: חלון שנסגר לבד כי השחקן זז (150 מ' — למשל המשטרה העבירה אותו לתחנה) או אחרי 20 שנ' — לא מבטל את ההצעה;
+    // retryTick מחליט (20 שנ', 400 מ' — ואחרי "נתפסת" בלי מרחק). רק "לא עכשיו" מבטל
+    choice(e) {
+      if (!e || e.id !== 'missions:retry') return;
+      if (e.choice === 0 || e.choice === 'נסה שוב') { doRetry(); return; }
+      if (e.expired && (e.reason === 'left' || e.reason === 'timeout')) return;
+      retry = null;
+    },
     // "הצוות מדבר": אירועי המשחק (index.js מעביר)
     crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות

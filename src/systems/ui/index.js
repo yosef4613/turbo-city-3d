@@ -615,6 +615,12 @@ export default function create() {
       fadeEl.style.transitionDuration = Math.max(0, ms | 0) + 'ms';
       fadeEl.classList.toggle('on', !!toBlack);
     },
+    // r2-unstuck: המסך שחור עכשיו (fade פתוח) — לשומר הכללי של השחקן (player/rescue.js)
+    faded: () => !!(fadeEl && fadeEl.classList.contains('on')),
+    // סרט הפתיחה או מסך הפתיחה פעילים — השליטה נעולה בכוונה
+    cinematic() {
+      try { const o = U.opening; return !!(o && ((o.film && o.film.playing) || (o.title && o.title.on))); } catch { return false; }
+    },
   };
 
   return {

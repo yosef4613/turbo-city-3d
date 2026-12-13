@@ -908,6 +908,13 @@ export default function create() {
       ctx.on('traffic:hit', onTrafficHit);
       ctx.on('city:prop-broken', onProp);
       ctx.on('vehicle:despawned', (e) => { if (e && units.has(e.vid)) units.delete(e.vid); });
+      // "נסה שוב" מיד אחרי "נתפסת" (r2-unstuck): המשימה כבר הזיזה את השחקן לתחילת השלב — לא מעבירים אותו אחר כך לתחנה
+      ctx.on('mission:started', (e) => {
+        if (!release || !e || !e.retry) return;
+        release = null;
+        if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+        A('ui').fade(false, 400);
+      });
       ctx.on('clock:phase', () => {
         const on = nightK() > 0.3;
         if (on !== lightsOn) { lightsOn = on; for (const u of units.values()) V().setLights(u.vid, on); }
