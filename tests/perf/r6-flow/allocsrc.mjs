@@ -42,7 +42,7 @@ await page.evaluate((WARM) => {
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('HeapProfiler.enable');
 await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-await page.evaluate(([S, B]) => { const T = window.__TC3D; for (let d = 0; d < S; d += B) { T.step(B); if (d % 240 === 210) { T.input.hold('left'); for (let i = 0; i < 20; i += B) T.step(B); T.input.release('left'); } } }, [STEPS, BATCH]);
+await page.evaluate(([S, B]) => { const T = window.__TC3D; for (let d = 0; d < S; d += B) { (T.stepOnly || T.step)(B); if (d % 240 === 210) { T.input.hold('left'); for (let i = 0; i < 20; i += B) (T.stepOnly || T.step)(B); T.input.release('left'); } } }, [STEPS, BATCH]);
 const { profile } = await cdp.send('HeapProfiler.stopSampling');
 let tot = 0;
 const self = new Map(), bySrc = new Map();
@@ -58,7 +58,7 @@ const walk = (n, parent, chain = []) => {
     self.set(k, (self.get(k) || 0) + n.selfSize);
     const file = (cf.url ? srcOf(cf.url, cf.lineNumber + 1) : (parent || '').split(' @ ')[1] || '?').split('~')[0];
     bySrc.set(file, (bySrc.get(file) || 0) + n.selfSize);
-    if (FOCUS && FOCUS.test(k)) { const ck = [k, ...chain.slice(-4).reverse()].join('  <  '); focus.set(ck, (focus.get(ck) || 0) + n.selfSize); }
+    if (FOCUS && FOCUS.test(k)) { const ck = [k, ...chain.slice(-(Number(process.env.DEPTH) || 4)).reverse()].join('  <  '); focus.set(ck, (focus.get(ck) || 0) + n.selfSize); }
   }
   for (const c of n.children || []) walk(c, cf.url ? k : parent, FOCUS ? [...chain, k] : chain);
 };

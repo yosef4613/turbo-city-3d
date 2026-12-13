@@ -127,7 +127,7 @@ export default function create() {
     if (!U.gpsEngine) return;
     const d = U.gpsEngine.distTo(g.pts, p.x, p.z);
     // r6-cpu: חישוב מסלול מחדש (A* על כל העיר) — לכל היותר פעם ב-2.5 שנ׳ (בדיקה ידנית — כמו קודם, בכל בדיקה)
-    if (d.d > 45) { const now = performance.now(); if ((U.test && !(ctx.params && ctx.params.has('run'))) || now - (st.rerouteAt || -1e9) >= 2500) { st.rerouteAt = now; setGps({ x: g.x, z: g.z }, g); } }
+    if (d.d > 45) { const now = performance.now(); if (((ctx.sync ?? U.test) && !(ctx.params && ctx.params.has('run'))) || now - (st.rerouteAt || -1e9) >= 2500) { st.rerouteAt = now; setGps({ x: g.x, z: g.z }, g); } }
     else if (d.i > 0) { g.pts = [[p.x, p.z]].concat(g.pts.slice(d.i + 1)); g.len = U.gpsEngine.length(g.pts); }
   }
   const allMarkers = () => {

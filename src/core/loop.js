@@ -139,8 +139,9 @@ export function createLoop({ update, frame, idle = null, manual = false, budgete
         stats.steps = n; stats.simMs = t1 - t0; stats.frameMs = t2 - t1; stats.idleMs = performance.now() - t2;
         return;
       }
+      const t0 = performance.now();
       for (let i = 0; i < n; i++) stepOnce();
-      if (idle) idle(performance.now(), true);
+      if (idle) idle(t0, true);
       if (render) frame(0, STEP);
     },
     flow,

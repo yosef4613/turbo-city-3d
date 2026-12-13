@@ -56,15 +56,16 @@ function pointInPoly(x, z, poly) {
   return inside;
 }
 // המרחק מנקודה לקטע. בלי אובייקט לכל קריאה (heightOnRoad נקרא לכל גלגל בכל צעד): מחזיר את המרחק, והנקודה הקרובה
-// והפרמטר — במשתנים של המודול SD_X / SD_Z / SD_T (תקפים עד הקריאה הבאה)
-let SD_X = 0, SD_Z = 0, SD_T = 0;
+// והפרמטר — במערך SD של המודול: [x, z, t] (תקפים עד הקריאה הבאה)
+// r3-perf-cpu: במערך קבוע ולא במשתני מודול — מספר עשרוני שנכתב למשתנה מודול מוקצה מחדש (HeapNumber) בכל כתיבה
+const SD = new Float64Array(3);
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
   const L = dx * dx + dz * dz || 1e-9;
   let t = ((px - ax) * dx + (pz - az) * dz) / L;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   const x = ax + dx * t, z = az + dz * t, ex = px - x, ez = pz - z;
-  SD_X = x; SD_Z = z; SD_T = t;
+  SD[0] = x; SD[1] = z; SD[2] = t;
   return Math.sqrt(ex * ex + ez * ez);
 }
 const SEEN = Symbol('collidersNear'); // חותמת "כבר נאסף בשאילתה הזו" על קופסה (במקום Set חדש לכל קריאה)
@@ -384,7 +385,7 @@ export default function create() {
         if (!l) continue;
         for (let k = 0; k < l.length; k++) {
           const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-          if (d <= maxDist && d < bestD) { bestD = d; bestS = s; bx = SD_X; bz = SD_Z; bt = SD_T; }
+          if (d <= maxDist && d < bestD) { bestD = d; bestS = s; bx = SD[0]; bz = SD[1]; bt = SD[2]; }
         }
       }
     }
@@ -497,7 +498,7 @@ export default function create() {
       let bestD = Infinity, y = 0, ext = true;
       for (let k = 0; k < l.length; k++) {
         const s = l[k], d = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-        if (d <= s.w && d < bestD) { bestD = d; y = s.ya + (s.yb - s.ya) * SD_T; ext = !!s.ext; }
+        if (d <= s.w && d < bestD) { bestD = d; y = s.ya + (s.yb - s.ya) * SD[2]; ext = !!s.ext; }
       }
       // קטעי "המשך" אחרי קצה הגשר (מטר מתחת לקרקע) — רק כדי שקצה הסיפון לא יתפשט כמישור; לצרכנים: אין כביש מוגבה כאן
       return bestD !== Infinity && !ext ? Math.round(y * 1000) / 1000 : null;
