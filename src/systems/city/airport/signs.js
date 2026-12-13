@@ -39,6 +39,8 @@ const HQ = {
 };
 const SHOPS = ['apt-dutyfree', 'apt-bakery', 'apt-books', 'apt-electronics', 'apt-gifts', 'apt-pharmacy', 'apt-toys'];
 const LOGO = new Map(); // id → canvas של הלוגו
+/** הטרמינל מבפנים (terminal/): הלוגו המפוענח של מותג (או null עד שנטען) */
+export const logoOf = (id) => LOGO.get(id) || null;
 const DEST = ['רומא', 'אתונה', 'לרנקה', 'פריז', 'מדריד', 'ברצלונה', 'וינה', 'אמסטרדם', 'פראג', 'בודפשט', 'ליסבון', 'מילאנו'];
 const CODE = { aurelia: 'AU', sunbeak: 'SB', zebrano: 'ZB', coral: 'CC', tidewind: 'TW', mirage: 'MJ', confetti: 'CF', skyline: 'SR' };
 const W = 2048, H = 2048;
