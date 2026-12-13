@@ -595,7 +595,8 @@ export default function create() {
     },
     load(s) {
       if (!s) return;
-      if (Array.isArray(s.unlocked)) for (const f of s.unlocked) unlockedSet.add(f);
+      // CH1-03: טעינה מחליפה את מה שנפתח (לא מוסיפה) — אחרת שמירה ישנה "יורשת" פתיחות מהמשחק שהיה בזיכרון
+      if (Array.isArray(s.unlocked)) { unlockedSet.clear(); for (const f of s.unlocked) unlockedSet.add(f); }
       if (s.up) for (const p of PARTS) up[p] = Math.max(0, Math.min(MAX_LEVEL, Math.round(s.up[p] || 0)));
       if (Array.isArray(s.cars)) { ownedCars.clear(); for (const id of s.cars) ownedCars.add(id); }
       if (s.biz) for (const b of cfg.businesses.list) { const x = s.biz[b.id]; biz[b.id] = x ? { owned: !!x.owned, till: Math.max(0, x.till || 0), earned: x.earned || 0 } : { owned: false, till: 0, earned: 0 }; }
