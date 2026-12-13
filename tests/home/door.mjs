@@ -29,7 +29,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 
 // מצלמה ביחס לבית (קואורדינטות מקומיות של הבית; y מעל הבסיס)
 const camAt = (page, e, l, fov = 55) => page.evaluate(([e, l, fov]) => {
-  const T = window.__TC3D, i = T.api('home').info();
+  const T = window.__TC3D, i = T.api('home').neighbor.info();
   const c = Math.cos(i.rotY), s = Math.sin(i.rotY), o = [i.x - (-4) * c, i.z + (-4) * s];
   const w = (x, y, z) => ({ x: o[0] + x * c + z * s, y: i.base + y, z: o[1] - x * s + z * c });
   const E = w(...e), L = w(...l);
@@ -49,7 +49,8 @@ try {
   const s = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), W = T.api('world');
     T.step(3);
-    const poi = H.poi(), info = H.info(), wp = W.poi && W.poi('player_home');
+    // r3-home8: הבית הזה הוא עכשיו בית השכן (neighbor_home); "הבית שלי" — בית השחקן במגרש הסמוך
+    const poi = H.neighbor.poi(), info = H.neighbor.info(), wp = (H.pois() || []).find((q) => q.id === 'neighbor_home');
     const road = W.nearestRoad(poi.x, poi.z, 100);
     // השלט/ההילות בסצנה
     let ent = null;
@@ -63,14 +64,14 @@ try {
   });
   ok('POI הבית = תחילת השביל: צמוד לכביש, עד 25 מ\' מהדלת', s.roadD != null && s.roadD < 6 && s.doorD > 8 && s.doorD < 25, `כביש ${s.roadD && s.roadD.toFixed(1)} מ', דלת ${s.doorD.toFixed(1)} מ'`);
   ok('הדלת עצמה — ב-poi.door (כמו info().door)', s.poi.door && Math.abs(s.poi.door.x - s.info.door.x) < 0.1 && Math.abs(s.poi.door.z - s.info.door.z) < 0.1, JSON.stringify(s.poi.door));
-  ok('world.poi(player_home) — אותה נקודה', s.wp && Math.hypot(s.wp.x - s.poi.x, s.wp.z - s.poi.z) < 0.5, JSON.stringify(s.wp));
+  ok('pois() כולל את בית השכן — אותה נקודה', s.wp && Math.hypot(s.wp.x - s.poi.x, s.wp.z - s.poi.z) < 0.5, JSON.stringify(s.wp));
   ok('סימון הכניסה: שלט בשביל, לוחית בדלת, הילות ואור על המפתן', s.ent && s.ent.sign && s.ent.door && s.ent.halo && s.ent.pool, JSON.stringify(s.ent));
 
   // "הבית שלי" בטלפון → GPS
   const g = await page.evaluate(() => {
     const T = window.__TC3D, U = T.api('ui'), H = T.api('home');
     T.api('player').teleport(2400, 1860, 0); T.step(5);
-    const p = H.poi();
+    const p = H.neighbor.poi();
     U.setGps({ x: p.x, z: p.z }, { user: true }); T.step(3);
     const r = U.gps();
     const end = r && r.pts && r.pts[r.pts.length - 1];
@@ -81,7 +82,7 @@ try {
   // צילומים: יום ולילה
   const halo = {};
   for (const [name, tod] of [['door_day', 11], ['door_night', 22]]) {
-    await page.evaluate((tod) => { const T = window.__TC3D; T.setTime(tod); const H = T.api('home'), d = H.info().door; T.api('player').teleport(d.x - 14, d.z - 20, 0); T.step(5); }, tod);
+    await page.evaluate((tod) => { const T = window.__TC3D; T.setTime(tod); const H = T.api('home'), d = H.neighbor.info().door; T.api('player').teleport(d.x - 14, d.z - 20, 0); T.step(5); }, tod);
     // מהשביל אל הדלת
     await camAt(page, [-13.2, 1.9, 3.6], [-7.9, 1.25, 0.9], 50);
     await page.evaluate(() => window.__TC3D.render());

@@ -8,6 +8,7 @@ export const HOME_UNIFORMS = {
   uNight: { value: 0 },      // 0..1
   uInterior: { value: 0 },   // עוצמת האור האפוי בפנים (0 כשהפנים לא פעיל)
   uWindowGlow: { value: 0 }, // זוהר החלונות מבחוץ בלילה
+  uTime: { value: 0 },       // r3-home8: אדוות המים בבריכה (בית השחקן)
 };
 
 const VERT_HEAD = /* glsl */`
@@ -26,6 +27,7 @@ const FRAG_HEAD = /* glsl */`
 uniform float uNight;
 uniform float uInterior;
 uniform float uWindowGlow;
+uniform float uTime;
 varying float vKind;
 varying float vBake;
 varying vec3 vLoc;
@@ -143,6 +145,29 @@ if (hk == 1.0) {
 } else if (hk == 15.0) {
   base *= 0.8 + 0.4 * vn(uv * 9.0 + vLoc.xz);
   rough = 0.9;
+} else if (hk == 17.0) {
+  // r3-home8 (בית השחקן): רעפי חרס — שורות לאורך השיפוע, כל רעף מעוגל, גוון לכל רעף
+  vec2 sd = normalize(vLocN.xz + vec2(1e-4));
+  float ra = dot(vLoc.xz, sd) / max(0.3, length(vLocN.xz)) ;
+  float al = dot(vLoc.xz, vec2(-sd.y, sd.x));
+  float row = floor(ra / 0.3);
+  float a2 = al + step(1.0, mod(row, 2.0)) * 0.11;
+  float cell = floor(a2 / 0.22);
+  float u = fract(a2 / 0.22);
+  float v = fract(ra / 0.3);
+  base *= 0.88 + 0.16 * hh(vec2(cell, row));
+  base *= mix(1.0, 0.72 + 0.4 * sin(u * 3.14159), 1.0 - far * 0.8);
+  base *= mix(1.0, 0.8 + 0.2 * smoothstep(0.0, 0.25, v), 1.0 - far * 0.8);
+  rough = 0.7;
+} else if (hk == 18.0) {
+  // r3-home8: מים (בריכה, מזרקה) — אדוות שזזות, מבריק; בלילה תאורת בריכה
+  vec2 q = vLoc.xz;
+  float w1 = sin(q.x * 3.1 + uTime * 1.3 + sin(q.y * 2.3 + uTime * 0.7) * 1.2);
+  float w2 = sin(q.y * 3.7 - uTime * 1.1 + sin(q.x * 1.9 - uTime * 0.5) * 1.4);
+  float c = 0.5 + 0.25 * (w1 + w2);
+  base = mix(base * 0.8, base * 1.35 + vec3(0.06), smoothstep(0.55, 0.95, c));
+  rough = 0.06; metal = 0.15;
+  emis += vec3(0.08, 0.45, 0.6) * uNight * (0.6 + 0.4 * c);
 } else if (hk == 16.0) {
   base *= 0.85 + 0.2 * fb(uv * 0.8) + 0.08 * (vn(uv * 30.0) - 0.5) * (1.0 - far);
   rough = 0.9;
