@@ -76,17 +76,18 @@ export function brandForBillboard(bb, i) {
   return POSTER[(i * 7 + 3) % POSTER.length];
 }
 
-// ---------- אטלס שלטי החנויות: 4 עמודות × 24 שורות של 512×84 ----------
+// ---------- אטלס שלטי החנויות: 4 עמודות של 512×84, ואחריהן מדבקות הלוגו לחלון הראווה (96×96, 21 בשורה; מפתח "id#d") ----------
 export function makeSignAtlas(ids) {
-  const CW = 512, CH = 84, COLS = 4;
-  const rows = Math.ceil(ids.length / COLS);
-  const c = mk(CW * COLS, Math.max(84, CH * rows));
+  const CW = 512, CH = 84, COLS = 4, DW = 96, DCOLS = 21;
+  const rows = Math.ceil(ids.length / COLS), drows = Math.ceil(ids.length / DCOLS);
+  const c = mk(CW * COLS, Math.max(84, CH * rows + DW * drows));
   const g = c.getContext('2d');
   const cells = new Map();
   ids.forEach((id, i) => cells.set(id, { x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }));
+  ids.forEach((id, i) => cells.set(id + '#d', { x: (i % DCOLS) * DW, y: CH * rows + Math.floor(i / DCOLS) * DW, w: DW, h: DW, decal: id }));
   const redraw = () => {
     g.clearRect(0, 0, c.width, c.height);
-    for (const [id, r] of cells) drawShopSign(g, id, r.x, r.y, r.w, r.h);
+    for (const [id, r] of cells) if (r.decal) drawDecal(g, r.decal, r.x, r.y, r.w, r.h); else drawShopSign(g, id, r.x, r.y, r.w, r.h);
   };
   redraw();
   const tex = new THREE.CanvasTexture(c);
@@ -99,6 +100,19 @@ export function makeSignAtlas(ids) {
     uv(id) { const r = cells.get(id); return r ? [r.x / c.width, 1 - (r.y + r.h) / c.height, (r.x + r.w) / c.width, 1 - r.y / c.height] : [0, 0, 0, 0]; },
     refresh() { redraw(); tex.needsUpdate = true; },
   };
+}
+// מדבקת חלון הראווה: לוחית לבנה מעוגלת עם הלוגו (או הסימן הישן) ופס בצבע המותג
+export function drawDecal(g, id, x, y, w, h) {
+  const m = brandInfo(id) || {};
+  const deep = (m.colors && m.colors.deep) || '#1f3b4d';
+  g.save();
+  roundRect(g, x + 3, y + 3, w - 6, h - 6, 12); g.fillStyle = '#f7f4ec'; g.fill();
+  g.lineWidth = 4; g.strokeStyle = deep; roundRect(g, x + 5, y + 5, w - 10, h - 10, 10); g.stroke();
+  if (!drawLogo(g, id, x + 11, y + 11, w - 22, h - 22)) {
+    g.fillStyle = deep; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    fitText(g, m.name || id, w - 20, 30); g.fillText(m.name || id, x + w / 2, y + h / 2);
+  }
+  g.restore();
 }
 
 function roundRect(g, x, y, w, h, r) {

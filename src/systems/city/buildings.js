@@ -7,6 +7,7 @@
 // במפת הצל: הרשת המפושטת משמשת גם כמטילת הצל הקרובה ב-low.)
 import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
+import { brandFor, brandMeta } from './brands.js';
 
 // לוח הצבעים (15.1)
 const PAL = {
@@ -323,7 +324,7 @@ function buildOne(b, env) {
   if (shop && streetWall >= 0) {
     const a = ring[streetWall], c = ring[(streetWall + 1) % n];
     const L = edgeLen(a, c);
-    if (L > 4.5) env.addSign({ bid: b.id, brand: b.brand || null, use: b.use, district: b.district, a, c, y: y0 + (b.style === 'stone' ? 4.45 : 3.35), h: b.style === 'stone' ? 0.8 : 1.0, w: Math.min(L * 0.72, b.style === 'stone' ? 6 : 9), style: b.style });
+    if (L > 4.5) env.addSign({ bid: b.id, brand: b.brand || null, use: b.use, district: b.district, a, c, y0, y: y0 + (b.style === 'stone' ? 4.45 : 3.35), h: b.style === 'stone' ? 0.8 : 1.0, w: Math.min(L * 0.72, b.style === 'stone' ? 6 : 9), style: b.style });
   }
   // התנגשויות
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -574,7 +575,11 @@ function details(g, info) {
       const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
       const nx = uz, nz = -ux;
       const AW = ['#1F8A70', '#C8312B', '#2F5873', '#C98E4B', '#6E1F2B', '#E9DFC8', '#2AA6B8'];
-      const ac = col(AW[Math.floor(r() * AW.length)]);
+      // גרסה 2: הסוכך בצבע המותג של החנות (shops.js) — הצבע העמוק למעלה, פס השוליים בצבע ההדגשה
+      const bm = brandMeta(brandFor(b.id));
+      const pickAw = AW[Math.floor(r() * AW.length)];
+      const ac = col((bm && bm.colors && bm.colors.deep) || pickAw);
+      const fringe = bm && bm.colors && bm.colors.accent ? col(bm.colors.accent) : mixCol(ac, [1, 1, 1], 0.1);
       const w = Math.min(L * 0.85, 12);
       const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
       // בעיר העתיקה (stone) החנות היא קשת אבן עד ~3.9 מ' (materials.js): סוכך ב-2.6–3.2 מ' חצה את פתח הקשת ונראה
@@ -588,7 +593,7 @@ function details(g, info) {
       g.quadAuto(p1, p4, p3, p2, ac, [K.PLAIN, 0, 3, 0]);
       g.quadAuto(p1, p2, p3, p4, mixCol(ac, [0, 0, 0], 0.4), [K.PLAIN, 0, 3, 0]);
       // שוליים
-      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, mixCol(ac, [1, 1, 1], 0.1), [K.PLAIN, 0, 3, 0]);
+      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, fringe, [K.PLAIN, 0, 3, 0]);
     }
   }
 }
