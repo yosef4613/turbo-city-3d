@@ -551,6 +551,18 @@ export default function create() {
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
     // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
     rockslide: () => (rockslide ? rockslide.snapshot() : null),
+    // (r3-pedestrians) הנתונים להולכי הרגל (src/systems/peds): הקשתות והצמתים, טביעת הרגל של הכבישים, מעברי החצייה
+    // שנבנו, הספסלים, הגובה, ו"יש בניין כאן" (קופסת התנגשות של בניין עם מזהה — לדלתות של חנויות)
+    pedNet() {
+      if (fb || !net) return null;
+      const buildingAt = (x, z) => {
+        for (const b of api.collidersNear(x, z, 0.6)) if (typeof b.id === 'number' && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
+        return false;
+      };
+      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], H, buildingAt };
+    },
+    // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
+    pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
   };
   const _ray = new THREE.Ray();
   let bvhIndex = null;

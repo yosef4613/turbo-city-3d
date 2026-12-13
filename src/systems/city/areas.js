@@ -7,6 +7,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { normRing, wall } from './buildings.js';
 import { FONT } from './brands.js';
+import { subtractTri, clipHalf } from './roads.js';
 
 const GRID = 24;
 const SURF = {
@@ -41,7 +42,63 @@ function clipRect(poly, x0, z0, x1, z1) {
   return out;
 }
 
-function fillPoly(g, ring, yOf, colr, par) {
+// (r3-pedestrians) "יש על הכביש מדרכה": משטח של שטח/בלוק לא נראה על הכביש. כל משולש של המשטח נחתך לפי טביעת הרגל של
+// משטחי הכביש (net.FP — רצועות וצמתים) ושל השוליים של כביש מהיר (net.SH), איפה שהוא לא מוסתר מתחת לאספלט, באותו מפלס
+// (לא גשר שעובר מעל) — נשארים חלקים קמורים מחוצה לה.
+// הגובה של מישור משולש הכביש בנקודה (גם מחוץ לו — המשך המישור)
+function planeY(t, x, z) {
+  const [a, b, c] = t.p;
+  const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+  if (Math.abs(den) < 1e-9) return t.ym;
+  const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den;
+  const w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den;
+  return w0 * t.y[0] + w1 * t.y[1] + (1 - w0 - w1) * t.y[2];
+}
+function roadCutter(env) {
+  const net = env && env.net;
+  const grids = [net && net.FP, net && net.SH].filter(Boolean);
+  if (!grids.length) return null;
+  return (poly, yOf) => {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of poly) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1]; }
+    let pieces = [poly];
+    for (const G of grids) {
+      for (const t of G.query(minX, maxX, minZ, maxZ)) {
+        const next = [];
+        for (const p of pieces) {
+          // החלק המשותף: אם אין, או שהכביש במפלס אחר בנקודה הזו (גשר מעל / כביש בתעלה) — לא חותכים
+          let r = p;
+          for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, t.p[i], t.p[(i + 1) % 3], true);
+          if (r.length < 3) { next.push(p); continue; }
+          let ar = 0, mx = 0, mz = 0;
+          for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; ar += A[0] * B[1] - B[0] * A[1]; mx += A[0]; mz += A[1]; }
+          mx /= r.length; mz /= r.length;
+          if (Math.abs(ar) / 2 < 1e-4) { next.push(p); continue; }
+          // d = המשטח פחות הכביש: מוסתר מתחת לאספלט (≥ 4 ס"מ בכל נקודה; הבדיקה סופרת מ-3 ס"מ — מרווח) — לא חותכים (בלי
+          // שברים מיותרים = בלי משולשים נוספים); הכביש רחוק מתחת (תעלה) או מעל (גשר) — מפלס אחר, לא חותכים
+          let dmax = yOf(mx, mz) - planeY(t, mx, mz), dabs = Math.abs(dmax);
+          for (const v of r) { const d = yOf(v[0], v[1]) - planeY(t, v[0], v[1]); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
+          if (dmax < -0.04 || dabs > 1.5) { next.push(p); continue; }
+          for (const o of subtractTri(p, t.p)) next.push(o);
+        }
+        pieces = next;
+        if (!pieces.length) return pieces;
+      }
+    }
+    return pieces;
+  };
+}
+function emitPiece(g, piece, yOf, colr, par) {
+  const P = piece.map((p) => [p[0], yOf(p[0], p[1]), p[1]]);
+  for (let i = 1; i + 1 < P.length; i++) {
+    const A = P[0], B = P[i], C = P[i + 1];
+    const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
+    if (Math.abs(uz * wx - ux * wz) < 1e-6) continue;
+    if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
+  }
+}
+
+function fillPoly(g, ring, yOf, colr, par, cut = null) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
   for (let x = Math.floor(minX / GRID) * GRID; x < maxX; x += GRID) {
@@ -53,6 +110,17 @@ function fillPoly(g, ring, yOf, colr, par) {
       const tri = earcut(flat);
       for (let i = 0; i < tri.length; i += 3) {
         const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
+        if (cut) {
+          // ההחלטה אם לחתוך — לפי המישור של המשולש כמו שהוא מצויר (בלי חיתוך), לא לפי הקרקע בנקודה
+          const pa = yOf(a[0], a[1]), pb = yOf(b[0], b[1]), pcY = yOf(c[0], c[1]);
+          const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+          const yP = Math.abs(den) < 1e-9 ? yOf : (x, z) => {
+            const w0 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / den, w1 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / den;
+            return w0 * pa + w1 * pb + (1 - w0 - w1) * pcY;
+          };
+          for (const pc of cut([a, b, c], yP)) emitPiece(g, pc, yP, colr, par); // החלקים — על אותו מישור (רק חורים במקום הכביש)
+          continue;
+        }
         const A = [a[0], yOf(a[0], a[1]), a[1]], B = [b[0], yOf(b[0], b[1]), b[1]], C = [c[0], yOf(c[0], c[1]), c[1]];
         const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
         if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
@@ -94,6 +162,7 @@ const BLOCK_SURF = {
 };
 export function buildBlocks(world, env) {
   let n = 0;
+  const cut = roadCutter(env);
   for (const b of world.blocks || []) {
     const S = BLOCK_SURF[b.district];
     if (!S || !b.poly || b.poly.length < 3) continue;
@@ -101,7 +170,7 @@ export function buildBlocks(world, env) {
     let cx = 0, cz = 0;
     for (const p of ring) { cx += p[0]; cz += p[1]; }
     cx /= ring.length; cz /= ring.length;
-    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, 0]);
+    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, 0], cut);
     n++;
   }
   return n;
@@ -109,6 +178,7 @@ export function buildBlocks(world, env) {
 
 export function buildAreas(world, env) {
   const white = col('#EDEDE6', 1.05), yellow = col('#F2C230');
+  const cut = roadCutter(env);
   for (const a of world.areas || []) {
     const S = SURF[a.kind];
     if (!S || !a.poly || a.poly.length < 3) continue;
@@ -116,7 +186,7 @@ export function buildAreas(world, env) {
     const ax = axisOf(ring);
     const g = env.geo(ax.cx, ax.cz, 'ground');
     const yOf = S.fixed != null ? () => S.fixed : (x, z) => env.H(x, z) + S.lift;
-    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, 0]);
+    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, 0], S.fixed != null ? null : cut);
     const mg = env.geo(ax.cx, ax.cz, 'marks');
     const yM = (x, z) => yOf(x, z) + 0.012;
     if (S.fixed != null) {

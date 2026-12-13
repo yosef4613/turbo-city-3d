@@ -90,6 +90,7 @@ for (const tod of TODS) {
       if (n.startsWith('yosef') || n.startsWith('player')) return 'player';
       if (n.startsWith('police')) return 'police';
       if (n.startsWith('npc')) return 'npc';
+      if (n.startsWith('peds')) return 'peds'; // r3-pedestrians: הולכי הרגל
       if (n.startsWith('home')) return 'home';
       if (n.startsWith('missions') || n.startsWith('mission')) return 'missions';
       if (n.startsWith('tc-') || n.startsWith('render')) return 'render';

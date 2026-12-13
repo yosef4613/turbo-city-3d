@@ -247,6 +247,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       street.stop.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }
   }
+  net.benches = street.bench; // (r3-pedestrians) הספסלים — הולכי הרגל יושבים עליהם (src/systems/peds)
   const STREET = {
     bench: [0.9, (g) => {
       const wood = col('#8A5A35'), iron = col('#2B2F2C');
