@@ -10,6 +10,7 @@ import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
 import { createSide } from './side.js';
 import { createCrew } from './crew_chatter.js';
+import { missionBrief } from './brief.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -1087,6 +1088,16 @@ export function createEngine(ctx, story, acts) {
       return out;
     },
     start: (id, opts = {}) => start(id, opts),
+    // תקציר המשימה לכרטיס ההוראות (ui/help): בלי id — המשימה הפעילה. קריאה בלבד
+    brief(id) {
+      let def = null;
+      if (!id || (M && M.id === id)) def = M ? M.def : null;
+      if (!def && id) { const o = offers.find((x) => x.id === id); def = defOf(id) || (o && o.def) || null; }
+      if (!def) return null;
+      const b = missionBrief(def, { placeName });
+      if (M && M.def === def) { b.active = true; b.index = Math.max(0, M.index); }
+      return b;
+    },
     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
