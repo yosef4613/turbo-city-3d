@@ -43,6 +43,14 @@ export default function create() {
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
   let informedUntil = -99; // עד מתי המשטרה יודעת איפה השחקן גם בלי לראות (דיווחים של אזרחים / משימה)
   let spawnSeq = 0;
+  // r3-police-fair: משטרה הוגנת
+  let missionId = null; // המשימה הפעילה (מ-mission:started)
+  let softMission = false; // המשימה ברשימת "משטרה רכה" (config.soft)
+  let missionWanted = false; // המשימה עצמה הזעיקה משטרה (מרדף/בריחה) — אז היא לא רכה
+  let graceUntil = -99; // משימה שהתחילה עם כוכבים: עד מתי הניידות עוד לא יוצאות
+  let calmUntil = -99; // אחרי אזהרה: כמה שניות בלי חום חדש
+  let recentKmh = 0; // המהירות של השחקן רגע לפני מכה (דועכת לאט — המכה עצמה מורידה את המהירות)
+  let starNote = null; // למה עלה הכוכב האחרון (לממשק)
   const units = new Map(); // vid → unit
   let heli = null;
   const cool = new Map(); // מפתח → זמן אחרון (מניעת ספירה כפולה של אותה עבירה)
@@ -105,8 +113,12 @@ export default function create() {
   };
 
   // ---- רמה וחום
+  // משטרה רכה: במשימה מהרשימה, כל עוד המשימה לא הזעיקה משטרה בעצמה
+  const softNow = () => !!(missionId && softMission && !missionWanted && C.soft);
+  const capLevel = () => (softNow() ? clamp(C.soft.cap ?? 1, 1, 5) : 5);
+
   function emitWanted(prev, reason) {
-    emit('police:wanted', { level, prev, reason: reason || '' });
+    emit('police:wanted', { level, prev, reason: reason || '', soft: softNow(), mission: missionId || null, kmh: starNote && starNote.t === t ? starNote.kmh : undefined });
   }
 
   function setLevel(n, reason, P) {
@@ -143,11 +155,24 @@ export default function create() {
   }
 
   function addHeatRaw(amount, reason, P) {
-    if (!enabled || release) return;
-    heat = clamp(heat + amount, 0, C.levels.heat[5] + 60);
+    if (!enabled || release || t < calmUntil) return;
+    const cap = capLevel();
+    heat = clamp(heat + amount, 0, cap < 5 ? C.levels.heat[cap + 1] - 1 : C.levels.heat[5] + 60);
     let n = 0;
     for (let i = 5; i >= 0; i--) if (heat >= C.levels.heat[i]) { n = i; break; }
+    if (n > cap) n = cap;
     if (n > level) setLevel(n, reason, P);
+  }
+
+  // פגיעה הוגנת (כמו 074x_citysvc במשחק הקודם): מתחת ל-minKmh — לא עבירה; מהיר — יותר חום.
+  // המהירות: מה שהשחקן נסע רגע לפני המכה, או עוצמת המכה (שינוי המהירות, מ'/ש') — הגבוה מהשניים
+  function hitKmh(e) {
+    return Math.max(recentKmh, (Number(e && e.impulse) || 0) * 3.6);
+  }
+  function hitAmount(base, kmh) {
+    const o = C.offenses;
+    if (kmh < (o.minKmh ?? 0)) return 0;
+    return base * (kmh >= (o.fastKmh ?? 1e9) ? (o.fastFactor ?? 1) : 1);
   }
 
   function witnessed() {
@@ -284,7 +309,7 @@ export default function create() {
   }
 
   function manageUnits(P) {
-    const want = !enabled ? 0 : level > 0 ? lv('chasers') : t >= C.patrol.delay ? C.patrol.count : 0;
+    const want = !enabled ? 0 : level > 0 ? (t < graceUntil ? 0 : lv('chasers')) : t >= C.patrol.delay ? C.patrol.count : 0;
     const active = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol');
     const blocks = [...units.values()].filter((u) => u.role === 'block');
     // עודפים — הרחוקים עוזבים
@@ -809,27 +834,59 @@ export default function create() {
       const uv = u.v ? u.v.speed : 0;
       const uTow = -(Math.sin(u.cur.h) * uv * dx - Math.cos(u.cur.h) * uv * dz) / dl;
       if (dl < 8 && uTow > 2 && uTow > pTow + 1) return;
-      const k = clamp((e.impulse || 6) / 8, 0.5, 1.5);
-      offense('hitPolice', P, { amount: C.offenses.hitPolice * k, force: true });
+      const kmh = hitKmh(e);
+      // נגיעה איטית — לא תקיפת שוטר. ניידת עומדת כשאין מרדף — כמו רכב חונה (לא "תקיפת שוטר")
+      if (kmh < (C.offenses.minKmh ?? 0)) return;
+      if (level === 0 && Math.abs(uv) < (C.offenses.parkedSpeed ?? 1.5)) { offenseHit('hit', P, hitAmount(C.offenses.hit, kmh), kmh); return; }
+      const k = clamp((e.impulse || 6) / 8, 0.7, 1.3);
+      offenseHit('hitPolice', P, C.offenses.hitPolice * k, kmh, true);
       return;
     }
     // רכב חונה / לא של traffic (על רכבי traffic מגיע traffic:hit)
     if (A('traffic').isAi(other)) return;
+    const kmh = hitKmh(e);
+    const amount = hitAmount(C.offenses.hit, kmh);
+    if (!amount) return;
     if (!cooled('hit:' + other, C.offenses.cooldown * 2)) return;
-    offense('hit', P);
+    offenseHit('hit', P, amount, kmh);
+  }
+
+  function offenseHit(kind, P, amount, kmh, force) {
+    if (!amount) return;
+    starNote = { t, kmh: Math.round(kmh) };
+    offense(kind, P, { amount, force });
   }
 
   function onTrafficHit(e) {
     const P = player();
     if (!P || !e || (P.vid && e.vid !== P.vid)) return;
+    const kmh = hitKmh(e);
+    const amount = hitAmount(C.offenses.hit, kmh);
+    if (!amount) return;
     if (!cooled('th:' + e.aiVid, C.offenses.cooldown)) return;
-    offense('hit', P);
+    offenseHit('hit', P, amount, kmh);
   }
 
   function onProp(e) {
     const P = player();
     if (!P || !e || !P.vid || e.by !== P.vid) return;
-    offense('prop', P);
+    const kmh = recentKmh;
+    offenseHit('prop', P, hitAmount(C.offenses.prop, kmh), kmh);
+  }
+
+  // משטרה רכה: במקום מעצר — אזהרה וקנס קטן, בלי העברה לתחנה ובלי כישלון במשימה
+  function doWarn(P) {
+    const fine = lv('fine');
+    const money = A('economy').money() || 0;
+    const pay = Math.max(0, Math.round(Math.min(fine, money * C.bust.maxShare)));
+    if (pay > 0) A('economy').spend(pay, 'police_fine');
+    counts.warned = (counts.warned || 0) + 1;
+    emit('police:warned', { fine: pay, level, mission: missionId });
+    A('ui').toast(`רס"ר אלון: הפעם רק אזהרה${pay ? ` וקנס של ₪${fmt(pay)}` : ''}. סע בזהירות — המשימה ממשיכה.`, { ms: 4500, kind: 'warn' });
+    peak = 0;
+    setLevel(0, 'warned', P);
+    heat = 0;
+    calmUntil = t + (C.soft.calm ?? 8);
   }
 
   const reAdd = (e) => { if (e.id === 'render' && fx) A('render').add(fx.group); };
@@ -842,6 +899,10 @@ export default function create() {
       n = clamp(Math.round(Number(n) || 0), 0, 5);
       const P = player();
       if (n === 0) { api.clear(reason); return; }
+      // המשימה מזעיקה משטרה בעצמה (מרדף/בריחה): היא לא "רכה", והניידות יוצאות רק אחרי חסד קצר
+      const byMission = String(reason || '').startsWith('mission');
+      if (byMission) missionWanted = true;
+      if (byMission && level === 0 && C.missionGrace) graceUntil = t + C.missionGrace;
       if (n > level) {
         heat = C.levels.heat[n];
         setLevel(n, reason, P);
@@ -851,7 +912,7 @@ export default function create() {
       }
       // המשימה הזעיקה — יודעים איפה הוא עכשיו (וכמה שניות אחר כך)
       if (P) markSeen(P);
-      informedUntil = t + C.dispatch;
+      informedUntil = Math.max(t, graceUntil) + C.dispatch;
     },
     addHeat(amount, reason = 'heat') {
       const a = Number(amount) || 0;
@@ -881,6 +942,8 @@ export default function create() {
       enabled = on;
     },
     searchArea: () => (level > 0 && search && !seen ? { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) } : null),
+    // r3-police-fair: מצב ההוגנות (לממשק ולבדיקות)
+    fair: () => ({ soft: softNow(), cap: capLevel(), mission: missionId, grace: Math.max(0, r1(graceUntil - t)), calm: Math.max(0, r1(calmUntil - t)), heat: r1(heat) }),
   };
 
   return {
@@ -915,6 +978,18 @@ export default function create() {
         if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
         A('ui').fade(false, 400);
       });
+      // משטרה רכה / חסד: לפי המשימה הפעילה
+      ctx.on('mission:started', (e) => {
+        missionId = (e && e.id) || null;
+        missionWanted = false;
+        graceUntil = -99;
+        softMission = !!(C.soft && missionId && (C.soft.missions || []).includes(missionId));
+        const cap = capLevel();
+        if (level > cap) { heat = Math.min(heat, C.levels.heat[cap + 1] - 1); setLevel(cap, 'soft'); }
+      });
+      const missionEnd = () => { missionId = null; softMission = false; missionWanted = false; graceUntil = -99; };
+      ctx.on('mission:completed', missionEnd);
+      ctx.on('mission:failed', missionEnd);
       ctx.on('clock:phase', () => {
         const on = nightK() > 0.3;
         if (on !== lightsOn) { lightsOn = on; for (const u of units.values()) V().setLights(u.vid, on); }
@@ -931,6 +1006,7 @@ export default function create() {
       let scMs = 0;
       if (scenario) { const a = performance.now(); scenario.update(dt, P); scMs = performance.now() - a; }
       if (!P) return;
+      recentKmh = Math.max(Math.abs(P.kmh || 0), recentKmh - 60 * dt);
       if (release) {
         for (const u of units.values()) V().setControls(u.vid, { handbrake: 1 });
         if (t >= release.t) finishRelease();
@@ -970,7 +1046,7 @@ export default function create() {
             if (t - lastSpottedT > 3) { lastSpottedT = t; emit('police:spotted', {}); }
           }
           // המשך בריחה לעיני המשטרה — מסלים בהדרגה עד 2 כוכבים
-          if (level < C.resist.maxLevel && P.kmh > C.resist.minKmh) {
+          if (level < Math.min(C.resist.maxLevel, capLevel()) && P.kmh > C.resist.minKmh) {
             heat = Math.min(heat + C.resist.perSec * dt, C.levels.heat[C.resist.maxLevel]);
             if (heat >= C.levels.heat[level + 1]) setLevel(level + 1, 'resist', P);
           }
@@ -1023,7 +1099,7 @@ export default function create() {
       }
 
       // מעצר: השחקן עומד, ניידת צמודה ורואה אותו
-      if (level > 0 && enabled) {
+      if (level > 0 && enabled && t >= graceUntil) {
         let near = false;
         if (Math.abs(P.speed) < C.bust.speed && lastSeen && t - lastSeen.t < 1) {
           for (const u of units.values()) {
@@ -1037,7 +1113,7 @@ export default function create() {
           }
         }
         bust = near ? bust + dt : Math.max(0, bust - dt * 2);
-        if (bust >= (P.mode === 'foot' ? C.bust.footTime : C.bust.time)) { bust = 0; doBust(P); }
+        if (bust >= (P.mode === 'foot' ? C.bust.footTime : C.bust.time)) { bust = 0; if (softNow()) doWarn(P); else doBust(P); }
       }
       if (scenario) {
         const ms = performance.now() - t0 - emitMs - scMs;
@@ -1096,7 +1172,7 @@ export default function create() {
       wanted: level, heat: r1(heat), peak, enabled, seen, units: api.units(), total: units.size, roles,
       heli: heli ? { x: r1(heli.x), y: r1(heli.y), z: r1(heli.z), sees: !!heli.sees, leaving: heli.leaving } : null,
       search: search && level > 0 ? { x: r1(search.x), z: r1(search.z), r: Math.round(search.r) } : null,
-      evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts },
+      evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts }, fair: api.fair(),
       list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0 })),
     };
   }

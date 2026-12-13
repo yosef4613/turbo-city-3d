@@ -188,7 +188,7 @@
      "type": "chase",
      "hint": "ברח מהמשטרה עד שהכוכבים נעלמים",
      "mode": "escape",
-     "stars": 3,
+     "stars": 2,
      "until": "lose_stars",
      "say": {
       "kind": "call",

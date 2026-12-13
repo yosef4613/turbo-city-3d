@@ -12,6 +12,7 @@ import { createFullMap } from './fullmap.js';
 import { createPhone } from './phone.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
+import { starText, missionBanner } from './police_msg.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -453,10 +454,20 @@ export default function create() {
     on('core:loaded', () => { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.reload(); hud.toast('המשחק נטען', { kind: 'ok', ms: 1600 }); });
     on('core:save-failed', () => hud.toast('השמירה נכשלה', { kind: 'warn' }));
     on('money:changed', (e) => { hud.setMoney(e.money, e.delta, e.reason); phone.refresh(); });
-    on('police:wanted', (e) => { hud.setWanted(e.level | 0, e.prev | 0); if (!e.level) hud.setSearch(null); });
+    const starBanners = new Set(); // r3-police-fair: משימות שכבר הוצגה בהן הכרזה "מעצר מכשיל"
+    on('police:wanted', (e) => {
+      hud.setWanted(e.level | 0, e.prev | 0);
+      if (!e.level) hud.setSearch(null);
+      // למה עלה כוכב ואיך בורחים; בכוכב הראשון במשימה — כרזה
+      const b = missionBanner(e, starBanners);
+      if (b) hud.showBanner(b);
+      const txt = starText(e);
+      if (txt) hud.toast(txt, { kind: 'warn', icon: 'badge', ms: 5200 });
+    });
     on('police:escaped', () => { hud.toast('ברחת מהמשטרה', { kind: 'ok', icon: 'badge' }); hud.setSearch(null); hud.setSearching(false); });
     // סבב 4: הרכב של השחקן הושבת — אומרים מה עושים (לא להיתקע): יוצאים ב-F ולוקחים רכב אחר, או תיקון בטלפון
     on('vehicle:destroyed', (e) => { if (e && e.vid != null && e.vid === safe('player', 'vehicle')) hud.toast('הרכב הושבת — F לצאת ולקחת רכב אחר, או תיקון בטלפון', { kind: 'warn', icon: 'wrench', ms: 7000 }); });
+    on('police:warned', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'אזהרה', s: (e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) + ' · ' : '') + 'המשימה ממשיכה', kind: 'gold', ms: 3600 }));
     on('police:busted', (e) => hud.showBanner({ k: 'משטרת טורבו סיטי', t: 'נתפסת', s: e && e.fine ? 'קנס: ₪' + new Intl.NumberFormat('he-IL').format(e.fine) : null, kind: 'fail', ms: 4200 }));
     on('police:search', (e) => { hud.setSearch(e && e.radius ? e : null); hud.setSearching(!!(e && e.radius)); });
     on('police:spotted', () => hud.setSearching(false));

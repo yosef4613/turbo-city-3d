@@ -135,9 +135,16 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     return c;
   }
 
-  // רשת אחת (סריקה / ציור ראשון): נרמול, ואז הווריאנט לפי סוג הרשת
+  // r2-perf1: רשת עם שלד (יוסף, הדמויות) — חומר עומק משלה לצל, משותף לכל הרשתות עם שלד. בלי זה three מצייר אותה
+  // במעבר הצל עם חומר העומק הכללי של כל הרשתות, ובכל מעבר בין רשת רגילה לרשת עם שלד (skinning) הוא מחשב מחדש את
+  // הפרמטרים ואת מפתח התוכנית (getProgram → getParameters) — פעמיים בכל פריים. אותה תוכנית בדיוק (אותו מפתח).
+  let skinDepth = null;
   function visit(o) {
     if (!(o.isMesh || o.isInstancedMesh || o.isSkinnedMesh)) return 0;
+    if (o.isSkinnedMesh && o.customDepthMaterial === undefined) {
+      if (!skinDepth) { skinDepth = new THREE.MeshDepthMaterial(); skinDepth.name = 'tc-depth-skinned'; }
+      o.customDepthMaterial = skinDepth;
+    }
     if (Array.isArray(o.material)) { for (const m of o.material) if (m) normalizeMat(m); return 0; }
     const m = o.material;
     if (!m || o.userData.tcVariant === m) return 0;
