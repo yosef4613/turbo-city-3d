@@ -18,8 +18,8 @@ const TODS = arg('t', '12,22').split(',').map(Number);
 const VIEWS = arg('v', '0,1,2,3,4,5').split(',').map(Number);
 const LODS = arg('lod', '0').split(',').map(Number);
 const SHEET = argv.includes('--sheet');
-const PRIVATE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
-const SERVICE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
+// r3-car-types: כל הדגמים מהטבלה (specs.js) — לא רשימה קבועה
+const { PRIVATE, SERVICE } = await import('../../../src/systems/vehicles/specs.js');
 const MODELS = arg('m', [...PRIVATE, ...SERVICE].join(',')).split(',');
 const COLOR = arg('c', null);
 

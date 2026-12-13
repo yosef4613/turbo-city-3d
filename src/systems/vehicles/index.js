@@ -112,18 +112,24 @@ export default function create() {
     if (typeof Worker === 'undefined') return;
     let w;
     try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
-    geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0 };
+    geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null };
+    // r3-car-types: 51 דגמים — הגאומטריה הקרובה של כולם יחד ~78 מ"ב. מראש: הרחוקה של כל דגמי הכביש, והקרובה רק לנפוצים
+    // (order.near) ולסירות; השאר — לפי דרישה (nearReady), ועד שמגיעה מה-Worker הרכב מוצג ברמה הרחוקה.
     // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
     // ב-Worker מחזיר את אותם מערכים שכבר הועברו)
     const queued = new Set();
-    for (const lod of [false, true]) for (const t of order) {
+    const add = (t, lod) => {
       const info = mkInfo(t);
       // סירה — רק הרמה הקרובה (הרחוקה של סירה היא אותה גאומטריה, geomsFor)
-      if (!info || (info.kind === 'boat' && lod) || queued.has(info.id + lod)) continue;
+      if (!info || (info.kind === 'boat' && lod) || queued.has(info.id + lod)) return;
       queued.add(info.id + lod);
+      if (!lod) geoW.asked.add(info.id);
       geoW.queue.push({ type: info.id, lod });
-    }
-    const pump = () => {
+    };
+    for (const t of order) add(t, true);
+    for (const t of order.near || order) add(t, false);
+    for (const t of order) if (mkInfo(t) && mkInfo(t).kind === 'boat') add(t, false);
+    const pump = geoW.pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
@@ -131,7 +137,7 @@ export default function create() {
         const qi = mkInfo(q.type);
         w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
-      if (geoW && !geoW.inflight && !geoW.queue.length) { w.terminate(); geoW.done = true; }
+      if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
     };
     w.onmessage = (e) => {
       if (!geoW) return;
@@ -140,8 +146,16 @@ export default function create() {
       if (d.ok && d.G) { try { adoptGeo(d.type, d.lod, d.G); geoW.got++; } catch { geoW.failed++; } } else geoW.failed++;
       pump();
     };
-    w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; try { w.terminate(); } catch { /* */ } } };
+    w.onerror = () => { if (geoW) { geoW.failed++; geoW.queue.length = 0; geoW.inflight = 0; geoW.dead = true; try { w.terminate(); } catch { /* */ } } };
     pump();
+  }
+  // הגאומטריה הקרובה של הדגם מוכנה? אם לא ויש Worker — מבקשים אותה (בראש התור) ומחזירים false (בינתיים — הרחוקה).
+  // בלי Worker (או אחרי תקלה בו) — true: נבנית מיד בחוט הראשי, כמו קודם
+  function nearReady(type) {
+    if (geoCache.has(type)) return true;
+    if (!geoW || geoW.dead) return true;
+    if (!geoW.asked.has(type)) { geoW.asked.add(type); geoW.queue.unshift({ type, lod: false }); geoW.done = false; geoW.pump(); }
+    return false;
   }
   function deser(d) {
     if (!d) return null;
@@ -180,7 +194,8 @@ export default function create() {
 
   function makeVisual(v) {
     const info = v.info;
-    const G = geomsFor(v.type, false);
+    const near0 = info.kind === 'boat' || v.driver === 'player' || nearReady(v.type);
+    const G = geomsFor(v.type, !near0);
     const grp = new THREE.Group();
     grp.rotation.order = 'YXZ';
     grp.name = 'vehicle-' + v.id;
@@ -225,7 +240,8 @@ export default function create() {
       paint.userData.U.uDoor.value.set(hz, hx, 0, 0);
       glassM.userData.U.uDoor.value.set(hz, hx, 0, 0);
     }
-    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: false, dents: [], burnt: false, _acc: 0.5 };
+    v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
+    if (!near0) detail.visible = false;
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
@@ -883,7 +899,7 @@ export default function create() {
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
       // רמת פירוט
-      const far = d > LOD_FAR && v.info.kind !== 'boat';
+      const far = v.info.kind !== 'boat' && (d > LOD_FAR || (v.driver !== 'player' && !nearReady(v.type)));
       if (far !== vis.lod) {
         const G = geomsFor(v.type, far);
         vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
@@ -1063,7 +1079,9 @@ export default function create() {
       // הדגמים ברקע: קודם הנפוצים בתנועה ובמשטרה, אחר כך השאר (במגרש הניסוי הכול נבנה מיד ממילא)
       if (!testMode) {
         const first = ['sedan', 'hatch', 'taxi', 'suv', 'ev', 'minivan', 'van', 'police', 'pickup', 'luxury', 'truck', 'bus', 'jeep', 'sport'];
-        startGeoWorker([...first, ...TYPES.filter((t) => !first.includes(t))]);
+        const order = [...first, ...TYPES.filter((t) => !first.includes(t))];
+        order.near = first;
+        startGeoWorker(order);
       }
       // הבניינים מ-world.json → מצולעים להתנגשות
       const W = ctx.api('world');
