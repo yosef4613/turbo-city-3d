@@ -8,6 +8,7 @@ import { createSlots, SLOTS } from './slots.js';
 import { createTitle } from './title.js';
 import { createFilm } from './film.js';
 import { createTutorial } from './tutorial.js';
+import { createSteps } from './steps.js';
 
 const BOOT_KEY = 'opening.boot';
 const START_TOD = 7.3;
@@ -22,6 +23,7 @@ export function attachOpening(U) {
 
   const slots = createSlots(U);
   const tutorial = createTutorial(U);
+  const steps = createSteps(U, tutorial); // הדרכה בצעדים למשחק חדש (7 צעדים, אפשר לדלג)
   const film = createFilm(U, { logo: mountLogo });
   const title = createTitle(U, slots, {
     continueGame, loadSlot, newGame,
@@ -89,6 +91,7 @@ export function attachOpening(U) {
     if (U.api('core', 'mode') !== 'play') U.api('core', 'setMode', 'play');
     const started = U.api('missions', 'start', 'm01') || U.api('missions', 'start', 'm01', { force: true });
     tutorial.stop(); tutorial.start(); // מסתנכרן עם השלב הנוכחי של משימה 1
+    steps.startNew();
     perfRestore();
     setTimeout(() => U.api('ui', 'fade', false, 900), 120);
     setTimeout(() => { if (S.filmSlot) slots.save(S.filmSlot); }, 1500);
@@ -179,6 +182,7 @@ export function attachOpening(U) {
       if (!slots.active()) slots.setActive(slots.latest() && slots.latest() !== 'auto' ? slots.latest() : slots.firstEmpty() || 'slot1');
       if (prev === 'menu' || prev === 'pause') S.live = true;
       tutorial.start();
+      steps.resume();
     }
   });
   on('core:saved', (e) => slots.onCoreSaved(e));
@@ -200,7 +204,7 @@ export function attachOpening(U) {
 
   function snapshot() {
     return {
-      title: title.state(), film: film.state(), tutorial: tutorial.snapshot(), mode: S.mode, live: S.live,
+      title: title.state(), film: film.state(), tutorial: tutorial.snapshot(), steps: steps.snapshot(), mode: S.mode, live: S.live,
       active: slots.active(), latest: slots.latest(), slots: slots.list().map((s) => ({ slot: s.slot, used: s.used, label: s.label })),
       play: Math.round(slots.playSec()), pixelRatio: S.perf.cur, lowRes: S.perf.low,
     };
@@ -232,7 +236,7 @@ export function attachOpening(U) {
 
   const api = {
     snapshot,
-    title, film, slots, tutorial,
+    title, film, slots, tutorial, steps,
     dispose() {
       if (S.disposed) return;
       S.disposed = true;
@@ -243,6 +247,7 @@ export function attachOpening(U) {
       title.dispose();
       film.dispose();
       tutorial.dispose();
+      steps.dispose();
       perfRestore();
     },
   };

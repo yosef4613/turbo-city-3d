@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקת עבודת המשלוחים (src/systems/missions/jobs/delivery.js, data/jobs/delivery.json).
-// שימוש: node tests/jobs/delivery.mjs [--no-build] [--headed] [--only=a,b,c,d] [--no-shots]
+// שימוש: node tests/jobs/delivery.mjs [--no-build] [--headed] [--only=a,b,c,d,e] [--no-shots]
 //  א) נתונים (Node): כל חנות — מותג עם לוגו (quarry/brands, city_0..2), כל חבילה — מוכרת, הקולות של side.json קיימים,
 //     הלקוחות רק גבר / בחור / ילד, שורות לכל סוג לקוח, perRank לחמש הדרגות.
 //  ב) משלוח שלם של חבילה עדינה (עוגה) שנפגעת: נסיעה לחנות → הדוכן והחבילה → ברגל: הרמה (F) → העמסה לטנדר (היא בארגז) →
@@ -8,6 +8,8 @@
 //     שלושה צילומים (deviceScaleFactor 2): החבילה בחנות, החבילה ברכב, המסירה בדלת.
 //  ג) ביצים שנשברות → כישלון "המטען נפגע", והכול מתנקה.
 //  ד) סבב של 3 חבילות (דרגה גבוהה) — הפותר הכללי (tests/missions/solver.js), בלי כפייה; ומשלוח אקראי מ-startJob.
+//  ה) משלוחים עם אופי (kinds): אוכל חם — מד החום יורד בנסיעה, טריות וטיפ במסירה · ספרי קודש — מכה אחת = "הלקוח מאוכזב"
+//     וחצי שכר, בלי מכה = תודה מיוחדת ובונוס · שורת הכלל בכרטיס ההוראות (note) ובמד · צילום: שלושה סוגים על הדוכן.
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,10 +62,37 @@ if (run('a')) {
     const bad = looks.filter(([k, l]) => (k === 'boy' ? l.height > 1.5 || l.age > 13 : l.age < 17) || !['man', 'bachur', 'boy'].includes(k));
     ok('מראה הלקוחות: ילד נמוך וצעיר, בחור/גבר מבוגרים', !bad.length, bad.length + '');
   }
+  // סוגי המטען — כל סוג עם כלל, ולכל סוג חבילות; הכללים עצמם (טהורים)
+  const { cargoKind, cargoPay, freshAt } = await import('../../src/systems/missions/jobs/delivery.js');
+  const K = cfg.kinds || {};
+  ok('ארבעה סוגי מטען עם כלל ושורה קצרה: עדין, חם, קר, ספרי קודש', ['fragile', 'hot', 'cold', 'holy'].every((k) => K[k] && K[k].rule && K[k].short), Object.keys(K).join(','));
+  const byKind = {};
+  for (const [id, p] of Object.entries(cfg.parcels)) { const k = cargoKind(cfg, p); if (k) (byKind[k] = byKind[k] || []).push(id); }
+  ok('לכל סוג יש חבילות בחנויות', ['fragile', 'hot', 'cold', 'holy'].every((k) => (byKind[k] || []).some((id) => cfg.shops.some((s) => s.goods.includes(id)))), JSON.stringify(byKind));
+  ok('ביצים וזכוכית — עדין · פיצה וארוחה — חם · גלידה — קר · ספרי קודש ותפילין — קודש', cargoKind(cfg, cfg.parcels.eggs) === 'fragile' && cargoKind(cfg, cfg.parcels.glass) === 'fragile' && cargoKind(cfg, cfg.parcels.pizza) === 'hot' && cargoKind(cfg, cfg.parcels.meal) === 'hot' && cargoKind(cfg, cfg.parcels.icecream) === 'cold' && cargoKind(cfg, cfg.parcels.seforim) === 'holy' && cargoKind(cfg, cfg.parcels.tefillin) === 'holy' && cargoKind(cfg, cfg.parcels.parcel) === null);
+  const missK = ['fresh', 'stale', 'holyClean', 'holyHit'].flatMap((k) => kinds.filter((c) => !((cfg.lines[k] || {})[c] || []).length).map((c) => k + ':' + c));
+  ok('שורות לקוח לכל סוג (חם/פושר, קודש בלי מכה / עם מכה)', !missK.length, missK.join(','));
+  // עדין: נזק לפי מכות
+  const eg = cfg.parcels.eggs;
+  const e100 = cargoPay(cfg, eg, { base: 300, cond: 100 }), e50 = cargoPay(cfg, eg, { base: 300, cond: 50 }), e10 = cargoPay(cfg, eg, { base: 300, cond: 10 });
+  ok('עדין: השכר יורד לפי הנזק', e100.pay > e50.pay && e50.pay > e10.pay, `${e100.pay} / ${e50.pay} / ${e10.pay}`);
+  // חם: מד חום לפי הזמן, טיפ לפי הטריות
+  const F = K.hot.fresh;
+  ok('חם: המד יורד עם הזמן (100% → פחות בשעון → עוד פחות באיחור)', freshAt(0, 120, F) === 100 && freshAt(60, 120, F) < 100 && freshAt(120, 120, F) < freshAt(60, 120, F) && freshAt(240, 120, F) < freshAt(120, 120, F), [0, 60, 120, 240].map((t) => Math.round(freshAt(t, 120, F))).join(' → '));
+  const ml = cfg.parcels.meal;
+  const h1 = cargoPay(cfg, ml, { base: 300, cond: 100, heat: 98 }), h2 = cargoPay(cfg, ml, { base: 300, cond: 100, heat: 70 }), h3 = cargoPay(cfg, ml, { base: 300, cond: 100, heat: 35 });
+  ok('חם: חם מאוד = טיפ גדול, פושר = טיפ קטן, קר = בלי טיפ ופחות שכר', h1.tip > h2.tip && h2.tip > 0 && h3.tip === 0 && h3.pay < h2.pay && h2.pay < h1.pay, `טיפ ${h1.tip}/${h2.tip}/${h3.tip} · סה"כ ${h1.pay}/${h2.pay}/${h3.pay}`);
+  ok('חם: באיחור — בלי טיפ', cargoPay(cfg, ml, { base: 300, cond: 100, heat: 98, late: true }).tip === 0);
+  // ספרי קודש: מכה אחת = מאוכזב ובלי שכר מלא; נהיגה זהירה = תודה מיוחדת
+  const sf = cfg.parcels.seforim;
+  const sClean = cargoPay(cfg, sf, { base: 300, cond: 100, hits: 0, rough: 0 }), sHit = cargoPay(cfg, sf, { base: 300, cond: 100, hits: 1 }), sJolt = cargoPay(cfg, sf, { base: 300, cond: 100, hits: 0, rough: 10 });
+  ok('ספרי קודש: בלי מכה — תודה מיוחדת ובונוס', sClean.holy === 'clean' && sClean.pay > 300, JSON.stringify(sClean));
+  ok('ספרי קודש: מכה אחת — "מאוכזב", בלי שכר מלא', sHit.holy === 'hit' && sHit.pay < 300 && sHit.pay < sJolt.pay, JSON.stringify(sHit));
+  ok('ספרי קודש: טלטולים בלי מכה — שכר רגיל, בלי התודה המיוחדת', sJolt.holy === 'ok' && sJolt.pay === 300, JSON.stringify(sJolt));
 }
 
 // ---------- דפדפן ----------
-if (run('b') || run('c') || run('d')) {
+if (run('b') || run('c') || run('d') || run('e')) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
     const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
@@ -422,6 +451,99 @@ if (run('b') || run('c') || run('d')) {
       ok('XP ודרגה במשלוחים עלו', r.jobs && r.jobs.xp > 0 && r.jobs.count >= 2, JSON.stringify(r.jobs));
       const se = await sysErrors(page);
       ok('בלי שגיאות (ד)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));
+      await page.close();
+    }
+    // ---------- ה) משלוחים עם אופי: חם, ספרי קודש, ושורת הכלל ----------
+    if (run('e')) {
+      console.log('— ה) משלוחים עם אופי');
+      const { page, errors } = await open('?test=missions', { width: 1280, height: 720 }, argv.includes('--no-shots') ? 1 : 2);
+      // צילום: שלושה סוגים על הדוכן (המדבקות: ספרי קודש, חם, שביר)
+      const r0 = await page.evaluate(() => {
+        const X = window.__dlv, { T, M, P } = X;
+        X.setup();
+        const pr = X.W.poi('promenade');
+        P.teleport(pr.x + 60, pr.z + 40, 0); T.step(20);
+        X.car('pickup');
+        const def = X.startForced({ shop: 'table', types: ['seforim', 'meal', 'eggs'] });
+        X.until(() => X.act() && !X.act().intro, 10, 60);
+        const out = { note: def && def.note, brief: M.brief() };
+        X.driveTo(X.act().target);
+        X.until(() => X.act() && X.act().type === 'dlv_load', 10, 30);
+        X.exit();
+        const sh = X.snap().shop;
+        out.kinds = X.snap().parcels.map((p) => p.kind);
+        const fx = Math.sin(sh.h), fz = -Math.cos(sh.h), rx = Math.cos(sh.h), rz = Math.sin(sh.h);
+        X.walkTo(sh.x + fx * 4 + rx * 3, sh.z + fz * 4 + rz * 3, 0);
+        T.step(200);
+        const y = X.W.heightAt(sh.x, sh.z) || 0;
+        X.cam({ x: sh.x + fx * 2.2, y: y + 1.9, z: sh.z + fz * 2.2, lx: sh.x, ly: y + 1.0, lz: sh.z, fov: 50 });
+        return out;
+      });
+      ok('שלושה סוגים בסבב: ספרי קודש, חם, עדין', r0.kinds && r0.kinds.join(',') === 'holy,hot,fragile', JSON.stringify(r0.kinds));
+      ok('הכלל של כל סוג — שורה בכרטיס ההוראות (note)', r0.brief && /ספרי קודש/.test(r0.brief.note) && /אוכל חם/.test(r0.brief.note) && /עדין/.test(r0.brief.note), r0.brief && r0.brief.note);
+      const fk = await shot(page, 'delivery_4_kinds');
+      if (fk) console.log('  צילום: ' + fk);
+      await page.evaluate(() => { const X = window.__dlv; X.P.cameraCut(null); X.M.abort(); X.T.step(10); });
+      // חם: מד החום יורד בנסיעה; מסירה עם טריות וטיפ
+      const r1 = await page.evaluate(() => {
+        const X = window.__dlv, { T, M, P } = X;
+        const pr = X.W.poi('promenade');
+        X.car('sedan', { x: pr.x + 60, z: pr.z + 40, heading: 0 });
+        const def = X.startForced({ shop: 'table', types: ['meal'] });
+        X.until(() => X.act() && !X.act().intro, 10, 60);
+        X.driveTo(X.act().target);
+        X.until(() => X.act() && X.act().type === 'dlv_load', 10, 30);
+        X.exit();
+        X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(3);
+        X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(30);
+        const out = { h0: X.snap().parcels[0].heat };
+        X.enterCar(X.snap().vid);
+        T.step(60 * 25);
+        out.h1 = X.snap().parcels[0].heat;
+        out.meter = (document.querySelector('.tc-dlv') || {}).innerText || '';
+        const seq0 = (T.events(1)[0] || { seq: 0 }).seq;
+        const res = window.__solveMission(def.id, { noStart: true });
+        out.res = { ok: res.ok, forced: res.forced, why: res.why };
+        out.handed = (T.events(400).filter((e) => e.seq > seq0 && e.type === 'delivery:handed').slice(-1)[0] || {}).payload || null;
+        return out;
+      });
+      ok('חם: מד החום יורד בזמן הנסיעה', r1.h0 >= 99 && r1.h1 < r1.h0 - 3, `${r1.h0} → ${r1.h1}`);
+      ok('חם: במד — "חם" ומד חום', /חם/.test(r1.meter) && /חום\s*\d+%/.test(r1.meter), r1.meter.replace(/\s+/g, ' '));
+      ok('חם: נמסר עם טריות, ושכר לפי הטריות', r1.res.ok && r1.handed && r1.handed.kind === 'hot' && r1.handed.fresh > 0 && r1.handed.fresh < 100 && r1.handed.pay > 0, JSON.stringify(r1.handed));
+      // ספרי קודש: עם מכה ובלי מכה
+      const holy = await page.evaluate(() => {
+        const X = window.__dlv, { T, M, P, V } = X;
+        const one = (hit) => {
+          const bk = X.W.poi('radio_station');
+          X.car('sedan', { x: bk.x + 60, z: bk.z + 40, heading: 0 });
+          const def = X.startForced({ shop: 'books', types: ['seforim'] });
+          X.until(() => X.act() && !X.act().intro, 10, 60);
+          X.driveTo(X.act().target);
+          X.until(() => X.act() && X.act().type === 'dlv_load', 10, 30);
+          X.exit();
+          X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(3);
+          X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(30);
+          const vid = X.snap().vid;
+          X.enterCar(vid);
+          const out = {};
+          if (hit) { const v = V.get(vid); T.emit('vehicle:collision', { vid, other: 'building', impulse: 7, x: v.x, z: v.z }); T.step(20); }
+          out.p = X.snap().parcels[0];
+          out.meter = (document.querySelector('.tc-dlv') || {}).innerText || '';
+          const seq0 = (T.events(1)[0] || { seq: 0 }).seq;
+          const res = window.__solveMission(def.id, { noStart: true });
+          out.res = { ok: res.ok, forced: res.forced, why: res.why };
+          const evs = T.events(400).filter((e) => e.seq > seq0);
+          out.handed = (evs.filter((e) => e.type === 'delivery:handed').slice(-1)[0] || {}).payload || null;
+          out.say = evs.filter((e) => e.type === 'audio:voice-start').map((e) => e.payload && e.payload.text).filter(Boolean);
+          return out;
+        };
+        return { hit: one(true), clean: one(false) };
+      });
+      ok('ספרי קודש: המכה נספרת, ובמד — "מכה ✗"', holy.hit.p.hits === 1 && /ספרי קודש/.test(holy.hit.meter) && /מכה/.test(holy.hit.meter), holy.hit.meter.replace(/\s+/g, ' '));
+      ok('ספרי קודש עם מכה: הלקוח מאוכזב, בלי שכר מלא', holy.hit.res.ok && holy.hit.handed && holy.hit.handed.holy === 'hit', JSON.stringify(holy.hit.handed) + ' · ' + (holy.hit.say.find((t) => /מאוכזב|מכה|ספרי קודש|הספרים|הארגז/.test(t)) || holy.hit.say.slice(-1)[0] || ''));
+      ok('ספרי קודש בלי מכה: תודה מיוחדת ובונוס — יותר מאשר עם מכה', holy.clean.res.ok && holy.clean.handed && holy.clean.handed.holy === 'clean' && holy.clean.handed.pay > holy.hit.handed.pay, `בלי מכה ₪${holy.clean.handed && holy.clean.handed.pay} · עם מכה ₪${holy.hit.handed && holy.hit.handed.pay}`);
+      const se = await sysErrors(page);
+      ok('בלי שגיאות (ה)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));
       await page.close();
     }
   } finally {
