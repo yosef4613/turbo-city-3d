@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mergeWorldPart } from '../../src/shared/worldload.js';
 import { isWater, inRiver, heightAt } from '../../src/shared/terrain.js';
 import { Grid, polyBBox, polySegDist, segDist, convexOverlap, plLength } from './geom.mjs';
+import { railChecks } from './railcheck.mjs';
 
 const REQUIRED_POI = ['garage_turbo', 'mega_motors', 'radio_station', 'city_square', 'city_hall', 'archive', 'hospital', 'police_hq', 'fire_station', 'mall', 'old_town_market', 'promenade', 'beach', 'marina', 'port_gate', 'port_containers', 'airport_terminal', 'airport_runway', 'stadium', 'racetrack', 'hills_lookout', 'hills_road_top', 'river_bridge_suspension', 'island_bridge', 'island_harbor', 'lighthouse', 'ring_road_north', 'ring_road_south', 'gas_station_1', 'gas_station_2', 'gas_station_3', 'gas_station_4', 'shipwreck_site'];
 
@@ -84,6 +85,8 @@ export function runChecks(dir, log = console.log) {
   for (const p of [...w.paths.ships, ...w.paths.ferry]) for (let i = 1; i < p.pts.length - 1; i++) { const a = p.pts[i - 1], b = p.pts[i]; for (let t = 0; t <= 1; t += 0.1) { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (!isWater(x, z) && (x > 0 && x < 4000)) { dry++; break; } } }
   ok('מסלולי אוניות ומעבורת במים', dry === 0, `${dry} קטעים ביבשה`);
   ok('רכבת: לולאה ותחנות', w.rail.loop.length > 50 && w.rail.stations.length >= 5, `${w.rail.stations.length} תחנות`);
+  // (r3-rail) המסילה: פרופיל, עמודים מחוץ לכבישים, רצועה נקייה, תחנות (tools/worldgen/railcheck.mjs)
+  railChecks(w, ok);
   const busOk = w.bus.loops.length >= 2 && w.bus.loops.every(L => {
     // הקשתות רצופות וחוזרות להתחלה
     let cur = null, first = null;
