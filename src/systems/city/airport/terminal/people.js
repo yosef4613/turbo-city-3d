@@ -78,7 +78,7 @@ const LV_FAR = 400; // מרחק "וירטואלי" לנקודה במפלס אח�
 // משותף לקניון (city/mall): opts.pool — כמה מכל תפקיד ({high, low}); בנקודה: role — תפקיד מפורש (למשל ילד שהולך עם אבא),
 // span — חצי אורך מסלול ההליכה (ברירת מחדל 28 מ'), sp — מהירות קבועה (משפחה הולכת יחד)
 
-export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null } = {}) {
+export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null } = {}) {
   if (!LIB) {
     const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
@@ -147,7 +147,7 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
   function assign(px, pz, fwdX, fwdZ, force) {
     for (const role of Object.keys(want)) {
       const mine = people.filter((p) => p.role === role);
-      const cands = free.filter((s) => s.role === role);
+      const cands = free.filter((s) => s.role === role && (!spotActive || spotActive(s)));   // spotActive — למשל רק סרטים שיש עליהם מזוודות
       for (const s of cands) s.d = Math.hypot(s.x - px, s.z - pz) + (s.lv !== plv ? LV_FAR : 0);
       cands.sort((a, b) => a.d - b.d);
       const keep = new Set(cands.slice(0, mine.length + 6));

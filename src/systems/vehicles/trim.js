@@ -958,6 +958,38 @@ export function truckBack(S, info, B, glows) {
     B.detail.box(0, dm.gc + 0.42, z1 + 0.35, 1.2, 0.1, 0.12, A.black);
     tailLight(dm.gc + 0.75);
   }
+  if (feat.has('boom')) {
+    // גרר כבד: מנוף מאחורי הקבינה — עמוד, זרוע משופעת לאחור מעל המשטח (גבוה מגג הרכב הנגרר), בוכנה הידראולית, כבל ווו;
+    // ומאחור — זרוע הרמה לגלגלים (wheel-lift) מקופלת מתחת לזנב
+    const fy = dm.gc + 0.95, zb = z0 + 0.45, colH = 1.75;
+    const top = [0, fy + colH, zb], tip = [0, fy + 2.45, zb + 3.6];
+    B.shell.rbox(0, fy + colH / 2, zb, 0.42, colH, 0.42, 0.04, paint, 2);
+    B.detail.box(0, fy + 0.12, zb, 0.9, 0.24, 0.7, A.metalD);
+    const len = Math.hypot(tip[1] - top[1], tip[2] - top[2]), ang = Math.atan2(tip[1] - top[1], tip[2] - top[2]);
+    B.shell.box(0, (top[1] + tip[1]) / 2, (top[2] + tip[2]) / 2, 0.3, 0.32, len, paint, 0, -ang);
+    B.detail.box(0, (top[1] + tip[1]) / 2 - 0.02, (top[2] + tip[2]) / 2 + 0.6, 0.22, 0.24, len * 0.55, A.steel, 0, -ang);
+    // בוכנה: מבסיס העמוד אל אמצע הזרוע
+    const pb = [0, fy + 0.5, zb + 0.35], pm = [0, top[1] + (tip[1] - top[1]) * 0.45 - 0.14, top[2] + (tip[2] - top[2]) * 0.45];
+    const pl = Math.hypot(pm[1] - pb[1], pm[2] - pb[2]), pa = Math.atan2(pm[2] - pb[2], pm[1] - pb[1]);
+    const mm = new THREE.Matrix4().makeRotationX(pa).setPosition(0, (pb[1] + pm[1]) / 2, (pb[2] + pm[2]) / 2);
+    B.detail.addGeom(new THREE.CylinderGeometry(0.06, 0.08, pl, 10), mm, A.chrome);
+    // גלגלת, כבל ווו
+    B.detail.cyl(0, tip[1] - 0.05, tip[2] + 0.12, 0.13, 0.13, 0.16, 'x', A.metalD, 12);
+    const hookY = fy + 1.25;
+    B.detail.box(0, (tip[1] + hookY) / 2, tip[2] + 0.22, 0.02, tip[1] - hookY, 0.02, A.black);
+    B.detail.rbox(0, hookY - 0.08, tip[2] + 0.22, 0.12, 0.16, 0.08, 0.03, { c: lin('#e0b020'), mr: [0.3, 0.4] }, 1);
+    B.detail.cyl(0, hookY - 0.2, tip[2] + 0.22, 0.06, 0.06, 0.03, 'x', A.steel, 10);
+    // מתלים (outriggers) בצדדים, מאחורי הקבינה
+    for (const sx of [-1, 1]) {
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.45, zb, 0.16, 0.12, 0.16, A.metalD);
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.18, zb, 0.06, 0.4, 0.06, A.steel);
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.0, zb, 0.25, 0.03, 0.25, A.black);
+    }
+    // זרוע ההרמה לגלגלים, מקופלת מאחור
+    B.detail.box(0, dm.gc + 0.35, z1 + 0.22, 0.24, 0.16, 0.5, { c: lin('#e0b020'), mr: [0.3, 0.45] });
+    B.detail.box(0, dm.gc + 0.3, z1 + 0.5, 1.5, 0.1, 0.14, A.black);
+    for (const sx of [-1, 1]) B.detail.box(sx * 0.62, dm.gc + 0.36, z1 + 0.5, 0.08, 0.12, 0.34, A.black);
+  }
   const zr = S.dB - L / 2;
   for (const sx of [-1, 1]) B.detail.box(sx * (W / 2 - 0.15), r * 2 + 0.06, zr, 0.34, 0.04, r * 2.5, A.black);
 }
@@ -975,6 +1007,12 @@ export function truckBackLod(info, B, glows, level) {
   } else {
     const bh = (dm.box || 3.2) - (dm.gc + 0.62);
     B.shell.box(0, dm.gc + 0.62 + bh / 2, (z0 + z1) / 2, dm.W, bh, z1 - z0, feat.has('ladder') || feat.has('shutters') ? paint : fixed('#eef0f1'));
+  }
+  if (feat.has('boom')) {
+    // גרר כבד (רחוק): עמוד וזרוע המנוף
+    const fy = dm.gc + 0.95, zb = z0 + 0.45;
+    B.shell.box(0, fy + 0.87, zb, 0.42, 1.75, 0.42, paint);
+    B.shell.box(0, fy + 2.1, zb + 1.8, 0.3, 0.32, 3.67, paint, 0, -Math.atan2(0.7, 3.6));
   }
   B.shell.box(0, dm.gc + 0.45, (z0 + z1) / 2, dm.W * 0.7, 0.22, z1 - z0, fixed('#0d0f11'));
   for (const sx of [-1, 1]) B.lights.box(sx * dm.W * 0.4, dm.gc + 0.85, z1 + 0.01, 0.2, 0.09, 0.03, L_TAIL);
