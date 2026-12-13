@@ -75,8 +75,8 @@ export function attachWarp(U) {
     try { if (U.api('home', 'inside')) U.api('home', 'exit'); } catch { /* */ }
     try { const T = U.api('city', 'terminal'); if (T && T.inside && T.inside()) T.exit(); } catch { /* */ }
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
-    try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
     try { const SK = U.api('city', 'skytower'); if (SK && SK.inside && SK.inside()) SK.exit(); } catch { /* */ }
+    try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
   }
 
   function jump(x, z, heading) {
