@@ -349,6 +349,8 @@ const X = {
   },
 };
 
+Object.assign(T, X);
+
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
 // ht/tt — הקצה העליון, hh/th — הגובה, hx0/hx1, tx0/tx1 — הקצוות; ind — איתות עגול נפרד [x, y, r]; gw/gy0/gy1 — הגריל; pf/pr — הלוחיות
@@ -374,8 +376,24 @@ export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
 export const TYPES = Object.keys(T);
-export const PRIVATE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
-export const SERVICE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
+export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
+export const SERVICE_BASE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
+// r3-car-types: הקבוצות כוללות את כל הדגמים (19 הוותיקים + 32 של r7-cars2). שירות = דגם עם עיצוב שירות (livery) או צופר
+const isSvc = (k) => SERVICE_BASE.includes(k) || ['service', 'work', 'heavy'].includes(T[k].cat) && !!(T[k].livery || T[k].siren);
+export const BIKES = Object.keys(T).filter((k) => T[k].form);
+export const SERVICE = [...SERVICE_BASE, ...Object.keys(T).filter((k) => !SERVICE_BASE.includes(k) && T[k].kind !== 'boat' && isSvc(k))];
+export const PRIVATE = [...PRIVATE_BASE, ...Object.keys(T).filter((k) => !PRIVATE_BASE.includes(k) && T[k].kind !== 'boat' && !SERVICE.includes(k))];
+// הקבוצות של אולם התצוגה (cat): לכל דגם — הקבוצה שלו (הוותיקים לפי הסוג)
+const CAT0 = { hatch: 'city', sedan: 'family', jeep: 'suv', pickup: 'pickup', sport: 'sport', wedge: 'sport', comet: 'sport', suv: 'suv', minivan: 'mpv', luxury: 'lux', ev: 'family', oldpickup: 'pickup' };
+export const CAT_NAMES = { city: 'עירוניות', family: 'משפחתיות', suv: 'ג׳יפים ושטח', mpv: 'מיניוואנים', pickup: 'טנדרים', sport: 'ספורט', lux: 'יוקרה', work: 'מסחריות ומשאיות', moto: 'דו־גלגליים וטרקטורון', service: 'שירות וחירום' };
+export const CATS = Object.keys(CAT_NAMES);
+export function catOf(k) {
+  const t = T[k];
+  if (!t || t.kind === 'boat') return null;
+  if (SERVICE.includes(k) && !t.form) return 'service';
+  if (t.cat === 'heavy') return 'work';
+  return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
+}
 export const BOATS = ['motorboat', 'yacht', 'fishboat'];
 
 export function resolveType(type) {
@@ -421,6 +439,7 @@ export function mkInfo(type) {
     info.zF = d.of - d.L / 2; // הסרן הקדמי (z מקומי; החרטום ב-‎-L/2)
     info.zR = d.of + d.wb - d.L / 2;
     info.track = d.W - info.tw - 0.05;
+    if (t.pTrack) info.track = t.pTrack; // דו־גלגלי / טרקטורון: מסלול פיזיקלי רחב (יציבות); הגלגלים בתמונה — לפי הצורה
   }
   cache.set(id, info);
   return info;
