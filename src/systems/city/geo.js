@@ -185,6 +185,23 @@ export class Geo {
     }
     if (kind != null) for (let i = o; i < this.count; i++) this.q[i * 4] = kind;
   }
+  // r3-perf3: אותה בנייה בשלבים (מחולל) — כל מאפיין בשלב משלו, כדי שתא פרטים גדול (medium/high: עד ~16 מ"ש) יתחלק
+  // על פני כמה פריימים. התוצאה זהה ל-build()
+  *buildSteps() {
+    const g = new THREE.BufferGeometry();
+    const n = this.count;
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
+    yield;
+    g.setAttribute('normal', packNormals(this.n, n));
+    yield;
+    g.setAttribute('color', packColors(this.c, n));
+    yield;
+    g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
+    g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
+    yield;
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
+  }
   build(noBounds = false) {
     const g = new THREE.BufferGeometry();
     const n = this.count;

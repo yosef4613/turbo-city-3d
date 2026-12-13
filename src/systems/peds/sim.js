@@ -9,6 +9,10 @@
 import * as THREE from 'three';
 import { buildPedGraph, sampleLane, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F } from './mesh.js';
+// r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
+const INST_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
+const byD = (a, b) => a._d - b._d;
+function w4(at, i, a0, a1, a2, a3) { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; }
 
 const TAU = Math.PI * 2;
 const DENS = { downtown: 3.2, oldtown: 3.6, marina: 2.6, island: 1.5, suburbs: 1.0, sports: 0.9, hills: 0.5, port_airport: 0.6, rural: 0.25 };
@@ -751,7 +755,7 @@ export function createPedSim(ctx) {
         if (d > q.farD || (!noCull && !inView(ci, a.x, a.z, 0.12))) continue;
         a._d = d; vis.push(a);
       }
-      vis.sort((a, b) => a._d - b._d);
+      vis.sort(byD);
       for (const a of vis) {
         let M, k;
         if (a._d < q.nearD && nn < q.near) { M = N; k = nn++; } else if (nf < Fm.instanceMatrix.count) { M = Fm; k = nf++; } else continue;
@@ -759,13 +763,15 @@ export function createPedSim(ctx) {
       }
     }
     N.count = nn; Fm.count = nf;
-    for (const M of [N, Fm]) {
-      if (!M.count) continue;
-      M.instanceMatrix.needsUpdate = true;
-      M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16);
-      for (const nm of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) { const at = M.geometry.attributes[nm]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, M.count * 4); }
-    }
+    // r3-perf3: בלי מערך חדש בכל פריים ([N, Fm], רשימת השמות)
+    markInst(N); markInst(Fm);
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
+  }
+  function markInst(M) {
+    if (!M.count) return;
+    M.instanceMatrix.needsUpdate = true;
+    M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16);
+    for (let i = 0; i < INST_ATTRS.length; i++) { const at = M.geometry.attributes[INST_ATTRS[i]]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, M.count * 4); }
   }
   function writeInstance(M, k, a, rain) {
     const L = a.look;
@@ -779,7 +785,6 @@ export function createPedSim(ctx) {
     _m.compose(_p, _q, _s);
     _m.toArray(M.instanceMatrix.array, k * 16);
     const g = M.geometry.attributes;
-    const w4 = (at, i, a0, a1, a2, a3) => { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; };
     w4(g.iShirt, k, L.shirt[0], L.shirt[1], L.shirt[2], 0);
     w4(g.iPants, k, L.pants[0], L.pants[1], L.pants[2], 0);
     w4(g.iSkin, k, L.skin[0], L.skin[1], L.skin[2], L.hair);

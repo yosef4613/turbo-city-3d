@@ -75,9 +75,13 @@ export function withBrands(lm, { world, env, ctx }) {
     const cam0 = { x: 2000, z: 2000 };
     const perf = { frames: 0, ms: 0, max: 0, over4: 0, part: { sports: 0, local: 0, streets: 0, wraps: 0, flush: 0 } };
     const KEYS = ['sports', 'local', 'streets', 'wraps'];
+    const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
+    const MKN = KEYS.map((k) => 'city.brands.' + k);
     lm.frame = function (night, t, cam) {
+      const tp = MK ? performance.now() : 0;
       if (prevFrame) prevFrame.call(lm, night, t, cam);
       const t0 = performance.now();
+      if (MK) MK.add('city.lm+airport', t0 - tp);
       const now = t0, dt = Math.min(0.25, (now - last) / 1000); last = now;
       const c = cam || cam0;
       // המצלמה של render (המיקום שהעיר מקבלת הוא שלה)
@@ -87,12 +91,13 @@ export function withBrands(lm, { world, env, ctx }) {
       for (const k of KEYS) {
         const p = parts[k]; if (!p) continue;
         try { p.frame(dt, c, n); } catch (e) { ctx.warn('מותגים: ' + k + ' — ' + (e && e.message)); parts[k] = null; }
-        const tb = performance.now(); perf.part[k] += tb - ta; ta = tb;
+        const tb = performance.now(); perf.part[k] += tb - ta; if (MK) MK.add(MKN[KEYS.indexOf(k)], tb - ta); ta = tb;
       }
       syncUV();
       atlas.flush();
       const t1 = performance.now();
       perf.part.flush += t1 - ta;
+      if (MK) MK.add('city.brands.flush', t1 - ta);
       const ms = t1 - t0;
       perf.frames++; perf.ms += ms; if (ms > perf.max) perf.max = ms; if (ms > 4) perf.over4++;
     };

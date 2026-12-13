@@ -82,9 +82,14 @@ export function withAirport(lm, { world, env, ctx }) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
     };
+    const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
     lm.frame = function (night, t, cam) {
+      const tp = MK ? performance.now() : 0;
       if (prevFrame) prevFrame.call(lm, night, t, cam);
+      if (MK) MK.add('city.lm.base', performance.now() - tp);
+      const tl = MK ? performance.now() : 0;
       if (landside) landside.frame(night, t, cam);
+      if (MK) MK.add('city.landside', performance.now() - tl);
       // מרחק מהשדה (מהמלבן, לא מהמרכז)
       const px = cam ? cam.x : cx, pz = cam ? cam.z : cz;
       const dx = Math.max(0, Math.abs(px - cx) - (L.field.x1 - L.field.x0) / 2), dz = Math.max(0, Math.abs(pz - cz) - (L.field.z1 - L.field.z0) / 2);
@@ -115,10 +120,13 @@ export function withAirport(lm, { world, env, ctx }) {
         const cv = render && render.canvas ? render.canvas() : null;
         parts.lights.frame(c, cv ? cv.height : 720);
       }
+      const ts = MK ? performance.now() : 0;
       if (parts.tower) parts.tower.frame(night);
       if (parts.windsock) parts.windsock.frame(night, t, sockOn);
       if (parts.view) parts.view.frame(night);
+      const ts2 = MK ? performance.now() : 0;
       if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d);
+      if (MK) { const t3 = performance.now(); MK.add('city.airport.parts', ts2 - ts); MK.add('city.airport.signs', t3 - ts2); }
     };
     lm.airport = {
       layout: L,

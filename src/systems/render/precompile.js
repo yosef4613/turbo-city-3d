@@ -103,9 +103,14 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
       if (root.children.length) {
         const fog = scene.fog;
         scene.fog = null;
+        // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר
+        // (low, בלי postfx) הבובות קומפלו מול הקנבס (עם ACES) — 9 תוכניות שהצל האמיתי אף פעם לא השתמש בהן, והצל
+        // קימפל את שלו בפריים הראשון. מאגר זמני קטן — אותו מפתח תוכנית כמו בציור הצל.
+        let tmpRT = null;
+        if (!buf) { tmpRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true }); renderer.setRenderTarget(tmpRT); }
         let p;
         try { p = compile(root, scene); } finally { scene.fog = fog; }
-        await p;
+        try { await p; } finally { if (tmpRT) { renderer.setRenderTarget(buf || prevRT); tmpRT.dispose(); } }
       }
     } catch (err) { warn('קומפילציה מראש (צל) נכשלה', err && err.message); }
     const n2 = progs();

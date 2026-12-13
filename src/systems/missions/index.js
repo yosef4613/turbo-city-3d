@@ -76,7 +76,10 @@ export default function create() {
         return r != null ? r : ctx.api('world').heightAt(x, z) || 0;
       });
       addToScene();
-      { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera()); } catch { /* בלי חימום */ } }
+      // r3-perf3: בעלייה הרגילה — החימום של render (אחרי כל המערכות) מכסה גם את הסמנים המוסתרים, מול האורות, הערפל
+      // ומאגר היעד האמיתיים. חימום משלנו — רק כשהמערכת עולה אחרי החימום של הליבה (החלפה/גיבוי), ומול הסצנה עצמה
+      // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
+      if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
       if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
     },
     update(dt) {

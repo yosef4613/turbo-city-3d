@@ -17,6 +17,7 @@ const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[1]; } return [x / r.length, z / r.length]; }
 
 export function buildLandmarks(world, env) {
+  const MK = env.marks || null; // ?test&budget — מקטעי זמן
   const group = new THREE.Group();
   group.name = 'city-landmarks';
   const anim = { beams: null, blink: [], t: 0, night: 0, cranes: [] };
@@ -590,6 +591,7 @@ export function buildLandmarks(world, env) {
     // (היה: הסתרת המסכים של האצטדיון — הוחלף בהיכל התערוכות; נשאר לתאימות)
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
     frame(night, t, cam, lit = true) {
+      const tq = MK ? performance.now() : 0;
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;
       if (anim.beams) {
         anim.beams.pivot.rotation.y = -t * 0.8;
@@ -629,6 +631,7 @@ export function buildLandmarks(world, env) {
         PORT.craneMoves = Math.max(PORT.craneMoves, c.moving || 0);
       }
       if (anim.jets) anim.jets.frame(night, t, cx, cz);
+      if (MK) MK.add('city.lm.anim', performance.now() - tq);
     },
   };
 }

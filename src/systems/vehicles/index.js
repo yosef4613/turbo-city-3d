@@ -103,7 +103,7 @@ export default function create() {
       if (!wheelCache.has(wk)) wheelCache.set(wk, buildWheel(info.r, info.tw, wheelStyle(info), lod));
       g.wheelGeo = wheelCache.get(wk);
     }
-    if (geoW) geoW.built++;
+    if (geoW) { geoW.built++; (geoW.syncKeys || (geoW.syncKeys = [])).push(key); }
     geoCache.set(key, g);
     return g;
   }
@@ -655,7 +655,7 @@ export default function create() {
     },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
-    perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
+    perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, syncKeys: geoW.syncKeys || [], queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
     // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },

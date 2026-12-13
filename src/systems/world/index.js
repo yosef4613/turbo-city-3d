@@ -109,17 +109,24 @@ export default function create() {
     if (!cam) return;
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
-    const sync = ctx.test || jump;
+    const sync = (ctx.sync ?? ctx.test) || jump; // ?test&budget — כמו במשחק
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality();
+    const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+    const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
+    const t1 = M ? performance.now() : 0;
     if (veg) veg.refresh(camPos, sync, q);
+    if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
   const baseUpdate = root.updateMatrixWorld.bind(root);
   root.updateMatrixWorld = (force) => {
     if (!pendingError) {
+      const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
+      const t0 = hk ? performance.now() : 0;
       try { refresh(); } catch (e) { pendingError = e; }
+      if (hk) hk.world += performance.now() - t0;
     }
     baseUpdate(force);
   };
@@ -271,7 +278,8 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       material = createGroundMaterial(masks);
-      terrain = createTerrainTiles({ material, masks, test: ctx.test, log: ctx.log });
+      // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
+      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);

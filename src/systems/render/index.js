@@ -872,7 +872,7 @@ export default function createRender() {
       applyLighting();
       if (dbg.size) applyDebug();
       // סריקת החומרים החדשים (מעבר על כל הסצנה) — כל 20 פריימים, בזמן הפנוי של הפריים (core/idle.js) ולא באמצעו
-      if (frames % 20 === 1) { if (ctx.defer && !ctx.test) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
+      if (frames % 20 === 1) { if (ctx.defer && !(ctx.sync ?? ctx.test)) ctx.defer(scanAll, { key: 'render-scan', maxWaitMs: 500 }); else scanAll(); }
       variants.sync();
       applyWet();
 
@@ -914,8 +914,12 @@ export default function createRender() {
       }
 
       renderer.info.reset();
+      const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
+      const tDraw = hk ? performance.now() : 0;
       if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
       else renderer.render(scene, camera);
+      // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
+      if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },

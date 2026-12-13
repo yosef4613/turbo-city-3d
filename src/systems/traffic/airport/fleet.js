@@ -42,7 +42,7 @@ export function createFleet({ ctx, root, layout }) {
   const group = new THREE.Group();
   group.name = 'airport-fleet';
   root.add(group);
-  const test = !!(ctx && ctx.test);
+  const test = !!(ctx && (ctx.sync ?? ctx.test)); // ?test&budget — כמו במשחק
   const born = performance.now();
   let frameNo = 0;
 

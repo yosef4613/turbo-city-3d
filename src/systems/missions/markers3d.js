@@ -406,13 +406,13 @@ export function createMarkers3d(heightAt) {
   precreate();
 
   // חימום נוסף משלנו (אם המערכת עלתה אחרי החימום של הליבה): הכול גלוי לרגע, renderer.compile, ושוב מוסתר
-  function prewarm(renderer, camera) {
+  function prewarm(renderer, camera, scene = null) {
     if (!renderer || !camera || typeof renderer.compile !== 'function') return false;
     const shown = [];
     root.traverse((o) => { if (!o.visible && o !== root) { shown.push(o); o.visible = true; } });
     root.updateMatrixWorld(true);
     let ok = true;
-    try { renderer.compile(root, camera); } catch { ok = false; }
+    try { renderer.compile(root, camera, scene || null); } catch { ok = false; }
     for (const o of shown) o.visible = false;
     return ok;
   }

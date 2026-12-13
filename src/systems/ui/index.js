@@ -815,7 +815,10 @@ export default function create() {
       }
       const hs = fr.hs;
       hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid;
+      const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
+      let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);
+      if (MK) { const t = performance.now(); MK.add('ui.hud', t - tk); tk = t; }
       if (upd) {
         const t = time();
         hud.setClock(t.label, t.day, st.weather, t.night);
@@ -826,11 +829,17 @@ export default function create() {
         if (st.call && st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000);
         phone.tick();
         st.gpsCheck += 0.1;
-        if (st.gpsCheck >= 1) { st.gpsCheck = 0; checkGps(); if (fullmap.isOpen) fullmap.markDirty(); }
+        if (st.gpsCheck >= 1) {
+          const tg = MK ? performance.now() : 0;
+          st.gpsCheck = 0; checkGps(); if (fullmap.isOpen) fullmap.markDirty();
+          if (MK) MK.add('ui.gps', performance.now() - tg);
+        }
         if (fpsEl.style.display !== 'none') { const ft = st.fps.v + ' FPS'; if (fpsEl.textContent !== ft) fpsEl.textContent = ft; }
+        if (MK) { const t = performance.now(); MK.add('ui.tick', t - tk); tk = t; }
       }
       fullmap.frame();
       help.frame(dt);
+      if (MK) MK.add('ui.rest', performance.now() - tk);
       st.fps.n++; st.fps.t += real || 0;
       if (st.fps.t >= 1) { st.fps.v = Math.round(st.fps.n / st.fps.t); st.fps.n = 0; st.fps.t = 0; }
       const tf = performance.now() - tf0;

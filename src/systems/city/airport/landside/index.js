@@ -111,6 +111,7 @@ export function buildLandside(L, world, env, ctx) {
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
     signMesh.visible = near; cars.group.visible = near; if (boardMesh) boardMesh.visible = near;
+    if (barriers && barriers.group) barriers.group.visible = near; // r3-perf3: זרועות המחסום (מופעים) — מעבר ל-700 מ' פחות מפיקסל, וקריאת ציור
     signMat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
     if (boardMat) boardMat.emissiveIntensity = 0.5 + 0.5 * Math.max(0, Math.min(1, night));
     if (!near) return;
@@ -118,8 +119,12 @@ export function buildLandside(L, world, env, ctx) {
     // לוח "פנוי/מלא": מתעדכן כשהמספר משתנה; הלוח הגדול — פעם בדקה של המשחק
     const lot = lotFree(S, tod);
     if (lot.free !== lastLot) { lastLot = lot.free; signs.setLot(lot.free, lot.total); }
+    const MK = env.marks; // ?test&budget — מקטעי זמן
+    let tk = MK ? performance.now() : 0;
     signs.frame();
+    if (MK) { const t2 = performance.now(); MK.add('city.landside.signs', t2 - tk); tk = t2; }
     if (board) { const m = Math.floor(tod * 60); if (m !== lastMin) { lastMin = m; board.update(tod * 60); } }
+    if (MK) { const t2 = performance.now(); MK.add('city.landside.board', t2 - tk); tk = t2; }
     if (barriers) {
       let p = null; try { p = ctx.api('player').position(); } catch { p = null; }
       barriers.update(Math.min(0.1, Math.max(0, t - lastT)), p ? p.x : NaN, p ? p.z : NaN);

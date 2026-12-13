@@ -201,7 +201,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      c.detail = null; c.pg = null; c.pj = 0;
+      c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
   }
@@ -893,9 +893,13 @@ export default function create() {
   const sunDir = new THREE.Vector3(0, 1, 0);
   function beforeRender(cam) {
     if (!cam) return;
+    const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+    const t0 = M ? performance.now() : 0;
     prezDecide(cam.position);
     updateLod(cam.position, cam);
+    const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
+    if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }
   }
   function installHook() {
     const R = ctx.api('render');
@@ -903,7 +907,10 @@ export default function create() {
     if (!scene || scene.userData.tcCityLod) { hooked = !!(scene && scene.userData.tcCityLod); return; }
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function (r, sc, cam, rt) {
-      if (!fb && cam && cam === ctx.api('render').camera()) beforeRender(cam);
+      if (!fb && cam && cam === ctx.api('render').camera()) {
+        const hk = ctx.engine && ctx.engine.hook; // ?test&budget — מדידה (main.js)
+        if (hk) { const t0 = performance.now(); beforeRender(cam); hk.city += performance.now() - t0; } else beforeRender(cam);
+      }
       if (prev) prev.call(this, r, sc, cam, rt);
     };
     scene.userData.tcCityLod = true;
@@ -1012,7 +1019,7 @@ export default function create() {
       const d = Math.sqrt(ex * ex + ez * ez);
       const want = d < detailDist;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
-      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; }
+      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
         // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
@@ -1028,11 +1035,20 @@ export default function create() {
           if (performance.now() - t0 > budgetMs) break;
         }
         if (t.pj < t.jobs.length) continue;
-        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף): אם הפריים הזה כבר עבד על התא — בפריים הבא
+        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
+        // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
         if (ran && performance.now() - t0 > budgetMs * 0.5) continue;
+        let built = null;
+        if (g.count) {
+          if (!t.pb) t.pb = g.buildSteps();
+          let r = t.pb.next();
+          while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
+          if (!r.done) continue;
+          built = r.value; t.pb = null;
+        }
         t.pg = null; t.pj = 0;
         if (g.count) {
-          const m = new THREE.Mesh(g.build(), mats.facade);
+          const m = new THREE.Mesh(built, mats.facade);
           m.name = 'city-detail-' + t.size + '-' + t.key;
           m.matrixAutoUpdate = false;
           m.castShadow = false; m.receiveShadow = true;
@@ -1115,6 +1131,7 @@ export default function create() {
         addDeck: addDeckSeg, // סיפון שאפשר ללכת/לנהוג עליו (r3-cablecar: רציפי התחנות והחניה) — כמו קטע גשר
         addSign: (s) => { s.brand = brands.brandForBuilding({ ...s, id: s.bid, brand: s.brand }); signs.push(s); },
         emit: (type, p) => ctx.emit(type, p),
+        marks: ctx.engine ? ctx.engine.marks : null, // ?test&budget — מקטעי זמן (core/main.js)
         signs,
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
@@ -1231,17 +1248,22 @@ export default function create() {
       if (env && mats.facade.envMap !== env) { mats.facade.envMap = env; mats.facade.envMapIntensity = 0.6; mats.facade.needsUpdate = true; U.uFakeEnv.value = 0.45; }
       const cam = r.camera();
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
-      updateDetail(cp, ctx.test ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
+      let tm = M ? performance.now() : 0;
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
       if (!hooked) beforeRender(cam);
       trApi = ctx.api('traffic');
       props.armMode(ctx.status('traffic') === 'ok');
       props.frame(night, cp, sigOf);
+      if (M) { const t = performance.now(); M.add('city.props', t - tm); tm = t; }
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
         if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
         lm.frame(night, ctx.clock.t, cp, lhOn === 'flicker' ? Math.sin(ctx.clock.t * 23) + Math.sin(ctx.clock.t * 7.3) > 0.3 : lhOn);
+        if (M) M.add('city.landmarks', performance.now() - tm);
       }
     },
     save: () => ({ ...(props ? { broken: props.save() } : {}), ...(lm && lm.mall ? { mall: lm.mall.save() } : {}) }),
