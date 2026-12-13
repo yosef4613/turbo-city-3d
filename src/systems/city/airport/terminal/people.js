@@ -3,6 +3,9 @@
 // createNpcAnim — אותו שלד ואותה אנימציה של דמויות הסיפור), נטענת בייבוא דינמי רק בכניסה לטרמינל.
 // מאגר קבוע של דמויות (נבנה פעם אחת ונשמר בין כניסות), שמשובצות ל"נקודות" (spots) הקרובות לשחקן; כשהשחקן זז —
 // דמויות רחוקות עוברות לנקודות קרובות (רק כשהן רחוקות או מאחורי המצלמה, כדי שלא "יקפצו" מול העיניים).
+// שלב 2 (צד הנחיתה): לנקודה יש מפלס (lv) וגובה (y) — דמויות משובצות רק במפלס של השחקן; נקודות 'route' — נוסע שהולך במסלול
+// (מהסרט, דרך המכס, אל דלתות המוניות) עם מזוודה או עגלה, ומתחיל מחדש; 'bagwait' — מחכה ליד הסרט, וכשמזוודה שלו עוברת —
+// לוקח אותה (takeBag) והולך איתה ליציאה; 'greet'/'kidgreet' — מקבלי פנים עם שלט; חפצים (props) — מ-opts.makeProp.
 import * as THREE from 'three';
 
 let LIB = null;          // { buildNpc, createNpcAnim }
@@ -68,12 +71,14 @@ function lookFor(role, i) {
 }
 
 // כמה מכל סוג (low — פחות)
-const POOL = { high: { staff: 10, guard: 3, pax: 15, kid: 3 }, low: { staff: 7, guard: 2, pax: 10, kid: 2 } };
-const ROLE_OF = { worker: 'staff', queue: 'pax', sit: 'pax', stand: 'pax', walk: 'pax', kid: 'kid' };
+const POOL = { high: { staff: 12, guard: 6, pax: 20, kid: 4 }, low: { staff: 8, guard: 4, pax: 13, kid: 2 } };
+const ROLE_OF = { worker: 'staff', queue: 'pax', sit: 'pax', stand: 'pax', walk: 'pax', kid: 'kid', bagwait: 'pax', route: 'pax', greet: 'pax', kidgreet: 'kid', crewsit: 'staff', staffsit: 'staff' };
+const GUARD_TAGS = { sec: 1, bc: 1, cus: 1 };
+const LV_FAR = 400; // מרחק "וירטואלי" לנקודה במפלס אחר
 // משותף לקניון (city/mall): opts.pool — כמה מכל תפקיד ({high, low}); בנקודה: role — תפקיד מפורש (למשל ילד שהולך עם אבא),
 // span — חצי אורך מסלול ההליכה (ברירת מחדל 28 מ'), sp — מהירות קבועה (משפחה הולכת יחד)
 
-export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff' } = {}) {
+export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null } = {}) {
   if (!LIB) {
     const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
@@ -97,13 +102,25 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
   }
   const people = CACHE.filter((c) => { const n = CACHE.filter((d) => d.role === c.role && d.i <= c.i).length; return n <= want[c.role]; });
   for (const p of people) {
-    p.spot = null; p.state = 'stand'; p.holder.visible = false; p.lodShown = -1; p.walk = null; p.age = 0; p.tick = p.i; p.acc = 0;
+    p.spot = null; p.state = 'stand'; p.holder.visible = false; p.lodShown = -1; p.walk = null; p.route = null; p.age = 0; p.tick = p.i; p.acc = 0; p.y = 0; p.lv = 0; p.wait = 0;
+    if (p.props) for (const k of Object.keys(p.props)) { p.holder.remove(p.props[k]); } p.props = {};
     p.anim.set('stand');
     group.add(p.holder);
     p.holder.traverse((o) => { o.layers.set(layer); if (o.isSkinnedMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; } });
   }
   // הנקודות לפי סוג התפקיד
-  const free = spots.map((s, k) => ({ ...s, id: k, taken: null, role: s.role || (s.tag === 'sec' && s.kind === 'worker' ? 'guard' : (s.kind === 'worker' ? workerRole : ROLE_OF[s.kind])) }));
+  const free = spots.map((s, k) => ({ ...s, id: k, taken: null, lv: s.lv || 0, y: s.y || 0, role: s.role || (GUARD_TAGS[s.tag] && s.kind === 'worker' ? 'guard' : (s.kind === 'worker' ? workerRole : ROLE_OF[s.kind])) }));
+  let plv = 0;   // המפלס של השחקן
+  // חפץ ביד: kind (suitcase | trolley | sign | null), color, sign
+  function setProp(p, kind, color, signIdx) {
+    for (const k of Object.keys(p.props)) p.props[k].visible = false;
+    if (!kind || !makeProp) return;
+    const key = kind + (kind === 'sign' ? signIdx : '');
+    let m = p.props[key];
+    if (!m) { m = makeProp(kind, color, signIdx); if (!m) return; m.traverse((o) => o.layers.set(layer)); p.holder.add(m); p.props[key] = m; }
+    if (color && kind !== 'sign') m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
+    m.visible = true;
+  }
   const cam = new THREE.Vector3();
   let tAssign = 0;
   const STEP = 1 / 60;
@@ -111,14 +128,18 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
   function placeOn(p, s) {
     if (p.spot) p.spot.taken = null;
     p.spot = s; s.taken = p;
-    const st = s.kind === 'sit' ? 'sit' : s.kind === 'walk' ? 'walk' : 'stand';
-    p.x = s.x; p.z = s.z; p.yaw = s.yaw || 0;
+    p.route = null; p.wait = 0;
+    const sitK = s.kind === 'sit' || s.kind === 'crewsit' || s.kind === 'staffsit';
+    const st = sitK ? 'sit' : (s.kind === 'walk' || s.kind === 'route') ? 'walk' : 'stand';
+    p.x = s.x; p.z = s.z; p.yaw = s.yaw || 0; p.y = s.y || 0; p.lv = s.lv || 0;
+    if (s.kind === 'route') { p.route = { path: s.path, i: 1, sp: 1.05 + (p.i % 4) * 0.08, loop: true, pause: 0 }; p.x = s.path[0][0]; p.z = s.path[0][1]; }
+    setProp(p, s.carry || (s.kind === 'route' ? (p.i % 3 === 0 ? 'trolley' : 'suitcase') : null), s.color || ['#c2333a', '#2f7fbf', '#2e9e3e', '#e8b92b', '#7a4f9e', '#d9822b', '#3b3f46', '#1f8a8a'][(p.i + s.id) % 8], s.sign);
     const span = s.span || 28;
     p.walk = s.kind === 'walk' ? { x0: s.x - span, x1: s.x + span, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: s.sp || 1.15 + (p.i % 3) * 0.12 } : null;
     if (p.walk) p.yaw = p.walk.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (st !== p.state) { p.state = st; p.anim.set(st); }
     if (st === 'sit') for (let k = 0; k < 40; k++) p.anim.update(STEP);
-    if (st === 'walk') p.anim.setWalk(p.walk.sp);
+    if (st === 'walk') p.anim.setWalk(p.walk ? p.walk.sp : p.route.sp);
     p.holder.visible = true;
     p.age = 0;
   }
@@ -127,18 +148,19 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
     for (const role of Object.keys(want)) {
       const mine = people.filter((p) => p.role === role);
       const cands = free.filter((s) => s.role === role);
-      for (const s of cands) s.d = Math.hypot(s.x - px, s.z - pz);
+      for (const s of cands) s.d = Math.hypot(s.x - px, s.z - pz) + (s.lv !== plv ? LV_FAR : 0);
       cands.sort((a, b) => a.d - b.d);
       const keep = new Set(cands.slice(0, mine.length + 6));
       const open = cands.slice(0, mine.length + 2).filter((s) => !s.taken);
       for (const p of mine) {
+        if (p.route && !p.spot) continue;                 // הולך עם המזוודה ליציאה — לא מזיזים
         if (p.spot && keep.has(p.spot) && !force) continue;
         if (!open.length) break;
         if (p.spot && !force) {
           // לא מזיזים מול העיניים: רק אם רחוקה (> 30 מ') או מאחור
           const dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz);
           const front = (dx * fwdX + dz * fwdZ) / Math.max(1e-3, d);
-          if (d < 30 && front > -0.2) continue;
+          if (p.lv === plv && d < 30 && front > -0.2) continue;
         }
         const s = open.shift();
         placeOn(p, s);
@@ -149,12 +171,29 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
   return {
     people,
     // px, pz — מיקום השחקן (מקומי); fwd — כיוון המבט
-    update(dt, px, pz, fwdX, fwdZ) {
+    update(dt, px, pz, fwdX, fwdZ, lv = 0) {
+      if (lv !== plv) { plv = lv; tAssign = 0; }
       tAssign -= dt;
       if (tAssign <= 0) { assign(px, pz, fwdX, fwdZ, false); tAssign = 0.7; }
       for (const p of people) {
-        if (!p.spot) continue;
-        if (p.walk) {
+        if (!p.spot && !p.route) continue;
+        p.age += dt;
+        if (p.spot && p.spot.kind === 'bagwait') p.wait += dt;
+        if (p.route) {
+          const R = p.route;
+          if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) { p.x = R.path[0][0]; p.z = R.path[0][1]; R.i = 1; p.hidden = false; } }
+          else {
+            const [tx, tz] = R.path[R.i];
+            const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), st = R.sp * dt;
+            if (d <= st) {
+              p.x = tx; p.z = tz; R.i++;
+              if (R.i >= R.path.length) {
+                if (R.loop) { R.pause = 3 + (p.i % 5); p.hidden = true; }
+                else { p.route = null; p.hidden = false; setProp(p, null); p.holder.visible = false; p.spot = null; continue; }
+              }
+            } else { p.x += dx / d * st; p.z += dz / d * st; p.yaw = Math.atan2(dx, -dz); }
+          }
+        } else if (p.walk) {
           const w = p.walk;
           p.x += w.dir * w.sp * dt;
           if (p.x > w.x1 || p.x < w.x0) { w.dir = -w.dir; p.x = Math.max(w.x0, Math.min(w.x1, p.x)); p.yaw = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
@@ -170,19 +209,41 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
     frame() {
       for (const p of people) {
         const h = p.holder;
-        if (!p.spot) { h.visible = false; continue; }
-        const vis = p.d < 70;
+        if ((!p.spot && !p.route) || p.hidden) { h.visible = false; continue; }
+        const vis = p.d < 70 && p.lv === plv;
         h.visible = vis;
         if (!vis) continue;
         const lod = p.d < 9 ? 0 : 1;
         if (lod !== p.lodShown) { p.b.setLod(lod); p.lodShown = lod; }
-        h.position.set(p.x, 0, p.z);
+        h.position.set(p.x, p.y, p.z);
         h.rotation.y = -p.yaw;
         if (p.d < 60 && (p.fresh || p.lodShown === 0)) p.anim.apply();
       }
     },
-    place: (px, pz) => assign(px, pz, 0, 1, true),
-    count: () => ({ total: people.length, shown: people.filter((p) => p.spot && p.holder.visible).length, sitting: people.filter((p) => p.spot && p.state === 'sit').length, queue: people.filter((p) => p.spot && p.spot.kind === 'queue').length, workers: people.filter((p) => p.spot && p.spot.kind === 'worker').length }),
-    detach() { for (const p of people) { group.remove(p.holder); if (p.spot) p.spot.taken = null; p.spot = null; } },
+    place: (px, pz, lv = 0) => { plv = lv; assign(px, pz, 0, 1, true); },
+    // מי שמחכה ליד הסרט ומוכן לקחת מזוודה (מחכה לפחות 6 שנ'): { p, x, z (נקודת ההושטה — 1.2 מ' לכיוון הסרט), belt }
+    takers(maxCarry = 3) {
+      const out = [];
+      if (people.filter((p) => p.route && !p.spot).length >= maxCarry) return out;   // לא כולם יוצאים בבת אחת
+      for (const p of people) {
+        const s = p.spot;
+        if (!s || s.kind !== 'bagwait' || p.wait < 10 + (p.i % 5) * 3 || !p.holder.visible) continue;
+        out.push({ p, x: s.x + Math.sin(s.yaw) * 1.2, z: s.z - Math.cos(s.yaw) * 1.2, belt: s.belt, ready: true });
+      }
+      return out;
+    },
+    // הנוסע לקח מזוודה: משחרר את הנקודה, מחזיק את המזוודה, והולך במסלול (path) עד היציאה
+    takeBag(p, color, path) {
+      if (!p || !p.spot) return false;
+      const s = p.spot; s.taken = null; p.spot = null;
+      setProp(p, 'suitcase', color);
+      p.route = { path: [[p.x, p.z], ...path], i: 1, sp: 1.15, loop: false, pause: 0 };
+      p.state = 'walk'; p.anim.set('walk'); p.anim.setWalk(1.15);
+      p.taken = (p.taken || 0) + 1;
+      return true;
+    },
+    count: () => ({ total: people.length, shown: people.filter((p) => (p.spot || p.route) && p.holder.visible).length, sitting: people.filter((p) => p.spot && p.state === 'sit').length, queue: people.filter((p) => p.spot && p.spot.kind === 'queue').length, workers: people.filter((p) => p.spot && p.spot.kind === 'worker').length,
+      bagwait: people.filter((p) => p.spot && p.spot.kind === 'bagwait' && p.holder.visible).length, greeters: people.filter((p) => p.spot && /greet/.test(p.spot.kind) && p.holder.visible).length, walking: people.filter((p) => p.route && p.holder.visible).length, carrying: people.filter((p) => p.route && !p.spot && p.holder.visible).length, tookBags: people.reduce((a, p) => a + (p.taken || 0), 0) }),
+    detach() { for (const p of people) { group.remove(p.holder); if (p.spot) p.spot.taken = null; p.spot = null; p.route = null; p.hidden = false; } },
   };
 }
