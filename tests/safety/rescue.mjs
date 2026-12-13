@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // "לא נתקעים אף פעם" (r9-wasted) — player/rescue.js: בכל תרחיש מגיעים לבית החולים / "נסה שוב" / הכביש, והשליטה עובדת אחר כך.
 // 1) נסיעה לים במפרץ (ליד החוף) → בית החולים, חשבון, השעה +2, הרכב מתוקן מול הכניסה, נוסעים.
-// 2) יוסף ברגל בנהר → בית החולים, הולכים.
+// 2) יוסף ברגל בנהר → הכביש הקרוב (r2-unstuck; קודם: בית החולים), הולכים.
 // 3) בתוך משימה (m04) — הרכב של השחקן נכנס לנהר → כישלון עם "נסה שוב" → G → המשימה חוזרת מחוץ למים, נוסעים.
 // 4) רכב תקוע במעקה של גשר האי > 5 שנ' → "R — להחזיר את הרכב לכביש" → R → על הכביש (התחנה לא התחלפה), נוסעים.
 // שימוש: node tests/safety/rescue.mjs [--no-build]. ‏TC3D_DIST — תיקיית הבנייה (ברירת מחדל dist).
@@ -91,14 +91,16 @@ try {
       const br = W.poi('river_bridge_suspension');
       const b = R.bank(br.x, br.z);
       P.exit(); R.until(() => P.mode() === 'foot' && T.state().player.state !== 'exit', 300);
-      const n0 = R.rs().count;
+      const n0 = R.rs().unstuck, h0 = R.rs().count;
       P.teleport(b.x, b.z, b.h); T.step(10);
       const p = P.position(), stuckWalk = R.moved('up', 60);
-      const done = R.until(() => R.rs().count > n0 && !R.rs().busy, 900);
-      return { inRiver: W.isWater(p.x, p.z) && p.y < 0, stuckWalk, done, rs: R.rs(), ctl: P.controlEnabled(), walk: R.moved('up', 180) };
+      const done = R.until(() => R.rs().unstuck > n0, 900);
+      const q = P.position(), rd = W.nearestRoad(q.x, q.z, 100);
+      return { inRiver: W.isWater(p.x, p.z) && p.y < 0, stuckWalk, done, rs: R.rs(), hosp: R.rs().count - h0, road: rd ? rd.dist : null, ctl: P.controlEnabled(), walk: R.moved('up', 180) };
     });
     ok('ברגל: יוסף בנהר (בלי יציאה לפני התיקון)', f.inRiver, `זז ${f.stuckWalk.toFixed(2)} מ'`);
-    ok('ברגל: פינוי לבית החולים', f.done && f.rs.last.reason === 'foot-water', JSON.stringify(f.rs.last));
+    // r2-unstuck: ברגל במים — לכביש הקרוב, בחינם (כמו במשחק הקודם), לא לבית החולים
+    ok('ברגל: חזרה לכביש הקרוב (בלי בית חולים)', f.done && f.rs.lastUnstuck && f.rs.lastUnstuck.reason === 'foot-water' && f.hosp === 0 && f.road != null && f.road < 8, JSON.stringify({ u: f.rs.lastUnstuck, hosp: f.hosp, road: f.road }));
     ok('ברגל: השליטה חזרה, הולכים', f.ctl && f.walk > 2, `${f.walk.toFixed(1)} מ'`);
     ok('בלי שגיאות קונסול (1–2)', !errors.length, errors.slice(0, 2).join(' | '));
     await page.close();

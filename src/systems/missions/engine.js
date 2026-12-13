@@ -562,8 +562,11 @@ export function createEngine(ctx, story, acts) {
       const ch = story.chapters.find((c) => c.num === chapter);
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0 });
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, retry: !!opts.pose });
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
+    // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
+    // (ולא במקום שבו נכשלו), והרכב של השלב מוצב לידו
+    if (opts.pose) { teleportTo(opts.pose); M.retryPose = { x: opts.pose.x, z: opts.pose.z }; }
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
@@ -579,7 +582,6 @@ export function createEngine(ctx, story, acts) {
       if (!npcConverse(M, def.intro, null)) say(M, def.intro);
     }
     enterStep(from);
-    if (opts.pose) teleportTo(opts.pose);
     refreshAvailability();
     return true;
   }
@@ -612,7 +614,9 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s);
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
-      ensureRole(M, req.role, lastTarget(i) || null);
+      const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
+      // "נסה שוב": יוסף ברגל → נכנס מיד לרכב הנכון שליד
+      if (M.retryPose && vidR && !readPos().vid) { try { api('player').enter(vidR); } catch { /* */ } }
     } else if (s.type === 'drive_to' && s.onFoot && M.st.tg) {
       // הולכים ברגל אל רכב שנצטרך מיד אחר כך (הטנדר של זאב) — הרכב מחכה כבר ביעד
       for (let k = i + 1; k <= i + 2 && k < M.def.steps.length; k++) {
@@ -621,6 +625,7 @@ export function createEngine(ctx, story, acts) {
         if (r2 && !r2.role) break;
       }
     }
+    M.retryPose = null;
     M.dirty = true;
     emitStep();
   }
@@ -803,7 +808,8 @@ export function createEngine(ctx, story, acts) {
       if (m.ckpt) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {
-          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: { x: fp.x, z: fp.z } }; }
+          // "נתפסת": המשטרה מעבירה את השחקן לתחנה (police_hq) — ההצעה לא נסגרת בגלל המרחק (היה: 1.5 ק"מ ו"נסה שוב" נעלם, m14)
+          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z } }; }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }

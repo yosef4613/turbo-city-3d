@@ -29,6 +29,9 @@ export function createInput(target = window) {
   const keys = new Set();
   const virtual = new Set();
   const pressedSet = new Set();
+  // r2-unstuck: שחרור בצעד הזה (רדיו מחליף תחנה בשחרור קצר, R ארוך = "תקוע?") · swallowed — לחיצה שנבלעה (consume) לא נספרת בשחרור
+  const releasedSet = new Set();
+  const swallowed = new Set();
   const mouse = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   const mOut = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   let enabled = true;
@@ -42,13 +45,16 @@ export function createInput(target = window) {
     if (isDown) {
       if (!keys.has(e.code)) for (const a of acts) pressedSet.add(a);
       keys.add(e.code);
-    } else keys.delete(e.code);
+    } else if (keys.has(e.code)) {
+      keys.delete(e.code);
+      for (const a of acts) if (!isDown(a)) release(a);
+    }
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
   };
   const kd = (e) => onKey(e, true);
   const ku = (e) => onKey(e, false);
-  const blur = () => keys.clear();
-  const vis = () => { if (document.hidden) keys.clear(); }; // מעבר לכרטיסייה אחרת — keyup לא יגיע
+  const blur = () => { keys.clear(); swallowed.clear(); };
+  const vis = () => { if (document.hidden) { keys.clear(); swallowed.clear(); } }; // מעבר לכרטיסייה אחרת — keyup לא יגיע
   const mm = (e) => {
     mouse.dx += e.movementX || 0;
     mouse.dy += e.movementY || 0;
@@ -68,6 +74,10 @@ export function createInput(target = window) {
   target.addEventListener('wheel', wh, { passive: true });
   document.addEventListener('pointerlockchange', plc);
 
+  function release(a) {
+    if (swallowed.has(a)) swallowed.delete(a);
+    else releasedSet.add(a);
+  }
   const isDown = (a) => {
     if (virtual.has(a)) return true;
     const codes = ACTIONS[a];
@@ -79,6 +89,7 @@ export function createInput(target = window) {
   return {
     down: isDown,
     pressed: (a) => pressedSet.has(a),
+    released: (a) => releasedSet.has(a),
     axis(name) {
       if (name === 'x') return (isDown('right') ? 1 : 0) - (isDown('left') ? 1 : 0);
       if (name === 'y') return (isDown('up') ? 1 : 0) - (isDown('down') ? 1 : 0);
@@ -92,18 +103,18 @@ export function createInput(target = window) {
       mouse.wheel = 0;
       return mOut;
     },
-    endStep() { pressedSet.clear(); },
+    endStep() { pressedSet.clear(); releasedSet.clear(); },
     // הלחיצה נבלעה (r9-wasted: R בהנחיה "להחזיר את הרכב לכביש" — לא מחליף גם תחנה)
-    consume(a) { pressedSet.delete(a); },
+    consume(a) { pressedSet.delete(a); releasedSet.delete(a); if (isDown(a)) swallowed.add(a); },
     setVirtual(a, on) {
       if (on) {
         if (!virtual.has(a)) pressedSet.add(a);
         virtual.add(a);
-      } else virtual.delete(a);
+      } else if (virtual.has(a)) { virtual.delete(a); if (!isDown(a)) release(a); }
     },
     clearVirtual() { virtual.clear(); },
     // שחרור כל המקשים האמיתיים (מעבר תפריט ↔ משחק / סרט): מקש שנשאר "לחוץ" לא ימשיך לנהוג לבד. מקש שעדיין מוחזק חוזר בחזרה האוטומטית
-    clearKeys() { keys.clear(); },
+    clearKeys() { keys.clear(); swallowed.clear(); },
     // מקלדת אמיתית מושבתת (למשל במצב בדיקה, או כשהטלפון פתוח ושדה טקסט פעיל)
     setEnabled(v) { enabled = !!v; if (!v) keys.clear(); },
     requestPointerLock(el) {

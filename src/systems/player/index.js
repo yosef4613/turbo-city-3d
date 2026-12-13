@@ -66,7 +66,9 @@ export default function createPlayer() {
 
   const V = () => ctx.api('vehicles');
   const W = () => ctx.api('world');
+  let testHole = null; // רק ב-?test (tests/player/unstuck.mjs): "בור" בקרקע — מדמה נפילה מתחת לשטח
   const ground = (x, z) => {
+    if (testHole && (x - testHole.x) ** 2 + (z - testHole.z) ** 2 < testHole.r * testHole.r) return -80;
     const w = W();
     let g = w.raycastGround(x, z);
     if (!Number.isFinite(g)) g = w.heightAt(x, z);
@@ -484,6 +486,16 @@ export default function createPlayer() {
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
       rescue.init(ctx);
+      if (ctx.test) {
+        // _testHole(r) — בור ברדיוס r סביב יוסף (ברגל), ויוסף נופל לתוכו · _testHole(0) — ביטול
+        api._testHole = (r = 6) => {
+          if (!r) { testHole = null; return true; }
+          if (state !== 'foot') return false;
+          testHole = { x: foot.x, z: foot.z, r };
+          foot.grounded = false; foot.vy = 0; foot.y -= 3;
+          return true;
+        };
+      }
       canvasEl = ctx.api('render').canvas();
       if (canvasEl) canvasEl.addEventListener('mousedown', onMouseDown);
       const sp = W().spawn() || { x: 2000, z: 2000, heading: 0 };

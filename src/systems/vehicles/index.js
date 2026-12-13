@@ -453,6 +453,22 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
+    _testPose(id, o = {}) {
+      if (!ctx.test) return false;
+      const v = list.get(id);
+      if (!v) return false;
+      if (Number.isFinite(o.dy)) v.p.y += o.dy;
+      if (Number.isFinite(o.roll) && o.roll) {
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(v.q).normalize();
+        v.q.premultiply(new THREE.Quaternion().setFromAxisAngle(fwd, (o.roll * Math.PI) / 180));
+        v.p.y += 1.2;
+      }
+      v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+      wake(v);
+      if (v.vis) applyFrame(v, 1);
+      return true;
+    },
     // repair(vid) → bool: כמו חדש — destroyed=false, נזק 0, בלי שקעים, בלי עשן ואש (הם נגזרים מהנזק), האורות חוזרים, נוסע
     repair(id) {
       const v = list.get(id);
