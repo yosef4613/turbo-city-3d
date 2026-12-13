@@ -102,16 +102,16 @@ export function buildFront(Z) {
   // שלטי כיוון תלויים (פונים צפונה — למגיעים; ליוצאים — אחורה, פונים דרומה). הגגון צר (28 מ'): ארבעה שלטים בכל צד
   const frontSigns = ['way-dep', 'way-arr', 'way-taxi', 'way-park'];
   const backSigns = ['way-bus-b', 'way-rail-b', 'way-taxi-b', 'way-park-b'];
-  const sx = (i) => cx - 10.5 + i * 7;
+  const sx = (i) => cx - 9 + i * 6;
   frontSigns.forEach((c, i) => {
     const x = sx(i), hang = G + 6.6, zz = PO.z0 - 0.55;
-    B.panel(x, hang, zz, 6.2, 1.55, 0, -1, c, 0.2);
-    for (const dx of [-2.4, 2.4]) B.box(x + dx, (hang + py - 0.4) / 2 + 0.4, zz + 0.4, 0.06, py - hang - 0.1, 0.06, 0, 'metal');
+    B.panel(x, hang, zz, 5.6, 1.4, 0, -1, c, 0.2);
+    for (const dx of [-2.2, 2.2]) B.box(x + dx, (hang + py - 0.4) / 2 + 0.4, zz + 0.4, 0.06, py - hang - 0.1, 0.06, 0, 'metal');
   });
   backSigns.forEach((c, i) => {
     const x = sx(i), hang = G + 6.6, zz = PO.z1 + 0.5;
-    B.panel(x, hang, zz, 6.2, 1.55, 0, 1, c, 0.2);
-    for (const dx of [-2.4, 2.4]) B.box(x + dx, (hang + py - 0.4) / 2 + 0.4, zz - 0.4, 0.06, py - hang - 0.1, 0.06, 0, 'metal');
+    B.panel(x, hang, zz, 5.6, 1.4, 0, 1, c, 0.2);
+    for (const dx of [-2.2, 2.2]) B.box(x + dx, (hang + py - 0.4) / 2 + 0.4, zz - 0.4, 0.06, py - hang - 0.1, 0.06, 0, 'metal');
   });
   // עמוד כיוון מערבי (מלון והשכרה): בין מפרץ ההורדה לכיכר; דו־צדדי — צפון למגיעים, דרום ליוצאים
   {
@@ -124,8 +124,8 @@ export function buildFront(Z) {
     Z.halos.push([px, G + 5.9, pz - 0.5, 0xffffff, 1.6]);
   }
   // "ברוכים הבאים" על הגג — ברוחב הכניסה
-  B.panel(cx, py + 1.9, PO.z0 + 1.5, 12, 3, 0, -1, 'welcome', 0.3);
-  for (const dx of [-5, 5]) B.box(cx + dx, py + 1.0, PO.z0 + 1.6, 0.3, 1.8, 0.3, 0, 'metal');
+  B.panel(cx, py + 1.9, PO.z0 + 1.5, 11, 2.75, 0, -1, 'welcome', 0.3);
+  for (const dx of [-4.5, 4.5]) B.box(cx + dx, py + 1.0, PO.z0 + 1.6, 0.3, 1.8, 0.3, 0, 'metal');
   Z.halos.push([cx, py + 0.3, PO.z0 + 0.4, 0xfff3d6, 5], [cx - 4, py + 0.3, PO.z0 + 0.4, 0xfff3d6, 3.2], [cx + 4, py + 0.3, PO.z0 + 0.4, 0xfff3d6, 3.2]);
 
   // ---------- לוח הטיסות הגדול: על שני עמודים, ליד הגגון ----------

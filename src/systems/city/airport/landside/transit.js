@@ -48,7 +48,7 @@ export function buildBusStops(Z) {
     Z.colliders.push({ minX: x0 - 0.3, maxX: x1 + 0.3, minZ: z0 - 0.3, maxZ: z1 + 0.3, h: 2.8, id: 'ls-bus-' + st.id, y0: G, y1: G + 2.8 });
   }
   // שלטי כיוון בצידי השדרות, לנוסעים שמגיעים דרומה אל הטרמינל: מערב (מלון, השכרה) — "→"; מזרח (חניון, מוניות) — "←"; ישר — יציאות
-  for (const [px, pz, cells] of [[S.bus[0].x - 2.6, 3328, ['way-hotel', 'way-rent']], [S.bus[1].x + 2.1, 3328, ['way-park', 'way-taxi', 'way-dep']]]) {
+  for (const [px, pz, cells] of [[S.bus[0].x - 0.3, 3328, ['way-hotel', 'way-rent']], [S.bus[1].x + 2.1, 3328, ['way-park', 'way-taxi', 'way-dep']]]) {
     const g = gw(px, pz);
     g.cyl(px, G + 0.3, pz, 0.08, 0.1, 6.4, 8, C.steel, MET);
     cells.forEach((cell, i) => B.panel(px, G + 6.0 - i * 1.25, pz, 3.8, 0.95, 0, -1, cell, 0.1));

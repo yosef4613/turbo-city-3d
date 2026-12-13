@@ -52,9 +52,9 @@ export function landsideLayout(world, L) {
 
   // ---- הכיכר והמרכז ----
   const plaza = { x0: cx - 60, x1: cx + 60, z0: curbS, z1: roofEdge };
-  // הגגון של הכניסה מרוכז סביב הדלת: x ±14. רצועת המעבר המקורה של מכונה 34 (x 1864–1884, מעל 4.5 מ') נשארת פנויה
-  const porch = { x0: cx - 14, x1: cx + 14, z0: zN - 12, z1: zN - 4.5, y: G + 8.8 };
-  const corridor = { x0: 1864, x1: 1884, z0: 3295, z1: zN };
+  // הגגון של הכניסה מרוכז סביב הדלת: x ±14. רצועת המעבר המקורה של מכונה 34 (x 1883–1887, רצפה +8.3 מ') נשארת פנויה
+  const porch = { x0: cx - 12, x1: cx + 12, z0: zN - 12, z1: zN - 4.5, y: G + 8.8 };
+  const corridor = { x0: 1880, x1: 1887.5, z0: 3298, z1: zN };   // המעבר של מכונה 34: מרכז x=1885, רוחב 4.2, רצפה +8.3 מ'
   const fountain = { x: cx, z: curbS + 8.1, r: 4.6 };
   const walk = { x0: cx - 8, x1: cx + 8 };         // מעבר הכניסה — נשאר פנוי (דלת הטרמינל)
 
@@ -74,8 +74,8 @@ export function landsideLayout(world, L) {
   // התחנות בצד ימין של הנסיעה: דרומה (לטרמינל) — המערבית; צפונה (חזרה) — המזרחית. 9.5 מ' מהציר כמו התחנות של worldgen.
   const avX = 1900, avHW = 8;
   const bus = [
-    { id: 'bus_2_term_in', name: 'הטרמינל — הורדה (קו 2)', x: r1(avX - avHW - 1.5), z: 3334.5, side: -1, dir: 1, headingOut: r1(Math.PI / 2) },
-    { id: 'bus_2_term_out', name: 'הטרמינל — איסוף (קו 2)', x: r1(avX + avHW + 1.5), z: 3334.5, side: 1, dir: -1, headingOut: r1(-Math.PI / 2 + Math.PI * 2) },
+    { id: 'bus_2_term_in', name: 'הטרמינל — הורדה (קו 2)', x: r1(avX - avHW - 1.5), z: 3311, side: -1, dir: 1, headingOut: r1(Math.PI / 2) },
+    { id: 'bus_2_term_out', name: 'הטרמינל — איסוף (קו 2)', x: r1(avX + avHW + 1.5), z: 3311, side: 1, dir: -1, headingOut: r1(-Math.PI / 2 + Math.PI * 2) },
   ];
 
   // ---- חניון ארוך (מזרח) — החניון של הטרמינל ----
