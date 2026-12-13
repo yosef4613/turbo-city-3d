@@ -260,11 +260,157 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
       }
     }
   }
+  // ---- רכבת המשא (נמל ↔ שדה התעופה) ----
+  const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, stdMat, glowMat }) : null;
+  const update0 = update, place0 = place;
+  function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt); }
+  function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
   return {
-    trains, stations, path: P,
-    update, place,
+    trains, stations, path: P, freight,
+    update: updateAll, place: placeAll,
     count: () => trains.length,
     passengers: () => walkers.length,
     snapshot: () => trains.map((T) => ({ id: T.id, dir: T.dir, s: Math.round(T.s), v: Math.round(T.v * 10) / 10, next: stations[T.next] ? stations[T.next].id : null, at: T.at ? T.at.id : null, door: Math.round(T.door * 100) / 100, stops: T.stops })),
+    freightSnapshot: () => (freight ? freight.snapshot() : null),
+  };
+}
+
+// ---------- רכבת המשא: קטר דיזל ו-5 קרונות מכולות, הלוך וחזור בין המסופים; בכל עצירה העגורן מעביר מכולה ----------
+// (העגורן עצמו מצויר ב-city/rail.js — FR_CRANE: קורה ב-15 מ' מעל ראש המסילה; כאן העגלה, הכבלים, התופסן והמכולה)
+const FR = { h: 15, stackLat: 12.4, vmax: 8, dwell: 36, wagons: 5, wagonL: 13.6, locoL: 17.5, gap: 0.9 };
+function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
+  const F = R.freight;
+  const P = railPath(F);
+  const terms = F.terminals.slice().sort((a, b) => a.s - b.s);
+  const A = terms[0], B = terms[terms.length - 1];
+  const len = FR.locoL + FR.wagons * FR.wagonL + FR.wagons * FR.gap;
+  // הקטר בקצה שפונה לשדה התעופה (s גבוה); הקרונות אחריו. כל קרון: [מרכז יחסית לקצה ה-s הגבוה]
+  const units = [{ k: 'loco', L: FR.locoL }];
+  for (let i = 0; i < FR.wagons; i++) units.push({ k: 'wagon', L: FR.wagonL, i });
+  let acc = 0;
+  for (const u of units) { u.off = acc + u.L / 2; acc += u.L + FR.gap; }
+  // עצירה: מרכז הקרון השלישי מתחת לעגורן (s של המסוף)
+  const craneUnit = units[3];
+  const stopS = (t) => t.s + craneUnit.off; // הקצה הגבוה של הרכבת
+  const conts = ['#C0392B', '#2471A3', '#1E8449', '#D68910', '#7D3C98'];
+  const mat = stdMat({ roughness: 0.55, metalness: 0.2 });
+  function locoMesh(L) {
+    const g = createGB();
+    g.box(0, 2.1, 0, 2.9, 2.6, L - 4.5, '#D9631E');
+    g.box(0, 2.3, -L / 2 + 1.9, 2.9, 3.0, 3.6, '#E8E4DA'); // תא נהג (קדימה = −Z)
+    g.box(0, 2.6, -L / 2 + 0.15, 2.4, 1.0, 0.1, '#20262C');
+    g.box(0, 0.75, 0, 2.6, 0.5, L - 0.5, '#2B3036');
+    for (const zz of [-L / 2 + 3.2, L / 2 - 3.2]) g.box(0, 0.4, zz, 2.4, 0.8, 3.0, '#1A1D21');
+    g.box(0, 3.55, 1.5, 0.5, 0.4, 0.5, '#3A3F44'); // ארובה
+    g.box(0, 0.9, L / 2 - 0.1, 1.2, 0.3, 0.2, '#F2D04A');
+    const m = new THREE.Mesh(g.build(), mat); m.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m); return grp;
+  }
+  function wagonMesh(L, i) {
+    const g = createGB();
+    g.box(0, 1.15, 0, 2.6, 0.35, L, '#5B4A3A');
+    g.box(0, 0.75, 0, 2.2, 0.45, L - 1.5, '#2B3036');
+    for (const zz of [-L / 2 + 2.2, L / 2 - 2.2]) g.box(0, 0.4, zz, 2.2, 0.8, 2.4, '#1A1D21');
+    const m = new THREE.Mesh(g.build(), mat); m.castShadow = true;
+    const cg = createGB();
+    cg.box(0, 1.33 + 1.3, 0, 2.44, 2.59, 12.19, conts[i % conts.length]);
+    cg.box(0, 1.33 + 1.3, -6.1, 2.3, 2.4, 0.05, '#2A2F35');
+    const c = new THREE.Mesh(cg.build(), mat); c.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m, c); grp.userData.cont = c; return grp;
+  }
+  const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); group.add(m); farReg(m); return m; });
+  // הקרון שמתחת לעגורן: ריק כשמגיעים לנמל (טוענים), מלא כשמגיעים לשדה התעופה (פורקים)
+  const craneWagon = meshes[3];
+  // העגלה של כל עגורן: עגלה, כבלים, תופסן, מכולה מוחזקת; ומכולה שהונחה (על הרציף בשדה התעופה / בערימה בנמל)
+  const cranes = terms.map((t) => {
+    const g = new THREE.Group(); g.name = 'freight-crane-' + t.id;
+    const tg = createGB(); tg.box(0, 0, 0, 3.2, 1.4, 3.0, '#C79A16'); tg.box(0, -0.9, 0, 2.6, 0.4, 2.6, '#3A3F44');
+    const trolley = new THREE.Mesh(tg.build(), mat);
+    const sg = createGB(); sg.box(0, 0, 0, 2.5, 0.35, 12.2, '#E3B11F');
+    const spreader = new THREE.Mesh(sg.build(), mat);
+    const cbg = createGB(); cbg.box(0, -0.5, 0, 0.06, 1, 0.06, '#202428');
+    const cable = new THREE.Mesh(cbg.build(), mat);
+    const ccg = createGB(); ccg.box(0, -1.3, 0, 2.44, 2.59, 12.19, t.id === 'fr_port' ? '#1E8449' : '#C0392B');
+    const carried = new THREE.Mesh(ccg.build(), mat); carried.castShadow = true;
+    const placed = carried.clone(); placed.visible = t.id === 'fr_port'; // בנמל — מכולה שמחכה לטעינה
+    g.add(trolley, spreader, cable, carried, placed);
+    group.add(g);
+    const a = P.at(t.s, {});
+    const sgn = t.stack || 1;
+    return { t, g, trolley, spreader, cable, carried, placed, a, nx: -a.tz * sgn, nz: a.tx * sgn, phase: 0 };
+  });
+  const T = { s: stopS(A), v: 0, dir: 1, dwell: FR.dwell, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
+  craneWagon.userData.cont.visible = false; // מתחיל בנמל, ריק
+  function craneSet(c, lat, hang, carry) {
+    const y0 = c.t.y;
+    const x = c.a.x + c.nx * lat, z = c.a.z + c.nz * lat, ytop = y0 + FR.h - 0.6;
+    const ang = Math.atan2(c.a.tz, c.a.tx);
+    c.trolley.position.set(x, ytop, z); c.trolley.rotation.y = -ang;
+    const ys = ytop - 1.2 - hang;
+    c.spreader.position.set(x, ys, z); c.spreader.rotation.y = -ang + Math.PI / 2;
+    c.cable.position.set(x, ytop - 1.1, z); c.cable.scale.set(1, hang + 0.1, 1);
+    c.carried.visible = !!carry; c.carried.position.set(x, ys - 0.2, z); c.carried.rotation.y = -ang + Math.PI / 2;
+  }
+  // מצב מנוחה: העגלה מעל הערימה, התופסן למעלה
+  for (const c of cranes) { craneSet(c, FR.stackLat, 2, false); const y0 = c.t.y; c.placed.position.set(c.a.x + c.nx * FR.stackLat, (c.t.id === 'fr_port' ? y0 - 0.3 : y0 + 1.0) + 1.3 + 0.0, c.a.z + c.nz * FR.stackLat); c.placed.rotation.y = -Math.atan2(c.a.tz, c.a.tx) + Math.PI / 2; }
+  // לוח זמנים של העגורן בעצירה (שנ' מתחילת העצירה): [t, lat, hang, carry]
+  const deckH = (c) => c.t.y + FR.h - 0.6 - 1.2 - (c.t.y + 1.33 + 2.59 + 0.2); // מהעגלה עד ראש המכולה על הקרון
+  function craneAnim(c, tt, load) {
+    const hw = deckH(c), hs = hw + (c.t.id === 'fr_port' ? 1.0 : -0.2);
+    const K = load // נמל: מהערימה לקרון; שדה התעופה: מהקרון לרציף
+      ? [[0, FR.stackLat, 2, 0], [4, FR.stackLat, hs, 0], [6, FR.stackLat, hs, 1], [10, FR.stackLat, 2, 1], [16, 0, 2, 1], [20, 0, hw, 1], [22, 0, hw, 0], [26, 0, 2, 0], [32, FR.stackLat, 2, 0]]
+      : [[0, FR.stackLat, 2, 0], [6, 0, 2, 0], [10, 0, hw, 0], [12, 0, hw, 1], [16, 0, 2, 1], [22, FR.stackLat, 2, 1], [26, FR.stackLat, hs, 1], [28, FR.stackLat, hs, 0], [32, FR.stackLat, 2, 0]];
+    let i = 0; while (i < K.length - 1 && K[i + 1][0] <= tt) i++;
+    const a = K[i], b = K[Math.min(K.length - 1, i + 1)], f = b[0] > a[0] ? Math.max(0, Math.min(1, (tt - a[0]) / (b[0] - a[0]))) : 0, e = f * f * (3 - 2 * f);
+    const carry = a[3];
+    craneSet(c, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, carry);
+    return i; // שלב
+  }
+  function update(dt) {
+    if (T.dwell > 0) {
+      const c = cranes.find((q) => q.t === T.at);
+      const tt = FR.dwell - T.dwell;
+      T.dwell -= dt;
+      if (c) {
+        const load = c.t.id === 'fr_port';
+        const ph = craneAnim(c, tt, load);
+        // החלפות: בנמל — המכולה מהערימה עוברת לתופסן ואז לקרון; בשדה התעופה — מהקרון לתופסן ואז לרציף
+        if (load) { if (ph >= 2) c.placed.visible = false; if (ph >= 6) craneWagon.userData.cont.visible = true; }
+        else { if (ph >= 3) craneWagon.userData.cont.visible = false; if (ph >= 7) c.placed.visible = true; }
+      }
+      if (T.dwell <= 0) {
+        if (c) craneSet(c, FR.stackLat, 2, false);
+        // המכולה שהונחה בשדה התעופה "נאספת" (משאית) כשהרכבת יוצאת; בנמל — מכולה חדשה מחכה
+        for (const q of cranes) q.placed.visible = q.t.id === 'fr_port' ? T.at === B || q.placed.visible : q.placed.visible && T.at !== q.t;
+        ctx.emit('transit:departed', { kind: 'freight', line: 'freight', stop: T.at.id });
+        T.dir = T.at === A ? 1 : -1; T.at = null;
+      }
+      return;
+    }
+    const target = T.dir > 0 ? stopS(B) : stopS(A);
+    const dist = Math.abs(target - T.s);
+    const vt = Math.min(FR.vmax, Math.sqrt(2 * 0.5 * Math.max(0, dist - 0.3)) + 0.25);
+    T.v += Math.max(-0.7 * dt, Math.min(0.35 * dt, vt - T.v));
+    const ds = T.dir * T.v * dt;
+    T.s += ds; T.moved += Math.abs(ds);
+    if (dist < 0.5 && T.v < 0.6) {
+      T.s = target; T.v = 0; T.at = T.dir > 0 ? B : A; T.dwell = FR.dwell; T.trips++;
+      ctx.emit('transit:arrived', { kind: 'freight', line: 'freight', stop: T.at.id, name: T.at.name, x: T.at.x, z: T.at.z });
+    }
+  }
+  const ta = {}, tb = {};
+  function place(alpha) {
+    const sNow = T.s + (T.dwell > 0 ? 0 : T.dir * T.v * alpha * STEP_S);
+    for (let k = 0; k < units.length; k++) {
+      const u = units[k], m = meshes[k];
+      const sm = sNow - u.off;
+      P.at(sm - u.L * 0.35, ta); P.at(sm + u.L * 0.35, tb); // tb — לכיוון הקטר (s עולה)
+      m.position.set((ta.x + tb.x) / 2, (ta.y + tb.y) / 2, (ta.z + tb.z) / 2);
+      m.rotation.set(Math.atan2(tb.y - ta.y, u.L * 0.7), -Math.atan2(tb.x - ta.x, -(tb.z - ta.z)), 0, 'YXZ');
+    }
+  }
+  return {
+    update, place,
+    snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved), loaded: !!craneWagon.userData.cont.visible }),
   };
 }

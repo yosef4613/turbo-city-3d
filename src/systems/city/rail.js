@@ -168,6 +168,14 @@ export function buildRailV2(world, env) {
     }
   });
 
+  // ---- תאורה מתחת לסיפון מעל רחובות (נדלקת בלילה; גם כתם אור על הכביש — env.spots, כמו תרני הנמל) ----
+  for (const [lx, lz, ly] of R.lights || []) {
+    const g = env.geo(lx, lz, 'walls');
+    g.box(lx, ly - 0.12, lz, 0.9, 0.5, 0.12, 0, C.lamp, parL, { bottom: true });
+    const gh = H(lx, lz);
+    if (ly - gh > 2) (env.spots || (env.spots = [])).push([lx, lz, 1.7 * (ly - gh)]);
+  }
+
   // ---- מסבך פלדה מעל מפתח ארוך ----
   const ps = (R.piers || []).map((p) => p.s).sort((a, b) => a - b);
   const allV = (s0, s1) => { for (let s = s0; s <= s1; s += STEP) { const k = ((Math.round(P.wrap(s) / ds) % n) + n) % n; if (KIND[k] !== 'v') return false; } return true; };
@@ -466,9 +474,132 @@ export function buildRailV2(world, env) {
     }
     out.push({ id: st.id, name: st.name, x: st.x, z: st.z, y: st.y, platY: yp, ang: Math.atan2(TZ[0], TX[0]), s: st.s, elevated: st.elevated });
   }
+  const freight = R.freight && Array.isArray(R.freight.pts) ? drawFreight(R.freight, env, board, drawText, sign, colBox, C) : null;
   return {
-    version: 2, stations: out, trusses: trusses.length, masts: masts.length, piers: (R.piers || []).length,
+    version: 2, stations: out, trusses: trusses.length, masts: masts.length, piers: (R.piers || []).length, freight,
     deckY: (x, z) => { const q = P.nearest(x, z); return P.at(q.s, {}).y; },
     path: P,
   };
+}
+
+// ---------- רכבת המשא (בקשת הבעלים): נמל ↔ אזור המטען של שדה התעופה ----------
+// מסילה אחת על הקרקע (חצץ, אדנים, פסים — בלי גדר), עוצרי סוף, ובכל מסוף: עגורן שער מעל המסילה, ערימות מכולות (בנמל)
+// או מחסן מטען עם רמפת טעינה (בשדה התעופה), ושלט. העגלה של העגורן והמכולה שזזה — ב-traffic/train.js.
+export const FR_CRANE = { h: 15, legIn: -5.5, legOut: 21, span: 9 }; // גובה הקורה מעל ראש המסילה, הרגליים (לרוחב, בצד הערימה +), מרווח המסגרות לאורך
+function drawFreight(F, env, board, drawText, sign, colBox, C) {
+  const P = railPath(F);
+  const H = env.H, hw = F.hw;
+  const par = [K.PLAIN, 0, 3, 0], parM = [K.METAL, 0, 3, 0], gDirt = [K.DIRT, 0, 3, 0], gGrass = [K.GRASS, 0, 3, 0], parC = [K.CONTAINER, 0, 2.6, 0];
+  const UP = [0, 1, 0];
+  const fq = (L, a, b, c, d, dir, colr, pp) => {
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    if (nx * dir[0] + ny * dir[1] + nz * dir[2] >= 0) L.quadAuto(a, b, c, d, colr, pp); else L.quadAuto(a, d, c, b, colr, pp);
+  };
+  const q = {}, q2 = {};
+  const A = (p, o, y) => [p.x - p.tz * o, y, p.z + p.tx * o];
+  const STEP_F = 4;
+  for (let s = 0; s < P.L - 0.01; s += STEP_F) {
+    P.at(s, q); P.at(Math.min(P.L, s + STEP_F), q2);
+    const gr = env.geo(q.x, q.z, 'ground');
+    // חצץ: רצועת אדנים באמצע וכתפיים
+    for (const [o0, o1, c] of [[-hw + 0.4, -1.35, C.shoulder], [-1.35, 1.35, C.sleeperBand], [1.35, hw - 0.4, C.shoulder]]) fq(gr, A(q, o0, q.y - BALLAST), A(q2, o0, q2.y - BALLAST), A(q2, o1, q2.y - BALLAST), A(q, o1, q.y - BALLAST), UP, c, gDirt);
+    for (const sg of [-1, 1]) {
+      const fa = q.y - FORM, fb = q2.y - FORM;
+      const ga = H(q.x - q.tz * (hw + 1) * sg, q.z + q.tx * (hw + 1) * sg), gb = H(q2.x - q2.tz * (hw + 1) * sg, q2.z + q2.tx * (hw + 1) * sg);
+      const wa = hw + 1.5 * Math.abs(fa - ga), wb = hw + 1.5 * Math.abs(fb - gb);
+      const out = [-q.tz * sg * 0.5, 1, q.tx * sg * 0.5];
+      fq(gr, A(q, (hw - 0.4) * sg, q.y - BALLAST), A(q, hw * sg, fa), A(q2, hw * sg, fb), A(q2, (hw - 0.4) * sg, q2.y - BALLAST), out, C.shoulder, gDirt);
+      fq(gr, A(q, hw * sg, fa), A(q, wa * sg, ga - 0.12), A(q2, wb * sg, gb - 0.12), A(q2, hw * sg, fb), out, mixCol(C.earth, C.shoulder, 0.35), gGrass);
+    }
+  }
+  // אדנים ופסים — בשכבת הפרטים
+  for (let s0 = 0; s0 < P.L; s0 += 60) {
+    const s1 = Math.min(P.L, s0 + 60), mid = P.at((s0 + s1) / 2, {});
+    env.detail(mid.x, mid.z, (dg) => {
+      const a = {}, b = {};
+      for (let s = s0; s < s1; s += 0.65) { P.at(s, a); dg.box(a.x, a.y - BALLAST - 0.02, a.z, 2.6, 0.26, 0.2, Math.atan2(a.tz, a.tx) + Math.PI / 2, C.sleeper, par); }
+      for (let s = s0; s < s1 - 0.01; s += STEP_F) {
+        P.at(s, a); P.at(Math.min(s1, s + STEP_F), b);
+        for (const r of [-RAIL.gauge / 2, RAIL.gauge / 2]) dg.box((a.x + b.x) / 2 - ((a.tz + b.tz) / 2) * r, (a.y + b.y) / 2 - 0.2, (a.z + b.z) / 2 + ((a.tx + b.tx) / 2) * r, Math.hypot(b.x - a.x, b.z - a.z) + 0.05, 0.08, 0.2, Math.atan2(b.z - a.z, b.x - a.x), C.rail, parM);
+      }
+    });
+  }
+  // עוצרי סוף
+  for (const se of [0.6, P.L - 0.6]) {
+    P.at(se, q);
+    const g = env.geo(q.x, q.z, 'walls'), ang = Math.atan2(q.tz, q.tx);
+    g.box(q.x, q.y - BALLAST, q.z, 0.8, 2.8, 1.1, ang, col('#B83A2E'), par);
+    g.box(q.x, q.y + 0.75, q.z, 0.3, 2.2, 0.35, ang, col('#F2D04A'), par);
+    colBox(q.x, q.z, 1.4, q.y - 1, q.y + 1.2, 'fr-buffer-' + Math.round(se));
+  }
+  // מסופים
+  const cols = ['#C0392B', '#2471A3', '#1E8449', '#D68910', '#7D3C98', '#566573'].map((h) => col(h));
+  const out = [];
+  for (const t of F.terminals || []) {
+    P.at(t.s, q);
+    const sg = t.stack || 1, ang = Math.atan2(q.tz, q.tx), y0 = t.y;
+    const nx = -q.tz * sg, nz = q.tx * sg; // לצד הערימה
+    const at = (along, lat) => [q.x + q.tx * along + nx * lat, q.z + q.tz * along + nz * lat];
+    const g = env.geo(q.x, q.z, 'walls');
+    // משטח בטון של המסוף (הקרקע מתחת לעגורן ולערימות)
+    const gr = env.geo(q.x, q.z, 'ground');
+    {
+      const L2 = t.len / 2 + 4;
+      const c0 = at(-L2, hw + 0.6), c1 = at(L2, hw + 0.6), c2 = at(L2, FR_CRANE.legOut + 3), c3 = at(-L2, FR_CRANE.legOut + 3);
+      const yg = (p) => H(p[0], p[1]) + 0.05;
+      fq(gr, [c0[0], yg(c0), c0[1]], [c1[0], yg(c1), c1[1]], [c2[0], yg(c2), c2[1]], [c3[0], yg(c3), c3[1]], UP, col('#A9A59D'), [K.CONCRETE, 0, 3, 0]);
+    }
+    // עגורן שער: שתי מסגרות (רגליים משני צדי המסילה ומעבר לערימה), קורה עליונה, תא מפעיל
+    const ytop = y0 + FR_CRANE.h;
+    const yellow = col('#E3B11F');
+    for (const d of [-FR_CRANE.span / 2, FR_CRANE.span / 2]) {
+      for (const lat of [FR_CRANE.legIn, FR_CRANE.legOut]) {
+        const [x, z] = at(d, lat), gy = H(x, z) - 0.2;
+        g.box(x, gy, z, 0.9, 0.9, ytop - gy, ang, yellow, parM);
+        colBox(x, z, 0.6, gy, ytop, 'fr-crane-' + t.id + d + lat);
+      }
+      const [ax, az] = at(d, FR_CRANE.legIn - 1.5), [bx, bz] = at(d, FR_CRANE.legOut + 1.5);
+      g.beam(ax, ytop + 0.6, az, bx, ytop + 0.6, bz, 1.2, yellow, parM);
+      // רגליים: קורת קשר תחתונה (מעל גובה הקרונות)
+      const [cx, cz] = at(d, FR_CRANE.legIn), [ex, ez] = at(d, FR_CRANE.legOut);
+      g.beam(cx, ytop - 3.2, cz, ex, ytop - 3.2, ez, 0.4, yellow, parM);
+    }
+    for (const lat of [FR_CRANE.legIn - 1.5, FR_CRANE.legOut + 1.5]) { const [ax, az] = at(-FR_CRANE.span / 2, lat), [bx, bz] = at(FR_CRANE.span / 2, lat); g.beam(ax, ytop + 0.6, az, bx, ytop + 0.6, bz, 0.8, yellow, parM); }
+    { const [x, z] = at(-FR_CRANE.span / 2 - 1.2, FR_CRANE.legOut - 2); g.box(x, ytop - 2.6, z, 2.0, 2.4, 2.4, ang, col('#F4F1EA'), par); }
+    // ערימות מכולות (נמל) או מחסן מטען עם רמפה (שדה התעופה)
+    if (t.id === 'fr_port') {
+      let k = 0;
+      for (const row of [9.5, 12.4, 15.3]) for (let al = -t.len / 2 + 8; al <= t.len / 2 - 8; al += 13.2) {
+        if (Math.abs(al) < FR_CRANE.span / 2 + 7 && row < 13) continue; // מקום להורדה ליד העגורן
+        const tiers = 1 + ((k * 7 + Math.round(al)) % 3 === 0 ? 2 : (k % 2));
+        const [x, z] = at(al, row);
+        const gy = H(x, z) + 0.05;
+        for (let ti = 0; ti < tiers; ti++) g.box(x, gy + ti * 2.6, z, 12.2, 2.44, 2.59, ang, cols[(k + ti * 3) % cols.length], parC);
+        colBox(x, z, 1.3, gy, gy + tiers * 2.6, 'fr-stack-' + t.id + '-' + k);
+        k++;
+      }
+    } else {
+      const L2 = t.len * 0.36, d0 = 7.5, d1 = 19.5, hh = 8.5;
+      const c = at(0, (d0 + d1) / 2), gy = H(c[0], c[1]) - 0.1;
+      g.box(c[0], gy, c[1], L2 * 2, d1 - d0, hh, ang, col('#B9C2CA'), [K.METAL, 0, 4, 0], { topCol: col('#8E99A3') });
+      // רמפת טעינה לאורך המסילה וגגון
+      const r = at(0, d0 - 1.3);
+      g.box(r[0], gy, r[1], L2 * 2, 2.6, y0 + 1.1 - gy, ang, col('#9C978E'), par);
+      const rf = at(0, d0 - 2.2);
+      g.box(rf[0], gy + hh - 1.2, rf[1], L2 * 2, 4.4, 0.25, ang, col('#DDE3E8'), parM);
+      for (const al of [-L2 * 0.6, -L2 * 0.2, L2 * 0.2, L2 * 0.6]) { const dr = at(al, d0 - 0.02); g.box(dr[0], gy + 1.2, dr[1], 4.2, 0.1, 4.2, ang, col('#5B6670'), parM); }
+      colBox(c[0], c[1], Math.min(L2, (d1 - d0) / 2), gy, gy + hh, 'fr-shed');
+      // משטחי מטען (ULD) על הרמפה
+      for (let i = 0; i < 6; i++) { const u = at(-L2 + 6 + i * (L2 * 2 - 12) / 5, d0 - 1.6); g.box(u[0], y0 + 1.1, u[1], 1.6, 1.5, 1.6, ang, col(i % 2 ? '#C7CDD3' : '#9AA4AD'), parM); }
+    }
+    // שלט המסוף
+    const cell = board.cell(1024, 180, drawText([t.name, 'רכבת המשא · נמל ↔ שדה התעופה'], '#5A3E12', '#FFE7A8', '#F2E4C8'));
+    const [sx, sz] = at(-t.len / 2 + 4, hw + 3.2), gy = H(sx, sz);
+    const sgx = env.geo(sx, sz, 'walls');
+    for (const e of [-1.6, 1.6]) sgx.box(sx + q.tx * e, gy, sz + q.tz * e, 0.12, 0.12, 3.2, ang, col('#8C9398'), parM);
+    sign(cell, 3.6, 0.64, sx, gy + 2.8, sz, Math.atan2(-nx, -nz));
+    out.push({ id: t.id, s: t.s, x: q.x, z: q.z, y: y0 });
+  }
+  return { len: P.L, terminals: out, path: P };
 }

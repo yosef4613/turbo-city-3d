@@ -77,5 +77,28 @@ export function railChecks(w, ok, B = buildNet(w)) {
   // רציפים שטוחים
   const flat = S.every((st) => { const s0 = st.s; let lo = Infinity, hi = -Infinity; for (let d = -RAIL.platformLen / 2; d <= RAIL.platformLen / 2; d += 4) { const y = P.at(s0 + d).y; lo = Math.min(lo, y); hi = Math.max(hi, y); } return hi - lo < 0.25; });
   ok('רכבת: הרציפים בתחנות שטוחים', flat);
+  // רכבת המשא: נמל ↔ שדה התעופה, על הקרקע, בלי לחצות כביש, רצועה נקייה, מסוף בכל קצה
+  const F = R.freight;
+  if (!F || !Array.isArray(F.pts)) { ok('רכבת משא: קיימת', false, 'אין rail.freight'); return { len, legs: legs.length }; }
+  const FP = railPath(F);
+  let fg = 0, onRoadF = 0, highF = 0;
+  for (let i = 0; i + 1 < F.pts.length; i++) { const d = FP.cs[i + 1] - FP.cs[i]; if (d > 0.5) fg = Math.max(fg, Math.abs(F.y[i + 1] - F.y[i]) / d); }
+  for (let s = 0; s <= FP.L; s += 2) {
+    const a = FP.at(s);
+    if (a.y - heightAt(a.x, a.z) > RAIL.viaductMin) highF++;
+    for (const o of [-F.hw - 0.5, 0, F.hw + 0.5]) if (hits(B, a.x - a.tz * o, a.z + a.tx * o, () => true, 0).length) { onRoadF++; break; }
+  }
+  ok('רכבת משא: קו על הקרקע, שיפוע ≤ 2.5%, בלי לחצות כביש', FP.L > 500 && fg <= RAIL.grade + 0.0003 && onRoadF === 0 && highF === 0, `${Math.round(FP.L)} מ' · שיפוע ${(fg * 100).toFixed(2)}% · נקודות על כביש ${onRoadF}`);
+  const nearF = (x, z, extra) => FP.nearest(x, z).d < F.hw + 1.5 + extra;
+  const fT = w.props.trees.filter((t) => nearF(t[0], t[1], 1)).length, fL = w.props.lamps.filter((t) => nearF(t[0], t[1], 0.5)).length;
+  const fB = w.buildings.filter((b) => b.poly.some((q) => nearF(q[0], q[1], 0)) || F.pts.some((q) => pointInPoly(q[0], q[1], b.poly))).map((b) => b.id);
+  ok('רכבת משא: אין בניין, עץ או פנס על המסילה', fT + fL + fB.length === 0, `עצים ${fT} · פנסים ${fL} · בניינים ${fB.join(',') || 0}`);
+  const port = w.poi.find((p) => p.id === 'port_containers'), termB = w.buildings[(w.poi.find((p) => p.id === 'airport_terminal') || {}).building];
+  const tp = (F.terminals || []).find((t) => t.id === 'fr_port'), ta = (F.terminals || []).find((t) => t.id === 'fr_air');
+  const dTerm = ta && termB ? Math.min(...termB.poly.map((q) => Math.hypot(q[0] - ta.x, q[1] - ta.z))) : Infinity;
+  ok('רכבת משא: מסוף בנמל ומסוף בשדה התעופה', !!(tp && ta && port && Math.hypot(tp.x - port.x, tp.z - port.z) < 350 && dTerm < 260), tp && ta ? `נמל ${Math.round(Math.hypot(tp.x - port.x, tp.z - port.z))} מ' מאזור המכולות · שדה ${Math.round(dTerm)} מ' מהטרמינל` : '');
+  // לא חוצה את קו הנוסעים
+  let cross = 0; for (let s = 0; s <= FP.L; s += 4) { const a = FP.at(s); if (P.nearest(a.x, a.z).d < RAIL.hw + F.hw + 2) cross++; }
+  ok('רכבת משא: לא חוצה את קו הנוסעים', cross === 0, `${cross}`);
   return { len, legs: legs.length };
 }

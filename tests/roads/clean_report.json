@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T12:08:44.357Z",
+ "generated": "2026-12-13T13:05:23.568Z",
  "stats": {
   "edges": 1344,
   "nodes": 960,
@@ -10,7 +10,7 @@
   "tris": 123982,
   "curbs": 125802,
   "marks": 94392,
-  "ms": 6478,
+  "ms": 12112,
   "ride": {
    "profiles": 414,
    "km": 51.5,
@@ -23,8 +23,8 @@
   },
   "culDeSacs": 93,
   "objects": {
-   "tree": 11144,
-   "lamp": 3847,
+   "tree": 11044,
+   "lamp": 3814,
    "billboard": 108,
    "signal": 746,
    "hydrant": 165,
@@ -36,7 +36,7 @@
   },
   "lit": {
    "km": 78.7,
-   "darkKm": 21.06
+   "darkKm": 20.5
   }
  },
  "groups": {
@@ -1589,13 +1589,6 @@
   {
    "type": "unlit",
    "sev": "low",
-   "x": 1209.4,
-   "z": 2017.9,
-   "info": "e742 (lane) — 24 מ' בלי פנס"
-  },
-  {
-   "type": "unlit",
-   "sev": "low",
    "x": 1157.3,
    "z": 1433.2,
    "info": "e785 (lane) — 24 מ' בלי פנס"
@@ -1655,6 +1648,13 @@
    "x": 2834.4,
    "z": 883.5,
    "info": "e957 (street) — 24 מ' בלי פנס"
+  },
+  {
+   "type": "unlit",
+   "sev": "low",
+   "x": 3295,
+   "z": 2382.1,
+   "info": "e1048 (street) — 24 מ' בלי פנס"
   },
   {
    "type": "unlit",

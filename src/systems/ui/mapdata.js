@@ -83,7 +83,7 @@ export function buildMap(world) {
     cells: new Map(),
     classes: (world && world.roads && world.roads.classes) || DEFAULT_CLASSES,
     sea: new Path2D(), river: new Path2D(), island: new Path2D(), coast: null,
-    districts: [], areas: {}, rail: new Path2D(), railGround: new Path2D(), railStations: [], pois: [], edges: [], nodes: [],
+    districts: [], areas: {}, rail: new Path2D(), railGround: new Path2D(), freight: new Path2D(), railStations: [], pois: [], edges: [], nodes: [],
     segCells: new Map(),
   };
   const cell = (i, j) => {
@@ -175,6 +175,9 @@ export function buildMap(world) {
         else open = false;
       }
     }
+    // רכבת המשא (נמל ↔ שדה התעופה) — קו מלא דק
+    const F = world.rail.freight;
+    if (F && Array.isArray(F.pts) && F.pts.length > 1) { M.freight.moveTo(F.pts[0][0], F.pts[0][1]); for (let i = 1; i < F.pts.length; i++) M.freight.lineTo(F.pts[i][0], F.pts[i][1]); }
     M.railStations = (world.rail.stations || []).map((s) => {
       const e = s.exit || null, w = e && e.walk;
       return { id: s.id, name: s.name, x: s.x, z: s.z, gx: w ? w[0] : e ? e.x : s.x, gz: w ? w[1] : e ? e.z : s.z };
@@ -338,6 +341,8 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   // (r3-rail) על הקרקע — קו מלא; התחנות — ריבוע קטן (בכל המפות: מיני־מפה, טלפון, מפה מלאה)
   g.lineWidth = Math.max(2 * px, 3.6);
   g.stroke(M.railGround);
+  g.lineWidth = Math.max(1.4 * px, 2.4);
+  g.stroke(M.freight);
   if (s > 0.08) {
     const r = Math.max(3.2 * px, 5.5);
     for (const st of M.railStations) {

@@ -25,15 +25,18 @@ export function railKind(top, ground) {
   return e >= RAIL.viaductMin ? 'v' : e >= RAIL.groundMax ? 'e' : 'g';
 }
 
-/** מסלול לאורך הלולאה: אורכים מצטברים, דגימה לפי s (אורך קשת), והטלה של נקודה */
+/** מסלול לאורך הלולאה (או קו פתוח — rail.pts, open: רכבת המשא): אורכים מצטברים, דגימה לפי s (אורך קשת), והטלה של נקודה */
 export function railPath(rail) {
-  const pts = rail.loop, n = pts.length, Y = rail.y || null;
+  const open = !rail.loop && Array.isArray(rail.pts);
+  const pts = open ? rail.pts : rail.loop, n = pts.length, Y = rail.y || null;
+  const nseg = open ? n - 1 : n;
   const cs = new Float64Array(n + 1);
-  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; cs[i + 1] = cs[i] + Math.hypot(b[0] - a[0], b[1] - a[1]); }
-  const L = cs[n];
-  const wrap = (s) => { s %= L; return s < 0 ? s + L : s; };
+  for (let i = 0; i < nseg; i++) { const a = pts[i], b = pts[(i + 1) % n]; cs[i + 1] = cs[i] + Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  if (open) cs[n] = cs[n - 1];
+  const L = cs[nseg];
+  const wrap = open ? (s) => Math.max(0, Math.min(L, s)) : (s) => { s %= L; return s < 0 ? s + L : s; };
   // אינדקס הקטע לפי s (חיפוש בינארי)
-  const seg = (s) => { let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cs[m] <= s) lo = m; else hi = m - 1; } return lo; };
+  const seg = (s) => { let lo = 0, hi = nseg - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cs[m] <= s) lo = m; else hi = m - 1; } return lo; };
   function at(s, out = {}) {
     s = wrap(s);
     const i = seg(s), j = (i + 1) % n, a = pts[i], b = pts[j];
@@ -46,7 +49,7 @@ export function railPath(rail) {
   }
   function nearest(x, z) {
     let best = Infinity, bs = 0;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < nseg; i++) {
       const a = pts[i], b = pts[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
       const d = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
@@ -54,5 +57,5 @@ export function railPath(rail) {
     }
     return { s: bs, d: Math.sqrt(best) };
   }
-  return { pts, n, cs, L, wrap, at, nearest };
+  return { pts, n, cs, L, wrap, at, nearest, open };
 }

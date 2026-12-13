@@ -2,7 +2,7 @@
 // (r3-rail) בדיקת הרכבות בדפדפן (Playwright על dist — צריך npm run build קודם):
 // שתי רכבות (אחת בכל כיוון) · נוסעות ועוצרות בתחנה הבאה · הדלתות נפתחות בזמן העצירה ונסגרות לפני היציאה ·
 // גובה הקרון = הפרופיל (גם על הקרקע בשדה) · נוסעים יורדים כשהשחקן קרוב · בניית המסילה בעיר (תחנות, מסבכים, עמודי חשמל) ·
-// בלי שגיאות בקונסול.
+// רכבת המשא: טעינה בנמל, נסיעה, פריקה בשדה התעופה · בלי שגיאות בקונסול.
 // שימוש: node tests/traffic/rail.mjs   (TC3D_DIST — בנייה אחרת)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,6 +69,29 @@ try {
   ok('נוסעים בתחנה (כשהשחקן קרוב)', people > 0, `${people} דמויות במאגר`);
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
   await page.close();
+  // ---- רכבת המשא (דף חדש — מהתחלה) ----
+  {
+    const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    await page.goto(`${server.url}?test`);
+    await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 400000 });
+    // רכבת המשא: נטענת בנמל (העגורן מעביר מכולה לקרון), נוסעת לשדה התעופה, ושם המכולה נפרקת
+    const fr0 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
+    ok('רכבת משא קיימת ומתחילה בנמל', !!fr0 && fr0.at === 'fr_port', JSON.stringify(fr0));
+    await page.evaluate(() => window.__TC3D.step(60 * 40));
+    const fr1 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
+    ok('בנמל העגורן טוען מכולה, והרכבת יוצאת', !!fr1 && fr1.loaded && fr1.at === null && fr1.v > 0, JSON.stringify(fr1));
+    let fr2 = null;
+    for (let i = 0; i < 40 && !(fr2 && fr2.at === 'fr_air'); i++) fr2 = await page.evaluate(() => window.__TC3D.step(300).traffic.transit.freight);
+    ok('רכבת המשא מגיעה לשדה התעופה', !!fr2 && fr2.at === 'fr_air' && fr2.moved > 400, JSON.stringify(fr2));
+    await page.evaluate(() => window.__TC3D.step(60 * 30));
+    const fr3 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
+    ok('בשדה התעופה העגורן פורק את המכולה', !!fr3 && !fr3.loaded, JSON.stringify(fr3));
+    ok('אין שגיאות בקונסול (רכבת משא)', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
 } finally { await browser.close(); server.close && server.close(); }
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} עברו`);

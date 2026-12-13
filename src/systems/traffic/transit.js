@@ -938,6 +938,7 @@ export function createTransit(E) {
         buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),
         train: trains2 ? trains2.snapshot()[0] : train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
         trains: trains2 ? trains2.snapshot() : null,
+        freight: trains2 ? trains2.freightSnapshot() : null,
         planes: planes.map((p) => p.phases[p.ph].kind),
         ships: ships.map((s) => s.phases[s.ph].kind),
         fleet: ships.map((s) => ({ kind: s.kind, name: s.name, ph: s.phases[s.ph].kind, x: Math.round(s.x), z: Math.round(s.z), busy: !!s.busy })),

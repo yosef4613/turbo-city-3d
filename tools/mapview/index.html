@@ -155,6 +155,13 @@ function draw() {
         if (p.t === 'c') { ctx.beginPath(); ctx.arc(sx(p.x), sz(p.z), Math.max(2, 1.1 * m), 0, 7); ctx.fill(); }
         else { const legs = [p.a, p.b].filter(Boolean); ctx.strokeStyle = '#f80'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(legs[0][0]), sz(legs[0][1])); ctx.lineTo(sx((legs[1] || [p.x, p.z])[0]), sz((legs[1] || [p.x, p.z])[1])); ctx.stroke(); for (const l of legs) { ctx.beginPath(); ctx.arc(sx(l[0]), sz(l[1]), Math.max(2, 0.9 * m), 0, 7); ctx.fill(); } }
       }
+      const F = world.rail.freight;
+      if (F && F.pts) {
+        ctx.strokeStyle = '#7a5a2a'; ctx.lineWidth = Math.max(2, 4.8 * m); line(F.pts); ctx.stroke();
+        ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = Math.max(1, 1 * m); ctx.setLineDash([3, 5]); line(F.pts); ctx.stroke(); ctx.setLineDash([]);
+        for (const t of F.terminals || []) { ctx.fillStyle = '#e3b11f'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.fillRect(sx(t.x) - 6, sz(t.z) - 6, 12, 12); ctx.strokeRect(sx(t.x) - 6, sz(t.z) - 6, 12, 12); if (m > 0.3) { ctx.fillStyle = '#123'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(t.name, sx(t.x) + 9, sz(t.z) + 4); } }
+      }
+      for (const s of world.rail.lights || []) { ctx.fillStyle = '#ffd34d'; ctx.fillRect(sx(s[0]) - 1.5, sz(s[1]) - 1.5, 3, 3); }
       for (const s of world.rail.stations) {
         if (s.link) { ctx.strokeStyle = '#2a7'; ctx.lineWidth = Math.max(2, 4 * m); ctx.beginPath(); ctx.moveTo(sx(s.link.a[0]), sz(s.link.a[1])); ctx.lineTo(sx(s.link.b[0]), sz(s.link.b[1])); ctx.stroke(); }
         if (s.exit) { ctx.fillStyle = '#27c'; ctx.fillRect(sx(s.exit.x) - 4, sz(s.exit.z) - 4, 8, 8); }

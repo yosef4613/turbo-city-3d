@@ -37,6 +37,17 @@ export const RAIL_EDITS = [
   { name: 'נמל–טרמינל', from: [1452, 2773], to: [1992, 3294], pts: [[1461, 2810], [1466, 2850], [1467, 2890], [1468, 2930], [1474, 2975], [1488, 3022], [1504, 3060], [1528, 3103], [1568, 3148], [1612, 3185], [1660, 3214], [1710, 3238], [1760, 3257], [1810, 3272], [1860, 3285], [1905, 3292], [1950, 3295]] },
 ];
 
+// ---- רכבת המשא (בקשת הבעלים): נמל ↔ אזור המטען של שדה התעופה — מסילה יחידה על הקרקע, בשטח הנמוך שממערב לגבעה,
+// בלי לחצות כביש ובלי לחצות את קו הנוסעים; מסוף טעינה עם עגורן בכל קצה ----
+export const FREIGHT = {
+  hw: 2.4, // חצי רוחב הסוללה (מסילה אחת)
+  ctrl: [[1388, 3070], [1340, 3070], [1290, 3070], [1250, 3072], [1228, 3092], [1222, 3130], [1222, 3180], [1224, 3240], [1228, 3300], [1246, 3350], [1285, 3384], [1330, 3392], [1400, 3393], [1480, 3393], [1560, 3393], [1638, 3393]],
+  terminals: [
+    { id: 'fr_port', name: 'מסוף המטענים — הנמל', near: [1310, 3070], stack: -1 },
+    { id: 'fr_air', name: 'מסוף המטען האווירי', near: [1560, 3393], stack: 1 },
+  ],
+};
+
 // ---- התחנות (near — נקודה על התוואי החדש; link — בניין צמוד עם מעבר מקורה) ----
 export const RAIL_STATIONS_V2 = [
   { id: 'st_oldtown', name: 'תחנת העיר העתיקה', near: [1179, 1760] },
@@ -44,7 +55,7 @@ export const RAIL_STATIONS_V2 = [
   { id: 'st_mall', name: 'תחנת הקניון', near: [2296, 1280], link: 'mall' },
   { id: 'st_park', name: 'תחנת הפארק', near: [2902, 1395] },
   { id: 'st_suburbs', name: 'תחנת הפרברים', near: [3284, 2357] },
-  { id: 'st_sports', name: 'תחנת האצטדיון', near: [2716, 3056] },
+  { id: 'st_sports', name: 'תחנת היכל התערוכות', near: [2716, 3056] }, // (r3-skytower) האצטדיון הפך להיכל התערוכות
   { id: 'st_airport', name: 'תחנת הטרמינל — שדה התעופה', near: [1902, 3292], link: 'airport_terminal' },
   { id: 'st_port', name: 'תחנת הנמל', near: [1440, 2725] },
 ];
@@ -229,6 +240,23 @@ export function railRebuild(world, log = () => {}) {
     }
   }
   for (const p of piers) { if (p.t === 'b') res.bents++; else if (p.t === 'o') res.offset++; }
+
+  // ---- תאורה מתחת לסיפון: איפה שהגשר עובר מעל רחוב מואר או צמוד אליו (הפנסים שמתחתיו הוסרו/זזו) ----
+  const litCls = new Set(['highway', 'avenue', 'street']);
+  const litRoad = (t) => (t.o.t === 'n' ? true : (() => { const e = world.roads.edges[t.o.id]; return !!e && !e.bridge && (litCls.has(e.cls) || (e.cls === 'lane' && DENSE.has(B.districtAt(t.ax, t.az)))); })());
+  const lights = [];
+  let lastL = -1e9, alt = 1;
+  for (let i = 0; i < N; i++) {
+    if (!viaAt(i)) continue;
+    const sp = S[i];
+    let near = false;
+    for (const o of [-8, -4, 0, 4, 8]) { if (roadAt(sp.x + sp.nx * o, sp.z + sp.nz * o).some(litRoad)) { near = true; break; } }
+    if (!near || i * ds - lastL < 12) continue;
+    lastL = i * ds; alt = -alt;
+    const o = (hw - 1.2) * alt;
+    lights.push([r1(sp.x + sp.nx * o), r1(sp.z + sp.nz * o), r2(Y[i] - RAIL.girder - 0.25)]);
+  }
+  res.lights = lights.length;
   res.piers = piers.length;
 
   // ---- סוגים לאורך המסילה (לדוח) ----
@@ -288,7 +316,9 @@ export function railRebuild(world, log = () => {}) {
           // מוניות — 14 מ' לאורך המדרכה (בניצב לכיוון הכביש)
           const ux = Math.cos(hdg), uz = Math.sin(hdg); // ניצב לווקטור (sin h, −cos h)
           const tx2 = best.w.x + ux * 14, tz2 = best.w.z + uz * 14;
-          if (hits(B, tx2, tz2, (t) => t.cls === 'walk', 0).length) o.taxi = { x: r1(tx2), z: r1(tz2), heading: hdg };
+          // ליד הטרמינל — בלי: תחנת המוניות האמיתית בחזית הטרמינל (מכונה 35, r3-terminal-landside)
+          if (st.link === 'airport_terminal') { /* בלי שלט מוניות */ }
+          else if (hits(B, tx2, tz2, (t) => t.cls === 'walk', 0).length) o.taxi = { x: r1(tx2), z: r1(tz2), heading: hdg };
           else o.taxi = { x: r1(best.w.x - ux * 14), z: r1(best.w.z - uz * 14), heading: hdg };
         }
       }
@@ -303,6 +333,9 @@ export function railRebuild(world, log = () => {}) {
     outStations.push(o);
   }
   res.stations = outStations.length;
+
+  // ---- רכבת המשא ----
+  const fr = freightBuild(roadAt, inBuilding, res);
 
   // ---- ניקוי הרצועה ----
   const SG = new Grid(40);
@@ -328,7 +361,23 @@ export function railRebuild(world, log = () => {}) {
   const isVia = (i) => viaAt(i);
   const keep = (arr, getXZ, need) => arr.filter((it) => { const [x, z] = getXZ(it); const r = nearRail(x, z); return !r || r.d >= need(r.i); });
   const t0 = world.props.trees.length; world.props.trees = keep(world.props.trees, (t) => t, (i) => corridor(i) + (isVia(i) ? 3 : 1.5)); res.removed.trees = t0 - world.props.trees.length;
-  const l0 = world.props.lamps.length; world.props.lamps = keep(world.props.lamps, (t) => t, (i) => corridor(i) + (isVia(i) ? 2 : 1)); res.removed.lamps = l0 - world.props.lamps.length;
+  // פנסים: פנס שעומד מתחת לסיפון/על המסילה זז לאורך הרחוב אל מחוץ לרצועה (כדי שהרחוב לא יישאר חשוך — tests/roads/clean.mjs);
+  // רק אם אין מקום — מוסר. כיוון הפנס (heading) פונה אל הכביש, ולכן הרחוב לאורכו: (cos h, sin h)
+  const lampNeed = (i) => corridor(i) + (isVia(i) ? 2 : 1);
+  const lampOk = (x, z) => { const r = nearRail(x, z); if (r && r.d < lampNeed(r.i)) return false; if (roadAt(x, z).length || inBuilding(x, z, 0.6) || isWater(x, z)) return false; return !piers.some((p) => Math.hypot(p.x - x, p.z - z) < 3 || (p.a && Math.hypot(p.a[0] - x, p.a[1] - z) < 2.5) || (p.b && Math.hypot(p.b[0] - x, p.b[1] - z) < 2.5)); };
+  let lampsMoved = 0;
+  const l0 = world.props.lamps.length;
+  world.props.lamps = world.props.lamps.map((l) => {
+    const r = nearRail(l[0], l[1]);
+    if (!r || r.d >= lampNeed(r.i)) return l;
+    const tx = Math.cos(l[2]), tz = Math.sin(l[2]);
+    for (let d = 3; d <= 30; d += 1.5) for (const sg of [1, -1]) {
+      const x = l[0] + tx * d * sg, z = l[1] + tz * d * sg;
+      if (lampOk(x, z)) { lampsMoved++; return [r1(x), r1(z), l[2]]; }
+    }
+    return null;
+  }).filter(Boolean);
+  res.removed.lamps = l0 - world.props.lamps.length; res.lampsMoved = lampsMoved;
   const b0 = world.props.billboards.length; world.props.billboards = keep(world.props.billboards, (t) => [t.x, t.z], (i) => corridor(i) + 5); res.removed.billboards = b0 - world.props.billboards.length;
   const p0 = world.spawns.parked.length; world.spawns.parked = keep(world.spawns.parked, (t) => [t.x, t.z], (i) => (isVia(i) && !stAt(i * ds) ? 0 : corridor(i) + 2)); res.removed.parked = p0 - world.spawns.parked.length;
   // עצים/פנסים בנקודות העמודים ובמגדלי היציאה
@@ -338,6 +387,17 @@ export function railRebuild(world, log = () => {}) {
   const offSpot = (x, z) => !spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
   world.props.trees = world.props.trees.filter((t) => offSpot(t[0], t[1]));
   world.props.lamps = world.props.lamps.filter((t) => offSpot(t[0], t[1]));
+  // רכבת המשא: הרצועה והמסופים
+  if (fr) {
+    const FP = railPath({ pts: fr.pts });
+    const offFr = (x, z, extra) => { const q = FP.nearest(x, z); if (q.d < FREIGHT.hw + 3 + extra) return false; for (const t of fr.terminals) { const c = FP.at(t.s); if (Math.abs((x - c.x) * c.tx + (z - c.z) * c.tz) < t.len / 2 + 6 && Math.abs((x - c.x) * -c.tz + (z - c.z) * c.tx) < 22) return false; } return true; };
+    const n0 = [world.props.trees.length, world.props.lamps.length, world.props.billboards.length, world.spawns.parked.length];
+    world.props.trees = world.props.trees.filter((t) => offFr(t[0], t[1], 1));
+    world.props.lamps = world.props.lamps.filter((t) => offFr(t[0], t[1], 0));
+    world.props.billboards = world.props.billboards.filter((t) => offFr(t.x, t.z, 4));
+    world.spawns.parked = world.spawns.parked.filter((t) => offFr(t.x, t.z, 1));
+    res.freightRemoved = n0[0] - world.props.trees.length + n0[1] - world.props.lamps.length + n0[2] - world.props.billboards.length + n0[3] - world.spawns.parked.length;
+  }
   // מקום פנוי לבניין שזז: בלי כביש/מדרכה, בלי מים, בלי חפיפה (מרווח 1.5 מ') עם בניין אחר
   const placeOk = (poly, self) => {
     const [x0, z0, x1, z1] = polyBBox(poly);
@@ -427,11 +487,13 @@ export function railRebuild(world, log = () => {}) {
     }),
     stations: outStations,
     crossings: [],
+    lights,
+    freight: fr,
   };
   res.gmax = r2(gmax * 100);
   log(`רכבת (r3-rail): לולאה ${Math.round(P.L)} מ' — גשר ${Math.round(res.viaduct)} מ', סוללה ${Math.round(res.embank)} מ', על הקרקע ${Math.round(res.ground)} מ'; שיפוע מרבי ${res.gmax}%; ` +
-    `${res.piers} עמודים (${res.bents} גשרונים, ${res.offset} מוסטים${res.bad.length ? ', בעייתיים: ' + JSON.stringify(res.bad) : ''}); ${res.stations} תחנות; ` +
-    `הוסרו: ${res.removed.trees} עצים, ${res.removed.lamps} פנסים, ${res.removed.billboards} שלטים, ${res.removed.parked} רכבים חונים; בניינים ברצועה: ${res.buildings.length ? JSON.stringify(res.buildings) : 'אין'}`);
+    `${fr ? 'משא ' + Math.round(fr.len) + " מ' (" + fr.terminals.length + ' מסופים); ' : ''}${res.piers} עמודים (${res.bents} גשרונים, ${res.offset} מוסטים${res.bad.length ? ', בעייתיים: ' + JSON.stringify(res.bad) : ''}); ${res.stations} תחנות; ${res.lights} אורות מתחת לסיפון; ` +
+    `הוסרו: ${res.removed.trees} עצים, ${res.removed.lamps} פנסים (${res.lampsMoved || 0} זזו לאורך הרחוב), ${res.removed.billboards} שלטים, ${res.removed.parked} רכבים חונים; בניינים ברצועה: ${res.buildings.length ? JSON.stringify(res.buildings) : 'אין'}`);
   return res;
 }
 
@@ -483,4 +545,59 @@ function linkTo(bld, st, P, y, free, hw) {
   }
   if (!best) return null;
   return { a: best.a, b: best.b, y: r2(y), piers: best.piers, ok: best.ok };
+}
+
+// רכבת המשא: קו פתוח על הקרקע (פרופיל: לפחות 0.55 מ' מעל הקרקע, שיפוע ≤ 2.5%, שטוח במסופים). בודקים שאין כביש/בניין/מים ברצועה.
+function freightBuild(roadAt, inBuilding, res) {
+  const raw = resampleOpen(catmull(FREIGHT.ctrl, 2, false), LOOP_STEP);
+  const pts = raw.map(([x, z]) => [r1(x), r1(z)]);
+  const P = railPath({ pts });
+  const N = Math.ceil(P.L / DS), ds = P.L / N;
+  const L = new Float64Array(N + 1), H = new Float64Array(N + 1);
+  const bad = [];
+  for (let i = 0; i <= N; i++) {
+    const p = P.at(i * ds);
+    H[i] = heightAt(p.x, p.z); L[i] = H[i] + RAIL.groundTop;
+    for (const o of [-FREIGHT.hw - 0.8, 0, FREIGHT.hw + 0.8]) {
+      const x = p.x - p.tz * o, z = p.z + p.tx * o;
+      if (roadAt(x, z).length || isWater(x, z) || inBuilding(x, z, 0.5)) { bad.push([r1(x), r1(z)]); break; }
+    }
+  }
+  const terms = FREIGHT.terminals.map((t) => ({ ...t, s: P.nearest(t.near[0], t.near[1]).s, len: 110 }));
+  const G = RAIL.grade * 0.99;
+  let Y = coneOpen(L, ds, G);
+  for (let it = 0; it < 3; it++) {
+    for (const t of terms) {
+      let m = -Infinity; const i0 = Math.max(0, Math.round((t.s - t.len / 2) / ds)), i1 = Math.min(N, Math.round((t.s + t.len / 2) / ds));
+      for (let i = i0; i <= i1; i++) m = Math.max(m, Y[i]);
+      for (let i = i0; i <= i1; i++) L[i] = Math.max(L[i], m);
+    }
+    Y = coneOpen(L, ds, G);
+  }
+  const yAt = (s) => { const f = Math.max(0, Math.min(N, s / ds)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return Y[i] + (Y[i + 1] - Y[i]) * t; };
+  if (bad.length) res.bad.push(['freight', bad.slice(0, 4)]);
+  return {
+    hw: FREIGHT.hw, len: Math.round(P.L),
+    pts, y: pts.map((_, i) => Math.round(yAt(P.cs[i]) * 1000) / 1000),
+    terminals: terms.map((t) => { const p = P.at(t.s); return { id: t.id, name: t.name, s: r1(t.s), x: r1(p.x), z: r1(p.z), heading: headingOf(p.tx, p.tz), len: t.len, stack: t.stack, y: r2(yAt(t.s)) }; }),
+  };
+}
+function resampleOpen(pts, step) {
+  const cs = [0];
+  for (let i = 1; i < pts.length; i++) cs.push(cs[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cs[cs.length - 1], k = Math.max(2, Math.round(L / step)), out = [];
+  let j = 0;
+  for (let q = 0; q <= k; q++) {
+    const s = (q * L) / k;
+    while (j < pts.length - 2 && cs[j + 1] < s) j++;
+    const a = pts[j], b = pts[j + 1], t = (s - cs[j]) / (cs[j + 1] - cs[j] || 1);
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  }
+  return out;
+}
+function coneOpen(L, ds, g) {
+  const n = L.length, Y = Float64Array.from(L);
+  for (let i = 1; i < n; i++) Y[i] = Math.max(Y[i], Y[i - 1] - g * ds);
+  for (let i = n - 2; i >= 0; i--) Y[i] = Math.max(Y[i], Y[i + 1] - g * ds);
+  return Y;
 }
