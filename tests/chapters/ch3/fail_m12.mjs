@@ -109,7 +109,7 @@ try {
     MX.rows.water = { msg: false, note: `במים: המשימה ${s.a ? 'ממשיכה' : 'נכשלה'}, הרכב ${stuck ? 'תקוע במים (רוורס לא מוציא), אין חילוץ ואין הודעה' : 'יצא'}` };
     C.ok('רכב שטבע באמצע משימה (לא הדרכה): יש הודעה/חילוץ/כישלון עם "נסה שוב"', !stuck || !s.a || s.choice, MX.rows.water.note);
     // ממשיכים ברגל: F, הולכים למרינה
-    await g.tap('KeyF');
+    await g.tap('KeyE');
     await g.step(90);
     const s3 = await g.info();
     console.log(`   יצאנו מהרכב במים: ${place(s3)} · ${JSON.stringify(await where())}`);
@@ -147,13 +147,13 @@ try {
     if (s.a.type === 'talk' || s.a.intro) { await waitUntil(g, (T) => { const a = T.api('missions').active(); return !a || a.type !== 'talk'; }, 60 * 90, 60); continue; }
     if (s.a.tg) {
       const d = Math.hypot(s.a.tg.x - s.x, s.a.tg.z - s.z);
-      if (s.vid && s.a.need === 'foot') { await g.tap('KeyF'); await g.step(90); }
+      if (s.vid && s.a.need === 'foot') { await g.tap('KeyE'); await g.step(90); }
       await g.fstep(Math.round((d / 5) * 60));
       await g.ev((tg) => window.__TC3D.api('player').teleport(tg.x, tg.z, 0), s.a.tg);
       await g.step(60);
       continue;
     }
-    if (s.a.need === 'foot') { await g.tap('KeyF'); await g.step(90); continue; }
+    if (s.a.need === 'foot') { await g.tap('KeyE'); await g.step(90); continue; }
     await g.step(60 * 5);
   }
   await waitUntil(g, (T) => !T.api('missions').active(), 60 * 90, 60);

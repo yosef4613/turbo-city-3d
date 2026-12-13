@@ -126,7 +126,7 @@ function roadBefore(target, from, d = 40) {
 async function exitCar(g) {
   for (let k = 0; k < 4; k++) {
     if ((await g.ev(() => window.__q.P.mode())) === 'foot') return true;
-    await g.tap('KeyF'); await g.step(90);
+    await g.tap('KeyE'); await g.step(90);
   }
   return (await g.ev(() => window.__q.P.mode())) === 'foot';
 }
@@ -144,7 +144,7 @@ async function enterCar(g, vid) {
     await g.step(Math.min(3600, Math.round((d / 5) * 60))); // הליכה ~5 מ'/שנ'
     // ליד הדלת (ימין/שמאל לסירוגין)
     await g.ev(([vid, s]) => { const q = window.__q, v = q.V.get(vid), k = s % 2 ? -2.4 : 2.4; q.P.teleport(v.x + Math.cos(v.heading) * k, v.z + Math.sin(v.heading) * k, 0); q.T.step(10); }, [vid, side]);
-    await g.tap('KeyF'); await g.step(120);
+    await g.tap('KeyE'); await g.step(120);
   }
   return (await g.ev(() => window.__q.P.vehicle())) === vid;
 }

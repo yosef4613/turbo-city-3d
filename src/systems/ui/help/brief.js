@@ -37,7 +37,7 @@ export function whatText(b) {
   if (b.kind === 'race') {
     const r = (b.steps || []).find((s) => s.type === 'race');
     lead = r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
-  } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (E).';
+  } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (F).';
   else if (b.kind === 'job') lead = JOB_WHAT[b.job] || '';
   if (lead && obj && !lead.includes(obj)) return lead + ' ' + obj;
   return lead || obj || 'עקוב אחרי המטרה שלמעלה וה-GPS.';
@@ -87,6 +87,7 @@ export function formatBrief(b) {
       ['time', 'כמה זמן', timeText(b)],
       ['vehicle', 'עם איזה רכב', vehicleText(b)],
       ['reward', 'מה מקבלים', rewardText(b)],
+      ...(b.note ? [['note', 'שימו לב', b.note]] : []), // הכלל של סוג המטען / בקשת הנוסע (jobs/delivery.js, jobs/taxi.js)
     ],
     keys: briefKeys(b),
   };

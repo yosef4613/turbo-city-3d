@@ -1,5 +1,6 @@
 // הטרמינל — מסך המעבר הקצר בכניסה וביציאה: רקע כחול לילה, שם נמל התעופה, מטוס קטן שחוצה פס התקדמות.
-// DOM בלבד (בלי תמונות), מעל הקנבס. showOverlay(title, sub, ms?) → { progress(0..1), close(delay) }
+// DOM בלבד (בלי תמונות), מעל הקנבס. showOverlay(title, sub, ms?, opts?) → { progress(0..1), close(delay) }
+// opts (משותף לקניון): row — המילים בשורה התחתונה, icon — הסמל שחוצה את הפס, bg — רקע
 const CSS = `
 .tc-term-ov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   background:radial-gradient(ellipse at 50% 40%,#16405a 0%,#0b2233 55%,#061521 100%);color:#f3f7fa;direction:rtl;
@@ -13,13 +14,18 @@ const CSS = `
 .tc-term-ov .row{display:flex;gap:26px;font-size:15px;color:#9fc3dd;margin-top:6px}
 `;
 let styled = false;
-export function showOverlay(title, sub, start = 0.1) {
+export function showOverlay(title, sub, start = 0.1, opts = {}) {
   if (typeof document === 'undefined') return { progress() {}, close() {} };
   if (!styled) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); styled = true; }
   const el = document.createElement('div');
   el.className = 'tc-term-ov';
   el.dataset.terminalOverlay = '1';
-  el.innerHTML = `<div class="t"></div><div class="s"></div><div class="bar"><div class="fill"></div><div class="pl">✈</div></div><div class="row"><span>צ'ק-אין</span><span>·</span><span>בידוק</span><span>·</span><span>דיוטי פרי</span><span>·</span><span>שערים 1–8</span></div>`;
+  const row = opts.row || ["צ'ק-אין", 'בידוק', 'דיוטי פרי', 'שערים 1–8'];
+  el.innerHTML = `<div class="t"></div><div class="s"></div><div class="bar"><div class="fill"></div><div class="pl"></div></div><div class="row"></div>`;
+  el.querySelector('.pl').textContent = opts.icon || '✈';
+  if (opts.bg) el.style.background = opts.bg;
+  const rowEl = el.querySelector('.row');
+  row.forEach((w, i) => { if (i) { const d = document.createElement('span'); d.textContent = '·'; rowEl.appendChild(d); } const s = document.createElement('span'); s.textContent = w; rowEl.appendChild(s); });
   el.querySelector('.t').textContent = title;
   el.querySelector('.s').textContent = sub;
   document.body.appendChild(el);

@@ -133,9 +133,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // כתמי אור נוספים (תרנים בנמל ובחניונים)
   // (env.spots: [x, z, r, צבע, k]; r = גובה התורן × 1.7)
-  for (const [x, z, r] of env.spots || []) {
-    const hM = r / 1.7;
-    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: LAMP_MAST, r: Math.min(60, r * 1.15), w: 0.6 });
+  // (r3-buildings-gfx: אופציונלי — [5] סוג האור (LAMP_SODIUM לפנסי קיר חמים בעיר העתיקה), [6] גובה הראש מעל הקרקע)
+  for (const [x, z, r, , , sel, hh] of env.spots || []) {
+    const hM = hh || r / 1.7;
+    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
   }
   const lampField = buildLampField(lampEntries, U);
   setLampTint(U);
@@ -246,6 +247,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       street.stop.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }
   }
+  net.benches = street.bench; // (r3-pedestrians) הספסלים — הולכי הרגל יושבים עליהם (src/systems/peds)
   const STREET = {
     bench: [0.9, (g) => {
       const wood = col('#8A5A35'), iron = col('#2B2F2C');
@@ -380,6 +382,18 @@ export function buildProps(world, net, signalHeads, env, mats) {
       pos.push(...A, ...B, ...C2, ...A, ...C2, ...D);
       uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
       for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
+      // גרסה 2: מדבקת הלוגו על חלון הראווה (תא "id#d" באותו אטלס — בלי קריאת ציור נוספת), בצד של הדלת
+      if (s.y0 != null) {
+        const ds = s.style === 'stone' ? 0.62 : 0.72, dy = s.y0 + (s.style === 'stone' ? 1.55 : 1.3);
+        const off = Math.min(w * 0.3, 2.2);
+        const qx = mx - nx * 0.12 + ux * off, qz = mz - nz * 0.12 + uz * off; // 0.16 של השלט פחות 0.12 — 4 ס"מ מהזכוכית
+        const P1 = [qx + ux * ds / 2, dy, qz + uz * ds / 2], P2 = [qx - ux * ds / 2, dy, qz - uz * ds / 2];
+        const P3 = [P2[0], dy + ds, P2[2]], P4 = [P1[0], dy + ds, P1[2]];
+        const [d0, e0, d1, e1] = signAtlas.uv(s.brand + '#d');
+        pos.push(...P1, ...P2, ...P3, ...P1, ...P3, ...P4);
+        uv.push(d0, e0, d1, e0, d1, e1, d0, e0, d1, e1, d0, e1);
+        for (let k = 0; k < 6; k++) nrm.push(nx, 0, nz);
+      }
       // ארגז השלט (עובי)
       const g = env.geo(mx, mz, 'walls');
       g.box(mx - nx * 0.08, s.y - 0.06, mz - nz * 0.08, w + 0.12, 0.2, h + 0.12, Math.atan2(uz, ux), col('#26292C'), [K.PLAIN, 0, 3, 0]);

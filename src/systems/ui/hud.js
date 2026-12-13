@@ -124,10 +124,11 @@ export function createHud(U) {
   root.append(actPrompt);
   let apKey = '';
   function setPrompt(p) {
-    const key = p ? (p.keys || []).join('|') + '~' + (p.text || '') + '~' + (p.sub || '') : '';
+    const key = p ? (p.keys || []).join('|') + '~' + (p.text || '') + '~' + (p.sub || '') + (p.small ? '~s' : '') : '';
     if (key === apKey) return;
     apKey = key;
     if (!p) { actPrompt.classList.remove('on'); return; }
+    actPrompt.classList.toggle('sm', !!p.small); // small — ההנחיה הקטנה של תפריט המקום ("F — המוסך של טורבו")
     const ks = [];
     (p.keys || []).forEach((k, i) => { if (i) ks.push(h('i', { class: 'ap-or', text: 'או' })); ks.push(h('kbd', { text: k })); });
     apKeys.replaceChildren(...ks);

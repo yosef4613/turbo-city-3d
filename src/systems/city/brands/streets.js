@@ -43,6 +43,7 @@ export function placeNames() {
   for (const r of PLACES) {
     const name = String(r[0] || '').trim();
     if (!name || seen.has(name) || /עתידי|SURFACE/.test(name)) continue;
+    if (r[1] === 'cinema' || r[1] === 'theatre' || /קולנוע|תיאטרון|תאטרון/.test(name)) continue; // אסור בעיר (כללי הפרויקט)
     seen.add(name);
     let where = r[1] && BRAND_DISTRICT[r[1]];
     if (!where && r[1] && BRANDS[r[1]] && BRANDS[r[1]].poi) where = 'poi:' + BRANDS[r[1]].poi;

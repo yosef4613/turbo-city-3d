@@ -171,12 +171,12 @@ try {
   }
 
   // ---- 4) יציאה מהרכב בשלב הקפיצה
-  await g.tap('KeyF');
+  await g.tap('KeyE');
   await g.step(60 * 4);
   s = await g.info();
   C.ok('ברגל בשלב הקפיצה: "היכנס לרכב (F)"', s.a && s.a.need === 'vehicle', JSON.stringify(s.a));
   MX.rows.exit = { msg: !!(s.a && s.a.need === 'vehicle'), note: 'אין כישלון; המשימה מחכה לרכב' };
-  await g.tap('KeyF');
+  await g.tap('KeyE');
   await g.step(60 * 3);
   s = await g.info();
   C.ok('חזרה לרכב (F) — ממשיכים', s.vid && s.a && s.a.step === 'm14.s2' && !s.a.need);
@@ -206,7 +206,7 @@ try {
   await shot('jumped');
   // m14.s3 ברגל: יוצאים והולכים לפריט
   if (jumped) {
-    await g.tap('KeyF');
+    await g.tap('KeyE');
     await g.step(90);
     s = await g.info();
     const tg = s.a && s.a.tg;

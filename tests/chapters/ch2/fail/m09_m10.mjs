@@ -138,7 +138,7 @@ try {
       const f = await failInfo('m10 מים');
       console.log('   ', fmt(s));
       await g.shot('m10_e_water');
-      await g.tap('KeyF'); await g.step(120);
+      await g.tap('KeyE'); await g.step(120);
       await g.page.keyboard.down('KeyW'); await g.step(240); await g.page.keyboard.up('KeyW');
       const s2 = await g.info();
       ok('m10 מים בהמתנה: יוצאים מהמים ברגל וממשיכים', s2.mode === 'foot' && !s2.water && s2.a, fmt({ mode: s2.mode, water: s2.water, pos: s2.pos, a: s2.a && s2.a.obj }));

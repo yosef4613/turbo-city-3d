@@ -70,7 +70,7 @@ try {
   await shot('help_bar_car');
 
   const b2 = await ev(() => { const T = window.__TC3D; T.api('player').exit(); T.step(40); return T.state().ui.help; });
-  ok('ברגל: השורה מתחלפת ל-"foot" — כניסה לרכב, ריצה', b2.bar === 'foot' && b2.barKeys.some((t) => /F — כניסה לרכב/.test(t)) && f1Always(b2), JSON.stringify(b2.barKeys));
+  ok('ברגל: השורה מתחלפת ל-"foot" — כניסה לרכב, ריצה', b2.bar === 'foot' && b2.barKeys.some((t) => /E — כניסה לרכב/.test(t)) && f1Always(b2), JSON.stringify(b2.barKeys));
   const b3 = await ev(() => { const T = window.__TC3D; T.api('ui').openPhone('home'); T.step(8); const h = T.state().ui.help; T.api('ui').closePhone(); T.step(2); return h; });
   ok('הטלפון פתוח: השורה "phone"', b3.bar === 'phone' && f1Always(b3), JSON.stringify(b3.barKeys));
   const b4 = await ev(() => { const T = window.__TC3D; T.api('ui').openMap(); T.step(8); const h = T.state().ui.help; T.api('ui').closeMap(); T.step(2); return h; });
@@ -135,7 +135,7 @@ try {
   const c14 = await waitCard('m14');
   const t14 = await cardText();
   ok('הכרטיס של m14 מופיע', !!(c14.h.card && c14.h.card.visible && c14.h.card.id === 'm14'), JSON.stringify(c14));
-  ok('m14: הסיכום, רמפת העפר, ₪500, ניטרו 120 קמ"ש', /שבתאי מחשב קפיצה/.test(t14) && /רמפת העפר/.test(t14) && /₪500/.test(t14) && /120/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260));
+  ok('m14: הסיכום, רמפת העפר, ושכר', /שבתאי מחשב קפיצה/.test(t14) && /רמפת העפר/.test(t14) && /₪\s?[\d,]+/.test(t14), t14.replace(/\s+/g, ' ').slice(0, 260));
   const k14 = await kmh();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');

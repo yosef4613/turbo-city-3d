@@ -16,7 +16,7 @@ for (let r = 0; r < 3; r++) {
   console.log(`P #${r + 1}:`, s.join(''), await ev(() => window.__lastPh));
 }
 // יוצאים מהרכב ליד המוסך, ושוב
-await page.keyboard.down('KeyF'); await ev(() => window.__TC3D.step(2)); await page.keyboard.up('KeyF'); await ev(() => window.__TC3D.step(120));
+await page.keyboard.down('KeyE'); await ev(() => window.__TC3D.step(2)); await page.keyboard.up('KeyE'); await ev(() => window.__TC3D.step(120));
 console.log('אחרי יציאה מהרכב: טלפון', await on(), await ev(() => window.__TC3D.api('player').mode()));
 await page.keyboard.down('KeyW'); for (let i = 0; i < 20; i++) await ev(() => window.__TC3D.step(10)); await page.keyboard.up('KeyW');
 console.log('אחרי הליכה: טלפון', await on());

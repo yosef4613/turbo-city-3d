@@ -102,7 +102,7 @@ window.__bot = (() => {
       // הרכב לא זז גם אחרי חילוץ (הרוס / חסום): כמו שחקן — יוצאים ולוקחים רכב אחר שעומד קרוב
       if (unstuck >= 3 && revs >= 3) {
         const other = V.nearest(v.x, v.z, 40, (o) => o.id !== vid && o.kind !== 'boat');
-        if (other) { await off(); await window.kbd('KeyF', true); await window.kbd('KeyF', false); T.step(60); const o = V.get(other); if (o) { P.teleport(o.x + 2.5, o.z, 0); T.step(3); P.enter(other); T.step(60); } return { why: 'swap', ticks, s, total, maxK, unstuck, trail, swapped: other, dmg: Math.round((v.damage || 0) * 100) }; }
+        if (other) { await off(); await window.kbd('KeyE', true); await window.kbd('KeyE', false); T.step(60); const o = V.get(other); if (o) { P.teleport(o.x + 2.5, o.z, 0); T.step(3); P.enter(other); T.step(60); } return { why: 'swap', ticks, s, total, maxK, unstuck, trail, swapped: other, dmg: Math.round((v.damage || 0) * 100) }; }
       }
       if (revs >= 3) { const q = at(s + 12), q2 = at(s + 16); V.teleport(vid, { x: q[0], z: q[1], heading: Math.atan2(q2[0] - q[0], -(q2[1] - q[1])) }); revs = 0; unstuck++; T.step(2); }
       if (rev > 0) {
@@ -146,7 +146,7 @@ const st = () => ev(() => {
   const p = P.position(), vid = P.vehicle(), v = vid ? V.get(vid) : null;
   return { tick: T.state().tick, tod: T.state().tod, a: M.active(), avail: M.available(), p: { x: p.x, z: p.z, h: p.heading }, vid, vtype: v ? v.type : null, money: T.api('economy').money(), retry: T.state().missions.retry, done: T.state().missions.done, ui: T.state().ui };
 });
-const TAPC = { use: 'KeyF', mission: 'KeyG' };
+const TAPC = { use: 'KeyE', mission: 'KeyG' };
 const tap = async (a) => { await page.keyboard.down(TAPC[a]); await page.keyboard.up(TAPC[a]); };
 const step = (n) => ev((n) => { window.__TC3D.step(n); }, n);
 let seq = await ev(() => (window.__TC3D.events(1)[0] || { seq: 0 }).seq);

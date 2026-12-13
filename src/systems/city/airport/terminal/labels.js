@@ -7,18 +7,18 @@ import { logoOf } from '../signs.js';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
 import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
 
-function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function fit(g, str, maxW, size, weight) {
+export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+export function fit(g, str, maxW, size, weight) {
   let s = size;
   do { g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(str).width <= maxW) break; s -= 2; } while (s > 8);
   return s;
 }
-function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
+export function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
   g.save(); g.direction = 'rtl'; g.textAlign = align; g.textBaseline = 'middle'; fit(g, str, maxW, size, weight); g.fillStyle = color; g.fillText(str, x, y); g.restore();
 }
 const bname = (id) => (BRANDS[id] && BRANDS[id].name) || id;
 const bcol = (id) => (BRANDS[id] && BRANDS[id].colors) || {};
-function logoBox(g, id, x, y, w, h, pad = 6, bg = '#ffffff') {
+export function logoBox(g, id, x, y, w, h, pad = 6, bg = '#ffffff') {
   g.save(); rr(g, x, y, w, h, Math.min(12, h * 0.12)); g.fillStyle = bg; g.fill(); g.clip();
   const c = logoOf(id);
   let ok = false;
@@ -31,7 +31,7 @@ function logoBox(g, id, x, y, w, h, pad = 6, bg = '#ffffff') {
   return ok;
 }
 // שלט כיוון בסגנון שדה תעופה: רקע כחול כהה, טקסט לבן, סמל צהוב
-function wayfind(g, x, y, w, h, main, sub, icon, iconSide = 'right', bg = '#14324a') {
+export function wayfind(g, x, y, w, h, main, sub, icon, iconSide = 'right', bg = '#14324a') {
   g.fillStyle = '#0b0d10'; g.fillRect(x, y, w, h);
   rr(g, x + 3, y + 3, w - 6, h - 6, 8); g.fillStyle = bg; g.fill();
   const iw = icon ? h * 0.8 : 0;

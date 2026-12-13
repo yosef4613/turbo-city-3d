@@ -1,5 +1,5 @@
 // המותגים בעיר — סבב 4 (בקשת הבעלים: להשתמש בכל הלוגואים שכבר עוצבו).
-//   sports.js  — 16 סמלי הקבוצות: אצטדיון (שלטי לד, באנרים, דגלים, לוח תוצאות) ואולם הכדורסל, מתחלפים
+//   (sports.js — סמלי הקבוצות באצטדיון ובאולם — הוסר ב-r3-skytower: אין במשחק קבוצות וליגות)
 //   local.js   — מותגי המעצב בעיר: מלון השדה, תחנות המוניות, המרינה הקטנה, סדנת הכפר, אסם הכפר
 //   streets.js — שלטי רחוב בצמתים (שמות הרחובות), שמות המקומות (places.js), שלטי הרבעים — עברית RTL
 //   wraps.js   — עטיפות האוטובוסים, משאיות המשלוחים והמוניות (מלביש את רשת הרכב, בלי לשנות את vehicles)
@@ -10,7 +10,6 @@
 //   lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx });
 import * as THREE from 'three';
 import { createAtlas } from './atlas.js';
-import { buildSports } from './sports.js';
 import { buildLocal } from './local.js';
 import { buildStreets } from './streets.js';
 import { createWraps } from './wraps.js';
@@ -27,7 +26,7 @@ export function withBrands(lm, { world, env, ctx }) {
     group.name = 'brands-city';
     const parts = {};
     const safe = (name, fn) => { try { parts[name] = fn(); } catch (e) { ctx.warn('מותגים: ' + name + ' — ' + (e && e.message)); } };
-    safe('sports', () => buildSports({ world, env, atlas, lm, ctx }));
+    // סמלי הקבוצות באצטדיון ובאולם (sports.js) — הוסרו (r3-skytower: אין במשחק קבוצות וליגות; האצטדיון → היכל התערוכות)
     safe('local', () => buildLocal({ world, env, atlas }));
     safe('streets', () => buildStreets({ world, env, atlas }));
     safe('wraps', () => createWraps({ ctx }));
