@@ -161,7 +161,7 @@ void main(){
   float y = h * mix(t * (2.0 - t), 4.0 * t * (1.0 - t), J.z);
   vec2 off = aD.xy * J.y * t;
   float wob = sin(uTime * 7.0 + aP.z * 1.7 + t * 5.0) * 0.05 * t * h * 0.1;
-  float r = (mix(0.17, 0.07, t) + 0.55 * t * t * (0.35 + h / 45.0)) * step(0.05, h);
+  float r = (mix(0.24, 0.1, t) + 0.7 * t * t * (0.35 + h / 40.0)) * step(0.05, h);
   vec3 nrm = vec3(cos(aP.y), 0.0, sin(aP.y));
   vec3 p = position + vec3(off.x + nrm.x * r + wob, y, off.y + nrm.z * r);
   vec4 mv = viewMatrix * vec4(p, 1.0);
