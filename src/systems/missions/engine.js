@@ -3,6 +3,7 @@
 // כללי חוויה: משימה לא מתחילה מעצמה · עד משימת סיפור אחת + 4 משימות צד זמינות · בלי הצפת הודעות (comms) ·
 // מקום נגיש בלבד (places.js מצמיד לכביש) · הסיפור לא נשבר (כל משימה ניתנת לחידוש מנקודת הביקורת).
 import { HANDLERS, requirement, fmtTime } from './steps.js';
+import { dockPose } from './dock.js';
 import { ROLES, asGroup, normalizeDef } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
 import { buildPath, buildCourse } from './routes.js';
@@ -125,6 +126,9 @@ export function createEngine(ctx, story, acts) {
     const R = ROLES[role] || {};
     const p = near || readPos();
     if (R.boat && hasBoats()) {
+      // ליד רציף — הסירה צמודה לדק (עולים אליה ברגל, דוח ch4-6 m19)
+      const W = api('world'), dk = dockPose((W.data() || {}).areas, p, env().isWater, W.heightAt, 200);
+      if (dk) return dk;
       const k = Math.round(p.x / 25) + ',' + Math.round(p.z / 25);
       if (!waterSpots.has(k)) waterSpots.set(k, resolvePlace({ x: p.x, z: p.z, approx: true }, { ...env(), poi: () => null }, 'water'));
       return waterSpots.get(k);
@@ -219,6 +223,7 @@ export function createEngine(ctx, story, acts) {
     api('render').setWeather(k, 12);
   }
   function cinematic(name) {
+    if (name === 'lighthouse_on') setFlag('lighthouse_lit', true); // האלומה נדלקת עכשיו (city: רק אחרי ההדלקה)
     const target = name === 'lighthouse_on' ? api('world').poi('lighthouse') : name === 'festival_opening' ? api('world').poi('city_square') : null;
     const p = target || readPos();
     const h = api('world').heightAt(p.x, p.z) || 0;
@@ -813,7 +818,7 @@ export function createEngine(ctx, story, acts) {
         resume[def.id] = m.ckpt.index;
         if (reason !== 'abort') {
           // "נתפסת": המשטרה מעבירה את השחקן לתחנה (police_hq) — ההצעה לא נסגרת בגלל המרחק (היה: 1.5 ק"מ ו"נסה שוב" נעלם, m14)
-          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
+          { const fp = readPos(); retry = { id: def.id, index: m.ckpt.index, pose: safePose(m.ckpt.pose), water: waterRetryPose(def, m.ckpt), def: defs.has(def.id) ? null : def, t0: t, at: reason === 'busted' ? null : { x: fp.x, z: fp.z }, busted: reason === 'busted', failAt: { x: fp.x, z: fp.z } }; }
           comms.notify(`${def.title} — נכשלה${REASONS[reason] ? ': ' + REASONS[reason] : ''}. G — נסה שוב`, { kind: 'warn', urgent: true, ms: 5000 });
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
@@ -853,7 +858,10 @@ export function createEngine(ctx, story, acts) {
     if (!retry || M) return false;
     const r = retry;
     { const pv = readPos().vid; const v = pv && vehicle(pv); if (v && (Number(v.damage) || 0) >= 0.8) api('vehicles').repair(pv); }
-    return start(r.id, { force: true, from: r.index, def: r.def || undefined, pose: r.pose });
+    // שלב של סירה (m20, m23): בסירה או ברגל — חוזרים למים ליד הרציף, לא לכביש. ברכב יבשתי — לכביש, והסירה מחכה ליד
+    let pose = r.pose;
+    if (r.water) { const pv = readPos().vid; const v = pv && vehicle(pv); if (!pv || (v && isBoatType(v.type))) pose = r.water; }
+    return start(r.id, { force: true, from: r.index, def: r.def || undefined, pose });
   }
 
   // ---------- G / E ----------
@@ -963,6 +971,16 @@ export function createEngine(ctx, story, acts) {
     // נתיב ימני: ~2.5 מ' ימינה מקו האמצע
     const rx = Math.cos(h), rz = Math.sin(h);
     return { x: q.x + rx * 2.5, z: q.z + rz * 2.5, heading: h };
+  }
+  // "נסה שוב" בשלב שדורש סירה: נקודה במים (צמוד לרציף אם יש) ליד נקודת הביקורת / היעד הקודם — לא הצמדה לכביש (דוח ch4-6, m20/m23)
+  function waterRetryPose(def, ck) {
+    const s = def.steps[ck.index];
+    const req = s && requirement(s);
+    if (!req || !req.boat || !hasBoats()) return null;
+    let near = ck.pose;
+    for (let k = ck.index - 1; k >= 0 && near === ck.pose; k--) { const p = def.steps[k]; const spec = p.dropoff || p.poi || p.at; if (spec) near = place(spec, 'road') || near; }
+    const w = spawnPose(req.role || 'boat_motor', near);
+    return w ? { x: w.x, z: w.z, heading: Number.isFinite(w.heading) ? w.heading : ck.pose.heading || 0 } : null;
   }
   // לפני משימה: רכב פגוע של השחקן (מעל 30%) מתוקן — לא מתחילים מירוץ/הקפה עם 49% נזק (R5-18)
   function autoRepair(def) {
