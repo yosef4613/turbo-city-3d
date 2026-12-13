@@ -143,8 +143,13 @@ const TCSFXLIB=(function(){
  /* המנוע: מהירות (קמ״ש) → הילוך → סל״ד → תדר ההצתה (4 צילינדרים: סל״ד/30), ומצערת. ‏ev — מנוע חשמלי. אותה פונקציה במשחק ובדף התוכנית */
  function engineParams(kmh,ev,th){kmh=Math.max(0,kmh||0);if(ev)return{f:8+kmh*3,th:th!=null?th:(kmh>.5?.6:.1),ev:1};const G=[0,18,36,56,80,999];let g=0;while(kmh>G[g+1])g++;const fr=Math.min(1,(kmh-G[g])/(G[g+1]-G[g])),rpm=kmh<1?850:1100+fr*2600+g*120;
   return{f:rpm/30,th:th!=null?th:(kmh<1?.08:.35+.5*fr)}}
- return{ONE,LOOP,bufs,mtof,engineParams}})();
+ /* r3-voice: אותם רעשים כמו bufs, בפרוסות (pause() בין חלקים) — מחממים בזמן פנוי, כדי שהשימוש הראשון (מנוע, צמיגים) לא יעצור ~20 מ"ש */
+ async function warmBufs(c,pause){if(NB.get(c))return NB.get(c);const n=Math.floor(c.sampleRate*3),mk=()=>c.createBuffer(1,n,c.sampleRate),w=mk(),p=mk(),br=mk(),wd=w.getChannelData(0),pd=p.getChannelData(0),bd=br.getChannelData(0);
+  let b0=0,b1=0,b2=0,l=0;for(let i=0;i<n;i++){const x=R()*2-1;wd[i]=x;b0=.99765*b0+x*.099;b1=.963*b1+x*.2965;b2=.57*b2+x*1.0526;pd[i]=(b0+b1+b2+x*.1848)*.16;l=(l+.02*x)/1.02;bd[i]=l*3.5;if((i&16383)===16383){await pause();if(NB.get(c))return NB.get(c)}}
+  const F=Math.floor(c.sampleRate*.02);for(const d of [wd,pd,bd])for(let i=0;i<F;i++){const a=i/F;d[n-F+i]=d[n-F+i]*(1-a)+d[i]*a}
+  if(NB.get(c))return NB.get(c);const b={white:w,pink:p,brown:br};NB.set(c,b);return b}
+ return{ONE,LOOP,bufs,warmBufs,mtof,engineParams}})();
 /*@@SFXLIB-END*/
 
 export const SFXLIB = TCSFXLIB;
-export const ONE = TCSFXLIB.ONE, LOOP = TCSFXLIB.LOOP, engineParams = TCSFXLIB.engineParams, mtof = TCSFXLIB.mtof, noiseBuffers = TCSFXLIB.bufs;
+export const ONE = TCSFXLIB.ONE, LOOP = TCSFXLIB.LOOP, engineParams = TCSFXLIB.engineParams, mtof = TCSFXLIB.mtof, noiseBuffers = TCSFXLIB.bufs, warmNoise = TCSFXLIB.warmBufs;

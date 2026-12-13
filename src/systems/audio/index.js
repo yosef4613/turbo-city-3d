@@ -21,7 +21,7 @@
 import { STATIONS as FB_STATIONS } from './fallback.js';
 import { createAudioBus } from './lib/bus.js';
 import { createSfx } from './lib/mixer.js';
-import { ONE, LOOP } from './lib/sfxlib.js';
+import { ONE, LOOP, warmNoise } from './lib/sfxlib.js';
 import { registerMore } from './sfx_more.js';
 import { createRadio } from './radio.js';
 import { createComposer } from './lib/composer.js';
@@ -149,9 +149,12 @@ export default function create() {
     radio.setActive(radioLive());
     applyMode();
     pumpTimer = setInterval(() => measure(pump), 100);
+    // הרעשים של האפקטים (מנוע, צמיגים, רוח) — מחממים בפרוסות בזמן פנוי, לא בשימוש הראשון (r3-voice: ~20 מ"ש ברצף)
+    const warmed = warmNoise(ac, () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 200 }) : setTimeout(r, 0)))).catch(warn);
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     ctx.emit('audio:unlocked', {});
-    if (demoMode) demo.start();
+    // רצף הבדיקה מתחיל אחרי החימום — כמו במשחק, שבו הלחיצה הראשונה (והחימום) קורים בתפריט / בסרט, הרבה לפני הנסיעה
+    if (demoMode) warmed.then(() => { if (A) demo.start(); });
   }
   function applyVolumes() {
     for (const c of ytAll()) c.applyVolume();
