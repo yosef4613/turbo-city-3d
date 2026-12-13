@@ -611,7 +611,7 @@ export function buildRoads(net, env) {
   const signalHeads = [];
   // סבב 4: הבנייה בשני שלבים — קודם כל משטחי הכביש (נאספים ל"טביעת רגל"), ואז המדרכות, אבני השפה ומעברי החצייה,
   // שנחתכים לפי טביעת הרגל: "הכביש מנצח" — מדרכה לא נכנסת לשום משטח של כביש (גם של צומת שכן), והאבן נבנית לאורך החיתוך.
-  const ctx = { FP: new FootGrid(8), walks: [], xmarks: [] };
+  const ctx = { FP: new FootGrid(8), SH: new FootGrid(8), walks: [], xmarks: [], cross: [] };
   const mouth = (j) => j.type === 'junction' || j.type === 'round';
   for (const q of E) {
     if (!q.draw || q.draw.length < 2) continue;
@@ -641,6 +641,8 @@ export function buildRoads(net, env) {
   // (אין מקום פנוי — באמצע אספלט בין שני צמתים צמודים: העמוד מוסר; הרמזורים האחרים של הצומת נשארים)
   const free = clearOfRoads(E, ctx.FP);
   net.clearAt = free; // (גם לתמרורי העצור ב-props.js)
+  net.FP = ctx.FP; net.SH = ctx.SH;
+  net.crossings = ctx.cross; // (r3-pedestrians) מעברי החצייה שנבנו בפועל — להולכי הרגל (src/systems/peds)     // (r3-pedestrians) טביעת הרגל של משטחי הכביש — השטחים והבלוקים (areas.js) נחתכים לפיה
   for (let hi = signalHeads.length - 1; hi >= 0; hi--) {
     const h = signalHeads[hi];
     if (free(h.x, h.z)) { delete h.side; delete h.Y; continue; }
@@ -780,7 +782,7 @@ function bary(p, x, z) {
 }
 const cross2 = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 // חיתוך מצולע קמור בחצי מישור: keepLeft — שומרים את הצד שמשמאל ל-a→b
-function clipHalf(poly, a, b, keepLeft) {
+export function clipHalf(poly, a, b, keepLeft) {
   const out = [];
   const n = poly.length;
   for (let i = 0; i < n; i++) {
@@ -793,7 +795,7 @@ function clipHalf(poly, a, b, keepLeft) {
 }
 function polyArea(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; }
 // מצולע קמור פחות משולש (נגד כיוון השעון) → חלקים קמורים
-function subtractTri(poly, T) {
+export function subtractTri(poly, T) {
   const out = [];
   let rest = poly;
   for (let i = 0; i < 3 && rest.length >= 3; i++) {
@@ -804,7 +806,7 @@ function subtractTri(poly, T) {
   }
   return out;
 }
-function interArea(poly, T) {
+export function interArea(poly, T) {
   let r = poly;
   for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, T[i], T[(i + 1) % 3], true);
   return r.length >= 3 ? polyArea(r) : 0;
@@ -937,7 +939,7 @@ function emitMarks(ctx) {
     if (clash(x.band, x.arm)) continue;
     let n = 0;
     for (const m of x.stripes) { const ys = onRoad(m); if (ys) { put(m, ys); n++; } }
-    if (n) { const B = x.band.map((p) => [p[0], 0, p[1]]); bands.add(B[0], B[1], B[2], x.arm); bands.add(B[0], B[2], B[3], x.arm); }
+    if (n) { const B = x.band.map((p) => [p[0], 0, p[1]]); bands.add(B[0], B[1], B[2], x.arm); bands.add(B[0], B[2], B[3], x.arm); if (x.ped) ctx.cross.push(x.ped); }
   }
   for (const m of ctx.xmarks) {
     if (m.band) continue;
@@ -1029,6 +1031,8 @@ function ribbon(q, g, env, ctx) {
         const yob = b.p.deck != null ? yib : outY(yib, ob, dropB, b);
         const k = q.shoulder ? K.CONCRETE : q.surf;
         upQuad(g, [ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], sc, [k, 0, 3, 0]);
+        // (r3-pedestrians) השוליים — בטביעת רגל נפרדת (לא ב-FP: המדרכות והעמודים לא נחתכים לפיהם); השטחים נחתכים גם לפיהן
+        if (ctx.SH) { ctx.SH.add([ia[0], yia, ia[1]], [ib[0], yib, ib[1]], [ob[0], yob, ob[1]], own); ctx.SH.add([ia[0], yia, ia[1]], [ob[0], yob, ob[1]], [oa[0], yoa, oa[1]], own); }
       }
     }
   }
@@ -1405,6 +1409,9 @@ function junction(j, E, g, mg, env, signalHeads, ctx) {
       const y = yAt(env, it.deck, it.px, it.pz);
       // (לבדיקת התנגשות: הרצועה מורחבת ב-1.5 מ' לכל צד — שני מעברים צמודים בקשת קצרה בין צמתים = אחד מיותר)
       const x = { band: [p(d0 + 1.5, -hw + 0.4), p(d1 - 1.5, -hw + 0.4), p(d1 - 1.5, hw - 0.4), p(d0 + 1.5, hw - 0.4)], stripes: [], arm };
+      // (r3-pedestrians) מעבר החצייה להולכי הרגל: המרכז, הכיוון של הזרוע (החוצה מהצומת), חצי הרוחב והאם יש רמזור
+      const pc = p((d0 + d1) / 2, 0);
+      x.ped = { node: j.ni, nid: j.n.id, ei: it.ei, x: pc[0], z: pc[1], y, tx: it.tx, tz: it.tz, hw, sig: !!(it.sig ?? j.n.signal) };
       for (let s = 0; s < stripes; s++) {
         const o = -hw + 0.6 + s * 1.0;
         x.stripes.push({ g: mg, p: [p(d0, o), p(d1, o), p(d1, o + 0.5), p(d0, o + 0.5)], y });
