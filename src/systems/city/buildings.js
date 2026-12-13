@@ -969,7 +969,7 @@ function details(g, info, env) {
 
 // ---------- כניסה לבניין (r3-buildings-gfx): דלת במסגרת, גגון, מדרגה, מנורה שנדלקת בלילה ושלט מספר ----------
 // בתים — דלת עץ צבועה; בנייני מגורים — דלת זכוכית כפולה (או בחדר המדרגות הבולט / בלובי של קומת העמודים);
-// משרדים ומגדלים — כניסת זכוכית רחבה עם גגון גדול ותאורה מתחתיו; מחסנים — דלת גלילה גדולה ומנורת הצפה.
+// משרדים ומגדלים — כניסת זכוכית רחבה עם גגון גדול ותאורה מתחתיו. (מחסנים — בלי: חיסכון בקריאות ציור בנמל.)
 // נקודת חיבור למכונות אחרות (חנוכייה בחלון/בכניסה וכו'): env.entrances — {bid, x, y, z, nx, nz, ang, w, h, use, style}
 const DOORS = ['#5A3A22', '#3E2A1C', '#2F4A3A', '#2B3A55', '#6B6F72', '#7A2E25', '#8A5A32', '#1F5F7A'];
 function entrance(g, info, env) {
@@ -979,6 +979,8 @@ function entrance(g, info, env) {
   const tall = b.style === 'tower' || b.style === 'glass' || b.style === 'office';
   const ind = b.style === 'warehouse' || b.style === 'shed' || b.style === 'hangar' || b.style === 'hall';
   if (shop && !tall) return;                       // חזית חנויות — יש לה דלתות משלה (בשיידר)
+  // מחסנים ואולמות: בלי (לא היו להם פרטים קרובים — כניסה הייתה מוסיפה רשת וקריאת ציור לאריח בנמל)
+  if (ind) return;
   if (b.style === 'farm' || b.style === 'villa') return;
   const n = ring.length;
   let a = ring[streetWall], c = ring[(streetWall + 1) % n];
