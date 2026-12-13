@@ -363,10 +363,10 @@ export default function create() {
     const c = ytOn(); if (c) c.hold(on, why);
     duck(speakOn);
   }
-  /* מהדורת "חדשות טורבו" של הפרק — רק אם כל הקטעים מוקלטים */
+  /* מהדורת "חדשות טורבו" של הפרק — הכותרות (הקטע הראשון) מוקלטות; קטע שעוד לא הוקלט מחדש — מדלגים עליו */
   function edition(n) {
     const ed = editions.find((x) => x.afterChapter === n);
-    const segs = ed ? (ed.segments || []).filter((x) => x && x.key) : [];
+    const segs = ed ? (ed.segments || []).filter((x) => x && x.key).filter((x, i) => i === 0 || voices.isRecorded(x.key)) : [];
     if (!segs.length || !segs.every((x) => voices.isRecorded(x.key))) return null;
     return { keys: segs.map((x) => x.key), texts: segs.map((x) => x.text || ''), title: ed.title || '' };
   }
