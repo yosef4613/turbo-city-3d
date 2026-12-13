@@ -154,7 +154,7 @@ try {
     perf[v] = { on, off };
     console.log(`  ${v}: קריאות ${on.calls} (בלי: ${off.calls}), משולשים ${on.tris} (בלי: ${off.tris})`);
   }
-  ok('קריאות ציור שהצד של העיר מוסיף (עצמאי, בלי אריחים) ≤ 16', Object.values(perf).every((p) => p.on.calls - p.off.calls <= 16), Object.entries(perf).map(([k, p]) => `${k} +${p.on.calls - p.off.calls}`).join(' '));
+  ok('קריאות ציור שהצד של העיר מוסיף (עצמאי, בלי אריחים) ≤ 4', Object.values(perf).every((p) => p.on.calls - p.off.calls <= 4), Object.entries(perf).map(([k, p]) => `${k} +${p.on.calls - p.off.calls}`).join(' '));
   if (baseServer) {
     const b = await open(baseServer.url, 12);
     const rows = [];
@@ -164,8 +164,8 @@ try {
       rows.push([v, s0.calls, perf[v].on.calls, s0.tris, perf[v].on.tris]);
     }
     for (const r of rows) console.log(`  gate ${r[0]}: קריאות לפני ${r[1]} → אחרי ${r[2]} (${r[2] - r[1] >= 0 ? '+' : ''}${r[2] - r[1]}) · משולשים לפני ${r[3]} → אחרי ${r[4]} (${r[4] - r[3] >= 0 ? '+' : ''}${r[4] - r[3]})`);
-    ok('gate: תוספת קריאות ציור מול הבנייה הבסיסית ≤ 14 בכל המצלמות', rows.every((r) => r[2] - r[1] <= 14), rows.map((r) => `${r[0]} ${r[2] - r[1] >= 0 ? '+' : ''}${r[2] - r[1]}`).join(' '));
-    ok('gate: תוספת משולשים ליד החזית ≤ 220,000', rows.filter((r) => r[0] !== 'aerial').every((r) => r[4] - r[3] <= 220000), rows.map((r) => `${r[0]} +${r[4] - r[3]}`).join(' '));
+    ok('gate: תוספת קריאות ציור מול הבנייה הבסיסית ≤ 4 בכל המצלמות', rows.every((r) => r[2] - r[1] <= 4), rows.map((r) => `${r[0]} ${r[2] - r[1] >= 0 ? '+' : ''}${r[2] - r[1]}`).join(' '));
+    ok('gate: תוספת משולשים ליד החזית ≤ 70,000', rows.filter((r) => r[0] !== 'aerial').every((r) => r[4] - r[3] <= 70000), rows.map((r) => `${r[0]} +${r[4] - r[3]}`).join(' '));
     await b.page.close();
   }
 
