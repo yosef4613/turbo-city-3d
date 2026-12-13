@@ -9,7 +9,7 @@ const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) 
 // שמות הפתיחות (reward.unlock) — כמו ב-SCHEMA ("unlock")
 export const UNLOCK_NAMES = {
   phone_app: 'אפליקציית הצוות', garage: 'המוסך של טורבו', garage_save: 'השמירה במוסך', garage_upgrades: 'השדרוגים במוסך',
-  'jobs:delivery': 'עבודות משלוחים', 'jobs:taxi': 'עבודות מונית', 'jobs:tow': 'עבודות גרירה', 'jobs:ambulance': 'עבודות אמבולנס',
+  'jobs:delivery': 'עבודות משלוחים', 'jobs:taxi': 'עבודות מונית', 'jobs:tow': 'עבודות גרירה', 'jobs:ambulance': 'עבודות אמבולנס', 'jobs:ground': 'שירותי קרקע בשדה התעופה',
   'jobs:races': 'המירוצים של שוקי', 'jobs:photo': 'צילומים למרדכי', journal_pages: 'דפי היומן של "הנשר"', stunts: 'הקפיצות בעיר',
   'vehicle:tow_truck': 'הגרר', 'vehicle:boat_motor': 'הסירה "הדולפין"', 'vehicle:race_car': 'מכונית המירוץ', 'vehicle:classic_eagle': 'המכונית "הנשר"',
   'poi:marina_pier': 'המזח במרינה', lighthouse_on: 'המגדלור', free_roam_after_story: 'כל העיר — אחרי הסיפור',
@@ -21,6 +21,7 @@ const JOB_WHAT = {
   taxi: 'מונית: אוספים נוסע ומסיעים אותו ליעד.',
   tow: 'גרירה: מגיעים לרכב התקוע וגוררים אותו.',
   ambulance: 'אמבולנס: אוספים מטופלים ומביאים אותם לבית החולים — מהר ובזהירות.',
+  ground: 'שירותי קרקע: בשדה התעופה — מתדלקים מטוס, פורקים מזוודות לעגלות או דוחפים מטוס לאחור עם הגורר.',
 };
 
 export function kindLabel(b) {
@@ -37,7 +38,7 @@ export function whatText(b) {
   if (b.kind === 'race') {
     const r = (b.steps || []).find((s) => s.type === 'race');
     lead = r && r.laps > 1 ? `מירוץ של ${r.laps} הקפות — להגיע ראשון לקו הסיום.` : 'מירוץ — להגיע ראשון לקו הסיום.';
-  } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (E).';
+  } else if (b.kind === 'photo') lead = 'מרדכי צריך תמונה: נוסעים למקום ומצלמים (F).';
   else if (b.kind === 'job') lead = JOB_WHAT[b.job] || '';
   if (lead && obj && !lead.includes(obj)) return lead + ' ' + obj;
   return lead || obj || 'עקוב אחרי המטרה שלמעלה וה-GPS.';

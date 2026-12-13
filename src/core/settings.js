@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   speedUnit: 'kmh',
   minimapZoom: 1,
   timeScale: 1, // דקות משחק לשנייה אמיתית
+  interiorCam: 'behind', // r3-interior-cam: בתוך מבנים — 'behind' (רואים את יוסף, מצלמה מאחור) | 'first' (גוף ראשון). C מחליף
   crewChatter: true, // "הצוות מדבר": ריבי, שמואל ושוקי מתקשרים גם בין המשימות (missions/crew_chatter.js)
   settingsVersion: 3,
 };

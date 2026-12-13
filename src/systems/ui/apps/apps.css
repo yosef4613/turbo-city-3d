@@ -109,3 +109,11 @@
 .tcui .jb-rank .meter > i { background: linear-gradient(90deg, var(--jc), var(--tc-gold)); }
 .tcui .jb-xp { flex: none; font: 600 11px var(--tc-font-num); color: var(--tc-mut); }
 .tcui .jb-extra { display: block; margin-top: 5px; font-size: 11px; color: var(--tc-mut); }
+
+/* טורבו גדל (apps/growth.js) */
+.tcui .gr-vs { margin-bottom: 4px; }
+.tcui .gr-bar { margin: 6px 0; }
+.tcui .gr-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.tcui .gr-row.ok b { color: var(--tc-ok, #6fd08c); }
+.tcui .gr-row.bad b { color: var(--tc-warn, #f2a33a); }
+.tcui .gr-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }

@@ -17,6 +17,7 @@ import { FONT } from '../brands.js';
 import { SKY, toWorld, yOutline, wingLengths, tierY, ledgePairs, lakeRing, siteBuildings, headingOf } from './layout.js';
 import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
+import { buildExpo } from './expo.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const TW = (p) => toWorld(p[0], p[1]);
@@ -384,6 +385,8 @@ export function withSkytower(lm, { world, env, ctx }) {
   let extras = null;
   try { extras = buildExtras({ world, env, ctx, safe }); } catch (e) { warn('בנייני הציון — ' + (e && e.message)); }
   if (extras && extras.group) env.extra.push(extras.group);
+  // היכל התערוכות (במקום האצטדיון של גרסה 1)
+  safe('expo', () => buildExpo({ world, env }));
 
   // ---------- הרכבה ----------
   const group = new THREE.Group();
@@ -434,7 +437,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
-    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor|twins|dome|wheel|sail)$/.test(n)), far: far.on, extras: extras ? extras.state() : null }),
+    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor|twins|dome|wheel|sail|expo)$/.test(n)), far: far.on, extras: extras ? extras.state() : null }),
     show: () => (parts.show && parts.show.state ? parts.show.state() : null),
     startShow: (delay) => (parts.show && parts.show.start ? parts.show.start(delay) : false),
     jets: () => (parts.show && parts.show.mesh) || null, // לבדיקות (מחיר הציור של הסילונים)

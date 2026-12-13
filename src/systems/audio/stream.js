@@ -14,7 +14,7 @@
    - בבדיקות (?test, בלי ‎&stream=1‎) — בלי רשת: "זרם מדומה" (o.fake: 'ok' — מתקדם מיד; 'fail' — לא מתקדם אף פעם). ‎&hls=js‎ — תמיד hls.js. ===== */
 
 const LOAD_MS = 8000, NATIVE_MS = 4000, STALL_MS = 20000, POLL_MS = 250, RAMP_MS = 220, RAMP_STEP = 30;
-const DUCK_TALK = 0.3, DUCK_FLASH = 0.06;
+const DUCK_TALK = 0.05, DUCK_FLASH = 0.06;   // דיבור של משימה / שיחה: השידור החי (יכול להיות קריין) כמעט שקט — אף פעם לא שני דוברים (r3-voice)
 const HLS_MIME = 'application/vnd.apple.mpegurl';
 const now = () => performance.now();
 

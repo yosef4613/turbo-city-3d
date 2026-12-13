@@ -38,7 +38,7 @@ export const DISTRICTS = [
   { id: 'oldtown', name: 'העיר העתיקה', style: 'oldtown', poly: [[1125, 1395], [1595, 1395], [1615, 1600], [1640, 2040], [1560, 2240], [1150, 2300]] },
   { id: 'marina', name: 'המרינה והטיילת', style: 'marina', poly: [[480, 360], [1060, 640], [1078, 1050], [1100, 1500], [1112, 1950], [1185, 2390], [870, 2360], [760, 900]] },
   { id: 'port_airport', name: 'הנמל ושדה התעופה', style: 'port_airport', poly: [[870, 2360], [1185, 2390], [1450, 2680], [1600, 3120], [2250, 3260], [2980, 3150], [2900, 4000], [80, 4000], [80, 3600], [900, 3300]] },
-  { id: 'sports', name: 'קריית הספורט', style: 'sports', poly: [[2980, 3150], [3560, 2760], [4000, 2620], [4000, 4000], [2900, 4000]] },
+  { id: 'sports', name: 'קריית התערוכות', style: 'sports', poly: [[2980, 3150], [3560, 2760], [4000, 2620], [4000, 4000], [2900, 4000]] },
   { id: 'hills', name: 'הגבעות', style: 'hills', poly: [[2520, 0], [4000, 0], [4000, 1480], [3620, 1460], [3560, 1450], [3230, 1000], [2800, 560], [2480, 320]] },
   { id: 'suburbs', name: 'הפרברים', style: 'suburbs', poly: RING_CTRL },
   { id: 'rural', name: 'השדות והחורש', style: 'rural', poly: [[0, 0], [4000, 0], [4000, 4000], [0, 4000]] },
@@ -110,7 +110,7 @@ export function handRoads() {
   // A7 — דרך הגבעה (מפותלת, עם עיקולי סיכה)
   R.push({ id: 'a7', name: 'דרך הגבעה', cls: 'street', line: serpentine(), attach: 45, seed: true, tag: 'serpentine' });
   // A8 — שדרות האצטדיון + גישה למסלול
-  R.push({ id: 'a8', name: 'שדרות האצטדיון', cls: 'avenue', line: catmull([[3272, 2958], [3300, 3150], [3320, 3330], [3315, 3520], [3270, 3720]], 12), attach: 45, seed: false });
+  R.push({ id: 'a8', name: 'שדרות היכל התערוכות', cls: 'avenue', line: catmull([[3272, 2958], [3300, 3150], [3320, 3330], [3315, 3520], [3270, 3720]], 12), attach: 45, seed: false });
   R.push({ id: 'pit', name: 'דרך הפיטים', cls: 'street', line: catmull([[3317, 3430], [3385, 3430]], 12), attach: 30, seed: false });
   R.push({ id: 'track', name: 'מסלול המירוצים', cls: 'avenue', line: catmull(TRACK_CTRL, 10, true), closed: true, barrier: true, tag: 'racetrack', seed: false });
   // A9 — גשר האי ודרך המגדלור
@@ -279,7 +279,7 @@ export const POI_ANCHORS = {
   port_containers: { at: [1250, 2800], name: 'אזור המכולות', area: 'port_yard' },
   airport_terminal: { at: [1900, 3402], name: 'הטרמינל', fp: [420, 52], h: 18, style: 'terminal', fixed: true },
   airport_runway: { at: [1825, 3600], name: 'המסלול', area: 'runway', heading: 0 },
-  stadium: { at: [3090, 3385], name: 'האצטדיון', site: 'stadium_site', style: 'stadium', h: 32 },
+  stadium: { at: [3090, 3385], name: 'היכל התערוכות', site: 'stadium_site', style: 'stadium', h: 32 },
   racetrack: { at: [3400, 3430], name: 'מסלול המירוצים', road: 'track' },
   hills_lookout: { at: [3452, 552], name: 'התצפית', area: 'lookout' },
   hills_road_top: { at: [3420, 578], name: 'ראש הדרך המפותלת', road: 'a7', roadEnd: true },
@@ -303,7 +303,7 @@ export const RAIL_STATIONS = [
   { id: 'st_center', name: 'תחנת המרכז', near: [2000, 1255] },
   { id: 'st_park', name: 'תחנת הפארק', near: [2900, 1400] },
   { id: 'st_suburbs', name: 'תחנת הפרברים', near: [3280, 2350] },
-  { id: 'st_sports', name: 'תחנת האצטדיון', near: [2850, 3000] },
+  { id: 'st_sports', name: 'תחנת היכל התערוכות', near: [2850, 3000] },
   { id: 'st_airport', name: 'תחנת שדה התעופה', near: [2000, 3290] },
   { id: 'st_port', name: 'תחנת הנמל', near: [1480, 2850] },
 ];

@@ -102,6 +102,8 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     info: () => (cur ? { kind: cur.kind, id: cur.data.id || cur.data.part || null, color: cur.data.color || null, price: cur.data.price || 0, vid: cur.vid } : null),
     stage: () => getStage(),
     despawned(vid) { if (cur && cur.vid === vid) cur.vid = null; },
+    // growth (מוסך טורבו גדל): המוסך עבר — הבמה נמצאת מחדש ליד ה-POI החדש
+    reset() { stage = null; },
     // מקום חניה מס' i לרכב קנוי: שורה לצד הבמה
     parkingPose(i) {
       const st = getStage();

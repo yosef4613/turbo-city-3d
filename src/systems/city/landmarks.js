@@ -1,4 +1,4 @@
-// בנייני הציון: המגדלור (אלומה מסתובבת בלילה), "קול טורבו" עם האנטנה, האצטדיון עם סמלי הקבוצות, מסלול המירוצים,
+// בנייני הציון: המגדלור (אלומה מסתובבת בלילה), "קול טורבו" עם האנטנה, מסלול המירוצים,
 // הטרמינל ומגדל הפיקוח, הנמל (עגורנים ומכולות), בית החולים, העירייה ומזרקת הכיכר, המוסך של טורבו, מגה־מוטורס,
 // ובנייני ציבור אחרים (משטרה, כיבוי, קניון, ארכיון, מועדון המרינה, תחנות דלק).
 // סבב 4 (מהירות 45): כל השלטים, המגרש ומנחת המסוקים — באטלס ורשת אחת (signs.js, env.signBoard); המכולות — בגאומטריית האריחים;
@@ -250,109 +250,7 @@ export function buildLandmarks(world, env) {
     done.add('lighthouse');
   });
 
-  // ---------- האצטדיון ----------
-  safe('stadium', () => stadium(byPoi.get('stadium')));
-  function stadium(b) {
-    if (!b) return;
-    const ring = normRing(b.poly);
-    const [cx, cz] = centroid(ring);
-    const g = env.geo(cx, cz, 'walls');
-    const y0 = env.H(cx, cz) + 0.05;
-    const H = b.h || 32;
-    const n = ring.length;
-    const at = (k, s) => { const p = ring[k % n]; return [cx + (p[0] - cx) * s, cz + (p[1] - cz) * s]; };
-    // החזית: טבעת בטון עם צלעות (LOUVER) ופס אור
-    const facade = col('#E9E4DA');
-    for (let k = 0; k < n; k++) {
-      const a = ring[k], c = ring[(k + 1) % n];
-      wall(g, a, c, y0 - 0.5, y0 + H - 4, 0, H - 4, Math.max(1, Math.round(edgeLen(a, c) / 4)), facade, [K.LOUVER, k, 3, 0]);
-      wall(g, a, c, y0 + 3.0, y0 + 3.6, 0, 0.6, 1, col('#62C8F4'), [K.GLOW, 0, 3, 0]);
-    }
-    // הטריבונות: מדרגות מהחזית פנימה (20 שורות), כיסאות בצבעי הקבוצות
-    const rows = 14;
-    const sIn = 0.62, sOut = 0.97;
-    for (let rI = 0; rI < rows; rI++) {
-      const s0 = sOut - ((sOut - sIn) * rI) / rows, s1 = sOut - ((sOut - sIn) * (rI + 1)) / rows;
-      const ya = y0 + H - 5 - ((H - 7) * rI) / rows, yb = y0 + H - 5 - ((H - 7) * (rI + 1)) / rows;
-      for (let k = 0; k < n; k++) {
-        const A = at(k, s0), B = at(k + 1, s0), C2 = at(k + 1, s1), D = at(k, s1);
-        const team = (k < n / 2) ? '#1f5fd1' : '#c0392b';
-        const seat = col(rI % 5 === 4 ? '#E9E4DA' : team);
-        // משטח (שורה) ואז דופן אנכית
-        upQ(g, [A[0], ya, A[1]], [D[0], ya, D[1]], [C2[0], ya, C2[1]], [B[0], ya, B[1]], seat, [K.PLAIN, 0, 3, 0], 1);
-        faceTo(g, [D[0], ya, D[1]], [D[0], yb, D[1]], [C2[0], yb, C2[1]], [C2[0], ya, C2[1]], mixCol(seat, [0, 0, 0], 0.35), [K.PLAIN, 0, 3, 0], cx, cz);
-      }
-    }
-    // הגג: טבעת חופה לבנה מעל הטריבונות, עם קורות
-    const rIn = 0.7;
-    for (let k = 0; k < n; k++) {
-      const A = at(k, 1.0), B = at(k + 1, 1.0), C2 = at(k + 1, rIn), D = at(k, rIn);
-      upQ(g, [A[0], y0 + H, A[1]], [B[0], y0 + H, B[1]], [C2[0], y0 + H - 1.5, C2[1]], [D[0], y0 + H - 1.5, D[1]], col('#F4F4F0'), [K.PLAIN, 0, 3, 0], 1);
-      upQ(g, [A[0], y0 + H - 0.4, A[1]], [D[0], y0 + H - 1.9, D[1]], [C2[0], y0 + H - 1.9, C2[1]], [B[0], y0 + H - 0.4, B[1]], col('#C9CDD0'), [K.PLAIN, 0, 3, 0], -1);
-      wall(g, A, B, y0 + H - 4, y0 + H, 0, 4, 1, col('#F4F4F0'), [K.PLAIN, 0, 3, 0]);
-      // נורות לאורך שפת הגג הפנימית
-      if (k % 2 === 0) g.box(D[0], y0 + H - 2.1, D[1], 1.4, 0.6, 0.3, 0, col('#E8F0FF'), [K.LAMP, 0, 3, 0]);
-    }
-    // המגרש
-    // כיוון המגרש: לאורך הציר הארוך של האליפסה
-    let far = 0, ang = 0;
-    for (const p of ring) { const d = Math.hypot(p[0] - cx, p[1] - cz); if (d > far) { far = d; ang = Math.atan2(p[1] - cz, p[0] - cx); } }
-    const pitchTex = pitchTexture();
-    board.add(cellOf(pitchTex, 512), new THREE.PlaneGeometry(110, 72).rotateX(-Math.PI / 2), cx, y0 + 0.08, cz, -ang, [0, 0]);
-    // מסלול ריצה סביב
-    const trackG = env.geo(cx, cz, 'ground');
-    for (let k = 0; k < n; k++) {
-      const A = at(k, sIn + 0.005), B = at(k + 1, sIn + 0.005), C2 = at(k + 1, 0.45), D = at(k, 0.45);
-      upQ(trackG, [A[0], y0 + 0.06, A[1]], [D[0], y0 + 0.06, D[1]], [C2[0], y0 + 0.06, C2[1]], [B[0], y0 + 0.06, B[1]], col('#B5523B'), [K.DIRT, 0, 3, 0], 1);
-    }
-    // ארבעה תרני תאורה
-    for (let k = 0; k < 4; k++) {
-      const a = ang + Math.PI / 4 + (k * Math.PI) / 2;
-      let rr = 0; for (const p of ring) rr = Math.max(rr, Math.abs((p[0] - cx) * Math.cos(a) + (p[1] - cz) * Math.sin(a)));
-      const x = cx + Math.cos(a) * rr * 0.92, z = cz + Math.sin(a) * rr * 0.92;
-      g.cyl(x, y0, z, 0.9, 0.5, H + 16, 8, col('#C9CDD0'), [K.PLAIN, 0, 3, 0]);
-      const fa = Math.atan2(cz - z, cx - x);
-      g.box(x, y0 + H + 14, z, 1.2, 9, 4, fa + Math.PI / 2, col('#3A3F44'), [K.PLAIN, 0, 3, 0]);
-      g.box(x + Math.cos(fa) * 0.65, y0 + H + 14.4, z + Math.sin(fa) * 0.65, 0.12, 8.4, 3.2, fa + Math.PI / 2, col('#F4F8FF'), [K.LAMP, 0, 3, 0]);
-    }
-    // מסכי ענק עם הסמלים (טורבו מול הנמל) + שם האצטדיון
-    const crestTex = new THREE.CanvasTexture(document.createElement('canvas'));
-    const drawBoard = () => {
-      const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-      const x = c.getContext('2d');
-      x.fillStyle = '#0a141d'; x.fillRect(0, 0, 1024, 512);
-      const grd = x.createLinearGradient(0, 0, 1024, 0); grd.addColorStop(0, '#1f5fd1'); grd.addColorStop(0.5, '#0a141d'); grd.addColorStop(1, '#c0392b');
-      x.fillStyle = grd; x.globalAlpha = 0.55; x.fillRect(0, 0, 1024, 512); x.globalAlpha = 1;
-      env.brands.drawCrest(x, 'TRB', 640, 70, 320);
-      env.brands.drawCrest(x, 'NML', 64, 70, 320);
-      x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.font = `900 92px ${FONT}`; x.fillStyle = '#FFE08A'; x.fillText('2 : 1', 512, 230);
-      x.font = `700 40px ${FONT}`; x.fillStyle = '#F3F7FA'; x.fillText('טורבו סיטי · ספינות הנמל', 512, 440);
-      crestTex.image = c; crestTex.needsUpdate = true;
-    };
-    drawBoard();
-    crestTex.colorSpace = THREE.SRGBColorSpace;
-    const boardCell = cellOf(crestTex);
-    anim.boards = [];
-    for (const sd of [-1, 1]) {
-      const x = cx + Math.cos(ang) * far * 0.66 * sd, z = cz + Math.sin(ang) * far * 0.66 * sd;
-      anim.boards.push(board.add(boardCell, new THREE.PlaneGeometry(26, 13), x, y0 + H - 6, z, Math.atan2(-Math.cos(ang) * sd, -Math.sin(ang) * sd), SIGN_EM));
-      g.box(x, y0 + H - 13.5, z, 27, 1.4, 14.2, ang + Math.PI / 2, col('#2A2D30'), [K.PLAIN, 0, 3, 0]);
-    }
-    anim.onCrests = () => { if (anim.boards.some((b) => !b.hidden)) { drawBoard(); board.redraw(boardCell); } };
-    // שם על החזית
-    const nameTex = tt('אצטדיון טורבו סיטי', { w: 1024, h: 160, bg: '#0a141d', fg: '#FFE08A' });
-    for (const sd of [-1, 1]) {
-      const a = ang + Math.PI / 2;
-      let rr = 0; for (const p of ring) rr = Math.max(rr, Math.abs((p[0] - cx) * Math.cos(a) + (p[1] - cz) * Math.sin(a)));
-      const x = cx + Math.cos(a) * (rr + 0.3) * sd, z = cz + Math.sin(a) * (rr + 0.3) * sd;
-      board.add(cellOf(nameTex), new THREE.PlaneGeometry(40, 6.2), x, y0 + H - 11, z, Math.atan2(Math.cos(a) * sd, Math.sin(a) * sd), SIGN_EM);
-    }
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX, maxX, minZ, maxZ, h: H, id: b.id, y0: y0 - 0.5, y1: y0 + H }, ring);
-    done.add('stadium');
-  }
+  // האצטדיון של גרסה 1 הוחלף ב"היכל התערוכות" (r3-skytower: src/systems/city/skytower/expo.js) — בלי קבוצות, לוחות תוצאות וקהל
 
   // ---------- מסלול המירוצים: אבני שפה אדום־לבן, יציע, שער הזינוק ----------
 
@@ -513,6 +411,11 @@ export function buildLandmarks(world, env) {
     g.box(cw[0], y0 + H - 1, cw[2], 7, 5, 3.4, Math.atan2(uz, ux), col('#4A4F55'), par);
     // אורות על הזרוע
     g.box(tip[0], tip[1] + 0.6, tip[2], 0.5, 0.5, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    // r3-buildings-gfx: אורות אזהרה אדומים בראש המגדל ובקצה האחורי, ופנסי הצפה לבנים מתחת לזרוע שמאירים את הרציף
+    g.box(top[0], top[1] + 0.5, top[2], 0.7, 0.7, 0.6, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    g.box(back[0], back[1] + 0.5, back[2], 0.5, 0.5, 0.5, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+    for (const sd of [-1, 1]) { const F = P(sd * 6, 0, y0 + H - 0.6); g.box(F[0], F[1], F[2], 1.6, 0.9, 0.35, Math.atan2(uz, ux), col('#F4F8FF'), [K.LAMP, 0, 3, 0], { bottom: true }); }
+    if (env.spots) { env.spots.push([x, z, 70, 0xe8f0ff, 0.6]); const S2 = P(0, gauge / 2 + 14, 0); env.spots.push([S2[0], S2[2], 60, 0xe8f0ff, 0.6]); }
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
     // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame) — פריטים ברשת התפאורה המשותפת (env.pull, מחלקה 2)
     const PP = (fn) => { const g2 = new Geo(); fn(g2); const geo = g2.build(); const a = partOf(geo); geo.dispose(); return [a]; };
@@ -684,7 +587,7 @@ export function buildLandmarks(world, env) {
     group, done,
     onCrests() { if (anim.onCrests) anim.onCrests(); },
     onBrands() { if (anim.mallSign) anim.mallSign.redraw(); },
-    // לבדיקות ולמותגים (sports.js): הסתרת המסכים הישנים של האצטדיון — הלוח החדש באותו מקום
+    // (היה: הסתרת המסכים של האצטדיון — הוחלף בהיכל התערוכות; נשאר לתאימות)
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
     frame(night, t, cam, lit = true) {
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;
@@ -852,25 +755,6 @@ function glowTexture() {
   grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.2, 'rgba(255,255,255,0.6)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
-}
-function pitchTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 672;
-  const g = c.getContext('2d');
-  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#4f8f3a' : '#5c9c44'; g.fillRect((i * c.width) / 12, 0, c.width / 12 + 1, c.height); }
-  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 5;
-  const m = 30;
-  g.strokeRect(m, m, c.width - 2 * m, c.height - 2 * m);
-  g.beginPath(); g.moveTo(c.width / 2, m); g.lineTo(c.width / 2, c.height - m); g.stroke();
-  g.beginPath(); g.arc(c.width / 2, c.height / 2, 85, 0, Math.PI * 2); g.stroke();
-  for (const sd of [0, 1]) {
-    const x = sd ? c.width - m - 160 : m;
-    g.strokeRect(x, c.height / 2 - 190, 160, 380);
-    g.strokeRect(sd ? c.width - m - 55 : m, c.height / 2 - 90, 55, 180);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
 }
 function helipadTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;

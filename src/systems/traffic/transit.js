@@ -494,11 +494,12 @@ export function createTransit(E) {
     if (!atlas) atlas = createShipAtlas();
     const q = buildShipQ(kind, name, atlas, liv || 0);
     const grp = new THREE.Group();
-    const body = new THREE.Mesh(q.body, stdMat({ roughness: 0.6, metalness: 0.1 }));
+    // רשת אחת לאונייה (הגוף + השם, הדגל, האורות, הלוגואים והחלונות — חומר האטלס): קריאת ציור אחת;
+    // לשכבה הרחוקה — הגוף והזכוכית המקוריים (farBody / farGlass)
+    const body = new THREE.Mesh(q.merged, atlas.mat);
     body.castShadow = true;
     grp.add(body);
-    // החלונות כבר בתוך רשת המדבקות (שם, דגל, אורות, לוגואים) — שתי קריאות ציור לאונייה; לשכבה הרחוקה — הזכוכית בנפרד
-    if (q.decal) { const dm = new THREE.Mesh(q.decal, atlas.mat); dm.userData.shadow = false; grp.add(dm); }
+    grp.userData.farBody = q.body;
     grp.userData.farGlass = q.glass;
     grp.userData.info = { kind, name, L: q.L, B: q.B };
     grp.userData.farR = q.L * 2;
@@ -625,7 +626,7 @@ export function createTransit(E) {
     if (!marina || !cp) return;
     const d = Math.hypot(cp.x - marinaInfo.cx, cp.z - marinaInfo.cz);
     const near = d < (marina.visible ? 480 : 440);
-    marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1800;
+    marina.visible = near; marinaGlass.visible = near; marinaFar.visible = !near && d < 1300;
   }
   function buildMarina() {
     const piers = ((world && world.areas) || []).filter((a) => a.kind === 'pier' && /^pier_/.test(a.id) && a.poly && a.poly.length >= 4);
@@ -687,10 +688,25 @@ export function createTransit(E) {
     const cc = new THREE.Color();
     for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
     group.add(tm, bm);
+    // בשכבה המשותפת של התנועה (farcars — BatchedMesh אחד, בלי קריאות ציור משלהן): משאית ריקה + משאית עם מכולה בכל צבע.
+    // אם אין שכבה / אין מקום — ה-InstancedMesh למעלה (גיבוי)
+    let fs = null;
+    try {
+      const F = E.far;
+      if (F) {
+        const truckG = g.build();
+        const empty = F.shape([{ g: truckG }]);
+        const full = BOXC.map((c) => { const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); return F.shape([{ g: truckG }, { g: b.build() }]); });
+        if (empty >= 0 && full.every((x) => x >= 0)) fs = { empty, full };
+      }
+    } catch { fs = null; }
     const T = [];
     for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
     for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + Math.random() * 20; }
-    trk = { path, stops, T, tm, bm, picked: 0 };
+    // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
+    const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
+    for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
+    trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
     PORT.trucks = true;
   }
   function updateTrucks(dt) {
@@ -726,16 +742,29 @@ export function createTransit(E) {
   const _tm4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _ts = new THREE.Vector3(), _tup = new THREE.Vector3(0, 1, 0), _tz = new THREE.Vector3(0, 0, 0);
   function placeTrucks(cp) {
     if (!trk) return;
-    const { path, T, tm, bm } = trk;
+    const { path, T, tm, bm, fs } = trk;
     // רחוק מהנמל (מעל 1.4 ק"מ) — לא מציירים את המשאיות
     const vis = !cp || Math.abs(cp.x - path.pts[3][0]) + Math.abs(cp.z - 2800) < 1400;
-    tm.visible = vis; bm.visible = vis;
+    tm.visible = false; bm.visible = false;
     if (!vis) return;
+    if (fs) {
+      let okAll = true;
+      for (let i = 0; i < T.length && okAll; i++) {
+        const t = T[i];
+        if (t.st === 'gone') continue;
+        samplePath(path, t.s, _q);
+        _tq.setFromAxisAngle(_tup, -_q.h);
+        _tm4.compose(_tv.set(_q.x, trk.ys[Math.min(trk.ys.length - 1, Math.round(t.s / 2))], _q.z), _tq, _ts.set(1, 1, 1));
+        okAll = E.far.put(t.box >= 0 ? fs.full[t.box] : fs.empty, _tm4);
+      }
+      if (okAll) return;
+    }
+    tm.visible = true; bm.visible = true;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
       if (t.st === 'gone') { _tm4.makeScale(0, 0, 0); tm.setMatrixAt(i, _tm4); bm.setMatrixAt(i, _tm4); continue; }
       samplePath(path, t.s, _q);
-      const y = heightAt(_q.x, _q.z) + 0.05;
+      const y = trk.ys[Math.min(trk.ys.length - 1, Math.round(t.s / 2))];
       _tq.setFromAxisAngle(_tup, -_q.h);
       _tm4.compose(_tv.set(_q.x, y, _q.z), _tq, _ts.set(1, 1, 1)); tm.setMatrixAt(i, _tm4);
       if (t.box >= 0) { _tm4.compose(_tv.set(_q.x, y + 1.08 + 1.3, _q.z), _tq, _ts.set(1, 1, 1)); bm.setColorAt(i, _cc.set(BOXC[t.box])); }
@@ -854,7 +883,7 @@ export function createTransit(E) {
       u.farShow = [body, nav].filter(Boolean);
     } else {
       const glass = u.farGlass ? { geometry: u.farGlass, isMesh: true } : grp.children[1];
-      u.farId = F.shape([{ g: body.geometry }, glass && glass.isMesh ? { g: glass.geometry, glass: true, glow: 3 } : null]);
+      u.farId = F.shape([{ g: u.farBody || body.geometry }, glass && glass.isMesh ? { g: glass.geometry, glass: true, glow: 3 } : null]);
     }
     if (u.farId >= 0) farObjs.push(grp);
   }

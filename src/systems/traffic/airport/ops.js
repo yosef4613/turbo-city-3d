@@ -7,6 +7,7 @@
 // המהירויות אמיתיות: Vr ≈ 140–155 קשר לסילון (72–80 מ'/שנ׳ ≈ 260–290 קמ"ש), ‏ATR ≈ 110 קשר; גישה 3°, נחיתה ב-~68 מ'/שנ׳.
 // נקודת הייחוס של המטוס (pose): מרכז הגלגלים הראשיים. על הקרקע — גלגל האף על הקו והראשיים נגררים אחריו (גרור).
 import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
+import { createFlights } from './flights.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const GLIDE = Math.tan(3 * D2R);
@@ -17,7 +18,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const LIVERIES = 8; // מספר העטיפות שהצי מציע (fleet.liveries())
 const PHASE_HE = { parked: 'חונה', docking: 'שרוול מתחבר', undock: 'שרוול נסוג', pushback: 'דחיפה לאחור', start: 'הנעה', taxi_out: 'הסעה למסלול', hold: 'ממתין לפני המסלול', lineup: 'עולה למסלול', roll: 'תאוצה', rotate: 'רוטציה', climb: 'טיפוס', approach: 'גישה', flare: 'יישור', rollout: 'בלימה', taxi_in: 'הסעה לשער', gone: 'עזב' };
 
-export function createOps({ ctx, layout, fleet, emit }) {
+export function createOps({ ctx, layout, fleet, emit, ground = null }) {
   const L = layout;
   const rng = ctx && ctx.rng ? ctx.rng('airport') : mulberry(7);
   const rand = () => (typeof rng === 'function' ? rng() : rng.next());
@@ -29,6 +30,9 @@ export function createOps({ ctx, layout, fleet, emit }) {
   let simT = 0, nextSlot = 140, nextKind = 'arr', serial = 0;
   const stats = { landings: 0, takeoffs: 0, maxVr: 0, holds: 0 };
   const nLiv = Math.max(1, (fleet.liveries && fleet.liveries().length) || LIVERIES);
+  // לוח הטיסות (FIDS) — מהטיסות האמיתיות; נשלח כ-'airport:flights' כל 2 שנ׳ (הטרמינל, השלט בחזית, הטלפון)
+  const flights = createFlights({ clock: ctx && ctx.clock });
+  let fidsT = 0;
 
   // ---------- יצירה ----------
   function newPlane(type, livery) {
@@ -64,6 +68,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     parkAt(p, s);
     p.t = 60 + i * 47 + (s.bridge ? 300 : 0); // כמה זמן הוא כבר חונה (בשערים — יותר, כדי שהשרוולים יעבדו מההתחלה)
     if (s.bridge) emitB({ stand: s.id, dock: true, instant: true, door: doorOf(p) });
+    flights.parked(p);
   });
   // העטיפה תואמת לחנייה: בשער — החברה של השער (כמו השלט מעליו); במטען — אחת מחברות המטען; במרוחקות — חברת נוסעים כלשהי
   function liveryFor(s, type, k) {
@@ -94,36 +99,71 @@ export function createOps({ ctx, layout, fleet, emit }) {
   // התזמון לפי הזמן על המסלול: כל 2–3.5 דקות תנועה, לסירוגין נחיתה/המראה. כל תנועה מתחילה מוקדם ככמה שהיא צריכה
   // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה והסעה ≈ 240 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
   const LEAD = { arr: 125, dep: 240 };
+  // שירותי הקרקע (ground/): מטוס יוצא רק כשהסבב בעמדה גמור; הגורר נשלח ~150 שנ׳ לפני (כדי שיגיע ויתחבר בזמן)
+  const TUG_LEAD = 150;
+  let preCand = null;
+  // (השחקן בעבודת שירותי קרקע עם הגורר על מטוס — הוא הבא בתור)
+  const pref = (q) => (ground && ground.job && ground.job.prefer(q) ? 1 : 0);
+  const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
   function schedule() {
+    if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
+      const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
+    }
     if (simT < nextSlot - LEAD[nextKind]) return;
     const tryDep = () => {
-      const cand = planes.filter((q) => q.phase === 'parked' && q.t > 180).sort((a, b) => b.t - a.t)[0];
+      const cand = preCand && preCand.phase === 'parked' ? preCand : pickDep();
+      preCand = null;
       if (!cand) return false;
       startDeparture(cand); return true;
     };
     const tryArr = () => {
-      const types = ['AC-NB-01', 'AC-NB-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-NB-01', 'AC-CG-01'];
-      const start = Math.floor(rand() * types.length);
-      for (let k = 0; k < types.length; k++) {
-        const type = types[(start + k) % types.length];
-        const fs = freeStands(type);
-        if (!fs.length) continue;
-        const s = fs[Math.floor(rand() * fs.length)];
-        startArrival(type, s); return true;
-      }
-      return false;
+      // הבחירה כמו תמיד (אותם מספרים אקראיים — הזרם לא זז); אם העמדה של הנחיתה המתוכננת (שכבר על הלוח) עדיין
+      // פנויה — נוחתת היא, אותה טיסה; אחרת — הבחירה החדשה, והמתוכננת יורדת מהלוח
+      const pick = pickArr(), plan = planArr; planArr = null;
+      const use = plan && !standBusy.has(plan.s.id) && plan.s.types.includes(plan.type) ? plan : pick;
+      if (plan && use !== plan) flights.drop(plan.key);
+      if (!use) return false;
+      startArrival(use.type, use.s, use); return true;
     };
     const did = nextKind === 'dep' ? tryDep() : tryArr();
     if (!did) { nextKind = nextKind === 'dep' ? 'arr' : 'dep'; return; }   // אין מועמד — מחליפים סוג
     nextKind = nextKind === 'dep' ? 'arr' : 'dep';
     nextSlot = Math.max(nextSlot, simT + LEAD[nextKind === 'dep' ? 'arr' : 'dep']) + 120 + rand() * 90;
+    if (nextKind === 'arr') planNext();
+  }
+  // הנחיתה הבאה נבחרת מראש (סוג, עמדה, חברה) — כדי שתופיע בלוח הנחיתות לפני שהמטוס מופיע בגישה
+  let planArr = null, planSerial = 0;
+  function pickArr() {
+    const types = ['AC-NB-01', 'AC-NB-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-NB-01', 'AC-CG-01'];
+    const start = Math.floor(rand() * types.length);
+    for (let k = 0; k < types.length; k++) {
+      const type = types[(start + k) % types.length];
+      const fs = freeStands(type);
+      if (!fs.length) continue;
+      const s = fs[Math.floor(rand() * fs.length)];
+      return { type, s, liv: liveryFor(s, type, Math.floor(rand() * 64)), key: null };
+    }
+    return null;
+  }
+  // התכנון "מציץ" קדימה בזרם האקראי ומחזיר אותו למקום (state/setState) — כך התזמון של השדה לא משתנה בגלל הלוח
+  function planNext() {
+    const st0 = rng && typeof rng.state === 'function' ? rng.state() : null;
+    planArr = pickArr();
+    if (st0 != null) rng.setState(st0);
+    if (planArr) { planArr.key = 'PL' + (++planSerial); flights.planned(planArr.key, { id: planArr.key, type: planArr.type, livery: planArr.liv, stand: planArr.s }, Math.max(60, nextSlot - simT)); }
   }
   function startDeparture(p) {
+    // עם שירותי קרקע: מחכים בחנייה שהגורר יתחבר והסדים והקונוסים ייאספו (עד 150 שנ׳)
+    if (ground) { ground.requestPush(p); p.depPending = true; p.depWait = 0; return; }
+    undock(p);
+  }
+  function undock(p) {
+    p.depPending = false;
     p.phase = 'undock'; p.t = 0;
     if (p.stand && p.stand.bridge) emitB({ stand: p.stand.id, dock: false, door: doorOf(p) });
   }
-  function startArrival(type, s) {
-    const liv = liveryFor(s, type, Math.floor(rand() * 64));
+  function startArrival(type, s, plan = null) {
+    const liv = plan ? plan.liv : liveryFor(s, type, Math.floor(rand() * 64));
     const p = newPlane(type, liv);
     p.stand = s; standBusy.set(s.id, p);
     p.phase = 'approach'; p.t = 0;
@@ -131,6 +171,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     p.v = p.info.vapp + 16; p.y = rY + (RW.tdz - p.x) * GLIDE; p.vy = -p.v * GLIDE;
     p.pitch = 2.5 * D2R; p.gear = 0;
     p.lights = { nav: true, beacon: true, strobe: true, landing: true, taxi: false };
+    flights.arrival(p, (RW.tdz - p.x) / Math.max(40, p.info.vapp + 6), plan && plan.key);
   }
 
   // ---------- תנועה על הקרקע ----------
@@ -175,6 +216,7 @@ export function createOps({ ctx, layout, fleet, emit }) {
     switch (p.phase) {
       case 'parked': {
         p.lights = { nav: false, beacon: false, strobe: false, landing: false, taxi: false };
+        if (p.depPending) { p.depWait += dt; p.lights.beacon = p.depWait > 20; if (!ground || ground.pushReady(p) || p.depWait > 150) undock(p); }
         break;
       }
       case 'docking': {
@@ -190,7 +232,8 @@ export function createOps({ ctx, layout, fleet, emit }) {
       case 'pushback': {
         // הראשיים על הנתיב, האף בכיוון ההפוך לתנועה
         const end = p.path[p.path.length - 1].s;
-        const target = Math.min(1.6, Math.sqrt(Math.max(0, 2 * 0.25 * (end - p.s))));
+        let target = Math.min(1.6, Math.sqrt(Math.max(0, 2 * 0.25 * (end - p.s))));
+        if (ground && !ground.clearFor(p)) target = 0;      // כלי שירות מאחור — עוצרים עד שיפנה
         p.v = towards(p.v, target, dt, 0.3, 0.4);
         p.s += p.v * dt;
         const q = sampleAt(p.path, p.s, _q);
@@ -309,7 +352,11 @@ export function createOps({ ctx, layout, fleet, emit }) {
         }
         const target = groundTarget(p, p.phase === 'rollout' ? 13 : TAXI_V, true);
         if (p.phase === 'rollout') { p.v = towards(p.v, Math.min(target, 13), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
-        else p.v = towards(p.v, target, dt, TAXI_ACC, TAXI_DEC);
+        else {
+          // בכניסה לעמדה (מצפון לציר ההסעה): כלי שירות בדרך — עוצרים עד שיפנה
+          const tgt = ground && p.nz < T.z - 4 && !ground.clearFor(p) ? 0 : target;
+          p.v = towards(p.v, tgt, dt, TAXI_ACC, TAXI_DEC);
+        }
         p.s += p.v * dt;
         trail(p);
         if (p.phase === 'rollout' && p.nz < RW.z - RW.w / 2) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; }
@@ -338,6 +385,11 @@ export function createOps({ ctx, layout, fleet, emit }) {
   }
 
   // ---------- api ----------
+  const fidsInfo = {
+    get simT() { return simT; }, get nextSlot() { return nextSlot; }, get nextKind() { return nextKind; }, tdz: RW.tdz,
+    readyIn: (p) => (ground ? ground.readyIn(p) : Math.max(0, 180 - p.t)),
+  };
+  if (nextKind === 'arr') planNext();   // הנחיתה הראשונה — כבר על הלוח
   function update(dt) {
     simT += dt;
     schedule();
@@ -346,6 +398,10 @@ export function createOps({ ctx, layout, fleet, emit }) {
       step(p, dt);
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
     }
+    if (ground) { try { ground.update(dt, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
+    flights.update(planes, fidsInfo, dt);
+    fidsT += dt;
+    if (fidsT >= 2) { fidsT = 0; emit('airport:flights', flights.rows()); }
     // מטוסים שעזבו — משחררים
     for (let i = planes.length - 1; i >= 0; i--) if (planes[i].phase === 'gone') { fleet.remove(planes[i].h); planes.splice(i, 1); }
   }
@@ -360,8 +416,11 @@ export function createOps({ ctx, layout, fleet, emit }) {
     snapshot: () => ({
       t: r1(simT), next: r1(nextSlot), nextKind,
       bridges: bridgeLog.slice(), landings: stats.landings, takeoffs: stats.takeoffs, holds: stats.holds,
-      planes: planes.map((p) => ({ id: p.id, type: p.type, livery: String(p.livery), stand: p.stand ? p.stand.id : null, phase: p.phase, he: PHASE_HE[p.phase] || p.phase, x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
+      ground: ground ? ground.snapshot() : null,
+      flights: flights.rows(),
+      planes: planes.map((p) => ({ id: p.id, type: p.type, livery: String(p.livery), stand: p.stand ? p.stand.id : null, phase: p.phase, he: p.depPending ? 'גורר מתחבר' : (PHASE_HE[p.phase] || p.phase), x: r1(p.x), y: r1(p.y), z: r1(p.z), v: r1(p.v), pitch: r1(p.pitch / D2R), gear: r1(p.gear), heading: r1(p.heading / D2R) })),
     }),
+    flights: () => flights.rows(),
     dispose() { for (const p of planes) fleet.remove(p.h); planes.length = 0; },
   };
 }

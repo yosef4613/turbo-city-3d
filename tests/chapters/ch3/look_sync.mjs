@@ -78,7 +78,7 @@ const skips = [];
 async function pressE(label) {
   const before = await ev(() => { const v = window.__sync.ev.filter((e) => e.type === 'audio:voice-start').pop(); return v ? v.lineId : null; });
   const t0 = await ev(() => performance.now());
-  await page.keyboard.down('KeyE'); await wait(120); await page.keyboard.up('KeyE');
+  await page.keyboard.down('KeyF'); await wait(120); await page.keyboard.up('KeyF');
   await wait(1500);
   const r = await ev(([t0, lid]) => {
     const R = window.__sync;

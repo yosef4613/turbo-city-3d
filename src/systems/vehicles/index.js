@@ -24,9 +24,10 @@
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
-import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS } from './specs.js';
+import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
 import { buildBoat } from './mesh_boat.js';
+import { lookOf } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
 import { createStatic, collideStatic, collidePair } from './collide.js';
@@ -49,6 +50,8 @@ const KMH = 3.6;
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1), _cam = new THREE.Vector3();
+const _qL = new THREE.Quaternion(), Z_AX = new THREE.Vector3(0, 0, 1);
+const LEAN_SIGN = -1;
 const _pm = new THREE.Matrix4(), _frus = new THREE.Frustum(), _sph = new THREE.Sphere();
 // הרכב בתוך חרוט הראייה? (כדור סביבו, עם שוליים — הצל של הגלגלים נופל גם קצת מחוץ לתמונה)
 function inView(p, info) {
@@ -221,6 +224,7 @@ export default function create() {
       // כי מטריצות המופעים זזות כל פריים ו-computeBoundingSphere מחושב רק פעם אחת
       wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, info.r, 0), Math.hypot(info.len / 2, info.w / 2) + info.r + 0.3);
       wheels.frustumCulled = true;
+      if (info.form === 'bike') wheels.count = 2; // דו־גלגלי: שני גלגלים על הציר (הפיזיקה — 4 במסלול רחב)
       grp.add(wheels);
     }
     // להבת ניטרו (קריאת ציור אחת, רק כשהניטרו פועל)
@@ -364,8 +368,9 @@ export default function create() {
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
-      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5,
+      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
     };
+    v._lh = Number(pose.heading) || 0; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
     v.ph = derive(info, v.upg);
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
@@ -430,7 +435,7 @@ export default function create() {
     spec(type) {
       const info = mkInfo(type);
       if (!info) return null;
-      return { len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(info.id) ? 'boat' : 'other' };
+      return { len: info.len, w: info.w, h: info.h, wb: info.wb, mass: info.mass, vmax: info.vmax, seats: info.seats, kind: info.kind, name: info.name, power: info.power, drive: info.drive, group: PRIVATE.includes(info.id) ? 'private' : SERVICE.includes(info.id) ? 'service' : BOATS.includes(info.id) ? 'boat' : 'other', form: info.form || null, cat: catOf(info.id) };
     },
     spawn,
     despawn,
@@ -608,6 +613,11 @@ export default function create() {
       if (!v) return null;
       const info = v.info, L = info.len;
       const sx = which === 'passenger' ? 1 : -1;
+      if (info.form) {
+        // דו־גלגלי / טרקטורון: על האוכף (השורש של יוסף בישיבה — 0.42 מ' מתחת לירכיים), בלי צד
+        const lk = lookOf(v.type), s = lk ? lk.seat : [0, info.d.gc + 0.7, 0];
+        return { x: 0, y: s[1] - 0.42, z: s[2], eye: { x: 0, y: s[1] + 0.72, z: s[2] - 0.05 } };
+      }
       if (info.kind === 'boat') return { x: sx * info.w * 0.18, y: info.b.fb, z: -L * 0.05, eye: { x: sx * info.w * 0.18, y: info.b.fb + 1.15, z: -L * 0.05 } };
       const G = geomsFor(v.type, false);
       // (הגרר — 1.5 מ' מהחרטום: מכסה המנוע שלו 0.68 מ' — בקשת r7-cars)
@@ -618,10 +628,38 @@ export default function create() {
       const eyeY = Math.min(y + (big ? 1.2 : 1.05), info.h - 0.12);
       return { x: sx * info.w * 0.22, y, z, eye: { x: sx * info.w * 0.22, y: eyeY, z: z + 0.1 } };
     },
+    // seats(vid) → [{id, x, y, z, door}] — כל המושבים בדגם (בקשת r3-companion-riders), באותה מערכת כמו seat():
+    // id: 'driver' | 'front' | 'rearL' | 'rearR' | 'rearM' | 'pillion' · door: 'left' | 'right' | null (הדלת שנכנסים בה).
+    // דו־גלגלי: driver + pillion (בלי דלת; spec.form = 'bike'); טרקטורון: driver; ספורט דו־מושבי/משאית/גרר: בלי אחורי
+    seats(id) {
+      const v = list.get(id);
+      if (!v) return [];
+      const info = v.info, d = api.seat(id, 'driver');
+      if (!d) return [];
+      const S0 = (k, q, door) => ({ id: k, x: q.x, y: q.y, z: q.z, door });
+      if (info.form) {
+        const out = [S0('driver', d, null)];
+        if (info.form === 'bike' && info.seats >= 2) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.42, door: null });
+        return out;
+      }
+      if (info.kind === 'boat') { const p = api.seat(id, 'passenger'); return [S0('driver', d, null), S0('front', p, null)]; }
+      const out = [S0('driver', d, 'left')];
+      if (info.seats >= 2) out.push(S0('front', api.seat(id, 'passenger'), 'right'));
+      if (info.kind === 'car' && info.seats >= 4 && !info.ds.feat.includes('vanBox') && info.h < 2.2) {
+        const rz = d.z + (info.id === 'limo' ? 2.2 : info.len > 4.9 ? 1.0 : info.len < 4.1 ? 0.78 : 0.9);
+        const rx = info.w * 0.24;
+        out.push({ id: 'rearL', x: -rx, y: d.y, z: rz, door: 'left' }, { id: 'rearR', x: rx, y: d.y, z: rz, door: 'right' });
+        if (info.seats >= 5 && info.w >= 1.75) out.push({ id: 'rearM', x: 0, y: d.y, z: rz, door: 'right' });
+      }
+      return out;
+    },
     setColor(id, c) { const v = list.get(id); if (v && v.vis) { v.color = colorHex(c); v.vis.paint.color.set(v.color); v.vis.burnt = false; } },
     physicsMode(id, mode) { const v = list.get(id); if (v) { v.forced = mode === 'full' || mode === 'simple' ? mode : null; wake(v); } },
     perf: () => ({ ...perfStats(), geo: geoW ? { worker: geoW.got, sync: geoW.built, queue: geoW.queue.length, done: !!geoW.done, failed: geoW.failed } : null, count: list.size, full: [...list.values()].filter((v) => !v.sleep && v.tier === 'full').length, simple: [...list.values()].filter((v) => !v.sleep && v.tier === 'simple').length, sleep: [...list.values()].filter((v) => v.sleep).length }),
     testGround: () => (tg ? { spots: tg.spots, ramp: tg.ramp } : null),
+    // growth (מוסך טורבו גדל): קירות של בניינים שנבנים בזמן המשחק — מצולע [[x,z]…], גובה, id (מחרוזת), גובה הבסיס
+    addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
+    removeStatic: (id) => { const n = statics.remove(id); for (const v of list.values()) v._sxOk = false; return n; },
   };
 
   function telInto(v, o) {
@@ -898,6 +936,20 @@ export default function create() {
       const d = vis.grp.position.distanceTo(_cam);
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
+      // דו־גלגלי: נטייה בפנייה — atan(v·ω/g) לפי שינוי הכיוון, מוחלק (גם יוסף נוטה — הוא יושב במערכת של הרכב)
+      if (v.info.form === 'bike') {
+        // קצב הסיבוב לפי זמן הסימולציה (לא זמן הפריים — בכמה צעדים לפריים הוא היה מוטה)
+        const dts = simT - v._lt;
+        if (dts > 1e-4) {
+          let dh = v.heading - v._lh;
+          dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+          v._lh = v.heading; v._lt = simT;
+          const tgt = v.destroyed ? 0 : Math.max(-0.65, Math.min(0.65, Math.atan((v.speed * dh) / dts / 9.81)));
+          v._lean += (tgt - v._lean) * Math.min(1, dts * 8);
+        }
+        _qL.setFromAxisAngle(Z_AX, LEAN_SIGN * v._lean);
+        vis.grp.quaternion.multiply(_qL);
+      }
       // רמת פירוט
       const far = v.info.kind !== 'boat' && (d > LOD_FAR || (v.driver !== 'player' && !nearReady(v.type)));
       if (far !== vis.lod) {
@@ -912,22 +964,26 @@ export default function create() {
       if (v.destroyed && !vis.burnt) { vis.paint.color.set('#2a2624'); vis.burnt = true; }
       // גלגלים — r6-cpu: רחוק מ-150 מ' (כמה פיקסלים על המסך) מספיק כל פריים שלישי
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {
+        const form = v.info.form, hw = v.info.w / 2 - v.info.tw / 2;
+        let j = 0;
         for (let i = 0; i < v.wheels.length; i++) {
           const w = v.wheels[i];
+          if (form === 'bike' && w.left) continue;
           const y = v.info.r + v.ph.susp - v.ph.comp0 - w.sLen;
           const steer = w.front ? -v.steer : 0;
           _e.set(0, steer + (w.left ? Math.PI : 0), 0);
           _m.makeRotationFromEuler(_e);
           _m2.makeRotationX(w.left ? w.spin : -w.spin);
           _m.multiply(_m2);
-          _m.setPosition(w.lx, y, w.lz + v.ph.comZ);
-          vis.wheels.setMatrixAt(i, _m);
+          _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
+          vis.wheels.setMatrixAt(j++, _m);
         }
         vis.wheels.instanceMatrix.needsUpdate = true;
       }
       // אורות
       const L = vis.lightM.userData.U.uL.value;
-      const on = lightsOn(v);
+      // רכב חונה בלי נהג — הפנסים כבויים גם בגשם/בלילה (אלא אם הודלקו במפורש); אחרת גם "נהג" מופיע בו (look.js)
+      const on = v.driver === 'none' ? v.lightsMode === true : lightsOn(v);
       const brake = !v.destroyed && v.driver !== 'none' && v.controls.brake > 0.1 && (v.dir > 0 || v.driver !== 'player');
       L[LG.head] = v.destroyed ? 0 : on ? 1.15 : v.driver !== 'none' ? 0.18 : 0;
       L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;

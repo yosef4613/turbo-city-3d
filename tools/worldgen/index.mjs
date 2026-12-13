@@ -10,6 +10,7 @@ import { buildRoads } from './roads.mjs';
 import { CLASSES } from './roadgraph.mjs';
 import { populate } from './populate.mjs';
 import { fixups } from './fixups.mjs';
+import { landsideData } from './landside.mjs';
 import { skytowerSite } from './skytower.mjs';
 import { writeWorld } from './write.mjs';
 import { runChecks } from './check.mjs';
@@ -45,6 +46,7 @@ const world = {
 fixups(world, log);
 // מגדל הרקיע (r3-skytower): המגרש בגוש 191 — אחרי התיקונים (המזהים של הבניינים נשמרים)
 skytowerSite(world, log);
+landsideData(world, log); // הצד של העיר של הטרמינל (מכונה 35): תחנות אוטובוס, דקלים, פנסים, רכבים חונים
 mkdirSync(OUT, { recursive: true });
 const files = writeWorld(world, OUT, log);
 log(`נכתב: ${files.map(f => f.name + ' ' + (f.bytes / 1e6).toFixed(2) + 'MB').join(', ')} (${((Date.now() - t0) / 1000).toFixed(1)} ש׳)`);

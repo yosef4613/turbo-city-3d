@@ -47,7 +47,8 @@
       "lines": [
        {"id": "m26.08", "char": "mordechai", "text": "ראש העיר מרים את העט. לא — הוא מוריד אותו כדי להודות לוועדת הגינון. תודה לוועדת הגינון!"}
       ]
-     }
+     },
+     "prop": {"kind": "briefcase", "color": "#1f3a5a", "label": "תיק השטר", "small": true, "handTo": "mayor", "dropLabel": "ראש העיר"}
     },
     {
      "id": "m26.s2",
@@ -117,7 +118,8 @@
         "lines": [
          {"id": "m27.04", "char": "shabtai", "text": "מגדש טורבו. מתאים בדיוק. בעל התחנה אמר שהוא שמר אותו \"למישהו מיוחד\". כנראה אתה."}
         ]
-       }
+       },
+       "prop": {"kind": "turbo"}
       },
       {
        "poi": "port_containers",
@@ -128,7 +130,8 @@
         "lines": [
          {"id": "m27.05", "char": "yaakov", "text": "השלדה הכי קלה בנמל. רשמתי אותה בתור \"ברזל ישן\". כי זה מה שהיא. ברזל ישן ומהיר."}
         ]
-       }
+       },
+       "prop": {"kind": "chassis"}
       },
       {
        "poi": "airport_terminal",
@@ -139,7 +142,8 @@
         "lines": [
          {"id": "m27.06", "char": "shabtai", "text": "גלגלים מסגסוגת של תעשיית התעופה. חזקים כמו פלדה, קלים כמו תירוץ של שוקי."}
         ]
-       }
+       },
+       "prop": {"kind": "wheels"}
       },
       {
        "poi": "gas_station_4",
@@ -150,18 +154,27 @@
         "lines": [
          {"id": "m27.07", "char": "shuki", "text": "דלק מירוצים! תריח. זה הריח של ניצחון. וקצת של בנזין."}
         ]
-       }
+       },
+       "prop": {"kind": "jerrycan"}
       }
-     ]
+     ],
+     "prop": {"kind": "parcel"}
     },
     {
      "id": "m27.s2",
-     "type": "wait_time",
+     "type": "install",
      "hint": "בונים את המכונית במוסך",
-     "seconds": 10,
      "at": "garage_turbo",
-     "minigame": "install",
+     "seconds": 10,
+     "pose": "work",
+     "prop": {"kind": "race_build", "label": "מכונית המירוץ"},
+     "helper": ["shabtai", "yoni"],
+     "label": "בונים את מכונית המירוץ",
+     "where": "השלדה",
+     "consume": "cargo",
+     "effect": "upgrade",
      "installTo": "race_car",
+     "done": "מכונית המירוץ מוכנה!",
      "say": {
       "kind": "scene",
       "lines": [
@@ -274,12 +287,22 @@
       "lines": [
        {"id": "m28.05", "char": "shabtai", "text": "יוסף, הגלגל עדין. כל שן בו נחרטה ביד. תתייחס אליו כמו לביצה. ביצה שעולה הרבה כסף."}
       ]
-     }
+     },
+     "prop": {"kind": "gear", "r": 0.55, "label": "גלגל השיניים", "heavy": true, "dropLabel": "דלת המגדלור"}
     },
     {
      "id": "m28.s2",
-     "type": "talk",
+     "type": "install",
      "hint": "שבתאי מתקין את הגלגל",
+     "at": "lighthouse",
+     "seconds": 6,
+     "pose": "work",
+     "prop": {"kind": "lighthouse_mech", "noGear": true, "label": "המנגנון", "far": 3.5},
+     "helper": ["shabtai"],
+     "label": "מתקינים את הגלגל במנגנון",
+     "where": "המנגנון",
+     "consume": "placed",
+     "done": "הגלגל במקום — והוא מסתובב",
      "kind": "scene",
      "cinematic": "lighthouse_test",
      "lines": [
@@ -332,12 +355,20 @@
       "lines": [
        {"id": "m29.03", "char": "mordechai", "text": "המקהלה מתחממת. אני שומע אותם מכאן: \"מי־מי־מי\". זה סימן שיש לנו בערך ארבע דקות."}
       ]
+     },
+     "prop": {
+      "kind": "speaker",
+      "label": "רמקול",
+      "count": 2,
+      "gap": 1.6,
+      "dropLabel": "עמודי התאורה בכיכר",
+      "install": {"seconds": 4, "label": "מחבר את הרמקולים", "done": "הרמקולים מחוברים — מרדכי בשידור"}
      }
     },
     {
      "id": "m29.s2",
      "type": "wait_time",
-     "hint": "צפה במופע הפתיחה",
+     "hint": "צפה בפתיחת הפסטיבל",
      "seconds": 45,
      "at": "city_square",
      "radius": 30,
@@ -457,9 +488,11 @@
       {"id": "m30.17", "char": "shmuel", "text": "אני בוכה מצחוק או צוחק מבכי? לא משנה. זה רגע של כוכבים!"},
       {"id": "m30.18", "char": "nahum", "text": "אור במגדלור. עכשיו כל ספינה תגיע הביתה בשלום. כמו שצריך."},
       {"id": "m30.19", "char": "yaakov", "text": "אני יודע הכול על כולם. אבל את זה — לא ציפיתי. כל הכבוד, צוות."},
-      {"id": "m30.20", "char": "zeev", "text": "ארבעים שנה חיכיתי לראות את האור הזה. והוא יצא מהמוסך שלי. כלומר, שלך."},
+      {"id": "m30.20", "char": "zeev", "text": "ארבעים שנה חיכיתי לראות את האור הזה. והוא יצא מהמוסך שלי. כלומר, שלך.", "byStage": {"4": {"id": "m30.20b", "char": "zeev", "text": "ארבעים שנה חיכיתי לראות את האור הזה. והוא יצא מהמוסך הקטן שלי — ומהמתחם הגדול שלכם."}}},
       {"id": "m30.21", "char": "yosef", "text": "שלנו."}
-     ]
+     ],
+     "pose": "pull",
+     "poseTime": 2.6
     }
    ],
    "reward": {"money": 5000, "unlock": ["lighthouse_on", "free_roam_after_story"]},

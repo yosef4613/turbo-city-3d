@@ -51,6 +51,7 @@ export function skytowerSite(world, log = () => {}) {
   if (best) poi.edge = best.id;
   world.poi.push(poi);
   extrasSite(world, log);
+  expoNames(world, log);
   log(`מגדל הרקיע: ${res.buildings} בניינים בגוש ${SKY.block} (מגדל ${SKY.H.toFixed(0)} מ'), יצאו ${res.trees} עצים ו-${res.lamps} פנסים מהמגרש, נכנסו ${sitePalms().length} דקלים ו-${siteLamps().length} פנסים; המקום sky_tower ליד הקשת e${poi.edge}`);
   return res;
 }
@@ -95,6 +96,25 @@ export function extrasSite(world, log = () => {}) {
   }
   log(`בנייני ציון: ${res.updated} עודכנו (התאומים), ${res.added} נוספו בסוף המערך (כיפה, גלגל), ${res.trees} עצים פונו, ${EXTRA_POI.length} מקומות`);
   return res;
+}
+
+// ---------- האצטדיון → היכל התערוכות (בהוראת המתאם): רק השמות שמוצגים; המזהים (stadium, st_sports, sports) נשארים ----------
+export const EXPO_RENAME = [['קריית הספורט', 'קריית התערוכות'], ['האצטדיון', 'היכל התערוכות'], ['אצטדיון', 'היכל התערוכות']];
+export const expoRename = (t) => { let o = t; for (const [a, b] of EXPO_RENAME) o = o.split(a).join(b); return o; };
+export function expoNames(world, log = () => {}) {
+  let n = 0;
+  const walk = (o) => {
+    if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+    if (!o || typeof o !== 'object') return;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (k === 'name' && typeof v === 'string') { const r = expoRename(v); if (r !== v) { o[k] = r; n++; } } else if (v && typeof v === 'object') walk(v);
+    }
+  };
+  for (const k of ['districts', 'areas', 'poi', 'rail', 'bus']) walk(world[k]);
+  walk(world.roads && world.roads.edges);
+  log(`היכל התערוכות: ${n} שמות הוחלפו (רובע, מקום, תחנות, קווים, רחובות)`);
+  return n;
 }
 
 // ---------- תיקון במקום של הקבצים הקיימים ----------

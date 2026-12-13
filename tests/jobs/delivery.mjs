@@ -3,7 +3,7 @@
 // שימוש: node tests/jobs/delivery.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f] [--no-shots]
 //  א) נתונים (Node): כל חנות — מותג עם לוגו (quarry/brands, city_0..2), כל חבילה — מוכרת, הקולות של side.json קיימים,
 //     הלקוחות רק גבר / בחור / ילד, שורות לכל סוג לקוח, perRank לחמש הדרגות.
-//  ב) משלוח שלם של חבילה עדינה (עוגה) שנפגעת: נסיעה לחנות → הדוכן והחבילה → ברגל: הרמה (E) → העמסה לטנדר (היא בארגז) →
+//  ב) משלוח שלם של חבילה עדינה (עוגה) שנפגעת: נסיעה לחנות → הדוכן והחבילה → ברגל: הרמה (F) → העמסה לטנדר (היא בארגז) →
 //     נהיגה פרועה ומכה (המצב יורד, המד על המסך) → חניה → הוצאה → מסירה בדלת → הלקוח (npc) יוצא, מדבר → תשלום נמוך מהמלא.
 //     שלושה צילומים (deviceScaleFactor 2): החבילה בחנות, החבילה ברכב, המסירה בדלת.
 //  ג) ביצים שנשברות → כישלון "המטען נפגע", והכול מתנקה.
@@ -224,7 +224,7 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         X.cam({ x: sh.x + fx * 3.0 - rx * 1.9, y: y + 2.0, z: sh.z + fz * 3.0 - rz * 1.9, lx: sh.x + rx * 0.3, ly: y + 1.2, lz: sh.z + rz * 0.3, fov: 50 });
         return out;
       });
-      ok('ליד הדוכן: "E — הרם את עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^E — הרם את עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
+      ok('ליד הדוכן: "F — הרם את עוגת יום הולדת", בלי עמוד אור (החץ מעל החבילה)', /^F — הרם את עוגת יום הולדת/.test(r2.obj) && !r2.target, r2.obj);
       const f1 = await shot(page, 'delivery_1_shop');
       if (f1) console.log('  צילום: ' + f1);
       const r3 = await page.evaluate(() => {
@@ -249,8 +249,8 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         out.next = X.act();
         return out;
       });
-      ok('הרמה (E): החבילה בידיים, "סחוב אל תא המטען"', r3.carry === 'cake' && /תא המטען/.test(r3.obj), `${r3.carry} · ${r3.obj}`);
-      ok('ליד תא המטען: "E — העמס לרכב"', /^E — העמס לרכב/.test(r3.obj2), r3.obj2);
+      ok('הרמה (F): החבילה בידיים, "סחוב אל תא המטען"', r3.carry === 'cake' && /תא המטען/.test(r3.obj), `${r3.carry} · ${r3.obj}`);
+      ok('ליד תא המטען: "F — העמס לרכב"', /^F — העמס לרכב/.test(r3.obj2), r3.obj2);
       ok('העמסה: החבילה בתוך מודל הטנדר (object3d), המד על המסך', r3.state === 'car' && r3.inCar && r3.meter, JSON.stringify([r3.state, r3.inCar, r3.meter]));
       ok('אחרי ההעמסה → שלב הנסיעה (צריך להיכנס לרכב)', r3.next && r3.next.type === 'dlv_drive' && r3.next.need === 'vehicle', JSON.stringify(r3.next && { t: r3.next.type, need: r3.next.need }));
       // צילום 2: החבילה בארגז הטנדר
@@ -321,9 +321,9 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
         return out;
       });
       ok('עצירה ליד הבית → שלב המסירה (לצאת מהרכב)', r5.a && r5.a.type === 'dlv_hand' && r5.a.need === 'foot', JSON.stringify(r5.a && { t: r5.a.type, need: r5.a.need }));
-      ok('הוצאה מתא המטען (E)', /^E — הוצא את עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
+      ok('הוצאה מתא המטען (F)', /^F — הוצא את עוגת יום הולדת/.test(r5.objTake) && r5.carry === 'cake', `${r5.objTake} · ${r5.carry}`);
       ok('הדלת: על קיר של בניין או חזית עומדת, עם לקוח', r5.door && r5.door.cust && ['man', 'bachur', 'boy'].includes(r5.door.customer), JSON.stringify(r5.door));
-      ok('ליד הדלת: "E — מסור ללקוח", והדלת נפתחת', /^E — מסור ללקוח/.test(r5.objGive) && r5.doorOpen > 0.5, `${r5.objGive} · פתיחה ${r5.doorBefore} → ${r5.doorOpen}`);
+      ok('ליד הדלת: "F — מסור ללקוח", והדלת נפתחת', /^F — מסור ללקוח/.test(r5.objGive) && r5.doorOpen > 0.5, `${r5.objGive} · פתיחה ${r5.doorBefore} → ${r5.doorOpen}`);
       const r6 = await page.evaluate(() => {
         const X = window.__dlv, { T, M, P } = X;
         const seq0 = (T.events(1)[0] || { seq: 0 }).seq;

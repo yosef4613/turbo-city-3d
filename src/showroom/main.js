@@ -231,8 +231,8 @@ window.__showroom = {
     });
     const rows = Math.ceil(list.length / cols);
     const W = cols * dx, D = rows * dz;
-    camera.position.set(W * 0.05, Math.max(W, D) * 0.62, -D * 0.95 - 4);
-    controls.target.set(0, 0.4, D * 0.05);
+    camera.position.set(W * 0.04, Math.max(W, D) * 0.36, -D * 1.02 - 3);
+    controls.target.set(0, 0.3, D * 0.08);
     controls.update();
     await frames(o.frames || 4);
     return gallery.length;
