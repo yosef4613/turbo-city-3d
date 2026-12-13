@@ -429,7 +429,7 @@ const X3 = {
   heavytow: {
     q: 'VS-TW-02', name: 'גרר כבד', cat: 'service', kind: 'truck', seats: 2, mass: 11000, power: 280, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.yellow, P.orange, P.pearl], tow: true,
     d: { L: 9.5, W: 2.55, H: 3.1, wb: 5.383, of: 1.425, hood: 0.317, ws: 0.369, roof: 1.794, rw: 0.021, trunk: 6.998, nose: 1.395, belt: 1.55, tail: 1.24, gc: 0.28, wd: 0.95 },
-    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['flatdeck', 'beaconAmber'] },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['flatdeck', 'beaconAmber', 'boom'] },
   },
   cabrio: {
     q: 'VH-PR-05', name: 'קבריולט יוקרה', cat: 'lux', kind: 'car', seats: 4, mass: 2000, power: 350, vmax: 75, drive: 'rwd', mu: 1.24, gears: 10, colors: [P.pearl, P.bordeaux, P.blue, P.black, P.silver],
