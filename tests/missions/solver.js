@@ -146,6 +146,9 @@ window.__solveMission = function solveMission(id, opts) {
             const sv = V.spawn('sport', { x: sx, z: sz, heading: h }) || (prev && V.get(prev) ? (V.teleport(prev, { x: sx, z: sz, heading: h }), prev) : null);
             P.teleport(sx + 3, sz, h); T.step(2); if (sv) P.enter(sv); T.step(40);
           }
+          // כביש התנופה פנוי מתנועה (במצב בדיקה בלבד): רכב AI בדרך הופך את הקפיצה לתלויה במזל (r3-companion-riders —
+          // הנוסעים האמיתיים מאריכים את m05/m07 בכמה שניות, ותנועה אחרת חסמה את הרמפה ב-m14)
+          { const TR = T.api('traffic'); if (TR && TR.clearArea) for (const k of [0, 0.5, 1]) TR.clearArea(sx + (tg.x - sx) * k, sz + (tg.z - sz) * k, 110); }
           P.teleport(sx, sz, h);
           T.input.hold('up'); T.input.hold('boost');
           for (let k = 0; k < 300 && M.active() && M.active().stepId === a.stepId; k++) { T.step(5); { const pq = P.position(); if ((pq.x - tg.x) * Math.sin(h) - (pq.z - tg.z) * Math.cos(h) > 80) break; } const pv = V.get(P.vehicle() || ''); if (pv) { const lat = (pv.x - tg.x) * Math.cos(h) + (pv.z - tg.z) * Math.sin(h); const want = h - Math.atan(lat / 35); let e = want - pv.heading; e = Math.atan2(Math.sin(e), Math.cos(e)); const far = Math.hypot(tg.x - pv.x, tg.z - pv.z) > 8; T.input[far && e < -0.03 ? 'hold' : 'release']('left'); T.input[far && e > 0.03 ? 'hold' : 'release']('right'); } }

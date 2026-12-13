@@ -69,7 +69,7 @@ function makeStretcher() {
 }
 
 // מיקום ובפנים: x,z בעולם, yaw — כיוון "הראש" של האלונקה/הדמות (heading)
-const setYaw = (o, h) => { o.rotation.y = -h; };
+const setYaw = (o, h) => { o.rotation.set(0, -h, 0); }; // (set — אחרי הנסיעה בתוך האמבולנס, עם נטייה)
 
 function buildScene(E, s, st) {
   const world = sceneGroup(E, 'job-ambulance');
@@ -148,6 +148,8 @@ function poseScene(E, st, dt) {
   for (const m of vis.medics) if (m) m.update(dt);
   if (P) P.update(dt);
   const sc = st.scene;
+  // בדרך למיון: האלונקה והפצוע בתוך תא המטופל של האמבולנס — צמודים לרכב (זזים ונוטים איתו), רואים אותם דרך החלונות
+  if (!sc && st.phase === 'transport' && inAmbulance(E, st, vis, P)) { for (const m of vis.medics) if (m) m.root.visible = false; return; }
   if (!sc) {
     vis.stretcher.visible = false;
     for (const m of vis.medics) if (m) m.root.visible = false;
@@ -180,6 +182,38 @@ function poseScene(E, st, dt) {
     setYaw(m.root, sc.kneel && st.lie ? headingOf(st.lie.x - mx, st.lie.z - mz) : sc.moveH ?? sc.h);
     m.set(sc.walking ? 'walk' : 'stand');
   });
+}
+
+// הפצוע בתוך האמבולנס (r3-companion-riders): במערכת המקומית של object3d (x ימינה, y מהקרקע, z אחורה), כמו נוסעים
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+function inAmbulance(E, st, vis, P) {
+  const V = E.api('vehicles');
+  const vid = E.pos().vid || st.ambVid;
+  const o = vid ? V.object3d(vid) : null;
+  const v = vid ? V.get(vid) : null;
+  if (!o || !v) return false;
+  st.ambVid = vid;
+  const sp = V.spec(v.type) || { len: 6, h: 2.6 };
+  const seat = V.seat(vid, 'passenger');
+  const floor = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1.0);
+  const lz = (sp.len || 6) / 2 - 1.45, lx = 0.18;
+  o.updateMatrixWorld();
+  _m4.copy(o.matrixWorld);
+  o.getWorldQuaternion(_q);
+  _q.multiply(_flip); // הכרית (והראש) אל חזית הרכב
+  const S = vis.stretcher;
+  S.visible = true;
+  // האלונקה מקופלת (גובה הרגליים קטן יותר בתוך הרכב): 0.72 → ‎~0.5 — מורידים אותה
+  _v.set(lx, floor - 0.22, lz).applyMatrix4(_m4);
+  S.position.copy(_v);
+  S.quaternion.copy(_q);
+  if (P) {
+    P.root.visible = true;
+    _v.set(lx, floor - 0.22 + 0.72, lz).applyMatrix4(_m4);
+    P.root.position.copy(_v);
+    P.root.quaternion.copy(_q);
+  }
+  return true;
 }
 
 // נקודות סביב האמבולנס: מאחוריו (A) ובתוכו (IN)

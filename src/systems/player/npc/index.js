@@ -10,8 +10,12 @@ import { buildNpc, setNpcFill } from './build.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
 import { createDirector } from './converse.js';
+import { createRiders } from './riders.js';
+import { createCompanion } from './companion.js';
 
 const VIS_R = 60, VIS_H = 4; // נראות (מטרים) + היסטרזיס
+const VIS_RIDE = 45;
+const RIDE_LOD_R = 3.2; // ברכב: LOD0 רק כשהמצלמה עד 3.2 מ' ממנו // יושב ברכב: רואים אותו רק דרך החלון — מעבר לזה לא מציירים (r3-companion-riders, ביצועים)
 const LOD_R = 14, LOD_H = 2.5;
 const WALK_SPEED = 1.2;
 const TURN_RATE = 2.4; // רד'/ש — סיבוב הגוף
@@ -38,6 +42,8 @@ export function createNpc(ctx) {
   const root = new THREE.Group();
   root.name = 'npc';
   const tmpV = new THREE.Vector3(), tmpH = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), AXY = new THREE.Vector3(0, 1, 0);
+  const carTmp = {};
   const B = { x: 0, y: 0, z: 0 };
 
   const R = () => ctx.api('render');
@@ -47,6 +53,7 @@ export function createNpc(ctx) {
   const A = () => ctx.api('audio');
   const U = () => ctx.api('ui');
   const V = () => ctx.api('vehicles');
+  const M = () => ctx.api('missions');
 
   function ground(x, z) {
     const w = W();
@@ -147,6 +154,44 @@ export function createNpc(ctx) {
     return out;
   }
 
+  // ---------- נוסעים ברכב (riders.js) והחבר לדרך (companion.js) ----------
+  const riders = createRiders({ V, ground: (x, z) => ground(x, z), playerPos: () => P().position(), despawn: (id) => despawn(id) });
+  // מי שיושב במושב בעדיפות נמוכה (החבר) מפנה אותו לנוסע: עובר אחורה, ואם אין — יוצא ומחכה בצד
+  function bump(hid, pri) {
+    const h = npcs.get(hid);
+    if (!h || !h.rider || h.rider.pri >= pri) return false;
+    if (riders.swapTo(h, ['rearL', 'rearM', 'rearR']) || riders.retarget(h, ['rearL', 'rearM', 'rearR'])) { if (hid === companionId()) comp.note('move'); return true; }
+    riders.alight(h, { stay: true, despawn: false });
+    riders.releaseNow(h);
+    if (hid === companionId()) comp.note('wait');
+    return true;
+  }
+  const companionId = () => 'yoni';
+  // הממשק הפנימי של החבר (על הרשומות עצמן)
+  const CN = {
+    spawn: (id, pose) => spawn(id, pose),
+    get: (id) => npcs.get(id) || null,
+    despawn: (id) => despawn(id),
+    talk: (id, on) => { const n = npcs.get(id); if (n) talk(n, on); },
+    board: (id, opts) => { const n = npcs.get(id); return n ? riders.board(n, opts || {}, bump) : null; },
+    alight: (id, opts) => { const n = npcs.get(id); return n ? riders.alight(n, opts || {}) : false; },
+    riding: (id) => { const n = npcs.get(id); return n ? n.rider || null : null; }, // הרשומה עצמה (vid, phase) — בלי הקצאה
+    rider: (id, v) => { const n = npcs.get(id); if (n && v === null && n.rider) riders.drop(n); },
+    follow: (id, fn) => api.follow(id, fn),
+    freeSeat: (vid) => riders.freeSeat(vid, 'any'),
+    stand: (id) => { const n = npcs.get(id); if (n) { n.drive = null; if (!n.follow && !n.rider && n.state !== 'sit') n.anim.set('stand'); } },
+    walkToward: (id, x, z, speed) => { const n = npcs.get(id); if (!n) return false; n.drive = { x, z, dir: null, speed }; return n.driveOk !== false; },
+    walkDir: (id, h, speed) => { const n = npcs.get(id); if (n) n.drive = { x: 0, z: 0, dir: h, speed }; },
+    lookPlayer: (id) => { const n = npcs.get(id); if (n) { n.look3 = null; n.lookPlayer = Math.max(n.lookPlayer, 0.5); n.lookNear = true; } },
+    look: (id, x, y, z) => { const n = npcs.get(id); if (n) { n.lookPlayer = 0; n.look3 = n.look3 || { x: 0, y: 0, z: 0 }; n.look3.x = x; n.look3.y = y; n.look3.z = z; } },
+    point: (id, on) => { const n = npcs.get(id); if (n && n.anim.point) n.anim.point(on, n.rider && n.rider.seat && n.rider.seat.x < 0 ? 'L' : 'R'); },
+  };
+  const comp = createCompanion({
+    V, P, W, M, A, N: CN,
+    data: (f) => ctx.data.json(f),
+    conversing: () => director.active(),
+  });
+
   // ---------- יצירה, הצבה, ניקוי ----------
   function place(n, pose) {
     n.x = n.px = pose.x; n.z = n.pz = pose.z;
@@ -202,6 +247,7 @@ export function createNpc(ctx) {
     const n = npcs.get(id);
     if (!n) return false;
     if (director.active() === id) director.cancel();
+    if (n.rider) riders.drop(n);
     clearProps(n);
     root.remove(n.group);
     n.b.dispose();
@@ -366,13 +412,75 @@ export function createNpc(ctx) {
     return d;
   }
 
+  // pose של נוסע במערכת המקומית של הרכב: המיקום בעולם (לנראות ולמבט) לפי מצב הסימולציה; הציור — לפי object3d
+  function applyLocal(n, q) {
+    const Va = V();
+    const v = Va.getInto ? Va.getInto(q.vid, carTmp) : Va.get(q.vid);
+    if (!v) return false;
+    const rd = n.ride || (n.ride = { vid: null, lx: 0, ly: 0, lz: 0, lh: 0, belt: false });
+    rd.vid = q.vid; rd.lx = q.lx; rd.ly = q.ly; rd.lz = q.lz; rd.lh = q.lh || 0; rd.belt = !!q.belt;
+    const s = Math.sin(v.heading), c = Math.cos(v.heading);
+    n.x = v.x + q.lx * c - q.lz * s; n.z = v.z + q.lx * s + q.lz * c;
+    n.y = (Number.isFinite(v.y) ? v.y : ground(v.x, v.z)) + q.ly;
+    n.h = wrapAngle(v.heading + rd.lh);
+    n.walk = null; n.turnTo = null;
+    if (n.state !== 'sit') n.state = 'sit';
+    n.anim.set('sit');
+    n.fstate = 'sit';
+    return true;
+  }
   function stepNpc(n, dt) {
     n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h;
+    const wasRide = !!(n.ride && n.ride.vid);
+    let local = false;
+    // נוסע (riders.js): הולך אל הרכב, נכנס, יושב, יוצא — קוד אחד לכולם
+    if (n.rider) {
+      const q = riders.step(n, dt, n.rq || (n.rq = {}));
+      if (q && q.vid) local = applyLocal(n, q);
+      else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
+        n.walk = null; n.turnTo = null; n.drive = null;
+        n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
+        n.y = Number.isFinite(q.y) ? q.y : ground(q.x, q.z);
+        const s = q.state === 'sit' || q.state === 'walk' ? q.state : 'stand';
+        n.state = s === 'sit' ? 'sit' : 'stand';
+        n.anim.set(s);
+        if (s === 'walk') n.anim.setWalk(q.speed || WALK_SPEED);
+        n.fstate = s;
+      }
+    }
+    if (!local && n.ride) n.ride.vid = null;
+    // ברכב: ידיים על הירכיים וגב למשענת (גם בכניסה וביציאה); החגורה — רק כשיושבים
+    const inCar = local || !!(n.rider && n.rider.phase !== 'walk' && n.rider.phase !== 'out' && n.rider.phase !== 'leave' && n.rider.phase !== 'stood');
+    if (n.anim.setSeat && inCar !== !!n.carSeat) { n.carSeat = inCar; n.anim.setSeat(inCar ? 'car' : 'chair'); }
+    if (wasRide !== local) { n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h; }
+    // הליכה מכוונת (החבר שהולך אחרי יוסף): אל נקודה או בכיוון, במהירות נתונה; נחסם — עוצרים
+    n.driving = false;
+    if (n.drive && !n.rider && !n.follow) {
+      const dv = n.drive;
+      n.drive = null;
+      n.driving = true;
+      let want, d = 1;
+      if (dv.dir !== null && dv.dir !== undefined) want = dv.dir;
+      else { const dx = dv.x - n.x, dz = dv.z - n.z; d = Math.hypot(dx, dz); want = headingOf(dx, dz); }
+      if (d < 0.1) { n.anim.set('stand'); n.driveOk = true; }
+      else {
+        const rel = wrapAngle(want - n.h);
+        n.h = wrapAngle(n.h + clamp(rel, -TURN_RATE * 2 * dt, TURN_RATE * 2 * dt));
+        const sp = dv.speed * clamp(Math.cos(rel) * 1.3, 0.15, 1) * clamp(d / 0.5 + 0.2, 0, 1);
+        const nx = n.x + Math.sin(n.h) * sp * dt, nz = n.z - Math.cos(n.h) * sp * dt;
+        if (spotFree(env, nx, nz, n.h, [0, 0.3], 0.12)) { n.x = nx; n.z = nz; n.y = ground(nx, nz); n.driveOk = true; }
+        else { n.driveOk = false; n.blockT = (n.blockT || 0) + dt; }
+        n.walk = null; n.turnTo = null;
+        if (n.state === 'sit') n.state = 'stand';
+        n.anim.set('walk'); n.anim.setWalk(Math.max(0.6, sp));
+      }
+    }
     // מעקב (follow): מי שקרא קובע כל צעד את המקום, הכיוון והמצב — למשל נוסע שהולך אל הרכב ויושב בו
-    if (n.follow) {
+    if (n.follow && !n.rider) {
       let q = null;
       try { q = n.follow(); } catch { q = null; }
-      if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
+      if (q && q.vid) applyLocal(n, q);
+      else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
         n.walk = null; n.turnTo = null;
         n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
         n.y = Number.isFinite(q.y) ? q.y : ground(q.x, q.z);
@@ -413,7 +521,7 @@ export function createNpc(ctx) {
         const want = headingOf(dx, dz);
         const rel = wrapAngle(want - n.h);
         const lim = n.focus ? TURN_LIMIT_TALK : TURN_LIMIT;
-        if (n.state !== 'sit' && !n.walk && !n.follow && Math.abs(rel) > lim) n.turnTo = want;
+        if (n.state !== 'sit' && !n.walk && !n.follow && !n.rider && !n.drive && Math.abs(rel) > lim) n.turnTo = want;
         yaw = -clamp(rel, -1.1, 1.1); // anim: חיובי = שמאלה
         pitch = clamp(Math.atan2(ty - eyeY(n), hd), -0.5, 0.5);
       }
@@ -426,7 +534,7 @@ export function createNpc(ctx) {
     }
     n.anim.setLook(yaw, pitch);
     // סיבוב הגוף אל המטרה (חלק: מאיץ ומאט)
-    if (n.turnTo !== null && !n.walk && !n.follow) {
+    if (n.turnTo !== null && !n.walk && !n.follow && !n.rider) {
       const dh = wrapAngle(n.turnTo - n.h);
       const ad = Math.abs(dh);
       if (ad < 0.01) { n.h = n.turnTo; n.turnTo = null; }
@@ -437,10 +545,46 @@ export function createNpc(ctx) {
     }
     // נראות ו-LOD
     const d = viewDist(n);
-    n.visible = n.visible ? d < VIS_R + VIS_H : d < VIS_R;
+    const vr = n.ride && n.ride.vid ? VIS_RIDE : VIS_R;
+    n.visible = n.visible ? d < vr + VIS_H : d < vr;
     if (n.focus) n.lod = 0;
-    else n.lod = n.lod === 0 ? (d > LOD_R + LOD_H ? 1 : 0) : (d < LOD_R ? 0 : 1);
+    else if (n.ride && n.ride.vid) {
+      // יושב ברכב: הפירוט המלא רק כשהמצלמה ממש לידו (מבט מבפנים); מבחוץ, דרך החלון — LOD1 (‎~‎14 קריאות ו-‎76k משולשים פחות)
+      const cam = R().camera ? R().camera() : null;
+      const cd = cam ? Math.hypot(cam.position.x - n.x, cam.position.y - n.y - 1, cam.position.z - n.z) : d;
+      n.lod = n.lod === 0 ? (cd > RIDE_LOD_R + 0.5 ? 1 : 0) : (cd < RIDE_LOD_R ? 0 : 1);
+    } else n.lod = n.lod === 0 ? (d > LOD_R + LOD_H ? 1 : 0) : (d < LOD_R ? 0 : 1);
+    // בתוך רכב — בלי צל (הוא ממילא בצל של הגג; חוסך את מעבר הצל)
+    const rideNow = !!(n.ride && n.ride.vid);
+    if (rideNow !== !!n.noShadow) { n.noShadow = rideNow; n.group.traverse((o) => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = rideNow ? false : o.userData.cs0; } }); }
     if (n.visible) n.anim.update(dt);
+  }
+
+  // ---------- חגורת הבטיחות (רק מי שיושב ברכב): רצועה אלכסונית מהכתף שבצד הדלת אל המותן, ורצועת מותניים ----------
+  let beltGeo = null, beltMat = null;
+  function makeBelt(n) {
+    if (!beltGeo) { beltGeo = new THREE.BoxGeometry(1, 1, 1); beltMat = new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.85, metalness: 0 }); }
+    const k = (n.height || 1.78) / 1.78;
+    const side = n.rider && n.rider.seat && n.rider.seat.x < 0 ? -1 : 1;
+    const belly = (n.look && n.look.build && n.look.build.belly) || 0;
+    const g = new THREE.Group();
+    g.name = 'npc-belt';
+    const strap = (a, b, w) => {
+      const m = new THREE.Mesh(beltGeo, beltMat);
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+      m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(dx / len, dy / len, dz / len));
+      m.scale.set(w, 0.008, len);
+      m.castShadow = false; m.receiveShadow = false;
+      g.add(m);
+    };
+    const fz = -0.085 - belly * 0.1;
+    strap([side * 0.16, 1.0, -0.06], [-side * 0.13, 0.6, fz], 0.05);
+    strap([-side * 0.17, 0.585, fz + 0.01], [side * 0.17, 0.585, fz + 0.01], 0.05);
+    g.scale.setScalar(k);
+    g.visible = false;
+    n.group.add(g);
+    return g;
   }
 
   // ---------- ציור ----------
@@ -452,8 +596,22 @@ export function createNpc(ctx) {
     }
     if (!n.visible) return;
     if (n.lodShown !== n.lod) { n.b.setLod(n.lod); n.lodShown = n.lod; }
-    g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha), lerp(n.pz, n.z, alpha));
-    g.rotation.y = -angleLerp(n.ph, n.h, alpha);
+    const rd = n.ride;
+    const o = rd && rd.vid ? V().object3d(rd.vid) : null;
+    if (o) {
+      // יושב ברכב: צמוד למושב לפי האובייקט המצויר של הרכב (כמו יוסף — player/index.js placeCharacter), כולל נטייה
+      o.updateMatrixWorld();
+      tmpV.set(rd.lx, rd.ly, rd.lz).applyMatrix4(o.matrixWorld);
+      g.position.copy(tmpV);
+      o.getWorldQuaternion(tmpQ);
+      g.quaternion.copy(tmpQ).multiply(tmpQ2.setFromAxisAngle(AXY, -rd.lh));
+    } else {
+      g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha), lerp(n.pz, n.z, alpha));
+      g.rotation.set(0, -angleLerp(n.ph, n.h, alpha), 0);
+    }
+    const belt = !!(o && rd.belt);
+    if (belt && !n.belt) n.belt = makeBelt(n);
+    if (n.belt && n.belt.visible !== belt) n.belt.visible = belt;
     n.anim.apply();
     const st = n.studio;
     if (st) {
@@ -514,6 +672,28 @@ export function createNpc(ctx) {
       if (!n.follow) { n.fstate = null; n.anim.set(n.state); }
       return true;
     },
+    // ---- נוסעים ברכב (riders.js) — קוד אחד למונית, לאמבולנס, לסיפור ולמשימות הצד ----
+    // board(id, {vid, seat?:'front'|'rear'|id, speed?, hurt?, kid?, instant?, priority?}) → מזהה המושב או null.
+    // הדמות הולכת אל הדלת, הדלת נפתחת, נכנסת ויושבת (חגורה), וזזה עם הרכב. החבר לדרך מפנה מקום (עובר אחורה / יוצא)
+    board(id, opts) {
+      const n = npcs.get(id);
+      if (!n || !opts) return null;
+      n.follow = null; n.walk = null; n.drive = null;
+      return riders.board(n, opts, bump);
+    },
+    // alight(id, {out?:{x,z}, leaveH?, stay?, despawn?}) — יוצאת בדלת, צעד אל המדרכה, והולכת לדרכה (ונעלמת רחוק — despawn ברירת מחדל)
+    alight(id, opts) {
+      const n = npcs.get(id);
+      return n ? riders.alight(n, opts || {}) : false;
+    },
+    // {vid, seat, phase:'walk'|'enter'|'in'|'swap'|'exit'|'out'|'stood'|'leave'} | null
+    riding(id) { const n = npcs.get(id); return n ? riders.info(n) : null; },
+    unride(id) { const n = npcs.get(id); if (!n || !n.rider) return false; riders.drop(n); return true; },
+    seats: (vid) => riders.seatsInfo(vid),
+    point(id, on) { const n = npcs.get(id); if (!n || !n.anim.point) return false; n.anim.point(on); return true; },
+    companion: (cmd) => comp.api(cmd),
+    // המראה של דמות סיפור (npc_looks.json) — לנוסע שהוא דמות מוכרת (שמואל בצעד deliver)
+    lookOf: (id) => looks[id] || null,
     walkTo(id, x, z) {
       const n = npcs.get(id);
       if (!n || n.state === 'sit' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
@@ -536,7 +716,8 @@ export function createNpc(ctx) {
       const n = npcs.get(id);
       if (!n) return null;
       return {
-        id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk ? 'walk' : n.follow && n.fstate ? n.fstate : n.state, talking: n.talking,
+        id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk || (n.driving && n.driveOk) ? 'walk' : (n.follow || n.rider) && n.fstate ? n.fstate : n.state, talking: n.talking,
+        ride: n.ride && n.ride.vid ? n.ride.vid : null, rider: riders.info(n), belt: !!(n.belt && n.belt.visible), pointing: n.anim.pointing ? n.anim.pointing() : false,
         waving: n.anim.waving ? n.anim.waving() : false, gesture: n.anim.gesturing ? n.anim.gesturing() : null,
         lod: n.lod, visible: n.visible, triangles: (n.b.triangles || []).slice(), prop: n.prop ? n.prop.kind : null,
         vid: n.prop ? n.prop.vid : null, poi: n.sceneInfo ? n.sceneInfo.poi : null, onAir: n.studio ? n.studio.onAir() : null,
@@ -545,8 +726,9 @@ export function createNpc(ctx) {
   };
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
-  const onVoiceEnd = (e) => director.onVoiceEnd(e);
-  const onVoiceStart = (e) => director.onVoiceStart(e);
+  const onVoiceEnd = (e) => { director.onVoiceEnd(e); comp.onVoiceEnd(e); };
+  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); };
+  const onMStart = (e) => comp.onMission('started', e), onMDone = (e) => comp.onMission('completed', e), onMFail = (e) => comp.onMission('failed', e);
 
   return {
     async init() {
@@ -559,6 +741,8 @@ export function createNpc(ctx) {
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
       ctx.on('audio:voice-start', onVoiceStart);
+      ctx.on('mission:started', onMStart); ctx.on('mission:completed', onMDone); ctx.on('mission:failed', onMFail);
+      await comp.init();
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
@@ -571,7 +755,9 @@ export function createNpc(ctx) {
     },
     update(dt) {
       if (warm) { const w = warm; warm = null; root.remove(w.root); if (w.dispose) { try { w.dispose(); } catch { /* */ } } }
+      try { comp.update(dt); } catch (e) { if (!comp.err) { comp.err = true; console.warn('companion', e); } }
       for (let i = 0; i < arr.length; i++) stepNpc(arr[i], dt);
+      riders.flushDoors();
       director.update(dt);
     },
     frame(alpha) {
@@ -582,12 +768,14 @@ export function createNpc(ctx) {
       setNpcFill(0.04 + 0.2 * dark + (director.active() ? 0.04 + 0.06 * dark : 0));
       for (let i = 0; i < arr.length; i++) drawNpc(arr[i], a);
     },
+    save: () => ({ companion: comp.save() }),
+    load(s) { if (s && s.companion) comp.load(s.companion); },
     snapshot() {
-      const out = { conversing: director.active(), convo: director.state(), count: arr.length, npcs: {} };
+      const out = { conversing: director.active(), convo: director.state(), count: arr.length, npcs: {}, companion: comp.api() };
       for (const n of arr) {
         const a = n.anim.snapshot ? n.anim.snapshot() : null;
         out.npcs[n.id] = {
-          x: r3(n.x), y: r3(n.y), z: r3(n.z), h: r3(n.h), state: n.walk ? 'walk' : n.state, talking: n.talking, lod: n.lod, visible: n.visible,
+          x: r3(n.x), y: r3(n.y), z: r3(n.z), h: r3(n.h), state: n.walk ? 'walk' : n.state, talking: n.talking, lod: n.lod, visible: n.visible, ride: n.ride && n.ride.vid ? n.ride.vid : null, rider: riders.info(n),
           tris: (n.b.triangles || [])[0] || 0, prop: n.prop ? n.prop.kind : null, t: a ? a.t : null,
         };
       }
@@ -599,6 +787,7 @@ export function createNpc(ctx) {
       ctx.off && ctx.off('core:system-fallback', reAdd);
       ctx.off && ctx.off('audio:voice-end', onVoiceEnd);
       ctx.off && ctx.off('audio:voice-start', onVoiceStart);
+      if (ctx.off) { ctx.off('mission:started', onMStart); ctx.off('mission:completed', onMDone); ctx.off('mission:failed', onMFail); }
       R().remove(root);
     },
     api,
