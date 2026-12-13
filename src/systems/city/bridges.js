@@ -4,6 +4,7 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { isWater as terrainWater, inRiver, RIVER_LEVEL, SEA_LEVEL } from '../../shared/terrain.js';
 import { CURB_H, ROAD_LIFT } from './roads.js';
+import { buildRailV2 } from './rail.js';
 
 // (סבב 5) פרופיל הסיפון — גשרים גבוהים עם מרווח שיט. לכל "שרשרת" (גשר רטוב + הגישות שלו עד הצומת האמיתי הראשון):
 //  · דרישה מעל המים: פני המים + עומק הקורה (0.45 מ' בגדה, מתעבה עד D) + 0.4 מ'; ובתעלת השיט — עוד 'clear' לסוג הגשר.
@@ -606,13 +607,15 @@ function bridgeLamps(q, g, env, type) {
   }
 }
 
-// ---------- המסילה המוגבהת ----------
+// ---------- המסילה המוגבהת (גרסה 1 — לעולם ישן בלי פרופיל; גרסה 2 ב-city/rail.js) ----------
 export const RAIL_DECK = 9;
 export function railY(H, x, z) { return Math.max(H(x, z), 0.3) + RAIL_DECK; }
 
 export function buildRail(world, env) {
   const rail = world.rail;
   if (!rail || !Array.isArray(rail.loop) || rail.loop.length < 3) return null;
+  // (r3-rail) גרסה 2: פרופיל גובה, עמודים מחוץ לכבישים, קטעים על הקרקע, תחנות אמיתיות — city/rail.js
+  if (rail.version === 2 && Array.isArray(rail.y)) return buildRailV2(world, env);
   const pts = rail.loop;
   const n = pts.length;
   const concrete = col('#D8D3CA'), dark = col('#6B6F73'), steel = col('#8E9499');

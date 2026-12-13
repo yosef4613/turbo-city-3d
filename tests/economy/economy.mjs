@@ -135,7 +135,7 @@ try {
     ok('גרר: תשלום מינימלי לפי המרחק', r.quote.pay >= 150 + 200, JSON.stringify(r.quote));
     ok('מירוץ: מקום שני — חצי פרס', r.racing.pay === 400, r.racing.pay);
     ok('שמירה וטעינה של הליבה', r.saved && r.loaded && r.afterLoad === r.afterJob, `${r.afterLoad}`);
-    ok('garageView מלא', r.view && r.view.upgrades.length === 4 && r.view.paints.length >= 12 && r.view.vehicles.length === 12);
+    ok('garageView מלא', r.view && r.view.upgrades.length === 4 && r.view.paints.length >= 12 && r.view.vehicles.length >= 12, `${r.view.vehicles.length} רכבים בקטלוג`); // r3-car-types: הקטלוג גדל (50)
     ok('היסטוריה עם סיבות', r.hist.length > 0 && r.hist[0].reason, JSON.stringify(r.hist[0]));
     ok('[?test] אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
