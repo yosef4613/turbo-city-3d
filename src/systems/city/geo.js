@@ -39,21 +39,35 @@ export class Geo {
     F[i2] = fu; F[i2 + 1] = fv;
     Q[i4] = k; Q[i4 + 1] = s; Q[i4 + 2] = fh; Q[i4 + 3] = ex;
   }
+  // קודקוד מנקודה [x,y,z] ומקואורדינטת חזית [u,v] (r3-buildings-gfx: בלי פירוק מערכים ובלי בדיקת קיבולת לכל קודקוד —
+  // שכבת הפרטים נבנית תוך כדי נסיעה, וזה החלק החם שלה)
+  _pv(p, f, nx, ny, nz, r, g, b, k, s, fh, ex) {
+    const i = this.count++;
+    const i3 = i * 3, i2 = i * 2, i4 = i * 4;
+    const P = this.p, N = this.n, C = this.c, F = this.f, Q = this.q;
+    P[i3] = p[0]; P[i3 + 1] = p[1]; P[i3 + 2] = p[2];
+    N[i3] = nx; N[i3 + 1] = ny; N[i3 + 2] = nz;
+    C[i3] = r; C[i3 + 1] = g; C[i3 + 2] = b;
+    F[i2] = f[0]; F[i2 + 1] = f[1];
+    Q[i4] = k; Q[i4 + 1] = s; Q[i4 + 2] = fh; Q[i4 + 3] = ex;
+  }
   // מרובע: ארבע נקודות (a,b,c,d) נגד כיוון השעון כשמסתכלים מהצד של הנורמל
   quad(a, b, c, d, nrm, col, fa, fb, fc, fd, par) {
-    const [nx, ny, nz] = nrm, [r, g, bl] = col, [k, s, fh, ex] = par;
-    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
-    this.v(b[0], b[1], b[2], nx, ny, nz, r, g, bl, fb[0], fb[1], k, s, fh, ex);
-    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
-    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
-    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
-    this.v(d[0], d[1], d[2], nx, ny, nz, r, g, bl, fd[0], fd[1], k, s, fh, ex);
+    while (this.count + 6 > this.cap) this.grow();
+    const nx = nrm[0], ny = nrm[1], nz = nrm[2], r = col[0], g = col[1], bl = col[2], k = par[0], s = par[1], fh = par[2], ex = par[3];
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(b, fb, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(d, fd, nx, ny, nz, r, g, bl, k, s, fh, ex);
   }
   tri(a, b, c, nrm, col, fa, fb, fc, par) {
-    const [nx, ny, nz] = nrm, [r, g, bl] = col, [k, s, fh, ex] = par;
-    this.v(a[0], a[1], a[2], nx, ny, nz, r, g, bl, fa[0], fa[1], k, s, fh, ex);
-    this.v(b[0], b[1], b[2], nx, ny, nz, r, g, bl, fb[0], fb[1], k, s, fh, ex);
-    this.v(c[0], c[1], c[2], nx, ny, nz, r, g, bl, fc[0], fc[1], k, s, fh, ex);
+    while (this.count + 3 > this.cap) this.grow();
+    const nx = nrm[0], ny = nrm[1], nz = nrm[2], r = col[0], g = col[1], bl = col[2], k = par[0], s = par[1], fh = par[2], ex = par[3];
+    this._pv(a, fa, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(b, fb, nx, ny, nz, r, g, bl, k, s, fh, ex);
+    this._pv(c, fc, nx, ny, nz, r, g, bl, k, s, fh, ex);
   }
   // משולש עם נורמל מחושב (כיוון לפי סדר הנקודות)
   triAuto(a, b, c, col, par, fa = [0, 0], fb = [0, 0], fc = [0, 0]) {
