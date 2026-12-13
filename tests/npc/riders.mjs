@@ -85,7 +85,7 @@ try {
       k++;
       if (!vid) continue;
       const sp = V.spec(t);
-      out[t] = { kind: sp.kind, n: sp.seats, seats: N.seats(vid).map((s) => s.id), front: N.seats(vid)[0] || null, len: sp.len, w: sp.w };
+      out[t] = { kind: sp.form === 'bike' ? 'bike' : sp.kind, form: sp.form || null, n: sp.seats, seats: N.seats(vid).map((s) => s.id), front: N.seats(vid)[0] || null, len: sp.len, w: sp.w };
       V.despawn(vid);
     }
     return out;
@@ -100,6 +100,8 @@ try {
   const inside = Object.entries(seats).filter(([, s]) => s.front && (Math.abs(s.front.x) > s.w / 2 || Math.abs(s.front.z) > s.len / 2));
   ok(`המושב הקדמי בתוך המרכב בכל ${Object.keys(seats).length} הדגמים`, !inside.length, inside.map(([t]) => t).join(','));
   const two = Object.entries(seats).filter(([, s]) => ['bike', 'moto', 'motorcycle', 'motorbike', 'scooter'].includes(s.kind));
+  const atv = Object.entries(seats).filter(([, s]) => s.form === 'atv');
+  if (atv.length) ok('טרקטורון: בלי נוסע', atv.every(([, s]) => !s.seats.length), atv.map(([t]) => t).join(','));
   if (two.length) ok('דו־גלגלי: הנוסע מאחורי הנהג (pillion)', two.every(([, s]) => s.seats.includes('pillion')), two.map(([t]) => t).join(','));
   else console.log('· אין עדיין דו־גלגליים במשחק — הקוד מוכן (pillion) לכשיתווספו');
 

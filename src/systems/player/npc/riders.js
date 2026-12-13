@@ -2,7 +2,7 @@
 // נוסעי משימות הצד, והחבר לדרך (יוני). הדמות הולכת אל הדלת, הדלת נפתחת, היא נכנסת, יושבת ונראית דרך החלון כל
 // הנסיעה (צמודה למושב במערכת המקומית של הרכב — זזה איתו בדיוק, גם בנטייה ובקפיצה), וביעד יוצאת והולכת לדרכה.
 // מהמשחק הקודם (turbo-city, parts/074zf_doors ‏drTaxiDoor): הנוסע נכנס ויוצא בדלת שבצד המדרכה (ימין).
-// המושבים: vehicles.seats(vid) אם קיים (החוזה שהתבקש ממכונה 22 — לכל דגם), אחרת מחושבים מ-seat(vid,'passenger') ומה-spec:
+// המושבים: vehicles.seats(vid) אם קיים (החוזה של מכונה 22, ענף r3-car-types — לכל דגם; דו־גלגלי: spec.form 'bike' → pillion), אחרת מחושבים מ-seat(vid,'passenger') ומה-spec:
 //   front — ליד הנהג · rearR / rearL / rearM — מאחור (אורך מעל 4 מ' ויותר משני מושבים) · pillion — מאחורי הנהג בדו־גלגלי.
 // הכוריאוגרפיה (זמנים כמו בעבודת המונית — jobs/taxi.js, שעברה לכאן):
 //   walk  — הליכה אל הדלת (מקיפים את הרכב מלפנים/מאחור אם באים מצד הנהג) · enter — 1.35 שנ': פתיחה 0–0.35, כניסה,
@@ -48,7 +48,9 @@ export function createRiders(sys) {
         const y = Number.isFinite(s.y) ? s.y : 0.3;
         out.push({ id: String(s.id), x: s.x, y, z: s.z, eyeY: s.eye && Number.isFinite(s.eye.y) ? s.eye.y : y + 1.05, door: s.door === 'left' || s.door === 'right' ? s.door : null, saddle: s.id === 'pillion' });
       }
-    } else if (TWO_WHEEL.has(sp.kind)) {
+    } else if (sp.form === 'atv') {
+      // טרקטורון — רק הנהג (r3-car-types: spec.form)
+    } else if (TWO_WHEEL.has(sp.kind) || sp.form === 'bike') {
       const d = V.seat(vid, 'driver');
       if (d) out.push({ id: 'pillion', x: 0, y: d.y + 0.06, z: d.z + 0.5, eyeY: (d.eye && Number.isFinite(d.eye.y) ? d.eye.y : d.y + 1.1) + 0.06, door: null, saddle: true });
     } else {
