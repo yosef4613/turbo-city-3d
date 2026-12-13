@@ -12,6 +12,7 @@ import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoads, buildRoads } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
 import { buildBuildings } from './buildings.js';
+import { withHanukkah } from './hanukkah.js'; // חנוכה בעיר (גרסה 2)
 import { buildLandmarks } from './landmarks.js';
 import { buildAreas, buildBlocks } from './areas.js';
 import { buildProps } from './props.js';
@@ -374,6 +375,8 @@ export default function create() {
   const api = {
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
+    hanukkah: () => (lm && lm.hanukkah ? lm.hanukkah.snapshot() : { active: false, night: 0 }),
+    hanukkahSpots: (x, z, r) => (lm && lm.hanukkah && lm.hanukkah.spotsNear ? lm.hanukkah.spotsNear(x, z, r) : []),
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1075,6 +1078,7 @@ export default function create() {
       lm = buildLandmarks(world, env);
       lm = (await import('./airport/index.js')).withAirport(lm, { world, env, ctx }); // שדה התעופה החי (סבב 3)
       lm = (await import('./brands/index.js')).withBrands(lm, { world, env, ctx }); // המותגים: ספורט, שלטים, עטיפות (סבב 4)
+      lm = withHanukkah(lm, { world, env, ctx }); // חנוכה: חנוכיות בחלונות וחנוכייה בכיכר (גרסה 2)
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);

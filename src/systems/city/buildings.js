@@ -51,7 +51,7 @@ function pickPal(list, r) {
 const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
 
 // סגנון → פרמטרים: kind (שיידר), bay (רוחב מפרץ), flH (גובה קומה), roof, palette
-const STYLE = {
+export const STYLE = {
   tower: { kind: K.CURTAIN, bay: 1.6, flH: 3.7, roof: 'flat', pal: 'glass', ex: 0, crown: true },
   glass: { kind: K.CURTAIN, bay: 1.5, flH: 3.6, roof: 'flat', pal: 'glass', ex: 1 },
   office: { kind: K.RIBBON, bay: 3.0, flH: 3.6, roof: 'flat', pal: 'concrete' },

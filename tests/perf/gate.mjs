@@ -2,6 +2,7 @@
 // שער הביצועים הקבוע (סבב 4, יעד 45 fps על Intel HD 620) — כל מכונה מריצה לפני ואחרי שינוי.
 // node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01]
 //   ‏--q medium — איכות אחרת · ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
+//   ‏TC3D_QUERY — פרמטרים נוספים לכתובת (למשל &hanukkah=8 — חנוכה בעיר)
 //
 // מסלול נסיעה קבוע באיכות low (ברירת המחדל במחשב של הבעלים), ביום (12:00) ובלילה (22:00):
 //   מרכז העסקים (city_square) → העיר העתיקה (old_town_market) → הגשר התלוי (river_bridge_suspension) → הנמל (port_containers)
@@ -71,7 +72,7 @@ for (const tod of TODS) {
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await page.goto(server.url + `?test&rq=${Q}&tod=${tod}`);
+  await page.goto(server.url + `?test&rq=${Q}&tod=${tod}${process.env.TC3D_QUERY || ''}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   if (calibMs == null) calibMs = await calibrate(page);
   const r = await page.evaluate(async ({ STOPS, STEPS, NAMES }) => {
