@@ -432,12 +432,14 @@ export function createHouse8(env) {
     info() {
       if (!layout) return null;
       const c = toW((layout.cx0 + layout.cx1) / 2, -1);
-      const s0 = layout.stalls[0], pk = s0 ? toW(s0.x, s0.z) : null;
+      // החניה ליד הדלת (רכב שעוצר מול הבית — כמו החניה של בית השכן): על הדשא ליד מדרגות הכניסה
+      const dl = built.doors.find((q) => q.main) || built.doors[0];
+      const pk = dl ? toW(dl.x + 3.7, dl.out.z + 0.4) : null;
       return {
         x: round(c.x), z: round(c.z), base: round(Y0 + (built.bases.H || 0)), rotY: 0, y0: Y0,
         door: { x: round(doorOutW.x), z: round(doorOutW.z), heading: 0 },
         doorIn: { x: round(doorW.x), y: round(doorW.y), z: round(doorW.z) },
-        parking: pk ? { x: round(pk.x), z: round(pk.z), heading: s0.heading } : null,
+        parking: pk ? { x: round(pk.x), z: round(pk.z), heading: 0 } : null,
         stalls: layout.stalls.map((s, i) => { const w = toW(s.x, s.z); return { x: round(w.x), z: round(w.z), heading: s.heading, row: s.row, y: round(Y0 + built.stallsY[i]) }; }),
         ext, int, garage: layout.garage.cap, lod, inside,
         spot: I ? (() => { const a = I.actions.find((q) => q.act === 'sleep'); return a ? { x: round(cfg.origin[0] + a.x), z: round(cfg.origin[1] + a.z), f: a.f } : null; })() : null,
@@ -488,15 +490,19 @@ export function createHouse8(env) {
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       let key = '';
       if (mode === 'foot' && dDoor < DOOR_R) key = 'door';
+      else if (mode === 'drive' && dDoor < 16 && Math.abs(p.kmh || 0) < 6) key = 'car';
+      const V = api('vehicles');
+      const carNear = key === 'door' && !!(V && V.nearest && V.nearest(p.x, p.z, 5, (v) => v.driver === 'none' || v.driver === 'ai'));
+      if (carNear) key = 'doorCar';
       if (key !== hintKey) {
         hintKey = key;
-        const V = api('vehicles');
-        const carNear = !!(V && V.nearest && V.nearest(p.x, p.z, 5, (v) => v.driver === 'none' || v.driver === 'ai'));
-        hint(key ? { keys: [AK()], text: 'להיכנס הביתה', sub: levelOf(ext).name + ' · רמה ' + ext + ' · עיצוב פנים ' + int + (carNear ? ' · ' + UK() + ' — לרכב' : '') } : null);
+        if (key === 'car') hint({ keys: [AK()], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · ' + UK() + ' — לצאת מהרכב' });
+        else hint(key ? { keys: [AK()], text: 'להיכנס הביתה', sub: levelOf(ext).name + ' · רמה ' + ext + ' · עיצוב פנים ' + int + (carNear ? ' · ' + UK() + ' — לרכב' : '') } : null);
         hintCar = carNear;
       }
       // "תפריט המקום" (action) בדלת → הביתה; מקש הרכב (use) — רק לרכב
-      if (key === 'door' && input.pressed('action') && was === 'foot') enter();
+      if ((key === 'door' || key === 'doorCar') && input.pressed('action') && was === 'foot') { input.consume && input.consume('action'); enter(); }
+      else if (key === 'car' && input.pressed('action')) { input.consume && input.consume('action'); enter(); } // מהרכב שעצר ליד הבית: יוצאים ונכנסים, הרכב מחכה
     },
     onChoice(e) {
       if (!e || e.id !== 'home8-door' || e.choice == null || e.choice === 'no') return false;

@@ -140,7 +140,7 @@ try {
     await frames('m11 החלפת שלב (הגעה לארכיון → ריבי מספרת)', 220, { until: (r) => r.a && r.a.step === 'm11.s2' && r.evs.length === 0 && false });
     await key('KeyW', false);
     // השיחה: E מדלג על שורה — עד הסיום
-    for (let i = 0; i < 12 && (await active()); i++) { await tapKey('KeyE'); await fast(20); }
+    for (let i = 0; i < 12 && (await active()); i++) { await tapKey('KeyF'); await fast(20); }
     if (await active()) await ev(() => window.__TC3D.api('missions').trigger('skip'));
     await frames('m11 סיום — מסך הצלחה + הודעה', 120);
   } else { await ev(() => { const M = window.__TC3D.api('missions'); M.start('m11', { force: true }); window.__TC3D.step(3); M.complete(); }); }
@@ -224,7 +224,7 @@ try {
     await key('KeyW', true);
     await frames('m15.s2 שבתאי + יוני בסצנה (מוסך)', 300);
     await key('KeyW', false);
-    for (let i = 0; i < 14 && (await active()); i++) { await tapKey('KeyE'); await fast(20); }
+    for (let i = 0; i < 14 && (await active()); i++) { await tapKey('KeyF'); await fast(20); }
     if (await active()) { await ev(() => { const M = window.__TC3D.api('missions'); M.complete(); }); }
     await frames('m15 סיום — רדיו + מסך הצלחה', 150);
   }

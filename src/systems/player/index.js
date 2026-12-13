@@ -3,7 +3,7 @@
 // כניסה/יציאה מרכב עם פתיחת דלת (seat.js; הדלת — vehicles.setDoor אם קיים), ומצלמות (camera.js).
 // מצבים פנימיים: foot · enter (גישה לדלת → פתיחה → ישיבה) · drive · exit. ‏mode() החוזי: 'drive' מרגע enter, 'foot' מרגע exit.
 // הכול בסימולציה (update) דטרמיניסטי; frame — רק ציור ומצלמה. מקשים: WASD, Shift ריצה, רווח קפיצה (ברכב — בלם יד),
-// E או F כניסה/יציאה, C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
+// E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
 import { buildCharacter, DIM } from './character.js';
@@ -585,7 +585,7 @@ export default function createPlayer() {
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
-      // כניסה/יציאה — רק F/Enter (use). ‏E (action) שמור לפעולה במשימה (PLAN 12.1)
+      // כניסה/יציאה — רק E/Enter (use), כמו במשחק הקודם. ‏F (action) — תפריט המקום ופעולה במשימה
       const use = inp.pressed('use');
       const st0 = state; // יציאה מיידית (סירה) לא נכנסת שוב באותו צעד
       // מצלמה ברכב: C

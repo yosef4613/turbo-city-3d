@@ -711,18 +711,18 @@ export function createEngine(ctx, story, acts) {
     const req = requirement(s);
     if (!req) return null;
     const p = pos || readPos();
-    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (F) והמשך ברגל', target: null };
+    if (req.foot) return p.mode === 'foot' ? null : { need: 'foot', objective: 'צא מהרכב (E) והמשך ברגל', target: null };
     if (req.role && !(ROLES[req.role] && ROLES[req.role].boat && !hasBoats() && p.vid)) {
       if (inRole(M, req.role)) return null;
       const v = vehicle(M.vehicles[req.role]);
       const name = (ROLES[req.role] || {}).name || 'הרכב';
-      return { need: 'role', vid: v ? v.id : null, objective: `היכנס ל${name.replace(/^ה/, '')} (F)`, target: v ? { x: v.x, z: v.z, radius: 4, label: name } : null };
+      return { need: 'role', vid: v ? v.id : null, objective: `היכנס ל${name.replace(/^ה/, '')} (E)`, target: v ? { x: v.x, z: v.z, radius: 4, label: name } : null };
     }
-    if (req.boat && !p.vid) return { need: 'vehicle', objective: 'עלה לסירה (F)', target: null };
+    if (req.boat && !p.vid) return { need: 'vehicle', objective: 'עלה לסירה (E)', target: null };
     if (req.vehicle && !p.vid) {
       // סמן ו-GPS לרכב האחרון של השחקן; אין (או רחוק/הרוס) — רכב שמחכה ליד (STUCK #1)
       const v = carForGate(p);
-      return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (F) — הוא מסומן במפה' : 'היכנס לרכב (F)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
+      return { need: 'vehicle', vid: v ? v.id : null, objective: v ? 'חזור לרכב (E) — הוא מסומן במפה' : 'היכנס לרכב (E)', target: v ? { x: v.x, z: v.z, radius: 4, label: 'הרכב שלך' } : null };
     }
     return null;
   }
@@ -848,7 +848,7 @@ export function createEngine(ctx, story, acts) {
       if (def.kind !== 'story' && def.kind !== 'custom') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
       comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
       // STUCK #8: הגרר נשאר אצל השחקן מ-m04 — לומר שמותר להחליף
-      if (def.id === 'm04') comms.notify('הגרר נשאר אצלך. כבד ואיטי? אפשר לקחת כל רכב פרטי חונה (F) — המשימות לא דורשות את הגרר', { ms: 6000 });
+      if (def.id === 'm04') comms.notify('הגרר נשאר אצלך. כבד ואיטי? אפשר לקחת כל רכב פרטי חונה (E) — המשימות לא דורשות את הגרר', { ms: 6000 });
       if (def.kind === 'story') {
         if (order[order.length - 1] === def.id) { flags.story_complete = true; ctx.emit('story:flag', { name: 'story_complete', value: true }); }
         if (!ctx.test) api('core').save('auto');
@@ -925,7 +925,7 @@ export function createEngine(ctx, story, acts) {
     return start(r.id, { force: true, from: r.index, def: r.def || undefined, pose });
   }
 
-  // ---------- G / E ----------
+  // ---------- G / F (פעולה במשימה — F, כמו במשחק הקודם; E — רכב) ----------
   function pressG() {
     if (M) {
       const H = HANDLERS[M.step && M.step.type] || {};
@@ -964,7 +964,10 @@ export function createEngine(ctx, story, acts) {
     return false;
   }
 
+  // F: פעולה במשימה / דילוג על משפט. מחזיר true אם עשה משהו — ואז F לא ממשיך לתפריט המקום (ui/places.js).
+  // בלי משימה ליד מקום עם תפריט (המוסך, עסק) — F פותח את המקום, לא מדלג על שורת רדיו / צוות
   function pressE() {
+    if (!M) { const ui = api('ui'); if (ui && ui.placeNear && ui.placeNear()) return false; }
     if (!M || !M.step || M.introWait) return comms.skip();
     const s = M.step;
     const H = HANDLERS[s.type] || {};
@@ -1003,7 +1006,7 @@ export function createEngine(ctx, story, acts) {
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
     if (gPressed) pressG();
-    if (ctx.input.pressed('action')) pressE();
+    if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
     if (M) {
       M.t += dt;
       M.stepT += dt;

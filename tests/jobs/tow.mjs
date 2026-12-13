@@ -70,8 +70,8 @@ try {
     // 2) החיבור
     const r1 = await page.evaluate(() => window.__jobs.towHook());
     ok('בלי יישור (הגרר לרוחב) — אין חיבור', r1.crossPhase === 'drive' && !r1.crossHooked, JSON.stringify(r1.cross));
-    ok('גב הגרר מול חזית הרכב — "E — חבר"', r1.alignedPhase === 'hook', r1.alignedObj);
-    ok('E — מחבר; הזרוע והכבל נראים', r1.hookingPhase === 'hooking' && r1.armVisible && r1.wireVisible, JSON.stringify({ arm: r1.armVisible, wire: r1.wireVisible }));
+    ok('גב הגרר מול חזית הרכב — "F — חבר"', r1.alignedPhase === 'hook', r1.alignedObj);
+    ok('F — מחבר; הזרוע והכבל נראים', r1.hookingPhase === 'hooking' && r1.armVisible && r1.wireVisible, JSON.stringify({ arm: r1.armVisible, wire: r1.wireVisible }));
     ok('הרכב מורם (הקצה המחובר למעלה)', r1.liftDeg > 6 && r1.noseUp > 0.3, `${r1.liftDeg}° · ${r1.noseUp} מ'`);
     ok('אחרי החיבור — שלב הגרירה, הבעלים עלה לתא', r1.phaseAfter === 'tow' && !r1.ownerAfter, r1.objAfter);
     if (shots) { await page.evaluate(() => window.__jobs.camAt('hook')); await page.screenshot({ path: path.join(SHOTS, 'tow_hook.png') }); await page.evaluate(() => window.__jobs.camOff()); }
@@ -90,7 +90,7 @@ try {
 
     // 4) ביעד
     const r3 = await page.evaluate(() => window.__jobs.towDrop());
-    ok('במוסך: "E — הורד את הרכב"', r3.dropPhase === 'drop', r3.dropObj);
+    ok('במוסך: "F — הורד את הרכב"', r3.dropPhase === 'drop', r3.dropObj);
     ok('הרכב הורד, העבודה הושלמה ושולם', r3.done && r3.pay > 0, '₪' + r3.pay + (r3.bonus ? ` (בונוס זמן ₪${r3.bonus})` : ''));
     ok('הרכב על הקרקע במוסך (לא מורם)', r3.carFlat, JSON.stringify(r3.carPitch));
     ok('בלי שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));

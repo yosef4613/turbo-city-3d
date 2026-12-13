@@ -71,7 +71,7 @@ try {
   ok('מעבר רמות פירוט (קרוב/רחוק)', lodNear === 'near' && lodFar === 'far', `${lodNear}/${lodFar}`);
   await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null));
 
-  // כניסה: השחקן ליד הדלת, E
+  // כניסה: השחקן ליד הדלת, F (תפריט המקום — כמו במשחק הקודם)
   const enter = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
     T.api('player').teleport(d.x, d.z, d.heading); T.step(15);
@@ -80,7 +80,7 @@ try {
     return { near, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
   });
   ok('ליד הדלת → הנחיה', enter.near);
-  ok('E נכנס הביתה', enter.inside && enter.ev.includes('home:entered'));
+  ok('F נכנס הביתה', enter.inside && enter.ev.includes('home:entered'));
   ok('הפנים נבנה (≤ 80 אלף משולשים)', enter.stats.interior > 5000 && enter.stats.interior <= 80000, `interior=${enter.stats.interior}`);
   ok('שליטת השחקן כבויה בפנים', enter.ctrl === false);
 

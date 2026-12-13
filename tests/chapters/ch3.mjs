@@ -45,7 +45,7 @@ console.log(`העמוד עלה ב-${loadS.toFixed(0)} שנ' (seed=${SEED})`);
 await installBot(page);
 const ev = (fn, a) => page.evaluate(fn, a);
 const step = (n) => ev((n) => { window.__TC3D.step(n); }, n);
-const CODES = { use: 'KeyF', mission: 'KeyG', phone: 'KeyP', action: 'KeyE', map: 'KeyM', esc: 'Escape' };
+const CODES = { use: 'KeyE', mission: 'KeyG', phone: 'KeyP', action: 'KeyF', map: 'KeyM', esc: 'Escape' };
 const tap = async (a) => { await page.keyboard.down(CODES[a]); await page.keyboard.up(CODES[a]); };
 const st = () => ev(() => {
   const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles');

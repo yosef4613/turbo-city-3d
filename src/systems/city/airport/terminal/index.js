@@ -1,7 +1,7 @@
-// הטרמינל של שדה התעופה — מבפנים (בקשת הבעלים, גרסה 2). נכנסים ברגל בדלת הראשית (E ליד הדלת; גם מרכב שעצר ליד הכניסה),
+// הטרמינל של שדה התעופה — מבפנים (בקשת הבעלים, גרסה 2). נכנסים ברגל בדלת הראשית (F ליד הדלת; גם מרכב שעצר ליד הכניסה — E רק לרכב),
 // מסך מעבר קצר, ובפנים — עולם שלם: אולם גבוה עם חלונות ענק לרחבה (המטוסים האמיתיים של התנועה נראים בחוץ), צ'ק-אין של 8
 // חברות התעופה, לוח טיסות חי לפי שעון המשחק, בידוק, 7 חנויות + מלון השדה, מתחם המזון, שערים עם מושבים, שירותים, חדר תפילה,
-// פינת ילדים וטרקלין. ליד דלפק או חנות — "E — …" ותפריט קצר. אנשים: נוסעים בתור ובמושבים, עובדים בדלפקים.
+// פינת ילדים וטרקלין. ליד דלפק או חנות — "F — …" ותפריט קצר. אנשים: נוסעים בתור ובמושבים, עובדים בדלפקים.
 // כמו הבית של השחקן (src/systems/home): הפנים נבנה רק בכניסה ומשוחרר ביציאה; השחקן נשאר ליד הדלת מבחוץ בלי שליטה,
 // והמצלמה שלנו. בפנים מציירים רק את הפנים: render.setInterior(שכבה) — המצלמה רואה רק את שכבת הטרמינל (ובלי מעבר הצל).
 // החיבור: שורה אחת ב-airport/index.js (withTerminal), ו-city.api.terminal() לבדיקות.
@@ -91,7 +91,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
     ctx.emit('terminal:entered', { ms: buildMs, tris: T.tris });
-    setTimeout(() => toast('ברוכים הבאים לטרמינל · חצים/WASD — הליכה, Shift — ריצה, E — פעולה ליד דלפק או חנות', 'plane', 5200), wait + 300);
+    setTimeout(() => toast('ברוכים הבאים לטרמינל · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד דלפק או חנות', 'plane', 5200), wait + 300);
     return true;
   }
 
@@ -249,8 +249,8 @@ export function withTerminal(lm, { L, ctx, world }) {
 
   function makeActions() {
     const A = [];
-    const add = (id, x, z, r, text, menuFn, keys = ['E']) => A.push({ id, x, z, r, text, menu: menuFn, keys });
-    add('exit', P.door.x, P.door.z + 0.8, 3.4, 'לצאת מהטרמינל', 'exit', ['E', 'F']);
+    const add = (id, x, z, r, text, menuFn, keys = ['F']) => A.push({ id, x, z, r, text, menu: menuFn, keys });
+    add('exit', P.door.x, P.door.z + 0.8, 3.4, 'לצאת מהטרמינל', 'exit', ['F', 'E']);
     add('info', P.counters.info.x, P.counters.info.z - 1.4, 2.6, 'מודיעין — לשאול', () => ({
       title: 'מודיעין · איך אפשר לעזור?', opts: [
         { label: 'מה הטיסה הבאה?', run: () => toast('הטיסה הבאה: ' + flightLine(nextOf(() => true)), 'plane', 5200) },
@@ -346,11 +346,11 @@ export function withTerminal(lm, { L, ctx, world }) {
     const was = prevMode; prevMode = mode;
     if (d > 60) { if (hintKey) hint(null); return; }
     if (mode === 'foot' && d < DOOR_R) {
-      hint({ keys: ['E'], text: 'להיכנס לטרמינל', sub: 'נמל התעופה טורבו סיטי' });
-      if (ctx.input.pressed('action') && was === 'foot') enter();
+      hint({ keys: ['F'], text: 'להיכנס לטרמינל', sub: 'נמל התעופה טורבו סיטי' });
+      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume('action'); enter(); }
     } else if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) {
-      hint({ keys: ['E'], text: 'להיכנס לטרמינל', sub: 'הרכב יחכה כאן' });
-      if (ctx.input.pressed('action')) enter();
+      hint({ keys: ['F'], text: 'להיכנס לטרמינל', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' });
+      if (ctx.input.pressed('action')) { ctx.input.consume('action'); enter(); }
     } else if (hintKey) hint(null);
   }
   function stepIn(dt) {
@@ -369,7 +369,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     const a = nearestAction(st.x, st.z);
     if (a) {
       hint({ keys: a.keys, text: a.text, sub: '' });
-      if (input.pressed('action') || (a.menu === 'exit' && input.pressed('use'))) openAction(a);
+      if (input.pressed('action') || (a.menu === 'exit' && input.pressed('use'))) { input.consume('action'); openAction(a); }
     } else if (hintKey) hint(null);
   }
 
