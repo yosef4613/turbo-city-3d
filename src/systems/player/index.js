@@ -6,13 +6,14 @@
 // E או F כניסה/יציאה, C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
-import { buildCharacter } from './character.js';
-import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT } from './animator.js';
+import { buildCharacter, DIM } from './character.js';
+import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
 import { seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
-import { createRescue } from './rescue.js'; // r9-wasted: פינוי לבית החולים, R לרכב תקוע
+import { createRescue } from './rescue.js';
+import { createOnePass } from './onepass.js'; // r3-interior-cam: יוסף בקריאת ציור אחת בתוך מבנים // r9-wasted: פינוי לבית החולים, R לרכב תקוע
 
 const POI_RADIUS = 30;
 const ENTER_RADIUS = 5;
@@ -54,6 +55,9 @@ export default function createPlayer() {
   let fadeT = 1, fadeDur = 0.25, lastAnimKey = '';
   let canvasEl = null;
   let envTex = null, envCheck = 0;
+  let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
+  let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
+  const poseC = newPose();
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const onCollision = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.impulse / 40, 0.05, 0.8)); };
   const onLanded = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp((e.airtime || 0) * 0.35, 0.05, 0.5)); };
@@ -345,6 +349,30 @@ export default function createPlayer() {
     setControlEnabled(v) { controlEnabled = !!v; },
     controlEnabled: () => controlEnabled,
     nearPois: () => [...near],
+    // r3-interior-cam: "בובה" — יוסף מוצג במקום ההולך של מבנה פנימי (הבית, הטרמינל…), באותו מודל ובאותה אנימציה
+    // (עמידה/הליכה/ריצה/מדרגות/ישיבה). p = {x,y,z (עולם), heading, speed, run, seat 0|1, seatH, climb (מ"ש אנכי), layer, visible}.
+    // null — חזרה לשחקן הרגיל. הגוף האמיתי (foot) נשאר במקומו ליד הדלת. src/shared/interior_cam.js קורא לזה בכל פריים.
+    puppet(p) {
+      if (!p) {
+        if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
+        if (pup && char) { char.mesh.material = char.materials; char.mesh.castShadow = true; }
+        pup = null; lastAnimKey = '';
+        return true;
+      }
+      if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
+      if (!pup && char) {
+        try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
+        char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
+      }
+      if (!pup) { pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
+      const L = p.layer | 0;
+      if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
+      pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
+      pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
+      pup.climb = p.climb || 0; pup.visible = p.visible !== false;
+      return true;
+    },
+    puppetOn: () => !!pup,
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }
@@ -466,11 +494,52 @@ export default function createPlayer() {
     return true;
   }
 
+  // r3-interior-cam: התנוחה והמקום של "הבובה" (יוסף בתוך מבנה) — אותם מחוללים של הליכה/עמידה/ישיבה
+  function placePuppet(dt) {
+    const t = simT;
+    const q = pup;
+    dt = clamp(dt || 1 / 60, 0.001, 0.1);
+    q.runW = damp(q.runW, smooth(2.7, 4.8, q.speed), 6, dt);
+    q.moving = damp(q.moving, smooth(0.05, 0.7, q.speed), 10, dt);
+    q.turn = damp(q.turn, clamp(wrapAngle(q.heading - q.prevH) / dt, -6, 6), 10, dt); q.prevH = q.heading;
+    const Cy = GAIT.cycle(Math.max(0.6, q.speed), q.runW);
+    q.phase += (q.speed / Cy) * dt;
+    if (q.speed < 0.25) { const ph = q.phase % 0.5; if (ph > 0.02 && ph < 0.48) q.phase += Math.min(0.5 - ph, dt * 1.2); }
+    idlePose(poseA, t);
+    gaitPose(poseB, q.phase, q.speed, q.runW, q.turn, t);
+    blendInto(pose, poseA, poseB, smooth(0.0, 1, q.moving));
+    // מדרגות: הרגל באוויר עולה גבוה יותר, והגוף נוטה קדימה בעלייה
+    q.climbK = damp(q.climbK, clamp(Math.abs(q.climb) / 0.6, 0, 1) * smooth(0.2, 0.8, q.speed), 8, dt);
+    if (q.climbK > 0.01) {
+      const ank = DIM.ankleY;
+      pose.ly = ank + (pose.ly - ank) * (1 + 1.6 * q.climbK) + 0.03 * q.climbK * (pose.lz < 0 ? 1 : 0);
+      pose.ry = ank + (pose.ry - ank) * (1 + 1.6 * q.climbK) + 0.03 * q.climbK * (pose.rz < 0 ? 1 : 0);
+      pose.hp += (q.climb > 0 ? 0.1 : -0.03) * q.climbK;
+    }
+    pose.hr -= clamp(q.turn * q.speed * 0.022, -0.22, 0.22);
+    // ישיבה על כיסא/מושב/מיטה: תנוחת הנהג בלי ההגה — ידיים על הברכיים, כפות הרגליים על הרצפה
+    q.seatK = damp(q.seatK, q.seat, 6, dt);
+    if (q.seatK > 0.005) {
+      sitPose(poseC, 0, t);
+      poseC.ikLw = 0; poseC.ikRw = 0; poseC.elbL = 0; poseC.elbR = 0;
+      poseC.lz = -0.46; poseC.rz = -0.44; poseC.ly = DIM.ankleY; poseC.ry = DIM.ankleY; poseC.lp = 0; poseC.rp = 0; poseC.lx = -0.13; poseC.rx = 0.13;
+      for (const s of ['L', 'R']) { poseC[`a${s}sp`] = 0.62; poseC[`a${s}ab`] = 0.12; poseC[`a${s}tw`] = 0.15; poseC[`a${s}el`] = 0.95; poseC[`a${s}ft`] = 0.4; poseC[`a${s}hp`] = 0.15; poseC[`a${s}hr`] = 0.1; }
+      poseC.hdy = 0;
+      blendInto(pose, pose, poseC, ease(q.seatK));
+    }
+    charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
+    charGroup.rotation.set(0, -q.heading, 0);
+    solver.solve(pose);
+    copyPose(lastPose, pose);
+    return true;
+  }
+
   function applyEnvMap() {
     const tex = ctx.api('render').envMap() || null;
     if (tex === envTex) return;
     envTex = tex;
     for (const m of char.materials) { m.envMap = tex; m.needsUpdate = true; }
+    if (onePass) { onePass.envMap = tex; onePass.needsUpdate = true; }
   }
 
   // ---------- המערכת ----------
@@ -654,9 +723,9 @@ export default function createPlayer() {
       const camera = render.camera();
       if (!camera) return;
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
-      const placed = placeCharacter(alpha || 0);
+      const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
-      char.mesh.visible = placed && !(cm === 'hood' && state === 'drive') && !fly;
+      char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly;
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);
@@ -719,7 +788,8 @@ export default function createPlayer() {
       if (canvasEl) canvasEl.removeEventListener('mousedown', onMouseDown);
       if (vid) setDoor(V(), vid, 0);
       ctx && ctx.api('render').remove(root);
-      if (char) char.dispose();
+      if (char) { char.mesh.material = char.materials; char.dispose(); }
+      if (onePass) { onePass.dispose(); onePass = null; }
     },
     api,
   };

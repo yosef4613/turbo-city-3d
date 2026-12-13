@@ -37,6 +37,20 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     }
     return false;
   }
+  // r3-interior-cam: חסימה למצלמה — רק קירות (רדיוס r), בלי דלפקים/מושבים (המצלמה עוברת מעליהם) ובלי גבולות לוגיים
+  function camBlocked(x, z, r = 0.2) {
+    if (x < HALL.x0 + r || x > HALL.x1 - r || z < HALL.z0 + r || z > HALL.z1 - r) return true;
+    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
+    if (!list) return false;
+    for (const it of list) {
+      if (!it.seg) continue;
+      const [ax, az, bx, bz, t] = it.seg;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      let u = ((x - ax) * dx + (z - az) * dz) / L2; u = Math.max(0, Math.min(1, u));
+      if (Math.hypot(x - ax - dx * u, z - az - dz * u) < r + t) return true;
+    }
+    return false;
+  }
   function tryMove(nx, nz) {
     if (blocked(nx, nz)) return false;
     st.x = nx; st.z = nz;
@@ -54,7 +68,14 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;
       const len = Math.hypot(fwd, side);
-      if (st.seated && len > 0.01) st.seated = false;
+      if (st.seated && len > 0.01) {
+        st.seated = false;
+        // r3-interior-cam: קמים מהמושב — צעד קדימה מחוץ למלבן של הספסל (אחרת כל צעד חסום)
+        for (let d = 0.1; d <= 1.3 && blocked(st.x, st.z); d += 0.1) {
+          const nx = st.x + Math.sin(st.yaw) * 0.1, nz = st.z - Math.cos(st.yaw) * 0.1;
+          st.x = nx; st.z = nz;
+        }
+      }
       const sp = (run ? 5.2 : 2.3) * dt;
       if (len > 0.01) {
         const f = fwd / Math.max(1, len), s = side / Math.max(1, len);
@@ -72,6 +93,6 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     },
     look(dyaw, dpitch) { st.yaw += dyaw; st.pitch = Math.max(-1.2, Math.min(1.0, st.pitch + dpitch)); },
     sit(on = true) { st.seated = !!on; },
-    blocked,
+    blocked, camBlocked,
   };
 }
