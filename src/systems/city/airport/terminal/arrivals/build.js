@@ -172,7 +172,7 @@ export function buildArrivals(P, A) {
   // הקו: תאים (4 מ' ביניהם) ושערים אוטומטיים; קירות בין הפתחים
   const bx0 = XBC - 1.1, bx1 = XBC + 1.5;
   let zc = ZB + 0.12;
-  const closeTo = (z) => { if (z > zc + 0.05) { box(bx0 + 0.4, 0, zc, bx1 - 0.4, 2.4, z, C.wallWarm, TK.plaster); gbox(bx0 + 0.45, 2.4, zc, bx1 - 0.45, HC - 0.6, z); block(bx0 + 0.4, zc, bx1 - 0.4, z); wallSeg(XBC, zc, XBC, z, 0.4); } };
+  const closeTo = (z) => { if (z > zc + 0.05) { box(bx0 + 0.4, 0, zc, bx1 - 0.4, 2.4, z, C.wallWarm, TK.plaster); box(bx0 + 0.38, 2.4, zc, bx1 - 0.38, 2.5, z, C.dark, TK.metal); block(bx0 + 0.4, zc, bx1 - 0.4, z); wallSeg(XBC, zc, XBC, z, 0.4); } };
   for (const b of A.booths) {
     const z0 = b.z - 1.1, z1 = b.z + 1.1;
     closeTo(z0);
