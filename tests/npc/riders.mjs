@@ -102,7 +102,7 @@ try {
   const two = Object.entries(seats).filter(([, s]) => ['bike', 'moto', 'motorcycle', 'motorbike', 'scooter'].includes(s.kind));
   const atv = Object.entries(seats).filter(([, s]) => s.form === 'atv');
   if (atv.length) ok('טרקטורון: בלי נוסע', atv.every(([, s]) => !s.seats.length), atv.map(([t]) => t).join(','));
-  if (two.length) ok('דו־גלגלי: הנוסע מאחורי הנהג (pillion)', two.every(([, s]) => s.seats.includes('pillion')), two.map(([t]) => t).join(','));
+  if (two.length) ok('דו־גלגלי: הנוסע מאחורי הנהג (pillion); חד־מושבי (שליח, משטרה) — בלי נוסע', two.every(([, s]) => (s.n >= 2 ? s.seats.includes('pillion') : !s.seats.length)), two.map(([t]) => t).join(','));
   else console.log('· אין עדיין דו־גלגליים במשחק — הקוד מוכן (pillion) לכשיתווספו');
 
   // ---------- ב) יוני ----------
