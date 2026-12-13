@@ -56,7 +56,8 @@ export function derive(info, upg = {}) {
   const susp = boat ? 0 : big ? 0.34 : sporty ? 0.2 : info.id === 'jeep' || info.id === 'pickup' || info.id === 'oldpickup' ? 0.32 : 0.26;
   const comp0 = susp * 0.36;
   const H = info.h, L = info.len, W = info.w;
-  const comY = boat ? info.b.fb * 0.25 : (info.d.gc + H * (big ? 0.34 : 0.26));
+  // דו־גלגלי / טרקטורון (r3-car-types): H כולל את הרוכב — מרכז הכובד נמוך (המנוע והשלדה), כדי שהמודל של 4 הגלגלים לא יתהפך
+  const comY = boat ? info.b.fb * 0.25 : info.form ? info.d.gc + 0.28 : (info.d.gc + H * (big ? 0.34 : 0.26));
   const comZ = boat ? info.len * 0.06 : info.zF + info.wb * (1 - wf);
   const kI = (a, b) => (m / 12) * (a * a + b * b);
   const I = boat ? [kI(H, L) * 1.4, kI(W, L) * 1.1, kI(W, H) * 2.2] : [kI(H, L) * 1.35, kI(W, L), kI(W, H) * 1.7];
@@ -80,8 +81,9 @@ export function derive(info, upg = {}) {
     ClA: boat ? 0 : sporty ? 0.55 : 0.18,
     maxSteer: big ? 0.6 : 0.62, steerHi: big ? 0.2 : sporty ? 0.11 : 0.13,
     // כבדים (אוטובוס, משאית, כבאית, גרר): כמעט בלי דריפט — בלם יד בעיקר עוצר
-    drift: big ? 0.3 : info.drive === 'rwd' ? 1 : info.drive === 'awd' ? 0.8 : 0.6,
-    big, sporty, boat, shiftT: big ? 0.34 : sporty ? 0.09 : 0.15,
+    // דו־גלגלי: כמעט בלי דריפט (אופנוע לא מחליק הצידה כמו מכונית)
+    drift: big ? 0.3 : info.form ? 0.15 : info.drive === 'rwd' ? 1 : info.drive === 'awd' ? 0.8 : 0.6,
+    bike: info.form === 'bike', big, sporty, boat, shiftT: big ? 0.34 : sporty ? 0.09 : 0.15,
     driveF: info.drive === 'rwd' ? 0 : info.drive === 'fwd' ? 1 : 0.4,
   };
 }
@@ -518,6 +520,8 @@ export function stepFull(v, dt, E) {
         const os = Math.abs(beta) - 0.05;
         if (os > 0) _T.addScaledVector(up, -yawW * s.I[1] * s.esc * Math.min(1, os / 0.12));
       }
+      // דו־גלגלי: הגוף נשאר בכיוון התנועה (אופנוע לא מחליק הצידה) — כמו בלם היד בלי הגה, תמיד
+      if (s.bike && Math.abs(vf) > 3) _T.addScaledVector(up, -s.I[1] * (2 * yawW * Math.min(1, Math.abs(beta) * 4) + 9 * beta));
       if (hb && Math.abs(vf) > 2) {
         // בלם יד בלי הגה: עוצרים ישר (מרסנים סיבוב ומיישרים את הרכב עם כיוון התנועה)
         if (Math.abs(ctl.steer) < 0.1) _T.addScaledVector(up, -s.I[1] * (3 * yawW + 4 * beta));

@@ -447,7 +447,7 @@ function shellIn(B, sp, pal, rig, S, info, dF, dEnd, yFl, opt = {}) {
   const xf = Math.min(inX(dF + 0.2, yFl + 0.15), inX(dEnd - 0.05, yFl + 0.15));
   quad(B, [-xf, yFl, z(dF)], [xf, yFl, z(dF)], [xf, yFl, z(dEnd)], [-xf, yFl, z(dEnd)], Fl, [0, 1, 0]);
   // תקרה: עוקבת אחרי הגג (בלי — מתחת לגג זכוכית)
-  if (!opt.noRoof && !feat.has('pano') && !feat.has('glassRoof')) {
+  if (!opt.noRoof && !feat.has('pano') && !feat.has('glassRoof') && !feat.has('openTop')) {
     const r0 = S.k1 + 0.04, r1 = Math.min(S.k2 - 0.02, dEnd);
     const m = Math.max(1, Math.ceil((r1 - r0) / 0.5));
     for (let i = 0; i < m; i++) {
