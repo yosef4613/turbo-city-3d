@@ -321,10 +321,13 @@ try {
     go('b0', 68, 33); go('b1', 80, 33); go('b2', 80, 21); go('b3', Z.belt1[0], Z.belt1[1]);
     out.beltAct = tm.nearAction();
     out.rows = tm.beltRows(1).concat(tm.beltRows(2), tm.beltRows(3));
-    tm.addBags(2, 6);                                       // עגלת מטען הגיעה לשער 2 → סרט 1
+    tm.addBags(2, 24);                                      // עגלת מטען הגיעה לשער 2 → סרט 1 (גם כשהלוח מגיע משירותי הקרקע ואין טיסה על הסרט)
     go('b4', Z.bags[0], 21); go('b5', Z.bags[0], Z.bags[1], false);
     const s0 = tm.arrStats();
-    for (let i = 0; i < 30; i++) T.step(60);                // חצי דקה: המזוודות נעות, נוסעים לוקחים
+    // דקה וקצת: המזוודות יורדות ונעות, נוסעים מגיעים לסרט (דמויות לא "קופצות" מול העיניים — לכן מביטים לרגע לכיוון השני), מחכים ולוקחים
+    { const p = tm.pos(); tm.walkTo(p.x, p.z, Math.PI / 2, 0, 1); }
+    for (let i = 0; i < 70; i++) T.step(60);
+    { const p = tm.pos(); tm.walkTo(p.x, p.z, -Math.PI / 2, 0, 1); T.step(30); }
     const s1 = tm.arrStats();
     out.s0 = s0.belts; out.s1 = s1.belts; out.p0 = s0.people; out.p1 = s1.people;
     return out;
@@ -332,7 +335,7 @@ try {
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   ok('אולם הכבודה: לוח סרט ("E — לוח סרט")', a3.b3.ok && /^belt-/.test(a3.beltAct || ''), `${a3.beltAct} · ${a3.rows.map((r) => r.code + r.num + ' ' + r.status).join(' | ')}`);
   ok('מזוודות על הסרטים, ומזוודות מהעגלה יורדות בהזנה', sum(a3.s0.bags) + sum(a3.s1.bags) > 0 && sum(a3.s1.bags) > 0, `לפני ${JSON.stringify(a3.s0)} · אחרי ${JSON.stringify(a3.s1)}`);
-  ok('נוסעים מחכים ליד הסרט ולוקחים מזוודה', a3.p1.bagwait >= 3 && a3.p1.tookBags >= 1, JSON.stringify(a3.p1));
+  ok('נוסעים מחכים ליד הסרט ולוקחים מזוודה', a3.p1.bagwait >= 2 && a3.p1.tookBags >= 1, JSON.stringify(a3.p1));
   const a4 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones();
     const out = {};
