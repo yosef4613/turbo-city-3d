@@ -154,7 +154,9 @@ for (const tod of TODS) {
       ren.renderBufferDirect = function (camera, sc, geometry, material, object, group) {
         if (rec) {
           const t = topOf(object);
-          const o = t ? owner(t) : null;
+          // r3-perf3: מה שלא בסצנה הראשית — מעברי ה-postfx (bloom: הקטנה/הגדלה, בהירות, האפקט) ואפיית השמיים —
+          // של render (היו "other:Mesh"/"other:Scene" בלי בעלים; ב-medium ‏~12 קריאות לפריים)
+          const o = t && t.parent !== scene && t !== scene && (t.isScene || !t.parent) ? 'render' : t ? owner(t) : null;
           if (o) { const e = rec[o] || (rec[o] = { calls: 0, tris: 0 }); e.calls++; e.tris += object.isPoints || object.isLine ? 0 : trisOf(geometry, object, group); }
         }
         return origRBD.call(this, camera, sc, geometry, material, object, group);

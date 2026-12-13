@@ -9,6 +9,8 @@ const ACROSS = [-1, -0.8, -0.35, 0, 0.35, 0.8, 1];
 const ALPHA = [0, 1, 0.25, 0.55, 0.25, 1, 0];
 const Y = 0.42;         // מעל פני הים (SEA_Y 0.25) — עם polygonOffset
 
+const ptAt = (hd, H, j) => (j === 0 ? hd : H[j - 1]);
+
 export function createWakes(root) {
   const maxV = MAXSRC * NS * ACROSS.length;
   const pos = new Float32Array(maxV * 3), colr = new Float32Array(maxV * 4);
@@ -23,6 +25,8 @@ export function createWakes(root) {
   geo.setIndex(idx);
   geo.setDrawRange(0, 0);
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  // r3-perf3: רצועות שטוחות על פני המים — מעבר אחד (שקוף דו־צדדי מצויר אחרת בשני מעברים: 2 קריאות ו-2 תוכניות)
+  mat.forceSinglePass = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'wakes';
   mesh.frustumCulled = false;
@@ -52,13 +56,16 @@ export function createWakes(root) {
         if (n >= MAXSRC || !s.pts.length) continue;
         if (cam && Math.abs(s.bx - cam.x) + Math.abs(s.bz - cam.z) > 1800) continue;
         const life = 14 + s.b * 0.6;
-        const pts = [{ x: s.bx, z: s.bz, t: T, w: s.b, v: s.v }, ...s.pts];
+        // r3-perf3: החרטום + ההיסטוריה בלי מערך חדש בכל פריים (היה [{...}, ...s.pts] לכל מקור, 45 פעמים בשנייה)
+        const hd = s.hd || (s.hd = { x: 0, z: 0, t: 0, w: 0, v: 0 });
+        hd.x = s.bx; hd.z = s.bz; hd.t = T; hd.w = s.b; hd.v = s.v;
+        const H = s.pts, PN = H.length + 1;
         let o = n * NS * ACROSS.length;
         for (let i = 0; i < NS; i++) {
-          const p = pts[Math.min(i, pts.length - 1)];
-          const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.min(Math.max(0, i - 1), pts.length - 1)];
+          const p = ptAt(hd, H, Math.min(i, PN - 1));
+          const q = ptAt(hd, H, Math.min(i + 1, PN - 1)), r = ptAt(hd, H, Math.min(Math.max(0, i - 1), PN - 1));
           let dx = r.x - q.x, dz = r.z - q.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-          const age = T - p.t, f = i >= pts.length ? 0 : Math.max(0, 1 - age / life);
+          const age = T - p.t, f = i >= PN ? 0 : Math.max(0, 1 - age / life);
           const half = p.w * (i === 0 ? 0.25 : 0.95) + age * (0.35 + p.v * 0.09);
           const strength = Math.min(1, p.v / 5) * f * f * 0.85;
           const cf = Math.exp(-age / 5);

@@ -273,7 +273,8 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       material = createGroundMaterial(masks);
-      terrain = createTerrainTiles({ material, masks, test: ctx.test, log: ctx.log });
+      // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
+      terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);

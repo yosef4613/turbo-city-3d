@@ -111,6 +111,7 @@ export function buildLandside(L, world, env, ctx) {
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
     signMesh.visible = near; cars.group.visible = near; if (boardMesh) boardMesh.visible = near;
+    if (barriers && barriers.group) barriers.group.visible = near; // r3-perf3: זרועות המחסום (מופעים) — מעבר ל-700 מ' פחות מפיקסל, וקריאת ציור
     signMat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
     if (boardMat) boardMat.emissiveIntensity = 0.5 + 0.5 * Math.max(0, Math.min(1, night));
     if (!near) return;

@@ -591,8 +591,9 @@ export function marinaMat(uTime, glow) {
         transformed.y += heave + rel.x * roll + rel.y * pitch;
         vBlink = bob.w < 0.0 ? step(0.72, fract(uTime * 0.5 + ph)) : 1.0;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBlink;');
-    if (glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * vBlink;');
+    // r3-perf3: אותו שיידר לשני החומרים (תוכנית אחת במקום שתיים): בגוף הפליטה שחורה (ברירת המחדל), כך שהכפל לא משנה כלום
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * vBlink;');
   };
-  m.customProgramCacheKey = () => (glow ? 'marina-glow' : 'marina');
+  m.customProgramCacheKey = () => 'marina';
   return m;
 }
