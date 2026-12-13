@@ -36,13 +36,13 @@ export function createInput(target = window) {
   const mOut = { dx: 0, dy: 0, wheel: 0, buttons: 0, locked: false };
   let enabled = true;
 
-  const onKey = (e, isDown) => {
+  const onKey = (e, down) => {
     if (!enabled) return;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const acts = codeToActions.get(e.code);
     if (!acts) return;
-    if (isDown) {
+    if (down) {
       if (!keys.has(e.code)) for (const a of acts) pressedSet.add(a);
       keys.add(e.code);
     } else if (keys.has(e.code)) {

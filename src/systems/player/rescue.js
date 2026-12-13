@@ -205,10 +205,27 @@ export function createRescue({ exitNow }) {
 
   // ---------- השומר הכללי ----------
   // נקודה בטוחה על הכביש הקרוב: ברגל — בשולי הכביש (מדרכה), ברכב — בנתיב הימני. לא במים ולא בתוך בניין.
+  // ברגל — לא גשר (שולי הגשר הם מעקה מעל המים): הכביש הקרוב ביבשה, מחיפוש בטבעות סביב הנקודה
+  function landRoad(x, z, R) {
+    const W = A('world');
+    const r0 = W.nearestRoad ? W.nearestRoad(x, z, R) : null;
+    if (!r0 || !r0.bridge) return r0;
+    let best = null, bd = Infinity;
+    for (let d = 30; d <= 240 && !best; d += 30) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const q = W.nearestRoad(x + Math.sin(a) * d, z - Math.cos(a) * d, 60);
+        if (!q || q.bridge || (W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) <= 0.05)) continue;
+        const dd = (q.x - x) ** 2 + (q.z - z) ** 2;
+        if (dd < bd) { bd = dd; best = q; }
+      }
+    }
+    return best || r0;
+  }
   function roadSpot(x, z, onFoot) {
     const W = A('world');
     for (const R of [400, 1200]) {
-      const r = W.nearestRoad ? W.nearestRoad(x, z, R) : null;
+      const r = onFoot ? landRoad(x, z, R) : (W.nearestRoad ? W.nearestRoad(x, z, R) : null);
       if (!r || !Number.isFinite(r.x)) continue;
       const h = Number.isFinite(r.heading) ? r.heading : 0;
       const rx = Math.cos(h), rz = Math.sin(h); // ימינה מכיוון הכביש (heading = atan2(dx,-dz))

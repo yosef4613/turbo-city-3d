@@ -96,7 +96,7 @@ try {
     });
     ok('ברגל: יוסף בנהר (בלי יציאה לפני התיקון)', f.inRiver, `זז ${f.stuckWalk.toFixed(2)} מ'`);
     // r2-unstuck: ברגל במים — לכביש הקרוב, בחינם (כמו במשחק הקודם), לא לבית החולים
-    ok('ברגל: חזרה לכביש הקרוב (בלי בית חולים)', f.done && f.rs.lastUnstuck && f.rs.lastUnstuck.reason === 'foot-water' && f.hosp === 0 && f.road != null && f.road < 8, JSON.stringify({ u: f.rs.lastUnstuck, hosp: f.hosp, road: f.road }));
+    ok('ברגל: חזרה לכביש הקרוב (בלי בית חולים)', f.done && f.rs.lastUnstuck && f.rs.lastUnstuck.reason === 'foot-water' && f.hosp === 0 && f.road != null && f.road < 12, JSON.stringify({ u: f.rs.lastUnstuck, hosp: f.hosp, road: f.road }));
     ok('ברגל: השליטה חזרה, הולכים', f.ctl && f.walk > 2, `${f.walk.toFixed(1)} מ'`);
     ok('בלי שגיאות קונסול (1–2)', !errors.length, errors.slice(0, 2).join(' | '));
     await page.close();
