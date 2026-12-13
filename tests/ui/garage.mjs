@@ -168,7 +168,7 @@ try {
   await page.keyboard.press('ArrowLeft');
   await step(page, 2);
   const nx = await st(page);
-  ok('← — הרכב הבא בלי לצאת מהתצוגה', nx.preview && nx.preview.id === 'sedan' && nx.mode === 'preview', JSON.stringify(nx.preview));
+  ok('← — הרכב הבא בלי לצאת מהתצוגה', nx.preview && nx.preview.kind === 'vehicle' && nx.preview.id !== 'hatch' && nx.mode === 'preview' /* r3-car-types: הקטלוג גדל — הבא אחרי העירונית לפי המחיר */, JSON.stringify(nx.preview));
   await shot(page, '1080_preview_vehicle_next', 30);
   await page.keyboard.press('ArrowRight');
   await step(page, 2);

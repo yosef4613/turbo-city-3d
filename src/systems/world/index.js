@@ -15,7 +15,7 @@ import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
 
 const SIZE = WORLD_SIZE;
@@ -260,6 +260,7 @@ export default function create() {
         masks = buildMasks(world);
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
+        for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
         try {
           const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);

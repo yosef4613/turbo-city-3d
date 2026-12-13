@@ -9,7 +9,7 @@
 // מצב אחד פעיל (משימה אחת בכל רגע): CUR — החפצים בעולם, מה ביד, מה ברכב. realEnd() — בסוף כל משימה (engine.clearMissionUi).
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
-import { carSlotFor, trunkPointOf, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
+import { carSlotFor, trunkPointOf as rearPointOf, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
 import { addFx, removeFx, LOOKS, beam, cyl, mat } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 
@@ -23,6 +23,51 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 // המקש של "פעולה" (אחרי החלפת המקשים של מכונה 30 — F; היום — E). הטקסט על המסך נגזר ממנו
 export const KEY = () => { const c = (ACTIONS.action && ACTIONS.action[0]) || 'KeyE'; return c.replace(/^Key/, ''); };
 const PICK_R = 2.2, TRUNK_R = 2.4, PLACE_R = 2.0;
+
+// ---------- נקודת הגישה לרכב ----------
+// תא המטען (מאחורי הרכב, jobs/delivery.js) — אלא אם שם קיר, מים, מדרגה או רכב אחר (חנו עם הגב לקיר בטרמינל):
+// אז הדלת האחורית מהצד הפנוי, ואם גם הם חסומים — מקדימה. שחקן אמיתי תמיד יכול להעמיס.
+function spotBlocked(E, vid, x, z, gy) {
+  if (E.isWater && E.isWater(x, z)) return true;
+  const C = E.api('city');
+  const list = (C && C.collidersNear && C.collidersNear(x, z, 2)) || [];
+  for (const b of list) if (b.type !== 'rail' && x > b.minX - 0.35 && x < b.maxX + 0.35 && z > b.minZ - 0.35 && z < b.maxZ + 0.35) return true;
+  if (Math.abs(groundY(E, x, z) - gy) > 0.6) return true;
+  const V = E.api('vehicles');
+  const o = V.nearest && V.nearest(x, z, 4, (v) => v.id !== vid);
+  const ov = o && V.get(o);
+  if (ov) {
+    const sp = (V.spec && V.spec(ov.type)) || { len: 4.5, w: 1.8 };
+    const dx = x - ov.x, dz = z - ov.z;
+    const along = dx * fwdX(ov.heading) + dz * fwdZ(ov.heading), side = dx * Math.cos(ov.heading) + dz * Math.sin(ov.heading);
+    if (Math.abs(along) < sp.len / 2 + 0.3 && Math.abs(side) < sp.w / 2 + 0.3) return true;
+  }
+  return false;
+}
+const ACCESS = new Map();
+const accessLabel = (tp) => (tp.side === 'door' ? 'הדלת האחורית' : tp.side === 'front' ? 'מקדימה' : 'תא המטען');
+function trunkPointOf(E, vid) {
+  const tp = rearPointOf(E, vid);
+  if (!tp) return null;
+  const V = E.api('vehicles');
+  const v = V.get(vid);
+  // אותו מקום ואותו כיוון — אותה תשובה (הבדיקה רצה בכל פריים)
+  const key = vid + ':' + Math.round(v.x * 4) + ':' + Math.round(v.z * 4) + ':' + Math.round(v.heading * 20);
+  const hit = ACCESS.get(vid);
+  if (hit && hit.key === key) return hit.p;
+  const sp = (V.spec && V.spec(v.type)) || { len: 4.5, w: 1.8 };
+  const gy = groundY(E, v.x, v.z);
+  const h = v.heading, rx = Math.cos(h), rz = Math.sin(h);
+  const sideD = sp.w / 2 + 0.85, backD = sp.len * 0.22;
+  const cands = [tp,
+    { x: v.x + rx * sideD - fwdX(h) * backD, z: v.z + rz * sideD - fwdZ(h) * backD, heading: wrap(h - Math.PI / 2), side: 'door' },
+    { x: v.x - rx * sideD - fwdX(h) * backD, z: v.z - rz * sideD - fwdZ(h) * backD, heading: wrap(h + Math.PI / 2), side: 'door' },
+    { x: v.x + fwdX(h) * (sp.len / 2 + 0.75), z: v.z + fwdZ(h) * (sp.len / 2 + 0.75), heading: wrap(h + Math.PI), side: 'front' }];
+  const p = cands.find((c) => !spotBlocked(E, vid, c.x, c.z, gy)) || tp;
+  ACCESS.set(vid, { key, p });
+  if (ACCESS.size > 24) ACCESS.delete(ACCESS.keys().next().value);
+  return p;
+}
 
 // ---------- המצב הפעיל ----------
 let CUR = null;
@@ -481,9 +526,9 @@ export function withRealDeliver(base) {
         const at = n.group.position;
         return D(p, at) <= PICK_R ? null : { x: at.x, z: at.z, radius: 1.2, label: n.label || s.prop.label || '' };
       }
-      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: 'תא המטען' }; }
+      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'drop') return base.target(M, s, st, E);
-      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: 'תא המטען' }; }
+      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'place' || st.phase === 'install') { const sp = R.dropSpot(M, s, st, E, st.phase === 'place' ? st.rp.placed : 0); return D(p, sp) <= PLACE_R ? null : { x: sp.x, z: sp.z, radius: 1.4, label: s.prop.dropLabel || '' }; }
       return null;
     },
@@ -1113,7 +1158,7 @@ export function withRealCollect(base) {
   H.target = (M, s, st, E) => {
     if (!s.prop) return base.target(M, s, st, E);
     const p = E.pos();
-    if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: 'תא המטען' }; }
+    if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
     if (!st.next) return null;
     const at = st.next.prop.group.position;
     if (st.phase === 'pick') return D(p, at) <= PICK_R ? null : { x: at.x, z: at.z, radius: 1.2, label: st.next.label };

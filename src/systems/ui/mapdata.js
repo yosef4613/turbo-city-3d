@@ -2,6 +2,9 @@
 // למשבצות של 250 מ' (כך שהמיני־מפה מציירת רק את מה שנראה), ומצוירות עם טרנספורמציה אחת (הזזה, סיבוב, קנה מידה).
 // משמשת את המיני־מפה, המפה המלאה והמפה בטלפון. הצבעים — אסימוני העיצוב ‎--ui-map-*‎ מ-ui.css.
 
+import { heightAt } from '../../shared/terrain.js';
+import { railKind } from '../../shared/rail.js';
+
 export const CELL = 250;
 const SIZE = 4000;
 const N = Math.ceil(SIZE / CELL);
@@ -83,7 +86,7 @@ export function buildMap(world) {
     cells: new Map(),
     classes: (world && world.roads && world.roads.classes) || DEFAULT_CLASSES,
     sea: new Path2D(), river: new Path2D(), island: new Path2D(), coast: null,
-    districts: [], areas: {}, rail: new Path2D(), railStations: [], pois: [], edges: [], nodes: [], cable: null,
+    districts: [], areas: {}, rail: new Path2D(), railGround: new Path2D(), freight: new Path2D(), railStations: [], pois: [], edges: [], nodes: [], cable: null,
     segCells: new Map(),
   };
   const cell = (i, j) => {
@@ -164,7 +167,24 @@ export function buildMap(world) {
   }
   if (world.rail && world.rail.loop && world.rail.loop.length > 2) {
     ringPath(M.rail, world.rail.loop);
-    M.railStations = (world.rail.stations || []).map((s) => ({ name: s.name, x: s.x, z: s.z }));
+    // (r3-rail) הקטעים שעל הקרקע/הסוללה — קו מלא (השאר: גשר, מקווקו); נקודת היעד של תחנה — הכניסה מהמדרכה
+    const L = world.rail.loop, Y = world.rail.y;
+    if (Array.isArray(Y) && Y.length === L.length) {
+      let open = false;
+      for (let i = 0; i <= L.length; i++) {
+        const a = L[i % L.length];
+        const g = railKind(Y[i % L.length], heightAt(a[0], a[1])) !== 'v';
+        if (g) { if (!open) { M.railGround.moveTo(a[0], a[1]); open = true; } else M.railGround.lineTo(a[0], a[1]); }
+        else open = false;
+      }
+    }
+    // רכבת המשא (נמל ↔ שדה התעופה) — קו מלא דק
+    const F = world.rail.freight;
+    if (F && Array.isArray(F.pts) && F.pts.length > 1) { M.freight.moveTo(F.pts[0][0], F.pts[0][1]); for (let i = 1; i < F.pts.length; i++) M.freight.lineTo(F.pts[i][0], F.pts[i][1]); }
+    M.railStations = (world.rail.stations || []).map((s) => {
+      const e = s.exit || null, w = e && e.walk;
+      return { id: s.id, name: s.name, x: s.x, z: s.z, gx: w ? w[0] : e ? e.x : s.x, gz: w ? w[1] : e ? e.z : s.z };
+    });
   }
   if (world.cablecar && world.cablecar.line && world.cablecar.line.length > 1) { M.cable = new Path2D(); linePath(M.cable, world.cablecar.line); } // קו הרכבל (r3-cablecar)
   for (const p of world.poi || []) {
@@ -333,6 +353,18 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   g.setLineDash([Math.max(6 * px, 14), Math.max(4 * px, 9)]);
   g.stroke(M.rail);
   g.setLineDash([]);
+  // (r3-rail) על הקרקע — קו מלא; התחנות — ריבוע קטן (בכל המפות: מיני־מפה, טלפון, מפה מלאה)
+  g.lineWidth = Math.max(2 * px, 3.6);
+  g.stroke(M.railGround);
+  g.lineWidth = Math.max(1.4 * px, 2.4);
+  g.stroke(M.freight);
+  if (s > 0.08) {
+    const r = Math.max(3.2 * px, 5.5);
+    for (const st of M.railStations) {
+      g.fillStyle = pal.rail; g.fillRect(st.x - r, st.z - r, 2 * r, 2 * r);
+      g.fillStyle = pal.land; g.fillRect(st.x - r * 0.45, st.z - r * 0.45, r * 0.9, r * 0.9);
+    }
+  }
   g.restore();
 }
 

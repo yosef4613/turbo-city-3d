@@ -86,6 +86,18 @@ export function createPost({ renderer, scene, camera, level = 'high', tone = 'ac
   const effects = q.bloom ? [bloom, toneMap, vignette] : sharpen ? [sharpen, toneMap, vignette] : [toneMap, vignette];
   const pass = new EffectPass(camera, ...effects);
   composer.addPass(pass);
+  // r3-perf-gpu (high/medium): ה-composer משכפל את מאגר הסצנה גם למאגר השני — כלומר גם הוא מרובה דגימות (MSAA ×4 ב-high).
+  // אבל רק הציור של הסצנה צריך MSAA; מעבר הניקוי (מסך מלא) כתב לתוכו 4 דגימות לכל פיקסל ואחר כך עוד פענוח (blit) — בלי
+  // שום תועלת: הוא מעתיק פיקסל לפיקסל מתמונה שכבר פוענחה. המאגר השני — רגיל (דגימה אחת, בלי עומק): אותה תמונה בדיוק.
+  // ‏?postms2=1 — כמו קודם (השוואה).
+  if (q.msaa && maxSamples && !(typeof location !== 'undefined' && /[?&]postms2=1\b/.test(location.search))) {
+    const ib = composer.inputBuffer;
+    const ob = new THREE.WebGLRenderTarget(ib.width, ib.height, { type: ib.texture.type, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+    ob.texture.name = 'tc-post-out';
+    ob.texture.minFilter = THREE.LinearFilter; ob.texture.magFilter = THREE.LinearFilter;
+    composer.outputBuffer.dispose();
+    composer.outputBuffer = ob;
+  }
   // אחרי הוספת המעברים (הם מאותחלים עם הסוג HalfFloat — לא נוגעים במאגרים הפנימיים שלהם)
   const r11 = !!rgb11 && !q.bloom && renderer.extensions.has('EXT_color_buffer_float');
   if (r11) {

@@ -307,6 +307,42 @@
     "desc": "הטנדר הכחול של זאב — איתו הכול התחיל"
    },
    {
+    "id": "bicycle",
+    "q": "W17-BK",
+    "name": "אופניים",
+    "price": 250,
+    "chapter": 1,
+    "class": "city",
+    "desc": "בלי רישיון ובלי דלק — עד 22 קמ״ש"
+   },
+   {
+    "id": "scooter",
+    "q": "W17-SC",
+    "name": "קטנוע עירוני",
+    "price": 900,
+    "chapter": 1,
+    "class": "city",
+    "desc": "125 סמ״ק — הכי זול להתנייד בסמטאות"
+   },
+   {
+    "id": "micro",
+    "q": "VH-HB-05",
+    "name": "מיקרו",
+    "price": 1300,
+    "chapter": 1,
+    "class": "city",
+    "desc": "שני מושבים, חונה בכל חור"
+   },
+   {
+    "id": "polo",
+    "q": "VH-HB-01",
+    "name": "עירונית 5 דלתות",
+    "price": 1600,
+    "chapter": 1,
+    "class": "city",
+    "desc": "קטנה, חסכונית, חמש דלתות"
+   },
+   {
     "id": "hatch",
     "q": "VH-HB-03",
     "name": "עירונית",
@@ -314,6 +350,51 @@
     "chapter": 1,
     "class": "city",
     "desc": "קטנה וזריזה — הכי טובה בסמטאות של העיר העתיקה"
+   },
+   {
+    "id": "compact",
+    "q": "VH-SD-01",
+    "name": "סדאן קומפקטית",
+    "price": 2200,
+    "chapter": 1,
+    "class": "city",
+    "desc": "סדאן אמינה לכל יום"
+   },
+   {
+    "id": "motorbike",
+    "q": "W17-MC",
+    "name": "אופנוע",
+    "price": 2200,
+    "chapter": 1,
+    "class": "sport",
+    "desc": "מהיר וזריז — ונוטה בפניות"
+   },
+   {
+    "id": "atv",
+    "q": "W17-AT",
+    "name": "טרקטורון",
+    "price": 2400,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "החוף, היער והשבילים"
+   },
+   {
+    "id": "jogger",
+    "q": "VH-MV-04",
+    "name": "סטיישן 7 מקומות",
+    "price": 2400,
+    "chapter": 1,
+    "class": "city",
+    "desc": "שבעה מושבים במחיר של עירונית"
+   },
+   {
+    "id": "sedan3",
+    "q": "VH-SD-04",
+    "name": "סדאן קומפקטית ספורטיבית",
+    "price": 2500,
+    "chapter": 1,
+    "class": "city",
+    "desc": "קווים חדים וחרטום ארוך"
    },
    {
     "id": "sedan",
@@ -325,6 +406,78 @@
     "desc": "נוחה, אמינה, חמישה מושבים"
    },
    {
+    "id": "workpickup",
+    "q": "VH-PK-01",
+    "name": "טנדר עבודה",
+    "price": 2600,
+    "chapter": 1,
+    "class": "work",
+    "desc": "קבינה בודדת וארגז ארוך"
+   },
+   {
+    "id": "liftback",
+    "q": "VH-SD-03",
+    "name": "ליפטבק",
+    "price": 2700,
+    "chapter": 1,
+    "class": "city",
+    "desc": "דלת אחורית גדולה — מקום לכל דבר"
+   },
+   {
+    "id": "wagon",
+    "q": "VH-WG-01",
+    "name": "סטיישן",
+    "price": 2800,
+    "chapter": 1,
+    "class": "city",
+    "desc": "תא מטען ענק ומסילות גג"
+   },
+   {
+    "id": "citivan",
+    "q": "VH-VN-03",
+    "name": "ואן חלוקה קטן",
+    "price": 2900,
+    "chapter": 1,
+    "class": "work",
+    "desc": "משלוחים בעיר העתיקה"
+   },
+   {
+    "id": "evhatch",
+    "q": "VH-HB-04",
+    "name": "האצ׳בק חשמלית",
+    "price": 2900,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שקטה, נקייה, מהירה מהמקום"
+   },
+   {
+    "id": "minisuv",
+    "q": "VH-SU-08",
+    "name": "קרוסאובר קטן",
+    "price": 2900,
+    "chapter": 1,
+    "class": "offroad",
+    "desc": "גבוה, קטן, נוח בעיר"
+   },
+   {
+    "id": "hothatch",
+    "q": "VH-HB-02",
+    "name": "האצ׳בק ספורטיבית",
+    "price": 3000,
+    "chapter": 2,
+    "class": "sport",
+    "desc": "קטנה ועצבנית, עם ספוילר"
+   },
+   {
+    "id": "minipickup",
+    "q": "VH-PK-03",
+    "name": "טנדר קומפקטי",
+    "price": 3000,
+    "chapter": 1,
+    "class": "work",
+    "desc": "קבינה כפולה וארגז פתוח"
+   },
+   {
     "id": "pickup",
     "q": "VH-PK-02",
     "name": "טנדר",
@@ -332,6 +485,24 @@
     "chapter": 1,
     "class": "work",
     "desc": "דאבל קבינה — עבודות ומשלוחים קטנים"
+   },
+   {
+    "id": "crossover",
+    "q": "VH-SU-01",
+    "name": "קרוסאובר",
+    "price": 3400,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "משפחתי וגבוה"
+   },
+   {
+    "id": "cargovan",
+    "q": "VH-VN-01",
+    "name": "ואן מטען",
+    "price": 3600,
+    "chapter": 2,
+    "class": "work",
+    "desc": "מטען גדול לעבודות"
    },
    {
     "id": "minivan",
@@ -343,6 +514,51 @@
     "desc": "שבעה מושבים — כל הצוות ברכב אחד"
    },
    {
+    "id": "midsuv",
+    "q": "VH-SU-03",
+    "name": "רכב שטח בינוני",
+    "price": 3800,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "ארבע על ארבע לכל מזג אוויר"
+   },
+   {
+    "id": "allroad",
+    "q": "VH-WG-02",
+    "name": "סטיישן מוגבהת",
+    "price": 3900,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "סטיישן שעולה גם לגבעות"
+   },
+   {
+    "id": "jeepopen",
+    "q": "W17-OJ",
+    "name": "ג׳יפ פתוח",
+    "price": 4000,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "בלי גג — רק רוח וקשת גלגול"
+   },
+   {
+    "id": "longvan",
+    "q": "VH-VN-02",
+    "name": "ואן מטען ארוך",
+    "price": 4200,
+    "chapter": 2,
+    "class": "work",
+    "desc": "הכי הרבה מטען בלי רישיון משאית"
+   },
+   {
+    "id": "mpv",
+    "q": "VH-MV-01",
+    "name": "מיניוואן גדולה",
+    "price": 4400,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שמונה מושבים ודלתות הזזה"
+   },
+   {
     "id": "jeep",
     "q": "VH-SU-06",
     "name": "ג׳יפ",
@@ -350,6 +566,24 @@
     "chapter": 2,
     "class": "offroad",
     "desc": "שטח קלאסי — הגבעות, החוף והשבילים"
+   },
+   {
+    "id": "grandmpv",
+    "q": "VH-MV-03",
+    "name": "מיניוואן משפחתית גדולה",
+    "price": 4900,
+    "chapter": 2,
+    "class": "city",
+    "desc": "מרווחת ומפוארת לכל המשפחה"
+   },
+   {
+    "id": "lighttruck",
+    "q": "VH-TR-01",
+    "name": "משאית קלה",
+    "price": 5000,
+    "chapter": 2,
+    "class": "work",
+    "desc": "דפנות נפתחות — הובלות בעיר"
    },
    {
     "id": "ev",
@@ -361,6 +595,33 @@
     "desc": "שקטה ומהירה מאוד מהמקום"
    },
    {
+    "id": "roadster",
+    "q": "VH-SP-03",
+    "name": "רודסטר",
+    "price": 5400,
+    "chapter": 2,
+    "class": "sport",
+    "desc": "שני מושבים וגג פתוח"
+   },
+   {
+    "id": "offroader",
+    "q": "VH-SU-04",
+    "name": "רכב שטח קלאסי",
+    "price": 5500,
+    "chapter": 2,
+    "class": "offroad",
+    "desc": "גלגל רזרבי מאחור ושום דבר לא עוצר אותו"
+   },
+   {
+    "id": "evsuv",
+    "q": "VH-SU-07",
+    "name": "קרוסאובר חשמלי",
+    "price": 5600,
+    "chapter": 2,
+    "class": "city",
+    "desc": "חשמלי, גדול ושקט"
+   },
+   {
     "id": "suv",
     "q": "VH-SU-02",
     "name": "רכב שטח",
@@ -368,6 +629,51 @@
     "chapter": 2,
     "class": "offroad",
     "desc": "גדול ויציב, גם בגשם"
+   },
+   {
+    "id": "offpickup",
+    "q": "VH-PK-04",
+    "name": "טנדר שטח",
+    "price": 6200,
+    "chapter": 3,
+    "class": "offroad",
+    "desc": "מתלים ארוכים וקשת גלגול עם פנסים"
+   },
+   {
+    "id": "coupesuv",
+    "q": "VH-SU-05",
+    "name": "קרוסאובר קופה",
+    "price": 6500,
+    "chapter": 3,
+    "class": "luxury",
+    "desc": "רכב שטח עם גג של קופה"
+   },
+   {
+    "id": "muscle",
+    "q": "VH-SP-04",
+    "name": "קופה שרירים",
+    "price": 6800,
+    "chapter": 2,
+    "class": "sport",
+    "desc": "מנוע גדול ופסי מרוץ"
+   },
+   {
+    "id": "exec",
+    "q": "VH-PR-01",
+    "name": "סדאן פרימיום",
+    "price": 7000,
+    "chapter": 3,
+    "class": "luxury",
+    "desc": "שקטה, מהירה ומכובדת"
+   },
+   {
+    "id": "sportsedan",
+    "q": "VH-SD-05",
+    "name": "סדאן ספורט",
+    "price": 7200,
+    "chapter": 3,
+    "class": "sport",
+    "desc": "ארבע דלתות ונשמה של מכונית מירוץ"
    },
    {
     "id": "sport",
@@ -379,6 +685,15 @@
     "desc": "קופה ספורט — המירוצים של שוקי"
    },
    {
+    "id": "luxsuv",
+    "q": "VH-PR-04",
+    "name": "שטח יוקרתי",
+    "price": 8200,
+    "chapter": 3,
+    "class": "luxury",
+    "desc": "יוקרה גם בשביל לחוף"
+   },
+   {
     "id": "luxury",
     "q": "VH-PR-02",
     "name": "יוקרה",
@@ -388,6 +703,24 @@
     "desc": "כמו של גדעון. רק שלך"
    },
    {
+    "id": "gt",
+    "q": "VH-PR-03",
+    "name": "גרנד טורר",
+    "price": 9500,
+    "chapter": 3,
+    "class": "luxury",
+    "desc": "מכסה מנוע ארוך ונסיעה רחוקה"
+   },
+   {
+    "id": "cabrio",
+    "q": "VH-PR-05",
+    "name": "קבריולט יוקרה",
+    "price": 9800,
+    "chapter": 4,
+    "class": "luxury",
+    "desc": "גג פתוח וארבעה מושבים"
+   },
+   {
     "id": "wedge",
     "q": "VH-SP-05",
     "name": "מכונית־על \"טריז\"",
@@ -395,6 +728,24 @@
     "chapter": 3,
     "class": "super",
     "desc": "טריז חד ודלתות מספריים — מכונית־העל הראשונה"
+   },
+   {
+    "id": "limo",
+    "q": "VH-LM-01",
+    "name": "לימוזינה",
+    "price": 12000,
+    "chapter": 4,
+    "class": "luxury",
+    "desc": "שמונה מטרים של כבוד"
+   },
+   {
+    "id": "midengine",
+    "q": "VH-SP-02",
+    "name": "מכונית־על",
+    "price": 13500,
+    "chapter": 4,
+    "class": "super",
+    "desc": "מנוע מאחורי הנהג — נמוכה ומהירה"
    },
    {
     "id": "comet",

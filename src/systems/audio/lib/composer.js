@@ -23,7 +23,8 @@ export function createComposer(ctx, opt){ opt = opt || {};
    st.master=ctx.createGain();st.master.gain.value=masterLevel();st.comp=ctx.createDynamicsCompressor();st.comp.threshold.value=-16;st.comp.knee.value=12;st.comp.ratio.value=3.2;st.comp.attack.value=.008;st.comp.release.value=.28;
    const tone=ctx.createBiquadFilter();tone.type='peaking';tone.frequency.value=3200;tone.Q.value=.8;tone.gain.value=-3.5;   /* a softer top for the synthesized strings */
    st.comp.connect(tone);tone.connect(st.master);st.master.connect(opt.dest||ctx.destination);st.ana=ctx.createAnalyser();st.ana.fftSize=2048;st.master.connect(st.ana);
-   st.rev=ctx.createConvolver();const rg=ctx.createGain();rg.gain.value=.55;st.rev.connect(rg);rg.connect(st.comp);   /* perf 17.11: ההד (makeIR) והרעשים — רק כשהצגה צריכה אותם (fxBuild, למטה); עד אז ה-Convolver בלי buffer — שקט */
+   if(opt.revOut){st.rev=ctx.createGain();const rg=ctx.createGain();rg.gain.value=.55;st.rev.connect(rg);rg.connect(opt.revOut)}   /* r3-voice: הרדיו — השליחה להד יוצאת בערוץ נפרד, וההד עצמו חי (radio.js), בלי Convolver בכל רינדור */
+   else{st.rev=ctx.createConvolver();const rg=ctx.createGain();rg.gain.value=.55;st.rev.connect(rg);rg.connect(st.comp)}   /* perf 17.11: ההד (makeIR) והרעשים — רק כשהצגה צריכה אותם (fxBuild, למטה); עד אז ה-Convolver בלי buffer — שקט */
    st.lfo=ctx.createOscillator();st.lfo.frequency.value=5.3;st.vib=ctx.createGain();st.vib.gain.value=7;st.lfo.connect(st.vib);st.lfo.start();
    return ctx}catch(e){st.err=String(e&&e.message||e);st.ctx=null;return null}}
  /* a session = one show: its own buses, so that closing the screen cuts everything that was already scheduled */
@@ -177,5 +178,5 @@ export function createComposer(ctx, opt){ opt = opt || {};
   const wrap={get cur(){return P},set cur(v){P=v},stop(){clearInterval(timer);P.stop()},pause(){P.pause()},resume(){P.resume()},get t(){return t0==null?0:st.ctx.currentTime-t0}};return wrap}
  /* audio (סבב 2): רינדור מראש ב-OfflineAudioContext — session() פתוח, והחוצצים של ההד והרעש משותפים בין ההקשרים (נבנים פעם אחת) */
  function getFx(){fxBuild();return st.noise?{ir:st.rev.buffer,noise:st.noise,white:st.white}:null}
- function setFx(f){if(!f||!st.ctx)return;try{st.rev.buffer=f.ir;st.noise=f.noise;st.white=f.white}catch(e){st.err=String(e&&e.message||e)}}
+ function setFx(f){if(!f||!st.ctx)return;try{if(!opt.revOut)st.rev.buffer=f.ir;st.noise=f.noise;st.white=f.white}catch(e){st.err=String(e&&e.message||e)}}
  return{st,ensure,session,getFx,setFx,play,playNow,setVol,setMute,level,duck,nm,melody,chord,build,compose,INST,SFX,AMB,get ctx(){return st.ctx},get vol(){return st.vol},get mute(){return st.mute}}}
