@@ -166,15 +166,15 @@ export function createSide(E, side, acts) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
     }
-    const gig = gigs && gigs.offer();
-    if (gig) cand.push(gig);
     const order = JOB_ORDER.slice(S.rot % JOB_ORDER.length).concat(JOB_ORDER.slice(0, S.rot % JOB_ORDER.length));
     for (const job of order) if (jobUnlocked(job)) cand.push({ id: 'job:' + job, kind: 'job', job, def: () => instFor(job) });
     if (jobUnlocked('photo')) {
       const spot = photos.find((p) => !S.photos.includes(p.id));
       if (spot) cand.push({ id: 'photo:' + spot.id, kind: 'photo', def: () => photoDef(spot) });
     }
-    return cand.slice(0, limit);
+    // משימת צד (jobs/gigs.js) — נוספת מעבר לרשימה, ולא תופסת מקום של עבודה (שלא ישתנו ההצעות וזרם האקראיות שלהן)
+    const gig = gigs && gigs.offer();
+    return gig ? cand.slice(0, limit).concat(gig) : cand.slice(0, limit);
   }
 
   function instFor(job) {
