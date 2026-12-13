@@ -417,7 +417,8 @@ const chase = {
     const d = D(p, v);
     if (!st.stopped) {
       // המטרה מאטה כשהשחקן רחוק (המרדף נשאר מעניין), ממהרת כשהוא קרוב
-      const want = d > 160 ? 13 : d < 40 ? 22 : 18;
+      // rubber-band (STUCK #5): השחקן מאחור/תקוע — האפור כמעט עוצר ומחכה לו
+      const want = d > 220 ? 6 : d > 150 ? 9 : d > 90 ? 13 : d < 40 ? 20 : 16;
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);
@@ -605,7 +606,8 @@ const stunt = {
     const h = ramp.heading || 0, fx = Math.sin(h), fz = -Math.cos(h);
     const W = E.api('world');
     let run = null;
-    for (const sgn of [1, -1]) {
+    // רמפה חד-כיוונית (m14: הסלעים מאחוריה) — נקודת התנופה רק מהצד של הגישה
+    for (const sgn of ramp.oneWay ? [1] : [1, -1]) {
       for (const back of [110, 100, 120, 90, 130]) {
         const x = ramp.x - fx * back * sgn, z = ramp.z - fz * back * sgn;
         const q = W && W.nearestRoad ? W.nearestRoad(x, z, 12) : null;
@@ -618,7 +620,7 @@ const stunt = {
     if (!run) run = ramp.approach && Number.isFinite(ramp.approach.x) ? { x: ramp.approach.x, z: ramp.approach.z } : { x: ramp.x - fx * 110, z: ramp.z - fz * 110 };
     run.heading = Math.atan2(ramp.x - run.x, -(ramp.z - run.z));
     st.run = run;
-    st.ramp = { ...ramp, both: true, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
+    st.ramp = { ...ramp, both: !ramp.oneWay, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
   },
   // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
   need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
@@ -652,6 +654,13 @@ const stunt = {
   },
   tick(M, s, st, E, dt) {
     if (st.ok) return 'done';
+    // STUCK #6: בקול "מאה ועשרים" — אבל הדרישה לפי הרכב שלך. פעם אחת, כשמתקרבים לרמפה ברכב
+    if (!st.saidNeed && E.pos().vid && st.ramp && D(E.pos(), st.ramp) < 400) {
+      st.saidNeed = true;
+      const nd = stunt.need(E, s, st);
+      const vs = s.voiceSpeed || s.minSpeed;
+      if (vs && nd < vs) E.notify(`שבתאי חישב מחדש לרכב שלך: מספיק ${nd} קמ"ש (ה-${vs} היה למכונית מירוץ)`, { kind: 'ok', urgent: true, ms: 5000 });
+    }
     stunt.judge(M, s, st, E, st.jw.tick(dt || 1 / 60, E.pos(), st.ramp, stunt.need(E, s, st)));
     return null;
   },
