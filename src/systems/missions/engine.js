@@ -587,7 +587,14 @@ export function createEngine(ctx, story, acts) {
         return true;
       }
       const run = () => { if (!npcConverse(m, def.intro, null)) say(m, def.intro); };
-      if (comms.busy()) M.introHold = run; else run();
+      // מחכים — גם השלב הראשון מחכה לפתיח (אחרת שיחה פנים אל פנים הייתה נפתחת באמצע השלב, למשל באמצע מירוץ)
+      if (comms.busy()) {
+        M.introWait = true;
+        M.introHold = () => { if (M === m) { m.introWait = false; run(); enterStep(from); } };
+        refreshAvailability();
+        return true;
+      }
+      run();
     }
     enterStep(from);
     refreshAvailability();
@@ -1125,7 +1132,7 @@ export function createEngine(ctx, story, acts) {
       if (M && M.def === def) { b.active = true; b.index = Math.max(0, M.index); }
       return b;
     },
-    advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
+    advance() { if (!M || !M.step) return false; if (M.introWait) { M.introHold = null; comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
     abort: () => abort(false),
