@@ -66,7 +66,7 @@ const byKey = new Map([...upgradeItems, ...bizItems, ...carItems].map((x) => [x.
 const PATH = [
   'engine1', 'brakes1', 'grip1', 'biz:icecream', 'biz:cafe', 'biz:antenna',
   'engine2', 'nitro1', 'biz:fishing', 'grip2', 'brakes2', 'car:wedge',
-  'biz:table', 'biz:market', 'biz:cinema', 'engine3', 'biz:fuel', 'nitro2', 'grip3', 'brakes3',
+  'biz:table', 'biz:market', 'biz:books', 'engine3', 'biz:fuel', 'nitro2', 'grip3', 'brakes3',
   'biz:hotel', 'nitro3', 'car:comet', 'biz:mall',
 ];
 
