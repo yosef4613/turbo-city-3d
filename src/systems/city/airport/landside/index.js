@@ -14,7 +14,6 @@ import { buildHotel } from './hotel.js';
 import { buildWalkways } from './walkway.js';
 import { buildCars } from './cars.js';
 import { buildBarriers } from './barrier.js';
-import { buildHalos } from './lights.js';
 import { makePlan, schedule } from '../terminal/plan.js';
 import { createBoard, signGeometry } from '../terminal/labels.js';
 
@@ -84,8 +83,7 @@ export function buildLandside(L, world, env, ctx) {
   }
   let barriers = null;
   if (Z.barriers) { try { barriers = buildBarriers(Z.barriers); group.add(barriers.group); } catch (e) { warn('מחסום: ' + (e && e.message)); } }
-  const halos = buildHalos(Z.halos);
-  group.add(halos.object);
+  const halos = Z.halos;   // הילות האור — מצטרפות לנקודות האור של השדה (airport/lights.js: L.extraHalos) — בלי קריאת ציור נוספת
   env.extra.push(group);
   buildMs = Math.round(performance.now() - t0);
 
@@ -95,11 +93,12 @@ export function buildLandside(L, world, env, ctx) {
   const api = {
     layout: S,
     group,
+    halos,
     board: () => board,
     flights: () => flights,
     setFlights(list) { flights = list; if (board && board.setFlights) board.setFlights(list); },
     barriers: () => (barriers ? barriers.state() : []),
-    stats: () => ({ cars: cars.count, carMeshes: cars.meshes, halos: halos.count, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
+    stats: () => ({ cars: cars.count, carMeshes: cars.meshes, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
     lot: () => lotFree(S, (ctx.clock && ctx.clock.tod) || 12),
     force: null,
   };
@@ -112,14 +111,8 @@ export function buildLandside(L, world, env, ctx) {
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
     signMesh.visible = near; cars.group.visible = near; if (boardMesh) boardMesh.visible = near;
-    halos.object.visible = forced === true || night > 0.05;
     signMat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
     if (boardMat) boardMat.emissiveIntensity = 0.5 + 0.5 * Math.max(0, Math.min(1, night));
-    if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
-    if (halos.object.visible) {
-      const c = render && render.camera ? render.camera() : null, cv = render && render.canvas ? render.canvas() : null;
-      halos.frame(c, cv ? cv.height : 720);
-    }
     if (!near) return;
     const tod = (ctx.clock && ctx.clock.tod) != null ? ctx.clock.tod : 12;
     // לוח "פנוי/מלא": מתעדכן כשהמספר משתנה; הלוח הגדול — פעם בדקה של המשחק

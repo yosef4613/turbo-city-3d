@@ -92,41 +92,48 @@ export function carGeometry(type) {
   return b.build();
 }
 
-/** יוצר את כל הרכבים: cars [{x,z,h,type,color,taxi}] → { group, count } — Mesh מוזמן לכל סוג; y — גובה הקרקע בנקודה */
+/** יוצר את כל הרכבים כרשת אחת ממוזגת (קריאת ציור אחת, צבעים אפויים בקודקודים): cars [{x,z,h,type,color,taxi}] → { group, count, meshes }.
+ *  (גרסה קודמת: InstancedMesh לכל סוג/אזור — 11 קריאות; המתאם ביקש ≤ +4 קריאות לכל הצד של העיר.) */
 export function buildCars(cars, groundY) {
   const group = new THREE.Group();
   group.name = 'landside-cars';
-  // קבוצות לפי אזור (חניון / השכרה / חזית): כל קבוצה — Mesh מוזמן לכל סוג; נחתכות לחוד לפי שדה הראייה
-  const byKey = new Map();
-  for (const c of cars) {
-    const area = c.lot === 'east' ? 'east' : c.lot === 'rent' ? 'rent' : 'front';
-    const k = area + ':' + (c.taxi ? 'taxi' : (c.type || 'sedan'));
-    if (!byKey.has(k)) byKey.set(k, []);
-    byKey.get(k).push(c);
-  }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), Yaxis = new THREE.Vector3(0, 1, 0);
-  const col = new THREE.Color();
   const geos = new Map();
-  let total = 0, meshes = 0;
-  for (const [key, list] of byKey) {
-    const type = key.split(':')[1];
+  let nv = 0;
+  const parts = cars.map((c) => {
+    const type = c.taxi ? 'taxi' : (c.type || 'sedan');
     if (!geos.has(type)) geos.set(type, carGeometry(type));
-    const mesh = new THREE.InstancedMesh(geos.get(type), mat, list.length);
-    mesh.name = 'landside-cars-' + key.replace(':', '-');
-    list.forEach((c, i) => {
-      Q.setFromAxisAngle(Yaxis, Math.PI / 2 - c.h);
-      V.set(c.x, (groundY ? groundY(c.x, c.z) : 3) + 0.02, c.z);
-      M.compose(V, Q, S);
-      mesh.setMatrixAt(i, M);
-      mesh.setColorAt(i, col.set(c.color || '#cccccc'));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true;
-    group.add(mesh);
-    total += list.length; meshes++;
+    const g = geos.get(type); nv += g.attributes.position.count;
+    return { c, g };
+  });
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3);
+  const col = new THREE.Color();
+  let o = 0;
+  for (const { c, g } of parts) {
+    const pa = g.attributes.position.array, na = g.attributes.normal.array, ca = g.attributes.color.array, n = pa.length / 3;
+    col.set(c.color || '#cccccc');
+    const ang = Math.PI / 2 - c.h, cs = Math.cos(ang), sn = Math.sin(ang);
+    const y0 = (groundY ? groundY(c.x, c.z) : 3) + 0.02;
+    for (let i = 0; i < n; i++) {
+      const x = pa[i * 3], y = pa[i * 3 + 1], z = pa[i * 3 + 2];
+      // סיבוב סביב Y (three: x' = x·cos + z·sin, z' = −x·sin + z·cos)
+      P[(o + i) * 3] = c.x + x * cs + z * sn; P[(o + i) * 3 + 1] = y0 + y; P[(o + i) * 3 + 2] = c.z - x * sn + z * cs;
+      const nx = na[i * 3], nz = na[i * 3 + 2];
+      N[(o + i) * 3] = nx * cs + nz * sn; N[(o + i) * 3 + 1] = na[i * 3 + 1]; N[(o + i) * 3 + 2] = -nx * sn + nz * cs;
+      // צבע הקודקוד × צבע הרכב (לבן בגוף = צבע הרכב; זכוכית/צמיגים כהים נשארים כהים)
+      Cc[(o + i) * 3] = ca[i * 3] * col.r; Cc[(o + i) * 3 + 1] = ca[i * 3 + 1] * col.g; Cc[(o + i) * 3 + 2] = ca[i * 3 + 2] * col.b;
+    }
+    o += n;
   }
-  return { group, count: total, meshes, material: mat };
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
+  geo.computeBoundingSphere();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'landside-cars-merged';
+  mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true;
+  group.add(mesh);
+  for (const g of geos.values()) g.dispose();
+  return { group, count: cars.length, meshes: 1, tris: nv / 3, material: mat };
 }

@@ -124,7 +124,9 @@ export default defineConfig({
             { name: 'bvh', test: /node_modules[\\/]three-mesh-bvh[\\/]/, priority: 20 },
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
-            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
+            // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
+            // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
+            { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 1_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5 },

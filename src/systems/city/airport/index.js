@@ -54,10 +54,11 @@ export function withAirport(lm, { world, env, ctx }) {
     safe('fence', () => buildFence(L, aenv));
     safe('view', () => buildViewpoint(L, aenv));
     safe('equipment', () => buildEquipment(L, aenv));
-    safe('lights', () => buildLights(L, aenv, parts.tower));
     // הצד של העיר של הטרמינל (מכונה 35, גרסה 2): חזית, תחנות, חניון, השכרה, מלון — בקובץ נפרד; מחליף את סככת המוניות ועמוד המלון הישנים של signs.js
     let landside = null;
     try { landside = buildLandside(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
+    if (landside) L.extraHalos = landside.halos;
+    safe('lights', () => buildLights(L, aenv, parts.tower));
     safe('signs', () => buildSigns(L, aenv, ctx, world));
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
