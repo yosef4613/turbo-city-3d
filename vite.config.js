@@ -125,6 +125,9 @@ export default defineConfig({
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5 },
+            // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
+            { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
+            { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5 },
           ],
         },
       },

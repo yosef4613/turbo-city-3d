@@ -13,11 +13,13 @@ const argv = process.argv.slice(2);
 const OUT = path.resolve(argv.shift() || '/tmp/roadviews');
 fs.mkdirSync(OUT, { recursive: true });
 let reportPath = path.join(ROOT, 'tests', 'roads', 'report.json');
+let dsf = 1;
 let top = 0;
 const views = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--report') reportPath = argv[++i];
   else if (argv[i] === '--top') top = +argv[++i];
+  else if (argv[i] === '--dsf') dsf = +argv[++i];
   else views.push(argv[i]);
 }
 const report = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : { issues: [] };
@@ -46,6 +48,15 @@ function svgFor(cx, cz, size, px) {
   for (const e of B.world.roads.edges) parts.push(`<polyline points="${e.pts.map((p) => X(p[0]) + ',' + Z(p[1])).join(' ')}" fill="none" stroke="#2a7fff" stroke-width="0.7" stroke-dasharray="3 3" opacity="0.7"/>`);
   for (const n of B.world.roads.nodes) if (n.x > x0 - 5 && n.x < x0 + size + 5 && n.z > z0 - 5 && n.z < z0 + size + 5)
     parts.push(`<circle cx="${X(n.x)}" cy="${Z(n.z)}" r="3" fill="#2a7fff"/><text x="${+X(n.x) + 4}" y="${+Z(n.z) - 4}" font-size="11" fill="#123">n${n.id}</text>`);
+  // (r2-roads-clean) העצמים: עצים — עיגול ירוק כהה, פנסים — ריבוע צהוב, רמזורים — ריבוע אדום, בניינים — קו חום
+  for (const b of B.world.buildings || []) {
+    if (!b.poly || !b.poly.some((p) => p[0] > x0 - 5 && p[0] < x0 + size + 5 && p[1] > z0 - 5 && p[1] < z0 + size + 5)) continue;
+    parts.push(`<path d="M${b.poly.map((p) => X(p[0]) + ' ' + Z(p[1])).join('L')}Z" fill="#a08a70" fill-opacity="0.5" stroke="#5a4630" stroke-width="1"/>`);
+  }
+  const P = B.world.props || {};
+  for (const t of P.trees || []) if (t[0] > x0 && t[0] < x0 + size && t[1] > z0 && t[1] < z0 + size) parts.push(`<circle cx="${X(t[0])}" cy="${Z(t[1])}" r="${Math.max(2, 0.4 * s)}" fill="#1d5a1d" stroke="#fff" stroke-width="0.5"/>`);
+  for (const l of P.lamps || []) if (l[0] > x0 && l[0] < x0 + size && l[1] > z0 && l[1] < z0 + size) parts.push(`<rect x="${+X(l[0]) - 3}" y="${+Z(l[1]) - 3}" width="6" height="6" fill="#ffd21a" stroke="#000" stroke-width="0.6"/>`);
+  for (const h of B.signalHeads || []) if (h.x > x0 && h.x < x0 + size && h.z > z0 && h.z < z0 + size) parts.push(`<rect x="${+X(h.x) - 3}" y="${+Z(h.z) - 3}" width="6" height="6" fill="#d01010"/>`);
   for (const it of report.issues) {
     if (it.x < x0 || it.x > x0 + size || it.z < z0 || it.z > z0 + size) continue;
     parts.push(`<circle cx="${X(it.x)}" cy="${Z(it.z)}" r="14" fill="none" stroke="${SEV[it.sev]}" stroke-width="3"/>`);
@@ -60,7 +71,7 @@ try {
     const [name, rest] = v.split(':');
     const [cx, cz, size, px] = rest.split(',').map(Number);
     const P = px || 800;
-    const page = await browser.newPage({ viewport: { width: P, height: P } });
+    const page = await browser.newPage({ viewport: { width: P, height: P }, deviceScaleFactor: dsf });
     await page.setContent(`<html><body style="margin:0">${svgFor(cx, cz, size || 80, P)}</body></html>`);
     await page.screenshot({ path: path.join(OUT, name + '.png') });
     await page.close();

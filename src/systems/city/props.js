@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Geo, col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
-import { CURB_H } from './roads.js';
+import { CURB_H, placeClear } from './roads.js';
 import { partOf, PullSet, K_LENS } from './pull.js';
 import { SignBoard } from './signs.js';
 
@@ -85,8 +85,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // מוט מודרני: 8.6 מ', זרוע 2.0 לכיוון +x מקומי, ראש שטוח; הראש (LAMP) נצבע בצבע המופע (נתרן/LED/כבוי)
   const poleModern = (g) => {
     const c = col('#5B6166');
-    g.cyl(0, -0.3, 0, 0.13, 0.08, 8.9, 8, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, -0.3, 0, 0.22, 0.2, 0.9, 8, c, [K.PLAIN, 0, 3, 0]);
+    // (r2-roads-clean) 6 פאות ובלי מכסה בראש העמוד (מוסתר בזרוע): 18 משולשים פחות לפנס — העיר קיבלה כ-480 פנסים
+    // בקטעים החשוכים, וסך המשולשים של הפנסים לא עולה
+    g.cyl(0, -0.3, 0, 0.13, 0.08, 8.9, 6, c, [K.PLAIN, 0, 3, 0], { noTop: true });
+    g.cyl(0, -0.3, 0, 0.22, 0.2, 0.9, 6, c, [K.PLAIN, 0, 3, 0]);
     g.beam(0, 8.45, 0, 2.0, 8.62, 0, 0.09, c, [K.PLAIN, 0, 3, 0]);
     g.box(1.75, 8.52, 0, 0.95, 0.36, 0.14, 0, c, [K.PLAIN, 0, 3, 0]);
     g.box(1.75, 8.44, 0, 0.82, 0.3, 0.08, 0, [1, 1, 1], LAMP_P, { bottom: true });
@@ -94,8 +96,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // פנס קלאסי (העיר העתיקה): עמוד 4.4 מ' עם פנס ארבע־צדדי
   const poleClassic = (g) => {
     const c = col('#2B2F2C');
-    g.cyl(0, -0.3, 0, 0.12, 0.07, 4.5, 8, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, -0.3, 0, 0.24, 0.16, 0.8, 8, c, [K.PLAIN, 0, 3, 0]);
+    g.cyl(0, -0.3, 0, 0.12, 0.07, 4.5, 6, c, [K.PLAIN, 0, 3, 0], { noTop: true });
+    g.cyl(0, -0.3, 0, 0.24, 0.16, 0.8, 6, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, 4.2, 0, 0.12, 0.26, 0.15, 6, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, 4.95, 0, 0.3, 0.05, 0.35, 6, c, [K.PLAIN, 0, 3, 0]);
     g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], LAMP_P);
@@ -235,8 +237,11 @@ export function buildProps(world, net, signalHeads, env, mats) {
       const qd = net.E[it.ei];
       if (!it.ok || qd.hw >= maxHw - 0.1 || qd.e.cls === 'highway') continue;
       const [rx, rz] = rot(it.tx, it.tz);
-      const off = qd.hw + Math.max(0.5, Math.min(1.0, qd.sw * 0.4));
-      const x = it.px - rx * off, z = it.pz - rz * off;
+      // (r2-roads-clean) בלי מדרכה — מעבר לשוליים, לא עליהם
+      const off = qd.sw > 0 ? qd.hw + Math.max(0.5, Math.min(1.0, qd.sw * 0.4)) : qd.hw + (qd.shoulder ? 1.6 : 0.6) + 0.4;
+      let x = it.px - rx * off, z = it.pz - rz * off;
+      // (r2-roads-clean) לא על משטח של כביש אחר / על השוליים (צמתים צמודים); אין מקום — בלי תמרור
+      if (net.clearAt) { const to = placeClear(net.clearAt, x, z, -rx, -rz, it.tx, it.tz); if (!to) continue; [x, z] = to; }
       const ang = Math.atan2(it.tz, it.tx) + Math.PI / 2;
       street.stop.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }

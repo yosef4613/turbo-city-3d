@@ -12,7 +12,9 @@ export function createGround(ctx, tg) {
     return Number.isFinite(h) ? h : 0;
   }
   const api = {
+    hole: null, // רק ב-?test (tests/player/unstuck.mjs): {x, z, r} — "בור" בקרקע, מדמה רכב שנפל מתחת לכביש
     height(x, z) {
+      if (api.hole && (x - api.hole.x) ** 2 + (z - api.hole.z) ** 2 < api.hole.r * api.hole.r) return -80;
       if (tg && tg.inside(x, z)) return tg.height(x, z);
       const h = rawH(x, z);
       if (cur && cur.fakeFloor && cur.water != null && h >= cur.water - 0.02) return cur.water - 6;

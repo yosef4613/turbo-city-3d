@@ -497,6 +497,7 @@
 .tcui .set-body h3 { margin: 0 0 6px; font-size: var(--tc-fs-lg); }
 .tcui .set-body h3 + p { margin: 0 0 14px; color: var(--tc-mut); font-size: var(--tc-fs-sm); }
 .tcui .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+.tcui .keys-h { margin: 14px 0 2px; font-size: var(--tc-fs-sm); color: var(--tc-gold); }
 .tcui .keys-grid .row { font-size: var(--tc-fs-sm); }
 .tcui .keys-grid .row .kc { display: flex; gap: 5px; }
 .tcui .phone .set-body { padding: 0; overflow: visible; }

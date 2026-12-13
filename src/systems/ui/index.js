@@ -2,6 +2,7 @@
 // HUD (hud.js) · מפה מלאה (fullmap.js) · טלפון (phone.js) · תפריטים ובחירה (menus.js) · כתוביות, החשכה, קטע מצולם.
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
+// עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
 import './ui.css';
 import { h, readTokens, clamp } from './dom.js';
 import { buildMap, POI_STYLE } from './mapdata.js';
@@ -10,6 +11,7 @@ import { createHud } from './hud.js';
 import { createFullMap } from './fullmap.js';
 import { createPhone } from './phone.js';
 import { createMenus } from './menus.js';
+import { createHelp } from './help/index.js';
 
 const TOKENS = ['tc-bg', 'tc-ink', 'tc-mut', 'tc-gold', 'tc-blue', 'tc-ok', 'tc-warn', 'tc-red', 'tc-font', 'tc-font-num', 'ui-police-blue', 'ui-map-gps', 'ui-turq',
   'ui-tone-gold', 'ui-tone-blue', 'ui-tone-red', 'ui-tone-green', 'ui-tone-teal', 'ui-tone-orange', 'ui-tone-pink', 'ui-tone-sand', 'ui-tone-steel'];
@@ -30,7 +32,7 @@ export default function create() {
   let ctx = null;
   let root = null;
   let U = null;
-  let hud = null, fullmap = null, phone = null, menus = null;
+  let hud = null, fullmap = null, phone = null, menus = null, help = null;
   const markers = new Map();
   const listeners = [];
   const st = {
@@ -245,7 +247,7 @@ export default function create() {
       setHudMode('off');
     } else if (e.mode === 'pause') {
       phone.close();
-      if (st.mapPause) return;
+      if (st.mapPause || (help && help.pausing)) return;
       menus.open('pause');
       setHudMode('off');
     } else if (e.mode === 'cutscene') {
@@ -330,7 +332,8 @@ export default function create() {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     let used = false;
-    if (menus.choiceOpen && menus.choiceKey(code)) used = true;
+    if (help && help.key(e)) used = true;
+    else if (menus.choiceOpen && menus.choiceKey(code)) used = true;
     else if (menus.isOpen) {
       // חלון המשבצות של מסך הפתיחה (src/ui/opening — "משחק חדש" / "טען משחק"): Esc / Backspace סוגרים אותו
       if ((code === 'Escape' || code === 'Backspace') && menus.kind === 'title' && !menus.sub && titlePanel()) { closeTitlePanel(); used = true; }
@@ -478,12 +481,14 @@ export default function create() {
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(() => subEl.classList.remove('on'), 500); }
     });
     on('mission:started', (e) => {
+      if (help) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
       hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
+      if (help) help.missionStep();
       st.objective = e.objective || null;
       hud.showObjective(e.objective);
       if (e.target && Number.isFinite(e.target.x)) {
@@ -492,7 +497,7 @@ export default function create() {
       } else if (st.missionTarget) { st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); }
       phone.refresh();
     });
-    const endMission = () => { st.objective = null; objFallback(); st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
+    const endMission = () => { if (help) help.missionEnded(); st.objective = null; objFallback(); st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
     on('mission:completed', (e) => {
       endMission();
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
@@ -591,6 +596,11 @@ export default function create() {
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
     // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['E','F'], text, sub } · null — מסתירה (r9-home: דלת הבית)
     prompt(p) { if (hud) hud.setPrompt(p || null); },
+    // עזרה: מסך F1 (עוצר את המשחק) וכרטיס ההוראות של המשימה (בלי id — הפעילה)
+    openHelp() { return help ? help.openScreen() : false; },
+    closeHelp() { return help ? help.closeScreen() : false; },
+    showBrief(id) { return help ? help.showCard(id, { manual: true }) : false; },
+    closeBrief() { return help ? help.closeCard('api') : false; },
     // מסלול ה-GPS הנוכחי (קריאה בלבד, עותק): { x, z, label, len, pts:[[x,z]...] } או null
     gps() { const g = st.gps; return g ? { x: g.x, z: g.z, label: g.label, len: g.len, user: g.user, pts: g.pts.map((q) => [q[0], q[1]]) } : null; },
     closeChoice(id) {
@@ -604,6 +614,12 @@ export default function create() {
       if (!fadeEl) return;
       fadeEl.style.transitionDuration = Math.max(0, ms | 0) + 'ms';
       fadeEl.classList.toggle('on', !!toBlack);
+    },
+    // r2-unstuck: המסך שחור עכשיו (fade פתוח) — לשומר הכללי של השחקן (player/rescue.js)
+    faded: () => !!(fadeEl && fadeEl.classList.contains('on')),
+    // סרט הפתיחה או מסך הפתיחה פעילים — השליטה נעולה בכוונה
+    cinematic() {
+      try { const o = U.opening; return !!(o && ((o.film && o.film.playing) || (o.title && o.title.on))); } catch { return false; }
     },
   };
 
@@ -670,13 +686,20 @@ export default function create() {
       fullmap = createFullMap(U);
       phone = createPhone(U);
       menus = createMenus(U);
+      help = createHelp(U, () => ({
+        mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, open: isOpen(), choice: menus.choiceOpen,
+        nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
+        call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
+        storyNext: st.storyNext, hud: st.hudMode,
+      }));
+      U.help = help;
       subWho = h('span', { class: 'who' });
       subSrc = h('span', { class: 'src' });
       subTxt = h('span', { class: 'txt' });
       subEl = h('div', { class: 'sub' }, subSrc, subWho, subTxt);
       fadeEl = h('div', { class: 'fade' });
       fpsEl = h('div', { class: 'fpsm', style: { display: ctx.settings.get('showFps') ? '' : 'none' } });
-      root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, menus.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
+      root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, menus.root, help.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
       setBlur(safe('render', 'quality'));
@@ -767,6 +790,7 @@ export default function create() {
         if (fpsEl.style.display !== 'none') { const ft = st.fps.v + ' FPS'; if (fpsEl.textContent !== ft) fpsEl.textContent = ft; }
       }
       fullmap.frame();
+      help.frame(dt);
       st.fps.n++; st.fps.t += real || 0;
       if (st.fps.t >= 1) { st.fps.v = Math.round(st.fps.n / st.fps.t); st.fps.n = 0; st.fps.t = 0; }
       const tf = performance.now() - tf0;
@@ -794,6 +818,7 @@ export default function create() {
       unread: st.messages.filter((m) => !m.read && !m.me).length,
       call: st.call ? (st.call.hands ? 'handsfree' : 'phone') : null,
       map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home') } : null,
+      help: help ? help.snapshot() : null,
       ...(hud ? hud.snapshot() : {}),
     }),
     dispose() {
