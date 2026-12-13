@@ -720,7 +720,7 @@ export function createNpc(ctx) {
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => { director.onVoiceEnd(e); comp.onVoiceEnd(e); };
-  const onVoiceStart = (e) => comp.onVoiceStart(e);
+  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); };
   const onMStart = (e) => comp.onMission('started', e), onMDone = (e) => comp.onMission('completed', e), onMFail = (e) => comp.onMission('failed', e);
 
   return {

@@ -44,7 +44,11 @@ function lookFor(role, i) {
     accessories: [],
     anim: { posture: age > 60 ? 0.3 : 0.05, energy: 0.3 + r() * 0.5, gesture: pick(r, ['calm', 'calm', 'storyteller']) },
   };
-  if (role === 'staff') {
+  if (role === 'seller') {
+    // מוכר בחנות (הקניון): חולצה מכופתרת וסינר/אפוד בצבע החנות
+    look.outfit = { top: pick(r, ['vest', 'shirt', 'vest']), shirt: pick(r, ['#ffffff', '#f1f0eb', '#dfe8f1']), main: pick(r, ['#7a1f2b', '#1f5a3a', '#1f3b5a', '#5a3a1f', '#2b2f36']), trousers: pick(r, ['#22262c', '#2f3540', '#3a404b']), trim: '#c9a64a', shoes: '#141414' };
+    look.accessories = ['badge', ...(r() < 0.75 ? ['kippah'] : [])];
+  } else if (role === 'staff') {
     look.outfit = { top: 'suit', shirt: '#f4f4f0', main: pick(r, ['#1f3b5a', '#2b2f36', '#13294b']), trousers: '#22262c', trim: '#c9a64a', shoes: '#141414' };
     look.accessories = ['tie', 'badge', ...(r() < 0.6 ? ['kippah'] : [])];
   } else if (role === 'guard') {
@@ -66,13 +70,15 @@ function lookFor(role, i) {
 // כמה מכל סוג (low — פחות)
 const POOL = { high: { staff: 10, guard: 3, pax: 15, kid: 3 }, low: { staff: 7, guard: 2, pax: 10, kid: 2 } };
 const ROLE_OF = { worker: 'staff', queue: 'pax', sit: 'pax', stand: 'pax', walk: 'pax', kid: 'kid' };
+// משותף לקניון (city/mall): opts.pool — כמה מכל תפקיד ({high, low}); בנקודה: role — תפקיד מפורש (למשל ילד שהולך עם אבא),
+// span — חצי אורך מסלול ההליכה (ברירת מחדל 28 מ'), sp — מהירות קבועה (משפחה הולכת יחד)
 
-export async function createPeople(group, spots, { quality = 'high', layer = 0 } = {}) {
+export async function createPeople(group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff' } = {}) {
   if (!LIB) {
     const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
   }
-  const want = POOL[quality === 'low' ? 'low' : 'high'];
+  const want = pool[quality === 'low' ? 'low' : 'high'];
   if (!CACHE) CACHE = [];
   // השלמת המאגר עד הגודל הדרוש (נשמר בין כניסות)
   for (const role of Object.keys(want)) {
@@ -97,7 +103,7 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0 }
     p.holder.traverse((o) => { o.layers.set(layer); if (o.isSkinnedMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; } });
   }
   // הנקודות לפי סוג התפקיד
-  const free = spots.map((s, k) => ({ ...s, id: k, taken: null, role: s.tag === 'sec' && s.kind === 'worker' ? 'guard' : ROLE_OF[s.kind] }));
+  const free = spots.map((s, k) => ({ ...s, id: k, taken: null, role: s.role || (s.tag === 'sec' && s.kind === 'worker' ? 'guard' : (s.kind === 'worker' ? workerRole : ROLE_OF[s.kind])) }));
   const cam = new THREE.Vector3();
   let tAssign = 0;
   const STEP = 1 / 60;
@@ -107,7 +113,8 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0 }
     p.spot = s; s.taken = p;
     const st = s.kind === 'sit' ? 'sit' : s.kind === 'walk' ? 'walk' : 'stand';
     p.x = s.x; p.z = s.z; p.yaw = s.yaw || 0;
-    p.walk = s.kind === 'walk' ? { x0: s.x - 28, x1: s.x + 28, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: 1.15 + (p.i % 3) * 0.12 } : null;
+    const span = s.span || 28;
+    p.walk = s.kind === 'walk' ? { x0: s.x - span, x1: s.x + span, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: s.sp || 1.15 + (p.i % 3) * 0.12 } : null;
     if (p.walk) p.yaw = p.walk.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (st !== p.state) { p.state = st; p.anim.set(st); }
     if (st === 'sit') for (let k = 0; k < 40; k++) p.anim.update(STEP);

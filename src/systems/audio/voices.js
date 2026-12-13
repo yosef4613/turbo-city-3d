@@ -125,7 +125,8 @@ export function createVoices(o) {
     const needsWork = (!v.text && v.lineId) || (!v.buf && isRecorded(v.lineId) && o.ac());
     if (needsWork) prepare(v).then(pump, (e) => { o.onError && o.onError(e); v.state = 'ready'; pump(); });
     else { if (!v.who) v.who = 'client'; v.state = 'ready'; }
-    if (v.ch === 'radio') { host = v; } else queue.push(v);
+    // קול רדיו חדש מחליף את הקודם — עוצרים אותו (אחרת שני קולות רדיו מתנגנים יחד; r3-voice)
+    if (v.ch === 'radio') { if (host && host !== v && host.state !== 'done') finish(host); host = v; } else queue.push(v);
     pump();
     return v.id;
   }

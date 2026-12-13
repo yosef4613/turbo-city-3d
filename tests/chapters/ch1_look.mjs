@@ -214,7 +214,7 @@ async function browserPart() {
     if (fa.voice && /^m01\.(08|09|1\d)$/.test(fa.voice.lineId)) check(false, 'm01.s3 say', `שורת נסיעה ${fa.voice.lineId} ("${fa.voice.text.slice(0, 40)}…") מתנגנת כשיוסף עוד ברגל, לפני שנכנס לטנדר`);
     // כניסה לטנדר: טלפורט ליד, F במקלדת
     await page.evaluate(() => { const T = window.__TC3D; const a = T.api('missions').active(); const t = a.target; T.api('player').teleport(t.x - 3.2, t.z + 1.5, 1.57); T.step(10); });
-    await key('KeyF'); await L('step', 60);
+    await key('KeyE'); await L('step', 60);
     await frame('m01_06_in_van');
     await page.keyboard.down('KeyW'); await L('step', 240); await page.keyboard.up('KeyW'); await L('step', 30);
     const fd = await frame('m01_07_driving');

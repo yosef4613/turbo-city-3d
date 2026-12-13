@@ -26,6 +26,13 @@ const SHOTS = [
   { id: 'aerial_center', cam: [2150, 120, 1900, 1990, 20, 1700], fov: 55, tod: 12 },
   { id: 'oldtown', at: [1300, 1955], h: 0, side: 2, up: 1.7, ahead: 60, lookUp: 5, fov: 66, tod: 11 },
   { id: 'hills_night', cam: [3427, 30, 572, 1961, 30, 1721], fov: 36, tod: 23 },
+  { id: 'oldtown_night', at: [1300, 1955], h: 0, side: 2, up: 1.7, ahead: 60, lookUp: 5, fov: 66, tod: 22 },
+  { id: 'alley_night', cam: [1300, 1.7, 1955, 1355, 5, 1928], fov: 62, tod: 22 },
+  { id: 'port_day', cam: [1310, 30, 2720, 1150, 10, 2820], fov: 58, tod: 13 },
+  { id: 'port_night', cam: [1310, 30, 2720, 1150, 10, 2820], fov: 58, tod: 22 },
+  { id: 'sea_gold', cam: [923, 3, 1720, 859, 2, 1390], fov: 60, tod: 18.4 },
+  { id: 'sea_sun', cam: [900, 40, 1650, 300, -30, 1700], fov: 60, tod: 18.4 },
+  { id: 'sea_noon', cam: [900, 40, 1650, 300, -30, 1700], fov: 60, tod: 13 },
   { id: 'sunset', cam: [2004, 1.7, 1690, 2016, 24, 1830], fov: 66, tod: 18.3 },
 ];
 

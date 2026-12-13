@@ -110,9 +110,9 @@ async function exitCar() {
   const s = await st();
   if (!s.vid) return true;
   await stopCar();
-  await press('KeyF', 90);
+  await press('KeyE', 90);
   const s2 = await st();
-  if (s2.vid) { await press('KeyF', 120); }
+  if (s2.vid) { await press('KeyE', 120); }
   return !(await st()).vid;
 }
 async function walkTo(x, z, o = {}) {
@@ -128,7 +128,7 @@ async function enterVehicle(vid) {
     if (info.cur) await exitCar();
     const side = k % 2 ? 1 : -1;
     const w = await walkTo(info.x + Math.cos(info.h) * 2.4 * side, info.z + Math.sin(info.h) * 2.4 * side, { r: 1.2 });
-    await press('KeyF', 150);
+    await press('KeyE', 150);
     if ((await ev(() => window.__TC3D.api('player').vehicle())) === vid) return true;
     log(`   F ליד ${vid} לא הכניס (ניסיון ${k + 1}, מרחק ${w.d.toFixed(1)} מ')`);
   }

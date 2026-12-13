@@ -76,9 +76,11 @@ export function createHelp(U, env) {
     else if (api('home', 'inside')) s.ctx = 'home';
     else {
       const act = api('missions', 'active');
-      // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "E — המשפט הבא"
+      // שיחה ממש (שלב talk / פתיח) — שורת שיחה; בדיבורית או בכתובית בזמן משימה — המקשים של המשימה + "F — המשפט הבא"
       const talking = (act && (act.type === 'talk' || act.intro)) || (!act && e.call === 'hands');
       s.sub = !!e.subOn || e.call === 'hands';
+      // ליד מקום עם תפריט (המוסך, עסק — ui/places.js): "F — המוסך של טורבו" גם בשורה
+      s.place = U.placeNear ? U.placeNear() : null;
       if (talking) s.ctx = 'talk';
       else if (act) {
         const b = activeBrief(act);

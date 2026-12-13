@@ -135,7 +135,7 @@ export function createComms(env) {
           if (vid) env.api('audio').stopVoice(vid);
         }
       } else if (gapLeft > 0) gapLeft -= dt;
-      else if (queue.length) begin(queue.shift());
+      else if (queue.length && !(env.hold && env.hold())) begin(queue.shift());
       if (toastGap > 0) toastGap -= dt;
       else if (toasts.length) {
         const x = toasts.shift();

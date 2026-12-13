@@ -6,15 +6,18 @@ import * as THREE from 'three';
 import { airportLayout } from './layout.js';
 import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
+import { createGround } from './ground/index.js';
 
 export function withAirport(transit, { ctx, world, root }) {
   if (!transit) return transit;
-  let fleet = null, ops = null, layout = null;
+  let fleet = null, ops = null, layout = null, ground = null;
   try {
     layout = airportLayout(world);
     if (!layout) return transit;
     fleet = createFleet({ ctx, root, layout });
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p) });
+    // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
+    try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null });
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
@@ -59,6 +62,8 @@ export function withAirport(transit, { ctx, world, root }) {
       const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
       ops.frame(alpha);
       fleet.frame(camPos() || { x: 2000, y: 50, z: 3500 }, night, simT);
+      if (jobVid) { const a = groundJob.active(); if (a && a.phase !== 'done') setVehVisible(jobVid, false); else { setVehVisible(jobVid, true); if (!a) jobVid = null; } }
+      if (ground) { try { ground.frame(camPos(), night, simT); } catch (e) { ctx.warn('שירותי הקרקע (frame): ' + e.message); ground.group.visible = false; ground = null; } }
       // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים)
       const fg = root.getObjectByName('airport-fleet');
       const cam = R.camera();
@@ -71,6 +76,16 @@ export function withAirport(transit, { ctx, world, root }) {
       }
     } catch (e) { ctx.warn('שדה התעופה (frame): ' + e.message); }
   };
+  // עבודת "שירותי קרקע" (missions/jobs/ground.js): השחקן נוהג באחד הכלים — הרכב שלו מוסתר ובמקומו מצויר הכלי
+  let jobVid = null;
+  const setVehVisible = (vid, on) => { try { const o = ctx.api('vehicles').object3d(vid); if (o) o.visible = on; } catch { /* מתעלמים */ } };
+  const groundJob = {
+    claim(kind, vid) { if (!ground) return null; const r = ground.sim.job.claim(kind); if (r) { if (jobVid && jobVid !== vid) setVehVisible(jobVid, true); jobVid = vid || null; } return r; },
+    bind(vid) { if (jobVid && jobVid !== vid) setVehVisible(jobVid, true); jobVid = vid || null; },
+    step(pose) { return ground ? ground.sim.job.step(pose, ctx.STEP || 1 / 60) : null; },
+    release() { if (ground) ground.sim.job.release(); if (jobVid) setVehVisible(jobVid, true); jobVid = null; },
+    active: () => (ground ? ground.sim.job.active() : null),
+  };
   out.counts = function () {
     const c = transit.counts();
     const planes = ops.planes();
@@ -80,10 +95,10 @@ export function withAirport(transit, { ctx, world, root }) {
       const e = o.matrixWorld.elements;
       planes.push({ id: 'circuit', x: e[12], y: e[13], z: e[14], vx: 0, vy: 0, vz: 0, phase: 'circuit' });
     }
-    return { ...c, planes };
+    return { ...c, planes, ground: groundJob };
   };
-  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats() }; };
-  out.dispose = function () { try { ops.dispose(); fleet.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
-  out.airport = { layout, ops, fleet };
+  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
+  out.dispose = function () { try { ops.dispose(); fleet.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
+  out.airport = { layout, ops, fleet, ground };
   return out;
 }

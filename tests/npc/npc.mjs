@@ -27,7 +27,7 @@ if (!argv.includes('--no-build')) {
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
 
-const IDS = ['zeev', 'mordechai', 'shuki', 'shmuel', 'shabtai', 'gideon', 'nahum', 'alon', 'mayor', 'yoni'];
+const IDS = ['zeev', 'mordechai', 'shuki', 'shmuel', 'shabtai', 'gideon', 'nahum', 'alon', 'mayor', 'yoni', 'menashe', 'yaakov'];
 const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'];
 const m1 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch1.json'), 'utf8')).missions.find((m) => m.id === 'm01');
 const LINES = m1.steps.find((s) => s.id === 'm01.s2').lines.slice(0, 4); // זאב, זאב, יוסף, זאב
@@ -70,7 +70,7 @@ const SCRIPT = ([IDS, LINES]) => {
   const ground = (x, z) => { const g = W.raycastGround(x, z); return Number.isFinite(g) ? g : W.heightAt(x, z); };
   const inBox = (x, z) => (C.collidersNear(x, z, 2) || []).some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
   T.step(2);
-  T.input.tap('action'); T.step(90); // יציאה מהרכב
+  T.input.tap('use'); T.step(90); // יציאה מהרכב (F — 'use'; E הוא פעולה במשימה)
   out.mode0 = P.mode();
   out.rootCount0 = window.__count(window.__npcRoot());
   // כל הדמויות במקום שלהן
@@ -204,7 +204,7 @@ if (!ONLY_SHOTS) {
   }
   ok('מרדכי יושב באולפן', o.scene.mordechai.state === 'sit' && o.scene.mordechai.prop === 'studio');
   ok('הטנדר של זאב והאמבולנס של שמואל', !!o.scene.zeev.vid && !!o.scene.shmuel.vid, `${o.scene.zeev.vid} ${o.scene.shmuel.vid}`);
-  ok('list() — 10 דמויות', o.list.length === 10);
+  ok(`list() — ${IDS.length} דמויות`, o.list.length === IDS.length);
   ok('scene(zeev, {poi:airport_terminal})', o.airport === 'airport_terminal');
   ok('נראות: קרוב — נראה ו-LOD0, רחוק (>60 מ\') — מוסתר; 25 מ\' — LOD1', o.vis.shuki && o.vis.shukiLod === 0 && !o.vis.mayor && o.vis.shukiFarLod === 1, JSON.stringify(o.vis));
   ok('talk', o.talk && o.talking);
@@ -255,7 +255,7 @@ if (WANT_SHOTS) {
   // מצלמה במצב cut מההתחלה — כל cameraCut הבא מתחלף מיד (בלי המעבר הרך של 0.9 ש' מהמצלמה הרגילה)
   const prep = async (page) => page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player');
-    T.step(2); T.input.tap('action'); T.step(90);
+    T.step(2); T.input.tap('use'); T.step(90);
     const p = P.position();
     P.cameraCut({ x: p.x + 5, y: p.y + 3, z: p.z + 5, lx: p.x, ly: p.y + 1, lz: p.z, duration: 0, then: 'hold' });
     for (let i = 0; i < 6; i++) T.step(10);

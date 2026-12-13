@@ -1,6 +1,6 @@
 // הבית של יוסף (home) — הבית האמיתי של הבעלים (הנביאים 5, מהמודל haneviim-home גרסה 5) בראש הגבעה.
 // מבחוץ: רמת פירוט רחוקה (רשת אחת) ומעטפת קרובה עד ~150 מ' (אבן, חלונות שמאירים בלילה, גג, חצרות, חניה).
-// מבפנים: נבנה רק כשנכנסים (E או F ליד דלת הכניסה; מרכב שעצר ליד הבית — E) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
+// מבפנים: נבנה רק כשנכנסים (F ליד דלת הכניסה, גם מרכב שעצר ליד הבית; E — רק רכב, כמו במשחק הקודם) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
 // פעולות: מיטה — "לישון עד הבוקר" (core.setTime) + שמירה (core.save). ה-POI ‏player_home — דרך ה-api.
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
@@ -10,11 +10,14 @@ import { createWalker } from './walker.js';
 import { createHomeMaterial, createGlassMaterial, HOME_UNIFORMS, nightFactor } from './material.js';
 import { pointIn } from './geom.js';
 import { buildEntrance } from './entrance.js';
+import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
+import { EYE } from './walker.js';
+import { WALL_H } from './plan.js';
 
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
-const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: E נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
-const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — F ליד הדלת עם רכב צמוד נכנס לרכב, לא הביתה
+const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: F נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
+const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — רכב צמוד לדלת: ההנחיה מזכירה "E — לרכב"
 const freeCar = (v) => v.driver === 'none' || v.driver === 'ai';
 
 export default function create() {
@@ -24,6 +27,8 @@ export default function create() {
   let mat = null, glassMat = null;
   let ready = false, lod = 'far', inside = false;
   let walker = null, interiorData = null;
+  let view = null, sitT = 0, sitAt = null; // r3-interior-cam: המצלמה מאחור + יוסף בפנים · ישיבה על המיטה
+  const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46, seatBack: 0 };
   let Hb = 0, plinth = 1;
   let doorOut = null, doorIn = null, bedSpot = null, exitSpot = null;
   let pathStart = null, entrance = null; // r2-unstuck: תחילת השביל מול הרחוב (יעד ה-GPS) · השלט, הלוחית וההילות
@@ -100,11 +105,11 @@ export default function create() {
 
   // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
   const HINTS = {
-    door: { keys: ['E', 'F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
-    doorCar: { keys: ['E'], text: 'להיכנס הביתה', sub: 'F — לרכב' },
-    car: { keys: ['E'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · F — לצאת מהרכב' },
-    exit: { keys: ['E', 'F'], text: 'לצאת מהבית', sub: '' },
-    bed: { keys: ['E'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
+    door: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
+    doorCar: { keys: ['F'], text: 'להיכנס הביתה', sub: 'E — לרכב' },
+    car: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' },
+    exit: { keys: ['F', 'E'], text: 'לצאת מהבית', sub: '' },
+    bed: { keys: ['F'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
   };
   function hint(key) {
     if (key === hintKey) return;
@@ -143,6 +148,13 @@ export default function create() {
     stats.interior = interiorData.tris;
     walker = createWalker(plan, interiorData);
     walker.place(cfg.door.inside[0], cfg.door.inside[1], LEVEL.basement, cfg.door.insideYaw);
+    // r3-interior-cam: מטר פנימה מהדלת (אם פנוי) — שהמצלמה שמאחור תראה את יוסף כבר ברגע הכניסה
+    {
+      const y = cfg.door.insideYaw, ix = cfg.door.inside[0] + Math.sin(y) * 1.0, iz = cfg.door.inside[1] - Math.cos(y) * 1.0;
+      if (walker.pick(ix, iz, LEVEL.basement) != null && !walker.blockedBy(ix, iz, LEVEL.basement)) walker.place(ix, iz, LEVEL.basement, y);
+    }
+    view = makeView(interiorData);
+    sitT = 0; sitAt = null;
     inside = true;
     nearGlass.visible = false;
     near.visible = true; far.visible = false; lod = 'near';
@@ -155,13 +167,15 @@ export default function create() {
     call('ui', 'fade', false, 500);
     ctx.emit('home:entered', { poi: cfg.poi.id, ms: Math.round(performance.now() - t0) });
     hint('');
-    say('ברוך הבא הביתה · E ליד המיטה — לישון · E או F ליד הדלת — לצאת', 'home', 4200);
+    say('ברוך הבא הביתה · F ליד המיטה — לישון · F או E ליד הדלת — לצאת', 'home', 4200);
     return true;
   }
 
   function exit() {
     if (!inside) return false;
     inside = false;
+    if (view) { view.release(); view = null; }
+    sitT = 0; sitAt = null;
     if (inner) { group.remove(inner); inner.geometry.dispose(); inner = null; }
     if (innerGlass) { group.remove(innerGlass); innerGlass.geometry.dispose(); innerGlass = null; }
     interiorData = null; walker = null; stats.interior = 0;
@@ -175,6 +189,51 @@ export default function create() {
     hint(''); prevMode = 'foot';
     ctx.emit('home:exited', { poi: cfg.poi.id });
     return true;
+  }
+
+  // r3-interior-cam: המצלמה של הפנים — חסימה לפי הקומה של יוסף (קירות + רהיטים גבוהים), תקרה, רצפה
+  function makeView(data) {
+    const blockB = segBoxBlock(data.colliders.basement, data.boxes.basement, 0.2);
+    const blockG = segBoxBlock(data.colliders.ground, data.boxes.ground, 0.2);
+    const S = plan.stair;
+    const v3 = new THREE.Vector3();
+    return createInteriorView(ctx, {
+      toWorld: (x, y, z, out) => out.copy(group.localToWorld(v3.set(x, y, z))),
+      heading: (yaw) => headingWorld(yaw),
+      block: (x, z, y) => (walker && walker.st.h >= 2.0 ? blockG : blockB)(x, z, y),
+      ceiling: (x, z) => (!walker || walker.st.h >= 2.0 || S.heightAt(x, z) != null ? LEVEL.ground + WALL_H : WALL_H),
+      floor: (x, z, y) => { if (!walker) return null; let b = null; for (const h of walker.surfaces(x, z)) if (h <= y + 0.01 && (b == null || h > b)) b = h; return b; },
+      layer: 0,
+    });
+  }
+  // ישיבה על קצה המיטה (לפני השינה): הצד הפנוי הקרוב, פנים החוצה
+  function sitOnBed() {
+    if (!walker || !interiorData) return false;
+    const st = walker.st;
+    let best = null;
+    for (const b of interiorData.boxes.ground) {
+      if (b.kind !== 'bed') continue;
+      const d = Math.hypot(st.x - b.x, st.z - b.z);
+      if (!best || d < best.d) best = { b, d };
+    }
+    if (!best || best.d > 4) return false;
+    const b = best.b;
+    const dx = st.x - b.x, dz = st.z - b.z;
+    const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
+    const sides = [[Math.sign(lx) || 1, 0], [0, Math.sign(lz) || 1], [-(Math.sign(lx) || 1), 0], [0, -(Math.sign(lz) || 1)]];
+    if (Math.abs(lz) / b.hd > Math.abs(lx) / b.hw) sides.unshift(sides.splice(1, 1)[0]);
+    for (const [sx, sz] of sides) {
+      const ex = sx ? sx * (b.hw + 0.3) : Math.max(-b.hw + 0.35, Math.min(b.hw - 0.35, lx));
+      const ez = sz ? sz * (b.hd + 0.3) : Math.max(-b.hd + 0.35, Math.min(b.hd - 0.35, lz));
+      const wx = b.x + b.c * ex + b.s * ez, wz = b.z - b.s * ex + b.c * ez;
+      if (walker.blockedBy(wx, wz, st.h)) continue;
+      const nx = b.c * sx + b.s * sz, nz = -b.s * sx + b.c * sz;
+      walker.place(wx, wz, st.h, Math.atan2(nx, -nz));
+      sitAt = { seatH: Math.min(0.55, Math.max(0.4, (b.top || st.h + 0.5) - st.h)) };
+      sitT = 3.0;
+      return true;
+    }
+    return false;
   }
 
   function sleep(hour = 7) {
@@ -364,8 +423,8 @@ export default function create() {
           if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
           else lastVeh = { x: p.x, z: p.z };
         }
-        // r9-home: ברגל ליד הדלת — E או F (F רק כשאין רכב צמוד: player כבר טיפל ב-F לפנינו — needs; ורק אם היינו
-        // ברגל גם בצעד הקודם, כדי ש-F שמוציא מהרכב לא יכניס גם הביתה). ברכב שעצר ליד הבית — E (יוצאים ונכנסים)
+        // ברגל ליד הדלת — F ("תפריט המקום", כמו במשחק הקודם: F בדלת → הביתה; E — רק רכב). ורק אם היינו ברגל גם
+        // בצעד הקודם. ברכב שעצר ליד הבית — F (יוצאים ונכנסים). F שנוצל כבר (פעולה במשימה / תפריט מקום) — consume, לא מגיע לכאן
         const dDoor = Math.hypot(p.x - doorOut.x, p.z - doorOut.z);
         const was = prevMode;
         prevMode = mode;
@@ -373,21 +432,23 @@ export default function create() {
           const V = api('vehicles');
           const carNear = !!(V && V.nearest && V.nearest(p.x, p.z, CAR_ENTER_R, freeCar));
           hint(carNear ? 'doorCar' : 'door');
-          if (input.pressed('action') || (input.pressed('use') && was === 'foot' && !carNear)) enter();
+          if (input.pressed('action') && was === 'foot') { input.consume('action'); enter(); }
         } else if (mode === 'drive' && dDoor < CAR_R && Math.abs(p.kmh || 0) < 6) {
           hint('car');
-          if (input.pressed('action')) enter();
+          if (input.pressed('action')) { input.consume('action'); enter(); }
         } else if (hintKey) hint('');
         return;
       }
       // ---- בפנים ----
+      if (view) view.step(); // C — מאחור ↔ גוף ראשון
       const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
       const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
-      walker.step(fwd, 0, input.down('boost') ? 1 : 0, turnKeys * 2.2 * dt, dt);
+      if (sitT > 0) { sitT -= dt; if (fwd || turnKeys || sitT <= 0) { sitT = 0; sitAt = null; } }
+      walker.step(sitT > 0 ? 0 : fwd, 0, input.down('boost') ? 1 : 0, sitT > 0 ? 0 : turnKeys * 2.2 * dt, dt);
       const st = walker.st;
       const nearBed = Math.abs(st.h - bedSpot.h) < 0.5 && Math.hypot(st.x - bedSpot.x, st.z - bedSpot.z) < 2.0;
       const nearExit = Math.abs(st.h - exitSpot.h) < 0.5 && Math.hypot(st.x - exitSpot.x, st.z - exitSpot.z) < 1.3;
-      if (nearBed) { hint('bed'); if (input.pressed('action')) sleep(7); }
+      if (nearBed) { hint('bed'); if (input.pressed('action')) { sitOnBed(); sleep(7); } }
       else if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
       else if (hintKey) hint('');
     },
@@ -412,12 +473,12 @@ export default function create() {
         // מבט עיניים: עכבר/מקשים
         const m = ctx.input.mouse ? ctx.input.mouse() : null;
         if (m && (m.dx || m.dy)) walker.look(m.dx * 0.0025, -m.dy * 0.0022);
+        // r3-interior-cam: מאחור (יוסף נראה) או גוף ראשון — לפי ההגדרה / C
         const st = walker.st;
-        tmp.set(st.x, st.eyeY, st.z);
-        const cp = Math.cos(st.pitch);
-        tmp2.set(st.x + Math.sin(st.yaw) * cp, st.eyeY + Math.sin(st.pitch), st.z - Math.cos(st.yaw) * cp);
-        group.localToWorld(tmp); group.localToWorld(tmp2);
-        call('render', 'setCameraOverride', { x: tmp.x, y: tmp.y, z: tmp.z, lx: tmp2.x, ly: tmp2.y, lz: tmp2.z, fov: 68 });
+        wst.x = st.x; wst.z = st.z; wst.y = st.eyeY - EYE; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+        wst.speed = st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
+        wst.seated = sitT > 0 && !!sitAt; wst.seatH = sitAt ? sitAt.seatH : 0.46; wst.seatBack = wst.seated ? 0.42 : 0;
+        if (view) view.frame(wst, real || 1 / 60);
       }
     },
     save() { return { inside: false }; },
@@ -464,6 +525,9 @@ export default function create() {
         };
       },
       inside: () => inside,
+      // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
+      view: () => (view ? view.debug() : null),
+      viewTestHide: (on) => { if (view) view.testHide(on); return !!view; },
       enter: () => enter(),
       exit: () => exit(),
       // לישון עד השעה hour (ברירת מחדל 07:00) ולשמור
