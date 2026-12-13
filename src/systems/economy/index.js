@@ -546,6 +546,7 @@ export default function create() {
         showroom.stop();
       });
       ctx.on('ui:phone', (e) => { if (e && e.open === false) showroom.stop(); });
+      ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         lastAbsHour = absHour();
@@ -565,7 +566,9 @@ export default function create() {
       if (vid && key !== appliedKey) applyUpgrades(vid);
       if (!vid) appliedKey = '';
       // חניה במוסך → מסך המוסך (פעם אחת לביקור)
-      if (garage.at && !garage.opened && isUnlocked('garage')) {
+      // בפנים של המוסך (growth — הליכה ברגל) — לא פותחים את הטלפון לבד
+      const gi = fn('growth', 'interior') && call('growth', 'interior');
+      if (garage.at && !garage.opened && isUnlocked('garage') && !(gi && gi.state && gi.state() !== 'out')) {
         const p = call('player', 'position');
         if (p && Math.abs(p.speed || 0) < 1.5) garage.park += 0.25; else garage.park = 0;
         if (garage.park >= 1.5) {

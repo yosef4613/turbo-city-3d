@@ -671,7 +671,9 @@ function outside(B, P, L, lamps) {
 }
 
 // אור אפוי: לכל קודקוד — סכום כתמי האור של המנורות הקרובות (רשת חיפוש של 16 מ'). yHi — מעליו (תקרה) האור חלש יותר
-export function bake(g, lamps, yHi = 6) {
+export function bake(g, lamps, yHi = 6) { bakeLamps(g, lamps, (z) => z > 52.2 || z < -0.4, yHi); }
+// משותף לקניון (city/mall): isOut(z, x) — האם הקודקוד "בחוץ" (מקבל רק מנורות out)
+export function bakeLamps(g, lamps, isOut = () => false, yHi = 6) {
   const pos = g.attributes.position.array, bk = g.attributes.aBake.array, nor = g.attributes.normal.array;
   const CS = 16, grid = new Map();
   const key = (i, j) => i * 10007 + j;
@@ -686,7 +688,7 @@ export function bake(g, lamps, yHi = 6) {
     if (!list) continue;
     let s = 0;
     const up = nor[v * 3 + 1];
-    const outV = z > 52.2 || z < -0.4;
+    const outV = isOut(z, x);
     for (const l of list) {
       if (!!l.out !== outV) continue;
       const dx = x - l.x, dz = z - l.z, d2 = dx * dx + dz * dz;
