@@ -154,14 +154,16 @@ export function collideStatic(v, statics, E, extra) {
   for (const P of list) {
     if (yb > P.top - 0.3 || yb + info.h < P.base - 3) continue;
     // 1) נקודות הרכב בתוך המצולע
-    let best = null;
-    for (const [lx, lz] of pts) {
+    // r3-perf-cpu: "הטוב ביותר" במשתנים (לא אובייקט לכל נקודה) ולולאה באינדקס (בלי פירוק [lx, lz] דרך איטרטור)
+    let bd = -1, bx = 0, bz = 0, bnx = 0, bnz = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const pk = pts[k], lx = pk[0], lz = pk[1];
       // מקומי → עולם: ימין = (cos h, sin h), אחורה = (-sin h, cos h)
       const wx = ox + lx * cs - lz * sn, wz = oz + lx * sn + lz * cs;
       if (wx < P.minX || wx > P.maxX || wz < P.minZ || wz > P.maxZ) continue;
       if (!inPoly(wx, wz, P.pts)) continue;
       const d = nearestEdge(wx, wz, P.pts, _q4);
-      if (!best || d > best.d) best = { d, x: wx, z: wz, nx: _q4[0] - wx, nz: _q4[1] - wz };
+      if (bd < 0 || d > bd) { bd = d; bx = wx; bz = wz; bnx = _q4[0] - wx; bnz = _q4[1] - wz; }
     }
     // 2) פינות המצולע בתוך הרכב
     const n = P.pts.length / 2;
@@ -174,11 +176,11 @@ export function collideStatic(v, statics, E, extra) {
       let nx, nz, d;
       if (px < pz) { d = px; const sx = -Math.sign(lx) || 1; nx = sx * cs; nz = sx * sn; }
       else { d = pz; const sz = -Math.sign(lz) || 1; nx = -sz * sn; nz = sz * cs; }
-      if (!best || d > best.d) best = { d, x: wx, z: wz, nx: nx * d, nz: nz * d, vert: true };
+      if (bd < 0 || d > bd) { bd = d; bx = wx; bz = wz; bnx = nx * d; bnz = nz * d; }
     }
-    if (best && best.d > 1e-4) {
-      const l = Math.hypot(best.nx, best.nz) || 1;
-      const dv = resolveStatic(v, best.x, best.z, best.nx / l, best.nz / l, best.d, E, P.kind === 'building' ? 'building' : P.kind, P.id);
+    if (bd > 1e-4) {
+      const l = Math.hypot(bnx, bnz) || 1;
+      const dv = resolveStatic(v, bx, bz, bnx / l, bnz / l, bd, E, P.kind === 'building' ? 'building' : P.kind, P.id);
       if (dv > maxDv) maxDv = dv;
     }
   }

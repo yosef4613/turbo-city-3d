@@ -91,7 +91,7 @@ export function createPedSim(ctx) {
   let candW = 0;
   const vlist = [];
   const vis = [];
-  let vnear = [];
+  const vnear = [];
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   const _pp = { x: 0, y: 0, z: 0 };
   const _ls = { x: 0, y: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1, i: 0 };
@@ -589,20 +589,41 @@ export function createPedSim(ctx) {
   }
 
   // ---------- תגובה לרכבים ----------
+  const RC_MAX = 256;
+  const rcSp = new Float32Array(RC_MAX), rcHw = new Float32Array(RC_MAX), rcHl = new Float32Array(RC_MAX), rcFx = new Float32Array(RC_MAX), rcFz = new Float32Array(RC_MAX);
+  const bigType = new Map();
   function reactCars(dt) {
     const P = api('player');
     const vid = P && P.vehicle ? P.vehicle() : null;
     const horn = vid && ctx.input && ctx.input.down && ctx.input.down('horn');
     let pv = null;
-    for (const v of vnear) if (v.id === vid) pv = v;
+    // r3-perf-cpu: מה שתלוי רק ברכב — פעם אחת לרכב (לא לכל זוג הולך-רגל×רכב): מהירות, "גדול" (במטמון לפי הדגם), כיוון
+    const nv = Math.min(vnear.length, RC_MAX);
+    let nMoving = 0;
+    for (let j = 0; j < nv; j++) {
+      const v = vnear[j];
+      if (v.id === vid) pv = v;
+      const sp = Math.abs(v.speed || 0);
+      rcSp[j] = sp;
+      if (sp < 1.5) continue;
+      nMoving++;
+      const ty = v.type || '';
+      let big = bigType.get(ty);
+      if (big === undefined) { big = /bus|truck|semi|tanker|fire|tow|garbage|van/.test(ty); bigType.set(ty, big); }
+      const sg = Math.sign(v.speed || 1);
+      rcHw[j] = big ? 1.35 : 1.0; rcHl[j] = big ? 5 : 2.4;
+      rcFx[j] = Math.sin(v.heading) * sg; rcFz[j] = -Math.cos(v.heading) * sg;
+    }
+    for (let j = nv; j < vnear.length; j++) if (vnear[j].id === vid) pv = vnear[j];
+    if (!nMoving && !(horn && pv)) return;
     for (const a of agents) {
       if (a.st === ST.FALL || a.st === ST.DODGE || a.st === ST.INSIDE || a.st === ST.SIT) continue;
-      for (const v of vnear) {
-        const sp = Math.abs(v.speed || 0);
+      for (let j = 0; j < nv; j++) {
+        const sp = rcSp[j];
         if (sp < 1.5) continue;
-        const big = /bus|truck|semi|tanker|fire|tow|garbage|van/.test(v.type || '');
-        const hw = big ? 1.35 : 1.0, hl = big ? 5 : 2.4;
-        const fx = Math.sin(v.heading) * Math.sign(v.speed || 1), fz = -Math.cos(v.heading) * Math.sign(v.speed || 1);
+        const v = vnear[j];
+        const hw = rcHw[j], hl = rcHl[j];
+        const fx = rcFx[j], fz = rcFz[j];
         const dx = a.x - v.x, dz = a.z - v.z;
         if (dx * dx + dz * dz > 400) continue;
         const along = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
@@ -654,8 +675,11 @@ export function createPedSim(ctx) {
   }
 
   // ---------- הפרדה: לא נכנסים זה בזה (אותו נתיב, אותו כיוון) ----------
+  // r3-perf-cpu: המפה והרשימות נשמרות בין הקריאות (בלי Map ומערכים חדשים כל 4 צעדים); מתאפסת כשהיא גדלה מדי
+  const byLane = new Map();
   function separate() {
-    const byLane = new Map();
+    if (byLane.size > 400) byLane.clear();
+    for (const l of byLane.values()) l.length = 0;
     for (const a of agents) {
       a.vCur = a.v * (rainHurry && !(a.look.umb) ? 1.3 : 1);
       if (a.st !== ST.WALK) continue;
@@ -720,8 +744,8 @@ export function createPedSim(ctx) {
     if (tick % 2 === 0) {
       const V = api('vehicles');
       const list = V && V.listInto ? V.listInto(vlist) : V && V.list ? V.list() : [];
-      vnear = [];
-      for (const v of list || []) if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v);
+      vnear.length = 0; // r3-perf-cpu: אותו מערך (בלי הקצאה כל שני צעדים)
+      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) separate();
@@ -732,6 +756,7 @@ export function createPedSim(ctx) {
   }
 
   // ---------- ציור ----------
+  const INST_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
   function frame() {
     if (!graph || !meshes) return;
     const t0 = performance.now();
@@ -759,11 +784,12 @@ export function createPedSim(ctx) {
       }
     }
     N.count = nn; Fm.count = nf;
-    for (const M of [N, Fm]) {
+    for (let mi = 0; mi < 2; mi++) {
+      const M = mi ? Fm : N;
       if (!M.count) continue;
       M.instanceMatrix.needsUpdate = true;
       M.instanceMatrix.clearUpdateRanges(); M.instanceMatrix.addUpdateRange(0, M.count * 16);
-      for (const nm of ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim']) { const at = M.geometry.attributes[nm]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, M.count * 4); }
+      for (let ai = 0; ai < INST_ATTRS.length; ai++) { const at = M.geometry.attributes[INST_ATTRS[ai]]; at.needsUpdate = true; at.clearUpdateRanges(); at.addUpdateRange(0, M.count * 4); }
     }
     stat.frameMs = stat.frameMs * 0.95 + (performance.now() - t0) * 0.05;
   }

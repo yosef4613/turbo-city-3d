@@ -58,7 +58,7 @@ const walk = (n, parent, chain = []) => {
     self.set(k, (self.get(k) || 0) + n.selfSize);
     const file = (cf.url ? srcOf(cf.url, cf.lineNumber + 1) : (parent || '').split(' @ ')[1] || '?').split('~')[0];
     bySrc.set(file, (bySrc.get(file) || 0) + n.selfSize);
-    if (FOCUS && FOCUS.test(k)) { const ck = [k, ...chain.slice(-4).reverse()].join('  <  '); focus.set(ck, (focus.get(ck) || 0) + n.selfSize); }
+    if (FOCUS && FOCUS.test(k)) { const ck = [k, ...chain.slice(-(Number(process.env.DEPTH) || 4)).reverse()].join('  <  '); focus.set(ck, (focus.get(ck) || 0) + n.selfSize); }
   }
   for (const c of n.children || []) walk(c, cf.url ? k : parent, FOCUS ? [...chain, k] : chain);
 };
