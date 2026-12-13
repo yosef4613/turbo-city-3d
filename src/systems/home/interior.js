@@ -134,7 +134,7 @@ function placeItem(B, list, kind, x, y, z, ang, w, d, h, opt) {
   B.pop();
   if (BIG.has(kind)) {
     const pad = kind === 'toilet' || kind === 'vanity' ? 0.0 : 0.02;
-    list.push({ x, z, hw: w / 2 + pad, hd: d / 2 + pad, c: Math.cos(ang), s: Math.sin(ang), kind });
+    list.push({ x, z, hw: w / 2 + pad, hd: d / 2 + pad, c: Math.cos(ang), s: Math.sin(ang), kind, top: y + h }); // top — למצלמת הפנים
   }
 }
 

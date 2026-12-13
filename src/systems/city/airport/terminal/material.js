@@ -2,6 +2,7 @@
 // צבע לקודקוד + "סוג חומר" (aKind) שמצייר בשיידר את הדוגמה, ואור אפוי (aBake — כתמי האור של המנורות על הרצפה ועל הקירות).
 // בלי שום תמונה. הרצפה מבריקה: חספוס נמוך + מפת סביבה שצולמה פעם אחת מתוך האולם (index.js — CubeCamera).
 import * as THREE from 'three';
+import { patchOccluder, OCC_KEY } from '../../../../shared/interior_cam.js';
 
 // סוגי החומר (aKind)
 export const TK = {
@@ -166,8 +167,9 @@ export function createTerminalMaterial(uniforms, { transparent = false, opacity 
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;');
+    patchOccluder(sh); // r3-interior-cam: מה שבין מצלמת הפנים לשחקן — שקוף
   };
-  mat.customProgramCacheKey = () => 'tc3d-terminal-1' + (transparent ? 't' : '');
+  mat.customProgramCacheKey = () => 'tc3d-terminal-1' + OCC_KEY + (transparent ? 't' : '');
   return mat;
 }
 

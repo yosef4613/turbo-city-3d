@@ -14,6 +14,7 @@ import { createWalker } from './walker.js';
 import { createPeople } from './people.js';
 import { createSky, createBridges, skyColors } from './outside.js';
 import { showOverlay } from './overlay.js';
+import { createInteriorView } from '../../../../shared/interior_cam.js';
 
 export const TERMINAL_LAYER = 7;
 const WARM = new THREE.Color(1, 0.9, 0.78);
@@ -35,7 +36,8 @@ export function withTerminal(lm, { L, ctx, world }) {
   let loungePaid = false, secPassed = false, lastZ = 0;
   const bought = [];
   const _pos = {};
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  // r3-interior-cam: המצלמה מאחור (יוסף נראה בשכבת הטרמינל) / גוף ראשון — src/shared/interior_cam.js
+  const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
 
   function hint(h) {
     const key = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : '';
@@ -76,6 +78,12 @@ export function withTerminal(lm, { L, ctx, world }) {
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(P.door.x, P.door.z + 1.2, Math.PI);
+    T.view = createInteriorView(ctx, {
+      toWorld: (x, y, z, out) => out.set(P.OX + x, P.G + y, P.OZ + z),
+      block: (x, z) => T.walker.camBlocked(x, z),
+      ceiling: () => 3.3, // התקרה הנמוכה ביותר (חנויות/חדרים) — האולם עצמו 16 מ'
+      layer: TERMINAL_LAYER,
+    });
     T.people.place(T.walker.st.x, T.walker.st.z);
     secPassed = false; lastZ = T.walker.st.z;
     state = 'in';
@@ -166,6 +174,7 @@ export function withTerminal(lm, { L, ctx, world }) {
   function disposeAll() {
     if (!T) return;
     const R = api('render');
+    if (T.view) { T.view.release(); T.view = null; }
     try { T.people.detach(); } catch { /* */ }
     if (R && T.group) R.remove(T.group);
     for (const m of [T.main, T.glass, T.signs, T.boards]) if (m && m.geometry) m.geometry.dispose();
@@ -222,7 +231,15 @@ export function withTerminal(lm, { L, ctx, world }) {
   }
   const nextOf = (pred) => { const now = nowMin(); return flights.find((f) => f.kind === 'dep' && f.t + f.late >= now - 5 && pred(f)) || null; };
   const shopMenu = (id, name, items, sit = false) => ({ title: name, opts: items.map((it) => ({ label: `${it[0]} · ₪${it[1]}`, run: () => buy(id, it[0], it[1]) }))
-    .concat(sit ? [{ label: `${EAT_SIT.label} (${EAT_SIT.minutes} דק׳) · ₪${EAT_SIT.price}`, run: () => { if (buy(id, EAT_SIT.label, EAT_SIT.price)) { T.walker.sit(true); skip(EAT_SIT.minutes, 'ישבת ואכלת · הזמן עבר'); } } }] : []) });
+    .concat(sit ? [{ label: `${EAT_SIT.label} (${EAT_SIT.minutes} דק׳) · ₪${EAT_SIT.price}`, run: () => { if (buy(id, EAT_SIT.label, EAT_SIT.price)) { sitNear(); skip(EAT_SIT.minutes, 'ישבת ואכלת · הזמן עבר'); } } }] : []) });
+  // r3-interior-cam: לשבת על המושב הפנוי הקרוב (עד 12 מ') — יוסף נראה יושב באמת, לא באוויר
+  const sitNear = (maxD = 12) => {
+    const st = T.walker.st;
+    const free = T.G.spots.filter((s) => s.kind === 'sit' && Math.hypot(s.x - st.x, s.z - st.z) < maxD && !T.people.people.some((p) => p.spot && p.spot.x === s.x && p.spot.z === s.z))
+      .sort((a, b) => Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z))[0];
+    if (free) T.walker.place(free.x, free.z, free.yaw);
+    T.walker.sit(true);
+  };
   const sitAtGate = (gate) => {
     const seats = T.G.spots.filter((s) => s.kind === 'sit' && s.tag === 'gate-' + gate);
     const st = T.walker.st;
@@ -280,9 +297,9 @@ export function withTerminal(lm, { L, ctx, world }) {
     }
     for (const f of P.food) add('food-' + f.id, f.x, f.z1 + 1.2, 3.0, `${f.name} — להזמין`, () => shopMenu(f.id, f.name, f.items, f.id === 'gatecafe'));
     for (const rk of ['wcAir', 'wcLand']) { const r = P.rooms[rk]; add(rk, r.door, r.z1 + (rk === 'wcAir' ? 1.0 : 1.0), 2.4, 'שירותים', () => ({ title: 'שירותים', opts: [{ label: 'להיכנס (כמה דקות)', run: () => skip(3, 'רעננת · אפשר להמשיך') }] })); }
-    { const r = P.rooms.prayer; add('prayer', (r.x0 + r.x1) / 2, r.z0 + 6.5, 4.5, 'חדר תפילה', () => ({ title: 'חדר תפילה', opts: [{ label: 'לשבת בשקט כמה דקות', run: () => { T.walker.sit(true); skip(10, 'שקט… חדר התפילה פתוח כל היום'); } }] })); }
+    { const r = P.rooms.prayer; add('prayer', (r.x0 + r.x1) / 2, r.z0 + 6.5, 4.5, 'חדר תפילה', () => ({ title: 'חדר תפילה', opts: [{ label: 'לשבת בשקט כמה דקות', run: () => { sitNear(); skip(10, 'שקט… חדר התפילה פתוח כל היום'); } }] })); }
     { const r = P.rooms.lounge; add('lounge', r.door, r.z1 + 1.2, 2.4, 'טרקלין עסקים', () => (loungePaid ? { title: 'טרקלין עסקים', opts: [{ label: 'הכניסה כבר שולמה — להיכנס', run: () => {} }] } : { title: 'טרקלין עסקים', opts: [{ label: `כניסה לטרקלין · ₪${LOUNGE.price} (קפה ומאפה חופשי)`, run: () => { if (buy('lounge', 'כניסה לטרקלין', LOUNGE.price)) { loungePaid = true; toast('ברוכים הבאים לטרקלין · הדלת פתוחה', 'trophy'); } } }] }));
-      add('lounge-bar', r.x1 - 4, (r.z0 + r.z1) / 2 - 1, 2.6, 'הבר של הטרקלין', () => ({ title: 'הבר של הטרקלין (חופשי)', opts: [{ label: 'קפה ועוגה', run: () => toast('קפה ועוגה — על חשבון הטרקלין', 'shop') }, { label: 'לנוח חצי שעה בכורסה', run: () => { T.walker.sit(true); skip(30, 'נחת חצי שעה בכורסה'); } }] })); }
+      add('lounge-bar', r.x1 - 4, (r.z0 + r.z1) / 2 - 1, 2.6, 'הבר של הטרקלין', () => ({ title: 'הבר של הטרקלין (חופשי)', opts: [{ label: 'קפה ועוגה', run: () => toast('קפה ועוגה — על חשבון הטרקלין', 'shop') }, { label: 'לנוח חצי שעה בכורסה', run: () => { sitNear(); skip(30, 'נחת חצי שעה בכורסה'); } }] })); }
     for (const g of P.gates) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
       add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => ({
@@ -339,6 +356,7 @@ export function withTerminal(lm, { L, ctx, world }) {
   function stepIn(dt) {
     const input = ctx.input;
     const W = T.walker;
+    if (T.view) T.view.step(); // C — מאחור ↔ גוף ראשון
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
@@ -387,10 +405,9 @@ export function withTerminal(lm, { L, ctx, world }) {
     const m = ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
-    tmp.set(P.OX + st.x, P.G + st.eyeY, P.OZ + st.z);
-    const cp = Math.cos(st.pitch);
-    tmp2.set(tmp.x + Math.sin(st.yaw) * cp, tmp.y + Math.sin(st.pitch), tmp.z - Math.cos(st.yaw) * cp);
-    call('render', 'setCameraOverride', { x: tmp.x, y: tmp.y, z: tmp.z, lx: tmp2.x, ly: tmp2.y, lz: tmp2.z, fov: 70 });
+    wst.x = st.x; wst.z = st.z; wst.y = (st.belt ? 0.07 : 0); wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+    wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated; wst.seatH = 0.46;
+    if (T.view) T.view.frame(wst, dt || 1 / 60);
     T.sky.mesh.position.set(st.x, 0, st.z);
     T.people.frame();
   }
@@ -419,6 +436,9 @@ export function withTerminal(lm, { L, ctx, world }) {
     door: () => ({ x: doorW.x, z: doorW.z }),
     plan: () => P,
     // מיקום ההולך בפנים (מקומי) ו-yaw
+    // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
+    view: () => (T && T.view ? T.view.debug() : null),
+    viewTestHide: (on) => { if (T && T.view) T.view.testHide(on); return !!(T && T.view); },
     pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated, belt: T.walker.st.belt } : null),
     // הזזה לנקודה (מקומית) — לבדיקות ולצילומים (בלי לבדוק קירות)
     walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; lastZ = z; return true; },
