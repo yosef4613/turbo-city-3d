@@ -1,27 +1,50 @@
-// הטרמינל מבפנים — הליכה במבט עיניים על רצפה אחת (כמו ההולך של הבית, src/systems/home/walker.js — אותם קדימה/ימינה,
+// הטרמינל מבפנים — הליכה במבט עיניים (כמו ההולך של הבית, src/systems/home/walker.js — אותם קדימה/ימינה,
 // אותה החלקה לאורך קירות, אותו גובה עיניים), עם התנגשות בקירות (קטעים עם עובי) ובדלפקים/מושבים/מדפים (מלבנים),
 // רשת חיפוש לפי תאים של 8 מ' (מאות מלבנים), ומסועי הליכה שמזיזים את מי שעומד עליהם.
+// שני מפלסים (שלב 2 — צד הנחיתה): מפלס 0 (האולם, y=0) ומפלס הנחיתות (lv 1, y=LOWER_Y). לכל מכשול יש מפלס (lv, ברירת מחדל 0),
+// ולכל מפלס גבולות משלו. בין המפלסים — מדרגות נעות (ramps): מלבן שבו גובה הרצפה עולה/יורד לאורך x, עם משטח ישר בכל קצה.
+// נכנסים למדרגות רק מהקצה שבגובה הנוכחי (|הפרש גובה| < 0.5 מ'), וכשעומדים עליהן הן מסיעות (0.55 מ'/ש') בכיוון שלהן.
 import { EYE } from '../../../home/walker.js';
 import { HALL } from './plan.js';
 
 const R = 0.28;
 const CS = 8;
+export const LOWER_Y = -7;   // רצפת מפלס הנחיתות (מקומי)
+const MID = LOWER_Y / 2;
 
-export function createWalker(colliders, walkways = [], extraBlock = null) {
-  const st = { x: 0, z: 0, yaw: 0, pitch: -0.04, eyeY: EYE, speed: 0, belt: 0, seated: false };
+/** גובה הרצפה על מדרגות נעות בנקודה x (ramp: x0,x1,yA (ב-x0),yB (ב-x1),land — אורך המשטח הישר בכל קצה) */
+export function rampY(r, x) {
+  const a = r.x0 + r.land, b = r.x1 - r.land;
+  const t = Math.max(0, Math.min(1, (x - a) / Math.max(1e-6, b - a)));
+  return r.yA + (r.yB - r.yA) * t;
+}
+
+/**
+ * createWalker(colliders {segs, boxes}, walkways, extraBlock, opts { bounds:[{x0,x1,z0,z1}…] לפי מפלס, ramps:[…] })
+ * segs: [ax, az, bx, bz, halfT, lv?] · boxes: {x, z, hw, hd, lv?}
+ */
+export function createWalker(colliders, walkways = [], extraBlock = null, opts = {}) {
+  const st = { x: 0, z: 0, y: 0, lv: 0, yaw: 0, pitch: -0.04, eyeY: EYE, speed: 0, belt: 0, seated: false, ramp: null };
+  const bounds = opts.bounds || [HALL];
+  const ramps = opts.ramps || [];
   const grid = new Map();
-  const key = (i, j) => i * 4099 + j;
-  const addTo = (x0, z0, x1, z1, item) => {
+  const key = (i, j, lv) => (i * 4099 + j) * 2 + lv;
+  const addTo = (x0, z0, x1, z1, item, lv) => {
     for (let i = Math.floor((x0 - R) / CS); i <= Math.floor((x1 + R) / CS); i++)
-      for (let j = Math.floor((z0 - R) / CS); j <= Math.floor((z1 + R) / CS); j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(item); }
+      for (let j = Math.floor((z0 - R) / CS); j <= Math.floor((z1 + R) / CS); j++) { const k = key(i, j, lv); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(item); }
   };
-  for (const s of colliders.segs) addTo(Math.min(s[0], s[2]) - s[4], Math.min(s[1], s[3]) - s[4], Math.max(s[0], s[2]) + s[4], Math.max(s[1], s[3]) + s[4], { seg: s });
-  for (const b of colliders.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b });
+  for (const s of colliders.segs) addTo(Math.min(s[0], s[2]) - s[4], Math.min(s[1], s[3]) - s[4], Math.max(s[0], s[2]) + s[4], Math.max(s[1], s[3]) + s[4], { seg: s }, s[5] || 0);
+  for (const b of colliders.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b }, b.lv || 0);
 
-  function blocked(x, z) {
-    if (x < HALL.x0 + R || x > HALL.x1 - R || z < HALL.z0 + 0.5 || z > HALL.z1 - 0.5) return true;
-    if (extraBlock && extraBlock(x, z)) return true;
-    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
+  const rampAt = (x, z) => { for (const r of ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r; return null; };
+  const lvOfY = (y) => (y < MID ? 1 : 0);
+
+  // חסום? (x, z) במפלס lv (ברירת מחדל — המפלס הנוכחי)
+  function blockedLv(x, z, lv) {
+    const bd = bounds[lv] || bounds[0];
+    if (x < bd.x0 + R || x > bd.x1 - R || z < bd.z0 + 0.5 || z > bd.z1 - 0.5) return true;
+    if (extraBlock && extraBlock(x, z, lv)) return true;
+    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS), lv));
     if (!list) return false;
     for (const it of list) {
       if (it.seg) {
@@ -37,19 +60,42 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
     }
     return false;
   }
+  // מעבר לנקודה: על מדרגות — רק מהקצה בגובה הנוכחי ובתוך המעקות; מחוץ להן — המכשולים של המפלס
+  function canGo(nx, nz) {
+    const r = rampAt(nx, nz);
+    if (r) {
+      if (nz < r.z0 + R || nz > r.z1 - R) return null;
+      const y = rampY(r, nx);
+      if (Math.abs(y - st.y) >= 0.5) return null;
+      // עולים על מדרגות נעות רק בקצה שבו הן מתחילות (לא נגד הכיוון)
+      if (st.ramp !== r && r.dir) { const west = Math.abs(nx - r.x0) < Math.abs(nx - r.x1); if ((r.dir > 0) !== west) return null; }
+      return { r, y };
+    }
+    const lv = lvOfY(st.y);
+    if (st.ramp && Math.abs(st.y - (lv ? LOWER_Y : 0)) > 0.3) return null; // לא יורדים מהמדרגות באמצע
+    return blockedLv(nx, nz, lv) ? null : { r: null, y: lv ? LOWER_Y : 0 };
+  }
   function tryMove(nx, nz) {
-    if (blocked(nx, nz)) return false;
-    st.x = nx; st.z = nz;
+    const g = canGo(nx, nz);
+    if (!g) return false;
+    st.x = nx; st.z = nz; st.y = g.y; st.ramp = g.r; st.lv = lvOfY(g.y);
     return true;
   }
   function beltAt(x, z) {
+    if (st.lv !== 0) return null;
     for (const w of walkways) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) return w;
     return null;
   }
 
   return {
     st,
-    place(x, z, yaw) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.04; st.eyeY = EYE; st.seated = false; },
+    ramps,
+    place(x, z, yaw, lv = null) {
+      st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.04; st.eyeY = EYE; st.seated = false;
+      const r = rampAt(x, z);
+      if (r) { st.ramp = r; st.y = rampY(r, x); } else { st.ramp = null; st.y = (lv != null ? lv : st.lv) ? LOWER_Y : 0; }
+      st.lv = lvOfY(st.y);
+    },
     // fwd/side ‎-1..1, run 0|1, turn — רדיאנים, dt
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;
@@ -67,11 +113,15 @@ export function createWalker(colliders, walkways = [], extraBlock = null) {
       const w = beltAt(st.x, st.z);
       st.belt = w ? w.dir : 0;
       if (w) tryMove(st.x + w.dir * 1.6 * dt, st.z);
+      // מדרגות נעות: מסיעות בכיוון שלהן (וגם יורדים מהן בסוף)
+      if (st.ramp && st.ramp.dir) tryMove(st.x + st.ramp.dir * (st.ramp.speed || 0.55) * dt, st.z);
       const target = (st.seated ? 1.18 : EYE) + (w ? 0.07 : 0);
       st.eyeY += (target - st.eyeY) * Math.min(1, dt * 8);
     },
     look(dyaw, dpitch) { st.yaw += dyaw; st.pitch = Math.max(-1.2, Math.min(1.0, st.pitch + dpitch)); },
     sit(on = true) { st.seated = !!on; },
-    blocked,
+    // חסום? במפלס הנוכחי (או במפלס lv)
+    blocked: (x, z, lv = null) => { const r = rampAt(x, z); if (r && lv == null) return !canGo(x, z); return blockedLv(x, z, lv != null ? lv : st.lv); },
+    rampAt,
   };
 }

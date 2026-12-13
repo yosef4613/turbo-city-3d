@@ -5,6 +5,7 @@
 import { createBuilder } from '../../../home/geom.js';
 import { TK } from './material.js';
 import { HALL, ZSEC, LAND_X, ZSHOP, ZWIN, AIRLINES } from './plan.js';
+import { rectMinus } from './arrivals/build.js';
 
 const C = {
   floorLand: '#e9e5dd', floorAir: '#e3e0da', carpet: '#4b5866', wall: '#eeece6', wallWarm: '#e6dccd', ceil: '#f4f3ef',
@@ -13,7 +14,7 @@ const C = {
   leaf: '#4f7d3a', pot: '#d8d2c6', apron: '#b9b8b2', asphalt: '#4a4c50', grass: '#7a9356', glass: '#bcd3dc',
 };
 
-export function buildTerminal(P, L) {
+export function buildTerminal(P, L, holes = []) {
   const B = createBuilder();   // אטום
   const Gb = createBuilder();  // זכוכית
   const signs = [];            // { cell, x, y, z, w, h, face }
@@ -30,11 +31,14 @@ export function buildTerminal(P, L) {
   const sign = (cell, x, y, z, w, h, face, glow = 1) => signs.push({ cell, x, y, z, w, h, face, glow });
   const lamp = (x, y, z, r = 9, i = 1) => lamps.push({ x, y, z, r, i });
   // רצפה ברשת (לאור אפוי חלק)
+  // holes — הבארות של המדרגות הנעות למפלס הנחיתות (שלב 2): תאים שנחתכים בהן מתפצלים למלבנים שמסביב
   function floorGrid(x0, z0, x1, z1, y, c, k, step = 2) {
     const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round((z1 - z0) / step));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const a = x0 + (x1 - x0) * i / nx, b = x0 + (x1 - x0) * (i + 1) / nx, p = z0 + (z1 - z0) * j / nz, q = z0 + (z1 - z0) * (j + 1) / nz;
-      B.quad([a, y, q], [b, y, q], [b, y, p], [a, y, p], [0, 1, 0], c, k);
+      let parts = [[a, p, b, q]];
+      for (const h of holes) parts = parts.flatMap((r) => rectMinus(r, h));
+      for (const [ra, rp, rb, rq] of parts) if (rb - ra > 1e-3 && rq - rp > 1e-3) B.quad([ra, y, rq], [rb, y, rq], [rb, y, rp], [ra, y, rp], [0, 1, 0], c, k);
     }
   }
   // קיר אנכי ברשת (לאור אפוי על הקירות), פונה לכיוון n
@@ -666,8 +670,8 @@ function outside(B, P, L, lamps) {
   }
 }
 
-// אור אפוי: לכל קודקוד — סכום כתמי האור של המנורות הקרובות (רשת חיפוש של 16 מ')
-function bake(g, lamps) {
+// אור אפוי: לכל קודקוד — סכום כתמי האור של המנורות הקרובות (רשת חיפוש של 16 מ'). yHi — מעליו (תקרה) האור חלש יותר
+export function bake(g, lamps, yHi = 6) {
   const pos = g.attributes.position.array, bk = g.attributes.aBake.array, nor = g.attributes.normal.array;
   const CS = 16, grid = new Map();
   const key = (i, j) => i * 10007 + j;
@@ -689,7 +693,7 @@ function bake(g, lamps) {
       const r2 = l.r * l.r;
       if (d2 > r2 * 2.6) continue;
       const fall = Math.exp(-d2 / r2) * l.i;
-      s += fall * (up > 0.5 ? 1 : 0.55) * (y > 6 ? 0.4 : 1);
+      s += fall * (up > 0.5 ? 1 : 0.55) * (y > yHi ? 0.4 : 1);
     }
     bk[v] = Math.min(1.6, s);
   }
