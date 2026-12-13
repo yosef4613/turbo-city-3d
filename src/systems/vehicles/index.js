@@ -113,7 +113,15 @@ export default function create() {
     let w;
     try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
     geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0 };
-    for (const lod of [false, true]) for (const t of order) { const info = mkInfo(t); if (info && info.kind !== 'boat') geoW.queue.push({ type: info.id, lod }); }
+    // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
+    // ב-Worker מחזיר את אותם מערכים שכבר הועברו)
+    const queued = new Set();
+    for (const lod of [false, true]) for (const t of order) {
+      const info = mkInfo(t);
+      if (!info || info.kind === 'boat' || queued.has(info.id + lod)) continue;
+      queued.add(info.id + lod);
+      geoW.queue.push({ type: info.id, lod });
+    }
     const pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
