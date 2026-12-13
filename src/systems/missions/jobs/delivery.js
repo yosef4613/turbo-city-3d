@@ -183,6 +183,33 @@ function parcelMesh(spec, brand) {
       m.castShadow = true;
       group.add(m);
     }
+  } else if (spec.shape === 'tray') {
+    // מגש סופגניות פתוח (חנוכה): תחתית עם לוגו, שוליים נמוכים, 6 סופגניות עם אבקת סוכר ונקודת ריבה, ואדים מעליהן
+    const th = h * 0.3;
+    add(new THREE.BoxGeometry(w, th * 0.35, d), [mS, mS, mT, mS, mS, mS], 0, th * 0.175, 0);
+    const rim = new THREE.MeshStandardMaterial({ color: '#e9dcc4', roughness: 0.8 });
+    add(new THREE.BoxGeometry(w, th, 0.012), rim, 0, th / 2, d / 2);
+    add(new THREE.BoxGeometry(w, th, 0.012), rim, 0, th / 2, -d / 2);
+    add(new THREE.BoxGeometry(0.012, th, d), rim, w / 2, th / 2, 0);
+    add(new THREE.BoxGeometry(0.012, th, d), rim, -w / 2, th / 2, 0);
+    const r = Math.min(w / 6, d / 4) * 0.92;
+    const dg = new THREE.SphereGeometry(r, 12, 8); dg.scale(1, 0.62, 1); geos.push(dg);
+    const sg = new THREE.SphereGeometry(r * 0.72, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42); sg.scale(1, 0.62, 1); geos.push(sg);
+    const jg = new THREE.SphereGeometry(r * 0.2, 8, 6); geos.push(jg);
+    const dm = new THREE.MeshStandardMaterial({ color: '#c8843a', roughness: 0.7 });
+    const sm = new THREE.MeshStandardMaterial({ color: '#fbf6ee', roughness: 0.95 });
+    const jm = new THREE.MeshStandardMaterial({ color: '#b3122a', roughness: 0.35 });
+    for (let i = 0; i < 6; i++) {
+      const x = (i % 3 - 1) * w * 0.3, z = (Math.floor(i / 3) - 0.5) * d * 0.46, y = th * 0.35 + r * 0.55;
+      for (const [g, m, yy] of [[dg, dm, y], [sg, sm, y + r * 0.08], [jg, jm, y + r * 0.6]]) {
+        const o = new THREE.Mesh(g, m); o.position.set(x, yy, z); o.castShadow = g === dg; group.add(o);
+      }
+    }
+    const steam = steamPuffs(group, w, th * 0.35 + r * 1.2);
+    return {
+      group, height: h, steam,
+      dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); steam.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material) && !o.isSprite) o.material.dispose(); }); },
+    };
   } else {
     add(new THREE.BoxGeometry(w, h, d), mats, 0, h / 2, 0);
     if (spec.shape === 'cooler') {
@@ -194,6 +221,37 @@ function parcelMesh(spec, brand) {
   return {
     group, height: spec.shape === 'flowers' ? h * 0.95 : h,
     dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material)) o.material.dispose(); }); },
+  };
+}
+
+// אדים מעל מגש חם: 5 ספרייטים רכים (טקסטורה אחת בקנבס) שעולים, מתרחבים ונעלמים; העוצמה לפי החום (tick)
+let STEAM_TEX = null;
+function steamPuffs(group, w, y0) {
+  if (!STEAM_TEX) {
+    const c = mkCanvas(64, 64), g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    STEAM_TEX = new THREE.CanvasTexture(c); STEAM_TEX.colorSpace = THREE.SRGBColorSpace;
+  }
+  const mat = new THREE.SpriteMaterial({ map: STEAM_TEX, transparent: true, depthWrite: false, opacity: 0.5, color: '#f4f1ea' });
+  const list = [];
+  for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(mat); sp.renderOrder = 4; group.add(sp); list.push({ sp, ph: i / 5, x: ((i * 37) % 5 / 4 - 0.5) * w * 0.7, z: ((i * 23) % 3 / 2 - 0.5) * w * 0.3 }); }
+  return {
+    // t — זמן; k — עוצמה (0–1, לפי החום)
+    update(t, k) {
+      mat.opacity = 0.55 * k;
+      for (const p of list) {
+        const u = (t * 0.45 + p.ph) % 1;
+        p.sp.visible = k > 0.02;
+        p.sp.position.set(p.x + Math.sin(t * 1.3 + p.ph * 6) * 0.03, y0 + u * 0.42, p.z);
+        const s = 0.07 + u * 0.16;
+        p.sp.scale.set(s, s, 1);
+        p.sp.material.opacity = mat.opacity;
+      }
+      // שקיפות לפי הגובה — דרך גודל: למעלה רחב ושקוף (אותו חומר לכולם — הממוצע)
+    },
+    dispose() { mat.dispose(); },
   };
 }
 
@@ -944,6 +1002,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     }
     if (!run.done) drivingTick(run, dt, p);
     if (!run.done && run.R.heat) cool(run, dt);
+    for (const q of run.parcels) if (q.mesh.steam) q.mesh.steam.update(run.t, q.heat == null || q.state === 'done' ? 0 : clamp01(q.heat / 100) * (q.state === 'door' ? 0.5 : 1));
     for (const d of run.doors.values()) tickDoor(run, d, dt);
     // הסמן
     const mk = run.marker;

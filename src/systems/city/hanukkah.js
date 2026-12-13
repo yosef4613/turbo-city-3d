@@ -6,11 +6,22 @@
 //    שני (שיידר אחד, חיבור אור). עד 360 חנוכיות הקרובות למצלמה (מתעדכן פעם בשנייה / כשזזים 25 מ').
 //  • חנוכייה גדולה בכיכר העיר (city_square), מצפון למזרקה: קנים אלכסוניים ישרים, 8 נרות בשורה ושמש גבוה באמצע;
 //    דולקת בלילה לפי הלילה. רשת אחת (צבע קודקוד) + להבות באותו שיידר.
+// נקודת החיבור לבניינים (כדי שלא נצטרך לגעת בהם כשהם משתנים): אם buildings.js (או כל בונה) ממלא את env.windowSills —
+//   [{ x, y, z, yaw, id? }] — אדן חלון של מגורים בקיר הפונה לרחוב: (x,z) מרכז האדן על פני הקיר, y גובה האדן, yaw = atan2(nx, nz)
+//   של הנורמל החוצה — החנוכיות יושבות בדיוק שם (נבחר בערך חצי, לפי id). בלי זה — windowSpots() למטה, שמחשבת את אותה רשת
+//   חלונות מ-world.buildings ומ-STYLE (מפרץ, קומה) כמו buildings.js היום.
 // החיבור — שורה אחת ב-city/index.js (כמו המותגים): lm = (await import('./hanukkah.js')).withHanukkah(lm, { world, env, ctx });
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hanukkahNight } from '../../shared/hanukkah.js';
-import { STYLE, normRing, LANDMARK_STYLES } from './buildings.js';
+import * as BLD from './buildings.js';
+// רשת החלונות של buildings.js (מפרץ / גובה קומה) — מהקובץ אם הוא מייצא STYLE, אחרת העותק כאן (לא תלויים בשינויים בבניינים)
+const STYLE = BLD.STYLE || {
+  stone: { bay: 2.6, flH: 3.2 }, white: { bay: 3.0, flH: 3.1 }, house: { bay: 2.8, flH: 3.0 }, apartment: { bay: 3.0, flH: 3.0 }, fisher: { bay: 2.6, flH: 2.9 },
+};
+const LANDMARK_STYLES = BLD.LANDMARK_STYLES || new Set();
+const ringArea = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[i], r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; } return a / 2; };
+const normRing = BLD.normRing || ((poly) => { const p = poly.map((q) => [q[0], q[1]]); return ringArea(p) < 0 ? p.reverse() : p; });
 import { hash1 } from './geo.js';
 
 const STYLES = new Set(['house', 'apartment', 'stone', 'white', 'fisher']);
@@ -168,7 +179,11 @@ export function withHanukkah(lm, { world, env, ctx }) {
     group.name = 'hanukkah';
     const time = { value: 0 }, onW = { value: 0 }, onB = { value: 0 };
     const t0 = performance.now();
-    const spots = windowSpots(world, env);
+    const sills = Array.isArray(env.windowSills) ? env.windowSills : null;
+    const spots = sills && sills.length
+      ? sills.filter((p, i) => hash1((p.id ?? i) * 7 + 3) < 0.5 && Number.isFinite(p.x) && Number.isFinite(p.y)).map((p, i) => ({ x: p.x + Math.sin(p.yaw) * 0.1, y: p.y, z: p.z + Math.cos(p.yaw) * 0.1, yaw: p.yaw, ph: hash1((p.id ?? i) * 3) }))
+      : windowSpots(world, env);
+    const source = sills && sills.length ? 'windowSills' : 'grid';
     const flameGeo = new THREE.PlaneGeometry(1, 1);
     // --- חנוכיות בחלונות ---
     const bodyGeo = windowBody();
@@ -279,7 +294,7 @@ export function withHanukkah(lm, { world, env, ctx }) {
     };
     lm.hanukkah = {
       snapshot: () => ({
-        active: true, night, spots: spots.length, on: nightOn, shown, flames: flameN,
+        active: true, night, spots: spots.length, source, on: nightOn, shown, flames: flameN,
         perMenorah: shown ? (flameN / shown) - 1 : 0, // נרות + שמש בכל חנוכייה (בלי ההילה)
         big: big ? { x: Math.round(big.x * 10) / 10, z: Math.round(big.z * 10) / 10, lit: big.lit, flames: big.fl.count } : null,
         buildMs: Math.round(buildMs * 10) / 10, updates: upd, updMaxMs: Math.round(updMs * 100) / 100,
