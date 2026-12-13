@@ -62,13 +62,13 @@ try {
       const t0 = performance.now();
       H.setLevels(n, 1); T.step(2);
       const i = H.info(), s = H.stats();
-      out.push({ n, ms: Math.round(performance.now() - t0), sites: i.sites, stalls: i.stalls.length, pool: i.pool, pad: i.pad, far: s.far, near: s.near, calls: s.calls, stallsY: i.stalls.every((q) => Number.isFinite(q.y)) });
+      out.push({ n, ms: Math.round(performance.now() - t0), sites: i.sites, stalls: i.stalls.length, aqua: i.aqua, pad: i.pad, far: s.far, near: s.near, calls: s.calls, stallsY: i.stalls.every((q) => Number.isFinite(q.y)) });
     }
     H.setLevels(1, 1); T.step(2);
     return out;
   });
   for (const r of lv) {
-    ok(`רמה ${r.n}: ${r.sites.join('+')}, ${r.stalls} חניות${r.pool ? ', בריכה' : ''}${r.pad ? ', מנחת' : ''}`, r.stalls === GARAGE[r.n - 1] && r.pool === r.n >= 5 && r.pad === r.n >= 7 && r.stallsY, `בנייה ${r.ms} מ"ש`);
+    ok(`רמה ${r.n}: ${r.sites.join('+')}, ${r.stalls} חניות${r.aqua ? ', בריכה' : ''}${r.pad ? ', מנחת' : ''}`, r.stalls === GARAGE[r.n - 1] && r.aqua === r.n >= 5 && r.pad === r.n >= 7 && r.stallsY, `בנייה ${r.ms} מ"ש`);
     ok(`רמה ${r.n}: רחוק ${r.far} ≤ 3000, קרוב ${r.near} ≤ 45000, ≤ 3 קריאות`, r.far <= 3000 && r.near <= 45000 && r.calls <= 3);
   }
   ok('רמות 7–8: אגפים (אחוזה + אגף, ארמון + 2 אגפים)', lv[6].sites.includes('PH7W') && lv[7].sites.filter((s) => s === 'PH8W').length === 2, lv[7].sites.join(','));
@@ -140,7 +140,7 @@ try {
   });
   ok('רכבים של השחקן חונים בחניות בבית', g.parked.length >= 1 && g.near.every((d) => d < 2.5), JSON.stringify(g));
 
-  // ---- 5) הדלת: E → חלון שינה; "לנוח שעתיים" ----
+  // ---- 5) הדלת: E → נכנסים הביתה; בפנים: הולכים, מדרגות, מיטה → חלון שינה; "לנוח שעתיים"; יציאה ----
   const d = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home'), P = T.api('player');
     T.setTime(14); T.step(1);
@@ -148,14 +148,60 @@ try {
     P.teleport(i.door.x, i.door.z, 0); T.step(10);
     const near = H.nearDoor();
     const pr = T.state().ui.prompt;
+    T.input.tap('action'); T.step(4);
+    const inside = H.inside(), st = H.stats(), ctrl = P.controlEnabled();
+    const w0 = H.interior().walker;
+    T.input.hold('up'); T.step(60); T.input.release('up'); T.step(1);
+    const w1 = H.interior().walker;
+    const toBed = H.goToAction('sleep'); T.step(2);
+    const prBed = T.state().ui.prompt;
     T.input.tap('action'); T.step(3);
     const choice = !!document.querySelector('.choice.on') && T.events(10).some((e) => e.type === 'home:door-menu');
     T.api('ui').closeChoice('home8-door'); T.step(1);
     const r = H.sleepFor('h2'); T.step(2);
-    return { near, pr, choice, r, tod: T.state().tod, ev: T.events(20).map((e) => e.type) };
+    const tod = T.state().tod, ev = T.events(30).map((e) => e.type);
+    const x = H.exit(); T.step(3);
+    const p = P.position();
+    return { near, pr, inside, st, ctrl, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
   });
-  ok('בדלת: הנחיה ו-E פותח חלון שינה/שמירה', d.near && d.choice && JSON.stringify(d.pr || '').includes('הבית שלך'), JSON.stringify(d.pr));
+  ok('בדלת: הנחיה "להיכנס הביתה", E — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.near && JSON.stringify(d.pr || '').includes('להיכנס הביתה') && d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
+  ok('הולכים בפנים', d.walked > 0.8, d.walked.toFixed(2));
+  ok('ליד המיטה: "לישון", E → חלון שינה', d.toBed && JSON.stringify(d.prBed || '').includes('לישון') && d.choice, JSON.stringify(d.prBed));
   ok('"לנוח שעתיים": 14:00 → 16:00 ונשמר', d.r && Math.abs(d.tod - 16) < 0.1 && d.ev.includes('home:slept') && d.ev.includes('core:saved'), `tod=${d.tod}`);
+  ok('יציאה: בדלת, עם שליטה, הפנים משוחרר', d.x && d.out && d.atDoor < 1.5 && d.ctrl2 && d.interiorAfter === 0, JSON.stringify({ at: d.atDoor, i: d.interiorAfter }));
+
+  // ---- 5ב) כל 8 רמות הפנים: נכנסים, יש מיטה, מדרגות עובדות (עלייה וירידה), יוצאים ----
+  const inn = await page.evaluate(() => {
+    const T = window.__TC3D, H = T.api('home'), P = T.api('player'), out = [];
+    for (let n = 1; n <= 8; n++) {
+      H.setLevels(n, n); T.step(2);
+      const i = H.info();
+      P.teleport(i.door.x, i.door.z, 0); T.step(3);
+      const e = H.enter(); T.step(2);
+      const I = H.interior();
+      const beds = I.actions.filter((a) => a.act === 'sleep').length;
+      // מדרגות: לכל מהלך — מגיעים לתחתית (goToAction לא מכיר מדרגות; משתמשים ב-API הבדיקה של ההולך)
+      let climbed = 0;
+      for (let f = 0; f < I.floors - 1; f++) {
+        const ok = H.stairsTest ? H.stairsTest(f) : false;
+        if (ok) climbed++;
+      }
+      const x = H.exit(); T.step(2);
+      out.push({ n, e, x, tris: I.tris, floors: I.floors, flights: I.flights, beds, acts: I.actions.length, climbed });
+    }
+    H.setLevels(1, 1); T.step(2);
+    return out;
+  });
+  for (const r of inn) ok(`פנים רמה ${r.n}: ${r.floors} קומות, ${r.acts} נקודות פעולה, מיטות ${r.beds}, מדרגות ${r.climbed}/${r.flights}`, r.e && r.x && r.beds >= 1 && r.climbed === r.flights && r.tris > 3000 && r.tris < 90000, `${r.tris} משולשים`);
+  // הצצה בפנים
+  const pi = await page.evaluate(() => {
+    const T = window.__TC3D, H = T.api('home');
+    const p = H.peek('int'); T.step(20);
+    const pk = H.peeking(), st = { peek: (H.interior() || {}).tris || 0 };
+    T.input.tap('action'); T.step(3);
+    return { p, pk, tris: st.peek, after: H.peeking(), interior: H.stats().interior };
+  });
+  ok('"הצץ" בפנים: הפנים ברמה הבאה נבנה ומוצג, E חוזר ומשחרר', pi.p && pi.pk && pi.pk.kind === 'int' && pi.tris > 3000 && !pi.after && pi.interior === 0, JSON.stringify(pi));
 
   // ---- 6) בית השכן: ביקור, בלי שינה ----
   const n = await page.evaluate(() => {
@@ -187,6 +233,25 @@ try {
         await page.screenshot({ path: path.join(SHOTS, `${name}_${lvN}.jpg`), type: 'jpeg', quality: 82 });
       }
     }
+    // הפנים: לכל רמה — הסלון ועוד חדר (חדר ההורים / המטבח), בערב
+    for (let lvN = 1; lvN <= 8; lvN++) for (const [what, flip] of [['sit', 0], ['sleep', 1], ['cook', 0]]) {
+      if (what === 'cook' && lvN % 2) continue;
+      if (what === 'sleep' && !(lvN % 2)) continue;
+      await page.evaluate(([n, what, flip]) => {
+        const T = window.__TC3D, H = T.api('home'), P = T.api('player');
+        if (H.inside()) H.exit();
+        H.setLevels(n, n); T.setTime(19.5); T.step(2);
+        const i = H.info(); P.teleport(i.door.x, i.door.z, 0); T.step(2);
+        H.enter(); T.step(2);
+        H.goToAction(what);
+        const w = H.interior().walker;
+        H.walkTo(w.x, w.z, Math.atan2(i.x - w.x, -(i.z - w.z)) + (flip ? Math.PI : 0), w.f);
+        T.step(12);
+      }, [lvN, what, flip]);
+      await page.evaluate(() => window.__TC3D.render && window.__TC3D.render());
+      await page.screenshot({ path: path.join(SHOTS, `in_${lvN}_${what}.jpg`), type: 'jpeg', quality: 82 });
+    }
+    await page.evaluate(() => { const H = window.__TC3D.api('home'); if (H.inside()) H.exit(); });
     await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null));
     console.log('צילומים: ' + SHOTS);
   }

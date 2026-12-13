@@ -34,7 +34,7 @@ export default function create(K) {
     const L = list[cur]; // הרמה הבאה (cur הוא 1..8, המערך מ-0)
     const title = kind === 'ext' ? L.name : 'עיצוב: ' + (L.inside || '').split(' — ')[0];
     const sub = kind === 'ext' ? L.he : L.inside;
-    const ready = kind === 'ext';
+    const ready = true;
     return h('div', { class: 'ph-card' },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, iconEl(kind === 'ext' ? 'home' : 'sliders', 30, tok['tc-gold']),
         h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '15px' }, text: 'רמה ' + (cur + 1) + ' — ' + title }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub }))),

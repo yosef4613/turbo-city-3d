@@ -116,7 +116,7 @@ try {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     T.input.tap('use'); T.step(150);
     const mode = P.mode();
-    // r3-home8: קודם — הדלת של בית השחקן ("הבית שלי"): הנחיה ו-E → חלון שינה/שמירה
+    // r3-home8: קודם — הדלת של בית השחקן ("הבית שלי"): הנחיה ו-E → נכנסים, ויוצאים
     const d8 = Hm.info().door, p8 = Hm.poi();
     // בית השחקן: השביל מהרחוב (תחילת השביל → לאורך השביל → מול המדרגות → הדלת)
     H.walkTo(p8.x, p8.z, 900, 1.5);
@@ -126,8 +126,8 @@ try {
     T.step(2);
     const pr8 = H.prompt();
     T.input.tap('action'); T.step(3);
-    const ch8 = !!document.querySelector('.choice.on') && T.events(10).some((e) => e.type === 'home:door-menu');
-    T.api('ui').closeChoice('home8-door'); T.step(2);
+    const ch8 = Hm.inside() && T.events(10).some((e) => e.type === 'home:entered');
+    Hm.exit(); T.step(3);
     // אחר כך — ביקור בבית השכן (הבית של יוסף), שנשאר כמו שהוא
     const d = Hm.neighbor.info().door;
     P.teleport(H.w(-15.7, 21).x, H.w(-15.7, 21).z, 0); T.step(3);
@@ -142,7 +142,7 @@ try {
     return { mode, w8, pr8, ch8, w, pr, snap, inside: Hm.inside(), ctrl: P.controlEnabled() };
   });
   ok('הולכים מהשביל עד הדלת של הבית שלי', s3.w8.ok, JSON.stringify(s3.w8));
-  ok('בדלת הבית שלי: "E — הבית שלך — לישון ולשמור" → חלון בחירה', !!s3.pr8 && s3.pr8.includes('הבית שלך') && s3.ch8, s3.pr8);
+  ok('בדלת הבית שלי: "E — להיכנס הביתה" → בפנים', !!s3.pr8 && s3.pr8.includes('להיכנס הביתה') && s3.ch8, s3.pr8);
   ok('F — יוצאים מהרכב', s3.mode === 'foot');
   ok('הולכים מהכביש עד הדלת (לא נחסמים)', s3.w.ok, JSON.stringify(s3.w));
   ok('ליד דלת השכן: הנחיה גדולה "E או F — לבקר אצל השכן"', !!s3.pr && s3.pr.includes('לבקר אצל השכן') && s3.pr.includes('E') && s3.pr.includes('F'), s3.pr);

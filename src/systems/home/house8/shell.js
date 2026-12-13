@@ -3,7 +3,7 @@
 // הבסיס של כל בניין: מעל הנקודה הגבוהה של השטח מתחתיו (+35 ס"מ), עם מסד אבן עד השטח ומדרגות מהדלת עד הקרקע.
 // השביל, הרחבה, החניות והמוסך — בגובה השטח (הרכבים נוסעים על world.heightAt), הבריכה והמנחת — על משטח מוגבה עם קיר תומך.
 import { createBuilder, K, pointIn } from '../geom.js';
-import { K8, C, Q, paveGrid, wallHoles, opening, roofGable, roofHip, roofFlat, railing, tree, flowerBed, bench, lampPost, helicopter, flag, swing, vegPatch, shed, pergola, lounger, umbrella, hash } from './parts.js';
+import { K8, C, Q, paveGrid, wallHoles, opening, roofGable, roofHip, roofFlat, railing, tree, flowerPlot, bench, lampPost, helicopter, flag, swing, vegPatch, shed, pergola, lounger, umbrella, hash } from './parts.js';
 import { WALL_T, STALL_W, STALL_D, inLot } from './layout.js';
 
 const NOCAP = { bottom: true }; // מוטות דקים — בלי הפאה התחתונה
@@ -27,7 +27,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
   const covered = [];
   for (const s of layout.sites) covered.push([s.x0 + 0.2, s.z0 + 0.2, s.x1 - 0.2, s.z1 - 0.2]);
   for (const g of [layout.garage.north, layout.garage.south]) if (g) covered.push([g.x0 + 0.3, g.z0 + 0.3, g.x1 - 0.3, g.z1 - 0.3]);
-  if (layout.pool) covered.push([layout.pool.x0, layout.pool.z0, layout.pool.x1, layout.pool.z1]);
+  if (layout.aqua) covered.push([layout.aqua.x0, layout.aqua.z0, layout.aqua.x1, layout.aqua.z1]);
   const isCov = (x, z) => covered.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
   const lot = cfg.lot;
   paveGrid(B, lot.x0, lot.z0, lot.x1, lot.z1, ground, C.grass, K.grass, 0.08, 0.8, (x, z) => isCov(x, z) || !inLot(cfg, x, z), C.grass2);
@@ -206,8 +206,8 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
       B.flat(rectPoly(s.x0, s.z0 + 7, s.x0 + 12.4, s.z1), yTop2 + 0.06, 0xe8dcc4, K.marble, true);
       B.segBox(s.x0, s.z0 + 7, s.x0, s.z1, yTop2 - 0.25, yTop2 + 0.05, WALL_T + 0.14, 0xf8f2e4, K.stone);
       B.segBox(s.x0, s.z1, s.x0 + 12.4, s.z1, yTop2 - 0.25, yTop2 + 0.05, WALL_T + 0.14, 0xf8f2e4, K.stone);
-      railing(B, G, s.x0 + 0.15, s.z0 + 7.15, s.x0 + 0.15, s.z1 - 0.15, yTop2 + 0.05, 'baluster');
-      railing(B, G, s.x0 + 0.15, s.z1 - 0.15, s.x0 + 12.3, s.z1 - 0.15, yTop2 + 0.05, 'baluster');
+      railing(B, G, s.x0 + 0.15, s.z0 + 7.15, s.x0 + 0.15, s.z1 - 0.15, yTop2 + 0.05, 'spindle');
+      railing(B, G, s.x0 + 0.15, s.z1 - 0.15, s.x0 + 12.3, s.z1 - 0.15, yTop2 + 0.05, 'spindle');
       // גג רעפים על הגוש הצפוני, גג שטוח עם מעקה על הגוש המזרחי
       for (const [a, b] of [[[s.x0, s.z0], [s.x1, s.z0]], [[s.x1, s.z0], [s.x1, s.z1]], [[s.x0, s.z0], [s.x0, s.z0 + 7]]]) B.segBox(a[0], a[1], b[0], b[1], y3 - 0.2, y3, WALL_T + 0.14, 0xf8f2e4, K.stone);
       ridge = roofHip(B, s.x0, s.z0, s.x1, s.z0 + 7, y3, T.roof, 0.55, 0.55);
@@ -254,7 +254,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
       const y = hb + b.f * fh;
       B.box(b.x1 - b.x0, 0.22, b.z1 - b.z0 + 0.15, (b.x0 + b.x1) / 2, y - 0.11, (b.z0 + b.z1) / 2 - 0.07, T.modern ? 0xf4f2ec : C.stoneLight, K.stone);
       B.flat(rectPoly(b.x0, b.z0, b.x1, b.z1), y + 0.005, T.modern ? 0xcfcac0 : 0xd9cdb4, K.tile, true);
-      const type = T.modern ? 'glass' : T.palace || T.grand ? 'baluster' : 'iron';
+      const type = T.modern ? 'glass' : T.palace || T.grand ? 'spindle' : 'iron';
       railing(B, G, b.x0 + 0.05, b.z1 - 0.05, b.x1 - 0.05, b.z1 - 0.05, y, type);
       railing(B, G, b.x0 + 0.05, b.z0, b.x0 + 0.05, b.z1 - 0.05, y, type);
       railing(B, G, b.x1 - 0.05, b.z0, b.x1 - 0.05, b.z1 - 0.05, y, type);
@@ -322,8 +322,8 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
   }
 
   // ---------- הבריכה ----------
-  if (layout.pool) {
-    const P = layout.pool, m = 1.5;
+  if (layout.aqua) {
+    const P = layout.aqua, m = 1.5;
     const st = gstat(P.x0 - m, P.z0 - m, P.x1 + m, P.z1 + m, 1);
     const dk = st.mx + 0.18;
     const X0 = P.x0 - m, X1 = P.x1 + m, Z0 = P.z0 - m, Z1 = P.z1 + m;
@@ -409,7 +409,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
 
   // ---------- הגינה ----------
   for (const t of layout.trees) tree(B, t.x, ground(t.x, t.z) - 0.05, t.z, t.s, t.type);
-  layout.beds.forEach((b, i) => flowerBed(B, b.x, ground(b.x, b.z) - 0.05, b.z, b.w, b.d, b.ry, i * 7 + n));
+  layout.plots.forEach((b, i) => flowerPlot(B, b.x, ground(b.x, b.z) - 0.05, b.z, b.w, b.d, b.ry, i * 7 + n));
   for (const b of layout.benches) bench(B, b.x, ground(b.x, b.z), b.z, b.ry);
   for (const e of layout.extras) {
     const y = ground(e.x, e.z) - 0.03;
@@ -527,8 +527,8 @@ export function buildHouse8Far(layout, cfg, ground, bases) {
     const y0 = Math.min(g(R.x0, R.z0), g(R.x1, R.z1)) - 0.3, top = Math.max(g(R.x0, R.z0), g(R.x1, R.z1)) + (R.kind === 'garage' ? 3.1 : 2.6);
     B.box(R.x1 - R.x0, top - y0, R.z1 - R.z0, (R.x0 + R.x1) / 2, (top + y0) / 2, (R.z0 + R.z1) / 2, R.kind === 'garage' ? layout.main.T.wall : C.wood, K.plaster, 0, { bottom: true });
   }
-  if (layout.pool) {
-    const P = layout.pool, y = Math.max(g(P.x0, P.z0), g(P.x1, P.z1)) + 0.05;
+  if (layout.aqua) {
+    const P = layout.aqua, y = Math.max(g(P.x0, P.z0), g(P.x1, P.z1)) + 0.05;
     B.box(P.w + 3, 0.8, P.d + 3, (P.x0 + P.x1) / 2, y - 0.4 + 0.12, (P.z0 + P.z1) / 2, C.paving, K.paving);
     B.box(P.w, 0.02, P.d, (P.x0 + P.x1) / 2, y + 0.04, (P.z0 + P.z1) / 2, C.water, K8.water);
   }

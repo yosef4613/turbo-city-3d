@@ -55,14 +55,14 @@ export function computeLayout(cfg, n) {
   const court = { x0: G.x1 + 0.2, x1: driveEnd, z0: D.z0 - 0.4, z1: D.z1 + 2.2 };
 
   // ---- הבריכה, המזרקה, המנחת ----
-  let pool = null;
-  if (L.pool) {
-    const P = L.pool;
-    if (L.n === 5) pool = { x0: main.x1 + 3, z0: -5.2, w: P.w, d: P.d };
-    else if (L.n === 6) pool = { x0: cx1 - 10.5, z0: 3.6, w: P.w, d: P.d };
-    else if (L.n === 7) pool = { x0: cx1 - 8, z0: 4.6, w: P.w, d: P.d };
-    else pool = { x0: main.x0 + (main.W - P.w) / 2, z0: main.z1 + 2.6, w: P.w, d: P.d };
-    pool.x1 = pool.x0 + pool.w; pool.z1 = pool.z0 + pool.d;
+  let aqua = null;
+  if (L.aqua) {
+    const P = L.aqua;
+    if (L.n === 5) aqua = { x0: main.x1 + 3, z0: -5.2, w: P.w, d: P.d };
+    else if (L.n === 6) aqua = { x0: cx1 - 10.5, z0: 3.6, w: P.w, d: P.d };
+    else if (L.n === 7) aqua = { x0: cx1 - 8, z0: 4.6, w: P.w, d: P.d };
+    else aqua = { x0: main.x0 + (main.W - P.w) / 2, z0: main.z1 + 2.6, w: P.w, d: P.d };
+    aqua.x1 = aqua.x0 + aqua.w; aqua.z1 = aqua.z0 + aqua.d;
   }
   const pad = L.pad ? { x: cfg.pad.x, z: cfg.pad.z, r: cfg.pad.r } : null;
   const fountain = L.fountain ? (L.n === 7 ? { x: main.x0 + main.doorX, z: main.z1 + 4.6, r: 1.7 } : { x: pad.x - 6.5, z: 5.2, r: 1.6 }) : null;
@@ -83,7 +83,7 @@ export function computeLayout(cfg, n) {
   if (garage.south) pushR(garage.south.x0, garage.south.z0, garage.south.x1, garage.south.z1, 0.6);
   pushR(drive.x0, drive.z0, drive.x1 + 2, drive.z1, 1.2);
   pushR(court.x0, court.z0, court.x1, court.z1, 0.8);
-  if (pool) pushR(pool.x0, pool.z0, pool.x1, pool.z1, 2.2);
+  if (aqua) pushR(aqua.x0, aqua.z0, aqua.x1, aqua.z1, 2.2);
   if (pad) pushR(pad.x - pad.r, pad.z - pad.r, pad.x + pad.r, pad.z + pad.r, 1.5);
   if (fountain) pushR(fountain.x - fountain.r, fountain.z - fountain.r, fountain.x + fountain.r, fountain.z + fountain.r, 1);
   // השביל להולכי רגל: מקצה השביל לדלת הראשית
@@ -91,7 +91,7 @@ export function computeLayout(cfg, n) {
   const free = (x, z, m = 0) => !occ.some((r) => x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m) && !nearWalk(walk, x, z, 1.4 + m);
 
   // ---- עצים, ערוגות, ספסלים — דטרמיניסטי לפי הרמה ----
-  const trees = [], beds = [], benches = [], extras = [];
+  const trees = [], plots = [], benches = [], extras = [];
   const types = ['olive', 'cypress', 'citrus', 'pine', 'palm'];
   let seed = L.n * 97;
   const want = L.garden.trees;
@@ -104,12 +104,12 @@ export function computeLayout(cfg, n) {
     trees.push({ x, z, s: 0.85 + hash(seed + 1.7) * 0.45, type: t });
     occ.push([x - 1.2, z - 1.2, x + 1.2, z + 1.2]);
   }
-  for (let k = 0; k < 300 && beds.length < L.garden.beds; k++) {
+  for (let k = 0; k < 300 && plots.length < L.garden.plots; k++) {
     seed++;
     const x = lot.x0 + 2 + hash(seed) * (lot.x1 - lot.x0 - 4), z = lot.z0 + 1 + hash(seed + 0.5) * (lot.z1 - lot.z0 - 2);
     const w = 2.4 + hash(seed + 2) * 1.6, d = 0.9;
     if (!inLot(cfg, x, z, 1.5) || !free(x, z, 1.6)) continue;
-    beds.push({ x, z, w, d, ry: hash(seed + 4) > 0.5 ? 0 : Math.PI / 2 });
+    plots.push({ x, z, w, d, ry: hash(seed + 4) > 0.5 ? 0 : Math.PI / 2 });
     occ.push([x - w / 2 - 0.5, z - w / 2 - 0.5, x + w / 2 + 0.5, z + w / 2 + 0.5]);
   }
   for (let k = 0; k < 200 && benches.length < L.garden.bench; k++) {
@@ -134,13 +134,13 @@ export function computeLayout(cfg, n) {
   if (L.garden.pergola) place(4, 3.2, 'pergola');
   if (L.n <= 3) place(2.4, 1.6, 'swing');
   const loungers = [];
-  if (pool) for (let i = 0; i < (L.garden.loungers || 0); i++) loungers.push({ x: pool.x0 + 1 + i * 1.4, z: pool.z0 - 1.5, ry: 0 });
+  if (aqua) for (let i = 0; i < (L.garden.loungers || 0); i++) loungers.push({ x: aqua.x0 + 1 + i * 1.4, z: aqua.z0 - 1.5, ry: 0 });
 
   // ---- פנסים לאורך השביל ----
   const lamps = [];
   for (let x = D.x0 + 4; x < driveEnd - 2; x += 9) lamps.push({ x, z: D.z1 + 0.5 });
 
-  return { n: L.n, L, fh, sites, main, cx0, cx1, stalls, garage, drive, court, pool, pad, fountain, flags, gate, walk, trees: trees.slice(0, want), beds, benches, extras, loungers, lamps, occ };
+  return { n: L.n, L, fh, sites, main, cx0, cx1, stalls, garage, drive, court, aqua, pad, fountain, flags, gate, walk, trees: trees.slice(0, want), plots, benches, extras, loungers, lamps, occ };
 }
 
 function nearWalk(pl, x, z, r) {
@@ -187,8 +187,8 @@ export function openings(site, n) {
         let ww = modern ? 1.7 : grand ? 1.25 : 1.1;
         let count = Math.max(1, Math.floor((len - 0.5) / (modern ? 2.6 : 2.3)));
         let lo = winH[0], hi = winH[1];
-        if (t === 'bath' || t === 'storage') { count = 1; ww = 0.7; lo = Math.max(lo, 1.45); hi = Math.min(hi, 2.15); }
-        else if (t === 'hall' || t === 'entry' || t === 'dressing') count = Math.min(count, 1);
+        if (t === 'wet' || t === 'storage') { count = 1; ww = 0.7; lo = Math.max(lo, 1.45); hi = Math.min(hi, 2.15); }
+        else if (t === 'hall' || t === 'entry' || t === 'closet') count = Math.min(count, 1);
         if (studio) { count = Math.max(1, Math.floor(len / 1.6)); ww = len / count - 0.12; lo = 0.05; hi = H - 0.25; }
         for (let i = 0; i < count; i++) {
           const c = a0 + (i + 0.5) * (len / count);

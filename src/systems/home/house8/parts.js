@@ -131,7 +131,7 @@ export function roofGable(B, x0, z0, x1, z1, y, col, wallCol, wallK, o = 0.45, p
     // משולשי הגמלון (בקיר)
     for (const [x, s] of [[x0, -1], [x1, 1]]) T3(B, [x, y, z0], [x, y, z1], [x, yr, zm], [s, 0, 0], wallCol, wallK);
     // תחתית הבליטה
-    B.flat([[x0 - o, z0 - o], [x1 + o, z0 - o], [x1 + o, z1 + o], [x0 - o, z1 + o]], ye - 0.01, 0xe9e2d4, K.plaster, false);
+    B.flat([[x0 - o, z0 - o], [x1 + o, z0 - o], [x1 + o, z1 + o], [x0 - o, z1 + o]], ye - 0.01, 0xe9e2d4, K.plaster, false, [[[x0, z0], [x0, z1], [x1, z1], [x1, z0]]]);
     // רכס
     B.box(x1 - x0 + 2 * o + 0.05, 0.12, 0.22, (x0 + x1) / 2, yr + 0.02, zm, col, k);
     // שוליים (פאנלים) בקצוות
@@ -144,7 +144,7 @@ export function roofGable(B, x0, z0, x1, z1, y, col, wallCol, wallK, o = 0.45, p
     Q(B, [x1 + o, ye, z0 - o], [x1 + o, ye, z1 + o], [xm, yr, z1 + o], [xm, yr, z0 - o], [1, 1, 0], col, k);
     Q(B, [x0 - o, ye, z0 - o], [x0 - o, ye, z1 + o], [xm, yr, z1 + o], [xm, yr, z0 - o], [-1, 1, 0], col, k);
     for (const [z, s] of [[z0, -1], [z1, 1]]) T3(B, [x0, y, z], [x1, y, z], [xm, yr, z], [0, 0, s], wallCol, wallK);
-    B.flat([[x0 - o, z0 - o], [x1 + o, z0 - o], [x1 + o, z1 + o], [x0 - o, z1 + o]], ye - 0.01, 0xe9e2d4, K.plaster, false);
+    B.flat([[x0 - o, z0 - o], [x1 + o, z0 - o], [x1 + o, z1 + o], [x0 - o, z1 + o]], ye - 0.01, 0xe9e2d4, K.plaster, false, [[[x0, z0], [x0, z1], [x1, z1], [x1, z0]]]);
     B.box(0.22, 0.12, z1 - z0 + 2 * o + 0.05, xm, yr + 0.02, (z0 + z1) / 2, col, k);
   }
   return yr;
@@ -174,7 +174,7 @@ export function roofHip(B, x0, z0, x1, z1, y, col, o = 0.5, p = 0.52, k = K8.til
     T3(B, [X0, ye, Z1], [X1, ye, Z1], [xm, yr, rb], [0, 1, 1], col, k);
     B.box(0.22, 0.12, rb - ra + 0.1, xm, yr + 0.02, (ra + rb) / 2, col, k);
   }
-  B.flat([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], ye - 0.01, 0xe9e2d4, K.plaster, false);
+  B.flat([[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]], ye - 0.01, 0xe9e2d4, K.plaster, false, [[[x0, z0], [x0, z1], [x1, z1], [x1, z0]]]);
   // מרזב / קרניז
   for (const [a, b] of [[[X0, Z0], [X1, Z0]], [[X1, Z0], [X1, Z1]], [[X1, Z1], [X0, Z1]], [[X0, Z1], [X0, Z0]]]) B.segBox(a[0], a[1], b[0], b[1], ye - 0.16, ye, 0.1, 0xf1ede6, K.lacquer);
   return yr;
@@ -200,7 +200,7 @@ export function railing(B, G, ax, az, bx, bz, y, type, col = C.iron) {
     B.segBox(ax, az, bx, bz, y + 0.98, y + 1.04, 0.06, 0x9aa2a8, K.metal);
     return;
   }
-  if (type === 'baluster') {
+  if (type === 'spindle') {
     B.segBox(ax, az, bx, bz, y, y + 0.12, 0.3, C.stoneLight, K.stone);
     B.segBox(ax, az, bx, bz, y + 0.86, y + 0.98, 0.32, C.stoneLight, K.stone);
     const n = Math.max(2, Math.floor(L / 0.28));
@@ -245,7 +245,7 @@ export function tree(B, x, y, z, s, type) {
 }
 
 // ערוגת פרחים: מסגרת אבן, אדמה, שיחים ופרחים
-export function flowerBed(B, x, y, z, w, d, ry, seed) {
+export function flowerPlot(B, x, y, z, w, d, ry, seed) {
   B.at(x, y, z, ry);
   B.box(w, 0.22, d, 0, 0.11, 0, C.stoneLight, K.stone, 0, { bottom: true });
   B.box(w - 0.1, 0.02, d - 0.1, 0, 0.225, 0, C.soil, K.soil);
