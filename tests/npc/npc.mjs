@@ -70,7 +70,7 @@ const SCRIPT = ([IDS, LINES]) => {
   const ground = (x, z) => { const g = W.raycastGround(x, z); return Number.isFinite(g) ? g : W.heightAt(x, z); };
   const inBox = (x, z) => (C.collidersNear(x, z, 2) || []).some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
   T.step(2);
-  T.input.tap('action'); T.step(90); // יציאה מהרכב
+  T.input.tap('use'); T.step(90); // יציאה מהרכב (use — מקש הרכב; action הוא הפעולה במשימה)
   out.mode0 = P.mode();
   out.rootCount0 = window.__count(window.__npcRoot());
   // כל הדמויות במקום שלהן
@@ -255,7 +255,7 @@ if (WANT_SHOTS) {
   // מצלמה במצב cut מההתחלה — כל cameraCut הבא מתחלף מיד (בלי המעבר הרך של 0.9 ש' מהמצלמה הרגילה)
   const prep = async (page) => page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player');
-    T.step(2); T.input.tap('action'); T.step(90);
+    T.step(2); T.input.tap('use'); T.step(90);
     const p = P.position();
     P.cameraCut({ x: p.x + 5, y: p.y + 3, z: p.z + 5, lx: p.x, ly: p.y + 1, lz: p.z, duration: 0, then: 'hold' });
     for (let i = 0; i < 6; i++) T.step(10);
