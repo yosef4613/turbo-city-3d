@@ -5,6 +5,7 @@ import { createDriver } from './driver.js';
 import { runLengths, progressOn, pointAlong, polyLength } from './roadnet.js';
 import { ROLES, RIVAL_COLORS } from './story.js';
 import { createJumpWatch } from './jump.js';
+import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtTime = (s) => {
@@ -19,6 +20,7 @@ export function requirement(s) {
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
   if (s.onFoot) return { foot: true };
+  if (s.needVehicle) return { vehicle: true }; // jobs/delivery.js
   if (s.type === 'boat_to') return { role: s.boat || 'boat_motor', boat: true };
   if (s.type === 'race' && s.boat) return { role: s.boat, boat: true };
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
@@ -788,5 +790,5 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to, talk, deliver, race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter };
+export const HANDLERS = { drive_to, talk, deliver, race, chase, follow, collect, stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS };
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time'];

@@ -47,6 +47,7 @@ export default function create() {
         stunts: await ctx.data.json('activities/stunts.json'),
         journal: await ctx.data.json('activities/journal.json'),
         places: await ctx.data.json('activities/places.json'),
+        delivery: await ctx.data.json('jobs/delivery.json').catch(() => null), // עבודת המשלוחים (jobs/delivery.js)
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
