@@ -674,6 +674,14 @@ export function createPedSim(ctx) {
   }
 
   let rainHurry = false;
+  // השחקן בפנים (הבית, הטרמינל): העולם בחוץ לא נראה — בלי הולכי רגל (לא מציירים ולא מזיזים) עד שיוצאים
+  let inside = false;
+  function checkInside() {
+    let v = false;
+    try { const H = api('home'); if (H && H.inside && H.inside()) v = true; } catch { /* מתעלמים */ }
+    try { const C = api('city'); const t = C && C.terminal ? C.terminal() : null; if (t && t.inside && t.inside()) v = true; } catch { /* מתעלמים */ }
+    inside = v;
+  }
   let candT = -10, avoidT = -10;
   let lastPX = null, lastPZ = null;
 
@@ -681,6 +689,8 @@ export function createPedSim(ctx) {
     if (!graph || !enabled) return;
     const t0 = performance.now();
     tick++; simT += dt;
+    if (tick % 30 === 1) checkInside();
+    if (inside) return;
     const q = Q[qual];
     const pp = playerPos();
     const px = pp.x, pz = pp.z;
@@ -729,7 +739,7 @@ export function createPedSim(ctx) {
     const q = Q[qual];
     const N = meshes.near, Fm = meshes.far;
     let nn = 0, nf = 0;
-    if (ci && enabled) {
+    if (ci && enabled && !inside) {
       const R = api('render');
       const night = R && R.isNight && R.isNight() ? 1 : 0;
       meshes.material.userData.glow.value = night ? 0.16 : 0;
@@ -828,7 +838,7 @@ export function createPedSim(ctx) {
   function snapshot() {
     const states = {};
     for (const a of agents) { const s = stateName(a); states[s] = (states[s] || 0) + 1; }
-    return { ready: !!graph, count: apiObj.count(), near: meshes ? meshes.near.count : 0, far: meshes ? meshes.far.count : 0, want: graph ? targetCount() : 0, quality: qual,
+    return { ready: !!graph, inside, count: apiObj.count(), near: meshes ? meshes.near.count : 0, far: meshes ? meshes.far.count : 0, want: graph ? targetCount() : 0, quality: qual,
       graph: graph ? graph.stats : null, states, stats: { ...stat, ms: +stat.ms.toFixed(3), maxMs: +stat.maxMs.toFixed(2), frameMs: +stat.frameMs.toFixed(3) } };
   }
   function setQuality(qq) { if (Q[qq]) qual = qq; }

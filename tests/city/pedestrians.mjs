@@ -60,7 +60,9 @@ if (SHOTS) {
   // המקומות: שני רחובות מסחריים (העתיקה, מרכז העסקים), והמקום מהצילום של הבעלים בנמל (חצר המכולות שעלתה על הכביש — ביום)
   // top — מבט מלמעלה על נקודה (המקומות שבהם משטח השטח/הבלוק בצבץ מעל הכביש לפני התיקון: tests/roads/areas_overlap.mjs)
   const SPOTS = [{ name: 'oldtown', poi: 'old_town_market' }, { name: 'downtown', poi: 'city_square' },
-    { name: 'port_yard', x: 1371, z: 2591, dayOnly: true, top: true }, { name: 'oldtown_edge', x: 1145, z: 2228, dayOnly: true, top: true }];
+    { name: 'port_yard', x: 1371, z: 2591, dayOnly: true, top: true }, { name: 'oldtown_edge', x: 1145, z: 2228, dayOnly: true, top: true },
+    // הצילום השני של הבעלים: הצומת בקצה הצפוני של גשר הנהר, ~270 מ' מערבית למוסך — מבט מגובה עיניים מפינת הצומת
+    { name: 'bridge_junction', x: 1145, z: 2228, dayOnly: true, eye: [-14, -12] }];
   for (const [tod, tn] of [[11, 'day'], [21.5, 'night']]) {
     const { page } = await open(tod, { width: 1100, height: 660 });
     for (const sp of SPOTS) {
@@ -77,7 +79,8 @@ if (SHOTS) {
         const fx = Math.sin(n.heading), fz = -Math.cos(n.heading);
         const y = T.api('world').heightAt(n.x, n.z);
         const P = T.api('peds');
-        const cam = sp.top ? { x: sp.x - 9, y: T.api('world').heightAt(sp.x, sp.z) + 16, z: sp.z - 9, lx: sp.x, ly: T.api('world').heightAt(sp.x, sp.z), lz: sp.z, fov: 50 }
+        const cam = sp.eye ? { x: sp.x + sp.eye[0], y: T.api('world').heightAt(sp.x + sp.eye[0], sp.z + sp.eye[1]) + 2.2, z: sp.z + sp.eye[1], lx: sp.x + 6, ly: T.api('world').heightAt(sp.x, sp.z) + 0.3, lz: sp.z + 6, fov: 60 }
+          : sp.top ? { x: sp.x - 9, y: T.api('world').heightAt(sp.x, sp.z) + 16, z: sp.z - 9, lx: sp.x, ly: T.api('world').heightAt(sp.x, sp.z), lz: sp.z, fov: 50 }
           : { x: n.x - fx * 16, y: y + 7.5, z: n.z - fz * 16, lx: n.x + fx * 26, ly: y + 0.5, lz: n.z + fz * 26, fov: 55 };
         if (P && P.setCull) P.setCull(false, { x: cam.x, z: cam.z });
         T.api('render').setCameraOverride(cam);
@@ -102,6 +105,9 @@ if (SHOTS) {
     return { status: T.statuses().peds, snap: P.snapshot(), near: P.near(n.x, n.z, 80).length, count: P.count() };
   }, [n]);
   ok('המערכת peds עלתה', r1.status === 'ok' && r1.snap.ready, `status=${r1.status} · גרף: ${JSON.stringify(r1.snap.graph)}`);
+  // רק גברים, בחורים, ילדים קטנים ומבוגרים (לעולם לא נשים ולא בנות) — הסוגים והגובה של הילדים
+  const r1b = await page.evaluate(() => { const l = window.__TC3D.api('peds').list(); const kinds = {}; let bad = 0, kidMax = 0; for (const p of l) { kinds[p.kind] = (kinds[p.kind] || 0) + 1; if (!['man', 'teen', 'kid', 'old'].includes(p.kind)) bad++; if (p.kind === 'kid') kidMax = Math.max(kidMax, p.h); } return { kinds, bad, kidMax }; });
+  ok('רק גברים, בחורים, ילדים ומבוגרים', r1b.bad === 0, JSON.stringify(r1b.kinds) + ` · הילד הגבוה ${r1b.kidMax} מ'`);
   ok('יש הולכי רגל ליד השחקן במרכז ביום', r1.near >= 10, `${r1.near} עד 80 מ' · ${r1.count} בסך הכול (יעד ${r1.snap.want})`);
   // 2+3: דגימות
   const r2 = await page.evaluate(() => {
@@ -202,6 +208,26 @@ if (SHOTS) {
   if (r4.skip) ok('מתחמקים מרכב שעולה על המדרכה', false, 'לא נמצא מקום לבדיקה ' + (r4.why || ''));
   else ok('מתחמקים מרכב שעולה על המדרכה', r4.dodges >= 1 && r4.falls === 0 && r4.minD >= 0.8, `קפיצות ${r4.dodges} · נפילות ${r4.falls} · המרחק הקטן ביותר ${r4.minD.toFixed(2)} מ' · מצבים ${r4.states.join(',')}`);
   await page.close();
+  // 9: בפנים (הטרמינל) — אין הולכי רגל בציור ולא זזים
+  {
+    const ti = await open(12);
+    const r9 = await ti.page.evaluate(async () => {
+      const T = window.__TC3D; const C = T.api('city'), W = T.api('world');
+      const p = W.poi('airport_terminal'); const n = C.nearestRoad(p.x, p.z, 400) || p;
+      T.api('player').teleport(n.x, n.z, n.heading || 0); T.step(200);
+      const before = T.api('peds').snapshot();
+      const term = C.terminal && C.terminal();
+      if (!term || !term.enter) return { skip: true, before: before.count };
+      await term.enter();
+      for (let i = 0; i < 40 && !term.inside(); i++) { T.step(10); await new Promise((r) => setTimeout(r, 50)); }
+      T.step(60); T.render();
+      const s = T.api('peds').snapshot();
+      return { inside: term.inside(), pedsInside: s.inside, drawn: s.near + s.far, before: before.count };
+    });
+    if (r9.skip) ok('בפנים (טרמינל) — בלי הולכי רגל', true, 'אין טרמינל בבנייה הזו — דילוג');
+    else ok('בפנים (טרמינל) — בלי הולכי רגל', r9.inside && r9.pedsInside && r9.drawn === 0, `בטרמינל: ${r9.inside} · peds יודע: ${r9.pedsInside} · מצוירים ${r9.drawn} (בחוץ היו ${r9.before})`);
+    await ti.page.close();
+  }
   // 6: לילה
   const night = await open(23);
   const nN = await goTo(night.page, 'city_square', 300);

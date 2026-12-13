@@ -67,6 +67,12 @@
         "calls": 4,
         "tris": 8000
       },
+      "peds": {
+        "updateMs": 0.25,
+        "frameMs": 0.15,
+        "calls": 2,
+        "tris": 14000
+      },
       "render": {
         "frameMs": 12,
         "calls": 4,
