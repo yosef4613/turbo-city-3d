@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקת עבודת המשלוחים (src/systems/missions/jobs/delivery.js, data/jobs/delivery.json).
-// שימוש: node tests/jobs/delivery.mjs [--no-build] [--headed] [--only=a,b,c,d,e] [--no-shots]
+// שימוש: node tests/jobs/delivery.mjs [--no-build] [--headed] [--only=a,b,c,d,e,f] [--no-shots]
 //  א) נתונים (Node): כל חנות — מותג עם לוגו (quarry/brands, city_0..2), כל חבילה — מוכרת, הקולות של side.json קיימים,
 //     הלקוחות רק גבר / בחור / ילד, שורות לכל סוג לקוח, perRank לחמש הדרגות.
 //  ב) משלוח שלם של חבילה עדינה (עוגה) שנפגעת: נסיעה לחנות → הדוכן והחבילה → ברגל: הרמה (E) → העמסה לטנדר (היא בארגז) →
@@ -10,6 +10,8 @@
 //  ד) סבב של 3 חבילות (דרגה גבוהה) — הפותר הכללי (tests/missions/solver.js), בלי כפייה; ומשלוח אקראי מ-startJob.
 //  ה) משלוחים עם אופי (kinds): אוכל חם — מד החום יורד בנסיעה, טריות וטיפ במסירה · ספרי קודש — מכה אחת = "הלקוח מאוכזב"
 //     וחצי שכר, בלי מכה = תודה מיוחדת ובונוס · שורת הכלל בכרטיס ההוראות (note) ובמד · צילום: שלושה סוגים על הדוכן.
+//  ו) רואים את זה: אדים מעל האוכל החם (וחלשים כשהוא מתקרר), ספרי קודש עטופים בקטיפה, ביצים שרועדות ונסדקות במכה.
+//     צילום: בארגז הטנדר — ארוחה מהבילה, ספרי קודש עטופים וביצים סדוקות.
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -92,7 +94,7 @@ if (run('a')) {
 }
 
 // ---------- דפדפן ----------
-if (run('b') || run('c') || run('d') || run('e')) {
+if (run('b') || run('c') || run('d') || run('e') || run('f')) {
   if (!argv.includes('--no-build')) {
     console.log('בונה…');
     const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
@@ -544,6 +546,73 @@ if (run('b') || run('c') || run('d') || run('e')) {
       ok('ספרי קודש בלי מכה: תודה מיוחדת ובונוס — יותר מאשר עם מכה', holy.clean.res.ok && holy.clean.handed && holy.clean.handed.holy === 'clean' && holy.clean.handed.pay > holy.hit.handed.pay, `בלי מכה ₪${holy.clean.handed && holy.clean.handed.pay} · עם מכה ₪${holy.hit.handed && holy.hit.handed.pay}`);
       const se = await sysErrors(page);
       ok('בלי שגיאות (ה)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));
+      await page.close();
+    }
+    // ---------- ו) רואים את זה: אדים, עטיפה, רעידה וסדקים ----------
+    if (run('f')) {
+      console.log('— ו) רואים את זה');
+      const { page, errors } = await open('?test=missions', { width: 1280, height: 720 }, argv.includes('--no-shots') ? 1 : 2);
+      const r = await page.evaluate(() => {
+        const X = window.__dlv, { T, M, P, V } = X;
+        X.setup();
+        const pr = X.W.poi('promenade');
+        P.teleport(pr.x + 60, pr.z + 40, 0); T.step(20);
+        X.car('pickup');
+        X.startForced({ shop: 'table', types: ['meal', 'seforim', 'eggs'] });
+        X.until(() => X.act() && !X.act().intro, 10, 60);
+        X.driveTo(X.act().target);
+        X.until(() => X.act() && X.act().type === 'dlv_load', 10, 30);
+        X.exit();
+        const out = { shop: X.snap().parcels.map((p) => ({ k: p.kind, steam: p.steam, wrapped: p.wrapped })) };
+        for (let i = 0; i < 3; i++) { X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(3); X.walkTo(X.act().target.x, X.act().target.z, 0); M.trigger('interact'); T.step(10); }
+        T.step(20);
+        const vid = X.snap().vid;
+        const v = V.get(vid);
+        // מכה: הביצים רועדות ונסדקות
+        const g = V.object3d(vid);
+        const eggsMesh = () => { let m = null; g.traverse((o) => { if (!m && o.name === 'dlv-parcel' && o.children[0] && o.children[0].rotation) m = o; }); return m; };
+        window.__TC3D_DLV._hit(40);
+        T.step(3);
+        const inners = []; g.traverse((o) => { if (o.name === 'dlv-parcel') inners.push(o.children[0]); });
+        out.shaking = inners.some((q) => Math.abs(q.rotation.x) + Math.abs(q.rotation.z) > 0.002);
+        T.step(60);
+        out.still = inners.every((q) => Math.abs(q.rotation.x) + Math.abs(q.rotation.z) < 1e-6);
+        const eg = () => X.snap().parcels.find((p) => p.type === 'eggs');
+        out.crack1 = eg().crack; out.c1 = eg().cond;
+        window.__TC3D_DLV._hit(40); T.step(30);
+        out.crack2 = eg().crack; out.c2 = eg().cond;
+        out.holyHits = X.snap().parcels.find((p) => p.type === 'seforim').hits;
+        out.steamNow = X.snap().parcels.find((p) => p.type === 'meal').steam;
+        // צילום: ארגז הטנדר מלמעלה ומאחור
+        const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), rx = Math.cos(v.heading), rz = Math.sin(v.heading);
+        X.walkTo(v.x - fx * 6 + rx * 4, v.z - fz * 6 + rz * 4, 0);
+        const y = X.W.heightAt(v.x, v.z) || 0;
+        X.cam({ x: v.x - fx * 3.4 + rx * 1.2, y: y + 2.7, z: v.z - fz * 3.4 + rz * 1.2, lx: v.x - fx * 1.7, ly: y + 1.25, lz: v.z - fz * 1.7, fov: 40 });
+        return out;
+      });
+      const f = await shot(page, 'delivery_5_visible');
+      if (f) console.log('  צילום: ' + f);
+      ok('אוכל חם — אדים מעליו כבר על הדוכן', r.shop.find((p) => p.k === 'hot').steam > 0.05, JSON.stringify(r.shop));
+      ok('ספרי קודש — עטופים (קטיפה), ורק הם', r.shop.find((p) => p.k === 'holy').wrapped && !r.shop.find((p) => p.k === 'hot').wrapped);
+      ok('מכה — החבילות רועדות, ואחר כך נרגעות', r.shaking && r.still, JSON.stringify([r.shaking, r.still]));
+      ok('ביצים שנפגעו — נסדקות, ויותר אחרי עוד מכה', r.crack1 >= 1 && r.crack2 === 2 && r.c2 < r.c1, `סדק ${r.crack1} (${r.c1}%) → ${r.crack2} (${r.c2}%)`);
+      ok('האדים עדיין נראים בנסיעה (האוכל עוד חם)', r.steamNow > 0.02, String(r.steamNow));
+      // האדים נחלשים כשהאוכל מתקרר
+      const r2 = await page.evaluate(() => {
+        const X = window.__dlv, { T } = X;
+        X.P.cameraCut(null);
+        const meal = () => X.snap().parcels.find((p) => p.type === 'meal');
+        const a = { heat: meal().heat, steam: 0 };
+        for (let i = 0; i < 20; i++) { T.step(2); a.steam = Math.max(a.steam, meal().steam); }
+        T.step(60 * 150);
+        const b = { heat: meal().heat, steam: 0 };
+        for (let i = 0; i < 20; i++) { T.step(2); b.steam = Math.max(b.steam, meal().steam); }
+        X.M.abort(); T.step(5);
+        return { a, b };
+      });
+      ok('כשהאוכל מתקרר — האדים נחלשים', r2.b.heat < r2.a.heat && r2.b.steam < r2.a.steam, JSON.stringify(r2));
+      const se = await sysErrors(page);
+      ok('בלי שגיאות (ו)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));
       await page.close();
     }
   } finally {

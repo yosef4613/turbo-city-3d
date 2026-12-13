@@ -154,6 +154,7 @@ function paintSide(c, spec, brand, logoOk) {
   const W = c.width, H = c.height;
   const col = brandColors(brand);
   const shape = spec.shape;
+  if (spec.kind === 'holy') { paintWrap(g, W, H, true); return; }
   if (shape === 'crate') {
     g.fillStyle = '#b98a55'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#a8784a' : '#c39463'; g.fillRect(0, (i * H) / 4 + 3, W, H / 4 - 6); }
@@ -192,11 +193,64 @@ function paintSide(c, spec, brand, logoOk) {
   else textRtl(g, spec.label || spec.name, fx + fw / 2, H / 2, Math.round(H * 0.22), col.deep, 800);
   if (!thin && spec.fragile >= 0.5) arrowsUp(g, W * 0.12, H * 0.86 - W * 0.09, W * 0.09, '#2b2b2b');
 }
+// ספרי קודש עטופים: בד קטיפה בורדו עם קפלים, פס רקמה מוזהב בשוליים, ובמרכז "ספרי קודש" ברקמת זהב (בלי סמלים)
+function paintWrap(g, W, H, label) {
+  const gr = g.createLinearGradient(0, 0, W, H);
+  gr.addColorStop(0, '#5e1424'); gr.addColorStop(0.5, '#7a1d31'); gr.addColorStop(1, '#4a0f1c');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // קפלים רכים
+  for (let i = 0; i < 7; i++) {
+    const x = (i + 0.5) * (W / 7);
+    const f = g.createLinearGradient(x - W * 0.05, 0, x + W * 0.05, 0);
+    f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.5, i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.16)'); f.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = f; g.fillRect(x - W * 0.05, 0, W * 0.1, H);
+  }
+  // פס זהב כפול בשוליים
+  const b = Math.max(4, Math.min(W, H) * 0.06);
+  g.strokeStyle = '#d8b04a'; g.lineWidth = b * 0.55; g.strokeRect(b, b, W - 2 * b, H - 2 * b);
+  g.strokeStyle = 'rgba(216,176,74,0.6)'; g.lineWidth = b * 0.2; g.strokeRect(b * 2, b * 2, W - 4 * b, H - 4 * b);
+  // נקודות רקמה
+  g.fillStyle = '#e6c463';
+  for (let x = b * 2.6; x < W - b * 2.4; x += b * 1.4) { g.beginPath(); g.arc(x, b * 2.9, b * 0.16, 0, Math.PI * 2); g.arc(x, H - b * 2.9, b * 0.16, 0, Math.PI * 2); g.fill(); }
+  if (label && H > 40) textRtl(g, 'ספרי קודש', W / 2, H / 2, Math.round(Math.min(H * 0.3, W * 0.13)), '#ecc95f', 800);
+}
+// סדקים (חבילה עדינה שנפגעה): קווים שבורים כהים, ובביצים — כתם צהוב
+function paintCracks(c, level, seed, eggs) {
+  if (!level) return;
+  const g = c.getContext('2d');
+  const W = c.width, H = c.height;
+  let s = (seed >>> 0) || 7;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  g.save();
+  g.strokeStyle = 'rgba(30,22,16,0.85)'; g.lineCap = 'round'; g.lineJoin = 'round';
+  const n = level === 1 ? 2 : 5;
+  for (let k = 0; k < n; k++) {
+    let x = W * (0.2 + r() * 0.6), y = H * (0.15 + r() * 0.7);
+    g.lineWidth = Math.max(1.5, W * 0.008);
+    g.beginPath(); g.moveTo(x, y);
+    const seg = 4 + Math.floor(r() * 4);
+    let a = r() * Math.PI * 2;
+    for (let i = 0; i < seg; i++) {
+      a += (r() - 0.5) * 1.4;
+      x += Math.cos(a) * W * 0.06; y += Math.sin(a) * H * 0.09;
+      g.lineTo(x, y);
+      if (r() < 0.35) { g.moveTo(x, y); g.lineTo(x + Math.cos(a + 1.2) * W * 0.04, y + Math.sin(a + 1.2) * H * 0.06); g.moveTo(x, y); }
+    }
+    g.stroke();
+  }
+  if (eggs && level >= 2) {
+    g.fillStyle = 'rgba(240,190,40,0.75)';
+    g.beginPath(); g.ellipse(W * 0.35, H * 0.7, W * 0.12, H * 0.12, 0.3, 0, Math.PI * 2); g.fill();
+    g.fillRect(W * 0.33, H * 0.7, W * 0.04, H * 0.3);
+  }
+  g.restore();
+}
 function paintTop(c, spec, brand, logoOk) {
   const g = c.getContext('2d');
   const W = c.width, H = c.height;
   const col = brandColors(brand);
   const shape = spec.shape;
+  if (spec.kind === 'holy') { paintWrap(g, W, H, true); return; }
   if (shape === 'crate') {
     for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#a8784a' : '#c39463'; g.fillRect((i * W) / 5 + 2, 0, W / 5 - 4, H); }
     g.fillStyle = '#5b3d1f'; g.fillRect(0, 0, W, 3); g.fillRect(0, H - 3, W, 3);
@@ -235,15 +289,26 @@ function parcelMesh(spec, brand) {
   const tS = new THREE.CanvasTexture(side), tT = new THREE.CanvasTexture(top);
   tS.colorSpace = tT.colorSpace = THREE.SRGBColorSpace;
   tS.anisotropy = tT.anisotropy = 4;
-  const paint = (ok) => { paintSide(side, spec, brand, ok); paintTop(top, spec, brand, ok); tS.needsUpdate = true; tT.needsUpdate = true; };
+  let crack = 0, logoNow = LOGO.has(brand);
+  const cseed = Math.floor(Math.random() * 1e6);
+  const paint = (ok) => {
+    logoNow = ok;
+    paintSide(side, spec, brand, ok); paintTop(top, spec, brand, ok);
+    paintCracks(side, crack, cseed, spec.shape === 'eggs'); paintCracks(top, crack, cseed + 3, spec.shape === 'eggs');
+    tS.needsUpdate = true; tT.needsUpdate = true;
+  };
   paint(LOGO.has(brand));
   if (!LOGO.has(brand)) loadLogo(brand).then((ok) => { if (ok) paint(true); });
+  // גוף החבילה בתוך קבוצה פנימית — הרעידה (במכה) זזה בה, בלי לשנות את המקום ברכב / בידיים
+  const outer = group;
   const rough = spec.shape === 'cooler' ? 0.45 : 0.85;
   const mS = new THREE.MeshStandardMaterial({ map: tS, roughness: rough, metalness: 0 });
   const mT = new THREE.MeshStandardMaterial({ map: tT, roughness: rough, metalness: 0 });
   const mats = [mS, mS, mT, mS, mS, mS];
   const geos = [];
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; group.add(m); geos.push(geo); return m; };
+  const inner = new THREE.Group();
+  outer.add(inner);
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; inner.add(m); geos.push(geo); return m; };
   if (spec.shape === 'flowers') {
     add(new THREE.BoxGeometry(w, h * 0.55, d), mats, 0, h * 0.275, 0);
     const cols = ['#e84d7a', '#f6c445', '#ffffff', '#c05bd8', '#f07c3a'];
@@ -256,7 +321,7 @@ function parcelMesh(spec, brand) {
       const m = new THREE.Mesh(fl, new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.6 }));
       m.position.set(Math.cos(a) * r, h * 0.78 + (i % 2) * h * 0.08, Math.sin(a) * r);
       m.castShadow = true;
-      group.add(m);
+      inner.add(m);
     }
   } else {
     add(new THREE.BoxGeometry(w, h, d), mats, 0, h / 2, 0);
@@ -265,11 +330,74 @@ function parcelMesh(spec, brand) {
       add(new THREE.BoxGeometry(0.04, 0.04, d * 0.5), hm, w / 2 + 0.02, h * 0.82, 0);
       add(new THREE.BoxGeometry(0.04, 0.04, d * 0.5), hm, -w / 2 - 0.02, h * 0.82, 0);
     }
+    if (spec.kind === 'holy') {
+      // קשר הבד למעלה: שתי "אוזניים" של קטיפה
+      const vm = new THREE.MeshStandardMaterial({ color: '#6e1a2c', roughness: 0.95 });
+      add(new THREE.SphereGeometry(Math.min(w, d) * 0.12, 8, 6), vm, -Math.min(w, d) * 0.08, h + 0.02, 0).scale.set(1.3, 0.6, 0.9);
+      add(new THREE.SphereGeometry(Math.min(w, d) * 0.12, 8, 6), vm, Math.min(w, d) * 0.08, h + 0.02, 0).scale.set(1.3, 0.6, 0.9);
+    }
   }
+  // אדים (אוכל חם) / אד קר (בקירור): ספרייטים שעולים ונעלמים — העוצמה לפי מד הטריות
+  let puffs = null, puffTex = null, puffMat = [];
+  if (spec.kind === 'hot' || spec.kind === 'cold') {
+    puffs = [];
+    puffTex = steamTexture();
+    const top0 = spec.shape === 'flowers' ? h * 0.95 : h;
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.SpriteMaterial({ map: puffTex, color: spec.kind === 'cold' ? '#dff1ff' : '#ffffff', transparent: true, depthWrite: false, opacity: 0 });
+      puffMat.push(m);
+      const sp = new THREE.Sprite(m);
+      sp.renderOrder = 3;
+      outer.add(sp);
+      puffs.push({ sp, ph: i / 6, x: (Math.random() - 0.5) * w * 0.5, z: (Math.random() - 0.5) * d * 0.5, top: top0, cold: spec.kind === 'cold' });
+    }
+  }
+  let shakeT = 0, shakeA = 0;
   return {
-    group, height: spec.shape === 'flowers' ? h * 0.95 : h,
-    dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material)) o.material.dispose(); }); },
+    group, inner, height: spec.shape === 'flowers' ? h * 0.95 : h,
+    // סדקים: 0 — שלם, 1 — סדק, 2 — שבור כמעט
+    setCrack(level) { if (level !== crack) { crack = level; paint(logoNow); } },
+    crack: () => crack,
+    steam: () => (puffs ? puffs.reduce((m, q) => Math.max(m, q.sp.visible ? q.sp.material.opacity : 0), 0) : 0),
+    shake(amount, sec = 0.5) { shakeA = Math.max(shakeA, amount); shakeT = Math.max(shakeT, sec); },
+    update(dt, t, heat) {
+      if (shakeT > 0) {
+        shakeT -= dt;
+        const k = shakeA * Math.max(0, shakeT) * 2;
+        inner.rotation.set(Math.sin(t * 61) * 0.09 * k, 0, Math.sin(t * 47 + 1) * 0.12 * k);
+        inner.position.set(Math.sin(t * 53) * 0.012 * k, Math.abs(Math.sin(t * 38)) * 0.02 * k, 0);
+        if (shakeT <= 0) { shakeA = 0; inner.rotation.set(0, 0, 0); inner.position.set(0, 0, 0); }
+      }
+      if (puffs) {
+        const amp = clamp01((heat ?? 100) / 100);
+        for (const q of puffs) {
+          const ph = (t * (q.cold ? 0.35 : 0.55) + q.ph) % 1;
+          const y = q.cold ? q.top + 0.02 + ph * 0.12 : q.top + 0.03 + ph * 0.42;
+          q.sp.position.set(q.x + Math.sin(t * 1.3 + q.ph * 9) * 0.03 * ph, y, q.z + (q.cold ? ph * 0.12 : 0));
+          const sc = q.cold ? 0.16 + ph * 0.22 : 0.16 + ph * 0.4;
+          q.sp.scale.set(sc, sc * 1.3, sc);
+          q.sp.material.opacity = Math.sin(ph * Math.PI) * (q.cold ? 0.45 : 0.8) * (amp * amp);
+          q.sp.visible = amp > 0.12;
+        }
+      }
+    },
+    dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); for (const m of puffMat) m.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material) && !puffMat.includes(o.material)) o.material.dispose(); }); },
   };
+}
+// טקסטורת אדים — ענן רך (קנבס, משותף לכל החבילות)
+let STEAM = null;
+function steamTexture() {
+  if (STEAM) return STEAM;
+  const c = mkCanvas(64, 64), g = c.getContext('2d');
+  for (let i = 0; i < 4; i++) {
+    const x = 22 + i * 7, y = 30 + (i % 2) * 6, r = 18 - i * 2;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.5, 'rgba(250,250,250,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  }
+  STEAM = new THREE.CanvasTexture(c);
+  STEAM.colorSpace = THREE.SRGBColorSpace;
+  return STEAM;
 }
 
 // הדוכן של החנות: שולחן עם מפה בצבע המותג, סוכך מפוספס ושלט עם הלוגו (החזית — אל הכביש, ‎-Z‎ מקומי)
@@ -961,12 +1089,13 @@ export function createDelivery(E, cfg, jobDef, state) {
       if (p.kind === 'holy') {
         // ספרי קודש: סופרים מכות וטלטולים (cargoPay), בלי "אחוזים"
         if (why === 'hit' && amount >= 3) {
-          p.hits++; p.lastHit = run.t;
+          p.hits++; p.lastHit = run.t; p.mesh.shake(0.9, 0.7);
           if (p.hits === 1 || run.t - run.msgT > 2.5) { run.msgT = run.t; run.hitT = 0.6; E.flash(fmt(T.holyHit, { parcel: p.name }), 1600, 'warn'); }
         } else if (why === 'rough') {
           const lim = ((cfg.kinds && cfg.kinds.holy && cfg.kinds.holy.holy) || {}).rough ?? 4;
           const was = p.rough;
           p.rough += amount;
+          if (amount > 0.02) p.mesh.shake(0.2, 0.2);
           if (was < lim * 0.5 && p.rough >= lim * 0.5) E.flash(fmt(T.rough, { parcel: p.name }), 1400, 'warn');
         }
         continue;
@@ -974,6 +1103,9 @@ export function createDelivery(E, cfg, jobDef, state) {
       const f = Math.max(p.fragile || 0, 0.1);
       const before = p.cond;
       p.cond = Math.max(0, p.cond - amount * f);
+      // רואים את זה: החבילה רועדת, ועדינה שנפגעה — נסדקת
+      if (why === 'hit') p.mesh.shake(clamp01(amount / 25) + 0.3, 0.6); else if (f >= 0.5 && amount * f > 0.05) p.mesh.shake(0.25, 0.25);
+      if (p.kind === 'fragile') p.mesh.setCrack(p.cond < 40 ? 2 : p.cond < 75 ? 1 : 0);
       if (p.cond < before - 0.01) { p.lastHit = run.t; if (!worst || before - p.cond > worst.d) worst = { p, d: before - p.cond }; }
       if (p.cond <= 0 && (p.fragile || 0) >= 0.5 && !run.failed) run.failed = p;
     }
@@ -1039,6 +1171,8 @@ export function createDelivery(E, cfg, jobDef, state) {
       if (v) q.mesh.group.position.set(v.x - fwdX(v.heading) * q.slot.z + rightX(v.heading) * q.slot.x, (Number.isFinite(v.y) ? v.y : 0) + q.slot.y, v.z - fwdZ(v.heading) * q.slot.z + rightZ(v.heading) * q.slot.x);
     }
     if (!run.done) drivingTick(run, dt, p);
+    // האדים והרעידות של החבילות (גם על הדוכן, ברכב, בידיים ואצל הלקוח)
+    for (const q of run.parcels) if (q.mesh.update && q.mesh.group.visible !== false) q.mesh.update(dt, run.t, q.state === 'done' || q.state === 'door' ? q.heatFinal ?? q.heat : q.heat);
     // מד הטריות של אוכל חם / מטען בקירור — מהרגע שהכול הועמס
     if (run.t0 != null && !run.done) for (const q of run.parcels) {
       const F = q.kind && cfg.kinds && cfg.kinds[q.kind] && cfg.kinds[q.kind].fresh;
@@ -1402,7 +1536,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = RUN;
       return {
         active: !!run, carry: run && run.carry ? run.carry.type : null, vid: run ? run.vid : null,
-        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, kind: p.kind || null, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop, hits: p.hits, rough: Math.round(p.rough * 100) / 100, heat: Math.round(p.heat * 10) / 10 })) : [],
+        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, kind: p.kind || null, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop, hits: p.hits, rough: Math.round(p.rough * 100) / 100, heat: Math.round(p.heat * 10) / 10, crack: p.mesh.crack ? p.mesh.crack() : 0, steam: p.mesh.steam ? Math.round(p.mesh.steam() * 100) / 100 : 0, wrapped: p.kind === 'holy' })) : [],
         doors: run ? [...run.doors.entries()].map(([k, d]) => ({ stop: k, phase: d.phase, wall: d.wall, x: Math.round(d.spot.x * 10) / 10, z: Math.round(d.spot.z * 10) / 10, h: Math.round(d.spot.h * 1000) / 1000, y: Math.round(d.y * 100) / 100, cust: !!d.cust, customer: run.R.stops[k].customer, open: Math.round(d.open * 100) / 100 })) : [],
         shop: run ? { brand: run.R.shop.brand, x: Math.round(run.shopSpot.x * 10) / 10, z: Math.round(run.shopSpot.z * 10) / 10, h: Math.round(run.shopSpot.h * 1000) / 1000 } : null,
         pays: run ? run.pays.map((x) => ({ pay: x.pay, cond: x.cond, late: x.late, base: x.base, tip: x.tip || 0, holy: x.holy || null, fresh: x.fresh ?? null, kind: x.kind || null })) : [], special: run ? run.R.special : null, t: run ? Math.round(run.t * 10) / 10 : 0,

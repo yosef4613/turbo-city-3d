@@ -34,6 +34,7 @@ export default function createFallback() {
     lookAt: () => false,
     walkTo: () => false,
     wave: () => false,
+    gesture: () => false,
     follow: () => false,
     converse(id, lines) {
       if (cur) end(true);

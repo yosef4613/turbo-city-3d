@@ -407,6 +407,8 @@ const TX = {
       const near = D(p, st.spot || st.pick) < WAVE_R;
       if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
       if (st.N && near) st.N.lookAt(PAX, p.x, null, p.z);
+      // ממהר שמחכה — מסתכל בשעון מדי פעם (כשלא מנופף)
+      if ((TYPES[T.type] || {}).rush && !near && (st.watchT = (st.watchT ?? 2) - dt) <= 0) { st.watchT = 6 + st.r() * 3; gest(E, st, 'watch', 1.8); }
       const tgt = st.spot || st.pick;
       // עוצרים ליד הנוסע — או ליד נקודת ה-GPS (באמצע בין הכביש למדרכה; כשהמדרכה רחוקה מהכביש היא רחוקה ממנו)
       const mid = st.spot && st.pick ? { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 } : tgt;
@@ -462,7 +464,9 @@ const TX = {
       }
       // ממהר ומאחר — מזכיר פעם אחת
       const tl = timeLeftOf(M, s, st);
-      if (tl != null && !st.hurried && tl < (T.deadline || 60) * 0.35 && tl > 0) { st.hurried = true; sayLine(M, st, E, pickOf(st, GEN.hurry)); }
+      if (tl != null && !st.hurried && tl < (T.deadline || 60) * 0.35 && tl > 0) { st.hurried = true; sayLine(M, st, E, pickOf(st, GEN.hurry)); gest(E, st, 'watch', 2.2); }
+      // ממהר: כשהזמן אוזל — מסתכל בשעון כל כמה שניות
+      if (tl != null && tl < (T.deadline || 60) * 0.7 && (st.watchT = (st.watchT ?? 0) - dt) <= 0) { st.watchT = 8 + st.r() * 4; gest(E, st, 'watch', 1.8); }
       updateMeter(s, st, dt);
       if (st.drop && p.vid && D(p, st.drop) <= (s.radius || 15) && p.kmh < BOARD_STOP) startAlight(M, s, st, E);
       return null;
@@ -472,6 +476,8 @@ const TX = {
       st.bt += dt;
       const k = st.bt / 1.3;
       if (st.vid) V.setDoor(st.vid, 'right', k < 0.25 ? k / 0.25 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.25));
+      // יצא מהרכב אחרי נסיעה טובה — יד על הלב, "תודה"
+      if (st.thankful && !st.thanked && st.bt > 0.9) { st.thanked = true; gest(E, st, 'thanks', 2.4); }
       updateMeter(s, st, dt);
       if (st.bt >= st.tOut) {
         if (st.vid) V.setDoor(st.vid, 'right', 0);
@@ -544,6 +550,11 @@ function sayLine(M, st, E, line, who = PAX) {
   if (st.N) { st.N.talk(who, true); st.talkWho = who; st.talkT = readTime(line.text); }
 }
 
+// מחווה של הנוסע (npc.gesture) — ורואים אותה: נאחז / מסתכל בשעון / יד על הלב
+function gest(E, st, kind, sec, who = PAX) {
+  if (!st.N || !st.N.gesture) return;
+  if (st.N.gesture(who, kind, sec)) { (st.gestLog || (st.gestLog = [])).push(kind); E.emit('taxi:gesture', { kind, who }); }
+}
 function timeLeftOf(M, s, st) {
   const T = s.taxi;
   if (!T.deadline || st.t0 == null) return null;
@@ -661,7 +672,7 @@ function startAlight(M, s, st, E) {
   st.pay = meter + st.tip;
   st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline, breakdown: tipBreakdown(T.type, st.inc) };
   M.def.reward = { ...(M.def.reward || {}), money: st.pay };
-  E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc } });
+  E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc }, gestures: [...new Set(st.gestLog || [])] });
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה
   const v = E.api('vehicles').get(st.vid);
   const door = st.vid ? doorPoint(E, st.vid) : null;
@@ -672,6 +683,7 @@ function startAlight(M, s, st, E) {
   st.tOut = 2.2 + (T.kid ? 0.5 : 0);
   // התודה — לפי הנסיעה
   const good = st.comfort >= 60 && !late;
+  st.thankful = good;
   let line = late ? T.lines.late || GEN.meh : good ? T.lines.thanks || GEN.meh : st.comfort >= TIP.floor ? GEN.meh : (T.lines.wild || GEN.bad);
   sayLine(M, st, E, line);
   if (T.kid && good && T.lines.kidThanks) E.say(M, { kind: 'scene', lines: [T.lines.kidThanks] });
@@ -745,6 +757,8 @@ function incident(M, s, st, E, kind, amount) {
   st.inc[kind] = (st.inc[kind] || 0) + 1;
   if (kind === 'hit') st.hits++;
   st.pulse = d > 0;
+  // מכה / בלימה / החלקה / קפיצה / אדום — הנוסע (והילד) נאחזים
+  if (d > 0 && ['hit', 'brake', 'skid', 'air', 'red'].includes(kind)) { gest(E, st, 'brace', kind === 'hit' || kind === 'air' ? 1.6 : 1.2); if (st.hasKid) gest(E, st, 'brace', 1.6, KID); }
   E.emit('taxi:incident', { kind, comfort: Math.round(st.comfort), delta: -Math.round(d) });
   // תגובה — לא יותר ממשפט בכל 6 שנ'
   if (M.t - (st.lastGripe ?? -99) < 6) return;
