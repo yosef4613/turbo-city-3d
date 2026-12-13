@@ -201,7 +201,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
-      c.detail = null; c.pg = null; c.pj = 0;
+      c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
   }
@@ -1019,7 +1019,7 @@ export default function create() {
       const d = Math.sqrt(ex * ex + ez * ez);
       const want = d < detailDist;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
-      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; }
+      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
         // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
@@ -1035,11 +1035,20 @@ export default function create() {
           if (performance.now() - t0 > budgetMs) break;
         }
         if (t.pj < t.jobs.length) continue;
-        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף): אם הפריים הזה כבר עבד על התא — בפריים הבא
+        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
+        // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
         if (ran && performance.now() - t0 > budgetMs * 0.5) continue;
+        let built = null;
+        if (g.count) {
+          if (!t.pb) t.pb = g.buildSteps();
+          let r = t.pb.next();
+          while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
+          if (!r.done) continue;
+          built = r.value; t.pb = null;
+        }
         t.pg = null; t.pj = 0;
         if (g.count) {
-          const m = new THREE.Mesh(g.build(), mats.facade);
+          const m = new THREE.Mesh(built, mats.facade);
           m.name = 'city-detail-' + t.size + '-' + t.key;
           m.matrixAutoUpdate = false;
           m.castShadow = false; m.receiveShadow = true;

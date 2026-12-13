@@ -222,9 +222,16 @@ export function buildSigns(L, env, ctx, world) {
     dirty.clear();
   }
   // רק התאים שהשתנו: ציור בקנבס והעלאה של המלבן שלהם (לפני ההעלאה הראשונה — רק הקנבס)
-  function paintDirty() {
-    for (const k of dirty) { const c = cells.get(k); c.draw(); patcher.patch(...c.rect); }
-    dirty.clear();
+  // r3-perf3: תא אחר תא עד ~1.5 מ"ש לפריים (לפחות תא אחד) — השאר בפריימים הבאים. קודם כל התאים המלוכלכים
+  // (לוח היציאות, הנחיתות, הלוגואים שנטענו) צוירו והועלו בפריים אחד: 6–20 מ"ש ליד השדה. מחזיר true אם נשאר
+  function paintDirty(budgetMs = Infinity) {
+    const t0 = performance.now();
+    for (const k of dirty) {
+      const c = cells.get(k); c.draw(); patcher.patch(...c.rect);
+      dirty.delete(k);
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    return dirty.size > 0;
   }
   paintAll();
 
@@ -313,14 +320,20 @@ export function buildSigns(L, env, ctx, world) {
     })).then(() => { n++; if (n % 4 === 0 || n === ids.length) pending = true; }))).then(() => { loaded = true; pending = true; });
     return loadP;
   }
+  const MK = ctx && ctx.engine ? ctx.engine.marks : null; // ?test&budget — מקטעי זמן
+  let probe = null;
+  const probeG = () => { if (!probe) { const c = document.createElement('canvas'); c.width = c.height = 4; probe = c.getContext('2d'); } probe.clearRect(0, 0, 4, 4); return probe; };
   function flush() {
+    const t0 = MK ? performance.now() : 0;
     if (pending) {
       pending = false;
       for (const id of fresh.splice(0)) dirtyFor(id);
-      paintDirty();
+      if (paintDirty(started ? 1.5 : Infinity)) pending = true;
     }
+    const t1 = MK ? performance.now() : 0;
     // המיפמפים: פעם אחת כשאין לוגואים בדרך (בסוף הטעינה; ואחר כך — אחרי עדכון של הלוח, פעם ב-¼ שעת משחק)
-    if (patcher.stale() && (!loading || loaded)) patcher.mips();
+    if (patcher.stale() && (!loading || loaded) && !dirty.size) patcher.mips(); // r3-perf3: אחרי שכל התאים צוירו
+    if (MK) { const t2 = performance.now(); MK.add('city.airport.signs.paint', t1 - t0); MK.add('city.airport.signs.mips', t2 - t1); }
   }
   // השחקן מתחיל ליד הטרמינל (נקרא בזמן מסך הטעינה — index.js): הלוגואים נטענים מיד, בלי ההפסקות שבין לוגו ללוגו;
   // אם הם מוכנים לפני הפריים הראשון — התאים מצוירים ועולים לכרטיס (והמיפמפים) עוד מאחורי מסך הטעינה
@@ -355,7 +368,8 @@ export function buildSigns(L, env, ctx, world) {
       if (!started) { started = true; setFast(false); if (near && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
       if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
-      if (!airportLogo && (fn++ % 60) === 0) { const t0 = document.createElement('canvas').getContext('2d'); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; dirty.add('main'); pending = true; } }
+      // r3-perf3: קנבס בדיקה אחד (היה קנבס חדש כל 60 פריימים עד שהלוגו נטען)
+      if (!airportLogo && (fn++ % 60) === 0) { const t0 = probeG(); if (drawBrand(t0, 'airport', 'logo', 0, 0, 4, 4)) { airportLogo = true; dirty.add('main'); pending = true; } }
       flush();
     },
     dispose() { patcher.dispose(); },

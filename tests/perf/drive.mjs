@@ -22,6 +22,8 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const Q = arg('--q', 'low'), TOD = Number(arg('--tod', 12)), SEC = Number(arg('--sec', 180)), TOP = Number(arg('--top', 15));
 const jsonOut = arg('--json', null);
+// --stops a,b,c — מסלול אחר (מזהי POI), לבדיקה ממוקדת של קטע
+const STOPS = arg('--stops', null);
 const STALL = 50;
 const LIST = Number(arg('--list', 8)); // פריימים מעל זה נרשמים עם הגורם (לדוח), גם אם אינם תקיעה
 
@@ -75,7 +77,7 @@ const calibMs = await page.evaluate(() => {
 });
 const K = REF / calibMs;
 
-const out = await page.evaluate(async ({ SEC, STALL, LIST, DBG }) => {
+const out = await page.evaluate(async ({ SEC, STALL, LIST, DBG, STOPS }) => {
   const dbg = [];
   // חזרה מהירה ללולאת האירועים (MessageChannel — בלי ההשהיה המינימלית של setTimeout)
   const ch = new MessageChannel(); let wake = null; ch.port1.onmessage = () => { const w = wake; wake = null; if (w) w(); };
@@ -85,7 +87,7 @@ const out = await page.evaluate(async ({ SEC, STALL, LIST, DBG }) => {
   const ren = R.renderer(); const info = ren.info;
   const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
   const poi = (ids) => { for (const id of ids) { const p = W.poi(id); if (p) return { id, x: p.x, z: p.z }; } return null; };
-  const stops = [poi(['city_square']), poi(['sky_tower', 'skytower', 'tower_sky', 'sky', 'mall']), poi(['port_containers']), poi(['airport_terminal'])].filter(Boolean);
+  const stops = (STOPS ? STOPS.split(',').map((id) => poi([id])) : [poi(['city_square']), poi(['sky_tower', 'skytower', 'tower_sky', 'sky', 'mall']), poi(['port_containers']), poi(['airport_terminal'])]).filter(Boolean);
   // המסלול: city.route בין התחנות (נקודות כביש)
   const path = [];
   for (let i = 0; i + 1 < stops.length; i++) {
@@ -193,7 +195,7 @@ const out = await page.evaluate(async ({ SEC, STALL, LIST, DBG }) => {
   T.timing(false); T.input.clear();
   const end = pos();
   return { stops, routeLen: Math.round(routeLen), reached: idx, pathN: path.length, frames, stalls, steps, jumps, sysAcc, progs0, programs: info.programs.length, idle: T.idle(), wallSec: (performance.now() - tWall) / 1000, end: { x: Math.round(end.x), z: Math.round(end.z) }, geo: VA.perf ? VA.perf().geo : null, dbg, tasksTop: [...window.__tkm.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, 6).map(([k, e]) => `${k} — ${e[0].toFixed(0)} מ"ש ב-${e[1]}, מרבי ${e[2].toFixed(1)}`) };
-}, { SEC, STALL, LIST, DBG: !!process.env.DRIVE_DBG });
+}, { SEC, STALL, LIST, DBG: !!process.env.DRIVE_DBG, STOPS });
 await browser.close(); await server.close();
 
 const r1 = (x) => Math.round(x * 10) / 10;

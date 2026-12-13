@@ -158,7 +158,8 @@ export function buildStreets({ world, env, atlas }) {
       say(g, t.str, w / 2, h / 2 + 1, w - 22, 30, S.fg, 'center', t.style === 'place' ? 600 : 700);
     };
   }
-  let acc = 0, assigned = 0;
+  let acc = 0, assigned = 0, gen = 0, wantN = 0;
+  const wantArr = [], byD = (a, b) => a.d - b.d;
   function update(cam) {
     // המרחק של כל טקסט = השלט הקרוב שלו בטווח
     for (const t of texts.values()) t.d = 1e9;
@@ -170,13 +171,20 @@ export function buildStreets({ world, env, atlas }) {
         for (const t of p.texts) if (d < t.d) t.d = d;
       }
     }
-    const want = [...texts.values()].filter((t) => t.d < RANGE).sort((a, b) => a.d - b.d).slice(0, POOL_N);
-    const keep = new Set(want);
+    // r3-perf3: בלי מערכים/קבוצות חדשים בכל עדכון (פעמיים בשנייה): מערך עבודה קבוע, מיון במקום, וסימון "נשמר" לפי דור
+    wantN = 0;
+    for (const t of texts.values()) if (t.d < RANGE) wantArr[wantN++] = t;
+    wantArr.length = wantN;
+    wantArr.sort(byD);
+    const nWant = Math.min(wantN, POOL_N);
+    gen++;
+    for (let i = 0; i < nWant; i++) wantArr[i].keep = gen;
     // שחרור
-    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && !keep.has(t)) { slots[i] = null; t.slot = -1; setRefs(t, blank[t.style]); } }
+    for (let i = 0; i < POOL_N; i++) { const t = slots[i]; if (t && t.keep !== gen) { slots[i] = null; t.slot = -1; setRefs(t, blank[t.style]); } }
     // הקצאה
     let si = 0;
-    for (const t of want) {
+    for (let wi = 0; wi < nWant; wi++) {
+      const t = wantArr[wi];
       if (t.slot >= 0) continue;
       while (si < POOL_N && slots[si]) si++;
       if (si >= POOL_N) break;

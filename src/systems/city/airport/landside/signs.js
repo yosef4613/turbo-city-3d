@@ -250,6 +250,8 @@ export function createLandsideSigns(ctx, S) {
   const WITH_LOGO = { 'taxi-big': ['airport-taxi'], 'taxi-pole': ['airport-taxi'], 'hotel-name': ['apt-hotel'], 'hotel-pylon': ['apt-hotel'], 'bus-ad1': ['aurelia'], 'bus-ad2': ['apt-dutyfree'] };
   const WITH_BRAND = ['welcome', 'rent-main'];
   const seen = {}; let brandSeen = 0, fn = 0;
+  let probe = null;
+  const probeG = () => { if (!probe) { const c = document.createElement('canvas'); c.width = c.height = 4; probe = c.getContext('2d'); } probe.clearRect(0, 0, 4, 4); return probe; };
   const dirty = new Set();
 
   return {
@@ -262,7 +264,7 @@ export function createLandsideSigns(ctx, S) {
       fn++;
       if (fn % 45 === 0) {
         for (const [cell, ids] of Object.entries(WITH_LOGO)) { const n = ids.filter((id) => logoOf(id)).length; if (n !== (seen[cell] || 0)) { seen[cell] = n; dirty.add(cell); } }
-        if (brandSeen < 2) { const t0 = document.createElement('canvas').getContext('2d'); const ok = ['airport', 'rental'].filter((id) => drawBrand(t0, id, 'logo', 0, 0, 4, 4)).length; if (ok !== brandSeen) { brandSeen = ok; for (const c of WITH_BRAND) dirty.add(c); } }
+        if (brandSeen < 2) { const t0 = probeG(); /* r3-perf3: קנבס בדיקה אחד (היה חדש כל 45 פריימים) */ const ok = ['airport', 'rental'].filter((id) => drawBrand(t0, id, 'logo', 0, 0, 4, 4)).length; if (ok !== brandSeen) { brandSeen = ok; for (const c of WITH_BRAND) dirty.add(c); } }
       }
       if (dirty.size) {
         for (const k of dirty) { paint(k); const r = CELLS[k]; patcher.patch(...r); }

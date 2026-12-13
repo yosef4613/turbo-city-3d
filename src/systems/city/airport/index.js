@@ -120,10 +120,13 @@ export function withAirport(lm, { world, env, ctx }) {
         const cv = render && render.canvas ? render.canvas() : null;
         parts.lights.frame(c, cv ? cv.height : 720);
       }
+      const ts = MK ? performance.now() : 0;
       if (parts.tower) parts.tower.frame(night);
       if (parts.windsock) parts.windsock.frame(night, t, sockOn);
       if (parts.view) parts.view.frame(night);
+      const ts2 = MK ? performance.now() : 0;
       if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d);
+      if (MK) { const t3 = performance.now(); MK.add('city.airport.parts', ts2 - ts); MK.add('city.airport.signs', t3 - ts2); }
     };
     lm.airport = {
       layout: L,
