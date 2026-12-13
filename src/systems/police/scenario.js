@@ -128,9 +128,9 @@ export function createScenario({ ctx, api, net, units, heliState }) {
         case 'offense': {
           drive(P, dt, 13);
           const vid = A('player').vehicle();
-          if (hits === 0 && pt > 0.1) { ctx.emit('traffic:hit', { vid, aiVid: 'scn1' }); hits++; note('פגיעה ברכב 1'); }
-          if (hits === 1 && pt > 0.7) { ctx.emit('traffic:hit', { vid, aiVid: 'scn2' }); hits++; note('פגיעה ברכב 2'); }
-          if (hits >= 2 && pt > 1) { note(`רמה אחרי העבירה: ${api.wanted()}`); hits = 0; go('chase'); }
+          // r3-police-fair: פגיעה ברכב = 3 חום (מעל 25 קמ"ש) — 4 פגיעות מהירות → כוכב
+          if (hits < 4 && pt > 0.1 + hits * 0.3) { hits++; ctx.emit('traffic:hit', { vid, aiVid: 'scn' + hits, impulse: 9 }); note('פגיעה ברכב ' + hits); }
+          if (hits >= 4 && pt > 1.5) { note(`רמה אחרי העבירה: ${api.wanted()}`); hits = 0; go('chase'); }
           break;
         }
         case 'chase': {

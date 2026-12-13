@@ -113,16 +113,29 @@ export default function create() {
     let w;
     try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
     geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0, asked: new Set(), pump: null };
-    // r3-car-types: 51 דגמים — הגאומטריה הקרובה של כולם יחד ~78 מ"ב. מראש: הרחוקה של כל הדגמים, והקרובה רק לנפוצים
-    // (order.near); השאר — לפי דרישה (nearReady), ועד שמגיעה מה-Worker הרכב מוצג ברמה הרחוקה
-    for (const t of order) { const info = mkInfo(t); if (info && info.kind !== 'boat') geoW.queue.push({ type: info.id, lod: true }); }
-    for (const t of order.near || order) { const info = mkInfo(t); if (info && info.kind !== 'boat') { geoW.queue.push({ type: info.id, lod: false }); geoW.asked.add(info.id); } }
+    // r3-car-types: 51 דגמים — הגאומטריה הקרובה של כולם יחד ~78 מ"ב. מראש: הרחוקה של כל דגמי הכביש, והקרובה רק לנפוצים
+    // (order.near) ולסירות; השאר — לפי דרישה (nearReady), ועד שמגיעה מה-Worker הרכב מוצג ברמה הרחוקה.
+    // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
+    // ב-Worker מחזיר את אותם מערכים שכבר הועברו)
+    const queued = new Set();
+    const add = (t, lod) => {
+      const info = mkInfo(t);
+      // סירה — רק הרמה הקרובה (הרחוקה של סירה היא אותה גאומטריה, geomsFor)
+      if (!info || (info.kind === 'boat' && lod) || queued.has(info.id + lod)) return;
+      queued.add(info.id + lod);
+      if (!lod) geoW.asked.add(info.id);
+      geoW.queue.push({ type: info.id, lod });
+    };
+    for (const t of order) add(t, true);
+    for (const t of order.near || order) add(t, false);
+    for (const t of order) if (mkInfo(t) && mkInfo(t).kind === 'boat') add(t, false);
     const pump = geoW.pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
-        w.postMessage({ type: q.type, lod: q.lod, style: wheelStyle(mkInfo(q.type)) });
+        const qi = mkInfo(q.type);
+        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
       if (geoW && !geoW.inflight && !geoW.queue.length) geoW.done = true; // נשאר פתוח לבקשות לפי דרישה
     };
@@ -163,9 +176,11 @@ export default function create() {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
       S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
-    const wk = wheelKey(info, lod);
-    if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
-    g.wheelGeo = wheelCache.get(wk);
+    if (info.kind !== 'boat') {
+      const wk = wheelKey(info, lod);
+      if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
+      g.wheelGeo = wheelCache.get(wk);
+    }
     geoCache.set(key, g);
   }
 

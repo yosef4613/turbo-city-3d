@@ -43,6 +43,7 @@ export default function create() {
   let pendingError = null;
   let time = 0, frames = 0, waterMode = 'basic';
   let inRaycast = false;
+  const PIER_DECK = 1.7; // פני הרציף (city/areas.js: fixed 1.7)
   const root = new THREE.Group();
   root.name = 'world';
   const lastCam = new THREE.Vector3(1e9, 0, 1e9);
@@ -171,9 +172,17 @@ export default function create() {
     poi: (id) => pois.find((p) => p.id === id) || null,
     spawn: () => (world && world.spawns && world.spawns.player) || DEFAULT_SPAWN,
     parkedSpawns: () => (world && world.spawns && world.spawns.parked) || [],
-    // כמו heightAt, כולל גשרים (דרך city.heightOnRoad)
+    // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
+    deckAt(x, z) {
+      if (!areas) return null;
+      for (const a of areas.all(x, z)) if (a.kind === 'pier') return PIER_DECK;
+      return null;
+    },
+    // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
     raycastGround(x, z) {
-      const h = heightAt(x, z);
+      let h = heightAt(x, z);
+      const dk = api.deckAt(x, z);
+      if (dk != null && dk > h) h = dk;
       if (inRaycast) return h;
       inRaycast = true;
       try {
