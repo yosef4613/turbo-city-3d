@@ -365,7 +365,8 @@ try {
               U.skipIntro();
               const a = M.active();
               const tg = a && a.target;
-              known = !!(tg && Number.isFinite(tg.x));
+              // משלוח (deliver): היעד הראשון הוא נקודת האיסוף, לא סוף השלב — שם לא בודקים את מקום הרכב הבא
+              known = !!(tg && Number.isFinite(tg.x)) && a.type !== 'deliver';
               if (tg && Number.isFinite(tg.x)) {
                 const q = U.road(tg.x, tg.z);
                 const far = Math.hypot(q.x - tg.x, q.z - tg.z) > 60;
