@@ -320,11 +320,11 @@ export function buildExtras({ world, env, ctx, safe }) {
         const W = parts.wheel, d = Math.hypot(px - W.x, pz - W.z);
         const on = d < 1800;
         W.rim.visible = on; W.cabins.visible = on && d < 1200;
-        if (on) W.set((t / 300) * Math.PI * 2); // סיבוב אחד ב-5 דקות
+        if (on) { W.th = (t / 300) * Math.PI * 2; W.set(W.th); } // סיבוב אחד ב-5 דקות
       }
       if (parts.sail) parts.sail.mesh.visible = Math.hypot(px - parts.sail.x, pz - parts.sail.z) < 2600;
     },
-    state: () => ({ wheel: !!parts.wheel, sail: !!parts.sail }),
+    state: () => ({ wheel: !!parts.wheel, wheelAngle: parts.wheel ? parts.wheel.th || 0 : null, wheelVisible: parts.wheel ? parts.wheel.rim.visible : null, sail: !!parts.sail, sailVisible: parts.sail ? parts.sail.mesh.visible : null }),
   };
 }
 
