@@ -539,6 +539,7 @@ export function createNpc(ctx) {
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => director.onVoiceEnd(e);
+  const onVoiceStart = (e) => director.onVoiceStart(e);
 
   return {
     async init() {
@@ -550,6 +551,7 @@ export function createNpc(ctx) {
       R().add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
+      ctx.on('audio:voice-start', onVoiceStart);
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
@@ -589,6 +591,7 @@ export function createNpc(ctx) {
       for (const id of arr.map((n) => n.id)) despawn(id);
       ctx.off && ctx.off('core:system-fallback', reAdd);
       ctx.off && ctx.off('audio:voice-end', onVoiceEnd);
+      ctx.off && ctx.off('audio:voice-start', onVoiceStart);
       R().remove(root);
     },
     api,

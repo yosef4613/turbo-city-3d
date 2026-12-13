@@ -61,9 +61,13 @@ const talk = {
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   begin(M, s, st, E) {
+    // שורות של המשימה עוד מתנגנות — השיחה מתחילה רק אחריהן (ב-tick), כדי שהקולות לא ייערמו
+    if (E.busy(M)) { st.pending = true; return; }
+    st.pending = false;
     st.playing = true;
     if (s.cinematic) E.cinematic(s.cinematic);
-    const g = { kind: s.kind || 'scene', lines: s.lines || [] };
+    // npc: false — השיחה בלי דמות מול יוסף (קול וכתוביות בלבד)
+    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
     E.say(M, g, () => { st.finished = true; });
@@ -74,7 +78,10 @@ const talk = {
     talk.begin(M, s, st, E);
     return true;
   },
-  tick(M, s, st) { return st.finished ? 'done' : null; },
+  tick(M, s, st, E) {
+    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
+    return st.finished ? 'done' : null;
+  },
   objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
   target: () => null,
 };

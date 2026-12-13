@@ -229,6 +229,7 @@ export function createEngine(ctx, story, acts) {
   // שיחת scene עם דמות שקיימת ב-npc_looks — הדמות מופיעה במקום שלה (או מול יוסף), פונה אליו ומדברת (npc.converse:
   // מצלמה, קול, כתוביות). ריבי — רק בטלפון ובקול (חוק קבוע); מרדכי — באולפן, ברדיו או בשיחה; יוסף — לא דמות.
   const NO_NPC = new Set(['yosef', 'rivi', 'mordechai', 'client']);
+  const REMOTE_NOTE = /בטלפון|בקשר|בשידור|מרחוק|ברדיו/; // כמו converse.js
   const npcLooks = (acts.npcLooks && acts.npcLooks.characters) || {};
   const npcOurs = new Map(); // char → זמן יצירה (כדי לסלק כשמתרחקים, ולא יותר מ-2)
   let npcConv = null; // {handle, onDone, m}
@@ -237,7 +238,8 @@ export function createEngine(ctx, story, acts) {
   }
   function npcSpeaker(lines) {
     // הדמות הראשונה שיש לה מראה (מנשה — אין; שמואל לידו — יש)
-    const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char]);
+    // שורה "בטלפון / בקשר / בשידור / מרחוק" — הדובר לא בסצנה (r3-voice: גדעון ב-m17, שבתאי ב-m20/m24)
+    const l = (lines || []).find((x) => x && x.char && !NO_NPC.has(x.char) && npcLooks[x.char] && !REMOTE_NOTE.test(String(x.note || '')));
     return l ? l.char : null;
   }
   // המקום של הדמות: הקרוב לשחקן מבין הבית שלה וה-alt (זאב — בטרמינל ב-m01); רחוק מכולם — מול יוסף
@@ -256,7 +258,7 @@ export function createEngine(ctx, story, acts) {
   function npcConverse(m, g, onDone) {
     const N = npcApi();
     const group = asGroup(g);
-    if (!N || !group || (group.kind || 'scene') !== 'scene') return false;
+    if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false)) return false;
     const ch = npcSpeaker(group.lines);
     if (!ch) return false;
     // לא יותר משתי דמויות בבת אחת
@@ -267,7 +269,7 @@ export function createEngine(ctx, story, acts) {
     // הבית של הדמות רחוק (CH2-D01: שוקי בטיילת 231 מ', שמואל בבית החולים 1.45 ק"מ) — npc מציב אותה מול יוסף, על המדרכה
     const me = readPos();
     const at = { x: me.x, z: me.z, heading: me.heading };
-    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text })), poi ? { poi, at } : { at });
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note })), poi ? { poi, at } : { at });
     if (!handle) return false;
     npcOurs.set(ch, t);
     if (handle.done) { if (onDone) onDone(); return true; }
@@ -574,15 +576,18 @@ export function createEngine(ctx, story, acts) {
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
     if (def.intro && from === 0) {
+      // שורות קודמות עוד מתנגנות ("הגענו" של m01, CH1-11) — הפתיח מחכה להן (introHold, ב-tick)
+      const m = M;
       if (first && first.type === 'talk') {
         M.introWait = true;
-        const m = M;
         const go = () => { if (M === m) { m.introWait = false; enterStep(from); } };
-        if (!npcConverse(M, def.intro, go)) say(M, def.intro, go);
+        const run = () => { if (!npcConverse(m, def.intro, go)) say(m, def.intro, go); };
+        if (comms.busy()) M.introHold = run; else run();
         refreshAvailability();
         return true;
       }
-      if (!npcConverse(M, def.intro, null)) say(M, def.intro);
+      const run = () => { if (!npcConverse(m, def.intro, null)) say(m, def.intro); };
+      if (comms.busy()) M.introHold = run; else run();
     }
     enterStep(from);
     refreshAvailability();
@@ -613,8 +618,12 @@ export function createEngine(ctx, story, acts) {
       dynListeners.push([type, fn]);
     }
     H.enter(M, s, M.st, E);
-    if (s.say && s.type !== 'wait_time') say(M, s.say);
     const req = requirement(s);
+    // שורות הנסיעה (scene) — רק אחרי שנכנסו לרכב של השלב (CH1-10: זאב דיבר על הנהיגה לפני שנכנסו לטנדר)
+    if (s.say && s.type !== 'wait_time') {
+      if (req && (req.role || req.vehicle) && (s.say.kind || 'scene') === 'scene' && gate()) M.st._sayLater = true;
+      else say(M, s.say);
+    }
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
@@ -1026,6 +1035,7 @@ export function createEngine(ctx, story, acts) {
   function roleOf(m, vid) { for (const [r, v] of Object.entries(m.vehicles || {})) if (v === vid) return r; return null; }
 
   function tickMission(dt) {
+    if (M.introHold && !comms.busy()) { const run = M.introHold; M.introHold = null; run(); }
     if (M.introWait) return;
     if (wreckCheck(dt)) return finish(false, 'wrecked');
     const s = M.step;
@@ -1046,6 +1056,7 @@ export function createEngine(ctx, story, acts) {
       }
     }
     if (gate()) return;
+    if (M.st._sayLater) { M.st._sayLater = false; say(M, s.say); }
     if (s.timeLimit && s.type !== 'deliver') {
       if (!M.st._half && M.stepT >= s.timeLimit / 2) { M.st._half = true; if (s.onHalfTime) say(M, s.onHalfTime); }
       if (M.stepT > s.timeLimit) return finish(false, 'time');
