@@ -4,7 +4,9 @@
 //     כשמשנים שם את המסלול / ציר ההסעה / הרחבה / paved — לעדכן כאן.
 //   · מגרש הבית של יוסף (home) — המלבן (בכיוון הבית) סביב החדרים והחניה, מ-data/home (home.json + model.json),
 //     באותה המרה מקומי → עולם כמו ב-src/systems/home. ה-api של home לא חושף את המגרש (רק נקודה ומרכז).
+//   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
+import { RAIL, railPath } from '../../shared/rail.js';
 
 const bbox = (poly) => {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -48,4 +50,21 @@ export function homeKeepOut(cfg, model, margin = 1.5) {
   const c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY), ox = cfg.origin[0], oz = cfg.origin[1];
   const W = (x, z) => [ox + x * c + z * s, oz - x * s + z * c]; // כמו toWorld של home
   return [[W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)]];
+}
+
+// (r3-rail) המסילה על הקרקע/הסוללה: רצועה ברוחב הסוללה (+ שוליים), במקטעים של ~8 מ'; ומגדלי היציאה של התחנות
+export function railKeepOut(world, heightAt) {
+  const R = world && world.rail;
+  if (!R || R.version !== 2 || !Array.isArray(R.y) || typeof heightAt !== 'function') return [];
+  const P = railPath(R), out = [], a = {}, b = {};
+  const step = 8;
+  for (let s = 0; s < P.L; s += step) {
+    P.at(s, a); P.at(Math.min(P.L, s + step), b);
+    const ea = a.y - heightAt(a.x, a.z), eb = b.y - heightAt(b.x, b.z);
+    if (ea >= RAIL.viaductMin && eb >= RAIL.viaductMin) continue;
+    const wa = RAIL.hw + 1.5 * Math.max(0, Math.min(ea, RAIL.viaductMin)) + 2.0, wb = RAIL.hw + 1.5 * Math.max(0, Math.min(eb, RAIL.viaductMin)) + 2.0;
+    out.push([[a.x + a.tz * wa, a.z - a.tx * wa], [b.x + b.tz * wb, b.z - b.tx * wb], [b.x - b.tz * wb, b.z + b.tx * wb], [a.x - a.tz * wa, a.z + a.tx * wa]]);
+  }
+  for (const st of R.stations || []) for (const ex of [st.exit, st.exit2]) if (ex) out.push(rect(ex.x - 6, ex.z - 6, ex.x + 6, ex.z + 6));
+  return out;
 }

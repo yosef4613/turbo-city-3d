@@ -1,7 +1,7 @@
 // תנועה — תחבורה ותפאורה בתנועה:
 // · 3 קווי האוטובוס (world.bus): כל אוטובוס "וירטואלי" לאורך הלולאה כל הזמן; ליד השחקן הוא הופך לרכב אמיתי (vehicles.spawn 'bus')
 //   שנוהג בגרף הנתיבים לפי המסלול, עוצר בתחנות (transit:arrived), ואפשר לעלות עליו (traffic.boardBus).
-// · הרכבת המוגבהת (world.rail): לולאה אחת, 7 תחנות, 3 קרונות — מצוירת כאן (על הסיפון של city, ‎+9 מ').
+// · הרכבת (world.rail): בגרסה 2 — train.js (פרופיל גובה, שתי רכבות בשני הכיוונים, דלתות ונוסעים); בגרסה 1 — כאן.
 // · מטוסים (world.paths.planes): נחיתה ← הסעה לשער ← חנייה ← הסעה ← המראה, ומטוס קטן בסיבוב מעל העיר; העטיפות — מהקטלוג של quarry/liveries.
 // · אוניות (world.paths.ships) והמעבורת (world.paths.ferry) — מסלולים קבועים, נדנוד קל.
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { createGB, chaikin, makePath, samplePath } from './geo.js';
 import { project } from './lanes.js';
 import { planeMesh } from './planes_q.js';
 import { AIRLINES } from './liveries_q.js';
+import { createTrains } from './train.js';
 
 const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
@@ -25,6 +26,7 @@ export function createTransit(E) {
   const lines = [];
   const vbus = [];
   let train = null;
+  let trains2 = null; // (r3-rail) גרסה 2 של המסילה — train.js
   const planes = [];
   const ships = [];
   const mats = [];
@@ -175,6 +177,8 @@ export function createTransit(E) {
   function buildTrain() {
     const rail = world && world.rail;
     if (!rail || !Array.isArray(rail.loop) || rail.loop.length < 3) return;
+    // (r3-rail) פרופיל גובה, שתי רכבות, דלתות ונוסעים — train.js
+    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }); return; }
     const H = (x, z) => Math.max(W().heightAt(x, z) || 0, 0.3) + (rail.deckHeight || RAIL_DECK);
     const pts = rail.loop.map(([x, z]) => [x, 0, z]);
     const path = makePath(pts, true);
@@ -206,7 +210,8 @@ export function createTransit(E) {
     train.next = stations.findIndex((st) => st.s > train.s + 1);
     if (train.next < 0) train.next = 0;
   }
-  function updateTrain(dt) {
+  function updateTrain(dt, focus) {
+    if (trains2) { trains2.update(dt, focus); return; }
     const T = train;
     if (!T) return;
     if (T.dwell > 0) { T.dwell -= dt; T.v = 0; return; }
@@ -231,6 +236,7 @@ export function createTransit(E) {
   // r6-cpu (ממצא של r6-flow): הציור לפי המצב + המהירות × alpha (החלק של הצעד הבא שכבר עבר) — ב-45 fps יש בפריים
   // לסירוגין צעד אחד או שניים, ובלי זה הרכבת, האוניות והמטוסים "קופצים"
   function placeTrain(alpha) {
+    if (trains2) { trains2.place(alpha); return; }
     const T = train;
     if (!T) return;
     let sNow = T.s + (T.dwell > 0 ? 0 : T.v * alpha * STEP_S);
@@ -694,7 +700,7 @@ export function createTransit(E) {
   return {
     update(dt, focus) {
       updateBuses(dt, focus);
-      updateTrain(dt);
+      updateTrain(dt, focus);
       updatePlanes(dt);
       updateShips(dt);
     },
@@ -710,11 +716,12 @@ export function createTransit(E) {
     busAcc,
     onDrop(a) { const b = a.bus; if (b && b.agent === a) { b.agent = null; b.cool = 3; } },
     // planes: מיקומים (לקול: רעש סילון ודופלר) — [{id, x, y, z, vx, vy, vz, phase}], phase: taxi|takeoff|climb|approach|landing|parked
-    counts() { cOut.buses = vbus.length; cOut.trains = train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
+    counts() { cOut.buses = vbus.length; cOut.trains = trains2 ? trains2.count() : train ? 1 : 0; cOut.planes = planeStates(); cOut.ships = ships.length; return cOut; },
     snapshot() {
       return {
         buses: vbus.map((b) => ({ line: b.line.id, s: Math.round(b.s), real: !!b.agent, dwell: b.dwell > 0 })),
-        train: train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
+        train: trains2 ? trains2.snapshot()[0] : train ? { s: Math.round(train.s), v: Math.round(train.v * 10) / 10, next: train.stations[train.next] ? train.stations[train.next].id : null } : null,
+        trains: trains2 ? trains2.snapshot() : null,
         planes: planes.map((p) => p.phases[p.ph].kind),
         ships: ships.map((s) => s.phases[s.ph].kind),
       };
@@ -725,5 +732,6 @@ export function createTransit(E) {
       for (const m of mats) m.dispose();
     },
     lines, vbus,
+    rail: () => trains2,
   };
 }
