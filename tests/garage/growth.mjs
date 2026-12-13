@@ -139,6 +139,10 @@ try {
   ok('שלב 3: POI חדש של הסניף (turbo_branch) ליד רחוב האפרסק', s3.branch && Math.hypot(s3.branch.x - 2669, s3.branch.z - 1400) < 6, JSON.stringify(s3.branch));
   await page.waitForFunction(() => { const s = window.__TC3D.api('growth').site(); return s && s.parts.includes('branch'); }, null, { timeout: 60000 }).catch(() => {});
   await shot('stage3_branch', [2712, 14, 1372], [2648, 3, 1398], 58);
+  // 3ב) הפנים של שלב 3 — תחנת החילוץ: 4 תאים, ציוד חילוץ, חדר כוננות, מלתחה (data/garage/interiors.json)
+  const in3 = await inside('branch', [['entry', 0, 3, Math.PI, -0.1], ['bays', 0, 2, Math.PI, -0.12], ['back_wall', -4, 18, Math.PI, -0.1], ['bay4_lift', 9, 3, 3.4, -0.05], ['standby', 17, 13, 3.14, -0.1], ['standby_map', 17, 12, -1.57, -0.08], ['wash', 17, 5.5, Math.PI, -0.1]], 'interior3');
+  ok('פנים שלב 3: 4 תאים (גרר, אמבולנס, שירות דרכים, מתקן הרמה), ציוד חילוץ, חדר כוננות עם מפה ומטבחון, מלתחה וכניסה', in3.ok && in3.inside && ['ambulance', 'hoist', 'lift', 'rescuegear', 'citymap', 'radiodesk', 'kitchenette', 'standby', 'washroom', 'entry'].every((p) => in3.info.parts.includes(p)), JSON.stringify(in3.info && in3.info.parts));
+  ok('פנים שלב 3: הולכים ויוצאים', in3.moved > 1 && in3.out && !in3.after, `זז ${in3.moved && in3.moved.toFixed(1)} מ'`);
 
   // 4) שלב 4: אתר הבנייה → המעבר
   const s4a = await ev(() => {
