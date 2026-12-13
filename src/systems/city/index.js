@@ -91,11 +91,19 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
-  let lhT = -9, lhOn = true;
+  let lhT = -9, lhOn = true, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
   const lighthouseLit = () => {
     try {
       const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
       if (m && typeof m.flag === 'function' && m.flag('lighthouse_lit')) return true;
+      // m28: שבתאי מסובב את המנגנון — הבהוב בדיקה של ~5 שנ' מהרגע שהדגל נדלק, ואז כבוי שוב
+      const tf = !!(m && typeof m.flag === 'function' && m.flag('lighthouse_test'));
+      if (lhTest === undefined && m) lhTest = tf ? false : null;
+      if (tf && lhTest !== false) {
+        if (lhTest == null) lhTest = ctx.clock.t;
+        if (ctx.clock.t - lhTest < 5) return 'flicker';
+        lhTest = false;
+      }
       const e = ctx.status('economy') === 'ok' ? ctx.api('economy') : null;
       if (e && typeof e.unlocked === 'function') return !!e.unlocked('lighthouse_on');
       return !m; // בלי מערכת המשימות/הכלכלה (בדיקות העיר) — דולקת כמו קודם
@@ -1184,8 +1192,8 @@ export default function create() {
       props.frame(night, cp, sigOf);
       if (lm && lm.frame) {
         // אלומת המגדלור — רק אחרי ההדלקה בסוף הסיפור (m30.s3 / lighthouse_on), לא בכל לילה מתחילת המשחק (m28.08 "לא עכשיו")
-        if (!(Math.abs(ctx.clock.t - lhT) < 1)) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
-        lm.frame(night, ctx.clock.t, cp, lhOn);
+        if (!(Math.abs(ctx.clock.t - lhT) < (lhOn === 'flicker' ? 0.1 : 1))) { lhT = ctx.clock.t; lhOn = lighthouseLit(); }
+        lm.frame(night, ctx.clock.t, cp, lhOn === 'flicker' ? Math.sin(ctx.clock.t * 23) + Math.sin(ctx.clock.t * 7.3) > 0.3 : lhOn);
       }
     },
     save: () => (props ? { broken: props.save() } : {}),
