@@ -328,30 +328,31 @@
    "near": "hills_road_top",
    "kind": "story",
    "mission": "m14",
-   "minSpeed": 120,
-   "minDist": 60,
+   "minSpeed": 60,
+   "minDist": 12,
    "reward": 0,
+   "oneWay": true,
    "ramp": {
-    "x": 3390.1,
-    "z": 668.5,
-    "heading": 1.579,
-    "length": 12,
-    "width": 5.5,
-    "height": 2.4,
+    "x": 3423,
+    "z": 668.2,
+    "heading": 4.772,
+    "length": 10,
+    "width": 5,
+    "height": 2.1,
     "road": {
-     "x": 3390.1,
-     "z": 666.3,
+     "x": 3423,
+     "z": 668.4,
      "cls": "street"
     }
    },
    "landing": {
-    "x": 3449.8,
-    "z": 673.7,
-    "radius": 30
+    "x": 3390,
+    "z": 667,
+    "radius": 25
    },
    "approach": {
-    "x": 3270.1,
-    "z": 667.5
+    "x": 3533,
+    "z": 688
    }
   }
  ]

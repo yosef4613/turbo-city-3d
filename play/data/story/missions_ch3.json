@@ -60,7 +60,13 @@
       {"id": "m11.13", "char": "rivi", "text": "צילמתי את כל היומן ושלחתי לך לטלפון. בתיקייה \"יומן\". לא \"מתכונים\"."}
      ]
     }
-   ]
+   ],
+   "fail": {
+    "kind": "call",
+    "lines": [
+     {"id": "m11.14", "char": "rivi", "text": "הארכיון נסגר. הארכיונאי נעל את הדלת מול האף שלי. נסה שוב — אני אשכנע אותו לפתוח עוד פעם."}
+    ]
+   }
   },
   {
    "id": "m12",
@@ -106,8 +112,8 @@
      "id": "m12.s3",
      "type": "drive_to",
      "hint": "עלה בדרך המפותלת לראש הגבעה",
-     "poi": "hills_road_top",
-     "radius": 40,
+     "at": {"x": 3445, "z": 671, "approx": true, "near": "hills_road_top", "label": "הדרך המפותלת לראש הגבעה"},
+     "radius": 30,
      "onDone": [
       {
        "do": "call",
@@ -182,7 +188,7 @@
      "mode": "pursue",
      "until": "stop",
      "target": {"car": "grey_sedan", "spawnNear": "old_town_market", "flee": "alleys"},
-     "maxDistance": 250,
+     "maxDistance": 350,
      "say": {
       "kind": "call",
       "lines": [
@@ -258,16 +264,16 @@
      "id": "m14.s1",
      "type": "drive_to",
      "hint": "סע לרמפת העפר באתר הבנייה",
-     "at": {"x": 3330, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
+     "at": {"x": 3465, "z": 674, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
      "radius": 30
     },
     {
      "id": "m14.s2",
      "type": "stunt",
      "hint": "קפוץ מהרמפה מעל הסלעים — במהירות מלאה",
-     "at": {"x": 3330, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
-     "minSpeed": 120,
-     "landAt": {"x": 3455, "z": 675, "approx": true, "near": "hills_road_top", "label": "עמוד המדידה הישן בראש הגבעה", "radius": 60},
+     "at": {"x": 3423, "z": 668, "approx": true, "near": "hills_road_top", "label": "רמפת העפר באתר הבנייה"},
+     "minSpeed": 60, "voiceSpeed": 120,
+     "landAt": {"x": 3390, "z": 667, "approx": true, "near": "hills_road_top", "label": "מעבר לסלעים", "radius": 30},
      "say": {
       "kind": "call",
       "lines": [
@@ -294,7 +300,7 @@
      "type": "collect",
      "hint": "מצא את הרמז ליד עמוד המדידה הישן",
      "items": [
-      {"x": 3455, "z": 675, "approx": true, "near": "hills_road_top", "label": "שרטוט חרוט על לוח מתכת", "id": "clue_drawing"}
+      {"x": 3420, "z": 578, "approx": true, "near": "hills_road_top", "label": "שרטוט חרוט על לוח מתכת", "id": "clue_drawing"}
      ],
      "onFoot": true,
      "onDone": [
