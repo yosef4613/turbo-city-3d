@@ -157,8 +157,9 @@ export function createNpc(ctx) {
     if (st !== n.state) { n.state = st; n.anim.set(st); }
   }
 
+  // pose.look — מראה חד־פעמי לדמות שאינה ב-npc_looks.json (נוסעי המונית — missions/jobs/taxi.js)
   function spawn(id, pose = {}) {
-    const look = looks[id];
+    const look = looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
     if (!look || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return false;
     let n = npcs.get(id);
     if (n) { place(n, pose); return true; }
@@ -367,6 +368,21 @@ export function createNpc(ctx) {
 
   function stepNpc(n, dt) {
     n.px = n.x; n.pz = n.z; n.py = n.y; n.ph = n.h;
+    // מעקב (follow): מי שקרא קובע כל צעד את המקום, הכיוון והמצב — למשל נוסע שהולך אל הרכב ויושב בו
+    if (n.follow) {
+      let q = null;
+      try { q = n.follow(); } catch { q = null; }
+      if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
+        n.walk = null; n.turnTo = null;
+        n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
+        n.y = Number.isFinite(q.y) ? q.y : ground(q.x, q.z);
+        const s = q.state === 'sit' || q.state === 'walk' ? q.state : 'stand';
+        n.state = s === 'sit' ? 'sit' : 'stand';
+        n.anim.set(s);
+        if (s === 'walk') n.anim.setWalk(q.speed || WALK_SPEED);
+        n.fstate = s;
+      }
+    }
     // הליכה קצרה
     if (n.walk) {
       const dx = n.walk.x - n.x, dz = n.walk.z - n.z, d = Math.hypot(dx, dz);
@@ -397,7 +413,7 @@ export function createNpc(ctx) {
         const want = headingOf(dx, dz);
         const rel = wrapAngle(want - n.h);
         const lim = n.focus ? TURN_LIMIT_TALK : TURN_LIMIT;
-        if (n.state !== 'sit' && !n.walk && Math.abs(rel) > lim) n.turnTo = want;
+        if (n.state !== 'sit' && !n.walk && !n.follow && Math.abs(rel) > lim) n.turnTo = want;
         yaw = -clamp(rel, -1.1, 1.1); // anim: חיובי = שמאלה
         pitch = clamp(Math.atan2(ty - eyeY(n), hd), -0.5, 0.5);
       }
@@ -410,7 +426,7 @@ export function createNpc(ctx) {
     }
     n.anim.setLook(yaw, pitch);
     // סיבוב הגוף אל המטרה (חלק: מאיץ ומאט)
-    if (n.turnTo !== null && !n.walk) {
+    if (n.turnTo !== null && !n.walk && !n.follow) {
       const dh = wrapAngle(n.turnTo - n.h);
       const ad = Math.abs(dh);
       if (ad < 0.01) { n.h = n.turnTo; n.turnTo = null; }
@@ -476,6 +492,21 @@ export function createNpc(ctx) {
       n.lookPlayer = n.focus ? n.lookPlayer : 0;
       return true;
     },
+    // נפנוף ביד (עומדים בלבד)
+    wave(id, on) {
+      const n = npcs.get(id);
+      if (!n || !n.anim.wave) return false;
+      n.anim.wave(on);
+      return true;
+    },
+    // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
+    follow(id, fn) {
+      const n = npcs.get(id);
+      if (!n) return false;
+      n.follow = typeof fn === 'function' ? fn : null;
+      if (!n.follow) { n.fstate = null; n.anim.set(n.state); }
+      return true;
+    },
     walkTo(id, x, z) {
       const n = npcs.get(id);
       if (!n || n.state === 'sit' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
@@ -498,7 +529,8 @@ export function createNpc(ctx) {
       const n = npcs.get(id);
       if (!n) return null;
       return {
-        id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk ? 'walk' : n.state, talking: n.talking,
+        id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk ? 'walk' : n.follow && n.fstate ? n.fstate : n.state, talking: n.talking,
+        waving: n.anim.waving ? n.anim.waving() : false,
         lod: n.lod, visible: n.visible, triangles: (n.b.triangles || []).slice(), prop: n.prop ? n.prop.kind : null,
         vid: n.prop ? n.prop.vid : null, poi: n.sceneInfo ? n.sceneInfo.poi : null, onAir: n.studio ? n.studio.onAir() : null,
       };

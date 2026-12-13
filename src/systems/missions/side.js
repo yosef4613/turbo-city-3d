@@ -5,6 +5,7 @@ import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
+import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -87,6 +88,8 @@ export function createSide(E, side, acts) {
     const here = from || E.pos();
     const base = { id: 'job:' + job, kind: 'job', job, title: j.name, giver: j.giver, chapter: 0, start: {}, reward: { money: 0 } };
     const g = j.giver === 'rivi' ? 'msg' : 'call';
+    // מונית "כמו באמת" — jobs/taxi.js (נוסע על המדרכה, מונה, טיפ)
+    if (job === 'taxi') { const td = makeTaxiJob(E, j, { here, choosePoi, poiName, heb, base, variants: j.variants }); if (td) return td; }
     if (job === 'delivery' || job === 'taxi') {
       const pick = choosePoi(t.pickupFrom, here, 0, 900);
       const pp = E.api('world').poi(pick) || here;
@@ -268,6 +271,7 @@ export function createSide(E, side, acts) {
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
       if (stuntCool > 0) stuntCool -= dt;
+      tickTaxiLeavers(E, dt);
       if (stuntsOn() && p.vid) {
         lastVid = p.vid;
         const near = nearRamp(p);
