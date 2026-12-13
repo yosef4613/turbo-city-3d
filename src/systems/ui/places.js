@@ -19,10 +19,11 @@ export function createPlaces(U, env) {
   const extra = new Map();
   const S = { garageNear: false, biz: null, bizT: 0, cur: null, open: null, tick: 0, prompt: null };
 
-  U.ctx.on('player:poi-enter', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = true; });
-  U.ctx.on('player:poi-leave', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = false; });
-  U.ctx.on('business:bought', () => { S.bizT = 0; });
-  U.ctx.on('business:sold', () => { S.bizT = 0; });
+  const on = env.on || ((t, fn) => U.ctx.on(t, fn));
+  on('player:poi-enter', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = true; });
+  on('player:poi-leave', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = false; });
+  on('business:bought', () => { S.bizT = 0; });
+  on('business:sold', () => { S.bizT = 0; });
 
   function garagePlace() {
     if (!S.garageNear) return null;
@@ -101,8 +102,15 @@ export function createPlaces(U, env) {
     env.applyPrompt();
   }
 
+  // המוסך שנפתח ב-P ליד המוסך — אותו תפריט: גם הוא נסגר ב-F ובהתרחקות
+  function adoptP() {
+    if (S.open || !env.phone.isOpen || env.phone.app !== 'garage' || !S.garageNear) return;
+    const g = garagePlace();
+    if (g) S.open = { id: g.id, x: g.x, z: g.z, r: g.r, app: g.app, close: null };
+  }
   // התפריט שנפתח ב-F: מתרחקים מהמקום (או שהטלפון עבר לאפליקציה אחרת / נסגר) — שוכחים / סוגרים
   function watchOpen() {
+    adoptP();
     const o = S.open;
     if (!o) return;
     if (!env.phone.isOpen) { S.open = null; return; }
@@ -125,6 +133,7 @@ export function createPlaces(U, env) {
       if (S.tick % EVERY === 0) { setHint(compute()); watchOpen(); }
       if (!inp.pressed('action')) return false;
       // F שוב — סוגר את התפריט שנפתח ב-F (גם Esc / P)
+      adoptP();
       if (env.phone.isOpen && S.open) { S.open = null; env.phone.close(); inp.consume('action'); setHint(compute()); return true; }
       if (!S.cur || env.phone.isOpen || blocked()) return false;
       const pl = S.cur;
@@ -140,6 +149,7 @@ export function createPlaces(U, env) {
     },
     // לחיצת F אמיתית כשהטלפון פתוח (onKeyDown): סוגר את התפריט שנפתח ב-F
     keyClose() {
+      adoptP();
       if (!S.open || !env.phone.isOpen) return false;
       S.open = null;
       env.phone.close();
