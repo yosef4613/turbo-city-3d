@@ -156,17 +156,19 @@ try {
   }
   ok('קריאות ציור שהצד של העיר מוסיף (עצמאי, בלי אריחים) ≤ 4', Object.values(perf).every((p) => p.on.calls - p.off.calls <= 4), Object.entries(perf).map(([k, p]) => `${k} +${p.on.calls - p.off.calls}`).join(' '));
   if (baseServer) {
-    const b = await open(baseServer.url, 12);
-    const rows = [];
-    for (const [v, c] of Object.entries({ plaza: VIEWS.plaza, front: VIEWS.front, lot: VIEWS.lot, aerial: VIEWS.aerial })) {
-      await cam(b.page, c, c.fov);
-      const s0 = await stats(b.page);
-      rows.push([v, s0.calls, perf[v].on.calls, s0.tris, perf[v].on.tris]);
-    }
+    // השוואה הוגנת: שני הדפים נפתחים טריים ועוברים את אותו רצף (מצלמה → מדידה) — מדידה בדף שכבר עבר פעולות אחרות מעלה את הספירה
+    const measure = async (url) => {
+      const pg = await open(url, 12);
+      const rows = {};
+      for (const [v, c] of Object.entries({ plaza: VIEWS.plaza, front: VIEWS.front, lot: VIEWS.lot, aerial: VIEWS.aerial })) { await cam(pg.page, c, c.fov); rows[v] = await stats(pg.page); }
+      await pg.page.close();
+      return rows;
+    };
+    const A = await measure(server.url), Bm = await measure(baseServer.url);
+    const rows = Object.keys(A).map((v) => [v, Bm[v].calls, A[v].calls, Bm[v].tris, A[v].tris]);
     for (const r of rows) console.log(`  gate ${r[0]}: קריאות לפני ${r[1]} → אחרי ${r[2]} (${r[2] - r[1] >= 0 ? '+' : ''}${r[2] - r[1]}) · משולשים לפני ${r[3]} → אחרי ${r[4]} (${r[4] - r[3] >= 0 ? '+' : ''}${r[4] - r[3]})`);
     ok('gate: תוספת קריאות ציור מול הבנייה הבסיסית ≤ 4 בכל המצלמות', rows.every((r) => r[2] - r[1] <= 4), rows.map((r) => `${r[0]} ${r[2] - r[1] >= 0 ? '+' : ''}${r[2] - r[1]}`).join(' '));
     ok('gate: תוספת משולשים ליד החזית ≤ 70,000', rows.filter((r) => r[0] !== 'aerial').every((r) => r[4] - r[3] <= 70000), rows.map((r) => `${r[0]} +${r[4] - r[3]}`).join(' '));
-    await b.page.close();
   }
 
   // ----- מחסום החניון: נפתח כשהשחקן קרוב -----
