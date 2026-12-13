@@ -13,7 +13,7 @@
     {
       "id": "tip.enter_vehicle",
       "text": "היכנס לרכב",
-      "keys": [["F"], ["Enter"]],
+      "keys": [["E"], ["Enter"]],
       "need": "foot",
       "gate": { "nearVehicle": 9 },
       "done": [{ "event": "player:enter-vehicle" }]
@@ -75,7 +75,7 @@
     {
       "id": "tip.exit_vehicle",
       "text": "יציאה מהרכב",
-      "keys": [["F"], ["Enter"]],
+      "keys": [["E"], ["Enter"]],
       "need": "vehicle",
       "general": true,
       "show": [{ "event": "mission:completed", "match": { "id": "m01" } }],

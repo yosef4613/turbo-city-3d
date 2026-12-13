@@ -228,7 +228,7 @@ export async function flushComms(g, max = 200) {
   for (let k = 0; k < max; k++) {
     const n = await g.ev(() => window.__TC3D.state().missions.comms);
     if (!n) return k;
-    await g.tap('KeyE');
+    await g.tap('KeyF');
     await g.fstep(55);
   }
   return -1;
@@ -306,7 +306,7 @@ export async function finishTalks(g, max = 60 * 300) {
   while (k < max) {
     const s = await g.info();
     if (!s.a) return true;
-    if (s.a.type === 'talk' || s.a.intro) await g.tap('KeyE');
+    if (s.a.type === 'talk' || s.a.intro) await g.tap('KeyF');
     await g.fstep(150);
     k += 154;
   }

@@ -131,7 +131,7 @@ export function createSide(E, side, acts) {
       intro: { kind: 'call', lines: spot.intro || [] },
       steps: [
         { id: `photo.${spot.id}.s1`, type: 'drive_to', poi: (spot.step && spot.step.poi) || spot.poi, radius: (spot.step && spot.step.radius) || 60, objective: 'סע לצלם: ' + spot.title },
-        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'E — צלם: ' + spot.title },
+        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'F — צלם: ' + spot.title },
       ],
       reward: { money: spot.reward || 300 }, done: [{ do: 'call', lines: spot.done || [] }],
     };

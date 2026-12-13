@@ -1055,7 +1055,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = runOf(M);
       if (!run) return null;
       const u = H.dlv_load.sub(run);
-      // ליד המטרה — בלי עמוד אור (החץ הצהוב מעל החבילה/תא המטען נשאר); "E — …" בהנחיה
+      // ליד המטרה — בלי עמוד אור (החץ הצהוב מעל החבילה/תא המטען נשאר); "F — …" בהנחיה
       if (u.phase === 'pick' || u.phase === 'load' || !u.tg) return null;
       return { x: u.tg.x, z: u.tg.z, radius: 1.5, label: u.phase === 'carry' ? 'תא המטען' : u.parcel ? u.parcel.name : '' };
     },

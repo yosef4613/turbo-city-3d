@@ -1,0 +1,155 @@
+// "תפריט המקום" — F ליד מקום שיש לו תפריט (בקשת הבעלים 13.12: "צריך שיהיה כפתור שפותח תפריטים של מקומות שאני לידם,
+// כמו שהיה ה-F במשחק הקודם, ששם E היה כניסה ויציאה מרכב").
+// מהמשחק הקודם: 074s interactNearbyPoi (F ליד מקום), 029 openPoiPhone / placeApply (מסך המקום בטלפון), 074v_places plcHtml.
+// כאן: בלי שום פתיחה אוטומטית. ליד מקום — הנחיה קטנה אחת ("F — המוסך של טורבו"), לא חוסמת ולא תופסת מקשים;
+// F פותח את התפריט (אפליקציה בטלפון), ו-F / Esc / P סוגרים. מתרחקים מהמקום — התפריט שנפתח ב-F נסגר לבד.
+// מקומות מובנים: המוסך של טורבו (אפליקציית המוסך) והעסקים (מסך העסק). מערכת אחרת מוסיפה מקום: ui.addPlace(def) —
+//   def = { id, name, x, z, r?, sub?, open(), close?(), when?() } · ui.removePlace(id).
+// הבית והטרמינל מטפלים ב-F בעצמם (home/index.js, city/airport/terminal) — ההנחיה שלהם (ui.prompt) גוברת על זו.
+// סדר הטיפול ב-F בצעד אחד: city (הטרמינל) → missions (פעולה במשימה / דילוג על משפט — אם עשתה משהו, consume) → ui (כאן) → home.
+
+const SHOW_KMH = 30;    // מעל זה — בלי הנחיה (נוסעים דרך, לא עוצרים)
+const BIZ_R = 24;       // מ' ממרכז הבניין של העסק
+const LEAVE_PAD = 12;   // מ' מעבר לרדיוס — התפריט שנפתח ב-F נסגר
+const GARAGE_POI = 'garage_turbo';
+const EVERY = 6;        // חישוב המקום הקרוב — כל 6 צעדים (0.1 שנ')
+
+export function createPlaces(U, env) {
+  const safe = (id, fn, ...a) => { try { return U.api(id, fn, ...a); } catch { return undefined; } };
+  const extra = new Map();
+  const S = { garageNear: false, biz: null, bizT: 0, cur: null, open: null, tick: 0, prompt: null };
+
+  U.ctx.on('player:poi-enter', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = true; });
+  U.ctx.on('player:poi-leave', (e) => { if (e && e.poi === GARAGE_POI) S.garageNear = false; });
+  U.ctx.on('business:bought', () => { S.bizT = 0; });
+  U.ctx.on('business:sold', () => { S.bizT = 0; });
+
+  function garagePlace() {
+    if (!S.garageNear) return null;
+    if (!safe('economy', 'unlocked', 'garage')) return null;
+    const poi = safe('world', 'poi', GARAGE_POI);
+    return {
+      id: 'garage', name: 'המוסך של טורבו', sub: 'תיקון, שדרוגים, צבע ורכבים',
+      x: poi ? poi.x : null, z: poi ? poi.z : null, r: (poi && poi.radius) || 40,
+      open: () => env.phone.open('garage'),
+      app: ['garage'],
+    };
+  }
+  function bizList() {
+    if (!S.biz || S.bizT <= 0) {
+      S.biz = (safe('economy', 'businesses') || []).filter((b) => Number.isFinite(b.x) && Number.isFinite(b.z));
+      S.bizT = 180; // רענון כל 3 שנ' (מיקום, בעלות)
+    }
+    S.bizT -= EVERY;
+    return S.biz;
+  }
+  function bizPlace(p) {
+    let best = null, bd = BIZ_R * BIZ_R;
+    for (const b of bizList()) {
+      const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2;
+      if (d < bd) { bd = d; best = b; }
+    }
+    if (!best) return null;
+    const b = best;
+    return {
+      id: 'biz:' + b.id, name: b.name, sub: b.owned ? 'העסק שלך' : b.available ? 'למכירה' : 'עסק', x: b.x, z: b.z, r: BIZ_R,
+      open: () => { env.phone.open('business'); env.phone.openApp('bizinfo', { id: b.id, title: b.name }); return true; },
+      app: ['business', 'bizinfo'],
+    };
+  }
+  function extraPlace(p) {
+    let best = null, bd = Infinity;
+    for (const d of extra.values()) {
+      if (!Number.isFinite(d.x) || !Number.isFinite(d.z)) continue;
+      const r = d.r || 15;
+      const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2;
+      if (q > r * r || q >= bd) continue;
+      if (d.when) { let ok = false; try { ok = !!d.when(); } catch { ok = false; } if (!ok) continue; }
+      bd = q; best = d;
+    }
+    return best;
+  }
+
+  // F עכשיו שייך למשימה? (המטרה אומרת "F — …": להרים, לצלם, לחבר; או שיחה של משימה) — אז בלי הנחיה של מקום
+  function missionWantsF() {
+    const a = safe('missions', 'active');
+    if (!a) return false;
+    if (a.type === 'talk' || a.intro) return true;
+    return typeof a.objective === 'string' && /^F — /.test(a.objective);
+  }
+
+  function blocked() {
+    const e = env.state();
+    return e.mode !== 'play' || e.menu || e.map || e.choice || e.ext;
+  }
+
+  function compute() {
+    if (blocked() || env.phone.isOpen) return null;
+    const p = U.playerPose ? U.playerPose() : null;
+    if (!p || !Number.isFinite(p.x)) return null;
+    if (Math.abs(p.kmh || 0) > SHOW_KMH) return null;
+    if (missionWantsF()) return null;
+    return extraPlace(p) || garagePlace() || bizPlace(p);
+  }
+
+  function setHint(pl) {
+    const key = pl ? pl.id + '|' + pl.name : '';
+    const old = S.cur ? S.cur.id + '|' + S.cur.name : '';
+    S.cur = pl;
+    if (key === old) return;
+    S.prompt = pl ? { keys: ['F'], text: pl.name, sub: pl.sub || '', small: true } : null;
+    env.applyPrompt();
+  }
+
+  // התפריט שנפתח ב-F: מתרחקים מהמקום (או שהטלפון עבר לאפליקציה אחרת / נסגר) — שוכחים / סוגרים
+  function watchOpen() {
+    const o = S.open;
+    if (!o) return;
+    if (!env.phone.isOpen) { S.open = null; return; }
+    const app = env.phone.app;
+    if (o.app && app && !o.app.includes(app)) { S.open = null; return; }
+    const p = U.playerPose ? U.playerPose() : null;
+    if (p && Number.isFinite(o.x) && Number.isFinite(p.x)) {
+      const r = (o.r || 20) + LEAVE_PAD;
+      if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > r * r) {
+        S.open = null;
+        if (o.close) { try { o.close(); } catch { /* */ } } else env.phone.close();
+      }
+    }
+  }
+
+  return {
+    // כל צעד (ui.update). מחזיר true אם F נוצל כאן
+    update(inp) {
+      S.tick++;
+      if (S.tick % EVERY === 0) { setHint(compute()); watchOpen(); }
+      if (!inp.pressed('action')) return false;
+      // F שוב — סוגר את התפריט שנפתח ב-F (גם Esc / P)
+      if (env.phone.isOpen && S.open) { S.open = null; env.phone.close(); inp.consume('action'); setHint(compute()); return true; }
+      if (!S.cur || env.phone.isOpen || blocked()) return false;
+      const pl = S.cur;
+      let ok = false;
+      try { ok = pl.open() !== false; } catch (e) { U.ctx.warn('תפריט המקום: ' + (e && e.message)); }
+      inp.consume('action');
+      if (ok) {
+        S.open = { id: pl.id, x: pl.x, z: pl.z, r: pl.r, app: pl.app || null, close: pl.close || null };
+        U.emit('place:open', { id: pl.id, name: pl.name });
+        setHint(null);
+      }
+      return true;
+    },
+    // לחיצת F אמיתית כשהטלפון פתוח (onKeyDown): סוגר את התפריט שנפתח ב-F
+    keyClose() {
+      if (!S.open || !env.phone.isOpen) return false;
+      S.open = null;
+      env.phone.close();
+      return true;
+    },
+    near: () => (S.cur ? S.cur.name : null),
+    nearId: () => (S.cur ? S.cur.id : null),
+    openId: () => (S.open ? S.open.id : null),
+    prompt: () => S.prompt,
+    add(def) { if (def && def.id && typeof def.open === 'function') { extra.set(def.id, { ...def }); return true; } return false; },
+    remove(id) { return extra.delete(id); },
+  };
+}

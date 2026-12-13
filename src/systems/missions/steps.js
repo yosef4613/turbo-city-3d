@@ -77,7 +77,7 @@ const talk = {
     return true;
   },
   tick(M, s, st) { return st.finished ? 'done' : null; },
-  objective(M, s, st) { return st.waitInteract ? 'E — ' + s.objective : s.objective; },
+  objective(M, s, st) { return st.waitInteract ? 'F — ' + s.objective : s.objective; },
   target: () => null,
 };
 

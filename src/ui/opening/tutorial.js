@@ -12,8 +12,8 @@ const M01 = 'm01';
 // המקשים הפיזיים לכל פעולה (כמו src/core/input.js) — לזיהוי לחיצה קצרה בין שתי בדיקות
 const CODES = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  handbrake: ['Space'], boost: ['ShiftLeft', 'ShiftRight'], use: ['KeyF', 'Enter'], camera: ['KeyC'],
-  radio: ['KeyR'], map: ['KeyM'], phone: ['KeyP', 'Tab'], action: ['KeyE'],
+  handbrake: ['Space'], boost: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'Enter'], camera: ['KeyC'],
+  radio: ['KeyR'], map: ['KeyM'], phone: ['KeyP', 'Tab'], action: ['KeyF'],
 };
 const CODE_ACT = new Map();
 for (const [a, cs] of Object.entries(CODES)) for (const c of cs) CODE_ACT.set(c, a);
