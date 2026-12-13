@@ -7,11 +7,12 @@ import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
+import { groundJob } from './jobs/ground.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { createGigs } from './jobs/gigs.js';
-const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
-const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
+const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
+const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 
 export function createSide(E, side, acts) {
   const jobs = (side && side.jobs) || {};
@@ -127,6 +128,7 @@ export function createSide(E, side, acts) {
     const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
+    if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
     return null;
   }
 
@@ -166,15 +168,27 @@ export function createSide(E, side, acts) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
     }
-    const gig = gigs && gigs.offer();
-    if (gig) cand.push(gig);
     const order = JOB_ORDER.slice(S.rot % JOB_ORDER.length).concat(JOB_ORDER.slice(0, S.rot % JOB_ORDER.length));
     for (const job of order) if (jobUnlocked(job)) cand.push({ id: 'job:' + job, kind: 'job', job, def: () => instFor(job) });
     if (jobUnlocked('photo')) {
       const spot = photos.find((p) => !S.photos.includes(p.id));
       if (spot) cand.push({ id: 'photo:' + spot.id, kind: 'photo', def: () => photoDef(spot) });
     }
-    return cand.slice(0, limit);
+    // משימת צד (jobs/gigs.js): בתוך המגבלה. מקום פנוי — נוספת; אחרת מחליפה צילום/מירוץ (ההגדרות שלהם לא צורכות
+    // אקראיות), ורק אם אין — את העבודה האחרונה. כך ההצעות של העבודות וזרם האקראיות שלהן לא משתנים (tests/jobs/ambulance.mjs)
+    const out = cand.slice(0, limit);
+    const gig = gigs && gigs.offer();
+    if (gig) {
+      // ההגדרות של העבודות ברשימה נבנות קודם (ונשמרות ב-inst עד שמסיימים) — אותה צריכת אקראיות כמו בלי משימת הצד
+      for (const o of out) if (o.kind === 'job') o.def();
+      if (out.length < limit) out.push(gig);
+      else {
+        let k = -1;
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'photo' || out[i].kind === 'race') { k = i; break; }
+        out[k >= 0 ? k : out.length - 1] = gig;
+      }
+    }
+    return out;
   }
 
   function instFor(job) {

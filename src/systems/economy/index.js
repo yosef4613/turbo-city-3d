@@ -8,7 +8,7 @@ import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
 const HIST_MAX = 40;
-const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:races'];
+const FREE_ROAM = ['garage', 'garage_upgrades', 'jobs:taxi', 'jobs:delivery', 'jobs:tow', 'jobs:ambulance', 'jobs:ground', 'jobs:races'];
 // כשאין ב-vehicles את הדגם המבוקש (גרסת הגיבוי) — הסוג הקרוב
 const TYPE_FALLBACK = { hatch: 'hatch', sedan: 'sedan', pickup: 'van', minivan: 'van', jeep: 'van', ev: 'sedan', suv: 'van', sport: 'sport', luxury: 'sedan', wedge: 'sport', comet: 'sport', oldpickup: 'van', tow: 'tow', racecar: 'sport' };
 const UNLOCK_TEXT = { garage: 'נפתח במשימה 2 — המפתחות', garage_upgrades: 'נפתח במשימה 8 — השדרוג של שבתאי', lighthouse_on: 'נפתח אחרי המירוץ הגדול' };
@@ -546,7 +546,6 @@ export default function create() {
         showroom.stop();
       });
       ctx.on('ui:phone', (e) => { if (e && e.open === false) showroom.stop(); });
-      ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       // מסך המוסך נפתח רק כשהשחקן מבקש: F ליד המוסך (ui/places.js) או P (בקשת הבעלים 13.12 — בלי פתיחה אוטומטית בעצירה)
       ctx.on('ui:phone-app', (e) => {
         if (!e || e.app !== 'garage' || !garage.at || garage.opened || !isUnlocked('garage')) return;
@@ -554,6 +553,7 @@ export default function create() {
         const vid = playerVid();
         ctx.emit('garage:open', { poi: cfg.vehicles.spot.poi, vid: vid || undefined });
       });
+      ctx.on('growth:poi', () => { if (showroom && showroom.reset) showroom.reset(); });
       ctx.on('vehicle:despawned', (e) => { if (e) { myCars.delete(e.vid); knownColor.delete(e.vid); showroom.despawned(e.vid); } });
       ctx.on('core:ready', () => {
         lastAbsHour = absHour();

@@ -40,6 +40,32 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// ניצוץ מעל דפי היומן (בקשת הבעלים: "ניצוץ מעל הדפים" — שיראו אותם מרחוק): נקודות (Points) — קריאת ציור אחת לכולם,
+// כוכב בן 4 קרניים שמנצנץ; הגודל במסך לא יורד מתחת ל-5 פיקסלים, כך שגם דף במרחק 600 מ' נראה כנקודת אור.
+const SPARK_MAX = 16;
+const SPARK_VERT = `
+attribute float aPh; uniform float uTime; uniform float uPx; varying float vTw;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vTw = 0.62 + 0.38 * sin(uTime * 3.4 + aPh * 6.28) * sin(uTime * 1.3 + aPh * 2.0 + 1.0);
+  gl_PointSize = clamp(uPx * 2.4 / max(1.0, -mv.z), 5.0, 54.0) * (0.85 + 0.3 * vTw);
+  gl_Position = projectionMatrix * mv;
+}`;
+const SPARK_FRAG = `
+varying float vTw;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = length(q);
+  float rays = max(1.0 - smoothstep(0.0, 0.16, abs(q.x)) , 0.0) * (1.0 - smoothstep(0.2, 1.0, abs(q.y)))
+             + max(1.0 - smoothstep(0.0, 0.16, abs(q.y)) , 0.0) * (1.0 - smoothstep(0.2, 1.0, abs(q.x)));
+  float core = pow(max(0.0, 1.0 - r * 1.6), 2.0);
+  float halo = pow(max(0.0, 1.0 - r), 3.0) * 0.45;
+  float a = clamp(rays * 0.85 + core + halo, 0.0, 1.0) * vTw;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.82, 0.42), vec3(1.0, 0.98, 0.9), core) * 1.5 * a, a);
+  #include <colorspace_fragment>
+}`;
+
 function mat(kind, color, extra = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT,
@@ -122,6 +148,22 @@ export function createMarkers3d(heightAt) {
   const glowGeo = new THREE.PlaneGeometry(2, 2);
   let pageTex = null;
   const pools = { beacon: [], gate: [], page: [], chev: [] };
+  // הניצוצות מעל הדפים
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkPos = new Float32Array(SPARK_MAX * 3), sparkPh = new Float32Array(SPARK_MAX);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3).setUsage(THREE.DynamicDrawUsage));
+  sparkGeo.setAttribute('aPh', new THREE.BufferAttribute(sparkPh, 1).setUsage(THREE.DynamicDrawUsage));
+  sparkGeo.setDrawRange(0, 0);
+  const sparkPx = { value: 720 };
+  const sparks = new THREE.Points(sparkGeo, new THREE.ShaderMaterial({
+    vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, uniforms: { uTime: time, uPx: sparkPx },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  }));
+  sparks.name = 'journal-sparks';
+  sparks.frustumCulled = false;
+  sparks.renderOrder = 7;
+  root.add(sparks);
+  let sparkN = 0;
   // חץ על הכביש לפני רמפה ("^" שטוח, מצביע קדימה = ‎-z המקומי) — בקשת הבעלים: "מאיזה צד צריך להגיע"
   const chevGeo = (() => {
     const sh = new THREE.Shape([[-2.4, -1.1], [0, 1.3], [2.4, -1.1], [2.4, -2.1], [0, 0.3], [-2.4, -2.1]].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -315,6 +357,22 @@ export function createMarkers3d(heightAt) {
       g.userData.glow.lookAt(cam.x, g.position.y, cam.z);
       g.userData.glow.material.uniforms.uAlpha.value = 0.7 + 0.2 * Math.sin(t * 3 + pg.num);
     }
+    // הניצוצות: מעל כל דף שלא נאסף עד 650 מ' (גם מעבר לטווח של הדף עצמו), גבוה יותר ככל שרחוק
+    sparkN = 0;
+    if (vis.sparks && vis.sparks.length) {
+      const list = vis.sparks.length > SPARK_MAX ? vis.sparks.slice().sort((a, b) => (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2 - ((b.x - cam.x) ** 2 + (b.z - cam.z) ** 2)) : vis.sparks;
+      for (const pg of list) {
+        if (sparkN >= SPARK_MAX) break;
+        const d = Math.hypot(pg.x - cam.x, pg.z - cam.z);
+        const i = sparkN++;
+        sparkPos[i * 3] = pg.x; sparkPos[i * 3 + 1] = H(pg.x, pg.z) + 2.3 + Math.min(10, d / 45) + Math.sin(t * 1.5 + pg.num) * 0.15; sparkPos[i * 3 + 2] = pg.z;
+        sparkPh[i] = (pg.num || i) * 0.137;
+      }
+      if (sparkN) { sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.aPh.needsUpdate = true; }
+    }
+    sparkGeo.setDrawRange(0, sparkN);
+    sparks.visible = sparkN > 0;
+    if (cam.h) sparkPx.value = cam.h;
     for (const k of Object.keys(pools)) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
     return used.beacon + used.gate * 2 + used.page * 2;
   }
@@ -365,9 +423,9 @@ export function createMarkers3d(heightAt) {
     root.traverse((o) => {
       if (o.material) { if (o.material.map && !o.isSprite) o.material.map.dispose(); o.material.dispose(); }
     });
-    for (const g of [beamGeo, ringGeo, gateGeo, iconGeo, pageGeo, glowGeo]) g.dispose();
+    for (const g of [beamGeo, ringGeo, gateGeo, iconGeo, pageGeo, glowGeo, sparkGeo]) g.dispose();
     if (pageTex) pageTex.dispose();
   }
 
-  return { root, update, dispose, prewarm, count: () => pools.beacon.length + pools.gate.length + pools.page.length };
+  return { root, update, dispose, prewarm, count: () => pools.beacon.length + pools.gate.length + pools.page.length, sparks: () => sparkN };
 }

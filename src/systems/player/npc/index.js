@@ -499,6 +499,13 @@ export function createNpc(ctx) {
       n.anim.wave(on);
       return true;
     },
+    // מחווה קצרה: 'brace' (נאחז) · 'watch' (מסתכל בשעון) · 'thanks' (יד על הלב) — jobs/taxi.js
+    gesture(id, kind, sec) {
+      const n = npcs.get(id);
+      if (!n || !n.anim.gesture) return false;
+      n.anim.gesture(kind, sec);
+      return true;
+    },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
     follow(id, fn) {
       const n = npcs.get(id);
@@ -530,7 +537,7 @@ export function createNpc(ctx) {
       if (!n) return null;
       return {
         id, x: r3(n.x), y: r3(n.y), z: r3(n.z), heading: r3(n.h), state: n.walk ? 'walk' : n.follow && n.fstate ? n.fstate : n.state, talking: n.talking,
-        waving: n.anim.waving ? n.anim.waving() : false,
+        waving: n.anim.waving ? n.anim.waving() : false, gesture: n.anim.gesturing ? n.anim.gesturing() : null,
         lod: n.lod, visible: n.visible, triangles: (n.b.triangles || []).slice(), prop: n.prop ? n.prop.kind : null,
         vid: n.prop ? n.prop.vid : null, poi: n.sceneInfo ? n.sceneInfo.poi : null, onAir: n.studio ? n.studio.onAir() : null,
       };
@@ -539,6 +546,7 @@ export function createNpc(ctx) {
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => director.onVoiceEnd(e);
+  const onVoiceStart = (e) => director.onVoiceStart(e);
 
   return {
     async init() {
@@ -550,6 +558,7 @@ export function createNpc(ctx) {
       R().add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('audio:voice-end', onVoiceEnd);
+      ctx.on('audio:voice-start', onVoiceStart);
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
@@ -589,6 +598,7 @@ export function createNpc(ctx) {
       for (const id of arr.map((n) => n.id)) despawn(id);
       ctx.off && ctx.off('core:system-fallback', reAdd);
       ctx.off && ctx.off('audio:voice-end', onVoiceEnd);
+      ctx.off && ctx.off('audio:voice-start', onVoiceStart);
       R().remove(root);
     },
     api,

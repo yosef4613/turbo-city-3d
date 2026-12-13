@@ -105,7 +105,7 @@ try {
   ok('הקניון קיים (city.mall) עם 12 חנויות', s1.ok && s1.shops === 12, String(s1.shops));
   ok('ברגל — הולכים לכניסה בחזית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
   ok('דלתות הזכוכית בחוץ נפתחות כשמתקרבים', s1.openFar === 0 && s1.openNear > 0.9, `${s1.openFar} → ${s1.openNear}`);
-  ok('ליד הכניסה: "E — להיכנס לקניון"', !!s1.prompt && s1.prompt.includes('להיכנס לקניון'), s1.prompt);
+  ok('ליד הכניסה: "F — להיכנס לקניון" (F — מקום, כמו במשחק הקודם)', !!s1.prompt && s1.prompt.includes('להיכנס לקניון') && s1.prompt.includes('F') && !s1.prompt.includes('E'), s1.prompt);
   await shot('0_entrance');
   const outM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(30); return H.flow(120); });
 
@@ -121,7 +121,7 @@ try {
   ok('מסך מעבר בכניסה', overlay);
   ok('בפנים: מציירים רק את שכבת הקניון', s2.layers === (1 << 8), 'mask ' + s2.layers);
   ok('השחקן בחוץ בלי שליטה (המצלמה של הקניון)', s2.ctl === false, String(s2.ctl));
-  ok('ליד הדלת מבפנים: "לצאת לחניה"', !!s2.prompt && s2.prompt.includes('לצאת'), s2.prompt);
+  ok('ליד הדלת מבפנים: "F או E — לצאת לחניה"', !!s2.prompt && s2.prompt.includes('לצאת') && s2.prompt.includes('F') && s2.prompt.includes('E'), s2.prompt);
   console.log('  בנייה:', JSON.stringify(s2.st.ms), 'משולשים', s2.st.tris, 'שלטים', s2.st.signs, 'דלתות', s2.st.doors);
   ok('השלטים: כל התאים נכנסים לאטלס (בלי שלטים שחורים)', s2.st.atlas > 0 && s2.st.atlas <= 4096, `גובה ${s2.st.atlas} מתוך 4096 · ${s2.st.signs} שלטים`);
   ok('הפנים: עד 300 אלף משולשים', s2.st.tris <= 300000, String(s2.st.tris));
@@ -169,7 +169,7 @@ try {
     return out;
   });
   for (const r of shopsRes) {
-    const good = r.r1 && r.r2 && r.r3 && r.act === 'shop-' + r.id && r.open && r.menu && r.menu.options.length >= 4 && r.menu.options.filter((o) => o.includes('₪')).length >= 4 && r.doorOpen > 0.5 && r.back;
+    const good = r.r1 && r.r2 && r.r3 && r.act === 'shop-' + r.id && !!r.prompt && r.prompt.startsWith('F') && r.open && r.menu && r.menu.options.length >= 4 && r.menu.options.filter((o) => o.includes('₪')).length >= 4 && r.doorOpen > 0.5 && r.back;
     ok(`חנות ${r.name}: דלת ההזזה נפתחת, תפריט עם מחירים`, good, good ? r.menu.options.slice(0, 3).join(' | ') : JSON.stringify(r));
   }
   await page.evaluate(() => { const m = window.__H.m(); m.walkTo(18, 22.5, 0, -0.08); window.__TC3D.step(40); });
@@ -290,12 +290,12 @@ try {
     const w = H.route([[8.2, 24], [8.2, 5], [0, 2.2]], false);
     T.step(3);
     const prompt = H.prompt();
-    T.input.tap('action'); T.step(5);
+    T.input.tap('use'); T.step(5);
     const p = A('player').position(), d = m.door();
     return { w, prompt, state: m.state(), layers: A('render').camera().layers.mask, ctl: A('player').controlEnabled(), mode: A('player').mode(), dist: Math.hypot(p.x - d.x, p.z - d.z), geo: A('render').renderer().info.memory.geometries };
   });
   ok('הולכים חזרה אל הדלת', s11.w.ok, JSON.stringify(s11.w));
-  ok('יציאה לחניה: השכבה הרגילה, השליטה חוזרת, ליד הכניסה', s11.state === 'out' && s11.layers === 1 && s11.ctl === true && s11.mode === 'foot' && s11.dist < 5, JSON.stringify({ ...s11, w: undefined }));
+  ok('יציאה לחניה ב-E: השכבה הרגילה, השליטה חוזרת, ליד הכניסה', s11.state === 'out' && s11.layers === 1 && s11.ctl === true && s11.mode === 'foot' && s11.dist < 5, JSON.stringify({ ...s11, w: undefined }));
 
   // ---------- 12) כניסה ויציאה שנייה (בלי דליפה), והתיק נשמר ----------
   const s12 = await page.evaluate(async () => {

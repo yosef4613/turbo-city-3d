@@ -9,6 +9,7 @@ import { createEngine } from './engine.js';
 import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
+import { createBuyHint } from './buy_hint.js';
 
 // האירועים ש"הצוות מדבר" מגיב להם (engine.crewEvent)
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
@@ -25,6 +26,7 @@ export default function create() {
   let pendingLoad = null;
   let markMax = 0; // הפריים הכבד ביותר של הסימונים (מ"ש) — לבדיקות ביצועים
   let visRamps = 0; // כמה רמפות מסומנות בפריים האחרון (לבדיקות)
+  let hint = null; // "רמזים בכל מקום" — רמז לקנייה אחרי איסוף/משימה (buy_hint.js)
 
   const onKey = (e) => {
     if (e.code !== 'KeyG' || e.repeat) return;
@@ -64,6 +66,8 @@ export default function create() {
       const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'police:busted', 'player:enter-vehicle', 'player:exit-vehicle'];
       for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
       ctx.on('ui:choice', (e) => eng.choice(e));
+      hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
+      for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
@@ -80,6 +84,7 @@ export default function create() {
       const g = gKey || ctx.input.pressed('mission');
       gKey = false;
       eng.update(dt, g);
+      if (hint) hint.update(dt);
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
@@ -98,7 +103,7 @@ export default function create() {
       if (eng) eng.load(s);
       else pendingLoad = s;
     },
-    snapshot: () => (eng ? { ...eng.snapshot(), markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
+    snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {

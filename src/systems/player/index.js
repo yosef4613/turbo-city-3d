@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
 import { buildCharacter, DIM } from './character.js';
 import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
+import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
 import { seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
@@ -26,6 +27,7 @@ export default function createPlayer() {
   let state = 'drive'; // foot | enter | drive | exit
   let vid = null; // הרכב של השחקן (גם בזמן כניסה/יציאה)
   let controlEnabled = true;
+  let hiddenBy = false; // r3-cablecar: הדמות מוסתרת בזמן נסיעה ברכבל (היא בתוך הקרון, והמצלמה שם)
   let geo = null; // גאומטריית המושב של הרכב הנוכחי
   let seqT = 0, prevSeqT = 0; // זמן ברצף הכניסה/היציאה
   let approach = null; // נקודות דרך אל הדלת
@@ -49,6 +51,8 @@ export default function createPlayer() {
   const charGroup = new THREE.Group();
   charGroup.name = 'yosef-root';
   root.add(charGroup);
+  // פעולה במשימה (action_pose.js): kind — התנוחה, k — המשקל (נכנס ויוצא בעדינות), prop — חפץ בידיים (ילד של הקבוצה של יוסף)
+  const act = { kind: null, want: null, k: 0, prop: null };
   const rig = createCameraRig();
   const rescue = createRescue({ exitNow: () => exit(true) });
   const pose = newPose(), poseA = newPose(), poseB = newPose(), poseFrom = newPose(), lastPose = newPose();
@@ -347,6 +351,8 @@ export default function createPlayer() {
     exit: () => exit(),
     teleport,
     setControlEnabled(v) { controlEnabled = !!v; },
+    setHidden(v) { hiddenBy = !!v; },
+    hidden: () => hiddenBy,
     controlEnabled: () => controlEnabled,
     nearPois: () => [...near],
     // r3-interior-cam: "בובה" — יוסף מוצג במקום ההולך של מבנה פנימי (הבית, הטרמינל…), באותו מודל ובאותה אנימציה
@@ -381,6 +387,24 @@ export default function createPlayer() {
       emitCam();
       return true;
     },
+    // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
+    setAction(kind, opts = {}) {
+      act.want = kind || null;
+      if (kind) act.kind = kind;
+      const prop = opts.prop !== undefined ? opts.prop : kind ? act.prop : null;
+      if (prop !== act.prop) {
+        if (act.prop && act.prop.parent === charGroup) charGroup.remove(act.prop);
+        act.prop = prop || null;
+        if (act.prop) charGroup.add(act.prop);
+      }
+      if (act.prop) {
+        const h = HOLD[kind] || HOLD[act.kind] || HOLD.carry;
+        act.prop.position.set(h.x + (opts.dx || 0), h.y + (opts.dy || 0), h.z + (opts.dz || 0));
+        act.prop.rotation.set(0, opts.ry || 0, 0);
+      }
+      return true;
+    },
+    action: () => (act.want ? act.kind : null),
     cameraMode,
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
@@ -410,6 +434,7 @@ export default function createPlayer() {
       airPose(out, foot.vy, foot.airT, foot.speed);
     }
     applyLanding(out, foot.landK);
+    if (act.k > 0.001) actionPose(out, act.kind, act.k, t);
     // נטייה לתוך הפנייה ובתאוצה
     out.hr -= clamp(foot.turn * foot.speed * 0.022, -0.22, 0.22);
     out.sr -= clamp(foot.turn * foot.speed * 0.01, -0.1, 0.1);
@@ -582,6 +607,10 @@ export default function createPlayer() {
     update(dt) {
       const inp = ctx.input;
       simT += dt;
+      // תנוחת הפעולה נכנסת ויוצאת בעדינות (ברכב — לא)
+      act.k = clamp(act.k + (act.want && state === 'foot' ? 1 : -1) * dt * 4, 0, 1);
+      if (!act.want && act.k <= 0) act.kind = null;
+      if (act.prop) act.prop.visible = state === 'foot';
       rescue.update(dt);
       prevSeqT = seqT;
       prevSteerS = steerS;
@@ -725,7 +754,7 @@ export default function createPlayer() {
       if ((envCheck += real || 0) > 1) { envCheck = 0; applyEnvMap(); }
       const placed = pup ? placePuppet(real) : placeCharacter(alpha || 0);
       const cm = cameraMode();
-      char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly;
+      char.mesh.visible = pup ? pup.visible : placed && !(cm === 'hood' && state === 'drive') && !fly && !hiddenBy;
       // עכבר
       const ms = ctx.input.mouse();
       const active = !!(ms.locked || ms.buttons);

@@ -1,7 +1,7 @@
 // הקניון מבפנים (גרסה 2, בקשת הבעלים): נכנסים ברגל בדלתות הזכוכית שבחזית (E ליד הכניסה; גם מרכב שעצר בחניה מול
 // הכניסה), מסך מעבר קצר, ובפנים — אטריום עם מזרקה חיה, רחוב פנימי עם גג זכוכית (אור יום נכנס; בלילה — מנורות), 12 חנויות
 // עם דלתות הזזה, חלונות ראווה מלאים, שלט מותג אמיתי, דלפק ומוכר; כלבו השדרה, סופר שיבולת ומתחם המזון. ליד דלפק —
-// "E — …" ותפריט קנייה עם המלאי והמחירים של המשחק הקודם (הכסף יורד והפריט נכנס לתיק — נשמר עם המשחק).
+// "F — …" ותפריט קנייה עם המלאי והמחירים של המשחק הקודם (הכסף יורד והפריט נכנס לתיק — נשמר עם המשחק).
 // אותה שיטה של הטרמינל (city/airport/terminal) ואותם כלים: ההולך, האנשים, החומר, האפייה, מסך המעבר והשלטים.
 // בפנים מציירים רק את שכבת הקניון (render.setInterior), בלי מעבר הצל; ביציאה הכול משתחרר.
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
@@ -18,8 +18,12 @@ import { createPeople } from '../airport/terminal/people.js';
 import { createSky, skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../airport/terminal/overlay.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { ACTIONS } from '../../../core/input.js';
 
 export const MALL_LAYER = 8;
+// שם המקש מתוך ACTIONS (כמו במשחק הקודם: F — מקום/דלת/פעולה, E — רכב); KeyF → "F"
+const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
+const KF = keyOf('action'), KE = keyOf('use');
 const WARM = new THREE.Color(1, 0.9, 0.78);
 let MATS = null;
 const DOOR_R = 4.0, CAR_R = 22, MIN_SHOW = 1000;
@@ -94,7 +98,7 @@ export function withMall(lm, { world, env, ctx }) {
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
     ctx.emit('mall:entered', { ms: buildMs, tris: T.tris });
-    setTimeout(() => toast('ברוכים הבאים לקניון טורבו · חצים/WASD — הליכה, Shift — ריצה, E — לקנות ליד דלפק', 'shop', 5200), wait + 300);
+    setTimeout(() => toast(`ברוכים הבאים לקניון טורבו · חצים/WASD — הליכה, Shift — ריצה, ${KF} — לקנות ליד דלפק`, 'shop', 5200), wait + 300);
     return true;
   }
 
@@ -252,8 +256,8 @@ export function withMall(lm, { world, env, ctx }) {
 
   function makeActions(G) {
     const A = [];
-    const add = (id, x, z, r, text, menuFn, keys = ['E']) => A.push({ id, x, z, r, text, menu: menuFn, keys });
-    add('exit', P.door.x, P.door.z + 0.9, 3.0, 'לצאת לחניה', 'exit', ['E', 'F']);
+    const add = (id, x, z, r, text, menuFn, keys = [KF]) => A.push({ id, x, z, r, text, menu: menuFn, keys });
+    add('exit', P.door.x, P.door.z + 0.9, 3.0, 'לצאת לחניה', 'exit', [KF, KE]);
     add('directory', 5.6, 4.6, 1.8, 'מפת הקניון', () => { toast('מערב: כלבו השדרה · מזרח: שיבולת · צפון הרחוב: דף ועט, אנטנה, חנות המותג, סוליה, משקפי המגדלים, קרס וחכה · דרום: דואר, בנק, בית מרקחת, מתחם המזון, פרחים, מספרה, מרתף הכרם', 'map', 8000); return null; });
     add('fountain', FOUNTAIN.x, FOUNTAIN.z - FOUNTAIN.r - 1.0, 1.7, 'לזרוק מטבע למזרקה', () => ({ title: 'המזרקה', opts: [{ label: 'לזרוק מטבע ולבקש משאלה · ₪1', run: () => { if (call('economy', 'spend', 1, 'mall:fountain')) { toast('פלופ! המטבע שקע במים — שתתגשם המשאלה', 'coin'); ctx.emit('mall:coin', {}); } } }] }));
     for (const s of P.shops) {
@@ -315,11 +319,11 @@ export function withMall(lm, { world, env, ctx }) {
     const was = prevMode; prevMode = mode;
     if (d > 60) { if (hintKey) hint(null); return; }
     if (mode === 'foot' && d < DOOR_R) {
-      hint({ keys: ['E'], text: 'להיכנס לקניון', sub: 'קניון טורבו' });
-      if (ctx.input.pressed('action') && was === 'foot') enter();
+      hint({ keys: [KF], text: 'להיכנס לקניון', sub: 'קניון טורבו' });
+      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume('action'); enter(); }
     } else if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) {
-      hint({ keys: ['E'], text: 'להיכנס לקניון', sub: 'הרכב יחכה בחניה' });
-      if (ctx.input.pressed('action')) enter();
+      hint({ keys: [KF], text: 'להיכנס לקניון', sub: `הרכב יחכה בחניה · ${KE} — לצאת מהרכב` });
+      if (ctx.input.pressed('action')) { ctx.input.consume('action'); enter(); }
     } else if (hintKey) hint(null);
   }
   const who = [];
@@ -339,7 +343,7 @@ export function withMall(lm, { world, env, ctx }) {
     const a = nearestAction(st.x, st.z);
     if (a) {
       hint({ keys: a.keys, text: a.text, sub: '' });
-      if (input.pressed('action') || (a.menu === 'exit' && input.pressed('use'))) openAction(a);
+      if (input.pressed('action') || (a.menu === 'exit' && input.pressed('use'))) { input.consume('action'); if (a.menu === 'exit') input.consume('use'); openAction(a); }
     } else if (hintKey) hint(null);
   }
 

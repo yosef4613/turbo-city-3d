@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T12:08:44.357Z",
+ "generated": "2026-12-13T13:14:03.399Z",
  "stats": {
   "edges": 1344,
   "nodes": 960,
@@ -10,7 +10,7 @@
   "tris": 123982,
   "curbs": 125802,
   "marks": 94392,
-  "ms": 6478,
+  "ms": 7235,
   "ride": {
    "profiles": 414,
    "km": 51.5,
@@ -23,7 +23,7 @@
   },
   "culDeSacs": 93,
   "objects": {
-   "tree": 11144,
+   "tree": 11111,
    "lamp": 3847,
    "billboard": 108,
    "signal": 746,
@@ -31,7 +31,7 @@
    "bin": 457,
    "bench": 734,
    "stop": 51,
-   "building": 4652,
+   "building": 4654,
    "rockslide": 26
   },
   "lit": {

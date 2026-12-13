@@ -19,7 +19,8 @@ export const DEFAULT_POIS = [
   ['port_containers', 'port', 'אזור המכולות', 700, 3400],
   ['airport_terminal', 'airport', 'הטרמינל', 1800, 3550],
   ['airport_runway', 'airport', 'המסלול', 1500, 3700],
-  ['stadium', 'sport', 'האצטדיון', 3100, 2900],
+  ['airport_apron', 'airport', 'רחבת שדה התעופה', 1700, 3500],   // חניון כלי הרחבה (שירותי קרקע)
+  ['stadium', 'sport', 'היכל התערוכות', 3100, 2900],
   ['racetrack', 'sport', 'מסלול המירוצים', 3300, 3300],
   ['hills_lookout', 'lookout', 'התצפית בגבעות', 3300, 900],
   ['hills_road_top', 'lookout', 'ראש הדרך המפותלת', 3100, 700],

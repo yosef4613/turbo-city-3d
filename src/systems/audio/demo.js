@@ -106,7 +106,7 @@ export function createDemo(H) {
     state() {
       const ph = {};
       for (const [k, P] of Object.entries(st.phases)) { const n = Math.max(1, P.n); ph[k] = { n: P.n, master: db(P.master / n), music: db(P.music / n), voice: db(P.voice / n), sfx: db(P.sfx / n), peak: db(P.peak), sfxPeak: db(P.sfxPeak || 0) }; }
-      return { phase: st.phase, t: st.t, done: st.done, phases: ph, voices: st.events.voiceStart.slice(-6), nowplaying: st.events.nowplaying.slice(-10), stations: st.events.station.slice(-4),
+      return { phase: st.phase, t: st.t, done: st.done, phases: ph, voices: st.events.voiceStart.slice(-20), nowplaying: st.events.nowplaying.slice(-10), stations: st.events.station.slice(-4),
         ticker: st.events.ticker.slice(), seen: Object.keys(st.seen), played: Object.keys(st.played), dop: st.dop, loopsSeen: st.loopsSeen, by: H.A ? H.A.S.state().by : {}, talkOk: !!st.talkOk };
     },
   };

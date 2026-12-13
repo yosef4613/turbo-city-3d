@@ -5,6 +5,10 @@
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
+  ['twin_towers', 'מגדלי התאומים'],
+  ['science_museum', 'מוזיאון המדע'],
+  ['beach_wheel', 'גלגל הטיילת'],
+  ['sail_hotel', 'מלון המפרש'],
   ['garage_turbo', 'מוסך טורבו'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],
   ['player_home', 'הבית שלי'],
@@ -12,6 +16,7 @@ const PIN = [
   ['mall', 'הקניון'],
   ['airport_terminal', 'הטרמינל'],
   ['airport', 'שדה התעופה'],
+  ['airport_apron', 'רחבת שדה התעופה'],
   ['stadium', 'היכל התערוכות'],
   ['port', 'הנמל'],
   ['lighthouse', 'המגדלור'],
@@ -46,8 +51,17 @@ export function attachWarp(U) {
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
+    // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
+    const CC = U.api('city', 'cablecar');
+    if (CC && CC.stations) {
+      const S = CC.stations();
+      for (const [k, label] of [['top', 'הרכבל — התחנה העליונה (התצפית)'], ['bottom', 'הרכבל — התחנה התחתונה (פארק העיר)']]) {
+        const st = S[k]; if (!st) continue;
+        top.push({ id: '@cable_' + k, name: label, sub: 'קופצים לכניסה ברגל', go: () => goStation(st.door) });
+      }
+    }
     for (const [id, label] of PIN) { const p = byId.get(id); if (p) top.push({ ...p, name: label, sub: p.name !== label ? p.name : '' }); }
-    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+    const rest = P.filter((p) => !PIN.some(([id]) => id === p.id) && !/^cablecar_/.test(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
     return { top, rest };
   }
 
@@ -67,6 +81,13 @@ export function attachWarp(U) {
     U.emit('debug:warp', { x: tx, z: tz });
   }
 
+  function goStation(d) {
+    leaveInteriors();
+    if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
+    U.api('player', 'teleport', d.x, d.z, Number.isFinite(d.heading) ? d.heading : 0);
+    U.emit('debug:warp', { x: d.x, z: d.z });
+  }
+
   function goInside(kind) {
     leaveInteriors();
     if (kind === 'home') {
@@ -75,6 +96,9 @@ export function attachWarp(U) {
       if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
       U.api('player', 'teleport', inf.door.x, inf.door.z, inf.door.heading || 0);
       setTimeout(() => { try { U.api('home', 'enter'); } catch { /* */ } }, 400);
+    } else if (kind.startsWith('garage:')) {
+      const GI = U.api('growth', 'interior');
+      if (GI && GI.enter) setTimeout(() => { try { GI.enter(kind.slice(7)); } catch { /* */ } }, 300);
     } else if (kind === 'mall') {
       const M = U.api('city', 'mall');
       if (!M || !M.door) return;
@@ -82,9 +106,6 @@ export function attachWarp(U) {
       const d = M.door();
       U.api('player', 'teleport', d.x, d.z, 0);
       setTimeout(() => { try { M.enter(); } catch { /* */ } }, 600);
-    } else if (kind.startsWith('garage:')) {
-      const GI = U.api('growth', 'interior');
-      if (GI && GI.enter) setTimeout(() => { try { GI.enter(kind.slice(7)); } catch { /* */ } }, 300);
     } else {
       const T = U.api('city', 'terminal');
       if (!T || !T.door) return;

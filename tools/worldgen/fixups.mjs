@@ -21,6 +21,7 @@ import { junctionSignal } from './roads.mjs';
 import { prepareRoads } from '../../src/systems/city/roads.js';
 import { makeDeckFn } from '../../src/systems/city/bridges.js';
 import { clearProps } from './clearprops.mjs';
+import { railRebuild } from './rail.mjs';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const plDist = (x, z, pts) => { let d = Infinity; for (let i = 1; i < pts.length; i++) d = Math.min(d, pointSeg(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]).d); return d; };
@@ -504,6 +505,9 @@ export function fixups(world, log = () => {}) {
 
   // ---------- 8–10. (r2-roads-clean) עצמים ובניינים על משטח הנסיעה, ותאורה — clearprops.mjs ----------
   Object.assign(res, { clean: clearProps(world, log) });
+
+  // ---------- 11. (r3-rail) המסילה: תוואי, פרופיל גובה, עמודים מחוץ לכבישים, תחנות — rail.mjs ----------
+  Object.assign(res, { rail: railRebuild(world, log) });
 
   // רציפות קווי האוטובוס, ואורכם (אם קשת בקו השתנתה)
   for (const L of world.bus.loops) L.edges.forEach((id, i) => {

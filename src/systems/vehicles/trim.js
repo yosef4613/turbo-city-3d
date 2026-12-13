@@ -106,7 +106,7 @@ function ellipsoid(B, c, rx, ry, rz, a, rot = [0, 0, 0], su = 14, sv = 8, phi = 
 // ---------- הדלתות, החלונות והעמודים ----------
 export function frontDoor(S, info) {
   const dm = info.d, ds = info.ds;
-  if (!dm || info.kind !== 'car') return null;
+  if (!dm || info.kind !== 'car' || info.form) return null;
   if (info.doors) return [S.L - info.doors[0][1], S.L - info.doors[0][0]];
   const d0 = S.k0 + (S.k1 - S.k0) * 0.5;
   return [d0, (ds.doors || 4) >= 4 ? S.dA + dm.wb * 0.5 : S.dA + dm.wb * 0.62];
@@ -479,7 +479,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
-    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau')) {
+    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop')) {
       const d = S.boxy ? L - 0.03 : S.k2 + 0.02;
       if (S.boxy) { const p = R(0, dm.H - 0.08); patch(B.lights, (u, v) => R((u - 0.5) * 0.36, dm.H - 0.09 + v * 0.025) || p, 4, 1, 0.006, L_TAILLED, RW); }
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
@@ -517,7 +517,7 @@ export function carTrim(S, info, B, glows, sf) {
       }
     }
     // שמשה אחורית על הדופן האחורית (רכב "קופסה": שטח, מיניוואן, ג'יפ, ואן) — זכוכית כהה ומסגרת
-    if (S.boxy && !feat.has('vanBox') && kind !== 'bus') {
+    if (S.boxy && !feat.has('vanBox') && kind !== 'bus' && !feat.has('openTop')) {
       const gy0 = belt + 0.06, gy1 = dm.H - 0.1, gx = Math.min(wAtR(gy0), wAtR(gy1)) - 0.12;
       if (gx > 0.3 && gy1 > gy0 + 0.15) {
         rear(-gx - 0.03, gx + 0.03, gy0 - 0.03, gy1 + 0.03, 0.004, A.gloss, 8, 3, B.detail);
@@ -730,7 +730,7 @@ function extraFeat(S, info, B, glows, sf, h) {
     for (const sx of [-1, 1]) {
       B.detail.cyl(sx * xe, (rollY0 + top) / 2, z(rollD), 0.032, 0.032, top - rollY0, 'y', tube, 10);
       // תמיכות אלכסוניות לאחור
-      const dl = 0.9, m = new THREE.Matrix4().makeRotationX(Math.atan2(dl, top - rollY0)).setPosition(sx * xe, (rollY0 + top) / 2, z(rollD + dl / 2));
+      const dl = 0.9, m = new THREE.Matrix4().makeRotationX(-Math.atan2(dl, top - rollY0)).setPosition(sx * xe, (rollY0 + top) / 2, z(rollD + dl / 2));
       B.detail.addGeom(new THREE.CylinderGeometry(0.026, 0.026, Math.hypot(dl, top - rollY0), 8), m, tube);
     }
     B.detail.cyl(0, top, z(rollD), 0.034, 0.034, xe * 2 + 0.06, 'x', tube, 10);
@@ -895,8 +895,9 @@ export function truckBack(S, info, B, glows) {
     const boxA = isFire ? paint : fixed('#eef0f1');
     B.shell.rbox(0, by, (z0 + z1) / 2, W, bh, z1 - z0, 0.05, boxA, 2);
     if (!isFire) {
-      patch(B.shell, (u, v) => [W / 2 + 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, paint, [1, 0, 0]);
-      patch(B.shell, (u, v) => [-W / 2 - 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, paint, [-1, 0, 0]);
+      const band = info.livery === 'ambulance' ? fixed('#d02a2a') : paint; // אמבולנס עם תיבה: פס אדום
+      patch(B.shell, (u, v) => [W / 2 + 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, band, [1, 0, 0]);
+      patch(B.shell, (u, v) => [-W / 2 - 0.004, dm.gc + 1.1 + v * 0.35, z0 + 0.2 + (z1 - z0 - 0.4) * u], 6, 1, 0, band, [-1, 0, 0]);
       B.detail.box(0, by, z1 + 0.003, 0.02, bh * 0.94, 0.01, A.black);
       for (const sx of [-0.5, 0.5]) B.detail.box(sx * W * 0.5, by, z1 + 0.006, 0.04, bh * 0.85, 0.015, A.steel);
       // מסילות ותפרים על הדופן
@@ -957,6 +958,38 @@ export function truckBack(S, info, B, glows) {
     B.detail.box(0, dm.gc + 0.42, z1 + 0.35, 1.2, 0.1, 0.12, A.black);
     tailLight(dm.gc + 0.75);
   }
+  if (feat.has('boom')) {
+    // גרר כבד: מנוף מאחורי הקבינה — עמוד, זרוע משופעת לאחור מעל המשטח (גבוה מגג הרכב הנגרר), בוכנה הידראולית, כבל ווו;
+    // ומאחור — זרוע הרמה לגלגלים (wheel-lift) מקופלת מתחת לזנב
+    const fy = dm.gc + 0.95, zb = z0 + 0.45, colH = 1.75;
+    const top = [0, fy + colH, zb], tip = [0, fy + 2.45, zb + 3.6];
+    B.shell.rbox(0, fy + colH / 2, zb, 0.42, colH, 0.42, 0.04, paint, 2);
+    B.detail.box(0, fy + 0.12, zb, 0.9, 0.24, 0.7, A.metalD);
+    const len = Math.hypot(tip[1] - top[1], tip[2] - top[2]), ang = Math.atan2(tip[1] - top[1], tip[2] - top[2]);
+    B.shell.box(0, (top[1] + tip[1]) / 2, (top[2] + tip[2]) / 2, 0.3, 0.32, len, paint, 0, -ang);
+    B.detail.box(0, (top[1] + tip[1]) / 2 - 0.02, (top[2] + tip[2]) / 2 + 0.6, 0.22, 0.24, len * 0.55, A.steel, 0, -ang);
+    // בוכנה: מבסיס העמוד אל אמצע הזרוע
+    const pb = [0, fy + 0.5, zb + 0.35], pm = [0, top[1] + (tip[1] - top[1]) * 0.45 - 0.14, top[2] + (tip[2] - top[2]) * 0.45];
+    const pl = Math.hypot(pm[1] - pb[1], pm[2] - pb[2]), pa = Math.atan2(pm[2] - pb[2], pm[1] - pb[1]);
+    const mm = new THREE.Matrix4().makeRotationX(pa).setPosition(0, (pb[1] + pm[1]) / 2, (pb[2] + pm[2]) / 2);
+    B.detail.addGeom(new THREE.CylinderGeometry(0.06, 0.08, pl, 10), mm, A.chrome);
+    // גלגלת, כבל ווו
+    B.detail.cyl(0, tip[1] - 0.05, tip[2] + 0.12, 0.13, 0.13, 0.16, 'x', A.metalD, 12);
+    const hookY = fy + 1.25;
+    B.detail.box(0, (tip[1] + hookY) / 2, tip[2] + 0.22, 0.02, tip[1] - hookY, 0.02, A.black);
+    B.detail.rbox(0, hookY - 0.08, tip[2] + 0.22, 0.12, 0.16, 0.08, 0.03, { c: lin('#e0b020'), mr: [0.3, 0.4] }, 1);
+    B.detail.cyl(0, hookY - 0.2, tip[2] + 0.22, 0.06, 0.06, 0.03, 'x', A.steel, 10);
+    // מתלים (outriggers) בצדדים, מאחורי הקבינה
+    for (const sx of [-1, 1]) {
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.45, zb, 0.16, 0.12, 0.16, A.metalD);
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.18, zb, 0.06, 0.4, 0.06, A.steel);
+      B.detail.box(sx * (W / 2 + 0.02), dm.gc + 0.0, zb, 0.25, 0.03, 0.25, A.black);
+    }
+    // זרוע ההרמה לגלגלים, מקופלת מאחור
+    B.detail.box(0, dm.gc + 0.35, z1 + 0.22, 0.24, 0.16, 0.5, { c: lin('#e0b020'), mr: [0.3, 0.45] });
+    B.detail.box(0, dm.gc + 0.3, z1 + 0.5, 1.5, 0.1, 0.14, A.black);
+    for (const sx of [-1, 1]) B.detail.box(sx * 0.62, dm.gc + 0.36, z1 + 0.5, 0.08, 0.12, 0.34, A.black);
+  }
   const zr = S.dB - L / 2;
   for (const sx of [-1, 1]) B.detail.box(sx * (W / 2 - 0.15), r * 2 + 0.06, zr, 0.34, 0.04, r * 2.5, A.black);
 }
@@ -974,6 +1007,12 @@ export function truckBackLod(info, B, glows, level) {
   } else {
     const bh = (dm.box || 3.2) - (dm.gc + 0.62);
     B.shell.box(0, dm.gc + 0.62 + bh / 2, (z0 + z1) / 2, dm.W, bh, z1 - z0, feat.has('ladder') || feat.has('shutters') ? paint : fixed('#eef0f1'));
+  }
+  if (feat.has('boom')) {
+    // גרר כבד (רחוק): עמוד וזרוע המנוף
+    const fy = dm.gc + 0.95, zb = z0 + 0.45;
+    B.shell.box(0, fy + 0.87, zb, 0.42, 1.75, 0.42, paint);
+    B.shell.box(0, fy + 2.1, zb + 1.8, 0.3, 0.32, 3.67, paint, 0, -Math.atan2(0.7, 3.6));
   }
   B.shell.box(0, dm.gc + 0.45, (z0 + z1) / 2, dm.W * 0.7, 0.22, z1 - z0, fixed('#0d0f11'));
   for (const sx of [-1, 1]) B.lights.box(sx * dm.W * 0.4, dm.gc + 0.85, z1 + 0.01, 0.2, 0.09, 0.03, L_TAIL);
