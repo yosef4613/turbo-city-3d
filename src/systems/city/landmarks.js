@@ -686,13 +686,13 @@ export function buildLandmarks(world, env) {
     onBrands() { if (anim.mallSign) anim.mallSign.redraw(); },
     // לבדיקות ולמותגים (sports.js): הסתרת המסכים הישנים של האצטדיון — הלוח החדש באותו מקום
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
-    frame(night, t, cam) {
+    frame(night, t, cam, lit = true) {
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;
       if (anim.beams) {
         anim.beams.pivot.rotation.y = -t * 0.8;
         anim.beams.mat.opacity = night * 0.22;
-        anim.beams.pivot.visible = night > 0.02;
-        anim.beams.glow.material.opacity = night * 0.9;
+        anim.beams.pivot.visible = lit && night > 0.02;
+        anim.beams.glow.material.opacity = lit ? night * 0.9 : 0;
       }
       // אורות האנטנה: בלילה — מכל מקום; ביום — רק מקרוב (קריאת ציור)
       for (const b of anim.blink) b.m.visible = Math.sin(t * Math.PI * 2 * b.rate * 0.5) > 0.2 && (night > 0.3 || Math.hypot(b.x - cx, b.z - cz) < 800);

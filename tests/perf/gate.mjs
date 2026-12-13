@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // שער הביצועים הקבוע (סבב 4, יעד 45 fps על Intel HD 620) — כל מכונה מריצה לפני ואחרי שינוי.
 // node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01]
-//   ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
+//   ‏--q medium — איכות אחרת · ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
 //
 // מסלול נסיעה קבוע באיכות low (ברירת המחדל במחשב של הבעלים), ביום (12:00) ובלילה (22:00):
 //   מרכז העסקים (city_square) → העיר העתיקה (old_town_market) → הגשר התלוי (river_bridge_suspension) → הנמל (port_containers)
@@ -30,6 +30,8 @@ const argv = process.argv.slice(2);
 const STRICT = argv.includes('--strict');
 const QUICK = argv.includes('--quick');
 const NAMES = argv.includes('--names');
+// r2-perf1: ‏--q medium — איכות אחרת (ברירת מחדל low; התקציב כתוב ל-low, כך שב-medium החריגות הן מידע בלבד)
+const Q = argv.includes('--q') ? argv[argv.indexOf('--q') + 1] : 'low';
 const jsonOut = argv.includes('--json') ? argv[argv.indexOf('--json') + 1] : null;
 const BUDGET = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/budget.json'), 'utf8'));
 const STEPS = QUICK ? 120 : 240;
@@ -69,7 +71,7 @@ for (const tod of TODS) {
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await page.goto(server.url + `?test&rq=low&tod=${tod}`);
+  await page.goto(server.url + `?test&rq=${Q}&tod=${tod}`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   if (calibMs == null) calibMs = await calibrate(page);
   const r = await page.evaluate(async ({ STOPS, STEPS, NAMES }) => {
@@ -243,7 +245,7 @@ for (const kind of ['limit', 'target']) {
   }
 }
 
-console.log(`שער ביצועים — low, ${TODS.length > 1 ? 'יום ולילה' : 'יום'}, ${STOPS.length} תחנות × ${STEPS} צעדים · כיול ${num(calibMs)} מ"ש (מקדם ${num(k)})`);
+console.log(`שער ביצועים — ${Q}, ${TODS.length > 1 ? 'יום ולילה' : 'יום'}, ${STOPS.length} תחנות × ${STEPS} צעדים · כיול ${num(calibMs)} מ"ש (מקדם ${num(k)})`);
 for (const run of runs) {
   console.log(`\n— ${run.tod}:00 · תוכניות שיידר ${run.programs}${run.pageErrors.length ? ' · שגיאות: ' + run.pageErrors.join(' | ') : ''}`);
   for (const s of run.stops) {
