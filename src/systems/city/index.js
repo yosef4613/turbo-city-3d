@@ -492,6 +492,29 @@ export default function create() {
       return s === 'red' || s === 'yellow' || s === 'green' ? s : 'green';
     },
     buildingCount: () => (fb ? fb.api.buildingCount() : buildingIds.size),
+    // גרסה 2 — החנויות של העיר (shops.js): המותג הקבוע של כל בניין, לשלט, לתפריט/לשם ולמפה.
+    // shops() → [{ bid, brand, name, kind, place, district, x, z, biz, sign }] · shopAt(x, z, r=40) → החנות הקרובה או null
+    shops() {
+      const face = new Map();
+      for (const s of signs) {
+        const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1], L = Math.hypot(dx, dz) || 1;
+        face.set(s.bid, { x: (s.a[0] + s.c[0]) / 2, z: (s.a[1] + s.c[1]) / 2, y: s.y, nx: dz / L, nz: -dx / L, brand: s.brand });
+      }
+      return [...brands.shopMap().values()].map((r) => { const m = brands.brandMeta(r.brand) || {}; return { ...r, name: m.name || r.brand, kind: m.kind || '', sign: face.get(r.bid) || null }; });
+    },
+    // המותגים שעל השלטים: לכל מותג — איך הלוגו מצויר ('tcb' נתיבים וקטוריים מ-quarry, 'g7' הסימן של המשחק הקודם, null — אין)
+    shopBrands() {
+      const n = new Map();
+      for (const s of signs) n.set(s.brand, (n.get(s.brand) || 0) + 1);
+      return [...n.entries()].map(([id, count]) => { const m = brands.brandMeta(id) || {}; return { id, name: m.name || null, count, logo: brands.hasPart(id, 'logo') ? 'tcb' : brands.hasExtra(id) ? 'g7' : null }; });
+    },
+    shopAt(x, z, r = 40) {
+      let best = null, bd = r;
+      for (const s of brands.shopMap().values()) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } }
+      if (!best) return null;
+      const m = brands.brandMeta(best.brand) || {};
+      return { ...best, name: m.name || best.brand, kind: m.kind || '', dist: Math.round(bd * 10) / 10 };
+    },
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
@@ -1075,6 +1098,7 @@ export default function create() {
         extra: [],
         spots: [],
       };
+      brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
       const { signalHeads } = buildRoads(net, env);
       mark();
       buildBridges(net, env);
