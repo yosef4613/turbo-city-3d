@@ -36,6 +36,7 @@ export function createTutorial(U, opts = {}) {
     timer: null, offs: [], keyT: new Map(), keyG: 0,
     kmhFor: 0, kmhForLvl: new Map(), driven: 0, moved: 0, lastPos: null, available: new Map(), tick: 0,
     loading: null, disposed: false, target: null, levels: [],
+    held: new Set(), // טיפים שההדרכה בצעדים (steps.js) מכסה כרגע — לא מוצגים, כדי שלא יופיעו שני כרטיסים על אותו דבר
   };
   let layer = null, card = null;
 
@@ -94,7 +95,7 @@ export function createTutorial(U, opts = {}) {
   const contextOk = (t) => S.inM01 || general(t);
   function enqueue(id) {
     const t = S.byId.get(id);
-    if (!t || S.seen.has(id) || !contextOk(t)) return false;
+    if (!t || S.seen.has(id) || S.held.has(id) || !contextOk(t)) return false;
     if ((S.cur && S.cur.id === id) || S.queue.includes(id)) return false;
     if ((S.retryAt.get(id) || 0) > now()) return false;
     S.queue.push(id);
@@ -477,6 +478,13 @@ export function createTutorial(U, opts = {}) {
       HANDLERS['settings:changed']({ key: SETTING, value: !!v });
     },
     seen: () => [...S.seen],
+    // ההדרכה בצעדים (steps.js): hold(ids) — לא להציג את הטיפים האלה (ריק — משחרר); markSeen(ids) — הצעד נעשה, הטיפ כבר לא נחוץ
+    hold(ids) {
+      S.held = new Set(Array.isArray(ids) ? ids : []);
+      if (S.held.size) S.queue = S.queue.filter((id) => !S.held.has(id));
+      if (S.cur && S.held.has(S.cur.id)) finish(false, true);
+    },
+    markSeen(ids) { for (const id of Array.isArray(ids) ? ids : [ids]) markSeen(id); },
     reset() {
       S.seen.clear();
       saveSeen();
@@ -493,7 +501,7 @@ export function createTutorial(U, opts = {}) {
       if (obs) { obs.disconnect(); obs = null; }
       if (hasDom) for (const r of U.rootEl.querySelectorAll(`[${ROW_ATTR}]`)) r.remove();
     },
-    snapshot: () => ({ enabled: enabled(), current: S.cur ? S.cur.id : null, seen: [...S.seen], queue: S.queue.length }),
+    snapshot: () => ({ enabled: enabled(), current: S.cur ? S.cur.id : null, seen: [...S.seen], queue: S.queue.length, held: [...S.held] }),
   };
   watchSettings();
   return api_;

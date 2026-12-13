@@ -270,6 +270,7 @@ export function createPhone(U) {
         dest('hospital', 'בית החולים', 'cross'),
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
+        dest('sky_tower', 'מגדל הרקיע ומופע המזרקות', 'skytower'),
       ];
     },
 

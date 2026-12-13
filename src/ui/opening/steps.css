@@ -1,0 +1,60 @@
+/* הדרכה בצעדים (steps.js) — כרטיס בצד שמאל, מתחת לשעון, וחץ בעולם. צבעים מ-‎--tc-*‎ (theme.css) ומהזהב של המשחק הקודם. */
+.tcui .tco-steps-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; transition: opacity 320ms ease; }
+.tcui .tco-steps-layer.out { opacity: 0; }
+.tcui[data-hud='off'] .tco-steps-layer,
+.tcui[data-hud='cine'] .tco-steps-layer { opacity: 0; }
+
+.tcui .tco-steps {
+  position: absolute; bottom: 330px; left: 16px; width: min(360px, calc(100vw - 48px));
+  padding: 11px 14px 10px; border-radius: 14px; border: 1px solid rgba(255, 210, 122, 0.55);
+  direction: rtl; color: var(--tc-ink);
+  background: rgba(12, 22, 32, 0.9);
+  opacity: 0; transform: translateX(-10px); transition: opacity 240ms ease, transform 240ms ease, border-color 240ms ease;
+}
+.tcui .tco-steps.on { opacity: 1; transform: none; }
+.tcui .tco-steps.ok { border-color: var(--tc-ok); box-shadow: 0 0 0 2px rgba(80, 220, 140, 0.35), 0 10px 28px rgba(0, 0, 0, 0.45); }
+.tcui .tco-steps .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.tcui .tco-steps .no { flex: none; min-width: 26px; height: 26px; border-radius: 13px; background: #ffd36a; color: #2a1500; font-weight: 900; display: grid; place-items: center; font-size: 13px; }
+.tcui .tco-steps .tt { flex: 1; font-weight: 800; color: #ffd36a; font-size: 15px; }
+.tcui .tco-steps .cnt { font-size: 11px; color: var(--tc-mut); font-variant-numeric: tabular-nums; }
+.tcui .tco-steps .txt { font-size: var(--tc-fs-sm, 14px); line-height: 1.5; min-height: 2.9em; }
+.tcui .tco-steps .keys { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin: 6px 0 4px; }
+.tcui .tco-steps .ft { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.tcui .tco-steps .dots { display: flex; gap: 4px; flex: 1; }
+.tcui .tco-steps .dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); transition: width 300ms, background 300ms; }
+.tcui .tco-steps .dots i.done { background: var(--tc-ok); }
+.tcui .tco-steps .dots i.on { width: 18px; background: #ffd36a; }
+.tcui .tco-steps .skip {
+  pointer-events: auto; cursor: pointer; border: 0; font: 700 12px/1 var(--tc-font, inherit); color: var(--tc-ink);
+  background: rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 6px 10px;
+}
+.tcui .tco-steps .skip:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* החץ בעולם: קופץ מעל המטרה, עם תווית וטבעת. ‎.edge‎ — בשולי המסך, מסתובב לכיוון המטרה */
+.tcui .tco-ptr { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 200ms ease; will-change: transform; }
+.tcui .tco-ptr.on { opacity: 1; }
+.tcui .tco-ptr svg { position: absolute; left: -20px; top: -60px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55)); animation: tcoPtrBob 900ms ease-in-out infinite alternate; transform-origin: 20px 60px; }
+.tcui .tco-ptr .lab {
+  position: absolute; left: 50%; top: -92px; transform: translateX(-50%); white-space: nowrap; direction: rtl;
+  font: 800 13px/1 var(--tc-font, inherit); color: #2a1500; background: #ffd36a; border-radius: 9px; padding: 5px 9px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.tcui .tco-ptr .ring { position: absolute; left: -22px; top: -8px; width: 44px; height: 16px; border-radius: 50%; border: 3px solid #ffd36a; animation: tcoPtrRing 1.2s ease-out infinite; }
+.tcui .tco-ptr.edge svg { top: -26px; left: -20px; transform-origin: 20px 26px; transform: rotate(var(--rot, 0deg)); animation: none; }
+.tcui .tco-ptr.edge .lab { top: 32px; }
+.tcui .tco-ptr.edge .ring { display: none; }
+.tcui .tco-ptr.edge.sl .lab { left: -14px; transform: none; }
+.tcui .tco-ptr.edge.sr .lab { left: auto; right: -14px; transform: none; }
+@keyframes tcoPtrBob { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+@keyframes tcoPtrRing { from { opacity: 0.95; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6); } }
+
+/* מסגרת שמהבהבת סביב רכיב במסך (המיני־מפה) */
+.tcui .tco-dom-ring { position: absolute; border-radius: 18px; border: 3px solid #ffd36a; box-shadow: 0 0 18px rgba(255, 211, 106, 0.6); opacity: 0; pointer-events: none; }
+.tcui .tco-dom-ring.on { opacity: 1; animation: tcoDomPulse 1.1s ease-in-out infinite alternate; }
+@keyframes tcoDomPulse { from { box-shadow: 0 0 6px rgba(255, 211, 106, 0.35); } to { box-shadow: 0 0 24px rgba(255, 211, 106, 0.85); } }
+
+@media (max-width: 720px) {
+  .tcui .tco-steps { bottom: 280px; left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcui .tco-ptr svg, .tcui .tco-ptr .ring, .tcui .tco-dom-ring.on { animation: none; }
+}
