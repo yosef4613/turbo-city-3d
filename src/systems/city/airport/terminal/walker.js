@@ -28,7 +28,8 @@ export function createWalker(colliders, walkways = [], extraBlock = null, opts =
   // תאימות: הקניון (city/mall) מעביר כארגומנט הרביעי מלבן גבולות אחד {x0, x1, z0, z1}
   if (opts && Number.isFinite(opts.x0)) opts = { bounds: [opts] };
   const st = { x: 0, z: 0, y: 0, lv: 0, yaw: 0, pitch: -0.04, eyeY: EYE, speed: 0, belt: 0, seated: false, ramp: null };
-  const bounds = opts.bounds || [HALL];
+  // גבולות לפי מפלס; הקניון מעביר אובייקט גבולות אחד ({x0,x1,z0,z1}) — מפלס יחיד (אחרת הוא מקבל בטעות את גבולות אולם הטרמינל)
+  const bounds = opts.bounds || (Number.isFinite(opts.x0) ? [opts] : [HALL]);
   const ramps = opts.ramps || [];
   const grid = new Map();
   const key = (i, j, lv) => (i * 4099 + j) * 2 + lv;

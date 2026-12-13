@@ -11,6 +11,7 @@
 // ‏K (ערכת הכלים — interior/kit.js): box/cyl/beam/plane/sign/floorText/light/wall/car/lift/mechanic/person… + col.seg/col.box.
 import * as THREE from 'three';
 import { createKit } from './kit.js';
+import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const GARAGE_LAYER = 8;
 const DOOR_R = 1.7; // צמוד לדלת: מי שיוצא מהרכב ליד המוסך מקבל קודם את תפריט המוסך (F), ולפנים — הולכים עד הדלת
@@ -72,6 +73,20 @@ function createWalker(col, bounds, groundAt) {
     }
     return false;
   }
+  // r3-interior-cam: למצלמה — רק קירות (רדיוס r, בטווח הגובה של הקומה של ההולך) וגבולות; רהיטים לא חוסמים — המצלמה מעליהם, ומה שגבוה נעשה שקוף
+  function camBlocked(x, z, r = 0.2) {
+    if (bounds && (x < bounds[0] + r || x > bounds[2] - r || z < bounds[1] + r || z > bounds[3] - r)) return true;
+    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
+    if (!list) return false;
+    for (const it of list) {
+      if (!it.seg || !inY(it.seg[5], it.seg[6], st.y)) continue;
+      const [ax, az, bx, bz, t] = it.seg;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      let u = ((x - ax) * dx + (z - az) * dz) / L2; u = Math.max(0, Math.min(1, u));
+      if (Math.hypot(x - ax - dx * u, z - az - dz * u) < r + t) return true;
+    }
+    return false;
+  }
   const tryMove = (nx, nz) => {
     let ny = st.y;
     if (groundAt) { const g = groundAt(nx, nz, st.y); if (g == null || !Number.isFinite(g) || Math.abs(g - st.y) > STEP) return false; ny = g; }
@@ -79,7 +94,7 @@ function createWalker(col, bounds, groundAt) {
     st.x = nx; st.z = nz; st.y = ny; return true;
   };
   return {
-    st, blocked,
+    st, blocked, camBlocked,
     place(x, z, yaw, y) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = -0.05; if (Number.isFinite(y)) st.y = y; else if (groundAt) { const g = groundAt(x, z, st.y); if (Number.isFinite(g)) st.y = g; } },
     step(fwd, side, run, turn, dt) {
       st.yaw += turn;
@@ -101,7 +116,7 @@ export function createInteriors(ctx, places) {
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
   let state = 'out', I = null, hintKey = '', prevMode = null, curPlace = null, buildMs = 0, lastErr = null;
   const _pos = {};
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  const wst = { x: 0, z: 0, y: 0, eyeY: 1.62, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false }; // r3-interior-cam
   const toast = (t, icon = 'garage', ms = 3200) => call('ui', 'toast', t, { icon, ms });
 
   function hint(hh) {
@@ -144,6 +159,17 @@ export function createInteriors(ctx, places) {
       if (cam) { I.savedNear = cam.near; cam.near = 0.06; cam.updateProjectionMatrix(); }
       const sp = B.spawn || { x: 0, z: 1.6, yaw: Math.PI };
       walker.place(sp.x, sp.z, sp.yaw, sp.y);
+      // r3-interior-cam: רואים את יוסף מאחור (או גוף ראשון — הגדרה / C) — בכל שלב, אוטומטית
+      const vv = new THREE.Vector3(), grp = group;
+      I.view = createInteriorView(ctx, {
+        toWorld: (x, y, z, out) => out.copy(grp.localToWorld(vv.set(x, y, z))),
+        heading: (yaw) => yaw - pl.origin.rotY,
+        block: (x, z) => walker.camBlocked(x, z),
+        // תקרה: הקומה של ההולך + גובה החדר (של הבונה, או החדר הנמוך שמכיל את הנקודה)
+        ceiling: (x, z) => walker.st.y + (B.ceiling || K.ceilingAt(x, z, 6)),
+        floor: () => walker.st.y,
+        layer: GARAGE_LAYER,
+      });
       curPlace = pl;
       state = 'in';
       frameIn(0);
@@ -164,6 +190,7 @@ export function createInteriors(ctx, places) {
   function dispose() {
     if (!I) return;
     const R0 = A('render');
+    if (I.view) { I.view.release(); I.view = null; }
     if (R0 && I.group) R0.remove(I.group);
     try { I.K.dispose(); } catch (e) { /* */ }
     I = null;
@@ -211,6 +238,7 @@ export function createInteriors(ctx, places) {
   }
   function stepIn(dt) {
     const input = ctx.input, W = I.walker;
+    if (I.view) I.view.step(); // C — מאחור ↔ גוף ראשון
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
@@ -233,10 +261,8 @@ export function createInteriors(ctx, places) {
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
     if (typeof I.K.onWalk === 'function') I.K.onWalk(st);   // שלב רב־קומתי (stage5): מציגים רק את הקומה הנוכחית (ואת הסמוכה בזמן מדרגות)
-    tmp.set(st.x, st.y + st.eyeY, st.z); I.group.localToWorld(tmp);
-    const cp = Math.cos(st.pitch);
-    tmp2.set(st.x + Math.sin(st.yaw) * cp, st.y + st.eyeY + Math.sin(st.pitch), st.z - Math.cos(st.yaw) * cp); I.group.localToWorld(tmp2);
-    call('render', 'setCameraOverride', { x: tmp.x, y: tmp.y, z: tmp.z, lx: tmp2.x, ly: tmp2.y, lz: tmp2.z, fov: 70 });
+    wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0;
+    if (I.view) I.view.frame(wst, dt || 1 / 60);
   }
 
   return {
@@ -251,6 +277,9 @@ export function createInteriors(ctx, places) {
       places: () => places().map((p) => ({ id: p.id, stage: p.stage, name: p.name, door: { ...p.door } })),
       enter: (id) => { const pl = places().find((p) => p.id === id) || places()[0]; return enter(pl); },
       exit: () => exit(),
+      // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
+      view: () => (I && I.view ? I.view.debug() : null),
+      viewTestHide: (on) => { if (I && I.view) I.view.testHide(on); return !!(I && I.view); },
       // מיקום ההולך (מקומי): x, z, y (גובה הרצפה — קומה), yaw, pitch, eyeY, speed; ‏world — נקודת העין בעולם (למצלמה המשותפת)
       pos: () => { if (!I) return null; const st = I.walker.st; const w = new THREE.Vector3(st.x, st.y + st.eyeY, st.z); I.group.localToWorld(w); return { x: st.x, z: st.z, y: st.y, yaw: st.yaw, pitch: st.pitch, eyeY: st.eyeY, speed: st.speed, world: { x: w.x, y: w.y, z: w.z }, rotY: I.group.rotation.y }; },
       walkTo(x, z, yaw, pitch, y) { if (!I) return false; I.walker.place(x, z, Number.isFinite(yaw) ? yaw : I.walker.st.yaw, y); if (Number.isFinite(pitch)) I.walker.st.pitch = pitch; return true; },

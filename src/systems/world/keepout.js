@@ -99,3 +99,15 @@ export function growthKeepOut(cfg, margin = 2) {
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
   return out;
 }
+// r3-home8: מגרש בית השחקן (data/home/house8.json) — המגרש, השביל מהרחוב, הטרסה הדרומית והמנחת; המקומי = עולם פחות origin (בלי סיבוב)
+export function lotKeepOut(c8, margin = 1.5) {
+  if (!c8 || !Array.isArray(c8.origin) || !c8.lot) return [];
+  const [ox, oz] = c8.origin, m = margin;
+  const R = (x0, z0, x1, z1) => rect(ox + x0 - m, oz + z0 - m, ox + x1 + m, oz + z1 + m);
+  const out = [R(c8.lot.x0, c8.lot.z0, c8.lot.x1, c8.lot.z1)];
+  if (c8.drive) out.push(R(c8.drive.x0, c8.drive.z0 - 0.5, c8.lot.x0, c8.drive.z1 + 0.5));
+  for (const e of c8.ext || []) out.push(R(e[0], e[1], e[2], e[3]));
+  if (c8.pad) out.push(R(c8.pad.x - c8.pad.r, c8.pad.z - c8.pad.r, c8.pad.x + c8.pad.r, c8.pad.z + c8.pad.r));
+  return out;
+}
+

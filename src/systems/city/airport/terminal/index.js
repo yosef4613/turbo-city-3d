@@ -559,7 +559,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
     levelVis(st, dt);
-    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; // eyeY של ההולך — יחסי למפלס
     wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated; wst.seatH = 0.46;
     if (T.view) T.view.frame(wst, dt || 1 / 60);
     T.sky.mesh.position.set(st.x, 0, st.z);

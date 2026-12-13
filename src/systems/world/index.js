@@ -15,7 +15,7 @@ import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
 
 const SIZE = WORLD_SIZE;
@@ -260,6 +260,10 @@ export default function create() {
           for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
         } catch (e) { /* בלי נתוני הבית — בלי מגרש */ }
         try { for (const poly of growthKeepOut(await ctx.data.json('garage/growth.json'))) masks.addKeepOut(poly); } catch (e) { /* בלי נתוני המוסך */ }
+        try {
+          const c8 = await ctx.data.json('home/house8.json'); // r3-home8: מגרש בית השחקן
+          for (const poly of lotKeepOut(c8)) masks.addKeepOut(poly);
+        } catch (e) { /* בלי מגרש בית השחקן */ }
         districts = polyIndex(world.districts);
         areas = polyIndex(world.areas);
         roads = roadIndex(world.roads);
