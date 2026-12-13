@@ -37,7 +37,7 @@ const PAL = {
 // פלטות לפי רובע/סגנון: [שם פלטה, משקל]
 const DPAL = {
   'suburbs|house': [['cream', 3], ['peach', 2], ['paleYellow', 1.6], ['white', 2], ['sand', 1.4]],
-  'suburbs|apartment': [['cream', 3], ['sand', 2], ['jerusalem', 2], ['peach', 1.2]],
+  'suburbs|apartment': [['cream', 2.4], ['sand', 1.6], ['jerusalem', 1.8], ['peach', 1.4], ['white', 1.8], ['blueGrey', 1.1], ['ochreLight', 1], ['paleYellow', 0.8]],
   'hills|villa': [['white', 4], ['jerusalem', 3], ['sand', 1.5], ['cream', 1.5]],
   'island|fisher': [['white', 4.5], ['blueGrey', 3], ['paleYellow', 1.4], ['peach', 1.1]],
   'marina|white': [['white', 5], ['cream', 2.5], ['blueGrey', 1.5], ['sand', 1]],
@@ -228,10 +228,11 @@ function pickArch(b, n, totalH, flH, store) {
       A.clad = r3 < 0.24;
       break;
     case 'apartment':
-      if (store) { if (r1 < 0.45 && floors >= 4) A.cut = 0.24 + 0.1 * r2; }
-      else if (r1 < 0.24 && floors >= 4) A.pilotis = true;
-      else if (r1 < 0.46 && floors >= 4) A.cut = 0.22 + 0.12 * r2;
-      else if (r1 < 0.7) A.stair = true;
+      if (store) { if (r1 < 0.5 && floors >= 4) { A.cut = 0.3 + 0.14 * r2; A.upFloors = r3 < 0.4 ? 2 : 1; } }
+      else if (r1 < 0.26 && floors >= 4) A.pilotis = true;
+      else if (r1 < 0.5 && floors >= 4) { A.cut = 0.3 + 0.14 * r2; A.upFloors = r3 < 0.4 ? 2 : 1; }
+      else if (r1 < 0.78) A.stair = true;
+      A.tileRoof = quad && floors <= 5 && ROLL(b.id, 4) < 0.18;   // שיכון נמוך עם גג רעפים
       A.clad = !A.pilotis && r3 < 0.36;
       A.roofRoom = true;
       break;
@@ -405,6 +406,7 @@ function buildOne(b, env) {
   // הטיפוס
   const A = pickArch(b, n, totalH, st.flH, store);
   if (A.flat) roof = 'flat';
+  if (A.tileRoof) { roof = 'hip'; A.roofRoom = false; A.stair = false; }
   if (A.gable && roof === 'hip') roof = 'gable';
   if (b.style === 'stone' && A.gable && roof === 'flat' && rr < 0.4 && n === 4) roof = 'gable';
   // צלע הנסיגה: הפונה לרחוב (מרפסת הגג לרחוב), אחרת הארוכה
@@ -429,6 +431,8 @@ function buildOne(b, env) {
   if (groundH && wallH - groundH < st.flH) { groundH = store ? groundH : 0; A.pilotis = false; A.lobby = false; }
   // חיפוי אבן בקומת הקרקע — דגל בשיידר (ex + 20), בלי לפצל קירות
   const cladEx = A.clad && kind === K.PUNCHED && !store && !A.pilotis ? 20 : 0;
+  // עמודות בצבע מבטא (בשיידר, ex + 40) — חלק מהשיכונים ומבנייני המרינה
+  const accEx = kind === K.PUNCHED && ((b.style === 'apartment' && ROLL(b.id, 5) < 0.5) || (b.style === 'white' && ROLL(b.id, 5) < 0.2)) ? 40 : 0;
   // גובה הנסיגה: מספר שלם של קומות מעל קומת הקרקע
   let midTop = top;
   if (ringTop !== ring) {
@@ -440,7 +444,7 @@ function buildOne(b, env) {
   const plinthCol = mixCol(base, [0.35, 0.33, 0.3], 0.35);
   const stoneCol = b.style === 'stone' ? mixCol(base, [0.42, 0.36, 0.28], 0.28) : col(pick(PAL.jerusalem, hash1(b.id * 83 + 1)));
   void stoneCol;
-  const upEx = (wk) => (wk === K.PUNCHED ? ex + 10 : ex);
+  const upEx = (wk) => (wk === K.PUNCHED ? ex + 10 + accEx : ex);
   const gSeg = new Array(n).fill(0);   // לכל צלע: גובה קטע הקרקע הנפרד (לרצף הקומות בגוש העליון)
   // הקירות של הגוש התחתון
   for (let i = 0; i < n; i++) {
@@ -477,7 +481,7 @@ function buildOne(b, env) {
       if (y0 - yb > 0.05) wall(gf, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
       wall(gf, a, c, y0 + groundH, midTop, 0, midTop - y0 - groundH, bays, base, up);
     } else {
-      const ce = wk === K.PUNCHED ? cladEx : 0;
+      const ce = wk === K.PUNCHED ? cladEx + accEx : 0;
       wall(g, a, c, y0, midTop, 0, midTop - y0, bays, base, [wk, seed + i * 13, st.flH, ex + ce]);
       wall(gf, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, [wk, seed + i * 13, st.flH, ex + ce]);
     }
@@ -503,7 +507,7 @@ function buildOne(b, env) {
       const bays = Math.max(1, Math.round(L / st.bay));
       const wk = L < 1.6 ? K.PLAIN : kind;
       const vBase = gSeg[i] || 0;
-      const pp = [wk, seed + i * 13, st.flH, vBase ? upEx(wk) : ex];
+      const pp = [wk, seed + i * 13, st.flH, vBase ? upEx(wk) : ex + (wk === K.PUNCHED ? accEx : 0)];
       const v0 = midTop - y0 - vBase;
       wall(g, a, c, midTop, top, v0, v0 + top - midTop, bays, base, pp);
       wall(gf, a, c, midTop, top, v0, v0 + top - midTop, bays, base, pp);
@@ -594,8 +598,8 @@ function pilotisFloor(g, gf, ring, y0, gH, base, seed, streetWall) {
   for (let i = 0; i < n; i++) {
     const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
     const lobby = i === streetWall || i === (streetWall + 2) % n;
-    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 1] : [K.PLAIN, 0, 3, 0];
-    const cc = lobby ? mixCol(base, [0.2, 0.22, 0.25], 0.4) : back;
+    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 0] : [K.PLAIN, 0, 3, 0];
+    const cc = lobby ? col('#3A4A56') : back;
     wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
     wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
     // תקרת הקומה (פונה למטה) בין הקיר החיצוני לפנימי
@@ -858,7 +862,7 @@ function details(g, info, env) {
   if (A.pilotis) pilotisCols(g, ring, y0, gH, base);
   // פרגולה ליד חדר היציאה לגג (בתים מודרניים) וארובה בבתים עם רעפים
   const rY = info.roofY != null ? info.roofY : top;
-  if (b.style === 'house' && roof === 'flat' && A.roofRoom) pergola(g, ringTop, rY, seed);
+  if (b.style === 'house' && roof === 'flat' && A.roofRoom && hash1(b.id * 151 + 3) < 0.5) pergola(g, ringTop, rY, seed);
   if ((roof === 'hip' || roof === 'gable') && (b.style === 'house' || b.style === 'villa' || b.style === 'fisher') && hash1(b.id * 43 + 2) < 0.35) {
     const [qx, qz] = centroid(ringTop), p = ringTop[1];
     g.box(qx + (p[0] - qx) * 0.35, top, qz + (p[1] - qz) * 0.35, 0.7, 0.7, info.roofTop - top + 0.6, 0, mixCol(base, [0.6, 0.5, 0.45], 0.3), [K.PLAIN, 0, 3, 0], { topCol: col('#3a3633') });
@@ -1028,9 +1032,9 @@ function entrance(g, info, env) {
     if (tall) for (const u of [-cw * 0.3, cw * 0.3]) { const a1 = P(u - 0.3, cd * 0.4), a2 = P(u + 0.3, cd * 0.4), b2 = P(u + 0.3, cd * 0.7), b1 = P(u - 0.3, cd * 0.7); quadDir(g, [a1[0], cy - 0.02, a1[1]], [a2[0], cy - 0.02, a2[1]], [b2[0], cy - 0.02, b2[1]], [b1[0], cy - 0.02, b1[1]], false, lampC, [K.LAMP, 0, 3, 0]); }
   }
   // מנורת קיר ליד הדלת (בלילה זוהרת)
-  if (!tall) { const lw = ind ? 0.25 : 0.09, lh = ind ? 0.22 : 0.28, ly = y0 + dh - 0.35, u = w / 2 + 0.42; wall(g, P(u - lw, 0.16), P(u + lw, 0.16), ly, ly + lh, 0, 1, 1, lampC, [K.LAMP, 0, 3, 0]); const a1 = P(u - lw, 0.02), a2 = P(u + lw, 0.02), b2 = P(u + lw, 0.16), b1 = P(u - lw, 0.16); quadDir(g, [a1[0], ly, a1[1]], [a2[0], ly, a2[1]], [b2[0], ly, b2[1]], [b1[0], ly, b1[1]], false, lampC, [K.LAMP, 0, 3, 0]); }
+  if (!tall) { const lw = ind ? 0.25 : 0.09, lh = ind ? 0.22 : 0.28, ly = y0 + dh - 0.35, u = w / 2 + 0.42; wall(g, P(u - lw, 0.12), P(u + lw, 0.12), ly, ly + lh, 0, 1, 1, lampC, [K.LAMP, 0, 3, 0]); }
   // מדרגה
-  if (!ind) slab(g, P, -w / 2 - 0.35, w / 2 + 0.35, 0.02, 0.87, y0 - 0.15, 0.15, col('#BDB6AA'), false);
+  if (!ind) { const a1 = P(-w / 2 - 0.35, 0.02), a2 = P(w / 2 + 0.35, 0.02), b2 = P(w / 2 + 0.35, 0.87), b1 = P(-w / 2 - 0.35, 0.87); quadDir(g, [a1[0], y0, a1[1]], [a2[0], y0, a2[1]], [b2[0], y0, b2[1]], [b1[0], y0, b1[1]], true, col('#BDB6AA'), [K.PLAIN, 0, 3, 0]); }
   // שלט מספר הבית (כחול, כמו בעיר אמיתית) — מגורים
   if (!tall && !ind) wall(g, P(-w / 2 - 0.72, 0.03), P(-w / 2 - 0.38, 0.03), y0 + 1.9, y0 + 2.12, 0, 1, 1, col('#1F4E9A'), [K.PLAIN, 0, 3, 0]);
   void q;
@@ -1049,8 +1053,8 @@ function pergola(g, ring, top, seed) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const at = (u, v) => [x + u * c - v * s, z + u * s + v * c];
   for (const [u, v] of [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]]) { const q = at(u, v); g.box(q[0], top, q[1], 0.12, 0.12, 2.4, ang, wc, [K.PLAIN, 0, 3, 0], { noTop: true }); }
-  for (let k = 0; k < 6; k++) {
-    const v = -D / 2 + (k + 0.5) * D / 6, a1 = at(-W / 2 - 0.2, v - 0.05), a2 = at(W / 2 + 0.2, v - 0.05), b2 = at(W / 2 + 0.2, v + 0.05), b1 = at(-W / 2 - 0.2, v + 0.05), y = top + 2.5;
+  for (let k = 0; k < 4; k++) {
+    const v = -D / 2 + (k + 0.5) * D / 4, a1 = at(-W / 2 - 0.2, v - 0.05), a2 = at(W / 2 + 0.2, v - 0.05), b2 = at(W / 2 + 0.2, v + 0.05), b1 = at(-W / 2 - 0.2, v + 0.05), y = top + 2.5;
     quadDir(g, [a1[0], y, a1[1]], [a2[0], y, a2[1]], [b2[0], y, b2[1]], [b1[0], y, b1[1]], true, wc, [K.PLAIN, 0, 3, 0]);
     quadDir(g, [a1[0], y - 0.1, a1[1]], [a2[0], y - 0.1, a2[1]], [b2[0], y - 0.1, b2[1]], [b1[0], y - 0.1, b1[1]], false, wc, [K.PLAIN, 0, 3, 0]);
   }

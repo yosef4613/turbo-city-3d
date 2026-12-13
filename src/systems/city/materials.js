@@ -93,8 +93,11 @@ if (fKind == 1.0 || fKind == 4.0) {
   // חלונות בודדים (מגורים, אבן, לבן, דייגים): רוחב לפי fract(ex), וריאנט לפי floor(ex): 0 חווה, 1 אבן/תריסים, 2 מגורים/תריס גלילה.
   // ex >= 10 — קטע קיר מעל חנויות (בלי יסוד/לכלוך תחתון; קומה 0 כאן היא כבר קומה א׳)
   // ex >= 20 — חיפוי אבן בקומת הקרקע (r3-buildings-gfx; בלי לפצל את הקיר לשני קטעים)
-  float clad = step(19.5, ex);
-  float exC = ex - clad * 20.0;
+  // ex >= 40 — עמודות מפרצים בצבע מבטא (r3-buildings-gfx: שיכונים שונים זה מזה בלי משולשים נוספים)
+  float accent = step(39.5, ex);
+  float exA = ex - accent * 40.0;
+  float clad = step(19.5, exA);
+  float exC = exA - clad * 20.0;
   float upper = step(9.5, exC);
   float exb = exC - upper * 10.0;
   float ww = (fKind == 4.0) ? 0.5 : mix(0.30, 0.62, fract(exb));
@@ -120,6 +123,13 @@ if (fKind == 1.0 || fKind == 4.0) {
     float blockV = h21(floor(st2) + vec2(seed, 3.0));
     float fade = 1.0 - smoothstep(0.25, 0.6, max(aa2.x, aa2.y));
     base *= mix(1.0, (0.92 + 0.13 * blockV) * (1.0 - 0.2 * joint), fade);
+  }
+  if (accent > 0.5) {
+    float ac = h21(vec2(bH * 71.0, 4.0));
+    vec3 accC = ac < 0.3 ? vec3(0.70, 0.42, 0.31) : ac < 0.55 ? vec3(0.50, 0.58, 0.64) : ac < 0.8 ? vec3(0.60, 0.65, 0.50) : vec3(0.62, 0.58, 0.52);
+    float period = 3.0 + floor(h21(vec2(bH * 13.0, 6.0)) * 3.0);
+    float isAcc = step(mod(col + floor(bH * 7.0), period), 0.5);
+    base = mix(base, accC * (0.92 + 0.14 * pn), isAcc);
   }
   // חיפוי אבן ירושלמית בקומת הקרקע: גוון אבן לבניין ונדבכים עם מישקים (דועכים במרחק)
   if (clad > 0.5 && flr < 0.5 && f.y >= 0.0) {

@@ -43,7 +43,8 @@ for (const s of SHOTS.filter((x) => !only.length || only.includes(x.id))) {
     const T = window.__TC3D;
     if (s.cam) {
       const [x, y, z, lx, ly, lz] = s.cam;
-      T.api('player').teleport(x, z, 0);
+      const dl = Math.hypot(lx - x, lz - z) || 1;
+      T.api('player').teleport(x - (lx - x) / dl * 30, z - (lz - z) / dl * 30, Math.atan2(lz - z, lx - x));   // הרכב מאחורי המצלמה
       const gy = T.api('world').heightAt(x, z) || 0, gly = T.api('world').heightAt(lx, lz) || 0;
       T.api('render').setCameraOverride({ x, y: gy + y, z, lx, ly: gly + ly, lz, fov: s.fov });
       for (let i = 0; i < 40; i++) { T.step(2); await new Promise((r) => setTimeout(r, 30)); }
