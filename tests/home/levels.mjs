@@ -151,6 +151,7 @@ try {
     T.input.tap('action'); T.step(4);
     const inside = H.inside(), st = H.stats(), ctrl = P.controlEnabled();
     const w0 = H.interior().walker;
+    const wk = H.walker(); const wkOk = !!(wk && wk.house === 'player' && Number.isFinite(wk.eyeY) && wk.climbing === null && wk.free(wk.x, wk.z) === true && wk.free(wk.x + 500, wk.z) === false);
     T.input.hold('up'); T.step(60); T.input.release('up'); T.step(1);
     const w1 = H.interior().walker;
     const toBed = H.goToAction('sleep'); T.step(2);
@@ -162,10 +163,11 @@ try {
     const tod = T.state().tod, ev = T.events(30).map((e) => e.type);
     const x = H.exit(); T.step(3);
     const p = P.position();
-    return { near, pr, inside, st, ctrl, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
+    return { near, pr, inside, st, ctrl, wkOk, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
   });
   ok('בדלת: הנחיה "להיכנס הביתה", E — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.near && JSON.stringify(d.pr || '').includes('להיכנס הביתה') && d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
   ok('הולכים בפנים', d.walked > 0.8, d.walked.toFixed(2));
+  ok('api: home.walker() — מצב ההולך ובדיקת חסימה (למצלמה המשותפת)', d.wkOk);
   ok('ליד המיטה: "לישון", E → חלון שינה', d.toBed && JSON.stringify(d.prBed || '').includes('לישון') && d.choice, JSON.stringify(d.prBed));
   ok('"לנוח שעתיים": 14:00 → 16:00 ונשמר', d.r && Math.abs(d.tod - 16) < 0.1 && d.ev.includes('home:slept') && d.ev.includes('core:saved'), `tod=${d.tod}`);
   ok('יציאה: בדלת, עם שליטה, הפנים משוחרר', d.x && d.out && d.atDoor < 1.5 && d.ctrl2 && d.interiorAfter === 0, JSON.stringify({ at: d.atDoor, i: d.interiorAfter }));

@@ -352,6 +352,17 @@ export function createHouse8(env) {
       walker.place(p[0], p[1], ff, Number.isFinite(yaw) ? yaw : walker.st.yaw);
       return true;
     },
+    // להולך / למצלמה המשותפת (מכונה 39): מצב ההולך בעולם, ובדיקת חסימה (קירות, רהיטים, דלתות, חורי מדרגות) בקומה
+    walker() {
+      if (!inside || !walker) return null;
+      const st = walker.st, ox = cfg.origin[0], oz = cfg.origin[1];
+      return {
+        house: 'player', f: st.f, floors: I.nf, x: ox + st.x, z: oz + st.z, y: Y0 + st.h, eyeY: Y0 + st.eyeY, yaw: st.yaw, pitch: st.pitch, speed: st.speed,
+        climbing: st.climb ? { dir: st.climb.s.dir, t: Math.min(1, st.climb.t / st.climb.sec) } : null,
+        floorY: I.floors.map((q) => Y0 + q.y0),
+        free: (X, Z, f = st.f) => walker.free(f, X - ox, Z - oz),
+      };
+    },
     // לבדיקות: עולים במהלך f וחוזרים (אנימציית הטיפוס, בצעדים מדומים) — true אם הגענו לקומה f+1 וחזרה ל-f
     stairsTest(f) {
       if (!inside || !walker) return false;

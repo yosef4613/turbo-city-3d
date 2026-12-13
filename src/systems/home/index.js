@@ -517,6 +517,8 @@ export default function create() {
       interior: () => (house8 ? house8.interior() : null),
       goToAction: (k) => (house8 ? house8.goToAction(k) : null),
       stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
+      // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
+      walker: () => (house8 ? house8.walker() : null),
       // ---- בית השכן (הבית של יוסף, הנביאים 5) — ביקור בלבד ----
       neighbor: {
         poi: () => (doorOut ? poiObj() : null),
