@@ -54,6 +54,7 @@
 - `start.time` (רשות): ‏`dawn` / `morning` / `noon` / `evening` / `night` — המשחק מקדם את השעון אם צריך. `start.weather` (רשות): ‏`storm` / `storm_ending` — מזג האוויר בזמן המשימה.
 - `requireMoney` (רשות) — המשימה לא נפתחת עד שיש לשחקן הסכום.
 - `reward` — מה השחקן מקבל בסיום (מוצג במסך הסיום). `done` — הפעולות שרצות בסיום (ושם גם השורות של סוף המשימה).
+- `roadblock` (רשות) — מחסום אמיתי בעולם לכל אורך המשימה: `{x, z, heading, count, gap, car}` — ניידות חונות לרוחב הכביש (m23: "הגשר לאי סגור"). נמחקות בסוף המשימה.
 - `fail` (רשות) — שורות כשהמשימה נכשלת; אחרי כישלון אפשר לנסות שוב מתחילת המשימה (או מהשלב האחרון — החלטה של מנוע המשימות).
 
 ## שלב
@@ -76,13 +77,13 @@
 | `drive_to` | `poi` או `at`, `radius`, (`timeLimit`) | השחקן בתוך הרדיוס |
 | `deliver` | `pickup`, `dropoff`, `cargo` (טקסט, או `passenger` / `patient` / `tow`), `time`, (`fragile`, `maxDamage`, `blockers`) | המטען הגיע ליעד בזמן ובנזק המותר. `cargo: "tow"` — גרירה; `passenger`/`patient` — נוסע במושב |
 | `race` | `route` (רשימת מקומות — נקודות ביקורת לפי הסדר), `laps`, `rivals` [{`char`, `car`/`boat`, `skill` 0–1, `label`}], `mustWin`, (`timeTarget`, `boat`) | חציית הקו — ראשון (`mustWin`) או מתחת ל-`timeTarget` |
-| `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`, `flee` (`"alleys"` — בורח בסמטאות ובכבישים הצרים)}; `maxDistance` | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
-| `follow` | `target` {`car`, `route`, `char`}, `minDist`, `maxDist`, `detectTime` | המטרה הגיעה לסוף המסלול. נכשל אם קרוב מ-`minDist` יותר מ-`detectTime` שניות, או רחוק מ-`maxDist` |
+| `chase` | `mode`: ‏`escape` (לברוח) / `pursue` (לרדוף); `stars` (1–5, משטרה); `until`: ‏`lose_stars` / `stop` / `reach`; `target` {`car`/`boat`, `route`, `spawnNear`, `flee` (`"alleys"` — בורח בסמטאות ובכבישים הצרים)}; `maxDistance`; `startDist` (pursue: המטרה מחכה עד שהשחקן קרוב מזה, ברירת מחדל 150 מ'; "רחוק מדי" נספר רק אחרי היציאה) | escape — הכוכבים נעלמו (או הגעה ל-`poi` ב-`reach`); pursue — המטרה נעצרה. נכשל אם המרחק > `maxDistance` |
+| `follow` | `target` {`car`, `route`, `char`}, `minDist`, `maxDist`, `detectTime`, `sayAt` ([{`near` מקום, `r` רדיוס \| `at` 0–1 מהמסלול, `say` שורות}] — שורה כשהשחקן מגיע למקום) | המטרה הגיעה לסוף המסלול. נכשל אם קרוב מ-`minDist` יותר מ-`detectTime` שניות, או רחוק מ-`maxDist` |
 | `collect` | `items` [{`id`, `poi` או x/z, `label`, `say`}], (`time`, `onFoot`, `winch`) | כל הפריטים נאספו |
 | `stunt` | `at`, `minSpeed` (קמ"ש), `landAt` (מקום + `radius`), או `minDist` (מטרים) | קפיצה שעומדת בתנאים |
 | `boat_to` | `poi`, `radius`, `boat`, (`waves`: ‏`calm`/`storm`, `maxDamage`) | הגעה בסירה |
 | `talk` | `kind`, `lines` | כל השורות הוצגו |
-| `wait_time` | `seconds` או `until` (`night` …), (`skippable`, `at`) | הזמן עבר (מותר לנהוג בינתיים) |
+| `wait_time` | `seconds` או `until` (`night` …), (`skippable`, `at`, `radius` — ברירת מחדל 18, `installTo` — ב-`minigame: install`: תפקיד הרכב שמקבל את השדרוג) | הזמן עבר (מותר לנהוג בינתיים) |
 
 ## פעולות (בשדה `done` ובשדות `onDone`)
 | do | שדות | מה עושה |

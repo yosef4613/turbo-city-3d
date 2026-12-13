@@ -24,6 +24,7 @@ import { createSfx } from './lib/mixer.js';
 import { ONE, LOOP } from './lib/sfxlib.js';
 import { registerMore } from './sfx_more.js';
 import { createRadio } from './radio.js';
+import { createComposer } from './lib/composer.js';
 import { createVoices, readTime } from './voices.js';
 import { createCars } from './cars.js';
 import { createAmbience } from './ambience.js';
@@ -66,6 +67,7 @@ export default function create() {
   let mode = 'play', driving = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0 };
+  const placed = new Map(); // placeMusic: ידית → { g, player }
   const envBox = { env: null };
 
   const P = () => ctx.api('player'), V = () => ctx.api('vehicles'), W = () => ctx.api('world'), Rn = () => ctx.api('render');
@@ -530,6 +532,25 @@ export default function create() {
       return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
     },
     stop(handle) { loops.delete(handle); },
+    /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
+     *  מתנגנת חיה בערוץ המוזיקה; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
+    placeMusic(key, o = {}) {
+      if (!A || A.ac.state !== 'running' || !o.spec) return null;
+      api.stopMusic(key);
+      const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
+      const comp = createComposer(A.ac, { dest: g, vol: 0.85 });
+      if (!comp.ensure()) { try { g.disconnect(); } catch (e) { /* */ } return null; }
+      const player = comp.playNow(o.spec, { len: o.spec.len });
+      placed.set(key, { g, player });
+      return key;
+    },
+    musicVolume(key, v) { const p = placed.get(key); if (p && A) p.g.gain.setTargetAtTime(Math.max(0, Math.min(1, +v || 0)), A.ac.currentTime, 0.25); },
+    stopMusic(key) {
+      const p = placed.get(key); if (!p) return;
+      placed.delete(key);
+      try { if (A) p.g.gain.setTargetAtTime(0, A.ac.currentTime, 0.3); } catch (e) { /* */ }
+      setTimeout(() => { try { p.player.stop(); p.g.disconnect(); } catch (e) { /* */ } }, 1500);
+    },
     engine(vid, q = {}) { if (A && cars) cars.manual(vid, { rpm: +q.rpm || 900, load: q.load ?? 0.5, gear: q.gear || 1, slip: q.slip || 0, kmh: q.kmh, nitro: q.nitro || 0 }, A.ac.currentTime); },
     unlock,
     /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */

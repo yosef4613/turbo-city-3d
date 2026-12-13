@@ -129,6 +129,7 @@
        {"id": "m17.08", "char": "shuki", "text": "אה, זה. שמעתי על זה פעם."}
       ]
      },
+     "failSayReason": "spotted",
      "failSay": {
       "kind": "call",
       "lines": [
@@ -188,7 +189,7 @@
      "type": "chase",
      "hint": "ברח מהמשטרה עד שהכוכבים נעלמים",
      "mode": "escape",
-     "stars": 3,
+     "stars": 2,
      "until": "lose_stars",
      "say": {
       "kind": "call",
@@ -356,7 +357,8 @@
      "route": [
       {"x": 860, "z": 1160, "approx": true, "near": "marina", "label": "מצוף 1"},
       {"x": 640, "z": 1760, "approx": true, "near": "island_bridge", "label": "מצוף 2"},
-      {"x": 560, "z": 2450, "approx": true, "near": "shipwreck_site", "label": "מצוף 3"},
+      {"x": 700, "z": 2150, "approx": true, "near": "island_bridge", "label": "מצוף 3 — מזרחית לאי"},
+      {"x": 560, "z": 2450, "approx": true, "near": "shipwreck_site", "label": "מצוף 4"},
       "shipwreck_site"
      ],
      "laps": 1,

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import '../ui/theme.css';
 import './showroom.css';
-import { mkInfo, PRIVATE, SERVICE, BOATS, PALETTE } from '../systems/vehicles/specs.js';
+import { mkInfo, BOATS, PALETTE, TYPES, CATS, CAT_NAMES, catOf } from '../systems/vehicles/specs.js';
 import { createStage } from './stage.js';
 import { createCar } from './car.js';
 
@@ -37,6 +37,7 @@ const S = {
 };
 if (!mkInfo(S.m)) S.m = 'sedan';
 let car = null;
+const gallery = [];
 
 function defaultColor(type) {
   const info = mkInfo(type);
@@ -98,7 +99,9 @@ const ui = (() => {
   const btn = (row, label, on, title2) => { const b = el('button', 'sr-btn', label); if (title2) b.title = title2; b.onclick = on; row.appendChild(b); return b; };
 
   const models = [];
-  for (const [name, list] of [['פרטיים', PRIVATE], ['שירות', SERVICE], ['סירות', BOATS]]) {
+  // r3-car-types: כל הדגמים לפי קבוצות (עירוניות, משפחתיות, שטח, …, שירות), ואחריהן הסירות
+  const groups = CATS.map((c) => [CAT_NAMES[c], TYPES.filter((t) => catOf(t) === c)]).filter((g) => g[1].length);
+  for (const [name, list] of [...groups, ['סירות', BOATS]]) {
     const r = sec(name);
     for (const t of list) { const b = btn(r, mkInfo(t).name, () => { S.m = t; S.c = null; rebuild(); aimView(S.v); }); b.dataset.k = t; models.push(b); }
   }
@@ -184,6 +187,7 @@ function tick() {
   if (S.auto) { const a = dt * 0.25, p = camera.position.clone().sub(controls.target); p.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); camera.position.copy(controls.target).add(p); }
   controls.update();
   if (car) car.update(t, lightState());
+  for (const g of gallery) g.update(t, lightState());
   stage.render(dt);
 }
 let raf = 0;
@@ -207,6 +211,31 @@ window.__showroom = {
     ui.sync();
     await frames(o.frames || 3);
     return true;
+  },
+  // גלריה: כמה דגמים יחד על הרצפה (צילום "אולם עם 12 דגמים") — שורות של cols, הרכב הנוכחי מוסתר
+  async grid(list, o = {}) {
+    for (const g of gallery) { scene.remove(g.grp); g.dispose(); }
+    gallery.length = 0;
+    if (!list || !list.length) { if (car) car.grp.visible = true; await frames(2); return 0; }
+    if (car) car.grp.visible = false;
+    const cols = o.cols || 4, dx = o.dx || 6.2, dz = o.dz || 7.5;
+    list.forEach((m, i) => {
+      const inf = mkInfo(m);
+      if (!inf) return;
+      const c = createCar(m, (o.colors && o.colors[i]) || defaultColor(m), 0, stage.env());
+      const r = Math.floor(i / cols), k = i % cols;
+      c.grp.position.set((k - (cols - 1) / 2) * dx, 0, (r - (Math.ceil(list.length / cols) - 1) / 2) * dz);
+      c.grp.rotation.y = o.yaw != null ? o.yaw : -0.6;
+      scene.add(c.grp);
+      gallery.push(c);
+    });
+    const rows = Math.ceil(list.length / cols);
+    const W = cols * dx, D = rows * dz;
+    camera.position.set(W * 0.05, Math.max(W, D) * 0.62, -D * 0.95 - 4);
+    controls.target.set(0, 0.4, D * 0.05);
+    controls.update();
+    await frames(o.frames || 4);
+    return gallery.length;
   },
   state: () => ({ ...S, tris: car ? car.tris() : 0, views: VIEWS.length }),
   tris: () => (car ? car.tris() : 0),
