@@ -36,7 +36,14 @@ view = createInteriorView(ctx, { toWorld: (x, y, z, out) => out.set(OX + x, G + 
 // בחומר של המבנה (onBeforeCompile, אחרי ה-varying vLoc): patchOccluder(sh);  ומפתח התוכנית + OCC_KEY
 ```
 - `segBoxBlock(segs, boxes, r)` — חסימה גנרית לקטעי קיר `[ax,az,bx,bz,t]` ולמלבנים מסובבים (`{x,z,hw,hd,c,s,top}`); מלבן בלי `top` לא חוסם את המצלמה, קטע דק (מעקה) — לא חוסם.
-- **בית 8 הרמות (`walker8.js`):** `y` = גובה הרצפה החלק של ההולך (`eyeY − EYE`), `ceiling` לפי הרמה, `floor` מהמשטחים — בדיוק כמו בבית הנוכחי (`makeView` ב-`home/index.js`).
+- **בית 8 הרמות (`walker8.js`, r3-home8 — `home.walker()` ו-`free(X, Z, f)`):** המיפוי לשלב 2:
+  ```js
+  const w = home.walker(); // {floor, x, z, y, eyeY, yaw, pitch, climbing, floorY}
+  view.frame({ x: w.x, z: w.z, y: w.floorY ?? w.y, eyeY: w.eyeY, yaw: w.yaw, pitch: w.pitch, speed: w.speed, run: 0, seated: false }, dt);
+  // block: (X, Z, Y) => !free(X, Z, w.floor) — אם free כולל רהיטים נמוכים, עדיף גרסה של קירות בלבד למצלמה
+  ```
+  המדרגות: `view` מחשב את מהירות העלייה מהשינוי ב-`y` (אנימציית הטיפוס של `player.puppet`); אפשר גם להעביר `climbing.dir` ישירות.
+  התקרה: `ceiling` לפי הקומה של ההולך (ומעל חור המדרגות — הקומה שמעל).
 
 ## בדיקות
 - **חדש:** `tests/player/interior_cam.mjs` — 22/22. בכל מבנה: יוסף בפריים (הקרנה של הראש והחזה + השוואת פיקסלים עם/בלי הדמות), המצלמה לא בתוך קיר ומתחת לתקרה, ליד הדלת (קיר מאחור) מתקרבת, בחדר פתוח 2.2–3 מ' בגובה 1.7–2.1, קומת הקרקע בבית (אחרי המדרגות), C → גוף ראשון (הדמות מוסתרת, נשמר) → מאחור, יציאה מחזירה את מצלמת החוץ (בלי "בובה", הדמות בשכבה הרגילה), אין שגיאות. `--shots` — צילומים ב-`docs/v2/shots/interior_cam/`.
