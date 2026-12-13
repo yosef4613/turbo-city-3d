@@ -239,7 +239,7 @@
    "giver": "shabtai",
    "summary": "שבתאי מתקן את המנגנון של המגדלור. יוסף מביא באמצע הלילה את החלק האחרון — גלגל השיניים הראשי.",
    "start": {"after": ["m27"], "delay": 20, "time": "night"},
-   "roadblock": {"x": 760, "z": 2043.5, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
+   "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
    "intro": {
     "kind": "call",
     "lines": [
