@@ -1,6 +1,7 @@
 // בקרות משותפות (מחוון, מתג, בורר) ולוח ההגדרות — אותו לוח בתפריט ההפסקה ובאפליקציית ההגדרות בטלפון.
 // כל שינוי עובר דרך ctx.settings.set (→ settings:changed), כך ש-render ו-audio מגיבים בעצמם.
 import { h, clamp } from './dom.js';
+import { KEY_GROUPS } from './help/keys.js';
 
 /** מחוון 0..1 (או min..max): גרירה בעכבר, חצים ימינה/שמאלה כשהוא בפוקוס */
 export function slider(value, { min = 0, max = 1, step = 0.05, fmt, onChange }) {
@@ -67,22 +68,8 @@ function row(label, sub, ctl, adj, act) {
   return r;
 }
 
-export const KEY_LIST = [
-  ['נסיעה קדימה / אחורה', ['W', 'S'], ['↑', '↓']],
-  ['היגוי', ['A', 'D'], ['←', '→']],
-  ['בלם יד · קפיצה ברגל', ['רווח']],
-  ['ניטרו · ריצה', ['Shift']],
-  ['כניסה ויציאה מרכב', ['F'], ['Enter']],
-  ['פעולה במשימה', ['E']],
-  ['צופר', ['H']],
-  ['מצלמה (3 מרחקים)', ['C']],
-  ['מבט לאחור', ['Q']],
-  ['החלפת תחנת רדיו', ['R']],
-  ['מפת העיר', ['M']],
-  ['הטלפון', ['P'], ['Tab']],
-  ['הפסקה', ['Esc']],
-  ['בחירה בתפריט', ['↑', '↓'], ['Enter']],
-];
+// המקשים — מקור אחד לכל המשחק (help/keys.js): מסך F1, השורה הקבועה וכרטיס המשימה
+export { KEY_LIST } from './help/keys.js';
 
 /** לוח ההגדרות: sections → [{id, name, icon, build()}] */
 export function settingsSections(U) {
@@ -132,11 +119,13 @@ export function settingsSections(U) {
       row('יחידות מהירות', null, [un.el], (d) => un.nudge(-d)),
     ];
   };
+  const keycaps = (a, b) => h('div', { class: 'kc' }, ...a.map((k) => h('span', { class: 'keycap', text: k })), b ? h('span', { class: 'or', text: ' / ' }) : null, ...(b || []).map((k) => h('span', { class: 'keycap', text: k })));
   const keys = () => [
-    h('h3', { text: 'מקשים' }), h('p', { text: 'המקשים לפי המיקום במקלדת — עובדים גם כשהמקלדת בעברית.' }),
-    h('div', { class: 'keys-grid' }, ...KEY_LIST.map(([label, a, b]) => h('div', { class: 'row' },
-      h('div', { class: 'lab', text: label }),
-      h('div', { class: 'kc' }, ...a.map((k) => h('span', { class: 'keycap', text: k })), b ? h('span', { class: 'or', text: ' / ' }) : null, ...(b || []).map((k) => h('span', { class: 'keycap', text: k })))))),
+    h('h3', { text: 'מקשים' }), h('p', { text: 'המקשים לפי המיקום במקלדת — עובדים גם כשהמקלדת בעברית. F1 — כל המקשים וההוראות, בכל רגע במשחק.' }),
+    ...KEY_GROUPS.flatMap(([title, , rows]) => [
+      h('h4', { class: 'keys-h', text: title }),
+      h('div', { class: 'keys-grid' }, ...rows.map(([label, a, b]) => h('div', { class: 'row' }, h('div', { class: 'lab', text: label }), keycaps(a, b)))),
+    ]),
   ];
   return [
     { id: 'sound', name: 'קול', icon: 'volume', build: sound },

@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "note": "קריירת המשלוחים (src/systems/missions/jobs/delivery.js). מהמשחק הקודם (parts/039_B2_D4_B1_p462 ‏MISSION_DEFS, ‏040 updateRouteMission, ‏074v_econ ‏ECON_PRO/econOnPay): סבבים של כמה תחנות בסדר קבוע, השכר לפי זמן (rate × 0.7 × הזמן), 5 דרגות (0/300/900/2000/4000 XP, ‏+5% לדרגה), 'משימה מיוחדת' בכל דרגה — בלי פגיעה, פי 2. החנויות — מותגי העיר (quarry/brands, ‏logo). fragile 0..1 — רגישות החבילה למכות ולנהיגה פרועה. timeMul — זמן קצר יותר למשלוח דחוף/חם. to — יעד קבוע (POI), אחרת דלת ברחוב.",
+  "perRank": [1, 1, 2, 3, 4],
+  "legDist": { "first": [550, 1900], "next": [300, 1100] },
+  "time": { "base": 60, "perMeter": 0.09, "handoff": 35, "minLeg": 70 },
+  "pay": {
+    "fragileFloor": 0.3,
+    "sturdyFloor": 0.75,
+    "late": 0.6,
+    "routeBonus": 0.1,
+    "special": 2,
+    "fallbackBase": 120,
+    "fallbackPerMeter": 0.08
+  },
+  "shops": [
+    { "id": "market", "brand": "market", "poi": "old_town_market", "slot": 0, "goods": ["spices", "eggs"] },
+    { "id": "shibolet", "brand": "shibolet", "poi": "old_town_market", "slot": 1, "goods": ["eggs", "groceries"] },
+    { "id": "flowers", "brand": "flowers", "poi": "city_square", "slot": 0, "goods": ["flowers"] },
+    { "id": "cafe", "brand": "cafe", "poi": "city_square", "slot": 1, "goods": ["cake", "cookies"] },
+    { "id": "eyes", "brand": "eyes", "poi": "city_square", "slot": 2, "goods": ["glasses"] },
+    { "id": "post", "brand": "post", "poi": "city_hall", "slot": 0, "goods": ["docs", "keys", "parcel"] },
+    { "id": "bay", "brand": "bay", "poi": "city_hall", "slot": 1, "goods": ["docs"] },
+    { "id": "antenna", "brand": "antenna", "poi": "mall", "slot": 0, "goods": ["laptop", "camera"] },
+    { "id": "dept", "brand": "dept", "poi": "mall", "slot": 1, "goods": ["glass", "parcel"] },
+    { "id": "table", "brand": "table", "poi": "promenade", "slot": 0, "goods": ["pizza"] },
+    { "id": "icecream", "brand": "icecream", "poi": "promenade", "slot": 1, "goods": ["icecream"] },
+    { "id": "vine", "brand": "vine", "poi": "hospital", "slot": 0, "goods": ["meds"] },
+    { "id": "garage", "brand": "garage", "poi": "mega_motors", "slot": 0, "goods": ["parts"] },
+    { "id": "tools", "brand": "tools", "poi": "gas_station_1", "slot": 0, "goods": ["parts", "keys"] },
+    { "id": "books", "brand": "books", "poi": "radio_station", "slot": 0, "goods": ["books"] },
+    { "id": "depot", "brand": "depot", "poi": "port_gate", "slot": 0, "goods": ["parcel"] },
+    { "id": "fishmarket", "brand": "fishmarket", "poi": "island_harbor", "slot": 0, "goods": ["fish"] },
+    { "id": "coastcafe", "brand": "coastcafe", "poi": "marina", "slot": 0, "goods": ["coffee", "cake"] }
+  ],
+  "parcels": {
+    "pizza": { "name": "פיצה משפחתית", "variant": "side.delivery.01", "shape": "pizza", "size": [0.42, 0.07, 0.42], "fragile": 0.25, "timeMul": 0.85, "label": "חם! לא להפוך" },
+    "cake": { "name": "עוגת יום הולדת", "variant": "side.delivery.02", "shape": "cake", "size": [0.36, 0.26, 0.36], "fragile": 1, "label": "עוגה — בעדינות" },
+    "docs": { "name": "מסמכים חתומים", "variant": "side.delivery.03", "shape": "envelope", "size": [0.34, 0.04, 0.25], "fragile": 0, "timeMul": 0.9, "label": "מסמכים — דחוף" },
+    "flowers": { "name": "זר פרחים", "variant": "side.delivery.04", "shape": "flowers", "size": [0.28, 0.3, 0.28], "fragile": 0.7, "label": "פרחים — לא למעוך" },
+    "parts": { "name": "חלקי חילוף", "variant": "side.delivery.05", "shape": "crate", "size": [0.55, 0.34, 0.4], "fragile": 0, "to": ["garage_turbo", "mega_motors"], "label": "חלקים — כבד" },
+    "laptop": {
+      "name": "מחשב נייד", "variant": "side.delivery.06", "shape": "box", "size": [0.46, 0.12, 0.34], "fragile": 0.85, "label": "אלקטרוניקה — שביר",
+      "intro": "מחשב נייד ללקוח שיש לו מבחן מחר. כל החומר בפנים. תנהג כאילו המבחן שלך."
+    },
+    "spices": { "name": "תבלינים מהשוק", "variant": "side.delivery.07", "shape": "crate", "size": [0.42, 0.3, 0.32], "fragile": 0, "label": "תבלינים" },
+    "keys": { "name": "מפתחות רזרביים", "variant": "side.delivery.09", "shape": "small", "size": [0.18, 0.1, 0.13], "fragile": 0, "timeMul": 0.85, "label": "מפתחות — דחוף" },
+    "camera": { "name": "ציוד צילום", "variant": "side.delivery.10", "shape": "box", "size": [0.42, 0.3, 0.32], "fragile": 0.9, "to": ["hills_lookout"], "label": "ציוד צילום — שביר" },
+    "books": { "name": "ארגז ספרים לארכיון", "variant": "side.delivery.11", "shape": "crate", "size": [0.5, 0.32, 0.36], "fragile": 0, "to": ["archive"], "label": "ספרים — כבד" },
+    "cookies": { "name": "עוגיות מהמאפייה", "variant": "side.delivery.12", "shape": "box", "size": [0.34, 0.14, 0.26], "fragile": 0.35, "to": ["hospital"], "label": "עוגיות טריות" },
+    "eggs": {
+      "name": "תבניות ביצים", "shape": "eggs", "size": [0.32, 0.16, 0.3], "fragile": 1, "label": "ביצים — שביר!",
+      "intro": "שלוש תבניות ביצים, שלושים בכל אחת. אם הבלמים שלך חזקים מהביצים — תשלם במחבת.",
+      "fail": "הביצים הגיעו כחביתה. בלי מחבת. הלקוח לא התרשם."
+    },
+    "groceries": {
+      "name": "קניות לבית", "shape": "box", "size": [0.44, 0.3, 0.34], "fragile": 0.2, "label": "קניות",
+      "intro": "קניות לבית: חלב, לחם, וקצת דברים שבירים בתחתית. לא סיפרו לי מה. תניח שהכול שביר.",
+      "fail": "הקניות הגיעו מבולגנות. הלחם בתוך החלב. לפחות לא חסר כלום."
+    },
+    "glass": {
+      "name": "כלי זכוכית", "shape": "tall", "size": [0.3, 0.44, 0.3], "fragile": 1, "label": "זכוכית — שביר!",
+      "intro": "סט כוסות זכוכית מהכלבו. שש כוסות. אני רוצה שש כוסות גם בצד השני.",
+      "fail": "הכוסות הגיעו כפאזל. הלקוח לא אוהב פאזלים."
+    },
+    "fish": {
+      "name": "דגים טריים", "shape": "cooler", "size": [0.5, 0.3, 0.34], "fragile": 0.2, "timeMul": 0.85, "label": "דגים טריים — בקירור",
+      "intro": "ארגז דגים טריים מנמל הדייגים. הקרח נמס, הזמן רץ. אני לא רוצה לשמוע את המילה 'אתמול'.",
+      "fail": "הדגים הגיעו חמימים. החתול של הלקוח שמח. הלקוח פחות."
+    },
+    "icecream": {
+      "name": "גלידה משפחתית", "shape": "cooler", "size": [0.4, 0.28, 0.3], "fragile": 0.2, "timeMul": 0.8, "label": "גלידה — מהר!",
+      "intro": "גלידה משפחתית. השמש בחוץ, הגלידה בפנים. בוא נשאיר את זה ככה.",
+      "fail": "הגלידה הגיעה כמשקה. משקה טעים, אבל לא זה מה שהזמינו."
+    },
+    "meds": {
+      "name": "תרופות מבית המרקחת", "shape": "small", "size": [0.26, 0.16, 0.2], "fragile": 0.3, "timeMul": 0.85, "label": "תרופות — דחוף",
+      "intro": "שקית תרופות מבית המרקחת הגפן. מישהו מחכה להן. זה לא משלוח שמאחרים בו.",
+      "fail": "התרופות הגיעו באיחור. השכן הביא לו בינתיים. הוא אמר תודה — לשכן."
+    },
+    "glasses": {
+      "name": "משקפיים חדשים", "shape": "small", "size": [0.2, 0.1, 0.14], "fragile": 0.6, "label": "משקפיים — בעדינות",
+      "intro": "משקפיים חדשים מהחנות בכיכר. הלקוח בלעדיהם רואה רק כתמים. שלא יראה גם שריטות.",
+      "fail": "העדשה נסדקה. עכשיו הוא רואה את העיר בשני חלקים."
+    },
+    "parcel": {
+      "name": "חבילה", "shape": "box", "size": [0.45, 0.34, 0.36], "fragile": 0, "label": "חבילה",
+      "intro": "חבילה רגילה. בלי סיפורים, בלי דרמה. רק כתובת ודלת.",
+      "fail": "החבילה הגיעה מאוחר. הלקוח כבר יצא. ננסה שוב."
+    },
+    "coffee": {
+      "name": "שק פולי קפה", "shape": "crate", "size": [0.4, 0.3, 0.3], "fragile": 0, "label": "פולי קפה",
+      "intro": "שק פולי קפה טריים מבית קפה החוף. הריח יישאר ברכב. זה בונוס.",
+      "fail": "הקפה הגיע באיחור. הלקוח שתה תה. הוא לא נהנה."
+    }
+  },
+  "customers": {
+    "man": { "weight": 0.45, "name": "לקוח" },
+    "bachur": { "weight": 0.3, "name": "בחור" },
+    "boy": { "weight": 0.25, "name": "ילד" }
+  },
+  "lines": {
+    "ok": {
+      "man": ["תודה רבה! בדיוק חיכיתי לזה.", "יישר כוח! מהיר ומסודר — כך אוהבים.", "שלם ובזמן. אני שומר את המספר שלכם."],
+      "bachur": ["אלוף! הגעת מהר משחשבתי.", "תודה, אחי. בדיוק בזמן.", "וואו, הכול שלם. צוות טורבו — מספר אחת."],
+      "boy": ["תודה! אבא ביקש שאגיד לך יישר כוח!", "השליח הגיע! אבא, החבילה כאן!", "תודה! אתה נוסע מהר כמו במירוץ?"]
+    },
+    "late": {
+      "man": ["סוף סוף. חיכיתי הרבה, אבל העיקר שהגעת.", "קצת מאוחר… טוב, תודה בכל זאת."],
+      "bachur": ["חשבתי שכבר שכחו אותי. תודה.", "מאוחר, אבל הגיע. בפעם הבאה מהר יותר, כן?"],
+      "boy": ["חיכיתי ליד החלון כל הזמן!", "סוף סוף! אבא כבר שאל איפה זה."]
+    },
+    "damaged": {
+      "man": ["מה קרה לחבילה? היא נראית כאילו עברה מלחמה.", "זה הגיע… בערך. פעם הבאה בעדינות, בבקשה."],
+      "bachur": ["אחי, מה עשית איתה? קפצת עם הרכב?", "היא קצת מעוכה… טוב, לפחות הגיעה."],
+      "boy": ["אוי, הקופסה מעוכה!", "החבילה רועדת! מה קרה לה?"]
+    }
+  },
+  "texts": {
+    "title": "משלוחים",
+    "routeTitle": "סבב משלוחים · {n} תחנות",
+    "specialTitle": "משלוח מיוחד · דרגה {r}",
+    "toShop": "סע ל{shop} — {what} מחכה לך שם",
+    "toShopMany": "סע ל{shop} — {n} חבילות מחכות לך שם",
+    "parkShop": "עצור ליד הדוכן של {shop}",
+    "walkToParcel": "גש לדוכן ואסוף: {parcel}",
+    "pickUp": "E — הרם את {parcel}",
+    "carryToCar": "סחוב אל תא המטען של הרכב",
+    "load": "E — העמס לרכב",
+    "loaded": "{parcel} הועמס · {left}",
+    "allLoaded": "החבילות ברכב · סע לתחנה הראשונה",
+    "drive": "סע אל {where} ({i} מתוך {n})",
+    "driveOne": "סע אל {where}",
+    "backToCar": "החבילות ברכב השני — חזור אליו (F)",
+    "parkDoor": "עצור ליד הבית",
+    "takeOut": "E — הוצא את {parcel} מהרכב",
+    "toTrunk": "גש אל תא המטען — {parcel} שם",
+    "carryToDoor": "מסור ללקוח בדלת",
+    "handOver": "E — מסור ללקוח",
+    "thanks": "הלקוח מקבל את החבילה…",
+    "delivered": "נמסר: {parcel} · ₪{pay}",
+    "detail": "זמן: {time} · מצב: {cond}%",
+    "late": "איחור",
+    "onTime": "בזמן",
+    "routeDone": "בונוס סבב: ‎+{pct}%‎",
+    "specialOn": "⭐ המשימה המיוחדת של דרגה {r} — בלי פגיעה, פי 2 בשכר",
+    "specialWin": "⭐ המשימה המיוחדת של דרגה {r} — פי 2 · ₪{pay}",
+    "specialKept": "המשימה המיוחדת דורשת עבודה בלי פגיעה — היא נשארת פתוחה",
+    "hit": "מכה! {parcel} — {cond}%",
+    "rough": "נהיגה פרועה! סע בעדינות — {parcel} בפנים",
+    "broken": "{parcel} נשבר",
+    "meterTitle": "מצב החבילות",
+    "fragile": "שביר",
+    "station": "תחנה {i}/{n} הושלמה · הבא: {next}",
+    "street": "בית ב{district}",
+    "door": "הבית של הלקוח"
+  }
+}

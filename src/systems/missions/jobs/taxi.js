@@ -1,0 +1,723 @@
+// עבודת המונית "כמו באמת" (גרסה 2). שלב 'deliver' עם cargo 'passenger' ו-taxi — מטופל כאן במקום הטיפול הכללי של steps.js.
+// השלבים (st.phase): pickup — נוסע מחכה על המדרכה ומנופף · board — עוצרים לידו, הוא הולך אל הדלת הימנית, הדלת נפתחת,
+//   הוא נכנס ויושב · drop — הנסיעה: מונה רץ על המסך, הנוסע אומר משפט או שניים, נהיגה פרועה / מכות / אור אדום מורידים
+//   את הנוחות (ואת הטיפ) · alight — עוצרים ביעד, משלמים (מונה + טיפ), הדלת נפתחת, הוא יוצא, אומר תודה והולך משם.
+// מהמשחק הקודם (turbo-city, ‏parts/):
+//   · התעריף — 025_A4_B4_B3_p573 (TAXI_BASE_FARE=12, ‏TAXI_METER_RATE=.12 למטר, מינימום 18 — taxiRideFare). כאן ×2,
+//     כדי שהשכר יתאים לשאר העבודות של econ.json (במשחק הקודם המונית שילמה סכום קבוע, 700–860).
+//   · הבונוסים — 050_F2 ‏f2PickupBonus: ‎+80 על הגעה מוקדמת, ‎+40 על נסיעה בלי מכה. כאן — חלק מהטיפ.
+//   · הנוסע נכנס ויוצא בדלת שבצד המדרכה — 074zf_doors ‏drTaxiDoor; הסבלנות לפני האיסוף (150 שנ') — 049_F2 ‏M-F2-PICKUP.
+//   · הטקסטים: 'הנוסע עלה · סע ליעד', 'איסוף נוסע', 'הורדת נוסע' — 039_B2_D4_B1 ‏M-TAXI-01.
+//   סוגי נוסעים, טיפ, מונה חי ומשפטים של נוסעים לא היו במשחק הקודם — נבנו כאן מחדש.
+// הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
+import { headingOf } from '../../../core/util.js';
+import { readTime } from '../comms.js';
+
+const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ---------- התעריף (המונה) ----------
+export const TARIFF = {
+  open: 24, // פתיחה (12 במשחק הקודם)
+  perM: 0.24, // לכל מטר נסיעה (0.12)
+  min: 36, // מינימום (18)
+  perSlowSec: 0.4, // זמן המתנה — כשהמונית כמעט עומדת (פקק, רמזור), כמו מונה אמיתי
+  slowKmh: 12,
+  night: 1.25, // "תעריף 2" — לילה
+};
+// הטיפ: חלק מהמונה לפי הנוחות (0–100), ועוד בונוסים קבועים (מ-f2PickupBonus)
+// (בנסיעה קצרה הבונוסים קטנים יותר: עד 15% / 25% מהמונה — שהטיפ לא יהיה גדול מהנסיעה)
+export const TIP = { clean: 40, early: 80, cleanMax: 0.15, earlyMax: 0.25, floor: 30 }; // floor — מתחת לנוחות הזו אין טיפ בכלל
+// עונשי הנוחות לכל אירוע (לפני מקדם הסבלנות של סוג הנוסע), וזמן הצינון בין אירועים מאותו סוג
+export const PENALTY = { hit: 12, red: 20, speed: 6, skid: 8, brake: 5, air: 15 };
+const COOL = { hit: 1.2, red: 8, speed: 5, skid: 3, brake: 3, air: 3 };
+const RED = { radius: 9, minKmh: 25 }; // כמו data/police/config.json ‏redLight
+const PATIENCE = 150; // שניות — הנוסע מחכה, ואחר כך מזמין מונית אחרת
+const BOARD_STOP = 8; // קמ"ש — "עצרת"
+const WAVE_R = 70;
+
+// ---------- סוגי הנוסעים ----------
+// tipMax — הטיפ המרבי (חלק מהמונה) · tol — כמה כל סוג אירוע מפריע לו (שלילי = נהנה) · rush — יש שעה שצריך להגיע עד אליה
+export const TYPES = {
+  prayer: { name: 'ממהר לתפילה', rush: true, tipMax: 0.3, tol: { hit: 1.2, red: 1.4, speed: 0.4, skid: 1, brake: 0.8, air: 1.2 } },
+  flight: { name: 'ממהר לטיסה', rush: true, tipMax: 0.35, tol: { hit: 1, red: 1, speed: 0.3, skid: 0.8, brake: 0.6, air: 1 } },
+  quiet: { name: 'מבקש נסיעה שקטה', quiet: true, tipMax: 0.4, tol: { hit: 1.8, red: 1.5, speed: 1.8, skid: 2, brake: 1.8, air: 2 } },
+  family: { name: 'אבא עם ילד', tipMax: 0.3, kid: true, tol: { hit: 1.6, red: 1.5, speed: 1.5, skid: 1.6, brake: 1.4, air: 1.6 } },
+  rush: { name: 'ממהר', rush: true, tipMax: 0.3, tol: { hit: 1, red: 1, speed: 0.5, skid: 0.9, brake: 0.7, air: 1 } },
+  regular: { name: 'נוסע', tipMax: 0.25, tol: { hit: 1, red: 1, speed: 1, skid: 1, brake: 1, air: 1 } },
+  fan: { name: 'אוהב מהירות', tipMax: 0.3, tol: { hit: 1, red: 1, speed: -0.6, skid: -0.5, brake: 0.3, air: -0.6 } },
+};
+
+// ---------- המראות (במערכת הדמויות) ----------
+const SKIN = ['#d6aa8a', '#c99673', '#cf9f80', '#b98262', '#d2a487'];
+const HAIR = ['#2e241d', '#1e1713', '#3b2a1c', '#5a3a22'];
+function look(kind, r) {
+  const skin = SKIN[Math.floor(r() * SKIN.length)], hair = HAIR[Math.floor(r() * HAIR.length)];
+  const out = {
+    bochur: { name: 'בחור', height: 1.74 + r() * 0.08, age: 20, build: { width: 0.92, belly: 0, shoulders: 0.96 }, skin, hair: { style: 'short', color: hair }, beard: { style: r() < 0.5 ? 'none' : 'short', color: hair },
+      outfit: { top: 'shirt', shirt: '#f4f4f2', main: '#f4f4f2', trousers: '#1b1c20', trim: '#1b1c20', shoes: '#111214' }, accessories: ['kippah', 'watch'], anim: { posture: 0, energy: 0.8, gesture: 'eager' } },
+    avrech: { name: 'אברך', height: 1.76, age: 32, build: { width: 1, belly: 0.15, shoulders: 1 }, skin, hair: { style: 'short', color: hair }, beard: { style: 'full', color: hair },
+      outfit: { top: 'vest', shirt: '#f6f5f0', main: '#16171b', trousers: '#16171b', trim: '#16171b', shoes: '#111214' }, accessories: ['kippah', 'watch'], anim: { posture: 0.05, energy: 0.6, gesture: 'lively' } },
+    elder: { name: 'סבא', height: 1.72, age: 72, build: { width: 1.02, belly: 0.35, shoulders: 0.98 }, skin, hair: { style: 'receding', color: '#c4c1bb' }, beard: { style: 'full', color: '#d8d5cf' }, glasses: { style: 'round', color: '#5a4a2a' },
+      face: { wrinkles: 0.85 }, outfit: { top: 'suit', shirt: '#f6f4ee', main: '#1d1e24', trousers: '#1d1e24', trim: '#1d1e24', shoes: '#141012' }, accessories: ['kippah'], anim: { posture: 0.4, energy: 0.3, gesture: 'calm' } },
+    suit: { name: 'איש עסקים', height: 1.8, age: 42, build: { width: 1, belly: 0.1, shoulders: 1.02 }, skin, hair: { style: 'short', color: hair }, beard: { style: 'short', color: hair },
+      outfit: { top: 'suit', shirt: '#eef2f7', main: '#26324a', trousers: '#26324a', trim: '#2f7fd1', shoes: '#1a1410' }, accessories: ['tie', 'watch', 'kippah'], anim: { posture: 0, energy: 0.7, gesture: 'firm' } },
+    father: { name: 'אבא', height: 1.78, age: 37, build: { width: 1.02, belly: 0.2, shoulders: 1 }, skin, hair: { style: 'short', color: hair }, beard: { style: 'short', color: hair },
+      outfit: { top: 'shirt_sweater', shirt: '#f4f4f2', main: '#3f4d63', trousers: '#2a2c33', trim: '#3f4d63', shoes: '#2a1e16' }, accessories: ['kippah'], anim: { posture: 0, energy: 0.6, gesture: 'calm' } },
+    kid: { name: 'ילד', height: 1.3, age: 8, build: { width: 0.86, belly: 0, shoulders: 0.9 }, skin, hair: { style: 'short', color: hair }, beard: { style: 'none', color: hair },
+      outfit: { top: 'shirt', shirt: '#cfe0f5', main: '#cfe0f5', trousers: '#2a2c33', trim: '#2a2c33', shoes: '#2f6fb5' }, accessories: ['kippah'], anim: { posture: 0, energy: 1, gesture: 'bouncy' } },
+    tourist: { name: 'תייר', height: 1.82, age: 56, build: { width: 1.06, belly: 0.45, shoulders: 1 }, skin: '#e0b89c', hair: { style: 'bald_ring', color: '#a9a49c' }, beard: { style: 'none', color: '#a9a49c' }, glasses: { style: 'round', color: '#2a2a2a' },
+      outfit: { top: 'colorful_shirt', shirt: '#f5b700', main: '#2f9e8f', trousers: '#c9b48a', trim: '#e6402e', shoes: '#6b4a2a' }, accessories: ['watch'], anim: { posture: 0.1, energy: 0.8, gesture: 'storyteller' } },
+    chef: { name: 'שף', height: 1.75, age: 35, build: { width: 1.05, belly: 0.3, shoulders: 1 }, skin, hair: { style: 'short', color: hair }, beard: { style: 'short', color: hair },
+      outfit: { top: 'shirt', shirt: '#fafafa', main: '#fafafa', trousers: '#2a2c33', trim: '#2a2c33', shoes: '#111214' }, accessories: ['kippah'], anim: { posture: 0, energy: 0.7, gesture: 'lively' } },
+    fan: { name: 'מעריץ', height: 1.77, age: 24, build: { width: 0.95, belly: 0, shoulders: 1 }, skin, hair: { style: 'curly', color: hair }, beard: { style: 'none', color: hair },
+      outfit: { top: 'sport_jacket', shirt: '#ffffff', main: '#c8312b', trousers: '#2d3a52', trim: '#f2c230', shoes: '#f4f4f2' }, accessories: ['kippah', 'headphones'], anim: { posture: 0, energy: 0.95, gesture: 'bouncy' } },
+  }[kind];
+  return out || null;
+}
+
+// ---------- הנסיעות ----------
+// type · dest (POI ושם היעד בפי הנוסע) · looks · from — מזהה ב-data/story/side.json שהשורות שלו נלקחות (intro=בעלייה,
+// done=תודה, fail=איחור/נסיעה פרועה) · board/ride/thanks/late/wild — שורות משלנו · kid — שורות של הילד
+const L = (id, text, char = 'client') => ({ id: 'taxi.' + id, char, text });
+export const RIDES = [
+  { id: 'mincha', type: 'prayer', dest: 'old_town_market', looks: ['avrech', 'elder', 'bochur'], when: 'day',
+    board: L('mincha.board', 'לבית הכנסת בשוק, בבקשה. מנחה מתחילה עוד כמה דקות, ואני לא רוצה לפספס את המניין.'),
+    ride: [L('mincha.ride1', 'כל יום אני אומר לעצמי: מחר אצא מוקדם יותר. ומחר — זה תמיד מחר.'), L('mincha.ride2', 'אם נגיע בזמן, אתפלל גם עליך.')],
+    thanks: L('mincha.thanks', 'הגענו בזמן! תודה רבה, ושיהיה לך יום מוצלח.'), late: L('mincha.late', 'המניין כבר התחיל… לא נורא, אצטרף באמצע. תודה.') },
+  { id: 'maariv', type: 'prayer', dest: 'city_square', looks: ['avrech', 'elder'], when: 'evening',
+    board: L('maariv.board', 'לכיכר העיר, לבית הכנסת הגדול. מעריב בעוד רבע שעה.'),
+    ride: [L('maariv.ride1', 'הבן שלי לומד שם בערבים. אני תמיד בא לראות אותו לפני התפילה.')],
+    thanks: L('maariv.thanks', 'בדיוק בזמן. יישר כוח!'), late: L('maariv.late', 'פספסתי את ברכו… טוב, העיקר שהגעתי.') },
+  { id: 'chazan', type: 'prayer', dest: 'old_town_market', looks: ['bochur'],
+    board: L('chazan.board', 'לשוק, לבית הכנסת הישן. יש שם מניין של בחורים — ואני החזן היום!'),
+    ride: [L('chazan.ride1', 'אני חוזר על הניגון בראש כל הדרך. אל תדאג, לא אשיר בקול.')],
+    thanks: L('chazan.thanks', 'תודה! עכשיו רק שלא אתבלבל בניגון.'), late: L('chazan.late', 'התחילו בלעדיי… מישהו אחר חזן. נו, בפעם הבאה.') },
+  { id: 'flight', type: 'flight', dest: 'airport_terminal', looks: ['suit'], from: 'side.taxi.01',
+    ride: [L('flight.ride1', 'יש לי רק תיק אחד. למדתי מהפעם הקודמת.')] },
+  { id: 'passport', type: 'flight', dest: 'airport_terminal', looks: ['suit', 'father'],
+    board: L('passport.board', 'לטרמינל, ומהר! שכחתי את הדרכון בבית, חזרתי לקחת אותו, ועכשיו הכול צפוף.'),
+    ride: [L('passport.ride1', 'הנה הוא, בכיס. הדרכון. בדקתי כבר שלוש פעמים.')],
+    thanks: L('passport.thanks', 'הצ׳ק־אין עוד פתוח! אתה נהג אמיתי. תודה!'), late: L('passport.late', 'הדלפק נסגר. אחכה לטיסה הבאה — לפחות הדרכון איתי.') },
+  { id: 'sunset', type: 'quiet', dest: 'promenade', looks: ['elder'], from: 'side.taxi.04' },
+  { id: 'headache', type: 'quiet', dest: 'archive', looks: ['elder', 'avrech'],
+    board: L('headache.board', 'לארכיון העירייה, בבקשה. ואם אפשר — בשקט ובלי מהירות. יש לי כאב ראש.'),
+    thanks: L('headache.thanks', 'נסיעה שקטה, בדיוק כמו שביקשתי. תודה רבה.'), wild: L('headache.wild', 'ביקשתי בשקט… הראש שלי.') },
+  { id: 'icecream', type: 'family', dest: 'mall', looks: ['father'],
+    board: L('icecream.board', 'לקניון, בבקשה. הבטחתי לבן שלי גלידה אם יסדר את החדר. והוא סידר!'),
+    ride: [L('icecream.kid1', 'אבא, המונית הזאת מהירה כמו של צוות טורבו?'), L('icecream.ride1', 'שב יפה, מוישי. ותחזיק חזק.')],
+    thanks: L('icecream.thanks', 'תודה רבה! מוישי, תגיד תודה לנהג.'), kidThanks: L('icecream.kidthanks', 'תודה, נהג!') },
+  { id: 'boats', type: 'family', dest: 'marina', looks: ['father'],
+    board: L('boats.board', 'למרינה. מוישי רוצה לראות את הסירות הגדולות מקרוב.'),
+    ride: [L('boats.kid1', 'אבא, אפשר לנסוע בסירה? רק פעם אחת?'), L('boats.ride1', 'נראה, נראה. קודם נגיע.')],
+    thanks: L('boats.thanks', 'הגענו. תודה רבה, ונסיעה טובה!'), kidThanks: L('boats.kidthanks', 'ביי, נהג!') },
+  { id: 'meeting', type: 'rush', dest: 'city_hall', looks: ['suit'], from: 'side.taxi.05',
+    ride: [L('meeting.ride1', 'תגיד, עניבה כחולה מתאימה לפגישה? אין לי אחרת, אז תגיד שכן.')] },
+  { id: 'chef', type: 'rush', dest: 'marina', looks: ['chef'], from: 'side.taxi.06',
+    ride: [L('chef.ride1', 'הערב אני מכין דג בתנור עם לימון. אם נגיע בזמן — אולי תישאר מנה גם לך.')] },
+  { id: 'sale', type: 'rush', dest: 'mall', looks: ['bochur', 'father'], from: 'side.taxi.08',
+    ride: [L('sale.ride1', 'אני מכין רשימה: גרביים, עוד גרביים, ואולי מחבת. הכול במבצע.')] },
+  { id: 'tourist', type: 'regular', dest: 'hills_lookout', looks: ['tourist'], from: 'side.taxi.07',
+    ride: [L('tourist.ride1', 'העיר יפה יותר ממה שראיתי בתמונות. מה זה הבניין הגבוה ההוא?'), L('tourist.ride2', 'אצלנו הנהגים שותקים. כאן אפשר לדבר. אני אוהב את זה.')] },
+  { id: 'history', type: 'regular', dest: 'archive', looks: ['elder', 'avrech'], from: 'side.taxi.10',
+    ride: [L('history.ride1', 'הידעת? הגשר התלוי נבנה לפני הכביש. קודם היה שם רק מעבר להולכי רגל.')] },
+  { id: 'fan', type: 'fan', dest: 'racetrack', looks: ['fan'], from: 'side.taxi.09',
+    ride: [L('fan.ride1', 'תלחץ על הגז! כמו שוקי בסיבוב האחרון!'), L('fan.ride2', 'ההגה כבד? שוקי אומר שהגה טוב מרגישים בידיים.')] },
+];
+// שורות כלליות לאירועים (לפי סוג האירוע), ולסוף הנסיעה לפי הנוחות
+const GEN = {
+  hit: [L('gen.hit1', 'אוי! זה היה קרוב מדי.'), L('gen.hit2', 'וואו! הכול בסדר?'), L('gen.hit3', 'בעדינות, בבקשה!')],
+  red: [L('gen.red1', 'זה היה אדום!'), L('gen.red2', 'רמזור אדום! אני לא ממהר עד כדי כך.'), L('gen.red3', 'אדום זה אדום, נהג.')],
+  wild: [L('gen.wild1', 'לאט, בבקשה…'), L('gen.wild2', 'אני מרגיש כמו בתוך מערבל.'), L('gen.wild3', 'לא צריך לנסוע כמו במירוץ.')],
+  family: [L('gen.family1', 'יש פה ילד! לאט, בבקשה.'), L('gen.family2', 'נהג, בעדינות — הילד מפחד.')],
+  quiet: [L('gen.quiet1', 'שקט ולאט, ביקשתי…')],
+  fan: [L('gen.fan1', 'כן! עוד אחד כזה!'), L('gen.fan2', 'וואו! אתה נוהג כמו שוקי!')],
+  hurry: [L('gen.hurry1', 'אפשר קצת יותר מהר? אני ממש ממהר.'), L('gen.hurry2', 'עוד רחוק? השעון לא מחכה.')],
+  meh: L('gen.meh', 'הגענו. נו, העיקר שהגענו. תודה.'),
+  bad: L('gen.bad', 'הנה הכסף. טיפ? אחרי נסיעה כזאת? להתראות.'),
+  gone: L('gen.gone', 'חיכיתי הרבה זמן… הזמנתי מונית אחרת.'),
+};
+
+// ---------- בניית העבודה (נקרא מ-side.js) ----------
+// h: { here, choosePoi, poiName, heb, base, variants } → הגדרת משימה, או null (ואז side.js בונה כרגיל)
+export function makeTaxiJob(E, j, h) {
+  const r = () => E.rng().next();
+  const t = j.template || {};
+  const pool = (t.pickupFrom || []).filter((x) => x !== 'stadium');
+  const night = E.isPhase('night') || E.isPhase('evening');
+  let rides = RIDES.filter((x) => (!x.when || (x.when === 'evening' ? night : !night)) && E.api('world').poi(x.dest));
+  // לא אותה נסיעה פעמיים ברצף
+  const S = makeTaxiJob.last || (makeTaxiJob.last = []);
+  const fresh = rides.filter((x) => !S.includes(x.id));
+  if (fresh.length) rides = fresh; else S.length = 0;
+  if (!rides.length) return null;
+  const ride = rides[Math.floor(r() * rides.length)];
+  S.push(ride.id);
+  if (S.length > 6) S.shift();
+  const type = TYPES[ride.type] || TYPES.regular;
+  const pick = h.choosePoi(pool.filter((x) => x !== ride.dest), h.here, 0, 900);
+  const pp = E.api('world').poi(pick) || h.here;
+  const dp = E.api('world').poi(ride.dest) || pp;
+  const dist = Math.max(400, D(pp, dp) * 1.3);
+  // שורות מ-side.json (אם יש)
+  const v = ride.from ? (h.variants || []).find((x) => x.id === ride.from) : null;
+  const first = (arr) => (arr && arr[0] ? { id: arr[0].id, char: arr[0].char || 'client', text: arr[0].text } : null);
+  const lines = {
+    board: ride.board || first(v && v.intro), thanks: ride.thanks || first(v && v.done),
+    late: ride.late || (type.rush ? first(v && v.fail) : null), wild: ride.wild || (!type.rush ? first(v && v.fail) : null),
+    ride: (ride.ride || []).slice(0, 2), kidThanks: ride.kidThanks || null,
+  };
+  const lk = ride.looks[Math.floor(r() * ride.looks.length)];
+  const seed = Math.floor(r() * 1e6);
+  // זמן יעד לממהרים: מהירות ממוצעת ~11 מ"ש בעיר, ועוד מרווח
+  const deadline = type.rush ? Math.round((dist / 11 + 25) / 5) * 5 : null;
+  const destName = h.poiName(ride.dest), pickName = h.poiName(pick);
+  const est = fareFor(dist, 0, night);
+  return {
+    ...h.base, start: { at: pick },
+    intro: { kind: 'msg', lines: [{ id: 'taxi.dispatch', char: j.giver || 'rivi', text: `נסיעה חדשה: ${type.name === 'נוסע' ? 'נוסע' : 'נוסע ' + type.name} מחכה ליד ${pickName}. עצור לידו — הוא יעלה לבד.` }] },
+    steps: [{
+      id: 'job.taxi.s1', type: 'deliver', cargo: 'passenger', taxi: { ride: ride.id, type: ride.type, look: lk, seed, kid: !!type.kid, deadline, lines, est, drop: h.heb('ל', destName) },
+      pickup: pick, dropoff: ride.dest, radius: 15,
+      objective: `איסוף נוסע: ${pickName} · הורדת נוסע ${h.heb('ב', destName)}`,
+    }],
+    reward: { money: est }, // מתעדכן בסוף הנסיעה: המונה + הטיפ
+    done: [], fail: { kind: 'scene', lines: [GEN.gone] }, variant: ride.from || ride.id, taxiRide: ride.id,
+  };
+}
+
+export function fareFor(meters, slowSec, night) {
+  const f = TARIFF.open + TARIFF.perM * Math.max(0, meters) + TARIFF.perSlowSec * Math.max(0, slowSec || 0);
+  return Math.round(Math.max(TARIFF.min, f) * (night ? TARIFF.night : 1) * 100) / 100;
+}
+
+// הטיפ לפי הנוחות, סוג הנוסע והבונוסים (comfort 0..100)
+export function tipFor(meter, comfort, info = {}) {
+  const type = TYPES[info.type] || TYPES.regular;
+  if (info.late) return 0;
+  const k = clamp((comfort - TIP.floor) / (100 - TIP.floor), 0, 1);
+  if (k <= 0) return 0;
+  let tip = meter * type.tipMax * k;
+  if (!info.hits && comfort >= 60) tip += Math.min(TIP.clean, meter * TIP.cleanMax);
+  if (info.early && comfort >= 60) tip += Math.min(TIP.early, meter * TIP.earlyMax);
+  return Math.round(tip / 5) * 5;
+}
+
+// ---------- מונה על המסך (DOM קטן משלו) ----------
+function createMeter() {
+  if (typeof document === 'undefined' || !document.body) return null;
+  if (!document.getElementById('tc-taxi-css')) {
+    const css = document.createElement('style');
+    css.id = 'tc-taxi-css';
+    css.textContent = `
+.tc-taxi{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:40;direction:rtl;min-width:178px;padding:10px 14px 9px;border-radius:14px;
+ background:linear-gradient(170deg,rgba(18,20,26,.92),rgba(8,9,12,.9));border:1px solid rgba(255,206,60,.55);box-shadow:0 6px 22px rgba(0,0,0,.45);
+ color:#f4f1e6;font:600 13px/1.35 var(--tc-font,system-ui,sans-serif);pointer-events:none;transition:opacity .3s}
+.tc-taxi .tt{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:#ffd23c;letter-spacing:.02em}
+.tc-taxi .tt b{background:#ffd23c;color:#111;border-radius:4px;padding:0 6px;font-size:11px}
+.tc-taxi .fare{direction:ltr;text-align:center;font:700 32px/1.15 var(--tc-font-num,ui-monospace,monospace);color:#ffe27a;text-shadow:0 0 12px rgba(255,190,40,.35);margin:3px 0 2px}
+.tc-taxi .row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#cfcab9}
+.tc-taxi .stars{direction:ltr;color:#ffd23c;letter-spacing:1px}.tc-taxi .stars i{color:#4a4a52;font-style:normal}
+.tc-taxi .say{margin-top:6px;padding:6px 9px;border-radius:12px 12px 12px 4px;background:rgba(255,255,255,.1);font-weight:500;font-size:12.5px;max-width:230px}
+.tc-taxi .say:empty{display:none}
+.tc-taxi.pulse{border-color:#ff6a4a;box-shadow:0 0 0 2px rgba(255,106,74,.45),0 6px 22px rgba(0,0,0,.45)}`;
+    document.head.appendChild(css);
+  }
+  const el = document.createElement('div');
+  el.className = 'tc-taxi';
+  el.innerHTML = '<div class="tt"><span>מונה</span><b class="tar">תעריף 1</b></div><div class="fare">₪ 0.00</div>'
+    + '<div class="row"><span>נוחות</span><span class="stars"></span></div><div class="row"><span class="tl">טיפ צפוי</span><span class="tip">₪0</span></div>'
+    + '<div class="row time" style="display:none"><span>להגיע תוך</span><span class="tm"></span></div><div class="say"></div>';
+  document.body.appendChild(el);
+  const q = (s) => el.querySelector(s);
+  const parts = { fare: q('.fare'), tar: q('.tar'), stars: q('.stars'), tip: q('.tip'), time: q('.time'), tm: q('.tm'), say: q('.say') };
+  const last = {};
+  const put = (k, v, prop = 'textContent') => { if (last[k] !== v) { last[k] = v; parts[k][prop] = v; } };
+  let pulseT = 0;
+  return {
+    set(m) {
+      put('fare', '₪ ' + m.fare.toFixed(2));
+      put('tar', m.night ? 'תעריף 2 · לילה' : 'תעריף 1');
+      const n = Math.round(clamp(m.comfort, 0, 100) / 20);
+      put('stars', '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>', 'innerHTML');
+      put('tip', '₪' + m.tip);
+      const on = m.timeLeft != null ? 1 : 0;
+      if (last.timeOn !== on) { last.timeOn = on; parts.time.style.display = on ? '' : 'none'; }
+      if (on) {
+        const s = Math.max(0, Math.ceil(m.timeLeft));
+        put('tm', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
+      }
+      put('say', m.say || '');
+      if (m.pulse && pulseT <= 0) { el.classList.add('pulse'); pulseT = 0.6; }
+      if (pulseT > 0) { pulseT -= m.dt || 0.016; if (pulseT <= 0) el.classList.remove('pulse'); }
+    },
+    remove() { el.remove(); },
+    el,
+  };
+}
+
+// ---------- גיאומטריה של הרכב ----------
+// מקומי (x ימינה, z אחורה) → עולם; כיוון הרכב: קדימה = (sin h, ‎-cos h)
+function toWorld(v, lx, lz) {
+  const s = Math.sin(v.heading), c = Math.cos(v.heading);
+  return { x: v.x + lx * c - lz * s, z: v.z + lx * s + lz * c };
+}
+function carGround(E, v) {
+  if (Number.isFinite(v.y)) return v.y;
+  const g = E.api('world').heightAt(v.x, v.z);
+  return Number.isFinite(g) ? g : 0;
+}
+// המושב של הנוסע: קדמי ימני (הדלת שנפתחת), והילד — מאחור מימין
+function seatPose(E, vid, back, kidH) {
+  const V = E.api('vehicles');
+  const v = V.get(vid);
+  if (!v) return null;
+  const s = V.seat(vid, 'passenger') || { x: 0.42, y: 0.25, z: 0, eye: { y: 1.25 } };
+  const spec = V.spec ? V.spec(v.type) || {} : {};
+  const lz = s.z + (back && (spec.len || 4.6) > 4 ? 0.95 : 0);
+  const p = toWorld(v, s.x, lz);
+  const k = (kidH || 1.78) / 1.78;
+  const eye = (s.eye && Number.isFinite(s.eye.y) ? s.eye.y : s.y + 1.05) - 0.04;
+  // גובה העין בישיבה: (1.686-0.455) × קנה המידה של הדמות (npc/index.js ‏eyeY); ילד — על כרית
+  const y = carGround(E, v) + Math.max(0.02, eye - 1.231 * k - (kidH ? 0.22 : 0));
+  return { x: p.x, z: p.z, y, heading: v.heading, state: 'sit' };
+}
+// נקודת העמידה ליד הדלת הימנית
+function doorPoint(E, vid) {
+  const ds = E.api('vehicles').doors(vid) || [];
+  const d = ds.find((x) => x.role === 'passenger');
+  if (d) return { x: d.x, z: d.z, heading: wrap(d.heading + Math.PI) };
+  const v = E.api('vehicles').get(vid);
+  return v ? { ...toWorld(v, 1.5, 0), heading: wrap(v.heading - Math.PI / 2) } : null;
+}
+// מקום על המדרכה ליד נקודת כביש: מתרחקים לצד הימני של הכביש עד שיוצאים ממנו
+function sidewalk(E, q, side = 1) {
+  if (!q) return null;
+  const C = E.api('city');
+  const h = q.heading || 0;
+  for (let ex = 1.5; ex <= 9; ex += 0.5) {
+    const s = E.shoulder(q, ex);
+    if (!s) break;
+    const x = q.x + (s.x - q.x) * side, z = q.z + (s.z - q.z) * side;
+    let road = false;
+    try { road = !!C.onRoad(x, z); } catch { road = false; }
+    if (!road && !E.isWater(x, z)) {
+      const s2 = E.shoulder(q, ex + 0.7);
+      const fx = q.x + (s2.x - q.x) * side, fz = q.z + (s2.z - q.z) * side;
+      return { x: fx, z: fz, heading: headingOf(q.x - fx, q.z - fz), along: h };
+    }
+  }
+  const s = E.shoulder(q, 3);
+  return s ? { x: s.x, z: s.z, heading: headingOf(q.x - s.x, q.z - s.z), along: h } : null;
+}
+
+// ---------- הנוסעים שהולכים משם (אחרי שהעבודה נגמרה) ----------
+const leavers = [];
+// נקרא מ-side.tick: ממשיכים ללכת על המדרכה, ונעלמים כשרחוקים מהשחקן או אחרי 25 שנ'
+export function tickTaxiLeavers(E, dt) {
+  if (!leavers.length) return;
+  const N = npcOf(E);
+  const p = E.pos();
+  for (let i = leavers.length - 1; i >= 0; i--) {
+    const l = leavers[i];
+    l.t += dt;
+    const sp = 1.25;
+    l.x += Math.sin(l.h) * sp * dt; l.z -= Math.cos(l.h) * sp * dt;
+    if (l.t > 25 || (l.t > 4 && D(p, l) > 55)) { if (N) N.despawn(l.id); leavers.splice(i, 1); }
+  }
+}
+function npcOf(E) {
+  try { return E.api('npc'); } catch { return null; }
+}
+
+// ---------- השלב ----------
+const PAX = 'taxi_pax', KID = 'taxi_kid';
+const TX = {
+  enter(M, s, st, E) {
+    const T = s.taxi;
+    st.phase = 'pickup';
+    st.person = true;
+    st.pick = E.place(s.pickup, 'road');
+    st.drop = E.place(s.dropoff, 'road');
+    st.spot = sidewalk(E, st.pick, 1);
+    st.meters = 0; st.slow = 0; st.comfort = 100; st.hits = 0; st.inc = {}; st.cool = {}; st.log = [];
+    st.night = E.isPhase('night');
+    st.wait = 0; st.say = ''; st.sayT = 0; st.lineT = 0; st.rideIdx = 0; st.prevKmh = 0; st.overT = 0;
+    st.r = mulberry(T.seed || 1);
+    // הנוסע (והילד) מחכים על המדרכה
+    const N = npcOf(E);
+    st.N = N && typeof N.spawn === 'function' ? N : null;
+    if (st.N && st.spot) {
+      for (const id of [PAX, KID]) { st.N.follow && st.N.follow(id, null); st.N.despawn(id); leavers.splice(0, leavers.length, ...leavers.filter((l) => l.id !== id)); }
+      const lp = look(T.look, st.r) || look('bochur', st.r);
+      st.hasPax = st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading, look: lp });
+      if (T.kid) {
+        const kp = kidSpot(st.spot);
+        st.hasKid = st.N.spawn(KID, { x: kp.x, z: kp.z, heading: st.spot.heading, look: look('kid', st.r) });
+        st.kidPos = kp;
+      }
+    }
+    st.meter = null;
+  },
+  tick(M, s, st, E, dt) {
+    const T = s.taxi;
+    const p = E.pos();
+    const V = E.api('vehicles');
+    st.sayT -= dt; if (st.sayT <= 0) st.say = '';
+    if (st.talkT > 0) { st.talkT -= dt; if (st.talkT <= 0 && st.N) { st.N.talk(st.talkWho || PAX, false); } }
+    // ---- מחכה על המדרכה
+    if (st.phase === 'pickup') {
+      st.wait += dt;
+      if (st.wait > PATIENCE && D(p, st.pick) > 40) { sayLine(M, st, E, GEN.gone); return { fail: 'time' }; }
+      const near = D(p, st.spot || st.pick) < WAVE_R;
+      if (st.N && near !== st.waving) { st.waving = near; st.N.wave(PAX, near); if (st.hasKid) st.N.wave(KID, near); }
+      if (st.N && near) st.N.lookAt(PAX, p.x, null, p.z);
+      const tgt = st.spot || st.pick;
+      if (p.vid && D(p, tgt) <= (s.radius || 15) + 2 && p.kmh < BOARD_STOP) startBoard(M, s, st, E);
+      return null;
+    }
+    // ---- עולה לרכב
+    if (st.phase === 'board') {
+      const v = V.get(st.vid);
+      if (!v) { st.phase = 'pickup'; return null; }
+      // נסעת? הוא חוזר למדרכה ומחכה
+      if (D(v, st.stopAt) > 6 && st.bt < st.tIn) { cancelBoard(st, E); return null; }
+      st.bt += dt;
+      if (st.bt >= st.tIn) {
+        const o = st.tIn, k = (st.bt - o) / 1.35; // הדלת: 0–0.35 פתיחה, 0.35–0.95 כניסה, 0.95–1.35 סגירה
+        V.setDoor(st.vid, 'right', k < 0.26 ? k / 0.26 : k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
+        if (k >= 1) {
+          V.setDoor(st.vid, 'right', 0);
+          st.phase = 'drop';
+          st.t0 = M.t; st.lineT = 0; st.prev = { x: v.x, z: v.z };
+          st.d0 = Math.max(80, D(v, st.drop || v));
+          st.meter = createMeter();
+          E.notify('הנוסע עלה · סע ליעד', { kind: 'ok' });
+          if (T.lines.board) sayLine(M, st, E, T.lines.board);
+          E.stepChanged(M);
+        }
+      }
+      return null;
+    }
+    // ---- הנסיעה
+    if (st.phase === 'drop') {
+      const tel = p.vid ? V.telemetry(p.vid) : null;
+      if (tel) {
+        const kmh = Math.abs(tel.kmh || 0);
+        st.meters += Math.min(Math.abs(tel.speed || 0) * dt, 4);
+        if (kmh < TARIFF.slowKmh) st.slow += dt;
+        watchDriving(M, s, st, E, p, tel, kmh, dt);
+        st.prevKmh = kmh;
+      }
+      for (const k of Object.keys(st.cool)) st.cool[k] -= dt;
+      // משפטים בדרך: אחרי 6 שנ', ובערך באמצע
+      const left = st.drop ? D(p, st.drop) : 0;
+      const prog = 1 - left / st.d0;
+      st.lineT += dt;
+      const rl = T.lines.ride || [];
+      if (st.rideIdx < rl.length && !E.busy(M) && ((st.rideIdx === 0 && st.lineT > 6) || (st.rideIdx === 1 && prog > 0.5 && st.lineT > 14))) {
+        const ln = rl[st.rideIdx++];
+        sayLine(M, st, E, ln, /kid/.test(ln.id) ? KID : PAX);
+      }
+      // ממהר ומאחר — מזכיר פעם אחת
+      const tl = timeLeftOf(M, s, st);
+      if (tl != null && !st.hurried && tl < (T.deadline || 60) * 0.35 && tl > 0) { st.hurried = true; sayLine(M, st, E, pickOf(st, GEN.hurry)); }
+      updateMeter(s, st, dt);
+      if (st.drop && p.vid && D(p, st.drop) <= (s.radius || 15) && p.kmh < BOARD_STOP) startAlight(M, s, st, E);
+      return null;
+    }
+    // ---- יורד
+    if (st.phase === 'alight') {
+      st.bt += dt;
+      const k = st.bt / 1.3;
+      if (st.vid) V.setDoor(st.vid, 'right', k < 0.25 ? k / 0.25 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.25));
+      updateMeter(s, st, dt);
+      if (st.bt >= st.tOut) {
+        if (st.vid) V.setDoor(st.vid, 'right', 0);
+        return 'done';
+      }
+    }
+    return null;
+  },
+  event(M, s, st, E, type, e) {
+    if (st.phase !== 'drop') return;
+    const p = E.pos();
+    if (type === 'vehicle:collision' && e && e.vid === p.vid) {
+      const imp = Number(e.impulse) || 4;
+      if (imp <= 3 || (e.other === 'terrain' && imp < 6)) return;
+      incident(M, s, st, E, 'hit', clamp(PENALTY.hit + (imp - 3) * 1.5, PENALTY.hit, 35));
+    }
+    if (type === 'vehicle:airborne' && e && e.vid === p.vid) incident(M, s, st, E, 'air', PENALTY.air);
+  },
+  target(M, s, st, E) {
+    if (st.phase === 'pickup' || st.phase === 'board') {
+      const tg = st.spot && st.pick ? { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 } : st.pick;
+      return tg && { ...tg, radius: s.radius || 15, label: 'איסוף נוסע' };
+    }
+    return st.drop && { ...st.drop, radius: s.radius || 15, label: 'הורדת נוסע' };
+  },
+  objective(M, s, st, E) {
+    const T = s.taxi;
+    if (st.phase === 'pickup') {
+      const near = E && st.spot && D(E.pos(), st.spot) < 60;
+      return s.objective + (near ? ' · עצור ליד הנוסע' : '');
+    }
+    if (st.phase === 'board') return 'הנוסע עולה… חכה רגע';
+    if (st.phase === 'alight') return 'הנוסע יורד · ₪' + (st.pay || 0) + (st.tip ? ' (טיפ ₪' + st.tip + ')' : '');
+    return 'סע ' + T.drop + ' · מונה ₪' + Math.floor(st.fare || 0);
+  },
+  timeLeft(M, s, st) { return st.phase === 'drop' ? timeLeftOf(M, s, st) : null; },
+  exit(M, s, st, E) {
+    if (st.meter) { st.meter.remove(); st.meter = null; }
+    if (st.vid) { try { E.api('vehicles').setDoor(st.vid, 'right', 0); } catch { /* */ } }
+    const N = st.N;
+    if (!N) return;
+    for (const id of [PAX, KID]) {
+      if (id === KID && !st.hasKid) continue;
+      N.wave(id, false); N.talk(id, false);
+      // יצא מהרכב (או לא עלה) — הולך משם על המדרכה; עדיין יושב ברכב (העבודה נכשלה באמצע) — נעלם
+      const out = st.phase === 'alight' || st.phase === 'pickup';
+      const g = N.get(id);
+      if (out && g) {
+        const h = st.phase === 'pickup' ? (st.spot ? st.spot.along || 0 : g.heading) : st.leaveH != null ? st.leaveH : g.heading;
+        const l = { id, x: g.x, z: g.z, h, t: 0 };
+        leavers.push(l);
+        N.follow(id, () => ({ x: l.x, z: l.z, heading: l.h, state: 'walk', speed: 1.25 }));
+      } else { N.follow(id, null); N.despawn(id); }
+    }
+  },
+};
+
+function kidSpot(sp) { return { x: sp.x + Math.sin(sp.along || 0) * 0.85, z: sp.z - Math.cos(sp.along || 0) * 0.85 }; }
+
+function mulberry(seed) {
+  let a = seed >>> 0 || 1;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function pickOf(st, arr) { return arr[Math.floor(st.r() * arr.length) % arr.length]; }
+
+function sayLine(M, st, E, line, who = PAX) {
+  if (!line) return;
+  E.say(M, { kind: 'scene', lines: [line] });
+  st.say = line.text; st.sayT = readTime(line.text) + 0.6;
+  if (st.N) { st.N.talk(who, true); st.talkWho = who; st.talkT = readTime(line.text); }
+}
+
+function timeLeftOf(M, s, st) {
+  const T = s.taxi;
+  if (!T.deadline || st.t0 == null) return null;
+  return T.deadline - ((st.tEnd != null ? st.tEnd : M.t) - st.t0);
+}
+
+// ---- הנוסע הולך אל הרכב
+function startBoard(M, s, st, E) {
+  const p = E.pos();
+  st.vid = p.vid;
+  const V = E.api('vehicles');
+  const v = V.get(st.vid);
+  if (!v) return;
+  st.phase = 'board';
+  st.bt = 0;
+  st.stopAt = { x: v.x, z: v.z };
+  E.stepChanged(M);
+  if (!st.N || !st.hasPax) { st.tIn = 0.2; return; }
+  st.N.wave(PAX, false);
+  if (st.hasKid) st.N.wave(KID, false);
+  const from = { x: st.spot.x, z: st.spot.z };
+  const door = doorPoint(E, st.vid) || from;
+  // בצד של הנהג? מקיפים את הרכב מלפנים
+  const rel = ((from.x - v.x) * Math.cos(v.heading) + (from.z - v.z) * Math.sin(v.heading));
+  const path = [from];
+  if (rel < 0) { const spec = (V.spec && V.spec(v.type)) || { len: 4.6, w: 1.85 }; const a = toWorld(v, -spec.w / 2 - 0.8, -spec.len / 2 - 1.1), b = toWorld(v, spec.w / 2 + 0.8, -spec.len / 2 - 1.1); path.push(a, b); }
+  path.push(door);
+  let L = 0;
+  for (let i = 1; i < path.length; i++) L += D(path[i - 1], path[i]);
+  const speed = clamp(L / 4.5, 1.3, 2.0); // רחוק — ממהר בהליכה; עד ~6 שנ'
+  st.walk = { path, L, speed };
+  st.tIn = L / speed + 0.2;
+  const kidFrom = st.kidPos;
+  const self = st;
+  st.N.follow(PAX, () => paxPose(E, self, PAX));
+  if (st.hasKid) st.N.follow(KID, () => paxPose(E, self, KID, kidFrom));
+}
+function cancelBoard(st, E) {
+  st.phase = 'pickup';
+  if (st.N) {
+    st.N.follow(PAX, null); st.N.spawn(PAX, { x: st.spot.x, z: st.spot.z, heading: st.spot.heading });
+    if (st.hasKid) { st.N.follow(KID, null); st.N.spawn(KID, { x: st.kidPos.x, z: st.kidPos.z, heading: st.spot.heading }); }
+    st.waving = false;
+  }
+  E.notify('הנוסע חזר למדרכה — עצור לידו', { kind: 'warn' });
+}
+function alongPath(w, d) {
+  let acc = 0;
+  for (let i = 1; i < w.path.length; i++) {
+    const a = w.path[i - 1], b = w.path[i], l = D(a, b);
+    if (acc + l >= d || i === w.path.length - 1) {
+      const t = l > 1e-6 ? clamp((d - acc) / l, 0, 1) : 1;
+      return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), heading: l > 1e-6 ? headingOf(b.x - a.x, b.z - a.z) : 0 };
+    }
+    acc += l;
+  }
+  return w.path[0];
+}
+// המיקום של הנוסע בכל צעד (follow של npc): הליכה אל הדלת → כניסה → ישיבה; ובירידה — הפוך
+function paxPose(E, st, who, kidFrom) {
+  const kid = who === KID;
+  const kidH = kid ? 1.3 : null;
+  if (st.phase === 'board') {
+    const w = st.walk;
+    const td = st.bt * w.speed - (kid ? 0.9 : 0);
+    if (td < w.L) {
+      if (kid && td < 0) return { x: kidFrom.x, z: kidFrom.z, heading: st.spot.heading, state: 'stand' };
+      const q = alongPath(w, Math.max(0, td));
+      if (kid) { q.x += Math.cos(q.heading) * 0.55; q.z += Math.sin(q.heading) * 0.55; }
+      return { ...q, state: 'walk', speed: w.speed };
+    }
+    // ליד הדלת: מסתובבים ונכנסים (פתיחה 0–0.35, כניסה 0.35–0.95 של 1.35 שנ')
+    const door = doorPoint(E, st.vid);
+    const seat = seatPose(E, st.vid, kid, kidH);
+    if (!door || !seat) return null;
+    const k = clamp((st.bt - st.tIn - (kid ? 0.9 / w.speed : 0)) / 1.35, 0, 1);
+    const m = smooth((k - 0.3) / 0.6);
+    return { x: lerp(door.x, seat.x, m), z: lerp(door.z, seat.z, m), y: m > 0.5 ? lerp(seat.y + 0.15, seat.y, (m - 0.5) * 2) : undefined, heading: m < 0.4 ? door.heading : seat.heading, state: m > 0.45 ? 'sit' : 'stand' };
+  }
+  if (st.phase === 'drop') return seatPose(E, st.vid, kid, kidH);
+  if (st.phase === 'alight') {
+    const seat = seatPose(E, st.vid, kid, kidH), door = doorPoint(E, st.vid);
+    if (!seat || !door) return null;
+    const t0 = kid ? 0.5 : 0;
+    const k = clamp((st.bt - t0) / 1.0, 0, 1);
+    const m = smooth((k - 0.25) / 0.6);
+    if (k < 1) return { x: lerp(seat.x, door.x, m), z: lerp(seat.z, door.z, m), y: m < 0.5 ? seat.y : undefined, heading: m < 0.6 ? seat.heading : door.heading + Math.PI, state: m < 0.55 ? 'sit' : 'stand' };
+    // מהדלת אל המדרכה, ומשם לאורכה
+    const out = st.out || door;
+    const tw = st.bt - t0 - 1.0;
+    const d1 = D(door, out);
+    const dd = tw * 1.25;
+    if (dd < d1) { const t = dd / Math.max(0.01, d1); return { x: lerp(door.x, out.x, t) + (kid ? 0.6 : 0), z: lerp(door.z, out.z, t), heading: headingOf(out.x - door.x, out.z - door.z), state: 'walk', speed: 1.25 }; }
+    const h = st.leaveH;
+    const e2 = dd - d1;
+    return { x: out.x + Math.sin(h) * e2 + (kid ? Math.cos(h) * 0.7 : 0), z: out.z - Math.cos(h) * e2 + (kid ? Math.sin(h) * 0.7 : 0), heading: h, state: 'walk', speed: 1.25 };
+  }
+  return null;
+}
+
+// ---- ביעד: משלמים ויורדים
+function startAlight(M, s, st, E) {
+  const T = s.taxi;
+  const p = E.pos();
+  st.phase = 'alight';
+  st.vid = p.vid || st.vid;
+  st.bt = 0;
+  st.tEnd = M.t;
+  const tl = timeLeftOf(M, s, st);
+  const late = tl != null && tl < 0;
+  const early = tl != null && tl > 0;
+  st.fare = fareFor(st.meters, st.slow, st.night);
+  const meter = Math.round(st.fare);
+  st.tip = tipFor(meter, st.comfort, { type: T.type, hits: st.hits, early, late });
+  st.pay = meter + st.tip;
+  st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline };
+  M.def.reward = { ...(M.def.reward || {}), money: st.pay };
+  E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc } });
+  // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה
+  const v = E.api('vehicles').get(st.vid);
+  const door = st.vid ? doorPoint(E, st.vid) : null;
+  if (v && door) {
+    st.out = { x: door.x + Math.cos(v.heading) * 1.6, z: door.z + Math.sin(v.heading) * 1.6 };
+    st.leaveH = v.heading;
+  } else { st.out = { x: p.x, z: p.z }; st.leaveH = p.heading || 0; }
+  st.tOut = 2.2 + (T.kid ? 0.5 : 0);
+  // התודה — לפי הנסיעה
+  const good = st.comfort >= 60 && !late;
+  let line = late ? T.lines.late || GEN.meh : good ? T.lines.thanks || GEN.meh : st.comfort >= TIP.floor ? GEN.meh : (T.lines.wild || GEN.bad);
+  sayLine(M, st, E, line);
+  if (T.kid && good && T.lines.kidThanks) E.say(M, { kind: 'scene', lines: [T.lines.kidThanks] });
+  E.notify(`מונה ₪${meter}${st.tip ? ' + טיפ ₪' + st.tip : ' · בלי טיפ'}${st.night ? ' · תעריף לילה' : ''}`, { kind: st.tip ? 'ok' : 'warn', urgent: true, ms: 3500 });
+  E.stepChanged(M);
+}
+
+// ---- הנהיגה: רמזור אדום, מהירות, החלקה, בלימה חזקה
+let SIGNALS = null;
+function signals(E) {
+  if (SIGNALS) return SIGNALS;
+  SIGNALS = [];
+  try { for (const n of (E.api('city').roadGraph() || {}).nodes || []) if (n.signal) SIGNALS.push({ id: n.id, x: n.x, z: n.z }); } catch { /* */ }
+  return SIGNALS;
+}
+function watchDriving(M, s, st, E, p, tel, kmh, dt) {
+  // אור אדום
+  if (kmh > RED.minKmh) {
+    for (const n of signals(E)) {
+      if (Math.abs(n.x - p.x) > RED.radius || Math.abs(n.z - p.z) > RED.radius) continue;
+      if (st.cool['red:' + n.id] > 0) continue;
+      let lt = 'green';
+      try { lt = E.api('traffic').signal(n.id, (p.heading || 0) + Math.PI); } catch { lt = 'green'; }
+      if (lt === 'red') { st.cool['red:' + n.id] = 12; incident(M, s, st, E, 'red', PENALTY.red); }
+    }
+  }
+  // מהירות מופרזת (מעל 130% מהמותר ועוד 15) — יותר משנייה וחצי
+  let lim = 50;
+  try { const q = E.env().net.nearest(p.x, p.z, { maxDist: 25 }); const c = q && (E.env().net.classes || {})[q.cls]; if (c && c.speed) lim = c.speed; } catch { /* */ }
+  if (kmh > lim * 1.3 + 15) { st.overT += dt; if (st.overT > 1.5) { st.overT = 0; incident(M, s, st, E, 'speed', PENALTY.speed); } } else st.overT = Math.max(0, st.overT - dt);
+  // החלקה / דריפט
+  if (kmh > 20 && ((tel.slip || 0) > 0.75 || Math.abs(tel.drift || 0) > 20)) incident(M, s, st, E, 'skid', PENALTY.skid);
+  // בלימה חזקה מעל 40 קמ"ש
+  if (st.prevKmh > 40 && dt > 0 && (st.prevKmh - kmh) / 3.6 / dt > 9) incident(M, s, st, E, 'brake', PENALTY.brake);
+}
+function incident(M, s, st, E, kind, amount) {
+  if (st.cool[kind] > 0) return;
+  st.cool[kind] = COOL[kind] || 3;
+  const T = s.taxi;
+  const type = TYPES[T.type] || TYPES.regular;
+  const k = type.tol[kind] ?? 1;
+  const d = amount * k;
+  st.comfort = clamp(st.comfort - d, 0, 100);
+  st.inc[kind] = (st.inc[kind] || 0) + 1;
+  if (kind === 'hit') st.hits++;
+  st.pulse = d > 0;
+  E.emit('taxi:incident', { kind, comfort: Math.round(st.comfort), delta: -Math.round(d) });
+  // תגובה — לא יותר ממשפט בכל 6 שנ'
+  if (M.t - (st.lastGripe ?? -99) < 6) return;
+  st.lastGripe = M.t;
+  let pool;
+  if (d < 0) pool = GEN.fan;
+  else if (type.kid) pool = GEN.family;
+  else if (type.quiet) pool = T.lines.wild ? [T.lines.wild, ...GEN.quiet] : GEN.quiet;
+  else pool = kind === 'hit' ? GEN.hit : kind === 'red' ? GEN.red : GEN.wild;
+  sayLine(M, st, E, pickOf(st, pool));
+}
+
+function updateMeter(s, st, dt) {
+  const T = s.taxi;
+  if (st.phase === 'drop') st.fare = fareFor(st.meters, st.slow, st.night);
+  const meter = st.phase === 'alight' ? Math.round(st.fare) : st.fare;
+  if (!st.meter) return;
+  st.meter.set({
+    fare: meter, night: st.night, comfort: st.comfort, dt,
+    tip: st.phase === 'alight' ? st.tip : tipFor(Math.round(st.fare), st.comfort, { type: T.type, hits: st.hits }),
+    timeLeft: st.phase === 'drop' ? st.tl : null, say: st.say, pulse: st.pulse,
+  });
+  st.pulse = false;
+}
+
+// ---- החיבור ל-steps.js: deliver עם s.taxi → כאן; כל השאר — כרגיל
+export function withTaxi(base) {
+  const out = {};
+  const keys = new Set([...Object.keys(base), ...Object.keys(TX)]);
+  for (const k of keys) {
+    if (typeof (base[k] || TX[k]) !== 'function') continue;
+    out[k] = (M, s, st, E, ...a) => {
+      if (s && s.taxi && TX[k]) {
+        if (k === 'tick' || k === 'objective') st.tl = timeLeftOf(M, s, st);
+        return TX[k](M, s, st, E, ...a);
+      }
+      return base[k] ? base[k](M, s, st, E, ...a) : undefined;
+    };
+  }
+  return out;
+}

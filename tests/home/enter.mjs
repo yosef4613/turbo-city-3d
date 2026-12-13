@@ -106,9 +106,10 @@ try {
     }
     T.step(2);
     const g = V.get(vid), d = A('home').info().door;
-    return { steps, rescues, kmh: Math.round(Math.abs(g.speed) * 3.6), toDoor: Math.round(Math.hypot(g.x - d.x, g.z - d.z)), vid };
+    return { steps, rescues, kmh: Math.round(Math.abs(g.speed) * 3.6), toDoor: Math.round(Math.hypot(g.x - d.x, g.z - d.z)), toEnd: Math.round(Math.hypot(g.x - last[0], g.z - last[1])), vid };
   }, s1.route);
-  ok('הבוט נסע לפי ה-GPS ועצר ליד הבית', drv.kmh < 3 && drv.toDoor < 35 && drv.rescues === 0, JSON.stringify(drv));
+  // r2-unstuck: ה-GPS מוביל לתחילת השביל מול הרחוב (~25 מ' מהדלת) — הבוט עוצר שם (הוא עוצר כשהנקודה האחרונה במסלול היא הקרובה — עד ~15 מ' לפניה)
+  ok('הבוט נסע לפי ה-GPS ועצר בתחילת השביל לבית', drv.kmh < 3 && drv.toEnd < 20 && drv.toDoor < 45 && drv.rescues === 0, JSON.stringify(drv));
 
   // 3) יוצאים ב-F, הולכים לדלת → הנחיה גדולה → E
   const s3 = await page.evaluate(() => {

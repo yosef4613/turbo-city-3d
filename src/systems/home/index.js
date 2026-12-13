@@ -9,6 +9,7 @@ import { buildInterior } from './interior.js';
 import { createWalker } from './walker.js';
 import { createHomeMaterial, createGlassMaterial, HOME_UNIFORMS, nightFactor } from './material.js';
 import { pointIn } from './geom.js';
+import { buildEntrance } from './entrance.js';
 
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
@@ -25,6 +26,7 @@ export default function create() {
   let walker = null, interiorData = null;
   let Hb = 0, plinth = 1;
   let doorOut = null, doorIn = null, bedSpot = null, exitSpot = null;
+  let pathStart = null, entrance = null; // r2-unstuck: תחילת השביל מול הרחוב (יעד ה-GPS) · השלט, הלוחית וההילות
   let prompt = null, promptT = 0;
   let hintKey = '', prevMode = null; // r9-home: ההנחיה הגדולה (ui.prompt) והמצב בצעד הקודם (F ביציאה מרכב ≠ כניסה הביתה)
   let savedNear = null;
@@ -55,9 +57,45 @@ export default function create() {
     return Number.isFinite(h) ? h : 0;
   }
 
+  // ה-POI: המיקום שלו (x,z) הוא תחילת השביל מול הרחוב — לשם ה-GPS מוביל (r2-unstuck: היה הדלת, והמסלול נגמר בנקודת
+  // הכביש הקרובה לדלת — ברחוב אחר, "באמצע הבניין"). הדלת עצמה — ב-door.
   function poiObj() {
     if (!doorOut) return null;
-    return { id: cfg.poi.id, kind: cfg.poi.kind, name: cfg.poi.name, x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading), radius: cfg.poi.radius, building: null };
+    const g = pathStart || doorOut;
+    return { id: cfg.poi.id, kind: cfg.poi.kind, name: cfg.poi.name, x: round(g.x), z: round(g.z), heading: round(g.heading ?? doorOut.heading), radius: cfg.poi.radius, building: null, door: { x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading) } };
+  }
+  // תחילת השביל: מבין אמצעי הצלעות של מלבני השביל (cfg.drive) — זו הקרובה ביותר לכביש. מחזיר גם את השלט לידה
+  function findPathStart(localGround) {
+    const W = api('world');
+    if (!W || !W.nearestRoad || !cfg.drive || !cfg.drive.length) return null;
+    let best = null;
+    for (const q of cfg.drive) {
+      const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
+      for (const [lx, lz, nx, nz] of [[cx, q.z1, 0, 1], [cx, q.z0, 0, -1], [q.x1, cz, 1, 0], [q.x0, cz, -1, 0]]) {
+        const w = toWorld(lx, 0, lz);
+        const r = W.nearestRoad(w.x, w.z, 80);
+        if (r && (!best || r.dist < best.d)) best = { d: r.dist, lx, lz, nx, nz, q, road: r };
+      }
+    }
+    if (!best || best.d > 40) return null;
+    // 1.5 מ' מעבר לקצה השביל, לכיוון הרחוב
+    const gx = best.lx + best.nx * 1.5, gz = best.lz + best.nz * 1.5;
+    const gw = toWorld(gx, 0, gz);
+    // השלט: בצד השביל (מחוץ למלבן), פונה לרחוב; החץ — לצד של הדלת כפי שרואים מהרחוב
+    const side = best.nz !== 0 ? [best.q.x0 - 0.9, best.q.x1 + 0.9] : [best.q.z0 - 0.9, best.q.z1 + 0.9];
+    const dl = cfg.door;
+    let sx, sz;
+    if (best.nz !== 0) { sx = Math.abs(side[0] - dl.x) > Math.abs(side[1] - dl.x) ? side[0] : side[1]; sz = best.lz - best.nz * 0.8; }
+    else { sz = Math.abs(side[0] - dl.z) > Math.abs(side[1] - dl.z) ? side[0] : side[1]; sx = best.lx - best.nx * 0.8; }
+    const ry = Math.atan2(best.nx, best.nz); // ‎+z של השלט → לרחוב
+    const fx = -best.nx, fz = -best.nz;     // הצופה מהרחוב מסתכל פנימה
+    const rx = -fz, rz = fx;                 // ימין של הצופה
+    const arrow = ((dl.x - sx) * rx + (dl.z - sz) * rz) >= 0 ? 1 : -1;
+    const hdg = Math.atan2(gw.x - toWorld(best.lx, 0, best.lz).x, -(gw.z - toWorld(best.lx, 0, best.lz).z));
+    return {
+      gps: { x: gw.x, z: gw.z, heading: (hdg + Math.PI) % (Math.PI * 2) },
+      sign: { x: sx, z: sz, y: localGround(sx, sz), ry, arrow },
+    };
   }
 
   // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
@@ -199,6 +237,8 @@ export default function create() {
     const wOut = toWorld(outX, 0, d.z);
     doorOut = { x: wOut.x, z: wOut.z, heading: headingWorld(-Math.PI / 2) }; // פונה מערבה (מהבית)
     doorIn = { x: d.x, z: d.z };
+    const ps = findPathStart(localGround);
+    pathStart = ps ? ps.gps : null;
 
     const shell = buildShell(plan, {
       plinth, door: { x: d.x, z: d.z, ry: d.ry, steps: nSteps, drop },
@@ -221,6 +261,11 @@ export default function create() {
     for (const m of [far, near, nearGlass]) { m.castShadow = true; m.receiveShadow = true; }
     group.add(far, near, nearGlass);
     near.visible = false; nearGlass.visible = false;
+    try {
+      entrance = buildEntrance({ door: { x: d.x, z: d.z, ry: d.ry }, sign: ps ? ps.sign : null });
+      entrance.group.visible = false;
+      group.add(entrance.group);
+    } catch (e) { entrance = null; ctx.warn('home', 'entrance: ' + (e && e.message)); }
     group.updateMatrixWorld(true);
 
     // שטחים חוסמים (השחקן ברגל / ברכב לא נכנס לקירות ולבסיס)
@@ -362,6 +407,7 @@ export default function create() {
         far.visible = lod === 'far';
         near.visible = nearGlass.visible = lod === 'near';
       }
+      if (entrance) { entrance.group.visible = !inside && lod === 'near'; if (entrance.group.visible) entrance.update(nf); }
       if (inside && walker) {
         // מבט עיניים: עכבר/מקשים
         const m = ctx.input.mouse ? ctx.input.mouse() : null;
@@ -394,6 +440,7 @@ export default function create() {
         if (r) r.remove(group);
         group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
+      if (entrance) { entrance.dispose(); entrance = null; }
       if (mat) mat.dispose();
       if (glassMat) glassMat.dispose();
       group = null; ready = false;

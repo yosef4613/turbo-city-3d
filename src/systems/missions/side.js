@@ -5,6 +5,8 @@ import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
+import { createDelivery } from './jobs/delivery.js';
+import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -31,12 +33,16 @@ export function createSide(E, side, acts) {
     jobsDone: {}, // job → count
     rot: 0,
     jhint: null, // רמז שנקנה לדף: {id}
+    dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
   let stuntCand = null;
   const jumps = createJumpWatch(E);
   let stuntCool = 0;
   let pageTick = 0;
+  // המשלוחים "כמו באמת" (jobs/delivery.js, data/jobs/delivery.json); בלי נתונים / בשגיאה — המשלוח הפשוט שלמטה
+  let dlv = null;
+  try { dlv = createDelivery(E, acts.delivery, jobs.delivery, () => S.dlv); } catch (e) { dlv = null; }
 
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
@@ -82,11 +88,16 @@ export function createSide(E, side, acts) {
   function makeJob(job, from) {
     const j = jobs[job];
     if (!j) return null;
+    if (job === 'delivery' && dlv) {
+      try { const d = dlv.makeJob(from || E.pos()); if (d) return d; } catch (e) { console.warn('משלוחים:', e); }
+    }
     const t = j.template || {};
     const v = pickVariant(job) || {};
     const here = from || E.pos();
     const base = { id: 'job:' + job, kind: 'job', job, title: j.name, giver: j.giver, chapter: 0, start: {}, reward: { money: 0 } };
     const g = j.giver === 'rivi' ? 'msg' : 'call';
+    // מונית "כמו באמת" — jobs/taxi.js (נוסע על המדרכה, מונה, טיפ)
+    if (job === 'taxi') { const td = makeTaxiJob(E, j, { here, choosePoi, poiName, heb, base, variants: j.variants }); if (td) return td; }
     if (job === 'delivery' || job === 'taxi') {
       const pick = choosePoi(t.pickupFrom, here, 0, 900);
       const pp = E.api('world').poi(pick) || here;
@@ -267,7 +278,9 @@ export function createSide(E, side, acts) {
     failed(def) { if (def.kind === 'job') inst.delete(def.job); },
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
+      if (dlv) dlv.tick(dt, p);
       if (stuntCool > 0) stuntCool -= dt;
+      tickTaxiLeavers(E, dt);
       if (stuntsOn() && p.vid) {
         lastVid = p.vid;
         const near = nearRamp(p);
@@ -312,7 +325,7 @@ export function createSide(E, side, acts) {
       if (!s.jhint) S.jhint = null;
       jhintSync();
     },
-    snapshot: () => ({ pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
+    snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
     S,
   };
 }

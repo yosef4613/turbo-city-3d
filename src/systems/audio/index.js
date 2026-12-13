@@ -47,7 +47,7 @@ const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'cla
 
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
-  let prevStation = 'kol_turbo', choirAcc = 0, booted = false, speakOn = false, flashOn = false, flashData = null, editions = [];
+  let radioHold = 0, prevStation = 'kol_turbo', choirAcc = 0, booted = false, speakOn = false, flashOn = false, flashData = null, editions = [];
   const yts = new Map();                                            // תחנות יוטיוב: id → מודול (choir.js); רק אחד on בכל רגע
   let ytMemo = null;                                                // שירים חסומים / שהתנגנו במחשב הזה (משותף לכל תחנות היוטיוב)
   let kt = null, flashKT = null, talks = null, chapNow = 0;          // r8: "קול טורבו" — פודקאסטים; שיחות בתחנות היוטיוב
@@ -720,7 +720,13 @@ export default function create() {
     },
     update(dt) {
       measure(() => {
-        if (ctx.input.pressed('radio')) { const p = P(); if (p.mode && p.mode() === 'drive') api.nextStation(); }
+        // R: לחיצה קצרה מחליפה תחנה — בשחרור (r2-unstuck: החזקה ארוכה של R = "תקוע?" בשומר של השחקן, והיא נבלעת)
+        if (ctx.input.down('radio')) radioHold += dt;
+        else {
+          const rel = ctx.input.released ? ctx.input.released('radio') : ctx.input.pressed('radio');
+          if (rel && radioHold < 0.6) { const p = P(); if (p.mode && p.mode() === 'drive') api.nextStation(); }
+          radioHold = 0;
+        }
         if ((choirAcc += dt) >= 0.25) {
           const d = choirAcc; choirAcc = 0; choirEnv(); if (flash) flash.tick();
           if (kt) { chapNow = doneCh(); flashKT.tick(); kt.tick(d); talks.tick(); }
