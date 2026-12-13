@@ -349,7 +349,100 @@ const X = {
   },
 };
 
-Object.assign(T, X);
+// ---- r3-car-types: דו־גלגליים, טרקטורון וג׳יפ פתוח (W17 של המשחק הישן — 074zd_w17_kit.js: W17K.TYPES / dims, ‏074ze_w17_live.js:
+// W17.prof, ‏074zv_w17_ride.js: capKmh, המחירים והצבעים). form — צורת הבנייה (mesh_moto.js): 'bike' (שני גלגלים, נוטה בפניות),
+// 'atv' (טרקטורון). המידות — של כלי אמיתי מקביל (קטנוע 125 סמ״ק, אופנוע 650, אופנוע משטרה תיור, טרקטורון 450); המהירות לפי
+// capKmh / הפרופיל (קטנוע 50 קמ״ש, אופנוע — הכי מהיר מבין W17, טרקטורון איטי); הצבע הבסיסי מ-W17.prof (קטנוע ‎#b9c0c7, אופנוע
+// וטרקטורון ‎#c8262b). H — הגובה עם הרוכב. הפיזיקה: אותו מודל של 4 גלגלים, במסלול פיזיקלי רחב (pTrack) כדי שלא יתהפך; בתמונה הגלגלים על הציר.
+const W2 = {
+  scooter: {
+    q: 'W17-SC', name: 'קטנוע עירוני', cat: 'moto', kind: 'car', form: 'bike', seats: 2, mass: 150, power: 9, vmax: 15.3, drive: 'rwd', mu: 1.05, gears: 1, colors: ['#b9c0c7', P.red, P.pearl, P.black, P.teal, P.cream],
+    d: { L: 1.9, W: 0.72, H: 1.62, wb: 1.32, of: 0.3, wd: 0.5, gc: 0.14, nose: 0.9, belt: 0.8, tail: 0.85, hood: 0.45, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.12, pTrack: 1.05,
+    ds: { rim: 'alloy', bk: 'scooter', feat: [] },
+  },
+  courier: {
+    q: 'W17-CR', name: 'קטנוע שליח "שליח טורבו"', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 165, power: 9, vmax: 15.3, drive: 'rwd', mu: 1.05, gears: 1, colors: ['#E06A1A'], livery: 'courier',
+    d: { L: 1.95, W: 0.72, H: 1.62, wb: 1.32, of: 0.3, wd: 0.5, gc: 0.14, nose: 0.9, belt: 0.8, tail: 0.85, hood: 0.45, ws: 0.25, roof: 0.7, rw: 0, trunk: 0.3 }, tyre: 0.12, pTrack: 1.05,
+    ds: { rim: 'alloy', bk: 'scooter', feat: ['topBox'] },
+  },
+  motorbike: {
+    q: 'W17-MC', name: 'אופנוע', cat: 'moto', kind: 'car', form: 'bike', seats: 2, mass: 200, power: 50, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: ['#c8262b', P.black, P.blue, P.graphite, P.yellow, P.pearl],
+    d: { L: 2.12, W: 0.8, H: 1.58, wb: 1.43, of: 0.33, wd: 0.62, gc: 0.15, nose: 1.0, belt: 0.82, tail: 0.86, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.17, pTrack: 1.1,
+    ds: { rim: 'sport', bk: 'naked', feat: [] },
+  },
+  policebike: {
+    q: 'W17-PM', name: 'אופנוע משטרה', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 260, power: 70, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
+    d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
+    ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
+  },
+  atv: {
+    q: 'W17-AT', name: 'טרקטורון', cat: 'moto', kind: 'car', form: 'atv', seats: 1, mass: 330, power: 22, vmax: 19.4, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c8262b', '#2f6b3a', P.yellow, P.blue, P.graphite],
+    d: { L: 2.05, W: 1.18, H: 1.65, wb: 1.27, of: 0.4, wd: 0.6, gc: 0.25, nose: 0.85, belt: 0.88, tail: 0.85, hood: 0.5, ws: 0.25, roof: 0.8, rw: 0, trunk: 0.3 }, tyre: 0.24, pTrack: 1.2,
+    ds: { rim: 'offroad', bk: 'atv', feat: [] },
+  },
+  // ג׳יפ פתוח (W17 ‏"ג׳יפ פתוח", 14,500 ₪): בסיס הדיפנדר הקצר — בלי גג ובלי חלונות צד, קשת גלגול, שמשה קדמית
+  jeepopen: {
+    q: 'W17-OJ', name: 'ג׳יפ פתוח', cat: 'suv', kind: 'car', seats: 4, mass: 1650, power: 110, vmax: 41.7, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c9b27a', P.seagreen, P.orange, P.graphite, P.red],
+    d: { L: 4.0, W: 1.79, H: 1.9, wb: 2.36, of: 0.62, hood: 1.15, ws: 0.3, roof: 2.25, rw: 0.04, trunk: 0.26, nose: 1.1, belt: 1.25, tail: 1.25, gc: 0.25, wd: 0.81 },
+    ds: { zf: 0.04, pf: 8, zr: 0.03, pr: 9, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.04, rim: 'offroad', feat: ['openTop', 'rollbar', 'spare', 'cladding'], lamp: { hc: [0.6], hr: 0.092, hy: 0.93 } },
+    doors: [[2.2, 3.08, 0.45, 1.25]],
+  },
+};
+// ---- r3-car-types, שלב 3: עשרת הדגמים האחרונים מהטבלה של המשחק הישן (CAR_T, 61 דגמים) — המידות: carDims() של המחצבה
+// (מותאמות לרכב האמיתי שהוא הייחוס, CAR_REF), העיצוב לפי הייחוס. עכשיו כל 61 הדגמים של המשחק הישן קיימים.
+const X3 = {
+  sedan3: {
+    q: 'VH-SD-04', name: 'סדאן קומפקטית ספורטיבית', cat: 'family', kind: 'car', seats: 5, mass: 1350, power: 120, vmax: 58, drive: 'fwd', mu: 1.13, gears: 6, colors: [P.red, P.graphite, P.pearl, P.silver, P.blue, P.black],
+    d: { L: 4.66, W: 1.8, H: 1.44, wb: 2.728, of: 0.893, hood: 1.359, ws: 0.602, roof: 1.379, rw: 0.485, trunk: 0.835, nose: 0.7, belt: 0.96, tail: 0.98, gc: 0.14, wd: 0.67 },
+    ds: { zf: 0.15, pf: 2.8, zr: 0.1, pr: 3.2, fl: 0.8, hl: 'slim', gr: 'big', tl: 'line', doors: 4, tumble: 0.18, rim: 'twin5', feat: ['chromeLine'] },
+  },
+  midsuv: {
+    q: 'VH-SU-03', name: 'רכב שטח בינוני', cat: 'suv', kind: 'car', seats: 5, mass: 1650, power: 160, vmax: 53, drive: 'awd', mu: 1.09, gears: 6, colors: [P.silver, P.blue, P.pearl, P.graphite, P.seagreen, P.red],
+    d: { L: 4.45, W: 1.85, H: 1.66, wb: 2.614, of: 0.853, hood: 1.094, ws: 0.649, roof: 2.132, rw: 0.25, trunk: 0.324, nose: 0.909, belt: 1.087, tail: 1.067, gc: 0.2, wd: 0.74 },
+    ds: { zf: 0.08, pf: 5, zr: 0.05, pr: 5.5, fl: 1.6, hl: 'slim', gr: 'big', tl: 'L', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['railsBlack', 'cladding', 'roofBlack'] }, tyre: 0.25,
+  },
+  grandmpv: {
+    q: 'VH-MV-03', name: 'מיניוואן משפחתית גדולה', cat: 'mpv', kind: 'car', seats: 8, mass: 2100, power: 200, vmax: 52, drive: 'fwd', mu: 1.06, gears: 8, colors: [P.black, P.pearl, P.silver, P.graphite, P.bordeaux],
+    d: { L: 5.15, W: 1.99, H: 1.8, wb: 3.11, of: 0.99, hood: 0.959, ws: 0.959, roof: 2.777, rw: 0.182, trunk: 0.273, nose: 0.9, belt: 1.06, tail: 1.04, gc: 0.17, wd: 0.68 },
+    ds: { zf: 0.08, pf: 4, zr: 0.04, pr: 6, fl: 0.7, hl: 'split', gr: 'big', tl: 'line', doors: 4, tumble: 0.08, rim: 'multi', feat: ['railsBlack', 'chromeLine'] }, tyre: 0.24,
+  },
+  minipickup: {
+    q: 'VH-PK-03', name: 'טנדר קומפקטי', cat: 'pickup', kind: 'car', seats: 5, mass: 1700, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 8, colors: [P.blue, P.graphite, P.pearl, P.orange, P.silver],
+    d: { L: 5, W: 1.85, H: 1.75, wb: 2.917, of: 0.852, hood: 1.25, ws: 0.509, roof: 1.065, rw: 0.093, trunk: 2.083, nose: 0.98, belt: 1.18, tail: 1.14, gc: 0.22, floor: 0.84, wd: 0.78 },
+    ds: { zf: 0.08, pf: 5, zr: 0.03, pr: 8, fl: 1.4, hl: 'rect', gr: 'wide', tl: 'vert', doors: 4, tumble: 0.09, rim: 'alloy', feat: ['bed', 'cladding'] }, tyre: 0.25,
+  },
+  roadster: {
+    q: 'VH-SP-03', name: 'רודסטר', cat: 'sport', kind: 'car', seats: 2, mass: 1080, power: 135, vmax: 61, drive: 'rwd', mu: 1.25, gears: 6, colors: [P.red, P.pearl, P.blue, P.graphite, P.seagreen],
+    d: { L: 4.2, W: 1.8, H: 1.25, wb: 2.333, of: 0.859, hood: 1.4, ws: 0.513, roof: 0.84, rw: 0.28, trunk: 1.167, nose: 0.657, belt: 0.911, tail: 0.953, gc: 0.12, wd: 0.66 },
+    ds: { zf: 0.2, pf: 2.4, zr: 0.12, pr: 2.9, fl: 1.5, hl: 'slim', gr: 'oval', tl: 'L', doors: 2, tumble: 0.2, rim: 'sport', feat: ['openTop'] }, tyre: 0.25,
+  },
+  longvan: {
+    q: 'VH-VN-02', name: 'ואן מטען ארוך', cat: 'work', kind: 'car', seats: 3, mass: 2700, power: 140, vmax: 42, drive: 'rwd', mu: 1.0, gears: 6, colors: [P.pearl, P.silver, P.graphite, P.blue],
+    d: { L: 6, W: 2.05, H: 2.5, wb: 3.818, of: 1.004, hood: 0.785, ws: 0.818, roof: 4.2, rw: 0, trunk: 0.196, nose: 1, belt: 1.143, tail: 1.122, gc: 0.19, wd: 0.7, cab: 1.364 },
+    ds: { zf: 0.06, pf: 5.5, zr: 0.03, pr: 9, fl: 0.5, hl: 'rect', gr: 'wide', tl: 'vert', doors: 2, tumble: 0.04, rim: 'van', feat: ['vanBox'] }, tyre: 0.23,
+  },
+  boxamb: {
+    q: 'VS-AM-02', name: 'אמבולנס עם תיבה', cat: 'service', kind: 'truck', seats: 4, mass: 5000, power: 150, vmax: 40, drive: 'rwd', mu: 1.0, gears: 6, colors: [P.pearl], livery: 'ambulance', siren: true,
+    d: { L: 7, W: 2.4, H: 3, wb: 4.092, of: 1.023, hood: 1.023, ws: 0.485, roof: 1.508, rw: 0.032, trunk: 3.952, nose: 1.1, belt: 1.3, tail: 1.2, gc: 0.24, wd: 0.7, box: 3 },
+    ds: { zf: 0.06, pf: 5.5, zr: 0.02, pr: 10, fl: 0.5, hl: 'rect', gr: 'wide', tl: 'vert', doors: 2, tumble: 0.04, rim: 'van', feat: ['cargoBox', 'beacon'] },
+  },
+  heavytow: {
+    q: 'VS-TW-02', name: 'גרר כבד', cat: 'service', kind: 'truck', seats: 2, mass: 11000, power: 280, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.yellow, P.orange, P.pearl], tow: true,
+    d: { L: 9.5, W: 2.55, H: 3.1, wb: 5.383, of: 1.425, hood: 0.317, ws: 0.369, roof: 1.794, rw: 0.021, trunk: 6.998, nose: 1.395, belt: 1.55, tail: 1.24, gc: 0.28, wd: 0.95 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['flatdeck', 'beaconAmber'] },
+  },
+  cabrio: {
+    q: 'VH-PR-05', name: 'קבריולט יוקרה', cat: 'lux', kind: 'car', seats: 4, mass: 2000, power: 350, vmax: 75, drive: 'rwd', mu: 1.24, gears: 10, colors: [P.pearl, P.bordeaux, P.blue, P.black, P.silver],
+    d: { L: 4.77, W: 1.92, H: 1.35, wb: 2.873, of: 0.922, hood: 1.548, ws: 0.7, roof: 1.145, rw: 0.445, trunk: 0.933, nose: 0.765, belt: 1.035, tail: 1.069, gc: 0.13, wd: 0.73 },
+    ds: { zf: 0.17, pf: 2.6, zr: 0.1, pr: 3.2, fl: 1.2, hl: 'slim', gr: 'big', tl: 'line', doors: 2, tumble: 0.2, rim: 'multi', feat: ['openTop', 'quad', 'chromeLine'] }, tyre: 0.27,
+  },
+  jogger: {
+    q: 'VH-MV-04', name: 'סטיישן 7 מקומות', cat: 'mpv', kind: 'car', seats: 7, mass: 1250, power: 81, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.orange, P.graphite, P.pearl, P.silver, P.blue],
+    d: { L: 4.55, W: 1.78, H: 1.63, wb: 2.901, of: 0.739, hood: 0.948, ws: 0.853, roof: 2.18, rw: 0.209, trunk: 0.36, nose: 0.895, belt: 1.073, tail: 1.054, gc: 0.2, wd: 0.66 },
+    ds: { zf: 0.1, pf: 3.6, zr: 0.05, pr: 5, fl: 1.1, hl: 'slim', gr: 'wide', tl: 'vert', doors: 4, tumble: 0.11, rim: 'alloy', feat: ['rails', 'cladding'] },
+  },
+};
+Object.assign(T, X, W2, X3);
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;

@@ -27,7 +27,7 @@ if (!argv.includes('--no-build')) {
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
 
-const IDS = ['zeev', 'mordechai', 'shuki', 'shmuel', 'shabtai', 'gideon', 'nahum', 'alon', 'mayor', 'yoni'];
+const IDS = ['zeev', 'mordechai', 'shuki', 'shmuel', 'shabtai', 'gideon', 'nahum', 'alon', 'mayor', 'yoni', 'menashe', 'yaakov'];
 const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'];
 const m1 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch1.json'), 'utf8')).missions.find((m) => m.id === 'm01');
 const LINES = m1.steps.find((s) => s.id === 'm01.s2').lines.slice(0, 4); // זאב, זאב, יוסף, זאב
@@ -204,7 +204,7 @@ if (!ONLY_SHOTS) {
   }
   ok('מרדכי יושב באולפן', o.scene.mordechai.state === 'sit' && o.scene.mordechai.prop === 'studio');
   ok('הטנדר של זאב והאמבולנס של שמואל', !!o.scene.zeev.vid && !!o.scene.shmuel.vid, `${o.scene.zeev.vid} ${o.scene.shmuel.vid}`);
-  ok('list() — 10 דמויות', o.list.length === 10);
+  ok(`list() — ${IDS.length} דמויות`, o.list.length === IDS.length);
   ok('scene(zeev, {poi:airport_terminal})', o.airport === 'airport_terminal');
   ok('נראות: קרוב — נראה ו-LOD0, רחוק (>60 מ\') — מוסתר; 25 מ\' — LOD1', o.vis.shuki && o.vis.shukiLod === 0 && !o.vis.mayor && o.vis.shukiFarLod === 1, JSON.stringify(o.vis));
   ok('talk', o.talk && o.talking);

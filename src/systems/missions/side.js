@@ -7,11 +7,12 @@ import { heb } from './places.js';
 import { createJournalHint } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
+import { groundJob } from './jobs/ground.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
 import { createGigs } from './jobs/gigs.js';
-const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
-const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
+const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
+const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 
 export function createSide(E, side, acts) {
   const jobs = (side && side.jobs) || {};
@@ -127,6 +128,7 @@ export function createSide(E, side, acts) {
     const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
+    if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
     return null;
   }
 
@@ -136,7 +138,7 @@ export function createSide(E, side, acts) {
       intro: { kind: 'call', lines: spot.intro || [] },
       steps: [
         { id: `photo.${spot.id}.s1`, type: 'drive_to', poi: (spot.step && spot.step.poi) || spot.poi, radius: (spot.step && spot.step.radius) || 60, objective: 'סע לצלם: ' + spot.title },
-        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'E — צלם: ' + spot.title },
+        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'F — צלם: ' + spot.title },
       ],
       reward: { money: spot.reward || 300 }, done: [{ do: 'call', lines: spot.done || [] }],
     };

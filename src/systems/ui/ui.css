@@ -418,7 +418,8 @@
 .tcui .fullmap > canvas.drag { cursor: grabbing; }
 .tcui .fullmap .vign { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
 .tcui .fullmap .ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--ui-k); }
-.tcui .fullmap .ui > * { pointer-events: auto; }
+/* רק כשהמפה פתוחה: מוסתרת — המקרא (בצד ימין) תפס לחיצות מעל הטלפון, למשל הלשונית "שדרוגים" במוסך */
+.tcui .fullmap.on .ui > * { pointer-events: auto; }
 .tcui .fullmap .title { position: absolute; top: 26px; right: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
 .tcui .fullmap .title b { font-size: 26px; font-weight: 800; }
 .tcui .fullmap .title small { display: block; font-size: var(--tc-fs-sm); color: var(--tc-mut); }

@@ -54,6 +54,8 @@ export function createShipAtlas() {
     }
     lampUV[k] = R(x + 6, y + 6, 52, 52);
   });
+  // תא לבן (בלי זוהר) — לגוף האונייה: הגוף והמדבקות ברשת אחת, צבע הגוף מצבעי הקודקודים × לבן
+  g.fillStyle = '#ffffff'; g.fillRect(448, 512, 64, 64);
   // תא החלון: זכוכית כהה ביום, ובמפת הזוהר — אור חם (החלונות מתמזגים לרשת המדבקות — קריאת ציור אחת פחות לכל אונייה)
   g.fillStyle = '#2b4157'; g.fillRect(384, 512, 64, 64);
   ge.fillStyle = '#b08850'; ge.fillRect(384, 512, 64, 64);
@@ -89,10 +91,10 @@ export function createShipAtlas() {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.flipY = true;
   const etex = new THREE.CanvasTexture(em);
   etex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.5, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.05 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.5, alphaTest: 0.45, vertexColors: true, roughness: 0.6, metalness: 0.05 });
   let nameN = 0;
   return {
-    mat, tex, lampUV, brandUV, winUV: [416 / N, 1 - 546 / N], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
+    mat, tex, lampUV, brandUV, winUV: [416 / N, 1 - 546 / N], whiteUV: [480 / N, 1 - 544 / N], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
     // תא שם (טקסט עברי, צבע) — אותו טקסט ואותו צבע → אותו תא
     // bg — צבע הדופן (רקע אטום: בלי זה המיפמאפ של אותיות דקות "נחתך" ב-alphaTest מרחוק)
     name(text, fg = '#ffffff', bg = null) {
@@ -130,7 +132,9 @@ function createDecals() {
       return api;
     },
     // אור: מלבן קטן שפונה לכל הכיוונים (שלושה מלבנים מצטלבים)
-    lamp(x, y, z, s, uv) { api.quad([x, y, z], [0, 0, 1], [0, 1, 0], s, s, uv); api.quad([x, y, z], [1, 0, 0], [0, 1, 0], s, s, uv); api.quad([x, y, z], [0, 1, 0], [0, 0, -1], s, s, uv); return api; },
+    lamp(x, y, z, s, uv) { for (const n of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]]) api.quad([x, y, z], n, [0, 1, 0], s, s, uv); api.quad([x, y, z], [0, 1, 0], [0, 0, -1], s, s, uv); return api; },
+    // שני הצדדים (דגל)
+    quad2(c, n, up, w, h, uv) { api.quad(c, n, up, w, h, uv); api.quad(c, [-n[0], -n[1], -n[2]], up, w, h, uv); return api; },
     count: () => P.length / 3,
     build() {
       const g = new THREE.BufferGeometry();
@@ -241,7 +245,7 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   };
   const flagAt = (x, y, z, s) => {
     g.box(x, y - s * 0.6, z, 0.12, s * 1.6, 0.12, '#c9ccc9');
-    d.quad([x, y + s * 0.15, z + s * 0.45], [1, 0, 0], [0, 1, 0], s * 0.9, s * 0.62, atlas.flagUV);
+    d.quad2([x, y + s * 0.15, z + s * 0.45], [1, 0, 0], [0, 1, 0], s * 0.9, s * 0.62, atlas.flagUV);
   };
   // השם: על שני צדי החרטום ועל הירכתיים
   const names = (fg, y, zBow, size) => {
@@ -435,7 +439,23 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     if (L >= 12) names(nameFg, H.fb * 0.55, L / 2 - 2.4, 0.5);
   }
   const glass = w.build();
-  return { body: g.build(), glass, decal: withWindows(d.count() ? d.build() : null, glass, atlas.winUV), L, B, fb: H.fb };
+  const body = g.build(), decal = withWindows(d.count() ? d.build() : null, glass, atlas.winUV);
+  return { body, glass, decal, merged: atlas.whiteUV ? mergeShip(body, decal, atlas.whiteUV) : null, L, B, fb: H.fb };
+}
+// האונייה כרשת אחת (קריאת ציור אחת): הגוף (צבעי קודקודים, UV על התא הלבן) + המדבקות והחלונות (צבע לבן, UV מהאטלס)
+function mergeShip(body, dec, white) {
+  const bp = body.attributes.position, nb = bp.count, nd = dec ? dec.attributes.position.count : 0, n = nb + nd;
+  const P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), C = new Float32Array(n * 3).fill(1), U = new Float32Array(n * 2);
+  P.set(bp.array); Nn.set(body.attributes.normal.array); C.set(body.attributes.color.array);
+  for (let i = 0; i < nb; i++) { U[i * 2] = white[0]; U[i * 2 + 1] = white[1]; }
+  if (dec) { P.set(dec.attributes.position.array, nb * 3); Nn.set(dec.attributes.normal.array, nb * 3); U.set(dec.attributes.uv.array, nb * 2); }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  out.computeBoundingSphere();
+  return out;
 }
 // החלונות (רשת הזכוכית, בלי UV) → לתוך רשת המדבקות, כל הקודקודים על תא החלון באטלס
 function withWindows(dec, glass, uv) {

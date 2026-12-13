@@ -106,6 +106,7 @@ export function schedule(gates) {
 
 /** הסטטוס של טיסה בשעה now (דקות מחצות) — לפי החוקים של הלוח הישן, בדקות משחק */
 export function statusOf(f, now) {
+  if (f.st) return f.st;   // טיסה אמיתית (traffic: 'airport:flights') — הסטטוס לפי השלב של המטוס
   const t = f.t + f.late, d = t - now;
   if (f.kind === 'dep') {
     if (d < -12) return 'dep';
@@ -126,7 +127,7 @@ export function boardRows(list, now, kind, n = 8, gate = null) {
   for (const f of list) {
     if (f.kind !== kind || (gate != null && f.gate !== gate)) continue;
     const t = f.t + f.late;
-    if (t < now - 40) continue;
+    if (!f.live && t < now - 40) continue;   // הטיסות האמיתיות כבר מגיעות בחלון של היום
     rows.push({ f, st: statusOf(f, now) });
     if (rows.length >= n) break;
   }
@@ -179,4 +180,20 @@ export function makePlan(L) {
     board: { x: 0, z: 15.5, y: 9, w: 12, h: 5.6 },
     columnsX: (() => { const a = []; for (let x = -192; x <= 192; x += 24) a.push(x); return a; })(),
   };
+}
+
+/** הטיסות האמיתיות של השדה (האירוע 'airport:flights' מ-traffic/airport/flights.js) → אותו פורמט כמו schedule():
+ *  { id, kind, gate (מספר — או 'מטען'), airline, code, num, city, t (דקות מחצות של היום, יכול לחרוג), late, seats, st, live }.
+ *  todH — השעה עכשיו (ctx.clock.tod). בלי טיסות מטען (הלוחות של הנוסעים). */
+export function liveFlights(e, todH) {
+  if (!e || !Array.isArray(e.dep) || !Array.isArray(e.arr)) return null;
+  const off = e.now - todH * 60;   // דקות מתחילת המשחק → דקות מחצות של היום
+  const out = [];
+  for (const r of [...e.dep, ...e.arr]) {
+    if (r.cargo) continue;
+    const g = Number(r.gate);
+    out.push({ id: r.id, kind: r.kind, gate: Number.isFinite(g) && g > 0 ? g : r.gate, airline: r.airline, code: r.code, num: r.num, city: r.city,
+      t: r.t - off, late: r.st === 'late' && Number.isFinite(r.estT) ? Math.max(0, Math.round(r.estT - r.t)) : 0, seats: SEATS[r.type] || 66, st: r.st, live: true, plane: r.plane });
+  }
+  return out.sort((a, b) => a.t - b.t);
 }

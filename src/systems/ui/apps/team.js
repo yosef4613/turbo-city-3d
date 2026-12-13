@@ -5,16 +5,17 @@
 import './apps.css';
 
 // מתי נפתחת כל עבודה (העתק של JOB_AFTER במשימות — לטקסט "נפתחת אחרי…" בלבד)
-const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
+const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 // המזהה ב-economy (missions: races · economy: racing)
 const ECON_ID = { races: 'racing' };
-const ICON = { taxi: 'car', delivery: 'briefcase', ambulance: 'cross', tow: 'crane', races: 'flag', racing: 'flag', photo: 'eye' };
-const COLOR = { taxi: 'tc-gold', delivery: 'tc-blue', ambulance: 'tc-red', tow: 'tc-warn', races: 'tc-ok', racing: 'tc-ok', photo: 'tc-blue' };
+const ICON = { taxi: 'car', delivery: 'briefcase', ambulance: 'cross', tow: 'crane', ground: 'plane', races: 'flag', racing: 'flag', photo: 'eye' };
+const COLOR = { taxi: 'tc-gold', delivery: 'tc-blue', ambulance: 'tc-red', tow: 'tc-warn', ground: 'tc-gold', races: 'tc-ok', racing: 'tc-ok', photo: 'tc-blue' };
 const DESC = {
   delivery: 'חבילות ברחבי העיר — מהר יותר, בונוס זמן',
   taxi: 'נוסעים מנקודה לנקודה — טיפ על נסיעה חלקה',
   ambulance: 'משמרת של 4 קריאות — נסיעה עדינה משתלמת',
   tow: 'רכב תקוע אל המוסך — בלי שריטה',
+  ground: 'בשדה התעופה: לתדלק מטוס, לפרוק מזוודות או לדחוף מטוס מהשער',
   photo: 'צילומים ל"קול טורבו" של מרדכי',
   races: 'מירוצי רחוב — פרס למקום הראשון',
 };
@@ -25,6 +26,7 @@ function quoteInfos(id) {
     case 'taxi': return [{ distance: 650 }, { distance: 3900, smooth: 1 }];
     case 'ambulance': { const lo = 4 * 520, hi = 4 * 1690; return [{ distance: lo, timeLimit: 200 + 0.16 * lo }, { distance: hi, timeLimit: 200 + 0.16 * hi, damage: 0 }]; }
     case 'tow': return [{ distance: 910 }, { distance: 2340, damage: 0 }];
+    case 'ground': return [{ distance: 600 }, { distance: 1200, damage: 0 }];
     case 'racing': return [{ prize: 500, place: 1 }, { prize: 1500, place: 1 }];
     default: return null;
   }

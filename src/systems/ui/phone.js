@@ -15,8 +15,11 @@ export const APPS = [
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
   { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
+  // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
+  { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
+  { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
@@ -404,7 +407,7 @@ export function createPhone(U) {
   const hookAll = (name, ...a) => { for (const m of Object.values(appApis)) if (typeof m[name] === 'function') m[name](...a); };
 
   function bubble(m) { return h('div', { class: 'bubble' + (m.me ? ' me' : '') }, m.text, h('small', { dir: 'ltr', text: m.t || '' })); }
-  function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
+  function jobIcon(id) { return { taxi: 'car', delivery: 'shop', ambulance: 'cross', tow: 'garage', ground: 'plane', races: 'flag', race: 'flag', photo: 'eye' }[id] || 'missions'; }
   function fmtTime(s) { const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
 
   // ===== שיחה =====

@@ -227,7 +227,7 @@ function paintTop(c, spec, brand, logoOk) {
 }
 
 // ---------- גאומטריה ----------
-function parcelMesh(spec, brand) {
+export function parcelMesh(spec, brand) {
   const [w, h, d] = spec.size || [0.4, 0.3, 0.3];
   const group = new THREE.Group();
   group.name = 'dlv-parcel';
@@ -273,7 +273,7 @@ function parcelMesh(spec, brand) {
 }
 
 // הדוכן של החנות: שולחן עם מפה בצבע המותג, סוכך מפוספס ושלט עם הלוגו (החזית — אל הכביש, ‎-Z‎ מקומי)
-function standMesh(brand) {
+export function standMesh(brand) {
   const col = brandColors(brand);
   const g = new THREE.Group();
   g.name = 'dlv-stand';
@@ -384,7 +384,7 @@ function doorMesh(seed, freestanding, number, surname) {
 }
 
 // הסמן: חץ צהוב שמרחף מעל המטרה (החבילה, תא המטען, הדלת) וטבעת על הקרקע
-function markerMesh() {
+export function markerMesh() {
   const g = new THREE.Group();
   g.name = 'dlv-marker';
   const m = new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false });
@@ -439,7 +439,7 @@ export function customerLook(kind, seed) {
     accessories: kippah ? ['kippah'] : [], anim: { posture: 0.3, energy: 0.4, gesture: 'calm' },
   };
 }
-function customerMesh(kind, seed) {
+export function customerMesh(kind, seed) {
   const look = customerLook(kind, seed);
   const b = buildNpc(look, { lods: [0, 1] });
   const an = look.anim;
@@ -451,7 +451,7 @@ function customerMesh(kind, seed) {
 }
 
 // ---------- מקומות: הצד של הכביש, קיר של בניין ----------
-function groundY(E, x, z) {
+export function groundY(E, x, z) {
   const W = E.api('world');
   let y = W.raycastGround ? W.raycastGround(x, z) : null;
   if (!Number.isFinite(y)) y = W.heightAt ? W.heightAt(x, z) : 0;
@@ -464,7 +464,7 @@ function insideBuilding(E, x, z) {
   return false;
 }
 // נקודה על המדרכה ליד נקודת כביש: {x,z, side, h (לכיוון הכביש), edge}
-function curbSpot(E, road, extra, prefer) {
+export function curbSpot(E, road, extra, prefer) {
   const net = E.env().net;
   const cls = (net && net.classes && net.classes[road.cls]) || {};
   const half = (cls.width || 9) / 2;
@@ -484,7 +484,7 @@ function curbSpot(E, road, extra, prefer) {
   return { x, z, side: 1, h: wrap(headingOf(road.x - x, road.z - z)), edge: half };
 }
 // קיר של בניין מול המדרכה (קרן מהמדרכה החוצה מהכביש) → {x,z,h} לדלת, או null
-function wallSpot(E, curb, road) {
+export function wallSpot(E, curb, road) {
   const C = E.api('city');
   if (!C || !C.raycast) return null;
   const dx = curb.x - road.x, dz = curb.z - road.z, L = Math.hypot(dx, dz) || 1;
@@ -507,6 +507,51 @@ function wallSpot(E, curb, road) {
 
 // ---------- המופע (אחד; side.js יוצר אותו ומעביר את המצב השמור S.dlv) ----------
 let INST = null;
+
+// ---------- המקום של חפץ ברכב (גם הפעולות האמיתיות במשימות — missions/actions) (object3d: x ימינה, y למעלה מהקרקע, z אחורה) ----------
+export function carSlotFor(E, vid, k, total, spec) {
+  const V = E.api('vehicles');
+  const v = V.get(vid);
+  const sp = v && V.spec ? V.spec(v.type) : null;
+  const info = sp || { len: 4.5, w: 1.8, h: 1.5, kind: 'car', seats: 5 };
+  const L = info.len, W = info.w;
+  const dd = (CAR_DIMS[v && v.type]) || null;
+  const col = k % 2, row = Math.floor(k / 2);
+  const sx = total > 1 ? (col ? 1 : -1) * W * 0.18 : 0;
+  const size = spec.size || [0.4, 0.3, 0.3];
+  if (dd && dd.bed) {
+    // ארגז הטנדר
+    const z = L / 2 - 0.35 - row * 0.55 - size[2] / 2;
+    return { x: sx, y: dd.bed, z };
+  }
+  if (info.kind !== 'car') return { x: sx, y: dd ? dd.floor : 1.0, z: L / 2 - 0.5 - row * 0.6 };
+  if ((info.seats || 4) <= 2) {
+    const s = V.seat ? V.seat(vid, 'passenger') : null;
+    return s ? { x: s.x, y: s.y + 0.05 + row * size[1], z: s.z } : { x: W * 0.22, y: 0.5, z: 0 };
+  }
+  // תא המטען / המושב האחורי (נראה מבעד לחלונות)
+  const y = dd ? dd.cargo : 0.55;
+  const z = dd ? dd.z - row * 0.45 : L * 0.22 - row * 0.45;
+  return { x: sx, y, z };
+}
+// גבהים ומקומות ידועים לפי הדגם (מטרים; z — מהמרכז אחורה)
+export const CAR_DIMS = {
+  pickup: { bed: 1.2 }, oldpickup: { bed: 0.8 },
+  hatch: { cargo: 0.62, z: 1.45 }, sedan: { cargo: 0.6, z: 0.75 }, taxi: { cargo: 0.6, z: 0.75 }, police: { cargo: 0.6, z: 0.75 },
+  jeep: { cargo: 0.85, z: 1.6 }, suv: { cargo: 0.8, z: 1.75 }, minivan: { cargo: 0.68, z: 1.65 }, luxury: { cargo: 0.62, z: 0.8 }, ev: { cargo: 0.6, z: 0.85 },
+  truck: { floor: 1.1 }, tow: { floor: 1.1 }, ambulance: { floor: 0.95 }, bus: { floor: 0.6 }, firetruck: { floor: 1.2 },
+};
+// נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
+export function trunkPointOf(E, vid) {
+  const V = E.api('vehicles');
+  const v = V.get(vid);
+  if (!v) return null;
+  const sp = V.spec ? V.spec(v.type) : null;
+  const L = sp ? sp.len : 4.5;
+  const back = L / 2 + 0.75;
+  return { x: v.x - fwdX(v.heading) * back, z: v.z - fwdZ(v.heading) * back, heading: v.heading };
+}
+
 
 export function createDelivery(E, cfg, jobDef, state) {
   if (!cfg || !cfg.shops || !cfg.parcels) return null;
@@ -714,49 +759,9 @@ export function createDelivery(E, cfg, jobDef, state) {
   }
   const runOf = (M) => (RUN && RUN.M === M ? RUN : null);
 
-  // ---------- המקום של החבילה ברכב (object3d: x ימינה, y למעלה מהקרקע, z אחורה) ----------
-  function carSlot(vid, k, total, spec) {
-    const V = E.api('vehicles');
-    const v = V.get(vid);
-    const sp = v && V.spec ? V.spec(v.type) : null;
-    const info = sp || { len: 4.5, w: 1.8, h: 1.5, kind: 'car', seats: 5 };
-    const L = info.len, W = info.w;
-    const dd = (DIMS[v && v.type]) || null;
-    const col = k % 2, row = Math.floor(k / 2);
-    const sx = total > 1 ? (col ? 1 : -1) * W * 0.18 : 0;
-    const size = spec.size || [0.4, 0.3, 0.3];
-    if (dd && dd.bed) {
-      // ארגז הטנדר
-      const z = L / 2 - 0.35 - row * 0.55 - size[2] / 2;
-      return { x: sx, y: dd.bed, z };
-    }
-    if (info.kind !== 'car') return { x: sx, y: dd ? dd.floor : 1.0, z: L / 2 - 0.5 - row * 0.6 };
-    if ((info.seats || 4) <= 2) {
-      const s = V.seat ? V.seat(vid, 'passenger') : null;
-      return s ? { x: s.x, y: s.y + 0.05 + row * size[1], z: s.z } : { x: W * 0.22, y: 0.5, z: 0 };
-    }
-    // תא המטען / המושב האחורי (נראה מבעד לחלונות)
-    const y = dd ? dd.cargo : 0.55;
-    const z = dd ? dd.z - row * 0.45 : L * 0.22 - row * 0.45;
-    return { x: sx, y, z };
-  }
-  // גבהים ומקומות ידועים לפי הדגם (מטרים; z — מהמרכז אחורה)
-  const DIMS = {
-    pickup: { bed: 1.2 }, oldpickup: { bed: 0.8 },
-    hatch: { cargo: 0.62, z: 1.45 }, sedan: { cargo: 0.6, z: 0.75 }, taxi: { cargo: 0.6, z: 0.75 }, police: { cargo: 0.6, z: 0.75 },
-    jeep: { cargo: 0.85, z: 1.6 }, suv: { cargo: 0.8, z: 1.75 }, minivan: { cargo: 0.68, z: 1.65 }, luxury: { cargo: 0.62, z: 0.8 }, ev: { cargo: 0.6, z: 0.85 },
-    truck: { floor: 1.1 }, tow: { floor: 1.1 }, ambulance: { floor: 0.95 }, bus: { floor: 0.6 }, firetruck: { floor: 1.2 },
-  };
-  // נקודת הגישה לתא המטען (בעולם): מאחורי הרכב; לטנדר — ליד הדופן האחורית
-  function trunkPoint(vid) {
-    const V = E.api('vehicles');
-    const v = V.get(vid);
-    if (!v) return null;
-    const sp = V.spec ? V.spec(v.type) : null;
-    const L = sp ? sp.len : 4.5;
-    const back = L / 2 + 0.75;
-    return { x: v.x - fwdX(v.heading) * back, z: v.z - fwdZ(v.heading) * back, heading: v.heading };
-  }
+  // המקום ברכב ונקודת תא המטען — משותפים (carSlotFor / trunkPointOf למעלה; גם missions/actions משתמשות בהם)
+  const carSlot = (vid, k, total, spec) => carSlotFor(E, vid, k, total, spec);
+  const trunkPoint = (vid) => trunkPointOf(E, vid);
 
   function attachToCar(run, p, vid) {
     const V = E.api('vehicles');
@@ -1177,7 +1182,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = runOf(M);
       if (!run) return null;
       const u = H.dlv_load.sub(run);
-      // ליד המטרה — בלי עמוד אור (החץ הצהוב מעל החבילה/תא המטען נשאר); "E — …" בהנחיה
+      // ליד המטרה — בלי עמוד אור (החץ הצהוב מעל החבילה/תא המטען נשאר); "F — …" בהנחיה
       if (u.phase === 'pick' || u.phase === 'load' || !u.tg) return null;
       return { x: u.tg.x, z: u.tg.z, radius: 1.5, label: u.phase === 'carry' ? 'תא המטען' : u.parcel ? u.parcel.name : '' };
     },

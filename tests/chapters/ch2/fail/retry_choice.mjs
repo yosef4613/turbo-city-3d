@@ -69,14 +69,14 @@ try {
     await g.shot('choice_2_enter');
     if (r.z.mode !== 'drive') {
       const vid = await g.ev(() => { const T = window.__TC3D, p = T.api('player').position(); return T.api('vehicles').nearest(p.x, p.z, 10, (o) => o.driver !== 'ai'); });
-      await g.tap('KeyF'); await g.step(150);
+      await g.tap('KeyE'); await g.step(150);
     }
     // Enter אחד בלבד
     await failByTime();
     await g.page.keyboard.press('Enter'); await g.step(180);
     const r1 = await after('Enter אחד');
     ok('Enter אחד (בעמידה): בוחר "נסה שוב" ונשאר ברכב', r1.started === 1 && r1.z.mode === 'drive', fmt({ started: r1.started, mode: r1.z.mode, choice: r1.z.choice }));
-    if (r1.z.mode !== 'drive') { await g.tap('KeyF'); await g.step(150); }
+    if (r1.z.mode !== 'drive') { await g.tap('KeyE'); await g.step(150); }
   }
   if (run(3)) {
     console.log('3: לחיצה כפולה בעכבר על "נסה שוב"');
