@@ -4,6 +4,7 @@
 // אותו קוד בדיוק (mesh_car.js) — אותה גאומטריה. הודעה: {type, lod} → {type, lod, ok, G} (המערכים מועברים, לא מועתקים).
 import { mkInfo } from './specs.js';
 import { buildCar, buildGlow, buildWheel } from './mesh_car.js';
+import { buildBoat } from './mesh_boat.js';
 
 // copy — גאומטריה משותפת שנשמרת במטמון של ה-Worker (הגלגל: PAIRS ב-mesh_wheel.js, לפי רדיוס/רוחב/סגנון — אותו גלגל
 // לכמה דגמים): נשלח עותק. העברה (transfer) מנתקת את המערך המקורי, והדגם הבא עם אותו גלגל נכשל ב-postMessage
@@ -27,7 +28,19 @@ self.onmessage = (e) => {
   const { type, lod, style } = e.data || {};
   try {
     const info = mkInfo(type);
-    if (!info || info.kind === 'boat') { self.postMessage({ type, lod, ok: false }); return; }
+    if (!info) { self.postMessage({ type, lod, ok: false }); return; }
+    // סירות (r2-perf1): בלי גלגלים ובלי רמה רחוקה (index.js משתמש באותה גאומטריה) — buildBoat ‏11–20 מ"ש בחוט הראשי
+    if (info.kind === 'boat') {
+      const G = buildBoat(info);
+      const tr = new Set();
+      const out = {
+        shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
+        flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
+        glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+      };
+      self.postMessage({ type, lod, ok: true, G: out }, [...tr]);
+      return;
+    }
     const G = buildCar(info, lod);
     const glow = buildGlow(G.glows, info);
     const wheel = buildWheel(info.r, info.tw, style, lod);

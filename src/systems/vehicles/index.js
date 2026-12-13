@@ -118,7 +118,8 @@ export default function create() {
     const queued = new Set();
     for (const lod of [false, true]) for (const t of order) {
       const info = mkInfo(t);
-      if (!info || info.kind === 'boat' || queued.has(info.id + lod)) continue;
+      // סירה — רק הרמה הקרובה (הרחוקה של סירה היא אותה גאומטריה, geomsFor)
+      if (!info || (info.kind === 'boat' && lod) || queued.has(info.id + lod)) continue;
       queued.add(info.id + lod);
       geoW.queue.push({ type: info.id, lod });
     }
@@ -127,7 +128,8 @@ export default function create() {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
-        w.postMessage({ type: q.type, lod: q.lod, style: wheelStyle(mkInfo(q.type)) });
+        const qi = mkInfo(q.type);
+        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
       if (geoW && !geoW.inflight && !geoW.queue.length) { w.terminate(); geoW.done = true; }
     };
@@ -160,9 +162,11 @@ export default function create() {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
       S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
-    const wk = wheelKey(info, lod);
-    if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
-    g.wheelGeo = wheelCache.get(wk);
+    if (info.kind !== 'boat') {
+      const wk = wheelKey(info, lod);
+      if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
+      g.wheelGeo = wheelCache.get(wk);
+    }
     geoCache.set(key, g);
   }
 
