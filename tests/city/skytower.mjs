@@ -116,7 +116,7 @@ try {
   ok('המופע: כל הקטעים (גל, קשתות, מרדף, עמודים, נדנוד, בנייה, שיא)', ['גל', 'קשתות', 'מרדף', 'עמודים', 'נדנוד', 'בנייה', 'שיא'].every((x) => s.segs.includes(x)), s.segs.join(','));
   ok('המופע: הסילונים זזים וגבוהים', s.maxActive >= 40 && s.maxH >= 30, `עד ${s.maxActive} סילונים פעילים, גובה עד ${s.maxH.toFixed(1)} מ'`);
   ok('המופע נגמר אחרי ~64 שניות', s.end && !s.end.running, JSON.stringify(s.end));
-  ok('המופע: עד 3 קריאות ציור נוספות (הסילונים, גם בהשתקפות)', s.on.calls - s.off.calls <= 3, `${s.off.calls} → ${s.on.calls} (משולשים ${s.off.triangles} → ${s.on.triangles})`);
+  ok('המופע: עד 4 קריאות ציור נוספות (רשת אחת — במעבר הראשי ובמעברי ה-post; רק בזמן מופע ליד האגם)', s.on.calls - s.off.calls <= 4, `${s.off.calls} → ${s.on.calls} (משולשים ${s.off.triangles} → ${s.on.triangles})`);
   ok('המופע: הרשת מוצגת בזמן המופע', s.mid.visible === true);
 
   // התחלה אוטומטית כשמגיעים לאגם (המצלמה ליד התצפית, בלי startShow)
