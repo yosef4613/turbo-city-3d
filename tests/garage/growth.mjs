@@ -66,8 +66,9 @@ try {
       const T = window.__TC3D, I = T.api('growth').interior();
       I.walkTo(v0[1], v0[2], v0[3], 0); T.step(2);
       const p0 = I.pos();
+      if (!p0) return { moved: 0, out: false, after: I.inside(), err: 'לא נכנסו לפנים' };
       T.input.hold('up'); T.step(60); T.input.release('up');
-      const p1 = I.pos();
+      const p1 = I.pos() || p0;
       const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
       const out = I.exit(); T.step(10);
       return { moved, out, after: I.inside() };
@@ -229,6 +230,7 @@ try {
   await shot('stage5_showroom', [1596, 4, 2986], [1594, 2, 3046], 66);
   await shot('stage5_helipad', [1700, 60, 2960], [1678, 33, 2990], 55);
   // 5ב) הפנים של שלב 5 — המטה: אולם 9 פתחים ברמה גבוהה, מגדל 8 קומות (מעלית ומדרגות הליכה), גג עם מסוק; אולם תצוגה; אולם שירות מהיר (תאים 9–13)
+  await ev(() => { const T = window.__TC3D; try { T.api('police').clear('test'); } catch (e) { /* */ } T.step(5); });
   const in5 = await inside('compound', [['hall', 0, 3, Math.PI, -0.12, 0], ['link', 42, 10, 0, -0.05, 0], ['lobby', 66, 6, Math.PI, -0.08, 0], ['f1_control', 66, 15, 1.5708, -0.02, 4], ['f2_meeting', 60, 9, 2.6, -0.05, 8], ['f3_shabtai', 60, 8, Math.PI, -0.05, 12], ['f4_yosef', 78, 10, 2.9, -0.05, 16], ['f5_trophies', 60, 12, 1.5708, -0.02, 20], ['f6_library', 60, 8, Math.PI, -0.05, 24], ['f7_heli_lounge', 60, 8, Math.PI, -0.05, 28], ['roof_helipad', 66, 20, 0.2, -0.05, 32]], 'interior5');
   ok('פנים שלב 5: אולם 9 פתחים, לובי, 7 קומות (בקרה, ישיבות, שבתאי, יוסף, גביעים, ספרייה, מנחת) וגג', in5.ok && in5.inside && ['hall', 'pit', 'paintbooth', 'lobby', 'screen', 'control', 'meeting', 'shabtai', 'yosef', 'trophies', 'library', 'heli', 'roof'].every((p) => in5.info.parts.includes(p)), JSON.stringify(in5.info && in5.info.parts));
   ok('פנים שלב 5: הולכים ויוצאים', in5.moved > 1 && in5.out && !in5.after, `זז ${in5.moved && in5.moved.toFixed(1)} מ'`);
