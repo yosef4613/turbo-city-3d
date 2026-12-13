@@ -23,6 +23,8 @@ export const ROLES = {
   broken_car: { types: ['sedan', 'hatch'], name: 'הרכב התקוע', color: 0x9a3b2b },
   rival: { types: ['sport', 'sedan'], name: 'יריב', color: 0x3a7bd5 },
   // m24: הג׳יפ של הדייגים באי ("המפתחות בפנים") — מחכה ליד נמל הדייגים, ובו רודפים אחרי גדעון מהמגדלור
+  police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },
+  works_truck: { types: ['truck'], name: 'משאית עבודות', color: 0xf2a33a }, // m28: "עבודות בגשר, נתיב אחד"
   island_jeep: { types: ['island_jeep', 'jeep', 'suv'], name: 'הג׳יפ של הנמל', color: 0x4f6b3a },
 };
 

@@ -943,6 +943,7 @@ export const install = {
         // השורות אחרי העבודה (שבתאי: "סיבוב אחד ביד…") — פנים אל פנים, ואז הלאה
         st.phase = 'talk';
         st.req = null;
+        if (s.cinematic) E.cinematic(s.cinematic); // m28: הבהוב הבדיקה של המגדלור אחרי שהגלגל נכנס
         const g = { kind: s.kind || 'scene', lines: s.lines };
         const fin = () => { st.talked = true; };
         if (!(g.kind === 'scene' && E.converse(M, g, fin))) E.say(M, g, fin);

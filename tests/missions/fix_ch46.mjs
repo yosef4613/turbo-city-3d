@@ -98,6 +98,8 @@ async function reset(x, z, heading = 0) {
 {
   await reset(960, 1180);
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); M.start('m23', { force: true, from: 1 }); T.step(30); });
+  const blk = await ev(() => { const V = window.__TC3D.api('vehicles'); let n = 0; for (const [dz] of [[-6], [0], [6]]) { const id = V.nearest(926, 2040 + dz, 3); const v = id && V.get(id); if (v && v.type === 'police') n++; } return n; });
+  ok('m23: מחסום ניידות על גשר האי ("הגשר סגור")', blk >= 2, 'ניידות: ' + blk);
   // נכנסים לסירה, שטים קצת, ונכשלים (נזק בסערה)
   await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), a = T.api('missions').active(); const t = a && a.target; const id = t && V.nearest(t.x, t.z, 6); if (id) T.api('player').enter(id); T.step(30); const vid = T.api('player').vehicle(); if (vid) V.teleport(vid, { x: 760, z: 1500, heading: 3.6 }); T.step(30); T.api('missions').fail('damage'); T.step(30); });
   let s = await S();
@@ -119,6 +121,27 @@ async function reset(x, z, heading = 0) {
   await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(60); });
   s = await S();
   ok('m20.s1: G שוב — הסירה ליד קו הזינוק, במים', s.kind === 'boat' && s.water && s.a && s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) < 60, JSON.stringify({ p: s.p, t: s.a && s.a.target }));
+}
+
+// ---------- ו) m17: ממשיכים מעקב מרחוק (באג הבעלים) ----------
+{
+  await reset(1414, 2195);
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const id = V.spawn('sedan', { x: 1414, z: 2195, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(30); T.api('missions').start('m17', { force: true, from: 1 }); T.step(60 * 20); });
+  let s = await S();
+  const d0 = s.a && s.a.target ? Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) : 0;
+  ok('m17.s2 מרחוק: אין כישלון אחרי 20 שנ׳, ההנחיה "סע אל המשאית"', s.a && s.a.id === 'm17' && /סע אל/.test(s.a.objective) && d0 > 500, JSON.stringify({ obj: s.a && s.a.objective, d0: Math.round(d0), retry: s.retry }));
+  // מגיעים — המעקב מתחיל; מתרחקים — "איבדת אותו" (lost), והשורה המושמעת היא m17.15 ולא "הוא ראה אותך" (m17.09)
+  const seq0 = await ev(() => (window.__TC3D.events(1)[0] || { seq: 0 }).seq);
+  await ev(() => { const T = window.__TC3D, a = T.api('missions').active(), V = T.api('vehicles'); const t = a.target; V.teleport(T.api('player').vehicle(), { x: t.x + 60, z: t.z, heading: 0 }); T.step(60 * 3); });
+  s = await S();
+  const started = s.a && !/סע אל/.test(s.a.objective);
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'); V.teleport(T.api('player').vehicle(), { x: 1414, z: 2195, heading: 0 }); T.step(60 * 15); });
+  const evs = await ev((q) => window.__TC3D.events(400).filter((e) => e.seq > q && (e.type === 'mission:failed' || /voice|comms|line/.test(e.type))).map((e) => ({ t: e.type, p: e.payload })), seq0);
+  const fail = evs.find((e) => e.t === 'mission:failed');
+  const lines = JSON.stringify(evs.filter((e) => e.t !== 'mission:failed'));
+  ok('m17.s2: כשמגיעים המעקב מתחיל', started, s.a && s.a.objective);
+  ok('m17.s2: התרחקות → כישלון "איבדת אותו" (lost)', fail && fail.p.code === 'lost', JSON.stringify(fail));
+  ok('m17.s2: לא נשמעת "הוא ראה אותך" בכישלון מרחק', !/m17\.09/.test(lines), lines.slice(0, 300));
 }
 
 // ---------- ה) m30.s3: הדלקת המגדלור ----------

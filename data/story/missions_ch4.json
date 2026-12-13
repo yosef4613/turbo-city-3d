@@ -137,6 +137,7 @@
        {"id": "m17.08", "char": "shuki", "text": "אה, זה. שמעתי על זה פעם."}
       ]
      },
+     "failSayReason": "spotted",
      "failSay": {
       "kind": "call",
       "lines": [

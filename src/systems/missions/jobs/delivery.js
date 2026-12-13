@@ -53,6 +53,50 @@ function drawLogo(g, id, x, y, w, h) {
 const brandColors = (id) => (BRANDS[id] && BRANDS[id].colors) || { deep: '#33404d', accent: '#f2c14e', light: '#ffffff' };
 const brandName = (id) => (BRANDS[id] && BRANDS[id].name) || id;
 
+// ---------- סוגי המטען (kinds ב-delivery.json) — כללים טהורים (נבדקים גם ב-Node: tests/jobs/delivery.mjs) ----------
+// הסוג של חבילה: kind מפורש, אחרת fragile≥0.5 — עדין; בלי סוג — חבילה רגילה (null)
+export function cargoKind(cfg, spec) {
+  if (!spec) return null;
+  const k = spec.kind || ((spec.fragile || 0) >= 0.5 ? 'fragile' : null);
+  return k && (k === 'fragile' || (cfg && cfg.kinds && cfg.kinds[k])) ? k : null;
+}
+// מד הטריות (חם/קר) — 100% ביציאה, יורד ב-drop נקודות עד השעון של התחנה, וממשיך לרדת באותו קצב אחריו
+export function freshAt(elapsed, time, fr) {
+  const drop = (fr && fr.drop) || 55;
+  return clamp(100 - (drop * Math.max(0, elapsed)) / Math.max(1, time || 1), 0, 100);
+}
+// השכר של חבילה לפי הכלל של הסוג שלה. st: {base, cond, heat, hits, rough, late} → {pay, mul, tip, holy, fresh}
+export function cargoPay(cfg, spec, st) {
+  const P = (cfg && cfg.pay) || {};
+  const kind = cargoKind(cfg, spec);
+  const K = (kind && cfg && cfg.kinds && cfg.kinds[kind]) || {};
+  const base = Math.max(0, st.base || 0);
+  const late = !!st.late;
+  let mul;
+  let tip = 0, holy = null, fresh = null;
+  if (kind === 'holy') {
+    // ספרי קודש: לא "נזק" — מכה אחת והלקוח מאוכזב; בלי מכה ובלי טלטולים — תודה מיוחדת ובונוס
+    const H = K.holy || {};
+    const hit = (st.hits || 0) > 0;
+    const jolt = (st.rough || 0) >= (H.rough ?? 4);
+    holy = hit ? 'hit' : jolt || late ? 'ok' : 'clean';
+    mul = hit ? H.hitMul ?? 0.5 : holy === 'clean' ? H.cleanMul ?? 1.25 : 1;
+  } else {
+    const f = clamp01(spec.fragile || 0);
+    const floor = (P.sturdyFloor ?? 0.75) + ((P.fragileFloor ?? 0.3) - (P.sturdyFloor ?? 0.75)) * f;
+    mul = floor + (1 - floor) * clamp01((st.cond ?? 100) / 100);
+    if (K.fresh) {
+      const F = K.fresh;
+      fresh = Math.round(st.heat ?? 100);
+      mul *= (F.floor ?? 0.7) + (1 - (F.floor ?? 0.7)) * clamp01(fresh / 100);
+      const k = clamp01((fresh - (F.tipFrom ?? 60)) / (100 - (F.tipFrom ?? 60)));
+      if (!late && k > 0) tip = round10(base * (F.tipMax ?? 0.3) * k);
+    }
+  }
+  const pay = Math.max(10, round10(base * mul * (late ? P.late ?? 0.6 : 1)));
+  return { pay: pay + tip, mul: Math.round(mul * 1000) / 1000, tip, holy, fresh, kind };
+}
+
 // ---------- טקסטורות בקנבס ----------
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function textRtl(g, s, x, y, size, color, weight = 700, align = 'center') {
@@ -67,6 +111,36 @@ function fragileSticker(g, x, y, w, h, label) {
   g.beginPath(); g.moveTo(cx - cw, top); g.quadraticCurveTo(cx - cw, top + h * 0.38, cx, top + h * 0.4); g.quadraticCurveTo(cx + cw, top + h * 0.38, cx + cw, top); g.closePath(); g.stroke();
   g.beginPath(); g.moveTo(cx, top + h * 0.4); g.lineTo(cx, top + h * 0.62); g.moveTo(cx - cw * 0.8, top + h * 0.66); g.lineTo(cx + cw * 0.8, top + h * 0.66); g.stroke();
   textRtl(g, label || 'שביר', x + w * 0.64, y + h / 2, Math.round(h * 0.36), '#fff', 800);
+  g.restore();
+}
+// מדבקה לסוג המטען (kinds ב-delivery.json): אוכל חם — אדים מעל קערה · קר — פתית שלג · ספרי קודש — ספר סגור עם חיתוך מוזהב
+const KIND_STICKER = { hot: ['#e8590c', 'חם!'], cold: ['#1c7ed6', 'בקירור'], holy: ['#5b4210', 'ספרי קודש'] };
+function kindSticker(g, x, y, w, h, kind, label) {
+  const [bg, def] = KIND_STICKER[kind] || ['#33404d', ''];
+  g.save();
+  rr(g, x, y, w, h, 6); g.fillStyle = bg; g.fill();
+  if (kind === 'holy') { g.strokeStyle = '#e2bf5a'; g.lineWidth = Math.max(2, h * 0.06); rr(g, x + 3, y + 3, w - 6, h - 6, 5); g.stroke(); }
+  const cx = x + w * 0.2, cy = y + h / 2, s = Math.min(h * 0.36, w * 0.14);
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = Math.max(2, s * 0.16); g.lineCap = 'round';
+  if (kind === 'hot') {
+    g.beginPath(); g.moveTo(cx - s, cy + s * 0.1); g.quadraticCurveTo(cx, cy + s * 1.25, cx + s, cy + s * 0.1); g.closePath(); g.fill();
+    for (const dx of [-0.45, 0, 0.45]) { g.beginPath(); g.moveTo(cx + dx * s, cy - s * 0.05); g.bezierCurveTo(cx + dx * s - s * 0.3, cy - s * 0.4, cx + dx * s + s * 0.3, cy - s * 0.65, cx + dx * s, cy - s); g.stroke(); }
+  } else if (kind === 'cold') {
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3, ex = cx + Math.cos(a) * s, ey = cy + Math.sin(a) * s;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke();
+      const mx = cx + Math.cos(a) * s * 0.6, my = cy + Math.sin(a) * s * 0.6;
+      for (const b of [0.6, -0.6]) { g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(a + b) * s * 0.32, my + Math.sin(a + b) * s * 0.32); g.stroke(); }
+    }
+  } else if (kind === 'holy') {
+    // ספר סגור: כריכה כהה, דפים בהירים וחיתוך מוזהב
+    const bw = s * 1.6, bh = s * 2;
+    g.fillStyle = '#f3ead2'; g.fillRect(cx - bw / 2 + s * 0.18, cy - bh / 2 + s * 0.12, bw - s * 0.1, bh - s * 0.24);
+    g.fillStyle = '#e2bf5a'; g.fillRect(cx + bw / 2 - s * 0.05, cy - bh / 2 + s * 0.12, s * 0.12, bh - s * 0.24);
+    g.fillStyle = '#2a1d0c'; rr(g, cx - bw / 2, cy - bh / 2, bw * 0.9, bh, s * 0.12); g.fill();
+    g.strokeStyle = '#e2bf5a'; g.lineWidth = Math.max(1.5, s * 0.1); rr(g, cx - bw / 2 + s * 0.2, cy - bh / 2 + s * 0.25, bw * 0.9 - s * 0.4, bh - s * 0.5, s * 0.08); g.stroke();
+  }
+  textRtl(g, label || def, x + w * 0.62, cy, Math.round(h * (String(label || def).length > 6 ? 0.28 : 0.36)), '#fff', 800);
   g.restore();
 }
 function arrowsUp(g, x, y, s, color) {
@@ -112,7 +186,8 @@ function paintSide(c, spec, brand, logoOk) {
   if (!(logoOk && drawLogo(g, brand, lx + 6, ly + 6, lw - 12, lh - 12))) textRtl(g, brandName(brand), lx + lw / 2, ly + lh / 2, Math.round(lh * 0.32), col.deep, 800);
   // התווית / המדבקה
   const fy = thin ? H * 0.2 : H * 0.6, fw = thin ? W * 0.44 : W * 0.6, fh = thin ? H * 0.6 : H * 0.24, fx = thin ? W * 0.53 : (W - fw) / 2;
-  if (spec.fragile >= 0.5) fragileSticker(g, fx, fy, fw, fh, spec.fragile >= 0.95 ? 'שביר!' : 'בעדינות');
+  if (KIND_STICKER[spec.kind]) kindSticker(g, fx, fy, fw, fh, spec.kind, spec.kind === 'holy' ? 'ספרי קודש' : null);
+  else if (spec.fragile >= 0.5) fragileSticker(g, fx, fy, fw, fh, spec.fragile >= 0.95 ? 'שביר!' : 'בעדינות');
   else if (!thin) { rr(g, fx, fy, fw, fh, 6); g.fillStyle = col.deep; g.fill(); textRtl(g, spec.label || spec.name, fx + fw / 2, fy + fh / 2, Math.round(fh * 0.34), '#fff', 700); }
   else textRtl(g, spec.label || spec.name, fx + fw / 2, H / 2, Math.round(H * 0.22), col.deep, 800);
   if (!thin && spec.fragile >= 0.5) arrowsUp(g, W * 0.12, H * 0.86 - W * 0.09, W * 0.09, '#2b2b2b');
@@ -127,7 +202,7 @@ function paintTop(c, spec, brand, logoOk) {
     g.fillStyle = '#5b3d1f'; g.fillRect(0, 0, W, 3); g.fillRect(0, H - 3, W, 3);
     return;
   }
-  if (shape === 'cooler') { g.fillStyle = col.deep; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.fillRect(W * 0.3, H * 0.4, W * 0.4, H * 0.2); textRtl(g, spec.label || '', W / 2, H * 0.5, Math.round(H * 0.08), col.deep, 800); return; }
+  if (shape === 'cooler') { g.fillStyle = col.deep; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.fillRect(W * 0.3, H * 0.4, W * 0.4, H * 0.2); textRtl(g, spec.label || '', W / 2, H * 0.5, Math.round(H * 0.08), col.deep, 800); if (KIND_STICKER[spec.kind]) kindSticker(g, W * 0.2, H * 0.68, W * 0.6, H * 0.18, spec.kind); return; }
   if (shape === 'eggs') {
     g.fillStyle = '#d8cfbf'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) {
@@ -531,6 +606,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     const shops = cfg.shops.filter((s) => poiOf(s.poi));
     if (!shops.length) return null;
     const near = shops.filter((s) => D(poiOf(s.poi), here) < 1200);
+    // force (משימות צד, jobs/gigs.json): {shop, types, to:[POI לכל חבילה], title, giver, kind, intro, done, gig}
     const shop = (force && force.shop && shops.find((x) => x.id === force.shop)) || pick(near.length ? near : shops);
     let road = roadAt(shop.poi);
     if (!road) return null;
@@ -551,7 +627,8 @@ export function createDelivery(E, cfg, jobDef, state) {
       const spec = cfg.parcels[type];
       // היעד: POI קבוע (to), אחרת דלת ברחוב
       let stop = null;
-      const tos = (spec.to || []).filter((id) => poiOf(id) && !usedTo.has(id));
+      const fto = force && force.to ? [].concat(force.to[i] || []) : null;
+      const tos = (fto && fto.length ? fto : spec.to || []).filter((id) => poiOf(id) && !usedTo.has(id));
       if (tos.length) {
         const id = tos.slice().sort((a, b) => D(poiOf(b), prev) - D(poiOf(a), prev))[0];
         usedTo.add(id);
@@ -578,17 +655,24 @@ export function createDelivery(E, cfg, jobDef, state) {
     const shopName = brandName(shop.brand);
     const first = cfg.parcels[parcels[0].type];
     const what = first.name;
-    const title = special ? fmt(T.specialTitle, { r: special }) : n > 1 ? fmt(T.routeTitle, { n }) : T.title || 'משלוחים';
-    const g = (jobDef && jobDef.giver) === 'rivi' || !jobDef ? 'msg' : 'call';
+    if (force && force.gig) special = null; // משימת צד — בלי "המשימה המיוחדת" של הדרגה
+    const title = (force && force.title) || (special ? fmt(T.specialTitle, { r: special }) : n > 1 ? fmt(T.routeTitle, { n }) : T.title || 'משלוחים');
+    const g = (force && force.kind) || ((jobDef && jobDef.giver) === 'rivi' || !jobDef ? 'msg' : 'call');
     const introLines = [];
+    if (force && force.intro) introLines.push(...force.intro);
+    else {
     const v0 = first.variant && variants.get(first.variant);
     if (first.intro) introLines.push({ id: 'dlv.intro.' + parcels[0].type, char: 'rivi', text: first.intro });
     else if (v0 && v0.intro && v0.intro.length) introLines.push(...v0.intro);
     if (n > 1) introLines.push({ id: 'dlv.intro.route', char: 'rivi', text: `סבב של ${n} חבילות מ${shopName}. כל דלת — שעון משלה. תתחיל מהקרובה.` });
     if (special) introLines.push({ id: 'dlv.intro.special', char: 'rivi', text: fmt(T.specialOn, { r: special }) });
+    }
+    // הכלל של כל סוג מטען בסבב — שורה בכרטיס ההוראות (note) ובמד
+    const kinds = [...new Set(parcels.map((p) => cargoKind(cfg, cfg.parcels[p.type])).filter(Boolean))];
+    const note = kinds.map((k) => (cfg.kinds && cfg.kinds[k] && cfg.kinds[k].rule) || '').filter(Boolean).join(' ');
     // סיום: שורות של דמויות הצוות (לא "לקוח" — הלקוח מדבר בדלת)
-    const doneLines = [];
-    for (const p of parcels) {
+    const doneLines = force && force.done ? force.done.slice() : [];
+    if (!(force && force.done)) for (const p of parcels) {
       const v = cfg.parcels[p.type].variant && variants.get(cfg.parcels[p.type].variant);
       for (const l of (v && v.done) || []) if (l.char !== 'client' && !doneLines.some((x) => x.id === l.id)) doneLines.push(l);
     }
@@ -601,7 +685,8 @@ export function createDelivery(E, cfg, jobDef, state) {
       steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
     }
     return {
-      id: 'job:delivery', kind: 'job', job: 'delivery', title, giver: (jobDef && jobDef.giver) || 'rivi', chapter: 0,
+      id: force && force.gig ? 'gig:' + force.gig : 'job:delivery', kind: 'job', job: 'delivery', title, giver: (force && force.giver) || (jobDef && jobDef.giver) || 'rivi', chapter: 0,
+      gig: (force && force.gig) || null, summary: (force && force.summary) || '', note,
       start: { at: shop.poi }, intro: { kind: g, lines: introLines }, steps,
       reward: { money: 0 }, done: doneLines.length ? [{ do: g, lines: doneLines.slice(0, 2) }] : [],
       fail: { kind: g, lines: failLines(parcels[0].type) }, variant: first.variant || null,
@@ -647,13 +732,14 @@ export function createDelivery(E, cfg, jobDef, state) {
     const n = R.parcels.length;
     R.parcels.forEach((p, i) => {
       const spec = { ...cfg.parcels[p.type], type: p.type };
+      spec.kind = cargoKind(cfg, spec);
       const mesh = parcelMesh(spec, R.shop.brand);
       const lx = n > 1 ? -0.6 + (1.2 * i) / (n - 1) : 0;
       const local = new THREE.Vector3(lx, st.top, 0.05);
       st.group.add(mesh.group);
       mesh.group.position.copy(local);
       mesh.group.rotation.y = (i % 2 ? 0.25 : -0.15);
-      run.parcels.push({ ...spec, idx: i, stop: p.stop, mesh, state: 'shop', cond: 100, local, hits: 0 });
+      run.parcels.push({ ...spec, idx: i, stop: p.stop, mesh, state: 'shop', cond: 100, local, hits: 0, rough: 0, heat: 100 });
     });
     RUN = run;
     return run;
@@ -823,6 +909,7 @@ export function createDelivery(E, cfg, jobDef, state) {
 .tc-dlv-h{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;opacity:.92;margin-bottom:5px}.tc-dlv-h b{color:#ffd23f;font-variant-numeric:tabular-nums}.tc-dlv-h b.late{color:#ff6b5e}
 .tc-dlv-r{margin-top:5px}.tc-dlv-n{display:flex;justify-content:space-between;font-size:12px;gap:6px}.tc-dlv-n i{font-style:normal;font-size:10px;background:#c8202a;color:#fff;border-radius:4px;padding:0 4px;margin-inline-start:4px}
 .tc-dlv-b{height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:3px}.tc-dlv-b span{display:block;height:100%;border-radius:3px;transition:width .25s}
+.tc-dlv-f{font-size:11px;opacity:.85;margin-top:3px}.tc-dlv-rule{font-size:11px;font-weight:500;opacity:.85;margin-top:6px;line-height:1.35;border-top:1px solid rgba(255,255,255,.12);padding-top:5px}
 .tc-dlv-r.hit{animation:tcDlvHit .5s}@keyframes tcDlvHit{0%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}100%{transform:translateX(0)}}
 @media (max-width:640px){.tc-dlv{left:8px;top:auto;bottom:150px;transform:none;min-width:150px}}`;
         document.head.appendChild(s);
@@ -836,9 +923,23 @@ export function createDelivery(E, cfg, jobDef, state) {
     const rows = info.rows.map((r) => {
       const c = Math.round(r.cond);
       const col = c > 70 ? '#4cd17b' : c > 40 ? '#f2c14e' : '#ff5e4e';
-      return `<div class="tc-dlv-r${r.hit ? ' hit' : ''}"><div class="tc-dlv-n"><span>${r.name}${r.fragile ? `<i>${T.fragile || 'שביר'}</i>` : ''}</span><span>${c}%</span></div><div class="tc-dlv-b"><span style="width:${c}%;background:${col}"></span></div></div>`;
+      const K = r.kind && cfg.kinds ? cfg.kinds[r.kind] : null;
+      const badge = K ? `<i style="background:${K.color || '#c8202a'}">${K.badge || K.name}</i>` : r.fragile ? `<i>${T.fragile || 'שביר'}</i>` : '';
+      if (r.kind === 'holy') {
+        // ספרי קודש: לא אחוזים — "בלי מכות" או "מכה"
+        const okH = !r.hits;
+        return `<div class="tc-dlv-r${r.hit ? ' hit' : ''}"><div class="tc-dlv-n"><span>${r.name}${badge}</span><span style="color:${okH ? '#4cd17b' : '#ff5e4e'}">${okH ? 'בלי מכות ✓' : 'מכה ✗'}</span></div></div>`;
+      }
+      let fresh = '';
+      if (r.heat != null && K) {
+        const h = Math.round(r.heat);
+        const hc = r.kind === 'cold' ? (h > 60 ? '#4dabf7' : h > 35 ? '#a5d8ff' : '#868e96') : h > 60 ? '#ff922b' : h > 35 ? '#ffc078' : '#868e96';
+        fresh = `<div class="tc-dlv-n tc-dlv-f"><span>${K.meter || 'טריות'}</span><span>${h}%</span></div><div class="tc-dlv-b"><span style="width:${h}%;background:${hc}"></span></div>`;
+      }
+      return `<div class="tc-dlv-r${r.hit ? ' hit' : ''}"><div class="tc-dlv-n"><span>${r.name}${badge}</span><span>${c}%</span></div><div class="tc-dlv-b"><span style="width:${c}%;background:${col}"></span></div>${fresh}</div>`;
     }).join('');
-    const html = `<div class="tc-dlv-h"><span>${T.meterTitle || 'מצב החבילות'}</span>${info.time != null ? `<b class="${info.late ? 'late' : ''}">${info.late ? (T.late || 'איחור') : fmtTime(info.time)}</b>` : ''}</div>${rows}`;
+    const rule = info.rule ? `<div class="tc-dlv-rule">${info.rule}</div>` : '';
+    const html = `<div class="tc-dlv-h"><span>${T.meterTitle || 'מצב החבילות'}</span>${info.time != null ? `<b class="${info.late ? 'late' : ''}">${info.late ? (T.late || 'איחור') : fmtTime(info.time)}</b>` : ''}</div>${rows}${rule}`;
     if (meterEl.__h !== html) { meterEl.innerHTML = html; meterEl.__h = html; }
   }
   function syncMeter(run) {
@@ -846,7 +947,10 @@ export function createDelivery(E, cfg, jobDef, state) {
     if (!list.length || run.done) return showMeter(null);
     const next = run.parcels.find((p) => p.state !== 'done' && p.state !== 'door');
     const left = next && run.t0 != null ? deadlineOf(run, next.stop) - run.t : null;
-    showMeter({ rows: list.map((p) => ({ name: p.name, cond: p.cond, fragile: p.fragile >= 0.5, hit: run.hitT > 0 && p.lastHit && run.t - p.lastHit < 0.6 })), time: left != null ? Math.max(0, left) : null, late: left != null && left < 0 });
+    // שורת הכלל של הסוג (קצרה) — של החבילה הבאה
+    const nk = next && next.kind && cfg.kinds ? cfg.kinds[next.kind] : null;
+    const rule = nk && nk.short ? nk.short : null;
+    showMeter({ rows: list.map((p) => ({ name: p.name, cond: p.cond, fragile: p.fragile >= 0.5, kind: p.kind, hits: p.hits, heat: p.kind && cfg.kinds && cfg.kinds[p.kind] && cfg.kinds[p.kind].fresh ? p.heat : null, hit: run.hitT > 0 && p.lastHit && run.t - p.lastHit < 0.6 })), time: left != null ? Math.max(0, left) : null, late: left != null && left < 0, rule });
   }
   function deadlineOf(run, i) {
     let t = run.t0 || 0;
@@ -859,6 +963,19 @@ export function createDelivery(E, cfg, jobDef, state) {
     let worst = null;
     for (const p of run.parcels) {
       if (p.state !== 'car') continue;
+      if (p.kind === 'holy') {
+        // ספרי קודש: סופרים מכות וטלטולים (cargoPay), בלי "אחוזים"
+        if (why === 'hit' && amount >= 3) {
+          p.hits++; p.lastHit = run.t;
+          if (p.hits === 1 || run.t - run.msgT > 2.5) { run.msgT = run.t; run.hitT = 0.6; E.flash(fmt(T.holyHit, { parcel: p.name }), 1600, 'warn'); }
+        } else if (why === 'rough') {
+          const lim = ((cfg.kinds && cfg.kinds.holy && cfg.kinds.holy.holy) || {}).rough ?? 4;
+          const was = p.rough;
+          p.rough += amount;
+          if (was < lim * 0.5 && p.rough >= lim * 0.5) E.flash(fmt(T.rough, { parcel: p.name }), 1400, 'warn');
+        }
+        continue;
+      }
       const f = Math.max(p.fragile || 0, 0.1);
       const before = p.cond;
       p.cond = Math.max(0, p.cond - amount * f);
@@ -927,6 +1044,11 @@ export function createDelivery(E, cfg, jobDef, state) {
       if (v) q.mesh.group.position.set(v.x - fwdX(v.heading) * q.slot.z + rightX(v.heading) * q.slot.x, (Number.isFinite(v.y) ? v.y : 0) + q.slot.y, v.z - fwdZ(v.heading) * q.slot.z + rightZ(v.heading) * q.slot.x);
     }
     if (!run.done) drivingTick(run, dt, p);
+    // מד הטריות של אוכל חם / מטען בקירור — מהרגע שהכול הועמס
+    if (run.t0 != null && !run.done) for (const q of run.parcels) {
+      const F = q.kind && cfg.kinds && cfg.kinds[q.kind] && cfg.kinds[q.kind].fresh;
+      if (F && (q.state === 'car' || q.state === 'carry')) q.heat = freshAt(run.t - run.t0, deadlineOf(run, q.stop) - run.t0, F);
+    }
     for (const d of run.doors.values()) tickDoor(run, d, dt);
     // הסמן
     const mk = run.marker;
@@ -954,12 +1076,9 @@ export function createDelivery(E, cfg, jobDef, state) {
     let q = null;
     try { q = E.api('economy').jobQuote('delivery', { distance: st.dist, dist: st.dist, timeLimit: st.time, time: st.time, timeLeft: Math.max(0, left) }); } catch { q = null; }
     let base = q && Number.isFinite(q.pay) && q.pay > 0 ? q.pay : round10(((P.fallbackBase || 120) + (P.fallbackPerMeter || 0.08) * st.dist) * (1 + 0.5 * clamp01(left / st.time)));
-    const f = clamp01(p.fragile || 0);
-    const floor = (P.sturdyFloor ?? 0.75) + ((P.fragileFloor ?? 0.3) - (P.sturdyFloor ?? 0.75)) * f;
-    const mulC = floor + (1 - floor) * clamp01(p.cond / 100);
     const late = left < 0;
-    const pay = Math.max(10, round10(base * mulC * (late ? P.late ?? 0.6 : 1)));
-    return { pay, late, left, base, cond: Math.round(p.cond), bonus: q ? q.bonus || 0 : 0 };
+    const c = cargoPay(cfg, p, { base, cond: p.cond, heat: p.heat, hits: p.hits, rough: p.rough, late });
+    return { pay: c.pay, late, left, base, cond: Math.round(p.cond), bonus: q ? q.bonus || 0 : 0, tip: c.tip, holy: c.holy, fresh: c.fresh, kind: c.kind, mul: c.mul };
   }
   function customerLine(run, p, res) {
     const st = run.R.stops[p.stop];
@@ -968,7 +1087,10 @@ export function createDelivery(E, cfg, jobDef, state) {
     const r = seeded(st.seed + 5);
     const from = (k) => { const a = (L[k] && (L[k][kind] || L[k].man)) || []; if (!a.length) return null; const i = Math.floor(r() * a.length) % a.length; return { id: `dlv.${k}.${kind}.${i}`, text: a[i] }; };
     let line = null;
-    if (res.cond < 55) line = from('damaged');
+    if (res.holy === 'hit') line = from('holyHit');
+    else if (res.holy === 'clean') line = from('holyClean');
+    else if (res.cond < 55) line = from('damaged');
+    else if (res.fresh != null && !res.late) line = from(res.fresh >= 60 ? 'fresh' : 'stale');
     else if (res.late) line = from('late');
     else {
       const v = p.variant && variants.get(p.variant);
@@ -1189,6 +1311,7 @@ export function createDelivery(E, cfg, jobDef, state) {
         d.said = true;
         if (d.open < 0.6) d.open = 0.6;
         const res = payFor(run, p);
+        p.heatFinal = p.heat;
         run.pays.push({ ...res, stop: s.stop, name: p.name, fragile: p.fragile });
         if (res.late) run.late++;
         const line = customerLine(run, p, res);
@@ -1198,11 +1321,14 @@ export function createDelivery(E, cfg, jobDef, state) {
         const extra = [];
         if (res.late) extra.push(T.late || 'איחור');
         else extra.push(`${T.onTime || 'בזמן'} · ${fmtTime(res.left)}`);
-        extra.push(`מצב ${res.cond}%`);
+        if (res.holy) extra.push(res.holy === 'hit' ? 'הלקוח מאוכזב' : res.holy === 'clean' ? fmt(T.holyBonus, { pct: Math.round((res.mul - 1) * 100) }) : 'בלי מכות');
+        else extra.push(`מצב ${res.cond}%`);
+        if (res.fresh != null) { const K = cfg.kinds[res.kind] || {}; extra.push(fmt(T.fresh, { meter: K.meter || 'טריות', pct: res.fresh })); }
+        if (res.tip) extra.push(fmt(T.tip, { tip: E.nf(res.tip) }));
         E.notify(`${fmt(T.delivered, { parcel: p.name, pay: E.nf(res.pay) })} · ${extra.join(' · ')}`, { kind: 'ok', urgent: true, ms: 3500 });
         const n = run.R.parcels.length;
         if (s.stop < n - 1) E.notify(fmt(T.station, { i: s.stop + 1, n, next: run.R.stops[s.stop + 1].label }), { ms: 3000 });
-        E.emit('delivery:handed', { stop: s.stop, parcel: p.type, pay: res.pay, cond: res.cond, late: res.late, customer: run.R.stops[s.stop].customer });
+        E.emit('delivery:handed', { stop: s.stop, parcel: p.type, kind: p.kind || null, pay: res.pay, tip: res.tip || 0, holy: res.holy, fresh: res.fresh, cond: res.cond, late: res.late, customer: run.R.stops[s.stop].customer });
         M.dirty = true;
         return true;
       }
@@ -1281,10 +1407,10 @@ export function createDelivery(E, cfg, jobDef, state) {
       const run = RUN;
       return {
         active: !!run, carry: run && run.carry ? run.carry.type : null, vid: run ? run.vid : null,
-        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop })) : [],
+        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, kind: p.kind || null, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop, hits: p.hits, rough: Math.round(p.rough * 100) / 100, heat: Math.round(p.heat * 10) / 10 })) : [],
         doors: run ? [...run.doors.entries()].map(([k, d]) => ({ stop: k, phase: d.phase, wall: d.wall, x: Math.round(d.spot.x * 10) / 10, z: Math.round(d.spot.z * 10) / 10, h: Math.round(d.spot.h * 1000) / 1000, y: Math.round(d.y * 100) / 100, cust: !!d.cust, customer: run.R.stops[k].customer, open: Math.round(d.open * 100) / 100 })) : [],
         shop: run ? { brand: run.R.shop.brand, x: Math.round(run.shopSpot.x * 10) / 10, z: Math.round(run.shopSpot.z * 10) / 10, h: Math.round(run.shopSpot.h * 1000) / 1000 } : null,
-        pays: run ? run.pays.map((x) => ({ pay: x.pay, cond: x.cond, late: x.late })) : [], special: run ? run.R.special : null, t: run ? Math.round(run.t * 10) / 10 : 0,
+        pays: run ? run.pays.map((x) => ({ pay: x.pay, cond: x.cond, late: x.late, base: x.base, tip: x.tip || 0, holy: x.holy || null, fresh: x.fresh ?? null, kind: x.kind || null })) : [], special: run ? run.R.special : null, t: run ? Math.round(run.t * 10) / 10 : 0,
         meter: !!(meterEl && meterEl.style.display !== 'none'), state: JSON.parse(JSON.stringify(SS())),
       };
     },
