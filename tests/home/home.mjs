@@ -39,7 +39,7 @@ async function open(query) {
 
 // מצלמה ביחס לבית (קואורדינטות מקומיות: x מזרחה בתוכנית, z = ‎-y של המודל)
 const camAt = (page, e, l, fov = 55) => page.evaluate(([e, l, fov]) => {
-  const T = window.__TC3D, i = T.api('home').info();
+  const T = window.__TC3D, i = T.api('home').neighbor.info();
   const c = Math.cos(i.rotY), s = Math.sin(i.rotY), o = [i.x - (-4) * c, i.z + (-4) * s];
   const w = (x, y, z) => ({ x: o[0] + x * c + z * s, y: i.base + y, z: o[1] - x * s + z * c });
   const E = w(...e), L = w(...l);
@@ -53,11 +53,11 @@ try {
   const s0 = await page.evaluate(() => {
     const T = window.__TC3D; T.step(3);
     const H = T.api('home');
-    return { status: T.statuses().home, contract: T.contract(), snap: T.state().home, poi: H.poi(), pois: H.pois(), info: H.info(), stats: H.stats() };
+    return { status: T.statuses().home, contract: T.contract(), snap: T.state().home, poi: H.poi(), pois: H.pois(), info: H.neighbor.info(), stats: H.neighbor.stats() };
   });
   ok('המערכת עלתה (ok)', s0.status === 'ok', s0.status);
   ok('החוזה מלא', !s0.contract.home, JSON.stringify(s0.contract.home || ''));
-  ok('POI ‏player_home', s0.poi && s0.poi.id === 'player_home' && Number.isFinite(s0.poi.x) && s0.pois.length === 1, JSON.stringify(s0.poi));
+  ok('POI ‏player_home (בית השחקן) + ‏neighbor_home (בית השכן)', s0.poi && s0.poi.id === 'player_home' && Number.isFinite(s0.poi.x) && s0.pois.length === 2 && s0.pois[1].id === 'neighbor_home', JSON.stringify(s0.pois.map((p) => p.id)));
   ok('ברובע הגבעות', await page.evaluate(([x, z]) => { const d = window.__TC3D.api('world').district(x, z); return d && d.id === 'hills'; }, [s0.info.x, s0.info.z]));
   ok('רחוק: ≤ 5000 משולשים, קריאה אחת', s0.stats.far <= 5000 && s0.snap.lod === 'far', `far=${s0.stats.far}`);
   ok('קרוב: המעטפת ≤ 20 אלף משולשים', s0.stats.near > 1000 && s0.stats.near <= 20000, `near=${s0.stats.near}`);
@@ -73,11 +73,11 @@ try {
 
   // כניסה: השחקן ליד הדלת, F (תפריט המקום — כמו במשחק הקודם)
   const enter = await page.evaluate(() => {
-    const T = window.__TC3D, H = T.api('home'), d = H.info().door;
+    const T = window.__TC3D, H = T.api('home'), d = H.neighbor.info().door;
     T.api('player').teleport(d.x, d.z, d.heading); T.step(15);
-    const near = H.nearDoor();
+    const near = H.neighbor.nearDoor();
     T.input.tap('action'); T.step(5);
-    return { near, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.stats(), ev: T.events(30).map((e) => e.type) };
+    return { near, inside: H.inside(), snap: T.state().home, ctrl: T.api('player').controlEnabled(), stats: H.neighbor.stats(), ev: T.events(30).map((e) => e.type) };
   });
   ok('ליד הדלת → הנחיה', enter.near);
   ok('F נכנס הביתה', enter.inside && enter.ev.includes('home:entered'));
@@ -113,13 +113,13 @@ try {
   ok('עולים במדרגות לפודסט', st.mid.h > 1.4, JSON.stringify(st.mid));
   ok('מגיעים לקומת הקרקע', Math.abs(st.top.h - 2.9) < 0.01, JSON.stringify(st.top));
 
-  // שינה: ליד המיטה, E → 07:00 + שמירה
+  // בית השכן (r3-home8): ליד המיטה E לא משכיב לישון — השינה והשמירה רק בבית השחקן
   const sl = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home');
     T.setTime(23.5); T.step(1);
-    const bed = H.info().bed;
+    const bed = H.neighbor.info().bed;
     // נעמדים ליד המיטה הגדולה (קומת הקרקע)
-    const i = H.info(), c = Math.cos(i.rotY), s = Math.sin(i.rotY);
+    const i = H.neighbor.info(), c = Math.cos(i.rotY), s = Math.sin(i.rotY);
     const dx = bed.x - (i.x - (-4) * c), dz = bed.z - (i.z + (-4) * s);
     const lx = dx * c - dz * s, lz = dx * s + dz * c;
     let placed = false;
@@ -128,8 +128,7 @@ try {
     T.input.tap('action'); T.step(3);
     return { placed, tod: T.state().tod, ev: T.events(20).map((e) => e.type) };
   });
-  ok('שינה במיטה → 07:00', sl.placed && Math.abs(sl.tod - 7) < 0.1, `tod=${sl.tod}`);
-  ok('שינה שומרת (core:saved)', sl.ev.includes('home:slept') && sl.ev.includes('core:saved'), sl.ev.slice(-6).join(','));
+  ok('בית השכן: E ליד המיטה — בלי שינה', sl.placed && Math.abs(sl.tod - 23.5) < 0.2 && !sl.ev.includes('home:slept'), `tod=${sl.tod}`);
   ok('saveHere', await page.evaluate(() => window.__TC3D.api('home').saveHere()));
 
   if (argv.includes('--shots')) {
@@ -146,8 +145,8 @@ try {
   const ex = await page.evaluate(() => {
     const T = window.__TC3D, H = T.api('home');
     const r = H.exit(); T.step(3);
-    const p = T.api('player').position(), d = H.info().door;
-    return { r, inside: H.inside(), stats: H.stats(), ctrl: T.api('player').controlEnabled(), dist: Math.hypot(p.x - d.x, p.z - d.z) };
+    const p = T.api('player').position(), d = H.neighbor.info().door;
+    return { r, inside: H.inside(), stats: H.neighbor.stats(), ctrl: T.api('player').controlEnabled(), dist: Math.hypot(p.x - d.x, p.z - d.z) };
   });
   ok('יציאה: הפנים משוחרר, השחקן בדלת עם שליטה', ex.r && !ex.inside && ex.stats.interior === 0 && ex.ctrl && ex.dist < 1.5, JSON.stringify(ex));
 

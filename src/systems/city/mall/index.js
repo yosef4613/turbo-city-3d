@@ -17,6 +17,7 @@ import { createWalker } from '../airport/terminal/walker.js';
 import { createPeople } from '../airport/terminal/people.js';
 import { createSky, skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../airport/terminal/overlay.js';
+import { createInteriorView } from '../../../shared/interior_cam.js';
 import { ACTIONS } from '../../../core/input.js';
 
 export const MALL_LAYER = 8;
@@ -41,7 +42,8 @@ export function withMall(lm, { world, env, ctx }) {
   let state = 'out', T = null, hintKey = '', prevMode = null, menu = null, buildMs = 0;
   const bag = [];                // התיק: מה שנקנה בקניון (נשמר)
   const _pos = {};
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  // r3-interior-cam: המצלמה מאחור (יוסף נראה בשכבת הקניון) / גוף ראשון — src/shared/interior_cam.js
+  const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
   // הכניסה מבחוץ (בעולם)
   let ent = null;
   try { ent = createEntrance(P); (lm.group || env.group || null)?.add?.(ent.group); if (!ent.group.parent) { const R = api('render'); if (R && R.add) R.add(ent.group); } } catch (e) { ctx.warn('הקניון: הכניסה מבחוץ — ' + (e && e.message)); ent = null; }
@@ -82,6 +84,14 @@ export function withMall(lm, { world, env, ctx }) {
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(P.door.x, P.door.z + 1.4, Math.PI);
+    T.view = createInteriorView(ctx, {
+      toWorld: (x, y, z, out) => { const w = P.toWorld(x, z); return out.set(w.x, P.G + y, w.z); },
+      // כיוון מקומי → עולם (הקניון מסובב: הצירים u, v)
+      heading: (yaw) => { const lx = Math.sin(yaw), lz = -Math.cos(yaw); return Math.atan2(lx * P.u[0] + lz * P.v[0], -(lx * P.u[1] + lz * P.v[1])); },
+      block: (x, z) => T.walker.camBlocked(x, z),
+      ceiling: () => 5.5, // התקרה הנמוכה ביותר — האגפים והחנויות (6.2)
+      layer: MALL_LAYER,
+    });
     T.people.place(T.walker.st.x, T.walker.st.z);
     state = 'in';
     frameIn(0);
@@ -170,6 +180,7 @@ export function withMall(lm, { world, env, ctx }) {
   function disposeAll() {
     if (!T) return;
     const R = api('render');
+    if (T.view) { T.view.release(); T.view = null; }
     try { T.people.detach(); } catch { /* */ }
     if (R && T.group) R.remove(T.group);
     if (R && T.bagMesh) R.remove(T.bagMesh);
@@ -318,6 +329,7 @@ export function withMall(lm, { world, env, ctx }) {
   const who = [];
   function stepIn(dt) {
     const input = ctx.input, W = T.walker;
+    if (T.view) T.view.step(); // C — מאחור ↔ גוף ראשון
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
@@ -354,23 +366,20 @@ export function withMall(lm, { world, env, ctx }) {
     const m = ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
-    const wp = P.toWorld(st.x, st.z);
-    tmp.set(wp.x, P.G + st.eyeY, wp.z);
-    const cp = Math.cos(st.pitch);
-    // כיוון המבט: yaw מקומי → עולם (u, v)
-    const lx = Math.sin(st.yaw) * cp, lz = -Math.cos(st.yaw) * cp;
-    const wx = lx * P.u[0] + lz * P.v[0], wz = lx * P.u[1] + lz * P.v[1];
-    tmp2.set(tmp.x + wx, tmp.y + Math.sin(st.pitch), tmp.z + wz);
-    call('render', 'setCameraOverride', { x: tmp.x, y: tmp.y, z: tmp.z, lx: tmp2.x, ly: tmp2.y, lz: tmp2.z, fov: 70 });
+    wst.x = st.x; wst.z = st.z; wst.y = 0; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+    wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated;
+    if (T.view) T.view.frame(wst, dt || 1 / 60);
+    const behind = T.view && T.view.mode() === 'behind';
     T.sky.mesh.position.set(st.x, 0, st.z);
     // השקית ביד: מימין למטה, מתנדנדת קצת בהליכה
     if (bag.length && !st.seated) {
       const rx = Math.cos(st.yaw), rz = Math.sin(st.yaw); // ימין מקומי
       const fx = Math.sin(st.yaw), fz = -Math.cos(st.yaw);
       const sw = Math.sin((ctx.clock ? ctx.clock.t : 0) * 7) * 0.012 * Math.min(1, st.speed / 2);
-      const bx = st.x + rx * 0.3 + fx * 0.46, bz = st.z + rz * 0.3 + fz * 0.46;
+      // מאחור: השקית ביד הימנית של יוסף (גובה היד); גוף ראשון — מימין למטה מול העיניים
+      const bx = st.x + rx * (behind ? 0.27 : 0.3) + fx * (behind ? 0.04 : 0.46), bz = st.z + rz * (behind ? 0.27 : 0.3) + fz * (behind ? 0.04 : 0.46);
       const bw = P.toWorld(bx, bz);
-      T.bagMesh.position.set(bw.x, P.G + st.eyeY - 0.5 + sw, bw.z);
+      T.bagMesh.position.set(bw.x, P.G + (behind ? 0.62 : st.eyeY - 0.5) + sw, bw.z);
       T.bagMesh.rotation.y = P.yaw - st.yaw;
       T.bagMesh.visible = true;
     } else T.bagMesh.visible = false;
@@ -400,6 +409,9 @@ export function withMall(lm, { world, env, ctx }) {
     exit: () => exit(),
     door: () => ({ x: P.doorOut.x, z: P.doorOut.z }),
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
+    // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
+    view: () => (T && T.view ? T.view.debug() : null),
+    viewTestHide: (on) => { if (T && T.view) T.view.testHide(on); return !!(T && T.view); },
     pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
     walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
     blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),

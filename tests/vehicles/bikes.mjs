@@ -29,7 +29,7 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=vehicles&seed=3&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
-  const BIKES = ['scooter', 'courier', 'motorbike', 'policebike', 'atv'];
+  const BIKES = ['bicycle', 'scooter', 'courier', 'motorbike', 'policebike', 'atv'];
   const res = await page.evaluate(async (BIKES) => {
     const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render');
     for (const v of V.list()) if (v.driver === 'none') V.despawn(v.id);
@@ -89,7 +89,7 @@ try {
   for (const t of BIKES) {
     const r = res[t];
     const two = t !== 'atv';
-    ok(`${t}: נוסע`, r.kmh > (t === 'scooter' || t === 'courier' ? 20 : 25), `${r.kmh} קמ"ש, בפנייה ${r.kmhTurn}`);
+    ok(`${t}: נוסע`, r.kmh > (t === 'bicycle' ? 12 : t === 'scooter' || t === 'courier' ? 20 : 25), `${r.kmh} קמ"ש, בפנייה ${r.kmhTurn}`);
     ok(`${t}: לא מתהפך בפנייה ואחריה`, r.upAfter > 0.8 && r.minUp > 0.6, `up ${r.upAfter.toFixed(2)}`);
     if (two) {
       ok(`${t}: נוטה לכיוון הפנייה`, Math.abs(r.maxLean) > 0.12 && Math.sign(r.maxLean) === Math.sign(r.centerRight), `נטייה ${r.maxLean.toFixed(2)}, מרכז ${r.centerRight > 0 ? 'מימין' : 'משמאל'}`);

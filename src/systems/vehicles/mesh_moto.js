@@ -2,7 +2,7 @@
 // אותו מבנה כמו buildCar (mesh_car.js): shell (צבע + הרוכב ב-aDoor = 3, מוסתר כשאין נהג או כשיוסף רוכב), glass (מגן רוח),
 // detail (שלדה, מנוע, מושב, כרום), lights (פנסים, איתותים, לוחית — אותן קבוצות אור, נדלקים בלילה) ו-glow. הגלגלים — mesh_wheel.js
 // (InstancedMesh של index.js; באופנוע 2 על הציר, בטרקטורון 4). הצירים המקומיים: x ימינה, y למעלה, z אחורה (החרטום ב-‎-L/2).
-// סגנונות (ds.bk): naked — אופנוע · tourer — אופנוע משטרה עם פיירינג, מגן רוח וארגזים · scooter — קטנוע (גם השליח, topBox) · atv.
+// סגנונות (ds.bk): bicycle — אופניים · naked — אופנוע · tourer — אופנוע משטרה עם פיירינג, מגן רוח וארגזים · scooter — קטנוע (גם השליח, topBox) · atv.
 // רמות פירוט: 0 — מלא · 1 — קרוב (פחות קטעים, בלי פרטים קטנים) · 2 — רחוק (גושים בלבד).
 import * as THREE from 'three';
 import { GeoBuilder, lin, LG, LIGHT_COLORS } from './geo.js';
@@ -277,6 +277,50 @@ export function buildMoto(info, level = 0) {
       const col = courier ? { jacket: '#E06A1A', pants: '#2b2f36', helmet: '#f2f2f0' } : { jacket: '#3a5a8a', pants: '#3b3f46', helmet: '#e9e9e6' };
       rider(B.shell, { hip: seat, hand: [bar[0] - 0.04, bar[1] + 0.02, bar[2] + 0.02], foot: [0.13, r + 0.11, zF + 0.6], knee: [0.17, sY + 0.12, zF + 0.6], lean: 0.12, col }, lod);
     }
+  } else if (bk === 'bicycle') {
+    // אופניים: שלדת יהלום מצינורות בצבע, מזלג, כידון, אוכף, ציר דוושות עם גלגל שיניים, מתלה אחורי וכנפיים דקות
+    const fr = paint, tR = 0.019;
+    const bb = [0, r - 0.05, zR - 0.43], sc = [0, r + 0.5, bb[2] + 0.17], ht = [0, r + 0.6, zF + 0.18], hb = [0, r + 0.43, zF + 0.23];
+    tube(B.shell, sc, ht, tR, fr, 8);
+    tube(B.shell, bb, hb, tR * 1.25, fr, 8);
+    tube(B.shell, bb, sc, tR, fr, 8);
+    tube(B.shell, hb, ht, tR * 1.4, fr, 8);
+    for (const sx of [-1, 1]) {
+      tube(B.shell, [sx * 0.012, bb[1], bb[2]], [sx * 0.055, r, zR], 0.011, fr, 6);
+      tube(B.shell, [sx * 0.01, sc[1] - 0.02, sc[2]], [sx * 0.055, r, zR], 0.01, fr, 6);
+      tube(B.detail, [sx * 0.02, hb[1], hb[2]], [sx * 0.05, r, zF], 0.012, M.chrome, 6);
+    }
+    // כידון ואוכף
+    const bar = [0.29, ht[1] + 0.12, ht[2] - 0.04];
+    tube(B.detail, ht, [0, bar[1], bar[2] - 0.04], 0.014, M.alu, 6);
+    tube(B.detail, [-bar[0], bar[1], bar[2]], [bar[0], bar[1], bar[2]], 0.011, M.alu, 8);
+    for (const sx of [-1, 1]) tube(B.detail, [sx * (bar[0] - 0.09), bar[1], bar[2]], [sx * (bar[0] + 0.01), bar[1], bar[2]], 0.016, M.rubber, 8);
+    const sd = [0, sc[1] + 0.13, sc[2] + 0.05];
+    tube(B.detail, sc, sd, 0.013, M.alu, 6);
+    B.detail.rbox(0, sd[1] + 0.03, sd[2] - 0.02, 0.15, 0.05, 0.26, 0.02, M.seat, 1);
+    seat = [sd[1] + 0.06, sd[2]];
+    // ציר הדוושות: גלגל שיניים, זרועות ודוושות
+    B.detail.cyl(0.05, bb[1], bb[2], 0.1, 0.1, 0.008, 'x', M.alu, lod ? 10 : 18);
+    const pf = [bb[1] - 0.06, bb[2] - 0.15], pb = [bb[1] + 0.06, bb[2] + 0.15];
+    for (const [sx, pp] of [[1, pf], [-1, pb]]) {
+      tube(B.detail, [sx * 0.07, bb[1], bb[2]], [sx * 0.08, pp[0], pp[1]], 0.011, M.alu, 6);
+      B.detail.box(sx * 0.12, pp[0], pp[1], 0.09, 0.018, 0.06, M.black);
+    }
+    if (!lod) B.detail.box(0.05, r - 0.02, (bb[2] + zR) / 2, 0.008, 0.012, zR - bb[2], M.engine); // שרשרת
+    // מתלה אחורי וכנפיים
+    if (!lod) {
+      for (const sx of [-1, 1]) tube(B.detail, [sx * 0.07, r + 0.38, zR - 0.15], [sx * 0.06, r, zR], 0.007, M.black, 6);
+      B.detail.box(0, r + 0.38, zR + 0.02, 0.14, 0.012, 0.36, M.black);
+    }
+    fender(B.detail, zF, r, r + 0.025, 0.3, 1.9, 0.05, 0.006, M.black, lod ? 4 : 7);
+    fender(B.detail, zR, r, r + 0.025, 1.2, 2.8, 0.05, 0.006, M.black, lod ? 4 : 7);
+    // פנס קדמי (לבן) ופנס אחורי (אדום) — נדלקים בלילה
+    B.detail.cyl(0, bar[1] - 0.06, bar[2] - 0.08, 0.03, 0.028, 0.06, 'z', M.housing, 10);
+    disc(B.lights, [0, bar[1] - 0.06, bar[2] - 0.112], [0, 0, -1], 0.026, L_HEAD, 10);
+    flare([0, bar[1] - 0.06, bar[2] - 0.13], [0, 0, -1], 0.35, LG.head);
+    B.lights.box(0, sd[1] - 0.1, sd[2] + 0.14, 0.05, 0.03, 0.02, L_TAIL);
+    flare([0, sd[1] - 0.1, sd[2] + 0.16], [0, 0, 1], 0.25, LG.tail);
+    if (!lod || lod === 1) rider(B.shell, { hip: seat, hand: [bar[0] - 0.05, bar[1] + 0.01, bar[2] + 0.01], foot: [0.13, bb[1], bb[2]], knee: [0.15, seat[0] - 0.12, bb[2] - 0.2], lean: 0.38, col: { jacket: '#2f6f8a', pants: '#2b2f36', helmet: '#e8e8e4' } }, lod);
   } else if (bk === 'atv') {
     // טרקטורון: כנפיים רחבות מלפנים ומאחור, מתלים מצינורות, מושב ארוך, כידון
     const fy = r + 0.42;

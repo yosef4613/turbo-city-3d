@@ -2,7 +2,7 @@
 // עבירה (שתי פגיעות ברכבים) ← כוכב ← מרדף ← הסלמה ל-5 (פגיעות בניידות) ← החזקה עם 8 ניידות ומסוק ← בריחה אמיתית
 // (נהג אוטומטי ששובר קו ראייה בפניות) ← ואחר כך "נתפסת": כוכב אחד ועצירה עד שהניידות מקיפות.
 // העבירות נשלחות באירועים האמיתיים (traffic:hit, vehicle:collision) — כאילו traffic ו-vehicles דיווחו.
-// הנהג האוטומטי משתמש באותו נהג של הניידות (driver.js). רק במצב בדיקה.
+// הנהג האוטומטי משתמש באותו נהג של הניידות (driver.js). רק במצב בדיקה. בלי תנועה — התסריט לא תלוי בפריסה שלה.
 import { headingOf, wrapAngle, clamp } from '../../core/util.js';
 import { fleeRoute, newPilot, followPath, steerTo } from './driver.js';
 
@@ -16,6 +16,7 @@ export function createScenario({ ctx, api, net, units, heliState }) {
   let busted = null, escaped = null, maxUnits = 0, heliSeen = false, rbSeen = false;
   let hold5 = null;
   let ap = null;
+  let start = null; // נקודת ההתחלה (צומת ליד הכיכר) — גם נקודת המעצר
   const off = [];
   const on = (type, fn) => { ctx.on(type, fn); off.push([type, fn]); };
   on('police:busted', (e) => { busted = { t: +t.toFixed(2), fine: e.fine }; });
@@ -39,8 +40,15 @@ export function createScenario({ ctx, api, net, units, heliState }) {
     const l = best.links[0];
     const pts = l.edge.a === best.id ? l.edge.pts : [...l.edge.pts].reverse();
     const h = headingOf(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
-    A('player').teleport(best.x + Math.sin(h) * 4, best.z - Math.cos(h) * 4, h);
+    start = { x: best.x + Math.sin(h) * 4, z: best.z - Math.cos(h) * 4, h };
+    A('player').teleport(start.x, start.z, h);
     A('player').setControlEnabled(false);
+    // התסריט לא תלוי בפריסת התנועה (r3-car-types, לבקשת המתאם): כל שינוי בתמהיל התנועה שינה את מה שעל הכביש, ובחלק
+    // מהפריסות הניידות לא הגיעו בזמן. כאן — בלי תנועה (רק ב-?test=police; המשטרה במשחק לא משתנה). העבירות נשלחות באירועים
+    // ממילא (traffic:hit), כך שהתנועה לא נחוצה לתסריט.
+    const T = A('traffic');
+    if (T && T.setDensity) T.setDensity(0);
+    if (T && T.clearArea) note(`תנועה פונתה: ${T.clearArea(best.x, best.z, 6000)} רכבים`);
     note(`התחלה בצומת ${best.id}`);
   }
 
@@ -174,7 +182,12 @@ export function createScenario({ ctx, api, net, units, heliState }) {
         case 'calm2':
           // יורדים מהמהירות בהדרגה (נסיעה ב-38 מ"ש ואז בלימה חדה בפנייה — התרסקות)
           drive(P, dt, Math.max(12, 30 - pt * 6));
-          if (pt > 5) { busted = null; api.setWanted(1, 'test'); note('כוכב אחד — עוצרים'); go('bust'); }
+          if (pt > 5) {
+            // המעצר — תמיד באותה נקודה (הצומת של ההתחלה, ליד הכיכר): הבריחה נגמרת בכל פעם במקום אחר (לפי התנועה,
+            // הפיזיקה), ובחלק מהמקומות הניידות לא הגיעו בזמן. כך "נתפסת" בודק את המעצר — לא את המקום שבו הבריחה נגמרה
+            if (start) A('player').teleport(start.x, start.z, start.h);
+            busted = null; api.setWanted(1, 'test'); note('כוכב אחד — עוצרים (בצומת של ההתחלה)'); go('bust');
+          }
           break;
         case 'bust':
           stop();

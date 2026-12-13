@@ -18,7 +18,20 @@ export function createGigs(E, data, h) {
   // הבאה בתור: הראשונה שלא הושלמה; פתוחה רק אם הדרגה מספיקה (לא מדלגים קדימה)
   const next = () => list.find((g) => !S().done.includes(g.id)) || null;
 
+  // זרם אקראיות משלה לכל משימה (לפי המזהה): בניית ההצעה לא צורכת מזרם 'jobs' המשותף,
+  // כדי שלא תזיז את המקומות של העבודות האחרות (האמבולנס, הגרר…) — tests/jobs/ambulance.mjs
+  function ownRng(id) {
+    let a = 0x9e3779b9;
+    for (let i = 0; i < id.length; i++) a = Math.imul(a ^ id.charCodeAt(i), 0x85ebca6b) >>> 0;
+    return { next() { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } };
+  }
   function build(g) {
+    const saved = E.rng;
+    const r = ownRng(g.id);
+    E.rng = () => r;
+    try { return buildRaw(g); } finally { E.rng = saved; }
+  }
+  function buildRaw(g) {
     const force = { gig: g.id, title: g.title, giver: g.giver, kind: g.kind || 'call', intro: g.intro, done: g.done, summary: g.summary || '' };
     if (g.job === 'delivery') {
       const dlv = h.dlv();

@@ -7,6 +7,7 @@ import { Geo, col } from '../../city/geo.js';
 import { K as KK } from '../../city/materials.js';
 import { SignBoard } from '../../city/signs.js';
 import { carGeo, liftGeo, mechanic } from '../../city/growth/props3d.js';
+import { occludable } from '../../../shared/interior_cam.js';
 
 export const FACE = { door: Math.PI, back: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 const P0 = [KK.PLAIN, 0, 3, 0];
@@ -19,6 +20,7 @@ function mats() {
   const glass = new THREE.MeshStandardMaterial({ color: 0xcfeaf6, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.65 });
   main.fog = glow.fog = glass.fog = metal.fog = false;
+  occludable(main); occludable(metal); // r3-interior-cam: מה שבין מצלמת הפנים ליוסף — שקוף
   MATS = { main, glow, glass, metal };
   return MATS;
 }
@@ -42,11 +44,17 @@ export function textDraw(text, o = {}) {
 
 export function createKit({ layer, stage, place }) {
   const M = mats();
-  const geo = new Geo(8192), glow = new Geo(1024), metal = new Geo(2048), glassG = new Geo(256);
-  const board = new SignBoard();
+  // רמות ציור (אופציונלי, שלב 5 — מגדל): K.level(n) מעביר את כל הציור הבא (רשתות, שלטים, אור, חלקים נעים) לקבוצה נפרדת של רמה n; K.showLevels(n => bool) מציג רק רמות נבחרות
+  // (כך בקומה אחת מצוירת רק הקומה הנוכחית). בלי K.level — רמה אחת כמו תמיד. אם השלב מגדיר K.onWalk(st) — הליבה קוראת לו בכל פריים עם מצב ההולך.
+  let geo = new Geo(8192), glow = new Geo(1024), metal = new Geo(2048), glassG = new Geo(256);
+  let board = new SignBoard();
   const group = new THREE.Group();
+  const L0 = { geo, glow, metal, glassG, board, group: new THREE.Group() }; L0.group.name = 'level-0'; group.add(L0.group);
+  const LV = new Map([[0, L0]]);
+  let gcur = L0.group;
   group.name = 'garage-interior-' + place + '-' + stage;
   const segs = [], boxes = [], anims = [], lights = [], parts = new Set();
+  const rooms = []; // r3-interior-cam: [x0,z0,x1,z1,h] — גובה התקרה למצלמת הפנים (ceilingAt)
   let lightN = 0;
   const C = (c) => (typeof c === 'string' || typeof c === 'number' ? col(c) : c);
   const pick = (o) => (o && o.glow ? glow : o && o.metal ? metal : geo);
@@ -72,10 +80,11 @@ export function createKit({ layer, stage, place }) {
       if (o.both) g.quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [-nx, 0, -nz], C(o.back || c), [0, 0], [0, 0], [0, 0], [0, 0], P0);
       if (o.solid !== false && y0 < 1.5) K.col.seg(ax, az, bx, bz, o.t || 0.12);
     },
-    glassPane(x, y, z, w, h, yaw = 0) { const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.glass); g.position.set(x, y + h / 2, z); g.rotation.y = yaw; g.renderOrder = 3; group.add(g); },
+    glassPane(x, y, z, w, h, yaw = 0) { const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.glass); g.position.set(x, y + h / 2, z); g.rotation.y = yaw; g.renderOrder = 3; gcur.add(g); },
     // חדר מלבני: קירות פנימיים (פונים פנימה) עם פתחים. doors: [{side:'front'|'back'|'left'|'right', a, b, h}] —
     // a..b בקואורדינטות מוחלטות: x בצלעות front (z0) / back (z1), ‏z בצלעות left (x0) / right (x1). both — גם הצד החיצוני (outer)
     room(x0, z0, x1, z1, h, o = {}) {
+      rooms.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), h]);
       const wc = o.wall || '#e8e4dc', dd = o.doors || [];
       // כל צלע: [ציר, קבוע, מ, עד, כיוון (+1/‎-1 — כך שהנורמל פונה פנימה)]
       const sides = { front: ['x', z0, x0, x1, 1], back: ['x', z1, x0, x1, -1], left: ['z', x0, z0, z1, -1], right: ['z', x1, z0, z1, 1] };
@@ -108,24 +117,24 @@ export function createKit({ layer, stage, place }) {
     lamp(x, y, z, w = 1.2, d = 0.25, c = '#fff6df', intensity = 14, dist = 14) {
       K.box(x, y - 0.08, z, w, d, 0.08, c, { glow: true });
       K.box(x, y, z, w + 0.1, d + 0.1, 0.06, '#3a3f44');
-      if (lightN < 8 && intensity > 0) { const L = new THREE.PointLight(0xfff1d8, intensity, dist, 1.6); L.position.set(x, y - 0.3, z); group.add(L); lights.push(L); lightN++; }
+      if (lightN < 8 && intensity > 0) { const L = new THREE.PointLight(0xfff1d8, intensity, dist, 1.6); L.position.set(x, y - 0.3, z); gcur.add(L); lights.push(L); lightN++; }
     },
     // ---- חפצים מוכנים ----
-    car(x, z, yaw, color, o = {}) { const m = new THREE.Mesh(carGeo(color, o), M.main); m.position.set(x, o.y || 0, z); m.rotation.y = yaw; group.add(m); K.col.box(x, z, Math.abs(Math.sin(yaw)) > 0.7 ? 2.3 : 1.0, Math.abs(Math.sin(yaw)) > 0.7 ? 1.0 : 2.3); parts.add('car'); return m; },
+    car(x, z, yaw, color, o = {}) { const m = new THREE.Mesh(carGeo(color, o), M.main); m.position.set(x, o.y || 0, z); m.rotation.y = yaw; gcur.add(m); K.col.box(x, z, Math.abs(Math.sin(yaw)) > 0.7 ? 2.3 : 1.0, Math.abs(Math.sin(yaw)) > 0.7 ? 1.0 : 2.3); parts.add('car'); return m; },
     lift(x, z, yaw, color, H = 1.6, period = 28) {
       for (const s of [-1, 1]) { const px = x + Math.cos(yaw) * s * 1.45, pz = z - Math.sin(yaw) * s * 1.45; K.box(px, 0, pz, 0.32, 0.5, 3.6, '#d9b52c', { yaw, solid: true }); K.box(px, 3.6, pz, 0.42, 0.6, 0.12, '#3a3f44', { yaw }); }
       const g = new THREE.Group();
       g.add(new THREE.Mesh(liftGeo(), M.metal));
       if (color) { const car = new THREE.Mesh(carGeo(color, {}), M.main); car.position.y = 0.16; g.add(car); }
-      g.position.set(x, 0, z); g.rotation.y = yaw; group.add(g);
+      g.position.set(x, 0, z); g.rotation.y = yaw; gcur.add(g);
       if (color) K.col.box(x, z, 1.0, 2.3);
       anims.push((t) => { const c = (t % period) / period; const up = c < 0.12 ? c / 0.12 : c < 0.8 ? 1 : c < 0.92 ? 1 - (c - 0.8) / 0.12 : 0; g.position.y = up * H; });
       parts.add('lift');
       return g;
     },
-    mechanic(x, z, yaw, suit = '#2d5f8a') { const m = mechanic(M.main, suit); m.group.position.set(x, 0, z); m.group.rotation.y = yaw; group.add(m.group); anims.push((t) => m.update(t)); K.col.box(x, z, 0.3, 0.3); parts.add('crew'); return m; },
+    mechanic(x, z, yaw, suit = '#2d5f8a') { const m = mechanic(M.main, suit); m.group.position.set(x, 0, z); m.group.rotation.y = yaw; gcur.add(m.group); anims.push((t) => m.update(t)); K.col.box(x, z, 0.3, 0.3); parts.add('crew'); return m; },
     // חלק נע כלשהו (קבוצה של three + פונקציה)
-    moving(obj, fn) { group.add(obj); anims.push(fn); return obj; },
+    moving(obj, fn) { gcur.add(obj); anims.push(fn); return obj; },
     // מדף פלדה עם קופסאות: רוחב w לאורך x (או מסובב), עומק d, גובה h, n מדפים
     shelf(x, z, w, d, h, n = 4, yaw = 0, fill = ['#c9a24a', '#2f6fb0', '#c8312b', '#6d7a84', '#e0a020']) {
       const cs = Math.cos(yaw), sn = Math.sin(yaw);
@@ -164,7 +173,7 @@ export function createKit({ layer, stage, place }) {
     },
     tires(x, z, n = 4, r = 0.34) { for (let i = 0; i < n; i++) K.cyl(x, i * 0.25, z, r, r, 0.23, 14, '#1b1d20'); K.cyl(x, n * 0.25 - 0.01, z, r * 0.55, r * 0.55, 0.02, 12, '#9aa4ab'); K.col.box(x, z, r, r); parts.add('tires'); },
     // אדם יושב/עומד (לקוח, עובד קבלה) — מכונאי בבגדים אחרים, בלי תנועת כלים
-    person(x, z, yaw, shirt = '#5d7486', still = true) { const m = mechanic(M.main, shirt); m.group.position.set(x, 0, z); m.group.rotation.y = yaw; group.add(m.group); if (!still) anims.push((t) => m.update(t * 0.4)); K.col.box(x, z, 0.3, 0.3); parts.add('person'); return m; },
+    person(x, z, yaw, shirt = '#5d7486', still = true) { const m = mechanic(M.main, shirt); m.group.position.set(x, 0, z); m.group.rotation.y = yaw; gcur.add(m.group); if (!still) anims.push((t) => m.update(t * 0.4)); K.col.box(x, z, 0.3, 0.3); parts.add('person'); return m; },
     // ---- מבחוץ: שמיים ורחוב מבעד לדלתות ----
     outside(cx, cz, r = 120) {
       const sky = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), new THREE.MeshBasicMaterial({ color: 0x9fd3f0, side: THREE.BackSide, fog: false, toneMapped: false }));
@@ -183,7 +192,7 @@ export function createKit({ layer, stage, place }) {
       const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.max(16, Math.round((px * h) / w));
       const g = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-      m.position.set(x, y + h / 2, z); m.rotation.y = face; group.add(m);
+      m.position.set(x, y + h / 2, z); m.rotation.y = face; gcur.add(m);
       let next = 0;
       const paint = (t, tod) => { try { draw(g, cv.width, cv.height, t, tod); tex.needsUpdate = true; } catch (e) { /* */ } };
       paint(0, 12);
@@ -191,19 +200,33 @@ export function createKit({ layer, stage, place }) {
       parts.add('screen');
       return m;
     },
+    // ---- רמות ציור ----
+    level(n) {
+      let L = LV.get(n);
+      if (!L) { L = { geo: new Geo(8192), glow: new Geo(1024), metal: new Geo(2048), glassG: new Geo(256), board: new SignBoard(), group: new THREE.Group() }; L.group.name = 'level-' + n; group.add(L.group); LV.set(n, L); }
+      ({ geo, glow, metal, glassG, board } = L); gcur = L.group;
+      return K;
+    },
+    showLevels(pred) { for (const [n, L] of LV) L.group.visible = !!pred(n); },
     colliders: () => ({ segs, boxes }),
+    // r3-interior-cam: גובה התקרה מעל הרצפה בנקודה — החדר הנמוך שמכיל אותה (מחוץ לכל חדר — def). יחסי לקומה: גם בשלב רב־קומתי
+    // (stage5 מזיז כל קומה ב-dy, ו-K.room נרשם בגובה של הקומה עצמה)
+    ceilingAt(x, z, def = 6) { let c = null; for (const r of rooms) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3] && (c == null || r[4] < c)) c = r[4]; return c == null ? def : c; },
     parts: () => [...parts],
-    stats: () => ({ tris: Math.round((geo.count + glow.count + metal.count) / 3), signs: board.items.length, lights: lights.length, moving: anims.length, colliders: segs.length + boxes.length }),
+    stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.geo.count + L.glow.count + L.metal.count, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: lights.length, moving: anims.length, colliders: segs.length + boxes.length }),
     // ---- בסוף ----
     finish() {
       const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x8f8578, 0.95);
       const sun = new THREE.DirectionalLight(0xfff1dc, 0.8); sun.position.set(-20, 40, -30); sun.target.position.set(0, 0, 10);
       group.add(hemi, sun, sun.target);
-      if (geo.count) group.add(new THREE.Mesh(geo.build(), M.main));
-      if (metal.count) group.add(new THREE.Mesh(metal.build(), M.metal));
-      if (glow.count) group.add(new THREE.Mesh(glow.build(), M.glow));
-      const sm = board.items.length ? board.finish('garage-interior-signs') : null;
-      if (sm) group.add(sm);
+      let sm = null;
+      for (const [n, L] of LV) {
+        if (L.geo.count) L.group.add(new THREE.Mesh(L.geo.build(), M.main));
+        if (L.metal.count) L.group.add(new THREE.Mesh(L.metal.build(), M.metal));
+        if (L.glow.count) L.group.add(new THREE.Mesh(L.glow.build(), M.glow));
+        const sg = L.board.items.length ? L.board.finish('garage-interior-signs' + (n ? '-' + n : '')) : null;
+        if (sg) { L.group.add(sg); if (n === 0) sm = sg; }
+      }
       K._signs = sm;
       return group;
     },

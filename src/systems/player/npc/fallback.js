@@ -34,7 +34,16 @@ export default function createFallback() {
     lookAt: () => false,
     walkTo: () => false,
     wave: () => false,
+    gesture: () => false,
     follow: () => false,
+    board: () => null,
+    alight: () => false,
+    riding: () => null,
+    unride: () => false,
+    seats: () => [],
+    point: () => false,
+    companion: () => null,
+    lookOf: () => null,
     converse(id, lines) {
       if (cur) end(true);
       if (id === null || id === undefined) return null;

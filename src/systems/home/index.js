@@ -1,7 +1,12 @@
-// הבית של יוסף (home) — הבית האמיתי של הבעלים (הנביאים 5, מהמודל haneviim-home גרסה 5) בראש הגבעה.
+// מערכת הבית (home) — שני בתים בראש הגבעה:
+//   · בית השכן — הבית האמיתי של הבעלים (הנביאים 5, מהמודל haneviim-home גרסה 5). החלטת הבעלים 13.12: "בית מיוחד שתמיד ישאר" —
+//     העיצוב (חוץ ופנים) לא משתנה; מבקרים בו (כניסה והליכה בפנים), בלי שינה ושמירה. POI ‏neighbor_home.
+//   · בית השחקן — בית חדש ונפרד במגרש הסמוך (house8/*, data/home/house8.json): 8 רמות חוץ + 8 רמות פנים, מוסך 1→12, שינה ושמירה,
+//     "הבית שלי" במפה, ב-GPS ובטלפון (POI ‏player_home).
+// בית השכן:
 // מבחוץ: רמת פירוט רחוקה (רשת אחת) ומעטפת קרובה עד ~150 מ' (אבן, חלונות שמאירים בלילה, גג, חצרות, חניה).
 // מבפנים: נבנה רק כשנכנסים (F ליד דלת הכניסה, גם מרכב שעצר ליד הבית; E — רק רכב, כמו במשחק הקודם) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
-// פעולות: מיטה — "לישון עד הבוקר" (core.setTime) + שמירה (core.save). ה-POI ‏player_home — דרך ה-api.
+// בית השכן — בלי שינה ושמירה (רק בבית השחקן). ה-POI ‏neighbor_home; ‏player_home — מבית השחקן.
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
 import { buildShell, buildFar } from './exterior.js';
@@ -13,6 +18,10 @@ import { buildEntrance } from './entrance.js';
 import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
+import { createHouse8 } from './house8/index.js';
+
+// בית השכן — ה-POI (במקום player_home של פעם; home.json נשאר כמו שהוא)
+const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
 
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
@@ -29,6 +38,7 @@ export default function create() {
   let walker = null, interiorData = null;
   let view = null, sitT = 0, sitAt = null; // r3-interior-cam: המצלמה מאחור + יוסף בפנים · ישיבה על המיטה
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46, seatBack: 0 };
+  let house8 = null; // בית השחקן (house8/index.js)
   let Hb = 0, plinth = 1;
   let doorOut = null, doorIn = null, bedSpot = null, exitSpot = null;
   let pathStart = null, entrance = null; // r2-unstuck: תחילת השביל מול הרחוב (יעד ה-GPS) · השלט, הלוחית וההילות
@@ -67,7 +77,7 @@ export default function create() {
   function poiObj() {
     if (!doorOut) return null;
     const g = pathStart || doorOut;
-    return { id: cfg.poi.id, kind: cfg.poi.kind, name: cfg.poi.name, x: round(g.x), z: round(g.z), heading: round(g.heading ?? doorOut.heading), radius: cfg.poi.radius, building: null, door: { x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading) } };
+    return { id: NEIGHBOR_POI.id, kind: NEIGHBOR_POI.kind, name: NEIGHBOR_POI.name, x: round(g.x), z: round(g.z), heading: round(g.heading ?? doorOut.heading), radius: NEIGHBOR_POI.radius, building: null, door: { x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading) } };
   }
   // תחילת השביל: מבין אמצעי הצלעות של מלבני השביל (cfg.drive) — זו הקרובה ביותר לכביש. מחזיר גם את השלט לידה
   function findPathStart(localGround) {
@@ -105,10 +115,10 @@ export default function create() {
 
   // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
   const HINTS = {
-    door: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
-    doorCar: { keys: ['F'], text: 'להיכנס הביתה', sub: 'E — לרכב' },
-    car: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' },
-    exit: { keys: ['F', 'E'], text: 'לצאת מהבית', sub: '' },
+    door: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'בית השכן — הבית של יוסף' },
+    doorCar: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'E — לרכב' },
+    car: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' },
+    exit: { keys: ['F', 'E'], text: 'לצאת מבית השכן', sub: '' },
     bed: { keys: ['F'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
   };
   function hint(key) {
@@ -165,9 +175,9 @@ export default function create() {
     if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     HOME_UNIFORMS.uInterior.value = 1;
     call('ui', 'fade', false, 500);
-    ctx.emit('home:entered', { poi: cfg.poi.id, ms: Math.round(performance.now() - t0) });
+    ctx.emit('home:entered', { poi: NEIGHBOR_POI.id, house: 'neighbor', ms: Math.round(performance.now() - t0) });
     hint('');
-    say('ברוך הבא הביתה · F ליד המיטה — לישון · F או E ליד הדלת — לצאת', 'home', 4200);
+    say('ביקור אצל השכן · F או E ליד הדלת — לצאת · לישון ולשמור — בבית שלך', 'home', 4200);
     return true;
   }
 
@@ -187,7 +197,7 @@ export default function create() {
     call('player', 'teleport', doorOut.x, doorOut.z, doorOut.heading);
     call('player', 'setControlEnabled', true);
     hint(''); prevMode = 'foot';
-    ctx.emit('home:exited', { poi: cfg.poi.id });
+    ctx.emit('home:exited', { poi: NEIGHBOR_POI.id, house: 'neighbor' });
     return true;
   }
 
@@ -206,36 +216,6 @@ export default function create() {
       layer: 0,
     });
   }
-  // ישיבה על קצה המיטה (לפני השינה): הצד הפנוי הקרוב, פנים החוצה
-  function sitOnBed() {
-    if (!walker || !interiorData) return false;
-    const st = walker.st;
-    let best = null;
-    for (const b of interiorData.boxes.ground) {
-      if (b.kind !== 'bed') continue;
-      const d = Math.hypot(st.x - b.x, st.z - b.z);
-      if (!best || d < best.d) best = { b, d };
-    }
-    if (!best || best.d > 4) return false;
-    const b = best.b;
-    const dx = st.x - b.x, dz = st.z - b.z;
-    const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
-    const sides = [[Math.sign(lx) || 1, 0], [0, Math.sign(lz) || 1], [-(Math.sign(lx) || 1), 0], [0, -(Math.sign(lz) || 1)]];
-    if (Math.abs(lz) / b.hd > Math.abs(lx) / b.hw) sides.unshift(sides.splice(1, 1)[0]);
-    for (const [sx, sz] of sides) {
-      const ex = sx ? sx * (b.hw + 0.3) : Math.max(-b.hw + 0.35, Math.min(b.hw - 0.35, lx));
-      const ez = sz ? sz * (b.hd + 0.3) : Math.max(-b.hd + 0.35, Math.min(b.hd - 0.35, lz));
-      const wx = b.x + b.c * ex + b.s * ez, wz = b.z - b.s * ex + b.c * ez;
-      if (walker.blockedBy(wx, wz, st.h)) continue;
-      const nx = b.c * sx + b.s * sz, nz = -b.s * sx + b.c * sz;
-      walker.place(wx, wz, st.h, Math.atan2(nx, -nz));
-      sitAt = { seatH: Math.min(0.55, Math.max(0.4, (b.top || st.h + 0.5) - st.h)) };
-      sitT = 3.0;
-      return true;
-    }
-    return false;
-  }
-
   function sleep(hour = 7) {
     if (!ready) return false;
     const t = call('core', 'time') || ctx.clock;
@@ -391,15 +371,26 @@ export default function create() {
       build();
       R = api('render');
       R.add(group);
+      // בית השחקן (במגרש הסמוך) — אותו חומר, בנייה ונתונים נפרדים
+      const c8 = await ctx.data.json('home/house8.json');
+      if (c8) {
+        house8 = createHouse8({ ctx, api, call, hint: (o) => { const s = api('ui'); if (s && typeof s.prompt === 'function') { try { s.prompt(o); } catch (e) { /* */ } } else if (o) say((o.keys || []).join(' / ') + ' — ' + o.text, 'home', 2600); }, say });
+        await house8.init(c8, mat, glassMat);
+        R.add(house8.group());
+        ctx.on('ui:choice', (e) => { if (house8) house8.onChoice(e); });
+      }
       compileNow();
-      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render' && group) { const r = api('render'); if (r) r.add(group); } });
+      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render' && group) { const r = api('render'); if (r) { r.add(group); if (house8) r.add(house8.group()); } } });
       ready = true;
-      ctx.emit('home:ready', { poi: cfg.poi.id, x: round(doorOut.x), z: round(doorOut.z) });
+      const hp = house8 ? house8.poi() : null;
+      ctx.emit('home:ready', { poi: hp ? hp.id : NEIGHBOR_POI.id, x: hp ? hp.x : round(doorOut.x), z: hp ? hp.z : round(doorOut.z), neighbor: NEIGHBOR_POI.id });
     },
     update(dt) {
       if (!ready) return;
       if (promptT > 0) { promptT -= dt; if (promptT <= 0) prompt = null; }
       const input = ctx.input;
+      if (!inside && house8) house8.update(dt, input, false);
+      if (!inside && house8 && (house8.peeking() || house8.isInside())) return;
       if (!inside) {
         const P = api('player');
         const p = P && (P.positionInto ? P.positionInto(_pos) : P.position && P.position());
@@ -446,10 +437,9 @@ export default function create() {
       if (sitT > 0) { sitT -= dt; if (fwd || turnKeys || sitT <= 0) { sitT = 0; sitAt = null; } }
       walker.step(sitT > 0 ? 0 : fwd, 0, input.down('boost') ? 1 : 0, sitT > 0 ? 0 : turnKeys * 2.2 * dt, dt);
       const st = walker.st;
-      const nearBed = Math.abs(st.h - bedSpot.h) < 0.5 && Math.hypot(st.x - bedSpot.x, st.z - bedSpot.z) < 2.0;
+      // בית השכן: בלי שינה ובלי שמירה (החלטת הבעלים 13.12) — רק יציאה
       const nearExit = Math.abs(st.h - exitSpot.h) < 0.5 && Math.hypot(st.x - exitSpot.x, st.z - exitSpot.z) < 1.3;
-      if (nearBed) { hint('bed'); if (input.pressed('action')) { sitOnBed(); sleep(7); } }
-      else if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
+      if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
       else if (hintKey) hint('');
     },
     frame(alpha, real) {
@@ -458,7 +448,10 @@ export default function create() {
       const nf = nightFactor(tod);
       HOME_UNIFORMS.uNight.value = nf;
       HOME_UNIFORMS.uWindowGlow.value = 0.08 + 0.92 * nf;
-      HOME_UNIFORMS.uInterior.value = inside ? 0.95 + 0.45 * nf : 0;
+      const pk8 = house8 ? house8.peeking() : null;
+      const in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
+      HOME_UNIFORMS.uInterior.value = inside || in8 ? 0.95 + 0.45 * nf : 0;
+      if (house8 && !inside) house8.frame(real);
       const cam = call('render', 'camera');
       if (!inside && cam) {
         group.getWorldPosition(tmp);
@@ -481,8 +474,8 @@ export default function create() {
         if (view) view.frame(wst, real || 1 / 60);
       }
     },
-    save() { return { inside: false }; },
-    load() {},
+    save() { return { inside: false, house8: house8 ? house8.save() : null }; },
+    load(s) { if (s && s.house8 && house8) house8.load(s.house8); },
     snapshot() {
       const st = walker ? walker.st : null;
       return {
@@ -490,6 +483,7 @@ export default function create() {
         poi: poiObj(),
         base: round(Hb),
         tris: { ...stats },
+        house8: house8 ? { ...house8.levels(), lod: house8.lod(), peek: house8.peeking(), stats: house8.stats() } : null,
         walker: st ? { x: round(st.x), z: round(st.z), h: round(st.h), yaw: round(st.yaw) } : null,
       };
     },
@@ -502,48 +496,83 @@ export default function create() {
         group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
       if (entrance) { entrance.dispose(); entrance = null; }
+      if (house8) { const r = api('render'); if (r && house8.group()) r.remove(house8.group()); house8.dispose(); house8 = null; }
       if (mat) mat.dispose();
       if (glassMat) glassMat.dispose();
       group = null; ready = false;
     },
     api: {
-      // ה-POI של הבית (משימות ו-ui יכולים להשתמש): {id:'player_home', kind, name, x, z, heading, radius}
-      poi: () => poiObj(),
-      pois: () => (doorOut ? [poiObj()] : []),
-      // מידע: מיקום, הבסיס, הדלת, החניה, מצב
-      info() {
-        if (!ready) return null;
-        const pk = cfg.parking ? toWorld(cfg.parking.x, 0, cfg.parking.z) : null;
-        const bw = bedSpot ? toWorld(bedSpot.x, bedSpot.h, bedSpot.z) : null;
-        const c = toWorld(-4, 0, 0);
-        return {
-          x: round(c.x), z: round(c.z), base: round(Hb), rotY: cfg.rotY,
-          door: { x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading) },
-          parking: pk ? { x: round(pk.x), z: round(pk.z), heading: round(headingWorld(cfg.parking.headingLocal || 0)) } : null,
-          bed: bw ? { x: round(bw.x), y: round(bw.y), z: round(bw.z) } : null,
-          inside, lod,
-        };
-      },
-      inside: () => inside,
-      // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
-      view: () => (view ? view.debug() : null),
-      viewTestHide: (on) => { if (view) view.testHide(on); return !!view; },
-      enter: () => enter(),
-      exit: () => exit(),
+      // ה-POI של בית השחקן ("הבית שלי"): {id:'player_home', kind, name, x, z, heading, radius, door}
+      poi: () => (house8 ? house8.poi() : null),
+      // שני הבתים: בית השחקן ובית השכן
+      pois: () => [house8 ? house8.poi() : null, doorOut ? poiObj() : null].filter(Boolean),
+      // מידע על בית השחקן: מרכז, הבסיס, הדלת, החניות, הרמות (ext — חוץ, int — פנים)
+      info: () => (ready && house8 ? { ...house8.info(), inside: inside || house8.isInside() } : null),
+      inside: () => inside || !!(house8 && house8.isInside()),
+      // הכניסה לבית השחקן (הפנים נבנה עכשיו, ברמת הפנים שנקנתה); לבית השכן — neighbor.enter()
+      enter: () => (house8 && !inside ? house8.enter() : false),
+      exit: () => (inside ? exit() : house8 ? house8.exit() : false),
+      // r3-interior-cam: מצב מצלמת הפנים (לבדיקות) — בבית השכן או בבית השחקן
+      view: () => (view ? view.debug() : house8 && house8.view ? house8.view() : null),
+      viewTestHide: (on) => { if (view) { view.testHide(on); return true; } return !!(house8 && house8.viewTestHide && house8.viewTestHide(on)); },
       // לישון עד השעה hour (ברירת מחדל 07:00) ולשמור
       sleep: (hour = 7) => sleep(hour),
       saveHere: () => saveHere(),
-      nearDoor: () => nearDoor(),
-      // משולשים וקריאות ציור לפי רמה (לבדיקות ביצועים)
-      stats: () => ({ far: stats.far, near: stats.near, interior: stats.interior, calls: inside ? 4 : lod === 'near' ? 2 : 1 }),
-      // לבדיקות: הזזת ההולך בפנים למקום (מקומי) — רק כשבפנים
+      nearDoor: () => (house8 ? house8.nearDoor() : false),
+      // משולשים וקריאות ציור (לבדיקות ביצועים): בית השחקן + בית השכן
+      stats: () => {
+        const h8 = house8 ? house8.stats() : { far: 0, near: 0, calls: 0 };
+        return { far: h8.far, near: h8.near, interior: house8 && house8.isInside() ? h8.interior : stats.interior, calls: h8.calls, neighbor: { far: stats.far, near: stats.near, interior: stats.interior, calls: inside ? 4 : lod === 'near' ? 2 : 1 } };
+      },
+      // לבדיקות: הזזת ההולך בפנים — בבית השחקן: קואורדינטות עולם וקומה (מספר); בבית השכן: מקומי ו-'basement'/'ground'
       walkTo(x, z, yaw, level) {
+        if (house8 && house8.isInside()) return house8.walkTo(x, z, yaw, level);
         if (!inside || !walker) return false;
         const want = level === 'ground' ? LEVEL.ground : level === 'basement' ? LEVEL.basement : walker.st.h;
         const h = walker.pick(x, z, want) ?? walker.surfaces(x, z)[0];
         if (h == null) return false;
         walker.place(x, z, h, Number.isFinite(yaw) ? yaw : walker.st.yaw);
         return true;
+      },
+      // ---- בית השחקן: רמות, קנייה, הצצה (מעבר לחוזה) ----
+      levels: () => (house8 ? house8.levels() : null),
+      levelsList: () => (house8 ? house8.levelsList() : []),
+      canBuy: (kind) => (house8 ? house8.canBuy(kind) : { ok: false, reason: 'הבית לא מוכן' }),
+      buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
+      peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
+      endPeek: () => (house8 ? house8.endPeek() : false),
+      peeking: () => (house8 ? house8.peeking() : null),
+      sleepFor: (id) => (house8 ? house8.sleepFor(id) : false),
+      sleepOptions: () => (house8 ? house8.sleepOptions() : []),
+      parkedCars: () => (house8 ? house8.parkedCars() : []),
+      syncCars: () => (house8 ? house8.syncCars() : false),
+      // לבדיקות ולצילומים: קביעת הרמות בלי תשלום
+      setLevels: (e, i) => (house8 ? (house8.setLevels(e, i), true) : false),
+      interior: () => (house8 ? house8.interior() : null),
+      goToAction: (k) => (house8 ? house8.goToAction(k) : null),
+      stairsTest: (f) => (house8 ? house8.stairsTest(f) : false),
+      // ההולך בפנים (בית השחקן): מצב בעולם (קומה, מיקום, גובה, כיוון, "מטפס במדרגות") ו-free(X, Z, f) — לחסימה. null בחוץ / בבית השכן
+      walker: () => (house8 ? house8.walker() : null),
+      // ---- בית השכן (הבית של יוסף, הנביאים 5) — ביקור בלבד ----
+      neighbor: {
+        poi: () => (doorOut ? poiObj() : null),
+        info() {
+          if (!ready) return null;
+          const pk = cfg.parking ? toWorld(cfg.parking.x, 0, cfg.parking.z) : null;
+          const c = toWorld(-4, 0, 0);
+          const bw = bedSpot ? toWorld(bedSpot.x, bedSpot.h, bedSpot.z) : null;
+          return {
+            x: round(c.x), z: round(c.z), base: round(Hb), rotY: cfg.rotY,
+            door: { x: round(doorOut.x), z: round(doorOut.z), heading: round(doorOut.heading) },
+            parking: pk ? { x: round(pk.x), z: round(pk.z), heading: round(headingWorld(cfg.parking.headingLocal || 0)) } : null,
+            bed: bw ? { x: round(bw.x), y: round(bw.y), z: round(bw.z) } : null,
+            inside, lod,
+          };
+        },
+        enter: () => enter(),
+        exit: () => exit(),
+        nearDoor: () => nearDoor(),
+        stats: () => ({ far: stats.far, near: stats.near, interior: stats.interior, calls: inside ? 4 : lod === 'near' ? 2 : 1 }),
       },
     },
   };

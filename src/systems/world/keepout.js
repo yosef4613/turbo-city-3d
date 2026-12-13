@@ -4,7 +4,9 @@
 //     כשמשנים שם את המסלול / ציר ההסעה / הרחבה / paved — לעדכן כאן.
 //   · מגרש הבית של יוסף (home) — המלבן (בכיוון הבית) סביב החדרים והחניה, מ-data/home (home.json + model.json),
 //     באותה המרה מקומי → עולם כמו ב-src/systems/home. ה-api של home לא חושף את המגרש (רק נקודה ומרכז).
+//   · (r3-rail) המסילה בקטעים שעל הקרקע ועל הסוללה (חצץ, אדנים ומדרון) ומגדלי היציאה של התחנות — world.rail (גרסה 2).
 // פונקציות טהורות (בלי three): מחזירות רשימת מצולעים [[x,z]…].
+import { RAIL, railPath } from '../../shared/rail.js';
 
 const bbox = (poly) => {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -50,6 +52,38 @@ export function homeKeepOut(cfg, model, margin = 1.5) {
   return [[W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)]];
 }
 
+// (r3-rail) המסילה על הקרקע/הסוללה: רצועה ברוחב הסוללה (+ שוליים), במקטעים של ~8 מ'; ומגדלי היציאה של התחנות
+export function railKeepOut(world, heightAt) {
+  const R = world && world.rail;
+  if (!R || R.version !== 2 || !Array.isArray(R.y) || typeof heightAt !== 'function') return [];
+  const P = railPath(R), out = [], a = {}, b = {};
+  const step = 8;
+  for (let s = 0; s < P.L; s += step) {
+    P.at(s, a); P.at(Math.min(P.L, s + step), b);
+    const ea = a.y - heightAt(a.x, a.z), eb = b.y - heightAt(b.x, b.z);
+    if (ea >= RAIL.viaductMin && eb >= RAIL.viaductMin) continue;
+    const wa = RAIL.hw + 1.5 * Math.max(0, Math.min(ea, RAIL.viaductMin)) + 2.0, wb = RAIL.hw + 1.5 * Math.max(0, Math.min(eb, RAIL.viaductMin)) + 2.0;
+    out.push([[a.x + a.tz * wa, a.z - a.tx * wa], [b.x + b.tz * wb, b.z - b.tx * wb], [b.x - b.tz * wb, b.z + b.tx * wb], [a.x - a.tz * wa, a.z + a.tx * wa]]);
+  }
+  for (const st of R.stations || []) for (const ex of [st.exit, st.exit2]) if (ex) out.push(rect(ex.x - 6, ex.z - 6, ex.x + 6, ex.z + 6));
+  // רכבת המשא: כל הקו על הקרקע, והמסופים (עגורן, ערימות, מחסן) — מלבן לאורך המסילה
+  const F = R.freight;
+  if (F && Array.isArray(F.pts) && Array.isArray(F.y)) {
+    const FP = railPath(F), w = (F.hw || 2.4) + 4;
+    for (let s = 0; s < FP.L; s += step) {
+      FP.at(s, a); FP.at(Math.min(FP.L, s + step), b);
+      out.push([[a.x + a.tz * w, a.z - a.tx * w], [b.x + b.tz * w, b.z - b.tx * w], [b.x - b.tz * w, b.z + b.tx * w], [a.x - a.tz * w, a.z + a.tx * w]]);
+    }
+    for (const t of F.terminals || []) {
+      FP.at(t.s, a);
+      const L2 = (t.len || 110) / 2 + 6, sg = t.stack || 1, nx = -a.tz * sg, nz = a.tx * sg;
+      const c = (al, lat) => [a.x + a.tx * al + nx * lat, a.z + a.tz * al + nz * lat];
+      out.push([c(-L2, -8), c(L2, -8), c(L2, 26), c(-L2, 26)]);
+    }
+  }
+  return out;
+}
+
 // מוסך טורבו גדל (growth, data/garage/growth.json): המגרש של המתחם והסניף — בלי עצים ושיחים (שם נבנים המתחם והמטה, ושם האספלט)
 export function growthKeepOut(cfg, margin = 2) {
   if (!cfg) return [];
@@ -65,3 +99,15 @@ export function growthKeepOut(cfg, margin = 2) {
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
   return out;
 }
+// r3-home8: מגרש בית השחקן (data/home/house8.json) — המגרש, השביל מהרחוב, הטרסה הדרומית והמנחת; המקומי = עולם פחות origin (בלי סיבוב)
+export function lotKeepOut(c8, margin = 1.5) {
+  if (!c8 || !Array.isArray(c8.origin) || !c8.lot) return [];
+  const [ox, oz] = c8.origin, m = margin;
+  const R = (x0, z0, x1, z1) => rect(ox + x0 - m, oz + z0 - m, ox + x1 + m, oz + z1 + m);
+  const out = [R(c8.lot.x0, c8.lot.z0, c8.lot.x1, c8.lot.z1)];
+  if (c8.drive) out.push(R(c8.drive.x0, c8.drive.z0 - 0.5, c8.lot.x0, c8.drive.z1 + 0.5));
+  for (const e of c8.ext || []) out.push(R(e[0], e[1], e[2], e[3]));
+  if (c8.pad) out.push(R(c8.pad.x - c8.pad.r, c8.pad.z - c8.pad.r, c8.pad.x + c8.pad.r, c8.pad.z + c8.pad.r));
+  return out;
+}
+
