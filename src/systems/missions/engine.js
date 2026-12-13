@@ -58,7 +58,8 @@ export function createEngine(ctx, story, acts) {
   const stats = { ms: 0, max: 0 };
   let markerIds = new Set();
 
-  const comms = createComms({ api, chars: story.chars, fast });
+  // hold — שיחה פנים אל פנים פעילה: השורה הבאה בתור מחכה לסוף השיחה, ולא נכנסת בין השורות שלה (r3-voice)
+  const comms = createComms({ api, chars: story.chars, fast, hold: () => !!npcConv });
 
   // ---------- סביבה: מקומות, רשת כבישים ----------
   function env() {
