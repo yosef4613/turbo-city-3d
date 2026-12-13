@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(server.url + '?nosave&nomenu');
+  await page.goto(server.url + '?test&keys&seed=7&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 90000 });
   await page.waitForFunction(() => window.__TC3D && window.__TC3D.api('player'), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
