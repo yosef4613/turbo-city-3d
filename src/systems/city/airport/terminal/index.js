@@ -6,7 +6,7 @@
 // והמצלמה שלנו. בפנים מציירים רק את הפנים: render.setInterior(שכבה) — המצלמה רואה רק את שכבת הטרמינל (ובלי מעבר הצל).
 // החיבור: שורה אחת ב-airport/index.js (withTerminal), ו-city.api.terminal() לבדיקות.
 import * as THREE from 'three';
-import { makePlan, schedule, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS } from './plan.js';
+import { makePlan, schedule, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { buildTerminal } from './build.js';
 import { createTerminalMaterial, createTerminalUniforms, createGlass, nightFactor } from './material.js';
 import { createLabels, createBoard, signGeometry } from './labels.js';
@@ -221,7 +221,8 @@ export function withTerminal(lm, { L, ctx, world }) {
     return `${f.code} ${f.num} ל${f.city} · ${hhmm(f.t + f.late)} · שער ${f.gate} · ${st.he}`;
   }
   const nextOf = (pred) => { const now = nowMin(); return flights.find((f) => f.kind === 'dep' && f.t + f.late >= now - 5 && pred(f)) || null; };
-  const shopMenu = (id, name, items) => ({ title: name, opts: items.map((it) => ({ label: `${it[0]} · ₪${it[1]}`, run: () => buy(id, it[0], it[1]) })) });
+  const shopMenu = (id, name, items, sit = false) => ({ title: name, opts: items.map((it) => ({ label: `${it[0]} · ₪${it[1]}`, run: () => buy(id, it[0], it[1]) }))
+    .concat(sit ? [{ label: `${EAT_SIT.label} (${EAT_SIT.minutes} דק׳) · ₪${EAT_SIT.price}`, run: () => { if (buy(id, EAT_SIT.label, EAT_SIT.price)) { T.walker.sit(true); skip(EAT_SIT.minutes, 'ישבת ואכלת · הזמן עבר'); } } }] : []) });
   const sitAtGate = (gate) => {
     const seats = T.G.spots.filter((s) => s.kind === 'sit' && s.tag === 'gate-' + gate);
     const st = T.walker.st;
@@ -255,22 +256,29 @@ export function withTerminal(lm, { L, ctx, world }) {
       }));
     }
     add('hotel', P.counters.hotel.x, P.counters.hotel.z - 1.0, 2.8, `${HOTEL.name} — קבלה`, () => ({
-      title: HOTEL.name, opts: [{ label: `חדר ללילה — לישון עד הבוקר · ₪${HOTEL.night}`, run: () => { if (buy(HOTEL.id, 'לילה במלון השדה', HOTEL.night)) { const t = call('core', 'time') || {}; const d = Number.isFinite(t.day) ? (t.tod >= 7 ? t.day + 1 : t.day) : null; if (d != null) call('core', 'setTime', 7, d); else call('core', 'setTime', 7); call('core', 'save', 'auto'); toast('לילה טוב… בוקר טוב! השעה ‎07:00 — המשחק נשמר', 'home', 4000); } } }],
+      title: `${HOTEL.name} · לישון`, opts: SLEEP.map(([k, name]) => ({ label: `${name} · ₪${sleepPrice(k)}`, run: () => {
+        if (!buy(HOTEL.id, `${HOTEL.name} — ${name}`, sleepPrice(k))) return;
+        const t = call('core', 'time') || {};
+        if (k === 'morning') { const d = Number.isFinite(t.day) ? (t.tod >= 7 ? t.day + 1 : t.day) : null; if (d != null) call('core', 'setTime', 7, d); else call('core', 'setTime', 7); }
+        else skip(Number(k.slice(1)) * 60);
+        call('core', 'save', 'auto');
+        toast(k === 'morning' ? 'לילה טוב… בוקר טוב! השעה ‎07:00 — המשחק נשמר' : `ישנת ${name} במלון השדה — המשחק נשמר`, 'home', 4000);
+      } })),
     }));
     add('rental', P.counters.rental.x, P.counters.rental.z + 1.6, 3.6, 'השכרת רכב · מוניות', () => ({
       title: 'השכרת רכב · מוניות', opts: [
-        { label: 'להזמין מונית לעיר', run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
+        { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
         { label: 'לשאול על השכרת רכב', run: () => toast('את הרכבים קונים ומשדרגים במוסך — בטלפון (P), אפליקציית המוסך', 'car', 4500) },
       ],
     }));
     add('atm', 122.5, 2.6, 1.8, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
     add('lost', P.counters.lost.x, P.counters.lost.z - 1.0, 2.6, 'אבידות ומציאות', () => { toast('לא נמצאו אבידות על שמך. נסיעה טובה!', 'briefcase'); return null; });
-    add('cafe', P.rooms.cafe.x0 + 9, P.rooms.cafe.z0 + 3.4, 3.2, `${CAFE.name} — לקנות`, () => shopMenu(CAFE.id, CAFE.name, CAFE.items));
+    add('cafe', P.rooms.cafe.x0 + 9, P.rooms.cafe.z0 + 3.4, 3.2, `${CAFE.name} — לקנות`, () => shopMenu(CAFE.id, CAFE.name, CAFE.items, true));
     for (const s of P.shops) {
       const big = s.id === 'apt-dutyfree';
-      add('shop-' + s.id, s.x, big ? (s.z0 + s.z1) / 2 : (s.z0 + s.z1) / 2 + 1.5, big ? 9 : 5.5, `לקנות ב${s.name}`, () => shopMenu(s.id, s.name, s.items));
+      add('shop-' + s.id, s.x, big ? (s.z0 + s.z1) / 2 : (s.z0 + s.z1) / 2 + 1.5, big ? 9 : 5.5, `לקנות ב${s.name}`, () => shopMenu(s.id, s.name, s.items, s.id === 'apt-bakery'));
     }
-    for (const f of P.food) add('food-' + f.id, f.x, f.z1 + 1.2, 3.0, `${f.name} — להזמין`, () => shopMenu(f.id, f.name, f.items));
+    for (const f of P.food) add('food-' + f.id, f.x, f.z1 + 1.2, 3.0, `${f.name} — להזמין`, () => shopMenu(f.id, f.name, f.items, f.id === 'gatecafe'));
     for (const rk of ['wcAir', 'wcLand']) { const r = P.rooms[rk]; add(rk, r.door, r.z1 + (rk === 'wcAir' ? 1.0 : 1.0), 2.4, 'שירותים', () => ({ title: 'שירותים', opts: [{ label: 'להיכנס (כמה דקות)', run: () => skip(3, 'רעננת · אפשר להמשיך') }] })); }
     { const r = P.rooms.prayer; add('prayer', (r.x0 + r.x1) / 2, r.z0 + 6.5, 4.5, 'חדר תפילה', () => ({ title: 'חדר תפילה', opts: [{ label: 'לשבת בשקט כמה דקות', run: () => { T.walker.sit(true); skip(10, 'שקט… חדר התפילה פתוח כל היום'); } }] })); }
     { const r = P.rooms.lounge; add('lounge', r.door, r.z1 + 1.2, 2.4, 'טרקלין עסקים', () => (loungePaid ? { title: 'טרקלין עסקים', opts: [{ label: 'הכניסה כבר שולמה — להיכנס', run: () => {} }] } : { title: 'טרקלין עסקים', opts: [{ label: `כניסה לטרקלין · ₪${LOUNGE.price} (קפה ומאפה חופשי)`, run: () => { if (buy('lounge', 'כניסה לטרקלין', LOUNGE.price)) { loungePaid = true; toast('ברוכים הבאים לטרקלין · הדלת פתוחה', 'trophy'); } } }] }));

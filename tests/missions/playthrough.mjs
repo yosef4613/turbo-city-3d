@@ -237,6 +237,7 @@ async function playMission(id) {
   const s0toasts = s.ui.toastsShown;
   let guard = 0, last = '', same = 0;
   let lastMoney = s.money;
+  let lastVid = s.vid || null;
   while (guard++ < 1500) {
     s = await st();
     if (!s.a) break;
@@ -246,8 +247,14 @@ async function playMission(id) {
     if (same > (['chase', 'follow', 'race'].includes(s.a.type) ? 400 : 25)) { notes.push(`${id}: תקוע ב-${k}`); break; }
     const a = s.a;
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
+    if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
-      const vid = a.needVid || (a.target && (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)));
+      let vid = a.needVid || (a.target && (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)));
+      // need=vehicle בלי מטרה: חוזרים לרכב האחרון (כמו שחקן שזוכר איפה החנה), ואם אין — לרכב פרטי קרוב
+      if (!vid && a.need === 'vehicle') {
+        vid = await ev(([lv, p]) => { const V = window.__TC3D.api('vehicles'); const v = lv && V.get(lv); if (v && (v.damage || 0) < 0.95) return lv; return V.nearest(p.x, p.z, 300, (o) => o.driver !== 'ai' && o.kind !== 'boat'); }, [lastVid, s.p]);
+        if (vid) notes.push(`${id}/${a.stepId}: need=vehicle בלי סמן — הבוט חזר לרכב ${vid}`);
+      }
       if (vid) { await enterVehicle(vid); continue; }
     }
     if (a.need === 'foot' || a.need === 'exit') { await ev(() => window.__TC3D.input.tap('use')); await step(90); continue; }
