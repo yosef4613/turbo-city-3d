@@ -133,7 +133,7 @@
      "pickup": "old_town_market",
      "dropoff": "hospital",
      "cargo": "patient",
-     "time": 150,
+     "time": 200,
      "maxDamage": 25,
      "fragile": true,
      "onPickup": {
