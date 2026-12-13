@@ -573,9 +573,6 @@ function buildOne(b, env) {
       env.addCollider({ minX: mnX, maxX: mxX, minZ: mnZ, maxZ: mxZ, h: y0 + sh - gMin, id: b.id, y0: yb, y1: y0 + sh }, normRing(cs));
     }
   }
-  // אדני החלונות בקיר הפונה לרחוב (לחנוכיות של מכונה 19 — env.windowSills): אותה רשת כמו בשיידר —
-  // מפרץ = L / round(L / bay), קומה = flH, האדן ב-0.26 מהקומה; מעל חנויות/עמודים הרשת מתחילה בראש קומת הקרקע
-  if (SILL_STYLES.has(b.style) && kind === K.PUNCHED && streetWall >= 0) addSills(env, b, ring, streetWall, y0 + (gSeg[streetWall] || 0), midTop, st, store);
   // פרטים קרובים
   const info = { b, ring, cx, cz, y0, top, roof, roofTop, st, base, seed, shop: store, streetWall, pal, ringTop, wallTop: midTop, groundH, A, stair, bestD, eave, roofY };
   env.detail(cx, cz, (dg) => details(dg, info, env));
@@ -590,26 +587,6 @@ function buildOne(b, env) {
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
   env.addCollider({ minX, maxX, minZ, maxZ, h: roofTop - gMin, id: b.id, y0: yb, y1: roofTop }, ring);
   return info;
-}
-
-const SILL_STYLES = new Set(['house', 'apartment', 'stone', 'white', 'fisher']);
-function addSills(env, b, ring, sw, base, wallTop, st, store) {
-  const a = ring[sw], c = ring[(sw + 1) % ring.length], L = edgeLen(a, c);
-  if (L < 2) return;
-  const bays = Math.max(1, Math.round(L / st.bay));
-  const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux, yaw = Math.atan2(nx, nz);
-  // הכניסה (בבתים) — בלי חנוכייה במפרץ של הדלת
-  const doorT = b.style === 'house' || b.style === 'fisher' ? 0.5 + (hash1(b.id * 47 + 1) - 0.5) * 0.5 : 0.5;
-  const out = env.windowSills || (env.windowSills = []);
-  let n = 0;
-  for (let f = 0; base + (f + 0.8) * st.flH <= wallTop + 0.01 && n < 24; f++) {
-    for (let k = 0; k < bays && n < 24; k++) {
-      const t = (k + 0.5) / bays;
-      if (f === 0 && Math.abs(t - doorT) * L < 1.2) continue;
-      out.push({ x: a[0] + (c[0] - a[0]) * t + nx * 0.02, y: base + (f + 0.26) * st.flH, z: a[1] + (c[1] - a[1]) * t + nz * 0.02, yaw, id: b.id * 64 + n });
-      n++;
-    }
-  }
 }
 
 // קומת עמודים: קיר פנימי מוכנס (לובי זכוכית בצד הרחוב), תקרה מתחת לקומה א׳, ריצוף ועמודים בהיקף
