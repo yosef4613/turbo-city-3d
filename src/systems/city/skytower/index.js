@@ -10,7 +10,7 @@
 // האורות K.LAMP נשארים בכל הרמות — הצללית עם החלונות והפסים בלילה). רשתות משלנו: מי האגם (רק עד ~1.6 ק"מ), הסילונים
 // (רק בזמן מופע ועד ~1.2 ק"מ), ונקודות האור של הצריח (בלילה, מכל מקום).
 import * as THREE from 'three';
-import { col, mixCol } from '../geo.js';
+import { Geo, col, mixCol } from '../geo.js';
 import { K, U } from '../materials.js';
 import { normRing, wall, flatPoly, offsetRing } from '../buildings.js';
 import { FONT } from '../brands.js';
@@ -348,6 +348,34 @@ export function withSkytower(lm, { world, env, ctx }) {
     return { pts, uPx };
   });
 
+  // ---------- הצללית הרחוקה (low): מעבר לטווח הראייה (camera.far) המגדל לא מצויר — אז מציירים צללית פשוטה שלו
+  // בתוך הטווח, על הקו מהמצלמה אל המגדל, מוקטנת באותו יחס (אותו גודל זוויתי) — כך הוא בקו הרקיע מכל מקום בעיר.
+  // ~900 משולשים, החומר של החזיתות (חלונות דולקים ופסי האור בלילה). מוצגת רק כשצריך.
+  safe('impostor', () => {
+    const g = new Geo(4096), y0 = G0 + 0.05;
+    const glass = col('#9EB6CA'), led = col('#D2E4FF'), ledgeC = col('#CDD3D8');
+    const Ls = wingLengths();
+    const simp = (L) => yOutline(L).filter((_, j) => { const m = j % 10; return m === 0 || m === 1 || m === 3 || m === 5 || m === 7 || m === 9; });
+    for (let k = 0; k < SKY.tiers; k += 3) {
+      const ya = y0 + tierY(k), yb = y0 + tierY(Math.min(SKY.tiers, k + 3));
+      const ring = normRing(simp(Ls[k]).map(TW));
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        wall(g, a, c, ya, yb - 0.5, ya - y0, yb - 0.5 - y0, Math.max(1, Math.round(edgeLen(a, c) / 1.55)), glass, [K.CURTAIN, 7101, 3.9, 2]);
+        wall(g, a, c, yb - 0.5, yb, 0, 0.5, 1, led, [K.LAMP, 0, 3, 0]);
+      }
+      if (k + 3 >= SKY.tiers) for (let i = 0; i < ring.length; i++) { const a = ring[i], c = ring[(i + 1) % ring.length]; g.triAuto([tx, yb, tz], [c[0], yb, c[1]], [a[0], yb, a[1]], ledgeC, [K.ROOF, 0, 3, 0]); }
+    }
+    let y = y0 + SKY.Hb;
+    for (const [rc, hc] of SKY.core) { g.cyl(tx, y, tz, rc, rc, hc, 10, glass, [K.CURTAIN, 7102, 3.9, 2], { bays: 1.55 }); y += hc; }
+    g.cyl(tx, y, tz, SKY.spire[0], SKY.spire[1], SKY.spire[2], 6, col('#DDE2E6'), [K.PLAIN, 0, 3, 0]);
+    const mesh = new THREE.Mesh(g.build(), env.mats.facade);
+    mesh.name = 'skytower-far';
+    mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
+    mesh.userData.tcShadowSet = true; mesh.castShadow = false; mesh.receiveShadow = false;
+    return { mesh };
+  });
+
   // ---------- המזרקות והמופע ----------
   safe('show', () => createShow({ ctx, G0, WY }));
 
@@ -357,9 +385,11 @@ export function withSkytower(lm, { world, env, ctx }) {
   if (parts.water && parts.water.mesh) group.add(parts.water.mesh);
   if (parts.beacon && parts.beacon.pts) group.add(parts.beacon.pts);
   if (parts.show && parts.show.mesh) group.add(parts.show.mesh);
+  if (parts.impostor && parts.impostor.mesh) group.add(parts.impostor.mesh);
   env.extra.push(group);
 
   let render = null;
+  const far = { on: false }, _far = new THREE.Matrix4();
   const prevFrame = lm.frame, prevStep = lm.step;
   lm.done = done;
   lm.step = function (dt) { if (prevStep) prevStep.call(lm, dt); };
@@ -369,11 +399,26 @@ export function withSkytower(lm, { world, env, ctx }) {
     const [lx, lz] = toWorld(0, 30);
     const d = Math.hypot(px - lx, pz - lz);
     if (parts.water && parts.water.mesh) parts.water.mesh.visible = d < 1600;
+    if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
+    const c = render && render.camera ? render.camera() : null, cv = render && render.canvas ? render.canvas() : null;
+    // הצללית: כשהמגדל מעבר לטווח הראייה (low) — מוקרנת לתוך הטווח
+    let k = 1;
+    if (c && c.isPerspectiveCamera) {
+      const cp = c.position, dT = Math.hypot(cp.x - tx, cp.z - tz);
+      far.on = far.on ? c.far < dT + 300 : c.far < dT + 150;
+      if (far.on) k = (c.far * 0.7) / Math.max(dT, 1);
+      if (far.on) _far.makeScale(k, k, k).setPosition(cp.x * (1 - k), cp.y * (1 - k), cp.z * (1 - k)); else _far.identity();
+    } else far.on = false;
+    if (parts.impostor && parts.impostor.mesh) {
+      const m = parts.impostor.mesh;
+      m.visible = far.on;
+      if (far.on) { m.matrix.copy(_far); m.matrixWorldNeedsUpdate = true; }
+    }
     if (parts.beacon && parts.beacon.pts) {
-      parts.beacon.pts.visible = night > 0.05 || d < 2500;
-      if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
-      const c = render && render.camera ? render.camera() : null, cv = render && render.canvas ? render.canvas() : null;
-      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = cv.height / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
+      const b = parts.beacon.pts;
+      b.visible = night > 0.05 || d < 2500;
+      b.matrix.copy(_far); b.matrixWorldNeedsUpdate = true;
+      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * cv.height) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     }
     if (parts.show && parts.show.frame) {
       parts.show.frame(night, t, cam, d);
@@ -382,7 +427,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
-    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show)$/.test(n)) }),
+    info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor)$/.test(n)), far: far.on }),
     show: () => (parts.show && parts.show.state ? parts.show.state() : null),
     startShow: (delay) => (parts.show && parts.show.start ? parts.show.start(delay) : false),
     jets: () => (parts.show && parts.show.mesh) || null, // לבדיקות (מחיר הציור של הסילונים)
@@ -440,8 +485,8 @@ void main(){
   vec3 towerNight = vec3(0.02, 0.025, 0.035) + vec3(1.0, 0.82, 0.55) * win * 0.55 + vec3(0.7, 0.85, 1.0) * band * 1.1;
   refl = mix(refl, mix(towerDay, towerNight, uNight), hit * 0.92);
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
-  vec3 deep = mix(vec3(0.03, 0.12, 0.16), vec3(0.008, 0.015, 0.025), uNight);
-  vec3 c = mix(deep, refl, clamp(fres * 1.3 + 0.18, 0.0, 1.0));
+  vec3 deep = mix(vec3(0.015, 0.075, 0.105), vec3(0.006, 0.012, 0.02), uNight);
+  vec3 c = mix(deep, refl * 0.85, clamp(fres * 0.95 + 0.06, 0.0, 1.0));
   // אור המופע על המים
   c += uShowCol * uShow.x * (1.0 - smoothstep(0.0, uShow.w, dS)) * mix(0.15, 0.9, uNight);
   gl_FragColor = vec4(c, 1.0);

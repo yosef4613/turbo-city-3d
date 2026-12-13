@@ -115,10 +115,12 @@ try {
   const far = await page.evaluate(([tx, tz]) => {
     const T = window.__TC3D, R = T.api('render');
     const g = T.api('render').scene ? null : null; void g;
-    R.setCameraOverride({ x: tx + 2600, y: 60, z: tz + 1400, lx: tx, ly: 200, lz: tz, fov: 50 }); T.step(2); T.render();
-    return R.stats();
+    R.setCameraOverride({ x: tx + 2600, y: 60, z: tz + 1400, lx: tx, ly: 200, lz: tz, fov: 50 }); T.step(2); T.render(); T.step(1);
+    const c = R.camera();
+    return { ...R.stats(), sky: T.api('city').skytower().info(), camFar: c.far, dT: Math.hypot(c.position.x - tx, c.position.z - tz) };
   }, [tx, tz]);
   ok('מרחוק (3 ק"מ): קריאות ציור סבירות', far.calls < 400, `${far.calls} קריאות, ${far.triangles} משולשים`);
+  ok('מרחוק: הצללית מוצגת כשהמגדל מעבר לטווח הראייה', far.sky && (far.sky.far === (far.camFar < far.dT + 150)), JSON.stringify({ far: far.sky && far.sky.far, camFar: far.camFar, dT: Math.round(far.dT) }));
   ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 
@@ -130,17 +132,18 @@ try {
       { id: '01_skyline_day', tod: 12, cam: { x: tx - 1500, y: 40, z: tz + 1700, lx: tx, ly: 190, lz: tz }, fov: 45 },
       { id: '02_skyline_night', tod: 21.8, cam: { x: tx - 1500, y: 40, z: tz + 1700, lx: tx, ly: 190, lz: tz }, fov: 45 },
       { id: '03_far_river_day', tod: 17.2, cam: { x: tx + 300, y: 12, z: tz + 900, lx: tx, ly: 230, lz: tz }, fov: 55 },
-      { id: '04_lake_view_day', tod: 11, cam: { x: vx, y: G + 1.7, z: vz + 3, lx: tx, ly: G + 150, lz: tz }, fov: 70 },
-      { id: '05_lake_view_dusk', tod: 19.0, cam: { x: vx, y: G + 1.7, z: vz + 3, lx: tx, ly: G + 150, lz: tz }, fov: 70 },
+      { id: '04_lake_view_day', tod: 11, cam: { x: toWorld(4, 72)[0], y: G + 1.7, z: toWorld(4, 72)[1], lx: tx, ly: G + 120, lz: tz }, fov: 72 },
+      { id: '05_lake_view_dusk', tod: 19.0, cam: { x: toWorld(4, 72)[0], y: G + 1.7, z: toWorld(4, 72)[1], lx: tx, ly: G + 120, lz: tz }, fov: 72 },
       { id: '06_show_day', tod: 15, show: 46, cam: { x: vx + 4, y: G + 3, z: vz + 4, lx: lx, ly: G + 22, lz: lz - 20 }, fov: 62 },
       { id: '07_show_night', tod: 21.5, show: 60, cam: { x: vx + 4, y: G + 3, z: vz + 4, lx: lx, ly: G + 26, lz: lz - 20 }, fov: 62 },
-      { id: '08_show_night_wide', tod: 21.5, show: 35, cam: { x: vx - 60, y: G + 40, z: vz + 70, lx: lx, ly: G + 60, lz: lz - 60 }, fov: 60 },
+      { id: '08_show_night_wide', tod: 21.5, show: 35, cam: { x: toWorld(30, 170)[0], y: 110, z: toWorld(30, 170)[1], lx: lx, ly: G + 25, lz: lz - 20 }, fov: 55 },
       { id: '09_aerial_day', tod: 16.5, cam: { x: tx + 260, y: 240, z: tz + 330, lx: tx, ly: 60, lz: tz + 40 }, fov: 50 },
       { id: '10_tower_up_night', tod: 22, cam: { x: tx + 70, y: G + 2, z: tz + 60, lx: tx, ly: G + 260, lz: tz }, fov: 70 },
       { id: '11_souk_arcade', tod: 17.5, cam: { x: toWorld(-21, 10)[0], y: G + 1.7, z: toWorld(-21, 10)[1], lx: toWorld(-27, 40)[0], ly: G + 4, lz: toWorld(-27, 40)[1] }, fov: 65 },
       { id: '12_street_approach', tod: 13, cam: { x: toWorld(-60, 150)[0], y: G + 1.6, z: toWorld(-60, 150)[1], lx: tx, ly: G + 120, lz: tz }, fov: 65 },
     ];
-    for (const c of cams) {
+    const only = (arg('--only', '') || '').split(',').filter(Boolean);
+    for (const c of cams.filter((q) => !only.length || only.some((o) => q.id.startsWith(o)))) {
       const { page: p2, errs: e2 } = await open('tod=' + c.tod, 1600, 900);
       await p2.waitForTimeout(1200);
       const url = await p2.evaluate(([c]) => {
