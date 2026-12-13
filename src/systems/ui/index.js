@@ -817,7 +817,7 @@ export default function create() {
       messages: st.messages.length,
       unread: st.messages.filter((m) => !m.read && !m.me).length,
       call: st.call ? (st.call.hands ? 'handsfree' : 'phone') : null,
-      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home') } : null,
+      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home'), sky: U.map.pois.some((q) => q.id === 'sky_tower') } : null,
       help: help ? help.snapshot() : null,
       ...(hud ? hud.snapshot() : {}),
     }),

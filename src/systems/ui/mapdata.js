@@ -13,6 +13,7 @@ export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // הבית של יוסף (r9-home) — נוסף מ-home אחרי שהמפה נבנית
   mega_motors: { icon: 'garage', tone: 'steel' },
+  sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
   city_square: { icon: 'civic', tone: 'sand' },
   city_hall: { icon: 'civic', tone: 'sand' },
