@@ -113,13 +113,23 @@ export default function create() {
     let w;
     try { w = new Worker(new URL('./geo_worker.js', import.meta.url), { type: 'module' }); } catch { return; }
     geoW = { w, queue: [], inflight: 0, got: 0, built: 0, failed: 0 };
-    for (const lod of [false, true]) for (const t of order) { const info = mkInfo(t); if (info && info.kind !== 'boat') geoW.queue.push({ type: info.id, lod }); }
+    // בלי כפילויות: כינוי (van → minivan) היה מכניס את אותו דגם פעמיים, והשני נכשל ב-postMessage (המטמון של buildCar
+    // ב-Worker מחזיר את אותם מערכים שכבר הועברו)
+    const queued = new Set();
+    for (const lod of [false, true]) for (const t of order) {
+      const info = mkInfo(t);
+      // סירה — רק הרמה הקרובה (הרחוקה של סירה היא אותה גאומטריה, geomsFor)
+      if (!info || (info.kind === 'boat' && lod) || queued.has(info.id + lod)) continue;
+      queued.add(info.id + lod);
+      geoW.queue.push({ type: info.id, lod });
+    }
     const pump = () => {
       while (geoW && geoW.inflight < 2 && geoW.queue.length) {
         const q = geoW.queue.shift();
         if (geoCache.has(q.type + (q.lod ? ':far' : ''))) continue;
         geoW.inflight++;
-        w.postMessage({ type: q.type, lod: q.lod, style: wheelStyle(mkInfo(q.type)) });
+        const qi = mkInfo(q.type);
+        w.postMessage({ type: q.type, lod: q.lod, style: qi.kind === 'boat' ? null : wheelStyle(qi) });
       }
       if (geoW && !geoW.inflight && !geoW.queue.length) { w.terminate(); geoW.done = true; }
     };
@@ -152,9 +162,11 @@ export default function create() {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
       S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
-    const wk = wheelKey(info, lod);
-    if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
-    g.wheelGeo = wheelCache.get(wk);
+    if (info.kind !== 'boat') {
+      const wk = wheelKey(info, lod);
+      if (!wheelCache.has(wk)) wheelCache.set(wk, deser(D.wheelGeo));
+      g.wheelGeo = wheelCache.get(wk);
+    }
     geoCache.set(key, g);
   }
 
