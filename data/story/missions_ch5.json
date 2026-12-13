@@ -191,6 +191,7 @@
    "giver": "shabtai",
    "summary": "הגשר לאי נסגר בסערה. שבתאי מחשב מסלול, ויוסף מביא תרופות למרפאה באי — בסירה, דרך הגלים.",
    "start": {"after": ["m22"], "delay": 15, "weather": "storm", "time": "night"},
+   "roadblock": {"x": 926, "z": 2040, "heading": 0, "count": 3, "gap": 5.4},
    "intro": {
     "kind": "call",
     "lines": [
@@ -323,7 +324,7 @@
        {"x": 915, "z": 1480, "approx": true, "near": "promenade", "label": "כביש המפרץ, צפון"}
       ]
      },
-     "maxDistance": 300,
+     "maxDistance": 400,
      "say": {
       "kind": "call",
       "lines": [
