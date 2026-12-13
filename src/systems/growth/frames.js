@@ -15,7 +15,7 @@ export function oldFrame() {
 export function interiorPlaces(stage, cfg, H, museum) {
   const out = [];
   const mk = (id, fr, u0, v0, doorU, name, st, y) => {
-    const [ox, oz] = fr.p(u0, v0), [dx, dz] = fr.p(doorU, v0 + 1.8);
+    const [ox, oz] = fr.p(u0, v0), [dx, dz] = fr.p(doorU, v0 + 0.9);
     let hd = (fr.h + Math.PI) % (Math.PI * 2); if (hd < 0) hd += Math.PI * 2;
     out.push({ id, stage: st, name, museum: !!museum && id === 'old', origin: { x: ox, z: oz, y, rotY: fr.rotY + Math.PI }, door: { x: dx, z: dz, heading: hd } });
   };

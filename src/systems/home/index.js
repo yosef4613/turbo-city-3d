@@ -1,6 +1,6 @@
 // הבית של יוסף (home) — הבית האמיתי של הבעלים (הנביאים 5, מהמודל haneviim-home גרסה 5) בראש הגבעה.
 // מבחוץ: רמת פירוט רחוקה (רשת אחת) ומעטפת קרובה עד ~150 מ' (אבן, חלונות שמאירים בלילה, גג, חצרות, חניה).
-// מבפנים: נבנה רק כשנכנסים (E או F ליד דלת הכניסה; מרכב שעצר ליד הבית — E) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
+// מבפנים: נבנה רק כשנכנסים (F ליד דלת הכניסה, גם מרכב שעצר ליד הבית; E — רק רכב, כמו במשחק הקודם) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
 // פעולות: מיטה — "לישון עד הבוקר" (core.setTime) + שמירה (core.save). ה-POI ‏player_home — דרך ה-api.
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
@@ -13,8 +13,8 @@ import { buildEntrance } from './entrance.js';
 
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
-const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: E נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
-const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — F ליד הדלת עם רכב צמוד נכנס לרכב, לא הביתה
+const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: F נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
+const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — רכב צמוד לדלת: ההנחיה מזכירה "E — לרכב"
 const freeCar = (v) => v.driver === 'none' || v.driver === 'ai';
 
 export default function create() {
@@ -100,11 +100,11 @@ export default function create() {
 
   // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
   const HINTS = {
-    door: { keys: ['E', 'F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
-    doorCar: { keys: ['E'], text: 'להיכנס הביתה', sub: 'F — לרכב' },
-    car: { keys: ['E'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · F — לצאת מהרכב' },
-    exit: { keys: ['E', 'F'], text: 'לצאת מהבית', sub: '' },
-    bed: { keys: ['E'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
+    door: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הבית של יוסף' },
+    doorCar: { keys: ['F'], text: 'להיכנס הביתה', sub: 'E — לרכב' },
+    car: { keys: ['F'], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' },
+    exit: { keys: ['F', 'E'], text: 'לצאת מהבית', sub: '' },
+    bed: { keys: ['F'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
   };
   function hint(key) {
     if (key === hintKey) return;
@@ -155,7 +155,7 @@ export default function create() {
     call('ui', 'fade', false, 500);
     ctx.emit('home:entered', { poi: cfg.poi.id, ms: Math.round(performance.now() - t0) });
     hint('');
-    say('ברוך הבא הביתה · E ליד המיטה — לישון · E או F ליד הדלת — לצאת', 'home', 4200);
+    say('ברוך הבא הביתה · F ליד המיטה — לישון · F או E ליד הדלת — לצאת', 'home', 4200);
     return true;
   }
 
@@ -364,8 +364,8 @@ export default function create() {
           if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
           else lastVeh = { x: p.x, z: p.z };
         }
-        // r9-home: ברגל ליד הדלת — E או F (F רק כשאין רכב צמוד: player כבר טיפל ב-F לפנינו — needs; ורק אם היינו
-        // ברגל גם בצעד הקודם, כדי ש-F שמוציא מהרכב לא יכניס גם הביתה). ברכב שעצר ליד הבית — E (יוצאים ונכנסים)
+        // ברגל ליד הדלת — F ("תפריט המקום", כמו במשחק הקודם: F בדלת → הביתה; E — רק רכב). ורק אם היינו ברגל גם
+        // בצעד הקודם. ברכב שעצר ליד הבית — F (יוצאים ונכנסים). F שנוצל כבר (פעולה במשימה / תפריט מקום) — consume, לא מגיע לכאן
         const dDoor = Math.hypot(p.x - doorOut.x, p.z - doorOut.z);
         const was = prevMode;
         prevMode = mode;
@@ -373,10 +373,10 @@ export default function create() {
           const V = api('vehicles');
           const carNear = !!(V && V.nearest && V.nearest(p.x, p.z, CAR_ENTER_R, freeCar));
           hint(carNear ? 'doorCar' : 'door');
-          if (input.pressed('action') || (input.pressed('use') && was === 'foot' && !carNear)) enter();
+          if (input.pressed('action') && was === 'foot') { input.consume('action'); enter(); }
         } else if (mode === 'drive' && dDoor < CAR_R && Math.abs(p.kmh || 0) < 6) {
           hint('car');
-          if (input.pressed('action')) enter();
+          if (input.pressed('action')) { input.consume('action'); enter(); }
         } else if (hintKey) hint('');
         return;
       }

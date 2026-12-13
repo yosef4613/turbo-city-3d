@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // r9-home — "יש את הבית שלי אבל אין איך להיכנס": ממשחק חדש (?test) — הבית במפה ובמיני־מפה ("הבית שלי"), יעד GPS מהטלפון
 // (לחיצה על "הבית שלי" ביעדים המהירים) → מסלול על הכבישים; בוט נוהג (הפיזיקה האמיתית) ב-400 המטרים האחרונים של המסלול,
-// עוצר, יוצא ב-F והולך לדלת → הנחיה גדולה → כניסה ב-E; הליכה בפנים; יציאה (חוזרים לדלת, לא תקועים) → כניסה ב-F →
-// יציאה ב-F; F ליד הדלת עם רכב צמוד → לרכב (לא הביתה); מהרכב שעצר ליד הבית — E; חזרה לנהיגה. אין שגיאות.
+// עוצר, יוצא ב-E והולך לדלת → הנחיה גדולה → כניסה ב-F; הליכה בפנים; יציאה (חוזרים לדלת, לא תקועים) → E לא מכניס הביתה,
+// F כן → יציאה ב-E; E ליד הדלת עם רכב צמוד → לרכב (לא הביתה); מהרכב שעצר ליד הבית — F; חזרה לנהיגה. אין שגיאות.
+// (המקשים כמו במשחק הקודם, 13.12: E — כניסה ויציאה מרכב, F — תפריט המקום)
 // שימוש: node tests/home/enter.mjs [--no-build]
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -111,7 +112,7 @@ try {
   // r2-unstuck: ה-GPS מוביל לתחילת השביל מול הרחוב (~25 מ' מהדלת) — הבוט עוצר שם (הוא עוצר כשהנקודה האחרונה במסלול היא הקרובה — עד ~15 מ' לפניה)
   ok('הבוט נסע לפי ה-GPS ועצר בתחילת השביל לבית', drv.kmh < 3 && drv.toEnd < 20 && drv.toDoor < 45 && drv.rescues === 0, JSON.stringify(drv));
 
-  // 3) יוצאים ב-F, הולכים לדלת → הנחיה גדולה → E
+  // 3) יוצאים ב-E, הולכים לדלת → הנחיה גדולה → F (המקשים כמו במשחק הקודם: E — רכב, F — מקום)
   const s3 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     T.input.tap('use'); T.step(150);
@@ -127,12 +128,12 @@ try {
     T.input.tap('action'); T.step(5);
     return { mode, w, pr, snap, inside: Hm.inside(), ctrl: P.controlEnabled() };
   });
-  ok('F — יוצאים מהרכב', s3.mode === 'foot');
+  ok('E — יוצאים מהרכב', s3.mode === 'foot');
   ok('הולכים מהכביש עד הדלת (לא נחסמים)', s3.w.ok, JSON.stringify(s3.w));
-  ok('ליד הדלת: הנחיה גדולה "E או F — להיכנס הביתה"', !!s3.pr && s3.pr.includes('להיכנס הביתה') && s3.pr.includes('E') && s3.pr.includes('F'), s3.pr);
-  ok('E — נכנסים הביתה', s3.inside && s3.ctrl === false);
+  ok('ליד הדלת: הנחיה גדולה "F — להיכנס הביתה"', !!s3.pr && s3.pr.includes('להיכנס הביתה') && s3.pr.includes('F'), s3.pr);
+  ok('F — נכנסים הביתה', s3.inside && s3.ctrl === false);
 
-  // 4) בפנים: הולכים, חוזרים לדלת, יוצאים ב-E — חוזרים לדלת ולא תקועים
+  // 4) בפנים: הולכים, חוזרים לדלת, יוצאים ב-F — חוזרים לדלת ולא תקועים
   const s4 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     const a = T.state().home.walker;
@@ -152,25 +153,28 @@ try {
   });
   ok('הולכים בפנים', s4.walked > 1, s4.walked.toFixed(2));
   ok('ליד הדלת בפנים: "לצאת מהבית"', !!s4.pr && s4.pr.includes('לצאת מהבית'), s4.pr);
-  ok('E — יוצאים, בדלת, עם שליטה', !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
+  ok('F — יוצאים, בדלת, עם שליטה', !s4.inside && s4.ctrl && s4.atDoor < 1.5, `atDoor=${s4.atDoor.toFixed(2)}`);
   ok('לא תקועים ביציאה (הולכים מהדלת)', s4.moved > 3, s4.moved.toFixed(2));
   ok('ההנחיה נעלמת כשמתרחקים', s4.prAway === null, String(s4.prAway));
 
-  // 5) F ליד הדלת (בלי רכב צמוד) → בפנים; F ליד דלת היציאה → בחוץ
+  // 5) E ליד הדלת (בלי רכב צמוד) — לא נכנסים (E רק לרכב); F → בפנים; E ליד דלת היציאה מבפנים → בחוץ
   const s5 = await page.evaluate(() => {
     const T = window.__TC3D, P = T.api('player'), Hm = T.api('home'), H = window.__H;
     const d = Hm.info().door;
     H.walkTo(d.x, d.z, 600, 1.0); T.step(2);
     T.input.tap('use'); T.step(5);
+    const inE = Hm.inside(), modeE = P.mode();
+    T.input.tap('action'); T.step(5);
     const inF = Hm.inside();
     Hm.walkTo(-7.15, 0.89, Math.PI / 2, 'basement'); T.step(2);
     T.input.tap('use'); T.step(5);
-    return { inF, outF: !Hm.inside(), mode: P.mode() };
+    return { inE, modeE, inF, outE: !Hm.inside(), mode: P.mode() };
   });
+  ok('E ליד הדלת ברגל (בלי רכב) — לא נכנסים הביתה, נשארים ברגל', !s5.inE && s5.modeE === 'foot');
   ok('F ליד הדלת ברגל — נכנסים הביתה', s5.inF);
-  ok('F ליד דלת היציאה — יוצאים', s5.outF && s5.mode === 'foot');
+  ok('E ליד דלת היציאה מבפנים — יוצאים', s5.outE && s5.mode === 'foot');
 
-  // 6) רכב צמוד לדלת: F → לרכב (לא הביתה); בתוך הרכב שעצר ליד הבית: הנחיה, E → הביתה (הרכב נשאר)
+  // 6) רכב צמוד לדלת: E → לרכב (לא הביתה); בתוך הרכב שעצר ליד הבית: הנחיה, F → הביתה (הרכב נשאר)
   const s6 = await page.evaluate((vid) => {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), Hm = T.api('home'), H = window.__H;
     const i = Hm.info();
@@ -187,12 +191,12 @@ try {
     const v = V.get(vid);
     return { prCar, intoCar, prDrive, inside, mode: P.mode(), carStays: !!v && v.driver !== 'player' && Math.hypot(v.x - i.parking.x, v.z - i.parking.z) < 3 };
   }, drv.vid);
-  ok('רכב צמוד: ההנחיה אומרת "F — לרכב"', !!s6.prCar && s6.prCar.includes('לרכב'), s6.prCar);
-  ok('רכב צמוד: F נכנס לרכב, לא הביתה', s6.intoCar);
-  ok('ברכב שעצר ליד הבית: הנחיה, E — הביתה', !!s6.prDrive && s6.prDrive.includes('להיכנס הביתה') && s6.inside, s6.prDrive);
+  ok('רכב צמוד: ההנחיה אומרת "E — לרכב"', !!s6.prCar && s6.prCar.includes('E — לרכב'), s6.prCar);
+  ok('רכב צמוד: E נכנס לרכב, לא הביתה', s6.intoCar);
+  ok('ברכב שעצר ליד הבית: הנחיה, F — הביתה', !!s6.prDrive && s6.prDrive.includes('להיכנס הביתה') && s6.inside, s6.prDrive);
   ok('יציאה: ברגל בדלת, הרכב מחכה בחניה', s6.mode === 'foot' && s6.carStays);
 
-  // 7) חזרה לנהיגה: הולכים לרכב, F, נוסעים
+  // 7) חזרה לנהיגה: הולכים לרכב, E, נוסעים
   const s7 = await page.evaluate((vid) => {
     const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), H = window.__H;
     const v = V.get(vid);
@@ -202,7 +206,7 @@ try {
     T.input.hold('up'); T.step(150); T.input.release('up'); T.step(2);
     return { mode, veh, kmh: Math.abs(P.position().kmh || 0) };
   }, drv.vid);
-  ok('חזרה לנהיגה (F ליד הרכב, נוסעים)', s7.mode === 'drive' && s7.veh === drv.vid && s7.kmh > 3, JSON.stringify(s7));
+  ok('חזרה לנהיגה (E ליד הרכב, נוסעים)', s7.mode === 'drive' && s7.veh === drv.vid && s7.kmh > 3, JSON.stringify(s7));
 
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
   await page.close();

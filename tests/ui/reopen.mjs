@@ -291,18 +291,27 @@ try {
   });
   ok('B14: אין "null" בכרזה ("נתפסת" בלי קנס, "משימה חדשה") ובכרטיס התחנה', !/null/.test(b14.a + b14.b + b14.c), JSON.stringify(b14));
 
-  // ===== המוסך: כשעוצרים לידו economy פותח את האפליקציה; סגירה ופתיחה ב-P — שוב המוסך; Backspace → הבית =====
+  // ===== המוסך: כשעוצרים לידו שום דבר לא נפתח לבד (13.12) — F פותח, F שוב סוגר; סגירה ופתיחה ב-P — שוב המוסך; Backspace → הבית =====
   const g = await ev(() => {
     const T = window.__TC3D;
     const gp = T.api('world').poi('garage_turbo');
     T.api('ui').closePhone();
     T.api('player').teleport(gp.x, gp.z, Number.isFinite(gp.heading) ? gp.heading : 0);
     T.input.clear();
-    for (let i = 0; i < 400; i++) { T.input.tap('_'); if (i % 10 === 9 && T.api('economy').garageView().open && T.state().ui.phoneApp === 'garage') break; }
+    for (let i = 0; i < 240; i++) T.input.tap('_');
     T.step(2);
-    return { open: T.api('economy').garageView().open, app: T.state().ui.phoneApp };
+    return { open: T.api('economy').garageView().open, app: T.state().ui.phoneApp, place: T.state().ui.place, prompt: (document.querySelector('.tcui .actprompt.on') || {}).textContent || null };
   });
-  ok('ליד המוסך — אפליקציית המוסך נפתחת', g.open && g.app === 'garage', JSON.stringify(g));
+  ok('ליד המוסך — לא נפתח כלום לבד, רק הנחיה "F — המוסך של טורבו"', g.open && g.app === null && g.place === 'garage' && /המוסך של טורבו/.test(g.prompt || ''), JSON.stringify(g));
+  await key('KeyF', 2);
+  s = await S();
+  ok('F (מקש אמיתי) — אפליקציית המוסך נפתחת', s.app === 'garage' && s.dmode === 'garage', brief(s));
+  await key('KeyF', 2);
+  ok('F שוב — נסגר', (await S()).open === null);
+  await key('KeyF', 2);
+  s = await S();
+  ok('F — נפתח שוב', s.app === 'garage', brief(s));
+  await page.waitForTimeout(900); await step(5); // אנימציית הפתיחה של הטלפון — לפני לחיצת עכבר (באמצע היא עוד מחוץ למסך)
   await click('.tcui .phone .pbody [data-id="tab_upgrades"]');
   await click('.tcui .phone .pbody [data-id="u_grip"]');
   s = await S();

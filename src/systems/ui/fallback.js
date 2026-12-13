@@ -9,7 +9,7 @@ const HTML = `
 <div class="box obj tc-glass" data-k="obj"></div>
 <div class="toasts" data-k="toasts"></div>
 <div class="box sub tc-glass" data-k="sub"><span class="who"></span><span class="txt"></span></div>
-<div class="pause" data-k="pause"><div class="tc-glass"><h2>הפסקה</h2><p>Esc — חזרה למשחק</p><p>W/S/A/D — נהיגה · רווח — בלם יד · Shift — ניטרו · F — יציאה/כניסה · R — רדיו</p></div></div>
+<div class="pause" data-k="pause"><div class="tc-glass"><h2>הפסקה</h2><p>Esc — חזרה למשחק</p><p>W/S/A/D — נהיגה · רווח — בלם יד · Shift — ניטרו · E — יציאה/כניסה · F — תפריט המקום · R — רדיו</p></div></div>
 `;
 
 export default function createUiFallback() {

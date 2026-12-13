@@ -170,6 +170,24 @@ try {
   await shot('stage4_hall_bays', [1612, 2.5, 2994], [1606, 2.2, 3030], 72);
   await shot('stage4_museum_old_garage', [1436, 5, 2166], [1418, 2.5, 2192], 60);
 
+  // 4ב) F — תפריט המקום (ui/places.js): המוסך במקום החדש, ותפריט משלו לסניף
+  const pl = await ev(() => {
+    const T = window.__TC3D, P = T.api('player'), W = T.api('world'), U = T.api('ui');
+    if (P.vehicle()) { P.exit(); T.step(60); }
+    const g = W.poi('garage_turbo');
+    P.teleport(g.x + 6, g.z - 6, 0); T.step(30);
+    const atGarage = T.state().ui.place;
+    const b = W.poi('turbo_branch');
+    P.teleport(b.x + 2, b.z + 3, 0); T.step(30);
+    const atBranch = T.state().ui.place;
+    T.input.tap('action'); T.step(6);
+    const app = T.state().ui.phoneApp;
+    U.closePhone(); T.step(4);
+    return { atGarage, atBranch, app };
+  });
+  ok('F במקום החדש של המוסך — "המוסך של טורבו"', pl.atGarage === 'garage', JSON.stringify(pl));
+  ok('F בסניף — תפריט משלו ("טורבו גדל" בטלפון)', pl.atBranch === 'turbo_branch' && pl.app === 'growth', JSON.stringify(pl));
+
   // 5) משימות שמתחילות / נגמרות במוסך — אחרי המעבר
   const ms = await ev(() => {
     const T = window.__TC3D, M = T.api('missions'), W = T.api('world');
