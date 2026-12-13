@@ -9,7 +9,6 @@ import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
-import { hanukkahNight } from '../../shared/hanukkah.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', photo: 'm05', races: 'm06' };
 
@@ -36,7 +35,6 @@ export function createSide(E, side, acts) {
     jobsDone: {}, // job → count
     rot: 0,
     jhint: null, // רמז שנקנה לדף: {id}
-    suf: 0, // "סופגניות חמות" שהושלמו (חנוכה)
     dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
@@ -47,12 +45,6 @@ export function createSide(E, side, acts) {
   // המשלוחים "כמו באמת" (jobs/delivery.js, data/jobs/delivery.json); בלי נתונים / בשגיאה — המשלוח הפשוט שלמטה
   let dlv = null;
   try { dlv = createDelivery(E, acts.delivery, jobs.delivery, () => S.dlv); } catch (e) { dlv = null; }
-  // חנוכה (src/shared/hanukkah.js — התאריך העברי האמיתי, ?hanukkah לכפייה): משימת הצד "סופגניות חמות" (jobs/delivery.js)
-  let hkNight = 0;
-  try { hkNight = typeof location !== 'undefined' ? hanukkahNight(new URLSearchParams(location.search)) : 0; } catch { hkNight = 0; }
-  let sufInst = null;
-  const sufOn = () => !!(hkNight && dlv && jobUnlocked('delivery'));
-  const sufDef = () => { if (!sufInst) { try { sufInst = dlv.makeHanukkahJob(E.pos()); } catch (e) { sufInst = null; } } return sufInst; };
 
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
@@ -164,7 +156,6 @@ export function createSide(E, side, acts) {
   // ---------- ההצעות (עד limit בבת אחת) ----------
   function offers(limit) {
     const cand = [];
-    if (sufOn()) cand.push({ id: 'job:sufganiyot', kind: 'job', job: 'delivery', def: sufDef });
     const nextRace = races.findIndex((r) => jobUnlocked('races') && (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
     if (nextRace >= 0) {
       const r = races[nextRace];
@@ -258,14 +249,11 @@ export function createSide(E, side, acts) {
       return instFor(id);
     },
     completed(def, result) {
-      if (def.id === 'job:sufganiyot') { sufInst = null; S.suf = (S.suf || 0) + 1; }
       if (def.kind === 'job') { S.jobsDone[def.job] = (S.jobsDone[def.job] || 0) + 1; inst.delete(def.job); S.rot++; }
       if (def.kind === 'race') { const id = def.id.slice(5); S.racesWon[id] = Math.min(S.racesWon[id] ?? Infinity, Math.round((result && result.time) || 0)); S.rot++; }
       if (def.kind === 'photo') { const id = def.id.slice(6); if (!S.photos.includes(id)) S.photos.push(id); S.rot++; }
     },
-    failed(def) { if (def.id === 'job:sufganiyot') sufInst = null; if (def.kind === 'job') inst.delete(def.job); },
-    hanukkah: () => ({ night: hkNight, on: sufOn(), done: S.suf || 0 }),
-    sufganiyotDef: () => (sufOn() ? sufDef() : null),
+    failed(def) { if (def.kind === 'job') inst.delete(def.job); },
     // פעילויות חופשיות — כל צעד
     tick(dt, p) {
       if (dlv) dlv.tick(dt, p);
@@ -315,7 +303,7 @@ export function createSide(E, side, acts) {
       if (!s.jhint) S.jhint = null;
       jhintSync();
     },
-    snapshot: () => ({ hanukkah: { night: hkNight, on: sufOn(), done: S.suf || 0 }, delivery: dlv ? dlv.snapshot() : null, pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
+    snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
     S,
   };
 }

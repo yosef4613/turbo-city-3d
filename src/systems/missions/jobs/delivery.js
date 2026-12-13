@@ -183,33 +183,6 @@ function parcelMesh(spec, brand) {
       m.castShadow = true;
       group.add(m);
     }
-  } else if (spec.shape === 'tray') {
-    // מגש סופגניות פתוח (חנוכה): תחתית עם לוגו, שוליים נמוכים, 6 סופגניות עם אבקת סוכר ונקודת ריבה, ואדים מעליהן
-    const th = h * 0.3;
-    add(new THREE.BoxGeometry(w, th * 0.35, d), [mS, mS, mT, mS, mS, mS], 0, th * 0.175, 0);
-    const rim = new THREE.MeshStandardMaterial({ color: '#e9dcc4', roughness: 0.8 });
-    add(new THREE.BoxGeometry(w, th, 0.012), rim, 0, th / 2, d / 2);
-    add(new THREE.BoxGeometry(w, th, 0.012), rim, 0, th / 2, -d / 2);
-    add(new THREE.BoxGeometry(0.012, th, d), rim, w / 2, th / 2, 0);
-    add(new THREE.BoxGeometry(0.012, th, d), rim, -w / 2, th / 2, 0);
-    const r = Math.min(w / 6, d / 4) * 0.92;
-    const dg = new THREE.SphereGeometry(r, 12, 8); dg.scale(1, 0.62, 1); geos.push(dg);
-    const sg = new THREE.SphereGeometry(r * 0.72, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42); sg.scale(1, 0.62, 1); geos.push(sg);
-    const jg = new THREE.SphereGeometry(r * 0.2, 8, 6); geos.push(jg);
-    const dm = new THREE.MeshStandardMaterial({ color: '#c8843a', roughness: 0.7 });
-    const sm = new THREE.MeshStandardMaterial({ color: '#fbf6ee', roughness: 0.95 });
-    const jm = new THREE.MeshStandardMaterial({ color: '#b3122a', roughness: 0.35 });
-    for (let i = 0; i < 6; i++) {
-      const x = (i % 3 - 1) * w * 0.3, z = (Math.floor(i / 3) - 0.5) * d * 0.46, y = th * 0.35 + r * 0.55;
-      for (const [g, m, yy] of [[dg, dm, y], [sg, sm, y + r * 0.08], [jg, jm, y + r * 0.6]]) {
-        const o = new THREE.Mesh(g, m); o.position.set(x, yy, z); o.castShadow = g === dg; group.add(o);
-      }
-    }
-    const steam = steamPuffs(group, w, th * 0.35 + r * 1.2);
-    return {
-      group, height: h, steam,
-      dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); steam.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material) && !o.isSprite) o.material.dispose(); }); },
-    };
   } else {
     add(new THREE.BoxGeometry(w, h, d), mats, 0, h / 2, 0);
     if (spec.shape === 'cooler') {
@@ -221,37 +194,6 @@ function parcelMesh(spec, brand) {
   return {
     group, height: spec.shape === 'flowers' ? h * 0.95 : h,
     dispose() { group.removeFromParent(); for (const g of geos) g.dispose(); tS.dispose(); tT.dispose(); mS.dispose(); mT.dispose(); group.traverse((o) => { if (o.material && o.material !== mS && o.material !== mT && !Array.isArray(o.material)) o.material.dispose(); }); },
-  };
-}
-
-// אדים מעל מגש חם: 5 ספרייטים רכים (טקסטורה אחת בקנבס) שעולים, מתרחבים ונעלמים; העוצמה לפי החום (tick)
-let STEAM_TEX = null;
-function steamPuffs(group, w, y0) {
-  if (!STEAM_TEX) {
-    const c = mkCanvas(64, 64), g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    STEAM_TEX = new THREE.CanvasTexture(c); STEAM_TEX.colorSpace = THREE.SRGBColorSpace;
-  }
-  const mat = new THREE.SpriteMaterial({ map: STEAM_TEX, transparent: true, depthWrite: false, opacity: 0.5, color: '#f4f1ea' });
-  const list = [];
-  for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(mat); sp.renderOrder = 4; group.add(sp); list.push({ sp, ph: i / 5, x: ((i * 37) % 5 / 4 - 0.5) * w * 0.7, z: ((i * 23) % 3 / 2 - 0.5) * w * 0.3 }); }
-  return {
-    // t — זמן; k — עוצמה (0–1, לפי החום)
-    update(t, k) {
-      mat.opacity = 0.55 * k;
-      for (const p of list) {
-        const u = (t * 0.45 + p.ph) % 1;
-        p.sp.visible = k > 0.02;
-        p.sp.position.set(p.x + Math.sin(t * 1.3 + p.ph * 6) * 0.03, y0 + u * 0.42, p.z);
-        const s = 0.07 + u * 0.16;
-        p.sp.scale.set(s, s, 1);
-        p.sp.material.opacity = mat.opacity;
-      }
-      // שקיפות לפי הגובה — דרך גודל: למעלה רחב ושקוף (אותו חומר לכולם — הממוצע)
-    },
-    dispose() { mat.dispose(); },
   };
 }
 
@@ -572,8 +514,7 @@ export function createDelivery(E, cfg, jobDef, state) {
         if (q) stop = { ...q, poi: id, label: poiName(id) };
       }
       if (!stop) {
-        const LD = (force && force.legDist) || cfg.legDist;
-        const L = i === 0 ? LD.first : LD.next;
+        const L = i === 0 ? cfg.legDist.first : cfg.legDist.next;
         const q = streetNear(prev, L[0], L[1]);
         const dd = E.api('world').district ? E.api('world').district(q.x, q.z) : null;
         stop = { ...q, poi: null, label: dd && dd.name ? fmt(T.street, { district: String(dd.name).replace(/^ה/, '') }) : T.door };
@@ -588,7 +529,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     }
     // משימה מיוחדת (המשחק הקודם): לכל דרגה מ-2 עד הנוכחית שעוד לא הושלמה
     let special = null;
-    if (!(force && force.noSpecial)) for (let k = 2; k <= r; k++) if (!SS().special[k]) { special = k; break; }
+    for (let k = 2; k <= r; k++) if (!SS().special[k]) { special = k; break; }
     const shopName = brandName(shop.brand);
     const first = cfg.parcels[parcels[0].type];
     const what = first.name;
@@ -621,23 +562,6 @@ export function createDelivery(E, cfg, jobDef, state) {
       fail: { kind: g, lines: failLines(parcels[0].type) }, variant: first.variant || null,
       dlv: { shop: { id: shop.id, brand: shop.brand, name: shopName, poi: shop.poi, road }, parcels, stops, special, rank: r, n },
     };
-  }
-  // ---------- "סופגניות חמות" (חנוכה, cfg.hanukkah): אותה עבודה — מגש מקפה טורבו לכמה כתובות, עם מד חום שיורד ----------
-  function makeHanukkahJob(here) {
-    const HK = cfg.hanukkah;
-    if (!HK) return null;
-    const def = makeJob(here, { shop: HK.shop, types: HK.types, legDist: HK.legDist, noSpecial: true });
-    if (!def) return null;
-    const n = def.dlv.n;
-    const total = def.dlv.stops.reduce((a, st) => a + st.time, 0);
-    def.id = 'job:sufganiyot';
-    def.hanukkah = true;
-    def.title = fmt(HK.title, { n });
-    def.dlv.heat = { secs: Math.round(total * (HK.heatOf || 0.9)), warnAt: HK.warnAt || 40 };
-    const first = cfg.parcels[HK.types[0]] || {};
-    def.intro = { kind: def.intro.kind, lines: first.intro ? [{ id: 'dlv.intro.sufganiyot', char: 'rivi', text: first.intro }] : [] };
-    def.steps[0].objective = fmt(T.toShop, { shop: def.dlv.shop.name, what: first.name || 'המגש' });
-    return def;
   }
   function pickCustomer() {
     const C = cfg.customers || { man: { weight: 1 } };
@@ -684,7 +608,7 @@ export function createDelivery(E, cfg, jobDef, state) {
       st.group.add(mesh.group);
       mesh.group.position.copy(local);
       mesh.group.rotation.y = (i % 2 ? 0.25 : -0.15);
-      run.parcels.push({ ...spec, idx: i, stop: p.stop, mesh, state: 'shop', cond: 100, local, hits: 0, heat: R.heat && spec.heat ? 100 : null });
+      run.parcels.push({ ...spec, idx: i, stop: p.stop, mesh, state: 'shop', cond: 100, local, hits: 0 });
     });
     RUN = run;
     return run;
@@ -906,7 +830,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     meterEl.style.display = '';
     const rows = info.rows.map((r) => {
       const c = Math.round(r.cond);
-      const col = r.heat ? (c > 40 ? 'linear-gradient(90deg,#ffb347,#ff6a2b)' : '#5aa9ff') : c > 70 ? '#4cd17b' : c > 40 ? '#f2c14e' : '#ff5e4e';
+      const col = c > 70 ? '#4cd17b' : c > 40 ? '#f2c14e' : '#ff5e4e';
       return `<div class="tc-dlv-r${r.hit ? ' hit' : ''}"><div class="tc-dlv-n"><span>${r.name}${r.fragile ? `<i>${T.fragile || 'שביר'}</i>` : ''}</span><span>${c}%</span></div><div class="tc-dlv-b"><span style="width:${c}%;background:${col}"></span></div></div>`;
     }).join('');
     const html = `<div class="tc-dlv-h"><span>${T.meterTitle || 'מצב החבילות'}</span>${info.time != null ? `<b class="${info.late ? 'late' : ''}">${info.late ? (T.late || 'איחור') : fmtTime(info.time)}</b>` : ''}</div>${rows}`;
@@ -917,10 +841,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     if (!list.length || run.done) return showMeter(null);
     const next = run.parcels.find((p) => p.state !== 'done' && p.state !== 'door');
     const left = next && run.t0 != null ? deadlineOf(run, next.stop) - run.t : null;
-    const rows = list.map((p) => ({ name: p.name, cond: p.cond, fragile: p.fragile >= 0.5, hit: run.hitT > 0 && p.lastHit && run.t - p.lastHit < 0.6 }));
-    const hot = list.filter((p) => p.heat != null);
-    if (hot.length) rows.unshift({ name: '🔥 ' + ((cfg.hanukkah && cfg.hanukkah.heatTitle) || 'חום'), cond: hot.reduce((a, p) => a + p.heat, 0) / hot.length, heat: true });
-    showMeter({ rows, time: left != null ? Math.max(0, left) : null, late: left != null && left < 0 });
+    showMeter({ rows: list.map((p) => ({ name: p.name, cond: p.cond, fragile: p.fragile >= 0.5, hit: run.hitT > 0 && p.lastHit && run.t - p.lastHit < 0.6 })), time: left != null ? Math.max(0, left) : null, late: left != null && left < 0 });
   }
   function deadlineOf(run, i) {
     let t = run.t0 || 0;
@@ -1001,8 +922,6 @@ export function createDelivery(E, cfg, jobDef, state) {
       if (v) q.mesh.group.position.set(v.x - fwdX(v.heading) * q.slot.z + rightX(v.heading) * q.slot.x, (Number.isFinite(v.y) ? v.y : 0) + q.slot.y, v.z - fwdZ(v.heading) * q.slot.z + rightZ(v.heading) * q.slot.x);
     }
     if (!run.done) drivingTick(run, dt, p);
-    if (!run.done && run.R.heat) cool(run, dt);
-    for (const q of run.parcels) if (q.mesh.steam) q.mesh.steam.update(run.t, q.heat == null || q.state === 'done' ? 0 : clamp01(q.heat / 100) * (q.state === 'door' ? 0.5 : 1));
     for (const d of run.doors.values()) tickDoor(run, d, dt);
     // הסמן
     const mk = run.marker;
@@ -1020,23 +939,6 @@ export function createDelivery(E, cfg, jobDef, state) {
     } else mk.group.visible = false;
     if ((run.meterT -= dt) <= 0) { run.meterT = 0.2; syncMeter(run); }
   }
-  // החום יורד מהרגע שמרימים את המגש ועד המסירה (בדוכן — עוד בתנור); ב-0 — התקררו (כישלון)
-  function cool(run, dt) {
-    const H0 = run.R.heat, rate = 100 / Math.max(20, H0.secs || 240);
-    for (const q of run.parcels) {
-      if (q.heat == null || (q.state !== 'car' && q.state !== 'carry')) continue;
-      q.heat = Math.max(0, q.heat - rate * dt);
-      if (!run.coolSaid && q.heat <= (H0.warnAt || 40)) { run.coolSaid = true; E.flash(fmt(cfg.hanukkah && cfg.hanukkah.cooling, { heat: Math.round(q.heat) }), 1800, 'warn'); }
-      if (q.heat <= 0 && !run.failed) { q.cold = true; run.failed = q; }
-    }
-  }
-  // כישלון (נשבר / התקרר) — בכל שלב של הסבב
-  function failNow(M, run) {
-    const b = run.failed;
-    M.def.fail = { kind: (M.def.intro && M.def.intro.kind) || 'msg', lines: failLines(b.type) };
-    E.notify(b.cold ? (cfg.hanukkah && cfg.hanukkah.cold) || 'התקרר' : fmt(T.broken, { parcel: b.name }), { kind: 'warn', urgent: true });
-    return { fail: b.cold ? 'cold' : 'damage' };
-  }
   const setMark = (run, x, z, top, ring = true) => { run.mark = x == null ? null : { x, z, y: groundY(E, x, z), top, ring }; };
 
   // ---------- התשלום של חבילה ----------
@@ -1051,10 +953,8 @@ export function createDelivery(E, cfg, jobDef, state) {
     const floor = (P.sturdyFloor ?? 0.75) + ((P.fragileFloor ?? 0.3) - (P.sturdyFloor ?? 0.75)) * f;
     const mulC = floor + (1 - floor) * clamp01(p.cond / 100);
     const late = left < 0;
-    const ph = (cfg.hanukkah && cfg.hanukkah.payHeat) ?? 0.45;
-    const mulH = p.heat != null ? ph + (1 - ph) * clamp01(p.heat / 100) : 1;
-    const pay = Math.max(10, round10(base * mulC * mulH * (late ? P.late ?? 0.6 : 1)));
-    return { pay, late, left, base, cond: Math.round(p.cond), heat: p.heat != null ? Math.round(p.heat) : null, bonus: q ? q.bonus || 0 : 0 };
+    const pay = Math.max(10, round10(base * mulC * (late ? P.late ?? 0.6 : 1)));
+    return { pay, late, left, base, cond: Math.round(p.cond), bonus: q ? q.bonus || 0 : 0 };
   }
   function customerLine(run, p, res) {
     const st = run.R.stops[p.stop];
@@ -1065,7 +965,6 @@ export function createDelivery(E, cfg, jobDef, state) {
     let line = null;
     if (res.cond < 55) line = from('damaged');
     else if (res.late) line = from('late');
-    else if (p.thanks && p.thanks.length) { const i = Math.floor(r() * p.thanks.length) % p.thanks.length; line = { id: `dlv.thanks.${p.type}.${i}`, text: p.thanks[i] }; }
     else {
       const v = p.variant && variants.get(p.variant);
       const dl = v && (v.done || []).find((l) => l.char === 'client');
@@ -1123,7 +1022,6 @@ export function createDelivery(E, cfg, jobDef, state) {
     tick(M, s, st) {
       const run = runOf(M);
       if (!run) return { fail: 'fail' };
-      if (run.failed) return failNow(M, run);
       const u = H.dlv_load.sub(run);
       st.phase = u.phase;
       if (u.phase === 'done') {
@@ -1182,7 +1080,12 @@ export function createDelivery(E, cfg, jobDef, state) {
     tick(M, s, st) {
       const run = runOf(M);
       if (!run) return { fail: 'fail' };
-      if (run.failed) return failNow(M, run);
+      if (run.failed) {
+        const b = run.failed;
+        M.def.fail = { kind: (M.def.intro && M.def.intro.kind) || 'msg', lines: failLines(b.type) };
+        E.notify(fmt(T.broken, { parcel: b.name }), { kind: 'warn', urgent: true });
+        return { fail: 'damage' };
+      }
       const p = E.pos();
       const stop = run.R.stops[s.stop];
       // הרכב עם החבילות נעלם (הושבת/סולק) — החבילות עוברות לרכב הנוכחי
@@ -1244,7 +1147,6 @@ export function createDelivery(E, cfg, jobDef, state) {
     tick(M, s, st, E2, dt) {
       const run = runOf(M);
       if (!run) return { fail: 'fail' };
-      if (run.failed && run.failed.stop >= s.stop) return failNow(M, run);
       const u = H.dlv_hand.sub(run, s);
       st.phase = u.phase;
       // הלקוח רואה אותך מגיע — פותח את הדלת
@@ -1292,11 +1194,10 @@ export function createDelivery(E, cfg, jobDef, state) {
         if (res.late) extra.push(T.late || 'איחור');
         else extra.push(`${T.onTime || 'בזמן'} · ${fmtTime(res.left)}`);
         extra.push(`מצב ${res.cond}%`);
-        if (res.heat != null) extra.push(`${(cfg.hanukkah && cfg.hanukkah.hot) || 'חום'} ${res.heat}%`);
         E.notify(`${fmt(T.delivered, { parcel: p.name, pay: E.nf(res.pay) })} · ${extra.join(' · ')}`, { kind: 'ok', urgent: true, ms: 3500 });
         const n = run.R.parcels.length;
         if (s.stop < n - 1) E.notify(fmt(T.station, { i: s.stop + 1, n, next: run.R.stops[s.stop + 1].label }), { ms: 3000 });
-        E.emit('delivery:handed', { stop: s.stop, parcel: p.type, pay: res.pay, cond: res.cond, late: res.late, heat: res.heat, customer: run.R.stops[s.stop].customer });
+        E.emit('delivery:handed', { stop: s.stop, parcel: p.type, pay: res.pay, cond: res.cond, late: res.late, customer: run.R.stops[s.stop].customer });
         M.dirty = true;
         return true;
       }
@@ -1370,23 +1271,20 @@ export function createDelivery(E, cfg, jobDef, state) {
   }
 
   INST = {
-    makeJob, makeHanukkahJob, tick: tick2, handlers: H, dispose: disposeRun,
+    makeJob, tick: tick2, handlers: H, dispose: disposeRun,
     snapshot: () => {
       const run = RUN;
       return {
         active: !!run, carry: run && run.carry ? run.carry.type : null, vid: run ? run.vid : null,
-        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop, heat: p.heat != null ? Math.round(p.heat * 10) / 10 : null })) : [],
-        heat: run && run.R.heat ? { ...run.R.heat } : null, hanukkah: !!(run && run.def.hanukkah),
+        parcels: run ? run.parcels.map((p) => ({ type: p.type, name: p.name, state: p.state, cond: Math.round(p.cond * 10) / 10, fragile: p.fragile, stop: p.stop })) : [],
         doors: run ? [...run.doors.entries()].map(([k, d]) => ({ stop: k, phase: d.phase, wall: d.wall, x: Math.round(d.spot.x * 10) / 10, z: Math.round(d.spot.z * 10) / 10, h: Math.round(d.spot.h * 1000) / 1000, y: Math.round(d.y * 100) / 100, cust: !!d.cust, customer: run.R.stops[k].customer, open: Math.round(d.open * 100) / 100 })) : [],
         shop: run ? { brand: run.R.shop.brand, x: Math.round(run.shopSpot.x * 10) / 10, z: Math.round(run.shopSpot.z * 10) / 10, h: Math.round(run.shopSpot.h * 1000) / 1000 } : null,
-        pays: run ? run.pays.map((x) => ({ pay: x.pay, cond: x.cond, late: x.late, heat: x.heat })) : [], special: run ? run.R.special : null, t: run ? Math.round(run.t * 10) / 10 : 0,
+        pays: run ? run.pays.map((x) => ({ pay: x.pay, cond: x.cond, late: x.late })) : [], special: run ? run.R.special : null, t: run ? Math.round(run.t * 10) / 10 : 0,
         meter: !!(meterEl && meterEl.style.display !== 'none'), state: JSON.parse(JSON.stringify(SS())),
       };
     },
     // לבדיקות: נזק מלאכותי (כמו מכה) לחבילות שברכב
     _hit: (amount) => { if (RUN) damage(RUN, amount, 'hit'); },
-    // לבדיקות: קירור מהיר (שניות של קירור)
-    _cool: (secs) => { if (RUN && RUN.R.heat) cool(RUN, secs); },
   };
   // ?test — חשיפה לבדיקות (tests/jobs/delivery.mjs), כמו window.__TC3D
   if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]test\b/.test(location.search)) window.__TC3D_DLV = INST;
