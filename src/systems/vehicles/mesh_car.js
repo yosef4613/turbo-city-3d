@@ -56,7 +56,8 @@ function makeClassifier(S, info, lod) {
   const open = feat.has('openTop');
   return function cls(d, i, ym, xm, right) {
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
-    if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02)) return { skip: true };
+    // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
+    if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
