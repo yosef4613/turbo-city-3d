@@ -206,8 +206,8 @@ if (needBrowser) {
         // כישלון: אוספים ונותנים לזמן לעבור
         let g = 0;
         while (M.active() && M.active().intro && g++ < 200) T.step(10);
-        const s1 = M.active();
-        P.teleport(s1.target.x, s1.target.z, 0);
+        // האיסוף אמיתי (MISSIONS_REAL): נוסעים לשוק, יוצאים, מרימים את השלט ומעמיסים — עד שלב הנסיעה (drop)
+        window.__solveMission('m03', { noStart: true, untilPhase: 'drop' });
         T.step(20);
         out.m03phase = M.active() && M.active().phase;
         out.m03timeLeft = M.active() && M.active().timeLeft;

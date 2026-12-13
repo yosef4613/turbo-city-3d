@@ -108,3 +108,24 @@
 ## תור ההקלטות (QUEUE.json)
 `{ key, char, voice, style, text, status: "todo"|"done"|"skip", prio, src, note? }` — לפי סדר חשיבות: פרק 1 (prio 1), השדרן (2), פרקים 2–6 (3–7), משימות צד (8).
 בפרסומות של השדרן `text` במקור כולל `{brand}`; בתור נכנס `voiceText` — הנוסח בלי שם המותג (השם מופיע רק על המסך).
+
+## פעולות אמיתיות (גרסה 2, סבב 3 — docs/v2/MISSIONS_REAL.md)
+כל מה שמשימה אומרת — קורה ונראה. המקש: "פעולה" (`ACTIONS.action` ב-core/input.js — F אחרי החלפת המקשים). הקוד: `src/systems/missions/actions/` (real.js, props.js); התנוחות של יוסף: `player.setAction` (player/action_pose.js).
+
+| שדה / סוג | איפה | מה קורה |
+|---|---|---|
+| `prop` | `deliver` | החפץ מצויר במקום האיסוף. נוסעים, יוצאים, מרימים (F), מעמיסים לרכב (רואים אותו ברכב), נוסעים, פורקים ומניחים. שדות: `kind` (מ-props.js: `parcel` + `shape`/`brand`/`size`/`fragile`, `sign`, `sack`, `generator`, `gear`, `speaker`, `briefcase`, `paper`…), `label`, `count` או `items` (כמה חפצים שונים), `heavy`/`small` (התנוחה), `dropLabel`, `handTo` (דמות שמקבלת ביד), `wall` (ליד הקיר), `install` {seconds, label, done} (אחרי ההנחה — מחזיקים F: תולים/מחברים), `from: "hand"` (החפץ כבר ביד מהשלב הקודם) |
+| `board` | `deliver` | דמויות עולות לרכב ויורדות ביעד: `["shmuel","menashe"]` (דמויות הסיפור) או `[{id, look}]` (דמות כללית מ-jobs/fx.js LOOKS — רק גברים, בחורים וילדים) |
+| `taxi` | `deliver` (`cargo: passenger`) | הנוסע מחכה, נכנס לרכב ויוצא (jobs/taxi.js). `story: true` — בלי מונה ובלי שכר מונית (התשלום של המשימה) |
+| `handoff` | `talk` | חפץ עובר מיד ליד בסוף השיחה: `{from, to, prop, keep, label, spawn}`. `from`/`to` — מזהה דמות או `yosef`; `to` שווה ל-`from` — רק מראים (המעטפה של גדעון); `spawn` — מראה כללי למי שמקבל (הרופא באי) |
+| `pose` | `talk` עם `interact` | תנוחה בלחיצה (m30: `pull` — מושכים את הידית) |
+| `companion` | `drive_to` (`onFoot`) | דמות הולכת לצד יוסף (m16: יעקב) |
+| `prop` (+ `items[i].prop`) | `collect` | החלקים מצוירים בעיר; לכל אחד — נוסעים, מרימים ומעמיסים (m27). `winch` — הכבל יורד והתיבה עולה לסירה (m20) |
+| `inspect` | סוג שלב | `{at | on:"missionCar", prop, act, reveal, open, take, lines, cam, reach}`: ניגשים ברגל, F — מצלמה קרובה, יוסף מתכופף/מסתכל, משהו מתגלה (`reveal`/`open` של החפץ), ואז השורות. `prop.table` — על שולחן. `take` — לוקחים חלק ביד |
+| `install` | סוג שלב | `{at | on:"vehicle", side, seconds, pose, prop, tool, helper, label, where, effect, consume, installTo, lines}`: מחזיקים F — פס התקדמות, תנוחת עבודה, המצלמה מהצד; העוזרים עומדים ליד. `effect`: `fuel`, `upgrade`; `consume`: `cargo`/`placed`; `installTo` — מה שנבנה הופך לרכב של התפקיד; `lines` — אחרי העבודה |
+
+אירוע לכל פעולה: `mission:action {id, step, action, prop}` (pick/load/unload/place/give/install/inspect/take/receive/board/alight/winch/show). מצב לבדיקות: `missions.realState()`. הבדיקה: `tests/missions/real_actions.mjs`.
+
+## צמיחת המוסך בסיפור
+- `byStage` בשורה: `{"id","char","text","byStage":{"4":{"id","char","text"}}}` — בהשמעה נבחרת הגרסה של השלב הגבוה ביותר שהמוסך הגיע אליו (לכל גרסה מזהה והקלטה משלה).
+- `missions_growth.json` — משימות הפתיחה של כל שלב (g2–g5, `kind: growth`). `start.growth` — השלב שצריך (מערכת growth של מכונה 28, האירוע `growth:stage`; בלי המערכת — הדגל `growth_stage`), `start.after` — משימת הסיפור שלפני.

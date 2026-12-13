@@ -409,7 +409,7 @@ export function curbSpot(E, road, extra, prefer) {
   return { x, z, side: 1, h: wrap(headingOf(road.x - x, road.z - z)), edge: half };
 }
 // קיר של בניין מול המדרכה (קרן מהמדרכה החוצה מהכביש) → {x,z,h} לדלת, או null
-function wallSpot(E, curb, road) {
+export function wallSpot(E, curb, road) {
   const C = E.api('city');
   if (!C || !C.raycast) return null;
   const dx = curb.x - road.x, dz = curb.z - road.z, L = Math.hypot(dx, dz) || 1;

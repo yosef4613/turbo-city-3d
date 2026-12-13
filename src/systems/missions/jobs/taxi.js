@@ -394,7 +394,7 @@ const TX = {
           st.phase = 'drop';
           st.t0 = M.t; st.lineT = 0; st.prev = { x: v.x, z: v.z };
           st.d0 = Math.max(80, D(v, st.drop || v));
-          st.meter = createMeter();
+          st.meter = T.story ? null : createMeter();
           E.notify('הנוסע עלה · סע ליעד', { kind: 'ok' });
           if (T.lines.board) sayLine(M, st, E, T.lines.board);
           E.stepChanged(M);
@@ -454,7 +454,8 @@ const TX = {
   },
   target(M, s, st, E) {
     if (st.phase === 'pickup' || st.phase === 'board') {
-      const tg = st.spot && st.pick ? { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 } : st.pick;
+      // הנוסע רחוק מנקודת הכביש (כיכר, רחבה — m05) — הסמן ליד הנוסע עצמו, כדי שעצירה בסמן תעלה אותו
+      const tg = st.spot && st.pick ? (D(st.spot, st.pick) > 12 ? { x: st.spot.x, z: st.spot.z } : { x: (st.spot.x + st.pick.x) / 2, z: (st.spot.z + st.pick.z) / 2 }) : st.pick;
       return tg && { ...tg, radius: s.radius || 15, label: 'איסוף נוסע' };
     }
     return st.drop && { ...st.drop, radius: s.radius || 15, label: 'הורדת נוסע' };
@@ -622,8 +623,11 @@ function startAlight(M, s, st, E) {
   st.tip = tipFor(meter, st.comfort, { type: T.type, hits: st.hits, early, late });
   st.pay = meter + st.tip;
   st.result = { pay: st.pay, fare: meter, tip: st.tip, comfort: Math.round(st.comfort), meters: Math.round(st.meters), late, early, dmg: 0, timeLeft: tl, time: T.deadline };
-  M.def.reward = { ...(M.def.reward || {}), money: st.pay };
-  E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc } });
+  // נסיעה בסיפור (T.story — m05): הנוסע עולה ויורד באמת, אבל התשלום הוא של המשימה (בלי מונה ובלי שכר מונית)
+  if (!T.story) {
+    M.def.reward = { ...(M.def.reward || {}), money: st.pay };
+    E.emit('taxi:fare', { ride: T.ride, type: T.type, ...st.result, incidents: { ...st.inc } });
+  }
   // יוצאים לצד המדרכה (ימין הרכב), והולכים משם קדימה לאורכה
   const v = E.api('vehicles').get(st.vid);
   const door = st.vid ? doorPoint(E, st.vid) : null;
@@ -637,7 +641,7 @@ function startAlight(M, s, st, E) {
   let line = late ? T.lines.late || GEN.meh : good ? T.lines.thanks || GEN.meh : st.comfort >= TIP.floor ? GEN.meh : (T.lines.wild || GEN.bad);
   sayLine(M, st, E, line);
   if (T.kid && good && T.lines.kidThanks) E.say(M, { kind: 'scene', lines: [T.lines.kidThanks] });
-  E.notify(`מונה ₪${meter}${st.tip ? ' + טיפ ₪' + st.tip : ' · בלי טיפ'}${st.night ? ' · תעריף לילה' : ''}`, { kind: st.tip ? 'ok' : 'warn', urgent: true, ms: 3500 });
+  if (!T.story) E.notify(`מונה ₪${meter}${st.tip ? ' + טיפ ₪' + st.tip : ' · בלי טיפ'}${st.night ? ' · תעריף לילה' : ''}`, { kind: st.tip ? 'ok' : 'warn', urgent: true, ms: 3500 });
   E.stepChanged(M);
 }
 
