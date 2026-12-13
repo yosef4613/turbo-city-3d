@@ -17,12 +17,16 @@ const WX = arg('--weather', '');
 const only = (arg('--only', '') || '').split(',').filter(Boolean);
 // at — נקודה על הכביש; ahead — כמה מטרים קדימה מביטים; side — היסט מהמרכז; up — גובה המצלמה; tod — שעה
 const SHOTS = [
-  { id: 'center', at: [2013, 1800], h: 1.5708, side: 3, up: 1.7, ahead: 120, lookUp: 22, fov: 66, tod: 12 },
+  { id: 'center', cam: [2004, 1.7, 1690, 2016, 24, 1830], fov: 66, tod: 12 },
   { id: 'hood', at: [2105, 2290], h: 0, side: 3, up: 1.7, ahead: 80, lookUp: 6, fov: 66, tod: 16.5 },
   { id: 'port', at: [1850, 3285], h: 0, side: 3, up: 3.2, ahead: 140, lookUp: 4, fov: 62, tod: 13 },
   { id: 'night', at: [2105, 2290], h: 0, side: 3, up: 1.7, ahead: 80, lookUp: 6, fov: 66, tod: 22 },
-  { id: 'night_center', at: [2013, 1800], h: 1.5708, side: 3, up: 1.7, ahead: 120, lookUp: 22, fov: 66, tod: 22 },
-  { id: 'sunset', at: [2013, 1800], h: 1.5708, side: 3, up: 1.7, ahead: 120, lookUp: 22, fov: 66, tod: 19.2 },
+  { id: 'night_center', cam: [2004, 1.7, 1690, 2016, 24, 1830], fov: 66, tod: 22 },
+  { id: 'aerial_hood', cam: [2160, 70, 2380, 2060, 0, 2260], fov: 55, tod: 15 },
+  { id: 'aerial_center', cam: [2150, 120, 1900, 1990, 20, 1700], fov: 55, tod: 12 },
+  { id: 'oldtown', at: [1300, 1955], h: 0, side: 2, up: 1.7, ahead: 60, lookUp: 5, fov: 66, tod: 11 },
+  { id: 'hills_night', cam: [3427, 30, 572, 1961, 30, 1721], fov: 36, tod: 23 },
+  { id: 'sunset', cam: [2004, 1.7, 1690, 2016, 24, 1830], fov: 66, tod: 18.3 },
 ];
 
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
@@ -37,6 +41,14 @@ for (const s of SHOTS.filter((x) => !only.length || only.includes(x.id))) {
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 120000 });
   const res = await page.evaluate(async (s) => {
     const T = window.__TC3D;
+    if (s.cam) {
+      const [x, y, z, lx, ly, lz] = s.cam;
+      T.api('player').teleport(x, z, 0);
+      const gy = T.api('world').heightAt(x, z) || 0, gly = T.api('world').heightAt(lx, lz) || 0;
+      T.api('render').setCameraOverride({ x, y: gy + y, z, lx, ly: gly + ly, lz, fov: s.fov });
+      for (let i = 0; i < 40; i++) { T.step(2); await new Promise((r) => setTimeout(r, 30)); }
+      return { cam: true };
+    }
     const nr = T.api('city').nearestRoad(s.at[0], s.at[1], 80);
     let x = s.at[0], z = s.at[1], h = s.h;
     if (nr) {

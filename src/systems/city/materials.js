@@ -92,8 +92,11 @@ float jit = 0.0;
 if (fKind == 1.0 || fKind == 4.0) {
   // חלונות בודדים (מגורים, אבן, לבן, דייגים): רוחב לפי fract(ex), וריאנט לפי floor(ex): 0 חווה, 1 אבן/תריסים, 2 מגורים/תריס גלילה.
   // ex >= 10 — קטע קיר מעל חנויות (בלי יסוד/לכלוך תחתון; קומה 0 כאן היא כבר קומה א׳)
-  float upper = step(9.5, ex);
-  float exb = ex - upper * 10.0;
+  // ex >= 20 — חיפוי אבן בקומת הקרקע (r3-buildings-gfx; בלי לפצל את הקיר לשני קטעים)
+  float clad = step(19.5, ex);
+  float exC = ex - clad * 20.0;
+  float upper = step(9.5, exC);
+  float exb = exC - upper * 10.0;
   float ww = (fKind == 4.0) ? 0.5 : mix(0.30, 0.62, fract(exb));
   float variant = floor(exb);
   float island = (variant == 1.0 && flH < 3.0) ? 1.0 : 0.0;   // דייגים (קומה נמוכה)
@@ -117,6 +120,15 @@ if (fKind == 1.0 || fKind == 4.0) {
     float blockV = h21(floor(st2) + vec2(seed, 3.0));
     float fade = 1.0 - smoothstep(0.25, 0.6, max(aa2.x, aa2.y));
     base *= mix(1.0, (0.92 + 0.13 * blockV) * (1.0 - 0.2 * joint), fade);
+  }
+  // חיפוי אבן ירושלמית בקומת הקרקע: גוון אבן לבניין ונדבכים עם מישקים (דועכים במרחק)
+  if (clad > 0.5 && flr < 0.5 && f.y >= 0.0) {
+    vec3 stC = vec3(0.84, 0.77, 0.63) * (0.9 + 0.16 * h21(vec2(bH * 37.0, 2.0)));
+    vec2 st3 = vec2(f.x * 2.6 / 0.85, f.y / 0.42); st3.x += floor(st3.y) * 0.5;
+    vec2 aa3 = fwidth(st3) + 1e-4;
+    float j3 = 1.0 - bmask(fract(st3), vec2(0.035), vec2(0.965), aa3);
+    float fd3 = 1.0 - smoothstep(0.25, 0.6, max(aa3.x, aa3.y));
+    base = stC * mix(1.0, (0.92 + 0.13 * h21(floor(st3) + vec2(seed, 5.0))) * (1.0 - 0.2 * j3), fd3);
   }
   // לכלוך/AO בתחתית ופס יסוד כהה
   float low = 1.0 - upper;
@@ -394,7 +406,8 @@ vec3 gInterior = glassTint * (0.9 + 0.4 * rnd2);
 base = mix(base, gInterior * 0.7, glass);
 rough = mix(rough, 0.08, glass);
 metal = mix(metal, 0.0, glass);
-float nightLit = lit * uNight * (1.0 - 0.35 * far);
+// r3-buildings-gfx: מרחוק (far) החלונות הדולקים מתמצעים לפיקסל אחד — מגבירים, כדי שהעיר בלילה תנצנץ גם מהגבעות
+float nightLit = lit * uNight * (1.0 + 0.9 * far);
 // ---------- סבב 4: חדרים אמיתיים מאחורי החלונות (interior mapping זול) ----------
 // כל מפרץ×קומה = חדר (במגדלי זכוכית: 2 מפרצים). קרן מהמצלמה נכנסת דרך החלון ופוגעת בקיר האחורי/צדדי/תקרה/רצפה.
 // מרחוק (far) או מעבר ל-uIntDist (נמוך ב-low) — הממוצע של החדר, בלי החישוב.
