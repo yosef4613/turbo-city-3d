@@ -350,8 +350,8 @@ export default function create() {
     };
   }
   // החלון: מ-m12 בשלב s3 ("הדרך חסומה") ועד ש-m14 (הקפיצה מעל הסלעים) הושלמה
-  // RS_AUTO: החלון לפי המשימות — כבוי עד שתיבדק הקפיצה בפיזיקה (נעצר בגלל תקציב); עכשיו רק ‎?rockslide=1
-  const RS_AUTO = false;
+  // RS_AUTO: החלון לפי המשימות. (r3) הקפיצה נבדקה בפיזיקה: סדאן/טנדר/גרר עם ניטרו עוברים את הערימה (CH3-L-01)
+  const RS_AUTO = true;
   function rockslideWanted() {
     if (rsForce != null) return rsForce;
     if (!RS_AUTO) return false;
