@@ -929,9 +929,10 @@ export default function create() {
     if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
       const first = v._upT < 0;
       const C = ctx.api('city');
-      let on = false;
-      try { on = !!(C && C.onRoad && C.onRoad(x, z)) && !(tg && tg.inside(x, z)); } catch { /* העיר עוד לא מוכנה */ }
-      v._upX = x; v._upZ = z; v._upT = on ? ROAD_LIFT : 0;
+      let up = 0;
+      // כביש — גובה האספלט; מדרכה / כיכר מרוצפת / רחבה — הגובה המצויר שלהן (אחרת תחתית הגלגל נחתכת בריצוף)
+      try { if (C && !(tg && tg.inside(x, z))) up = C.onRoad && C.onRoad(x, z) ? ROAD_LIFT : C.standLift ? C.standLift(x, z) || 0 : 0; } catch { /* העיר עוד לא מוכנה */ }
+      v._upX = x; v._upZ = z; v._upT = up;
       if (first) v._up = v._upT;
     }
     v._up += (v._upT - v._up) * liftK;
@@ -996,6 +997,8 @@ export default function create() {
       if (far !== vis.lod) {
         const G = geomsFor(v.type, far);
         vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
+        // רכב שנולד לפני שהדגם הקרוב היה מוכן נוצר עם הפרטים של הרחוק (ריקים) — בלי ההחלפה הזאת הוא נשאר "קופסה חלקה" לתמיד
+        if (!far) { vis.detail.geometry = G.detail; if (G.glowGeo) vis.glow.geometry = G.glowGeo; }
         vis.detail.visible = !far;
         if (vis.wheels) vis.wheels.geometry = G.wheelGeo;
         vis.lod = far;

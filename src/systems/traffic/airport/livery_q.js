@@ -256,27 +256,29 @@ function drawMark(ctx, id, part, cx, cy, maxW, maxH, physW, physH, flipX, flipY)
 }
 function polygon(ctx, c, pts) { ctx.fillStyle = c; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); }
 
-function emblemClearSpace(ctx, q, cx, cy, right) {
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(1 / FUS_L, (right ? -1 : 1) / FUS_C); ctx.fillStyle = q.b; ctx.beginPath();
-  if (['aurelia', 'coral', 'tidewind', 'pelicarga', 'sunbeak'].includes(q.style)) {
-    ctx.moveTo(-4.1, -1.4); ctx.bezierCurveTo(-1.5, -1.0, 0.7, -1.46, 3.25, -1.43); ctx.lineTo(2.85, 1.43);
-    ctx.bezierCurveTo(0.5, 1.12, -1.4, 1.45, -3.65, 1.44); ctx.bezierCurveTo(-2.9, 0.65, -2.9, -0.65, -4.1, -1.4);
-  } else if (q.style === 'zebrano' || q.style === 'zebrano2') { ctx.moveTo(-3.1, -1.45); ctx.lineTo(3.6, -1.45); ctx.lineTo(2.7, 1.45); ctx.lineTo(-4.0, 1.45); }
-  else if (q.style === 'skyline') { ctx.moveTo(-3.7, -1.25); ctx.lineTo(-2.2, -1.25); ctx.lineTo(-2.2, -1.45); ctx.lineTo(0.1, -1.45); ctx.lineTo(0.1, -1.28); ctx.lineTo(3.3, -1.28); ctx.lineTo(3.3, 1.44); ctx.lineTo(-3.7, 1.44); }
-  else { ctx.moveTo(-3.6, -1.44); ctx.lineTo(2.8, -1.44); ctx.lineTo(3.5, 0); ctx.lineTo(2.8, 1.44); ctx.lineTo(-3.6, 1.44); ctx.lineTo(-2.9, 0); }
-  ctx.closePath(); ctx.fill(); ctx.restore();
+/* הילה בצבע הבסיס שמקיפה את הסמל לפי הצורה שלו (כמו מדבקה חתוכה) — במקום מלבן לבן מאחורי הלוגו. r — עובי במטרים */
+const HALO = new Map();
+function halo(ctx, id, part, cx, cy, maxW, maxH, physW, physH, flipX, flipY, color, r) {
+  const im = inked(id, part), cr = master(id).crops[part], aspect = cr[2] / cr[3], pw = Math.min(maxW, maxH * aspect), ph = pw / aspect;
+  const key = id + '|' + part + '|' + color + '|' + r + '|' + pw.toFixed(2); let h = HALO.get(key);
+  if (!h) {
+    const s = Math.min(1, 420 / im.width), w = im.width * s, hh = im.height * s, R = r / pw * w, m = Math.ceil(R) + 2, c = create(Math.ceil(w + 2 * m), Math.ceil(hh + 2 * m)), g = c.getContext('2d');
+    for (const f of [1, 0.55]) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; g.drawImage(im, m + Math.cos(a) * R * f, m + Math.sin(a) * R * f, w, hh); }
+    g.drawImage(im, m, m, w, hh);
+    for (let k = 0; k < 2; k++) g.drawImage(c, 0, 0); // הדיו חצי שקוף בקצוות — מחזקים
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    h = { c, w: c.width / w * pw, h: c.height / hh * ph }; HALO.set(key, h); limit(HALO, 48);
+  }
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1); ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(h.c, -h.w / (2 * physW), -h.h / (2 * physH), h.w / physW, h.h / physH); ctx.restore();
 }
 /* שם החברה גדול מתחת לחלונות ולפני הכנף, הסמל בחלק האחורי, וסמל קטן על השדרה (נראה מלמעלה) */
 function markFuselage(ctx, id, q) {
   [0, 1].forEach(side => {
     const center = side === 0 ? 0.259 : 0.741, flipX = side === 1, flipY = side === 1;   // הצי: שמאל ישר, ימין ב-180°
-    if (q.wordmarkPlate) {
-      const cr = master(id).crops.wordmark, ww = Math.min(12.9, (1.22 * cr[2]) / cr[3]);
-      ctx.save(); ctx.translate(0.279, center); ctx.scale(1 / FUS_L, (side === 1 ? -1 : 1) / FUS_C); ctx.fillStyle = q.b; ctx.beginPath();
-      ctx.moveTo(-ww / 2 - 0.52, -0.74); ctx.lineTo(ww / 2 + 0.3, -0.74); ctx.lineTo(ww / 2 + 0.56, 0.74); ctx.lineTo(-ww / 2 - 0.3, 0.74); ctx.closePath(); ctx.fill(); ctx.restore();
-    }
+    if (q.wordmarkPlate) halo(ctx, id, 'wordmark', 0.279, center, 12.9, 1.22, FUS_L, FUS_C, flipX, flipY, q.b, 0.24);
     drawMark(ctx, id, 'wordmark', 0.279, center, 12.9, 1.22, FUS_L, FUS_C, flipX, flipY);
-    emblemClearSpace(ctx, q, 0.755, side === 0 ? 0.252 : 0.748, side === 1);
+    halo(ctx, id, 'emblem', 0.755, side === 0 ? 0.252 : 0.748, 4.9, 2.45, FUS_L, FUS_C, flipX, flipY, q.b, 0.2);
     drawMark(ctx, id, 'emblem', 0.755, side === 0 ? 0.252 : 0.748, 4.9, 2.45, FUS_L, FUS_C, flipX, flipY);
   });
   [0, 1].forEach(v => drawMark(ctx, id, 'emblem', 0.25, v, 2.6, 1.9, FUS_L, FUS_C, false, false));
@@ -337,12 +339,9 @@ function tail(ctx, r, name) {
     if (q.coverage === 'pattern') { for (let k = -3; k < 8; k++) polygon(ctx, q.t, [[0, k * 0.22], [1, k * 0.22 + 0.2], [1, k * 0.22 + 0.3], [0, k * 0.22 + 0.1]]); }
     else if (q.style === 'confetti') { polygon(ctx, q.s, [[0, 0], [0.7, 0], [0, 0.8]]); polygon(ctx, q.m, [[1, 0.25], [1, 1], [0.2, 1]]); polygon(ctx, q.detail, [[0.55, 0], [1, 0], [1, 0.22], [0.3, 0.8]]); }
     else { ctx.save(); if (!left) { ctx.translate(1, 0); ctx.scale(-1, 1); } polygon(ctx, q.t, [[0, 0], [0.085, 0], [0.15, 0.68], [0.82, 1], [0, 1]]); polygon(ctx, q.s, [[0, 0.67], [0.075, 0.65], [0.92, 1], [0.72, 1]]); ctx.restore(); }
-    if (q.coverage === 'full' || q.coverage === 'pattern') {
-      const hw = fit.maxMetres[0] / 15.2 + 0.035, hh = fit.maxMetres[1] / 13.2 + 0.03, [cx, cy] = fit.center;
-      polygon(ctx, q.b, [[cx - hw, cy - hh], [cx + hw * 0.88, cy - hh], [cx + hw, cy + hh], [cx - hw * 0.88, cy + hh]]);
-    }
   }
   const p = descriptor(name);
+  if (has && q.round !== 2 && (q.coverage === 'full' || q.coverage === 'pattern')) halo(ctx, id, 'emblem', fit.center[0], fit.center[1], fit.maxMetres[0], fit.maxMetres[1], p.physicalW, p.physicalH, true, false, q.b, 0.17);
   if (has) drawMark(ctx, id, 'emblem', fit.center[0], fit.center[1], fit.maxMetres[0], fit.maxMetres[1], p.physicalW, p.physicalH, true, false);   // הצי: הפוך אופקית
 }
 
@@ -360,9 +359,9 @@ function lifting(ctx, q, name) {
 function engine(ctx, r) {
   const q = r.q, id = r.id, r2 = q.round === 2;
   ctx.fillStyle = r2 ? q.b : q.coverageBase || q.b; ctx.fillRect(0, 0, 1, 1);
-  if (!r2) {   // סבב 3: פסי זברה על המנוע, ושני לוחות בצבע הבסיס מתחת לסמלים
+  if (!r2) {   // סבב 3: פסי זברה על המנוע, והילה בצבע הבסיס סביב הסמלים
     if (q.style === 'zebrano') for (let k = -2; k < 8; k++) polygon(ctx, q.t, [[k * 0.24, 0], [k * 0.24 + 0.1, 0], [k * 0.24 + 0.45, 1], [k * 0.24 + 0.35, 1]]);
-    ctx.fillStyle = q.b; ctx.fillRect(0.16, 0.11, 0.43, 0.28); ctx.fillRect(0.16, 0.61, 0.43, 0.28);
+    halo(ctx, id, 'emblem', 0.37, 0.25, 1.8, 1.55, 4.9, 6.8, true, false, q.b, 0.1); halo(ctx, id, 'emblem', 0.37, 0.75, 1.8, 1.55, 4.9, 6.8, false, true, q.b, 0.1);
   }
   ctx.fillStyle = q.eng; ctx.fillRect(0.7, 0, 0.3, 1); ctx.fillStyle = q.s; ctx.fillRect(0.665, 0, 0.025, 1);
   ctx.fillStyle = '#b9c7cf'; ctx.fillRect(0, 0, 0.05, 1);

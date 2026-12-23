@@ -17,7 +17,7 @@ const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const Q = arg('--q', 'low');
 const TIMES = String(arg('--t', '12')).split(',').map(Number);
 const OUT = path.resolve(arg('--out', '/tmp/tc3d-ingame'));
-const SCENES = ['street', 'player', 'police', 'seat', 'port', 'boats', 'airport', 'train'];
+const SCENES = ['street', 'player', 'police', 'seat', 'port', 'boats', 'airport', 'train', 'service', 'bus', 'square'];
 const ONLY = arg('--only', null)?.split(',').map((s) => (s === 'taxi' ? 'street' : s));
 const bad = (ONLY || []).filter((s) => !SCENES.includes(s));
 if (bad.length) { console.error('סצנות לא מוכרות: ' + bad.join(', ') + ' · קיימות: ' + SCENES.join(', ')); process.exit(2); }
@@ -123,6 +123,34 @@ const SCENE = {
     window.__plane = parked[0] || planes[0];
     return ['airport_near', 'airport_far'];
   },
+  // כבאיות ואמבולנסים ברחוב, ואז תקריב לגלגלים
+  async service() {
+    const H = window.__H;
+    await H.playerAt(0, -30);
+    H.Tr().clearArea(...H.at(80), 200);
+    H.spawn('firetruck', 22, 2.6); H.spawn('ambulance', 21, -2.9, true); H.spawn('pumper', 35, -2.9, true); H.spawn('boxamb', 36, 2.6);
+    H.spawn('firetruck', 62, -2.9, true); H.spawn('ambulance', 60, 2.6); H.spawn('pumper', 92, 2.6); H.spawn('taxi', 50, 2.6);
+    return ['service', 'service_side', 'service_wheels'];
+  },
+  // רכבים על הריצוף של כיכר העיר (הגלגלים לא נחתכים ברצפה)
+  async square() {
+    const H = window.__H;
+    H.P().teleport(1930, 1740, 0); await H.run(60);
+    for (const [t, x, z, h] of [['taxi', 1957, 1700, 1.2], ['police', 1961, 1704, 1.2], ['delivan', 1952, 1705, 1.2]]) { const id = H.V().spawn(t, { x, z, heading: h }, { driver: 'ai' }); H.V().setControls(id, { throttle: 0, brake: 1, steer: 0, handbrake: 1 }); }
+    H.cam({ x: 1961, y: H.ground(1961, 1711) + 1.5, z: 1711, lx: 1957, ly: H.ground(1957, 1702) + 0.5, lz: 1702, fov: 60 });
+    return ['square'];
+  },
+  // אוטובוסים עם פרסומת, מהצד ומאחור
+  async bus() {
+    const H = window.__H;
+    await H.playerAt(0, -30);
+    H.Tr().clearArea(...H.at(80), 200);
+    for (let k = 1; k < 5; k++) H.spawn('bus', 24 + k * 15, 2.6);
+    H.spawn('bus', 9, 2.6);
+    H.spawn('bus', 24, -2.9, true); H.spawn('truck', 40, -2.9, true);
+    await H.run(240, 4);
+    return ['bus_side', 'bus_left', 'bus_truck', 'bus_rear'];
+  },
   async train() {
     const H = window.__H;
     const tr = () => H.T.state().traffic.transit.trains;
@@ -139,6 +167,14 @@ const SCENE = {
 // מצלמות לצילומים שתלויים במצב העולם (רצות בעמוד לפני כל צילום)
 async function aim(name) {
   const H = window.__H;
+  const look = (a, s, y, la, ls, ly, fov) => { const [x, z] = H.at(a, s), [lx, lz] = H.at(la, ls); H.cam({ x, y: H.ground(x, z) + y, z, lx, ly: H.ground(lx, lz) + ly, lz, fov }); };
+  if (name === 'service') look(8, 0, 2.6, 30, 0, 1.4, 58);
+  if (name === 'service_side') look(27, -9.5, 2.2, 22, 2, 1.7, 60);
+  if (name === 'service_wheels') look(16.2, -0.6, 1.1, 19.5, 2.2, 0.6, 50);
+  if (name === 'bus_side') look(27, -10, 2.4, 23, 2, 1.6, 64);
+  if (name === 'bus_left') look(22, 11, 2.6, 22, -2.9, 1.6, 60);
+  if (name === 'bus_truck') look(43, -10, 2.2, 40, -2, 1.7, 60);
+  if (name === 'bus_rear') look(6, -2.6, 2.4, 30, 2, 1.6, 55);
   const car = (k) => H.R().scene().getObjectByName(`train-${window.__train}-${k}`);
   if (name === 'port_near' || name === 'port_wide') {
     const s = window.__ship;

@@ -806,6 +806,16 @@ function extraFeat(S, info, B, glows, sf, h) {
   }
 }
 
+// מגן דוד אדום (קו, שני משולשים): at(x, y) → נקודה על הפח; r — רדיוס במטרים. 12 משולשים
+function magenDavid(B, at, r, off, n) {
+  const a = fixed('#d3141c'), k = 0.7;
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) {
+    const p = (j, q) => { const t = (j / 3) * Math.PI * 2; return [Math.sin(t) * r * q, s * Math.cos(t) * r * q]; };
+    const A = p(i, 1), Bq = p(i + 1, 1), C = p(i, k), D = p(i + 1, k);
+    patch(B, (u, v) => at(lerp(lerp(A[0], Bq[0], u), lerp(C[0], D[0], u), v), lerp(lerp(A[1], Bq[1], u), lerp(C[1], D[1], u), v)), 1, 1, off + (s > 0 ? 0 : 0.0006), a, n);
+  }
+}
+
 // r4-gfx: פסי הצבע של רכבי השירות — בשיידר של הצבע (LOOK.bands → uLivB/uLivC): חדים בכל מרחק, נחתכים נקי בקשתות ובחלונות,
 // ובלי משולשים. { y0, y1, z0, z1 (מקומי), c, mode: 0 אחיד · 1 משבצות מונית · 2 שברון צהוב־שחור }
 export function liveryBands(S, info) {
@@ -814,7 +824,7 @@ export function liveryBands(S, info) {
   if (lv === 'police') return [at(b - 0.33, b - 0.14, '#1f4fa8'), at(b - 0.385, b - 0.355, '#1f4fa8'), at(gc - 0.1, gc + 0.09, '#1f4fa8')];
   if (lv === 'ambulance') return [at(b - 0.3, b - 0.1, '#d02a2a'), at(b - 0.36, b - 0.33, '#d02a2a')];
   if (lv === 'taxi') return [at(b - 0.2, b - 0.07, '#f1f1ee', 1, S.k0 - h - 0.55, S.k3 - h + 0.25), at(gc - 0.1, gc + 0.1, '#17181a')];
-  if (lv === 'fire') return [at(1.0, 1.16, '#f1f1ee'), at(0.5, 0.68, '#f1f1ee', 2)];
+  if (lv === 'fire') { const z = truckPlan(info).z0 - 0.06; return [at(1.0, 1.16, '#f1f1ee', 0, A0, z), at(0.5, 0.68, '#f1f1ee', 2, A0, z)]; } // הקבינה בלבד — למרכב פסים משלו
   if (lv === 'bus') return [at(0.5, 0.62, '#f1f1ee')];
   if (lv === 'deliv') return [at(b - 0.15, b - 0.02, '#E06A1A'), at(gc + 0.3, gc + 0.38, '#E06A1A')];
   if (lv === 'svc') return [at(gc + 0.3, gc + 0.46, '#f5c400', 2), at(b - 0.09, b - 0.02, '#f5c400')];
@@ -830,7 +840,13 @@ function decals(S, info, B, sf, coarse) {
   };
   const mid = fd ? (fd[0] + fd[1]) / 2 : 1;
   if (lv === 'police') put('police', mid + 0.35, b - 0.33, 0.78, 0.19);
-  if (lv === 'ambulance') put('ambulance', L * 0.62, b - 0.3, 0.84, 0.2);
+  if (lv === 'ambulance' && info.kind === 'car') {
+    const e = coarse ? 0.012 : 0.005;
+    if (info.id !== 'turbo_ambulance') for (const sx of [-1, 1]) {
+      magenDavid(B.shell, (x, y) => sf.S(L * 0.72 + x, b + 0.5 + y, sx), 0.42, e, [sx, 0, 0]);
+    }
+    put('ambulance', L * (info.id === 'turbo_ambulance' ? 0.62 : 0.49), info.id === 'turbo_ambulance' ? b - 0.3 : b + 0.36, info.id === 'turbo_ambulance' ? 0.84 : 1.12, info.id === 'turbo_ambulance' ? 0.2 : 0.28);
+  }
   if (lv === 'taxi') put('taxi', mid + 0.1, b - 0.45, 0.56, 0.15);
   if (lv === 'deliv') put('deliv', L * 0.62, b - 0.4, 0.9, 0.2);
   if (lv === 'svc') put('svc', L * 0.62, b - 0.36, 0.9, 0.2);
@@ -969,7 +985,16 @@ export function lodTrim(S, info, B, glows, level) {
 }
 // שלטי טורבו על התיבה של המשאית (צדדים ואחור) / על דלתות הגרר — באטלס הלוחיות
 export function truckSigns(info, B, level) {
-  if (info.livery !== 'turbo') return;
+  const lv = info.livery;
+  if (lv === 'fire' || (lv === 'ambulance' && info.kind === 'truck')) {
+    const { z0, z1, W, fb, top } = truckPlan(info), zm = (z0 + z1) / 2, B2 = B.shell;
+    const sign = (name, zc, y0, w, h) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * (W / 2 + 0.012), y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
+    if (lv === 'fire') { sign('fire', zm, top - 0.43, 1.52, 0.38); return; }
+    for (const sx of [-1, 1]) magenDavid(B2, (x, y) => [sx * (W / 2 + 0.012), fb + 1.32 + y, lerp(z0, z1, 0.785) + x], 0.4, 0.001, [sx, 0, 0]);
+    sign('ambulance', lerp(z0, z1, 0.36), fb + 0.8, 1.2, 0.3);
+    return;
+  }
+  if (lv !== 'turbo') return;
   const dm = info.d, L = dm.L, feat = new Set(info.ds.feat || []), at = { c: [1, 1, 1], mr: [0, 0.4], g: 10 };
   const z0 = dm.hood + dm.ws + dm.roof + 0.1 - L / 2 + 0.08, z1 = L / 2 - 0.02;
   const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
@@ -1196,7 +1221,7 @@ function fireBody(p, info, B, feat, tailLight) {
   for (const sx of SIDES) {
     const x = sx * (W / 2 + 0.003);
     for (const [a, b, y0] of bays) {
-      const y1 = top - 0.24, zc = (a + b) / 2, w = b - a;
+      const y1 = top - 0.46, zc = (a + b) / 2, w = b - a;
       if (w < 0.3) continue;
       D.cbox(sx * (W / 2 - 0.012), (y0 + y1) / 2, zc, 0.05, y1 - y0, w, 0.015, TK.frameD);
       const n = Math.max(5, Math.round((y1 - y0) / 0.13)), sh = (y1 - y0 - 0.1) / n;
@@ -1353,7 +1378,7 @@ export function truckBackLod(info, B, glows, level) {
     const fire = feat.has('ladder') || feat.has('shutters'), amb = info.livery === 'ambulance', lo = dm.gc + 0.2;
     P.box(0, (fb + top) / 2, zm, W, top - fb, len, fire ? paint : TK.box);
     if (fire) {
-      const ga = zr - r - 0.13, gb = zr + r + 0.13, y0 = lo + 0.3, y1 = top - 0.24;
+      const ga = zr - r - 0.13, gb = zr + r + 0.13, y0 = lo + 0.3, y1 = top - 0.46;
       P.box(0, (lo + fb) / 2, (z0 + ga) / 2, W, fb - lo, ga - z0, paintD); P.box(0, (lo + fb) / 2, (gb + z1) / 2, W, fb - lo, z1 - gb, paintD);
       const zc = z0 + 0.12 + (ga - z0 - 0.24) * 0.5;
       for (const sx of SIDES) for (const [a, b, y] of [[z0 + 0.12, zc, y0], [zc + 0.1, ga - 0.06, y0], [ga + 0.06, gb - 0.06, fb + 0.3], [gb + 0.06, z1 - 0.12, y0]]) sideQuad(P, sx * (W / 2 + 0.01), a, b, y, y1, alu);
