@@ -802,15 +802,15 @@ function buildOne(b, env) {
 function pilotisFloor(g, gf, ring, y0, gH, base, seed, streetWall) {
   const n = ring.length;
   const inner = offsetRing(ring, -1.5);
-  const plaster = mixCol(base, [0.62, 0.6, 0.57], 0.3), back = mixCol(base, [0.36, 0.35, 0.34], 0.5);
+  const plaster = mixCol(base, [0.62, 0.6, 0.57], 0.3), back = mixCol(base, [0.42, 0.37, 0.30], 0.45).map((x) => (Math.floor(x * 255) + 0.5) / 255);
   const y1 = y0 + gH;
   for (let i = 0; i < n; i++) {
     const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
     const lobby = i === streetWall || i === (streetWall + 2) % n;
-    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 20] : [K.PLAIN, 0, 3, 0];
+    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 20] : [K.PUNCHED, seed + i * 13 + 5, gH, 22.36];   // r4: חיפוי אבן, חלונות קטנים ודלת מחסן — לא קיר חלק
     const cc = lobby ? col('#3A4A56') : back;
-    wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
-    wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
+    wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / (lobby ? 1.8 : 3.4))), cc, par);
+    wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / (lobby ? 1.8 : 3.4))), cc, par);
     // תקרת הקומה (פונה למטה) בין הקיר החיצוני לפנימי
     const o0 = ring[i], o1 = ring[(i + 1) % n];
     quadDir(g, [o0[0], y1, o0[1]], [o1[0], y1, o1[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], false, mixCol(base, [0.5, 0.5, 0.5], 0.35), [K.PLAIN, 0, 3, 0]);
@@ -838,6 +838,24 @@ function pilotisCols(g, ring, y0, gH, base) {
       const t = j / k, px = o0[0] + (o1[0] - o0[0]) * t - nx * 0.35, pz = o0[1] + (o1[1] - o0[1]) * t - nz * 0.35;
       g.box(px, y0, pz, 0.55, 0.55, gH, Math.atan2(uz, ux), plaster, [K.PLAIN, 0, 3, 0], { noTop: true });
     }
+  }
+}
+// r4: תיבות דואר ליד הלובי, ספסל אבן ועציץ מתחת לקומת העמודים (פרטים — מקרוב)
+function pilotisStuff(g, ring, y0, streetWall) {
+  const inner = offsetRing(ring, -1.5), n = ring.length;
+  for (const i of [streetWall, (streetWall + 1) % n]) {
+    if (i < 0) continue;
+    const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
+    if (L < 7) continue;
+    const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux, ang = Math.atan2(uz, ux);
+    const P = (u, v) => [a[0] + ux * u + nx * v, a[1] + uz * u + nz * v];
+    const m0 = P(L * 0.72, 0.16), m1 = P(L * 0.72 + 1.9, 0.16);
+    wall(g, P(L * 0.72 - 0.08, 0.1), P(L * 0.72 + 1.98, 0.1), y0 + 0.75, y0 + 1.85, 0, 1.1, 1, col('#3A2A1E'), [K.PLAIN, 0, 3, 0]);
+    wall(g, m0, m1, y0 + 0.83, y0 + 1.77, 0, 0.94, 6, col('#A9AEB2'), [K.CURTAIN, 3, 0.235, 0]);
+    const s = P(L * 0.2, 0.5), t = P(L * 0.2 + 1.7, 0.5);
+    g.box(s[0], y0, s[1], 1.8, 0.45, 0.45, ang, col('#B9AE9A'), [K.PLAIN, 0, 3, 0]);
+    g.box(t[0], y0, t[1], 0.6, 0.6, 0.55, ang, col('#8A5A3C'), [K.PLAIN, 0, 3, 0], { noTop: true });
+    g.cyl(t[0], y0 + 0.5, t[1], 0.42, 0.1, 0.9, 5, col('#4E7A3A'), [K.PLAIN, 0, 3, 0], { noTop: true });
   }
 }
 // תחתית הבליטה של גג רעפים (בין קו הקיר לקצה הגג) — כהה; בגמלון רק בצלעות הארוכות
@@ -1062,7 +1080,7 @@ function details(g, info, env) {
   if (info.lantern) for (const L of info.lantern) wallLantern(g, L);
   // תחתית הבליטה של הגג (מרזב) — רק מקרוב
   if (info.eave) eaves(g, ringTop, top, info.eave.tc, info.eave.gable);
-  if (A.pilotis) pilotisCols(g, ring, y0, gH, base);
+  if (A.pilotis) { pilotisCols(g, ring, y0, gH, base); pilotisStuff(g, ring, y0, streetWall); }
   // פרגולה ליד חדר היציאה לגג (בתים מודרניים) וארובה בבתים עם רעפים
   const rY = info.roofY != null ? info.roofY : top;
   if (b.style === 'house' && roof === 'flat' && A.roofRoom && hash1(b.id * 151 + 3) < 0.5) pergola(g, ringTop, rY, seed);
