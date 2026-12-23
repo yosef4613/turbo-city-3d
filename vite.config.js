@@ -69,6 +69,38 @@ function scrubPlugin() {
   };
 }
 
+// r4-stall-gc: הקצאות בתוך three בכל ציור (WebGLUniforms, ‏~80 ק"ב לצעד ב-high). gl.uniform3f(addr, v.x, v.y, v.z) — כל מספר עשרוני
+// שעובר לפונקציה של הדפדפן נעטף באובייקט, והמטמון של כל אחיד הוא מערך JS כללי (כל כתיבה לתוכו — עוד אובייקט). כאן: אותה קריאה
+// עם Float32Array קבוע אחד, והמטמון של אחידים עשרוניים — Float64Array (מתחיל ב-NaN: ההשוואה הראשונה תמיד "שונה", כמו מערך ריק).
+// אותם ערכים בדיוק. three בגרסה קבועה; אם הקוד שלו משתנה — הבנייה נכשלת כאן בקול ולא בשקט.
+function threeAllocPlugin() {
+  const RX = /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/;
+  const swaps = [
+    [/gl\.uniform2f\( this\.addr, v\.x, v\.y \);/g, 1, 'tcU2[ 0 ] = v.x; tcU2[ 1 ] = v.y; gl.uniform2fv( this.addr, tcU2 );'],
+    [/gl\.uniform3f\( this\.addr, v\.x, v\.y, v\.z \);/g, 1, 'tcU3[ 0 ] = v.x; tcU3[ 1 ] = v.y; tcU3[ 2 ] = v.z; gl.uniform3fv( this.addr, tcU3 );'],
+    [/gl\.uniform3f\( this\.addr, v\.r, v\.g, v\.b \);/g, 1, 'tcU3[ 0 ] = v.r; tcU3[ 1 ] = v.g; tcU3[ 2 ] = v.b; gl.uniform3fv( this.addr, tcU3 );'],
+    [/gl\.uniform4f\( this\.addr, v\.x, v\.y, v\.z, v\.w \);/g, 1, 'tcU4[ 0 ] = v.x; tcU4[ 1 ] = v.y; tcU4[ 2 ] = v.z; tcU4[ 3 ] = v.w; gl.uniform4fv( this.addr, tcU4 );'],
+    [/(class SingleUniform \{\s*constructor\( id, activeInfo, addr \) \{\s*this\.id = id;\s*this\.addr = addr;\s*)this\.cache = \[\];/g, 1, '$1this.cache = tcUniformCache( activeInfo.type );'],
+  ];
+  const HEAD = `
+const tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 );
+const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
+function tcUniformCache( type ) { const n = tcFloatLen[ type ]; return n ? new Float64Array( n ).fill( NaN ) : []; }
+`;
+  return {
+    name: 'tc3d-three-alloc',
+    transform(code, id) {
+      if (!RX.test(id)) return null;
+      for (const [rx, n, to] of swaps) {
+        const hits = (code.match(rx) || []).length;
+        if (hits !== n) this.error(`threeAllocPlugin: ${rx} נמצא ${hits} פעמים במקום ${n} — הגרסה של three השתנתה?`);
+        code = code.replace(rx, to);
+      }
+      return { code: code + HEAD, map: null };
+    },
+  };
+}
+
 // hls.js (השידור החי): מילים שהסינון מסמן בתוך שמות של הספרייה (updating, remuxVideo, rollover…) — אחרי הכיווץ, בקובץ של hls בלבד,
 // אות אחת בכל מילה נכתבת כ-‎\uXXXX‎. ב-JS זה אותו שם בדיוק (מזהה, שם תכונה, מחרוזת, תבנית או ביטוי רגולרי) — לא משנה התנהגות.
 const HLS_SCRUB = [
@@ -93,7 +125,7 @@ function hlsScrubPlugin() {
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), scrubPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
   worker: { format: 'es' },
   server: { port: 5173, strictPort: false },
@@ -128,15 +160,16 @@ export default defineConfig({
             // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
             // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
             { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
-            // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
-            { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
+            // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
+            // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
+            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6 },
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע והגשר משותפים לצללית הרחוקה (city)
             { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge)/, priority: 6 },
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },
-            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance\.js)(?![^\\/]*\.place\.js)[^\\/]+\.js$/, priority: 7 },
+            { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance\.js)(?![^\\/]*(?:\.place|_exterior|_plan)\.js)[^\\/]+\.js$/, priority: 7 }, // *_exterior / *_plan נטענים עם העיר ולא עם החדר (אחרת הקובץ רץ לפני materials.js והמשחק לא עולה)
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
