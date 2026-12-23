@@ -94,7 +94,7 @@ for (const id of todo) {
       await page.evaluate(() => { const T = window.__TC3D; T.api('home').exit(); T.step(3); });
     } else if (id === 'neighbor') {
       await page.evaluate(async () => { const T = window.__TC3D, H = T.api('home'); H.neighbor.enter(); T.step(3); await new Promise((r) => setTimeout(r, 900)); T.step(3); });
-      for (const [n, x, z, yaw, lv] of [['entry', null], ['living', -7.3, 0.89, -P / 2, 'basement'], ['mid', -3.9, 0.35, P / 2, 'basement'], ['ground', -1.4, 0.4, P / 2, 'ground'], ['ground2', -1.4, 0.4, -P / 2, 'ground']]) {
+      for (const [n, x, z, yaw, lv] of [['entry', null], ['living', -6.3, 0.89, P / 2, 'basement'], ['mid', -3.9, 0.35, P / 2, 'basement'], ['ground', -1.4, 0.4, P / 2, 'ground'], ['ground2', -1.4, 0.4, -P / 2, 'ground']]) {
         await page.evaluate(async ([x, z, yaw, lv]) => { const H = window.__TC3D.api('home'); if (x != null) H.walkTo(x, z, yaw, lv); await window.__settle(H.view); }, [x, z, yaw, lv]); await snap('neighbor_' + n);
       }
       await page.evaluate(() => { const T = window.__TC3D; T.api('home').exit(); T.step(3); });

@@ -59,6 +59,7 @@ for (const id of await page.evaluate(() => Object.keys(window.__W.places))) {
     const r = await page.evaluate(([i, t]) => window.__W.run(i, t), [id, TIMES]);
     ok(`${id}: נכנסים ויוצאים בהליכה ${TIMES} פעמים`, r.in === TIMES && r.out === TIMES && !r.bounced, `${r.in}/${r.out}, חזרות ${r.bounced} ${r.log.join(' · ')} (${((Date.now() - t0) / 1000).toFixed(0)} שנ')`);
     ok(`${id}: F ליד הדלת לא מכניס, ואחרי היציאה הגב למבנה`, !r.fIn && r.away > 0.7, `F ${r.fIn}, כיוון ${r.away}`);
+    if (arg('shots', '')) await page.screenshot({ path: path.join(arg('shots', ''), 'out_' + id + '.jpg'), type: 'jpeg', quality: 80 });
   } catch (e) { ok(id, false, e.message.slice(0, 200)); }
 }
 ok('אין שגיאות', errors.length === 0, errors.slice(0, 3).join(' | '));
