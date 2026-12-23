@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle, angleLerp, headingOf } from '../../../core/util.js';
 import { buildNpc, setNpcFill } from './build.js';
+import { takePrebuilt } from '../../../core/prebuild.js';
 import { prebuildNpc, takeNpc } from './pool.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
@@ -889,7 +890,7 @@ export function createNpc(ctx) {
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה
       try {
-        warm = buildNpc({}, { lods: [0] });
+        warm = buildNpc({}, { lods: [0], ...(await takePrebuilt('npc.all#warm')) }); // הרשת והפנים — מה-Worker (core/main.js)
         warm.root.position.set(0, -500, 0);
         warm.root.frustumCulled = true;
         root.add(warm.root);

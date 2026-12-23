@@ -155,8 +155,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   // weights — משקל לכל מערכת בפס ההתקדמות (זמן הטעינה שלה בפעם הקודמת, מ"ש); בלי — משקל שווה.
   // בין מערכת למערכת — הפסקה קצרה לציור (רק אחרי מערכת שלקחה זמן), כדי שהפס באמת יזוז על המסך.
-  // after(id) — אחרי כל מערכת שעלתה (main.js: הגשת החומרים שלה לקומפילציה)
-  async function initAll(onProgress, weights = null, after = null) {
+  async function initAll(onProgress, weights = null) {
     const W = (id) => Math.max(20, (weights && weights[id]) || 200);
     const total = order.reduce((a, d) => a + W(d.id), 0);
     let done = 0, tYield = now();
@@ -187,10 +186,10 @@ export function createSystems({ registry, bus, makeCtx, params }) {
           await toFallback(e, 'init', err);
         }
       }
+      for (const x of entries.values()) if (x.impl && typeof x.impl.prewarmPart === 'function') x.impl.prewarmPart(d.id); // render, ‏?epart=1
       e.initMs = now() - tInit; // זמן הטעינה של המערכת (לדוח האבחון)
       e.initHeapMB = heap0 >= 0 ? Math.round((heapNow() - heap0) / 1048576) : null;
       done += W(d.id);
-      if (after) { try { await after(d.id); } catch (err) { console.warn(`[מערכת ${d.id}] אחרי ההפעלה`, err && err.message); } }
     }
     onProgress && onProgress(1, null);
   }

@@ -15,6 +15,7 @@ import { K } from './materials.js';
 import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
+import { SHOW } from './street/parked_kinds.js';
 import { PORT } from '../../shared/portstate.js';
 import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
@@ -186,7 +187,6 @@ export function* buildLandmarksSteps(world, env) {
     if (o.D !== 0) canopy(F, s - w / 2 - 0.8, s + w / 2 + 0.8, o.D || 3, F.y0 + h + 0.05, 0.45, o.canopy || colr, o);
   }
   // אולם תצוגה שרואים מהרחוב: רצפה, קיר אחורי עם פס אור, תקרה מוארת, עמודוני חזית דקים, במות ורכבים. הצבע והאור אפויים (INDOOR), ~230 משולשים
-  const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['hatch', '#E0A020']];
   let showN = 0;
   function vitrine(F, s0, s1, h, top, deep = 6) {
     const g = F.g, y0 = F.y0, IN = [K.INDOOR, 0, 3, 0], p = (s, d, y) => at3(F.P(s, d), y), w = s1 - s0, n = Math.max(2, Math.round(w / 3.7));

@@ -314,7 +314,7 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      material = createGroundMaterial(masks, await takePrebuilt('world.ground'));
+      material = createGroundMaterial(masks, await takePrebuilt('world.ground')); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
       terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });

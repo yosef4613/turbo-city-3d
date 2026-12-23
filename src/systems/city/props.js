@@ -3,12 +3,13 @@
 // סבב 4 (מהירות 45): כל התפאורה הקרובה (פנסים, רמזורים, ספסלים, פחים, ברזים, תמרורים) — רשת "שליפה" אחת (pull.js):
 // קריאת ציור אחת + אחת במעבר הצל (רק הפנסים והרמזורים הקרובים), במקום 13 + 5.
 import * as THREE from 'three';
-import { Geo, col, hash1 } from './geo.js';
+import { col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H, placeClear } from './roads.js';
-import { partOf, PullSet } from './pull.js';
-import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
+import { PullSet } from './pull.js';
+import { ATLAS, CELL as TILE, drawAtlas } from './street/furniture_kinds.js';
+import { buildPart } from './street/kinds_job.js';
 import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
@@ -83,8 +84,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // (סבב 4 · מהירות 45: קודם 13 רשתות — עמוד וראש לכל סוג פנס, עמוד/זרוע/ראש/עדשות לרמזור, ספסל, פח, ברז, תמרור ופניו)
   // הרישום המשותף (env.pull): גם העגורנים בנמל והשרוולים בשדה התעופה נרשמים בו (נבנו לפני התפאורה); כאן — finish
   const set = env.pull || (env.pull = new PullSet());
-  const kindOf = (key, mk) => set.kindOf(key, mk);
-  const P = (fn, uvFn) => { const g = new Geo(); fn(g); const geo = g.build(); const a = partOf(geo, uvFn, WHITE_UV); geo.dispose(); return a; };
+  // דגם שכבר נבנה ב-Worker (env.kinds) — נלקח מוכן; אחרת נבנה כאן
+  const kindOf = (key, mk) => set.kindOf(key, env.kinds && env.kinds[key] ? () => env.kinds[key] : mk);
+  const P = buildPart;
   // הדגמים של הפנסים והרמזורים — street/poles.js
   const K_MODERN = kindOf('lamp-modern', () => [P(lampModern)]);
   const K_CLASSIC = kindOf('lamp-classic', () => [P(lampClassic)]);

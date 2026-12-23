@@ -32,10 +32,9 @@ function depthSig(o, m, g) {
 }
 
 // בובות העומק: אחת לכל צירוף. ‏skip(o) — מטיל שלא מצויר אף פעם במעבר הצל (בלי ביטי שכבות)
-function depthProxies(scene, skip) {
+function depthProxies(scene, skip, sigs = new Set()) {
   const root = new THREE.Object3D();
   root.userData.tcProxy = true; // variants: לא לסרוק (ה-userData וה-layers של הבובה — של הרשת האמיתית)
-  const sigs = new Set();
   scene.traverse((o) => {
     if (!o.castShadow || !o.isMesh || !o.geometry || skip(o)) return;
     for (const m of [].concat(o.material || [])) {
@@ -148,12 +147,21 @@ export function warmDraw({ renderer, scene, camera, post, limit = Infinity }) {
 }
 
 // כל מה שמצויר מתחת ל-obj, בלי האורות שלו (compile מוסיף את האורות של הסצנה, ושל אובייקט שכבר בתוכה — פעם שנייה)
+// פעם אחת לכל צירוף של חומר, סוג רשת ומאפייני גאומטריה — מה ש-three בונה ממנו את מפתח התוכנית (‎~1000 עצמים, ~350 חומרים:
+// לכל אחד הוא מחשב מחדש את כל הפרמטרים, פעמיים בעלייה)
+function drawSig(o, m) {
+  const g = o.geometry || {}, A = g.attributes || {}, M = g.morphAttributes || {};
+  return m.id + (o.isInstancedMesh ? 'I' + (o.instanceColor ? 'C' : '') + (o.morphTexture ? 'm' : '') : '') + (o.isBatchedMesh ? 'B' + (o._colorsTexture ? 'C' : '') : '')
+    + (o.isSkinnedMesh ? 'S' : '') + (o.isMesh ? '' : o.type) + (o.receiveShadow ? 'r' : '') + '|' + Object.keys(A).join() + (A.color ? A.color.itemSize : '')
+    + (M.position ? 'p' + M.position.length : '') + (M.normal ? 'n' + M.normal.length : '') + (M.color ? 'c' + M.color.length : '');
+}
 // pick(o) — רק מי שעובר (בלי — הכול)
-export function drawables(obj, pick = null) {
+export function drawables(obj, pick = null, seen = new Set()) {
   const root = new THREE.Object3D();
   root.userData.tcProxy = true;
   obj.traverse((o) => {
-    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || (pick && !pick(o))) return;
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material || (pick && !pick(o))) return;
+    if (!Array.isArray(o.material)) { const k = drawSig(o, o.material); if (seen.has(k)) return; seen.add(k); }
     const p = meshProxy(o);
     p.children = []; p.parent = null;
     root.children.push(p);
@@ -162,20 +170,12 @@ export function drawables(obj, pick = null) {
 }
 
 // משלב אחד לשני: כמה תוכניות נוספו
-export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false, pick = null, noPost = false, sliceMs = 30, part = false, lights = null }) {
+// part — הגשה חלקית בזמן שהמערכות עוד נבנות: { sent, depth — מה שכבר הוגש, lights() — מחזיקי מקום לאורות שיגיעו } (render/index.js)
+export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false, part = null, pick = null, noPost = false, sliceMs = 30 }) {
   const t0 = performance.now();
   const progs = () => (renderer.info.programs ? renderer.info.programs.length : 0);
   const n0 = progs();
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
-  // lights — מספר האורות הסופי של הסצנה ({point, spot}): מספר האורות הוא חלק ממפתח התוכנית, וחלקם נוצרים רק במערכות
-  // המאוחרות (רכב השחקן, משטרה, כבאות). בהגשה של חלק מהסצנה — אורות כבויים משלימים את החסר, אחרת הכול היה מתקמפל פעמיים
-  const extra = [];
-  if (lights) {
-    let np = 0, ns = 0;
-    scene.traverseVisible((o) => { if (o.isPointLight) np++; else if (o.isSpotLight) ns++; });
-    for (; np < lights.point; np++) extra.push(new THREE.PointLight(0xffffff, 0));
-    for (; ns < lights.spot; ns++) extra.push(new THREE.SpotLight(0xffffff, 0));
-  }
   const res = { ms: 0, programs: 0, scene: 0, depth: 0, post: 0, depthVariants: 0, parallel, notReady: 0, warmed: 0, warmMs: 0 };
   variants.scan(scene);
   variants.sync();
@@ -183,7 +183,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   // 1) ה-postfx: פריים דרך ה-composer כשהסצנה מוסתרת — מעברי המסך המלא בלבד (לקנבס, כמו בציור האמיתי). ראשון:
   //    הציור הזה "רואה" 0 אורות, ומעבר הצל של הפריים הבא מצויר עם מצב האורות של ה-setupLights הקודם (three קורא לו
   //    אחרי מעבר הצל) — הקומפילציות שאחריו (הסצנה, העומק) מחזירות את מצב האורות האמיתי.
-  if (post && !noPost && !part && typeof post.render === 'function') {
+  if (!part && post && !noPost && typeof post.render === 'function') {
     const np = progs();
     const vis = scene.visible;
     scene.visible = false;
@@ -203,8 +203,11 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
       root.children = all.slice(i, i + n);
       if (rt) renderer.setRenderTarget(rt);
       if (fogOff) scene.fog = null;
-      if (extra.length) scene.children.push(...extra);
-      try { renderer.compile(root, camera, scene); } finally { if (extra.length) scene.children.splice(scene.children.indexOf(extra[0]), extra.length); renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
+      const nc = scene.children.length, extra = part ? part.lights() : null; // אורות שעוד לא נוצרו — מחזיקי מקום, רק בזמן ההגשה
+      if (extra) scene.children.push(...extra);
+      try { renderer.compile(root, camera, scene); } finally {
+        if (extra) scene.children.length = nc;
+        renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
       i += n;
       const ms = performance.now() - t;
       n = Math.max(noPost ? 1 : 4, Math.min(400, Math.round(n * Math.min(4, sliceMs / Math.max(1, ms))))); // ~30 מ"ש לחתיכה
@@ -212,13 +215,12 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     }
   };
   // 2) הסצנה, ו-3) העומק (מעבר הצל: בלי ערפל, אותם אורות) — מוגשים יחד, וההמתנה אחת: הדרייבר מקמפל הכול במקביל
-  try { await submit(drawables(scene, pick), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
+  try { await submit(drawables(scene, pick, part ? part.sent : undefined), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
   const n1 = progs();
-  if (part) { res.programs = n1; return res; }
   res.scene = n1 - n0 - res.post;
   try {
     // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
-    const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0);
+    const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0, part ? part.depth : undefined);
     res.depthVariants = root.children.length;
     if (root.children.length) {
       // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר

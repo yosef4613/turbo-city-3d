@@ -4,7 +4,10 @@
 import { unpack } from './interior_pack.js';
 
 const TIMEOUT_MS = 20000, IDLE_MS = 45000;
-let W = null, dead = false, seq = 0, closeT = 0;
+// בעלייה — שניים (LANE: שורות אטלס המטוסים, ~1.5 שנ', בנפרד ממה שהעיר מחכה לו); אחר כך כמעט תמיד רק הראשון
+const Ws = [null, null];
+const LANE = (job) => (/^airport\./.test(job) && typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 1 : 0);
+let dead = false, seq = 0, closeT = 0;
 const waiting = new Map();
 export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
 
@@ -17,12 +20,13 @@ function fail(why) {
   if (dead) return;
   dead = true;
   console.warn('[פנים] ה-Worker נפל — בונים בחוט הראשי', why || '');
-  try { W && W.terminate(); } catch { /* */ }
-  W = null;
+  close();
   for (const j of [...waiting.values()]) j.main();
 }
-function worker() {
+function close() { for (let i = 0; i < Ws.length; i++) { try { if (Ws[i]) Ws[i].terminate(); } catch { /* */ } Ws[i] = null; } }
+function worker(lane) {
   if (dead || typeof Worker === 'undefined') return null;
+  let W = Ws[lane];
   if (W) return W;
   try { W = new Worker(new URL('./interior_worker.js', import.meta.url), { type: 'module' }); } catch (e) { dead = true; return null; }
   W.onerror = (e) => fail(e && e.message);
@@ -34,15 +38,15 @@ function worker() {
     if (m.ms > offloadStats.slowMs) { offloadStats.slowMs = m.ms; offloadStats.slow = j.job; }
     j.done(unpack(m.v));
   };
-  return W;
+  return (Ws[lane] = W);
 }
 function arm() {
   clearTimeout(closeT);
-  closeT = setTimeout(() => { if (W && !waiting.size) { W.terminate(); W = null; } }, IDLE_MS);
+  closeT = setTimeout(() => { if (!waiting.size) close(); }, IDLE_MS);
 }
 export function offload(job, args) {
   offloadStats.jobs++;
-  const w = worker();
+  const w = worker(LANE(job));
   if (!w) return onMain(job, args);
   clearTimeout(closeT);
   return new Promise((resolve, reject) => {

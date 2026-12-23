@@ -13,7 +13,7 @@ import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
 import { createSky, applySky } from './sky.js';
 import { installTone, uninstallTone, toneConst } from './tone.js';
-import { createWater, setNormalPixels } from './water.js';
+import { createWater, expectNormal, primeNormal } from './water.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { createWeatherState, createRain, createLightning, rainbowTarget, BOLT_T, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
@@ -467,6 +467,19 @@ export default function createRender() {
   // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
   // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
   let hold = 0;
+  // הגשה חלקית (prewarmPart): האורות של המשחק — הפנסים של השחקן והמסוק, ניידות (2) ואש. מערכת שמוסיפה אור קבוע לסצנה — לעדכן כאן
+  const LIGHTS = { PointLight: 3, SpotLight: 2 }, PART_AFTER = new Set(['world', 'city', 'player']);
+  let partP = null;
+  const partState = {
+    sent: new Set(), depth: new Set(),
+    lights() {
+      const n = { PointLight: LIGHTS.PointLight, SpotLight: LIGHTS.SpotLight }, out = [];
+      scene.traverseVisible((o) => { if (o.isLight && n[o.type] > 0) n[o.type]--; });
+      for (const k in n) for (; n[k] > 0; n[k]--) { const l = new THREE[k](0xffffff, 0); l.castShadow = false; out.push(l); }
+      return out;
+    },
+  };
+  let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
   // r5-cpu: במסך הטעינה מתקמפל רק מה שנראה בפריים הראשון. השאר (תפאורה של משימות, רכבל, רכבת, אפקטים של משטרה…) — ברקע אחרי
@@ -474,9 +487,6 @@ export default function createRender() {
   // בלי מסך פתיחה (‏?nomenu), במצב בדיקה, או בלי KHR_parallel_shader_compile — הכול במסך הטעינה, כמו קודם. ‏?split=0 — כבוי, ‏?split=1 — גם בלי התוסף (בדיקה: tests/review/split_check.mjs).
   let later = 0; // 0 — אין, 1 — מחכה למסך הפתיחה, 2 — רץ, 3 — נגמר
   let laterP = null, laterHold = false;
-  const LIGHTS = { point: 3, spot: 2 }; // כל האורות של הסצנה אחרי שכל המערכות עלו (police/fx, traffic/fire, vehicles) — נבדק ב-prewarm
-  const sentObj = new WeakSet(), parts = []; // submitPart
-  const partLoad = () => !(ctx.sync ?? ctx.test) && ctx.params.get('part') !== '0' && (ctx.params.get('part') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
   const splitLoad = () => !(ctx.sync ?? ctx.test) && !ctx.params.has('nomenu') && ctx.params.get('split') !== '0' && (ctx.params.get('split') === '1' || renderer.extensions.has('KHR_parallel_shader_compile'));
   const _ss = new THREE.Sphere();
   const shown = (o) => {
@@ -976,6 +986,9 @@ export default function createRender() {
       const rz = ldb && ctx.params.get('rz') !== '0' && hasClipControl();
       renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, reversedDepthBuffer: rz, logarithmicDepthBuffer: ldb && !rz });
       if (!renderer.capabilities.isWebGL2) throw new Error('נדרש WebGL2');
+      // הרחבה שמופעלת בפעם הראשונה מחכה לכל מה שכבר נשלח לכרטיס. three שואל על זו רק ב-BatchedMesh הראשון, באמצע הקומפילציות —
+      // שם החוט הראשי עמד 1–2.5 שנ'. כאן התור עוד ריק
+      renderer.extensions.has('WEBGL_multi_draw');
       // עומק הפוך: המצלמה מסומנת מההתחלה (three עושה את זה רק בציור הראשון — CSM כבר חישב את השכבות לפני כן)
       if (renderer.capabilities.reversedDepthBuffer) { camera._reversedDepth = true; camera.updateProjectionMatrix(); }
       {
@@ -1015,7 +1028,8 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      setNormalPixels(await takePrebuilt('render.waves'));
+      expectNormal();
+      normalP = takePrebuilt('water.normal').then(primeNormal);
       water = createWater({ quality, weak, refl: wrefl, lakes: 'later', sectors: ctx.params.get('wsec') !== '0' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
@@ -1213,34 +1227,32 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
-    // r5-cpu: מיד אחרי ה-init של כל מערכת (main.js) — החומרים שהיא הוסיפה נשלחים לקומפילציה, בלי להמתין. הדרייבר מקמפל בתהליך
-    // של הכרטיס בזמן שהמערכות הבאות נבנות, וההמתנה שבסוף הטעינה מתקצרת (במחשב אמיתי היא הייתה 25 מתוך 48 שניות). ‏?part=0 — כבוי.
-    async submitPart(id) {
-      if (!renderer || lost || !partLoad()) return;
-      const bare = water.bare;
-      const fresh = [];
-      scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !sentObj.has(o) && !(bare && o === water.mesh)) fresh.push(o); });
-      if (!fresh.length) return;
-      applyLighting();
-      camera.updateMatrixWorld();
-      const split = splitLoad(), take = new Set();
-      for (const o of fresh) if (!split || shown(o)) { take.add(o); sentObj.add(o); }
-      if (!take.size) return;
-      const n = renderer.info.programs.length;
-      await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: true, lights: LIGHTS, pick: (o) => take.has(o) });
-      parts.push([id, renderer.info.programs.length - n]);
-    },
     // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
+    // ‏?epart=1 (כבוי — ב-SwiftShader זה מאט; למדידה על כרטיס אמיתי): עוד לפני prewarmEarly, אחרי העולם, העיר והשחקן, מוגש מה שכבר
+    // נבנה, והכרטיס מקמפל בזמן שהחוט הראשי בונה את השאר. מפתח התוכנית תלוי במספר האורות, ולכן ההגשה רואה את מספרם הסופי (LIGHTS)
+    prewarmPart(id) {
+      if (ctx.params.get('epart') !== '1' || !PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return;
+      partP = (partP || Promise.resolve()).then(() => {
+        applyLighting();
+        camera.updateMatrixWorld();
+        shadows.update(shadowDir(), lightC, curLight.int);
+        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: partState, pick: splitLoad() ? shown : null });
+      }).catch((err) => ctx.warn('קומפילציה חלקית נכשלה', err && err.message));
+    },
     prewarmEarly() {
-      if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
-      applyLighting();
-      camera.updateMatrixWorld();
-      shadows.update(shadowDir(), lightC, curLight.int);
-      return (early = precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, pick: splitLoad() ? shown : null }));
+      return (early = (async () => {
+        if (partP) await partP;
+        if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
+        applyLighting();
+        camera.updateMatrixWorld();
+        shadows.update(shadowDir(), lightC, curLight.int);
+        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, pick: splitLoad() ? shown : null });
+      })());
     },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       if (early) await early.catch(() => null);
+      if (normalP) { await normalP; normalP = null; } // מפת הגלים (water.js)
       if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
       applyLighting();
       camera.updateMatrixWorld();
@@ -1248,12 +1260,6 @@ export default function createRender() {
       if (post && post.warm) post.warm(); // הטון ישר לקנבס — כשהרזולוציה הדינמית מגיעה ל-100% (לפני ההמתנה של precompile)
       const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test), pick: splitLoad() ? shown : null });
       if (splitLoad()) later = 1;
-      if (parts.length) {
-        let np = 0, ns = 0;
-        scene.traverseVisible((o) => { if (o.isPointLight) np++; else if (o.isSpotLight) ns++; });
-        if (np !== LIGHTS.point || ns !== LIGHTS.spot) ctx.warn(`הגשה מוקדמת: מספר האורות השתנה (${np}, ${ns}) — לעדכן את LIGHTS`);
-        ctx.log('הגשה מוקדמת: ' + parts.map(([id, n]) => id + ' ' + n).join(', '));
-      }
       if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
