@@ -207,9 +207,9 @@ const STOP = { x: 1946, z: 1678 }; // כאן עוצרים: ברחוב שמצפו
 const SOUTH = Math.PI - 0.06;
 const DECK = 0.32;
 // העוגנים של הטקס, בשמות של פנים העירייה (council_* במכונה 63): כדי להעביר את הסצנה פנימה מחליפים רק את הפונקציה הזאת.
-// כל עוגן {x,y,z,h} (הריצוף של הכיכר גבוה ב-13 ס"מ מהקרקע — areas.js). door — הכניסה למעבר שבתוך הקהל (כ-13 מ' מהשולחן); seats — אמצע השורה הראשונה של הקהל; base — מרכז הבמה.
+// כל עוגן {x,y,z,h} (הגובה — הריצוף שרואים). door — הכניסה למעבר שבתוך הקהל (כ-13 מ' מהשולחן); seats — אמצע השורה הראשונה של הקהל; base — מרכז הבמה.
 export function signingPlace(E) {
-  const y = groundY(E, PLAZA.x, PLAZA.z) + 0.13, at = (r, f, up, dh) => ({ ...rel(PLAZA, r, f), y: y + up, h: PLAZA.h + dh });
+  const y = groundY(E, PLAZA.x, PLAZA.z), at = (r, f, up, dh) => ({ ...rel(PLAZA, r, f), y: y + up, h: PLAZA.h + dh });
   return { door: at(0, 15, 0, Math.PI), table: at(0, 1.75, DECK, 0), mayor: at(0, 0.75, DECK, 0), gideon: at(-1.7, 0.7, DECK, 0.35), alon: at(-2.1, 3.3, 0, Math.PI + 0.35), yosef: at(0, 3.0, 0, Math.PI), seats: at(0, 6.4, 0, Math.PI), base: { ...PLAZA, y } };
 }
 
@@ -1268,9 +1268,10 @@ function m27Lesson(k) {
   // הקיצורים נראים בשטח: רחבת חניה עם סימוני חניה, ושביל חצץ לאורך הנהר
   const strips = [{ pts: LOT.slice(1), w: 8.5, c: '#4c5056', lot: true }, { pts: PARK.slice(1), w: 5.2, c: '#b7a88a' }];
   function strip(o) {
-    const B = batch(), P = o.pts.map((q) => [q.x, q.z]), L = runLengths(P), T2 = L[L.length - 1];
+    const C0 = E.api('city'), B = batch(), P = o.pts.map((q) => [q.x, q.z]), L = runLengths(P), T2 = L[L.length - 1];
     for (let s = 0; s < T2; s += 3) {
       const q = pointAlong(P, s + 1.5), y = k.ground(q.x, q.z), c = { x: q.x, z: q.z, h: q.heading };
+      if ((C0.standLift ? C0.standLift(q.x, q.z) : 0) > 0.2 || C0.onRoad(q.x, q.z)) continue; // על מדרכה וכביש — לא מכסים
       B.box(o.c, o.w, 0.08, 3.5, q.x, y + 0.03, q.z, -q.heading);
       if (o.lot) { for (const sd of [-1, 1]) { const e = rel(c, sd * (o.w / 2 - 1.1), 0); B.box('#f2f2ee', 2.0, 0.085, 0.12, e.x, y + 0.035, e.z, -q.heading); } } else for (const sd of [-1, 1]) { const e = rel(c, sd * (o.w / 2), 0); B.box('#e9e2cf', 0.16, 0.12, 3.5, e.x, y + 0.05, e.z, -q.heading); }
     }
@@ -1293,7 +1294,7 @@ function m27Lesson(k) {
       const B = batch();
       for (const sgn of [-1, 1]) { B.bar('#c8352e', W(sgn * 6.8, 0, 0), W(sgn * 6.8, 0, 5.4), 0.13); for (const f of [-1.2, 1.2]) B.bar('#c8352e', W(sgn * 6.8, f, 0), W(sgn * 6.8, 0, 2.2), 0.05); }
       B.bar('#c8352e', W(-6.8, 0, 5.35), W(6.8, 0, 5.35), 0.1);
-      for (let i = 0; i < 20; i++) for (const row of [0, 1]) { const p = W(-5.2 + i * 0.55, -0.27 + row * 0.55, 0.06); B.box((i + row) % 2 ? '#f7f4ea' : '#1b1b1b', 0.55, 0.02, 0.55, p[0], p[1], p[2], -c.h); }
+      for (let i = 0; i < 20; i++) for (const row of [0, 1]) { const p = W(-5.2 + i * 0.55, -0.27 + row * 0.55, 0.02); B.box((i + row) % 2 ? '#f7f4ea' : '#1b1b1b', 0.55, 0.02, 0.55, p[0], p[1], p[2], -c.h); }
       for (const [a, b] of [[-6.8, 8], [-6.8, -8]]) { B.bar('#8a8f96', W(7.4, b, 0), W(7.4, b, 4), 0.05); B.bunting(W(6.8, 0, 5.2), W(7.4, b, 3.9), 0.3); void a; }
       S.add(B.mesh());
       const sg = twoSided(() => board(9, 1.0, (g, w, h) => { g.fillStyle = '#14233f'; g.fillRect(0, 0, w, h); words(g, 'סוף השיעור · בהצלחה במירוץ!', w / 2, h * 0.54, h * 0.62, '#ffd23f', 900); }, 1024), Math.PI - c.h); sg.position.set(...W(0, 0, 4.7)); S.add(sg);
