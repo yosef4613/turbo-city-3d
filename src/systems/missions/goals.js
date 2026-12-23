@@ -28,10 +28,14 @@ export function autoHelp(i) {
   return '';
 }
 
-// h: { info() → {key, step, target, need, pos, objective} | null, idle() → bool, say(text), emit(type, e) }
+// מהרמז השלישי (כ-3.5 דק' בלי התקדמות) יש גם יציאה: "G — להתחיל את השלב מחדש" (engine.restartStep), עד שמתקדמים.
+const OFFER = 3;
+export const RESTART_TEXT = 'G — להתחיל את השלב מחדש';
+
+// h: { canRestart() → bool, info() → {key, step, target, need, pos, objective} | null, idle() → bool, say(text), emit(type, e) }
 export function createGoals(h) {
-  let key = '', best = Infinity, t = 0, next = FIRST, n = 0;
-  const reset = (k) => { key = k; best = Infinity; t = 0; next = FIRST; n = 0; };
+  let key = '', best = Infinity, t = 0, next = FIRST, n = 0, offer = false;
+  const reset = (k) => { key = k; best = Infinity; t = 0; next = FIRST; n = 0; offer = false; };
   return {
     tick(dt) {
       const i = h.info();
@@ -39,17 +43,20 @@ export function createGoals(h) {
       if (i.key !== key) reset(i.key);
       if (i.target) {
         const d = Math.hypot(i.target.x - i.pos.x, i.target.z - i.pos.z);
-        if (d < best - CLOSER) { best = d; t = 0; next = FIRST; }
-        else if (best === Infinity) best = d;
+        if (best === Infinity) best = d; // אחרי רמז סופרים מהמקום הנוכחי — זו עוד לא התקדמות
+        else if (d < best - CLOSER) { best = d; t = 0; next = FIRST; if (offer) { offer = false; n = OFFER - 1; } } // מתקדמים — ההצעה יורדת, וחוזרת אם שוב נתקעים
       }
       if (n >= MAX || h.idle()) return;
       t += dt;
       if (t < next) return;
       t = 0; next = AGAIN; n++;
       best = Infinity; // הסתובבו ורחקו — התקרבות מהמקום הנוכחי שוב נספרת
-      const text = (n % 2 && i.step.help) || autoHelp(i) || i.step.help || '';
+      offer = n >= OFFER && !!(h.canRestart && h.canRestart());
+      const text = [(n % 2 && i.step.help) || autoHelp(i) || i.step.help || '', offer ? RESTART_TEXT : ''].filter(Boolean).join(' · ');
       if (text) { h.say(text); h.emit('mission:hint', { stepId: i.step.id, n, text }); }
     },
-    state: () => ({ key, t: Math.round(t), n }),
+    offer: () => offer,
+    restarted() { reset(key); t = 30; }, // אחרי אתחול: ההצעה הבאה אחרי 3 דקות
+    state: () => ({ key, t: Math.round(t), n, offer }),
   };
 }

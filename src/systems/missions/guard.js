@@ -55,6 +55,8 @@ export function createGuard(host) {
   const npcSeen = new Map(); // מראה חיצוני אינו נשמר — רק מקום אחרון
   let cp = null; // נקודת הביניים האחרונה של השלב הפעיל
   let want = null; // נקודת ביניים שמחכה לשחזור (אחרי כישלון / טעינה / כניסה מחדש)
+  let npc0 = 0; // כמה רכבי משימה היו לפני השלב
+  let again = { m: null, key: '' }; // האתחול האחרון של השחקן, ומאיפה
   let wait = null; // שחזור שמחכה שהשחקן יהיה ברכב: {cp, from}
   let after = null; // תיקון קטן שרץ בכל צעד עד שהוא מחזיר true (השעון של המירוץ אחרי הספירה)
   let auto = 0; // שניות עד המשך אוטומטי אחרי טעינה
@@ -519,6 +521,7 @@ export function createGuard(host) {
     wait = null; after = null; lost = null; d0 = 0;
     walkers.clear();
     lastM = null;
+    npc0 = M.npcs.length;
     if (want && want.from !== 'load' && want.from !== 'repair' && !M.retryPose && JOBS.has(M.def.kind)) want = null; // עבודה חדשה — תמיד מההתחלה
     if (want && (want.id !== M.id || want.index !== M.index || (want.intro && !want.outro))) want = null;
     if (!want || want.outro || safeStep === M.step.id) return;
@@ -655,10 +658,45 @@ export function createGuard(host) {
   function reenter(w) {
     const M = host.M;
     if (!M || !M.step) return;
-    dropProps(M);
+    if (KNOWN.has(M.step.type)) dropProps(M);
     host.exitStep(false);
+    dropNpcs(M);
     want = w ? { ...w, from: 'repair' } : null;
     host.enterStep(M.index);
+  }
+  // "G — להתחיל את השלב מחדש": קודם מאותו מקום בשלב (כמו שמירה וטעינה), ובפעם השנייה בלי התקדמות — מתחילת השלב.
+  // השחקן והרכבים שלו נשארים במקום; שליטה, מסך ומצלמה משתחררים
+  function restart(how) {
+    const M = host.M;
+    if (!M || !M.step) return false;
+    const key = M.step.id + '|' + (M.st.phase || '') + '|' + (adapterOf(M.step).sub ? adapterOf(M.step).sub(M, M.step, M.st) : 0);
+    let w = null;
+    if (how !== 'start' && !(again.m === M && again.key === key)) { try { w = capture(); } catch (err) { warn('אתחול שלב:', err && err.message); } }
+    if (w && w.how === 'adapter' && adapterOf(M.step) === NONE && !KNOWN.has(M.step.type)) w = null; // אין מה לשחזר
+    const hand = M.step.type === 'deliver' && M.step.prop && M.step.prop.from === 'hand' && M.st.rp && M.st.rp.list.some((q) => q.state === 'carry');
+    again = { m: M, key: w ? key : '' };
+    record('player-restart', w ? 'checkpoint' : 'start');
+    reenter(w);
+    const P0 = P();
+    if (host.M === M && !(M.st.stgLock || M.st.posed)) {
+      if (P0.setControlEnabled && !stage() && !host.conv()) P0.setControlEnabled(true);
+      if (P0.cameraCut && !stage() && !host.conv()) P0.cameraCut(null);
+    }
+    const U = api('ui');
+    if (U.faded && U.faded()) U.fade(false, 300);
+    if (P0.setAction && P0.action && P0.action() && !hand && host.M === M && !holding(M)) P0.setAction(null, { prop: null });
+    return true;
+  }
+  const holding = (M) => !!((M.st.rp && M.st.rp.list.some((q) => q.state === 'carry')) || M.st.posed || M.st.seq || M.st.phase === 'carry');
+  // רכבים שהשלב עצמו יצר (מטרת מרדף, חוסמים, נגרר) — הכניסה מחדש יוצרת אותם שוב. המחסום של המשימה ורכב השחקן נשארים
+  function dropNpcs(M) {
+    const rb = M.def.roadblock, pv = E.pos().vid;
+    for (const vid of M.npcs.splice(npc0)) {
+      const v = vget(vid);
+      if (!v) continue;
+      if (vid === pv || Object.values(M.vehicles).includes(vid) || (rb && Math.hypot(v.x - rb.x, v.z - rb.z) < 40)) M.npcs.push(vid);
+      else V().despawn(vid);
+    }
   }
   // החפצים של הכניסה הקודמת לשלב (אחרת יהיו שניים מכל דבר)
   function dropProps(M) {
@@ -1060,7 +1098,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load,
+    before, entered, failed, tick, save, load, restart,
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),

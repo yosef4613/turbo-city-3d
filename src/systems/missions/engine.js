@@ -537,7 +537,17 @@ export function createEngine(ctx, story, acts) {
     emit: (type, e) => { ctx.emit(type, e); if (type === 'story:ring') syncStoryNext(); },
   });
   let goalsT = 0; // הרמזים נבדקים 4 פעמים בשנייה, לא בכל צעד
+  // "G — להתחיל את השלב מחדש" (goals.js): יציאה לשחקן שנתקע. לא בסצנה, בדיבור או במירוץ (שם יש קו זינוק)
+  const canRestart = () => !!(M && M.step && !M.introWait && !cutting && defs.has(M.id) && M.step.type !== 'race' && !npcConv && !director() && !comms.busy(M.id));
+  function restartStep(how) {
+    if (!canRestart()) return false;
+    guard.restart(how);
+    goals.restarted();
+    comms.notify('מתחילים את השלב מחדש', { ms: 2500, urgent: true });
+    return true;
+  }
   const goals = createGoals({
+    canRestart,
     info() {
       if (!M || !M.step || M.introWait) return null;
       const g = gate();
@@ -545,7 +555,7 @@ export function createEngine(ctx, story, acts) {
       const left = st.items ? st.items.filter((x) => !x.got).length : st.rp ? st.rp.placed + ':' + st.rp.list.filter((x) => x.state === 'shop').length : st.k || 0;
       return { key: `${M.id}|${M.index}|${st.phase || ''}|${g ? g.need : ''}|${left}`, step: M.step, target: currentTarget(), need: g ? g.need : '', pos: pos || readPos(), objective: M.obj };
     },
-    idle: () => comms.busy() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || M.step.type === 'talk',
+    idle: () => comms.busy() || !!npcConv || director() || api('ui').isOpen() || (api('core').mode() || 'play') !== 'play' || M.step.type === 'wait_time' || (M.step.type === 'talk' && (M.st || {}).phase !== 'walk'),
     say: (text) => comms.notify(text, { ms: 6000, urgent: true }),
     emit: (type, e) => ctx.emit(type, { id: M ? M.id : '', ...e }),
   });
@@ -1203,6 +1213,7 @@ export function createEngine(ctx, story, acts) {
       const H = HANDLERS[M.step && M.step.type] || {};
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
       if (H.travel && H.travel(M, M.step, M.st, E)) return true;
+      if (goals.offer() && restartStep()) return true;
       // עבודה (לא סיפור): G פעמיים — מבטלים. במירוץ G מחזיר לקו הזינוק
       if (!defs.has(M.id) && M.step && M.step.type !== 'race') {
         if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; abort(true); comms.notify('העבודה בוטלה', { ms: 2500 }); return true; }
@@ -1547,6 +1558,7 @@ export function createEngine(ctx, story, acts) {
         if (M.step.type === 'talk') { comms.cancel(M.id); M.st.finished = true; M.st.waitInteract = false; return true; }
         return false;
       }
+      if (name === 'restart' && ctx.test) return restartStep(payload); // tests/missions/restart.mjs: 'start' — מתחילת השלב
       if (name === 'force' && ctx.test) { completeStep(); return true; }
       if (H.manual && H.manual(M, M.step, M.st, E, name, payload)) return true;
       return false;
