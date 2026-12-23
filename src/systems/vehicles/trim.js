@@ -829,6 +829,7 @@ export function liveryBands(S, info) {
   if (lv === 'deliv') return [at(b - 0.15, b - 0.02, '#E06A1A'), at(gc + 0.3, gc + 0.38, '#E06A1A')];
   if (lv === 'svc') return [at(gc + 0.3, gc + 0.46, '#f5c400', 2), at(b - 0.09, b - 0.02, '#f5c400')];
   if (lv === 'maint') return [at(b - 0.31, b - 0.21, '#f4f6f8'), at(b - 0.38, b - 0.34, '#f4f6f8')];
+  if (lv === 'turbo' && info.kind === 'bus') return [at(gc - 0.1, gc + 0.1, '#15171b'), at(b - 0.1, b + 0.03, '#15171b')]; // הצהוב מתחת לחלונות נשאר רחב
   if (lv === 'turbo') return [at(gc - 0.1, info.kind === 'truck' ? gc + 0.34 : gc + 0.2, '#15171b'), at(b - 0.13, b - 0.03, '#15171b'), at(b - 0.17, b - 0.15, '#f1f1ee')];
   return [];
 }
@@ -861,6 +862,13 @@ function decals(S, info, B, sf, coarse) {
     else if (info.id === 'turbo_taxi') { put('turbo', mid + 0.1, b - 0.6, 0.76, 0.38); put('taxi', (fd[1] + S.dB - S.ra) / 2 + 0.1, b - 0.46, 0.5, 0.13); }
     else if (info.id === 'turbo_ambulance') put('turbo', L * 0.57, b - 0.36, 1.5, 0.75);
     else put('turbo', L * 0.64, b - 0.42, 1.9, 0.95);
+  }
+  if (lv === 'turbo' && info.kind === 'bus') {
+    // האוטובוס העירוני: לוגו ענק מעל החלונות (עטיפה מלאה). בצד הדלתות — בין הדלת הקדמית לאמצעית; בצד הנהג — ארוך יותר; ומאחור
+    const sign = (sx, dc, y0, w) => { const h = w * 256 / 704; patch(B.lights, (u, v) => sf.S(dc + (u - 0.5) * w, y0 + v * h, sx), coarse ? 1 : 8, coarse ? 2 : 6, coarse ? 0.02 : 0.012, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV('turboBus', sx > 0 ? 1 - u : u, v)); };
+    sign(1, 3.33, b + 0.12, 3.56);
+    sign(-1, 5.65, b + 0.06, 4.3);
+    patch(B.lights, (u, v) => sf.R((u - 0.5) * 1.9, b + 0.12 + v * 1.52), coarse ? 1 : 4, coarse ? 1 : 4, coarse ? 0.02 : 0.012, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [0, 0, 1], (u, v) => decalUV('turboBusRear', u, v));
   }
   if (lv === 'maint') put('maint', mid + 0.1, b - 0.55, 0.62, 0.15);
 }

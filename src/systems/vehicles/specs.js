@@ -466,6 +466,8 @@ Object.assign(T, X, W2, X3);
     turbo_van: mk('cargovan', 'TB-VN-01', 'ואן שירות טורבו', 'work'),
     turbo_pickup: mk('workpickup', 'TB-PK-01', 'טנדר טורבו', 'work'),
     turbo_bus: mk('longvan', 'TB-MB-01', 'אוטובוסון טורבו', 'work', { seats: 8, ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } }),
+    // האוטובוס העירוני של חברת האוטובוסים (r5-econ: הנכס co_bus) — שלושת הקווים נוסעים בו אחרי הקנייה (traffic/transit.js)
+    turbo_citybus: mk('bus', 'TB-BS-01', 'אוטובוס עירוני טורבו', 'work', { ds: { ...T.bus.ds, feat: [...T.bus.ds.feat, 'blackPillars'] } }),
     turbo_ambulance: mk('ambulance', 'TB-AM-01', 'אמבולנס טורבו', 'service'),
     turbo_taxi: mk('taxi', 'TB-TX-01', 'מונית טורבו', 'service'),
   });
@@ -496,6 +498,7 @@ export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
 for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
+T.turbo_citybus.ds.lamp = LAMP.bus;
 export const TYPES = Object.keys(T);
 export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
 export const SERVICE_BASE = ['taxi', 'police', 'ambulance', 'firetruck', 'bus', 'truck', 'tow'];
