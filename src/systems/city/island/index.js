@@ -48,8 +48,8 @@ export function withIsland(lm, { world, env, ctx }) {
   };
   const f0 = lm.frame, s0 = lm.step;
   let tick = 0;
-  lm.frame = (night, t, cp, lh) => {
-    if (f0) f0(night, t, cp, lh);
+  lm.frame = (night, t, cp, ...rest) => {
+    if (f0) f0.call(lm, night, t, cp, ...rest); // כל הפרמטרים (המגדלור של הסיפור — כבוי עד שמתקנים אותו)
     if (!cp) return;
     if (tick++ % 15 === 0) {
       try { quality = ctx.api('render').quality(); } catch { /* */ }
@@ -64,7 +64,7 @@ export function withIsland(lm, { world, env, ctx }) {
     }
     if (near) near.frame(night, t, cp, quality);
   };
-  lm.step = (dt) => { if (s0) s0(dt); if (near && near.step) near.step(dt); };
+  lm.step = (dt) => { if (s0) s0.call(lm, dt); if (near && near.step) near.step(dt); };
   lm.island = api;
   return lm;
 }
