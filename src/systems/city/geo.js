@@ -25,7 +25,7 @@ export class Geo {
     this.count = 0;
   }
   grow() {
-    const cap = this.cap * 2;
+    const cap = this.cap * (this.cap < 16384 ? 4 : 2); // (r4-load) פחות העתקות בדרך — build() ממילא חותך לגודל המדויק
     const g = (a, k) => { const b = new Float32Array(cap * k); b.set(a); return b; };
     this.p = g(this.p, 3); this.n = g(this.n, 3); this.c = g(this.c, 3); this.f = g(this.f, 2); this.q = g(this.q, 4);
     this.cap = cap;

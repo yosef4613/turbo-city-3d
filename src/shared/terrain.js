@@ -207,14 +207,22 @@ function buildAcc() {
   const riverSegs = [];
   for (let i = 0; i < RIVER_LINE.length - 1; i++) riverSegs.push([RIVER_LINE[i][0], RIVER_LINE[i][1], RIVER_LINE[i + 1][0], RIVER_LINE[i + 1][1], RIVER_S[i], RIVER_S[i + 1]]);
   const COAST_R = 320, RIVER_R = 420;
-  const coastCells = new Array(NC * NC), riverCells = new Array(NC * NC);
-  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
-    const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL, rad = CELL * 0.7072;
-    const cl = [], rl = [];
-    for (const s of coastSegs) if (segDist(mx, mz, s[0], s[1], s[2], s[3]) < COAST_R + rad) cl.push(s);
-    for (const s of riverSegs) if (segDist(mx, mz, s[0], s[1], s[2], s[3]) < RIVER_R + rad) rl.push(s);
-    coastCells[cz * NC + cx] = cl; riverCells[cz * NC + cx] = rl;
-  }
+  const MX = (k) => ORIGIN + ((k % NC) + 0.5) * CELL, MZ = (k) => ORIGIN + (Math.floor(k / NC) + 0.5) * CELL;
+  // (r4-load) הקטעים בטווח R + רדיוס התא מכל תא, לפי סדר הקטעים: [מרחק ממרכז התא, מספר, קטע] — רק התאים שבתיבה סביב הקטע
+  const rad = CELL * 0.7072;
+  const near = (segs, R) => {
+    const out = Array.from({ length: NC * NC }, () => []), r = R + rad;
+    const lo = (v) => Math.max(0, Math.floor((v - r - ORIGIN) / CELL - 0.5)), hi = (v) => Math.min(NC - 1, Math.ceil((v + r - ORIGIN) / CELL - 0.5));
+    segs.forEach((s, i) => {
+      const x0 = lo(Math.min(s[0], s[2])), x1 = hi(Math.max(s[0], s[2])), z0 = lo(Math.min(s[1], s[3])), z1 = hi(Math.max(s[1], s[3]));
+      for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
+        const k = cz * NC + cx, d = segDist(MX(k), MZ(k), s[0], s[1], s[2], s[3]);
+        if (d < r) out[k].push([d, i, s]);
+      }
+    });
+    return out;
+  };
+  const coastNear = near(coastSegs, COAST_R), riverNear = near(riverSegs, RIVER_R);
   // (סבב 4, מהירות) תא שאף קטע של החוף/האי לא עובר בו — כל הנקודות בו באותו צד של קו החוף: מחשבים פעם אחת
   // (במרכז) "בים" / "באי", ובזמן ריצה בלי מעבר על 209 קודקודי SEA_POLY. ‏-1 — תא עם קו חוף: בדיקה מלאה.
   // (r4-load, עליית המשחק) "עובר בו" — ממש: קטע ברדיוס התא עצמו (70.7 מ' + שוליים), לא ברדיוס של מרחק החוף (320 מ')
@@ -223,35 +231,27 @@ function buildAcc() {
   for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
     const k = cz * NC + cx;
     const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL;
-    if (coastCells[k].some((s) => segDist(mx, mz, s[0], s[1], s[2], s[3]) < TOUCH)) { seaCell[k] = -1; islCell[k] = -1; continue; }
+    if (coastNear[k].some((s) => s[0] < TOUCH)) { seaCell[k] = -1; islCell[k] = -1; continue; }
     seaCell[k] = pointInPoly(mx, mz, SEA_POLY) ? 1 : 0;
     islCell[k] = pointInPoly(mx, mz, ISLAND_POLY) ? 1 : 0;
   }
   // (סבב 4, מהירות) קטעי הנהר בכל תא — טבלה שטוחה ממוינת לפי המרחק ממרכז התא: [ax, az, bx, bz, s0, s1, מרחק, מספר]
   // riverInto עוצר כשהחסם התחתון (מרחק הקטע מהמרכז פחות מרחק הנקודה מהמרכז) כבר גדול מהטוב ביותר.
-  const riverPack = new Array(NC * NC);
-  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
-    const mx = ORIGIN + (cx + 0.5) * CELL, mz = ORIGIN + (cz + 0.5) * CELL;
-    const rl = riverCells[cz * NC + cx];
-    const ord = rl.map((sg) => [segDist(mx, mz, sg[0], sg[1], sg[2], sg[3]), riverSegs.indexOf(sg), sg]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const byDist = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const riverPack = riverNear.map((ord) => {
     const P = new Float64Array(ord.length * 8);
-    ord.forEach(([cd, idx, sg], i) => { P.set([sg[0], sg[1], sg[2], sg[3], sg[4], sg[5], cd, idx], i * 8); });
-    riverPack[cz * NC + cx] = P;
-  }
-  // (r4-load) קטעי החוף בכל תא — טבלה שטוחה ממוינת לפי המרחק ממרכז התא: [ax, az, bx, bz, מרחק] (coastDist עוצר מוקדם),
-  // והאזורים השטוחים שנוגעים בתא (עד רוחב המעבר שלהם) — השאר לא משנים את הגובה בו
-  const coastPack = coastCells.map((cl, k) => {
-    const mx = ORIGIN + ((k % NC) + 0.5) * CELL, mz = ORIGIN + (Math.floor(k / NC) + 0.5) * CELL;
-    const ord = cl.map((sg) => [segDist(mx, mz, sg[0], sg[1], sg[2], sg[3]), sg]).sort((a, b) => a[0] - b[0]);
-    const P = new Float64Array(ord.length * 5);
-    ord.forEach(([cd, sg], i) => { P.set([sg[0], sg[1], sg[2], sg[3], cd], i * 5); });
+    ord.sort(byDist).forEach(([cd, idx, sg], i) => { P.set([sg[0], sg[1], sg[2], sg[3], sg[4], sg[5], cd, idx], i * 8); });
     return P;
   });
-  const flatCells = coastCells.map((cl, k) => {
-    const mx = ORIGIN + ((k % NC) + 0.5) * CELL, mz = ORIGIN + (Math.floor(k / NC) + 0.5) * CELL;
-    return Int32Array.from(FLATS.map((f, i) => i).filter((i) => polyDistOutside(mx, mz, FPOLY[i]) < FT[i * 2] + TOUCH));
+  // (r4-load) קטעי החוף בכל תא — טבלה שטוחה ממוינת לפי המרחק ממרכז התא: [ax, az, bx, bz, מרחק] (coastDist עוצר מוקדם),
+  // והאזורים השטוחים שנוגעים בתא (עד רוחב המעבר שלהם) — השאר לא משנים את הגובה בו
+  const coastPack = coastNear.map((ord) => {
+    const P = new Float64Array(ord.length * 5);
+    ord.sort(byDist).forEach(([cd, , sg], i) => { P.set([sg[0], sg[1], sg[2], sg[3], cd], i * 5); });
+    return P;
   });
-  _acc = { coastCells, riverCells, COAST_R, RIVER_R, seaCell, islCell, riverPack, coastPack, flatCells };
+  const flatCells = coastNear.map((_, k) => Int32Array.from(ALL_FLATS.filter((i) => polyDistOutside(MX(k), MZ(k), FPOLY[i]) < FT[i * 2] + TOUCH)));
+  _acc = { COAST_R, RIVER_R, seaCell, islCell, riverPack, coastPack, flatCells };
 }
 function cellIdx(x, z) {
   const cx = Math.floor((x - ORIGIN) / CELL), cz = Math.floor((z - ORIGIN) / CELL);
