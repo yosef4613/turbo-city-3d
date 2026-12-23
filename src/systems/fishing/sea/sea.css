@@ -58,7 +58,7 @@ body.sea-crew .tcui .speedo, body.sea-crew .tcui .kbar { opacity: 0; pointer-eve
 .sea-tackle .go { width: 100%; height: 42px; background: var(--tc-gold); color: #14202b; font-size: 17px; }
 .sea-tackle .go:hover { background: #fff0b8; }
 
-.sea-catch { position: absolute; left: 50%; top: 92px; transform: translate(-50%, -14px); min-width: 380px; padding: 14px 24px 15px; text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.35s var(--tc-ease); }
+.sea-catch { position: absolute; left: 50%; bottom: 70px; transform: translate(-50%, 14px); min-width: 380px; padding: 14px 24px 15px; text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.35s var(--tc-ease); }
 .sea-catch.on { opacity: 1; transform: translate(-50%, 0); }
 .sea-catch .n { font-size: 27px; font-weight: 800; }
 .sea-catch .v { display: flex; justify-content: center; gap: 22px; margin-top: 6px; font: 700 20px/1.2 var(--tc-font-num); }

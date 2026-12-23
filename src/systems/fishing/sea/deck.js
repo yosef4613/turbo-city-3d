@@ -37,11 +37,12 @@ export function createDeck(ctx, D) {
   }
   function skipperOff(b) { const c = crew.get(b.id); if (!c) return; crew.delete(b.id); const n = N(); if (n && n.get(c.id)) { n.follow(c.id, null); n.despawn(c.id); } }
   // at: 'pier' | 'helm' | 'mate' (המושב השני, כשיוסף נוהג) | 'aft' (עוזר ליד הדייג)
-  function skipperAt(b, at) {
-    const c = crew.get(b.id), n = N(); if (!c || !n || c.at === at) return;
+  // side — באיזה צד של הסירה הוא עומד (‎±1): ליד הדייג ולא בתוכו. 'help' — צעד אליו, עם הרשת
+  function skipperAt(b, at, side = -1) {
+    const c = crew.get(b.id), n = N(); if (!c || !n || (c.at === at && c.side === side)) return; c.side = side;
     const from = c.at; c.at = at;
     if (at === 'pier') { const q = pierSpot(b), y = 1.7; n.follow(c.id, () => ({ x: q.x, y, z: q.z, heading: q.heading, state: 'stand' })); return; }
-    const d = dk(b), spot = at === 'helm' ? [d.helm[0], d.helm[1], 0, 'sit'] : at === 'mate' ? [d.seat[0], d.seat[1], 0, 'sit'] : [-d.fish[0] * 0.9, d.aft[2] + 0.25, 2.4, 'stand'];
+    const d = dk(b), spot = at === 'helm' ? [d.helm[0], d.helm[1], 0, 'sit'] : at === 'mate' ? [d.seat[0], d.seat[1], 0, 'sit'] : at === 'help' ? [-side * d.fish[0] * 0.8, d.fish[1] - 0.95, -side * 1.9, 'stand'] : [side * d.fish[0] * 0.95, d.aft[2] + 0.15, -side * 2.2, 'stand'];
     const y = spot[3] === 'sit' ? d.y + 0.44 - 0.42 : d.y, o = { vid: b.vid, lx: spot[0], ly: y, lz: spot[1], lh: spot[2], state: spot[3], stand: spot[3] !== 'sit' };
     // מהמזח אל הסירה — צעד קצר מעל הדופן
     let t = from === 'pier' ? 0 : 1; const a = pierSpot(b), q = { x: 0, y: 0, z: 0, heading: 0, state: 'walk', speed: 1.5 };

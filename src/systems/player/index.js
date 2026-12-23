@@ -626,6 +626,7 @@ export default function createPlayer() {
     // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
     setAction(kind, opts = {}) {
       act.want = kind || null;
+      act.arg = kind ? opts.arg || null : act.arg; // פרמטרים חיים של התנוחה ('rod': הטיית החכה) — אובייקט של הקורא, נקרא בכל פריים
       // מתנוחה לתנוחה (הרמה → סחיבה): מיזוג קצר ולא קפיצה
       if (kind && act.kind && kind !== act.kind && act.k > 0.05 && body) body.blend(0.28);
       if (kind) act.kind = kind;
@@ -744,7 +745,7 @@ export default function createPlayer() {
     const S = body.S;
     S.t = t;
     const talkAct = act.kind === 'talk'; // סצנה: יוסף מדבר — הידיים של talker, לא תנוחת עבודה
-    S.act = act.k > 0.001 && !talkAct ? act.kind : null; S.actK = talkAct ? 0 : act.k; S.box = act.box; S.prop = !!act.prop;
+    S.act = act.k > 0.001 && !talkAct ? act.kind : null; S.actK = talkAct ? 0 : act.k; S.box = act.box; S.arg = act.arg || null; S.prop = !!act.prop;
     S.talk = simT < speakUntil || (talkAct && !!act.want); S.listen = listening;
     S.phone = simT < phoneUntil && state === 'foot' && !pup && !act.want && !listening && !look3;
     const A = ctx.api('audio');

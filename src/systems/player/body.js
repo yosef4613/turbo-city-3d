@@ -149,7 +149,7 @@ export function createBody(char) {
         pose.ry = a + (pose.ry - a) * (1 + 0.9 * ck) + 0.03 * ck * (pose.rz < 0 ? 1 : 0);
         pose.hp += (S.climb > 0 ? 0.1 : -0.03) * ck;
       }
-      if (S.actK > 0.001) actionPose(pose, S.act, S.actK, S.t, S.box);
+      if (S.actK > 0.001) actionPose(pose, S.act, S.actK, S.t, S.box, S.arg);
       if (S.seatK > 0.005) { chair(pose); sit = S.seatK > 0.5; }
       if (key === 'foot' && S.seatK < 0.3) feet.apply(pose, S.x, S.z, S.h, dt, w, CONTACT.L, CONTACT.R, CONTACT.fzL, CONTACT.fzR, S.speed);
       else feet.reset();

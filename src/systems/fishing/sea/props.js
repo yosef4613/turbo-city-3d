@@ -43,7 +43,7 @@ export function createProps(ctx, D) {
   const buoys = new THREE.InstancedMesh(buoyGeo(), mat, NB), birds = new THREE.InstancedMesh(gullGeo(), mat, S.length * PER);
   buoys.name = 'sea-buoys'; birds.name = 'sea-gulls'; buoys.castShadow = false; buoys.frustumCulled = birds.frustumCulled = false; root.add(buoys, birds);
   const spots = S.map((s) => [s.x + 15, s.z - 9]), gates = X.flatMap((g) => [[g.x - Math.cos(g.h) * W2, g.z - Math.sin(g.h) * W2], [g.x + Math.cos(g.h) * W2, g.z + Math.sin(g.h) * W2]]);
-  let exam = false, t = 0;
+  let exam = false, t = 0, hidden = null;
   const B = Array.from({ length: S.length * PER }, (_, i) => ({ r: 6 + ((i * 37) % 11), h: 7 + ((i * 53) % 9), w: 0.32 + ((i * 29) % 10) / 34, p: i * 2.4, f: 6 + ((i * 17) % 5), d: i % 3 ? 1 : -1 }));
   const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -56,13 +56,13 @@ export function createProps(ctx, D) {
   const plates = new Map();
   const api = {
     root, buoyAt: (id) => spots[S.findIndex((s) => s.id === id)],
-    exam(v) { exam = !!v; },
+    exam(v) { exam = !!v; }, hide(id) { hidden = id; }, // הלהקה הקרובה מצוירת בדגם המפורט (tackle.birds)
     add(b) { // לוח על שני צדי הדופן, ליד הירכתיים (ילד של הסירה)
       const g0 = ctx.api('vehicles').object3d(b.vid); if (!g0 || b.def.school) return;
       let m = plates.get(b.id);
       if (!m) {
         const big = b.def.type === 'albatross', half = big ? 1.4 : 1.2, z0 = big ? 0.5 : 0.3, z1 = z0 + (big ? 2.3 : 1.9), y0 = big ? 0.86 : 0.7, h = (z1 - z0) / 4, P = [], U = [], N = [];
-        for (const s of [-1, 1]) { const x = s * (half + 0.004), w = 0.93, L = s > 0 ? [z1, z0] : [z0, z1]; const q = [[x * w, y0 - h, L[0], 0, 0], [x * w, y0 - h, L[1], 1, 0], [x * 0.985, y0, L[1], 1, 1], [x * 0.985, y0, L[0], 0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i][0], q[i][1], q[i][2]); U.push(q[i][3], q[i][4]); N.push(s, 0, 0); } }
+        for (const s of [-1, 1]) { const T = big ? 1.37 : 1.22, X = (y) => s * (half * (1 - 0.07 * (1 - y / T)) + 0.012), L = s > 0 ? [z1, z0] : [z0, z1], q = [[X(y0 - h), y0 - h, L[0], 0, 0], [X(y0 - h), y0 - h, L[1], 1, 0], [X(y0), y0, L[1], 1, 1], [X(y0), y0, L[0], 0, 1]]; // הדופן צרה כלפי מטה (mesh_boat.js hp) for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i][0], q[i][1], q[i][2]); U.push(q[i][3], q[i][4]); N.push(s, 0, 0); } }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
         m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: plate(b.def.name, big), transparent: true, roughness: 0.5, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'sea-name-' + b.id; plates.set(b.id, m);
       }
@@ -72,7 +72,7 @@ export function createProps(ctx, D) {
     frame(dt, cam) {
       t += dt; let near = false, x = 0, z = 0; if (cam) { x = cam.position.x; z = cam.position.z; for (const s of S) if (Math.abs(x - s.x) + Math.abs(z - s.z) < 900) near = true; }
       const show = near || exam; root.visible = show; if (!show) return;
-      const wave = (px, pz, i) => (R().waveAt ? R().waveAt(px, pz) : 0) + 0.1 * Math.sin(t * 1.2 + i * 1.7);
+      const wave = (px, pz, i) => (R().waveAt ? R().waveAt(px, pz) : 0) + 0.18 + 0.1 * Math.sin(t * 1.2 + i * 1.7);
       for (let i = 0; i < NB; i++) {
         const g = i >= S.length, q = g ? gates[i - S.length] : spots[i];
         if (g && !exam) { buoys.setMatrixAt(i, HIDE); continue; }
@@ -80,7 +80,7 @@ export function createProps(ctx, D) {
       }
       buoys.instanceMatrix.needsUpdate = true; birds.visible = near; if (!near) return;
       for (let i = 0; i < B.length; i++) {
-        const s = S[Math.floor(i / PER)], b = B[i]; if (Math.abs(x - s.x) + Math.abs(z - s.z) > 900) { birds.setMatrixAt(i, HIDE); continue; }
+        const s = S[Math.floor(i / PER)], b = B[i]; if (s.id === hidden || Math.abs(x - s.x) + Math.abs(z - s.z) > 900) { birds.setMatrixAt(i, HIDE); continue; }
         const a = t * b.w * b.d + b.p, dive = Math.max(0, Math.sin(t * 0.21 + b.p * 3) - 0.93) * 13, y = Math.max(0.6, b.h + Math.sin(t * 0.7 + b.p) * 1.2 - dive * b.h);
         const glide = Math.sin(t * 0.5 + b.p) > 0.35 ? 0.35 : 1;
         o.position.set(s.x + Math.cos(a) * b.r, y, s.z + Math.sin(a) * b.r); o.rotation.set(dive * 0.6, -a - (b.d > 0 ? Math.PI : 0), 0.35 * b.d, 'YXZ'); o.scale.set(1, 0.5 + glide * Math.sin(t * b.f + b.p) * 1.3, 1); o.updateMatrix(); birds.setMatrixAt(i, o.matrix); o.rotation.order = 'XYZ';
