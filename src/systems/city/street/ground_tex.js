@@ -11,7 +11,7 @@ export function groundTex() {
   tex.colorSpace = THREE.NoColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = true; tex.anisotropy = 4;
+  tex.generateMipmaps = true; tex.anisotropy = 2;
   const put = (D) => { tex.image.data = D; tex.needsUpdate = true; };
   ready = new Promise((ok) => {
     let done = false;

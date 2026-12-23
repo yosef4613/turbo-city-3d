@@ -22,7 +22,7 @@ export function bridgeOf(def) {
 // ההמתנה עד שהמשימה נפתחת
 export function bridgeDelay(def) {
   const s = (def && def.start) || {}, b = s.bridge || {};
-  if (b.kind === 'chain') return 0;
+  if (b.kind === 'chain') return Math.max(0, Number(b.after) || 0);
   if (Number.isFinite(b.after)) return Math.max(0, b.after);
   return Math.min(s.delay || 0, MAX_DELAY);
 }

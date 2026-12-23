@@ -6,7 +6,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel',
   // ערכת הפעולות (missions/actions/kit.js)
-  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim'];
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.9, z: -0.34 },
@@ -90,6 +90,13 @@ export function actionPose(p, kind, k, t) {
       p.lp = lerp(p.lp, -1.25 - kick, k); p.rp = lerp(p.rp, -1.25 + kick, k); p.kneeL = lerp(p.kneeL, 0, k); p.kneeR = lerp(p.kneeR, 0, k); p.lyaw = lerp(p.lyaw, 0, k); p.ryaw = lerp(p.ryaw, 0, k);
       const x = 0.13 + 0.42 * sweep, y = 0.98 - 0.22 * sweep, z = -1.08 + 0.5 * (1 - g);
       ik(p, 'L', 1, -x, y, z, k); ik(p, 'R', 1, x, y, z, k); p.elbL = lerp(p.elbL, -0.5, k); p.elbR = lerp(p.elbR, 0.5, k);
+      break;
+    }
+    case 'talk': { // w68-scene: יוסף מדבר — יד ימין מסבירה בעדינות מול המותן, הנהונים קטנים
+      const a = Math.sin(t * 2.1), b = Math.sin(t * 5.3) * (0.5 + 0.5 * Math.sin(t * 0.9));
+      ik(p, 'R', 0.95, 0.27 + 0.05 * a, 1.05 + 0.035 * b, -0.29 - 0.03 * a, k);
+      p.elbR = lerp(p.elbR, 0.12, k);
+      p.hdp += (0.03 + 0.035 * Math.max(0, b)) * k; p.cy += 0.04 * a * k;
       break;
     }
     case 'lift': // מתכופפים עמוק, שתי הידיים מתחת לחפץ שעל הרצפה

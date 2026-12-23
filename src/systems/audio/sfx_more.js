@@ -4,6 +4,7 @@
    אותו פורמט בדיוק: ONE[שם](c, out, t, p) → זמן הסוף; LOOP[שם](c, out, p) → {set(p, t), stop(t)}. נרשמים לתוך ONE / LOOP של הספרייה
    (register), כך שהמערבל (lib/mixer.js) מכיר אותם. הכול סינתזה — בלי קבצים. ===== */
 import { ONE, LOOP, noiseBuffers, mtof } from './lib/sfxlib.js';
+import { kr } from './lib/krate.js';
 
 const R = Math.random, rr = (a, b) => a + R() * (b - a), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const V = (p) => (p && p.v != null ? p.v : 1);
@@ -11,8 +12,8 @@ function noise(c, kind, t, end, dest, rate) {
   const s = c.createBufferSource(); s.buffer = noiseBuffers(c)[kind || 'white']; s.loop = true;
   if (rate) s.playbackRate.value = rate; s.connect(dest); s.start(t, R() * 2.5); if (end) s.stop(end); return s;
 }
-function osc(c, type, f, t, end, dest) { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(dest); o.start(t); if (end) o.stop(end); return o; }
-function filt(c, type, f, q, dest) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(dest); return b; }
+function osc(c, type, f, t, end, dest) { const o = kr(c.createOscillator()); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(dest); o.start(t); if (end) o.stop(end); return o; }
+function filt(c, type, f, q, dest) { const b = kr(c.createBiquadFilter()); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(dest); return b; }
 function gn(c, v, dest) { const g = c.createGain(); g.gain.value = v; g.connect(dest); return g; }
 function env(c, dest, t, a, peak, hold, rel) {
   const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(0, t + a + hold, rel / 4); g.connect(dest); return g;
@@ -20,9 +21,9 @@ function env(c, dest, t, a, peak, hold, rel) {
 function shaper(c, k, dest) {
   const s = c.createWaveShaper(), n = 512, cu = new Float32Array(n);
   for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; cu[i] = Math.tanh(k * x) / Math.tanh(k); }
-  s.curve = cu; s.oversample = '2x'; s.connect(dest); return s;
+  s.curve = cu; s.connect(dest); return s;
 }
-function lfo(c, f, depth, param, type, t) { const o = c.createOscillator(); o.type = type || 'sine'; o.frequency.value = f; const g = c.createGain(); g.gain.value = depth; o.connect(g); g.connect(param); o.start(t || c.currentTime); return o; }
+function lfo(c, f, depth, param, type, t) { const o = kr(c.createOscillator()); o.type = type || 'sine'; o.frequency.value = f; const g = c.createGain(); g.gain.value = depth; o.connect(g); g.connect(param); o.start(t || c.currentTime); return o; }
 const stopAll = (a, t) => { for (const s of a) try { s.stop(t); } catch (e) { /* כבר נעצר */ } };
 /* מכה מתכתית: כמה תדרים לא הרמוניים שדועכים מהר (פח, דלת, פגוש) */
 function metal(c, o, t, v, base, n, dec) {
@@ -49,6 +50,18 @@ function brass(c, o, t, m, d, v) {
 }
 
 export const MORE_ONE = {
+  /* מגדל השעון (r4-fortress): צלצול קצר ורך בשעה עגולה — ארבעה צלילים יורדים ופעימה נמוכה אחת */
+  towerChime(c, o, t, p) {
+    const v = V(p), lp = filt(c, 'lowpass', 2600, 0.5, o);
+    [64, 60, 62, 55].forEach((m, i) => bell(c, lp, t + i * 0.72, mtof(m), 0.10 * v, 2.2));
+    return bell(c, lp, t + 3.4, mtof(48), 0.15 * v, 3.6);
+  },
+  /* תקתוק המנגנון */
+  clockTick(c, o, t, p) {
+    noise(c, 'white', t, t + 0.05, env(c, filt(c, 'bandpass', 2100, 3, o), t, 0.001, 0.12 * V(p), 0.004, 0.02));
+    metal(c, o, t, 0.012 * V(p), 900, 2, 0.08);
+    return t + 0.12;
+  },
   /* ---------- הרכב ---------- */
   /* התנגשות חזקה: מכת גוף נמוכה, קריסת פח, ו(אם p.glass) זכוכית. p.v — עוצמה (≈ impulse/40) */
   crash(c, o, t, p) {
@@ -203,11 +216,32 @@ export const MORE_ONE = {
   },
 };
 
+/* מנוע רזה (רכבים אחרים): מסור + ריבוע + רעש גוף — 5 צמתים פחות, ומרחוק נשמע אותו דבר */
+function motorLite(c, o) {
+  const t = c.currentTime, out = gn(c, 0, o), lp = filt(c, 'lowpass', 600, 0.9, out), sh = shaper(c, 2.4, lp), pre = gn(c, 0.5, sh);
+  const a = osc(c, 'sawtooth', 30, t, 0, gn(c, 0.62, pre)), b = osc(c, 'square', 15, t, 0, gn(c, 0.32, pre));
+  const rlp = filt(c, 'lowpass', 160, 0.7, out), rg = gn(c, 0, rlp), rn = noise(c, 'brown', t, 0, rg);
+  return {
+    set(q, tt) {
+      const v = V(q), load = cl(q.load || 0), cyl = q.cyl || 4, heavy = q.kind === 'truck' || q.kind === 'bus';
+      const rpm = Math.max(500, q.rpm || 800), f = (rpm / 60) * (cyl / 2) * (heavy ? 0.62 : 1), ev = !!q.ev;
+      a.frequency.setTargetAtTime(f, tt, 0.05); b.frequency.setTargetAtTime(f * 0.5, tt, 0.05);
+      lp.frequency.setTargetAtTime(Math.min(9000, 150 + f * 4.5 + load * 1500 + (heavy ? -60 : 0)), tt, 0.06);
+      pre.gain.setTargetAtTime(ev ? 0 : 0.3 + 0.75 * load, tt, 0.05);
+      out.gain.setTargetAtTime(v * (ev ? 0.35 : 0.2 + 0.16 * load), tt, 0.06);
+      rg.gain.setTargetAtTime(v * (ev ? 0.12 : heavy ? 0.5 : 0.28) * (0.45 + 0.55 * load) * cl(0.5 + rpm / 6000, 0.5, 1.4), tt, 0.08);
+      rlp.frequency.setTargetAtTime(110 + f * 1.2, tt, 0.1);
+    },
+    stop(tt) { stopAll([a, b, rn], tt); },
+  };
+}
 export const MORE_LOOP = {
   /* המנוע של הרכב (לשחקן ולרכבים הקרובים): תדר ההצתה (סל"ד/60 × צילינדרים/2) במסור + "בטן" בחצי התדר + הרמוניה שנייה,
      דרך עיוות שגדל עם העומס ומסנן שנפתח עם הסל"ד והמצערת; רעם אגזוז (רעש חום), יניקה (רעש ורוד בפס לפי הסל"ד), ויבבת תיבת הילוכים.
      p: rpm, load 0–1, cyl (4), v, kind ('car'|'truck'|'bus'), ev (חשמלי) */
+  // p.lite (רכבים אחרים, ומחשב עמוס): בלי ההרמוניה השלישית, היניקה והיבבה — לא נשמעים מרחוק
   motor(c, o, p) {
+    if (p && p.lite) return motorLite(c, o);
     const t = c.currentTime, out = gn(c, 0, o), lp = filt(c, 'lowpass', 600, 0.9, out), sh = shaper(c, 2.4, lp), pre = gn(c, 0.5, sh);
     const ga = gn(c, 0.55, pre), gb = gn(c, 0.32, pre), gh = gn(c, 0.16, pre);
     const a = osc(c, 'sawtooth', 30, t, 0, ga), b = osc(c, 'square', 15, t, 0, gb), h = osc(c, 'triangle', 60, t, 0, gh);

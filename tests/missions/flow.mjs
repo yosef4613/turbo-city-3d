@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // המעברים בין המשימות והרמזים (flow.js, goals.js) — ?test&flow, בדפדפן אמיתי, בצעדי סימולציה.
-//  א) m01 נגמרת במוסך ו-m02 מחכה שם: זאב עומד, עוצרים — והשיחה מתחילה לבד, בלי G ובלי מסך שחור
-//  ב) m03 (שיחה): מצלצל כשפנוי, לא עונים → "לא נענתה" בלי עונש, מצלצל שוב, G עונה · לא מצלצל עם כוכבי משטרה
+//  א) m02 משורשרת ל-m01 · g2: שבתאי עומד ומחכה במוסך, עוצרים — והמשימה מתחילה לבד, בלי G ובלי מסך שחור
+//  ב) m11 (שיחה): מצלצל כשפנוי, לא עונים → "לא נענתה" בלי עונש, מצלצל שוב, G עונה · לא מצלצל עם כוכבי משטרה
 //  ג) השעה מתחלפת בהדרגה ולא במסך שחור · ד) outro לפני הסיום · ה) רמז אחרי דקה בלי התקדמות, ולא כשמתקדמים
 //  ו) "צא מהרכב" — הסמן נשאר
 // שימוש: node tests/missions/flow.mjs [--no-build] [--part=1|2]  (1: א+ב, 2: ג–ו; אפשר במקביל)
@@ -34,30 +34,41 @@ await page.evaluate(() => {
     until(fn, sec, n = 10) { let k = 0; while (k < sec * 60) { T.step(n); k += n; pull(); if (k % 60 < n) T.api('ui').closePhone(); /* הטלפון נסגר לפי שעון אמיתי, והבדיקה רצה מהר ממנו */ if (fn()) return k / 60; } return -1; },
     count: (type, f) => seen.filter((e) => e.type === type && (!f || f(e.p))).length,
     flow: () => T.state().missions.flow, line: () => T.state().ui.storyNext || '',
-    finish(id) { const M = T.api('missions'); M.start(id, { force: true }); T.step(5); M.complete(); T.step(5); pull(); },
+    finish(id) { const M = T.api('missions'); M.start(id, { force: true, cut: true }); T.step(5); M.complete(); T.step(5); pull(); },
   };
 });
 const PART = (process.argv.find((x) => x.startsWith('--part=')) || '').slice(7);
 const ev = (fn, a) => page.evaluate(fn, a);
 
 if (PART !== '2') {
-// א
+// א0: משימה משורשרת (m01 → m02, bridge.chain) — מתחילה לבד, בלי G ובלי שלט "הושלמה"
+const a0 = await ev(() => {
+  const T = window.__TC3D, f = window.__f;
+  f.finish('m01');
+  const done = f.seen.filter((e) => e.type === 'mission:completed' && e.p.id === 'm01').pop();
+  const t = f.until(() => (f.M.active() || {}).id === 'm02', 40);
+  return { t, quiet: !!(done && done.p.quiet) };
+});
+ok('א0. משימה משורשרת מתחילה לבד ובלי שלט באמצע', a0.t >= 0 && a0.quiet, JSON.stringify(a0));
+// א: g2 — שבתאי מחכה במוסך (start.at בלי bridge)
 const a = await ev(() => {
   const T = window.__TC3D, f = window.__f, W = T.api('world');
-  f.finish('m01');
+  if (f.M.active()) f.M.abort();
+  for (let i = 1; i <= 10; i++) f.finish('m' + String(i).padStart(2, '0'));
+  f.M._comms.reset(); // דילגנו על עשר משימות — בלי 30 השורות שנשארו בתור הדיבור
   const g = W.poi('garage_turbo');
-  const far = { x: g.x + 90, z: g.z + 90 };
-  f.P.teleport(far.x, far.z, 0); T.step(60);
-  const st = f.flow();
-  const seen0 = T.api('npc').get('zeev');
-  const av = f.M.available().find((x) => x.id === 'm02');
+  if (f.P.vehicle()) { f.P.exit(true); T.step(30); }
+  f.P.teleport(g.x + 75, g.z + 75, 0);
+  let av = null; const ready = f.until(() => !!(av = f.M.available().find((x) => x.id === 'g2')), 40); T.step(60);
+  if (!av) return { st: f.flow(), wait: -1, ready, next: f.M.storyNext() };
+  const st = f.flow(), seen0 = T.api('npc').get('shabtai');
   f.P.teleport(av.x + 3, av.z, 0);
   const n0 = f.fades.length;
-  const wait = f.until(() => (f.M.active() || {}).id === 'm02', 40);
+  const wait = f.until(() => (f.M.active() || {}).id === 'g2', 40);
   return { st, zeev: !!seen0, wait, fades: f.fades.length - n0, line: f.line() };
 });
-ok('א. זאב כבר עומד ומחכה כשמתקרבים', a.zeev, JSON.stringify(a.st));
-ok('א. m02 מתחילה לבד כשעומדים אצלו', a.wait >= 0, a.wait + ' שנ׳');
+ok('א. שבתאי כבר עומד ומחכה כשמתקרבים', a.zeev, JSON.stringify(a));
+ok('א. g2 מתחילה לבד כשעומדים אצלו', a.wait >= 0, a.wait + ' שנ׳');
 ok('א. בלי מסך שחור', a.fades === 0, a.fades + ' השחרות');
 
 // ב
@@ -68,13 +79,13 @@ const b = await ev(() => {
   POL.setEnabled(true); // במשימות ההדרכה (m01–m03) המשטרה כבויה — מדליקים לבדיקה
   POL.setWanted(1, 'test');
   // הכוכבים יורדים לבד כשמתחמקים — מחזיקים אותם, אחרת הצלצול שאחרי הרוגע נספר כטעות
-  out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm03'); }, 30) < 0;
+  out.noRingPolice = f.until(() => { if (!POL.wanted()) POL.setWanted(1, 'test'); return f.count('story:ring', (p) => p.on && p.id === 'm11'); }, 30) < 0;
   POL.clear('test');
-  out.ring = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm03') > 0, 120);
+  out.ring = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm11') > 0, 120);
   T.step(5); out.line = f.line();
   out.missed = f.until(() => f.flow() && f.flow().phase === 'missed', 40);
   T.step(5); out.lineMissed = f.line(); out.active = f.M.active();
-  out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm03') > 1, 200);
+  out.again = f.until(() => f.count('story:ring', (p) => p.on && p.id === 'm11') > 1, 200);
   T.input.tap('mission'); T.step(3);
   out.answered = (f.M.active() || {}).id;
   return out;
@@ -83,7 +94,7 @@ ok('ב. לא מצלצל כשהמשטרה רודפת', b.noRingPolice);
 ok('ב. מצלצל כשהשחקן פנוי', b.ring >= 0, `${b.ring} שנ׳ · "${b.line}"`);
 ok('ב. לא ענו — "לא נענתה", ושום משימה לא התחילה', b.missed >= 0 && !b.active, `"${b.lineMissed}"`);
 ok('ב. מצלצל שוב', b.again >= 0, b.again + ' שנ׳');
-ok('ב. G עונה', b.answered === 'm03', String(b.answered));
+ok('ב. G עונה', b.answered === 'm11', String(b.answered));
 
 }
 if (PART !== '1') {
@@ -133,10 +144,47 @@ const d = await ev(() => {
 });
 ok('ד. השיחה של הסוף נשמעת לפני הסיום, והמשימה מסתיימת פעם אחת', d.spoke >= 0 && d.still && d.end >= 0 && d.done === 1, JSON.stringify(d));
 
+// ז. מעבר פרק: החשכה, מקום ושעה חדשים, ברכב, וה-outro לפניו; פעולה עם after; שעון איטי
+const z = await ev(() => {
+  const T = window.__TC3D, f = window.__f, W = T.api('world');
+  if (f.M.active()) f.M.abort();
+  T.setTime(15); T.step(5);
+  const L = (id, text) => ({ id, char: 'zeev', text });
+  f.M.register({ id: 'zz_cut', title: 'ניסיון', start: { time: 'morning', clock: 0.5, bridge: { kind: 'chain', cut: { at: 'garage_turbo', time: 'morning', car: true } } }, steps: [{ id: 'c1', type: 'timer', seconds: 3 }], done: [{ do: 'call', after: 5, lines: [L('zz.2', 'עוד דבר אחד.')] }] });
+  const p0 = f.P.position(), g = W.poi('garage_turbo'), day0 = T.api('core').time().day, n0 = f.fades.length;
+  f.M.start('zz_cut', { force: true });
+  const during = !!f.M.active();
+  const on = f.until(() => (f.M.active() || {}).id === 'zz_cut', 5, 2);
+  const p = f.P.position(), tm = T.api('core').time();
+  const out = { during, on, moved: Math.round(Math.hypot(p.x - g.x, p.z - g.z)), from: Math.round(Math.hypot(p0.x - g.x, p0.z - g.z)), car: !!f.P.vehicle(), tod: tm.tod, days: tm.day - day0, fades: f.fades.slice(n0).map((x) => x[1]), scale: T.state().scale };
+  const t0 = T.api('core').time().tod; T.step(60); out.rate = T.api('core').time().tod - t0;
+  f.until(() => !f.M.active(), 10, 2);
+  const t1 = T.api('core').time().tod; T.step(60); out.rate2 = T.api('core').time().tod - t1;
+  out.early = f.count('audio:voice-start', (q) => q.lineId === 'zz.2');
+  out.later = f.until(() => f.count('audio:voice-start', (q) => q.lineId === 'zz.2') > 0, 60);
+  return out;
+});
+ok('ז. מעבר פרק: החשכה, המוסך, בוקר למחרת, ברכב', !z.during && z.on >= 0 && z.moved < 60 && z.car && z.tod > 8 && z.tod < 9 && z.days === 1 && z.fades[0] === true && z.fades.at(-1) === false, JSON.stringify(z));
+ok('ז. השעון איטי במשימה וחוזר לרגיל אחריה', z.rate > 0 && Math.abs(z.rate2 / z.rate - 2) < 0.2, `${z.rate} / ${z.rate2}`);
+ok('ז. פעולה עם after נאמרת אחר כך, כשהשחקן פנוי', z.early === 0 && z.later >= 3, z.later + ' שנ׳');
+
+const nm = await ev(() => {
+  const T = window.__TC3D, f = window.__f, D = document, U = T.api('ui');
+  U.closePhone(); T.step(5);
+  f.M.register({ id: 'zz_name', title: 'ניסיון', steps: [{ id: 'n1', type: 'talk', kind: 'call', lines: [{ id: 'zz.3', char: 'client', name: 'הרופא', text: 'תודה שהגעתם כל כך מהר.' }] }] });
+  f.M.start('zz_name', { force: true });
+  f.until(() => f.count('audio:voice-start', (q) => q.lineId === 'zz.3') > 0, 20, 2);
+  const txt = D.querySelector('.tcui') ? D.querySelector('.tcui').textContent : '';
+  return { has: txt.includes('הרופא'), open: U.isOpen() };
+});
+ok('ח. שם הדובר מהשורה ("הרופא") מוצג במקום "לקוח"', nm.has, JSON.stringify(nm));
+
 const g = await ev(() => {
   const T = window.__TC3D, f = window.__f;
   f.M.start('m12', { force: true, from: 1 }); T.step(5);
   const p = f.P.position(); if (!f.P.vehicle()) { const v = f.V.spawn('sedan', { x: p.x + 3, z: p.z, heading: 0 }, { driver: 'none' }); f.P.enter(v, true); T.step(30); }
+  // רחוק מהמקום נוסעים אליו; ליד המקום (20 מ') — "צא מהרכב"
+  const t0 = (f.M.active() || {}).target; if (t0 && f.P.vehicle()) { f.P.teleport(t0.x + 20, t0.z, 0); T.step(40); }
   const x = f.M.active(); return x && { need: x.need, target: x.target };
 });
 ok('ו. "צא מהרכב" — הסמן נשאר על היעד', g && g.need === 'foot' && !!g.target, JSON.stringify(g));

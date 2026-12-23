@@ -24,7 +24,7 @@ import { createSfx } from './lib/mixer.js';
 import { ONE, LOOP, warmNoise } from './lib/sfxlib.js';
 import { registerMore } from './sfx_more.js';
 import { createRadio } from './radio.js';
-import { createComposer } from './lib/composer.js';
+import { createRenderer } from './lib/render.js';
 import { createVoices, readTime } from './voices.js';
 import { createCars } from './cars.js';
 import { createAmbience } from './ambience.js';
@@ -37,6 +37,7 @@ import { createFlash } from './flash.js';
 import { createStream } from './stream.js';
 import { createKolTurbo } from './kolturbo.js';
 import { createYtTalks } from './talks.js';
+import { createHealth } from './health.js';
 
 const ALIAS = { klasi: 'classic' };
 const VOL_KEYS = { volumeMaster: 'master', volumeMusic: 'music', volumeSfx: 'sfx', volumeVoice: 'voice' };
@@ -48,7 +49,8 @@ const FB_COMPOSERS = [{ id: 'kol_turbo', name: 'קול טורבו' }, { id: 'cla
 
 export default function create() {
   let ctx = null, A = null, radio = null, voices = null, host = null, cars = null, amb = null, demo = null, shows = null, planes = null, flash = null;
-  let radioHold = 0, prevStation = 'kol_turbo', choirAcc = 0, booted = false, speakOn = false, flashOn = false, flashData = null, editions = [];
+  let health = null, renderer = null;                               // בריאות השמע (health.js) והרינדור מראש (lib/render.js)
+  let radioHold = 0, prevStation = 'kol_turbo', choirAcc = 0, booted = false, speakOn = false, convOn = false, hostVoice = null, flashOn = false, flashData = null, editions = [];
   const yts = new Map();                                            // תחנות יוטיוב: id → מודול (choir.js); רק אחד on בכל רגע
   let ytMemo = null;                                                // שירים חסומים / שהתנגנו במחשב הזה (משותף לכל תחנות היוטיוב)
   let kt = null, flashKT = null, talks = null, chapNow = 0;          // r8: "קול טורבו" — פודקאסטים; שיחות בתחנות היוטיוב
@@ -113,13 +115,14 @@ export default function create() {
 
   /* ---------- הקשר השמע ---------- */
   function unlock() {
-    if (A) { if (A.ac.state === 'suspended' && !document.hidden) A.ac.resume().catch(() => {}); return; }
+    if (A) { if (health) health.wake(); return; }
     if (unlockTried) return;
     unlockTried = true;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     let ac;
-    try { ac = new AC({ latencyHint: 'interactive' }); } catch (e) { warn(e); return; }
+    health = createHealth({ store: ctx.storage, warn, emit: (t, p) => ctx.emit(t, p), apply: applyLoad });
+    try { ac = new AC({ latencyHint: health.hint() }); } catch (e) { warn(e); return; }
     const lim = ac.createDynamicsCompressor();
     lim.threshold.value = -4; lim.knee.value = 6; lim.ratio.value = 10; lim.attack.value = 0.003; lim.release.value = 0.18;
     const ana = ac.createAnalyser(); ana.fftSize = 2048; lim.connect(ana); ana.connect(ac.destination);
@@ -129,6 +132,8 @@ export default function create() {
     const duckG = ac.createGain(), radioOut = ac.createGain(), pauseG = ac.createGain();
     radioOut.connect(duckG); duckG.connect(pauseG); pauseG.connect(bus.bus.music);
     A = { ac, bus, S, ana, taps: { music: tap(bus.bus.music), voice: tap(bus.bus.voice), sfx: tap(bus.bus.sfx), radio: tap(pauseG) }, duckG, pauseG, radioOut, buf: new Float32Array(2048) };
+    health.attach(ac);
+    renderer = createRenderer({ onError: warn });
     applyVolumes();
     cars = createCars(S);
     amb = createAmbience(S);
@@ -136,7 +141,7 @@ export default function create() {
     S.hook(() => { const env = envBox.env; if (env) { cars.tick(env); amb.tick(env); planes.tick(env); } });
     S.hook(() => { for (const [h, L] of loops) S.loop('api:' + h, L.name, L.p, L.o); });
     radio = createRadio({
-      ac, out: radioOut, emit: (t, p) => ctx.emit(t, p && p.station ? { ...p, station: visOf(p.station) } : p), onError: warn,
+      ac, renderer, wantWarm: () => station !== 'off' && !(station === 'kol_turbo' && kt && kt.owns()) && !demoMode, out: radioOut, emit: (t, p) => ctx.emit(t, p && p.station ? { ...p, station: visOf(p.station) } : p), onError: warn,
       store: { get: () => ctx.storage.get('audioRadio'), set: (v) => ctx.storage.set('audioRadio', v) },
       stations: composerList, night: () => { const t = ctx.clock.tod; return t < 5.5 || t > 21; },
       onSongStart,
@@ -156,6 +161,9 @@ export default function create() {
     // רצף הבדיקה מתחיל אחרי החימום — כמו במשחק, שבו הלחיצה הראשונה (והחימום) קורים בתפריט / בסרט, הרבה לפני הנסיעה
     if (demoMode) warmed.then(() => { if (A) demo.start(); });
   }
+  /* הירידה החיננית (health.js): רמה 0 — הכול; 1 — פחות קולות ומנועים; 2 — רק הקרובים; 3 — המנוע שלי, הדיבור, המוזיקה והממשק */
+  const LOAD = [[20, 6], [14, 4], [10, 2], [7, 1]];
+  function applyLoad(level) { if (!A) return; const [v, e] = LOAD[level]; A.S.setMax(v); if (cars) cars.setMax(e); }
   function applyVolumes() {
     for (const c of ytAll()) c.applyVolume();
     if (stream) stream.applyVolume();
@@ -169,16 +177,16 @@ export default function create() {
     A.S.subLevel('env', paused ? 0 : cut ? 0.6 : 1, 0.25);
     A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
   }
-  /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — המלחין יורד עמוק לכל אורך המבזק */
+  /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {
     speakOn = !!on;
-    for (const c of ytAll()) c.setDuck(on);                         // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
-    if (stream) stream.setDuck(on, flashOn);                         // השידור החי: יורד בדיבור, ועמוק במבזק / פרסומת
+    for (const c of ytAll()) c.setDuck(on || flashOn);              // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
+    if (stream) stream.setDuck(on, flashOn);                         // השידור החי: יורד בדיבור ובמבזק / פרסומת
     if (!A) return;
     const t = A.ac.currentTime;
     // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
     const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
-    A.duckG.gain.setTargetAtTime(flashOn ? 0.06 : talkItem ? 0.02 : on ? 0.3 : 1, t, on || flashOn ? 0.08 : 0.45);
+    A.duckG.gain.setTargetAtTime(talkItem ? 0.02 : flashOn || on ? 0.28 : 1, t, on || flashOn ? 0.15 : 0.6);   // המוזיקה נשמעת מתחת לדיבור ולא נעלמת (סבב 4)
     A.S.subLevel('env', on && mode === 'play' ? 0.7 : mode === 'play' ? 1 : A.S.sub.env.gain.value, 0.3);
   }
 
@@ -186,6 +194,7 @@ export default function create() {
   let pumpN = 0;
   function pump() {
     if (!A) return;
+    health.tick();
     voices.tick();
     if (pumpN++ % 2 === 0) { radio.tick(); shows.tick(); }
     if (!progressRead && pumpN > 30) {   // המשחק נטען משמירה: הפרקים שכבר נגמרו — בלי מהדורה
@@ -222,13 +231,15 @@ export default function create() {
     ctx.emit('radio:nowplaying', { station: id, title: it.title, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
     if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
   }
+  /* שורת מעבר של מרדכי (מצב המלחין) — לא ממשיכה אחרי יציאה מהרכב / מעבר תחנה */
+  function stopHost(why) { if (hostVoice && voices && voices.alive(hostVoice)) voices.stop(hostVoice, 'word', why); hostVoice = null; }
   function hostTalk() {
     if (!radio || !radio.active || radio.station !== 'kol_turbo' || (kt && kt.owns()) || !voices || voices.busy() || radio.inShow() || (shows && shows.live()) || (radio.nowPlaying() || {}).kind === 'ad') return false;
     const line = host.next({ tod: ctx.clock.tod, weather });
     if (!line) return false;
     lastTalk = A ? A.ac.currentTime : 0;
     ctx.emit('radio:ticker', { text: 'מרדכי: ' + line.text, station: 'kol_turbo', kind: 'host', lineId: line.key });
-    voices.say({ char: 'mordechai', text: line.text, lineId: line.key }, null, { channel: 'radio' });
+    hostVoice = voices.say({ char: 'mordechai', text: line.text, lineId: line.key }, null, { channel: 'radio' });
     return true;
   }
   // שלב המוסך (לפרסומות של טורבו שגדלות עם השלבים — shows.json ads[].growth): מערכת growth, אחרת הדגל growth_stage של המשימות
@@ -256,6 +267,8 @@ export default function create() {
   const ui = (name, p, prio) => A && A.ac.state === 'running' && A.S.play(name, p || {}, { sub: 'ui', prio: prio || 4 });
   function bindEvents() {
     const on = (t, f) => ctx.on(t, f);
+    on('npc:converse-start', () => { convOn = true; });
+    on('npc:converse-end', () => { convOn = false; });
     on('vehicle:collision', (e) => {
       const mine = A && envBox.env && (e.vid === envBox.env.playerVid || e.otherVid === envBox.env.playerVid);
       const imp = +e.impulse || 0, big = imp > 22, p = { v: Math.min(1.5, 0.25 + imp / 40), glass: imp > 48 };
@@ -304,7 +317,7 @@ export default function create() {
       const c = ytOn(), d = +e.duration || 0; if (c) c.voiceStart(e.id, d); if (flash) flash.voiceStart(e.id, d);
       if (flashKT) flashKT.voiceStart(e.id, d); if (kt) kt.voiceStart(e.id, d); if (talks) talks.voiceStart(e.id, d);
     });
-    on('audio:voice-end', (e) => { const c = ytOn(); if (c) c.voiceEnd(e.id); if (flash) flash.voiceEnd(e.id); if (flashKT) flashKT.voiceEnd(e.id); if (kt) kt.voiceEnd(e.id); if (talks) talks.voiceEnd(e.id); });
+    on('audio:voice-end', (e) => { const c = ytOn(); if (c) c.voiceEnd(e.id); if (flash) flash.voiceEnd(e.id); if (flashKT) flashKT.voiceEnd(e.id); if (kt) kt.voiceEnd(e.id, e); if (talks) talks.voiceEnd(e.id, e); });
     on('settings:changed', (e) => {
       if (e.key === '*' || VOL_KEYS[e.key]) applyVolumes();
       if (e.key === 'radioStation' && e.value !== station && valid(ALIAS[e.value] || e.value)) setStation(ALIAS[e.value] || e.value);
@@ -312,6 +325,7 @@ export default function create() {
   }
   function setDriving(on) {
     driving = !!on;
+    if (!driving) stopHost('exit-car');
     if (radio) radio.setActive(radioLive());
     choirEnv();
     ktNow();
@@ -397,8 +411,8 @@ export default function create() {
         if (q.host && q.text) ctx.emit('radio:ticker', { text: (HOST_NAME[q.char] || charNames.get(q.char) || q.char) + ': ' + q.text, station: 'kol_turbo', kind: 'host', lineId: q.lineId });
         return sayLong(q, 'mordechai');
       },
-      stopVoice: (id) => voices.stop(id),
-      busy: () => voices.speaking(),
+      stopVoice: (id, how) => voices.stop(id, how),
+      busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
       chapter: () => chapNow,
       draw: (cat, ok) => (host ? host.draw(cat, ok) : null),
       musicy: (k) => musicy.has(k),
@@ -433,8 +447,8 @@ export default function create() {
             ctx.emit('radio:ticker', { text: (HOST_NAME[ch] || ch) + ': ' + text, station: 'kol_turbo', kind: 'host', lineId });
             return voices.say({ char: ch, text, lineId }, null, { channel: 'radio' });
           },
-          stopVoice: (id) => voices.stop(id),
-          busy: () => voices.speaking(),
+          stopVoice: (id, how) => voices.stop(id, how),
+          busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
           lineText: textOf,
           recorded: rec,
           talker: (id) => { const ch = charOf(id, 'mordechai'); return HOST_NAME[ch] || ch; },
@@ -455,14 +469,14 @@ export default function create() {
       kind: (id) => (id === 'kol_turbo' && kt && kt.owns() ? 'yt' : null),   // כמו תחנת יוטיוב: דחוף — באמצע (עוצר), השאר — בהפסקה בין פריטים
       ready: () => mode === 'play' && !demoMode && kt.canHold(),
       listening: ktListening,
-      busy: () => voices.speaking(),
+      busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
       lines: () => kt.flashLines() || flashData,
       recorded: rec,
       newsLine: (cat) => (host ? host.pick(cat, rec) : null),
       edition,
       buffer: (k) => voices.buffer(k),
       say: flashSay,
-      stopVoice: (id) => voices.stop(id),
+      stopVoice: (id, how) => voices.stop(id, how),
       hold: (on, why) => kt.hold(on, why),
       emit: (t, p) => { if (t === 'radio:flash' && p && p.on && p.edition && shows) shows.newsAired(); ctx.emit(t, p); },
       adLong: () => (shows ? shows.takeAd() : null),
@@ -472,8 +486,8 @@ export default function create() {
       storage: ctx.storage, station: () => station, listening: ytListening, audio, canPlay, now: tnow, rec,
       buffer: (k) => voices.buffer(k), est,
       say: (q) => sayLong(q, 'shmuel'),
-      stopVoice: (id) => voices.stop(id),
-      busy: () => voices.speaking(),
+      stopVoice: (id, how) => voices.stop(id, how),
+      busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
       chapter: () => chapNow,
       choir: (sid) => yts.get(sid) || null,
       emit: (t, p) => ctx.emit(t, p),
@@ -547,14 +561,12 @@ export default function create() {
     },
     stop(handle) { loops.delete(handle); },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
-     *  מתנגנת חיה בערוץ המוזיקה; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
+     *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {
       if (!A || A.ac.state !== 'running' || !o.spec) return null;
       api.stopMusic(key);
       const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
-      const comp = createComposer(A.ac, { dest: g, vol: 0.85 });
-      if (!comp.ensure()) { try { g.disconnect(); } catch (e) { /* */ } return null; }
-      const player = comp.playNow(o.spec, { len: o.spec.len });
+      const player = renderer.playSpec(A.ac, g, o.spec, o.spec.len || 60);   // קטעים מוכנים מראש — לא סינתזה חיה על תהליכון השמע (r4)
       placed.set(key, { g, player });
       return key;
     },
@@ -601,13 +613,17 @@ export default function create() {
       const o = (who && typeof who === 'object' ? who : opts) || {};
       if (o.kind === 'call') {
         const t = performance.now();
-        if (t - lastCall > 8000 && A && A.ac.state === 'running') { A.S.play('phoneRing', { v: 0.9 }, { sub: 'ui', prio: 5 }); opts = { ...(opts || {}), pre: 2.3 }; }
+        // שיחה חדשה מצלצלת, גם אם דיבור אחר נגמר רגע לפניה. בלי צלצול: אותה שיחה (גם אחרי שורה של מעל 8 שנ׳), או כשמישהו מדבר ממש עכשיו
+        if (t - lastCall > 8000 && !voices.speaking() && !voices.inCall() && A && A.ac.state === 'running') { A.S.play('phoneRing', { v: 0.9 }, { sub: 'ui', prio: 5 }); opts = { ...(opts || {}), pre: 2.3 }; }
         lastCall = t;
       }
       return voices.say(who, text, opts);
     },
     speaking: () => !!(voices && voices.speaking()),
-    stopVoice(id) { if (voices) voices.stop(id); },
+    /** how: 'word' (ברירת מחדל — עד סוף המילה), 'sentence' (עד סוף המשפט, 3 שנ׳) */
+    stopVoice(id, how, why) { if (voices) voices.stop(id, how, why || 'mission'); },
+    /** הקול עוד מחכה / מתנגן (רשת הביטחון של המשימות לא עוצרת אותו באמצע) */
+    voiceAlive: (id) => !!(voices && voices.alive(id)),
     /** תחנת היוטיוב הפעילה ("פרחי שמיים" / "רדיו לולי"): המצב — {on, station, stationName, phase, title, credit, msg, err, playing, visible, docked,
         talking, talker, held (מבזק), index, total, songs[]…}; null כשאף תחנת יוטיוב לא נבחרה */
     choir: () => { const c = ytSt(); if (!c) return null; const i = c.info(true); const t = talks && talks.nowPlaying(i.station); if (t) i.talk = t; return i; },
@@ -624,6 +640,7 @@ export default function create() {
     if (id === station) return true;
     if (songYt(id) && !songYt(station)) prevStation = station;   // אם יוטיוב לא עובד כאן — חוזרים אליה (לתחנות האחרות יש גיבוי משלהן)
     if (kt) kt.stationChanged();                                 // שיר — נגמר; פודקאסט — נעצר וממשיך כשחוזרים (לפני ה-abort של המבזק)
+    stopHost('station');
     if (flashKT) flashKT.abort();
     if (talks) talks.abort();
     if (flash) flash.abort();                                    // מבזק באמצע — נגמר עם התחנה
@@ -662,7 +679,7 @@ export default function create() {
       }
       host = createHost(md);
       for (const c of (md && md.categories) || []) for (const ln of c.lines || []) if (ln && ln.id) { hostLines.set(ln.id, ln.text); if (/שיר|מוזיק|מנגינ|תווים|ניגון|להקה|תקליט|פזמון/.test(ln.text || '')) musicy.add(ln.id); }
-      voices = createVoices({ emit: (t, p) => ctx.emit(t, p), data: ctx.data, ac: () => (A ? A.ac : null), out: () => (A ? A.bus.bus.voice : null), onSpeak: duck, onError: warn });
+      voices = createVoices({ emit: (t, p) => ctx.emit(t, p), data: ctx.data, ac: () => (A ? A.ac : null), out: () => (A ? A.bus.bus.voice : null), onSpeak: duck, onError: warn, conversing: () => convOn });
       await voices.load();
       shows = createShows({ voices, ac: () => (A ? A.ac : null), radio: () => radio, emit: (t, p) => ctx.emit(t, p), onError: warn,
         listening: () => !!(A && radio && radio.active && radio.station === 'kol_turbo' && A.ac.state === 'running'),
@@ -699,8 +716,8 @@ export default function create() {
             ctx.emit('radio:ticker', { text: (HOST_NAME[ch] || ch) + ': ' + text, station: cs.id, kind: 'host', lineId });
             return voices.say({ char: ch, text, lineId }, null, { channel: 'radio' });
           },
-          stopVoice: (id) => voices.stop(id),
-          busy: () => voices.speaking(),
+          stopVoice: (id, how) => voices.stop(id, how),
+          busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
           lineText: textOf,
           recorded,
           talker: (id) => { const ch = charOf(id, cs.host); return HOST_NAME[ch] || ch; },
@@ -722,7 +739,8 @@ export default function create() {
         forceJs: ctx.params.get('hls') === 'js',
         parent: () => (ctx.el && ctx.el.hud) || document.body,
         store: ctx.storage,
-        warn,
+        linger: ctx.test ? +ctx.params.get('linger') || 0 : 0,
+        warn, onStall: (phase, ms, why) => ctx.emit('audio:stall', { src: 'stream', phase, ms: Math.round(ms), why: why || '' }),
         // לא עלה (חסום / אין רשת / אין CORS) — בשקט לגיבוי, ולא מנסים שוב באותו ביקור
         onFail: (url, why) => { streamDead.add(url); const id = stationList.find((s) => s.id === station && streamUrl(s.id) === url) ? station : null; if (id) fellBack(id, why); },
         onPlaying: () => {
@@ -738,14 +756,14 @@ export default function create() {
         kind: stKind,
         ready: flashReady,
         listening: () => mode === 'play' && inCar() && stKind(station) !== null,
-        busy: () => voices.speaking(),
+        busy: () => voices.engaged(), alive: (id) => voices.alive(id), at: (id) => voices.at(id),
         lines: () => { const c = yts.get(station); const bi = c && c.on ? c.lines('breakin') : []; return bi.length ? { breakin: bi, back: c.lines('back') } : flashData; },
         recorded,
         newsLine: (cat) => (host ? host.pick(cat, recorded) : null),
         edition,
         buffer: (k) => voices.buffer(k),
         say: flashSay,
-        stopVoice: (id) => voices.stop(id),
+        stopVoice: (id, how) => voices.stop(id, how),
         hold: flashHold,
         emit: (t, p) => ctx.emit(t, p),
         // פרסומות — אותו סבב כמו ב"קול טורבו": הארוכות מהשקית של shows.js, הקצרות מהסבב של host.js; רק מוקלטות
@@ -755,7 +773,7 @@ export default function create() {
       if (!ctx.test || ctx.params.has('kt')) initKt(showsD, ktSongs, recorded);
       const u = () => unlock();
       for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend']) { window.addEventListener(t, u, { capture: true, passive: true }); domL.push([window, t, u]); }
-      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); };
+      const vis = () => { const c = ytOn(); if (c) c.setHidden(document.hidden); choirEnv(); if (!A) return; if (document.hidden) A.ac.suspend().catch(() => {}); else health.wake(); };
       document.addEventListener('visibilitychange', vis, true); domL.push([document, 'visibilitychange', vis]);
       if (demoMode) demo = createDemo({ get A() { return A; }, get cars() { return cars; }, get radio() { return radio; }, get shows() { return shows; }, get planes() { return planes; }, api, emit: (t, p) => ctx.emit(t, p), on: (t, f) => ctx.on(t, f), params: ctx.params, envBox });
       perf.t0 = performance.now();
@@ -805,11 +823,14 @@ export default function create() {
       if (flash) out.flash = flash.state();
       if (shows) out.shows = shows.state();
       if (kt) { out.kt = kt.state(); out.ktFlash = flashKT.state(); out.talks = talks.state(); }
+      if (voices) out.flow = voices.flow();                         // מה נעצר לאחרונה, איפה ולמה
       if (!A) return out;
       const mx = A.S.state();
       out.mixer = { voices: mx.voices, loops: mx.loops, peak: mx.peak, dropped: mx.dropped, errs: mx.errs };
       out.level = levels();
-      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
+      out.health = health.state();
+      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, lateMs: s.lateMs, gaps: s.gaps, gapMs: s.gapMs, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
+      out.duck = r2(A.duckG.gain.value);                           // המלחין: 1 — מלא, 0.28 — מתחת לדיבור
       out.engines = cars.stats();
       out.amb = amb.state();
       out.planes = planes.stats();

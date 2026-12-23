@@ -60,7 +60,8 @@ export function createJumpWatch(E) {
           if (t - a.t > 0.15) return { distance: Math.hypot(p.x - a.x, p.z - a.z), airtime: t - a.t, kmh: a.kmh, x0: a.x, z0: a.z };
         }
       }
-      if (!ramp || air || rampsInWorld()) { land = null; return null; }
+      // ramp.real — רמפה פיזית (אי הדקל): שופטים רק את הטיסה האמיתית
+      if (!ramp || air || rampsInWorld() || ramp.real) { land = null; return null; }
       const d = Math.hypot(p.x - ramp.x, p.z - ramp.z);
       const dh = Number.isFinite(ramp.heading) ? Math.abs(wrap(p.heading - ramp.heading)) : 0;
       const along = dh < 0.8 || (ramp.both && dh > Math.PI - 0.8); // both — רמפת הסיפור: משני הכיוונים

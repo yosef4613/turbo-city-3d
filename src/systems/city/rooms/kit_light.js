@@ -21,10 +21,10 @@ export function bakeStorey(S) {
   reset('#000');
   for (const r of S.rooms) {
     clipRoom(r);
-    g.fillStyle = v(0.47 * r.light); g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
+    g.fillStyle = v(0.44 * r.light); g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     g.globalCompositeOperation = 'lighter';
     for (const l of r.lampList) {
-      const R = (l.range || 3.4) * k, cx = X(l.x), cz = Z(l.z), a = 0.36 * (l.power ?? 1) * r.light;
+      const R = (l.range || 2.7) * k, cx = X(l.x), cz = Z(l.z), a = 0.31 * (l.power ?? 1) * r.light;
       const gr = g.createRadialGradient(cx, cz, 0, cx, cz, R);
       gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.35, `rgba(255,255,255,${a * 0.62})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(cx - R, cz - R, R * 2, R * 2);
