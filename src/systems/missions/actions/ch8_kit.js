@@ -45,18 +45,58 @@ export function balconyOf(h) {
   for (const g of h.g) { const r = g.rooms.find((q) => q.t === 'balcony'); if (r) return { f: g.f, x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, items: g.items.filter((q) => q.room === r.i && q.k !== 'rug') }; }
   return null;
 }
-// נקודה פנויה במרפסת, הכי קרובה ל-(k לאורך, ליד המעקה) — לא על רהיט
-function balconySpot(h, k, back = 0.45, r = 0.45) {
+// ---------- לאן אפשר להגיע ברגל בקומה (רשת 0.2 מ' לפי ההולך של הבית) — פעם אחת לכל קומה ----------
+const CELL = 0.2;
+export function reach(h) {
+  const W = h.H.walker && h.H.walker(); if (!W || W.climbing) return null;
+  h.reach = h.reach || {};
+  const old = h.reach[W.f]; if (old) return old;
+  const nx = Math.ceil(h.m.W / CELL) + 2, nz = Math.ceil((h.m.D + 2.2) / CELL) + 2, x0 = cfg.origin[0] + h.m.x0, z0 = cfg.origin[1] + h.m.z0;
+  const ok = new Uint8Array(nx * nz), at = (i, j) => [x0 + i * CELL, z0 + j * CELL];
+  let s = -1, sd = 1e9;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const [x, z] = at(i, j); if (W.free(x, z, W.f)) { ok[j * nx + i] = 1; const d = Math.hypot(x - W.x, z - W.z); if (d < sd) { sd = d; s = j * nx + i; } } }
+  if (s < 0) return null;
+  const R = { nx, nz, ok, at, f: W.f, idx: (x, z) => { const i = Math.round((x - x0) / CELL), j = Math.round((z - z0) / CELL); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; } };
+  const see = flood(R, s).dist; for (let q = 0; q < ok.length; q++) if (see[q] < 0) ok[q] = 0; // רק מה שמחובר
+  h.reach[W.f] = R; h.spots.clear();
+  return R;
+}
+function flood(R, s) {
+  const dist = new Int32Array(R.ok.length).fill(-1), prev = new Int32Array(R.ok.length).fill(-1), q = [s]; dist[s] = 0;
+  for (let k = 0; k < q.length; k++) { const c = q[k], i = c % R.nx, j = (c / R.nx) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= R.nx || z >= R.nz) continue; const n = z * R.nx + x; if (R.ok[n] && dist[n] < 0) { dist[n] = dist[c] + 1; prev[n] = c; q.push(n); } } }
+  return { dist, prev };
+}
+const nearCell = (R, x, z) => { let b = -1, bd = 1e9; for (let k = 0; k < R.ok.length; k++) if (R.ok[k]) { const [a, c] = R.at(k % R.nx, (k / R.nx) | 0), d = Math.hypot(a - x, c - z); if (d < bd) { bd = d; b = k; } } return b; };
+// הדרך בפנים: הנקודה הבאה (~2.4 מ' קדימה על המסלול), כשהמקום עצמו מאחורי קיר — כדי שהחץ יוביל דרך הדלתות
+export function crumb(h, m, tg) {
+  const R = reach(h); if (!R) return null;
+  const a = nearCell(R, m.x, m.z), b = nearCell(R, tg.x, tg.z); if (a < 0 || b < 0) return null;
+  const key = a + ':' + b; if (h.crumb && h.crumb.key === key) return h.crumb.p;
+  const F = flood(R, b); let p = null;
+  if (F.dist[a] * CELL > D(m, tg) * 1.45 + 1.2) { let c = a; for (let k = 0; k < 12 && F.prev[c] >= 0; k++) c = F.prev[c]; const q = R.at(c % R.nx, (c / R.nx) | 0); p = { x: q[0], z: q[1] }; }
+  h.crumb = { key, p };
+  return p;
+}
+// החלק של המרפסת שמגיעים אליו — [lo, hi] לאורך (מהרשת; לפני שעלו לקומה — הערכה לפי הדלת והרהיטים)
+export function balconySeg(h) {
   const b = balconyOf(h); if (!b) return null;
-  let best = null;
-  for (let u = b.x0 + r + 0.1; u <= b.x1 - r - 0.1; u += 0.1) {
-    const v = b.y1 - back;
-    if (b.items.some((q) => u > q.x0 - r && u < q.x1 + r && v > q.y0 - r && v < q.y1 + r) || (u > b.x1 - 0.75)) continue;
-    const d = Math.abs(u - lerp(b.x0, b.x1, k));
-    if (!best || d < best.d) best = { d, u, v };
+  // מעל הדלת הראשית ברמות 7–8 יש גמלון שמכסה חלק מהמרפסת — לא שם
+  const T = h.m.T, ped = T.grand || T.palace ? [h.m.doorX - (T.palace ? 3.1 : 2.4), h.m.doorX + (T.palace ? 3.1 : 2.4)] : null;
+  const R = h.reach && h.reach[b.f], runs = [];
+  if (R) {
+    const row = Math.round((b.y1 - 0.5) / CELL); let run = null;
+    for (let i = 0; i <= R.nx; i++) { const u = i * CELL; if (i < R.nx && R.ok[row * R.nx + i] && !(ped && u > ped[0] && u < ped[1])) { run = run || { lo: u }; run.hi = u; } else if (run) { runs.push(run); run = null; } }
   }
-  if (!best) best = { u: lerp(b.x0, b.x1, k), v: b.y1 - back };
-  return room(h, b.f, best.u, best.v);
+  if (!runs.length) {
+    const cut = [...b.items.map((q) => [q.x0 - 0.34, q.x1 + 0.34]), ...(ped ? [ped] : [])].sort((p, q) => p[0] - q[0]); let lo = b.x0 + 0.36;
+    for (const [p, q] of [...cut, [b.x1 - 0.36, 1e9]]) { if (p > lo + 0.1) runs.push({ lo, hi: p }); lo = Math.max(lo, q); }
+  }
+  const best = runs.sort((p, q) => (q.hi - q.lo) - (p.hi - p.lo))[0] || { lo: (b.x0 + b.x1) / 2, hi: (b.x0 + b.x1) / 2 };
+  return { ...b, ...best };
+}
+function balconySpot(h, k, back, m = 0) {
+  const b = balconySeg(h); if (!b) return null;
+  return room(h, b.f, b.hi - b.lo > 2 * m ? lerp(b.lo + m, b.hi - m, k) : (b.lo + b.hi) / 2, b.y1 - back);
 }
 // שם → {x, z, y, h, f?} ; f קיים — בתוך הבית (מגיעים בדלת ובמדרגות)
 export function spot(E, name) {
@@ -86,9 +126,9 @@ const SPOTS = {
   bed: (h) => { const b = bedOf(h); return b && { ...room(h, b.f, b.it.ap ? b.it.ap[0] : b.cu, b.it.ap ? b.it.ap[1] : b.it.y1 + 0.42), h: 0 }; },
   bedTop: (h) => { const b = bedOf(h); if (!b) return null; const p = room(h, b.f, b.cu, b.cv + 0.05); return { ...p, y: p.y + 0.5, h: 0 }; },
   table: (h) => { const t = tableOf(h); return t && { ...room(h, 0, t.cu, t.cv), h: 0 }; },
-  scope: (h) => { const p = balconySpot(h, 0.42); return p && { ...p, h: toLight(p) }; },
-  scopeStand: (h) => { const p = balconySpot(h, 0.42); if (!p) return null; const a = toLight(p); return { ...p, x: p.x - Math.sin(a) * 0.75, z: p.z + Math.cos(a) * 0.75, h: a }; },
-  chair: (h) => { const p = balconySpot(h, 0.5, 0.62, 0.5); return p && { ...p, h: toLight(p) }; },
+  scope: (h) => { const p = balconySpot(h, 0.12, 0.42); return p && { ...p, h: toLight(p) }; },
+  scopeStand: (h) => { const p = balconySpot(h, 0.12, 0.42); if (!p) return null; const a = toLight(p); return { ...p, x: p.x - Math.sin(a) * 0.75, z: p.z + Math.cos(a) * 0.75, h: a }; },
+  chair: (h) => { const p = balconySpot(h, 0.85, 0.62, 0.15); return p && { ...p, h: toLight(p) }; },
   balconyIn: (h) => { const b = balconyOf(h); if (!b) return null; const gp = h.g[b.f].gaps.find((q) => q.r.some((r) => r.t === 'balcony')); return { ...room(h, b.f, gp ? (gp.a + gp.b) / 2 : (b.x0 + b.x1) / 2, b.y0 + 0.6), h: Math.PI }; },
   pad: (h, d, E) => { const p = h.L.pad; return p && { ...lot(p.x, p.z), y: padTop(E, p), h: 0, r: p.r }; },
   crate: (h) => { const p = h.L.pad; return p && { ...lot(p.x - p.r - 2.9, p.z + 1.8), h: Math.PI / 2 }; },
@@ -133,7 +173,7 @@ export function lock(E, on) { const P = player(E); if (P && P.setControlEnabled 
 export function cine(on) {
   if (typeof document === 'undefined') return;
   const r = document.querySelector('.tcui'); if (!r) return;
-  if (!document.getElementById('tc-ch8-css')) { const s = document.createElement('style'); s.id = 'tc-ch8-css'; s.textContent = ".tcui[data-ch8] .actprompt,.tcui[data-ch8] .helpl,.tcui[data-ch8] .objective{opacity:0!important}.tcui[data-ch8] .subs{bottom:12vh!important}.tcui[data-ch8] .toasts{top:11.5vh!important}"; document.head.appendChild(s); }
+  if (!document.getElementById('tc-ch8-css')) { const s = document.createElement('style'); s.id = 'tc-ch8-css'; s.textContent = ".tcui[data-ch8] .actprompt,.tcui[data-ch8] .helpl,.tcui[data-ch8] .objective{opacity:0!important}.tcui[data-ch8] .subs{bottom:15vh!important}.tcui[data-ch8] .toasts{top:11.5vh!important}"; document.head.appendChild(s); }
   if (on) { if (!r.dataset.hud) { r.dataset.hud = 'cine'; r.dataset.ch8 = '1'; } } else if (r.dataset.ch8) { delete r.dataset.ch8; if (r.dataset.hud === 'cine') r.dataset.hud = ''; }
 }
 
@@ -147,7 +187,8 @@ export function guide(E, tg) {
     if (m.f > 0) return stairs(h, m, 'down');
     const d = spot(E, 'mat'); return { x: d.x, z: d.z, y: d.y, label: 'הדלת', text: 'צא החוצה בדלת', door: true };
   }
-  if (want && m.f !== tg.f) return stairs(h, m, m.f < tg.f ? 'up' : 'down');
+  if (want && m.f !== tg.f) { reach(h); return stairs(h, m, m.f < tg.f ? 'up' : 'down'); }
+  if (want) { const c = crumb(h, m, tg); if (c) return { x: tg.x, z: tg.z, y: tg.y, here: true, mx: c.x, mz: c.z }; }
   return { x: tg.x, z: tg.z, y: tg.y, here: true };
 }
 function stairs(h, m, dir) {
@@ -328,13 +369,13 @@ let ov = null;
 export function overlay(kind, k = 1) {
   if (typeof document === 'undefined') return;
   if (!kind) { if (ov) ov.style.display = 'none'; return; }
-  if (!ov) { ov = document.createElement('div'); ov.className = 'tc-ch8'; ov.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12'; document.body.appendChild(ov); }
+  if (!ov) { ov = document.createElement('div'); ov.className = 'tc-ch8'; ov.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:0'; const r = document.querySelector('.tcui'); if (r) r.prepend(ov); else document.body.appendChild(ov); } // מתחת לכתוביות
   ov.style.display = '';
   const key = kind + Math.round(k * 24);
   if (ov.dataset.k === key) return;
   ov.dataset.k = key;
   if (kind === 'scope') ov.style.background = `radial-gradient(circle at 50% 50%, rgba(120,160,190,.05) 0, rgba(0,0,0,0) ${26 * k}vmin, rgba(0,0,0,.55) ${39 * k}vmin, #020304 ${41 * k}vmin)`;
-  else if (kind === 'blue') ov.style.background = `linear-gradient(90deg, rgba(40,90,255,${0.26 * k}) 0, rgba(40,90,255,0) 28%, rgba(40,90,255,0) 72%, rgba(40,90,255,${0.26 * k}) 100%)`;
+  else if (kind === 'blue') ov.style.background = `linear-gradient(90deg, rgba(40,90,255,${0.46 * k}) 0, rgba(40,90,255,${0.05 * k}) 34%, rgba(40,90,255,${0.05 * k}) 66%, rgba(40,90,255,${0.46 * k}) 100%)`;
   else if (kind === 'black') ov.style.background = `rgba(2,3,4,${k})`;
 }
 

@@ -123,7 +123,7 @@
       {"id": "h2.06", "char": "shabtai", "text": "חישבתי. ישר בגז: אתה בסלע אחרי ארבעים שניות.", "act": {"shot": "over", "look": "shuki", "gesture": "watch"}},
       {"id": "h2.07", "char": "shuki", "text": "ואם מהר יותר?", "act": {"shot": "close", "look": "shabtai"}},
       {"id": "h2.08", "char": "shabtai", "text": "שלושים ושתיים.", "act": {"shot": "close", "look": "shuki"}},
-      {"id": "h2.09", "char": "shmuel", "text": "למי יש מים? שוקי מצא את המגש החריף.", "act": {"shot": "two", "look": "shuki", "gesture": "point"}}
+      {"id": "h2.09", "char": "shmuel", "text": "למי יש מים? שוקי מצא את המגש החריף.", "act": {"shot": "over", "look": "shuki", "gesture": "point"}}
      ]
     },
     {"id": "h2.s5", "type": "home_knock", "hint": "דפיקה בדלת"},
@@ -138,13 +138,13 @@
      ],
      "handoff": {"from": "alon", "to": "yosef", "prop": {"kind": "cake"}, "label": "עוגת תפוזים"}
     },
-    {"id": "h2.s7", "type": "home_leave", "hint": "כולם יורדים מהגבעה", "sec": 11},
+    {"id": "h2.s7", "type": "home_leave", "hint": "כולם יורדים מהגבעה", "sec": 12.5},
     {
      "id": "h2.s8", "type": "home_scene", "hint": "יוני נשאר אחרון", "kind": "scene",
      "scene": {"at": "mat", "cast": [{"char": "yoni", "to": [0.1, 1.15], "look": "yosef"}], "open": {"shot": "two", "sec": 1.6}, "close": {"shot": "two", "sec": 1.0}},
      "lines": [
       {"id": "h2.14", "char": "yoni", "text": "יוסף… אתה מפחד מהים?", "act": {"shot": "over"}},
-      {"id": "h2.15", "char": "yosef", "text": "כן.", "act": {"shot": "over"}},
+      {"id": "h2.15", "char": "yosef", "text": "כן.", "act": {"shot": "close"}},
       {"id": "h2.16", "char": "yoni", "text": "טוב. גם אני. לילה טוב.", "act": {"shot": "close", "gesture": "wave"}}
      ]
     },

@@ -130,7 +130,7 @@ window.__mkH = (net) => {
   function indoor(tx, tz, o = {}) {
     const Hm = T.api('home'), k0 = key(); let ticks = 0, still = 0, last = null;
     const ret = (why) => { off(); const w = Hm.walker(); return { why, ticks, d: w ? Math.round(Math.hypot(tx - w.x, tz - w.z) * 100) / 100 : null }; };
-    let path = null, i = 0;
+    let path = null, i = 0, ends = 0;
     while (ticks < (o.max || 1800)) {
       const w = Hm.walker(); if (!w) return ret('out');
       if (w.climbing) { off(); T.step(6); ticks += 6; path = null; continue; }
@@ -148,10 +148,15 @@ window.__mkH = (net) => {
           }
         }
         path = []; for (let c = best; c !== -1 && c !== R0 * N + R0; c = prev[c]) path.push([w.x + (c % N - R0) * G, w.z + (((c / N) | 0) - R0) * G]); path.reverse(); i = 0;
+        if (!path.length && d >= 1.3 && ends < 4) { // נקודה צרה (ראש המדרגות): לוחצים קדימה לכל כיוון עד שזזים, כמו שחקן
+          const p0 = [w.x, w.z], a0 = [-Math.PI / 2, Math.PI / 2, 0, Math.PI][ends++];
+          for (let k = 0; k < 60; k++) { const e = wrap(a0 - Hm.walker().yaw); set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.2); T.step(2); ticks += 2; const q2 = Hm.walker(); if (Math.hypot(q2.x - p0[0], q2.z - p0[1]) > 1) break; }
+          off(); path = null; continue;
+        }
         if (!path.length) return ret(d < 1.3 ? 'there' : 'blocked');
       }
       while (i < path.length - 1 && Math.hypot(path[i][0] - w.x, path[i][1] - w.z) < 0.28) i++;
-      const g = path[i]; if (i >= path.length - 1 && Math.hypot(g[0] - w.x, g[1] - w.z) < 0.25) { i = path.length; if (d < 1.3) return ret('there'); continue; }
+      const g = path[i]; if (i >= path.length - 1 && Math.hypot(g[0] - w.x, g[1] - w.z) < 0.25) { i = path.length; if (d < 1.3) return ret('there'); if (++ends > 3) return ret('blocked'); ticks += 1; continue; }
       const e = wrap(hd(g[0] - w.x, g[1] - w.z) - w.yaw);
       set('right', e > 0.12); set('left', e < -0.12); set('up', Math.abs(e) < 0.5);
       T.step(2); ticks += 2;

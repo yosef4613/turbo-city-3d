@@ -13,7 +13,7 @@ import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
   clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, fit, stage, byTable, overlay,
-  roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf,
+  roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
 const EYE = 1.62;
@@ -24,7 +24,7 @@ function nav(st, E, tg, r = 1.5) {
   const m = me(E), g = guide(E, tg), c = REAL.rt(E);
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
-  if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.x, g.z, g.here ? 1.0 : 1.7, true, g.y);
+  if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.mx ?? g.x, g.mz ?? g.z, g.here ? 1.0 : 1.7, true, g.y);
   return st.near;
 }
 const navText = (st, walk, act) => { const g = st.nav; if (!g) return walk; if (g.stairs) return g.near ? `${KEY()} — ${g.text}` : `לך אל המדרגות`; return !g.here ? g.text : st.near ? act : walk; };
@@ -55,6 +55,7 @@ function shoot(X, sh, who, other) {
     if (sh.to) S.cam.go(a, sh.raw ? one({ ...sh, ...sh.to }) : F(one({ ...sh, ...sh.to })), sh.sec || 6); else drift(S, a);
     return;
   }
+  if (who === 'yosef' && !other && !X.last) other = [...S.actors.keys()].find((i) => !HAM.includes(i));
   const a = headOf(X, has(X, who) ? who : X.last || 'yosef'), b = headOf(X, other && has(X, other) ? other : who === 'yosef' ? X.last || 'yosef' : 'yosef');
   const dx = b.x - a.x, dz = b.z - a.z, L = Math.max(0.6, Math.hypot(dx, dz)), ux = dx / L, uz = dz / L;
   let c;
@@ -135,10 +136,10 @@ function giveStart(X, ho) {
   const { S } = X, g = S.actors.get(ho.from);
   const p = S.prop('gift', ho.prop.kind, ho.prop);
   X.gift = { p, a: g, big: p.size && p.size[0] > 0.2 };
-  if (g) { g.gesture('give', 1.6); g.hold(null); }
+  if (g) { if (g.held()) g.held().group.visible = false; g.gesture('give', 1.6); g.hold(null); }
   REAL.setPose(X.E, 'give', { prop: null });
   REAL.act(X.M, X.s, X.E, 'receive', p);
-  if (X.s.scene && X.s.scene.giveShot !== false) shoot(X, 'close', ho.from, 'yosef');
+  shoot(X, 'two', ho.from, 'yosef');
 }
 function giveTick(X, dt, t) {
   const { p, a } = X.gift, m = me(X.E); if (!a) return;
@@ -254,7 +255,7 @@ const home_put = {
     const it = s.items[st.i];
     if (!it) return s.objective;
     const n = s.items.length, cnt = n > 1 ? ` · ${st.i}/${n}` : '';
-    return (st.phase === 'take' ? navText(st, `לך אל ${it.label}`, `${KEY()} — קח את ${it.label}`) : navText(st, `קח ${it.label} אל ${it.dest}`, `${KEY()} — ${it.act || 'הנח את ' + it.label}`)) + cnt;
+    return (st.phase === 'take' ? navText(st, `לך אל ${it.label}`, `${KEY()} — קח את ${it.label}`) : navText(st, `קח ${it.label} ${it.dest}`, `${KEY()} — ${it.act || 'הנח את ' + it.label}`)) + cnt;
   },
   exit(M, s, st, E) { const c = REAL.rt(E); if (st.phase === 'put' && c.hand) { /* נשאר ביד לשלב הבא */ } if (st.list) for (const p of st.list) if (p) { p.pulse = false; } REAL.setMark(c, null); },
 };
@@ -352,7 +353,7 @@ const home_sleep = {
     const S = st.S, b = spot(E, 'bed'), c = me(E), bt = spot(E, 'bedTop');
     st.phase = 'sit'; st.t = 0; st.sitAt = { ...b, h: headingOf(b.x - bt.x, b.z - bt.z) };
     if (Math.abs(bt.x - b.x) > Math.abs(bt.z - b.z)) st.sitAt.h = b.x > bt.x ? Math.PI / 2 : -Math.PI / 2;
-    putYosef(E, st.sitAt);
+    putYosef(E, st.sitAt); lock(E, true);
     REAL.setMark(REAL.rt(E), null); void c;
     // המצלמה: יוסף והמיטה, מהצד
     const h = st.sitAt.h, cand = [0.55, -0.55, 0.95, -0.95, 0.2].map((q) => fit(E, { x: b.x + Math.sin(h + q) * 2.5, y: b.y + 1.55, z: b.z - Math.cos(h + q) * 2.5, lx: b.x, ly: b.y + 0.95, lz: b.z, fov: 52 }, b.f)).sort((p, q) => q.k - p.k);
@@ -455,7 +456,7 @@ const home_film = {
     sc.tick(dt, 2.2);
     if ((st.ck = (st.ck || 0) + dt) > 0.1 && !st.fin) { st.ck = 0; if (s.tod) setTod(E, lerp(st.tod0, st.tod1, smooth(k))); }
     // המצלמה: סיבוב איטי מול החזית; אחרי ההחלפה — מהצד השני, ובסוף מלפנים
-    const R = 14 + W * 0.62, cam = (ang, r, up, ly) => { const a = ang, c = lot(cx + Math.sin(a) * r, L.main.z1 + Math.cos(a) * r - 2), l = lot(cx, L.main.z1 - 3); return { x: c.x, y: h.base + up, z: c.z, lx: l.x, ly: h.base + ly, lz: l.z, fov: 50 }; };
+    const big = W > 20, R = big ? 23 : 14 + W * 0.62, cam = (ang, r, up0, ly) => { const up = big ? up0 + 5.5 : up0, a = big ? ang * 0.45 : ang, c = lot(cx + Math.sin(a) * r, L.main.z1 + Math.cos(a) * r - 2), l = lot(cx, L.main.z1 - 3); return { x: c.x, y: h.base + up, z: c.z, lx: l.x, ly: h.base + ly, lz: l.z, fov: big ? 62 : 50 }; };
     const top = L.main.nf * L.main.fh;
     if (st.stage === 1) {
       S.cam.hold(cam(lerp(-0.62, -0.42, k / 0.25), R, 5.5, top * 0.55 + 1));
@@ -466,6 +467,7 @@ const home_film = {
       if (st.bt > 0.2) {
         const H = h.H; H.grant('ext', s.level); if (h.int < s.level) H.grant('int', s.level);
         const h2 = house(E), R0 = REAL.rt(E); for (const p of [...R0.props]) if (p.kind === 'beam') REAL.dropProp(R0, p);
+        S.off('rope0'); S.off('rope1'); S.data.up = [];
         // הבמה עוברת לבית החדש
         S.off('site'); st.site = site(E, S, true);
         if (s.night) nightLamps(E, S);
@@ -523,7 +525,8 @@ function riser(E, h) {
   }
   let fin = false;
   return {
-    set(top) { if (fin) return; const c = y0 + top; for (const q of list) { for (let i = 0; i < q.I.length; i++) q.P[q.I[i]] = q.Y[i] < c ? q.Y[i] : c; q.a.needsUpdate = true; } },
+    // הגג לא נראה עד שהקירות עומדים (אחרת הוא "שטיח" על הקומה שנבנית)
+    set(top) { if (fin) return; const c = y0 + top, wall = y0 + h.m.nf * h.m.fh, hid = c < wall - 0.02, low = y0 - 1.5; for (const q of list) { for (let i = 0; i < q.I.length; i++) { const v = q.Y[i]; q.P[q.I[i]] = v < c ? v : hid && v > wall + 0.06 ? low : c; } q.a.needsUpdate = true; } },
     done() { if (fin) return; fin = true; for (const q of list) { for (let i = 0; i < q.I.length; i++) q.P[q.I[i]] = q.Y[i]; q.a.needsUpdate = true; } },
   };
 }
@@ -627,7 +630,7 @@ const home_peek = {
       if (st.t > 4.6) { st.phase = 'see'; st.t = 0; }
     } else {
       const w = Math.sin(st.t * 1.1) * 0.35;
-      S.cam.hold(view(128, 26 + w * 0.5, 17 + w * 0.25, st.phase === 'light' || st.phase === 'gone' ? 17 : 21, w));
+      if (st.phase !== 'last' && st.phase !== 'end') S.cam.hold(view(128, 26 + w * 0.5, 17 + w * 0.25, st.phase === 'light' || st.phase === 'gone' ? 17 : 21, w));
       if (st.phase === 'see') say(0, () => { st.phase = 'hush'; st.t = 0; });
       else if (st.phase === 'hush') { if (st.t > 2.0) { st.phase = 'light'; st.t = 0; st.g = glow(0xffd890, 2.6, 1); st.dot = glow(0xffffff, 0.9, 1); S.root.add(st.g, st.dot); REAL.act(M, s, E, 'show', null); } }
       else if (st.phase === 'light') {
@@ -642,8 +645,8 @@ const home_peek = {
         overlay(null);
         const y = S.actors.get('yoni'), m = me(E), f = p.h + Math.PI;
         if (!st.cut) { st.cut = true; if (y) y.lookAt({ x: m.x, y: m.y + 1.5, z: m.z }); drift(S, fit(E, { x: p.x - Math.sin(f) * 1.7 + Math.cos(f) * 0.9, y: p.y + 1.75, z: p.z + Math.cos(f) * 1.7 + Math.sin(f) * 0.9, lx: m.x, ly: m.y + 1.45, lz: m.z, fov: 50 }, null)); }
-        say(2, () => { if (st.t > 1.2) st.phase = 'end'; });
-      } else return 'done';
+        say(2, () => { if (st.t > 1.2) { st.phase = 'end'; st.t = 0; E.api('ui').fade(true, 500); } });
+      } else if (st.t > 0.7) { E.api('ui').fade(false, 900); return 'done'; }
     }
     return null;
   },
@@ -713,7 +716,7 @@ function copCar(E, S) {
   return v;
 }
 // האורחים סביב השולחן: נחום ליד המפה, שוקי, שמואל, יוני ושבתאי — והמפה והמגשים שכבר על השולחן
-const SEATS = { nahum: [0, 0.72], shuki: [3, 0.5], shabtai: [1, 0.78], shmuel: [0, 0.18], yoni: [2, 0.5] };
+const SEATS = { nahum: [0, 0.72], shuki: [3, 0.5], shabtai: [1, 1.04], shmuel: [0, 0.18], yoni: [2, 0.5] };
 function guests(E, S, trays = 3) {
   if (!inside(E)) return;
   for (const [id, [side, k]] of Object.entries(SEATS)) if (!S.actors.has(id)) { const p = byTable(E, side, k); if (p) { const a = S.actor(id, { x: p.x, z: p.z, y: p.y, h: p.h }); if (a) a.lookAt({ x: spot(E, 'table').x, y: p.y + 0.8, z: spot(E, 'table').z }); } }
@@ -745,15 +748,15 @@ const home_leave = {
       if (r) { for (let q = 0; q < 6; q++) { const n = E.env().net.nearest(r.x + Math.sin(r.heading) * q * 16, r.z - Math.cos(r.heading) * q * 16, { maxDist: 30 }); if (n) road.push([n.x, n.z]); } }
       st.drv = st.cars.map((v, i) => createDriver([[lot(cars[i][1], 0).x, CFG.origin[1] + 0.3], [CFG.origin[0] - 46, CFG.origin[1] + 0.3], ...(road.length > 1 ? road.slice(1) : [[CFG.origin[0] - 60, CFG.origin[1] + 60]])], { speed: 9 }));
       E.api('ui').fade(false, 400);
-      const h = house(E), top = h.base + 3.4, a = lot(h.m.x1 + 4.5, h.m.z1 + 9), l = lot(-15, 0);
-      S.cam.go({ x: a.x, y: top, z: a.z, lx: d.x - 5, ly: h.base + 0.9, lz: d.z - 1, fov: 52 }, { x: a.x - 3, y: top + 3.4, z: a.z + 1.5, lx: l.x - 8, ly: h.base - 0.6, lz: l.z, fov: 50 }, 9);
+      // קודם — מהשביל, הם באים אל המצלמה ומנופפים; אחר כך — מהשער, הרכבים יורדים אחד־אחד
+      const h = house(E), a = lot(-13.2, 9.2), gy = gY(E, a.x, a.z);
+      S.cam.go({ x: a.x, y: gy + 1.7, z: a.z, lx: d.x - 1, ly: h.base + 1.3, lz: d.z - 0.5, fov: 48 }, { x: a.x - 1.6, y: gy + 1.9, z: a.z + 0.3, lx: d.x - 5, ly: h.base + 0.9, lz: d.z - 1, fov: 50 }, 5);
       return null;
     }
     for (const a of S.actors.values()) if (a.wv && st.t > a.wv) { a.wv = 0; a.gesture('wave', 2); }
     const V = E.api('vehicles');
-    st.cars.forEach((v, i) => { const q = V.get(v); if (!q) return; const go = st.t > 3.4 + (st.cars.length - 1 - i) * 1.3; const o = st.drv[i].control(q, dt, go ? 9 : 0); V.setControls(v, go ? o.controls : { throttle: 0, brake: 0, handbrake: 1, steer: 0 }); });
-    if (st.t > 3.2 && !st.gone) { st.gone = true; }
-    if (st.t > 5) S.clear();
+    st.cars.forEach((v, i) => { const q = V.get(v); if (!q) return; const go = st.t > 5.2 + (st.cars.length - 1 - i) * 1.15; const o = st.drv[i].control(q, dt, go ? 9 : 0); V.setControls(v, go ? o.controls : { throttle: 0, brake: 0, handbrake: 1, steer: 0 }); });
+    if (st.t > 5 && !st.gone) { st.gone = true; S.clear(); const a = lot(-44.5, 8.5), l = lot(-30, 0.3), y = gY(E, a.x, a.z); S.cam.go({ x: a.x, y: y + 1.5, z: a.z, lx: l.x, ly: y + 0.7, lz: l.z, fov: 54 }, { x: a.x + 1.5, y: y + 2.6, z: a.z + 1.5, lx: l.x - 8, ly: y + 0.6, lz: l.z + 1.5, fov: 56 }, 7); }
     if (st.t > (s.sec || 11)) { if (!st.f2) { st.f2 = true; st.t2 = st.t; E.api('ui').fade(true, 250); } if (st.t > st.t2 + 0.3) return 'done'; }
     return null;
   },
@@ -775,7 +778,7 @@ function heliHover(E, S, alt, dt) {
 }
 const home_land = {
   wantsInteract: (M, s, st) => st.t > 7,
-  enter(M, s, st, E) { const S = (st.S = stage(E, M)); st.req = null; st.t = 0; padHeli(E, S, false); lampsAll(E, S); thickFog(S, 0.017); const f = flyer(E, S); f.y = Math.min(f.y, 17); S.loop('heli', 'heli', 0.8); st.phase = 'wait'; },
+  enter(M, s, st, E) { const S = (st.S = stage(E, M)); st.req = null; st.t = 0; padHeli(E, S, false); lampsAll(E, S); thickFog(S, 0.02); slowClock(S, 0.12); const f = flyer(E, S); f.y = Math.min(f.y, 17); S.loop('heli', 'heli', 0.8); st.phase = 'wait'; },
   tick(M, s, st, E, dt) {
     const S = st.S; S.tick(dt); st.t += dt;
     const f = S.data.heli, p = HP(E);
@@ -884,7 +887,7 @@ const toDoor = (first) => ({
 export const HOOKS = {
   'h1.s2': toDoor({ enter(E, S, M) { houseDark(S, 0.02); slowClock(S, 0.4); S.clear(); const v = M.vehicles.pickup_old; if (v && E.vehicle(v)) { M.vehicles._wait = v; if (!E.pos().vid) REAL.rt(E).vid = v; } } }),
   'h2.s1': toDoor({ enter(E, S) { const t = E.api('core').time().tod; if (t > 16.6 || t < 11) setTod(E, 16.2); slowClock(S, 0.55); } }),
-  'h3.s1': toDoor({ enter(E, S) { slowClock(S, 0.35); } }),
+  'h3.s1': toDoor({ enter(E, S) { slowClock(S, 0.12); } }),
 };
 
 HOLD['h1.s3'] = {
@@ -927,15 +930,19 @@ PUT['h1.s7'] = {
   placed(E, S, i) { if (i === 1) S.data.wait = 2.2; },
 };
 HOLD['h1.s10'] = {
-  cast(E, S) { const p = spot(E, 'scope'); if (!p || S.actors.has('zeev')) return; const b = balconyOf(house(E)), f = p.f; void b; const o = (r, fw) => ({ x: p.x + Math.cos(p.h) * r + Math.sin(p.h) * fw, z: p.z + Math.sin(p.h) * r - Math.cos(p.h) * fw }); void o;
-    const h = house(E), put = (id, u) => { const q = { x: CFG.origin[0] + h.m.x0 + u, z: CFG.origin[1] + h.m.z0 + (b.y0 + b.y1) / 2 }; const a = S.actor(id, { ...q, y: p.y, h: headingOf(p.x - q.x, p.z - q.z) }); if (a) a.lookAt({ x: p.x, y: p.y + 1.1, z: p.z }); void f; };
-    const u = p.x - CFG.origin[0] - h.m.x0; put('zeev', Math.max(b.x0 + 0.35, u - 1.25)); put('yoni', Math.min(b.x1 - 0.9, u + 1.3)); },
+  // זאב נשען על המעקה מעבר לכיסאות, ויוני עומד צמוד ליוסף
+  cast(E, S) {
+    const h = house(E), p = spot(E, 'scope'), b = balconySeg(h); if (!p || !b || S.actors.has('zeev')) return;
+    const w = (u, v) => ({ x: CFG.origin[0] + h.m.x0 + u, z: CFG.origin[1] + h.m.z0 + v, y: p.y }), ch = b.items.find((q) => q.k === 'chairs2');
+    const y = w(b.hi, b.y0 + 0.42), yo = S.actor('yoni', { ...y, h: headingOf(p.x - y.x, p.z - y.z) }); if (yo) yo.lookAt({ x: p.x, y: p.y + 1.2, z: p.z });
+    const far = ch && ch.x0 - b.x0 > 0.9 && ch.x1 < b.lo + 0.5 ? ch.x0 - 0.5 : ch && b.x1 - ch.x1 > 1.5 && ch.x0 > b.hi - 0.5 ? ch.x1 + 0.5 : lerp(b.lo, b.hi, 0.6), z = w(far, b.y1 - 0.5), ze = S.actor('zeev', { ...z, h: headingOf(p.x - z.x, p.z - z.z) }); if (ze) ze.lookAt({ x: p.x, y: p.y + 1.1, z: p.z });
+  },
   enter(E, S) { for (const p of [...REAL.rt(E).props]) if (p.kind === 'scope_box') { S.data.box = p; } HOLD['h1.s10'].cast(E, S); },
   begin(E, S) { scopeSet(E, S, 0); },
   k(E, S, k) { scopeSet(E, S, smooth(k)); },
   cam(E) { const p = spot(E, 'scope'), h = p.h + 2.35; return fit(E, { x: p.x + Math.sin(h) * 2.3, y: p.y + 1.75, z: p.z - Math.cos(h) * 2.3, lx: p.x, ly: p.y + 0.85, lz: p.z, fov: 52 }, null); },
 };
-PUT['h1.s9'] = { enter(E, S) { S.off('site'); S.clear(['zeev']); }, tick(E, S) { if (inside(E) && me(E).f > 0) HOLD['h1.s10'].cast(E, S); else if (inside(E) && S.actors.has('zeev') && !S.data.zin) { S.data.zin = true; S.clear(); } }, dest(E) { const p = spot(E, 'scope'); return { ...p, x: p.x + 0.05, h: 0.2 }; } };
+PUT['h1.s9'] = { enter(E, S) { S.off('site'); S.clear(['zeev']); }, tick(E, S) { if (inside(E) && me(E).f > 0) HOLD['h1.s10'].cast(E, S); else if (inside(E) && S.actors.has('zeev') && !S.data.zin) { S.data.zin = true; S.clear(); } }, dest: (E) => ({ ...spot(E, 'scope'), h: 0.1 }) };
 
 // ====================================================================================================
 //                                              h2 — הערב שלפני
@@ -960,7 +967,7 @@ SCENES['h2.s4'] = {
 function tableShots() {
   return {
     open: { from: [-2.4, 2.0, -0.9], at: [0.9, 0.95, 0.9], fov: 60, to: { from: [-1.9, 1.85, -0.7], at: [0.9, 0.95, 0.9] }, sec: 5 },
-    'h2.04': { from: [0.5, 1.95, 0.0], at: [1.05, 0.82, 1.0], fov: 52, to: { from: [0.75, 1.8, 0.1], at: [1.05, 0.95, 1.25] }, sec: 7 },
+    'h2.04': { from: [0.75, 2.05, -0.25], at: [1.0, 0.85, 1.35], fov: 54, to: { from: [0.8, 1.8, -0.1], at: [1.0, 1.1, 1.7] }, sec: 7 },
   };
 }
 SCENES['h2.s6'] = {
@@ -986,20 +993,21 @@ SCENES['h2.s8'] = {
   goal: (E) => spot(E, 'entry'), now: true,
   at: (E) => { const e = spot(E, 'mat'); return { ...e, z: e.z - 1.2, h: Math.PI }; },
   start(X) { X.S.off('blue'); },
+  end(X) { X.S.clear(); },
 };
 PUT['h2.s7'] = {};
 
 // ====================================================================================================
 //                                              h3 — הכיסא במרפסת
 // ====================================================================================================
-PUT['h3.s3'] = { enter(E, S) { padHeli(E, S, false); }, dest: (E) => spot(E, 'chair') };
+PUT['h3.s3'] = { enter(E, S) { padHeli(E, S, false); slowClock(S, 0.12); }, dest: (E) => spot(E, 'chair') };
 PUT['h3.s4'] = {
   enter(E, S) {
-    padHeli(E, S, false); keepChair(E, S); thickFog(S, 0.004); S.data.fogT = 0;
+    padHeli(E, S, false); keepChair(E, S); slowClock(S, 0.12); thickFog(S, 0.004); S.data.fogT = 0;
     S.prop('crate', 'lantern_crate', {}, spot(E, 'crate')); S.loop('heli', 'heli', 0.55); S.data.lit = 0; flyer(E, S).y = 55;
   },
   tick(E, S, dt) {
-    S.data.fogT += dt; thickFog(S, lerp(0.004, 0.021, smooth(S.data.fogT / 7)));
+    S.data.fogT += dt; thickFog(S, lerp(0.004, 0.042, smooth(S.data.fogT / 8)));
     const n = S.data.lit; heliHover(E, S, [52, 40, 30, 22, 15][n], dt);
     for (let i = 0; i < 4; i++) if (S.data['beam' + i]) S.data['beam' + i].children[0].material.opacity = 0.32;
   },
@@ -1009,16 +1017,17 @@ function keepChair(E, S) { const c = REAL.rt(E), p = spot(E, 'chair'); if (!p) r
 SCENES['h3.s6'] = {
   // המרפסת: מנשה בכיסא, שמואל לידו, והערפל נפתח אל המפרץ
   goal: (E) => { const m = me(E); return { x: m.x, z: m.z, y: m.y, ...(m.in ? { f: m.f } : {}) }; }, now: true, free: true,
-  at(E) { const c = spot(E, 'chair'), h = house(E), b = balconyOf(h), u = c.x - CFG.origin[0] - h.m.x0, dir = u + 1.3 < b.x1 - 0.9 ? 1 : -1, p = { x: c.x + 1.25 * dir, z: CFG.origin[1] + h.m.z0 + (b.y0 + b.y1) / 2 + 0.1, y: c.y, f: c.f }; return { ...p, h: headingOf(c.x - p.x, c.z - p.z), dir }; },
+  // הכיסא פונה מערבה לאורך המרפסת, אל המגדלור: יוסף מולו ליד המעקה, שמואל ליד הקיר
+  at(E) { const c = spot(E, 'chair'), p = { x: c.x - 1.2, z: c.z + 0.2, y: c.y, f: c.f }; return { ...p, h: headingOf(c.x - p.x, c.z - p.z) }; },
   start(X) {
     const { E, S, A } = X, c = spot(E, 'chair'), H = homeApi(E);
     if (!inside(E)) H.enter();
     putYosef(E, A);
     const q = keepChair(E, S); if (q && q.blanket) q.blanket.visible = false;
-    X.seat = c; X.dir = A.dir;
+    X.seat = c; void A;
     const mn = S.actor('menashe', { x: c.x + Math.sin(c.h) * 0.02, z: c.z - Math.cos(c.h) * 0.02, y: c.y, h: c.h, state: 'sit' });
     if (mn) { mn.pin = true; const lap = box(0.5, 0.07, 0.42, mat('#4f7aa6', { r: 0.95, m: 0 })), fall = box(0.5, 0.4, 0.05, mat('#a8402f', { r: 0.85, m: 0 })), g = new THREE.Group(); lap.position.set(0, 0.6, -0.26); fall.position.set(0, 0.4, -0.49); fall.rotation.x = -0.12; g.add(lap, fall); g.position.set(c.x, c.y, c.z); g.rotation.y = -c.h; S.root.add(g); S.on('lap', () => g.removeFromParent()); }
-    const sm = S.actor('shmuel', { x: c.x - 1.15 * A.dir, z: A.z - 0.15, y: c.y, h: c.h }); if (sm) sm.pin = true;
+    const sm = S.actor('shmuel', { x: c.x - 2.1, z: c.z - 0.2, y: c.y, h: headingOf(1, 0.15) }); if (sm) sm.pin = true;
     X.t = 0;
   },
   tick(X, dt) {
@@ -1029,10 +1038,12 @@ SCENES['h3.s6'] = {
   },
   // השוטים במרפסת נבנים מהכיסא (הכיוון אל המגדלור), לא מיוסף
   shots: {
-    open: { chair: [0.4, 1.75, -2.6], look: [0, 1.0, 1.5], fov: 58, to: [0.15, 1.6, -2.1] },
-    'h3.07': { chair: [-0.95, 1.35, 1.35], look: [0, 1.05, 0], fov: 42, to: [-0.8, 1.32, 1.15] },
-    'h3.09': { chair: [0.75, 1.3, 1.5], look: [0, 1.05, 0], fov: 38, to: [0.6, 1.28, 1.3] },
-    close: { chair: [0.55, 1.95, -2.3], look: [0, 1.0, 2.2], fov: 56, to: [0.4, 2.25, -2.9] },
+    open: { chair: [-0.85, 1.75, -2.5], look: [0.25, 1.0, 1.4], fov: 54, to: [-0.8, 1.6, -2.0] },
+    'h3.07': { chair: [-0.55, 1.35, 1.75], look: [0, 1.05, 0], fov: 40, to: [-0.5, 1.32, 1.5] },
+    'h3.08': { chair: [-0.45, 1.5, -0.95], look: [0.2, 1.45, 1.2], fov: 44, to: [-0.4, 1.48, -0.85] },
+    'h3.09': { chair: [-0.25, 1.25, 1.5], look: [0, 1.1, 0], fov: 36, to: [-0.22, 1.24, 1.35] },
+    'h3.14': { chair: [-2.4, 1.55, 0.9], look: [0.1, 1.05, 0.65], fov: 46, to: [-2.1, 1.5, 0.8] },
+    close: { chair: [-0.8, 1.9, -2.5], look: [0, 1.0, 3], fov: 54, to: [-1.0, 2.5, -3.4], sec: 5 },
   },
 };
 

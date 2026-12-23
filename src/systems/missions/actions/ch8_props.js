@@ -209,7 +209,7 @@ registerProp('hammer', () => { const g = new THREE.Group(); g.add(at(cyl(0.013, 
 // פיגום: w לאורך x, גובה h, משטחים כל 2 מ' — מוזג לשני mesh-ים (מתכת, קרשים)
 export function scaffold(w, h, lift = 2) {
   const g = new THREE.Group();
-  const I = (m, list) => { const q = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, list.length); const o = new THREE.Object3D(); list.forEach((b, i) => { o.position.set(b[3], b[4], b[5]); o.scale.set(b[0], b[1], b[2]); o.rotation.set(0, 0, b[6] || 0); o.updateMatrix(); q.setMatrixAt(i, o.matrix); }); q.castShadow = true; q.frustumCulled = false; g.add(q); return q; };
+  const I = (m, list) => { for (const q of list) g.add(at(box(q[0], q[1], q[2], m), q[3], q[4], q[5], 0, 0, q[6] || 0)); };
   const steel = [], wood = [], n = Math.max(2, Math.round(w / 2.2));
   for (let i = 0; i <= n; i++) for (const z of [-0.5, 0.5]) steel.push([0.06, h + 1, 0.06, -w / 2 + (i * w) / n, (h + 1) / 2, z]);
   for (let y = lift; y <= h + 0.01; y += lift) {
@@ -217,8 +217,8 @@ export function scaffold(w, h, lift = 2) {
     steel.push([w, 0.05, 0.05, 0, y + 0.95, 0.5], [w, 0.05, 0.05, 0, y + 0.5, 0.5]);
     for (let i = 0; i < n; i++) { const L = Math.hypot(w / n, lift); steel.push([L, 0.04, 0.04, -w / 2 + ((i + 0.5) * w) / n, y - lift / 2, 0.52, (i % 2 ? 1 : -1) * Math.atan2(lift, w / n)]); }
   }
-  I(mat('#d3d7da', { r: 0.6, m: 0.1 }), steel); I(M.pine(), wood);
-  g.userData.dispose = () => g.traverse((o) => { if (o.isInstancedMesh) { o.geometry.dispose(); o.dispose(); } });
+  I(mat('#b9bfc4', { r: 0.6, m: 0.1 }), steel); I(M.pine(), wood);
+  bake(g); g.userData.dispose = () => unbake(g);
   return g;
 }
 export function crane(H = 17) {
