@@ -673,31 +673,43 @@ function outside(B, P, L, lamps) {
 // אור אפוי: לכל קודקוד — סכום כתמי האור של המנורות הקרובות (רשת חיפוש של 16 מ'). yHi — מעליו (תקרה) האור חלש יותר
 export function bake(g, lamps, yHi = 6) { bakeLamps(g, lamps, (z) => z > 52.2 || z < -0.4, yHi); }
 // משותף לקניון (city/mall): isOut(z, x) — האם הקודקוד "בחוץ" (מקבל רק מנורות out)
+// r4-stall-doors: רשת צפופה יותר (8 מ'), מערכי Float64 במקום אובייקטים, וקודקודים עם אותה נקודה (פינות משותפות של קופסה,
+// למעלה ולמטה) — מחושבים פעם אחת. אותה תוצאה, פי כמה מהר.
 export function bakeLamps(g, lamps, isOut = () => false, yHi = 6) {
   const pos = g.attributes.position.array, bk = g.attributes.aBake.array, nor = g.attributes.normal.array;
-  const CS = 16, grid = new Map();
-  const key = (i, j) => i * 10007 + j;
-  for (const l of lamps) {
-    const r = Math.ceil(l.r * 1.6 / CS);
-    const ci = Math.floor(l.x / CS), cj = Math.floor(l.z / CS);
-    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(l); }
-  }
-  for (let v = 0, n = bk.length; v < n; v++) {
-    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
-    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
-    if (!list) continue;
-    let s = 0;
-    const up = nor[v * 3 + 1];
-    const outV = isOut(z, x);
-    for (const l of list) {
-      if (!!l.out !== outV) continue;
-      const dx = x - l.x, dz = z - l.z, d2 = dx * dx + dz * dz;
-      const r2 = l.r * l.r;
-      if (d2 > r2 * 2.6) continue;
-      const fall = Math.exp(-d2 / r2) * l.i;
-      s += fall * (up > 0.5 ? 1 : 0.55) * (y > yHi ? 0.4 : 1);
+  const CS = 8, REACH = Math.sqrt(2.6), grid = new Map();
+  const key = (i, j) => (i + 4096) * 16384 + (j + 4096);
+  lamps.forEach((l, idx) => {
+    const r = l.r * REACH;
+    for (let i = Math.floor((l.x - r) / CS); i <= Math.floor((l.x + r) / CS); i++) for (let j = Math.floor((l.z - r) / CS); j <= Math.floor((l.z + r) / CS); j++) {
+      const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(idx);
     }
-    bk[v] = Math.min(1.6, s);
+  });
+  const N = lamps.length, LX = new Float64Array(N), LZ = new Float64Array(N), L2 = new Float64Array(N), LI = new Float64Array(N), LO = new Uint8Array(N);
+  lamps.forEach((l, i) => { LX[i] = l.x; LZ[i] = l.z; L2[i] = l.r * l.r; LI[i] = l.i; LO[i] = l.out ? 1 : 0; });
+  // סכום האור בנקודה (x, z) — זיכרון קטן לפי הנקודה (קופסה: 4 נקודות שונות ל-36 קודקודים)
+  const MEM = 64, mx = new Float64Array(MEM).fill(NaN), mz = new Float64Array(MEM), ms = new Float64Array(MEM); let mi = 0;
+  const sumAt = (x, z) => {
+    for (let i = 0; i < MEM; i++) if (mx[i] === x && mz[i] === z) return ms[i];
+    const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS)));
+    let s = 0;
+    if (list) {
+      const out = isOut(z, x) ? 1 : 0;
+      for (let q = 0; q < list.length; q++) {
+        const i = list[q];
+        if (LO[i] !== out) continue;
+        const dx = x - LX[i], dz = z - LZ[i], d2 = dx * dx + dz * dz, r2 = L2[i];
+        if (d2 > r2 * 2.6) continue;
+        s += Math.exp(-d2 / r2) * LI[i];
+      }
+    }
+    mx[mi] = x; mz[mi] = z; ms[mi] = s; mi = (mi + 1) % MEM;
+    return s;
+  };
+  for (let v = 0, n = bk.length; v < n; v++) {
+    const s = sumAt(pos[v * 3], pos[v * 3 + 2]);
+    if (s) bk[v] = Math.min(1.6, s * (nor[v * 3 + 1] > 0.5 ? 1 : 0.55) * (pos[v * 3 + 1] > yHi ? 0.4 : 1)); // בלי מנורה קרובה — נשאר כמו שהיה
+    else if (grid.has(key(Math.floor(pos[v * 3] / CS), Math.floor(pos[v * 3 + 2] / CS)))) bk[v] = 0;
   }
   g.attributes.aBake.needsUpdate = true;
 }

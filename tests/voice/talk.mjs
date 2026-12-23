@@ -30,7 +30,7 @@ if (!argv.includes('--no-build')) {
 const m1 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch1.json'), 'utf8')).missions.find((m) => m.id === 'm01');
 const LINES = m1.steps.find((s) => s.id === 'm01.s2').lines.slice(0, 4).map((l) => ({ id: l.id, char: l.char, text: l.text }));
 
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const MEASURE_ONLY = argv.includes('--measure-only');
 const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
