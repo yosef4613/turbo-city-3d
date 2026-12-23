@@ -26,8 +26,15 @@ export const HOME = [
   { id: 'home-bread', name: 'ארגז לחם', price: 110, kind: 'bread', color: '#c08a4e', trim: '#8a5a30' },
 ];
 
-const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.map((x) => [x.id, 'home'])]);
-const ITEM = new Map([...BAGS, ...HOME].map((x) => [x.id, x]));
+// מוצרים מחנות "אופק טכנולוגיות" (city/rooms/tech.js) — עומדים בסלון כמו כלי הבית, אבל לא נמכרים בחנות כלי הבית
+export const GADGETS = [
+  { id: 'tech-model', name: 'דגם מודפס של המכונית', price: 120, kind: 'carmodel', color: '#f07a24', trim: '#e9eef2' },
+  { id: 'tech-lamp', name: 'מנורת אופק', price: 190, kind: 'horizon', color: '#ffd9a0', trim: '#2b343d' },
+  { id: 'tech-robot', name: 'רובוט שולחן "קוביקו"', price: 260, kind: 'deskbot', color: '#eef2f5', trim: '#2ec4d6' },
+];
+
+const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.concat(GADGETS).map((x) => [x.id, 'home'])]);
+const ITEM = new Map([...BAGS, ...HOME, ...GADGETS].map((x) => [x.id, x]));
 /** הפריט לפי מזהה, או לפי השם שכתוב בתפריט של החנות */
 export const itemOf = (id) => ITEM.get(id) || null;
 export const byName = (name) => [...ITEM.values()].find((x) => x.name === name) || null;
@@ -48,7 +55,7 @@ export function createBelongings() {
       return true;
     },
     has: (id) => mine.includes(id),
-    /** kind: 'bags' | 'home' | בלי — הכול. מחזיר את הפריטים עצמם (מ-BAGS / HOME) */
+    /** kind: 'bags' | 'home' | בלי — הכול. מחזיר את הפריטים עצמם (מ-BAGS / HOME / GADGETS) */
     list: (kind) => mine.filter((id) => !kind || KIND.get(id) === kind).map((id) => ITEM.get(id)),
     /** התיק שיוסף לקח איתו (מזהה), גם כשהוא בתא המטען; null — בלי תיק */
     held: () => held,
