@@ -32,6 +32,7 @@ export const WEAK_GPU = /Intel.*\b(U?HD) Graphics|Intel\(R\) (U?HD)\b|Intel.*\bG
 const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
 const OVERCAST = new THREE.Color(0x94a3b2);
 const WET_DARK = 0.6;
+const INTERIOR_EXPOSURE = 0.38;
 const WET_ROUGH = 0.15;
 const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
 // טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
@@ -250,7 +251,8 @@ export default function createRender() {
       .multiply(tmpC3.copy(lightC).multiplyScalar(sunInt * Math.max(0, sun.y) * 0.32 + 0.02).add(tmpC4.copy(hemi.color).multiplyScalar(hemi.intensity * 0.18)));
 
     // החשיפה וה-bloom
-    renderer.toneMappingExposure = L.exposure;
+    // בפנים (שכבת פנים — קניון, טרמינל, מגדל, מוסך, בית): תאורה אפויה שלא תלויה בשעה — חשיפה קבועה
+    renderer.toneMappingExposure = interior ? INTERIOR_EXPOSURE : L.exposure;
     if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2));
 
     // המים
