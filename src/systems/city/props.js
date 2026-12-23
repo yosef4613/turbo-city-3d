@@ -527,6 +527,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],
+    // (r5-careers, careers/cityworks.js) פנסים שלמים סביב נקודה, והדלקה/כיבוי של פנס אחד (הראש, שלולית האור וההילה)
+    lampsNear: (x, z, r) => near(x, z, r).filter((b) => b.kind === 'lamp' && !b.broken && Math.hypot(b.x - x, b.z - z) <= r).map((b) => { const modern = lampEntries[lampEntryOf.get(b.id)], e = modern || b; return { id: b.id, x: b.x, z: b.z, y: b.y, hx: e.x, hz: e.z, hy: modern ? e.y : b.y + 4.3, h: modern ? e.h : 4.3 }; }),
+    lampOn(id, on) { const b = breakablesById.get(id); if (!b || b.kind !== 'lamp' || b.broken) return false; setLampOff(b, !on); return true; },
     save: () => breakables.filter((b) => b.broken).map((b) => b.id),
     restore(ids) {
       for (const id of ids || []) {

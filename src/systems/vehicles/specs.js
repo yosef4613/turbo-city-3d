@@ -327,6 +327,13 @@ const X = {
     d: { L: 7.4, W: 2.45, H: 2.75, wb: 4.2, of: 1.2, hood: 0.18, ws: 0.32, roof: 1.6, rw: 0.02, trunk: 5.28, nose: 1.3, belt: 1.47, tail: 1.3, gc: 0.25, wd: 0.92 },
     ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['dropside'] },
   },
+  // משאית מכולות (r5-port): קשיחה, 3 סרנים (tandem — המרחק בין שני הסרנים האחוריים; הפיזיקה: סרן אחד באמצע), שלדה חשופה
+  // עם נועלי פינה. מכולת 20 רגל יושבת עליה לפי CONT_DECK (systems/port/mesh.js). לא בתמהיל התנועה — רק הנמל מציב אותה, והשחקן נוהג
+  conttruck: {
+    q: 'VH-TR-02', name: 'משאית מכולות', cat: 'heavy', kind: 'truck', seats: 2, mass: 9000, power: 250, vmax: 30, drive: 'rwd', mu: 0.96, gears: 8, colors: [P.blue, P.pearl, P.red, P.orange, P.seagreen], tandem: 1.32,
+    d: { L: 8.4, W: 2.5, H: 2.95, wb: 5.1, of: 1.2, hood: 0.18, ws: 0.3, roof: 1.42, rw: 0.02, trunk: 6.48, nose: 1.36, belt: 1.52, tail: 1.36, gc: 0.26, wd: 0.95 },
+    ds: { zf: 0.05, pf: 6.5, zr: 0.02, pr: 10, fl: 0.4, hl: 'rect', gr: 'ribs', tl: 'vert', doors: 2, tumble: 0.03, rim: 'truck', feat: ['skeletal'] },
+  },
   // ---- שירות ----
   taximpv: {
     q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',

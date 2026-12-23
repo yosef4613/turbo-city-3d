@@ -110,7 +110,7 @@ try {
     });
     ok('city במצב ok', r.status === 'ok', r.status);
     ok('החוזה מלא (contract)', !Object.keys(r.contract).length, JSON.stringify(r.contract));
-    ok('4,654 בניינים (r3-skytower: +כיפת המוזיאון, +גלגל הטיילת)', r.count === 4654, String(r.count));
+    ok('4,635 בניינים (−19 גושי מכולות: הערימה החיה של הנמל; r3-skytower: +כיפת המוזיאון, +גלגל הטיילת)', r.count === 4635, String(r.count));
     // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
     // (r2-roads-clean) 1344: +2 צמתים במקום קצוות מתים (n228, n395), −1 שלוחה של 6 מ' (e281), −4 קשתות כפולות בין אותם צמתים;
     // 223 רמזורים: +n228 (שדרה שמתחברת לכביש הטבעת), −n16 ו-−n25 (בלי הקשת הכפולה נשארו המשך ישר של הכביש, בלי צומת)
@@ -143,7 +143,7 @@ try {
   {
     const { page, errors } = await open('?test&fallback=render,world,vehicles,player,traffic,missions,economy,police,audio,ui,core');
     const r = await page.evaluate(() => ({ st: window.__TC3D.statuses().city, n: window.__TC3D.api('city').buildingCount() }));
-    ok('city עובד כשכל השאר בגיבוי', r.st === 'ok' && r.n === 4654, JSON.stringify(r));
+    ok('city עובד כשכל השאר בגיבוי', r.st === 'ok' && r.n === 4635, JSON.stringify(r));
     ok('אין שגיאות (השאר בגיבוי)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }

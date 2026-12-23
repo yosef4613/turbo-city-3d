@@ -558,6 +558,7 @@ export default function create() {
     on('mission:failed', (e) => {
       endMission();
       const job = /^(job|race|photo|gig):/.test(String((e && e.id) || ''));
+      if (/^license:/.test(String((e && e.id) || ''))) return; // מבחן רישוי: כרטיס התוצאה של מרכז הרישוי אומר הכול
       // ביטול ביד (G פעמיים) — לא כישלון. ההסבר ("אפשר לחזור…") בהודעה של missions
       if (e && (e.code === 'abort' || e.reason === 'abort')) { hud.showBanner({ k: 'צוות טורבו', t: job ? 'העבודה בוטלה' : 'המשימה הופסקה', kind: 'calm', ms: 2600 }); return; }
       const why = e && /[א-ת]/.test(e.reason || '') ? e.reason : 'אפשר לנסות שוב'; // סיבה בלי תרגום (מזהה באנגלית) לא מוצגת
@@ -599,7 +600,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['air:bought', 'air:sold', 'air:moved', 'license:granted', 'garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'boats:bought', 'boats:sold', 'boats:moored', 'boats:work', 'boats:upgraded', 'boats:work-done', 'boats:tick']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'boats:bought', 'boats:sold', 'boats:moored', 'boats:work', 'boats:upgraded', 'boats:work-done', 'boats:tick', 'fuel:filled', 'fuel:can', 'tow:done', 'garage:styled', 'license:granted']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }

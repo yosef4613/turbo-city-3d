@@ -1034,13 +1034,15 @@ function sideQuad(B, x, za, zb, y0, y1, a, sk = 0) {
 }
 function backQuad(B, z, xa, xb, y0, y1, a, sk = 0) { B.quad([xa, y0, z], [xb, y0, z], [xb + sk, y1, z], [xa + sk, y1, z], a); }
 
+const axlesOf = (info) => (info.tandem ? [info.zR - info.tandem / 2, info.zR + info.tandem / 2] : [info.zR]);
 function truckChassis(p, info, B, o = {}) {
-  const D = B.detail, { z0, z1, W, r, zr, frameY: fy } = p, gc = info.d.gc, tw = info.tw;
-  const len = z1 - z0, zm = (z0 + z1) / 2;
+  const D = B.detail, { z0, z1, W, r, frameY: fy } = p, zr = axlesOf(info)[0], gc = info.d.gc, tw = info.tw;
+  const len = z1 - z0, zm = (z0 + z1) / 2, axles = axlesOf(info);
   // קורות אורך וקורות רוחב
   for (const sx of SIDES) D.cbox(sx * W * 0.2, fy, zm, 0.09, 0.24, len, 0.015, TK.frame, { bot: TK.frameD });
   for (let z = z0 + 0.4; z < z1 - 0.3; z += 1.1) D.box(0, fy, z, W * 0.4, 0.12, 0.1, TK.frameD);
-  // סרן אחורי: צינור, דיפרנציאל, קפיצי עלים וגל הינע
+  // סרן אחורי (או שניים): צינור, דיפרנציאל, קפיצי עלים וגל הינע
+  for (const zr of axles) {
   D.cyl(0, r, zr, 0.085, 0.085, W - tw * 2, 'x', TK.frame, 10);
   D.sweep([[0, r, zr - 0.24], [0, r, zr - 0.08], [0, r, zr + 0.1], [0, r, zr + 0.2]], [0.1, 0.19, 0.19, 0.08], TK.frame, { seg: 10, cap1: true });
   D.sweep([[0, fy - 0.02, z0 + 0.1], [0, r + 0.02, zr - 0.22]], [0.05, 0.05], TK.aluD, { seg: 8 });
@@ -1052,6 +1054,7 @@ function truckChassis(p, info, B, o = {}) {
     patch(D, arc(0), 10, 1, 0, TK.rubber, [0, 1, 0]); patch(D, arc(0.012), 10, 1, 0, TK.void, [0, -1, 0]);
     D.cbox(x, r + 0.0, zr + R + 0.03, tw + 0.06, 0.5, 0.02, 0.006, TK.rubber);
     D.box(x, r - 0.12, zr + R + 0.042, tw * 0.7, 0.05, 0.004, TK.whiteR);
+  }
   }
   // מיכל דלק (שמאל) ותיבת מצברים / מיכלי אוויר (ימין)
   const zt = Math.min(z0 + 1.0, zr - r - 0.75), tl = Math.max(0.5, Math.min(1.15, (zr - r - 0.2 - z0) * 0.55));
@@ -1128,9 +1131,39 @@ export function truckBack(S, info, B, glows) {
     });
     tailLight(dm.gc + 0.75);
   }
+  if (feat.has('skeletal')) contFrame(p, info, B, tailLight);
   if (feat.has('flatdeck')) towDeck(p, info, B, tailLight);
   if (feat.has('boom')) boom(p, info, B);
   void S;
+}
+
+// שלדת מכולות: קורות משנה על השלדה, ארבע קורות רוחב עם נועלי פינה מסתובבים, מגן ראש נמוך ופנסי צד. ראש הנועלים = המשטח של
+// CONT_DECK (systems/port/mesh.js) — מכולת 20 רגל (6.06 × 2.44) יושבת בדיוק עליהם
+const CONT = { y: 1.16, z: 1.02, half: 3.03 }, CONT_FR = fixed('#3b424a'), CONT_FD = fixed('#16191c'), CONT_Y = fixed('#d9a514');
+function contFrame(p, info, B, tailLight) {
+  const { z0, z1, W } = p, D = B.detail, P = B.shell, zm = (z0 + z1) / 2, len = z1 - z0, Y = CONT.y;
+  p.lid = Y - 0.13;
+  truckChassis(p, info, B, { guards: true });
+  // הקורות — בגוף (shell), לא בפרטים: מהן נדגמת הצללית הרחוקה (traffic/farcars.js), וכך היא נמוכה מאחורי הקבינה
+  for (const sx of SIDES) P.cbox(sx * W * 0.2, 0.925, zm, 0.1, 0.2, len - 0.06, 0.015, CONT_FR, { bot: CONT_FD });
+  const ends = [CONT.z - CONT.half + 0.1, CONT.z + CONT.half - 0.1];
+  for (const z of [...ends, CONT.z - 1.0, CONT.z + 1.0]) {
+    const end = ends.includes(z), w = end ? 2.42 : 1.5;
+    P.cbox(0, Y - 0.085, z, w, 0.15, end ? 0.2 : 0.12, 0.015, end ? CONT_Y : CONT_FR, { bot: CONT_FD });
+    if (end) for (const sx of SIDES) {
+      const x = sx * 1.12;
+      D.cbox(x, Y - 0.02, z, 0.19, 0.035, 0.19, 0.008, TK.aluD); // לוחית
+      D.cbox(x, Y + 0.012, z, 0.07, 0.03, 0.11, 0.01, TK.yellow); // הנועל (בתוך יציקת הפינה של המכולה)
+      D.cyl(x + sx * 0.02, Y - 0.17, z, 0.02, 0.02, 0.16, 'x', TK.yellow, 6); // ידית
+      D.cbox(sx * 1.215, Y - 0.085, z, 0.012, 0.06, 0.12, 0.003, TK.amberR);
+    }
+  }
+  // מגן ראש נמוך מאחורי הקבינה, וקורת קצה עם פסים מחזירי אור
+  for (const sx of SIDES) D.cbox(sx * W * 0.4, Y + 0.18, z0 + 0.04, 0.08, 0.62, 0.05, 0.012, TK.frame);
+  D.cbox(0, Y + 0.45, z0 + 0.04, W * 0.88, 0.1, 0.05, 0.012, TK.yellow);
+  P.cbox(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, 0.015, CONT_FR);
+  for (let k = 0; k < 8; k++) backQuad(D, z1 - 0.0085, -W * 0.44 + (k * W * 0.88) / 8, -W * 0.44 + ((k + 1) * W * 0.88) / 8, 0.9, 0.97, k % 2 ? TK.redR : TK.whiteR);
+  tailLight(0.74);
 }
 
 // תיבת מטען (משאית) או תא אמבולנס
@@ -1358,7 +1391,12 @@ function boom(p, info, B) {
 export function truckBackLod(info, B, glows, level) {
   const dm = info.d, feat = new Set(info.ds.feat || []), p = truckPlan(info), { z0, z1, W, r, zr, fb, top } = p, P = B.shell, zm = (z0 + z1) / 2, len = z1 - z0;
   const near = level === 1, dark = fixed('#0d0f11'), alu = fixed('#c5cbd1');
-  if (feat.has('flatdeck')) {
+  if (feat.has('skeletal')) {
+    P.box(0, 0.925, zm, W * 0.46, 0.2, len - 0.06, CONT_FR);
+    for (const e of [-1, 1]) P.box(0, CONT.y - 0.085, CONT.z + e * (CONT.half - 0.1), 2.42, 0.15, 0.2, CONT_Y);
+    P.box(0, CONT.y + 0.45, z0 + 0.04, W * 0.88, 0.1, 0.05, fixed('#e8b51e'));
+    P.box(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, CONT_FR);
+  } else if (feat.has('flatdeck')) {
     P.box(0, dm.gc + 0.93, zm, W, 0.17, len, paint);
     P.box(0, dm.gc + 1.02, zm + 0.1, W * 0.9, 0.012, len - 0.3, fixed('#7d848a'));
     P.box(0, dm.gc + 1.18, z0 + 0.14, W * 0.94, 0.4, 0.06, fixed('#c79a1c'));
@@ -1402,10 +1440,10 @@ export function truckBackLod(info, B, glows, level) {
   }
   P.box(0, dm.gc + 0.45, zm, W * 0.5, 0.24, len, dark);
   if (near) {
-    for (const sx of SIDES) P.box(sx * (W / 2 - info.tw / 2 - 0.03), Math.min(r * 2 + 0.05, fb - 0.03), zr, info.tw + 0.06, 0.03, r * 1.5, dark);
+    for (const sx of SIDES) for (const zr of axlesOf(info)) P.box(sx * (W / 2 - info.tw / 2 - 0.03), Math.min(r * 2 + 0.05, fb - 0.03), zr, info.tw + 0.06, 0.03, r * 1.5, dark);
     if (zr - r - z0 > 0.9) P.box(-W * 0.36, dm.gc + 0.35, z0 + 0.95, 0.44, 0.44, 1.0, fixed('#9aa1a7'));
   }
-  const ty = feat.has('cargoBox') ? (info.livery === 'ambulance' ? fb + 0.16 : fb - 0.09) : dm.gc + 0.75;
+  const ty = feat.has('cargoBox') ? (info.livery === 'ambulance' ? fb + 0.16 : fb - 0.09) : feat.has('skeletal') ? 0.74 : dm.gc + 0.75;
   for (const sx of SIDES) B.lights.box(sx * W * 0.4, ty, z1 + 0.012, 0.2, 0.09, 0.03, L_TAIL);
   void glows;
 }

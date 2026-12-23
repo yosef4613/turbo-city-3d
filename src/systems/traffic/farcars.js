@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 
 const FAR_LOW = [55, 47], FAR_DEF = [90, 78];
-const MAX_INST = 160, CAP_CARS = 140;
+const MAX_INST = 460, CAP_CARS = 140; // 140 רכבים, והשאר — תחבורה והנמל (r5-port)
 const CULL_PAD = 6;
 const NB = 48;
 const GLASS = new THREE.Color(0x0f161d), GLASS_T = new THREE.Color(0x33444f), RUBBER = new THREE.Color(0x17191b), RIM = new THREE.Color(0x9aa2a8), TRIM = new THREE.Color(0x1b1f23), PLATE = new THREE.Color(0xf0c419), CONTACT = new THREE.Color(0x060708), HEAD = new THREE.Color(0xe4ebf0), TAIL = new THREE.Color(0xa3121a), WHITE = new THREE.Color(1, 1, 1);
@@ -638,7 +638,7 @@ export function createFarCars({ ctx, root, isSiren }) {
   // ‎-1 אם אין שכבה
   function shape(parts) {
     const B = builder();
-    for (const p of parts) if (p && p.g && p.g.attributes.position) B.add(p.g, p.glass ? GLASS : null, [0, 0, p.glow || 0, 0]);
+    for (const p of parts) if (p && p.g && p.g.attributes.position) B.add(p.g, p.glass ? GLASS : null, [p.tint || 0, 0, p.glow || 0, 0]); // tint — הצבע של המופע
     return B.count() ? addGeo(B.build()) : -1;
   }
 
@@ -656,7 +656,7 @@ export function createFarCars({ ctx, root, isSiren }) {
   return {
     begin, cars, end, shape, prepare, release, dispose,
     // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
-    put: (gid, m) => put(gid, m, WHITE),
+    put: (gid, m, color = WHITE) => put(gid, m, color),
     lowQ: () => low,
     camera: () => cam,
     count: () => used,

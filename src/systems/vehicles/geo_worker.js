@@ -37,7 +37,7 @@ self.onmessage = (e) => {
       const out = {
         shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
         flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
-        glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+        glows: G.glows.slice(), glowsMore: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
         sail: G.sail ? { geo: ser(G.sail.geo, tr), pivot: G.sail.pivot } : null,
       };
       self.postMessage({ type, lod, key, ok: true, G: out }, [...tr]);
@@ -53,7 +53,7 @@ self.onmessage = (e) => {
       shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
       flame: ser(G.flame, tr), glowGeo: ser(glow, tr), wheelGeo: ser(wheel, tr, true),
       // glows — מערך עם שדה ex (נקודות הפליטה): שדה כזה לא עובר בהעתקה, אז בנפרד
-      glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: G.door, doorHx,
+      glows: G.glows.slice(), glowsMore: G.glows.ex || null, wheels: G.wheels, door: G.door, doorHx,
       look: lookOf(type), // r4-stall-drive: נתוני המראה לחומר הצבע — לאופנוע החישוב שלהם בונה דגם שלם (16 מ"ש בחוט הראשי)
     };
     self.postMessage({ type, lod, ok: true, G: out }, [...tr]);

@@ -26,7 +26,7 @@ export function createJobs({ ctx, call, api, C, M, data, speak, toast, prompt, c
   }
   function spot(z) {
     if (!z.apron) return standAt(z, floorOk(z));
-    const own = M.list().find((o) => M.model(o.m).kind === J.job.craft && typeof o.at === 'object' && inZone({ ...o.at, ground: true, kmh: 0 }, APRON)); const s = st(), at = s && inZone(s, APRON) ? s : own ? own.at : null;
+    const own = M.list().find((o) => M.craft(o.m).kind === J.job.craft && typeof o.at === 'object' && inZone({ ...o.at, ground: true, kmh: 0 }, APRON)); const s = st(), at = s && inZone(s, APRON) ? s : own ? own.at : null;
     return at ? { x: at.x, z: at.z - 10, h: Math.PI } : { x: APRON.x, z: 3454, h: Math.PI };
   }
   function person(id, look, z, s) {

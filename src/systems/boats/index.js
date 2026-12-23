@@ -24,24 +24,24 @@ export default function create() {
   const msg = (t) => call('ui', 'phoneMessage', 'חנות הסירות', t, { app: 'boats' });
 
   // ---------- הסירות בעולם: mine (הרשומה ב-S), show (למכירה), guest (סירות של מערכת אחרת במעגני האורח) ----------
-  const units = new Map(); // key → {key, kind, berth, model, vid, glide, lock, rec, spec}
+  const units = new Map(); // key → {key, kind, berth, mdl, vid, glide, lock, rec, spec}
   const guests = new Map();
   let pv = null;           // התצוגה לפני קנייה: {u, t}
   let trial = null;        // {model, vid, t, key, warned}
   let P0 = { x: 0, z: 0 };
-  const poseOf = (u) => (u.rec && u.rec.out ? { x: u.rec.out.x, z: u.rec.out.z, heading: u.rec.out.h } : u.out || B.berthPose(u.berth, u.model.len));
-  const look = (u) => { const r = u.rec || u.spec || {}, lv = r.lv || u.model.liv[0]; return { color: lv[0], custom: { stripe: lv[1], up: r.up || { fishing: u.model.fish0 } } }; };
+  const poseOf = (u) => (u.rec && u.rec.out ? { x: u.rec.out.x, z: u.rec.out.z, heading: u.rec.out.h } : u.out || B.berthPose(u.berth, u.mdl.len));
+  const look = (u) => { const r = u.rec || u.spec || {}, lv = r.lv || u.mdl.liv[0]; return { color: lv[0], custom: { stripe: lv[1], up: r.up || { fishing: u.mdl.fish0 } } }; };
   const lockOf = (u) => (u.kind === 'show' ? 'הסירה למכירה. F ← פרטים, ניסיון וקנייה' : u.glide ? 'הסירה בדרך למקום שלה' : u.rec && S.data.job && S.data.job.boat === u.rec.id ? 'המכונאי עובד עליה עכשיו' : (u.spec && u.spec.lock) || null);
 
   function tune(u) {
-    const s = statsOf(u.model, (u.rec && u.rec.up) || (u.spec && u.spec.up) || {});
+    const s = statsOf(u.mdl, (u.rec && u.rec.up) || (u.spec && u.spec.up) || {});
     call('vehicles', 'tuneBoat', u.vid, { v: s.vK, a: s.aK });
   }
   function moor(u, extra) { if (u.vid) call('vehicles', 'moor', u.vid, { ...poseOf(u), lock: lockOf(u), ...(extra || {}) }); }
   function appear(u) {
     if (u.vid) return u.vid;
     const p = u.glide ? u.glide.pose : poseOf(u), l = look(u);
-    u.vid = call('vehicles', 'spawn', u.model.vtype, p, { driver: 'none', color: l.color, custom: l.custom }) || null;
+    u.vid = call('vehicles', 'spawn', u.mdl.vtype, p, { driver: 'none', color: l.color, custom: l.custom }) || null;
     if (u.vid) { tune(u); call('vehicles', 'moor', u.vid, { ...p, lock: lockOf(u), ph: fleet ? fleet.ph(u.berth) : undefined }); }
     return u.vid;
   }
@@ -52,7 +52,7 @@ export default function create() {
     call('vehicles', 'setCustom', u.vid, l.custom); call('vehicles', 'setColor', u.vid, l.color); tune(u);
   }
   const keyOfVid = (vid) => { if (vid) for (const u of units.values()) if (u.vid === vid) return u; return null; };
-  function addMine(rec) { const u = { key: rec.id, kind: 'mine', berth: B.berth(rec.berth), model: MOD[rec.model], vid: null, glide: null, rec, spec: null, out: null }; units.set(u.key, u); return u; }
+  function addMine(rec) { const u = { key: rec.id, kind: 'mine', berth: B.berth(rec.berth), mdl: MOD[rec.model], vid: null, glide: null, rec, spec: null, out: null }; units.set(u.key, u); return u; }
   function rebuild() {
     for (const [k, u] of [...units]) if (u.kind === 'mine') { const vid = u.vid; units.delete(k); if (vid && call('player', 'vehicle') !== vid) call('vehicles', 'despawn', vid); }
     for (const r of S.data.boats) addMine(r);
@@ -88,13 +88,13 @@ export default function create() {
     for (const u of units.values()) {
       if (u.kind === 'gone' || u.glide || u.out || (u.rec && u.rec.out)) { if (u.kind === 'gone') continue; }
       const l = look(u), gone = !!u.glide || !!u.out || !!(u.rec && u.rec.out);
-      FL.push({ key: u.key, model: u.model, berth: u.berth, color: l.color, custom: l.custom, hidden: gone || !!u.vid });
+      FL.push({ key: u.key, mdl: u.mdl, berth: u.berth, color: l.color, custom: l.custom, hidden: gone || !!u.vid });
     }
     fleetMade = fleet.sync(FL, all).made;
   }
 
   // ---------- תנועה לבד ----------
-  function glideTo(u, legs, done) { u.glide = createGlide(legs, u.model.len); u.glideDone = done || null; if (u.vid) call('vehicles', 'moor', u.vid, { ...u.glide.pose, lock: lockOf(u) }); }
+  function glideTo(u, legs, done) { u.glide = createGlide(legs, u.mdl.len); u.glideDone = done || null; if (u.vid) call('vehicles', 'moor', u.vid, { ...u.glide.pose, lock: lockOf(u) }); }
   function stepGlides(dt) {
     for (const u of units.values()) {
       if (!u.glide) continue;
@@ -111,7 +111,7 @@ export default function create() {
     const r = S.buy(mid, lv);
     if (!r.ok) return r;
     const u = addMine(r.boat);
-    if (!o.now) glideTo(u, routeIn(u.berth, u.model.len), () => { msg(`"${r.boat.name}" הגיעה וקשורה במעגן שלך, במקום ${u.berth.n}. עולים עליה מהמזח עם E.`); });
+    if (!o.now) glideTo(u, routeIn(u.berth, u.mdl.len), () => { msg(`"${r.boat.name}" הגיעה וקשורה במעגן שלך, במקום ${u.berth.n}. עולים עליה מהמזח עם E.`); });
     appear(u);
     ctx.emit('boats:bought', { id: r.boat.id, model: mid, berth: u.berth.n, price: MOD[mid].price });
     msg(`מזל טוב! "${MOD[mid].name}" שלך. הסקיפר משיט אותה עכשיו מהים אל מקום ${u.berth.n} במעגן שלך, בצד הצפוני של המזח.`);
@@ -128,8 +128,8 @@ export default function create() {
     // הסקיפר לוקח אותה: עד שהיא בים — יחידה זמנית
     const g = { ...u, key: 'gone:' + id, kind: 'gone', rec: null, spec: { lv: u.rec.lv, up: u.rec.up } };
     units.set(g.key, g);
-    glideTo(g, routeOut(u.berth, u.model.len), () => { vanish(g); units.delete(g.key); });
-    ctx.emit('boats:sold', { id, model: u.model.id, value: r.value });
+    glideTo(g, routeOut(u.berth, u.mdl.len), () => { vanish(g); units.delete(g.key); });
+    ctx.emit('boats:sold', { id, model: u.mdl.id, value: r.value });
     msg(`קנינו ממך את "${name}" ב-${S.fmt(r.value)}. הסקיפר שלנו לוקח אותה עכשיו מהמעגן.`);
     return { ok: true, value: r.value };
   }
@@ -171,7 +171,7 @@ export default function create() {
     call('vehicles', 'moor', u.vid, null);
     if (!call('player', 'enter', u.vid, true)) { trial = null; moor(u); return { ok: false, reason: 'אי אפשר לעלות עכשיו' }; }
     S.data.stats.tried++;
-    toast(`ניסיון: "${u.model.name}". ${Math.round(TRY_T / 60 * 10) / 10} דקות בים. E ליד המזח — לסיים`, 'ok', 5000);
+    toast(`ניסיון: "${u.mdl.name}". ${Math.round(TRY_T / 60 * 10) / 10} דקות בים. E ליד המזח — לסיים`, 'ok', 5000);
     ctx.emit('boats:try', { model: mid, vid: u.vid });
     return { ok: true, vid: u.vid, seconds: TRY_T };
   }
@@ -182,7 +182,7 @@ export default function create() {
     if (call('player', 'vehicle') === t.vid) {
       call('ui', 'fade', true, 180);
       const b = B.boardPose(u.berth);
-      call('vehicles', 'teleport', t.vid, B.berthPose(u.berth, u.model.len));
+      call('vehicles', 'teleport', t.vid, B.berthPose(u.berth, u.mdl.len));
       call('player', 'exit', true);
       call('player', 'teleport', b.x, b.z, b.heading);
       call('ui', 'fade', false, 260);
@@ -210,7 +210,7 @@ export default function create() {
   function stepSail(dt) {
     const vid = call('player', 'vehicle'), u = keyOfVid(vid);
     if (!u || !u.rec) { sail = null; return; }
-    const r = u.rec, T = call('vehicles', 'telemetryInto', vid, tele) || {}, s = statsOf(u.model, r.up);
+    const r = u.rec, T = call('vehicles', 'telemetryInto', vid, tele) || {}, s = statsOf(u.mdl, r.up);
     if (!sail || sail.id !== r.id) sail = { id: r.id, far: 0 };
     const thr = Math.abs(Number(T.throttle) || 0) || (ctx.input && (ctx.input.down('up') || ctx.input.down('down')) ? 1 : 0);
     if (r.fuel > 0) {
@@ -235,7 +235,7 @@ export default function create() {
     const b = B.boardPose(u.berth);
     if (u.rec) u.rec.out = null; else u.out = null;
     call('ui', 'fade', true, 200);
-    call('vehicles', 'teleport', u.vid, B.berthPose(u.berth, u.model.len));
+    call('vehicles', 'teleport', u.vid, B.berthPose(u.berth, u.mdl.len));
     call('player', 'exit', true);
     call('player', 'teleport', b.x, b.z, b.heading);
     u.glide = null; u.glideDone = null;
@@ -244,7 +244,7 @@ export default function create() {
   }
   // E בסירה: מתי איש המעגן קושר אותה — ליד המקום שלה ולאט. גם כשהמזח רחוק מכדי לקפוץ אליו (player:exit-blocked)
   const DOCK_R = 55;
-  function canDock(u, p) { const q = B.berthPose(u.berth, u.model.len); return hyp(p.x - q.x, p.z - q.z) < DOCK_R; }
+  function canDock(u, p) { const q = B.berthPose(u.berth, u.mdl.len); return hyp(p.x - q.x, p.z - q.z) < DOCK_R; }
   function onBlocked(e) {
     if (trial && e.vid === trial.vid) { const p = call('player', 'position'); if (p && hyp(p.x - 888, p.z - 1050) < 70) { e.handled = true; endTry('left'); } return; }
     const u = keyOfVid(e.vid), p = u && call('player', 'position');
@@ -252,7 +252,7 @@ export default function create() {
     e.handled = true;
     if (Math.abs(p.kmh || 0) > 25) { toast('מאטים לפני הקשירה', 'info'); return; }
     home(u);
-    toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.model.name}" במקום ${u.berth.n}`, 'ok');
+    toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.mdl.name}" במקום ${u.berth.n}`, 'ok');
     ctx.emit('boats:moored', { id: u.key, berth: u.berth.n });
   }
   // שורת השיט: דלק · המעגן (כיוון ומרחק — עם מכ״ם, דרגת אלקטרוניקה 2, או כשמתקרבים) · הניסיון
@@ -281,13 +281,13 @@ export default function create() {
     if (!v) return;
     if (sail && sail.far > 150) S.data.stats.trips++;
     sail = null;
-    const out = { x: v.x, z: v.z, h: v.heading }, q = B.berthPose(u.berth, u.model.len), d = hyp(v.x - q.x, v.z - q.z);
+    const out = { x: v.x, z: v.z, h: v.heading }, q = B.berthPose(u.berth, u.mdl.len), d = hyp(v.x - q.x, v.z - q.z);
     if (d < 75) {
       if (u.rec) u.rec.out = null; else u.out = null;
-      glideTo(u, routeHome(out, u.berth, u.model.len));
+      glideTo(u, routeHome(out, u.berth, u.mdl.len));
       // ירד לחוף שממול או לאצבע רחוקה — עומד על המזח, ליד המקום שלו
       { const b = B.boardPose(u.berth), p = call('player', 'position'); if (p && hyp(p.x - b.x, p.z - b.z) > 13) { call('ui', 'fade', true, 160); call('player', 'teleport', b.x, b.z, b.heading); call('ui', 'fade', false, 260); } }
-      toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.model.name}" במקום ${u.berth.n}`, 'ok');
+      toast(`איש המעגן קושר את "${u.rec ? u.rec.name : u.mdl.name}" במקום ${u.berth.n}`, 'ok');
       ctx.emit('boats:moored', { id: u.key, berth: u.berth.n });
     } else {
       if (u.rec) u.rec.out = out; else u.out = { x: out.x, z: out.z, heading: out.h };
@@ -297,7 +297,7 @@ export default function create() {
   function onEnter(vid) {
     const u = keyOfVid(vid);
     if (!u) return;
-    if (u.rec) { u.rec.out = null; tune(u); if (u.rec.fuel <= 0) call('vehicles', 'tuneBoat', vid, { v: 0.25, a: 0.05 }); ctx.emit('boats:sail', { id: u.key, model: u.model.id, vid }); }
+    if (u.rec) { u.rec.out = null; tune(u); if (u.rec.fuel <= 0) call('vehicles', 'tuneBoat', vid, { v: 0.25, a: 0.05 }); ctx.emit('boats:sail', { id: u.key, model: u.mdl.id, vid }); }
   }
 
   // ---------- F: הדלפק, סירה למכירה, המעגנים, הדלק ----------
@@ -319,7 +319,7 @@ export default function create() {
   }
   function camPv(dt, first) {
     pv.t += dt;
-    const u = pv.u, L = u.model.len, p = B.berthPose(u.berth, L), base = u.berth.heading, a = base + 0.55 + Math.sin(pv.t * 0.22) * 0.5;
+    const u = pv.u, L = u.mdl.len, p = B.berthPose(u.berth, L), base = u.berth.heading, a = base + 0.55 + Math.sin(pv.t * 0.22) * 0.5;
     const d = 3.4 + L * 0.95, y = 1.5 + L * 0.2, fx = Math.sin(a), fz = -Math.cos(a), x = p.x + fx * d, z = p.z + fz * d;
     // הטלפון תופס את הצד הימני של המסך: מסתכלים קצת ימינה מהסירה, והיא נמצאת במרכז החלק הפנוי
     const rx = -fz * -1, rz = fx * -1, k = d * 0.3, lx = p.x + rx * k, lz = p.z + rz * k, ly = 0.7 + L * 0.05;
@@ -334,7 +334,7 @@ export default function create() {
       let bd = 1e9;
       const near = (x, z, r, o) => { const d = hyp(p.x - x, p.z - z); if (d < r && d < bd) { bd = d; pl = o; } };
       for (const u of units.values()) {
-        if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: u.model.name, sub: `למכירה · ${S.fmt(u.model.price)}`, view: 'model', arg: u.model.id }); }
+        if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: u.mdl.name, sub: `למכירה · ${S.fmt(u.mdl.price)}`, view: 'model', arg: u.mdl.id }); }
         if (u.kind === 'mine') { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: 'my:' + u.key, name: `"${u.rec.name}"`, sub: 'דלק, שדרוגים, צבע ומכירה', view: 'mine', arg: u.key }); }
       }
       near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: `${MODELS.length} דגמים, והמעגן שלך`, view: 'shop' });
@@ -342,7 +342,7 @@ export default function create() {
       const u = keyOfVid(call('player', 'vehicle'));
       if (u && u.rec) {
         if (u.rec.fuel <= 0) pl = { id: 'tow', name: 'סירת הגרירה', sub: 'גוררת אותך למעגן שלך', x: p.x, z: p.z, fn: tow };
-        else if (hyp(p.x - B.FUEL.x, p.z - B.FUEL.z) < B.FUEL.r + u.model.len / 2 && S.fuelCost(u.rec) > 0) pl = { id: 'fuel', name: 'תדלוק', sub: `מיכל מלא · ${S.fmt(S.fuelCost(u.rec))}`, fn: () => { const r = S.refuel(u.key); if (r.ok) { tune(u); toast(`${r.full ? 'המיכל מלא' : r.liters + ' ליטר'} · ₪ ${r.cost}`, 'ok'); } else toast(r.reason, 'warn'); return true; } };
+        else if (hyp(p.x - B.FUEL.x, p.z - B.FUEL.z) < B.FUEL.r + u.mdl.len / 2 && S.fuelCost(u.rec) > 0) pl = { id: 'fuel', name: 'תדלוק', sub: `מיכל מלא · ${S.fmt(S.fuelCost(u.rec))}`, fn: () => { const r = S.refuel(u.key); if (r.ok) { tune(u); toast(`${r.full ? 'המיכל מלא' : r.liters + ' ליטר'} · ₪ ${r.cost}`, 'ok'); } else toast(r.reason, 'warn'); return true; } };
       }
     }
     if ((pl && pl.id + pl.sub) === (place && place.id + place.sub)) return;
@@ -351,7 +351,7 @@ export default function create() {
     if (pl) call('ui', 'addPlace', { id: 'boats', name: pl.name, sub: pl.sub, x: p.x, z: p.z, r: 60, app: ['boats'], open: pl.fn || (() => open(pl.view, pl.arg)) });
   }
 
-  const pubOwned = (u) => { const r = u.rec, s = statsOf(u.model, r.up); return { id: r.id, model: r.model, name: r.name, berth: r.berth, lv: r.lv.slice(), up: { ...r.up }, fuel: Math.round(r.fuel), tank: s.tank, stats: s, value: S.value(r), fuelCost: S.fuelCost(r), vid: u.vid, at: u.glide ? 'way' : S.data.job && S.data.job.boat === r.id ? 'work' : r.out ? 'out' : u.vid && call('player', 'vehicle') === u.vid ? 'sail' : 'berth' }; };
+  const pubOwned = (u) => { const r = u.rec, s = statsOf(u.mdl, r.up); return { id: r.id, model: r.model, name: r.name, berth: r.berth, lv: r.lv.slice(), up: { ...r.up }, fuel: Math.round(r.fuel), tank: s.tank, stats: s, value: S.value(r), fuelCost: S.fuelCost(r), vid: u.vid, at: u.glide ? 'way' : S.data.job && S.data.job.boat === r.id ? 'work' : r.out ? 'out' : u.vid && call('player', 'vehicle') === u.vid ? 'sail' : 'berth' }; };
 
   const mv = [];
   const api = {
@@ -360,7 +360,7 @@ export default function create() {
     // ---- הסירות של השחקן ----
     owned: () => [...units.values()].filter((u) => u.kind === 'mine').map(pubOwned),
     boat: (id) => { const u = units.get(id); return u && u.kind === 'mine' ? pubOwned(u) : null; },
-    boatOf: (vid) => { const u = keyOfVid(vid); return u ? { id: u.key, kind: u.kind, model: u.model.id, name: u.rec ? u.rec.name : (u.spec && u.spec.name) || u.model.name } : null; }, // vid → הסירה, או null
+    boatOf: (vid) => { const u = keyOfVid(vid); return u ? { id: u.key, kind: u.kind, model: u.mdl.id, name: u.rec ? u.rec.name : (u.spec && u.spec.name) || u.mdl.name } : null; }, // vid → הסירה, או null
     vehicleOf: (id) => { const u = units.get(id); return u ? u.vid : null; },
     buy, sell, order, job: () => (S.data.job ? { ...S.data.job } : null),
     rename: (id, n) => S.rename(id, n), refuel: (id) => { const r = S.refuel(id), u = units.get(id); if (r.ok && u) tune(u); return r; },
@@ -372,7 +372,7 @@ export default function create() {
     hurryTry: (left) => { if (ctx.test && trial) trial.t = left; return !!trial; },
     // ---- למערכות אחרות ----
     // gear(vid) — ציוד הדיג והאלקטרוניקה שעל הסירה (מכונות 84–87): {rods, tools, weights, elec, model, seats} או null
-    gear: (vid) => { const u = keyOfVid(vid); if (!u) return null; const up = (u.rec && u.rec.up) || (u.spec && u.spec.up) || { fishing: u.model.fish0 }; return { ...FGEAR[up.fishing || 0], elec: up.elec || 0, model: u.model.id, seats: u.model.seats }; },
+    gear: (vid) => { const u = keyOfVid(vid); if (!u) return null; const up = (u.rec && u.rec.up) || (u.spec && u.spec.up) || { fishing: u.mdl.fish0 }; return { ...FGEAR[up.fishing || 0], elec: up.elec || 0, model: u.mdl.id, seats: u.mdl.seats }; },
     // spawn(modelId|vtype, pose, {lv:[גוף, פס], up, driver, moor}) → vid — סירה חופשית, של מי שקרא (הוא גם מפנה אותה: vehicles.despawn)
     spawn(id, pose, o = {}) {
       const m = modelOf(id);
@@ -387,8 +387,8 @@ export default function create() {
       const key = 'guest' + n, b = B.berth(key), m = spec && modelOf(spec.model);
       if (!b || !m) return false;
       let u = units.get(key);
-      if (u && u.model !== m) { vanish(u); units.delete(key); u = null; }
-      if (!u) { u = { key, kind: 'guest', berth: b, model: m, vid: null, glide: null, rec: null, spec, out: null }; units.set(key, u); }
+      if (u && u.mdl !== m) { vanish(u); units.delete(key); u = null; }
+      if (!u) { u = { key, kind: 'guest', berth: b, mdl: m, vid: null, glide: null, rec: null, spec, out: null }; units.set(key, u); }
       u.spec = { ...spec }; guests.set(key, u.spec);
       if (u.vid) { redress(u); if (call('vehicles', 'moored', u.vid)) moor(u); }
       return key;
@@ -396,7 +396,7 @@ export default function create() {
     release(n) { const u = units.get('guest' + n); if (!u) return false; vanish(u); units.delete(u.key); guests.delete(u.key); return true; },
     // calm(x, z) — המים של המרינה (עד 5 קשר, בלי דיג)
     // moving() — סירות ששטות לבד עכשיו (לשובל — traffic/transit.js)
-    moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.model.len, B: u.model.beam }); return mv; },
+    moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.mdl.len, B: u.mdl.beam }); return mv; },
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
@@ -411,7 +411,7 @@ export default function create() {
     async init(c) {
       ctx = c;
       S = createState({ money: () => call('economy', 'money') || 0, spend: (n, r) => call('economy', 'spend', n, r) === true, earn: (n, r) => call('economy', 'add', n, r) });
-      for (const b of B.SHOW) units.set(b.id, { key: b.id, kind: 'show', berth: b, model: MOD[b.model], vid: null, glide: null, rec: null, spec: null, out: null });
+      for (const b of B.SHOW) units.set(b.id, { key: b.id, kind: 'show', berth: b, mdl: MOD[b.model], vid: null, glide: null, rec: null, spec: null, out: null });
       ctx.on('player:exit-vehicle', (e) => { if (e) onExit(e.vid); });
       ctx.on('player:exit-blocked', (e) => { if (e) onBlocked(e); });
       ctx.on('player:enter-vehicle', (e) => { if (e) onEnter(e.vid); });
@@ -435,7 +435,7 @@ export default function create() {
       if (tick % 10 === 5) dock.people(P0, S.data.job ? units.get(S.data.job.boat) : null);
     },
     prewarm() { P0 = call('player', 'position') || P0; syncFleet(true); fleet.frame(null); return null; }, // הגאומטריה והתוכנית — במסך הטעינה
-    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c.position, fleetMade); fleetMade = 0; } },
+    frame(alpha, real) { if (!dock) return; dock.frame(alpha, real); const R = ctx.api('render'), c = R && R.camera(); if (c) { fleet.frame(c, fleetMade); fleetMade = 0; } },
     save: () => (S ? S.save() : {}),
     load(s) {
       if (trial) trial = null;
@@ -450,7 +450,7 @@ export default function create() {
   };
 
   function adopt(vid, v) {
-    const c = [...units.values()].filter((u) => u.kind === 'mine' && u.model.vtype === v.type);
+    const c = [...units.values()].filter((u) => u.kind === 'mine' && u.mdl.vtype === v.type);
     if (!c.length) return false;
     const u = c.find((q) => q.rec.sail) || c[0];
     u.vid = vid; u.rec.out = null;

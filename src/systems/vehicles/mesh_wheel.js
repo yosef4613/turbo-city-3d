@@ -46,7 +46,7 @@ const FIN = {
   mach: M('#e2e6ea', 0.85, 0.27), // משטח מכורסם (מבריק; לא מראה — בלילה בלי "טבעת" זוהרת)
   graph: M('#969da5', 0.7, 0.3), graphD: M('#1d1f22', 0.6, 0.42),
   gun: M('#8e949a', 0.8, 0.34), gunD: M('#34383c', 0.7, 0.45),
-  black: M('#141619', 0.3, 0.3),
+  black: M('#141619', 0.3, 0.3), gold: M('#d9ab4e', 0.75, 0.3), goldD: M('#6d5426', 0.7, 0.45), chrome: M('#eef2f5', 0.95, 0.12),
   white: M('#ece7da', 0.05, 0.36),
   steel: M('#b3b9bf', 0.6, 0.36),
   truck: M('#dcddd8', 0.3, 0.36),
@@ -64,6 +64,10 @@ const ST = {
   twin5: { ar: 0.71, lip: 0.82, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.062, wL: 0.075, gap: 0.17, dep: 0.26, th: 0.036, st: 2, pw: 1.4 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.34, hubF: FIN.graph },
   multi: { ar: 0.73, lip: 0.84, tyre: 'road', sp: { n: 15, kind: 'single', wH: 0.034, wL: 0.046, dep: 0.2, th: 0.03, st: 2, pw: 1.6 }, face: FIN.hyper, side: FIN.hyperD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.32 },
   sport: { ar: 0.76, lip: 0.9, tyre: 'sport', sp: { n: 5, kind: 'y', wH: 0.11, wL: 0.06, gap: 0.24, dep: 0.3, th: 0.036, st: 2, pw: 1.3 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 },
+  // r5-careers — חישוקים שקונים במוסך (027_D3 VEHICLE_RIMS): 10 חישורים, 7 חישורים ודיסק כרום; השאר — הסגנונות הקיימים (GARAGE_RIMS)
+  ten: { ar: 0.75, lip: 0.88, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.055, wL: 0.075, dep: 0.24, th: 0.034, st: 2, pw: 1.5 }, face: FIN.gun, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.84, lugs: 5, hub: 0.3 },
+  seven: { ar: 0.74, lip: 0.86, tyre: 'road', sp: { n: 7, kind: 'single', wH: 0.09, wL: 0.15, dep: 0.3, th: 0.04, bw: 0.01, bd: 0.009, st: 2, pw: 1.3 }, face: FIN.gold, side: FIN.goldD, bev: FIN.mach, lipF: FIN.mach, cap: FIN.black, ring: FIN.gold, disc: 0.84, lugs: 5, hub: 0.3 },
+  chrome: { ar: 0.74, lip: 0.88, tyre: 'road', sp: { n: 9, kind: 'single', wH: 0.105, wL: 0.225, dep: 0.1, th: 0.03, st: 2, pw: 1.8 }, face: FIN.chrome, side: FIN.silverD, lipF: FIN.chrome, cap: FIN.chrome, ring: FIN.black, disc: 0.7, lugs: 5, hub: 0.36 },
   offroad: { ar: 0.56, lip: 0.7, tyre: 'at', sp: { n: 6, kind: 'single', wH: 0.17, wL: 0.19, dep: 0.16, th: 0.045, bw: 0.012, bd: 0.012, st: 1, pw: 1 }, face: FIN.gun, side: FIN.gunD, bev: FIN.mach, lipF: FIN.gun, cap: FIN.black, ring: FIN.gun, disc: 0.78, lugs: 6, hub: 0.44, lock: 12 },
   aero: { ar: 0.73, lip: 0.84, tyre: 'road', cover: 'aero', lipF: FIN.aeroL, lugs: 5 },
   steel: { ar: 0.57, lip: 0.7, tyre: 'classic', cover: 'steel', lipF: FIN.white, lugs: 5 },
@@ -615,6 +619,9 @@ export function buildWheel(r, tw, style, lod, info) {
   }
   return e.l0;
 }
+
+// 8 סוגי החישוקים של המוסך (המשחק הקודם, 027_D3 VEHICLE_RIMS, באותו סדר): [מזהה, שם]
+export const GARAGE_RIMS = [['alloy', '5 חישורים'], ['multi', 'רשת'], ['ten', '10 חישורים'], ['aero', 'טורבינה'], ['steel', 'פלדה'], ['sport', 'כוכב'], ['seven', '7 חישורים'], ['chrome', 'דיסק כרום']];
 
 // לבדיקות ולאולם התצוגה: שמות הסגנונות
 export const WHEEL_STYLES = Object.keys(ST);

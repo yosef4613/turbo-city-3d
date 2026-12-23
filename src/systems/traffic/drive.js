@@ -872,7 +872,7 @@ export function createDriver(env) {
     }
     if (a.reason !== 'junction' && a.reason !== 'signal' && a.reason !== 'space' && a.reason !== 'yield') a.waitT = 0;
     // אוטובוס: עוצר בתחנה
-    if (a.bus) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; a.reason = 'dwell'; a.blockAgent = null; } }
+    if (a.bus || a.haul) { const ba = env.hooks.busAcc(a, v, v0, p); if (ba < acc) { acc = ba; if (a.bus) { a.reason = 'dwell'; a.blockAgent = null; } } } // haul — משאית מכולות (systems/port/road.js)
     if (a.behavior === 'follow' && a.goal) { const gdx = a.goal.x - a.x, gdz = a.goal.z - a.z, dg = Math.sqrt(gdx * gdx + gdz * gdz); if (dg < 40) { const ff = idm(v, v0, Math.max(0.1, dg - 14), v, p); if (ff < acc) acc = ff; } }
     if (a.shakenT > 0) acc = Math.min(acc, -4);
     a.acc = acc;

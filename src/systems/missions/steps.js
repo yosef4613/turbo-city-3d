@@ -8,6 +8,7 @@ import { createJumpWatch } from './jump.js';
 import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
 import { ground } from './jobs/ground.js'; // שירותי קרקע בשדה התעופה (jobs/ground.js)
+import { port } from './jobs/port.js'; // משמרות בנמל (jobs/port.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
@@ -27,6 +28,7 @@ export { fmtTime };
 // st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
 export function requirement(s, st) {
   if (st && st.req !== undefined) return st.req;
+  if (HANDLERS[s.type] && HANDLERS[s.type].career) return s.vehicle ? { role: s.vehicle } : null; // הקריירות החדשות — רק מה ש-st.req אומר
   if (s.type === 'talk' && s.foot !== false && (s.interact || s.foot)) return { foot: true }; // פעולה ביד (הידית של המגדלור) — לא מתוך הרכב
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
@@ -932,6 +934,6 @@ const enter = {
   target: () => null,
 };
 
-const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, ...KIT_HANDLERS, scene });
+const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, port, ...KIT_HANDLERS, scene });
 export const HANDLERS = Object.fromEntries(Object.entries(BASE).map(([k, h]) => [k, withStage(h)])); // הבמות של פרקים 5–6 — מבחוץ
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', 'scene', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];

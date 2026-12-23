@@ -689,18 +689,19 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
         k++;
       }
     } else {
-      const L2 = t.len * 0.36, d0 = 7.5, d1 = 19.5, hh = 8.5;
-      const c = at(0, (d0 + d1) / 2), gy = H(c[0], c[1]) - 0.1;
+      // (r5-port) המחסן מצד אחד של העגורן; מתחת לעגורן — רחבה פתוחה שאליה הוא מוריד מכולות מהרכבת
+      const L2 = t.len * 0.19, shift = L2 + 13, at2 = (al, lat) => at(al + shift, lat), d0 = 7.5, d1 = 19.5, hh = 8.5;
+      const c = at2(0, (d0 + d1) / 2), gy = H(c[0], c[1]) - 0.1;
       g.box(c[0], gy, c[1], L2 * 2, d1 - d0, hh, ang, col('#B9C2CA'), [K.METAL, 0, 4, 0], { topCol: col('#8E99A3') });
       // רמפת טעינה לאורך המסילה וגגון
-      const r = at(0, d0 - 1.3);
+      const r = at2(0, d0 - 1.3);
       g.box(r[0], gy, r[1], L2 * 2, 2.6, y0 + 1.1 - gy, ang, col('#9C978E'), par);
-      const rf = at(0, d0 - 2.2);
+      const rf = at2(0, d0 - 2.2);
       g.box(rf[0], gy + hh - 1.2, rf[1], L2 * 2, 4.4, 0.25, ang, col('#DDE3E8'), parM);
-      for (const al of [-L2 * 0.6, -L2 * 0.2, L2 * 0.2, L2 * 0.6]) { const dr = at(al, d0 - 0.02); g.box(dr[0], gy + 1.2, dr[1], 4.2, 0.1, 4.2, ang, col('#5B6670'), parM); }
+      for (const al of [-L2 * 0.55, 0, L2 * 0.55]) { const dr = at2(al, d0 - 0.02); g.box(dr[0], gy + 1.2, dr[1], 4.2, 0.1, 4.2, ang, col('#5B6670'), parM); }
       colBox(c[0], c[1], Math.min(L2, (d1 - d0) / 2), gy, gy + hh, 'fr-shed');
       // משטחי מטען (ULD) על הרמפה
-      for (let i = 0; i < 6; i++) { const u = at(-L2 + 6 + i * (L2 * 2 - 12) / 5, d0 - 1.6); g.box(u[0], y0 + 1.1, u[1], 1.6, 1.5, 1.6, ang, col(i % 2 ? '#C7CDD3' : '#9AA4AD'), parM); }
+      for (let i = 0; i < 4; i++) { const u = at2(-L2 + 6 + i * (L2 * 2 - 12) / 3, d0 - 1.6); g.box(u[0], y0 + 1.1, u[1], 1.6, 1.5, 1.6, ang, col(i % 2 ? '#C7CDD3' : '#9AA4AD'), parM); }
     }
     // שלט המסוף
     const cell = board.cell(1024, 180, drawText([t.name, 'רכבת המשא · נמל ↔ שדה התעופה'], '#5A3E12', '#FFE7A8', '#F2E4C8'));

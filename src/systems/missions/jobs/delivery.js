@@ -777,10 +777,10 @@ export function createDelivery(E, cfg, jobDef, state) {
     const shop = (force && force.shop && shops.find((x) => x.id === force.shop)) || pick(near.length ? near : shops);
     let road = roadAt(shop.poi);
     if (!road) return null;
-    if (shop.slot) {
+    if (shop.spot) {
       // כמה חנויות באותו מקום — כל דוכן במקום אחר לאורך הכביש
       const net = E.env().net;
-      const k = shop.slot % 2 ? shop.slot * 16 : -shop.slot * 9;
+      const k = shop.spot % 2 ? shop.spot * 16 : -shop.spot * 9;
       const q = net && net.count ? net.nearest(road.x + fwdX(road.heading) * k, road.z + fwdZ(road.heading) * k, { maxDist: 40, filter: (e) => !e.bridge && e.cls !== 'highway' }) : null;
       if (q) road = { x: q.x, z: q.z, heading: q.heading, cls: q.cls };
     }
@@ -852,11 +852,12 @@ export function createDelivery(E, cfg, jobDef, state) {
     }
     const steps = [
       { id: 'job.delivery.shop', type: 'dlv_shop', needVehicle: true, objective: n > 1 ? fmt(T.toShopMany, { shop: heb('ל', shopName), n }) : fmt(T.toShop, { shop: heb('ל', shopName), what }) },
-      { id: 'job.delivery.load', type: 'dlv_load', onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
+      // ckpt: false — בלי נקודת ביניים (guard.js): החבילות של הסבב חיות רק בזיכרון, ו"נסה שוב" מתחיל מהחנות
+      { id: 'job.delivery.load', type: 'dlv_load', ckpt: false, onFoot: true, interact: true, objective: fmt(T.walkToParcel, { parcel: what }) },
     ];
     for (let i = 0; i < n; i++) {
-      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
-      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
+      steps.push({ id: `job.delivery.drive${i + 1}`, type: 'dlv_drive', ckpt: false, needVehicle: true, stop: i, objective: n > 1 ? fmt(T.drive, { where: stops[i].label, i: i + 1, n }) : fmt(T.driveOne, { where: stops[i].label }) });
+      steps.push({ id: `job.delivery.hand${i + 1}`, type: 'dlv_hand', ckpt: false, onFoot: true, interact: true, stop: i, objective: T.carryToDoor });
     }
     // השכר הצפוי (בלי בונוס זמן) — לכרטיס ההוראות; הסכום הסופי נקבע במסירות (finishRoute)
     const est = stops.reduce((a, q) => a + expectedPay(E, 'delivery', { distance: q.dist, dist: q.dist, timeLimit: q.time, time: q.time }, 120 + 0.08 * q.dist), 0);
