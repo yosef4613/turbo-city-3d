@@ -1210,10 +1210,12 @@ function m27Build(k) {
   const local = (q) => ({ r: (q.x - Y.x) * Math.cos(Y.h) + (q.z - Y.z) * Math.sin(Y.h), f: (q.x - Y.x) * Math.sin(Y.h) - (q.z - Y.z) * Math.cos(Y.h) });
   const crosses = (a, b) => { for (let i = 1; i < 24; i++) { const u = i / 24, rr = a.r + (b.r - a.r) * u, ff = a.f + (b.f - a.f) * u; if (Math.abs(rr) < 1.35 && Math.abs(ff) < 2.65) return true; } return false; };
   function around(goal) {
-    const p = k.pos(), a = local(p), b = local(goal);
+    const b = local(goal), C4 = [[-1.95, -3.15], [1.95, -3.15], [1.95, 3.15], [-1.95, 3.15]].map(([r, f]) => ({ r, f })), D = (u, v) => Math.hypot(u.r - v.r, u.f - v.f);
+    let a = local(k.pos()), best = null, bd = 1e9;
     if (!crosses(a, b)) return null;
-    let best = null, bd = 1e9;
-    for (const r1 of [-1.95, 1.95]) for (const f1 of [-3.15, 3.15]) { const c = { r: r1, f: f1 }; if (crosses(a, c) || Math.hypot(a.r - r1, a.f - f1) < 0.7) continue; const d = Math.hypot(a.r - r1, a.f - f1) + Math.hypot(b.r - r1, b.f - f1) + (crosses(c, b) ? 3.9 : 0); if (d < bd) { bd = d; best = c; } }
+    const at = C4.find((c) => D(a, c) < 1.15); // כבר בפינה — ממשיכים ממנה
+    if (at) { a = at; if (!crosses(a, b)) return null; }
+    for (const c of C4) { if (c === at || crosses(a, c)) continue; const d = D(a, c) + D(c, b) + (crosses(c, b) ? 3.9 : 0); if (d < bd) { bd = d; best = c; } }
     return best && spot(best.r, best.f);
   }
   const wheelAt = (i) => { const w = wp[i]; return w ? spot(w.x + Math.sign(w.x) * 0.85, w.f) : spot(1.9, 0); };
@@ -1314,7 +1316,7 @@ function m27Build(k) {
       const q = STEPS[cur];
       if (!q || start) return null;
       const a = q.at(), c = dist(p, a) < 1.6 ? null : around(a);
-      if (c) return { x: c.x, z: c.z, radius: 1.1, label: 'סביב המכונית' };
+      if (c) return { x: c.x, z: c.z, radius: 1, label: 'סביב המכונית' };
       return dist(p, a) < 1.6 ? null : { x: a.x, z: a.z, radius: 1.1, label: { frame: 'השלדה', wheels: 'הגלגל', turbo: 'המנוע', body: 'המתלה', fuel: 'פתח הדלק', start: 'דלת הנהג' }[q.id] };
     },
     objective() {
