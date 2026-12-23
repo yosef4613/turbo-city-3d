@@ -93,8 +93,8 @@ window.__solveMission = function solveMission(id, opts) {
     // מבנה עם פנים (city.rooms): שחקן אמיתי נכנס בהליכה בדלת; כאן — RM.enter. טעינת הפנים אסינכרונית, לכן
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
-      if (RM && RM.door) {
-        const want = id === 'm18' && /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+      if (RM && RM.door && RM.where) {
+        const want = /היכנס למחסן|למשרד של יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {
