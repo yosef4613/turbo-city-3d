@@ -37,6 +37,7 @@ export function createPort(E, group, freight) {
     sim.setTrain(st);
     air = rail.airCrane = { x: T1.x, y: T1.y + 9.2, z: T1.z, vx: 0, vy: 0, lat: 9.7, w: 0, ph: 0, i: -1, cargo: null };
     freight.setControl({
+      loaded: () => W.reduce((n, u) => n + (u ? 1 : 0), 0),
       // בכל צעד בתחנה: מחזיר את הקרון שצריך להיות מתחת לעגורן, או -1 כשאפשר לצאת
       station(isPort, dwell) {
         st.at = isPort; st.y = T0.y + 1.33;

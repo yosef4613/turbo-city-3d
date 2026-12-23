@@ -433,6 +433,6 @@ function createFreight({ ctx, R, group, farReg, skin }) {
     terms: [A, B].map((t) => ({ id: t.id, x: P.at(t.s, {}).x, z: P.at(t.s, {}).z, y: t.y, side: side(t) })),
     at: () => (T.at ? T.at.id : null),
     setControl(c) { ctl = c; },
-    snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved) }),
+    snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved), loaded: ctl ? ctl.loaded() : 0 }), // loaded — כמה מכולות מהפנקס על הקרונות
   };
 }
