@@ -44,7 +44,9 @@ export const rectL = (v0, v1, s0, s1) => [toWorld(v0, s0), toWorld(v1, s0), toWo
 export const G0 = heightAt(...toWorld(0, SYN.stairs.s1)) + 0.13;
 export const F = G0 + SYN.podium.h;
 /** הדלת הראשית: נקודת העמידה לפניה (באכסדרה), והכיוון פנימה */
-export const DOOR = { v: 0, s: 38.6 };
+export const DOOR = { v: 0, s: 39.4 };
+/** שלוש דלתות הכניסה בחזית (v) */
+export const DOORS = [-13, 0, 13];
 export const doorOut = () => { const p = toWorld(DOOR.v, DOOR.s); return { x: p[0], z: p[1], y: F, heading: headingOf(0, -1) }; };
 /** נקודת הורדה/איסוף: על המדרכה, לפני עמודוני המחסום */
 export const curbPoint = () => { const p = toWorld(0, SYN.plaza.s1 + 1.6); return { x: p[0], z: p[1], heading: headingOf(0, -1) }; };

@@ -24,6 +24,7 @@ const V = [
   { id: '09_far_north', tod: 12, c: cam(-190, -330, G0 + 40, 0, 0, F + 18), fov: 50 },
   { id: '10_aerial', tod: 14, c: cam(95, 120, G0 + 62, 0, 14, F + 8), fov: 52 },
   { id: '11_night_far', tod: 21.5, c: cam(-250, -120, G0 + 34, 0, 0, F + 16), fov: 45 },
+  { id: '13_doors', tod: 19.8, c: cam(3, 47, F + 1.8, 0, 36, F + 3.4), fov: 62 },
   { id: '12_detail', tod: 10, c: cam(-14, 66, F + 8, -20, 34, F + 18), fov: 60 },
 ];
 const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);

@@ -1,4 +1,4 @@
-// בית הכנסת הגדול — החזית המפורטת (נטענת רק כשמתקרבים; קובץ נפרד בבנייה). שלוש רשתות בחומר הבניינים של העיר.
+// בית הכנסת הגדול — החזית המפורטת (נטענת רק כשמתקרבים; קובץ נפרד בבנייה). ארבע רשתות בחומר הבניינים של העיר.
 // השפה: "מבצר" חם מאבן ירושלמית — קירות תומכים מדורגים, קשתות עמוקות עם ויטראז', כרכוב על זיזים, שיניות מדורגות עם
 // כדורים מוזהבים, ארבעה מגדלי פינה, אכסדרה של שלוש קשתות ענק ומעליה חלון עגול וכותרת מדורגת עם זוג לוחות (חלקים, בלי כיתוב).
 // הבנייה מתחלקת לשלבים (generator) דרך ctx.defer — בלי פריים ארוך.
@@ -213,21 +213,57 @@ function* build(g, small) {
   yield* square(k);
 }
 
-// דלת כפולה מעץ בתוך פתח מקושת: לוחות (טבלאות), מסמרות וידיות פליז
-function door(k, ...a) { k.fine(() => door_(k, ...a)); }
-function door_(k, W, u, y0, w, h, d) {
-  const wd = { col: PAL.wood, ex: 0, k: K.PLAIN }, dk = { col: PAL.woodD, ex: 0, k: K.PLAIN }, r = w / 2;
-  k.pane(W, { u, w, y0, ys: y0 + h, glow: 0 }, d, { ...dk, ao: 1 }, 14);
+// דלת כפולה מעץ בתוך פתח מקושת. הכנפיים — ל-Geo נפרד (LEAF): נפתחות החוצה כשמתקרבים (swing). מאחוריהן — אור האולם
+const LEAF = { g: null, list: [] };
+function door(k, W, u, y0, w, h, d) {
+  const r = w / 2, n = 7, glow = { col: [0.026, 0.014, 0.008], k: K.GLOW, ex: 0, nl: 0 };
+  k.pane(W, { u, w, y0, ys: y0 + h, glow: 0 }, d - 0.04, { ...glow, ao: 1 }, 14);
+  // רמז לפנים (מצויר בפרספקטיבה, מאחורי הכנפיים): רצפה, קירות, קשת האולם מוארת בקצה ונברשת
+  const q4 = (p, c, dd) => k.quad(...p.map((e) => W.P(u + e[0], y0 + e[1], d + dd)), { ...glow, col: c, out: W.n });
+  const far = 0.78, fy = 1.05, fh = 1.75;
+  q4([[-r, 0], [r, 0], [far, fy], [-far, fy]], [0.10, 0.066, 0.036], -0.03);
+  for (const m of [-1, 1]) q4([[m * r, 0], [m * far, fy], [m * far, fy + fh + 0.5], [m * r, h * 0.98]], [0.05, 0.026, 0.012], -0.03);
+  k.pane(W, { u, w: far * 2, y0: y0 + fy, ys: y0 + fy + fh, glow: 0 }, d - 0.02, { ...glow, col: [0.22, 0.125, 0.05], ao: 1 }, 12);
+  q4([[-0.2, fy], [0.2, fy], [0.2, fy + 1.25], [-0.2, fy + 1.25]], [0.085, 0.028, 0.012], -0.01);
+  for (const [x, y, q] of [[0, 1.9, 0.1], [-0.17, 1.82, 0.06], [0.17, 1.82, 0.06], [-0.3, 1.92, 0.045], [0.3, 1.92, 0.045], [0, 2.15, 0.05]]) q4([[x, fy + y - q], [x + q * 0.7, fy + y], [x, fy + y + q], [x - q * 0.7, fy + y]], [0.8, 0.55, 0.25], -0.005);
+  const was = k.g; k.g = LEAF.g;
+  const wd = { col: PAL.wood, ex: 0, k: K.PLAIN, nl: 0.1 }, dk = { col: PAL.woodD, ex: 0, k: K.PLAIN, nl: 0.1 }, li = { ...wd, col: [PAL.wood[0] * 1.35, PAL.wood[1] * 1.3, PAL.wood[2] * 1.2] };
   for (const m of [-1, 1]) {
-    for (const [a, b] of [[0.25, 1.75], [2.0, 3.5], [3.75, 5.4]]) {
-      k.lump(W, u + m * (r / 2), y0 + a, r / 2 - 0.2, b - a, d + 0.1, wd, d);
-      k.lump(W, u + m * (r / 2), y0 + a + 0.25, r / 2 - 0.48, b - a - 0.5, d + 0.17, { ...wd, col: [PAL.wood[0] * 1.35, PAL.wood[1] * 1.3, PAL.wood[2] * 1.2] }, d + 0.1);
+    const from = k.g.count, D = d + 0.02, U = (x) => u + m * x, mid = [-W.n[0], 0, -W.n[2]];
+    // לוח הכנף: מלבן ורבע עיגול, מלפנים ומאחור
+    for (const [dd, out] of [[D + 0.09, W.n], [D, mid]]) {
+      k.quad(W.P(U(0.01), y0, dd), W.P(U(r - 0.02), y0, dd), W.P(U(r - 0.02), y0 + h, dd), W.P(U(0.01), y0 + h, dd), { ...dk, out });
+      for (let i = 0; i < n; i++) { const a = (Math.PI / 2) * (i / n), b = (Math.PI / 2) * ((i + 1) / n), R = r - 0.02; k.quad(W.P(U(0.01), y0 + h, dd), W.P(U(Math.cos(a) * R), y0 + h + Math.sin(a) * R, dd), W.P(U(Math.max(0.01, Math.cos(b) * R)), y0 + h + Math.sin(b) * R, dd), W.P(U(Math.max(0.01, Math.cos(b) * R)), y0 + h + Math.sin(b) * R, dd), { ...dk, out }); }
     }
-    k.lump(W, u + m * 0.28, y0 + 1.55, 0.06, 1.0, d + 0.34, { col: PAL.gold, ex: ST.gold, nl: 0.8 }, d + 0.1);
+    k.quad(W.P(U(0.01), y0, D), W.P(U(0.01), y0, D + 0.09), W.P(U(0.01), y0 + h + r - 0.05, D + 0.09), W.P(U(0.01), y0 + h + r - 0.05, D), { ...dk, out: [-W.u[0] * m, 0, -W.u[2] * m] });
+    for (const [a, b] of [[0.25, 1.75], [2.0, 3.5], [3.75, 5.4]]) {
+      k.lump(W, U(r / 2), y0 + a, r / 2 - 0.2, b - a, D + 0.15, wd, D + 0.09);
+      k.lump(W, U(r / 2), y0 + a + 0.25, r / 2 - 0.48, b - a - 0.5, D + 0.21, li, D + 0.15);
+    }
+    k.lump(W, U(r / 2), y0 + h - 0.1, r / 2 - 0.03, 0.2, D + 0.19, wd, D + 0.09);
+    for (let i = 1; i < 4; i++) { const t = (Math.PI / 2) * (i / 4); k.bar(W, U(0.05), y0 + h + 0.1, U(Math.cos(t) * (r - 0.1)), y0 + h + Math.sin(t) * (r - 0.1), 0.07, D + 0.15, D + 0.09, wd); }
+    k.lump(W, U(0.28), y0 + 1.55, 0.06, 1.0, D + 0.34, { col: PAL.gold, ex: ST.gold, nl: 0.8 }, D + 0.09);
+    const H = W.P(U(r), 0, D), hw = toWorld(H[0], H[2]);
+    LEAF.list.push({ from, to: k.g.count, x: hw[0], z: hw[1], sg: m, door: LEAF.list.length >> 1 });
   }
-  k.lump(W, u, y0, 0.07, h + r * 0.98, d + 0.2, dk, d);
-  k.lump(W, u, y0 + h - 0.12, r, 0.24, d + 0.22, wd, d);
-  for (let i = 1; i < 6; i++) { const t = (Math.PI * i) / 6; k.bar(W, u, y0 + h, u + Math.cos(t) * r, y0 + h + Math.sin(t) * r, 0.08, d + 0.16, d, wd); }
+  k.g = was;
+}
+// סיבוב הכנפיים סביב הציר — רק כשהפתיחה משתנה (מאות קודקודים; בלי קריאות ציור ובלי תוכניות שיידר נוספות)
+function swingDoors(mesh, base, amounts, last) {
+  let ch = false;
+  const P = mesh.geometry.attributes.position, N = mesh.geometry.attributes.normal;
+  for (const L of LEAF.list) {
+    const a = amounts[L.door] || 0;
+    if (Math.abs(a - (last[L.door + (L.sg > 0 ? 3 : 0)] ?? -1)) < 0.004) continue;
+    last[L.door + (L.sg > 0 ? 3 : 0)] = a; ch = true;
+    const e = a * a * (3 - 2 * a), t = -L.sg * e * 1.5, c = Math.cos(t), s = Math.sin(t);
+    for (let i = L.from; i < L.to; i++) {
+      const o = i * 3, dx = base.p[o] - L.x, dz = base.p[o + 2] - L.z, nx = base.n[o], nz = base.n[o + 2];
+      P.array[o] = L.x + dx * c - dz * s; P.array[o + 2] = L.z + dx * s + dz * c;
+      N.array[o] = Math.round((nx * c - nz * s) * 127); N.array[o + 2] = Math.round((nx * s + nz * c) * 127);
+    }
+  }
+  if (ch) { P.needsUpdate = true; N.needsUpdate = true; }
 }
 // זוג לוחות אבן חלקים (בלי כיתוב) על ראש הכותרת, עם מסגרת מוזהבת
 function tablets(k, y, s) {
@@ -403,8 +439,9 @@ function bench_(k, v, s, y, m) {
 }
 
 const FINE = 95; // מ' משפת הבניין: מעבר לזה הפרטים הקטנים (זיזים, עמודוני מעקה, פנסים, ספסלים) לא מצוירים
-export async function createExterior({ env, ctx, api, call }) {
+export async function createExterior({ env, ctx, api, call, doorAmount }) {
   const g = new Geo(1 << 17), small = new Geo(1 << 16);
+  LEAF.g = new Geo(4096); LEAF.list = [];
   const t0 = performance.now();
   let work = 0, maxSlice = 0;
   // הבנייה בפרוסות — עד המועד של כל פריים (core/idle.js); ואז המאפיינים (buildSteps) באותה דרך
@@ -423,10 +460,10 @@ export async function createExterior({ env, ctx, api, call }) {
   });
   Kit.prototype.H = env.H;
   await drain(build(g, small));
-  // שלוש רשתות (שני חצאים + הפרטים הקטנים), אחת בכל פריים — שההעלאה לכרטיס (~10 מ"ב) לא תהיה בפריים אחד
+  // ארבע רשתות (שני חצאים, הפרטים הקטנים וכנפי הדלתות), אחת בכל פריים — שההעלאה לכרטיס (~10 מ"ב) לא תהיה בפריים אחד
   const meshes = [], view = (src, a, b) => ({ p: src.p.subarray(a * 3, b * 3), n: src.n.subarray(a * 3, b * 3), c: src.c.subarray(a * 3, b * 3), f: src.f.subarray(a * 2, b * 2), q: src.q.subarray(a * 4, b * 4), count: b - a });
-  const half = Math.round(g.count / 6) * 3;
-  for (const v of [view(g, 0, half), view(g, half, g.count), view(small, 0, small.count)]) {
+  const leaf = LEAF.g, half = Math.round(g.count / 6) * 3;
+  for (const v of [view(g, 0, half), view(g, half, g.count), view(small, 0, small.count), view(leaf, 0, leaf.count)]) {
     const m = new THREE.Mesh(await drain(Geo.prototype.buildSteps.call(v)), env.mats.facade);
     m.name = 'synagogue-exterior-' + meshes.length;
     m.matrixAutoUpdate = false;
@@ -439,13 +476,21 @@ export async function createExterior({ env, ctx, api, call }) {
   const tris = Math.round((g.count + small.count) / 3), mainTris = Math.round(g.count / 3), builtMs = Math.round(performance.now() - t0);
   let crowd = null, dead = false;
   import('./crowd.js').then((c) => { if (!dead) crowd = c.createCrowd({ ctx, call, env }); }).catch(() => { /* בלי קהל */ });
+  // הדלתות: השחקן (walkDoor) או מתפלל שמתקרב. נפתחות החוצה
+  const am = [0, 0, 0], last = [], base = { p: leaf.p.slice(0, leaf.count * 3), n: leaf.n.slice(0, leaf.count * 3) };
+  const EASE = 2.6;
   let n = 0, full0 = null;
   return {
-    step(dt) { if (crowd) crowd.step(dt); },
+    step(dt) {
+      if (crowd) crowd.step(dt);
+      const pl = doorAmount ? doorAmount() : null;
+      for (let i = 0; i < 3; i++) { const w = Math.max(pl ? pl[i] : 0, crowd && crowd.nearDoor(i) ? 1 : 0); am[i] += Math.max(-EASE * dt, Math.min(EASE * dt, w - am[i])); }
+    },
     frame(night, t, cam, dt) {
       if (++n % 60 === 0) syncShadow();
       const d = Math.hypot(cam.x - SYN.C[0], cam.z - SYN.C[1]) - 60, full = d < (full0 ? FINE + 10 : FINE);
-      if (full !== full0) { full0 = full; meshes[2].visible = full; } if (crowd) crowd.frame(night, t, cam, dt); },
+      if (full !== full0) { full0 = full; meshes[2].visible = meshes[3].visible = full; }
+      if (full) swingDoors(meshes[3], base, am, last); if (crowd) crowd.frame(night, t, cam, dt); },
     stats: () => ({ tris, mainTris, fine: full0, builtMs, workMs: Math.round(work), maxSlice: Math.round(maxSlice * 10) / 10, crowd: crowd ? crowd.stats() : null }),
     crowd: () => crowd,
     dispose() { dead = true; if (crowd) crowd.dispose(); for (const m of meshes) { call('render', 'remove', m); m.geometry.dispose(); } },

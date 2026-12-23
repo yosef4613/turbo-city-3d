@@ -2,7 +2,7 @@
 // גברים, בחורים וילדים בלבד. אותה דמות של הולכי הרגל (peds/mesh.js — אותה תוכנית שיידר): שתי קריאות ציור לכל היותר.
 import * as THREE from 'three';
 import { makePedMeshes, F as FL } from '../../peds/mesh.js';
-import { SYN, F, G0, toWorld, toLocal, isShabbat } from './layout.js';
+import { SYN, F, G0, DOORS, toWorld, toLocal, isShabbat } from './layout.js';
 
 const TAU = Math.PI * 2, { stairs, plaza } = SYN;
 const Q = { low: { n: 42, near: 16, nd: 26 }, medium: { n: 54, near: 20, nd: 34 }, high: { n: 72, near: 30, nd: 44 } };
@@ -53,7 +53,6 @@ export function createCrowd({ ctx, call, env }) {
   let acc = 0, first = true;
   const q = () => Q[call('render', 'quality')] || Q.low;
   const R = (a, b) => a + Math.random() * (b - a);
-  const DOORS = [-13, 0, 13];
   const curbV = () => (Math.random() < 0.5 ? -1 : 1) * R(3, 34);
 
   function pathIn() {
@@ -162,6 +161,7 @@ export function createCrowd({ ctx, call, env }) {
         for (const x of ATTR) G.geometry.attributes[x].needsUpdate = true;
       }
     },
+    nearDoor(i) { for (const a of list) if (a.path && Math.abs(a.v - DOORS[i]) < 2.4 && a.s < 40.6) return true; return false; },
     stats: () => ({ people: list.length, near: M.near.count, far: M.far.count, ...list.reduce((o, a) => { o[a.st] = (o[a.st] || 0) + 1; return o; }, {}), done: { ...stat } }),
     dispose() { call('render', 'remove', group); M.near.geometry.dispose(); M.far.geometry.dispose(); M.near.dispose(); M.far.dispose(); },
   };

@@ -7,8 +7,8 @@ import { SYN, F, G0, toWorld } from './layout.js';
 import { Kit, ST } from './kit.js';
 
 export const PAL = {
-  stone: col('#E4BD7C'), stoneL: col('#F1D096'), stoneD: col('#CDA465'), plinth: col('#A8814C'),
-  roof: col('#8E8672'), roofD: col('#6E695C'), gold: col('#E2A936'), wood: col('#5A3520'), woodD: col('#3A2114'), iron: col('#2B2622'),
+  stone: col('#DEC08C'), stoneL: col('#EBD5A8'), stoneD: col('#CBA972'), plinth: col('#A98858'),
+  roof: col('#8E8672'), roofD: col('#6E695C'), gold: col('#E2A936'), wood: col('#7A4A2A'), woodD: col('#55321C'), iron: col('#2B2622'),
   lamp: col('#D98A3A'), green: col('#4E6B35'), earth: col('#6B5237'),
 };
 const E = 1.1;   // כיווץ הגוש מאחורי החזית
