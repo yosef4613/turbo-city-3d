@@ -20,6 +20,7 @@ export default function create(K) {
       h('b', { text: sp.name }),
       L ? h('small', {}, num(L.len + ' ס״מ', 'fj-n'), ' · ', kgText(L.kg)) : h('small', { class: 'mut', text: 'עוד לא נתפס' }),
       L ? h('span', { class: 'fj-badge', text: '×' + L.n }) : null,
+      L ? h('span', { class: 'fj-sticker', text: '★' }) : null,
       sp.keep ? null : h('span', { class: 'fj-release', text: 'תפוס ושחרר' }));
   }
   function speciesTab(j) {
@@ -55,13 +56,37 @@ export default function create(K) {
     const out = [sec('הישגי הדיג')];
     for (const a of j.achievements) {
       out.push(h('div', { class: 'ph-card fj-ach' + (a.on ? ' on' : '') }, h('div', { class: 'fj-medal' }, iconEl('trophy', 24, a.on ? '#5a3c08' : '#2d343b')),
-        h('div', { class: 'tx' }, h('b', { text: a.name }), h('small', { text: a.desc }), a.on || a.n < 2 ? null : h('div', { class: 'fj-bar' }, h('i', { style: { width: (a.have / a.n) * 100 + '%' } }))),
+        h('div', { class: 'tx' }, h('b', { text: a.name }), h('small', { text: a.desc + (a.money ? ' · ' + fmtMoney(a.money) : '') }), a.on || a.n < 2 ? null : h('div', { class: 'fj-bar' }, h('i', { style: { width: (a.have / a.n) * 100 + '%' } }))),
         h('span', { class: 'pill ' + (a.on ? 'ok' : ''), text: a.on ? 'יום ' + a.day : 'נעול' })));
     }
     if (j.trophies.length) {
       out.push(sec('דגי השיא שעל הקיר בבית'));
       for (const t of j.trophies) out.push(h('div', { class: 'ph-card fj-trophy' }, fishCanvas(t.sp, 104, 44), h('div', { class: 'tx' }, h('b', { text: t.sp.name }), h('small', {}, num(t.len + ' ס״מ'), ' · ', kgText(t.kg), ' · ', j.sizes[t.size], ' · יום ', num(t.day)))));
     }
+    return out;
+  }
+  // ---------- פרסים: אלבומים, היום, התחרות והשיאים ----------
+  function prizeTab(j) {
+    const p = j.prizes;
+    if (!p) return [h('div', { class: 'ph-card', text: 'הפרסים יופיעו כאן.' })];
+    const line = (icon, title, sub, pill, on) => h('div', { class: 'ph-card fj-ach' + (on ? ' on' : '') }, h('div', { class: 'fj-medal' }, iconEl(icon, 24, on ? '#5a3c08' : '#2d343b')),
+      h('div', { class: 'tx' }, h('b', { text: title }), h('small', { text: sub })), pill ? h('span', { class: 'pill ' + (on ? 'ok' : 'gold'), text: pill }) : null);
+    const out = [sec('אלבומים')];
+    for (const a of p.albums) {
+      out.push(h('div', { class: 'ph-card fj-album' + (a.on ? ' on' : '') },
+        h('div', { class: 'fj-lichead' }, iconEl(a.on ? 'check' : 'book', 24, a.on ? K.tok['tc-ok'] : K.tok['tc-gold']),
+          h('div', { class: 'tx' }, h('b', { text: a.name }), h('small', { text: 'הפרס: ' + a.prize + ' ו-' + fmtMoney(a.money) })),
+          h('span', { class: 'pill ' + (a.on ? 'ok' : ''), text: a.on ? 'שלך' : a.have + '/' + a.need })),
+        a.on ? null : h('div', { class: 'fj-bar' }, h('i', { style: { width: (a.have / a.need) * 100 + '%' } }))));
+    }
+    out.push(sec('היום'));
+    const d = p.dayFish;
+    out.push(d ? line('star', (d.giant ? 'דג ענק: ' : 'דג היום: ') + d.name, d.caught ? 'נתפס!' : d.spot + ' · מסומן במפה · משלם כפול', d.caught ? 'שלך' : null, d.caught) : line('star', 'דג היום', 'יסומן במפה אחרי כמה תפיסות', null, false));
+    for (const o of p.orders) out.push(line('coin', o.name, o.done ? 'נמסר' : o.buyer + ' · ' + (o.counter === 'market' ? 'בשוק הדגים' : 'בשולחן המיון') + ' · עד ' + o.until + ':00 · מחיר כפול', o.done ? 'שולם' : null, o.done));
+    const c = p.contest;
+    out.push(sec('תחרות שבועית'), line('trophy', c.today ? 'התחרות היום, ' + c.from + ':00–' + c.to + ':00' : 'התחרות הבאה: יום ' + c.next, 'במזח המרינה · פרסים: ' + c.money.map(fmtMoney).join(' / '), c.wins ? 'ניצחונות: ' + c.wins : null, c.wins > 0));
+    const R = p.records, rows = [['kg', 'הדג הכבד', (r) => r.name + ' · ' + kgText(r.kg)], ['len', 'הדג הארוך', (r) => r.name + ' · ' + r.len + ' ס״מ'], ['value', 'הדג היקר', (r) => r.name + ' · ' + fmtMoney(r.value)], ['day', 'יום הדיג הטוב', (r) => 'יום ' + r.day + ' · ' + r.n + ' דגים · ' + fmtMoney(r.value)]];
+    out.push(sec('השיאים שלך'), h('div', { class: 'ph-card' }, rows.map(([k, label, text]) => h('div', { class: 'fj-row' }, h('span', { class: 'l', text: label }), h('span', { class: 'v', text: R[k] ? text(R[k]) : '—' })))));
     return out;
   }
   function noteTab(j) {
@@ -72,9 +97,9 @@ export default function create(K) {
   function view() {
     const j = J();
     if (!j) return empty();
-    const tabs = [['species', 'מינים'], ['lic', 'רישיונות'], ['ach', 'הישגים'], ...(j.notebook ? [['note', 'המחברת']] : [])];
+    const tabs = [['species', 'מינים'], ['prize', 'פרסים'], ['lic', 'רישיונות'], ['ach', 'הישגים'], ...(j.notebook ? [['note', 'המחברת']] : [])];
     if (!tabs.some((q) => q[0] === tab)) tab = 'species';
-    const body = tab === 'lic' ? licTab(j) : tab === 'ach' ? achTab(j) : tab === 'note' ? noteTab(j) : speciesTab(j);
+    const body = tab === 'prize' ? prizeTab(j) : tab === 'lic' ? licTab(j) : tab === 'ach' ? achTab(j) : tab === 'note' ? noteTab(j) : speciesTab(j);
     return [chips(tab, tabs, (v) => { tab = v; }, 't'), ...body];
   }
 

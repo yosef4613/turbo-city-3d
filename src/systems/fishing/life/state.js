@@ -1,3 +1,4 @@
+import * as prizes from './prizes.js';
 // מה שנשמר מסביב לדיג (מכונה 87): יומן שיאים, מונים, רישיונות, הישגים, משמרות ודג הקיר. חישוב טהור — בלי three ובלי DOM.
 export const SIZE_HE = ['קטן', 'בינוני', 'גדול', 'שיא'];
 const SIZE_KEY = ['S', 'M', 'L', 'Trophy'];
@@ -17,6 +18,7 @@ export const fresh = () => ({
   sold: { count: 0, sum: 0 },
   shifts: { sorting: 0, nets: 0 },
   donated: 0,
+  pz: prizes.fresh(), // הפרסים (prizes.js)
 });
 
 export function restore(s) {
@@ -25,7 +27,8 @@ export function restore(s) {
   for (const k of Object.keys(d)) {
     const v = s[k];
     if (v == null || k === 'v') continue;
-    if (Array.isArray(d[k])) { if (Array.isArray(v)) d[k] = v.filter((x) => x && typeof x.id === 'string').slice(0, 4); }
+    if (k === 'pz') d.pz = prizes.restore(v);
+    else if (Array.isArray(d[k])) { if (Array.isArray(v)) d[k] = v.filter((x) => x && typeof x.id === 'string').slice(0, 4); }
     else if (typeof d[k] === 'object') { if (typeof v === 'object') Object.assign(d[k], v); }
     else if (Number.isFinite(v)) d[k] = v;
   }
@@ -71,6 +74,16 @@ export function stat(S, key) {
   if (key === 'trophy') return Object.values(S.log).some((r) => r.size >= 3) ? 1 : 0;
   if (key === 'bestValue') return Object.values(S.log).reduce((a, r) => Math.max(a, r.value), 0);
   if (key === 'pondSpecies') return Object.keys(S.log).filter((id) => id.startsWith('FS-LK') && S.log[id].n > 0).length;
+  if (key === 'species') return Object.values(S.log).filter((r) => r.n > 0).length;
+  if (key === 'bestKg') return Object.values(S.log).reduce((a, r) => Math.max(a, r.kg), 0);
+  if (key === 'sea') return S.counts.sea;
+  if (key === 'sold') return S.sold.sum;
+  if (key === 'donated') return S.donated;
+  if (key === 'shifts') return (S.shifts.sorting || 0) + (S.shifts.nets || 0);
+  if (key === 'released') return S.pz ? S.pz.released : 0;
+  if (key === 'orders') return S.pz ? S.pz.ordersDone : 0;
+  if (key === 'dayfish') return S.pz ? S.pz.dayfish : 0;
+  if (key === 'wins') return S.pz ? S.pz.wins : 0;
   return 0;
 }
 

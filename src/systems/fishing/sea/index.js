@@ -18,7 +18,7 @@ export async function createSea(ctx, core) {
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   const P = () => ctx.api('player'), rng = ctx.rng('fishing-sea'), rnd = () => rng.next();
   const model = createModel(D, { heightAt: (x, z) => ctx.api('world').heightAt(x, z), engine: core.engine() });
-  const fleet = createFleet(ctx, D, model), deck = createDeck(ctx, D), ui = createSeaUi(ctx, rnd), props = createProps(ctx, D), gear = createTackle(ctx);
+  const fleet = createFleet(ctx, D, model), deck = createDeck(ctx, D, ...(await Promise.all(['story/fishing_sea.json', 'voices/index.json'].map((f) => ctx.data.json(f).catch(() => null))))), ui = createSeaUi(ctx, rnd), props = createProps(ctx, D), gear = createTackle(ctx);
   fleet.setPlates(props);
   const G = { rental: null, exam: { tries: 0, best: null, passed: false }, trips: 0, caught: 0 };
   const S = { at: null, b: null, spot: null, f: null, cfg: null, t: 0, far: 0, asking: null, prompt: '', skip: 0, ex: null, wx: null, elec: false, jig: 0, jigT: 9, solids: null, pend: null, menuT: 0, warnT: 0, home: false, hudT: 0 };
@@ -56,14 +56,16 @@ export async function createSea(ctx, core) {
       const w = core.log().water, a = Math.max(0, 15 - w.pond), c = Math.max(0, 10 - w.shore);
       toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return;
     }
-    const W = sea(); if (W.storm) { deck.say(b, 'יש סערה בים. היום לא יוצאים, תחזור כשיירגע.'); return; }
-    ask(`"${b.def.name}" — ${b.def.kind}, ${b.def.knots} קשר, עם סקיפר. לכמה זמן?`, [...D.rental.hours.map((h) => [`${HE_H(h)} · ₪${model.price(b.def, h)}`, () => rent(b, h)]), ['לא עכשיו', () => {}]]);
+    const W = sea(); if (W.storm) { deck.line(b, 'storm_no'); return; }
+    ask(`"${b.def.name}" — ${b.def.kind}, ${b.def.knots} קשר, עם סקיפר. לכמה זמן?`, [...D.rental.hours.map((h) => [`${HE_H(h)} · ₪${rentPrice(b, h)}`, () => rent(b, h)]), ['לא עכשיו', () => {}]]);
   }
+  // אלבום הים (מסביב לדיג) נותן הנחה קבועה
+  const rentPrice = (b, h) => Math.round(model.price(b.def, h) * (core.rentFactor ? core.rentFactor() : 1));
   function rent(b, hours) {
-    const price = model.price(b.def, hours); if (!idle(b)) return;
+    const price = rentPrice(b, hours); if (!idle(b)) return;
     if (!call('economy', 'spend', price, 'fishing:השכרת סירה')) { toast(`אין מספיק כסף — צריך ₪${price}`, 'warn'); return; }
     gear.warm(); G.rental = { boat: b.id, from: now(), hours, paid: price, baits: { ...b.def.baits }, warned: false, out: false };
-    deck.say(b, `יאללה, "${b.def.name}" מוכנה. עלה לסירה.`); ctx.emit('fishing:rent', { boat: b.id, hours, price });
+    deck.line(b, 'ready'); ctx.emit('fishing:rent', { boat: b.id, hours, price });
   }
   function closeRental(why) {
     const r = G.rental; if (!r) return; const b = fleet.byId(r.boat), q = model.settle(b.def, r, now(), why); G.rental = null; G.trips++;
@@ -109,37 +111,37 @@ export async function createSea(ctx, core) {
     if (!S.b || S.f) return; const b = S.b, berth = S.at === 'berth', o = [];
     for (const s of D.spots) if (s !== S.spot) o.push([`${s.name} · ${s.depth} מ׳ עומק · ${dist(s)} מ׳ מכאן`, () => sail(s)]);
     if (!b.land) o.push([`${D.landing.name} · יורדים ודגים מהאבנים`, () => toLand()]);
-    o.push(['אני אוהג', () => takeHelm()]); o.push(berth ? ['לרדת מהסירה', () => { stepAshore(() => refund()); }] : ['חזרה למרינה', () => home()]);
+    o.push(['אני אנהג', () => takeHelm()]); o.push(berth ? ['לרדת מהסירה', () => { stepAshore(() => refund()); }] : ['חזרה למרינה', () => home()]);
     ask(berth ? 'לאן מפליגים?' : 'לאן עכשיו?', o, () => { S.menuT = 0; });
   }
   function out(then) { const b = S.b; if (G.rental) G.rental.out = true; if (b.mode === 'moored') { sfx('ratchet', 0.5); fleet.leaveBerth(b, then); } else if (b.land) { sfx('ratchet', 0.5); deck.seat(true); deck.skipperAt(b, 'helm'); fleet.leaveLand(b, then); } else then(); }
   // מפליגים לשובר הגלים, נקשרים מהצד של המרינה, ויוסף יורד בהליכה
   function toLand() {
-    const b = S.b, L = D.landing; S.at = 'ride'; S.spot = null; S.goal = L; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); deck.say(b, `אל ${L.name}. ${L.desc}.`, 4.5);
-    out(() => { if (S.at !== 'ride') return; fleet.land(b, L, cruise(b), () => { if (S.b !== b) return; S.at = 'land'; S.goal = null; deck.seat(false); sfx('bump', 0.5); deck.say(b, 'קשורים. אני מחכה כאן, קח את הזמן.'); }); });
+    const b = S.b, L = D.landing; S.at = 'ride'; S.spot = null; S.goal = L; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); deck.line(b, 'to_break', 4.5);
+    out(() => { if (S.at !== 'ride') return; fleet.land(b, L, cruise(b), () => { if (S.b !== b) return; S.at = 'land'; S.goal = null; deck.seat(false); sfx('bump', 0.5); deck.line(b, 'tied_wait'); }); });
   }
   function sail(s) {
-    const b = S.b; S.at = 'ride'; S.spot = s; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); deck.say(b, `מפליגים אל ${s.name}. ${s.desc}.`, 4.5);
+    const b = S.b; S.at = 'ride'; S.spot = s; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); deck.line(b, 'go_' + s.id, 4.5);
     out(() => { if (S.at !== 'ride') return; const a = Math.atan2(b.pose.x - s.x, -(b.pose.z - s.z)), r = 7; fleet.go(b, fleet.route(b.pose.x, b.pose.z, s.x + Math.sin(a) * r, s.z - Math.cos(a) * r), cruise(b), arrived); });
   }
   const cruise = (b) => b.def.knots * KNOT * (sea().wave > 1.6 ? 0.55 : 0.8);
   function arrived() {
     const b = S.b, s = S.spot; S.at = 'spot'; anchor(); S.cfg = null; deck.seat(false); ui.sonar.prime(() => echo(b)); sfx('splash', 0.5);
-    deck.say(b, `הגענו. העוגן במים, ${s.depth} מטר מתחתינו.`); ctx.emit('fishing:sea-spot', { id: s.id });
+    deck.line(b, 'at_' + s.id); ctx.emit('fishing:sea-spot', { id: s.id });
   }
   // העוגן: החרטום לאט אל הרוח
   function anchor() { const b = S.b, W = sea(); fleet.anchor(b, b.pose.x, b.pose.z, b.pose.heading + cl(wrap(W.dir + Math.PI - b.pose.heading), -0.9, 0.9)); }
   function takeHelm() {
     const b = S.b; S.spot = null; S.goal = null;
-    out(() => { S.at = 'helm'; deck.skipperAt(b, 'mate'); fleet.helm(b); deck.helm(true); P().setCrewed('helm'); deck.say(b, model.inBasin(b.pose.x, b.pose.z) ? 'ההגה שלך. במרינה לאט, עד 5 קשר.' : 'ההגה שלך.'); });
+    out(() => { S.at = 'helm'; deck.skipperAt(b, 'mate'); fleet.helm(b); deck.helm(true); P().setCrewed('helm'); deck.line(b, model.inBasin(b.pose.x, b.pose.z) ? 'helm_marina' : 'helm'); });
     if (S.at === 'berth' || S.at === 'land') S.at = 'ride';
   }
   function giveBack(then) { const b = S.b; if (S.at !== 'helm') { then(); return; } fleet.idle(b); deck.skipperAt(b, 'helm'); deck.helm(false); then(); }
   function home(why) {
     const b = S.b; if (!b || S.home) return; S.home = true;
-    giveBack(() => { S.at = 'home'; S.goal = null; S.spot = null; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); if (why) deck.say(b, why, 4.5); out(() => fleet.goHome(b, cruise(b), docked)); });
+    giveBack(() => { S.at = 'home'; S.goal = null; S.spot = null; S.skip = 0; deck.seat(true); deck.skipperAt(b, 'helm'); if (why) deck.line(b, why, 4.5); out(() => fleet.goHome(b, cruise(b), docked)); });
   }
-  function docked() { const b = S.b; S.home = false; if (!b) return; if (S.ex) { finishExam(); return; } S.at = 'done'; deck.seat(false); sfx('bump', 0.5); deck.say(b, 'קשורים. כל הכבוד, נתראה בים!'); closeRental('berth'); }
+  function docked() { const b = S.b; S.home = false; if (!b) return; if (S.ex) { finishExam(); return; } S.at = 'done'; deck.seat(false); sfx('bump', 0.5); deck.line(b, 'docked'); closeRental('berth'); }
   // דילוג על ההפלגה: מסך כהה קצר, והסירה כבר קרובה
   function skip() {
     const b = S.b; if (b.mode !== 'route' || !b.path || S.skipping) return; const path = b.path, n = path.length; S.skipping = true; call('ui', 'fade', true, 350);
@@ -227,7 +229,7 @@ export async function createSea(ctx, core) {
       if (f.bite <= 0) {
         if (f.none) { roll(); return; }
         const fish = model.catchFish(f.cfg, cond(), rnd); if (!fish) { f.none = true; f.bite = 6; return; }
-        f.fish = fish; f.phase = 'bite'; f.t = 0; sfx('ratchet', 0.9); gear.bite(); ctx.emit('fishing:bite', { water: 'sea', spot: f.spot ? f.spot.id : 'SEA' });
+        f.fish = core.special ? core.special(fish, f.spot ? f.spot.id : 'SEA') : fish; f.phase = 'bite'; f.t = 0; sfx('ratchet', 0.9); gear.bite(); ctx.emit('fishing:bite', { water: 'sea', spot: f.spot ? f.spot.id : 'SEA' });
       }
     } else if (f.phase === 'bite') {
       ui.status('נשיכה!', 'F — להכות', true); ui.keys(null);
@@ -239,7 +241,7 @@ export async function createSea(ctx, core) {
       if (elec && q.T > 0.98) S.elec = false; // לסליל החשמלי יש בלם: הוא עוצר לבד רגע לפני הקריעה
       ui.status(null); ui.fight(q, f.first ? f.fish.name : 'דג על הקרס', elec); ui.keys(elec ? [['F', S.elec ? 'לעצור את הסליל' : 'להפעיל את הסליל'], ['A D', 'להטות נגד הדג']] : [['F', 'להחזיק — לגלגל'], ['A D', 'להטות נגד הדג']]);
       f.lean = side; f.reeling = elec ? S.elec : inp.down('action');
-      if (q.dist < 7 && !f.seen) { f.seen = true; f.first = true; sfx('splash', 0.6); deck.say(b, `אני רואה אותו! ${f.fish.name}!`, 2); }
+      if (q.dist < 7 && !f.seen) { f.seen = true; f.first = true; sfx('splash', 0.6); deck.line(b, 'see', 2); }
       if (q.done === 'lost') { lose(q.why); return; }
       if (q.done === 'landed') { const L = model.landing(b.def, f.fish, rnd, !!core.gear.own('net')); f.tool = L.tool; f.phase = 'land'; f.t = 0; f.ok = L.ok; if (!f.troll) deck.skipperAt(b, 'help', -f.side); ui.fight(null); ui.keys(null); ui.status(L.tool === 'net' ? 'הרשת מתחת לדג' : 'הגאף תופס אותו'); gear.land(L.tool); }
     } else if (f.phase === 'land') {
@@ -266,13 +268,13 @@ export async function createSea(ctx, core) {
     S.stormT = (S.stormT || 0) + dt; if (S.stormT < 2.5) return;
     if (S.f) { if (S.f.phase === 'fight' || S.f.phase === 'wait' || S.f.phase === 'drop' || S.f.phase === 'bite') lose('line', 'הסערה קרעה את החוט'); if (S.f && S.f.phase !== 'lost') return; if (S.f.t < 1.6) return; endFish(false); }
     if (ui.open) ui.tackle(null); if (S.asking) call('ui', 'closeChoice', S.asking.id);
-    home('סערה! מרימים עוגן וחוזרים למרינה.');
+    home('storm');
   }
 
   // ---------- המבחן ----------
-  function offerExam(b) { ask('מבחן סירה: ארבעה שערים בים וחזרה למעגן. עד 4 דקות, בלי לגעת בכלום, ובמרינה עד 5 קשר.', [[`להתחיל · ₪${D.exam.fee}`, () => { if (!call('economy', 'spend', D.exam.fee, 'fishing:מבחן סירה')) { toast(`אין מספיק כסף — המבחן עולה ₪${D.exam.fee}`, 'warn'); return; } S.ex = { b, x: null, bad: null }; G.exam.tries++; props.exam(true); deck.say(b, 'עלה לסירה. אתה נוהג, אני יושב לידך.'); }], ['לא עכשיו', () => {}]]); }
+  function offerExam(b) { ask('מבחן סירה: ארבעה שערים בים וחזרה למעגן. עד 4 דקות, בלי לגעת בכלום, ובמרינה עד 5 קשר.', [[`להתחיל · ₪${D.exam.fee}`, () => { if (!call('economy', 'spend', D.exam.fee, 'fishing:מבחן סירה')) { toast(`אין מספיק כסף — המבחן עולה ₪${D.exam.fee}`, 'warn'); return; } S.ex = { b, x: null, bad: null }; G.exam.tries++; props.exam(true); deck.line(b, 'exam_board'); }], ['לא עכשיו', () => {}]]); }
   function startExam() {
-    const b = S.b; S.at = 'helm'; S.ex.x = createExam(D, model); fleet.helm(b); deck.helm(true); P().setCrewed('helm'); deck.say(b, 'לאט החוצה מהמרינה, דרומה. אחר כך ארבעה שערים בין המצופים הכתומים.', 5); mark();
+    const b = S.b; S.at = 'helm'; S.ex.x = createExam(D, model); fleet.helm(b); deck.helm(true); P().setCrewed('helm'); deck.line(b, 'exam_start', 5); mark();
   }
   function mark() { const x = S.ex && S.ex.x, g = x && D.exam.gates[x.state.next]; const t = g || (S.ex ? { x: S.ex.b.def.berth.x, z: S.ex.b.def.berth.z } : null); if (t) call('ui', 'setMarker', 'sea_exam', { x: t.x, z: t.z, kind: 'target', color: '#f2c14e', label: g ? `שער ${x.state.next + 1}` : 'המעגן' }); else call('ui', 'removeMarker', 'sea_exam'); }
   function examStep(dt) {
@@ -282,10 +284,10 @@ export async function createSea(ctx, core) {
     if (st.phase === 'failed') { failExam(); return; }
     const slow = model.inBasin(b.pose.x, b.pose.z) && kn > D.marina.knots * 1.3, outb = st.out > 0.2; ui.exam({ time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, n: D.exam.gates.length, done: st.next, bad: slow || outb, text: slow ? 'לאט! עד 5 קשר במרינה' : outb ? 'לחזור אל המסלול!' : st.next >= D.exam.gates.length ? 'חזרה למעגן' : `שער ${st.next + 1}` });
   }
-  function failExam() { const E = S.ex; E.bad = E.x.state.why; ui.exam(null); deck.say(S.b, `${E.bad}. לא נורא, אני מחזיר אותנו. תנסה שוב.`, 5); home(); }
+  function failExam() { const E = S.ex; E.bad = E.x.state.why; ui.exam(null); toast(E.bad, 'warn', 4000); deck.line(S.b, 'exam_fail', 5); home(); }
   function finishExam() {
     const E = S.ex, r = E.bad ? { ok: false, why: E.bad } : E.x.finish(); S.ex = null; props.exam(false); ui.exam(null); mark(); call('ui', 'removeMarker', 'sea_exam');
-    if (r.ok) { G.exam.passed = true; G.exam.best = Math.min(G.exam.best || 1e9, r.sec); core.grantLicence('BOAT-B'); deck.say(S.b, `עברת! ${r.sec} שניות. רישיון הסירה שלך.`, 4.5); } else { toast('המבחן לא עבר: ' + r.why, 'warn', 5000); }
+    if (r.ok) { G.exam.passed = true; G.exam.best = Math.min(G.exam.best || 1e9, r.sec); core.grantLicence('BOAT-B'); toast(`זמן המבחן: ${r.sec} שניות`, 'ok', 5000); deck.line(S.b, 'exam_pass', 4.5); } else { toast('המבחן לא עבר: ' + r.why, 'warn', 5000); }
     ctx.emit('fishing:exam', { ok: r.ok, why: r.why || null, sec: r.sec }); S.at = 'done'; deck.seat(false);
   }
   ctx.on('vehicle:collision', (e) => { if (S.ex && S.ex.x && S.b && e && e.vid === S.b.vid && S.at === 'helm' && (e.dv || e.speed || 1) > 0.6) S.ex.x.hit(e.kind === 'vehicle' ? 'סירה' : 'מזח'); });
@@ -341,7 +343,7 @@ export async function createSea(ctx, core) {
   function pauseClock(dt) { if (G.rental && S.at && S.at !== 'spot' && !(S.at === 'helm' && !model.inBasin(S.b.pose.x, S.b.pose.z))) G.rental.from += dt * ctx.clock.scale; }
   function rentalTick() {
     const r = G.rental; if (!r) return; const left = model.leftMin(r, now());
-    if (left < 0 && !r.warned) { r.warned = true; if (S.b) deck.say(S.b, 'הזמן נגמר. אפשר להמשיך, כל שעה נוספת במחיר מלא.', 4.5); else toast('זמן ההשכרה נגמר', 'warn'); }
+    if (left < 0 && !r.warned) { r.warned = true; if (S.b) deck.line(S.b, 'time_up', 4.5); else toast('זמן ההשכרה נגמר', 'warn'); }
     if (!S.at && !r.out && left < -D.rental.graceMin) { G.rental = null; toast('לא הגעת לסירה, וההשכרה נסגרה', 'warn'); }
   }
 

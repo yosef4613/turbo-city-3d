@@ -67,6 +67,52 @@ function medal(a, on) {
   });
 }
 
+// מדף הגביעים: גביע לכל שיא אישי שנשבר (עד 6 על המדף), וגביעי התחרות — זהב, כסף וארד
+function cup(color, k) {
+  const g = new THREE.Group();
+  const pts = [[0, 0], [0.052, 0], [0.052, 0.014], [0.014, 0.024], [0.011, 0.07], [0.03, 0.082], [0.056, 0.12], [0.062, 0.17], [0.055, 0.17], [0.05, 0.125], [0.01, 0.09]].map(([r, y]) => new THREE.Vector2(r, y));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), new THREE.MeshStandardMaterial({ color, metalness: 0.85, roughness: 0.3, side: THREE.DoubleSide }));
+  m.userData.ownMat = true; m.userData.shadow = false; g.add(m);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 12, Math.PI), m.material); h.position.set(s * 0.058, 0.13, 0); h.rotation.z = -s * Math.PI / 2; h.userData.shadow = false; g.add(h); }
+  g.scale.setScalar(k);
+  return g;
+}
+const METAL = ['#e9b93a', '#c9d1d8', '#b9763f'];
+function shelf(g, W, data) {
+  const podiums = (data.podiums || []).slice(-3), n = Math.min(data.cups || 0, 6);
+  if (!n && !podiums.length) return;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, 0.035, 0.2), new THREE.MeshLambertMaterial({ color: '#6b452a' }));
+  board.userData.ownMat = true; board.userData.shadow = false; board.position.set(0, 0.74, 0.1); g.add(board);
+  const items = [...podiums.map((p) => cup(METAL[p - 1] || METAL[2], p === 1 ? 1.45 : 1.15)), ...Array.from({ length: n }, () => cup('#d8ae46', 0.85))];
+  const step = Math.min(0.17, (W * 0.86) / items.length);
+  items.forEach((c, i) => { c.position.set((i - (items.length - 1) / 2) * step, 0.758, 0.11); g.add(c); });
+  const t = canvasPlane(W * 0.6, 0.07, 512, (c, w, h) => { c.fillStyle = '#f3e6c4'; c.fillRect(0, 0, w, h); c.fillStyle = '#2b1d08'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${Math.round(h * 0.62)}px system-ui, Arial`; c.fillText(`שיאים אישיים: ${data.cups || 0}${podiums.length ? ' · תחרויות: ' + (data.podiums || []).length : ''}`, w / 2, h / 2); });
+  t.position.set(0, 0.68, 0.015); g.add(t);
+}
+// מה שהסיפורים והאלבומים השאירו: החכה של נסים / חכת האספן מעל המדליות, טבעת הנחושת של הסבא, ולוח התודה מהמטבח
+function keepsakes(g, W, data) {
+  const rod = (y, color, grip) => {
+    const len = W * 0.92, add = (geo, c, x) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, metalness: 0.4, roughness: 0.45 })); m.userData.ownMat = true; m.userData.shadow = false; m.rotation.z = Math.PI / 2; m.position.set(x, y, 0.04); g.add(m); };
+    add(new THREE.CylinderGeometry(0.004, 0.011, len * 0.8, 8), color, -len * 0.1);
+    add(new THREE.CylinderGeometry(0.019, 0.019, len * 0.2, 10), grip, len * 0.4);
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 14), '#aeb5bb', len * 0.27);
+  };
+  if (data.collectorRod) rod(2.46, '#d4ab3c', '#7a1f2b');
+  if (data.stories && data.stories.fish_nissim) rod(2.55, '#7a5530', '#c9a26a');
+  const frame = (x, y, w, h, draw) => { const m = canvasPlane(w, h, 256, draw); m.position.set(x, y, 0.008); g.add(m); };
+  if (data.stories && data.stories.fish_morning) frame(-W * 0.5 + 0.06, 1.62, 0.2, 0.26, (c, w, h) => {
+    c.fillStyle = '#5c371d'; c.fillRect(0, 0, w, h); c.fillStyle = '#20455c'; c.fillRect(18, 18, w - 36, h - 36);
+    c.strokeStyle = '#d98d4a'; c.lineWidth = 16; c.beginPath(); c.arc(w / 2, h * 0.42, w * 0.24, 0, 7); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(w / 2, h * 0.33); c.lineTo(w / 2, h * 0.5); c.moveTo(w * 0.42, h * 0.38); c.lineTo(w * 0.58, h * 0.38); c.stroke(); c.beginPath(); c.arc(w / 2, h * 0.45, w * 0.09, 0.2, Math.PI - 0.2); c.stroke();
+    c.fillStyle = '#f3e6c4'; c.textAlign = 'center'; c.font = '800 30px system-ui, Arial'; c.fillText('הדג של הבוקר', w / 2, h - 44);
+  });
+  if (data.stories && data.stories.fish_kitchen) frame(-W * 0.5 + 0.06, 1.3, 0.24, 0.2, (c, w, h) => {
+    c.fillStyle = '#5c371d'; c.fillRect(0, 0, w, h); c.fillStyle = '#f6f1e4'; c.fillRect(14, 14, w - 28, h - 28);
+    c.fillStyle = '#2b1d08'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 34px system-ui, Arial'; c.fillText('תודה מהמטבח', w / 2, h * 0.36); c.font = '700 24px system-ui, Arial'; c.fillText('דגים לשבת', w / 2, h * 0.62); c.fillText('מי שיש לו, מביא', w / 2, h * 0.78);
+  });
+}
+
 // spot: {x, y, z, nx, nz, w} (עולם; y — הרצפה) · data: {trophies:[{sp, len, kg, size, day, dayName}], achievements:[{name, on}], notebook}
 export function buildTrophyWall(spot, data) {
   const g = new THREE.Group(); g.name = 'fish-trophy-wall';
@@ -84,7 +130,15 @@ export function buildTrophyWall(spot, data) {
     const m = mount(t.sp, t, sw, 0.33, 'trophy-small', [t.sp.name, `${t.len} ס״מ · ${dateText(t.day)}`]);
     m.position.set((i - (small.length - 1) / 2) * (sw + 0.05), 1.13, 0); g.add(m);
   });
-  (data.achievements || []).forEach((a, i) => { const m = medal(a, a.on); m.position.set((i - 2) * 0.17, 2.05, 0.004); g.add(m); });
+  // מדליות: רק מה שהושג, בשורות מעל הדג. בלי אף אחת — חמש אפורות (מה שאפשר להשיג)
+  const all = data.achievements || [], won = all.filter((a) => a.on), show = won.length ? won : all.slice(0, 5);
+  const per = Math.max(5, Math.floor(W / 0.15));
+  show.forEach((a, i) => {
+    const row = Math.floor(i / per), n = Math.min(per, show.length - row * per), m = medal(a, a.on);
+    m.position.set((i - row * per - (n - 1) / 2) * 0.15, 2.04 + row * 0.19, 0.004 + row * 0.001); g.add(m);
+  });
+  shelf(g, W, data);
+  keepsakes(g, W, data);
   if (data.notebook) {
     const n = canvasPlane(0.24, 0.3, 256, (c, w, h) => {
       c.fillStyle = '#6b4a2c'; c.fillRect(0, 0, w, h); c.fillStyle = '#f3ead2'; c.fillRect(16, 16, w - 32, h - 32);

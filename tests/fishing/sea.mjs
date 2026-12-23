@@ -90,7 +90,7 @@ const T = {
     const x0 = p.x; await g.hold('KeyW', 60); ok('הולך כרגיל על המזח', (await g.ev(() => window.__TC3D.api('player').position().x)) > x0 + 1); await g.done();
   },
   async helm() {
-    const g = await boot(1140); await g.board(1); await g.tap('Digit7', 10); let s = await g.until((q) => q.at === 'helm', 900, 20); ok('"אני אוהג" — יוסף בהגה', s.at === 'helm');
+    const g = await boot(1140); await g.board(1); await g.tap('Digit7', 10); let s = await g.until((q) => q.at === 'helm', 900, 20); ok('"אני אנהג" — יוסף בהגה', s.at === 'helm');
     await g.page.keyboard.down('KeyW'); await g.step(420); const v = await g.ev(() => { const T = window.__TC3D; return T.api('vehicles').get(T.api('player').vehicle()); }); ok('במרינה הסירה לא עוברת 5 קשר גם בגז מלא', v.speed > 1.8 && v.speed < 3.2, (v.speed / 0.5144).toFixed(1) + ' קשר'); await g.page.keyboard.up('KeyW');
     // בלב ים: F עוצר, מטיל עוגן ופותח את התפריט
     await g.ev(() => { const T = window.__TC3D, id = T.api('player').vehicle(); T.api('vehicles').teleport(id, { x: 764, z: 1470, heading: Math.PI }); }); await g.hold('KeyW', 240); s = await g.snap(); const sp = await g.ev(() => { const T = window.__TC3D; return T.api('vehicles').get(T.api('player').vehicle()).speed; }); ok('בים הפתוח מהר', sp > 6, sp.toFixed(1) + ' מ"ש'); await g.pic('helm');
