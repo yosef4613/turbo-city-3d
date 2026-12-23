@@ -35,8 +35,17 @@ export const CAMS = {
   marina: { cam: at(P(-200, 110), 13, P(-235, 10), 3), fov: 62 },
   light: { cam: at(P(LT.s + 60, LT.l + 45), 7, P(LT.s, LT.l), 17), fov: 62 },
   lightair: { cam: at(P(LT.s - 90, LT.l + 110), 48, P(LT.s, LT.l), 14), fov: 55 },
-  lighttop: { cam: at(P(LT.s + 1, LT.l + 1), 39, [1500, 1400], 20), fov: 66 },
+  lighttop: { cam: at(P(LT.s + 3.5, LT.l + 6), 33.4, [1500, 1400], 20), fov: 66 },
+  lightdoor: { cam: at(P(LT.s + 11.5, LT.l + 14.5), 5, P(LT.s - 3, LT.l - 5), 9), fov: 62 },
+  lightprom: { cam: [902, 4.2, 1420, 545, 26, 1067], fov: 40 },
   hotel: { cam: at(P(180, 60), 14, P(310, 0), 18), fov: 60 },
+  hotelfront: { cam: at(P(286, 9), 5, P(327, -1), 17), fov: 72 },
+  hoteldoor: { cam: at(P(314, 5.5), 4.6, P(329, -0.5), 6), fov: 66 },
+  hotelpool: { cam: at(P(236, 52), 14, P(285, 24), 6), fov: 62 },
+  hotelback: { cam: at(P(395, 60), 16, P(315, 0), 18), fov: 60 },
+  gate: { cam: at(P(-296, 5), 5, P(-250, 0), 9), fov: 66 },
+  kiosk: { cam: at(P(-240, 33), 6, P(-218, 20), 5), fov: 64 },
+  docks: { cam: at(P(-215, 100), 6, P(-243, 50), 3), fov: 62 },
   ring: { cam: at(P(-30, 291), 5.2, P(-150, 252), 9), fov: 66 },
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
