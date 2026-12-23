@@ -55,7 +55,10 @@ export class SignBoard {
     this.items.push(it);
     return it;
   }
-  finish(name = 'city-signs') {
+  finish(name = 'city-signs') { const it = this.finishSteps(name); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+  // אותה בנייה בצעדים (r4-stall-doors): yield אחרי כל תא — לפנים שנבנים תוך כדי משחק. cpu — הקנבס בזיכרון הרגיל
+  // (ההעלאה לכרטיס ברצועות לא מחכה לקריאה חזרה)
+  *finishSteps(name = 'city-signs', cpu = false) {
     if (this.mesh || !this.items.length) return this.mesh;
     // אריזה במדפים (גובה יורד), רוחב 2048
     const order = this.cells.map((c, i) => i).sort((a, b) => this.cells[b].ph - this.cells[a].ph);
@@ -68,7 +71,8 @@ export class SignBoard {
     const H = Math.max(4, Math.ceil((y + shelf) / 4) * 4);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
-    for (let i = 0; i < this.cells.length; i++) this.draw(i);
+    if (cpu) this.canvas.getContext('2d', { willReadFrequently: true });
+    for (let i = 0; i < this.cells.length; i++) { this.draw(i); yield; }
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
@@ -77,8 +81,9 @@ export class SignBoard {
     for (const it of this.items) nv += it.geo.attributes.position.count;
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), EM = new Float32Array(nv * 2);
     const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-    let o = 0;
+    let o = 0, ni = 0;
     for (const it of this.items) {
+      if (++ni % 40 === 0) yield;
       const c = this.cells[it.cell], g = it.geo, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv;
       nm.getNormalMatrix(it.m);
       const u0 = c.x / W, du = c.pw / W, v0 = 1 - (c.y + c.ph) / H, dv = c.ph / H;

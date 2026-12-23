@@ -176,7 +176,7 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
           const o = h.o;
           const isDoor = o.kind === 'door';
           opening(B, G, ax + ox, az + oz, ux, uz, nx, nz, h.a, h.b, y0, h.lo, h.hi, WALL_T, {
-            kind: o.kind, frame: isDoor ? T.frame : T.frame, door: T.door, sill: C.stoneLight, shut: T.shut, modern: !!T.modern, grand: !!T.grand || !!T.palace, stone: T.mat === 'stone', lit: lit(wi++),
+            noLeaf: isDoor && s.main, kind: o.kind, frame: isDoor ? T.frame : T.frame, door: T.door, sill: C.stoneLight, shut: T.shut, modern: !!T.modern, grand: !!T.grand || !!T.palace, stone: T.mat === 'stone', lit: lit(wi++),
           });
         }
         // פס אבן בין הקומות / קרניז
@@ -282,7 +282,9 @@ export function buildHouse8(layout, cfg, ground, opt = {}) {
     }
     const outZ = dz + porch + nst * run + 0.7;
     blocks.push(rectPoly(dx - stepW / 2 - 0.2, dz, dx + stepW / 2 + 0.2, dz + porch + nst * run * 0.6));
-    doors.push({ site: s.b, x: dx, z: dz, y: hb, out: { x: dx, z: outZ }, main: s.main });
+    // sill — קו הסף של הכניסה בהליכה (core/walkdoor.js): לרגלי המדרגות, ולא פחות מ-0.3 מ' לפני המקום שבו הקיר עוצר (blocks + 0.25)
+    const sill = { x: dx, z: dz + porch + Math.max(nst * run + 0.1, nst * run * 0.6 + 0.55), halfW: stepW / 2 };
+    doors.push({ site: s.b, x: dx, z: dz, y: hb, out: { x: dx, z: outZ }, main: s.main, sill, leaf: { x: dx, y: hb, z: dz - 0.12, w: 0.98, h: 1.83, color: T.door } });
     // חופה
     if (T.palace || T.grand) {
       // סטיו עם עמודים וגמלון (פדימנט)

@@ -43,12 +43,11 @@ export function createEntrance(P) {
   return {
     group,
     open: () => open,
-    // d — מרחק השחקן מהדלת; dt
-    update(d, dt) {
+    // d — מרחק השחקן מהדלת; amount — כמה הדלת פתוחה (core/walkdoor.js)
+    update(d, amount) {
       group.visible = d < 260;
       if (!group.visible) return;
-      const want = d < 6 ? 1 : 0;
-      const o = open + Math.sign(want - open) * Math.min(Math.abs(want - open), dt * (want ? 2.4 : 1.2));
+      const o = amount || 0;
       if (o !== open) { open = o; leaves[0].position.x = -1.2 - open * 2.2; leaves[1].position.x = 1.2 + open * 2.2; }
     },
     dispose() { frameGeo.dispose(); fmat.dispose(); tex.dispose(); smat.dispose(); mat2.dispose(); gmat.dispose(); leafGeo.dispose(); rug.geometry.dispose(); signMesh.geometry.dispose(); },
