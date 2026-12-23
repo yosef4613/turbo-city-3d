@@ -37,3 +37,23 @@ let force = null; // לבדיקות ולצילומים: forceLevel(1) — כל �
 export const forceLevel = (n) => { force = n; };
 export const ownedOf = (ctx, id) => { const E = eco(ctx); return !!(E && E.own && E.own(econId(id))); };
 export const levelOf = (ctx, id) => { if (force != null) return force; const E = eco(ctx); return ownedOf(ctx, id) && E.level ? Math.max(0, Math.min(2, (E.level(econId(id)) | 0) - 1)) : 0; };
+
+// ---------- התפריט של נכס, לכל מקום (דירה, משרד, תחנת דלק, קניון) ----------
+const nis = (n) => '₪' + Math.round(n || 0).toLocaleString('he-IL');
+export const LV = ['כמו שקיבלת', 'אחרי שיפוץ', 'יוקרה'];
+const seenText = { id: '', t: -1, v: '' }; // ההנחיה נקראת בכל צעד ליד הנקודה — מחשבים פעמיים בשנייה
+export const dealText = (ctx, id) => { const now = performance.now(); if (seenText.id === id && now - seenText.t < 500) return seenText.v; seenText.id = id; seenText.t = now; const b = bizOf(ctx, id); return seenText.v = !b ? 'פרטים על הנכס' : b.owned ? 'לנהל את הנכס' : `למכירה — ${nis(b.price)}`; };
+/** מחזיר {title, opts: [{label, run}]} או טקסט (למה אי אפשר). o: {name, toast(t, icon), confirm(title, opts), changed(sub) — אחרי קנייה, שדרוג או מכירה} */
+export function dealOptions(ctx, id, o) {
+  const E = eco(ctx), b = bizOf(ctx, id), opts = [], no = (why) => { o.toast(why || 'לא הצליח', 'coin'); };
+  if (!b) return 'הנכס הזה עוד לא עומד למכירה';
+  if (!b.owned) {
+    if (b.lock) return b.lock;
+    opts.push({ label: `לקנות ב-${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, run: () => { const r = E.buy(b.id); if (!r || !r.ok) return no(r && r.reason); o.toast(o.name + ' — שלך! מזל טוב', 'shop'); o.changed('חותמים על החוזה…'); } });
+  } else {
+    if (b.till >= 1) opts.push({ label: `לאסוף ${nis(b.till)}`, run: () => { const n = E.collect(b.id); o.toast(n ? `${nis(n)} נכנסו אליך` : 'הקופה ריקה', 'coin'); } });
+    if (b.up) opts.push({ label: `לשדרג ל"${LV[b.level + 1]}" · ${nis(b.up.price)} · עוד ${nis(b.up.add)} לשעה`, run: () => { if (b.up.reason || !E.upgradeBusiness(b.id)) return no(b.up.reason || 'אין מספיק כסף'); o.changed('משפצים…'); } });
+    opts.push({ label: `למכור ב-${nis(E.sellPrice(b.id))}`, run: () => o.confirm('למכור את ' + o.name + '?', [{ label: 'כן, למכור', run: () => { if (E.sellBusiness(b.id)) { o.toast('הנכס נמכר', 'coin'); o.changed('מוסרים מפתחות…'); } } }]) });
+  }
+  return { title: `${o.name}${b.owned ? ' · שלך · ' + LV[b.level] : ''}`, opts };
+}

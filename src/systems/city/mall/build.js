@@ -11,11 +11,12 @@ import { addSigns } from './signs.js';
 import { buildDept } from './dept.js';
 import { buildSuper } from './super.js';
 import { buildFood } from './food.js';
+import { mallUpgrade } from './upgrade.js';
 
 const WARM = '#ead9bd', STONE = '#dcc8a6', DARK = '#3b2f26', WOOD = '#a9713f', BRASS = '#c79a45';
 const up = { lv: 1, y: 0, clip: false };
 
-export function* buildMall(K, P) {
+export function* buildMall(K, P, level = 0) {
   addSigns(K, P);
   yield* K.frameSteps(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'hall', seed: 5, clip: false }, () => atrium(K)); yield;
   yield* K.frameSteps(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'street', seed: 6, clip: false }, () => street(K, P)); yield;
@@ -25,7 +26,7 @@ export function* buildMall(K, P) {
   yield* buildFood(K, P); yield;
   yield* buildDept(K, P); yield;
   yield* buildSuper(K, P); yield;
-  outside(K); yield; walkers(K);
+  outside(K); yield; walkers(K); yield* mallUpgrade(K, level, planter);
 }
 
 // ================= האטריום =================

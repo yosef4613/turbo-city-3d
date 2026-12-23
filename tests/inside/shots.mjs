@@ -57,6 +57,7 @@ try {
   });
   const list = MALL.filter((p) => !ONLY || ONLY.test(p[0]));
   if (!av.includes('--no-mall') && list.length) {
+    if (opt('--level')) await page.evaluate((n) => window.__TC3D.api('city').rooms().bizLevel(n), +opt('--level'));
     await page.evaluate(() => { const m = window.__TC3D.api('city').mall(); m.enter(); });
     await page.waitForFunction(() => { window.__TC3D.step(1); return window.__TC3D.api('city').mall().inside(); }, null, { polling: 300 });
     await page.waitForTimeout(1500);

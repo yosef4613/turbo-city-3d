@@ -5,8 +5,11 @@
 // רחבת המשאבות שמעבר לו היא תפאורה (z>0), והעיר שברקע מצוירת בחומר החלונות של הערכה, לפי שעת המשחק.
 // מחירים מהמשחק הקודם (SHOP_CATALOG): קפה נהג 22, ארוחת נהג 35, מים 18, חטיף 12, ערכת תיקון 180, מיכל דלק 120.
 import { m, KIND } from './kit_mat.js';
+import { FUEL_BIZ, fuelLook, furnishFuel } from './biz_fuel.js';
+import { dealAction } from './biz_common.js';
+import { levelOf } from './biz_props.js';
 
-const BLUE = '#0f3a5a', YEL = '#f5b700';
+const PI2 = Math.PI, BLUE = '#0f3a5a', YEL = '#f5b700';
 const WIN = m('flat', '#ffffff', { kind: KIND.window });
 const DARK = m('flat', '#23282e'), CHROME = m('metal', '#dfe4e8', { gloss: 0.9 }), STEEL = m('metal', '#aeb6bc', { gloss: 0.6 }), WHITE = m('flat', '#f4f2ec'), RED = m('flat', '#c8372d'), YELLOW = m('flat', YEL), NAVY = m('flat', BLUE);
 const SNACK = ['#e0662f', '#f2c230', '#4f9a4a', '#c8372d', '#2f7fb8', '#8e5bb0', '#e8e2d0', '#d94f7a'].map((c) => m('flat', c));
@@ -94,7 +97,7 @@ function gondola(K, p, n) {
 }
 
 function build(place) {
-  const n = place.n || 1, L = LOOK[n - 1];
+  const n = place.n || 1, level = n === 1 && place.ctx ? levelOf(place.ctx, 'fuel') : 0, L = fuelLook(LOOK[n - 1], level); // התחנה המערבית היא העסק שקונים (economy/assets.js)
   const has3 = n === 3;
   let fridgeOpen = 0, fridgeT = 0, pouring = null, doorK = 0;
 
@@ -229,6 +232,7 @@ function build(place) {
         G.box(-1.55, 2.44, -8.74, 2.6, 0.04, 0.32, m('veneer', '#7a5233'), { bottom: true });
         for (let i = 0; i < 8; i++) { const x = -2.7 + i * 0.33; if (i % 3 === 2) G.cyl(x, 2.48, -8.74, 0.12, 0.09, 0.26, m('metal', ['#c8a15a', '#aeb6bc', '#b4573a'][(i + n) % 3], { gloss: 0.7 }), 12); else G.box(x, 2.48, -8.74, 0.24, 0.2 + (i % 2) * 0.1, 0.2, SNACK[(i + n * 2) % 8], { bev: 0.02 }); }
         K.sign({ x: 0.3, z: -8.9, y: 0.95, w: 0.85, h: 1.25, yaw: Math.PI, draw: promo(n + 1), key: 'promo' + ((n + 1) % 4) });
+        furnishFuel(K, level);
         // ----- מה שמיוחד בתחנה -----
         const frame = (x, w, h, y) => { G.at(0, 0, 0, 0); G.box(x, y - 0.06, -8.9, w + 0.12, h + 0.12, 0.05, m('veneer', '#5b3d26'), { bottom: true, ao: 1 }); };
         if (n === 1) {
@@ -294,10 +298,12 @@ function build(place) {
         ][n - 1] },
       { id: 'c1', role: n === 4 ? 'worker' : n === 3 ? 'visitor' : n === 2 ? 'visitor' : 'elder', v: n, room: 'shop', at: [4.3, -2.55, Math.PI], name: n === 4 ? 'נהג משאית' : 'לקוח', lines: n === 4 ? ['ארבע שעות כביש. הקפה הזה מחזיק אותי עוד ארבע.'] : n === 3 ? ['הטיסה שלי בעוד שעה. יש זמן לקפה. אולי לשניים.'] : n === 2 ? ['הלכנו את השביל הכחול. הנעליים עוד שם, בערך.'] : ['פעם מילאו לך דלק ושאלו מה שלום אבא.'] },
       { id: 'c2', role: n === 4 ? 'worker' : 'boy', v: n + 1, room: 'shop', roam: n === 4 ? [[5.6, -6.4, -Math.PI / 2], [3.0, -7.6, 0], [0, -6.8, 0]] : [[0, -6.4, 0], [-3.2, -7.4, 0], [3.0, -5.0, -Math.PI / 2], [0, -2.6, Math.PI]], wait: [3, 8] },
+      ...(level ? [{ id: 'w2', role: 'seller', v: n + 5, room: 'shop', name: 'יענקי, העובד החדש', lines: ['המדפים מלאים, הקפה חם. מה עוד צריך בחיים?', 'בעל הבית שיפץ. אני רק מנגב.'], roam: [[0.36, -7.6, 0], [0, -6.8, 0], [0.2, -3.4, PI2], [2.9, -5.0, -PI2 / 2]], wait: [4, 9] }] : []),
       { id: 'c3', role: n === 4 ? 'worker' : 'visitor', v: n + 2, room: 'shop', extra: true, at: [5.35, -6.4, -Math.PI / 2] },
     ],
 
     actions: [
+      ...(n === 1 ? [dealAction(FUEL_BIZ, { id: 'deal', room: 'shop', at: [-4.0, -1.7], r: 1.1 })] : []),
       { id: 'buy', room: 'shop', at: [-4.25, -3.3], r: 1.5, text: 'לקנות בדלפק', run: (R) => R.menu('הדלפק של דלק טורבו', [
         { label: 'ערכת תיקון — ₪180', run: () => repairKit(R) },
         { label: 'מיכל דלק — ₪120', run: () => jerrycan(R) },

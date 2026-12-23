@@ -6,11 +6,9 @@
 //   L: { level: 0|1|2, owned, prop }. רמה 0 — מסודר ופשוט, 1 — שיפוץ, 2 — יוקרה. ההבדל חייב להיראות בצילום.
 // הצירים: z שלילי = פנימה; החלון הגדול עם הנוף — תמיד בצלע 'n' (שם הצילום של העיר האמיתית; גם 'w' ו-'e' רואים אותו מהצד).
 import { m } from './kit_mat.js';
-import { propsOf, bizOf, levelOf, ownedOf } from './biz_props.js';
+import { propsOf, levelOf, ownedOf, dealOptions, dealText } from './biz_props.js';
 
 const PI = Math.PI, val = (v, ...a) => (typeof v === 'function' ? v(...a) : v);
-const nis = (n) => '₪' + Math.round(n || 0).toLocaleString('he-IL');
-const LV = ['כמו שקיבלת', 'אחרי שיפוץ', 'יוקרה'];
 
 /** דלת מעלית בקיר: פנל מתכת, משקוף, חץ ולוח קומות */
 export function liftDoor(K, side, u, label = '') {
@@ -26,19 +24,12 @@ export function liftDoor(K, side, u, label = '') {
 
 /** התפריט של הנכס: לקנות, לאסוף, לשדרג, למכור */
 export function dealMenu(R, P) {
-  const E = R.api('economy'), b = bizOf(R.ctx, P.id), opts = [];
-  if (!E || !b) return 'הנכס הזה עוד לא עומד למכירה';
-  const no = (why) => { R.toast(why || 'לא הצליח', 'coin'); return false; };
-  if (!b.owned) {
-    if (b.lock) return b.lock;
-    opts.push({ label: `לקנות ב-${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, run: () => { const r = E.buy(b.id); if (!r || !r.ok) return void no(r && r.reason); R.toast(P.name + ' — שלך! מזל טוב', 'shop'); R.sfx('ding'); refresh(R, P, 'חותמים על החוזה…'); } });
-  } else {
-    if (b.till >= 1) opts.push({ label: `לאסוף ${nis(b.till)}`, run: () => { const n = E.collect(b.id); R.toast(n ? `${nis(n)} נכנסו אליך` : 'הקופה ריקה', 'coin'); } });
-    if (b.up) opts.push({ label: `לשדרג ל"${LV[b.level + 1]}" · ${nis(b.up.price)} · עוד ${nis(b.up.add)} לשעה`, run: () => { if (b.up.reason || !E.upgradeBusiness(b.id)) return void no(b.up.reason || 'אין מספיק כסף'); refresh(R, P, 'משפצים…'); } });
-    opts.push({ label: `למכור ב-${nis(E.sellPrice ? E.sellPrice(b.id) : b.price * 0.75)}`, run: () => R.menu('למכור את ' + P.name + '?', [{ label: 'כן, למכור', run: () => { if (E.sellBusiness(b.id)) { R.toast('הנכס נמכר', 'coin'); refresh(R, P, 'מוסרים מפתחות…'); } } }]) });
-  }
-  R.menu(`${P.name}${b.owned ? ' · שלך · ' + LV[b.level] : ''}`, opts); return null;
+  const d = dealOptions(R.ctx, P.id, { name: P.name, toast: R.toast, confirm: (t, o) => R.menu(t, o), changed: (sub) => refresh(R, P, sub) });
+  if (typeof d === 'string') return d;
+  R.menu(d.title, d.opts); return null;
 }
+/** נקודת F "לקנות / לנהל" — P: {id, name, place, storey} */
+export const dealAction = (P, o) => ({ id: P.id + '_deal', r: 1.2, text: (R) => dealText(R.ctx, P.id), run: (R) => dealMenu(R, P), ...o });
 // אחרי קנייה, שדרוג או מכירה: מסך קצר, וחוזרים לאותה נקודה — הדירה כבר נבנתה מחדש (variant ב-biz.place.js)
 function refresh(R, P, sub) { const RM = R.api('city').rooms(), s = R.pos(); R.after(0.6, () => { R.exit('main'); setTimeout(() => RM.enter(P.place, { force: true, sub, at: [s.x, s.z], yaw: s.yaw, storey: P.storey }), 260); }); }
 
@@ -73,7 +64,7 @@ export function bizBuilding(pl, defs, o = {}) {
     for (const a of val(A.actions, Li) || []) actions.push({ ...a, id: pre(i, a.id), room: a.room ? pre(i, a.room) : undefined });
     const hall = pre(i, A.hall);
     actions.push({ id: pre(i, 'lift'), room: hall, at: A.lift || [A.at[0], A.at[1]], r: 1.1, text: 'מעלית', run: (R) => { R.lift(liftStops()); } });
-    actions.push({ id: pre(i, 'deal'), room: A.dealRoom ? pre(i, A.dealRoom) : hall, at: A.deal, r: 1.2, text: (R) => { const b = bizOf(R.ctx, PR[i].id); return !b ? 'פרטים על הנכס' : b.owned ? 'לנהל את הנכס' : `למכירה — ${nis(b.price)}`; }, run: (R) => dealMenu(R, PR[i]) });
+    actions.push(dealAction(PR[i], { id: pre(i, 'deal'), room: A.dealRoom ? pre(i, A.dealRoom) : hall, at: A.deal }));
   });
   return {
     style: apt ? 'wood' : 'office', storeys, furnish, people, actions,

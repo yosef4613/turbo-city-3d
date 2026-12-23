@@ -4,7 +4,7 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createViews } from './kit_view.js';
-import { forceLevel } from './biz_props.js';
+import { forceLevel, PROPS, BUILDINGS } from './biz_props.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
 const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
@@ -138,12 +138,12 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
-    views: () => VIEWS, bizLevel: forceLevel, R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    views: () => VIEWS, bizLevel: forceLevel, bizProps: () => PROPS.map((p) => ({ ...p, bid: BUILDINGS.find((b) => b.id === p.place).bid })), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
     face: (yaw) => { if (T) T.R.st.yaw = yaw; }, path: (x, z) => (T ? T.R.nav.path(T.R.st.si, T.R.st.x, T.R.st.z, x, z) : null), actions: () => (T ? T.actions() : []), exits: () => (T ? T.exits() : []), run: (id) => (T ? T.run(id) : false), near: () => { const a = T && T.nearest(); return a ? a.id : null; }, menu: () => (T ? T.menu() : null),
-    plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr,
+    plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr, choose: (re) => (T ? T.choose(re) : null),
     save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
   };
   return lm.rooms;
