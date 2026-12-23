@@ -6,7 +6,7 @@
 //   · קנייה: מחירי המשחק הקודם (4,200 … 80,000), הכסף יורד, הרמה עולה, חוץ ופנים בנפרד, בלי כסף — לא; "הצץ" — מצלמה,
 //     בלי לקנות, E חוזר; שמירה וטעינה של הרמות.
 //   · המוסך: רכב שנקנה (economy.buyVehicle) חונה באמת בחניה בבית (vehicles.get ליד חניה).
-//   · הדלת: E → חלון שינה/שמירה; "לנוח שעתיים" מקדם את השעון ושומר. בית השכן: נכנסים ויוצאים, בלי שינה.
+//   · הדלת: נכנסים ויוצאים בהליכה (F ו-E לא מכניסים ולא מוציאים); ליד המיטה F → חלון שינה/שמירה; "לנוח שעתיים" מקדם את השעון ושומר. בית השכן: נכנסים ויוצאים, בלי שינה.
 //   · אין שגיאות. ‏--shots: צילומי 8 רמות החוץ (וגם "לפני" — אם TC3D_BEFORE מצביע על בנייה ישנה) ל-docs/v2/home8/.
 // שימוש: node tests/home/levels.mjs [--no-build] [--shots]
 import fs from 'node:fs';
@@ -140,17 +140,22 @@ try {
   });
   ok('רכבים של השחקן חונים בחניות בבית', g.parked.length >= 1 && g.near.every((d) => d < 2.5), JSON.stringify(g));
 
-  // ---- 5) הדלת: E → נכנסים הביתה; בפנים: הולכים, מדרגות, מיטה → חלון שינה; "לנוח שעתיים"; יציאה ----
-  const d = await page.evaluate(() => {
-    const T = window.__TC3D, H = T.api('home'), P = T.api('player');
+  // ---- 5) הדלת: נכנסים בהליכה (F ו-E לא עושים כלום); בפנים: הולכים, מדרגות, מיטה → חלון שינה; "לנוח שעתיים"; יציאה ----
+  const d = await page.evaluate(async () => {
+    const T = window.__TC3D, H = T.api('home'), P = T.api('player'), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    const walkUntil = async (done) => { T.input.hold('up'); for (let k = 0; k < 80 && !done(); k++) { T.step(4); await nap(16); } T.input.release('up'); T.step(4); return done(); };
+    const keys = async () => { const was = H.inside(), o = {}; for (const k of ['action', 'use']) { T.input.tap(k); T.step(12); await nap(120); o[k] = H.inside() === was; try { T.api('ui').closePhone(); } catch { /* */ } } return o; };
     T.setTime(14); T.step(1);
     const i = H.info();
-    P.teleport(i.door.x, i.door.z, 0); T.step(10);
+    P.teleport(i.door.x, i.door.z + 0.6, 0); T.step(10);
     const near = H.nearDoor();
     const pr = T.state().ui.prompt;
-    T.input.tap('action'); T.step(4);
+    const kOut = await keys();
+    const stillOut = !H.inside() && P.mode() === 'foot';
+    await walkUntil(() => H.inside());
     const inside = H.inside(), st = H.stats(), ctrl = P.controlEnabled();
     const w0 = H.interior().walker;
+    const entry = { x: w0.x, z: w0.z }; // נקודת הכניסה — מטר פנימה מהדלת
     const wk = H.walker(); const wkOk = !!(wk && wk.house === 'player' && Number.isFinite(wk.eyeY) && wk.climbing === null && wk.free(wk.x, wk.z) === true && wk.free(wk.x + 500, wk.z) === false);
     T.input.hold('up'); T.step(60); T.input.release('up'); T.step(1);
     const w1 = H.interior().walker;
@@ -161,16 +166,24 @@ try {
     T.api('ui').closeChoice('home8-door'); T.step(1);
     const r = H.sleepFor('h2'); T.step(2);
     const tod = T.state().tod, ev = T.events(30).map((e) => e.type);
-    const x = H.exit(); T.step(3);
+    // ליד הדלת מבפנים: F ו-E לא מוציאים; יוצאים בהליכה
+    H.walkTo(entry.x, entry.z - 0.6, Math.PI, 0); T.step(2);
+    await nap(2100); T.step(4);
+    const prIn = T.state().ui.prompt;
+    const kIn = await keys();
+    const stillIn = H.inside();
+    const x = await walkUntil(() => !H.inside()); T.step(3);
     const p = P.position();
-    return { near, pr, inside, st, ctrl, wkOk, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
+    return { kOut, stillOut, kIn, stillIn, prIn, near, pr, inside, st, ctrl, wkOk, walked: Math.hypot(w1.x - w0.x, w1.z - w0.z), toBed, prBed, choice, r, tod, ev, x, out: !H.inside(), atDoor: Math.hypot(p.x - i.door.x, p.z - i.door.z), ctrl2: P.controlEnabled(), interiorAfter: H.stats().interior };
   });
-  ok('בדלת: הנחיה "להיכנס הביתה", E — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.near && JSON.stringify(d.pr || '').includes('להיכנס הביתה') && d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
+  ok('בדלת: בלי כפתור כניסה, F ו-E לא עושים כלום', d.near && !/להיכנס/.test(JSON.stringify(d.pr || '')) && d.kOut.action && d.kOut.use && d.stillOut, JSON.stringify({ pr: d.pr, ...d.kOut }));
+  ok('הולכים דרך הדלת — נכנסים (הפנים נבנה, שליטת השחקן כבויה)', d.inside && d.st.interior > 1000 && d.ctrl === false, `פנים ${d.st.interior} משולשים`);
   ok('הולכים בפנים', d.walked > 0.8, d.walked.toFixed(2));
   ok('api: home.walker() — מצב ההולך ובדיקת חסימה (למצלמה המשותפת)', d.wkOk);
-  ok('ליד המיטה: "לישון", E → חלון שינה', d.toBed && JSON.stringify(d.prBed || '').includes('לישון') && d.choice, JSON.stringify(d.prBed));
+  ok('ליד המיטה: "לישון", F → חלון שינה', d.toBed && JSON.stringify(d.prBed || '').includes('לישון') && d.choice, JSON.stringify(d.prBed));
   ok('"לנוח שעתיים": 14:00 → 16:00 ונשמר', d.r && Math.abs(d.tod - 16) < 0.1 && d.ev.includes('home:slept') && d.ev.includes('core:saved'), `tod=${d.tod}`);
-  ok('יציאה: בדלת, עם שליטה, הפנים משוחרר', d.x && d.out && d.atDoor < 1.5 && d.ctrl2 && d.interiorAfter === 0, JSON.stringify({ at: d.atDoor, i: d.interiorAfter }));
+  ok('ליד הדלת מבפנים: בלי כפתור יציאה, F ו-E לא מוציאים', !/לצאת/.test(JSON.stringify(d.prIn || '')) && d.kIn.action && d.kIn.use && d.stillIn, JSON.stringify({ pr: d.prIn, ...d.kIn }));
+  ok('יציאה בהליכה: בדלת, עם שליטה, הפנים משוחרר', d.x && d.out && d.atDoor < 1.5 && d.ctrl2 && d.interiorAfter === 0, JSON.stringify({ at: d.atDoor, i: d.interiorAfter }));
 
   // ---- 5ב) כל 8 רמות הפנים: נכנסים, יש מיטה, מדרגות עובדות (עלייה וירידה), יוצאים ----
   const inn = await page.evaluate(() => {

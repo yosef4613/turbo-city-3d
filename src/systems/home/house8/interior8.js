@@ -195,7 +195,6 @@ function windows(X, r, { t, P, trimC, trimK, metalC, Bk, kids }) {
       // כנפיים: מסגרת ואמצע לפני המסגרת של החוץ, ידית וזכוכית
       const fz = Zb + 0.02, fw = 0.05; for (const q of [-1, 1]) B.box(fw, H, 0.045, q * (w / 2 - fw / 2), lo + H / 2, fz, c, k, 0, { nz: true, top: true, bottom: true, px: q > 0, nx: q < 0 }); B.box(w - fw * 2, fw, 0.045, 0, lo + fw / 2, fz, c, k, 0, FR); B.box(w - fw * 2, fw, 0.045, 0, hi - fw / 2, fz, c, k, 0, { ...FR, top: true, bottom: false });
       if (w > 0.8) { B.box(0.055, H - fw * 2, 0.05, 0, lo + H / 2, fz, c, k, 0, VT); B.box(0.016, 0.1, 0.03, 0.012, lo + H * 0.42, fz + 0.035, metalC, K.metal, 0, SN); }
-      if (!tall && H > 1.1) B.box(w - fw * 2, 0.035, 0.045, 0, lo + H * 0.68, fz, c, k, 0, FR);
       B.pane(w - fw, H - fw, 0, lo + H / 2, Zb, 0.07, 0.13);
       // וילון: מוט, שני צדדים (בחדר רחצה — וילון קצר)
       if (r.t === 'wet' || r.t === 'storage' || (r.t === 'entry' && r.x1 - r.x0 < 3.3)) return;
