@@ -408,6 +408,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     let culled = 0;
     for (let k = 0; k < casters.length; k++) {
       const o = casters[k];
+      if (o.visible === false) { culled++; continue; } // לא מצויר בשום מעבר
       // r4-fast2x: השטח לא מטיל צל כשהשמש גבוהה מהשיפוע שלו (~40°); הנהג — בתוך צל הרכב
       if ((sinE > 0.66 && /^terrain/.test(o.name)) || (out.driving && o.name === 'yosef')) { culled++; o.layers.mask &= ~CASCADE_BITS; continue; }
       const allowed = o.userData.tcShadowMask | 0;

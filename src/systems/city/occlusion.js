@@ -14,8 +14,9 @@
 import { makeWedge, viewWedge } from '../../shared/view_wedge.js';
 
 const K = 320; // עמודות (קנבס 1024 — ‎~3.2 פיקסלים)
-const LAYERS = [8, 12, 18, 27, 40, 55, 75, 100, 130, 170, 220, 290, 380, 500], NL = LAYERS.length;
-const REACH = 420, MOVE = 12; // קירות עד כאן; הרשימה הקרובה נבנית מחדש כל MOVE מ'
+const LAYERS = [8, 12, 18, 27, 40, 55, 75, 100, 130, 170, 220, 310], NL = LAYERS.length;
+const REACH = 290, MOVE = 12; // קירות עד כאן; הרשימה הקרובה נבנית מחדש כל MOVE מ'
+const MINW = 0.03; // קיר צר מזה (יחסית למרחק, ~8 עמודות) לא נבדק. r5-cpu: עם 290 מ' ו-0.03 מוסתרים אותם אריחים (84.4 במקום 84.8) בשליש מהזמן
 const NEARZ = 0.6;
 const CELL = 50;
 const UP = new Uint8Array(LAYERS[NL - 1] + 2), DOWN = new Int8Array(LAYERS[NL - 1] + 2); // עומק שלם → הטווח הראשון שמעבר לו / האחרון שלפניו
@@ -198,7 +199,7 @@ export function createOcclusion({ H }) {
     for (let i = 0; i < nW; i++) {
       const o = i * 7, mx = (W[o] + W[o + 2]) / 2 - px, mz = (W[o + 1] + W[o + 3]) / 2 - pz, lx = W[o + 2] - W[o], lz = W[o + 3] - W[o + 1];
       const L = Math.sqrt(lx * lx + lz * lz), d = Math.max(1, Math.sqrt(mx * mx + mz * mz) - L / 2 - MOVE);
-      if (d > REACH || L < d * 0.008) continue; // צר מעמודה אחת — לא יכול לחסום כלום
+      if (d > REACH || L < d * MINW) continue; // צר — כמעט לא חוסם
       near[nNear++] = i;
     }
     st.near = nNear;

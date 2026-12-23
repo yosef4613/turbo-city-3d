@@ -24,7 +24,7 @@ import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
 import { sliced, breathe } from '../../shared/slice.js';
-import { textureSteps } from '../../core/interior_loader.js';
+import { textureSteps, uploadGeometry } from '../../core/interior_loader.js';
 import { createOcclusion, cellSet } from './occlusion.js';
 import { createStaticCull } from './static_cull.js';
 
@@ -807,6 +807,7 @@ export default function create() {
       return g;
     };
     const mesh = (kind, name, geo) => {
+      if (ctx.api('render').keepGeometry) ctx.api('render').keepGeometry(geo);
       const m = new THREE.Mesh(geo, kind === 'walls' ? mats.facade : mats.ground);
       m.name = `city-${kind}-${name}`;
       m.matrixAutoUpdate = false;
@@ -1262,6 +1263,7 @@ export default function create() {
         return { id: d.id, poly: d.poly || [], minX, maxX, minZ, maxZ };
       });
       mats = makeMaterials();
+      if (U.uGoodsTex.value && ctx.api('render').keepTexture) ctx.api('render').keepTexture(U.uGoodsTex.value); // 8 מ"ב — אחרי ההעלאה לא נחוץ בזיכרון
       const deckY = makeDeckFn(world, H);
       startPacker();
       const T = [performance.now()];
@@ -1422,7 +1424,9 @@ export default function create() {
       const t0 = performance.now();
       if (statics && shadow.on) statics.prime(); // low — static_cull.js
       const jobs = [];
-      if (buildP) await buildP; // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
+      // כל האריחים לכרטיס כבר עכשיו (קודם: 2–4 מ"ב באמצע נסיעה, בפעם הראשונה שרואים אריח), ואז המערכים יוצאים מהזיכרון
+      const upload = async () => { const gl = ctx.api('render').renderer(); if (!gl || (ctx.sync ?? ctx.test)) return; for (const t of tileList) for (const m of t.meshes) { uploadGeometry(gl, m.geometry); await breathe(); } };
+      if (buildP) await buildP.then(upload); // האריחים — בלי תקרת זמן: בלעדיהם אין עיר (כשל כאן מגיע ליומן, systems.prewarmAll)
       if (lm && lm.insidePrewarm) lm.insidePrewarm();
       if (brandsP) jobs.push(brandsP.catch(() => null));
       try { const a = lm && lm.airport && lm.airport.preloadIfNear ? lm.airport.preloadIfNear() : null; if (a) jobs.push(Promise.resolve(a).catch(() => null)); } catch { /* מתעלמים */ }
@@ -1447,7 +1451,7 @@ export default function create() {
     },
     frame() {
       if (fb) return;
-      const tod = ctx.clock.tod;
+      const tod = Math.round(ctx.clock.tod * 240) / 240; // כמו האור של render (lightAt): הצבעים לא נשלחים מחדש בכל פריים
       // עוצמת הלילה: העקומה לפי השעה, מתואמת עם render.isNight() (השמש מתחת לאופק)
       let night = nightAt(tod);
       const isN = ctx.api('render').isNight();

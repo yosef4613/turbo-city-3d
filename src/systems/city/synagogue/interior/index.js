@@ -71,7 +71,7 @@ export function createInterior({ ctx, call, warn }) {
     // העיטורים: מערך טקסטורות — שתי שכבות בכל צעד
     S.label('עיטורים');
     const tex = V.tex = new THREE.DataArrayTexture(out.tex, TN, TN, COUNT), R = call('render', 'renderer'); tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.NoColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.name = 'synagogue-ornaments';
-    if (R) for (let i = 0; i < COUNT; i += 2) { tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
+    if (R) for (let i = 0; i < COUNT; i += 2) { if (i + 2 >= COUNT) call('render', 'keepTexture', tex); tex.addLayerUpdate(i); if (i + 1 < COUNT) tex.addLayerUpdate(i + 1); tex.needsUpdate = true; R.initTexture(tex); yield; }
     U.uTex.value = tex; mark('tex'); yield 0.75;
     S.label('כרטיס'); yield* linear(V); yield* S.warm(group, { layer: SYN_LAYER }); mark('gpu'); yield 0.9;
     S.label('השתקפות'); yield* envSteps(V); mark('total');

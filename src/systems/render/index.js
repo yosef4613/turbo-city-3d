@@ -6,6 +6,8 @@
 // איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
+import { installMatrices } from '../../shared/matrices.js';
+import { createKeep } from './keep.js';
 import * as THREE from 'three';
 import { installMatrixWalk } from './matrix_walk.js';
 import { lightingAt, smooth, lerp } from './sun.js';
@@ -207,6 +209,8 @@ export default function createRender() {
   let memoTod = NaN, memoL = null;
   const sunDirOut = { x: 0, y: 1, z: 0 };
   function lightAt(tod) {
+    // בצעדים של 15 שנ' משחק (השמש זזה ‎0.06°): קודם כל צבע וכיוון השתנו מעט בכל פריים, ונשלחו מחדש לכל תוכנית שיידר
+    tod = Math.round(tod * 240) / 240;
     if (tod !== memoTod || !memoL) {
       memoTod = tod; memoL = lightingAt(tod);
       sunDirOut.x = memoL.sun.x; sunDirOut.y = memoL.sun.y; sunDirOut.z = memoL.sun.z;
@@ -743,7 +747,10 @@ export default function createRender() {
     clearTimeout(lostTimer);
     lostTimer = setTimeout(() => { if (lost && !ctx.test) showOverlay('fail'); }, LOST_WAIT_MS);
   }
-  function onRestored() {
+  // המערכים שיצאו מהזיכרון אחרי ההעלאה (keep.js) חוזרים לפני הפריים הבא; משהו חסר — הדף נטען מחדש מהשמירה
+  let keep = null;
+  async function onRestored() {
+    if (keep && keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
     restoredCount++;
     clearTimeout(lostTimer);
@@ -791,6 +798,10 @@ export default function createRender() {
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
+    // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
+    keepGeometry: (g) => (keep ? keep.geometry(g) : g),
+    keepTexture: (t) => (keep ? keep.texture(t) : t),
+    keepStats: () => (keep ? keep.stats() : null),
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);
@@ -896,7 +907,9 @@ export default function createRender() {
       const wantAuto = !QUALITIES.includes(qs); // 'auto' (ברירת המחדל) או ערך לא מוכר
       quality = wantAuto ? 'medium' : qs;
 
+      keep = createKeep({ off: ctx.params.get('keep') === '0' });
       scene = new THREE.Scene();
+      if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
       if (ctx.params.get('mwalk') !== '0') installMatrixWalk(scene);
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
@@ -1231,6 +1244,7 @@ export default function createRender() {
       if (scene) scene.environment = null;
       uninstallAtmosphere();
       uninstallTone();
+      if (keep) keep.dispose();
       clearTimeout(lostTimer);
       if (overlay) { overlay.remove(); overlay = null; }
       if (vignetteEl) { vignetteEl.remove(); vignetteEl = null; }

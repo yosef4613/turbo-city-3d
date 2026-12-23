@@ -28,6 +28,10 @@ export const JOBS = {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
     return buildNpcGeometry(look, lods);
   },
+  // דמות שלמה: הרשתות ופיקסלי הפנים — בחוט הראשי נשארים רק השלד והחומר
+  'npc.all': async ({ look, lods }) => (await import('../systems/player/npc/build.js')).buildNpcAll(look, lods),
+  // האטלס של ערכת החדרים (OffscreenCanvas; אין — אותו ציור בחוט הראשי)
+  'rooms.atlas': async () => (await import('../systems/city/rooms/kit_atlas.js')).atlasPixels(),
   // בית השכן: הפנים (קירות, רהיטים, אור אפוי) + נתוני ההליכה
   'home.int': async ({ model }) => {
     const [{ buildPlan }, { buildInterior }] = await Promise.all([import('../systems/home/plan.js'), import('../systems/home/interior.js')]);
@@ -45,6 +49,10 @@ export const JOBS = {
     const layout = computeLayout(cfg, n), b = buildHouse8(layout, cfg, ground);
     return { b, f: far ? buildHouse8Far(layout, cfg, ground, b.bases) : null };
   },
+  // רמת הביניים של דגם רכב (vehicles/mesh_car.js); הגלגל משותף לכמה דגמים ב-Worker — נשלח עותק
+  'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) s.wheel = s.wheel.clone(); return s; },
+  // העוצמה של הקלטה שפוענחה (audio/voices.js)
+  'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
 };
