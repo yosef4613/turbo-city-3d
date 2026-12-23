@@ -223,6 +223,11 @@ async function measure(page) {
     }
     cal.push(calib());
     ren.renderBufferDirect = origRBD; ren.render = origRender;
+    // הפריים השלם, סנכרון אחד בסוף ובלי מדידה סביב כל קריאה: זה הזמן שמשווים בו. ‏sum (סכום הקריאות) כולל תקורה קבועה לכל
+    // קריאה — הסנכרון שובר את מעבר הציור — ולכן הוא מנפח קבוצות עם הרבה קריאות. הוא טוב רק לדירוג
+    const wh = [];
+    for (let f = 0; f < Math.max(8, FRAMES); f++) { sync(); const t0 = performance.now(); T.render(); sync(); wh.push(performance.now() - t0); await yieldTask(); }
+    cal.push(calib());
     const catNames = [...new Set(frames.flatMap((f) => Object.keys(f.rec.cats)))];
     const cats = {};
     // ממוצע (לא חציון): עם עדכון מדורג של שכבות הצל / השתקפות כל פריים שני — הפריימים מתחלפים, והממוצע הוא העלות האמיתית
@@ -235,7 +240,7 @@ async function measure(page) {
     const snap = T.state().render || {};
     const sh = ren.shadowMap;
     return {
-      cal: (cal[0] + cal[1]) / 2,
+      cal: mean(cal), whole: mean(wh),
       wall: med(frames.map((f) => f.wall)), sum, cats, top,
       calls: Math.max(...frames.map((f) => f.calls)), tris: Math.max(...frames.map((f) => f.tris)),
       mem: mean(frames.map((f) => f.rec.mem)),

@@ -4,7 +4,8 @@
 //   התנאים של הבעלים: חלון 1536×864 ב-dpr 1.25 (‏1920×1080 ב-125%), כרטיס משולב (rweak=1), ‏high. ‏TC3D_DIST — בנייה אחרת.
 //   הבסיס — fast2x_base.json: v2.0.4 (‏000acb1) באותו כלי ובאותם תנאים. ‏--save-base <dist> — מדידת בסיס מחדש.
 // לכל אחד מ-24 המצבים (8 תחנות × יום/לילה/גשם):
-//   זמן — SwiftShader (GPU בתוכנה), מנורמל למהירות המכונה (cal). מגזים במחיר של קודקודים, ולא רואה רוחב פס.
+//   זמן — הפריים השלם ב-SwiftShader (GPU בתוכנה), סנכרון אחד לפריים, מנורמל למהירות המכונה (cal). מגזים במחיר של קודקודים, ולא רואה
+//   רוחב פס. עד 23.12.2026 זה היה סכום הקריאות (sum), שמנופח בתקורה לכל קריאה; המספרים הישנים לא בני השוואה לחדשים.
 //   זיכרון — מ"ב לפריים שעוברים במאגרים (הערכה, hq.mjs). בכרטיס משולב זה חלק גדול מהזמן ב-high.
 //   קריאות, משולשים.
 // נכשל (exit 1) כשמצב חורג מהתקרה שלו (LIMIT) — כלומר איבדנו מהירות שכבר הושגה. ‏--goal: גם כשהוא מעל היעד (0.5).
@@ -34,7 +35,7 @@ function measure(dist, shots) {
     if (!fs.existsSync(f)) { console.error((r.stdout || '').slice(-800), (r.stderr || '').slice(-800)); throw new Error('hq.mjs נכשל: ' + c); }
     const run = JSON.parse(fs.readFileSync(f, 'utf8')).runs[0]; fs.rmSync(f);
     if (run.errors.length) console.log('שגיאות בקונסול (' + c + '):', run.errors.join(' | '));
-    for (const s of run.stops) out[s.id + '_' + c] = s.missing ? { missing: s.missing } : { t: Math.round(((s.sum - s.env) / s.cal) * 100) / 100, mb: Math.round(s.mem), calls: s.calls, tris: Math.round(s.tris / 1000) };
+    for (const s of run.stops) out[s.id + '_' + c] = s.missing ? { missing: s.missing } : { t: Math.round((s.whole / s.cal) * 100) / 100, mb: Math.round(s.mem), calls: s.calls, tris: Math.round(s.tris / 1000) };
   }
   return out;
 }
@@ -42,11 +43,12 @@ function measure(dist, shots) {
 if (argv.includes('--save-base')) {
   const r = measure(path.resolve(arg('--save-base', '')), arg('--shots', null));
   const old = fs.existsSync(BASE) ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : { states: {}, limit: {} };
-  fs.writeFileSync(BASE, JSON.stringify({ version: 'v2.0.4 (000acb1)', size: SIZE, dpr: 1.25, states: { ...old.states, ...r }, limit: old.limit }, null, 1) + '\n');
+  fs.writeFileSync(BASE, JSON.stringify({ version: 'v2.0.4 (000acb1)', size: SIZE, dpr: 1.25, metric: 'whole', states: { ...old.states, ...r }, limit: old.limit }, null, 1) + '\n');
   console.log('נשמר', Object.keys(r).length); process.exit(0);
 }
 
 const base = JSON.parse(fs.readFileSync(BASE, 'utf8'));
+if (base.metric !== 'whole') { console.error('הבסיס נמדד בשיטה הישנה (סכום קריאות). למדוד מחדש: --save-base <dist של v2.0.4>'); process.exit(1); }
 if (base.size !== SIZE) console.log(`⚠ הבסיס נמדד ב-${base.size}`);
 const now = measure(process.env.TC3D_DIST || null, arg('--shots', null));
 const NAME = { center: 'מרכז העסקים', skytower: 'מגדל הרקיע', port: 'הנמל', airport: 'שדה התעופה', bay: 'הטיילת', hills: 'הגבעות', mall_in: 'הקניון מבפנים', terminal_in: 'הטרמינל מבפנים' }, CN = { day: 'יום', night: 'לילה', rain: 'גשם' };
