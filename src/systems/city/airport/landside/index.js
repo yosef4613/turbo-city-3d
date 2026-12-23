@@ -70,7 +70,8 @@ export function buildLandside(L, world, env, ctx) {
     try {
       const P = makePlan(L);
       flights = schedule(P.gates);
-      board = createBoard(P, flights);
+      board = createBoard(P, flights, { getRenderer: () => ctx.api('render').renderer(), screens: false, sync: !!(ctx.sync ?? ctx.test) });
+      board.update(((ctx.clock && ctx.clock.tod) || 12) * 60); // הציור המלא הראשון — מאחורי מסך הטעינה
       boardMat = new THREE.MeshStandardMaterial({ map: board.tex, emissiveMap: board.tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.05 });
       const b = Z.board, off = 0.36;
       boardMesh = new THREE.Mesh(signGeometry([
@@ -89,7 +90,7 @@ export function buildLandside(L, world, env, ctx) {
 
   // ---- חיווי תנועה: מרכז ומידות לבדיקת מרחק ----
   const bx0 = S.hotel.x0 - 20, bx1 = S.eastLot.x1 + 20, bz0 = S.rentLot.z0 - 10, bz1 = S.zN + 6;
-  let render = null, lastLot = -1, lastMin = -1, lastT = 0;
+  let render = null, lastLot = -1, lastT = 0;
   const api = {
     layout: S,
     group,
@@ -123,7 +124,7 @@ export function buildLandside(L, world, env, ctx) {
     let tk = MK ? performance.now() : 0;
     signs.frame();
     if (MK) { const t2 = performance.now(); MK.add('city.landside.signs', t2 - tk); tk = t2; }
-    if (board) { const m = Math.floor(tod * 60); if (m !== lastMin) { lastMin = m; board.update(tod * 60); } }
+    if (board) board.update(tod * 60); // תא או רצועה אחת לפריים
     if (MK) { const t2 = performance.now(); MK.add('city.landside.board', t2 - tk); tk = t2; }
     if (barriers) {
       let p = null; try { p = ctx.api('player').position(); } catch { p = null; }

@@ -11,6 +11,24 @@ export function createGround(ctx, tg) {
     const h = W().heightAt(x, z);
     return Number.isFinite(h) ? h : 0;
   }
+  // r4: רציפים (world.deckAt) — קודם רכב שעלה על רציף שקע דרך הדק אל המים (יוסף ברגל עמד עליו). קודם בדיקת מלבן זולה
+  let piers = null;
+  function pierDeck(x, z) {
+    const w = W();
+    if (!piers) {
+      const d = w.data && w.data();
+      if (!d || !w.deckAt) return null;
+      piers = [];
+      for (const a of d.areas || []) if (a.kind === 'pier' && a.poly) { const X = a.poly.map((p) => p[0]), Z = a.poly.map((p) => p[1]); piers.push(Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)); }
+    }
+    for (let i = 0; i < piers.length; i += 4) if (x >= piers[i] && x <= piers[i + 1] && z >= piers[i + 2] && z <= piers[i + 3]) return w.deckAt(x, z);
+    return null;
+  }
+  // הסיפון בנקודה: גשר, ואם אין — רציף
+  function deckY(x, z) {
+    const b = Cy().heightOnRoad(x, z);
+    return Number.isFinite(b) ? b : pierDeck(x, z);
+  }
   const api = {
     hole: null, // רק ב-?test (tests/player/unstuck.mjs): {x, z, r} — "בור" בקרקע, מדמה רכב שנפל מתחת לכביש
     height(x, z) {
@@ -50,8 +68,8 @@ export function createGround(ctx, tg) {
           o.fakeFloor = h >= water - 0.02;
         }
         o.water = water;
-        const b = Cy().heightOnRoad(x, z);
-        o.bridge = Number.isFinite(b) && b > rawH(x, z) - 0.5 ? b : null;
+        const b = deckY(x, z);
+        o.bridge = b != null && b > rawH(x, z) - 0.5 ? b : null;
         if (o.bridge != null && y != null && y > o.bridge - 1.5) o.water = null;
         o.mu = MU[sf] || 1;
         if (sf === 'water' && o.bridge == null) o.mu = MU.sand;
@@ -76,8 +94,7 @@ export function createGround(ctx, tg) {
     // גובה הסיפון של גשר בנקודה (city.heightOnRoad), או null — לדגימה מתחת לכל גלגל (סבב 4: הרכב נוטה עם שיפוע הגשר)
     deck(x, z) {
       if (tg && tg.inside(x, z)) return null;
-      const b = Cy().heightOnRoad(x, z);
-      return Number.isFinite(b) ? b : null;
+      return deckY(x, z);
     },
   };
   return api;

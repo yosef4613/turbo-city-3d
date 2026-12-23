@@ -28,7 +28,6 @@ export function createMenus(U) {
   const logoBox = h('div', { class: 'ttl-logo' }, h('div', { class: 'fallback-logo' }, h('b', {}, 'טורבו ', h('span', { text: 'סיטי' }))));
   const ttlMenu = h('div', { class: 'ttl-menu' });
   const scrTitle = h('div', { class: 'scr' }, logoBox, h('div', { class: 'ttl-sub', text: 'צוות טורבו וסוד המגדלור' }), ttlMenu,
-    h('div', { class: 'ttl-foot' }, h('span', {}, h('span', { class: 'keycap', text: '↑' }), h('span', { class: 'keycap', text: '↓' }), 'בחירה'), h('span', {}, h('span', { class: 'keycap', text: 'Enter' }), 'אישור')),
     verEl);
   function buildTitle() {
     const has = U.api('core', 'hasSave', 'auto');
@@ -64,8 +63,7 @@ export function createMenus(U) {
         btn('הגדרות', () => go('settings')),
         btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
         btn('תפריט ראשי', () => U.menuTitle()))),
-    pzCards,
-    h('div', { class: 'pz-keys' }, h('span', {}, h('span', { class: 'keycap', text: 'Esc' }), 'חזרה למשחק'), h('span', {}, h('span', { class: 'keycap', text: '↑↓' }), 'בחירה'), h('span', {}, h('span', { class: 'keycap', text: 'Enter' }), 'אישור')));
+    pzCards); // המקשים — בשורה הקבועה (help/), לא פעמיים
   function buildPause() {
     const act = U.api('missions', 'active');
     const list = U.api('missions', 'list') || [];
@@ -73,8 +71,9 @@ export function createMenus(U) {
     const done = list.filter((x) => x.status === 'done').length;
     const t = U.time();
     const card = (title, ...kids) => h('div', { class: 'pz-card glass' }, h('h3', { text: title }), ...kids);
+    const next = !act && !U.objective() && U.storyNext ? U.storyNext() : null; // "הבא בסיפור" — אותו משפט כמו למעלה במשחק
     pzCards.replaceChildren(
-      card('המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.id) : U.objective() || 'נסיעה חופשית' }), h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
+      card(next ? 'הבא בסיפור' : 'המשימה', h('div', { class: 'big', text: act ? (m ? m.title : act.title || 'משימה') : U.objective() || next || 'נסיעה חופשית' }), next ? null : h('div', { style: { color: 'var(--tc-mut)', marginTop: '6px', fontSize: '14px' }, text: act ? act.objective || '' : U.objective() ? 'ה-GPS מסומן במפה' : 'ריבי תודיע כשתגיע משימה חדשה.' })),
       card('המצב', h('div', { class: 'st' },
         h('div', {}, h('small', { text: 'כסף' }), h('b', { dir: 'ltr', text: fmtMoney(U.api('economy', 'money') || 0), style: { color: 'var(--tc-ok)' } })),
         h('div', {}, h('small', { text: 'שעה' }), h('b', { dir: 'ltr', text: t.label })),
@@ -149,7 +148,7 @@ export function createMenus(U) {
     choiceEl.replaceChildren(
       h('div', { class: 'q', text: question || '' }),
       h('div', { class: 'opts' }, ...CH.opts.map((o, i) => h('button', { class: 'btn tc-interactive', data: { nav: '1' }, on: { click: () => answer(i) } }, h('span', { class: 'keycap', text: String(i + 1) }), h('span', { text: o.label })))),
-      h('div', { class: 'hint', text: 'לחץ מספר · חצים ו-Enter כשעומדים' }));
+      h('div', { class: 'hint', text: 'לחץ מספר, או חצים ו-Enter כשעומדים' }));
     choiceEl.classList.add('on');
     CH.nav.setScope(choiceEl, true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }

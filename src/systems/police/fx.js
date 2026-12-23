@@ -314,6 +314,9 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   // דפוס ההבהוב: אדום — שני הבזקים, אחריו כחול — שני הבזקים (מחזור 0.7 שנ׳), לכל ניידת היסט משלה
   // r6-cpu: התוצאה ב-flR / flB (בלי מערך וסגור לכל ניידת בכל פריים)
   let flR = 0, flB = 0;
+  // אורות הניווט של המסוק — קבועים (קודם: 4 וקטורים וצבע חדשים בכל פריים)
+  const NAV = [new THREE.Vector3(0, -1.28, 0.3), new THREE.Vector3(0, 1.15, 7.2), new THREE.Vector3(-0.85, 0.4, 6.0), new THREE.Vector3(0.85, 0.4, 6.0)];
+  const GREEN = new THREE.Color(0x3dff7a);
   const near = { c: null, r: 0, b: 0, roofY: 0 };
   const dbl = (k, a) => {
     const u = k - a;
@@ -431,10 +434,10 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
         fi++;
       };
       const nightK = 0.35 + night * 0.9;
-      add(new THREE.Vector3(0, -1.28, 0.3), RED, beacon * 1.6 * nightK);
-      add(new THREE.Vector3(0, 1.15, 7.2), WHITE, strobe * 2.2 * nightK);
-      add(new THREE.Vector3(-0.85, 0.4, 6.0), RED, 0.55 * nightK);
-      add(new THREE.Vector3(0.85, 0.4, 6.0), tmpC.setHex(0x3dff7a).clone(), 0.55 * nightK);
+      add(NAV[0], RED, beacon * 1.6 * nightK);
+      add(NAV[1], WHITE, strobe * 2.2 * nightK);
+      add(NAV[2], RED, 0.55 * nightK);
+      add(NAV[3], GREEN, 0.55 * nightK);
       // הזרקור: בלילה (night > 0.15) — קונוס, כתם ואור אמיתי
       spotOn = night > 0.15 && H.spot;
       if (spotOn) {
