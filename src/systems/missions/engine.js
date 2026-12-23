@@ -51,6 +51,7 @@ export function createEngine(ctx, story, acts) {
   const resume = {}; // id → אינדקס השלב לחידוש
   const announced = new Set();
   let t = 0;
+  let clkWant = null; // קצב השעון שהמשימה ביקשה
   let M = null; // המשימה הפעילה
   let retry = null; // {id, index, pose, def?}
   let chapter = 0;
@@ -303,7 +304,7 @@ export function createEngine(ctx, story, acts) {
     // הבית של הדמות רחוק (CH2-D01: שוקי בטיילת 231 מ', שמואל בבית החולים 1.45 ק"מ) — npc מציב אותה מול יוסף, על המדרכה
     const me = readPos();
     const at = { x: me.x, z: me.z, heading: me.heading };
-    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note })), poi ? { poi, at } : { at });
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note, name: l.name })), poi ? { poi, at } : { at });
     if (!handle) return false;
     npcOurs.set(ch, t);
     if (handle.done) { if (onDone) onDone(); return true; }
@@ -439,7 +440,9 @@ export function createEngine(ctx, story, acts) {
     busy: (m) => comms.busy(m.id),
     react: (m, line, o) => comms.react(line, { owner: m ? m.id : '', ...o }), // תגובה קצרה בין שורות הנסיעה (מכה, צופר)
     travelSay: (m, g) => say(m, g), // שורות נסיעה מקוד של פרק: מתפזרות לפי המרחק כמו say של השלב
-    input: ctx.input,
+    input: ctx.input, // האובייקט עצמו (E.input.pressed('action'))
+    time: () => t, // שניות משחק מתחילת הריצה
+    lockMark: (on = true) => { if (M && M.st) M.st.stgLock = on ? (M.st.stgLock || 0) + 1 : 0; }, // "השליטה נעולה בכוונה, ומתקדמים" — rescue.js דרך active().locked
     hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
     speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
@@ -488,6 +491,8 @@ export function createEngine(ctx, story, acts) {
     return Number(flags.growth_stage) || 1;
   }
   setStageSource(growthStage);
+  // המוסך עבר למתחם אחר — garage_turbo במקום חדש: המקומות והמסלולים השמורים נמחקים (קודם המשימות הובילו למוסך הישן עד טעינה מחדש; 69/68)
+  ctx.on('growth:poi', () => { placeCache.clear(); courses.clear(); });
   ctx.on('growth:stage', (e) => {
     const n = Number(e && (e.stage ?? e.to));
     if (Number.isFinite(n) && n > (Number(flags.growth_stage) || 1)) { flags.growth_stage = n; ctx.emit('story:flag', { name: 'growth_stage', value: n }); }
@@ -498,8 +503,6 @@ export function createEngine(ctx, story, acts) {
   let sceneN = 1;
   ctx.on('npc:line', () => { sceneN++; });
   const director = () => scenes.active(); // סצנה מבוימת פעילה (scenes.js)
-  // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
-  ctx.on('growth:poi', () => { placeCache.clear(); });
   const flow = createFlow({
     story: () => (M || retry ? null : storyAvail.find((a) => a.kind === 'story') || null),
     start: (id) => start(id),
@@ -783,7 +786,7 @@ export function createEngine(ctx, story, acts) {
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
-    if (def.intro && from === 0) {
+    if (def.intro && from === 0 && !opts.pose) { // "נסה שוב" (pose) — בלי לשמוע שוב את כל הפתיח
       // CH1-11: פתיח פנים אל פנים לא עולה על שיחה של המשימה הקודמת ("הגענו…") — מחכים שהתור יתרוקן (עד 12 שנ')
       if (def.intro.kind === 'scene' && comms.busy()) {
         const m = M, blocking = first && first.type === 'talk';
@@ -1257,6 +1260,10 @@ export function createEngine(ctx, story, acts) {
   function update(dt, gPressed) {
     const t0 = performance.now();
     t += dt;
+    { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)
+      const want = (ctx.settings.get('timeScale') ?? 1) * (M && M.def.start && M.def.start.clock > 0 ? M.def.start.clock : 1);
+      if (clkWant !== want) { clkWant = want; ctx.clock.scale = want; }
+    }
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
@@ -1476,6 +1483,8 @@ export function createEngine(ctx, story, acts) {
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
       if (M.introWait) out.intro = true;
       if (npcConv || director()) { out.scene = true; out.locked = sceneN; }
+      else if (M.st && M.st.cine) out.scene = true; // מצלמה על גילוי (inspect) — הכרטיס מחכה
+      else if (M.st && M.st.stgLock) out.locked = M.st.stgLock; // שלב של פרק שנועל בכוונה: מספר שעולה כל עוד הוא מתקדם
       if (M.def.card === false) out.card = false;
       if (M.st && M.st.phase) out.phase = M.st.phase;
       return out;
@@ -1568,6 +1577,7 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     lapse = null;
     if (cutting) { cutting = null; api('ui').fade(false, 200); }
+    clkWant = null; // השמירה יכולה להכיל שעון איטי של משימה — נקבע מחדש בצעד הבא
     later.length = 0;
     for (const x of s.later || []) if (x && x.a && x.a.do) later.push({ left: Number(x.left) || 0, owner: x.owner || '', a: x.a });
     flow.reset();

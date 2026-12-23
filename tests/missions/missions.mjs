@@ -19,7 +19,11 @@ import { serve } from '../../tools/serve.mjs';
 import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
-import { STORY_TYPES } from '../../src/systems/missions/steps.js';
+import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
+// סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
+const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
+  .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -37,7 +41,7 @@ if (run('a')) {
   const queue = new Set(readJson('data/voices/QUEUE.json').queue.map((q) => q.key));
   const chapters = readJson('data/story/chapters.json').chapters;
   const side = readJson('data/story/side.json');
-  const ACTIONS = new Set(['msg', 'call', 'radio', 'money', 'unlock', 'set_flag']);
+  const ACTIONS = new Set(['say', 'msg', 'call', 'radio', 'money', 'unlock', 'set_flag']);
   const KINDS = new Set(['call', 'msg', 'radio', 'scene']);
   let n = 0, badType = [], badAct = [], badChar = [], badLine = [], badPoi = [], badPlace = [], badKind = [];
   const ids = new Set();
@@ -523,7 +527,6 @@ if (needBrowser) {
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
           if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
-          const p00 = P.position();
           M.start(c.id, { force: true, from: c.from });
           let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
           for (let k = 0; k < 400; k++) {
@@ -533,7 +536,7 @@ if (needBrowser) {
               seen = true;
               inList = Math.max(inList, N.list().length);
               if (g.talking) talking = true;
-              if (g.talking) dist = Math.max(dist, Math.hypot(p00.x - g.x, p00.z - g.z));
+              if (g.talking) { const pn = P.position(); dist = Math.max(dist, Math.hypot(pn.x - g.x, pn.z - g.z)); } // מיוסף עכשיו — הוא ניגש אליה
               if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
             }
             const a = M.active();

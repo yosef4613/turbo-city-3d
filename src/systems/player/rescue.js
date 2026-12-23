@@ -325,6 +325,9 @@ export function createRescue({ exitNow }) {
   function legitLock() {
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
+    // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
+    for (const k of ['inside', 'mall', 'terminal', 'skytower']) { try { const I = A('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return 'home'; } catch { /* */ } }
+    try { const G = A('growth').interior(); if (G && G.inside && G.inside()) return 'home'; } catch { /* */ }
     try {
       const U = A('ui');
       if (U.cinematic && U.cinematic()) return 'cinematic';
@@ -335,7 +338,7 @@ export function createRescue({ exitNow }) {
       // בדיקה / התקנה (actions/real.js) ובמה של משימה (actions/ch56_kit.js) נועלות בכוונה. locked — מונה שעולה בכל שורה
       // ונעילה: כל עוד הוא מתקדם, התקרה של LOCK_MAX נספרת מההתקדמות האחרונה; נתקע — משחררים כרגיל
       if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }
-      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install')) return 'mission';
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette')) return 'mission'; // כולל סצנות מבוימות של פרק 1 (עד ~50 שנ׳)
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;
@@ -513,6 +516,8 @@ export function createRescue({ exitNow }) {
       // משימה שהושלמה/נכשלה באמצע שיחה (באג ידוע מ-r3-missions) — השליטה נבדקת מהר
       ctx.on('mission:completed', () => { lockSoon = 8; });
       ctx.on('mission:failed', () => { lockSoon = 8; });
+      // r4-review: התקרה (90 שנ') היא לשיחה שנתקעה — כל שורה חדשה היא התקדמות (m26.s2 נמשכת 123 שנ' ונחתכה באמצע)
+      ctx.on('npc:line', () => { lockAll = 0; });
       ctx.on('ui:choice', (e) => { if (e && e.id === 'missions:retry') retryWait = 0; });
       ctx.on('core:loaded', () => {
         if (seq) { seq = null; if (veil) veil.classList.remove('on', 'txt'); }

@@ -392,8 +392,8 @@ const race = {
       const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
       const role = rv.car || rv.boat || 'rival';
       // הצבע של הרכב המוכר (הקופה האדומה של שוקי) — רק יריב כללי מקבל צבע מהרשימה
-      const own = role !== 'rival' && ROLES[role] && ROLES[role].color;
-      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: own != null && own !== false ? own : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      const own = (rv.char || role !== 'rival') && ROLES[role] ? ROLES[role].color : null;
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: own != null ? own : rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
       const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
@@ -786,6 +786,7 @@ const stunt = {
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
+    if (st.obj) return st.obj; // תוספת של פרק קובעת טקסט קצר (מכונה 66)
     const p = E.pos();
     const g = st.run && D(p, st.run) >= 25 ? ' · G — לנקודת התנופה מול הרמפה' : ' · גז מלא ישר לאמצע הרמפה';
     return (st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, stunt.need(E, s, st))}` : s.objective) + g;

@@ -7,7 +7,6 @@
 // קומות: כל קומה מצוירת דרך scope(K, n) — כל גובה (y) מוסט ב-n·4 והתנגשויות נרשמות רק לקומה (y0/y1); groundAt מחזיר את הרצפה והרמפות של 8 גרמי המדרגות (מדרגות הליכה אמיתיות), מעלית — moveTo. הפריסה: data/garage/interiors.json.
 import * as THREE from 'three';
 import { FACE } from './kit.js';
-import { carGeo } from '../../city/growth/props3d.js';
 import chapters from '../../../../data/story/chapters.json';
 import { buildHall } from './stage4.js';
 import {
@@ -28,14 +27,14 @@ function boxCar(K, x, y, z, color, s = 1, yaw = 0) {
   for (const [a, c] of [[-0.95, -1.4], [0.95, -1.4], [-0.95, 1.4], [0.95, 1.4]]) b(a, 0, c, 0.22, 0.7, 0.5, '#16191d');
 }
 // מכונית ברשת עצמאית (דגם קטן / תצוגה): בלי התנגשות
-function miniCar(K, x, y, z, yaw, color, s = 1, o = {}) { const m = new THREE.Mesh(carGeo(color, o), carMat()); m.position.set(x, y + DY, z); m.rotation.y = yaw; m.scale.setScalar(s); K.moving(m, () => {}); return m; }
+function miniCar(K, x, y, z, yaw, color, s = 1, o = {}) { return K.car(x, z, yaw, color, { ...o, y, s, lod: 2, solid: false }); }
 const grp = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y + DY, z); return g; };
 
 
 // כל קומה: scope(K, n) מזיז את כל הציור ב-n·4 מ' (y) ורושם התנגשויות רק לקומה הזו. מחזיר פונקציית שחזור.
 function scope(K, n, colOnly = false) {
   CUR = n; DY = n * FL; const dy = DY;
-  K.level(n);
+  K.level(n); K.y0(dy);
   if (!dy && colOnly) {   // קומת הקרקע של המגדל (הלובי): רק התנגשויות עם טווח גובה, כדי שלא יחסמו את הקומות שמעליו
     const oc0 = { seg: K.col.seg, box: K.col.box };
     K.col.seg = (ax, az, bx, bz, t = 0.12, y0, y1) => oc0.seg(ax, az, bx, bz, t, Number.isFinite(y0) ? y0 : 0, Number.isFinite(y1) ? y1 : FL);
@@ -56,7 +55,7 @@ function scope(K, n, colOnly = false) {
   K.screen = (x, y, ...r) => o.screen(x, y + dy, ...r);
   K.mechanic = (...a) => { const m = o.mechanic(...a); m.group.position.y += dy; return m; };
   K.person = (...a) => { const m = o.person(...a); m.group.position.y += dy; return m; };
-  K.lamp = (x, y, z, w, d, c) => { K.box(x, y - 0.08, z, w, d, 0.08, c, { glow: true }); K.box(x, y, z, w + 0.1, d + 0.1, 0.06, '#3a3f44'); };   // בלי נורת PointLight (עד 8 בכל הפנים — בהם הקרקע)
+  K.lamp = (x, y, z, w = 1.2, d = 0.25, c = '#fff6df') => { K.box(x, y - 0.08, z, w, d, 0.08, c, { glow: true }); K.box(x, y, z, w + 0.1, d + 0.1, 0.06, '#3a3f44'); K.light(x, y + dy, z, { w, d, I: 0.6, r: 6 }); };
   K.col.seg = (ax, az, bx, bz, t = 0.12, y0, y1) => oc.seg(ax, az, bx, bz, t, Number.isFinite(y0) ? y0 : dy, Number.isFinite(y1) ? y1 : dy + FL);
   K.col.box = (x, z, hw, hd, y0, y1) => oc.box(x, z, hw, hd, Number.isFinite(y0) ? y0 : dy, Number.isFinite(y1) ? y1 : dy + FL);
   return () => { Object.assign(K, o); K.col.seg = oc.seg; K.col.box = oc.box; CUR = 0; DY = 0; K.level(0); };
@@ -411,12 +410,12 @@ function buildShowroom(K) {
   // במה מסתובבת עם הרכב הראשי + טבעת לד
   { const cx = 0, cz = 11; K.cyl(cx, 0, cz, 4.4, 4.4, 0.35, 28, '#2a2d30', { solid: true }); const tg = grp(cx, 0.35, cz);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.0, 0.06, 28), new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: 0.3, metalness: 0.4 })); tg.add(disc);
-    const car = new THREE.Mesh(carGeo('#2f7fe0', { sport: true }), carMat()); car.position.y = 0.04; car.scale.setScalar(1.15); tg.add(car); K.moving(tg, (t) => { tg.rotation.y = t * 0.31; });
+    const car = new THREE.Mesh(K.carGeo('#2f7fe0', { sport: true }), carMat()); car.position.y = 0.04; car.scale.setScalar(1.15); tg.add(car); K.moving(tg, (t) => { tg.rotation.y = t * 0.31; });
     for (let k = 0; k < 28; k++) K.box(cx + Math.cos(k * 0.2244) * 4.45, 0.36, cz + Math.sin(k * 0.2244) * 4.45, 0.18, 0.18, 0.05, k % 2 ? C.yel : C.turbo, { glow: true });
     for (let k = 0; k < 28; k++) K.box(cx + Math.cos(k * 0.2244) * 7.0, H - 0.5, cz + Math.sin(k * 0.2244) * 7.0, 0.3, 0.3, 0.06, '#fff6df', { glow: true });
     K.sign(0, 0.0, cz + 5.0, 2.4, 0.6, K.text('השביט · דגל הצי', { bg: '#0a141d', fg: C.yel, frame: C.turbo }), FACE.door, [0.6, 0.7], 256); }
   // רכבי הדגל על במות נמוכות עם שלטי דגם: טריז, ספורט, גרר, אמבולנס
-  const plinth = (x, z, yaw, car, color, nm, sp, o = {}) => { K.cyl(x, 0, z, 3.2, 3.2, 0.2, 20, '#2a2d30', { solid: false }); K.cyl(x, 0.2, z, 3.0, 3.0, 0.03, 20, '#e9e3d6'); const m = new THREE.Mesh(carGeo(color, o), carMat()); m.position.set(x, 0.23, z); m.rotation.y = yaw; K.moving(m, () => {}); K.col.box(x, z, 1.2, 2.5);
+  const plinth = (x, z, yaw, car, color, nm, sp, o = {}) => { K.cyl(x, 0, z, 3.2, 3.2, 0.2, 20, '#2a2d30', { solid: false }); K.cyl(x, 0.2, z, 3.0, 3.0, 0.03, 20, '#e9e3d6'); K.car(x, z, yaw, color, { ...o, y: 0.23, solid: false }); K.col.box(x, z, 1.2, 2.5);
     K.sign(x, 0.2, z - 3.3, 1.9, 0.5, K.text(nm + '\n' + sp, { bg: '#0a141d', fg: C.yel, fg2: '#eaf2f8', frame: C.turbo }), FACE.door, [0.5, 0.6], 256); };
   plinth(-12, 6, 0.7, 'wedge', '#f5b700', 'הטריז', 'מהיר ומרוץ', { sport: true }); plinth(12, 6, -0.7, 'sport', '#15181c', 'הספורט', '375 כוחות סוס', { sport: true });
   plinth(-12, 18, 2.4, 'tow', '#f5b700', 'גרר טורבו', 'פלטה וכבל', { kind: 'tow' }); plinth(12, 18, 3.9, 'amb', '#f1f1ee', 'אמבולנס טורבו', 'חירום', { kind: 'van', siren: true, stripe: C.turbo });

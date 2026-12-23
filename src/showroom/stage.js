@@ -1,12 +1,13 @@
 // אולם התצוגה — הבמה: אותם שמיים, שמש, אור סביבה, מפת סביבה (PMREM מהשמיים), טון ו-bloom כמו במשחק (render),
 // לפי השעה (lightingAt של render/sun.js). מגרש אספלט עם צל אמיתי מהשמש/הירח, ופנס רחוב אופציונלי בלילה.
 import * as THREE from 'three';
-import { createSky } from '../systems/render/sky.js';
+import { createSky, applySky } from '../systems/render/sky.js';
+import { ATMO } from '../systems/render/atmo.js';
+import { installTone, toneConst } from '../systems/render/tone.js';
 import { lightingAt } from '../systems/render/sun.js';
 import { createPost } from '../systems/render/post.js';
 
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const lerp = (a, b, t) => a + (b - a) * t;
+const SKY_WX = { overcast: 0, cloud: 0.3, fog: 0.00035, wind: 0.2 };
 const setLin = (c, rgb) => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 
 // טקסטורת אספלט: רעש עדין + גרעינים (Canvas בזמן ריצה)
@@ -32,7 +33,9 @@ function asphaltTex() {
   return t;
 }
 
-export function createStage(host) {
+// q — רמת האיכות של המשחק (low/medium/high): אותו postfx ואותם חומרים, כדי לראות מה שהשחקן רואה
+export function createStage(host, q = 'high') {
+  installTone();
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
@@ -88,11 +91,11 @@ export function createStage(host) {
 
   let post = null;
   try {
-    post = createPost({ renderer, scene, camera, level: 'high' });
+    post = createPost({ renderer, scene, camera, level: q, rgb11: q === 'low' });
     renderer.toneMapping = THREE.NoToneMapping;
   } catch {
     post = null;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneConst();
   }
 
   const lightC = new THREE.Color(), tmp = new THREE.Color(), tmp2 = new THREE.Color();
@@ -115,30 +118,13 @@ export function createStage(host) {
     scene.environmentIntensity = L.envInt;
     renderer.toneMappingExposure = L.exposure;
     if (post) post.setBloom(L.bloom);
-    // השמיים (כמו render.applyLighting, בלי עננים/גשם)
-    const U = sky.uniforms;
-    U.sunPosition.value.set(s.x, s.y, s.z);
-    U.turbidity.value = lerp(2.2, 3.4, L.warm);
-    U.rayleigh.value = lerp(0.9, 2.4, L.warm);
-    U.mieCoefficient.value = lerp(0.0035, 0.0038, L.warm);
-    U.mieDirectionalG.value = lerp(0.8, 0.93, L.warm);
-    U.cloudCoverage.value = 0.18;
-    U.cloudDensity.value = 0.3;
-    U.cloudScale.value = 0.00018;
-    U.cloudElevation.value = 0.55;
-    U.showSunDisc.value = 1;
-    const el = s.elevDeg;
-    U.uNightMix.value = 1 - smooth(-7, 2, el);
-    U.uTwilight.value = smooth(-14, -2.5, el) * (1 - smooth(-0.5, 6, el)) * 1.6;
-    U.uStars.value = L.night;
-    U.uOvercast.value = 0;
-    U.uHaze.value = 0.1;
+    // השמיים — אותן עקומות של render (sky.js applySky), בהיר ובלי רוח
+    const U = sky.uniforms, el = s.elevDeg;
+    ATMO.sunDir.value.x = s.x; ATMO.sunDir.value.y = s.y; ATMO.sunDir.value.z = s.z;
+    setLin(tmp2, L.fogSun);
+    ATMO.sunColor.value.r = tmp2.r; ATMO.sunColor.value.g = tmp2.g; ATMO.sunColor.value.b = tmp2.b;
     setLin(tmp, L.fog);
-    const nm = 1 - smooth(-7, 2, el);
-    if (nm > 0) { tmp2.copy(U.uNightHorizon.value).add(new THREE.Color(0x4a3420).multiplyScalar(L.night)); tmp.lerp(tmp2, nm * 0.85); }
-    U.uFogColor.value.copy(tmp);
-    U.uMoonDir.value.set(m.x, m.y, m.z);
-    U.uCityGlow.value.set(0x4a3420).multiplyScalar(L.night);
+    applySky(sky, L, SKY_WX, { fog: tmp });
     U.uGroundColor.value.set(0x9a8670).convertSRGBToLinear()
       .multiply(tmp2.copy(lightC).multiplyScalar(sun.intensity * Math.max(0, s.y) * 0.32 + 0.02).add(tmp.copy(hemi.color).multiplyScalar(hemi.intensity * 0.18)));
     state.night = el < 0.5;

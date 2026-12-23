@@ -91,7 +91,7 @@ export function attachOpening(U) {
     if (U.api('core', 'mode') !== 'play') U.api('core', 'setMode', 'play');
     const started = U.api('missions', 'start', 'm01') || U.api('missions', 'start', 'm01', { force: true });
     tutorial.stop(); tutorial.start(); // מסתנכרן עם השלב הנוכחי של משימה 1
-    steps.startNew();
+    if (ctx.params.has('steps')) steps.startNew(); // סבב 4: בלי כרטיסי הדרכה — זאב מלמד תוך כדי הנסיעה, והטיפים הקטנים מראים את המקש
     perfRestore();
     setTimeout(() => U.api('ui', 'fade', false, 900), 120);
     setTimeout(() => { if (S.filmSlot) slots.save(S.filmSlot); }, 1500);
@@ -188,7 +188,7 @@ export function attachOpening(U) {
   on('core:saved', (e) => slots.onCoreSaved(e));
   on('audio:unlocked', () => { if (title.on || film.playing) film.preload(); }); // נפתח הקשר השמע → מפענחים את שורות הסרט
   on('core:system-fallback', (e) => { if (e.id === 'ui' && api) api.dispose(); });
-  on('mission:step', (e) => { if (e.id === 'm01' && e.index >= 2) film.releaseStage(); });
+  on('mission:started', (e) => { if (e.id === 'm01') film.handOver(); }); // זאב והטנדר עוברים למשימה, באותו מקום
   on('mission:completed', (e) => { if (e.id === 'm01') film.releaseStage(); });
   on('mission:failed', (e) => { if (e.id === 'm01') film.releaseStage(); });
 

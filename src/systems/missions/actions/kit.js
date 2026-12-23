@@ -41,17 +41,7 @@ const busyAt = (c, x, z, r) => {
   if (N && N.list) for (const id of N.list()) { const g = N.get(id); if (g && Math.hypot(g.x - x, g.z - z) < Math.min(r, 1.2)) return true; }
   return false;
 };
-// לא בתוך קיר: המדרכה צרה או שהבניין בולט — מתקרבים לכביש עד שיש need מ' מאחור
-function offWall(E, s, need = 0.75) {
-  const C = E.api('city');
-  if (!C || !C.raycast) return s;
-  const fx = fwdX(s.h), fz = fwdZ(s.h), b = 3, y = groundY(E, s.x + fx, s.z + fz) + 1.1;
-  let hit = null;
-  try { hit = C.raycast({ x: s.x + fx * b, y, z: s.z + fz * b }, { x: -fx, y: 0, z: -fz }, b + need); } catch { /* */ }
-  if (!hit) return s;
-  const k = b - hit.distance + need;
-  return { ...s, x: s.x + fx * k, z: s.z + fz * k };
-}
+const offWall = (E, s, need) => K.offWall(E, s, need);
 // מקום פנוי מול יוסף (כשאין at, או אחרי תיקון)
 function besideMe(E, c, d = 2.2) {
   const p = here(E);
@@ -336,6 +326,12 @@ function make(name, d) {
       if ((st.chk = (st.chk || 0) + 1) % 30 === 0 && st.own.some((p) => !p.temp && c0(st, p))) { H.repair(M, s, st, E, 'gone'); return null; }
       const pt = d.point(M, s, st, E);
       if (!pt) return d.tick ? d.tick(M, s, st, E, dt, false) || null : null;
+      // הגענו וירדנו מהרכב: חנו על המקום עצמו? הוא זז למקום פנוי לידו (פעם אחת)
+      if (!st.arrived && !st.trip && !here(E).vid) {
+        st.arrived = true;
+        const b = (q) => q && K.spotBlocked(E, null, q.x, q.z, pt.y);
+        if (st.drove && !pt.room && name !== 'give' && !st.relocate && (b(pt) || b(pt.stand))) { const data = H.save(st); clear(M, s, st, E, false); build(M, s, st, E); H.restore(M, s, st, E, data); return null; }
+      } else if (st.trip) st.drove = true;
       const near = close(st, E, pt);
       if (!near) {
         // מתקשים להגיע (מסתובבים קרוב ולא מצליחים): הטווח גדל, ואחרי 70 שנ' המקום נבנה מחדש ליד יוסף
@@ -360,8 +356,9 @@ function make(name, d) {
       if (st.seq || !st.c) return null;
       const pt = d.point(M, s, st, E);
       if (!pt || close(st, E, pt)) return null;
-      const q = pt.stand || pt, far = !!st.trip;
-      return { x: q.x, z: q.z, radius: far ? 15 : 1.3, label: pt.label || '' };
+      if (st.trip) return K.tripTarget(E, st, pt, pt.label);
+      const q = pt.stand || pt;
+      return { x: q.x, z: q.z, radius: 1.3, label: pt.label || '' };
     },
     objective(M, s, st, E) {
       if (st.seq) return cut(st.now || s.hint || s.objective || d.verb(M, s, st, E));
