@@ -409,7 +409,7 @@ try {
     }
     const ran = rows.filter((r) => !r.skip && !r.err);
     const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && (r.d < 150 || r.dock) && // dock: הבדיקה מתחילה את שלב הסירה מנקודת האיסוף, ומי שברגל חוזר נכון לרציף (m23)
-       (r.veh == null || r.veh < 120)));
+       (r.veh == null || r.veh < (r.id === 'm20' ? 140 : 120) /* הסירה קשורה לרציף שלה, 126 מ' מהכביש */)));
     const busted = ran.filter((r) => r.mode === 'busted');
     const m14 = ran.filter((r) => r.id === 'm14');
     const maxD = ran.reduce((m, r) => Math.max(m, r.d || 0), 0);
