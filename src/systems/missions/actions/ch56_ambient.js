@@ -1,7 +1,7 @@
 // התפאורה של פרקים 5–6 בעיר, בין השלבים: סערה (m21–m24) ופסטיבל (m26 ואילך). נבנית רק ליד השחקן, ונמחקת כשמתרחקים.
 // info: { active: {id, index} | null, done(id), flag(name) }
 import * as THREE from 'three';
-import { createCrowd, groundY, dist, wrap, fx, fz, rand } from './ch56_kit.js';
+import { createCrowd, groundY, dist, wrap, fx, fz, rand, tickLingers, clearLingers } from './ch56_kit.js';
 import { mat, sceneGroup, addFx, removeFx } from '../jobs/fx.js';
 import { festStep, festDrop } from './ch56_festival_set.js';
 import { createFlood, createSplash, waterDrag, fallenTree, fillTick, CREW } from './ch5_storm.js';
@@ -150,5 +150,5 @@ function festivalAmbient(E, dt, info) {
 }
 function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.openAt = null; }
 
-export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbient(E, dt, info); }
-export function ambientReset() { stormClose(); festivalReset(); }
+export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbient(E, dt, info); tickLingers(dt); }
+export function ambientReset() { clearLingers(); stormClose(); festivalReset(); }

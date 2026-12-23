@@ -878,8 +878,7 @@ function counter(k, P, title, id) {
   if (!k.get(id)) S.npc(id, { ...rel(P, 0, -1.2), h: P.h }, { look: 'driver' });
   return { y, stand: { ...rel(P, 0, 0.55), h: P.h + Math.PI }, top: (r = 0) => { const p = W(r, -0.5, 0.93); return { x: p[0], y: p[1], z: p[2] }; } };
 }
-// דיבור לאורך הקטע: הקבוצות שהשם שלהן מתחיל ב-road, לפי at שבנתונים (0..1 מהדרך)
-const road = (k, say, to) => k.driveTalk(Object.keys(say).filter((n) => n.startsWith('road')).map((n) => say[n]), to);
+// הדיבור בדרך בין התחנות של m27 — data/story/road.json
 const dayOnly = (E) => { const h = E.tod(); if (h < 7 || h > 17) { try { E.api('core').setTime(h > 17 ? 16.2 : 8.5); } catch { /* */ } } };
 const SUIT = { ...LOOKS.man, outfit: { top: 'suit', shirt: '#f4f4f2', main: '#1c1f25', trousers: '#1c1f25', trim: '#3a3f47', shoes: '#0f0d0c' } };
 
@@ -892,7 +891,7 @@ function m27Fuel(k) {
   return {
     enter() {
       dayOnly(E); go('go'); st.req = { vehicle: true };
-      talk('list'); road(k, say, P);
+      talk('list');
       const p = k.pos(), path = net.route(p, poi) || [];
       const r = path.length > 2 && runLengths(path)[path.length - 1] > 420 ? path : routeVia(E, [k.poi('gas_station_3'), poi]);
       lens = runLengths(r); L0 = lens[lens.length - 1];
@@ -962,8 +961,6 @@ function m27Turbo(k) {
   return {
     enter() {
       dayOnly(E); go('go'); st.req = { vehicle: true }; cargoHas(E, 1);
-      const r = net.nearest(P.x, P.z, { maxDist: 40 }) || P;
-      road(k, say, r);
     },
     interact() {
       if (T && T.press()) return true;
@@ -1029,7 +1026,6 @@ function m27Wheels(k) {
   return {
     enter() {
       dayOnly(E); go('go'); st.req = { vehicle: true }; cargoHas(E, 2);
-      road(k, say, ROLL.road);
     },
     interact() {
       if (st.phase !== 'catch' || !standing()) return false;
@@ -1101,7 +1097,6 @@ function m27Chassis(k) {
   return {
     enter() {
       dayOnly(E); go('go'); st.req = { vehicle: true }; cargoHas(E, 3);
-      road(k, say, PAD);
     },
     interact() { if (st.phase !== 'sign' || !hold || !hold.near()) return false; faceTo(k, PAD); return hold.press(); },
     tick(dt) {
@@ -1174,8 +1169,7 @@ const wheelRope = () => new THREE.CylinderGeometry(0.03, 0.03, 1, 6);
 
 // בחזרה למוסך (drive_to רגיל): הכול נראה ברכב, ושיחה בדרך
 function m27Home(k) {
-  const say = k.s.talk || {};
-  return { enter() { dayOnly(k.E); cargoHas(k.E, 4); road(k, say, () => k.st.tg); }, tick() { return k.st.tg && dist(k.pos(), k.st.tg) < 24 && k.pos().vid && k.pos().kmh > 9 ? 'hold' : undefined; } };
+  return { enter() { dayOnly(k.E); cargoHas(k.E, 4); }, tick() { return k.st.tg && dist(k.pos(), k.st.tg) < 24 && k.pos().vid && k.pos().kmh > 9 ? 'hold' : undefined; } };
 }
 
 // ---------- הבנייה ----------

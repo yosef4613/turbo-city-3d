@@ -382,24 +382,7 @@ function fisherman(k) {
 }
 
 // ================= שלב 1: בית החולים → המרינה =================
-// הודעת טקסט קצרה בטלפון (אין הקלטות חדשות כרגע). urgent — מוצגת גם בנסיעה
-const text = (k, who, t) => { try { k.E.api('ui').phoneMessage(who, t, { app: 'messages', mission: k.M.id, name: k.E.charName(who), urgent: true }); } catch { /* */ } };
-// דברים לאורך הדרך: [{ at: 0..1, say | msg | run }] לפי ההתקדמות אל היעד, אחד בכל פעם ובמרווח של 9 שניות לפחות
-function alongRoad(k, items, target) {
-  const L = items.slice(); let d0 = null, last = -99;
-  k.onTick(() => {
-    const p = k.E.pos(), tg = target();
-    if (!L.length || !tg || !p.vid) return;
-    const d = dist(p, tg);
-    if (d0 == null) d0 = Math.max(150, d);
-    const u = 1 - d / d0, q = L[0];
-    if (u < q.at || u > 0.93) return;
-    if (q.run) { L.shift(); q.run(); return; }
-    if (k.t - last < 9 || k.busy()) return;
-    L.shift(); last = k.t;
-    if (q.say) k.say(q.say, 'call'); else text(k, q.msg[0], q.msg[1]);
-  });
-}
+// השיחות שבדרך — data/story/road.json (m23.s1). כאן רק מה שרואים: הרוח, העץ, הים שקופץ על הטיילת
 // הרוח בנסיעה: עלים וניירות שעפים על פני הכביש סביב הרכב (קריאת ציור אחת)
 function windLeaves(k) {
   const n = 34, r = rand(55), m = new THREE.MeshStandardMaterial({ color: '#8d9a5c', roughness: 0.9, side: THREE.DoubleSide, emissive: '#3c4526', emissiveIntensity: 0.5 }), g = new THREE.PlaneGeometry(0.2, 0.13);
@@ -407,7 +390,7 @@ function windLeaves(k) {
   const L = Array.from({ length: n }, () => ({ x: r() * 60, y: r(), z: r() * 60, s: 0.7 + r() * 1.1, o: r() * 6 }));
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), mod = (a, b) => ((a % b) + b) % b;
   k.onFrame((dt, t) => {
-    const p = k.E.pos(); im.visible = !!p.vid;
+    const p = k.E.pos(); im.visible = !!p.vid && !k.dead;
     if (!im.visible) return;
     const y0 = p.y || 0;
     L.forEach((f, i) => {
@@ -434,14 +417,26 @@ function fallenTree(k, at) {
   k.onFrame((dt, t) => { w.forEach((h, i) => { h.material.opacity = (t * 1.6 + i * 0.5) % 1 < 0.45 ? 1 : 0.06; }); });
 }
 // הים מתנפץ על הרציף — כל שבע שניות, בדיוק: רואים את הגלים של שבתאי עוד לפני שעולים לסירה
-function quaySpray(k) {
-  const pts = [[921, 1227.6], [906, 1236.4], [893, 1227.4], [862, 1236.6], [914, 1236.8]], S = [], r = rand(7);
-  for (const [x, z] of pts) for (let i = 0; i < 3; i++) { const o = halo('#c9dbe0', 1, 0); o.material.blending = THREE.NormalBlending; k.add(o); S.push({ o, x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 1.2, d: r() * 0.5 + Math.abs(x - 900) * 0.006, h: 1.6 + r() * 1.8, s: 1.8 + r() * 1.6 }); }
+// בטיילת הדקלים: הגל עולה על המעקה ונשפך על הכביש, כל שבע שניות. מי שסופר עם שבתאי רואה שהוא צודק
+const PROM = [[935, 744], [898, 790], [868, 838], [858, 880], [872, 915], [905, 952], [944, 990], [968, 1052]];
+function promenadeSpray(k) {
+  const net = k.E.env().net, pts = [];
+  for (const [x, z] of PROM) {
+    const q = net.nearest(x, z, { maxDist: 60, filter: (e) => !e.bridge }); if (!q) continue;
+    // אל הצד של הים: המים הקרובים לכביש
+    for (const sd of [-1, 1]) { const w = (d) => ({ x: q.x + Math.cos(q.heading) * sd * d, z: q.z + Math.sin(q.heading) * sd * d }); if ([14, 22, 32, 44].some((d) => { const a = w(d); return k.E.isWater(a.x, a.z); })) { const a = w(9.5); pts.push([a.x, a.z]); break; } }
+  }
+  if (pts.length) quaySpray(k, pts, { big: 1.9, y: 0.4, near: 70, sound: () => { const p = k.E.pos(); return pts.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 55); } });
+}
+function quaySpray(k, pts = [[921, 1227.6], [906, 1236.4], [893, 1227.4], [862, 1236.6], [914, 1236.8]], o = {}) {
+  const S = [], r = rand(7), G = o.big || 1;
+  for (const [x, z] of pts) for (let i = 0; i < 3; i++) { const o = halo('#c9dbe0', 1, 0); o.material.blending = THREE.NormalBlending; k.add(o); S.push({ o, x: x + (r() - 0.5) * 3, z: z + (r() - 0.5) * 1.2, d: r() * 0.5 + Math.abs(x - 900) * 0.006, h: (1.6 + r() * 1.8) * (1 + (G - 1) * 0.5), s: (1.8 + r() * 1.6) * G, y: groundY(k.E, x, z) + (o.y || 0) }); }
   let n0 = -1;
   k.onFrame(() => {
+    if (o.near && !pts.some(([x, z]) => Math.hypot(x - k.E.pos().x, z - k.E.pos().z) < 220)) { for (const f of S) f.o.visible = false; return; }
     const c = k.E.clock(), ph = c % 7, n = Math.floor(c / 7);
-    if (n !== n0) { n0 = n; if (dist(k.E.pos(), BOAT) < 60) k.sound('splashBig'); }
-    for (const f of S) { const u = (ph - f.d) / 1.5, on = u > 0 && u < 1; f.o.visible = on; if (on) { f.o.position.set(f.x + u * 1.2, 0.6 + f.h * 4 * u * (1 - u) + 0.6, f.z); f.o.scale.setScalar(f.s * (0.5 + u)); f.o.material.opacity = 0.5 * (1 - u); } }
+    if (n !== n0) { n0 = n; if (o.sound ? o.sound() : dist(k.E.pos(), BOAT) < 60) k.sound('splashBig'); }
+    for (const f of S) { const u = (ph - f.d) / 1.5, on = u > 0 && u < 1; f.o.visible = on; if (on) { f.o.position.set(f.x + u * 1.2, (o.y != null ? f.y : 1.2) + f.h * 4 * u * (1 - u), f.z); f.o.scale.setScalar(f.s * (0.5 + u)); f.o.material.opacity = 0.5 * (1 - u); } }
   });
 }
 function coolerStage(k) {
@@ -453,7 +448,7 @@ function coolerStage(k) {
   const rope = cyl(0.025, 1, mat('#cbb27a', { r: 0.95, m: 0 })), hand = new THREE.Vector3(), bow = new THREE.Vector3();
   rope.visible = false;
   function rope3d() {
-    const n = dock && k.get('nahum'), o = dock && boatVid() && V.object3d(boatVid());
+    const n = dock && !k.dead && k.get('nahum'), o = n && boatVid() && V.object3d(boatVid());
     if (!n || !o) { rope.visible = false; return; }
     const p = rel({ x: n.x, z: n.z, h: n.heading }, 0.16, 0.3);
     hand.set(p.x, n.y + 1.02, p.z);
@@ -509,11 +504,6 @@ function coolerStage(k) {
       // עוצרים מול הרציף של נחום, לא ליד מועדון השייט
       { const r = E.api('world').nearestRoad(PARK.x, PARK.z, 40); if (r && st.drop && !r.bridge) st.drop = { ...st.drop, x: r.x, z: r.z }; }
       k.add(rope); k.onFrame(rope3d);
-      if (st.phase === 'go') alongRoad(k, [
-        { at: 0.12, msg: ['rivi', 'הרוקח מחכה לך בכניסה לבית החולים, עם צידנית ירוקה. התרופות חייבות להישאר בקור.'] },
-        { at: 0.45, msg: ['shmuel', 'האבא התקשר שוב. החום של הילד לא יורד. סע בזהירות, אבל סע.'] },
-        { at: 0.75, msg: ['nahum', 'הים היום לא צוחק. אני מכין לך את הסירה הכי עקשנית שלי.'] },
-      ], () => (st.phase === 'go' ? st.pick : null));
     },
     tick() {
       const p = E.pos(), pr = prop();
@@ -540,14 +530,7 @@ function coolerStage(k) {
           windLeaves(k);
           const t1 = on(0.5);
           if (t1) k.after(0.5, () => fallenTree(k, t1));
-          alongRoad(k, [
-            { at: 0.03, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
-            { at: 0.2, say: T.plan || [] },
-            { at: 0.36, msg: ['rivi', 'עץ נפל בדרך למרינה. הכבאים שם. תאט, ותעבור לידם.'] },
-            { at: 0.54, say: T.count || [] },
-            { at: 0.7, msg: ['shmuel', 'אני על הקו עם האבא. הילד שואל אם באמת מישהו בא מהים. אמרתי לו: יוסף.'] },
-            { at: 0.85, msg: ['shabtai', 'בדקתי שוב. שבע שניות, בדיוק. הגלים לא מאחרים.'] },
-          ], () => st.drop);
+          promenadeSpray(k);
         };
         if (p.vid && p.kmh > 6) { k.say(T.bridge || [], 'radio'); road(); } else bridgeShot(road);
       }
