@@ -138,7 +138,11 @@ export default function createPlayer() {
     raycast: (o, d, far) => {
       const r = ctx.api('city').raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, far);
       const hit = r && r.point && !(typeof r.id === 'string' && r.id.startsWith('vol:')) ? r : null;
-      const t = volumeAt(o.x, o.z, far + 1) ? volumeRay(o, d, far) : Infinity;
+      let t = volumeAt(o.x, o.z, far + 1) ? volumeRay(o, d, far) : Infinity;
+      // הבתים (home) לא נמצאים ברשת של העיר — שהמצלמה לא תיכנס לקירות שלהם (r4-gfx-inside2)
+      let H = null; try { H = ctx.api('home'); } catch (e) { /* */ }
+      const h = H && H.camHit ? H.camHit(o, d, Math.min(far, t, hit ? hit.distance : Infinity)) : null;
+      if (h != null) t = Math.min(t, h);
       if (t < Infinity && !(hit && hit.distance <= t)) return { point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t }, distance: t };
       return hit;
     },

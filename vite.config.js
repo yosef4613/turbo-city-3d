@@ -171,7 +171,7 @@ export default defineConfig({
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע, הגשר והטבלאות (villaspec, decks, light, resort) משותפים לצללית הרחוקה (city)
             { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west)/, priority: 6 },
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
-            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
+            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
             // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
@@ -190,6 +190,9 @@ export default defineConfig({
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
+            { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
+            { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
           ],
         },
       },
