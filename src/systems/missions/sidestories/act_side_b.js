@@ -318,16 +318,18 @@ const ss_train = {
 const ss_paint = {
   enter(M, s, st, E) {
     st.k = 0; st.at = E.place(s.at, 'road'); st.vid = E.ensureRole(M, s.role, E.shoulder(st.at, 2)); st.phase = 'go'; st.req = null;
-    if (s.mode !== 'fix') { st.L = makeProp('old_letters', {}); if (s.mode === 'paint') st.L.open(1); }
+    if (s.mode !== 'fix') { const l = [makeProp('old_letters', {}), makeProp('old_letters', {})]; st.L = { l, open: (k) => l.forEach((q) => q.open(k)), dispose: () => l.forEach((q) => q.dispose()) }; if (s.mode === 'paint') st.L.open(1); }
     ss_paint.hang(s, st, E);
   },
-  hang(s, st, E) { // האותיות על דופן ימין של הרכב
+  hang(s, st, E) { // האותיות על שתי הדפנות של הרכב
     if (!st.L) return; const o = V(E).object3d ? V(E).object3d(st.vid) : null; if (!o) return;
-    const sp = V(E).spec((E.vehicle(st.vid) || {}).type) || {}; o.add(st.L.group); st.L.group.position.set((sp.w || 1.85) / 2 + 0.03, 0.62, 0.35); st.L.group.rotation.y = Math.PI / 2; st.hung = o;
+    const sp = V(E).spec((E.vehicle(st.vid) || {}).type) || {}; st.L.l.forEach((q, i) => { const k = i ? -1 : 1; o.add(q.group); q.group.position.set(k * ((sp.w || 1.85) / 2 + 0.03), 0.62, 0.35); q.group.rotation.y = k * Math.PI / 2; }); st.hung = o;
   },
   save: (st) => ({ k: Math.round(st.k * 100) / 100 }),
   restore(M, s, st, E, q) { st.k = Math.min(0.9, (q && q.k) || 0); },
-  stand(st, E) { const v = E.vehicle(st.vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading), x = 1.75, z = 0.35; return { x: v.x + x * c - z * q, z: v.z + x * q + z * c, v }; },
+  stand(st, E) { const v = E.vehicle(st.vid); if (!v) return null; const c = Math.cos(v.heading), q = Math.sin(v.heading), z = 0.35, p = E.pos();
+    // הצד שיוסף קרוב אליו — צד אחד יכול להיות חסום בגרר או בקיר
+    const at = (x) => ({ x: v.x + x * c - z * q, z: v.z + x * q + z * c, v }), a = at(1.75), b = at(-1.75); return D(p, a) <= D(p, b) ? a : b; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'say') { if (st.cam) st.cam.tick(dt); return st.fin ? 'done' : null; }
     const w = ss_paint.stand(st, E); if (!w) { st.vid = E.ensureRole(M, s.role, E.shoulder(st.at, 2)); ss_paint.hang(s, st, E); return null; }

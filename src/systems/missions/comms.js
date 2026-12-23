@@ -126,7 +126,7 @@ export function createComms(env) {
     if (line.name && line.id) { const U = env.api('ui'); if (U && typeof U.lineName === 'function') U.lineName(line.id, line.name); }
     const from = (g.travel && g.travel.from && g.travel.from.line === line && g.travel.from.at) || 0; // המשך של שורה שנקטעה
     // שיחה שיוסף פותח: כרטיס השיחה מראה עם מי הוא מדבר, ולא "לקוח"
-    if (kind === 'call' && !g.started && who === 'yosef') { const o = g.rest.find((l) => l.char && l.char !== 'yosef'), U = env.api('ui'); if (o && U && typeof U.callWith === 'function') U.callWith(o.char); }
+    if (kind === 'call' && !g.started && who === 'yosef') { const o = g.rest.find((l) => l.char && l.char !== 'yosef'), U = env.api('ui'); if (o && U && typeof U.callWith === 'function') U.callWith(o.char, o.name || charName(o.char)); }
     const silentLine = mute(line, g);
     const sec = Math.max(0.3, lineTime(line, kind) - from);
     const cont = g.started; // לא השורה הראשונה של הקבוצה
