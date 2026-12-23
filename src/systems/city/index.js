@@ -18,7 +18,7 @@ import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
-import { createOcclusion, cellsOf } from './occlusion.js';
+import { createOcclusion, cellsOf, cellSet } from './occlusion.js';
 import { createStaticCull } from './static_cull.js';
 
 const TILE = 500;
@@ -691,7 +691,7 @@ export default function create() {
         if (wr[1] + wr[3] > 0) {
           tris += wr[1] / 3;
           t.wBox = rangeBox(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
-          t.wc = cellsOf(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3]));
+          t.wc = cellSet(cellsOf(W, Math.min(wr[0], wr[2]), Math.max(wr[0] + wr[1], wr[2] + wr[3])));
           const m = new THREE.Mesh(share(wAttr, [wr[0], wr[1]], t.wBox), mats.facade);
           m.name = `city-walls-${t.key}`;
           m.matrixAutoUpdate = false;
@@ -710,7 +710,7 @@ export default function create() {
         if (gr[1] > 0) {
           tris += gr[1] / 3;
           t.gBox = rangeBox(G, gr[0], gr[0] + gr[1]);
-          t.gc = cellsOf(G, gr[0], gr[0] + gr[1]);
+          t.gc = cellSet(cellsOf(G, gr[0], gr[0] + gr[1]));
           const m = new THREE.Mesh(share(gAttr, [gr[0], gr[1]], t.gBox), mats.ground);
           m.name = `city-ground-${t.key}`;
           m.matrixAutoUpdate = false;
@@ -1028,12 +1028,13 @@ export default function create() {
     if (!B) return null;
     for (const w of tileList) {
       if (!w.wc) continue;
-      for (let i = 0; i < w.wc.length; i += 5) {
-        const x0 = Math.max(w.wc[i] - 3, B.min.x), x1 = Math.min(w.wc[i + 1] + 3, B.max.x), z0 = Math.max(w.wc[i + 2] - 3, B.min.z), z1 = Math.min(w.wc[i + 3] + 3, B.max.z);
-        if (x0 < x1 && z0 < z1) out.push(x0, x1, z0, z1, Math.min(B.max.y, w.wc[i + 4] + 3));
+      const c = w.wc.c;
+      for (let i = 0; i < c.length; i += 5) {
+        const x0 = Math.max(c[i] - 3, B.min.x), x1 = Math.min(c[i + 1] + 3, B.max.x), z0 = Math.max(c[i + 2] - 3, B.min.z), z1 = Math.min(c[i + 3] + 3, B.max.z);
+        if (x0 < x1 && z0 < z1) out.push(x0, x1, z0, z1, Math.min(B.max.y, c[i + 4] + 3));
       }
     }
-    return (t.dc = Float32Array.from(out));
+    return (t.dc = cellSet(Float32Array.from(out)));
   }
   const _frm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _fs = new THREE.Sphere();
   function camFrustum(camObj) {

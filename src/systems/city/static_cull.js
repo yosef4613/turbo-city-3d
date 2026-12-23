@@ -6,7 +6,7 @@
 //  · עצמים נעים כבדים (dynamic): מטוסים, אוניות, רכבי שדה — לפי הכדור החוסם שלהם (לכל מופע), באותה בדיקה.
 // אף אחד מהבעלים של הרשתות לא צריך לדעת על זה: הן נאספות מהקבוצה של העיר, לפי הגאומטריה.
 import * as THREE from 'three';
-import { cellsOf } from './occlusion.js';
+import { cellsOf, cellSet } from './occlusion.js';
 import { createViewSlack } from '../../shared/view_wedge.js';
 
 const MIN_TRI = 40, SCAN = 90; // רק רשתות ששוות את הבדיקה; כל כמה פריימים מחפשים חדשות (שנבנו מאוחר)
@@ -66,7 +66,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); p[i * 3] = v.x; p[i * 3 + 1] = v.y; p[i * 3 + 2] = v.z; }
     const cells = cellsOf({ p }, 0, n - (n % 3));
     for (let i = 0; i < cells.length; i += 5) { cells[i] -= PAD; cells[i + 1] += PAD; cells[i + 2] -= PAD; cells[i + 3] += PAD; cells[i + 4] += PAD; }
-    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells, off: false });
+    list.push({ o, g, ver: src.version, m: Float64Array.from(o.matrixWorld.elements), cells: cellSet(cells), off: false });
     return queue.length > 0;
   }
   // רשת לא מאונדקסת שפזורה על העיר: המשולשים לפי תאים, ואינדקס דינמי של התאים שבתמונה

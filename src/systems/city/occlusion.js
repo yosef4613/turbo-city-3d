@@ -49,6 +49,13 @@ export function cellsOf(g, a, b) {
   return out;
 }
 
+// קבוצת תאים לבדיקה: התאים, התיבה של כולם (רוב האריחים נפסלים בה — מחוץ לטריז), והתא שנראה בפעם הקודמת (נבדק ראשון)
+export function cellSet(c) {
+  const b = [Infinity, -Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < c.length; i += 5) { b[0] = Math.min(b[0], c[i]); b[1] = Math.max(b[1], c[i + 1]); b[2] = Math.min(b[2], c[i + 2]); b[3] = Math.max(b[3], c[i + 3]); b[4] = Math.max(b[4], c[i + 4]); }
+  return { c, b: Float32Array.from(b), last: 0 };
+}
+
 // הקירות האנכיים של Geo (המרובעים של wall() / box()): מפה מנקודת ההתחלה → [{ax, az, bx, bz, nx, nz, iv: [[y0, y1], ...]}]
 const pk = (x, z) => Math.round(x * 100 + 1e6) * 4194304 + Math.round(z * 100 + 1e6); // נקודה בס"מ → מספר אחד (מפתחות מחרוזת — פי 3 זמן טעינה)
 const find = (l, bx, bz) => { if (l) for (let i = 0; i < l.length; i++) if (Math.abs(l[i].bx - bx) < 0.01 && Math.abs(l[i].bz - bz) < 0.01) return l[i]; return null; };
@@ -185,7 +192,7 @@ export function createOcclusion({ H }) {
     for (let i = 0; i < nW; i++) {
       const o = i * 7, mx = (W[o] + W[o + 2]) / 2 - px, mz = (W[o + 1] + W[o + 3]) / 2 - pz, lx = W[o + 2] - W[o], lz = W[o + 3] - W[o + 1];
       const L = Math.sqrt(lx * lx + lz * lz), d = Math.max(1, Math.sqrt(mx * mx + mz * mz) - L / 2 - MOVE);
-      if (d > REACH) continue;
+      if (d > REACH || L < d * 0.008) continue; // צר מעמודה אחת — לא יכול לחסום כלום
       near[nNear++] = i;
     }
     st.near = nNear;
@@ -257,9 +264,12 @@ export function createOcclusion({ H }) {
   }
 
   // האם כל התאים מוסתרים (או מחוץ לטריז הראייה)
-  function hidden(cells) {
-    if (!C[7] || !cells) return false;
-    for (let i = 0; i < cells.length; i += 5) if (seen(cells[i], cells[i + 1], cells[i + 2], cells[i + 3], cells[i + 4])) return false;
+  function hidden(set) {
+    if (!C[7] || !set) return false;
+    const c = set.c, b = set.b, l = set.last;
+    if (l < c.length && seen(c[l], c[l + 1], c[l + 2], c[l + 3], c[l + 4])) return false;
+    if (!seen(b[0], b[1], b[2], b[3], b[4])) return true;
+    for (let i = 0; i < c.length; i += 5) if (seen(c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4])) { set.last = i; return false; }
     return true;
   }
   function seen(x0, x1, z0, z1, y) {
