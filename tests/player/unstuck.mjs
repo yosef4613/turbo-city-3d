@@ -241,6 +241,9 @@ try {
         if (M.active()) M.abort();
         T.step(5);
         M.start(id, { force: true });
+        // שיחה פנים אל פנים מתחילה רק ברגל וליד הדמות
+        if (P.vehicle()) { P.exit(); T.step(60); }
+        { const a = M.active(), g = a && a.target; if (g && Number.isFinite(g.x)) { P.teleport(g.x + 1.6, g.z, 0); T.step(5); } }
         let talk = false;
         for (let i = 0; i < 60 && !talk; i++) { T.step(10); talk = !!(N.conversing && N.conversing()); }
         const locked = !P.controlEnabled();
