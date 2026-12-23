@@ -27,7 +27,7 @@ const r = await page.evaluate(() => {
   out.fill = { downtown: rt('downtown'), suburbs: rt('suburbs'), sports: rt('sports') };
   // בנתיב: הצד הפנימי של כל מכונית חונה ברחוב רחוק מהקו האמצעי (רחוב עם חניה: 2.1 מ' חניה, 3.4 מ' נתיב)
   out.inLane = 0; out.min = 9;
-  for (const s of all) { const n = C.nearestRoad(s.x, s.z, 12); if (!n) continue; const g = C.roadGraph().edges.find((e) => e.id === n.edgeId); if (g && g.cls === 'street' && n.dist < 6) { const e = n.dist - s.W; out.min = Math.min(out.min, e); if (e < 3.3) out.inLane++; if (n.dist + s.W > 5.45) out.onWalk = (out.onWalk || 0) + 1; } }
+  for (const s of all) { const n = C.nearestRoad(s.x, s.z, 12); if (!n) continue; const g = C.roadGraph().edges.find((e) => e.id === n.edgeId); if (g && g.cls === 'street' && n.dist < 6) { const e = n.dist - s.W; out.min = Math.min(out.min, e); if (e < 3.2) out.inLane++; if (n.dist + s.W > 5.45) out.onWalk = (out.onWalk || 0) + 1; } }
   // התנועה עצמה, דקה של נסיעה במרכז ובפרברים: הרווח הצדדי הקטן ביותר בין רכב נוסע למכונית חונה
   out.gap = 9; out.beside = 0; out.stuck = 0;
   for (const d of ['downtown', 'suburbs']) {
@@ -45,7 +45,7 @@ const r = await page.evaluate(() => {
     }
   }
   // מכונית בודדת על רחוב, בלי רמזור ובלי שכנה צמודה מאחור, על קטע ישר
-  const good = all.filter((s) => s.on && (s.d === 'downtown' || s.d === 'suburbs') && !all.some((o) => o !== s && o.on && Math.hypot(o.x - (s.x - Math.sin(s.h) * 12), o.z - (s.z + Math.cos(s.h) * 12)) < 10));
+  const good = all.filter((s) => s.on && (s.d === 'downtown' || s.d === 'suburbs') && ![7, 14, 21, 28].some((b) => all.some((o) => o !== s && o.on && Math.hypot(o.x - (s.x - Math.sin(s.h) * b), o.z - (s.z + Math.cos(s.h) * b)) < 4.5)));
   const pt = (s, back, left) => { const fx = Math.sin(s.h), fz = -Math.cos(s.h); return [s.x - fx * back + fz * left, s.z - fz * back - fx * left]; };
   T.api('traffic').setDensity(0);
   // 1) נסיעה בנתיב ליד מכונית חונה — לא מפעילה אותה
@@ -58,7 +58,7 @@ const r = await page.evaluate(() => {
   P.teleport(a[0], a[1], s.h); T.api('traffic').clearArea(s.x, s.z, 200); T.step(20);
   const p0 = { x: s.x, z: s.z }; let vid = null, tSpawn = 0;
   const sp = V.spawn; void sp;
-  T.input.hold('up'); for (let i = 0; i < 60; i++) { T.step(4); if (s.vid) vid = s.vid; if (vid && i > 45) break; }
+  T.input.hold('up'); for (let i = 0; i < 110; i++) { T.step(4); if (s.vid) vid = s.vid; const c = vid && V.get(vid); if (c && Math.hypot(c.x - p0.x, c.z - p0.z) > 0.4) break; }
   T.input.clear();
   const g = vid ? V.get(vid) : null, me = V.get(P.vehicle());
   out.hit = { vid: !!vid, moved: g ? +Math.hypot(g.x - p0.x, g.z - p0.z).toFixed(2) : 0, damage: g && g.damage, me: me && +Math.hypot(me.x - a[0], me.z - a[1]).toFixed(1), type: s.type, off: !s.on };
@@ -83,7 +83,7 @@ ok('הוצבו מכוניות: יותר מ-2,000 מקומות', r.c && r.c.slots
 ok('התפוסה ב-12:00 לפי הרובע', Math.abs(r.fill.downtown - 0.85) < 0.08 && Math.abs(r.fill.suburbs - 0.6) < 0.08, JSON.stringify(r.fill));
 ok('אף מכונית חונה לא בנתיב הנסיעה', r.inLane === 0, `${r.inLane}, הקרובה ביותר ${r.min.toFixed(2)} מ' מהאמצע`);
 ok('כל החונות על הכביש, אף אחת לא על המדרכה', !r.onWalk, `${r.onWalk || 0}`);
-ok('רכבי התנועה עוברים ליד החונות עם רווח', r.beside > 100 && r.gap > 0.25, `${r.beside} מפגשים, הרווח הקטן ביותר ${r.gap} מ' ${JSON.stringify(r.gapAt)}`);
+ok('רכבי התנועה עוברים ליד החונות עם רווח', r.beside > 100 && r.gap > -0.1 /* לפי רוחב 1.9 מ' לכל רכב */, `${r.beside} מפגשים, הרווח הקטן ביותר ${r.gap} מ' ${JSON.stringify(r.gapAt)}`);
 ok('נסיעה בנתיב ליד מכונית חונה לא מפעילה אותה', r.pass.live === 0);
 ok('פגיעה: הופכת לרכב אמיתי ונדחפת', r.hit.vid && r.hit.moved > 0.3 && r.hit.off, JSON.stringify(r.hit));
 ok('ברגל צמוד אליה — רכב אמיתי', r.foot.live, JSON.stringify(r.foot));

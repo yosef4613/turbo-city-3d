@@ -5,7 +5,7 @@
 // החיתוך בצמתים והחלוקה לנתיבים — באותן נוסחאות כמו הסימונים של city (קו העצירה נופל על הקו הלבן).
 
 import { drain } from '../../shared/slice.js';
-import { busStops, laneShift, parkSide } from '../../shared/parking.js';
+import { BAY_L, PARK_END, PARK_IN, busStops, laneShift, parkSide } from '../../shared/parking.js';
 
 const LANE_GEO = { highway: [0.7, 0.55], avenue: [0.2, 0.3] }; // [מרווח פנימי מקו האמצע, שוליים חיצוניים]
 const SW = (cls, d) => {
@@ -319,7 +319,7 @@ export function* buildNetSteps(world, opts = {}) {
     for (const [dirKey, n, other, sign] of [['F', q.nF, q.nB, 1], ['B', q.nB, q.nF, -1]]) {
       if (n <= 0) continue;
       const offs = tmpOff(q, n, other);
-      const park = n === 1 && other === 1 && parkSide(q.e, q.dist, sign); // שורת חניה בצד הזה — הנתיב זז לאמצע
+      const park = n === 1 && other === 1 && s1 - s0 > PARK_IN + PARK_END + BAY_L && parkSide(q.e, q.dist, sign); // שורת חניה בצד הזה — הנתיב זז לאמצע
       const gid = q.ei * 2 + (sign < 0 ? 1 : 0);
       const ids = [];
       for (let k = 0; k < n; k++) {
