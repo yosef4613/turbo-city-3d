@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
 import { REAL } from './real.js';
+import { markSceneLock, clearSceneLock } from '../../../shared/scene_lock.js';
 
 export const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -19,7 +20,9 @@ export const keyDown = (E, a) => { const I = typeof E.input === 'function' ? E.i
 const player = (E) => E.api('player');
 
 // ---------- שליטה ----------
-export function lockPlayer(E, on) { const P = player(E); if (P && P.setControlEnabled) P.setControlEnabled(!on); }
+// נעילה בכוונה: נרשמת לשלב הפעיל, כדי שהשומר של השחקן (rescue.js) לא ישחרר אותה באמצע סצנה
+const mark = (E) => { try { markSceneLock(E.api('missions').active()); } catch { /* */ } };
+export function lockPlayer(E, on) { if (on) mark(E); else clearSceneLock(); const P = player(E); if (P && P.setControlEnabled) P.setControlEnabled(!on); }
 export function faceTo(E, x, z) { const p = E.pos(); if (p.vid) return; try { player(E).teleport(p.x, p.z, headingOf(x - p.x, z - p.z)); } catch { /* */ } }
 
 // ---------- מצלמה בתנועה ----------
@@ -59,7 +62,7 @@ export function cine(on) {
 export function createCam(E, o = {}) {
   let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true;
   const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
-  const put = (s) => { if (!on) { on = true; if (!o.hud) cine(true); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
+  const put = (s) => { if (!on) { on = true; mark(E); if (!o.hud) cine(true); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
   const cur = () => {
     if (fn) return fn(T > 0 ? clamp(t / T) : t, t);
     if (!b) return a;
