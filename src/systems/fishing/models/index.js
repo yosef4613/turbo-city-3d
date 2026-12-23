@@ -128,7 +128,7 @@ export function createFx() {
   const dg = new THREE.BufferGeometry(), dp = new Float32Array(N * 3).fill(-999); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3).setUsage(THREE.DynamicDrawUsage));
   const dm = new THREE.PointsMaterial({ color: 0xeaf6fb, size: 0.055, transparent: true, opacity: 0.9, depthWrite: false }), drops = new THREE.Points(dg, dm); drops.frustumCulled = false;
   const rg = new THREE.RingGeometry(0.86, 1, 28); rg.rotateX(-Math.PI / 2);
-  const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false }), rings = new THREE.InstancedMesh(rg, rm, RN); rings.frustumCulled = false;
+  const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false }), rings = new THREE.InstancedMesh(rg, rm, RN); rings.frustumCulled = false;
   const D = Array.from({ length: N }, () => ({ t: 0, vx: 0, vy: 0, vz: 0, y0: 0 })), Q = Array.from({ length: RN }, () => ({ t: 9, life: 1, x: 0, y: 0, z: 0, s: 1 })), M = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   let di = 0, ri = 0; for (let i = 0; i < RN; i++) rings.setMatrixAt(i, HIDE);
   group.add(drops, rings);

@@ -1,10 +1,10 @@
 {
   "note": "עמדות הדיג מהחוף. dir — הכיוון אל המים (0 = צפון, עם השעון). zone — pier / rock / sand: משנה את סיכויי המינים כמו במשחק הקודם. boat — מגיעים רק בסירה. בריכת הדיג נוספת דרך api.addSpot (מכונה 86)",
   "spots": [
-    {"id":"marina_1","name":"מזח הדיג הצפוני","x":842,"z":1050,"dir":-1.5708,"water":"shore","zone":"pier","depth":5.8},
-    {"id":"marina_2","name":"המזח השני","x":842,"z":1095,"dir":-1.5708,"water":"shore","zone":"pier","depth":11},
-    {"id":"marina_3","name":"מזח המים העמוקים","x":842,"z":1140,"dir":-1.5708,"water":"shore","zone":"rock","depth":12.6},
-    {"id":"marina_4","name":"מזח המרינה","x":842,"z":1185,"dir":-1.5708,"water":"shore","zone":"pier","depth":8.1},
+    {"id":"marina_1","name":"מזח הדיג הצפוני","x":841,"z":1050,"dir":-1.5708,"water":"shore","zone":"pier","depth":5.8},
+    {"id":"marina_2","name":"המזח השני","x":841,"z":1095,"dir":-1.5708,"water":"shore","zone":"pier","depth":11},
+    {"id":"marina_3","name":"מזח המים העמוקים","x":841,"z":1140,"dir":-1.5708,"water":"shore","zone":"rock","depth":12.6},
+    {"id":"marina_4","name":"מזח המרינה","x":841,"z":1185,"dir":-1.5708,"water":"shore","zone":"pier","depth":8.1},
     {"id":"island_pier","name":"נמל הדייגים באי","x":563.6,"z":1784.4,"dir":0.7854,"water":"shore","zone":"rock","depth":3.5},
     {"id":"breakwater","name":"שובר הגלים","x":799,"z":1120,"dir":-1.5708,"water":"shore","zone":"rock","depth":14,"boat":true},
     {"id":"promenade","name":"חוף הטיילת","x":878,"z":1650,"dir":-1.5708,"water":"shore","zone":"sand","depth":3}
