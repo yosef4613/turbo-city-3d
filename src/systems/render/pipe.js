@@ -68,19 +68,27 @@ const TONE_FRAG = /* glsl */`
 #include <common>
 #include <tonemapping_pars_fragment>
 uniform sampler2D tSrc;
-uniform sampler2D tBloom;  // הפירמידה מרמה 1 (רבע רזולוציה) ומטה
-uniform sampler2D tBloom0; // הרמה הראשונה (חצי): נדגמת כאן, במקום עוד מעבר של 10 דגימות בחצי מסך
+uniform sampler2D tBloom;  // כל הפירמידה, בחצי רזולוציה (MIX)
 uniform float uBloom;
 uniform vec2 uVig;       // offset, darkness
 varying vec2 vUv;
 void main() {
 	vec3 c = min( max( texelFetch( tSrc, ivec2( gl_FragCoord.xy ), 0 ).rgb, vec3( 0.0 ) ), vec3( 6.0e4 ) );
-	vec3 b = mix( texture2D( tBloom0, vUv ).rgb, texture2D( tBloom, vUv ).rgb, 0.72 ) * uBloom;
+	vec3 b = texture2D( tBloom, vUv ).rgb * uBloom;
 	c = c + b - min( c * b, 1.0 ); // SCREEN
 	c = TONE( c );
 	c *= smoothstep( 0.8, uVig.x * 0.799, distance( vUv, vec2( 0.5 ) ) * ( uVig.y + uVig.x ) );
-	gl_FragColor = sRGBTransferOETF( vec4( c, 1.0 ) );
+	// sRGB בשורשים במקום pow: ההפרש מהנוסחה המדויקת עד 0.2 דרגה מתוך 255
+	vec3 s1 = sqrt( c ), s2 = sqrt( s1 ), s3 = sqrt( s2 );
+	gl_FragColor = vec4( mix( 0.662002687 * s1 + 0.684122060 * s2 - 0.323583601 * s3 - 0.0225411470 * c, c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) ), 1.0 );
 }
+`;
+// הרמה הראשונה (חצי) + שאר הפירמידה: 2 דגימות ברבע מהפיקסלים, במקום דגימה נוספת לכל פיקסל בטון
+const MIX = /* glsl */`
+uniform sampler2D tSrc;
+uniform sampler2D tBase;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4( mix( texelFetch( tBase, ivec2( gl_FragCoord.xy ), 0 ).rgb, texture2D( tSrc, vUv ).rgb, 0.72 ), 1.0 ); }
 `;
 
 // ההגדלה: אין הפרש בין פיקסלים שכנים (שמיים, כביש, קיר — רוב המסך) → דגימה ליניארית אחת.
@@ -187,10 +195,11 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
   const mFirst = mat('tc-bloom-first', DOWN, uDown(), { FIRST: '' });
   const mDown = mat('tc-bloom-down', DOWN, uDown());
   const mUp = mat('tc-bloom-up', UPS, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 0.72 } });
+  const mMix = mat('tc-bloom-mix', MIX, { tSrc: { value: ups[1].texture }, tBase: { value: downs[0].texture } });
   // התמונה המוגמרת לפני ההגדלה (8 ביט, כבר ב-sRGB)
   const ldrRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   ldrRT.texture.name = 'tc-ldr';
-  const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[1].texture }, tBloom0: { value: downs[0].texture }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
+  const uFin = { tSrc: { value: sceneRT.texture }, tBloom: { value: ups[0].texture }, uBloom: { value: 0.4 }, uVig: { value: new THREE.Vector2(0.32, 0.25) }, toneMappingExposure: { value: 1 } };
   // הטון שלנו (tone.js) יושב ב-CustomToneMapping של three (installTone) — אותה עקומה כמו ב-low וב-post.js
   const TONE = tone === 'agx' ? 'AgXToneMapping' : tone === 'aces' ? 'ACESFilmicToneMapping' : 'CustomToneMapping';
   // sabotage — ‏?pipefail=link|black|rect|throw: תקלה בכוונה, לבדיקת המעבר לצינור הישן (tests/perf/gpu/pipe_fallback.mjs)
@@ -204,7 +213,7 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
   let verified = false, fault = null; // fault נשמר: הציור הראשון הוא של הקומפילציה המוקדמת, שלא קוראת את התשובה
   function verify() {
     verified = true;
-    for (const m of [mFirst, mDown, mUp, mTone, mScale]) {
+    for (const m of [mFirst, mDown, mUp, mMix, mTone, mScale]) {
       const cp = renderer.properties.get(m).currentProgram;
       if (cp && cp.program && !gl.getProgramParameter(cp.program, gl.LINK_STATUS)) return 'שיידר לא נקשר: ' + m.name;
     }
@@ -251,6 +260,7 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
       mUp.uniforms.tSrc.value = src.texture; mUp.uniforms.tBase.value = downs[i].texture; mUp.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
       pass(mUp, ups[i]); src = ups[i];
     }
+    pass(mMix, ups[0]);
     uFin.toneMappingExposure.value = renderer.toneMappingExposure;
     // ברזולוציה מלאה — הטון ישר לקנבס
     if (sceneRT.width === outW && sceneRT.height === outH) pass(mTone, null); else { pass(mTone, ldrRT); pass(mScale, null); }
@@ -283,7 +293,7 @@ export function createPipe({ renderer, scene, camera, level = 'high', tone = 'tc
     dispose() {
       sceneRT.dispose(); if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();
       for (const t of downs.concat(ups, ldrRT)) t.dispose();
-      for (const m of [mFirst, mDown, mUp, mTone, mScale]) m.dispose();
+      for (const m of [mFirst, mDown, mUp, mMix, mTone, mScale]) m.dispose();
       tri.dispose();
     },
   };
