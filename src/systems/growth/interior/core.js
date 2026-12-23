@@ -319,7 +319,10 @@ export function createInteriors(ctx, places) {
     if (!p) return;
     pose.x = p.x; pose.z = p.z; pose.foot = call('player', 'mode') === 'foot';
     // הקירות של המתחם והסניף רשומים רק להתנגשות של רכבים: מי שברגל ונכנס לתוך קיר — חוזר לנקודה האחרונה שבחוץ
-    if (pose.foot) { if (call('growth', 'solidAt', p.x, p.z, 0.25)) { if (lastFree && Math.hypot(p.x - lastFree.x, p.z - lastFree.z) < 3) { call('player', 'teleport', lastFree.x, lastFree.z, p.heading); pose.x = lastFree.x; pose.z = lastFree.z; } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
+    if (pose.foot) { if (call('growth', 'solidAt', p.x, p.z, 0.25)) { if (lastFree && Math.hypot(p.x - lastFree.x, p.z - lastFree.z) < 3) { call('player', 'teleport', lastFree.x, lastFree.z, p.heading); pose.x = lastFree.x; pose.z = lastFree.z; } else {
+      // יצא מרכב אל תוך רכב חונה או קיר (אין נקודה פנויה קרובה) — למקום הפנוי הקרוב ביותר
+      out: for (let r = 0.5; r <= 5; r += 0.5) for (let k = 0; k < 12; k++) { const x = p.x + Math.sin(k * Math.PI / 6) * r, z = p.z + Math.cos(k * Math.PI / 6) * r; if (!call('growth', 'solidAt', x, z, 0.4)) { call('player', 'teleport', x, z, p.heading); pose.x = x; pose.z = z; break out; } }
+    } } else (lastFree || (lastFree = { x: 0, z: 0 })), lastFree.x = p.x, lastFree.z = p.z; }
     let best = null, bd = 1e9;
     for (const q of doorsOf(places())) {
       let d = Math.hypot(p.x - q.pl.door.x, p.z - q.pl.door.z);
