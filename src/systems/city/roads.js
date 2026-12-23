@@ -634,7 +634,7 @@ export function buildRoads(net, env) {
     else junction(j, E, gg, mg, env, signalHeads, ctx);
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
-  for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
   // (r4-gfx-streets) משולשי המדרכה ליד עצים ומעברי חצייה נשמרים (WK) — לגומות ולהנמכות (street/marks.js)
   ctx.WK = net.WK = new FootGrid(8);
   const want = new Set(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);
@@ -966,6 +966,9 @@ function emitMarks(ctx) {
 
 // (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_paint.js):
 // גרניט במרכז ובשדה התעופה, אבן משתלבת בפרברים, גלים בטיילת ובמרינה, אבן ירושלמית בעיר העתיקה
+// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — גם למכוניות החונות (street/parked.js)
+const PAINTED = new Set(['downtown', 'suburbs', 'marina']);
+export const blueCurb = (q, side) => (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist) && q.e.id % 3 !== 0 && hash1(q.e.id * 7 + side) < 0.6;
 const LANES = { highway: 6, avenue: 4, street: 2, lane: 2 };
 function paveStyle(q) {
   if (q.dist === 'oldtown') return 4;
@@ -1010,7 +1013,7 @@ function ribbon(q, g, env, ctx) {
   if (sw > 0) {
     const surf = q.alley ? K.STONE : (q.dist === 'oldtown' ? K.STONE : K.PAVERS);
     const sc = surf === K.STONE ? C.stone : C.pavers;
-    const paint = (q.e.cls === 'street' || q.e.cls === 'avenue') && (q.dist === 'downtown' || q.dist === 'suburbs' || q.dist === 'marina') ? 1 + (q.e.id % 3 === 0 ? 0 : 1) : 0;
+    const paint = (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist);
     for (const side of [-1, 1]) {
       for (let i = 0; i + 1 < rows.length; i++) {
         const a = rows[i], b = rows[i + 1];
@@ -1019,7 +1022,7 @@ function ribbon(q, g, env, ctx) {
         const oa = [ia[0] + a.rx * sw * side, ia[1] + a.rz * sw * side], ob = [ib[0] + b.rx * sw * side, ib[1] + b.rz * sw * side];
         // אבן שפה (הדופן) — צבועה לפעמים
         // (r4-gfx-streets: רציף ולא אקראי) אדום-לבן ליד הצמתים, כחול-לבן (חניה) באמצע חלק מהרחובות
-        const cp = !paint ? 0 : i < 2 || i > rows.length - 4 ? 1 : paint > 1 && hash1(q.e.id * 7 + side) < 0.6 ? 2 : 0;
+        const cp = !paint ? 0 : i < 2 || i > rows.length - 4 ? 1 : blueCurb(q, side) ? 2 : 0;
         // השפה החיצונית: ביבשה — לא שוקעת בקרקע; על הסיפון — בגובה הפנימית (ובקצה שמתחבר ליבשה — עוברת בהדרגה לכלל של היבשה)
         const gy = (r, P, y) => {
           const land = Math.max(y, env.H(P[0], P[1]) + ROAD_LIFT);

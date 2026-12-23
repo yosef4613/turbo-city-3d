@@ -83,7 +83,7 @@ const CASES = [
     shots: [['k.door', 0, 'open_0_door'], ['k.door', 1.1, 'open_1_door'], ['k.door', 2.6, 'open_2_door_reveal'], ['k.hatch', 1.4, 'open_3_hatch'], ['k.hatch', 3.0, 'open_4_hatch_reveal'], ['k.chest', 2.6, 'open_5_chest'], ['k.gate', 2.0, 'open_6_gate']] },
   { id: 'search', acts: null, near: 'old_town_market', steps: [
     { id: 'k.search', type: 'search', at: 'old_town_market', spots: ['crate', 'drawer', 'bin', 'sacks'], found: { kind: 'keys', label: 'המפתח' } }],
-    shots: [['k.search', 0, 'search_0'], ['k.search', 0.9, 'search_1_react'], ['k.search', 1.5, 'search_2_rummage'], ['found', 2.5, 'search_3_found']] },
+    shots: [['k.search', 0, 'search_0'], ['k.search', 0.9, 'search_1_react'], ['k.search', 1.5, 'search_2_rummage']] },
   { id: 'peek', acts: ['peek:null', 'peeked:null'], near: 'garage_turbo', steps: [
     { id: 'k.peek', type: 'peek', at: 'garage_turbo', look: 'gideon', seconds: 4, show: [{ char: 'guard1', look: 'worker' }] }],
     shots: [['k.peek', 0, 'peek_0'], ['k.peek', 1.5, 'peek_1_corner'], ['k.peek', 3.4, 'peek_2_view']] },
@@ -169,6 +169,7 @@ try {
       if (shots.some((x) => x[1] === 0)) { await frames(0.9); await snap(shots.find((x) => x[1] === 0)[2]); }
       await page.evaluate(() => window.__kit.press());
       for (const [, at, name] of shots.filter((x) => x[1] > 0)) { await frames(at - t); t = at; await snap(name); }
+      if (C.id === 'search' && !noShots) { await frames(2.45 - t); if ((await page.evaluate(() => window.__kit.acts())).some((x) => /^found/.test(x))) await snap('search_3_found'); }
       // עד שהשלב הפנימי נגמר
       const f = await page.evaluate(() => { const T = window.__TC3D, M = T.api('missions'); let n = 0; const o = []; while (n++ < 60 * 40 / 10) { T.step(10); const a = M.active(); if (!a) break; if (o[o.length - 1] !== a.objective) o.push(a.objective); if (/^F — /.test(a.objective) || a.target || a.need) break; } return { n, o }; });
       f.o.forEach((x) => objs.add(x));

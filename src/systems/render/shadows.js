@@ -363,8 +363,11 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     for (const l of csm.lights) {
       l.color.copy(color);
       l.intensity = intensity;
-      l.castShadow = enabled && intensity > 0.002;
+      // r4-stall-gc: castShadow קבוע. מספר אורות הצל הוא חלק ממפתח התוכנית של כל חומר מואר — קודם הוא כבה כשהאור כמעט אפס
+      // (בין השמש לירח), וכל החומרים התקמפלו מחדש פעמיים בכל שקיעה ובכל זריחה. באור אפס רק לא מציירים את המפה (dark)
+      l.castShadow = enabled;
     }
+    const dark = !(intensity > 0.002);
     const tight = q.tight && dbg !== '0';
     if (tight && dbg !== 'nofar') {
       // המרווח לכיוון האור: מטיל בגובה top מעל המקבל הנמוך ביותר (קרקע המצלמה פחות below), לאורך הקרן
@@ -376,6 +379,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     if (dbg !== '0') stabilize(turned);
     if (tight && dbg !== 'nofar') tighten();
     staggerCascades();
+    if (dark) for (const l of csm.lights) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = false; }
     // הבדיקה עצמה — בציור (onBeforeRender), כשהמופעים והמטריצות של הפריים כבר מעודכנים
     cullPending = dbg !== 'nocull' && ((tight && q.cascades === 1) || !!q.cull);
   }
@@ -487,7 +491,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   return {
     build, scan, update, updateFrustums, dispose,
     setPcf4,
-    setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled && l.intensity > 0.002; },
+    setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
     get csm() { return csm; },
     get level() { return q; },
     count: () => setup.size,

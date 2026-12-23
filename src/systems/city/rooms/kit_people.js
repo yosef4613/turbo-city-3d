@@ -3,12 +3,12 @@
 // ובין המבנים, ודמויות נוספות באותו מראה חולקות גאומטריה (שלד משלהן). נבנות מדורג, ומונפשות רק כשהחדר שלהן נראה.
 //
 // הגדרת דמות: { id, role, at: {x, z, yaw, sit?, lie?, y?} או [x, z, yaw], room, storey, do: 'stand'|'sit'|'type'|'talk'|'lie'|'point'|'watch',
-//   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
+//   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), char ('shmuel' — דמות סיפור מ-npc_looks.json), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
 import * as THREE from 'three';
 import * as SkelUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { occludable } from '../../../shared/interior_cam.js';
 
-let LIB = null, MAT = null;
+let LIB = null, MAT = null, LOOKS = null;
 const CACHE = new Map(); // מראה → הדמות המקורית (לא מוצגת; משכפלים ממנה)
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const rng = (s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -58,7 +58,7 @@ const wrap = (a) => { a %= 6.28318530718; return a > Math.PI ? a - 6.28318530718
 // צל מגע רך מתחת לדמות (שקיפות לפי קודקוד — בלי טקסטורה)
 function blobGeo() { const g = new THREE.CircleGeometry(0.46, 18).rotateX(-Math.PI / 2), n = g.attributes.position.count, c = new Float32Array(n * 4); c[3] = 1; g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g; }
 
-export function createPeople({ plan, groups, layer, nav, walker, quality, extraMeshes }) {
+export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, extraMeshes }) {
   const rand = rng(plan.storeys.length * 101 + 7); // זרם משלנו — לא נוגעים באקראיות של המשחק
   const list = [], S1 = 1 / 60, blobs = new THREE.InstancedMesh(blobGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), 48);
   blobs.name = 'rooms-blobs'; blobs.frustumCulled = false; blobs.count = 0; blobs.renderOrder = 1; blobs.material.fog = false; blobs.layers.set(layer); extraMeshes.push(blobs);
@@ -66,6 +66,7 @@ export function createPeople({ plan, groups, layer, nav, walker, quality, extraM
   function norm(d) { const a = Array.isArray(d.at) ? { x: d.at[0], z: d.at[1], yaw: d.at[2] || 0 } : d.at || (d.roam && toP(d.roam[0])); const room = d.room || null, si = d.storey ?? (room && plan.roomOf.get(room) ? plan.roomOf.get(room).storey.i : 0); return { d, at: a, si, room }; }
   const toP = (q) => (Array.isArray(q) ? { x: q[0], z: q[1], yaw: q[2], do: q[3] } : q);
   async function make(d) {
+    if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
     const L = await lib(), n = norm(d), v = d.v ?? 0, key = d.look ? 'look:' + (d.look.id || d.id) : (d.role || 'visitor') + ':' + v;
     let src = CACHE.get(key);
     if (!src) { const look = d.look || lookOf(d.role || 'visitor', v); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
