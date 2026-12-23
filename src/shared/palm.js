@@ -201,6 +201,11 @@ export function addPalm(world) {
   ];
   if (Array.isArray(world.poi)) for (const p of add) if (!world.poi.some((q) => q.id === p.id)) world.poi.push(p);
   if (world.water) world.water.palm = PALM_POLYS;
+  // ראש הגשר בחוף הצפוני: בניין אחד ושני דקלים עמדו בדיוק בתוואי — זזים הצידה (המזהים והמספרים של העולם נשארים)
+  const near = (x, z, p, r) => Math.hypot(p[0] - x, p[1] - z) < r;
+  const hb = (world.buildings || []).find((b) => b && b.poly && b.poly.length === 4 && near(541.9, 409.4, b.poly[0], 1) && near(520.1, 398.9, b.poly[1], 1));
+  if (hb) hb.poly = [[546.4, 411.6], [534.5, 405.8], [542.7, 388.9], [554.5, 394.7]];
+  if (world.props && Array.isArray(world.props.trees)) for (const [x, z, nx, nz] of [[513.1, 384.4, 505.5, 383], [522.1, 381.2, 535, 386.5]]) { const i = world.props.trees.findIndex((t) => near(x, z, t, 0.6)); if (i >= 0) world.props.trees[i] = [nx, nz, world.props.trees[i][2]]; }
   // הצמחייה, הפנסים והרכבים החונים — במערכות הרגילות של העיר (עצים עם רמות פירוט, פנסים שמאירים את הכביש, תנועה)
   const pl = palmPlan();
   if (world.props) {
@@ -270,8 +275,10 @@ export function palmPlan() {
   for (let a = -PALM.RA + 9, k = 0; a < PALM.RA - 9; a += 2.6, k++) {
     if (Math.abs(a) < 9) continue;
     const c = Math.cos(a * DEG), q = Math.sin(a * DEG);
-    if (k % 5 === 2) { const sd = (k / 5) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
+    if (k % 3 === 2) { const sd = (k / 3) % 2 < 1 ? 1 : -1, r = PALM.R + 6.9 * sd; lamps.push([r * c, r * q, -c * sd, -q * sd]); } else for (const o of [k % 2 ? 11 : 9.6, k % 2 ? -11 : -9.6]) trees.push([(PALM.R + o) * c, (PALM.R + o) * q]);
   }
+  // ליד הצומת של המלון ובקצות הטבעת — בלי קטעים חשוכים
+  for (const a of [5.5, PALM.RA - 7]) for (const sg of [1, -1]) { const c = Math.cos(a * DEG), q = Math.sin(a * DEG) * sg, r = PALM.R - 6.9; if (!lamps.some((t) => Math.hypot(t[0] - r * c, t[1] - r * q) < 16)) lamps.push([r * c, r * q, c, q]); }
   PLAN = { lots, docks, lamps, trees, parked, roads };
   return PLAN;
 }
