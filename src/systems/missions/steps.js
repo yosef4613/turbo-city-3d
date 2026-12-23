@@ -207,6 +207,7 @@ const deliver = {
 
 // ---------- מירוץ (גם דריפט) ----------
 const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
+const RACE_LOST = new Map(); // שלב → כמה פעמים הפסידו בו ברצף (רק מירוצי חובה)
 const race = {
   travel(M, s, st, E) {
     if (st.phase !== 'gather' || !st.start) return false;
@@ -326,7 +327,8 @@ const race = {
       const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
       st.result = { place: finishedBefore + 1, time: tt };
       E.emit('race:finished', { id: s.raceId || M.id, place: st.result.place, time: Math.round(tt * 100) / 100 });
-      if (s.mustWin && st.result.place > 1) return { fail: 'race' };
+      if (s.mustWin && st.result.place > 1) { RACE_LOST.set(s.id, (RACE_LOST.get(s.id) || 0) + 1); return { fail: 'race' }; }
+      RACE_LOST.delete(s.id);
       if (s.timeTarget && tt > s.timeTarget) return { fail: 'slow' };
       return 'done';
     }
@@ -348,7 +350,8 @@ const race = {
       const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
-      const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
+      // הפסידו במירוץ חובה — בניסיון הבא היריב איטי ב-7% (עד שלוש פעמים): הסיפור לא נעצר על מירוץ
+      const base = (st.boat ? 13 + skill * 10 : 21 + skill * 20) * (s.mustWin ? 1 - 0.07 * Math.min(3, RACE_LOST.get(s.id) || 0) : 1);
       st.rivals.push({ vid, skill, base, drv: createDriver(st.full, { speed: base }), finished: null, label: rv.label || (rv.char ? E.charName(rv.char) : 'יריב'), own: !E.isTrafficAi(vid) });
     });
     if (st.rivals.length) for (const r of st.rivals) V.setControls(r.vid, { brake: 1 });
@@ -370,7 +373,14 @@ const race = {
     } else {
       // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
       const gap = r.drv.progress() - ps;
-      const k = gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
+      // בסירה המהירות של השחקן בגלים היא כ-15 מ'/שנ' (vmax 21): יריב שמוביל ב-90 מ' ונוסע 15.5 לא נתפס אף פעם, ולכן שם הוא מאט יותר.
+      // הסף: מתי היריב מאט. סף קבוע של 25 מ' לפנים היה משאיר אותו תמיד 25 מ' לפנים, גם בקו הסיום. במירוץ חובה הסף יורד
+      // בשליש האחרון עד קצת מאחורי השחקן, ומי שכבר הפסיד — כך לכל האורך: המירוץ צמוד, ומי שנוהג נקי עוקף
+      const lost = s.mustWin ? RACE_LOST.get(s.id) || 0 : 0, total = st.lens[st.lens.length - 1] || 1;
+      const late = Math.max(0, Math.min(1, (ps / total - 0.6) / 0.2)), edge = lost ? -14 : 25 - 39 * late;
+      // מי שכבר הפסיד ואיבד רגע בפנייה האחרונה: יריב שמוביל ב-40 מ' חייב להיות איטי בבירור מ-14 מ'/שנ', אחרת לא מדביקים אותו עד הקו
+      const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? (lost ? 0.62 : 0.7) : lost && gap > 15 ? 0.68 : 0.8)
+        : gap > 220 ? 0.75 : gap > 90 ? 0.86 : lost && gap > edge ? 0.88 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
       const out = r.drv.control(v, dt, r.base * k);
       E.api('vehicles').setControls(r.vid, out.controls);
       if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);
