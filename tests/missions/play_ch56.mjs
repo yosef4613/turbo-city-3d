@@ -243,7 +243,8 @@ async function play(id) {
       // לא כל פעולה של המשימה זמינה עכשיו (when): ניגשים לכל אחת בתורה, ולוחצים F רק כשהיא זו שמופיעה על המסך
       let hit = false;
       for (const q of rm.list) { if (rm.near !== q.id) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0, q.storey), q); await run(20); } if ((await ev(() => window.__TC3D.api('city').rooms().near())) === q.id) { await tap('action'); await run(25); hit = true; break; } }
-      if (!hit) await run(30);
+      if (!hit && /צא מ/.test(s.obj || a.objective)) { await ev(() => window.__TC3D.api('city').rooms().exit()); await run(90); } // יוצאים (בלי ללכת עד הדלת — ההליכה בחדרים נבדקת ב-tests/city)
+      else if (!hit) await run(30);
       await page.waitForTimeout(30);
       continue;
     }
