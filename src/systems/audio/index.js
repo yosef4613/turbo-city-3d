@@ -66,7 +66,7 @@ export default function create() {
   let lastCall = -1e9, planeSrc = null, planeLook = -1e9, progressRead = false;
   let station = 'kol_turbo', stationList = FB_STATIONS.map((s) => ({ ...s, titles: [] })), hostEvery = [1, 3];
   let composerList = FB_COMPOSERS.map((s) => ({ ...s, titles: [] }));   // התחנות של המלחין (radio.js): קול טורבו, והגיבויים klasi→classic, simcha
-  let mode = 'play', driving = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
+  let mode = 'play', driving = false, room = false, hornDown = false, weather = 'clear', wanted = 0, frameAcc = 0, lisAcc = 0, activeAcc = 0;
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
   const placed = new Map(); // placeMusic: ידית → { g, player }
@@ -171,14 +171,21 @@ export default function create() {
     if (!A) return;
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
   }
+  /* המנוע (player) ורעשי העיר (env) לפי המצב; בדיבור במשחק הם יורדים ברכות כ-5–6 dB, שהקול ייצא מעל המנוע (ביקורת שמע, סבב 4) */
+  const SPEECH_DUCK = { player: 0.55, env: 0.5 };
+  function subLevels() {
+    if (!A) return;
+    const paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene', talk = speakOn && mode === 'play';
+    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : talk ? SPEECH_DUCK.player : 1, talk ? 0.15 : 0.4);
+    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1) * quietK, talk ? 0.15 : 0.4);
+  }
   function applyMode() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
-    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : 1, 0.15);
-    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : 1) * quietK, 0.25);
+    subLevels();
     A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
   }
-  /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — לכל אורך המבזק */
+  /* דיבור → המוזיקה, העיר והמנוע יורדים; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {
     speakOn = !!on;
     for (const c of ytAll()) c.setDuck(on || flashOn);              // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
@@ -188,7 +195,7 @@ export default function create() {
     // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
     const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
     A.duckG.gain.setTargetAtTime(talkItem ? 0.02 : flashOn || on ? 0.28 : 1, t, on || flashOn ? 0.15 : 0.6);   // המוזיקה נשמעת מתחת לדיבור ולא נעלמת (סבב 4)
-    A.S.subLevel('env', on && mode === 'play' ? 0.7 * quietK : mode === 'play' ? quietK : A.S.sub.env.gain.value, 0.3);
+    subLevels();
   }
 
   /* ---------- טיימר: הרדיו והקולות (בלי api של מערכות אחרות) ---------- */
@@ -335,6 +342,7 @@ export default function create() {
   function ktNow() { try { if (kt) kt.tick(0); if (talks) talks.tick(); } catch (e) { warn(e); } }
   /* השחקן ברכב — לפי player (גם בלי הקשר שמע ובלי frame) */
   function inCar() {
+    if (room) return true;                                         // בחדר עם רמקול (roomRadio) — כמו ברכב
     try { const m = P().mode ? P().mode() : null; if (m) return m === 'drive'; } catch (e) { /* player בגיבוי */ }
     return driving;
   }
@@ -499,7 +507,7 @@ export default function create() {
   }
 
   /* הרדיו נשמע: ברכב, ברצף הבדיקה, ובקטע מצולם (סרט הפתיחה — המוזיקה של הסרט) */
-  const radioOn = () => driving || demoMode || mode === 'cutscene';
+  const radioOn = () => driving || room || demoMode || mode === 'cutscene';
   /* המלחין נשמע: כמו radioOn, חוץ מ"קול טורבו" במצב פודקאסטים (שם — kolturbo.js) */
   const radioLive = () => radioOn() && !(kt && kt.mutes());
   /* "קול טורבו" נשמעת: ברכב, במצב משחק, התחנה הנוכחית */
@@ -562,7 +570,7 @@ export default function create() {
     },
     stop(handle) { loops.delete(handle); },
     /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
-    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') A.S.subLevel('env', quietK * (speakOn ? 0.7 : 1), 0.8); return quietK; },
+    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
      *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {
@@ -585,6 +593,18 @@ export default function create() {
     /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */
     /** הקופסה השחורה (core/blackbox_audio.js): הקשר השמע עצמו, או null */
     context: () => (A ? A.ac : null),
+    /** רדיו בחדר (אולפן קול טורבו — מכונה 63): true — התחנה נשמעת גם ברגל, כמו מרמקול; false ביציאה מהמבנה */
+    roomRadio(on) {
+      on = !!on; if (on === room) return;
+      room = on;
+      if (radio) radio.setActive(radioLive());
+      choirEnv(); ktNow();
+    },
+    /** האם "קול טורבו" באמת נשמעת עכשיו (נורת "בשידור") */
+    onAir() {
+      if (!A || A.ac.state !== 'running' || !ktListening()) return false;
+      return kt && kt.owns() ? kt.state().phase !== 'idle' : !!(radio && radio.active && radio.station === 'kol_turbo' && radio.nowPlaying());
+    },
     ctxState: () => (A ? A.ac.state : unlockTried ? 'unavailable' : 'none'),
     /** טעינה מוקדמת של שורות מוקלטות (מפתחות) → Promise כשהן מפוענחות; lineReady — שורה מוכנה לניגון מיד; line — {char, text} */
     preload: (keys) => (voices ? voices.preload(keys) : Promise.resolve(false)),
@@ -832,7 +852,7 @@ export default function create() {
       out.mixer = { voices: mx.voices, loops: mx.loops, peak: mx.peak, dropped: mx.dropped, errs: mx.errs };
       out.level = levels();
       out.health = health.state();
-      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, lateMs: s.lateMs, gaps: s.gaps, gapMs: s.gapMs, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
+      out.radio = (() => { const s = radio.stats(); return { renders: s.renders, renderMs: Math.round(s.renderMs / Math.max(1, s.renders)), schedMs: Math.round(s.schedMs / Math.max(1, s.renders)), maxSliceMs: r2(s.maxSliceMs), starved: s.starved, late: s.late, lateMs: s.lateMs, repeats: s.repeats, gaps: s.gaps, gapMs: s.gapMs, chunks: s.chunks, songs: s.songs, jingles: s.jingles }; })();
       out.duck = r2(A.duckG.gain.value);                           // המלחין: 1 — מלא, 0.28 — מתחת לדיבור
       out.engines = cars.stats();
       out.amb = amb.state();

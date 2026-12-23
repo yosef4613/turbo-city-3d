@@ -23,38 +23,40 @@ export function ext(K) {
   let E = EX.get(K); if (E) return E;
   const id = K.stage + K.place + ':'; // רמה שכבר נבנתה בכניסה קודמת: הצורות העדינות נלקחות מהמטמון (הבנייה דטרמיניסטית)
   const lv = new Map(), get = (n) => { let L = lv.get(n); if (!L) { const c = SAVED.get(id + n); lv.set(n, L = { n, cache: c || null, G: c ? NONE : FREE.pop() || new Geo(24000) }); L.G.count = 0; } return L; };
-  const level = K.level, finish = K.finish, stats = K.stats;
+  const level = K.level, finish = K.finishSteps, stats = K.stats;
   let tris = 0;
   E = { cur: get(0), dy: 0, fold: false };
   EX.set(K, E); manN = 0;
   K.level = (n) => { level(n); E.cur = get(n); return K; };
   K.stats = () => { const s = stats(); s.tris += Math.round(tris); return s; };
-  K.finish = () => {
+  K.finishSteps = function* (tod) {
     for (const L of lv.values()) {
       level(L.n);
       const probe = K.moving(new THREE.Object3D(), NOP), g = probe.parent; g.remove(probe);
       mergeGlass(g);
       if (E.fold) tris += foldMoving(K, g);
-      if (!L.cache && L.G.count) { L.cache = L.G.build(true); bounds(L.cache); SAVED.set(id + L.n, L.cache); }
+      if (!L.cache && L.G.count) { L.cache = yield* L.G.buildSteps(); bounds(L.cache); SAVED.set(id + L.n, L.cache); }
       if (L.G !== NONE) { L.G.count = 0; if (FREE.length < 2) FREE.push(L.G); }
       if (L.cache) { const q = new THREE.BufferGeometry(); for (const k in L.cache.attributes) { const t = L.cache.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(t.array, t.itemSize, t.normalized)); } q.boundingSphere = L.cache.boundingSphere.clone(); q.boundingBox = L.cache.boundingBox.clone(); tris += q.attributes.position.count / 3; const m = new THREE.Mesh(q, STUB); m.name = 'garage-ext-' + L.n; g.add(m); }
+      yield;
     }
     level(0);
-    const root = finish();
+    const root = yield* finish(tod);
     // רמה רחבה (האולם — 76 מ'): מחלקים את הרשתות לפרוסות לאורך x, כדי שמה שמחוץ למבט לא יצויר
-    for (const L of lv.values()) if (L.slice) root.traverse((g) => { if (g.name === 'level-' + L.n) for (const m of [...g.children]) if (m.isMesh && /^garage-(surf|ext)-/.test(m.name)) slice(g, m); });
+    for (const L of lv.values()) if (L.slice) for (const g of root.children.filter((o) => o.name === 'level-' + L.n)) for (const m of [...g.children]) if (m.isMesh && /^garage-(surf|ext)-/.test(m.name)) { yield* slice(g, m); yield; }
+    yield;
     return root;
   };
   return E;
 }
 const CUTS = new WeakMap(); // הפרוסות של רשת שמורה (המפתח — מערך המיקומים שלה)
-function slice(g, m) {
+function* slice(g, m) {
   const G = m.geometry, pa = G.attributes.position.array, names = Object.keys(G.attributes); let cut = CUTS.get(pa);
   if (!cut) {
     const b = G.boundingBox, x0 = b.min.x, w = b.max.x - x0, n = Math.max(2, Math.min(5, Math.round(w / 16))), T = pa.length / 9, id = new Uint8Array(T), cnt = new Uint32Array(n + 1); cut = [];
     for (let t = 0; t < T; t++) { const i = t * 9, a = pa[i], c = pa[i + 3], d = pa[i + 6], q = Math.max(a, c, d) - Math.min(a, c, d) > 12 ? n : Math.max(0, Math.min(n - 1, Math.floor(((a + c + d) / 3 - x0) / w * n))); id[t] = q; cnt[q]++; } // משטחים גדולים (רצפה, קורות) — רשת אחרונה
     const out = Array.from({ length: n + 1 }, () => []);
-    for (const nm of names) { const at = G.attributes[nm], s = at.itemSize * 3, A = at.array, O = Array.from(cnt, (c) => new A.constructor(c * s)), J = new Uint32Array(n + 1); for (let t = 0, i = 0; t < T; t++) { const o = O[id[t]]; let j = J[id[t]]; for (let e = 0; e < s; e++) o[j++] = A[i++]; J[id[t]] = j; } O.forEach((o, k) => out[k].push([nm, o, at.itemSize, at.normalized])); }
+    for (const nm of names) { const at = G.attributes[nm], s = at.itemSize * 3, A = at.array, O = Array.from(cnt, (c) => new A.constructor(c * s)), J = new Uint32Array(n + 1); for (let t = 0, i = 0; t < T; t++) { const o = O[id[t]]; let j = J[id[t]]; for (let e = 0; e < s; e++) o[j++] = A[i++]; J[id[t]] = j; } O.forEach((o, k) => out[k].push([nm, o, at.itemSize, at.normalized])); yield; }
     out.forEach((L, k) => { if (cnt[k]) cut.push({ L, last: k === n, k }); }); CUTS.set(pa, cut);
   }
   for (const { L, last, k } of cut) { const H = new THREE.BufferGeometry(); for (const [nm, o, s, nz] of L) H.setAttribute(nm, new THREE.BufferAttribute(o, s, nz)); bounds(H); const q = new THREE.Mesh(H, m.material); q.renderOrder = m.renderOrder + (last ? 0.5 : 0); q.name = m.name + '-' + k; g.add(q); }

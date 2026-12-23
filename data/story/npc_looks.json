@@ -39,8 +39,8 @@
    "beard": { "style": "stubble", "color": "#1d1611" },
    "glasses": null,
    "face": { "jaw": 0.98, "nose": "straight", "cheeks": 0.3, "wrinkles": 0.0 },
-   "outfit": { "top": "sport_jacket", "shirt": "#f2f2ee", "main": "#c8312b", "trousers": "#2a3242", "trim": "#f1f1ee", "shoes": "#efefea" },
-   "accessories": [],
+   "outfit": { "top": "sport_jacket", "shirt": "#f2f2ee", "main": "#c8312b", "trousers": "#2a3242", "trim": "#f1f1ee", "shoes": "#efefea", "kippah": "#1f2a44" },
+   "accessories": ["kippah"],
    "anim": { "posture": 0.0, "energy": 1.0, "gesture": "lively" },
    "scene": { "poi": "promenade", "offset": [3, 5], "face": "poi", "pose": "stand", "prop": null }
   },
@@ -82,7 +82,7 @@
    "glasses": null,
    "face": { "jaw": 1.08, "nose": "hook", "cheeks": 0.1, "wrinkles": 0.3 },
    "outfit": { "top": "suit", "shirt": "#f4f4f2", "main": "#23272e", "trousers": "#23272e", "trim": "#6e1f2b", "shoes": "#0f0d0c" },
-   "accessories": ["tie", "pocket_square", "watch"],
+   "accessories": ["tie", "pocket_square", "watch", "kippah"],
    "anim": { "posture": 0.0, "energy": 0.45, "gesture": "smooth" },
    "scene": { "poi": "mega_motors", "offset": [2, 7], "face": "poi", "pose": "stand", "prop": null }
   },
@@ -137,7 +137,7 @@
    "beard": { "style": "none", "color": "#3b2a1c" },
    "glasses": null,
    "face": { "jaw": 0.92, "nose": "straight", "cheeks": 0.4, "wrinkles": 0.0 },
-   "outfit": { "top": "overalls", "shirt": "#e9e4d8", "main": "#5d6b45", "trousers": "#5d6b45", "trim": "#434e31", "shoes": "#3a2a1e" },
+   "outfit": { "top": "overalls", "shirt": "#e9e4d8", "main": "#5d6b45", "trousers": "#5d6b45", "trim": "#434e31", "shoes": "#3a2a1e", "kippah": "#2b57a0" },
    "accessories": ["wrench", "kippah", "peyot"],
    "anim": { "posture": 0.0, "energy": 0.8, "gesture": "eager" },
    "scene": { "poi": "garage_turbo", "offset": [6, 4], "face": "poi", "pose": "stand", "prop": null }

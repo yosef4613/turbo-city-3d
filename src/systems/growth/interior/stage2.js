@@ -12,9 +12,10 @@ import * as Q from './props23.js';
 
 const HP = Math.PI / 2;
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) { // yield — נשימה בין חלק לחלק (core/interior_loader.js)
   const museum = !!opt.museum;
   K.outside(9, -10, 140);
+  yield;
   // ===== המוסך הישן, משופץ: אפוקסי, חיפוי אריחים כחול, תקרת פח גלי עם קורות פלדה, תעלת אוויר וצנרת =====
   const X0 = -10.8, X1 = 10.8, Z0 = 0.25, Z1 = 17.6, H = 6.2, RX0 = 7.4, RZ1 = 4.6;
   K.room(X0, Z0, X1, Z1, H, {
@@ -37,6 +38,7 @@ export async function build(K, opt = {}) {
   for (const xc of [-4.8, 4.8]) { K.box(xc - 2.5, 0.004, 8.6, 0.1, 16, 0.006, '#e8c020', { mat: 'paint', noAO: true }); K.box(xc + 2.5, 0.004, 8.6, 0.1, 16, 0.006, '#e8c020', { mat: 'paint', noAO: true }); K.stain(xc + 0.4, 6.2, 1.0, 0.35); K.stain(xc - 0.9, 3.4, 0.6, 0.3); }
   K.sign(0, 3.3, Z1 - 0.05, 6.4, 1.2, K.text('צוות טורבו · מוסך ושירות', { bg: '#0a141d', frame: '#62C8F4' }), FACE.door, [0.7, 0.8], 1024);
   K.box(0, 3.15, Z1 - 0.04, 6.6, 0.04, 0.08, '#62C8F4', { glow: true }); K.box(0, 4.55, Z1 - 0.04, 6.6, 0.04, 0.08, '#62C8F4', { glow: true });
+  yield;
   // תא 1 (המוסך הישן): מתקן הרמה עם רכב, או במוזיאון — הטנדר הכחול בתצוגה
   if (museum) {
     K.car(-4.8, 8, 0, '#2f6fb0', { kind: 'pickup', old: true });
@@ -46,6 +48,7 @@ export async function build(K, opt = {}) {
     K.sign(-4.8, 0.9, 4.6, 1.6, 0.8, K.text('הטנדר של סבא\nכאן נולד צוות טורבו', { bg: '#5a3a22', fg: '#f3d48a', frame: '#d9a55a' }), FACE.door, [0.5, 0.6], 512);
     K.part('museum');
   } else { K.lift(-4.8, 8, 0, '#c8312b', 1.6, 26); Q.trolley(K, -7.8, 9.4, -HP); }
+  yield;
   // תא 2: רכב מפורק על מגבהים — בלי גלגלים, מכסה פתוח, הדלת והכנף על הקיר; המנוע יוצא במנוף, ומנוע שני על סטנד
   Q.strippedCar(K, 4.8, 13.6, 0, '#2f7fd1', { type: 'sedan', door: -1 });
   Q.hoist(K, 1.0, 11.9, -HP); Q.engineStand(K, 0.4, 14.6, 0, '#e0a020');
@@ -91,6 +94,7 @@ export async function build(K, opt = {}) {
     g.textAlign = 'right'; g.font = `700 ${h * 0.12}px Arial`;
     [['תא 1', 'שדרוג מנוע', '#6fd08c'], ['תא 2', 'שירות שוטף', '#F5B700'], ['תא 3', 'ממתין לגרר', '#9aa4ab']].forEach(([a, b, c], i) => { g.fillStyle = c; g.fillText(a + ' · ' + b, w - 16, h * (0.42 + i * 0.2)); });
   }, 2);
+  yield;
   // פינת ההמתנה (הקיר הימני, אחרי המעבר): כיסאות, שולחן קפה, מכונת קפה, מתקן מים, לוח מודעות
   K.box(9.75, 0.004, 11.3, 1.9, 3.0, 0.012, '#35506b', { mat: 'carpet', noAO: true }); K.box(9.75, 0.004, 11.3, 2.05, 3.15, 0.008, '#d9a55a', { mat: 'carpet', noAO: true });
   Q.waitChairs(K, X1 - 0.36, 11.3, HP, 4); Q.waterCooler(K, X1 - 0.25, 9.8, HP);
@@ -106,12 +110,14 @@ export async function build(K, opt = {}) {
   K.sign(9.0, 2.3, Z1 - 0.05, 1.5, 0.42, K.text('המשרד', { bg: '#0a141d', frame: '#62C8F4' }), FACE.door, [0.6, 0.7], 256);
   K.part('reception'); K.part('office');
 
+  yield;
   // ===== המעבר המקורה אל האולם (x 10.8..13.6, z 5..9) =====
   K.room(X1, 5, 13.6, 9, 3.2, { wall: '#eceff0', floor: '#a3acb1', floorMat: 'epoxy', ceil: '#c3cacd', ceilMat: 'rib', both: true, outer: '#d0d4d8', doors: [{ side: 'left', a: 5, b: 9, h: 3.2 }, { side: 'right', a: 5, b: 9, h: 3.2 }] });
   K.lamp(12.2, 3.15, 7, 0.25, 1.4, '#f6fbff', 0, 8);
   Q.dado(K, 'front', 5, X1, 13.6, 1.2, '#2b6391', 'tile', '#F5B700'); Q.dado(K, 'back', 9, X1, 13.6, 1.2, '#2b6391', 'tile', '#F5B700');
   K.sign(12.2, 1.6, 8.96, 1.9, 0.7, K.text('אל תאי השירות\nתיקון · צבע · צמיגים', { bg: '#0a141d', frame: '#62C8F4' }), FACE.door, [0.6, 0.7], 256);
 
+  yield;
   // ===== האולם החדש (GHALL): 3 תאים תחת גג שקוף + 3 חדרים מאחור. רצפת בטון גלוי — מול האפוקסי של המוסך הישן =====
   const AX0 = 13.6, AX1 = 28.6, AZ0 = 0.6, AZB = 11.2, AZ1 = 18.4, RY = 4.6, RH = 4.4, bw = (AX1 - AX0) / 3;
   K.flat(AX0, AZ0, AX1, AZB, 0, '#a3a49f', true);
@@ -134,6 +140,7 @@ export async function build(K, opt = {}) {
     g.font = `900 ${h * 0.5}px Arial`; g.fillText(n, w / 2, h * 0.38); g.font = `700 ${h * 0.17}px Arial`; g.fillText(t, w / 2, h * 0.8);
   }, Math.PI));
   for (let i = 0; i < 3; i++) K.lamp(AX0 + bw * (i + 0.5), RY - 0.12, (AZ0 + AZB) / 2, 0.25, 6, '#fff8e6', i === 1 ? 12 : 8, 12);
+  yield;
   // תא 1: מתקן + רכב מורם (קדימה מהמעבר — כדי שהכניסה לאולם תהיה פנויה) ומכונאי · תא 2: רכב עם מכסה פתוח ויוני · תא 3: קבלת רכב גרור
   const b1 = AX0 + bw * 0.5 + 0.3, b2 = AX0 + bw * 1.5, b3 = AX0 + bw * 2.5, bz = (AZ0 + AZB) / 2 + 0.3, lz = 3.9;
   K.lift(b1, lz, 0, '#f1f1ee', 1.6, 22); K.stain(b1, lz + 0.6, 0.9, 0.4); K.stain(b1 - 1.2, 8.8, 0.7, 0.35);
@@ -151,6 +158,7 @@ export async function build(K, opt = {}) {
   Q.hoseReel(K, 18.35, 2.6, AZB, 0); Q.extinguisher(K, 18.95, AZB, 0, 1.0); Q.elecPanel(K, 23.35, AZB, 0, 1.2, RH); Q.extinguisher(K, 24.05, AZB, 0, 1.0);
   K.part('bays3');
 
+  yield;
   // ===== שלושת החדרים מאחור (GHALL: ROOMS) =====
   const ROOMS = [['מחסן חלקים', '#c9a24a', '#a58d58', 'block'], ['תא צבע', '#3f8f5a', null], ['חישוקים וצמיגים', '#9aa4ad', '#6d7a84', 'block']];
   ROOMS.forEach(([name, c, dc, dm], i) => {
@@ -172,6 +180,7 @@ export async function build(K, opt = {}) {
     f.sign(0, 0.3, -0.31, 1.3, 0.34, K.text('דלפק חלקים', { bg: '#0a141d', frame: '#c9a24a' }), [0.6, 0.7], 256);
     { const g = Q.frame(K, x0 + 0.95, 17.2, 0); for (const s of [-1, 1]) g.r(s * 0.2, 0, -0.25, s * 0.17, 2.6, 0.55, 0.05, '#c9ced2', 'chrome'); for (let k = 0; k < 8; k++) g.r(-0.19, 0.3 + k * 0.29, -0.16 + k * 0.09, 0.19, 0.3 + k * 0.29, -0.16 + k * 0.09, 0.035, '#c9ced2', 'chrome'); }
     { const g = Q.frame(K, x1 - 0.55, 11.75, 0); Q.carton(g, 0, 0, 0, 0.6, 0.5, 0.42, 0); Q.carton(g, 0.04, 0.42, 0.02, 0.5, 0.42, 0.34, 4); g.col(0.6, 0.5); } }
+  yield;
   // תא הצבע: רכב ממוסך בנייר, צבע מרסס בחליפה לבנה, עמודי אור, קיר מסננים, רשתות יניקה, פחיות, אקדח צבע וניילון
   { const x0 = AX0 + bw, x1 = x0 + bw, xm = (x0 + x1) / 2;
     K.car(xm, 15.1, 0, '#e0a020', { type: 'sedan', lod: 2 }); Q.maskCar(K, xm, 15.1, 0, 'sedan'); K.person(xm + 1.45, 13.4, -0.6, '#f1f1ee', false);

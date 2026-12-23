@@ -11,7 +11,7 @@ import { PALM } from '../../../shared/palm.js';
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { drawFine } from '../../../../quarry/brands/tcb.js';
-import { buildNpc } from '../../player/npc/build.js';
+import { prebuildNpc, takeNpc } from '../../player/npc/pool.js';
 import { createNpcAnim } from '../../player/npc/anim.js';
 import { heb } from '../places.js';
 import { expectedPay } from './common.js';
@@ -587,7 +587,7 @@ export function customerLook(kind, seed) {
 export function customerMesh(kind, seed, gabbai) {
   const look = customerLook(kind, seed);
   if (gabbai) Object.assign(look, { name: 'הגבאי', beard: { style: 'full', color: look.hair.color }, accessories: ['kippah'], outfit: { top: 'suit', shirt: '#f6f5f0', main: '#16171b', trousers: '#16171b', trim: '#16171b', shoes: '#111214' } });
-  const b = buildNpc(look, { lods: [0, 1] });
+  const b = takeNpc(look);
   const an = look.anim;
   const anim = createNpcAnim(b, { seed, posture: an.posture, energy: an.energy, gesture: an.gesture });
   const group = new THREE.Group();
@@ -1016,6 +1016,7 @@ export function createDelivery(E, cfg, jobDef, state) {
     const front = { x: spot.x + fwdX(spot.h) * 1.45, z: spot.z + fwdZ(spot.h) * 1.45 };
     d = { door, spot, y, front, cust: null, phase: 'closed', t: 0, open: 0, talkT: 0, said: false, wall: !!wall, gone: false };
     run.doors.set(i, d);
+    try { prebuildNpc(customerLook(st.customer, st.seed)); } catch { /* ייבנה כשיופיע */ } // הלקוח מאחורי הדלת
     return d;
   }
   function ensureCustomer(run, i) {

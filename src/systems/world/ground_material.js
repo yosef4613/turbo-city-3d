@@ -229,6 +229,7 @@ export function createGroundMaterial(masks) {
     uHasMask: { value: masks ? 1 : 0 },
     tNoise: { value: nt.noise }, tDetail: { value: nt.detail }, tBumpN: { value: nt.bump },
     uRunway: { value: rw },
+    uField: { value: new THREE.Vector4(...((masks && masks.field) || [1e9, 1e9, 1e9, 1e9])) }, // שדה התעופה: מדשאה מכוסחת בפסים לאורך המסלול
     // מחוץ למלבן הזה ערוץ r של tMaskA הוא צל העצים ולא חול (masks.sandBox, addTreeShade)
     uSandBox: { value: new THREE.Vector4(...((masks && masks.sandBox) || [-1e9, -1e9, 1e9, 1e9])) },
     uRural: { value: new THREE.Vector3(RURAL[0], RURAL[1] * 0.0, RURAL[2]) },
@@ -271,7 +272,7 @@ varying vec3 vTcWorld;
 varying vec3 vTcNormal;
 varying vec3 vTcMac;
 uniform sampler2D tMaskA; uniform sampler2D tMaskB; uniform sampler2D tMaskC;
-uniform float uHasMask; uniform vec4 uRunway; uniform vec4 uSandBox; uniform vec3 uRural;
+uniform float uHasMask; uniform vec4 uRunway; uniform vec4 uField; uniform vec4 uSandBox; uniform vec3 uRural;
 ${decl}
 ${NOISE_GLSL}
 float tcRough;
@@ -393,15 +394,22 @@ vec2 tcDuv;
     col = mix(col, vergeC, tcHB(smoothstep(0.35, 0.75, verge) * 0.85, nC.b * 0.5 + 0.5 - nC.r * 0.5));
   }
   // --- מדשאות ופארקים: ירוק מושקה; תלתן, כתמים יבשים, ורמז בלבד לפסי כיסוח ---
+  // בשדה התעופה: פסים רחבים וישרים לאורך המסלול, שרואים גם מרחוק, בלי כתמים יבשים; השוליים דועכים לתוך השדה
+  float fldD = min(min(wp.x - uField.x, uField.z - wp.x), min(wp.z - uField.y + 40.0, uField.w - wp.z));
+  float fld = smoothstep(-2.0, 12.0, fldD + (nB.g - 0.5) * 16.0) * step(uField.x, wp.x);
+  mA.g = max(mA.g, fld);
   if (mA.g > 0.0) {
     float stripe = abs(fract((wp.x * 0.8 + wp.z * 0.6) / 9.0) - 0.5) * 4.0 - 1.0;
     float lt = nS.g * 0.45 + nB.r * 0.45 + 0.05 + clamp(stripe * 3.0, -1.0, 1.0) * 0.035 * near;
+    float mow = clamp((abs(fract(wp.z / 22.0) - 0.5) * 4.0 - 1.0) * 5.0, -1.0, 1.0);
+    lt = mix(lt, 0.5 + mow * 0.24 + (nB.r - 0.5) * 0.25, fld);
     vec3 lawnC = mix(c_lawn, c_lawn2, smoothstep(0.25, 0.75, lt));
-    lawnC = mix(lawnC, c_grassCool, smoothstep(0.45, 0.7, nA.g * 0.3 + nS.r * 0.7) * 0.4);
+    lawnC = mix(lawnC, c_grassCool, smoothstep(0.45, 0.7, nA.g * 0.3 + nS.r * 0.7) * 0.4 * (1.0 - fld));
+    lawnC *= mix(vec3(1.0), vec3(0.93, 0.84, 0.9) * (1.0 + mow * 0.07), fld);
     lawnC *= 0.32 + 1.06 * nC.r + 0.3 * nB.r;
-    float clv = smoothstep(0.5, 0.66, nB.b * 0.6 + nS.b * 0.4);
+    float clv = smoothstep(0.5, 0.66, nB.b * 0.6 + nS.b * 0.4) * (1.0 - 0.8 * fld);
     lawnC = mix(lawnC, c_clover * (0.45 + 0.9 * nC.a + 0.2 * nB.g), clv * 0.45);
-    lawnC = mix(lawnC, mix(c_olive, c_dry, 0.3) * cav, tcHB(smoothstep(0.58, 0.82, nS.a * 0.4 + nB.g * 0.6) * 0.65, 1.0 - nC.r) * 0.8);
+    lawnC = mix(lawnC, mix(c_olive, c_dry, 0.3) * cav, tcHB(smoothstep(0.58, 0.82, nS.a * 0.4 + nB.g * 0.6) * 0.65, 1.0 - nC.r) * (0.8 - 0.7 * fld));
 #ifndef TC_LITE
     // חרציות: נקודות לבנות־צהובות בכתמי התלתן
     lawnC = mix(lawnC, vec3(0.86, 0.84, 0.66), step(0.985, nC.a) * clv * near * 0.8);

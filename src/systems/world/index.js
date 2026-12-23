@@ -9,7 +9,8 @@ import { applySite } from '../city/synagogue/layout.js';
 import * as THREE from 'three';
 import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
-import { buildMasks } from './masks.js';
+import { buildMasksSteps } from './masks.js';
+import { sliced, breathe } from '../../shared/slice.js';
 import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { createTerrainTiles } from './terrain_tiles.js';
@@ -116,14 +117,16 @@ export default function create() {
     if (!cam) return;
     if (cam.parent) cam.getWorldPosition(camPos); else camPos.copy(cam.position);
     const jump = camPos.distanceTo(lastCam) > 120;
-    const sync = (ctx.sync ?? ctx.test) || jump; // ?test&budget — כמו במשחק
+    // r4-stall-drive: קפיצת מצלמה (F4, משימה, יציאה מפנים) — לא "הכול מיד": הצמחייה בנתה את כל הבלוקים בפריים אחד (~20 מ"ש,
+    // ‎80 במחשב חלש). עכשיו — מנה גדולה יותר בזמן קצוב (vegetation.refresh, boost), והשאר בפריימים הבאים
+    const sync = !!(ctx.sync ?? ctx.test); // ?test&budget — כמו במשחק
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
     const q = quality(), Rk = q === 'high' ? ctx.api('render') : null, hk = Rk && Rk.lodK ? Rk.lodK() : 1; // r4-fast2x: מרחקי הפירוט ב-high
     const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, (LOD_K[q] || 1) * hk, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q, cam);
+    if (veg) veg.refresh(camPos, sync, q, cam, jump);
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
@@ -205,7 +208,10 @@ export default function create() {
     // גובה הדק של רציף (areas kind 'pier') בנקודה, או null — הולכים עליו ברגל אל הסירה (דוח ch4-6, m19)
     deckAt(x, z) {
       if (!areas) return null;
-      for (const a of areas.all(x, z)) if (a.kind === 'pier') return PIER_DECK;
+      for (const a of areas.all(x, z)) {
+        if (a.kind === 'pier') return PIER_DECK;
+        if (a.kind === 'breakwater') return 1.3; // שובר הגלים מצויר כרציף אבן (city/areas.js) — אפשר לעלות אליו מסירה
+      }
       return null;
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
@@ -228,6 +234,9 @@ export default function create() {
     // הכביש הקרוב מ-world.roads: {edgeId, x, z, dist, heading, cls, name, width, bridge} | null
     nearestRoad: (x, z, maxDist = 200) => (roads ? roads.nearest(x, z, maxDist) : null),
     districtAt: (x, z) => district(x, z),
+    // כמה אריחי שטח סביב הנקודה עוד מוצגים בפירוט גס (מחכים ל-Worker) — מסך הקפיצה מחכה ל-0 (ui/warp.js)
+    nearPending: (x, z) => (terrain && terrain.nearPending ? terrain.nearPending(x, z) : 0),
+    trunksNear: (x, z, r, out = []) => (veg && veg.trunksNear ? veg.trunksNear(x, z, r, out) : out), // גזעי עצים להתנגשות (vehicles)
     // מה יש באזור: גובה, מים, משטח, רובע, שטחים (areas) שמכילים את הנקודה, מקומות ועצים ברדיוס, הכביש הקרוב
     query(x, z, r = 50) {
       const inside = areas ? areas.all(x, z).map((a) => ({ id: a.id, kind: a.kind, name: a.name })) : [];
@@ -273,7 +282,7 @@ export default function create() {
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
-        masks = buildMasks(world);
+        masks = await sliced(buildMasksSteps(world)); // בחתיכות — מסך הטעינה זז (r4-load)
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
@@ -299,14 +308,18 @@ export default function create() {
       }
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
+      await breathe();
       material = createGroundMaterial(masks);
+      await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
       terrain = createTerrainTiles({ material, masks, test: ctx.sync ?? ctx.test, log: ctx.log });
       root.add(terrain.group);
       water = createBasicWater({ coastTex: material.userData.uniforms.tMaskC.value });
       root.add(water.group);
       if (world) { areas3d = createAreas3d(world); root.add(areas3d.group); }
+      await breathe();
       rebuildVegetation();
+      await breathe();
       const sp = api.spawn();
       await terrain.prepare(sp, quality() === 'low');
       const t2 = performance.now();

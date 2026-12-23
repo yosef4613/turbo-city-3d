@@ -5,15 +5,26 @@ const AUTOSAVE_SEC = 120;
 export default function createCoreFallback() {
   let ctx = null;
   let mode = 'play';
-  let sinceSave = 0;
+  let sinceSave = 0; // שניות משחק מאז השמירה / הטעינה האחרונה (0 — אין מה לשמור)
+  let shown = 0, noticeT = 0;
 
   const setMode = (m) => {
     if (m === mode) return;
     const prev = mode;
+    // יוצאים לתפריט הראשי — שומרים: משם סוגרים את הדף, מתחילים משחק חדש או טוענים משבצת אחרת
+    if (m === 'menu') leaveSave();
     mode = m;
     ctx.engine.setPaused(m !== 'play');
     ctx.emit('core:mode', { mode: m, prev });
   };
+
+  const canAuto = () => !!ctx.engine.persist && !ctx.engine.save.suspended;
+  // שמירה ביציאה (תפריט ראשי, סגירת הדף, מעבר ללשונית אחרת) — רק אם שיחקו מאז השמירה האחרונה. בלי זה סגירה איבדה עד שתי דקות
+  function leaveSave() {
+    if (!canAuto() || (mode !== 'play' && mode !== 'pause') || sinceSave < 3) return;
+    api.save('auto');
+  }
+  const onHide = () => { if (document.visibilityState === 'hidden') leaveSave(); };
 
   const api = {
     mode: () => mode,
@@ -21,8 +32,8 @@ export default function createCoreFallback() {
     pause: () => setMode('pause'),
     resume: () => setMode('play'),
     togglePause: () => setMode(mode === 'play' ? 'pause' : 'play'),
-    save: (slot = 'auto') => ctx.engine.save.save(slot),
-    load: (slot = 'auto') => ctx.engine.save.load(slot),
+    save: (slot = 'auto') => { const ok = ctx.engine.save.save(slot); if (ok && slot === 'auto') sinceSave = 0; return ok; },
+    load: (slot = 'auto') => { const ok = ctx.engine.save.load(slot); if (ok) sinceSave = 0; return ok; },
     hasSave: (slot = 'auto') => ctx.engine.save.has(slot),
     time: () => ({ tod: ctx.clock.tod, day: ctx.clock.day, phase: ctx.clock.phase, label: ctx.clock.label() }),
     setTime: (h, day) => ctx.clock.set(h, Number.isFinite(day) ? day : ctx.clock.day), // day — אופציונלי (למשל "למחרת")
@@ -36,20 +47,30 @@ export default function createCoreFallback() {
     alwaysUpdate: true,
     async init(c) {
       ctx = c;
+      window.addEventListener('pagehide', leaveSave);
+      document.addEventListener('visibilitychange', onHide);
+      ctx.on('core:ready', () => {
+        if (ctx.engine.persist && !ctx.storage.persistent) ctx.engine.save.notices.push({ kind: 'blocked', text: 'הדפדפן חוסם שמירה (גלישה פרטית?) — ההתקדמות תימחק כשהדף ייסגר' });
+      });
     },
     update(dt) {
       if (ctx.input.pressed('pause')) api.togglePause();
       if (mode !== 'play') return;
       sinceSave += dt;
-      if (sinceSave >= AUTOSAVE_SEC && !ctx.test) {
-        sinceSave = 0;
-        api.save('auto');
-      }
+      if (sinceSave >= AUTOSAVE_SEC && canAuto()) { api.save('auto'); sinceSave = 0; }
+      // הודעות על השמירה (נפגמה / חסומה) — מוצגות כשהמשחק עצמו על המסך, גם אם קרו מאחורי מסך הטעינה או התפריט
+      const N = ctx.engine.save.notices;
+      if (shown < N.length && (noticeT += dt) > 1) { noticeT = -5; ctx.api('ui').toast(N[shown++].text, { kind: 'warn', icon: 'save', ms: 9000 }); }
     },
     save: () => ({}),
     load() {},
     snapshot: () => ({ mode }),
-    dispose() { if (ctx) ctx.engine.setPaused(false); },
+    dispose() {
+      if (!ctx) return;
+      ctx.engine.setPaused(false);
+      window.removeEventListener('pagehide', leaveSave);
+      document.removeEventListener('visibilitychange', onHide);
+    },
     api,
   };
 }

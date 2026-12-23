@@ -10,6 +10,8 @@ import { K } from './materials.js';
 import { LAMP_SODIUM } from './lamps.js';
 import { brandFor, brandMeta } from './brands.js';
 import { typeOfBrand, T as SHOP_T } from './street/types.js'; // (r4-gfx-streets) סוג החזית לפי מה שהחנות מוכרת
+import { drain } from '../../shared/slice.js';
+import { hypot2, hypot3 } from '../../shared/hypot.js';
 
 // לוח הצבעים (15.1)
 const PAL = {
@@ -106,7 +108,7 @@ export function normRing(poly) {
 // קיר אחד מ-a ל-b (טבעת בכיוון חיובי → הנורמל החוצה), y0..y1, עם קואורדינטות חזית
 export function wall(g, a, b, y0, y1, v0, v1, bays, colr, par) {
   const dx = b[0] - a[0], dz = b[1] - a[1];
-  const L = Math.hypot(dx, dz) || 1;
+  const L = hypot2(dx, dz) || 1;
   g.quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [dz / L, 0, -dx / L], colr,
     [bays, v0], [0, v0], [0, v1], [bays, v1], par);
 }
@@ -139,10 +141,10 @@ export function offsetRing(ring, d) {
   const n = ring.length, out = [];
   for (let i = 0; i < n; i++) {
     const p = ring[(i - 1 + n) % n], c = ring[i], q = ring[(i + 1) % n];
-    const e1x = c[0] - p[0], e1z = c[1] - p[1], l1 = Math.hypot(e1x, e1z) || 1;
-    const e2x = q[0] - c[0], e2z = q[1] - c[1], l2 = Math.hypot(e2x, e2z) || 1;
+    const e1x = c[0] - p[0], e1z = c[1] - p[1], l1 = hypot2(e1x, e1z) || 1;
+    const e2x = q[0] - c[0], e2z = q[1] - c[1], l2 = hypot2(e2x, e2z) || 1;
     const n1x = e1z / l1, n1z = -e1x / l1, n2x = e2z / l2, n2z = -e2x / l2;
-    let mx = n1x + n2x, mz = n1z + n2z; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+    let mx = n1x + n2x, mz = n1z + n2z; const ml = hypot2(mx, mz) || 1; mx /= ml; mz /= ml;
     const cosHalf = Math.max(0.35, mx * n1x + mz * n1z);
     out.push([c[0] + (mx * d) / cosHalf, c[1] + (mz * d) / cosHalf]);
   }
@@ -171,7 +173,7 @@ function slopeFace(g, pts, eaveA, eaveB, colr, par) {
   tri(0, 1, 2);
   if (pts.length === 4) tri(0, 2, 3);
 }
-const nrm = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+const nrm = (x, y, z) => { const l = hypot3(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
 // גג ארבע־שיפועים על מרובע (טבעת חיובית): מחזיר את גובה הרכס
 function hipRoof(g, ring, y, rh, colr, par, over = 0.45, far = false) {
@@ -229,19 +231,22 @@ function storeCol(brand, base) {
 }
 // רוחב המפרץ של חזית חנות, מקודד בשבר של הזרע (street/shader.js)
 const bayW = (L) => Math.min(0.49, L / Math.max(1, Math.round(L / 4.5)) / 16);
-const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const edgeLen = (a, b) => hypot2(b[0] - a[0], b[1] - a[1]);
 
 /**
  * בונה את כל הבניינים הרגילים.
  * env: { H(x,z), geo(x,z,layer) → Geo, detail(x,z,fn), roadDist(x,z) → {dist, x, z}|null, addCollider(box, tris), addSign(sign) }
  */
-export function buildBuildings(world, env) {
+export function buildBuildings(world, env) { return drain(buildBuildingsSteps(world, env)); }
+// (r4-load) כמחולל — yield אחרי כל בניין (shared/slice.js)
+export function* buildBuildingsSteps(world, env) {
   const out = [];
   for (const b of world.buildings || []) {
     if (!b.poly || b.poly.length < 3) continue;
     if (LANDMARK_STYLES.has(b.style) && b.style !== 'containers') continue; // landmarks.js
     if (b.style === 'containers') continue;
     try { out.push(buildOne(b, env)); } catch (e) { /* בניין פגום — מדלגים */ }
+    yield;
   }
   return out;
 }

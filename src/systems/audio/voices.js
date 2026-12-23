@@ -43,7 +43,7 @@ export function pausePoint(buf, from, within, want) {
   }
   const e = new Float32Array(n);
   for (let i = 0; i < n; i++) { let s = 0, k = 0; const a = (i0 + i) * W; for (let j = 0; j < W; j += 4) { const x = d[a + j] || 0; s += x * x; k++; } e[i] = Math.sqrt(s / k); }
-  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.14);
+  const loud = Array.from(e).sort((a, b) => a - b)[Math.floor(n * 0.8)] || 0, th = Math.max(0.004, loud * 0.1);
   const runs = [];
   for (let i = 0; i < n; i++) if (e[i] <= th) { let j = i; while (j < n && e[j] <= th) j++; if (j - i >= 4) runs.push([i + i0, j + i0]); i = j; }
   const ahead = runs.filter((r) => r[1] > start + 2).map((r) => [Math.max(r[0], start), r[1], r[1] - r[0]]);
@@ -67,6 +67,18 @@ export function speechEdges(buf) {
   let a = 0, b = n; while (a < max && lvl(a) < 0.012) a++; while (n - b < max && b > a && lvl(b - 1) < 0.012) b--;
   if (a >= max || b - a < 20) return (buf.__edges = [0, buf.duration]);
   return (buf.__edges = [Math.max(0, a / 100 - 0.06), Math.min(buf.duration, b / 100 + 0.14)]);
+}
+
+/* עוצמה אחידה בין ההקלטות (פער של 12 dB בין דמויות — ביקורת שמע, סבב 4): הדיבור עצמו מובא לכ-‎-16 dB, בלי לקטום */
+const TARGET_RMS = 0.158;
+export function loudnessGain(buf) {
+  if (buf.__gain) return buf.__gain;
+  const d = buf.getChannelData(0), W = Math.max(8, Math.round(buf.sampleRate * 0.01)), e = [];
+  let peak = 0;
+  for (let i = 0; i + W <= d.length; i += W) { let s = 0, k = 0; for (let j = i; j < i + W; j += 4) { const x = d[j], a = Math.abs(x); s += x * x; k++; if (a > peak) peak = a; } e.push(s / k); }
+  const q = e.slice().sort((a, b) => a - b)[Math.floor(e.length * 0.8)] || 0, act = e.filter((x) => x > q * 0.02);
+  const rms = Math.sqrt(act.reduce((s, x) => s + x, 0) / (act.length || 1));
+  return (buf.__gain = rms > 0.005 ? Math.max(0.7, Math.min(TARGET_RMS / rms, peak > 0 ? 1 / peak : 2, 2)) : 1);
 }
 
 export function createVoices(o) {
@@ -144,7 +156,8 @@ export function createVoices(o) {
   function wire(v, from) {
     const ac = o.ac(), src = ac.createBufferSource(), g = ac.createGain(), at = ac.currentTime + 0.03;
     src.buffer = v.buf; src.connect(g); g.connect(o.out());
-    if (from > 0.05) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 0.05); } else g.gain.value = 1;
+    const lvl = loudnessGain(v.buf);
+    if (from > 0.05) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + 0.05); } else g.gain.value = lvl;
     src.start(at, from);
     v.node = { src, g }; v.base = from - at; v.end = at + v.buf.duration - from + 0.05;
     src.onended = () => { try { src[DC](); g[DC](); } catch (e) { /* */ } if (v.node && v.node.src === src) ended(v); };

@@ -247,7 +247,7 @@ if (needBrowser) {
       for (let i = 0; i < 20; i++) T.stepOnly(30);
       const a = M.active(); out.active = a && a.id; P.teleport(TB.x - 5, TB.stopN - 90, 0); T.stepOnly(30); out.near = b.blockedBy();
       // אונייה מבקשת בזמן המשימה — הגשר נשאר סגור והאונייה ממתינה
-      b.resetGap(); let opened = 0, waits = 0; for (let i = 0; i < 90; i++) { T.stepOnly(180); const q = b.info(); if (q.state !== 'closed') opened++; if (q.req && q.why) waits++; if (waits > 12) break; }
+      b.resetGap(); let opened = 0, waits = 0; for (let i = 0; i < 300; i++) { T.stepOnly(180); const q = b.info(); if (q.state !== 'closed') opened++; if (q.req && q.why) waits++; if (waits > 12) break; }
       out.opened = opened; out.waits = waits; out.req = b.info().req; out.why = b.info().why;
       out.story = b.request('story'); T.stepOnly(90); out.storyState = b.info().state;
       window.until('closed', 200);

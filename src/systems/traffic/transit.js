@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { createGB, chaikin, makePath, samplePath } from './geo.js';
 import { project } from './lanes.js';
-import { planeMesh } from './planes_q.js';
+import { buildPlane, planeGeometry } from './planes_q.js';
 import { AIRLINES } from './liveries_q.js';
 import { createTrains } from './train.js';
 import { buildShipQ, createShipAtlas, CARGO_BRANDS, buildMarinaQ, marinaMat } from './ships_q.js';
@@ -20,8 +20,8 @@ const RAIL_DECK = 9;
 const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה בציור)
 
 const r1 = (x) => Math.round(x * 10) / 10;
-export function createTransit(E) {
-  const { ctx, cfg, net, world, root, drv } = E;
+export function* createTransitSteps(E) { // מחולל: yield בין השלבים הכבדים של ההקמה (shared/slice.js)
+  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -183,7 +183,7 @@ export function createTransit(E) {
     const rail = world && world.rail;
     if (!rail || !Array.isArray(rail.loop) || rail.loop.length < 3) return;
     // (r3-rail) פרופיל גובה, שתי רכבות, דלתות ונוסעים — train.js
-    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }); return; }
+    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat }); return; }
     const H = (x, z) => Math.max(W().heightAt(x, z) || 0, 0.3) + (rail.deckHeight || RAIL_DECK);
     const pts = rail.loop.map(([x, z]) => [x, 0, z]);
     const path = makePath(pts, true);
@@ -315,14 +315,16 @@ export function createTransit(E) {
   }
   function planeObj(id, liv) {
     let m;
-    try { m = planeMesh(id, liv, { lod: true }); } catch { return null; }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
-    const col = new Float32Array(m.color.length);
-    // הצבעים מהמחצבה ב-sRGB → ליניארי
-    for (let i = 0; i < col.length; i++) { const c = m.color[i]; col[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
+    // המטוס בצבעי העטיפה (בלי אטלס): גג בצבע הזנב, פס, בסיס, ובטן — והחלונות כמשטחים כהים
+    const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng) }, sw = [P.eng, P.t, P.b, P.u];
+    const roof = 0.135, line = 0.158, belly = 0.37;
+    const map = {
+      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.t : d < line ? P.m : d < belly ? P.b : P.u)]; },
+      fin: () => [0, 0, ...P.t], sw: (k) => [0, 0, ...sw[k]], none: () => [0, 0, 1, 1, 1],
+    };
+    try { m = buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+    const geo = planeGeometry(m, false);
     const mat = stdMat({ roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
     const body = new THREE.Mesh(geo, mat);
     body.castShadow = true;
@@ -353,6 +355,15 @@ export function createTransit(E) {
     grp.userData.info = m.info;
     return grp;
   }
+  // המטוסים הישנים של השדה מוסתרים תמיד כששדה התעופה החי עובד (airport/index.js): בעלייה — קבוצה ריקה עם אותם סימנים,
+  // והרשת נבנית (fillPlanes) רק אם השדה החי נכשל
+  const lazy = [];
+  function lazyPlane(id, make) {
+    const grp = new THREE.Group();
+    grp.userData.strobe = new THREE.Object3D(); grp.userData.info = { id };
+    lazy.push(() => { const o = make(); if (!o) return; grp.add(...o.children); Object.assign(grp.userData, o.userData); });
+    return grp;
+  }
   function buildPlanes() {
     const P = (world && world.paths && world.paths.planes) || [];
     const get = (id) => P.find((p) => p.id === id);
@@ -371,7 +382,8 @@ export function createTransit(E) {
       ];
       const ids = ['AC-NB-01', 'AC-MW-01', 'AC-NB-01'];
       for (let k = 0; k < ids.length; k++) {
-        const obj = planeObj(ids[k], liveryFor(k * 3 + 1));
+        const make = () => planeObj(ids[k], liveryFor(k * 3 + 1));
+        const obj = field ? lazyPlane(ids[k], make) : make();
         if (!obj) continue;
         group.add(obj);
         const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k], sid: '' };
@@ -533,7 +545,7 @@ export function createTransit(E) {
         atlas.drawLogo(i, (c, x, y, w, h) => { const k = Math.min(w / r.w, h / r.h); c.drawImage(im, x + (w - r.w * k) / 2, y + (h - r.h * k) / 2, r.w * k, r.h * k); });
         logosN++;
       });
-    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; });
+    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; }).then(() => atlas.flush());
   }
   const PORTX = 1182; // קו העגינה מול רציף המכולות (שפת היבשה ב-x≈1196)
   function buildShips() {
@@ -715,7 +727,13 @@ export function createTransit(E) {
   const trkRng = ctx.rng('port-trucks'); // סימולציה — זרם עם זרע, לא Math.random (שתי ריצות זהות)
   const NTRUCK = 7, BOXC = ['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'];
   let trk = null, trkTry = 0;
+  // r4-stall-drive: בנייה במנות — מנה לכל צעד (מסלול ועצירות, רשתות, צורות לשכבה הרחוקה): קודם 16–20 מ"ש בצעד אחד
+  let trkGen = null;
   function buildTrucksLazy() {
+    if (!trkGen) trkGen = buildTrucksGen();
+    if (trkGen.next().done) trkGen = null;
+  }
+  function* buildTrucksGen() {
     const cr = PORT.cranes.filter(Boolean);
     if (trk || cr.length < 1) return;
     let lx = 0; for (const c of cr) lx += c.x; lx /= cr.length;
@@ -724,7 +742,9 @@ export function createTransit(E) {
     const zs = world.bigbridges ? 3030 : 3048; // (r4-bridges) הפנייה הדרומית — לפני שדרת המגדלים, לא עליה
     const path = makePath(chaikin([[gx, gz - 4], [1300, gz - 4], [1300, 2548], [lx, 2548], [lx, zs], [1296, zs], [1296, gz + 4], [gx, gz + 4]], 2));
     // נקודת העצירה של כל עגורן על המסלול
-    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ss += 1) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    // (r4-stall-drive: המרחק משתנה לכל היותר מטר לכל מטר נסיעה — מדלגים על מה שבטוח רחוק יותר; אותה תוצאה בדיוק, ‎1/20 מהדגימות)
+    const stops = cr.map((c, k) => { let best = 0, bd = 1e9; for (let ss = 0; ss < path.L; ) { samplePath(path, ss, _q); const d = Math.hypot(_q.x - c.x, _q.z - c.z); if (d < bd) { bd = d; best = ss; } ss += Math.max(1, Math.floor(d - bd)); } return { k: PORT.cranes.indexOf(c), s: best, d: bd, truck: null }; }).filter((x) => x.d < 6).sort((a, b) => a.s - b.s);
+    yield;
     const g = createGB();
     // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
     g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
@@ -739,7 +759,7 @@ export function createTransit(E) {
     tm.castShadow = true; bm.castShadow = true;
     const cc = new THREE.Color();
     for (let i = 0; i < NTRUCK; i++) bm.setColorAt(i, cc.set(BOXC[i % 4]));
-    group.add(tm, bm);
+    yield;
     // בשכבה המשותפת של התנועה (farcars — BatchedMesh אחד, בלי קריאות ציור משלהן): משאית ריקה + משאית עם מכולה בכל צבע.
     // אם אין שכבה / אין מקום — ה-InstancedMesh למעלה (גיבוי)
     let fs = null;
@@ -748,21 +768,24 @@ export function createTransit(E) {
       if (F) {
         const truckG = g.build();
         const empty = F.shape([{ g: truckG }]);
-        const full = BOXC.map((c) => { const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); return F.shape([{ g: truckG }, { g: b.build() }]); });
+        const full = [];
+        for (const c of BOXC) { yield; const b = createGB(); b.box(0, 2.38, 0, 2.44, 2.59, 12.2, c, { noBottom: true }); full.push(F.shape([{ g: truckG }, { g: b.build() }])); }
         if (empty >= 0 && full.every((x) => x >= 0)) fs = { empty, full };
       }
     } catch { fs = null; }
     const T = [];
     for (let i = 0; i < NTRUCK; i++) T.push({ s: path.L - i * 70 - 30, v: 0, box: -1, st: 'drive', t: 0, stop: null });
     for (const t of T) if (t.s < 0) { t.st = 'gone'; t.t = 5 + trkRng.next() * 20; }
+    yield;
     // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
     const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
     for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
+    group.add(tm, bm); // רק עכשיו — לפני שיש מיקומים המשאיות היו מופיעות בראשית
     trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
     PORT.trucks = true;
   }
   function updateTrucks(dt) {
-    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1) buildTrucksLazy(); return; }
+    if (!trk) { if ((trkTry = (trkTry + 1) % 120) === 1 || trkGen) buildTrucksLazy(); return; }
     const { path, stops, T } = trk;
     for (let i = 0; i < T.length; i++) {
       const t = T[i];
@@ -923,6 +946,7 @@ export function createTransit(E) {
   // הקרובים (עד FAR_T מ' מהמצלמה, היסטרזיס) — כמו קודם: גוף וזכוכית נפרדים. רק הציור משתנה, לא התנועה.
   const FAR_T = [60, 52];
   const farObjs = [];
+  const farShapes = new Map(); // farParts → מזהה הצורה
   const _mw = new THREE.Matrix4();
   // grp: [גוף, זכוכית] (קרון, אונייה) — מוסתר כולו כשרחוק. מטוס: גוף, כן נסע ואורות ניווט (מוארים) — מוסתרים בנפרד;
   // ההבזק (strobe) נשאר
@@ -933,7 +957,13 @@ export function createTransit(E) {
     if (!F) return;
     const body = grp.children[0];
     if (!body || !body.isMesh) return;
-    if (plane) {
+    if (u.farParts) {
+      // גרסה מיוחדת למרחק (train_mesh.js / רכבת המשא): צורה אחת לכל סוג, גם כשיש כמה קרונות ממנו
+      // (farParts2 — מצב שני, למשל קרון משא בלי המכולה: train.js בוחר farId1 / farId2)
+      if (!farShapes.has(u.farParts)) farShapes.set(u.farParts, F.shape(u.farParts));
+      u.farId = u.farId1 = farShapes.get(u.farParts);
+      if (u.farParts2) u.farId2 = F.shape(u.farParts2);
+    } else if (plane) {
       const gear = u.gear || null, nav = grp.children.find((c) => c.isMesh && c !== body && c !== gear && c !== u.strobe) || null;
       u.farId = F.shape([{ g: body.geometry }, gear ? { g: gear.geometry } : null, nav ? { g: nav.geometry, glow: 4 } : null]);
       u.farHide = [body, gear, nav].filter(Boolean);
@@ -976,17 +1006,18 @@ export function createTransit(E) {
     night = n;
     for (let i = 0; i < mats.length; i++) { const m = mats[i]; if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); } }
     if (atlas) atlas.night(n);
+    if (wakes) wakes.night(n);
     if (marinaGlass) marinaGlass.material.emissiveIntensity = n ? 1.8 : 0.05;
   }
 
   const cOut = { buses: 0, trains: 0, planes: null, ships: 0 };
   // ---------- הקמה ----------
-  buildLines();
-  try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
-  try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
-  try { buildShips(); markGates(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
-  try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
-  try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
+  yield; buildLines();
+  yield; try { buildTrain(); } catch (e) { ctx.warn('הרכבת לא נבנתה: ' + e.message); }
+  yield; try { buildPlanes(); } catch (e) { ctx.warn('המטוסים לא נבנו: ' + e.message); }
+  yield; try { buildShips(); markGates(); } catch (e) { ctx.warn('האוניות לא נבנו: ' + e.message); }
+  yield; try { buildMarina(); } catch (e) { ctx.warn('המרינה לא נבנתה: ' + e.message); }
+  yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   return {
     update(dt, focus) {
@@ -1030,11 +1061,13 @@ export function createTransit(E) {
     },
     dispose() {
       if (wakes) wakes.dispose();
+      if (trains2) trains2.dispose();
       root.remove(group);
       group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       for (const m of mats) m.dispose();
     },
     lines, vbus,
+    fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
   };
 }

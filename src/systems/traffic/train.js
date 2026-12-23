@@ -7,10 +7,10 @@
 import * as THREE from 'three';
 import { createGB } from './geo.js';
 import { RAIL, railPath } from '../../shared/rail.js';
+import { DOOR_W, createTrainAtlas, buildTrainCar, prepSigns, setSigns, buildLoco, buildWagon, buildContainer } from './train_mesh.js';
 
 const STEP_S = 1 / 60;
 const PLAT_UP = 0.95;     // הרציף מעל ראש המסילה (כמו city/rail.js)
-const DOOR_W = 1.3;       // רוחב פתח הדלת (שני כנפיים)
 const NEAR = 170;         // נוסעים — רק כשהשחקן קרוב לתחנה
 // רק גברים, בחורים וילדים (לעולם לא אישה או בת מעל גיל 6) — כמו LOOKS ב-missions/jobs/fx.js
 const LOOKS = [
@@ -22,7 +22,7 @@ const LOOKS = [
   { height: 1.3, age: 10, build: { width: 0.9 }, skin: '#d4a07a', hair: { style: 'short', color: '#2a1d14' }, outfit: { top: 'shirt', shirt: '#cfe3c4', main: '#3a3a44', trousers: '#3a3a44' }, accessories: ['kippah'] },
 ];
 
-export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }) {
+export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   const R = world.rail;
   const P = railPath(R);
   const TC = cfg.train || {};
@@ -53,85 +53,52 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
   const vLim = { 1: brake(1), [-1]: brake(-1) };
   const limAt = (s, dir) => vLim[dir][((Math.round(P.wrap(s) / DS) % NS) + NS) % NS];
 
-  // ---- הקרון: גוף, חלונות, פתחי דלתות וכנפי הזזה (בצד +X — ימין הנסיעה, צד הרציף) ----
-  // ביצועים (שער m01): 2 קריאות לקרון בנסיעה — הגוף (עם הכנפיים הסגורות) והחלונות. בתחנה, כשהדלתות נפתחות:
-  // הגוף מתחלף לגרסה עם פתחי הדלתות הכהים בצד הרציף, והכנפיים של הצד הזה — InstancedMesh אחד (4 מופעים).
-  const _lm = new THREE.Matrix4();
+  // ---- הקרון (train_mesh.js): רשת אחת בחומר אחד — קריאת ציור אחת לקרון, גם כשהדלתות פתוחות ----
+  // שלושה סוגים (ראשון עם חרטום ופנסים, אמצעי, אחרון עם פנסי זנב) נבנים פעם אחת; לכל קרון — מיקומים משלו (הכנפיים זזות)
+  // ו-uv משלו (שלט היעד), והנורמלים והצבעים משותפים.
+  const atlas = createTrainAtlas(stations.map((st) => st.name.replace(/^תחנת /, '').replace(' — ', ' · ')));
+  const carTypes = new Map();
   function carMesh(L, head, tail) {
-    const gc = createGB(), go = createGB(), w = createGB();
-    const g = { box: (...a) => { gc.box(...a); go.box(...a); } };
-    const W2 = 1.45, Hc = 3.3, y0 = 0.55;
-    const white = '#F1F1EE', teal = '#2AA6B8', dark = '#2B3036', grey = '#9AA1A8';
-    const noseL = 3.2;
-    const zf = -L / 2 + (head ? noseL : 0), zb = L / 2 - (tail ? noseL : 0);
-    g.box(0, y0 + Hc / 2, (zf + zb) / 2, W2 * 2, Hc, zb - zf, white, { taperX: 0.06 });
-    g.box(0, y0 + 0.55, (zf + zb) / 2, W2 * 2 + 0.04, 0.5, zb - zf + 0.02, teal);
-    g.box(0, y0 + Hc + 0.12, (zf + zb) / 2, W2 * 1.6, 0.25, zb - zf - 1, grey);
-    // פנטוגרף על הקרון הראשון
-    if (head) { g.box(0, y0 + Hc + 0.5, -L / 4, 0.12, 0.7, 1.6, '#3A3F44'); g.box(0, y0 + Hc + 0.9, -L / 4, 1.4, 0.06, 0.25, '#3A3F44'); }
-    for (const [on, sgn] of [[head, -1], [tail, 1]]) {
-      if (!on) continue;
-      const zc = sgn < 0 ? -L / 2 + noseL / 2 : L / 2 - noseL / 2;
-      g.box(0, y0 + Hc * 0.42, zc, W2 * 2, Hc * 0.84, noseL, white, { taperX: 0.12, taperZ: 0.55 });
-      g.box(0, y0 + 0.55, zc + sgn * 0.2, W2 * 2 + 0.04, 0.5, noseL - 0.4, teal);
-      w.box(0, y0 + Hc * 0.72, zc + sgn * 0.9, W2 * 1.5, Hc * 0.32, 1.2, '#FFFFFF', { taperZ: 0.4 });
-      // פנסים
-      g.box(-0.9, y0 + 0.9, zc + sgn * (noseL / 2 - 0.05), 0.35, 0.18, 0.06, '#FFF6D8');
-      g.box(0.9, y0 + 0.9, zc + sgn * (noseL / 2 - 0.05), 0.35, 0.18, 0.06, '#FFF6D8');
-    }
-    g.box(0, y0 - 0.15, 0, W2 * 1.7, 0.5, L - 1.5, dark);
-    for (const zz of [-L / 2 + 3.2, L / 2 - 3.2]) g.box(0, 0.35, zz, W2 * 1.6, 0.7, 2.6, '#1A1D21');
-    for (const sx of [-1, 1]) w.box(sx * (W2 + 0.02), y0 + Hc * 0.6, (zf + zb) / 2, 0.06, 1.15, zb - zf - 1.2, '#FFFFFF');
-    // הדלתות: שתיים בכל צד. כנף = לוח וחלון (החלון כלפי חוץ בשני הצדדים)
-    const doorZ = [-L / 4, L / 4];
-    const yD = y0 + 0.15 + 1.05;
-    const leafInto = (b, sx, z) => {
-      b.box(sx * (W2 + 0.06), yD, z, 0.06, 2.1, DOOR_W / 2, '#E9E9E5');
-      b.box(sx * (W2 + 0.095), yD + 0.35, z, 0.02, 0.9, DOOR_W / 2 - 0.16, '#5E7480');
-    };
-    for (const sx of [-1, 1]) for (const dz of doorZ) for (const sgn of [-1, 1]) {
-      const z0 = dz + sgn * DOOR_W / 4;
-      leafInto(gc, sx, z0);                // סגור: כל הכנפיים בגוף
-      if (sx < 0) leafInto(go, sx, z0);    // פתוח: הצד שמול הרציף נשאר סגור
-    }
-    // פתחי הדלתות (כהים — "פנים" הקרון כשהדלת פתוחה) — רק בגרסה הפתוחה, בצד הרציף
-    for (const dz of doorZ) go.box(W2 + 0.025, yD, dz, 0.05, 2.1, DOOR_W + 0.1, '#20262C');
-    const mat = stdMat({ roughness: 0.35, metalness: 0.25 });
-    const geoClosed = gc.build(), geoOpen = go.build();
-    const body = new THREE.Mesh(geoClosed, mat);
-    const glass = new THREE.Mesh(w.build(), glowMat('#FFD9A0'));
-    const grp = new THREE.Group();
-    grp.add(body, glass);
+    const key = (head ? 'h' : '') + (tail ? 't' : ''), doorZ = [-L / 4, L / 4]; // שתי דלתות בכל צד
+    let T = carTypes.get(key);
+    if (!T) { T = buildTrainCar(L, head, tail, doorZ); prepSigns(T.geo, T.signs); carTypes.set(key, T); }
+    const geo = new THREE.BufferGeometry(), A = T.geo.attributes;
+    geo.setAttribute('position', A.position.clone());
+    geo.setAttribute('normal', A.normal);
+    geo.setAttribute('color', A.color);
+    geo.setAttribute('uv', A.uv.clone());
+    geo.boundingSphere = T.geo.boundingSphere.clone();
+    geo.userData.signFlip = T.geo.userData.signFlip;
+    const body = new THREE.Mesh(geo, atlas.mat);
     body.castShadow = true;
-    // כנפי צד הרציף (גאומטריה אחת, מופע לכל כנף) — מוצגות רק כשהדלתות לא סגורות
-    const lg = createGB();
-    leafInto(lg, 1, 0);
-    const lgeo = lg.build();
-    lgeo.translate(-(W2 + 0.06), -yD, 0);
-    const slots = [];
-    for (const dz of doorZ) for (const sgn of [-1, 1]) slots.push({ z0: dz + sgn * DOOR_W / 4, sgn });
-    const leaves = new THREE.InstancedMesh(lgeo, mat, slots.length);
-    leaves.visible = false;
-    grp.add(leaves);
-    grp.userData.car = { body, leaves, slots, geoClosed, geoOpen, x: W2 + 0.06, y: yD, open: -1 };
+    const grp = new THREE.Group();
+    grp.add(body);
+    grp.userData.car = { geo, base: A.position.array, leaves: T.leaves, signs: T.signs, open: 0 };
     grp.userData.doorZ = doorZ;
+    grp.userData.farParts = T.far; // הגרסה למרחק (transit.farReg — צורה אחת לכל סוג)
     return grp;
   }
-  // מצב הדלתות של קרון (openX — כמה כל כנף זזה, 0 = סגור)
+  // מצב הדלתות של קרון (openX — כמה כל כנף זזה, 0 = סגור): רק הקודקודים של כנפי צד הרציף, ורק כשזזות
   function setDoors(c, openX) {
     const u = c.userData.car;
     const o = Math.round(openX * 100) / 100;
     if (o === u.open) return;
     u.open = o;
-    if (o <= 0) { u.body.geometry = u.geoClosed; u.leaves.visible = false; return; }
-    u.body.geometry = u.geoOpen;
-    u.leaves.visible = true;
-    for (let i = 0; i < u.slots.length; i++) {
-      const sl = u.slots[i];
-      u.leaves.setMatrixAt(i, _lm.makeTranslation(u.x, u.y, sl.z0 + sl.sgn * o));
+    const at = u.geo.attributes.position, a = at.array;
+    at.clearUpdateRanges();
+    for (const l of u.leaves) {
+      for (let i = l.i0 * 3 + 2, e = (l.i0 + l.n) * 3; i < e; i += 3) a[i] = u.base[i] + l.sgn * o;
+      at.addUpdateRange(l.i0 * 3, l.n * 3);
     }
-    u.leaves.instanceMatrix.needsUpdate = true;
-    u.leaves.boundingSphere = null;
+    at.needsUpdate = true;
+  }
+  // שלט היעד: התחנה הבאה — מעל הדלתות ובראש השמשה
+  function showNext(T) { for (const c of T.cars) setSigns(c.userData.car.geo, c.userData.car.signs, T.next); }
+  let nightN = 0, nightV = -1;
+  function night() {
+    if (nightN++ % 30) return;
+    const Rn = ctx.api('render'), n = Rn && Rn.isNight && Rn.isNight() ? 1 : 0;
+    if (n !== nightV) { nightV = n; atlas.night(n); }
   }
 
   // ---- הרכבות ----
@@ -151,6 +118,7 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     }
     const T = { id, dir, off, cars, s: P.wrap(s0), v: 0, dwell: 0, next: 0, door: 0, at: null, stops: 0 };
     T.next = nextIdx(T.s, dir);
+    showNext(T);
     return T;
   }
   const half = Math.floor(stations.length / 2);
@@ -237,6 +205,8 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     }
   }
 
+  // ---- מישהו על המסילה (השחקן, או רכב שהושאר עליה): הנהג צופר, בולם ומחכה שיתפנה ----
+  const hz = createHazard(ctx, P);
   // ---- עדכון ----
   function update(dt, focus) {
     if (focus) focusRef = focus;
@@ -253,8 +223,9 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
       let dist = T.dir > 0 ? P.wrap(st.s - T.s) : P.wrap(T.s - st.s);
       if (dist > P.L - 2) dist = 0;
       const vAllow = Math.sqrt(Math.max(0, 2 * 0.9 * Math.max(0, dist - 0.5))) + 0.4;
-      const vt = Math.min(vmax, vAllow, limAt(T.s, T.dir), limAt(T.s + T.dir * 24, T.dir));
-      T.v += Math.max(-1.2 * dt, Math.min(0.7 * dt, vt - T.v));
+      const gap = hz.gap(T, P.wrap(T.s + T.dir * len / 2), T.dir, T.off, focus, dt);
+      const vt = Math.min(vmax, vAllow, limAt(T.s, T.dir), limAt(T.s + T.dir * 24, T.dir), gap);
+      T.v += Math.max(-(gap < vmax ? 2.8 : 1.2) * dt, Math.min(0.7 * dt, vt - T.v));
       T.s = P.wrap(T.s + T.dir * T.v * dt);
       // נוסעים מחכים: כשהרכבת מתקרבת (~250 מ')
       if (dist < 250 && T.waitFor !== st.id) { T.waitFor = st.id; spawnStop(T, st, 'on'); }
@@ -263,12 +234,14 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
         ctx.emit('transit:arrived', { kind: 'train', line: 'rail', train: T.id, dir: T.dir, stop: st.id, name: st.name, x: Math.round(st.x * 10) / 10, z: Math.round(st.z * 10) / 10 });
         spawnStop(T, st, 'off');
         T.next = T.dir > 0 ? (T.next + 1) % stations.length : (T.next - 1 + stations.length) % stations.length;
+        showNext(T);
       }
     }
     if (walkers.length) updateWalkers(dt);
   }
   const ta = {}, tb = {};
   function place(alpha) {
+    night();
     for (const T of trains) {
       const sNow = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * alpha * STEP_S));
       const front = sNow + T.dir * len / 2;
@@ -288,25 +261,88 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }
     }
   }
   // ---- רכבת המשא (נמל ↔ שדה התעופה) ----
-  const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, stdMat, glowMat }) : null;
+  // הקרונות ליד נקודה (לשחקן ברגל וברכב — לא עוברים דרכם). v — מהירות לאורך heading
+  function near(x, z, r, out) {
+    for (const T of trains) for (const c of T.cars) {
+      const p = c.position;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.3, z: p.z, heading: -c.rotation.y, len: cl, w: 2.95, h: 3.8, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v });
+    }
+    if (freight) freight.near(x, z, r, out);
+  }
+  const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, stdMat, skin: atlas.mat }) : null;
   const update0 = update, place0 = place;
   function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
   function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
   return {
-    trains, stations, path: P, freight,
+    trains, stations, path: P, freight, near,
     update: updateAll, place: placeAll,
     count: () => trains.length,
+    dispose: () => atlas.dispose(),
     passengers: () => walkers.length,
     snapshot: () => trains.map((T) => ({ id: T.id, dir: T.dir, s: Math.round(T.s), v: Math.round(T.v * 10) / 10, next: stations[T.next] ? stations[T.next].id : null, at: T.at ? T.at.id : null, door: Math.round(T.door * 100) / 100, stops: T.stops })),
     freightSnapshot: () => (freight ? freight.snapshot() : null),
   };
 }
 
+// הרווח (מ') מחזית הרכבת אל מה שעומד על המסילה שלפניה → מהירות מרבית מותרת (1e9 — פנוי). בודק את השחקן (ברגל או ברכב)
+// בכל צעד, ואת שאר הרכבים שליד המסילה — פעמיים בשנייה; רק כשהרכבת עד 260 מ' מהשחקן. מי שנתפס ממש לפני החזית — מוסט הצידה.
+function createHazard(ctx, P) {
+  const pp = {}, q = {}, vl = [], objs = [];
+  let scanT = 0;
+  const onTrack = (x, y, z, off, hw) => {
+    const n = P.nearest(x, z);
+    if (n.d > Math.abs(off) + hw) return null;
+    P.at(n.s, q);
+    const lat = (x - q.x) * -q.tz + (z - q.z) * q.tx;
+    if (Math.abs(lat - off) > hw || (Number.isFinite(y) && Math.abs(y - q.y) > 2.4)) return null;
+    return n.s;
+  };
+  const ahead = (sF, s, dir) => { let d = dir > 0 ? s - sF : sF - s; if (!P.open) { d = P.wrap(d); if (d > P.L / 2) d -= P.L; } return d; };
+  function gap(T, sF, dir, off, focus, dt) {
+    if (!focus) return 1e9;
+    P.at(sF, q);
+    if ((q.x - focus.x) ** 2 + (q.z - focus.z) ** 2 > 260 * 260) { T.held = 0; return 1e9; }
+    const Pl = ctx.api('player');
+    const p = Pl && Pl.positionInto ? Pl.positionInto(pp) : null;
+    let best = 1e9;
+    const test = (x, y, z, half, hw, vid) => {
+      const s = onTrack(x, y, z, off, hw);
+      if (s == null) return;
+      const d = ahead(sF, s, dir) - half;
+      if (d < -6 || d > 200) return;
+      // כבר נוגעים והרכבת עוד נוסעת: מוסט אל מחוץ למסילה (בלי פגיעה גרפית)
+      if (d < 0.4 && T.v > 1.2 && vid) {
+        P.at(s, q);
+        const lat = (x - q.x) * -q.tz + (z - q.z) * q.tx, sd = lat - off >= 0 ? 1 : -1, w = off + sd * 4.2;
+        const V = ctx.api('vehicles'), g = V.get(vid);
+        if (g) { V.teleport(vid, { x: q.x - q.tz * w, z: q.z + q.tx * w, heading: g.heading }); ctx.emit('vehicle:collision', { vid, other: 'train', impulse: Math.min(12, T.v), x, z }); }
+        return;
+      }
+      if (d < best) best = d;
+    };
+    const pv = Pl && Pl.vehicle ? Pl.vehicle() : null;
+    if (p && Number.isFinite(p.x)) test(p.x, p.y, p.z, pv ? 2.6 : 0.4, pv ? 2.6 : 1.75, pv);
+    scanT -= dt;
+    if (scanT <= 0) {
+      scanT = 0.5; objs.length = 0;
+      const V = ctx.api('vehicles'), l = V.listInto ? V.listInto(vl) : V.list();
+      for (let i = 0; i < l.length; i++) { const v = l[i]; if (v.id !== pv && Math.abs(v.speed) < 1 && (v.x - focus.x) ** 2 + (v.z - focus.z) ** 2 < 300 * 300) { const n = P.nearest(v.x, v.z); if (n.d < 5) objs.push(v.id); } }
+    }
+    if (objs.length) { const V = ctx.api('vehicles'); for (let i = 0; i < objs.length; i++) { const g = V.get(objs[i]); if (g && g.id !== pv) test(g.x, g.y, g.z, 2.6, 2.5, g.id); } }
+    if (best >= 1e8) { T.held = 0; return 1e9; }
+    T.hornT = (T.hornT || 0) - dt;
+    if (T.hornT <= 0 && best < 150) { T.hornT = T.v > 1 ? 1.6 : 5; P.at(sF, q); const A = ctx.api('audio'); if (A && A.play) A.play('horn', { x: q.x, z: q.z, volume: 1 }); }
+    T.held = T.v < 0.3 ? (T.held || 0) + dt : 0;
+    return Math.sqrt(2 * 2.2 * Math.max(0, best - 4));
+  }
+  return { gap };
+}
+
 // ---------- רכבת המשא: קטר דיזל ו-5 קרונות מכולות, הלוך וחזור בין המסופים; בכל עצירה העגורן מעביר מכולה ----------
 // (העגורן עצמו מצויר ב-city/rail.js — FR_CRANE: קורה ב-15 מ' מעל ראש המסילה; כאן העגלה, הכבלים, התופסן והמכולה)
 const FR = { h: 15, stackLat: 12.4, vmax: 8, dwell: 36, wagons: 5, wagonL: 13.6, locoL: 17.5, gap: 0.9, rigNear: 200 };
 // rigNear — עגלת העגורן, התופסן והמכולות שלו מוצגים רק כשהשחקן במרחק ≤ 200 מ' (מעבר לזה — כמה פיקסלים; קריאת ציור לכל עגורן)
-function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
+function createFreight({ ctx, R, group, farReg, stdMat, skin }) {
   const F = R.freight;
   const P = railPath(F);
   const terms = F.terminals.slice().sort((a, b) => a.s - b.s);
@@ -322,29 +358,22 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
   const stopS = (t) => t.s + craneUnit.off; // הקצה הגבוה של הרכבת
   const conts = ['#C0392B', '#2471A3', '#1E8449', '#D68910', '#7D3C98'];
   const mat = stdMat({ roughness: 0.55, metalness: 0.2 });
+  // הקטר והקרונות (train_mesh.js, החומר של רכבת הנוסעים): רשת אחת לכל יחידה, המכולה בתוכה; רק בקרון שמתחת לעגורן המכולה
+  // נפרדת (נטענת ונפרקת)
+  const CRANE_I = 2; // units[3]
   function locoMesh(L) {
-    const g = createGB();
-    g.box(0, 2.1, 0, 2.9, 2.6, L - 4.5, '#D9631E');
-    g.box(0, 2.3, -L / 2 + 1.9, 2.9, 3.0, 3.6, '#E8E4DA'); // תא נהג (קדימה = −Z)
-    g.box(0, 2.6, -L / 2 + 0.15, 2.4, 1.0, 0.1, '#20262C');
-    g.box(0, 0.75, 0, 2.6, 0.5, L - 0.5, '#2B3036');
-    for (const zz of [-L / 2 + 3.2, L / 2 - 3.2]) g.box(0, 0.4, zz, 2.4, 0.8, 3.0, '#1A1D21');
-    g.box(0, 3.55, 1.5, 0.5, 0.4, 0.5, '#3A3F44'); // ארובה
-    g.box(0, 0.9, L / 2 - 0.1, 1.2, 0.3, 0.2, '#F2D04A');
-    const m = new THREE.Mesh(g.build(), mat); m.castShadow = true;
-    const grp = new THREE.Group(); grp.add(m); return grp;
+    const q = buildLoco(L), m = new THREE.Mesh(q.geo, skin); m.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = q.far; return grp;
   }
   function wagonMesh(L, i) {
-    const g = createGB();
-    g.box(0, 1.15, 0, 2.6, 0.35, L, '#5B4A3A');
-    g.box(0, 0.75, 0, 2.2, 0.45, L - 1.5, '#2B3036');
-    for (const zz of [-L / 2 + 2.2, L / 2 - 2.2]) g.box(0, 0.4, zz, 2.2, 0.8, 2.4, '#1A1D21');
-    const m = new THREE.Mesh(g.build(), mat); m.castShadow = true;
-    const cg = createGB();
-    cg.box(0, 1.33 + 1.3, 0, 2.44, 2.59, 12.19, conts[i % conts.length]);
-    cg.box(0, 1.33 + 1.3, -6.1, 2.3, 2.4, 0.05, '#2A2F35');
-    const c = new THREE.Mesh(cg.build(), mat); c.castShadow = true;
-    const grp = new THREE.Group(); grp.add(m, c); grp.userData.cont = c; return grp;
+    const col = conts[i % conts.length], q = buildWagon(L, col), split = i === CRANE_I;
+    const m = new THREE.Mesh(q.mk(false, !split), skin); m.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = q.full();
+    if (split) {
+      const c = new THREE.Mesh(buildContainer(col), skin); c.castShadow = true;
+      grp.add(c); grp.userData.cont = c; grp.userData.farParts2 = q.empty(); // למרחק: עם מכולה / ריק
+    }
+    return grp;
   }
   const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); group.add(m); farReg(m); return m; });
   // הקרון שמתחת לעגורן: ריק כשמגיעים לנמל (טוענים), מלא כשמגיעים לשדה התעופה (פורקים)
@@ -395,6 +424,7 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
     c.geo.attributes.position.needsUpdate = true;
   }
   function setPlaced(c, v) { v = !!v; if (v !== c.placedVis) { c.placedVis = v; writeRig(c); } }
+  const hz = createHazard(ctx, P);
   const T = { s: stopS(A), v: 0, dir: 1, dwell: FR.dwell, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
   craneWagon.userData.cont.visible = false; // מתחיל בנמל, ריק
   function craneSet(c, lat, hang, carry) {
@@ -446,8 +476,9 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
     }
     const target = T.dir > 0 ? stopS(B) : stopS(A);
     const dist = Math.abs(target - T.s);
-    const vt = Math.min(FR.vmax, Math.sqrt(2 * 0.5 * Math.max(0, dist - 0.3)) + 0.25);
-    T.v += Math.max(-0.7 * dt, Math.min(0.35 * dt, vt - T.v));
+    const gap = hz.gap(T, T.dir > 0 ? T.s : T.s - len, T.dir, 0, focus, dt);
+    const vt = Math.min(FR.vmax, Math.sqrt(2 * 0.5 * Math.max(0, dist - 0.3)) + 0.25, gap);
+    T.v += Math.max(-(gap < FR.vmax ? 2.8 : 0.7) * dt, Math.min(0.35 * dt, vt - T.v));
     const ds = T.dir * T.v * dt;
     T.s += ds; T.moved += Math.abs(ds);
     if (dist < 0.5 && T.v < 0.6) {
@@ -457,6 +488,8 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
   }
   const ta = {}, tb = {};
   function place(alpha) {
+    const cw = craneWagon.userData;
+    if (cw.farId2 >= 0) cw.farId = cw.cont.visible ? cw.farId1 : cw.farId2;
     const sNow = T.s + (T.dwell > 0 ? 0 : T.dir * T.v * alpha * STEP_S);
     for (let k = 0; k < units.length; k++) {
       const u = units[k], m = meshes[k];
@@ -464,10 +497,17 @@ function createFreight({ ctx, R, group, farReg, stdMat, glowMat }) {
       P.at(sm - u.L * 0.35, ta); P.at(sm + u.L * 0.35, tb); // tb — לכיוון הקטר (s עולה)
       m.position.set((ta.x + tb.x) / 2, (ta.y + tb.y) / 2, (ta.z + tb.z) / 2);
       m.rotation.set(Math.atan2(tb.y - ta.y, u.L * 0.7), -Math.atan2(tb.x - ta.x, -(tb.z - ta.z)), 0, 'YXZ');
+      m.visible = true; // השכבה הרחוקה (transit.placeFar, low) מסתירה בכל פריים — בלי זה הרכבת נעלמה לתמיד
+    }
+  }
+  function near(x, z, r, out) {
+    for (let k = 0; k < meshes.length; k++) {
+      const p = meshes[k].position;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v * T.dir });
     }
   }
   return {
-    update, place,
+    update, place, near, T, path: P,
     snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved), loaded: !!craneWagon.userData.cont.visible }),
   };
 }

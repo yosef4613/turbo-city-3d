@@ -54,12 +54,11 @@ export function createEntrance(P) {
     open: () => open,
     /** בלילה החשיפה בחוץ גבוהה יותר — הפתח המואר מתעמעם מעט. nf ‏0..1 */
     light(nf) { gmat.color.setScalar(1.15 - 0.45 * nf); },
-    // d — מרחק השחקן מהדלת; dt
-    update(d, dt) {
+    // d — מרחק השחקן מהדלת; amount — כמה הדלת פתוחה (core/walkdoor.js)
+    update(d, amount) {
       group.visible = d < 260;
       if (!group.visible) return;
-      const want = d < 6 ? 1 : 0;
-      const o = open + Math.sign(want - open) * Math.min(Math.abs(want - open), dt * (want ? 2.4 : 1.2));
+      const o = amount || 0;
       if (o !== open) { open = o; leaves[0].position.x = -1.36 - open * 1.5; leaves[1].position.x = 1.36 + open * 1.5; }
     },
     dispose() { frameGeo.dispose(); fmat.dispose(); tex.dispose(); smat.dispose(); mat2.dispose(); gmat.dispose(); atlas.dispose(); portalGeo.dispose(); for (const q of leafGeo) q.dispose(); rug.geometry.dispose(); signMesh.geometry.dispose(); },
