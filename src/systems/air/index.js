@@ -204,7 +204,7 @@ export default function create() {
   return {
     id: 'air', needs: ['economy', 'player'],
     async init(c) {
-      ctx = c; cfg = await ctx.data.json('air/air.json'); if (!cfg || !cfg.models) throw new Error('air.json חסר'); M = createModel(cfg); C = createCraft({ call, cfg }); if (loadedSlice !== undefined) { M.load(loadedSlice); loadedSlice = undefined; }
+      ctx = c; cfg = await ctx.data.json('air/air.json'); if (!cfg || !cfg.models) throw new Error('air.json חסר'); M = createModel(cfg); C = createCraft({ call, api: api_, cfg }); if (loadedSlice !== undefined) { M.load(loadedSlice); loadedSlice = undefined; }
       ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu; menu = null; const o = q.opts[e.choice]; if (o && o.run) o.run(); });
       ctx.on('player:exit-vehicle', (e) => { if (!e || !e.vid || ses) return; for (const [id, vid] of live) if (vid === e.vid) { const v = C.get(vid); if (v) parked(M.byId(id), v); } });
       ctx.on('vehicle:despawned', (e) => { if (!e) return; for (const [id, vid] of live) if (vid === e.vid) live.delete(id); });

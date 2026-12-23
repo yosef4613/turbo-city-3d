@@ -3,13 +3,16 @@
 //   anim({ spool 0..1, dt, t, pitch, roll, yawR, thr, ground }) — רוטור/מדחף/הגאים, lights({ nav, strobe, landing, night, t }), cockpit(on) — מבט מבפנים, dispose() }
 // SEATS[type] → { seat: {x, y, z}, eye: {x, y, z}, door: {x, z}, pass: [{x, y, z}…] } במערכת המקומית
 import * as THREE from 'three';
+import { SEATS_SHOP, buildShop } from './models_shop.js'; // r5-air-shop
 
 export const SEATS = {
   heli_light: { seat: { x: 0.36, y: 0.62, z: -1.0 }, eye: { x: 0.36, y: 1.72, z: -0.95 }, door: { x: 1.75, z: -0.9 } },
   plane_light: { seat: { x: -0.3, y: 0.62, z: -0.35 }, eye: { x: -0.3, y: 1.72, z: -0.3 }, door: { x: -1.9, z: 0.5 } },
+  ...SEATS_SHOP,
 };
 
-export function buildAircraft(info, { color }) {
+export function buildAircraft(info, { color, accent, logo }) {
+  const shop = buildShop(info, { color, accent, logo }); if (shop) return shop;
   const group = new THREE.Group(), own = [];
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: '#22272c', roughness: 0.7 }), glass = new THREE.MeshStandardMaterial({ color: '#7fb4c8', roughness: 0.1, transparent: true, opacity: 0.45 });
   own.push(paint, dark, glass);

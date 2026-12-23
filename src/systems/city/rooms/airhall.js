@@ -6,7 +6,7 @@ import { m } from './kit_mat.js';
 import { craftMesh } from './airhall_craft.js';
 
 const PI = Math.PI, FONT = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif', NAVY = '#12293A', GOLD = '#F5B700', SKY = '#62C8F4';
-const M = { white: m('flat', '#f3f4f2', { gloss: 0.55 }), navy: m('flat', NAVY, { gloss: 0.4 }), gold: m('flat', GOLD, { gloss: 0.5 }), steel: m('metal', '#c9d0d6', { gloss: 0.8 }), dark: m('flat', '#22292f', { gloss: 0.3 }), led: m('flat', '#fff3d0', { glow: 1 }), ledS: m('flat', '#8fdcff', { glow: 1 }), oak: m('veneer', '#a9794c', { gloss: 0.3 }), deck: m('flat', '#dfe4e7', { gloss: 0.75 }), red: m('flat', '#C8312B', { gloss: 0.4 }) };
+const M = { white: m('flat', '#f3f4f2', { gloss: 0.55 }), navy: m('flat', NAVY, { gloss: 0.4 }), gold: m('flat', GOLD, { gloss: 0.5 }), steel: m('metal', '#c9d0d6', { gloss: 0.8 }), dark: m('flat', '#22292f', { gloss: 0.3 }), led: m('flat', '#fff3d0', { glow: 1 }), ledS: m('flat', '#8fdcff', { glow: 1 }), oak: m('veneer', '#a9794c', { gloss: 0.3 }), deck: m('flat', '#2a3844', { gloss: 0.9 }), rim: m('flat', '#46586a', { gloss: 0.8 }), red: m('flat', '#C8312B', { gloss: 0.4 }) };
 /** הבמות: מקום, כיוון האף. המסוק הקטן והמטוס של בית הספר — ראשונים ליד הכניסה */
 export const SLOTS = [
   { id: 'ruach', x: -10.8, z: -12, yaw: 2.45, r: 6 }, { id: 'shachaf', x: 11.4, z: -12.4, yaw: -2.5, r: 6.3 }, { id: 'dror', x: -25.6, z: -12, yaw: 2.3, r: 6.5 },
@@ -39,7 +39,7 @@ const licBoard = (g, w, h, t, R) => {
 
 // ---------- הריהוט ----------
 function podium(K, s, c) {
-  K.put([s.x, s.z, 0], 0, 0, 0, (g) => { g.cyl(0, 0, 0, s.r, s.r, 0.1, M.deck, 48, { top: M.deck }); for (let i = 0; i < 48; i++) { const a = (i / 48) * PI * 2, b = ((i + 1) / 48) * PI * 2; g.rod([Math.cos(a) * (s.r + 0.03), 0.06, Math.sin(a) * (s.r + 0.03)], [Math.cos(b) * (s.r + 0.03), 0.06, Math.sin(b) * (s.r + 0.03)], 0.03, i % 2 ? M.led : M.ledS, 4); } });
+  K.put([s.x, s.z, 0], 0, 0, 0, (g) => { g.cyl(0, 0, 0, s.r, s.r, 0.1, M.deck, 48, { top: M.deck }); for (let i = 0; i < 48; i++) { const a = (i / 48) * PI * 2, b = ((i + 1) / 48) * PI * 2; g.rod([Math.cos(a) * (s.r + 0.03), 0.06, Math.sin(a) * (s.r + 0.03)], [Math.cos(b) * (s.r + 0.03), 0.06, Math.sin(b) * (s.r + 0.03)], 0.045, M.led, 4); g.rod([Math.cos(a) * (s.r - 0.6), 0.1, Math.sin(a) * (s.r - 0.6)], [Math.cos(b) * (s.r - 0.6), 0.1, Math.sin(b) * (s.r - 0.6)], 0.018, M.rim, 4); } });
   if (!c) return; const L = c.kind === 'heli' ? c.L * 0.52 : c.L * 0.88, w = c.kind === 'heli' ? 2.2 : 1.7, off = c.kind === 'heli' ? 0.4 : 0; // ההתנגשות: הגוף, לא הכנפיים
   K.solid(s.x - Math.sin(s.yaw) * off, s.z + Math.cos(s.yaw) * off, w, L, s.yaw, 1.4, { a: 0.6 }); K.shadow(s.x, s.z, c.kind === 'heli' ? 2.6 : c.span * 0.8, c.L * 0.7, s.yaw, 0.35);
   // עמדת המפרט: על שפת הבמה, לכיוון המעבר
@@ -65,10 +65,10 @@ const furnish = {
   },
   school(K) {
     K.tv(K.wall('n', 5.2, 0.06), { id: 'chalk', w: 4.4, h: 2.3, y: 1.0, fps: 0.1, px: 900, draw: chalk });
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { K.desk([23.4 + i * 3.1, -8.4 + j * 3.4, 0], { w: 1.5, d: 0.6, pc: false, papers: j === 0 }); K.chair([23.4 + i * 3.1, -7.4 + j * 3.4, 0], { kind: 'visitor', color: '#2B5F86' }); }
-    K.desk([32.2, -14.6, PI / 2 + PI], { w: 1.7, d: 0.8, pcx: 0 }); K.chair([31.1, -14.6, PI / 2], { kind: 'office', color: '#22292f' }); // המחשב של המבחן העיוני
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { K.desk([23.4 + i * 3.1, -8.4 + j * 3.4, 0], { w: 1.5, d: 0.6, pc: false, papers: j === 0, chair: null }); K.chair([23.4 + i * 3.1, -7.4 + j * 3.4, 0], { kind: 'visitor', color: '#2B5F86' }); }
+    K.desk([32.2, -14.6, PI / 2 + PI], { w: 1.7, d: 0.8, pcx: 0, chair: null }); K.chair([31.1, -14.6, PI / 2], { kind: 'office', color: '#22292f' }); // המחשב של המבחן העיוני
     K.put([30.4, -2.6, -0.5], 1.9, 2.2, 1.7, (g) => { // סימולטור: קבינה פתוחה עם כיסא, סטיק ומסך
-      g.box(0, 0, 0.2, 1.7, 0.25, 2.1, M.navy, { bev: 0.04 }); g.box(0, 0.25, 0.5, 0.6, 0.35, 0.6, M.dark, { bev: 0.05 }); g.box(0, 0.6, 0.78, 0.6, 0.85, 0.14, M.dark, { bev: 0.05 }); g.box(0, 0.25, -0.62, 1.6, 0.75, 0.3, M.white, { bev: 0.04 }); g.box(0, 1.0, -0.62, 1.7, 0.95, 0.08, M.dark, { bev: 0.02 }); g.plane(0, 1.05, -0.57, 1.58, 0.84, m('flat', '#79bfe6', { glow: 0.9 })); g.rod([0, 0.3, 0.05], [0, 0.85, -0.05], 0.03, M.dark, 6); g.ball(0, 0.88, -0.06, 0.05, M.red, 8); });
+      g.box(0, 0, 0.2, 1.7, 0.25, 2.1, M.navy, { bev: 0.04 }); g.box(0, 0.25, 0.5, 0.6, 0.35, 0.6, M.dark, { bev: 0.05 }); g.box(0, 0.6, 0.78, 0.6, 0.85, 0.14, M.dark, { bev: 0.05 }); g.box(0, 0.25, -0.62, 1.6, 0.75, 0.3, M.white, { bev: 0.04 }); g.box(0, 1.0, -0.62, 1.7, 0.95, 0.08, M.dark, { bev: 0.02 }); g.plane(0, 1.05, -0.57, 1.58, 0.84, m('flat', '#79bfe6', { glow: 0.9 })); g.rod([0, 0.3, 0.05], [0, 0.85, -0.05], 0.03, M.dark, 6); g.ball(0, 0.88, -0.06, 0.05, 0.05, 0.05, M.red, 8); });
     K.shelf(K.wall('w', 2.2, 0.2), { kind: 'books', w: 2.2 }); K.clock(K.wall('n', 11.8, 0.05), { y: 2.5 }); K.board(K.wall('e', 6, 0.05), { w: 2.4, h: 1.2 }); K.plant([21, -17.2, 0], { s: 1.2 });
     { const p = K.wall('s', 6, 0.05); K.sign({ x: p.x, z: p.z - 0.04, y: 1.5, w: 3.6, h: 1.2, yaw: p.yaw, px: 512, draw: banner('כאן נולדים טייסים', 'מבחן עיוני · שיעור · מבחן מעשי') }); }
   },
@@ -106,7 +106,7 @@ export default (pl) => {
   const B = {
     style: 'lobby', keep: false, air: pl.air ? pl.air() : null,
     storeys: [{ id: 'g', y: 0, h: 9, rooms: [
-      { id: 'hall', name: 'אולם המכירה', r: [-34, -44, 20, 0], h: 9, floor: m('epoxy', '#c3ccd1', { gloss: 0.85 }), wall: m('panel', '#eef1f2'), dado: m('flat', NAVY, { gloss: 0.3 }), dadoH: 1.1, ceil: m('metal', '#dfe4e7'), light: 1.12, lamps: SLOTS.flatMap((s) => [{ x: s.x, z: s.z, w: 5.4, d: 0.7, power: 2.1, range: 13 }, { x: s.x, z: s.z + 3.6, w: 5.4, d: 0.5, power: 1.3, range: 11 }]).concat([{ x: 0, z: -4, w: 3, d: 1, power: 1.6, range: 10 }, { x: 0, z: -22, w: 3, d: 1, power: 1.4, range: 11 }, { x: 0, z: -40, w: 3, d: 1, power: 1.4, range: 10 }, { x: -29, z: -22, w: 3, d: 1, power: 1.2, range: 11 }]), windows: [{ side: 's', a: 4, b: 15.4, y0: 1, y1: 7 }, { side: 's', a: 38.6, b: 50, y0: 1, y1: 7 }] },
+      { id: 'hall', name: 'אולם המכירה', r: [-34, -44, 20, 0], h: 9, floor: m('epoxy', '#6f7c86', { gloss: 0.95 }), wall: m('plaster', '#e9edef'), walls: { n: m('slats', '#1d3f58'), w: m('slats', '#1d3f58') }, dado: m('flat', NAVY, { gloss: 0.3 }), dadoH: 1.1, ceil: m('flat', '#2b3a47'), light: 1.12, lamps: SLOTS.flatMap((s) => [{ x: s.x, z: s.z, w: 5.4, d: 0.7, power: 2.1, range: 13 }, { x: s.x, z: s.z + 3.6, w: 5.4, d: 0.5, power: 1.3, range: 11 }]).concat([{ x: 0, z: -4, w: 3, d: 1, power: 1.6, range: 10 }, { x: 0, z: -22, w: 3, d: 1, power: 1.4, range: 11 }, { x: 0, z: -40, w: 3, d: 1, power: 1.4, range: 10 }, { x: -29, z: -22, w: 3, d: 1, power: 1.2, range: 11 }]), windows: [{ side: 's', a: 4, b: 15.4, y0: 1, y1: 7 }, { side: 's', a: 38.6, b: 50, y0: 1, y1: 7 }] },
       { id: 'school', name: 'הכיתה', r: [20, -18, 34, 0], h: 3.8, style: 'office', floor: m('carpet', '#4a6b84'), wall: m('plaster', '#f1ede2'), windows: [{ side: 's', a: 8.6, b: 12.6 }], glass: [{ side: 'w', a: 10, b: 17, y0: 0.9, y1: 2.9 }] },
       { id: 'office', name: 'משרד הרישיונות', r: [20, -30, 34, -18], h: 3.8, style: 'office', wall: m('plaster', '#ece7da'), glass: [{ side: 'w', a: 0.8, b: 4.4, y0: 0.9, y1: 2.9 }] },
       { id: 'crew', name: 'פינת הצוות', r: [20, -44, 34, -30], h: 3.8, style: 'office', floor: m('wood', '#a87a4c'), windows: [{ side: 'n', n: 2 }] },

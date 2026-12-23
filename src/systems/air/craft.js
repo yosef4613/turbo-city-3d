@@ -1,23 +1,20 @@
-// הגשר אל כלי הטיס עצמם (מכונה 74, vehicles/air): כל קריאה לכלי עוברת מכאן, כדי ששינוי בחוזה שלה ייגע רק בקובץ הזה.
-export function createCraft({ call, cfg }) {
-  const G = 3; let types = null;
-  const typeOf = (m) => { if (!types || !types.length) types = call('vehicles', 'types') || []; for (const t of [m.type, m.ac, m.id, ...(m.types || [])]) if (t && types.includes(t)) return t; return null; };
-  return {
-    typeOf, ready: (m) => !!typeOf(m), refresh() { types = null; },
-    /** כלי עומד במקום. at: {x, y?, z, h}; look: {color, accent, logo} */
-    spawn(m, at, look = {}, tag = {}) {
-      const type = typeOf(m); if (!type) return null;
-      const vid = call('vehicles', 'spawn', type, { x: at.x, z: at.z, y: at.y, heading: at.h || 0, driver: 'none', color: look.color, accent: look.accent, logo: look.logo, tag: 'air', ...tag });
-      return vid || null;
-    },
-    look(vid, l) { if (l.color) call('vehicles', 'setColor', vid, l.color); call('vehicles', 'setAccent', vid, l.accent); call('vehicles', 'setLogo', vid, l.logo); },
-    move(vid, at) { call('vehicles', 'teleport', vid, { x: at.x, y: at.y, z: at.z, heading: at.h || 0 }); },
+// הגשר אל כלי הטיס עצמם (מכונה 74: vehicles/air, החוזה ב-docs/v2/r5-fly.md): כל קריאה לכלי עוברת מכאן, כדי ששינוי בחוזה ייגע רק בקובץ הזה.
+export function createCraft({ call, api, cfg }) {
+  const V = () => { const v = api('vehicles'); return v && v.air ? v.air : null; };
+  const typeOf = (m) => { const a = V(), T = a && a.types ? a.types() : []; for (const t of [m.type, ...(m.types || [])]) if (t && T.some((q) => (q.id || q) === t)) return t; return null; };
+  const C = {
+    air: V, typeOf, ready: (m) => !!typeOf(m), pad: (id) => { const a = V(); return (a && a.pad && a.pad(id)) || null; },
+    /** כלי עומד במקום. at: {x, y?, z, h} */
+    spawn(m, at, look = {}) { const a = V(), type = typeOf(m); if (!a || !type) return null; const vid = a.spawn(type, { x: at.x, z: at.z, y: at.y, heading: at.h || 0 }, { color: look.color, accent: look.accent, logo: look.logo, model: m.id, force: true }); if (vid) C.look(vid, look); return vid || null; },
+    look(vid, l) { if (l.color) call('vehicles', 'setColor', vid, l.color); const a = V(); if (a && a.setLook) a.setLook(vid, { color: l.color, accent: l.accent, logo: l.logo }); },
+    move(vid, at) { const v = C.get(vid); if (!v) return; call('vehicles', 'teleport', vid, { x: at.x, y: at.y, z: at.z, heading: at.h || 0 }); },
     despawn(vid) { if (vid) call('vehicles', 'despawn', vid); }, get: (vid) => (vid ? call('vehicles', 'get', vid) : null) || null,
-    repair(vid) { call('vehicles', 'repair', vid); },
-    /** מצב טיסה אחיד למבחן: {x, y, z, agl, speed, vy, ground, dmg} */
+    enter: (vid) => { const a = V(); return a && a.enter ? a.enter(vid) : call('player', 'enter', vid, true); },
+    /** מצב טיסה אחיד למבחן: {x, y, z, h, agl, speed, vy, ground, dmg} */
     pose(vid) {
-      const v = vid && call('vehicles', 'get', vid); if (!v) return null; const t = call('vehicles', 'telemetry', vid) || {}, g = call('world', 'heightAt', v.x, v.z), agl = Number.isFinite(t.agl) ? t.agl : v.y - (Number.isFinite(g) ? g : G);
-      return { x: v.x, y: v.y, z: v.z, h: v.heading, agl, speed: Math.abs(Number.isFinite(t.speed) ? t.speed : v.speed || 0), vy: Number.isFinite(t.vy) ? t.vy : NaN, ground: t.onGround != null ? !!t.onGround : agl < 0.4, dmg: t.damage != null ? t.damage : v.damage || 0 };
-    }, cfg,
+      const v = C.get(vid); if (!v) return null; const a = V(), s = (a && a.state && a.state(vid)) || {}, g = call('world', 'heightAt', v.x, v.z), agl = Number.isFinite(s.agl) ? s.agl : v.y - (Number.isFinite(g) ? g : 3), pick = (...q) => q.find((x) => Number.isFinite(x));
+      return { x: v.x, y: v.y, z: v.z, h: v.heading, agl, speed: Math.abs(pick(s.speed, s.v, v.speed, 0)), vy: pick(s.vs, s.vy, NaN) ?? NaN, ground: s.ground != null ? !!s.ground : s.onGround != null ? !!s.onGround : agl < 0.5, dmg: pick(s.damage, v.damage, 0) };
+    },
   };
+  void cfg; return C;
 }
