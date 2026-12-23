@@ -1,0 +1,106 @@
+// "במה" של שלב (פרקים 5–6): שלב עם stage:'<מפתח>' מקבל קוד במה מעל ה-handler הרגיל שלו — דמויות, קהל, מים, מצלמות, רגע שמשתבש.
+// הקוד עצמו (ch56.js ומה שהוא מייבא) נטען בעצלות, בקובץ נפרד בבנייה; כאן רק הרישום והעטיפה.
+// במה: (k) => ({ enter?, tick?(dt), exit?(ok), event?(type, e), interact?(), target?(), objective?(base), extra?(), timeLeft?(), skip?() })
+//   k — ערכת הבמה (ch56_kit.js): { M, s, st, E, ... }.
+//   tick מחזיר: undefined — ה-handler ממשיך כרגיל · 'hold' — ה-handler לא רץ בצעד הזה · 'done' — השלב נגמר · { fail }.
+//   finish?() — כשה-handler סיים: false — עוד לא (הבמה ממשיכה, ותסיים ב-'done' או כש-finish יחזיר true).
+//   target / objective / interact שמחזירים undefined — נופלים ל-handler.
+// שגיאה בבמה מכבה רק אותה: המשימה ממשיכה עם ה-handler הרגיל.
+let MOD = null, loading = null;
+export function loadStages() {
+  if (!loading) loading = import('./ch56.js').then((m) => { MOD = m; return m; }).catch(() => { loading = null; return null; });
+  return loading;
+}
+export const stagesReady = () => !!MOD;
+
+function guard(st, what, fn) {
+  try { return fn(); } catch (err) {
+    console.warn('במה (' + what + ') נכבתה:', err && err.stack ? err.stack : err);
+    const g = st.stg;
+    st.stg = null;
+    try { if (g && g.k) g.k.dispose(); } catch { /* */ }
+    return undefined;
+  }
+}
+function open(M, s, st, E) {
+  if (!MOD || st.stg || st.stgOff) return;
+  const make = MOD.STAGES[s.stage];
+  if (!make) { st.stgOff = true; return; }
+  const k = MOD.createKit(M, s, st, E);
+  st.stg = { k };
+  guard(st, s.stage, () => { const g = make(k) || {}; g.k = k; st.stg = g; if (g.enter) g.enter(); });
+}
+
+export function withStage(H) {
+  const W = {
+    ...H,
+    enter(M, s, st, E) {
+      if (H.enter) H.enter(M, s, st, E);
+      if (s.stage) { if (!MOD) loadStages(); open(M, s, st, E); }
+    },
+    tick(M, s, st, E, dt) {
+      if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && s.type === 'scene' && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
+      const g = st.stg;
+      if (!g) return st.baseDone ? 'done' : H.tick(M, s, st, E, dt);
+      const r = guard(st, s.stage, () => { g.k.tick(dt || 1 / 60); return g.tick ? g.tick(dt || 1 / 60) : undefined; });
+      if (r === 'done' || (r && r.fail)) return r;
+      if (r === 'hold') return null;
+      if (!st.baseDone) {
+        const b = H.tick(M, s, st, E, dt);
+        if (b !== 'done') return b;
+        st.baseDone = true;
+      }
+      const f = st.stg && st.stg.finish ? guard(st, s.stage, () => st.stg.finish()) : true;
+      return f === false ? null : 'done';
+    },
+    event(M, s, st, E, type, e) {
+      if (H.event) H.event(M, s, st, E, type, e);
+      if (st.stg) guard(st, s.stage, () => { st.stg.k.event(type, e); if (st.stg.event) st.stg.event(type, e); });
+    },
+    wantsInteract: (M, s, st, E) => !!(st && st.stg && st.stg.interact) || (H.wantsInteract ? H.wantsInteract(M, s, st, E) : false),
+    interact(M, s, st, E) {
+      if (st.stg && st.stg.interact && guard(st, s.stage, () => st.stg.interact())) return true;
+      if (st.baseDone || !H.interact) return false;
+      // pressE מגיע לכאן גם בגלל הבמה — ה-handler מקבל את הלחיצה רק אם הוא עצמו מחכה לה
+      return s.interact || (H.wantsInteract && H.wantsInteract(M, s, st, E)) ? H.interact(M, s, st, E) : false;
+    },
+    target(M, s, st, E) {
+      const r = st.stg && st.stg.target ? guard(st, s.stage, () => st.stg.target()) : undefined;
+      return r !== undefined ? r : st.baseDone || !H.target ? null : H.target(M, s, st, E);
+    },
+    objective(M, s, st, E) {
+      const base = H.objective ? H.objective(M, s, st, E) : s.objective;
+      const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
+      return r !== undefined ? r : base;
+    },
+    extra(M, s, st, E) {
+      const b = H.extra ? H.extra(M, s, st, E) || [] : [];
+      const r = st.stg && st.stg.extra ? guard(st, s.stage, () => st.stg.extra()) : null;
+      return r ? b.concat(r) : b;
+    },
+    timeLeft(M, s, st, E) {
+      const r = st.stg && st.stg.timeLeft ? st.stg.timeLeft() : undefined;
+      return r !== undefined ? r : H.timeLeft ? H.timeLeft(M, s, st, E) : null;
+    },
+    skip(M, s, st, E) {
+      if (st.stg && st.stg.skip && guard(st, s.stage, () => st.stg.skip())) return true;
+      return H.skip ? H.skip(M, s, st, E) : false;
+    },
+    exit(M, s, st, E) {
+      const g = st.stg;
+      if (g) { guard(st, s.stage, () => { if (g.exit) g.exit(); }); try { g.k.dispose(); } catch { /* */ } st.stg = null; }
+      if (H.exit) H.exit(M, s, st, E);
+    },
+  };
+  return W;
+}
+
+// שלב שכולו במה (type: 'scene')
+export const scene = { enter() {}, tick: () => 'done', target: () => null };
+
+// תפאורה של פרקים 5–6 בין השלבים והמשימות (העיר מתכוננת לסערה, קישוטי הפסטיבל) — נקרא מ-engine.update פעם בצעד
+export function ambientTick(E, dt, info) {
+  if (!MOD || !MOD.ambient) { if (info.near && !loading) loadStages(); return; }
+  try { MOD.ambient(E, dt, info); } catch (err) { console.warn('תפאורת הפרקים נכבתה:', err); MOD = { ...MOD, ambient: null }; }
+}
+export function ambientReset() { try { if (MOD && MOD.ambientReset) MOD.ambientReset(); } catch { /* */ } }

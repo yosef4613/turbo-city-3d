@@ -353,6 +353,8 @@ export function createComms(env) {
       }
       if (recent.size > 40) for (const [k, v] of recent) if (t - v > TOAST_DEDUPE * 2) recent.delete(k);
     },
+/** משחק אחר נטען: שום שורה מהמשחק הקודם לא ממשיכה, גם לא זו שבאמצע */
+    clear() { const vid = cur && cur.voiceId; this.reset(); if (vid) stopVoice(vid, 'word', 'load'); },
     reset() { queue.length = 0; cur = null; toasts.length = 0; gapLeft = 0; calmUntil = 0; lastCut = -1e9; lastReact = -1e9; stopped = null; },
     charName,
   };

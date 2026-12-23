@@ -47,11 +47,11 @@ const CASES = [
     after: (r) => (r.left && r.left.some((p) => p.kind === 'sign' && p.y > 1.5) ? '' : 'השלט לא תלוי על הקיר אחרי המשימה: ' + JSON.stringify(r.left)),
   },
   {
-    id: 'm05', title: 'עוגה, ומשקפיים לידיים של אלון',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], // העוגה — עכשיו נמסרת ליד (לאחות) ולא מונחת על הדשא
+    id: 'm05', title: 'החבילה מהתחנה, העוגה, והמשקפיים לידיים של אלון',
+    // m05.s4b לוקחים (take) · העוגה נמסרת ליד · המשקפיים מהכיס (m05.s6, give)
+    actions: [['take', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['give', 'parcel']],
     stops: [
       { step: 'm05.s5', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
-      { step: 'm05.s6', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
     ],
   },
   // ---------- פרק 2 ----------
@@ -83,37 +83,64 @@ const CASES = [
     stops: [{ step: 'm10.s6', phase: 'look', wait: 60, shot: 'm10_binoculars', check: (r) => (r.pose !== 'look' ? 'לא מביט במשקפת: ' + r.pose : !/כבוי/.test(r.objective) ? 'המטרה: ' + r.objective : '') }],
   },
   // ---------- פרק 3 ----------
-  { id: 'm11', title: 'היומן בארכיון', actions: [['inspect', 'paper']], stops: [{ phase: 'look', wait: 110, shot: 'm11_logbook', check: (r) => (r.pose ? '' : 'אין תנוחת בדיקה') }] },
   {
-    id: 'm12', title: 'החריטה במגדל השעון והלוחית במזח',
-    actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
-    stops: [
-      { step: 'm12.s2', phase: 'look', wait: 110, shot: 'm12_stone_rose', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף: ' + r.pose) },
-      { step: 'm12.s6', phase: 'look', wait: 110, shot: 'm12_iron_plate', check: () => '' },
+    // יש חדר לארכיון: החיפוש בפנים (הפעולות שם של החדר), ומאיתנו — חידת המפה. הגיבוי שבחוץ: מגירות, יומן וספר מבקרים
+    id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה',
+    actions: [['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
+    // החדר נטען אסינכרונית, והבדיקה רצה מהר מהשעון: אם לא הספיק — הגיבוי שבחוץ (המהלך שבפנים נבדק ב-ch34_play.mjs)
+      alt: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
+      stops: [
+      { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
     ],
   },
-  { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
-  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'look', wait: 110, shot: 'm14_survey_post', check: () => '' }] },
-  { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
+  {
+    id: 'm12', title: 'טבעת האבן מול השבשבת, הסלע, נחום, והחלודה במזח',
+    actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
+    stops: [
+      { step: 'm12.s2', phase: 'mini_look', wait: 20, shot: 'm12_ring', check: (r) => (r.pose === 'work' ? '' : 'הידיים לא על הטבעת: ' + r.pose) },
+      { step: 'm12.s3', phase: 'fall', wait: 80, shot: 'm12_boulder', check: () => '' },
+      { step: 'm12.s5', phase: 'talk', wait: 260, shot: 'm12_nahum', check: () => '' },
+      { step: 'm12.s6', phase: 'mini_posts', wait: 20, shot: 'm12_old_pier', check: () => '' },
+    ],
+  },
+  { id: 'm13', title: 'המרדף, ואז הכרטיס והפתק ביד', actions: [['inspect', 'card_note']], stops: [{ step: 'm13.s2', phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
+  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'mini_scope', wait: 20, shot: 'm14_scope', check: (r) => (r.pose === 'look' ? '' : 'לא מסתכל בקנה: ' + r.pose) }] },
+  {
+    id: 'm15', title: 'שלושה רמזים, השרטוט, ומפת הנמל',
+    actions: [['place', 'rose'], ['place', 'note'], ['place', 'plate'], ['inspect', 'blueprint'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
+    stops: [
+      { step: 'm15.s2', phase: 'seq', wait: 150, shot: 'm15_decode', check: () => '' },
+      { step: 'm15.s2', phase: 'mini_map', wait: 90, shot: 'm15_port_map', check: () => '' },
+    ],
+  },
   // ---------- פרק 4 ----------
   {
-    id: 'm16', title: 'הולכים עם יעקב, החותמת על המכולה והציוד בחריץ',
-    actions: [['inspect', 'container']],
+    id: 'm16', title: 'קסדה, השומר עם הפנס, המנוף, החותמת, החריץ והשומר שחזר',
+    actions: [['wear', 'helmet'], ['hide', 'guard'], ['lower', 'container'], ['scrape', 'container'], ['peek', 'container'], ['hide', 'guard']],
+    phases: ['m16.s3|hide', 'm16.s3b|mini', 'm16.s4|hide'],
     stops: [
-      { step: 'm16.s3', wait: 60, shot: 'm16_walk_with_yaakov', check: () => '' },
-      { step: 'm16.s4', phase: 'look', wait: 150, shot: 'm16_container_stamp', check: (r) => (r.props.some((p) => p.kind === 'container') ? '' : 'אין מכולה') },
+      { step: 'm16.s2', phase: 'talk', wait: 90, shot: 'm16_helmet', check: () => '' },
+      { step: 'm16.s3', phase: 'hide', wait: 120, shot: 'm16_guard_light', check: () => '' },
+      { step: 'm16.s3b', phase: 'mini:show', wait: 60, shot: 'm16_crane', check: (r) => (r.pose === 'work' ? '' : 'לא מפעיל את המנוף: ' + r.pose) },
+      { step: 'm16.s4', phase: 'mini:scrape', wait: 40, shot: 'm16_scrape', check: (r) => (r.pose === 'look' ? '' : 'לא מגרד: ' + r.pose) },
     ],
+  },
+  {
+    id: 'm17', title: 'המשאית, העצירה בצד, והחתול במרינה',
+    actions: [['cat', 'can']],
+    phases: ['m17.s2|tail', 'm17.s2|stop', 'm17.s2b|sneak', 'm17.s3|mini'],
+    stops: [{ step: 'm17.s3', wait: 60, shot: 'm17_listen', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף מאחורי הארגזים: ' + r.pose) }],
   },
   {
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
     actions: [['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']],
     stops: [
-      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') ? '' : 'התיק לא ביד של יעקב') },
+      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') || r.phase === 'port' ? '' : 'התיק לא ביד של יעקב') }, // עם חדרים: ההוכחות במשרד, לא בשער
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
     ],
   },
-  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys']], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
-  { id: 'm20', title: 'הכננת מושכת את התיבה, ופותחים אותה', actions: [['winch', 'chest'], ['inspect', 'chest']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
+  { id: 'm19', title: 'נחום מוסר את המפתח של הדולפין', actions: [['receive', 'keys'], ['pull', null], ['pull', null]], stops: [{ step: 'm19.s2', wait: 120, shot: 'm19_boat_key', check: (r) => (has(r.held, 'keys') ? '' : 'המפתח לא ביד של נחום') }] },
+  { id: 'm20', title: 'צוללים אל האונייה, הכננת מעלה את התיבה, הרודפים נרתעים, ופותחים אותה על המזח', actions: [['jump', null], ['hook', 'chest'], ['winch', 'chest'], ['rocks', null], ['unload', 'chest'], ['place', 'chest'], ['inspect', 'chest'], ['take', 'paper']], stops: [{ step: 'm20.s4', phase: 'look', wait: 150, shot: 'm20_open_chest', check: () => '' }] },
   // ---------- פרק 5 ----------
   {
     id: 'm21', title: 'שקי חול לשוק, וגנרטור שמחברים בבית החולים',
@@ -123,22 +150,28 @@ const CASES = [
       { step: 'm21.s3', phase: 'install', hold: 120, shot: 'm21_generator_install', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) },
     ],
   },
-  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['give', 'parcel']], stops: [] },
-  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
-  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'look', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
+  { id: 'm23', title: 'צידנית התרופות, והרופא באי מקבל אותה', actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['place', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], stops: [] },
+  { id: 'm24', title: 'התא הסודי במגדלור, ואלון לוקח את החצי מגדעון', actions: [['inspect', 'lighthouse_mech'], ['give', 'paper'], ['receive', 'paper']], stops: [{ step: 'm24.s2', phase: 'look', wait: 150, shot: 'm24_secret_cell_empty', check: () => '' }] },
+  { id: 'm25', title: 'שני החצאים מתחברים, והחותמות בארכיון', actions: [['inspect', 'map_join'], ['inspect', 'stamp_compare']], stops: [{ step: 'm25.s2', phase: 'read', wait: 150, shot: 'm25_halves_join', check: () => '' }] },
   // ---------- פרק 6 ----------
-  { id: 'm26', title: 'השטר לידיים של ראש העיר', actions: [['pick', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']], stops: [] },
   {
-    id: 'm27', title: 'ארבעה חלקים בעיר, והמכונית נבנית במוסך',
-    actions: [['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['pick'], ['load'], ['install', 'race_build']],
-    stops: [{ step: 'm27.s2', phase: 'work', hold: 300, shot: 'm27_building_race_car', check: (r) => (r.pose === 'work' ? '' : 'לא עבודה: ' + r.pose) }],
+    id: 'm26', title: 'השטר מהארכיון, תיק המכולה מאלון, ושניהם ברחבת העירייה',
+    actions: [['receive', 'briefcase'], ['receive', 'folder'], ['give', 'briefcase'], ['give', 'folder']],
+    stops: [{ step: 'm26.s3', phase: 'talk', wait: 90, shot: 'm26_case_on_table', check: () => '' }],
   },
   {
-    id: 'm28', title: 'גלגל השיניים לדלת המגדלור, ומתקינים אותו עם שבתאי',
-    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear'], ['install', 'lighthouse_mech']],
+    id: 'm27', title: 'ארבעה חלקים בארבעה מקומות, והמכונית נבנית בחצר המוסך',
+    actions: [['pick', 'jerrycan'], ['load', 'jerrycan'], ['pick', 'turbo'], ['load', 'turbo'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['pick', 'wheels'], ['load', 'wheels'], ['load', 'chassis'], ['install', 'race_build']],
+    stops: [
+      { step: 'm27.s4', phase: 'down', wait: 40, shot: 'm27_chassis_on_roof', check: () => '' },
+      { step: 'm27.s6', phase: 'turbo', wait: 30, shot: 'm27_building_race_car', check: () => '' },
+    ],
+  },
+  {
+    id: 'm28', title: 'גלגל השיניים מהסדנה אל המנגנון שבתוך המגדלור (ההתקנה — במה: m28_fit)',
+    actions: [['pick', 'gear'], ['load', 'gear'], ['unload', 'gear'], ['place', 'gear']],
     stops: [
       { step: 'm28.s1', phase: 'load', wait: 90, shot: 'm28_carry_gear', check: (r) => (r.pose === 'carryHeavy' ? '' : 'לא סחיבה כבדה: ' + r.pose) },
-      { step: 'm28.s2', phase: 'work', hold: 220, shot: 'm28_install_gear', check: () => '' },
     ],
   },
   { id: 'm29', title: 'שני רמקולים לכיכר, ומחברים אותם', actions: [['pick', 'speaker'], ['load', 'speaker'], ['pick', 'speaker'], ['load', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['unload', 'speaker'], ['place', 'speaker'], ['install', 'speaker']], stops: [] },
@@ -166,7 +199,8 @@ const ok = (name, cond, info = '') => { if (cond) pass++; else fail++; console.l
   const qk = new Map(Q.map((x) => [x.key, x]));
   const miss = [];
   for (const f of ['missions_ch1', 'missions_ch2', 'missions_ch3', 'missions_ch4', 'missions_ch5', 'missions_ch6', 'missions_growth']) {
-    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
+    // הודעת טקסט (kind: 'msg') לא חייבת הקלטה
+    const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return; if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) l.sms = true; if (typeof o.id === 'string' && typeof o.text === 'string' && o.char) { const q = qk.get(o.id); if (!q && o.sms) return; if (!q || q.text !== o.text || q.char !== o.char) miss.push(o.id); } for (const v of Object.values(o)) walk(v); };
     walk(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story', f + '.json'), 'utf8')));
   }
   ok('כל שורה (גם גרסאות השלבים ומשימות הצמיחה) — בתור ההקלטות, עם אותו טקסט', !miss.length, miss.slice(0, 8).join(', '));
@@ -182,9 +216,9 @@ const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), '
 const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 
+const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
-  const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + '?test=missions');
@@ -207,14 +241,15 @@ try {
     const acts = [];
     await page.setViewportSize({ width: 960, height: 540 });
     for (const S of C.stops) {
-      const r = await page.evaluate(({ id, S }) => {
+      const r = await page.evaluate(async ({ id, S }) => {
         const T = window.__TC3D, M = T.api('missions');
-        const res = window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
+        const res = await window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
         const at = M.active();
         const last = (T.events(1)[0] || { seq: 0 }).seq; // אירועים בזמן ההמתנה/הלחיצה — הפותר לא רואה אותם
         if (S.go && at && at.target) { T.api('player').teleport(at.target.x, at.target.z, T.api('player').position().heading); T.step(10); }
         if (S.hold) { if (S.wait) T.step(S.wait); M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
         const st = M.realState();
+        st.phase = at && at.phase;
         st.objective = (M.active() || {}).objective || '';
         const acts = (res.acts || []).concat(T.events(300).filter((e) => e.seq > last && e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })));
         return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [], acts };
@@ -228,9 +263,9 @@ try {
     }
     // סוף המשימה בלי צילומים — בחלון קטן (כל צעד מצייר פריים; בציור בתוכנה זה היקר)
     await page.setViewportSize({ width: 192, height: 108 });
-    const fin = await page.evaluate(({ id, seq0 }) => {
+    const fin = await page.evaluate(async ({ id, seq0 }) => {
       const T = window.__TC3D, M = T.api('missions');
-      const r = window.__solveMission(id, { noStart: true });
+      const r = await window.__solveMission(id, { noStart: true });
       T.step(30);
       const ev = (M.realState().hist || []).filter((e) => e.n > seq0 && e.id === id).map((e) => [e.action, e.prop]);
       // מה שנשאר בעולם אחרי המשימה (השלט על הקיר)
@@ -243,7 +278,8 @@ try {
     ok(`${C.id}: הושלמה בלי כפייה`, fin.ok && !fin.forced.length && !forcedStops.length, fin.why + ' ' + fin.forced.concat(forcedStops).join(','));
     const want = C.actions.map((a) => a.join(':')).join(' ');
     const got = fin.ev.map((a, i) => (C.actions[i] && C.actions[i].length === 1 ? a[0] : a.join(':'))).join(' ');
-    ok(`${C.id}: הפעולות קרו בסדר`, got.startsWith(want) || got === want, `צפוי: ${want} · היה: ${got}`);
+    const alt = C.alt && C.alt.map((a) => a.join(':')).join(' ');
+    ok(`${C.id}: הפעולות קרו בסדר${alt && got.startsWith(alt) ? ' (הגיבוי שבחוץ)' : ''}`, got.startsWith(want) || got === want || !!(alt && got.startsWith(alt)), `צפוי: ${want} · היה: ${got}`);
     if (C.build) { // פעולות ההרכבה (garage_build) נשלחות כאירוע mission:action ולא נרשמות ב-realState().hist
       acts.push(...fin.acts);
       const got2 = [...new Map(acts.map((a) => [a.seq, a])).values()].sort((a, b) => a.seq - b.seq).filter((a) => a.step === 'm08.s4').map((a) => a.action);
@@ -255,6 +291,9 @@ try {
   const se = await page.evaluate(() => { const e = window.__TC3D.errors(); return Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')); });
   ok('אין שגיאות מערכת', !se.length, se.join(' | '));
   ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
+} catch (e) {
+  console.log('✗ הבדיקה נפלה:', e.message.split('\n')[0], '· שגיאות בדף:', errors.slice(-5).join(' | ')); // למשל: המערכת עברה לגיבוי
+  throw e;
 } finally {
   await browser.close();
   server.close && server.close();

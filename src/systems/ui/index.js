@@ -236,7 +236,7 @@ export default function create() {
       // הפתיחה: השיחה הראשונה של זאב בדיבורית, יוסף כבר הולך. והמשך של אותה שיחה (שורה שהגיעה אחרי הפסקה) — באותו מצב כמו קודם
       const same = recentRec && (!c || c.id === 'yosef' || c.id === recentRec.c.id);
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
-      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
+      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
@@ -282,7 +282,7 @@ export default function create() {
       menus.close();
       if (fullmap.isOpen) closeMap(true);
       st.mapPause = false;
-      setHudMode('on');
+      setHudMode(st.cine ? 'cine' : 'on');
     }
   }
   function openMap(fromPause) {
@@ -307,7 +307,7 @@ export default function create() {
     const was = st.mapPause;
     st.mapPause = false;
     if (was && safe('core', 'mode') === 'pause') safe('core', 'resume');
-    else setHudMode('on');
+    else setHudMode(st.cine ? 'cine' : 'on');
     return true;
   }
   // הנחיה אחת על המסך: של מערכת אחרת (ui.prompt — דלת הבית, הטרמינל) ואם אין — של תפריט המקום ("F — המוסך של טורבו")
@@ -658,6 +658,8 @@ export default function create() {
     },
     // r2-unstuck: המסך שחור עכשיו (fade פתוח) — לשומר הכללי של השחקן (player/rescue.js)
     faded: () => !!(fadeEl && fadeEl.classList.contains('on')),
+    // סצנה של משימה (missions/actions/ch56_kit.js): הממשק במצב קולנוע בלי לעצור את המשחק. תפריט/מפה שנפתחו — קודמים
+    cine(on) { st.cine = !!on; if (on) { if (st.call && !st.call.hands) callToHands(); if (phone.isOpen) phone.close(); } if (safe('core', 'mode') === 'play' && !fullmap.isOpen) setHudMode(on ? 'cine' : 'on'); return true; },
     // סרט הפתיחה או מסך הפתיחה פעילים — השליטה נעולה בכוונה
     cinematic() {
       try { const o = U.opening; return !!(o && ((o.film && o.film.playing) || (o.title && o.title.on))); } catch { return false; }

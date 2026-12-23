@@ -17,7 +17,7 @@ import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
@@ -274,6 +274,7 @@ export default function create() {
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
+        for (const poly of quayKeepOut()) masks.addKeepOut(poly);
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
         { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד

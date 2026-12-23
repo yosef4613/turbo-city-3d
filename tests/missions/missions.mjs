@@ -20,11 +20,11 @@ import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
-// סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
-const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
+// סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
+const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const STORY_TYPES = [...BASE_TYPES];
+for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
-const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
-  .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -71,9 +71,12 @@ if (run('a')) {
         }
       }
       for (const a of m.done || []) if (!ACTIONS.has(a.do)) badAct.push(m.id + ':' + a.do);
+      // הודעת טקסט (קבוצה עם kind: 'msg') לא נשמעת בקול — לא חייבת להיות בתור ההקלטות
+      const texts = new Set();
+      (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.kind === 'msg' && Array.isArray(o.lines)) for (const l of o.lines) texts.add(l.id); Object.values(o).forEach(walk); } })(m);
       for (const l of defLines(m)) {
         if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
-        if (!queue.has(l.id)) badLine.push(l.id);
+        if (!queue.has(l.id) && !texts.has(l.id)) badLine.push(l.id);
       }
       if (m.giver && !chars.has(m.giver)) badChar.push(m.id + ' giver ' + m.giver);
     }
@@ -140,20 +143,26 @@ if (needBrowser) {
       ok('list() — 30 משימות סיפור', ids.length === 30, ids.length + '');
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;
-      let forcedAll = [];
+      let forcedAll = [], repairsAll = [];
       const spikes = [];
       const t0 = Date.now();
       for (const id of ids) {
-        const r = await page.evaluate((id) => {
-          const res = window.__solveMission(id, {});
+        const r = await page.evaluate(async (id) => {
+          const G0 = window.__TC3D.state().missions.guard.total;
+          const res = await window.__solveMission(id, {});
+          const g = window.__TC3D.state().missions.guard;
+          res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
           return res;
         }, id);
         spikes.push(id + ':' + r.maxMs);
+        repairsAll = repairsAll.concat(r.repairs);
+        if (r.repairs.length) console.log(`  תיקונים ב-${id}: ${r.repairs.join(', ')}`);
         forcedAll = forcedAll.concat(r.forced.map((f) => id + ':' + f));
         ok(`${id}: הושלמה (${Math.round(r.ticks / 60)} שנ׳ משחק, ${r.steps.length} מצבים${r.forced.length ? ', כפייה: ' + r.forced.join(',') : ''})`, r.ok && !r.failed.length, r.ok ? '' : r.why + ' ' + r.failed.join(','));
       }
       console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} שנ׳) · השיא לצעד (מ"ש) לכל משימה: ${spikes.join(' ')}`);
+      ok('guard.js: אפס תיקונים במשחק תקין', !repairsAll.length, repairsAll.length + ': ' + repairsAll.join(', '));
       ok('אף שלב לא נפתר בכפייה (trigger force)', !forcedAll.length, forcedAll.join(' '));
       const st = await page.evaluate(() => window.__TC3D.state().missions);
       ok('כל 30 מסומנות done', st.done === ids.length, st.done + '');
@@ -297,7 +306,7 @@ if (needBrowser) {
     if (run('d')) {
       console.log('— ד) משימות צד ופעילויות');
       const { page, errors } = await open('?test=missions');
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate(async () => {
         const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), EC = T.api('economy');
         const out = {};
         T.step(30);
@@ -342,9 +351,9 @@ if (needBrowser) {
         T.step(70);
         T.api('police').setWanted(0, 'test');
         T.emit('police:escaped', { prev: 3 });
-        T.step(3);
+        T.step(900); // אחרי הבריחה — ההודעה של ריבי, ואז השלב הבא
         out.m18escaped = M.active() && M.active().index === 1;
-        out.m18 = window.__solveMission('m18', { noStart: true }).ok;
+        out.m18 = (await window.__solveMission('m18', { noStart: true })).ok;
         return out;
       });
       ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור', r.offers.length <= 5 && r.offers.length >= 3, r.offers.join(','));
@@ -352,7 +361,7 @@ if (needBrowser) {
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
-      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'chase' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
+      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'mall_escape' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
       ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');

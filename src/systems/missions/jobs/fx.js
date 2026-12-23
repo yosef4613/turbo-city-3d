@@ -10,7 +10,7 @@ export function removeFx(o) { live.delete(o); }
 export function frameJobs(real) {
   if (!live.size) return;
   const dt = Math.min(0.1, real || 1 / 60);
-  for (const o of live) { try { o.frame(dt); } catch { live.delete(o); } }
+  for (const o of live) { try { o.frame(dt); } catch (err) { live.delete(o); console.warn('ציור של משימה נכבה:', err && err.stack ? err.stack : err); } }
 }
 // הטיה של מודל רכב (שוכב / נוטה) אחרי ה-frame של vehicles. רכב שלא זז אולי לא מתעדכן בכל פריים — לא מטים פעמיים
 export function tiltModel(o, angle, dy) {
