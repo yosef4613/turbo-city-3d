@@ -371,13 +371,15 @@ export function createLife(ctx) {
   }
   // ---------- המטרה הבאה, והמקומות של הדיג במפה ----------
   const spotAt = (f) => { const s = (F('spots') || []).find(f); return s ? { x: s.x, z: s.z } : null; };
+  const nearest = (ids) => { // הדוכן (או החנות בקניון) הקרוב לשחקן מבין אלה
+    const p = playerPos(), list = [...standDefs().filter((d) => ids.includes(d.id)), placeOfGoal('mall')].filter(Boolean);
+    return p ? list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : list[0];
+  };
   function placeOfGoal(at) {
     const W = call('world', 'data') || {};
+    if (at === 'gear') return nearest(['pier', 'booth']);
     if (at === 'mall') { const p = (W.poi || []).find((q) => q.id === 'mall'); return p ? { x: p.x, z: p.z } : null; }
-    if (at === 'sorting') { // למכור: הדלפק הקרוב ביותר (שולחן המיון, השוק, ביתן הבריכה או החנות בקניון)
-      const p = playerPos(), list = [...standDefs().filter((d) => d.id === 'sorting' || d.id === 'market' || d.id === 'booth'), placeOfGoal('mall')].filter(Boolean);
-      return p ? list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : list[0];
-    }
+    if (at === 'sorting') return nearest(['sorting', 'market', 'booth', 'pier']); // למכור
     if (at === 'pond') return spotAt((s) => s.water === 'pond');
     if (at === 'boat') return spotAt((s) => s.id === 'marina_2');
     return spotAt((s) => s.id === 'marina_1');
@@ -419,7 +421,7 @@ export function createLife(ctx) {
     const out = [], add = (id, name, p) => { if (p) out.push({ id, name, x: p.x, z: p.z }); };
     add('fish_pier', 'מזח הדיג', spotAt((s) => s.id === 'marina_1'));
     add('fish_pond', 'בריכת הדיג', spotAt((s) => s.water === 'pond'));
-    for (const d of standDefs()) if (d.id === 'market' || d.id === 'sorting') add('fish_' + d.id, d.name, d);
+    for (const d of standDefs()) if (['market', 'sorting', 'pier'].includes(d.id)) add('fish_' + d.id, d.name, d);
     return out;
   }
 
