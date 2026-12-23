@@ -97,7 +97,7 @@ try {
     let points = 0, exact = 0, starts = [];
     const reps = [];
     for (const id of all) {
-      const r = await page.evaluate(([id, ids]) => {
+      const r = await page.evaluate(async ([id, ids]) => {
         const T = window.__TC3D, M = T.api('missions');
         const out = { pts: [], bad: [], forced: [], done: false, reps: [] };
         const n0 = G.snap().repairs.length;
@@ -124,24 +124,24 @@ try {
           for (const ph of inner) {
             const c = M.active();
             if (!c || c.stepId !== sid) break;
-            const r = G.solve(id, { untilStep: sid, untilPhase: ph, guard: 160, onlyStep: sid });
+            const r = await G.solve(id, { untilStep: sid, untilPhase: ph, guard: 160, onlyStep: sid });
             if (r.failed && r.failed.length) out.bad.push(sid + ' נכשל בדרך: ' + r.failed);
             const d = M.active();
             if (!d || d.stepId !== sid) break;
             if (!r.ok) continue;
-            if (ph === 'run') G.solve(id, { guard: 5, onlyStep: sid }); // כמה נקודות ביקורת קדימה
+            if (ph === 'run') await G.solve(id, { guard: 5, onlyStep: sid }); // כמה נקודות ביקורת קדימה
             const e = M.active();
             if (!e || e.stepId !== sid) break;
             if (!point(ph)) return out;
           }
           if (a.type === 'chase' || a.type === 'follow') {
-            G.solve(id, { guard: a.type === 'chase' ? 6 : 14, onlyStep: sid });
+            await G.solve(id, { guard: a.type === 'chase' ? 6 : 14, onlyStep: sid });
             const d = M.active();
             if (d && d.stepId === sid && !point('mid')) return out;
           }
           // עד סוף השלב
           for (let k = 0; k < 600 && M.active() && M.active().stepId === sid; k++) {
-            const r = G.solve(id, { guard: 10, onlyStep: sid });
+            const r = await G.solve(id, { guard: 10, onlyStep: sid });
             out.forced.push(...r.forced);
             if (r.failed && r.failed.length) { out.bad.push(sid + ' נכשל אחרי טעינה: ' + r.failed); return out; }
           }
@@ -209,17 +209,23 @@ try {
         return { pass: s.ok && car >= 1 && res.ok && !res.forced.length, info: [s.ok, s.why, v && v.type, car, res.ok, res.why] };
       });
       // הדמות נמחקת באמצע שיחה — השיחה ממשיכה עד הסוף, והשליטה חוזרת
-      const talked = (seq) => T.events(300).filter((e) => e.seq > seq && e.type === 'npc:line');
-      trial('הדמות נמחקה באמצע שיחה (m19.s2)', () => {
-        const seq = T.events(1)[0].seq;
-        M.start('m19', { force: true, from: TALK }); G.approach();
-        let g = 0; while (talked(seq).length < 2 && g++ < 300) T.step(10);
-        const lines = talked(seq).length;
-        const who = N.list().filter((x) => { const n = N.get(x); return n && n.talking; }).concat('nahum')[0];
-        N.despawn(who); T.step(30);
-        for (g = 0; g < 400 && M.active() && M.active().index === TALK; g++) T.step(20);
-        const a = M.active();
-        return { pass: lines >= 2 && a && a.index === TALK + 1 && P.controlEnabled(), info: [who, lines, talked(seq).length, a && a.index] };
+      trial('הדמות נמחקה באמצע שיחה', () => {
+        const at = () => { const S = M._scenes && M._scenes.state(); return S ? S.index : -1; };
+        // השיחה הראשונה שיש בה סצנה עם דמות: ניגשים, ומחכים לשורה השנייה
+        for (const [id, i] of [['m10', 6], ['m05', 3], ['m18', 2], ['m01', 1]]) {
+          if (M.active()) M.abort();
+          M.start(id, { force: true, from: i });
+          let g = 0, lines = -1;
+          while (lines < 1 && g++ < 500 && M.active() && M.active().index === i) { const a0 = M.active(); if (a0.need === 'foot') { P.exit(); T.step(40); } if (a0.phase === 'walk' && a0.target) P.teleport(a0.target.x + 1.6, a0.target.z, 0); T.step(5); lines = Math.max(lines, at()); }
+          const S0 = M._scenes.state(), c = S0 && S0.cast.find((x) => x.exists);
+          if (lines < 1 || !c) continue;
+          N.despawn(c.id); T.step(30);
+          const cont = at();
+          for (g = 0; g < 400 && M.active() && M.active().index === i; g++) T.step(20);
+          const a = M.active();
+          return { pass: (!a || a.index === i + 1) && P.controlEnabled(), info: [id, c.id, 'שורה ' + lines, 'אחרי ' + cont, a ? a.index : 'הושלמה'] };
+        }
+        return { pass: false, info: ['לא נמצאה סצנה'] };
       });
       // voice-end לא מגיע: הקול מתחיל ואף פעם לא מודיע שנגמר (שיחת טלפון — comms)
       const mute = (started) => {
@@ -518,13 +524,13 @@ try {
   // ---------- ה) דף חדש, ושמירה ישנה ----------
   if (run('e')) {
     console.log('— ה) טעינה בדף חדש ושמירה ישנה');
-    const grab = (id, step, phase, more) => async (page) => page.evaluate(([id, step, phase, more, ids]) => {
+    const grab = (id, step, phase, more) => async (page) => page.evaluate(async ([id, step, phase, more, ids]) => {
       const T = window.__TC3D, M = T.api('missions');
       if (M.active()) M.abort();
       M.start(id, { force: true, from: step });
       const sid = ids[step];
-      const s = G.solve(id, { untilStep: sid, untilPhase: phase || undefined, onlyStep: sid });
-      for (let i = 0; i < (more || 0); i++) G.solve(id, { guard: 1, onlyStep: sid });
+      const s = await G.solve(id, { untilStep: sid, untilPhase: phase || undefined, onlyStep: sid });
+      for (let i = 0; i < (more || 0); i++) await G.solve(id, { guard: 1, onlyStep: sid });
       const J = JSON.stringify; let data = null;
       JSON.stringify = (v, ...a) => { if (v && v.systems && v.clock) data = J(v); return J(v, ...a); };
       T.save('x'); JSON.stringify = J;
@@ -537,7 +543,7 @@ try {
       const s = await grab(...c)(A1.page);
       await A1.page.close();
       const B1 = await open('?test=missions');
-      const r = await B1.page.evaluate(([data, id]) => {
+      const r = await B1.page.evaluate(async ([data, id]) => {
         const T = window.__TC3D, M = T.api('missions');
         T.step(20); T.save('x');
         const P0 = JSON.parse; let used = false;
@@ -546,7 +552,7 @@ try {
         let n = 0; while (!M.active() && n++ < 24) T.step(10);
         T.step(3);
         const b = M.active(), rs = G.snap().restores;
-        const e = G.solve(id);
+        const e = await G.solve(id);
         return { b, how: rs[rs.length - 1], e: { ok: e.ok, why: e.why, forced: e.forced, failed: e.failed }, reps: G.reps() };
       }, [s.data, c[0]]);
       ok(`דף חדש: ${c[0]}.s${c[1] + 1} ${c[2]} — ממשיך מאותו מקום ומסתיים`, s.ok && r.b && r.b.stepId === s.a.stepId && r.e.ok && !r.e.forced.length, `${s.a.phase || '-'} ${s.a.objective} → ${r.b && (r.b.phase || '-')} ${r.b && r.b.objective} · ${JSON.stringify(r.how)} · ${s.bytes} בתים ${r.e.why}${r.e.failed} ${r.reps.join(',')}`);
@@ -590,7 +596,7 @@ try {
     const ids = IDS.length ? IDS : await page.evaluate(() => window.__TC3D.api('missions').list().filter((m) => m.kind === 'story').map((m) => m.id));
     let reps = [], bad = [];
     for (const id of ids) {
-      const r = await page.evaluate((id) => { const n = G.snap().repairs.filter((x) => x.id === id).length; const e = window.__solveMission(id, {}); return { ok: e.ok && !e.forced.length, why: e.why, reps: G.snap().repairs.filter((x) => x.id === id).slice(n).map((x) => x.stepId + ' ' + x.kind + ':' + x.action) }; }, id);
+      const r = await page.evaluate(async (id) => { const n = G.snap().repairs.filter((x) => x.id === id).length; const e = await window.__solveMission(id, {}); return { ok: e.ok && !e.forced.length, why: e.why, reps: G.snap().repairs.filter((x) => x.id === id).slice(n).map((x) => x.stepId + ' ' + x.kind + ':' + x.action) }; }, id);
       reps = reps.concat(r.reps);
       if (!r.ok) bad.push(id + ' ' + r.why);
     }

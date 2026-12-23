@@ -172,7 +172,7 @@ function m29Show(k) {
   const face = (at, a, r, y, fov = 40) => { const b = at.y - SQ.y; return eye(at.x + fx(at.h) * a + Math.cos(at.h) * r, b + y, at.z + fz(at.h) * a + Math.sin(at.h) * r, at.x, b + 1.5, at.z, fov); };
   const over = () => k.dead || end;
   k.onDispose(stopSong);
-  k.every(4, () => { if (phase === 'choir' || phase === 'fire') k.alive(); }); // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
+  k.every(2, () => { if (phase === 'choir' || phase === 'fire') { k.alive(); try { A().stopMusic('skytower-show'); } catch { /* */ } } }); // ובלי המנגינה של מזרקות מגדל הרקיע מתחת לשיר // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
 
   function speech(f) {
     phase = 'speech'; k.cinema(true);
@@ -321,12 +321,12 @@ function buildWorkshop(k) {
   // עגלה נמוכה שעליה מונח הגלגל
   b(0, 1.45, 0.24, 1.3, 0.1, 0.8, '#8a5c33'); for (const r of [-0.5, 0.5]) for (const f of [1.18, 1.72]) { const q = P(r, f, 0.1); B.cyl(q.x, q.y, q.z, 0.1, 0.08, '#1d1f22', { rz: Math.PI / 2 }); }
   for (const [r, f] of [[-0.4, 0.9], [2.3, 0], [-2.6, 0]]) { const q = P(r, f, 2.72); L.box(q.x, q.y, q.z, 0.9, 0.06, 0.14, '#ffeccb', { glow: 1.5 }); B.box(q.x, q.y + 0.07, q.z, 1.0, 0.06, 0.2, '#2c3138'); }
-  const g = new THREE.Group(), night = 0.78;
+  const g = new THREE.Group(), night = 0.52;
   const sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); sm.color.setScalar(night);
   const lm = new THREE.MeshBasicMaterial({ vertexColors: true });
   g.add(B.mesh(sm, 'ws'), L.mesh(lm, 'ws-lights'));
   // כתם אור על המדרכה
-  { const pos = [], col = [], c = P(0, 1.6, 0.045), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.42, 0.32, 0.19, 0, 0, 0, 0, 0, 0); }
+  { const pos = [], col = [], c = P(0, 1.6, 0.045), R = 6; for (let i = 0; i < 22; i++) { const a0 = (i / 22) * 6.2832, a1 = ((i + 1) / 22) * 6.2832; pos.push(c.x, c.y, c.z, c.x + Math.cos(a1) * R, c.y, c.z + Math.sin(a1) * R, c.x + Math.cos(a0) * R, c.y, c.z + Math.sin(a0) * R); col.push(0.2, 0.15, 0.085, 0, 0, 0, 0, 0, 0); }
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); }
   g.traverse((o) => { if (o.geometry) o.userData.free = true; });
@@ -435,12 +435,12 @@ function m28Gear(k) {
       if (!works && (ph === 'drop' || ph === 'load') && dist(p, WORKS) < 230) { works = true; buildWorks(k); }
       if (!L && dist(p, TOWER) < 150 && !inShop) {
         L = lighthouseRoom(k); L.gear(false); L.lamp(true);
-        st.spots = [{ x: L.A.mech.x + 0.95, y: L.F, z: L.A.mech.z + 0.05, h: Math.PI / 2 }];
+        st.spots = [{ ...L.rel(0, 0.95), y: L.F, h: L.A.mech.h }]; L.show(g.group);
         k.npc('shabtai', { x: L.A.outside.x + 0.6, z: L.A.outside.z + 1.7, h: Math.PI / 2 });
         if (N) N.wave('shabtai', true);
       }
       if (L && ph === 'place' && carry !== 'shabtai' && carry !== 'in') { carry = 'shabtai'; if (N) N.wave('shabtai', false); helpCarry(k, 'shabtai'); }
-      if (L && carry === 'shabtai' && L.inside()) { carry = 'in'; if (N) N.follow('shabtai', null); k.npc('shabtai', { x: TOWER.x - 3.15, y: L.F, z: TOWER.z + 1.85, h: headingOf(-1.2, -1.8) }, { keep: true }); }
+      if (L && carry === 'shabtai' && L.inside()) { carry = 'in'; if (N) N.follow('shabtai', null); k.npc('shabtai', L.rel(-1.85, 1.21), { keep: true }); }
       if (g.state === 'placed') { HELD = g; k.keep('shabtai'); }
       return undefined;
     },
@@ -448,7 +448,7 @@ function m28Gear(k) {
     target() {
       const p = E.pos();
       if (st.phase === 'pick' && ws && !(made && made.done)) { const q = rel(WS, 0, 2.7); return dist(p, q) < 1.6 || made ? null : { x: q.x, z: q.z, radius: 1.2, label: 'החרט' }; }
-      if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { x: q.x + 0.6, z: q.z, radius: 1.2, label: 'המנגנון' }; }
+      if (st.phase === 'place' && L) { const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label }; const q = st.spots[0]; return dist(p, q) <= 2 ? null : { ...L.rel(0, 1.55), radius: 1.2, label: 'המנגנון' }; }
       return undefined;
     },
     objective() {
@@ -471,14 +471,13 @@ function alignBar() {
 function m28Fit(k) {
   const { s, st, E, N } = k;
   let phase = 'go', L = null, G = null, ropes = [], lift = null, turn = null, bar = null, t0 = 0, miss = 0, slide = 0, tick0 = 0, said = false, heard = false;
-  const base = () => ({ x: L.A.mech.x + 0.95, z: L.A.mech.z + 0.05 });
-  const helper = () => ({ x: TOWER.x - 3.15, y: L.F, z: TOWER.z + 1.85, h: headingOf(-1.2, -1.8) });
+  const helper = () => ({ ...L.rel(-1.85, 1.21), y: L.F });
   const hung = () => L.A.mech.y - 0.56; // הגובה של תחתית הגלגל כשהמרכז שלו מול הציר
-  const place = (u, dz, dx) => { const b = base(), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x - dx, y, b.z + dz); ropes.forEach((r, i) => { const top = L.F + 2.85, bot = y + 1.08, zz = b.z + dz + (i ? 0.16 : -0.16); r.visible = u > 0.01 && dx < 0.5; r.position.set(b.x - dx, (top + bot) / 2, zz); r.scale.y = top - bot; }); };
+  const place = (u, dz, dx) => { const b = L.rel(-dz, 0.95 - dx), y = L.F + 0.02 + (hung() - L.F) * u; G.group.position.set(b.x, y, b.z); ropes.forEach((r, i) => { const top = L.F + 2.85, bot = y + 1.08, q = L.rel(-dz + (i ? 0.16 : -0.16), 0.95 - dx); r.visible = u > 0.01 && dx < 0.5; r.position.set(q.x, (top + bot) / 2, q.z); r.scale.y = top - bot; }); };
   function setup() {
     L = lighthouseRoom(k); L.gear(false); L.lamp(true);
     if (HELD) { try { HELD.group.visible = false; HELD.pulse = false; } catch { /* */ } HELD = null; }
-    G = makeProp('gear', { r: 0.5 }); G.group.rotation.y = Math.PI / 2; k.add(G.group); k.onDispose(() => { G.dispose(); });
+    G = makeProp('gear', { r: 0.5 }); G.group.rotation.y = L.A.mech.h; k.add(G.group); k.onDispose(() => { G.dispose(); });
     const m = new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.6, metalness: 0.5 }), geo = new THREE.CylinderGeometry(0.014, 0.014, 1, 6);
     ropes = [0, 1].map(() => { const r = new THREE.Mesh(geo, m); r.userData.free = true; k.add(r); return r; });
     place(0, 0, 0);

@@ -225,6 +225,17 @@ export function createHouse8(env) {
     call('core', 'save', 'auto');
     return true;
   }
+  // העלאת רמה בלי תשלום — מתנה של הסיפור (h1–h3, missions/actions/ch8_home.js). רק כלפי מעלה; true אם משהו השתנה
+  let hold = '', holdT = 0; // הסיבה שהדלת סגורה לרגע (משימה שפורקים בה ליד הדלת — שלא ייכנסו בטעות)
+  function grant(kind, level) {
+    if (kind !== 'int' && kind !== 'ext') return false;
+    const to = Math.min(MAX_LEVEL, level | 0);
+    if (to <= (kind === 'int' ? int : ext)) return false;
+    if (peekS) endPeek();
+    if (kind === 'ext') { ext = to; build(ext); syncCars(true); } else int = to;
+    ctx.emit('home:upgraded', { kind, level: to, price: 0, ext, int, grant: true });
+    return true;
+  }
   // ---------- כניסה ויציאה ----------
   function mountInterior(t) {
     const s = layout.main;
@@ -311,6 +322,8 @@ export function createHouse8(env) {
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
+    // הארון, קיר הנעליים והשידה: מחליפים בגדים באמת (player/wardrobe.js) — כולל מה שנקנה בחנויות; אחרי ההחלפה רואים את יוסף מלפנים
+    if (a.act === 'wear' && call('player', 'openWardrobe', (x, done) => Promise.resolve(done).then(() => { if (view && view.mirror) view.mirror(3.6); }))) { ctx.emit('home:action', { act: a.act, k: a.k }); return; }
     const mins = { cook: 30, eat: 20, gym: 30 }[a.act];
     if (mins) { const t = call('core', 'time') || ctx.clock; if (t && Number.isFinite(t.tod)) { let to = t.tod + mins / 60, d = t.day; if (to >= 24) { to -= 24; if (Number.isFinite(d)) d += 1; } if (Number.isFinite(d)) call('core', 'setTime', to, d); else call('core', 'setTime', to); } }
     say(ACT_SAY[a.act] || a.label, 'home', 2400);
@@ -399,7 +412,7 @@ export function createHouse8(env) {
     levels: () => ({ ext, int, max: MAX_LEVEL }),
     level: (n) => levelOf(n),
     levelsList: () => LEVELS.map((L) => ({ n: L.n, name: L.name, he: L.he, price: L.price, garage: L.garage, inside: L.inside, insideHe: L.insideHe })),
-    canBuy, buy, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
+    canBuy, buy, grant, holdDoor(why) { hold = why || ''; holdT = 0.5; }, peek, endPeek, peeking: () => (peekS ? { kind: peekS.kind, n: peekS.n } : null),
     enter, exit, isInside: () => inside,
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (view ? view.debug() : null),
@@ -533,7 +546,8 @@ export function createHouse8(env) {
       const was = prevMode; prevMode = mode;
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       // נכנסים בהליכה דרך הדלת, בלי כפתור (core/walkdoor.js)
-      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.6], out: [0, 1], halfW: 0.9, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.4] /* כשיש מדרגה אחת הקיר עוצר ב-0.58 — סף רחוק יותר לא נחצה לעולם */, out: [0, 1], halfW: 0.9, side: 'enter', open: () => (hold || (call('police', 'wanted') || 0) > 0 ? hold || 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      if (hold && (holdT -= dt) <= 0) hold = ''; // בלי קריאה חוזרת — נפתחת לבד
       wdIn.d.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
       if (inside) return;
       let key = '';

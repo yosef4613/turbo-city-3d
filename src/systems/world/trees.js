@@ -23,7 +23,7 @@ const col = (hex) => new THREE.Color(hex);
 // ---------- אטלס העלים (קנבס, 1024×512; 4×2 תאים) ----------
 // 0 עלים רחבים · 1 מחטים · 2 כף דקל · 3 אטום (חצי עליון: מרקם עלים מלא לליבת הצמרת; חצי תחתון: לבן — גזעים, סלעים, עץ; בפינה שלו פרח בודד)
 // 4 עלים קטנים ומאורכים (זית) · 5 שרשרות תלויות (אקליפטוס) · 6 פרחים · 7 גבעולים מהקרקע (עשב, שיבולים, ירק)
-// R = בהירות העלה, G = כיסוי (alpha). רקע שחור אטום — בלי בעיות premultiply במיפמפים.
+// R = בהירות העלה, G = כיסוי (alpha), B = עלה ירוק עצמאי (לא מקבל את צבע הקודקוד/המופע: העלים שבין הפרחים). רקע שחור אטום — בלי בעיות premultiply במיפמפים.
 export const ATLAS_COLS = 4, ATLAS_ROWS = 2;
 export const CELL = { BROAD: 0, NEEDLE: 1, PALM: 2, SOLID: 3, SMALL: 4, HANG: 5, FLOWER: 6, BLADES: 7 };
 // נקודה בתא: u,v ב-0..1 (v=0 — תחתית התא)
@@ -44,24 +44,24 @@ export function createLeafAtlas() {
   const rnd = mulberry(77);
   // רקע: R בינוני (כדי שלא יהיו שוליים כהים בסינון), G = 0 (שקוף)
   g.fillStyle = 'rgb(185,0,0)'; g.fillRect(0, 0, W, H);
-  const fill = (r) => `rgb(${Math.max(0, Math.min(255, Math.round(r)))},255,0)`;
+  const fill = (r, b = 0) => `rgb(${Math.max(0, Math.min(255, Math.round(r)))},255,${b})`;
   const cell = (k, fn) => { g.save(); g.beginPath(); g.rect((k % 4) * C, Math.floor(k / 4) * C, C, C); g.clip(); g.translate((k % 4) * C, Math.floor(k / 4) * C); fn(); g.restore(); };
   // עלה: אליפסה מחודדת לאורך ציר x, עם חצי בהיר וחצי כהה (קיפול העלה)
-  const leaf = (x, y, a, L, w, b) => {
+  const leaf = (x, y, a, L, w, b, own = 0) => {
     g.save(); g.translate(x, y); g.rotate(a);
-    g.fillStyle = fill(b); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.45, -w, L, 0); g.quadraticCurveTo(L * 0.45, w, 0, 0); g.fill();
-    g.fillStyle = fill(b * 0.8); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.45, w, L, 0); g.closePath(); g.fill();
+    g.fillStyle = fill(b, own); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.45, -w, L, 0); g.quadraticCurveTo(L * 0.45, w, 0, 0); g.fill();
+    g.fillStyle = fill(b * 0.8, own); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.45, w, L, 0); g.closePath(); g.fill();
     g.restore();
   };
   // ענף קטן מהמרכז החוצה עם עלים משני הצדדים; הפנימיים כהים, החיצוניים בהירים → נפח בתוך הכרטיס
-  const twigs = (n, R, L, w, per, spread) => {
+  const twigs = (n, R, L, w, per, spread, own = 0) => {
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < n; i++) {
       const a = (i + rnd() * 0.8) / n * Math.PI * 2 + pass, r1 = R * (0.62 + rnd() * 0.38) * (pass === 0 ? 1 : pass === 1 ? 0.8 : 0.55);
       const bend = (rnd() - 0.5) * 0.7;
       for (let k = 1; k <= per; k++) {
         const t = k / per, aa = a + bend * t, x = 128 + Math.cos(aa) * r1 * t, y = 128 + Math.sin(aa) * r1 * t;
         const b = 118 + 92 * t + pass * 16 - ((y - 128) / 128) * 26 + (rnd() - 0.5) * 44;
-        for (const s of [-1, 1]) leaf(x, y, aa + s * (spread + rnd() * 0.5), L * (0.75 + rnd() * 0.5), w * (0.8 + rnd() * 0.4), b);
+        for (const s of [-1, 1]) leaf(x, y, aa + s * (spread + rnd() * 0.5), L * (0.75 + rnd() * 0.5), w * (0.8 + rnd() * 0.4), b, own);
       }
     }
   };
@@ -96,7 +96,7 @@ export function createLeafAtlas() {
   cell(CELL.SOLID, () => {
     g.fillStyle = fill(120); g.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 620; i++) leaf(rnd() * 256, rnd() * 122, rnd() * 6.28, 14 + rnd() * 9, 5 + rnd() * 2.5, 105 + rnd() * 120);
-    g.fillStyle = '#fff'; g.fillRect(0, 128, 256, 128);
+    g.fillStyle = 'rgb(255,255,0)'; g.fillRect(0, 128, 256, 128);
     // הפינה הימנית התחתונה (64×64): פרח בודד — UV_BLOOM
     g.fillStyle = 'rgb(200,0,0)'; g.fillRect(188, 188, 68, 68);
     for (let k = 0; k < 7; k++) { const b = (k / 7) * 6.283; g.save(); g.translate(224, 224); g.rotate(b); g.fillStyle = fill(k % 2 ? 250 : 215); g.beginPath(); g.ellipse(17, 0, 13, 8, 0, 0, 6.3); g.fill(); g.restore(); }
@@ -113,13 +113,13 @@ export function createLeafAtlas() {
       }
     }
   });
-  // פרחים — עלי כותרת בהירים על עלים כהים (הגוון — מהמופע)
+  // פרחים על ענפים: העלים מסומנים בערוץ B (= "ירוק עצמאי" בשיידר), ורק עלי הכותרת מקבלים את צבע המופע
   cell(CELL.FLOWER, () => {
-    twigs(9, 100, 18, 7, 5, 0.8);
-    for (let i = 0; i < 46; i++) {
-      const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 104, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, q = 7 + rnd() * 5;
-      for (let k = 0; k < 5; k++) { const b = k * 1.257 + a; g.fillStyle = fill(225 + rnd() * 30); g.beginPath(); g.arc(x + Math.cos(b) * q * 0.7, y + Math.sin(b) * q * 0.7, q * 0.55, 0, 6.3); g.fill(); }
-      g.fillStyle = fill(150); g.beginPath(); g.arc(x, y, q * 0.3, 0, 6.3); g.fill();
+    twigs(12, 112, 24, 8.5, 7, 0.8, 255);
+    for (let i = 0; i < 30; i++) {
+      const a = i * 2.399963, r = Math.sqrt((i + 0.5) / 30) * 104, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, q = 8 + rnd() * 4, t = rnd() * 6.28;
+      for (let k = 0; k < 5; k++) { const b = k * 1.257 + t; g.fillStyle = fill(k % 2 ? 250 : 220); g.beginPath(); g.ellipse(x + Math.cos(b) * q * 0.72, y + Math.sin(b) * q * 0.72, q * 0.62, q * 0.44, b, 0, 6.3); g.fill(); }
+      g.fillStyle = fill(120); g.beginPath(); g.arc(x, y, q * 0.26, 0, 6.3); g.fill();
     }
   });
   // גבעולים מהקרקע (v=0 בתחתית)

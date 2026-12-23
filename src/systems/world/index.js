@@ -17,7 +17,7 @@ import { createVegetation } from './vegetation.js';
 import { createBasicWater } from './water_basic.js';
 import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
-import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut } from './keepout.js';
+import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
@@ -118,10 +118,10 @@ export default function create() {
     const jump = camPos.distanceTo(lastCam) > 120;
     const sync = (ctx.sync ?? ctx.test) || jump; // ?test&budget — כמו במשחק
     // בלי הקצאות בפריים (סבב 4): הפרמטרים בנפרד, לא באובייקט
-    const q = quality();
+    const q = quality(), Rk = q === 'high' ? ctx.api('render') : null, hk = Rk && Rk.lodK ? Rk.lodK() : 1; // r4-fast2x: מרחקי הפירוט ב-high
     const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
     const t0 = M ? performance.now() : 0;
-    if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
+    if (terrain) terrain.update(camPos, sync, (LOD_K[q] || 1) * hk, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
     if (veg) veg.refresh(camPos, sync, q, cam);
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
@@ -221,6 +221,9 @@ export default function create() {
         return typeof r === 'number' && Number.isFinite(r) && r > h - 0.5 ? r : h;
       } finally { inRaycast = false; }
     },
+    // (r4-gfx-nature) העיר מוסרת את המשטחים הקשיחים שציירה (גאומטריה: p, q, count) — בלי עשב, שיחים ופרחים עליהם; paveDone — בסוף
+    addPaving(g, low, skipKind) { if (masks && g && g.count) masks.addPaving(g.p, g.q, g.count, low, skipKind, heightAt); },
+    paveDone() { if (veg) veg.invalidate(); },
     // ---- תוספות (בקשה לחוזה בדיווח של סבב 2): ----
     // הכביש הקרוב מ-world.roads: {edgeId, x, z, dist, heading, cls, name, width, bridge} | null
     nearestRoad: (x, z, maxDist = 200) => (roads ? roads.nearest(x, z, maxDist) : null),
@@ -275,9 +278,11 @@ export default function create() {
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
         for (const poly of quayKeepOut()) masks.addKeepOut(poly);
+        for (const poly of missionKeepOut()) masks.addKeepOut(poly); // m27: חצר הסדנה והקיצורים
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
         { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד
+        for (const poly of fuelKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-towers) רחבות תחנות הדלק
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים

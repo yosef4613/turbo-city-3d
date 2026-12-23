@@ -18,7 +18,7 @@ await p.evaluate(async () => {
   await T.save('br'); await T.load('br'); T.stepOnly(5); // מרוקן את תור הדיבור: שורות של משימות שדילגנו עליהן בשנייה
 });
 // משימות ביניים ברצף (הבית, המוסך) — לא שלנו
-const EXPECT = { m21: ['garage_turbo', 13, 18, 'car'], m22: [null, 19, 24], m23: [null, 19, 24], m24: [null, 19, 24], m25: [null, 19, 24], m26: ['archive', 11, 14, 'car'], m27: ['garage_turbo', 7, 11, 'car'], m28: ['airport_terminal', 20, 24, 'car'], m29: ['radio_station', 17, 20, 'car'], m30: ['city_square', 20, 24, 'car'] };
+const EXPECT = { m21: ['city_hall', 13, 18, 'car'], m22: [null, 19, 24], m23: [null, 19, 24], m24: [null, 19, 24], m25: ['old_town_market', 19, 24, 'car'], m26: ['archive', 11, 14, 'car'], m27: [{ x: 2979, z: 2105 }, 7, 11, 'car'], m28: ['airport_terminal', 20, 24, 'car'], m29: ['radio_station', 17, 20, 'car'], m30: ['city_square', 20, 24, 'car'] };
 let bad = 0;
 for (let i = 21; i <= 30; i++) {
   const id = 'm' + i, [at, h0, h1, car] = EXPECT[id];
@@ -35,7 +35,7 @@ for (let i = 21; i <= 30; i++) {
       if (sec > 4 && sec % 8 === 0) { T.input.tap('mission'); ans++; T.stepOnly(2); }
     }
     T.stepOnly(200);
-    const a = M.active(), q = P.position(), g = at && W.poi(at), s = T.state();
+    const a = M.active(), q = P.position(), g = at && (typeof at === 'string' ? W.poi(at) : at), s = T.state();
     const o = { ok: !!a && a.id === id, sec, ans, between, tod: s.tod, day: s.day, d: g ? Math.round(Math.hypot(g.x - q.x, g.z - q.z)) : null, car: !!P.vehicle() };
     if (o.ok) { M.complete(); T.stepOnly(2); await T.save('br'); await T.load('br'); T.stepOnly(30); }
     return o;
@@ -46,7 +46,7 @@ for (let i = 21; i <= 30; i++) {
   if (at && r.d > 140) why.push('רחוק ' + r.d);
   if (car && !r.car) why.push('בלי רכב');
   if (why.length) bad++;
-  console.log(`${why.length ? '✗' : '✓'} ${id}: אחרי ${r.sec} שנ' · יום ${r.day} ${(+r.tod).toFixed(1)}${r.d != null ? ` · ${r.d} מ' מ-${at}` : ''}${r.car ? ' · ברכב' : ''}${r.between.length ? ' · לפניה: ' + r.between.join(',') : ''} ${why.join(', ')}`);
+  console.log(`${why.length ? '✗' : '✓'} ${id}: אחרי ${r.sec} שנ' · יום ${r.day} ${(+r.tod).toFixed(1)}${r.d != null ? ` · ${r.d} מ' מ-${typeof at === 'string' ? at : 'נקודת ההתחלה'}` : ''}${r.car ? ' · ברכב' : ''}${r.between.length ? ' · לפניה: ' + r.between.join(',') : ''} ${why.join(', ')}`);
 }
 if (errors.length) { bad++; console.log('✗ שגיאות: ' + errors.slice(0, 3).join(' | ')); }
 await b.close(); srv.close?.();

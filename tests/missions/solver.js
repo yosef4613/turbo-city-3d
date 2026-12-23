@@ -95,12 +95,12 @@ window.__solveMission = function solveMission(id, opts) {
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
       if (RM && RM.door) {
-        const want = /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+        const want = id !== 'm18' ? null : /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {
             RM.enter(want);
-            for (let i = 0; i < 150 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+            for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
             const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, noRoom: !RM.inside() });
             r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
             return r;
@@ -109,7 +109,25 @@ window.__solveMission = function solveMission(id, opts) {
         if (want === 'police' && a.phase === 'place') { RM.walkTo(-11.9, -4.2, Math.PI, 1); T.step(20); RM.run('evidence'); T.step(420); continue; }
         if (want === 'port' && RM.room() !== 'office') { RM.walkTo(-1.5, -1.6, -Math.PI / 2, 0); T.step(30); continue; }
         if (want) { T.step(10); continue; }
-        if (RM.inside() && a.type !== 'alon_desk') { RM.exit(); T.step(60); continue; }
+        // כל מבנה אחר עם פנים: המטרה היא הדלת שלו ולא קרה כלום — נכנסים (פעם אחת לכל שלב פנימי), ובפנים עושים את הפעולה של
+        // המשימה (המזהה שלה מתחיל ב-"mNN_"). בלי פעולה כזאת — המטרה עצמה בתוך המבנה (המגדלור), או שיוצאים אליה בטלפורט
+        if (!/^m(2[1-9]|30)$/.test(id)) { /* פרקים 1–4 והעבודות: הפותר נשאר סינכרוני */ } else if (RM.inside()) {
+          const q = RM.actions().find((x) => String(x.id).startsWith(id + '_'));
+          if (q) { if (RM.near() !== q.id && Number.isFinite(q.x)) RM.walkTo(q.x, q.z, undefined, q.storey); T.step(5); RM.run(q.id); T.step(60); continue; }
+          if (a.type !== 'alon_desk' && !a.target && a.type !== 'scene' && a.type !== 'talk' && same > 20) { RM.exit(); T.step(60); continue; }
+        } else if (a.target && same > 4 && !(opts.entered || '').includes(key + ';')) {
+          const pl = RM.places().find((b) => b.doors.some((d) => !d.hidden && Math.hypot(d.x - a.target.x, d.z - a.target.z) < 2.5));
+          if (pl) {
+            if (P.vehicle()) { P.exit(); T.step(20); }
+            return (async () => {
+              RM.enter(pl.id);
+              for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
+              const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, entered: (opts.entered || '') + key + ';' });
+              r.steps = out.steps.concat(r.steps); r.forced = out.forced.concat(r.forced);
+              return r;
+            })();
+          }
+        }
       }
     }
     const tg = a.target;

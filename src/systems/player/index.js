@@ -6,7 +6,11 @@
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
-import { buildCharacter, prepHumans } from './character.js';
+import { buildCharacter, characterSteps, prepHumans, YOSEF } from './character.js';
+import { createWardrobe } from './wardrobe.js';
+import { closetMenu } from './wardrobe_menu.js';
+import { offload } from '../../core/interior_offload.js';
+import { breathe } from '../../core/interior_loader.js';
 import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
 import { SEAT, GAIT } from './animator.js';
 import { createBody } from './body.js'; // התנוחה של יוסף: כל המצבים והשכבות (מעברים, נעילת כפות, מבט, דיבור, טלפון)
@@ -448,7 +452,8 @@ export default function createPlayer() {
       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
       pup.speed = Math.max(0, p.speed || 0); pup.run = p.run || 0; pup.seat = p.seat ? 1 : 0; pup.seatH = p.seatH || 0.46;
-      pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.visible = p.visible !== false;
+      pup.climb = p.climb || 0; pup.pitch = p.pitch || 0; pup.noShade = !!p.noShade; if (pup.noShade) contact.k = 0; // למקום יש כתם צל משלו
+      pup.visible = p.visible !== false;
       return true;
     },
     puppetOn: () => !!pup,
@@ -458,7 +463,7 @@ export default function createPlayer() {
       if (!c && back && back.jump) rig.reset();
       if (!c) { cut = null; emitCam(); return true; }
       if (![c.x, c.y, c.z, c.lx, c.ly, c.lz].every(Number.isFinite)) return false;
-      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back', blend: Number.isFinite(c.blend) ? Math.max(0.001, c.blend) : 0.9, px: c.x, py: c.y, pz: c.z, plx: c.lx, ply: c.ly, plz: c.lz };
+      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back', blend: Number.isFinite(c.blend) ? Math.max(0.001, c.blend) : c.hard ? 0.001 : 0.9, px: c.x, py: c.y, pz: c.z, plx: c.lx, ply: c.ly, plz: c.lz, hard: !!c.hard };
       emitCam();
       return true;
     },
@@ -724,6 +729,42 @@ export default function createPlayer() {
     if (onePass) { onePass.envMap = tex; onePass.needsUpdate = true; }
   }
 
+  // ---------- בגדים ותספורת (wardrobe.js) ----------
+  // יוסף נבנה מחדש במראה החדש: הרשת ב-Worker, השאר בפרוסות קטנות, ואז מחליפים בין שני פריימים. שינוי נוסף באמצע — רק האחרון קובע
+  let lookSeq = 0;
+  async function setLook(look) {
+    const seq = ++lookSeq; if (!char) return false;
+    const geos = ctx.sync ? null : await offload('npc.geo', { look, lods: ['y'] });
+    const it = characterSteps(look, geos); let r, t = performance.now();
+    do { r = it.next(); if (!ctx.sync && !r.done && performance.now() - t > 4) { await breathe(); t = performance.now(); } } while (!r.done);
+    if (seq !== lookSeq || !char) { r.value.dispose(); return false; }
+    swapChar(r.value); return true;
+  }
+  function swapChar(nc) {
+    const old = char, S0 = body.S;
+    char = nc;
+    for (const m of nc.materials) if (m.envMap !== envTex) { m.envMap = envTex; m.needsUpdate = true; }
+    nc.mesh.visible = old.mesh.visible; nc.mesh.layers.mask = old.mesh.layers.mask;
+    if (onePass) onePass.map = nc.material.map;
+    if (pup) { if (onePass) nc.mesh.material = onePass; nc.mesh.castShadow = false; }
+    body = createBody(nc); Object.assign(body.S, S0);
+    if (phone) nc.bones.handR.add(phone);
+    charGroup.add(nc.mesh); old.mesh.removeFromParent(); old.mesh.material = old.material; old.dispose();
+    ctx.emit('player:look', {});
+  }
+  const wardrobe = createWardrobe(YOSEF, (look) => setLook(look).catch((e) => { ctx.warn('בגדים: ' + (e && e.message)); return false; }));
+  api.wardrobe = wardrobe.api;
+  // הארון בבית (home/house8): outfits() → [{id, name}] של מה שיש לו · outfit() → id · setOutfit(id) → bool
+  api.outfits = wardrobe.api.outfits; api.outfit = wardrobe.api.outfit; api.setOutfit = wardrobe.api.setOutfit;
+  // הארון בבית: player.openWardrobe() — תפריט של מה שיש לו
+  let closet = null;
+  api.openWardrobe = (after) => {
+    const U = ctx.api('ui'), H = { W: wardrobe.api, buy: () => false, toast: (t) => U.toast(t, { icon: 'info', ms: 2200 }), after: (x, p) => { H.toast(x.name); if (after) after(x, p); }, open(m) { closet = { id: 'closet:' + (++lookSeqMenu), opts: m.opts }; U.choice(closet.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); } };
+    H.open(closetMenu(H)); return true;
+  };
+  let lookSeqMenu = 0;
+  const onCloset = (e) => { if (!closet || !e || e.id !== closet.id) return; const c = closet; closet = null; const o = c.opts[e.choice]; if (o) o.run(); };
+
   // ---------- המערכת ----------
   return {
     id: 'player',
@@ -741,6 +782,7 @@ export default function createPlayer() {
       ctx.on('vehicle:landed', onLanded);
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('audio:voice-end', onVoiceEnd);
+      ctx.on('ui:choice', onCloset);
       rescue.init(ctx);
       if (ctx.test) {
         api._camSettle = () => rig.settle();
@@ -975,13 +1017,18 @@ export default function createPlayer() {
     save() {
       const p = position();
       const v = vid && V().get(vid);
-      return { mode: api.mode(), x: p.x, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx };
+      return { mode: api.mode(), x: p.x, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, wear: wardrobe.save() };
     },
     load(s) {
+      if (s) wardrobe.load(s.wear); // שמירה ישנה בלי wear — הבגדים הרגילים
       if (!s || !Number.isFinite(s.x)) return;
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
+      // טעינה באותו משחק ("טען" בטלפון): חוזרים לרכב מהסוג שנשמר, ומפנים את המקום — הרכב הקודם עוד עמד שם וחסם
+      const now = vid && V().get(vid);
+      if (s.mode === 'drive' && now && s.vtype && now.type !== s.vtype) exit(true);
+      for (const v of (V().list() || []).slice()) if (v.id !== vid && Math.hypot(v.x - s.x, v.z - s.z) < 5.5) V().despawn(v.id);
       const m = api.mode();
       if (s.mode === 'foot' && m === 'drive') exit(true);
       else if (s.mode === 'drive' && m === 'foot') {

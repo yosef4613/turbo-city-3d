@@ -8,6 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT, loadWorld } from './world_node.mjs';
+import { LESSON } from '../../src/systems/missions/actions/ch6_deed.js';
 import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 
 const argv = process.argv.slice(2);
@@ -32,17 +33,21 @@ window.__p = (() => {
   const set = (k, v) => { if (!!keys[k] !== !!v) { keys[k] = v; v ? I.hold(k) : I.release(k); } };
   const off = () => { for (const k in keys) set(k, false); };
   // ---- יומן דיבור ----
-  const V0 = { talk: 0, gap: 0, maxGap: 0, maxGapAt: '', lines: [], on: new Set(), seq: (T.events(1)[0] || { seq: 0 }).seq, marks: [] };
+  const V0 = { talk: 0, gap: 0, maxGap: 0, maxGapAt: '', lines: [], on: new Set(), seq: (T.events(1)[0] || { seq: 0 }).seq, marks: [], t: 0, mAcc: 0, msgs: -1, read: 0 };
   function audit(n) {
     const a = M.active();
     for (const e of T.events(120)) { if (e.seq <= V0.seq) continue; V0.seq = e.seq;
-      if (e.type === 'audio:voice-start') { V0.on.add(e.payload.id); V0.lines.push([Math.round(T.state === 0 ? 0 : a ? a.t : -1), a ? a.stepId : '', e.payload.lineId || '']); }
+      if (e.type === 'audio:voice-start') { V0.on.add(e.payload.id); V0.lines.push([Math.round(V0.t / 60), a ? a.stepId : '', e.payload.lineId || '']); }
       if (e.type === 'audio:voice-end') V0.on.delete(e.payload.id);
       if (e.type === 'mission:failed') V0.marks.push('נכשל:' + (e.payload.code || ''));
       if (e.type === 'mission:action') V0.marks.push(e.payload.action + ':' + e.payload.prop);
     }
     if (!a) return;
-    const talking = V0.on.size > 0;
+    V0.t += n;
+    // הודעת טקסט: 4 שניות קריאה — גם היא תוכן
+    if ((V0.mAcc += n) >= 30) { V0.mAcc = 0; const m = (T.state().ui || {}).messages || 0; if (m > V0.msgs && V0.msgs >= 0) { V0.read = 240; V0.lines.push([Math.round(V0.t / 60), a.stepId, 'הודעה']); } V0.msgs = m; }
+    if (V0.read > 0) V0.read -= n;
+    const talking = V0.on.size > 0 || V0.read > 0;
     if (talking) { V0.talk += n; V0.gap = 0; } else { V0.gap += n; if (V0.gap > V0.maxGap) { V0.maxGap = V0.gap; V0.maxGapAt = a.stepId + (a.phase ? '/' + a.phase : ''); } }
   }
   const step = (n) => { T.stepOnly(n); audit(n); };
@@ -124,7 +129,7 @@ const page = await browser.newPage({ viewport: SMALL, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + `?test&rstill&nosave&q=${opt('quality', 'low')}`);
+await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`);
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
 await page.addScriptTag({ content: BOT });
 const ev = (fn, a) => page.evaluate(fn, a);
@@ -143,12 +148,21 @@ async function shot(name) {
 }
 const roadPath = (a, b) => { const r = net.route(a, b); const p = r && r.length ? r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])) : [[a.x, a.z]]; p.push([b.x, b.z]); return p; };
 
+let lessonP = null, lessonI = 0;
+function lessonPath() {
+  if (lessonP) return lessonP;
+  const g = world.poi.find((q) => q.id === 'garage_turbo'), pts = [net.nearest(g.x, g.z), { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LESSON.LOT, { x: 1462, z: 2421 }, ...LESSON.PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, LESSON.FINISH], P = [];
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], q = (b.raw ? null : net.route(a, b)) || [[a.x, a.z], [b.x, b.z]]; for (let j = 1; j < q.length; j++) { const n = Math.max(1, Math.round(Math.hypot(q[j][0] - q[j - 1][0], q[j][1] - q[j - 1][1]) / 4)); for (let k = 0; k <= n; k++) { const c = [q[j - 1][0] + ((q[j][0] - q[j - 1][0]) * k) / n, q[j - 1][1] + ((q[j][1] - q[j - 1][1]) * k) / n], l = P[P.length - 1]; if (!l || Math.hypot(l[0] - c[0], l[1] - c[1]) > 0.5) P.push(c); } } }
+  return (lessonP = P);
+}
 async function enterCar(vid) {
   const v = await ev((vid) => { const v = window.__TC3D.api('vehicles').get(vid); return v && { x: v.x, z: v.z, h: v.heading }; }, vid);
   if (!v) return false;
   const s = await st();
   if (s.vid === vid) return true;
   if (s.vid) { await tap('use'); await run(100); }
+  // כמו שחקן: אם הרכב כבר ביד — E מיד, בלי להקיף אותו (הבודק נתקע 200 שניות מול האמבולנס ב-m22)
+  if (!s.vid && Math.hypot(v.x - s.p.x, v.z - s.p.z) < 5) { await tap('use'); await run(150); if ((await st()).vid === vid) return true; }
   for (let k = 0; k < 3; k++) {
     const side = k % 2 ? 2.2 : -2.2;
     for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
@@ -163,20 +177,21 @@ async function enterCar(vid) {
 
 // משימות שביניהן ברצף (צמיחת המוסך, הבית) — לא שלנו: מסמנים שהושלמו, כדי להגיע למשימת הסיפור
 async function between() {
-  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
+  return ev(() => { const M = window.__TC3D.api('missions'), n = M.available().find((a) => a.kind === 'story' && !/^m\d\d$/.test(a.id)); if (!n || M.active()) return null; M.start(n.id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(120); return n.id; });
 }
 async function play(id) {
+  // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
   let s = await st(), w = 0;
-  while (!s.avail.some((a) => a.id === id) && w < 9000) { await run(60); w += 60; s = await st(); if (!s.avail.some((a) => a.id === id) && w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); } }
-  const av = s.avail.find((a) => a.id === id);
-  if (!av) { ok(`${id}: זמינה`, false); return false; }
-  if (av.x != null && Math.hypot(av.x - s.p.x, av.z - s.p.z) > 24) {
-    log(`נסיעה לנקודת ההתחלה (${Math.round(Math.hypot(av.x - s.p.x, av.z - s.p.z))} מ')`);
-    await ev(([x, z]) => { const P = window.__TC3D.api('player'); P.teleport(x + 6, z, 0); window.__p.run(20); }, [av.x, av.z]);
+  const step0 = STEP0 && id === FROM;
+  while (!(s.a && s.a.id === id) && w < 9000) {
+    await run(60); w += 60; s = await st();
+    if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev((old) => { const M = window.__TC3D.api('missions'); if (old) M.complete(); else M.abort(); }, s.a.id < FROM); continue; } // משימה מוקדמת שנשארה פתוחה מהדילוג — מסיימים
+    if (step0 && s.avail.some((a) => a.id === id)) break;
+    if (w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); else if (w >= 600) await tap('mission'); }
   }
-  await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; });
-  if (STEP0 && id === FROM) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, from: k }), [id, STEP0]);
-  else await tap('mission');
+  if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
+  await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
+  if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
   let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
@@ -209,6 +224,13 @@ async function play(id) {
       if (!r.a) { await tap('mission'); await run(30); }
       continue;
     }
+    // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
+    if (rm) {
+      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
+      await page.waitForTimeout(30);
+      continue;
+    }
     if (a.intro || (a.type === 'talk' && !/^F — /.test(a.objective)) || (!s.ctl && a.phase !== 'count' && !/^F — /.test(a.objective))) { await run(30); continue; }
     if (/^F — /.test(s.obj || a.objective) || /^F — /.test(a.objective)) {
       if (/החזק/.test(a.objective)) { await ev(() => window.__p.hold('action')); await run(60); await shot(`${id}_${a.stepId}_hold`); for (let i = 0; i < 40; i++) { await run(30); const b = await st(); if (!b.a || b.a.stepId !== a.stepId || (b.a.phase || '') !== (a.phase || '')) break; } await ev(() => window.__p.release('action')); await run(5); } else { await tap('action'); await run(25); }
@@ -225,10 +247,21 @@ async function play(id) {
       if (d > 130) { const car = await ev((p) => window.__TC3D.api('vehicles').nearest(p.x, p.z, 80, (o) => o.driver !== 'ai'), s.p); if (car) { await enterCar(car); continue; } }
       const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: tg.x, z: tg.z }, { r: Math.max(0.8, Math.min((tg.radius || 1) * 0.6, 8)), max: slice }]);
       tele += r.jumps || 0;
-      if (r.why === 'end') await run(20);
+      if (r.why === 'end') {
+        // דלת של חדר אמיתי: עוברים את הסף בהליכה, ומחכים שהחדר ייטען
+        const dr = await ev((t) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R) return null; for (const p of R.places()) for (const q of p.doors) if (!q.hidden && Math.hypot(q.x - t.x, q.z - t.z) < 2.5) return { x: q.sill[0] - q.out[0], z: q.sill[1] - q.out[1] }; return null; }, tg);
+        if (dr) { await ev((t) => window.__p.walk(t, { r: 0.6, max: 160 }), dr); for (let i = 0; i < 60 && (await ev(() => window.__TC3D.api('city').rooms().state())) === 'entering'; i++) { await page.waitForTimeout(250); await run(2); } }
+        await run(20);
+      }
       continue;
     }
     const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
+    // השיעור של שוקי (m27.s7): נוסעים אחריו במסלול שלו (הקיצורים לא על כבישים), במהירות של נהג רגיל
+    if (a.stepId === 'm27.s7' && a.phase === 'gates') {
+      const L = lessonPath(); let bi = 0, bd = 1e9; L.forEach((q, i) => { if (i < lessonI || i > lessonI + 60) return; const e = Math.hypot(q[0] - s.p.x, q[1] - s.p.z); if (e < bd) { bd = e; bi = i; } }); lessonI = Math.max(lessonI, bi);
+      const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
+      tele += r.unstuck || 0; continue;
+    }
     const pts = s.boat || (chase && d < 16) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;
@@ -237,12 +270,13 @@ async function play(id) {
   s = await st();
   const secs = Math.round((s.tick - t0) / 60);
   const done = await ev((id) => window.__TC3D.api('missions').isDone(id), id);
-  const v = await ev(() => { const v = window.__p.V0; return { talk: v.talk, maxGap: v.maxGap, at: v.maxGapAt, lines: v.lines.length, marks: v.marks }; });
+  const v = await ev(() => { const v = window.__p.V0; return { talk: v.talk, maxGap: v.maxGap, at: v.maxGapAt, lines: v.lines.length, list: v.lines, marks: v.marks }; });
   await run(60 * 6); await shot(`${id}_done`);
+  log('תוכן: ' + v.list.map((l) => l[0] + 'ש ' + l[2]).join(' · '));
   ok(`${id}: הושלמה`, done, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} · דיבור ${Math.round((v.talk / 60 / Math.max(1, secs)) * 100)}% · שתיקה ארוכה ${Math.round(v.maxGap / 60)}ש ב-${v.at} · שורות ${v.lines} · חילוצים ${tele} · כישלונות ${fails}`);
   log('פעולות: ' + v.marks.join(' '));
   log('זמנים: ' + rows.map(([k, t]) => k.replace(/\|+$/, '') + '=' + t).join(' · '));
-  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true }); M.complete(); }, id);
+  if (!done) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true, cut: true }); M.complete(); }, id);
   await run(60);
   return done;
 }
@@ -250,7 +284,7 @@ async function play(id) {
 const order = Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(2, '0'));
 try {
   await run(30);
-  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
+  for (const id of order) if (id < FROM) await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true, cut: true }); window.__p.run(3); M.complete(); window.__p.run(3); }, id);
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // מתחילים ליד המוסך ברכב

@@ -14,7 +14,6 @@
 // הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
-import { cancelJob } from './common.js';
 import { SHUL, closedNow, walkIn, walkY, sOf } from '../../city/synagogue/rides.js';
 import { hash01, onIsland, roadDist, villaStops } from '../island.js';
 import { PALM } from '../../../shared/palm.js';
@@ -247,7 +246,7 @@ export function makeTaxiJob(E, j, h, force) {
   let lk = ride.looks[Math.floor(r() * ride.looks.length)];
   const seed = Math.floor(r() * 1e6);
   let trip = { ride, type, lines, dist, pickup: pick, dropoff: ride.dest, pickName: h.poiName(pick), destName: h.poiName(ride.dest), startAt: pick };
-  if (!force && hash01(seed) < ISLE_CHANCE) trip = islandTrip(E, h, pp, seed, pick) || trip;
+  if (force ? force.isle : hash01(seed) < ISLE_CHANCE) trip = islandTrip(E, h, pp, seed, pick, force && force.isle) || trip;
   if (trip.look) lk = trip.look;
   // זמן יעד לממהרים: מהירות ממוצעת ~11 מ"ש בעיר, ועוד מרווח
   const deadline = trip.type.rush ? Math.round((trip.dist / 11 + 25) / 5) * 5 : null;
@@ -274,12 +273,12 @@ export function makeTaxiJob(E, j, h, force) {
 }
 
 // נסיעה אל האי או ממנו. מהאי — רק כשהשחקן קרוב אליו; אחרת איסוף בעיר (מהמקום שכבר הוגרל) אל האי
-function islandTrip(E, h, pp, seed, pick) {
+function islandTrip(E, h, pp, seed, pick, only = null) {
   const W = E.api('world'), net = E.env().net;
   if (!W.poi('palm_hotel')) return null;
   const nearIsle = Math.hypot(h.here.x - PALM.C[0], h.here.z - PALM.C[1]) < 460; // על האי או בפתחו (הטיילת כ־590 מ' — לא)
   const list = ISLE_RIDES.filter((x) => (x.from === 'city') !== nearIsle);
-  const ride = list[Math.floor(hash01(seed + 3) * list.length) % list.length];
+  const ride = (only && ISLE_RIDES.find((x) => x.id === only)) || list[Math.floor(hash01(seed + 3) * list.length) % list.length];
   const villas = villaStops(net);
   const spot = (id, k) => {
     if (id === 'villa') { const v = villas[Math.floor(hash01(seed + k) * villas.length) % villas.length]; return v && { at: { x: v.x, z: v.z, heading: v.heading }, name: v.label }; }
@@ -650,7 +649,6 @@ const TX = {
     if (st.phase === 'drop' && E.pos().vid !== st.vid) { const v = E.vehicle(st.vid); if (v) return { x: v.x, z: v.z, radius: 4, label: 'הנוסע מחכה ברכב' }; }
     return st.drop && { ...st.drop, radius: s.radius || 15, label: 'הורדת נוסע' };
   },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
   objective(M, s, st, E) {
     const T = s.taxi;
     if (st.phase === 'pickup') {

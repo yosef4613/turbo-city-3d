@@ -5,7 +5,8 @@
 // מרחב "הצופה" של תצוגה: X ימינה, Y למעלה, Z אל מי שעומד מולה.
 import * as THREE from 'three';
 import { RoomGeo } from './kit_geo.js';
-import { createRoomMaterial, m } from './kit_mat.js';
+import { createRoomMaterial } from './kit_mat.js';
+import { m } from './civic_mat.js';
 
 const W = 4;
 const PART_GLSL = `attribute float aPart; uniform highp sampler2D uPart;

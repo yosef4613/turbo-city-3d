@@ -2,8 +2,7 @@
 // בשיידר, כובע/כיפה/זקן/חליפה) ב-InstancedMesh; טליתות, שטריימלים (בשבת) וכובעים לדמויות המפורטות — עוד InstancedMesh לכל אחד.
 // 6–8 דמויות מפורטות (player/npc) במקומות הקרובים למסלול של השחקן. נדנוד קל, לכל אחד בקצב שלו. עזרת הנשים — ריקה.
 import * as THREE from 'three';
-import { F } from '../../../peds/mesh.js';
-import { makeFigures, COAT } from './figure.js';
+import { makePedMeshes, pedBody, putPed, PED_ATTRS as ATTR, F } from '../../../peds/mesh.js';
 import { Geo } from './geom.js';
 import { DIM } from '../../../player/character.js';
 import { BIMA } from './plan.js';
@@ -78,44 +77,48 @@ export function* createCrowd(group, o) {
       const r = rng(900 + i * 61 + (kid ? 5 : 0)), age = kid ? 9 : 24 + Math.floor(r() * 48), gray = age > 56, hc = gray ? '#b4afa6' : ['#2a201a', '#1c1613', '#4a3526', '#6a4a30'][Math.floor(r() * 4)];
       const look = { id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, lods = o.low ? [1] : [0, 1];
       const geos = o.job ? yield o.job('npc.geo', { look, lods }) : null, b = LIB.buildNpc(look, { lods, geos });
-      for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
+      if (b.single) { b.material.fog = false; } else for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
       const holder = new THREE.Group(); holder.name = 'synagogue-person'; holder.add(b.root);
       e = { key, b, holder, anim: LIB.createNpcAnim(b, { seed: 31 + i * 17, posture: gray ? 0.3 : 0.08, energy: 0.2, gesture: 'calm' }), kid }; DET.push(e);
     }
     s.det = e; e.b.setLod(o.low ? 0 : 1); group.add(e.holder); e.holder.traverse((q) => { q.layers.set(o.layer); if (q.isSkinnedMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; } });
-    const sit = s.y > 0.3 && !s.stand && !s.bima; yield; e.anim.set(sit ? 'sit' : 'stand'); for (let k = 0; k < 24; k++) e.anim.update(1 / 24);
+    const sit = s.y > 0.3 && !s.stand && !s.bima; yield; e.anim.set(sit ? 'sit' : 'stand'); if (e.b.setShade) e.b.setShade(sit ? 0 : 1); for (let k = 0; k < 24; k++) e.anim.update(1 / 24);
     det.push({ e, s, sit, ph: i * 1.7, lod: -1 }); yield;
   }
   // ---------- הקהל ----------
   yield;
-  const men = spots.filter((s) => !s.det), P = makeFigures(Math.max(1, men.length));
+  const men = spots.filter((s) => !s.det), P = makePedMeshes(Math.max(1, men.length), Math.max(1, men.length), 'synagogue-men');
+  P.material.fog = false; P.near.receiveShadow = P.far.receiveShadow = false;
   P.material.name = 'synagogue-crowd'; P.material.userData.glow.value = 0.03;
   const hm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); hm.fog = false; hm.name = 'synagogue-cloth'; hm.emissive.setRGB(0, 0, 0);
   yield; const tg = tallitGeo(), hg = hatGeo(0), sg = hatGeo(1);
   const nT = spots.filter((s) => s.tallit).length, T = new THREE.InstancedMesh(tg, hm, Math.max(1, nT)), H = new THREE.InstancedMesh(o.shabbat ? sg : hg, hm, spots.length + 1);
   T.name = 'synagogue-tallit'; H.name = 'synagogue-hats'; for (const m of [T, H]) { m.frustumCulled = false; m.userData.shadow = false; m.castShadow = m.receiveShadow = false; }
   T.count = nT; H.count = 0;
-  const w4 = (a, k, x, y, z, w) => { a.array[k * 4] = x; a.array[k * 4 + 1] = y; a.array[k * 4 + 2] = z; a.array[k * 4 + 3] = w; };
   men.forEach((s, i) => {
     const r = rng(77 + i * 131), kid = s.role === 'kid', bach = s.role === 'bachur', gray = !bach && !kid && r() < 0.28;
     s.h = kid ? 1.12 + r() * 0.28 : 1.68 + r() * 0.16; s.ph = r() * 40; s.sp = 0.9 + r() * 0.9; s.am = kid ? 0.01 : (s.stand || !(s.y > 0.3) ? 0.05 : 0.028) + r() * 0.025; s.headY = (r() - 0.5) * 0.35;
     s.skin = SKIN[Math.floor(r() * 6)]; s.dark = DARK[Math.floor(r() * 4)]; s.shirt = kid && !o.shabbat ? BLUE[Math.floor(r() * 3)] : WHITE; s.hair = gray ? 0.85 : r() * 0.25;
     s.shtr = o.shabbat && !bach && !kid; const hat = !kid && !s.shtr && !s.tallitHead && (o.shabbat || r() < (bach ? 0.55 : 0.75));
-    s.flags = (kid || !hat && !s.shtr ? F.KIPPAH : 0) | (hat ? F.HAT : 0) | (!kid && (!bach || r() < 0.35) ? F.BEARD : 0) | (kid ? 0 : F.JACKET) | (!kid && !(s.y > 0.3 && !s.stand && !s.bima) ? COAT : 0); s.pants = kid ? KID[Math.floor(r() * 4)] : s.dark;
+    const sit = s.y > 0.3 && !s.stand && !s.bima, beard = !kid && (!bach || r() < 0.35); s.sit = sit;
+    s.pants = kid ? KID[Math.floor(r() * 4)] : s.dark;
+    // מעיל ארוך או חליפה למבוגרים; ילדים — חולצה בתוך המכנסיים, כיפה ופאות
+    s.L = pedBody({ kind: kid ? 'kid' : bach ? 'bachur' : gray ? 'old' : 'man', h: s.h, shirt: s.shirt, pants: s.pants, skin: s.skin, hair: s.hair, coat: s.dark, acc: [0.006, 0.006, kid ? 0.05 : 0.008],
+      flags: (kid || !hat && !s.shtr ? F.KIPPAH : 0) | (hat ? F.HAT : 0) | (beard ? F.BEARD | (!bach && r() < 0.6 ? F.LONG : 0) : 0) | (kid ? F.TUCK : !bach && r() < (sit ? 0.4 : 0.65) ? F.COAT : F.JACKET) | (r() < (kid ? 0.6 : 0.4) ? F.PEOT : 0) | (!kid && r() < 0.4 ? F.GLASSES : 0) });
   });
   for (const m of [P.near, P.far, T, H]) { m.layers.set(o.layer); group.add(m); }
   const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), inv = new THREE.Matrix4();
-  const nearD = o.low ? 11 : 24, ATTR = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
+  const nearD = o.low ? 11 : 24;
   const near16 = [], capN = o.low ? 9 : 40;
   let time = 0, pd = { x: 0, z: 0 }, lim = nearD;
   function pose(s, t, sway) { // מטריצת הדמות: עמידה — נדנוד מהקרסוליים; ישיבה — מהמותן
-    const k = s.h / 1.75, sit = s.y > 0.3 && !s.stand && !s.bima, y = s.bima ? BIMA.y : sit ? s.y - 0.9 * k : 0;
+    const k = s.h / 1.75, sit = s.y > 0.3 && !s.stand && !s.bima, y = s.bima ? BIMA.y : sit ? s.y - s.L.hip * k : 0;
     E.set((s.lean ? 0.12 : 0.02) + Math.sin(t * s.sp + s.ph) * sway, s.yaw === Math.PI ? 0 : Math.PI - s.yaw, 0); Q.setFromEuler(E); V.set(s.x, y, s.z + (s.stand ? 0.24 : 0)); S.setScalar(k); return M.compose(V, Q, S);
   }
   return {
     total: spots.length, tallits: nT, detailed: det.length,
     occupied: () => spots, 
-    update(dt, px, pz) { time += dt; pd = { x: px, z: pz }; for (const d of det) { d.d = Math.hypot(d.s.x - px, d.s.z - pz); if (d.d < 45) d.e.anim.update(dt); } },
+    update(dt, px, pz) { time += dt; P.material.userData.time.value = time; pd = { x: px, z: pz }; for (const d of det) { d.d = Math.hypot(d.s.x - px, d.s.z - pz); if (d.d < 45) d.e.anim.update(dt); } },
     // cam: { x, z, dx, dz } — המצלמה במרחב המקומי: מי שמאחוריה לא מצויר; המפורטים — רק הקרובים ביותר
     frame(cam = null) {
       let nn = 0, nf = 0, nt = 0, nh = 0; const g0 = P.near, g1 = P.far, cx = cam ? cam.x : pd.x, cz = cam ? cam.z : pd.z;
@@ -123,9 +126,9 @@ export function* createCrowd(group, o) {
       if (cam) { near16.length = 0; for (const s of men) if (s.dd < nearD) near16.push(s); near16.sort((a, b) => a.dd - b.dd); lim = near16.length > capN ? near16[capN].dd : nearD; }
       for (const s of men) {
         if (cam && s.dd > 2 && (s.x - cx) * cam.dx + (s.z - cz) * cam.dz < s.dd * 0.2) continue;
-        pose(s, time, s.am); const nr = s.dd < lim, m = nr ? g0 : g1, i = nr ? nn++ : nf++, a = m.geometry.attributes, sit = s.y > 0.3 && !s.stand && !s.bima;
+        pose(s, time, s.am); const nr = s.dd < lim, m = nr ? g0 : g1, i = nr ? nn++ : nf++, a = m.geometry.attributes;
         M.toArray(m.instanceMatrix.array, i * 16);
-        w4(a.iShirt, i, s.shirt[0], s.shirt[1], s.shirt[2], 0); w4(a.iPants, i, s.pants[0], s.pants[1], s.pants[2], 0); w4(a.iSkin, i, s.skin[0], s.skin[1], s.skin[2], s.hair); w4(a.iAcc, i, 0, 0, s.role === 'kid' ? 0.05 : 0, s.flags); w4(a.iAnim, i, 0, 0, sit ? 1 : 0, s.headY);
+        putPed(a, i, s.L, 0, 0, s.sit ? 1 : 0, s.headY);
         if (s.tallit) M.toArray(T.instanceMatrix.array, nt++ * 16);
         if (s.shtr) { M2.makeTranslation(0, 1.73, -0.005).premultiply(M); M2.toArray(H.instanceMatrix.array, nh++ * 16); }
       }

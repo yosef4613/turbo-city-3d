@@ -498,7 +498,7 @@ export function createNpc(ctx) {
   function viewDist(n) {
     const p = P().position();
     let d = p && Number.isFinite(p.x) ? Math.hypot(p.x - n.x, p.z - n.z) : 1e9;
-    const cam = director.cam();
+    const cam = director.cam() || (P().cutNow && P().cutNow()); // גם מצלמה של קטע מצולם (player.cameraCut) רואה דמויות שלידה
     if (cam) d = Math.min(d, Math.hypot(cam.x - n.x, cam.z - n.z));
     if (onStage && onStage.cam.on) d = Math.min(d, Math.hypot(onStage.cam.x - n.x, onStage.cam.z - n.z));
     return d;

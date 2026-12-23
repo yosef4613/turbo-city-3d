@@ -598,7 +598,7 @@ const alon_desk = {
       if (R && !R.locked && R.people.get('alon')) { alon_desk.begin(M, s, st, E, RM); E.stepChanged(M); }
       return null;
     }
-    if (!st.G.R && (st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
+    if (st.G && !st.G.R && (st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
     if (st.seq.tick(dt)) { st.done = true; return 'done'; }
     return null;
   },

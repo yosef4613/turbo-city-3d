@@ -1,21 +1,4 @@
-// עזרים משותפים לעבודות: ביטול באמצע (G פעמיים), והשכר הצפוי לכרטיס ההוראות.
-// ביטול: כשיש משימה פעילה, המנוע מעביר את G אל travel של השלב (engine.pressG). בעבודה — לחיצה ראשונה שואלת, ושנייה
-// בתוך 5 שנ' מבטלת. בלי זה אי אפשר היה לצאת מעבודה (משלוח שאיחר, רכב תקוע) — והסיפור חיכה עד הסוף שלה.
-const ASK = 5;
-export function cancelJob(M, s, st, E) {
-  if (!M || !M.def || M.def.kind === 'story' || M.def.kind === 'growth' || M.def.kind === 'custom') return false;
-  if (M.cancelAt == null || M.t - M.cancelAt > ASK) {
-    M.cancelAt = M.t;
-    E.notify(`לבטל את העבודה "${M.def.title}"? G שוב — ביטול, בלי שכר`, { kind: 'warn', urgent: true, ms: ASK * 1000 });
-    return true;
-  }
-  // בלי נקודת ביקורת: עבודה חדשה מתחילה מההתחלה, ולא מהשלב שבו ביטלו
-  M.ckpt = null; M.startPose = null;
-  E.api('missions').abort();
-  return true;
-}
-// מוסיף ביטול לכל שלב של עבודה (ולא נוגע בשלבי סיפור שעוברים באותו קוד)
-export const withCancel = (h) => ({ ...h, travel: (M, s, st, E) => (h.travel && h.travel(M, s, st, E)) || cancelJob(M, s, st, E) });
+// עזרים משותפים לעבודות: השכר הצפוי לכרטיס ההוראות, ונקודה על הכביש ליד מקום. (ביטול ב-G פעמיים — engine.js pressG)
 
 // השכר שבאמת ישולם (economy.jobQuote, בלי בונוס) — כדי שכרטיס ההוראות לא יציג סכום אחר
 export function expectedPay(E, job, info, fallback) {

@@ -337,6 +337,7 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try {
       const m = A('missions').active();
+      if (m && /^home_/.test(m.type || '')) return 'cinematic'; // סצנות הבית (missions/actions/ch8_home.js) — השלב מחזיר את השליטה בעצמו
       // בדיקה / התקנה (actions/real.js) ובמה של משימה (actions/ch56_kit.js) נועלות בכוונה. locked — מונה שעולה בכל שורה
       // ונעילה: כל עוד הוא מתקדם, התקרה של LOCK_MAX נספרת מההתקדמות האחרונה; נתקע — משחררים כרגיל
       if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }

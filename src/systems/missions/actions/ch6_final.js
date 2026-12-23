@@ -180,7 +180,7 @@ function raceStage(k) {
     const c = R(2.2, 0);
     k.npc('gideon', { ...R(0.75, 0.15), h: at.h + Math.PI / 2 }); k.look('gideon', { x: c.x, y: y + 1.0, z: c.z });
     k.npc('shuki', { ...R(5.0, 4.6), h: at.h + Math.PI - 0.5 }); k.look('shuki', { x: c.x, y: y + 1.1, z: c.z });
-    let d1 = k.dolly(cam(-13, 34, 9.5, 0, 6, 3.0, 56), cam(-3.2, 13.5, 2.3, 0.6, 0, 1.3, 46), 9);
+    let d1 = k.dolly(cam(-1.2, 36, 4.4, 0, 6, 3.4, 54), cam(-2.4, 13.5, 2.0, 0.6, 0, 1.3, 46), 9); // מעל הכביש: בצד הכיכר דגלוני הפסטיבל עוברים מול העדשה
     k.dialogue(s.opening.lines, {
       lock: false, holdCam: true,
       shots: { 'm30.01': 'hold', 'm30.02': cam(4.1, 2.5, 1.62, 0.75, 0.1, 1.45, 34), 'm30.03': cam(1.25, 3.5, 1.28, 2.25, -0.2, 0.95, 30), 'm30.04': cam(2.9, 1.5, 1.35, 5.0, 4.6, 1.5, 40), 'm30.08': 'hold' },
@@ -421,7 +421,7 @@ function lightStage(k) {
     if (E.flag('lighthouse_lit')) E.setFlag('lighthouse_lit', false); // נטען באמצע הסיום: מושכים את הידית שוב, והאור שוב נדלק
     L.gear(true); L.lever(0); L.spin(0); L.lamp(true); L.prints(false); L.wind(0.15);
     // שבתאי מחכה בפנים, ליד הידית — לא בדרך אליה. כל השאר נבנה דבר אחד בצעד
-    k.npc('shabtai', { x: TOWER.x - 1.5, y: L.F, z: TOWER.z + 3.1, h: headingOf(-1.65, -0.9) });
+    k.npc('shabtai', { ...L.A.waitLever, y: L.F });
     jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
     for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
     jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו

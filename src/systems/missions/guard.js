@@ -14,6 +14,7 @@ import { createDriver } from './driver.js';
 import { runLengths, pointAlong, progressOn } from './roadnet.js';
 import { ROLES } from './story.js';
 import { CHAPTER_HOOKS } from './actions/index.js';
+import { REAL } from './actions/real.js';
 
 const CHECK = 0.5; // שניות בין בדיקות
 const AUTO_RESUME = 1.5; // אחרי טעינה: נותנים למסך ולעולם להתייצב, ואז ממשיכים את המשימה לבד
@@ -55,6 +56,9 @@ export function createGuard(host) {
   const npcSeen = new Map(); // מראה חיצוני אינו נשמר — רק מקום אחרון
   let cp = null; // נקודת הביניים האחרונה של השלב הפעיל
   let want = null; // נקודת ביניים שמחכה לשחזור (אחרי כישלון / טעינה / כניסה מחדש)
+  let props0 = new Set(); // החפצים שהיו לפני השלב
+  let npc0 = 0; // כמה רכבי משימה היו לפני השלב
+  let again = { m: null, key: '' }; // האתחול האחרון של השחקן, ומאיפה
   let wait = null; // שחזור שמחכה שהשחקן יהיה ברכב: {cp, from}
   let after = null; // תיקון קטן שרץ בכל צעד עד שהוא מחזיר true (השעון של המירוץ אחרי הספירה)
   let auto = 0; // שניות עד המשך אוטומטי אחרי טעינה
@@ -220,6 +224,7 @@ export function createGuard(host) {
             const sp = H.dropSpot(M, s, st, E, st.rp.placed);
             putProp(q, sp.x, sp.z, -(sp.h || 0) - Math.PI);
             q.state = 'placed';
+            { const c = REAL.cur(); if (c && !c.placed.includes(q)) c.placed.push(q); }
             st.rp.placed++;
           } else if (s.prop.from === 'hand' && q.state === 'shop') {
             // היה ביד והיד ריקה אחרי הטעינה: החפץ מחכה ליד יוסף
@@ -519,6 +524,8 @@ export function createGuard(host) {
     wait = null; after = null; lost = null; d0 = 0;
     walkers.clear();
     lastM = null;
+    npc0 = M.npcs.length;
+    { const c = REAL.cur(); props0 = new Set(c ? c.props : null); }
     if (want && want.from !== 'load' && want.from !== 'repair' && !M.retryPose && JOBS.has(M.def.kind)) want = null; // עבודה חדשה — תמיד מההתחלה
     if (want && (want.id !== M.id || want.index !== M.index || (want.intro && !want.outro))) want = null;
     if (!want || want.outro || safeStep === M.step.id) return;
@@ -655,26 +662,60 @@ export function createGuard(host) {
   function reenter(w) {
     const M = host.M;
     if (!M || !M.step) return;
-    dropProps(M);
+    const hand = M.step.type === 'deliver' && M.step.prop && M.step.prop.from === 'hand' && M.st.rp ? M.st.rp.list.find((q) => props0.has(q)) : null;
     host.exitStep(false);
+    try { dropProps(hand); } catch (err) { warn('חפצי השלב:', err && err.message); }
+    dropNpcs(M);
     want = w ? { ...w, from: 'repair' } : null;
     host.enterStep(M.index);
   }
-  // החפצים של הכניסה הקודמת לשלב (אחרת יהיו שניים מכל דבר)
-  function dropProps(M) {
-    const st = M.st, list = st.rp ? st.rp.list : st.items ? st.items.map((x) => x.prop).filter(Boolean) : [];
-    for (const q of list) {
-      if (q.state === 'carry') {
-        if (M.step.prop && M.step.prop.from === 'hand') continue;
-        const v = V().nearest(E.pos().x, E.pos().z, 400);
-        if (v) HANDLERS.deliver.loadInto({ rp: { list } }, E, q, v); // מפנה את הידיים
-      }
-      hide(q);
+  // "G — להתחיל את השלב מחדש": קודם מאותו מקום בשלב (כמו שמירה וטעינה), ובפעם השנייה בלי התקדמות — מתחילת השלב.
+  // השחקן והרכבים שלו נשארים במקום; שליטה, מסך ומצלמה משתחררים
+  function restart(how) {
+    const M = host.M;
+    if (!M || !M.step) return false;
+    const key = M.step.id + '|' + (M.st.phase || '') + '|' + (adapterOf(M.step).sub ? adapterOf(M.step).sub(M, M.step, M.st) : 0);
+    let w = null;
+    if (how !== 'start' && !(again.m === M && again.key === key)) { try { w = capture(); } catch (err) { warn('אתחול שלב:', err && err.message); } }
+    if (w && w.how === 'adapter' && adapterOf(M.step) === NONE && !KNOWN.has(M.step.type)) w = null; // אין מה לשחזר
+    const hand = M.step.type === 'deliver' && M.step.prop && M.step.prop.from === 'hand' && M.st.rp && M.st.rp.list.some((q) => q.state === 'carry');
+    again = { m: M, key: w ? key : '' };
+    record('player-restart', w ? 'checkpoint' : 'start');
+    reenter(w);
+    const P0 = P();
+    if (host.M === M && !(M.st.stgLock || M.st.posed) && !indoors()) {
+      if (P0.setControlEnabled && !stage() && !host.conv()) P0.setControlEnabled(true);
+      if (P0.cameraCut && !stage() && !host.conv()) P0.cameraCut(null);
     }
-    if (st.prop && M.step.type !== 'deliver') hide(st.prop);
-    if (st.table) hide(st.table);
+    const U = api('ui');
+    if (U.faded && U.faded()) U.fade(false, 300);
+    if (P0.setAction && P0.action && P0.action() && !hand && host.M === M && !holding(M)) P0.setAction(null, { prop: null });
+    return true;
   }
-  function hide(q) { try { q.group.removeFromParent(); q.group.visible = false; q.state = 'gone'; } catch { /* */ } }
+  const holding = (M) => !!((M.st.rp && M.st.rp.list.some((q) => q.state === 'carry')) || M.st.posed || M.st.seq || M.st.phase === 'carry');
+  // רכבים שהשלב עצמו יצר (מטרת מרדף, חוסמים, נגרר) — הכניסה מחדש יוצרת אותם שוב. המחסום של המשימה ורכב השחקן נשארים
+  function dropNpcs(M) {
+    const rb = M.def.roadblock, pv = E.pos().vid;
+    for (const vid of M.npcs.splice(npc0)) {
+      const v = vget(vid);
+      if (!v) continue;
+      if (vid === pv || Object.values(M.vehicles).includes(vid) || (rb && Math.hypot(v.x - rb.x, v.z - rb.z) < 40)) M.npcs.push(vid);
+      else V().despawn(vid);
+    }
+  }
+  // החפצים שהשלב יצר (מה שהיה לפניו — נשאר): אחרת הכניסה מחדש מוסיפה עוד אחד מכל דבר
+  function dropProps(back) {
+    const c = REAL.cur();
+    if (!c) return;
+    const mine = (p) => !props0.has(p);
+    if (c.hand && mine(c.hand)) { c.hand = null; P().setAction(null, { prop: null }); }
+    c.cargo = c.cargo.filter((p) => !mine(p) && p !== back);
+    c.placed = c.placed.filter((p) => !mine(p) && p !== back);
+    for (const p of [...c.held.keys()]) if (mine(p) || p === back) c.held.delete(p);
+    for (const p of [...c.props]) if (mine(p)) REAL.dropProp(c, p);
+    // חפץ שבא ביד משלב קודם (ההוכחות של m18) — חוזר ליד
+    if (back) { back.group.removeFromParent(); back.group.visible = true; c.hand = back; P().setAction(REAL.carryPose(host.M.step.prop, back), { prop: back.group }); }
+  }
   // הסולם: repair של ה-handler ← התיקון המיוחד ← כניסה מחדש מנקודת הביניים ← השלמה
   function fix(kind, own) {
     const M = host.M, s = M.step;
@@ -891,7 +932,15 @@ export function createGuard(host) {
   }
 
   // ---------- שליטה, מסך, מטרה ----------
-  const INDOOR = ['inside', 'mall', 'terminal', 'skytower']; // בתוך מבנה השליטה של ההולך בפנים (כמו ב-rescue.js)
+  const INDOOR = ['inside', 'rooms', 'mall', 'terminal', 'skytower']; // בתוך מבנה השליטה של ההולך בפנים (כמו ב-rescue.js)
+  function indoors() {
+    const P0 = P();
+    if (P0.puppetOn && P0.puppetOn()) return true;
+    for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
+    try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
+    try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
+    return false;
+  }
   function lockedOnPurpose(M) {
     if (M && M.step && !plain(M.step)) return true; // שלב של פרק — יש לו נעילות משלו, והתקרה הכללית ב-rescue.js
     if (host.conv() || stage()) return true;
@@ -908,8 +957,7 @@ export function createGuard(host) {
     const U = api('ui');
     if (menuOpen() || (U.cinematic && U.cinematic())) return true;
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
-    for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
-    try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
+    if (indoors()) return true;
     try { const C = api('city').cablecar && api('city').cablecar(); if (C && C.riding && C.riding()) return true; } catch { /* */ }
     try { const Po = api('police'); if (Po.busted && Po.busted()) return true; } catch { /* */ }
     const P0 = P();
@@ -955,6 +1003,12 @@ export function createGuard(host) {
   function checkNpcs(M, step) {
     const N = npc();
     if (!N) return;
+    if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
+      const S = host.scenes.state();
+      if (S && M && M.step && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
+      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, low: false, set: false });
+      return;
+    }
     // בין המשימות, ובשלב של פרק (או עם תוספת / במה) — מי שהעמיד את הדמויות מנהל אותן
     if (!M || !M.step || !plain(M.step)) { walkers.clear(); return; }
     // דמות שהשלב צריך ואיננה
@@ -964,12 +1018,6 @@ export function createGuard(host) {
       if (s.type === 'install' && st.helpUp && st.helpers && st.helpers.some((id) => !N.get(id))) { st.helpUp = false; st.helperLook = false; record('npc-missing', 'respawn-npc'); }
       if (s.type === 'deliver' && st.npcUp && s.prop && s.prop.handTo && (st.phase === 'unload' || st.phase === 'place') && !N.get(s.prop.handTo) && !count.receiver && !stage()) { count.receiver = 1; st.spotBase = null; if (receiver(M, s, st)) record('npc-missing', 'respawn-npc'); }
       if (s.type === 'deliver' && st.rd && st.rd.ids && (st.rd.phase === 'wait' || st.rd.phase === 'board') && st.phase === 'pickup' && st.rd.ids.some((q) => !st.rd.N.get(q.id))) { fix('npc-missing', null); return; }
-    }
-    if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
-      const S = host.scenes.state();
-      if (S && M && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
-      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, low: false, set: false });
-      return;
     }
     goneIn = '';
     const conv = host.conv(), talkId = conv && conv.handle ? conv.handle.id : null;
@@ -1060,7 +1108,7 @@ export function createGuard(host) {
   host.on('vehicle:despawned', (e) => { for (const o of seen.values()) if (e && o.vid === e.vid) gone = e.vid; });
 
   return {
-    before, entered, failed, tick, save, load,
+    before, entered, failed, tick, save, load, restart,
     // ממשיכים שלב שכבר התחיל — הפתיח של המשימה לא מתנגן שוב
     resuming: (id) => !!(want && want.id === id && (!want.intro || want.outro)),
     repairs: () => log.slice(),

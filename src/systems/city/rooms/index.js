@@ -5,7 +5,7 @@ import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
-const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./walkin.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
+const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
 
 export function withRooms(lm, { world, env, ctx }) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -118,6 +118,8 @@ export function withRooms(lm, { world, env, ctx }) {
 
   lm.rooms = {
     inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
+    /** has('archive') — יש מבנה כזה (סינכרוני, גם לפני שנכנסו) */
+    has: (id) => places.some((p) => p.id === id),
     places: () => places.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
@@ -127,7 +129,7 @@ export function withRooms(lm, { world, env, ctx }) {
     /** יוסף בפנים, בקואורדינטות עולם: {id, room, x, y, z, heading} או null */
     where: () => (T ? { id: cur.pl.id, room: T.R.room(), x: cur.pl.x + T.R.st.x, y: cur.pl.y + T.R.st.y, z: cur.pl.z + T.R.st.z, heading: T.R.st.yaw } : null),
     /** העוגנים של מבנה, בקואורדינטות עולם ובקואורדינטות המבנה: Promise<{שם: {x, y, z, heading, local: {x, z, yaw, storey, room}}}> */
-    async anchors(id) { const p = places.find((q) => q.id === id); if (!p) return {}; const mod = await MODS[p.file](), B = typeof mod.default === 'function' ? mod.default(p) : mod.default, o = {}, S = B.storeys || []; for (const k in B.anchors || {}) { const a = B.anchors[k]; let si = a.storey ?? S.findIndex((s) => (s.rooms || []).some((r) => r.id === a.room)); if (si < 0) si = 0; o[k] = { x: p.x + a.x, y: p.y + ((S[si] && S[si].y) || 0) + (a.y || 0), z: p.z + a.z, heading: a.yaw || 0, local: { yaw: 0, ...a, storey: si } }; } return o; },
+    async anchors(id) { const p = places.find((q) => q.id === id); if (!p) return {}; const mod = await MODS[p.file](), B = typeof mod.default === 'function' ? mod.default(p) : mod.default, o = {}, S = B.storeys || []; for (const k in B.anchors || {}) { const a = B.anchors[k]; let si = a.storey ?? S.findIndex((s) => (s.rooms || []).some((r) => r.id === a.room)); if (si < 0) si = 0; const ax = a.x ?? (a.at && a.at[0]), az = a.z ?? (a.at && a.at[1]), fy = p.y + ((S[si] && S[si].y) || 0); o[k] = { x: p.x + ax, y: fy + (a.y || 0), z: p.z + az, heading: a.yaw || 0, local: { yaw: 0, ...a, x: ax, z: az, storey: si } }; if (a.pos) o[k].pos = { x: p.x + a.pos[0], y: fy + a.pos[1], z: p.z + a.pos[2] }; } /* עוגן: {x, z} או {at: [x, z]}; pos — נקודה מדויקת (גלגל, ידית) */ return o; },
     layer: 8,
     /** להחזיק דלת פתוחה מבחוץ sec שניות (אלונקה שנכנסת, משלוח) */
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
