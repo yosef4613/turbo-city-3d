@@ -607,7 +607,7 @@ export default function create() {
         showroom.stop();
       });
       ctx.on('ui:phone', (e) => { if (e && e.open === false) showroom.stop(); });
-      // מסך המוסך נפתח רק כשהשחקן מבקש: F ליד המוסך (ui/places.js) או P (בקשת הבעלים 13.12 — בלי פתיחה אוטומטית בעצירה)
+      // מסך המוסך נפתח רק כשהשחקן מבקש: F ליד המוסך (ui/places.js), או האפליקציה בטלפון (בלי פתיחה אוטומטית בעצירה)
       ctx.on('ui:phone-app', (e) => {
         if (!e || e.app !== 'garage' || !garage.at || garage.opened || !isUnlocked('garage')) return;
         garage.opened = true;
