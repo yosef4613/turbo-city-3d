@@ -28,7 +28,7 @@ await run(() => window.__fish.hold('action')); await g.step(+(A.power || 0.85));
 await run(() => window.__fish.release('action')); await g.step(0.34); await step(0.02); await g.step(0.4); await shot('fly');
 await run(() => window.__fish.until('wait')); await g.step(1); await shot('wait');
 if (A.lure) await run(() => window.__fish.hold('action'));
-await run(() => { const F = window.__TC3D.api('fishing'); for (let i = 0; i < 600 && !document.querySelector('.fishhud.hot'); i++) { window.__fish.step(0.05); if (F.state().phase !== 'wait' || F.state().fishIn > 0.8) break; } }); await shot('shade');
+await run(() => { const F = window.__TC3D.api('fishing'); for (let i = 0; i < 600 && !document.querySelector('.fishhud.alert'); i++) { window.__fish.step(0.05); if (F.state().phase !== 'wait' || F.state().fishIn > 0.8) break; } }); await shot('shade');
 await run(() => { for (let i = 0; i < 900 && !['bite', 'fight', 'aim'].includes(window.__TC3D.api('fishing').state().phase); i++) window.__fish.step(0.05); }); if ((await g.snap()).phase === 'bite') { await g.step(0.4); await shot('bite'); }
 await run(() => { window.__fish.hold('action'); window.__fish.step(0.1); window.__fish.fight((f) => f.dist < f.from * 0.75); }); await step(0.05); await shot('fight');
 await run(() => window.__fish.fight((f) => f.jump > 0.3 && f.jump < 0.6)); if ((await g.snap()).phase === 'fight') await shot('jump');

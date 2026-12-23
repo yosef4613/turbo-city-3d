@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // בדיקת הדיג מהמזח עם מקשי מקלדת אמיתיים: שחקן חדש הולך לעמדה, רואה את ההנחיה, ותופס דג ראשון תוך 90 שניות משחק;
 // P פותח טלפון באמצע; דג שמשחררים; קנייה בחנות → ציוד; מכירה; רישיון אחרי תפיסות הניסיון; שמירה וטעינה; יציאה ב-E.
-// TC3D_DIST=<בנייה> node tests/fishing/shore.mjs [--part=1|2]   (שני חלקים בלתי תלויים — אפשר להריץ במקביל)
+// TC3D_DIST=<בנייה> node tests/fishing/shore.mjs [--part=1|2|3]   (שלושה חלקים בלתי תלויים — אפשר להריץ במקביל)
 import { launch, open } from './kit.mjs';
 const part = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7), t0 = Date.now(), L = await launch();
 let fail = 0;
@@ -71,7 +71,23 @@ async function part2() {
   // שמירות ישנות בלי דיג — tests/save/save.mjs, עם השמירות האמיתיות של הגרסאות הקודמות
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 }
-try { if (part !== '2') await part1(); if (part !== '1') await part2(); } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }
+// הבריכה, מזח הדיג בטיילת, ודיג מכל מקום על סיפון עץ
+async function part3() {
+  const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
+  const S = await ev(() => window.__TC3D.api('fishing').spots()); const n = (w) => S.filter((s) => s.water === w).length;
+  ok('עמדות: 4 בבריכה, ומזח הדיג, המרינה, האי והחוף', n('pond') === 4 && n('shore') === 11, `${n('pond')} + ${n('shore')}`);
+  const P = S.find((s) => s.id === 'pond_w'); await g.at(P.x - 2.5, P.z, Math.PI / 2); await g.ready(); await g.step(1.2);
+  let s = await g.snap(); ok('בבריכה: "לדוג כאן"', s.place === 'לדוג כאן'); await g.press('KeyF'); await g.step(1); s = await g.cast(0.9); ok('הטלה בבריכה — עד הטווח של החכה באגם', s.phase === 'wait' && s.state.dist > 1.5 && s.state.dist < 6, `${s.state.dist.toFixed(1)} מ׳`);
+  await g.until('bite', 20); await g.press('KeyF'); await g.fight(); s = await g.until('show', 6); let f = await g.full();
+  const LK = f.log.species, id = Object.keys(LK)[0]; ok('תופסים דג של האגם', s.phase === 'show' && /^FS-LK/.test(id || '') && f.log.water.pond === 1, id); await g.step(0.6); await g.press('KeyF'); await g.until('aim', 5); await g.press('KeyE'); await g.step(0.4);
+  // על מזח הדיג, בין העמדות: אין עמדה מסומנת, אבל דגים משם
+  await g.at(860, 1590.9, Math.PI); await g.step(1.2); s = await g.snap(); const fr = await ev(() => { const p = window.__TC3D.api('player').position(); const q = window.__TC3D.api('fishing').freeAt(p.x, p.z, p.heading); return q && { ...q, y: p.y }; });
+  ok('באמצע מזח העץ, בלי עמדה מסומנת: אפשר לדוג', s.place === 'לדוג כאן' && fr && fr.y > 1.9, JSON.stringify(fr)); await g.press('KeyF'); await g.step(1); s = await g.cast(0.8); ok('ומטילים משם', s.phase === 'wait' && s.state.spot === 'free', `${s.state.dist.toFixed(1)} מ׳`); await g.press('KeyE');
+  // ביבשה, רחוק ממים — אין הצעה
+  await g.at(1500, 1500); await g.step(1.5); ok('ברחוב: אין "לדוג כאן"', (await g.snap()).place !== 'לדוג כאן');
+  ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
+}
+try { if (!part || part === '1') await part1(); if (!part || part === '2') await part2(); if (!part || part === '3') await part3(); } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }
 await L.close();
 console.log(`${fail ? `נכשלו: ${fail}` : 'הכול עבר.'} (${((Date.now() - t0) / 1000).toFixed(0)} שנ׳)`);
 process.exit(fail ? 1 : 0);

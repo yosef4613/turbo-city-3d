@@ -160,7 +160,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function hookFish() {
     S.c = engine.catchFish({ rod: S.rod, bait: S.bait, water: S.spot.water, zone: S.spot.zone, easy: S.first }, rnd);
     setFish(S.c);
-    S.swimFrom = (rnd() - 0.5) * 2.4;
+    S.comeFrom = (rnd() - 0.5) * 2.4;
   }
   function bite() {
     go('bite'); S.window = S.first ? 9 : BITE_SEC;
@@ -329,29 +329,29 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     if (S.phase !== 'fight') hud.info('', '');
     switch (S.phase) {
       case 'aim':
-        if (!b) { hud.bar(null); hud.say('F', S.msg, '', { down: F }); hud.setKeys([['F', 'לקנות לחם', true], ['Q', 'חכה אחרת'], END]); break; }
-        hud.bar(S.charging ? 'pow' : null, S.charge);
-        if (S.charging) hud.say('F', 'עכשיו לעזוב — והקרס עף', '', { down: true, hot: S.charge > 0.75 }); else hud.say('F', 'להחזיק — ולעזוב כדי להטיל', msg || 'A / D — כיוון ההטלה');
+        if (!b) { hud.gauge(null); hud.say('F', S.msg, '', { down: F }); hud.setKeys([['F', 'לקנות לחם', true], ['Q', 'חכה אחרת'], END]); break; }
+        hud.gauge(S.charging ? 'pow' : null, S.charge);
+        if (S.charging) hud.say('F', 'עכשיו לעזוב — והקרס עף', '', { down: true, alert: S.charge > 0.75 }); else hud.say('F', 'להחזיק — ולעזוב כדי להטיל', msg || 'A / D — כיוון ההטלה');
         hud.setKeys([['F', 'להחזיק ולעזוב — הטלה', true], ['A D', 'כיוון'], ...(L > 1 ? [['C', 'פיתיון אחר']] : []), ...(rodsOwned().length > 1 ? [['Q', 'חכה אחרת']] : []), END]);
         break;
-      case 'cast': hud.bar(null); hud.say('', '', ''); break;
+      case 'cast': hud.gauge(null); hud.say('', '', ''); break;
       case 'wait':
-        hud.bar(null);
+        hud.gauge(null);
         if (b && b.lure) hud.say('F', S.reeling ? 'ככה, לאט…' : 'להחזיק — הפיתיון שוחה במים', msg || 'הדגים רודפים אחריו רק כשהוא זז', { down: F });
         else hud.say('', S.dip > 0.05 || S.c ? 'משהו נוגע בפיתיון…' : 'מחכים. מסתכלים על המצוף', msg || (S.reeling ? 'מגלגלים חזרה' : 'F ארוך — להחזיר את הקרס ולהטיל שוב'));
         hud.setKeys([['F', b && b.lure ? 'להחזיק — לגלגל' : 'ארוך — להחזיר ולהטיל שוב', true], END]);
         break;
-      case 'bite': hud.bar(null); hud.say('F', 'נשיכה! ללחוץ עכשיו!', '', { hot: true }); hud.setKeys([['F', 'להכות!', true]]); break;
+      case 'bite': hud.gauge(null); hud.say('F', 'נשיכה! ללחוץ עכשיו!', '', { alert: true }); hud.setKeys([['F', 'להכות!', true]]); break;
       case 'fight': {
         const f = S.fight, pull = f.big && Math.abs(f.side) > 0.4 ? Math.sign(f.side) : 0;
-        hud.bar('fight', f.T);
+        hud.gauge('fight', f.T);
         hud.info(`${Math.max(0, f.dist - 1.6).toFixed(0)} מ׳ עד הרשת`, pull ? (pull > 0 ? 'הדג מושך ימינה — A' : 'הדג מושך שמאלה — D') : '');
         if (f.T > 0.8) hud.say('F', 'לעזוב! החוט עומד להיקרע', '', { red: true, down: F }); else hud.say('F', F ? 'מגלגלים… הוא מתקרב' : 'להחזיק — לגלגל', S.first ? 'כשהמד מגיע לאדום — עוזבים לרגע' : '', { down: F });
         hud.setKeys([['F', 'להחזיק — לגלגל · לעזוב באדום', true], ['A D', 'להטות נגד הדג']]);
         break;
       }
-      case 'land': hud.bar(null); hud.say('', 'הרשת במים…', ''); hud.setKeys([]); break;
-      case 'show': hud.bar(null); if (S.leave) hud.say('', S.row.keep ? 'לצידנית' : 'חזר למים', ''); else hud.say('F', S.row.keep ? 'לצידנית, ולהטיל שוב' : 'לשחרר אותו למים', ''); hud.setKeys([['F', S.row.keep ? 'לצידנית' : 'לשחרר', true], END]); break;
+      case 'land': hud.gauge(null); hud.say('', 'הרשת במים…', ''); hud.setKeys([]); break;
+      case 'show': hud.gauge(null); if (S.leave) hud.say('', S.row.keep ? 'לצידנית' : 'חזר למים', ''); else hud.say('F', S.row.keep ? 'לצידנית, ולהטיל שוב' : 'לשחרר אותו למים', ''); hud.setKeys([['F', S.row.keep ? 'לצידנית' : 'לשחרר', true], END]); break;
       default:
     }
   }
@@ -412,7 +412,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     const big = clamp(0.95 / L, 1, 2.4), wz = lerp(1, big, clamp((S.far - S.edge - 0.5) / 3, 0, 1));
     let vis = false, near = 0, sx = S.hx, sz = S.hz, head = h + Math.PI, sp = 0.6, zoom = 1; // head — הכיוון של הצללית (0 = צפון, עם השעון)
     if (ph === 'wait' || ph === 'bite') { // מתקרב אל הפיתיון מהצד, מתחת למים
-      const u = ph === 'bite' ? 1 : ease(1 - (S.wait - S.w) / 2.4), a = h + S.swimFrom, r = lerp(4.2, 0.12, u) + L * 0.45;
+      const u = ph === 'bite' ? 1 : ease(1 - (S.wait - S.w) / 2.4), a = h + S.comeFrom, r = lerp(4.2, 0.12, u) + L * 0.45;
       sx = S.hx + Math.sin(a) * r; sz = S.hz - Math.cos(a) * r; head = a + Math.PI; near = ph === 'bite' ? 1 : 0.95 * ease(1 - (S.wait - S.w) / 1.8);
     } else if (ph === 'fight') {
       const f = S.fight, j = S.jumpT > 0 ? 1 - S.jumpT / 0.85 : 0, up = j > 0 ? Math.sin(j * Math.PI) : 0, deep = f.stam > 0.85 && f.dist > 5 && !up ? 0.3 : 0;
@@ -454,7 +454,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   return {
     hud, ready, scene: group, start, stop, update, frame, active: () => on,
     state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
-    snapshot: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
+    snapsalert: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
     dispose() { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.material.dispose(); group.removeFromParent(); F3.teardown(); },
   };
 }
