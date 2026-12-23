@@ -1,67 +1,71 @@
-// הצי של צוות טורבו ברחובות (growth): 2/3/5 רכבים בצבעי טורבו לפי השלב — גרר, אמבולנס, מונית, משאית משלוח.
-// נוסעים בתנועה הרגילה דרך traffic.spawnAi (נהג AI, התנהגות cruise) — בלי לגעת בקוד של התנועה.
-// נוצרים על נתיב 140–320 מ' מהשחקן, מאחוריו (מחוץ לשדה הראייה), ונעלמים כשהם מתרחקים מעבר ל-650 מ'. בזמן משימה — לא נוצרים חדשים.
-const TYPES = ['tow', 'ambulance', 'taxi', 'truck', 'tow'];
+// הצי של טורבו ברחובות (growth): 4/7/11/15 כלי צי לפי השלב, בצהוב טורבו (ודגמי turbo_* עם הלוגו כשהם קיימים).
+// כלי הצי *מחליפים* רכבים רגילים של התנועה (traffic.setFleet) ולא נוספים עליהם: כשנולד רכב וחסר כלי צי — נולד כלי צי.
+// לכן הם נוסעים גם בזמן משימה, נעלמים כמו כל רכב, ולא עוברים מחצית מהתנועה. אחרי עליית שלב — traffic.refreshFleet.
 const TURBO = 0xF5B700;
-const FAR = 650, MIN_R = 140, MAX_R = 320;
+const MAX = 15;
+// [מספר היעד המינימלי, הדגמים לפי הסדר] — ככל שגדלים: טנדרים וואנים → גררים ואמבולנס → משאיות → הכול ואוטובוסון
+const MIX = [
+  [15, ['truck', 'tow', 'light', 'bus', 'truck', 'pickup', 'ambulance', 'truck', 'van', 'heavytow', 'truck', 'taxi', 'light']],
+  [11, ['truck', 'tow', 'pickup', 'light', 'van', 'ambulance', 'truck']],
+  [7, ['tow', 'pickup', 'van', 'ambulance', 'tow', 'van']],
+  [1, ['pickup', 'van']],
+];
+// הדגם הרגיל (בצהוב) כשאין דגם turbo_* (אוטובוסון — ואן ארוך). בדגמי turbo_* הצהוב והלוגו כבר בפנים — בלי צבע
+export const own = (type) => type.startsWith('turbo_');
+const PLAIN = { truck: 'truck', tow: 'tow', pickup: 'pickup', van: 'servicevan', bus: 'longvan', ambulance: 'ambulance', light: 'lighttruck', heavytow: 'heavytow', taxi: 'taxi' };
+
+export function fleetModel(ctx, kind) {
+  let types = null;
+  try { types = ctx.api('vehicles').types(); } catch (e) { /* */ }
+  const t = 'turbo_' + kind;
+  return types && types.includes(t) ? t : PLAIN[kind] || kind;
+}
 
 export function createFleet(ctx) {
-  const cars = []; // {vid, type}
-  let want = 0, cool = 0, spawned = 0, failed = 0;
+  let want = 0, cap = 0, seq = 0, born = 0, fresh = false, wait = 0;
+  let reg = null; // ה-api של התנועה שאצלו נרשמנו
+  const opt = { type: 'pickup', color: TURBO, own: false };
   const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
-  const tmp = {};
 
-  function playerPose() {
-    const P = A('player');
-    const p = P && P.position ? P.position() : null;
-    return p && Number.isFinite(p.x) ? p : null;
+  // נקרא מהתנועה לפני כל הופעה של רכב רגיל
+  function next(target) {
+    cap = Math.min(want, target >> 1);
+    if (!reg || reg.fleetCount() >= cap) return null;
+    const list = MIX.find((m) => want >= m[0]);
+    if (!list) return null;
+    opt.type = fleetModel(ctx, list[1][seq++ % list[1].length]);
+    opt.own = own(opt.type);
+    born++;
+    return opt;
   }
-  function trySpawn(p) {
-    const T = A('traffic'), W = A('world');
-    if (!T || typeof T.spawnAi !== 'function' || !W || !W.nearestRoad) return false;
-    const h = Number.isFinite(p.heading) ? p.heading : 0;
-    for (let k = 0; k < 6; k++) {
-      // מאחורי השחקן, בזווית אקראית של ±70°
-      const a = h + Math.PI + (Math.random() - 0.5) * 2.4;
-      const r = MIN_R + Math.random() * (MAX_R - MIN_R);
-      const x = p.x + Math.sin(a) * r, z = p.z - Math.cos(a) * r;
-      const road = W.nearestRoad(x, z, 40);
-      if (!road || road.bridge || road.cls === 'highway' && Math.random() < 0.5) continue;
-      const type = TYPES[cars.length % TYPES.length];
-      const vid = T.spawnAi(type, { x: road.x, z: road.z, heading: road.heading }, { behavior: 'cruise', color: TURBO });
-      if (vid) { cars.push({ vid, type }); spawned++; return true; }
-    }
-    failed++;
-    return false;
-  }
-  function drop(i) {
-    const c = cars[i];
-    cars.splice(i, 1);
-    try { const T = A('traffic'); if (T && T.release) T.release(c.vid); } catch (e) { /* */ }
-    try { const V = A('vehicles'); if (V && V.get(c.vid) && V.get(c.vid).driver !== 'player') V.despawn(c.vid); } catch (e) { /* */ }
+  function register() {
+    const T = A('traffic');
+    if (T && T !== reg && typeof T.setFleet === 'function') { reg = T; T.setFleet(next); }
+    return reg;
   }
 
   return {
-    setCount(n) { want = Math.max(0, Math.min(5, n | 0)); while (cars.length > want) drop(cars.length - 1); },
+    setCount(n) {
+      const w = Math.max(0, Math.min(MAX, n | 0));
+      if (w > want) fresh = true;
+      want = w;
+      register();
+    },
     update(dt, tick) {
       if (tick % 30 !== 0) return;
-      const p = playerPose();
-      if (!p) return;
-      const V = A('vehicles');
-      for (let i = cars.length - 1; i >= 0; i--) {
-        const v = V && (V.getInto ? V.getInto(cars[i].vid, tmp) : V.get(cars[i].vid));
-        if (!v) { cars.splice(i, 1); continue; }
-        if (v.driver === 'player') { cars.splice(i, 1); continue; } // השחקן לקח רכב מהצי — שלו
-        if (Math.hypot(v.x - p.x, v.z - p.z) > FAR) drop(i);
-      }
-      if (cool > 0) { cool--; return; }
-      const M = A('missions');
-      // איכות נמוכה (שער הביצועים): עד 3 רכבי צי — כל רכב AI הוא עוד פיזיקה ונהג וירטואלי
-      const R = A('render'), cap = R && R.quality && R.quality() === 'low' ? Math.min(3, want) : want;
-      while (cars.length > cap) drop(cars.length - 1);
-      if (cars.length < cap && !(M && M.active && M.active())) { trySpawn(p); cool = 3; }
+      const T = register();
+      if (!T || !want) return;
+      const s = T.fleetStats();
+      cap = Math.min(want, s.target >> 1);
+      if (s.count >= cap) { fresh = false; return; }
+      // אחרי עליית שלב — מחליפים מיד את מה שלא רואים; אחר כך — כלי אחד כל 5 שניות עד שמגיעים ליעד
+      if (fresh) { T.refreshFleet(cap - s.count); fresh = false; wait = 10; } else if (--wait <= 0) { T.refreshFleet(1); wait = 10; }
     },
-    info: () => ({ want, count: cars.length, spawned, failed, vids: cars.map((c) => c.vid), types: cars.map((c) => c.type) }),
-    dispose() { while (cars.length) drop(cars.length - 1); },
+    info() {
+      const s = reg ? reg.fleetStats() : null;
+      const list = s ? s.list : [];
+      return { want, cap, count: list.length, spawned: born, traffic: s ? s.traffic : 0, target: s ? s.target : 0, vids: list.map((c) => c.vid), types: list.map((c) => c.type) };
+    },
+    dispose() { if (reg) reg.setFleet(null); reg = null; want = 0; },
   };
 }
