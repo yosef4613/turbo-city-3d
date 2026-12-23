@@ -441,8 +441,8 @@ vec3 tcSkyRefl( vec3 r ) {
 vec3 tcShoreRefl( vec3 V, vec3 R, vec3 sky, float dS, vec2 sl, float brk ) {
 	vec2 d = - V.xz / max( length( V.xz ), 1e-4 );
 	vec2 xz = vWorld.xz - uBounds.xy;
-	float l1 = 1.0 - smoothstep( 0.4, 0.6, texture2D( uMask, clamp( ( xz + d * ( 60.0 + dS * 1.6 ) ) * uBounds.z, 0.0, 1.0 ) ).r );
-	float l2 = 1.0 - smoothstep( 0.4, 0.6, texture2D( uMask, clamp( ( xz + d * 640.0 ) * uBounds.z, 0.0, 1.0 ) ).r );
+	float l1 = 1.0 - smoothstep( 0.05, 0.8, texture2D( uMask, clamp( ( xz + d * ( 60.0 + dS * 1.6 ) ) * uBounds.z, 0.0, 1.0 ) ).r );
+	float l2 = 1.0 - smoothstep( 0.05, 0.8, texture2D( uMask, clamp( ( xz + d * 640.0 ) * uBounds.z, 0.0, 1.0 ) ).r );
 	float land = max( l1, l2 * 0.85 );
 	if ( land < 0.01 ) return sky;
 	float az = atan( d.y, d.x ) * 57.2958;
@@ -511,13 +511,13 @@ void main() {
 	vec2 sc = vec2( sc0.x * 0.53 + sc0.y * 0.848, sc0.y * 0.53 - sc0.x * 0.848 );
 	float gust = smoothstep( 0.18, 0.62, c.b );
 	float chop = mix( 0.62, 1.25, gust ) * mix( 0.8, 1.5, clamp( uWaveGain - 0.6, 0.0, 1.0 ) ) * mix( 1.0, 0.6, river );
-	vec2 sl = ( sa * 0.30 + sb * mix( 0.24, 0.12, smoothstep( 0.3, 3.0, foot ) ) + sc * 0.10 ) * chop;
+	vec2 sl = ( sa * 0.30 + sb * mix( 0.24, 0.10, smoothstep( 0.3, 3.0, foot ) ) + sc * 0.10 ) * chop;
 	// מקרוב: אדוות עדינות (דגימה רביעית, רק שם)
 	float near = 1.0 - smoothstep( 0.05, 0.4, foot );
 	float fine = 0.5;
 	if ( near > 0.0 ) {
 		vec4 dn = textureGrad( uNormal, vec2( p.y, - p.x ) / 3.9 + vec2( uTime * 0.05, - uTime * 0.035 ), vec2( px.y, - px.x ) / 3.9, vec2( py.y, - py.x ) / 3.9 );
-		sl += vec2( 1.0 - 2.0 * dn.y, dn.x * 2.0 - 1.0 ) * 0.20 * chop * near;
+		sl += vec2( 1.0 - 2.0 * dn.y, dn.x * 2.0 - 1.0 ) * 0.15 * chop * near;
 		fine = mix( 0.5, dn.a, near );
 	}
 	float dropGlow = 0.0;
@@ -542,7 +542,7 @@ void main() {
 		if ( e < 0.0 && sandy > 0.5 ) {
 			film = - max( 1.0 - smoothstep( -2.4, -0.4, e ), 1.0 - smoothstep( -3.4, -1.6, s + b.b ) ) - 0.001;
 			// סוף הרצועה — בגרגירים, כי החול האמיתי לידו יכול להיות בצל
-			if ( - film > 0.55 + 0.44 * tcHash2( floor( gl_FragCoord.xy ) ) ) discard;
+			if ( - film > 0.68 + 0.31 * tcHash2( floor( gl_FragCoord.xy ) ) ) discard;
 		}
 		// שורות הגלים: חזית שמתקדמת לחוף ומאחוריה קצף שמתפרק; כל גל נשבר במקום אחר לאורך החוף
 		float x = s + wob * smoothstep( 2.0, 14.0, s );
@@ -630,7 +630,7 @@ void main() {
 	float Fh = 0.02 + 0.98 * pow( 1.0 - clamp( dot( V, H ), 0.0, 1.0 ), 5.0 );
 	float spk = mix( smoothstep( 0.25, 0.75, fine * 0.5 + b.b * 0.7 ) * 1.7, 0.35 + 1.3 * smoothstep( 0.3, 0.62, a.b * 0.5 + b.b * 0.5 ), rough );
 	float spec = min( D * Fh / ( 4.0 * max( NdV, 0.12 ) ) * spk, 9.0 );
-	col += uLightCol * spec * smoothstep( -0.02, 0.05, uLightDir.y ) * smoothstep( 350.0, 750.0, uSpecPow ); // uSpecPow יורד בעננות — שמש מפוזרת, בלי ניצוצות
+	col += uLightCol * spec * ( 1.0 - 0.6 * uNight ) * smoothstep( -0.02, 0.05, uLightDir.y ) * smoothstep( 350.0, 750.0, uSpecPow ); // uSpecPow יורד בעננות — שמש מפוזרת, בלי ניצוצות
 
 	// ---- קצף, וקצה המים על החול ----
 	vec3 foamCol = uFoam * uIrr * ( 0.80 + 0.2 * lace ) * ( 1.0 + 0.45 * clamp( uWaveGain - 1.1, 0.0, 1.0 ) ) * ( 1.0 - 0.35 * uNight );

@@ -272,7 +272,7 @@ export default function createRender() {
     WU.uSwell.value = W.swell; WU.uSwellT.value = ctx.clock.t % 7; // SWELL.T — שעון הסימולציה, כמו waveAt
     WU.uWaveGain.value = W.wave;
     WU.uRain.value = Math.min(1, W.rain);
-    WU.uSpecPow.value = curLight.isSun ? lerp(900, 300, oc) : 1400;
+    WU.uSpecPow.value = curLight.isSun ? lerp(900, 300, oc) : lerp(1400, 0, oc); // ירח מאחורי עננים — בלי שביל
     WU.uWind.value.set(0.82, 0.38).multiplyScalar(0.6 + W.wind);
   }
 

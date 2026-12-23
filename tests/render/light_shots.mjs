@@ -23,6 +23,7 @@ export const POINTS = {
   seaside: { from: { poi: 'promenade', dx: -30, dy: 5, dz: 40 }, to: { poi: 'promenade', dx: -400, dy: 0, dz: 90 }, fov: 60 },
   beach: { from: { poi: 'promenade', dx: -49, y: 5, dz: -20 }, to: { poi: 'promenade', dx: -66, y: 1, dz: 10 }, fov: 60 }, // לאורך קו המים, מהחול
   opensea: { from: { poi: 'promenade', dx: -629, y: 5, dz: 1050 }, to: { poi: 'promenade', dx: -720, y: 2.5, dz: 1075 }, fov: 60 }, // מסירה: הים הפתוח
+  moonsea: { from: { poi: 'promenade', dx: -500, y: 8, dz: 1000 }, to: { poi: 'promenade', dx: 0, y: 0, dz: 1330 }, fov: 60 }, // מהים אל החוף הדרומי, מול הירח
   oldtown: { from: { poi: 'old_town_market', dx: -35, dy: 1.7, dz: 123 }, to: { poi: 'old_town_market', dx: 20, dy: 5, dz: 96 }, fov: 62 },
   hills: { from: { poi: 'hills_lookout', dx: -25, dy: 30, dz: 20 }, to: { poi: 'city_square', dy: 30 }, fov: 36 },
   lighthouse: { from: { poi: 'island_bridge', dx: 100, y: 34, dz: -60 }, to: { poi: 'lighthouse', dx: 40, dy: 12, dz: 10 }, fov: 30 },
