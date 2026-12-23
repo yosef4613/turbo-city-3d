@@ -52,10 +52,12 @@ const garbM = () => shape('cw-garbage', (g) => {
   g.box(0, 1.0, (Z0 + 2.75) / 2, 2.66, 2.5, 2.75 - Z0, { col: G, ao: 0.35, skip: '', tile: 1.6 });
   for (let z = Z0 + 0.5; z < 2.6; z += 0.78) for (const s of [-1, 1]) g.box(s * 1.35, 1.1, z, 0.06, 2.3, 0.1, { col: L, skip: '' });
   g.box(0, 3.46, 0.4, 2.3, 0.08, 4.4, { col: L, skip: '' });
-  for (const s of [-1, 1]) { g.box(s * 1.3, 0.86, 3.4, 0.09, 2.5, 1.36, { col: K, ao: 0.3, skip: '' }); g.box(s * 1.35, 1.0, 0.4, 0.02, 0.24, 4.6, { col: '#f5f1e4', skip: '' }); }
-  g.box(0, 2.9, 3.4, 2.62, 0.5, 1.36, { col: K, skip: '' }); g.quad([-1.26, 0.95, 4.02], [1.26, 0.95, 4.02], [1.26, 1.25, 2.8], [-1.26, 1.25, 2.8], { col: '#2b2f33' }); g.quad([-1.26, 1.25, 2.8], [1.26, 1.25, 2.8], [1.26, 2.9, 2.8], [-1.26, 2.9, 2.8], { col: '#14171a' });
-  g.box(0, 0.72, 3.98, 2.66, 0.26, 0.14, { col: '#f0b41e', skip: '' }); for (let i = -2; i <= 2; i++) g.box(i * 0.52, 0.73, 4.055, 0.24, 0.24, 0.02, { col: '#1b1d20', skip: '' });
-  for (const s of [-1, 1]) { g.box(s * 1.18, 2.6, 4.08, 0.16, 0.24, 0.06, { col: '#e02a20', skip: '' }); g.cyl(s * 0.95, 3.4, 3.7, 0.12, 0.12, 0.18, 8, { col: '#ffae1a' }); g.bar([s * 0.8, 1.05, 3.9], [s * 0.8, 1.5, 4.25], 0.05, { col: '#9aa1a6' }); }
+  for (const s of [-1, 1]) { g.box(s * 1.3, 0.86, 3.74, 0.09, 2.5, 2.04, { col: K, ao: 0.3, skip: '' }); g.box(s * 1.35, 1.0, 0.4, 0.02, 0.24, 4.6, { col: '#f5f1e4', skip: '' }); }
+  g.box(0, 2.9, 3.74, 2.62, 0.5, 2.04, { col: K, skip: '' }); // המתקן בולט 0.7 מ' אחורה מהתיבה המקורית, ומכסה את דלתות התיבה
+  g.quad([-1.26, 0.95, 4.72], [1.26, 0.95, 4.72], [1.26, 1.2, 4.07], [-1.26, 1.2, 4.07], { col: '#3a4046' }); g.quad([-1.26, 1.2, 4.07], [1.26, 1.2, 4.07], [1.26, 2.9, 4.07], [-1.26, 2.9, 4.07], { col: '#1c2024', f: [0.6, 0.6, 1, 1] });
+  g.box(0, 2.1, 4.12, 2.4, 0.1, 0.08, { col: '#5b636b', skip: '' }); g.box(0, 0.95, 4.4, 2.6, 0.02, 0.66, { col: '#2b2f33', skip: '' });
+  g.box(0, 0.72, 4.68, 2.66, 0.26, 0.14, { col: '#f0b41e', skip: '' }); for (let i = -2; i <= 2; i++) g.box(i * 0.52, 0.73, 4.755, 0.24, 0.24, 0.02, { col: '#1b1d20', skip: '' });
+  for (const s of [-1, 1]) { g.box(s * 1.18, 2.98, 4.78, 0.16, 0.24, 0.06, { col: '#e02a20', skip: '' }); g.cyl(s * 0.95, 3.4, 3.7, 0.12, 0.12, 0.18, 8, { col: '#ffae1a' }); g.bar([s * 0.8, 1.05, 4.6], [s * 0.8, 1.5, 4.9], 0.05, { col: '#9aa1a6' }); }
 });
 function dressGarbage(R, vid) {
   const o = R.V.object3d(vid);
@@ -65,10 +67,9 @@ function dressGarbage(R, vid) {
     for (const s of [-1, 1]) { const p = board(3.2, 0.7, 512, (g, w, h) => { g.fillStyle = '#f5f1e4'; g.fillRect(0, 0, w, h); txt(g, 'עיריית טורבו סיטי', w / 2, h * 0.36, 54, '#1d5c3a', 800); txt(g, 'שומרים על עיר נקייה', w / 2, h * 0.76, 32, '#2f8f5b', 700); }); p.position.set(s * 1.385, 2.35, 0.35); p.rotation.y = s * Math.PI / 2; b.add(p); }
     R.keep(() => { R.drop(b); });
   }
+  o.userData.noWrap = true; // בלי עטיפת פרסומת (city/brands/wraps.js)
   o.add(R.body);
 }
-// עטיפת מותג אקראית שהעיר מוסיפה למשאיות (brands/wraps.js) — לא על הרכב של העירייה
-const noWrap = (R, vid) => { const o = R.V.object3d(vid); if (o) for (const c of o.children) if (c.name === 'brands-wrap') c.visible = false; };
 const clearCars = (R, pts, r = 7) => { try { R.E.api('city').parkedClear(pts, r); } catch { /* */ } };
 const holeM = () => { const b = board(2.0, 1.5, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
@@ -78,9 +79,9 @@ const holeM = () => { const b = board(2.0, 1.5, 512, (g, w, h) => {
   g.fillStyle = '#9b968c'; for (let i = 0; i < 40; i++) { const t = i * 2.4, q = 0.36 + ((i * 37) % 13) / 100; g.fillRect(w / 2 + Math.cos(t) * w * q, h / 2 + Math.sin(t) * h * q, 5 + (i % 4) * 2, 5 + (i % 3) * 2); }
 }, { alpha: true, decal: true }); b.rotation.x = -Math.PI / 2; return b; };
 const patchM = () => { const b = board(2.1, 1.6, 512, (g, w, h) => {
-  g.clearRect(0, 0, w, h); g.fillStyle = '#1f2124'; g.beginPath(); g.roundRect ? g.roundRect(14, 14, w - 28, h - 28, 26) : g.rect(14, 14, w - 28, h - 28); g.fill();
-  for (let i = 0; i < 700; i++) { g.fillStyle = ['#2b2e32', '#17181b', '#383b40'][i % 3]; g.fillRect(20 + ((i * 73) % (w - 44)), 20 + ((i * 151) % (h - 44)), 4, 4); }
-  g.strokeStyle = '#0f1012'; g.lineWidth = 7; g.strokeRect(17, 17, w - 34, h - 34);
+  g.clearRect(0, 0, w, h); g.fillStyle = '#3b3d41'; g.beginPath(); g.roundRect ? g.roundRect(14, 14, w - 28, h - 28, 26) : g.rect(14, 14, w - 28, h - 28); g.fill();
+  for (let i = 0; i < 700; i++) { g.fillStyle = ['#4a4d52', '#2c2e32', '#54575c'][i % 3]; g.fillRect(20 + ((i * 73) % (w - 44)), 20 + ((i * 151) % (h - 44)), 4, 4); }
+  g.strokeStyle = '#26282b'; g.lineWidth = 7; g.strokeRect(17, 17, w - 34, h - 34);
 }, { alpha: true, decal: true }); b.rotation.x = -Math.PI / 2; return b; };
 const heapM = () => shape('cw-heap', (g) => g.ball(0, 0, 0, 0.8, 0.26, 0.6, { col: '#26282b', n: 12, m: 6, jag: (a, b) => 0.86 + ((a * 5 + b * 3) % 7) * 0.035 }));
 const sackM = () => shape('cw-asphalt', (g) => { g.box(0, 0, 0, 0.5, 0.2, 0.32, { col: '#e9e4d6', skip: '', ao: 0.3 }); g.box(0, 0.202, 0, 0.36, 0.004, 0.22, { col: '#22252a', skip: '' }); g.box(0, 0.205, 0, 0.3, 0.004, 0.05, { col: COL, skip: '' }); });
@@ -209,7 +210,7 @@ function bins(R) {
   const skipAt = (() => { const l = chain(E, r, spots[spots.length - 1], 1, 110, 260, { extra: 2.6, end: 16, cls: ['street', 'avenue'] })[0]; return l || null; })();
   const truck = () => E.vehicle(R.vid(GARB)), rear = (d = 4.75, s = 0) => { const v = truck(); return v ? ahead(v, v.heading, -d, s) : null; };
   R.hud(() => ({ title: R.title, left: R.run ? undefined : null, rows: [{ name: 'פחים שרוקנו', text: `${n}/${spots.length}` }, { name: 'המשאית', text: Math.round((n / spots.length) * 100) + '%', k: n / spots.length, col: '#46ab74' }], note: wrong ? 'פח כתום — אריזות: משאית אחרת לוקחת אותו' : 'ירוק — אשפה. כתום — לא לגעת!' }));
-  R.frames.add(() => { const v = R.vid(GARB); if (!v || !E.vehicle(v)) return; noWrap(R, v); if (!(R.body && R.body.parent)) dressGarbage(R, v); });
+  R.frames.add(() => { const v = R.vid(GARB); if (!v || !E.vehicle(v)) return; if (!(R.body && R.body.parent)) dressGarbage(R, v); });
   clearCars(R, spots.map((q) => q.road), 9);
   let held = null; // הפח שדוחפים
   R.frames.add(() => { if (!held) return; const p = E.pos(), q = ahead(p, p.heading, 0.72); held.position.set(q.x, groundY(E, q.x, q.z), q.z); held.rotation.set(0.24, -p.heading, 0); });
@@ -221,11 +222,11 @@ function bins(R) {
         enter(t) { t.c = 'green'; t.ok = false; },
         tick() { const t = R.cur, p = E.pos(), c = sp.oAt && D(p, sp.oAt) < D(p, sp.gAt) ? 'orange' : 'green'; if (c !== t.c) { t.c = c; E.stepChanged(R.M); } return t.ok; },
         act() { const t = R.cur; if (t.c === 'orange') { wrong++; R.slip('פח כתום הוא לאריזות — לא לזבל!', 8, wrong > 1); return false; } t.ok = true; held = sp.green; sp.green.userData.lid.rotation.x = 0; R.P.setAction('carryHeavy', { prop: null }); return true; } },
-      { id: 'hook', at: () => rear(5.1), r: 1.7, label: 'המתקן של המשאית', req: { foot: true }, go: 'דחוף את הפח אל המתקן שמאחורי המשאית', f: 'חבר את הפח והרם', wait: true, enter(t) { t.k = -1; },
+      { id: 'hook', at: () => rear(5.8), r: 1.8, label: 'המתקן של המשאית', req: { foot: true }, go: 'דחוף את הפח אל המתקן שמאחורי המשאית', f: 'חבר את הפח והרם', wait: true, enter(t) { t.k = -1; },
         act() {
           const t = R.cur, v = truck(); if (t.k >= 0 || !v) return false;
           t.k = 0; held = null; R.P.setAction(null, { prop: null }); t.v = { x: v.x, z: v.z, h: v.heading, y: v.y || groundY(E, v.x, v.z) };
-          const c = ahead(v, v.heading, -7.2, 4.4), y = t.v.y, l = rear(4.2); R.lock(true); R.cam({ x: c.x, y: y + 2.7, z: c.z }, { x: l.x, y: y + 1.7, z: l.z }, { sec: 5.6, fov: 52, blend: 0.6 }); E.play('click'); return true;
+          const c = ahead(v, v.heading, -7.9, 4.4), y = t.v.y, l = rear(4.9); R.lock(true); R.cam({ x: c.x, y: y + 2.7, z: c.z }, { x: l.x, y: y + 1.7, z: l.z }, { sec: 5.6, fov: 52, blend: 0.6 }); E.play('click'); return true;
         },
         // הפח עולה לאורך המתקן, מתהפך אל תוך המשאית, מתנער, ויורד
         tick(dt) {
@@ -233,10 +234,10 @@ function bins(R) {
           t.k += dt; E.lockMark(true);
           const o = sp.green, up = smooth((t.k - 0.4) / 1.1), dn = smooth((t.k - 3.9) / 1.2), e = up * (1 - dn), tip = smooth((t.k - 1.1) / 0.9) * (1 - smooth((t.k - 3.6) / 0.9)), sh = t.k > 2.1 && t.k < 3.4 ? Math.sin(t.k * 34) * 0.05 : 0;
           // נשען עם השפה על המתקן ומסתובב סביבה: הבסיס עולה מעל, והפתח בתוך המשאית
-          const a = tip * 2.15 + sh, ca = Math.cos(a), sa = Math.sin(a), q = ahead(t.v, t.v.h, -4.3 + e * 0.16 - (sa + 0.37 * ca)); o.position.set(q.x, t.v.y + 1.0 + e * 0.62 - ca + 0.37 * sa, q.z);
+          const a = tip * 2.15 + sh, ca = Math.cos(a), sa = Math.sin(a), q = ahead(t.v, t.v.h, -5.0 + e * 0.16 - (sa + 0.37 * ca)); o.position.set(q.x, t.v.y + 1.0 + e * 0.62 - ca + 0.37 * sa, q.z);
           o.rotation.set(0, 0, 0); o.rotation.y = -t.v.h + Math.PI; o.rotation.x = a; // ‎+z המקומי של הפח — אל המשאית
           o.userData.lid.rotation.x = tip * 1.9;
-          if (t.k > 2.05 && !t.fell) { t.fell = true; sp.bags.forEach((b, j) => { const w = new THREE.Vector3(); b.getWorldPosition(w); R.root.add(b); b.position.copy(w); const to = ahead(t.v, t.v.h, -3.2, j ? 0.35 : -0.3); R.after(j * 0.25, () => glide(R, b, w, { x: to.x, y: t.v.y + 1.35, z: to.z }, 0.5, () => { E.play('click'); }, 2)); }); }
+          if (t.k > 2.05 && !t.fell) { t.fell = true; sp.bags.forEach((b, j) => { const w = new THREE.Vector3(); b.getWorldPosition(w); R.root.add(b); b.position.copy(w); const to = ahead(t.v, t.v.h, -4.35, j ? 0.35 : -0.3); R.after(j * 0.25, () => glide(R, b, w, { x: to.x, y: t.v.y + 1.12, z: to.z }, 0.5, () => { E.play('click'); }, 2)); }); }
           if (t.k > 4.6 && !t.pack) { t.pack = true; for (const b of sp.bags) R.drop(b); n++; E.stepChanged(R.M); }
           return t.k > 5.3;
         },
