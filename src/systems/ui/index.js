@@ -210,7 +210,7 @@ export default function create() {
   // כתובית של שיחה — רק בדיבורית. כשהכרטיס בטלפון מוצג הוא כבר מראה את המשפט (R5-20: לא פעמיים בבת אחת)
   function callSub(who, text, ms) {
     if (st.call && !st.call.hands && phone.isOpen) return;
-    subtitle(who, text, ms, 'בטלפון');
+    subtitle(who, text, ms, st.callSrc || 'בטלפון');
   }
   // שיחה בטלפון שהתחילה בעמידה, והשחקן התחיל לנסוע — עוברים לדיבורית (כרטיס קטן)
   function callToHands() {
@@ -639,6 +639,8 @@ export default function create() {
     setGps(t) { return setGps(t, { mission: !(t && t.kind === 'user'), user: !!(t && t.kind === 'user'), label: t && t.label }); },
     phoneMessage(from, text, opts = {}) { if (phone) phoneMessage(from, text, opts); },
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
+    // מאיפה השיחה ("בקשר"): במקום "בטלפון" בכתובית
+    callSource(src) { st.callSrc = src || ''; },
     callWith(id, name) { if (st.call && st.call.caller && st.call.caller.id !== 'client' && st.call.caller.id !== id && st.call.caller.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     openPhone(app) {

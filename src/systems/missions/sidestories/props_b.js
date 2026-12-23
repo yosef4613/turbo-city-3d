@@ -134,6 +134,15 @@ export function bikeInto(f, x = 0, y = 0, z = 0, ry = 0, color = '#c9281f') {
 registerProp('kid_bike', (o = {}) => { const f = forge(); bikeInto(f, 0, 0, 0, 0, o.color); return wrap(f.mesh(), [1.0, 0.68, 0.4], { heavy: true }); });
 // ארגז נמוך שילד יושב עליו, ולידו תיק
 registerProp('stool', () => { const f = forge().box(0.5, 0.05, 0.42, 0, 0.44, 0, '#8a5f38'); for (const x of [-0.2, 0.2]) for (const z of [-0.16, 0.16]) f.box(0.05, 0.42, 0.05, x, 0.21, z, '#6d4826'); return wrap(f.mesh(), [0.5, 0.46, 0.42]); });
+registerProp('held_hat', () => { const f = forge().cyl(0.175, 0.018, 0, 0, 0, '#17181b', { seg: 24 }).cyl(0.1, 0.12, 0, 0.065, 0, '#1d1e22', { seg: 20 }).cyl(0.103, 0.03, 0, 0.026, 0, '#0c0d0f', { seg: 20 }); return wrap(f.mesh(), [0.35, 0.14, 0.35]); });
+// הספסל שבנו מהגדר: אותן קרשים בהירות, משענת נמוכה ולא ישרה
+registerProp('fence_bench', () => {
+  const f = forge();
+  for (let i = 0; i < 4; i++) f.box(1.9, 0.045, 0.1, 0, 0.44, -0.17 + i * 0.115, i % 2 ? '#c9b48e' : '#d8c6a2', { rz: (i - 1.5) * 0.004 });
+  for (const x of [-0.78, 0.78]) f.box(0.07, 0.42, 0.42, x, 0.21, 0, '#a98a5c').box(0.06, 0.52, 0.05, x, 0.68, -0.25, '#a98a5c');
+  for (let i = 0; i < 2; i++) f.box(1.9, 0.1, 0.03, 0, 0.7 + i * 0.16, -0.22, i ? '#d8c6a2' : '#c9b48e', { rz: i ? 0.012 : -0.01 });
+  return wrap(f.mesh(), [1.9, 0.94, 0.5]);
+});
 registerProp('kid_seat', () => { const f = forge().box(0.46, 0.32, 0.4, 0, 0.16, 0, '#9a7043'); for (const y of [0.05, 0.16, 0.27]) f.box(0.49, 0.07, 0.42, 0, y, 0, '#b98a54'); return wrap(f.mesh(), [0.49, 0.32, 0.42]); });
 // מטוס ישן על מעמד בכניסה לשדה התעופה: האף, תא הטייס ותחילת הגוף, חתוכים כמו במוזיאון
 registerProp('plane_nose', () => {

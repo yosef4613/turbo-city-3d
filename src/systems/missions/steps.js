@@ -154,6 +154,10 @@ const deliver = {
       const role = s.car || (M.id === 'm04' ? 'radio_van' : 'broken_car');
       st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
       if (s.car && st.towVid) M.vehicles[s.car] = st.towVid; // סיפור צד: הרכב הנגרר ממשיך לשלבים הבאים
+      // carAt / truckAt: מקום מדויק — הגרר לפני הרכב, והפנים אל היציאה (לא סיבוב עם רכב נגרר בסמטה)
+      const V = E.api('vehicles'), set = (vid, q) => { if (vid && q && E.pos().vid !== vid) V.teleport(vid, { x: q.x, z: q.z, heading: q.h || 0 }); };
+      set(st.towVid, s.carAt);
+      if (s.truckAt && s.vehicle && !M.vehicles[s.vehicle]) set(E.ensureRole(M, s.vehicle, st.pick), s.truckAt);
     }
     // נוסע / מטופל אמיתי: מחכה על המדרכה, נכנס לרכב, יושב בו ויוצא ביעד (jobs/riders_story.js)
     if (st.person) storyRiders.enter(M, s, st, E);

@@ -143,14 +143,15 @@ const ss_sleep = {
         st.cam.go({ x: g.x + o.x * 1.7 + o.fx * 1.15, y: st.y + 1.5, z: g.z + o.z * 1.7 + o.fz * 1.15, lx: g.x, ly: st.y + 0.92, lz: g.z, fov: 40 }, { x: g.x + o.x * 1.45 + o.fx * 1.0, y: st.y + 1.42, z: g.z + o.z * 1.45 + o.fz * 1.0, lx: g.x, ly: st.y + 0.92, lz: g.z, fov: 36 }, 9);
         say(M, E, (s.lines || []).filter(passes), () => { st.fin = true; });
       }
-    } else if (st.phase === 'say') { ss_sleep.nod(st, E, s); if (st.fin) st.phase = 'out'; }
+    } else if (st.phase === 'say') { ss_sleep.nod(st, E, s); if (st.fin) { st.phase = 'wake'; st.t = 0; const g = n.get(s.who); if (g) n.lookAt(s.kid, g.x, st.y + 1.55, g.z); } }
+    else if (st.phase === 'wake') { if (st.t > 2.6) st.phase = 'out'; } // מתעורר: הראש עולה אל אבא
     else if (st.phase === 'out') { st.phase = 'gone'; st.t = 0; if (n && n.riding(s.kid)) n.alight(s.kid, { stay: true, despawn: false }); if (st.cam) { st.cam.end(); st.cam = null; } lockPlayer(E, false); }
     else if (st.t > 1.4) return 'done';
     return null;
   },
   exit(M, s, st, E) { lockPlayer(E, false); if (st.cam) st.cam.end(); if (st.w && st.w.stop) st.w.stop(); },
   target: () => null,
-  objective: () => 'שקט… הוא ישן',
+  objective: (M, s, st) => (st.phase === 'wake' || st.phase === 'gone' ? 'הוא התעורר' : 'שקט… הוא ישן'),
 };
 // ילד יושב ומחכה (עד שמדברים איתו): ארגז קטן והילד עליו. {who}
 registerMark('sit_kid', {

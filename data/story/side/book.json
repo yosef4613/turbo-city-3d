@@ -968,24 +968,28 @@
     "cast": [
      {
       "char": "ss_aharon",
-      "to": [
-       0.9,
-       1.5
-      ],
       "look": "ss_nati"
      },
      {
       "char": "ss_nati",
-      "to": [
-       -0.8,
-       1.2
-      ],
       "look": "ss_aharon"
      }
     ],
     "open": {
-     "shot": "wide",
-     "sec": 1.4
+     "shot": {
+      "at": {
+       "x": 1163.9,
+       "y": 8.45,
+       "z": 1759.2
+      },
+      "look": {
+       "x": 1163.7,
+       "y": 7.7,
+       "z": 1755.4
+      },
+      "fov": 46
+     },
+     "sec": 2.4
     },
     "close": {
      "shot": "wide",

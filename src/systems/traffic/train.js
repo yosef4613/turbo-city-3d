@@ -283,13 +283,17 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
     T.s = P.wrap(st.s - T.dir * dist); T.v = 10; T.dwell = 0; T.at = null; T.door = 0; T.next = i; T.waitFor = null; showNext(T);
     return dist / 12;
   }
-  // הרכבת יוצאת מהתחנה עכשיו: זו שעומדת בה, ואם אין — רכבת רחוקה עוברת אליה
-  function leave(id) {
-    const st = stations.find((q) => q.id === id); if (!st) return false;
-    const at = trains.find((T) => T.at === st && T.dwell > 0); if (at) { at.dwell = Math.min(at.dwell, 1.2); return true; }
-    const c = {}, T = trains.slice().sort((a, b) => { const f = (q) => { P.at(q.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; }; return f(b) - f(a); })[0];
-    T.s = P.wrap(st.s + T.dir * 6); T.v = 2; T.dwell = 0; T.at = null; T.door = 0; T.next = nextIdx(T.s, T.dir); T.waitFor = null; showNext(T);
-    return true;
+  // סיפור צד: רכבת עומדת בתחנה בדלתות פתוחות ויוצאת בעוד sec שניות — זו שכבר שם, ואם אין — רכבת רחוקה.
+  // מחזיר את הדלת הקדמית: נקודות על הרציף (out → mid → in) ומקום למצלמה, {x,y,z}
+  function leave(id, sec = 11) {
+    const st = stations.find((q) => q.id === id); if (!st) return null;
+    const c = {}, f = (q) => { P.at(q.s, c); return (c.x - focusRef.x) ** 2 + (c.z - focusRef.z) ** 2; };
+    let T = trains.find((q) => q.at === st && q.dwell > 0);
+    if (!T) { T = trains.slice().sort((a, b) => f(b) - f(a))[0]; T.s = P.wrap(st.s); T.v = 0; T.at = st; T.next = nextIdx(T.s + T.dir * 2, T.dir); T.waitFor = null; showNext(T); }
+    T.dwell = sec; T.door = 1;
+    const zs = T.cars[0].userData.doorZ, ds = st.s + T.dir * (len / 2 - cl / 2) - T.dir * zs[0], off = Math.abs(T.off);
+    const at = (s, lat) => { const q = platPt(T, st, s, lat); return { x: q[0], y: q[1], z: q[2] }; };
+    return { in: at(ds, off + 0.1), mid: at(ds, off + 1.7), out: at(ds - T.dir * 3.4, off + 3.0), cam: at(ds + T.dir * 4.6, off + 4.4), door: at(ds, off + 0.8), far: at(ds + T.dir * 40, off + 0.5) };
   }
   return {
     call, leave,
