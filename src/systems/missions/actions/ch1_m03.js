@@ -8,7 +8,7 @@ function straps(E, st) {
   const V = E.api('vehicles'), obj = V.object3d && V.object3d(st.vid), p = st.rp.list[0];
   if (!obj || !p || st.belts) return;
   st.belts = [-0.42, 0.42].map((dx) => {
-    const b = box(0.06, 0.02, (p.size ? p.size[2] : 0.3) + 0.9, mat('#f2b01e', { r: 0.6 }));
+    const b = box(0.06, 0.02, 0.34, mat('#f2b01e', { r: 0.6 }));
     b.position.set(p.group.position.x + dx, p.group.position.y + (p.height || 0.5) + 0.02, p.group.position.z);
     obj.add(b);
     return b;

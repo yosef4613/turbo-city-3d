@@ -685,7 +685,11 @@
     "after": [
      "m02"
     ],
-    "delay": 20
+    "delay": 4,
+    "bridge": {
+     "kind": "chain",
+     "after": 4
+    }
    },
    "intro": {
     "kind": "msg",
@@ -706,7 +710,7 @@
     {
      "id": "m03.s1",
      "type": "deliver",
-     "hint": "אסוף את השלט מהשוק והבא אותו לקניון",
+     "hint": "הבא את השלט מהשוק לקניון, בזמן",
      "pickup": "old_town_market",
      "dropoff": "mall",
      "cargo": "שלט חנות",
@@ -739,14 +743,103 @@
       "sub": "סניף הקניון · הפפריקה הכי חריפה",
       "w": 1.5,
       "h": 0.55,
-      "dropLabel": "הקיר של החנות",
+      "dropLabel": "החזית של הקניון",
       "install": {
        "seconds": 4,
        "label": "תולה את השלט",
        "done": "השלט במקום!"
       },
-      "wall": true
-     }
+      "wall": true,
+      "at": {
+       "x": 2281,
+       "z": 1172.0,
+       "h": -0.0587
+      }
+     },
+     "help": "השוק נמצא 600 מטר מהמוסך. השלט הכחול עומד על המדרכה ליד הכניסה.",
+     "strap": {
+      "at": 0.62,
+      "seconds": 2.2,
+      "say": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "comp.yoni.idle.5",
+         "char": "yoni",
+         "text": "שמת לב לרעש הזה מימין? או שזה רק אני…"
+        }
+       ]
+      }
+     },
+     "people": [
+      {
+       "id": "spice_man",
+       "look": "merchant",
+       "near": "pickup",
+       "along": 3.2,
+       "wave": true
+      },
+      {
+       "id": "mall_client",
+       "look": "shopkeeper",
+       "char": "client",
+       "x": 2284.2,
+       "z": 1169.6,
+       "h": -0.4,
+       "wave": true
+      }
+     ],
+     "say": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "comp.yoni.start.1",
+        "char": "yoni",
+        "text": "לאן נוסעים היום, יוסף?"
+       },
+       {
+        "id": "comp.yoni.idle.1",
+        "char": "yoni",
+        "text": "יוסף, למה מחליפים שמן כל עשרת אלפים? זאב אומר שזה סוד מקצועי."
+       }
+      ]
+     },
+     "sayAt": [
+      {
+       "at": {
+        "x": 1625,
+        "z": 1664
+       },
+       "r": 60,
+       "say": {
+        "kind": "scene",
+        "lines": [
+         {
+          "id": "comp.yoni.idle.4",
+          "char": "yoni",
+          "text": "כשאהיה מכונאי כמוך, אני רוצה לפתוח סניף באי."
+         }
+        ]
+       }
+      },
+      {
+       "at": {
+        "x": 1950,
+        "z": 1280
+       },
+       "r": 60,
+       "say": {
+        "kind": "scene",
+        "lines": [
+         {
+          "id": "comp.yoni.idle.3",
+          "char": "yoni",
+          "text": "תסתכל שם, קדימה — איזה יופי של כביש. בדיוק בשביל זה עושים כיוון פרונט."
+         }
+        ]
+       }
+      }
+     ]
     }
    ],
    "reward": {
@@ -754,13 +847,19 @@
    },
    "done": [
     {
-     "do": "call",
+     "do": "say",
+     "kind": "scene",
      "lines": [
       {
        "id": "m03.05",
        "char": "client",
        "text": "השלט הגיע! עכשיו כולם יידעו שכאן מוכרים את הפפריקה הכי חריפה בעיר. תודה, צוות טורבו!"
-      },
+      }
+     ]
+    },
+    {
+     "do": "call",
+     "lines": [
       {
        "id": "m03.06",
        "char": "rivi",
@@ -778,7 +877,8 @@
       "text": "איחרת. הלקוח פתח בלי שלט, וכל העוברים חשבו שזו חנות נעליים. ננסה שוב?"
      }
     ]
-   }
+   },
+   "card": false
   },
   {
    "id": "m04",
@@ -786,12 +886,17 @@
    "order": 4,
    "name": "גרירה בכביש הטבעתי",
    "giver": "mordechai",
-   "summary": "הניידת של \"קול טורבו\" תקועה בכביש הטבעתי. יוסף גורר אותה למוסך — ומרדכי משדר מהגרר.",
+   "summary": "הניידת של \"קול טורבו\" תקועה בכביש הטבעתי. מושכים כבל, מרימים וגוררים — ומרדכי משדר מתוך הניידת הנגררת.",
    "start": {
     "after": [
      "m03"
     ],
-    "delay": 30
+    "delay": 10,
+    "bridge": {
+     "kind": "call",
+     "char": "mordechai",
+     "after": 8
+    }
    },
    "intro": {
     "kind": "call",
@@ -822,12 +927,19 @@
     {
      "id": "m04.s1",
      "type": "drive_to",
-     "hint": "קח את הגרר הישן מהמוסך",
-     "poi": "garage_turbo",
+     "hint": "היכנס לגרר הישן, זאב הביא אותו עד אליך",
+     "help": "הגרר הכתום חונה קרוב אליך וזאב עומד לידו. לחץ E ליד הדלת.",
+     "at": {
+      "x": 2300,
+      "z": 1150,
+      "approx": true,
+      "near": "mall",
+      "label": "הגרר הישן"
+     },
      "radius": 15,
      "enterVehicle": "tow_truck",
      "say": {
-      "kind": "call",
+      "kind": "scene",
       "lines": [
        {
         "id": "m04.05",
@@ -845,28 +957,37 @@
     {
      "id": "m04.s2",
      "type": "drive_to",
-     "hint": "סע אל הניידת התקועה בכביש הטבעתי",
+     "hint": "סע אל הניידת של מרדכי בטבעת הצפונית",
+     "help": "הניידת הכתומה עומדת בצד הכביש הטבעתי, עם מכסה מנוע פתוח.",
      "poi": "ring_road_north",
-     "radius": 20,
+     "radius": 60,
      "vehicle": "tow_truck"
     },
     {
      "id": "m04.s3",
-     "type": "deliver",
+     "type": "tow_story",
      "hint": "חבר את הניידת וגרור אותה למוסך",
+     "car": "radio_van",
+     "who": "mordechai",
      "pickup": "ring_road_north",
      "dropoff": "garage_turbo",
-     "cargo": "tow",
-     "maxDamage": 40,
-     "vehicle": "tow_truck",
-     "onPickup": {
+     "maxDamage": 55,
+     "radius": 16,
+     "horn": true,
+     "help": "עצור לפני הניידת, קח את הוו מהכננת שמאחורי הגרר, חבר אותו לחזית הניידת, והחזק F ליד הידית.",
+     "onHook": {
       "kind": "scene",
       "lines": [
        {
         "id": "m04.07",
         "char": "mordechai",
         "text": "אתה יודע מה? אני לא צריך את התחנה. יש לי משדר בניידת. אני משדר מכאן — מהגרר שלך!"
-       },
+       }
+      ]
+     },
+     "onPickup": {
+      "kind": "scene",
+      "lines": [
        {
         "id": "m04.08",
         "char": "mordechai",
@@ -901,6 +1022,11 @@
         "text": "אוי! זה היה בור או שהמשדר שלי עשה סלטה? בעדינות, אני באמצע פזמון!"
        }
       ]
+     },
+     "vanAt": {
+      "x": 2199.1,
+      "z": 399.4,
+      "heading": 1.663
      }
     }
    ],
@@ -912,26 +1038,6 @@
     ]
    },
    "done": [
-    {
-     "do": "call",
-     "lines": [
-      {
-       "id": "m04.13",
-       "char": "mordechai",
-       "text": "הגענו. איזה מוסך! ריח של שמן, ריח של היסטוריה. יוסף, אין לך מושג מה עשית בשבילי היום."
-      },
-      {
-       "id": "m04.14",
-       "char": "yoni",
-       "text": "מרדכי? מ\"קול טורבו\"? אני שומע אותך כל בוקר! אפשר לבקש שיר?"
-      },
-      {
-       "id": "m04.15",
-       "char": "mordechai",
-       "text": "יוני, בשבילכם — מחר בבוקר, שיר שלם. ועוד משהו קטן. תקשיבו לרדיו."
-      }
-     ]
-    },
     {
      "do": "unlock",
      "what": "jobs:tow"
@@ -946,6 +1052,47 @@
       "text": "הניידת שלי ראתה ימים טובים יותר. גם הגרר. בוא ננסה שוב, לאט ובשירה."
      }
     ]
+   },
+   "outro": {
+    "kind": "scene",
+    "scene": {
+     "cast": [
+      {
+       "char": "mordechai",
+       "look": "yosef"
+      },
+      {
+       "char": "yoni",
+       "look": "mordechai"
+      }
+     ]
+    },
+    "lines": [
+     {
+      "id": "m04.13",
+      "char": "mordechai",
+      "text": "הגענו. איזה מוסך! ריח של שמן, ריח של היסטוריה. יוסף, אין לך מושג מה עשית בשבילי היום.",
+      "act": {
+       "gesture": "welcome"
+      }
+     },
+     {
+      "id": "m04.14",
+      "char": "yoni",
+      "text": "מרדכי? מ\"קול טורבו\"? אני שומע אותך כל בוקר! אפשר לבקש שיר?",
+      "act": {
+       "gesture": "wave"
+      }
+     },
+     {
+      "id": "m04.15",
+      "char": "mordechai",
+      "text": "יוני, בשבילכם — מחר בבוקר, שיר שלם. ועוד משהו קטן. תקשיבו לרדיו.",
+      "act": {
+       "gesture": "nod"
+      }
+     }
+    ]
    }
   },
   {
@@ -954,37 +1101,72 @@
    "order": 5,
    "name": "\"קול טורבו\"",
    "giver": "mordechai",
-   "summary": "מרדכי מספר בשידור על הצוות החדש, והטלפון לא מפסיק לצלצל — שלוש עבודות ברצף.",
+   "summary": "מחזירים למרדכי את הניידת, והוא משדר על הצוות מולך. הטלפון לא מפסיק לצלצל — שלוש עבודות ברצף, ובערב כולם במוסך.",
    "start": {
     "after": [
      "m04"
     ],
-    "delay": 60,
-    "time": "morning"
-   },
-   "intro": {
-    "kind": "radio",
-    "lines": [
-     {
-      "id": "m05.01",
-      "char": "mordechai",
-      "text": "בוקר טוב טורבו סיטי! השמש זורחת, הכבישים פתוחים, ולעיר יש צוות חדש — \"צוות טורבו\". יוסף יהודה, אם אתה שומע — יש לך עבודה!"
-     },
-     {
-      "id": "m05.02",
-      "char": "mordechai",
-      "text": "אתמול הם גררו את הניידת שלי, ואני אומר לכם — נסיעה חלקה כמו סולו של כינור. צריכים משהו מהר? תתקשרו לצוות טורבו!"
-     },
-     {
-      "id": "m05.03",
-      "char": "mordechai",
-      "text": "ויוני מהמוסך — השיר הבא בשבילך. תגביר!"
+    "delay": 6,
+    "time": "morning",
+    "nextDay": true,
+    "bridge": {
+     "kind": "chain",
+     "cut": {
+      "at": "garage_turbo",
+      "time": "morning"
      }
-    ]
+    }
    },
    "steps": [
     {
      "id": "m05.s1",
+     "type": "drive_to",
+     "hint": "החזר למרדכי את הניידת",
+     "help": "הניידת תוקנה בלילה. קול טורבו נמצא במרכז העסקים.",
+     "poi": "radio_station",
+     "radius": 22,
+     "stop": true,
+     "vehicle": "radio_van"
+    },
+    {
+     "id": "m05.s2",
+     "type": "drive_to",
+     "hint": "לך אל עמדת השידור של מרדכי",
+     "at": {
+      "x": 1745,
+      "z": 1340,
+      "label": "מרדכי"
+     },
+     "radius": 2.6,
+     "onFoot": true,
+     "help": "מרדכי יושב מול המיקרופון, ליד הכניסה לתחנה."
+    },
+    {
+     "id": "m05.s3",
+     "type": "talk",
+     "hint": "מרדכי בשידור",
+     "kind": "radio",
+     "npc": false,
+     "lines": [
+      {
+       "id": "m05.01",
+       "char": "mordechai",
+       "text": "בוקר טוב טורבו סיטי! השמש זורחת, הכבישים פתוחים, ולעיר יש צוות חדש — \"צוות טורבו\". יוסף יהודה, אם אתה שומע — יש לך עבודה!"
+      },
+      {
+       "id": "m05.02",
+       "char": "mordechai",
+       "text": "אתמול הם גררו את הניידת שלי, ואני אומר לכם — נסיעה חלקה כמו סולו של כינור. צריכים משהו מהר? תתקשרו לצוות טורבו!"
+      },
+      {
+       "id": "m05.03",
+       "char": "mordechai",
+       "text": "ויוני מהמוסך — השיר הבא בשבילך. תגביר!"
+      }
+     ]
+    },
+    {
+     "id": "m05.s4",
      "type": "talk",
      "hint": "ענה לריבי",
      "kind": "call",
@@ -1002,13 +1184,13 @@
      ]
     },
     {
-     "id": "m05.s2",
+     "id": "m05.s5",
      "type": "deliver",
-     "hint": "עבודה 1: עוגה מהשוק לבית החולים",
-     "pickup": "old_town_market",
+     "hint": "עוגה מהכיכר לבית החולים, בלי טלטלות",
+     "pickup": "city_square",
      "dropoff": "hospital",
      "cargo": "עוגת יום הולדת",
-     "time": 200,
+     "time": 170,
      "fragile": true,
      "onPickup": {
       "kind": "msg",
@@ -1031,13 +1213,32 @@
        0.36
       ],
       "fragile": 1,
-      "dropLabel": "הכניסה של בית החולים"
-     }
+      "dropLabel": "הכניסה של בית החולים",
+      "handTo": "er_guard"
+     },
+     "help": "סע חלק: בלימות ומכות מורידות את מצב העוגה.",
+     "people": [
+      {
+       "id": "baker",
+       "look": "shopkeeper",
+       "near": "pickup",
+       "along": 3,
+       "wave": true
+      },
+      {
+       "id": "er_guard",
+       "look": "medic",
+       "x": 2662,
+       "z": 1272.6,
+       "h": 0,
+       "wave": true
+      }
+     ]
     },
     {
-     "id": "m05.s3",
+     "id": "m05.s6",
      "type": "deliver",
-     "hint": "עבודה 2: משקפיים מהקניון למטה המשטרה",
+     "hint": "משקפיים מהקניון לרס\"ר אלון, במטה",
      "pickup": "mall",
      "dropoff": "police_hq",
      "cargo": "משקפיים",
@@ -1054,7 +1255,8 @@
      },
      "onDone": [
       {
-       "do": "call",
+       "do": "say",
+       "kind": "scene",
        "lines": [
         {
          "id": "m05.08",
@@ -1082,13 +1284,33 @@
       "fragile": 0.6,
       "small": true,
       "dropLabel": "רס\"ר אלון",
-      "handTo": "alon"
-     }
+      "handTo": "alon",
+      "src": {
+       "x": 2266,
+       "z": 1168.5,
+       "h": 0
+      },
+      "at": {
+       "x": 2402.6,
+       "z": 1866.5,
+       "h": -1.5
+      }
+     },
+     "people": [
+      {
+       "id": "optician",
+       "look": "shopkeeper",
+       "x": 2268,
+       "z": 1169.2,
+       "h": 0.1,
+       "wave": true
+      }
+     ]
     },
     {
-     "id": "m05.s4",
+     "id": "m05.s7",
      "type": "deliver",
-     "hint": "עבודה 3: נוסע מהכיכר לטרמינל",
+     "hint": "נוסע מהכיכר לטרמינל",
      "pickup": "city_square",
      "dropoff": "airport_terminal",
      "cargo": "passenger",
@@ -1108,18 +1330,102 @@
        }
       ]
      }
-    }
-   ],
-   "reward": {
-    "money": 600,
-    "unlock": [
-     "jobs:delivery",
-     "jobs:taxi"
-    ]
-   },
-   "done": [
+    },
     {
-     "do": "radio",
+     "id": "m05.s8",
+     "type": "forgot",
+     "hint": "הנוסע שכח מזוודה",
+     "who": "rider_client",
+     "run": "airport_terminal",
+     "prop": {
+      "kind": "suitcase"
+     },
+     "ckpt": false
+    },
+    {
+     "id": "m05.s9",
+     "type": "vignette",
+     "hint": "ערב במוסך",
+     "kind": "radio",
+     "time": "evening",
+     "at": {
+      "x": 1417.6,
+      "z": 2182.6,
+      "heading": 2.7
+     },
+     "car": {
+      "x": 1406,
+      "z": 2179.5,
+      "heading": 1.6
+     },
+     "cast": [
+      {
+       "char": "zeev",
+       "right": -1.5,
+       "fwd": 0.9,
+       "look": [
+        0.2,
+        1.6
+       ]
+      },
+      {
+       "char": "yoni",
+       "right": 1.6,
+       "fwd": 1.0,
+       "look": [
+        0.2,
+        1.6
+       ]
+      }
+     ],
+     "props": [
+      {
+       "kind": "oldradio",
+       "right": 0.2,
+       "fwd": 1.7,
+       "turn": 3.14
+      }
+     ],
+     "cams": [
+      {
+       "from": [
+        0.6,
+        -6.5,
+        2.4
+       ],
+       "to": [
+        0.3,
+        -4.2,
+        1.9
+       ],
+       "look": [
+        0,
+        1.2,
+        1.1
+       ],
+       "sec": 7,
+       "fov": 44
+      },
+      {
+       "from": [
+        -2.6,
+        3.0,
+        1.5
+       ],
+       "to": [
+        -1.6,
+        3.4,
+        1.5
+       ],
+       "look": [
+        0.3,
+        0.4,
+        1.25
+       ],
+       "sec": 8,
+       "fov": 40
+      }
+     ],
      "lines": [
       {
        "id": "m05.12",
@@ -1132,7 +1438,16 @@
        "text": "וכאן מסתיים הפרק הראשון בסיפור של הצוות. אבל אני מרגיש בעצמות — זאת רק הפתיחה של הסימפוניה."
       }
      ]
-    },
+    }
+   ],
+   "reward": {
+    "money": 600,
+    "unlock": [
+     "jobs:delivery",
+     "jobs:taxi"
+    ]
+   },
+   "done": [
     {
      "do": "unlock",
      "what": "jobs:delivery"

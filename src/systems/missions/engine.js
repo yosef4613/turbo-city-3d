@@ -511,7 +511,16 @@ export function createEngine(ctx, story, acts) {
     }
     syncStartMarkers();
     syncStoryNext();
+    // זמני (מכונה 65) עד bridge של 68: משימה עם bridge "chain" מתחילה לבד כשהקודמת נגמרה ואין שיחה באמצע
+    const ch = !M && !retry && storyAvail.find((a) => a.kind === 'story' && a.def.start.bridge && a.def.start.bridge.kind === 'chain' && !a.resume);
+    if (ch && !chained.has(ch.id) && !comms.busy() && !npcConv && (!ctx.test || ctx.params.has('chain'))) {
+      const cut = ch.def.start.bridge.cut, at = cut && place(cut.at, 'road');
+      chained.add(ch.id);
+      if (at && Math.hypot(at.x - readPos().x, at.z - readPos().z) > 60) teleportTo(safePose({ x: at.x, z: at.z, heading: at.heading || 0 }));
+      start(ch.id, { force: true });
+    }
   }
+  const chained = new Set();
 
   // "הבא בסיפור" (בקשת הבעלים, 04.12 — "אי אפשר להתקדם בסיפור"): כשאין משימה פעילה, השורה למעלה אומרת תמיד מה המשימה
   // הבאה ואיך מתחילים אותה. במיוחד משימה בלי מקום (שיחה — m12 אחרי m11): בלי זה הסימן היחיד היה הודעה אחת בטלפון,

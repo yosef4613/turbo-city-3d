@@ -133,7 +133,7 @@ const page = await browser.newPage({ viewport: { width: 192, height: 108 }, devi
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + '?test&rstill');
+await page.goto(server.url + '?test&rstill' + (argv.includes('--newgame') ? '&chain' : ''));
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
 await page.addScriptTag({ content: BOT });
 fs.mkdirSync(SHOTS, { recursive: true });

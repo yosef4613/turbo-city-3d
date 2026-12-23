@@ -347,7 +347,7 @@ const race = {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
       const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
       const role = rv.car || rv.boat || 'rival';
-      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
       const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;

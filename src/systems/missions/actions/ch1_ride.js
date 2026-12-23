@@ -1,4 +1,5 @@
 // ride — דמויות סיפור שבאמת יושבות ברכב לאורך כמה שלבים (מכונה 65; לשימוש כל הפרקים).
+// "police": false — בלי כוכבים בשלב הזה (מירוץ, ליווי).
 //   "ride": [{ "char": "zeev", "seat": "front" }]   (או "ride": ["zeev"])   על כל שלב נסיעה.
 // הן הולכות אל הדלת, נכנסות, והשלב מתחיל לספור כשהן יושבות. בשלב הבא בלי השם שלהן — הן יוצאות ונשארות לעמוד ליד הרכב.
 // טעינה באמצע / "נסה שוב" / רכב שזז לפני שישבו — הן כבר בפנים. אין משימה פעילה 20 שנ' — יוצאות והולכות לדרכן.
@@ -66,6 +67,7 @@ export const HOOKS = {
     enter(M, s, st, E) {
       const want = norm(s.ride);
       for (const c of [...ON.keys()]) if (!want.some((w) => w.char === c)) letOut(E, c);
+      if (s.police === false) { E.api('police').clear && E.api('police').clear('mission'); E.api('police').setEnabled(false); st.noPol = true; } // מסלול סגור / ליווי של אלון
       if (s.out) { const P = player(E); if (E.pos().vid) P.exit(); }
       if (s.on === 'vehicle' && !st.vid) st.vid = s.vehicleRole ? E.ensureRole(M, s.vehicleRole, null) : E.pos().vid || null;
       if (!want.length) return;
@@ -99,8 +101,8 @@ export const HOOKS = {
     },
     objective(M, s, st, E) {
       const R = st.ride;
-      return R && R.hold ? `רגע — ${R.want.map((w) => E.charName(w.char)).join(' ו')} נכנס לרכב` : null;
+      return R && R.hold ? `רגע — ${R.want.map((w) => E.charName(w.char)).join(' ו')} ${R.want.length > 1 ? 'נכנסים' : 'נכנס'} לרכב` : null;
     },
-    exit(M, s, st, E) { if (st.ride && st.ride.hold) player(E).setControlEnabled(true); },
+    exit(M, s, st, E) { if (st.noPol) E.api('police').setEnabled(true); if (st.ride && st.ride.hold) player(E).setControlEnabled(true); },
   },
 };
