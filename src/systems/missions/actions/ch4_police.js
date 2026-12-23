@@ -465,19 +465,26 @@ function streetRig(E, st, P) {
     },
   };
 }
-function roomRig(E, st, RM) {
-  const R = RM.R(), who = R.people.get('alon');
-  R.locked = true;
-  R.move({ x: DK.x, z: DK.z - 1.3, yaw: Math.PI }, 1);
-  const fx = (out, side, up) => ({ x: DK.x + side, y: UP + up, z: DK.z - out });
-  who.go([DK.x - 0.1, DK.z + 0.85, 0]).then(() => { if (st.phase === 'mini_scene' && st.i < 1) who.sit([DK.x - 0.1, DK.z + 0.75, 0]); });
+// מצלמה בתוך חדר (R.shot) עם מצב סצנה — אותו ממשק של createCam, לשימוש createSeq
+function roomCam(R) {
   let last = null, hud = false;
   const put = (a, b, sec) => {
     if (!hud) { hud = true; cine(true); }
     R.shot({ x: a.x, y: a.y, z: a.z, fov: a.fov, to: b ? { x: b.x, y: b.y, z: b.z } : undefined }, { x: (b || a).lx, y: (b || a).ly, z: (b || a).lz }, b ? sec : 1e5, b ? () => put(b) : undefined);
     last = b || a;
   };
-  const cam = { go: (a, b, sec) => put(a || last || b, b, sec), hold: (a) => put(a), tick() {}, end() { if (hud) { hud = false; cine(false); } try { if (last) R.shot({ x: last.x, y: last.y, z: last.z, fov: last.fov }, { x: last.lx, y: last.ly, z: last.lz }, 0.05); } catch { /* */ } } };
+  return {
+    go: (a, b, sec) => put(a || last || b, b, sec), hold: (a) => put(a), tick() {},
+    end() { if (hud) { hud = false; cine(false); } try { if (last) R.shot({ x: last.x, y: last.y, z: last.z, fov: last.fov }, { x: last.lx, y: last.ly, z: last.lz }, 0.05); } catch { /* */ } },
+  };
+}
+function roomRig(E, st, RM) {
+  const R = RM.R(), who = R.people.get('alon');
+  R.locked = true;
+  R.move({ x: DK.x, z: DK.z - 1.3, yaw: Math.PI }, 1);
+  const fx = (out, side, up) => ({ x: DK.x + side, y: UP + up, z: DK.z - out });
+  who.go([DK.x - 0.1, DK.z + 0.85, 0]).then(() => { if (st.phase === 'mini_scene' && st.i < 1) who.sit([DK.x - 0.1, DK.z + 0.75, 0]); });
+  const cam = roomCam(R);
   const added = [];
   return {
     fx, lid: null, cam, R,
@@ -614,5 +621,105 @@ const alon_desk = {
   },
 };
 
+// ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
+function portRooms(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
+const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
+// m18.s2 — היעד הוא הדלת, והשלב נגמר כשנכנסים בהליכה
+const toPort = {
+  enter(M, s, st, E) { st.port = !!portRooms(E); },
+  tick(M, s, st, E) {
+    const RM = st.port && portRooms(E);
+    if (!RM) return undefined;
+    return inPort(RM) ? 'done' : 'wait';
+  },
+  target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? portDoor(RM) : null; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); if (!RM) return null; const d = RM.door('port'); return D(E.pos(), d) < 60 ? 'היכנס למחסן 228, למשרד של יעקב' : 'סע לנמל — יעקב מחכה עם ההוכחות'; },
+};
+const ledgerTex = () => canvasTex(512, 360, (g, w, h) => {
+  g.fillStyle = '#f3ecd6'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b4a30'; g.fillRect(w / 2 - 3, 0, 6, h);
+  words(g, 'יומן משמרת', w * 0.75, 40, 34, '#1d2a44', 900); words(g, 'נמל טורבו', w * 0.25, 40, 34, '#1d2a44', 900);
+  ['בלמים — שולם', 'רפידות — שולם', 'צינור — שולם', 'נוזל — שולם', 'חתום: יעקב'].forEach((t, i) => words(g, t, w * 0.75, 100 + i * 50, 28, i === 4 ? '#1f3380' : '#222', 700));
+  ['07:10 — אורח', '07:12 — טלפון', '07:20 — משטרה?!', 'קפה: 3'].forEach((t, i) => words(g, t, w * 0.25, 100 + i * 50, 28, '#7a2f2a', 700));
+});
+function portScene(E, M, s, st, RM) {
+  const R = RM.R(), who = R.people.get('yaakov');
+  R.locked = true;
+  lockPlayer(E, true);
+  R.move({ x: -2.85, z: -3.1, yaw: -Math.PI / 2 }, 0);
+  who.look({ x: -2.85, z: -3.1 });
+  const book = paperMesh(ledgerTex(), 0.46, 0.32);
+  R.add(book, { x: -3.55, y: 0.82, z: -3.1, storey: 0 });
+  book.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  const cs = caseMesh();
+  cs.scale.setScalar(0.8);
+  R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
+  st.P = { R, meshes: [book, cs], papers: [book] };
+  const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
+  return createSeq(E, M, [
+    {
+      name: 'ledger', kind: 'scene', min: 3, lines: linesOf(s, 'm18.08'),
+      start: () => { who.talk(true); REAL.act(M, s, E, 'inspect', { kind: 'ledger' }); },
+      cam: (c) => c.go(two(), shot({ x: -2.95, y: 1.65, z: -2.5 }, { x: -3.6, y: 0.82, z: -3.12 }, 38), 3.5),
+    },
+    {
+      // המסך: הגבר ממגה־מוטורס מתקשר — תקריב שממלא את התמונה
+      name: 'monitor', kind: 'scene', min: 3.5, lines: linesOf(s, 'm18.09'),
+      start: () => { if (R.port) R.port.monitor(true); who.talk(true); who.point(true); sfx(E, 'chirp', 0.4); },
+      cam: (c) => c.go(shot({ x: -4.95, y: 1.68, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 44), shot({ x: -5.4, y: 1.63, z: -1.55 }, { x: -7, y: 1.6, z: -1.55 }, 40), 3),
+      end: () => { who.point(false); who.talk(false); },
+    },
+    {
+      name: 'give', min: 2.2,
+      start: () => { cs.visible = false; const h = caseMesh(); h.scale.setScalar(0.8); st.P.meshes.push(h); who.give(h); st.P.hand = h; sfx(E, 'pickup', 0.5); },
+      cam: (c) => c.go(two(), shot({ x: -3.6, y: 1.7, z: -1.0 }, { x: -3.9, y: 1.05, z: -3.1 }, 46), 2),
+      end: () => { who.give(null); if (st.P.hand) st.P.hand.visible = false; portReceive(E, M, s, st, R); },
+    },
+  ], { cam: roomCam(R) });
+}
+// התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
+function portReceive(E, M, s, st, R) {
+  if (st.received) return;
+  st.received = true;
+  const cur = REAL.rt(E), ho = s.handoff || {};
+  const pr = REAL.spawnProp(cur, (ho.prop && ho.prop.kind) || 'briefcase', ho.prop || {});
+  cur.hand = pr;
+  REAL.setPose(E, REAL.carryPose(ho.prop || {}, pr), { prop: pr.group });
+  try { R.show(pr.group); } catch { /* */ }
+  REAL.act(M, s, E, 'receive', pr);
+  E.notify(ho.label || 'קיבלת את ההוכחות', { kind: 'ok' });
+}
+function portEnd(E, st) {
+  if (st.seq) st.seq.stop();
+  const P = st.P;
+  if (!P) return;
+  st.P = null;
+  try { if (P.R.port) P.R.port.monitor(false); P.R.locked = false; for (const m of P.meshes) P.R.remove(m); } catch { /* המבנה כבר פורק */ }
+  for (const m of P.papers) for (const q of m.userData.own) q.dispose();
+  lockPlayer(E, false);
+}
+const atPort = {
+  enter(M, s, st, E) {
+    st.port = !!portRooms(E);
+    if (!st.port) return;
+    st.req = undefined; st.who = null; st.phase = 'port';
+    // בלי התיק שבידי הדמות שבחוץ — הוא יגיע במשרד
+    const cur = REAL.cur();
+    if (cur) for (const [p, w] of cur.held) if (w === 'yaakov') { cur.held.delete(p); REAL.dropProp(cur, p); }
+  },
+  tick(M, s, st, E, dt) {
+    const RM = st.port && portRooms(E);
+    if (!RM) return undefined;
+    if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
+    const R = inPort(RM) && RM.R();
+    if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
+    return 'wait';
+  },
+  target(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (inPort(RM) ? false : portDoor(RM)) : null; },
+  objective(M, s, st, E) { const RM = st.port && portRooms(E); return RM ? (st.seq ? 'ההוכחות של יעקב' : inPort(RM) ? 'היכנס למשרד של יעקב' : 'חזור למשרד של יעקב') : null; },
+  interact(M, s, st) { return !!st.port; },
+  exit(M, s, st, E) { portEnd(E, st); },
+};
+
 export const HANDLERS = { mall_escape, alon_desk };
-export const HOOKS = { 'm18.s4': drive_in };
+export const HOOKS = { 'm18.s2': toPort, 'm18.s3': atPort, 'm18.s4': drive_in };
