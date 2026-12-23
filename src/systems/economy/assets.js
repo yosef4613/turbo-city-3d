@@ -39,6 +39,8 @@ export const ASSETS = [
   { id: 'shibolet', src: 'C2-SUPER', group: 'biz', brand: 'shibolet', name: 'שיבולת', kind: 'גדול', type: 'סופרמרקט', chapter: 4, income: 42, bid: 249, door: [1266.55, 2185.17, 0.22, 0.97], colors: { deep: '#0f3a14', accent: '#f2b705', light: '#f4f2ea' }, slogan: 'טרי מהשדה', note: 'הסופר של דרום העיר העתיקה' },
   { id: 'hotel', src: 'D2-HOTEL-1', group: 'biz', brand: 'hotel', name: 'המלון הגדול', kind: 'גדול', type: 'מלון', chapter: 4, income: 66, bid: 607, door: [934.91, 1580.27, -0.99, 0.11], colors: { deep: '#1d2b4f', accent: '#d4af37', light: '#ffffff' }, slogan: 'בית לכל אורח בעיר', note: 'המלון מול הים' },
   { id: 'mall', src: 'C2-MALL', group: 'biz', brand: 'mall', name: 'קניון טורבו', kind: 'גדול', type: 'קניון', chapter: 5, income: 85, bid: 8, door: [2261.67, 1170.1, -0.06, -1], post: 2, colors: { deep: '#25083f', accent: '#f2c230', light: '#ffffff' }, slogan: 'כל העיר תחת גג אחד', note: 'העסק הגדול ביותר' },
+  // חנות החווה (מכונה 88, r5-farm): needs — מופיעה ונמכרת רק כשהמערכת הזאת קיימת בבנייה
+  { id: 'farmshop', src: 'A6-MARKET', group: 'biz', needs: 'farm', brand: 'farmmarket', name: 'חנות התוצרת של החווה', kind: 'בינוני', type: 'חנות תוצרת', chapter: 1, income: 15, bid: null, door: [1904.05, 121.25, 0.07, 1], post: 1.6, colors: { deep: '#263e17', accent: '#c0a422', light: '#eddfcc' }, slogan: 'ישר מהשדה', note: 'ליד השער של חוות טורבו. הבעלים מוכר תוצרת ב-10% יותר' },
   // ---- 8 דירות להשכרה: שתיים בכל בניין ----
   { id: 'apt_w12a', src: 'B4-N0-A', group: 'apt', brand: 'apt', name: 'דירת 3 חדרים — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 2, income: 8, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },
   { id: 'apt_w12b', src: 'B4-N0-B', group: 'apt', brand: 'apt', name: 'דירת גג — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 3, income: 13, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },
@@ -66,4 +68,4 @@ for (const a of ASSETS) if (WALKIN[a.id]) a.walkin = WALKIN[a.id];
 export const wallOut = (a) => ([1721, 241, 278, 198, 1225].includes(a.bid) ? 2 : 1.1);
 export const GROUPS = { biz: 'עסקים', apt: 'דירות להשכרה', office: 'משרדים', company: 'חברות גדולות' };
 /** הבניין → העסק: לשלטי העיר (city/shops.js). רק חנויות שיש להן שלט */
-export const SHOP_ASSETS = ASSETS.filter((a) => a.group === 'biz' || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));
+export const SHOP_ASSETS = ASSETS.filter((a) => (a.group === 'biz' && a.bid != null) || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));

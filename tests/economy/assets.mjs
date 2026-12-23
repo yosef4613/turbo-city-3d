@@ -14,7 +14,7 @@ let bad = 0;
 const ok = (name, cond, info = '') => { if (!cond) bad++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 // ---------- בלי דפדפן ----------
-const n = (g) => ASSETS.filter((a) => a.group === g).length;
+const n = (g) => ASSETS.filter((a) => a.group === g && !a.needs).length; // בלי חנות החווה (needs: 'farm')
 ok('33 עסקים, 8 דירות, 4 משרדים, 4 חברות', [n('biz'), n('apt'), n('office'), n('company')].join() === '33,8,4,4');
 ok('מזהים ייחודיים', new Set(ASSETS.map((a) => a.id)).size === ASSETS.length);
 ok('10 המזהים הוותיקים קיימים', ['icecream', 'cafe', 'antenna', 'fishing', 'table', 'market', 'books', 'fuel', 'hotel', 'mall'].every((id) => ASSETS.some((a) => a.id === id)));

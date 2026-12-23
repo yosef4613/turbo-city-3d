@@ -10,7 +10,8 @@ const BANK_BRAND = 'bay';
 const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null });
 
 export function createHoldings({ ctx, cfg, call, money, change, lockReason }) {
-  const C = cfg.businesses, list = ASSETS;
+  const has = (id) => !['missing', 'failed', 'fallback'].includes(ctx.status(id));
+  const C = cfg.businesses, list = ASSETS.filter((a) => !a.needs || has(a.needs)); // חנות החווה — רק כשיש חווה
   const by = new Map(list.map((a) => [a.id, a]));
   const biz = {}; // id → {owned, till, earned, lv, w}
   for (const a of list) biz[a.id] = fresh();
