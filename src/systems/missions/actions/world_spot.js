@@ -1,4 +1,4 @@
-// תפאורה קבועה של פרק (מגדל השעון, הבאר, התורן): נבנית כשמתקרבים, משתחררת כשמתרחקים. ראו WORLD ב-missions/index.js.
+// תפאורה קבועה של פרק (מגדל השעון, הבאר, התורן): נבנית כשמתקרבים, משתחררת כשמתרחקים. ראו WORLD ב-actions/index.js.
 //   const spot = createSpot(ctx, { key, x, z, parts: [(o) => {…}, …], live(o, real) {}, near: 400, far: 600, liveR: 120 });
 //   WORLD = { init(ctx) { spot = createSpot(…) }, tick(dt) { spot.tick(); }, dispose() { spot.dispose(); } }
 // parts — שלבי הבנייה: כל אחד בחלון פנוי משלו (core/idle.js), כותבים לתוך o: { root, solid(box), own: [], … }. בסוף root נכנס לסצנה.

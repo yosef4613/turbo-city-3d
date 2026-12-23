@@ -395,8 +395,8 @@ export function withMall(lm, { world, env, ctx }) {
       else if (state === 'in' && T) stepIn(dt);
     } catch (e) { ctx.warn('הקניון: ' + (e && e.message)); }
   };
-  lm.frame = function (night, t, cam) {
-    if (prevFrame) prevFrame.call(lm, night, t, cam);
+  lm.frame = function (night, t, cam, ...rest) {
+    if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     const now = performance.now(), dt = Math.min(0.1, (now - lastFrameT) / 1000); lastFrameT = now;
     if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('הקניון: ' + (e && e.message)); } }
   };

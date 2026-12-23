@@ -129,10 +129,30 @@ export function settingsSections(U) {
       h('div', { class: 'keys-grid' }, ...rows.map(([label, a, b]) => h('div', { class: 'row' }, h('div', { class: 'lab', text: label }), keycaps(a, b)))),
     ]),
   ];
+  // הקופסה השחורה (core/blackbox.js, סבב 4): דוח תקיעות וקטיעות שמע — להדביק בצ'אט
+  const stuck = () => {
+    const bb = U.ctx.engine && U.ctx.engine.blackbox, s = bb ? bb.summary() : null;
+    const say = (t, kind) => U.toast(t, { kind, ms: 3200 });
+    const button = (text, fn) => h('button', { class: 'btn tc-interactive', style: { width: 'auto', flex: 'none' }, on: { click: fn } }, h('span', { text }));
+    const copy = button('העתק דוח תקיעות', async () => {
+      if (!bb) return;
+      if (await bb.copy()) { say('הדוח הועתק. מדביקים בצ׳אט עם Ctrl+V', 'ok'); return; }
+      box.value = bb.report(); box.style.display = 'block'; box.focus(); box.select(); say('ההעתקה נחסמה. הטקסט מסומן: Ctrl+C', 'warn');
+    });
+    const mark = button('עכשיו נתקע לי', () => { if (bb && bb.mark()) say('סימנתי את הרגע בדוח', 'ok'); });
+    const box = h('textarea', { class: 'tc-interactive', 'aria-label': 'דוח תקיעות', style: { display: 'none', width: '100%', height: '180px', direction: 'rtl' } });
+    return [
+      h('h3', { text: 'תקיעות' }), h('p', { text: 'המשחק רושם כל תקיעה וכל קטיעה בשמע, ומה גרם לה. הדוח נשאר במחשב עד שמעתיקים אותו.' }),
+      row('דוח תקיעות', s ? `מתחילת המשחק: ${s.stalls} תקיעות, ${s.audio.underN + s.audio.list.length} אירועי שמע` : 'לא פעיל כאן', [copy], null, () => copy.click()),
+      row('סימון הרגע', 'גם באמצע נסיעה: F8', [mark], null, () => mark.click()),
+      box,
+    ];
+  };
   return [
     { id: 'sound', name: 'קול', icon: 'volume', build: sound },
     { id: 'gfx', name: 'גרפיקה', icon: 'display', build: gfx },
     { id: 'ctl', name: 'שליטה', icon: 'sliders', build: ctl },
     { id: 'keys', name: 'מקשים', icon: 'keyboard', build: keys },
+    { id: 'stuck', name: 'תקיעות', icon: 'wrench', build: stuck },
   ];
 }

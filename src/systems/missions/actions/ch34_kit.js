@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
 import { REAL } from './real.js';
-import { markSceneLock, clearSceneLock } from '../../../shared/scene_lock.js';
 
 export const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -21,8 +20,9 @@ const player = (E) => E.api('player');
 
 // ---------- שליטה ----------
 // נעילה בכוונה: נרשמת לשלב הפעיל, כדי שהשומר של השחקן (rescue.js) לא ישחרר אותה באמצע סצנה
-const mark = (E) => { try { markSceneLock(E.api('missions').active()); } catch { /* */ } };
-export function lockPlayer(E, on) { if (on) mark(E); else clearSceneLock(); const P = player(E); if (P && P.setControlEnabled) P.setControlEnabled(!on); }
+const mark = (E, on = true) => { if (E.lockMark) E.lockMark(on); };
+let held = false;
+export function lockPlayer(E, on) { held = !!on; mark(E, on); const P = player(E); if (P && P.setControlEnabled) P.setControlEnabled(!on); }
 export function faceTo(E, x, z) { const p = E.pos(); if (p.vid) return; try { player(E).teleport(p.x, p.z, headingOf(x - p.x, z - p.z)); } catch { /* */ } }
 
 // ---------- מצלמה בתנועה ----------
@@ -60,7 +60,7 @@ export function cine(on) {
   if (want) { if (!u.dataset.hud) u.dataset.hud = 'cine'; } else if (u.dataset.hud === 'cine') u.dataset.hud = '';
 }
 export function createCam(E, o = {}) {
-  let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true;
+  let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true, beat = 0;
   const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
   const put = (s) => { if (!on) { on = true; mark(E); if (!o.hud) cine(true); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
   const cur = () => {
@@ -74,9 +74,9 @@ export function createCam(E, o = {}) {
     hold(s) { a = clearShot(E, s); b = null; fn = null; t = 0; put(a); },
     go(from, to, sec, g = {}) { a = from ? clearShot(E, from) : cur() || clearShot(E, to); b = clearShot(E, to); fn = null; t = 0; T = Math.max(0.05, sec); ease = g.ease !== false; put(cur()); },
     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
-    tick(dt) { if (!on) return; t += dt; if (fn || b) { const s = cur(); if (s) put(s); } },
+    tick(dt) { if (!on) return; t += dt; if ((beat += dt) > 5) { beat = 0; mark(E); } if (fn || b) { const s = cur(); if (s) put(s); } },
     on: () => on,
-    end() { if (!on) return; on = false; if (!o.hud) cine(false); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
+    end() { if (!on) return; on = false; if (!o.hud) cine(false); mark(E, held); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
   };
 }
 // שוט "מהצד" על נקודה: רואים את יוסף ואת מה שהוא עושה. side — 1 ימין, ‎-1 שמאל
