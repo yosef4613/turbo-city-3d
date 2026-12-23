@@ -404,3 +404,16 @@ export function createActionMarks(actions, { layer = 0, y = 0.02 } = {}) {
   m.color.set(0xffffff); set(-1);
   return { mesh, update(t, nearest) { m.opacity = 0.34 + 0.16 * Math.sin(t * 2.2); set(nearest ? list.indexOf(nearest) : -1); }, dispose() { g.dispose(); m.dispose(); mesh.dispose(); } };
 }
+
+// ---------- יוסף בלילה, במקום שמצויר בשכבה של העיר (הבתים, מגדל הרקיע) ----------
+// החומר שלו (player/onepass.js) מקבל שם רק את אור השמיים — כחול וכהה. מגבירים את המילוי החם ומחלישים את החזר השמיים. nf — לילה 0..1
+let HM = null, hmT = 0, HW = null;
+export function lightHero(scene, nf) {
+  if (!scene) return;
+  if (!(HM && HM.parent && HM.material && HM.material.name === 'yosef-onepass') && ++hmT % 6 === 1) { HM = null; scene.traverse((o) => { if (!HM && o.isMesh && o.material && o.material.name === 'yosef-onepass') HM = o; }); } // חיפוש נדיר
+  const m = HM && HM.parent ? HM.material : null, f = m && m.userData.fill;
+  if (!f) return;
+  if (!HW || HW.m !== m) HW = { m, fill: f.value, env: m.envMapIntensity };
+  f.value = HW.fill + 0.3 * nf; m.envMapIntensity = HW.env * (1 - 0.75 * nf);
+}
+export function heroBack() { if (HW) { HW.m.userData.fill.value = HW.fill; HW.m.envMapIntensity = HW.env; HW = null; } } // ביציאה — כמו שהיה

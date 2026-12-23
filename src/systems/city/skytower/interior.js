@@ -21,6 +21,7 @@ import { createWalker } from '../airport/terminal/walker.js';
 import { peopleSteps } from '../airport/terminal/people.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { lightHero, heroBack } from '../../../shared/interior_surf.js';
 import { walkDoor, arrive } from '../../../core/walkdoor.js';
 
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
@@ -291,6 +292,7 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     if (S.closed) return;
     const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     cab.frame(floor, S, night || 0, now, nearest); // interior_surf (האור לפי השעה, הקומה המוצגת, התא והסימונים)
+    lightHero(call('render', 'scene'), (night || 0) * (floor.kind === 'deck' ? 0.45 : 0.9)); // interior_surf (התצפית עמומה)
     if (S.mode === 'scope') { frameScope(); return; }
     const m = ctx.input.mouse ? ctx.input.mouse() : null, W = floor.walker;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
@@ -317,6 +319,7 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     call('render', 'setCameraOverride', null);
     if (cam && savedNear != null) { cam.near = savedNear; cam.updateProjectionMatrix(); }
     try { if (people) people.detach(); } catch { /* */ }
+    heroBack();
     call('render', 'remove', root); // הפנים נשאר בזיכרון לכניסה הבאה (dropTower משחרר)
     try { offChoice && offChoice(); } catch { /* */ }
     ov2.close(450);
