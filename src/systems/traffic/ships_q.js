@@ -277,7 +277,7 @@ const BIG = { container: 1, tanker: 1, cruise: 1, roro: 1 };
 // kind: container | tanker | cruise | ferry | roro | trawl | fish | tug | pilot | tour, והקטנות (SMALL)
 // מחזיר { merged — הרשת הקרובה, body + glass — הרחוקה, L, B, fb }
 export function buildShipQ(kind, name, atlas, liv = 0) {
-  if (SMALL.has(kind)) return smallBoat(kind, liv);
+  if (SMALL.has(kind)) return smallBoat(kind, liv, atlas);
   const sb = createSB(atlas);
   const type = kind === 'cruise' ? 'tour' : kind;
   const T = BOAT_T[type] || BOAT_T.motor;
@@ -675,8 +675,9 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
 
 // ---------- הסירות הקטנות (המרינה): גוף V עם פס צבע, תא פתוח עם רצפה ומושבים, שמשה, מנוע, מעקה ----------
 // בלי אטלס: צבעי קודקודים (body) וזכוכית נפרדת (glass) — שני החומרים המתנדנדים של המרינה. ~250–550 משולשים לסירה.
-function smallBoat(t, liv) {
-  const sb = createSB(null), T = BOAT_T[t], lv = T.lv[liv % T.lv.length];
+// עם אטלס — גם רשת קרובה אחת (merged) לסירה שמפליגה לבד (transit.js); בלי — רק body+glass למרינה
+function smallBoat(t, liv, atlas = null) {
+  const sb = createSB(atlas), T = BOAT_T[t], lv = T.lv[liv % T.lv.length];
   const L = T.real[0], B = T.real[1], fb = T.fb, S = T.shape, bl = L * S.bow;
   const hull = lift(lv.hull), seat = lum(lv.stripe) > 0.6 ? '#c43b2f' : lift(lv.stripe), white = '#f7f8f6', cream = '#efe6d3', chrome = '#dfe5e8', teak = '#c79a62';
   const st = boatOutline(t, L, B).stations;
@@ -801,7 +802,7 @@ function smallBoat(t, liv) {
     sb.box(0, 0.25, L / 2 + 0.35, B * 0.74, 0.12, 0.9, teak, { bot: true }); bench(-x0 - 0.3, B * 0.6); bowRail(-0.05, 0.75, 6);
   }
   const G = sb.build();
-  return { merged: null, body: G.body, glass: G.glass, L, B, fb };
+  return { merged: atlas ? G.merged : null, body: G.body, glass: G.glass, L, B, fb };
 }
 // גרסה פשוטה של סירה למרינה מרחוק: מנסרת גוף מקו הסיפון (~10 נקודות), פס, תא או שמשה כהה — עשרות משולשים
 function farBoat(t, liv) {
@@ -847,7 +848,7 @@ function mergeBob(items) {
 // piers: [{ a:[x,z], b:[x,z], side normals }] — הרציפים של המרינה (world.areas pier_*); buoys: [[x, z, 'red'|'green'|'yellow']]
 export function buildMarinaQ(piers, buoys, rng, atlas) {
   const cache = new Map();
-  const typeGeo = (t, liv) => { const k = t + liv; if (!cache.has(k)) cache.set(k, buildShipQ(t, '', atlas, liv)); return cache.get(k); };
+  const typeGeo = (t, liv) => { const k = t + liv; if (!cache.has(k)) cache.set(k, buildShipQ(t, '', null, liv)); return cache.get(k); };
   const bodyI = [], glassI = [], farI = [];
   const farCache = new Map();
   const farGeo = (t, liv) => { const k = t + liv; if (!farCache.has(k)) farCache.set(k, farBoat(t, liv)); return farCache.get(k); };
