@@ -866,5 +866,13 @@ const enter = {
   target: () => null,
 };
 
-export const HANDLERS = { drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
-export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install'];
+// קבצי הפרקים (actions/ch<N>*.js): HANDLERS — סוגי שלבים, HOOKS — תוספת לשלב קיים. (ב-Node אין import.meta.glob — רשימה ריקה)
+// חיבור זמני של מכונה 66 עד שהטעינה של מכונה 68 (docs/v2/story_tools.md) נדחפת — במיזוג לוקחים את שלה
+let CH = {};
+try { CH = import.meta.glob('./actions/ch[0-9]*.js', { eager: true }); } catch { CH = {}; }
+const CH_HANDLERS = {}, CH_HOOKS = {};
+for (const m of Object.values(CH)) { Object.assign(CH_HANDLERS, m.HANDLERS || {}); Object.assign(CH_HOOKS, m.HOOKS || {}); }
+export const hookOf = (s) => CH_HOOKS[s && s.id] || null;
+
+export const HANDLERS = { ...CH_HANDLERS, drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground };
+export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', ...Object.keys(CH_HANDLERS)];

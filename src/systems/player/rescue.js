@@ -332,6 +332,7 @@ export function createRescue({ exitNow }) {
     try {
       const m = A('missions').active();
       if (m && (m.type === 'race' || m.type === 'wait_time')) return 'mission';
+      if (m && /^home_/.test(m.type || '')) return 'cinematic'; // סצנות הבית (missions/actions/ch8_home.js) — השלב מחזיר את השליטה בעצמו
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;

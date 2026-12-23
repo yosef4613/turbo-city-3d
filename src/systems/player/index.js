@@ -552,6 +552,7 @@ export default function createPlayer() {
       poseC.hdy = 0;
       blendInto(pose, pose, poseC, ease(q.seatK));
     }
+    if (act.k > 0.001 && q.seatK < 0.5) actionPose(pose, act.kind, act.k, t); // גם בתוך מבנה רואים אותו סוחב / עובד
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
     solver.solve(pose);

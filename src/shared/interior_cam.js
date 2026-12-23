@@ -229,9 +229,11 @@ export function createInteriorView(ctx, o) {
         if (b.t >= b.dur) v.blend = null;
       }
       out.x = wA.x; out.y = wA.y; out.z = wA.z; out.lx = wB.x; out.ly = wB.y; out.lz = wB.z; out.fov = fov;
-      call('render', 'setCameraOverride', out);
+      // סצנת סיפור בתוך מבנה (player.cameraCut): המצלמה של הסצנה מובילה, ומצלמת הפנים מחכה
+      const cine = call('player', 'cameraMode') === 'cut';
+      call('render', 'setCameraOverride', cine ? null : out);
       // שקיפות של מה שבין המצלמה לחזה (רק מאחור)
-      if (mode === 'behind' && !v.blend) {
+      if (mode === 'behind' && !v.blend && !cine) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
         OCC_UNIFORMS.uOccR.value = 0.5;
@@ -253,7 +255,7 @@ export function createInteriorView(ctx, o) {
       P.seat = st.seated ? 1 : 0;
       P.seatH = st.seatH || 0.46;
       P.climb = v.vy;
-      P.visible = (!v.hiddenBody || !!v.blend && mode === 'behind') && !v.testHide;
+      P.visible = (cine || !v.hiddenBody || !!v.blend && mode === 'behind') && !v.testHide;
       call('player', 'puppet', P);
       return out;
     },

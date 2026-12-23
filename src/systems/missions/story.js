@@ -86,6 +86,11 @@ export async function loadStory(data) {
     const g = await data.json('story/missions_growth.json');
     for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'growth', chapter: 0, title: m.name }));
   } catch { /* אין קובץ — אין משימות צמיחה */ }
+  // הבית של יוסף (data/story/missions_home.json: h1–h3) — אותה צורה, אותו kind
+  try {
+    const g = await data.json('story/missions_home.json');
+    for (const m of (g && g.missions) || []) defs.push(normalizeDef({ ...m, kind: 'growth', chapter: 0, title: m.name }));
+  } catch { /* אין קובץ */ }
   const lines = new Map();
   const walk = (o) => {
     if (Array.isArray(o)) return o.forEach(walk);

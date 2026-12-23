@@ -1,0 +1,226 @@
+{
+ "version": 1,
+ "note": "הבית של יוסף בסיפור (docs/v2/growth_home_script.md): h1–h3, ושורה לכל עליית רמה (levels). הבימוי: src/systems/missions/actions/ch8_home.js. השדות scene / bridge — לפי docs/v2/story_tools.md. ride — שורות בנסיעה לפי המרחק שנשאר (at: 1 — היציאה, 0 — ההגעה).",
+ "missions": [
+  {
+   "id": "h1",
+   "order": 1,
+   "name": "המפתח השני",
+   "giver": "zeev",
+   "summary": "ליוסף אין איפה לישון. זאב נותן לו את הבית הישן שסבא שלו בנה על הגבעה — ומהמרפסת החדשה מגלים למה דווקא שם.",
+   "start": {"after": ["m05"], "at": "garage_turbo", "time": "evening", "bridge": {"kind": "chain"}},
+   "steps": [
+    {
+     "id": "h1.s1", "type": "home_scene", "hint": "דבר עם זאב ויוני ליד הטנדר", "kind": "scene",
+     "scene": {"at": "garage_turbo", "label": "הטנדר", "cast": [{"char": "yoni", "from": [-4.6, 2.6], "to": [-0.75, 1.25], "look": "yosef"}, {"char": "zeev", "from": [5.4, 3.4], "to": [0.75, 1.35], "look": "yosef"}], "open": {"shot": "wide", "sec": 3.2}, "close": {"shot": "two", "sec": 1.2}},
+     "lines": [
+      {"id": "h1.01", "char": "yoni", "text": "יוסף? זאת שמיכה? אתה ישן בטנדר?", "act": {"shot": "two", "gesture": "point"}},
+      {"id": "h1.02", "char": "yosef", "text": "הוא שקט. והמושב נפתח.", "act": {"shot": "over"}},
+      {"id": "h1.03", "char": "zeev", "text": "ארבעים שנה אני אומר: מי שישן ברכב, חולם על צמיגים. קח. המפתח השני בצרור.", "act": {"shot": "two"}},
+      {"id": "h1.04", "char": "zeev", "text": "סבא שלי בנה בית קטן על הגבעה. יש שם גג, דלת, וקצת עכבישים. הוא שלך.", "act": {"shot": "over"}},
+      {"id": "h1.05", "char": "yosef", "text": "זאב, זה יותר מדי.", "act": {"shot": "over"}},
+      {"id": "h1.06", "char": "zeev", "text": "זה בית ריק, בני. בית ריק זה חבל.", "act": {"shot": "close", "gesture": "thanks"}}
+     ],
+     "handoff": {"from": "zeev", "to": "yosef", "prop": {"kind": "keys"}, "label": "קיבלת את המפתח של הבית על הגבעה"}
+    },
+    {
+     "id": "h1.s2", "type": "deliver", "hint": "קח את הציוד מהמוסך לבית על הגבעה", "pickup": "garage_turbo", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית על הגבעה"}, "radius": 12, "cargo": "הציוד לבית",
+     "prop": {"label": "הציוד", "dropLabel": "הדלת של הבית", "items": [
+       {"kind": "mattress", "label": "המזרן", "heavy": true},
+       {"kind": "parcel", "shape": "crate", "label": "ארגז הכלים", "brand": "tools", "size": [0.55, 0.32, 0.36]},
+       {"kind": "floor_lamp", "label": "המנורה", "small": true}]},
+     "ride": [
+      {"at": 0.93, "lines": [{"id": "h1.20", "char": "yoni", "text": "מזרן, כלים, מנורה. ככה מתחיל בית. אני התחלתי עם פחות: עם אחים."}]},
+      {"at": 0.6, "lines": [{"id": "h1.07", "char": "yoni", "text": "איך זה שאף אחד לא גר שם?"}, {"id": "h1.08", "char": "yosef", "text": "רחוק מהכול."}]},
+      {"at": 0.36, "kind": "call", "lines": [{"id": "h1.10", "char": "zeev", "text": "סבא שלי היה יכול לבנות ליד השוק. הוא התעקש על הגבעה. שאלתי אותו למה. הוא אמר: תגדל, תבין. גדלתי. לא הבנתי.", "note": "בטלפון"}]},
+      {"at": 0.12, "lines": [{"id": "h1.09", "char": "yoni", "text": "אבל גבוה מהכול. תראה, כל העיר למטה!"}]}
+     ]
+    },
+    {
+     "id": "h1.s3", "type": "home_hold", "hint": "אין חשמל. מצא את ארון החשמל", "stand": "panelStand", "where": "ארון החשמל ליד הדלת", "label": "מחליפים נתיך", "seconds": 3.2, "sound": "click",
+     "lines": [{"id": "h1.11", "char": "yoni", "text": "לשאול את הבורג… עבד! יש אור!"}]
+    },
+    {
+     "id": "h1.s4", "type": "home_put", "hint": "הכנס את המזרן הביתה",
+     "items": [{"prop": {"kind": "mattress"}, "from": "drop0", "to": "bedTop", "label": "המזרן", "dest": "למיטה", "act": "פרוש את המזרן", "pose": "carryHeavy", "reach": 1.9}]
+    },
+    {
+     "id": "h1.s5", "type": "home_sleep", "hint": "לילה ראשון בבית", "kind": "call", "until": 7,
+     "lines": [{"id": "h1.12", "char": "rivi", "text": "יש לך כתובת? סוף־סוף. עכשיו אני יודעת לאן לשלוח תלונות. לילה טוב, יוסף.", "note": "בטלפון"}]
+    },
+    {
+     "id": "h1.s6", "type": "home_scene", "hint": "רעש של פטישים. צא לראות", "kind": "scene", "radius": 9,
+     "scene": {"at": "yard", "cast": [{"char": "zeev", "from": [2.6, 1.9], "to": [1.0, 1.15], "look": "yosef"}, {"char": "yoni", "from": [-3.2, 1.4], "to": [-0.95, 1.1], "look": "yosef"}], "open": {"shot": "wide", "sec": 3.4}, "close": {"shot": "wide", "sec": 0.6}},
+     "lines": [
+      {"id": "h1.13", "char": "zeev", "text": "בוקר טוב! לא ישנתי מהמחשבה שאתה ישן מתחת לגג הזה. אז הבאתי גג אחר.", "act": {"shot": "over"}},
+      {"id": "h1.14", "char": "yoni", "text": "ועוד קומה! ומרפסת!", "act": {"gesture": "point"}}
+     ]
+    },
+    {
+     "id": "h1.s7", "type": "home_put", "hint": "תן לצוות את הקורות", "pause": 1.6,
+     "items": [
+      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "קורה", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0},
+      {"prop": {"kind": "beam"}, "from": "pile", "to": "lift", "label": "עוד קורה", "dest": "לרגלי הפיגום", "act": "קשור אותה לחבל", "pose": "carryHeavy", "reach": 2.0}]
+    },
+    {"id": "h1.s8", "type": "home_film", "hint": "הבית גדל", "level": 2, "sec": 11, "tod": [8.2, 18.9]},
+    {
+     "id": "h1.s9", "type": "home_put", "hint": "קח את התיבה של סבא למרפסת",
+     "say": {"kind": "scene", "lines": [{"id": "h1.21", "char": "zeev", "text": "מתחת לגג הישן מצאנו תיבה. ארוכה, של סבא. תעלה אותה למרפסת, אני כבר בא."}]},
+     "items": [{"prop": {"kind": "scope_box"}, "from": "drop0", "to": "scope", "label": "התיבה הארוכה", "dest": "למרפסת", "act": "הנח את התיבה", "pose": "carryHeavy", "reach": 1.7}]
+    },
+    {"id": "h1.s10", "type": "home_hold", "hint": "פתח את התיבה והרכב את מה שבפנים", "stand": "scopeStand", "where": "התיבה", "label": "מרכיבים טלסקופ", "seconds": 4, "sound": "click"},
+    {
+     "id": "h1.s11", "type": "home_peek", "hint": "ישר על המגדלור",
+     "lines": [
+      {"id": "h1.15", "char": "zeev", "text": "ישר על המגדלור. אז זה למה, סבא."},
+      {"id": "h1.16", "char": "yoni", "text": "יוסף… אמרתם שאין שם אף אחד.", "note": "בלחש"},
+      {"id": "h1.17", "char": "yosef", "text": "אין."}
+     ]
+    }
+   ],
+   "reward": {"money": 0},
+   "done": [
+    {"do": "radio", "lines": [{"id": "h1.18", "char": "mordechai", "text": "לילה טוב טורבו סיטי. על הגבעה הצפונית נדלק הלילה חלון שהיה חשוך עשרים שנה. למי שגר שם — ברוך הבא הביתה.", "note": "בשידור"}]},
+    {"do": "set_flag", "flag": "home_story", "value": 1}
+   ]
+  },
+  {
+   "id": "h2",
+   "order": 2,
+   "name": "הערב שלפני",
+   "giver": "rivi",
+   "summary": "הצוות אוכל אצל יוסף לפני המרוץ במפרץ. השולחן מלא, המפה פרושה — ומישהו דופק בדלת.",
+   "start": {"after": ["m19"], "delay": 4, "bridge": {"kind": "call", "char": "rivi", "after": 6, "remind": 90}},
+   "intro": {"kind": "call", "lines": [
+    {"id": "h2.01", "char": "rivi", "text": "מחר בשש אתם בים. הערב כולם אצלך. נתתי להם את הכתובת, אל תודה לי.", "note": "בטלפון"},
+    {"id": "h2.02", "char": "shabtai", "text": "חישבתי: שישה אנשים, ארבעה כיסאות. יעקב שלח עצים מהנמל. אני כבר אצלך.", "note": "בטלפון"}
+   ]},
+   "steps": [
+    {
+     "id": "h2.s1", "type": "deliver", "hint": "קח את האוכל מהשוק והבא אותו הביתה", "pickup": "old_town_market", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "האוכל של מלכי",
+     "prop": {"kind": "trays", "label": "המגשים", "dropLabel": "הדלת של הבית"},
+     "onPickup": {"kind": "call", "lines": [{"id": "h2.03", "char": "malki", "text": "שלושה מגשים. האמצעי חריף. אל תגיד לשוקי, תן לו לגלות לבד.", "note": "בטלפון"}]},
+     "ride": [
+      {"at": 0.66, "kind": "call", "lines": [{"id": "h2.17", "char": "shuki", "text": "אני כבר פה! איפה אתה? לא חשוב איפה אתה. איפה האוכל?", "note": "בטלפון"}]},
+      {"at": 0.4, "kind": "radio", "lines": [{"id": "h2.18", "char": "mordechai", "text": "ערב שקט במפרץ. הים כמו שולחן ערוך. ומי שמכיר ים, יודע: לפני שאוכלים, הוא תמיד שקט.", "note": "בשידור"}]},
+      {"at": 0.14, "kind": "call", "lines": [{"id": "h2.19", "char": "shabtai", "text": "רק שלא תיבהל כשתגיע. הבית קצת… זז. הזזתי שני קירות. בשביל הכיסאות.", "note": "בטלפון"}]}
+     ]
+    },
+    {"id": "h2.s2", "type": "home_film", "hint": "הבית גדל", "level": 4, "sec": 10, "tod": [17.4, 19.7]},
+    {
+     "id": "h2.s3", "type": "home_put", "hint": "הכנס את המגשים לשולחן", "pause": 0.35,
+     "items": [
+      {"prop": {"kind": "trays"}, "from": "drop0", "to": "table", "label": "המגשים", "dest": "לשולחן", "act": "הנח מגש על השולחן", "reach": 1.4},
+      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש השני", "dest": "לשולחן", "act": "הנח את החריף", "reach": 1.4, "same": true},
+      {"prop": {"kind": "trays"}, "to": "table", "label": "המגש האחרון", "dest": "לשולחן", "act": "הנח את האחרון", "reach": 1.4, "same": true}]
+    },
+    {
+     "id": "h2.s4", "type": "home_scene", "hint": "סביב השולחן", "kind": "scene",
+     "scene": {"at": "table", "open": {"shot": "wide", "sec": 3}, "close": {"shot": "wide", "sec": 1}},
+     "lines": [
+      {"id": "h2.04", "char": "nahum", "text": "פה הזרם מושך ימינה. פה הוא מושך למטה. ופה, איפה ש\"הנשר\" שוכבת, הוא לא מושך בכלל. שם צריך לפחד.", "act": {"gesture": "point"}},
+      {"id": "h2.05", "char": "shuki", "text": "אז ישר, בגז. מה מסובך?", "act": {"shot": "over", "look": "nahum"}},
+      {"id": "h2.06", "char": "shabtai", "text": "חישבתי. ישר בגז: אתה בסלע אחרי ארבעים שניות.", "act": {"shot": "over", "look": "shuki", "gesture": "watch"}},
+      {"id": "h2.07", "char": "shuki", "text": "ואם מהר יותר?", "act": {"shot": "close", "look": "shabtai"}},
+      {"id": "h2.08", "char": "shabtai", "text": "שלושים ושתיים.", "act": {"shot": "close", "look": "shuki"}},
+      {"id": "h2.09", "char": "shmuel", "text": "למי יש מים? שוקי מצא את המגש החריף.", "act": {"shot": "two", "look": "shuki", "gesture": "point"}}
+     ]
+    },
+    {"id": "h2.s5", "type": "home_knock", "hint": "דפיקה בדלת"},
+    {
+     "id": "h2.s6", "type": "home_scene", "hint": "רס\"ר אלון בדלת", "kind": "scene",
+     "scene": {"at": "mat", "open": {"shot": "wide", "sec": 2.6}, "close": {"shot": "wide", "sec": 0.6}},
+     "lines": [
+      {"id": "h2.10", "char": "alon", "text": "אני לא במשמרת. אשתי אפתה, ואמרה שלא באים לאנשים בידיים ריקות.", "act": {"shot": "over"}},
+      {"id": "h2.11", "char": "alon", "text": "ובלי קשר: שתי סירות שחורות תודלקו הערב במרינה. מיכל מלא. לשש בבוקר.", "act": {"shot": "close"}},
+      {"id": "h2.12", "char": "alon", "text": "לא אמרתי כלום. העוגה — תפוזים.", "act": {"shot": "over"}},
+      {"id": "h2.13", "char": "nahum", "text": "אז יוצאים ברבע לשש.", "act": {"shot": "close"}}
+     ],
+     "handoff": {"from": "alon", "to": "yosef", "prop": {"kind": "cake"}, "label": "עוגת תפוזים"}
+    },
+    {"id": "h2.s7", "type": "home_leave", "hint": "כולם יורדים מהגבעה", "sec": 11},
+    {
+     "id": "h2.s8", "type": "home_scene", "hint": "יוני נשאר אחרון", "kind": "scene",
+     "scene": {"at": "mat", "cast": [{"char": "yoni", "to": [0.1, 1.15], "look": "yosef"}], "open": {"shot": "two", "sec": 1.6}, "close": {"shot": "two", "sec": 1.0}},
+     "lines": [
+      {"id": "h2.14", "char": "yoni", "text": "יוסף… אתה מפחד מהים?", "act": {"shot": "over"}},
+      {"id": "h2.15", "char": "yosef", "text": "כן.", "act": {"shot": "over"}},
+      {"id": "h2.16", "char": "yoni", "text": "טוב. גם אני. לילה טוב.", "act": {"shot": "close", "gesture": "wave"}}
+     ]
+    },
+    {"id": "h2.s9", "type": "home_sleep", "hint": "לישון. מחר הים", "until": 5.4}
+   ],
+   "reward": {"money": 0},
+   "done": [{"do": "set_flag", "flag": "home_story", "value": 2}]
+  },
+  {
+   "id": "h3",
+   "order": 3,
+   "name": "הכיסא במרפסת",
+   "giver": "shmuel",
+   "summary": "מנשה לא ראה כלום מהכיכר. מחר ידליקו את המגדלור — והמרפסת של יוסף רואה אותו ישר. רק שהערפל יורד, והמסוק כבר באוויר.",
+   "start": {"after": ["m29"], "slot": "m29", "delay": 6, "bridge": {"kind": "call", "char": "shmuel", "after": 8, "remind": 90}},
+   "intro": {"kind": "call", "lines": [
+    {"id": "h3.01", "char": "shmuel", "text": "יוסף, מנשה ישב הערב בכיכר וראה שעתיים של כובעים. מחר מדליקים את המגדלור, והוא לא ייכנס שוב לקהל. הרופא מרשה רק מקום שקט, כיסא, שמיכה, ומנחת קרוב.", "note": "בטלפון"},
+    {"id": "h3.02", "char": "shmuel", "text": "חיפשתי בכל העיר מרפסת שרואה את המגדלור.", "note": "בטלפון"},
+    {"id": "h3.03", "char": "yosef", "text": "יש לי אחת."},
+    {"id": "h3.04", "char": "mayor", "text": "אחרי מה שעשית בשביל האי… העיר בונה לך מנחת. עוד הלילה. בלי נאום. טוב, משפט אחד.", "note": "בטלפון"}
+   ]},
+   "steps": [
+    {
+     "id": "h3.s1", "type": "deliver", "hint": "הבא מהמוסך את כיסא הנדנדה של זאב", "pickup": "garage_turbo", "dropoff": {"x": 3361.4, "z": 803.4, "label": "הבית שלך"}, "radius": 12, "cargo": "כיסא הנדנדה",
+     "prop": {"kind": "rocker", "label": "הכיסא והשמיכה", "heavy": true, "dropLabel": "הדלת של הבית"},
+     "onPickup": {"kind": "call", "lines": [{"id": "h3.10", "char": "zeev", "text": "הכיסא של סבא. הוא חורק, אבל הוא לא נופל. כמוני. קח גם את השמיכה, על הגבעה יש רוח.", "note": "בטלפון"}]},
+     "ride": [
+      {"at": 0.6, "lines": [{"id": "h3.11", "char": "yoni", "text": "שישים שנה הוא מחכה? אני לא הצלחתי לחכות שהצבע יתייבש."}, {"id": "h3.12", "char": "yosef", "text": "הוא לא מחכה. הוא שומר."}]},
+      {"at": 0.25, "kind": "call", "lines": [{"id": "h3.13", "char": "shmuel", "text": "אנחנו על הגג של בית החולים, ליד המסוק. מנשה שאל את הטייס אם הוא יודע לשחות. הטייס פחות נהנה מהשאלה.", "note": "בטלפון"}]}
+     ]
+    },
+    {"id": "h3.s2", "type": "home_film", "hint": "העיר בונה מנחת", "level": 7, "sec": 11, "night": true},
+    {
+     "id": "h3.s3", "type": "home_put", "hint": "העלה את הכיסא למרפסת",
+     "items": [{"prop": {"kind": "rocker"}, "from": "drop0", "to": "chair", "label": "הכיסא", "dest": "למרפסת", "act": "הנח מול המפרץ", "pose": "carryHeavy", "reach": 1.8, "done": "הכיסא מול המפרץ"}]
+    },
+    {
+     "id": "h3.s4", "type": "home_put", "hint": "הנח ארבעה פנסים סביב המנחת", "timeLimit": 190, "pause": 0.4,
+     "say": {"kind": "radio", "lines": [{"id": "h3.05", "char": "client", "text": "צוות טורבו, אני מעליכם ולא רואה את האדמה. יש לי שלוש דקות דלק מיותר.", "note": "הטייס, בקשר"}]},
+     "items": [
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp0", "label": "פנס", "dest": "לפינה של המנחת", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp1", "label": "פנס", "dest": "לפינה השנייה", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp2", "label": "פנס", "dest": "לפינה השלישית", "act": "הנח והדלק", "pose": "carry"},
+      {"prop": {"kind": "lantern"}, "from": "crate", "to": "lamp3", "label": "הפנס האחרון", "dest": "לפינה האחרונה", "act": "הנח והדלק", "pose": "carry"}]
+    },
+    {"id": "h3.s5", "type": "home_land", "hint": "המסוק יורד", "lines": [{"id": "h3.06", "char": "client", "text": "ארבעה אורות. יפה כמו שדה תעופה. יורד.", "note": "הטייס, בקשר"}]},
+    {
+     "id": "h3.s6", "type": "home_scene", "hint": "מנשה במרפסת", "kind": "scene",
+     "scene": {"at": "chair", "open": {"shot": "wide", "sec": 3.6}, "close": {"shot": "wide", "sec": 3.4}},
+     "lines": [
+      {"id": "h3.07", "char": "menashe", "text": "שישים שנה סיפרתי שיום אחד ידליקו אותו. חצי מהאנשים הנהנו מנימוס."},
+      {"id": "h3.08", "char": "yosef", "text": "מחר.", "act": {"shot": "over", "look": "menashe"}},
+      {"id": "h3.09", "char": "menashe", "text": "אני אחכה פה. אני מומחה בלחכות."},
+      {"id": "h3.14", "char": "menashe", "text": "ואתה — לך לישון, בני. מחר ברק נוסע מולך על הגשר. לי יש כיסא. לך יש מירוץ.", "act": {"shot": "over", "look": "yosef", "gesture": "point"}}
+     ]
+    }
+   ],
+   "reward": {"money": 0},
+   "done": [{"do": "set_flag", "flag": "home_story", "value": 3}],
+   "fail": {"kind": "radio", "lines": [{"id": "h3.15", "char": "client", "text": "אני חייב לחזור לתדלק. תדליקו לי משהו, ואני מנסה שוב.", "note": "הטייס, בקשר"}]}
+  }
+ ],
+ "levels": {
+  "ext.2": {"id": "home.ext.2", "char": "zeev", "text": "קומה שנייה! סבא שלי היה עולה לבדוק את הרעפים בעצמו."},
+  "ext.3": {"id": "home.ext.3", "char": "shabtai", "text": "קירות אבן. חישבתי: יחזיקו מאתיים שנה. אחר כך תתקשר."},
+  "ext.4": {"id": "home.ext.4", "char": "shmuel", "text": "גינה! אני מביא את הילדים מהמחלקה לפיקניק. אל תגיד לא."},
+  "ext.5": {"id": "home.ext.5", "char": "shuki", "text": "בריכה?! אני בא. אני כבר בדרך. אני בחוץ."},
+  "ext.6": {"id": "home.ext.6", "char": "gideon", "text": "ראיתי את הבית מהכביש. חשבתי שהוא שלי. התאכזבתי."},
+  "ext.7": {"id": "home.ext.7", "char": "nahum", "text": "מנחת על הגבעה. עכשיו חסר לך רק נמל."},
+  "ext.8": {"id": "home.ext.8", "char": "mayor", "text": "זה בית לתפארת העיר! הכנתי נאום. לא? טוב."},
+  "int.2": {"id": "home.int.2", "char": "yoni", "text": "ריח של עץ! אפשר לגור פה? סתם. אפשר?"},
+  "int.3": {"id": "home.int.3", "char": "zeev", "text": "מחסן כלים בתוך הבית. ככה בונים בית, בני."},
+  "int.4": {"id": "home.int.4", "char": "rivi", "text": "חדר גביעים. תשאיר מדף ריק, אני עוד לא גמרתי איתך."},
+  "int.5": {"id": "home.int.5", "char": "mordechai", "text": "אח בסלון, יוסף. זה המקום הטוב בעולם לשיר בו בשקט.", "note": "בטלפון"},
+  "int.6": {"id": "home.int.6", "char": "shabtai", "text": "חדר עבודה שקט. סוף־סוף מקום לחשב בו."},
+  "int.7": {"id": "home.int.7", "char": "zeev", "text": "ספרייה. סבא שלי היה יושב פה ולא היה קם."},
+  "int.8": {"id": "home.int.8", "char": "rivi", "text": "מהטנדר לזה. רשמתי. גם אני קצת התרגשתי. אל תספר."}
+ }
+}
