@@ -65,13 +65,26 @@ function boxes(parts, material) {
 const waveFn = (E) => { const R = E.api('render'); return R && typeof R.waveAt === 'function' ? (x, z, t) => Number(R.waveAt(x, z, t)) || 0 : null; };
 
 // ---------- הצידנית על הסירה: על הספסל האחורי, קשורה בחבל לשני הצדדים ----------
+// הצידנית נראית גם בלילה: מעט אור עצמי מהציור שלה (מדבקה מחזירת אור)
+function brightCooler() {
+  const p = makeProp('parcel', COOLER);
+  p.group.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.map && !m.emissiveMap) { m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = 0.4; } });
+  return p;
+}
+// המעבורת וסירות הדייגים (traffic) לא יוצאות בסערה: מוסתרות לזמן השלב — אחרת הן שטות בדיוק במסלול שלנו ועוגנות על המזח
+function harbourClosed(k) {
+  const R = k.E.api('render'), sc = R.scene ? R.scene() : null, L = [];
+  if (sc) sc.traverse((o) => { if (/^ship:(מעבורת האי|הדולפין|הכריש|שושנת הים)$/.test(o.name)) o.traverse((q) => { if (q.layers.isEnabled(0)) { q.layers.disable(0); L.push(q); } }); });
+  k.onDispose(() => { for (const q of L) q.layers.enable(0); });
+}
+const night = (E) => { if (!E.isPhase('night')) E.setTimeOfDay('night'); };
 const BENCH = { y: 1.43, z: 1.62, max: 0.62 };
 function boatCooler(k, vid) {
   const obj = k.V.object3d ? k.V.object3d(vid) : null;
   if (!obj) return null;
   const g = new THREE.Group();
   g.name = 'm23-cooler';
-  const p = makeProp('parcel', COOLER);
+  const p = brightCooler();
   const rope = mat('#d9c48e', { r: 0.95, m: 0 });
   const r1 = cyl(0.02, 1, rope), r2 = cyl(0.02, 1, rope), r3 = cyl(0.02, 1, rope);
   g.add(p.group, r1, r2, r3);
@@ -149,12 +162,24 @@ function seaHud(k) {
     },
   };
 }
-const GOOD = [18, 72]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
+const GOOD = [18, 62]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
 
+function foamTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), r = rand(41);
+  g.fillStyle = '#8f8f8f'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i++) {
+    const x = r() * 256, y = r() * 256, l = 14 + r() * 60, w = 1 + r() * 3.4;
+    g.strokeStyle = r() < 0.55 ? `rgba(255,255,255,${0.15 + r() * 0.5})` : `rgba(60,60,60,${0.1 + r() * 0.3})`; g.lineWidth = w; g.lineCap = 'round';
+    for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + l * 0.5, y + oy + (r() - 0.5) * 16, x + ox + l, y + oy); g.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 10); t.anisotropy = 4;
+  return t;
+}
 // ---------- הגל הענק: פסגה אחת שרצה מזרחה. אותה פונקציה לפיזיקה ולציור ----------
 function rogueWave(k, at, lead) {
   const E = k.E, V = k.V, t0 = E.clock(), x0 = at.x - lead, z0 = at.z;
-  const H = 2.3, L = 13, ZW = 95;
+  const H = 2.8, L = 11.5, ZW = 95;
   const fade = (x) => clamp((x - x0 + 4) / 26, 0, 1); // נולד בהדרגה
   const extra = (x, z, t) => {
     const u = x - (x0 + C * (t - t0));
@@ -169,9 +194,10 @@ function rogueWave(k, at, lead) {
   geo.rotateX(-Math.PI / 2);
   const P = geo.attributes.position, N = P.count, base = P.array.slice(), col = new Float32Array(N * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, emissive: 0x0c3440, emissiveIntensity: 0.55 });
+  // חומר בלי תאורה: בלילה בסערה פני הגל כהים, והקצף — הדבר הבהיר היחיד. הטקסטורה — פסי קצף שנמתחים במורד הגל
+  const tex = foamTex(), m = new THREE.MeshBasicMaterial({ vertexColors: true, map: tex });
   const mesh = new THREE.Mesh(geo, m);
-  mesh.frustumCulled = false; mesh.userData.free = true; mesh.name = 'm23-rogue';
+  mesh.frustumCulled = false; mesh.userData.free = true; mesh.userData.own = [tex]; mesh.name = 'm23-rogue';
   k.add(mesh);
   const W = waveFn(E), rnd = rand(77), foam = Float32Array.from({ length: N }, () => rnd());
   // פחות מים מהחוף — הגל נשבר ונעלם
@@ -184,12 +210,11 @@ function rogueWave(k, at, lead) {
       for (let i = 0; i < N; i++) {
         const x = cx + base[i * 3], z = z0 + base[i * 3 + 2], e = extra(x, z, t), sh = shore[Math.floor(i / (NX + 1))] ?? 1;
         P.array[i * 3 + 1] = SEA_Y + (W ? W(x, z, t) : 0) + e * sh - 0.55 * clamp(1 - e / 0.28, 0, 1);
-        const u = base[i * 3] / L, f = clamp((e / H - 0.72) * 3.4, 0, 1) * (0.45 + foam[i] * 0.8) + (u > 0.2 && u < 1.5 ? foam[(i * 7) % N] * 0.32 * (e / H) : 0);
-        const q = clamp(f, 0, 1), d = e / H;
-        col[i * 3] = 0.012 + 0.03 * d + q * 0.62; col[i * 3 + 1] = 0.085 + 0.13 * d + q * 0.55; col[i * 3 + 2] = 0.11 + 0.14 * d + q * 0.52;
+        // הפסגה לבנה, המדרון שמולנו כהה עם פסים, ומאחור שובל קצף
+        const u = base[i * 3] / L, d = e / H, q = clamp(clamp((d - 0.7) * 3.6, 0, 1) * (0.55 + foam[i] * 0.6) + (u > 0 ? 0.14 : 0.05) * d * foam[(i * 7) % N], 0, 1);
+        col[i * 3] = 0.008 + 0.035 * d * d + q * 1.35; col[i * 3 + 1] = 0.014 + 0.15 * d * d + q * 1.5; col[i * 3 + 2] = 0.045 + 0.17 * d * d + q * 1.55;
       }
       P.needsUpdate = true; geo.attributes.color.needsUpdate = true;
-      geo.computeVertexNormals();
     },
     end() { if (o.done) return; o.done = true; if (V.setWave) V.setWave(null); mesh.visible = false; },
   };
@@ -330,7 +355,7 @@ function fisherman(k) {
 function coolerStage(k) {
   const { M, s, st, E, V } = k;
   const T = s.talk || {};
-  let pharm = null, handed = false, dock = false, sir = false, beat = null, cine = false;
+  let pharm = null, handed = false, dock = false, sir = false, lights = null, beat = null, cine = false;
   const prop = () => st.rp && st.rp.list[0];
   const boatVid = () => M.vehicles.boat_motor;
   const rope = cyl(0.025, 1, mat('#cbb27a', { r: 0.95, m: 0 })), hand = new THREE.Vector3(), bow = new THREE.Vector3();
@@ -347,17 +372,25 @@ function coolerStage(k) {
   function bridgeShot(then) {
     const h = groundY(E, BRIDGE.x + 8, BRIDGE.z);
     if (!sir) { sir = true; for (const id of M.npcs || []) { const v = V.get(id); if (v && dist(v, BRIDGE) < 60) V.setSiren(id, true); } }
-    k.npc('alon', { x: BRIDGE.x + 5, z: BRIDGE.z - 2.6, h: Math.PI / 2 });
+    k.npc('alon', { x: BRIDGE.x + 5.5, z: BRIDGE.z - 2.6, h: Math.PI / 2 });
+    if (!lights) {
+      // אורות המחסום: כחול ואדום מתחלפים על הגגות, ופנס עבודה על אלון
+      lights = [];
+      for (let i = 0; i < 6; i++) { const o = halo(i % 2 ? '#3f7dff' : '#ff3b30', 3.4, 1); o.position.set(BRIDGE.x + (i % 2 ? -0.45 : 0.45), h + 1.75, BRIDGE.z + (Math.floor(i / 2) - 1) * 5.4); k.add(o); lights.push(o); }
+      const w = halo('#fff0cf', 5, 0.35); w.position.set(BRIDGE.x + 5, h + 1.6, BRIDGE.z - 3.2); k.add(w);
+      k.onFrame((dt, t) => { lights.forEach((o, i) => { o.material.opacity = (Math.floor(t * 5) + i) % 2 ? 1 : 0.05; }); });
+    }
     k.lock(true);
     let done = false;
-    const fin = () => { if (done) return; done = true; k.gone('alon'); k.P.cameraCut(null); k.lock(false); then(); };
-    k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 5);
+    let dl = null;
+    const fin = () => { if (done) return; done = true; if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); k.lock(false); then(); };
+    dl = k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 5);
     k.say(T.bridge || [], 'radio', () => k.after(0.5, fin));
     k.after(9, fin);
   }
   return {
     enter() {
-      E.weather('storm');
+      E.weather('storm'); night(E);
       k.add(rope); k.onFrame(rope3d);
       k.after(9, () => { if (st.phase === 'go') { try { E.api('ui').phoneMessage('rivi', 'הרוקח מחכה לך בכניסה לבית החולים, עם צידנית כחולה. התרופות חייבות להישאר בקור.', { app: 'messages', mission: M.id, name: 'ריבי' }); } catch { /* */ } } });
     },
@@ -387,6 +420,7 @@ function coolerStage(k) {
       // המרינה: הסירה קשורה, נחום בגשם מחזיק את החבל
       if (!dock && dist(p, BOAT) < 200) {
         dock = true;
+        harbourClosed(k);
         E.ensureRole(M, 'boat_motor', { x: BOAT.x, z: BOAT.z });
         k.npc('nahum', NAHUM, { keep: true });
         st.spots = [{ ...DECK }];
@@ -466,7 +500,7 @@ function seaStage(k) {
     const gas = gasT > 0.15;
     if (ang > GOOD[1] + 40) lose(BAD.back * m, 'גל מאחור — הסתובב אליו');
     else if (ang > GOOD[1]) {
-      const sev = clamp((ang - GOOD[1]) / 16, 0.3, 1);
+      const sev = clamp((ang - GOOD[1]) / 22, 0.22, 1);
       if (cooler) cooler.v += (Math.cos(v.heading) > 0 ? 1 : -1) * (1 + 1.5 * sev) * H;
       lose(BAD.side * sev * m, 'גל בצד — הצידנית החליקה!', 'splashBig');
     } else if (ang < GOOD[0]) lose(BAD.slam * m, 'ישר מול הגל — מכה בחרטום', 'splashBig');
@@ -505,6 +539,7 @@ function seaStage(k) {
   const target = () => (st.phase === 'basin' ? { ...EXIT, radius: 22, label: 'היציאה לים' } : engine && engine.on ? null : { ...DOCK, radius: 11, label: 'המזח של הדייגים' });
   return {
     enter() {
+      night(E); harbourClosed(k);
       buildSea();
       k.npc('nahum', NAHUM, { force: false });
       if (k.N && k.N.wave) k.N.wave('nahum', true);
@@ -599,6 +634,9 @@ function clinicStage(k) {
   const { M, s, st, E, V, P } = k;
   let cl = null, vid = null, cooler = null, inHand = null, given = false, said = false, moved = 0;
   const by = (...ids) => (s.lines || []).filter((l) => ids.includes(l.id));
+  // ליד הסירה: מהמזח (כשהסירה קשורה בו), אחרת — ליד הסירה עצמה
+  const PIER = { x: 556.8, z: 1790.8 };
+  const atBoat = () => { const v = vid && V.get(vid), p = E.pos(); return !v || dist(p, v) <= 5.8 || (dist(v, PIER) < 16 && dist(p, PIER) < 3.5); };
   st.phase = 'land';
   st.req = { foot: true };
   function build() { if (!cl) { cl = clinic(E); cl.guests.add('island_fisher'); cl.guests.add('island_doctor'); fisherman(k); } }
@@ -610,8 +648,8 @@ function clinicStage(k) {
     // יוסף מול הדלת, הרופא יוצא אליו
     const me = cl.at(-2.55, -5.0), inn = cl.at(-2.6, -1.2), out = cl.at(-2.6, -3.35), h = CLINIC.h;
     k.npc('island_doctor', { ...inn, h }, { look: DOCTOR, keep: true });
-    const y = groundY(E, me.x, me.z), w = cl.at(1.1, -7.6), l = cl.at(-2.5, -3.6);
-    const wide = { x: w.x, y: y + 1.75, z: w.z, lx: l.x, ly: y + 1.25, lz: l.z, fov: 46 };
+    const y = groundY(E, me.x, me.z), w = cl.at(0.4, -8.4), l = cl.at(-2.5, -3.7);
+    const wide = { x: w.x, y: y + 1.7, z: w.z, lx: l.x, ly: y + 1.2, lz: l.z, fov: 44 };
     k.cam({ ...wide, sec: 30, hold: true });
     P.teleport(me.x, me.z, h + Math.PI);
     k.pose('carry', { prop: inHand.group });
@@ -620,7 +658,7 @@ function clinicStage(k) {
       if (said) return; said = true;
       const kw = cl.at(5.0, -7.2), kl = cl.at(2.7, -2.6);
       k.dialogue(by('m23.08', 'm23.09', 'm23.10'), { wide, alias: { client: 'island_doctor' }, holdCam: true,
-        shots: { 'm23.10': { x: kw.x, y: y + 1.75, z: kw.z, lx: kl.x, ly: y + 1.45, lz: kl.z, fov: 38 } },
+        shots: { 'm23.08': 'wide', 'm23.09': 'wide', 'm23.10': { x: kw.x, y: y + 1.75, z: kw.z, lx: kl.x, ly: y + 1.45, lz: kl.z, fov: 38 } },
         onLine: (id) => { if (id === 'm23.09') give(); if (id === 'm23.10') k.after(0.7, () => { cl.kidTo = 1; k.sound('click'); }); },
         then: () => { give(); cl.kidTo = 1; k.after(1.3, rivi); } });
     }
@@ -642,15 +680,17 @@ function clinicStage(k) {
     k.walk('island_doctor', [inn], { then: () => { k.gone('island_doctor'); inHand.group.visible = false; cl.doorTo = 0; } });
     const L = k.poi('lighthouse') || { x: 208, z: 2050 }, b = E.pos(), y = groundY(E, b.x, b.z);
     const d = dist(b, L), ux = (L.x - b.x) / d, uz = (L.z - b.z) / d;
-    k.dolly({ x: b.x - ux * 16, y: y + 9, z: b.z - uz * 16, lx: b.x + ux * 20, ly: y + 6, lz: b.z + uz * 20, fov: 50 }, { x: b.x - ux * 6, y: y + 34, z: b.z - uz * 6, lx: L.x, ly: 24, lz: L.z, fov: 24 }, 5.5);
+    const dl = k.dolly({ x: b.x - ux * 16, y: y + 9, z: b.z - uz * 16, lx: b.x + ux * 20, ly: y + 6, lz: b.z + uz * 20, fov: 50 }, { x: b.x - ux * 6, y: y + 34, z: b.z - uz * 6, lx: L.x, ly: 24, lz: L.z, fov: 24 }, 5.5);
     let fin = false;
-    const end = () => { if (fin) return; fin = true; P.cameraCut(null); k.lock(false); st.phase = 'over'; };
+    const end = () => { if (fin) return; fin = true; dl.stop(); P.cameraCut(null); k.lock(false); st.phase = 'over'; };
     k.say(s.rivi || [], 'call', () => k.after(0.4, end));
     k.after(22, end);
   }
   return {
     enter() {
+      night(E); E.weather('storm'); harbourClosed(k);
       build();
+      cl.kidTo = cl.kidLight = cl.doorTo = 0; // משחקים שוב — החלון חשוך והדלת סגורה
       // הסירה ליד המזח (גם כשמתחילים כאן ישר)
       vid = E.ensureRole(M, 'boat_motor', { x: DOCK.x, z: DOCK.z });
       const v = vid && V.get(vid);
@@ -675,10 +715,9 @@ function clinicStage(k) {
     },
     interact() {
       if (st.phase !== 'take') return false;
-      const v = vid && V.get(vid);
-      if (v && dist(E.pos(), v) > 6.5) return false;
+      if (!atBoat()) return false;
       if (cooler) { cooler.dispose(); cooler = null; }
-      inHand = makeProp('parcel', COOLER);
+      inHand = brightCooler();
       k.onDispose(() => inHand.dispose());
       k.pose('carry', { prop: inHand.group });
       logAction(M, s, E, 'unload', 'parcel');
@@ -689,13 +728,13 @@ function clinicStage(k) {
       return true;
     },
     target() {
-      if (st.phase === 'take') { const v = vid && V.get(vid); return !v || dist(E.pos(), v) <= 5.5 ? null : { x: v.x, z: v.z, radius: 5, label: 'הסירה' }; }
+      if (st.phase === 'take') { if (atBoat()) return null; const v = V.get(vid), q = dist(v, PIER) < 16 ? PIER : v; return { x: q.x, z: q.z, radius: 2.5, label: 'הסירה' }; }
       if (st.phase === 'carry') { const f = cl.at(-2.6, -3.9); return { x: f.x, z: f.z, radius: 1.6, label: 'המרפאה' }; }
       return null;
     },
     objective() {
       if (st.phase === 'land') return 'רד למזח (E)';
-      if (st.phase === 'take') { const v = vid && V.get(vid); return v && dist(E.pos(), v) > 5.5 ? 'חזור אל הסירה — הצידנית שם' : 'F — קח את הצידנית מהסירה'; }
+      if (st.phase === 'take') return atBoat() ? 'F — קח את הצידנית מהסירה' : 'חזור אל הסירה — הצידנית שם';
       if (st.phase === 'carry') return 'רוץ אל המרפאה — הבית עם החלון המואר';
       return 'מסור את התרופות לרופא';
     },
