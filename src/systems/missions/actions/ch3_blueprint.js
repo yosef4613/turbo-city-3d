@@ -4,10 +4,12 @@
 import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, D, smooth, clamp, headingOf, REAL } from './ch34_kit.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
-import { boxSet, quadSet, paintCanvas, text, drawCity, isTest, FONT, companionAway, companionBack, keepLock } from './ch3_archive.js';
+import { boxSet, quadSet, paintCanvas, text, drawCity, isTest, FONT, companionAway, companionBack, keepLock, newHelp, tickHelp } from './ch3_archive.js';
 
 const TB = { x: 1414, z: 2183.3, top: 0.92 }; // השולחן (המוסך מדרום, z גדול)
-const STAND = { x: 1414, z: 2182.25 };
+const STAND = { x: 1413.45, z: 2184.3 }; // יוסף מאחורי השולחן, פנים אל המצלמה (צפונה)
+const FRONTAGE = { x: 1414, z: 2182.2 }; // לכאן ניגשים מהרחוב
+const SHAB_AT = { x: 1414.8, z: 2184.3 };
 const SHAB = 'shabtai', YONI = 'yoni';
 const NOTE = '\u202D7 · 3 · 11\u202C';
 
@@ -124,11 +126,14 @@ function drawPort(g, W, H, m) {
     for (let k = x + 12; k < x + w - 4; k += 14) { g.beginPath(); g.moveTo(k, y + 5); g.lineTo(k, y + h - 5); g.stroke(); }
     if (sel) { g.strokeStyle = '#d0352a'; g.lineWidth = 10; g.strokeRect(x - 7, y - 7, w + 14, h + 14); }
   };
+  const flash = m.k < 3 && m.h && m.h.help && m.h.blink ? PICK[m.k].want : 0;
+  const glow = (x, y, w, h) => { g.fillStyle = 'rgba(255,205,40,.9)'; g.fillRect(x, y, w, h); };
   if (m.k === 0) {
     g.fillStyle = '#a89a7c'; g.fillRect(16, H - 150, W - 32, 134);
     text(g, 'הרציף', W / 2, H - 50, 40, '#3a2c16', { weight: 800 });
     for (let i = 1; i <= 9; i++) {
       const x = W - 70 - (i - 1) * 110, sel = i === m.sel;
+      if (i === flash) glow(x - 50, 172, 100, H - 300);
       g.fillStyle = sel ? '#f2d488' : '#c2b290'; g.fillRect(x - 32, 190, 64, H - 340);
       for (let k = 0; k < 6; k++) { g.fillStyle = colors[(i + k) % colors.length]; g.fillRect(x - 20, 212 + k * 58, 40, 44); }
       if (sel) { g.strokeStyle = '#d0352a'; g.lineWidth = 8; g.strokeRect(x - 38, 184, 76, H - 328); }
@@ -139,6 +144,7 @@ function drawPort(g, W, H, m) {
     for (let r = 1; r <= 6; r++) {
       const y = 204 + (r - 1) * 84, sel = r === m.sel;
       if (sel) { g.fillStyle = '#f2d488'; g.fillRect(40, y - 6, W - 80, 74); }
+      if (r === flash) glow(28, y - 10, W - 56, 82);
       tag(r, W - 92, y + 31, sel, false);
       for (let k = 0; k < 8; k++) boxAt(70 + k * 100, y + 6, 84, 50, r + k, false);
     }
@@ -147,6 +153,7 @@ function drawPort(g, W, H, m) {
     for (let i = 1; i <= 14; i++) {
       const col = (i - 1) % 7, line = Math.floor((i - 1) / 7), x = W - 162 - col * 138, y = 236 + line * 220;
       const sel = m.k < 3 && i === m.sel, done = m.k >= 3 && i === 11;
+      if (i === flash) glow(x - 18, y - 18, 152, 146);
       boxAt(x, y, 116, 110, i, sel);
       if (done) { g.strokeStyle = '#1f7a43'; g.lineWidth = 14; g.strokeRect(x - 10, y - 10, 136, 130); }
       tag(i, x + 58, y + 150, sel, done);
@@ -199,7 +206,7 @@ function buildSet(E) {
   const gy = REAL.groundY(E, TB.x, TB.z), top = gy + TB.top;
   const atlas = paintCanvas(1024, 1024, atlasDraw);
   const sheet = paintCanvas(1024, 724, null);
-  const fixed = boxSet(24), quads = quadSet(4, atlas), paper = quadSet(1, sheet);
+  const fixed = boxSet(80), quads = quadSet(4, atlas), paper = quadSet(1, sheet);
   fixed.add(TB.x, top - 0.035, TB.z, 2.1, 0.07, 1.2, '#8a5a32');
   for (const dx of [-0.96, 0.96]) for (const dz of [-0.52, 0.52]) fixed.add(TB.x + dx, gy + 0.43, TB.z + dz, 0.1, 0.86, 0.1, '#3c4046');
   fixed.add(TB.x, gy + 0.3, TB.z, 1.9, 0.05, 0.95, '#6b4527');
@@ -211,14 +218,34 @@ function buildSet(E) {
   fixed.add(TB.x + 0.76, top + 0.57, TB.z + 0.4, 0.36, 0.035, 0.035, '#c9a24a');
   fixed.add(TB.x + 0.58, top + 0.55, TB.z + 0.36, 0.24, 0.12, 0.22, '#d98a1f');
   // הקומקום של יוני הוזז לארגז שליד השולחן
-  fixed.add(TB.x - 1.55, gy + 0.2, TB.z + 0.55, 0.45, 0.4, 0.45, '#b58a55');
-  fixed.add(TB.x - 1.55, gy + 0.52, TB.z + 0.55, 0.22, 0.24, 0.22, '#c9ced4');
-  fixed.add(TB.x - 1.55, gy + 0.66, TB.z + 0.55, 0.14, 0.04, 0.14, '#30343a');
-  fixed.add(TB.x - 1.41, gy + 0.56, TB.z + 0.55, 0.14, 0.05, 0.05, '#c9ced4');
+  fixed.add(TB.x + 1.55, gy + 0.2, TB.z - 0.4, 0.45, 0.4, 0.45, '#b58a55');
+  fixed.add(TB.x + 1.55, gy + 0.52, TB.z - 0.4, 0.22, 0.24, 0.22, '#c9ced4');
+  fixed.add(TB.x + 1.55, gy + 0.66, TB.z - 0.4, 0.14, 0.04, 0.14, '#30343a');
+  fixed.add(TB.x + 1.69, gy + 0.56, TB.z - 0.4, 0.14, 0.05, 0.05, '#c9ced4');
   // גלילי נייר בקצה
   fixed.add(TB.x + 0.95, top + 0.05, TB.z - 0.2, 0.09, 0.09, 0.6, '#e8e2cf');
+  // סככת עבודה: שני עמודים, קורות, גג פח בפסים
+  const WALL = 2185.32;
+  for (const x of [TB.x - 2.35, TB.x + 2.35]) {
+    fixed.add(x, gy + 1.33, TB.z - 0.75, 0.1, 2.66, 0.1, '#3c4046');
+    st.solid({ minX: x - 0.07, maxX: x + 0.07, minZ: TB.z - 0.82, maxZ: TB.z - 0.68, minY: gy, maxY: gy + 2.6 });
+    fixed.add(x, gy + 2.66, (TB.z - 0.75 + WALL) / 2, 0.1, 0.1, WALL - TB.z + 0.75, '#3c4046');
+  }
+  for (let i = 0; i < 12; i++) fixed.add(TB.x - 2.2 + i * 0.4, gy + 2.74, (TB.z - 0.9 + WALL) / 2, 0.4, 0.05, WALL - TB.z + 0.9, i % 2 ? '#2f7fa8' : '#3d93bd');
+  fixed.add(TB.x, gy + 2.66, TB.z - 0.88, 4.82, 0.14, 0.06, '#e8a62b');
+  // לוח כלים מחורר, וכלים תלויים
+  const B = WALL - 0.02;
+  fixed.add(TB.x, gy + 1.72, B, 3.1, 1.25, 0.05, '#caa871');
+  fixed.add(TB.x, gy + 2.36, B - 0.02, 3.2, 0.07, 0.07, '#6b4527');
+  fixed.add(TB.x, gy + 1.08, B - 0.02, 3.2, 0.07, 0.07, '#6b4527');
+  const T = (dx, y, w, h, color) => fixed.add(TB.x + dx, gy + y, B - 0.05, w, h, 0.04, color);
+  T(-1.3, 1.95, 0.07, 0.5, '#8a5a32'); T(-1.3, 2.2, 0.28, 0.11, '#4b5057'); // פטיש
+  T(-0.95, 1.9, 0.07, 0.55, '#aeb4ba'); T(-0.95, 2.19, 0.17, 0.14, '#aeb4ba'); // מפתח
+  T(-0.7, 1.82, 0.06, 0.4, '#aeb4ba'); T(-0.7, 2.04, 0.13, 0.11, '#aeb4ba');
+  T(1.05, 2.02, 0.55, 0.2, '#b9c0c6'); T(1.4, 2.02, 0.17, 0.26, '#b23b2e'); // מסור
+  for (const [i, c] of ['#b23b2e', '#e8a62b', '#2f7fa8'].entries()) { T(0.6 + i * 0.14, 1.45, 0.07, 0.2, c); T(0.6 + i * 0.14, 1.66, 0.025, 0.24, '#aeb4ba'); } // מברגים
+  T(-1.2, 1.35, 0.5, 0.06, '#e8a62b'); T(-1.45, 1.43, 0.06, 0.2, '#e8a62b'); // זוויתן
   fixed.commit();
-  fixed.mesh.castShadow = true;
   st.root.add(fixed.mesh, quads.mesh, paper.mesh);
   st.solid({ minX: TB.x - 1.05, maxX: TB.x + 1.05, minZ: TB.z - 0.6, maxZ: TB.z + 0.6, minY: gy, maxY: top });
   quads.set(3, [TB.x + 0.58, top + 0.488, TB.z + 0.36], [-0.1, 0, 0], [0, 0, 0.09], CELL.lamp);
@@ -230,7 +257,7 @@ function buildSet(E) {
 function ensureCrew(E) {
   const N = REAL.npcOf(E);
   if (!N || !SET) return N;
-  for (const [id, pose] of [[SHAB, { x: TB.x + 1.5, z: TB.z - 0.1, heading: headingOf(-1, -0.25) }], [YONI, { x: TB.x - 4.2, z: TB.z - 1.6, heading: Math.PI / 2 }]]) {
+  for (const [id, pose] of [[SHAB, { ...SHAB_AT, heading: headingOf(-0.25, -1) }], [YONI, { x: TB.x - 3.4, z: TB.z - 0.2, heading: headingOf(1, -0.3) }]]) {
     if (SET.mine[id] === undefined) SET.mine[id] = !N.get(id);
     if (!N.get(id) || !SET.spawned) { N.spawn(id, pose); npcPath(E, id, [], { face: pose.heading }); }
   }
@@ -268,14 +295,14 @@ const act = (M, s, E, action, kind) => REAL.act(M, s, E, action, { kind });
 const lock = (st, E) => { lockPlayer(E, true); st.locked = true; };
 const unlock = (st, E) => { if (st.locked) { lockPlayer(E, false); st.locked = false; } };
 const overShot = (k = 1) => ({ x: TB.x, y: SET.top + 1.02 * k, z: TB.z - 0.42 * k, lx: TB.x, ly: SET.top, lz: TB.z + 0.01, fov: 50 });
-const tableShot = () => ({ x: TB.x + 0.4, y: SET.gy + 3.0, z: TB.z - 3.5, lx: TB.x - 0.1, ly: SET.gy + 0.95, lz: TB.z, fov: 46 });
+const tableShot = () => ({ x: TB.x + 0.3, y: SET.gy + 2.15, z: TB.z - 3.4, lx: TB.x, ly: SET.gy + 1.1, lz: TB.z + 0.4, fov: 46 });
 const talkers = (E, id) => { const N = REAL.npcOf(E); if (N) for (const q of [SHAB, YONI]) N.talk(q, q === id); };
 
 function putItem(M, s, st, E) {
   lock(st, E);
-  player(E).teleport(STAND.x, STAND.z, Math.PI);
+  player(E).teleport(STAND.x, STAND.z, 0);
   pose(E, 'give'); st.posed = true;
-  st.put = { i: st.n, t: 0, from: { x: STAND.x - 0.15, y: SET.gy + 1.08, z: STAND.z + 0.55 } };
+  st.put = { i: st.n, t: 0, from: { x: STAND.x + 0.15, y: SET.gy + 1.08, z: STAND.z - 0.5 } };
   act(M, s, E, 'place', ITEMS[st.n].id);
   st.cam = st.cam || createCam(E);
   st.cam.go(st.n ? null : tableShot(), tableShot(), 0.6);
@@ -297,13 +324,13 @@ function decodeSeq(M, s, st, E) {
     {
       name: 'clues', min: 3, lines: linesOf(s, 'm15.02'),
       start: () => { talkers(E, SHAB); if (N()) { N().lookAt(SHAB, STAND.x, SET.gy + 1.6, STAND.z); N().point(SHAB, true); } },
-      cam: (cam) => cam.go(tableShot(), { x: TB.x - 0.5, y: SET.gy + 2.6, z: TB.z - 3.0, lx: TB.x + 0.35, ly: SET.gy + 1.05, lz: TB.z, fov: 46 }, 4),
+      cam: (cam) => cam.go(tableShot(), { x: TB.x - 0.2, y: SET.gy + 1.95, z: TB.z - 2.6, lx: TB.x + 0.35, ly: SET.gy + 1.2, lz: TB.z + 0.5, fov: 46 }, 4),
       end: () => { if (N()) N().point(SHAB, false); },
     },
     {
       name: 'draw', min: dur + 0.6, lines: l03 ? [l03] : [],
       start: () => { hideYosef(E, true); talkers(E, SHAB); st.hi = null; blueprintTo({}, null); if (N()) N().lookAt(SHAB, TB.x, SET.top, TB.z); sfx(E, 'click', 0.5); },
-      cam: (cam) => cam.go(overShot(1.12), overShot(0.95), dur),
+      cam: (cam) => cam.go(overShot(0.82), overShot(0.72), dur),
       tick: (dt, t) => {
         unroll(smooth(t / 0.7));
         const prog = { tower: (t - 0.5) / 1.6 };
@@ -318,15 +345,15 @@ function decodeSeq(M, s, st, E) {
       name: 'eagle', min: 3.2, lines: linesOf(s, 'm15.04'),
       start: () => {
         hideYosef(E, false); talkers(E, YONI); st.pointed = false;
-        st.yoni = npcPath(E, YONI, [{ x: TB.x - 2.4, z: TB.z - 0.7 }, { x: TB.x - 1.4, z: TB.z - 0.55 }], { speed: 2.3, face: headingOf(1, 0.45) });
+        st.yoni = npcPath(E, YONI, [{ x: TB.x - 2.0, z: TB.z + 0.2 }, { x: TB.x - 1.42, z: TB.z + 0.35 }], { speed: 2.3, face: headingOf(1, -0.45) });
       },
-      cam: (cam) => cam.go({ x: TB.x + 0.9, y: SET.gy + 2.4, z: TB.z - 3.3, lx: TB.x - 0.9, ly: SET.gy + 1.05, lz: TB.z, fov: 46 }, { x: TB.x + 0.3, y: SET.gy + 2.2, z: TB.z - 2.8, lx: TB.x - 0.7, ly: SET.gy + 1.05, lz: TB.z, fov: 44 }, 3.5),
+      cam: (cam) => cam.go({ x: TB.x + 0.2, y: SET.gy + 2.15, z: TB.z - 3.3, lx: TB.x - 0.5, ly: SET.gy + 1.15, lz: TB.z + 0.3, fov: 46 }, { x: TB.x - 0.1, y: SET.gy + 2.0, z: TB.z - 2.8, lx: TB.x - 0.45, ly: SET.gy + 1.15, lz: TB.z + 0.3, fov: 44 }, 3.5),
       tick: (dt, t) => { if (t > 1.3 && !st.pointed && N()) { st.pointed = true; N().lookAt(YONI, TB.x - 0.3, SET.top, TB.z - 0.2); N().point(YONI, true); } },
     },
     {
       name: 'smart', min: 2.5, lines: linesOf(s, 'm15.05'),
-      start: () => { talkers(E, SHAB); if (N()) { N().point(YONI, false); N().lookAt(SHAB, TB.x - 1.4, SET.gy + 1.55, TB.z - 0.55); N().lookAt(YONI, TB.x + 1.5, SET.gy + 1.65, TB.z); N().gesture(SHAB, 'thanks', 2.4); } },
-      cam: (cam) => cam.go(null, { x: TB.x, y: SET.gy + 1.9, z: TB.z - 3.4, lx: TB.x, ly: SET.gy + 1.35, lz: TB.z, fov: 48 }, 1.2),
+      start: () => { talkers(E, SHAB); if (N()) { N().point(YONI, false); N().lookAt(SHAB, TB.x - 1.4, SET.gy + 1.55, TB.z + 0.35); N().lookAt(YONI, SHAB_AT.x, SET.gy + 1.65, SHAB_AT.z); N().gesture(SHAB, 'thanks', 2.4); } },
+      cam: (cam) => cam.go(null, { x: TB.x - 0.1, y: SET.gy + 1.85, z: TB.z - 3.0, lx: TB.x, ly: SET.gy + 1.35, lz: TB.z + 0.6, fov: 46 }, 1.2),
       end: () => talkers(E, null),
     },
   ], { cam: st.cam, keepCam: true });
@@ -336,13 +363,13 @@ function decodeSeq(M, s, st, E) {
 }
 function mapStart(M, s, st, E, k = 0) {
   st.phase = 'mini_map';
-  st.m = { k, sel: 1, shake: 0, held: {}, done: 0 };
+  st.m = { k, sel: 1, shake: 0, held: {}, done: 0, h: newHelp() };
   lock(st, E);
   hideYosef(E, true);
   unroll(1);
   paint((g, W, H) => drawPort(g, W, H, st.m));
   st.cam = st.cam || createCam(E);
-  st.cam.go(null, overShot(0.82), 1.0);
+  st.cam.go(null, overShot(0.76), 1.0);
   M.dirty = true;
 }
 function mapPick(M, s, st, E) {
@@ -350,10 +377,11 @@ function mapPick(M, s, st, E) {
   if (m.k >= 3) return false;
   if (m.sel !== PICK[m.k].want) {
     m.shake = 0.5; sfx(E, 'click', 0.9);
+    m.h.miss++;
     E.notify(`לא. בפתק: ${NOTE} — מזח, שורה, מכולה.`, { ms: 3200, urgent: true });
     return true;
   }
-  m.k++; m.sel = 1; sfx(E, 'click', 0.6);
+  m.k++; m.sel = 1; m.h = newHelp(); sfx(E, 'click', 0.6);
   act(M, s, E, 'mark', 'map');
   paint((g, W, H) => drawPort(g, W, H, m));
   M.dirty = true;
@@ -366,6 +394,11 @@ function tickMap(M, s, st, E, dt) {
     const on = keyDown(E, k);
     if (on && !m.held[k] && m.k < 3) { const n = PICK[m.k].n; m.sel = ((m.sel - 1 + d + n) % n) + 1; paint((g, W, H) => drawPort(g, W, H, m)); sfx(E, 'click', 0.25); }
     m.held[k] = on;
+  }
+  if (m.k < 3) {
+    const h = tickHelp(m.h, dt);
+    if (h === 'pick') { m.sel = PICK[m.k].want; mapPick(M, s, st, E); }
+    else if (h) paint((g, W, H) => drawPort(g, W, H, m));
   }
   if (m.shake > 0) { m.shake = Math.max(0, m.shake - dt); SET.paper.mesh.position.x = Math.sin(m.shake * 55) * 0.03 * m.shake; }
   if (m.k >= 3) { m.done += dt; if (m.done > 1.6) lineSeq(M, s, st, E); }
@@ -382,7 +415,7 @@ function lineSeq(M, s, st, E) {
   st.seq = createSeq(E, M, [{
     name: 'line', min: 7.5, lines: linesOf(s, 'm15.06'),
     start: () => { talkers(E, SHAB); draw(0); },
-    cam: (cam) => cam.go(null, overShot(0.9), 1.5),
+    cam: (cam) => cam.go(null, overShot(0.76), 1.5),
     tick: (dt, t) => draw(t < 4 ? (t - 1) / 2.2 : 1 + (t - 4) / 2.4),
     end: () => { draw(2); talkers(E, null); },
   }, {
@@ -393,7 +426,7 @@ function lineSeq(M, s, st, E) {
   st.phase = 'line';
   M.dirty = true;
 }
-const near = (E) => !E.pos().vid && D(E.pos(), STAND) <= 1.9;
+const near = (E) => !E.pos().vid && D(E.pos(), TB) <= 2.3;
 function cleanup(st, E) {
   if (st.seq) { st.seq.stop(); st.seq = null; }
   if (st.cam) st.cam.end();
@@ -463,7 +496,7 @@ export const HANDLERS = {
       return mapPick(M, s, st, E);
     },
     target(M, s, st, E) {
-      return st.phase === 'put' && !st.put && !near(E) ? { x: STAND.x, z: STAND.z, radius: 1.2, label: 'שולחן השרטוט' } : null;
+      return st.phase === 'put' && !st.put && !near(E) ? { x: FRONTAGE.x, z: FRONTAGE.z, radius: 1.2, label: 'שולחן השרטוט' } : null;
     },
     objective(M, s, st, E) {
       if (st.phase === 'put') {

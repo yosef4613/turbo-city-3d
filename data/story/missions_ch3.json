@@ -25,7 +25,7 @@
      "poi": "archive",
      "radius": 15,
      "timeLimit": 300,
-     "say": {"kind": "msg", "lines": [{"id": "m11.15", "char": "rivi", "text": "הכרטסת אומרת שיש כאן יומן של \"הנשר\". היא רק לא אומרת איפה."}]},
+     "say": {"kind": "msg", "lines": [{"id": "m11.15", "char": "rivi", "text": "יש כאן יומן של \"הנשר\". איפה? הכרטסת שותקת."}]},
      "onHalfTime": {
       "kind": "msg",
       "lines": [
@@ -349,7 +349,7 @@
     ]
    },
    "steps": [
-    {"id": "m15.s1", "type": "drive_to", "hint": "הבא את הרמזים למוסך", "poi": "garage_turbo", "say": {"kind": "msg", "lines": [{"id": "m15.15", "char": "yoni", "text": "שבתאי פינה את כל השולחן! אפילו את הקומקום שלי. הוא אומר שזה לא כלי עבודה."}]}, "radius": 15},
+    {"id": "m15.s1", "type": "drive_to", "hint": "הבא את הרמזים למוסך", "poi": "garage_turbo", "say": {"kind": "msg", "lines": [{"id": "m15.15", "char": "yoni", "text": "שבתאי פינה שולחן. אפילו את הקומקום שלי!"}]}, "radius": 15},
     {
      "id": "m15.s2",
      "type": "blueprint",

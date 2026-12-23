@@ -1,7 +1,7 @@
 // משימה 11 "הארכיון" — חיפוש אמיתי וחידת מפה (docs/v2/ch34_script.md + ביקורת 69). סוג שלב: archive_search.
 // שני מצבים:
 //   · חדר (מכונה 63): נכנסים בהליכה דרך הדלת, והשלב מתקדם לפי rooms:action {place:'archive', id}. אין F לכניסה.
-//   · חוץ (כשאין חדר): "יום ניקיון בארכיון" — חמישה ארונות תיקים על גלגלים ברחבה, הארכיונאי, שולחן עם מנורה.
+//   · חוץ (כשאין חדר): "יום מיון" — תחת סככה, חמישה ארונות תיקים על גלגלים ברחבה, הארכיונאי, שולחן עם מנורה.
 //     פותחים מגירה, רואים כרטיס או ספר, הארכיונאי סוגר ארון שגוי, היומן נישא לשולחן, מתאימים שלושה משפטים
 //     לשלושה מקומות במפת העיר, ובסוף ספר המבקרים.
 // כאן גם עזרי הציור (boxSet / quadSet / paintCanvas / drawCity) — ch3_blueprint.js משתמש בהם.
@@ -158,6 +158,7 @@ function drawMatch(g, E, W, H, m) {
   PLACES.forEach((p, i) => {
     const [x, y] = P(p.x, p.z);
     const n = ANSWER.indexOf(p.id), done = n >= 0 && n < m.k, sel = m.k < 3 && i === m.sel;
+    if (m.k < 3 && m.h && m.h.help && m.h.blink && n === m.k) { g.fillStyle = 'rgba(255,205,40,.85)'; g.beginPath(); g.arc(x, y, 66, 0, Math.PI * 2); g.fill(); }
     if (sel) { g.strokeStyle = '#d0352a'; g.lineWidth = 9; g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.stroke(); }
     g.fillStyle = done ? '#1f7a43' : sel ? '#d0352a' : '#5b3a18';
     g.beginPath(); g.arc(x, y, done ? 25 : 16, 0, Math.PI * 2); g.fill();
@@ -497,6 +498,19 @@ export function keepLock(st, E, dt) {
   st.lockT = (st.lockT || 0) + dt;
   if (st.lockT > 4) { const p = E.pos(); st.pin = { x: p.x, z: p.z, heading: p.heading }; st.pulse = 0.32; lockPlayer(E, false); }
 }
+// עזרה אוטומטית במיני־משחק (ביקורת 69): אחרי שתי טעויות או 40 שנ' — המקום הנכון מהבהב, ואחרי עוד 3 שנ' נבחר לבד.
+// h = {miss, t, help, ht, blink} · מחזיר 'pick' כשצריך לבחור, 'draw' כשצריך לצייר מחדש, או ''
+export const newHelp = () => ({ miss: 0, t: 0, help: false, ht: 0, blink: false });
+export function tickHelp(h, dt) {
+  h.t += dt;
+  if (!h.help) { if (h.miss < 2 && h.t < 40) return ''; h.help = true; h.ht = 0; h.blink = true; return 'draw'; }
+  h.ht += dt;
+  if (h.ht >= 3) return 'pick';
+  const b = Math.floor(h.ht * 2.5) % 2 === 0;
+  if (b === h.blink) return '';
+  h.blink = b;
+  return 'draw';
+}
 export function companionAway(E) { try { const N = E.api('npc'); const c = N.companion && N.companion(); if (c && c.want) N.companion({ with: false }); return !!(c && c.want); } catch { return false; } }
 export function companionBack(E, was) { if (was) { try { E.api('npc').companion({ with: true }); } catch { /* */ } } }
 
@@ -666,7 +680,7 @@ function readSeq(M, s, st, E) {
 const matchPaint = (st, E) => { const cv = st.overlay || (SET && SET.match); if (cv) cv.redraw((g, W, H) => drawMatch(g, E, W, H, st.m)); };
 function matchStart(M, s, st, E, k = 0) {
   st.phase = 'mini_match';
-  st.m = { k, sel: 1, shake: 0, held: {} };
+  st.m = { k, sel: 1, shake: 0, held: {}, h: newHelp() };
   lock(st, E);
   if (st.inside) {
     // בחדר: אותה מפה על המסך
@@ -691,12 +705,14 @@ function matchPick(M, s, st, E) {
   if (m.k >= 3) return false;
   if (p.id !== ANSWER[m.k]) {
     E.notify(p.wrong || 'קרוב, אבל לא זה. תקרא שוב את המשפט.', { ms: 3200, urgent: true });
+    if (m.h) m.h.miss++;
     m.shake = 0.5; sfx(E, 'click', 0.9);
     return true;
   }
   m.k++; sfx(E, 'click', 0.6);
   act(M, s, E, 'mark', 'map');
-  if (m.k >= 3) { m.done = 0; }
+  if (m.k >= 3) m.done = 0;
+  m.h = newHelp();
   matchPaint(st, E);
   M.dirty = true;
   return true;
@@ -708,6 +724,11 @@ function tickMatch(M, s, st, E, dt) {
     const on = keyDown(E, k);
     if (on && !m.held[k] && m.k < 3) { m.sel = (m.sel + d + PLACES.length) % PLACES.length; matchPaint(st, E); sfx(E, 'click', 0.25); }
     m.held[k] = on;
+  }
+  if (m.k < 3) {
+    const h = tickHelp(m.h, dt);
+    if (h === 'pick') { m.sel = PLACES.findIndex((p) => p.id === ANSWER[m.k]); matchPick(M, s, st, E); }
+    else if (h) matchPaint(st, E);
   }
   if (m.shake > 0 && SET && !st.inside) { m.shake = Math.max(0, m.shake - dt); SET.mapPage.position.x = LOG.x + Math.sin(m.shake * 55) * 0.025 * m.shake; }
   if (m.k >= 3) {
@@ -841,7 +862,7 @@ export const HANDLERS = {
         if (!st.inside) goInside(M, s, st, E);
         for (const id of got) st.got[id] = true;
         if (st.got.visitors_book) st.finished = true;
-        else if (st.got.logbook_read) { if (data.k < 3) matchStart(M, s, st, E, data.k | 0); else st.m = { k: 3, sel: 0, held: {} }; }
+        else if (st.got.logbook_read) { if (data.k < 3) matchStart(M, s, st, E, data.k | 0); else st.m = { k: 3, sel: 0, held: {}, done: 0 }; }
         return;
       }
       if (!SET) return;
