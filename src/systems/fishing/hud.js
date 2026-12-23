@@ -51,6 +51,7 @@ export function createHud(parent, { kgText }) {
       card.className = 'fh-card s' + c.size;
       const kids = [el('h4', '', c.name), el('div', 'sz', `${c.sizeName}${c.first ? ' · תפיסה ראשונה של המין' : ''}`), dl];
       if (c.record && !c.first) kids.push(el('div', 'rec', 'שיא אישי חדש!'));
+      if (c.value >= 600 || c.size === 3) kids.push(el('div', 'rec big', c.value >= 600 ? 'תפיסה ענקית! שווה כמו כמה משלוחים' : 'דג בגודל שיא!'));
       if (!c.keep) kids.push(el('div', 'note', 'תפוס ושחרר: מדדנו, צילמנו, והוא חוזר למים. המענק ממכון חקר הים.'));
       card.replaceChildren(...kids);
       void card.offsetWidth;

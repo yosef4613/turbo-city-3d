@@ -65,7 +65,7 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
     const f = p.dayFish;
     if (f && f.day === d && !f.caught && e.spot === f.spot && e.id === f.id && (e.len || 0) >= f.len * 0.95) {
       f.caught = true; p.dayfish += 1; flag('fish_dayfish');
-      const bonus = Math.round((e.value || 0) * cfg.dayFish.bonus);
+      const bonus = Math.min(cfg.dayFish.cap, Math.round((e.value || 0) * cfg.dayFish.bonus));
       pay(bonus, 'dayfish', e.id, nameOf(e.id), `תפסת את ${f.giant ? 'הדג הענק' : 'דג היום'}: ${nameOf(e.id)}!`, 6500);
     }
     const c = p.contest;
@@ -87,7 +87,8 @@ export function createRewards(ctx, { api, call, toast, data, cfg, list, S, clock
     const sp = byId.get(f.id), eng = F('engine');
     if (!sp) return fish;
     const len = f.len, kg = Math.round((eng ? eng.weightKg(f.id, len) : fish.kg) * 100) / 100;
-    const value = eng ? eng.valueOf(f.id, 3, len) : fish.value;
+    // valueOf — המחיר של המשחק הקודם; price — בשקלים של היום (market.js של 84)
+    const value = eng ? F('price', eng.valueOf(f.id, 3, len)) || fish.value : fish.value;
     return { ...fish, id: f.id, name: sp.name, len, kg, value, size: 3, sizeName: eng ? eng.SIZES[3] : fish.sizeName, keep: true };
   }
   const rentFactor = () => { const a = cfg.albums.find((q) => q.id === 'sea'); return has('sea') && a ? 1 - a.off : 1; };

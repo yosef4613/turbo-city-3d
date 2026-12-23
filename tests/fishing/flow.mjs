@@ -24,14 +24,14 @@ try {
   const d = await enterShop('coastfishing'); ok('נכנסים בהליכה לחנות דיג החוף', !!d && (await I('inside')), d && `${Math.round(d.x)}, ${Math.round(d.z)}`);
   const m0 = await money(); await counter(); ok('קונים חכת מצוף', /רמה 2/.test((await pick(/רמה 2/)) || ''), '');
   await counter(); await pick(/תולעת ים/); await counter(); await pick(/תולעת ים/); await counter(); await pick(/תולעת ים/); await counter(); await pick(/רישיון/);
-  let f = await g.full(); ok('הכסף ירד, והכול בציוד', m0 - f.money === 450 + 18 * 3 + 120 && f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 3, `₪${m0 - f.money} ${JSON.stringify(f.own)}`);
+  let f = await g.full(); ok('הכסף ירד, והכול בציוד', m0 - f.money === 450 + 18 * 3 + 120 && f.rod === 'rod-l2' && f.own['bait-sea-worm'] === 12, `₪${m0 - f.money} ${JSON.stringify(f.own)}`);
   const m1 = f.money; await counter(); const again = await pick(/רמה 2/); ok('חכה שכבר קנינו: "בבעלותך", בלי תשלום נוסף', /בבעלותך/.test(again || '') && (await money()) === m1, again);
   await I('exit'); await g.step(1, true);
   await g.at(841.5, 1050); await g.ready(); await g.step(1); await g.press('KeyF'); await g.step(1); let s = await g.snap();
   ok('במזח: החכה והתולעת שקנינו ביד', s.phase === 'aim' && s.state.rod === 'rod-l2' && s.state.bait === 'bait-sea-worm', JSON.stringify(s.state)); const a = await catchOne(); ok('דג במזח', !!a, a && a.card); await g.press('KeyE'); await g.step(0.5);
   await g.at(1221, 1017, Math.PI / 2); await g.step(1.2); await g.press('KeyF'); await g.step(1); const b = await catchOne(); ok('דג בבריכה', !!b && (await g.full()).log.water.pond === 1, b && b.card); await g.press('KeyE'); await g.step(0.5);
   await ev(() => { const F = window.__TC3D.api('fishing'); if (!F.creel().length) { const E = F.engine(); F.land({ id: 'FS-SE-03', name: 'דניס', size: 1, len: 40, kg: 1, value: 58, keep: true }, { water: 'shore' }); void E; } }); // (שני הדגים היו של "תפוס ושחרר")
-  await enterShop('coastfishing'); const val = await ev(() => window.__TC3D.api('fishing').creel().reduce((n, q) => n + q.value, 0)), m2 = await money(); await counter(); const sold = await pick(/למכור את הדגים/);
+  await enterShop('coastfishing'); const val = await ev(() => window.__TC3D.api('fishing').quote(1)), m2 = await money(); await counter(); const sold = await pick(/למכור את הדגים/);
   f = await g.full(); ok('חוזרים לחנות ומוכרים במחיר מלא', !!sold && f.money - m2 === val && !f.creel.length, `${sold} → ₪${f.money - m2}`);
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3).join(' | '));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); }

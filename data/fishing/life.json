@@ -130,9 +130,9 @@
   {
    "id": "fish-valuable",
    "name": "תפיסת הזהב",
-   "desc": "תפסת דג בשווי 300 ומעלה",
+   "desc": "תפסת דג בשווי 450 ומעלה",
    "stat": "bestValue",
-   "n": 300
+   "n": 450
   },
   {
    "id": "fish-master",

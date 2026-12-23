@@ -109,7 +109,7 @@ export default function create(K) {
     if (!sp) return empty();
     const L = sp.log;
     const row = (icon, label, value) => h('div', { class: 'fj-row' }, iconEl(icon, 18, K.tok['tc-blue']), h('span', { class: 'l', text: label }), h('span', { class: 'v', text: value }));
-    const price = (m, mult) => Math.max(8, Math.round(sp.value * mult * m));
+    const price = (m, mult) => { const v = Math.max(8, Math.round(sp.value * mult * m)); return F('price', v) || v; };
     return [
       h('div', { class: 'fj-big' + (L ? '' : ' none') }, fishCanvas(sp, 300, 140, { silhouette: !L })),
       h('div', { class: 'ph-card fj-rec' },
