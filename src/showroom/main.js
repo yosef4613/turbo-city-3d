@@ -11,6 +11,8 @@ import { mkInfo, BOATS, PALETTE, TYPES, CATS, CAT_NAMES, catOf } from '../system
 import { createStage } from './stage.js';
 import { createCar } from './car.js';
 import { setVehicleQuality } from '../systems/vehicles/materials.js';
+import { lookOf } from '../systems/vehicles/geo.js';
+import { createCockpit, cabinEye } from '../systems/vehicles/cockpit.js';
 
 const Q = new URLSearchParams(location.search);
 const host = document.getElementById('sr-view');
@@ -40,6 +42,8 @@ const S = {
 };
 if (!mkInfo(S.m)) S.m = 'sedan';
 let car = null;
+let pov = null; // מבט מכיסא הנהג (aimPov)
+const cockpit = createCockpit();
 const gallery = [];
 
 function defaultColor(type) {
@@ -48,6 +52,7 @@ function defaultColor(type) {
 }
 
 function rebuild() {
+  cockpit.off();
   if (car) { scene.remove(car.grp); car.dispose(); car = null; }
   if (!S.c) S.c = defaultColor(S.m);
   car = createCar(S.m, S.c, S.lod, stage.env());
@@ -182,14 +187,39 @@ stage.setTime(S.t);
 rebuild();
 aimView(S.v);
 
+// מבט מכיסא הנהג (set({pov}) — tests/vehicles/look/seat.mjs): אותה עין כמו cabinEye() ב-vehicles/index.js, ואותם FOV/near של המשחק.
+// "יוסף" ריק (yosef-root) ליד המושב — כמו במשחק: look.js מסתיר את צללית הנהג
+const yosefStub = new THREE.Object3D();
+yosefStub.name = 'yosef-root';
+yosefStub.position.set(0, -999, 0);
+scene.add(yosefStub);
+function aimPov(p) {
+  const was = pov;
+  cockpit.off();
+  pov = p || null;
+  if (!pov) {
+    if (was) { yosefStub.position.set(0, -999, 0); camera.fov = 38; camera.near = 0.1; camera.updateProjectionMatrix(); }
+    return;
+  }
+  const info = car.info, s = (lookOf(S.m) || {}).seat || [0, 0.5, 0];
+  const big = info.kind !== 'car' || info.h > 2.2;
+  yosefStub.position.set(s[0], s[1], s[2]);
+  const e = cabinEye(info, { x: s[0], y: Math.min(s[1] + (big ? 1.2 : 1.05), info.h - 0.12), z: s[2] + 0.1 }, S.lod ? null : car.detail.geometry);
+  camera.position.set(e.x + (p.dx || 0), e.y + (p.dy || 0), e.z + (p.back || 0));
+  camera.rotation.set(p.pitch != null ? p.pitch : -0.05, p.yaw || 0, 0, 'YXZ');
+  camera.fov = p.fov || 72; camera.near = p.near || 0.12;
+  camera.updateProjectionMatrix();
+}
+
 const clock = new THREE.Clock();
 let t = 0;
 function tick() {
   const dt = Math.min(0.1, clock.getDelta());
   t += dt;
   if (S.auto) { const a = dt * 0.25, p = camera.position.clone().sub(controls.target); p.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); camera.position.copy(controls.target).add(p); }
-  controls.update();
+  if (!pov) controls.update();
   if (car) car.update(t, lightState());
+  if (pov && car && !S.lod) cockpit.frame(car, { steer: pov.steer || 0, speed: (pov.kmh || 0) / 3.6, vmax: car.info.vmax, rpm: pov.rpm || 900, redline: 6600 });
   for (const g of gallery) g.update(t, lightState());
   stage.render(dt);
 }
@@ -209,6 +239,7 @@ window.__showroom = {
     if (need) rebuild();
     if (o.door != null) { S.door = o.door; car.setDoor(o.door); }
     if (o.t != null) { S.t = +o.t; stage.setTime(S.t); }
+    if ('pov' in o) aimPov(o.pov);
     if (o.v != null) { S.v = +o.v; aimView(S.v); }
     if (o.cam) { camera.position.set(o.cam[0], o.cam[1], o.cam[2]); controls.target.set(o.cam[3], o.cam[4], o.cam[5]); controls.update(); }
     ui.sync();
