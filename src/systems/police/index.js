@@ -41,6 +41,7 @@ export default function create() {
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
   let lastBustWarn = -99;
+  let chaseT = -99; // מתי עלה הכוכב הראשון — אין מעצר לפני bust.minAfter שנ' (יש זמן להבין ולהגיב)
   let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
   let informedUntil = -99; // עד מתי המשטרה יודעת איפה השחקן גם בלי לראות (דיווחים של אזרחים / משימה)
@@ -138,6 +139,7 @@ export default function create() {
         evade = 0;
         bust = 0;
         heliBackT = -99;
+        chaseT = t;
       }
     } else {
       heat = Math.min(heat, C.levels.heat[level] + (level ? 4 : 0));
@@ -452,7 +454,9 @@ export default function create() {
     if (u.role === 'patrol') {
       if (!u.goal || Math.hypot(u.goal.x - u.cur.x, u.goal.z - u.cur.z) < 25 || t - u.goalT > 45) {
         const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-        const n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        let n = net && net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+        // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
+        if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
         u.goalT = t;
       }
@@ -823,23 +827,59 @@ export default function create() {
   }
 
   // ---- עבירות רציפות: מהירות מופרזת ורמזור אדום (רק כשניידת רואה)
+  // הוגנות: הפעם הראשונה היא אזהרה (רמזור — עם קנס קטן; מהירות — כמה שניות להאט), וכוכב רק על חזרה
+  let junction = null; // הצומת המרומזר שמתקרבים אליו: {id, h — כיוון ההגעה, done}
+  let redWarnT = -999, speedWarnT = -999, speedT = 0;
+
+  // חצה קו עצירה באדום? נבדק פעם אחת, ברגע הכניסה לצומת ולפי הכיוון שממנו הגיע. קודם נבדק כל הזמן בתוך הצומת ולפי הכיוון
+  // הנוכחי — ומי שפנה בירוק (או שהרמזור התחלף מתחתיו) נחשב כמי שעבר באדום
+  function ranRed(P) {
+    const R = C.redLight;
+    let n = null, d = R.approach;
+    for (const q of signalNodes) {
+      if (Math.abs(q.x - P.x) > d || Math.abs(q.z - P.z) > d) continue;
+      const dq = Math.hypot(q.x - P.x, q.z - P.z);
+      if (dq < d) { d = dq; n = q; }
+    }
+    if (!n) { junction = null; return null; }
+    if (!junction || junction.id !== n.id) junction = { id: n.id, h: P.heading, done: d <= R.radius };
+    if (d > R.radius) {
+      // רק מי שמתקרב; אחרי הצומת (מתרחק) — מחכים לסיבוב הבא
+      if ((n.x - P.x) * Math.sin(P.heading) - (n.z - P.z) * Math.cos(P.heading) > 0) { junction.h = P.heading; junction.done = false; }
+      return null;
+    }
+    if (junction.done) return null;
+    junction.done = true;
+    // הזרוע שממנה הגיע = הפוך לכיוון הנסיעה
+    return P.kmh > R.minKmh && A('traffic').signal(n.raw, junction.h + Math.PI) === 'red' ? n : null;
+  }
+
   function continuousOffenses(P) {
-    if (P.mode !== 'drive' || !net) return;
-    const w = witnessed();
-    if (!w) return;
+    if (P.mode !== 'drive' || !net) { junction = null; return; }
+    const red = ranRed(P);
+    if (!witnessed()) return;
     const r = net.nearestRoad(P.x, P.z, 25);
     if (r) {
       const lim = r.edge.speed * 3.6;
       const over = Math.max(C.speeding.minKmh, lim * C.speeding.overLimit + C.speeding.plusKmh);
-      if (P.kmh > over) offense('speeding', P, { amount: C.offenses.speedingPerSec * (CHECK / 60), force: true });
-    }
-    if (P.kmh > C.redLight.minKmh) {
-      for (const n of signalNodes) {
-        if (Math.abs(n.x - P.x) > C.redLight.radius || Math.abs(n.z - P.z) > C.redLight.radius) continue;
-        if (Math.hypot(n.x - P.x, n.z - P.z) > C.redLight.radius) continue;
-        const st = A('traffic').signal(n.raw, P.heading + Math.PI); // הזרוע שממנה הגיע (החוצה מהצומת = הפוך לכיוון הנסיעה)
-        if (st === 'red' && cooled('red:' + n.id, C.redLight.cooldown)) offense('redLight', P, { force: true });
+      if (P.kmh > over) {
+        if (level === 0 && t - speedWarnT > C.speeding.memory) {
+          speedWarnT = t; speedT = 0;
+          A('ui').toast(`האט — ניידת רואה אותך (מותר ${Math.round(lim)} קמ"ש)`, { ms: 3200, kind: 'warn', icon: 'badge' });
+          emit('police:ticket', { kind: 'speeding', fine: 0 });
+        }
+        speedT += CHECK / 60;
+        if (level > 0 || speedT > C.speeding.warnSec) offense('speeding', P, { amount: C.offenses.speedingPerSec * (CHECK / 60), force: true });
       }
+    }
+    if (red && cooled('red:' + red.id, C.redLight.cooldown)) {
+      if (level === 0 && t - redWarnT > C.redLight.memory) {
+        const pay = Math.max(0, Math.round(Math.min(C.redLight.fine, (A('economy').money() || 0) * C.bust.maxShare)));
+        if (pay > 0) A('economy').spend(pay, 'police_fine');
+        A('ui').toast(`עברת באדום מול ניידת — אזהרה${pay ? ` וקנס ₪${fmt(pay)}` : ''}. בפעם הבאה: מרדף`, { ms: 4200, kind: 'warn', icon: 'badge' });
+        emit('police:ticket', { kind: 'redLight', fine: pay });
+      } else offense('redLight', P, { force: true });
+      redWarnT = t;
     }
   }
 
@@ -1148,7 +1188,7 @@ export default function create() {
       }
 
       // מעצר: השחקן עומד, ניידת צמודה ורואה אותו
-      if (level > 0 && enabled && t >= graceUntil) {
+      if (level > 0 && enabled && t >= graceUntil && t - chaseT >= C.bust.minAfter) {
         let near = false;
         if (Math.abs(P.speed) < C.bust.speed && lastSeen && t - lastSeen.t < 1) {
           for (const u of units.values()) {

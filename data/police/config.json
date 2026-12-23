@@ -29,8 +29,9 @@
     "witnessFactor": 2,
     "cooldown": 1.5
   },
-  "speeding": { "overLimit": 1.3, "plusKmh": 15, "minKmh": 70 },
-  "redLight": { "radius": 9, "minKmh": 25, "cooldown": 10 },
+  "_first": "הפעם הראשונה (כשאין מרדף) היא אזהרה: רמזור — קנס fine ובלי כוכב, מהירות — warnSec שניות להאט. memory: כמה שניות זוכרים את האזהרה; עבירה נוספת בזמן הזה — כוכב",
+  "speeding": { "overLimit": 1.3, "plusKmh": 15, "minKmh": 70, "warnSec": 5, "memory": 90 },
+  "redLight": { "radius": 12, "approach": 32, "minKmh": 25, "cooldown": 10, "memory": 120, "fine": 50 },
   "resist": { "perSec": 0.8, "maxLevel": 2, "minKmh": 30 },
   "heatDecay": 0.5,
   "_soft": "משטרה רכה במשימות הסיפור הראשונות: לכל היותר כוכב אחד, ובמקום מעצר — אזהרה וקנס קטן בלי כישלון. משימה שמזעיקה משטרה בעצמה (מרדף/בריחה) — לא רכה",
@@ -47,7 +48,7 @@
   "sightNight": 0.85,
   "fov": 150,
   "nearSense": 26,
-  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3, "reach": 30, "reachTime": 3, "trail": 0.32 },
+  "bust": { "speed": 2.2, "radius": 9, "time": 2.6, "footTime": 1.6, "release": 1.4, "teleport": true, "maxShare": 0.3, "reach": 30, "reachTime": 3, "trail": 0.32, "minAfter": 8 },
   "drive": {
     "vmaxFactor": 0.92,
     "catchUp": 120,
