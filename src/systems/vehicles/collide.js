@@ -198,7 +198,8 @@ export function collideStatic(v, statics, E, extra) {
   if (v.prevP) { mx = v.p.x - v.prevP.x; mz = v.p.z - v.prevP.z; step = Math.hypot(mx, mz); if (!(step > SWEEP && step < 4)) step = 0; }
   const R = Math.hypot(hw, hl) + 0.5 + step;
   const list = statics.near(ox - R, ox + R, oz - R, oz + R, _near);
-  if (extra) for (let i = 0; i < extra.length; i++) list.push(extra[i]);
+  // extra מכסה טווח גדול מהרכב (מטמון) — רק מה שבאמת בהישג הרכב בצעד הזה עובר לבדיקה היקרה (כל נקודות המתאר)
+  if (extra) for (let i = 0; i < extra.length; i++) { const P = extra[i]; if (P.maxX >= ox - R && P.minX <= ox + R && P.maxZ >= oz - R && P.minZ <= oz + R) list.push(P); }
   if (!list.length) return 0;
   const yb = v.p.y - s.comY;
   const sp = Math.hypot(v.vel.x, v.vel.z);
