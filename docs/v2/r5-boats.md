@@ -99,7 +99,7 @@
 | tests/sea/boats.mjs (מקשים אמיתיים) | 47/47 | הסופי |
 | smoke · check_build · no_compiles --scn boats (low) | 24/24 · עבר · 0 | הסופי |
 | vehicles · save · port | 64/64 · 51/51 · עבר | לפני ההקלה האחרונה ב-boats/fleet.js בלבד |
-| missions | 146/146 | לפני שני הדגמים הנוספים והמיזוג האחרון של int-21; רצה שוב |
+| missions | 146/146 | הסופי |
 | boats5 · fishing/boats_new · roads/clearance | עברו | לפני ההקלה האחרונה |
 | world/walkable | 19/20 | הנפילה (4 אזורים) זהה בדיוק גם ב-int-21 בלי הסירות |
 
