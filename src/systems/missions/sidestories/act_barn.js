@@ -126,7 +126,9 @@ function taxiFrame(dt) {
   if (TX.flat > 0.01) tiltModel(grp, 0.03 * TX.flat, -0.012 * TX.flat);
   if (TX.polish != null) { _ca.set(DUSTY).lerp(_cb.set(CLEAN), ease(TX.polish)); V.setColor(TX.vid, '#' + _ca.getHexString()); TX.color = ''; }
 }
-const taxiVid = () => { const V = CTX.api('vehicles'), l = V.list ? V.list() : []; for (const v of l) if (v.type === TYPE) return v.id; return null; };
+const taxiVid = () => { const V = CTX.api('vehicles'), l = V.list ? V.list() : []; let f = null; const pv = CTX.api('player').vehicle(); for (const v of l) if (v.type === TYPE) { if (v.id === pv || v.id === RUN.vid) return v.id; f = f || v.id; } return f; };
+// מונית אחת בלבד: מי שנטש אותה וקיבל אחת קרובה — הישנה נעלמת
+function onlyOne(vid) { const V = CTX.api('vehicles'), pv = CTX.api('player').vehicle(); RUN.vid = vid; for (const v of V.list()) if (v.type === TYPE && v.id !== vid && v.id !== pv) V.despawn(v.id); }
 const taxi = (M, E) => E.vehicle(M.vehicles[ROLE]);
 const carPt = (v, s, f, y = 0) => ({ x: v.x + Math.cos(v.heading) * s + fwdX(v.heading) * f, z: v.z + Math.sin(v.heading) * s + fwdZ(v.heading) * f, y: (Number.isFinite(v.y) ? v.y : 0) + y });
 
@@ -140,7 +142,7 @@ function barnLive(o, dt) {
   // הדלתות
   const dk = RUN.doorK != null ? RUN.doorK : open ? 1 : 0;
   if (dk !== o.dk) {
-    o.dk = dk; for (const d of o.doors) d.g.rotation.y = d.s * ease(dk) * 2.88;
+    o.dk = dk; for (const d of o.doors) d.g.rotation.y = -d.s * ease(dk) * 2.93;
     const C = CTX.api('city'), want = dk > 0.9 ? 'open' : dk > 0.05 ? 'none' : 'shut';
     if (want !== o.doorState) { for (const b of o.doorCols || []) { C.removeSolid(b); const i = o.cols.indexOf(b); if (i >= 0) o.cols.splice(i, 1); } o.doorCols = (want === 'shut' ? DOOR_SHUT : want === 'open' ? DOOR_OPEN : []).map((s) => C.addSolid(boxOf(s, o.base))).filter(Boolean); o.cols.push(...o.doorCols); o.doorState = want; }
   }
@@ -163,14 +165,21 @@ export const WORLD = {
     CTX = ctx;
     spot = createSpot(ctx, { key: 'barn', x: BARN.x, z: BARN.z, near: 360, far: 480, liveR: 110, parts: [(o) => { setup(o); parts[0](o); }, ...parts.slice(1)], live: barnLive });
   },
-  tick() { spot.tick(); const v = taxiVid(); if (v) { dress(v); taxiLook(); } else if (TX.o) undress(); },
+  tick() { spot.tick(); const v = taxiVid(); if (v) { dress(v); taxiLook(); } else if (TX.o) undress(); tidy(); },
   dispose() { if (spot) spot.dispose(); undress(); removeFx(FX); fxOn = false; },
 };
 
 // ---------- אלעזר (והאחרים): איפה עומדים ----------
+// מי שהסיפור הביא נשאר עומד עד שמתרחקים; אחר כך הסימנים בעולם (world.js) מעמידים אותו במקום הקבוע שלו
+const GUESTS = new Set();
+function tidy() {
+  if (RUN.step >= 0 || !GUESTS.size) return;
+  const N = K.npcOf({ api: CTX.api }), p = playerPos(); if (!N) return;
+  for (const id of GUESTS) { const g = N.get(id); if (!g) { GUESTS.delete(id); continue; } if ((g.rider && g.rider.vid === p.vid) || Math.hypot(g.x - p.x, g.z - p.z) < 45) continue; N.despawn(id); GUESTS.delete(id); }
+}
 function put(E, id, q) { // הולכים לשם; רחוק או תקוע — מופיעים שם
   const N = K.npcOf(E); if (!N || !q) return;
-  const g = N.get(id);
+  const g = N.get(id); GUESTS.add(id);
   if (g && g.rider) { if (g.rider.phase === 'in') { N.unride(id); N.spawn(id, { x: q.x, z: q.z, heading: q.h }); } return; }
   if (!g) { const look = N.lookOf(id); if (look) N.spawn(id, { x: q.x, z: q.z, heading: q.h, look }); return; }
   const d = Math.hypot(g.x - q.x, g.z - q.z);
@@ -405,10 +414,13 @@ const parkOf = (M) => { const c = M.def.steps.find((x) => x.type === 'choice'), 
 
 // ---------- הנסיעה: אלעזר לידך, המונית משתעלת, ופעם אחת נכבית באמצע ----------
 function ride(M, st, E, dt) {
+  GUESTS.add(EL);
   const N = K.npcOf(E), vid = M.vehicles[ROLE]; if (!N || !vid) return;
+  if (RUN.vid !== vid) onlyOne(vid);
+  const far = () => { const g = N.get(EL), v = E.vehicle(vid); return !g || !v || D(g, v) > 22; };
   if (!N.get(EL)) { const p = E.pos(); N.spawn(EL, { x: p.x + 1.5, z: p.z, heading: 0, look: N.lookOf(EL) }); }
   const r = N.riding(EL);
-  if (!r || r.vid !== vid) { N.board(EL, { vid, seat: ['front', 'rearR', 'rearL'], instant: (st.rideT || 0) > 1 }); st.rideT = 2; } else if (r.phase !== 'in') { st.rideT = (st.rideT || 0) + dt; if (st.rideT > 9) { N.board(EL, { vid, seat: ['front', 'rearR'], instant: true }); st.rideT = 2; } }
+  if (!r || r.vid !== vid) { N.board(EL, { vid, seat: ['front', 'rearR', 'rearL'], instant: (st.rideT || 0) > 1 || far() }); st.rideT = 2; } else if (r.phase !== 'in') { if (far()) st.rideT = 10; st.rideT = (st.rideT || 0) + dt; if (st.rideT > 9) { N.board(EL, { vid, seat: ['front', 'rearR'], instant: true }); st.rideT = 2; } }
 }
 function cough(M, s, st, E, dt, hard) {
   const V = E.api('vehicles'), vid = M.vehicles[ROLE], v = V.get(vid), p = E.pos(); if (!v || p.vid !== vid) return;
@@ -424,7 +436,7 @@ const drive1 = {
     const p = E.pos(), vid = M.vehicles[ROLE], V = E.api('vehicles'), v = V.get(vid), d = st.tg ? D(p, st.tg) : 1e9; if (!v || p.vid !== vid) return null;
     if (st.d0 == null) st.d0 = d;
     // האיש שמחכה למונית
-    if (s.waiter && !st.waiter && D(p, s.waiter) < 150) { st.waiter = 1; const N = K.npcOf(E), q = K.sidewalkNear(E, { ...s.waiter, approx: true }); if (N && q && !N.get('ss_ovadia')) { N.spawn('ss_ovadia', { x: q.x, z: q.z, heading: q.h, look: N.lookOf('ss_ovadia') }); st.wq = q; } }
+    if (s.waiter && !st.waiter && D(p, s.waiter) < 150) { st.waiter = 1; const N = K.npcOf(E), q = K.sidewalkNear(E, { ...s.waiter, approx: true }); if (N && q && !N.get('ss_ovadia')) { GUESTS.add('ss_ovadia'); N.spawn('ss_ovadia', { x: q.x, z: q.z, heading: q.h, look: N.lookOf('ss_ovadia') }); st.wq = q; } }
     if (st.waiter === 1 && st.wq && D(p, st.wq) < 60) { st.waiter = 2; const N = K.npcOf(E); N.wave('ss_ovadia', true); }
     if (st.waiter === 2 && st.wq) { const N = K.npcOf(E); if (N.get('ss_ovadia')) N.lookAt('ss_ovadia', p.x, null, p.z); }
     // נכבית
