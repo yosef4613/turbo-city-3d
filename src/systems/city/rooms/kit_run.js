@@ -90,6 +90,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     pay(price, why) { const ok = call('economy', 'spend', price, 'rooms:' + B.id + ':' + (why || '')); if (ok === false) { toast(`אין מספיק כסף — ₪${price}`, 'coin'); return false; } return true; },
     earn(sum, why) { call('economy', 'add', sum, 'rooms:' + B.id + ':' + (why || '')); },
     /** תפריט: options = [{label, run}] */
+    /** סוגר דף פתוח (civic_build.js · sheet) ומחזיר את השליטה; false — לא היה דף */
+    closeSheet() { if (!R._sheet) return false; R._sheet.close(); return true; },
     menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */
     say(P, text, sec = 3.6) { if (typeof P === 'string') P = people.get(P); if (P) { P.anim.talk(true); P.talkT = sec; P.faceT = { x: st.x, z: st.z }; } toast((P && P.d.name ? P.d.name + ': ' : '') + text, 'talk', sec * 1000); },
