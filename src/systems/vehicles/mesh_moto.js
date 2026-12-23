@@ -25,19 +25,16 @@ const amber = (sx) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL 
 const PLATE_R = { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR };
 const SX = [-1, 1], BLUE = fx('#1f4fa8');
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const _a = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-// גליל בין שתי נקודות (צינור ישר)
+// גליל בין שתי נקודות (צינור ישר, עם מכסים)
+const TREF = [[1, 0, 0], [0, 1, 0]];
 function tube(B, p0, p1, r, a, seg = 8, r1 = r) {
-  _a.set(p0[0], p0[1], p0[2]); _b.set(p1[0], p1[1], p1[2]);
-  const len = _a.distanceTo(_b);
-  if (len < 1e-4) return;
-  const dir = _b.clone().sub(_a).normalize();
-  _q.setFromUnitVectors(_up, dir);
-  _m.compose(_a.clone().add(_b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
-  B.addGeom(new THREE.CylinderGeometry(r1, r, len, seg, 1, false), _m, a);
+  const dx = Math.abs(p1[0] - p0[0]), l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+  if (l < 1e-4) return;
+  B.sweep([p0, p1], [r, r1], a, { seg, cap0: 'flat', cap1: 'flat', ref: TREF[dx > l * 0.8 ? 1 : 0] });
 }
 function ell(B, c, rx, ry, rz, a, su = 12, sv = 8, rotX = 0, part = null) {
   _m.compose(_a.set(c[0], c[1], c[2]), _q.setFromEuler(new THREE.Euler(rotX, 0, 0)), _s.set(rx, ry, rz));
@@ -152,7 +149,7 @@ function joint(a, b, l1, l2, pole) {
 function rider(B, o, lod) {
   const R = (c, k = 1, mr) => ({ c: lin(c).map((q) => q * k), m: 0, mr: mr || [0, 0.7], g: 3 });
   const J = o.col.jacket, jacket = R(J), jackD = R(J, 0.55), trim = R(o.col.trim || '#d8dade'), pants = R(o.col.pants), pantD = R(o.col.pants, 0.6);
-  const helmet = R(o.col.helmet), visor = R('#0c1016'), glove = R('#2a2b2e'), boot = R(o.col.shoe || '#26272a'), sole = R('#0e0f10'), skin = R('#d9a47c');
+  const helmet = R(o.col.helmet), visor = R('#465361'), glove = R('#2a2b2e'), boot = R(o.col.shoe || '#26272a'), sole = R('#0e0f10'), skin = R('#d9a47c');
   const n1 = lod ? 5 : 9, n2 = lod ? 7 : 12;
   const [hy, hz] = o.hip, lean = o.lean, S = Math.sin(lean), C = Math.cos(lean);
   // עמוד השדרה: מהאגן, גב תחתון מעט קמור לאחור, חזה וכתפיים (t — לאורך הגו, b — לאחור)
@@ -171,7 +168,7 @@ function rider(B, o, lod) {
   if (o.open) {
     // קסדת אופניים: פנים, זקן קצר, וקסדה עם פתחי אוורור
     ell(B, [0, hd[1] - 0.02, hd[2]], 0.082, 0.115, 0.1, skin, n1, lod ? 6 : 8);
-    ell(B, [0, hd[1] - 0.068, hd[2] - 0.018], 0.072, 0.066, 0.088, R('#3a2a20'), n1, 6);
+    ell(B, [0, hd[1] - 0.074, hd[2] - 0.016], 0.07, 0.056, 0.084, R('#7d5a40'), n1, 6);
     if (!lod) { ell(B, [0, hd[1] - 0.022, hd[2] - 0.1], 0.014, 0.022, 0.018, skin, 6, 4); for (const s of SX) ell(B, [s * 0.032, hd[1] + 0.004, hd[2] - 0.09], 0.012, 0.008, 0.01, visor, 5, 4); }
     ell(B, [0, hd[1] + 0.018, hd[2] + 0.012], 0.112, 0.108, 0.145, helmet, n2, lod ? 5 : 8, -0.12, [0, Math.PI * 2, 0, Math.PI * 0.5]);
     ell(B, [0, hd[1] + 0.018, hd[2] + 0.012], 0.108, 0.02, 0.141, visor, n2, 4, -0.12, [0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]);
@@ -657,7 +654,7 @@ function atv(X) {
     const bb = [[-0.2, r + 0.02, zF - 0.1], [-0.22, r + 0.03, zF - 0.37], [-0.2, r + 0.22, zF - 0.415], [0.2, r + 0.22, zF - 0.415], [0.22, r + 0.03, zF - 0.37], [0.2, r + 0.02, zF - 0.1]];
     D.sweep(bb, bb.map(() => 0.0165), M.black, { seg: lod ? 5 : 8, ref: [0, 1, 0] });
     tube(D, [-0.21, r + 0.12, zF - 0.393], [0.21, r + 0.12, zF - 0.393], 0.013, M.black, 6);
-    D.cbox(0, r + 0.05, zF - 0.32, 0.26, 0.012, 0.16, 0.004, M.alu, { rx: -0.6 });
+    D.cbox(0, r + 0.05, zF - 0.32, 0.26, 0.012, 0.16, 0.004, M.frame, { rx: -0.6 });
   }
   const pz = bz + 0.02, py = fy - 0.14;
   D.cbox(0, py + 0.02, pz - 0.02, 0.21, 0.19, 0.012, 0.004, M.black);

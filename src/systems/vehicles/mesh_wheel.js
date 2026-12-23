@@ -44,7 +44,7 @@ const FIN = {
   silver: M('#cdd2d7', 0.72, 0.3), silverD: M('#7c8187', 0.7, 0.42),
   hyper: M('#cfd5db', 0.7, 0.3), hyperD: M('#50555b', 0.8, 0.36),
   mach: M('#e2e6ea', 0.85, 0.27), // משטח מכורסם (מבריק; לא מראה — בלילה בלי "טבעת" זוהרת)
-  graph: M('#7d838b', 0.75, 0.3), graphD: M('#1d1f22', 0.6, 0.42),
+  graph: M('#969da5', 0.7, 0.3), graphD: M('#1d1f22', 0.6, 0.42),
   gun: M('#8e949a', 0.8, 0.34), gunD: M('#34383c', 0.7, 0.45),
   black: M('#141619', 0.3, 0.3),
   white: M('#ece7da', 0.05, 0.36),
@@ -372,7 +372,7 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
     for (let k = 0; k < nb; k++) {
       const a0 = (k / nb) * TAU, S = [];
       for (let s = 0; s <= steps; s++) {
-        const t = s / steps, rho = rIn * (0.2 + 0.79 * t), ang = a0 + 0.5 * t * t, w = rIn * (0.05 + 0.2 * t) / rho, x = X(rho) + up * (1 - 0.35 * t);
+        const t = s / steps, rho = rIn * (0.2 + 0.79 * t), ang = a0 + 0.36 * t, w = rIn * (0.05 + 0.2 * t) / rho, x = X(rho) + up * (1 - 0.35 * t);
         S.push([P3(x, rho, ang - w), P3(x, rho, ang + w * 0.55), P3(x - up, rho, ang - w - 0.012 / rho), P3(x - up, rho, ang + w * 0.55 + 0.004 / rho)]);
       }
       for (let s = 0; s < steps; s++) {
@@ -440,7 +440,7 @@ function cover(B, st, r, rimR, xl, h, seg, lv) {
   if (kind === 'truck') {
     // הטבור הבולט (כמו גלגל קדמי של משאית): צווארון, גליל ומכסה עם שפה
     const R = rl - rn * 1.75;
-    if (lv === 0) lathe(B, [[R, xc], [R * 0.92, xc + 0.05], [R * 0.7, xc + 0.06], [0, xc + 0.064]], 14, [ao(MET.hat, 0.45, 1.1), MET.chrome, sh(MET.nut, 0.8)], new Set([1, 2]));
+    if (lv === 0) lathe(B, [[R, xc], [R * 0.92, xc + 0.05], [R * 0.7, xc + 0.06], [0, xc + 0.064]], 14, [ao(MET.hat, 0.45, 1.1), sh(MET.nut, 0.6), sh(MET.nut, 0.85)], new Set([1, 2]));
     else lathe(B, [[R, xc], [R * 0.8, xc + 0.06], [0, xc + 0.065]], 8, [MET.hat, FIN.truck]);
   } else {
     // ואן: מכסה מרכזי שחור
