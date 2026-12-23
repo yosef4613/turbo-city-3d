@@ -70,7 +70,8 @@ function bez(a, c, b, n) {
  * מכין את רשת הכבישים: פרופיל לכל קשת, החיתוכים בצמתים, דגימות לאורך כל קשת.
  * env: { H, district(x,z) → id, deckY(edge, s) | null, isWater }
  */
-export function prepareRoads(world, env) {
+export function prepareRoads(world, env) { return drain(prepareRoadsSteps(world, env)); }
+export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאות הארוכות
   const R = world.roads;
   const classes = R.classes || {};
   const nodes = R.nodes, edges = R.edges;
@@ -126,6 +127,7 @@ export function prepareRoads(world, env) {
     // והרכב צללו לתוכו (הטיילת לאורך הנהר, רחובות המרינה). כמו גישה: עותק עם bridge:true ו-bridgeType 'quay' — הסיפון בגובה
     // היבשה (bridges.js), קיר רציף עד המים ומעקה בצד המים. הנתונים של העולם לא משתנים.
     for (const q of E) {
+      yield;
       if (q.e.bridge || q.race || q.L < 4) continue;
       const half = q.hw + Math.max(q.sw, 0.6);
       let wetPts = 0;
@@ -343,6 +345,7 @@ export function prepareRoads(world, env) {
   const sideW = (q) => (q.sw > 0 ? q.sw : q.shoulder ? 1.6 : 0.6);
   for (const j of J) {
     if (j.type !== 'end') continue;
+    yield;
     const it = j.list[0], q = E[it.ei];
     const own = q.hw + q.sw;
     const near = [];
@@ -373,6 +376,7 @@ export function prepareRoads(world, env) {
   }
   // דגימה של כל רצועה: נקודות כל ≤6 מ' בין החיתוכים
   for (const q of E) {
+    yield;
     const s0 = q.trimA, s1 = q.L - q.trimB;
     if (s1 - s0 < 0.5) { q.samples = []; continue; }
     const ss = [s0];
@@ -442,6 +446,7 @@ export function prepareRoads(world, env) {
   for (const q of E) {
     const S = q.samples;
     if (!S || S.length < 3) continue;
+    yield;
     const hw = q.hw, offs = [-0.5 * hw, 0, 0.5 * hw];
     const H0 = (x, z) => { const h = env.H(x, z); return Number.isFinite(h) ? h : 0; };
     const row = S.map((p, i) => {
@@ -499,6 +504,7 @@ export function prepareRoads(world, env) {
   }
   for (const q of E) {
     if (!q.struct || !q.samples || q.samples.length < 2) continue;
+    yield;
     // הפיזיקה (heightOnRoad) מקבלת דגימות צפופות (כל 2 מ') של פרופיל הסיפון — קו שבור כל 6 מ' היה "מכה" קטנה בכל דגימה;
     // הציור נשאר עם q.draw (ההפרש בין הקו השבור לעקומה — פחות מ-2 ס"מ)
     const dense = [];

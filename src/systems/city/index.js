@@ -9,7 +9,7 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo, triMaxEdge2 } from './geo.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
-import { prepareRoads, buildRoadsSteps } from './roads.js';
+import { prepareRoadsSteps, buildRoadsSteps } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
 import { buildBuildingsSteps } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
@@ -19,6 +19,7 @@ import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
 import { sliced, breathe } from '../../shared/slice.js';
+import { textureSteps } from '../../core/interior_loader.js';
 
 const TILE = 500;
 const CELL = 50;
@@ -1146,7 +1147,8 @@ export default function create() {
       const deckY = makeDeckFn(world, H);
       const T = [performance.now()];
       const mark = () => T.push(performance.now());
-      net = prepareRoads(world, { H, district: districtAt, deckY });
+      await breathe();
+      net = await sliced(prepareRoadsSteps(world, { H, district: districtAt, deckY }));
       mark();
       indexRoads();
       const roadDist = (x, z) => { const b = nearestSeg(x, z, 60); return b ? { dist: Math.max(0, b.d - b.seg.hw), x: b.x, z: b.z } : null; };
@@ -1173,6 +1175,10 @@ export default function create() {
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
       // (r4-load) הבנייה בחתיכות (shared/slice.js) — מסך הטעינה זז בין השלבים; אותו סדר ואותה תוצאה
       await breathe();
+      // הלוגואים מתחילים להיטען ולהיצייר (ב-Worker) כבר עכשיו, במקביל לבנייה; השלטים עצמם — בסוף (paintSigns)
+      const logosP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js'])
+        .then(() => sliced(brands.wantLogos(new Set([...brands.shopMap().values()].map((r) => r.brand)), new Set(((world.props && world.props.billboards) || []).map(brands.brandForBillboard)))));
+      logosP.catch(() => {});
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       mark();
       await breathe();
@@ -1229,12 +1235,16 @@ export default function create() {
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
-      // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
-      brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
-        if (props.signAtlas) props.signAtlas.refresh();
-        if (props.bbAtlas) props.bbAtlas.refresh();
-        if (lm && lm.onBrands) lm.onBrands();
-      }).catch((e) => ctx.warn('המותגים לא נטענו', e && e.message));
+      // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
+      brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
+        .then(brands.logosSettled)
+        .then(async () => {
+          if (lm && lm.onBrands) { lm.onBrands(); await breathe(); }
+          await sliced(props.paintSigns(), 20);
+          const gl = ctx.api('render').renderer(), tex = props.signTex();
+          if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
+          brands.releaseLogos();
+        }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },
     // מסך הטעינה (core/systems.prewarmAll): קבצי המותגים, ולוגואי שדה התעופה כשמתחילים ליד הטרמינל — נטענים, מצוירים

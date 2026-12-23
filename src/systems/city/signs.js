@@ -34,7 +34,9 @@ export function signGeometry(P, N, UV, EM) {
   return g;
 }
 
-const W = 2048;
+// הרוחב: שני תאים של 1024 והמרווחים (2 פיקסלים) בשורה אחת. (r4-load: ב-2048 נכנס רק אחד — האטלס היה בגובה 10656, מעל
+// המותר בחלק מהכרטיסים, ו-three הקטין אותו — שלטים מטושטשים)
+const W = 2052;
 export class SignBoard {
   constructor() {
     this.cells = []; // { w, h, s (קנה מידה באטלס), draw, x, y, pw, ph }
@@ -42,6 +44,7 @@ export class SignBoard {
     this.mesh = null; this.canvas = null; this.tex = null;
   }
   // תא באטלס: w×h (פיקסלים של הציור), draw(g, w, h); maxW — רוחב מרבי באטלס (הקטנה)
+  // draw = null — תא שמצויר בחלקים אחרי finish (paint)
   cell(w, h, draw, maxW = 1024) {
     const s = Math.min(1, maxW / w);
     this.cells.push({ w, h, s, draw, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
@@ -108,13 +111,16 @@ export class SignBoard {
     for (const it of this.items) { if (it.hidden) this.hide(it); it.geo = null; }
     return this.mesh;
   }
-  draw(i) {
+  draw(i) { if (this.cells[i].draw) this.within(i, this.cells[i].draw); }
+  // ציור חלק מתא, מעל מה שכבר יש בו (העלאה לכרטיס — כשהקורא מסמן tex.needsUpdate)
+  paint(i, fn) { if (this.canvas) this.within(i, fn, false); }
+  within(i, fn, clear = true) {
     const c = this.cells[i], g = this.canvas.getContext('2d');
     g.save();
     g.beginPath(); g.rect(c.x, c.y, c.pw, c.ph); g.clip();
-    g.clearRect(c.x, c.y, c.pw, c.ph);
+    if (clear) g.clearRect(c.x, c.y, c.pw, c.ph);
     g.translate(c.x, c.y); g.scale(c.pw / c.w, c.ph / c.h);
-    try { c.draw(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
+    try { fn(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
     g.restore();
   }
   // ציור מחדש של תא (למשל אחרי טעינת המותגים) — העלאה של האטלס בפריים הבא
