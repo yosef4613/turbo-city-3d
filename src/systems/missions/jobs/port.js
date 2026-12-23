@@ -295,15 +295,17 @@ const crane = {
     const sh = PORT.shift;
     // עגורן הרציף — כשיש אונייה עם מספיק מכולות וזמן; אחרת מנוף החצר (ולסירוגין, כשאפשר)
     const force = (typeof window !== 'undefined' && window.__TC3D_SHIFT && window.__TC3D_SHIFT.force) || null;
-    const k = force === 'rtg' ? -1 : sh.bestSts(LIFTS);
+    const k = force === 'rtg' ? -1 : sh.bestSts(2);
     st.C = k >= 0 && (force === 'sts' || (M.def.shiftN || 0) % 2 === 1) ? sh.crane('sts', k) : sh.crane('rtg', sh.nearRtg(E.pos().z));
+    st.goal = LIFTS;
+    if (st.C.kind === 'sts') { st.goal = Math.min(LIFTS, st.C.left()); st.C.hold(true); } // המכולות של העגורן הזה מחכות לשחקן
     st.n = 0; st.T = TIME.crane; st.dist = 500; st.sub = 'walk'; st.view = 0; st.armed = true;
   },
   tick(M, s, st, E, dt) {
     const C = st.C, p = E.pos(), I = E.input, L = C.ladder();
     if (st.sub === 'walk') {
       const d = p.mode === 'foot' ? D(p, L) : 1e9;
-      C.hold(d < 14);
+      C.hold(d < 14 || (C.kind === 'sts' && !st.been));
       const near = d < 3.2;
       if (near !== st.near) { st.near = near; E.stepChanged(M); }
       if (d > 2.6) st.armed = true;
@@ -327,10 +329,10 @@ const crane = {
     const q = C.state();
     if (C.kind === 'sts' && !C.c.cargo && !q.job && !C.left()) { // האונייה יצאה או התרוקנה
       if (st.n > 0) { E.notify('אין עוד מכולות לעגורן הזה — המשמרת נסגרת', { kind: 'info' }); return 'done'; }
-      crane.down(M, st, E); st.C = PORT.shift.crane('rtg', PORT.shift.nearRtg(E.pos().z)); E.notify('האונייה יוצאת — עוברים למנוף החצר', { kind: 'warn' }); E.stepChanged(M); return null;
+      crane.down(M, st, E); st.C = PORT.shift.crane('rtg', PORT.shift.nearRtg(E.pos().z)); st.goal = LIFTS; E.notify('האונייה יוצאת — עוברים למנוף החצר', { kind: 'warn' }); E.stepChanged(M); return null;
     }
     crane.panel(st, q);
-    if (st.n >= LIFTS) { st.w += dt; if (st.w > 1.1) return 'done'; }
+    if (st.n >= st.goal) { st.w += dt; if (st.w > 1.1) return 'done'; }
     return null;
   },
   climb(M, st, E, L) {
@@ -345,7 +347,7 @@ const crane = {
   cab(M, st, E) {
     const P = E.api('player');
     P.puppet(null); P.setHidden(true);
-    st.C.take(); st.sub = 'cab'; st.w = 0; st.cut = null; st.inCab = true;
+    st.C.take(); st.been = true; st.sub = 'cab'; st.w = 0; st.cut = null; st.inCab = true;
     crane.camera(st, E);
     try { E.api('ui').fade(false, 450); } catch { /* */ }
     E.stepChanged(M);
@@ -368,13 +370,13 @@ const crane = {
   },
   panel(st, q) {
     const j = q.job;
-    const status = st.n >= LIFTS ? 'סיימת — יורדים' : !j ? 'מחכים להזמנה הבאה…' : q.ok ? (q.cargo ? 'F — שחרר' : 'F — נעל') : !q.ready ? (q.cargo ? 'מחכים שהרכב ייעמד מתחת' : 'מחכים') : !q.al ? 'יישר מעל הסימון' : `הורד עוד ${Math.max(0, q.dy).toFixed(1)} מ׳`;
-    cranePanel({ title: st.C.kind === 'rtg' ? `מנוף חצר ${st.C.k + 1}` : `עגורן רציף ${st.C.k + 1}`, side: `${st.n}/${LIFTS}`, num: j ? j.num + (j.twin ? ' ×2' : '') : '', hex: j ? COLORS[j.ci] : '', line: j ? (q.cargo ? `על התופסן · ${j.to}` : `${j.from} · ${j.to}`) : 'התור ריק', wide: st.C.kind === 'sts', f: q.f || 0, r: q.r || 0, dy: q.dy || 0, max: st.C.kind === 'sts' ? 26 : 12, al: q.al, ok: q.ok, wait: q.wait, status });
+    const status = st.n >= st.goal ? 'סיימת — יורדים' : !j ? 'מחכים להזמנה הבאה…' : q.ok ? (q.cargo ? 'F — שחרר' : 'F — נעל') : !q.ready ? (q.cargo ? 'מחכים שהרכב ייעמד מתחת' : 'מחכים') : !q.al ? 'יישר מעל הסימון' : `הורד עוד ${Math.max(0, q.dy).toFixed(1)} מ׳`;
+    cranePanel({ title: st.C.kind === 'rtg' ? `מנוף חצר ${st.C.k + 1}` : `עגורן רציף ${st.C.k + 1}`, side: `${st.n}/${st.goal}`, num: j ? j.num + (j.twin ? ' ×2' : '') : '', hex: j ? COLORS[j.ci] : '', line: j ? (q.cargo ? `על התופסן · ${j.to}` : `${j.from} · ${j.to}`) : 'התור ריק', wide: st.C.kind === 'sts', f: q.f || 0, r: q.r || 0, dy: q.dy || 0, max: st.C.kind === 'sts' ? 26 : 12, al: q.al, ok: q.ok, wait: q.wait, status });
   },
   interact(M, s, st, E) {
     if (st.sub !== 'cab') return false;
     const r = st.C.act();
-    if (r === 'release') { st.n++; st.w = 0; E.play('ding'); E.flash(`הרמה ${st.n} מתוך ${LIFTS} ✓`, 1500, 'ok'); E.stepChanged(M); } else if (r === 'lock') { E.flash('נעול — אפשר להרים', 1300, 'ok'); E.stepChanged(M); } else if (r !== 'none') E.flash({ align: 'התופסן לא מיושר — הזז עד שהסימון ירוק', low: 'הורד עד הסוף ואז F', wait: 'מחכים שהרכב ייעמד מתחת' }[r], 1300, 'warn');
+    if (r === 'release') { st.n++; st.w = 0; E.play('ding'); E.flash(`הרמה ${st.n} מתוך ${st.goal} ✓`, 1500, 'ok'); E.stepChanged(M); } else if (r === 'lock') { E.flash('נעול — אפשר להרים', 1300, 'ok'); E.stepChanged(M); } else if (r !== 'none') E.flash({ align: 'התופסן לא מיושר — הזז עד שהסימון ירוק', low: 'הורד עד הסוף ואז F', wait: 'מחכים שהרכב ייעמד מתחת' }[r], 1300, 'warn');
     return true;
   },
   target(M, s, st) {
@@ -385,8 +387,9 @@ const crane = {
     if (st.sub === 'walk') return st.near ? 'עלה בסולם — לך אליו, או E' : `לך אל הסולם של ${st.C.kind === 'rtg' ? 'מנוף החצר הצהוב' : 'עגורן הרציף'}`;
     if (st.sub === 'climb') return 'עולים לתא';
     const j = st.C.c.job, q = j && j.txt;
-    if (!q) return `הרמה ${Math.min(LIFTS, st.n + 1)} מתוך ${LIFTS} · מחכים להזמנה`;
-    return `הרמה ${Math.min(LIFTS, st.n + 1)} מתוך ${LIFTS} · ${st.C.c.cargo ? `הנח את ${LTR(q.num)} ${q.to}` : `קח את ${LTR(q.num)} ${q.from}`}`;
+    const nn = `הרמה ${Math.min(st.goal, st.n + 1)} מתוך ${st.goal}`;
+    if (!q) return st.n >= st.goal ? 'סיימת — יורדים מהמנוף' : nn + ' · מחכים להזמנה';
+    return `${nn} · ${st.C.c.cargo ? `הנח את ${LTR(q.num)} ${q.to}` : `קח את ${LTR(q.num)} ${q.from}`}`;
   },
   keys: (M, s, st) => (st.sub === 'cab' ? [['F', st.C.c.cargo ? 'שחרור המכולה' : 'נעילה על המכולה', true], ['↑ ↓', st.C.kind === 'rtg' ? 'נסיעת המנוף' : 'העגלה: לים / ליבשה'], ['← →', st.C.kind === 'rtg' ? 'העגלה' : 'נסיעת העגורן'], ['Shift', 'הרמה'], ['רווח', 'הורדה'], ['C', 'החלפת מבט'], ['E', 'ירידה מהתא']] : [['E', 'עלייה בסולם', !!st.near], ['W A S D', 'הליכה'], ['Shift', 'ריצה']]),
   result: (M, s, st) => ({ dmg: Math.min(30, st.C.bumps() * 4) }),
@@ -394,7 +397,7 @@ const crane = {
     if (st.sub === 'walk') { st.C.hold(false); return; }
     crane.down(M, st, E, true);
   },
-  debug: (st) => ({ ...st.C.snapshot(), kind: 'crane', craneKind: st.C.kind, sub: st.sub, n: st.n, view: st.view, ladder: st.C.ladder(), state: st.C.state() }),
+  debug: (st) => ({ ...st.C.snapshot(), kind: 'crane', craneKind: st.C.kind, sub: st.sub, n: st.n, goal: st.goal, view: st.view, ladder: st.C.ladder(), state: st.C.state() }),
 };
 const KIND = { haul, count, fork, crane };
 
@@ -479,6 +482,6 @@ export const port = {
 if (typeof window !== 'undefined' && typeof location !== 'undefined' && /[?&]test\b/.test(location.search)) {
   const f = window.__TC3D_SHIFT = () => (last && last.st ? { kind: last.st.kind, phase: last.st.phase, desk: last.st.desk, gone: !!last.st.gone, ...(last.st.kind ? KIND[last.st.kind].debug(last.st) : {}) } : null);
   f.force = null; // 'rtg' | 'sts' — איזה מנוף במשמרת המנוף
-  f.sts = () => PORT.shift.bestSts(LIFTS);
+  f.sts = () => PORT.shift.bestSts(2);
   window.__TC3D_PORT = () => PORT.shift && PORT.shift.sim;
 }

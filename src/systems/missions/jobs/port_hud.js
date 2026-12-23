@@ -1,6 +1,6 @@
-// הלוח של משמרות הנמל (jobs/port.js): רשימת המכולות לספירה, ומד היישור של המנוף — כרטיס אחד מימין, מתחת לארנק.
+// הלוח של משמרות הנמל (jobs/port.js): רשימת המכולות לספירה, ומד היישור של המנוף — כרטיס אחד מימין, מתחת להודעות.
 // DOM קטן; נוגעים בו רק כשהתוכן השתנה.
-const CSS = `.tc-port{position:fixed;right:12px;top:148px;width:238px;z-index:24;direction:rtl;box-sizing:border-box;font-family:var(--tc-font,"Rubik","Assistant","Heebo",Arial,sans-serif);color:#f3f1ea;background:rgba(14,18,24,.8);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;pointer-events:none}
+const CSS = `.tc-port{position:fixed;right:12px;top:262px;width:238px;z-index:24;direction:rtl;box-sizing:border-box;font-family:var(--tc-font,"Rubik","Assistant","Heebo",Arial,sans-serif);color:#f3f1ea;background:rgba(14,18,24,.8);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;pointer-events:none}
 .tcui[data-hud='cine']~.tc-port{display:none}
 .tc-port h4{margin:0 0 7px;font-size:14px;font-weight:700;display:flex;justify-content:space-between}.tc-port h4 span{opacity:.75;font-weight:500}
 .tc-port .r{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:15px;font-weight:600}.tc-port .r i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.35);flex:none}

@@ -253,11 +253,14 @@ export function createShift({ ctx, sim, road, groundAt }) {
     const lim = kind === 'rtg' ? { a0: bayZ(c.zone[0]) - 3.4, a1: bayZ(c.zone[1]) + 3.4, b0: 1221.6, b1: 1242.4 } : { a0: c.z0 - 6, a1: c.z0 + 6, b0: 1166, b1: 1217 };
     const railY = kind === 'rtg' ? sim.gy + RTG.h : c.y0 + 30;
     const half = () => lenOf(c.cargo || (c.job && c.job.u)) / 2;
-    const from = (u) => { const s = u.stage; return s === 'tractor' ? 'מהגורר' : s === 'ship' ? 'מהאונייה' : 'מהערימה'; };
     const bayOf = (z) => Math.round((z - BAY_Z) / BAY_D) + 1;
-    function label(j) {
-      const u = j.u, b = u.boxes[0], P = j.from(), src = from(u);
-      j.txt = { num: b.num, ci: b.ci, twin: u.boxes.length > 1, from: src === 'מהערימה' ? `${src}, מפרץ ${bayOf(P.a)}` : src, to: j.own ? `למפרץ ${bayOf(j.to().a)}` : src === 'מהגורר' ? `לערימה, מפרץ ${bayOf(j.to().a)}` : src === 'מהאונייה' ? 'לגורר שמתחת' : j.tr ? 'לגורר' : 'למשאית' };
+    function label(j) { // j.out — מהערימה לגורר; j.tr בלי out — מהגורר לערימה; בלי גורר — למשאית כביש; own — סידור
+      const b = j.u.boxes[0], held = c.cargo === j.u, bay = (P) => `מפרץ ${bayOf(P.a)}`;
+      j.txt = {
+        num: b.num, ci: b.ci, twin: j.u.boxes.length > 1,
+        from: kind === 'sts' ? 'מהאונייה' : j.tr && !j.out ? 'מהגורר' : held ? 'מהערימה' : `מהערימה, ${bay(j.from())}`,
+        to: j.own ? `לערימה, ${bay(j.to())}` : kind === 'sts' ? 'לגורר שמתחת' : j.tr ? (j.out ? 'לגורר' : `לערימה, ${bay(j.to())}`) : 'למשאית',
+      };
     }
     function restack() { // סידור הערימה: מכולה עליונה למפרץ נמוך יותר — כדי לפנות את מי שמתחתיה
       let best = null, bs = -1e9;
@@ -387,7 +390,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
   }
   function bestSts(need) {
     const sh = S.ship && S.ship.docked && S.ship.sh, ph = sh && sh.phases && sh.phases[sh.ph];
-    if (!ph || ph.t - sh.t < 50 + need * 65) return -1;
+    if (!ph || ph.t - sh.t < 110 + need * 55) return -1; // 50 שנ' לפני היציאה העגורנים עוצרים
     let best = -1, bn = need - 1;
     for (let k = 0; k < sim.sts.length; k++) { const n = shipLeft(sim.sts[k]); if (n > bn) { bn = n; best = k; } }
     return best;
