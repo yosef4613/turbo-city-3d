@@ -716,7 +716,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
-  let port = null;
+  let port = null, fleetN = 0, fleetT = 0;
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
 
@@ -725,7 +725,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updateBuses(dt, focus);
       updateTrain(dt, focus);
       updatePlanes(dt);
-      fleet.update(dt);
+      // רחוק מהמפרץ — צעד אחד מכל 4, והציור ממשיך את האוניות לפי המהירות (fleetN)
+      fleetN++; fleetT += dt;
+      if (fleetN >= 4 || (focus.x - 950) ** 2 + (focus.z - 2750) ** 2 < 1200 * 1200) { fleet.update(fleetT); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {
@@ -734,7 +736,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const a = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;
       placeTrain(a);
       placePlanes(real, a);
-      fleet.place(a, camPos()); flashLamps();
+      fleet.place(a + fleetN, camPos()); flashLamps();
       uTime.value = E.now();
       placeFar();
       if (port) { try { let c = null; try { c = ctx.api('render').camera(); } catch { /* */ } port.frame(c, a, real, night); } catch (e) { portFail(e); } }

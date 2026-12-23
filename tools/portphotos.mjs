@@ -1,0 +1,37 @@
+// צילומי הדוח של הנמל (r5-port): node tools/portphotos.mjs <dist> <תיקיית יעד> <low|high> <שעה> [שם,שם…]
+// ship — עגורן מוריד מכולה מהאונייה · wagon — קרון נטען · street — משאית מכולות ברחוב בעיר · mall — פריקה בקניון · yard — מבט על
+import path from 'node:path';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+const [, , dist, out, q = 'low', tod = '11', only = 'ship,yard,wagon,street,mall'] = process.argv;
+fs.mkdirSync(out, { recursive: true });
+const s = await serve(path.resolve(dist), 0);
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 800, height: 450 }, deviceScaleFactor: 2 });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto(`${s.url}?test&tod=${tod}&rq=${q}`);
+await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
+await p.addStyleTag({ content: '*{visibility:hidden!important} canvas.__big{visibility:visible!important}' });
+await p.evaluate((q) => {
+  window.__TC3D.api('render').renderer().domElement.classList.add('__big');
+  const T = window.__TC3D; try { T.api('render').setQuality(q); } catch { /* */ }
+  window.__cam = null;
+  // מתקדמים עד שהרגע המבוקש קורה, ומחזירים מצלמה
+  window.__find = {
+    ship() { T.api('player').teleport(1199, 2742, 0); const P = T.api('traffic').port(); for (let i = 0; i < 1200; i++) { T.simOnly(15); const c = P.sim.sts.find((c) => c.cargo && c.k < 3 && c.b > 1184 && c.b < 1200 && c.y > 18); if (c) return { x: 1226, y: 17, z: c.z + 58, lx: 1194, ly: 15, lz: c.z - 4, fov: 58 }; } return null; },
+    yard() { T.api('player').teleport(1199, 2742, 0); T.simOnly(60 * 60); return { x: 1268, y: 36, z: 2806, lx: 1218, ly: 3, lz: 2700, fov: 58 }; },
+    wagon() { T.api('player').teleport(1345, 3040, 3.6); const P = T.api('traffic').port(); for (let i = 0; i < 3600; i++) { T.simOnly(15); const c = P.sim.rail; if (c.cargo && c.ph === 5 && Math.abs(c.b) < 0.5 && c.y < 10.5) return { x: 1288, y: 9, z: 3052, lx: 1311, ly: 6, lz: 3071, fov: 55 }; } return null; },
+    street() { const P = T.api('traffic').port(); for (let i = 0; i < 3000; i++) { T.simOnly(30); const t = P.road.trucks.find((t) => t.mode === 'go' && t.d.D.id === 'mall' && t.cargo && t.s > t.leg.s1 - 620 && t.s < t.leg.s1 - 420); if (!t) continue; T.api('player').teleport(t.x + 60, t.z + 60, 0); for (let k = 0; k < 400; k++) { T.simOnly(10); if (t.agent && t.v > 3) break; } if (!t.agent) continue; const f = [Math.sin(t.h), -Math.cos(t.h)]; return { x: t.x + f[0] * 17 - f[1] * 7, y: 5.2, z: t.z + f[1] * 17 + f[0] * 7, lx: t.x, ly: 2.4, lz: t.z, fov: 52, rel: 1 }; } return null; },
+    mall() { T.api('player').teleport(2318, 1150, 0); const P = T.api('traffic').port(); for (let i = 0; i < 4000; i++) { T.simOnly(15); const d = P.road.dests.find((d) => d.D.id === 'mall'); if (d && d.leg.st.box && d.leg.st.t > 9.5 && d.leg.st.t < 13) return { x: 2256, y: 7, z: 1163, lx: 2277, ly: 3.5, lz: 1152, fov: 58 }; } return null; },
+  };
+}, q);
+for (const n of only.split(',')) {
+  const c = await p.evaluate((n) => { const c = window.__find[n](); if (c) { const T = window.__TC3D; const g = T.api('world').heightAt(c.x, c.z); if (n === 'street') c.y += g; window.__TC3D.api('render').setCameraOverride(c); T.step(1); } return c; }, n);
+  if (!c) { console.log(n + ': הרגע לא נמצא'); continue; }
+  for (let i = 0; i < 6; i++) { await p.waitForTimeout(400); await p.evaluate(() => window.__TC3D.render()); }
+  const f = path.join(out, `${n}_${q}_${+tod > 18 || +tod < 6 ? 'night' : 'day'}.jpg`);
+  for (const quality of [74, 60, 46]) { await p.screenshot({ path: f, type: 'jpeg', quality }); if (fs.statSync(f).size < 250000) break; }
+  console.log(f, Math.round(fs.statSync(f).size / 1024) + 'KB');
+}
+await b.close(); s.close?.(); process.exit(0);

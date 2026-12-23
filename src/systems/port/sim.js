@@ -195,8 +195,17 @@ export function createPortSim(opts) {
       if (d > 1e-5) { const mh = Math.atan2(mx, -mz); t.th += Math.sin(mh - t.th) * d / 9.4; }
     }
     t.px = t.x; t.pz = t.z;
+    // הכיוונים וזנב הנגרר — פעם אחת בצעד (כל גורר בודק את כל האחרים)
+    t.fx = Math.sin(t.h); t.fz = -Math.cos(t.h); t.sx = Math.sin(t.th); t.cx = Math.cos(t.th);
+    t.ex = t.x - t.sx * 12.4; t.ez = t.z + t.cx * 12.4;
     const u = t.cargo;
-    if (u) { u.x = t.x - Math.sin(t.th) * TRAILER_MID; u.z = t.z + Math.cos(t.th) * TRAILER_MID; u.y = t.gy + TRAILER_Y; u.h = t.th; }
+    if (u) { u.x = t.x - t.sx * TRAILER_MID; u.z = t.z + t.cx * TRAILER_MID; u.y = t.gy + TRAILER_Y; u.h = t.th; }
+  }
+  // גובה הקרקע לאורך המסלול — טבלה כל 2 מ' (heightAt יקר לכל גורר בכל צעד)
+  function roadY(R, s) {
+    const Y = R.ys || (R.ys = new Float32Array(Math.ceil(R.L / 2) + 2).fill(NaN)), i = Math.max(0, Math.round(s / 2));
+    if (Y[i] !== Y[i]) { at(R, i * 2, _p); Y[i] = groundAt(_p.x, _p.z); }
+    return Y[i];
   }
   const smid = (t) => t.s - TRAILER_MID; // ה-s של מרכז הנגרר
   function setStop(t, s, kind, ref) { t.stop = { s: s + TRAILER_MID, kind, ref, here: false }; }
@@ -209,12 +218,12 @@ export function createPortSim(opts) {
     const dh = Math.abs(Math.atan2(Math.sin(_p.h - t.h), Math.cos(_p.h - t.h)));
     if (dh > 0.12) vmax = 3.6;
     // מי שלפניי
-    const fx = Math.sin(t.h), fz = -Math.cos(t.h);
+    const fx = t.fx, fz = t.fz;
     let gap = 1e9;
     for (const o of S.tractors) {
-      if (o === t) continue;
+      if (o === t || Math.abs(o.z - t.z) > 44 || Math.abs(o.x - t.x) > 44) continue;
       for (let q = 0; q < 2; q++) { // הקבינה, וזנב הנגרר
-        const ox = q ? o.x - Math.sin(o.th) * 12.4 : o.x, oz = q ? o.z + Math.cos(o.th) * 12.4 : o.z;
+        const ox = q ? o.ex : o.x, oz = q ? o.ez : o.z;
         const dx = ox - t.x, dz = oz - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx);
         if (al > 0.5 && al < 30 && la < (o.merge && !t.merge ? 5.2 : onQuay(t) && t.lat < 0.2 && o.lat > 4 ? 1.5 : 2.6) + Math.max(0, dh) * 3) gap = Math.min(gap, al);
       }
@@ -262,7 +271,7 @@ export function createPortSim(opts) {
     t.wait = t.v < 0.05 ? t.wait + dt : 0;
     // סוף הסיבוב: בוחרים את המסלול הבא לפי המטען (אותה נקודה בשני המסלולים)
     if (t.s >= t.R.L - 0.01) { t.s = 0; t.R = B && t.cargo && t.cargo.dest === 'rail' && t.cargo.out ? B : A; if (t.R === B) setStop(t, railStop - TRAILER_MID, 'rail', null); }
-    t.gy = groundAt(t.x, t.z) + 0.02;
+    t.gy = roadY(t.R, t.s) + 0.02;
     pose(t);
     void inner;
   }
@@ -377,6 +386,14 @@ export function createPortSim(opts) {
     }
     return null;
   }
+  // רחוק מהשחקן: מכולת 20 מראש ערימה, בלי מנוף (או חדשה, כשהערימה נמוכה)
+  function takeNow() {
+    let u = null;
+    for (const cr of rtg) { if (cr.manual) continue; const src = pickOut('road', cr.zone); if (!src) continue; if (src.boxes.length < 2) { src.cell.us.pop(); src.cell = null; src.boxes[0].oz = 0; u = src; } else u = split(src, 0); break; }
+    if (!u) { u = makeUnit('20'); u.boxes.length = 1; u.boxes[0].oz = 0; }
+    u.busy = true; stage(u, 'truck'); S.stats.road++;
+    return u;
+  }
   // הרכבת: גורר → ערימת הרכבת או ישר לקרון; ערימה → קרון. train: { ready(i) — הקרון i מתחת לעגורן, y — ראש הקרון }
   let train = null;
   const wagonPending = new Set();
@@ -438,7 +455,7 @@ export function createPortSim(opts) {
   }
   for (const t of S.tractors) { t.gy = gy; pose(t); }
   return {
-    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, count, kill, stage, makeUnit, shipPoint,
+    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, takeNow, count, kill, stage, makeUnit, shipPoint,
     setTrain(t) { train = t; }, train: () => train, routes: { A, B }, wagonPending, gy, railY, onQuay,
     find: (num) => { for (const u of S.units) for (const b of u.boxes) if (b.num === num) return { b, u }; return null; },
   };

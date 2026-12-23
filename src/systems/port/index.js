@@ -77,7 +77,7 @@ export function createPort(E, group, freight) {
     const P = PORT.cranes;
     while (stsN < P.length && P[stsN]) { P[stsN].st = sim.addSts({ k: stsN, z: P[stsN].z, y0: P[stsN].y0 }); stsN++; }
   }
-  let acc = 0, near = true;
+  let acc = 0, near = true, skip = 0;
   const pp = {};
   function update(dt, f) {
     focus = f;
@@ -86,10 +86,11 @@ export function createPort(E, group, freight) {
     if (d < 700) { const Pl = ctx.api('player'); const p = Pl && Pl.positionInto ? Pl.positionInto(pp) : Pl && Pl.position ? Pl.position() : null; if (p && Number.isFinite(p.x)) { pl.x = p.x; pl.z = p.z; pl.half = f.mode === 'drive' ? 2.2 : 0; plOk = true; } } else if (f.ok) { pl.x = f.x; pl.z = f.z; pl.half = 0; plOk = true; }
     if (stsN < 4) bindSts();
     PORT.docked = !!(PORT.ship ? PORT.ship.docked : PORT.docked);
-    road.step(dt, f);
     near = d < 1500;
+    road.step(dt, f, near);
     acc += dt;
-    if (!near && acc < dt * 3.5) return;
+    // רחוק: צעד אחד מכל 16, באורך 4 צעדים — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
+    if (!near) { if (++skip < 16) return; skip = 0; acc = dt * 4; }
     const h = acc; acc = 0;
     if (PORT.fleet) sim.shipLoads(PORT.fleet);
     sim.setShip(PORT.ship || null);

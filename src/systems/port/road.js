@@ -21,7 +21,7 @@ export function createRoad(E, sim, opts) {
   const _p = { x: 0, z: 0, h: 0 };
   const trucks = [], dests = [];
   let ready = false, port = null, gen = null;
-  const pileOf = new Map();
+  const pileOf = new Map(), yc = [];
 
   // ---------- רגל כביש: מנתיב לנתיב, לפי גרף התנועה ----------
   function roadLeg(a, b) {
@@ -86,7 +86,9 @@ export function createRoad(E, sim, opts) {
     if (!dests.length) return;
     // הפיזור ההתחלתי: אחת בנמל, אחת בדרך לשם, והשאר בעיר
     for (let i = 0; i < N; i++) {
-      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hid: false, trips: 0, color: [0x1f5fa8, 0xe8ecef, 0xc3271f, 0xe0b02a, 0x2f7d5b][i % 5] };
+      const t = { i, id: 'haul' + (i + 1), d: dests[i % dests.length], leg: null, mode: '', s: 0, v: 0, x: 0, z: 0, h: 0, vid: null, agent: null, cargo: null, req: null, w: 0, cool: 0, hid: false, trips: 0,
+        type: TYPE, len: LEN, wid: 2.5, hgt: 3.6, wb: 4.6, kind: 'truck', far: false, partMask: 0, // לשכבה הרחוקה (farcars.cars) — גם כשהמשאית בחצר ולא סוכן תנועה
+        color: [0x1f5fa8, 0xe8ecef, 0xc3271f, 0xe0b02a, 0x2f7d5b][i % 5] };
       // [רגל, חלק מהדרך]: הראשונות קרובות לנמל, והשאר מפוזרות — בערך משאית כל חצי דקה
       const [mode, f] = [['port', 0], ['back', 0.86], ['go', 0.35], ['back', 0.6], ['go', 0.8], ['back', 0.3], ['go', 0.1], ['back', 0.05]][i];
       if (mode === 'port') set(t, 'port', port, port.sLane - 14);
@@ -123,6 +125,7 @@ export function createRoad(E, sim, opts) {
     const L = t.leg, R = L.R;
     let stop = 1e9;
     if (L.kind === 'port') {
+      if (!near && !t.cargo && !t.vid && t.s > L.sLane + 20) { if (t.req && !t.asked) { t.req.cancel(); t.req = null; } if (!t.req) t.cargo = sim.takeNow(); }
       if (!t.cargo && !t.req) { // בוחרים מראש מכולה, רק מפרץ שעוד לפנינו
         t.w -= dt;
         if (t.w <= 0) {
@@ -228,7 +231,9 @@ export function createRoad(E, sim, opts) {
     if (entryBusy(t)) return E.idm(v, v0, Math.max(0.05, d - 9 + p.s0), v, p); // מישהו עומד בכניסה לחצר — מחכים מאחוריו
     return E.idm(v, Math.min(v0, Math.max(4, Math.sqrt(16 + 2 * 1.4 * Math.max(0, d)))), 1e3, 0, p);
   }
-  function step(dt, focus) {
+  let near = true;
+  function step(dt, focus, nearPort = true) {
+    near = nearPort;
     if (!ready) { if (gen === false) return; gen = gen || build(); if (gen.next().done) gen = false; return; }
     for (const t of trucks) {
       if (isRoad(t)) { road(t, dt, focus); if (isRoad(t)) continue; }
@@ -283,7 +288,8 @@ export function createRoad(E, sim, opts) {
   }
 
   return {
-    step, acc, trucks, dests, port: () => port,
+    step, acc, trucks, dests,
+    yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
     ready: () => ready,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },
     snapshot: () => trucks.map((t) => ({ id: t.id, mode: t.mode, dest: t.d.D.id, s: Math.round(t.s), L: Math.round(t.leg.R.L), x: Math.round(t.x), z: Math.round(t.z), v: Math.round(t.v * 10) / 10, real: !!t.vid, agent: !!t.agent, cargo: t.cargo ? t.cargo.boxes[0].num : null, trips: t.trips })),
