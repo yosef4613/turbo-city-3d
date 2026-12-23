@@ -19,7 +19,11 @@ import { serve } from '../../tools/serve.mjs';
 import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
-import { STORY_TYPES } from '../../src/systems/missions/steps.js';
+import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
+// סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
+const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const STORY_TYPES = [...BASE_TYPES];
+for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);

@@ -3,6 +3,7 @@
 //   WORLD = { init(ctx) { spot = createSpot(…) }, tick(dt) { spot.tick(); }, dispose() { spot.dispose(); } }
 // parts — שלבי הבנייה: כל אחד בחלון פנוי משלו (core/idle.js), כותבים לתוך o: { root, solid(box), own: [], … }. בסוף root נכנס לסצנה.
 // solid(box) — קופסת התנגשות {minX,maxX,minZ,maxZ,y0,y1}: נכנסת ונמחקת עם התפאורה. own — מה שצריך dispose (טקסטורות, חומרים).
+// when() (רשות) — רק כשמחזיר true (אתר הבנייה: כל עוד הדרך חסומה).
 // live(o, real) — אנימציה עדינה בכל פריים, רק כשהשחקן בתוך liveR.
 import * as THREE from 'three';
 import { addFx, removeFx } from '../jobs/fx.js';
@@ -52,8 +53,9 @@ export function createSpot(ctx, d) {
       const A = ctx.api('player');
       if (!A || !A.positionInto || !A.positionInto(P) || !Number.isFinite(P.x)) return;
       const q = (P.x - d.x) * (P.x - d.x) + (P.z - d.z) * (P.z - d.z);
-      if (!o && q < near2) start();
-      else if (o && q > far2) drop();
+      const ok = !d.when || d.when();
+      if (!o && ok && q < near2) start();
+      else if (o && (!ok || q > far2)) drop();
       const want = ready && !!d.live && q < live2;
       if (want !== fx) { fx = want; if (want) addFx(frame); else removeFx(frame); }
     },
