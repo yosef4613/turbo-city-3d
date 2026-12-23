@@ -111,13 +111,8 @@
   ],
   "hook": {
    "prop": {
-    "kind": "parcel",
-    "label": "חבילה \"לכבוד השכן\"",
-    "size": [
-     1.2,
-     0.3,
-     0.6
-    ]
+    "kind": "flat_box",
+    "label": "חבילה \"לכבוד השכן\""
    }
   }
  },
@@ -156,13 +151,8 @@
     "label": "החבילה"
    },
    "prop": {
-    "kind": "parcel",
+    "kind": "flat_box",
     "label": "החבילה הארוכה",
-    "size": [
-     1.2,
-     0.3,
-     0.6
-    ],
     "heavy": true
    },
    "spot": "ground",
@@ -178,18 +168,20 @@
   {
    "id": "mend",
    "type": "drive_to",
+   "onFoot": true,
    "hint": "מצא את הבית עם הווילון שזז",
    "at": {
-    "x": 3237,
-    "z": 1481,
-    "h": 1.57,
+    "x": 3235.6,
+    "z": 1482.2,
+    "h": 6.282,
     "label": "הבית עם הווילון"
    },
-   "radius": 10
+   "radius": 2.6
   },
   {
    "id": "men",
    "type": "talk",
+   "foot": true,
    "hint": "מצא את הבית עם הווילון שזז",
    "kind": "scene",
    "scene": {
@@ -206,6 +198,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 3235.6,
+     "z": 1482.2,
+     "h": 6.282
     },
     "close": {
      "shot": "wide",
@@ -445,6 +442,45 @@
  ],
  "world": [
   {
+   "id": "men0",
+   "npc": "ss_zmenahem",
+   "at": {
+    "x": 3235.6,
+    "z": 1480.6,
+    "h": 3.14
+   },
+   "steps": [
+    "take",
+    "choice"
+   ]
+  },
+  {
+   "id": "danA",
+   "npc": "ss_zdaniel",
+   "at": {
+    "x": 3227,
+    "z": 1483,
+    "h": 1.2
+   },
+   "steps": [
+    "buildA",
+    "buildA"
+   ]
+  },
+  {
+   "id": "danB",
+   "npc": "ss_zdaniel",
+   "at": {
+    "x": 3257.6,
+    "z": 1484.6,
+    "h": 0.9
+   },
+   "steps": [
+    "buildB",
+    "buildB"
+   ]
+  },
+  {
    "id": "tA0",
    "prop": {
     "kind": "garden_table"
@@ -620,5 +656,6 @@
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

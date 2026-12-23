@@ -190,14 +190,16 @@
    "type": "talk",
    "hint": "דבר עם האיש שליד הגדר",
    "kind": "scene",
+   "foot": true,
    "scene": {
+    "at": {
+     "x": 2114.4,
+     "z": 3426,
+     "h": 2.7
+    },
     "cast": [
      {
       "char": "ss_zilan",
-      "from": [
-       3,
-       2
-      ],
       "to": [
        0.8,
        1.6
@@ -341,19 +343,35 @@
    ]
   },
   {
+   "id": "giveAw",
+   "if": "choice=tower",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "הבא לרפי את המשקפת",
+   "at": {
+    "x": 1921.5,
+    "z": 3337.3,
+    "h": 0,
+    "label": "רפי"
+   },
+   "radius": 2.6
+  },
+  {
    "id": "giveA",
    "if": "choice=tower",
    "type": "talk",
+   "foot": true,
    "hint": "מסור לרפי את המשקפת",
    "kind": "scene",
    "scene": {
+    "at": {
+     "x": 1921.5,
+     "z": 3337.3,
+     "h": 0
+    },
     "cast": [
      {
       "char": "ss_zrafi",
-      "from": [
-       -3,
-       2
-      ],
       "to": [
        -0.8,
        1.5
@@ -496,6 +514,20 @@
    ]
   },
   {
+   "id": "rafw",
+   "npc": "ss_zrafi",
+   "at": {
+    "x": 1921.2,
+    "z": 3335.6,
+    "h": 3.14
+   },
+   "steps": [
+    "rideA",
+    "giveA"
+   ],
+   "if": "choice=tower"
+  },
+  {
    "id": "standA",
    "prop": {
     "kind": "binoc_stand",
@@ -622,5 +654,6 @@
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

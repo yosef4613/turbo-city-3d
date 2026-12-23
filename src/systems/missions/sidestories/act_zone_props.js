@@ -51,7 +51,25 @@ registerMark('z_lamp', {
   off(E, w, h) { if (h.p) { E.api('render').remove(h.p.group); h.p.dispose(); } },
 });
 
+// מה שרואים בטלסקופ: עיגול שחור עם שבתאי והטבעת (תקריב, ss_page)
+registerProp('saturn_view', () => {
+  const p = makeProp('telescope'), t = board(1.5, 0.95, 1024, (g, w, h) => {
+    g.fillStyle = '#04060b'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.arc(w / 2, h / 2, h * 0.36, 0, TAU); g.clip(); g.fillStyle = '#0b1226'; g.fillRect(0, 0, w, h);
+    let s = 7; for (let i = 0; i < 90; i++) { s = (s * 7919 + 13) % 99991; g.fillStyle = `rgba(255,255,255,${0.25 + (s % 7) / 12})`; g.fillRect(w * 0.27 + (s % 471), (s * 31) % h, 1.5 + (s % 3), 1.5 + (s % 3)); }
+    g.translate(w / 2, h / 2); g.rotate(-0.32); const R = h * 0.1, ring = (a, b) => { for (const [k, c, q] of [[2.25, '#cdb27c', 9], [1.95, '#efd9a6', 13], [1.6, '#a98e5d', 7]]) { g.strokeStyle = c; g.lineWidth = q; g.beginPath(); g.ellipse(0, 0, R * k, R * k * 0.34, 0, a, b); g.stroke(); } };
+    ring(Math.PI, TAU); const l = g.createLinearGradient(0, -R, 0, R); for (const [k, c] of [[0, '#e9cf98'], [0.3, '#f6e3b4'], [0.48, '#d9b877'], [0.62, '#f1d79f'], [1, '#b9935a']]) l.addColorStop(k, c); g.fillStyle = l; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); ring(0, Math.PI); g.restore();
+    g.strokeStyle = '#1b2233'; g.lineWidth = 10; g.beginPath(); g.arc(w / 2, h / 2, h * 0.365, 0, TAU); g.stroke();
+  }, { e: 0.9 });
+  p.group.add(put(t, 0, 1.45, 0.3)); p.focus = { x: 0, y: 1.45, z: 0.3 }; return p;
+});
+
 // ---------- החבילה של השכן ----------
+// קרטון ארוך ושטוח: מדבקת משלוח "לכבוד השכן"
+registerProp('flat_box', () => {
+  const p = wrap(forge().box(1.2, 0.3, 0.6, 0, 0.15, 0, '#b98a58').box(1.21, 0.31, 0.07, 0, 0.15, 0, '#d9c39a').mesh(), [1.2, 0.3, 0.6], { heavy: true, focus: { x: 0, y: 0.3, z: 0 } });
+  const lab = () => board(0.62, 0.24, 512, (g, w, h) => { g.fillStyle = '#fbf8ee'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1d2b45'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); text(g, 'לכבוד השכן', w / 2, h * 0.36, h * 0.34, '#1d2b45', 900); text(g, 'שולחן גן · שמונה סועדים', w / 2, h * 0.74, h * 0.17, '#8a3a1e', 700); }, { e: 0.1 });
+  const a = put(lab(), 0, 0.306, 0.02); a.rotation.x = -Math.PI / 2; p.group.add(a, put(lab(), 0, 0.15, 0.302)); return p;
+});
 // שולחן לשמונה עם מפה, כוסות וקנקן; open(k) — נבנה: רגליים, לוח, ואז מה שעליו
 registerProp('garden_table', (o = {}) => {
   const p = wrap(null, [2.6, 1.0, 1.9]), wood = '#9a6b3f';
@@ -135,6 +153,9 @@ registerMark('z_kite', {
 });
 
 // ---------- התיק של הקניון ----------
+registerProp('note_bag', () => {
+  const p = makeProp('kid_bag'); p.group.add(put(board(0.26, 0.17, 384, (g, w, h) => { g.fillStyle = '#fff6da'; g.fillRect(0, 0, w, h); text(g, 'למי שצריך.', w / 2, h * 0.34, h * 0.28, '#1d2b45', 900); text(g, 'בלי שאלות.', w / 2, h * 0.7, h * 0.24, '#8a3a1e', 800); }, { e: 0.12 }), 0, 0.27, 0.135)); p.focus = { x: 0, y: 0.26, z: 0.13 }; return p;
+});
 registerProp('help_cabinet', (o = {}) => {
   const f = forge().box(1.24, 0.08, 0.4, 0, 0.04, 0, '#1f4a47').box(1.3, 0.06, 0.45, 0, 0.09, 0, '#2f6f6a').box(1.3, 0.06, 0.45, 0, 1.75, 0, '#2f6f6a').box(0.05, 1.7, 0.45, -0.63, 0.92, 0, '#2f6f6a').box(0.05, 1.7, 0.45, 0.63, 0.92, 0, '#2f6f6a').box(1.26, 1.64, 0.02, 0, 0.92, -0.2, '#e9dfc6');
   for (const y of [0.62, 1.16]) f.box(1.22, 0.04, 0.42, 0, y, 0, '#3b857f');

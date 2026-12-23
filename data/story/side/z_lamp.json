@@ -123,7 +123,7 @@
    {
     "id": "ss_z_lamp.02",
     "char": "ss_zyehezkel",
-    "text": "החלפתי נורה ביום ראשון. בשני היא לא הייתה. החלפתי בשלישי. ברביעי, שוב. אני כבר מכיר את המוכר בשם."
+    "text": "החלפתי נורה. למחרת היא לא הייתה. החלפתי שוב. שוב לא הייתה. אני כבר מכיר את המוכר בשם."
    },
    {
     "id": "ss_z_lamp.03",
@@ -157,6 +157,9 @@
    "seconds": 3,
    "label": "מבריג נורה",
    "pose": "turn",
+   "helper": [
+    "ss_zyehezkel"
+   ],
    "lines": [
     {
      "id": "ss_z_lamp.06",
@@ -221,28 +224,26 @@
   {
    "id": "talkd",
    "type": "drive_to",
+   "onFoot": true,
    "hint": "דבר עם הילד שליד הפנס",
    "at": {
-    "x": 1429.5,
-    "z": 1978.4,
-    "h": 1.57,
+    "x": 1429.6,
+    "z": 1979.8,
+    "h": 0.5,
     "label": "הפנס החמישי"
    },
-   "radius": 9
+   "radius": 2.6
   },
   {
    "id": "talk",
    "type": "talk",
+   "foot": true,
    "hint": "דבר עם הילד שליד הפנס",
    "kind": "scene",
    "scene": {
     "cast": [
      {
       "char": "ss_zelisha",
-      "from": [
-       2,
-       1
-      ],
       "to": [
        0.8,
        1.5
@@ -265,6 +266,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 1429.6,
+     "z": 1979.8,
+     "h": 0.5
     },
     "close": {
      "shot": "wide",
@@ -368,7 +374,38 @@
      "id": "ss_z_lamp.21",
      "char": "ss_zelisha",
      "text": "עכשיו. אבא, תעצום עין אחת. לא את זאת, את השנייה."
-    },
+    }
+   ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "fixed",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "star",
+   "type": "ss_page",
+   "hint": "הצץ בטלסקופ של אלישע",
+   "at": {
+    "x": 1428,
+    "z": 1979.4,
+    "h": 3.14,
+    "label": "הטלסקופ"
+   },
+   "where": "הטלסקופ",
+   "prop": {
+    "kind": "saturn_view"
+   },
+   "cam": {
+    "dist": 0.72,
+    "up": 0.0,
+    "fov": 34
+   },
+   "min": 4,
+   "lines": [
     {
      "id": "ss_z_lamp.22",
      "char": "ss_zyehezkel",
@@ -384,15 +421,7 @@
      "char": "ss_zyehezkel",
      "text": "מאתיים שקל עלה לי בנורות, לגלות שיש שמיים. זה לא יקר."
     }
-   ],
-   "onDone": [
-    {
-     "do": "set_flag",
-     "flag": "fixed",
-     "value": true
-    }
-   ],
-   "curb": false
+   ]
   }
  ],
  "reward": {
@@ -430,6 +459,19 @@
     "h": 3.14,
     "label": "הפנס החמישי"
    }
+  },
+  {
+   "id": "dad",
+   "npc": "ss_zyehezkel",
+   "at": {
+    "x": 1410.6,
+    "z": 1975.6,
+    "h": 1.4
+   },
+   "steps": [
+    "hide",
+    "hide"
+   ]
   },
   {
    "id": "kid",
@@ -531,5 +573,6 @@
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

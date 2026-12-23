@@ -186,11 +186,51 @@
     "h": 3.9,
     "label": "הרציף באי"
    },
-   "radius": 16
+   "radius": 20,
+   "sayAt": [
+    {
+     "at": 0.3,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_flag.15",
+       "char": "ss_zido",
+       "text": "הסתכלתי שוב על הקיפול. יותר ישר ממה שאנחנו מקפלים. זה מה שמעצבן.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.65,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_flag.16",
+       "char": "ss_zido",
+       "text": "אם זה באמת דייג, תשאל אותו מה רע בכחול. התרוצצתי עם הצבע הזה שלושה חודשים בין ועדות.",
+       "note": "בטלפון"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "moshew",
+   "type": "drive_to",
+   "onFoot": true,
+   "hint": "מצא באי את הדייג שקושר כך",
+   "at": {
+    "x": 538.4,
+    "z": 1811.66,
+    "h": 0.758,
+    "label": "הרציף באי"
+   },
+   "radius": 2.6
   },
   {
    "id": "moshe",
    "type": "talk",
+   "foot": true,
    "hint": "מצא באי את הדייג שקושר כך",
    "kind": "scene",
    "scene": {
@@ -207,6 +247,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 538.4,
+     "z": 1811.66,
+     "h": 0.758
     },
     "close": {
      "shot": "wide",
@@ -263,12 +308,12 @@
      "label": "הישן חוזר. הפעם, רשמית",
      "lines": [
       {
-       "id": "ss_z_flag.15",
+       "id": "ss_z_flag.17",
        "char": "yosef",
        "text": "הישן נשאר. ביום, מול כולם, עם שלט."
       },
       {
-       "id": "ss_z_flag.16",
+       "id": "ss_z_flag.18",
        "char": "ss_zmoshe",
        "text": "אצטרך להפסיק לטפס בלילה. חבל. הנוף טוב."
       }
@@ -279,14 +324,73 @@
      "label": "החדש למעלה, וסרט ישן מתחתיו",
      "lines": [
       {
-       "id": "ss_z_flag.17",
+       "id": "ss_z_flag.19",
        "char": "yosef",
        "text": "החדש ליופי. ומתחתיו סרט מהישן, לרוח."
       },
       {
-       "id": "ss_z_flag.18",
+       "id": "ss_z_flag.20",
        "char": "ss_zmoshe",
        "text": "סרט זז. סרט אומר הכול. תן מספריים."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "type": "drive_to",
+   "hint": "חזור אל ראש הגשר",
+   "at": {
+    "x": 924,
+    "z": 2036,
+    "label": "ראש הגשר"
+   },
+   "radius": 22,
+   "sayAt": [
+    {
+     "at": 0.35,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_flag.21",
+       "char": "ss_zido",
+       "text": "הישן נשאר? רשמית? …ואיזה טופס זה?",
+       "note": "בטלפון",
+       "if": "choice=old"
+      },
+      {
+       "id": "ss_z_flag.22",
+       "char": "ss_zido",
+       "text": "סרט מהישן? זה כמו לשים טלאי על חליפה חדשה.",
+       "note": "בטלפון",
+       "if": "choice=both"
+      },
+      {
+       "id": "ss_z_flag.23",
+       "char": "yosef",
+       "text": "זה טופס שמתנופף.",
+       "note": "בטלפון",
+       "if": "choice=old"
+      },
+      {
+       "id": "ss_z_flag.24",
+       "char": "yosef",
+       "text": "זה כמו לשים כיס על חליפה. סוף סוף היא שימושית.",
+       "note": "בטלפון",
+       "if": "choice=both"
+      }
+     ]
+    },
+    {
+     "at": 0.7,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_flag.25",
+       "char": "ss_zido",
+       "text": "יש פה סירה אחת שמסתובבת במעגל ליד הגשר. חשבתי שהיא התקלקלה. היא מחכה לדגל, נכון?",
+       "note": "בטלפון"
       }
      ]
     }
@@ -318,30 +422,30 @@
    ],
    "lines": [
     {
-     "id": "ss_z_flag.19",
+     "id": "ss_z_flag.26",
      "char": "ss_zido",
      "text": "אני תולה דגל עם טלאי. ברצון. אל תספר למחלקה.",
      "if": "choice=old"
     },
     {
-     "id": "ss_z_flag.20",
+     "id": "ss_z_flag.27",
      "char": "ss_zido",
      "text": "רגע, הוא באמת זז. בכלל לא שמתי לב שיש רוח.",
      "if": "choice=old"
     },
     {
-     "id": "ss_z_flag.21",
+     "id": "ss_z_flag.28",
      "char": "ss_zido",
      "text": "הסרט משתולל, והדגל עומד. כמו אחי ואני.",
      "if": "choice=both"
     },
     {
-     "id": "ss_z_flag.22",
+     "id": "ss_z_flag.29",
      "char": "ss_zido",
      "text": "אז כל לילה עשרים סירות הסתכלו על הדגל שלי… ואני כעסתי עליו שהוא ישן."
     },
     {
-     "id": "ss_z_flag.23",
+     "id": "ss_z_flag.30",
      "char": "ss_zmoshe",
      "text": "רואים מכאן. רוח מערבית, חלשה. נכנסים.",
      "note": "בקשר"
@@ -359,14 +463,14 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_z_flag.24",
+     "id": "ss_z_flag.31",
      "char": "nahum",
      "text": "לסירות מהאי: הדגל בראש הגשר תקין. ישן, מטולא, ורשמי. להסתכל עליו לפני הכניסה.",
      "note": "בקשר",
      "if": "choice=old"
     },
     {
-     "id": "ss_z_flag.25",
+     "id": "ss_z_flag.32",
      "char": "nahum",
      "text": "לסירות מהאי: מסתכלים על הסרט, לא על הדגל. הדגל לתיירים.",
      "note": "בקשר",
@@ -468,30 +572,31 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_z_flag.26",
+     "id": "ss_z_flag.33",
      "char": "ss_zmoshe",
      "text": "ישן טוב, הדגל. גם אני. לא מטפס בלילה כבר שבוע.",
      "if": "choice=old"
     },
     {
-     "id": "ss_z_flag.27",
+     "id": "ss_z_flag.34",
      "char": "ss_zmoshe",
      "text": "הסירה הקטנה נכנסה אתמול בלי לחכות. ראתה את הטלאי.",
      "if": "choice=old"
     },
     {
-     "id": "ss_z_flag.28",
+     "id": "ss_z_flag.35",
      "char": "ss_zmoshe",
      "text": "הבחור מהעירייה הביא לי מתנה. טופס. ממולא.",
      "if": "choice=both"
     },
     {
-     "id": "ss_z_flag.29",
+     "id": "ss_z_flag.36",
      "char": "ss_zmoshe",
      "text": "סרט אחד, עשרים סירות. משי, אפס.",
      "if": "choice=both"
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

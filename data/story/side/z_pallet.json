@@ -108,7 +108,7 @@
    "label": "שער הנמל"
   },
   "hours": [
-   6,
+   7,
    16
   ],
   "hook": {
@@ -221,7 +221,13 @@
    "type": "talk",
    "hint": "דבר עם נהג המלגזה",
    "kind": "scene",
+   "foot": true,
    "scene": {
+    "at": {
+     "x": 1344,
+     "z": 2909.4,
+     "h": 3.14
+    },
     "cast": [
      {
       "char": "ss_zyehiel",
@@ -461,6 +467,32 @@
    ]
   },
   {
+   "id": "gerP",
+   "npc": "ss_zgershon",
+   "at": {
+    "x": 1394.8,
+    "z": 2813.8,
+    "h": 0.8
+   },
+   "steps": [
+    "putB",
+    "putB"
+   ]
+  },
+  {
+   "id": "yehP",
+   "npc": "ss_zyehiel",
+   "at": {
+    "x": 1399,
+    "z": 2813.4,
+    "h": 5.2
+   },
+   "steps": [
+    "putB",
+    "putB"
+   ]
+  },
+  {
    "id": "crateA",
    "prop": {
     "kind": "cat_crate"
@@ -600,5 +632,6 @@
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

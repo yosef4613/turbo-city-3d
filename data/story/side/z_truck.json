@@ -173,18 +173,20 @@
   {
    "id": "zevd",
    "type": "drive_to",
+   "onFoot": true,
    "hint": "דבר עם הנהג, ליד הקפה",
    "at": {
-    "x": 2213.4,
+    "x": 2215.0,
     "z": 3244.4,
-    "h": 1.57,
+    "h": 4.712,
     "label": "זבולון"
    },
-   "radius": 9
+   "radius": 2.6
   },
   {
    "id": "zev",
    "type": "talk",
+   "foot": true,
    "hint": "דבר עם הנהג, ליד הקפה",
    "kind": "scene",
    "scene": {
@@ -201,6 +203,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 2215.0,
+     "z": 3244.4,
+     "h": 4.712
     },
     "close": {
      "shot": "wide",
@@ -400,11 +407,23 @@
      ]
     },
     {
-     "at": 0.75,
+     "at": 0.5,
      "kind": "call",
      "lines": [
       {
        "id": "ss_z_truck.26",
+       "char": "ss_zzevulun",
+       "text": "נפתלי צלצל. שאל אם לשמור לי מנה. אמרתי לו: תשמור לנהג הבא.",
+       "note": "בטלפון"
+      }
+     ]
+    },
+    {
+     "at": 0.78,
+     "kind": "call",
+     "lines": [
+      {
+       "id": "ss_z_truck.27",
        "char": "ss_zzevulun",
        "text": "אני רואה ים. לים אף פעם לא היה צריך שלט.",
        "note": "בטלפון"
@@ -421,27 +440,27 @@
    "npc": false,
    "lines": [
     {
-     "id": "ss_z_truck.27",
+     "id": "ss_z_truck.28",
      "char": "ss_zzevulun",
      "text": "הגעתי. הם שאלו איזה שער. הצבעתי על הציור. הם ביקשו עותק.",
      "note": "בטלפון",
      "if": "choice=map"
     },
     {
-     "id": "ss_z_truck.28",
+     "id": "ss_z_truck.29",
      "char": "ss_zzevulun",
      "text": "הגעתי. כתוב פה \"כניסה\". זה כמו \"יציאה\", רק עם אופי אחר. נכון?",
      "note": "בטלפון",
      "if": "choice=read"
     },
     {
-     "id": "ss_z_truck.29",
+     "id": "ss_z_truck.30",
      "char": "yosef",
      "text": "נכון. ומה תגיד לנפתלי?",
      "note": "בטלפון"
     },
     {
-     "id": "ss_z_truck.30",
+     "id": "ss_z_truck.31",
      "char": "ss_zzevulun",
      "text": "שהמרק מלוח. עכשיו כבר מותר.",
      "note": "בטלפון"
@@ -465,14 +484,14 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_z_truck.31",
+     "id": "ss_z_truck.32",
      "char": "mordechai",
      "text": "מקפה נהגים מוסרים: על הקיר יש מפה בלי אף מילה. שלושה נהגים כבר הודו שהם מעדיפים ככה.",
      "note": "בשידור",
      "if": "choice=map"
     },
     {
-     "id": "ss_z_truck.32",
+     "id": "ss_z_truck.33",
      "char": "mordechai",
      "text": "מקפה נהגים מוסרים: כל יום ב־שתיים לומדים מילה אחת. היום: \"הנחה\". נפתלי מתנגד.",
      "note": "בשידור",
@@ -503,6 +522,19 @@
     "x": 2213.4,
     "z": 3244.4,
     "h": 1.57
+   },
+   "steps": [
+    "dash",
+    "board"
+   ]
+  },
+  {
+   "id": "naf",
+   "npc": "ss_znaftali",
+   "at": {
+    "x": 2211.6,
+    "z": 3242.6,
+    "h": 2.4
    },
    "steps": [
     "dash",
@@ -624,30 +656,31 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_z_truck.33",
+     "id": "ss_z_truck.34",
      "char": "ss_zzevulun",
      "text": "הוספתי למפה פרה. היא תמיד שם.",
      "if": "choice=map"
     },
     {
-     "id": "ss_z_truck.34",
+     "id": "ss_z_truck.35",
      "char": "ss_zzevulun",
      "text": "נהג צעיר שאל אותי מה הקיצור. הראיתי לו. הוא קורא, אבל לא מסתכל.",
      "if": "choice=map"
     },
     {
-     "id": "ss_z_truck.35",
+     "id": "ss_z_truck.36",
      "char": "ss_zzevulun",
      "text": "קראתי אתמול תפריט שלם. גיליתי שיש פה גם שניצל!",
      "if": "choice=read"
     },
     {
-     "id": "ss_z_truck.36",
+     "id": "ss_z_truck.37",
      "char": "ss_zzevulun",
      "text": "הנכד שלי שואל אותי מילים בטלפון. אני עונה מהר, שלא יחשוד.",
      "if": "choice=read"
     }
    ]
   }
- ]
+ ],
+ "card": false
 }

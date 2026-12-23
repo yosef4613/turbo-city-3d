@@ -152,7 +152,7 @@
     "label": "הספסל"
    },
    "prop": {
-    "kind": "kid_bag",
+    "kind": "note_bag",
     "label": "התיק"
    },
    "lines": [
@@ -216,18 +216,20 @@
   {
    "id": "boazd",
    "type": "drive_to",
+   "onFoot": true,
    "hint": "דבר עם המנקה",
    "at": {
-    "x": 2262,
+    "x": 2263.6,
     "z": 1142.4,
-    "h": 1.57,
+    "h": 4.712,
     "label": "המנקה"
    },
-   "radius": 8
+   "radius": 2.6
   },
   {
    "id": "boaz",
    "type": "talk",
+   "foot": true,
    "hint": "דבר עם המנקה",
    "kind": "scene",
    "scene": {
@@ -244,6 +246,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 2263.6,
+     "z": 1142.4,
+     "h": 4.712
     },
     "close": {
      "shot": "wide",
@@ -286,18 +293,20 @@
   {
    "id": "hand",
    "type": "drive_to",
+   "onFoot": true,
    "hint": "חזור אל המאבטח",
    "at": {
-    "x": 2256,
-    "z": 1141.5,
-    "h": 3.14,
+    "x": 2256.0,
+    "z": 1143.1,
+    "h": 6.282,
     "label": "הכניסה לקניון"
    },
-   "radius": 8
+   "radius": 2.6
   },
   {
    "id": "han",
    "type": "talk",
+   "foot": true,
    "hint": "חזור אל המאבטח",
    "kind": "scene",
    "scene": {
@@ -314,6 +323,11 @@
     "open": {
      "shot": "wide",
      "sec": 2.0
+    },
+    "at": {
+     "x": 2256.0,
+     "z": 1143.1,
+     "h": 6.282
     },
     "close": {
      "shot": "wide",
@@ -414,7 +428,8 @@
    "label": "מסדר את הפינה",
    "pose": "work",
    "helper": [
-    "ss_zhanania"
+    "ss_zhanania",
+    "ss_zboaz"
    ],
    "lines": [
     {
@@ -504,7 +519,7 @@
    },
    "steps": [
     "boazd",
-    "boaz"
+    "choice"
    ]
   },
   {
@@ -603,7 +618,7 @@
   {
    "id": "bagB",
    "prop": {
-    "kind": "kid_bag",
+    "kind": "note_bag",
     "label": "התיק"
    },
    "at": {
@@ -644,5 +659,6 @@
     }
    ]
   }
- ]
+ ],
+ "card": false
 }
