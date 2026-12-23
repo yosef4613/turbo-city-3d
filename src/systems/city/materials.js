@@ -640,7 +640,7 @@ if (glass > 0.004) {
     float fT = h21(vec2(floor(seed / 13.0), 6.0));
     float fw2 = 0.022;
     // חלוקה לפי הבניין: שמשה אחת / שתי כנפיים / שני מוטות רוחביים. אף פעם לא אנכי ורוחבי יחד (תוכן: בלי צורת צלב)
-    float mul = (1.0 - smoothstep(fw2, fw2 + wpx.x, abs(wl.x - 0.5))) * step(0.22, fT) * step(fT, 0.70);
+    float mul = (1.0 - smoothstep(fw2, fw2 + wpx.x, abs(wl.x - 0.5))) * step(0.22, fT) * step(fT, 0.70) * step(0.04, winR.y);   // דלת מרפסת (winR.y = 0.03): בלי מוט אנכי, כי המעקה חוצה אותו
     float tr = (1.0 - smoothstep(fw2, fw2 + wpx.y, abs(abs(wl.y - 0.5) - 0.1667))) * step(0.70, fT);
     float edgeF = 1.0 - bmask(wl, vec2(0.045, 0.035), vec2(0.955, 0.965), wpx);
     float frmM = max(max(mul, tr), edgeF) * nf * step(0.02, glass);
