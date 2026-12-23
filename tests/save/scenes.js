@@ -84,5 +84,11 @@
       units: s.police.total, veh: s.vehicles.count,
     };
   }
-  window.__S = { A, T, steps, until, scenes, profile, where, leave, toCar, toFoot, water };
+  // מי שהמקשים מזיזים: ההולך של הבית כשבפנים, אחרת השחקן (או הרכב)
+  function body() {
+    const h = A('home'), w = h.inside() && h.walker ? h.walker() : null;
+    const p = w || P().position();
+    return { in: h.inside() ? 'home' : '', x: p.x, z: p.z };
+  }
+  window.__S = { body, A, T, steps, until, scenes, profile, where, leave, toCar, toFoot, water };
 })();
