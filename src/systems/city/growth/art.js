@@ -119,3 +119,21 @@ export const doorway = (n = 0) => (g, w, h) => {
   poly(c, w * 0.375, y + h * 0.015, w * 0.375, y - h * 0.075, w * 0.4, y - h * 0.1, w * 0.6, y - h * 0.1, w * 0.625, y - h * 0.075, w * 0.625, y + h * 0.015); poly('#27394a', w * 0.405, y - h * 0.1, w * 0.425, y - h * 0.17, w * 0.575, y - h * 0.17, w * 0.595, y - h * 0.1);
   g.fillStyle = '#fff3c8'; g.fillRect(w * 0.385, y - h * 0.065, w * 0.045, h * 0.025); g.fillRect(w * 0.57, y - h * 0.065, w * 0.045, h * 0.025); g.fillStyle = '#20252a'; g.fillRect(w * 0.44, y - h * 0.06, w * 0.12, h * 0.03);
 };
+// דלתות זכוכית הזזה עם לובי חם מאחוריהן (כמו src/shared/slide_doors.js): לכניסות שהקיר שלהן אטום — הקבלה, חדר הכוננות
+export const lobbyDoor = (g, w, h) => {
+  const L = w * 0.17, R = w * 0.83, T = h * 0.17, B = h * 0.69, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+  poly('#f3e8cf', 0, 0, w, 0, R, T, L, T); poly('#d9c49c', 0, 0, L, T, L, B, 0, h); poly('#cdb78e', w, 0, R, T, R, B, w, h); poly('#e6d3ab', L, T, R, T, R, B, L, B);
+  { const q = g.createLinearGradient(0, B, 0, h); q.addColorStop(0, '#b89a6e'); q.addColorStop(1, '#8d7652'); poly(q, 0, h, L, B, R, B, w, h); }
+  g.strokeStyle = 'rgba(255,240,210,.28)'; g.lineWidth = h * 0.006; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(w * i / 6, h); g.lineTo(L + (R - L) * i / 6, B); g.stroke(); }
+  for (const x of [0.22, 0.5, 0.78]) { const m = w * (0.5 + (x - 0.5) * 0.68); poly('#fffdf2', w * x - w * 0.045, h * 0.015, w * x + w * 0.045, h * 0.015, m + w * 0.02, T * 0.9, m - w * 0.02, T * 0.9); }
+  // קיר עץ עם הלוגו, דלפק מואר ומנורות תלויות
+  g.fillStyle = '#9a6b40'; g.fillRect(w * 0.27, T, w * 0.46, B - T); g.fillStyle = '#82572f'; for (let i = 0; i < 12; i++) g.fillRect(w * (0.27 + i * 0.0383), T, w * 0.006, B - T);
+  g.fillStyle = '#1b2a38'; g.fillRect(w * 0.31, h * 0.235, w * 0.38, h * 0.155); mark(g, w * 0.64, h * 0.318, h * 0.045); txt(g, 'טורבו', w * 0.46, h * 0.318, h * 0.12, w * 0.24, GOLD, { sk: 0.14 });
+  g.fillStyle = '#f4ecdc'; g.fillRect(w * 0.31, h * 0.53, w * 0.38, h * 0.18); g.fillStyle = '#5b3d24'; g.fillRect(w * 0.295, h * 0.512, w * 0.41, h * 0.025); g.fillStyle = '#ffd66b'; g.fillRect(w * 0.32, h * 0.675, w * 0.36, h * 0.012); g.fillStyle = '#20303d'; g.fillRect(w * 0.43, h * 0.455, w * 0.075, h * 0.055);
+  // ספה ועציצים בצדדים
+  poly('#2c5f80', w * 0.03, h * 0.9, w * 0.03, h * 0.7, L, h * 0.6, L, h * 0.73); poly('#356f94', w * 0.03, h * 0.78, L, h * 0.65, L + w * 0.04, h * 0.67, w * 0.09, h * 0.84);
+  for (const [x, y, s] of [[0.235, 0.7, 1], [0.765, 0.7, 1], [0.9, 0.86, 1.5]]) { g.fillStyle = '#e9e2d2'; g.fillRect(w * x - w * 0.02 * s, h * y - h * 0.07 * s, w * 0.04 * s, h * 0.07 * s); for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#4f8a3c' : '#3b7030'; g.beginPath(); g.ellipse(w * x + (i - 3) * w * 0.009 * s, h * y - h * (0.13 + (i % 3) * 0.02) * s, w * 0.011 * s, h * 0.07 * s, (i - 3) * 0.22, 0, 7); g.fill(); } }
+  // הזכוכית: ברק אלכסוני, זקיפים אנכיים וידיות (בלי קורות רוחב)
+  poly('rgba(255,255,255,.13)', w * 0.06, h, w * 0.3, 0, w * 0.4, 0, w * 0.16, h); poly('rgba(255,255,255,.10)', w * 0.6, h, w * 0.84, 0, w * 0.89, 0, w * 0.65, h);
+  g.fillStyle = '#1d2a35'; for (const x of [0, 0.486, 0.972]) g.fillRect(w * x, 0, w * 0.028, h); g.fillStyle = GOLD; for (const x of [0.455, 0.53]) g.fillRect(w * x, h * 0.42, w * 0.014, h * 0.26);
+};

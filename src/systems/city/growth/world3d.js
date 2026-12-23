@@ -333,7 +333,7 @@ export function createGrowthWorld(ctx) {
     for (const s of [-1, 1]) { k.box(fr, u + s * 1.45, v, y0, 0.32, 0.5, 3.6, '#d9b52c'); k.box(fr, u + s * 1.45, v, y0 + 3.6, 0.42, 0.6, 0.12, '#3a3f44'); }
     // הזרועות והרכב שעליהן — רשת אחת שעולה ויורדת
     const g = new Geo(2048); liftArms(g); yard.parkedCar(g, ['sedan', 'hatch', 'crossover', 'minivan'][k.anim.length % 4], carColor, 0, 0.16, 0, 0);
-    const moving = new THREE.Mesh(g.build(), MATS.facade); moving.castShadow = true;
+    const moving = new THREE.Mesh(g.build(), MATS.facade); moving.userData.shadow = false; // בתוך האולם — בלי צל
     placeIn(moving, fr, u, v, y0, Math.PI);
     k.solid(fr, 'lift' + k.statics.length, u - 1.65, v - 2.3, u + 1.65, v + 2.3, 3.6, y0);
     const baseY = moving.position.y;
@@ -372,14 +372,14 @@ export function createGrowthWorld(ctx) {
     flatPoly(k.geo, [c1, c2, c3, c4], y0 + HH, col('#c9c3b8'), [K.ROOF, 33, 3, 0]);
     // חלון גבוה (חלוקה אנכית בלבד) ומתחתיו דלת זכוכית מוארת — נכנסים בה (growth/frames.js)
     k.box(fr, 14, V1 + 0.06, y0 + 4.4, 4.6, 0.08, 2.0, '#3d5a6e', [K.CARGLASS, 0, 3, 0]); for (const e of [-1.15, 0, 1.15]) k.box(fr, 14 + e, V1 + 0.1, y0 + 4.4, 0.08, 0.08, 2.0, '#e8ecee');
-    k.box(fr, 14, V1 + 0.06, y0 - 0.3, 1.9, 0.08, 3.0, '#f0dfb8', yard.IN); for (const e of [-1, 1]) { k.box(fr, 14 + e * 0.98, V1 + 0.12, y0 - 0.3, 0.12, 0.16, 3.05, yard.Y.gold, yard.IN); k.box(fr, 14 + e * 1.95, V1 + 0.06, y0 + 0.7, 1.5, 0.08, 2.0, '#3d5a6e', [K.CARGLASS, 0, 3, 0]); } yard.entry(k, fr, 14, V1, y0, 2.72, 1.9, { off: 2 });
+    k.box(fr, 14, V1 + 0.05, y0 - 0.4, 1.9, 0.08, 3.1, '#1d2a35'); k.sign(fr, 14, V1 + 0.1, y0 - 0.05, 1.86, 2.75, art.lobbyDoor, 0, [0.72, 0.18], 256); for (const e of [-1, 1]) { k.box(fr, 14 + e * 0.98, V1 + 0.12, y0 - 0.3, 0.12, 0.16, 3.05, yard.Y.gold, yard.IN); k.box(fr, 14 + e * 1.95, V1 + 0.06, y0 + 0.7, 1.5, 0.08, 2.0, '#3d5a6e', [K.CARGLASS, 0, 3, 0]); } yard.entry(k, fr, 14, V1, y0, 2.72, 1.9, { off: 2 });
     k.sign(fr, 14, V1 + 0.14, y0 + 3.4, 4.4, 0.6, signDraw('חדר כוננות', { grad: false, size: 44 }), 0, [0.15, 0.8], 512);
     k.solid(fr, 'branch-room', U0, V0, U1, V1, HH, yb);
     yard.ring(k, fr, U0, V0, U1, V1, y0 + HH - 1.95, 1.95, 0.14, yard.Y.navy); yard.ring(k, fr, U0, V0, U1, V1, y0 + HH, 0.34, 0.3, yard.Y.gold, yard.IN);
     // חניית הגרר והאמבולנס (קווים) + עמוד שלט ליד הרחוב
     for (let i = 0; i < 4; i++) k.line(fr, 3 + i * 4.6, 8, 3 + i * 4.6, 16.6, 0.15, '#f4f1ea');
     { const py = k.hy(fr, -14, 21); k.box(fr, -14, 21, py - 0.2, 1.1, 0.7, 8.6, yard.Y.navy); k.box(fr, -14, 21, py + 8.4, 1.5, 1.0, 0.25, C.gold, yard.IN); k.solid(fr, 'branch-pylon', -14.6, 20.6, -13.4, 21.4, 8, py);
-      const d = art.brand('טורבו', 'חילוץ · גרירה · 24/7'); k.box(fr, -14, 21, py + 5.2, 5.2, 0.5, 2.6, yard.Y.navy); k.sign(fr, -14, 21.27, py + 5.35, 5, 2.3, d, 0, [0.5, 0.65], 512); k.sign(fr, -14, 20.73, py + 5.35, 5, 2.3, d, Math.PI, [0.5, 0.65], 512); }
+      const d = art.brand('טורבו', 'חילוץ · גרירה · 24/7'); k.box(fr, -14, 21, py + 5.2, 5.2, 0.94, 2.6, yard.Y.navy); k.sign(fr, -14, 21.49, py + 5.35, 5, 2.3, d, 0, [0.5, 0.42], 512); k.sign(fr, -14, 20.51, py + 5.35, 5, 2.3, d, Math.PI, [0.5, 0.42], 512); }
     k.detail('branch', () => {
       yard.hedge(k, fr, -17.4, 2, -17.4, 23, 0.9, 0.7, 1); yard.hedge(k, fr, 17.5, 1, 17.5, 23, 0.9, 0.7);
       yard.flagpole(k, fr, -8.6, 23.4, 0, 8); yard.flagpole(k, fr, -5.4, 23.4, 1, 8); yard.mast(k, fr, -16.2, 3, 8, 1); yard.mast(k, fr, 16.6, 4, 8, 1);
@@ -462,7 +462,7 @@ export function createGrowthWorld(ctx) {
     yard.ring(k, fr, U0, V0, U1, V1, y0 + HH - 1.95, 1.95, 0.14, yard.Y.navy); yard.ring(k, fr, U0, V0, U1, V1, y0 + HH, 0.34, 0.3, yard.Y.gold, yard.IN);
     k.box(fr, (U0 + U1) / 2, V0 - 0.06, yb, U1 - U0, 0.12, y0 - yb + 0.9, yard.Y.navy); for (const u of [U0 - 0.06, U1 + 0.06]) k.box(fr, u, (V0 + V1) / 2, yb, 0.12, V1 - V0, y0 - yb + 0.9, yard.Y.navy);
     for (let i = 0; i <= nb; i++) { const a = i ? mid(i - 1) + DWs[i - 1] / 2 : U0, b = i < nb ? mid(i) - DWs[i] / 2 : U1, u = (a + b) / 2, ww = b - a; k.box(fr, u, V1 + 0.05, yb, ww + 0.04, 0.16, y0 - yb + 1.3, yard.Y.navy); k.box(fr, u, V1 + 0.05, y0 + 1.3, ww + 0.04, 0.16, 0.16, yard.Y.gold); }
-    if (o.title) k.sign(fr, (U0 + U1) / 2, V1 + 0.32, y0 + HH - 2.15, o.tw || Math.min(26, (U1 - U0) * 0.6), o.th || 2.5, art.brand(o.title), 0, [0.5, 0.65], 1024);
+    if (o.title) k.sign(fr, (U0 + U1) / 2, V1 + 0.32, y0 + HH - 2.15, o.tw || Math.min(26, (U1 - U0) * 0.6), o.th || 2.5, art.brand(o.title), 0, [0.5, 0.42], 1024);
     if (o.solar) { yard.solar(k, fr, U0 + 3, V0 + 3, U0 + 3 + o.solar, V1 - 5, y0 + HH); yard.rooftop(k, fr, [[U1 - 6, V0 + 5], [U1 - 6, V0 + 9], [U1 - 12, V0 + 5, 3.2, 2]], y0 + HH); }
     k.solid(fr, o.id + '-back', U0, V0, U1, V0 + 0.5, HH, yb); k.solid(fr, o.id + '-l', U0, V0, U0 + 0.5, V1, HH, yb); k.solid(fr, o.id + '-r', U1 - 0.5, V0, U1, V1, HH, yb);
     k.solid(fr, o.id + '-shelves', U0, V0, U1, V0 + 1.6, 3, yb);
@@ -560,7 +560,8 @@ export function createGrowthWorld(ctx) {
     ];
     k.info.parkCompound = [];
     k.detail('compound', () => SLOTS.forEach(([u, vv, a, kind], n) => {
-      const h = wrap(fr.h + a); k.park('compound', fr, u, vv, h, kind, undefined, a > 0); const [x, z] = fr.p(u, vv); k.info.parkCompound.push({ x, z, heading: h });
+      const h = wrap(fr.h + a); k.park('compound', fr, u, vv, h, kind, undefined, a > 0 && vv > 30); // הקרובים לשער — בפירוט מלא
+      const [x, z] = fr.p(u, vv); k.info.parkCompound.push({ x, z, heading: h });
       if (a) k.ground(fr, u + 6.6, vv, 1.5, 1.1, art.word(String(n + 1), '#ffd34a'), 96, 0);
     }));
     yield;
@@ -612,7 +613,7 @@ export function createGrowthWorld(ctx) {
         bays: ['טיפול מהיר', 'צמיגים', 'שמשות', 'מיזוג', 'שטיפה'].map((n, i) => ({ no: 9 + i, name: n, kind: i % 2 ? 'car' : 'lift', color: ['#f5b700', '#2f7fd1', '#15181c', '#f1f1ee', '#1f8a70'][i] })),
         crew: [[0, 1.5, -3, -1.2], [2, -1.5, -3, 1.2], [3, 0, 0.5, Math.PI]] });
       fastBack(k, fr, { U0: 24, U1: 66, V: 42.5, y0: h2.y0, HH: 9.5 });
-      k.sign(fr, 23.7, 32.5, h2.y0 + 7.45, 14, 2.2, art.brand('שירות מהיר'), Math.PI / 2, [0.5, 0.65], 512);
+      k.sign(fr, 23.7, 32.5, h2.y0 + 7.45, 14, 2.2, art.brand('שירות מהיר'), Math.PI / 2, [0.5, 0.42], 512);
       k.ground(fr, 40, 32.5, 24, 9, art.roofLogo, 640, 0, [0.3, 0.45], 0, h2.y0 + 9.5 + 0.14);
       yield;
       // רחבת הלובי והמדשאות
@@ -654,7 +655,7 @@ export function createGrowthWorld(ctx) {
   }
   function pylonSign(k, fr, u, v, y, w, h) {
     const d = art.brand('טורבו', 'צוות טורבו · פתוח 24/7', { mark: false }); k.box(fr, u, v, y - 0.2, w + 0.4, 1.3, h + 0.4, yard.Y.navy);
-    k.sign(fr, u, v + 0.67, y, w, h, d, 0, [0.5, 0.65], 512); k.sign(fr, u, v - 0.67, y, w, h, d, Math.PI, [0.5, 0.65], 512);
+    k.sign(fr, u, v + 0.67, y, w, h, d, 0, [0.5, 0.42], 512); k.sign(fr, u, v - 0.67, y, w, h, d, Math.PI, [0.5, 0.42], 512);
   }
   // כביש הגישה: מהשער אל סוף רחוב הגויאבה (growth.json: lots.A.drive — שורות [u שמאל, u ימין, v]), עם אבני שפה
   function driveway(k, fr, L, hv) {
@@ -737,7 +738,7 @@ export function createGrowthWorld(ctx) {
     // הבמה המסתובבת עם מכונית הדגל (הדגם האמיתי) + ארבע מכוניות על במות נמוכות
     const sg = new Geo(8192); sg.cyl(0, 0, 0, 4.2, 4.2, 0.3, 28, col('#1d2833'), P0); sg.cyl(0, 0.3, 0, 4.25, 4.25, 0.04, 28, col('#e9edf0'), yard.IN, { topPar: yard.IN }); sg.cyl(0, 0.12, 0, 4.3, 4.3, 0.1, 28, col(C.gold), G, { noTop: true });
     addCar(sg, 'sport', '#c8312b', { y: 0.34, lod: 2, map: carKind });
-    const stage = new THREE.Mesh(sg.build(), MATS.facade);
+    const stage = new THREE.Mesh(sg.build(), MATS.facade); stage.userData.shadow = false;
     placeIn(stage, fr, um, vm, y0 + 0.12, 0);
     k.moving(stage, (T) => { stage.rotation.y = fr.rotY + T * 0.35; });
     k.detail('compound', () => { [[-13, 5, 'suv', '#f5b700'], [13, 5, 'sedan', '#2f7fd1'], [-13, -5.5, 'crossover', '#e9edf0'], [13, -5.5, 'pickup', '#15181c']].forEach(([du, dv, t, c]) => { const [x, z] = fr.p(um + du, vm + dv); k.box(fr, um + du, vm + dv, y0 + 0.1, 3.4, 6, 0.16, '#262f38', P0, { topPar: yard.IN, topCol: col('#8d979e') }); yard.parkedCar(k.geo, t, c, x, y0 + 0.27, z, -(fr.h + (du > 0 ? -0.5 : 0.5))); }); });
@@ -748,14 +749,14 @@ export function createGrowthWorld(ctx) {
     const y = k.hy(fr, u, v);
     for (const dv of [-4, 4]) { k.box(fr, u, v + dv, y - 0.4, 0.7, 0.7, 14, '#5a636b'); k.beam(fr, u, v + dv, y + 6, u, v - dv, y + 13, 0.18, '#5a636b'); }
     k.box(fr, u, v, y + 13.4, 0.7, 18.6, 7.0, yard.Y.navy); k.box(fr, u, v, y + 13.2, 1.3, 18.8, 0.2, C.gold, yard.IN);
-    for (const [a, n] of [[-1, 0], [1, 1]]) { k.sign(fr, u + a * 0.38, v, y + 13.65, 18, 6.5, art.billboard(n), -a * Math.PI / 2, [0.55, 0.6], 896); for (const dv of [-6, 0, 6]) { k.beam(fr, u, v + dv, y + 20.4, u + a * 1.7, v + dv, y + 20.9, 0.08, '#5a636b'); k.box(fr, u + a * 1.7, v + dv, y + 20.75, 0.4, 1.2, 0.18, '#fff2cf', [K.LAMP, 0, 3, 0], { bottom: true }); } }
+    for (const [a, n] of [[-1, 0], [1, 1]]) { k.sign(fr, u + a * 0.38, v, y + 13.65, 18, 6.5, art.billboard(n), -a * Math.PI / 2, [0.55, 0.38], 896); for (const dv of [-6, 0, 6]) { k.beam(fr, u, v + dv, y + 20.4, u + a * 1.7, v + dv, y + 20.9, 0.08, '#5a636b'); k.box(fr, u + a * 1.7, v + dv, y + 20.75, 0.4, 1.2, 0.18, '#fff2cf', [K.LAMP, 0, 3, 0], { bottom: true }); } }
     k.solid(fr, 'billboard', u - 0.5, v - 5, u + 0.5, v + 5, 22, y);
     k.info.parts.push('billboard');
   }
   // שלט החוצות של העיר שמאחורי האולם (bb25) מפנה למתחם גב שחור — מודבקת עליו פרסומת של טורבו
   function cityBillboard(k) {
     const bb = [1603.2, 3096.9, 3.832], [x, z, h] = bb, fx = Math.sin(h), fz = -Math.cos(h), y = H(x, z) + 7.2, b = frame(x - fx * 0.95, z - fz * 0.95, h + Math.PI);
-    k.box(b, 0, -0.12, y - 0.1, 12.2, 0.16, 4.8, yard.Y.navy); k.sign(b, 0, 0, y, 11.8, 4.55, art.billboard(1), 0, [0.55, 0.6], 896);
+    k.box(b, 0, -0.12, y - 0.1, 12.2, 0.16, 4.8, yard.Y.navy); k.sign(b, 0, 0, y, 11.8, 4.55, art.billboard(1), 0, [0.55, 0.38], 896);
   }
   const wrap = (h) => { h %= Math.PI * 2; return h < 0 ? h + Math.PI * 2 : h; };
 

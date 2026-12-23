@@ -27,6 +27,7 @@ function person(n, o) {
   const sc = col(o.suit || '#2d5f8a'), sd = col(o.suit || '#2d5f8a', 0.7), skin = col(SKIN[n % 4]), hair = col(HAIR[(n * 3) % 4]), boot = col('#1e1a16');
   const vest = o.vest ? col(o.vest) : sc, cap = col(o.cap || '#F5B700'), light = col('#f2f2e6');
   const b = part();
+  { const q = (x, z) => [x, 0.03, z], N = [0, 1, 0], Z = [0, 0]; b.quad(q(-0.3, -0.22), q(-0.3, 0.22), q(0.3, 0.22), q(0.3, -0.22), N, [0.05, 0.05, 0.055], Z, Z, Z, Z, P0); } // צל מגע (במקום הטלת צל)
   loft(b, [[0.86, 0.16, 0.115, 0, 0, sd], [1.0, 0.178, 0.122, 0, 0, vest], [1.28, 0.205, 0.125, 0, 0, vest], [1.42, 0.17, 0.105, 0, 0, vest], [1.49, 0.06, 0.06]], 8, sc);
   if (o.vest) for (const y of [1.06, 1.2]) loft(b, [[y, 0.196, 0.131], [y + 0.045, 0.2, 0.133]], 8, light); // פסים מחזירי אור
   loft(b, [[1.45, 0.052, 0.055], [1.53, 0.05, 0.055, 0, -0.01], [1.58, 0.082, 0.096, 0, -0.008], [1.7, 0.09, 0.108]], 8, skin);
@@ -60,7 +61,7 @@ export class Crew {
     const b = new THREE.Box3();
     for (const s of this.seg) for (const [x, z] of (s.pts || [s.o.at])) b.expandByPoint(new THREE.Vector3(x, this.H(x, z), z));
     b.expandByScalar(2.5); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
-    this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'growth-crew'; this.mesh.castShadow = true; this.mesh.receiveShadow = false; this.mesh.userData.shadowMaxDist = 40;
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.name = 'growth-crew'; this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.mesh.userData.shadow = false; this.mesh.userData.tcShadowSet = true;
     this.center = b.getCenter(new THREE.Vector3());
     return this.mesh;
   }
