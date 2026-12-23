@@ -5,7 +5,7 @@
 //     people: [{ char, at: [x,z,yaw], room, sit?, use?: 'chief' (דמות שכבר במבנה), if? }],  props: [{ id, prop: {kind…}, at: [x,z,yaw], y, room, if? }],
 //     acts: [{ at: [x,z], room, r?, text: 'לפתוח את המגירה', hint?, if?,
 //              sec?, doing?: 'מחפשים…', pose?, sfx?,                               — עבודה: כמה זמן, מה כתוב, איזו תנוחה
-//              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר)
+//              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר; empty: true — היד מתרוקנת)
 //              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
 //              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
 //              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
@@ -107,6 +107,7 @@ const handBack = (E) => { const c = K.cur(); if (c && c.hand && !c.hand.inCar) K
 function effects(M, s, st, E, a) {
   const R = st.R;
   if (a.take) { const o = propOf(a.take); if (o || !R) { const sp = (o ? o.q : (s.props || []).find((x) => x.id === a.take) || {}).prop; if (R) hideProp(R, a.take); if (sp && a.keep !== false) giveHand(E, sp); E.emit('mission:action', { id: M.id, step: s.id, action: 'take', prop: a.take }); } }
+  if (a.empty) dropHand(E); // מה שביד עבר למישהו / לכיס
   if (a.put) { dropHand(E); if (R) showProp(R, a.put, a.putAt, a.y); E.emit('mission:action', { id: M.id, step: s.id, action: 'place', prop: a.put }); }
   if (R) { for (const x of list(a.hide)) hideProp(R, x); for (const x of list(a.show)) showProp(R, x); }
   for (const x of list(a.open)) { const o = propOf(x); if (o && o.p) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } }
