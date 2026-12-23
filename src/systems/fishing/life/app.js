@@ -81,7 +81,7 @@ export default function create(K) {
     }
     out.push(sec('היום'));
     const d = p.dayFish;
-    out.push(d ? line('star', (d.giant ? 'דג ענק: ' : 'דג היום: ') + d.name, d.caught ? 'נתפס!' : d.spot + ' · מסומן במפה · משלם פי שלושה', d.caught ? 'שלך' : null, d.caught) : line('star', 'דג היום', 'יסומן במפה אחרי כמה תפיסות', null, false));
+    out.push(d ? line('star', (d.giant ? 'דג ענק: ' : 'דג היום: ') + d.name, d.caught ? 'נתפס!' : d.spot + ' · מסומן במפה · משלם כפול', d.caught ? 'שלך' : null, d.caught) : line('star', 'דג היום', 'יסומן במפה אחרי כמה תפיסות', null, false));
     for (const o of p.orders) out.push(line('coin', o.name, o.done ? 'נמסר' : o.buyer + ' · ' + (o.counter === 'market' ? 'בשוק הדגים' : 'בשולחן המיון') + ' · עד ' + o.until + ':00 · מחיר כפול', o.done ? 'שולם' : null, o.done));
     const c = p.contest;
     out.push(sec('תחרות שבועית'), line('trophy', c.today ? 'התחרות היום, ' + c.from + ':00–' + c.to + ':00' : 'התחרות הבאה: יום ' + c.next, 'במזח המרינה · פרסים: ' + c.money.map(fmtMoney).join(' / '), c.wins ? 'ניצחונות: ' + c.wins : null, c.wins > 0));
