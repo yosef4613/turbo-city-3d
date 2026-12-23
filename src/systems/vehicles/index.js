@@ -362,7 +362,7 @@ export default function create() {
     const v = {
       id, type: id0, info, driver: normDriver(opts.driver || 'none'), color, livery: opts.livery || null, plate: opts.plate || null,
       controls: { ...ZERO }, damage: 0, destroyed: false, dents: [], upg: { engine: 0, brakes: 0, grip: 0, nitro: 0 },
-      sleep: false, still: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
+      sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
@@ -727,11 +727,13 @@ export default function create() {
     let n = 0;
     for (let i = 0; i < cand.length; i++) {
       const v = cand[i];
-      const full = !v.sleep && n < fullN && v._d2 < fullR * fullR;
+      // r4: רכב שנפגע עכשיו (knockT) נשאר בפיזיקה מלאה עד שנרגע — בפשוטה (קינמטית) הדחיפה הצידה נמחקת, והרכב החונה כמעט לא זז
+      const full = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR));
       if (full) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
+  const KNOCK_T = 3; // שנ' בפיזיקה מלאה אחרי התנגשות רכב ברכב
   const _cand = [];
   const _ppos = {};
   // r6-cpu: מחזירים -1/1 (מספר שלם) — הפרש של מספרים עשרוניים הוקצה כ"קופסה" בכל השוואה של המיון
@@ -854,7 +856,11 @@ export default function create() {
           if ((v.p.x - o.p.x) ** 2 + (v.p.z - o.p.z) ** 2 > rr * rr) continue;
           const dv = collidePair(v, o, E);
           if (dv > 0 && o.sleep) wake(o);
-          if (o.tier === 'simple' || o.sleep) { if (dv > 0) o.tier = 'full'; }
+          if (dv > 1) {
+            if (o.tier === 'simple') setTier(o, 'full');
+            if (v.tier === 'simple') setTier(v, 'full');
+            o.knockT = v.knockT = simT + KNOCK_T;
+          } else if (o.tier === 'simple' && dv > 0) o.tier = 'full';
         }
       }
     }

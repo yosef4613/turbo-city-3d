@@ -1,7 +1,7 @@
 // מוסך טורבו גדל — מעטפת בטעינה עצלה (כמו npc/lazy.js): הקוד (index.js, והבניינים ב-world3d.js) נטען ב-init בקובץ נפרד,
 // כך שגרף הקבצים של המשחק בעלייה לא משתנה (ייבוא סטטי מ-registry שינה את חלוקת הקבצים ואת סדר האתחול של city).
 // ה-api יציב מרגע היצירה (בדיקת החוזה) ומעביר אל המימוש אחרי init.
-const API = ['stage', 'info', 'stages', 'invest', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
+const API = ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'];
 const EMPTY = { stage: 1, stages: [], pois: [], invest: { ok: false, reasons: ['טוען…'] }, finishBuild: false, setStage: 1 };
 
 export default function create() {

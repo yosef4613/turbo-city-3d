@@ -4,6 +4,7 @@
  "missions": [
   {
    "id": "m26",
+   "police": false,
    "chapter": 6,
    "order": 1,
    "name": "נגד השעון",
@@ -320,6 +321,7 @@
   },
   {
    "id": "m29",
+   "police": false,
    "chapter": 6,
    "order": 4,
    "name": "ערב הפתיחה",
@@ -403,6 +405,7 @@
   },
   {
    "id": "m30",
+   "police": false,
    "chapter": 6,
    "order": 5,
    "name": "המירוץ הגדול",
