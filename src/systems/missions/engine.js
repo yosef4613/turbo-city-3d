@@ -353,6 +353,9 @@ export function createEngine(ctx, story, acts) {
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
     emit: (type, e) => ctx.emit(type, e),
     busy: (m) => comms.busy(m.id),
+    input: ctx.input,
+    hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
+    speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
