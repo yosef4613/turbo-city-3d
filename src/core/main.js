@@ -21,6 +21,7 @@ import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
+import { createBlackbox } from './blackbox.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -61,8 +62,12 @@ async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, sta
 }
 
 function createMarks() {
-  const idx = new Map(), names = [], val = new Float64Array(64);
+  const idx = new Map(), names = [];
+  let val = new Float64Array(64), prev = new Float64Array(64);
   return {
+    // הקופסה השחורה (blackbox.js): בסוף כל פריים — הערכים נשמרים כ"פריים הקודם" ומתאפסים; topPrev — המקטע הכבד בו (רק בתקיעה)
+    swap() { const t = prev; prev = val; val = t; val.fill(0); },
+    topPrev() { let k = -1, m = 0; for (let i = 0; i < names.length; i++) if (prev[i] > m) { m = prev[i]; k = i; } return k < 0 ? null : [names[k], m]; },
     add(k, ms) { let i = idx.get(k); if (i === undefined) { if (names.length >= 64) return; i = names.length; idx.set(k, i); names.push(k); } val[i] += ms; },
     clear() { val.fill(0); },
     take() { const o = {}; for (let i = 0; i < names.length; i++) if (val[i]) { o[names[i]] = val[i]; val[i] = 0; } return o; },
@@ -84,10 +89,10 @@ async function boot() {
   const idle = createIdle();
   // hook — ?test&budget: זמן ה-CPU של city/world שרץ בתוך renderer.render (onBeforeRender / updateMatrixWorld), כדי
   // שכלי הנסיעה ישייכו אותו למערכת ולא ל"ציור" (render מפחית אותו מ-drawMs). מחוץ למצב המדידה — null (בלי מדידה)
-  // marks — ?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
+  // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: TEST && !SYNC ? createMarks() : null };
+  const engine = { paused: false, save: null, ready: false, idle, drawMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     const on = (type, fn) => {
@@ -124,6 +129,19 @@ async function boot() {
   systems = createSystems({ registry: REGISTRY, bus, makeCtx, params });
   const saves = createSaveManager({ storage, systems, clock, bus });
   engine.save = saves;
+  // הקופסה השחורה (סבב 4): כל תקיעה וקטיעת שמע נרשמות עם הסיבה; ‏F8 — "עכשיו נתקע לי"; הדוח — הגדרות / F1. מקומי בלבד.
+  // בבדיקות — רק בלולאה אמיתית (‎?test&run‎), ובלי שמירה (‎&bbstore‎ — עם)
+  const bb = !TEST || params.has('run') ? createBlackbox({ bus, persist: !TEST || params.has('bbstore') }) : null;
+  engine.blackbox = bb;
+  if (bb) {
+    const save0 = saves.save;
+    saves.save = (slot) => { const t = performance.now(), ok = save0(slot); bb.saved(performance.now() - t); return ok; };
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'F8' || e.repeat) return;
+      e.preventDefault();
+      if (bb.mark()) systems.api('ui').toast('סימנתי את הרגע. הדוח: הגדרות ← תקיעות ← "העתק דוח תקיעות"', { kind: 'ok', ms: 3600 });
+    }, true);
+  }
   engine.setPaused = (v) => { engine.paused = !!v; };
 
   // פס ההתקדמות לפי הזמנים האמיתיים של הטעינה הקודמת (storage 'loadprof': נתונים, כל מערכת, הכנה, התייצבות) —
@@ -152,7 +170,9 @@ async function boot() {
   // באמצע נסיעה
   loading.set(P2, 'מכין את הציור…');
   const tPre = performance.now();
-  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2)));
+  // הפס זז לפי מספר השיידרים שהתקמפלו. בכרטיס חלש בפעם הראשונה (המטמון של הדפדפן ריק) זה ארוך — אומרים את זה לשחקן
+  const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2),
+    performance.now() - tPre > 6000 ? 'מכין את הציור… בפעם הראשונה זה לוקח קצת יותר' : undefined));
   const prewarmMs = performance.now() - tPre;
 
   const loop = createLoop({
@@ -160,20 +180,27 @@ async function boot() {
     budgeted: TEST && !SYNC,
     update(dt) {
       clock.catchUp = loop.stats.stepLeft > 0;
-      if (!engine.paused) clock.advance(dt);
-      systems.update(dt, engine.paused);
+      // r4-stall-doors: מסך מעבר אטום (core/interior_overlay.js) — צעד אחד לפריים, בלי "להשלים" זמן: הזמן הולך לבנייה
+      // והעולם עומד מאחוריו (כמו בהשהיה): רק מערכות שתמיד רצות — שמע, ממשק
+      const cov = engine.covered && !SYNC;
+      if (cov && clock.catchUp) return;
+      if (!engine.paused && !cov) clock.advance(dt);
+      systems.update(dt, engine.paused, cov);
       input.endStep();
     },
     frame(alpha, real) {
+      if (bb) bb.begin(loop.stats.simMs);
       if (diag) diag.beginFrame();
-      systems.frame(alpha, real);
+      systems.frame(alpha, real, engine.covered && !SYNC);
       if (diag) diag.frame(real);
     },
     // בסוף הפריים: עבודה דחויה בזמן שנשאר (frameStart — תחילת הפריים, לפני הסימולציה). בבדיקה — הכול, דטרמיניסטי
     idle(frameStart, manualStep) {
+      if (bb) bb.idleBegin();
       // ?test&budget: זמן הציור לא נספר (ב-SwiftShader הוא המתנה ל-GPU בתוכנה) — התקציב כמו במחשב עם כרטיס
       // ?test&realidle (cpu_drive): העבודה הדחויה בתקציב כמו בלולאה האמיתית
       if (manualStep && SYNC && !REALIDLE) idle.flush(); else idle.run(manualStep && !REALIDLE ? frameStart + (engine.drawMs || 0) : frameStart);
+      if (bb && !manualStep) bb.end();
     },
   });
   let diag = null;
@@ -202,6 +229,7 @@ async function boot() {
       if (TEST && window.__TC3D) window.__TC3D.diag = diag;
     } catch (err) { console.warn('[אבחון] לא עלה', err && err.message); }
   }
+  if (bb) bb.attach({ loop, idle, systems, engine, settings });
   data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד

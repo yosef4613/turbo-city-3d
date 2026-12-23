@@ -9,10 +9,11 @@
 //
 // host: { M (getter — המשימה הפעילה), HANDLERS, E, comms, api, requirement, currentTarget, gate, enterStep, exitStep, completeStep,
 //         start(id, opts), defOf(id), conv(v?) — שיחת ה-npc הפעילה (קריאה / החלפה), converse, readPos, on(type, fn), emit, warn,
-//         busyScene? — () => true כשסצנה מבוימת נועלת את השליטה בכוונה }
+//         scenes? — הסצנות המבוימות (scenes.js): active, state, skipAll }
 import { createDriver } from './driver.js';
 import { runLengths, pointAlong, progressOn } from './roadnet.js';
 import { ROLES } from './story.js';
+import { CHAPTER_HOOKS } from './actions/index.js';
 
 const CHECK = 0.5; // שניות בין בדיקות
 const AUTO_RESUME = 1.5; // אחרי טעינה: נותנים למסך ולעולם להתייצב, ואז ממשיכים את המשימה לבד
@@ -21,7 +22,7 @@ const MAX_TRIES = 3; // אחרי כל כך הרבה כישלונות מאותה 
 const LOG_MAX = 50;
 const RACE_EVERY = 3; // נקודת ביניים בכל נקודת ביקורת שלישית
 const LIM = {
-  control: 3, fade: 3.5, voice: 5, voiceEnd: 1.2, line: 25, conv: 60, intro: 4, talk: 3, queue: 40, target: 4, gateVehicle: 4, wet: 2, under: 1, inside: 2, npcWalk: 4, npcBad: 1, blocked: 2, cut: 14,
+  control: 3, fade: 3.5, voice: 5, voiceEnd: 1.2, line: 25, conv: 60, intro: 4, talk: 3, queue: 40, target: 4, gateVehicle: 4, wet: 2, under: 1, inside: 2, npcWalk: 4, npcBad: 1, blocked: 2, cut: 14, chapterLock: 30, chapterFade: 10,
 };
 const DIST = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -30,6 +31,10 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const faceH = (dx, dz) => Math.atan2(dx, -dz);
 // סוגי שלבים שאין להם מטרה על המפה באופן טבעי
 const NO_TARGET = new Set(['talk', 'wait_time', 'manual', 'timer', 'speed', 'money', 'wanted', 'event', 'voice', 'landed', 'enter']);
+// שלבים שהמנוע מכיר עד הסוף. שלב של פרק (actions/ch*.js), או שלב עם תוספת של פרק, יכול לחכות, לנעול שליטה ולהסתיר את
+// הסמן בכוונה — שם בודקים רק מה שבטוח תקלה, ובזמנים ארוכים
+const KNOWN = new Set(['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install']);
+const plain = (s) => KNOWN.has(s.type) && !Object.prototype.hasOwnProperty.call(CHAPTER_HOOKS, s.id);
 // דגלים של "כבר נאמר / כבר קרה" — נשמרים כדי שאותה שורה לא תחזור
 // השלבים שהרכבים שלהם מוכרים כאן (עבודות הצד מנהלות את הרכבים שלהן לבד)
 const OWN = new Set(['deliver', 'inspect', 'install', 'chase', 'follow']);
@@ -54,6 +59,7 @@ export function createGuard(host) {
   let say = null; // הקול האחרון שהתחיל ולא נגמר: {id, lineId, dur, t}
   let line = null; // השורה הנוכחית בשיחה פנים אל פנים: {id, voice, lineId, t, silent, started}
   let lost = null; // שיחה שנקטעה מבחוץ: {conv, id, m}
+  let goneIn = ''; // הסצנה שכבר נרשם בה שדמות נעלמה
   let gone = null; // רכב שנמחק עכשיו
   let qKey = '', curLine = null, heardAt = -1, d0 = 0; // heardAt — אינדקס השלב שהשיחה שלו כבר נשמעה
   let safeStep = null; // השלב שבו שחזור נפל בשגיאה — נכנסים אליו נקי
@@ -371,7 +377,7 @@ export function createGuard(host) {
     // בדיקה: "מסתכלים" זה 3 שניות ושורות — חוזרים ללחיצה על F מאותו מקום
     inspect: { save: () => ({}), restore: (M, s, st, o, ctx) => (ctx.cp.phase === 'look' ? 'start' : true) },
   };
-  const NONE = { save: () => ({}), restore: () => true };
+  const NONE = { save: () => ({}), restore: (M, s) => (KNOWN.has(s.type) ? true : 'start') }; // שלב של פרק בלי save/restore — מתחיל מחדש, נקי
   const adapterOf = (s) => (s.taxi ? NONE : A[s.type] || NONE); // המונית (jobs/taxi.js) — שלבים פנימיים אחרים
 
   function putProp(q, x, z, ry) { q.group.position.set(x, groundY(x, z), z); q.group.rotation.set(0, ry || 0, 0); }
@@ -807,6 +813,7 @@ export function createGuard(host) {
     E.say(M, g, c.conv.onDone);
     record('npc-missing', 'voice-only');
   }
+  const stage = () => !!(host.scenes && host.scenes.active()); // סצנה מבוימת
   const alive = (id) => { try { const A0 = api('audio'); return typeof A0.voiceAlive === 'function' && A0.voiceAlive(id) === true; } catch { return false; } };
   const speaking = () => { try { return !!api('audio').speaking(); } catch { return false; } };
   function checkTalk(M, step) {
@@ -817,20 +824,21 @@ export function createGuard(host) {
       if (say.t > say.dur + LIM.voiceEnd && !alive(say.id)) {
         const v = say;
         say = null;
-        if (conv || comms.busy(M.id)) {
+        if (conv || stage() || comms.busy(M.id)) {
           soft('voice', () => { try { api('audio').stopVoice(v.id); } catch { /* */ } host.emit('audio:voice-end', { id: v.id, who: v.who || null }); return 'voice-end'; });
           return;
         }
       }
     }
-    if (conv && !(conv.handle && conv.handle.done)) {
+    if (stage() || (conv && !(conv.handle && conv.handle.done))) {
       if (line) {
         line.t += step;
         line.silent = line.voice && !line.started && !speaking() ? line.silent + step : 0;
         // הקול של השורה לא התחיל, ואף אחד לא מדבר
         if (line.silent >= LIM.voice) { const v = line.voice; line.silent = 0; line.started = true; soft('voice', () => { host.emit('audio:voice-end', { id: v, who: null }); return 'skip-line'; }); return; }
-        if (line.t >= LIM.conv) { line.t = 0; soft('conversation', () => { const N = npc(); if (N) N.converse(null); return 'end-conversation'; }); return; }
+        if (line.t >= LIM.conv) { line.t = 0; soft('conversation', () => { if (stage()) { host.scenes.skipAll(); return 'end-conversation'; } const N = npc(); if (N) N.converse(null); return 'end-conversation'; }); return; }
       }
+      if (!conv) { T.orphan = 0; return; }
       const N = npc();
       // המנוע מחכה לשיחה שהבמאי כבר לא מנהל
       if (held('orphan', !!(N && N.conversing && !N.conversing()), step, 2)) soft('conversation', () => { host.conv(null); if (conv.onDone) conv.onDone(); return 'end-conversation'; });
@@ -850,7 +858,7 @@ export function createGuard(host) {
   }
   // הפתיח נגמר והשלב הראשון לא התחיל · שלב שיחה שאף אחד לא מדבר בו
   function checkIntroTalk(M, step) {
-    const idle = !host.conv() && !comms.busy(M.id);
+    const idle = !host.conv() && !stage() && !comms.busy(M.id);
     if (held('intro', !!M.introWait && idle && !M.afterQueue, step, LIM.intro)) {
       fix('intro', () => { M.introWait = false; if (M.outro) { host.completeStep(); return 'finish'; } host.enterStep(Math.max(0, M.index)); return 'enter-step'; });
       return true;
@@ -869,8 +877,9 @@ export function createGuard(host) {
   }
 
   // ---------- שליטה, מסך, מטרה ----------
+  const INDOOR = ['inside', 'mall', 'terminal', 'skytower']; // בתוך מבנה השליטה של ההולך בפנים (כמו ב-rescue.js)
   function lockedOnPurpose(M) {
-    if (host.conv() || (host.busyScene && host.busyScene())) return true;
+    if (host.conv() || stage()) return true;
     const N = npc();
     if (N && N.conversing && N.conversing()) return true;
     if (M && M.step && !M.introWait) {
@@ -879,11 +888,14 @@ export function createGuard(host) {
       if (s.type === 'inspect' && st.phase === 'look') return true;
       if (s.type === 'race' && st.phase === 'count') return true;
       if (s.type === 'wait_time' && s.minigame) return true;
-      if (st.locked) return true; // handler שנועל בכוונה מסמן st.locked
+      if (st.locked || st.seq) return true; // handler שנועל בכוונה מסמן st.locked; seq — פעולה של kit.js באמצע
+      if (!plain(s) && (T.off || 0) < LIM.chapterLock) return true;
     }
     const U = api('ui');
     if (menuOpen() || (U.cinematic && U.cinematic())) return true;
     try { const H = api('home'); if (H && H.inside && H.inside()) return true; } catch { /* */ }
+    for (const k of INDOOR) { try { const I = api('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return true; } catch { /* */ } }
+    try { const G = api('growth').interior(); if (G && G.inside && G.inside()) return true; } catch { /* */ }
     try { const C = api('city').cablecar && api('city').cablecar(); if (C && C.riding && C.riding()) return true; } catch { /* */ }
     try { const Po = api('police'); if (Po.busted && Po.busted()) return true; } catch { /* */ }
     const P0 = P();
@@ -892,21 +904,22 @@ export function createGuard(host) {
   }
   function checkScreen(M, step) {
     const U = api('ui'), P0 = P();
-    if (held('fade', !!(U.faded && U.faded()) && !(U.cinematic && U.cinematic()), step, LIM.fade)) soft('fade', () => { U.fade(false, 400); return 'fade-in'; });
+    if (held('fade', !!(U.faded && U.faded()) && !(U.cinematic && U.cinematic()), step, M.step && !plain(M.step) ? LIM.chapterFade : LIM.fade)) soft('fade', () => { U.fade(false, 400); return 'fade-in'; });
     const off = !!P0.controlEnabled && !P0.controlEnabled();
+    T.off = off ? (T.off || 0) + step : 0;
     T.cut = off && P0.cameraMode && P0.cameraMode() === 'cut' ? (T.cut || 0) + step : 0;
     if (held('control', off && !lockedOnPurpose(M), step, LIM.control)) soft('control', () => { P0.setControlEnabled(true); if (P0.cameraMode && P0.cameraMode() === 'cut') P0.cameraCut(null); return 'unlock'; });
   }
   function checkTarget(M, step) {
     const s = M.step, st = M.st;
-    if (NO_TARGET.has(s.type) || (s.type === 'chase' && st.mode === 'escape') || host.conv() || comms.busy(M.id)) { T.target = 0; T.blocked = 0; return; }
+    if (NO_TARGET.has(s.type) || !plain(s) || (s.type === 'chase' && st.mode === 'escape') || host.conv() || stage() || comms.busy(M.id)) { T.target = 0; T.blocked = 0; return; }
     const g = host.gate();
     if (g) { T.target = 0; T.blocked = 0; return; }
     const tg = host.currentTarget();
     const ok = !!tg && Number.isFinite(tg.x) && Number.isFinite(tg.z);
     const H = handlerOf(s);
     // בלי מטרה זה בסדר כשעומדים ליד הדבר ומחכים ל-F, או כשמשהו קורה עכשיו
-    const legit = !ok && (st.holding || st.phase === 'look' || st.phase === 'count' || st.phase === 'talk' || st.alighting || s.interact || (H.objective && /^[A-Zא-ת] — |^[A-Z] /.test(H.objective(M, s, st, E) || '')));
+    const legit = !ok && (st.holding || (P().controlEnabled && !P().controlEnabled()) || st.phase === 'look' || st.phase === 'count' || st.phase === 'talk' || st.alighting || s.interact || (H.objective && /^[A-Zא-ת] — |^[A-Z] /.test(H.objective(M, s, st, E) || '')));
     if (held('target', !ok && !legit, step, LIM.target)) { fix('no-target', null); return; }
     // חפץ או נקודת עבודה בתוך קיר / במים — אי אפשר להגיע אליהם ברגל
     const small = ok && tg.radius <= 2.5 && !Number.isFinite(s.at && s.at.y) && (st.phase === 'pick' || st.phase === 'place' || st.phase === 'walk' || st.phase === 'install');
@@ -934,9 +947,16 @@ export function createGuard(host) {
       const st = M.st, s = M.step;
       if (st.comp && !N.get(st.comp)) { fix('npc-missing', null); return; }
       if (st.helpUp && st.helpers && st.helpers.some((id) => !N.get(id))) { st.helpUp = false; st.helperLook = false; record('npc-missing', 'respawn-npc'); }
-      if (st.npcUp && s.prop && s.prop.handTo && (st.phase === 'unload' || st.phase === 'place') && !N.get(s.prop.handTo) && !count.receiver) { count.receiver = 1; st.spotBase = null; if (receiver(M, s, st)) record('npc-missing', 'respawn-npc'); }
+      if (st.npcUp && s.prop && s.prop.handTo && (st.phase === 'unload' || st.phase === 'place') && !N.get(s.prop.handTo) && !count.receiver && !stage()) { count.receiver = 1; st.spotBase = null; if (receiver(M, s, st)) record('npc-missing', 'respawn-npc'); }
       if (st.rd && (st.rd.phase === 'wait' || st.rd.phase === 'board') && st.phase === 'pickup' && st.rd.ids.some((q) => !st.rd.N.get(q.id))) { fix('npc-missing', null); return; }
     }
+    if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
+      const S = host.scenes.state();
+      if (S && M && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
+      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, set: false });
+      return;
+    }
+    goneIn = '';
     const conv = host.conv(), talkId = conv && conv.handle ? conv.handle.id : null;
     const comp = M && M.st ? M.st.comp : null;
     const p = E.pos();
@@ -944,14 +964,17 @@ export function createGuard(host) {
       const g = N.get(id);
       if (!g || g.rider || g.ride || g.state === 'sit' || id === comp) { walkers.delete(id); continue; }
       let w = walkers.get(id);
-      if (!w) walkers.set(id, (w = { x: g.x, z: g.z, t: 0, bad: 0 }));
-      if (g.state === 'walk' && Math.hypot(g.x - w.x, g.z - w.z) < 0.3) w.t += step;
-      else { w.t = 0; w.x = g.x; w.z = g.z; }
       const gy = groundY(g.x, g.z);
       // בתוך חדר (הגובה נקבע במפורש, או שהשחקן באותו בניין) — זה המקום שלה
       const room = g.y > gy + 0.5 || (Math.hypot(p.x - g.x, p.z - g.z) < 25 && depthIn(p.x, p.z) > 0.5);
       const under = g.y < gy - 1.5 || g.y < -30, inside = !room && depthIn(g.x, g.z) > 0.5, wet = !room && deepWater(g.x, g.z) && g.y < 0.3;
-      w.bad = under || inside || wet ? w.bad + step : 0;
+      const off = under || inside || wet;
+      // הועמדה שם מלכתחילה (יוני בתוך המוסך, גדעון במשרד) — זה המקום שלה; תקלה היא רק מי שהייתה בחוץ ונכנסה לקיר
+      if (!w) walkers.set(id, (w = { x: g.x, z: g.z, t: 0, bad: 0, set: off }));
+      if (!off) w.set = false;
+      w.bad = off && !w.set ? w.bad + step : 0;
+      if (g.state === 'walk' && Math.hypot(g.x - w.x, g.z - w.z) < 0.3) w.t += step;
+      else { w.t = 0; w.x = g.x; w.z = g.z; }
       const stuck = w.t >= LIM.npcWalk;
       if (!stuck && w.bad < LIM.npcBad) continue;
       if (onCamera(g.x, g.y + 1.4, g.z)) continue; // רואים אותה עכשיו — מחכים

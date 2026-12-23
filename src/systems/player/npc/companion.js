@@ -114,6 +114,8 @@ export function createCompanion(sys) {
     const n = sys.N.get(ID);
     // בשיחת סיפור עם יוני — הבמאי מוביל; אחרי השיחה ממשיכים מהמקום
     if (conv === ID) { if (n) { sys.N.rider(ID, null); sys.N.follow(ID, null); } state = 'idle'; pvPrev = pv; return; }
+    // סצנה שהוא לא בה (missions/scenes.js): לא נכנס באמצע (ברכב — ממשיך לשבת)
+    if (conv === 'scene' && !sys.N.riding(ID)) { pvPrev = pv; return; }
 
     if (state === 'home') {
       // חוזר למוסך: הולך הלאה ונעלם רחוק מיוסף

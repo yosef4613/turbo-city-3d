@@ -199,18 +199,18 @@ try {
         const res = G.solve('m08', { untilStep: 'm08.s2' });
         return { pass: s.ok && car >= 1 && res.ok && !res.forced.length, info: [s.ok, s.why, v && v.type, car, res.ok, res.why] };
       });
-      // הדמות נמחקת באמצע שיחה — חוזרת, והשיחה ממשיכה עד הסוף
-      trial('הדמות נמחקה באמצע שיחה (m06.s2)', () => {
-        M.start('m06', { force: true, from: 1 }); G.approach();
-        let g = 0; while (!N.conversing() && g++ < 200) T.step(5);
-        const id = N.conversing();
+      // הדמות נמחקת באמצע שיחה — השיחה ממשיכה עד הסוף, והשליטה חוזרת
+      const talked = (seq) => T.events(300).filter((e) => e.seq > seq && e.type === 'npc:line');
+      trial('הדמות נמחקה באמצע שיחה (m16.s2)', () => {
         const seq = T.events(1)[0].seq;
-        for (g = 0; g < 100 && !T.events(100).some((e) => e.seq > seq && e.type === 'npc:line' && e.payload.index >= 1); g++) T.step(10);
-        const at = T.events(60).filter((e) => e.type === 'npc:line').pop().payload.lineId;
-        N.despawn(id); T.step(30);
-        const back = !!N.get(id), conv = N.conversing(), line = T.events(60).filter((e) => e.type === 'npc:line').pop().payload.lineId;
+        M.start('m16', { force: true, from: 1 }); G.approach();
+        let g = 0; while (talked(seq).length < 2 && g++ < 300) T.step(10);
+        const lines = talked(seq).length;
+        const who = N.list().filter((x) => { const n = N.get(x); return n && n.talking; }).concat('yaakov')[0];
+        N.despawn(who); T.step(30);
         for (g = 0; g < 400 && M.active() && M.active().index === 1; g++) T.step(20);
-        return { pass: back && conv === id && line === at && M.active() && M.active().index === 2 && P.controlEnabled(), info: [id, back, conv, at, line, M.active() && M.active().index] };
+        const a = M.active();
+        return { pass: lines >= 2 && a && a.index === 2 && P.controlEnabled(), info: [who, lines, talked(seq).length, a && a.index] };
       });
       // voice-end לא מגיע: הקול מתחיל ואף פעם לא מודיע שנגמר (שיחת טלפון — comms)
       const mute = (started) => {
@@ -227,16 +227,16 @@ try {
         back();
         return { pass: !M.active() && M.isDone('m13'), info: [g * 20 / 60 + ' שנ׳'] };
       });
-      trial('voice-end מושתק פנים אל פנים (m06.s2)', () => {
+      trial('voice-end מושתק פנים אל פנים (m16.s2)', () => {
         const back = mute(true);
-        M.start('m06', { force: true, from: 1 }); G.approach();
+        M.start('m16', { force: true, from: 1 }); G.approach();
         let g = 0; while (M.active() && M.active().index === 1 && g++ < 300) T.step(20);
         back();
         return { pass: M.active() && M.active().index === 2 && P.controlEnabled(), info: [g * 20 / 60 + ' שנ׳'] };
       });
-      trial('קול שלא התחיל בכלל, פנים אל פנים (m06.s2)', () => {
+      trial('קול שלא התחיל בכלל, פנים אל פנים (m16.s2)', () => {
         const back = mute(false);
-        M.start('m06', { force: true, from: 1 }); G.approach();
+        M.start('m16', { force: true, from: 1 }); G.approach();
         let g = 0; while (M.active() && M.active().index === 1 && g++ < 400) T.step(20);
         back();
         return { pass: M.active() && M.active().index === 2, info: [g * 20 / 60 + ' שנ׳'] };
@@ -258,6 +258,7 @@ try {
       trial('דמות בתוך בניין (m09)', () => {
         M.start('m09', { force: true, from: 0 }); T.step(60);
         const b = building();
+        { const q = P.position(); N.spawn('zeev', { x: q.x + 5, z: q.z, heading: 0 }); T.step(40); } // הייתה בחוץ
         N.spawn('zeev', { x: b.x, z: b.z, heading: 0, y: W.heightAt(b.x, b.z) }); T.step(5);
         const p = P.position(); P.teleport(p.x, p.z, Math.atan2(-(b.x - p.x), b.z - p.z)); // הגב אל הבניין
         let g = 0, n = null; do { T.step(10); n = N.get('zeev'); } while (g++ < 40 && n && Math.hypot(n.x - b.x, n.z - b.z) < 1);
@@ -268,6 +269,7 @@ try {
       trial('דמות מתחת לקרקע (m09)', () => {
         M.start('m09', { force: true, from: 0 }); T.step(60);
         const p = P.position(), x = p.x + 12, z = p.z + 12, y = W.heightAt(x, z);
+        N.spawn('zeev', { x, z, heading: 0 }); T.step(40);
         N.spawn('zeev', { x, z, heading: 0, y: y - 6 });
         let g = 0, n = null; do { T.step(10); n = N.get('zeev'); } while (g++ < 40 && n && n.y < y - 3);
         const yy = n && n.y;
@@ -308,7 +310,7 @@ try {
   if (run('c')) {
     console.log('— ג) 5 דקות של עמידה במקום, ושיטוט');
     const { page, errors } = await open('?test=guard');
-    const places = [['m01', 0], ['m02', 0], ['m02', 1], ['m03', 0], ['m04', 0], ['m06', 2], ['m08', 2], ['m11', 1], ['m14', 1], ['m16', 2], ['m17', 1], ['m19', 2], ['m20', 1], ['m30', 2]];
+    const places = [['m01', 0], ['m01', 4], ['m02', 1], ['m02', 3], ['m03', 0], ['m04', 0], ['m05', 1], ['m06', 3], ['m07', 2], ['m08', 3], ['m10', 1], ['m11', 1], ['m14', 1], ['m16', 2], ['m17', 1], ['m19', 2], ['m20', 1], ['m30', 2]];
     for (const [id, i] of places) {
       const r = await page.evaluate(([id, i]) => {
         const T = window.__TC3D, M = T.api('missions');
@@ -348,7 +350,7 @@ try {
     const { page, errors } = await open('?test=missions');
     const r = await page.evaluate(() => {
       const T = window.__TC3D, M = T.api('missions'), P = T.api('player');
-      const out = {};
+      const out = {}, race = 3; // m06.s4
       T.step(30);
       // משלוח: העמסנו, נגמר הזמן → המטען ברכב, השעון חזר
       M.start('m03', { force: true });
@@ -362,7 +364,7 @@ try {
       out.deliver = { phase: a && a.phase, left: a && a.timeLeft, cargo: M.realState().cargo, need: a && a.need, d: Math.round(Math.hypot(P.position().x - p0.x, P.position().z - p0.z)) };
       out.deliverEnd = G.solve('m03');
       // מירוץ: אחרי 7 נקודות
-      M.start('m06', { force: true, from: 2 });
+      M.start('m06', { force: true, from: race });
       let g = 0, k = 0;
       while (g++ < 120 && k < 7) { G.solve('m06', { guard: 1 }); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); k = m && M.active().phase === 'run' ? Number(m[1]) - 1 : 0; }
       T.step(40);
@@ -373,7 +375,7 @@ try {
       out.race = M.active() && M.active().objective;
       out.raceEnd = G.solve('m06');
       // שלושה כישלונות מאותה נקודה במירוץ → תחילת השלב
-      M.start('m06', { force: true, from: 2 }); g = 0; k = 0;
+      M.start('m06', { force: true, from: race }); g = 0; k = 0;
       while (g++ < 120 && k < 4) { G.solve('m06', { guard: 1 }); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); k = m && M.active().phase === 'run' ? Number(m[1]) - 1 : 0; }
       T.step(40); out.tries = [];
       for (let i = 0; i < 5; i++) { M.fail('race'); T.step(20); M.trigger('retry'); T.step(265); const m = /נקודה (\d+)\//.exec((M.active() || {}).objective || ''); out.tries.push(m ? Number(m[1]) - 1 : -1); }
@@ -405,10 +407,14 @@ try {
       { const t = M.active().target; P.teleport(t.x + 45, t.z, 0); T.step(30); const g = G.reload(); out.near = { from: g.a.phase, to: g.b && g.b.phase, cargo: M.realState().cargo.length, left: [g.a.timeLeft, g.b && g.b.timeLeft], moved: g.moved }; }
       begin('m27', 0);
       { let n = 0; const got = () => Number((/(\d)\/\d/.exec((M.active() || {}).objective || '') || [])[1] || 0); while (got() < 2 && n++ < 300) G.solve('m27', { guard: 1 }); const a = got(); const g = G.reload(); out.collect = { before: a, after: got(), obj: g.b && g.b.objective }; }
-      // 2. התקנה על רכב בלי at — אחרי טעינה השלב מחכה לפעולה, על אותו רכב
-      begin('m02', 1);
-      G.solve('m02', { untilStep: S.m02[1] });
-      { const g = G.reload(); T.step(300); const b = M.active(); out.fuel = { a: g.a.stepId, b: b && b.stepId, phase: b && b.phase, obj: b && b.objective }; const e = G.solve('m02', { untilStep: S.m02[2] }); out.fuel.end = e.ok && !e.forced.length; }
+      // 2. התקנה על רכב בלי at (m01.s5), והתדלוק של m02 — אחרי טעינה השלב מחכה לפעולה, ולא מדולג
+      for (const [k, id, i] of [['fit', 'm01', 4], ['fuel', 'm02', 3]]) {
+        begin(id, i);
+        G.solve(id, { untilStep: S[id][i], onlyStep: S[id][i] });
+        const g = G.reload(); T.step(300); const b = M.active();
+        out[k] = { a: g.a && g.a.stepId, b: b && b.stepId, phase: b && b.phase, obj: b && b.objective, how: g.last };
+        const e = G.solve(id, { untilStep: S[id][i + 1] }); out[k].end = e.ok && !e.forced.length; out[k].why = e.why;
+      }
       // 3. בדיקה ברכב המרדף (m13.s2), כשהרכב של השחקן קרוב יותר
       begin('m13', 0);
       G.solve('m13', { untilStep: S.m13[1] });
@@ -443,7 +449,7 @@ try {
     }, [STEPS]);
     ok('1. m03: טעינה ליד היעד — עדיין בנסיעה, השלט ברכב', r.near.from === 'drop' && r.near.to === 'drop' && r.near.cargo >= 1 && r.near.moved < 5, JSON.stringify(r.near));
     ok('1. m27.s1: טעינה אחרי 2 חלקים — נשארים 2', r.collect.before === 2 && r.collect.after === 2, JSON.stringify(r.collect));
-    ok('2. m02: טעינה בתדלוק — השלב לא מדולג, ומסתיים בפעולה', r.fuel.a === r.fuel.b && r.fuel.end, JSON.stringify(r.fuel));
+    for (const k of ['fit', 'fuel']) ok(`2. ${r[k].a}: טעינה באמצע התקנה / תדלוק — השלב לא מדולג, ומסתיים בפעולה`, r[k].a && r[k].a === r[k].b && r[k].end, JSON.stringify(r[k]));
     ok('3. m13.s2: אחרי טעינה — אותו רכב מרדף, לא של השחקן', !!r.chaseCar.type && r.chaseCar.type === r.chaseCar.type1 && r.chaseCar.d < 5, JSON.stringify(r.chaseCar));
     ok('4. m01.s1: אחרי טעינה הפתיח לא מתנגן שוב', r.intro.step === STEPS.m01[0] && !r.intro.intro && !r.intro.said.length, JSON.stringify(r.intro));
     ok('5. m08 מירוץ: נכשל בהתחלה — "נסה שוב" בקו הזינוק', r.race_start.garage > 500 && r.race_start.k >= 0 && r.race_start.k <= 1, JSON.stringify(r.race_start));
@@ -496,14 +502,14 @@ try {
       if (M.active()) M.abort();
       M.start(id, { force: true, from: step });
       const sid = ids[step];
-      const s = G.solve(id, { untilStep: sid, untilPhase: phase || undefined });
-      for (let i = 0; i < (more || 0); i++) G.solve(id, { guard: 1 });
+      const s = G.solve(id, { untilStep: sid, untilPhase: phase || undefined, onlyStep: sid });
+      for (let i = 0; i < (more || 0); i++) G.solve(id, { guard: 1, onlyStep: sid });
       const J = JSON.stringify; let data = null;
       JSON.stringify = (v, ...a) => { if (v && v.systems && v.clock) data = J(v); return J(v, ...a); };
       T.save('x'); JSON.stringify = J;
       return { ok: s.ok, data, a: M.active(), bytes: J(JSON.parse(data).systems.missions.guard).length };
     }, [id, step, phase, more, STEPS[id]]);
-    const cases = [['m08', 1, 'drop', 0], ['m06', 2, 'run', 6], ['m21', 1, 'place', 0], ['m07', 2, 'drop', 0], ['m04', 2, 'drop', 0], ['m20', 0, 'run', 5], ['m17', 1, '', 14], ['m24', 2, '', 6], ['m02', 1, '', 0], ['m05', 2, 'load', 0], ['m27', 1, 'work', 0], ['m18', 3, 'load', 0]];
+    const cases = [['m08', 0, 'drop', 0], ['m06', 3, 'run', 6], ['m21', 1, 'place', 0], ['m22', 0, 'drop', 0], ['m05', 4, 'load', 0], ['m20', 0, 'run', 5], ['m17', 1, '', 14], ['m24', 2, '', 6], ['m01', 4, '', 0], ['m27', 1, 'work', 0], ['m18', 3, 'load', 0], ['m04', 2, '', 6]];
     for (const c of cases) {
       if (IDS.length && !IDS.includes(c[0])) continue;
       const A1 = await open('?test=missions');

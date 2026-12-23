@@ -11,7 +11,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,20 +47,40 @@ if (!fs.existsSync(NF_SCORE) || !wordsDir) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc3d-check-'));
 const textFiles = [];
-function nfScore(file) {
-  const out = path.join(tmp, 'r.json');
-  const r = spawnSync('python3', [NF_SCORE, file, '--mb', '1.3', '--kb', '160', '--show', '0', '--json', out], {
-    encoding: 'utf-8',
-    env: { ...process.env, PYTHONPATH: wordsDir + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '') },
+// מהירות: 3 קבצים במקביל, ותוצאה נשמרת לפי תוכן הקובץ + הכלי + המילים (חבילת הקלטה שלא השתנתה לא נמדדת שוב). ‎--no-cache — הכול מחדש
+const CACHE = path.join(os.tmpdir(), 'tc3d-nf-cache');
+const useCache = !process.argv.includes('--no-cache');
+if (useCache) fs.mkdirSync(CACHE, { recursive: true });
+const toolKey = createHash('sha1').update(fs.readFileSync(NF_SCORE)).update(fs.readFileSync(path.join(wordsDir, 'nf_words.py'))).digest('hex');
+let runs = 0;
+async function nfScore(file) {
+  const cached = path.join(CACHE, createHash('sha1').update(toolKey).update(fs.readFileSync(file)).digest('hex') + '.json');
+  if (useCache && fs.existsSync(cached)) { try { return JSON.parse(fs.readFileSync(cached, 'utf-8')); } catch { /* מודדים שוב */ } }
+  const out = path.join(tmp, `r${++runs}.json`);
+  const r = await new Promise((done) => {
+    let stderr = '';
+    const p = spawn('python3', [NF_SCORE, file, '--mb', '1.3', '--kb', '160', '--show', '0', '--json', out], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, PYTHONPATH: wordsDir + (process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '') },
+    });
+    p.stderr.on('data', (d) => { stderr += d; });
+    p.on('error', (e) => done({ status: 1, stderr: e.message }));
+    p.on('close', (status) => done({ status, stderr }));
   });
-  if (r.status !== 0 || !fs.existsSync(out)) return { error: (r.stderr || '').trim().split('\n').pop() };
+  if (r.status !== 0 || !fs.existsSync(out)) return { error: (r.stderr || '').trim().split('\n').pop() || 'בלי פלט' };
   const j = JSON.parse(fs.readFileSync(out, 'utf-8'));
   fs.rmSync(out);
   const worst = j.build.reduce((a, b) => (b[2] > a[2] ? b : a), j.build[0]);
-  if (!worst) return { score: 0, top: '', piece: '-' };
-  return { score: worst[2], piece: worst[0], top: worst[3].slice(0, 5).map((t) => `${t[1]}:${t[2]}`).join(' ') };
+  const res = worst ? { score: worst[2], piece: worst[0], top: worst[3].slice(0, 5).map((t) => `${t[1]}:${t[2]}`).join(' ') } : { score: 0, top: '', piece: '-' };
+  if (useCache) { const t = `${cached}.${process.pid}`; fs.writeFileSync(t, JSON.stringify(res)); fs.renameSync(t, cached); }
+  return res;
 }
 const files = walk(DIST).sort();
+const scores = new Map();
+{
+  const todo = files.filter((f) => TEXT.has(path.extname(f).toLowerCase()) && fs.statSync(f).size > 0);
+  await Promise.all(Array.from({ length: Math.min(3, os.cpus().length) }, async () => { while (todo.length) { const f = todo.shift(); scores.set(f, await nfScore(f)); } }));
+}
 let fail = 0;
 let total = 0;
 const rows = [];
@@ -74,7 +95,7 @@ for (const f of files) {
   let score = '-';
   let top = '';
   if (TEXT.has(ext) && size > 0) {
-    const r = nfScore(f);
+    const r = scores.get(f);
     if (r.error) problems.push('nf_score נכשל: ' + r.error);
     else {
       score = size < PIECE ? Math.round((r.score * size) / PIECE * 10) / 10 : r.score;
@@ -89,7 +110,7 @@ for (const f of files) {
 // כל קובצי הטקסט מחוברים — כמו במסירה (split_any)
 const joined = path.join(tmp, 'all.txt');
 fs.writeFileSync(joined, textFiles.map((f) => fs.readFileSync(f, 'utf-8')).join('\n'));
-const all = nfScore(joined);
+const all = await nfScore(joined);
 const allBad = all.error || all.score > MAX_SCORE;
 if (process.argv.includes("--strict-joined") && allBad) fail++; // ברירת מחדל: אזהרה בלבד — הקבצים מתפרסמים בנפרד
 fs.rmSync(tmp, { recursive: true, force: true });

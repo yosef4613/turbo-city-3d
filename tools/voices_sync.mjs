@@ -26,14 +26,16 @@ for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(
 const dirs = ['data/story', 'data/jobs', 'data/radio'];
 const files = dirs.flatMap((d) => { const p = path.join(SRC, d); return fs.existsSync(p) ? fs.readdirSync(p).filter((f) => f.endsWith('.json')).map((f) => d + '/' + f) : []; });
 const norm = (s) => String(s).replace(/[\u0591-\u05C7]/g, '').replace(/\s+/g, ' ').trim();
+let texts = 0;
 const add = [], changed = [], noVoice = [], bad = [], seen = new Map();
 for (const f of files) {
   // הרדיו מוקלט גם מתור נפרד (QUEUE_shows.json) — כאן רק השדרן
   if (f.startsWith('data/radio/') && !/mordechai\.json$/.test(f)) continue;
   const ch = Number((f.match(/missions_ch(\d)/) || [])[1]) || 0;
-  const walk = (o) => {
-    if (Array.isArray(o)) return o.forEach(walk);
+  const walk = (o, msg) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, msg));
     if (!o || typeof o !== 'object') return;
+    if (o.lines && (o.kind || o.do)) msg = (o.kind || o.do) === 'msg'; // הודעת טקסט — לא מקליטים
     if (typeof o.id === 'string' && typeof o.text === 'string' && typeof o.char === 'string') {
       const had = seen.get(o.id);
       if (had && norm(had) !== norm(o.text)) bad.push(`${f}: המזהה ${o.id} מופיע פעמיים עם טקסט שונה`);
@@ -45,16 +47,16 @@ for (const f of files) {
           const v = voice.get(o.char);
           if (/[{}]/.test(o.text)) bad.push(`${f}: ${o.id} — טקסט עם משתנה, לא מקליטים`);
           else if (!v) noVoice.push(`${o.id} (${o.char})`);
-          else { const n = { key: o.id, char: o.char, voice: v.voice, style: v.style, text: o.text, status: 'todo', prio: ch || 9, src: f }; Q.queue.push(n); byKey.set(o.id, n); add.push(n); }
+          else { const n = { key: o.id, char: o.char, voice: v.voice, style: v.style, text: o.text, status: msg ? 'skip' : 'todo', prio: ch || 9, src: f }; Q.queue.push(n); byKey.set(o.id, n); add.push(n); if (msg) texts++; }
         }
       }
     }
-    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k]);
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k], msg);
   };
   walk(read(SRC, f));
 }
 const todo = Q.queue.filter((q) => q.status === 'todo');
-console.log(`חדשות: ${add.length} · ממתינות להקלטה: ${todo.length} · מוקלטות: ${Q.queue.filter((q) => q.status === 'done').length}`);
+console.log(`חדשות: ${add.length} (מהן הודעות טקסט בלי הקלטה: ${texts}) · ממתינות להקלטה: ${todo.length} · מוקלטות: ${Q.queue.filter((q) => q.status === 'done').length}`);
 for (const q of add.slice(0, 200)) console.log(`  + ${q.key} [${q.char}] ${q.text}`);
 if (changed.length) { console.log(`\nטקסט שהשתנה אחרי ההקלטה (${changed.length}) — צריך מזהה חדש:`); for (const c of changed) console.log(`  ! ${c.key}\n      מוקלט: ${c.was}\n      עכשיו: ${c.now}`); }
 if (noVoice.length) console.log('\nדמות בלי קול:', noVoice.join(', '));
