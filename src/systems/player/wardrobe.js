@@ -84,8 +84,8 @@ export function lookOf(base, worn) {
 /** base — המראה הרגיל. apply(look) — בונה את יוסף מחדש ומחליף (index.js); נקרא פעם אחת גם אחרי כמה שינויים ברצף */
 export function createWardrobe(base, apply) {
   const START = [...Object.values(BASE), ...ITEMS.filter((x) => x.home).map((x) => x.id)]; // מה שיש לו מההתחלה
-  let owned = new Set(START), mine = null, worn = { ...BASE }, shown = JSON.stringify(worn), busy = 0;
-  function refresh() { const k = JSON.stringify(worn); if (k === shown) return null; shown = k; busy++; return Promise.resolve(apply(lookOf(base, worn))).finally(() => { busy--; }); }
+  let owned = new Set(START), mine = null, worn = { ...BASE }, shown = JSON.stringify(worn), busy = 0, last = null;
+  function refresh() { const k = JSON.stringify(worn); if (k === shown) return null; shown = k; busy++; return (last = Promise.resolve(apply(lookOf(base, worn))).finally(() => { busy--; })); }
   // המערכת שלובשים עכשיו: אחת מ-SETS, או 'mine' — צירוף משלו (מה שקנה)
   const outfit = () => { const q = !worn.over && !worn.neck && SETS.find((o) => o.shirt === worn.shirt && o.trousers === worn.trousers); return q ? q.id : 'mine'; };
   const api = {
@@ -104,7 +104,7 @@ export function createWardrobe(base, apply) {
     /** ללבוש. מחזיר הבטחה שמתקיימת כשיוסף כבר נראה כך (או null אם אין שינוי) */
     wear(id) { const x = BY_ID.get(id); if (!x || (x.shop !== 'haircut' && !owned.has(id))) return null; worn = { ...worn, [x.slot]: id }; if (x.slot === 'hair') delete worn.hat; /* כדי לראות את התספורת; הכובע נשאר בארון */ return refresh(); },
     takeOff(slot) { if (!OPTIONAL[slot] || !worn[slot]) return null; const w = { ...worn }; delete w[slot]; worn = w; return refresh(); },
-    look: () => lookOf(base, worn), busy: () => busy > 0,
+    look: () => lookOf(base, worn), busy: () => busy > 0, done: () => last, // ההבטחה של ההחלפה האחרונה
   };
   return {
     api,

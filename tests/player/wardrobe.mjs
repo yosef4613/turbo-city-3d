@@ -43,8 +43,8 @@ buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חו�
     for (const id of list) {
       const a = await page.evaluate(() => { const m = window.H.mesh(); return { money: window.H.A('economy').money(), geo: m.geometry.uuid }; });
       const r = await buy(id);
-      const b = await page.evaluate((id) => { const H = window.H, m = H.mesh(), x = H.W().items().find((q) => q.id === id); return { money: H.A('economy').money(), geo: m.geometry.uuid, worn: x.worn, price: x.price, count: H.count(), vis: m.visible, layers: m.layers.mask, inside: H.I().inside() }; }, id);
-      ok(`${brand}: ${id} — שולם, ויוסף נראה אחרת`, r && a.money - b.money === b.price && a.geo !== b.geo && b.worn && b.count === 1, { ...b, r });
+      const b = await page.evaluate((id) => { const H = window.H, m = H.mesh(), x = H.W().items().find((q) => q.id === id); H.step(70); const vw = H.I().view(); return { dist: vw && vw.dist, body: vw && vw.body, money: H.A('economy').money(), geo: m.geometry.uuid, worn: x.worn, price: x.price, count: H.count(), vis: m.visible, layers: m.layers.mask, inside: H.I().inside() }; }, id);
+      ok(`${brand}: ${id} — שולם, ויוסף נראה אחרת`, r && a.money - b.money === b.price && a.geo !== b.geo && b.worn && b.count === 1 && b.body && b.dist > 0.8, { ...b, r });
       if (id === 'suit-navy' || id === 'tr-navy' || brand !== 'dept') await shot(brand + '_' + id);
     }
   }
@@ -63,6 +63,19 @@ buy(id) { const x = W0().items().find((q) => q.id === id), cat = { shirt: 'חו�
   const of = await page.evaluate(async () => { const H = window.H, P = H.A('player'), g0 = H.mesh().geometry.uuid; if (!P.setOutfit) return null; const n0 = P.outfit(), a = P.setOutfit('turbo'), id = P.outfit(); for (let i = 0; i < 80 && H.W().busy(); i++) await new Promise((r) => setTimeout(r, 50)); H.step(2); const g1 = H.mesh().geometry.uuid, b = P.setOutfit('mine'); return { n0, a, id, changed: g0 !== g1, b, back: P.outfit(), over: H.W().worn().over, list: P.outfits().map((o) => o.id) }; });
   ok('הארון בבית: outfits / outfit / setOutfit מעל אותה מלתחה', of && of.n0 === 'mine' && of.a && of.id === 'turbo' && of.changed && of.b && of.back === 'mine' && of.over === 'suit-navy', of);
   await wait(() => !window.H.W().busy());
+  // הארון בבית: אותו מלאי — מערכות, מה שנקנה בחנות, ופריט־פריט
+  const home = await page.evaluate(async () => {
+    const H = window.H, A = H.A, P = A('player'), hi = A('home').info(), w8 = async () => { for (let i = 0; i < 80 && H.W().busy(); i++) await new Promise((r) => setTimeout(r, 50)); };
+    P.teleport(hi.door.x, hi.door.z, 0); H.T.step(20); await A('home').enter(); H.T.step(60); for (let i = 0; i < 60 && !(A('home').inside ? A('home').inside() : true); i++) { H.T.step(5); await new Promise((r) => setTimeout(r, 50)); }
+    A('home').goToAction('wear'); H.T.step(4); H.T.input.tap('action'); H.T.step(4); const el = document.querySelector('.choice.on'); await w8(); return { menu: el ? el.textContent.replace(/\s+/g, ' ').slice(0, 400) : null };
+  });
+  ok('הבית: הארון פותח תפריט עם מה שנקנה', home.menu && /טורבו/.test(home.menu) && /הבגדים שקניתי/.test(home.menu) && /פריט־פריט/.test(home.menu), home.menu);
+  await page.keyboard.press('Digit4'); await page.evaluate(() => window.H.step(4)); await wait(() => !window.H.W().busy());
+  const h1 = await page.evaluate(() => window.H.A('player').outfit()); await shot('98_home', 60);
+  await page.evaluate(() => { const H = window.H; H.A('home').goToAction('wear'); H.T.step(4); H.T.input.tap('action'); H.T.step(4); }); await page.keyboard.press('Digit7'); await page.evaluate(() => window.H.step(4)); await wait(() => !window.H.W().busy());
+  const h2 = await page.evaluate(() => ({ o: window.H.A('player').outfit(), over: window.H.W().worn().over })); await shot('98_home_suit', 60);
+  ok('הבית: מחליפים בארון, וחוזרים לחליפה שנקנתה', h1 === 'turbo' && h2.o === 'mine' && h2.over === 'suit-navy', { h1, ...h2 });
+  await page.evaluate(() => { window.H.A('home').exit(); window.H.T.step(60); }); await wait(() => true);
   await shot('99_street', 30);
   ok('אין שגיאות', !errs.length, errs.slice(0, 4));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.message.slice(0, 300)); } finally { await browser.close(); await server.close(); }
