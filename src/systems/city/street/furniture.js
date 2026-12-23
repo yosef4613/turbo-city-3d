@@ -341,11 +341,25 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
     }
   }
 
+  // ---------- 5. רחבות סמטה שנשארו ריקות: מול תחנת הכיבוי, ובתחנת הרכבת של העיר העתיקה ----------
+  // [סוג, x, z, לאן הפנים x, z]. put מוותר לבד על מקום תפוס (כביש, קיר, דלת, עמוד)
+  for (const [k, x, z, fx, fz] of SPOTS) { const l = Math.hypot(fx, fz) || 1; put(k, x, z, fx / l, fz / l, { pass: true, gap: 0.25, key: 'sp' + Math.round(x) + '_' + Math.round(z) }); }
+
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)
   net.furnitureAt = (x, z, r = 0.45) => { for (const o of occ.at(x, z)) { const d = o[2] + r; if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d) return true; } return false; };
   return { count, placed, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
 }
+const SPOTS = [
+  // תחנת הכיבוי: ברז כיבוי, ספסל ועציץ ליד הכבאית, ועוד מעבר לסמטה
+  ['planterLong', 1514.4, 1562.6, 1, 0], ['hydrant', 1513.2, 1559.6, 0, -1], ['recycle', 1519.6, 1575.6, -1, 0], ['bench', 1512.2, 1566, 1, 0], ['planter', 1515.4, 1558.4, 0, -1],
+  ['planterLong', 1520.4, 1545.2, 0, 1], ['bench', 1524.6, 1544.8, 0, 1], ['planterLong', 1528.6, 1544.4, 0, 1], ['planterLong', 1546.4, 1542.6, 0, 1], ['bench', 1550.6, 1542.2, 0, 1], ['planterLong', 1554.8, 1541.8, 0, 1], ['binCity', 1557.4, 1541.4, 0, 1],
+  // תחנת הרכבת של העיר העתיקה: לאורך "סמטת הנפחים", ופינת קפה בצד הרחב
+  ['planterLong', 1181.6, 1732, 0.76, 0.65], ['bench', 1178.4, 1735.8, 0.76, 0.65], ['planterLong', 1175.2, 1739.6, 0.76, 0.65], ['bench', 1171.6, 1743.6, 0.76, 0.65],
+  ['planterLong', 1190.6, 1743.6, -0.76, -0.65], ['bench', 1187.2, 1747.6, -0.76, -0.65], ['planterLong', 1183.8, 1751.6, -0.76, -0.65], ['binOld', 1181.4, 1754.4, -0.76, -0.65],
+  ['cafeTeal', 1194.6, 1750.4, 0, 1], ['cafeRed', 1198.2, 1754.6, 0, 1], ['cafeTeal', 1193.2, 1757.4, 0, 1], ['stallGreen', 1201.6, 1760.4, -1, 0], ['pot', 1190.2, 1761.8, 0, 1],
+  ['bench', 1167.4, 1770.6, -0.84, -0.54], ['planterLong', 1164.8, 1774.6, -0.84, -0.54], ['bench', 1162.2, 1778.6, -0.84, -0.54], ['bikes', 1171.4, 1775.8, 0, -1],
+];
 const RING = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
 // השם של הסוג באירוע השבירה (city:prop-broken) — הישנים נשארו: bench, bin, hydrant
 const FAMILY = { binCity: 'bin', binOld: 'bin', stallRed: 'stall', stallGreen: 'stall', stallBlue: 'stall', cafeRed: 'cafe', cafeTeal: 'cafe', noticeOld: 'notice', noticeCity: 'notice', planterLong: 'planter', busStop: 'busstop', busPole: 'busstop', aboardSale: 'aboard' };
