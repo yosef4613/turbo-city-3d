@@ -405,6 +405,16 @@ function spawnGrey(E, M, pose) {
 }
 const talk = (E, M, s, id, kind) => { const ls = linesOf(s, id); if (ls.length) E.say(M, { kind, lines: ls }); };
 
+// כמה נשאר עד השוק לאורך הכביש. בקו ישר השוק נראה קרוב כבר מהצד השני של הנהר, ואז המרדף התחיל קילומטר לפני הסמטאות ונמשך 4 דקות
+function roadLeft(E, st, p) {
+  if (st.rlT != null && st.t0r - st.rlT < 40) { st.t0r++; return st.rl; }
+  st.rlT = st.t0r = 0;
+  const r = E.env().net.route({ x: p.x, z: p.z }, MARKET); let L = 0;
+  if (!r || r.length < 2) return (st.rl = D(p, MARKET));
+  const at = (q) => (Array.isArray(q) ? q : [q.x, q.z]);
+  for (let i = 1; i < r.length; i++) L += Math.hypot(at(r[i])[0] - at(r[i - 1])[0], at(r[i])[1] - at(r[i - 1])[1]);
+  return (st.rl = L);
+}
 function beginSpy(E, M, s, st) {
   // אותו רכב אפור מהנסיעה למרינה — אם הוא עוד כאן וקרוב, הוא ממשיך (לא צץ רכב חדש)
   if (SHADOW) {
@@ -509,7 +519,7 @@ const alley_chase = {
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
       if (!st.sc && D(p, { x: 1400, z: 1800 }) < 500) { st.sc = true; buildScene(E); }
       // בדרך מהמרינה לשוק הוא רק מאחור; "תציץ" — כשמגיעים לעיר העתיקה. המרדף לא מתחיל לפני שהפתיח נגמר (ויוסף ברכב)
-      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
+      if (!st.hint && calm && !E.busy(M) && D(p, MARKET) < 320 && (D(p, MARKET) < 110 || roadLeft(E, st, p) < 360)) { st.hint = true; talk(E, M, s, 'm13.14', 'msg'); E.stepChanged(M); }
       if (!st.hint) return null;
       if (!E.busy(M)) st.t += dt;
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
