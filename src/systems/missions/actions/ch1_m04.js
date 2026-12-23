@@ -54,7 +54,7 @@ const tow_story = {
     st.E2 = proxy(E, s.car, s.vanAt);
     tow.enter(M, s2, st, st.E2);
     st.ph = 'park';
-    st._sayAt = MUTE; // השידור (sayAt) נמדד רק מתחילת הגרירה עצמה
+    st._sayAt = MUTE; st._rem = () => null; // השידור (sayAt) נמדד רק מתחילת הגרירה עצמה
     st.req = { role: 'tow_truck' };
     st.van = st.car ? dressVan(E, st.car) : null;
     st.g = sceneGroup(E, 'story-tow-cable');
