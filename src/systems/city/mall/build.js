@@ -235,7 +235,7 @@ function windows(K, type, c) { // במות חלון הראווה: שתי מדר�
   for (const s of [-1, 1]) { const x0 = s < 0 ? -W / 2 + 0.35 : 1.55, x1 = s < 0 ? -1.55 : W / 2 - 0.35, xc = (x0 + x1) / 2, w = x1 - x0; geo.box(x0, 0, 0.18, x1, 0.38, 1.3, c, S.gloss); geo.box(x0 + 0.1, 0.38, 0.72, x1 - 0.1, 0.8, 1.25, shade(c, 1.15), S.gloss); K.row(g[0], x0 + 0.15, x1 - 0.15, 0.38, 0.34, { sc: 0.95 }); K.row(g[1], x0 + 0.2, x1 - 0.2, 0.8, 0.85, { sc: 0.95 }); K.solid(x0, 0.15, x1, 1.32, 0.8); K.led(x0, 0.35, 0.165, x1, '#ffe2b0', 0.9); K.light(xc, 0.7, 1.0, 0.7, [1, 0.9, 0.72], w * 0.8, 0.3); }
 }
 function shop(K, s) {
-  const N = s.side === 'N', W = s.x1 - s.x0, def = ROOMS[s.type], cd = deep(s.brand, '#23404f'), ca = accent(s.brand, '#ffe2b0');
+  const N = s.side === 'N', W = s.x1 - s.x0 - 0.16, def = ROOMS[s.type], cd = deep(s.brand, '#23404f'), ca = accent(s.brand, '#ffe2b0');
   K.frame((s.x0 + s.x1) / 2, s.front, N ? Math.PI : 0, { W, D: s.z1 - s.z0, H: SHOP_H, lv: 0, tag: 'shop-' + s.id, seed: 11 + s.id.length * 7 + (s.x | 0), y: 0 }, () => {
     room(K, def, s.type, { brand: s.brand, name: s.name, items: s.items, logo: 'shop-' + s.id, menu: null, city: false });
     facade(K, { deep: cd, accent: ca, wall: (def && def.wall) || WARM, sign: 'shop-' + s.id, sw: 8.4, sh: 1.15, top: Y2 - 0.4 });
@@ -253,7 +253,7 @@ function room(K, def, type, o) {
 }
 // ================= חנות בגלריה =================
 function upper(K, u) {
-  const N = u.side === 'N', W = u.w, [a, b] = u.colors || [deep(u.brand, '#23404f'), accent(u.brand, '#ffe2b0')], real = !!u.room, D = real ? UP_D : 2.0, def = real ? ROOMS[u.room] : null;
+  const N = u.side === 'N', W = u.w - 0.16, [a, b] = u.colors || [deep(u.brand, '#23404f'), accent(u.brand, '#ffe2b0')], real = !!u.room, D = real ? UP_D : 2.0, def = real ? ROOMS[u.room] : null;
   K.frame(u.x, u.front, N ? Math.PI : 0, { W, D, H: UP_H, lv: 1, y: Y2 + 0.004, tag: 'shop-' + u.id, seed: 31 + (u.x | 0) }, () => {
     const { geo } = K, w = W / 2;
     if (real) { room(K, def, u.room, { brand: u.brand || u.cat, name: u.name, items: CATALOG[u.cat].items, logo: u.id, menu: null, city: false }); windows(K, u.room, shade(a, 1.4)); K.person(-W * 0.3, -1.2, { yaw: Math.PI, act: 'browse', tag: 'window' }); } else {
