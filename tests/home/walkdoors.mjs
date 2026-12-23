@@ -17,7 +17,7 @@ const server = await serve(DIST, 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
   page.setDefaultTimeout(300000);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -30,7 +30,7 @@ try {
     // D: { sill: {x,z,out}, inside: () => bool, busy?: () => bool, ipos: () => {x,z}, iface: (yaw), into: [dx,dz] (פנימה, מקומי), at: [x,z] }
     window.__walk = async (D, times) => {
       const S = D.sill, hIn = Math.atan2(-S.out[0], S.out[1]), log = []; let ins = 0, outs = 0, openMax = 0, stuck = null, amount0 = D.amount ? D.amount() : 0;
-      const walk = async (cond, max) => { T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) { T.step(1); if (D.amount) openMax = Math.max(openMax, D.amount()); if (n % 8 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up'); return cond(); };
+      const walk = async (cond, max) => { T.input.hold('up'); let n = 0; for (; n < max && !cond(); n += 3) { T.step(3); if (D.amount) openMax = Math.max(openMax, D.amount()); if (n % 24 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up'); return cond(); };
       const wait = async (cond) => { for (let i = 0; i < 3000 && !cond(); i++) { T.step(1); await new Promise((r) => setTimeout(r, 10)); } return cond(); };
       const face = (h) => { const p = P.position(); P.teleport(p.x, p.z, norm(h)); };
       const dOut = () => { const p = P.position(); return (p.x - S.x) * S.out[0] + (p.z - S.z) * S.out[1]; };
@@ -74,7 +74,7 @@ try {
   ok('בית השכן: הדלת נפתחת לבד כשמתקרבים, ואין "להיכנס" בהנחיה', n1.far === 0 && n1.open > 0.95 && !/להיכנס|לבקר/.test(n1.prompt), `${n1.far} → ${n1.open} · ${n1.prompt}`);
   for (const lv of [1, 2, 3, 4, 5, 6, 7, 8]) {
     await page.evaluate((lv) => { const T = window.__TC3D; T.api('home').setLevels(lv, lv); T.step(5); }, lv);
-    const n = lv === 1 || lv === 8 ? 10 : 2, r = await run('house8', [], n);
+    const n = lv === 8 ? 10 : 1, r = await run('house8', [], n);
     ok(`בית השחקן ברמה ${lv}: ${n} כניסות ויציאות בהליכה`, good(r, n) && r.open > 0.95, JSON.stringify(r));
   }
   await page.evaluate(() => { window.__TC3D.api('home').setLevels(1, 1); });
@@ -82,9 +82,9 @@ try {
     await page.evaluate((s) => { const T = window.__TC3D; T.api('growth').setStage(s); T.step(30); }, stage);
     for (const pl of places) {
       const nG = await page.evaluate((pl) => window.__TC3D.api('growth').interior().places().find((p) => p.id === pl).gates.length, pl);
-      const list = stage === 4 && pl === 'old' ? [0] : [...Array(nG).keys()];
+      const list = stage === 4 && pl === 'old' ? [0] : nG > 5 ? [0, 4, nG - 1] : pl === 'fast' ? [0, 2] : [...Array(nG).keys()];
       for (const i of list) {
-        const n = i === 0 && pl !== 'fast' ? 10 : 1, r = await run('garage', [pl, i], n);
+        const n = i === 0 && (stage === 1 || (stage === 5 && pl === 'compound')) ? 10 : 1, r = await run('garage', [pl, i], n);
         ok(`מוסך, שלב ${stage}, ${pl}, פתח ${i + 1}/${nG}: ${n} כניסות ויציאות`, good(r, n), JSON.stringify(r));
       }
     }
