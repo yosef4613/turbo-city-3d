@@ -361,7 +361,7 @@ function heightCalc(k) {
   const isl = sea && islandAt(_q);
   coastInto(_q);
   const cd = _cd[0];
-  let t; // smoothstep, כתוב במקום (7 קריאות — מעבר לתקציב ה-inline של V8, וכל אחת ארזה 3 ארגומנטים ותוצאה)
+  let t; // smoothstep ו-lerp, כתובים במקום (~13 קריאות — מעבר לתקציב ה-inline של V8, וכל אחת ארזה את הארגומנטים והתוצאה)
   if (sea && !isl) {
     // קרקעית המפרץ: יורדת בהדרגה עד כ-22 מטר
     const depth = Math.min(22, 0.085 * cd + 0.0004 * cd * cd);
@@ -376,7 +376,8 @@ function heightCalc(k) {
     fbmInto(260, 11, -5, 2);
     const top = 15 + 7 * _fb[0];
     t = Math.min(1, Math.max(0, (cd - 15) / (160 - 15))); t = t * t * (3 - 2 * t); // smoothstep(15, 160, cd)
-    h = lerp(Math.min(1.5, cd / 25), top, t);
+    const low = Math.min(1.5, cd / 25);
+    h = low + (top - low) * t;
   } else {
     fbmInto(900, 0, 0, 3);
     let land = 7 + 4 * _fb[0];
@@ -394,7 +395,7 @@ function heightCalc(k) {
     // החוף: חול נמוך ליד המים, עלייה הדרגתית פנימה
     const shore = Math.min(1.5, cd / 30);
     t = Math.min(1, Math.max(0, (cd - 25) / (260 - 25))); t = t * t * (3 - 2 * t); // smoothstep(25, 260, cd)
-    h = lerp(shore, land, t);
+    h = shore + (land - shore) * t;
   }
   // הנהר: אפיק, גדה, ועמק רחב
   const ri = riverAt(_q, _ri);
@@ -404,9 +405,9 @@ function heightCalc(k) {
     h = RIVER_LEVEL - 1.2 - 2.0 * t;
   } else if (edge < 400) {
     t = Math.min(1, Math.max(0, (edge - 0) / (14 - 0))); t = t * t * (3 - 2 * t); // smoothstep(0, 14, edge)
-    const bank = lerp(RIVER_LEVEL, 1.8, t);
+    const bank = RIVER_LEVEL + (1.8 - RIVER_LEVEL) * t;
     t = Math.min(1, Math.max(0, (edge - 10) / (380 - 10))); t = t * t * (3 - 2 * t); // smoothstep(10, 380, edge)
-    h = lerp(bank, Math.max(h, bank), t);
+    h = bank + (Math.max(h, bank) - bank) * t;
   }
   // אזורים שטוחים (רק ביבשה, לא בנהר)
   if (edge > 0) {
@@ -418,7 +419,7 @@ function heightCalc(k) {
         t = Math.min(1, Math.max(0, (d - 0) / (fb - 0))); t = t * t * (3 - 2 * t); // smoothstep(0, fb, d)
         const w = fb ? 1 - t : 1;
         t = Math.min(1, Math.max(0, (edge - 0) / (25 - 0))); t = t * t * (3 - 2 * t); // smoothstep(0, 25, edge)
-        h = lerp(h, fh, w * t);
+        h = h + (fh - h) * (w * t);
       }
     }
   }
