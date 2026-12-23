@@ -131,7 +131,7 @@ const ss_sleep = {
     const o = st.o, d = (v.x - s.from.x) * o.x + (v.z - s.from.z) * o.z, w = { x: g.x + o.x * 1.25 - o.fx * 0.35, z: g.z + o.z * 1.25 - o.fz * 0.35 };
     // בא מהצד השני — עוקף את הרכב מאחור
     st.w = npcPath(E, s.who, d > 0 ? [{ x: v.x - o.x * 1.9 - o.fx * 3.4, z: v.z - o.z * 1.9 - o.fz * 3.4 }, { x: v.x + o.x * 1.9 - o.fx * 3.4, z: v.z + o.z * 1.9 - o.fz * 3.4 }, w] : [w], { speed: 1.35 });
-    st.cam = createCam(E); st.cam.hold({ x: g.x + o.x * 4.4 + o.fx * 2.4, y: st.y + 1.75, z: g.z + o.z * 4.4 + o.fz * 2.4, lx: g.x + o.x * 0.5, ly: st.y + 1.05, lz: g.z + o.z * 0.5, fov: 42 });
+    st.cam = createCam(E); st.cam.hold({ x: g.x + o.x * 4.4 + o.fx * 2.4, y: st.y + 2.75, z: g.z + o.z * 4.4 + o.fz * 2.4, lx: g.x + o.x * 0.5, ly: st.y + 0.95, lz: g.z + o.z * 0.5, fov: 42 });
   },
   nod(st, E, s) { const n = N(E), g = n && n.get(s.kid); if (g) n.lookAt(s.kid, g.x + st.o.fx * 0.35 + st.o.x * 0.25, st.y + 0.15, g.z + st.o.fz * 0.35 + st.o.z * 0.25); },
   tick(M, s, st, E, dt) {
