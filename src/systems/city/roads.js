@@ -108,7 +108,7 @@ export function prepareRoads(world, env) {
         let n = n0, cur = q, tot = 0;
         for (let hop = 0; hop < 8; hop++) {
           const arms = byNode[n];
-          if (arms.length !== 2 || nodes[n].signal) break;
+          if (arms.length !== 2 || nodes[n].signal || nodes[n].kind === 'roundabout') break; // (כיכר — הסיפון נוחת לפניה: הגשר האדום, r4-island)
           const p = arms[0] === cur ? arms[1] : arms[0];
           if (!p || p === q || (p.e.bridge && p.wet) || p.e.cls !== q.e.cls || p.race || p.approachOf) break;
           if (tot + p.L > 420) break;
