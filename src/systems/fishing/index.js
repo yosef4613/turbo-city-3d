@@ -158,6 +158,8 @@ export default function create() {
 
   // ---------- תפיסות, שיאים, מכירה ----------
   // c: { id, name, size, len, kg, value, keep } (engine.catchFish / seaCatch) · o: { spot, water, rod, bait }
+  let lastLand = null;
+  function xpNow() { const X = gear.pay.xp, t = ctx.clock.t, d = lastLand == null ? 25 : t - lastLand; lastLand = t; return Math.round((X.perMin * Math.min(X.max, Math.max(X.min, d))) / 60); }
   function land(c, o = {}) {
     if (!c || !eng.species(c.id)) return null;
     const water = G.water[o.water] === undefined ? 'shore' : o.water, prev = G.rec[c.id], record = !prev || c.len > prev.len;
@@ -170,7 +172,7 @@ export default function create() {
     else { G.freed++; const k = market.apply([{ id: c.id, value: c.value }], hours(), true)[0]; row.value = c.value = Math.max(1, Math.round(c.value * k)); G.granted += c.value; // גם המכון משלם פחות על עוד ועוד מאותו מין
       call('economy', 'add', c.value, 'fishing:מענק ממכון חקר הים'); }
     if (o.spot) { const p = pos() || {}; rest.take(restKey(spots.get(o.spot) || { id: o.spot, water, x: p.x, z: p.z }), ctx.clock.t); }
-    ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water, xp: gear.pay.xp[water === 'sea' ? 'sea' : 'land'] });
+    ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water, xp: xpNow() });
     if (!keep) ctx.emit('fishing:released', { id: c.id, len: c.len, kg: c.kg, grant: c.value });
     checkLicences();
     return { ...row, name: c.name, keep, record, first: G.n[c.id] === 1 };
@@ -335,7 +337,7 @@ export default function create() {
       if (shore && shore.active()) shore.stop(true);
       busy = null; asking = null; told.clear();
       const N = fresh();
-      market.load(isObj(s) ? s.market : null); rest.clear();
+      market.load(isObj(s) ? s.market : null); rest.clear(); lastLand = null;
       if (isObj(s)) {
         if (isObj(s.own)) for (const [k, v] of Object.entries(s.own)) if (items.has(k) && int(v)) N.own[k] = int(v);
         N.rod = N.own[s.rod] && eng.rod(s.rod) ? s.rod : null; N.bait = N.own[s.bait] && eng.bait(s.bait) ? s.bait : null;

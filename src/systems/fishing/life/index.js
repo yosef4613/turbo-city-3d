@@ -219,8 +219,9 @@ export function createLife(ctx) {
     const n = keepers().length;
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
     else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}${note()}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
-    if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
-    if (id === 'booth') opts.push({ label: 'לקנות פיתיון', run: () => openBaits() });
+    if (def.baits) for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
+    if (def.baits) opts.push({ label: 'לקנות פיתיון', run: () => openGoods('פיתיון', def.baits) });
+    if (def.gear) opts.push({ label: 'לקנות חכה וציוד', run: () => openGoods('חכה וציוד', def.gear) });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
     if (kind) {
       const d = data.shifts[kind], ok = inHours(clock().tod, d);
@@ -235,11 +236,14 @@ export function createLife(ctx) {
     call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
     return true;
   }
-  // הפיתיונות שעל המחירון של הביתן — אותם מחירים כמו ב"קרס וחכה"
-  function openBaits() {
+  // מה שהדוכן מוכר (def.baits, def.gear) — אותם מחירים כמו ב"קרס וחכה". אחרי קנייה התפריט נשאר פתוח
+  function openGoods(title, ids) {
     const g = api('fishing') && api('fishing').gear; if (!g) return;
-    const opts = ['bait-bread', 'bait-worm', 'bait-corn', 'bait-insect', 'bait-minnow'].map((id) => g.item(id)).filter(Boolean).map((b) => { const full = g.full(b.id); return { label: full ? `${b.name} · התיק מלא` : `${b.name} · ${money(b.price)} — ${b.desc}`, run: () => { if (full) return; if (call('economy', 'spend', b.price, 'fishing:פיתיון')) { g.give(b.id); toast(`${b.name}: ${g.own(b.id)} בתיק הדיג`, { icon: 'shop' }); } else toast('אין מספיק כסף', { icon: 'coin' }); openBaits(); } }; });
-    menu = { id: 'fish-place:' + (++seq), title: 'פיתיון לבריכה', opts }; call('ui', 'choice', menu.id, menu.title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
+    const opts = ids.map((id) => g.item(id)).filter(Boolean).map((b) => {
+      const bait = b.kind === 'bait', stop = bait ? g.full(b.id) && 'התיק מלא' : g.own(b.id) && 'בבעלותך', what = b.desc || (b.throw ? `הטלה עד ${b.throw} מ׳` : '');
+      return { label: stop ? `${b.name} · ${stop}` : `${b.name} · ${money(b.price)} — ${b.pack > 1 ? b.pack + ' יחידות · ' : ''}${what}`, run: () => { if (!stop) { if (call('economy', 'spend', b.price, 'fishing:' + b.name)) { g.give(b.id); toast(bait ? `${b.name}: ${g.own(b.id)} בתיק הדיג` : `${b.name} — בציוד`, { icon: 'shop' }); } else toast('אין מספיק כסף', { icon: 'coin' }); } openGoods(title, ids); } };
+    });
+    menu = { id: 'fish-place:' + (++seq), title, opts }; call('ui', 'choice', menu.id, menu.title, opts.map((o, k) => ({ id: k, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
   }
   function onChoice(e) {
     if (!menu || !e || e.id !== menu.id) return;
