@@ -76,7 +76,7 @@ const CASES = [
       { step: 'm12.s6', phase: 'look', wait: 110, shot: 'm12_iron_plate', check: () => '' },
     ],
   },
-  { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
+  { id: 'm13', title: 'המרדף, ואז הכרטיס והפתק ביד', actions: [['inspect', 'card_note']], stops: [{ step: 'm13.s2', phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
   { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'look', wait: 110, shot: 'm14_survey_post', check: () => '' }] },
   { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
   // ---------- פרק 4 ----------
