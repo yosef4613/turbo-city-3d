@@ -1,11 +1,14 @@
 // העבודות שה-Worker של הפנים יודע לבנות (r4-stall-doors). כל עבודה: שם → (args) → התוצאה (BufferGeometry ונתונים פשוטים בלבד).
 // הקוד של עבודה חייב להיות "טהור": בלי document/window/canvas, בלי ctx, בלי Math.random, ובלי פונקציות בתוצאה.
+// שימו לב: מה שהבנייה כותבת לתוך הפרמטרים שלה (התוכנית) נשאר ב-Worker — להחזיר אותו בתוצאה.
 // עבודה חדשה = שורה כאן. אותו קובץ משמש גם את החוט הראשי כשאין Worker (interior_worker_client.js).
 export const JOBS = {
   // הקניון: כל הגאומטריה הקבועה + האור האפוי
   'mall.geo': async ({ b, poi, G }) => {
     const [{ makePlan }, { buildMall }] = await Promise.all([import('../systems/city/mall/plan.js'), import('../systems/city/mall/build.js')]);
-    return buildMall(makePlan(b, poi, () => G));
+    const P = makePlan(b, poi, () => G), r = buildMall(P);
+    r.counters = P.shops.map((s) => s.counter || null); // הבנייה קובעת את מקום הדלפקים בתוך התוכנית — מחזירים אותם
+    return r;
   },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {

@@ -68,10 +68,12 @@ export function withMall(lm, { world, env, ctx }) {
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     call('player', 'teleport', P.doorOut.x, P.doorOut.z, Math.PI + P.yaw);
     call('player', 'setControlEnabled', false);
-    const ov = showOverlay('קניון טורבו', 'כל העיר תחת גג אחד · נכנסים…', 0.1, { engine: ctx.engine, row: ['כלבו השדרה', '12 חנויות', 'מתחם המזון', 'שיבולת'], icon: '🛍', bg: 'radial-gradient(ellipse at 50% 40%,#4a1a6a 0%,#25083f 55%,#12041f 100%)' });
+    const quick = LOAD.ready() && !ctx.sync; // כבר נבנה ברקע או מהביקור הקודם — מעבר קצר בלבד
+    const ov = showOverlay('קניון טורבו', 'כל העיר תחת גג אחד · נכנסים…', 0.1, { quick, engine: ctx.engine, row: ['כלבו השדרה', '12 חנויות', 'מתחם המזון', 'שיבולת'], icon: '🛍', bg: 'radial-gradient(ellipse at 50% 40%,#4a1a6a 0%,#25083f 55%,#12041f 100%)' });
     const t0 = performance.now();
     try {
       const V = await LOAD.ensure({ onProgress: ov.progress });
+      if (!ctx.sync) await ov.shown;
       // הדמויות משותפות עם הטרמינל — חוזרות לכאן; והשתקפות הרצפה — אם השעה השתנתה מאז שצולמה
       if (!V.fresh) V.people.attach();
       V.fresh = false;
@@ -128,6 +130,7 @@ export function withMall(lm, { world, env, ctx }) {
     yield 0.35;
     S.label('גאומטריה (Worker)');
     const G = yield geo;
+    P.shops.forEach((s, i) => { s.counter = G.counters[i]; });
     yield 0.45;
     S.label('הרכבה');
     if (!MATS) {
@@ -221,11 +224,17 @@ export function withMall(lm, { world, env, ctx }) {
   }
 
   // ================= יציאה =================
-  function exit() {
+  // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
+  function exit({ smooth = false } = {}) {
     if (state !== 'in') return false;
     state = 'exiting';
     hint(null); closeMenu();
-    const ov = showOverlay('קניון טורבו', 'יוצאים לחניה…', 0, { engine: ctx.engine, row: ['תודה ולהתראות'], icon: '🛍', bg: 'radial-gradient(ellipse at 50% 40%,#4a1a6a 0%,#25083f 55%,#12041f 100%)' });
+    const ov = showOverlay('קניון טורבו', 'יוצאים לחניה…', 0, { quick: !ctx.sync, engine: ctx.engine, row: ['תודה ולהתראות'], icon: '🛍', bg: 'radial-gradient(ellipse at 50% 40%,#4a1a6a 0%,#25083f 55%,#12041f 100%)' });
+    if (smooth && !ctx.sync) { ov.shown.then(() => { if (state === 'exiting') swapOut(ov); }); return true; }
+    swapOut(ov);
+    return true;
+  }
+  function swapOut(ov) {
     const R = api('render');
     if (R && typeof R.setInterior === 'function') R.setInterior(0);
     call('render', 'setCameraOverride', null);
@@ -239,7 +248,6 @@ export function withMall(lm, { world, env, ctx }) {
     state = 'out';
     ov.close(450);
     ctx.emit('mall:exited', {});
-    return true;
   }
 
   // ================= קנייה ופעולות =================
@@ -322,7 +330,7 @@ export function withMall(lm, { world, env, ctx }) {
     ctx.emit('mall:menu', { id, title: m.title, options: m.opts.map((o) => o.label) });
   }
   function openAction(a) {
-    if (a.menu === 'exit') { exit(); return; }
+    if (a.menu === 'exit') { exit({ smooth: true }); return; }
     openMenu(a.id, a.menu);
   }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
@@ -432,7 +440,7 @@ export function withMall(lm, { world, env, ctx }) {
     inside: () => state === 'in',
     state: () => state,
     enter: () => enter(),
-    exit: () => exit(),
+    exit: (o) => exit(o),
     door: () => ({ x: P.doorOut.x, z: P.doorOut.z }),
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)

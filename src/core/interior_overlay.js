@@ -2,13 +2,16 @@
 // שום דבר כאן לא תלוי בחוט הראשי בזמן שהמסך פתוח: ההנפשות (הברק על הפס, הנקודות, האייקון) הן CSS של transform/opacity
 // בלבד — הדפדפן מריץ אותן בחוט הציור שלו, אז הן חלקות גם כשהמשחק בונה. ההתקדמות — transform עם transition.
 // ‏engine.covered: כשהמסך אטום לגמרי, render לא מצייר את העולם מאחוריו והסימולציה בצעד אחד לפריים — כל הזמן הולך לבנייה.
-// showOverlay(title, sub, start?, opts?) → { progress(0..1), note(text), uncover(), close(delay) }
+// showOverlay(title, sub, start?, opts?) → { progress(0..1), note(text), uncover(), close(delay), shown }
+//   shown — הבטחה: המסך אטום, אפשר להחליף מקום בלי שיראו. opts.quick — המקום כבר מוכן: מעבר של ~0.3 שנ' בלי טקסט ובלי פס
 //   opts: row — המילים בשורה התחתונה, icon — הסמל שחוצה את הפס, bg — רקע, engine — ctx.engine (בלי — בלי covered)
 const CSS = `
 .tc-term-ov{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   background:radial-gradient(ellipse at 50% 40%,#16405a 0%,#0b2233 55%,#061521 100%);color:#f3f7fa;direction:rtl;
   font-family:"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif;opacity:0;transition:opacity .24s ease;pointer-events:none;will-change:opacity}
 .tc-term-ov.on{opacity:1}
+.tc-term-ov.q{transition-duration:.1s}
+.tc-term-ov.q>*{visibility:hidden}
 .tc-term-ov .t{font-size:44px;font-weight:800;letter-spacing:.5px;text-shadow:0 2px 18px rgba(0,0,0,.4)}
 .tc-term-ov .s{font-size:20px;color:#d4b376;font-weight:600}
 .tc-term-ov .bar{position:relative;width:min(520px,80vw);height:6px;margin-top:18px}
@@ -24,10 +27,11 @@ const CSS = `
 let styled = false;
 let covers = 0; // כמה מסכים אטומים פתוחים עכשיו (כניסה מיד אחרי יציאה — שניים לרגע)
 export function showOverlay(title, sub, start = 0.1, opts = {}) {
-  if (typeof document === 'undefined') return { progress() {}, note() {}, uncover() {}, close() {} };
+  if (typeof document === 'undefined') return { progress() {}, note() {}, uncover() {}, close() {}, shown: Promise.resolve() };
   if (!styled) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); styled = true; }
   const el = document.createElement('div');
-  el.className = 'tc-term-ov';
+  const quick = !!opts.quick;
+  el.className = quick ? 'tc-term-ov q' : 'tc-term-ov';
   el.dataset.terminalOverlay = '1';
   el.dataset.interiorOverlay = '1';
   const row = opts.row || ["צ'ק-אין", 'בידוק', 'דיוטי פרי', 'שערים 1–8'];
@@ -52,6 +56,7 @@ export function showOverlay(title, sub, start = 0.1, opts = {}) {
   const covT = eng ? setTimeout(() => { if (!closed) { covered = true; covers++; eng.covered = true; } }, 280) : 0;
   const uncover = () => { clearTimeout(covT); if (covered) { covered = false; covers--; if (eng) eng.covered = covers > 0; } };
   return {
+    shown: new Promise((r) => setTimeout(r, quick ? 105 : 250)),
     progress: set,
     note(t) { subEl.textContent = t; },
     // לפני הפריים הראשון של המקום החדש: מציירים שוב (המסך עוד סוגר)
@@ -59,7 +64,7 @@ export function showOverlay(title, sub, start = 0.1, opts = {}) {
     close(delay = 0) {
       if (closed) return; closed = true;
       set(1); uncover();
-      setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, Math.max(0, delay));
+      setTimeout(() => { if (quick) el.style.transitionDuration = '.18s'; el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, quick ? 0 : Math.max(0, delay));
     },
   };
 }
