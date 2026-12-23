@@ -313,7 +313,9 @@ const dropAlon = (E) => { const Np = REAL.npcOf(E); if (Np) { try { Np.point('al
 // ---------- בתוך המטה (city.rooms(), id 'police') — כשאין, נשארת הגרסה שבחוץ ----------
 const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
-export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('police') ? RM : null; } catch { return null; } }
+// ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
+const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
+export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
 const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
 
@@ -592,6 +594,16 @@ const alon_desk = {
     st.seq = beats(E, M, s, st, st.G);
   },
   tick(M, s, st, E, dt) {
+    // יצאו מהמשרד באמצע — מנקים ומשחררים; בכניסה הבאה הסצנה מתחילה שוב
+    if (st.seq && st.G.R) {
+      const RM = roomsOf(E);
+      if (!RM || !insideHQ(RM)) {
+        st.seq.stop(); st.G.rm(); lockPlayer(E, false); REAL.setPose(E, null, {});
+        for (const m of st.papers || []) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
+        st.seq = null; st.G = null; st.papers = null; E.stepChanged(M);
+        return null;
+      }
+    }
     if (!st.seq) {
       // בחדר: מחכים שיוסף בפנים ושהסצנה של ההנחה נגמרה
       const RM = roomsOf(E), R = RM && insideHQ(RM) && RM.R();
@@ -626,7 +638,7 @@ const alon_desk = {
 };
 
 // ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
-function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('port') ? RM : null; } catch { return null; } }
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
@@ -634,12 +646,15 @@ let PORT_DEAD = false;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
   st.load = state === 'entering' || (inPort(RM) && !(RM.R() && RM.R().people.get('yaakov'))) ? (st.load || 0) + dt : 0;
-  if (st.load > 8 || (state === 'out' && RM.err && RM.err())) PORT_DEAD = true;
+  // שגיאה שנוספה מאז שהשלב התחיל (לא שגיאה ישנה של מבנה אחר)
+  const err = RM.err ? RM.err() : null;
+  if (st.err0 === undefined) st.err0 = err;
+  if (st.load > 8 || (state === 'out' && err && err !== st.err0)) PORT_DEAD = true;
   return PORT_DEAD;
 }
 // m18.s2 — היעד הוא הדלת, והשלב נגמר כשנכנסים בהליכה
 const toPort = {
-  enter(M, s, st, E) { st.port = !!portRooms(E); },
+  enter(M, s, st, E) { const RM = portRooms(E); st.port = !!RM; st.err0 = RM && RM.err ? RM.err() : null; },
   tick(M, s, st, E, dt) {
     const RM = st.port && portRooms(E);
     if (!RM || portBroken(RM, st, dt)) return undefined;
@@ -667,6 +682,7 @@ function portScene(E, M, s, st, RM) {
   cs.scale.setScalar(0.8);
   R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
   st.P = { R, meshes: [book, cs], papers: [book] };
+  if (R.removeAction) R.removeAction('sign'); // אין "לחתום ביומן" כשההוכחות בדרך
   const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
   return createSeq(E, M, [
     {
@@ -691,7 +707,7 @@ function portScene(E, M, s, st, RM) {
 }
 // התיק ביד של יוסף — ומשם (m18.s4) אל הרכב ואל אלון
 function portReceive(E, M, s, st, R) {
-  if (st.received) return;
+  if (st.received || st.ending) return; // עצירה באמצע לא "מוסרת" את התיק
   st.received = true;
   const cur = REAL.rt(E), ho = s.handoff || {};
   const pr = REAL.spawnProp(cur, (ho.prop && ho.prop.kind) || 'briefcase', ho.prop || {});
@@ -702,7 +718,9 @@ function portReceive(E, M, s, st, R) {
   E.notify(ho.label || 'קיבלת את ההוכחות', { kind: 'ok' });
 }
 function portEnd(E, st) {
+  st.ending = true;
   if (st.seq) st.seq.stop();
+  st.ending = false;
   const P = st.P;
   if (!P) return;
   st.P = null;
@@ -724,8 +742,10 @@ function gateTalk(E, M, s, st) {
 }
 const atPort = {
   enter(M, s, st, E) {
-    st.port = !!portRooms(E);
+    const RM = portRooms(E);
+    st.port = !!RM;
     if (!st.port) return;
+    st.err0 = RM.err ? RM.err() : null;
     st.req = undefined; st.who = null; st.phase = 'port';
     // בלי התיק שבידי הדמות שבחוץ — הוא יגיע במשרד
     const cur = REAL.cur();
@@ -735,6 +755,7 @@ const atPort = {
     if (!st.port) return undefined;
     const RM = portRooms(E);
     if (!RM || (!st.seq && portBroken(RM, st, dt))) { portEnd(E, st); gateTalk(E, M, s, st); return 'wait'; }
+    if (st.seq && !inPort(RM)) { if (st.received) return 'done'; portEnd(E, st); st.seq = null; E.stepChanged(M); return 'wait'; }
     if (st.seq) return st.seq.tick(dt) ? 'done' : 'wait';
     const R = inPort(RM) && RM.R();
     if (R && R.room() === 'office' && R.people.get('yaakov') && !R.locked) st.seq = portScene(E, M, s, st, RM);
