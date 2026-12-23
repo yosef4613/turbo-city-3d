@@ -844,6 +844,7 @@ export default function create() {
     for (const v of list.values()) {
       if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
       collideStatic(v, statics, E, staticExtra(v));
+      if (v.driver === 'player') hitTrains(v);
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
     // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
@@ -902,6 +903,30 @@ export default function create() {
     perf.ring[perf.n++ % perf.ring.length] = ms;
   }
 
+  // קרון רכבת מול הרכב של השחקן (קודם נסעו דרך הצד של הרכבת): קופסה מסובבת שזזה — פותרים במערכת הייחוס של הקרון
+  // (מחסירים את מהירותו ומחזירים אחרי), כך שרכבת נוסעת גוררת ודוחפת, ורכבת עומדת היא קיר
+  const _wag = [], NO_STATIC = { near: (a, b, c, d, out) => { out.length = 0; return out; } };
+  const _wagP = { pts: new Float64Array(8), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 4, base: 0, top: 0, id: 'train', kind: 'train' }, _wagL = [_wagP];
+  function hitTrains(v) {
+    const Tr = ctx.api('traffic');
+    if (!Tr.trainsNear || v.ph.boat) return;
+    _wag.length = 0;
+    Tr.trainsNear(v.p.x, v.p.z, v.info.len * 0.5 + 16, _wag);
+    for (let i = 0; i < _wag.length; i++) {
+      const w = _wag[i], yb = v.p.y - v.ph.comY;
+      if (yb + v.info.h < w.y + 0.3 || yb > w.y + w.h) continue; // מתחת לגשר הרכבת / מעליה
+      const c = Math.cos(w.heading), s = Math.sin(w.heading), a = w.w / 2, b = w.len / 2, P = _wagP, q = P.pts;
+      q[0] = w.x + a * c - b * s; q[1] = w.z + a * s + b * c; q[2] = w.x + a * c + b * s; q[3] = w.z + a * s - b * c;
+      q[4] = w.x - a * c + b * s; q[5] = w.z - a * s - b * c; q[6] = w.x - a * c - b * s; q[7] = w.z - a * s + b * c;
+      P.minX = Math.min(q[0], q[2], q[4], q[6]); P.maxX = Math.max(q[0], q[2], q[4], q[6]);
+      P.minZ = Math.min(q[1], q[3], q[5], q[7]); P.maxZ = Math.max(q[1], q[3], q[5], q[7]);
+      P.base = w.y; P.top = w.y + w.h;
+      const tx = s * (w.v || 0), tz = -c * (w.v || 0);
+      v.vel.x -= tx; v.vel.z -= tz;
+      collideStatic(v, NO_STATIC, E, _wagL);
+      v.vel.x += tx; v.vel.z += tz;
+    }
+  }
   // מכשולים מ-city (כשאין בניינים ב-world.json)
   // r6-cpu: מטמון לכל רכב — שאילתה חדשה רק אחרי תזוזה של 2 מ' (ברדיוס גדול ב-2 מ'), כך שכל מכשול בטווח len+4
   // מהמיקום הנוכחי כבר ברשימה; הבדיקה המדויקת (collideStatic) — כמו קודם
