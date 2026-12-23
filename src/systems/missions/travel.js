@@ -124,7 +124,7 @@ export function sayHow(step, g, intro) {
 export function createSayAt(list, place) {
   const items = (list || []).map((x) => {
     const g = x.lines || x.say;
-    return { at: Number.isFinite(x.at) ? x.at : null, r: x.r || 80, pt: x.near && place ? place(x.near) : null, said: false,
+    return { at: Number.isFinite(x.at) ? x.at : null, r: x.r || 80, pt: (x.near || (x.at && typeof x.at === 'object')) && place ? place(x.near || x.at) : null, // near: מקום; at יכול להיות גם נקודה {x, z} said: false,
       group: Array.isArray(g) ? { kind: x.kind || 'scene', lines: g } : g && g.lines ? { ...g, kind: x.kind || g.kind || 'scene' } : g && g.text ? { kind: x.kind || 'scene', lines: [g] } : null };
   }).filter((x) => x.group && x.group.lines.length);
   let d0 = null;

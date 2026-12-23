@@ -14,6 +14,7 @@ export const ROLES = {
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515 },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
+  old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי
   grey_sedan: { types: ['grey_sedan', 'sedan'], name: 'הרכב האפור', color: 0x8a8f96 },
   mm_truck: { types: ['mm_truck', 'truck'], name: 'המשאית של מגה־מוטורס', color: 0x1f56b8, livery: 'mega_motors' },
   gideon_gt: { types: ['gideon_gt', 'wedge', 'sport'], name: 'המכונית של גדעון', color: 0x111111 },

@@ -9,7 +9,7 @@ import { KIT_PROPS } from './kit_props.js'; // חפצי ערכת הפעולות 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
 
-function canvasTex(w, h, draw) {
+export function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -18,11 +18,11 @@ function canvasTex(w, h, draw) {
   t.anisotropy = 4;
   return t;
 }
-function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
+export function text(g, s, x, y, size, color, weight = 800, dir = 'rtl') {
   g.save(); g.direction = dir; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y); g.restore();
 }
 // לוח עם טקסטורה (שני צדדים או אחד)
-function plane(w, h, tex, o = {}) {
+export function plane(w, h, tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: o.r ?? 0.75, metalness: o.m ?? 0, transparent: !!o.transparent, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, emissive: o.e ? 0xffffff : 0x000000, emissiveMap: o.e ? tex : null, emissiveIntensity: o.e || 0 });
   const geo = new THREE.PlaneGeometry(w, h);
   const mesh = new THREE.Mesh(geo, m);
@@ -488,6 +488,8 @@ B.ribbon = () => {
 // ---------- הכניסה ----------
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
 Object.assign(B, KIT_PROPS);
+// חפצים של פרק (actions/ch<N>*.js): registerProps({ wrench: (o) => ({group, size, height, dispose}) })
+export function registerProps(o) { Object.assign(B, o); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });

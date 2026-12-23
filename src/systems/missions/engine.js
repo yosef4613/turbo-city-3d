@@ -51,6 +51,7 @@ export function createEngine(ctx, story, acts) {
   const resume = {}; // id → אינדקס השלב לחידוש
   const announced = new Set();
   let t = 0;
+  let clkWant = null; // קצב השעון שהמשימה ביקשה
   let M = null; // המשימה הפעילה
   let retry = null; // {id, index, pose, def?}
   let chapter = 0;
@@ -235,11 +236,6 @@ export function createEngine(ctx, story, acts) {
     if (now && Number.isFinite(now.tod) && Number.isFinite(now.day) && (nextDay || TOD[name] <= now.tod)) api('core').setTime(TOD[name], now.day + 1);
     else api('core').setTime(TOD[name]);
     api('ui').fade(false, 600);
-  }
-  // start.clock (0.5 — חצי מהירות): היום לא נגמר באמצע משימה. חוזר לרגיל בסוף המשימה, בהפסקה ובטעינה
-  let slowClock = false;
-  function clockRate(k) {
-    if (k > 0 && k !== 1) { slowClock = true; api('core').setTimeScale(k); } else if (slowClock) { slowClock = false; api('core').setTimeScale(1); }
   }
   let lapse = null;
   function lapseTick(dt) {
@@ -495,6 +491,8 @@ export function createEngine(ctx, story, acts) {
     return Number(flags.growth_stage) || 1;
   }
   setStageSource(growthStage);
+  // המוסך עבר למתחם אחר — garage_turbo במקום חדש: המקומות והמסלולים השמורים נמחקים (קודם המשימות הובילו למוסך הישן עד טעינה מחדש; 69/68)
+  ctx.on('growth:poi', () => { placeCache.clear(); courses.clear(); });
   ctx.on('growth:stage', (e) => {
     const n = Number(e && (e.stage ?? e.to));
     if (Number.isFinite(n) && n > (Number(flags.growth_stage) || 1)) { flags.growth_stage = n; ctx.emit('story:flag', { name: 'growth_stage', value: n }); }
@@ -505,8 +503,6 @@ export function createEngine(ctx, story, acts) {
   let sceneN = 1;
   ctx.on('npc:line', () => { sceneN++; });
   const director = () => scenes.active(); // סצנה מבוימת פעילה (scenes.js)
-  // המוסך עבר (שלב 4) — garage_turbo במקום חדש: המקומות השמורים נמחקים
-  ctx.on('growth:poi', () => { placeCache.clear(); courses.clear(); });
   const flow = createFlow({
     story: () => (M || retry ? null : storyAvail.find((a) => a.kind === 'story') || null),
     start: (id) => start(id),
@@ -775,7 +771,6 @@ export function createEngine(ctx, story, acts) {
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather);
-    clockRate(def.start.clock);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
       const ch = story.chapters.find((c) => c.num === chapter);
@@ -1084,7 +1079,6 @@ export function createEngine(ctx, story, acts) {
     if (!M) return;
     const m = M;
     const def = m.def;
-    clockRate(1);
     if (ok) {
       exitStep(false);
       M = null;
@@ -1266,6 +1260,10 @@ export function createEngine(ctx, story, acts) {
   function update(dt, gPressed) {
     const t0 = performance.now();
     t += dt;
+    { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)
+      const want = (ctx.settings.get('timeScale') ?? 1) * (M && M.def.start && M.def.start.clock > 0 ? M.def.start.clock : 1);
+      if (clkWant !== want) { clkWant = want; ctx.clock.scale = want; }
+    }
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
@@ -1579,7 +1577,7 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     lapse = null;
     if (cutting) { cutting = null; api('ui').fade(false, 200); }
-    slowClock = true; clockRate(1); // השמירה יכולה להכיל שעון איטי של משימה
+    clkWant = null; // השמירה יכולה להכיל שעון איטי של משימה — נקבע מחדש בצעד הבא
     later.length = 0;
     for (const x of s.later || []) if (x && x.a && x.a.do) later.push({ left: Number(x.left) || 0, owner: x.owner || '', a: x.a });
     flow.reset();

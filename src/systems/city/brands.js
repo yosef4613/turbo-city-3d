@@ -10,6 +10,7 @@ import { MICRO } from '../../../quarry/teams/micro.js';
 import { hash1 } from './geo.js';
 import { buildShopMap, brandInfo, BANNED } from './shops.js';
 import { drawExtraLogo, EXTRA } from './marks.js';
+import { decode } from './brands/decode.js';
 
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 
@@ -42,6 +43,29 @@ export function drawBrand(g, id, part, x, y, w, h, fit = 'contain') {
   const P = PARTS.get(id + '/' + part);
   if (!P) return false;
   drawFine(g, P, x, y, w, h, fit, mk);
+  return true;
+}
+
+// r4-stall-drive: לוגו וקטורי גדול (מאות מסלולים) — ‎10 מ"ש ויותר בחוט הראשי לציור אחד. למי שמצייר באמצע נסיעה: brandBitmap
+// מצייר אותו ב-Worker (brands/decode.js) ומחזיר הבטחה; drawBrandBitmap מדביק את התמונה המוכנה, או מחזיר false אם עוד אין.
+const BMP = new Map(); // "id/part/w×h" → { p, bmp }
+const bmpKey = (id, part, w, h) => `${id}/${part}/${Math.round(w)}x${Math.round(h)}`;
+export function brandBitmap(id, part, w, h) {
+  const P = PARTS.get(id + '/' + part);
+  if (!P) return null;
+  const k = bmpKey(id, part, w, h);
+  let e = BMP.get(k);
+  if (!e) {
+    e = { p: null, bmp: null };
+    BMP.set(k, e);
+    e.p = decode({ kind: 'tcb', part: P, w: Math.round(w), h: Math.round(h), bg: P.L[0][0], fit: 'contain' }, 3).then((b) => { e.bmp = b; return true; }).catch(() => { BMP.delete(k); return false; });
+  }
+  return e.p;
+}
+export function drawBrandBitmap(g, id, part, x, y, w, h) {
+  const e = BMP.get(bmpKey(id, part, w, h));
+  if (!e || !e.bmp) return false;
+  g.drawImage(e.bmp, x, y, w, h);
   return true;
 }
 

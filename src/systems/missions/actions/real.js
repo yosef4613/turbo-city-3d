@@ -404,7 +404,7 @@ export function withRealDeliver(base) {
         const items = Array.isArray(P.items) && P.items.length ? P.items : null;
         const m = items ? items.length : n;
         for (let i = 0; i < m; i++) {
-          const at = propSpot(E, s.pickup, i, m) || st.pick;
+          const at = (P.src && m === 1 ? { x: P.src.x, z: P.src.z, h: P.src.h || 0 } : null) || propSpot(E, s.pickup, i, m) || st.pick; // src — המקום המדויק (הכניסה לקניון)
           const Pi = items ? { ...P, ...items[i] } : P;
           const p = spawnProp(c, Pi.kind || 'parcel', propOpts(Pi), at);
           p.state = 'shop';
@@ -454,8 +454,8 @@ export function withRealDeliver(base) {
         if (s.prop.handTo && !st.npcUp && st.drop && D(p, st.drop) < 160) {
           st.npcUp = true;
           const N = npcOf(E);
-          const sp = sidewalkNear(E, s.dropoff, 3.6);
-          if (N && sp) N.spawn(s.prop.handTo, { x: sp.x, z: sp.z, heading: wrap(sp.h + Math.PI) });
+          const sp = s.prop.at ? { x: s.prop.at.x, z: s.prop.at.z, h: s.prop.at.h || 0 } : sidewalkNear(E, s.dropoff, 3.6);
+          if (N && sp && !(s.people || []).some((q) => q.id === s.prop.handTo)) N.spawn(s.prop.handTo, { x: sp.x, z: sp.z, heading: s.prop.at ? sp.h : wrap(sp.h + Math.PI) });
         }
         st.req = { vehicle: true, vid: vid && E.api('vehicles').get(vid) ? vid : null };
         setMark(c, null);
@@ -542,6 +542,7 @@ export function withRealDeliver(base) {
         const g = N.get(P.handTo);
         if (g) return { x: g.x + fwdX(g.heading) * 0.8, z: g.z + fwdZ(g.heading) * 0.8, h: g.heading + Math.PI, npc: P.handTo };
       }
+      if (!st.spotBase && P.at) { const a = P.at, n = a.h || 0; st.spotBase = { x: a.x + fwdX(n) * 0.9, z: a.z + fwdZ(n) * 0.9, h: n, wall: P.wall ? { x: a.x + fwdX(n) * 0.06, z: a.z + fwdZ(n) * 0.06, h: n } : null }; } // קיר מדויק (הקניון, m03)
       if (!st.spotBase && P.wall) {
         // תולים על קיר: הקיר של הבניין שמול המדרכה (כמו הדלת של עבודת המשלוחים)
         const r = roadNear(E, s.dropoff);
