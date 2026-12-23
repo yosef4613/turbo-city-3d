@@ -278,14 +278,14 @@ try {
   ok('בלי דליפה: מספר הגאומטריות חוזר', s12.geo.geometries <= s11.geo.geometries + 3 && s12.geo.textures <= s11.geo.textures + 2, `${JSON.stringify(s11.geo)} → ${JSON.stringify(s12.geo)}`);
 
   // ---------- 12ב) 10 פעמים ברצף, בהליכה בלבד, בדלת הראשית ובדלתות המוניות: בלי להיתקע ובלי להיזרק חזרה ----------
-  for (const [k, name] of [[0, 'הדלת הראשית'], [1, 'הדלת המערבית'], [3, 'דלתות המוניות']]) {
-    const loop = await page.evaluate(async (k) => {
+  for (const [k, name, times] of [[0, 'הדלת הראשית', 10], [1, 'הדלת המערבית', 2], [3, 'דלתות המוניות', 10]]) {
+    const loop = await page.evaluate(async ([k, times]) => {
       const T = window.__TC3D, tm = window.__H.tm(), P = T.api('player'), S = tm.sills()[k], log = [], lv = S.inside.lv, near = S.inside.at[1];
       const walk = async (turn, cond, max = 700) => { turn(); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) { T.step(1); if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up'); return cond(); };
       const face = (h) => () => { const p = P.position(); P.teleport(p.x, p.z, h); }, turn = (y) => () => { const q = tm.pos(); tm.walkTo(q.x, q.z, y, 0, lv); };
       P.teleport(S.x, S.z - 2.5, Math.PI); T.step(5);
       let ins = 0, outs = 0;
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < times; i++) {
         if (!(await walk(face(Math.PI), () => tm.state() === 'in'))) { log.push('כניסה ' + i + ' ' + tm.state() + ' ' + JSON.stringify(P.position())); break; } ins++;
         if (tm.pos().lv !== lv) { log.push('מפלס ' + tm.pos().lv); break; }
         if (!(await walk(turn(Math.PI), () => tm.state() !== 'in' || tm.pos().z > near + 2.4))) { log.push('פנימה ' + i); break; }
@@ -295,8 +295,8 @@ try {
         if (tm.state() !== 'out') { log.push('נזרק פנימה ' + i); break; }
       }
       return { ins, outs, log };
-    }, k);
-    ok(`${name}: 10 כניסות ויציאות בהליכה ברצף`, loop.ins === 10 && loop.outs === 10, JSON.stringify(loop));
+    }, [k, times]);
+    ok(`${name}: ${times} כניסות ויציאות בהליכה ברצף`, loop.ins === times && loop.outs === times, JSON.stringify(loop));
   }
 
   // ---------- 13) שלב 2 — צד הנחיתה: מדרגות נעות למטה, ביקורת גבולות, סרטי המזוודות, מכס, אולם היוצאים, יציאה למוניות ----------

@@ -118,7 +118,7 @@ export function withAirport(lm, { world, env, ctx }) {
         if (!render) { try { render = ctx.api('render'); } catch (e) { render = null; } }
         const c = render && render.camera ? render.camera() : null;
         const cv = render && render.canvas ? render.canvas() : null;
-        parts.lights.frame(c, cv ? cv.height : 720);
+        parts.lights.frame(c, render && render.sceneHeight ? render.sceneHeight() : cv ? cv.height : 720);
       }
       const ts = MK ? performance.now() : 0;
       if (parts.tower) parts.tower.frame(night);

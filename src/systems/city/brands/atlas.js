@@ -41,7 +41,7 @@ export function createAtlas(ctx, { size = 2048, name = 'brands-atlas', budget = 
   const wrap = new THREE.Texture(); // עטיפה לקנבס/תמונה שמועלים (לא נכנסת ל-properties — לא מצוירת אף פעם)
   function work(w, h) {
     const k = w + 'x' + h; let c = scratch.get(k);
-    if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; scratch.set(k, c); }
+    if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); scratch.set(k, c); } // r4-stall-drive: בזיכרון הרגיל — ההעלאה לא מחכה לתור של הכרטיס
     return c;
   }
   function blit(cell, img) {

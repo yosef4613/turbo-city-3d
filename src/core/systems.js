@@ -232,11 +232,10 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   // המאוחרות (render — קומפילציה של כל מה שכבר בסצנה). לכל prewarm — תקרת זמן (timeoutMs, או prewarmMs של המערכת), כדי לא לתקוע את הטעינה.
   async function prewarmAll(onProgress, timeoutMs = 15000) {
     const out = {};
-    // onPart(0..1) — התקדמות בתוך prewarm אחד (render: כמה תוכניות כבר מוכנות), כדי שהפס יזוז גם בהמתנה ארוכה
-    const run = (e, onPart = null) => {
+    const run = (e, late = false) => {
       let to = 0;
       const t = new Promise((r) => { to = setTimeout(() => { console.warn(`[מערכת ${e.id}] prewarm — עבר הזמן`); r(null); }, e.impl.prewarmMs || timeoutMs); });
-      return Promise.race([Promise.resolve().then(() => e.impl.prewarm(onPart)), t])
+      return Promise.race([Promise.resolve().then(() => e.impl.prewarm(late ? (p) => { if (onProgress) onProgress((n + Math.max(0, Math.min(1, p))) / Math.max(1, all.length)); } : undefined)), t])
         .then((v) => { out[e.id] = v; }, (err) => { console.warn(`[מערכת ${e.id}] prewarm נכשל`, err && err.message); })
         .finally(() => clearTimeout(to));
     };
@@ -245,7 +244,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     let n = 0;
     const tick = () => { n++; if (onProgress) onProgress(n / Math.max(1, all.length)); };
     await Promise.all(early.map((e) => run(e).then(tick)));
-    for (const e of late) { await run(e, (p) => { if (onProgress) onProgress((n + p) / Math.max(1, all.length)); }); tick(); }
+    for (const e of late) { await run(e, true); tick(); } // המאוחרות אחת אחרי השנייה — מדווחות התקדמות משלהן לפס
     return out;
   }
 
