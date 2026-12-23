@@ -11,7 +11,7 @@ import { createStories } from './stories.js';
 
 const NEAR = 70, FAR = 100;
 // המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
-const PLACES = import.meta.glob ? import.meta.glob('../places/index.js') : {};
+const PLACES = import.meta.glob('../places/index.js'); // בלי תנאי: Vite מחליף רק את הקריאה עצמה
 const money = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
 
 export function createLife(ctx) {
@@ -20,7 +20,7 @@ export function createLife(ctx) {
   const F = (fn, ...a) => call('fishing', fn, ...a);
   let S = state.fresh();
   let data = null, voiceIdx = {}, speciesById = new Map();
-  let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, lastPlaces = false, trophy = null, trophyOn = false, disposed = false;
+  let stories = null, shift = null, menu = null, seq = 0, t = 0, slow = 0, trophy = null, trophyOn = false, disposed = false;
   const transfers = [];
   const stands = new Map(); // id → {def, S, obj}
   let placesOf = null, p86 = null;
@@ -155,7 +155,9 @@ export function createLife(ctx) {
   }
 
   // ---------- הדוכנים ----------
-  const standDefs = () => {
+  // המקום של כל דוכן — כבר אחרי ההתאמה למקומות של מכונה 86 (גם המרחק נמדד ממנו)
+  const standDefs = () => listDefs().map((d) => { const a = anchor(d.id); return a ? { ...d, x: a.x, z: a.z, heading: a.heading, anchored: true, top: a.top } : d; });
+  const listDefs = () => {
     if (!data) return [];
     const out = [];
     for (const [id, c] of Object.entries(data.counters)) if (c.x != null) out.push({ id, kind: 'counter', ...c, sub: c.note });
@@ -174,11 +176,7 @@ export function createLife(ctx) {
     const k = id === 'booth' && p86.kiosk;
     return k ? { x: k.counter.x, z: k.counter.z, heading: Math.PI - k.a, top: k.counter.h + 0.02 } : null;
   }
-  function place(def) {
-    const a = anchor(def.id);
-    const x = a ? a.x : def.x, z = a ? a.z : def.z, h = a ? a.heading : def.heading || 0;
-    return { x, z, h, y: call('world', 'heightAt', x, z) || 0, anchored: !!a, top: a ? a.top : undefined };
-  }
+  const place = (def) => ({ x: def.x, z: def.z, h: def.heading || 0, y: call('world', 'heightAt', def.x, def.z) || 0, anchored: !!def.anchored, top: def.top });
   function build(def, P) {
     const obj = buildStand(P, def, { noTable: P.anchored, top: P.top });
     call('render', 'add', obj.group);
@@ -214,12 +212,12 @@ export function createLife(ctx) {
     const o = m.opts[e.choice];
     if (o) o.run();
   }
-  let placeKeys = '';
+  let placeKeys = '', placeIds = [];
   function syncPlaces() {
     const ui = api('ui');
     if (!ui || typeof ui.addPlace !== 'function') return;
     const defs = standDefs();
-    const key = defs.map((d) => d.id).join(',');
+    const key = defs.map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`).join(';');
     if (key === placeKeys) return;
     for (const d of defs) {
       const P = place(d);
@@ -227,7 +225,7 @@ export function createLife(ctx) {
       const ok = ui.addPlace({ id: 'fish-' + d.id, name: d.name, sub: d.sub || '', x: f.x, z: f.z, r: d.r || 3, when: () => !shift && call('player', 'mode') === 'foot', open: () => openMenu(d.id), close: () => { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } } });
       if (!ok) return;
     }
-    placeKeys = key; lastPlaces = true;
+    placeKeys = key; placeIds = defs.map((d) => d.id);
   }
   const _p = {};
   function playerPos() { const P = api('player'); if (!P) return null; return P.positionInto ? P.positionInto(_p) : P.position && P.position(); }
@@ -354,7 +352,7 @@ export function createLife(ctx) {
       if (shift) endShift('cancel');
       for (const x of transfers) x.tr.dispose();
       for (const st of stands.values()) if (st.obj) st.obj.dispose();
-      for (const id of placeKeys ? placeKeys.split(',') : []) call('ui', 'removePlace', 'fish-' + id);
+      for (const id of placeIds) call('ui', 'removePlace', 'fish-' + id);
       hideWall();
       if (current.life === life) current.life = null;
     },

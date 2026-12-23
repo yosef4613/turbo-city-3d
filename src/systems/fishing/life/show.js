@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { fishMesh as ownFish } from './fishgeo.js';
 
 // דגמי מכונה 86 (models/index.js) — כשקיימים, משתמשים בהם; בלי הקובץ — הדגם שלנו
-const MODELS = import.meta.glob ? import.meta.glob('../models/index.js') : {};
+const MODELS = import.meta.glob('../models/index.js');
 let M86 = null;
 for (const load of Object.values(MODELS)) load().then((m) => { M86 = m; }).catch(() => {});
 
