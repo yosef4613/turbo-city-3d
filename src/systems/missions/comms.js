@@ -108,7 +108,7 @@ export function createComms(env) {
         groupsDone.delete(cur.item.gid);
         cur = null;
         gapLeft = LINE_GAP;
-        if (vid) env.api('audio').stopVoice(vid);
+        if (vid) env.api('audio').stopVoice(vid, owner === 'crew' ? 'sentence' : 'word');
       }
     },
     // לדלג על השורה הנוכחית (E בזמן שיחה)
@@ -129,6 +129,9 @@ export function createComms(env) {
       t += dt;
       if (cur) {
         cur.left -= dt;
+        // הקול עוד מחכה בתור או עוד מדבר (הקלטה ארוכה, שיחה אחרת לפניו) — לא קוטעים אותו באמצע (סבב 4)
+        const A = cur.left <= 0 && cur.voiceId && !env.fast ? env.api('audio') : null;
+        if (A && A.voiceAlive && A.voiceAlive(cur.voiceId) && (cur.extra = (cur.extra || 0) + 1) <= 30) cur.left = 1;
         if (cur.left <= 0) {
           const vid = cur.voiceId;
           end();
