@@ -643,6 +643,8 @@ async function playStep(id) {
   const tg = a.target || (/רדוף/.test(obj) ? await ev(() => { const m = (window.__TC3D.api('ui').markers() || []).find((q) => q.id === 'm13:grey'); return m ? { x: m.x, z: m.z, radius: 6 } : null; }) : null);
   const periodic = async (tag) => { if ((await st()).tick - lastShotTick >= SHOT_EVERY) await shot(tag); };
 
+  // כמו שחקן: כתוב "הרכב תקוע · R" — לוחצים R
+  if (s.vid && s.kmh < 3 && (await ev(() => /הרכב תקוע · R/.test((document.querySelector('.tcr-hint.on') || {}).textContent || '')))) { await ev(() => window.__bot.off()); await note('הרכב תקוע — R'); await tap('radio'); await step(60); for (const k in driveStates) delete driveStates[k]; return true; }
   if (a.intro) { await step(60); await periodic('intro'); return true; }
   if (await playSpecial(a, obj, s)) return true;
   if (!NOG && /· G — (דלג|ירידה)/.test(obj) && s.vid && !mini['g' + a.stepId]) { mini['g' + a.stepId] = 1; await shot('before-G'); await note('הוצע דילוג: ' + obj); await tap('mission'); await step(180); await shot('after-G'); return true; }
@@ -655,6 +657,8 @@ async function playStep(id) {
   // מעקב אחרי המשאית: מרחק 30–50 מ', עוצרים כשהיא עוצרת
   if (tg && s.vid && a.type === 'tail' && !/סע אל|חנתה/.test(obj)) {
     const d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);
+    // "הוא עוצר. עבור אותו או הסתתר": נסוגים לאחור עד שרחוקים ממנו, ומחכים
+    if (/הוא עוצר/.test(obj)) { await ev(() => window.__bot.off()); if (d < 56) await holdFor('down', 60); else await step(45); await periodic('tail'); return true; }
     const stop = d < 32 || (/עצר|שמור מרחק/.test(obj) && d < 60) || (/מאט/.test(obj) && d < 50);
     if (stop) { await ev(() => window.__bot.off()); if (s.kmh > 3) await holdFor('down', 20); else await step(30); }
     else await driveTo(tg, { stopShort: 34, speed: d > 80 ? 22 : d > 50 ? 15 : 9, max: 120 });

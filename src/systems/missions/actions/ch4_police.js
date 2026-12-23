@@ -29,7 +29,11 @@ const say = (E, M, s, id, kind, done) => { const ls = linesOf(s, id); if (ls.len
 const P0 = { x: 2192.6, z: 1272.4 }, U = { x: 0.99828, z: -0.05863 }, N = { x: 0.05863, z: 0.99828 };
 const AT = (t, o) => ({ x: P0.x + U.x * t + N.x * o, z: P0.z + U.z * t + N.z * o });
 const TO = (p) => ({ t: (p.x - P0.x) * U.x + (p.z - P0.z) * U.z, o: (p.x - P0.x) * N.x + (p.z - P0.z) * N.z });
-const T0 = 16, T1 = 134, WIDTH = 11.5, MID = 6.4;
+// השערים רחוקים מהעמודים של הקניון עצמו: עמוד ב-t 19–21 (o 8.5–11), ומגדל המעלית ב-t 135–140 (o 2.5–7.5). קודם העמוד עמד
+// ממש בפתח המערבי והמגדל צמוד למזרחי, ומי שנסע אל הסמן נתקע בהם ונתפס
+const T0 = 27, T1 = 123, WIDTH = 11.5, MID = 6.4;
+const GATE = (k) => (k < 0 ? AT(T0 - 3, 4.6) : AT(T1 + 3, 9)); // הנקודה שלפני כל שער, בצד הפנוי
+const FAR = (k) => (k < 0 ? AT(T1 + 5, MID) : AT(T0 - 5, 4.6)); // היציאה שממול
 const ROT = Math.atan2(-U.z, U.x); // סיבוב קופסה שהאורך שלה ב-X
 
 function buildParking(E) {
@@ -169,7 +173,7 @@ const mall_escape = {
     if (p.vid && st.soft !== p.vid) { if (st.soft) V.setDamageMul(st.soft, 1); st.soft = p.vid; V.setDamageMul(p.vid, 0.25); }
     dryCar(E, p);
     if (!st.park && D(p, AT(75, MID)) < 420) st.park = buildParking(E);
-    if (!st.marked) { st.marked = true; const m = AT(T0 - 2, MID); E.api('ui').setMarker('ch4:parking', { x: m.x, z: m.z, kind: 'item', label: 'חניון הקניון — שתי יציאות', color: '#4aa3ff' }); }
+    if (!st.marked) { st.marked = true; const m = GATE(-1); E.api('ui').setMarker('ch4:parking', { x: m.x, z: m.z, kind: 'item', label: 'חניון הקניון — שתי יציאות', color: '#4aa3ff' }); }
     // מחסום אחד, פעם אחת: שתי ניידות על חלק מהכביש שבדרך (נשאר צד לעבור)
     if (!st.block && !st.easy && M.stepT > 5 && p.vid && p.kmh > 25) roadblockAhead(M, st, E);
     const seen = level > 0 && !(POL.searchArea && POL.searchArea());
@@ -185,8 +189,8 @@ const mall_escape = {
       if (st.lastIn > 1.5) st.from = 0;
     }
     // ליד שער (6 מ' לפניו): מראים את היציאה שממול; התרחקו ממנו — שוב השער הקרוב
-    const g0 = !st.from && (D(p, AT(T0 - 3, MID)) < 7 ? -1 : D(p, AT(T1 + 3, MID)) < 7 ? 1 : 0);
-    if (g0 && g0 !== st.gate) { st.gate = g0; E.stepChanged(M); } else if (st.gate && !inside && D(p, AT(st.gate < 0 ? T0 - 3 : T1 + 3, MID)) > 40 && D(p, AT(st.gate < 0 ? T1 + 6 : T0 - 6, MID)) > 60) { st.gate = 0; E.stepChanged(M); }
+    const g0 = !st.from && (D(p, GATE(-1)) < 7 ? -1 : D(p, GATE(1)) < 7 ? 1 : 0);
+    if (g0 && g0 !== st.gate) { st.gate = g0; E.stepChanged(M); } else if (st.gate && !inside && D(p, GATE(st.gate)) > 40 && D(p, FAR(st.gate)) > 60) { st.gate = 0; E.stepChanged(M); }
     if (bridgeWay(M, s, st, E, dt, level)) { mall_escape.lose(M, s, st, E, 'bridge'); return null; }
     if (level === 0 && M.stepT > 1) { mall_escape.lose(M, s, st, E, 'away'); return null; }
     if (!seen && level > 0 && M.stepT > 6 && !st.saidLost && !E.busy(M)) { st.saidLost = true; say(E, M, s, 'm18.07', 'radio'); }
@@ -214,8 +218,7 @@ const mall_escape = {
     // בחוץ: הכניסה הקרובה; בפנים: היציאה שבצד השני
     const west = q.t < (T0 + T1) / 2;
     const way = st.from || st.gate; // הגיעו לשער: היעד עובר מיד ליציאה השנייה (מי שעצר בעיגול שלפני השער נתפס שם)
-    const t = way ? (way < 0 ? T1 + 6 : T0 - 6) : west ? T0 - 3 : T1 + 3;
-    return { ...AT(t, MID), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
+    return { ...(way ? FAR(way) : GATE(west ? -1 : 1)), radius: 6, label: way ? 'היציאה השנייה' : 'חניון הקניון' };
   },
   objective(M, s, st) { return st.phase === 'mini_lost' ? 'ניתקת אותם' : st.from || st.gate ? 'סע פנימה, עד היציאה השנייה' : 'ברח לחניון הקניון ונתק קשר עין'; },
   exit(M, s, st, E) {
