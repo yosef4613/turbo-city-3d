@@ -70,9 +70,9 @@ export function createLabels(W = 1024, H = 1024) {
     * texture() {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.max(256, Math.min(H, Math.ceil(top / 256) * 256));
       const k = H / cv.height; if (k !== 1) cv.height = H; // גובה קבוע (ה-uv כבר חושבו)
-      const g = cv.getContext('2d'); g.fillStyle = '#23262b'; g.fillRect(0, 0, W, H);
+      const g = cv.getContext('2d'); g.fillStyle = '#23262b'; g.fillRect(0, 0, W, H); yield;
       let n = 0;
-      for (const c of cells) { g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip(); g.clearRect(c.x, c.y, c.w, c.h); g.translate(c.x, c.y); try { c.draw(g, c.w, c.h); } catch (e) { console.warn('[inside] שלט ' + c.name + ': ' + e.message); } g.restore(); if (++n % 3 === 0) yield; }
+      for (const c of cells) { g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip(); g.clearRect(c.x, c.y, c.w, c.h); g.translate(c.x, c.y); try { c.draw(g, c.w, c.h); } catch (e) { console.warn('[inside] שלט ' + c.name + ': ' + e.message); } g.restore(); yield; }
       tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
     },
     dispose() { if (tex) tex.dispose(); },

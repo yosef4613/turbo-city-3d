@@ -17,25 +17,27 @@ const up = { lv: 1, y: 0, clip: false };
 
 export function* buildMall(K, P) {
   addSigns(K, P);
-  K.frame(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'hall', seed: 5, clip: false }, () => atrium(K)); yield;
-  K.frame(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'street', seed: 6, clip: false }, () => street(K, P)); yield;
-  K.frame(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'gallery', seed: 7, clip: false }, () => gallery(K, P)); yield;
-  for (const s of P.shops) { shop(K, s); yield; }
-  for (const u of P.upper) { upper(K, u); yield; }
-  buildFood(K, P); yield;
-  buildDept(K, P); yield;
-  buildSuper(K, P); yield;
-  outside(K); walkers(K);
+  yield* K.frameSteps(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'hall', seed: 5, clip: false }, () => atrium(K)); yield;
+  yield* K.frameSteps(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'street', seed: 6, clip: false }, () => street(K, P)); yield;
+  yield* K.frameSteps(0, 0, 0, { W: 148, D: 60, H: 6, lv: 0, tag: 'gallery', seed: 7, clip: false }, () => gallery(K, P)); yield;
+  for (const s of P.shops) { yield* shop(K, s); yield; }
+  for (const u of P.upper) { yield* upper(K, u); yield; }
+  yield* buildFood(K, P); yield;
+  yield* buildDept(K, P); yield;
+  yield* buildSuper(K, P); yield;
+  outside(K); yield; walkers(K);
 }
 
 // ================= האטריום =================
-function atrium(K) {
+function* atrium(K) {
   const { geo, map } = K, A = ATRIUM, F = FOUNTAIN;
   // הרצפה: אבן חמה, שוליים כהים, ורוזטה סביב המזרקה
   K.floor(A.x0, 0, A.x1, A.z1, '#e9dcc3', S.stone, 12, A.h);
+  yield;
   for (const [a, b, c, d] of [[-11.4, 0.6, 11.4, 0.95], [-11.4, 0.6, -11.05, 25.4], [11.05, 0.6, 11.4, 25.4]]) K.floor(a, b, c, d, '#7a5a40', S.stone, 12, A.h, 0.004);
   ring(K, F.x, F.z, 4.3, 5.0, '#7a5a40'); ring(K, F.x, F.z, 5.0, 5.25, '#c79a45');
   K.mat(0, 1.7, 5, 2.2, '#3a3230');
+  yield;
   // קירות הצד: אבן למטה, לוחות עץ, קיר ירוק חי, ובאנר מותג
   for (const s of [-1, 1]) K.at(s * 12, 13, s < 0 ? -Math.PI / 2 : Math.PI / 2, () => {
     const L = 13;                                    // x מקומי: לאורך הקיר; פונה פנימה (‎-z)
@@ -50,31 +52,47 @@ function atrium(K) {
     K.seg(-L, 0, L, 0, 0.3); K.shadow(-L, -0.1, L, 0.1, 0.6);
     for (const x of [q * 1.2, q * 12.6, -q * 12.6]) { geo.box(x - 0.35, 0, -0.4, x + 0.35, x * q < 0 ? 6.1 : A.h, 0, STONE, S.marble); geo.box(x - 0.42, 0, -0.47, x + 0.42, 0.4, 0, '#6b5038', S.marble); }
   });
+  yield;
   // התקרה: מסגרות עץ סביב צוהר הזכוכית
   for (const [a, b, c, d] of [[-12, 0, 12, 3], [-12, 23, 12, 26], [-12, 3, -8, 23], [8, 3, 12, 23]]) K.ceil(a, b, c, d, A.h, '#f0e6d2', S.plaster, { edge: 0.8 });
   geo.quad([-8, A.h + 0.4, 3], [8, A.h + 0.4, 3], [8, A.h + 0.4, 23], [-8, A.h + 0.4, 23], [0, -1, 0], '#ffffff', S.sky);
+  yield;
   for (let x = -8; x <= 8; x += 4) geo.box(x - 0.09, A.h - 0.35, 3, x + 0.09, A.h + 0.35, 23, '#8a6a48', S.wood); for (let z = 3; z <= 23; z += 4) geo.box(-8, A.h - 0.35, z - 0.09, 8, A.h + 0.35, z + 0.09, '#8a6a48', S.wood);
+  yield;
   for (const lv of [0, 1]) map.day(-8, 3, 8, 23, 0.95, 5, lv);
+  yield;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { const x = -7.7 + i * 4 + 2.2, z = 3.3 + j * 4 + 1.6; map.sun([[x, z], [x + 3.4, z], [x + 4.5, z + 3.2], [x + 1.1, z + 3.2]], 0.8); }
+  yield;
   // נברשת: שלוש טבעות עם כדורי אור
   for (const [r, y, n] of [[3.6, 9.6, 18], [2.5, 10.7, 12], [1.4, 11.7, 8]]) { K.torus(F.x, y, F.z, r, 0.06, BRASS, S.metal, { seg: 26, tube: 4 }); for (let i = 0; i < n; i++) { const a = i / n * 6.283; K.ball(F.x + Math.cos(a) * r, y - 0.18, F.z + Math.sin(a) * r, 0.15, '#fff0d0', S.lamp, { seg: 6, rings: 4 }); } for (let i = 0; i < 3; i++) { const a = i * 2.094 + r; K.rod([F.x + Math.cos(a) * r, y, F.z + Math.sin(a) * r], [F.x, A.h + 0.3, F.z], 0.018, DARK, S.plain, { seg: 3 }); } }
+  yield;
   for (const lv of [0, 1]) map.lamp({ x: F.x, z: F.z, r: 7.5, i: 0.85, c: [1, 0.84, 0.6], w: 5, d: 5, lv });
+  yield;
   for (const [x, z] of [[-10, 4], [10, 4], [-10, 18], [10, 18], [0, 3.5], [-4, 23.6], [4, 23.6]]) K.light(x, z, 3.2, 0.6, null, 0.5, 0.5);
+  yield;
   for (const s of [-1, 1]) for (const lv of [0, 1]) for (const z of [3, 8, 13, 18, 23]) map.lamp({ x: s * 11.2, z, r: 2.6, i: 0.55, c: [1, 0.8, 0.52], lv, clip: [-12.2, 0, 12.2, 26] }); // שוטפי קיר חמים
+  yield;
   // חזית הזכוכית הצפונית והדלת הראשית
   for (let x = A.x0; x < A.x1 - 0.01; x += 3) { geo.box(x - 0.08, 0, -0.14, x + 0.08, A.h, 0.14, DARK, S.metal); const m = x + 1.5; if (Math.abs(m) < 2.9) { K.glass.box(x, 3.6, -0.02, x + 3, A.h, 0.02, '#fff'); K.glass.box(m < 0 ? x : x + 2.2, 0.08, -0.02, m < 0 ? x + 0.8 : x + 3, 3.6, 0.02, '#fff'); } else K.glass.box(x, 0.08, -0.02, x + 3, A.h, 0.02, '#fff'); }
   geo.box(11.92, 0, -0.14, 12.08, A.h, 0.14, DARK, S.metal);
+  yield;
   for (const y of [3.6, 7.6, 11.4]) geo.box(-12, y - 0.07, -0.14, 12, y + 0.07, 0.14, DARK, S.metal);
   map.day(-12, 0, 12, 1.5, 0.8, 5);
   K.F.tag = 'main'; K.door(0, 0.05, 4.4, 3.2, 'main'); K.F.tag = 'hall'; K.seg(-12, 0, 12, 0, 0.3);
+  yield;
   K.at(0, 0.18, Math.PI, () => K.sign('exit', 0, 3.72, 0, 1.75, 0.49, 0.95));
+  yield;
   // הקורה שמעל הכניסה לרחוב, והשלט הגדול
   geo.box(-12, STREET.h, 25.8, 12, A.h, 26.2, WARM, S.plaster); K.sign('welcome', 0, 11.9, 25.75, 15, 2.46, 0.75); geo.box(-7.8, 11.6, 25.6, 7.8, 11.75, 25.8, BRASS, S.metal);
   fountain(K); escalators(K);
+  yield;
   // עצים גדולים בפינות, ספסלים, מודיעין
   for (const [x, z] of [[-10.3, 2.6], [10.3, 2.6]]) K.at(x, z, 0, () => planter(K, 1.45));
+  yield;
   for (const s of [-1, 1]) K.at(s * 2.7, 6.9, 0, () => K.bench(2.2, { tag: 'atrium', act: 'chat', n: 2 }));
+  yield;
   for (const s of [-1, 1]) K.at(s * 10.6, 13.5, s < 0 ? -Math.PI / 2 : Math.PI / 2, () => K.bench(2.4, { tag: 'atrium', act: 'chat', n: 2 }));
+  yield;
   K.at(4.4, 3.9, 0, () => { geo.box(-1.0, 0, -0.06, 1.0, 2.55, 0.12, DARK, S.metal); K.sign('directory', 0, 0.35, -0.075, 1.8, 2.05, 0.8); K.led(-0.95, 2.5, -0.09, 0.95, '#ffd9a0', 1); K.solid(-1.0, -0.1, 1.0, 0.15, 2.4); K.light(0, -0.8, 1.1, 0.4); });
   K.person(-3.6, 2.6, { kind: 'worker', role: 'guard', yaw: Math.PI, tag: 'guard', act: 'wave' });
   K.person(F.x + 1.6, F.z + F.r + 0.8, { kind: 'kid', yaw: 0, tag: 'fountain', act: 'browse' }); K.person(F.x - 2.4, F.z + F.r + 0.6, { kind: 'kid', yaw: 0.4, tag: 'fountain', act: 'wave' }); K.person(F.x - 3.4, F.z + F.r + 1.2, { yaw: 0.4, tag: 'fountain', act: 'chat' });
@@ -128,29 +146,45 @@ function escalators(K) {
 }
 
 // ================= הרחוב =================
-function street(K, P) {
+function* street(K, P) {
   const { geo, map } = K, T = STREET, zc = 32, x0 = T.x0, x1 = T.x1;
   K.floor(x0, T.z0, x1, T.z1, '#e6d7bc', S.stone, 12, T.h);
+  yield;
   for (const z of [26.35, 37.15]) K.floor(x0, z, x1, z + 0.5, '#7a5a40', S.stone, 12, T.h, 0.004);
+  yield;
   for (let x = -42; x <= 42; x += 12) { ring(K, x, zc, 1.75, 2.1, '#7a5a40', 0.005, T.h); ring(K, x, zc, 0, 1.75, '#cdb488', 0.004, T.h); }
+  yield;
   // גג הזכוכית: שמיים, קשתות פלדה־עץ, רכס
   for (const [za, zb, ya, yb] of [[26, zc, T.h, T.top], [zc, 38, T.top, T.h]]) geo.quad([x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb], [0, -1, 0], '#ffffff', S.sky);
+  yield;
   for (let x = x0; x <= x1; x += 6) { K.rod([x, T.h, 26], [x, T.top, zc], 0.1, '#8a6a48', S.wood, { seg: 4 }); K.rod([x, T.top, zc], [x, T.h, 38], 0.1, '#8a6a48', S.wood, { seg: 4 }); K.rod([x, T.h - 0.05, 26], [x, T.h - 0.05, 38], 0.05, DARK, S.metal, { seg: 4 }); }
+  yield;
   for (let x = x0 + 2; x < x1; x += 2) if (Math.round(x - x0) % 6) for (const [a, b] of [[26, zc], [38, zc]]) K.rod([x, T.h + 0.03, a], [x, T.top + 0.03, b], 0.035, '#cfc6b6', S.metal, { seg: 3 });
   geo.box(x0, T.top - 0.2, zc - 0.12, x1, T.top, zc + 0.12, '#8a6a48', S.wood);
+  yield;
   for (const z of [26, 38]) geo.box(x0, T.h - 0.5, z - 0.22, x1, T.h, z + 0.22, '#8a6a48', S.wood);
+  yield;
   for (const lv of [0, 1]) map.day(x0, 27.2, x1, 36.8, 0.95, 3.4, lv);
+  yield;
   for (let x = x0; x < x1; x += 2) map.sun([[x + 0.3 + 1.2, 28.6], [x + 1.75 + 1.2, 28.6], [x + 1.75 + 2.8, 33.4], [x + 0.3 + 2.8, 33.4]], 0.62);
+  yield;
   // מנורות תלויות גדולות
   for (let x = -42; x <= 42; x += 12) { K.torus(x, 8.6, zc, 1.15, 0.07, '#fff0d0', S.lamp, { seg: 20, tube: 4 }); K.torus(x, 8.72, zc, 1.15, 0.08, BRASS, S.metal, { seg: 20, tube: 4 }); for (let i = 0; i < 3; i++) { const a = i * 2.094; K.rod([x + Math.cos(a) * 1.15, 8.7, zc + Math.sin(a) * 1.15], [x, T.top - 0.2, zc], 0.015, DARK, S.plain, { seg: 3 }); } for (const lv of [0, 1]) map.lamp({ x, z: zc, r: 4.2, i: 0.62, c: [1, 0.85, 0.62], w: 2.2, d: 2.2, lv }); }
+  yield;
   for (let x = -45; x <= 45; x += 6) if (Math.abs(x) > 12) for (const z of [27.1, 36.9]) K.light(x, z, 1.9, 0.5, [1, 0.84, 0.6], 0.25, 0.25);
+  yield;
   // עמודים בין החנויות: אבן עם פס עץ ומנורת קיר
   const cols = [[-48, 26], [-36, 26], [-24, 26], [-12, 26], [12, 26], [24, 26], [36, 26], [48, 26], [-48, 38], [-36.6, 38], [-25.3, 38], [-14, 38], [14, 38], [25.3, 38], [36.6, 38], [48, 38]];
+  yield;
   for (const [x, z] of cols) K.at(x, z, z < zc ? Math.PI : 0, () => { geo.box(-0.42, 0, -0.34, 0.42, 6.1, 0.2, STONE, S.marble); geo.box(-0.5, 0, -0.42, 0.5, 0.45, 0.2, '#6b5038', S.marble); geo.box(-0.16, 0.45, -0.37, 0.16, 6.1, -0.34, WOOD, S.wood); geo.box(-0.11, 2.5, -0.47, 0.11, 3.1, -0.36, '#fff0d0', S.lamp); geo.box(-0.14, 2.42, -0.49, 0.14, 2.5, -0.35, BRASS, S.metal); geo.box(-0.14, 3.1, -0.49, 0.14, 3.18, -0.35, BRASS, S.metal); K.shadow(-0.5, -0.4, 0.5, 0.2, 1); });
+  yield;
   // קו האמצע: עצים, ספסלים גב אל גב, דוכנים
   for (const x of [-42, -24, 24, 42]) K.at(x, zc, 0, () => planter(K, 1.1));
+  yield;
   for (const x of [-37, -19, 19, 37]) { K.at(x, zc - 0.32, 0, () => K.bench(2.4, { tag: 'street', act: 'chat' })); K.at(x, zc + 0.32, Math.PI, () => K.bench(2.4, { tag: 'street', act: 'chat' })); }
+  yield;
   K.at(-31, zc, 0, () => kiosk(K, 'juice', '#e0761c', 'juice', 'fruit')); K.at(31, zc, 0, () => kiosk(K, 'pretzel', '#8a5a2a', 'pastry', 'bread'));
+  yield;
   // מעמדי פוסטרים
   for (const [i, n, x] of [[0, 'p-sale', -13.6], [1, 'p-coffee', 13.6], [2, 'p-sefer', -27.5], [3, 'p-gift', 27.5]]) K.at(x, i < 2 ? 32 : 32.2, i % 2 ? Math.PI / 2 : -Math.PI / 2, () => { geo.box(-0.62, 0, -0.07, 0.62, 2.2, 0.07, DARK, S.metal); K.sign(n, 0, 0.28, -0.08, 1.14, 1.66, 0.75); K.at(0, 0, Math.PI, () => K.sign(n, 0, 0.28, -0.08, 1.14, 1.66, 0.75)); K.solid(-0.62, -0.1, 0.62, 0.1, 2); });
   void P;
@@ -167,7 +201,7 @@ function kiosk(K, sign, c, g1, g2) {
 }
 
 // ================= הגלריה העליונה =================
-function gallery(K, P) {
+function* gallery(K, P) {
   const { geo } = K;
   K.frame(0, 0, 0, { ...up, H: STREET.h, tag: 'gallery' }, () => {
     for (const a of GALLERY) { // משטח עליון, תחתון, ושפה
@@ -176,6 +210,7 @@ function gallery(K, P) {
       geo.quad([a.x0, Y2 - 0.32, a.z0], [a.x1, Y2 - 0.32, a.z0], [a.x1, Y2 - 0.32, a.z1], [a.x0, Y2 - 0.32, a.z1], [0, -1, 0], '#f3ead8', S.plaster, 0.85);
     }
   });
+  yield;
   // שפות ומעקות זכוכית
   const rail = (ax, az, bx, bz, o = {}) => {
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.6)), dx = (bx - ax) / L, dz = (bz - az) / L;
@@ -190,20 +225,27 @@ function gallery(K, P) {
   const line = (z, x0, x1, gaps) => { let x = x0; for (const [a, b] of gaps) { if (a > x) rail(x, z, a, z); x = b; } if (x1 > x) rail(x, z, x1, z); };
   line(26, -48, 48, [[B[0], B[1]], [B[2], B[3]]]);
   line(38, -48, -14, [[B[0], B[1]]]); line(38, 14, 48, [[B[2], B[3]]]);
+  yield;
   for (const x of B) rail(x, 26, x, 38);
+  yield;
   // רחבת המדרגות: מעקה בין הזוגות ולצדדים
   for (const [a, b] of [[-12, -8.7], [-5.9, 5.9], [8.7, 12]]) rail(a, 20.95, b, 20.95);
+  yield;
   // קצות הגלריה (מול הכלבו והסופר) — מעקה; קירות עליונים מעל הכלבו/הסופר
   for (const s of [-1, 1]) {
     const x = s * 48; geo.box(x - 0.15, Y2 - 0.3, 26, x + 0.15, STREET.h, 38, s < 0 ? deep('dept', '#2c0a3c') : deep('shibolet', '#0f3a14'), S.gloss); K.segs.push([x, 22.4, x, 41.6, 0.1, 1]);
     K.at(x - s * 0.17, 32, s < 0 ? -Math.PI / 2 : Math.PI / 2, () => { K.sign(s < 0 ? 'dept' : 'super', 0, 7.3, 0, 10, 2.1, 0.8); K.led(-5.8, 6.9, -0.03, 5.8, s < 0 ? '#f5c518' : '#f2b705', 1); });
     for (const [a, b] of [[22.4, 26], [38, 41.6]]) geo.box(x - 0.1, Y2, a, x + 0.1, STREET.h, b, WARM, S.plaster);
   }
+  yield;
   // מעל מתחם המזון: קיר ירוק ושלט
   K.at(0, 38, 0, () => { geo.box(-14, 5.9, -0.12, 14, STREET.h, 0.2, '#4a3020', S.slats); for (let i = -3; i <= 3; i++) if (i) K.card('ivy', i * 3.6, 8.7, -0.14, 3.4, 2.1); K.sign('foodcourt', 0, 6.35, -0.16, 9.5, 1.37, 0.85); K.led(-5, 6.2, -0.18, 5, '#ffb45a', 1); K.led(-5, 7.8, -0.18, 5, '#ffb45a', 1); });
+  yield;
   for (const s of [-1, 1]) K.segs.push([s * 14, 38, s * 14, 41.6, 0.1, 1]);
+  yield;
   // קיר ימין־שמאל של הרחבה באטריום
   for (const s of [-1, 1]) K.segs.push([s * 12, 20.9, s * 12, 22.4, 0.1, 1]);
+  yield;
   // ריהוט קל: ספסלים ועציצים ליד המעקה, מנורות תקרה
   K.frame(0, 0, 0, { ...up, y: Y2, H: 4, tag: 'gallery' }, () => {
     for (const x of [-42, -24, 24, 42]) K.at(x, 25.1, Math.PI, () => K.bench(1.9, { tag: 'gallery', n: 1 }));
@@ -213,6 +255,7 @@ function gallery(K, P) {
     K.person(-4, 21.9, { yaw: 0, act: 'chat' }); K.person(-3.1, 21.9, { yaw: 0.2, act: 'chat' }); K.person(4.4, 21.9, { kind: 'kid', yaw: 0, act: 'wave' });
     K.person(-20, 25.2, { yaw: Math.PI, act: 'chat' }); K.person(22, 25.2, { yaw: Math.PI, act: 'browse' }); K.person(31, 31, { yaw: -Math.PI / 2, act: 'browse' });
   });
+  yield;
   // התקרה שמעל הגלריות (עד שפת הגג) — עץ עם ספוטים
   for (const [a, b] of [[22.4, 26], [38, 41.6]]) for (const [x0, x1] of a < 30 ? [[-48, 48]] : [[-48, -14], [14, 48]]) { geo.quad([x0, STREET.h - 0.4, a], [x1, STREET.h - 0.4, a], [x1, STREET.h - 0.4, b], [x0, STREET.h - 0.4, b], [0, -1, 0], '#b07a48', S.slats, 0.95); for (let x = x0 + 3; x < x1; x += 6) { const z = (a + b) / 2; geo.cyl(x, STREET.h - 0.46, z, 0.15, 0.05, '#fff0d0', S.lamp, { seg: 8, caps: 'b' }); } }
   void P;
@@ -234,29 +277,29 @@ function windows(K, type, c) { // במות חלון הראווה: שתי מדר�
   const g = WINDOW[type] || ['gifts', 'gifts'], { geo } = K, W = K.W;
   for (const s of [-1, 1]) { const x0 = s < 0 ? -W / 2 + 0.35 : 1.55, x1 = s < 0 ? -1.55 : W / 2 - 0.35, xc = (x0 + x1) / 2, w = x1 - x0; geo.box(x0, 0, 0.18, x1, 0.38, 1.3, c, S.gloss); geo.box(x0 + 0.1, 0.38, 0.72, x1 - 0.1, 0.8, 1.25, shade(c, 1.15), S.gloss); K.row(g[0], x0 + 0.15, x1 - 0.15, 0.38, 0.34, { sc: 0.95 }); K.row(g[1], x0 + 0.2, x1 - 0.2, 0.8, 0.85, { sc: 0.95 }); K.solid(x0, 0.15, x1, 1.32, 0.8); K.led(x0, 0.35, 0.165, x1, '#ffe2b0', 0.9); K.light(xc, 0.7, 1.0, 0.7, [1, 0.9, 0.72], w * 0.8, 0.3); }
 }
-function shop(K, s) {
+function* shop(K, s) {
   const N = s.side === 'N', W = s.x1 - s.x0 - 0.16, def = ROOMS[s.type], cd = deep(s.brand, '#23404f'), ca = accent(s.brand, '#ffe2b0');
-  K.frame((s.x0 + s.x1) / 2, s.front, N ? Math.PI : 0, { W, D: s.z1 - s.z0, H: SHOP_H, lv: 0, tag: 'shop-' + s.id, seed: 11 + s.id.length * 7 + (s.x | 0), y: 0 }, () => {
-    room(K, def, s.type, { brand: s.brand, name: s.name, items: s.items, logo: 'shop-' + s.id, menu: null, city: false });
+  yield* K.frameSteps((s.x0 + s.x1) / 2, s.front, N ? Math.PI : 0, { W, D: s.z1 - s.z0, H: SHOP_H, lv: 0, tag: 'shop-' + s.id, seed: 11 + s.id.length * 7 + (s.x | 0), y: 0 }, function* () {
+    yield* room(K, def, s.type, { brand: s.brand, name: s.name, items: s.items, logo: 'shop-' + s.id, menu: null, city: false }); yield;
     facade(K, { deep: cd, accent: ca, wall: (def && def.wall) || WARM, sign: 'shop-' + s.id, sw: 8.4, sh: 1.15, top: Y2 - 0.4 });
     windows(K, s.type, shade(cd, 1.5));
     K.person(-W * 0.3, -1.5, { yaw: Math.PI, act: 'browse', tag: 'window' });
   });
 }
-function room(K, def, type, o) {
+function* room(K, def, type, o) {
   const w = K.W / 2, d = K.D;
   if (!def) { K.floor(-w, 0, w, d, '#d9cbb2', S.tile, 40); K.ceil(-w, 0, w, d, K.H, '#efe6d6'); K.walls({ c: WARM }); K.back(0, () => K.shelf(K.W - 4, WINDOW[type] || 'gifts', { h: 2.3 })); K.at(0, d - 2.2, 0, () => K.counter(2.6, { logo: o.logo })); for (const z of [3.5, 7.5, 11]) if (z < d) K.lampPanel(0, z, 2.4, 0.4); return; }
   const f = def.floor || ['#d9cfbd', S.tile, 40]; K.floor(-w, 0, w, d, f[0], f[1], f[2] || 0); K.ceil(-w, 0, w, d, K.H, def.ceil || '#efebe2', def.ceilK == null ? S.plaster : def.ceilK);
   K.walls({ c: def.wall || WARM, k: def.wallK == null ? S.plaster : def.wallK, back: def.back, kb: def.backK, wains: def.wains, trim: def.trim });
-  def.build(K, o);
+  yield; const it = def.build(K, o); if (it && it.next) yield* it; yield; // חדר יכול להיות גם generator
   for (let z = 2; z < d; z += 4) for (const x of [-w * 0.55, w * 0.55]) K.light(x, z, 3.2, 0.42, [1, 0.9, 0.76]); // מילוי — החדר גדול מזה שבעיר
 }
 // ================= חנות בגלריה =================
-function upper(K, u) {
+function* upper(K, u) {
   const N = u.side === 'N', W = u.w - 0.16, [a, b] = u.colors || [deep(u.brand, '#23404f'), accent(u.brand, '#ffe2b0')], real = !!u.room, D = real ? UP_D : 2.0, def = real ? ROOMS[u.room] : null;
-  K.frame(u.x, u.front, N ? Math.PI : 0, { W, D, H: UP_H, lv: 1, y: Y2 + 0.004, tag: 'shop-' + u.id, seed: 31 + (u.x | 0) }, () => {
+  yield* K.frameSteps(u.x, u.front, N ? Math.PI : 0, { W, D, H: UP_H, lv: 1, y: Y2 + 0.004, tag: 'shop-' + u.id, seed: 31 + (u.x | 0) }, function* () {
     const { geo } = K, w = W / 2;
-    if (real) { room(K, def, u.room, { brand: u.brand || u.cat, name: u.name, items: CATALOG[u.cat].items, logo: u.id, menu: null, city: false }); windows(K, u.room, shade(a, 1.4)); K.person(-W * 0.3, -1.2, { yaw: Math.PI, act: 'browse', tag: 'window' }); } else {
+    if (real) { yield* room(K, def, u.room, { brand: u.brand || u.cat, name: u.name, items: CATALOG[u.cat].items, logo: u.id, menu: null, city: false }); yield; windows(K, u.room, shade(a, 1.4)); K.person(-W * 0.3, -1.2, { yaw: Math.PI, act: 'browse', tag: 'window' }); } else {
       K.floor(-w, 0, w, D, shade(a, 1.4), S.carpet); K.ceil(-w, 0, w, D, UP_H, '#e9dfcc'); K.walls({ c: shade(a, 1.7), back: shade(a, 1.35) });
       for (const s of [-1, 1]) K.at(s * (w / 2 + 0.35), D - 0.1, 0, () => K.shelf(w - 1.5, u.window, { h: 2.6, n: 3, d: 0.5, c: '#d9c9ad', led: '#ffe2b0', solid: 0 }));
       geo.box(-1.15, 0, 0.12, 1.15, 2.9, 0.2, shade(a, 0.8), S.slats); K.sign('closed', 0, 1.5, -0.09, 0.85, 0.47, 0.5); K.seg(-w, 0, w, 0, 0.3); K.light(0, 1.0, 2.2, 0.9, null, W * 0.7, 0.3);

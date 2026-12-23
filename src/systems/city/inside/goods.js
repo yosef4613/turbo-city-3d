@@ -180,7 +180,7 @@ export function* goodsTexture() {
     g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip(); g.translate(c.x, c.y);
     c.draw(g, c.w, c.h, rng(hash(c.name)));
     g.restore();
-    if (++n % 3 === 0) yield;
+    if (++n % 2 === 0) yield;
   }
   TEX = new THREE.CanvasTexture(cv);
   TEX.colorSpace = THREE.SRGBColorSpace; TEX.anisotropy = 4;

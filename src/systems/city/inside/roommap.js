@@ -22,7 +22,7 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
       const L = new Float32Array(N * 3), M = new Float32Array(N), D = new Float32Array(N), U = new Float32Array(N), F = new Float32Array(N);
       const cx = (x) => (x - x0) * sx - 0.5, cz = (z) => (z - z0) * sz - 0.5;
       const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
-      let cnt = 0;
+      let cnt = 0, work = 0;
       for (const l of lamps) {
         const lo = (l.lv || 0) * W * H, R = l.r * 2.3, r2 = 1 / (l.r * l.r), c = l.c || [1, 0.87, 0.7], i = (l.i == null ? 1 : l.i);
         const rw = R + (l.w || 0) / 2, rd = R + (l.d || 0) / 2; let ax = l.x - rw, bx = l.x + rw, az = l.z - rd, bz = l.z + rd;
@@ -30,6 +30,7 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
         const i0 = cl(Math.floor(cx(ax)), 0, W - 1), i1 = cl(Math.ceil(cx(bx)), 0, W - 1), j0 = cl(Math.floor(cz(az)), 0, H - 1), j1 = cl(Math.ceil(cz(bz)), 0, H - 1);
         const hw = (l.w || 0) / 2, hd = (l.d || 0) / 2;
         for (let j = j0; j <= j1; j++) {
+          if ((work += i1 - i0) > 9000) { work = 0; yield; }
           const dz = (j + 0.5) / sz + z0 - l.z, ez = Math.max(0, Math.abs(dz) - hd);
           for (let k = i0; k <= i1; k++) {
             const dx = (k + 0.5) / sx + x0 - l.x, ex = Math.max(0, Math.abs(dx) - hw);
@@ -45,15 +46,17 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
             const f = Math.exp(-(ex * ex + ez * ez) / (m * m * 2)); const q = lo + j * W + k; if (f > M[q]) M[q] = f;
           }
         }
-        if (++cnt % 24 === 0) yield;
       }
+      cnt = 0;
       for (const a of areas) {
+        if (++cnt % 4 === 0) yield;
         const lo = a.lv * W * H;
         const i0 = cl(Math.floor(cx(a.ax - a.f)), 0, W - 1), i1 = cl(Math.ceil(cx(a.bx + a.f)), 0, W - 1), j0 = cl(Math.floor(cz(a.az - a.f)), 0, H - 1), j1 = cl(Math.ceil(cz(a.bz + a.f)), 0, H - 1);
-        for (let j = j0; j <= j1; j++) { const z = (j + 0.5) / sz + z0, ez = Math.max(a.az - z, z - a.bz, 0) / a.f; for (let k = i0; k <= i1; k++) { const x = (k + 0.5) / sx + x0, ex = Math.max(a.ax - x, x - a.bx, 0) / a.f; const t = Math.max(0, 1 - Math.hypot(ex, ez)), f = t * t * (3 - 2 * t) * a.i, q = lo + j * W + k; if (f > D[q]) D[q] = f; } }
+        for (let j = j0; j <= j1; j++) { if ((work += i1 - i0) > 9000) { work = 0; yield; } const z = (j + 0.5) / sz + z0, ez = Math.max(a.az - z, z - a.bz, 0) / a.f; for (let k = i0; k <= i1; k++) { const x = (k + 0.5) / sx + x0, ex = Math.max(a.ax - x, x - a.bx, 0) / a.f; const t = Math.max(0, 1 - Math.hypot(ex, ez)), f = t * t * (3 - 2 * t) * a.i, q = lo + j * W + k; if (f > D[q]) D[q] = f; } }
       }
       yield;
       for (const s of suns) {
+        if (++cnt % 10 === 0) yield;
         const lo = s.lv * W * H, xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]);
         const i0 = cl(Math.floor(cx(Math.min(...xs))), 0, W - 1), i1 = cl(Math.ceil(cx(Math.max(...xs))), 0, W - 1), j0 = cl(Math.floor(cz(Math.min(...zs))), 0, H - 1), j1 = cl(Math.ceil(cz(Math.max(...zs))), 0, H - 1);
         for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
@@ -64,28 +67,32 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
       }
       yield;
       for (const b of boxes) {
+        if (++cnt % 60 === 0) yield;
         const lo = b.lv * W * H, s = cl(0.35 + b.h * 0.6, 0.35, 1);
         const i0 = cl(Math.round(cx(b.ax)), 0, W - 1), i1 = cl(Math.round(cx(b.bx)), 0, W - 1), j0 = cl(Math.round(cz(b.az)), 0, H - 1), j1 = cl(Math.round(cz(b.bz)), 0, H - 1);
         for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) { const q = lo + j * W + k; if (s > F[q]) F[q] = s; }
       }
       yield;
       // טשטוש תיבה מופרד (סכום רץ): צל מגע צר (0.35 מ') וצל רחב (1.1 מ'); השמש — טשטוש קטן לשוליים רכים
-      const tmp = new Float32Array(N);
-      const blur = (src, r) => {
+      const tmp = new Float32Array(N), sum = new Float64Array(W);
+      const blur = function* (src, r) {
         const out = new Float32Array(N), w = 1 / (2 * r + 1);
         for (let l = 0; l < levels; l++) {
           const lo = l * W * H;
-          for (let j = 0; j < H; j++) { const o = lo + j * W; let s = 0; for (let k = -r; k <= r; k++) s += src[o + cl(k, 0, W - 1)]; for (let k = 0; k < W; k++) { tmp[o + k] = s * w; s += src[o + cl(k + r + 1, 0, W - 1)] - src[o + cl(k - r, 0, W - 1)]; } }
-          for (let k = 0; k < W; k++) { let s = 0; for (let j = -r; j <= r; j++) s += tmp[lo + cl(j, 0, H - 1) * W + k]; for (let j = 0; j < H; j++) { out[lo + j * W + k] = s * w; s += tmp[lo + cl(j + r + 1, 0, H - 1) * W + k] - tmp[lo + cl(j - r, 0, H - 1) * W + k]; } }
+          for (let j = 0; j < H; j++) { const o = lo + j * W; let s = 0; for (let k = -r; k <= r; k++) s += src[o + cl(k, 0, W - 1)]; for (let k = 0; k < W; k++) { tmp[o + k] = s * w; s += src[o + (k + r + 1 < W ? k + r + 1 : W - 1)] - src[o + (k > r ? k - r : 0)]; } if (j % 48 === 47) yield; }
+          // לאורך z: סכום רץ לכל העמודות יחד, שורה אחרי שורה (ידידותי למטמון — פי כמה מהיר ממעבר עמודה־עמודה)
+          sum.fill(0); for (let j = -r; j <= r; j++) { const o = lo + cl(j, 0, H - 1) * W; for (let k = 0; k < W; k++) sum[k] += tmp[o + k]; }
+          for (let j = 0; j < H; j++) { const o = lo + j * W, p = lo + (j + r + 1 < H ? j + r + 1 : H - 1) * W, m = lo + (j > r ? j - r : 0) * W; for (let k = 0; k < W; k++) { out[o + k] = sum[k] * w; sum[k] += tmp[p + k] - tmp[m + k]; } if (j % 48 === 47) yield; }
         }
         return out;
       };
       const rr = (m) => Math.max(1, Math.round(m * sx));
-      let n1 = blur(F, rr(0.2)); yield; n1 = blur(n1, rr(0.16)); yield;
-      let n2 = blur(F, rr(0.7)); yield; n2 = blur(n2, rr(0.6)); yield;
-      const su = blur(U, rr(0.12)); yield;
+      let n1 = yield* blur(F, rr(0.2)); yield; n1 = yield* blur(n1, rr(0.16)); yield;
+      let n2 = yield* blur(F, rr(0.7)); yield; n2 = yield* blur(n2, rr(0.6)); yield;
+      const su = yield* blur(U, rr(0.12)); yield;
       const T = new Uint8Array(N * 2 * 4);
       for (let l = 0; l < levels; l++) for (let j = 0; j < H; j++) {
+        if (j % 48 === 47) yield;
         for (let k = 0; k < W; k++) {
           const q = l * W * H + j * W + k, a = ((l * H + j) * W * 2 + k) * 4, b = a + W * 4;
           const sq = (v) => cl(v * 0.5, 0, 1) * 255;

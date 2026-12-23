@@ -71,7 +71,6 @@ try {
   if (PLACES) {
     const ids = PLACES === 'all' ? await page.evaluate(() => window.__TC3D.api('city').inside().kinds()) : PLACES.split(',');
     for (const id of ids) {
-      if (ONLY && !ONLY.test(id)) continue;
       const okIn = await page.evaluate((id) => window.__TC3D.api('city').inside().enter(id), id);
       await page.waitForFunction(() => { window.__TC3D.step(1); return window.__TC3D.api('city').inside().inside(); }, null, { polling: 200 }).catch(() => {});
       await page.waitForTimeout(1300);

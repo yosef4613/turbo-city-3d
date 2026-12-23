@@ -5,22 +5,29 @@ import { deep, accent } from '../inside/labels.js';
 import { FOOD } from './plan.js';
 
 const H = 5.9;
-export function buildFood(K, P) {
+export function* buildFood(K, P) {
   const { geo, map } = K, { x0, x1, z0, z1 } = FOOD, W = x1 - x0;
-  K.frame(0, z0, 0, { W, D: z1 - z0, H, lv: 0, tag: 'food', seed: 21, y: 0 }, () => {
+  yield* K.frameSteps(0, z0, 0, { W, D: z1 - z0, H, lv: 0, tag: 'food', seed: 21, y: 0 }, function* () {
     const D = K.D, w = W / 2, sk = [-6, 4, 6, 13];
     K.floor(-w, 0, w, D, '#b98a5c', S.parquet, 0, H); K.floor(-w, 0, w, 0.5, '#7a5a40', S.stone, 12, H, 0.004); K.floor(-w + 0.6, 16.4, w - 0.6, 17.6, '#3a2c24', S.tile, 30, H, 0.006);
     K.walls({ c: '#d9b98a', back: '#3a2418', wains: { h: 1.2, c: '#6b4327' } });
+    yield;
     for (const [a, b, c, d] of [[-w, 0, w, sk[1]], [-w, sk[3], w, D], [-w, sk[1], sk[0], sk[3]], [sk[2], sk[1], w, sk[3]]]) geo.quad([a, H, b], [c, H, b], [c, H, d], [a, H, d], [0, -1, 0], '#b07a48', S.slats, 0.92);
     geo.quad([sk[0], H + 0.5, sk[1]], [sk[2], H + 0.5, sk[1]], [sk[2], H + 0.5, sk[3]], [sk[0], H + 0.5, sk[3]], [0, -1, 0], '#ffffff', S.sky);
+    yield;
     for (let x = sk[0]; x <= sk[2]; x += 3) geo.box(x - 0.08, H - 0.05, sk[1], x + 0.08, H + 0.5, sk[3], '#8a6a48', S.wood); for (let z = sk[1]; z <= sk[3] + 0.1; z += 3) geo.box(sk[0], H - 0.05, z - 0.08, sk[2], H + 0.5, z + 0.08, '#8a6a48', S.wood);
     map.day(sk[0], z0 + sk[1], sk[2], z0 + sk[3], 0.8, 4); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = sk[0] + i * 3 + 1.2, z = z0 + sk[1] + j * 3 + 1; map.sun([[x, z], [x + 2.6, z], [x + 3.4, z + 2.4], [x + 0.8, z + 2.4]], 0.4); }
+    yield;
     // קיר ירוק וספסל מרופד לאורך הצדדים
     for (const s of ['left', 'right']) { K[s](7.4, () => { K.card('ivy', -2.2, 1.35, -0.05, 4.2, 3.0); K.card('ivy', 2.2, 1.35, -0.05, 4.2, 3.0); geo.box(-4.5, 1.25, -0.12, 4.5, 1.36, 0, '#4a2c1a', S.wood); geo.box(-4.5, 4.35, -0.12, 4.5, 4.46, 0, '#4a2c1a', S.wood); K.led(-4.4, 4.33, -0.1, 4.4, '#ffd9a0', 0.9); K.light(0, -0.7, 1.4, 0.5, null, 8, 0); }); }
+    yield;
     for (const f of P.foods) K.at(f.x, 0, 0, () => stand(K, f, D));
     let k = 0; for (const z of [4.3, 8.6, 12.7]) for (const x of [-8.6, 0, 8.6]) { K.at(x, z, 0, () => { K.cafeTable({ r: 0.55, n: 4, kid: k % 2 ? -1 : 3, chair: ['#c9572f', '#3f7a6a', '#d9a13a'][k % 3], chairK: S.gloss, c: '#f1ead9', foodC: ['#c8653a', '#e0a43a', '#6f9a3a'][k % 3] }); }); k++; }
+    yield;
     for (const x of [-9.5, -4.3, 4.3, 9.5]) for (const z of [2.4, 6.5, 10.6]) if (Math.abs(x) > 6 || z < 3) K.pendant(x, z, 3.3, { style: 'dome', color: ['#c9572f', '#2f5f55', '#d9a13a'][(z | 0) % 3], r: 0.4, lr: 2.6, i: 0.8 });
+    yield;
     for (const x of [-4.3, 4.3]) for (const z of [6.4, 10.6]) K.pendant(x, z, 3.1, { style: 'globe', r: 0.3, lr: 2.3, i: 0.7, top: H + 0.4 });
+    yield;
     for (const x of [-12.8, 12.8]) for (const z of [1.4, 14.6]) K.at(x, z, 0, () => K.plant({ kind: 'palm', s: 1.5 }));
   });
 }

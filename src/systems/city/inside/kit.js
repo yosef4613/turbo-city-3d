@@ -33,6 +33,13 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
       R = rng((o.seed || 1) * 7919 + 13);
       try { fn(K); } finally { geo.pop(); glass.pop(); [F, R] = st.pop(); }
     },
+    /** אותו דבר בצעדים: gen — generator (או פונקציה שמחזירה אחד), עם yield בין החלקים — שום צעד לא חוסם את המסך */
+    * frameSteps(x, z, rot, o, gen) {
+      st.push([F, R]); geo.push(x, o.y || 0, z, rot); glass.push(x, o.y || 0, z, rot);
+      F = { ...F, ...o }; if (o.clip !== false) F.clip = rect(-F.W / 2, 0, F.W / 2, F.D);
+      R = rng((o.seed || 1) * 7919 + 13);
+      try { yield* gen(K); } finally { geo.pop(); glass.pop(); [F, R] = st.pop(); }
+    },
     at(x, z, rot, fn, y = 0) { geo.push(x, y, z, rot); glass.push(x, y, z, rot); try { fn(K); } finally { geo.pop(); glass.pop(); } },
     back(x, fn, off = 0.06) { K.at(x, F.D - off, 0, fn); },
     left(z, fn, off = 0.06) { K.at(-F.W / 2 + off, z, -Math.PI / 2, fn); },
