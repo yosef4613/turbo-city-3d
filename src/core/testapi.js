@@ -6,6 +6,7 @@
 // save(slot) / load(slot) · setTime(hours) · render() — פריים בלי סימולציה · contract() — פונקציות api חסרות
 // flow() / flowReset() — מדד הזרימה (אחוזונים של זמן הפריים) · idle() — העבודה הדחויה (core/idle.js)
 import { checkContracts } from './contracts.js';
+import { interiorSnapshot } from './interior_loader.js';
 
 export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine }) {
   const state = () => ({
@@ -58,6 +59,8 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     // הטעינה לפי מערכת: זמן (מ"ש) וזיכרון JS שנוסף באתחול (מ"ב, בערך)
     initTimes: () => systems.initTimes(),
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
+    // המקומות שנכנסים אליהם (core/interior_loader.js): מצב, צעדים, הצעד הארוך, זמן לכל שלב
+    interiors: () => interiorSnapshot(),
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),
     takeTiming: () => systems.takeTiming(),

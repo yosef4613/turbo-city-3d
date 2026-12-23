@@ -593,7 +593,6 @@ function patchGround(mat, key) {
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
     sh.fragmentShader = COMMON + LAMPS_GLSL + STREET_UNIFORMS + STREAK_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + GROUND_FRAG)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= rough / 0.9;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + GROUND_LAMP)
       .replace('#include <opaque_fragment>', GROUND_OUT);
   };
@@ -609,7 +608,8 @@ export function makeMaterials() {
   // הכבישים "מנצחים" את השטח (polygonOffset שלילי). סבב 4: הקרקע, הריצוף שמתחת (base) והסימונים (marks) — רשת אחת
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
   // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
-  const ground = patchGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-2');
+  // (r4-gfx-streets) Lambert ולא Standard (כמו הדשא): הקרקע ממלאת עד חצי מסך, מחוספסת ממילא, והברק בגשם מחושב בשיידר עצמו
+  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-3');
   ground.name = 'city-ground';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground };
