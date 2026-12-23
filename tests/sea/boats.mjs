@@ -164,7 +164,10 @@ if (only.some((o) => o !== 'rules')) {
       const vid = P.vehicle(), b = B.owned().find((q) => q.id === y.id), n = V.list().filter((v) => v.type === 'boat_y60').length; return { mode: P.mode(), t: vid && V.get(vid).type, own: B.boatOf(vid), at: b.at, n };
     });
     ok('נשמר באמצע השיט: אחרי הטעינה יושבים בסירה שלך, בלי כפילות', z.mode === 'drive' && z.t === 'boat_y60' && z.own && z.own.kind === 'mine' && z.at === 'sail', z);
-    const g = await ev(() => { const T = window.__TC3D, B = T.api('boats'), P = T.api('player'); P.exit(true); P.teleport(856.9, 1048.6, 0); const k = B.guest(1, { model: 'F-600', name: 'שחף', lock: 'קודם משלמים' }); T.stepOnly(60); const vid = B.vehicleOf('guest1'); return { k, vid, gear: B.gear(vid), of: B.boatOf(vid), lock: T.api('vehicles').moored(vid) }; });
+    // קודם מביאים את היאכטה למקום שלה ויורדים. בלב ים אי אפשר לרדת, ו-teleport היה מניח את היאכטה עצמה על המזח
+    const home = await ev(() => { const B = window.__TC3D.api('boats'); return B.owned().find((b) => b.model === 'Y-60').berth; }), hp = berthPose(BERTHS.find((b) => b.n === home), MOD['Y-60'].len);
+    ok('היאכטה במקום שלה, ויורדים אל המזח', await ev((q) => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'); V.teleport(P.vehicle(), q); T.stepOnly(30); P.exit(true); T.stepOnly(240); return P.mode() === 'foot'; }, hp));
+    const g = await ev(() => { const T = window.__TC3D, B = T.api('boats'), P = T.api('player'); P.teleport(856.9, 1048.6, 0); const k = B.guest(1, { model: 'F-600', name: 'שחף', lock: 'קודם משלמים' }); T.stepOnly(60); const vid = B.vehicleOf('guest1'); return { k, vid, gear: B.gear(vid), of: B.boatOf(vid), lock: T.api('vehicles').moored(vid) }; });
     ok('מעגן אורח ל"שחף" (החוזה למכונה 85)', g.k === 'guest1' && g.vid && g.of.name === 'שחף' && g.gear.rods.length === 1 && g.lock.lock === 'קודם משלמים', g.of);
   }
   // אחרי E החוצה — מכל סוג סירה — יוסף עומד תוך חצי שנייה (30 פריימים), ולא נשאר בישיבה עם ידיים על הגה
