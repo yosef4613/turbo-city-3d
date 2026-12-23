@@ -2,6 +2,7 @@
 // (city/signs.js — אותה תוכנית שיידר). כל אירוע — רשת אחת; ארגז שמרימים — רשת קטנה משלו.
 import * as THREE from 'three';
 import { signMaterial, signGeometry } from '../city/signs.js';
+import { order } from './owner_sign.js';
 
 const S = 512, C = 128; // אטלס 4×4 תאים
 const CELL = { side: [0, 0], top: [1, 0], front: [2, 0], metal: [3, 0], panel: [0, 1], water: [1, 1], lamp: [2, 1], bucket: [3, 1], cone: [0, 2] };
@@ -28,7 +29,7 @@ export function propMaterial() {
   if (mat) return mat;
   const cv = document.createElement('canvas'); cv.width = cv.height = S; paint(cv.getContext('2d'));
   tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  mat = signMaterial(tex); mat.side = THREE.DoubleSide;
+  mat = signMaterial(tex);
   return mat;
 }
 function builder() {
@@ -38,7 +39,7 @@ function builder() {
   const quad = (a, b, d, e, n, cell, em = 0.02) => {
     const [cx, cy] = CELL[cell], u0 = (cx * C + 1.5) / S, u1 = ((cx + 1) * C - 1.5) / S, v1 = 1 - (cy * C + 1.5) / S, v0 = 1 - ((cy + 1) * C - 1.5) / S;
     const Q = [a, b, d, e].map(T), W = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], nn = [n[0] * c - n[2] * s, n[1], n[0] * s + n[2] * c];
-    for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...Q[k]); N.push(...nn); UV.push(...W[k]); E.push(em, em); }
+    for (const k of order(Q[0], Q[1], Q[2], nn)) { P.push(...Q[k]); N.push(...nn); UV.push(...W[k]); E.push(em, em); }
   };
   const B = {
     at(x, y, z, h = 0) { ox = x; oy = y; oz = z; c = Math.cos(h); s = Math.sin(h); return B; },

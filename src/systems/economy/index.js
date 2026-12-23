@@ -7,6 +7,7 @@ import { PARTS, MAX_LEVEL, quoteJob, rankInfo, repairPrice, partEffect, statBars
 import { createHoldings } from './holdings.js';
 import { createLive } from './live.js';
 import { createOwnerSigns } from './owner_sign.js';
+import { createPortMark } from './port_mark.js';
 import { createShowroom } from './showroom.js';
 import { createDemo } from './demo.js';
 
@@ -30,6 +31,7 @@ export default function create() {
   const up = { engine: 0, brakes: 0, grip: 0, nitro: 0 };
   const ownedCars = new Set(); // מזהי דגמים (econ.vehicles.list) + 'story:<key>'
   let hold = null; // הנכסים — holdings.js
+  let portMark = null; // הסמל של טורבו במסוף הנמל — port_mark.js
   let live = null; // אירועים ועובדים ליד העסקים — live.js
   let signs = null, signsDirty = true; // "בבעלות טורבו" ליד הדלתות — owner_sign.js
   const jobs = {}; // id → {xp, count, earned}
@@ -491,6 +493,7 @@ export default function create() {
       hold = createHoldings({ ctx, cfg, call, money: () => money, change, lockReason });
       Object.assign(api, hold.api); // הנכסים: businesses, buy, own, till, canBuyHere …
       showroom = createShowroom(ctx, cfg, { call, fn });
+      portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
       Object.assign(api, live.api);
       await live.init();
@@ -533,6 +536,7 @@ export default function create() {
       live.update(dt);
       if (demo) demo.update(tick);
       showroom.update(tick);
+      if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
       live.slowStep();
       if (signsDirty && fn('render', 'add')) { signsDirty = false; signs.rebuild(hold.list.filter((a) => hold.biz[a.id].owned)); }
@@ -603,6 +607,7 @@ export default function create() {
       if (showroom) showroom.dispose();
       if (signs) signs.dispose();
       if (live) live.dispose();
+      if (portMark) portMark.dispose();
       for (const vid of myCars.keys()) call('vehicles', 'despawn', vid);
       myCars.clear();
     },
