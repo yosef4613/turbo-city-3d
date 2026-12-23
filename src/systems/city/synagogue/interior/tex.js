@@ -3,15 +3,14 @@
 //   תבליט: RG — נורמל, B — הצללת עומק, A — מסכת זהב (מה שבולט מוזהב) — גילוף בעץ, רקמה בקטיפה, סורג.
 //   צבע:   RGB — הצבע, A — זהב (בציור התקרה) / כמה אור עובר (בוויטראז').
 //   שיש ועץ: R — גוון, G — ורידים / סיבים, B — כתמים רחבים.
-import * as THREE from 'three';
 
 export const N = 512;
 export const L = { vine: 0, panel: 1, rosette: 2, lattice: 3, wood: 4, marble: 5, parochet: 6, glass: 7, medal: 8, cove: 9, rug: 10, rose: 11, floor: 12, border: 13 };
-const COUNT = 14, TAU = Math.PI * 2;
-let TEX = null, DATA = null;
-const wait = () => new Promise((r) => setTimeout(r, 0));
+export const COUNT = 14;
+const TAU = Math.PI * 2;
+let DATA = null;
 
-function canvas() { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d', { willReadFrequently: true }); }
+function canvas() { let c; if (typeof OffscreenCanvas !== 'undefined') c = new OffscreenCanvas(N, N); else { c = document.createElement('canvas'); c.width = c.height = N; } return c.getContext('2d', { willReadFrequently: true }); }
 const g8 = (v) => { const k = Math.round(Math.max(0, Math.min(1, v)) * 255); return `rgb(${k},${k},${k})`; };
 
 // ---------- רעש שחוזר על עצמו בקצוות ----------
@@ -278,26 +277,18 @@ function floorAO(rects) {
   for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, s[i] * (0.45 + 0.55 * w[i]))); DATA[o + i * 4] = DATA[o + i * 4 + 1] = DATA[o + i * 4 + 2] = v * 255; DATA[o + i * 4 + 3] = 255; }
 }
 
-export async function createTextures(rects) {
-  if (!DATA) {
-    DATA = new Uint8Array(N * N * 4 * COUNT);
-    stone(); await wait();
-    relief(L.vine, vine().get(), { str: 6, lo: 0.5, hi: 0.7 }); await wait();
-    relief(L.panel, panel().get(), { str: 6 }); await wait();
-    relief(L.rosette, rosette().get(), { str: 6 }); await wait();
-    { const R = lattice(), h = R.get(); relief(L.lattice, h, { str: 5, mask: h.map((v) => (v > 0.12 ? 1 : v / 0.12)) }); } await wait();
-    relief(L.parochet, parochet().get(), { str: 5, lo: 0.42, hi: 0.52 }); await wait();
-    relief(L.border, border().get(), { str: 5 }); await wait();
-    medal(); await wait(); cove(); glass(); await wait(); rose(); rug(); await wait();
-  }
+/** מצייר את כל השכבות (generator — שלב לכל שכבה) → Uint8Array של N×N×COUNT×4. רץ ב-Worker (build.js) */
+export function* drawTextures(rects) {
+  DATA = new Uint8Array(N * N * 4 * COUNT);
+  stone(); yield;
+  relief(L.vine, vine().get(), { str: 6, lo: 0.5, hi: 0.7 }); yield;
+  relief(L.panel, panel().get(), { str: 6 }); yield;
+  relief(L.rosette, rosette().get(), { str: 6 }); yield;
+  { const h = lattice().get(); relief(L.lattice, h, { str: 5, mask: h.map((v) => (v > 0.12 ? 1 : v / 0.12)) }); } yield;
+  relief(L.parochet, parochet().get(), { str: 5, lo: 0.42, hi: 0.52 }); yield;
+  relief(L.border, border().get(), { str: 5 }); yield;
+  medal(); yield; cove(); yield; glass(); yield; rose(); rug(); yield;
   floorAO(rects);
-  if (!TEX) {
-    TEX = new THREE.DataArrayTexture(DATA, N, N, COUNT);
-    TEX.format = THREE.RGBAFormat; TEX.type = THREE.UnsignedByteType; TEX.colorSpace = THREE.NoColorSpace;
-    TEX.wrapS = TEX.wrapT = THREE.RepeatWrapping; TEX.minFilter = THREE.LinearMipmapLinearFilter; TEX.magFilter = THREE.LinearFilter;
-    TEX.generateMipmaps = true; TEX.anisotropy = 4; TEX.name = 'synagogue-ornaments';
-  }
-  TEX.needsUpdate = true;
-  return TEX;
+  const d = DATA; DATA = null;
+  return d;
 }
-export function disposeTextures() { if (TEX) { TEX.dispose(); TEX = null; } }

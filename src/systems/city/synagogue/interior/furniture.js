@@ -1,5 +1,5 @@
 // בית הכנסת מבפנים — הבימה המרכזית, ספסלי העץ, שולחנות הלימוד, הסטנדרים ועמוד התפילה. מחזיר מושבים ונקודות עמידה למתפללים.
-import { K } from './material.js';
+import { K } from './kinds.js';
 import { L } from './tex.js';
 import { BIMA, AMUD } from './plan.js';
 import { C, plan, rect, framed } from './hall.js';

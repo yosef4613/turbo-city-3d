@@ -1,16 +1,9 @@
-// בית הכנסת הגדול מבפנים — הפריסה (בלי three). צירים מקומיים: z — מהדלת (0) אל ארון הקודש (65), x — לרוחב, y — מעל הרצפה.
+// בית הכנסת הגדול מבפנים — הפריסה (בלי three; נטען גם ב-Worker). המפה לעולם — place.js. צירים מקומיים: z — מהדלת (0) אל ארון הקודש (65), x — לרוחב, y — מעל הרצפה.
 // המפה לעולם: סיבוב של חצי סיבוב סביב ציר הבניין — v = ‎-x, s = S0 - z (הדלת בדרום, הארון בקיר הצפוני), y = F.
 // כשפונים אל הארון (yaw = π) ימין = ‎-x (מזרח). קדימה = (sin yaw, ‎-cos yaw) — כמו בקניון ובטרמינל.
-import { SYN, F, toWorld as synWorld, headingOf } from '../layout.js';
-
-export const S0 = 35.2;                                   // s של קיר הכניסה מבפנים
-export const YAW = SYN.ang + Math.PI;                     // סיבוב הקבוצה בעולם
-export const FLOOR = F + 0.02;
-export const toWorld = (x, z) => synWorld(-x, S0 - z);     // [x, z] בעולם
-export const heading = (yaw) => headingOf(-Math.sin(yaw), Math.cos(yaw)); // כיוון מקומי → עולם
 
 export const VEST = { x: 7.5, z0: 0, z1: 6.0, h: 5.4 };    // המבואה
-export const INNER = { w: 4.6, h: 4.9, z0: 6.0, z1: 6.7 }; // הפתח אל האולם (הדלתות הפנימיות פתוחות)
+export const INNER = { w: 6.0, h: 4.95, z0: 6.0, z1: 6.7 }; // הפתח אל האולם (הדלתות הפנימיות פתוחות)
 export const NARTHEX = { z0: 6.7, z1: 12.4, h: 5.9 };      // מתחת לעזרת הנשים — תקרה נמוכה, ואז הכול נפתח
 export const HALL = { x: 24, z0: 12.4, z1: 65, corn: 21.2, ceil: 25.2 };
 export const GAL = { x: 19, y: 6.7, under: 5.9, rail: 7.75 }; // היציעות בצדדים: הקצה, הרצפה, תחתית, המעקה
@@ -45,8 +38,8 @@ export function ceilY(x, z) {
   if (Math.abs(x) > GAL.x - 0.3) return GAL.under - 0.1;
   return HALL.corn;
 }
-export const DOOR = { x: 2.3, z: 14.6, yaw: Math.PI + 0.36 };  // כאן עומדים כשנכנסים: בתוך האולם, מוסטים — הארון גלוי ליד השחקן
-export const EXIT = { x: 0, z: 1.2 };
+export const SILL = 1.0;                                     // קו הסף של הדלת הראשית מבפנים (z)
+export const DOOR = { x: 1.2, z: SILL + 1.2, yaw: Math.PI + 0.2 };  // כאן עומדים אחרי הכניסה: 1.2 מ' מעבר לסף, מעט הצידה — הארון נראה ליד השחקן
 
 /** מספר המתפללים (מתוך 100%) לפי השעה — שחרית, לומדים בצהריים, מנחה וערבית, לילה; בשבת — מלא */
 export function crowdLevel(tod, shabbat) {

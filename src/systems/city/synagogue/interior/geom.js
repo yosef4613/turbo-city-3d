@@ -1,13 +1,12 @@
-// בית הכנסת מבפנים — בונה הגאומטריה: מאגר אחד של קודקודים עם אינדקסים, דחוס (32 בתים לקודקוד), ועליו כלים לנגרות ולאבן:
+// בית הכנסת מבפנים — בונה הגאומטריה: מאגר אחד של קודקודים עם אינדקסים, דחוס (32 בתים לקודקוד), בלי three (רץ ב-Worker), ועליו כלים לנגרות ולאבן:
 // גוף סיבוב, משטח פרמטרי, כרכוב לאורך קו (עם פינות מגויסות), קשת בקיר, קופסה. לכל קודקוד: צבע, הצללה (ao), סוג משטח,
 // שכבת עיטור (tex.js) ואור אפוי (נברשות / חלונות) שמחושב ב-bake אחרי הבנייה.
-import * as THREE from 'three';
 
-const _c = new THREE.Color(), cache = new Map();
+const cache = new Map(), lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 // hex → שורש הצבע הליניארי בבתים (בשיידר — בריבוע): דיוק טוב גם בכהים
 function rgb(h) {
   let a = cache.get(h);
-  if (!a) { _c.set(h); a = [_c.r, _c.g, _c.b].map((v) => Math.min(255, Math.round(Math.sqrt(v) * 255))); cache.set(h, a); }
+  if (!a) { a = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255)).map((v) => Math.min(255, Math.round(Math.sqrt(v) * 255))); cache.set(h, a); }
   return a;
 }
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -208,17 +207,12 @@ export class Geo {
       this.f(this.v(A, N1, i, 0), this.v(B, N1, i, 0), this.v([x, y - dn, z], N1, i, 0));
     }
   }
-  build(name) {
-    const g = new THREE.BufferGeometry(), n = this.n;
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, n * 4), 4, true));
-    g.setAttribute('aCol', new THREE.BufferAttribute(this.col.slice(0, n * 4), 4, true));
-    g.setAttribute('aAux', new THREE.BufferAttribute(this.aux.slice(0, n * 4), 4, false));
-    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
-    g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), 1));
-    g.computeBoundingSphere();
-    g.name = name || '';
-    return g;
+  // המערכים הסופיים (להעברה מה-Worker): חתוכים, עם כדור חוסם
+  data() {
+    const n = this.n, P = this.pos; let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], r = 0;
+    for (let i = 0; i < n * 3; i++) { const k = i % 3; if (P[i] < a[k]) a[k] = P[i]; if (P[i] > b[k]) b[k] = P[i]; }
+    const c = [0, 1, 2].map((k) => (a[k] + b[k]) / 2); for (let i = 0; i < n; i++) r = Math.max(r, (P[i * 3] - c[0]) ** 2 + (P[i * 3 + 1] - c[1]) ** 2 + (P[i * 3 + 2] - c[2]) ** 2);
+    return { n, tris: this.tris, pos: P.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), aux: this.aux.slice(0, n * 4), uv: this.uv.slice(0, n * 2), idx: n > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), sphere: [...c, Math.sqrt(r)] };
   }
 }
 export { norm, cross, TAU };

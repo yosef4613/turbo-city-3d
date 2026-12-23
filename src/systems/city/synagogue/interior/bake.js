@@ -1,9 +1,8 @@
 // בית הכנסת מבפנים — האפייה: לכל קודקוד אור מהנברשות (וממנורות מקומיות) ואור יום מהחלונות, עם נורמל, מרחק והסתרה גסה של היציעות.
-// רץ פעם אחת במסך המעבר, בחלקים (yield), וכותב לשני בתים ב-aAux (×100).
+// רץ ב-Worker (או בפרוסות בחוט הראשי, אם אין Worker), וכותב לשני בתים ב-aAux (×100).
 import { GAL, HALL, WIN, FWIN, winZ, chandeliers } from './plan.js';
 
-const wait = () => new Promise((r) => setTimeout(r, 0));
-export async function bake(geos, lamps) {
+export function* bake(geos, lamps) {
   const CH = chandeliers().map(([x, y, z]) => [x, y + 2.4, z]);
   const W = [];
   for (let i = 0; i < WIN.n; i++) for (const s of [-1, 1]) W.push([s * HALL.x, 13.6, winZ(i), -s, 0]);
@@ -11,11 +10,10 @@ export async function bake(geos, lamps) {
   for (const x of [-9.2, 9.2]) W.push([x, 16, HALL.z0, 0, 1]);
   const CS = 6, grid = new Map(), key = (i, j) => i * 997 + j;
   for (const l of lamps) { const r = Math.ceil(l[3] * 2 / CS), a = Math.floor(l[0] / CS), b = Math.floor(l[2] / CS); for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++) { const k = key(i, j); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(l); } }
-  let t = performance.now();
   for (const G of geos) {
     const P = G.pos, N = G.nor, A = G.aux;
     for (let v = 0, n = G.n; v < n; v++) {
-      if ((v & 4095) === 0 && performance.now() - t > 24) { await wait(); t = performance.now(); }
+      if ((v & 2047) === 0) yield;
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], nx = N[v * 4] / 127, ny = N[v * 4 + 1] / 127, nz = N[v * 4 + 2] / 127, ax = Math.abs(x);
       let L = 0, D = 0;
       const inHall = z > HALL.z0 - 0.75, low = z < HALL.z0 && z > 6.3 && y < 6.2;

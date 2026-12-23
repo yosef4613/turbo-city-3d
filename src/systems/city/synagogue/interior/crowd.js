@@ -36,8 +36,12 @@ function finish(G) { // Geo → גאומטריה רגילה עם צבע לינא
   return g;
 }
 
-/** opts: { layer, level (0..1), shabbat, tod, low, seats, stands } */
-export async function createCrowd(group, o) {
+/** טעינת ספריית הדמויות (פעם אחת; נקרא מוקדם, כדי שהבנייה בפרוסות לא תחכה) */
+export async function loadPeople() {
+  if (!LIB) { const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; }
+}
+/** generator — בפרוסות. opts: { layer, level (0..1), shabbat, tod, low, seats, stands } */
+export function* createCrowd(group, o) {
   const R = rng(4177 + Math.floor(o.tod) * 31 + (o.shabbat ? 7 : 0)), max = 140, want = Math.max(2, Math.round(max * o.level));
   const morning = (o.tod > 5.5 && o.tod < 11.3), tallits = morning ? 0.62 : 0, full = o.level > 0.6;
   // ---------- בחירת המקומות ----------
@@ -61,7 +65,7 @@ export async function createCrowd(group, o) {
     if (dad && spots.length < want) { const n = pews.find((q) => q.z === s.z && Math.abs(q.x - s.x) < 0.8 && !used.has(q.x + ',' + q.z)); if (n) { used.add(n.x + ',' + n.z); take(n, { role: 'kid', stand }); } }
   }
   // ---------- הדמויות המפורטות ----------
-  if (!LIB) { const [b, a] = await Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; }
+  yield;
   if (!DET) DET = [];
   const nDet = Math.min(o.low ? 6 : 8, Math.max(1, Math.floor(want / 4)));
   for (const q of spots) if (q.role === 'kid') q.tallit = false;
@@ -70,23 +74,24 @@ export async function createCrowd(group, o) {
   const near = spots.filter((s) => !s.study || Math.abs(s.x) < 14).map((s) => ({ s, d: Math.abs(Math.abs(s.x) - 2.6) + Math.max(0, s.z - 34) * 0.25 + (s.stand || s.yaw !== undefined && !s.y ? 0 : 0.6) - (s.role === 'kid' ? 1.5 : 0) + (s.lead ? -2 : 0) })).sort((a, b) => a.d - b.d).slice(0, nDet).map((q) => q.s);
   const det = [];
   for (let i = 0; i < near.length; i++) {
-    const s = near[i], kid = s.role === 'kid', key = kid ? 'k' : 'm' + (i % 8); let e = DET.find((d) => d.key === key && !det.some((q) => q.e === d));
+    const s = near[i], kid = s.role === 'kid', key = (kid ? 'k' : 'm' + (i % 8)) + (o.low ? 'L' : ''); let e = DET.find((d) => d.key === key && !det.some((q) => q.e === d));
     if (!e) {
       const r = rng(900 + i * 61 + (kid ? 5 : 0)), age = kid ? 9 : 24 + Math.floor(r() * 48), gray = age > 56, hc = gray ? '#b4afa6' : ['#2a201a', '#1c1613', '#4a3526', '#6a4a30'][Math.floor(r() * 4)];
-      const b = LIB.buildNpc({ id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, { lods: [0, 1] });
+      const b = LIB.buildNpc({ id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, { lods: o.low ? [1] : [0, 1] });
       for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
       const holder = new THREE.Group(); holder.name = 'synagogue-person'; holder.add(b.root);
       e = { key, b, holder, anim: LIB.createNpcAnim(b, { seed: 31 + i * 17, posture: gray ? 0.3 : 0.08, energy: 0.2, gesture: 'calm' }), kid }; DET.push(e);
     }
-    s.det = e; group.add(e.holder); e.holder.traverse((q) => { q.layers.set(o.layer); if (q.isSkinnedMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; } });
-    const sit = s.y > 0.3 && !s.stand && !s.bima; e.anim.set(sit ? 'sit' : 'stand'); for (let k = 0; k < 60; k++) e.anim.update(1 / 60);
-    det.push({ e, s, sit, ph: i * 1.7, lod: -1 });
+    s.det = e; e.b.setLod(o.low ? 0 : 1); group.add(e.holder); e.holder.traverse((q) => { q.layers.set(o.layer); if (q.isSkinnedMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; } });
+    const sit = s.y > 0.3 && !s.stand && !s.bima; yield; e.anim.set(sit ? 'sit' : 'stand'); for (let k = 0; k < 24; k++) e.anim.update(1 / 24);
+    det.push({ e, s, sit, ph: i * 1.7, lod: -1 }); yield;
   }
   // ---------- הקהל ----------
+  yield;
   const men = spots.filter((s) => !s.det), P = makeFigures(Math.max(1, men.length));
   P.material.name = 'synagogue-crowd'; P.material.userData.glow.value = 0.1;
   const hm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); hm.fog = false; hm.name = 'synagogue-cloth'; hm.emissive.setRGB(0, 0, 0);
-  const tg = tallitGeo(), hg = hatGeo(0), sg = hatGeo(1);
+  yield; const tg = tallitGeo(), hg = hatGeo(0), sg = hatGeo(1);
   const nT = spots.filter((s) => s.tallit).length, T = new THREE.InstancedMesh(tg, hm, Math.max(1, nT)), H = new THREE.InstancedMesh(o.shabbat ? sg : hg, hm, spots.length + 1);
   T.name = 'synagogue-tallit'; H.name = 'synagogue-hats'; for (const m of [T, H]) { m.frustumCulled = false; m.userData.shadow = false; m.castShadow = m.receiveShadow = false; }
   T.count = nT; H.count = 0;
@@ -128,7 +133,7 @@ export async function createCrowd(group, o) {
       for (const d of det) {
         const { e, s } = d, h = e.holder; h.visible = !cam || (s.x - cx) * cam.dx + (s.z - cz) * cam.dz > -1.5; if (!h.visible) continue; const k = Math.sin(time * 1.3 + d.ph) * 0.03;
         h.position.set(s.x, s.bima ? BIMA.y : 0, s.z + (s.stand ? 0.24 : d.sit ? (s.yaw === Math.PI ? -0.06 : 0.06) : 0)); h.rotation.set(d.sit ? 0 : k, -s.yaw, 0);
-        const lod = d.d < 5 && full-- > 0 ? 0 : 1; if (lod !== d.lod) { e.b.setLod(lod); d.lod = lod; } if (d.d < 45 || !d.done) { e.anim.apply(); d.done = 1; }
+        const lod = d.d < 5 && full-- > 0 ? 0 : 1; if (lod !== d.lod) { e.b.setLod(o.low ? 0 : lod); d.lod = lod; } if (d.d < 45 || !d.done) { e.anim.apply(); d.done = 1; }
         h.updateMatrixWorld(true); inv.copy(group.matrixWorld).invert();
         if (!e.kid) { // כובע / שטריימל על הראש
           M.multiplyMatrices(inv, e.b.bones.head.matrixWorld); M2.makeTranslation(0, e.b.points.headTop[1] - 0.085 - DIM.headY, 0.004); M.multiply(M2); M.toArray(H.instanceMatrix.array, nh++ * 16);

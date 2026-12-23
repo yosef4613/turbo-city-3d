@@ -1,7 +1,7 @@
 // בית הכנסת מבפנים — המעטפת: המבואה, המעבר הנמוך שמתחת לעזרת הנשים, האולם — רצפת שיש, עמודים וקשתות, יציעות, חלונות מקושתים,
 // קירות עבים, ארונות ספרים, כרכובים, ותקרת קסטות מצוירת. הכול לתוך Geo אחד (G) + רשימות: segs/boxes (התנגשות), rects (הצללת רצפה),
 // lamps (אור מקומי לאפייה) ו-glows (הילות).
-import { K } from './material.js';
+import { K } from './kinds.js';
 import { L } from './tex.js';
 import { Geo } from './geom.js';
 import { VEST, INNER, NARTHEX, HALL, GAL, WIN, FWIN, COLS, CHAN, winZ } from './plan.js';
@@ -70,7 +70,7 @@ export function archFill(G, pl, h, d, seg = 14, uv = [0, 0, 1, 1]) {
 }
 
 // G1 — האולם; G0 — המבואה והמעבר הנמוך (רשת נפרדת: לא מצוירת כשהגב אליה)
-export function buildHall(G1, G0, E) {
+export function buildHall(G1, G0, leaves, E) {
   let G = G0;
   const { segs, boxes, rects, lamps, glows } = E;
   const wall = (ax, az, bx, bz, t = 0.3) => segs.push([ax, az, bx, bz, t / 2]);
@@ -139,7 +139,7 @@ export function buildHall(G1, G0, E) {
   // ===== המבואה (z 0..6) =====
   G = G0;
   {
-    G.mat(C.floor, K.floor); G.quad([-1.7, 0, 0], [1.7, 0, 0], [1.7, 0, -0.4], [-1.7, 0, -0.4], Y, null, 0.6);
+    G.mat(C.floor, K.floor); G.quad([-1.7, 0, 0], [1.7, 0, 0], [1.7, 0, -2.4], [-1.7, 0, -2.4], Y, null, 0.8);
     const V = VEST, H = V.h;
     for (const s of [-1, 1]) {
       const p = sidePl(s, V.x), q = sidePl(s, V.x - 0.08);
@@ -150,13 +150,20 @@ export function buildHall(G1, G0, E) {
       G.mat(C.trim, K.stone); G.sweep(p, line(V.z0, H - 0.5, V.z1, H - 0.5), cornice(0.5, 0.35));
     }
     // קיר הכניסה עם דלתות העץ הכפולות (סגורות)
-    const D = { a: 0, w: 1.7, b0: 0, hs: 2.9 }, pe = zPl(0, 1), pd = zPl(-0.33, 1);
+    const D = { a: 0, w: 1.7, b0: 0, hs: 2.9 }, pe = zPl(0, 1);
     G.mat(C.wall, K.stone); G.archWall(pe, -V.x, V.x, 0, H, D, { div: 2 }); wall(-V.x, 0, V.x, 0);
     G.mat(C.trim, K.stone); G.sweep(pe, Geo.archPath(D, 12), bandProf(0.42, 0.16)); G.mat(C.wallHi, K.stone); G.reveal(pe, D, 0, -0.35, 0, 12);
-    G.mat(C.wood, K.wood); archFill(G, pe, D, -0.33, 12, [0, 0, 3.4, 4.6]);
-    for (const s of [-1, 1]) for (const [b0, b1] of [[0.15, 0.95], [1.05, 1.9], [2.0, 2.85]]) framed(G, pd, s < 0 ? -1.58 : 0.1, b0, s < 0 ? -0.1 : 1.58, b1, { k: K.gilt });
-    G.mat(C.goldD, K.gold); G.box(-0.03, 0, -0.33, 0.03, 4.5, -0.25);
-    for (const s of [-1, 1]) G.tube([[s * 0.16, 0.95, -0.26], [s * 0.16, 1.0, -0.16], [s * 0.16, 1.5, -0.16], [s * 0.16, 1.55, -0.26]], 0.025, 6);
+    // מאחורי הדלתות: מעבר קצר באבן ואור הרחבה (כשהדלת נפתחת רואים אותו)
+    G.mat(C.wallHi, K.stone); G.reveal(pe, D, -0.35, -2.4, 0, 12, 0.5); G.mat('#ffffff', K.outside); archFill(G, pe, D, -2.4, 12);
+    // כל כנף — רשת משלה, סביב הציר (הציר ב-(±1.68, ‎-0.3)); index.js מסובב אותן כשמתקרבים
+    leaves.forEach((Q, i) => {
+      const s = i ? 1 : -1, w = 1.68, seg = 7, top = (x) => D.hs + Math.sqrt(Math.max(0, D.w * D.w - x * x)) - 0.03, px = (t) => s * (w - t) - s * w; // t — מהציר אל האמצע
+      for (const [d, nz] of [[0.04, 1], [-0.04, -1]]) { Q.mat(C.wood, K.wood); for (let k = 0; k < seg; k++) { const t0 = w * k / seg, t1 = w * (k + 1) / seg, h0 = top(w - t0), h1 = top(w - t1); Q.quad([px(t0), 0.02, d], [px(t1), 0.02, d], [px(t1), h1, d], [px(t0), h0, d], [0, 0, nz], [t0, 0, t1, (h0 + h1) / 2]); } }
+      Q.mat(C.woodL, K.wood); Q.quad([px(w), 0.02, 0.04], [px(w), 0.02, -0.04], [px(w), top(0), -0.04], [px(w), top(0), 0.04], [-s, 0, 0]);
+      const a0 = Math.min(px(0.1), px(w - 0.1)), a1 = Math.max(px(0.1), px(w - 0.1));
+      for (const nz of [1, -1]) for (const [b0, b1] of [[0.15, 0.95], [1.05, 1.9], [2.0, 2.85]]) framed(Q, { O: [0, 0, nz * 0.04], A: [1, 0, 0], B: [0, 1, 0], N: [0, 0, nz] }, a0, b0, a1, b1, { k: K.gilt });
+      Q.mat(C.goldD, K.gold); const hx = px(w - 0.06); Q.tube([[hx, 0.95, 0.06], [hx, 1.0, 0.15], [hx, 1.5, 0.15], [hx, 1.55, 0.06]], 0.025, 6);
+    });
     G.mat(C.trim, K.stone); G.sweep(pe, line(-V.x, H - 0.5, V.x, H - 0.5), cornice(0.5, 0.35));
     // תקרה עם קורות וציור
     G.mat(C.plaster, K.stone); G.quad([-V.x, H, 0], [V.x, H, 0], [V.x, H, 6], [-V.x, H, 6], [0, -1, 0], null, 0.8);

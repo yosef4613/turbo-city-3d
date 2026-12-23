@@ -7,11 +7,8 @@ import * as THREE from 'three';
 import { patchOccluder, OCC_UNIFORMS } from '../../../../shared/interior_cam.js';
 import { WIN, HALL, GAL } from './plan.js';
 import { L, FLOOR_RECT } from './tex.js';
+import { K } from './kinds.js';
 
-// סוגי המשטח
-export const K = {
-  matte: 0, floor: 1, stone: 2, wood: 3, carve: 4, gilt: 5, gold: 6, velvet: 7, paint: 8, glass: 9, books: 10, lamp: 11, crystal: 12, lattice: 13, marble: 14, flute: 15, night: 16,
-};
 
 export function createUniforms() {
   const px = new Uint8Array([0, 0, 0, 255]);
@@ -169,7 +166,7 @@ void main() {
     // בדולח: השתקפות חדה + "שבירה" + ניצוץ לפי זווית המבט — בלי שקיפות
     vec3 r = reflect(-v, n), q = refract(-v, n, 0.72); float s = fract(dot(n, v) * 9.0 + dot(floor(vLoc * 9.0), vec3(0.37, 0.71, 0.53)) + dot(v, vec3(3.1, 5.3, 2.7)));
     emis = env(r, 1.0) * 0.75 + env(q, 2.5) * vec3(0.7, 0.72, 0.78) + vec3(1.0, 0.86, 0.62) * uBulb * (0.035 + 0.5 * pow(s, 14.0)) + uDay * 0.05; base = vec3(0.02); sunK = 0.3;
-  } else if (k == ${K.night}.0) { base *= 0.15; }
+  } else if (k == ${K.outside}.0) { emis = uGlass * vec3(1.15, 1.12, 1.08); base = vec3(0.0); sunK = 0.0; }
   // הרכבת האור: סביבה (מלמעלה/מלמטה), נברשות, חלונות — אפוי; תבליט מקבל כיוון (אל מרכז האולם)
   float up = n.y * 0.5 + 0.5, lm = 1.0;
   if (relief > 0.5) { vec3 l = normalize(vec3(0.0, 13.0, 36.0) - vLoc); lm = clamp(1.0 + 1.25 * (dot(n, l) - dot(ng, l)), 0.15, 2.2); }
