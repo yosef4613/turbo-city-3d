@@ -960,7 +960,8 @@ function m27Turbo(k) {
   const go = (p) => { st.phase = p; k.dirty(); };
   return {
     enter() {
-      dayOnly(E); go('go'); st.req = { vehicle: true }; cargoHas(E, 1);
+      dayOnly(E); go('go'); st.req = dist(k.pos(), P) < 45 ? null : { vehicle: true }; cargoHas(E, 1); // כבר ליד הדלפק — לא שולחים לרכב ובחזרה
+
     },
     interact() {
       if (T && T.press()) return true;

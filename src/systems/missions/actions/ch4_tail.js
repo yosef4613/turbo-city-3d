@@ -21,7 +21,7 @@ export function suspicionRate(q) {
   if (q.looking) { // הנהג עומד ליד המשאית ומסתכל סביב
     if (q.covered) return { r: -12, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
     if (q.moving) return { r: q.d < 9 ? 10 : -3, why: 'עובר כמו כל נהג' };
-    if (q.d < RULES.mirror) return { r: 15, why: 'עצרת לידו, והוא רואה אותך' };
+    if (q.d < RULES.mirror) return { r: q.d < RULES.near ? 15 : 8, why: 'עצרת לידו, והוא רואה אותך' }; // רחוק קצת — יש 12 שנ' להבין ולזוז
     return { r: -5, why: 'רחוק ממנו' };
   }
   if (q.covered) return { r: -13, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
@@ -180,7 +180,9 @@ const tail = {
     if (d > RULES.far) { if (!st.saidFar) { st.saidFar = true; tail.later(st, s.onTooFar, 4); } }
     else if (d < 120) st.saidFar = false;
     // איבוד: רק אחרי 30 שנ' רצופות מחוץ לטווח (והיא עומדת ומחכה). הסמן מראה איפה נראתה לאחרונה
-    if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return tail.fail(s, st, 'lost'); } else st.far = 0;
+    // עומדים בפקק (רכב צמוד מלפנים): הזמן לא נספר — גם המשאית מחכה
+    const jam = d > RULES.lost && Math.abs(p.kmh) < 6 && V.nearest && !!V.nearest(p.x + fwdX(p.heading) * 6, p.z + fwdZ(p.heading) * 6, 4.5, (o) => o.id !== p.vid);
+    if (jam) { /* מחכים */ } else if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return tail.fail(s, st, 'lost'); } else st.far = 0;
     if (d <= RULES.far || !st.seen || D(p, st.seen) < 45) st.seen = { x: v.x, z: v.z };
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
