@@ -238,7 +238,7 @@ B.paper = (o) => {
       text(q, o.title || 'יומן "הנשר"', W / 2, H * 0.12, Math.round(H * 0.08), '#3b2410', 900);
       for (let i = 0; i < 9; i++) { q.fillStyle = 'rgba(60,35,15,0.45)'; q.fillRect(W * 0.1, H * (0.24 + i * 0.07), W * 0.8, 3); }
     }
-    if (o.kind === 'map_half') { q.fillStyle = 'rgba(0,0,0,0)'; q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.moveTo(o.flip ? 0 : W, 0); q.lineTo(o.flip ? 0 : W, H); q.lineTo(W * (o.flip ? 0.35 : 0.65), H); q.lineTo(W * (o.flip ? 0.55 : 0.45), 0); q.closePath(); q.fill(); q.globalCompositeOperation = 'source-over'; }
+    if (o.kind === 'map_half') { q.fillStyle = '#000'; q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.moveTo(o.flip ? 0 : W, 0); q.lineTo(o.flip ? 0 : W, H); q.lineTo(W * (o.flip ? 0.35 : 0.65), H); q.lineTo(W * (o.flip ? 0.55 : 0.45), 0); q.closePath(); q.fill(); q.globalCompositeOperation = 'source-over'; }
   });
   const p = plane(w, d, tex, { ds: true, transparent: o.kind === 'map_half', r: 0.9 });
   p.rotation.x = -Math.PI / 2; p.position.y = 0.006;

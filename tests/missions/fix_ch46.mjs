@@ -143,7 +143,7 @@ async function reset(x, z, heading = 0) {
   await ev(() => { const T = window.__TC3D, a = T.api('missions').active(), V = T.api('vehicles'); const t = a.target; V.teleport(T.api('player').vehicle(), { x: t.x + 60, z: t.z, heading: 0 }); T.step(60 * 3); });
   s = await S();
   const started = s.a && !/סע אל/.test(s.a.objective);
-  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'); V.teleport(T.api('player').vehicle(), { x: 1414, z: 2195, heading: 0 }); T.step(60 * 15); });
+  await ev(() => { const T = window.__TC3D, V = T.api('vehicles'); V.teleport(T.api('player').vehicle(), { x: 1414, z: 2195, heading: 0 }); T.step(60 * 33); }); // 30 שנ' לחזור לטווח (RULES.back), עם ספירה על המסך
   const evs = await ev((q) => window.__TC3D.events(400).filter((e) => e.seq > q && (e.type === 'mission:failed' || /voice|comms|line/.test(e.type))).map((e) => ({ t: e.type, p: e.payload })), seq0);
   const fail = evs.find((e) => e.t === 'mission:failed');
   const lines = JSON.stringify(evs.filter((e) => e.t !== 'mission:failed'));
