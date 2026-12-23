@@ -189,7 +189,7 @@ function buildOne(place, world, env, mat) {
   setOpen(0);
   const th = W(0, D * 0.65);
   return {
-    id: place.id, group, setOpen, open: () => amount,
+    id: place.id, room: place.room, group, setOpen, open: () => amount,
     /** הנתונים ל-walkDoor: הסף, הכיוון החוצה, חצי הרוחב, הגובה */
     door: { at: th, out: [n[0], n[1]], halfW: hw - 0.1, y },
     see(px, pz) { group.visible = Math.hypot(px - p0[0], pz - p0[1]) < SEE; return group.visible; },
@@ -200,16 +200,16 @@ function buildOne(place, world, env, mat) {
 /** רשומת דלת ל-‎*.place.js של ערכת החדרים: הדלת כבר בנויה כאן (draw: false). o — to / inside / r */
 export function civicDoor(id, { world, env }, o = {}) {
   const place = PLACES.find((p) => p.id === id), F = place && frameOf(place, world, env); if (!F) return null;
-  const [nx, nz] = F.n, D = place.depth, at = (d) => [F.ox + nx * d, F.oz + nz * d], [x, z] = at(D + 0.9), [tx, tz] = at(D * 0.65);
-  return { id: 'main', x, z, heading: (Math.atan2(-nx, nz) + Math.PI * 2) % (Math.PI * 2), wx: F.ox, wz: F.oz, nx, nz, w: place.w, draw: false, civic: id, threshold: { at: [tx, tz], out: [nx, nz], halfW: place.w / 2 - 0.1 }, ...o };
+  // sill — קו הסף (מהקיר) של walkDoor; pass — רוחב המעבר. הערכה מחשבת מהם איפה נכנסים ולאן יוצאים
+  return { id: 'main', x: F.ox + F.n[0] * (place.depth + 0.9), z: F.oz + F.n[1] * (place.depth + 0.9), heading: (Math.atan2(-F.n[0], F.n[1]) + Math.PI * 2) % (Math.PI * 2), wx: F.ox, wz: F.oz, nx: F.n[0], nz: F.n[1], w: place.w, pass: place.w - 0.2, sill: place.depth * 0.65, draw: false, ...o };
 }
 
 /** בונה את חמש הכניסות. לקרוא אחרי buildLandmarks/withSkytower ולפני סגירת האריחים. מחזיר { group, get(id), ids, see(x, z) } */
 export function buildCivicEntrances({ world, env, ctx }) {
-  const group = new THREE.Group(), all = new Map(); let last = 0;
+  const group = new THREE.Group(), all = new Map(); 
   group.name = 'civic-entrances';
   for (const place of PLACES) {
     try { const e = buildOne(place, world, env, env.mats.facade); if (e) { all.set(place.id, e); group.add(e.group); } } catch (err) { ctx.warn('הכניסה של ' + place.name + ' לא נבנתה: ' + (err && err.message)); }
   }
-  return { group, ids: [...all.keys()], get: (id) => all.get(id) || null, see(x, z, foot) { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; for (const e of all.values()) { if (!e.see(x, z)) continue; const d = e.door, w = foot && Math.hypot(foot.x - d.at[0], foot.z - d.at[1]) < 3.5 ? 1 : 0, o = e.open(); if (o !== w && (foot || o)) e.setOpen(o + Math.sign(w - o) * Math.min(Math.abs(w - o), dt * 2.6)); } }, dispose() { for (const e of all.values()) e.dispose(); } };
+  return { group, ids: [...all.keys()], get: (id) => all.get(id) || null, see(x, z, amount) { for (const e of all.values()) if (e.see(x, z) && amount) e.setOpen(amount(e.room) || 0); }, dispose() { for (const e of all.values()) e.dispose(); } };
 }

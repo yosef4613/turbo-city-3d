@@ -112,6 +112,13 @@ export async function buildStorey(B, S, signs, pause) {
     if (pause) await pause();
   }
   for (const D of S.doors) { G.room(D.rooms[0]); doorFrame(D, S, G, K); }
+  // מאחורי דלת החוצה: רצפת כניסה והעיר (השיידר של החלון), כדי שלא רואים "כלום" כשהיא נפתחת
+  for (const D of S.doors) if (D.rooms.length === 1 && D.kind !== 'window') {
+    const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz];
+    G.room(R.id); G.at(D.x, D.z, Math.atan2(-ox, oz), 0); // ‎+z המקומי = החוצה
+    G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q > 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q > 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q > 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q > 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
+    G.quad([-D.w / 2 - 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 2.2], [-D.w / 2 - 0.4, D.h + 0.35, 2.2], [0, -1, 0], m('flat', '#e9e6de'), [[0, 0], [D.w, 0], [D.w, 2], [0, 2]], 0.9); G.at(0, 0, 0, 0);
+  }
   for (const q of S.stairs) { stairs(q, S, G, col); }
   // הריהוט של כל חדר
   const F = B.furnish || {};
