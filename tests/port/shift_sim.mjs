@@ -7,7 +7,7 @@ import { BAYS, ROWS } from '../../src/systems/port/plan.js';
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fails++; };
 const V = process.argv.includes('-v');
-for (const seed0 of [5, 77, 4242]) {
+for (const seed0 of (process.argv.includes('--many') ? (process.argv[process.argv.indexOf('--many') + 1] || '').split(',').filter(Boolean).map(Number).concat([]).length ? process.argv[process.argv.indexOf('--many') + 1].split(',').map(Number) : Array.from({ length: 30 }, (_, i) => 101 + i * 977) : [5, 77, 4242])) {
   let seed = seed0;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const groundAt = () => 2.6;
@@ -21,12 +21,14 @@ for (const seed0 of [5, 77, 4242]) {
   const ctx = { api: (id) => (id === 'vehicles' ? { getInto: (v, o) => Object.assign(o, truckV), carry() {}, object3d: () => null } : { play() {}, collidersNear: () => [] }) };
   const road = { ready: () => true, trucks: [], dests: [{ D: { id: 'w', name: 'w', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 }, leg: {}, go: { s0: 0, s1: 900 }, back: { s0: 0, s1: 900 } }] };
   const shift = createShift({ ctx, sim, road, groundAt });
-  let t = 0;
+  let t = 0, req = null, rt = 5;
   const step = () => {
     t += 1 / 60;
     sh.t = t % 660; sh.ph = sh.t < 600 ? 0 : 1;
     sim.shipLoads([sh]); sim.setShip(sh.ph === 0 ? { sh, docked: sh.t < 550 } : null);
     for (let k = 0; k < 4; k++) if (sim.S.wagons[k] && rnd() < 0.0004) { sim.kill(sim.S.wagons[k]); sim.S.wagons[k] = null; }
+    // משאיות כביש רגילות מזמינות כל הזמן מכולות 20 — גם מהמנוף שהשחקן מפעיל
+    if (!req && (rt -= 1 / 60) <= 0) { rt = 12; req = sim.requestRoad(); if (req) { const z = req.z; req.load({ x: 1241.5, z, y: 3.76, ready: () => true, got: (u) => { sim.kill(u); req = null; } }); } }
     sim.step(1 / 60); shift.step(1 / 60);
   };
   const dups = () => {
@@ -38,7 +40,7 @@ for (const seed0 of [5, 77, 4242]) {
     if (seen.size !== sim.S.units.size) bad++;
     return bad;
   };
-  let H = null, bad = 0, lifts = { rtg: 0, sts: 0 }, slow = 0, aborts = 0, long = 0;
+  let H = null, bad = 0, lifts = { rtg: 0, sts: 0 }, slow = 0, jam = 0, jams = 0, aborts = 0, long = 0;
   // נהג: מעלה, נוסע, מיישר, מוריד, F
   function drive(C, secs, stopAt = 0, goal = 3) {
     let n = 0, t0 = t;
@@ -48,6 +50,8 @@ for (const seed0 of [5, 77, 4242]) {
         const far = Math.abs(q.f) + Math.abs(q.r) > 1.2, k = (v) => (v > 0.33 ? 1 : v < -0.33 ? -1 : 0);
         if (q.ok) { const r = C.act(); if (r === 'release') { n++; long = Math.max(long, t - t0); t0 = t; if (V) console.log('  הרמה', C.kind, Math.round(t), JSON.stringify(C.snapshot().job)); } } else if (far && C.c.y < C.c.travel - 0.3) inp.y = 1; else { inp.f = k(q.f); inp.r = k(q.r); if (q.al && q.ready) inp.y = -1; }
       } else t0 = t;
+      // מיושר ומורידים, אבל משהו מתחת חוסם מעל היעד — הרמה שאי אפשר לסיים
+      if (inp.y < 0 && q.al && !q.seat && C.c.vy === 0) { if (++jam === 240) { jams++; if (V) console.log('  חסום', JSON.stringify(C.snapshot().job), q.dy.toFixed(2)); } } else jam = 0;
       C.step(inp, 1 / 60); step();
       if (i % 60 === 0) bad += dups();
       if (stopAt && i > stopAt * 60) return n;
@@ -78,6 +82,7 @@ for (const seed0 of [5, 77, 4242]) {
     H.end(); H = null; truckV.x = 1300;
     for (let i = 0; i < 1500; i++) { step(); if (i % 60 === 0) bad += dups(); }
   }
+  if (V) console.log(JSON.stringify({ q: sim.rtg.map((c) => [c.manual, c.ph, c.y.toFixed(1), c.a.toFixed(1), c.job && { tr: !!c.job.tr, here: c.job.tr && c.job.tr.stop && c.job.tr.stop.here, out: c.job.out, can: !!c.job.can, st: c.job.u.stage }, c.queue.map((q) => (q.tr ? 'tr' + (q.out ? 'out' : 'in') + (q.tr.stop ? q.tr.stop.here : '-') : 'road'))]), tr: sim.S.tractors.map((q) => [q.i, q.x.toFixed(0), q.z.toFixed(0), q.lat.toFixed(1), q.wait.toFixed(0), q.cargo ? 1 : 0, q.stop && q.stop.kind, q.stop && q.stop.here, !!q.retry, !!q.toRail]), stats: sim.S.stats }));
   const m0 = sim.S.stats.stackOut + sim.S.stats.stackIn;
   for (let i = 0; i < 60 * 300; i++) step();
   bad += dups();
@@ -86,6 +91,7 @@ for (const seed0 of [5, 77, 4242]) {
   console.log(`— זרע ${seed0}: הרמות ${JSON.stringify(lifts)}, ביטולים עם מכולה באוויר ${aborts}, ההרמה הארוכה ${Math.round(long)} שנ'`);
   ok(lifts.rtg >= 8 && lifts.sts >= 2, 'השחקן מרים מכולות אמיתיות בשני סוגי המנופים');
   ok(slow === 0, `אף משמרת לא נתקעה מעל 7 דקות (${slow})`);
+  ok(jams === 0, `אין הרמה חסומה מעל היעד (${jams})`);
   ok(bad === 0, `כל מכולה אצל מחזיק אחד, הערימות תקינות (${bad})`);
   ok(locks <= pend && rsv <= pend, `אין נעילות תלויות (${locks}/${rsv}, עבודות בתור ${pend})`);
   ok(sim.S.stats.stackOut + sim.S.stats.stackIn > m0 + 4, 'הנמל ממשיך לבד אחרי הכול');
