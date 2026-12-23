@@ -1,0 +1,25 @@
+{
+  "id": "key", "name": "המפתח שנשכח", "giver": "ss_yotam",
+  "summary": "ליותם יש מפתח ישן בלי דלת.",
+  "cast": {
+    "ss_yotam": { "name": "יותם", "role": "ילד בן עשר מהעיר העתיקה", "voice": "Leda", "style": "ילד בן עשר, סקרן, מדבר מהר, רציני מאוד", "gameVoice": { "pitch": 270, "range": 6, "rate": 6.2, "wave": "triangle", "vibrato": 0.1, "pattern": "up" },
+      "look": { "height": 1.34, "age": 10, "build": { "width": 0.88 }, "skin": "#e0b08e", "hair": { "style": "short", "color": "#5a3f28" }, "outfit": { "top": "shirt", "shirt": "#e9edf2", "main": "#33507a", "trousers": "#2c3446", "shoes": "#3a2a1e" }, "accessories": ["kippah", "tzitzit", "peyot"], "anim": { "posture": 0, "energy": 0.9, "gesture": "lively" } } }
+  },
+  "start": { "after": ["m05"], "at": "old_town_market", "hours": [7, 20], "hook": { "char": "ss_yotam", "shout": { "id": "ss_key.00", "char": "ss_yotam", "text": "סליחה! אתה! יש לך אולי דלת בלי מפתח?" } } },
+  "intro": { "kind": "scene", "lines": [
+    { "id": "ss_key.01", "char": "ss_yotam", "text": "מצאתי את המפתח הזה במעיל של סבא. ניסיתי שלושים ואחת דלתות. אף אחת לא נפתחה." },
+    { "id": "ss_key.02", "char": "yosef", "text": "ואף אחד לא כעס?" },
+    { "id": "ss_key.03", "char": "ss_yotam", "text": "רק שבעה." } ] },
+  "steps": [
+    { "id": "s1", "type": "take", "at": "old_town_market", "prop": { "kind": "keys", "label": "המפתח" }, "spot": "table", "keep": false, "hint": "קח את המפתח ותסתכל עליו" },
+    { "id": "s2", "type": "choice", "flag": "who", "q": "מה עושים עם המפתח?", "hint": "החלט מה עושים עם המפתח", "options": [
+      { "id": "boy", "label": "ממשיכים לחפש יחד", "lines": [ { "id": "ss_key.04", "char": "ss_yotam", "text": "באמת? אז נשארו לנו רק ארבע מאות דלתות." } ] },
+      { "id": "keep", "label": "המפתח נשאר מזכרת", "lines": [ { "id": "ss_key.05", "char": "ss_yotam", "text": "טוב. אבל אם תמצא דלת, אתה יודע איפה אני." } ] } ] }
+  ],
+  "reward": { "money": 200 },
+  "world": [
+    { "npc": "ss_yotam", "at": "old_town_market", "if": "done", "say": [
+      { "id": "ss_key.06", "char": "ss_yotam", "text": "שלושים ושתיים. גם זאת לא.", "if": "who=boy" },
+      { "id": "ss_key.07", "char": "ss_yotam", "text": "המפתח תלוי אצלי מעל המיטה.", "if": "who=keep" } ] }
+  ]
+}

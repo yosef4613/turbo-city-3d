@@ -320,11 +320,11 @@ export default function create() {
     return places ? places.near() : null;
   }
   // חלון אחד בכל פעם: "לנסות שוב?" במרכז — שיחה בטלפון עוברת לדיבורית (כרטיס קטן), ואפליקציה פתוחה נסגרת
-  function showChoice(id, question, options) {
+  function showChoice(id, question, options, o) {
     st.pendingChoice = null;
     if (st.call && !st.call.hands) callToHands();
     if (phone.isOpen) phone.close();
-    menus.choice(id, question, options);
+    menus.choice(id, question, options, o);
   }
   // "עמוס": ברכב, במשימה פעילה, מעל 40 קמ"ש (מירוץ, מרדף) — פחות טקסט על המסך
   function busy() {
@@ -528,7 +528,7 @@ export default function create() {
       if (help) help.missionStarted(e && e.id);
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
-      hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
+      hud.showBanner({ k: e.chapter ? 'פרק ' + e.chapter : e.kind === 'side' ? 'סיפור בעיר' : 'משימה חדשה', t: e.title || '', kind: 'gold', ms: 3400 });
       phone.refresh();
     });
     on('mission:step', (e) => {
@@ -648,7 +648,7 @@ export default function create() {
     openMap() { return fullmap ? openMap(false) : false; },
     closeMap() { return fullmap ? closeMap() : false; },
     isOpen,
-    choice(id, question, options) { if (menus) showChoice(id, question, options); },
+    choice(id, question, options, o) { if (menus) showChoice(id, question, options, o); },
     // סגירת חלון בחירה לפי id (missions — כשההצעה פגה). בלי id — כל חלון פתוח. גם בחירה שמחכה בתור
     // הנחיה קבועה וגדולה (במרכז למטה) עם מקשים: { keys:['F'], text, sub, small? } · null — מסתירה (r9-home: דלת הבית).
     // אחת בכל פעם: של המערכת שקראה לכאן גוברת על ההנחיה של תפריט המקום

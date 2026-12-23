@@ -1,0 +1,120 @@
+// משחק אוטומטי של סיפורי הצד מההתחלה עד הסוף — בכל דרך (כל שילוב של החלטות), בדפדפן:
+//   node tests/missions/side_play.mjs [--only=key] [--path=boy,keep] [--dist=<תיקייה>|--no-build] [--shots]
+// ההתחלה: עומדים מול הדמות והיא קוראת. כל שלב: הולכים אל המטרה, F, מחזיקים F. בסוף: הושלם, הסימנים בעולם נבנו,
+// ונשארים אחרי שמירה וטעינה. צילומים: $TC3D_SHOTS (ברירת מחדל /tmp/side-shots) — אחד לכל שלב.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../../tools/serve.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const argv = process.argv.slice(2);
+const arg = (k) => (argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
+const only = arg('only').split(',').filter(Boolean), PATH = arg('path').split(',').filter(Boolean);
+const DIST = path.resolve(arg('dist') || path.join(ROOT, 'dist'));
+const SHOTS = path.resolve(process.env.TC3D_SHOTS || '/tmp/side-shots'), shots = argv.includes('--shots');
+if (shots) fs.mkdirSync(SHOTS, { recursive: true });
+if (!argv.includes('--no-build') && !arg('dist')) { const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit' }); if (b.status) process.exit(1); }
+let pass = 0, fail = 0;
+const ok = (n, c, i = '') => { if (c) pass++; else fail++; console.log(`${c ? '✓' : '✗'} ${n}${c || !i ? '' : ' — ' + i}`); return c; };
+
+// כל השילובים של ההחלטות בקובץ
+const dir = path.join(ROOT, 'data/story/side');
+const stories = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).flatMap((f) => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return j.stories || [j]; }).filter((s) => !s.off && (!only.length || only.includes(s.id)));
+const paths = (s) => { let out = [[]]; for (const c of s.steps.filter((x) => x.type === 'choice')) out = out.flatMap((p) => c.options.map((o) => p.concat(o.id))); return out; };
+
+const server = await serve(DIST, 0);
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const SMALL = { width: 192, height: 108 }, BIG = { width: 1120, height: 630 };
+try {
+  for (const s of stories) for (const choice of PATH.length ? [PATH] : paths(s)) {
+    const id = 'ss_' + s.id, T = (n) => `${s.id}[${choice.join(',')}]: ${n}`;
+    const page = await browser.newPage({ viewport: SMALL, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    await page.goto(server.url + '?test=missions&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
+    await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
+    await page.addStyleTag({ content: '.mbrief{display:none!important}' });
+    const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(() => window.__TC3D.step(2)); await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
+    // לפתוח את הסיפור (המשימות שלפניו הושלמו), לעמוד 25 מ' מהמקום
+    const st0 = await page.evaluate(({ id, after }) => {
+      const G = window.__TC3D, M = G.api('missions');
+      G.step(20);
+      if (M.active()) M.abort();
+      if (G.api('player').vehicle()) G.api('player').exit();
+      M._doneForTest(after);
+      G.step(60);
+      return M._sides();
+    }, { id, after: s.start.after || [] });
+    ok(T('הסיפור פתוח'), st0.open.includes(id), JSON.stringify(st0.open));
+    const hook = await page.evaluate(async (id) => {
+      const G = window.__TC3D, M = G.api('missions'), P = G.api('player');
+      const o = M.available().find((x) => x.id === id) || null, q = M._sideSpot(id);
+      if (!q) return { o };
+      P.teleport(q.x + Math.sin(q.h) * 11, q.z - Math.cos(q.h) * 11, q.h + Math.PI);
+      const R = G.api('city').rooms && G.api('city').rooms();
+      for (let i = 0; i < 40; i++) { G.step(6); await new Promise((r) => setTimeout(r, 15)); }
+      return { o, q, st: M._sides().hook };
+    }, id);
+    ok(T('מסומן במפה, ומישהו מחכה שם'), !!hook.o && (!s.start.hook || (hook.st && hook.st.id === id)), JSON.stringify(hook));
+    if (s.start.hook && s.start.hook.shout) ok(T('קורא ליוסף'), hook.st && hook.st.shouted);
+    await snap('00_hook');
+    ok(T('ניגשים — ומתחיל לבד'), await page.evaluate(async ({ id, q }) => {
+      const G = window.__TC3D, M = G.api('missions'), P = G.api('player');
+      P.teleport(q.x + Math.sin(q.h) * 1.8, q.z - Math.cos(q.h) * 1.8, q.h + Math.PI);
+      for (let i = 0; i < 100 && !M.active(); i++) { G.step(6); await new Promise((r) => setTimeout(r, 5)); }
+      if (!M.active()) M.start(id, { force: true });
+      return !!M.active() && M.active().id === id;
+    }, { id, q: hook.q }));
+    const log = []; let guard = 0, last = '', stuck = 0, over = false, ci = 0;
+    while (guard++ < 1500) {
+      const r = await page.evaluate(async ({ id, want }) => {
+        const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), V = G.api('vehicles');
+        const a = M.active();
+        if (!a || a.id !== id) return { over: true };
+        await new Promise((r) => setTimeout(r, 4));
+        const RM = G.api('city').rooms && G.api('city').rooms();
+        if (a.type === 'choice' && !a.intro && want != null && !P._ch) { if (M.trigger('choose', want)) { G.step(30); return { a, chose: want }; } }
+        if (a.intro || a.scene || a.locked) { M.trigger('skip'); G.step(20); return { a }; }
+        if (a.roomStep) { M._roomGo(); G.step(12); M.trigger('interact'); G.step(20); return { a }; }
+        if (a.need === 'foot') { if (P.vehicle()) P.exit(); G.step(50); return { a }; }
+        if (a.need === 'vehicle' || a.need === 'role') { const v = a.needVid && V.get(a.needVid); if (v) { P.teleport(v.x + 1.4, v.z, v.heading); G.step(2); P.enter(a.needVid); G.step(120); } else G.step(20); return { a }; }
+        if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        M.trigger('interact'); G.step(20);
+        if (M.active() && M.active().type === 'talk') M.trigger('skip');
+        return { a };
+      }, { id, want: choice[ci] });
+      if (r.over) { over = true; break; }
+      if (r.chose) { ci++; log.push('» ' + r.chose); }
+      const k = r.a.stepId + '|' + r.a.objective;
+      if (r.a.stepId !== last) { last = r.a.stepId; log.push(`${r.a.stepId.split('.')[1]} ${r.a.objective}`); await snap(String(log.length).padStart(2, '0') + '_' + last.split('.')[1]); }
+      if (k === stuck.k) { if (++stuck.n > 160) break; } else stuck = { k, n: 0 };
+    }
+    ok(T('עד הסוף'), over && await page.evaluate((id) => window.__TC3D.api('missions').isDone(id), id), log.slice(-3).join(' | ') + ' · ' + JSON.stringify(await page.evaluate(() => window.__TC3D.api('missions').active())));
+    console.log('   ' + log.join('\n   '));
+    // הסימנים בעולם: כל מה שצריך לעמוד — עומד, ואחרי שמירה וטעינה גם
+    const marks = async () => page.evaluate(async (id) => {
+      const G = window.__TC3D, M = G.api('missions'), P = G.api('player'), out = [];
+      for (const w of M._sides().world.filter((x) => x.story === id && x.want)) {
+        const q = M._sideMark(w.key);
+        if (q) P.teleport(q.x + 6, q.z + 6, 0);
+        for (let i = 0; i < 60; i++) { G.step(6); await new Promise((r) => setTimeout(r, 8)); const x = M._sides().world.find((y) => y.key === w.key); if (x.on || x.dead) break; }
+        const x = M._sides().world.find((y) => y.key === w.key);
+        out.push({ key: w.key, on: x.on, dead: x.dead });
+      }
+      return out;
+    }, id);
+    const m1 = await marks();
+    ok(T(`הסימן בעולם (${m1.length})`), m1.length > 0 && m1.every((x) => x.on), JSON.stringify(m1));
+    await page.evaluate(() => { const G = window.__TC3D; G.step(30); }); await snap('99_mark');
+    const m2 = await page.evaluate(() => { const c = window.__TC3D.api('core'); const s = c.exportSave ? c.exportSave() : null; return s ? (c.importSave(s), true) : (c.save('manual'), c.load('manual'), true); }).then(marks, (e) => [{ err: e.message }]);
+    ok(T('גם אחרי שמירה וטעינה'), m2.length === m1.length && m2.every((x) => x.on), JSON.stringify(m2));
+    ok(T('בלי שגיאות'), !errors.length, errors.slice(0, 3).join(' | '));
+    await page.close();
+  }
+} finally { await browser.close(); server.close && server.close(); }
+console.log(`side_play: ${pass} עברו, ${fail} נכשלו`);
+process.exit(fail ? 1 : 0);
