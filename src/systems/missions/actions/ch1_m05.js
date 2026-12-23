@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { addFx, removeFx, sceneGroup, box, cyl, mat, groundY } from '../jobs/fx.js';
 import { registerProps, makeProp } from './props.js';
-import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ } from './ch1_kit.js';
+import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 
 registerProps({
@@ -99,7 +99,7 @@ const vignette = {
   enter(M, s, st, E) {
     const P = player(E), V = E.api('vehicles'), a = s.at;
     st.t = 0; st.i = -1;
-    P.setControlEnabled(false);
+    P.setControlEnabled(false); cine(true);
     E.api('ui').fade(true, 260);
     const vid = E.pos().vid;
     if (vid) { P.exit(true); if (s.car) V.teleport(vid, s.car); }
@@ -133,7 +133,7 @@ const vignette = {
     return st.over != null && st.t > st.over + 0.8 ? 'done' : null;
   },
   target: () => null,
-  exit(M, s, st, E) { const P = player(E); P.cameraCut(null); P.setControlEnabled(true); for (const p of st.props || []) p.dispose(); if (st.g) st.g.userData.dispose(); },
+  exit(M, s, st, E) { const P = player(E); cine(false); P.cameraCut(null); P.setControlEnabled(true); for (const p of st.props || []) p.dispose(); if (st.g) st.g.userData.dispose(); },
 };
 
 // מרדכי ליד שולחן השידור (המראה והבמה — player/npc/scene.js ‏buildStudio)

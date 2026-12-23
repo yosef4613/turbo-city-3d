@@ -42,8 +42,12 @@ export default function createPlayer() {
   let steerS = 0, prevSteerS = 0;
   const foot = createFoot();
   const cam = { yaw: 0, pitch: -0.2, mouseDX: 0, mouseDY: 0, idle: 99 };
+  let guided = null; // הליכה קצרה לבד אל נקודת עבודה (api.guide)
+  const NO_STEP = { jumped: false, landed: 0 };
   let cut = null; // {x,y,z,lx,ly,lz,fov,t,duration,then}
   let fly = null;
+  // w68-scene: יוסף בסצנה (missions/scenes.js) — הולך כמה צעדים, מסתובב ומביט. עובד רק כשהשליטה נעולה וברגל
+  const stg = { go: false, x: 0, z: 0, t: 0, look: false, lx: 0, ly: 0, lz: 0, turning: false, yaw: 0, pitch: 0 };
   const near = new Set();
   let poiTick = 0, distTick = 0, district = null;
   let char = null, solver = null;
@@ -145,6 +149,7 @@ export default function createPlayer() {
   function vehObj() { return vid ? V().object3d(vid) : null; }
   // r6-cpu: מאגרים קבועים לפריים של המצלמה
   const _tel = {}, _car = {}, EYE0 = Object.freeze({ x: -0.4, y: 1.2, z: 0.1 });
+  const _cut = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 55 };
   const _info = { mode: '', dt: 0, env: null, lookBack: false, mouse: { dx: 0, dy: 0, active: false }, car: null, foot: {}, cut: null, blendDur: undefined };
   const specs = new Map();
   function specOf(type) {
@@ -320,6 +325,8 @@ export default function createPlayer() {
   }
 
   function teleport(x, z, heading = 0, y = undefined) { // y — המפלס (רק במקום עם כמה מפלסים)
+    stg.go = false;
+    guided = null;
     if ((state === 'drive' || state === 'enter') && vid) {
       if (state === 'enter') { state = 'drive'; approach = null; setDoor(V(), vid, 0); }
       V().teleport(vid, { x, z, heading });
@@ -331,6 +338,32 @@ export default function createPlayer() {
       cam.yaw = heading;
     }
     rig.reset();
+  }
+
+  // w68-scene: צעד אחד של ההליכה בסצנה, והמבט (הגוף מסתובב כשהזווית גדולה, הראש משלים)
+  const STAGE_STEP = Object.freeze({ jumped: false, landed: 0 });
+  function stageWalk(dt) {
+    stg.t += dt;
+    if (steerTo(foot, stg.x, stg.z, dt, env) || stg.t > 9) stg.go = false;
+    return STAGE_STEP;
+  }
+  function stageGaze(dt) {
+    let y = 0, p = 0;
+    if (controlEnabled) stg.look = false;
+    if (stg.look) {
+      const dx = stg.lx - foot.x, dz = stg.lz - foot.z, d = Math.hypot(dx, dz);
+      let rel = d > 0.05 ? wrapAngle(headingOf(dx, dz) - foot.heading) : 0;
+      if (!stg.go && foot.speed < 0.4) {
+        if (Math.abs(rel) > 0.4) stg.turning = true;
+        if (stg.turning) {
+          const s = Math.min(Math.abs(rel), 3.4 * clamp(Math.abs(rel) / 0.6, 0.25, 1) * dt) * Math.sign(rel);
+          foot.heading = wrapAngle(foot.heading + s); rel -= s;
+          if (Math.abs(rel) < 0.06) stg.turning = false;
+        }
+      }
+      y = -clamp(rel, -1, 1); p = clamp(Math.atan2(stg.ly - (foot.y + 1.66), d), -0.4, 0.4);
+    }
+    stg.yaw = damp(stg.yaw, y, 6, dt); stg.pitch = damp(stg.pitch, p, 6, dt);
   }
 
   function checkPois() {
@@ -405,13 +438,40 @@ export default function createPlayer() {
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }
       if (![c.x, c.y, c.z, c.lx, c.ly, c.lz].every(Number.isFinite)) return false;
-      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back' };
+      cut = { x: c.x, y: c.y, z: c.z, lx: c.lx, ly: c.ly, lz: c.lz, fov: c.fov || 55, t: 0, duration: Number.isFinite(c.duration) ? c.duration : 3, then: c.then || 'back', px: c.x, py: c.y, pz: c.z, plx: c.lx, ply: c.ly, plz: c.lz };
       emitCam();
       return true;
     },
+    // ---- w68-scene (missions/scenes.js) — תוספות קטנות לסצנות ----
+    // תנועה בתוך שוט: מזיזה את ה-cut הפעיל בלי הקצאה; הציור מחליק בין שני הצעדים האחרונים. בלי cut — false
+    cameraMove(x, y, z, lx, ly, lz, fov) {
+      if (!cut || !(Number.isFinite(x + y + z + lx + ly + lz))) return false;
+      cut.x = x; cut.y = y; cut.z = z; cut.lx = lx; cut.ly = ly; cut.lz = lz;
+      if (fov) cut.fov = fov;
+      return true;
+    },
+    // הליכה של צעדים בודדים אל נקודה (ברגל, כשהשליטה נעולה). snap — ישר למקום, בלי לאפס את המצלמה. walkTo(null) — עצירה
+    walkTo(x, z, snap) {
+      if (x === null || x === undefined) { stg.go = false; return true; }
+      if (state !== 'foot' || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      if (snap) { stg.go = false; foot.x = x; foot.z = z; foot.y = ground(x, z); foot.speed = 0; foot.vy = 0; foot.grounded = true; foot.slide = null; savePrev(foot); return true; }
+      stg.go = true; stg.x = x; stg.z = z; stg.t = 0;
+      return true;
+    },
+    walking: () => stg.go,
+    // לאן יוסף מביט (הראש, ואחריו הגוף). gaze(null) — חזרה לרגיל
+    gaze(x, y, z) {
+      if (x === null || x === undefined || !Number.isFinite(x + y + z)) { stg.look = false; stg.turning = false; return true; }
+      stg.look = true; stg.lx = x; stg.ly = y; stg.lz = z;
+      return true;
+    },
+    // כיוון מצלמת ההליכה (ממשיכים מאיפה שהסצנה נגמרה)
+    view(yaw, pitch) { if (Number.isFinite(yaw)) cam.yaw = wrapAngle(yaw); if (Number.isFinite(pitch)) cam.pitch = clamp(pitch, -0.9, 0.55); cam.idle = 0; },
     // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
     setAction(kind, opts = {}) {
       act.want = kind || null;
+      // מתנוחה לתנוחה (הרמה → סחיבה): מיזוג קצר ולא קפיצה
+      if (kind && act.kind && kind !== act.kind && act.k > 0.05 && !pup) { copyPose(poseFrom, lastPose); fadeT = 0; fadeDur = 0.28; }
       if (kind) act.kind = kind;
       const prop = opts.prop !== undefined ? opts.prop : kind ? act.prop : null;
       if (prop !== act.prop) {
@@ -427,6 +487,17 @@ export default function createPlayer() {
       return true;
     },
     action: () => (act.want ? act.kind : null),
+    // הולכים לבד אל נקודת העבודה ופונים אליה (פעולות המשימות): {x, z, heading}. null — ביטול. guiding() — עוד בדרך.
+    // עד 1.6 שנ' (נחסם — פונים מהמקום); המצלמה לא נקפצת, להבדיל מ-teleport
+    guide(o) {
+      if (!o || state !== 'foot' || pup) { guided = null; return false; }
+      guided = { x: Number.isFinite(o.x) ? o.x : foot.x, z: Number.isFinite(o.z) ? o.z : foot.z, h: Number.isFinite(o.heading) ? o.heading : foot.heading, t: 0, there: false };
+      return true;
+    },
+    guiding: () => !!guided,
+    // המקום של יוסף בתוך מבנה (הבובה): {x, y, z, heading, layer} | null — הגוף הרגיל נשאר אז ליד הדלת
+    puppetPos: () => (pup ? { x: pup.x, y: pup.y, z: pup.z, heading: pup.heading, layer: pup.layer | 0 } : null),
+    cutNow: () => cut, // הקטע המצולם הפעיל (מצלמת הפנים מכבדת אותו — shared/interior_cam.js)
     cameraMode,
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
@@ -460,6 +531,8 @@ export default function createPlayer() {
     // נטייה לתוך הפנייה ובתאוצה
     out.hr -= clamp(foot.turn * foot.speed * 0.022, -0.22, 0.22);
     out.sr -= clamp(foot.turn * foot.speed * 0.01, -0.1, 0.1);
+    // w68-scene: הראש אל מי שמדברים איתו
+    if (Math.abs(stg.yaw) + Math.abs(stg.pitch) > 0.002) { out.hdy += stg.yaw * 0.6; out.ny += stg.yaw * 0.3; out.cy += stg.yaw * 0.1; out.hdp -= stg.pitch * 0.6; out.np -= stg.pitch * 0.35; }
     return out;
   }
 
@@ -494,6 +567,18 @@ export default function createPlayer() {
     return out;
   }
 
+  // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור של יוסף מורם, כמו ברכבים ובדמויות
+  const up = { x: NaN, z: 0, t: 0, v: 0 };
+  function standLift() {
+    if (!(Math.abs(foot.x - up.x) < 0.15 && Math.abs(foot.z - up.z) < 0.15)) {
+      const first = !(Math.abs(foot.x - up.x) + Math.abs(foot.z - up.z) < 3), c = ctx.api('city');
+      up.x = foot.x; up.z = foot.z;
+      up.t = c && c.standLift && Math.abs(foot.y - W().raycastGround(foot.x, foot.z)) < 0.05 ? c.standLift(foot.x, foot.z) : 0; // בקומה או במפלס של מבנה — 0
+      if (first) up.v = up.t;
+    }
+    up.v += (up.t - up.v) * 0.2;
+    return up.v;
+  }
   function placeCharacter(alpha) {
     const t = simT + alpha / 60;
     const key = animKeyFor();
@@ -503,7 +588,7 @@ export default function createPlayer() {
     let px, py, pz, ph;
     if (key === 'foot') {
       footPose(pose, t, alpha);
-      px = lerp(foot.prev.x, foot.x, alpha); py = lerp(foot.prev.y, foot.y, alpha) + yOff; pz = lerp(foot.prev.z, foot.z, alpha);
+      px = lerp(foot.prev.x, foot.x, alpha); py = lerp(foot.prev.y, foot.y, alpha) + yOff + standLift(); pz = lerp(foot.prev.z, foot.z, alpha);
       yOff *= 0.84;
       if (Math.abs(yOff) < 1e-3) yOff = 0;
       ph = angleLerp(foot.prev.heading, foot.heading, alpha);
@@ -574,6 +659,7 @@ export default function createPlayer() {
       poseC.hdy = 0;
       blendInto(pose, pose, poseC, ease(q.seatK));
     }
+    if (act.k > 0.001 && q.seatK < 0.1) actionPose(pose, act.kind, act.k, t); // פעולה של משימה בתוך חדר
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
     solver.solve(pose);
@@ -744,13 +830,25 @@ export default function createPlayer() {
         else setDoor(V(), closingDoor.vid, Math.max(0, 1 - smooth(EXIT.out + 0.05, EXIT.done, closingDoor.t)));
       }
       if (state === 'foot') {
-        const ctl = controlEnabled
+        if (guided) {
+          guided.t += dt;
+          if (!guided.there) guided.there = steerTo(foot, guided.x, guided.z, dt, env) || Math.hypot(guided.x - foot.x, guided.z - foot.z) < 0.12 || guided.t > 1.2;
+          if (guided.there) {
+            savePrev(foot);
+            const dh = wrapAngle(guided.h - foot.heading);
+            foot.speed = damp(foot.speed, 0, 12, dt); foot.moving = damp(foot.moving, 0, 10, dt);
+            foot.heading = wrapAngle(foot.heading + clamp(dh, -7 * dt, 7 * dt));
+            if (Math.abs(dh) < 0.03 || guided.t > 1.7) { cam.yaw = guided.h; cam.idle = 0; guided = null; } // בסוף הקטע המצולם המצלמה חוזרת מאחורי הגב
+          }
+        }
+        const ctl = controlEnabled && !guided
           ? { fwd: inp.axis('y'), side: inp.axis('x'), run: inp.down('boost'), jump: inp.pressed('handbrake') }
           : {};
-        const r = stepFoot(foot, dt, ctl, env, cam.yaw);
+        const r = guided ? NO_STEP : stg.go && !controlEnabled ? stageWalk(dt) : stepFoot(foot, dt, ctl, env, cam.yaw);
+        stageGaze(dt);
         if (r.jumped) ctx.emit('player:jump', {});
         // המצלמה נגררת בעדינות אל כיוון ההליכה (כשהעכבר לא זז)
-        if (cam.idle > 0.9 && foot.speed > 0.8) {
+        if (cam.idle > 0.9 && foot.speed > 0.8 && !stg.go) {
           const dh = wrapAngle(foot.heading - cam.yaw);
           if (Math.abs(dh) < 2.0) cam.yaw = angleLerp(cam.yaw, foot.heading, 1 - Math.exp(-0.9 * (foot.speed / FOOT.walk) * dt * 0.6));
           cam.pitch = damp(cam.pitch, -0.2, 0.8, dt);
@@ -763,6 +861,7 @@ export default function createPlayer() {
       // קטע מצולם
       if (cut) {
         cut.t += dt;
+        cut.px = cut.x; cut.py = cut.y; cut.pz = cut.z; cut.plx = cut.lx; cut.ply = cut.ly; cut.plz = cut.lz;
         if (cut.then !== 'hold' && cut.t >= cut.duration) { cut = null; }
       }
       if (++poiTick >= 12) { poiTick = 0; checkPois(); }
@@ -805,7 +904,11 @@ export default function createPlayer() {
       if (fly) {
         info.cut = fly.frame(real || 1 / 60);
       } else if (cut) {
-        info.cut = cut;
+        // בין שני צעדי סימולציה — מיזוג (תנועה חלקה בכל קצב פריימים)
+        const a = clamp(alpha === undefined ? 1 : alpha, 0, 1), q = _cut;
+        q.x = lerp(cut.px, cut.x, a); q.y = lerp(cut.py, cut.y, a); q.z = lerp(cut.pz, cut.z, a);
+        q.lx = lerp(cut.plx, cut.lx, a); q.ly = lerp(cut.ply, cut.ly, a); q.lz = lerp(cut.plz, cut.lz, a); q.fov = cut.fov;
+        info.cut = q;
         info.blendDur = 0.9;
       }
       rig.update(camera, info);

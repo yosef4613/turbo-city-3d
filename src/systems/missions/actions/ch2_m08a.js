@@ -43,10 +43,19 @@ const arrive = {
   objective: (M, s) => s.objective,
 };
 
+let laps = 0; // כמה פעמים כבר יצאנו להקפה
 export const HANDLERS = { arrive };
 export const HOOKS = {
   // "תשעים ושתיים שניות" נשמעת רק כשזה באמת בערך הזמן; אחרת שבתאי כותב את המספר האמיתי
+  // היעד הוא 95, אבל שבתאי סלחן: עד 105 הוא "מתקן את הנוסחה, לא אותך" (m08.20). אחרי הקפה שלא הספיקה — עוד 5 שניות בכל ניסיון
+  'm08.s4': { enter() { laps = 0; } },
   'm08.s5': {
+    enter(M, s) { s.timeTarget = Math.min(125, 105 + laps * 5); laps++; },
+    objective(M, s, st) {
+      if (st.phase !== 'run') return null;
+      const left = 95 - (st.tNow || 0), n = st.cps ? st.cps.length : 0;
+      return left > 0 ? `${s.hint} · נקודה ${Math.min((st.k || 0) + 1, n)}/${n} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'עוד קצת! הקו ממש לפניך';
+    },
     exit(M, s, st, E) {
       const t = st.result && st.result.time;
       if (!t) return;

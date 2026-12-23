@@ -13,6 +13,9 @@ export function npcOf(E) { try { const N = E.api('npc'); return N && typeof N.ge
 export const player = (E) => E.api('player');
 export function specOf(E, vid) { const V = E.api('vehicles'); const v = vid && V.get(vid); return (v && V.spec && V.spec(v.type)) || { len: 4.8, w: 1.85 }; }
 
+// מצב סרט: בלי מפה ומחוונים, הכתוביות נשארות (כמו cutscene ב-ui)
+export function cine(on) { const u = typeof document === 'undefined' ? null : document.querySelector('.tcui'); if (u) u.dataset.hud = on ? 'cine' : ''; }
+
 // נקודה ביחס לרכב: ימינה / קדימה (מטרים)
 export function carPoint(E, vid, right, fwd) {
   const v = E.api('vehicles').get(vid);

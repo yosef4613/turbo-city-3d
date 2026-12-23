@@ -273,7 +273,11 @@ function yoniUp(E, on) {
 }
 
 export const HANDLERS = { shutter, refuel };
+// אחרי משימה 2 המוסך נשאר פתוח, מואר, עם השלט הנקי: בכל משימה של פרקים 1–2 שעוברת לידו
+function keepOpen(E) { const q = E.api('world').poi('garage_turbo'); if (!q || D(E.pos(), q) > 230) return; if (garageFront(E)) { G.want = 1; G.lock.visible = false; if (G.wipe < 1) setWipe(1); } }
 export const HOOKS = {
+  '*': { tick(M, s, st, E, dt) { if ((st.gft = (st.gft ?? 1) + dt) > 1 && /^m(0[3-9]|10)$/.test(M.id)) { st.gft = 0; keepOpen(E); } return null; } },
+  'm05.s9': { enter(M, s, st, E) { if (garageFront(E)) { G.want = G.k = 1; setShut(1); G.lock.visible = false; setWipe(1); } } },
   // הפתח הישן מוכן כבר כשנוסעים אל המוסך (לא צץ מול העיניים)
   'm01.s8': { enter(M, s, st, E) { garageFront(E); } },
   'm02.s1': { enter(M, s, st, E) { garageFront(E); if (G) { G.want = 0; } } },
