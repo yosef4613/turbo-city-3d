@@ -43,6 +43,18 @@ r = await ev(() => { const H = window.__H; window.__TC3D.api('audio').stopVoice(
 r = await ev(() => { const H = window.__H; H.s(100); H.go('station'); H.RM.run('station'); H.s(3); const m = H.pick(0); return { m: m && m.options.length, st: window.__TC3D.api('audio').station() }; }); ok('בורר התחנות', r.m > 2, r);
 r = await ev(() => { const H = window.__H; H.s(60); H.go('record'); H.RM.run('record'); H.s(3); H.pick(0); H.pick(0); const lock = !!H.R().locked, ph0 = H.A().st.rec.phase; H.s(200); return { lock, ph0, ph: H.A().st.rec.phase }; }); ok('הקלטה: בוחרים למי ומה, ומקליטים', r.lock && r.ph0 === 'prep' && r.ph !== 'prep', r); await shot('record');
 r = await ev(() => { const H = window.__H; H.s(60 * 16); const ph = H.A().st.rec.phase, m = H.RM.menu(); H.pick(0); return { ph, m: m && m.options, q: H.R().mem.state.queue.length, lock: !!H.R().locked }; }); ok('אישור: הברכה בתור, והשליטה חזרה', r.q === 1 && !r.lock, r);
+// ---------- הרדיו של החדר ו-audio.onAir (מדומים) ----------
+r = await ev(async () => {
+  const H = window.__H, T = window.__TC3D, au = T.api('audio'), log = []; H.RM.exit('main'); T.step(5);
+  let air = true; au.roomRadio = (v) => log.push(v); au.onAir = () => air;
+  await H.RM.enter('radio', { force: true }); H.s(30); const a = H.A().lamp.on, p = H.A().pose; air = false; H.s(200); const b = H.A().lamp.on; air = true; H.s(20); const c = H.A().lamp.on;
+  au.setStation('off'); air = false; H.s(200); const tune = H.A().tune; au.setStation('kol_turbo'); H.s(5);
+  const n0 = log.length; H.R().ctx.emit('core:loaded', { slot: 'x' }); const afterLoad = log.slice(n0); H.s(5);
+  const P = T.api('player'), home = P.position(); P.teleport(home.x + 300, home.z, 0); H.s(5); const jumped = log[log.length - 1]; P.teleport(home.x, home.z, 0); H.s(5);
+  H.RM.exit('main'); T.step(5); const end = log[log.length - 1]; delete au.roomRadio; delete au.onAir; await H.RM.enter('radio', { force: true }); H.s(10);
+  return { first: log[0], a, p, b, c, tune, afterLoad, jumped, end };
+}); ok('audio.onAir מוביל את הנורה; roomRadio(false) ביציאה, בטעינה ובקפיצה', r.first === true && r.a && r.p === 'talk' && !r.b && r.c && r.tune && r.afterLoad[0] === false && r.jumped === false && r.end === false, r);
+await ev(() => window.__H.s(30));
 // ---------- יציאה: הכול מתאפס; הברכה משודרת גם מבחוץ ----------
 r = await ev(async () => { const H = window.__H, T = window.__TC3D; H.R().command('on_air', true); H.R().command('phones_blink', 4); H.R().command('speakers_hidden', 2); H.s(3); H.RM.exit('main'); T.step(5); window.__heard = []; T.api('city').rooms(); return { inside: H.RM.inside() }; }); ok('יוצאים', !r.inside);
 r = await ev(async () => { const T = window.__TC3D, H = window.__H; T.stepOnly(60 * 50); await new Promise((res) => setTimeout(res, 5000)); const m = H.RM.mem('radio').state; return { q: m.queue.length, sent: m.nSent }; }); ok('הברכה שודרה כשיוסף בחוץ', r.q === 0 && r.sent === 1, r);

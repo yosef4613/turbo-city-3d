@@ -33,7 +33,11 @@ function watchOutside(ctx, mem) {
 }
 
 // ---------- מצב ----------
+const au = (R) => R.api('audio');
+/** רדיו בחדר (מכונה 42, אולי עוד לא מוזג): נדלק בכניסה וחייב להיכבות בכל דרך יציאה */
+const roomRadio = (R, on) => { if (R.rad) R.rad.radio = on; try { au(R)?.roomRadio?.(on); } catch { /* */ } };
 const audioState = (R) => ({
+  air: (() => { try { const v = au(R)?.onAir?.(); return v === undefined ? undefined : !!v; } catch { return undefined; } })(),
   station: R.call('audio', 'station'), core: coreMode(R.ctx), player: R.call('player', 'mode'), ctx: R.call('audio', 'ctxState'), now: R.call('audio', 'nowPlaying'),
   phase: (R.call('audio', 'kolTurbo') || {}).phase, monitor: false, radioLine: R.rad.sense.radioLine, flash: R.rad.sense.flash,
 });
@@ -144,7 +148,7 @@ function listen(R) {
 }
 function station(R) {
   const list = R.call('audio', 'stations') || [], opts = [...list, { id: 'off', name: 'לכבות' }];
-  const pick = (page) => R.menu('מה מתנגן ברדיו?', [...opts.slice(page * 6, page * 6 + 6).map((s) => ({ label: s.name, run: () => { const r = L.stationPick(list, s.id, speaking(R.ctx)); if (!r.ok) return void R.toast(T.LISTEN_TEXT.busy, 'info', 3000); R.call('audio', 'setStation', r.id); R.redraw('station'); R.toast('הבורר על ״' + s.name + '״. נשמע ברכב', 'info', 3500); } })), ...(opts.length > 6 ? [{ label: 'עוד…', run: () => pick((page + 1) * 6 < opts.length ? page + 1 : 0) }] : [])]);
+  const pick = (page) => R.menu('מה מתנגן ברדיו?', [...opts.slice(page * 6, page * 6 + 6).map((s) => ({ label: s.name, run: () => { const r = L.stationPick(list, s.id, speaking(R.ctx)); if (!r.ok) return void R.toast(T.LISTEN_TEXT.busy, 'info', 3000); R.call('audio', 'setStation', r.id); R.redraw('station'); R.redraw('ticker'); R.toast('הבורר על ״' + s.name + '״. ' + (au(R)?.roomRadio ? 'נשמע כאן וברכב' : 'נשמע ברכב'), 'info', 3500); } })), ...(opts.length > 6 ? [{ label: 'עוד…', run: () => pick((page + 1) * 6 < opts.length ? page + 1 : 0) }] : [])]);
   pick(0);
 }
 
@@ -173,11 +177,9 @@ const ACTIONS = D.ACTIONS.map((a) => { const p = pt(a.at.x, a.at.z); return { id
 
 // ---------- האנשים ----------
 const LOOK = { reception: ['clerk', 0], technician: ['tech', 0], father: ['visitor', 2], child: ['boy', 1], operator: ['tech', 3], editor_1: ['visitor', 4], editor_2: ['visitor', 1], librarian: ['elder', 0], storeman: ['worker', 1] };
-// מרדכי — ה-look מ-data/story/npc_looks.json (קובצי data לא נארזים לתוך המנה, ולכן עותק)
-const MORDECHAI = { id: 'mordechai', name: 'מרדכי', height: 1.76, age: 52, build: { width: 1.04, belly: 0.3, shoulders: 1 }, skin: '#cf9f80', hair: { style: 'side', color: '#4a3a2e' }, brows: { thick: 0.6, color: '#3a2c22' }, beard: { style: 'full', color: '#4a3a2e' }, glasses: null, face: { jaw: 1, nose: 'round', cheeks: 0.7, wrinkles: 0.35 }, outfit: { top: 'vest', shirt: '#f1efe8', main: '#5b4636', trousers: '#2f3540', trim: '#d8a24a', shoes: '#1c1512' }, accessories: ['headphones', 'kippah'], anim: { posture: 0.05, energy: 0.85, gesture: 'lively' } };
 const PEOPLE = D.PEOPLE.map((q) => {
   const d = { id: q.id, name: q.name, room: q.room, at: q.seat ? { ...pt(q.x, q.z, q.ry), sit: true, desk: true } : at(q.spots ? q.spots[0].x : q.x, q.spots ? q.spots[0].z : q.z, q.spots ? q.spots[0].ry : q.ry) };
-  if (q.id === 'mordechai') Object.assign(d, { name: 'מרדכי', look: MORDECHAI, do: 'sit' });
+  if (q.id === 'mordechai') Object.assign(d, { name: 'מרדכי', char: 'mordechai', do: 'sit' });
   else Object.assign(d, { role: LOOK[q.id][0], v: LOOK[q.id][1], do: q.seat ? (q.pose === 'argue' ? 'talk' : 'type') : q.pose === 'point' ? 'point' : 'stand' });
   if (q.spots) Object.assign(d, { roam: q.spots.map((s) => at(s.x, s.z, s.ry)), wait: [q.spots[0].sec * 0.5, q.spots[0].sec * 0.7] });
   if (q.id === 'technician') d.lines = ['ששש… כשהנורה אדומה, מדברים בעיניים.', 'המוזיקה בשקט, מרדכי ברור. זה כל הסוד.'];
@@ -215,6 +217,9 @@ function sync(R, dt) {
   if (P.disc && A.spin > t) P.disc.rotation.y += dt * 3.5;
   if (P.cone) P.cone.position.z = A.coneZ + L.coneAt(A.tap ? t - A.tap.t : -1, A.tap ? A.tap.n : 0);
   if (P.cargoDoor) P.cargoDoor.position.y = L.cargoAt(A.cargo.open, t - A.cargo.t) * 2.35;
+  // יוסף הועבר מהמבנה בלי יציאה (קפיצה במפה, סצנה): הרדיו של החדר לא נשאר דולק
+  const pp = R.call('player', 'position'); if (pp && A.door) { const near = Math.hypot(pp.x - A.door.x, pp.z - A.door.z) < 8; if (near !== A.radio) roomRadio(R, near); }
+  A.tune = !!au(R)?.roomRadio && s.station !== L.SID;
   const gone = L.choirSpeakers(prog(R)) ? A.speakersHidden : 2;
   for (let i = 0; i < 2; i++) { const o = P['spk_choir_' + (i + 1)]; if (o) o.scale.setScalar(i < gone ? 0.0001 : 1); }
 }
@@ -230,7 +235,9 @@ export default (place) => {
     start(R) {
       inside = true;
       R.rad = { st: L.load(R.mem.state), sense: L.senseNew(), lamp: null, pose: null, mix: L.mixNew(), desk: 0, reels: true, run: 0, recRun: 0, spin: 0, tap: null, cargo: { open: false, t: -10 }, speakersHidden: 0, far, papersY: 0.775, coneZ: R.props.cone ? R.props.cone.position.z : 0 };
+      const pp = R.call('player', 'position'); R.rad.door = pp ? { x: pp.x, z: pp.z } : null; roomRadio(R, true);
       R.rad.off = EVENTS.map((ev) => R.ctx.on(ev, (p) => { if (R.rad) R.rad.sense = L.sense(R.rad.sense, ev, p); }));
+      R.rad.off.push(R.ctx.on('core:loaded', () => { roomRadio(R, false); if (R.rad) R.rad.door = null; }));
       R.anchor = (id) => {
         const a = D.ANCHORS[id]; if (!a) return null; const p = pt(a.x, a.z, a.ry);
         return { ...p, y: a.y || 0, storey: 0, room: a.room, seat: a.seat || null, stand: a.stand ? pt(a.stand.x, a.stand.z) : null, items: a.items || null, world: { x: place.x + p.x, y: place.y + (a.y || 0), z: place.z + p.z, heading: p.yaw } };
@@ -253,7 +260,7 @@ export default (place) => {
       sync(R, dt);
     },
     stop(R) {
-      inside = false; if (!R.rad) return;
+      roomRadio(R, false); inside = false; if (!R.rad) return;
       for (const off of R.rad.off) if (typeof off === 'function') off();
       if (R._sheet) R._sheet.close(true);
       R.rad.st = L.leave(R.rad.st); keep(R); if (R.rad.st.save.queue.length) watchOutside(R.ctx, R.mem);

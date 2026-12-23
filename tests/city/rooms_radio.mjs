@@ -73,6 +73,9 @@ function blocked(eye, to, skip) {
 ok('…קרן שעוברת בקיר או בדלפק נחסמת', blocked([-10, 1.6, 3], [-10, 1.6, 13], []) && blocked([-3, 0.9, 3.6], [-8, 0.9, 3.6], []));
 for (const [name, v] of Object.entries(D.VIEWS)) ok(`המבט "${name}" פתוח אל ${v.sees.join(', ')}`, v.sees.map((id) => { const i = id === 'mordechai' ? { x: -0.8, z: 15.2, y: 1.15, h: 0.2 } : item(id); const b = blocked(v.eye, [i.x, i.y + i.h / 2, i.z], [id, 'chair_host', 'chair_guest']); return b && id + ' ← ' + b; }).filter(Boolean));
 
+{ const S = { core: 'play', player: 'foot', station: L.SID };
+  ok('audio.onAir: כשהוא קיים הוא המקור לנורה (גם ברגל), ושורת משימה קודמת לו', L.onAir({ ...S, air: true }).on && !L.onAir({ ...S, air: false }).on && L.onAir({ ...S, air: false, radioLine: true }).on && !L.onAir(S).on); }
+
 /* ============ 2) הטקסטים והחידון ============ */
 const empty = []; const scan = (o, p) => { if (typeof o === 'string') { if (!o.trim() || /undefined|NaN|\bTODO\b/.test(o)) empty.push(p); } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) scan(v, p + '.' + k); };
 scan({ ...T, WEEK: { ...T.WEEK, rows: T.WEEK.rows.map((r) => ({ ...r, friday: r.friday || 'x' })) } }, 'T'); scan(D.ACTIONS, 'A'); scan(D.PEOPLE, 'P'); ok('אין טקסט ריק', empty);

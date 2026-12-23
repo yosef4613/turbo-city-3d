@@ -1,6 +1,6 @@
 // "קול טורבו" מבפנים (מכונה 63) — מכונות המצבים והחישובים. פונקציות טהורות: הזמן והמצב הם פרמטרים, בלי three ובלי api.
 // t — שניות משחק (ctx.clock.t), day — מספר היום (ctx.clock.day), prog — missions.progress(): {chapter, done[], flags}.
-import { QUIZ, TOPICS, QUIZ_TEXT, PEOPLE_TO, GREETINGS, RECORD_TEXT, GUEST, GUEST_AWAY, IDEAS, TAPES, RECORDS, MIXER, SPEAKER_TEXT, DESK, KINDS, SIGNS, TICKER_IDLE, PHOTOS } from './radio_text.js';
+import { QUIZ, TOPICS, QUIZ_TEXT, PEOPLE_TO, GREETINGS, RECORD_TEXT, GUEST, GUEST_AWAY, IDEAS, TAPES, RECORDS, MIXER, SPEAKER_TEXT, DESK, KINDS, SIGNS, TICKER_IDLE, PHOTOS, TICKER_TUNE } from './radio_text.js';
 import { PEOPLE } from './radio_data.js';
 
 export const SID = 'kol_turbo';
@@ -24,6 +24,10 @@ export function onAir(s) {
   if (!s) return no('none');
   if (s.core && s.core !== 'play') return no('mode');                       // הפסקה, תפריט, סרטון
   if (s.radioLine) return yes('mission');
+  if (typeof s.air === 'boolean') {                                          // audio.onAir() קיים: הוא יודע אם קול טורבו נשמעת עכשיו (גם ברדיו של החדר)
+    if (s.air) return yes((s.now && s.now.kind) || 'live');
+    return no(!s.station || s.station === 'off' ? 'off' : s.station !== SID ? 'station' : 'gap');
+  }
   if (!s.station || s.station === 'off') return no('off');
   if (s.player !== 'drive' && !s.monitor) return no('foot');               // ברגל הרדיו עצור
   if (s.flash) return yes('flash');                                         // מבזק של קול טורבו שמתפרץ לתחנה אחרת
@@ -262,7 +266,8 @@ export function nowView(L, s, away) {
   if (L.why === 'flash') return { on: true, kind: KINDS.news, title: 'מבזק חדשות', sub: SIGNS.tag };
   return { on: true, kind: KINDS[L.why] || KINDS.show, title: n.episode || n.title || 'מרדכי', sub: n.series || n.credit || SIGNS.tag };
 }
-export function tickerText(S, L) { return L.on && S.ticker ? S.ticker : TICKER_IDLE; }
+/** tune — אפשר לשמוע רדיו בחדר, והתחנה שנבחרה היא לא קול טורבו: מסבירים ליד הנורה */
+export function tickerText(S, L, tune = false) { return L.on && S.ticker ? S.ticker : tune && !L.on ? TICKER_TUNE : TICKER_IDLE; }
 export function deskSay(view, away, n = 0) { return n % 3 === 0 ? DESK.hello : n % 3 === 2 ? DESK.where : away ? DESK.away : view.on ? DESK.live.replace('{title}', view.title) : DESK.quiet; }
 /** התמונות שעלו לקיר. photos — מזהים שצולמו */
 export const photosOn = (photos) => PHOTOS.map((p) => ({ ...p, on: (photos || []).includes(p.id) }));
