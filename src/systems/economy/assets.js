@@ -59,6 +59,11 @@ export const ASSETS = [
   { id: 'co_port', src: 'NEW', group: 'company', brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
   { id: 'co_air', src: 'NEW', group: 'company', brand: 'co_air', name: 'טורבו אוויר', kind: 'חברה', type: 'חברת תעופה', chapter: 6, income: 240, bid: 10, door: [1900, 3352, 0, -1], post: 2.2, colors: { deep: '#14233f', accent: '#f5b700', light: '#ffffff' }, slogan: 'השמיים בצהוב', note: 'המטוסים בשדה בעטיפה של טורבו', r: 45 },
 ];
+/** הפנים שנכנסים אליהם בהליכה, כשהם לא חנות רגילה של city/inside: 'mall', 'terminal', או מזהה ב-city.rooms().places(). כשהם קיימים — אין F ברחוב */
+const WALKIN = { fuel: 'fuel_1', mall: 'mall', apt_w12a: 'apt_n0', apt_w12b: 'apt_n0', apt_s4a: 'apt_n1', apt_s4b: 'apt_n1', apt_n6a: 'apt_n2', apt_n6b: 'apt_n2', apt_n10a: 'apt_n3', apt_n10b: 'apt_n3', off_hq5: 'off_hq', off_hq8: 'off_hq', off_sq6: 'off_sq', off_sq10: 'off_sq', co_bus: 'busco', co_port: 'port', co_air: 'terminal' };
+for (const a of ASSETS) if (WALKIN[a.id]) a.walkin = WALKIN[a.id];
+/** כמה מ' הנקודה door רחוקה מהקיר: 1.1 ברוב הנכסים; בבנייני הדירות והמשרדים של city/rooms/biz — 2 */
+export const wallOut = (a) => ([1721, 241, 278, 198, 1225].includes(a.bid) ? 2 : 1.1);
 export const GROUPS = { biz: 'עסקים', apt: 'דירות להשכרה', office: 'משרדים', company: 'חברות גדולות' };
 /** הבניין → העסק: לשלטי העיר (city/shops.js). רק חנויות שיש להן שלט */
 export const SHOP_ASSETS = ASSETS.filter((a) => a.group === 'biz' || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));
