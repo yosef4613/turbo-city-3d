@@ -81,7 +81,7 @@ export function createInside({ env, ctx, shops }) {
   const LOADERS = new Map();
   // העסק של השחקן (d.biz) נבנה לפי רמת השדרוג שלו (upgrade.js); סניפים אחרים של אותו מותג נשארים ברמה 0
   let forced = null;
-  function levelOf(d) { if (forced != null) return forced; if (!d || !d.biz) return 0; const b = call('economy', 'business', d.biz); return b && b.owned ? Math.max(0, Math.min(2, b.level | 0)) : 0; }
+  function levelOf(d) { if (forced != null) return forced; if (!d || !d.biz) return 0; return call('economy', 'own', d.biz) ? Math.max(0, Math.min(2, (call('economy', 'level', d.biz) | 0) - 1)) : 0; /* בכלכלה 1–3 */ }
   function loader(d) {
     const brand = d.brand, k = d.biz ? brand + ':' + d.biz : brand; let L = LOADERS.get(k);
     if (!L) LOADERS.set(k, L = createInteriorLoader(ctx, { id: 'shop:' + k, build: (S) => build(S, brand, levelOf(d)), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') + levelOf(d) }));
@@ -226,7 +226,7 @@ export function createInside({ env, ctx, shops }) {
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.opts[e.choice]; if (o && state === 'in') { try { o.run(); } catch (err) { ctx.warn('העסק: ' + (err && err.message)); } } });
   // שדרוג תוך כדי ביקור: מסך קצר, והחנות כבר משופצת
-  ctx.on('economy:business', (e) => { if (!e || state !== 'in' || !T || T.d.biz !== e.id || (T.def.level | 0) === levelOf(T.d)) return; const d = T.d; setTimeout(() => { if (state !== 'in' || !T || T.d !== d) return; exit(); enter(d).then((ok) => { if (ok) toast('השיפוץ הסתיים — תסתכל מסביב', 'shop'); }); }, 700); });
+  ctx.on('business:upgraded', (e) => { if (!e || state !== 'in' || !T || T.d.biz !== e.id || (T.def.level | 0) === levelOf(T.d)) return; const d = T.d; setTimeout(() => { if (state !== 'in' || !T || T.d !== d) return; exit(); enter(d).then((ok) => { if (ok) toast('השיפוץ הסתיים — תסתכל מסביב', 'shop'); }); }, 700); });
   const nearest = (x, z) => { let b = null, bd = 1e9; for (const a of T.actions) { const q = Math.hypot(x - a.x, z - a.z); if (q < a.r && q < bd) { bd = q; b = a; } } return b; };
 
   const who = [];

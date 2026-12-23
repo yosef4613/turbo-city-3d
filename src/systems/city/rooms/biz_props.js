@@ -10,29 +10,30 @@ export const BUILDINGS = [
 ];
 // storey — הקומה בתוכנית (0 = הכניסה), floor — המספר במעלית
 export const PROPS = [
-  { id: 'apt_n0a', src: 'B4-N0-A', place: 'apt_n0', storey: 1, floor: 4, y: 14, name: 'דירה 8 — דירת המפרשים' },
-  { id: 'apt_n0b', src: 'B4-N0-B', place: 'apt_n0', storey: 2, floor: 8, y: 27, name: 'דירה 16 — הפנטהאוז הלבן' },
-  { id: 'apt_n1a', src: 'B4-N1-A', place: 'apt_n1', storey: 1, floor: 2, y: 7, name: 'דירה 3 — בית האבן' },
-  { id: 'apt_n1b', src: 'B4-N1-B', place: 'apt_n1', storey: 2, floor: 3, y: 11, name: 'דירה 5 — דירת הסופר' },
-  { id: 'apt_n2a', src: 'B4-N2-A', place: 'apt_n2', storey: 1, floor: 2, y: 8, name: 'דירה 4 — דירת המשפחה' },
-  { id: 'apt_n2b', src: 'B4-N2-B', place: 'apt_n2', storey: 2, floor: 5, y: 17, name: 'דירה 10 — דירת הגינה' },
-  { id: 'apt_n3a', src: 'B4-N3-A', place: 'apt_n3', storey: 1, floor: 3, y: 11, name: 'דירה 6 — דירת הנגר' },
-  { id: 'apt_n3b', src: 'B4-N3-B', place: 'apt_n3', storey: 2, floor: 6, y: 20, name: 'דירה 12 — דירת הכוכבים' },
-  { id: 'off_hq12', src: 'D2-OFFICE-1-A', place: 'off_hq', storey: 1, floor: 12, y: 46, name: 'קומה 12 — משרד האדריכלים' },
-  { id: 'off_hq18', src: 'D2-OFFICE-1-B', place: 'off_hq', storey: 2, floor: 18, y: 68, name: 'קומה 18 — חברת הספנות' },
-  { id: 'off_sq6', src: 'A5-OFFICE-A', place: 'off_sq', storey: 1, floor: 6, y: 24, name: 'קומה 6 — מערכת העיתון' },
-  { id: 'off_sq10', src: 'A5-OFFICE-B', place: 'off_sq', storey: 2, floor: 10, y: 38, name: 'קומה 10 — משרד עורכי הדין' },
+  { id: 'apt_n0a', econ: 'apt_w12a', src: 'B4-N0-A', place: 'apt_n0', storey: 1, floor: 4, y: 14, name: 'דירה 8 — דירת המפרשים' },
+  { id: 'apt_n0b', econ: 'apt_w12b', src: 'B4-N0-B', place: 'apt_n0', storey: 2, floor: 8, y: 27, name: 'דירה 16 — הפנטהאוז הלבן' },
+  { id: 'apt_n1a', econ: 'apt_s4a', src: 'B4-N1-A', place: 'apt_n1', storey: 1, floor: 2, y: 7, name: 'דירה 3 — בית האבן' },
+  { id: 'apt_n1b', econ: 'apt_s4b', src: 'B4-N1-B', place: 'apt_n1', storey: 2, floor: 3, y: 11, name: 'דירה 5 — דירת הסופר' },
+  { id: 'apt_n2a', econ: 'apt_n6a', src: 'B4-N2-A', place: 'apt_n2', storey: 1, floor: 2, y: 8, name: 'דירה 4 — דירת המשפחה' },
+  { id: 'apt_n2b', econ: 'apt_n6b', src: 'B4-N2-B', place: 'apt_n2', storey: 2, floor: 5, y: 17, name: 'דירה 10 — דירת הגינה' },
+  { id: 'apt_n3a', econ: 'apt_n10a', src: 'B4-N3-A', place: 'apt_n3', storey: 1, floor: 3, y: 11, name: 'דירה 6 — דירת הנגר' },
+  { id: 'apt_n3b', econ: 'apt_n10b', src: 'B4-N3-B', place: 'apt_n3', storey: 2, floor: 6, y: 20, name: 'דירה 12 — דירת הכוכבים' },
+  { id: 'off_hq12', econ: 'off_hq5', src: 'D2-OFFICE-1-A', place: 'off_hq', storey: 1, floor: 12, y: 46, name: 'קומה 12 — משרד האדריכלים' },
+  { id: 'off_hq18', econ: 'off_hq8', src: 'D2-OFFICE-1-B', place: 'off_hq', storey: 2, floor: 18, y: 68, name: 'קומה 18 — חברת הספנות' },
+  { id: 'off_sq6', econ: 'off_sq6', src: 'A5-OFFICE-A', place: 'off_sq', storey: 1, floor: 6, y: 24, name: 'קומה 6 — מערכת העיתון' },
+  { id: 'off_sq10', econ: 'off_sq10', src: 'A5-OFFICE-B', place: 'off_sq', storey: 2, floor: 10, y: 38, name: 'קומה 10 — משרד עורכי הדין' },
 ];
 export const propsOf = (place) => PROPS.filter((p) => p.place === place);
 
-// ---------- המצב בכלכלה (חוזה עם 77): economy.business(id) → {owned, level 0..2, price, income, upgradeCost, till, lock} ----------
+// ---------- המצב בכלכלה (77 — docs/v2/r5-econ.md). econ — המזהה של הנכס ב-economy/assets.js; שם הרמה 1–3, וכאן 0–2 ----------
+export const econId = (id) => (PROPS.find((p) => p.id === id) || {}).econ || id;
+const eco = (ctx) => { try { return ctx.api('economy'); } catch { return null; } };
 export function bizOf(ctx, id) {
-  let E = null; try { E = ctx.api('economy'); } catch { return null; }
-  if (!E) return null;
-  try { if (E.business) { const b = E.business(id); if (b) return b; } if (E.businesses) return (E.businesses() || []).find((b) => b.id === id) || null; } catch { /* הכלכלה עוד לא מכירה את הנכס */ }
-  return null;
+  const E = eco(ctx), e = econId(id); if (!E || !E.asset || !E.asset(e)) return null;
+  const owned = E.own(e), up = owned && E.nextUpgrade ? E.nextUpgrade(e) : null, a = (E.businesses() || []).find((b) => b.id === e) || {};
+  return { id: e, name: a.name, owned, level: Math.max(0, (E.level ? E.level(e) : 1) - 1), price: E.price(e), income: a.income, till: E.till(e), up, lock: owned ? null : a.reason || null };
 }
 let force = null; // לבדיקות ולצילומים: forceLevel(1) — כל המקומות ברמה הזאת
 export const forceLevel = (n) => { force = n; };
-export const levelOf = (ctx, id) => { if (force != null) return force; const b = bizOf(ctx, id); return b && b.owned ? Math.max(0, Math.min(2, b.level | 0)) : 0; };
-export const ownedOf = (ctx, id) => { const b = bizOf(ctx, id); return !!(b && b.owned); };
+export const ownedOf = (ctx, id) => { const E = eco(ctx); return !!(E && E.own && E.own(econId(id))); };
+export const levelOf = (ctx, id) => { if (force != null) return force; const E = eco(ctx); return ownedOf(ctx, id) && E.level ? Math.max(0, Math.min(2, (E.level(econId(id)) | 0) - 1)) : 0; };
