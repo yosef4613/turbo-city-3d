@@ -1146,6 +1146,8 @@ export default function create() {
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
+      // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
+      env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
       const { signalHeads } = buildRoads(net, env);
       mark();
       buildBridges(net, env);

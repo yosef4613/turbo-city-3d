@@ -706,6 +706,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       const d = Math.max(e0 + 0.3, hit - 1), x = p.x + rx * d, z = p.z + rz * d;
       for (const [px, pz] of poiPts) if ((px - x) ** 2 + (pz - z) ** 2 < BANK_POI * BANK_POI) return null;
       if (ctx.FP.yAt(x, z, null, 0.3) != null) return null;
+      for (const r of env.piers || []) if (x > r.x0 - 1.5 && x < r.x1 + 1.5 && z > r.z0 - 1.5 && z < r.z1 + 1.5) return null;
       return [x, env.H(x, z), z];
     });
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -1004,6 +1005,10 @@ function ribbon(q, g, env, ctx) {
         // (רק כשהשפה כבר מעל הקרקע שתחתיה — אחרת הדופן הרגילה, 0.5 מ', מספיקה)
         const need = (y, yi, P, r) => (y - yi < 0.02 && y > env.H(P[0], P[1]) + ROAD_LIFT + 0.05 ? y - env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side) + 0.3 : 0);
         const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, need(yoa, yia, oa, a), need(yob, yib, ob, b)));
+        // מדרכה שמרחפת מעל גדה או מדרון: סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים (רק רצועת המדרכה)
+        if (env.addDeck && a.p.deck == null && b.p.deck == null && Math.max(yoa - env.H(oa[0], oa[1]), yob - env.H(ob[0], ob[1])) > 0.6) {
+          env.addDeck({ ei: -1, ax: (ia[0] + oa[0]) / 2, az: (ia[1] + oa[1]) / 2, bx: (ib[0] + ob[0]) / 2, bz: (ib[1] + ob[1]) / 2, ya: (yia + yoa) / 2, yb: (yib + yob) / 2, w: Math.hypot(oa[0] - ia[0], oa[1] - ia[1]) / 2 + 0.2, ext: false });
+        }
         ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp] }));
       }
     }

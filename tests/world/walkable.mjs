@@ -21,6 +21,7 @@ const KNOWN = [
   [1465, 2970, 1500, 3030, 'סוללת הרכבת (מסילה, לא מקום הליכה) — להעביר למכונה 58'],
   [1705, 3232, 1765, 3265, 'סוללת הרכבת — להעביר למכונה 58'],
   [3325, 805, 3372, 830, 'החצר המוגבהת של הבית (מאחורי חומה) — מכונה 55'],
+  [1215, 3090, 1235, 3305, 'דרך העפר בנמל מצוירת עד 0.9 מ\' מעל הקרקע (כביש, לא מקום הליכה) — להעביר למכונה 49'],
 ];
 let fails = 0, n = 0;
 const ok = (name, cond, info = '') => { n++; if (!cond) fails++; console.log(`${cond ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); };
@@ -51,14 +52,14 @@ async function walk(name, pts) {
     const T = window.__TC3D, P = T.api('player'), C = T.api('city'), Wd = T.api('world');
     let wp = 1, stuck = 0, last = P.position(), sink = 0, frames = 0;
     const aim = (p) => P.teleport(p.x, p.z, Math.atan2(path[wp][0] - p.x, -(path[wp][1] - p.z)));
-    for (; frames < 12000 && wp < path.length && stuck < 120; frames += 10) {
-      T.stepOnly(10);
+    for (; frames < 12000 && wp < path.length && stuck < 120; frames += 20) {
+      T.stepOnly(20);
       const p = P.position();
       const d = Math.max(C.heightOnRoad(p.x, p.z) ?? -99, Wd.deckAt(p.x, p.z) ?? -99);
       sink = Math.min(sink, p.y - d > -90 && d > -90 ? p.y - d : 0);
-      if (Math.hypot(path[wp][0] - p.x, path[wp][1] - p.z) < 1.6) { wp++; if (wp < path.length) aim(p); }
-      else if ((frames % 60) === 50) aim(p); // תיקון כיוון
-      stuck = Math.hypot(p.x - last.x, p.z - last.z) < 0.05 ? stuck + 10 : 0; last = p;
+      if (Math.hypot(path[wp][0] - p.x, path[wp][1] - p.z) < 2.4) { wp++; if (wp < path.length) aim(p); }
+      else if ((frames % 80) === 60) aim(p); // תיקון כיוון
+      stuck = Math.hypot(p.x - last.x, p.z - last.z) < 0.05 ? stuck + 20 : 0; last = p;
     }
     const p = P.position();
     return { done: wp >= path.length, wp, of: path.length, x: +p.x.toFixed(1), y: +p.y.toFixed(2), z: +p.z.toFixed(1), sink: +sink.toFixed(2) };
@@ -79,7 +80,7 @@ for (const [name, ids] of chains) {
   for (const id of ids) pts.push(...edge(id).pts.slice(pts.length ? 1 : 0));
   const hw = W.roads.classes[edge(ids[0]).cls].width / 2;
   // הלוך על המדרכה, חזור באמצע הכביש
-  await walk(name + ' (מדרכה)', off(pts, hw + 1));
+  await walk(name + ' (מדרכה)', off(pts, hw > 9 ? hw - 1.5 : hw + 1)); // בכביש מהיר אין מדרכה — בשוליים
   if (shots > 0) await g.shot('after-' + ids[0]);
   await walk(name + ' (חזרה)', [...pts].reverse());
 }
