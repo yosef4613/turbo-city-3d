@@ -421,6 +421,7 @@ const ss_fly = {
     if (s.time) { if (!q.ground || st.off) st.t += dt; if (!q.ground) st.off = true; if (s.meter) showMeter('ss-cool', { label: s.meter, k: 1 - st.t / s.time, hint: '', color: st.t / s.time > 0.7 ? '#e5533d' : '#4aa8e8' }); if (st.t > s.time) return { fail: 'time' }; }
     sayAlong(M, s, st, E, 1 - d / st.d0);
     const g = q.ground ? 1 : 0; if (g !== st.g) { st.g = g; M.dirty = true; }
+    if (st.over) return 'done';
     if (s.land === false) return d < (s.to.r || 300) && !q.ground ? 'done' : null;
     return q.ground && !q.water && d < (s.to.r || 14) && q.kmh < 6 ? 'done' : null;
   },
