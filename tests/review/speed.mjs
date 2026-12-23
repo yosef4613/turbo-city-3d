@@ -5,6 +5,10 @@
 //   TC3D_DIST — הבנייה הנמדדת. תחנות: center, city, mission, police, rainnight, interiors, warps, soak
 // קריאות הציור מבוטלות (כמו ב-tests/perf/blackbox.mjs): נמדד המעבד. עלות הכרטיס: tests/perf/gpu/hq.mjs ו-tests/perf/gate.mjs.
 // להריץ לבד: דפדפן אחד במכונה ושום עבודה אחרת.
+// הלקח (23.12): נסיעה בקפיצות teleport מאפסת את מהירות הרכב, והמשחק חושב שהשחקן עומד — טוען פנים, מקמפל, והתוצאה שקרית.
+// לכן בזמן נסיעה מדווחים מהירות (speed > 1), ובתחילת כל נסיעה בודקים שהמשחק רואה אותה; אם לא — הריצה פסולה.
+// אותו כלל לכל כלי חדש שנוסע.
+// mem — 20 דקות נסיעה, זיכרון אחרי איסוף זבל כל 5 דקות. terminal — נסיעה ליד הטרמינל.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +95,7 @@ async function oneRun(rep) {
       if (pts.length < 2 || !await intoCar()) return 'אין מסלול או רכב';
       let pi = 0, pos = pts[0].slice(), lt = now(); const end = lt + sec * 1000;
       V.teleport(P.vehicle(), { x: pos[0], z: pos[1], heading: 0 }); I.hold('up'); driving = true;
+      if (!(P.position().speed > 1)) throw new Error('ריצה פסולה: המשחק לא רואה מהירות בנסיעה');
       while (now() < end) {
         await new Promise((r) => requestAnimationFrame(r));
         const t = now(); let rem = 25 * Math.min(0.25, (t - lt) / 1000); lt = t;
@@ -119,6 +124,8 @@ async function oneRun(rep) {
       city: (sec) => drive(Math.max(sec, 600), CITY),
       mission: async (sec) => { A('missions').start('m01'); const w = await drive(sec, CITY); try { A('missions').abort(); } catch (e) { /* */ } return w; },
       police: async (sec) => { await intoCar(); A('police').setWanted(3, 'mission'); const w = await drive(sec, CENTER); calm(); return w; },
+      terminal: (sec) => drive(sec, ['airport', 'airport_terminal', 'airport']),
+      mem: (sec) => drive(sec, CITY),
       rainnight: async (sec) => { A('render').setWeather('rain', 0); T.setTime(22); const w = await drive(sec, CENTER); T.setTime(12); A('render').setWeather('clear', 0); return w; },
       interiors: async () => {
         const out = {};
@@ -184,7 +191,13 @@ async function oneRun(rep) {
   });
   console.log(`[${LABEL} #${rep}] עלייה ${(loadMs / 1000).toFixed(1)} שנ' · האטה פי ${RATE.toFixed(2)} (כיול ${calib.toFixed(0)})`);
   for (const name of STATIONS) {
-    const res = await page.evaluate(([n, s]) => window.__SPD(n, s), [name, name === 'soak' ? SOAK : SEC]).catch((e) => ({ error: e.message.split('\n')[0] }));
+    let res;
+    if (name === 'mem') {
+      const gcHeap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); return page.evaluate(() => { const r = window.__TC3D.api('render').renderer(); return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576), geo: r.info.memory.geometries, tex: r.info.memory.textures, prog: r.info.programs.length }; }); };
+      const list = [{ min: 0, ...await gcHeap() }];
+      for (let k = 1; k <= 4; k++) { const d = await page.evaluate(() => window.__SPD('mem', 300)); list.push({ min: 5 * k, note: typeof d.extra === 'string' ? d.extra : '', ...await gcHeap() }); console.log(`[${LABEL} #${rep}] mem ${JSON.stringify(list[list.length - 1])}`); }
+      res = { list };
+    } else res = await page.evaluate(([n, s]) => window.__SPD(n, s), [name, name === 'soak' ? SOAK : SEC]).catch((e) => ({ error: e.message.split('\n')[0] }));
     run.stations[name] = res;
     const { extra, ...m } = res;
     console.log(`[${LABEL} #${rep}] ${name}: ${JSON.stringify(m)}${extra ? ' · ' + JSON.stringify(extra).slice(0, 1500) : ''}`);

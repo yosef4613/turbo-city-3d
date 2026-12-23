@@ -52,6 +52,8 @@ await page.evaluate(() => {
   ren.compile = function (s, c, t) { if (s && s.traverse) s.traverse(note); window.__CUR = 'compile'; try { return oc(s, c, t); } finally { window.__CUR = ''; } };
   const rb = ren.renderBufferDirect.bind(ren);
   ren.renderBufferDirect = function (c, s, g, m, o, gr) { if (!seen.has(m)) seen.set(m, pathOf(o) || o.type); window.__CUR = 'draw'; try { return rb(c, s, g, m, o, gr); } finally { window.__CUR = ''; } };
+  // נסיעה בקפיצות מאפסת את המהירות — בלי זה המשחק חושב שהשחקן עומד (ראו speed.mjs)
+  const posOf = P.position.bind(P); P.position = (...x) => { const o = posOf(...x); if (o && P.mode() === 'drive') { o.speed = 25; o.kmh = 90; } return o; };
   window.__OLD = new Set(ren.info.programs.map((p) => p.cacheKey));
   window.__LINK.length = 0;
   window.__LONG = []; let last = 0;
