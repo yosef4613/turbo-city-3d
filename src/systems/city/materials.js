@@ -14,7 +14,7 @@ export const K = {
   LAMP: 9, ROOF: 10, GLASS: 11, GLOW: 12, LOUVER: 13, STORE: 14, AWNING: 15,
   // אבן מסותתת (r4-synagogue): aFac במטרים (לאורך הקיר, גובה). aPar.w: 0 נדבכים · 1 אבן חלקה גדולה · 2 חלון ויטראז' מקושת
   // (aFac.x — מטרים ממרכז החלון) · 3 זהב. aPar.z = 1 + אור לילה אפוי לכל קודקוד (תאורת הצפה חמה — בלי אורות חיים)
-  ASHLAR: 16,
+  ASHLAR: 18, // החלוקה (המתאם): 15 AWNING · 16 LOGGIA (48) · 17 INDUS (48) · 18 ASHLAR · 19 INDOOR
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
   // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
@@ -362,7 +362,7 @@ else if (fKind == 13.0) {
 // חזית חנות בקומת הקרקע וסוכך (street/shader.js)
 ${STORE_FRAG}
 float sGlass = 0.0;   // זכוכית בלי חדרים מאחוריה (ויטראז', זהב) — רק השתקפות השמיים
-if (fKind == 16.0) {
+if (fKind == 18.0) {
   float nl = max(vPar.z - 1.0, 0.0);
   if (ex < 1.5) {
     vec2 bs = ex < 0.5 ? vec2(1.2, 0.6) : vec2(1.9, 0.95);
