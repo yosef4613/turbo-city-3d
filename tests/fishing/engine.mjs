@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadOld, RENAME, ROOT } from './old.mjs';
-import { createFishEngine, WAITS, kgText } from '../../src/systems/fishing/engine.js';
+import { createFishEngine, WAITS, kgText, kgExact, kgAbout } from '../../src/systems/fishing/engine.js';
 import { createFight } from '../../src/systems/fishing/fight.js';
 import { createRng } from '../../src/core/rng.js';
 
@@ -65,6 +65,7 @@ const sc = E.sizeChances(3, 'lure-coast-plug', 'shore'), pc = E.speciesChances(3
 ok('40,000 דגים: הגדלים והמינים לפי הסיכויים', sc.every((p, i) => Math.abs((sz[i] / T) * 100 - p) < 1) && pc.every((p) => Math.abs(((cnt[p.id] || 0) / T) * 100 - p.pct) < 1), sz.map((n) => ((n / T) * 100).toFixed(1)).join('/'));
 ok('ההמתנה לנשיכה בתחום המקור', minW >= 1.8 && maxW <= WAITS[5] * 1.11, `${minW.toFixed(1)}–${maxW.toFixed(1)} שנ׳`);
 ok('הדג הראשון: בינוני, נשמר, 28–60 ס"מ בסיס', Array.from({ length: 200 }, () => E.catchFish({ rod: 'rod-l1', bait: 'bait-bread', water: 'shore', easy: true }, rnd)).every((c) => c.keep && c.size === 1));
+ok('בלי משקל דגים — בערך; עם משקל — מדויק', kgAbout(0.744) === 'כ-750 ג׳' && kgAbout(3.42) === 'כ-3.5 ק״ג' && kgAbout(27.3) === 'כ-27 ק״ג' && kgExact(0.744) === '744 ג׳' && kgExact(3.42) === '3.42 ק״ג' && kgExact(27.3) === '27.3 ק״ג');
 ok('משקל לתצוגה', kgText(0.744) === '744 ג׳' && kgText(3.42) === '3.4 ק״ג' && kgText(27.3) === '27 ק״ג');
 
 // המאבק: "סביר" — משחרר מעל 0.75; "עקשן" — מגלגל תמיד
