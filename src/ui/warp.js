@@ -63,6 +63,8 @@ export function attachWarp(U) {
     }
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
+    // פנים המבנים של ערכת החדרים (city/rooms): קופצים אל מול הדלת, ונכנסים בהליכה
+    try { const RM = U.api('city', 'rooms'); for (const p of (RM && RM.places ? RM.places() : [])) { const d = p.doors.find((q) => !q.hidden); if (d) top.push({ id: '@room_' + p.id, name: p.name + ' — הכניסה', sub: 'מול הדלת, נכנסים בהליכה', go: () => goStation(RM.door(p.id, d.id)) }); } } catch { /* */ }
     // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
     const CC = U.api('city', 'cablecar');
     if (CC && CC.stations) {
@@ -96,6 +98,7 @@ export function attachWarp(U) {
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
     try { const SK = U.api('city', 'skytower'); if (SK && SK.inside && SK.inside()) SK.exit(); } catch { /* */ }
     try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
+    try { const RM = U.api('city', 'rooms'); if (RM && RM.inside && RM.inside()) RM.exit(); } catch { /* */ } // פנים המבנים (city/rooms)
   }
 
   function jump(x, z, heading) {
