@@ -1171,7 +1171,7 @@ export default function create() {
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
       brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
-        .then(brands.logosSettled)
+        .then(() => brands.logosSettled())
         .then(async () => {
           if (lm && lm.onBrands) { lm.onBrands(); await breathe(); }
           await sliced(props.paintSigns(), 20);

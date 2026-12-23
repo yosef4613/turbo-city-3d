@@ -29,7 +29,7 @@ export function blit(g, id, part, x, y, w, h, fit) {
   g.drawImage(b, Math.floor(f4(x)), Math.floor(f4(y)));
   return true;
 }
-// ההמתנה לכל מה שבדרך
-export const settled = () => Promise.all([...PEND.values()]);
+// ההמתנה לכל מה שבדרך — עד ms מ"ש (Worker תקוע: השלטים מצוירים בחוט הראשי, כמו קודם)
+export const settled = (ms = 8000) => Promise.race([Promise.all([...PEND.values()]), new Promise((r) => setTimeout(r, ms))]);
 // האטלס צויר — התמונות משתחררות
 export function release() { for (const [k, b] of DONE) if (!KEEP.has(k)) { DONE.delete(k); if (b.close) b.close(); } }
