@@ -11,6 +11,7 @@ import { drain } from '../../shared/slice.js';
 import { hypot2 } from '../../shared/hypot.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
+export const BANK_W = 0.8;       // רוחב הסוללה שמחברת את גב המדרכה לקרקע (פרברים וגבעות)
 export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
 
 const C = {
@@ -627,7 +628,7 @@ export function* buildRoadsSteps(net, env) {
   const signalHeads = [];
   // סבב 4: הבנייה בשני שלבים — קודם כל משטחי הכביש (נאספים ל"טביעת רגל"), ואז המדרכות, אבני השפה ומעברי החצייה,
   // שנחתכים לפי טביעת הרגל: "הכביש מנצח" — מדרכה לא נכנסת לשום משטח של כביש (גם של צומת שכן), והאבן נבנית לאורך החיתוך.
-  const ctx = { FP: new FootGrid(8), SH: new FootGrid(8), walks: [], xmarks: [], cross: [] };
+  const ctx = { FP: new FootGrid(8), SH: new FootGrid(8), walks: [], xmarks: [], cross: [], H: env.H };
   parkBays(net, env.world, env.H);
   const mouth = (j) => j.type === 'junction' || j.type === 'round';
   for (const q of E) {
@@ -943,7 +944,18 @@ const distSeg = (p, a, b) => {
 function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, extra = {}) {
   const len = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
   const wd = Math.min(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
-  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], ring: extra.ring ?? -1, corner: extra.corner === true };
+  return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], bank: extra.bank || null, ring: extra.ring ?? -1, corner: extra.corner === true };
+}
+// גב המדרכה: במקום מדרגה של 25 ס"מ מעל הקרקע — סוללת עפר/דשא משופעת. אותו מספר משולשים כמו הדופן
+export const BANK = { suburbs: [K.GRASS, C.grass], rural: [K.GRASS, C.grass], sports: [K.GRASS, C.grass], hills: [K.DIRT, C.dirt] };
+function bankFace(g, w, H) {
+  const P = [[w.O0, w.I0, w.bO0], [w.O1, w.I1, w.bO1]].map(([o, i, y]) => {
+    const l = Math.hypot(o[0] - i[0], o[1] - i[1]) || 1, x = o[0] + ((o[0] - i[0]) / l) * BANK_W, z = o[1] + ((o[1] - i[1]) / l) * BANK_W;
+    return [[o[0], y + CURB_H - 0.01, o[1]], [x, H(x, z) - 0.03, z]];
+  });
+  if (P.some(([t, b]) => t[1] - b[1] < 0.05 || t[1] - b[1] > 0.6)) return false; // הקרקע גבוהה או נופלת — נשארת הדופן
+  upQuad(g, P[0][0], P[1][0], P[1][1], P[0][1], w.bank[1], [w.bank[0], 0, 3, 0]);
+  return true;
 }
 function emitWalk(w, ctx) {
   const { g } = w;
@@ -975,7 +987,7 @@ function emitWalk(w, ctx) {
     const a = [w.I0[0], w.bI0 + CURB_H, w.I0[1]], b = [w.I1[0], w.bI1 + CURB_H, w.I1[1]], c = [w.O1[0], w.bO1 + CURB_H, w.O1[1]], d = [w.O0[0], w.bO0 + CURB_H, w.O0[1]];
     up(g, a, b, c, w.sc, w.par, [w.u0, 0], [w.u1, 0], [w.u1, w.wd]); up(g, a, c, d, w.sc, w.par, [w.u0, 0], [w.u1, w.wd], [w.u0, w.wd]);
     if (ctx.need(minX, maxX, minZ, maxZ)) { const an = Math.atan2(b[2] - a[2], b[0] - a[0]); ctx.WK.add(a, b, c, an); ctx.WK.add(a, c, d, an); }
-    vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz, [K.CURB, 0, 3, 3], C.back); // הדופן החיצונית: אבן כהה — הלבנה זהרה בלילה מתחת לפנסים
+    if (!(w.bank && bankFace(g, w, ctx.H))) vface(g, [w.O0[0], w.bO0 - w.down, w.O0[1]], [w.O1[0], w.bO1 - w.down, w.O1[1]], CURB_H + w.down, ix, iz, [K.CURB, 0, 3, 3], C.back); // הדופן החיצונית: אבן כהה — הלבנה זהרה בלילה מתחת לפנסים
     if (sideOpen(w.I0, w.O0, ix, iz)) vface(g, [w.I0[0], w.bI0, w.I0[1]], [w.O0[0], w.bO0, w.O0[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     if (sideOpen(w.I1, w.O1, ix, iz)) vface(g, [w.I1[0], w.bI1, w.I1[1]], [w.O1[0], w.bO1, w.O1[1]], CURB_H, ix, iz, w.curbPar, C.curb);
     return;
@@ -1189,7 +1201,7 @@ function ribbon(q, g, env, ctx) {
         // (רק כשהשפה כבר מעל הקרקע שתחתיה — אחרת הדופן הרגילה, 0.5 מ', מספיקה)
         const need = (y, yi, P, r) => (y - yi < 0.02 && y > env.H(P[0], P[1]) + ROAD_LIFT + 0.05 ? y - env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side) + 0.3 : 0);
         const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, need(yoa, yia, oa, a), need(yob, yib, ob, b)));
-        ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp], style, u0: a.p.s }));
+        ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp], style, u0: a.p.s, bank: down <= 0.5 && a.p.deck == null && b.p.deck == null ? BANK[q.dist] : null }));
       }
     }
   } else {

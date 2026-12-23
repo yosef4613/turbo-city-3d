@@ -40,6 +40,7 @@ const STOPS = {
   airport: { poi: 'airport_terminal', how: 'road' },
   bay: { poi: 'promenade', how: 'look', look: [929, 0, 1650, 400, 4, 1700] }, // הטיילת מול הים — ההשתקפות במים
   hills: { poi: 'hills_lookout', how: 'look', look: [3452, 0, 552, 2000, 60, 1800] },
+  oldtown: { poi: 'old_town_market', how: 'look', look: [1300, 0, 1955, 1355, 3, 1928] }, // סמטה מרוצפת (71)
   mall_in: { how: 'inside', place: 'mall' },
   terminal_in: { how: 'inside', place: 'terminal' },
 };
