@@ -631,8 +631,10 @@ export default function create() {
     // (r4-bridges) גשר המגדלים סגור לתנועה: ניידת עוצרת בקו כמו כולם
     const gate = gateAhead(v.x, v.z, v.heading) - (u.spec.len || 4.8) / 2;
     if (gate < 1e6) {
-      if (gate < 1.5 || Math.abs(v.speed) < 0.5 && gate < 5) { V().setControls(u.vid, Math.abs(v.speed) > 0.6 ? { brake: 1 } : { handbrake: 1 }); u.progT = t; return; }
-      vT = Math.min(vT, Math.sqrt(2 * 3.5 * Math.max(0, gate - 1)));
+      const sp = Math.abs(v.speed), need = (sp * sp) / (2 * Math.max(0.3, gate - 0.5)); // ההאטה הדרושה (מ"ש²)
+      if (gate < 1.5 || (sp < 0.5 && gate < 5)) { V().setControls(u.vid, sp > 0.6 ? { brake: 1 } : { handbrake: 1 }); u.progT = t; return; }
+      vT = Math.min(vT, Math.sqrt(2 * 3 * Math.max(0, gate - 1)));
+      if (need > 3) av = { brake: Math.max(av ? av.brake : 0, clamp(need / 7, 0.45, 1)), steer: av ? av.steer : 0 };
     }
     const c = steerTo(u.pilot, v, {
       tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,

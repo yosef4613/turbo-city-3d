@@ -120,7 +120,7 @@ export function createTower({ world, env, ctx }) {
   }
 
   // ---------- מצב ----------
-  const S = { st: 'closed', t: 0, ang: 0, arm: 0, last: -1e9, sim: 0, opens: 0, hold: 0, lower: false, bell: 0, why: '', story: false, occ: 0, near: false, wait: 0, log: [] };
+  const S = { st: 'closed', t: 0, ang: 0, arm: 0, last: -1e9, sim: 0, opens: 0, hold: 0, lower: false, bell: 0, why: '', story: false, jump: null, occ: 0, near: false, wait: 0, log: [] };
   HARBOR.built = true; HARBOR.edge = world.bigbridges.bridgeEdge; HARBOR.closed = false; HARBOR.open = false;
   const api = (id) => { try { return ctx.api(id); } catch { return null; } };
   const go = (st) => { S.st = st; S.t = 0; S.log.push([Math.round(S.sim * 10) / 10, st]); if (S.log.length > 60) S.log.shift(); try { ctx.emit('bridge:harbor', { state: st, angle: S.ang }); } catch { /* */ } };
@@ -179,6 +179,7 @@ export function createTower({ world, env, ctx }) {
     switch (S.st) {
       case 'bell': // פעמון ורמזור אדום; התנועה כבר נעצרת בקו
         HARBOR.closed = true;
+        if (S.jump) { S.opens++; go('raising'); break; } // קפיצה במשימה: בלי המתנה — המחסומים יורדים תוך כדי העלייה
         if (S.t > T_BELL) go('gates-down');
         break;
       case 'gates-down':
@@ -193,6 +194,16 @@ export function createTower({ world, env, ctx }) {
         break;
       }
       case 'raising':
+        S.arm = Math.min(1, S.arm + dt / T_ARM);
+        if (S.jump) {
+          // הכנפיים מחכות בזווית הרמפה; השחקן עבר לצד השני — ממשיכות לעלות (הרודפים נשארים מאחור); לא הגיע בזמן — יורדות
+          const J = S.jump, P = api('player'), p = P && P.position ? P.position() : null;
+          J.t += dt;
+          if (p && (p.z - TB.zc) * J.side < -(TB.half + 14) && Math.abs(p.x - TB.x) < 40 && p.y > Y0 - 2) { S.jump = null; S.hold = 0; break; }
+          if (J.t > J.wait) { S.jump = null; S.story = false; go('lowering'); break; }
+          if (S.occ !== 2 && S.ang < J.ang) S.ang = Math.min(J.ang, S.ang + 0.12 * dt);
+          break;
+        }
         if (S.occ === 2) { // מישהו על הכנפיים — עוצרים (רמפה), ואחרי HOLD_MAX מורידים
           if (S.hold > HOLD_MAX) go('lowering');
           break;
@@ -222,6 +233,7 @@ export function createTower({ world, env, ctx }) {
     // הכנפיים כסיפון נע: מקוצר לפי הזווית, ומעל זווית הרמפה — לא קיים (הקיר עומד במקומו)
     const c = Math.cos(S.ang) * TB.half, h = Math.sin(S.ang) * TB.half;
     const solid = S.ang <= RAMP_MAX;
+    HARBOR.ang = S.ang;
     segN.bz = TB.hingeN + (solid ? c - (S.ang > 0 ? 0 : 0) : 0.01); segS.bz = TB.hingeS - (solid ? c : 0.01);
     segN.yb = segS.yb = Y0 + (solid ? h : 0);
     setWalls(!solid);
@@ -287,11 +299,21 @@ export function createTower({ world, env, ctx }) {
     for (let i = 0; i < 2; i++) { lens[i].visible = vis; lens[i].material.color.copy(on && f === i ? lampOn : lampOff); }
   }
 
-  const info = () => ({ state: S.st, angle: S.ang, arm: S.arm, opens: S.opens, why: S.why, occ: S.occ, req: HARBOR.req ? { ...HARBOR.req } : null, open: HARBOR.open, closed: HARBOR.closed, passing: HARBOR.passing, near: !!(near && near.visible), deck: Y0, sinceLast: S.sim - S.last, log: S.log.slice() });
+  const info = () => ({ state: S.st, angle: S.ang, arm: S.arm, opens: S.opens, why: S.why, jump: S.jump ? { ...S.jump } : null, occ: S.occ, req: HARBOR.req ? { ...HARBOR.req } : null, open: HARBOR.open, closed: HARBOR.closed, passing: HARBOR.passing, near: !!(near && near.visible), deck: Y0, sinceLast: S.sim - S.last, log: S.log.slice() });
   return {
     group, step, frame, info,
-    /** פתיחה לפי משימה ('story') — גם באמצע משימה ובלי אונייה. מחזיר false אם הגשר כבר במחזור */
-    request(kind = 'story') { if (S.st !== 'closed') return false; if (kind === 'story') S.story = true; return true; },
+    /** פתיחה לפי משימה — גם באמצע משימה או מרדף ובלי אונייה. מחזיר false אם הגשר כבר במחזור.
+     *  'story' — מחזור מלא. 'jump' { ang = 0.35 (20°), wait = 25 } — הכנפיים עולות מיד לזווית הרמפה (~3 שנ' ל-20°) ומחכות שם
+     *  לשחקן; אחרי שעבר לצד השני הן ממשיכות לעלות. הצד שממנו הוא בא — לפי המקום שלו בזמן הקריאה */
+    request(kind = 'story', o = {}) {
+      if (S.st !== 'closed') return false;
+      if (kind === 'jump') {
+        const P = api('player'), p = P && P.position ? P.position() : null;
+        S.jump = { ang: clamp(o.ang || 0.35, 0.1, RAMP_MAX - 0.02), wait: o.wait || 25, t: 0, side: p && p.z > TB.zc ? 1 : -1 };
+      }
+      if (kind === 'story' || kind === 'jump') { S.story = true; S.wait = 1; }
+      return true;
+    },
     /** לבדיקות: אפס את המרווח מהפתיחה האחרונה */
     resetGap() { S.last = -1e9; },
     blockedBy,

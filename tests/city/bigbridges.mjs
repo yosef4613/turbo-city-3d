@@ -76,6 +76,9 @@ if (needBrowser) {
     await page.evaluate(() => {
       const T = window.__TC3D;
       window.B = () => T.api('city').bigbridges().tower;
+      // מחכים שיוסף יישב והבלם ישוחרר (הכניסה לרכב נמשכת כמה שניות גם אחרי mode = drive)
+      window.board = (vid) => { const P = T.api('player'), V = T.api('vehicles'); for (let i = 0; i < 40 && P.mode() !== 'foot'; i++) { P.exit(); T.stepOnly(15); } const g = V.get(vid); P.teleport(g.x + Math.cos(g.heading) * -2.2, g.z + Math.sin(g.heading) * -2.2, g.heading); T.stepOnly(10); P.enter(vid); window.ready(vid); };
+      window.ready = (vid) => { const V = T.api('vehicles'), P = T.api('player'); for (let i = 0; i < 80 && (P.mode() !== 'drive' || P.vehicle() !== vid); i++) T.stepOnly(15); T.stepOnly(60); };
       window.fleet = () => T.api('traffic') && T.state().traffic.transit.fleet;
       // מריץ עד שהמצב st (או עד max שניות); every(info) — נקרא בכל רבע שנייה
       window.until = (st, max, every, dt = 0.5) => { let t = 0; for (; t < max; t += dt) { T.stepOnly(Math.round(dt * 60)); const i = window.B().info(); if (every) every(i, t); if (typeof st === 'function' ? st(i) : i.state === st) return { t, i }; } return { t: -1, i: window.B().info() }; };
@@ -105,14 +108,15 @@ if (needBrowser) {
       out.foot.push(run(TB.z0 - 6, TB.z1 + 6, TB.x + 6.8, Math.PI), run(TB.z1 + 6, TB.z0 - 6, TB.x - 6.8, 0));
       // המעקה: רצים הצידה בשלושה מקומות (קשתות, שרשראות, כנף, מגדל) לשני הצדדים
       for (const z of [2650, 2800, TB.hingeN + 11, TB.towerN, 2960]) for (const s of [-1, 1]) { P.teleport(TB.x + s * 5, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); T.stepOnly(10); I.hold('up'); I.hold('boost'); T.stepOnly(150); I.clear(); const p = P.position(); out.rail.push([z, +(Math.abs(p.x - TB.x)).toFixed(2), +p.y.toFixed(2)]); }
-      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; P.teleport(TB.x - 5.5, TB.z0 - 4, Math.PI); T.stepOnly(20); P.enter(vid); for (let i = 0; i < 40 && P.mode() !== 'drive'; i++) T.stepOnly(15); out.mode = P.mode();
+      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; window.board(vid); out.mode = P.vehicle() === vid; T.api('police').setEnabled(false);
       const drive = (z0, z1, x, h) => {
         V.teleport(vid, { x, z: z0, heading: h }); T.stepOnly(40); const sg = Math.sign(z1 - z0), o = { from: z0, vMax: 0, bump: 0, t: 0, path: [] };
-        for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); o.bump = Math.max(o.bump, Math.abs(d)); o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; if (Math.round(o.t * 10) % 40 === 0) o.path.push([+q.x.toFixed(1), +q.z.toFixed(0)]); if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
+        for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); if (Math.abs(d) > o.bump && o.t > 1) { o.bump = Math.abs(d); o.bumpAt = [+q.z.toFixed(1), +q.y.toFixed(2)]; } // השנייה הראשונה — הרכב מתיישב אחרי ההצבה
+          o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; if (Math.round(o.t * 10) % 40 === 0) o.path.push([+q.x.toFixed(1), +q.z.toFixed(0)]); if (!o.hit && Math.abs(q.x - x) > 0.8) o.hit = { at: [+q.x.toFixed(1), +q.y.toFixed(1), +q.z.toFixed(1), +q.speed.toFixed(1)], near: V.list().filter((v) => v.id !== vid && Math.hypot(v.x - q.x, v.z - q.z) < 14).map((v) => [v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1)]) }; if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
         I.clear(); I.hold('handbrake'); T.stepOnly(120); I.clear(); return o;
       };
       out.car.push(drive(TB.z0 + 2, TB.z1 - 4, TB.x - 2.7, Math.PI), drive(TB.z1 - 2, TB.z0 + 4, TB.x + 2.7, 0));
-      P.exit(); T.stepOnly(150); V.despawn(vid); T.api('traffic').setDensity(1);
+      P.exit(); T.stepOnly(150); V.despawn(vid); T.api('traffic').setDensity(1); T.api('police').setEnabled(true);
       return out;
     }, TB);
     ok('ברגל מגדה לגדה, הלוך ושוב, על המדרכה', r.foot.every((q) => q.ok && q.dy < 0.3 && q.low > 2.4), JSON.stringify(r.foot));
@@ -196,7 +200,7 @@ if (needBrowser) {
         closed(); T.api('traffic').setDensity(0); T.api('traffic').clearArea(TB.x, TB.zc, 400); // הקפיצה — בלי תור של רכבים בדרך
         if (P.mode() === 'drive') { P.exit(); T.stepOnly(150); closed(); }
         const id = V.spawn(type, { x: TB.x - 2.7, z: TB.hingeN - dist, heading: Math.PI }, {}) ; const vid = id && id.id ? id.id : id;
-        P.enter(vid); T.stepOnly(90);
+        window.board(vid);
         V.teleport && V.teleport(vid, { x: TB.x - 2.7, z: TB.hingeN - dist, heading: Math.PI }); T.stepOnly(30);
         b.request('story');
         window.until((i) => i.state === 'raising' && i.angle >= angStart, 60, null, 0.05);
@@ -243,6 +247,21 @@ if (needBrowser) {
       b.resetGap(); let opened = 0, waits = 0; for (let i = 0; i < 90; i++) { T.stepOnly(180); const q = b.info(); if (q.state !== 'closed') opened++; if (q.req && q.why) waits++; if (waits > 12) break; }
       out.opened = opened; out.waits = waits; out.req = b.info().req; out.why = b.info().why;
       out.story = b.request('story'); T.stepOnly(90); out.storyState = b.info().state;
+      window.until('closed', 200);
+      try { M.abort(); } catch { /* */ } T.stepOnly(120);
+      // קפיצה במרדף: 'jump' — הכנפיים מחכות ב-20°, השחקן עף מעל, והניידות נשארות מאחורי המחסום
+      {
+        const V = T.api('vehicles'), id = V.spawn('sport', { x: TB.x - 2.7, z: TB.z0 + 40, heading: Math.PI }, {}), vid = id && id.id ? id.id : id;
+        T.api('traffic').setDensity(0); T.api('traffic').clearArea(TB.x, TB.zc, 400);
+        window.board(vid);
+        V.teleport(vid, { x: TB.x - 2.7, z: TB.hingeN - 210, heading: Math.PI }); T.stepOnly(30); Po.setWanted(3, 'test'); T.stepOnly(240);
+        const j = { ok: b.request('jump', { ang: 0.35 }), mode: P.mode(), pz: P.position().z, ang: 0, police: 0, path: [] };
+        T.stepOnly(200); T.input.hold('up');
+        for (let i = 0; i < 260; i++) { T.stepOnly(6); const g = V.get(vid); if (i % 8 === 0 && j.path.length < 24) j.path.push([+g.x.toFixed(0), +g.y.toFixed(0), +g.z.toFixed(0), +b.info().angle.toFixed(2)]); if (g.z > TB.hingeN - 1 && g.z < TB.hingeS + 1) j.ang = Math.max(j.ang, b.info().angle); if (g.z > TB.hingeS + 25) { j.over = true; T.input.release('up'); } if (g.y < 2) { j.fell = true; break; }
+          for (const v of V.list()) if (/police/.test(v.type) && Math.abs(v.x - TB.x) < 12 && v.z > TB.hingeN + 3 && v.z < TB.hingeS - 3) j.police++; if (j.over && g.z > TB.stopS + 5 && i > 200) break; }
+        T.input.clear(); j.state = b.info().state; j.after = b.info().angle; j.cops = V.list().filter((v) => /police/.test(v.type)).map((v) => [+v.x.toFixed(0), +v.y.toFixed(0), +v.z.toFixed(0)]);
+        out.jump = j; Po.setWanted(0); T.api('traffic').setDensity(1);
+      }
       try { M.abort(); } catch { /* */ }
       const w = window.until('closed', 200); out.end = w.t; out.freed = b.blockedBy();
       return out;
@@ -251,6 +270,7 @@ if (needBrowser) {
     ok('בזמן מרדף — לא נפתח; אחריו — שוב מותר', r.wanted > 0 && r.chase === 'pursuit' && r.after === '', JSON.stringify([r.wanted, r.chase, r.after]));
     ok('משימה פעילה ליד הנמל (m16) — לא נפתח', r.active === 'm16' && /^mission/.test(r.near), JSON.stringify([r.active, r.near, r.err]));
     ok('אונייה שמבקשת בזמן המשימה ממתינה, והגשר נשאר סגור', r.opened === 0 && r.waits > 0, JSON.stringify({ waits: r.waits, req: r.req, why: r.why }));
+    ok('קפיצה במרדף (request jump): השחקן עף מעל, הכנפיים ממשיכות לעלות, ואף ניידת לא על הפתח', r.jump.ok && r.jump.over && !r.jump.fell && r.jump.police === 0 && r.jump.after > 0.5, JSON.stringify(r.jump));
     ok('משימה שבנויה על זה (request story) — פותחת', r.story === true && r.storyState === 'bell' || r.storyState === 'gates-down', r.storyState);
   }
 
