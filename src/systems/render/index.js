@@ -133,7 +133,7 @@ export default function createRender() {
   let flash = 0, rainbow = 0;
   const bolts = createLightning();
   let lastWet = -1;
-  let envTod = -99, envOvercast = -1, envDirty = true, skyAgain = 0;
+  let envTod = -99, envOvercast = -1, envDirty = true;
   let camKey = '';
   let L = null; // ערכי האור של הפריים האחרון
   let curLight = { dir: { x: 0, y: 1, z: 0 }, int: 0, isSun: true };
@@ -368,8 +368,6 @@ export default function createRender() {
   // ---------- מפת הסביבה (PMREM מהשמיים) ----------
   function updateEnv(force) {
     if (!renderer || lost) return;
-    // אחרי קפיצת שעה: האפייה הראשונה עוד עם השמש של השעה הקודמת — אופים שוב כשהאור כבר התעדכן (השקיעה ב-z_sunset נשארה תכולה)
-    if (skyAgain && frames >= skyAgain) { skyAgain = 0; if (sky.bakeAll) sky.bakeAll(renderer); }
     const tod = ctx.clock.tod;
     let dt = Math.abs(tod - envTod); dt = Math.min(dt, 24 - dt);
     const oc = wx.S.cur.overcast;
@@ -388,7 +386,6 @@ export default function createRender() {
     if (force || jump) {
       envTarget = envBake.full(cubeCam);
       if (sky.bakeAll) sky.bakeAll(renderer);
-      skyAgain = frames + 2;
     } else envTarget = envBake.start(cubeCam);
     scene.environment = dbg.has('noenvmap') ? null : envTarget.texture; // noenvmap — למדידה בלבד (tests/perf/gpu)
   }
