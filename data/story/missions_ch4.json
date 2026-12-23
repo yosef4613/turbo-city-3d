@@ -382,9 +382,9 @@
      "type": "race",
      "hint": "הגע ראשון אל התורן של \"הנשר\"",
      "route": [
-      {"x": 860, "z": 1160, "approx": true, "near": "marina", "label": "מצוף 1"},
+      {"x": 800, "z": 1262, "approx": true, "near": "marina", "label": "מצוף 1"},
       {"x": 640, "z": 1760, "approx": true, "near": "island_bridge", "label": "מצוף 2"},
-      {"x": 700, "z": 2150, "approx": true, "near": "island_bridge", "label": "מצוף 3 — מזרחית לאי"},
+      {"x": 748, "z": 2230, "approx": true, "near": "island_bridge", "label": "מצוף 3 — מזרחית לאי"},
       {"x": 560, "z": 2450, "approx": true, "near": "shipwreck_site", "label": "מצוף 4"},
       "shipwreck_site"
      ],

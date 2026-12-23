@@ -59,25 +59,25 @@ const to_boat = {
 
 // ================= m20.s1: מצופים אמיתיים, צוללנים בסירה, והזרם =================
 // הזרם זורם מצפון־מערב לקו הישר שבין המצופים: מי שמכוון מעט צפונה מהמצוף נדחף קדימה, ורואים את פסי הקצף
-const CURRENT = [[676, 2172], [628, 2268], [578, 2360], [532, 2446], [494, 2560], [460, 2662]];
+const CURRENT = [[737, 2246], [690, 2300], [640, 2356], [590, 2414], [545, 2482], [500, 2572], [462, 2662]];
 const race1 = {
   enter(M, s, st, E) {
     st.c4 = { t: 0, bt: 0 }; noYoni(E, M);
     E.weather('fog');
-    scoped(E, M, 'buoys', () => createBuoys(E, [[868, 1172], [650, 1752], [712, 2158], [571, 2456]].map(([x, z], i) => ({ x, z, h: i === 0 ? 1.2 : 0.4 + i * 0.3, s: 1.5 })), 'race-buoys'));
+    scoped(E, M, 'buoys', () => createBuoys(E, [[812, 1272], [650, 1752], [764, 2236], [571, 2456]].map(([x, z], i) => ({ x, z, h: i === 0 ? 1.2 : 0.4 + i * 0.3, s: 1.5 })), 'race-buoys'));
   },
   tick(M, s, st, E, dt) {
     const c = st.c4 || (st.c4 = { t: 0, bt: 0 }), p = E.pos();
     c.t += dt; sea(E, c, dt);
     const b = peekScope(M, 'buoys'); if (b) b.tick(c.t, dt);
     // כשהיריב של המרוץ עולה על קו הזינוק — הסירה שיצאה מהמזח היא הוא
-    if (st.rivals && st.rivals.length) { if (!c.one) { c.one = true; for (const v of [...M.npcs]) if (v !== st.rivals[0].vid) { V(E).despawn(v); M.npcs.splice(M.npcs.indexOf(v), 1); } } mmBoat(E, M); } else if (st.phase === 'gather') { const mm = mmBoat(E, M); if (mm) steerTo(E, mm, { x: 818, z: 1228 }, 4); }
-    if (!c.clear && near(p, { x: 700, z: 2150 }, 420)) { c.clear = true; E.weather('clear'); }
+    if (st.rivals && st.rivals.length) { if (!c.one) { c.one = true; for (const v of [...M.npcs]) if (v !== st.rivals[0].vid) { V(E).despawn(v); M.npcs.splice(M.npcs.indexOf(v), 1); } } mmBoat(E, M); } else if (st.phase === 'gather') { const mm = mmBoat(E, M); if (mm) steerTo(E, mm, { x: 788, z: 1250 }, 6); }
+    if (!c.clear && near(p, { x: 748, z: 2230 }, 420)) { c.clear = true; E.weather('clear'); }
     if (near(p, WRECK, 900)) { const d = dive(E, M); c.bt += dt; if (!d.ready && c.bt > 0.25) { c.bt = 0; d.buildStep(); } }
     const cur = scoped(E, M, 'current', () => createStream(E, CURRENT));
     cur.tick(dt);
     if (st.phase !== 'run') return;
-    if (!c.cue && near(p, { x: 700, z: 2150 }, 170)) { c.cue = true; if (s.cue) E.say(M, s.cue); }
+    if (!c.cue && near(p, { x: 748, z: 2230 }, 170)) { c.cue = true; if (s.cue) E.say(M, s.cue); }
     const q = p.vid ? cur.at(p.x, p.z) : null;
     if (q) {
       const v = V(E).get(p.vid), a = 2.7 * q.k * dt, along = fwdX(v.heading) * q.dx + fwdZ(v.heading) * q.dz;
