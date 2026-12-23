@@ -210,7 +210,7 @@ export default function create() {
     if (geoCache.has(key)) return; // כבר נבנה כאן (נדרש לפני שהגיע)
     const info = mkInfo(type);
     const glows = D.glows;
-    if (D.glowsEx) glows.ex = D.glowsEx;
+    if (D.glowsMore) glows.ex = D.glowsMore;
     const g = {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
       sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
@@ -266,7 +266,7 @@ export default function create() {
     return false;
   }
   function adoptCustom(d) {
-    const D = d.G, glows = D.glows; if (D.glowsEx) glows.ex = D.glowsEx;
+    const D = d.G, glows = D.glows; if (D.glowsMore) glows.ex = D.glowsMore;
     if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
     for (const v of list.values()) if (v.custom && v.vis && v.type + '|' + v.custom.key === d.key) redraw(v);
   }

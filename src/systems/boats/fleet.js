@@ -92,7 +92,7 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
   const pose = { y: 0, pitch: 0, roll: 0 };
   return {
     root,
-    // units — הסירות שצריכות תמונה: [{key, model, berth, color, custom, hidden}]. בונה סירה אחת בכל קריאה (בלי תקיעה)
+    // units — הסירות שצריכות תמונה: [{key, mdl, berth, color, custom, hidden}]. בונה סירה אחת בכל קריאה (בלי תקיעה)
     sync(units, all) {
       const keep = new Set(units.map((u) => u.key));
       slots.forEach((q, i) => { if (q && !keep.has(q.key)) { slots[i] = null; uP.value[i].y = -50; dirty = true; } });
@@ -102,12 +102,12 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
         const sig = u.color + JSON.stringify(u.custom);
         if (i >= 0 && slots[i].sig === sig) { if (slots[i].hidden !== !!u.hidden) { slots[i].hidden = !!u.hidden; shape = true; } continue; }
         if (made && !all) continue;
-        const G = call('vehicles', 'boatGeo', u.model.vtype, u.custom);
+        const G = call('vehicles', 'boatGeo', u.mdl.vtype, u.custom);
         if (!G) continue;
         made++;
         if (i < 0) { i = slots.findIndex((q) => !q); if (i < 0) i = slots.length; if (i >= MAX) continue; }
-        const f = thin(flat(G, u.color), TINY), p = berthPose(u.berth, u.model.len);
-        slots[i] = { key: u.key, sig, f, t: thin(f, SMALL), hidden: !!u.hidden, x: p.x, z: p.z, h: p.heading, L: u.model.len, B: u.model.beam, ph: u.berth.n * 1.7 + (u.berth.side > 0 ? 3 : 0), a: null, b: null };
+        const f = thin(flat(G, u.color), TINY), p = berthPose(u.berth, u.mdl.len);
+        slots[i] = { key: u.key, sig, f, t: thin(f, SMALL), hidden: !!u.hidden, x: p.x, z: p.z, h: p.heading, L: u.mdl.len, B: u.mdl.beam, ph: u.berth.n * 1.7 + (u.berth.side > 0 ? 3 : 0), a: null, b: null };
         dirty = true;
       }
       return { ready: units.every((u) => slots.some((q) => q && q.key === u.key)), made };

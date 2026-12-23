@@ -45,17 +45,17 @@ export function createDock(ctx, { call }) {
     return boxes(A);
   }
   function setJob(u, k) { // u — הסירה בעבודה (או null), k — כמה היא מורמת (מ')
-    const id = u ? u.key + u.model.id : '';
+    const id = u ? u.key + u.mdl.id : '';
     if (id !== key) {
       key = id;
       if (lift) { root.remove(lift, sparks); lift.geometry.dispose(); sparks.geometry.dispose(); lift = sparks = null; }
       if (u) {
-        const L = u.model.len, spec = call('vehicles', 'spec', u.model.vtype) || {}, dr = spec.draft || 0.5;
+        const L = u.mdl.len, spec = call('vehicles', 'spec', u.mdl.vtype) || {}, dr = spec.draft || 0.5;
         lift = new THREE.Mesh(buildLift(u.berth.w, L, dr), mat); lift.castShadow = lift.receiveShadow = true;
         const S = []; for (let i = 0; i < 9; i++) { const a = i * 2.4; S.push([Math.cos(a) * 0.12 * (1 + i % 3), Math.sin(a * 1.7) * 0.14 * (1 + i % 2), Math.sin(a) * 0.12, 0.028, 0.028, 0.028, '#fff']); }
         sparks = new THREE.Mesh(boxes(S), spark); sparks.visible = false;
         const p = berthPose(u.berth, L);
-        lift.position.set(p.x, 0, p.z); lift.rotation.y = -p.heading; sparks.position.set(p.x + u.model.beam * 0.42, 1, p.z + L * 0.42);
+        lift.position.set(p.x, 0, p.z); lift.rotation.y = -p.heading; sparks.position.set(p.x + u.mdl.beam * 0.42, 1, p.z + L * 0.42);
         root.add(lift, sparks);
       }
     }

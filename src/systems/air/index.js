@@ -42,12 +42,12 @@ export default function create() {
 
   // ---------- הכלים שלך בעולם ----------
   function hideCraft(id) { const v = live.get(id); if (v) { live.delete(id); C.despawn(v); } }
-  function showCraft(o) { const m = M.model(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) { live.set(o.id, vid); glow(o); } return vid; }
+  function showCraft(o) { const m = M.craft(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) { live.set(o.id, vid); glow(o); } return vid; }
   /** בתוך ההאנגר אין שמש: צבע הגוף מקבל מעט אור משלו (בלי אור חי), ובחוץ חוזר לרגיל */
   function glow(o) { const g = call('vehicles', 'object3d', live.get(o.id)), on = o.at === 'bay' ? 0.34 : 0; if (!g || !g.traverse) return; g.userData.airLit = on ? 1.5 : 0; const seen = new Set(); g.traverse((q) => { const m = q.material; if (!m || seen.has(m) || !m.emissive || m.transparent || m.map || /lamps|^air-(detail|rotor|tail|glass|parked)/.test(q.name)) return; /* פרטי הדגמים של r5-fly בחומר המשותף לכל הרכבים */ seen.add(m); if (m.vertexColors) m.emissive.setScalar(on * 0.16); else m.emissive.copy(m.color).multiplyScalar(on); }); }
   /** השחקן נשמר בתוך הכלי שלו (או לידו): המערכת של השחקן כבר החזירה אותו — מאמצים, ולא מציבים עוד אחד */
   function adopt(o, a) {
-    const t = C.typeOf(M.model(o.m)), used = new Set(live.values()), mine = call('player', 'vehicle');
+    const t = C.typeOf(M.craft(o.m)), used = new Set(live.values()), mine = call('player', 'vehicle');
     if (o.fly) { o.fly = false; const q = mine && !used.has(mine) && C.get(mine); if (q && q.type === t) { live.set(o.id, mine); C.look(mine, o); return true; } } // נשמר באוויר: 74 מחזירה אותו למנחת הקרוב
     if (typeof o.at !== 'object') return false;
     for (const v of call('vehicles', 'list', true) || []) { const id = v.id || v.vid || v, q = C.get(id); if (!q || q.type !== t || used.has(id) || Math.hypot(q.x - a.x, q.z - a.z) > 9) continue; live.set(o.id, id); C.look(id, o); return true; }
@@ -58,14 +58,14 @@ export default function create() {
     for (const o of M.list()) {
       const vid = live.get(o.id), v = vid && C.get(vid); if (vid && !v) { live.delete(o.id); continue; }
       if (vid && vid === mine) continue; const a = v || placeOf(o), d = Math.hypot(a.x - p.x, a.z - p.z), bay = o.at === 'bay' && !isMoving(o);
-      if (!vid && d < (bay ? BAY_SHOW : SHOW)) { if (!C.built(M.model(o.m))) { C.prepare([M.model(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > (bay ? BAY_HIDE : HIDE)) hideCraft(o.id);
+      if (!vid && d < (bay ? BAY_SHOW : SHOW)) { if (!C.built(M.craft(o.m))) { C.prepare([M.craft(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > (bay ? BAY_HIDE : HIDE)) hideCraft(o.id);
     }
     // המנחת בבית: המסוק שלך במקום מסוק הקישוט
     home = call('home', 'padInfo') || null; const h = !!(home && M.atHome()); if (h !== padHidden) { padHidden = h; call('home', 'padClear', h); }
   }
   /** יצאת מהכלי שלך: איפה הוא נשאר */
   function parked(o, v) {
-    const P = homePad(), m = M.model(o.m); o.dmg = Math.max(0, Math.min(1, v.damage || 0));
+    const P = homePad(), m = M.craft(o.m); o.dmg = Math.max(0, Math.min(1, v.damage || 0));
     if (P && m.home && Math.hypot(v.x - P.x, v.z - P.z) < 7) { if (!M.atHome() || M.atHome() === o) { o.at = 'home'; toast(`${m.name} חונה על המנחת בבית`, 'home'); return; } }
     if (inBox(v, AIR.hangar)) { o.at = 'bay'; return; }
     o.at = { x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2), h: +(v.heading || 0).toFixed(3) };
@@ -93,7 +93,7 @@ export default function create() {
 
   // ---------- קנייה, מכירה, מראה ----------
   function buy(mid, look = {}) {
-    const why = M.buyBlock(mid, money(), chapter()), m = M.model(mid); if (why) return { ok: false, reason: why };
+    const why = M.buyBlock(mid, money(), chapter()), m = M.craft(mid); if (why) return { ok: false, reason: why };
     let price = m.price; if (look.logo && look.logo !== 'turbo' && look.logo !== 'none') price += 0;
     if (!pay(price, 'buy:' + mid)) return { ok: false, reason: 'אין מספיק כסף' };
     const o = M.add(mid, look); ctx.emit('air:bought', { id: o.id, model: mid, price }); call('audio', 'play', 'coin', { volume: 0.7 }); return { ok: true, id: o.id, bay: o.bay + 1, price };
@@ -114,7 +114,7 @@ export default function create() {
   /** mode: 'lesson' | 'exam' | 'trial'; what — heli/plane, או מזהה דגם לטיסת ניסיון */
   function start(mode, what, lk = {}) {
     const b = busyWhy(); if (b) return { ok: false, reason: b };
-    const m = mode === 'trial' ? M.model(what) : trainer(what), kind = m && m.kind; if (!m) return { ok: false, reason: 'אין כלי כזה' }; if (!C.ready(m)) return { ok: false, reason: 'הכלי בטיפול. חוזר לטיסות בקרוב' };
+    const m = mode === 'trial' ? M.craft(what) : trainer(what), kind = m && m.kind; if (!m) return { ok: false, reason: 'אין כלי כזה' }; if (!C.ready(m)) return { ok: false, reason: 'הכלי בטיפול. חוזר לטיסות בקרוב' };
     const lid = Object.keys(cfg.licenses).find((k) => cfg.licenses[k].kind === kind), L = cfg.licenses[lid];
     if (mode === 'exam') { const w = M.examBlock(lid); if (w) return { ok: false, reason: w }; if (!M.paid(lid)) { if (money() < L.fee) return { ok: false, reason: `אגרת המבחן ${ils(L.fee)}. אין מספיק כסף` }; pay(L.fee, 'exam:' + lid); M.setPaid(lid); } }
     const course = mode === 'trial' ? null : buildCourse(cfg, mode === 'exam' ? 'courses' : 'lessons', kind, { runway: runway(), ground: G }), at = course ? course.start : kind === 'heli' ? { x: AIR.pads[1].x, z: AIR.pads[1].z, h: 0 } : buildCourse(cfg, 'lessons', 'plane', { runway: runway() }).start;
@@ -124,10 +124,10 @@ export default function create() {
   function board_(s) { // אחרי ההחשכה: יוצאים מהאולם, הכלי מוכן, ויוסף בפנים
     const R = call('city', 'rooms'); if (R && R.inside && R.inside()) R.exit('south');
     if (call('player', 'mode') === 'drive') call('player', 'exit');
-    s.vid = C.spawn(M.model(s.model), s.at, s.look, { session: true }); if (!s.vid) { stop('הכלי לא זמין עכשיו'); return; }
+    s.vid = C.spawn(M.craft(s.model), s.at, s.look, { session: true }); if (!s.vid) { stop('הכלי לא זמין עכשיו'); return; }
     call('player', 'teleport', s.at.x + 2.5, s.at.z, s.at.h); if (C.enter(s.vid) !== true || call('player', 'vehicle') !== s.vid) { stop('אי אפשר לעלות עכשיו'); return; } s.phase = 'fly'; s.dmg0 = (C.pose(s.vid) || {}).dmg || 0;
     if (s.course) { if (!rings) rings = createRings((o) => call('render', 'add', o), (o) => call('render', 'remove', o)); rings.show(s.course.steps, G); if (!bar) bar = createBar(); target(s); say(s, s.mode === 'exam' ? 'המבחן התחיל. אני לא מתערב, רק יושב לידך. בהצלחה!' : 'שיעור ראשון. לאט ובעדינות, אני כאן לידך.'); }
-    else { if (!bar) bar = createBar(); say(s, `טיסת ניסיון ב"${M.model(s.model).name}". שלוש דקות, ואז חוזרים. ליהנות!`); }
+    else { if (!bar) bar = createBar(); say(s, `טיסת ניסיון ב"${M.craft(s.model).name}". שלוש דקות, ואז חוזרים. ליהנות!`); }
     setTimeout(() => call('ui', 'fade', false, 450), 350);
   }
   /** שורה מדוברת: יש הקלטה — נשמעת (audio מציג את הכתובית), אין — כתובית לזמן קריאה */
@@ -145,11 +145,11 @@ export default function create() {
       if (s.ok) { M.setBest(s.kind, s.run.t, s.run.stars); M.setPaid(s.lid, false); if (M.grant(s.lid, { at: Math.round(ctx.clock.t), stars: s.run.stars })) { granted(s.lid); showCertificate({ name: cfg.licenses[s.lid].name, stars: s.run.stars, time: s.run.t }); call('audio', 'play', 'cheer', { volume: 0.7 }); } }
       else { toast(`המבחן לא עבר. ${s.why}`, 'info', 6500); retry = { t: 1.4, mode: 'exam', kind: s.kind }; }
     } else if (s.mode === 'lesson') { if (s.ok) { M.setLesson(s.kind); toast('השיעור הושלם. אפשר לגשת למבחן העיוני, במחשב שבכיתה', 'trophy', 6500); } else if (s.why) toast(s.why, 'info', 5000); }
-    else toast(`אז מה דעתך על "${M.model(s.model).name}"? הוא מחכה באולם`, 'info', 5200);
+    else toast(`אז מה דעתך על "${M.craft(s.model).name}"? הוא מחכה באולם`, 'info', 5200);
   }
   function sesStep(dt) {
     const s = ses; s.t += dt; s.pt += dt;
-    if (s.phase === 'enter') { if (s.pt > 0.32 && (C.built(M.model(s.model)) || s.pt > 12)) board_(s); return; }
+    if (s.phase === 'enter') { if (s.pt > 0.32 && (C.built(M.craft(s.model)) || s.pt > 12)) board_(s); return; }
     if (s.phase === 'end') { if (!s.faded && s.pt > (s.ok ? 1.6 : 1.1)) { s.faded = true; s.ft = 0; call('ui', 'fade', true, 350); } if (s.faded && (s.ft += dt) > 0.45) finish(s); return; }
     const p = C.pose(s.vid); if (!p) { stop('הכלי נפגע'); return; }
     if (!Number.isFinite(p.vy)) p.vy = s.py != null ? (p.y - s.py) / Math.max(dt, 1e-3) : 0; s.py = p.y; if (!p.ground) s.air = true;
@@ -168,7 +168,7 @@ export default function create() {
   // ---------- בחוץ: F ליד כלי, לוח ההאנגר, המנחת בבית ----------
   const BOARD = { x: AIR.hangar.x0 + 3, z: AIR.hangar.z1 + 1.5 };
   function craftMenu(o) {
-    const m = M.model(o.m), opts = []; const can = (r) => { if (r && !r.ok) toast(r.reason, 'info'); };
+    const m = M.craft(o.m), opts = []; const can = (r) => { if (r && !r.ok) toast(r.reason, 'info'); };
     if (o.at !== 'bay') opts.push({ label: 'להחזיר להאנגר' + (onApron(o) ? '' : ' · ' + ils(cfg.fees.fetch)), run: () => (onApron(o) && live.get(o.id) ? pushIn(o) : can(bring(o.id, 'bay'))) }); else opts.push({ label: 'להוציא לרחבה', run: () => pullOut(o) });
     if (m.home && o.at !== 'home') opts.push({ label: 'לשלוח למנחת בבית · ' + ils(cfg.fees.fetch), run: () => { const r = bring(o.id, 'home'); if (r.ok) toast(`${m.name} מחכה על המנחת בבית`, 'home'); else can(r); } });
     opts.push({ label: 'צבע וסמל', run: () => paintPanel(o) }); opts.push({ label: `למכור · ${ils(M.sellPrice(o.id))}`, run: () => ask(`למכור את "${m.name}" ב-${ils(M.sellPrice(o.id))}?`, [{ label: 'כן, למכור', run: () => { const r = sell(o.id); if (r.ok) toast(`"${m.name}" נמכר. קיבלת ${ils(r.price)}`, 'coin'); else can(r); } }]) });
@@ -176,7 +176,7 @@ export default function create() {
   }
   function hangarMenu() {
     const L = M.list(); if (!L.length) { ask('ההאנגר ריק. באולם המכירה מחכים מסוקים ומטוסים', [workOpt(), { label: 'לסמן את האולם במפה', run: () => call('ui', 'setGps', { x: AIR.doorN.x, z: AIR.doorN.z - 4, label: 'טורבו אוויר' }) }].filter(Boolean)); return; }
-    ask('ההאנגר שלך', [workOpt()].filter(Boolean).concat(L.map((o) => ({ label: `${o.bay + 1} · ${M.model(o.m).name} · ${o.at === 'bay' ? 'בהאנגר' : o.at === 'home' ? 'במנחת בבית' : onApron(o) ? 'ברחבה' : 'חונה בעיר'}`, run: () => craftMenu(o) }))));
+    ask('ההאנגר שלך', [workOpt()].filter(Boolean).concat(L.map((o) => ({ label: `${o.bay + 1} · ${M.craft(o.m).name} · ${o.at === 'bay' ? 'בהאנגר' : o.at === 'home' ? 'במנחת בבית' : onApron(o) ? 'ברחבה' : 'חונה בעיר'}`, run: () => craftMenu(o) }))));
   }
   // עבודות האוויר: על לוח ההאנגר ובטלפון
   const workOpt = () => (M.has('LIC-14') || M.has('LIC-16') ? { label: jobs.active() ? 'לבטל את עבודת האוויר' : 'עבודות אוויר', run: () => (jobs.active() ? jobs.cancel() : workMenu()) } : null);
@@ -187,7 +187,7 @@ export default function create() {
   const statsOf = (m) => [{ name: 'מהירות', v: Math.min(1, m.kmh / 640), text: m.kmh + ' קמ"ש' }, { name: 'טיפוס', v: Math.min(1, m.climb / 16), text: m.climb + ' מ\' לשנייה' }, { name: 'טווח', v: Math.min(1, m.range / 2600), text: m.range + ' ק"מ' }, { name: 'מושבים', v: Math.min(1, m.seats / 9), text: m.seats + ' מקומות' }];
   /** מסך הכלי. באולם (room) — קנייה וטיסת ניסיון; onLook מצייר את הצבע על הכלי האמיתי */
   function modelPanel(mid, { onLook, onClose, onTrial, onBuy, look: lk } = {}) {
-    const m = M.model(mid); if (!m) return null; const v = { color: m.color, accent: m.accent, logo: 'turbo', ...lk }; let P = null;
+    const m = M.craft(mid); if (!m) return null; const v = { color: m.color, accent: m.accent, logo: 'turbo', ...lk }; let P = null;
     const rows = () => { const why = M.buyBlock(mid, money(), chapter()), L = cfg.licenses[m.lic]; return norm([...lookRows(v), { id: 'buy', kind: 'button', primary: true, label: 'לקנות', note: ils(m.price), off: why ? (why === 'אין מספיק כסף' ? `${ils(m.price)} · חסרים ${ils(m.price - money())}` : why) : null }, { id: 'trial', kind: 'button', label: 'טיסת ניסיון עם אורי', note: 'חינם · 3 דקות', off: C.ready(m) ? null : 'בטיפול' }, { id: 'lic', kind: 'button', label: `רישיון ${L.name}`, note: M.has(m.lic) ? 'יש לך ✓' : 'לומדים כאן, בכיתה' }]); };
     P = openPanel({
       title: m.title, sub: m.class + ' · טורבו אוויר', desc: m.desc, stats: statsOf(m), rows: rows(), foot: '↑ ↓ לעבור · ← → לבחור · F לאשר · E לסגור',
@@ -200,7 +200,7 @@ export default function create() {
     }); return P;
   }
   function paintPanel(o) {
-    const m = M.model(o.m), v = { color: o.color, accent: o.accent, logo: o.logo }, vid = live.get(o.id); call('player', 'setControlEnabled', false);
+    const m = M.craft(o.m), v = { color: o.color, accent: o.accent, logo: o.logo }, vid = live.get(o.id); call('player', 'setControlEnabled', false);
     const btn = () => { const p = M.lookPrice(o, v); return { id: 'ok', kind: 'button', primary: true, label: 'לצבוע', note: p ? ils(p) : 'אין שינוי', off: p ? (money() < p ? `${ils(p)} · אין מספיק כסף` : null) : 'בוחרים צבע או סמל' }; };
     const P = openPanel({ title: `"${m.name}"`, sub: 'ההאנגר · צבע וסמל', desc: `צבע חדש ${ils(cfg.fees.paint)}, סמל חדש ${ils(cfg.fees.logo)}.`, rows: norm([...lookRows(v), btn()]), onOff: (t) => toast(t, 'info'),
       onChange(id, val) { v[id] = val; if (vid) C.look(vid, v); const r = P.row('ok'); Object.assign(r, btn()); },
@@ -211,16 +211,16 @@ export default function create() {
   function outside(p) {
     if (menu || board || ses || call('player', 'mode') !== 'foot' || call('city', 'rooms') && call('city', 'rooms').inside() || call('ui', 'isOpen')) { prompt(null); return; }
     let best = null, bd = 1e9, text = '', sub = '', run = null;
-    for (const o of M.list()) { const v = live.get(o.id) && C.get(live.get(o.id)); if (!v || isMoving(o)) continue; const m = M.model(o.m), d = Math.hypot(v.x - p.x, v.z - p.z) - Math.min(m.L, m.span) * 0.33; if (d < 3.2 && d < bd) { bd = d; best = o; } }
-    if (best) { const m = M.model(best.m), f = M.canFly(best); text = best.at === 'bay' ? `להוציא את "${m.name}" לרחבה` : `"${m.name}": האנגר, צבע ומכירה`; sub = best.at === 'bay' ? 'הגורר מוציא אותו, ואז עולים' : f === true ? 'E — לעלות ולטוס' : f; run = best.at === 'bay' ? () => pullOut(best) : () => craftMenu(best); }
+    for (const o of M.list()) { const v = live.get(o.id) && C.get(live.get(o.id)); if (!v || isMoving(o)) continue; const m = M.craft(o.m), d = Math.hypot(v.x - p.x, v.z - p.z) - Math.min(m.L, m.span) * 0.33; if (d < 3.2 && d < bd) { bd = d; best = o; } }
+    if (best) { const m = M.craft(best.m), f = M.canFly(best); text = best.at === 'bay' ? `להוציא את "${m.name}" לרחבה` : `"${m.name}": האנגר, צבע ומכירה`; sub = best.at === 'bay' ? 'הגורר מוציא אותו, ואז עולים' : f === true ? 'E — לעלות ולטוס' : f; run = best.at === 'bay' ? () => pullOut(best) : () => craftMenu(best); }
     else if (Math.hypot(p.x - BOARD.x, p.z - BOARD.z) < 3) { text = 'לוח ההאנגר'; sub = M.count() ? `${M.count()} כלים מתוך ${AIR.bays.length} מקומות` : 'ריק בינתיים'; run = hangarMenu; }
-    else { const H = homePad(); if (H && !M.atHome() && Math.hypot(p.x - H.x, p.z - H.z) < 7.5) { const list = M.list().filter((o) => M.homeOk(o.id)); text = 'המנחת בבית'; sub = list.length ? 'להזמין לכאן את המסוק שלך' : 'מסוק משלך קונים ב"טורבו אוויר", בשדה התעופה'; run = () => (list.length ? ask('איזה מסוק להביא למנחת?', list.map((o) => ({ label: `${M.model(o.m).name} · ${ils(cfg.fees.fetch)}`, run: () => { const r = bring(o.id, 'home'); toast(r.ok ? 'המסוק על המנחת' : r.reason, r.ok ? 'home' : 'info'); } }))) : call('ui', 'setGps', { x: AIR.doorN.x, z: AIR.doorN.z - 4, label: 'טורבו אוויר' })); } }
+    else { const H = homePad(); if (H && !M.atHome() && Math.hypot(p.x - H.x, p.z - H.z) < 7.5) { const list = M.list().filter((o) => M.homeOk(o.id)); text = 'המנחת בבית'; sub = list.length ? 'להזמין לכאן את המסוק שלך' : 'מסוק משלך קונים ב"טורבו אוויר", בשדה התעופה'; run = () => (list.length ? ask('איזה מסוק להביא למנחת?', list.map((o) => ({ label: `${M.craft(o.m).name} · ${ils(cfg.fees.fetch)}`, run: () => { const r = bring(o.id, 'home'); toast(r.ok ? 'המסוק על המנחת' : r.reason, r.ok ? 'home' : 'info'); } }))) : call('ui', 'setGps', { x: AIR.doorN.x, z: AIR.doorN.z - 4, label: 'טורבו אוויר' })); } }
     if (!run) { prompt(null); return; } prompt({ keys: ['F'], text, sub }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); run(); }
   }
 
   const api = {
-    config: () => cfg, plan: () => AIR, catalog: () => (cfg ? cfg.models.map((m) => ({ ...m, ready: C.ready(m), block: M.buyBlock(m.id, money(), chapter()), has: M.has(m.lic) })) : []), model: (id) => (M ? M.model(id) : null),
-    owned: () => (M ? M.list().map((o) => ({ ...o, name: M.model(o.m).name, kind: M.model(o.m).kind, vid: live.get(o.id) || null, sell: M.sellPrice(o.id) })) : []),
+    config: () => cfg, plan: () => AIR, catalog: () => (cfg ? cfg.models.map((m) => ({ ...m, ready: C.ready(m), block: M.buyBlock(m.id, money(), chapter()), has: M.has(m.lic) })) : []), model: (id) => (M ? M.craft(id) : null),
+    owned: () => (M ? M.list().map((o) => ({ ...o, name: M.craft(o.m).name, kind: M.craft(o.m).kind, vid: live.get(o.id) || null, sell: M.sellPrice(o.id) })) : []),
     buy, sell, look, bring, pullOut: (id) => { const o = M.byId(id); return o ? pullOut(o) : false; }, pushIn: (id) => { const o = M.byId(id); return o ? pushIn(o) : false; },
     licenses: () => (M ? M.licenses() : {}), license: (id) => (M ? M.licInfo(id) : null), examBlock: (l) => M.examBlock(l), quizPassed(l) { M.setQuiz(l); ctx.emit('air:quiz', { id: l }); return true; }, quizOk: (l) => M.quizOk(l), paid: (l) => M.paid(l), lessonDone: (k) => M.lessonDone(k), best: (k) => M.best(k),
     /** מותר להמריא? vid או type. true, או הסיבה בטקסט קצר (מכונה 74 שואלת לפני המראה) */
