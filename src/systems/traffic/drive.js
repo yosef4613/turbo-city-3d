@@ -627,6 +627,17 @@ export function createDriver(env) {
           if (r < base - 1) considerLead(base - r - m.len / 2 - front, m.v, m, 'merge');
         }
       }
+      // באמצע החלפת נתיב: עד שיצאתי לגמרי מהנתיב הקודם — מי שעומד בו לפניי (אוטובוס בתחנה) עדיין בדרך שלי
+      if (depth === 0 && a.ghost && a.ghost.cars && ln.kind === 'road') {
+        const sep = Math.abs((a.ghost.off || 0) - (ln.off || 0)) || 3.5, gc = a.ghost.cars;
+        for (let i = 0; i < gc.length; i++) {
+          const c = gc[i], rel = c.s - a.s;
+          if (c === a || rel < 0.5) continue;
+          if (rel > 40) break;
+          if (sep - Math.abs(a.d || 0) < (a.wid + (c.wid || 1.9)) / 2 + 0.3) { const g = rel - c.len / 2 - front; if (g > 2) considerLead(g - 0.8, c.v, c, 'side'); else a.ovCreep = true; }
+          break;
+        }
+      }
       // רכבים בנתיב השכן שסוטים לתוך הנתיב שלי (משאית בפנייה, אוטובוס בתחנה)
       if (depth === 0 && ln.kind === 'road') {
         for (let si = 0; si < 2; si++) { const side = si ? ln.right : ln.left; // בלי מערך חדש בכל צעד (אותו סדר: שמאל, ימין)
