@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { createGB } from './geo.js';
 import { RAIL, railPath } from '../../shared/rail.js';
-import { DOOR_W, createTrainAtlas, buildTrainCar, prepSigns, setSigns, buildLoco, buildWagon, buildContainer } from './train_mesh.js';
+import { DOOR_W, createTrainAtlas, buildTrainCar, prepSigns, setSigns, buildLoco, buildWagon } from './train_mesh.js';
 
 const STEP_S = 1 / 60;
 const PLAT_UP = 0.95;     // הרציף מעל ראש המסילה (כמו city/rail.js)
@@ -269,7 +269,7 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
     }
     if (freight) freight.near(x, z, r, out);
   }
-  const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, stdMat, skin: atlas.mat }) : null;
+  const freight = R.freight && Array.isArray(R.freight.pts) && (R.freight.terminals || []).length >= 2 ? createFreight({ ctx, R, group, farReg, skin: atlas.mat }) : null;
   const update0 = update, place0 = place;
   function updateAll(dt, focus) { update0(dt, focus); if (freight) freight.update(dt, focus); }
   function placeAll(alpha) { place0(alpha); if (freight) freight.place(alpha); }
@@ -338,11 +338,11 @@ function createHazard(ctx, P) {
   return { gap };
 }
 
-// ---------- רכבת המשא: קטר דיזל ו-5 קרונות מכולות, הלוך וחזור בין המסופים; בכל עצירה העגורן מעביר מכולה ----------
-// (העגורן עצמו מצויר ב-city/rail.js — FR_CRANE: קורה ב-15 מ' מעל ראש המסילה; כאן העגלה, הכבלים, התופסן והמכולה)
-const FR = { h: 15, stackLat: 12.4, vmax: 8, dwell: 36, wagons: 5, wagonL: 13.6, locoL: 17.5, gap: 0.9, rigNear: 200 };
-// rigNear — עגלת העגורן, התופסן והמכולות שלו מוצגים רק כשהשחקן במרחק ≤ 200 מ' (מעבר לזה — כמה פיקסלים; קריאת ציור לכל עגורן)
-function createFreight({ ctx, R, group, farReg, stdMat, skin }) {
+// ---------- רכבת המשא: קטר דיזל ו-5 קרונות, הלוך וחזור בין מסוף הנמל למסוף המטען האווירי ----------
+// (r5-port) ארבעת הקרונות הראשונים מחזיקים מכולות מהפנקס של הנמל (systems/port: אותה מכולה, צבע ומספר) — שם מציירים אותן,
+// ושם מחליטים מתי הקרון הבא זז אל מתחת לעגורן ומתי יוצאים (setControl). הקרון האחרון נושא מכולה קבועה.
+const FR = { vmax: 8, dwell: 36, wagons: 5, live: 4, wagonL: 13.6, locoL: 17.5, gap: 0.9, deck: 1.33 };
+function createFreight({ ctx, R, group, farReg, skin }) {
   const F = R.freight;
   const P = railPath(F);
   const terms = F.terminals.slice().sort((a, b) => a.s - b.s);
@@ -353,128 +353,44 @@ function createFreight({ ctx, R, group, farReg, stdMat, skin }) {
   for (let i = 0; i < FR.wagons; i++) units.push({ k: 'wagon', L: FR.wagonL, i });
   let acc = 0;
   for (const u of units) { u.off = acc + u.L / 2; acc += u.L + FR.gap; }
-  // עצירה: מרכז הקרון השלישי מתחת לעגורן (s של המסוף)
-  const craneUnit = units[3];
-  const stopS = (t) => t.s + craneUnit.off; // הקצה הגבוה של הרכבת
+  const stopS = (t, i = 0) => t.s + units[i + 1].off; // הקצה הגבוה של הרכבת, כשקרון i מתחת לעגורן
   const conts = ['#C0392B', '#2471A3', '#1E8449', '#D68910', '#7D3C98'];
-  const mat = stdMat({ roughness: 0.55, metalness: 0.2 });
-  // הקטר והקרונות (train_mesh.js, החומר של רכבת הנוסעים): רשת אחת לכל יחידה, המכולה בתוכה; רק בקרון שמתחת לעגורן המכולה
-  // נפרדת (נטענת ונפרקת)
-  const CRANE_I = 2; // units[3]
+  // הקטר והקרונות (train_mesh.js, החומר של רכבת הנוסעים): רשת אחת לכל יחידה
   function locoMesh(L) {
     const q = buildLoco(L), m = new THREE.Mesh(q.geo, skin); m.castShadow = true;
     const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = q.far; return grp;
   }
   function wagonMesh(L, i) {
-    const col = conts[i % conts.length], q = buildWagon(L, col), split = i === CRANE_I;
-    const m = new THREE.Mesh(q.mk(false, !split), skin); m.castShadow = true;
-    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = q.full();
-    if (split) {
-      const c = new THREE.Mesh(buildContainer(col), skin); c.castShadow = true;
-      grp.add(c); grp.userData.cont = c; grp.userData.farParts2 = q.empty(); // למרחק: עם מכולה / ריק
-    }
+    const q = buildWagon(L, conts[i % conts.length]), fixed = i >= FR.live;
+    const m = new THREE.Mesh(q.mk(false, fixed), skin); m.castShadow = true;
+    const grp = new THREE.Group(); grp.add(m); grp.userData.farParts = fixed ? q.full() : q.empty();
     return grp;
   }
   const meshes = units.map((u) => { const m = u.k === 'loco' ? locoMesh(u.L) : wagonMesh(u.L, u.i); m.name = 'freight-' + u.k + (u.i ?? ''); group.add(m); farReg(m); return m; });
-  // הקרון שמתחת לעגורן: ריק כשמגיעים לנמל (טוענים), מלא כשמגיעים לשדה התעופה (פורקים)
-  const craneWagon = meshes[3];
-  // העגלה של כל עגורן: עגלה, כבל, תופסן, מכולה מוחזקת ומכולה שהונחה (על הרציף בשדה התעופה / בערימה בנמל) —
-  // רשת אחת לכל עגורן (קריאת ציור אחת במקום חמש; שער m01). הקודקודים (~200) נכתבים מחדש רק כשהמצב משתנה.
-  const partGeo = (fn, rot) => { const gb = createGB(); fn(gb); const g = gb.build(); if (rot) g.rotateY(Math.PI / 2); return g; };
-  const cranes = terms.map((t) => {
-    const parts = [
-      partGeo((b) => { b.box(0, 0, 0, 3.2, 1.4, 3.0, '#C79A16'); b.box(0, -0.9, 0, 2.6, 0.4, 2.6, '#3A3F44'); }), // עגלה
-      partGeo((b) => b.box(0, -0.5, 0, 0.06, 1, 0.06, '#202428')),                                              // כבל
-      partGeo((b) => b.box(0, 0, 0, 2.5, 0.35, 12.2, '#E3B11F'), true),                                         // תופסן
-    ];
-    const cont = partGeo((b) => b.box(0, -1.3, 0, 2.44, 2.59, 12.19, t.id === 'fr_port' ? '#1E8449' : '#C0392B'), true);
-    parts.push(cont, cont); // מוחזקת, שהונחה
-    const base = parts.map((g) => g.attributes.position.array);
-    const cat = (k) => { const n = parts.reduce((m, g) => m + g.attributes[k].array.length, 0), out = new Float32Array(n); let o = 0; for (const g of parts) { out.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } return out; };
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(cat('position'), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(cat('normal'), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(cat('color'), 3));
-    const rig = new THREE.Mesh(geo, mat); rig.castShadow = true;
-    rig.name = 'freight-crane-' + t.id;
-    const a = P.at(t.s, {});
-    const sgn = t.stack || 1;
-    const ang = Math.atan2(a.tz, a.tx), ytop = t.y + FR.h - 0.6;
-    rig.position.set(a.x, ytop, a.z); rig.rotation.y = -ang;
-    group.add(rig);
-    // לרוחב (לצד הערימה) במערכת של העגורן
-    const lat = new THREE.Vector3(-a.tz * sgn, 0, a.tx * sgn).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-    return { t, rig, geo, base, a, nx: -a.tz * sgn, nz: a.tx * sgn, lx: lat.x, lz: lat.z, lat: 0, hang: 2, carry: false, placedVis: t.id === 'fr_port', pl: [0, 0, 0], phase: 0 };
-  });
-  function writeRig(c) {
-    const pos = c.geo.attributes.position.array;
-    let o = 0;
-    const put = (src, ox, oy, oz, sy, show) => {
-      for (let i = 0; i < src.length; i += 3) {
-        if (show) { pos[o] = src[i] + ox; pos[o + 1] = src[i + 1] * sy + oy; pos[o + 2] = src[i + 2] + oz; } else { pos[o] = ox; pos[o + 1] = oy; pos[o + 2] = oz; }
-        o += 3;
-      }
-    };
-    const x = c.lx * c.lat, z = c.lz * c.lat;
-    put(c.base[0], x, 0, z, 1, true);
-    put(c.base[1], x, -1.1, z, c.hang + 0.1, true);
-    put(c.base[2], x, -1.2 - c.hang, z, 1, true);
-    put(c.base[3], x, -1.4 - c.hang, z, 1, c.carry);
-    put(c.base[4], c.pl[0], c.pl[1], c.pl[2], 1, c.placedVis);
-    c.geo.attributes.position.needsUpdate = true;
-  }
-  function setPlaced(c, v) { v = !!v; if (v !== c.placedVis) { c.placedVis = v; writeRig(c); } }
   const hz = createHazard(ctx, P);
-  const T = { s: stopS(A), v: 0, dir: 1, dwell: FR.dwell, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
-  craneWagon.userData.cont.visible = false; // מתחיל בנמל, ריק
-  function craneSet(c, lat, hang, carry) {
-    c.lat = lat; c.hang = hang; c.carry = !!carry;
-    writeRig(c);
-  }
-  // מצב מנוחה: העגלה מעל הערימה, התופסן למעלה; המכולה שהונחה — על הערימה/הרציף (בגובה המקורי: +1.3 למרכז הגאומטריה)
-  for (const c of cranes) {
-    const y0 = c.t.y, py = (c.t.id === 'fr_port' ? y0 - 0.3 : y0 + 1.0) + 1.3;
-    c.pl = [c.lx * FR.stackLat, py - c.rig.position.y, c.lz * FR.stackLat];
-    craneSet(c, FR.stackLat, 2, false);
-    // גבול לחיתוך: כל טווח התנועה (מהמסילה עד הערימה, ומהעגלה עד הקרקע)
-    c.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(c.lx * FR.stackLat / 2, -FR.h / 2, c.lz * FR.stackLat / 2), FR.stackLat / 2 + FR.h / 2 + 8);
-  }
-  // לוח זמנים של העגורן בעצירה (שנ' מתחילת העצירה): [t, lat, hang, carry]
-  const deckH = (c) => c.t.y + FR.h - 0.6 - 1.2 - (c.t.y + 1.33 + 2.59 + 0.2); // מהעגלה עד ראש המכולה על הקרון
-  function craneAnim(c, tt, load) {
-    const hw = deckH(c), hs = hw + (c.t.id === 'fr_port' ? 1.0 : -0.2);
-    const K = load // נמל: מהערימה לקרון; שדה התעופה: מהקרון לרציף
-      ? [[0, FR.stackLat, 2, 0], [4, FR.stackLat, hs, 0], [6, FR.stackLat, hs, 1], [10, FR.stackLat, 2, 1], [16, 0, 2, 1], [20, 0, hw, 1], [22, 0, hw, 0], [26, 0, 2, 0], [32, FR.stackLat, 2, 0]]
-      : [[0, FR.stackLat, 2, 0], [6, 0, 2, 0], [10, 0, hw, 0], [12, 0, hw, 1], [16, 0, 2, 1], [22, FR.stackLat, 2, 1], [26, FR.stackLat, hs, 1], [28, FR.stackLat, hs, 0], [32, FR.stackLat, 2, 0]];
-    let i = 0; while (i < K.length - 1 && K[i + 1][0] <= tt) i++;
-    const a = K[i], b = K[Math.min(K.length - 1, i + 1)], f = b[0] > a[0] ? Math.max(0, Math.min(1, (tt - a[0]) / (b[0] - a[0]))) : 0, e = f * f * (3 - 2 * f);
-    const carry = a[3];
-    craneSet(c, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, carry);
-    return i; // שלב
+  const T = { s: stopS(A, 2), v: 0, dir: 1, dwell: 0.01, wait: 0, at: A, trips: 0, moved: 0 }; // מתחילה בנמל, בטעינה
+  let ctl = null;
+  const aligned = (i) => !!T.at && T.v === 0 && Math.abs(T.s - stopS(T.at, i)) < 0.05;
+  function depart() {
+    ctx.emit('transit:departed', { kind: 'freight', line: 'freight', stop: T.at.id });
+    T.dir = T.at === A ? 1 : -1; T.at = null; T.wait = 0;
   }
   function update(dt, focus) {
-    if (focus) for (const c of cranes) c.rig.visible = (c.a.x - focus.x) ** 2 + (c.a.z - focus.z) ** 2 < FR.rigNear * FR.rigNear;
-    if (T.dwell > 0) {
-      const c = cranes.find((q) => q.t === T.at);
-      const tt = FR.dwell - T.dwell;
-      T.dwell -= dt;
-      if (c) {
-        const load = c.t.id === 'fr_port';
-        const ph = craneAnim(c, tt, load);
-        // החלפות: בנמל — המכולה מהערימה עוברת לתופסן ואז לקרון; בשדה התעופה — מהקרון לתופסן ואז לרציף
-        if (load) { if (ph >= 2) setPlaced(c, false); if (ph >= 6) craneWagon.userData.cont.visible = true; }
-        else { if (ph >= 3) craneWagon.userData.cont.visible = false; if (ph >= 7) setPlaced(c, true); }
-      }
-      if (T.dwell <= 0) {
-        if (c) craneSet(c, FR.stackLat, 2, false);
-        // המכולה שהונחה בשדה התעופה "נאספת" (משאית) כשהרכבת יוצאת; בנמל — מכולה חדשה מחכה
-        for (const q of cranes) setPlaced(q, q.t.id === 'fr_port' ? T.at === B || q.placedVis : q.placedVis && T.at !== q.t);
-        ctx.emit('transit:departed', { kind: 'freight', line: 'freight', stop: T.at.id });
-        T.dir = T.at === A ? 1 : -1; T.at = null;
-      }
+    if (T.at) {
+      T.wait += dt;
+      const k = ctl ? ctl.station(T.at === A, T.wait) : T.wait < FR.dwell ? 0 : -1;
+      if (k < 0) { if (T.wait > 6) depart(); return; }
+      // קידום איטי: הקרון הבא אל מתחת לעגורן
+      const d = stopS(T.at, k) - T.s, ad = Math.abs(d);
+      if (ad < 0.03) { T.s += d; T.v = 0; return; }
+      const gap = hz.gap(T, d > 0 ? T.s : T.s - len, Math.sign(d), 0, focus, dt);
+      const vt = Math.min(1.5, Math.sqrt(2 * 0.3 * ad) + 0.03, gap);
+      T.v += Math.max(-1.2 * dt, Math.min(0.4 * dt, vt - T.v));
+      const st = Math.min(ad, Math.max(0, T.v) * dt);
+      T.s += Math.sign(d) * st; T.moved += st;
       return;
     }
-    const target = T.dir > 0 ? stopS(B) : stopS(A);
+    const target = stopS(T.dir > 0 ? B : A);
     const dist = Math.abs(target - T.s);
     const gap = hz.gap(T, T.dir > 0 ? T.s : T.s - len, T.dir, 0, focus, dt);
     const vt = Math.min(FR.vmax, Math.sqrt(2 * 0.5 * Math.max(0, dist - 0.3)) + 0.25, gap);
@@ -482,15 +398,13 @@ function createFreight({ ctx, R, group, farReg, stdMat, skin }) {
     const ds = T.dir * T.v * dt;
     T.s += ds; T.moved += Math.abs(ds);
     if (dist < 0.5 && T.v < 0.6) {
-      T.s = target; T.v = 0; T.at = T.dir > 0 ? B : A; T.dwell = FR.dwell; T.trips++;
+      T.s = target; T.v = 0; T.at = T.dir > 0 ? B : A; T.wait = 0; T.trips++;
       ctx.emit('transit:arrived', { kind: 'freight', line: 'freight', stop: T.at.id, name: T.at.name, x: T.at.x, z: T.at.z });
     }
   }
   const ta = {}, tb = {};
   function place(alpha) {
-    const cw = craneWagon.userData;
-    if (cw.farId2 >= 0) cw.farId = cw.cont.visible ? cw.farId1 : cw.farId2;
-    const sNow = T.s + (T.dwell > 0 ? 0 : T.dir * T.v * alpha * STEP_S);
+    const sNow = T.s + (T.at ? 0 : T.dir * T.v * alpha * STEP_S);
     for (let k = 0; k < units.length; k++) {
       const u = units[k], m = meshes[k];
       const sm = sNow - u.off;
@@ -503,11 +417,22 @@ function createFreight({ ctx, R, group, farReg, stdMat, skin }) {
   function near(x, z, r, out) {
     for (let k = 0; k < meshes.length; k++) {
       const p = meshes[k].position;
-      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5, v: T.dwell > 0 ? 0 : T.v * T.dir });
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) out.push({ x: p.x, y: p.y + 0.2, z: p.z, heading: -meshes[k].rotation.y, len: units[k].L, w: 2.9, h: 3.9, side: T.v > 0.5, v: T.at ? 0 : T.v * T.dir });
     }
   }
+  // המשטח של קרון i (תחתית המכולה) — לציור המכולות של הנמל
+  function wagonMatrix(i, out) {
+    const m = meshes[i + 1];
+    if (!m) return false;
+    m.updateMatrix(); out.makeTranslation(0, FR.deck, 0).premultiply(m.matrix);
+    return true;
+  }
+  const side = (t) => { const q = P.at(t.s, {}); return Math.sign(q.tx * (t.stack || 1)) || 1; }; // הצד (z) של הערימה מהמסילה
   return {
-    update, place, near, T, path: P,
-    snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved), loaded: !!craneWagon.userData.cont.visible }),
+    update, place, near, T, path: P, aligned, wagonMatrix,
+    terms: [A, B].map((t) => ({ id: t.id, x: P.at(t.s, {}).x, z: P.at(t.s, {}).z, y: t.y, side: side(t) })),
+    at: () => (T.at ? T.at.id : null),
+    setControl(c) { ctl = c; },
+    snapshot: () => ({ s: Math.round(T.s), v: Math.round(T.v * 10) / 10, dir: T.dir, at: T.at ? T.at.id : null, trips: T.trips, moved: Math.round(T.moved) }),
   };
 }

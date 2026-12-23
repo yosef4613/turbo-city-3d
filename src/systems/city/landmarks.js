@@ -484,7 +484,7 @@ export function* buildLandmarksSteps(world, env) {
       if (best) {
         const nx = -best.dx, nz = -best.dz; // מהיבשה אל המים
         const ux = -nz, uz = nx;
-        for (const o of [-75, -25, 25, 75]) {
+        for (const o of [-52, -26, 0, 26]) { // מול ארבעת מפרצי המכולות החיות של האונייה (systems/port)
           const x = B[0] + best.dx * (best.d + 13) + ux * o, z = B[1] + best.dz * (best.d + 13) + uz * o;
           if (terrainWater(x, z) || !terrainWater(x + nx * 30, z + nz * 30)) continue;
           crane(env.geo(x, z, 'walls'), x, z, ux, uz, nx, nz, cranes % 2 ? '#E06A1A' : '#2F7FD1', env.H(x, z) + 0.3);
@@ -556,18 +556,16 @@ export function* buildLandmarksSteps(world, env) {
     for (let s = -10; s < 46; s += 8) { const L = P(0, gauge / 2 + s, y0 + H + 0.2); g.box(L[0], L[1], L[2], 0.9, 0.5, 0.25, Math.atan2(uz, ux), col('#E8F0FF'), [K.LAMP, 0, 3, 0]); }
     // החלקים הזזים: עגלה על הזרוע, כבלים ותופסן (מונפשים ב-frame) — פריטים ברשת התפאורה המשותפת (env.pull, מחלקה 2)
     const PP = (fn) => { const g2 = new Geo(); fn(g2); const geo = g2.build(); const a = partOf(geo); geo.dispose(); return [a]; };
-    const ci = anim.cranes.length % 4;
     const kT = pull.kindOf('crane-trolley', () => PP((g2) => g2.box(0, -1.2, 0, 4.5, 6, 2.4, 0, col('#3A3F44'), [K.PLAIN, 0, 3, 0])));
     // התופסן לבד, והמכולה בנפרד — כדי שהמכולה תופיע רק מהרגע שהתופסן הרים אותה מהאונייה ועד שהניח אותה ברציף (סבב 2 של גרסה 2)
     const kS = pull.kindOf('crane-spreader', () => PP((g2) => g2.box(0, 0, 0, 2.6, 12.4, 0.6, 0, col('#F5B700'), [K.PLAIN, 0, 3, 0])));
-    const kB = pull.kindOf('crane-box-' + ci, () => PP((g2) => g2.box(0, -2.6, 0, 2.44, 12.2, 2.59, 0, col(['#C8312B', '#2F7FD1', '#1F8A70', '#E06A1A'][ci]), [K.CONTAINER, 0, 3, 0], { bays: 0.3 })));
     const kC = pull.kindOf('crane-cables', () => PP((g2) => { for (const o of [-1.6, 1.6]) g2.beam(0, 0, o, 0, -1, o, 0.06, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]); }));
     const rotY = Math.atan2(-nz, nx); // ציר x מקומי → כיוון הזרוע (n)
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
     const I = new THREE.Matrix4().compose(new THREE.Vector3(x, y0 + H, z), q, new THREE.Vector3(1, 1, 1));
-    const Z0 = new THREE.Matrix4().compose(new THREE.Vector3(x, y0, z), q, new THREE.Vector3(0.001, 0.001, 0.001)); // מוסתר
-    const cr = { x, z, nx, nz, y0, H, gauge, q, ph: anim.cranes.length * 17.3, items: [pull.add(kT, I, null, 2, true), pull.add(kS, I, null, 2, true), pull.add(kC, I, null, 2, true), pull.add(kB, Z0, null, 2, true), pull.add(kB, Z0, null, 2, true)], k: anim.cranes.length, placed: false };
+    const cr = { x, z, nx, nz, y0, H, gauge, q, ph: anim.cranes.length * 17.3, items: [pull.add(kT, I, null, 2, true), pull.add(kS, I, null, 2, true), pull.add(kC, I, null, 2, true)], k: anim.cranes.length, placed: false };
     anim.cranes.push(cr);
+    PORT.cranes[cr.k] = { x, z, y0, st: null }; // systems/port מחבר לכאן את מצב העגורן
     // כל רגל על בוגי משלה (גלגלי פלדה על המסילה), והתנגשות לכל רגל בנפרד — הולכים ונוסעים מתחת לעגורן
     const ang = Math.atan2(uz, ux), dk = col('#33383C'), st = col('#8C9298');
     for (const L of legs) {
@@ -898,31 +896,14 @@ export function* buildLandmarksSteps(world, env) {
       // עגורנים (סבב 2 של גרסה 2): עובדים רק כשאוניית המכולות עוגנת ברציף (PORT מ-transit.js). מחזור של 48 שנ' —
       // העגלה נוסעת מעל האונייה, התופסן יורד, מרים מכולה, חוזר מעל הרציף ומוריד אותה; המכולה האחרונה נשארת על הרציף.
       // בלי אונייה: העגלה חונה מעל הרציף והתופסן למעלה, ריק.
+      // (r5-port) התנועה מגיעה מפנקס המכולות: PORT.cranes[k].st = { x — העגלה, z, y — ראש המכולה / תחתית התופסן }. המכולות מצוירות שם.
       for (const c of anim.cranes) {
         if (Math.abs(c.x - cx) + Math.abs(c.z - cz) > 2200) continue;
-        const work = PORT.docked && PORT.dockT > 8 + c.k * 5;
-        const u = work ? ((PORT.dockT - 8 - c.k * 5) % 48) / 48 : 0;
-        const out = smooth(0.04, 0.26, u) - smooth(0.52, 0.76, u); // 0 — מעל הרציף, 1 — מעל האונייה
-        const pos = -1 + out * (c.gauge + 25.5); // ‎-1 — מעל נתיב המשאיות בין רגלי העגורן
-        const drop = (smooth(0.27, 0.36, u) - smooth(0.41, 0.5, u)) * 0.5 + (smooth(0.77, 0.85, u) - smooth(0.9, 0.98, u)) * 1.1;
-        const ty = c.y0 + c.H + 1.0;
-        const sy = ty - 6 - drop * (c.H - 12);
-        const px = c.x + c.nx * pos, pz = c.z + c.nz * pos;
-        const carry = work && u > 0.4 && u < 0.88;
+        const st = PORT.cranes[c.k] && PORT.cranes[c.k].st;
+        const px = st ? st.x : c.x, pz = st ? st.z : c.z, ty = c.y0 + c.H + 1.0, sy = st ? st.y + 0.3 : ty - 6;
         pull.setMatrix(c.items[0], _m4.compose(_v3.set(px, ty, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[1], _m4.compose(_v3.set(px, sy, pz), c.q, _s3.set(1, 1, 1)).elements);
         pull.setMatrix(c.items[2], _m4.compose(_v3.set(px, ty - 1.2, pz), c.q, _s3.set(1, Math.max(0.1, ty - 1.2 - sy), 1)).elements);
-        pull.setMatrix(c.items[3], _m4.compose(_v3.set(px, sy, pz), c.q, carry ? _s3.set(1, 1, 1) : _s3.set(0.001, 0.001, 0.001)).elements);
-        // הנקודה על הרציף שבה המכולה מונחת — למשאיות של transit (PORT.cranes): pending — מכולה מחכה לאיסוף
-        const pc = PORT.cranes[c.k] || (PORT.cranes[c.k] = { x: 0, z: 0, y: 0, ci: c.k % 4, pending: false, u: 0, ang: 0 });
-        const dpos = -1;
-        pc.x = c.x + c.nx * dpos; pc.z = c.z + c.nz * dpos; pc.y = sy - 2.6 - 1.3; pc.u = u; pc.work = work; pc.ang = Math.atan2(c.nx, c.nz);
-        if (work && u >= 0.88 && !c.dropped) { c.dropped = true; c.placed = true; pc.pending = true; PORT.lifts++; pull.setMatrix(c.items[4], _m4.compose(_v3.set(px, sy, pz), c.q, _s3.set(1, 1, 1)).elements); }
-        // משאית אספה את המכולה — היא נעלמת מהרציף (ממשיכה על המשאית)
-        if (c.placed && !pc.pending && PORT.trucks) { c.placed = false; pull.setMatrix(c.items[4], _m4.compose(_v3.set(c.x, c.y0, c.z), c.q, _s3.set(0.001, 0.001, 0.001)).elements); }
-        if (u < 0.88) c.dropped = false;
-        if (work) c.moving = (c.moving || 0) + 1;
-        PORT.craneMoves = Math.max(PORT.craneMoves, c.moving || 0);
       }
       if (anim.jets) anim.jets.frame(night, t, cx, cz);
       if (MK) MK.add('city.lm.anim', performance.now() - tq);
