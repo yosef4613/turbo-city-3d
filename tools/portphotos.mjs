@@ -1,5 +1,6 @@
 // צילומי הדוח של הנמל (r5-port): node tools/portphotos.mjs <dist> <תיקיית יעד> <low|high> <שעה> [שם,שם…]
 // ship — עגורן מוריד מכולה מהאונייה · wagon — קרון נטען · street — משאית מכולות ברחוב בעיר · mall — פריקה בקניון · yard — מבט על
+// רציף הנוסעים (r6-cruise): cruise — עלייה לאונייה · cgate — הכניסה מהטיילת · chall — אולם הנוסעים · cair — מלמעלה · cin — האונייה נכנסת
 import path from 'node:path';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
@@ -20,6 +21,11 @@ await p.evaluate((q) => {
   // מתקדמים עד שהרגע המבוקש קורה, ומחזירים מצלמה
   window.__find = {
     ship() { T.api('player').teleport(1199, 2742, 0); const P = T.api('traffic').port(); for (let i = 0; i < 1200; i++) { T.simOnly(15); const c = P.sim.sts.find((c) => c.cargo && c.k < 3 && c.b > 1183 && c.b < 1192 && c.y > 23); if (c) return { x: 1146, y: 33, z: c.z + 34, lx: 1196, ly: 17, lz: c.z - 2, fov: 58 }; } return null; },
+    cruise() { T.api('player').teleport(909.4, 2231, 0); T.simOnly(60 * 28); return { x: 911, y: 4.6, z: 2226, lx: 901, ly: 3.6, lz: 2205, fov: 58 }; },
+    cgate() { T.api('player').teleport(934, 2206.5, -Math.PI / 2); T.simOnly(60 * 24); return { x: 953, y: 5, z: 2205, lx: 900, ly: 2, lz: 2205, fov: 58 }; },
+    chall() { T.api('player').teleport(909.4, 2190, Math.PI); T.simOnly(60 * 24); return { x: 907, y: 3.5, z: 2219, lx: 932, ly: 3, lz: 2219.8, fov: 65 }; },
+    cair() { T.api('player').teleport(909, 2235, 0); T.simOnly(60 * 24); return { x: 846, y: 36, z: 2286, lx: 915, ly: 0, lz: 2196, fov: 58 }; },
+    cin() { T.api('player').teleport(909, 2240, Math.PI); const C = T.api('city').cruise(); let out = false; for (let i = 0; i < 9000; i++) { T.simOnly(30); const q = C.info(); if (q.phase !== 'dock') out = true; if (out && q.phase === 'move' && q.x > 855 && q.z < 2350 && q.z > 2290) return { x: 911, y: 5.2, z: 2212, lx: 893, ly: 5, lz: 2262, fov: 62 }; } return null; },
     yard() { T.api('player').teleport(1199, 2742, 0); T.simOnly(60 * 60); return { x: 1268, y: 36, z: 2806, lx: 1218, ly: 3, lz: 2700, fov: 58 }; },
     wagon() { T.api('player').teleport(1345, 3040, 3.6); const P = T.api('traffic').port(); for (let i = 0; i < 3600; i++) { T.simOnly(15); const c = P.sim.rail; if (c.cargo && c.ph === 5 && Math.abs(c.b) < 0.5 && c.y < 9.6 && c.y > 8) return { x: 1288, y: 9, z: 3052, lx: 1311, ly: 6, lz: 3071, fov: 55 }; } return null; },
     street() { const P = T.api('traffic').port(); for (let i = 0; i < 3000; i++) { T.simOnly(30); const t = P.road.trucks.find((t) => t.mode === 'go' && t.d.D.id === 'mall' && t.cargo && t.s > t.leg.s1 - 620 && t.s < t.leg.s1 - 420); if (!t) continue; T.api('player').teleport(t.x + 60, t.z + 60, 0); for (let k = 0; k < 400; k++) { T.simOnly(10); if (t.agent && t.v > 3) break; } if (!t.agent) continue; const f = [Math.sin(t.h), -Math.cos(t.h)]; return { x: t.x + f[0] * 11 - f[1] * 9, y: 4.2, z: t.z + f[1] * 11 + f[0] * 9, lx: t.x, ly: 2.4, lz: t.z, fov: 52, rel: 1 }; } return null; },
