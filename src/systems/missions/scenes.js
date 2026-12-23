@@ -916,7 +916,7 @@ export function createScenes(host) {
 
   function lineTick(dt) {
     giveTick(dt);
-    if (S.gap >= 0) { S.gap -= dt; if (S.gap <= 0 && (!S.give || S.give.wait + S.give.t > 7)) next(); return; }
+    if (S.gap >= 0) { S.gap = Math.max(0, S.gap - dt); if (S.gap <= 0 && (!S.give || S.give.wait + S.give.t > 7)) next(); return; }
     if (!S.voice) {
       // כתובית בלבד: מחכה שמי שמדבר עכשיו (שיחה אחרת בתור) יסיים
       if (!S.started) { S.wait += dt; if (!speaking() || S.wait >= WAIT_MAX) begin(null); return; }
@@ -974,6 +974,28 @@ export function createScenes(host) {
     if (c && c.shot && !cutCustom(c.shot, S.lead) && !S.nocam) cut([c.shot, 'wide', 'two'], S.lead, 'yosef');
   }
 
+  // מסך של סרט (data-hud='cine'): בלי שעונים, מפה וכרטיסים; כתוביות נשארות. ui/index.js מאזין ל-scene:cine
+  let cineOn = false;
+  function cine(on) { if (cineOn !== on) { cineOn = on; emit('scene:cine', { on }); } }
+  // שגיאה באמצע: השחקן אף פעם לא נשאר נעול — הכול חוזר, והמשימה ממשיכה
+  function crash(err) {
+    const c = S, p = CP;
+    S = null; CP = null;
+    if (typeof console !== 'undefined') console.warn('הסצנה נעצרה בגלל שגיאה:', err && err.stack ? err.stack : err);
+    const P = api('player'), safe = (f) => { try { f(); } catch { /* */ } };
+    safe(() => { if (c && c.voice) api('audio').stopVoice(c.voice); });
+    safe(() => P.walkTo && P.walkTo(null)); safe(() => P.gaze && P.gaze(null));
+    safe(() => { if (c && c.yAct && P.action() === c.yAct) P.setAction(null); });
+    safe(() => P.cameraCut(null)); safe(() => P.setControlEnabled(true));
+    safe(() => { for (const a of (c && c.cast) || []) api('npc').talk(a.id, false); });
+    safe(() => { const st = (c && c.st) || (p && p.st); if (st) st.release(); });
+    cine(false);
+    for (const x of [c, p]) if (x) { x.handle.done = true; x.handle.error = true; }
+    if (c) emit('scene:end', { id: c.lead, how: 'error', owner: c.owner, seq: c.seq });
+    if (c && c.onDone) c.onDone();
+    if (p && p.o.onDone) p.o.onDone();
+  }
+
   // how: 'done' | 'skip' | 'stop'
   function finish(how) {
     const c = S;
@@ -1026,6 +1048,7 @@ export function createScenes(host) {
     if (ok && how !== 'stop') for (const e of c.extras) if (!e.gone && e.path && e.id !== 'yoni') N.walkTo(e.id, e.hx, e.hz);
     for (const id of c.made) made.set(id, 0);
     S = null;
+    cine(false);
     c.handle.done = true; c.handle.cancelled = how === 'stop'; c.handle.skipped = how === 'skip';
     emit('npc:converse-end', { id: c.lead, cancelled: how === 'stop', lines: c.lines.length, seq: c.seq, scene: true });
     emit('scene:end', { id: c.lead, how, owner: c.owner, seq: c.seq });
@@ -1070,6 +1093,7 @@ export function createScenes(host) {
     armed = false; holdT = 0; wasDown = false;
     const p = list[0];
     P.cameraCut({ x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz, fov: p.fov, duration: 999, then: 'hold' });
+    cine(true);
     return CP.handle;
   }
   function pathAt(t) {
@@ -1099,6 +1123,7 @@ export function createScenes(host) {
     const c = CP;
     if (!c) return;
     CP = null;
+    cine(false);
     const P = api('player');
     if (how === 'stop' || c.o.then !== 'hold') P.cameraCut(null);
     if (c.o.control !== true) P.setControlEnabled(how === 'stop' ? true : c.prevCtl !== false);
@@ -1138,6 +1163,34 @@ export function createScenes(host) {
     if (down) { holdT += dt; if (holdT >= HOLD_SKIP) { holdT = 0; armed = false; skipAll(); } } else holdT = 0;
   }
 
+  function step(dt) {
+    sweep(dt);
+    if (CP) { pathTick(dt); return; }
+    if (!S) return;
+    // הבמה נלקחה מבחוץ (npc.converse(null) של שומר השחקן) — מסיימים כרגיל, שהמשימה לא תיתקע
+    if (!S.st.ok()) { finish('skip'); return; }
+    keys(dt);
+    if (!S) return;
+    S.t += dt;
+    if (S.phase === 'settle') {
+      // נותנים ליוסף / לרכב לעצור — ורק אז קובעים מקומות
+      const p = api('player').position();
+      if ((Math.abs(p.speed || 0) < 0.35 && S.t > 0.12) || S.t > 5) { plan(); refresh(); opening(); }
+      return;
+    }
+    refresh();
+    stepActors(dt);
+    stepExtras();
+    if (S.phase === 'enter') enterTick();
+    else if (S.phase === 'lines') lineTick(dt);
+    else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec) { finish('done'); return; } }
+    if (!S) return;
+    if (S.want && S.hide && S.t >= BLEND_IN && S.shT > 0.9 && S.phase === 'lines') { S.want = false; shotFor(); }
+    if (S.nocam && S.phase !== 'enter') S.want = false;
+    lookTick(dt);
+    moveCam(dt);
+  }
+
   return {
     // spec: scene מה-JSON (או null — הבמאי בוחר לבד) · lines: [{id, char, text, note?, act?}] · מחזיר ידית {id, done} או false
     play(m, spec, lines, opts = {}) {
@@ -1167,6 +1220,7 @@ export function createScenes(host) {
       handle.id = S.lead;
       armed = false; holdT = 0; wasDown = false;
       P.setControlEnabled(false);
+      cine(true);
       emit('npc:converse-start', { id: S.lead, lines: list.length, seq: S.seq, scene: true });
       emit('scene:start', { id: S.lead, cast: cast.map((a) => a.id), lines: list.length, owner: S.owner, seq: S.seq });
       return handle;
@@ -1174,33 +1228,7 @@ export function createScenes(host) {
     skipLine, skipAll, camPath,
     // עצירה מיידית (כישלון, טעינה, "נתפסת"): שליטה ומצלמה חוזרות, onDone לא נקרא
     stop() { if (CP) { endPath('stop'); return true; } if (!S) return false; finish('stop'); return true; },
-    tick(dt) {
-      sweep(dt);
-      if (CP) { pathTick(dt); return; }
-      if (!S) return;
-      // הבמה נלקחה מבחוץ (npc.converse(null) של שומר השחקן) — מסיימים כרגיל, שהמשימה לא תיתקע
-      if (!S.st.ok()) { finish('skip'); return; }
-      keys(dt);
-      if (!S) return;
-      S.t += dt;
-      if (S.phase === 'settle') {
-        // נותנים ליוסף / לרכב לעצור — ורק אז קובעים מקומות
-        const p = api('player').position();
-        if ((Math.abs(p.speed || 0) < 0.35 && S.t > 0.12) || S.t > 5) { plan(); refresh(); opening(); }
-        return;
-      }
-      refresh();
-      stepActors(dt);
-      stepExtras();
-      if (S.phase === 'enter') enterTick();
-      else if (S.phase === 'lines') lineTick(dt);
-      else if (S.phase === 'close') { S.ct += dt; if (S.ct >= S.closeSec) { finish('done'); return; } }
-      if (!S) return;
-      if (S.want && S.hide && S.t >= BLEND_IN && S.shT > 0.9 && S.phase === 'lines') { S.want = false; shotFor(); }
-      if (S.nocam && S.phase !== 'enter') S.want = false;
-      lookTick(dt);
-      moveCam(dt);
-    },
+    tick(dt) { try { step(dt); } catch (e) { crash(e); } },
     // אירועי הקול (engine.onEvent מעביר): voice-start / voice-end
     event(type, e) {
       if (!e || !e.id) return;

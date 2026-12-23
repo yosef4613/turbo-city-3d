@@ -82,7 +82,7 @@ const PAGE = () => {
   R.tail = (n = 80) => {
     let max = 0, p = cam().position.clone();
     for (let i = 0; i < n; i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)); p = q.clone(); }
-    return { max: +max.toFixed(3), mode: P().cameraMode(), ctl: P().controlEnabled(), active: S().active(), action: P().action(), lockedBy: (() => { const a = T.api('missions').active(); return a && a.type === 'race' ? 'ספירה למירוץ' : null; })() };
+    return { max: +max.toFixed(3), mode: P().cameraMode(), hud: document.querySelector('.tcui').dataset.hud || '', ctl: P().controlEnabled(), active: S().active(), action: P().action(), lockedBy: (() => { const a = T.api('missions').active(); return a && a.type === 'race' ? 'ספירה למירוץ' : null; })() };
   };
   R.start = (lines, spec) => { R.reset(); R.had = N().list(); return !!S().play(null, spec || null, lines, { onDone: () => { R.done++; } }); };
   // אל מי כל אחד פונה בפועל
@@ -117,12 +117,13 @@ const toStep = (page, id, step, phase) => page.evaluate(([id, step, phase]) => {
 
 // מריץ סצנה פעילה עד הסוף, מצלם כל שוט ובודק
 async function runScene(page, tag, { minCast = 1, minShots = 2 } = {}) {
-  let last = -1, n = 0, talkSeen = false, face = null, final = null;
+  let last = -1, n = 0, talkSeen = false, face = null, final = null, hudBad = '';
   const kinds = [];
   for (let guard = 0; guard < 900; guard++) {
-    const st = await page.evaluate(() => { const s = window.__scn.adv(9); return s && { cuts: s.cuts, shot: s.shot, on: s.on, i: s.index, phase: s.phase, shotT: s.shotT, talking: window.__TC3D.api('npc').list().some((id) => window.__TC3D.api('npc').get(id).talking), cast: s.cast.filter((a) => a.exists).length, arrived: s.cast.every((a) => a.arrived || a.gone), started: s.started, nocam: s.nocam }; });
+    const st = await page.evaluate(() => { const s = window.__scn.adv(9); return s && { cuts: s.cuts, shot: s.shot, on: s.on, i: s.index, phase: s.phase, shotT: s.shotT, talking: window.__TC3D.api('npc').list().some((id) => window.__TC3D.api('npc').get(id).talking), cast: s.cast.filter((a) => a.exists).length, arrived: s.cast.every((a) => a.arrived || a.gone), started: s.started, nocam: s.nocam, hud: document.querySelector('.tcui').dataset.hud }; });
     if (!st) break;
     if (st.talking) talkSeen = true;
+    if (st.hud !== 'cine') hudBad = st.hud || 'on';
     final = st;
     if (st.arrived && st.phase === 'lines' && st.started && st.shotT > 1) face = await page.evaluate(() => window.__scn.facing());
     if (st.cuts !== last && st.shot && st.shotT > (n ? 0.45 : 1.15)) {
@@ -142,9 +143,10 @@ async function runScene(page, tag, { minCast = 1, minShots = 2 } = {}) {
   ok(`${tag}: יוסף לא מוקפץ`, r.ypop < 0.5, r.ypop.toFixed(2) + " מ'");
   ok(`${tag}: הדמות מדברת, והפה רק עם הקול`, talkSeen && !r.mouth.length, JSON.stringify(r.mouth.slice(0, 3)));
   ok(`${tag}: כולם במקום ומסתכלים נכון`, face && face.every((f) => f.arrived && f.off < 0.5 && f.err < 0.5), JSON.stringify(face));
+  ok(`${tag}: מסך של סרט לאורך הסצנה`, !hudBad, hudBad);
   ok(`${tag}: המצלמה מעל הקרקע`, !r.bad.length, r.bad.length + '');
   ok(`${tag}: הסוף חלק (קפיצה ≤ 1.5 מ')`, tail.max <= 1.5, tail.max + " מ'");
-  ok(`${tag}: השליטה והמצלמה חזרו`, (tail.ctl || tail.lockedBy) && !tail.active && tail.mode !== 'cut' && tail.action !== 'talk', JSON.stringify(tail));
+  ok(`${tag}: השליטה והמצלמה חזרו`, (tail.ctl || tail.lockedBy) && !tail.active && tail.mode !== 'cut' && tail.hud === '' && tail.action !== 'talk', JSON.stringify(tail));
   return r;
 }
 
@@ -214,14 +216,14 @@ try {
       ok('skip: לחיצה על F — שורה אחת קדימה', a.i1 === a.i0 + 1 && a.i2 === a.i1, JSON.stringify([a.i0, a.i1, a.i2]));
       ok('skip: החזקה 0.6 שנ\' — סוף הסצנה', a.k >= 34 && a.k <= 42, a.k + ' צעדים');
       ok('skip: הדמויות במקומן', a.marks.every((d) => d > 1 && d < 2.6), JSON.stringify(a.marks));
-      ok('skip: onDone פעם אחת, שליטה חזרה, מצלמה חלקה', a.done === 1 && a.tail.ctl && a.tail.mode === 'foot' && a.tail.max <= 1.5, JSON.stringify(a.tail) + ' done=' + a.done);
-      const b = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn, S = T.api('missions')._scenes; const out = []; for (const at of [1, 12, 40, 75]) { R.start(l); T.stepOnly(at); S.skipAll(); S.skipAll(); const t = R.tail(70); out.push([at, R.done, t.ctl, t.mode, t.max]); } return out; }, L);
-      ok('skip: skipAll בכל רגע — סוף תקין', b.every((x) => x[1] === 1 && x[2] && x[3] === 'foot' && x[4] <= 1.5), JSON.stringify(b));
+      ok('skip: onDone פעם אחת, שליטה חזרה, מצלמה חלקה', a.done === 1 && a.tail.ctl && a.tail.hud === '' && a.tail.mode === 'foot' && a.tail.max <= 1.5, JSON.stringify(a.tail) + ' done=' + a.done);
+      const b = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn, S = T.api('missions')._scenes; const out = []; for (const at of [1, 12, 40, 75]) { R.start(l); T.stepOnly(at); S.skipAll(); S.skipAll(); const t = R.tail(70); out.push([at, R.done, t.ctl, t.mode, t.max, t.hud]); } return out; }, L);
+      ok('skip: skipAll בכל רגע — סוף תקין', b.every((x) => x[1] === 1 && x[2] && x[3] === 'foot' && x[4] <= 1.5 && x[5] === ''), JSON.stringify(b));
     }
     if (want('stop')) {
       console.log('— עצירה');
-      const b = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn, S = T.api('missions')._scenes; const out = []; for (const at of [1, 9, 50, 200, 420]) { R.start(l); for (let i = 0; i < at; i += 5) T.stepOnly(Math.min(5, at - i)); S.stop(); const t = R.tail(70); out.push([at, R.done, t.ctl, t.mode, t.max, T.api('npc').list().filter((id) => T.api('npc').get(id).talking).length, T.api('npc').conversing()]); } return out; }, L);
-      ok('stop: בכל רגע — שליטה ומצלמה חוזרות, onDone לא נקרא', b.every((x) => x[1] === 0 && x[2] && x[3] === 'foot' && x[4] <= 1.5 && !x[5] && !x[6]), JSON.stringify(b));
+      const b = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn, S = T.api('missions')._scenes; const out = []; for (const at of [1, 9, 50, 200, 420]) { R.start(l); for (let i = 0; i < at; i += 5) T.stepOnly(Math.min(5, at - i)); S.stop(); const t = R.tail(70); out.push([at, R.done, t.ctl, t.mode, t.max, T.api('npc').list().filter((id) => T.api('npc').get(id).talking).length, T.api('npc').conversing(), t.hud]); } return out; }, L);
+      ok('stop: בכל רגע — שליטה ומצלמה חוזרות, onDone לא נקרא', b.every((x) => x[1] === 0 && x[2] && x[3] === 'foot' && x[4] <= 1.5 && !x[5] && !x[6] && x[7] === ''), JSON.stringify(b));
     }
     if (want('gone')) {
       console.log('— דמות נעלמת');
@@ -229,6 +231,8 @@ try {
       ok('gone: הסצנה ממשיכה ונגמרת', !g.active && g.done === 1 && g.tail.ctl, JSON.stringify(g));
       const rl = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn; R.start(l); R.adv(60); T.api('npc').converse(null); T.stepOnly(3); return { done: R.done, ctl: T.api('player').controlEnabled() }; }, L);
       ok('gone: הבמה נלקחה מבחוץ — סוף תקין', rl.done === 1 && rl.ctl, JSON.stringify(rl));
+      const cr = await page.evaluate((l) => { const T = window.__TC3D, R = window.__scn; R.start(l); R.adv(120); const P = T.api('player'), g = P.cameraMove; P.cameraMove = () => { throw new Error('בדיקה'); }; T.stepOnly(2); P.cameraMove = g; return { done: R.done, t: R.tail(70) }; }, L);
+      ok('שגיאה באמצע הסצנה — הכול חוזר והמשימה ממשיכה', cr.done === 1 && cr.t.ctl && !cr.t.active && cr.t.hud === '' && cr.t.mode === 'foot', JSON.stringify(cr));
       const f = await page.evaluate(() => window.__scn.start([{ id: 'x', char: 'rivi', text: 'שלום יוסף' }]));
       ok('אישה לבד — אין סצנה (קול בלבד)', f === false);
     }
@@ -289,12 +293,12 @@ try {
           for (; n < 500 && S.active(); n++) { T.stepOnly(1); const c = cam(); max = Math.max(max, c.distanceTo(q)); q = c.clone(); if (how === 'f' && n === 90) { T.input.tap('action'); } if (how === 'stop' && n === 90) S.stop(); }
           const end = cam().distanceTo({ x: pts[2].x, y: pts[2].y, z: pts[2].z });
           const lock = 1; const t = R.tail(80);
-          return { ok: !!h, done, n, max: +max.toFixed(2), end: +end.toFixed(2), ctl: t.ctl, mode: t.mode, tail: t.max, lock };
+          return { ok: !!h, done, n, max: +max.toFixed(2), end: +end.toFixed(2), ctl: t.ctl, mode: t.mode, tail: t.max, lock, hud: t.hud };
         };
         return { full: run('full'), f: run('f'), noskip: run('f', { skippable: false }), stop: run('stop') };
       });
       ok('path: זורמת עד הנקודה האחרונה וחוזרת', r.full.ok && r.full.done === 1 && r.full.end < 0.6 && r.full.max < 1.5 && r.full.tail < 1.5 && r.full.ctl && r.full.mode === 'foot', JSON.stringify(r.full));
-      ok('path: F מדלג, skippable:false לא, stop בלי onDone', r.f.done === 1 && r.f.n < 100 && r.noskip.n > 250 && r.stop.done === 0 && r.stop.ctl, JSON.stringify([r.f, r.noskip, r.stop]));
+      ok('path: F מדלג, skippable:false לא, stop בלי onDone', r.f.done === 1 && r.f.n < 100 && r.noskip.n > 250 && r.stop.done === 0 && r.stop.ctl && [r.full, r.f, r.noskip, r.stop].every((q) => q.hud === ''), JSON.stringify([r.f, r.noskip, r.stop]));
     }
     const se = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join(';')));
     ok('בלי שגיאות', !page.errs.length && !se.length, page.errs.concat(se).slice(0, 3).join(' | '));
