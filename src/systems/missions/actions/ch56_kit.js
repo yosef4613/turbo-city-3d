@@ -169,6 +169,17 @@ export function createKit(M, s, st, E) {
         if (n > 0 && text && !told) { told = true; E.notify(text, { kind: 'ok' }); }
       });
     },
+    // הגיעו ברגל (או שהרכב נעלם), והמטען כבר ביד — בלי רכב בסביבה אין לאן להעמיס. ok() — מתי זה חשוב. text — מי הביא אותו
+    needCar(at, text, ok) {
+      let n = 0;
+      ticks.push(() => {
+        if (++n % 60 || !ok()) return;
+        const p = E.pos(); if (p.vid) return;
+        if (V.nearest(p.x, p.z, 45, (v) => v.kind !== 'boat' && !(E.isTrafficAi && E.isTrafficAi(v.id)))) return;
+        const sp = E.shoulder(at, 0.3); if (!sp) return;
+        if (V.spawn('oldpickup', { x: sp.x, z: sp.z, heading: sp.heading }, { driver: 'none' })) { k.note(text); k.dirty(); }
+      });
+    },
     every(sec, f) { let n = t + sec; ticks.push(() => { if (t >= n) { n = t + sec; f(); } }); },
 
     // ---- דמויות ----
