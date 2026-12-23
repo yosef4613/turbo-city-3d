@@ -67,7 +67,9 @@ export function createScenes(host) {
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.45));
     for (let i = 1; i <= n; i++) {
       const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
-      if (!spotOk(x, z, 0.08)) return false;
+      // מי שכבר עומד צמוד לרכב או לקיר יוצא משם — המטר הראשון בלי שוליים
+      const by = Math.hypot(x - ax, z - az) < 0.9;
+      if (by ? !S.st.free(x, z, -0.2) || carAt(x, z, -1e9, 0) : !spotOk(x, z, 0.04)) return false;
       if (self !== 'yosef' && !S.inCar && Math.hypot(x - S.ym.x, z - S.ym.z) < 0.75) return false;
       for (const a of S.cast) if (a.id !== self && a.placed && Math.hypot(x - a.mx, z - a.mz) < 0.7) return false;
     }
@@ -80,6 +82,19 @@ export function createScenes(host) {
     for (const k of [0.5, 0.7, 0.3]) for (const o of [1.6, -1.6, 2.8, -2.8, 4.2, -4.2]) {
       const wx = ax + dx * k + nx * o, wz = az + dz * k + nz * o;
       if (pathOk(ax, az, wx, wz, self) && pathOk(wx, wz, bx, bz, self)) return [{ x: wx, z: wz }, { x: bx, z: bz }];
+    }
+    // מסביב לרכב חונה: דרך פינה אחת או שתיים
+    for (const c of S.cars) {
+      if (Math.hypot(c.x - (ax + bx) / 2, c.z - (az + bz) / 2) > L / 2 + 4) continue;
+      const q = [];
+      for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const r = u * (c.hw + 0.6), f = v * (c.hl + 0.6); const x = c.x + c.c * r + c.s * f, z = c.z + c.s * r - c.c * f; if (spotOk(x, z, 0.04)) q.push({ x, z }); }
+      const from = q.filter((p) => pathOk(ax, az, p.x, p.z, self)), to = q.filter((p) => pathOk(p.x, p.z, bx, bz, self));
+      let best = null, bl = 16;
+      for (const p of from) for (const e of to) {
+        const len = Math.hypot(p.x - ax, p.z - az) + Math.hypot(e.x - p.x, e.z - p.z) + Math.hypot(bx - e.x, bz - e.z);
+        if (len < bl && (p === e || pathOk(p.x, p.z, e.x, e.z, self))) { bl = len; best = p === e ? [p, { x: bx, z: bz }] : [p, e, { x: bx, z: bz }]; }
+      }
+      if (best) return best;
     }
     return null;
   }
@@ -344,7 +359,7 @@ export function createScenes(host) {
       if (!spotOk(x, z)) return false;
       const r = route(x, z, a.mx, a.mz, a.id);
       if (!r) return false;
-      if (!seen(x, z)) { start(a, x, z, r, false); return true; }
+      if (!seen(x, z)) { start(a, x, z, r, a.exists && seen(a.x, a.z)); return true; } // רואים אותה עכשיו — מחכים לשוט שלא
       if (!first) first = { x, z, r };
       return false;
     };
