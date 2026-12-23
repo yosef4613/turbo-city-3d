@@ -143,13 +143,13 @@ function build(k) {
     if (want.ang != null) { M.spin(0); R.lh.v = 0; M.turn(want.ang - R.lh.A); } else M.spin(want.spin);
     if (beam) { beam.visible = want.hl > 0.01; beam.material.opacity = 0.3 * want.hl; } if (prints) prints.visible = want.prints;
   };
-  // אלומת פנסים מהחלון המזרחי, ועקבות רטובות מהדלת אל המנגנון
+  // אור פנסים בחלון המזרחי ועל הרצפה, ועקבות רטובות מהדלת אל המנגנון
   function extras(r) {
     const bm = new THREE.MeshBasicMaterial({ color: 0xfff0cc, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(bm);
-    // שני מישורים מוצלבים: בהיר בקו האמצע ליד החלון, ונעלם אל הצדדים ואל הקצה; ובחלון עצמו — כתם בוהק
+    // שני כתמי אור רכים (בהירים במרכז, נעלמים בשוליים): על החלון, ועל הרצפה מולו
     const P = [], C = [], tri = (...v) => { for (const [x, y, z, c] of v) { P.push(x, y, z); C.push(c, c, c); } };
-    for (const [dy, dz, ey, ez] of [[0, 0.3, 0, 1.5], [0.62, 0, 1.25, 0]]) for (const q of [-1, 1]) { const n0 = [4.36, 2.18, -4.5, 1], n1 = [4.36, 2.18 + dy * q, -4.5 + dz * q, 0.12], f0 = [-3.4, 1.5, -6.2, 0], f1 = [-3.4, 1.5 + ey * q, -6.2 + ez * q, 0]; tri(n0, n1, f1, n0, f1, f0); }
-    for (let i = 0; i < 16; i++) { const v = (u) => { const an = (u / 16) * Math.PI * 2; return [4.34, 2.18 + Math.sin(an) * 1.0, -4.5 + Math.cos(an) * 0.85, 0]; }; tri([4.34, 2.18, -4.5, 3], v(i), v(i + 1)); }
+    const spot = (at, m) => { for (let r = 0; r < 4; r++) for (let i = 0; i < 24; i++) { const v = (q, u) => { const an = (u / 24) * Math.PI * 2, w = (1 - q / 4) ** 2; return [...at((q / 4) * Math.cos(an), (q / 4) * Math.sin(an)), m * w]; }; tri(v(r, i), v(r + 1, i), v(r + 1, i + 1), v(r, i), v(r + 1, i + 1), v(r, i + 1)); } };
+    spot((a, b) => [4.34, 2.18 + b * 1.15, -4.5 + a * 1.0], 2.4); spot((a, b) => [-0.6 + a * 2.6, 0.02, -5.1 + b * 1.3], 0.9);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); own.push(g);
     beam = r.add(new THREE.Mesh(g, bm), { x: 0, y: 0, z: 0, storey: 0 }); beam.renderOrder = 7;
     const pm = new THREE.MeshBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(pm);
