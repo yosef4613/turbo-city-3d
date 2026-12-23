@@ -145,7 +145,7 @@ export default function create() {
     // טרקטור שהשחקן כבר יושב בו (שמירה) — הוא של החווה
     if (P.vid) { const v = V.get(P.vid); if (v && v.type === 'tractor') { T = { vid: P.vid }; return; } }
     const [x, z] = farmW(TRACTOR.u, TRACTOR.v);
-    const vid = V.spawn('tractor', { x, z, heading: farmH(TRACTOR.h) }, { driver: 'none', color: ((V.spec && V.spec('tractor')) || {}).colors ? V.spec('tractor').colors[0] : undefined }); // ירוק וצהוב, הצבעים של החווה
+    const vid = V.spawn('tractor', { x, z, heading: farmH(TRACTOR.h) }, { driver: 'none', color: '#1c5a2b' }); // ירוק וצהוב, הצבעים של החווה
     if (vid) T = { vid };
   }
   const implGeo = new Map(); let implMat = null;

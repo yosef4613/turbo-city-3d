@@ -10,6 +10,7 @@ const out = path.join(os.tmpdir(), 'tc3d_shots', 'farm'); fs.mkdirSync(out, { re
 const shot = async (n) => { await E(() => { for (let i = 0; i < 4; i++) __TC3D.render(); }); await page.screenshot({ path: path.join(out, n + '.png') }); };
 await E(() => { __F.go(-4, 58); }); await step(page, 90);
 const tr = await E(() => __F.A('farm').tractor()); ok('הטרקטור מחכה בחצר', !!tr, JSON.stringify(tr));
+{ const c = await E((vid) => { let h = null; __F.A('vehicles').object3d(vid).traverse((o) => { if (h == null && o.material && o.material.color && o.material.color.getHexString() === '1c5a2b') h = 1; }); return h; }, tr.vid); ok('הטרקטור של החווה ירוק', c === 1); }
 // הולכים אליו ועולים ב-E
 await E((vid) => { const v = __F.A('vehicles').get(vid), h = v.heading; __F.A('player').teleport(v.x - Math.cos(h) * 1.9, v.z - Math.sin(h) * 1.9, h); }, tr.vid); await step(page, 30); await key(page, 'KeyE'); await step(page, 260);
 ok('עולים ב-E', await E((vid) => __F.A('player').vehicle() === vid && __F.A('player').mode() === 'drive', tr.vid));
