@@ -24,6 +24,7 @@ import { createLoading } from '../ui/loading.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
+import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -96,7 +97,8 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'airport.fleet': null });
+  startPrebuild({ 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: !PERSIST });

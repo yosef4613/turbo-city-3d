@@ -140,11 +140,20 @@ export function warmDraw({ renderer, scene, camera, post }) {
 }
 
 // כל מה שמצויר מתחת ל-obj, בלי האורות שלו (compile מוסיף את האורות של הסצנה, ושל אובייקט שכבר בתוכה — פעם שנייה)
+// פעם אחת לכל צירוף של חומר, סוג רשת ומאפייני גאומטריה — מה ש-three בונה ממנו את מפתח התוכנית (‎~1000 עצמים, ~350 חומרים:
+// לכל אחד הוא מחשב מחדש את כל הפרמטרים, פעמיים בעלייה)
+function drawSig(o, m) {
+  const g = o.geometry || {}, A = g.attributes || {}, M = g.morphAttributes || {};
+  return m.id + (o.isInstancedMesh ? 'I' + (o.instanceColor ? 'C' : '') + (o.morphTexture ? 'm' : '') : '') + (o.isBatchedMesh ? 'B' + (o._colorsTexture ? 'C' : '') : '')
+    + (o.isSkinnedMesh ? 'S' : '') + (o.isMesh ? '' : o.type) + (o.receiveShadow ? 'r' : '') + '|' + Object.keys(A).join() + (A.color ? A.color.itemSize : '')
+    + (M.position ? 'p' + M.position.length : '') + (M.normal ? 'n' + M.normal.length : '') + (M.color ? 'c' + M.color.length : '');
+}
 export function drawables(obj) {
-  const root = new THREE.Object3D();
+  const root = new THREE.Object3D(), seen = new Set();
   root.userData.tcProxy = true;
   obj.traverse((o) => {
-    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+    if (!Array.isArray(o.material)) { const k = drawSig(o, o.material); if (seen.has(k)) return; seen.add(k); }
     const p = meshProxy(o);
     p.children = []; p.parent = null;
     root.children.push(p);
