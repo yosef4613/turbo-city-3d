@@ -7,7 +7,7 @@ export const OUT = 1, IN = 9; // aPar.z — מצב האור (ראו K.ROCK ב-ma
 
 export class Mesher {
   // frame: { x, z, ax, az } כמו ב-shared/volumes.js. light(a, y, b, na, ny, nb) → עוצמת האור האפוי
-  constructor(frame, geo = new Geo(8192)) { this.f = frame; this.g = geo; this.light = null; this.mode = OUT; this.tess = 0; this.kind = K.ASHLAR; this.pat = 0; this.shade = null; }
+  constructor(frame, geo = new Geo(8192)) { this.f = frame; this.g = geo; this.light = null; this.mode = OUT; this.tess = 0; this.kind = K.MASON; this.pat = 0; this.shade = null; }
   // קביעת ברירות מחדל לקטע הבא
   set(o) { Object.assign(this, o); return this; }
   W(p) { const { x, z, ax, az } = this.f; return [x + ax * p[0] - az * p[2], p[1], z + az * p[0] + ax * p[2]]; }

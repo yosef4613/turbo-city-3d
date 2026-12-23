@@ -81,7 +81,7 @@ export async function createInside({ ctx, env, Y }) {
     }
     return Math.min(1.25, s);
   };
-  m.set({ mode: IN, kind: K.ASHLAR, pat: 1, light });
+  m.set({ mode: IN, kind: K.MASON, pat: 1, light });
   // קירות (מבפנים), עם הפתחים בדופן a+
   const ys = [Y - 0.15, Y + 6, Y + 12, Y + 18, M - 0.35];
   for (let i = 0; i + 1 < ys.length; i++) {

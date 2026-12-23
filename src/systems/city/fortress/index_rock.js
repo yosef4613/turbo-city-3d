@@ -91,7 +91,7 @@ export function buildRock() {
 // צללית המבנים: החומה, המגדלים, מדרגות הארמון ותמיכותיו
 export function buildSimple() {
   const g = new Geo(4096), m = new Mesher(fortFrame, g), Y = Y0;
-  m.set({ mode: OUT, kind: K.ASHLAR, pat: 0, light: 0.55 });
+  m.set({ mode: OUT, kind: K.MASON, pat: 0, light: 0.55 });
   const bx = (a0, b0, a1, b1, y0, y1, c = RC.wall, o) => m.box(a0, y0, b0, a1, y1, b1, c, { tc: RC.wallL, ...o });
   for (const s of WALL) m.slab(s.p[0], s.p[1], s.q[0], s.q[1], 0.5, Y - 0.5, Y + s.h, RC.wall, { tc: RC.wallL, noEnds: true });
   for (const [a, b] of TOWERS) bx(a - HT, b - HT, a + HT, b + HT, Y - 1, Y + 6);

@@ -19,7 +19,7 @@ const C = {
 
 function buildOutside(g, Y) {
   const m = new Mesher(towerFrame, g), H = T.H;
-  m.set({ mode: OUT, kind: K.ASHLAR, pat: 0 });
+  m.set({ mode: OUT, kind: K.MASON, pat: 0 });
   const y = (h) => Y + h;
   const ex = Math.exp;
   // תאורת לילה: זרקורים ברצפת הכיכר ועל המרפסת, אור חם מתוך קומת הפעמונים

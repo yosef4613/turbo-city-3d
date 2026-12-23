@@ -50,7 +50,7 @@ function fresco(m, ax, c, s0, s1, y0, h, dir, o = {}) {
 export function* buildOutside() {
   const parts = [], part = (name) => { m.g = new Geo(16384); parts.push([name, m.g]); };
   const m = new Mesher(fortFrame, null); part('site');
-  m.set({ mode: OUT, kind: K.ASHLAR, pat: 0, light: 0.5 });
+  m.set({ mode: OUT, kind: K.MASON, pat: 0, light: 0.5 });
   const bx = (a0, y0, b0, a1, y1, b1, c, o) => m.box(a0, y0, b0, a1, y1, b1, c, o);
   // ---- שבילי מרצפות ----
   const strip = (pts, w = 1.3) => { for (let i = 0; i + 1 < pts.length; i++) { const [p, q] = [pts[i], pts[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), na = (-(q[1] - p[1]) / l) * w, nb = ((q[0] - p[0]) / l) * w; m.quad([p[0] - na, Y + 0.02 + i * 0.002, p[1] - nb], [q[0] - na, Y + 0.02 + i * 0.002, q[1] - nb], [q[0] + na, Y + 0.02 + i * 0.002, q[1] + nb], [p[0] + na, Y + 0.02 + i * 0.002, p[1] + nb], C.pave, { pat: 2, out: [0, 1, 0], light: glow, tess: 3.4 }); } };
@@ -243,7 +243,7 @@ export function* buildCistern() {
     return Math.min(1.35, s);
   };
   const tint = (a, y, b) => { let d = 0; for (const [sa, sb] of Q.shafts) d += Math.exp(-((a - sa) ** 2 + (b - sb) ** 2) / 12); d = Math.min(1, d + (a < -37 ? 1 : 0)); return [1.0 - 0.02 * d, 0.90 + 0.10 * d, 0.76 + 0.26 * d]; };
-  const m = new Mesher(fortFrame, g), mm = new Mirror(fortFrame, g, wy), I = { mode: IN, kind: K.ASHLAR, pat: 3, light, shade: tint, tess: 1.9 };
+  const m = new Mesher(fortFrame, g), mm = new Mirror(fortFrame, g, wy), I = { mode: IN, kind: K.MASON, pat: 3, light, shade: tint, tess: 1.9 };
   m.set(I); mm.set({ ...I, tess: 2.6 });
   const cave = function* (q) { // קירות עם גלי חציבה, שני פסי טיח, תקרה, עמודי סלע
     const wob = (s, y) => Math.sin(s * 0.7) * 0.28 + Math.sin(s * 1.9 + y) * 0.12;
@@ -260,7 +260,7 @@ export function* buildCistern() {
   };
   yield* cave(m); yield; yield* cave(mm); yield;
   // רצפה סביב הבריכה, שפה
-  const p = Q.pool, fl = (a0, b0, a1, b1) => m.top(a0, b0, a1, b1, F, C.plasterD, { pat: 2, kind: K.ASHLAR });
+  const p = Q.pool, fl = (a0, b0, a1, b1) => m.top(a0, b0, a1, b1, F, C.plasterD, { pat: 2, kind: K.MASON });
   fl(Q.a0 - 0.5, p.b1, Q.a1 + 0.5, Q.b1 + 0.5); fl(Q.a0 - 0.5, Q.b0 - 0.5, Q.a1 + 0.5, p.b0); fl(Q.a0 - 0.5, p.b0, p.a0, p.b1); fl(p.a1, p.b0, Q.a1 + 0.5, p.b1);
   for (const [a0, b0, a1, b1] of [[p.a0, p.b0, p.a1, p.b0], [p.a0, p.b1, p.a1, p.b1], [p.a0, p.b0, p.a0, p.b1], [p.a1, p.b0, p.a1, p.b1]]) { m.slab(a0, b0, a1, b1, 0.22, F, F + 0.62, C.plaster, { kind: K.FINE, tess: 1.6 }); }
   // בלי משטח מים אטום: ההשתקפות היא המים; קו מים בהיר בשוליים
