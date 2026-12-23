@@ -144,8 +144,8 @@ export function createFlight(env) {
     let V = A.vf;
     const thrust = ready ? A.thr * acc : 0;
     if (A.ground) {
-      let brk = (f < 0 && A.thr < 0.03) || (on && c.handbrake) ? 6.5 : 0;
-      if (on && c.handbrake) A.thr = Math.max(0, A.thr - dt);
+      let brk = (f < 0 && A.thr < 0.03) || (on && v.controls.handbrake) ? 6.5 : 0;
+      if (on && v.controls.handbrake) A.thr = Math.max(0, A.thr - dt);
       if (f >= 0) A.revOk = Math.abs(V) < 0.4; // רוורס רק בלחיצה חדשה על S, אחרי שעצרנו
       if (!on) brk = v.driver === 'player' && V > 1 ? 4 : 7;
       // S בעמידה — נדחפים אחורה (כשעומדים מול קיר)

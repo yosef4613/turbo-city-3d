@@ -55,7 +55,7 @@ export function createModel(cfg) {
         let bay = Number.isInteger(o.bay) && o.bay >= 0 && o.bay < BAYS && !used.has(o.bay) ? o.bay : -1; if (bay < 0) for (let i = 0; i < BAYS; i++) if (!used.has(i)) { bay = i; break; }
         used.add(bay);
         const at = o.at === 'home' && m.home ? 'home' : o.at && typeof o.at === 'object' && [o.at.x, o.at.y, o.at.z, o.at.h].every(Number.isFinite) ? { x: o.at.x, y: o.at.y, z: o.at.z, h: o.at.h } : 'bay';
-        own.push({ id: typeof o.id === 'string' ? o.id : 'air' + (own.length + 1), m: o.m, color: hexOk(o.color) ? o.color : m.color, accent: hexOk(o.accent) ? o.accent : m.accent, logo: logoOk(o.logo) ? o.logo : 'turbo', bay, at, dmg: Math.max(0, Math.min(1, +o.dmg || 0)) });
+        own.push({ id: typeof o.id === 'string' ? o.id : 'air' + (own.length + 1), m: o.m, color: hexOk(o.color) ? o.color : m.color, accent: hexOk(o.accent) ? o.accent : m.accent, logo: logoOk(o.logo) ? o.logo : 'turbo', bay, at, dmg: Math.max(0, Math.min(1, +o.dmg || 0)), ...(o.fly ? { fly: true } : {}) });
       }
       const pick = (src, val) => { const r = {}; for (const k in cfg.licenses) if (src && src[k]) r[k] = val(src[k]); return r; };
       lic = pick(s.lic, (q) => ({ at: +q.at || 1, stars: Math.max(1, Math.min(3, +q.stars || 1)) })); quiz = pick(s.quiz, () => true); paid = pick(s.paid, () => true);
