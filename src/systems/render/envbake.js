@@ -67,6 +67,7 @@ export function createEnvBake(renderer, envScene, skyCube) {
         // הפעם הראשונה: three יוצר את החומרים בתוך fromCubemap — מפעילים, מחליפים את מספר הדגימות, וממשיכים איתם
         target = gen.fromCubemap(skyCube.texture, target);
         patch();
+        target = gen.fromCubemap(skyCube.texture, target); // השיידר המוחלף מתקמפל כאן, במסך הטעינה, ולא בעדכון הראשון תוך כדי נסיעה
       } else target = gen.fromCubemap(skyCube.texture, target);
       return target;
     },

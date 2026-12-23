@@ -86,9 +86,9 @@ try {
     T.input.hold('down');
     for (let n = 0; n < 480; n++) { T.step(1); if (n % 6 === 0) await new Promise((r) => setTimeout(r, 0)); const now = !!H.info().inside; if (now !== last) { trips++; last = now; } }
     T.input.release('down'); T.step(20);
-    return { was, trips, inside: !!H.info().inside, ctl: P.controlEnabled() };
+    const q = P.position(); return { was, trips, inside: !!H.info().inside, ctl: P.controlEnabled(), d: +((q.x - S.x) * S.out[0] + (q.z - S.z) * S.out[1]).toFixed(2) };
   });
-  ok('בית השחקן: יציאה אחורה עם S לחוץ 8 שנ׳ — מעבר אחד בלבד', back.was && back.trips === 1 && !back.inside && back.ctl, JSON.stringify(back));
+  ok('בית השחקן: יציאה אחורה עם S לחוץ 8 שנ׳ — מעבר אחד בלבד, ונשאר מחוץ לסף', back.was && back.d > 0.5 && back.trips === 1 && !back.inside && back.ctl, JSON.stringify(back));
   for (const [stage, places] of [[1, ['old']], [2, ['old']], [3, ['branch']], [4, ['old', 'compound']], [5, ['compound', 'showroom', 'fast']]]) {
     await page.evaluate((s) => { const T = window.__TC3D; T.api('growth').setStage(s); T.step(30); }, stage);
     for (const pl of places) {
