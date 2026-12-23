@@ -292,6 +292,6 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
 // כנף דלת: ציר ב-x=0, הכנף לכיוון ‎+x, מידה 1×1 (ננעצת לפי רוחב וגובה), עם ידית וחלון קטן
 function makeLeaf() {
   const g = new RoomGeo(400); g.room('*'); g.at(0, 0, 0, 0); const w = m('veneer', '#ffffff', { gloss: 0.2 }), k = m('metal', '#dfe4e8', { gloss: 0.9 }), d = m('flat', '#5a646c');
-  g.box(0.5, 0, 0, 1, 1, 0.045, w, { ao: 0.92 }); for (const s of [-1, 1]) { g.box(0.89, 0.46, s * 0.05, 0.12, 0.012, 0.02, k, { bottom: true }); g.box(0.93, 0.44, s * 0.03, 0.04, 0.05, 0.012, k); g.box(0.5, 0.03, s * 0.024, 0.9, 0.09, 0.004, d); } g.box(0.72, 0.62, 0, 0.16, 0.24, 0.052, m('flat', '#cfe3ea', { gloss: 0.8 }));
+  g.box(0.5, 0, 0, 1, 1, 0.045, w, { ao: 0.92 }); for (const s of [-1, 1]) { g.box(0.94, 0.4, s * 0.052, 0.022, 0.13, 0.016, k, { bottom: true }); for (const y of [0.415, 0.505]) g.box(0.94, y, s * 0.034, 0.014, 0.008, 0.03, k); /* ידית משיכה אנכית — בלי מוט רוחבי */ g.box(0.5, 0.03, s * 0.024, 0.9, 0.09, 0.004, d); } g.box(0.72, 0.62, 0, 0.16, 0.24, 0.052, m('flat', '#cfe3ea', { gloss: 0.8 }));
   return g.build().geo;
 }

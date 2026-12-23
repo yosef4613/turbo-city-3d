@@ -223,6 +223,9 @@ export default function create() {
         return typeof r === 'number' && Number.isFinite(r) && r > h - 0.5 ? r : h;
       } finally { inRaycast = false; }
     },
+    // (r4-gfx-nature) העיר מוסרת את המשטחים הקשיחים שציירה (גאומטריה: p, q, count) — בלי עשב, שיחים ופרחים עליהם; paveDone — בסוף
+    addPaving(g, low, skipKind) { if (masks && g && g.count) masks.addPaving(g.p, g.q, g.count, low, skipKind, heightAt); },
+    paveDone() { if (veg) veg.invalidate(); },
     // ---- תוספות (בקשה לחוזה בדיווח של סבב 2): ----
     // הכביש הקרוב מ-world.roads: {edgeId, x, z, dist, heading, cls, name, width, bridge} | null
     nearestRoad: (x, z, maxDist = 200) => (roads ? roads.nearest(x, z, maxDist) : null),
