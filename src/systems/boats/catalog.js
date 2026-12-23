@@ -14,6 +14,7 @@ export const TYPES = [
   ['fishing', 'סירות דיג', 'לדיג העמוק, עם ציוד דיג מהמפעל'],
   ['jet', 'אופנועי ים', 'הכי מהירים, לשיט קצר'],
   ['motor', 'סירות מנוע', 'לטיול בים עם חברים'],
+  ['sail', 'מפרשיות', 'שקטות, שטות עם הרוח'],
   ['yacht', 'יאכטות', 'הגדולות והמפוארות'],
 ];
 
@@ -28,6 +29,9 @@ export const MODELS = [
   { id: 'M-600', vtype: 'boat_m600', type: 'motor', name: 'חופית 600', he: 'סירת מנוע פתוחה עם מושבים בחרטום', t34: 'motor', len: 6.0, beam: 2.4, kn: 30, tank: 150, burn: 0.23, seats: 6, engine: 'מנוע חיצוני 150 כ״ס', price: 7500, cls: 'small', fish0: 0, liv: [['#f6f6f2', '#1d6fa5'], ['#f2efe6', '#c43b2f'], ['#1f3f66', '#f2f0e8']] },
   { id: 'M-650', vtype: 'boat_m650', type: 'motor', name: 'חץ 650', he: 'סירה מהירה עם קשת', t34: 'speed', len: 6.5, beam: 2.3, kn: 46, tank: 200, burn: 0.42, seats: 4, engine: 'מנוע חיצוני 250 כ״ס', price: 11000, cls: 'small', fish0: 0, liv: [['#d8302a', '#f4f4f4'], ['#1d1f22', '#f2c230'], ['#f4f4f4', '#1f6fb0']] },
   { id: 'M-800', vtype: 'boat_m800', type: 'motor', name: 'אלמוג 800', he: 'סירת מנוע עם תא בחרטום', t34: 'motor', len: 8.0, beam: 2.7, kn: 34, tank: 320, burn: 0.41, seats: 8, engine: 'מנוע חיצוני 300 כ״ס', price: 14500, cls: 'small', fish0: 0, liv: [['#f6f6f2', '#2a2f35'], ['#1f3f66', '#f2f0e8'], ['#f2efe6', '#16857a']] },
+  // שני דגמים שלא היו במשחק הקודם (מכונה 86 בונה את הצורה). up — הדרגה הגבוהה ביותר של שדרוג, כשהיא שונה מהרגיל
+  { id: 'R-380', vtype: 'boat_r380', type: 'motor', name: 'גומי 380', he: 'סירת גומי קלה עם מנוע קטן', t34: 'rent', len: 3.8, beam: 1.8, kn: 20, tank: 30, burn: 0.05, seats: 4, engine: 'מנוע חיצוני 25 כ״ס', price: 1900, cls: 'small', fish0: 0, max: { fishing: 0, elec: 0 }, liv: [['#8f979c', '#d8302a'], ['#2a2f35', '#f2c230'], ['#e0731d', '#f4f4f4']] },
+  { id: 'S-720', vtype: 'boat_s720', type: 'sail', name: 'רוח 720', he: 'מפרשית עם תא קטן', t34: 'sail', len: 7.2, beam: 2.5, kn: 11, tank: 40, burn: 0.02, seats: 5, engine: 'מפרשים, ומנוע עזר 10 כ״ס', price: 16500, cls: 'small', fish0: 0, max: { fishing: 2 }, liv: [['#f6f6f2', '#1d6fa5'], ['#1f3f66', '#f6f6f2'], ['#f6f6f2', '#c43b2f']] },
   { id: 'Y-46', vtype: 'boat_y46', type: 'yacht', name: 'אופק 46', he: 'יאכטת מנוע 14 מ׳ עם גג קשיח', t34: 'cruiser', len: 14, beam: 4.2, kn: 26, tank: 1400, burn: 1.17, seats: 10, engine: 'שני מנועי דיזל 2 × 370 כ״ס', price: 34000, cls: 'large', fish0: 0, liv: [['#f6f8fa', '#1d3a63'], ['#f4f2ea', '#7a2a2a'], ['#2a3038', '#c9c9c4']] },
   { id: 'Y-60', vtype: 'boat_y60', type: 'yacht', name: 'אדמירל 60', he: 'יאכטה 18 מ׳ עם גשר עליון', t34: 'yacht', len: 18, beam: 4.9, kn: 24, tank: 3200, burn: 2.13, seats: 12, engine: 'שני מנועי דיזל 2 × 800 כ״ס', price: 58000, cls: 'large', fish0: 0, liv: [['#f6f8fa', '#24497a'], ['#1d2a3a', '#c9a77a'], ['#f6f8fa', '#2a2f35']] },
 ];
@@ -59,7 +63,7 @@ const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 const r50 = (v) => Math.round(v / 50) * 50;
 export const modelOf = (id) => MOD[id] || BY_VTYPE[id] || null;
 /** הדרגה הגבוהה ביותר של שדרוג בדגם (לאופנוע ים אין ציוד דיג, ויש רק מאתר). */
-export const upMax = (m, cat) => (m.type === 'jet' ? (cat === 'fishing' ? 0 : cat === 'elec' ? 1 : UP[cat].max) : UP[cat].max);
+export const upMax = (m, cat) => (m.max && m.max[cat] != null ? m.max[cat] : m.type === 'jet' ? (cat === 'fishing' ? 0 : cat === 'elec' ? 1 : UP[cat].max) : UP[cat].max);
 export function upPrice(m, cat, lvl = 1) { const u = UP[cat], i = cat === 'paint' ? 0 : lvl - 1; return r50(cl(m.price * u.frac[i], u.lo[i], u.hi[i])); }
 /** המספרים של סירה עם השדרוגים שלה. kmh — מה שמד המהירות יראה. */
 export function statsOf(m, up = {}) {
@@ -73,4 +77,6 @@ export function sellValue(m, up = {}) {
   return r50(m.price * 0.6 + s * 0.4);
 }
 export const FUEL_PRICE = 0.2; // ₪ לליטר, כמו במשחק הקודם
+/** השמות של צבעי המפעל שאינם ברשימות שלמעלה. */
+export const EXTRA_NAMES = { '#f5f5f1': 'לבן', '#f4f4f4': 'לבן', '#f6f8fa': 'לבן', '#f2efe6': 'שמנת', '#f4f2ea': 'שמנת', '#2a2f35': 'גרפיט', '#2a3038': 'גרפיט', '#1d2a3a': 'כחול לילה', '#c8402a': 'אדום', '#1f6a5a': 'ירוק ים', '#1f6fb0': 'כחול' };
 export const colorName = (c) => (HULLS.find((h) => h[0] === c) || STRIPES.find((h) => h[0] === c) || [0, 'צבע המפעל'])[1];

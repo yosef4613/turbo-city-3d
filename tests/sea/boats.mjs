@@ -21,7 +21,7 @@ const ok = (t, c, i = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '�
 if (only.includes('rules')) {
   let cash = 1e6;
   const S = createState({ money: () => cash, spend: (v) => (cash >= v ? ((cash -= v), true) : false), earn: (v) => { cash += v; } });
-  ok('10 דגמים, 2,600–58,000 ₪', MODELS.length === 10 && Math.min(...MODELS.map((m) => m.price)) === 2600 && Math.max(...MODELS.map((m) => m.price)) === 58000);
+  ok('12 דגמים: 10 מהמשחק הקודם (2,600–58,000 ₪), גומי ומפרשית', MODELS.length === 12 && MODELS.filter((m) => !['R-380', 'S-720'].includes(m.id)).length === 10 && Math.max(...MODELS.map((m) => m.price)) === 58000);
   const cnt = (c) => BERTHS.filter((b) => b.kind === 'mine' && b.cls === c).length;
   ok('10 מעגנים לפי גודל: 3 אופנועי ים, 3 עד 8 מ׳, 2 עד 12 מ׳, 2 יאכטות', cnt('jet') === 3 && cnt('small') === 3 && cnt('medium') === 2 && cnt('large') === 2);
   ok('כל דגם נכנס למקום שלו (רוחב ועומק)', SHOW.every((b) => MOD[b.model].beam + 0.8 <= b.w && MOD[b.model].len + 1.3 <= b.d));

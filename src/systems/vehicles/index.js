@@ -193,7 +193,7 @@ export default function create() {
     if (D.glowsEx) glows.ex = D.glowsEx;
     const g = {
       shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels,
-      S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
+      sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null, S: null, door: D.door, doorHx: D.doorHx, flame: deser(D.flame), glowGeo: deser(D.glowGeo),
     };
     if (info.kind !== 'boat') {
       const wk = wheelKey(info, lod);
@@ -231,7 +231,7 @@ export default function create() {
     if (!g.glowGeo) g.glowGeo = buildGlow(g.glows, info);
     if (customCache.size >= 12) for (const [k, o] of customCache) {
       if ([...list.values()].some((q) => q.custom && q.type + '|' + q.custom.key === k)) continue;
-      for (const m of [o.shell, o.glass, o.detail, o.lights, o.glowGeo]) if (m) m.dispose();
+      for (const m of [o.shell, o.glass, o.detail, o.lights, o.glowGeo, o.sail && o.sail.geo]) if (m) m.dispose();
       customCache.delete(k); break;
     }
     customCache.set(key, g);
@@ -247,7 +247,7 @@ export default function create() {
   }
   function adoptCustom(d) {
     const D = d.G, glows = D.glows; if (D.glowsEx) glows.ex = D.glowsEx;
-    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo) }, mkInfo(d.type));
+    if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
     for (const v of list.values()) if (v.custom && v.vis && v.type + '|' + v.custom.key === d.key) redraw(v);
   }
   const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
@@ -296,6 +296,8 @@ export default function create() {
     shell.castShadow = glass.castShadow = detail.castShadow = true;
     shell.receiveShadow = detail.receiveShadow = true;
     grp.add(shell, glass, detail, lights, glow);
+    let sail = null; // מפרש ומנור על ציר התורן — מסתובבים לפי הרוח (r5-boats)
+    if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
     if (G.wheelGeo) {
       wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
@@ -334,6 +336,7 @@ export default function create() {
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
     for (const ch of grp.children) { ch.updateMatrix(); ch.matrixAutoUpdate = false; }
+    v.vis.sail = sail;
     root.add(grp);
   }
 
@@ -351,6 +354,7 @@ export default function create() {
     get ground() { return ground; },
     get t() { return simT; },
     sea: 0, // בלימה נוספת של הים הגבוה (setWave) — בלי תלות בגל המצויר
+    wind: null, // {x, z, k} — הרוח (render.wind), למפרשית
     swell: null, // (x, z) → גובה גל־העל (render.waveAt), או null כשאין גל — נקבע פעם אחת בצעד (update)
     emit: (type, p) => { if (!warming) ctx.emit(type, p); },
     hit(v, kind, otherVid, dv, x, z, dir) {
@@ -457,7 +461,7 @@ export default function create() {
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
-      _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
+      _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.cap = 0;
@@ -1060,7 +1064,7 @@ export default function create() {
     stepNo++;
     packVL();
     { const R = ctx.api('render'); lowQ = !!(R && R.quality && R.quality() === 'low') && !testMode;
-      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.swell = waveR || waveX ? swellFn : null; }
+      waveR = R && typeof R.waveAt === 'function' ? R : null; waveT = ctx.clock ? ctx.clock.t : simT; E.wind = R && typeof R.wind === 'function' ? R.wind(E.wind || {}) : null; E.swell = waveR || waveX ? swellFn : null; }
     chooseTiers();
     // 1) צעד לכל רכב פעיל
     const halfR2 = LOW.halfR * LOW.halfR;
@@ -1317,6 +1321,11 @@ export default function create() {
       const d = vis.grp.position.distanceTo(_cam);
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
       if (!vis.grp.visible) continue;
+      if (vis.sail) { // המנור נפתח אל הצד שאליו הרוח נושבת, חצי מהזווית שלה; קשורה — באמצע
+        const s = Math.sin(v.heading), c = Math.cos(v.heading), lx = E.wind ? E.wind.x * c + E.wind.z * s : 0, lz = E.wind ? -E.wind.x * s + E.wind.z * c : 1;
+        const from = Math.atan2(Math.abs(lx), lz), want = v.moor ? 0 : Math.sign(lx || 1) * Math.max(0.12, Math.min(1.25, from * 0.5)) + Math.sin(simT * 2.3) * 0.02;
+        vis.sail.rotation.y += (want - vis.sail.rotation.y) * Math.min(1, dtR * 1.6); vis.sail.updateMatrix();
+      }
       // דו־גלגלי: נטייה בפנייה — atan(v·ω/g) לפי שינוי הכיוון, מוחלק (גם יוסף נוטה — הוא יושב במערכת של הרכב)
       if (v.info.form === 'bike') {
         // קצב הסיבוב לפי זמן הסימולציה (לא זמן הפריים — בכמה צעדים לפריים הוא היה מוטה)

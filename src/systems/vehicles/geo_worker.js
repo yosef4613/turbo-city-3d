@@ -38,6 +38,7 @@ self.onmessage = (e) => {
         shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
         flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
         glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+        sail: G.sail ? { geo: ser(G.sail.geo, tr), pivot: G.sail.pivot } : null,
       };
       self.postMessage({ type, lod, key, ok: true, G: out }, [...tr]);
       return;

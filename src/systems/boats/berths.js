@@ -2,7 +2,7 @@
 // המזח: pier_0 של world.json — הרציף הצפוני במרינה (x ‏840–936, ‏z ‏1047.5–1052.5, הדק בגובה 1.7). מגיעים אליו ברגל מטיילת הדקלים (x ≈ 940).
 //   הצד הצפוני — 10 המעגנים של השחקן (3 אופנועי ים, 3 עד 8 מ', 2 עד 12 מ', 2 יאכטות — כמו BSHOP.G.slots), ובקצה 2 מעגני אורח
 //   (הסירות להשכרה "שחף" ו"אלבטרוס" — מכונה 85) ותחנת הדלק של הסירות.
-//   הצד הדרומי — 10 הסירות למכירה, אחת מכל דגם.
+//   הצד הדרומי — 12 הסירות למכירה, אחת מכל דגם.
 // כל הסירות עוגנות בירכתיים אל המזח ובחרטום אל המים: עולים מהמזח או מהאצבע, ויוצאים ישר קדימה.
 import { MODELS, CLASSES } from './catalog.js';
 
@@ -29,12 +29,12 @@ function row(list, side) {
 }
 const mine = row(['jet', 'jet', 'jet', 'small', 'small', 'small', 'medium', 'medium', 'large', 'large'].map((cls, i) => ({ id: 'my' + (i + 1), n: i + 1, kind: 'mine', cls }))
   .concat([{ id: 'guest1', n: 11, kind: 'guest', cls: 'small' }, { id: 'guest2', n: 12, kind: 'guest', cls: 'small' }]), -1);
-const ORDER = ['J-110', 'J-180', 'M-600', 'F-600', 'M-650', 'F-740', 'M-800', 'F-1100', 'Y-46', 'Y-60'];
+const ORDER = ['J-110', 'J-180', 'R-380', 'M-600', 'F-600', 'M-650', 'F-740', 'M-800', 'S-720', 'F-1100', 'Y-46', 'Y-60'];
 const shop = row(ORDER.map((id, i) => ({ id: 'show:' + id, n: i + 1, kind: 'show', model: id, cls: MODELS.find((m) => m.id === id).cls })), 1);
 
 /** {id, n, kind: 'mine'|'guest'|'show', cls, side, x (מרכז), w, d, edge (שפת המזח), heading, finger{x0,x1,z0,z1}, model?} */
 export const BERTHS = mine.list;          // 10 שלך + 2 אורח
-export const SHOW = shop.list;            // 10 הסירות למכירה
+export const SHOW = shop.list;            // הסירות למכירה, אחת מכל דגם
 export const LAST_FINGER = [mine.end, shop.end]; // האצבע שסוגרת את השורה (צפון, דרום)
 export const berth = (id) => BERTHS.find((b) => b.id === id || b.n === id) || SHOW.find((b) => b.id === id) || null;
 
