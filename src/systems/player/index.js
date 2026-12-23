@@ -1025,6 +1025,10 @@ export default function createPlayer() {
       foot.pace = 1;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
+      // טעינה באותו משחק ("טען" בטלפון): חוזרים לרכב מהסוג שנשמר, ומפנים את המקום — הרכב הקודם עוד עמד שם וחסם
+      const now = vid && V().get(vid);
+      if (s.mode === 'drive' && now && s.vtype && now.type !== s.vtype) exit(true);
+      for (const v of (V().list() || []).slice()) if (v.id !== vid && Math.hypot(v.x - s.x, v.z - s.z) < 5.5) V().despawn(v.id);
       const m = api.mode();
       if (s.mode === 'foot' && m === 'drive') exit(true);
       else if (s.mode === 'drive' && m === 'foot') {
