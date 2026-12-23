@@ -63,7 +63,18 @@ registerProp('saturn_view', () => {
   p.group.add(put(t, 0, 1.45, 0.3)); p.focus = { x: 0, y: 1.45, z: 0.3 }; return p;
 });
 
+registerProp('ladder', () => { const f = forge(); for (const x of [-0.24, 0.24]) f.bar([x, 0, 0.42], [x * 0.75, 1.75, 0.02], 0.026, '#c98a3a').bar([x, 0, -0.42], [x * 0.75, 1.75, -0.02], 0.022, '#a8702c'); for (let i = 1; i < 6; i++) f.box(0.44 - i * 0.02, 0.035, 0.09, 0, i * 0.3, 0.42 - i * 0.07, '#e0a652'); return wrap(f.mesh(), [0.6, 1.8, 0.9]); });
+registerProp('bulb', () => wrap(forge().torus(0.001, 0.06, 0, 0.12, 0, '#fff6d8', { seg: 12, t2: 9 }).cyl(0.03, 0.06, 0, 0.04, 0, '#9aa0a6').mesh(), [0.12, 0.18, 0.12]));
+registerProp('sit_box', () => wrap(forge().box(0.62, 0.46, 0.5, 0, 0.23, 0, '#9a7446').box(0.64, 0.05, 0.52, 0, 0.44, 0, '#7a5834').mesh(), [0.62, 0.46, 0.5]));
+registerProp('mop', () => { const f = forge().bar([0, 0.08, 0], [0.12, 1.45, 0], 0.016, '#d8b13c').box(0.36, 0.05, 0.1, 0, 0.05, 0, '#4a8a7a'); for (let i = 0; i < 9; i++) f.box(0.03, 0.09, 0.14, -0.16 + i * 0.04, 0.045, 0, i % 2 ? '#e9e4d6' : '#d8d2c0'); return wrap(f.mesh(), [0.4, 1.5, 0.16]); });
+
 // ---------- החבילה של השכן ----------
+// גדר עץ נמוכה סביב הדשא, ושער פתוח בצד הרחוב (‎+Z). [רוחב, עומק]
+registerProp('yard_fence', (o = {}) => {
+  const [W, D0] = o.size || [8.6, 8], f = forge(), c = '#f4efe2', run = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.26), al = Math.abs(x1 - x0) > 0.1; for (let i = 0; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; f.box(al ? 0.11 : 0.03, 0.82, al ? 0.03 : 0.11, x, 0.43, z, c); } for (const y of [0.26, 0.64]) f.box(al ? L : 0.04, 0.07, al ? 0.04 : L, (x0 + x1) / 2, y, (z0 + z1) / 2, '#d9d0bc'); };
+  const a = W / 2, b = D0 / 2, G = 0.8; run(-a, b, -G, b); run(G, b, a, b); run(-a, -b, a, -b); run(-a, -b, -a, b); run(a, -b, a, b); for (const x of [-G, G]) f.box(0.14, 1.15, 0.14, x, 0.575, b, '#3b857f').box(0.2, 0.06, 0.2, x, 1.18, b, '#2f6f6a');
+  run(G + 0.02, b + 0.05, G + 0.02, b + 1.35); return wrap(f.mesh(), [W, 1.2, D0]);
+});
 // קרטון ארוך ושטוח: מדבקת משלוח "לכבוד השכן"
 registerProp('flat_box', () => {
   const p = wrap(forge().box(1.2, 0.3, 0.6, 0, 0.15, 0, '#b98a58').box(1.21, 0.31, 0.07, 0, 0.15, 0, '#d9c39a').mesh(), [1.2, 0.3, 0.6], { heavy: true, focus: { x: 0, y: 0.3, z: 0 } });
@@ -95,6 +106,15 @@ registerProp('cat_crate', (o = {}) => {
   cat(-0.05, 0.3, -0.08, 1, '#c98a4a', 0.15); cat(-0.24, 0.3, 0.15, 0.5, '#3a3632', 0.6); cat(-0.08, 0.3, 0.17, 0.5, '#c98a4a', -0.4); cat(0.09, 0.3, 0.15, 0.5, '#efe8dc', 0.9); cat(0.25, 0.3, 0.13, 0.5, '#8d857a', 2.6);
   return wrap(f.mesh(), [0.82, 0.55, 0.6], { heavy: true, focus: { x: 0, y: 0.32, z: 0.1 } });
 });
+
+// סככת יריעה מעל הארגז (open — נבנית: עמודים, ואז היריעה נמתחת)
+registerProp('tarp_roof', (o = {}) => {
+  const p = wrap(null, [2.2, 1.7, 1.7]), a = forge(), b = forge(), c = '#2f7fae'; for (const [x, z, h] of [[-1, -0.75, 1.35], [1, -0.75, 1.35], [-1, 0.75, 1.65], [1, 0.75, 1.65]]) a.box(0.07, h, 0.07, x, h / 2, z, '#8a6440').box(0.24, 0.12, 0.24, x, 0.06, z, '#7d8288');
+  a.bar([-1, 1.35, -0.75], [1, 1.35, -0.75], 0.025, '#8a6440').bar([-1, 1.65, 0.75], [1, 1.65, 0.75], 0.025, '#8a6440'); b.box(2.3, 0.03, 1.72, 0, 1.53, 0, c, { rx: -0.196 }); for (const x of [-0.6, 0, 0.6]) b.box(0.05, 0.035, 1.72, x, 1.533, 0, '#f4f0e4', { rx: -0.196 }); b.box(2.2, 1.05, 0.03, 0, 0.82, -0.78, c);
+  const m = [a.mesh(), b.mesh()]; p.group.add(...m); p.open = (k) => { m[0].visible = k > 0.2; m[1].visible = k > 0.65; }; p.open(o.building ? 0 : 1); return p;
+});
+// יריעה מקופלת חצי מעל ארגז
+registerProp('tarp_half', () => wrap(forge().box(0.5, 0.025, 0.68, 0.22, 0.46, 0, '#2f7fae').box(0.025, 0.34, 0.68, 0.47, 0.3, 0, '#2f7fae').box(0.36, 0.2, 0.02, 0.27, 0.35, 0.34, '#2872a0').box(0.36, 0.2, 0.02, 0.27, 0.35, -0.34, '#2872a0').mesh(), [1, 0.5, 0.7]));
 
 // המשרד של גרשון: ביתן פתוח לכיוון המדרכה, עם שולחן, טפסים ומפזר חום
 registerProp('port_hut', () => {
@@ -178,17 +198,23 @@ registerProp('binoc_stand', (o = {}) => {
   const p = wrap(f.mesh(), [0.7, 1.45, 0.9]); if (o.text) p.group.add(put(board(0.42, 0.16, 256, (g, w, h) => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, w, h); text(g, o.text, w / 2, h / 2, h * 0.5, '#1d2b45', 900); }), 0, 0.85, 0.075)); return p;
 });
 
-// ---------- הדגל של ראש הגשר ----------
-const flagFace = (old) => canvasTex(384, 256, (g, w, h) => {
-  g.clearRect(0, 0, w, h); g.fillStyle = old ? '#8fa9ba' : '#1d4f91'; g.fillRect(0, 0, w, h); g.strokeStyle = old ? '#e6dfcb' : '#ffffff'; g.lineWidth = 16; g.beginPath(); g.moveTo(w * 0.14, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.12, w * 0.86, h * 0.62); g.moveTo(w * 0.1, h * 0.68); g.lineTo(w * 0.9, h * 0.68); for (const x of [0.3, 0.5, 0.7]) { g.moveTo(w * x, h * (x === 0.5 ? 0.38 : 0.45)); g.lineTo(w * x, h * 0.68); } g.stroke();
-  if (old) { g.fillStyle = '#c98a4a'; g.fillRect(w * 0.7, h * 0.1, w * 0.18, h * 0.2); g.fillStyle = '#7a9a6a'; g.fillRect(w * 0.12, h * 0.74, w * 0.16, h * 0.16); g.strokeStyle = '#3b2a18'; g.lineWidth = 3; g.setLineDash([9, 6]); g.strokeRect(w * 0.7, h * 0.1, w * 0.18, h * 0.2); g.strokeRect(w * 0.12, h * 0.74, w * 0.16, h * 0.16); g.setLineDash([]); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(w, (i * h) / 9); g.lineTo(w - 12 - (i * 7) % 22, ((i + 0.5) * h) / 9); g.lineTo(w, ((i + 1) * h) / 9); g.fill(); } }
+// הכיסא הגבוה של הפקח, עם לוחית
+registerProp('tower_chair', () => {
+  const f = forge().cyl(0.3, 0.05, 0, 0.03, 0, '#2b2f33', { seg: 16 }).cyl(0.045, 0.72, 0, 0.4, 0, '#c3c9ce').torus(0.24, 0.016, 0, 0.32, 0, '#c3c9ce').box(0.54, 0.1, 0.52, 0, 0.8, 0, '#7a2f2a').box(0.52, 0.66, 0.09, 0, 1.18, -0.25, '#7a2f2a', { rx: -0.08 }); for (const x of [-0.29, 0.29]) f.box(0.06, 0.05, 0.36, x, 1.02, 0, '#2b2f33').box(0.05, 0.2, 0.05, x, 0.92, 0.1, '#2b2f33');
+  const p = wrap(f.mesh(), [0.64, 1.55, 0.6]), t = board(0.34, 0.13, 256, (g, w, h) => { g.fillStyle = '#d9b25a'; g.fillRect(0, 0, w, h); text(g, 'אילן', w / 2, h / 2, h * 0.74, '#2a1d10', 900); }); t.rotation.x = -0.08; p.group.add(put(t, 0, 1.36, -0.185)); return p;
 });
-registerProp('flag_cloth', () => { const p = wrap(forge().box(0.5, 0.05, 0.34, 0, 0.03, 0, '#8fa9ba').box(0.46, 0.04, 0.3, 0.01, 0.07, 0.01, '#a4bac8').box(0.09, 0.012, 0.08, 0.12, 0.096, 0.05, '#c98a4a').mesh(), [0.52, 0.1, 0.36]); return p; });
+
+// ---------- הדגל של ראש הגשר ----------
+const flagFace = (old, mend) => canvasTex(384, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.fillStyle = old ? '#8fa9ba' : '#1d4f91'; g.fillRect(0, 0, w, h); g.strokeStyle = old ? '#e6dfcb' : '#ffffff'; g.lineWidth = 16; g.beginPath(); g.moveTo(w * 0.14, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.12, w * 0.86, h * 0.62); g.moveTo(w * 0.1, h * 0.68); g.lineTo(w * 0.9, h * 0.68); for (const x of [0.3, 0.5, 0.7]) { g.moveTo(w * x, h * (x === 0.5 ? 0.38 : 0.45)); g.lineTo(w * x, h * 0.68); } g.stroke();
+  if (old) { g.fillStyle = '#c98a4a'; g.fillRect(w * 0.7, h * 0.1, w * 0.18, h * 0.2); g.fillStyle = '#7a9a6a'; g.fillRect(w * 0.12, h * 0.74, w * 0.16, h * 0.16); g.strokeStyle = '#3b2a18'; g.lineWidth = 3; g.setLineDash([9, 6]); g.strokeRect(w * 0.7, h * 0.1, w * 0.18, h * 0.2); g.strokeRect(w * 0.12, h * 0.74, w * 0.16, h * 0.16); g.setLineDash([]); if (mend) { g.fillStyle = '#d8402f'; g.fillRect(w * 0.72, h * 0.62, w * 0.2, h * 0.26); g.strokeStyle = '#fff4dc'; g.lineWidth = 5; g.setLineDash([10, 7]); g.strokeRect(w * 0.735, h * 0.645, w * 0.17, h * 0.21); g.setLineDash([]); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(w, (i * h) / 9); g.lineTo(w - 12 - (i * 7) % 22, ((i + 0.5) * h) / 9); g.lineTo(w, ((i + 1) * h) / 9); g.fill(); } }
+});
+registerProp('flag_cloth', () => wrap(forge().box(0.78, 0.07, 0.54, 0, 0.035, 0, '#1d4f91').box(0.74, 0.06, 0.5, 0.01, 0.1, 0.005, '#2459a0').box(0.7, 0.05, 0.46, 0, 0.155, 0, '#1d4f91').box(0.7, 0.006, 0.06, 0, 0.183, 0.02, '#ffffff').box(0.05, 0.006, 0.2, -0.16, 0.184, -0.09, '#ffffff').box(0.05, 0.006, 0.2, 0.16, 0.184, -0.09, '#ffffff').mesh(), [0.8, 0.2, 0.56]));
 registerMark('z_flag', {
   on(E, w, pt) {
     const set = E.flag('ss_z_flag.set'), k = set ? E.flag('ss_z_flag.choice') : 'old0', old = k !== 'both', g = new THREE.Group();
-    const pole = forge().cyl(0.06, 7.2, 0, 3.6, 0, '#d8dde0', { r2: 0.04 }).cyl(0.22, 0.2, 0, 0.1, 0, '#6c757c').cyl(0.08, 0.1, 0, 7.25, 0, '#c8a24a').mesh(); g.add(pole);
-    const fg = new THREE.PlaneGeometry(2.1, 1.4, 10, 1); fg.translate(1.05, 0, 0); const base = Float32Array.from(fg.attributes.position.array), tx = flagFace(old), fm = new THREE.MeshStandardMaterial({ map: tx, side: THREE.DoubleSide, transparent: true, alphaTest: 0.3, roughness: 0.9 }), f = put(new THREE.Mesh(fg, fm), 0.05, 6.35, 0); g.add(f);
+    const rope = k === 'old' ? '#f4efe2' : '#a8885a', pole = forge().bar([0.1, 0.9, 0.06], [0.09, 6.9, 0.03], k === 'old' ? 0.02 : 0.013, rope).torus(0.075, 0.03, 0.1, 1.28, 0.08, rope).torus(0.075, 0.03, 0.12, 1.19, 0.09, rope, { ry: 1.2 }).bar([0.1, 1.2, 0.08], [0.2, 0.86, 0.16], 0.018, rope).bar([0.1, 1.2, 0.08], [0.02, 0.9, 0.18], 0.018, rope).cyl(0.06, 7.2, 0, 3.6, 0, '#d8dde0', { r2: 0.04 }).cyl(0.22, 0.2, 0, 0.1, 0, '#6c757c').cyl(0.08, 0.1, 0, 7.25, 0, '#c8a24a').mesh(); g.add(pole);
+    const fg = new THREE.PlaneGeometry(2.1, 1.4, 10, 1); fg.translate(1.05, 0, 0); const base = Float32Array.from(fg.attributes.position.array), tx = flagFace(old, k === 'old'), fm = new THREE.MeshStandardMaterial({ map: tx, side: THREE.DoubleSide, transparent: true, alphaTest: 0.3, roughness: 0.9 }), f = put(new THREE.Mesh(fg, fm), 0.05, 6.35, 0); g.add(f);
     let rg = null, rm = null, r = null, rb = null; if (!old) { rg = new THREE.PlaneGeometry(2.6, 0.22, 12, 1); rg.translate(1.3, 0, 0); rb = Float32Array.from(rg.attributes.position.array); rm = new THREE.MeshStandardMaterial({ color: '#c98a4a', side: THREE.DoubleSide, roughness: 0.9 }); r = put(new THREE.Mesh(rg, rm), 0.05, 4.7, 0); g.add(r); }
     g.position.set(pt.x, pt.y, pt.z); g.rotation.y = -pt.h; E.api('render').add(g);
     const wave = (geo, b, amp, t, sp, sag) => { const a = geo.attributes.position; for (let i = 0; i < a.count; i++) { const x = b[i * 3]; a.setXYZ(i, x * (1 - sag * 0.35), b[i * 3 + 1] - sag * x * 0.55, Math.sin(x * 2.6 - t * sp) * amp * x); } a.needsUpdate = true; };
@@ -211,3 +237,14 @@ registerProp('photo_stand', (o = {}) => {
   }, { e: 0.14 }), 0, 1.2, 0.026)); return p;
 });
 export const HANDLERS = {};
+
+// הווילון שזז כשמתקרבים (הבית של מנחם)
+registerMark('z_curtain', {
+  on(E, w, pt) {
+    const g = new THREE.Group(), geo = new THREE.PlaneGeometry(0.62, 1.15, 6, 1), mats = []; for (const x of [-0.3, 0.3]) { const m = new THREE.MeshStandardMaterial({ color: '#c4452a', side: THREE.DoubleSide, roughness: 0.95 }); mats.push(m); const c = new THREE.Mesh(geo, m); c.position.x = x; g.add(c); }
+    g.position.set(pt.x, pt.y + (w.up || 1.75), pt.z); g.rotation.y = -pt.h + Math.PI; E.api('render').add(g); const h = { g, geo, mats, k: 0, t: 0 };
+    h.fx = { frame(dt) { h.t += dt; const want = h.near ? 0.34 + 0.1 * Math.sin(h.t * 5) : 0; h.k += (want - h.k) * Math.min(1, dt * 5); g.children[1].scale.x = 1 - h.k; g.children[1].position.x = 0.3 + h.k * 0.31; g.children[1].rotation.y = Math.sin(h.t * 7) * h.k * 0.25; } }; addFx(h.fx); return h;
+  },
+  tick(E, w, h, dt, me) { const d = Math.hypot(me.x - h.g.position.x, me.z - h.g.position.z); h.near = d < 13 && d > 2.5; },
+  off(E, w, h) { if (h.fx) removeFx(h.fx); if (h.g) E.api('render').remove(h.g); h.geo.dispose(); h.mats.forEach((m) => m.dispose()); },
+});
