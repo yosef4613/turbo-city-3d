@@ -97,7 +97,7 @@ function make(E) {
   SQ.y = groundY(E, SQ.x + 12, SQ.z);
   for (const [k, s] of Object.entries(SPOTS)) if (Number.isFinite(s.y)) s.y = SQ.y + (k === 'mic' || k === 'host' || k === 'conduct' ? SQ.H : 0);
   const own = [], rnd = rand(2912);
-  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], riders: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, singing: false, people: false, cast: false, job: null, balloons: null, npcs: new Set() };
+  const f = { E, root, ready: false, crowd: null, choir: [], homes: [], riders: [], sounds: [], fw: null, t: 0, cheerTo: 0, cheerT: 0, singing: false, people: false, cast: false, job: null, balloons: null, npcs: new Set() };
   const Y = SQ.y;
   let solidM = null, litM = null, poolM = null, signM = null;
 
@@ -262,6 +262,8 @@ function make(E) {
     f.fw = createFireworks(E, { max: E.quality() === 'low' ? 5200 : 8000 });
     f.fw.warm();
     f.people = true;
+    // המיית הקהל: שני מקורות קול בכיכר
+    try { const A = E.api('audio'); for (const [x, z] of [[1942, 1712], [1966, 1734]]) { const h = A.play('crowd', { loop: true, x, y: Y + 1.6, z, volume: 0.55 }); if (h) f.sounds.push(h); } } catch { /* */ }
   }
 
   Object.assign(f, {
@@ -279,7 +281,7 @@ function make(E) {
       f.npc('menashe', { ...SPOTS.bench, y: Y }, 'sit');
     },
     castDown() { if (!f.cast) return; f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
-    peopleDown() { f.castDown(); if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; },
+    peopleDown() { f.castDown(); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; },
     step(dt, pos) {
       f.t += dt;
       if (f.job) { const r = f.job.next(); if (r.done) f.job = null; }
@@ -351,7 +353,7 @@ function solids(E, on) {
 
 // נקרא בכל צעד מ-festivalAmbient. on — הפסטיבל בעיצומו; crowd — ערב הפתיחה (m29)
 let fxo = null;
-export function festStep(E, dt, on, crowd, fxAdd, fxRemove) {
+export function festStep(E, dt, on, crowd, fxAdd, fxRemove, other) {
   const p = E.pos(), d = Math.hypot(p.x - SQ.cx, p.z - SQ.cz);
   if (!F) {
     if (!on || d > NEAR) return;
@@ -359,7 +361,7 @@ export function festStep(E, dt, on, crowd, fxAdd, fxRemove) {
     fxo = fxAdd({ frame: () => { if (F) F.frame(); } });
   }
   if (!on || d > FAR) { festDrop(E, fxRemove); return; }
-  if (crowd && d < PEOPLE) { F.startPeople(); if (F.people) F.castUp(); } else if (F.crowd && !F.job && !crowd && d > 120) F.peopleDown();
+  if (crowd && d < PEOPLE) { F.startPeople(); if (F.people) F.castUp(); } else if (F.crowd && !F.job && !crowd && (d > 120 || other)) F.peopleDown(); // משימה אחרת התחילה — הקהל של הפתיחה מפנה את הכיכר
   F.step(dt, p);
 }
 export function festDrop(E, fxRemove) { if (!F) return; if (fxo) fxRemove(fxo); fxo = null; F.dispose(); F = null; solids(E, false); }

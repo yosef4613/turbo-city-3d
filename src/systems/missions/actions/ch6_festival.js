@@ -4,6 +4,7 @@ import { SQ, SPOTS, fest, baker } from './ch56_festival_set.js';
 import { dist, fx, fz, headingOf, rel, clamp, ease } from './ch56_kit.js';
 import { lighthouseRoom, TOWER } from './ch56_lighthouse.js';
 import { textSign } from '../jobs/fx.js';
+import { makeSong } from '../../audio/lib/songs.js';
 import { makeProp } from './props.js';
 import { realState } from './real.js';
 
@@ -74,7 +75,12 @@ const toSquare = () => ({ x: SPOTS.unload.x, z: SPOTS.unload.z, radius: 20, labe
 // ---------- m29.s2 — "בדיקה, אחת שתיים", ואז מסתובבים בקהל ----------
 function m29Mingle(k) {
   const { s, st, E, N } = k;
-  let phase = 'wait', cur = null;
+  let phase = 'wait', cur = null, bg = false;
+  // הרמקולים מחוברים — ושומעים אותם: נעימת חג שקטה בכיכר בזמן שמסתובבים (המלחין המקומי), נחלשת כשמדברים
+  const A = () => E.api('audio');
+  const music = () => { if (bg) return; try { bg = !!A().placeMusic('fest-bg', { spec: makeSong('simcha', 29, 150), volume: 0.3 }); } catch { bg = false; } };
+  const vol = (v) => { if (bg) { try { A().musicVolume('fest-bg', v); } catch { /* */ } } };
+  k.onDispose(() => { if (bg) { try { A().stopMusic('fest-bg'); } catch { /* */ } } });
   const list = [
     { id: 'zeev', name: 'זאב', line: 'm29.10' }, { id: 'shmuel', name: 'שמואל', line: 'm29.09' }, { id: 'yoni', name: 'יוני', line: 'm29.12' },
   ].map((q) => ({ ...q, done: false, at: SPOTS[q.id] }));
@@ -82,10 +88,10 @@ function m29Mingle(k) {
   const nearest = () => { const p = E.pos(); return left().sort((a, b) => dist(p, a.at) - dist(p, b.at))[0]; };
   const front = (q) => ({ x: q.at.x + fx(q.at.h) * 1.35, z: q.at.z + fz(q.at.h) * 1.35 });
   function talk(q) {
-    cur = q; phase = 'talk';
+    cur = q; phase = 'talk'; vol(0.1);
     k.npc(q.id, q.at, { force: false, keep: true });
     const say = () => k.dialogue(lines(s, q.line), { then: () => {
-      q.done = true; phase = 'walk'; cur = null; k.dirty();
+      q.done = true; phase = 'walk'; cur = null; k.dirty(); vol(0.3);
       if (N) N.wave(q.id, true);
       k.after(1.6, () => { if (N && N.get(q.id)) N.wave(q.id, false); });
     } });
@@ -115,8 +121,8 @@ function m29Mingle(k) {
           k.cam({ ...eye(q.x + 5.2, 1.9, q.z - 2.2, q.x, 2.5, q.z + 0.5, 42), sec: 2.4, hold: true });
           k.note('מרדכי: "בדיקה… אחת, שתיים. שומעים אותי?"');
           k.after(2.3, () => { if (N) N.talk('mordechai', false); f.cheer(1, 2.6); k.sound('cheer'); k.note('הקהל: "שומעיייים!"'); k.cam({ ...eye(1925, 4.6, 1714, 1950, 0.6, 1722, 56), sec: 2.6, hold: true }); });
-          k.after(4.8, () => { k.cam(null); k.cinema(false); k.lock(false); phase = 'walk'; k.dirty(); });
-        }
+          k.after(4.8, () => { k.cam(null); k.cinema(false); k.lock(false); phase = 'walk'; k.dirty(); music(); });
+        } else music();
       }
       if (phase === 'walk' && !p.vid) {
         const q = left().find((x) => dist(p, front(x)) < 1.5);
@@ -223,7 +229,9 @@ function m29Show(k) {
     T(10, () => {
       const c = bs(0.7, 2.4, 1.35);
       cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
-      k.dialogue(lines(s, 'm29.15'), { cam: false, lock: false, holdCam: true });
+      const v = (q) => { if (song) { try { A().musicVolume('fest-song', q); } catch { /* */ } } };
+      v(0.35);
+      k.dialogue(lines(s, 'm29.15'), { cam: false, lock: false, holdCam: true, then: () => v(0.9) });
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
     // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
@@ -487,9 +495,11 @@ function m28Fit(k) {
     try { k.P.teleport(y.x - sx * 0.45, y.z - sz * 0.45, h); } catch { /* */ }
     k.npc('shabtai', { x: y.x + sx * 0.6, y: L.F, z: y.z + sz * 0.6, h: h - 0.5 }, { keep: true });
     const w = L.shot('window');
+    // הפנים: מהצד של החלון, בתוך החדר
+    const near = (o, side) => { const X = (r, f) => [y.x + sx * r + fx(h) * f, y.z + sz * r + fz(h) * f]; const [cx, cz] = X(side * 1.5, -0.55), [lx, lz] = X(o, 0); return { x: cx, y: L.F + 1.72, z: cz, lx, ly: L.F + 1.52, lz, fov: 40 }; };
     k.dialogue(lines(s, 'm28.07', 'm28.12', 'm28.09', 'm28.10'), {
-      holdCam: true, shots: { 'm28.07': w, 'm28.12': 'hold', 'm28.09': 'hold', 'm28.10': 'hold' },
-      onLine: () => { if (N) N.lookAt('shabtai', a.x, L.F + 1.6, a.z); },
+      holdCam: true, shots: { 'm28.07': w, 'm28.12': 'hold', 'm28.09': near(0.6, -1), 'm28.10': near(-0.45, 1) },
+      onLine: (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); },
       then: () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); },
     });
   }

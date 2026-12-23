@@ -16,6 +16,6 @@ function festivalAmbient(E, dt, info) {
   const story = id.length === 3 && id >= 'm26' && id <= 'm30';
   const on = story || (!info.done('m30') ? info.done('m25') : FS.endAt != null && t < FS.endAt);
   const crowd = id === 'm29' || (!a && FS.openAt != null && t < FS.openAt);
-  festStep(E, dt, on, crowd, addFx, removeFx);
+  festStep(E, dt, on, crowd, addFx, removeFx, !!a && id !== 'm29');
 }
 function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.openAt = null; }
