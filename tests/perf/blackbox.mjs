@@ -47,19 +47,17 @@ await page.waitForFunction(() => document.body.dataset.state === 'ready', null, 
 const cdp = await page.context().newCDPSession(page);
 // מהירות המכונה: עומס JS קבוע (כמו בשער) בדף ריק נפרד ובלי האטה — חציון של 15. לא בדף המשחק (טעינה וזבל נכנסים למדידה),
 // ולא תחת האטה: ההאטה של הדפדפן קופצת פי 2 משנייה לשנייה, ורק לאורך דקות היא מתמצעת
-const blank = await page.context().newPage();
+const blank = await browser.newPage(); // הקשר נפרד — דף המשחק נשאר גלוי וממשיך כרגיל
 const speed = async () => {
-  await blank.bringToFront();
-  const v = await blank.evaluate(() => {
+  return blank.evaluate(() => {
     const once = () => { const t0 = performance.now(), a = new Float64Array(4096); let s = 0; for (let k = 0; k < 400; k++) for (let i = 0; i < 4096; i++) { a[i] = Math.sin(i * 0.01 + k) * a[(i * 7) & 4095] + 1; s += a[i]; } return performance.now() - t0 + (s === 0.5 ? 1 : 0); };
     once(); once();
     const r = []; for (let i = 0; i < 15; i++) r.push(once());
     return r.sort((x, y) => x - y)[7];
   });
-  await page.bringToFront();
-  return v;
 };
-calib = await speed();
+calib = Infinity;
+for (let k = 0; k < 4; k++) { calib = Math.min(calib, await speed()); await page.waitForTimeout(700); } // הטוב מ-4: מיד אחרי הטעינה המעבד עוד עסוק
 RATE = Number(arg('--rate', 0)) || (REF ? Math.min(8, Math.max(1, 4 * REF / calib)) : 4);
 slow0 = calib / REF;
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
