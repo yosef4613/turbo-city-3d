@@ -5,6 +5,7 @@
 // כך שבראשי: קריאה אחת לקרובים + אחת ל-billboard; בצל: קריאה אחת. רשת ריקה (count = 0) — מוסתרת (בלי קריאה ריקה).
 import * as THREE from 'three';
 import { heightAt, isWater } from '../../shared/terrain.js';
+import { makeWedge, viewWedge } from '../../shared/view_wedge.js';
 import { TREE_TYPES, buildTreeGeometries, buildBushGeometry, buildReedGeometry, buildGrassGeometry, createLeafAtlas } from './trees.js';
 
 const MAP = 4000;
@@ -337,6 +338,63 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   pull.onAfterShadow = () => { pull.count = pullAll; };
   group.add(pull);
 
+  // r4-low: הרשת הקרובה מקיפה את המצלמה, ושני שלישים ממנה מאחוריה — וצוירו במלואם. הרשימה המלאה נבנית ל-src (בזיכרון),
+  // ול-GPU עולה רק מה שבטריז הראייה (viewFill): שיחים וקנים שבתוכו, ועצים שהם — או הצל שלהם — נוגעים בו (העצים הם גם
+  // מטילי הצל). הסינון עם מרווח של VIEW_TURN מעלות ו-VIEW_PAD מ', ומתחדש לפני שהמצלמה או האור עוברים אותו: אותה תמונה.
+  const VIEW_TURN = 14 * Math.PI / 180, VIEW_PAD = 8, LIGHT_COS = Math.cos(2 * Math.PI / 180);
+  const src = {
+    instanceMatrix: { array: new Float32Array(PULL_CAP * 16), count: PULL_CAP }, instanceColor: { array: new Float32Array(PULL_CAP * 3) },
+    geometry: { attributes: { aRow: { array: new Float32Array(PULL_CAP) } } }, trees: 0, all: 0,
+  };
+  const VW0 = makeWedge(), VF = { on: false, fx: 0, fz: 0, half: 0, lx: 0, ly: 1, lz: 0, far: 0, cosP: 1 };
+  // הצורך בסינון מחדש: המצלמה הסתובבה / נפתחה יותר ממחצית המרווח, או שהאור זז (תזוזה — ב-refresh, כל 6 מ')
+  const dbg = { full: false }; // לבדיקה (tests/perf/gpu/low_check.mjs): הכול, בלי סינון
+  group.userData.view = dbg;
+  function viewStale(camera, light) {
+    if (dbg.full) camera = null;
+    const ok = !!camera && viewWedge(camera, VW0) && VW0.half + VIEW_TURN < 1.5;
+    if (ok !== VF.on) return true;
+    if (light && light.x * VF.lx + light.y * VF.ly + light.z * VF.lz < LIGHT_COS) return true;
+    if (ok && (Math.abs(camera.far - VF.far) > 45 || Math.abs(VW0.cosP - VF.cosP) > 0.02)) return true;
+    return ok && (VW0.fx * VF.fx + VW0.fz * VF.fz < Math.cos(VIEW_TURN * 0.6) || VW0.half > VF.half + VIEW_TURN * 0.35);
+  }
+  function viewFill(camera, light) {
+    if (dbg.full) camera = null;
+    const on = !!camera && viewWedge(camera, VW0) && VW0.half + VIEW_TURN < 1.5;
+    VF.on = on; VF.fx = VW0.fx; VF.fz = VW0.fz; VF.half = VW0.half; VF.cosP = VW0.cosP;
+    if (light) { VF.lx = light.x; VF.ly = light.y; VF.lz = light.z; }
+    const sh = Math.sin(VW0.half + VIEW_TURN), ch = Math.cos(VW0.half + VIEW_TURN), fx = VW0.fx, fz = VW0.fz;
+    const px = camera ? camera.matrixWorld.elements[12] : 0, pz = camera ? camera.matrixWorld.elements[14] : 0;
+    // הצל של עץ בגובה עד 14 מ': מהגזע לכיוון ההפוך לאור, עד סוף טווח הצל של low (הרחבה: האור נמוך ב-3°)
+    const ll = light ? Math.hypot(light.x, light.z) : 0, el = light ? Math.atan2(light.y, ll) - 0.05 : 0;
+    const L = ll > 1e-3 ? Math.min(160, 14 / Math.tan(Math.max(0.05, el))) : 0, sx = L ? -light.x / ll * L : 0, sz = L ? -light.z / ll * L : 0;
+    const sm = src.instanceMatrix.array, sc = src.instanceColor.array, sr = src.geometry.attributes.aRow.array;
+    const dm = pull.instanceMatrix.array, dc = pull.instanceColor.array, dr = rowAttr.array;
+    let n = 0, trees = 0;
+    for (let i = 0; i < src.all; i++) {
+      const o = i * 16;
+      if (on) {
+        const x = sm[o + 12] - px, z = sm[o + 14] - pz;
+        const f = x * fx + z * fz, s = z * fx - x * fz;
+        const a = s * ch - f * sh, b = -s * ch - f * sh; // המרחק מחוץ לכל אחת משתי הדפנות
+        if (i < src.trees) {
+          const f2 = sx * fx + sz * fz, s2 = sz * fx - sx * fz, R = VIEW_PAD + 10;
+          if ((a > R && a + s2 * ch - f2 * sh > R) || (b > R && b - s2 * ch - f2 * sh > R)) continue;
+        } else if (a > VIEW_PAD + 3 || b > VIEW_PAD + 3) continue;
+      }
+      const d = n * 16;
+      for (let e = 0; e < 16; e++) dm[d + e] = sm[o + e];
+      dc[n * 3] = sc[i * 3]; dc[n * 3 + 1] = sc[i * 3 + 1]; dc[n * 3 + 2] = sc[i * 3 + 2];
+      dr[n] = sr[i];
+      n++;
+      if (i < src.trees) trees = n;
+    }
+    pullTrees = trees; pullAll = n;
+    commit(pull, n, rowAttr);
+    pull.castShadow = trees > 0;
+    if (bill && Q.pull) { VF.far = camera ? camera.far : 0; stats.far = toBill(on, camera); commit(bill, stats.far, bill.geometry.attributes.aCell); }
+  }
+
   const SB = 128, GB = 32;
   const shrubBlocks = new Map(), grassBlocks = new Map();
   const C = {
@@ -493,7 +551,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   }
   // low: עץ קרוב = kN[t] מופעים (חתיכות) ב-pull עם אותה מטריצה וצבע; בלי מקום (לא אמור לקרות) — ל-billboard
   function nearToPull(nn) {
-    const pm = pull.instanceMatrix.array, pcl = pull.instanceColor.array, prw = rowAttr.array;
+    const pm = src.instanceMatrix.array, pcl = src.instanceColor.array, prw = src.geometry.attributes.aRow.array;
     let pn = 0, pt = 0;
     for (let j = 0; j < nn; j++) {
       const i = nearL[j], t = tType[i], kn = kN[t];
@@ -524,11 +582,20 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     for (let e = 0, o = k * 16, src = i * 16; e < 16; e++) ia[o + e] = tMat[src + e];
     ca[k * 3] = tCol[i * 3]; ca[k * 3 + 1] = tCol[i * 3 + 1]; ca[k * 3 + 2] = tCol[i * 3 + 2];
   }
-  function toBill() {
+  // on — רק מה שבטריז הראייה ועד camera.far (viewFill, ‏low): הטריז מוזז אחורה ב-pad מ'
+  function toBill(on = false, camera = null) {
+    const px = on ? camera.matrixWorld.elements[12] : 0, pz = on ? camera.matrixWorld.elements[14] : 0, py = on ? camera.matrixWorld.elements[13] : 0;
+    const H1 = VW0.half + VIEW_TURN, sh = Math.sin(H1), ch = Math.cos(H1), fx = VW0.fx, fz = VW0.fz, pad = VIEW_PAD + 12;
+    // העומק הקטן ביותר של העץ לכל כיוון שמותר בין הסינונים (±VIEW_TURN, והטיה — viewStale) מעבר ל-camera.far — לא מצויר
+    const cT = Math.cos(VIEW_TURN), sT = Math.sin(VIEW_TURN), cP = VW0.cosP - 0.03, F = on ? camera.far + 60 + pad + Math.abs(py) : 0;
     const bmat = bill.instanceMatrix.array, bcl = bill.instanceColor.array, bcell = bill.geometry.attributes.aCell.array;
     let fc = 0;
     for (let i = 0; i < NT; i++) {
       if (tCat[i] !== 1) continue;
+      if (on) {
+        const x = tPos[i * 3] - px, z = tPos[i * 3 + 2] - pz, f = x * fx + z * fz, s = z * fx - x * fz;
+        if (s * ch - f * sh > pad || -s * ch - f * sh > pad || (f * cT - Math.abs(s) * sT) * cP > F) continue;
+      }
       for (let e = 0, o = fc * 16, src = i * 16; e < 16; e++) bmat[o + e] = tBill[src + e]; // בלי subarray (הקצאה)
       bcl[fc * 3] = tCol[i * 3]; bcl[fc * 3 + 1] = tCol[i * 3 + 1]; bcl[fc * 3 + 2] = tCol[i * 3 + 2];
       bcell[fc] = tType[i];
@@ -538,13 +605,17 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   }
 
   // sync=true (מצב בדיקה / קפיצה של המצלמה) — בונה את כל הבלוקים החסרים מיד; אחרת עד budget בלוקים בפריים
-  function refresh(cam, sync = false, qualityLevel = '') {
+  // camera — מצלמת הציור, light — הכיוון אל האור המטיל צל (viewFill, רק ב-low)
+  function refresh(cam, sync = false, qualityLevel = '', camera = null, light = null) {
     if (qualityLevel && QUALITY[qualityLevel] && QUALITY[qualityLevel] !== Q) { Q = QUALITY[qualityLevel]; applyShadows(); }
     const cx = cam.x, cy = cam.y, cz = cam.z;
     const moved = Math.hypot(cx - last.x, cz - last.z, (cy - last.y) * 0.5);
     const qk = qualityLevel || '';
     const pending = stats.pendingShrub + stats.pendingGrass > 0;
-    if (moved < 6 && qk === lastQ && !pending) return false;
+    if (moved < 6 && qk === lastQ && !pending) {
+      if (Q.pull && viewStale(camera, light)) viewFill(camera, light);
+      return false;
+    }
     lastQ = qk;
     last.set(cx, cy, cz);
     // עצים
@@ -559,12 +630,12 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     let pn = 0, pt = 0; // pull: מופעים (חתיכות), עצים
     if (pullOn) { pt = nearToPull(nNear); pn = pullN; } else nearToTypes(nNear, n2 <= m2 || !bill);
     midToTypes(nMid);
-    const fc = bill ? toBill() : 0;
+    const fc = bill && !pullOn ? toBill() : 0; // low — ב-viewFill
     let sn = pt, sm = 0;
     for (let k = 0; k < NTY; k++) { commit(near[k], nc[k]); commit(mid[k], mc[k]); sn += nc[k]; sm += mc[k]; }
-    if (bill) commit(bill, fc, bill.geometry.attributes.aCell);
+    if (bill && !pullOn) commit(bill, fc, bill.geometry.attributes.aCell);
     stats.near = sn; stats.mid = sm; stats.far = fc;
-    pullTrees = pn;
+    src.trees = pn;
 
     // שיחים
     const ground = heightAt(cx, cz);
@@ -603,10 +674,10 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     if (pullOn) {
       // low: השיחים והקנים — באותה רשת של העצים הקרובים, אחריהם
       const n0 = pn;
-      pn = fillAt(pull, pn, bushL, pn + Q.shrubCap, sR * sR, cx, cz, kRow[K_BUSH]);
+      pn = fillAt(src, pn, bushL, pn + Q.shrubCap, sR * sR, cx, cz, kRow[K_BUSH]);
       stats.shrubs = pn - n0;
       const n1 = pn;
-      pn = fillAt(pull, pn, reedL, pn + Math.round(Q.shrubCap / 2), sR * sR, cx, cz, kRow[K_REED]);
+      pn = fillAt(src, pn, reedL, pn + Math.round(Q.shrubCap / 2), sR * sR, cx, cz, kRow[K_REED]);
       stats.reeds = pn - n1;
       commit(bushes, 0); commit(reeds, 0);
     } else {
@@ -635,7 +706,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       }
       if (pullOn) {
         const n0 = pn;
-        pn = fillAt(pull, pn, gl, pn + Q.grassCap, gR * gR, cx, cz, kRow[K_GRASS]);
+        pn = fillAt(src, pn, gl, pn + Q.grassCap, gR * gR, cx, cz, kRow[K_GRASS]);
         stats.grass = pn - n0;
         commit(grass, 0);
       } else stats.grass = fill(grass, gl, Q.grassCap, gR * gR, cx, cz);
@@ -644,9 +715,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     } else { commit(grass, 0); stats.grass = 0; }
     stats.pendingGrass = pendG;
     // low: הרשת האחת של הקרובים; בצל — רק העצים (onBeforeShadow), ובלי עצים — בלי צל (בלי קריאה ריקה)
-    pullAll = pn;
-    commit(pull, pn, rowAttr);
-    pull.castShadow = pullTrees > 0;
+    src.all = pn;
+    viewFill(camera, light); // רק מה שבטריז הראייה (medium/high: pn = 0 — הרשת ריקה, כמו קודם)
     return true;
   }
 

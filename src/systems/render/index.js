@@ -674,6 +674,7 @@ export default function createRender() {
     },
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
+    lightDirection: () => curLight.dir, // אל האור שמטיל צל (השמש ביום, הירח בלילה) — קריאה בלבד (r4-low: world, הסינון של הצמחייה)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,

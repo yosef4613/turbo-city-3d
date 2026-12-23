@@ -116,7 +116,10 @@ export default function create() {
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q);
+    if (veg) {
+      if (q === 'low') cam.updateMatrixWorld(); // r4-low: הסינון לפי טריז הראייה — המצלמה כבר במקומה לפריים
+      veg.refresh(camPos, sync, q, cam, r.lightDirection ? r.lightDirection() : null);
+    }
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
