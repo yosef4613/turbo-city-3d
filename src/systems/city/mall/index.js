@@ -155,7 +155,7 @@ export function withMall(lm, { world, env, ctx }) {
     yield 0.6;
     S.label('דמויות');
     const tP = performance.now();
-    const people = yield* crowdSteps(S, group, C.K.spots, { ...crowdO, layer: MALL_LAYER, workerRole: 'seller' });
+    const people = yield* crowdSteps(S, group, keepSeats(C.K.spots), { ...crowdO, layer: MALL_LAYER, workerRole: 'seller' });
     ms.people = Math.round(performance.now() - tP); yield 0.75;
     group.traverse((obj) => { obj.layers.set(MALL_LAYER); if (obj.isMesh || obj.isPoints) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     bagMesh.traverse((o) => o.layers.set(MALL_LAYER)); // השקית ביד — מחוץ לקבוצה המסובבת (במרחב העולם)
@@ -250,6 +250,15 @@ export function withMall(lm, { world, env, ctx }) {
     return false;
   }
 
+  // ספסלים: בכל ספסל שני נשאר מקום פנוי ליוסף (השאר — גם זוגות שמדברים). keep — הדמויות לא מתיישבות שם
+  const BENCH = new Set(['atrium', 'street', 'gallery']);
+  function keepSeats(spots) {
+    const heads = [];
+    for (const s of spots) if (s.kind === 'sit' && BENCH.has(s.tag)) { let h = heads.find((q) => q.lv === (s.lv || 0) && Math.hypot(q.x - s.x, q.z - s.z) < 1.5); if (!h) { h = { x: s.x, z: s.z, lv: s.lv || 0, keep: heads.length % 2 === 0 }; heads.push(h); s.keep = h.keep; } }
+    return spots.filter((s) => !s.keep);
+  }
+  const seatFree = (a) => T.K.spots.some((s) => s.kind === 'sit' && (s.lv || 0) === a.lv && Math.hypot(s.x - a.x, s.z - a.z) < 1.5 && !T.people.people.some((p) => p.spot && p.spot.x === s.x && p.spot.z === s.z));
+
   function makeActions(K) {
     const A = [];
     const add = (id, x, z, r, text, menuFn, keys = [KF], lv = 0) => A.push({ id, x, z, r, text, menu: menuFn, keys, lv });
@@ -281,13 +290,13 @@ export function withMall(lm, { world, env, ctx }) {
     // ספסלים — לשבת לנוח
     for (const s of K.spots) if (s.kind === 'sit' && (s.tag === 'atrium' || s.tag === 'street' || s.tag === 'gallery')) {
       if (A.some((a) => a.id.startsWith('bench') && a.lv === (s.lv || 0) && Math.hypot(a.x - s.x, a.z - s.z) < 1.5)) continue;
-      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { sitNear(s.tag, 3); toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
+      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { if (!sitNear(s.tag, 3)) return null; toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
     }
     return A;
   }
   function nearestAction(x, z) {
     let best = null, bd = 1e9; const lv = T.walker.st.lv;
-    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd && (!a.id.startsWith('bench-') || seatFree(a))) { bd = d; best = a; } }
     return best;
   }
   function openMenu(id, fn) {
