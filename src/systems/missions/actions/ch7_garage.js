@@ -260,7 +260,10 @@ function ensureCargo(W, E, specs, vid) {
 }
 // מרימים את items (state 'shop') ומעמיסים לרכב vid() (או לרכב הקרוב של יוסף)
 function loader(M, s, st, E, W, items, o = {}) {
-  const carId = () => (o.vid && o.vid()) || REAL.cargoVid(E, st), hand = () => items.find((q) => q.state === 'carry');
+  // אין שום רכב בסביבה (אחרי טעינה, או שהרכב נהרס) — טנדר של טורבו מחכה ליד המדרכה
+  const spare = () => { const p = E.pos(), v = W.mem.spare && V(E).get(W.mem.spare); if (v && (v.damage || 0) < 0.95 && D(v, p) < 60) return v.id || W.mem.spare; if (p.vid) return p.vid; const r = REAL.roadNear(E, p) || p, h = r.heading || 0, q = rel({ x: r.x, z: r.z, h }, 3.2, 3); W.mem.spare = W.car('pickup', { x: q.x, z: q.z, heading: h }); if (W.mem.spare) E.notify('הטנדר של טורבו מחכה לך ליד המדרכה', { kind: 'ok' }); return W.mem.spare; };
+  const live = (id) => { const v = id && V(E).get(id); return v && (v.damage || 0) < 0.97 && D(v, E.pos()) < 120 ? id : null; };
+  const carId = () => live(o.vid && o.vid()) || live(REAL.cargoVid(E, st)) || spare(), hand = () => items.find((q) => q.state === 'carry');
   const next = () => { const p = E.pos(); return items.filter((q) => q.state === 'shop').sort((a, b) => D(p, a.p.group.position) - D(p, b.p.group.position))[0]; };
   return {
     done: () => items.every((q) => q.state === 'car'),
@@ -380,6 +383,9 @@ const g_chase = {
     putLogo(E, st.vid, true);
     const d = D(p, v), car = st.C.cars[0];
     if (st.phase === 'run') {
+      // ברגל ואין רכב עם הארגז בסביבה (אחרי טעינה, או שנהרס) — המנוע מביא רכב ומסמן אותו
+      const mine = V(E).get((cargoOf(W).find((q) => q.state === 'car' && V(E).get(q.vid)) || {}).vid);
+      st.req = !p.vid && !(mine && (mine.damage || 0) < 0.95 && D(mine, p) < 250) ? { vehicle: true } : null; if (st.req) { V(E).setControls(st.vid, { brake: 1 }); return null; }
       // מרדף קל: מאט כשיוסף רחוק, ולא בורח
       car.speed = d > 260 ? 3 : d > 140 ? 7 : d < 45 ? 11.5 : 10; if (car.s > st.L[st.L.length - 1] - 70) car.speed = 0.2;
       st.C.tick(dt); st.s0 = car.s;

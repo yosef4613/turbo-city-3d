@@ -41,14 +41,17 @@ try {
       const pts = { g2: ['g2.s6|run', 'g2.s7|drive'], g3: ['g3.s4|unload', 'g3.s5|tow'], g4: ['g4.s4|roll'], g5: ['g5.s4|drive'] }[id];
       const key = step + '|' + ph; if (!seen.has(key) && !a.intro && (deep || pts.includes(key)) && !a.need) { seen.add(key); if (deep) seen.add(step); await reload(); await resume(id); did.load = (did.load || 0) + 1; return true; }
       // טעויות: יוצאים מהרכב באמצע הנסיעה; הרכב המוביל נהרס
-      if (key === 'g2.s7|drive' && !did.exit && s.vid) { did.exit = true; await h.exitCar(); await h.step(60); return true; }
-      if (key === 'g4.s4|roll' && did.load && !did.wreck && s.vid) { did.wreck = true; await M(() => { const T = window.__TC3D, v = T.api('player').vehicle(); T.emit('vehicle:destroyed', { vid: v }); const g = T.api('vehicles'); const o = g.get(v); void o; T.api('missions').fail('wrecked'); }); await h.step(30); return true; }
+      if (key === 'g3.s4|drive' && !did.exit && !a.need && s.vid) { did.exit = true; await h.exitCar(); await h.step(60); return true; }
+      // המשאית נהרסת באמת: הנזק שלה מלא, והאירוע יוצא — השלב עצמו צריך להיכשל, ו"נסה שוב" מחזיר משאית שלמה
+      if (key === 'g4.s4|stop' && !did.wreck) { did.wreck = true; did.why = await M(() => { const T = window.__TC3D, g = T.api('vehicles'), get = g.get, v = T.api('player').vehicle() || (g.list().find((q) => q.type === 'truck') || {}).id; let n = 0; g.get = (id) => { const o = get.call(g, id); return o && id === v && n < 60 ? (n++, { ...o, damage: 1 }) : o; }; for (let i = 0; i < 90 && T.api('missions').active(); i++) window.__H.step(1); g.get = get; return T.api('missions').active() ? 'לא נכשלה' : 'נכשלה'; }); return true; }
       return false;
     } });
     const st = await M(() => ({ stage: window.__TC3D.api('growth').stage(), ctl: window.__TC3D.api('player').controlEnabled(), cam: window.__TC3D.api('player').cameraMode(), hud: document.querySelector('.tcui').dataset.hud || '', scale: (window.__TC3D.api('render').scene().getObjectByName('growth') || { scale: { y: 1 } }).scale.y }));
     ok(`${id}: מתחילתה עד סופה`, r.ok, `${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')} · שורות ${r.lines} · ${r.why || ''} ${r.fails.join(',')}`);
     ok(`${id}: השלב נפתח במשימה (${st0}→${st.stage}), והשליטה, המצלמה והמסך חזרו`, st.stage >= n && st.ctl && st.cam !== 'cut' && st.hud !== 'cine' && Math.abs(st.scale - 1) < 1e-6, JSON.stringify(st));
-    if (id === 'g4') ok('g4: רכב שנהרס — "נסה שוב" מחזיר לשיירה', did.wreck && r.ok);
+    if (id === 'g4') ok('g4: משאית שנהרסה — המשימה נכשלת, ו"נסה שוב" מחזיר לשיירה', did.why === 'נכשלה' && r.ok, String(did.why));
+    if (id === 'g3') ok('g3: יציאה מהרכב באמצע הדרך — חוזרים אליו וממשיכים', did.exit && r.ok);
+    ok(`${id}: שמירה וטעינה (${did.load || 0}) — ממשיכים מאותו שלב`, did.load && r.ok);
     console.log('   רגעים מתים:', (r.dead || []).join('; ') || 'אין', '· הערות:', r.notes.join('; ') || 'אין', `· ${Math.round((Date.now() - T0) / 1000)} שנ׳`);
   }
   // מי שכבר קנה את השלב לבד: אין בנייה, והכסף חוזר פעם אחת
