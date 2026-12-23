@@ -138,7 +138,7 @@ export default {
       ring(G, 0.05, 0.15, -8.82, -8.7, 16, BRASS, M.main.x, M.main.y); ring(G, M.main.r * 0.9, M.main.r * 0.93, -8.82, -8.795, 40, m('metal', '#8d7a4a', { gloss: 0.4 }), M.main.x, M.main.y); // המקום הריק: סימון עגול על הלוח
       { const { x, y } = M.cell, z = -8.8; G.box(x, y - 0.17, z + 0.01, 0.36, 0.34, 0.02, BLACK, { ao: 1 }); for (const s of [-1, 1]) { G.box(x + s * 0.195, y - 0.21, z + 0.07, 0.04, 0.42, 0.16, BRASS, { bottom: true, ao: 1 }); G.box(x, s > 0 ? y + 0.17 : y - 0.21, z + 0.07, 0.36, 0.04, 0.16, BRASS, { bottom: true, ao: 1 }); } G.rod([x - 0.17, y + 0.16, z + 0.06], [x - 0.03, y + 0.02, z + 0.03], 0.002, WHITE, 3); G.rod([x - 0.17, y + 0.03, z + 0.06], [x - 0.04, y + 0.14, z + 0.03], 0.002, WHITE, 3); }
       K.solid(-0.2, -8.55, 3.7, 0.85, 0, 1.3, { a: 0.55 });
-      K.screen({ id: 'slot', x: M.main.x - 0.06, z: -8.75, y: 0.5, w: 0.86, h: 0.32, yaw: PI, px: 256, fps: 0.4, draw: slotTag });
+      K.screen({ id: 'gearTag', x: M.main.x - 0.06, z: -8.75, y: 0.5, w: 0.86, h: 0.32, yaw: PI, px: 256, fps: 0.4, draw: slotTag });
       S({ text: 'בנה אליקים בן־ארי, מייסד העיר\nהאור הזה — לכולם', x: -0.15, z: -8.87, y: 3.2, w: 2.5, h: 0.52, yaw: PI, bg: '#5a4326', fg: '#f0d190', frame: '#c99a4a' });
       K.prop('gearBig', [M.big.x, M.z, 0], (g) => gear(g, { n: 40, r: 1.1, t: 0.13, mt: IRON, rimMt: BRASS, hubMt: BRASS, spokes: 5, ri: 0.9 }), { y: M.big.y });
       K.prop('gearMain', [M.main.x, M.z, 0], (g) => gear(g, { n: 20, r: 0.55, t: 0.15, mt: NEWB, rimMt: BRASS, spokes: 4 }), { y: M.main.y });
@@ -279,7 +279,7 @@ export default {
     s.visual = (on) => { if (s.vis === on) return; s.vis = on; for (const id of ['glassOn', 'glow0', 'glow1', 'fire']) show(id, on); for (const id of ['glassOff', 'torch0', 'torch1']) show(id, !on); s.beam.scale.setScalar(on ? 1 : 0.0001); };
     R.mech = {
       /** הגלגל הראשי במקום / חסר */
-      gear(on) { s.gear = !!on; show('gearMain', s.gear); R.redraw('slot'); },
+      gear(on) { s.gear = !!on; show('gearMain', s.gear); R.redraw('gearTag'); },
       /** מהירות הגלגל הגדול, רדיאנים לשנייה (0.35 — עבודה רגילה, 0 — עצירה). בלי הגלגל הראשי רק הגדול זז */
       spin(w) { s.w = Number(w) || 0; },
       /** דלתית התא הסודי: 0 סגורה … 1 פתוחה (התא ריק) */
