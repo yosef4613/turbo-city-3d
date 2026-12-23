@@ -10,7 +10,7 @@
 // · תחבורה (transit.js): קרונות הרכבת והאוניות הרחוקים — אותה שכבה (shape + put), גוף וחלונות בקריאה אחת.
 // הצבעים: color (צבע קבוע) · aFx = [ערבוב לצבע הרכב, מילוי יום, סוג זוהר (1 פנס, 2 פנס אחורי, 3 חלון, 4 מואר תמיד) / 4, 0].
 // · עטיפת מותג של city (brands/wraps.js, ילד 'brands-wrap' בקבוצת הרכב) נשארת גלויה מעל הצללית — מוסתרים רק חלקי vehicles.
-// · צל: לא כאן — render/shadows.js (ב-low רכבים מטילים צל רק מהגוף ועד 45 מ').
+// · צל: לא כאן — render/shadows.js (ב-low רכבים מטילים צל רק מהגוף ועד 45 מ'). צל המגע של הרכב המלא — ברשת ההבזקים שלו (vehicles/mesh_car.js buildGlow).
 // ללא הקצאות בפריים (הצללית של דגם נבנית פעם אחת — בזמן פנוי אחרי ההופעה, ctx.defer; לכל היותר אחת בפריים כגיבוי).
 import * as THREE from 'three';
 
@@ -535,7 +535,6 @@ export function createFarCars({ ctx, root, isSiren }) {
       a.far = (d2 > lim * lim || forceAll) && !siren && used < CAP_CARS;
       if (!a.far) {
         if (a.partMask) showParts(o, a, d2);
-        contact(a, o, d2);
         // קרוב ומחוץ לשדה הראייה (low): מסתירים את כל הרכב — אחרת הגלגלים (בלי חיתוך) נשארים קריאת ציור
         if (low && !siren) {
           _sph.center.set(p.x, p.y + a.hgt * 0.5, p.z);
@@ -561,15 +560,6 @@ export function createFarCars({ ctx, root, isSiren }) {
       const wi = o.children.length > 6 ? wrapIndex(o) : -1; // (רכב בלי ילדים נוספים — אין עטיפה)
       if (wi < 0) { if (a.partMask) showParts(o, a, d2); o.visible = false; } else hideParts(o, a, wi);
     }
-  }
-  // צל מגע גם מתחת לרכב המלא של התנועה (באותה קריאת ציור; לגרסה הרחוקה — בתוך הצללית): לא "מרחף", ובלי קפיצה בהחלפה
-  let shadowId = -2;
-  function contact(a, o, d2) {
-    if (d2 > 110 * 110) return;
-    if (shadowId === -2) { const B = builder(); contactInto(B, 0.5, 0.5); shadowId = addGeo(B.build()); }
-    if (shadowId < 0 || used >= CAP_CARS) return;
-    _s.set(a.wid * 0.98, 1, a.len * 0.97);
-    put(shadowId, _m.compose(o.position, o.quaternion, _s), WHITE);
   }
   function wrapIndex(o) {
     const ch = o.children;
