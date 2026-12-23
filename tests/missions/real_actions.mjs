@@ -86,7 +86,7 @@ const CASES = [
       { step: 'm12.s6', phase: 'mini_posts', wait: 20, shot: 'm12_old_pier', check: () => '' },
     ],
   },
-  { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
+  { id: 'm13', title: 'המרדף, ואז הכרטיס והפתק ביד', actions: [['inspect', 'card_note']], stops: [{ step: 'm13.s2', phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
   { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'mini_scope', wait: 20, shot: 'm14_scope', check: (r) => (r.pose === 'look' ? '' : 'לא מסתכל בקנה: ' + r.pose) }] },
   {
     id: 'm15', title: 'שלושה רמזים, השרטוט, ומפת הנמל',
