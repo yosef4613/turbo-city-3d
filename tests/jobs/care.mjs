@@ -140,7 +140,7 @@ try {
   }
   // ---------- שמירות אמיתיות מלפני הדלק והרישיונות, ומשימת סיפור עם מיכל כמעט ריק ----------
   if (has('old')) {
-    for (const f of ['v204_start', 'v204_middle', 'v204_end']) {
+    for (const f of ['v204_start', 'v204_middle', 'v204_end', 'v209_start', 'v209_middle', 'v209_end']) {
       const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/save/fixtures', f + '.json'), 'utf8')).raw;
       const o = await page.evaluate((raw) => {
         const { T, A } = C, EC = A('economy'), P = A('player'), V = A('vehicles'), M = A('missions');
