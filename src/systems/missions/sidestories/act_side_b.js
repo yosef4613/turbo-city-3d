@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { createDriver } from '../driver.js';
 import { buildPath } from '../routes.js';
-import { pointAlong, polyLength } from '../roadnet.js';
+import { pointAlong, polyLength, progressOn } from '../roadnet.js';
 import { registerMark } from './world.js';
 import { condOk } from './cond.js';
 import { REAL, D, clamp, lerp, headingOf, fwdX, fwdZ, createCam, sideShot, lockPlayer, sfx, npcPath, showMeter } from '../actions/ch34_kit.js';
@@ -56,13 +56,17 @@ const ss_room = {
     const hit = i === st.right || st.done.length >= s.spots.length - 1;
     st.done.push(i);
     E.stepChanged(M);
-    if (hit) { st.busy = true; sfx(E, 'pickup'); if (s.found && st.R) st.R.toast(s.found, 'info', 4200); say(M, E, s.lines, () => { st.fin = true; }); return; }
+    if (hit) { st.busy = true; ss_room.exit(M, s, st); sfx(E, 'pickup'); if (s.found && st.R) st.R.toast(s.found, 'info', 4200); say(M, E, s.lines, () => { st.fin = true; }); return; }
     const ml = s.missLines && s.missLines[(st.done.length - 1) % s.missLines.length];
     if (ml) say(M, E, [ml]); else E.notify('לא כאן');
   },
   tick(M, s, st, E) {
-    if (st.fin) return 'done';
     const K = rooms(E);
+    if (st.fin) { // מצאנו — יוצאים בהליכה, ורק אז הסיפור ממשיך ברחוב
+      const inn = !!(K && K.inside && K.inside()) && s.exit !== false;
+      if (inn !== st.out) { st.out = inn; E.stepChanged(M); }
+      return inn ? null : 'done';
+    }
     if (!st.door || !K) { if (!st.busy) { st.busy = true; say(M, E, s.lines, () => { st.fin = true; }); } return null; } // אין מבנה — הסיפור לא נתקע
     const R = K.building && K.building() === s.room && K.R ? K.R() : null;
     if (R !== st.R) { st.R = null; if (R && !st.busy) ss_room.arm(M, s, st, E, R); E.stepChanged(M); }
@@ -76,7 +80,7 @@ const ss_room = {
   },
   // לבדיקה האוטומטית: כאילו נמצא כאן
   manual(M, s, st, E, name) { if (name !== 'ss-go' || st.busy) return false; ss_room.found(M, s, st, E, st.right); return true; },
-  objective: (M, s, st) => (st.busy ? s.objective : st.R ? `${s.objective} · ${st.done.length}/${s.spots.length}` : `היכנס ל${s.where || 'מבנה'}`),
+  objective: (M, s, st) => (st.out ? 'צא החוצה, דרך הדלת' : st.busy ? s.objective : st.R ? `${s.objective} · ${st.done.length}/${s.spots.length}` : `היכנס ל${s.where || 'מבנה'}`),
 };
 
 // ---------- האוטובוס ----------
@@ -264,13 +268,12 @@ const ss_escort = {
     const p = E.pos(), v = E.vehicle(st.vid);
     if (!v) { delete M.vehicles[BUS]; ss_escort.enter(M, s, st, E); return null; }
     const d = D(p, v), dp = D(p, st.to), dv = D(v, st.to);
-    // השחקן לפניו — נוסע; השחקן מאחור או רחוק מדי — מחכה לו
-    const ahead = dp < dv + 6;
-    const far = d > (s.maxGap || 90);
-    st.lag = far ? (st.lag || 0) + dt : 0;
+    // השחקן על אותו מסלול ומאחור — האוטובוס מאט ומחכה; לפניו (או בדרך אחרת) — נוסע אחריו לפי המרחק, ואף פעם לא נתקע
+    const pr = progressOn(st.path, st.drv.lens, p.x, p.z, 1, st.path.length), on = pr.dist < 22, behind = on && pr.s < st.drv.progress() - 4;
+    st.lag = d > (s.maxGap || 90) ? (st.lag || 0) + dt : 0;
     if (st.lag > 6 && !st.warned) { st.warned = true; E.notify('חכה לאוטובוס — הוא מאחוריך'); }
     if (d < 70) st.warned = false;
-    const want = !p.vid ? 0 : dp < 45 ? 7 : ahead ? clamp((d - 14) * 0.45, 0, 13.5) : 0;
+    const want = !p.vid ? 0 : dp < 45 ? 7 : behind ? 2.5 : d > 200 ? 8 : clamp((d - 14) * 0.45, 0, 13.5);
     const near = dv < 14;
     const o = st.drv.control(v, dt, near ? 0 : want);
     V(E).setControls(st.vid, want < 0.5 || near ? { brake: 1, handbrake: 1 } : o.controls);

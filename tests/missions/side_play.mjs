@@ -101,6 +101,7 @@ try {
         if (a.type === 'drive_to' && /^קח את הרכב/.test(a.objective) && !P.vehicle()) { const v = V.nearest(a.target.x, a.target.z, 8); if (v) { P.teleport(v.x + 2, v.z, 0); G.step(2); P.enter(v.id || v, true); G.step(60); return { a }; } }
         if (/^ss_(bus|escort)$/.test(a.type)) G.step(90); // נסיעה של האוטובוס עצמו
         if (a.target) { const p = P.position(); if (Math.hypot(p.x - a.target.x, p.z - a.target.z) > 1) P.teleport(a.target.x, a.target.z, p.heading); G.step(6); }
+        if (a.type === 'ss_fly') { M.trigger('ss-go'); G.step(60); return { a }; }
         if (/^ss_(room|hold|paint)$/.test(a.type)) M.trigger('ss-go'); // שלבים של act_side_b.js
         M.trigger('interact'); G.step(20);
         if (M.active() && M.active().type === 'talk') M.trigger('skip');
