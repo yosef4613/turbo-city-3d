@@ -125,18 +125,12 @@ export function tube(g, cx, cz, r, y0, y1, colr, par, seg = 28, inward = false) 
   }
 }
 
-// איש (גוף בלוקי, ללא פרצוף): אדם בוגר, גברי — חולצה, מכנסיים, ראש, כובע. ang — לאן הוא פונה (0 = ציר ‎+z המקומי → עולם ‎+Z)
-// shirt/trousers/skin/hat — צבעי hex. h — גובה (מ')
+// אדם עומד: הדמות עצמה מצוירת ב-peds/standers.js (אותה דמות של הולכי הרגל); כאן רק נרשמת ב-MEN, והמזוודה שלידה נבנית בגאומטריה.
+// ang — לאן הוא פונה (0 = ‎+Z). shirt/trousers/skin/hat — צבעי hex (hat — כובע מצחייה; בלי — כיפה). h — גובה (מ')
+export const MEN = [];
 export function man(g, x, y, z, ang, shirt = '#2f5b9a', trousers = '#2b2e33', hat = null, h = 1.76, skin = '#c99673', bag = false) {
-  const k = h / 1.76, c = Math.cos(ang), s = Math.sin(ang);
-  const L = (lx, lz) => [x + lx * c - lz * s, z + lx * s + lz * c];
-  const part = (lx, lz, w, d, y0, hh, colr, par = PL) => { const p = L(lx, lz); g.box(p[0], y + y0 * k, p[1], w * k, d * k, hh * k, ang, colr, par); };
-  part(-0.12, 0, 0.17, 0.22, 0, 0.82, col(trousers));
-  part(0.12, 0, 0.17, 0.22, 0, 0.82, col(trousers));
-  part(0, 0, 0.46, 0.26, 0.82, 0.62, col(shirt));
-  part(-0.3, 0, 0.12, 0.16, 0.86, 0.56, col(shirt));
-  part(0.3, 0, 0.12, 0.16, 0.86, 0.56, col(shirt));
-  part(0, 0, 0.22, 0.22, 1.44, 0.26, col(skin));
-  if (hat) part(0, 0, 0.26, 0.26, 1.66, 0.1, col(hat));
-  if (bag) part(0.5, 0.05, 0.4, 0.26, 0.0, 0.56, col('#33415c'));     // מזוודה בצד
+  MEN.push({ x, y, z, yaw: -ang, h, shirt, trousers, hat, skin });
+  if (!bag) return;
+  const c = Math.cos(ang), s = Math.sin(ang), X = x + 0.5 * c - 0.05 * s, Z = z + 0.5 * s + 0.05 * c, C = col('#33415c'), D = col('#1c232e');
+  g.box(X, y + 0.05, Z, 0.38, 0.24, 0.52, ang, C, PL); g.box(X, y, Z, 0.34, 0.2, 0.05, ang, D, PL); g.box(X, y + 0.57, Z, 0.2, 0.03, 0.38, ang, D, PL); // גוף, גלגלים, ידית
 }

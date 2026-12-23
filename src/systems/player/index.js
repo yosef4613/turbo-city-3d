@@ -558,7 +558,7 @@ export default function createPlayer() {
       }
       if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
       if (!pup && char) {
-        try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
+        try { char.mesh.material = insideMat(); } catch (e) { onePass = null; }
         char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
       }
       if (!pup) { if (body) body.reset(); pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
@@ -571,11 +571,11 @@ export default function createPlayer() {
       return true;
     },
     puppetOn: () => !!pup,
-    // הרשת של יוסף עם החומר שלו בתוך מבנה — לחימום התוכנית לפני הכניסה (core/interior_loader.js · warmSteps)
+    // הרשת של יוסף עם החומר שלו בתוך מבנה — לחימום התוכנית לפני הכניסה (core/interior_loader.js · warmSteps, rooms/kit_run.js)
     puppetMesh() {
       if (!char) return null;
-      try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } } catch (e) { return null; }
-      const m = Object.create(char.mesh); m.material = onePass; return m;
+      let mat; try { mat = insideMat(); } catch (e) { return null; }
+      const m = Object.create(char.mesh); m.material = mat; m.children = []; m.parent = null; m.visible = true; return m;
     },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     // blend: זמן המעבר אל הקטע (שניות; 0 — חיתוך ישר). cameraCut(null, {jump:true}) — חזרה בלי מעבר (כשהמצלמה רחוקה מאוד)
@@ -841,6 +841,7 @@ export default function createPlayer() {
     return true;
   }
 
+  function insideMat() { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } return onePass; }
   function applyEnvMap() {
     const tex = ctx.api('render').envMap() || null;
     if (tex === envTex) return;

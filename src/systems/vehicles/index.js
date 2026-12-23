@@ -34,6 +34,7 @@ import { createStatic, collideStatic, collidePair, railPoly } from './collide.js
 import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
+import { createCockpit, cabinEye } from './cockpit.js';
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
@@ -224,6 +225,9 @@ export default function create() {
       wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // צבע מופע לבן מראש: render/variants.js מוסיף אותו גם ככה, אבל כשזה קורה באמצע הציור הראשון three כבר דילג על העלאת
+      // המאגר, שומר VAO בלעדיו — והגלגלים נשארים שחורים לתמיד (כל רכב שנולד באמצע המשחק)
+      wheels.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(12).fill(1), 3);
       // r6-cpu: גלגלים עם חיתוך לפי חרוט הראייה (גם במעבר הצל) — כדור קבוע סביב הרכב (במערכת המקומית של הקבוצה),
       // כי מטריצות המופעים זזות כל פריים ו-computeBoundingSphere מחושב רק פעם אחת
       wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, info.r, 0), Math.hypot(info.len / 2, info.w / 2) + info.r + 0.3);
@@ -259,6 +263,7 @@ export default function create() {
 
   function disposeVisual(v) {
     if (!v.vis) return;
+    if (v.driver === 'player') cockpit.off();
     root.remove(v.vis.grp);
     v.vis.paint.dispose(); v.vis.lightM.dispose(); v.vis.glowM.dispose(); v.vis.glassM.dispose();
     if (v.vis.wheels) v.vis.wheels.dispose();
@@ -661,6 +666,13 @@ export default function create() {
       const eyeY = Math.min(y + (big ? 1.2 : 1.05), info.h - 0.12);
       return { x: sx * info.w * 0.22, y, z, eye: { x: sx * info.w * 0.22, y: eyeY, z: z + 0.1 } };
     },
+    // cabinEye(vid) — העין של מצלמת הנהג (hood): כמו seat().eye, מעט אחורה (שההגה והשעונים בתמונה) ומתחת לגג
+    cabinEye(id) {
+      const v = list.get(id);
+      if (!v) return null;
+      if (!v._cabEye || v._cabEyeT !== v.type) { v._cabEye = cabinEye(v.info, api.seat(id, 'driver').eye, v.info.kind === 'boat' || v.info.form ? null : geomsFor(v.type, false).detail); v._cabEyeT = v.type; }
+      return v._cabEye;
+    },
     // seats(vid) → [{id, x, y, z, door}] — כל המושבים בדגם (בקשת r3-companion-riders), באותה מערכת כמו seat():
     // id: 'driver' | 'front' | 'rearL' | 'rearR' | 'rearM' | 'pillion' · door: 'left' | 'right' | null (הדלת שנכנסים בה).
     // דו־גלגלי: driver + pillion (בלי דלת; spec.form = 'bike'); טרקטורון: driver; ספורט דו־מושבי/משאית/גרר: בלי אחורי
@@ -1025,9 +1037,10 @@ export default function create() {
     if (v._upT < 0 || dx * dx + dz * dz > m || (v._upT === 0 && (frameNo + numOf(v)) % 90 === 0)) {
       const first = v._upT < 0;
       const C = ctx.api('city');
-      let on = false;
-      try { on = !!(C && C.onRoad && C.onRoad(x, z)) && !(tg && tg.inside(x, z)); } catch { /* העיר עוד לא מוכנה */ }
-      v._upX = x; v._upZ = z; v._upT = on ? ROAD_LIFT : 0;
+      let up = 0;
+      // כביש — גובה האספלט; מדרכה / כיכר מרוצפת / רחבה — הגובה המצויר שלהן (אחרת תחתית הגלגל נחתכת בריצוף)
+      try { if (C && !(tg && tg.inside(x, z))) up = C.onRoad && C.onRoad(x, z) ? ROAD_LIFT : C.standLift ? C.standLift(x, z) || 0 : 0; } catch { /* העיר עוד לא מוכנה */ }
+      v._upX = x; v._upZ = z; v._upT = up;
       if (first) v._up = v._upT;
     }
     v._up += (v._upT - v._up) * liftK;
@@ -1065,7 +1078,7 @@ export default function create() {
     const eI = 0.12 + 0.95 * day;
     sharedEnvIntensity(eI);
     if (tg) tg.setNight(night);
-    let spotV = null, spotD = Infinity;
+    let spotV = null, spotD = Infinity, inCab = null;
     for (const v of list.values()) {
       const vis = v.vis;
       if (!vis) continue;
@@ -1092,6 +1105,8 @@ export default function create() {
       if (far !== vis.lod) {
         const G = geomsFor(v.type, far);
         vis.shell.geometry = G.shell; vis.glass.geometry = G.glass; vis.lights.geometry = G.lights;
+        // רכב שנולד לפני שהדגם הקרוב היה מוכן נוצר עם הפרטים של הרחוק (ריקים) — בלי ההחלפה הזאת הוא נשאר "קופסה חלקה" לתמיד
+        if (!far) { vis.detail.geometry = G.detail; if (G.glowGeo) vis.glow.geometry = G.glowGeo; }
         vis.detail.visible = !far;
         if (vis.wheels) vis.wheels.geometry = G.wheelGeo;
         vis.lod = far;
@@ -1144,15 +1159,38 @@ export default function create() {
         vis.flame.visible = fOn;
       }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
+      if (v.driver === 'player' && cam && d < 9 && !far && v.info.kind !== 'boat' && !v.info.form && camInCab(v)) inCab = v;
       // אפקטים (r6-cpu: רק כשיש מה לפלוט — אחרת בלי updateMatrixWorld נוסף לכל רכב)
       if (d < 140) {
         if (needsFx(v)) emitFx(v, dtR);
         else if (v.wheels) for (let i = 0; i < v.wheels.length; i++) v.wheels[i].skidLast = null;
       }
     }
+    // תא נהג חי (cockpit.js): הגה, מחטים וספרות — רק ברכב של השחקן וכשהמצלמה בתוכו
+    if (inCab) {
+      _cabSt.steer = inCab.steer; _cabSt.speed = inCab.speed; _cabSt.vmax = inCab.info.vmax; _cabSt.rpm = inCab.rpm; _cabSt.redline = inCab.ph.redline;
+      _cabHit.grp = inCab.vis.grp; _cabHit.detail = inCab.vis.detail; _cabHit.glass = inCab.vis.glass; _cabHit.lightM = inCab.vis.lightM;
+      cockpit.frame(_cabHit, _cabSt);
+    } else if (cockpit.on()) cockpit.off();
+    // near קטן בתוך התא (כמו בקניון ובטרמינל) — אחרת התקרה, העמודים והדלת נחתכים; חוזר ביציאה מהמבט
+    if (cam && !!inCab !== (cabNear != null)) {
+      if (inCab) { cabNear = cam.near; cam.near = Math.min(cam.near, CAB_NEAR); } else { if (cam.near === CAB_NEAR) cam.near = cabNear; cabNear = null; }
+      cam.updateProjectionMatrix();
+    }
     updateSpot(spotV);
     fx.smoke.update(dtR, _cam);
     fx.fire.update(dtR, null);
+  }
+
+  const CAB_NEAR = 0.12;
+  let cabNear = null;
+  const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null }, _cabP = new THREE.Vector3();
+  function camInCab(v) {
+    const e = api.cabinEye(v.id);
+    if (!e) return false;
+    v.vis.grp.updateMatrixWorld();
+    v.vis.grp.worldToLocal(_cabP.copy(_cam));
+    return Math.hypot(_cabP.x - e.x, _cabP.y - e.y, _cabP.z - e.z) < 0.8;
   }
 
   function updateSpot(v) {

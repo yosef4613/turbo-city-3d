@@ -4,6 +4,7 @@
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import * as THREE from 'three';
+import { PADS, padLift } from '../../shared/pads.js';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -264,7 +265,7 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
+    for (const b of list) { boxes.push(b); if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); }
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -472,7 +473,8 @@ export default function create() {
         }
       }
       if (walk) return ROAD_LIFT + CURB_H;
-      return (areaLift ||= surfaceLift(world))(x, z);
+      const up = (areaLift ||= surfaceLift(world))(x, z);
+      return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
     onRoad(x, z) {
       if (fb) return fb.api.onRoad(x, z);

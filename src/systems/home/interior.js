@@ -18,6 +18,14 @@ const C = {
 };
 const BIG = new Set(['bed', 'sofa', 'table', 'desk', 'wardrobe', 'bookcase', 'cabinet', 'oven', 'fridge', 'washer', 'toilet', 'vanity', 'shower', 'bathtub', 'kitchenRun', 'banquette', 'armchair']);
 
+// הצבע של כל חדר: [החלק התחתון של הקיר, החלק העליון]. הקיר מחולק בגובה 0.95 מ' בפס עץ, כמו בבית אמיתי שצבעו אותו באהבה
+const DADO = 0.95;
+const PAINT = [
+  [/בנים/, 0x9db8c9, 0xe3e9e7], [/בנות/, 0xdcb5a3, 0xf2e4d8], [/הורים/, 0xa3b09b, 0xeae8d9], [/אורחים/, 0xb2a8b8, 0xece5e1],
+  [/משחקים/, 0xcf9f7e, 0xf2e2cb], [/פרוזדור|מבוא/, 0xcdb487, 0xf2e7d0], [/סלון/, 0x9bb09f, 0xf0e8d5], [/מחסן/, 0xb7ab97, 0xe6decf],
+];
+const paint = (rm) => (PAINT.find((p) => p[0].test(rm.label)) || [0, 0x9aa88f, 0xece3cf]);
+
 const isBath = (l) => /שרות|Bathroom|רחצה|כביסה/i.test(l);
 
 export function buildInterior(plan) {
@@ -71,7 +79,13 @@ export function buildInterior(plan) {
         B.box(b - a + 0.001, hi - lo + 0.001, w.t, w.ax + w.ux * xm, y0 + ym, w.az + w.uz * xm, C.plaster, K.plaster, ry, { bottom: true, pz: true, nz: true });
         for (const q of [-1, 1]) { // שתי הפאות: אריחים בחדרי רחצה, טיח בשאר
           const o = (q * w.t) / 2, nx = w.nx * q, nz = w.nz * q, rm = F.roomAt(w.ax + w.ux * xm + nx * (w.t / 2 + 0.15), w.az + w.uz * xm + nz * (w.t / 2 + 0.15)), bath = rm && rm.indoor && isBath(rm.label);
-          B.wall(w.ax + w.ux * a + w.nx * o, w.az + w.uz * a + w.nz * o, w.ax + w.ux * b + w.nx * o, w.az + w.uz * b + w.nz * o, y0 + lo, y0 + hi, nx, nz, bath ? C.bathTile : C.plaster, bath ? K.tile : K.plaster, a, w.len, lo, H);
+          const wl = (l, h2, c, kk) => B.wall(w.ax + w.ux * a + w.nx * o, w.az + w.uz * a + w.nz * o, w.ax + w.ux * b + w.nx * o, w.az + w.uz * b + w.nz * o, y0 + l, y0 + h2, nx, nz, c, kk, a, w.len, l, H);
+          if (bath || !rm || !rm.indoor) { wl(lo, hi, bath ? C.bathTile : C.plaster, bath ? K.tile : K.plaster); continue; }
+          const pc = paint(rm);
+          if (lo < DADO) wl(lo, Math.min(hi, DADO), pc[1], K.plaster);
+          if (hi > DADO) wl(Math.max(lo, DADO), hi, pc[2], K.plaster);
+          if (lo <= DADO && hi > DADO) B.box(b - a, 0.055, 0.022, w.ax + w.ux * xm + nx * (w.t / 2 + 0.011), y0 + DADO, w.az + w.uz * xm + nz * (w.t / 2 + 0.011), C.frame, K.wood, ry);
+          if (hi > H - 0.01) B.box(b - a, 0.07, 0.04, w.ax + w.ux * xm + nx * (w.t / 2 + 0.02), y0 + H - 0.035, w.az + w.uz * xm + nz * (w.t / 2 + 0.02), 0xf7f2e8, K.lacquer, ry);
         }
       }
       // פנלים (משני הצדדים), מופסקים בדלתות
@@ -135,6 +149,7 @@ export function buildInterior(plan) {
 
   // --- החיים בבית: שולחן שבת, כלי מטבח, ספרים, צעצועים ---
   extras(B, Bk);
+  wallArt(B, plan, boxes);
   for (const [f, L] of [[0, boxes.basement], [1, boxes.ground]]) for (const b of L) Bk.box(b.x, b.z, b.hw * 0.95, b.hd * 0.95, { yaw: Math.atan2(b.s, b.c), k: /table|desk/.test(b.kind) ? 0.5 : 0.8, soft: 0.34, f });
   Bk.box((S.xLeft + S.xRight) / 2, (S.zN + S.zS) / 2, (S.xRight - S.xLeft) / 2, (S.zS - S.zN) / 2, { k: 0.5, soft: 0.4, f: 0 });
 
@@ -208,29 +223,40 @@ function opening(B, w, h, y0, F, Bk, fi) {
   B.pop();
 }
 
+const STAIR = { body: 0xf3ecdf, tread: 0xb98650, rail: 0x7d4f2a, rug: 0x2f5168, trim: 0xc9a35a };
 function stairs(B, S, colliders) {
   const { xLeft, xRight, zN, zS, fw, rise, landingAfter, landingX, going1, going2, arrivalX, upper, totalRise } = S;
+  // שטיח מדרגות: על השלח ועל הרום, עם פס זהב בשוליים. dir — הכיוון שממנו עולים
+  const runner = (x, h, g, z, dir) => {
+    for (const [w, c, e] of [[fw * 0.66, STAIR.trim, 0], [fw * 0.56, STAIR.rug, 0.003]]) {
+      B.box(g + 0.03, 0.008 + e, w, x + dir * 0.015, h + 0.004 + e / 2, z, c, K.fabric);
+      B.box(0.008 + e, rise - 0.02, w, x + dir * (g / 2 + 0.004 + e / 2), h - rise / 2 - 0.02, z, c, K.fabric);
+    }
+  };
   // המהלך הראשון (צפוני) — מדרגות שיש על גוף בטון מלא
   for (let i = 1; i < landingAfter; i++) {
     const x = xLeft + (i - 0.5) * going1, h = rise * i;
-    B.box(going1 + 0.002, h - 0.04, fw, x, (h - 0.04) / 2, zN + fw / 2, C.concrete, K.plaster, 0, { bottom: true });
-    B.box(going1 + 0.025, 0.04, fw, x + 0.0125, h - 0.02, zN + fw / 2, C.marble, K.marble);
+    B.box(going1 + 0.002, h - 0.04, fw, x, (h - 0.04) / 2, zN + fw / 2, STAIR.body, K.lacquer, 0, { bottom: true });
+    B.box(going1 + 0.03, 0.04, fw + 0.02, x - 0.015, h - 0.02, zN + fw / 2, STAIR.tread, SK.planks);
+    runner(x, h, going1, zN + fw / 2, -1);
   }
   // פודסט
   const lh = rise * landingAfter;
-  B.box(xRight - landingX, lh, zS - zN, (landingX + xRight) / 2, lh / 2, (zN + zS) / 2, C.concrete, K.plaster, 0, { bottom: true });
-  B.box(xRight - landingX, 0.04, zS - zN, (landingX + xRight) / 2, lh - 0.02 + 0.001, (zN + zS) / 2, C.marble, K.marble);
+  B.box(xRight - landingX, lh, zS - zN, (landingX + xRight) / 2, lh / 2, (zN + zS) / 2, STAIR.body, K.lacquer, 0, { bottom: true });
+  B.box(xRight - landingX, 0.04, zS - zN, (landingX + xRight) / 2, lh - 0.02 + 0.001, (zN + zS) / 2, STAIR.tread, SK.planks);
+  B.box((xRight - landingX) * 0.8, 0.012, zS - zN - 0.24, (landingX + xRight) / 2 - 0.02, lh + 0.007, (zN + zS) / 2, STAIR.rug, K.fabric);
   // המהלך החוזר (דרומי) — עולה מערבה; מתחתיו גוף בטון משופע (קופסאות)
   for (let j = 1; j <= upper + 1; j++) {
     const x = landingX - (j - 0.5) * going2, h = rise * (landingAfter + j);
     if (x - going2 / 2 < arrivalX - 0.01) break;
     const bodyLo = Math.max(0, h - 1.0);
-    B.box(going2 + 0.002, h - 0.04 - bodyLo, fw, x, bodyLo + (h - 0.04 - bodyLo) / 2, zS - fw / 2, C.concrete, K.plaster);
-    B.box(going2 + 0.025, 0.04, fw, x - 0.0125, h - 0.02, zS - fw / 2, C.marble, K.marble);
+    B.box(going2 + 0.002, h - 0.04 - bodyLo, fw, x, bodyLo + (h - 0.04 - bodyLo) / 2, zS - fw / 2, STAIR.body, K.lacquer);
+    B.box(going2 + 0.03, 0.04, fw + 0.02, x + 0.015, h - 0.02, zS - fw / 2, STAIR.tread, SK.planks);
+    runner(x, h, going2, zS - fw / 2, 1);
   }
   // מעקה: עמודים ומאחז על הצד הפתוח של כל מהלך
   const railH = 0.92;
-  const rail = (pts) => { for (let i = 1; i < pts.length; i++) B.rod(pts[i - 1], pts[i], 0.02, C.rail); };
+  const rail = (pts) => { for (let i = 1; i < pts.length; i++) B.rod(pts[i - 1], pts[i], 0.028, STAIR.rail, K.wood, 8); };
   const p1 = [];
   for (let i = 1; i < landingAfter; i += 2) { const x = xLeft + (i - 0.5) * going1, h = rise * i; B.rod([x, h, zN + fw], [x, h + railH, zN + fw], 0.01, C.rail); p1.push([x, h + railH, zN + fw]); }
   rail(p1);
@@ -249,7 +275,7 @@ function stairs(B, S, colliders) {
   const guard = (a, b) => {
     B.rod([a[0], g, a[1]], [a[0], g + gh, a[1]], 0.014, C.rail);
     B.rod([b[0], g, b[1]], [b[0], g + gh, b[1]], 0.014, C.rail);
-    B.rod([a[0], g + gh, a[1]], [b[0], g + gh, b[1]], 0.02, C.rail);
+    B.rod([a[0], g + gh, a[1]], [b[0], g + gh, b[1]], 0.028, STAIR.rail, K.wood, 8);
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let t = 0.12; t < len; t += 0.12) { const x = a[0] + (b[0] - a[0]) * t / len, z = a[1] + (b[1] - a[1]) * t / len; B.rod([x, g + 0.05, z], [x, g + gh, z], 0.007, C.rail, K.metal, 4); }
     colliders.ground.push([a[0], a[1], b[0], b[1], 0.03]);
@@ -282,4 +308,45 @@ function extras(B, Bk) {
   for (const [x, y, z, f] of [[-0.5, 0, 1.55, 0], [-6.3, G, -8.9, 1]]) { at(x, y, z, 0, () => Pr.floorLamp(B, 1.6, brass)); Bk.lamp(x, z, { w: 0.2, d: 0.2, h: 1.4, I: 0.45, r: 3.2, f, shape: false }); }
   // חדר הבנים: שטיח משחק, רכבת עץ, קוביות וכדור
   at(-5.0, G, 0.8, 0, () => { Pr.rug(B, 1.5, 1.1, 0x4f9a4a, { kids: true }); Pr.toyTrain(B, 0.3, 0.022, 0.1, 0.2, 4); Pr.toyBlocks(B, -0.45, 0.022, -0.25, 4); Pr.toyBall(B, 0.5, 0.022, 0.32, 0.12); });
+}
+
+
+// תמונות, שעון ופמוטי קיר: על כל קטע קיר פנוי (בלי פתח, בלי רהיט גבוה לפניו ובלי מדרגות). הבחירה קבועה לפי מספר הקיר
+const TALL = /wardrobe|bookcase|fridge|oven|kitchenRun|shower|cabinet/;
+function wallArt(B, plan, boxes) {
+  const S = plan.stair, used = [];
+  let n = 0;
+  for (const F of [plan.floors.basement, plan.floors.ground]) {
+    const base = F.id === 'basement';
+    for (const f of F.furniture) if (f[0] === 'art') used.push([f[1], -f[2], F.id]);
+    const free = (x, z) => !boxes[F.id].some((b) => { if (!TALL.test(b.kind)) return false; const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hw + 0.08 && Math.abs(dx * b.s + dz * b.c) < b.hd + 0.08; })
+      && !(base && x > S.xLeft - 0.2 && x < S.xRight + 0.2 && z > S.zN - 0.2 && z < S.zS + 0.2);
+    for (const w of F.walls) {
+      if (w.h < 2) continue;
+      const cut = [0, w.len, ...w.holes.filter((h) => h.hi > 1).flatMap((h) => [h.a - 0.15, h.b + 0.15])].sort((a, b) => a - b);
+      for (let i = 0; i < cut.length - 1; i++) {
+        const L = cut[i + 1] - cut[i], cm = (cut[i] + cut[i + 1]) / 2;
+        if (L < 0.9 || w.holes.some((h) => h.hi > 1 && cm > h.a && cm < h.b)) continue;
+        const k = Math.max(1, Math.floor(L / 2.4));
+        for (let j = 0; j < k; j++) for (const q of [-1, 1]) {
+          const s = cut[i] + (L * (j + 0.5)) / k, W = Math.min(1.25, L / k - 0.3), nx = w.nx * q, nz = w.nz * q;
+          const P = (u, o) => [w.ax + w.ux * u + nx * (w.t / 2 + o), w.az + w.uz * u + nz * (w.t / 2 + o)];
+          const rm = F.roomAt(...P(s, 0.25));
+          if (!rm || !rm.indoor || isBath(rm.label) || /מחסן/.test(rm.label)) continue;
+          if (![-1, 0, 1].every((e) => { const p = P(s + e * (W / 2 + 0.05), 0.25); return F.roomAt(...p) === rm && free(...p); })) continue;
+          const [x, z] = P(s, 0.003);
+          if (used.some((u) => u[2] === F.id && Math.hypot(u[0] - x, u[1] - z) < 1)) continue;
+          used.push([x, z, F.id]); n++;
+          B.at(x, F.y0 + 1.6, z, Math.atan2(nx, nz));
+          if (/בנים|בנות|משחקים/.test(rm.label) && n % 2) for (let e = 0; e < 3; e++) Pr.kidDrawing(B, (e - 1) * Math.min(0.42, W / 3), 0.16 - (e % 2) * 0.1, 0.002, Math.min(1.25, W), n + e, (e - 1) * 0.05);
+          else if (n % 6 === 4) Pr.wallClock(B, 0.2, C.frame);
+          else if (n % 3 === 2 && W > 0.9) for (let e = 0; e < 3; e++) { B.at((e - 1) * W * 0.35, 0, 0, 0); Pr.landscape(B, W * 0.29, W * 0.4, e % 2 ? 0x7d4f2a : 0xb48f42, n * 1.7 + e); B.pop(); }
+          else { Pr.landscape(B, W, W * 0.62, n % 2 ? 0x7d4f2a : 0xb48f42, n * 1.3 + 0.5); if (W > 1.1 && L / k > 2) for (const e of [-1, 1]) Pr.sconce(B, e * (W / 2 + 0.2), 0, 0, C.brass); }
+          B.pop();
+        }
+      }
+    }
+  }
+  // חדר המדרגות: שתי תמונות שעולות עם המהלך הראשון, ונברשת מעל הפתח
+  for (const [i, sd] of [[3, 2.4], [7, 5.1]]) { B.at(S.xLeft + (i - 0.5) * S.going1, S.rise * i + 1.4, S.zN + 0.012, 0); Pr.landscape(B, 0.62, 0.46, 0xb48f42, sd); B.pop(); }
 }
