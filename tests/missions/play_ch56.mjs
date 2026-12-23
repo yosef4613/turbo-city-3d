@@ -288,6 +288,8 @@ async function play(id) {
       const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
       tele += r.unstuck || 0; continue;
     }
+    // --lose=N: הפסד מכוון — ב-N הניסיונות הראשונים עומדים אחרי 20 שניות עד שהמירוץ אבוד (כדי לבחון את ההקלה ב"נסה שוב")
+    if (race && fails < +opt('lose', 0) && s.tick - stepT > 60 * 20) { await ev(() => window.__p.off()); await run(60); continue; }
     const pts = s.boat || (chase && d < 16) || (d < 25 && !a.line) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : a.line || roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     if (race && has('trace')) { const q = await st(); log(`נתיב: ${Math.round(q.p.x)},${Math.round(q.p.z)} → ${Math.round(tg.x)},${Math.round(tg.z)} · ${r.why} · ${r.maxK} קמ"ש · ${(q.a && q.a.objective) || ''}` + (r.unstuck ? ' · חולץ' : '')); }
