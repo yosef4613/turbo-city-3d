@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
-import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate, dressChest } from './ch4_wreck.js';
+import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate, dressChest, heat } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles');
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -59,25 +59,25 @@ const to_boat = {
 
 // ================= m20.s1: מצופים אמיתיים, צוללנים בסירה, והזרם =================
 // הזרם זורם מצפון־מערב לקו הישר שבין המצופים: מי שמכוון מעט צפונה מהמצוף נדחף קדימה, ורואים את פסי הקצף
-const CURRENT = [[676, 2172], [628, 2268], [578, 2360], [532, 2446], [494, 2560], [460, 2662]];
+const CURRENT = [[737, 2246], [690, 2300], [640, 2356], [590, 2414], [545, 2482], [500, 2572], [462, 2662]];
 const race1 = {
   enter(M, s, st, E) {
     st.c4 = { t: 0, bt: 0 }; noYoni(E, M);
     E.weather('fog');
-    scoped(E, M, 'buoys', () => createBuoys(E, [[868, 1172], [650, 1752], [712, 2158], [571, 2456]].map(([x, z], i) => ({ x, z, h: i === 0 ? 1.2 : 0.4 + i * 0.3, s: 1.5 })), 'race-buoys'));
+    scoped(E, M, 'buoys', () => createBuoys(E, [[812, 1272], [650, 1752], [764, 2236], [571, 2456]].map(([x, z], i) => ({ x, z, h: i === 0 ? 1.2 : 0.4 + i * 0.3, s: 1.5 })), 'race-buoys'));
   },
   tick(M, s, st, E, dt) {
     const c = st.c4 || (st.c4 = { t: 0, bt: 0 }), p = E.pos();
     c.t += dt; sea(E, c, dt);
     const b = peekScope(M, 'buoys'); if (b) b.tick(c.t, dt);
     // כשהיריב של המרוץ עולה על קו הזינוק — הסירה שיצאה מהמזח היא הוא
-    if (st.rivals && st.rivals.length) { if (!c.one) { c.one = true; for (const v of [...M.npcs]) if (v !== st.rivals[0].vid) { V(E).despawn(v); M.npcs.splice(M.npcs.indexOf(v), 1); } } mmBoat(E, M); } else if (st.phase === 'gather') { const mm = mmBoat(E, M); if (mm) steerTo(E, mm, { x: 818, z: 1228 }, 4); }
-    if (!c.clear && near(p, { x: 700, z: 2150 }, 420)) { c.clear = true; E.weather('clear'); }
+    if (st.rivals && st.rivals.length) { if (!c.one) { c.one = true; for (const v of [...M.npcs]) if (v !== st.rivals[0].vid) { V(E).despawn(v); M.npcs.splice(M.npcs.indexOf(v), 1); } } mmBoat(E, M); } else if (st.phase === 'gather') { const mm = mmBoat(E, M); if (mm) steerTo(E, mm, { x: 788, z: 1250 }, 6); }
+    if (!c.clear && near(p, { x: 748, z: 2230 }, 420)) { c.clear = true; E.weather('clear'); }
     if (near(p, WRECK, 900)) { const d = dive(E, M); c.bt += dt; if (!d.ready && c.bt > 0.25) { c.bt = 0; d.buildStep(); } }
     const cur = scoped(E, M, 'current', () => createStream(E, CURRENT));
     cur.tick(dt);
     if (st.phase !== 'run') return;
-    if (!c.cue && near(p, { x: 700, z: 2150 }, 170)) { c.cue = true; if (s.cue) E.say(M, s.cue); }
+    if (!c.cue && near(p, { x: 748, z: 2230 }, 170)) { c.cue = true; if (s.cue) E.say(M, s.cue); }
     const q = p.vid ? cur.at(p.x, p.z) : null;
     if (q) {
       const v = V(E).get(p.vid), a = 2.7 * q.k * dt, along = fwdX(v.heading) * q.dx + fwdZ(v.heading) * q.dz;
@@ -128,6 +128,7 @@ const wreck_dive = {
     const p = E.pos(), D = dive(E, M), vid = dolphinVid(E, M);
     if (st.phase !== 'go' && P(E).controlEnabled()) lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
     if (!D.ready && near(p, WRECK, 900)) { st.bt = (st.bt || 0) + dt; if (st.bt > 0.2) { st.bt = 0; D.buildStep(); } }
+    if (D.ready && !D.hot && st.phase === 'go') { D.hot = true; heat(E, D); } // השיידרים והטקסטורות של הצלילה — בהפלגה לתורן, לא בקפיצה
     namePlate(E, M);
     if (vid && st.phase !== 'go') scoped(E, M, 'davit', () => createRig(davitGeo(), 'davit')).ensure(E, vid);
     const mm = mmBoat(E, M);
@@ -446,11 +447,11 @@ const pier_chest = {
     if (st.t > 2.7 && !st.map) {
       b.open(1); b.inside.visible = false;
       st.map = REAL.spawnProp(c, 'paper', { kind: 'map_half', w: 0.44, d: 0.3 }, null); c.hand = st.map;
-      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) { st.map.sheet.rotation.x = -0.55; if (b.mapMat) st.map.sheet.material = b.mapMat; } // הקלף שהיה בתיבה
+      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) { st.map.sheet.rotation.x = -0.55; st.map.sheet.castShadow = false; if (b.mapMat) st.map.sheet.material = b.mapMat; } // הקלף שהיה בתיבה
       REAL.act(M, s, E, 'take', st.map); pier_chest.shot(st, 1);
     }
     // מקרוב: חצי המפה ממלא את המסך
-    if (st.map && st.t > 4.4 && !st.zoom) { st.zoom = true; const g = st.map.sheet || st.map.group, w = new THREE.Vector3(), fx = fwdX(st.a), fz = fwdZ(st.a), rx = Math.cos(st.a), rz = Math.sin(st.a); st.cam.track((_t, t) => { g.getWorldPosition(w); const k = lerp(1.25, 1, smooth(t / 1.4)); return { x: w.x - (fx * 0.34 - rx * 0.12) * k, y: w.y + 0.4 * k, z: w.z - (fz * 0.34 - rz * 0.12) * k, lx: w.x, ly: w.y, lz: w.z, fov: 44 }; }); }
+    if (st.map && st.t > 4.4 && !st.zoom) { st.zoom = true; const g = st.map.sheet || st.map.group, w = new THREE.Vector3(), fx = fwdX(st.a), fz = fwdZ(st.a), rx = Math.cos(st.a), rz = Math.sin(st.a); st.cam.track((_t, t) => { g.getWorldPosition(w); const k = lerp(1.25, 1, smooth(t / 1.4)); return { x: w.x - (fx * 0.07 - rx * 0.03) * k, y: w.y + 0.62 * k, z: w.z - (fz * 0.07 - rz * 0.03) * k, lx: w.x, ly: w.y, lz: w.z, fov: 42 }; }); }
     if (st.t > 1.6 && !st.said) { st.said = true; E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.fin = true; }); }
     return st.fin && st.t > 7.2 ? 'done' : null;
   },
@@ -460,7 +461,7 @@ const pier_chest = {
     else st.cam.go({ x: m.x - fx * 0.55 + rx * 1.0, y: y + 1.95, z: m.z - fz * 0.55 + rz * 1.0, lx: m.x + fx * 0.6 + rx * 0.1, ly: y + 1.12, lz: m.z + fz * 0.6 + rz * 0.1, fov: 46 }, { x: m.x - fx * 0.25 + rx * 0.62, y: y + 1.82, z: m.z - fz * 0.25 + rz * 0.62, lx: m.x + fx * 0.62 + rx * 0.12, ly: y + 1.14, lz: m.z + fz * 0.62 + rz * 0.12, fov: 40 }, 7);
   },
   interact(M, s, st, E) {
-    const p = E.pos(), c = REAL.rt(E); if (p.vid) return false;
+    const p = E.pos(), c = REAL.rt(E); if (p.vid) { if (st.phase !== 'off') return false; P(E).exit(); return true; } // גם F מוריד למזח
     if (st.phase === 'pick' && near(p, pier_chest.boatAt(st, E), 6)) {
       c.cargo = c.cargo.filter((q) => q !== st.box); st.box.state = 'carry'; st.box.vid = null; c.hand = st.box; P(E).setAction('carryHeavy', { prop: st.box.group }); REAL.act(M, s, E, 'unload', st.box); st.phase = 'carry'; sfx(E, 'pickup', 0.7); E.stepChanged(M); return true;
     }

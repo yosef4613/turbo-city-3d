@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
-import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
+import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate, heat } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -13,7 +13,7 @@ const SLOW = 15; // קמ"ש במרינה
 const EXIT = [{ x: 851, z: 1210 }, { x: 825, z: 1224 }, { x: 798, z: 1246 }];
 const SL = { x: 776, z: 1276, h: headingOf(-62, 232), gap: 58, n: 5, off: 8 };
 const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h) * SL.gap * i, sg: i % 2 ? 1 : -1 });
-const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
+const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off + fwdX(SL.h) * 3, z: b.z + Math.sin(SL.h) * b.sg * SL.off + fwdZ(SL.h) * 3 }; };
 const ISLAND = { x: 592, z: 1768 };
 const tickSea = (E, st, dt) => { st.seaT = (st.seaT ?? 1) + dt; if (st.seaT > 0.5) { st.seaT = 0; seaTick(E.api); } };
 const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
@@ -287,7 +287,7 @@ const boat_lesson = {
   wantsInteract: (M, s, st) => { const q = partOf(s, st); return !!(q && q.interact); },
   enter(M, s, st, E) {
     st.i = 0; st.on = false; st.phase = 'boat'; st.req = BOAT; st.cam = createCam(E); st.bt = 0;
-    noYoni(E, M); pierSolid(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road'));
+    noYoni(E, M); pierSolid(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road')); heat(E);
     const p = E.pos(); if (p.vid && E.inRole(M, 'boat_motor') && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, marinaDock(E));
   },
   // שמירה באמצע: החלק של השיעור. אחרי טעינה הסירה ונחום מחכים, וממשיכים מאותו חלק
@@ -308,7 +308,7 @@ const boat_lesson = {
       }
     }
     const q = partOf(s, st); if (!q) return 'done';
-    if (!st.on) { st.on = true; if (q.enter) q.enter(M, s, st, E); E.stepChanged(M); }
+    if (!st.on) { st.on = true; st.phase = s.parts[st.i]; if (q.enter) q.enter(M, s, st, E); E.stepChanged(M); }
     if (q.tick(M, s, st, E, dt, p)) { if (q.exit) q.exit(M, s, st, E); st.on = false; st.i++; M.dirty = true; E.stepChanged(M); if (!partOf(s, st)) return 'done'; }
     return null;
   },
