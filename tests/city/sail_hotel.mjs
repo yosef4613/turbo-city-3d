@@ -103,6 +103,32 @@ try {
         ok('הליכה מסביב לכל האי', r.reached === r.of && r.minY > 1.8, JSON.stringify(r));
       }
     }
+    if (!WALK && on('up')) {
+      const u = await page.evaluate(async () => {
+        const T = window.__TC3D, P = T.api('player'), C = T.api('city'), out = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        P.teleport(786.2, 1700.4, -Math.PI / 2); for (let i = 0; i < 30; i++) { T.stepOnly(4); await wait(15); }
+        for (let i = 0; i < 80 && !(C.skytower().info().extras.hotel.people > 3); i++) { T.stepOnly(2); await wait(60); }
+        out.people = C.skytower().info().extras.hotel.people; out.near = T.state().ui && T.state().ui.place;
+        T.input.tap('action'); T.stepOnly(6); return out;
+      });
+      await page.keyboard.press('Digit3'); // הבחירה השלישית בתפריט המעלית — גג התצפית (מקש אמיתי)
+      Object.assign(u, await page.evaluate(async () => {
+        const T = window.__TC3D, P = T.api('player'), C = T.api('city'), out = {}; T.stepOnly(12); out.choice = C.decks().active();
+        if (!out.choice) C.decks().open('hotel_roof'); T.stepOnly(10); const a = P.position(); out.roofY = +a.y.toFixed(1);
+        out.walk = window.__walk([[a.x - 4, 1703.4], [a.x - 9.6, 1706.4], [a.x - 16, 1705], [a.x - 16, 1695.4], [a.x - 8, 1693.4], [a.x - 2, 1697.5], [a.x, 1700]]);
+        T.input.hold('boost'); out.edge = window.__walk([[a.x - 9.6, 1730]], { maxSteps: 500 }); out.scopes = C.decks().actions().length;
+        C.decks().run('scope0'); T.stepOnly(5); out.scoping = C.decks().scoping(); T.input.tap('action'); T.stepOnly(5); out.scoped = C.decks().scoping();
+        C.decks().close(); P.teleport(785.6, 1700.4, Math.PI / 2); T.stepOnly(10); out.lobbyY = +P.position().y.toFixed(2); out.platform = P.platform();
+        out.enter = await C.rooms().enter('hotel', { keep: true, force: true, room: 'lifts', at: [-1.4, -1.6], yaw: 0 }); T.stepOnly(10); out.room = C.rooms().room(); C.rooms().exit('main'); T.stepOnly(20); const q = P.position(); out.back = [q.x, q.y, q.z].map((n) => +n.toFixed(1));
+        return out;
+      }));
+      ok('אנשים בלובי', u.people >= 5, u.people);
+      ok('המעלית: F → תפריט קומות → מקש 3 → הגג', u.choice === 'hotel_roof', JSON.stringify([u.near, u.choice]));
+      ok('גג התצפית: עומדים בגובה 135 והולכים מסביב', u.roofY > 130 && u.walk.reached === u.walk.of && u.walk.minY > 130, JSON.stringify([u.roofY, u.walk]));
+      ok('קצה הגג עוצר, לא נופלים', u.edge.minY > 130, JSON.stringify(u.edge.at));
+      ok('משקפת נפתחת ונסגרת', u.scoping && !u.scoped, u.scopes + ' פעולות');
+      ok('יורדים ללובי; לקומה 24 ובחזרה', u.lobbyY > 2 && u.lobbyY < 2.4 && !u.platform && u.enter && u.room === 'lifts' && Math.abs(u.back[0] - 785.6) < 1.5 && u.back[1] < 2.4, JSON.stringify([u.lobbyY, u.room, u.back]));
+    }
     if (!WALK && on('drive')) {
       const c = await page.evaluate(() => {
         const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles');
@@ -133,6 +159,7 @@ try {
       side: { x: 830, y: 30, z: 1560, lx: 784, ly: 70, lz: 1700, fov: 62 },
       lobby: { x: 804.5, y: 4.4, z: 1701.5, lx: 786, ly: 5.6, lz: 1700, fov: 72 },
       door: { x: 828, y: 4.0, z: 1703, lx: 806, ly: 7.5, lz: 1700, fov: 66 },
+      roof: { deck: 'hotel_roof', x: 763, y: 139.4, z: 1703.6, lx: 746, ly: 134.5, lz: 1696, fov: 70 },
       sea: { x: 640, y: 14, z: 1650, lx: 784, ly: 72, lz: 1700, fov: 62 },
     };
     for (const q of (arg('--q', 'low,high')).split(',')) for (const [id, tod] of [['day', 13], ['night', 21.5]]) {
@@ -142,6 +169,8 @@ try {
         if (arg('--cams', '') && !arg('--cams', '').split(',').includes(name)) continue;
         await page.evaluate(async (c) => {
           const T = window.__TC3D; T.api('player').teleport(914, 1704.3, -1.57);
+          const D = T.api('city').decks && T.api('city').decks(); if (D) { if (c.deck) D.open(c.deck); else D.close(); }
+          if (c.at) T.api('player').teleport(...c.at);
           T.api('render').setCameraOverride(c);
           for (let i = 0; i < 40; i++) { T.step(2); if (i % 8 === 0) await new Promise((r) => setTimeout(r, 30)); }
         }, c);
