@@ -70,7 +70,7 @@ export function createSideStories(E, defs, h) {
     const p = here(E), busy = h.active();
     if (shown) {
       const s = shown, d = Math.hypot(p.x - s.pt.x, p.z - s.pt.z);
-      if (busy) { if (busy.id === s.id) { s.mine = false; if (s.prop) hide(); shown = null; } else if (d > 25) hide(); return; } // הסיפור שלה התחיל — הדמות עוברת לשלב
+      if (busy) { if (busy.id === s.id) { s.mine = false; if (s.char) { const N = K.npcOf(E); if (N) N.wave(s.char, false); } if (s.prop) hide(); shown = null; } else if (d > 25) hide(); return; } // הסיפור שלה התחיל — הדמות עוברת לשלב
       if (d > HIDE || !open(s.d) || h.resumeAt(s.id) != null) { hide(); return; }
       if (d > MEET + 3) s.armed = true;
       const N = s.char ? K.npcOf(E) : null, calm = !h.calm() && !h.talking();

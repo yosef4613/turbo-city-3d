@@ -140,6 +140,132 @@
     }
    }
   },
+  "ss_k1": {
+   "name": "ילד של שלמה",
+   "role": "אחד מהשמונה",
+   "voice": "Leda",
+   "style": "ילד",
+   "gameVoice": {
+    "pitch": 270,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.4,
+    "age": 10,
+    "build": {
+     "width": 0.9,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#5a3a22"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#ffffff",
+     "main": "#23262d",
+     "trousers": "#23262d"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.9,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_k2": {
+   "name": "ילד של שלמה",
+   "role": "אחד מהשמונה",
+   "voice": "Leda",
+   "style": "ילד",
+   "gameVoice": {
+    "pitch": 270,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.26,
+    "age": 9,
+    "build": {
+     "width": 0.9,
+     "belly": 0
+    },
+    "skin": "#d9a982",
+    "hair": {
+     "style": "short",
+     "color": "#7a4a24"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#ffffff",
+     "main": "#23262d",
+     "trousers": "#23262d"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.9,
+     "gesture": "calm"
+    }
+   }
+  },
+  "ss_k3": {
+   "name": "ילד של שלמה",
+   "role": "אחד מהשמונה",
+   "voice": "Leda",
+   "style": "ילד",
+   "gameVoice": {
+    "pitch": 270,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.18,
+    "age": 8,
+    "build": {
+     "width": 0.9,
+     "belly": 0
+    },
+    "skin": "#e2b391",
+    "hair": {
+     "style": "short",
+     "color": "#3a2a1c"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#ffffff",
+     "main": "#23262d",
+     "trousers": "#23262d"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.9,
+     "gesture": "calm"
+    }
+   }
+  },
   "ss_moti": {
    "name": "מוטי",
    "role": "אבא מבית החולים",
@@ -192,7 +318,7 @@
    "m09"
   ],
   "at": {
-   "x": 1606,
+   "x": 1601,
    "z": 1631,
    "h": 5.6,
    "label": "החצר של ר׳ אלתר"
@@ -201,7 +327,7 @@
    7,
    10.5
   ],
-  "clock": 0.3,
+  "clock": 0.12,
   "hook": {
    "char": "ss_alter",
    "shout": {
@@ -480,6 +606,11 @@
    "mode": "fix",
    "role": "gemach_van",
    "at": "garage_turbo",
+   "park": {
+    "x": 1427.5,
+    "z": 2166,
+    "h": 1.45
+   },
    "hint": "הרכב את המצבר והגלגלים",
    "sayAt": [
     {
@@ -529,6 +660,11 @@
    "mode": "sand",
    "role": "gemach_van",
    "at": "garage_turbo",
+   "park": {
+    "x": 1427.5,
+    "z": 2166,
+    "h": 1.45
+   },
    "hint": "שייף את הצבע הישן מהדופן",
    "label": "משייפים",
    "seconds": 7,
@@ -587,6 +723,11 @@
    "mode": "paint",
    "role": "gemach_van",
    "at": "garage_turbo",
+   "park": {
+    "x": 1427.5,
+    "z": 2166,
+    "h": 1.45
+   },
    "hint": "צבע את הרכב",
    "label": "צובעים",
    "seconds": 5,
@@ -666,7 +807,7 @@
       {
        "id": "ss_gemach.32",
        "char": "gideon",
-       "text": "אתה יודע שיש לזה סוף? …יש אחד אדום בחזית. עם המדבקה שלי. הגדולה.",
+       "text": "אתה יודע שיש לזה סוף? …הוא כבר אצלכם, מול המוסך. האדום. ידעתי שתתקשר.",
        "note": "בטלפון"
       }
      ]
@@ -677,9 +818,13 @@
    "id": "red",
    "if": "choice=gideon",
    "type": "drive_to",
-   "hint": "קח את הרכב האדום ממגה־מוטורס",
-   "poi": "mega_motors",
-   "radius": 20,
+   "hint": "קח את הרכב האדום של גדעון",
+   "at": {
+    "x": 1400,
+    "z": 2176,
+    "label": "הרכב האדום של גדעון"
+   },
+   "radius": 16,
    "enterVehicle": "gideon_red"
   },
   {
@@ -832,7 +977,7 @@
      {
       "id": "ss_gemach.40",
       "char": "yoni",
-      "text": "הבאתי לך את הרכב של הגמ\"ח. חניתי אותו כמעט ישר.",
+      "text": "חיכיתי עד שהצבע יתייבש, והבאתי לך את הרכב של הגמ\"ח. חניתי אותו כמעט ישר.",
       "note": "בטלפון"
      }
     ]
@@ -1005,13 +1150,85 @@
  ],
  "world": [
   {
+   "id": "dead",
+   "car": "minivan",
+   "color": 3104659,
+   "at": {
+    "x": 1600,
+    "z": 1624,
+    "h": 0.6
+   },
+   "if": [
+    "@done:m09",
+    "!done",
+    "!on"
+   ]
+  },
+  {
+   "id": "k1",
+   "npc": "ss_k1",
+   "at": {
+    "x": 3141.4,
+    "z": 2412.6,
+    "h": 1.7
+   },
+   "gesture": "wave",
+   "steps": [
+    "last",
+    "keys"
+   ]
+  },
+  {
+   "id": "k2",
+   "npc": "ss_k2",
+   "at": {
+    "x": 3140.7,
+    "z": 2411.2,
+    "h": 1.6
+   },
+   "steps": [
+    "last",
+    "keys"
+   ]
+  },
+  {
+   "id": "k3",
+   "npc": "ss_k3",
+   "at": {
+    "x": 3141.9,
+    "z": 2406.9,
+    "h": 1.4
+   },
+   "steps": [
+    "last",
+    "keys"
+   ]
+  },
+  {
+   "id": "bk",
+   "prop": {
+    "kind": "bikes_rack",
+    "count": 8,
+    "missing": 99
+   },
+   "at": {
+    "x": 3138.6,
+    "z": 2408.6,
+    "h": 1.571
+   },
+   "steps": [
+    "last",
+    "keys"
+   ]
+  },
+  {
    "id": "board",
    "prop": {
     "kind": "key_board"
    },
    "at": {
-    "x": 1609,
-    "z": 1635,
+    "x": 1600,
+    "z": 1640.6,
     "h": 0
    },
    "solid": [
@@ -1024,11 +1241,11 @@
    "id": "van",
    "code": "gemach_car",
    "at": {
-    "x": 1605,
-    "z": 1628.5,
+    "x": 1602.9,
+    "z": 1630.2,
     "h": 0
    },
-   "car": "minivan",
+   "model": "minivan",
    "colorFlag": "color",
    "letters": true,
    "if": "done"
@@ -1038,8 +1255,8 @@
    "car": "hatch",
    "color": 16763176,
    "at": {
-    "x": 1609.4,
-    "z": 1628.5,
+    "x": 1602.9,
+    "z": 1636.4,
     "h": 0
    },
    "if": [
@@ -1052,8 +1269,8 @@
    "car": "sedan",
    "color": 13111342,
    "at": {
-    "x": 1609.4,
-    "z": 1628.5,
+    "x": 1602.9,
+    "z": 1636.4,
     "h": 0
    },
    "if": [
@@ -1065,9 +1282,9 @@
    "id": "alter",
    "npc": "ss_alter",
    "at": {
-    "x": 1606,
-    "z": 1633.6,
-    "h": 0
+    "x": 1598.4,
+    "z": 1639.4,
+    "h": 0.3
    },
    "if": "done",
    "gesture": "wave",
