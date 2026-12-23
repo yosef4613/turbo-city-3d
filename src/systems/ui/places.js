@@ -2,7 +2,7 @@
 // כמו שהיה ה-F במשחק הקודם, ששם E היה כניסה ויציאה מרכב").
 // מהמשחק הקודם: 074s interactNearbyPoi (F ליד מקום), 029 openPoiPhone / placeApply (מסך המקום בטלפון), 074v_places plcHtml.
 // כאן: בלי שום פתיחה אוטומטית. ליד מקום — הנחיה קטנה אחת ("F — המוסך של טורבו"), לא חוסמת ולא תופסת מקשים;
-// F פותח את התפריט (אפליקציה בטלפון), ו-F / Esc / P סוגרים. מתרחקים מהמקום — התפריט שנפתח ב-F נסגר לבד.
+// F פותח את התפריט (אפליקציה בטלפון), ו-F / Esc סוגרים. P — תמיד הטלפון: גם כשתפריט של מקום פתוח הוא עובר למסך הבית (keyPhone). מתרחקים מהמקום — התפריט שנפתח ב-F נסגר לבד.
 // מקומות מובנים: המוסך של טורבו (אפליקציית המוסך) והעסקים (מסך העסק). מערכת אחרת מוסיפה מקום: ui.addPlace(def) —
 //   def = { id, name, x, z, r?, sub?, open(), close?(), when?() } · ui.removePlace(id).
 // הבית והטרמינל מטפלים ב-F בעצמם (home/index.js, city/airport/terminal) — ההנחיה שלהם (ui.prompt) גוברת על זו.
@@ -114,15 +114,8 @@ export function createPlaces(U, env) {
     env.applyPrompt();
   }
 
-  // המוסך שנפתח ב-P ליד המוסך — אותו תפריט: גם הוא נסגר ב-F ובהתרחקות
-  function adoptP() {
-    if (S.open || !env.phone.isOpen || env.phone.app !== 'garage' || !S.garageNear) return;
-    const g = garagePlace();
-    if (g) S.open = { id: g.id, x: g.x, z: g.z, r: g.r, app: g.app, close: null };
-  }
   // התפריט שנפתח ב-F: מתרחקים מהמקום (או שהטלפון עבר לאפליקציה אחרת / נסגר) — שוכחים / סוגרים
   function watchOpen() {
-    adoptP();
     const o = S.open;
     if (!o) return;
     if (!env.phone.isOpen) { S.open = null; return; }
@@ -144,9 +137,8 @@ export function createPlaces(U, env) {
       S.tick++;
       if (S.tick % EVERY === 0) { setHint(compute()); watchOpen(); }
       if (!inp.pressed('action')) return false;
-      // F שוב — סוגר את התפריט שנפתח ב-F (גם Esc / P)
-      adoptP();
-      if (env.phone.isOpen && S.open) { S.open = null; env.phone.close(); inp.consume('action'); setHint(compute()); return true; }
+      // F שוב — סוגר את התפריט שנפתח ב-F (גם Esc)
+        if (env.phone.isOpen && S.open) { S.open = null; env.phone.close(); inp.consume('action'); setHint(compute()); return true; }
       if (!S.cur || env.phone.isOpen || blocked()) return false;
       const pl = S.cur;
       let ok = false;
@@ -161,11 +153,17 @@ export function createPlaces(U, env) {
     },
     // לחיצת F אמיתית כשהטלפון פתוח (onKeyDown): סוגר את התפריט שנפתח ב-F
     keyClose() {
-      adoptP();
-      if (!S.open || !env.phone.isOpen) return false;
+        if (!S.open || !env.phone.isOpen) return false;
       S.open = null;
       env.phone.close();
       setHint(compute()); // ההנחיה (ו-F הבא) חוזרים מיד — לא רק בחישוב הבא, עוד 0.1 שנ'
+      return true;
+    },
+    // P כשתפריט של מקום פתוח (נפתח ב-F) — עוברים למסך הבית של הטלפון, במקום לסגור
+    keyPhone() {
+      if (!S.open || !env.phone.isOpen) return false;
+      S.open = null;
+      env.phone.open('home');
       return true;
     },
     near: () => (S.cur ? S.cur.name : null),

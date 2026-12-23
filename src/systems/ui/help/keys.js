@@ -94,7 +94,7 @@ export function barFor(s) {
       break;
     case 'phone':
       if (s.phoneCall) { add('Esc', 'סגירה — השיחה ממשיכה בדיבורית'); add('W A S D', 'אפשר לנסוע'); }
-      else { add('↑ ↓', 'בחירה'); add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); add('P', 'סגירה'); }
+      else { add('↑ ↓', 'בחירה'); add('Enter', 'פתיחה'); add('Backspace', 'חזרה'); if (s.place) { add('F', 'סגירה'); add('P', 'הטלפון'); } else add('P', 'סגירה'); }
       break;
     case 'choice':
       add('1–' + Math.max(2, s.nChoices || 2), 'בחירה', true);
