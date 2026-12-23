@@ -680,7 +680,8 @@ export function createEngine(ctx, story, acts) {
     }
     if (M) storyAvail = [];
     if (!M) {
-      for (const o of side.offers(SIDE_LIMIT)) {
+      // שמירה ישנה: המוסך והבית מוצעים לצד הסיפור — הם באים על חשבון הצעות הצד, לא בנוסף אליהן
+      for (const o of side.offers(Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)))) {
         if (M && M.id === o.id) continue;
         const def = o.def();
         if (!def) continue;
