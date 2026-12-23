@@ -248,7 +248,7 @@ export function roomCam(E, p, o = {}) {
 const CK = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
 export function camera(E) {
   let a = null, b = null, t = 0, T = 0, on = false, fn = null;
-  const put = (s) => { on = true; player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 48, duration: 1e6, then: 'hold' }); };
+  const put = (s) => { on = true; player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 48, duration: 1e6, then: 'hold', hard: true }); };
   const now = () => { if (fn) return fn(T ? clamp(t / T) : t, t); if (!b) return a; const k = smooth(t / T), o = {}; for (const q of CK) o[q] = lerp(a[q] ?? 48, b[q] ?? a[q] ?? 48, k); return o; };
   return {
     hold(s) { a = s; b = fn = null; t = 0; put(a); },

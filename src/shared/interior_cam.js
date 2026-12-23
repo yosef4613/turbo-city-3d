@@ -124,6 +124,8 @@ export function createInteriorView(ctx, o) {
   const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer, visible: true };
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const out = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: C.fov };
+  const cutPos = new THREE.Vector3(), cutLook = new THREE.Vector3();
+  let cutK = 0, cutFov = 55, cutHard = false;
   const toW = (x, y, z, dst) => { const r = o.toWorld(x, y, z, dst); if (r && r !== dst) dst.set(r.x, r.y, r.z); return dst; };
 
   // המצב הרצוי (מקומי) → v.pos / v.look / v.fov
@@ -228,12 +230,18 @@ export function createInteriorView(ctx, o) {
         fov = b.fov + (fov - b.fov) * e;
         if (b.t >= b.dur) v.blend = null;
       }
+      // קטע מצולם של משימה בתוך חדר (player.cameraCut): מעבר רך אליו ובחזרה
+      {
+        const ct = call('player', 'cutNow') || null;
+        // hard — חיתוך ישר (סצנות הבית: השוט הראשון עומד במקום מהפריים הראשון, בלי מעוף דרך הקיר)
+        if (ct) { cutHard = !!ct.hard; cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
+        cutK = cutHard ? (ct ? 1 : 0) : clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
+        if (cutK > 0) { const e = easeIO(cutK); wA.lerp(cutPos, e); wB.lerp(cutLook, e); fov += (cutFov - fov) * e; }
+      }
       out.x = wA.x; out.y = wA.y; out.z = wA.z; out.lx = wB.x; out.ly = wB.y; out.lz = wB.z; out.fov = fov;
-      // סצנת סיפור בתוך מבנה (player.cameraCut): המצלמה של הסצנה מובילה, ומצלמת הפנים מחכה
-      const cine = call('player', 'cameraMode') === 'cut';
-      call('render', 'setCameraOverride', cine ? null : out);
+      call('render', 'setCameraOverride', out);
       // שקיפות של מה שבין המצלמה לחזה (רק מאחור)
-      if (mode === 'behind' && !v.blend && !cine) {
+      if (mode === 'behind' && !v.blend && cutK <= 0) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
         OCC_UNIFORMS.uOccR.value = 0.5;
@@ -255,7 +263,7 @@ export function createInteriorView(ctx, o) {
       P.seat = st.seated ? 1 : 0;
       P.seatH = st.seatH || 0.46;
       P.climb = v.vy;
-      P.visible = (cine || !v.hiddenBody || !!v.blend && mode === 'behind') && !v.testHide;
+      P.visible = (!v.hiddenBody || cutK > 0.4 || !!v.blend && mode === 'behind') && !v.testHide;
       call('player', 'puppet', P);
       return out;
     },
