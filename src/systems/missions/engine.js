@@ -462,7 +462,7 @@ export function createEngine(ctx, story, acts) {
     stage: (m, s, at) => npcStage(m, s, at),
     npc: (id) => { const N = npcApi(); return N ? N.get(id) : null; },
     // מעבר מהיר (מסך מושחר) — השחקן וברכב שלו, אם יש
-    travelTo: (pose) => { const p = readPos(); if (p.vid) { api('ui').fade(true, 250); api('vehicles').teleport(p.vid, pose); api('ui').fade(false, 500); } else teleportTo(pose); },
+    travelTo: (pose) => teleportTo(pose), // player.teleport מזיז גם את הרכב, וגם באמצע הכניסה אליו (קודם הרכב קפץ בלי יוסף)
     play: (id) => api('audio').play(id, { volume: 0.7 }),
     courseFor(s) {
       if (!courses.has(s.id)) courses.set(s.id, buildCourse(s.route, env(), { laps: s.laps || 1, boat: !!s.boat }));
