@@ -213,6 +213,7 @@ function bins(R) {
   R.frames.add(() => { const v = R.vid(GARB); if (!v || !E.vehicle(v)) return; if (!(R.body && R.body.parent)) dressGarbage(R, v); });
   clearCars(R, spots.map((q) => q.road), 9);
   let held = null; // הפח שדוחפים
+  R.frames.add(() => { const p = E.pos(); for (const q of spots) { const on = D(p, q) < 110; if (q.green !== held) q.green.visible = on; if (q.orange) q.orange.visible = on; } }); // רחוקים — לא מצוירים
   R.frames.add(() => { if (!held) return; const p = E.pos(), q = ahead(p, p.heading, 0.72); held.position.set(q.x, groundY(E, q.x, q.z), q.z); held.rotation.set(0.24, -p.heading, 0); });
   R.keep(() => { held = null; });
   spots.forEach((sp, i) => {
