@@ -6,6 +6,7 @@ import { createRoomMap } from './roommap.js';
 import { roomMapSteps } from './roommap_calc.js';
 import { createLabels } from './labels.js';
 import { createKit } from './kit.js';
+import { viewSort } from '../../../shared/view_sort.js';
 import { goodsTexture } from './goods.js';
 import { createInsideUniforms, createInsideMaterial, createInsideGlass } from './material.js';
 
@@ -27,6 +28,7 @@ export function* compose(o, build, S = null) {
   const signs = yield* labels.texture(S); ms.tex = Math.round(performance.now() - t0) - ms.geo;
   const M = insideMats();
   yield; const main = new THREE.Mesh(yield* geo.buildSteps(), M.mat); main.name = 'inside-main'; yield;
+  yield* viewSort(main); // רק מה שבחרוט הראייה
   const t1 = performance.now(), mapTex = map.texture(far ? yield far : yield* roomMapSteps(map.data())); ms.map = Math.round(performance.now() - t1);
   const gl = new THREE.Mesh(glass.build(), M.glass); gl.name = 'inside-glass'; gl.renderOrder = 3;
   return {

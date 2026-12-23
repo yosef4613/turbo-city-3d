@@ -44,6 +44,7 @@ const UNDER_T = 1, UNDER_D = 1.5, FLOOR_Y = -30;
 const TILT_HINT = 2, TILT_AUTO = 4, STUCK_AUTO = 12, BUILD_AUTO = 3;
 const LOCK_T = 6, LOCK_AFTER_MISSION = 2.5, LOCK_MAX = 90;
 const FADE_T = 5;
+const CLIMB_T = 0.75; // כמה זמן הולכים אל קיר הרציף מתוך המים עד שעולים
 const HOLD_SHOW = 0.35, HOLD_T = 1.5, COOLDOWN = 2;
 const SAFE_EVERY = 1;
 const MSG = {
@@ -76,7 +77,7 @@ export function createRescue({ exitNow }) {
   let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
   let lockSoon = 0; // אחרי שמשימה הושלמה/נכשלה — בודקים את השליטה מהר
   let lastSafe = null, unstuck = 0, lastUnstuck = null;
-  let dryT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
+  let dryT = 0, climbT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
   const A = (id) => ctx.api(id);
 
   function dom() {
@@ -262,6 +263,24 @@ export function createRescue({ exitNow }) {
       return true;
     }
     return false;
+  }
+  // יוסף במים והולך אל קיר של רציף (המרינה: 2.2 מ' מעל המים) — עולה עליו. קודם: ברצועה הרדודה שצמודה לקיר (עד 45 ס"מ)
+  // זה לא נחשב "במים", העומק חסם מצד אחד והקיר מהצד השני, ולא הייתה שום דרך החוצה (m20, ליד "הדולפין")
+  // נחסמו (כמעט לא זזים) — גם קיר שבצד נחשב: הולכים אל היעד לאורך הרציף, והעומק עוצר
+  const CLIMB_SIDES = [0, 0.7, -0.7, 1.35, -1.35];
+  function climbQuay(p) {
+    const W = A('world'), lv = W.waterLevel() || 0;
+    for (const a of CLIMB_SIDES) {
+      if (a && Math.abs(p.speed || 0) > 0.4) break;
+      const sx = Math.sin(p.heading + a), cz = -Math.cos(p.heading + a);
+      for (let d = 0.7; d <= 1.35; d += 0.3) {
+        const x = p.x + sx * d, z = p.z + cz * d, g = W.raycastGround(x, z);
+        if (!(g > lv + 0.6 && g - p.y > 0.9 && g - p.y < 3.2)) continue;
+        const tx = x + sx * 0.6, tz = z + cz * 0.6, tg = W.raycastGround(tx, tz);
+        if (Math.abs(tg - g) < 0.5 && !inBuilding(tx, tg, tz, -0.3)) return { x: tx, z: tz };
+      }
+    }
+    return null;
   }
   // מתחת לקרקע: מתחת לשטח (heightAt — לא הגשר, אז מתחת לגשר זה לא נחשב) או מתחת לרצפה המוחלטת
   function underCheck(x, y, z, step, inCar) {
@@ -471,6 +490,13 @@ export function createRescue({ exitNow }) {
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');
       buildT = !wet && P.controlEnabled() && walking && Math.abs(p.speed || 0) < 0.2 && inBuilding(p.x, p.y, p.z, 1.5) ? buildT + step : 0;
       if (buildT >= BUILD_AUTO) { toRoad('foot-building'); return; }
+      const up = walking && p.y < 0.2 && P.controlEnabled() && W.isWater(p.x, p.z) ? climbQuay(p) : null;
+      climbT = up ? climbT + step : 0;
+      if (climbT >= CLIMB_T) {
+        climbT = 0; wetT = 0;
+        A('ui').fade(true, 120); P.teleport(up.x, up.z, p.heading); A('ui').fade(false, 300);
+        return;
+      }
     }
     if (!wet) trackSafe(step, vid);
     // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
