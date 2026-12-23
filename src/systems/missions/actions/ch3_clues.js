@@ -511,7 +511,15 @@ const posts = {
     return true;
   },
   // גם מי שהתרחק באמצע החיפוש מקבל דרך חזרה — דרך הכניסה למזח, לא דרך המים
-  target(M, s, st, E) { const p = E.pos(); return st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)) ? { x: p.x > 942 ? 941 : 927, z: p.x > 942 ? 1188 : 1185, radius: 3.5, label: 'המזח הישן' } : null; },
+  // הסמן מתקדם לנקודה הבאה כבר כשנכנסים לעיגול שלו — לא עומדים על סמן שלא זז
+  target(M, s, st, E) {
+    const p = E.pos();
+    if (!(st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)))) return null;
+    const way = [[941, 1188], [935, 1186], [927, 1185]];
+    let i = p.x > 942 ? 0 : p.x > 936 ? 1 : 2;
+    while (i < 2 && Math.hypot(p.x - way[i][0], p.z - way[i][1]) < 3.6) i++;
+    return { x: way[i][0], z: way[i][1], radius: 3.5, label: 'המזח הישן' };
+  },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : s.objective;
