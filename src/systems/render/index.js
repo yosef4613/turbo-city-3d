@@ -441,6 +441,7 @@ export default function createRender() {
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
+      updateEnv(true); // השיידר של שמי מפת הסביבה תלוי באיכות (sky.js TC_FBM_OCT) — עכשיו, ולא בעדכון הבא באמצע נסיעה
       await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
     } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
     if (id !== hold) return; // הוחלפה שוב בינתיים
