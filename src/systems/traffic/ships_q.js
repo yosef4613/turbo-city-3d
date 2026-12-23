@@ -1029,7 +1029,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     const dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     for (const sd of [1, -1]) {
       const nx = -uz * sd, nz = ux * sd; // מהרציף אל המים
-      const maxL = sd === p.wide ? 21 : 15;
+      const maxL = sd === p.short ? 8 : sd === p.wide ? 21 : 15;
       let s = 4;
       while (s < len - 3) {
         const t = pick(maxL), T = BOAT_T[t];
