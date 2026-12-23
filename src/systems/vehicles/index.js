@@ -476,6 +476,7 @@ export default function create() {
   }
 
   // ---------- api ----------
+  const aloft = (v) => v.info.kind === 'air' && v.A.agl > 2.5;
   const api = {
     types: () => TYPES.slice(),
     spec(type) {
@@ -490,12 +491,13 @@ export default function create() {
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
     getInto(id, out) { const v = list.get(id); return v && out ? pubInto(v, out) : null; },
     telemetryInto(id, out) { const v = list.get(id); return v && out ? telInto(v, out) : null; },
-    list: () => [...list.values()].map(pub),
+    // כלי טיס באוויר לא ברשימה (r5-fly) — שהתנועה, הולכי הרגל והפנסים שמתחתיו לא יתייחסו אליו כמו לרכב בכביש. all = true — הכול (שמע)
+    list: (all) => [...list.values()].filter((v) => all || !aloft(v)).map(pub),
     // listInto(arr) → arr — כמו list, לתוך מערך של הקורא: הרשומות שבו נשמרות ומתעדכנות (בלי הקצאה בקריאות הבאות)
-    listInto(arr) {
+    listInto(arr, all) {
       if (!arr) return null;
       let n = 0;
-      for (let i = 0; i < VL.length; i++) { const v = VL[i]; if (!v) continue; const o = arr[n] || (arr[n] = {}); pubInto(v, o); n++; }
+      for (let i = 0; i < VL.length; i++) { const v = VL[i]; if (!v || (!all && aloft(v))) continue; const o = arr[n] || (arr[n] = {}); pubInto(v, o); n++; }
       arr.length = n;
       return arr;
     },
@@ -1200,7 +1202,6 @@ export default function create() {
     const eI = 0.12 + 0.95 * day;
     sharedEnvIntensity(eI);
     if (tg) tg.setNight(night);
-    air.frame(dtR);
     let spotV = null, spotD = Infinity, inCab = null;
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
@@ -1294,6 +1295,7 @@ export default function create() {
         else if (v.wheels) for (let i = 0; i < v.wheels.length; i++) v.wheels[i].skidLast = null;
       }
     }
+    air.frame(dtR, cam, night);
     // תא נהג חי (cockpit.js): הגה, מחטים וספרות — רק ברכב של השחקן וכשהמצלמה בתוכו
     if (inCab) {
       _cabSt.steer = inCab.steer; _cabSt.speed = inCab.speed; _cabSt.vmax = inCab.info.vmax; _cabSt.rpm = inCab.rpm; _cabSt.redline = inCab.ph.redline;

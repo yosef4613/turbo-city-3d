@@ -18,7 +18,7 @@ export const P = { vR: 28, vStall: 23, taxi: 20, padR: 11 }; // המטוס: מה
 export function newState(info) {
   return {
     air: info.air, spool: 0.01, thr: 0.01, yaw: 0.01, pitch: 0.01, roll: 0.01, yawR: 0.01, vf: 0.01, vs: 0.01, agl: 0.01, floor: 0.01, airT: 0.01, blockT: 0.01, stuckT: 0.01, deadT: 0.01, wetT: 0.01,
-    ground: true, water: false, floorKind: 'ground', padId: null, from: null, warn: null, ahead: 1e9, load: 0.01, safe: { x: 0, y: 0, z: 0, yaw: 0, t: 0 }, lastDv: 0, hold: false,
+    ground: true, water: false, floorKind: 'ground', padId: null, from: null, warn: null, ahead: 1e9, load: 0.01, revOk: true, hurtT: 0.01, safe: { x: 0, y: 0, z: 0, yaw: 0, t: 0 }, lastDv: 0, hold: false,
   };
 }
 
@@ -28,6 +28,7 @@ export function createFlight(env) {
   const o = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
 
   function place(v, pose) {
+    v.A.padId = null; v.A.revOk = true; v.A.hurtT = 0;
     const A = v.A, h = Number(pose.heading) || 0;
     const y = Number.isFinite(pose.y) ? pose.y : null;
     env.floor(pose.x, pose.z, y == null ? 1e4 : y + 1, F);
@@ -59,7 +60,7 @@ export function createFlight(env) {
     const f = on ? (c.throttle || 0) - (c.brake || 0) : 0, t = on ? c.steer || 0 : 0, u = on ? (c.boost ? 1 : 0) - (c.handbrake ? 1 : 0) : 0;
     const crew = v.driver !== 'none' && !(v.destroyed && A.ground);
     A.spool = clamp(A.spool + (crew ? dt / 2.4 : -dt / 5), 0, 1);
-    A.warn = null; A.hold = !on;
+    A.warn = null; A.hold = !on; A.hurtT = Math.max(0, A.hurtT - dt);
     if (v.driver === 'none' && A.ground && v.vel.lengthSq() < 0.01) { v.vel.set(0, 0, 0); v.speed = 0; A.vf = 0; A.vs = 0; A.load = 0; settle(v, dt); return; }
     if (info.air === 'heli') heli(v, A, dt, f, t, u, easy); else plane(v, A, dt, f, t, u, easy, on);
     move(v, A, dt, easy);
@@ -143,10 +144,12 @@ export function createFlight(env) {
     let V = A.vf;
     const thrust = ready ? A.thr * acc : 0;
     if (A.ground) {
-      let brk = f < 0 && A.thr < 0.03 ? 6.5 : 0;
+      let brk = (f < 0 && A.thr < 0.03) || (on && c.handbrake) ? 6.5 : 0;
+      if (on && c.handbrake) A.thr = Math.max(0, A.thr - dt);
+      if (f >= 0) A.revOk = Math.abs(V) < 0.4; // רוורס רק בלחיצה חדשה על S, אחרי שעצרנו
       if (!on) brk = v.driver === 'player' && V > 1 ? 4 : 7;
       // S בעמידה — נדחפים אחורה (כשעומדים מול קיר)
-      if (on && f < 0 && V < 0.4 && A.thr < 0.03) V = step(V, -2.6, 3 * dt);
+      if (on && f < 0 && A.revOk && V < 0.4 && A.thr < 0.03) V = step(V, -2.6, 3 * dt);
       else { V += (thrust - acc * (V / vmax) * Math.abs(V / vmax) - 0.25 * Math.sign(V)) * dt; if (brk) V = step(V, 0, brk * dt); else if (thrust < 0.3) V = step(V, 0, 0.5 * dt); if (thrust < 0.05 && Math.abs(V) < 0.15) V = 0; }
       const rate = t * Math.min(0.95, 9 / Math.max(4, Math.abs(V))) * clamp(Math.abs(V) / 2.5, 0, 1) * Math.sign(V || 1);
       A.yawR = damp(A.yawR, rate, 5, dt);
@@ -168,11 +171,11 @@ export function createFlight(env) {
         const s = Math.sin(A.yaw), c = -Math.cos(A.yaw);
         for (let k = 1; k <= 3; k++) { env.floor(v.p.x + s * V * k, v.p.z + c * V * k, v.p.y + 200, F2); const need = F2.y + 12 - v.p.y; if (need > 0 && F2.kind !== 'roof' && !(A.agl < 30 && (u < 0 || A.thr < 0.35) && F2.y - A.floor < 6)) up = Math.max(up, clamp(need / k * 1.2, 0, 14)); }
         // בניין לפנים: עולים, ואם אין פנייה מהשחקן — פונים לצד הפנוי
-        A.ahead = look(v, A.yaw, V * 4.2 + 10, 1);
+        A.ahead = look(v, A.yaw, V * 5 + 10, 1);
         if (A.ahead < Infinity) {
           A.warn = 'wall';
-          up = Math.max(up, 9);
-          if (t === 0) { let best = 0, bd = A.ahead; for (const a of [0.35, -0.35, 0.8, -0.8, 1.3, -1.3]) { const q = look(v, A.yaw + a, V * 4.2 + 10, 1); if (q > bd + 5) { best = Math.sign(a); bd = q; if (q === Infinity) break; } } t = best; }
+          up = Math.max(up, 12);
+          if (t === 0) { let best = 0, bd = A.ahead; for (const a of [0.35, -0.35, 0.8, -0.8, 1.3, -1.3]) { const q = look(v, A.yaw + a, V * 5 + 10, 1); if (q > bd + 5) { best = Math.sign(a); bd = q; if (q === Infinity) break; } } t = best; }
         }
         A.vs = damp(A.vs, up, 1.9, dt);
         // המנוע שומר לבד על מהירות מינימום; יורדים לנחיתה — מאטים
@@ -194,7 +197,8 @@ export function createFlight(env) {
       if (v.destroyed) { A.vs = damp(A.vs, -Math.min(6, 1 + A.agl * 0.3), 1, dt); V = Math.max(V, P.vStall); }
       const bank = t * (easy ? 0.62 : 0.85);
       A.roll = damp(A.roll, -bank, easy ? 3 : 2, dt);
-      A.yawR = (G * Math.tan(-A.roll) / Math.max(18, V)) * (easy ? 1.9 : 1.25);
+      // מצב קל: פנייה חדה ואחידה (רדיוס ~120 מ' במהירות מלאה); מצב אמיתי — לפי ההטיה והמהירות
+      A.yawR = easy ? (-A.roll / 0.62) * (A.warn === 'wall' ? 0.95 : 0.58) : (G * Math.tan(-A.roll) / Math.max(18, V)) * 1.25;
       A.yaw = wrap(A.yaw + A.yawR * dt);
       if (easy) A.pitch = damp(A.pitch, clamp(A.vs / Math.max(20, V) * 1.3 + (A.agl < 8 && A.vs < 0 ? 0.09 : 0.015), -0.3, 0.35), 3, dt);
       if (easy && A.agl < 45 && t === 0 && (u < 0 || A.thr < 0.2)) align(v, A, dt);
@@ -243,7 +247,8 @@ export function createFlight(env) {
           A.vf = Math.max(P.vStall + 3, A.vf * (1 - 1.2 * dt)); vx += nx * 4; vz += nz * 4;
         }
       } else { const s = Math.sin(A.yaw), c = -Math.cos(A.yaw); A.vf = vx * s + vz * c; }
-      if (vn > 3) env.hit(v, vn * (easy ? 0.55 : 1), hit.point.x, hit.point.z, nx, nz);
+      // פגיעה אחת בכל פעם — ולא נזק בכל צעד שנוגעים בקיר
+      if (vn > 3 && A.hurtT <= 0) { A.hurtT = 0.8; env.hit(v, vn * (easy ? 0.5 : 1), hit.point.x, hit.point.z, nx, nz); }
     } else A.blockT = Math.max(0, A.blockT - dt * 2);
     // קצה המפה: רוח נגדית עדינה ופנייה חזרה
     const S = env.size, ox = v.p.x < -BOUND ? -BOUND - v.p.x : v.p.x > S + BOUND ? S + BOUND - v.p.x : 0, oz = v.p.z < -BOUND ? -BOUND - v.p.z : v.p.z > S + BOUND ? S + BOUND - v.p.z : 0;
@@ -268,8 +273,9 @@ export function createFlight(env) {
     }
     if (!A.ground && y <= F.y) {
       const vs = A.vs, side = v.info.air === 'heli' ? Math.hypot(vx, vz) : 0;
-      y = F.y; A.vs = 0; A.ground = true; A.airT = 0;
+      y = F.y; A.vs = 0; A.ground = true;
       env.touch(v, vs, side, F);
+      A.airT = 0;
       if (v.info.air === 'heli') { v.vel.x *= 0.4; v.vel.z *= 0.4; }
     }
     v.p.y = y; v.vel.y = A.vs;

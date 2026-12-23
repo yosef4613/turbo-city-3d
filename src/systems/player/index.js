@@ -518,6 +518,11 @@ export default function createPlayer() {
       if ((u.x - pose.x) ** 2 + (u.z - pose.z) ** 2 < r * r) V().despawn(u.id);
     }
   }
+  // r5-fly: כלי טיס נטען על מנחת (הקרוב לשמירה) — לא באוויר, לא על גג ולא על כביש
+  function airPose(type, x, z) {
+    const A = V().air, s = A.spec(type), p = A.nearestPad(x, z, s.air) || null;
+    return p ? { x: p.x, z: p.z, y: p.y, heading: p.heading } : { x, z, heading: 0 };
+  }
   function spawnSaved(car, pose) {
     const sp = specOf(car.type || 'van');
     clearSpot(pose, sp ? sp.len : 4.6);
@@ -1189,7 +1194,12 @@ export default function createPlayer() {
       else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
       lastVid = null;
       const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
-      if (s.mode === 'drive') {
+      if (s.mode === 'drive' && isAir({ type: (car && car.type) || s.vtype })) {
+        const type = (car && car.type) || s.vtype, pose = airPose(type, Number(s.x) || 2560, Number(s.z) || 3462);
+        const id = spawnSaved(car || { type }, pose);
+        if (id) enter(id, true); else teleport(pose.x, pose.z, pose.heading);
+        rig.reset();
+      } else if (s.mode === 'drive') {
         const type = (car && car.type) || s.vtype || 'van';
         const boat = isBoat({ type });
         const x = s.x, z = s.z;
@@ -1206,7 +1216,7 @@ export default function createPlayer() {
         // הרכב שחנה ליד — מחכה שם
         if (car && Number.isFinite(car.x) && Number.isFinite(car.z)) {
           const boat = isBoat(car);
-          if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
+          if (isAir(car)) spawnSaved(car, airPose(car.type, car.x, car.z)); else if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }

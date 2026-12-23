@@ -37,6 +37,7 @@ export function withHighDecks(lm, { world, env, ctx }) {
     const d = defs.get(id); if (!d || cur) return false;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     cur = d; fresh = 2; D.t = 0;
+    const vr = d.variant ? d.variant() : 0; if (d._geo && d._vr !== vr) { d._geo.dispose(); d._geo = null; } d._vr = vr; // variant() — מה שמשתנה בין ביקורים (המסוק של המלון)
     if (d.build && !d._geo) { const g = new Geo(4096); d.build(g, { col, K, IN: [K.INDOOR, 0, 3, 0], PL: [K.PLAIN, 0, 3, 0], LAMP: [K.LAMP, 0, 3, 0] }); d._geo = g.build(); d._geo.computeBoundingSphere(); }
     if (d._geo) { mesh = new THREE.Mesh(d._geo, env.mats.facade); mesh.name = 'deck-' + id; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true; mesh.userData.shadow = false; call('render', 'add', mesh); }
     call('player', 'setPlatform', { ground: d.ground, boxes: d.boxes || null });

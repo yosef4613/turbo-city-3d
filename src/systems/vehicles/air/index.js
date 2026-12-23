@@ -23,6 +23,8 @@ import { mkInfo } from '../specs.js';
 import { createPads } from './pads.js';
 import { createFlight, newState } from './fly.js';
 import { buildAircraft, SEATS } from './models.js';
+import { createAirHud } from './hud.js';
+import { createShadow } from './shadow.js';
 
 const KMH = 3.6;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -67,6 +69,7 @@ export function createAir(host) {
       const hard = vs < (v.info.air === 'plane' ? -4.2 : -3.4) || side > 7;
       A.padId = p ? p.id : null;
       if (hard && !easy) hurt(v, Math.min(0.9, (-vs - 3) * 0.07 + Math.max(0, side - 6) * 0.03));
+      if (v.driver === 'player' && !v.destroyed && A.airT > 12) host.ctx.settings.set('flights', (host.ctx.settings.get('flights') || 0) + 1);
       if (v.driver === 'player' && !v.destroyed) ctx.emit('air:land', { vid: v.id, type: v.type, pad: A.padId, vs: r2(vs), hard: !!hard });
       if (p && v.driver === 'player') A.from = p.id;
     },
@@ -240,7 +243,25 @@ export function createAir(host) {
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }
   }
-  function frame(dt) { t += dt; }
+  // המד, הסימונים והצל — רק לכלי הטיס של השחקן
+  const hud = createAirHud({ api: { ...api, goal }, setting: (k) => host.ctx.settings.get(k) });
+  let shadow = null;
+  const sh = { air: '', x: 0, z: 0, floor: 0, agl: 0, yaw: 0, lift: 0, night: false };
+  // היעד של המשימה (הסמן הראשי) — מסומן גם באוויר
+  function goal() {
+    let m = null; try { m = (ctx.api('ui').markers() || []).find((q) => q.id === 'mission:target') || null; } catch { m = null; }
+    return m ? { x: m.x, z: m.z, y: (m.y || W().heightAt(m.x, m.z) || 0) + 8, name: m.label || m.name || 'היעד' } : null;
+  }
+  function frame(dt, cam, night) {
+    t += dt;
+    const id = current(), v = id && recOf(id);
+    if (cam) hud.frame(v ? state(id) : null, cam, dt);
+    if (v && v.vis) {
+      if (!shadow) shadow = createShadow(host.root);
+      const g = v.vis.grp.position; sh.air = v.info.air; sh.x = g.x; sh.z = g.z; sh.floor = v.A.floor; sh.agl = g.y - v.A.floor; sh.yaw = v.A.yaw; sh.night = night;
+      sh.lift = v.A.water || v.A.floorKind === 'roof' || v.A.floorKind === 'pad' ? 0.02 : host.lift(v, g.x, g.z); shadow.frame(sh);
+    } else if (shadow) shadow.frame(null);
+  }
 
-  return { api, isAir, derive, init, makeVisual, disposeVisual, stepOne, update, frame, frameOne, place: flight.place, seat: (type) => SEATS[type], pads };
+  return { api, hud, isAir, derive, init, makeVisual, disposeVisual, stepOne, update, frame, frameOne, place: flight.place, seat: (type) => SEATS[type], pads };
 }

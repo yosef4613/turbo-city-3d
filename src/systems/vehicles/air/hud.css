@@ -1,0 +1,19 @@
+/* לוח הטיסה (vehicles/air/hud.js) — יושב במקום מד המהירות של הרכב, באותם צבעים (src/ui/theme.css) */
+.tcui[data-air='on'] .hud .speedo { display: none; }
+.airhud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 300ms; font-family: var(--tc-font); color: var(--tc-ink); }
+.airhud.on { opacity: 1; }
+.tcui[data-hud='cine'] .airhud, .tcui[data-phone='on'] .airhud { opacity: 0; }
+.airhud .pfd { position: absolute; right: 22px; bottom: 18px; width: 324px; height: 212px; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 224, 138, 0.35); background: rgba(8, 16, 24, 0.86); }
+.airhud .pfd canvas { position: absolute; inset: 0; }
+.airhud .foot { position: absolute; right: 22px; bottom: 236px; display: flex; gap: 6px; direction: rtl; }
+.airhud .tag { padding: 5px 11px; border-radius: 999px; font: 600 13px/1.2 var(--tc-font); background: rgba(8, 16, 24, 0.82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.airhud .tag.mode.easy { color: var(--tc-ok); }
+.airhud .tag.mode.real { color: var(--tc-warn); }
+.airhud .coach { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); padding: 11px 20px; border-radius: 14px; font: 600 19px/1.35 var(--tc-font); text-align: center; white-space: nowrap; background: rgba(8, 16, 24, 0.86); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 224, 138, 0.4); opacity: 0; transition: opacity 220ms; }
+.airhud .coach.on { opacity: 1; }
+.airhud .coach.warn { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 0 2px var(--tc-red); }
+.airhud .coach b { display: inline-block; min-width: 26px; margin: 0 4px; padding: 2px 9px; border-radius: 7px; font: 700 16px/1.3 var(--tc-font-num); color: #10202c; background: var(--tc-gold); }
+.airhud .pin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); opacity: 0; }
+.airhud .pin i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--tc-gold); background: rgba(8, 16, 24, 0.72); font: 800 15px/1 var(--tc-font-num); font-style: normal; color: var(--tc-gold); }
+.airhud .pin.goal i { border-color: var(--tc-blue); color: var(--tc-blue); }
+.airhud .pin span { margin-top: 4px; padding: 3px 9px; border-radius: 8px; font: 600 13px/1.25 var(--tc-font); white-space: nowrap; background: rgba(8, 16, 24, 0.78); }

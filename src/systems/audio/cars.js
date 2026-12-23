@@ -36,7 +36,7 @@ export function createCars(S) {
   function tick(env) {
     const { now, V } = env, dt = Math.max(0.02, Math.min(0.25, now - (lastT || now - 0.05))); lastT = now;
     // r6-cpu: הרשימה לתוך מערך קבוע (vehicles.listInto), והבחירה של הקרובים בלי מערך זוגות ומיון של הכול
-    const list = (V && (V.listInto ? V.listInto(_list) : V.list && V.list())) || [];
+    const list = (V && (V.listInto ? V.listInto(_list, true) : V.list && V.list())) || [];
     const L = env.lis;
     let n = 0;
     let pv = null;
