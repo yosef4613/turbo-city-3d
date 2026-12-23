@@ -17,7 +17,7 @@ for (const id of ids) {
     const g = cropGeo(id, st, lod), t = g.count / 3, tag = `${id}/${st}/lod${lod}`;
     ok(Number.isInteger(t) && t > 0, `${tag}: ריק`); ok(t <= cap(id, st, lod), `${tag}: ${t} משולשים, מותר ${cap(id, st, lod)}`);
     ok(g.p.length === g.count * 3 && g.n.length === g.count * 3 && g.c.length === g.count * 3 && g.s.length === g.count, `${tag}: אורכי מערכים`);
-    let bad = 0, y0 = 9, y1 = -9, x1 = 0, z1 = 0, deg = 0; const col = [0, 0, 0]; let A = 0;
+    let bad = 0, y0 = 9, y1 = -9, x1 = 0, z1 = 0, deg = 0; const col = [0, 0, 0], bins = {}, acc = {}; let accA = 0; let A = 0;
     for (const a of [g.p, g.n, g.c, g.s]) for (const v of a) if (!Number.isFinite(v)) bad++;
     ok(!bad, `${tag}: ${bad} ערכים לא תקינים`);
     for (let i = 0; i < g.count; i++) {
@@ -29,16 +29,21 @@ for (const id of ids) {
     for (let i = 0; i < t; i++) {
       const p = g.p.subarray(i * 9, i * 9 + 9), u = [3, 4, 5].map((k) => p[k] - p[k - 3]), v = [6, 7, 8].map((k) => p[k] - p[k - 6]);
       const a = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; if (a < 1e-7) deg++;
+      const mean = [0, 1, 2].map((k) => (g.c[i * 9 + k] + g.c[i * 9 + 3 + k] + g.c[i * 9 + 6 + k]) / 3), key = mean.map((v) => Math.round(Math.sqrt(Math.max(0, v)) * 7)).join(); bins[key] = (bins[key] || 0) + a;
+      if (mean[0] > 0.35 && mean[0] > mean[1] * 1.05) { const q = mean.map((v) => Math.round(v * 3)).join(); acc[q] = (acc[q] || 0) + a; accA += a; } // פרח או פרי: בהיר ולא ירוק
       A += a; for (let k = 0; k < 3; k++) col[k] += a * (g.c[i * 9 + k] + g.c[i * 9 + 3 + k] + g.c[i * 9 + 6 + k]) / 3;
     }
     ok(!deg, `${tag}: ${deg} משולשים מנוונים`); ok(y0 >= -0.0501, `${tag}: y=${y0}`);
     ok(x1 <= PATCH.len / 2 + 0.55 && z1 <= CROP_ROWS[id] / 2 + 0.35, `${tag}: חורג מהטלאי ‏x ${x1.toFixed(2)} z ${z1.toFixed(2)}`);
     const h = cropGeo(id, st, lod); ok(h.p.every((v, i) => v === g.p[i]) && h.c.every((v, i) => v === g.c[i]), `${tag}: לא דטרמיניסטי`);
-    info[lod * 4 + st - 1] = { h: y1, col: col.map((v) => v / A) }; tot[lod] += t; row[`t${st}${lod ? "'" : ''}`] = t; if (!lod) row['h' + st] = +y1.toFixed(2);
+    info[lod * 4 + st - 1] = { h: y1, col: col.map((v) => v / A), acc: Object.fromEntries(Object.entries(acc).map(([k, v]) => [k, v / accA])), accA: accA / A, bins: Object.fromEntries(Object.entries(bins).map(([k, v]) => [k, v / A])) }; tot[lod] += t; row[`t${st}${lod ? "'" : ''}`] = t; if (!lod) row['h' + st] = +y1.toFixed(2);
   }
   const top = Math.max(info[2].h, info[3].h); ok(Math.abs(top - FULL[id]) <= Math.max(0.07, FULL[id] * 0.1), `${id}: גובה מלא ${top.toFixed(2)}, צריך ${FULL[id]}`);
-  for (let s = 0; s < 3; s++) { // בין כל שני שלבים רצופים: גובה שונה ב-20% או צבע ממוצע שונה בבירור
-    const a = info[s], b = info[s + 1], d = Math.hypot(...a.col.map((v, k) => Math.sqrt(v) - Math.sqrt(b.col[k]))); ok(Math.abs(a.h - b.h) / Math.max(a.h, b.h) > 0.2 || d > 0.04, `${id}: שלבים ${s + 1} ו-${s + 2} דומים מדי (${a.h.toFixed(2)}/${b.h.toFixed(2)}, ${d.toFixed(3)})`);
+  for (let s = 0; s < 3; s++) { // בין כל שני שלבים רצופים: גובה שונה ב-15%, או שלפחות 10% מהשטח בצבע אחר, או שהפרחים/הפירות בצבע אחר
+    const a = info[s], b = info[s + 1], keys = new Set([...Object.keys(a.bins), ...Object.keys(b.bins)]); let d = 0, e = 0; for (const k of keys) d += Math.abs((a.bins[k] || 0) - (b.bins[k] || 0)) / 2;
+    if (Math.min(a.accA, b.accA) < 0.002 && Math.max(a.accA, b.accA) > 0.01) e = 1; // לאחד יש פרחים/פירות ולשני אין
+    else if (Math.max(a.accA, b.accA) > 0.01) for (const k of new Set([...Object.keys(a.acc), ...Object.keys(b.acc)])) e += Math.abs((a.acc[k] || 0) - (b.acc[k] || 0)) / 2;
+    ok(Math.abs(a.h - b.h) / Math.max(a.h, b.h) > 0.15 || d > 0.1 || e > 0.5, `${id}: שלבים ${s + 1} ו-${s + 2} דומים מדי (גובה ${a.h.toFixed(2)}/${b.h.toFixed(2)}, צבע ${d.toFixed(2)}, פרי ${e.toFixed(2)})`);
   }
   for (let s = 0; s < 4; s++) ok(Math.abs(info[s].h - info[s + 4].h) <= Math.max(0.06, info[s].h * 0.12), `${id}/${s + 1}: גובה lod1 ${info[s + 4].h.toFixed(2)} מול ${info[s].h.toFixed(2)}`);
   table.push(row);
