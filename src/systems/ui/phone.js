@@ -276,6 +276,7 @@ export function createPhone(U) {
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
         dest('sky_tower', 'מגדל הרקיע ומופע המזרקות', 'skytower'),
+        dest('great_synagogue', 'בית הכנסת הגדול', 'shul'),
         stations.length ? stItem(stations[0], 'תחנת הרכבת הקרובה') : null,
         stations.length ? sec('תחנות הרכבת') : null,
         ...stations.map((st) => stItem(st)),

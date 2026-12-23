@@ -14,7 +14,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const QS = arg('--q', 'low').split(','), TS = arg('--t', 'day,night').split(',');
 const only = (arg('--only', '') || '').split(',').filter(Boolean);
-const TOD = { day: 11, eve: 18.2, night: 21.5 };
+const TOD = { day: 11, noon: 16, eve: 18.2, night: 21.5 };
 const SHOTS = [
   { id: '01_center_street', cam: [2004, 1.7, 1690, 2016, 24, 1830], fov: 66 },
   { id: '02_center_square', cam: [1985, 2.2, 1745, 2090, 34, 1640], fov: 62 },

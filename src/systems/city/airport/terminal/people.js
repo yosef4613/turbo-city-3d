@@ -86,10 +86,19 @@ export async function createPeople(group, spots, opts = {}) {
 }
 // אותו דבר בצעדים (r4-stall-doors — core/interior_loader.js): הרשתות של הדמויות נבנות ב-Worker, וכל דמות מורכבת בצעד משלה.
 // ההחזר — גם attach() (הדמויות משותפות לכל המקומות: מי שנכנסים אליו לוקח אותן אליו) ו-detach() ביציאה.
+// הקדמה: שולחת ל-Worker את הדמויות הראשונות כבר בתחילת הבנייה, בזמן שהחוט הראשי בונה את המבנה (peopleSteps לוקח מכאן)
+const PRIMED = new Map();
+export function primePeople(S, { quality = 'high', pool = POOL, eager = 6 } = {}) {
+  if (!S || S.sync || (LIB && !LIB.geoJob)) return;
+  const want = pool[quality === 'low' ? 'low' : 'high'], list = [];
+  for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!(CACHE || []).some((c) => c.role === role && c.i === i)) list.push({ role, i });
+  list.sort((a, b) => a.i - b.i);
+  for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!PRIMED.has(k)) { const p = S.job('npc.geo', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); PRIMED.set(k, p); } }
+}
 export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, eager = 6 } = {}) {
   if (!LIB) {
     const [b, a] = yield Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
-    LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
+    LIB = { geoJob: typeof b.buildNpcGeometry === 'function', buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
   }
   const want = pool[quality === 'low' ? 'low' : 'high'];
   if (!CACHE) CACHE = [];
@@ -97,7 +106,8 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   const todo = [];
   for (const role of Object.keys(want)) for (let i = 0; i < want[role]; i++) if (!CACHE.some((c) => c.role === role && c.i === i)) todo.push({ role, i, look: lookFor(role, i) });
   todo.sort((a, b) => a.i - b.i); // אחד מכל תפקיד קודם
-  if (S && !S.sync) for (const t of todo) t.geos = S.job('npc.geo', { look: t.look, lods: [0, 1] });
+  // הרשתות ב-Worker — רק אם המחולל יודע לבנות אותן לבד (מחולל שמצייר גם פנים בקנבס — דמות שלמה בצעד)
+  if (S && !S.sync && LIB.geoJob) for (const t of todo) { const k = t.role + t.i; t.geos = PRIMED.get(k) || S.job('npc.geo', { look: t.look, lods: [0, 1] }); PRIMED.delete(k); }
   function make(t, geos) {
     let c = CACHE.find((q) => q.role === t.role && q.i === t.i); // מקום אחר שנבנה במקביל כבר הוסיף אותה
     if (c) return c;
@@ -131,7 +141,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   }
   if (todo.length) S.after(function* () {
     for (const t of todo) {
-      const geos = yield t.geos;
+      const geos = t.geos ? yield t.geos : null;
       const p = make(t, geos);
       yield;
       if (attached && !people.includes(p)) { people.push(p); reset(p); p.late = true; }

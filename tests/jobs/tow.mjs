@@ -61,10 +61,11 @@ try {
     });
     ok('גרר: העבודה התחילה — שלב מסוג tow', r0.ok && r0.type === 'tow' && r0.phase === 'drive', JSON.stringify(r0).slice(0, 200));
     const lk = r0.look || {};
+    const left = /הקניון|מטה המשטרה/.test(String(r0.obj)); // side.tow.05/06: הבעלים לא שם, והמנוע לא התקלקל
     ok('הרכב התקוע: מכסה מנוע פתוח', lk.hoodOpen > 0.5, 'זווית ' + lk.hoodOpen);
     ok('הרכב התקוע: משולש אזהרה מאחוריו', lk.triangle && lk.triDist > 8 && lk.triDist < 20, 'מרחק ' + lk.triDist);
     ok('הרכב התקוע: 4 פנסי חירום מהבהבים', lk.lamps === 4 && lk.blinks, JSON.stringify({ lamps: lk.lamps, blinks: lk.blinks }));
-    ok('הבעלים מחכה ליד הרכב (מערכת הדמויות)', lk.owner && lk.ownerDist < 6, 'מרחק ' + lk.ownerDist);
+    ok('הבעלים מחכה ליד הרכב (מערכת הדמויות) — חוץ מרכב נטוש / חוסם', left ? !lk.owner : lk.owner && lk.ownerDist < 6, 'מרחק ' + lk.ownerDist);
     if (shots) { await page.evaluate(() => window.__jobs.camAt('stuck')); await page.screenshot({ path: path.join(SHOTS, 'tow_stuck.png') }); await page.evaluate(() => window.__jobs.camOff()); }
 
     // 2) החיבור
