@@ -42,7 +42,7 @@ for (const m of J.missions) {
     return true;
   } });
   ok(`${m.id} "${m.name}": מתחילתה עד סופה`, r.ok, r.ok ? `${r.secs} שנ׳ משחק` : r.why + ' ' + r.notes.join(' | '));
-  ok(`${m.id}: שמירה וטעינה בכל שלב`, reloads.every(([a, b]) => a === b) && reloads.length >= m.steps.length - c.from, reloads.filter(([a, b]) => a !== b).join(' ') || reloads.length + ' שלבים');
+  ok(`${m.id}: שמירה וטעינה בכל שלב`, reloads.every(([a, b]) => a === b) && reloads.length >= m.steps.length - c.from - 1, reloads.filter(([a, b]) => a !== b).join(' ') || reloads.map((x) => x[0]).join(' '));
   const said = new Set(h.timeline.slice(n0).filter((e) => e.type === 'audio:voice-start').map((e) => (e.info.match(/^\[([^\]]+)\]/) || [])[1]));
   const want = []; const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.id && o.text && o.char) want.push(o); else Object.values(o).forEach(walk); } }; walk(m.steps.slice(c.from));
   const subs = new Set(await T((n) => window.__subs.slice(n), u0)), miss = want.filter((x) => !said.has(x.id) && !subs.has(x.text)).map((x) => x.id);

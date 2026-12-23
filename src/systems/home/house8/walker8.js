@@ -4,7 +4,7 @@
 import { pointIn } from '../geom.js';
 import { EYE } from '../walker.js';
 
-const R = 0.26, HOLE = -0.1;
+const R = 0.26, HOLE = -0.18;
 
 export function createWalker8(I) {
   const st = { f: 0, x: 0, z: 0, h: I.hb, yaw: 0, pitch: -0.05, eyeY: I.hb + EYE, speed: 0, climb: null };

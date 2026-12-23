@@ -22,6 +22,8 @@ const HAM = ['h8w0', 'h8w1', 'h8w2'];
 // ---------- הליכה אל מקום (דרך הדלת והמדרגות) — משותף ----------
 function nav(st, E, tg, r = 1.5) {
   const m = me(E), g = guide(E, tg), c = REAL.rt(E);
+  // "נסה שוב" כשיוסף בתוך הבית: המנוע מחזיר את הגוף לנקודת הביקורת בחוץ — יוצאים גם מהחדר, שלא יישאר תקוע בין לבין
+  if (m.in && D(E.pos(), spot(E, 'door')) > 9) { homeApi(E).exit(); st.near = false; return false; }
   if (m.in && (hop(E, g.here ? tg : { ...g, f: m.f }))) { st.near = false; return false; }
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
@@ -45,11 +47,7 @@ function shoot(X, sh, who, other) {
   const { E, S, A } = X, f = A.f;
   const F = (c) => { const q = fit(E, c, f); return q; };
   const pick = (list) => { let b = null; for (const c of list) { const q = F(c), v = q.k - (c.cost || 0); if (!b || v > b.v + 0.02) b = { q, v }; } return b.q; };
-  if (sh && sh.chair) { // יחסית לכיסא שבמרפסת (קדימה = אל המגדלור)
-    const q = { ...spot(E, 'chair') }, one = (p0, l0) => { const p = local(q, p0[0], p0[2], p0[1]), l = local(q, l0[0], l0[2], l0[1]); return { x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov: sh.fov || 46 }; };
-    S.cam.go(F(one(sh.chair, sh.look)), F(one(sh.to || sh.chair, sh.look)), sh.sec || 9);
-    return;
-  }
+  if (typeof sh === 'function') { const r = sh(X); S.cam.go(r.a, r.b, r.sec || 8); return; } // שוט שמחושב מהמקום עצמו: {a, b, sec}
   if (sh && typeof sh === 'object') {
     const one = (o) => { const p = local(A, o.from[0], o.from[2], o.from[1]), l = local(A, o.at[0], o.at[2], o.at[1]); return { x: p.x, y: p.y, z: p.z, lx: l.x, ly: l.y, lz: l.z, fov: o.fov || sh.fov || 46 }; };
     const a = sh.raw ? one(sh) : F(one(sh));
@@ -120,7 +118,7 @@ function sceneBegin(M, s, st, E) {
     } });
   });
   if (s.handoff) q.push({ sec: 1.9, start: () => giveStart(X, s.handoff), tick: (dt, t) => giveTick(X, dt, t), end: () => giveEnd(X) });
-  if (sc.close) q.push({ sec: sc.close.sec || 1.5, start: () => { if (SC.close) SC.close(X); shoot(X, shots.close || sc.close.shot || 'wide', 'yosef'); } });
+  if (sc.close) q.push({ sec: sc.close.sec || 1.5, start: () => { if (SC.close) SC.close(X); if (shots.close !== null) shoot(X, shots.close || sc.close.shot || 'wide', 'yosef'); } });
   st.qi = -1; st.qt = 0; st.skip = 0;
   lock(E, true);
 }
@@ -839,9 +837,10 @@ SCENES['h1.s1'] = {
     X.base = A; X.b = b; REAL.setPose(E, 'work', { prop: b.group });
     b.group.position.set(0, 0.92, -0.42);
   },
-  line: { 'h1.02': (X) => { REAL.setPose(X.E, null, { prop: null }); X.A.h = X.base.h; X.b.group.visible = true; const p = local(X.base, -0.2, -0.95, 0.82); X.S.root.add(X.b.group); X.b.group.position.set(p.x, p.y, p.z); X.b.group.rotation.set(0, -X.base.h, 0); },
+  // השמיכה נשארה על המושב
+  line: { 'h1.02': (X) => { REAL.setPose(X.E, null, { prop: null }); X.A.h = X.base.h; X.S.unprop('blanket'); },
     'h1.04': (X) => { const z = X.S.actors.get('zeev'); if (z) z.hold(null); X.S.unprop('keysZ'); },
-    'h1.03': (X) => { const z = X.S.actors.get('zeev'); if (z) { const k = makeProp('keys', {}); X.S.props.set('keysZ', k); z.gesture('point', 9); z.hold(k, { z: 0.56, y: 1.12 }); } } },
+    'h1.03': (X) => { const z = X.S.actors.get('zeev'); if (z) { const k = makeProp('keys', {}); X.S.props.set('keysZ', k); z.gesture('point', 9); z.hold(k, { z: 0.6, y: 1.24 }); } } },
   // העוגן בפתיחה פונה אל הרכב: המצלמה על המדרכה, לאורך הטנדר
   shots: { open: { from: [-3.1, 1.5, -0.9], at: [0.1, 1.05, 0.35], fov: 46, to: { from: [-2.4, 1.45, -1.0], at: [0.1, 1.1, 0.3] }, sec: 4 } },
   end(X) { X.S.unprop('keysZ'); X.S.off('door'); X.S.unprop('blanket'); },
@@ -968,6 +967,8 @@ SCENES['h2.s4'] = {
 function tableShots() {
   return {
     open: { from: [-2.4, 2.0, -0.9], at: [0.9, 0.95, 0.9], fov: 60, to: { from: [-1.9, 1.85, -0.7], at: [0.9, 0.95, 0.9] }, sec: 5 },
+    'h2.06': 'close',
+    close: { from: [-2.4, 2.0, -0.9], at: [0.9, 0.95, 0.9], fov: 60, to: { from: [-2.0, 1.9, -0.7], at: [0.9, 0.95, 0.9] }, sec: 4 },
     'h2.04': { from: [0.75, 2.05, -0.25], at: [1.0, 0.85, 1.35], fov: 54, to: { from: [0.8, 1.8, -0.1], at: [1.0, 1.1, 1.7] }, sec: 7 },
   };
 }
@@ -1015,36 +1016,60 @@ PUT['h3.s4'] = {
   place(E, S, i, p, at) { const c = REAL.rt(E); REAL.placeAt(c, p, at); p.on(1); p.lampI = i; p.state = 'placed'; c.placed.push(p); lampLight(E, S, i); S.data.lit = i + 1; E.play('ding'); },
 };
 function keepChair(E, S) { const c = REAL.rt(E), p = spot(E, 'chair'); if (!p) return; let q = [...c.props].find((x) => x.kind === 'rocker') || S.props.get('rocker'); if (!q) q = S.prop('rocker', 'rocker', {}, p); else { q.group.position.set(p.x, p.y, p.z); q.group.rotation.set(0, -p.h, 0); } S.data.chair = q; return q; }
+// השוט "מעבר לכתף": מהמרפסת עצמה הבית של השכן והמגדלים של מרכז העיר מסתירים את המפרץ. לכן לשוט הזה הכיסא, הדמות ומעקה זהה
+// עומדים לרגע מעל המפרץ, על אותו קו מבט של הטלסקופ מ-h1 — והמגדלור ברור במרכז. רק המצלמה הזאת רואה אותם שם
+function overSet(E) {
+  const g0 = gY(E, LH.x, LH.z), p = { x: LH.x + 0.931 * 900, z: LH.z - 0.365 * 900, y: g0 + 84 }, h = headingOf(LH.x - p.x, LH.z - p.z);
+  const cam = (r, b, u, ly, fov) => { const q = local({ ...p, h }, r, -b, u); return { x: q.x, y: q.y, z: q.z, lx: LH.x, ly: g0 + ly, lz: LH.z, fov }; };
+  return { p: { ...p, h }, a: cam(0.55, 3.2, 1.72, 3, 25), b: cam(0.62, 3.9, 1.72, 8, 20) };
+}
+function setRail(p) { // קטע מעקה כמו במרפסת של הבית
+  const g = new THREE.Group(), m = mat('#cfd3de', { r: 0.9, m: 0 }), one = (w, h, d, x, y) => { const b = box(w, h, d, m); b.position.set(x, y, -0.95); g.add(b); };
+  one(7, 0.12, 0.26, 0, 0.98); one(7, 0.1, 0.24, 0, 0.1);
+  for (let i = -14; i <= 14; i++) one(0.1, 0.8, 0.1, i * 0.24, 0.52);
+  g.position.set(p.x, p.y, p.z); g.rotation.y = -p.h;
+  return g;
+}
+function lapBlanket() { const lap = box(0.5, 0.07, 0.42, mat('#4f7aa6', { r: 0.95, m: 0 })), fall = box(0.5, 0.4, 0.05, mat('#a8402f', { r: 0.85, m: 0 })), g = new THREE.Group(); lap.position.set(0, 0.6, -0.26); fall.position.set(0, 0.4, -0.49); fall.rotation.x = -0.12; g.add(lap, fall); return g; }
+function warmBalcony(E, S) { // האור מהדלת: הילה חמה על הקיר וכתם על הרצפה (בלי אור חי)
+  const c = spot(E, 'chair'), g = new THREE.Group();
+  const s1 = glow('#ffb765', 3.4, 0.34); s1.position.set(c.x + 0.5, c.y + 1.7, c.z - 0.42);
+  const f = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff9d4a', transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.set(1, 1, 0.36); f.position.set(c.x + 0.2, c.y + 0.03, c.z - 0.1);
+  g.add(s1, f); S.root.add(g); S.on('warm', () => { g.removeFromParent(); f.geometry.dispose(); f.material.dispose(); });
+}
+const moveChair = (X, p) => { const m = X.S.actors.get('menashe'); X.at = p; if (m) m.place({ ...p, x: p.x + Math.sin(p.h) * 0.02, z: p.z - Math.cos(p.h) * 0.02 }); for (const g of [X.S.data.chair && X.S.data.chair.group, X.lap]) if (g) { g.position.set(p.x, p.y, p.z); g.rotation.set(0, -p.h, 0); } };
 SCENES['h3.s6'] = {
-  // המרפסת: מנשה בכיסא, שמואל לידו, והערפל נפתח אל המפרץ
-  goal: (E) => { const m = me(E); return { x: m.x, z: m.z, y: m.y, ...(m.in ? { f: m.f } : {}) }; }, now: true, free: true,
-  // הכיסא פונה מערבה לאורך המרפסת, אל המגדלור: יוסף מולו ליד המעקה, שמואל ליד הקיר
-  at(E) { const c = spot(E, 'chair'), p = { x: c.x - 1.2, z: c.z + 0.2, y: c.y, f: c.f }; return { ...p, h: headingOf(c.x - p.x, c.z - p.z) }; },
+  // המרפסת — שלושה שוטים: מהצד · מעבר לכתף, אל המגדלור הכבוי · מבחוץ
+  goal: (E) => { const m = me(E); return { x: m.x, z: m.z, y: m.y, ...(m.in ? { f: m.f } : {}) }; }, now: true, free: true, stiff: true,
+  at(E) { const c = spot(E, 'chair'); return { x: c.x + 0.78, z: c.z - 0.12, y: c.y, f: c.f, h: 3.95 }; },
   start(X) {
     const { E, S, A } = X, c = spot(E, 'chair'), H = homeApi(E);
     if (!inside(E)) H.enter();
     putYosef(E, A);
     const q = keepChair(E, S); if (q && q.blanket) q.blanket.visible = false;
-    X.seat = c; void A;
-    const mn = S.actor('menashe', { x: c.x + Math.sin(c.h) * 0.02, z: c.z - Math.cos(c.h) * 0.02, y: c.y, h: c.h, state: 'sit' });
-    if (mn) { mn.pin = true; const lap = box(0.5, 0.07, 0.42, mat('#4f7aa6', { r: 0.95, m: 0 })), fall = box(0.5, 0.4, 0.05, mat('#a8402f', { r: 0.85, m: 0 })), g = new THREE.Group(); lap.position.set(0, 0.6, -0.26); fall.position.set(0, 0.4, -0.49); fall.rotation.x = -0.12; g.add(lap, fall); g.position.set(c.x, c.y, c.z); g.rotation.y = -c.h; S.root.add(g); S.on('lap', () => g.removeFromParent()); }
-    const sm = S.actor('shmuel', { x: c.x - 2.1, z: c.z - 0.2, y: c.y, h: headingOf(1, 0.15) }); if (sm) sm.pin = true;
-    X.t = 0;
+    const mn = S.actor('menashe', { x: c.x, z: c.z, y: c.y, h: c.h, state: 'sit' }); if (mn) mn.pin = true;
+    X.lap = lapBlanket(); S.root.add(X.lap); S.on('lap', () => { X.lap.removeFromParent(); });
+    X.seat = c; X.set = overSet(E); moveChair(X, c); warmBalcony(E, S); overlay('warm', 1);
+    X.t = 0; X.clear = null;
   },
   tick(X, dt) {
-    X.t += dt; thickFog(X.S, lerp(0.013, 0.0, smooth((X.t - 2) / 14)));
+    X.t += dt;
+    if (X.clear == null) thickFog(X.S, 0.004); else { X.clear += dt; X.S.data.fogAbs = lerp(0.0011, 0.00009, smooth(X.clear / 4)); } // הערפל נפתח, והמגדלור יוצא ממנו
     const q = X.S.data.chair; if (q && q.rock) q.rock(Math.sin(X.t * 1.1) * 0.02);
-    const mn = X.S.actors.get('menashe'), c = X.seat;
-    if (mn && X.line && X.line.char === 'menashe' && X.line.id !== 'h3.07') mn.lookAt({ x: c.x + Math.sin(c.h) * 60, y: c.y + 0.5, z: c.z - Math.cos(c.h) * 60 });
+    const mn = X.S.actors.get('menashe'), p = X.at;
+    if (mn && (X.at !== X.seat || !X.line)) mn.lookAt({ x: p.x + Math.sin(p.h) * 60, y: p.y - 3, z: p.z - Math.cos(p.h) * 60 });
   },
-  // השוטים במרפסת נבנים מהכיסא (הכיוון אל המגדלור), לא מיוסף
+  line: {
+    'h3.08'(X) { if (!X.set) return; overlay(null); X.clear = 0; X.E.api('render').setWeather('clear', 3); moveChair(X, X.set.p); X.rail = setRail(X.set.p); X.S.root.add(X.rail); X.S.on('rail', () => X.rail.removeFromParent()); },
+    'h3.14'(X) { overlay(null); X.S.off('rail'); moveChair(X, X.seat); },
+  },
   shots: {
-    open: { chair: [-0.85, 1.75, -2.5], look: [0.25, 1.0, 1.4], fov: 54, to: [-0.8, 1.6, -2.0] },
-    'h3.07': { chair: [-0.55, 1.35, 1.75], look: [0, 1.05, 0], fov: 40, to: [-0.5, 1.32, 1.5] },
-    'h3.08': { chair: [-0.45, 1.5, -0.95], look: [0.2, 1.45, 1.2], fov: 44, to: [-0.4, 1.48, -0.85] },
-    'h3.09': { chair: [-0.25, 1.25, 1.5], look: [0, 1.1, 0], fov: 36, to: [-0.22, 1.24, 1.35] },
-    'h3.14': { chair: [-2.4, 1.55, 0.9], look: [0.1, 1.05, 0.65], fov: 46, to: [-2.1, 1.5, 0.8] },
-    close: { chair: [-0.8, 1.9, -2.5], look: [0, 1.0, 3], fov: 54, to: [-1.0, 2.5, -3.4], sec: 5 },
+    open: (X) => { const c = X.seat, k = (dx, up, dz, fov) => ({ x: c.x + dx, y: c.y + up, z: c.z + dz, lx: c.x + 0.3, ly: c.y + 1.02, lz: c.z - 0.12, fov }); return { a: k(-2.15, 1.42, 0.42, 46), b: k(-1.95, 1.36, 0.36, 44), sec: 12 }; },
+    'h3.07': null,
+    'h3.08': (X) => (X.set ? { a: X.set.a, b: X.set.b, sec: 7 } : SCENES['h3.s6'].shots.open(X)),
+    'h3.09': null,
+    'h3.14': (X) => { const c = X.seat, k = (dx, up, dz) => ({ x: c.x + dx, y: c.y + up, z: c.z + dz, lx: c.x - 0.6, ly: c.y + 0.7, lz: c.z, fov: 40 }); return { a: k(-3.2, 2.0, 11), b: k(-4.4, 3.0, 14.5), sec: 13 }; },
+    close: null,
   },
 };
 
@@ -1054,15 +1079,13 @@ export const HANDLERS = { home_scene, home_put, home_hold, home_sleep, home_film
 let MEN = null;
 export function placeMenashe(E) {
   clearMenashe();
-  const c = spot(E, 'chair'), N = REAL.npcOf(E);
-  if (!c || !N) return null;
-  const q = makeProp('rocker', {}), R = E.api('render');
-  q.blanket.visible = false; q.group.position.set(c.x, c.y, c.z); q.group.rotation.set(0, -c.h, 0); R.add(q.group);
+  const o = overSet(E), N = REAL.npcOf(E); // אותה תמונה של h3: מעבר לכתף שלו, המגדלור במרכז
+  if (!o || !N) return null;
+  const g = new THREE.Group(), q = makeProp('rocker', {}), R = E.api('render'), c = o.p, lap = lapBlanket();
+  for (const x of [q.group, lap]) { x.position.set(c.x, c.y, c.z); x.rotation.set(0, -c.h, 0); }
+  q.blanket.visible = false; g.add(q.group, lap, setRail(c)); R.add(g);
   N.spawn('menashe', { x: c.x, z: c.z, y: c.y, heading: c.h, state: 'sit' });
-  MEN = { E, q, R };
-  // המצלמה מאחורי הכתף שלו: הוא, המעקה, העיר והמפרץ — והמגדלור באמצע
-  const s = Math.sin(c.h), k = Math.cos(c.h), at = (r, f, u) => ({ x: c.x + k * r + s * f, z: c.z + s * r - k * f, y: c.y + u }), a = at(0.75, -1.35, 1.5), b = at(-0.35, 12, 1.0);
-  return { chair: { x: c.x, y: c.y, z: c.z, h: c.h }, cam: { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov: 46 } };
+  MEN = { E, q, g };
+  return { chair: { x: c.x, y: c.y, z: c.z, h: c.h }, cam: o.b };
 }
-export function clearMenashe() { if (!MEN) return; const m = MEN; MEN = null; try { m.q.group.removeFromParent(); m.q.dispose(); const N = REAL.npcOf(m.E); if (N) N.despawn('menashe'); } catch { /* */ } }
-void toLight;
+export function clearMenashe() { if (!MEN) return; const m = MEN; MEN = null; try { m.g.removeFromParent(); m.q.dispose(); const N = REAL.npcOf(m.E); if (N) N.despawn('menashe'); } catch { /* */ } }

@@ -146,7 +146,7 @@ const SPOTS = {
   table: (h) => { const t = tableOf(h); return t && { ...room(h, 0, t.cu, t.cv), h: 0 }; },
   scope: (h) => { const p = balconySpot(h, 0.12, 0.42); return p && { ...p, h: toLight(p) }; },
   scopeStand: (h) => { const p = balconySpot(h, 0.12, 0.42); if (!p) return null; const a = toLight(p); return { ...p, x: p.x - Math.sin(a) * 0.75, z: p.z + Math.cos(a) * 0.75, h: a }; },
-  chair: (h) => { const p = balconySpot(h, 0.85, 0.62, 0.15); return p && { ...p, h: toLight(p) }; },
+  chair: (h) => { const p = balconySpot(h, 0.6, 0.6, 0.15); return p && { ...p, h: 3.75 }; }, // הפנים החוצה, אל המפרץ (בין המעקה למגדלור)
   balconyIn: (h) => { const b = balconyOf(h); if (!b) return null; const gp = h.g[b.f].gaps.find((q) => q.r.some((r) => r.t === 'balcony')); return { ...room(h, b.f, gp ? (gp.a + gp.b) / 2 : (b.x0 + b.x1) / 2, b.y0 + 0.6), h: Math.PI }; },
   pad: (h, d, E) => { const p = h.L.pad; return p && { ...lot(p.x, p.z), y: padTop(E, p), h: 0, r: p.r }; },
   crate: (h) => { const p = h.L.pad; return p && { ...lot(p.x - p.r - 2.9, p.z + 1.8), h: Math.PI / 2 }; },
@@ -394,6 +394,7 @@ export function overlay(kind, k = 1) {
   ov.dataset.k = key;
   if (kind === 'scope') ov.style.background = `radial-gradient(circle at 50% 50%, rgba(120,160,190,.05) 0, rgba(0,0,0,0) ${26 * k}vmin, rgba(0,0,0,.55) ${39 * k}vmin, #020304 ${41 * k}vmin)`;
   else if (kind === 'blue') ov.style.background = `linear-gradient(90deg, rgba(40,90,255,${0.46 * k}) 0, rgba(40,90,255,${0.05 * k}) 34%, rgba(40,90,255,${0.05 * k}) 66%, rgba(40,90,255,${0.46 * k}) 100%)`;
+  else if (kind === 'warm') ov.style.background = `radial-gradient(ellipse at 24% 42%, rgba(255,176,92,${0.3 * k}) 0, rgba(255,150,70,${0.12 * k}) 38%, rgba(255,150,70,0) 68%)`;
   else if (kind === 'black') ov.style.background = `rgba(2,3,4,${k})`;
 }
 
@@ -418,10 +419,10 @@ export function thickFog(s, k) {
   if (s.data.fog == null) {
     let base = fog.density;
     s.data.fog = 0;
-    Object.defineProperty(fog, 'density', { configurable: true, enumerable: true, get: () => base + (s.data.fog || 0), set: (v) => { base = v; } });
+    Object.defineProperty(fog, 'density', { configurable: true, enumerable: true, get: () => (s.data.fogAbs != null ? s.data.fogAbs : base + (s.data.fog || 0)), set: (v) => { base = v; } });
     R.setWeather('fog', 6);
     try { s.E.api('missions').setFlag('home_fog', true); } catch { /* */ }
-    s.on('fog', () => { Object.defineProperty(fog, 'density', { value: base, writable: true, configurable: true, enumerable: true }); s.data.fog = null; R.setWeather('clear', 5); try { s.E.api('missions').setFlag('home_fog', false); } catch { /* */ } });
+    s.on('fog', () => { Object.defineProperty(fog, 'density', { value: base, writable: true, configurable: true, enumerable: true }); s.data.fog = s.data.fogAbs = null; R.setWeather('clear', 5); try { s.E.api('missions').setFlag('home_fog', false); } catch { /* */ } });
   }
   s.data.fog = k;
 }
