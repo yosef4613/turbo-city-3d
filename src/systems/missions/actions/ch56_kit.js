@@ -116,11 +116,19 @@ export function createCrowd(E, max = 200) {
   return C;
 }
 
+// ---------- מה שנשאר בעולם אחרי השלב (k.linger): המים, הפנסים והאנשים לא נעלמים מול העיניים ----------
+// נמחק רק כשהשחקן רחוק מ-at יותר מ-R, כשבונים שם מחדש את אותו מקום (k.unlinger), או באיפוס (clearLingers)
+const LEFT = new Map(); // id → { at, R, data, gone() }
+export const lingering = (id) => LEFT.get(id) || null;
+export function tickLingers(dt) { for (const L of [...LEFT.values()]) L.step(dt); } // מ-ambient, בכל צעד
+export function clearLingers() { for (const L of [...LEFT.values()]) L.gone(); }
+
 // ---------- הערכה לשלב ----------
 export function createKit(M, s, st, E) {
   const N = (() => { try { const n = E.api('npc'); return n && typeof n.get === 'function' ? n : null; } catch { return null; } })();
   const P = E.api('player'), V = E.api('vehicles');
-  const offs = [], ticks = [], frames = [];
+  const offs = [], late = [], ticks = [], frames = [];
+  let stayOn = null; // { id, at, R, data, tick } — k.linger
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
@@ -136,11 +144,31 @@ export function createKit(M, s, st, E) {
     // קבוצה בסצנה — כל מה שנכנס אליה נמחק בסוף השלב
     group() { if (!group) { group = sceneGroup(E, 'stage-' + s.stage); } return group; },
     add(o) { k.group().add(o); return o; },
-    crowd(max) { if (!crowd) { crowd = createCrowd(E, max || 160); k.onFrame(() => crowd.frame()); ticks.push((dt) => crowd.tick(dt)); offs.push(() => crowd.dispose()); } return crowd; },
+    crowd(max) { if (!crowd) { crowd = createCrowd(E, max || 160); k.onFrame(() => crowd.frame()); ticks.push((dt) => crowd.tick(dt)); late.push(() => crowd.dispose()); } return crowd; },
     onTick(f) { ticks.push(f); return f; },
     onFrame(f) { frames.push(f); if (!fxo) { fxo = addFx({ frame: (dt) => { for (const g of frames) g(dt, t); } }); } return f; },
     onDispose(f) { offs.push(f); },
+    // onGone — כמו onDispose, אבל בבמה שהתבקשה להישאר (linger) נקרא רק כשהיא נעלמת באמת
+    onGone(f) { late.push(f); },
+    // להשאיר את כל מה שבנינו (קבוצה, קהל, דמויות npc) עד שהשחקן מתרחק R מטרים מ-at. o.tick(dt, שניות) — מה ממשיך לזוז · o.data — למי שבונה שם אחר כך
+    linger(id, at, R = 190, o = {}) { stayOn = { id, at, R, ...o }; },
+    unlinger(id) { const L = LEFT.get(id); if (L) L.gone(); },
+    lingering,
     after(sec, f) { const o = { at: t + sec, f }; timers.push(o); return o; },
+    // נסיעה דחופה: עומדים מאחורי רכב שלא זז יותר מ-3 שנ' — מפנים לנו דרך (כמו הסירנה של אלון ב-m26). text — פעם אחת. ok() — רק כשזה נכון עכשיו
+    makeWay(text, ok) {
+      let still = 0, told = false;
+      ticks.push((dt) => {
+        const p = E.pos();
+        if (!p.vid || (ok && !ok())) { still = 0; return; }
+        still = p.kmh < 5 ? still + dt : Math.max(0, still - dt * 2);
+        if (still < 3) return;
+        still = -4;
+        const q = rel({ x: p.x, z: p.z, h: p.heading }, 0, 9); let n = 0;
+        try { n = E.api('traffic').clearArea(q.x, q.z, 9); } catch { /* */ }
+        if (n > 0 && text && !told) { told = true; E.notify(text, { kind: 'ok' }); }
+      });
+    },
     every(sec, f) { let n = t + sec; ticks.push(() => { if (t >= n) { n = t + sec; f(); } }); },
 
     // ---- דמויות ----
@@ -234,20 +262,7 @@ export function createKit(M, s, st, E) {
     // שורות בלי צילום (רדיו, טלפון, ליד) — התור הרגיל
     say(lines, kind = 'radio', then) { E.say(M, { kind, lines }, then); },
     busy: () => E.busy(M),
-    // דיבור לאורך הדרך: parts: [{ at: 0..1, lines, kind }] — לפי ההתקדמות מ-from אל to (במרחק), אף פעם לא ב-12% האחרונים
-    driveTalk(parts, to, from) {
-      const L = parts.map((p) => ({ ...p, said: false })).sort((a, b) => a.at - b.at);
-      let d0 = null;
-      ticks.push(() => {
-        const p = E.pos(), tg = typeof to === 'function' ? to() : to;
-        if (!tg) return;
-        const d = dist(p, tg);
-        if (d0 == null) d0 = from ? dist(from, tg) : d;
-        const u = clamp(1 - d / Math.max(1, d0), 0, 1);
-        const n = L.find((q) => !q.said);
-        if (n && u >= n.at && u < 0.88 && !E.busy(M)) { n.said = true; E.say(M, { kind: n.kind || 'call', lines: n.lines }); }
-      });
-    },
+    // הדיבור לאורך הדרך — לא כאן: data/story/road.json (ch1_road.js), מקור אחד לכל שלב
     // שיחה בתמונה עם כמה דוברים: cast — דמויות שכבר הועמדו (k.npc). מי שמדבר זז, כולם מסתכלים עליו, והמצלמה עוברת אליו.
     // shots: { '<מזהה שורה>': {x,y,z,lx,ly,lz,fov} | 'wide' | 'yosef' | 'hold' } · onLine(id, who) · wide: צילום כללי · lock (ברירת מחדל true)
     // נגמר: then(). F מדלג על שורה (המנוע)
@@ -288,6 +303,7 @@ export function createKit(M, s, st, E) {
     dispose() {
       if (dead) return;
       dead = true;
+      const S = stayOn && dist(E.pos(), stayOn.at) < stayOn.R ? stayOn : null;
       if (fxo) removeFx(fxo);
       if (talk) endTalk();
       k.cinema(false);
@@ -295,8 +311,27 @@ export function createKit(M, s, st, E) {
       try { P.cameraCut(null); } catch { /* */ }
       if (st._kitPose && P.setAction) P.setAction(null, {});
       for (const f of offs.splice(0)) { try { f(); } catch { /* */ } }
-      if (N) for (const [id, n] of npcs) if (!n.keep) N.despawn(id);
-      if (group) { group.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); if (o.userData.free && o.material) o.material.dispose(); }); group.userData.dispose(); group = null; }
+      const g0 = group; group = null;
+      const wipe = () => {
+        for (const f of late.splice(0)) { try { f(); } catch { /* */ } }
+        if (g0) { g0.traverse((o) => { if (o.userData.free && o.geometry) o.geometry.dispose(); if (o.userData.free && o.material) o.material.dispose(); }); g0.userData.dispose(); }
+      };
+      const mine = [...npcs].filter(([, n]) => !n.keep).map(([id]) => id);
+      if (!S) { wipe(); if (N) for (const id of mine) N.despawn(id); return; }
+      if (LEFT.has(S.id)) LEFT.get(S.id).gone();
+      let t1 = 0;
+      const fr = addFx({ frame: (dt) => { for (const f of frames) { try { f(dt, t); } catch { /* */ } } } });
+      const L = { ...S, step(dt) {
+        t += dt; t1 += dt;
+        if (crowd) crowd.tick(dt);
+        if (S.tick) { try { S.tick(dt, t1); } catch { /* */ } }
+        if (dist(E.pos(), S.at) > S.R) L.gone();
+      }, gone() {
+        if (LEFT.get(S.id) !== L) return;
+        LEFT.delete(S.id); removeFx(fr); wipe();
+        const p = E.pos(); if (N) for (const id of mine) { const n = N.get(id); if (n && dist(n, p) > 60) N.despawn(id); } // מי שכבר הלך עם השחקן — לא שלנו
+      } };
+      LEFT.set(S.id, L);
     },
   };
   function endTalk() { const c = talk; talk = null; if (c && c.who && N && N.get(c.who)) N.talk(c.who, false); }
