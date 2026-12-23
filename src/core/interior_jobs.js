@@ -53,6 +53,8 @@ export const JOBS = {
   'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) s.wheel = s.wheel.clone(); return s; },
   // העוצמה של הקלטה שפוענחה (audio/voices.js)
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
+  // בעלייה: מפת הנורמלים של הגלים (render/water.js)
+  'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
   // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
 };
