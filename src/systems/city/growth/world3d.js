@@ -393,18 +393,18 @@ export function createGrowthWorld(ctx) {
       for (const [u, vv, c] of [[-15.6, 14.6, '#c8312b'], [-15.6, 16.2, '#1f5fa8'], [-15.6, 17.8, '#d9a318']]) { const y = k.hy(fr, u, vv) + 0.08; k.box(fr, u, vv, y, 1.9, 1.2, 1.15, c, [K.LOUVER, 0, 3, 0], { topPar: P0 }); k.box(fr, u, vv, y + 1.15, 2, 1.3, 0.1, '#23282d'); k.solid(fr, 'crate' + vv, u - 1, vv - 0.65, u + 1, vv + 0.65, 1.2, y); }
       { const y = k.hy(fr, 11.8, 19.5) + 0.08; k.box(fr, 11.8, 19.5, y + 0.35, 1.3, 2.2, 0.9, '#d9a318'); k.cyl(fr, 11.8, 19.5, y + 1.25, 0.07, 0.05, 4.2, 6, '#8f989f'); k.box(fr, 11.8, 19.5, y + 5.4, 1.7, 0.2, 0.75, '#23282d'); for (const e of [-0.42, 0.42]) k.box(fr, 11.8 + e, 19.62, y + 5.48, 0.7, 0.06, 0.6, '#fff2cf', [K.LAMP, 0, 3, 0]); k.solid(fr, 'lighttower', 11.1, 18.3, 12.5, 20.7, 2, y); }
       for (let i = 0; i < 4; i++) { const u = -4.2 + i * 2, y = k.hy(fr, u, 21.3) + 0.08; if (i > 1) continue; k.box(fr, u - 4, 21.3, y, 1.7, 0.45, 0.8, i % 2 ? '#e8402a' : '#f3f5f6'); }
-      yard.guest(k, fr, 2.6, 19.2, wrap(fr.h + E90), 'suv', '#dfe3e6');
+      yard.guest(k, fr, 4.6, 19.8, wrap(fr.h + E90), 'suv', '#dfe3e6');
     });
     // סימון הרחבה: פס עצירה לפני התאים, קו צהוב היקפי, חצים, מספרי חניה
-    k.line(fr, -16.6, 5.2, 11, 5.2, 0.2, '#f2c230'); k.line(fr, -16.4, 23, 11.4, 23, 0.16, '#f2c230'); for (let i = 0; i < 4; i++) k.ground(fr, 0.7 + i * 4.6, 17.4, 1.3, 1, art.word(String(i + 1), '#ffd34a'), 64, 0);
+    k.line(fr, -16.6, 5.2, 11, 5.2, 0.2, '#f2c230'); k.line(fr, -16.4, 23, 11.4, 23, 0.16, '#f2c230'); for (let i = 0; i < 4; i++) k.ground(fr, [3.4, 7, 10.6, 14.5][i], 17.4, 1.3, 1, art.word(String(i + 1), '#ffd34a'), 64, 0);
     k.ground(fr, 14.4, 20.6, 1.5, 3.4, art.arrow(), 64, Math.PI); for (let i = 0; i < 6; i++) k.line(fr, -16.6 + i * 1.1, 11.2, -15.6 + i * 1.1 - 0.4, 12.6, 0.16, '#f2c230');
     k.ground(fr, -3, 18.5, 9, 5, art.paintLogo, 512);
     { const w = (u, v) => fr.p(u, v); k.person({ path: [w(-6, 3), w(-6, 15), w(-7, 15), w(-7, 3)], suit: '#b23a22', vest: '#f0c419' }); k.person({ role: 'stand', at: w(3, 17.3), yaw: 0.6, suit: '#22466a', vest: '#f07a19' }); }
     k.info.parts.push('branch');
     k.info.bays = (k.info.bays || 0) + 4;
     // r4-gfx-inside2: הצי של טורבו — 3 חונים ורביעי שיוצא לעבודות
-    k.info.parkBranch = [[0.7, 12.6, 'pickup'], [5.3, 12.6, 'ambulance'], [9.9, 12.6, 'tow']].map(([u, vv, kind]) => { k.park('branch', fr, u, vv, wrap(fr.h), kind); const [x, z] = fr.p(u, vv); return { x, z, heading: wrap(fr.h) }; });
-    for (const u of [-1.6, 16.8]) k.line(fr, u, 8, u, 16.6, 0.15, '#f4f1ea');
+    k.info.parkBranch = [[3.4, 12.6, 'pickup'], [7, 12.6, 'ambulance'], [10.6, 12.6, 'tow']].map(([u, vv, kind]) => { k.park('branch', fr, u, vv, wrap(fr.h), kind); const [x, z] = fr.p(u, vv); return { x, z, heading: wrap(fr.h) }; });
+    for (const u of [1.4, 16.8]) k.line(fr, u, 8, u, 16.6, 0.15, '#f4f1ea');
     k.departs.push({ site: 'branch', fr, u: 14.5, v: 12.6, kind: 'tow', via: [[14.5, hv - 6], [14.5, hv + 2]] });
   }
 
