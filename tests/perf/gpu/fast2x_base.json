@@ -1,0 +1,178 @@
+{
+ "version": "v2.0.4 (000acb1)",
+ "size": "1536x864",
+ "dpr": 1.25,
+ "states": {
+  "center_day": {
+   "t": 32.52,
+   "mb": 287,
+   "calls": 176,
+   "tris": 1900
+  },
+  "skytower_day": {
+   "t": 29.59,
+   "mb": 285,
+   "calls": 127,
+   "tris": 1611
+  },
+  "port_day": {
+   "t": 36.11,
+   "mb": 287,
+   "calls": 203,
+   "tris": 1675
+  },
+  "airport_day": {
+   "t": 29.91,
+   "mb": 285,
+   "calls": 151,
+   "tris": 1367
+  },
+  "bay_day": {
+   "t": 40.28,
+   "mb": 287,
+   "calls": 115,
+   "tris": 1263
+  },
+  "hills_day": {
+   "t": 34.68,
+   "mb": 285,
+   "calls": 223,
+   "tris": 1655
+  },
+  "mall_in_day": {
+   "t": 14.97,
+   "mb": 235,
+   "calls": 63,
+   "tris": 338
+  },
+  "terminal_in_day": {
+   "t": 17.29,
+   "mb": 235,
+   "calls": 71,
+   "tris": 425
+  },
+  "center_night": {
+   "t": 36.26,
+   "mb": 287,
+   "calls": 188,
+   "tris": 1988
+  },
+  "skytower_night": {
+   "t": 31.01,
+   "mb": 285,
+   "calls": 132,
+   "tris": 1657
+  },
+  "port_night": {
+   "t": 37.08,
+   "mb": 287,
+   "calls": 221,
+   "tris": 1737
+  },
+  "airport_night": {
+   "t": 28.31,
+   "mb": 285,
+   "calls": 154,
+   "tris": 1368
+  },
+  "bay_night": {
+   "t": 38.99,
+   "mb": 287,
+   "calls": 122,
+   "tris": 1333
+  },
+  "hills_night": {
+   "t": 35.85,
+   "mb": 285,
+   "calls": 226,
+   "tris": 1661
+  },
+  "mall_in_night": {
+   "t": 14.17,
+   "mb": 235,
+   "calls": 64,
+   "tris": 338
+  },
+  "terminal_in_night": {
+   "t": 17.59,
+   "mb": 235,
+   "calls": 72,
+   "tris": 425
+  },
+  "center_rain": {
+   "t": 32.5,
+   "mb": 287,
+   "calls": 177,
+   "tris": 1900
+  },
+  "skytower_rain": {
+   "t": 26.92,
+   "mb": 285,
+   "calls": 128,
+   "tris": 1611
+  },
+  "port_rain": {
+   "t": 36.69,
+   "mb": 287,
+   "calls": 203,
+   "tris": 1675
+  },
+  "airport_rain": {
+   "t": 29.78,
+   "mb": 285,
+   "calls": 152,
+   "tris": 1366
+  },
+  "bay_rain": {
+   "t": 39.75,
+   "mb": 287,
+   "calls": 116,
+   "tris": 1263
+  },
+  "hills_rain": {
+   "t": 36.27,
+   "mb": 285,
+   "calls": 224,
+   "tris": 1654
+  },
+  "mall_in_rain": {
+   "t": 14.43,
+   "mb": 235,
+   "calls": 63,
+   "tris": 338
+  },
+  "terminal_in_rain": {
+   "t": 16.78,
+   "mb": 235,
+   "calls": 71,
+   "tris": 425
+  }
+ },
+ "limit": {
+  "center_day": 0.7,
+  "skytower_day": 0.73,
+  "port_day": 0.76,
+  "airport_day": 0.71,
+  "bay_day": 0.56,
+  "hills_day": 0.82,
+  "mall_in_day": 0.91,
+  "terminal_in_day": 0.91,
+  "center_night": 0.7,
+  "skytower_night": 0.76,
+  "port_night": 0.77,
+  "airport_night": 0.83,
+  "bay_night": 0.63,
+  "hills_night": 0.79,
+  "mall_in_night": 0.88,
+  "terminal_in_night": 0.83,
+  "center_rain": 0.69,
+  "skytower_rain": 0.72,
+  "port_rain": 0.7,
+  "airport_rain": 0.66,
+  "bay_rain": 0.61,
+  "hills_rain": 0.79,
+  "mall_in_rain": 0.88,
+  "terminal_in_rain": 0.95
+ },
+ "note": "limit — התקרה של כל מצב: מה שהושג ב-r4-fast2x ועוד 12% (הרעש בין ריצות). מורידים כשמשפרים, לא מעלים. היעד: 0.5"
+}
