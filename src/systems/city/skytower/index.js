@@ -165,8 +165,8 @@ export function withSkytower(lm, { world, env, ctx }) {
       const c = ring[(i + 1) % ring.length], L = edgeLen(a, c);
       const bays = Math.max(1, Math.round(L / 3.6));
       wall(g, a, c, yb, y0, -(y0 - yb), 0, bays, mixCol(sandC, [0.3, 0.3, 0.3], 0.3), [K.PLAIN, 0, 3, 0]);
-      const shop = i === lakeWall || i === streetWall;
-      if (shop) wall(g, a, c, y0, y0 + GF, 0, GF, Math.max(1, Math.round(L / 4.6)), sandD, [K.STORE, b.id * 7 + i, 4.4, 2 * typeOfBrand(brandFor(b.id))]);
+      const shop = i === lakeWall || i === streetWall; // בחזית חנות שבר הזרע = רוחב המפרץ/16 (street/shader.js); זרע שלם הבהב בין 0 ל-16 מ' ונתן נקודות מרצדות בחלון
+      if (shop) wall(g, a, c, y0, y0 + GF, 0, GF, Math.max(1, Math.round(L / 4.6)), sandD, [K.STORE, b.id * 7 + i + L / Math.max(1, Math.round(L / 4.6)) / 16, 4.4, 2 * typeOfBrand(brandFor(b.id))]);
       else wall(g, a, c, y0, y0 + GF, 0, GF, bays, sandC, [K.PUNCHED, b.id + i, 4.4, 0.35]);
       wall(g, a, c, y0 + GF, top, GF, top - y0, bays, sandC, [K.PUNCHED, b.id + i, 3.7, 0.42]);
       // שלט חנות (מותגים — env.addSign)

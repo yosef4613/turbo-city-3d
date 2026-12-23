@@ -74,7 +74,7 @@ export function* buildLandmarksSteps(world, env) {
       const w = (o.side && o.side(i, streetWall, L)) || o;
       const wc = w.color ? col(w.color) : base, wb = w.bays || Math.max(1, Math.round(L / (w.bay || o.bay || 3)));
       const h0 = o.lobby ? o.lobby.h : 0;
-      if (h0) wall(g, a, c, y0, y0 + h0, 0, h0, Math.max(1, Math.round(L / o.lobby.bay)), col(o.lobby.color), [o.lobby.kind, b.id + i, h0, o.lobby.ex]);
+      if (h0) wall(g, a, c, y0, y0 + h0, 0, h0, Math.max(1, Math.round(L / o.lobby.bay)), col(o.lobby.color), [o.lobby.kind, b.id + i + (o.lobby.kind === K.STORE ? L / Math.max(1, Math.round(L / o.lobby.bay)) / 16 : 0), h0, o.lobby.ex]);
       wall(g, a, c, y0 + h0, top, 0, top - y0 - h0, wb, wc, [w.kind, b.id + i, w.flH || 3.6, w.ex || 0]);
     });
     flatPoly(g, offsetRing(ring, -0.27), top, col(o.roof || '#C9C3B8'), [K.ROOF, b.id, 3, 0]);
