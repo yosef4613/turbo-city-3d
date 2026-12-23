@@ -32,7 +32,7 @@ export const WEAK_GPU = /Intel.*\b(U?HD) Graphics|Intel\(R\) (U?HD)\b|Intel.*\bG
 const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
 const OVERCAST = new THREE.Color(0x94a3b2);
 const WET_DARK = 0.6;
-const WET_ROUGH = 0.15;
+const WET_ROUGH = 0.28; // היה 0.15: הברק של הירח על אספלט חלק כזה — כתם לבן שרוף; עכשיו הברקה רכה
 const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
 // טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
 // ה-frustum culling של three מוריד אריחים רחוקים שלמים (פחות קריאות ציור ומשולשים). R לפי גובה המצלמה מעל פני הים
@@ -204,7 +204,8 @@ export default function createRender() {
 
     // האור הכיווני (עם צללים): השמש ביום, הירח בלילה
     const sunInt = L.sunInt * W.light;
-    const moonInt = L.moonInt * (1 - oc * 0.85);
+    // מתחת לעננים מלאים אין ירח; ועל כביש רטוב הברק שלו נשרף לכתם לבן — מוחלש גם שם (רטוב = האורות מובילים)
+    const moonInt = L.moonInt * Math.pow(1 - oc, 1.5) * (1 - 0.55 * wx.S.wet);
     if (L.sunInt > 0.001) {
       setLin(lightC, L.sunColor);
       curLight.dir = sun; curLight.int = sunInt; curLight.isSun = true;
@@ -228,7 +229,7 @@ export default function createRender() {
     setLin(hemi.color, L.hemiSky);
     setLin(hemi.groundColor, L.hemiGround);
     hemi.color.lerp(tmpC, oc * 0.7);
-    hemi.intensity = L.hemiInt * (1 + oc * 0.7) + flash * 2.2;
+    hemi.intensity = L.hemiInt * (1 + oc * (0.7 + 0.35 * L.night)) + flash * 2.2; // בלילה — העננים מחזירים את אור העיר (במקום הירח)
     scene.environmentIntensity = L.envInt * (1 - oc * 0.25);
 
     // הערפל לכיוון השמש (aerial perspective)
