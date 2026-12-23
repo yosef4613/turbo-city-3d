@@ -58,7 +58,7 @@ async function reset(x, z, heading = 0) {
   for (let k = 0; k < 700 && boat && s.p.x - boat.x > 1.5; k++) { await step(4); s = await S(); }
   // פונים אל הסירה (ירכתיים אל הדק) וניגשים לשפה
   if (boat) await ev((b) => { const T = window.__TC3D, P = T.api('player'), p = P.position(); P.teleport(p.x, p.z, Math.atan2(b.x - p.x, -(b.z - p.z))); }, boat);
-  await step(45);
+  await step(70);
   await ev(() => window.__TC3D.input.release('up'));
   await step(20);
   s = await S();
@@ -127,7 +127,7 @@ async function reset(x, z, heading = 0) {
   ok('m20.s1: G ביבשה — עלית לדולפין (לא מכונית בים)', s.kind === 'boat' && carPos && !carPos.water, JSON.stringify({ kind: s.kind, vtype: s.vtype, car: carPos }));
   await ev(() => { const T = window.__TC3D; T.input.tap('mission'); T.step(60); });
   s = await S();
-  ok('m20.s1: G שוב — הסירה ליד קו הזינוק, במים', s.kind === 'boat' && s.water && s.a && s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) < 60, JSON.stringify({ p: s.p, t: s.a && s.a.target }));
+  ok('m20.s1: G שוב — הסירה במים, בטווח הפלגה מקו הזינוק', s.kind === 'boat' && s.water && s.a && s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) < 1200, JSON.stringify({ p: s.p, t: s.a && s.a.target })); // עד 1200 מ' שטים; רחוק מזה G מקפיץ
 }
 
 // ---------- ו) m17: ממשיכים מעקב מרחוק (באג הבעלים) ----------
