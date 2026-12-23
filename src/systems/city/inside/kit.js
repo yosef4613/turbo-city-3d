@@ -5,7 +5,7 @@
 // קיצורים: K.back(x, fn) — צמוד לקיר האחורי · K.left(z, fn) / K.right(z, fn) — צמוד לקיר שמאל/ימין (פונה פנימה).
 // כל חלק דואג לבד להתנגשות, לצל המגע על הרצפה ולהצללה. ראו docs/v2/gfx_inside1.md — "איך מוסיפים עסק".
 import { S } from './material.js';
-import { goodsUV, ROW_LEN, ROW_H, ROW_W, rng } from './goods.js';
+import { goodsUV, ROW_LEN, ROW_H, ROW_W, rng, singles } from './goods.js';
 import { shade, rgb, mixc } from './geom.js';
 export { S, shade, mixc, rng };
 
@@ -107,9 +107,11 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
     /** פס לד זוהר (מתחת למדף, מאחורי דלפק) */
     led(x0, y, z, x1, c = COL.led, e = 0.8) { geo.box(x0, y, z - 0.012, x1, y + 0.025, z + 0.012, c, S.glow, { e: e * 255 }); },
     // ---------- סחורה ----------
-    /** שורת סחורה על מדף: מ-x0 עד x1, על גובה y, החזית ב-z (פונה ל-‎-z); עומק ד = גוף מאחור. sc — קנה מידה */
+    /** שורת סחורה על מדף: מ-x0 עד x1, על גובה y, החזית ב-z (פונה ל-‎-z); עומק ד = גוף מאחור. sc — קנה מידה.
+     *  '@school|cleankit' — מוצרים בודדים (goods.js · SINGLE) זה ליד זה, בקבוצות לפי הסדר */
     row(name, x0, x1, y, z, o = {}) {
       const sc = o.sc || 1, hM = ROW_M * sc, L = x1 - x0; if (L < 0.08) return;
+      if (typeof name === 'string' && name[0] === '@') { singles(K, name.slice(1).split('|'), x0, x1, y, z, sc, { glow: o.glow, tint: o.tint, ao: 1 }); return; }
       const len = ROW_LEN * sc; let x = x1, u = o.u == null ? R() * 0.5 : o.u;
       const names = Array.isArray(name) ? name : [name];
       while (x > x0 + 0.02) {

@@ -3,6 +3,7 @@
 //   stationk — "קיוסק התחנה": שיש שחמט ואריחים כחולים, לוח רכבות, שעון תחנה גדול, קיר עיתונים, אשנב כרטיסים, תאי מזוודות וקפה לדרך.
 // o.level (0/1/2): כאן רק מה שמיוחד לקיוסק (רצפה, שלט וגל ניאון, עוד גלגלי ים, מכונות כרטיסים, ברד, רכבת על המדף); ההגדלה, פס האור והוויטרינה — upgrade.js. הכול לפי K.D.
 import { single, singles } from '../goods.js';
+import { bait, paperBag } from './shapes_stock.js';
 import { text } from '../labels.js';
 import { shade } from '../geom.js';
 import { awning, face, strip } from './food_parts.js';
@@ -96,7 +97,7 @@ function lake(K, o, lv) {
   K.right(3.2 + k * 0.35, () => {
     const L = 3.3; geo.box(-L / 2, 0.2, -0.05, L / 2, 2.62, 0, '#f2d9a6', S.slats, { aoB: 0.85 }); K.sign('lk_gear', 0, 2.68, -0.06, 2.4, 0.46, [0.5, 0.75, 1][lv]);
     for (const [y, x0, x1] of [[2.02, -L / 2, 0.42], [1.5, -L / 2, 0.42], [1.02, -L / 2, 0.42]]) { geo.box(x0, y - 0.035, -0.34, x1, y, 0, wood, S.wood); geo.box(x0, y - 0.06, -0.35, x1, y - 0.01, -0.34, red, S.gloss, { skip: 'k' }); if (lv) K.led(x0 + 0.05, y - 0.075, -0.3, x1 - 0.05, '#fff0c0', 0.9); }
-    singles(K, 'hat', -L / 2 + 0.05, 0.38, 2.02, -0.2, 1.3); singles(K, 'hat', -L / 2 + 0.05, 0.38, 1.5, -0.2, 1.3, { gap: 0.05 }); singles(K, 'headlamp', -L / 2 + 0.05, -0.36, 1.02, -0.22, 1.05); K.row('lures', -0.34, 0.38, 1.02, -0.24, { sc: 0.95 });
+    singles(K, 'hat', -L / 2 + 0.05, 0.38, 2.02, -0.2, 1.3); singles(K, 'hat', -L / 2 + 0.05, 0.38, 1.5, -0.2, 1.3, { gap: 0.05 }); singles(K, 'headlamp', -L / 2 + 0.05, -0.36, 1.02, -0.22, 1.05); [['#e6c88f', '#b5762f'], ['#ffd21f', '#2f8f57'], ['#c86a5a', '#8a2f2a'], ['#6f9a2a', '#3f5f1a'], ['#aebfc8', '#1f5aa6']].forEach((q, i) => bait(K, -0.28 + i * 0.12, 1.02, -0.22, q[0], q[1], 1.2)); paperBag(K, 0.33, 1.02, -0.2, 0.13, 0.19, '#f2d24a', '#2f80c8'); /* פיתיונות: לחם, תירס, תולעת, חגב, דגיג; ואוכל לברווזים */
     // ארגז מחצלות מגולגלות
     geo.box(-L / 2, 0, -0.62, 0.42, 0.5, -0.02, '#a8713a', S.slats, { top: '#5a3a1e' }); geo.box(-L / 2 - 0.03, 0.46, -0.66, 0.45, 0.53, 0, wood, S.wood);
     const M = ['#e8a23a', '#2f9aa8', '#d8553a', '#7bb04a', '#f0d27a', '#3f7fc0']; for (let i = 0; i < 9; i++) { const x = -L / 2 + 0.16 + i * 0.215, z = -0.22 - (i % 2) * 0.22, h = 0.86 + (i % 3) * 0.06; geo.cyl(x, 0.2, z, 0.085, h - 0.2, M[i % 6], S.fabric, { seg: 7, aoB: 0.85, top: '#f6e6bd' }); geo.cyl(x, h * 0.72, z, 0.09, 0.05, '#5a3a20', S.plain, { seg: 7, caps: '' }); }

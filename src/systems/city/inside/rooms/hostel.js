@@ -1,10 +1,12 @@
 // אכסניית ההר: קורות עץ עבות, אח אבן עם אש עד התקרה, מיטות קומתיים מאחור, קיר תרמילים, מפת שבילים, חלון אל ההרים ושולחן ארוך משותף.
-import { text } from '../labels.js';
+import { text, menuBoard } from '../labels.js';
 import { Q, tube, disc } from './shapes_r1.js';
 import { shade } from '../geom.js';
 import { fire, plate } from './shapes_sit.js';
 import { barrelV, stool } from './food_parts.js';
 import './taxi.js'; // רושם את שורת 'keys'
+import { glass } from './shapes_stock.js';
+import { kettle } from './shapes_r5.js';
 
 const LOG = '#a8743f', DK = '#5f3d22', STONE = ['#8f877b', '#a39a8b', '#7b746a', '#b0a693'], GREEN = '#3f6b4a', RUST = '#a8472a';
 
@@ -54,6 +56,8 @@ export default {
     K.at(cx, cz, 0, () => { K.counter(3.0, { d: 0.75, c: DK, top: '#c08a50', topK: S.wood, till: 0.95, wx: -0.3, led: 0, r: 2.7 }); for (let i = 0; i < 4; i++) geo.rod([-1.5, 0.2 + i * 0.235, -0.4], [1.5, 0.2 + i * 0.235, -0.4], 0.115, i % 2 ? LOG : '#b27d47', S.wood, { seg: 7 }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) disc(K, s * 1.38, 0.2 + i * 0.235, -0.52, 0.04, '#d9b47c', S.wood, { seg: 6 }); geo.ball(-0.75, 1.07, -0.15, 0.08, '#d3a94f', S.metal, { seg: 8, rings: 3, half: true }); geo.box(-0.35, 1.07, -0.25, 0.2, 1.1, 0.1, '#f4ecd6', S.plain); geo.cyl(-1.2, 1.07, 0, 0.09, 0.2, GREEN, S.gloss, { seg: 8 }); for (let i = 0; i < 4; i++) geo.rod([-1.2, 1.2, 0], [-1.26 + i * 0.05, 1.5, -0.05 + (i % 2) * 0.1], 0.012, '#c99a5a', S.wood, { seg: 3 }); });
     K.back(cx, () => { geo.box(-1.3, 1.25, -0.16, 1.3, 2.35, 0, DK, S.wood); for (let i = 0; i < 3; i++) { geo.box(-1.22, 1.3 + i * 0.35, -0.2, 1.22, 1.33 + i * 0.35, -0.16, LOG, S.wood); K.row('keys', -1.2, 1.2, 1.33 + i * 0.35, -0.18, { sc: 0.82, deep: 0, jit: 0, u: i * 0.2 }); } K.light(0, -0.9, 1.6, 0.75, WL); });
     { const q = labels.ratio(o.logo), lw = 3.0, lh = lw / q, y = 2.72; K.at(cx + 0.1, cz + 0.35, 0, () => { geo.box(-lw / 2 - 0.12, y - 0.1, 0, lw / 2 + 0.12, y + lh + 0.1, 0.08, DK, S.wood); K.sign(o.logo, 0, y, -0.01, lw, lh, 0.7); for (const s of [-1, 1]) tube(K, [[s * 1.3, y + lh + 0.1, 0.04], [s * 1.3, H, 0.04]], 0.02, '#d8bd86', S.fabric, 4); K.light(0, -0.8, 1.5, 0.45, WL); }); }
+    K.at(cx, cz, 0, () => K.row('@map', 0.28, 0.56, 1.07, -0.16, { sc: 0.95 })); // מפת שבילים מקופלת; התה על השולחן הארוך
+    K.at(2.05, 3.75, Math.PI / 2, () => { kettle(K, 0.75, 0.785, 0.02, 0.105, '#c8452f'); glass(K, 0.98, 0.785, -0.06, '#c8782a'); glass(K, 0.98, 0.785, 0.08, '#c8782a'); });
     // ---- מיטות קומתיים מאחור משמאל
     K.right(D - 1.35, () => bunk(K, RUST, '#3f6f9a'), 0.08); K.right(D - 3.75, () => bunk(K, GREEN, '#c9912e'), 0.08);
     // ---- השולחן הארוך: עץ גס, ספסלים, אוכל חם
@@ -66,6 +70,8 @@ export default {
     K.left(7.3, () => { geo.box(-0.95, 2.06, -0.14, 0.95, 2.2, 0, DK, S.wood); ['#c9912e', '#7a4f7e', RUST].forEach((c, i) => pack(K, -0.6 + i * 0.6, 1.98, c, i % 2 ? 1.05 : 0.95)); K.light(0, -0.9, 1.3, 0.6, WL); });
     K.back(-0.75, () => { K.clock(2.75, 0.3); geo.box(-0.8, 1.55, -0.3, 0.8, 1.61, 0, DK, S.wood); K.row('books1', -0.75, 0.35, 1.61, -0.22, { sc: 0.85 }); geo.cyl(0.56, 1.61, -0.15, 0.1, 0.16, RUST, S.gloss, { seg: 8, r2: 0.12, top: '#3a2a1c' }); K.leafCard('leaf', 0.56, 1.72, -0.15, 0.42, 0.4, 0.4); K.light(0, -0.8, 1.3, 0.5, WL); });
     K.label('hostel_map', 508, 372, trailMap); K.left(5.08, () => { geo.box(-0.98, 1.3, -0.16, 0.98, 2.78, -0.08, DK, S.wood); K.sign('hostel_map', 0, 1.35, -0.17, 1.86, 1.362, 0.5); K.light(0, -0.9, 1.5, 0.75, WL); });
+    // מחירון ליד הקבלה: מיטה ללילה (index.js · ACTS.night) ומה שבתפריט. אחרי המפה: היא צריכה את המקום שליד התפריט באטלס
+    K.label('hostel_rates', 320, 236, (g, a, b) => menuBoard(g, a, b, [['חדר ללילה', 120], ...o.items], { title: 'מחירון', bg: '#2a1c12', frame: '#8a5a30', ac: '#ffd98a' })); K.left(9.2, () => { geo.box(-0.62, 1.4, -0.16, 0.62, 2.34, -0.08, DK, S.wood); K.sign('hostel_rates', 0, 1.44, -0.17, 1.16, 0.856, 0.55); K.light(0, -0.8, 1.2, 0.5, WL); });
     // ---- חלון אל ההרים (שמאל המסך)
     K.right(3.6, () => { const O = S.out, z = -0.13, W2 = 1.35, y0 = 1.35, y1 = 2.95; ['#cfe4ee', '#a9d0e6', '#86bcde'].forEach((c, i) => K.panel(0, y0 + 0.35 + i * 0.42, z, W2 * 2, 0.43, c, O)); K.panel(0, y0, z, W2 * 2, 0.36, '#5f8f52', O); const mt = (x, b, h, c, zz, sn) => { Q(K, [x - b, y0 + 0.3, zz], [x + b, y0 + 0.3, zz], [x, y0 + 0.3 + h, zz], [x, y0 + 0.3 + h, zz], [0, 0, -1], c, O); if (sn) Q(K, [x - b * 0.3, y0 + 0.3 + h * 0.7, zz - 0.004], [x + b * 0.3, y0 + 0.3 + h * 0.7, zz - 0.004], [x, y0 + 0.3 + h, zz - 0.004], [x, y0 + 0.3 + h, zz - 0.004], [0, 0, -1], '#ffffff', O); }; mt(-0.55, 0.78, 0.98, '#7f93ab', z - 0.005, 1); mt(0.5, 0.84, 1.12, '#6b8099', z - 0.01, 1); mt(0.0, 0.7, 0.55, '#5d7a6a', z - 0.016); for (let i = 0; i < 9; i++) mt(-1.2 + i * 0.3, 0.12, 0.05 + (i % 3) * 0.1, '#2f5a3a', z - 0.022);
       for (const x of [-W2, 0, W2]) geo.box(x - 0.05, y0 - 0.05, -0.2, x + 0.05, y1 + 0.02, -0.1, DK, S.wood); for (const y of [y0 - 0.05, 2.15, y1]) geo.box(-W2 - 0.05, y - 0.04, -0.2, W2 + 0.05, y + 0.05, -0.1, DK, S.wood); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) geo.box(s * (W2 + 0.12 + i * 0.12) - 0.06, y0 - 0.2, -0.24 - (i % 2) * 0.04, s * (W2 + 0.12 + i * 0.12) + 0.06, y1 + 0.14, -0.14, i % 2 ? RUST : shade(RUST, 1.18), S.fabric); geo.rod([-1.85, y1 + 0.16, -0.22], [1.85, y1 + 0.16, -0.22], 0.025, DK, S.wood, { seg: 5 }); K.light(0, -0.8, 1.5, 0.4); });

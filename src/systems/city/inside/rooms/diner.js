@@ -4,6 +4,7 @@ import { text, rr } from '../labels.js';
 import { stool, strip } from './food_parts.js';
 import { disc, ring } from './shapes_r1.js';
 import { booth, plate } from './shapes_sit.js';
+import { takeBox, paperBag, barBox } from './shapes_stock.js';
 
 const RED = '#b3231f', CREAM = '#efe6d4', STEEL = '#c3cad0';
 
@@ -44,6 +45,8 @@ export default {
       for (const x of [-2.45, 2.3]) { geo.box(x - 0.09, y, -0.1, x + 0.09, y + 0.15, 0.06, COL.chrome, S.chrome); geo.box(x - 0.06, y + 0.04, -0.106, x + 0.06, y + 0.12, -0.1, '#ffffff', S.plain, { skip: 'k' }); for (const [dx, c] of [[0.19, '#c81f1f'], [0.29, '#f0b81e']]) { geo.cyl(x + dx, y, -0.02, 0.035, 0.13, c, S.gloss, { seg: 7, caps: '' }); geo.cyl(x + dx, y + 0.13, -0.02, 0.035, 0.07, c, S.gloss, { seg: 7, r2: 0.008, caps: '' }); } }
       plate(K, -3.2, y, -0.12, '#c8702f', 0.14); plate(K, 1.72, y, -0.12, '#e0a94e', 0.14); geo.cyl(3.15, y, -0.12, 0.04, 0.1, '#ffffff', S.gloss, { seg: 8, top: '#3b2015' }); geo.cyl(-2.9, y, -0.12, 0.04, 0.1, '#ffffff', S.gloss, { seg: 8, top: '#3b2015' });
     });
+    // לקחת לדרך: ארוחה ארוזה, מארז מים וחטיפי אנרגיה (התפריט)
+    K.at(0, cz, 0, () => { const y = 1.09; takeBox(K, -0.88, y, -0.05, 0.3, 0.1, 0.22, '#c99a62', RED, '#e8a83a'); takeBox(K, -0.87, y + 0.1, -0.04, 0.29, 0.1, 0.21, '#c99a62', RED, '#6fa83a'); paperBag(K, -0.55, y, 0, 0.21, 0.27, '#d2ab74', RED); barBox(K, -0.2, y, -0.1, 0.34); K.row('@water6', 1.02, 1.54, y, -0.1, { sc: 0.95 }); });
     // ---- הקיר האחורי: משטח נירוסטה, מכונת קפה ענקית, תרמוסים, שלט, תפריט, רמזור
     K.back(0, () => { geo.box(-4.6, 0, -0.62, 4.6, 0.9, 0, STEEL, S.metal); geo.box(-4.64, 0.9, -0.66, 4.64, 0.95, 0, COL.chrome, S.chrome); K.solid(-4.6, -0.64, 4.6, 0, 1); for (let i = 0; i < 6; i++) geo.box(-4.4 + i * 1.5, 0.74, -0.65, -3.4 + i * 1.5, 0.77, -0.62, '#5a6167', S.metal, { skip: 'k' }); });
     K.back(2.05, () => { // המכונה: שני דוודים, לוח אדום, שעון לחץ, ידיות וקנקנים
