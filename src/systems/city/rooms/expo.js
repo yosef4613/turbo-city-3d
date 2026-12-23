@@ -5,7 +5,7 @@
 // תקציב: הרכבים והמכונות נכתבים בחומר של החדר (בלי שיידר חדש). שמונה רכבי התצוגה — רשת אחת; רכב קרוב/נבחן — רשת מלאה במקומו;
 // כל החלקים הנעים של המכונות — ארבע רשתות מופעים; שלט התערוכה ועמודי המפרט (מתחלפים עם היום) — אטלס אחד משלהם.
 import * as THREE from 'three';
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import { RoomGeo } from './kit_geo.js';
 import { expMat } from './kit_signs.js';
 import * as D from './expo_data.js';
@@ -252,7 +252,7 @@ const LAMPS = [
   ...[15, 24.6, 33.4, 41].map((z) => lamp(32.4, z, { power: 0.95, range: 4.6 })),
   lamp(-12, 51, { power: 0.8, range: 5 }), lamp(0, 53, { power: 1, range: 6 }), lamp(12, 51, { power: 0.8, range: 5 }), lamp(20, 53, { power: 0.8, range: 4 }),
 ];
-const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 0.78, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
+const STYLE = { hall: { style: 'lobby', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 3.2, rail: TRIM, base: BASE, ceil: CEIL, light: 1.05, lamps: LAMPS, windows: [{ side: 'w', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'w', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'w', a: 43, b: 53, y0: 7, y1: 10.2 }, { side: 'e', a: 3, b: 13, y0: 7, y1: 10.2 }, { side: 'e', a: 23, b: 33, y0: 7, y1: 10.2 }, { side: 'e', a: 43, b: 53, y0: 7, y1: 10.2 }] } };
 
 /* ===================== חלקים נעים: ארבע רשתות מופעים בחומר של החדר ===================== */
 function unit(draw) { const g = new RoomGeo(600); g.room('*'); g.at(0, 0, 0, 0); draw(g); return g.build().geo; }

@@ -1,7 +1,7 @@
 // ארכיון העירייה מבפנים (מכונה 63) — על ערכת החדרים. התוכנית: archive_data.js, המצבים: archive_logic.js, הציורים: archive_art.js.
 // קומה 0 = המרתף (‎-3.6), קומה 1 = הכניסה. ההמרה לצירי הערכה — civic_build.js.
 // למשימות: rooms().onEnter('archive', (R) => { R.command('m11_begin'); R.anchor('shelf_ships') … }). האירועים: rooms:action {building:'archive', id}.
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import * as D from './archive_data.js';
 import * as L from './archive_logic.js';
 import * as Art from './archive_art.js';
@@ -137,16 +137,16 @@ const ST = { x0: -D.STAIR.x1, x1: -D.STAIR.x0 }, HOLE = [-16, -16, ST.x1, -12.2]
 const storeys = toStoreys(DATA, {
   levels: [{ id: 'cellar', y: BASE, h: 3.3 }, { id: 'g', y: 0, h: 5.2 }],
   style: {
-    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.9, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
-    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 0.82, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
-    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.92, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
-    stairs: { style: 'wood', floor: STONE, wall: CELL, dado: null, base: STONED, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ ...hang(11.6, 14, 3), power: 0.9 }], floorHole: HOLE, link: ['foot', 'cellar_e'] },
+    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.19, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
+    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 1.08, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
+    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.21, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
+    stairs: { style: 'wood', floor: STONE, wall: CELL, dado: null, base: STONED, ceil: m('plaster', '#cfc3a6'), light: 1.32, lamps: [{ ...hang(11.6, 14, 3), power: 0.9 }], floorHole: HOLE, link: ['foot', 'cellar_e'] },
   },
   door: { entry: { kind: 'double', color: '#8a5c36', h: 2.9 }, maps: { frame: true, frameM: OAKD }, stairs: { frame: true, frameM: OAKD }, arch: { frame: true, frameM: OAKD } },
   extraRooms: [
-    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.88, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
-    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.8, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
-    { level: 'cellar', id: 'foot', name: 'תחתית המדרגות', r: [-16, -16.2, -8, -12.2], h: 3.6, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ x: -11.6, z: -14, w: 0.3, d: 0.3, power: 1, range: 3, hide: true }], ceilHole: HOLE, link: ['stairs', 'stacks'] },
+    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 1.16, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
+    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 1.06, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
+    { level: 'cellar', id: 'foot', name: 'תחתית המדרגות', r: [-16, -16.2, -8, -12.2], h: 3.6, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('plaster', '#cfc3a6'), light: 1.32, lamps: [{ x: -11.6, z: -14, w: 0.3, d: 0.3, power: 1, range: 3, hide: true }], ceilHole: HOLE, link: ['stairs', 'stacks'] },
   ],
   extraDoors: [{ level: 'cellar', at: [-7.6, -20.1], w: 5.2, kind: 'open', h: 2.75 }, { level: 'cellar', at: [-15.15, -16.2], w: 1.5, kind: 'open', h: 2.3 }],
   stairs: [{ level: 'cellar', r: [ST.x0, -16, ST.x1, -12.4], dir: 'e', rise: 3.6, room: 'foot' }],
