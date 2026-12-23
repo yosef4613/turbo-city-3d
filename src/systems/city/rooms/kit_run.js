@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { normalize, buildStorey } from './kit.js';
 import { atlas, buildingUniforms, createRoomMaterial, createGlassMaterial, m } from './kit_mat.js';
 import { RoomGeo } from './kit_geo.js';
+import { viewUniforms } from './kit_view.js';
 import { createSigns, createScreens } from './kit_signs.js';
 import { createWalker, createNav, createSight } from './kit_walk.js';
 import { createPeople, warmLooks } from './kit_people.js';
@@ -32,7 +33,7 @@ export async function prepareBuilding({ ctx, B, quality, pause }) {
     const b = await buildStorey(B, S, signs, pause);
     const g = new THREE.Group(); g.name = 'storey-' + S.id;
     const inner = new THREE.Group(); inner.position.y = S.y; g.add(inner);
-    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon } };
+    const US = { uLight: { value: b.light.tex }, uLRect: { value: b.light.rect }, uStorey: { value: new THREE.Vector2(S.y, S.h) }, uHor: { value: S.horizon }, ...viewUniforms() };
     const mat = createRoomMaterial(U, US), main = new THREE.Mesh(b.main.geo, mat); main.name = 'rooms-main-' + S.id; main.frustumCulled = false; inner.add(main);
     ST.push({ S, b, g, inner, mat, main, US, leaves: [], props: [] }); root.add(g); await pause();
   }

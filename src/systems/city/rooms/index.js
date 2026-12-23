@@ -3,6 +3,8 @@
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
+import { createViews } from './kit_view.js';
+import { forceLevel } from './biz_props.js';
 
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
 const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
@@ -16,7 +18,7 @@ export function withRooms(lm, { world, env, ctx }) {
   for (const f in PLACES) {
     try {
       const def = PLACES[f].default, list = typeof def === 'function' ? def(help) : def;
-      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } } places.push(p); mem[p.id] = mem[p.id] || {}; }
+      for (const p of [].concat(list || [])) { if (!p || !p.doors || !p.doors.length) continue; p.ctx = ctx; p.file = './' + (p.file || p.id) + '.js'; if (!MODS[p.file]) { ctx.warn('חדרים: אין קובץ ' + p.file); continue; } for (const d of p.doors) { d.halfW = d.halfW || (d.pass || Math.max(1.3, Math.min((d.w || 4.4) * 0.54, 4.4))) / 2; if (d.draw !== false) { try { drawEntrance(env, p, d); } catch (e) { ctx.warn('חדרים — כניסה ' + p.id + ': ' + (e && e.message)); } } } places.push(p); mem[p.id] = mem[p.id] || {}; }
     } catch (e) { ctx.warn('חדרים: ' + f + ' — ' + (e && e.message)); }
   }
 
@@ -27,9 +29,9 @@ export function withRooms(lm, { world, env, ctx }) {
   const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !SYNC ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
   function prepare(pl) {
     const quality = call('render', 'quality') === 'low' ? 'low' : 'high';
-    if (made && made.id === pl.id && made.quality === quality) return made;
+    const variant = pl.variant ? String(pl.variant()) : ''; if (made && made.id === pl.id && made.quality === quality && made.variant === variant) return made;
     if (made) { const old = made; old.dead = true; old.p.then((w) => w && w.dispose()).catch(() => {}); }
-    const m = (made = { id: pl.id, quality, fast: false, W: null, dead: false, p: null });
+    const m = (made = { id: pl.id, quality, variant, fast: false, W: null, dead: false, p: null });
     m.p = (async () => {
       const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]), quick = run.slicer(16); let t = performance.now();
       const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 6) { await breathe(); t = performance.now(); } };
@@ -66,8 +68,8 @@ export function withRooms(lm, { world, env, ctx }) {
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0); call('player', 'setControlEnabled', false);
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
     try {
-      await new Promise((r) => setTimeout(r, 150)); call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
-      const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]);
+      await new Promise((r) => setTimeout(r, 150)); const shot = pl.views ? await VIEWS.shoot(pl).catch((e) => { ctx.warn('חדרים — הנוף: ' + (e && e.message)); return null; }) : null; call('render', 'setInterior', 8); // מאחורי ההחשכה מפסיקים לצייר את העיר: כל הזמן הולך לבנייה (kit_run.js: ROOMS_LAYER)
+      const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]); VIEWS.apply(W, shot);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
       T.step(1 / 60); T.frame(1 / 60); ov.close(); { const q = outAt(); if (q) { anchorP.x = q.x; anchorP.z = q.z; } }
@@ -109,9 +111,10 @@ export function withRooms(lm, { world, env, ctx }) {
     for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
     if (leaves) leaves.update(p.x, p.z, held);
   }
+  const viewHooks = [], VIEWS = createViews(ctx, (f) => viewHooks.push(f));
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
   lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
-  lm.frame = function (...a) { if (pf) pf.apply(lm, a); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
+  lm.frame = function (...a) { if (pf) pf.apply(lm, a); for (const f of viewHooks) f(); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
   ctx.on('job:patient-delivered', () => { if (mem.hospital) mem.hospital.delivered = (mem.hospital.delivered || 0) + 1; });
@@ -135,7 +138,7 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
-    R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    views: () => VIEWS, bizLevel: forceLevel, R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
