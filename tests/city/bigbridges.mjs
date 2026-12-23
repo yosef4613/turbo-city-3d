@@ -259,8 +259,10 @@ if (needBrowser) {
         window.board(vid);
         V.teleport(vid, { x: TB.x - 2.7, z: TB.hingeN - 210, heading: Math.PI }); T.stepOnly(30); Po.setWanted(3, 'test'); T.stepOnly(240);
         const j = { ok: b.request('jump', { ang: 0.35 }), mode: P.mode(), pz: P.position().z, ang: 0, police: 0, path: [] };
-        T.stepOnly(200); T.input.hold('up');
-        for (let i = 0; i < 260; i++) { T.stepOnly(6); const g = V.get(vid); if (i % 8 === 0 && j.path.length < 24) j.path.push([+g.x.toFixed(0), +g.y.toFixed(0), +g.z.toFixed(0), +b.info().angle.toFixed(2)]); if (g.z > TB.hingeN - 1 && g.z < TB.hingeS + 1) j.ang = Math.max(j.ang, b.info().angle); if (g.z > TB.hingeS + 25) { j.over = true; T.input.release('up'); } if (g.y < 2) { j.fell = true; break; }
+        // המסלול של הקפיצה עצמה פנוי (ניידת או רכב שעומדים לפניו הם מפגש אקראי); מאחור ומהצדדים — הכול נשאר
+        const clear = () => { const g = V.get(vid); for (const v of V.list()) if (v.id !== vid && Math.abs(v.x - TB.x) < 12 && v.z > g.z + 6 && v.z < TB.stopS + 60) V.despawn(v.id); };
+        T.stepOnly(200); clear(); T.input.hold('up');
+        for (let i = 0; i < 260; i++) { if (i % 5 === 0 && !j.over) clear(); T.stepOnly(6); const g = V.get(vid); if (i % 8 === 0 && j.path.length < 24) j.path.push([+g.x.toFixed(0), +g.y.toFixed(0), +g.z.toFixed(0), +b.info().angle.toFixed(2)]); if (g.z > TB.hingeN - 1 && g.z < TB.hingeS + 1) j.ang = Math.max(j.ang, b.info().angle); if (g.z > TB.hingeS + 25) { j.over = true; T.input.release('up'); } if (g.y < 2) { j.fell = true; break; }
           for (const v of V.list()) if (/police/.test(v.type) && Math.abs(v.x - TB.x) < 12 && v.z > TB.hingeN + 3 && v.z < TB.hingeS - 3) j.police++; if (j.over && g.z > TB.stopS + 5 && i > 200) break; }
         T.input.clear(); j.state = b.info().state; j.after = b.info().angle; j.cops = V.list().filter((v) => /police/.test(v.type)).map((v) => [+v.x.toFixed(0), +v.y.toFixed(0), +v.z.toFixed(0)]);
         out.jump = j; Po.setWanted(0); T.api('traffic').setDensity(1);
