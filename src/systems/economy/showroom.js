@@ -105,7 +105,8 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     // growth (מוסך טורבו גדל): המוסך עבר — הבמה נמצאת מחדש ליד ה-POI החדש
     reset() { stage = null; },
     // מקום חניה מס' i לרכב קנוי: שורה לצד הבמה
-    parkingPose(i) {
+    // מקום תפוס ברכב אחר — מדלגים (קודם רכב שנקנה נוצר בתוך הרכב שכבר עמד שם)
+    parkingPose(i, self) {
       const st = getStage();
       if (!st) return null;
       const side = st.heading + Math.PI / 2;
@@ -114,7 +115,7 @@ export function createShowroom(ctx, cfg, { call, fn }) {
         const off = 7 + Math.floor(k / 2) * 3.4;
         const sgn = k % 2 ? -1 : 1;
         const x = st.x + sx * off * sgn, z = st.z + sz * off * sgn;
-        if (free(x, z, 1.6)) return { x, z, heading: st.heading };
+        if (free(x, z, 1.6) && !call('vehicles', 'nearest', x, z, 3.2, (v) => v.id !== self)) return { x, z, heading: st.heading };
       }
       return { x: st.x + sx * 7, z: st.z + sz * 7, heading: st.heading };
     },

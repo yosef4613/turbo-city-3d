@@ -20,7 +20,7 @@ export function createLoading(root) {
       if (finished) return;
       const box = document.createElement('div');
       box.className = 'ld-logo';
-      box.style.cssText = 'width:min(640px,60vw);aspect-ratio:1536/1024;display:none';
+      box.style.cssText = 'width:min(640px,60vw,68vh);aspect-ratio:1536/1024;display:none';
       title.before(box);
       logo = L.mountLogo(box, { fps: () => 30, dpr: 1.25 });
       L.logoReady().then((d) => { if (d && !finished) { box.style.display = ''; title.style.display = 'none'; } });

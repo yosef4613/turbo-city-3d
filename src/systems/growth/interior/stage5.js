@@ -76,21 +76,24 @@ function workRoom(K, o) {
   slab(K, TX0, 22.2, TX1, TZ1, FL, '#d9dde1', false, CUR < 7 ? holeFor(CUR) : null);
 }
 
-export async function build(K, opt = {}) {
-  if (opt.place === 'showroom') return buildShowroom(K);
-  if (opt.place === 'fast') return buildFast(K);
-  return buildMain(K);
+export function* build(K, opt = {}) {
+  if (opt.place === 'showroom') return yield* buildShowroom(K);
+  if (opt.place === 'fast') return yield* buildFast(K);
+  return yield* buildMain(K);
 }
 
 // ====================== המטה: האולם + המגדל ======================
-function buildMain(K) {
+// yield (נשימה) — רק בין קומות, אחרי done(): ‏DY ו-CUR משותפים לכל הקובץ, ובזמן הנשימה יכול להיבנות מקום אחר
+function* buildMain(K) {
   K.outside(25, -14, 170);
-  K.level(100); buildHall(K, true); K.level(0);   // האולם ברמת ציור משלו — מצויר רק כשההולך בקומה 0 ליד האולם
+  K.level(100); yield* buildHall(K, true); K.level(0); yield;   // האולם ברמת ציור משלו — מצויר רק כשההולך בקומה 0 ליד האולם
   const acts = [];
   linkCorridor(K);
   { const done = scope(K, 0, true); lobby(K, acts); done(); }
-  for (let n = 1; n <= 7; n++) { const done = scope(K, n); coreFloor(K, n, acts); floors[n](K, acts); done(); }
+  yield;
+  for (let n = 1; n <= 7; n++) { let done = scope(K, n); coreFloor(K, n, acts); done(); yield; done = scope(K, n); floors[n](K, acts); done(); yield; }
   { const done = scope(K, 8); roof(K, acts); done(); }
+  yield;
   K.level(0);
   // מצויר רק הקומה הנוכחית (ובזמן מדרגות — גם הסמוכה); הקרקע (האולם והלובי) — רק כשההולך בקומה 0
   K.onWalk = (st) => { const lo = Math.floor((st.y + 0.02) / FL), mid = ((st.y + 0.02) % FL) > 0.1; K.showLevels((n) => (n === 100 ? lo === 0 && st.x < 52 : n === 0 ? lo === 0 && st.x > 30 : n === lo || (mid && n === lo + 1))); };
@@ -151,7 +154,6 @@ function lobby(K, acts) {
   K.lamp(60, FL - 0.06, 14, 3.2, 0.3, '#fff6df', 12, 18); K.lamp(76, FL - 0.06, 14, 3.2, 0.3, '#fff6df', 12, 18); K.lamp(56, FL - 0.06, 22, 2, 0.3, '#fff2d8', 0, 12);
   acts.push({ id: 'reception5', y: 0, x: 72, z: 18.6, r: 2.4, text: 'דלפק הקבלה — אפליקציית המוסך', run: ({ call }) => { call('ui', 'openPhone', 'garage'); return null; } });
   acts.push({ id: 'map5', y: 0, x: 83.6, z: 16, r: 3.4, text: 'מפת העיר הענקית', run: () => 'מפת העיר: הצי של טורבו מסומן בנקודות צהובות — המוסך, תחנת החילוץ והמטה.' });
-  acts.push({ id: 'exit5', y: 0, x: 66, z: 6.6, r: 2.4, text: 'לצאת מהמטה', run: ({ call }) => { const I = call('growth', 'interior'); if (I && I.exit) I.exit(); return null; } });
   K.part('lobby');
 }
 
@@ -400,7 +402,7 @@ function roof(K, acts) {
 }
 
 // ====================== אולם תצוגה (x -18..18, z 0..24, גובה 7) ======================
-function buildShowroom(K) {
+function* buildShowroom(K) {
   K.outside(0, -10, 150);
   const X0 = -18, X1 = 18, Z1 = 24, H = 7;
   K.room(X0, 0, X1, Z1, H, { wall: '#eef0f2', floor: '#dcdad2', ceil: '#e8e8e4', doors: [{ side: 'front', a: -2, b: 2, h: 3.0 }] });
@@ -415,11 +417,13 @@ function buildShowroom(K) {
     for (let k = 0; k < 28; k++) K.box(cx + Math.cos(k * 0.2244) * 4.45, 0.36, cz + Math.sin(k * 0.2244) * 4.45, 0.18, 0.18, 0.05, k % 2 ? C.yel : C.turbo, { glow: true });
     for (let k = 0; k < 28; k++) K.box(cx + Math.cos(k * 0.2244) * 7.0, H - 0.5, cz + Math.sin(k * 0.2244) * 7.0, 0.3, 0.3, 0.06, '#fff6df', { glow: true });
     K.sign(0, 0.0, cz + 5.0, 2.4, 0.6, K.text('השביט · דגל הצי', { bg: '#0a141d', fg: C.yel, frame: C.turbo }), FACE.door, [0.6, 0.7], 256); }
+  yield;
   // רכבי הדגל על במות נמוכות עם שלטי דגם: טריז, ספורט, גרר, אמבולנס
   const plinth = (x, z, yaw, car, color, nm, sp, o = {}) => { K.cyl(x, 0, z, 3.2, 3.2, 0.2, 20, '#2a2d30', { solid: false }); K.cyl(x, 0.2, z, 3.0, 3.0, 0.03, 20, '#e9e3d6'); const m = new THREE.Mesh(carGeo(color, o), carMat()); m.position.set(x, 0.23, z); m.rotation.y = yaw; K.moving(m, () => {}); K.col.box(x, z, 1.2, 2.5);
     K.sign(x, 0.2, z - 3.3, 1.9, 0.5, K.text(nm + '\n' + sp, { bg: '#0a141d', fg: C.yel, fg2: '#eaf2f8', frame: C.turbo }), FACE.door, [0.5, 0.6], 256); };
   plinth(-12, 6, 0.7, 'wedge', '#f5b700', 'הטריז', 'מהיר ומרוץ', { sport: true }); plinth(12, 6, -0.7, 'sport', '#15181c', 'הספורט', '375 כוחות סוס', { sport: true });
   plinth(-12, 18, 2.4, 'tow', '#f5b700', 'גרר טורבו', 'פלטה וכבל', { kind: 'tow' }); plinth(12, 18, 3.9, 'amb', '#f1f1ee', 'אמבולנס טורבו', 'חירום', { kind: 'van', siren: true, stripe: C.turbo });
+  yield;
   // קיר לוגו, מסך מפרטים, דלפק מכירות, ספה, עצים
   K.sign(0, 2.6, Z1 - 0.06, 16, 3.4, (g, w, h) => { g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h); g.fillStyle = C.turbo; g.fillRect(0, h * 0.86, w, h * 0.14); g.fillStyle = C.yel; g.fillRect(0, h * 0.82, w, h * 0.04); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.yel; g.font = `900 ${h * 0.55}px Arial`; g.fillText('טורבו', w / 2, h * 0.42); g.fillStyle = '#eaf2f8'; g.font = `700 ${h * 0.11}px Arial`; g.fillText('אולם התצוגה של צוות טורבו', w / 2, h * 0.7); }, FACE.door, [0.9, 1.0], 1024);
   counter(K, 12, 22, 4.2, 1.0, 0, C.navy, '#e9e3d6', 1.05); K.person(12, 20.8, Math.PI, '#14284a'); K.sign(12, 1.15, 21.45, 2.6, 0.5, K.text('מכירות — טורבו', { bg: '#0a141d', frame: C.yel }), FACE.door, [0.6, 0.7], 256);
@@ -436,7 +440,7 @@ function buildShowroom(K) {
 }
 
 // ====================== אולם שירות מהיר: תאים 9–13 (x -21..21, z 0..20.5) ======================
-function buildFast(K) {
+function* buildFast(K) {
   K.outside(0, -10, 150);
   const X0 = -21, X1 = 21, Z1 = 20.5, H = 6.0, bw = 8.4, NM = ['החלפת שמן', 'מצברים ופנסים', 'בלמים', 'מזגן ושמשות', 'ניקוי ופינוק'];
   const gates = NM.map((_, i) => ({ side: 'front', a: X0 + bw * (i + 0.5) - 2.6, b: X0 + bw * (i + 0.5) + 2.6, h: 4.4 }));
@@ -458,6 +462,7 @@ function buildFast(K) {
   });
   for (const x of [X0 + bw, X0 + bw * 2, X0 + bw * 3, X0 + bw * 4]) pillar(K, x, 3.4, 5.4);
   K.toolWall(-9, 1.2, Z1 - 0.06, 6, 1.8, FACE.door); K.toolWall(9, 1.2, Z1 - 0.06, 6, 1.8, FACE.door); K.bench(0, Z1 - 0.6, 4.2, 0); compressor(K, X0 + 0.7, Z1 - 1.0); K.shelf(X1 - 0.5, 15, 5, 0.6, 2.4, 4, Math.PI / 2); K.tires(X1 - 1.4, 5, 5);
+  yield;
   // דלפק קטן בכניסה עם לוח שירות: 15 דקות
   counter(K, 20.2, 6.0, 3.6, 0.8, Math.PI / 2, C.navy, '#e9e3d6', 1.0); K.person(19.0, 6.0, -Math.PI / 2, '#14284a'); K.sign(-17.5, 1.0, Z1 - 0.06, 4.8, 2.6, (g, w, h) => { g.fillStyle = '#0a141d'; g.fillRect(0, 0, w, h); g.fillStyle = C.turbo; g.fillRect(0, 0, w, h * 0.14); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `800 ${h * 0.1}px Arial`; g.fillText('שירות מהיר — 15 דקות', w / 2, h * 0.075); g.textAlign = 'right'; g.font = `700 ${h * 0.085}px Arial`; NM.forEach((n, i) => { g.fillStyle = i % 2 ? '#9fd3ea' : C.yel; g.fillText(`תא ${9 + i} · ${n}`, w * 0.94, h * (0.28 + i * 0.14)); }); }, FACE.door, [0.5, 0.6], 512);
   for (let i = 0; i < 5; i++) K.box(X0 + bw * (i + 0.5), H - 0.26, 9, 3.2, 9, 0.03, '#d6efff', { glow: true });

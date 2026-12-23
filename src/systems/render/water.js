@@ -5,7 +5,7 @@
 //   מטקסטורה שנוצרת בקוד (סכום גלי סינוס שלמים — מתאחה בלי תפרים).
 // - צבע: רדוד → אמצע → עמוק (PLAN 15.1), פרנל, השתקפות השמיים (אותו צבע אופק של הערפל), ניצוצות השמש/הירח,
 //   קצף בחוף ובפסגות בסערה, טיפות גשם. הערפל של הסצנה חל גם כאן (atmo.js).
-// - השתקפות (סבב 4): ב-medium/high — מישורית, מצוירת מתוך onBeforeRender של המים (בלי צלליות, בלי מעבר post נוסף;
+// - השתקפות (סבב 4): ב-medium/high — מישורית, מצוירת לפני הציור הראשי (scene.onBeforeRender; בלי צלליות, בלי מעבר post נוסף;
 //   עיוות לפי הנורמלים → "פסי אור" ארוכים בלילה). רק כשיש מים קרובים בכיוון המבט, ורק מה שיכול להשתקף במים
 //   שבתמונה (פירוט ב-createWater): high — כמעט הכול, חצי רזולוציה, כל פריים; medium ו-GPU משולב (HD 620) — זולה:
 //   שמיים, בניינים וציוני דרך גדולים, שליש/רבע רזולוציה, כל פריים שני/שלישי.
@@ -181,15 +181,17 @@ export function makeNormalTexture(n = 256) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
+  t.anisotropy = 2; // r4-fast2x: היה 8 — עד 8 קריאות לכל אחת מ-7 הדגימות בפיקסל; גלים רחוקים ממילא ממוצעים
   t.needsUpdate = true;
   t.name = 'tc-water-normal';
   return t;
 }
 
 // ---------- הרשת: צפופה ליד המצלמה, דלילה עד האופק ----------
-export function makeGrid(n, inner = 360, outer = 14000) {
-  const idx = (u) => Math.sign(u) * (inner * Math.abs(u) + outer * Math.pow(Math.abs(u), 7));
+// r4-fast2x: ‏high ‏170×170 (היה 300×300): אותה צפיפות ליד המצלמה (2.4 מ'), ומשם מתרווח לפי דעיכת הגלים (נעלמים ב-140–420 מ').
+// במשולשים של פיקסל־שניים ליד האופק ה-MSAA מצליל כל פיקסל כמה פעמים — השיידר של המים היה עולה כמעט כפול.
+export function makeGrid(n, inner = n * 1.2, outer = 12500) {
+  const idx = (u) => { const a = Math.abs(u); return Math.sign(u) * (inner * a + 900 * a * a * a + outer * Math.pow(a, 9)); };
   const pos = new Float32Array((n + 1) * (n + 1) * 3);
   for (let j = 0, p = 0; j <= n; j++) {
     const z = idx((j / n) * 2 - 1);
@@ -486,7 +488,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     uReflMat: { value: new THREE.Matrix4() },
     uReflOn: { value: 0 },
     uCityLight: col(0xffb866),
-    uNight: { value: 0 }, // לפי בהירות השמיים בזנית (onBeforeRender) — אורות העיר נראים כשהשמיים כהים
+    uNight: { value: 0 }, // לפי בהירות השמיים בזנית (renderReflection) — אורות העיר נראים כשהשמיים כהים
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     ...atmoUniforms(),
   };
@@ -499,8 +501,8 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lights: false,
   });
   material.alphaToCoverage = true;
-  const sizes = { high: 300, medium: 200, low: 128 };
-  let grid = makeGrid(sizes[quality] || 200);
+  const sizes = { high: 170, medium: 130, low: 100 };
+  let grid = makeGrid(sizes[quality] || 200), coarse = null;
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -726,8 +728,14 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     o.visible = false;
   }
 
+  // נקרא מ-scene.onBeforeRender של המצלמה הראשית (render/index.js): אחרי עדכון המטריצות ורמות הפירוט של הפריים, ולפני
+  // ש-three פותח את מצב הציור של הסצנה. לכן ההשתקפות והציור הראשי חולקים אותו מצב אורות (renderStates[0]), ואף חומר לא
+  // מחליף תוכנית ביניהם. קודם המעבר יצא מ-onBeforeRender של רשת המים — ציור מקונן עם מצב אורות שני: כל חומר מואר חישב
+  // מחדש פרמטרים ומפתח תוכנית פעמיים בכל מעבר (~170 ק"ב זבל לצעד ב-high).
   function renderReflection(renderer, scene, camera) {
     if (busy) return;
+    // המים לא מצוירים (מוסתרים, סצנה מוסתרת בקומפילציה המוקדמת, או מצב פנים — שכבה אחרת) — בלי השתקפות
+    if (!mesh.visible || !scene.visible || !camera.layers.test(mesh.layers)) return;
     const z = uniforms.uSkyZenith.value;
     const lum = z.r * 0.2126 + z.g * 0.7152 + z.b * 0.0722;
     uniforms.uNight.value = 1 - Math.min(1, Math.max(0, (lum - 0.004) / 0.05));
@@ -805,7 +813,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     hide(mesh);
     renderer.xr.enabled = false;
     renderer.shadowMap.autoUpdate = false;
-    // המטריצות בעולם כבר עודכנו בציור הראשי של הפריים הזה (המעבר מתבצע מתוכו) — בלי מעבר נוסף על כל הסצנה
+    // המטריצות בעולם כבר עודכנו בפריים הזה (scene.onBeforeRender רץ אחרי העדכון) — בלי מעבר נוסף על כל הסצנה
     scene.matrixWorldAutoUpdate = false;
     try {
       renderer.setRenderTarget(rt);
@@ -827,8 +835,6 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     RS.renders++;
     U.value = fresh ? 1 : Math.min(1, U.value + dt / FADE);
   }
-  mesh.onBeforeRender = renderReflection;
-
   function applyCfg() {
     reflCfg = pickCfg(curQ);
     RS.mode = reflCfg ? reflCfg.mode : 'off';
@@ -841,6 +847,14 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   const out = {
     mesh,
     uniforms,
+    renderReflection,
+    // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא
+    setSeen(on) {
+      if (!coarse) coarse = makeGrid(56);
+      const g = on ? grid.geometry : coarse.geometry;
+      if (mesh.geometry !== g) mesh.geometry = g;
+      if (!on) uniforms.uReflOn.value = 0;
+    },
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
       const n = sizes[q] || 200;
@@ -861,6 +875,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     refreshTextures() { baked.mask.needsUpdate = true; baked.flow.needsUpdate = true; normal.needsUpdate = true; },
     dispose() {
       grid.geometry.dispose();
+      if (coarse) coarse.geometry.dispose();
       material.dispose();
       baked.mask.dispose(); baked.flow.dispose(); normal.dispose();
       if (rt) { rt.dispose(); rt = null; }
