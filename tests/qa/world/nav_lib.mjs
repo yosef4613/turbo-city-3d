@@ -13,6 +13,7 @@ export async function drive({ view = [960, 540], quality = 'low', query = '' } =
       T.input.clear();
       P.setControlEnabled(true);
       const old = P.vehicle();
+      if (old && (V.spec(V.get(old).type) || {}).kind === 'boat') { V.despawn(old); T.stepOnly(2); } // מסירה בלב ים אי אפשר לצאת
       if (P.mode() === 'drive') { P.exit(); for (let i = 0; i < 20 && P.mode() === 'drive'; i++) T.stepOnly(10); T.stepOnly(80); }
       if (P.mode() === 'drive') return null;
       if (old) V.despawn(old);

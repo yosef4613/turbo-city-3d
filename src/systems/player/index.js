@@ -308,7 +308,8 @@ export default function createPlayer() {
       }
     }
     if (v && !land && !geo) geo = seatGeometry(V(), vid);
-    const alt = v && !land && geo && !doorFree(v, geo) ? altExit(v, geo) : null;
+    // (הרכב עצמו במים עמוקים — יוצאים לידו כרגיל, ו-rescue.js מחזיר ליבשה)
+    const alt = v && !land && geo && !env.water(v.x, v.z) && !doorFree(v, geo) ? altExit(v, geo) : null;
     V().setDriver(vid, 'none');
     if (alt) {
       state = 'foot';
