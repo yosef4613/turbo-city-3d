@@ -287,7 +287,7 @@ function build(k) {
   const A = {
     outside: W(9.4, 0, 0, west), door: W(4.6, 0, 0, west), mech: W(-4.36, 1.25, 0, east), cell: W(-4.76, 1.66, -0.98, east), lever: W(-3.95, 1.6, 2.35, east),
     lamp: W(-2.7, 2.35, 1.5, east), window: W(Math.cos(WIN.a) * (R - 0.3), 1.6, Math.sin(WIN.a) * (R - 0.3), Math.atan2(-Math.cos(WIN.a), Math.sin(WIN.a))),
-    standYosef: W(-3.3, 0, -0.55, west), standShabtai: W(-2.75, 0, 1.0, west), standLever: W(-3.15, 0, 2.2, west), standWindow: W(Math.cos(WIN.a) * 4.35, 0, Math.sin(WIN.a) * 4.35, Math.atan2(Math.cos(WIN.a), -Math.sin(WIN.a))),
+    standYosef: W(-3.3, 0, -0.55, west), standShabtai: W(-2.75, 0, 1.0, west), standLever: W(-3.15, 0, 2.2, west), standWindow: W(Math.cos(WIN.a) * 3.5, 0, Math.sin(WIN.a) * 3.5, Math.atan2(Math.cos(WIN.a), -Math.sin(WIN.a))),
   };
   const sh = (a, b, fov) => ({ x: TOWER.x + a[0], y: F + a[1], z: TOWER.z + a[2], lx: TOWER.x + b[0], ly: F + b[1], lz: TOWER.z + b[2], fov });
   const SHOTS = {

@@ -253,7 +253,7 @@ const road = (k) => {
 // ---------- m24.s2: בתוך המגדלור ----------
 const GCAR = { x: 273, z: 2140 };
 const tower = (k) => {
-  let L, gid = null, s3 = false, s4 = false, cellK = 0, open = false, hl = 0, hlT = 0;
+  let L, gid = null, s3 = false, s4 = false, cellK = 0, open = false, hl = 0, hlT = 0, hold = 0;
   const lines = (...ids) => pick(k.s, ...ids);
   const near = () => dist(k.pos(), L.A.standYosef) <= 1.7;
   function look() {
@@ -271,7 +271,7 @@ const tower = (k) => {
   }
   // הפנסים של גדעון: קודם האור בחלון, ואז המכונית עצמה בחוץ, עם המגדלור מאחוריה
   function lights() {
-    face(k, L.A.standWindow); hlT = 1; k.cam({ ...L.shot('window'), ...HOLD });
+    face(k, L.A.standWindow); hlT = 1; hold = k.t + 5.8; k.cam({ ...L.shot('window'), ...HOLD });
     k.after(2.6, () => {
       const v = gid && k.vehicle(gid); if (!v || k.st.phase !== 'look') return;
       k.V.setLights(gid, true);
@@ -279,7 +279,12 @@ const tower = (k) => {
       k.cam({ x, y: k.ground(x, z) + 1.5, z, lx: v.x, ly: k.ground(v.x, v.z) + 1.3, lz: v.z, fov: 54, ...HOLD });
     });
   }
-  function run() { k.cam(null); k.lock(false); hlT = 0; phase(k, 'run'); k.warn('גדעון בורח — רוץ לג׳יפ!'); }
+  // הצילום של הפנסים תמיד נראה עד הסוף, גם כשהדיבור קצר
+  function run() {
+    if (!hlT) lights();
+    if (k.t < hold) { k.after(hold - k.t + 0.05, run); return; }
+    k.cam(null); k.lock(false); hlT = 0; phase(k, 'run'); k.warn('גדעון בורח — רוץ לג׳יפ!');
+  }
   return {
     enter() {
       night(k); L = lighthouseRoom(k); L.gear(true); L.lamp(true); L.prints(true); L.cell(0);
