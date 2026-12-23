@@ -117,22 +117,27 @@ export function createOcclusion({ H }) {
       c.ok = true;
       for (let i = 0; i <= n && c.ok; i++) { const t = i / n; if (H(ax + (bx - ax) * t, az + (bz - az) * t) < c.lo - 0.05) c.ok = false; }
     }
-    let polys = [];
-    for (let round = 0; round < 4; round++) {
-      const next = rings(cand.filter((c) => c.ok && !c.ringed));
+    let wait = cand.filter((c) => !c.ok);
+    for (let round = 0; round < 4 && wait.length; round++) {
+      // רק הטבעות החדשות של הסבב, לפי משבצות של 32 מ' (זמן טעינה)
+      const next = rings(cand.filter((c) => c.ok && !c.ringed)), by = new Map();
       if (!next.length) break;
-      polys = polys.concat(next);
+      const at32 = (x, z) => Math.floor(x / 32) * 4096 + Math.floor(z / 32);
+      for (const p of next) for (let x = Math.floor((p.x0 - 1) / 32); x <= Math.floor((p.x1 + 1) / 32); x++) for (let z = Math.floor((p.z0 - 1) / 32); z <= Math.floor((p.z1 + 1) / 32); z++) {
+        const k = x * 4096 + z, l = by.get(k);
+        if (l) l.push(p); else by.set(k, [p]);
+      }
       let any = false;
-      for (const c of cand) {
-        if (c.ok) continue;
-        const { ax, az, bx, bz } = c.a;
-        for (const p of polys) {
+      for (const c of wait) {
+        const { ax, az, bx, bz } = c.a, polys = by.get(at32(ax, az));
+        if (polys) for (const p of polys) {
           if (p.top < c.lo - 0.05 || p.lo > c.lo || ax < p.x0 - 1 || ax > p.x1 + 1 || az < p.z0 - 1 || az > p.z1 + 1) continue;
           const q = (x, z) => inPoly(x + (p.cx - x) * 0.02, z + (p.cz - z) * 0.02, p.R);
           if (q(ax, az) && q(bx, bz) && q((ax + bx) / 2, (az + bz) / 2)) { c.ok = true; any = true; break; }
         }
       }
       if (!any) break;
+      wait = wait.filter((c) => !c.ok);
     }
     for (const c of cand) if (c.ok) S.push([c.a.ax, c.a.az, c.a.bx, c.a.bz, c.a.nx, c.a.nz, c.hi - 0.05]);
   }
