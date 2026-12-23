@@ -155,6 +155,8 @@ function act(M, s, E, action, p) {
   if (HIST.length > 300) HIST.shift();
   E.emit('mission:action', e);
 }
+// פעולה שבמה (stage.js) עשתה בעצמה — נרשמת כמו כל פעולה אמיתית (m23: הרופא מקבל את הצידנית)
+export function logAction(M, s, E, action, kind) { act(M, s, E, action, kind ? { kind } : null); }
 // מצב לבדיקות (missions.realState())
 export function realState(E) {
   const c = CUR;
