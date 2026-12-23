@@ -47,7 +47,7 @@
     async cable() { toFoot(); T.setTime(12); const c = A('city').cablecar(); const d = c.stations().top.door; P().teleport(d.x, d.z, d.heading); steps(5); for (let i = 0; i < 200 && !c.riding(); i++) { c.advance(1); c.board('top'); } steps(600); return c.state().mode; },
     chase() { toCar('sport', poi('city_hall')); A('police').setEnabled(true); A('police').setWanted(3, 'test'); T.input.hold('up'); steps(300); T.input.clear(); return A('police').wanted(); },
     bust() { toFoot(poi('city_square')); A('police').setEnabled(true); A('police').setWanted(2, 'test'); let n = 0; while (!T.state().police.releasing && n < 5400) { steps(10); n += 10; } return T.state().police.releasing; },
-    call() { toFoot(poi('city_square')); A('ui').subtitle('rivi', 'בדיקה של שיחה', 60000); steps(20); return T.state().ui.call; },
+    call() { toFoot(poi('city_square')); A('ui').phoneMessage('zeev', 'בדיקה של שיחה', { app: 'call', ms: 60000, lineId: 'x1' }); steps(20); return T.state().ui.call; },
     async talk() { toFoot(); const N = A('npc'); const a = await reached('m01'); return a && a.type; },
     async mission() { const a = await reached('m05'); return a && a.id + ':' + a.index; },
     async missionMid() { const a = await reached('m05'); A('missions').advance && A('missions').advance(); steps(30); const b = A('missions').active(); return b && b.id + ':' + b.index; },
@@ -67,7 +67,7 @@
     const pr = M.progress();
     return {
       money: E.money(), up: E.upgrades(), cars: E.ownedVehicles().map((v) => v.id).sort(), biz: (E.businesses() || []).filter((b) => b.owned).map((b) => b.id).sort(),
-      jobs: Object.fromEntries(Object.entries(T.state().economy.jobs).map(([k, v]) => [k, v.xp])), done: pr.done.slice().sort(), chapter: pr.chapter, flags: pr.flags,
+      jobs: Object.fromEntries(Object.entries(T.state().economy.jobs).filter(([, v]) => v.xp).map(([k, v]) => [k, v.xp])), done: pr.done.slice().sort(), chapter: pr.chapter, flags: pr.flags,
       home: H ? [H.ext, H.int] : null, growth: A('growth').stage(), day: T.state().day,
     };
   }
@@ -77,8 +77,8 @@
     const ins = {};
     for (const [k, f] of Object.entries({ home: () => A('home').inside(), mall: () => A('city').mall().inside(), terminal: () => A('city').terminal().inside(), sky: () => A('city').skytower().inside(), garage: () => A('growth').interior().inside(), cable: () => A('city').cablecar().riding() })) { try { if (f()) ins[k] = 1; } catch { /* */ } }
     return {
-      mode: P().mode(), type: vv ? vv.type : null, x: Math.round(p.x), z: Math.round(p.z), dy: Math.round((p.y - g) * 10) / 10, water: W().isWater(p.x, p.z) && W().heightAt(p.x, p.z) < -0.5,
-      upY: vv ? Math.round((vv.upY ?? 1) * 100) / 100 : null, dmg: vv ? vv.damage : null, ctl: P().controlEnabled(), hidden: !!P().hidden(), inside: Object.keys(ins), core: A('core').mode(),
+      mode: P().mode(), type: vv ? vv.type : null, x: Math.round(p.x), z: Math.round(p.z), dy: Math.round((p.y - (W().isWater(p.x, p.z) ? Math.max(g, W().waterLevel() || 0) : g)) * 10) / 10, water: W().isWater(p.x, p.z) && W().heightAt(p.x, p.z) < -0.5,
+      upY: vv ? Math.round((vv.upY ?? 1) * 100) / 100 : null, dmg: vv ? vv.damage : null, ctl: P().controlEnabled(), hidden: !!(P().hidden && P().hidden()), inside: Object.keys(ins), core: A('core').mode(),
       wanted: A('police').wanted(), releasing: s.police.releasing, act: s.missions.active ? s.missions.active.id + ':' + s.missions.active.index : null, retry: s.missions.retry, call: s.ui.call,
       faded: A('ui').faded ? A('ui').faded() : null, preview: s.economy.preview ? s.economy.preview.kind : null, cam: P().cameraMode(), tod: s.tod, choice: !!document.querySelector('.choice.on, .choice-box.on'),
       units: s.police.total, veh: s.vehicles.count,

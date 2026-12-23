@@ -1304,7 +1304,7 @@ export function createEngine(ctx, story, acts) {
     // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
     if (M) abort(true);
     dropRetry(); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
-    comms.cancel('crew');
+    comms.reset();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();

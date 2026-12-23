@@ -15,11 +15,14 @@ await g.page.addScriptTag({ content: src });
 const cdp = await g.page.context().newCDPSession(g.page);
 const measure = async () => {
   await cdp.send('HeapProfiler.collectGarbage');
-  return g.ev(() => {
+  const heap = Math.round((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e5) / 10; // performance.memory מעוגל — לא מתאים לזליגה
+  return g.ev((heap) => {
     const T = __TC3D, R = T.api('render'), i = R.renderer().info; let n = 0; R.scene().traverse(() => n++);
-    return { t: Math.round(T.state().t), heap: Math.round(performance.memory.usedJSHeapSize / 1e5) / 10, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, obj: n, veh: T.api('vehicles').list().length, dom: document.querySelectorAll('*').length, lis: Object.values(T.listeners()).reduce((a, b) => a + b, 0), mk: T.api('ui').markers().length, idle: T.idle().pending, msg: T.state().ui.messages, money: T.api('economy').money() };
-  });
+    return { t: Math.round(T.state().t), heap, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, obj: n, veh: T.api('vehicles').list().length, dom: document.querySelectorAll('*').length, lis: Object.values(T.listeners()).reduce((a, b) => a + b, 0), mk: T.api('ui').markers().length, idle: T.idle().pending, msg: T.state().ui.messages, money: T.api('economy').money() };
+  }, heap);
 };
+// הציור עצמו (SwiftShader) רק אחת ל-90 פריימים — הקוד של הפריים רץ תמיד. כך דקה אמיתית = כמה וכמה דקות משחק
+await g.ev(() => { const r = __TC3D.api('render').renderer(), f = r.render.bind(r); let k = 0; r.render = (...a) => { if (k++ % 90 === 0) f(...a); }; });
 // "נהג": גז לאורך הכביש, עם ניווט לכיוון הכביש הקרוב
 await g.ev(() => {
   const { T, A } = __S;

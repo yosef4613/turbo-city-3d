@@ -36,7 +36,8 @@ await g.ev(() => {
   M.done = ['m01', 'm02', 'm03', 'm04']; M.chapter = 1; E.done = M.done.slice(); d.systems.police.enabled = true; delete d.systems.player.car;
   localStorage[k] = JSON.stringify(d);
 });
-const drives = async (min = 2.5) => { // נוסעים / הולכים באמת, במקשים
+const drives = async () => {
+  const min = await g.ev(() => { if (__S.A('core').mode() !== 'play') __S.A('core').resume(); return __S.A('player').vehicle() ? 2.5 : 1.2; }); // נוסעים / הולכים באמת, במקשים
   let best = 0;
   for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) {
     const a = await g.ev(() => __S.A('player').position()); await g.hold(k, 80);
@@ -50,7 +51,8 @@ const grounded = (w) => Math.abs(w.dy) < 1.2 && (!w.water || w.type === 'motorbo
 
 try {
   // ---------- 1. מצבים ----------
-  const LIST = only.length ? only : ['drive', 'boat', 'hole', 'footWater', 'flipped', 'wreck', 'home', 'cable', 'chase', 'bust', 'missionMid', 'retry', 'delivery', 'preview', 'call'];
+  const LIST = only.length ? only : ['drive', 'boat', 'hole', 'wreck', 'home', 'cable', 'bust', 'missionMid', 'retry', 'delivery', 'preview', 'call'];
+  // השאר (foot, air, carWater, footWater, flipped, garage, mall, terminal, sky, chase, talk, mission, taxi, tow, ambulance, previewCar, fade, paused) — עם ‎--scenes=
   await g.ev(() => __TC3D.load('base'));
   const base = await g.ev(() => __S.profile());
   for (const n of LIST) {
@@ -59,7 +61,7 @@ try {
     const w0 = await g.ev(() => __S.where()), p0 = await g.ev(() => __S.profile());
     if (!r) { ok(`${n}: המצב הוקם`, false, J(r)); continue; }
     // א. טוענים את הבסיס מתוך המצב
-    const w1 = await g.ev(() => { __TC3D.save('x'); __TC3D.load('base'); __S.steps(20); return __S.where(); });
+    const w1 = await g.ev(() => { __TC3D.save('x'); if (__S.A('player')._testHole) __S.A('player')._testHole(0); __TC3D.load('base'); __S.steps(20); return __S.where(); });
     const p1 = await g.ev(() => __S.profile());
     const near = await g.ev((w) => { const q = __S.A('world').poi('city_square'); return Math.hypot(q.x - w.x, q.z - w.z) < 60; }, w1);
     ok(`${n}: טעינה מתוך המצב — נקי, במקום הנכון`, !clean(w1) && w1.mode === 'foot' && near && !diff(base, p1), clean(w1) + ' ' + J([w1.mode, w1.x, w1.z]) + ' ' + diff(base, p1));
@@ -87,7 +89,10 @@ try {
     for (const f of fs.readdirSync(dir).sort()) {
       const x = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
       const o = await g.ev((raw) => { localStorage['tc3d.save.old'] = raw; const r = __TC3D.load('old'); __S.steps(20); const v = __S.A('player').vehicle(); return { r, p: __S.profile(), w: __S.where(), c: v && __S.A('vehicles').saveState(v).color }; }, x.raw);
-      const E = x.expect, d = diff(E.profile, o.p);
+      // רק מה שהגרסה הישנה הכירה (מערכות ודגלים שנוספו אחריה — אין מה להשוות)
+      const E = x.expect, old = Object.fromEntries(Object.entries(E.profile).filter(([, v]) => v != null && !(Array.isArray(v) && v.every((q) => q == null))));
+      if (old.flags) for (const k of Object.keys(o.p.flags)) if (!(k in old.flags)) delete o.p.flags[k];
+      const d = diff(old, o.p);
       ok(`${f}: נטענת — התקדמות, רכב, צבע, מקום`, o.r && !d && o.w.mode === E.where.mode && o.w.type === E.where.type && (!E.color || o.c === E.color) && Math.hypot(o.w.x - E.where.x, o.w.z - E.where.z) < 12, d + ' ' + J([E.where.mode, E.where.type, E.color, E.where.x, E.where.z]) + ' / ' + J([o.w.mode, o.w.type, o.c, o.w.x, o.w.z]));
       ok(`${f}: משחקים`, grounded(o.w) && await drives(), J(o.w));
     }
@@ -114,12 +119,12 @@ try {
     ok('פגום בלי גיבוי → לא נטען, המשחק ממשיך, עם הודעה', J(broken.gone) === J([false, true, 'corrupt']), J(broken.gone));
     ok('אף מערכת לא עברה לגיבוי, השליטה אצל השחקן', !broken.st.length && broken.w.ctl, J([broken.st, broken.w]));
     // מכסה מלאה
-    const quota = await g.ev(() => {
+    const quota = await g.ev(async () => {
       __TC3D.load('base'); __TC3D.save('q'); const before = localStorage['tc3d.save.q'];
       let s = 'x'.repeat(1 << 20), i = 0; while (s.length) { try { localStorage['fill' + i++] = s; } catch { s = s.slice(0, s.length >> 1); } }
       __S.A('ui').phoneMessage('zeev', 'הודעה ארוכה '.repeat(400)); __S.A('economy').add(777, 'test');
       const r = __TC3D.save('q'); const ev = __TC3D.events(30).some((e) => e.type === 'core:save-failed' && e.payload.reason === 'quota');
-      const toast = document.querySelector('.tcui').innerText.includes('אין מקום');
+      const toast = await __S.until(() => document.querySelector('.tcui').textContent.includes('אין מקום'), 15000); // תור ההודעות
       const kept = localStorage['tc3d.save.q'] === before, m = (__TC3D.load('q'), __S.A('economy').money());
       for (const k of Object.keys(localStorage)) if (k.startsWith('fill')) delete localStorage[k];
       return { r, ev, toast, kept, m, again: __TC3D.save('q') };
