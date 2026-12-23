@@ -123,5 +123,10 @@ for (const r of rows) {
   for (const p of r.problems) console.log(`    ← ${p}`);
 }
 console.log(`${allBad ? '! (אזהרה)' : '✓'} כל קובצי הטקסט יחד (כמו במסירה): ציון ${all.error ? 'שגיאה — ' + all.error : all.score + ' (' + all.piece + ': ' + all.top + ')'}`);
+// קבוצת קוד שהתפצלה לשני קבצים (maxSize ב-vite.config.js) = מעגל ייבוא, והמשחק נתקע על "טוען…". הבנייה עצמה לא מזהירה על זה.
+for (const g of ['city', 'missions', 'ui', 'inside', 'rooms-kit']) {
+  const n = walk(DIST).filter((f) => new RegExp(`[\\\\/]${g}-[\\w-]{8}\\.js$`).test(f)).length;
+  if (n > 1) { console.log(`✗ הקבוצה ${g} התפצלה ל-${n} קבצים — להעלות את maxSize שלה ב-vite.config.js`); fail++; }
+}
 console.log(`סה"כ ${rows.length} קבצים, ${total.toLocaleString()} בתים. ${fail ? `נכשלו: ${fail}` : 'הכול עבר.'}`);
 process.exit(fail ? 1 : 0);

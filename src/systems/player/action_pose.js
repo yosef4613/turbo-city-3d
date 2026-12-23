@@ -6,7 +6,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel',
   // ערכת הפעולות (missions/actions/kit.js)
-  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch'];
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'talk'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.9, z: -0.34 },
@@ -81,6 +81,13 @@ export function actionPose(p, kind, k, t) {
       ik(p, 'L', 1, -0.05, 1.02, -0.2, k * 0.6);
       p.sy += 0.18 * k; p.hdy += 0.25 * k;
       break;
+    case 'talk': { // w68-scene: יוסף מדבר — יד ימין מסבירה בעדינות מול המותן, הנהונים קטנים
+      const a = Math.sin(t * 2.1), b = Math.sin(t * 5.3) * (0.5 + 0.5 * Math.sin(t * 0.9));
+      ik(p, 'R', 0.95, 0.27 + 0.05 * a, 1.05 + 0.035 * b, -0.29 - 0.03 * a, k);
+      p.elbR = lerp(p.elbR, 0.12, k);
+      p.hdp += (0.03 + 0.035 * Math.max(0, b)) * k; p.cy += 0.04 * a * k;
+      break;
+    }
     case 'lift': // מתכופפים עמוק, שתי הידיים מתחת לחפץ שעל הרצפה
       p.hy -= 0.36 * k; p.hp += 0.5 * k; p.sp += 0.22 * k; p.cp += 0.14 * k; p.hdp += 0.12 * k;
       ik(p, 'L', 1, -0.2, 0.26, -0.56, k); ik(p, 'R', 1, 0.2, 0.26, -0.56, k);

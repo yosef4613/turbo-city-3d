@@ -13,7 +13,7 @@ const ch2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_ch2.
 const polys = (w.buildings || []).map((b) => b.poly).filter((p) => Array.isArray(p) && p.length > 2);
 const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, zi] = p[i], [xj, zj] = p[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
 const distPoly = (x, z, p) => { let m = Infinity; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[j], [bx, bz] = p[i]; const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); m = Math.min(m, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return m; };
-for (const [mid, sid] of [['m06', 'm06.s3'], ['m08', 'm08.s4']]) {
+for (const [mid, sid] of [['m06', 'm06.s4'], ['m08', 'm08.s5']]) {
   const s = ch2.missions.find((m) => m.id === mid).steps.find((x) => x.id === sid);
   const c = buildCourse(s.route, env, { laps: s.laps || 1 });
   console.log(`\n${mid} — ${c.checkpoints.length} שערים, אורך ${c.length} מ', התחלה (${Math.round(c.start.x)},${Math.round(c.start.z)})`);

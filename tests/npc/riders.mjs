@@ -5,7 +5,7 @@
 //  ב) יוני, החבר לדרך: מופיע ליד יוסף, הולך אחריו, נכנס איתו לרכב (דלת ימין נפתחת), יושב (חגורה) וזז עם הרכב,
 //     מדבר (פה ופנייה ליוסף), ויוצא כשיוסף יוצא — וממשיך ללכת אחריו.
 //  ג) מונית: הנוסע נכנס ויושב מקדימה — יוני עובר אחורה; ביעד הנוסע יוצא והולך.
-//  ד) הסיפור (m05.s4, נוסע מהכיכר לטרמינל): הנוסע מחכה, נכנס, יושב ברכב כל הנסיעה, ויוצא ביעד.
+//  ד) הסיפור (m05.s7, נוסע מהכיכר לטרמינל): הנוסע מחכה, נכנס, יושב ברכב כל הנסיעה, ויוצא ביעד (ואז m05.s8: רץ לטרמינל ושכח מזוודה).
 //  ה) אמבולנס: הפצוע על האלונקה בתוך האמבולנס כל הדרך למיון.
 //  צילומים (jpeg, deviceScaleFactor 2) → docs/v2/riders/.
 import fs from 'node:fs';
@@ -248,8 +248,8 @@ try {
   ok('ביעד: הנוסע יוצא והולך לדרכו', t2.alight && ['exit', 'out', 'leave'].includes(t2.alight.phase) && (!t2.after || t2.after.phase === 'leave'), JSON.stringify([t2.alight, t2.after]));
   ok('אחרי שהנוסע ירד — יוני עדיין ברכב', t2.yoni && t2.yoni.vid === t1.vid, JSON.stringify(t2.yoni));
 
-  // ---------- ד) הסיפור: m05.s4 ----------
-  console.log('— ד) הסיפור: נוסע מהכיכר לטרמינל (m05.s4)');
+  // ---------- ד) הסיפור: m05.s7 ----------
+  console.log('— ד) הסיפור: נוסע מהכיכר לטרמינל (m05.s7)');
   const s1 = await page.evaluate(() => {
     const T = window.__TC3D, M = T.api('missions'), V = T.api('vehicles'), N = T.api('npc'), P = T.api('player'), R = window.__rd;
     const out = {};
@@ -259,7 +259,7 @@ try {
     for (let i = 0; i < 40; i++) {
       const a = M.active();
       if (!a) return { err: 'ended' };
-      if (a.stepId === 'm05.s4' && !a.intro) break;
+      if (a.stepId === 'm05.s7' && !a.intro) break;
       M.advance(); T.step(10);
     }
     const a = M.active();
@@ -296,7 +296,7 @@ try {
     out.vid = vid;
     return out;
   });
-  ok('m05.s4: הנוסע מחכה על המדרכה ומנופף', s1.rider && s1.waving, JSON.stringify([s1.step, s1.rider, s1.waving, s1.err, s1.need]));
+  ok('m05.s7: הנוסע מחכה על המדרכה ומנופף', s1.rider && s1.waving, JSON.stringify([s1.step, s1.rider, s1.waving, s1.err, s1.need]));
   ok('עוצרים — הוא הולך, נכנס, ויושב ברכב; רק אז הנסיעה', s1.phases && s1.phases.includes('walk') && s1.phases.includes('enter') && s1.phase === 'drop' && s1.inCar, (s1.phases || []).join('→') + ' ' + s1.phase);
   if (SHOT && s1.vid) { await page.evaluate((vid) => window.__rd.camCar(vid, 1, 4.0, 0.6, 1.6), s1.vid); await shot(page, 'story_m05_passenger_in_car'); await page.evaluate(() => window.__rd.camOff()); }
   const s2 = await page.evaluate(([vid, rid]) => {
@@ -313,12 +313,18 @@ try {
       const r = N.riding(rid);
       const ph = r ? r.phase : 'none';
       if (out.phases[out.phases.length - 1] !== ph) out.phases.push(ph);
-      if (!M.active() || M.active().stepId !== 'm05.s4') break;
+      if (!M.active() || M.active().stepId !== 'm05.s7') break;
     }
     out.next = M.active() ? M.active().stepId : 'done';
+    // m05.s8 "forgot": הוא כבר לא ברכב, ורץ אל הטרמינל (מתרחק מהרכב) בלי לשים לב למזוודה
+    const at = () => { const g = N.get(rid); return g ? { x: g.x, z: g.z, ride: g.ride || null, state: g.state } : null; };
+    T.step(30); const p0 = at(); T.step(240); const p1 = at();
+    const car = V.get(vid);
+    out.after = p0 && p1 ? { ride: p1.ride, state: p1.state, moved: Math.round(R.d(p0, p1) * 10) / 10, from: Math.round(R.d(p0, car) * 10) / 10, to: Math.round(R.d(p1, car) * 10) / 10, obj: M.active() && M.active().objective } : null;
     return out;
   }, [s1.vid, s1.rider]);
-  ok('בנסיעה הנוסע ברכב; ביעד יוצא, והצעד נגמר', s2.stillIn && s2.phases.includes('exit') && s2.next !== 'm05.s4', s2.phases.join('→') + ' → ' + s2.next);
+  ok('בנסיעה הנוסע ברכב; ביעד יוצא, והצעד נגמר', s2.stillIn && s2.phases.includes('exit') && s2.next === 'm05.s8', s2.phases.join('→') + ' → ' + s2.next);
+  ok('m05.s8: הנוסע לא ברכב, רץ אל הטרמינל, והמטרה — המזוודה', !!s2.after && !s2.after.ride && s2.after.moved > 3 && s2.after.to > s2.after.from && /המזוודה/.test(s2.after.obj || ''), JSON.stringify(s2.after));
 
   // ---------- ה) אמבולנס ----------
   console.log('— ה) אמבולנס: הפצוע בתוך האמבולנס');

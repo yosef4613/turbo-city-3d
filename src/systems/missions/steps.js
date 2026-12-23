@@ -82,7 +82,7 @@ function stopsHere(M, s) {
 // ---------- דיאלוג ----------
 // שיחה עם דמות שרואים: הדמות כבר עומדת במקום (E.stage, גם מראש — drive_to), יוסף יוצא מהרכב וניגש אליה, ורק אז מדברים.
 // קודם השיחה נפתחה מתוך הרכב, ושמעו מישהו בלי לראות אף אחד. npc:false / שורות מרחוק / טלפון ורדיו — בלי זה.
-const TALK_R = 6.5;
+const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קורא מהסולם, m02.s5)
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
@@ -95,7 +95,7 @@ const talk = {
     st.wt += dt;
     const d = g ? D(p, g) : 0;
     // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
-    if (g && d > TALK_R && !(d < 16 && st.wt > 40)) return;
+    if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
     st.phase = 'talk'; st.req = undefined;
     talk.begin(M, s, st, E);
     E.stepChanged(M);
@@ -108,7 +108,7 @@ const talk = {
     // קטע מצולם (הדלקת המגדלור, m30.s3): קודם רואים אותו — השיחה מתחילה רק אחריו (דוח ch4-6: converse החליף את המצלמה מיד)
     if (s.cinematic && !st.cineDone) { E.cinematic(s.cinematic); st.cineT = 6.2; return; }
     // npc: false — השיחה בלי דמות מול יוסף (קול וכתוביות בלבד)
-    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc };
+    const g = { kind: s.kind || 'scene', lines: s.lines || [], npc: s.npc, scene: s.scene };
     // שיחה פנים אל פנים: הדמות (npc) במקום, פונה ליוסף ומדברת; בלי דמות — כתוביות וקול כרגיל
     if (E.converse(M, g, () => { st.finished = true; })) return;
     E.say(M, g, () => { st.finished = true; });
@@ -290,7 +290,7 @@ const race = {
     // הקו המלא (כל ההקפות), להתקדמות היריבים ולמיקום
     const full = [[st.start.x, st.start.z]];
     for (const cp of st.cps) full.push([cp.x, cp.z]);
-    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(full);
+    st.full = c && c.path && c.path.length > 2 && !c.loop && (s.laps || 1) === 1 ? c.path : densify(boat ? full : E.alongRoads(full));
     st.lens = runLengths(st.full);
     st.cpS = [];
     let hint = 1;
@@ -392,8 +392,8 @@ const race = {
       const pose = { x: st.start.x + rx * 2.6 * col - fx * 9 * row, z: st.start.z + rz * 2.6 * col - fz * 9 * row, heading: h };
       const role = rv.car || rv.boat || 'rival';
       // הצבע של הרכב המוכר (הקופה האדומה של שוקי) — רק יריב כללי מקבל צבע מהרשימה
-      const own = role !== 'rival' && ROLES[role] && ROLES[role].color;
-      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: own != null && own !== false ? own : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+      const own = (rv.char || role !== 'rival') && ROLES[role] ? ROLES[role].color : null;
+      const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: own != null ? own : rv.char ? undefined : RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
       if (!vid) return;
       const skill = rv.skill ?? 0.6;
       const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
@@ -786,6 +786,7 @@ const stunt = {
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
+    if (st.obj) return st.obj; // תוספת של פרק קובעת טקסט קצר (מכונה 66)
     const p = E.pos();
     const g = st.run && D(p, st.run) >= 25 ? ' · G — לנקודת התנופה מול הרמפה' : ' · גז מלא ישר לאמצע הרמפה';
     return (st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, stunt.need(E, s, st))}` : s.objective) + g;

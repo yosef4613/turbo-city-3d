@@ -407,6 +407,9 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
         const j = Math.sin(t * 23) * 0.006;
         put('L', -0.2, hy + 0.36 + j, -0.4, -0.35); put('R', 0.2, hy + 0.36 - j, -0.4, 0.35);
         pose.cp -= 0.08 * e; pose.hdp += 0.06 * e;
+      } else if (gShow === 'hold') {
+        // מחזיק חפץ מול הגוף, בשתי ידיים (המפתחות, המעטפה, הפלאפל) — actions/real.js שם את החפץ בדיוק בין הכפות
+        put('L', -0.1, hy + 0.05, -0.36, -0.45); put('R', 0.1, hy + 0.05, -0.36, 0.45);
       } else if (gShow === 'watch') {
         // מסתכל בשעון: שורש כף יד שמאל מורם לפני החזה, הראש מוטה אליו
         put('L', -0.04, hy + 0.5, -0.27, -0.6);
@@ -417,6 +420,31 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
         put('R', -0.05, hy + 0.34, -0.16, 0.5);
         const nod = Math.max(0, Math.sin(t * 5));
         pose.hdp += (0.1 + 0.08 * nod) * e; pose.cp += 0.06 * e;
+      // ---- w68-scene: מחוות הסצנות (nod, shrug, give, think, open — השמות של מכונה 53; במיזוג עם r4-gfx-people מוחקים עד "סוף w68-scene") ----
+      } else if (gShow === 'nod') {
+        // הנהון ברור — הראש יורד וחוזר, הידיים לא זזות
+        const nod = Math.max(0, Math.sin(t * 7.5));
+        pose.hdp += 0.2 * nod * e; pose.np += 0.07 * nod * e;
+      } else if (gShow === 'shrug') {
+        // מושך בכתפיים: שתי הידיים נפתחות לצדדים בגובה המותן, כפות למעלה, הראש נוטה הצידה
+        put('L', -0.4, hy + 0.17, -0.24, -0.15); put('R', 0.4, hy + 0.17, -0.24, 0.15);
+        pose.aLhr = lerp(pose.aLhr, 1.2, e); pose.aRhr = lerp(pose.aRhr, 1.2, e);
+        pose.hdr += 0.13 * e; pose.cp -= 0.04 * e; pose.hdp += 0.04 * e;
+      } else if (gShow === 'give') {
+        // מושיט: יד ימין קדימה בגובה החזה, גוף מעט קדימה, מבט אל היד
+        put('R', 0.12, hy + 0.2, -0.56, 0.15);
+        pose.aRhr = lerp(pose.aRhr, 0.9, e); pose.sp += 0.05 * e; pose.hdp += 0.09 * e;
+      } else if (gShow === 'think') {
+        // חושב: יד ימין על הסנטר, יד שמאל תומכת במרפק, הראש מעט הצידה
+        put('R', 0.05, hy + 0.56, -0.23, 0.3); put('L', 0.1, hy + 0.2, -0.25, -0.4);
+        pose.hdp += 0.05 * e; pose.hdr -= 0.07 * e; pose.hdy += 0.05 * Math.sin(t * 0.9) * e;
+      } else if (gShow === 'open') {
+        // ברוך הבא: שתי הידיים נפתחות לרווחה קדימה, חזה פתוח
+        const o = 0.02 * Math.sin(t * 2.2);
+        put('L', -0.5 - o, hy + 0.3, -0.32, -0.2); put('R', 0.5 + o, hy + 0.3, -0.32, 0.2);
+        pose.aLhr = lerp(pose.aLhr, 0.8, e); pose.aRhr = lerp(pose.aRhr, 0.8, e);
+        pose.cp -= 0.05 * e; pose.hdp += 0.03 * e;
+      // ---- סוף w68-scene ----
       }
     }
     // מבט: ראש, צוואר, מעט חזה
@@ -434,7 +462,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     talking: () => talkOn,
     wave(on) { waveOn = !!on; },
     waving: () => waveOn,
-    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks'); null — מפסיקים
+    // מחווה קצרה ל-sec שניות ('brace' | 'watch' | 'thanks' | 'nod' | 'shrug' | 'give' | 'think' | 'open' | 'hold'); null — מפסיקים
     gesture(kind, sec = 1.5) { if (!kind) { gUntil = 0; return; } gKind = kind; gUntil = t + Math.max(0.2, sec); },
     gesturing: () => (gw > 0.05 ? gShow : null),
     setLook(yaw, pitch) { lookYT = clamp(+yaw || 0, -1.1, 1.1); lookPT = clamp(+pitch || 0, -0.5, 0.5); },

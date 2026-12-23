@@ -78,6 +78,7 @@ export const HOOKS = {
     },
     tick(M, s, st, E, dt) {
       const p = E.pos();
+      // sayAt — במנוע (engine.js sayAtTick, travel.js)
       if (s.stop && p.vid && p.kmh > 4 && st.tg && D(p, st.tg) <= (s.radius || 20)) return 'wait';
       const R = st.ride;
       if (!R || !p.vid) return null;

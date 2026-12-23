@@ -129,7 +129,7 @@ export async function buildStorey(B, S, signs, pause) {
     if (pause) await pause();
   }
   G.at(0, 0, 0, 0);
-  const light = await bakeStorey(S, pause);
+  const light = (S.light = await bakeStorey(S, pause)); // S.light — (63) מבנה יכול לעמעם אזור בזמן ריצה (כיבוי שורות בארכיון)
   if (pause) await pause();
   const main = G.build(); if (pause) await pause();
   return { main, light, glass, col, K };

@@ -144,7 +144,7 @@ export const HOOKS = {
     tick(M, s, st, E, dt) {
       const sh = s.lines[0].act && s.lines[0].act.shot, N = npcOf(E);
       if (!sh || st.lh || !N || !N.conversing()) return null;
-      if (E.input && E.input.pressed('action')) { st.lh = true; return null; } // דילגו על השורה
+      if (E.input && E.input.pressed('action') || (E.npcLine && E.npcLine() > 0)) { st.lh = true; return null; } // דילגו על השורה
       if ((st.lt += dt) < 1.9) return null; // אחרי ש"תסתכל שמאלה" נאמר; השורה הבאה מחזירה את המצלמה אליהם
       st.lh = true;
       player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' });

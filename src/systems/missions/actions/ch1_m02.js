@@ -288,7 +288,19 @@ export const HOOKS = {
   },
   'm02.s5': {
     enter(M, s, st, E) { garageFront(E); if (G) G.want = 1; st.w0 = G ? Math.max(0.5, G.wipe) : 1; st.wt = 0; if (npcOf(E) && !npcOf(E).get('yoni')) yoniUp(E, true); },
-    tick(M, s, st, E, dt) { st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1)); return null; },
+    tick(M, s, st, E, dt) {
+      st.wt += dt; setWipe(st.w0 + (1 - st.w0) * clamp(st.wt / 1.6, 0, 1));
+      // המצלמה על השלט ועל יוני שבסולם לכל אורך השורה הראשונה; השורה הבאה (יוסף) מחזירה את השיחה
+      const N = npcOf(E);
+      if (!G || st.signOff || !N || !N.conversing()) return null;
+      st.ct = (st.ct || 0) + dt;
+      if (E.input && E.input.pressed('action')) { st.signOff = true; return null; }
+      const c = E.npcLine ? E.npcLine() : -1;
+      if (c > 0 || (c < 0 && st.ct > 6.2)) { st.signOff = true; return null; }
+      const u = Math.min(1, st.ct / 7), a = doorPoint(1.7 - 0.7 * u, 6.6 - 1.1 * u), b = doorPoint(-0.25, 0.9), y = G.root.position.y;
+      player(E).cameraCut({ x: a.x, y: y + 2.5, z: a.z, lx: b.x, ly: y + 3.75, lz: b.z, fov: 46, duration: 3, then: 'hold' });
+      return null;
+    },
     exit(M, s, st, E) { setWipe(1); yoniUp(E, false); },
   },
   // ריבי בטלפון: כבר אפשר לצאת לדרך — הקו במפה מוביל אל השוק, שם מתחילה משימה 3
