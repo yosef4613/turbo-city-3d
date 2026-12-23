@@ -48,7 +48,7 @@ export function voussoirs(g, x, w, ys, rise, t, z, zb, mt, n = 9) {
 /** חלון בקשת: מכסה את הפינות של חלון מלבני (אותו u-מרכז, w, y0, y1) באבן, עם מסגרת אבנים */
 export function archWindow(K, side, u, w, y0, y1, wall, trim, rise = Math.min(w / 2, 0.85)) {
   const p = K.wall(side, u, 0), ys = y1 - rise;
-  here(K, p, (g) => { archFill(g, 0, w, ys, rise, y1 + 0.04, -0.05, 0.1, wall); voussoirs(g, 0, w, ys, rise, 0.2, -0.075, 0, trim); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = (ys - y0) / 4; g.box(s * (w / 2 + (i % 2 ? 0.08 : 0.12)), y0 + i * h, -0.03, i % 2 ? 0.16 : 0.24, h - 0.012, 0.09, trim, { noTop: true, ao: 1 }); } g.box(0, y0 - 0.1, -0.11, w + 0.5, 0.1, 0.22, trim, { bottom: true, bev: 0.015, ao: 1 }); });
+  here(K, p, (g) => { archFill(g, 0, w, ys, rise, y1 + 0.04, -0.05, 0.1, wall); voussoirs(g, 0, w, ys, rise, 0.2, -0.075, 0, trim); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = (ys - y0) / 4; g.box(s * (w / 2 + (i % 2 ? 0.08 : 0.12)), y0 + i * h, -0.03, i % 2 ? 0.16 : 0.24, h, 0.09, trim, { bottom: true, ao: 1 }); } g.box(0, y0 - 0.1, -0.11, w + 0.5, 0.1, 0.22, trim, { bottom: true, bev: 0.015, ao: 1 }); });
 }
 /** פתח פתוח בין חדרים (דלת kind: 'open'): דפנות, ואם rise — קשת עם אבנים משני הצדדים */
 export function opening(K, x, z, axis, w, H, o = {}) {
@@ -57,7 +57,7 @@ export function opening(K, x, z, axis, w, H, o = {}) {
     if (o.rise) {
       const ys = (o.top || H) - o.rise; archFill(g, 0, w, ys, o.rise, H, -t, t, wall, 12); voussoirs(g, 0, w - 0.001, ys, o.rise, 0.22, -t - 0.03, -t, trim, 11);
       g.at(x, z, (axis === 'x' ? 0 : PI / 2) + PI); voussoirs(g, 0, w - 0.001, ys, o.rise, 0.22, -t - 0.03, -t, trim, 11); g.at(x, z, axis === 'x' ? 0 : PI / 2);
-      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) g.box(s * (w / 2 + (i % 2 ? 0.02 : 0.05)), (ys * i) / 5, 0, i % 2 ? 0.14 : 0.2, ys / 5 - 0.01, 0.31, trim, { noTop: true });
+      for (const s of [-1, 1]) { g.box(s * (w / 2 + 0.03), 0, 0, 0.1, ys, 0.3, trim, { noTop: true }); for (let i = 0; i < 5; i += 2) g.box(s * (w / 2 + 0.06), (ys * i) / 5, 0, 0.24, ys / 5, 0.335, trim, { bottom: true }); }
     } else { for (const s of [-1, 1]) g.box(s * (w / 2), 0, 0, 0.1, H, 0.26, trim, { noTop: true }); const y = o.top || H - 0.12; g.box(0, y, 0, w, H - y, 0.26, trim, { bottom: true, noTop: true }); }
   });
 }
