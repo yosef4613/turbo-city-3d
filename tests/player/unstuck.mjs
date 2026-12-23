@@ -389,7 +389,7 @@ try {
             T.step(10);
             // המשטרה מעבירה לתחנה / השחקן מתרחק
             let q;
-            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else q = U.road(p0.x + 220, p0.z + 90); // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
+            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else for (const [ax, az] of [[220, 90], [90, 220], [220, -90], [90, -220], [-90, 220], [-90, -220], [-220, 90]]) { q = U.road(p0.x + ax, p0.z + az); const w = Math.hypot(q.x - p0.x, q.z - p0.z); if (w > 155 && w < 390) break; } // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
             P.teleport(q.x, q.z, q.heading); T.step(30);
             const away = Math.round(Math.hypot(q.x - p0.x, q.z - p0.z));
             const offer = T.state().missions.retry;
