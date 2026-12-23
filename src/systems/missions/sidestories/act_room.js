@@ -45,7 +45,7 @@ function sync(E, s, R, vis = {}) { // vis — מה שהוצג / הוסתר בפ�
     LIVE.people.set(q.char, null); LIVE.spot.set(q.char, spot);
     const at = q.sit ? { ...P3(q.at), sit: true } : q.at;
     // use — מישהו שכבר חי במבנה (המפקד, השען) מקבל את התפקיד והקול, ואחרי הסיפור חוזר לשגרה
-    if (q.use) { const P = R.people.get(q.use); if (!P) { LIVE.spot.delete(q.char); LIVE.late = true; continue; } if (P) { // עוד לא נבנה — ינסו שוב ב-tick P.side = true; if (at) { P.path = null; if (q.sit) P.sit(at); else P.stand(P3(q.at)); } else P.hold = true; LIVE.people.set(q.char, P); } continue; }
+    if (q.use) { const P = R.people.get(q.use); if (!P) { LIVE.spot.delete(q.char); LIVE.late = true; /* עוד לא נבנה — ינסו שוב ב-tick */ continue; } if (P) { P.side = true; if (at) { P.path = null; if (q.sit) P.sit(at); else P.stand(P3(q.at)); } else P.hold = true; LIVE.people.set(q.char, P); } continue; }
     R.addPerson({ id: 'side_' + q.char, char: q.char, room: q.room, storey: q.storey, at }).then((P) => { if (LIVE.R === R && LIVE.people.has(q.char)) LIVE.people.set(q.char, P); else if (P && P.remove) P.remove(); }).catch((e) => E.warn('דמות בחדר: ' + q.char + ' ' + (e && e.message)));
   }
   for (const [c, P] of LIVE.people) if (!want.has(c)) { release(c, P); LIVE.people.delete(c); }
