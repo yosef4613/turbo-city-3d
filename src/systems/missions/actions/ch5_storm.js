@@ -227,6 +227,8 @@ export function waterDrag(E, floods, S, o = {}) {
   };
 }
 
+// הבזק ברק עכשיו (render.strike, מכונה 50). far — רק הארה בעננים
+const strike = (E, far) => { try { const R = E.api('render'); if (R.strike) R.strike(!far); } catch { /* */ } };
 // בנייה בחלקים: פעולה אחת כל שני צעדים, כדי שההתקרבות לא תתקע פריים. done — כשהכול עומד
 function spread(k, steps, done) {
   let i = 0, n = 0;
@@ -413,7 +415,7 @@ function stageSacks(k) {
       if (Math.random() < 0.12 * p) S.ring(at.x + W.dry.x * (1.2 + Math.random()), y0 + 0.12, at.z + W.dry.z * (1.2 + Math.random()), 0.9, 0.3);
     });
     mk.w.rise(mk.main, 0.8, 3); mk.w.rise(mk.spill, 0.16, 7);
-    k.sound('crash'); k.cinema(true); k.after(2.4, () => k.cinema(false));
+    strike(E); k.sound('crash'); k.cinema(true); k.after(2.4, () => k.cinema(false));
     E.flash('הקיר נפרץ!', 1800, 'warn');
     N.gesture('yoni', 'brace', 2);
     mk.stand = W.at(U, 1.05);
@@ -600,7 +602,7 @@ function stagePower(k) {
       if (tree && !tree.warn && dist(p, TREE) < 130) { tree = { warn: true }; k.warn('עץ נפל בכביש — עוקפים משמאל, לאט'); }
       if (!lit && dh < 280) lit = hospitalLights(k);
       else if (lit && !er && dh < 260) { er = erOn(k); k.onDispose(onRoom(E, 'hospital', inside)); }
-      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
+      if (er && !dark && dh < 130 && st.phase === 'drop') { dark = true; strike(E); k.warn('בית החולים חשוך לגמרי'); k.npc('shmuel', { ...rel2(er.D, -2.6, 3.4), h: er.D.h }); N.wave('shmuel', true); }
       if (dark && !dark.done && dh < 26) { dark = { done: true }; N.wave('shmuel', false); }
       return undefined;
     },
