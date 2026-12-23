@@ -16,6 +16,7 @@ import { HOLD } from '../../player/action_pose.js';
 import { groundY, wallSpot, carSlotFor } from '../jobs/delivery.js';
 import { LOOKS, addFx, removeFx, ease } from '../jobs/fx.js';
 import { ROLES } from '../story.js';
+import { condOk } from '../sidestories/cond.js';
 import { createDriver } from '../driver.js';
 
 const { D, clamp, wrap, fwdX, fwdZ, headingOf } = K;
@@ -204,6 +205,7 @@ function localPt(p, l) {
 function keeps(M, s) {
   if (s.keep !== undefined) return !!s.keep;
   for (const n of M.def.steps.slice(M.index + 1, M.index + 7)) {
+    if (n.if && !condOk(n.if)) continue; // שלב של דרך אחרת בסיפור
     if (n.type === 'take' || n.type === 'search') return false;
     if (n.type === 'put' || n.type === 'fit' || (n.type === 'give' && n.from !== n.to && (n.from === 'yosef' || !n.from))) return true;
     if (n.type === 'deliver' && n.prop && n.prop.from === 'hand') return true;

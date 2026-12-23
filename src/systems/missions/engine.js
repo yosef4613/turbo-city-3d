@@ -20,6 +20,9 @@ import { missionBrief } from './brief.js';
 import { createFlow, bridgeOf, bridgeDelay } from './flow.js';
 import { createGoals } from './goals.js';
 import { createGuard } from './guard.js';
+import { createSideStories, rewardOf } from './sidestories/index.js';
+import { condOk, setCondSource } from './sidestories/cond.js';
+import { addCast } from './sidestories/load.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -47,6 +50,8 @@ export function createEngine(ctx, story, acts) {
   const order = story.order.slice();
   const mainLast = (story.main || order)[(story.main || order).length - 1]; // m30: סוף הסיפור, גם כשהמטה (g5) בא אחריו
   for (const d of story.defs) defs.set(d.id, d);
+  // סיפורי הצד: הדמויות שלהם, והתנאים (if) לפי הדגלים
+  addCast(story.sides || [], story.chars, acts.npcLooks && acts.npcLooks.characters);
   const done = new Set();
   const flags = {};
   const readyAt = {}; // id → זמן שהתנאים התקיימו (שניות משחק)
@@ -340,6 +345,7 @@ export function createEngine(ctx, story, acts) {
   function npcConverse(m, g, onDone) {
     const N = npcApi();
     const group = asGroup(g);
+    if (group && !group.lines.length) return false; // כל השורות של דרך אחרת (if)
     if (!N || !group || (group.kind || 'scene') !== 'scene' || (g && g.npc === false && !(g.scene && g.scene.cast))) return false; // npc:false עם cast כתוב — סצנה בכל זאת (m08.s3)
     if (scenes.play(m, (g && g.scene) || null, group.lines, { onDone, owner: m ? m.id : '' })) return true;
     const ch = npcSpeaker(group.lines);
@@ -440,7 +446,7 @@ export function createEngine(ctx, story, acts) {
   }
   function runActions(list, owner) {
     for (const a of list || []) {
-      if (!a || !a.do) continue;
+      if (!a || !a.do || !condOk(a.if)) continue;
       // after (שניות): נאמר אחר כך, כשהשחקן פנוי — לא על רגע השיא (פרסומת לצמיחה מיד אחרי הסיום). נשמר בשמירה
       if (a.after > 0) { later.push({ left: a.after, owner, a: { ...a, after: 0 } }); continue; }
       switch (a.do) {
@@ -478,6 +484,7 @@ export function createEngine(ctx, story, acts) {
 
   // ---------- עזרים לשלבים ----------
   const E = {
+    warn: (...a) => ctx.warn(...a),
     api, env, place, pos: () => pos || readPos(), vehicle, ensureRole, inRole, spawnNpc, shoulder,
     roleVehicle: (m, role) => vehicle(m.vehicles[role]),
     say, sayRaw: (owner, g) => comms.play(asGroup(g), { owner }),
@@ -611,6 +618,15 @@ export function createEngine(ctx, story, acts) {
   });
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
   const side = createSide(E, story.side, acts);
+  // ---------- סיפורי הצד (sidestories/) ----------
+  setCondSource({ flag: (n) => flags[n], done: (id) => done.has(id), phase: (n) => isPhase(n) });
+  const sides = createSideStories(E, story.sides || [], {
+    isDone: (id) => done.has(id), resumeAt: (id) => resume[id] ?? null, tod: () => ctx.clock.tod,
+    active: () => (M ? { id: M.id, index: M.index } : null), talking: () => comms.busy() || !!npcConv || director(),
+    calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), start: (id) => start(id, { force: !M }),
+  });
+  // השלב הבא שהתנאי שלו מתקיים (if — הסתעפות לפי מה שנבחר)
+  function stepFrom(def, i) { while (i < def.steps.length && !condOk(def.steps[i].if)) i++; return i; }
 
   // ---------- "הצוות מדבר" (crew_chatter.js): ריבי, שמואל ושוקי בין המשימות ----------
   // בבדיקות (?test) — כבוי, חוץ מ-?crew (‏?crewgap=שניות — מרווח קצר; ‏?crewvoice — כל שורה כאילו הוקלטה: "קול משחק").
@@ -700,7 +716,7 @@ export function createEngine(ctx, story, acts) {
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
     // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
     for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
-      if (d.kind === 'story' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
+      if (d.kind === 'story' || d.kind === 'side' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
       if (d.seq && !passed(d.id) && !(d.start.growth && growthStage() >= d.start.growth)) continue; // עוד יגיע ברצף
       if (!(d.start.after || []).every((a) => done.has(a))) continue;
       if (d.start.growth && growthStage() < d.start.growth) continue;
@@ -716,6 +732,7 @@ export function createEngine(ctx, story, acts) {
         if (!def) continue;
         offers.push({ id: o.id, kind: o.kind, def, at: place(def.start.at, 'road') });
       }
+      for (const o of sides.offers()) offers.push({ id: o.id, kind: 'side', def: o.def(), at: place(o.at, 'road'), resume: o.resume });
     }
     // הודעה אחת לכל משימה חדשה — לא יותר
     for (const a of [...storyAvail, ...offers]) {
@@ -732,7 +749,7 @@ export function createEngine(ctx, story, acts) {
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
         announced.add('offer:' + a.kind);
         crewSafe(() => crew.hush(10));
-        comms.notify(a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
+        comms.notify(a.kind === 'side' ? 'מישהו בעיר צריך אותך — הסיפורים מסומנים במפה' : a.kind === 'race' ? 'מירוצים של שוקי — מסומנים במפה' : a.kind === 'photo' ? 'מרדכי מבקש צילומים — "קול טורבו"' : 'עבודות חדשות בטלפון — "צוות טורבו"', { ms: 3500 });
       }
     }
     syncStartMarkers();
@@ -795,8 +812,8 @@ export function createEngine(ctx, story, acts) {
     const want = new Map();
     for (const a of [...storyAvail, ...offers]) {
       if (!a.at) continue;
-      const color = a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e';
-      want.set('m:' + a.id, { x: a.at.x, z: a.at.z, kind: a.kind === 'story' ? 'mission' : a.kind, label: a.def.title, color });
+      const color = a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.kind === 'side' ? '#c58af0' : '#3ccf8e';
+      want.set('m:' + a.id, { x: a.at.x, z: a.at.z, kind: a.kind === 'story' || a.kind === 'side' ? 'mission' : a.kind, label: a.def.title, color });
     }
     for (const id of markerIds) if (!want.has(id)) api('ui').removeMarker(id);
     for (const [id, mk] of want) api('ui').setMarker(id, mk);
@@ -839,7 +856,7 @@ export function createEngine(ctx, story, acts) {
     // שלב שלא קיים (שמירה פגומה, או משימה שהשתנתה בין גרסאות) — מההתחלה
     // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
     const want = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0);
-    const from = def.steps[want] ? want : 0;
+    const from = stepFrom(def, def.steps[want] ? want : 0) % def.steps.length;
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
@@ -851,7 +868,7 @@ export function createEngine(ctx, story, acts) {
       const ch = story.chapters.find((c) => c.num === chapter);
       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
     }
-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, retry: !!opts.pose });
+    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose });
     prefetchCast(def);
     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
@@ -1144,7 +1161,7 @@ export function createEngine(ctx, story, acts) {
     const s = M.step;
     M.lastResult = M.st.result || (s.type === 'deliver' ? { timeLeft: M.st.timeLeft, time: s.time, dmg: M.st.dmg || 0 } : M.lastResult);
     exitStep(true);
-    if (M.index + 1 < M.def.steps.length) { enterStep(M.index + 1); return; }
+    { const n = stepFrom(M.def, M.index + 1); if (n < M.def.steps.length) { enterStep(n); return; } }
     // השיחה של הסוף (outro) — לפני הודעת הסיום; השלב כבר נסגר, והמשימה עוד פעילה
     if (M.def.outro && !M.outro) {
       const m = M;
@@ -1188,16 +1205,16 @@ export function createEngine(ctx, story, acts) {
       exitStep(false);
       M = null;
       npcStop();
-      const reward = { ...(def.reward || {}) };
+      const reward = rewardOf(def);
       let pay = reward.money || 0;
       if (def.payBonus && m.lastResult && m.lastResult.time) pay = Math.round((pay * (1 + def.payBonus * Math.max(0, m.lastResult.timeLeft / m.lastResult.time))) / 10) * 10;
       // שכר העבודות והמירוצים — לפי economy (jobQuote); הנוסחה של side.json רק כשאין לה תשובה (גיבוי)
       const q = quoteFor(def, m.lastResult || {});
       if (q && Number.isFinite(q.pay) && q.pay > 0) pay = q.pay;
       reward.money = pay;
-      if (pay > 0) api('economy').add(pay, (def.kind === 'story' ? 'mission:' : 'job:') + def.id);
+      if (pay > 0) api('economy').add(pay, (def.kind === 'story' || def.kind === 'side' ? 'mission:' : 'job:') + def.id);
       for (const u of reward.unlock || []) api('economy').unlock(u);
-      if (def.kind === 'story' || def.kind === 'custom' || def.kind === 'growth' || def.kind === 'home') done.add(def.id);
+      if (def.kind === 'story' || def.kind === 'custom' || def.kind === 'growth' || def.kind === 'home' || def.kind === 'side') done.add(def.id);
       delete resume[def.id];
       delete readyAt[def.id];
       runActions(def.done, def.id);
@@ -1206,11 +1223,11 @@ export function createEngine(ctx, story, acts) {
       side.completed(def, m.lastResult);
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
       ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) });
-      if (def.kind !== 'story' && def.kind !== 'custom') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
+      if (def.kind !== 'story' && def.kind !== 'custom' && def.kind !== 'side') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
       if (!chained(def)) comms.notify(`${def.title} — הושלמה${pay ? ' · ₪' + nfmt.format(pay) : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
       // STUCK #8: הגרר נשאר אצל השחקן מ-m04 — לומר שמותר להחליף
       if (def.id === 'm04') comms.notify('הגרר נשאר אצלך. כבד ואיטי? אפשר לקחת כל רכב פרטי חונה (E) — המשימות לא דורשות את הגרר', { ms: 6000 });
-      if (def.kind === 'story' || def.seq) {
+      if (def.kind === 'story' || def.kind === 'side' || def.seq) {
         if (mainLast === def.id) { flags.story_complete = true; ctx.emit('story:flag', { name: 'story_complete', value: true }); }
         if (!ctx.test) api('core').save('auto');
       }
@@ -1253,7 +1270,7 @@ export function createEngine(ctx, story, acts) {
 
   function abort(silent) {
     if (!M) return;
-    const story = M.def.kind === 'story' || M.def.kind === 'custom';
+    const story = M.def.kind === 'story' || M.def.kind === 'custom' || M.def.kind === 'side';
     finish(false, 'abort');
     if (!silent) comms.notify(story ? 'המשימה הופסקה — אפשר לחזור אליה מהסמן במפה' : 'העבודה בוטלה — אפשר להתחיל שוב מהטלפון, ב"צוות טורבו"');
   }
@@ -1297,6 +1314,13 @@ export function createEngine(ctx, story, acts) {
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
       if (H.travel && H.travel(M, M.step, M.st, E)) return true;
       if (goals.offer() && restartStep()) return true;
+      // סיפור צד: G פעמיים — עוצרים לעכשיו; המקום בסיפור נשמר והסמן נשאר במפה
+      if (M.def.kind === 'side') {
+        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; const name = M.def.title; abort(true); comms.notify(`"${name}" מחכה לך — אפשר להמשיך מאותו מקום מתי שתרצה`, { ms: 4000 }); return true; }
+        cancelAsk = { m: M, t };
+        comms.notify(`${M.def.title} — G שוב עוצר את הסיפור לעכשיו`, { ms: 3500 });
+        return false;
+      }
       // עבודה (לא סיפור): G פעמיים — מבטלים. במירוץ G מחזיר לקו הזינוק
       if (!defs.has(M.id) && M.step && M.step.type !== 'race') {
         if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; abort(true); comms.notify('העבודה בוטלה', { ms: 2500 }); return true; }
@@ -1358,7 +1382,7 @@ export function createEngine(ctx, story, acts) {
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
     if (near && promptNear !== near.id) {
       promptNear = near.id;
-      api('ui').showObjective(`לחץ G — ${near.def.title}`);
+      api('ui').showObjective(`לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
     } else if (!near && callWaiting) {
       // CH1-12: שיחה של הסיפור מחכה — הנחיה קבועה על המסך, לא רק הודעה חולפת
       const c = storyAvail.find((a) => !a.at);
@@ -1402,6 +1426,7 @@ export function createEngine(ctx, story, acts) {
     } catch (err) { stepCrash(err); }
     if (policeSync) { policeSync = false; if (!policeOff && done.has('m03')) api('police').setEnabled(true); }
     side.tick(dt, p);
+    try { sides.tick(dt); } catch (err) { if (!sidesErr) { sidesErr = true; console.error('[missions] סיפורי הצד:', err); } }
     ambientTick(E, dt, ambInfo);
     crewSafe(() => crew.tick(dt, p));
     npcTick();
@@ -1425,6 +1450,7 @@ export function createEngine(ctx, story, acts) {
 
   // שגיאה בקוד של שלב אחד לא מפילה את כל המשימות (קודם: גיבוי, וכל הסיפור נעלם עד טעינה מחדש).
   // שלוש שגיאות באותו שלב — מתחילים אותו מחדש; ואם גם אז — הוא נחשב שהושלם. הכול נרשם ומודפס.
+  let sidesErr = false;
   const crashes = { m: null, i: -1, n: 0, again: false };
   let testBreak = 0; // לבדיקה בלבד (missions._break): כמה צעדים ייפלו
   function stepCrash(err) {
@@ -1448,7 +1474,7 @@ export function createEngine(ctx, story, acts) {
     if (M !== m) return;
     try {
       if (!skip) enterStep(i);
-      else if (i + 1 < m.def.steps.length) enterStep(i + 1);
+      else if (stepFrom(m.def, i + 1) < m.def.steps.length) enterStep(stepFrom(m.def, i + 1));
       else finish(true);
     } catch (e2) { console.error('[missions] גם התיקון נכשל:', e2); }
   }
@@ -1743,6 +1769,7 @@ export function createEngine(ctx, story, acts) {
     announced.clear();
     for (const a of Array.isArray(s.announced) ? s.announced : []) announced.add(a);
     side.load(s.side);
+    sides.reset();
     crewSafe(() => crew.load(s.crew));
     retry = null;
     lapse = null;
@@ -1762,7 +1789,7 @@ export function createEngine(ctx, story, acts) {
       available: [...storyAvail, ...offers].map((a) => a.id),
       retry: retry ? retry.id : null,
       comms: comms.pending(),
-      side: side.snapshot(),
+      side: side.snapshot(), sides: ctx.test ? sides.state() : undefined,
       crew: crew ? crew.snapshot() : null,
       flow: flow.state(), goals: goals.state(),
       guard: guard.snapshot(),
@@ -1778,7 +1805,7 @@ export function createEngine(ctx, story, acts) {
     const out = { starts: [], target: null, next: null, items: [], pages: side.visiblePages(p, 160), sparks: side.visiblePages(p, 650), ramps: side.visibleRamps(p, 260) };
     if (!M) {
       for (const a of [...storyAvail, ...offers]) if (a.at && Math.abs(a.at.x - p.x) < 900 && Math.abs(a.at.z - p.z) < 900) {
-        out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : '#3ccf8e' });
+        out.starts.push({ x: a.at.x, z: a.at.z, title: a.def.title, kind: a.kind, color: a.kind === 'story' ? chapterColor(a.def.chapter) : a.kind === 'race' ? '#f2a33a' : a.kind === 'photo' ? '#f4f4f0' : a.kind === 'side' ? '#c58af0' : '#3ccf8e' });
       }
     } else if (M.step && !M.introWait) {
       const tg = currentTarget();
@@ -1795,6 +1822,11 @@ export function createEngine(ctx, story, acts) {
     return out;
   }
 
+  // לבדיקות של סיפורי הצד (tests/missions/side_play.mjs)
+  if (ctx.test) Object.assign(publicApi, {
+    _sides: () => sides.state(), _sideSpot: (id) => sides.spot(id), _sideMark: (k) => sides.mark(k),
+    _doneForTest(ids) { for (const x of ids) done.add(x); refreshAvailability(); },
+  });
   if (ctx.test) { publicApi._scenes = scenes; publicApi._comms = comms; publicApi._break = (n) => { testBreak = n; }; } // tests/missions/scenes.mjs · flow.mjs
 
   // ---------- העמידות: נקודות ביניים, שלב תקוע, דמות תקועה (guard.js) ----------
@@ -1817,6 +1849,6 @@ export function createEngine(ctx, story, acts) {
     // "הצוות מדבר": אירועי המשחק (index.js מעביר)
     crewEvent: (type, e) => crewSafe(() => crew.event(type, e)),
     // לבדיקות
-    _debug: { scenes, defs, side, env, place, defOf, comms, crew: () => crew },
+    _debug: { scenes, defs, side, sides, env, place, defOf, comms, crew: () => crew },
   };
 }
