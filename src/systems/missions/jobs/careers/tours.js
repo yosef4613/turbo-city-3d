@@ -104,7 +104,7 @@ function boardTask(R, label = 'הקבוצה') {
 const drive = (R, st, i, n, txt0) => ({
   id: 'drive', req: { role: ROLE }, at: () => st.pad, label: st.hide ? 'התחנה הבאה' : st.name, park: { r: 4.5, kmh: 4, h: () => st.pad.h, both: !st.dir, tol: 0.45 },
   go: txt0 || `סע ל${st.name.replace(/^ה/, '')} — תחנה ${i + 1} מתוך ${n} · נהיגה חלקה`,
-  enter() { R.pad(st.pad); R.E.api('traffic').clearArea(st.pad.x, st.pad.z, 14); },
+  enter() { R.pad(st.pad); try { R.E.api('city').parkedClear([st.pad, st.spot], 6); } catch { /* */ } R.E.api('traffic').clearArea(st.pad.x, st.pad.z, 14); },
   tick: null, done() { R.pad(null); },
 });
 function alightTask(R, st, away) {

@@ -67,6 +67,9 @@ function dressGarbage(R, vid) {
   }
   o.add(R.body);
 }
+// עטיפת מותג אקראית שהעיר מוסיפה למשאיות (brands/wraps.js) — לא על הרכב של העירייה
+const noWrap = (R, vid) => { const o = R.V.object3d(vid); if (o) for (const c of o.children) if (c.name === 'brands-wrap') c.visible = false; };
+const clearCars = (R, pts, r = 7) => { try { R.E.api('city').parkedClear(pts, r); } catch { /* */ } };
 const holeM = () => { const b = board(2.0, 1.5, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   const blob = (k, c, a) => { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 26; i++) { const t = (i / 26) * 6.283, q = k * (0.82 + 0.16 * Math.sin(t * 3 + 1) + 0.1 * Math.sin(t * 7)); g.lineTo(w / 2 + Math.cos(t) * w * 0.46 * q, h / 2 + Math.sin(t) * h * 0.46 * q); } g.fill(); g.globalAlpha = 1; };
@@ -138,6 +141,7 @@ function lamp(R) {
   }
   if (!list.length) { R.failed = 'none'; return; }
   for (const l of list) { C.lampOn(l.id, false); R.keep(() => { if (!l.fixed) C.lampOn(l.id, true); }); } // בסוף (גם בביטול) כל הפנסים של העיר דולקים
+  clearCars(R, list.flatMap((l) => [l.pad, ahead(l.pad, l.pad.h, -6)]), 6);
   let done = 0, k = 0;
   // סל ההרמה: על הארגז של הטנדר, שתי זרועות ובסיס. k — 0 למטה (ליד הדופן האחורית), 1 — מתחת לראש הפנס
   const bk = basketM(), arm1 = cyl(0.09, 1, mat(COL, { r: 0.5, m: 0.3 })), arm2 = cyl(0.07, 1, mat('#e8e4d8', { r: 0.5, m: 0.3 })), foot = shape('cw-turret', (g) => { g.cyl(0, 0, 0, 0.34, 0.3, 0.3, 10, { col: '#3a3f45' }); g.box(0, 0.3, 0, 0.34, 0.4, 0.34, { col: COL, skip: '' }); });
@@ -197,7 +201,7 @@ function bins(R) {
   if (!spots.length) { R.failed = 'none'; return; }
   let n = 0, wrong = 0;
   spots.forEach((sp, i) => {
-    sp.green = binM('green'); const q = ahead(sp, sp.h, 0, 0.45); R.put(sp.green, q.x, q.z, sp.h); sp.gAt = { x: q.x, z: q.z, h: sp.h };
+    sp.green = binM('green'); sp.green.rotation.order = 'YXZ'; const q = ahead(sp, sp.h, 0, 0.45); R.put(sp.green, q.x, q.z, sp.h); sp.gAt = { x: q.x, z: q.z, h: sp.h };
     for (let b = 0; b < 2; b++) { const g = bagM(i + b); g.position.set(b ? 0.13 : -0.12, 0.72, b ? 0.12 : -0.1); sp.green.add(g); (sp.bags || (sp.bags = [])).push(g); }
     sp.green.userData.lid.rotation.x = 0.55;
     if (i === 0 || r() < 0.55) { sp.orange = binM('orange'); const o = ahead(sp, sp.h, 0, -0.55); R.put(sp.orange, o.x, o.z, sp.h); sp.oAt = { x: o.x, z: o.z, h: sp.h }; }
@@ -205,9 +209,10 @@ function bins(R) {
   const skipAt = (() => { const l = chain(E, r, spots[spots.length - 1], 1, 110, 260, { extra: 2.6, end: 16, cls: ['street', 'avenue'] })[0]; return l || null; })();
   const truck = () => E.vehicle(R.vid(GARB)), rear = (d = 4.75, s = 0) => { const v = truck(); return v ? ahead(v, v.heading, -d, s) : null; };
   R.hud(() => ({ title: R.title, left: R.run ? undefined : null, rows: [{ name: 'פחים שרוקנו', text: `${n}/${spots.length}` }, { name: 'המשאית', text: Math.round((n / spots.length) * 100) + '%', k: n / spots.length, col: '#46ab74' }], note: wrong ? 'פח כתום — אריזות: משאית אחרת לוקחת אותו' : 'ירוק — אשפה. כתום — לא לגעת!' }));
-  R.every = () => { const v = R.vid(GARB); if (v && R.run && !(R.body && R.body.parent)) dressGarbage(R, v); return null; };
+  R.frames.add(() => { const v = R.vid(GARB); if (!v || !E.vehicle(v)) return; noWrap(R, v); if (!(R.body && R.body.parent)) dressGarbage(R, v); });
+  clearCars(R, spots.map((q) => q.road), 9);
   let held = null; // הפח שדוחפים
-  R.frames.add(() => { if (!held) return; const p = E.pos(), q = ahead(p, p.heading, 0.72); held.position.set(q.x, groundY(E, q.x, q.z), q.z); held.rotation.set(-0.16, -p.heading + Math.PI, 0); });
+  R.frames.add(() => { if (!held) return; const p = E.pos(), q = ahead(p, p.heading, 0.72); held.position.set(q.x, groundY(E, q.x, q.z), q.z); held.rotation.set(0.24, -p.heading, 0); });
   R.keep(() => { held = null; });
   spots.forEach((sp, i) => {
     R.add({ id: 'drive', req: { role: GARB }, at: () => sp.road, label: 'פח לפינוי', r: 11, go: `סע לפח ${i + 1} מתוך ${spots.length} ועצור לידו`, tick: () => { const p = E.pos(); return D(p, sp.road) < 11 && p.kmh < 3; } },
@@ -227,25 +232,25 @@ function bins(R) {
           const t = R.cur; if (t.k < 0) return false;
           t.k += dt; E.lockMark(true);
           const o = sp.green, up = smooth((t.k - 0.4) / 1.1), dn = smooth((t.k - 3.9) / 1.2), e = up * (1 - dn), tip = smooth((t.k - 1.1) / 0.9) * (1 - smooth((t.k - 3.6) / 0.9)), sh = t.k > 2.1 && t.k < 3.4 ? Math.sin(t.k * 34) * 0.05 : 0;
-          const q = ahead(t.v, t.v.h, -4.62 + e * 0.45); o.position.set(q.x, t.v.y + e * 1.75, q.z);
-          o.rotation.set(0, 0, 0); o.rotation.order = 'YXZ'; o.rotation.y = -t.v.h + Math.PI; o.rotation.x = tip * 2.15 + sh; // ‎+z המקומי של הפח — אל המשאית
-          o.userData.lid.rotation.x = -tip * 1.9;
+          // נשען עם השפה על המתקן ומסתובב סביבה: הבסיס עולה מעל, והפתח בתוך המשאית
+          const a = tip * 2.15 + sh, ca = Math.cos(a), sa = Math.sin(a), q = ahead(t.v, t.v.h, -4.3 + e * 0.16 - (sa + 0.37 * ca)); o.position.set(q.x, t.v.y + 1.0 + e * 0.62 - ca + 0.37 * sa, q.z);
+          o.rotation.set(0, 0, 0); o.rotation.y = -t.v.h + Math.PI; o.rotation.x = a; // ‎+z המקומי של הפח — אל המשאית
+          o.userData.lid.rotation.x = tip * 1.9;
           if (t.k > 2.05 && !t.fell) { t.fell = true; sp.bags.forEach((b, j) => { const w = new THREE.Vector3(); b.getWorldPosition(w); R.root.add(b); b.position.copy(w); const to = ahead(t.v, t.v.h, -3.2, j ? 0.35 : -0.3); R.after(j * 0.25, () => glide(R, b, w, { x: to.x, y: t.v.y + 1.35, z: to.z }, 0.5, () => { E.play('click'); }, 2)); }); }
           if (t.k > 4.6 && !t.pack) { t.pack = true; for (const b of sp.bags) R.drop(b); n++; E.stepChanged(R.M); }
           return t.k > 5.3;
         },
-        done() { R.lock(false); R.P.cameraCut(null); sp.green.rotation.order = 'XYZ'; sp.green.userData.lid.rotation.x = 0; held = sp.green; R.P.setAction('carryHeavy', { prop: null }); } },
+        done() { R.lock(false); R.P.cameraCut(null); sp.green.userData.lid.rotation.x = 0; held = sp.green; R.P.setAction('carryHeavy', { prop: null }); } },
       { id: 'back', at: () => sp.gAt, r: 1.8, label: 'המקום של הפח', req: { foot: true }, go: 'החזר את הפח הריק למקום', f: 'השאר כאן את הפח', act() { held = null; R.P.setAction(null, { prop: null }); R.put(sp.green, sp.gAt.x, sp.gAt.z, sp.h); sp.green.rotation.x = 0; } });
   });
   if (!skipAt) return;
   const sk = skipM(), rd = skipAt.road, side = skipAt.side >= 0 ? 1 : -1, h = side > 0 ? rd.heading : rd.heading + Math.PI;
   R.put(sk, skipAt.x, skipAt.z, h);
   const dump = { ...ahead(skipAt, h, 0, -2.75), h };
-  let tilt = 0;
-  R.frames.add(() => { if (R.body) { R.body.rotation.x = tilt * 0.42; R.body.position.y = 0; } });
+  clearCars(R, [dump, skipAt, ahead(dump, h, 6)], 8);
   R.add({ id: 'dump', req: { role: GARB }, at: () => dump, label: 'תחנת המעבר', park: { r: 3.6, kmh: 3, h: () => dump.h, both: true, tol: 0.5 }, go: 'סע לתחנת המעבר ועצור ליד המכולה הכחולה', enter() { R.pad(dump); }, done() { R.pad(null); } },
     { id: 'empty', req: null, at: null, go: 'פורקים…', enter(t) { t.k = 0; const y = groundY(E, dump.x, dump.z), c = ahead(dump, dump.h, -6.5, 9.5); R.lock(true); R.cam({ x: c.x, y: y + 4.2, z: c.z }, { x: skipAt.x, y: y + 1.2, z: skipAt.z }, { sec: 6, fov: 50 }); const p = t.p = pileM(); R.put(p, skipAt.x, skipAt.z, h, 0.2); p.scale.set(1.2, 0.01, 1.1); for (let i = 0; i < 6; i++) R.after(1.2 + i * 0.35, () => { const b = bagM(i), v = truck(), a = v ? ahead(v, v.heading, -1 + i * 0.4, 1.2) : skipAt; R.root.add(b); glide(R, b, { x: a.x, y: y + 2.9, z: a.z }, { x: skipAt.x + (i % 3 - 1) * 0.5, y: y + 0.9, z: skipAt.z + (i % 2 - 0.5) }, 0.7, () => R.drop(b), 3); }); },
-      tick(dt) { const t = R.cur; t.k += dt; E.lockMark(true); tilt = smooth(t.k / 1.4) * (1 - smooth((t.k - 4) / 1.2)); t.p.scale.y = 0.01 + 1.1 * smooth((t.k - 1.6) / 2.4); return t.k > 5.4; }, done() { tilt = 0; R.lock(false); R.P.cameraCut(null); } });
+      tick(dt) { const t = R.cur; t.k += dt; E.lockMark(true); t.p.scale.y = 0.01 + 1.1 * smooth((t.k - 1.6) / 2.4); return t.k > 5.4; }, done() { R.lock(false); R.P.cameraCut(null); } });
 }
 
 // ---------- מצב 3: בור בכביש ----------
@@ -254,8 +259,9 @@ function pothole(R) {
   const { base } = start(R, TRUCK, null, 'תיקון בור');
   const sp = chain(E, r, base, 1, 170, 480, { end: 30, cls: ['street', 'avenue'] })[0] || chain(E, r, base, 1, 90, 480, { end: 14 })[0];
   if (!sp) { R.failed = 'none'; return; }
-  const h = sp.side >= 0 ? sp.road.heading : sp.road.heading + Math.PI, sh = E.shoulder({ ...sp.road, heading: h }, -1.3) || sp.road;
+  const h = sp.side >= 0 ? sp.road.heading : sp.road.heading + Math.PI, sh = E.shoulder({ ...sp.road, heading: h }, -2.4) || sp.road;
   const P0 = { x: sh.x, z: sh.z, h }, pad = { ...ahead(P0, h, 6.4), h }, list = [];
+  clearCars(R, [P0, pad, ahead(P0, h, -5)], 7);
   const hole = holeM(), y0 = 0.035; R.put(hole, P0.x, P0.z, 0, y0); hole.rotation.set(-Math.PI / 2, 0, -h); hole.renderOrder = 2;
   const heap = heapM(); R.put(heap, P0.x, P0.z, h, 0.0); heap.visible = false;
   const patch = patchM(); R.put(patch, P0.x, P0.z, 0, y0 + 0.01); patch.rotation.set(-Math.PI / 2, 0, -h); patch.visible = false; patch.renderOrder = 3;
@@ -281,9 +287,10 @@ const WW = 4.4, WH = 2.0, GX = 22, GY = 8;
 function wash(R) {
   const { E, r } = R;
   const { base } = start(R, TRUCK, null, 'ניקוי קיר');
-  const flat = (sp) => { const w = wallAt(E, sp); if (!w || D(w, sp) > 6) return null; const C = E.api('city'), y = groundY(E, sp.x, sp.z) + 1.4;
+  const flat = (sp) => { const w = wallAt(E, sp); const C = E.api('city'); if (!w || D(w, sp) > 6 || (C.shopAt && C.shopAt(w.x, w.z, 17))) return null; const y = groundY(E, sp.x, sp.z) + 1.4;
     for (const s of [-2.2, 2.2]) { const o = ahead(w, w.h, 1.6, s), t = C.raycast({ x: o.x, y, z: o.z }, { x: -fx(w.h), y: 0, z: -fz(w.h) }, 2.4); if (!t || Math.abs(t.distance - 1.6) > 0.3) return null; } return w; };
-  const sp = chain(E, r, base, 1, 100, 460, { end: 16, ok: flat })[0] || chain(E, r, base, 1, 60, 700, { end: 8, ok: flat })[0];
+  const old = E.api('world').poi('old_town_market'); // העיר העתיקה: קירות אבן בלי חלונות ראווה
+  const sp = chain(E, r, old, 1, 60, 330, { end: 12, ok: flat })[0] || chain(E, r, base, 1, 60, 700, { end: 8, ok: flat })[0];
   if (!sp) { R.s.mode = 'pothole'; R.tasks.length = 0; return pothole(R); }
   const w = sp.ok, words = pick(r, DATA.graffiti), cols = shuffle(r, ['#e0352b', '#2f7fe0', '#1f9a58', '#8e44ad', '#f08a1c', '#1b1d22']);
   const art = board(WW, WH, 1024, (g, W, H) => {
@@ -298,6 +305,7 @@ function wash(R) {
   const jet = cyl(0.03, 1, mat('#dff2ff', { r: 0.2, m: 0, e: 0x9fd4f5, ei: 0.55 })), spray = shape('cw-spray', (g) => { for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 0.05 + (i % 4) * 0.05; g.ball(Math.cos(a) * q, Math.sin(a) * q, (i % 3) * 0.05, 0.05, 0.05, 0.05, { col: '#eaf7ff', n: 5, m: 3 }); } }, true);
   jet.visible = spray.visible = false; jet.castShadow = false; R.root.add(jet, spray);
   const sh = sp.side >= 0 ? sp.road.heading : sp.road.heading + Math.PI, s0 = E.shoulder({ ...sp.road, heading: sh }, -0.4) || sp.road, pad = { ...ahead(s0, sh, 4.2), h: sh };
+  clearCars(R, [pad, s0], 7);
   const rear = () => { const v = E.vehicle(R.vid(TRUCK)); return v && ahead(v, v.heading, -3.4); };
   R.hud(() => ({ title: R.title, left: R.run ? undefined : null, rows: [{ name: 'הקיר נקי', text: Math.round(clean * 100) + '%', k: clean, col: '#4fb3e8' }], note: R.lance ? 'החזק F ולך לאורך הקיר: הסילון מנקה את מה שמולך' : '' }));
   const front = (d) => ahead(w, w.h, d);
@@ -344,9 +352,9 @@ export default {
   makeJob(J) {
     DATA = J.data || DATA;
     if (!DATA) return null;
-    const m = J.v.id, t = DATA.modes[m] || {}, time = { lamp: 320, bins: 400, pothole: 270, wash: 240 }[m] || 300;
+    const m = J.v.id, t = DATA.modes[m] || {}, time = { lamp: 320, bins: 400, pothole: 270, wash: 285 }[m] || 300;
     return jobDef(J, 'city_work', {
-      time, distance: { lamp: 700, bins: 800, pothole: 450, wash: 450 }[m] || 500, objective: 'קריאה ממוקד העירייה', summary: t.sum, start: m === 'lamp' ? { time: 'night' } : {},
+      time, distance: { lamp: 700, bins: 800, pothole: 450, wash: 800 }[m] || 500, objective: 'קריאה ממוקד העירייה', summary: t.sum, start: m === 'lamp' ? { time: 'night' } : {},
       intro: [{ id: 'cw.i.' + m, char: 'rivi', text: t.intro }], done: [{ id: 'cw.d.' + m, char: 'rivi', text: t.done }], fail: [{ id: 'cw.f', char: 'rivi', text: 'הקריאה עברה לצוות אחר. ננסה שוב בפעם הבאה.' }],
       step: { padW: m === 'bins' ? 3.2 : 2.6, padL: m === 'bins' ? 8.6 : 6 },
     });

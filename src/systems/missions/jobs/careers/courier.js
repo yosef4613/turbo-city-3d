@@ -3,7 +3,7 @@
 //   envelopes — סבב מעטפות בסמטאות: תיק דואר על הגב, אופניים, ובכל עצירה עומדים מול התיבה עם השם שעל המעטפה. F — התיבה נפתחת;
 //   signatures — מסמך אחד, שלושה משרדים לפי הסדר: הפקיד חותם ורואים את החתימה נכתבת. אחד שואל על המסמך, אחד יצא להתאוורר. המסמך חוזר חתום;
 //   rush — פריט אחד, שעון קצר וקטנוע: לוקחים מהחנות, שמים בארגז, ובאמצע הדרך הכתובת עלולה להשתנות.
-import { handlerOf, jobDef, shape, board, txt, sideSpot, wallAt, chain, shopNear, shopDoor, poiSpot, onBack, glide, customerLook, groundY, D, ahead, fx, fz, pick, shuffle, smooth, clamp } from './run.js';
+import { handlerOf, jobDef, shape, board, txt, sideSpot, chain, shopNear, shopDoor, poiSpot, onBack, glide, customerLook, groundY, D, ahead, pick, shuffle, smooth, clamp } from './run.js';
 import { parcelMesh } from '../delivery.js';
 import { look as taxiLook } from '../taxi.js';
 
@@ -90,9 +90,9 @@ const front = (sp, d = 0.95, r = 0) => ahead(sp, sp.h, d, r);
 function envelopes(R) {
   const { E, r, s } = R, d = DATA;
   R.run = false;
-  const base = shopDoor(E, 'דואר', E.api('world').poi(MARKET)) || shopNear(E, ['דואר'], E.api('world').poi(MARKET), 0, 420) || poiSpot(E, MARKET);
+  const base = shopDoor(E, 'דואר', E.api('world').poi(MARKET)) || shopNear(E, ['דואר'], E.api('world').poi(MARKET), 0, 420) || poiSpot(E, MARKET, { back: 1.3 });
   const n = 5;
-  const banks = chain(E, r, base.road, n, 55, 130, { cls: ['lane', 'street'], extra: 2.1, home: 420, end: 8 });
+  const banks = chain(E, r, base.road, n, 55, 130, { cls: ['lane', 'street'], extra: 2.1, home: 420, end: 8, back: 0.6 });
   const names = shuffle(r, d.names), list = [];
   let ni = 0;
   banks.forEach((sp, i) => {
@@ -101,7 +101,7 @@ function envelopes(R) {
     const uniq = [...new Set(four)]; while (uniq.length < 4) { const x = names[ni++ % names.length]; if (!uniq.includes(x)) uniq.push(x); }
     const k = i % 2 ? 2 : 1, to = shuffle(r, [0, 1, 2, 3]).slice(0, k);
     if (alike && !to.some((q) => alike.includes(uniq[q]))) to[0] = uniq.indexOf(alike[0]);
-    list.push({ sp: wallNudge(E, sp), names: uniq, to });
+    list.push({ sp, names: uniq, to });
   });
   const total = list.reduce((a, q) => a + q.to.length, 0);
   let sent = 0, cur = null, bank = null, env = null;
@@ -169,14 +169,6 @@ function envelopes(R) {
   list.forEach((q, i) => q.to.forEach((_, b) => R.add(post(q, i, b))));
   R.onDone = () => { E.notify(R.errs ? 'כל המעטפות נמסרו' : 'כל המעטפות נמסרו — בלי אף טעות!', { kind: 'ok', ms: 3000 }); };
 }
-// הבנק צמוד לקיר, אם יש קיר ממש מאחורי המדרכה — אחרת על המדרכה
-function wallNudge(E, sp) {
-  const w = wallAt(E, sp);
-  if (!w || D(w, sp) > 5.5) return sp;
-  const q = { x: w.x + fx(w.h) * 0.28, z: w.z + fz(w.h) * 0.28, h: w.h, road: sp.road };
-  return Math.abs(groundY(E, q.x, q.z) - groundY(E, sp.x, sp.z)) < 0.25 ? q : sp;
-}
-
 // ---------- מצב 2: שלוש חתימות ----------
 const PW = 0.3, PH = 0.42;
 function paper(doc, list) {
@@ -210,9 +202,9 @@ function paper(doc, list) {
 function signatures(R) {
   const { E, r } = R, d = DATA, hall = E.api('world').poi('city_hall');
   R.run = false;
-  const base = poiSpot(E, 'city_hall') || sideSpot(E, hall.x, hall.z, { maxDist: 150, end: 4 });
+  const base = poiSpot(E, 'city_hall', { back: 1.3 }) || sideSpot(E, hall.x, hall.z, { maxDist: 150, end: 4 });
   const doc = pick(r, d.docs);
-  const offs = shuffle(r, d.offices).map((o) => ({ ...o, sp: poiSpot(E, o.poi) })).filter((o) => o.sp && D(o.sp, base) > 60 && D(o.sp, base) < 900);
+  const offs = shuffle(r, d.offices).map((o) => ({ ...o, sp: poiSpot(E, o.poi, { back: 1.3 }) })).filter((o) => o.sp && D(o.sp, base) > 60 && D(o.sp, base) < 900);
   const list = offs.slice(0, 3); R._doc = doc;
   const twist = shuffle(r, ['quiz', 'break', 'plain']);
   desk(R, base, '#1d3557', ['עיריית טורבו סיטי', 'מזכירות']);
@@ -306,7 +298,7 @@ function rush(R) {
   const { E, r } = R, d = DATA, near = E.pos();
   R.run = false;
   const J = R.s.item || d.rush[0];
-  let from = shopNear(E, J.from, near, 30, 900, r) || shopNear(E, J.from, E.api('world').poi(MARKET), 0, 900, r) || poiSpot(E, MARKET);
+  let from = shopNear(E, J.from, near, 30, 900, r) || shopNear(E, J.from, E.api('world').poi(MARKET), 0, 900, r) || poiSpot(E, MARKET, { back: 1.3 });
   const to = chain(E, r, from, 1, 420, 760, { extra: 1.7 })[0] || poiSpot(E, 'city_square');
   const moved = r() < 0.6 ? chain(E, r, to, 1, 110, 210, { extra: 1.7 })[0] : null;
   let dest = to, item = null, state = 'shop', cond = 100, hit = 0;

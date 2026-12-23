@@ -11,6 +11,7 @@ import { REAL } from '../../actions/real.js';
 import { geo } from '../../actions/geo_kit.js';
 import { curbSpot, wallSpot, customerLook } from '../delivery.js';
 import { mulberry } from '../taxi.js';
+import { ROLES } from '../../story.js';
 import { expectedPay } from '../common.js';
 
 export const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -77,7 +78,17 @@ export function sideSpot(E, x, z, o = {}) {
   const rx = Math.cos(q.heading), rz = Math.sin(q.heading), side = o.side || ((x - q.x) * rx + (z - q.z) * rz >= 0 ? 1 : -1);
   const c = curbSpot(E, road, o.extra ?? 1.6, side);
   if (!c || !freeAt(E, c.x, c.z) || Math.abs(groundY(E, c.x, c.z) - groundY(E, q.x, q.z)) > 0.7) return null;
-  return { x: c.x, z: c.z, h: c.h, road, side: c.side, edge: c.edge };
+  return roomy(E, { x: c.x, z: c.z, h: c.h, road, side: c.side, edge: c.edge }, o.back);
+}
+// מקום מאחור (דלפק ופקיד, תיבות): back מ' עד הקיר, ועוד חצי מטר — חזיתות של חנויות בולטות מהקיר של הקרן. צר — מתקרבים לכביש; אין — null
+function roomy(E, sp, back) {
+  if (!back) return sp;
+  const C = E.api('city'), y = groundY(E, sp.x, sp.z) + 1.3, need = back + 0.5;
+  let b = 9;
+  for (const s of [-0.9, 0, 0.9]) { const q = ahead(sp, sp.h, 1, s), hit = C.raycast ? C.raycast({ x: q.x, y, z: q.z }, { x: -fx(sp.h), y: 0, z: -fz(sp.h) }, need + 1) : null; if (hit) b = Math.min(b, hit.distance - 1); }
+  if (b >= need) return sp;
+  const q = ahead(sp, sp.h, need - b);
+  return freeAt(E, q.x, q.z) && freeAt(E, q.x + fx(sp.h) * 0.4, q.z + fz(sp.h) * 0.4) ? { ...sp, x: q.x, z: q.z } : null;
 }
 export const wallAt = (E, sp) => { try { return wallSpot(E, sp, sp.road); } catch { return null; } };
 // שרשרת מקומות: כל אחד במרחק lo..hi מהקודם, ולא קרוב לאחרים. ok(sp) — תנאי נוסף (קיר, פנס…)
@@ -116,11 +127,11 @@ export function shopDoor(E, kind, near) {
   if (!b) return null;
   const g = b.sign, h = Math.atan2(g.nx, -g.nz), net = E.env().net;
   const q = net.nearest(g.x + g.nx * 5, g.z + g.nz * 5, { maxDist: 60, filter: (e) => !e.bridge });
-  const at = { x: g.x + g.nx * 1.9, z: g.z + g.nz * 1.9 };
+  const at = { x: g.x + g.nx * 2.3, z: g.z + g.nz * 2.3 };
   return q && freeAt(E, at.x, at.z) ? { ...at, h, road: { x: q.x, z: q.z, heading: q.heading, cls: q.cls }, side: 1, name: b.name } : null;
 }
 export function shopFront(E, s) {
-  const g = s.sign, sp = sideSpot(E, g.x + g.nx * 3, g.z + g.nz * 3, { end: 5, extra: 1.5 });
+  const g = s.sign, sp = sideSpot(E, g.x + g.nx * 3, g.z + g.nz * 3, { end: 5, extra: 1.5, back: 1.3 });
   if (!sp || D(sp, g) > 16) return null;
   return { ...sp, name: s.name, kind: s.kind, shop: s };
 }
@@ -281,8 +292,9 @@ export function handlerOf(build, color) {
         st.phase = t ? t.id : 'end';
         if (!t) return;
         // רחוק, והמשימה ברגל: קודם נוסעים לשם (הרכב שלך, או רכב שמחכה ליד)
-        { const q = t.at && !t.arrived && val(t.req, R), a = q && q.foot ? t.at(R) : null;
-          if (a && D(E.pos(), a) > 120) { t.arrived = true; R.tasks.unshift(t); R.cur = { id: 'go', req: { vehicle: true }, at: t.at, r: 45, label: t.label, go: () => `סע אל ${val(t.label, R) || 'הסימון'}`, tick: () => { const w = t.at(R); return !w || D(E.pos(), w) < 45; } }; return R.begin(R.cur); } }
+        { const q = !t.arrived && val(t.req, R), v = q && q.role && E.pos().vid !== M.vehicles[q.role] ? E.roleVehicle(M, q.role) : null, at = v ? () => E.roleVehicle(M, q.role) || v : t.at;
+          const a = q && at && (q.foot || v) ? at(R) : null;
+          if (a && D(E.pos(), a) > 120) { t.arrived = true; R.tasks.unshift(t); R.cur = { id: 'go', req: { vehicle: true }, at, r: 45, label: v ? (ROLES[q.role] || {}).name : t.label, go: () => `סע אל ${v ? (ROLES[q.role] || {}).name : val(t.label, R) || 'הסימון'}`, tick: () => { const w = at(R); return !w || D(E.pos(), w) < 45; } }; return R.begin(R.cur); } }
         R.begin(t);
       },
       begin(t) {

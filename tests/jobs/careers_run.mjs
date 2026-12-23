@@ -44,14 +44,14 @@ export async function runCareer({ job, modes, hooks = '{}', extra, shots = [] })
       }
       for (const m of modes) {
         const l = await page.evaluate(async ([name, n]) => {
-          const T = window.__TC3D, J = window.__careers;
+          const T = window.__TC3D, J = window.__careers, was = J.left().men;
           J.start(window.__jn, name);
-          for (let i = 0; i < n; i++) { J.act(window.__hooks); T.render(); await new Promise((r) => setTimeout(r, 0)); }
+          await J.upto(n, 160);
           const mid = window.__CAREER && window.__CAREER.cur ? window.__CAREER.cur.id : null;
           T.api('missions').abort(); T.step(10); T.render();
-          return { mid, ...J.left() };
-        }, [m.name, m.cancel || 9]);
-        ok(`${m.name}: ביטול באמצע (${l.mid}) מנקה הכול`, l.mid && !l.objs.length && !l.men.length && l.ctl && !l.act && !l.choice && !l.hud, JSON.stringify(l));
+          const L = J.left(); return { mid, ...L, men: L.men.filter((x) => !was.includes(x)) }; // מי שעוד הולך משם מהעבודה הקודמת
+        }, [m.name, m.cancel]);
+        ok(`${m.name}: ביטול באמצע (${l.mid}) מנקה הכול`, l.mid === m.cancel && !l.objs.length && !l.men.length && l.ctl && !l.act && !l.choice && !l.hud, JSON.stringify(l));
       }
       if (extra) await extra(page, ok);
       ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 500));
@@ -61,9 +61,10 @@ export async function runCareer({ job, modes, hooks = '{}', extra, shots = [] })
       const dir = path.join(ROOT, 'docs/v2/r5-careers');
       fs.mkdirSync(dir, { recursive: true });
       const only = (argv.find((a) => a.startsWith('--pick=')) || '').slice(7);
-      for (const q of ['low', 'high']) {
+      for (const q of (argv.find((a) => a.startsWith('--q=')) || '--q=low,high').slice(4).split(',')) {
         const page = await open(`?test&seed=5&tod=11&quality=${q}`, { width: 1120, height: 630 });
-        await page.evaluate(() => window.__careers.open(window.__jn));
+        const up = await page.evaluate(() => { const T = window.__TC3D; window.__careers.open(window.__jn); const e = T.errors(); return { jobs: T.api('missions').jobs().filter((x) => x.id === window.__jn), money: T.api('economy').money(), err: Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join(';').slice(0, 200)) }; });
+        if (!up.jobs.length || !up.jobs[0].available || up.err.length) console.log('הדף לא מוכן לצילום', q, JSON.stringify(up).slice(0, 600));
         for (const s of shots) {
           if (only && s.name !== only) continue;
           const info = await page.evaluate(async (src) => (0, eval)('(' + src + ')')(), s.run.toString()).catch((e) => 'ERR ' + e.message.slice(0, 300));

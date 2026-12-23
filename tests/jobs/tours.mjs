@@ -19,7 +19,7 @@ const hooks = `{
 }`;
 await runCareer({
   job: 'tours', hooks,
-  modes: [{ name: 'סיור אתרים', cancel: 9 }, { name: 'סיור צילום', cancel: 12 }, { name: 'סיור חידות', cancel: 6 }],
+  modes: [{ name: 'סיור אתרים', cancel: 'talk' }, { name: 'סיור צילום', cancel: 'shoot' }, { name: 'סיור חידות', cancel: 'drive' }],
   async extra(page, ok) {
     const r = await page.evaluate(() => ({ a: window.__fun0, b: window.__fun1, bad: window.__bad || null }));
     ok('תשובה לא נכונה הורידה את ההנאה', r.b < r.a, JSON.stringify(r));
