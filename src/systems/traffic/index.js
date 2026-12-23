@@ -31,7 +31,7 @@ const FALLBACK_DIMS = { len: 4.5, w: 1.85, h: 1.5, wb: 2.7, kind: 'car' };
 const DEF_MIX = [['sedan', 1]];
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
-const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
+const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck', 'turbo_ambulance']); // r4-gfx-inside2: הצי של טורבו
 // דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3; r6-cpu: 60/15/4Hz): עד near — כל צעד; עד mid — כל midK צעדים;
 // מעבר — כל far (באיכות נמוכה farLow). בין העדכונים הרכב נוסע בפקודות האחרונות (הפיזיקה של vehicles רצה בכל צעד)
 const TIER = { near: 80, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };

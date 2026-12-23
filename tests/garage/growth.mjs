@@ -316,7 +316,7 @@ try {
     const seen = [];
     for (let i = 0; i < 160 && !seen.includes('gone'); i++) { T.step(30); await new Promise((r) => setTimeout(r, 40)); const d = (Gr.site().departs || []).find((e) => e.site === 'compound'); if (d && !seen.includes(d.state)) seen.push(d.state); }
     const s = Gr.site();
-    return { seen, exitPath: (s.exitPath || []).length, parked: s.fleetParked, tris: s.fleetTris };
+    return { seen, departs: s.departs, exitPath: (s.exitPath || []).length, parked: s.fleetParked, tris: s.fleetTris };
   });
   ok('כלי צי יוצא מהשער לעבודות, ויש exitPath', dep.seen.includes('driving') && dep.seen.includes('gone') && dep.exitPath >= 5, JSON.stringify(dep));
 
