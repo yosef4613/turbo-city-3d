@@ -206,16 +206,17 @@ export function createOcclusion({ H }) {
   const front = (i, px, pz) => (px - W[i * 7]) * W[i * 7 + 4] + (pz - W[i * 7 + 1]) * W[i * 7 + 5] > 0.05;
 
   // בונה את האופק לפריים; false — לא פעיל (מבט תלול / מצלמה גבוהה מכול) — הכול נראה
-  function begin(camera) {
+  // wedgeOnly (r5-fly) — מעל הגגות אף קיר לא מסתיר: רק מה שמחוץ לתמונה, בלי לעבור על הקירות
+  function begin(camera, wedgeOnly = false) {
     C[7] = 0;
     if (!nW || !viewWedge(camera, V) || V.half > 1.25) return false;
     const m = camera.matrixWorld.elements, px = m[12], py = m[13], pz = m[14];
-    if ((px - at.x) * (px - at.x) + (pz - at.z) * (pz - at.z) > MOVE * MOVE) gather(px, py, pz);
+    if (!wedgeOnly && (px - at.x) * (px - at.x) + (pz - at.z) * (pz - at.z) > MOVE * MOVE) gather(px, py, pz);
     const fx = V.fx, fz = V.fz, U = Math.tan(V.half + 0.02), sc = K / (2 * U);
     C[0] = px; C[1] = py; C[2] = pz; C[3] = fx; C[4] = fz; C[5] = U; C[6] = sc;
     E.fill(-1e9);
     let nf = 0;
-    for (let q = 0; q < nNear; q++) {
+    if (!wedgeOnly) for (let q = 0; q < nNear; q++) {
       const i = near[q], o = i * 7;
       const dax = W[o] - px, daz = W[o + 1] - pz;
       if (-dax * W[o + 4] - daz * W[o + 5] <= 0.05) continue; // הגב — לא מצויר

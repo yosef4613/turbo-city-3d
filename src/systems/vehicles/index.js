@@ -35,6 +35,7 @@ import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
 import { createCockpit, cabinEye } from './cockpit.js';
+import { flightView as FV } from '../../shared/flight_view.js';
 import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל — kind 'air' (החוזה: api.air)
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
@@ -833,7 +834,8 @@ export default function create() {
       while (j >= 0 && byD2(v, cand[j]) < 0) { cand[j + 1] = cand[j]; j--; }
       cand[j + 1] = v;
     }
-    const fullN = lowQ ? LOW.fullN : FULL_N, fullR = lowQ ? LOW.fullR : FULL_R;
+    const fullN = FV.k > 0.6 ? 0 : lowQ ? LOW.fullN : FULL_N, // r5-fly: מגובה 45 מ' — אין פיזיקה מלאה לרכבים ברחוב
+       fullR = lowQ ? LOW.fullR : FULL_R;
     let n = 0;
     for (let i = 0; i < cand.length; i++) {
       const v = cand[i];

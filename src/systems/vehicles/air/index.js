@@ -23,6 +23,7 @@ import { mkInfo } from '../specs.js';
 import { createPads } from './pads.js';
 import { createFlight, newState } from './fly.js';
 import { buildAircraft, SEATS } from './models.js';
+import { flightView, setFlightView } from '../../../shared/flight_view.js';
 
 const KMH = 3.6;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -120,6 +121,9 @@ export function createAir(host) {
   }
   const _pp = {};
   function update(dt) {
+    // מצב הגובה לשאר המערכות (shared/flight_view.js)
+    const fv = recOf(current());
+    if (fv) { const h = W().heightAt(fv.p.x, fv.p.z); setFlightView(fv, W().isWater(fv.p.x, fv.p.z) ? Math.max(h, W().waterLevel() || 0) : h); } else if (flightView.on) setFlightView(null);
     // F על הקרקע — מצב קל / אמיתי
     const inp = host.ctx.input, me = inp && inp.pressed('action') ? recOf(current()) : null;
     if (me && me.A.ground && api0('player').controlEnabled()) {

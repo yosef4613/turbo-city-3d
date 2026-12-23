@@ -1,6 +1,7 @@
 // בית השחקן (r3-home8) — הבית החדש והנפרד, מזרחית לבית השכן: 8 רמות חוץ ו-8 רמות פנים שנקנות בנפרד (המחירים מהמשחק הקודם),
 // מוסך שגדל מחניה אחת ל-12 — והרכבים של השחקן (economy.ownedVehicles) חונים בו באמת, "הצץ ברמה הבאה" לפני קנייה, שמירה וטעינה.
 // הבקר הזה משותף ל-home/index.js (שם גם בית השכן, שנשאר בדיוק כמו שהוא): נתונים ובנייה נפרדים, חומר ומבנה משותפים.
+import { flightView } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { computeLayout } from './layout.js';
 import { buildHouse8, buildHouse8Far } from './shell.js';
@@ -754,7 +755,7 @@ export function createHouse8(env) {
         else lastValid = { x: p.x, z: p.z };
       } else if (mode === 'drive') {
         const vid = call('player', 'vehicle');
-        if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
+        if (flightView.on && flightView.alt > 9) { /* r5-fly: טסים מעל הבית — לא מחזירים לקרקע */ } else if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading, alt: flightView.agl }); }
         else lastVeh = { x: p.x, z: p.z };
       }
       // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"

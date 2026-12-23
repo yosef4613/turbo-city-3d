@@ -8,6 +8,7 @@
 // מבפנים: נכנסים ויוצאים בהליכה דרך הדלת, בלי כפתור (core/walkdoor.js; הדלת נפתחת לבד — doorleaf.js). חדרים, מדרגות, מטבחים, רהיטים, אור חם. נבנה ב-Worker
 // כשמתקרבים (core/interior_loader.js) או מאחורי מסך המעבר, וביציאה נשאר בזיכרון לכניסה הבאה.
 // בית השכן — בלי שינה ושמירה (רק בבית השחקן). ה-POI ‏neighbor_home; ‏player_home — מבית השחקן.
+import { flightView } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
 import { buildShell, buildFar } from './exterior.js';
@@ -493,7 +494,7 @@ export default function create() {
           else lastValid = { x: p.x, z: p.z };
         } else if (mode === 'drive') {
           const vid = call('player', 'vehicle');
-          if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading }); }
+          if (flightView.on && flightView.alt > 9) { /* r5-fly: טסים מעל הבית — לא מחזירים לקרקע */ } else if (vid != null && inBlocked(p.x, p.z, 1.0)) { if (lastVeh) call('vehicles', 'teleport', vid, { x: lastVeh.x, z: lastVeh.z, heading: p.heading, alt: flightView.agl }); }
           else lastVeh = { x: p.x, z: p.z };
         }
         // הדלת: נכנסים בהליכה, בלי כפתור (core/walkdoor.js). ברכב שעצר ליד הבית — רק "E, לצאת מהרכב"

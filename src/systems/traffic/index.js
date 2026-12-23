@@ -4,6 +4,7 @@
 // רק סביב השחקן: נוצרים ב-150–400 מ' מחוץ לשדה הראייה, נעלמים מעבר ל-460 מ'. שחרור קיפאון: רכב שתקוע מעל 8 שנ׳ —
 // מוותר על הפנייה / נעלם כשלא רואים אותו; מעל 17 שנ׳ — נעלם בכל מקרה (המטרה: אף פעם לא פקק תקוע).
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { buildNetSteps, pointAt, project } from './lanes.js';
@@ -126,8 +127,9 @@ export default function create() {
     const dm = cfg.districts[focus.district] ?? 1;
     // איכות נמוכה (סבב 3, מהירות): 70% מהרכבים — פחות פיזיקה, פחות נהגים וירטואליים ופחות קריאות ציור
     const R = ctx.api('render');
+    // r5-fly: גבוה מעל הרחוב — עד חצי (כל רכב נולד ונמחק תוך שניות במהירות טיסה)
     const qm = R && R.quality && R.quality() === 'low' ? 0.7 : 1;
-    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm * qm)));
+    return Math.max(0, Math.min(cfg.count.max, Math.round(cfg.count.base * density * hourMul() * dm * qm * (1 - 0.5 * FV.k))));
   }
   // שדה הראייה: המצלמה מאחורי השחקן ומביטה לכיוון שלו (דטרמיניסטי, לא תלוי בציור)
   function visible(x, z) {
@@ -268,7 +270,8 @@ export default function create() {
   function trySpawn(initial) {
     const r = rngSpawn;
     const sc = cfg.spawn;
-    const th = r.next() * Math.PI * 2;
+    // r5-fly: טסים מהר — הרכבים מופיעים לפנים (±60°), ולא מאחור, שם הם נמחקים אחרי שנייה
+    const u = r.next(), th = FV.fast ? Math.atan2(-Math.cos(focus.h), Math.sin(focus.h)) + (u * 2 - 1) * 1.05 : u * Math.PI * 2;
     const rad = initial ? sc.initialMin + r.next() * (sc.max - sc.initialMin) : sc.min + r.next() * (sc.max - sc.min);
     const px = focus.x + Math.cos(th) * rad, pz = focus.z + Math.sin(th) * rad;
     const C = net.cell;
@@ -493,7 +496,7 @@ export default function create() {
   function buildObstacles() {
     clearPseudos();
     if (!focus.ok) return;
-    if (focus.mode === 'drive' && focus.vid) {
+    if (FV.on && FV.alt > 6) { /* r5-fly: השחקן באוויר — לא מכשול בכביש (הרכבים מתחתיו עצרו וצפרו) */ } else if (focus.mode === 'drive' && focus.vid) {
       const sp = focus.spec || FALLBACK_DIMS;
       addObstacle('player', focus.x, focus.z, focus.h, focus.v, sp.len, sp.w, null);
     } else {
@@ -770,7 +773,7 @@ export default function create() {
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
       a.udt += dt;
-      const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz;
+      const dx = a.x - focus.x, dz = a.z - focus.z, d2 = dx * dx + dz * dz + FV.alt * FV.alt; // r5-fly: והגובה (0 ברחוב)
       // היסטרזיס: גבול הדרגה זז 10 מ' לכיוון הדרגה הנוכחית
       let k = 1;
       if (a.owner === 'traffic' && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
