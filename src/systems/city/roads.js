@@ -1231,6 +1231,15 @@ function rails(q, g, env) {
       const ya = yAt(env, a.deck, ax, az) + fl(a, ax, az), yb = yAt(env, b.deck, bx, bz) + fl(b, bx, bz);
       g.beam(ax, ya + 0.75, az, bx, yb + 0.75, bz, 0.3, railC, [K.PLAIN, 0, 3, 0]);
       g.beam(ax, ya - 0.1, az, ax, ya + 0.75, az, 0.12, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
+      // r4: מוצק לרכבים (קודם עברו דרכו). רק ברשת של הרכבים (vehOnly): יוסף ברגל עובר מעל מעקה נמוך, והתנועה לא סופרת אותו כמחסום.
+      // מסלול המירוצים — בלי: מהמתחם שלידו נכנסים אליו דרך המעקה (data/garage/growth.json)
+      if (!env.addCollider || q.race) continue;
+      const lo = Math.min(ya, yb), hi = Math.max(ya, yb) + 0.8;
+      env.addCollider({
+        minX: Math.min(ax, bx) - 0.15, maxX: Math.max(ax, bx) + 0.15, minZ: Math.min(az, bz) - 0.15, maxZ: Math.max(az, bz) + 0.15,
+        h: hi - lo, id: `guard:${q.e.id}:${side}:${i}`, y0: lo - 0.3, y1: hi, rail: true, vehOnly: true,
+        seg: [ax, az, bx, bz, 0.15, i > 0 ? 0 : 1, i + 2 < S.length ? 0 : 1],
+      }, null);
     }
   }
 }
