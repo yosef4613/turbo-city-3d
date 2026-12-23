@@ -182,7 +182,7 @@ function sights(R, list) {
   const n = R.stops.length;
   R.stops.forEach((st, i) => {
     R.add(drive(R, st, i, n), alightTask(R, st), {
-      id: 'talk', at: () => ahead(st.spot, st.face, 0.6, 2.6), r: 3, label: st.name, req: { foot: true }, go: 'צא וגש לקבוצה', f: `הסבר על ${st.name}`, wait: true,
+      id: 'talk', now: `מסביר על ${st.name}…`, at: () => ahead(st.spot, st.face, 0.6, 2.6), r: 3, label: st.name, req: { foot: true }, go: 'צא וגש לקבוצה', f: `הסבר על ${st.name}`, wait: true,
       enter(t) { t.k = -1; t.line = 0; },
       act() { const t = R.cur; if (t.k >= 0) return false; t.k = 0; R.lock(true); showSite(R, st, 11); return true; },
       tick(dt) {
@@ -227,7 +227,7 @@ function photo(R, list) {
     };
     const TX = { close: 'קרוב מדי — צעד אחורה', far: 'גש קרוב יותר', right: `זוז ימינה, עד ש${st.name} מאחוריהם`, left: `זוז שמאלה, עד ש${st.name} מאחוריהם`, turn: `סובב את המבט אל ${st.name}` };
     R.add(drive(R, st, i, n, van ? `סע ל${st.name.replace(/^ה/, '')} — הפעם רוצים את הרכב בתמונה: חנה בכיוון החץ` : null), alightTask(R, st, true), {
-      id: 'shoot', at: () => stand(), r: 14, label: 'מכאן מצלמים', req: { foot: true }, go: 'לך אל הסימון, מול הקבוצה', wait: true,
+      id: 'shoot', now: 'מצלמים!', at: () => stand(), r: 14, label: 'מכאן מצלמים', req: { foot: true }, go: 'לך אל הסימון, מול הקבוצה', wait: true,
       f: () => (R.waving ? 'צלם עכשיו!' : 'צלם (או חכה שינופפו — תמונה טובה יותר)'), can: () => (R.cur.s === 'ok' ? true : TX[R.cur.s] || 'רגע…'),
       enter(t) { t.k = -1; t.w = 0; t.s = ''; if (van && R.N) R.group.forEach((id, j) => { const v = G(), q = ahead(v, hd(st.sb, v), 1.9, (j - 1.5) * 0.95); if (R.N.get(id)) R.move(id, { x: q.x, z: q.z, h: hd(st.sb, v) }); }); R.note = van ? 'ביקשו: הרכב, הקבוצה והאתר בתמונה אחת' : `ביקשו: ${st.name} בדיוק מאחוריהם`; },
       act() {
