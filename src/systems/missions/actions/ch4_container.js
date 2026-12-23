@@ -25,6 +25,7 @@ export class MB {
       col[i * 3] = _c.r * k; col[i * 3 + 1] = _c.g * k; col[i * 3 + 2] = _c.b * k;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(WHITE_UV), 2));
     g.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0)), _s));
     this.list.push(g);
     this.n += n;
@@ -41,30 +42,103 @@ export class MB {
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     return this.put(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, color, o);
   }
+  // משטח עם ציור מהאטלס (cell): הציור אטום, כמו לוח מודבק. o: {ry, rx, c: בהירות}
+  tile(w, h, cell, x, y, z, o = {}) {
+    const [cx, cy, cw, ch] = CELLS[cell], A = ATLAS_N, e = 1.5, u0 = (cx + e) / A, u1 = (cx + cw - e) / A, v0 = 1 - (cy + ch - e) / A, v1 = 1 - (cy + e) / A;
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, 0, 'YXZ')), _s); _e.order = 'XYZ';
+    const P = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map((q) => { const k = new THREE.Vector3(q[0], q[1], 0).applyMatrix4(_m); return [k.x, k.y, k.z]; });
+    return this.quad(P, [o.c || '#ffffff'], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+  }
   // משטח חופשי: 4 נקודות וצבע לכל אחת
-  quad(p, cols) {
-    const g = new THREE.BufferGeometry(), I = [0, 1, 2, 0, 2, 3], pos = [], col = [];
-    for (const i of I) { pos.push(...p[i]); _c.set(cols[i] || cols[0]); col.push(_c.r, _c.g, _c.b); }
+  quad(p, cols, uvs) {
+    const g = new THREE.BufferGeometry(), I = [0, 1, 2, 0, 2, 3], pos = [], col = [], uv = [];
+    for (const i of I) { uv.push(uvs ? uvs[i][0] : WHITE_UV, uvs ? uvs[i][1] : WHITE_UV); pos.push(...p[i]); _c.set(cols[i] || cols[0]); col.push(_c.r, _c.g, _c.b); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     this.list.push(g); this.n += 6;
     return this;
   }
   mark(name) { this.marks[name] = this.n; return this; } // תחילת חלק נע
   geo() { const g = mergeGeometries(this.list, false); for (const q of this.list) q.dispose(); this.list = []; return g; }
 }
-export const solidMat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.r ?? 0.72, metalness: o.m ?? 0.1 });
-export const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-export const litMat = () => new THREE.MeshBasicMaterial({ vertexColors: true });
+// ---------- החומרים: שלושה, משותפים לשתי המשימות, בהגדרות שכבר מקומפלות במשחק (אפס תוכניות שיידר חדשות) ----------
+// DAY — Standard עם צבעי קודקוד (כמו הדמויות) · NIGHT — Basic בלי מיפוי טונים (כמו הזוהר של המוסך; הטון נאפה בצבע) · GLOW — Basic שקוף מוסיף (כמו אלומת המגדלור)
+const ATLAS_N = 1024, WHITE_UV = 0.99; // פינה לבנה (ימין למעלה)
+const CELLS = { logo: [0, 0, 640, 160], stone: [650, 0, 300, 110], stamp: [0, 170, 256, 256], shed: [270, 170, 512, 128], truckBack: [270, 310, 160, 140], truckSide: [0, 460, 1024, 384], gate: [800, 170, 190, 190] };
+let MATS = null;
+function atlas(g) {
+  const at = (n, fn) => { const [x, y, w, h] = CELLS[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn(w, h); g.restore(); };
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 1024, 1024);
+  at('logo', (w, h) => { g.fillStyle = '#8c2519'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f6f2e8'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); megaLogo(g, 84, 80, 60, '#f6f2e8', '#6e1a12'); txt(g, 'MEGA MOTORS', 392, 56, 66, '#f6f2e8', 900, 'ltr'); txt(g, 'מגה־מוטורס', 392, 118, 50, '#f6f2e8', 800); });
+  at('stone', (w, h) => { g.fillStyle = '#c3bba9'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = i % 2 ? 'rgba(90,80,60,.14)' : 'rgba(255,250,235,.18)'; g.fillRect((i * 53) % w, (i * 37) % h, 3 + (i % 9), 2 + (i % 4)); } txt(g, '7 · 3 · 11', w / 2 + 1, 45, 66, 'rgba(255,255,255,.5)', 900, 'ltr'); txt(g, '7 · 3 · 11', w / 2, 43, 66, '#3b362c', 900, 'ltr'); txt(g, 'מזח · שורה · תא', w / 2, 91, 26, '#4a4437', 700); });
+  at('stamp', (w, h) => { g.fillStyle = '#5c201a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { g.fillStyle = i % 3 ? 'rgba(150,84,40,.35)' : 'rgba(40,14,10,.4)'; g.beginPath(); g.ellipse((i * 71) % w, (i * 113) % h, 4 + ((i * 7) % 20), 3 + ((i * 5) % 11), i, 0, 7); g.fill(); } eagle(g, w / 2, h / 2, w * 0.4, '#f3e6c0'); });
+  at('shed', (w, h) => { g.fillStyle = '#17455c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8e4d8'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); txt(g, 'מחסן סירות', w / 2, 68, 74, '#f3efe2', 900); });
+  const side = (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2f6fd8'); q.addColorStop(1, '#17479c'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.fillStyle = '#0f3478'; for (let i = 1; i < 7; i++) g.fillRect((w * i) / 7, 0, 3, h); g.fillStyle = '#ffffff'; g.fillRect(0, h * 0.91, w, h * 0.03); g.fillStyle = '#c8202a'; g.fillRect(0, h * 0.945, w, h * 0.06); };
+  at('truckSide', (w, h) => { side(w, h); megaLogo(g, 172, 172, 132, '#ffffff', '#c8202a'); txt(g, 'מגה־מוטורס', 660, 134, 130, '#ffffff', 900); txt(g, 'MEGA MOTORS', 660, 256, 70, '#cfe0f7', 800, 'ltr'); });
+  at('truckBack', (w, h) => { side(w, h); megaLogo(g, w / 2, 50, 40, '#ffffff', '#c8202a'); txt(g, 'מגה־מוטורס', w / 2, 108, 24, '#ffffff', 900); });
+  at('gate', (w, h) => { g.fillStyle = '#f4f4ef'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8202a'; g.fillRect(0, 0, w, 46); txt(g, 'שטח מצולם', w / 2, 25, 30, '#fff', 900); txt(g, 'נמל טורבו', w / 2, 92, 34, '#22303f', 900); txt(g, 'חניה אסורה', w / 2, 148, 31, '#22303f', 800); });
+}
+const GR = { hi: 0, mid: 64, lo: 128 }, GC = { beam: 200, core: 216, shaft: 232 }; // התאים בטקסטורת האור: עיגולים רכים ועמודות דועכות
+function glowTex() {
+  return canvasTex(256, 64, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, 256, 64);
+    const c = (k) => '#' + new THREE.Color('#ffe2a4').multiplyScalar(k).getHexString();
+    for (const [x, k] of [[GR.hi, 0.16], [GR.mid, 0.12], [GR.lo, 0.075]]) { const q = g.createRadialGradient(x + 32, 32, 0, x + 32, 32, 30); for (let i = 0; i <= 8; i++) q.addColorStop(i / 8, c(k * (1 - i / 8) ** 1.6)); g.fillStyle = q; g.fillRect(x, 0, 64, 64); }
+    for (const [x, k] of [[GC.beam, 0.04], [GC.core, 0.055], [GC.shaft, 0.018]]) { const q = g.createLinearGradient(0, 2, 0, 62); for (let i = 0; i <= 8; i++) q.addColorStop(i / 8, c(k * (1 - i / 8))); g.fillStyle = q; g.fillRect(x, 0, 16, 64); }
+    g.fillStyle = '#fff3cf'; g.fillRect(248, 0, 8, 64);
+  });
+}
+export function mats() {
+  if (MATS) return MATS;
+  const map = canvasTex(ATLAS_N, ATLAS_N, atlas);
+  return (MATS = {
+    day: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0.05 }),
+    night: new THREE.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false }),
+    glow: new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+  });
+}
+// ---------- כמה חפצים שזזים ברשת אחת: לכל אחד "בובה" (Object3D לא מצויר), והקודקודים זזים לפיה רק כשהיא זזה ----------
+export class Rigid {
+  constructor(mesh, parts) { // parts: [{o, from, to}]
+    this.mesh = mesh; mesh.frustumCulled = false; const g = mesh.geometry; g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    this.parts = parts.map((p) => ({ ...p, P: g.attributes.position.array.slice(p.from * 3, p.to * 3), N: g.attributes.normal ? g.attributes.normal.array.slice(p.from * 3, p.to * 3) : null, k: '' }));
+  }
+  update() {
+    const g = this.mesh.geometry, A = g.attributes.position, B = g.attributes.normal; let ch = false;
+    for (const p of this.parts) {
+      const o = p.o, k = o.visible ? [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.y].map((v) => v.toFixed(3)).join() : 'x';
+      if (k === p.k) continue; p.k = k; ch = true;
+      if (!o.visible) { A.array.fill(0, p.from * 3, p.to * 3); continue; }
+      o.updateMatrix(); const e = o.matrix.elements, n = p.to - p.from;
+      for (let i = 0; i < n; i++) {
+        const j = i * 3, q = p.from * 3 + j, x = p.P[j], y = p.P[j + 1], z = p.P[j + 2];
+        A.array[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; A.array[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; A.array[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        if (B) { const a = p.N[j], b = p.N[j + 1], c = p.N[j + 2]; B.array[q] = e[0] * a + e[4] * b + e[8] * c; B.array[q + 1] = e[1] * a + e[5] * b + e[9] * c; B.array[q + 2] = e[2] * a + e[6] * b + e[10] * c; }
+      }
+    }
+    if (ch) { A.needsUpdate = true; if (B) B.needsUpdate = true; }
+  }
+}
+// מיפוי הטונים של המשחק (render/tone.js) — כשהוא נעשה בתוך החומרים (low), החומר של הלילה בלעדיו: אופים אותו בצבע
+let TONE = 0; // 0 — לא צריך (medium/high: במעבר המסך), אחרת החשיפה
+function toneOf(E) { try { const R = E.api('render').renderer(); return R && R.toneMapping !== THREE.NoToneMapping ? R.toneMappingExposure / 0.6 : 0; } catch { return 0; } }
+function tone(o, k, r, g, b) {
+  if (!TONE) { o[k] = r; o[k + 1] = g; o[k + 2] = b; return; }
+  const f = (x) => { x *= TONE; return (x * (2.51 * x + 0.075)) / (x * (2.43 * x + 0.72) + 0.14); };
+  let R = f(r), G = f(g), B = f(b); const l = R * 0.2126 + G * 0.7152 + B * 0.0722, s = clamp(l * 2), w = s * s * (3 - 2 * s);
+  R = (l + (R - l) * 1.1) * (0.95 + 0.07 * w); G = (l + (G - l) * 1.1) * (0.99 + 0.01 * w); B = (l + (B - l) * 1.1) * (1.07 - 0.105 * w);
+  o[k] = clamp(R); o[k + 1] = clamp(G); o[k + 2] = clamp(B);
+}
 // תאורת לילה אפויה: לכל קודקוד — אור הסביבה + הפנסים (מרחק וזווית) × הצבע שלו. בלי אור חי ובלי שיידר
 // lights: [{x,y,z, c:[r,g,b], r: מרחק, wrap}] במרחב הרשת (off — ההזזה שלה). inner: {from, to, light} — קודקודים שמוארים רק מהפנס של יוסף
-const AMB = [0.15, 0.185, 0.3];
-export function bake(g, lights, off = { x: 0, y: 0, z: 0 }, inner = null) {
+const AMB = [0.095, 0.115, 0.19];
+export function bake(g, lights, off = { x: 0, y: 0, z: 0 }, inner = null, i0 = 0) {
   const U = g.userData, C = g.attributes.color, P = g.userData.base || g.attributes.position.array, N = g.attributes.normal.array, n = C.count;
   if (!U.day) U.day = C.array.slice();
   const A = C.array, D0 = U.day;
-  for (let i = 0; i < n; i++) {
+  for (let i = i0; i < n; i++) {
     const k = i * 3, inn = inner && i >= inner.from && i < inner.to, L = inn ? inner.lights : lights, up = N[k + 1] * 0.25 + 0.75;
     const px = P[k] + (inn ? 0 : off.x), py = P[k + 1] + (inn ? 0 : off.y), pz = P[k + 2] + (inn ? 0 : off.z);
     let r = AMB[0] * up, q = AMB[1] * up, b = AMB[2] * up; if (inn) { r *= 0.3; q *= 0.3; b *= 0.3; }
@@ -73,7 +147,7 @@ export function bake(g, lights, off = { x: 0, y: 0, z: 0 }, inner = null) {
       const nl = ((N[k] * dx + N[k + 1] * dy + N[k + 2] * dz) / d + w) / (1 + w); if (nl <= 0) continue;
       const s = nl / (1 + (d2 / (l.r * l.r)) * 2); r += l.c[0] * s; q += l.c[1] * s; b += l.c[2] * s;
     }
-    A[k] = D0[k] * r; A[k + 1] = D0[k + 1] * q; A[k + 2] = D0[k + 2] * b;
+    tone(A, k, D0[k] * r, D0[k + 1] * q, D0[k + 2] * b);
   }
   C.needsUpdate = true;
 }
@@ -89,26 +163,23 @@ export function fillPeople(E, k) {
   }
   if (Math.abs(FILL.k - k) < 0.01 && k) return;
   FILL.k = k;
-  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8 && !q.m.roughnessMap) q.m.emissive.setRGB(0.028, 0.029, 0.038); else q.m.emissive.setRGB(0.13, 0.098, 0.076); q.m.emissiveIntensity = k; } }
+  for (const q of FILL.mats) { if (!k) { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.i; } else { if (q.m.roughness > 0.8 && !q.m.roughnessMap) q.m.emissive.setRGB(0.012, 0.0125, 0.017); else q.m.emissive.setRGB(0.062, 0.046, 0.035); q.m.emissiveIntensity = k; } }
   if (!k) FILL = null;
 }
 const mulHex = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
-// בריכת אור על הקרקע ואלומה (רשת מוארת: הצבע דועך לשחור = שקוף)
-export function pool(mb, x, y, z, r, color) {
-  const N = 20;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2, b = ((i + 1) / N) * Math.PI * 2, m = 0.45;
-    const p = (q, k) => [x + Math.cos(q) * r * k, y, z + Math.sin(q) * r * k];
-    mb.quad([p(a, 0), p(b, m), p(a, m), p(a, 0)], [color, mulHex(color, 0.5), mulHex(color, 0.5), color]);
-    mb.quad([p(a, m), p(b, m), p(b, 1), p(a, 1)], [mulHex(color, 0.5), mulHex(color, 0.5), '#000000', '#000000']);
+// בריכת אור על הקרקע (מרובע אחד) ואלומה (צינור דועך) — מתאים בטקסטורת האור
+class Glow {
+  constructor() { this.p = []; this.u = []; this.marks = {}; }
+  mark(n) { this.marks[n] = this.p.length / 3; return this; }
+  quad(P, U) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.u.push(U[i][0] / 256, 1 - U[i][1] / 64); } }
+  pool(x, y, z, rx, rz, cell) { const c = GR[cell] + 1; this.quad([[x - rx, y, z + rz], [x + rx, y, z + rz], [x + rx, y, z - rz], [x - rx, y, z - rz]], [[c, 63], [c + 62, 63], [c + 62, 1], [c, 1]]); }
+  lamp(w, d, x, y, z) { this.quad([[x - w, y, z - d], [x + w, y, z - d], [x + w, y, z + d], [x - w, y, z + d]], [[252, 30], [252, 30], [252, 30], [252, 30]]); }
+  shaft(a, b, r0, r1, cell) {
+    const N = 12, c = GC[cell] + 8, d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(0, 1, 0).cross(d); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize();
+    const v = d.clone().cross(u), pt = (q, r, k) => [q[0] + (u.x * Math.cos(k) + v.x * Math.sin(k)) * r, q[1] + (u.y * Math.cos(k) + v.y * Math.sin(k)) * r, q[2] + (u.z * Math.cos(k) + v.z * Math.sin(k)) * r];
+    for (let i = 0; i < N; i++) { const q0 = (i / N) * Math.PI * 2, q1 = ((i + 1) / N) * Math.PI * 2; this.quad([pt(a, r0, q0), pt(a, r0, q1), pt(b, r1, q1), pt(b, r1, q0)], [[c, 3], [c, 3], [c, 61], [c, 61]]); }
   }
-}
-export function shaft(mb, a, b, r0, r1, color, k = 0.35) {
-  const N = 12, d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-  const u = new THREE.Vector3(0, 1, 0).cross(d); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize();
-  const v = d.clone().cross(u), c0 = mulHex(color, k);
-  const pt = (c, r, q) => [c[0] + (u.x * Math.cos(q) + v.x * Math.sin(q)) * r, c[1] + (u.y * Math.cos(q) + v.y * Math.sin(q)) * r, c[2] + (u.z * Math.cos(q) + v.z * Math.sin(q)) * r];
-  for (let i = 0; i < N; i++) { const q0 = (i / N) * Math.PI * 2, q1 = ((i + 1) / N) * Math.PI * 2; mb.quad([pt(a, r0, q0), pt(a, r0, q1), pt(b, r1, q1), pt(b, r1, q0)], [c0, c0, '#000000', '#000000']); }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); const n = new Float32Array(this.p.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return g; } // הנורמל לא בשימוש, אבל בלעדיו זו תוכנית שיידר אחרת
 }
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 export function canvasTex(w, h, draw) {
@@ -127,25 +198,6 @@ export function megaLogo(g, cx, cy, r, fg, bg) {
   g.moveTo(cx - r * 0.58, cy + r * 0.42); g.lineTo(cx - r * 0.3, cy - r * 0.42); g.lineTo(cx, cy + r * 0.2); g.lineTo(cx + r * 0.3, cy - r * 0.42); g.lineTo(cx + r * 0.58, cy + r * 0.42);
   g.stroke(); g.restore();
 }
-// משטחים של מדבקות: כולם על אטלס אחד → רשת אחת. rect בפיקסלים
-export class Decals {
-  constructor(w, h, draw) { this.w = w; this.h = h; this.tex = canvasTex(w, h, draw); this.list = []; }
-  plane(pw, ph, rect, x, y, z, o = {}) {
-    const g = new THREE.PlaneGeometry(pw, ph), U = g.attributes.uv, [rx, ry, rw, rh] = rect;
-    for (let i = 0; i < U.count; i++) U.setXY(i, (rx + U.getX(i) * rw) / this.w, 1 - (ry + (1 - U.getY(i)) * rh) / this.h);
-    g.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'YXZ')), _s));
-    _e.order = 'XYZ';
-    this.list.push(g);
-    return this;
-  }
-  mesh(ei = 0.3) {
-    const m = ei ? new THREE.MeshStandardMaterial({ map: this.tex, transparent: true, roughness: 0.8, emissive: 0xffffff, emissiveMap: this.tex, emissiveIntensity: ei, polygonOffset: true, polygonOffsetFactor: -2 }) : new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
-    const g = mergeGeometries(this.list, false); for (const q of this.list) q.dispose(); this.list = [];
-    const o = new THREE.Mesh(g, m); o.userData.own = [this.tex, m];
-    return o;
-  }
-}
-
 // ---------- המקום: קרחת בין המכולות ליד רחוב הרציף (בנתוני העולם: אין ערמות ב-x 1312–1334, z 2701–2756) ----------
 const CX = 1323, CZ = 2722, SPAN = 9.5; // מרכז המנוף, חצי המפתח
 const STACK_X = 5.2, DROP_X = -4.4, MID_X = 0.6; // ביחס ל-CX: הערמה, הסימון, המכולה הבודדת באמצע
@@ -156,6 +208,7 @@ const DROP = { x: CX + DROP_X, z: CZ };
 const STAMP_Z = 1.05, STAMP_Y = 1.32;
 const YELLOW = '#f0ac1c', DARK = '#33383f', RED = '#a83226';
 
+const FL = 24; // פתיתי צבע: 24×24
 function containerGeo(color, o = {}) {
   const b = new MB(), dk = mulHex(color, 0.7), hw = W / 2, hl = L / 2;
   // מסגרת: עמודי פינה, קורות, ריתומי פינה
@@ -180,6 +233,10 @@ function containerGeo(color, o = {}) {
       rib(0, z, z + w * 0.34, 0, 0, s, 1); rib(0, z + w * 0.34, z + w * 0.5, 0, 0.045, s, 0.68); rib(0, z + w * 0.5, z + w * 0.84, 0.045, 0.045, s, 0.84); rib(0, z + w * 0.84, e, 0.045, 0, s, 1.08);
       z = e;
     }
+  }
+  if (o.stamp) {
+    b.tile(2.7, 0.675, 'logo', -hw - 0.004, 1.9, -1.35, { ry: -Math.PI / 2 }); b.tile(3.6, 0.9, 'logo', hw + 0.004, 1.7, 0, { ry: Math.PI / 2 });
+    b.tile(1.36, 1.36, 'stamp', -hw + 0.006, STAMP_Y, STAMP_Z, { ry: -Math.PI / 2 });
   }
   // גג וקצה אחורי
   for (let i = 0; i < 9; i++) b.box(W - 0.2, 0.05, 0.42, 0, H - 0.045, -hl + 0.45 + i * 0.645, i % 2 ? color : mulHex(color, 0.88), { lo: 1 });
@@ -228,10 +285,16 @@ function containerGeo(color, o = {}) {
     b.box(0.5, 0.08, 0.1, 0.6, 1.95, 0.75, cy); b.beam([0.6, 1.93, 0.75], [0.6, 1.93, 1.75], 0.08, cy, { lo: 1 });
     b.cyl(0.13, 0.32, 0.6, 1.0, 0.8, '#b9bec2', { rz: Math.PI / 2 }); b.cyl(0.012, 0.5, 0.6, 1.66, 1.7, '#d8dde0', { seg: 5 }); b.torus(0.06, 0.02, 0.6, 1.37, 1.7, '#d8dde0');
   }
-  const g = b.geo(); g.userData.marks = b.marks; return g;
+  if (o.stamp) {
+    // הצבע החדש שמעל החותמת: פתיתים קטנים, שנושרים כשמגרדים
+    b.mark('flakes');
+    const sz = 1.38 / FL, X = -hw - 0.008;
+    for (let j = 0; j < FL; j++) for (let i = 0; i < FL; i++) { const ya = STAMP_Y - 0.69 + j * sz, za = STAMP_Z - 0.69 + i * sz, c = (y) => mulHex(color, lerp(0.6, 1, (y - y0) / (y1 - y0))); b.quad([[X, ya, za], [X, ya, za + sz], [X, ya + sz, za + sz], [X, ya + sz, za]], [c(ya), c(ya), c(ya + sz), c(ya + sz)]); }
+  }
+  const g = b.geo(); g.userData.marks = b.marks; if (o.stamp) g.userData.flakes = g.attributes.position.array.slice(b.marks.flakes * 3); return g;
 }
 
-function rigGeo() {
+function rigGeo(E, y0) {
   const b = new MB(), zz = 4.3;
   for (const s of [-1, 1]) {
     const x = s * SPAN;
@@ -271,8 +334,16 @@ function rigGeo() {
   b.box(0.06, 2.5, 0.06, x + 0.66, 1.25, z - 0.2, '#8a9096'); b.box(0.5, 0.1, 0.24, x + 0.48, 2.5, z - 0.1, DARK);
   // האבן הישנה: 7 · 3 · 11 (הטקסט — במדבקות)
   b.box(1.25, 0.2, 0.62, -7.0, 0.1, 4.2, '#8f887a', { lo: 0.55 }); b.box(1.02, 0.95, 0.34, -7.0, 0.62, 4.2, '#b5ad9b', { lo: 0.6 }); b.box(1.12, 0.14, 0.44, -7.0, 1.15, 4.2, '#a69e8c', { lo: 0.85 });
+  b.tile(0.98, 0.36, 'stone', -7.0, 0.66, 4.372);
+  // על הרצפה: המספרים הישנים והסימון (פסים צבועים, לא טקסטורה)
+  const F = (x, z, w, l, c = '#d9c987') => b.box(w, 0.012, l, x, 0.014, z, c, { lo: 1 });
+  const seg = { 7: [[0, -0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.2]], 3: [[0, -0.6, 0.62, 0.15], [0, 0, 0.5, 0.15], [0, 0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.3]], 1: [[0, 0, 0.15, 1.3]] };
+  for (const [d, dx] of [['7', -1.5], ['3', -0.25], ['1', 0.85], ['1', 1.3]]) for (const [a, q, w, l] of seg[d]) F(-7.3 + dx + a, 6.3 + q, w, l);
+  for (const dx of [-0.9, 0.4]) F(-7.3 + dx, 6.3, 0.16, 0.16);
+  for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) F(DROP_X + s * 1.42, -2.95 + i * 0.74, 0.13, 0.46, '#ffd95e'); for (let i = 0; i < 4; i++) F(DROP_X - 1.08 + i * 0.72, s * 3.25, 0.46, 0.13, '#ffd95e'); }
   // חבית וקונוסים ליד הסימון
   for (const [cx, cz] of [[-6.2, -3.6], [-2.6, -3.6], [-2.5, 3.9]]) { b.box(0.4, 0.04, 0.4, cx, 0.02, cz, '#d9551e'); b.cyl(0.15, 0.6, cx, 0.34, cz, '#ef6a24', { r2: 0.03, seg: 8 }); b.cyl(0.1, 0.12, cx, 0.38, cz, '#f4f4f0', { r2: 0.085, seg: 8 }); }
+  gateGeo(b, E, y0);
   return b.geo();
 }
 // החלק הנע: עגלה, ארבעה כבלים, תופסן. הקודקודים זזים כאן (כמה מאות, רק כשהמנוף זז)
@@ -304,52 +375,32 @@ function setOf(E) {
   return S;
 }
 function shadowed(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+// ארבע רשתות, ארבע קריאות ציור: המכולה · כל התפאורה הקבועה · החלק הנע של המנוף · האור (עמודים, בריכות ופנס השומר)
 const BUILD = [
-  (S) => { S.day = solidMat({ r: 0.62 }); S.lit = litMat(); S.box = shadowed(new THREE.Mesh(containerGeo(RED, { stamp: true, slit: true }), S.day)); S.box.userData.own = [S.day, S.lit]; S.root.add(S.box); },
-  (S) => { S.rig = shadowed(new THREE.Mesh(rigGeo(), S.day)); S.root.add(S.rig); },
+  (S) => { S.day = mats().day; S.lit = mats().night; S.box = shadowed(new THREE.Mesh(containerGeo(RED, { stamp: true, slit: true }), S.day)); S.root.add(S.box); },
+  (S) => { S.rig = shadowed(new THREE.Mesh(rigGeo(S.E, S.y), S.day)); S.root.add(S.rig); },
   (S) => { S.mover = shadowed(new THREE.Mesh(moverGeo(), S.day)); S.mover.frustumCulled = false; S.root.add(S.mover); },
   (S) => {
-    // מדבקות העולם: האבן, המספרים על הרצפה, מסגרת הסימון, לוח השער. ועל המכולה: השם והמספר
-    const D1 = new Decals(1024, 512, (g) => {
-      g.save(); g.shadowColor = 'rgba(255,255,255,.35)'; g.shadowOffsetY = 3; txt(g, '7 · 3 · 11', 256, 74, 104, '#3b362c', 900, 'ltr'); g.restore();
-      txt(g, 'מזח · שורה · תא', 256, 158, 40, '#4a4437', 700);
-      txt(g, '7·3·11', 256, 330, 170, 'rgba(238,224,170,.72)', 900, 'ltr');
-      g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,0,0,${0.25 + ((i * 37) % 60) / 100})`; g.beginPath(); g.ellipse((i * 97) % 512, 220 + ((i * 61) % 220), 3 + ((i * 13) % 16), 2 + (i % 5), i, 0, 7); g.fill(); }
-      g.globalCompositeOperation = 'source-over';
-      g.strokeStyle = '#ffe27a'; g.lineWidth = 16; g.setLineDash([46, 18]); g.strokeRect(540, 20, 200, 470); g.setLineDash([]);
-      txt(g, 'הנח כאן', 640, 255, 44, '#ffe27a', 900);
-      g.fillStyle = '#f4f4ef'; g.fillRect(780, 20, 224, 224); g.fillStyle = '#c8202a'; g.fillRect(780, 20, 224, 52); txt(g, 'שטח מצולם', 892, 47, 34, '#fff', 900); txt(g, 'נמל טורבו', 892, 120, 40, '#22303f', 900); txt(g, 'חניה אסורה', 892, 186, 36, '#22303f', 800);
-    });
-    D1.plane(0.96, 0.36, [0, 10, 512, 184], -7.0, 0.72, 4.38);
-    D1.plane(3.4, 1.45, [0, 230, 512, 218], -7.3, 0.035, 6.3, { rx: -Math.PI / 2 });
-    D1.plane(2.9, 6.6, [530, 10, 220, 490], DROP_X, 0.03, 0, { rx: -Math.PI / 2 });
-    S.dec = D1.mesh(0); S.root.add(S.dec); S.decTex = D1;
-    const D2 = new Decals(1024, 256, (g) => {
-      megaLogo(g, 110, 128, 92, '#f6f2e8', '#7c1f18'); txt(g, 'MEGA MOTORS', 560, 96, 92, '#f6f2e8', 900, 'ltr'); txt(g, 'מגה־מוטורס', 560, 190, 74, '#f6f2e8', 800);
-    });
-    D2.plane(3.0, 0.75, [0, 0, 1024, 256], -W / 2 + 0.004, 1.95, -1.35, { ry: -Math.PI / 2 }); D2.plane(3.9, 0.97, [0, 0, 1024, 256], W / 2 - 0.004, 1.75, 0, { ry: Math.PI / 2 });
-    S.boxDec = D2.mesh(0); S.box.add(S.boxDec);
-  },
-  (S) => {
-    // האור: ראשי הפנסים, אלומות ובריכות. בלי אורות חיים
-    const b = new MB();
-    for (const x of [-6, 0, 6]) for (const z of [-2.2, 2.2]) { b.box(0.5, 0.05, 0.32, x, GIRDER - 0.49, z, '#fff3cf', { lo: 1 }); shaft(b, [x, GIRDER - 0.5, z], [x, 0.4, z * 1.3], 0.16, 2.6, '#ffe3a6', 0.035); }
-    pool(b, DROP_X, 0.12, 0.4, 7.5, '#7d6a40'); pool(b, 5, 0.12, 0, 7, '#6b5a34'); pool(b, CONSOLE.x - CX, 0.13, CONSOLE.z - CZ + 0.8, 3.4, '#7a683e'); b.box(0.42, 0.03, 0.18, CONSOLE.x - CX + 0.48, 2.44, CONSOLE.z - CZ - 0.1, '#fff3cf', { lo: 1 });
-    b.box(0.5, 0.02, 0.2, CONSOLE.x - CX, 1.1, CONSOLE.z - CZ - 0.05, '#3fd08a', { rx: 0.42, lo: 1 });
-    S.glow = new THREE.Mesh(b.geo(), glowMat()); S.glow.userData.own = [S.glow.material]; S.root.add(S.glow);
-  },
-  (S) => {
-    // השער: ביתן, מחסום מורם ומצלמה מסתובבת
-    const E = S.E, b = new MB(), gx = 1379 - CX, gz = 2790.4 - CZ, gy = REAL.groundY(E, 1379, 2790.4) - S.y;
-    b.box(2.6, 0.16, 2.2, gx, gy + 0.08, gz, '#8b9197'); b.box(2.3, 1.1, 1.9, gx, gy + 0.7, gz, '#e9ecee', { lo: 0.7 }); b.box(2.24, 1.0, 1.84, gx, gy + 1.74, gz, '#2b3f52', { lo: 0.8, hi: 1.3 }); b.box(2.8, 0.18, 2.4, gx, gy + 2.36, gz, '#d2452c', { lo: 0.8 });
-    for (const [x, z] of [[-1.1, -0.9], [1.1, -0.9], [-1.1, 0.9], [1.1, 0.9]]) b.box(0.1, 1.05, 0.1, gx + x, gy + 1.74, gz + z, '#e9ecee');
-    b.box(0.4, 1.1, 0.4, gx + 2.6, gy + 0.55, gz + 1.7, '#f0ac1c'); for (let i = 0; i < 7; i++) b.box(0.12, 0.8, 0.1, gx + 2.6 + i * 0.09, gy + 1.4 + i * 0.79, gz + 1.7, i % 2 ? '#f4f4ef' : '#d2312a', { rz: -0.11, lo: 0.9 });
-    b.cyl(0.07, 5, gx - 1.9, gy + 2.5, gz + 1.3, '#8a9096', { seg: 8 }); b.box(1.3, 1.3, 0.05, gx - 1.9, gy + 2.1, gz + 1.42, '#c9ced2');
-    S.gate = shadowed(new THREE.Mesh(b.geo(), S.day)); S.root.add(S.gate);
-    const c = new MB(); c.box(0.22, 0.2, 0.5, 0, 0, 0.12, '#e9ecee'); c.box(0.26, 0.03, 0.6, 0, 0.12, 0.16, '#c9ced2'); c.cyl(0.08, 0.06, 0, 0, 0.4, '#14181c', { rx: Math.PI / 2 }); c.ball(0.03, 0.07, 0.05, 0.38, '#ff3020', { lo: 3, hi: 3 });
-    S.eye = new THREE.Mesh(c.geo(), S.day); S.eye.position.set(gx - 1.9, gy + 5.05, gz + 1.3); S.root.add(S.eye);
+    const b = new Glow();
+    for (const x of [-6, 0, 6]) for (const z of [-2.2, 2.2]) { b.lamp(0.25, 0.16, x, GIRDER - 0.49, z); b.shaft([x, GIRDER - 0.5, z], [x, 0.4, z * 1.3], 0.16, 2.6, 'shaft'); }
+    b.lamp(0.21, 0.09, CONSOLE.x - CX + 0.48, 2.44, CONSOLE.z - CZ - 0.1);
+    b.pool(DROP_X, 0.045, 0.4, 8, 8, 'mid'); b.pool(5, 0.05, 0, 7.5, 7.5, 'lo'); b.pool(CONSOLE.x - CX, 0.055, CONSOLE.z - CZ + 0.8, 3.6, 3.6, 'mid');
+    const n0 = b.p.length / 3;
+    b.shaft([0, 1.12, -0.5], [0, 0.35, -13], 0.05, 1.9, 'beam'); b.shaft([0, 1.12, -0.5], [0, 0.6, -8], 0.03, 0.7, 'core'); b.pool(0, 0.065, -8.2, 2.5, 5.6, 'hi'); b.lamp(0.07, 0.07, 0, 1.12, -0.52);
+    S.glow = new THREE.Mesh(b.geo(), mats().glow); S.glow.renderOrder = 4; S.root.add(S.glow);
+    S.beam = new THREE.Object3D(); S.beam.visible = false; S.moveGlow = new Rigid(S.glow, [{ o: S.beam, from: n0, to: b.p.length / 3 }]); S.moveGlow.update();
   },
 ];
+// השער: ביתן, מחסום מורם ומצלמה (חלק מהתפאורה הקבועה)
+function gateGeo(b, E, y0) {
+  const gx = 1379 - CX, gz = 2790.4 - CZ, gy = REAL.groundY(E, 1379, 2790.4) - y0;
+  b.box(2.6, 0.16, 2.2, gx, gy + 0.08, gz, '#8b9197'); b.box(2.3, 1.1, 1.9, gx, gy + 0.7, gz, '#e9ecee', { lo: 0.7 }); b.box(2.24, 1.0, 1.84, gx, gy + 1.74, gz, '#2b3f52', { lo: 0.8, hi: 1.3 }); b.box(2.8, 0.18, 2.4, gx, gy + 2.36, gz, '#d2452c', { lo: 0.8 });
+  for (const [x, z] of [[-1.1, -0.9], [1.1, -0.9], [-1.1, 0.9], [1.1, 0.9]]) b.box(0.1, 1.05, 0.1, gx + x, gy + 1.74, gz + z, '#e9ecee');
+  b.box(0.4, 1.1, 0.4, gx + 2.6, gy + 0.55, gz + 1.7, '#f0ac1c'); for (let i = 0; i < 7; i++) b.box(0.12, 0.8, 0.1, gx + 2.6 + i * 0.09, gy + 1.4 + i * 0.79, gz + 1.7, i % 2 ? '#f4f4ef' : '#d2312a', { rz: -0.11, lo: 0.9 });
+  b.cyl(0.07, 5, gx - 1.9, gy + 2.5, gz + 1.3, '#8a9096', { seg: 8 }); b.box(1.3, 1.3, 0.05, gx - 1.9, gy + 2.1, gz + 1.42, '#c9ced2');
+  const ex = gx - 1.9, ey = gy + 5.05, ez = gz + 1.3; b.box(0.22, 0.2, 0.5, ex + 0.12, ey, ez, '#e9ecee', { ry: 1.2 }); b.box(0.26, 0.03, 0.6, ex + 0.16, ey + 0.12, ez, '#c9ced2', { ry: 1.2 }); b.cyl(0.08, 0.06, ex + 0.38, ey, ez + 0.14, '#14181c', { rx: Math.PI / 2, rz: 0 }); b.ball(0.035, ex + 0.36, ey + 0.08, ez + 0.2, '#ff3020', { lo: 4, hi: 4 });
+  b.tile(1.2, 1.2, 'gate', gx - 1.9, gy + 2.1, gz + 1.45);
+}
 function buildAll(S) { while (S.built < BUILD.length) BUILD[S.built++](S); applyCrane(S, true); }
 function applyCrane(S, force) {
   if (!S.mover) return;
@@ -366,22 +417,18 @@ function applyCrane(S, force) {
   if (S.at === 'hook') { S.box.position.set(S.tx + S.sw, S.h - H, 0); S.box.rotation.z = -S.sw * 0.05; } else { S.box.position.set(S.at === 'stack' ? STACK_X : DROP_X, S.at === 'stack' ? 2 * H : 0, 0); S.box.rotation.z = 0; }
 }
 // ---------- אור הלילה ----------
-const LAMPS = []; for (const x of [-6, 0, 6]) for (const z of [-2.2, 2.2]) LAMPS.push({ x, y: GIRDER - 0.5, z, c: [0.62, 0.52, 0.36], r: 9, wrap: 0.45 });
-LAMPS.push({ x: CONSOLE.x - CX + 0.5, y: 2.6, z: CONSOLE.z - CZ + 0.6, c: [0.55, 0.47, 0.33], r: 4, wrap: 0.4 }, { x: -9, y: 7, z: 17, c: [0.34, 0.36, 0.42], r: 18, wrap: 0.5 }, { x: -16, y: 8, z: 0, c: [0.4, 0.4, 0.42], r: 16, wrap: 0.5 });
-const INNER = [{ x: 0.1, y: 1.5, z: 2.7, c: [1.25, 1.12, 0.82], r: 2.4, wrap: 0.25 }];
-const bakeBox = (S) => { const m = S.box.geometry.userData.marks; bake(S.box.geometry, LAMPS, S.box.position, { from: m.inner, to: 1e9, lights: INNER }); };
+const LAMPS = []; for (const x of [-6, 0, 6]) for (const z of [-2.2, 2.2]) LAMPS.push({ x, y: GIRDER - 0.5, z, c: [0.42, 0.35, 0.235], r: 9, wrap: 0.45 });
+LAMPS.push({ x: CONSOLE.x - CX + 0.5, y: 2.6, z: CONSOLE.z - CZ + 0.6, c: [0.4, 0.34, 0.24], r: 4, wrap: 0.4 }, { x: -9, y: 7, z: 17, c: [0.19, 0.2, 0.24], r: 18, wrap: 0.5 }, { x: -16, y: 8, z: 0, c: [0.21, 0.21, 0.23], r: 16, wrap: 0.5 });
+const INNER = [{ x: 0.1, y: 1.5, z: 2.7, c: [0.95, 0.84, 0.6], r: 2.4, wrap: 0.25 }];
+const GATE_LAMP = { x: 1379 - CX, y: 6.5, z: 2795 - CZ, c: [0.5, 0.44, 0.33], r: 9, wrap: 0.5 };
+const RIG_LAMPS = [...LAMPS, GATE_LAMP];
+const bakeBox = (S) => { const m = S.box.geometry.userData.marks; bake(S.box.geometry, LAMPS, S.box.position, { from: m.inner, to: m.flakes, lights: INNER }); };
 function setNight(S, on) {
-  if (S.night === on) return; S.night = on; S.glow.visible = on; if (!on) fillPeople(S.E, 0);
-  const gl = [{ x: 1379 - CX, y: 6.5, z: 2795 - CZ, c: [0.75, 0.66, 0.5], r: 9, wrap: 0.5 }];
-  for (const [m, l] of [[S.rig, LAMPS], [S.mover, LAMPS], [S.gate, gl], [S.eye, gl]]) { m.material = on ? S.lit : S.day; if (on) bake(m.geometry, l, m === S.eye ? m.position : undefined); else unbake(m.geometry); }
-  S.box.material = on ? S.lit : S.day; if (on) bakeBox(S); else unbake(S.box.geometry);
-  tintStamp(S);
-}
-function tintStamp(S) {
-  // המדבקות והחותמת: חומר בסיסי — מקבלות את אור המקום
-  const n = S.night, a = n ? [0.78, 0.7, 0.58] : [0.92, 0.92, 0.92];
-  if (S.boxDec) S.boxDec.material.color.setRGB(...a); if (S.dec) S.dec.material.color.setRGB(...(n ? [0.85, 0.78, 0.64] : a));
-  if (S.stamp) { const k = S.stamp.k > 0 ? S.stamp.k : 0, f = n ? lerp(0.62, 1.05, k) : 0.95; S.stamp.m.color.setRGB(f, f * (n ? 0.9 : 1), f * (n ? 0.76 : 1)); }
+  const tn = on ? toneOf(S.E) : 0;
+  if (S.night === on && (!on || (!!tn === !!TONE && Math.abs(tn - TONE) < 0.12 * Math.max(tn, TONE)))) return;
+  const sw = S.night !== on; S.night = on; TONE = tn; S.glow.visible = on; if (!on) fillPeople(S.E, 0);
+  for (const [m, l] of [[S.rig, RIG_LAMPS], [S.mover, LAMPS]]) { m.material = on ? S.lit : S.day; if (sw) m.castShadow = !on; if (on) bake(m.geometry, l); else unbake(m.geometry); }
+  S.box.material = on ? S.lit : S.day; S.box.castShadow = !on; if (on) bakeBox(S); else unbake(S.box.geometry);
 }
 function solidsFor(S) {
   const C = S.E.api('city');
@@ -416,9 +463,8 @@ function setFrame(S, dt) {
   const vis = (S.nightT = (S.nightT || 0) - dt) <= 0;
   if (vis) { S.nightT = 1; let tod = 21; try { tod = S.E.api('core').time().tod; } catch { /* */ } setNight(S, tod > 17.8 || tod < 6.2); }
   if (S.night) { if (S.at === 'hook' && (S.bakeT = (S.bakeT || 0) - dt) <= 0) { S.bakeT = 0.25; bakeBox(S); } let k = 0; try { const p = S.E.pos(), d = Math.min(D(p, { x: CX, z: CZ + 3 }) / 1.3, D(p, { x: 1392, z: 2790 }) + 4); k = p.vid || missionId(S.E) !== 'm16' ? 0 : clamp(1.35 - d / 34, 0.55, 1); } catch { /* */ } fillPeople(S.E, k); }
-  // המצלמה בשער מסתובבת לאט; הפנס של השומר
-  S.eye.rotation.y = Math.PI * 0.5 + Math.sin(S.t * 0.45) * 0.9;
-  S.eye.rotation.x = 0;
+  if (S.moveGlow) S.moveGlow.update();
+  if (S.fly) flakesFall(S, dt);
   if (S.guard) guardFrame(S, dt);
   if (S.helmet) helmetFrame(S);
   // ניקוי: המשימה לא פעילה והשחקן רחוק (או עברו 8 דקות)
@@ -439,7 +485,7 @@ function disposeSet() {
   removeFx(S.fx); endGuard(S); wearHelmet(S, false); fillPeople(S.E, 0);
   const C = S.E.api('city'); for (const q of S.solids.values()) if (C && C.removeSolid) C.removeSolid(q);
   const N = REAL.npcOf(S.E); if (N && S.yaakov) N.despawn('yaakov');
-  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const q of o.userData.own || []) q.dispose(); });
+  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
   const R = S.E.api('render'); if (R && R.remove) R.remove(S.root); S.root.removeFromParent();
 }
 // מצב ההתחלה של כל שלב: איפה המכולה
@@ -463,7 +509,7 @@ function helmetMesh() {
   b.cyl(0.133, 0.012, 0, -0.004, -0.012, c, { seg: 20, lo: 0.8 }); b.box(0.15, 0.012, 0.07, 0, -0.008, -0.148, c, { rx: 0.18, lo: 0.8 });
   for (const x of [-0.045, 0, 0.045]) b.box(0.014, 0.014, 0.15, x, 0.108 - Math.abs(x) * 0.32, 0, mulHex(c, 0.94), { lo: 0.9 });
   b.box(0.05, 0.036, 0.008, 0, 0.05, -0.119, '#2264c0', { rx: -0.42, lo: 1 });
-  const g = b.geo(), m = new THREE.Mesh(g, solidMat({ r: 0.4 })); m.material.emissive.setRGB(0.16, 0.155, 0.14); m.castShadow = true; m.name = 'm16-helmet';
+  const g = b.geo(), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 })); m.material.emissive.setRGB(0.085, 0.082, 0.074); m.castShadow = true; m.name = 'm16-helmet';
   return m;
 }
 function wearHelmet(S, on) {
@@ -484,33 +530,24 @@ function helmetFrame(S) {
 
 // ---------- השומר והפנס ----------
 const GUARD_LOOK = { height: 1.84, age: 46, build: { width: 1.14, belly: 0.35, shoulders: 1.08 }, skin: '#b9845e', hair: { style: 'short', color: '#241d18' }, beard: { style: 'stubble', color: '#241d18' }, outfit: { top: 'vest', shirt: '#28384f', main: '#1c2430', trousers: '#1a202a', trim: '#d9dde0', shoes: '#101010' }, accessories: ['police_cap', 'radio'], anim: { posture: 0.1, energy: 0.4, gesture: 'calm' } };
-function beamMesh() {
-  const b = new MB();
-  shaft(b, [0, 1.12, -0.5], [0, 0.35, -13], 0.05, 1.9, '#fff0c0', 0.1); shaft(b, [0, 1.12, -0.5], [0, 0.6, -8], 0.03, 0.7, '#fff6da', 0.14);
-  // כתם האור על הקרקע (אליפסה ארוכה)
-  const p = new MB(); pool(p, 0, 0, 0, 1, '#a8976a'); const q = p.geo(); q.scale(2.3, 1, 5.2); q.translate(0, 0.1, -8.2); b.list.push(q);
-  b.ball(0.07, 0, 1.12, -0.5, '#fffbe8', { lo: 1, hi: 1 });
-  const m = new THREE.Mesh(b.geo(), glowMat()); m.userData.own = [m.material];
-  return m;
-}
 function startGuard(S, pts, speed) {
   const N = REAL.npcOf(S.E); endGuard(S);
   const a = pts[0];
   S.guard = { pts, x: a.x, z: a.z, h: headingOf(pts[1].x - a.x, pts[1].z - a.z), sweep: 0, t: 0, seen: 0 };
   if (N) { N.spawn('m16_guard', { x: a.x, z: a.z, heading: S.guard.h, look: GUARD_LOOK }); S.guard.path = npcPath(S.E, 'm16_guard', pts.slice(1), { speed }); }
-  S.guard.beam = beamMesh(); S.root.add(S.guard.beam);
+  S.guard.beam = S.beam; S.beam.visible = true;
 }
 function guardFrame(S, dt) {
   const G = S.guard; G.t += dt;
   const N = REAL.npcOf(S.E), g = N && N.get('m16_guard'); if (g) { G.x = g.x; G.z = g.z; G.h = g.heading; G.y = g.y; }
   G.sweep = (G.aim != null ? wrap(G.aim - G.h) : Math.sin(G.t * 1.15) * 0.42) * Math.min(1, dt * 3) + (G.sweep || 0) * (1 - Math.min(1, dt * 3));
-  G.beam.position.set(G.x - S.root.position.x, (G.y || S.y) - S.root.position.y, G.z - S.root.position.z);
+  G.beam.position.set(G.x - S.root.position.x, 0, G.z - S.root.position.z);
   G.beam.rotation.y = -(G.h + G.sweep);
   if (g) { const h = G.h + G.sweep; N.lookAt('m16_guard', G.x + fwdX(h) * 8, (G.y || S.y) + 1.1, G.z + fwdZ(h) * 8); }
 }
 function endGuard(S) {
   const G = S.guard; if (!G) return; S.guard = null;
-  G.beam.removeFromParent(); G.beam.geometry.dispose(); G.beam.material.dispose();
+  G.beam.visible = false;
   const N = REAL.npcOf(S.E); if (N) N.despawn('m16_guard');
 }
 function guardSees(S, p) {
@@ -551,6 +588,8 @@ const skipOnly = () => false;
 
 // ---------- s2: פוגשים את יעקב, הקסדה ----------
 const MEET = { x: 1394, z: 2788.6 };
+// בזמן השיחה אין עוברי אורח סביב (המצלמה מתחלפת באותו רגע, ולכן לא רואים אותם נעלמים)
+function quiet(E, on) { try { E.api('peds').setEnabled(!on); } catch { /* */ } }
 const port_meet = {
   wantsInteract: () => true,
   enter(M, s, st, E) { const S = st.S = ensureSet(E, 'stack'); yaakov(S, { x: MEET.x, z: MEET.z, h: Math.PI / 2 }); st.phase = 'go'; },
@@ -571,7 +610,7 @@ const port_meet = {
   },
   begin(M, s, st, E) {
     const S = st.S, N = REAL.npcOf(E), p = E.pos(), g = (N && N.get('yaakov')) || MEET;
-    st.phase = 'talk'; lockPlayer(E, true); E.stepChanged(M);
+    st.phase = 'talk'; lockPlayer(E, true); quiet(E, true); E.stepChanged(M);
     if (st.walk) st.walk.stop();
     // עומדים מולו, במרחק של יד
     const h = headingOf(g.x - p.x, g.z - p.z), y = REAL.groundY(E, g.x, g.z), P = { x: g.x - fwdX(h) * 1.25, z: g.z - fwdZ(h) * 1.25 };
@@ -582,7 +621,7 @@ const port_meet = {
     const face = (who, o, dist, sd) => { const dx = o.x - who.x, dz = o.z - who.z, l = Math.hypot(dx, dz) || 1; return { x: who.x + (dx / l) * dist - (dz / l) * sd, y: y + 1.62, z: who.z + (dz / l) * dist + (dx / l) * sd, lx: who.x, ly: y + 1.52, lz: who.z, fov: 36 }; };
     const hat = () => { if (S.helmet) { S.helmet.removeFromParent(); S.helmet.geometry.dispose(); S.helmet.material.dispose(); S.helmet = null; } };
     const ln = (id) => linesOf(s, id);
-    st.clean = () => { hat(); N && (N.talk('yaakov', false), N.follow('yaakov', null)); REAL.setPose(E, null); };
+    st.clean = () => { hat(); quiet(E, false); N && (N.talk('yaakov', false), N.follow('yaakov', null)); REAL.setPose(E, null); };
     st.seq = createSeq(E, M, [
       { lines: ln('m16.03'), start: () => N && N.talk('yaakov', true), cam: (c) => c.go(two(-1, 2.9, 1.5, 48), two(-1, 2.3, 1.5, 42), 5), tick: (dt, t) => { S.helmetK = smooth((t - 0.4) / 0.7); if (t > 1.1 && !st.took) { st.took = 1; REAL.setPose(E, 'give'); } if (t > 2 && !st.wore) { st.wore = 1; hat(); wearHelmet(S, true); REAL.setPose(E, null); sfx(E, 'click', 0.8); REAL.act(M, s, E, 'wear', { kind: 'helmet' }); } }, end: () => { if (!st.wore) { st.wore = 1; hat(); wearHelmet(S, true); REAL.setPose(E, null); REAL.act(M, s, E, 'wear', { kind: 'helmet' }); } N && N.talk('yaakov', false); } },
       { lines: ln('m16.04'), min: 1.2, cam: (c) => c.go(face(P, g, 1.35, 0.5), face(P, g, 1.15, 0.42), 4) },
@@ -707,7 +746,7 @@ const port_crane = {
     }
     if (st.phase === 'mini:show') { st.seq.stop(); port_crane.run(M, s, st, E); return true; }
     if (st.phase !== 'mini:crane') return false;
-    if (S.at === 'stack' && st.can === 'lock') { S.at = 'hook'; sfx(E, 'clank', 1); st.stage = 'up'; st.sgT = 0; st.miss = 0; REAL.act(M, s, E, 'lift', { kind: 'container' }); solidsFor(S); E.stepChanged(M); return true; }
+    if (S.at === 'stack' && st.can === 'lock') { S.at = 'hook'; sfx(E, 'clank', 1); st.stage = 'up'; if (st.help) st.helped = true; st.sgT = 0; st.miss = 0; REAL.act(M, s, E, 'lift', { kind: 'container' }); solidsFor(S); E.stepChanged(M); return true; }
     if (S.at === 'hook' && st.can === 'release') { port_crane.landed(M, s, st, E); return true; }
     sfx(E, 'click', 0.5);
     return true;
@@ -724,12 +763,13 @@ const port_crane = {
   },
   // שלבים, מקש חדש אחד בכל פעם: ימינה → למטה → נעילה → למעלה → שמאלה → למטה → שחרור. בכל שלב רק הציר שלו זז.
   // 40 שנ' בשלב או שני ניסיונות כושלים: עזרה (סובלנות כפולה והסימון מהבהב), ועוד 15 שנ': המנוף משלים לבד
-  stage(st, name, E, M) { if (st.stage === name) return; st.stage = name; st.sgT = 0; st.miss = 0; st.can = null; E.stepChanged(M); },
+  stage(st, name, E, M) { if (st.stage === name) return; if (st.help) st.helped = true; st.stage = name; // מי שנעזר פעם אחת מקבל עזרה מהר יותר בהמשך
+    if (st.help) st.helped = true; st.sgT = 0; st.miss = 0; st.can = null; E.stepChanged(M); },
   drive(M, s, st, E, dt) {
     const S = st.S, hook = S.at === 'hook', N = REAL.npcOf(E);
     if (!st.stage) st.stage = hook ? (S.h - H > 2 * H + 0.3 ? 'left' : 'up') : 'right';
     const sg = st.stage; st.sgT = (st.sgT || 0) + dt;
-    st.help = st.sgT > 40 || st.miss >= 2 ? 1 : 0; const auto = st.sgT > 55 || (st.miss >= 2 && st.sgT > 25), tol = st.help ? 0.85 : 0.42;
+    const T1 = st.helped ? 16 : 40; st.help = st.sgT > T1 || st.miss >= 2 ? 1 : 0; const auto = st.sgT > T1 + 13 || (st.miss >= 2 && st.sgT > 25), tol = st.help ? 0.85 : 0.42;
     // נדנוד חזק: חריקה, יעקב מסמן "לאט", והעגלה מאטה. נחשב ניסיון שלא הצליח
     if (st.k > 0.78) { if (!st.warn) { st.warn = true; st.miss++; sfx(E, 'brake', 0.35); if (N) N.wave('yaakov', true); st.warnT = 2.4; } } else if (st.k < 0.3) st.warn = false;
     if (st.warnT > 0 && (st.warnT -= dt) <= 0 && N) N.wave('yaakov', false);
@@ -760,14 +800,13 @@ const port_crane = {
     if (tip !== st.tip) { st.tip = tip; E.stepChanged(M); }
     if (auto && st.can) { port_crane.interact(M, s, st, E); if (st.phase !== 'mini:crane') return; }
     showMeter('m16', { k: st.k, label: 'נדנוד', hint: st.warn ? 'לאט! המכולה מתנדנדת' : st.help ? 'יעקב עוזר לכוון' : st.k > 0.4 ? 'עזוב רגע את הידית' : 'יציב' });
-    if (S.dec) S.dec.material.color.setScalar(st.help && hook ? 0.9 + 0.5 * Math.sin(st.sgT * 6) : 0.85);
     st.f.x += (CX + S.tx + S.sw - st.f.x) * Math.min(1, dt * 2.5); st.f.y += (S.y + S.h - 1 - st.f.y) * Math.min(1, dt * 2.5);
     // המנוע נשמע כשזזים
     if ((Math.abs(S.vt) > 0.3 || Math.abs(st.vh) > 0.3) && (st.sT = (st.sT || 0) - dt) <= 0) { st.sT = 1.1; sfx(E, 'motor', 0.25); }
   },
   landed(M, s, st, E) {
     const S = st.S; S.at = 'ground'; S.sw = 0; st.vs = 0; S.tx = DROP_X; S.h = H + 0.05; st.phase = 'down'; st.dt = 0; showMeter('m16', null);
-    if (st.seq) st.seq.stop(); st.cam = st.cam || createCam(E); tintStamp(S);
+    if (st.seq) st.seq.stop(); st.cam = st.cam || createCam(E);
     sfx(E, 'land', 0.9); sfx(E, 'clank', 0.8); solidsFor(S); applyCrane(S, true); if (S.night) bakeBox(S); REAL.act(M, s, E, 'lower', { kind: 'container' });
     const y = S.y; st.cam.go({ x: CX - 11.5, y: y + 2.6, z: CZ + 9.5, lx: CX + DROP_X - 1, ly: y + 1.2, lz: CZ + 1.6, fov: 50 }, { x: CX - 10.4, y: y + 2, z: CZ + 8.2, lx: CX + DROP_X - 1, ly: y + 1.1, lz: CZ + 2, fov: 46 }, 2.2);
     E.stepChanged(M);
@@ -783,34 +822,34 @@ const SCRAPE = { x: DROP.x - W / 2 - 0.72, z: DROP.z + STAMP_Z };
 const PEEK = { x: DROP.x, z: DROP.z + L / 2 + 0.75 };
 const COVER = { x: CX + (DROP_X + MID_X) / 2, z: CZ + 0.2 };
 const PATROL_B = [{ x: 1307, z: 2763 }, { x: 1309.3, z: 2742 }, { x: 1309.6, z: 2700 }, { x: 1304, z: 2690 }];
-function stampPlane(S) {
-  if (S.stamp) { S.stamp.o.removeFromParent(); S.stamp.o.geometry.dispose(); for (const q of S.stamp.o.userData.own) q.dispose(); S.stamp = null; }
-  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
-  const base = document.createElement('canvas'); base.width = base.height = N;
-  { const g = base.getContext('2d'); g.fillStyle = '#5c201a'; g.fillRect(0, 0, N, N); for (let i = 0; i < 70; i++) { g.fillStyle = i % 3 ? 'rgba(150,84,40,.35)' : 'rgba(40,14,10,.4)'; g.beginPath(); g.ellipse((i * 71) % N, (i * 113) % N, 4 + (i * 7) % 20, 3 + (i * 5) % 11, i, 0, 7); g.fill(); } eagle(g, N / 2, N / 2, N * 0.4, '#f3e6c0'); }
-  const paint = document.createElement('canvas'); paint.width = paint.height = N;
-  { const g = paint.getContext('2d'); g.fillStyle = mulHex(RED, 0.92); g.fillRect(0, 0, N, N); g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 12; i++) g.fillRect(0, i * 22, N, 6); g.globalAlpha = 0.1; eagle(g, N / 2, N / 2, N * 0.4, '#3a0e0a'); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshBasicMaterial({ map: tex });
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36), m); o.rotation.y = -Math.PI / 2; o.position.set(-W / 2 + 0.006, STAMP_Y, STAMP_Z); o.userData.own = [tex, m];
-  S.box.add(o); S.stamp = { o, tex, m, k: -1, c, base, paint };
-  drawStamp(S, 0); tintStamp(S);
+const FLY = 0.6; // כמה זמן פתית נופל
+// הפנס של יוסף בתוך המכולה: האור האפוי של הפנים זז עם היד
+function torch(S, yaw, up, dt) { if (!S.night || (S.toT = (S.toT || 0) - dt) > 0) return; S.toT = 0.07; const l = INNER[0], m = S.box.geometry.userData.marks; l.x = -yaw * 2.1; l.y = 1.25 + up * 0.35; l.z = 2.0; bake(S.box.geometry, LAMPS, S.box.position, { from: m.inner, to: m.flakes, lights: INNER }, m.inner); }
+function flakesReset(S) { const g = S.box.geometry, P = g.attributes.position, m = g.userData.marks.flakes * 3; P.array.set(g.userData.flakes, m); P.needsUpdate = true; S.fk = 0; S.fly = null; S.gone = new Float32Array(FL * FL).fill(-1); }
+// k: 0–1. המגרד עובר בזיגזג מלמעלה למטה, ומה שהוא עבר עליו נושר (now — בלי נפילה)
+function scrapeTo(S, k, now) {
+  if (k <= S.fk && !now) return; S.fk = k; const rows = 6;
+  for (let j = 0; j < FL; j++) for (let i = 0; i < FL; i++) {
+    const n = j * FL + i; if (S.gone[n] >= 0) continue;
+    const jit = ((i * 7 + j * 13) % 11) / 11, y = 1 - (j + 0.5) / FL, row = Math.min(rows - 1, Math.floor(y * rows)), u = (i + 0.5) / FL, q = (row + (row % 2 ? 1 - u : u) * 0.8 + jit * 0.2) / rows;
+    if (q < k) S.gone[n] = now ? 9 : 0;
+  }
+  S.fly = true; if (now) flakesFall(S, 0);
 }
-function drawStamp(S, k) {
-  const q = S.stamp; if (!q || Math.abs(k - q.k) < 0.02 && k !== 1) return; const N = 256, k0 = Math.max(0, q.k); q.k = k;
-  // המגרד עובר בזיגזג: קווים אלכסוניים שמורידים את הצבע
-  const p = q.paint.getContext('2d'); p.globalAlpha = 1; p.globalCompositeOperation = 'destination-out'; p.lineCap = 'round'; p.lineWidth = 34;
-  const at = (t) => { const row = t * 9.999, r = Math.floor(row), f = row - r; return [r % 2 ? N * (0.95 - 0.9 * f) : N * (0.05 + 0.9 * f), N * (0.06 + 0.093 * (r + f))]; };
-  p.beginPath(); p.moveTo(...at(k0)); for (let i = 1; i <= 24; i++) p.lineTo(...at(lerp(k0, Math.min(1, k), i / 24))); p.stroke();
-  if (k >= 1) { p.lineWidth = 60; p.beginPath(); for (let i = 0; i <= 80; i++) p.lineTo(...at(i / 80)); p.stroke(); }
-  p.globalCompositeOperation = 'source-over';
-  const g = q.c.getContext('2d'); g.drawImage(q.base, 0, 0); g.drawImage(q.paint, 0, 0);
-  q.tex.needsUpdate = true; tintStamp(S);
+function flakesFall(S, dt) {
+  const g = S.box.geometry, P = g.attributes.position, m = g.userData.marks.flakes * 3, B = g.userData.flakes; let any = false;
+  for (let n = 0; n < FL * FL; n++) {
+    let a = S.gone[n]; if (a < 0 || a >= 10) continue; a += dt; any = true;
+    const o = n * 18, dead = a > FLY; S.gone[n] = dead ? 10 : a;
+    const dy = -4.2 * a * a, dx = -a * (0.25 + (n % 5) * 0.09), dz = ((n % 7) - 3) * 0.05 * a, c = [0, 1, 2].map((q) => (B[o + q] + B[o + 6 + q]) / 2), sh = 1 - a * 0.8;
+    for (let v = 0; v < 6; v++) for (let q = 0; q < 3; q++) P.array[m + o + v * 3 + q] = dead ? 0 : c[q] + (B[o + v * 3 + q] - c[q]) * sh + (q === 0 ? dx : q === 1 ? dy : dz);
+  }
+  if (any) P.needsUpdate = true; else S.fly = null;
 }
 const port_stamp = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
-    const S = st.S = ensureSet(E, 'ground'); wearHelmet(S, true); stampPlane(S);
+    const S = st.S = ensureSet(E, 'ground'); wearHelmet(S, true); flakesReset(S);
     st.phase = 'go'; st.k = 0;
     yaakov(S, { x: STAND.x + 2, z: STAND.z, h: Math.PI, keep: 60 });
     st.lead = leader(S, [{ x: CX - 5, z: CZ + 7.6 }, { x: SCRAPE.x - 1.1, z: SCRAPE.z + 2.1 }], { speed: 1.9 });
@@ -826,7 +865,7 @@ const port_stamp = {
     }
     if (ph === 'mini:scrape') {
       const down = E.actionDown() || st.auto;
-      if (down) { st.k = Math.min(E.busy(M) ? 0.94 : 1, st.k + dt / 4.6); drawStamp(S, st.k); if ((st.sT = (st.sT || 0) - dt) <= 0) { st.sT = 0.36; sfx(E, 'step', 0.55); } }
+      if (down) { st.k = Math.min(E.busy(M) ? 0.94 : 1, st.k + dt / 4.6); scrapeTo(S, st.k); if ((st.sT = (st.sT || 0) - dt) <= 0) { st.sT = 0.36; sfx(E, 'step', 0.55); } }
       REAL.showBar({ k: st.k, label: 'מגרד את הצבע החדש', hint: down ? '' : `החזק ${KEY()}` });
       if (st.k >= 1) { REAL.showBar(null); REAL.setPose(E, null); st.phase = 'reveal'; REAL.act(M, s, E, 'scrape', { kind: 'container' }); sfx(E, 'ding', 0.7); port_stamp.reveal(M, s, st, E); E.stepChanged(M); }
       return null;
@@ -849,7 +888,9 @@ const port_stamp = {
       if (!st.cam && guardSees(S, p) && (G.seen += dt) > 0.5) {
         const U = E.api('ui'); U.fade(true, 200); endGuard(S); st.resets = (st.resets || 0) + 1; if (st.resets >= 2) E.api('player').teleport(COVER.x, COVER.z, -Math.PI / 2); else E.api('player').teleport(PEEK.x + 1.4, PEEK.z + 0.4, 0); U.fade(false, 500); hint(E, 'כמעט ראה אותך. שוב: רוץ אל מאחורי המכולה'); startGuard(S, PATROL_B, 1.9); return null;
       }
-      if (G.z < 2707 && st.safe !== false) { REAL.act(M, s, E, 'hide', { kind: 'guard' }); port_stamp.ending(M, s, st, E); } else if (G.z < 2698) { endGuard(S); startGuard(S, PATROL_B, 1.9); }
+      if (G.z < 2707 && G.seen < 0.3 && D(p, DROP) < 14) {
+        if (!st.safe) { const U = E.api('ui'); U.fade(true, 200); E.api('player').teleport(COVER.x, COVER.z, -Math.PI / 2); U.fade(false, 400); } // לא במחבוא המדויק, אבל לא נראה — זה מספיק
+        REAL.act(M, s, E, 'hide', { kind: 'guard' }); port_stamp.ending(M, s, st, E); } else if (G.z < 2698) { endGuard(S); startGuard(S, PATROL_B, 1.9); }
       return null;
     }
     return null;
@@ -857,8 +898,8 @@ const port_stamp = {
   save: (st) => ({ ph: /scrape|go/.test(st.phase) ? 'go' : st.phase === 'hide' || st.phase === 'end' ? 'hide' : 'slit', k: +st.k.toFixed(2) }),
   restore(M, s, st, E, d) {
     if (!d) return;
-    st.k = d.k || 0; drawStamp(st.S, st.k);
-    if (d.ph !== 'go') { st.k = 1; drawStamp(st.S, 1); if (d.ph === 'hide') port_stamp.early(M, s, st, E); else st.phase = 'slit'; }
+    st.k = d.k || 0; scrapeTo(st.S, st.k, true);
+    if (d.ph !== 'go') { st.k = 1; scrapeTo(st.S, 1, true); if (d.ph === 'hide') port_stamp.early(M, s, st, E); else st.phase = 'slit'; }
   },
   talk(M, s, st, E, ids, done) { const N = REAL.npcOf(E); if (N) N.talk('yaakov', true); E.say(M, { kind: 'scene', lines: linesOf(s, ...ids) }, () => { const n = REAL.npcOf(E); if (n) n.talk('yaakov', false); if (done) done(); }); },
   interact(M, s, st, E) {
@@ -885,17 +926,16 @@ const port_stamp = {
   peek(M, s, st, E) {
     const S = st.S, y = S.y, x = DROP.x, z = DROP.z + L / 2, N = REAL.npcOf(E); st.phase = 'peek'; lockPlayer(E, true); E.api('player').teleport(PEEK.x + 0.06, PEEK.z - 0.12, 0); REAL.setPose(E, 'look');
     if (st.lead) { st.lead.stop(); st.lead = null; } if (N) turnTo(E, 'yaakov', x, z);
-    if (!S.torch) { const b = new MB(); const q = new MB(); pool(q, 0, 0, 0, 1, '#8a7a50'); const g = q.geo(); g.rotateX(Math.PI / 2); g.scale(0.9, 0.9, 1); g.translate(0, -0.15, -3.2); b.list.push(g); S.torch = new THREE.Mesh(b.geo(), glowMat()); S.torch.userData.own = [S.torch.material]; S.box.add(S.torch); S.torch.position.set(0.1, 1.47, L / 2 - 0.1); }
-    S.torch.visible = true; REAL.act(M, s, E, 'peek', { kind: 'container' }); sfx(E, 'click', 0.8);
+    REAL.act(M, s, E, 'peek', { kind: 'container' }); sfx(E, 'click', 0.8);
     st.seq = createSeq(E, M, [
       { min: 1.3, cam: (c) => c.go({ x: x - 1.5, y: y + 1.85, z: z + 1.9, lx: x + 0.05, ly: y + 1.42, lz: z, fov: 46 }, { x: x - 0.7, y: y + 1.62, z: z + 1.5, lx: x + 0.05, ly: y + 1.46, lz: z, fov: 44 }, 1.4), end: () => { try { E.api('player').teleport(PEEK.x + 0.9, PEEK.z + 1.2, -0.4); } catch { /* */ } } },
-      { min: 6.5, lines: linesOf(s, 'm16.10'), start: () => N && N.talk('yaakov', true), end: () => N && N.talk('yaakov', false), tick: (dt, t) => { S.torch.rotation.y = Math.sin(t * 0.8) * 0.42; S.torch.rotation.x = -0.12 + Math.sin(t * 0.55) * 0.12; },
+      { min: 6.5, lines: linesOf(s, 'm16.10'), start: () => N && N.talk('yaakov', true), end: () => N && N.talk('yaakov', false), tick: (dt, t) => { torch(S, Math.sin(t * 0.8) * 0.42, Math.sin(t * 0.55), dt); },
         cam: (c) => c.track((k, t) => { const a = Math.sin(t * 0.8 - 0.3); return { x: x + a * 0.2, y: y + 1.475, z: z + 0.2 - smooth(t / 1.2) * 0.13, lx: x + a * 0.75, ly: y + 1.02 + Math.sin(t * 0.55) * 0.12, lz: DROP.z + 1.1, fov: 58 }; }) },
     ]);
     E.stepChanged(M);
   },
   early(M, s, st, E) {
-    const S = st.S; if (S.torch) S.torch.visible = false; REAL.setPose(E, null); lockPlayer(E, false); st.phase = 'hide'; st.safe = false; st.was = null;
+    const S = st.S; REAL.setPose(E, null); lockPlayer(E, false); st.phase = 'hide'; st.safe = false; st.was = null;
     startGuard(S, PATROL_B, 1.9); port_stamp.talk(M, s, st, E, ['m16.18']);
     st.lead = leader(S, [{ x: DROP.x + 1.6, z: DROP.z + 4.4 }, { x: COVER.x, z: CZ - 1.4 }], { speed: 3, face: -Math.PI / 2 }); st.lead.tick = () => {};
     E.stepChanged(M);
@@ -927,7 +967,7 @@ const port_stamp = {
     return st.phase === 'reveal' ? 'החותמת של "הנשר"' : st.phase === 'peek' ? 'הסתכל פנימה' : 'הקשב ליעקב';
   },
   exit(M, s, st, E) {
-    const S = st.S; if (st.seq) st.seq.stop(); if (st.cam) st.cam.end(); lockPlayer(E, false); REAL.setPose(E, null); REAL.showBar(null); if (S.torch) S.torch.visible = false; endGuard(S);
+    const S = st.S; if (st.seq) st.seq.stop(); if (st.cam) st.cam.end(); lockPlayer(E, false); REAL.setPose(E, null); REAL.showBar(null); endGuard(S);
     const N = REAL.npcOf(E); if (N) { N.talk('yaakov', false); N.lookAt('yaakov', null); }
   },
 };
