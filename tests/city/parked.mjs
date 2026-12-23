@@ -102,7 +102,10 @@ console.log('  זמן יצירת רכב אמיתי:', r.spawnMs, 'מ"ש ·', JSO
   await p.evaluate(() => { const T = window.__TC3D, V = T.api('vehicles'); T.api('traffic').setDensity(0); T.api('player').teleport(1513.2, 1564.2, Math.PI / 2); T.step(20); });
   if ((await st()).mode !== 'foot') { await key('KeyE'); await step(180); }
   await p.evaluate(() => { const T = window.__TC3D, V = T.api('vehicles'); for (const v of V.list()) { const g = typeof v === 'string' ? V.get(v) : v; if (g && Math.hypot(g.x - 1513, g.z - 1564) < 4) V.despawn(g.id || v); } T.api('player').teleport(1513.4, 1563.9, Math.PI / 2); T.step(20); });
-  await key('KeyW', 30); await step(20); await key('KeyE'); await step(300);
+  // הולכים אליה עד שהיא הופכת לרכב אמיתי (קרוב מ-1.15 מ')
+  await p.keyboard.down('KeyW');
+  for (let i = 0; i < 25; i++) { await step(8); if (await p.evaluate(() => { const V = window.__TC3D.api('vehicles'); return V.list().some((v) => { const g = typeof v === 'string' ? V.get(v) : v; return g && g.type === 'firetruck' && Math.hypot(g.x - 1517.6, g.z - 1567.4) < 2; }); })) break; }
+  await p.keyboard.up('KeyW'); await step(20); await key('KeyE'); await step(400);
   const a = await st(); await key('KeyW', 200); const b = await st(); await key('Space', 200); await key('KeyE'); await step(240); const c = await st();
   ok('הכבאית במקשים: E נכנס, W נוסע, E יוצא', a.type === 'firetruck' && Math.hypot(a.x - b.x, a.z - b.z) > 5 && c.mode === 'foot', JSON.stringify([a.type, +Math.hypot(a.x - b.x, a.z - b.z).toFixed(1), c.mode]));
   await p.close();
