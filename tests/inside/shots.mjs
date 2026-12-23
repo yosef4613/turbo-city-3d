@@ -43,7 +43,7 @@ try {
     await page.waitForTimeout(150);
     let q = 82, buf;
     do { buf = await page.screenshot({ type: 'jpeg', quality: q }); q -= 8; } while (buf.length > 245000 && q > 40);
-    const f = path.join(OUT, `${name}_${Q}_${TOD}.jpg`);
+    const f = path.join(OUT, `${name}${opt('--level') ? '_L' + opt('--level') : ''}_${Q}_${TOD}.jpg`);
     fs.writeFileSync(f, buf);
     const r = await page.evaluate(() => { const i = window.__TC3D.api('render').renderer().info; return { calls: i.render.calls, tris: i.render.triangles, prog: (i.programs || []).length }; });
     info.shots[name] = r;
@@ -69,6 +69,7 @@ try {
     await page.waitForTimeout(800);
   }
   if (PLACES) {
+    if (opt('--level')) await page.evaluate((n) => window.__TC3D.api('city').inside().level(n), +opt('--level')); // רמת השדרוג (inside/upgrade.js)
     const ids = PLACES === 'all' ? await page.evaluate(() => window.__TC3D.api('city').inside().kinds()) : PLACES.split(',');
     for (const id of ids) {
       const okIn = await page.evaluate((id) => window.__TC3D.api('city').inside().enter(id), id);

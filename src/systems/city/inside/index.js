@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { compose, insideMats } from './compose.js';
 import { setBrands, loadLogos, deep, accent, brandMeta, shopSign, menuBoard, text } from './labels.js';
 import { shell } from './shell.js';
+import { levelDef, extras } from './upgrade.js';
 import { ROOMS } from './rooms/index.js';
 import { CATALOG, entryOf, restItems } from './catalog.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
@@ -61,7 +62,7 @@ export function createInside({ env, ctx, shops }) {
     const foot = call('player', 'mode') === 'foot';
     if (near) {
       const d = Math.hypot(near.x - p.x, near.z - p.z);
-      if (foot) loader(near.brand).approach(d); // מתחיל לבנות ברקע כשמתקרבים ברגל
+      if (foot) loader(near).approach(d); // מתחיל לבנות ברקע כשמתקרבים ברגל
       const w = WD; w.step(dt, { x: p.x, z: p.z, foot }); if (state !== 'out' || w !== WD) return; SD.open(w.amount); // go() נכנס, ומשחרר את הדלת
     }
     if (++tick % 8) return;
@@ -75,12 +76,15 @@ export function createInside({ env, ctx, shops }) {
     // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
     WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => (testLock ? 'סגור' : (call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
-  function leaveDoor() { if (near) loader(near.brand).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
+  function leaveDoor() { if (near) loader(near).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
   // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
   const LOADERS = new Map();
-  function loader(brand) {
-    let L = LOADERS.get(brand);
-    if (!L) LOADERS.set(brand, L = createInteriorLoader(ctx, { id: 'shop:' + brand, build: (S) => build(S, brand), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') }));
+  // העסק של השחקן (d.biz) נבנה לפי רמת השדרוג שלו (upgrade.js); סניפים אחרים של אותו מותג נשארים ברמה 0
+  let forced = null;
+  function levelOf(d) { if (forced != null) return forced; if (!d || !d.biz) return 0; const b = call('economy', 'business', d.biz); return b && b.owned ? Math.max(0, Math.min(2, b.level | 0)) : 0; }
+  function loader(d) {
+    const brand = d.brand, k = d.biz ? brand + ':' + d.biz : brand; let L = LOADERS.get(k);
+    if (!L) LOADERS.set(k, L = createInteriorLoader(ctx, { id: 'shop:' + k, build: (S) => build(S, brand, levelOf(d)), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') + levelOf(d) }));
     return L;
   }
 
@@ -88,14 +92,14 @@ export function createInside({ env, ctx, shops }) {
   /** where — דלת בעיר (אובייקט), או מותג/חדר (לבדיקות ולקפיצה) */
   async function enter(where) {
     if (state !== 'out') return false;
-    const d = typeof where === 'string' ? (doors().find((x) => x.brand === where) || { brand: where, name: null, x: null }) : where;
-    const E = entryOf(d.brand), def = E && ROOMS[E.room]; if (!def) return false;
+    const d = typeof where === 'string' ? (doors().find((x) => x.brand === where && x.biz) || doors().find((x) => x.brand === where) || { brand: where, name: null, x: null }) : where;
+    const E = entryOf(d.brand), def = E && levelDef(ROOMS[E.room], levelOf(d)); if (!def) return false;
     if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     state = 'entering'; hint(null);
     const name = E.name || d.name || (brandMeta(d.brand) || {}).name || d.brand;
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     call('player', 'setControlEnabled', false);
-    const dc = deep(d.brand, '#23404f'), L = loader(d.brand);
+    const dc = deep(d.brand, '#23404f'), L = loader(d);
     const ov = showOverlay(name, E.say || 'נכנסים…', 0.15, { quick: L.ready() && !ctx.sync, engine: ctx.engine, row: [], icon: '🚪', bg: `radial-gradient(ellipse at 50% 40%,${dc} 0%,#0b0f14 100%)` });
     const t0 = performance.now(); leaveDoor();
     try {
@@ -128,13 +132,13 @@ export function createInside({ env, ctx, shops }) {
     return { O, u, v, toWorld: (x, z) => ({ x: O.x + x * u[0] + z * v[0], z: O.z + x * u[1] + z * v[1] }) };
   }
   // הבנייה בצעדים (yield — נשימה). תלויה רק במותג, לא בסניף
-  function* build(S, id) {
-    const E = entryOf(id), def = ROOMS[E.room], name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = loadLogos();
+  function* build(S, id, level = 0) {
+    const E = entryOf(id), def = levelDef(ROOMS[E.room], level), name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = loadLogos();
     yield S.CLOSE; yield logos; S.label('חדר');
-    const C = yield* compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, 1024], cap: 26000 }, (K) => {
+    const C = yield* compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, level ? 1536 : 1024], cap: 26000 }, (K) => {
       K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));
       K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
-      K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); def.build(K, { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true }); });
+      K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); const o = { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true, level }; def.build(K, o); extras(K, o, level, def); });
     }, S);
     yield 0.5; S.label('הרכבה');
     const group = new THREE.Group(); group.name = 'inside-shop';
@@ -221,6 +225,8 @@ export function createInside({ env, ctx, shops }) {
   function open(m) { menu = { id: 'inside:' + Math.random().toString(36).slice(2, 8), ...m }; call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); }
   function closeMenu() { if (menu) { call('ui', 'closeChoice', menu.id); menu = null; } }
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.opts[e.choice]; if (o && state === 'in') { try { o.run(); } catch (err) { ctx.warn('העסק: ' + (err && err.message)); } } });
+  // שדרוג תוך כדי ביקור: מסך קצר, והחנות כבר משופצת
+  ctx.on('economy:business', (e) => { if (!e || state !== 'in' || !T || T.d.biz !== e.id || (T.def.level | 0) === levelOf(T.d)) return; const d = T.d; setTimeout(() => { if (state !== 'in' || !T || T.d !== d) return; exit(); enter(d).then((ok) => { if (ok) toast('השיפוץ הסתיים — תסתכל מסביב', 'shop'); }); }, 700); });
   const nearest = (x, z) => { let b = null, bd = 1e9; for (const a of T.actions) { const q = Math.hypot(x - a.x, z - a.z); if (q < a.r && q < bd) { bd = q; b = a; } } return b; };
 
   const who = [];
@@ -253,6 +259,7 @@ export function createInside({ env, ctx, shops }) {
       inside: () => state === 'in', state: () => state, enter, exit,
       kinds: () => { const seen = new Set(), out = []; for (const [b, e] of Object.entries(CATALOG)) if (ROOMS[e.room] && !seen.has(e.room)) { seen.add(e.room); out.push(b); } return out; },
       outAt: (d) => outAt(d),
+      level: (v) => { if (v !== undefined) forced = v; return T ? levelOf(T.d) : forced; }, // לצילומים ולבדיקות: level(1) — כל החנויות ברמה הזאת; level(null) — לפי הכלכלה
       testLock(v) { testLock = !!v; }, // לבדיקות (tests/inside/walls.mjs): הולכים אל כל הדלתות בלי להיכנס
       doors: () => doors().slice(), parkedCleared: () => cleared, near: () => near,
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
