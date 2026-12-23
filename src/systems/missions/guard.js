@@ -31,10 +31,10 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const faceH = (dx, dz) => Math.atan2(dx, -dz);
 // סוגי שלבים שאין להם מטרה על המפה באופן טבעי
 const NO_TARGET = new Set(['talk', 'wait_time', 'manual', 'timer', 'speed', 'money', 'wanted', 'event', 'voice', 'landed', 'enter']);
-// שלבים שהמנוע מכיר עד הסוף. שלב של פרק (actions/ch*.js), או שלב עם תוספת של פרק, יכול לחכות, לנעול שליטה ולהסתיר את
+// שלבים שהמנוע מכיר עד הסוף. שלב של פרק (actions/ch*.js), שלב עם במה (stage.js) או שלב עם תוספת של פרק יכול לחכות, לנעול שליטה ולהסתיר את
 // הסמן בכוונה — שם בודקים רק מה שבטוח תקלה, ובזמנים ארוכים
 const KNOWN = new Set(['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install']);
-const plain = (s) => KNOWN.has(s.type) && !Object.prototype.hasOwnProperty.call(CHAPTER_HOOKS, s.id);
+const plain = (s) => KNOWN.has(s.type) && !s.stage && !Object.prototype.hasOwnProperty.call(CHAPTER_HOOKS, s.id);
 const JOBS = new Set(['job', 'race', 'photo']);
 // דגלים של "כבר נאמר / כבר קרה" — נשמרים כדי שאותה שורה לא תחזור
 // השלבים שהרכבים שלהם מוכרים כאן (עבודות הצד מנהלות את הרכבים שלהן לבד)
