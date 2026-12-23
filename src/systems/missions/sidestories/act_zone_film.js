@@ -18,7 +18,7 @@ function drop() { if (layer) { layer.remove(); layer = null; } }
 function flash() { const l = overlay('background:#fff;opacity:1;transition:opacity .7s ease-out'); requestAnimationFrame(() => { l.style.opacity = '0'; }); }
 // התמונה הארבעים ואחת: מצוירת בקוד — שמש, רכס (או תחנת דלק) ושני חברים
 function photo(o) {
-  const l = overlay('background:rgba(8,10,16,.86);display:flex;align-items:center;justify-content:center'), c = document.createElement('canvas'); c.width = 1200; c.height = 860; c.style.cssText = 'width:min(66vw,96vh);height:auto;transform:rotate(-2deg);box-shadow:0 18px 60px rgba(0,0,0,.6)'; l.appendChild(c);
+  const l = overlay('background:rgba(8,10,16,.6);display:flex;align-items:center;justify-content:center;inset:0 0 21% 0;z-index:6'), c = document.createElement('canvas'); c.width = 1200; c.height = 860; c.style.cssText = 'width:min(58vw,84vh);height:auto;transform:rotate(-2deg);box-shadow:0 18px 60px rgba(0,0,0,.6)'; l.appendChild(c);
   const g = c.getContext('2d'), w = 1200, h = 860, P = 40, H = 640; g.fillStyle = '#fbf7ec'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.rect(P, P, w - 2 * P, H); g.clip();
   const s = g.createLinearGradient(0, P, 0, P + H); for (const [k, q] of [[0, '#5a4a8c'], [0.35, '#d8647a'], [0.62, '#ff9b52'], [0.8, '#ffd67a']]) s.addColorStop(k, q); g.fillStyle = s; g.fillRect(0, 0, w, h);
   const r = g.createRadialGradient(430, 470, 10, 430, 470, 260); r.addColorStop(0, 'rgba(255,250,215,1)'); r.addColorStop(0.24, 'rgba(255,236,170,.95)'); r.addColorStop(0.27, 'rgba(255,214,130,.5)'); r.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h);
@@ -26,13 +26,13 @@ function photo(o) {
   g.fillStyle = '#5d3f63'; g.beginPath(); g.moveTo(0, 560); g.bezierCurveTo(250, 500, 420, 575, 640, 530); g.bezierCurveTo(850, 490, 1000, 560, 1200, 520); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill(); g.fillStyle = '#2a1d33'; g.beginPath(); g.moveTo(0, 640); g.quadraticCurveTo(600, 585, 1200, 640); g.lineTo(1200, 800); g.lineTo(0, 800); g.fill();
   if (o.pump) { g.fillStyle = '#1b1424'; g.fillRect(900, 330, 110, 300); g.fillRect(800, 250, 420, 50); g.fillStyle = '#c4452a'; g.fillRect(900, 330, 110, 34); g.fillStyle = '#ffe28a'; g.fillRect(918, 385, 74, 52); }
   // שניים: אחד עם מגבעת קטנה, אחד עם בטן, זרוע על הכתף
-  g.fillStyle = '#150f1c'; const man = (x, k, cap) => { g.beginPath(); g.arc(x, 415, 30, 0, 7); g.fill(); if (cap) { g.fillRect(x - 40, 392, 80, 9); g.fillRect(x - 26, 372, 52, 24); } else { g.beginPath(); g.ellipse(x, 392, 22, 9, 0, 0, 7); g.fill(); } g.beginPath(); g.moveTo(x - 46 * k, 460); g.quadraticCurveTo(x, 438, x + 46 * k, 460); g.lineTo(x + 40 * k, 565); g.lineTo(x + 32, 655); g.lineTo(x + 6, 655); g.lineTo(x, 575); g.lineTo(x - 6, 655); g.lineTo(x - 32, 655); g.lineTo(x - 40 * k, 565); g.fill(); };
+  g.fillStyle = '#150f1c'; const man = (x, k, cap) => { g.beginPath(); g.arc(x, 415, 30, 0, 7); g.fill(); if (cap) { g.beginPath(); g.ellipse(x, 398, 31, 19, 0, Math.PI, 0); g.fill(); g.fillRect(x - 4, 394, 48, 7); } else { g.beginPath(); g.ellipse(x, 392, 22, 9, 0, 0, 7); g.fill(); } g.beginPath(); g.moveTo(x - 46 * k, 460); g.quadraticCurveTo(x, 438, x + 46 * k, 460); g.lineTo(x + 40 * k, 565); g.lineTo(x + 32, 655); g.lineTo(x + 6, 655); g.lineTo(x, 575); g.lineTo(x - 6, 655); g.lineTo(x - 32, 655); g.lineTo(x - 40 * k, 565); g.fill(); };
   man(620, 1, true); man(722, 1.18, false); g.lineWidth = 20; g.strokeStyle = '#150f1c'; g.lineCap = 'round'; g.beginPath(); g.moveTo(650, 470); g.quadraticCurveTo(690, 446, 745, 462); g.stroke(); g.restore();
   text(g, o.text || 'התמונה הארבעים ואחת', w / 2, 748, 60, '#3b2a18', 900); if (o.sub) text(g, o.sub, w / 2, 812, 34, '#7a5a3a', 700);
 }
 // שעון העצר של התחנה
 export function clockShow(t, hint) {
-  if (!layer || !layer.dataset.clock) { overlay('display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:13vh', '<div style="background:rgba(10,13,18,.88);border:3px solid #ffcf4a;border-radius:18px;padding:6px 26px 8px;font:900 54px/1.1 ui-monospace,Menlo,monospace;color:#ffe9a8;direction:ltr"></div><div style="margin-top:12px;font:800 22px Rubik,Arial,sans-serif;color:#fff;text-shadow:0 2px 8px #000"></div>'); layer.dataset.clock = '1'; }
+  if (!layer || !layer.dataset.clock) { overlay('display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;padding:17vh 0 0 6vw', '<div style="background:rgba(10,13,18,.88);border:3px solid #ffcf4a;border-radius:18px;padding:6px 26px 8px;font:900 54px/1.1 ui-monospace,Menlo,monospace;color:#ffe9a8;direction:ltr"></div><div style="margin-top:12px;font:800 22px Rubik,Arial,sans-serif;color:#fff;text-shadow:0 2px 8px #000"></div>'); layer.dataset.clock = '1'; }
   layer.children[0].textContent = t.toFixed(1).padStart(4, '0'); layer.children[1].textContent = hint || '';
 }
 export const overlayDrop = drop;
@@ -50,7 +50,7 @@ const z_film = {
         lines: (b.lines || []).filter(passes), min: b.sec || 1,
         start() { st.beat = i; for (const q of s.props || []) { const on = (q.from ?? 0) <= i && i < (q.till ?? 99) && condOk(q.if); const o = st.pr.get(q.id); if (on && !o) { const p = makeProp(q.prop.kind, q.prop); p.group.position.set(q.at.x, REAL.groundY(E, q.at.x, q.at.z) + (q.up || 0), q.at.z); p.group.rotation.y = -(q.at.h || 0) + Math.PI; E.api('render').add(p.group); st.pr.set(q.id, p); } else if (!on && o) { E.api('render').remove(o.group); o.dispose(); st.pr.delete(q.id); } }
           for (const g of b.go || []) z_film.go(st, E, g); if (b.sfx) E.play(b.sfx); if (b.flash) { flash(); E.play('click'); } else if (b.photo) photo(b.photo); else if (i) drop(); if (b.do && b.at == null) { set = true; flags(b, E); } },
-        cam(c) { const a = b.cam && V(b.cam); if (a) { if (b.cam2) c.go(a, V(b.cam2), b.move || b.sec || 4); else c.hold(a); } },
+        cam(c) { const a = b.cam && V(b.cam); if (a) { const z = b.cam2 ? V(b.cam2) : a, T = b.move || b.sec || 4; c.track((k, t) => { const u = clamp(t / T, 0, 1), e = u * u * (3 - 2 * u), r = {}; for (const q in a) r[q] = lerp(a[q], z[q], e); return r; }); /* המקומות נבחרו ביד — בלי תיקון אוטומטי */ } },
         tick(dt, t) { if (b.do && !set && t >= b.at) { set = true; flags(b, E); if (b.sfxAt) E.play(b.sfxAt); } },
       };
     }), { cam });

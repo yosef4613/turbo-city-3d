@@ -226,7 +226,7 @@ registerMark('z_flag', {
 });
 
 // ---------- השקיעה מהרכס ----------
-registerProp('tripod', () => { const f = forge(); for (const a of [0, 2.1, 4.2]) f.bar([0, 1.15, 0], [Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42], 0.02, '#2b2f33'); f.box(0.12, 0.05, 0.12, 0, 1.17, 0, '#55595e').box(0.24, 0.17, 0.13, 0, 1.29, 0, '#1b1c1e').cyl(0.055, 0.14, 0, 1.29, 0.12, '#33383d', { rx: Math.PI / 2 }); return wrap(f.mesh(), [0.85, 1.4, 0.85]); });
+registerProp('tripod', (o = {}) => { const f = forge(); for (const a of [0, 2.1, 4.2]) f.bar([0, 1.15, 0], [Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42], 0.02, '#2b2f33'); f.box(0.12, 0.05, 0.12, 0, 1.17, 0, '#55595e'); if (!o.bare) f.box(0.24, 0.17, 0.13, 0, 1.29, 0, '#1b1c1e').cyl(0.055, 0.14, 0, 1.29, 0.12, '#33383d', { rx: Math.PI / 2 }); return wrap(f.mesh(), [0.85, 1.4, 0.85]); });
 registerProp('photo_stand', (o = {}) => {
   const p = wrap(forge().box(0.07, 1.75, 0.07, -0.72, 0.87, -0.04, '#6b4a2a').box(0.07, 1.75, 0.07, 0.72, 0.87, -0.04, '#6b4a2a').box(1.6, 1.12, 0.04, 0, 1.2, 0, '#3a2a1c').mesh(), [1.6, 1.78, 0.14]);
   p.group.add(put(board(1.5, 1.02, 768, (g, w, h) => {
