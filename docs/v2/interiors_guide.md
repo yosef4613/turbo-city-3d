@@ -23,7 +23,7 @@
 ## דוגמה
 ```js
 function* build(S) {
-  const geo = S.job('mall.geo', { b, poi, G });   // מתחיל ב-Worker, לא מחכים
+  const geo = S.job('terminal.geo', { L });   // מתחיל ב-Worker, לא מחכים
   geo.catch(() => {});
   yield S.CLOSE;                                  // מכאן: רק כשהשחקן קרוב
   const labels = yield* labelSteps();             // yield אחרי כל שלט
@@ -69,4 +69,6 @@ node tests/perf/doors.mjs --dist /tmp/dist-x --seg mall --approach 0 --log
 - **המוסך:** `stageN.js` מייצא `function* build(K, opt)`, עם `yield;` בין חלק לחלק. טוען נפרד לכל מקום (`garage:old`, `garage:compound`…). הרכבים, מיון הרשת ואפיית האור רצים ב-Worker (`growth/interior/level.js`), והמדפים, קירות הכלים ושולחנות העבודה נבנים כל אחד בצעד משלו (`defer` ב-`kit.js`).
 - **פתח חדש במוסך:** שורה ב-`gates` ב-`growth/frames.js` (מקום לאורך החזית, חצי רוחב, עומק הקיר). הדלת בחוץ ובפנים נוצרת לבד.
 - **הבתים:** `buildInterior` ו-`buildInterior8` רצים ב-Worker, ולכן הקוד שלהם טהור. כנף הדלת היא רשת נפרדת (`home/doorleaf.js`).
-- הבדיקה של כל הדלתות: `node tests/home/walkdoors.mjs`. מדידה בשלב או ברמה גבוהים: `doors.mjs --stage 5 --home 8`, וקנייה והצצה: `--seg houseup`.
+- **הטרמינל והמגדל:** `buildTerminalAll`, `buildFloorData` ו-`buildCabData` רצים ב-Worker (`terminal.geo`, `skytower.floor`, `skytower.cab`) ומחזירים נתונים בלבד. הטקסטורה של מפת האור נוצרת בחוט הראשי.
+- **חומר משותף, מפת אור לכל מקום:** החומרים של `interior_surf` נשמרים בין כניסות. לכן מחברים אליהם את מפת האור מחדש בכל כניסה (`K.use()` במוסך, `mountInside` בבתים).
+- הבדיקות של כל הדלתות: `node tests/inside2/walkin.mjs` ו-`node tests/home/walkdoors.mjs`. כניסה ברכב למוסך: `tests/inside2/drivein.mjs`. מדידה בשלב או ברמה גבוהים: `doors.mjs --stage 5 --home 8`, וקנייה והצצה: `--seg houseup`.
