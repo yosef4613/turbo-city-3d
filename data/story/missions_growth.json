@@ -21,7 +21,8 @@
      "after": 5,
      "cut": {
       "at": "garage_turbo",
-      "time": "morning"
+      "time": "morning",
+      "park": true
      }
     },
     "nextDay": true
