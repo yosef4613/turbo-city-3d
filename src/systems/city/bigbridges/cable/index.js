@@ -1,6 +1,6 @@
 // גשר המיתרים על המסילה מעל שפך הנהר (r4-bridges, מכונה 58) — בסגנון גשר הכניסה לירושלים.
 // התכנון (נקודות, מיתרים, מעבר) — src/shared/cablebridge.js. כאן: הגרסה הפשוטה התמידית (base.js, 2 קריאות ציור), הריצוף,
-// סיפוני ההליכה וההתנגשות, והפירוט הקרוב (detail.js): נטען ב-import דינמי ב-600 מ', נבנה בתקציב (ctx.defer) ומשתחרר רחוק.
+// סיפוני ההליכה וההתנגשות, והפירוט הקרוב (detail.js): נטען ב-import דינמי ב-260–600 מ' (לפי האיכות), נבנה בתקציב (ctx.defer) ומשתחרר רחוק.
 import * as THREE from 'three';
 import { planCableBridge } from '../../../../shared/cablebridge.js';
 import { heightAt, isWater } from '../../../../shared/terrain.js';
@@ -9,7 +9,9 @@ import { makeBody, makeLines, mesh } from './kit.js';
 import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 
-const NEAR = 600, HIDE = 660, FREE = 1100; // מ' מהגשר: טעינה, הסתרה, שחרור
+const NEAR = { low: 260, medium: 420, high: 600 }; // מ' מהגשר: טעינת הפירוט, לפי האיכות (הסתרה +60, שחרור +500)
+// מ': מעבר לזה הגשר כולו לא מצויר (בעיר הצפופה הוא ממילא מוסתר), ומעל SHADOW — בלי צל (מעבר ציור נוסף)
+export const FAR_LIMIT = { low: 1500, medium: 2200, high: 3200 }, SHADOW = 350;
 
 export function createCable({ world, env, ctx }) {
   const P = planCableBridge(world);
@@ -61,9 +63,12 @@ export function createCable({ world, env, ctx }) {
       if (mats && mats.facade.envMap && body.envMap !== mats.facade.envMap) { const first = !body.envMap; body.envMap = mats.facade.envMap; body.envMapIntensity = 0.55; if (first) body.needsUpdate = true; }
       if (!cp || tick++ % 8) return;
       const d = dist(cp.x, cp.z) + Math.max(0, cp.y - 140) * 0.8;
-      if (d < NEAR) load();
-      else if (d > FREE && (D.state === 'on' || D.state === 'building')) free();
-      if (D.group) D.group.visible = d < HIDE;
+      const R = ctx.api('render'), q = (R && R.quality && R.quality()) || 'low', nr = NEAR[q] || NEAR.low;
+      group.visible = d < (FAR_LIMIT[q] || FAR_LIMIT.low);
+      mBody.castShadow = d < SHADOW;
+      if (d < nr) load();
+      else if (d > nr + 500 && (D.state === 'on' || D.state === 'building')) free();
+      if (D.group) D.group.visible = d < nr + 60;
     },
     info: () => ({ pylon: { x: P.base.x, z: P.base.z, top: P.top + 2.2 }, stays: P.stays.length, walk: { pts: P.walk.map((w) => [w[0], w[1]]), y: P.walk.map((w) => w[2]) }, stair: P.stair, near: D.state === 'on' && !!D.group && D.group.visible, state: D.state, tris: { ...tris }, range: [P.C.s0, P.C.s1] }),
   };

@@ -18,6 +18,7 @@ const RATE = 0.085;            // רדיאנים לשנייה (פתיחה מלא
 const RAMP_MAX = 0.62;         // עד הזווית הזו (35°) הכנף היא רמפה שאפשר לנסוע עליה; מעליה — קיר
 const HOLD_MAX = 9;            // שניות שהכנפיים מחכות למי שעליהן
 const NEAR = { low: 105, medium: 240, high: 380 }; // מ' מהציר — מאיפה רואים את הפירוט המלא (נטען 260 מ' לפני כן)
+const FAR_LIMIT = { low: 1500, medium: 2200, high: 3200 }, SHADOW = 350; // מעבר לזה הגשר לא מצויר / בלי צל
 const W = TB.hw + TB.sw;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -265,7 +266,9 @@ export function createTower({ world, env, ctx }) {
     const dl = Math.hypot(cp.x - TB.x, cp.y - Y0, cp.z - clamp(cp.z, TB.z0, TB.z1));
     S.near = dl < (S.near ? lim + 40 : lim);
     if (!near && dl < lim + 260) loadNear();
-    if (near) { near.visible = S.near; far.visible = !S.near;  }
+    group.visible = dl < (FAR_LIMIT[R && R.quality ? R.quality() : 'low'] || FAR_LIMIT.low);
+    far.castShadow = dl < SHADOW;
+    if (near) { near.visible = S.near; far.visible = !S.near; near.castShadow = dl < SHADOW;  }
     const moving = S.ang > 0;
     far.geometry.setDrawRange(0, moving ? farN : farAll);
     if (near) near.geometry.setDrawRange(0, moving ? nearN : nearAll);

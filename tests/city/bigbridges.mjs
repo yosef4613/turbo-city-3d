@@ -105,10 +105,10 @@ if (needBrowser) {
       out.foot.push(run(TB.z0 - 6, TB.z1 + 6, TB.x + 6.8, Math.PI), run(TB.z1 + 6, TB.z0 - 6, TB.x - 6.8, 0));
       // המעקה: רצים הצידה בשלושה מקומות (קשתות, שרשראות, כנף, מגדל) לשני הצדדים
       for (const z of [2650, 2800, TB.hingeN + 11, TB.towerN, 2960]) for (const s of [-1, 1]) { P.teleport(TB.x + s * 5, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); T.stepOnly(10); I.hold('up'); I.hold('boost'); T.stepOnly(150); I.clear(); const p = P.position(); out.rail.push([z, +(Math.abs(p.x - TB.x)).toFixed(2), +p.y.toFixed(2)]); }
-      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; P.enter(vid); T.stepOnly(90);
+      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; P.teleport(TB.x - 5.5, TB.z0 - 4, Math.PI); T.stepOnly(20); P.enter(vid); for (let i = 0; i < 40 && P.mode() !== 'drive'; i++) T.stepOnly(15); out.mode = P.mode();
       const drive = (z0, z1, x, h) => {
-        P.teleport(x, z0, h); T.stepOnly(40); const sg = Math.sign(z1 - z0), o = { from: z0, vMax: 0, bump: 0, t: 0 }; let vy = null, y = null;
-        for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); o.bump = Math.max(o.bump, Math.abs(d)); o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; void vy; void y; if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
+        V.teleport(vid, { x, z: z0, heading: h }); T.stepOnly(40); const sg = Math.sign(z1 - z0), o = { from: z0, vMax: 0, bump: 0, t: 0, path: [] };
+        for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); o.bump = Math.max(o.bump, Math.abs(d)); o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; if (Math.round(o.t * 10) % 40 === 0) o.path.push([+q.x.toFixed(1), +q.z.toFixed(0)]); if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
         I.clear(); I.hold('handbrake'); T.stepOnly(120); I.clear(); return o;
       };
       out.car.push(drive(TB.z0 + 2, TB.z1 - 4, TB.x - 2.7, Math.PI), drive(TB.z1 - 2, TB.z0 + 4, TB.x + 2.7, 0));
@@ -255,8 +255,8 @@ if (needBrowser) {
   }
 
   if (ONLY.includes('cable')) {
-    const r = await page.evaluate(() => { const T = window.__TC3D, c = T.api('city').bigbridges().cable; if (!c) return null; const i = c.info(); T.api('player').teleport(i.pylon.x - 30, i.pylon.z + 40, 0); for (let k = 0; k < 30; k++) T.stepOnly(10); return { far: i, near: c.info() }; });
-    ok('גשר המיתרים: עמוד ≥ 80 מ\' וכמה עשרות מיתרים, והפירוט נטען כשמתקרבים', r && r.far.pylon.top >= 80 && r.far.stays >= 40 && r.near.near === true, JSON.stringify(r && r.near).slice(0, 260));
+    const r = await page.evaluate(async () => { const T = window.__TC3D, c = T.api('city').bigbridges().cable; if (!c) return null; const i = c.info(); T.api('player').teleport(i.pylon.x - 30, i.pylon.z + 40, 0); for (let k = 0; k < 40 && !c.info().near; k++) { T.stepOnly(10); await new Promise((q) => setTimeout(q, 60)); } return { far: i, near: c.info() }; });
+    ok('גשר המיתרים: עמוד ≥ 80 מ\' וכמה עשרות מיתרים, והפירוט נטען כשמתקרבים', r && r.far.pylon.top >= 80 && r.far.stays >= 40 && r.near.near === true, JSON.stringify(r && { ...r.near, walk: undefined }));
   }
 
   ok('בלי שגיאות בקונסול', errs.length === 0, errs.slice(0, 4).join(' | '));
