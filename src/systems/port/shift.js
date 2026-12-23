@@ -252,12 +252,15 @@ export function createShift({ ctx, sim, road, groundAt }) {
     let idle = 0, bump = 0, bumpT = 0, snap = null, on = false, ended = false;
     const lim = kind === 'rtg' ? { a0: bayZ(c.zone[0]) - 3.4, a1: bayZ(c.zone[1]) + 3.4, b0: 1221.6, b1: 1242.4 } : { a0: c.z0 - 6, a1: c.z0 + 6, b0: 1166, b1: 1217 };
     const railY = kind === 'rtg' ? sim.gy + RTG.h : c.y0 + 30;
-    const half = () => lenOf(c.cargo || (c.job && c.job.u)) / 2;
+    // לכביש לוקחים מכולת 20 אחת מהזוג (j.can — sim.requestRoad): התופסן קצר, אחרת הוא נתקע בערימה של המפרץ השכן
+    const span = () => (c.cargo ? lenOf(c.cargo) : c.job && c.job.can ? 6.06 : lenOf(c.job && c.job.u));
+    const half = () => span() / 2;
     const bayOf = (z) => Math.round((z - BAY_Z) / BAY_D) + 1;
     function label(j) { // j.out — מהערימה לגורר; j.tr בלי out — מהגורר לערימה; בלי גורר — למשאית כביש; own — סידור
-      const b = j.u.boxes.find((q) => q.oz > 0) || j.u.boxes[0], held = c.cargo === j.u, bay = (P) => `מפרץ ${bayOf(P.a)}`;
+      const held = c.cargo && j.can ? true : c.cargo === j.u, z = held ? 0 : j.from().a - j.u.z;
+      const b = (c.cargo || j.u).boxes.slice().sort((p, q) => (j.can ? Math.abs(p.oz - z) - Math.abs(q.oz - z) : q.oz - p.oz))[0], bay = (P) => `מפרץ ${bayOf(P.a)}`;
       j.txt = {
-        num: b.num, ci: b.ci, twin: j.u.boxes.length > 1,
+        num: b.num, ci: b.ci, twin: !j.can && j.u.boxes.length > 1,
         from: kind === 'sts' ? 'מהאונייה' : j.tr && !j.out ? 'מהגורר' : held ? 'מהערימה' : `מהערימה, ${bay(j.from())}`,
         to: j.own ? `לערימה, ${bay(j.to())}` : kind === 'sts' ? 'לגורר שמתחת' : j.tr ? (j.out ? 'לגורר' : `לערימה, ${bay(j.to())}`) : 'למשאית',
       };
@@ -378,7 +381,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
     function draw(K) {
       const P = target();
       if (!P) return;
-      const q = api.state(), id = shape(K, lenOf(c.cargo || c.job.u) > 9 ? 'frame12' : 'frame6');
+      const q = api.state(), id = shape(K, span() > 9 ? 'frame12' : 'frame6');
       K.put(id, P.b, P.y + (c.cargo ? 0.06 : BOX_H + 0.06), P.a, 0, q.ok || (q.al && q.ready) ? PAD_COL.ok : PAD_COL.go);
     }
     draw.at = () => c;

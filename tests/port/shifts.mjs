@@ -95,6 +95,17 @@ await ev(() => {
   const j = await ev(() => window.__TC3D.api('missions').jobs().find((x) => x.id === 'port'));
   ok(j && j.available, 'העבודה "משמרת בנמל" ברשימה ופתוחה אחרי m16', JSON.stringify(j));
 }
+{ // יחד עם הקריירות (מחסן, לוגיסטיקה…): בלי כפילות ברשימה, ו-F ליד יעקב פותח את המשמרת ולא מקום אחר
+  const r = await ev(() => {
+    const H = window.__S, T = H.T, P = H.A('player'), ids = T.api('missions').jobs().map((j) => j.id), names = T.api('missions').jobs().map((j) => j.name);
+    if (P.vehicle()) { H.tap('use'); H.st(150); }
+    P.teleport(1402, 2793, 0); H.st(200);
+    const place = T.api('ui').placeNear && T.api('ui').placeNear();
+    return { ids, dup: ids.length - new Set(ids).size + names.length - new Set(names).size, place: place && (place.name || place) };
+  });
+  ok(!r.dup && ['port', 'warehouse', 'logistics', 'ground'].every((k) => r.ids.includes(k)), 'משמרת בנמל והקריירות ברשימה אחת, בלי כפילות', r.ids.join(','));
+  ok(/משמרת בנמל/.test(JSON.stringify(r.place)), 'ליד יעקב: F — משמרת בנמל', JSON.stringify(r.place));
+}
 const health = async (what) => { const h = await ev(() => ({ h: window.__S.health(), t: window.__S.tools(), hid: window.__TC3D.api('player').hidden(), ctl: window.__TC3D.api('player').controlEnabled(), cut: !!window.__TC3D.api('player').cutNow() })); ok(!h.h.length && !h.hid && h.ctl && !h.cut, `אחרי ${what}: הפנקס תקין, השליטה והמצלמה חזרו`, JSON.stringify(h)); return h; };
 const paid = async (m0, what) => { const r = await ev(() => ({ m: window.__S.money(), a: window.__S.act(), e: window.__TC3D.events(200).filter((e) => e.type === 'mission:completed').map((e) => e.payload.id).pop() })); ok(!r.a && r.m > m0 && r.e === 'job:port', `${what}: הושלמה ושולמה`, `₪${r.m - m0}`); };
 
