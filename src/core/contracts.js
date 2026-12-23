@@ -14,6 +14,7 @@ export const API_CONTRACT = {
   audio: ['play', 'stop', 'engine', 'unlock', 'stations', 'station', 'setStation', 'nextStation', 'nowPlaying', 'ticker', 'say', 'speaking', 'stopVoice', 'ctxState', 'preload', 'lineReady', 'line', 'choir', 'choirSkip', 'choirDock'],
   npc: ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get'],
   growth: ['stage', 'info', 'stages', 'invest', 'grant', 'pois', 'poi', 'index', 'lot', 'site', 'setStage', 'finishBuild', 'fleet', 'interior'],
+  farm: ['info', 'plots', 'plot', 'markets', 'near', 'sow', 'work', 'buySeed', 'sell', 'price', 'setPref', 'tractor', 'grow', 'draw'],
   home: ['poi', 'pois', 'info', 'inside', 'enter', 'exit', 'sleep', 'saveHere', 'nearDoor', 'stats', 'walkTo'],
   ui: ['toast', 'subtitle', 'showObjective', 'hideObjective', 'setMarker', 'removeMarker', 'markers', 'setGps', 'phoneMessage', 'openPhone', 'closePhone', 'openMap', 'closeMap', 'isOpen', 'choice', 'closeChoice', 'fade'],
 };

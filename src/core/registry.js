@@ -31,6 +31,8 @@ import npcPrimary from '../systems/player/npc/lazy.js';
 import npcFallback from '../systems/player/npc/fallback.js';
 import growthPrimary from '../systems/growth/lazy.js';
 import growthFallback from '../systems/growth/fallback.js';
+import farmPrimary from '../systems/farm/lazy.js';
+import farmFallback from '../systems/farm/fallback.js';
 import pedsPrimary from '../systems/peds/index.js';
 import pedsFallback from '../systems/peds/fallback.js';
 
@@ -43,6 +45,7 @@ export const REGISTRY = [
   { id: 'player', name: 'השחקן והמצלמה', needs: ['vehicles'], primary: playerPrimary, fallback: playerFallback },
   { id: 'traffic', name: 'תנועה', needs: ['city', 'vehicles'], primary: trafficPrimary, fallback: trafficFallback },
   { id: 'economy', name: 'כסף ומוסך', needs: ['core'], primary: economyPrimary, fallback: economyFallback },
+  { id: 'farm', name: 'חוות טורבו', needs: ['world', 'economy'], primary: farmPrimary, fallback: farmFallback }, // r5-farm — לפני ui: ה-F ליד שדה שייך לחווה
   { id: 'missions', name: 'משימות וסיפור', needs: ['player', 'economy'], primary: missionsPrimary, fallback: missionsFallback },
   { id: 'police', name: 'משטרה', needs: ['player'], primary: policePrimary, fallback: policeFallback },
   { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },

@@ -21,6 +21,7 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
+  { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => { const i = U.api('farm', 'info'); return !!(i && i.visited); } }, // r5-farm: אחרי הביקור הראשון (apps/farm.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)

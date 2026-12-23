@@ -146,7 +146,7 @@
   "name": "תפוחים",
   "yield": 3,
   "price": 38,
-  "grow": 300,
+  "grow": 120,
   "unit": "ארגז תפוחים",
   "color": "#d8352a"
  },
@@ -159,11 +159,11 @@
   "bonus": 2
  },
  "work": {
-  "plow": 5,
-  "sow": 4,
-  "water": 4,
-  "dry": 0.5,
-  "cover": 0.9
+  "plow": 9,
+  "sow": 7,
+  "water": 6,
+  "cover": 0.88,
+  "reach": 3.1
  },
  "stages": [
   0.25,

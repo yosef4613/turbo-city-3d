@@ -82,10 +82,10 @@ function createMarks() {
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
   (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
-  () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/peds/sim.js'),
 ];
 const BOOT_FILES = [
-  'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json',
+  'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
   'traffic/config.json', 'economy/econ.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
   'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
   ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',

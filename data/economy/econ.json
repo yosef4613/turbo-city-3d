@@ -953,6 +953,32 @@
     "note": "הדוכנים בשוק"
    },
    {
+    "id": "farmshop",
+    "src": "A6-MARKET",
+    "brand": "farmmarket",
+    "name": "חנות התוצרת של החווה",
+    "kind": "בינוני",
+    "type": "חנות תוצרת",
+    "poi": "turbo_farm",
+    "use": [
+     "none"
+    ],
+    "at": [
+     1903.7,
+     116
+    ],
+    "income": 15,
+    "price": 1100,
+    "chapter": 1,
+    "colors": {
+     "deep": "#2f5a24",
+     "accent": "#f0c24a",
+     "light": "#fbf3d8"
+    },
+    "slogan": "ישר מהשדה",
+    "note": "ליד השער של חוות טורבו. מי שקונה אותה מקבל 10% יותר על כל תוצרת שהוא מוכר"
+   },
+   {
     "id": "books",
     "src": "D2-BOOKS",
     "brand": "books",

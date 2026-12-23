@@ -112,6 +112,7 @@ export default function create() {
     const used = new Set();
     const blds = data && Array.isArray(data.buildings) ? data.buildings : [];
     for (const b of cfg.businesses.list) {
+      if (Array.isArray(b.at)) { out[b.id] = { x: b.at[0], z: b.at[1], building: null }; continue; } // עסק שעומד במקום קבוע (חנות החווה)
       const p = poiOf(b.poi);
       if (!p) continue;
       let pick = null;
