@@ -418,7 +418,7 @@ export default function createRender() {
     water.setQuality(level, weak);
     if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
-    if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
+    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored, level === 'low' ? 384 : 512);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -453,6 +453,8 @@ export default function createRender() {
   // של הדפדפן, לא ה-GPU של המשחק). אין bloom ב-low ממילא; החידוד של הרזולוציה הדינמית — רק עם postfx.
   // ‏?post=1 — ה-postfx גם ב-low (השוואה); ‏?gpuprobe מודד את שניהם. קנבס בלי עומק צף: עומק 24 ביט (בעומק הפוך — אותו
   // דיוק כמו עומק רגיל; polygonOffset של הכבישים והסימונים ביחידות של המאגר).
+  // השמיים האפויים — בכל רמה (r4-fast2x; קודם רק ב-low): השמש, הירח והכוכבים חדים בכל פיקסל, ורק הפיזור והעננים מהקובייה
+  const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
@@ -925,7 +927,7 @@ export default function createRender() {
             // medium/high: הצינור הישן / MSAA אחר / רזולוציה פנימית אחרת (null — בחזרה)
             setPipe: (o) => { probePipe = o; buildPost(quality); },
             setComposer: (on) => { if (probeComposer === !!on) return; probeComposer = !!on; buildPost(quality); },
-            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, quality === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull); },
+            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, skyCached(quality), false, quality === 'low' ? 384 : 512); },
             setRt16: (on) => {
               if (probeRt16 === !!on) return;
               probeRt16 = !!on;
