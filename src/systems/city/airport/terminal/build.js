@@ -3,22 +3,23 @@
 // r4-gfx-inside2: הכול בחומר המשותף של הפנים (shared/interior_surf) דרך createSurfBuilder (material.js): סוג חומר + מידות פאה לכל
 // קודקוד, והאור (מנורות, צל מגע, אור יום ופסי שמש) במפה אפויה (bakeTerminal). המבנה הגדול — רשת אחת; החפצים הקטנים (מוצרים,
 // ידיות, מושבים) — ברשתות נפרדות לאורך x שמוצגות רק מקרוב (index.js · levelVis).
-// מחזיר: { main (BufferGeometry), parts [{i, geo}], glass, signs (לאטלס), colliders {segs, boxes}, spots, lamps, days, contacts, tris }.
+// buildTerminalAll(P, L, A) → { main, parts [{i, geo}], glass, signs, colliders {segs, boxes}, spots, bake (נתוני המפה), arr (צד הנחיתה), tris }.
 import { SURF as S, createSurfBuilder, fixtures, BAGS } from './material.js';
 import { createBake } from '../../../../shared/interior_surf.js';
 import { HALL, ZSEC, LAND_X, ZSHOP, ZWIN, AIRLINES } from './plan.js';
-import { rectMinus } from './arrivals/build.js';
+import { LOWER_Y } from './walker.js';
+import { rectMinus, buildArrivals } from './arrivals/build.js';
 
 // הרשתות הקרובות: לאורך x
 export const CHUNK = { x0: -208, w: 52, n: 8, far: 58 };
 
 const C = {
   steel: '#a9b0b5', dark: '#2a2e33', black: '#121416', mullion: '#737b82', wood: '#9a6c42', woodDark: '#5d3f28', oak: '#b58a5a',
-  stone: '#c2ab88', stoneDark: '#7d6c57', wall: '#d8cfbf', ceil: '#cfc9be', slab: '#3a3733', cream: '#e6dcc8', yellow: '#d9a72a',
-  floorLand: '#8f7c67', floorAir: '#877663', inlay: '#b7a58a', edge: '#4b4036', carpet: '#2c4654', carpetEdge: '#1c2e38',
+  stone: '#c0b39c', stoneDark: '#776b5c', wall: '#d2cabc', ceil: '#cfc9be', slab: '#3a3733', cream: '#e6dcc8', yellow: '#d9a72a',
+  floorLand: '#8c8274', floorAir: '#857c70', inlay: '#b5aa97', edge: '#45403a', carpet: '#2c4654', carpetEdge: '#1c2e38',
 };
 
-export function buildTerminal(P, L, holes = []) {
+function buildTerminal(P, L, holes = []) {
   const B = createSurfBuilder({ y0: 0, f: 1, chunks: CHUNK, cap: 98304 });
   const Gb = createSurfBuilder({ cap: 4096 });  // זכוכית
   const F = fixtures(B);
@@ -106,10 +107,10 @@ export function buildTerminal(P, L, holes = []) {
   for (let x = -198; x <= 198; x += 12) for (const z of [5, 13, 20, 29, 37, 46]) {
     if (z < ZSEC && Math.abs(x) > LAND_X - 4) continue;
     if (z === 29 && !(x > 104 && x < 172)) continue;
-    box(x - 4.4, 11.5, z - 0.14, x + 4.4, 11.66, z + 0.14, C.dark, S.metal, { bot: false, skip: 'b' });
-    box(x - 4.3, 11.46, z - 0.1, x + 4.3, 11.5, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 't' });
+    box(x - 6, 11.5, z - 0.14, x + 6, 11.66, z + 0.14, C.dark, S.metal, { skip: 'bew' });
+    box(x - 6, 11.46, z - 0.1, x + 6, 11.5, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 't' });
     for (const e of [-3.6, 3.6]) B.beam([x + e, 11.66, z], [x + e, 13.5, z], 0.02, C.dark, S.metal);
-    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 8.6, d: 0.24, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIR });
+    lamp(x, z, z > 42 ? 0.34 : 0.44, 8.5, { w: 11.8, d: 0.2, h: 4.2, room: z < ZSEC ? LAND : z === 29 ? null : AIR });
   }
 
   // ================= הקיר הצפוני (חזית הנוסעים): זכוכית עם הדלתות =================
@@ -521,12 +522,12 @@ export function buildTerminal(P, L, holes = []) {
     const RM = [x0, z0, x1, z1 + 0.6];
     box(x0, 5.4, z1 - 0.4, x1, 6.9, z1 + 0.05, '#101f38', S.carpaint, { bot: true }); box(x0, 5.32, z1 - 0.44, x1, 5.4, z1 + 0.09, '#c9a24a', S.gold, { bot: true }); box(x0, 5.28, z1 - 0.1, x1, 5.32, z1 + 0.06, '#ffe2ae', S.glow, { bot: true });
     sign('shop-' + s.id, s.x, 6.15, z1 + 0.07, 14, 1.3, 's', 1.3);
-    for (const xx of [x0, x1]) { box(xx - 0.12, 0, z0, xx + 0.12, 6.9, z1, '#3a2f38', S.plaster); box(xx - 0.25, 0, z1 - 0.4, xx + 0.25, 6.9, z1 + 0.1, C.stone, S.stone); wallSeg(xx, z0, xx, z1, 0.3); }
+    for (const xx of [x0, x1]) { box(xx - 0.12, 0, z0, xx + 0.12, 6.9, z1, '#8f6a48', S.rib, { g: 1 }); box(xx - 0.25, 0, z1 - 0.4, xx + 0.25, 6.9, z1 + 0.1, C.stone, S.stone); wallSeg(xx, z0, xx, z1, 0.3); }
     flat(x0, z0, x1, z1, 5.4, '#b9ae9e', S.plaster, false); flat(x0, z0, x1, z1, 5.55, '#4a4743', S.concrete);
     // תקרה מונמכת עגולה באמצע וטבעות אור
-    for (const lx of [-15, -7.5, 0, 7.5, 15]) { box(s.x + lx - 2.6, 5.1, z0 + 2.6, s.x + lx + 2.6, 5.4, z1 - 2.6, '#5d4630', S.wood, { bot: true, skip: 't' }); box(s.x + lx - 2.3, 5.07, z0 + 2.9, s.x + lx + 2.3, 5.1, z0 + 3.0, '#ffe9c6', S.glow, { bot: true }); box(s.x + lx - 2.3, 5.07, z1 - 3.0, s.x + lx + 2.3, 5.1, z1 - 2.9, '#ffe9c6', S.glow, { bot: true }); lamp(s.x + lx, z0 + 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM }); lamp(s.x + lx, z1 - 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM }); }
+    for (const lx of [-15, -7.5, 0, 7.5, 15]) { box(s.x + lx - 2.6, 5.1, z0 + 2.6, s.x + lx + 2.6, 5.4, z1 - 2.6, '#5d4630', S.wood, { bot: true, skip: 't' }); box(s.x + lx - 2.3, 5.07, z0 + 2.9, s.x + lx + 2.3, 5.1, z0 + 3.0, '#ffe9c6', S.glow, { bot: true }); box(s.x + lx - 2.3, 5.07, z1 - 3.0, s.x + lx + 2.3, 5.1, z1 - 2.9, '#ffe9c6', S.glow, { bot: true }); lamp(s.x + lx, z0 + 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM, shape: false }); lamp(s.x + lx, z1 - 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM }); }
     // קירות הצד: מדפי בשמים מוארים
-    for (const [xx, e] of [[x0 + 0.36, 1], [x1 - 0.36, -1]]) { F.rack(xx, (z0 + z1) / 2 - 1.2, 5.4, e * Math.PI / 2, { h: 2.7, lv: 5, d: 0.42, pal: ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0'], pw: 0.09, frame: '#1f2328', k: S.metal, back: '#5a4a55' }); block(xx - 0.3, (z0 + z1) / 2 - 3.95, xx + 0.3, (z0 + z1) / 2 + 1.55); }
+    for (const [xx, e] of [[x0 + 0.36, 1], [x1 - 0.36, -1]]) { F.rack(xx, (z0 + z1) / 2 - 1.2, 5.4, e * Math.PI / 2, { h: 2.7, lv: 5, d: 0.42, pal: ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0'], pw: 0.09, frame: '#1f2328', k: S.metal, back: '#7a6458' }); block(xx - 0.3, (z0 + z1) / 2 - 3.95, xx + 0.3, (z0 + z1) / 2 + 1.55); }
     // איים: בשמים, שוקולד, משקפי שמש — גוף נמוך, מדרגות תצוגה, כותרת מוארת
     const KIND = [['בושם', ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0']], ['שוקולד', ['#6b2f1e', '#c08a24', '#3a1f16', '#a5303a']], ['משקפיים', ['#22252a', '#7d5734', '#2a5f8f', '#a5303a']], ['מתוקים', ['#c2672a', '#3f8a4a', '#d0a22c', '#8a2f45']]];
     for (const side of [-1, 1]) [5, 9.5, 14, 18.5].forEach((gx0, gi) => {
@@ -785,15 +786,28 @@ function outside(B, P, L) {
   });
 }
 
-/** האפייה: מנורות, צל מגע ואור יום של שני המפלסים → מפה אחת בשתי קומות [מפלס הנחיתות, האולם] */
-export function bakeTerminal(lowerY, lists) {
+/** האפייה: מנורות, צל מגע ואור יום של שני המפלסים → מפה אחת בשתי קומות [מפלס הנחיתות, האולם]. נתונים בלבד (הטקסטורה — material.js · bakeMap) */
+function bakeTerminal(lowerY, lists) {
   const B = createBake({ x0: HALL.x0 - 1.5, z0: HALL.z0 - 1.5, x1: HALL.x1 + 1.5, z1: ZWIN + 1.5, floors: [lowerY, 0], cell: 0.2, max: 2100 });
   for (const q of lists) {
     for (const l of q.lamps) B.lamp(l.x, l.z, l);
     for (const c of q.contacts) B.box(c[0], c[1], c[2], c[3], { yaw: c[4], k: c[5], soft: c[6], f: c[7] });
     for (const d of q.days) B.day(d[0], d[1], d[2], d[3], d[4], d[5], { f: 1, ...d[6] });
   }
-  return B.build();
+  const r = B.build(), im = r.tex.image;
+  return { data: im.data, w: im.width, h: im.height, x0: r.x0, z0: r.z0, SX: r.SX, SZ: r.SZ, nf: r.nf, floors: r.floors };
+}
+
+/**
+ * כל הטרמינל בקריאה אחת: הגאומטריה של שני המפלסים והאפייה. קוד טהור — רץ גם ב-Worker (core/interior_jobs.js):
+ * בלי document/canvas/ctx/Math.random, לא כותב לתוך P/L/A, ומחזיר רק BufferGeometry ונתונים פשוטים.
+ */
+export function buildTerminalAll(P, L, A) {
+  const G = buildTerminal(P, L, [A.wells.A, A.wells.B]), R = buildArrivals(P, A, G.B);
+  const up = G.B.build(), glass = (b) => b.build().main;
+  const arr = { lower: R.B.build().main, lowerGlass: glass(R.Gb), esc: R.E.build().main, escGlass: glass(R.Eg), signs: R.signs, dyn: R.dyn, colliders: R.colliders, spots: R.spots, tris: R.B.tris + R.Gb.tris + R.E.tris + R.Eg.tris };
+  const bake = bakeTerminal(LOWER_Y, [{ lamps: G.lamps, days: G.days, contacts: G.B.contacts }, { lamps: R.lamps, days: R.days, contacts: R.B.contacts.concat(R.E.contacts) }]);
+  return { main: up.main, parts: up.parts, glass: glass(G.Gb), signs: G.signs, colliders: G.colliders, spots: G.spots, bake, arr, tris: G.B.tris + G.Gb.tris };
 }
 
 // אור אפוי לקודקודים (aBake) — לקניון (city/mall) בלבד; הטרמינל עבר למפה האפויה

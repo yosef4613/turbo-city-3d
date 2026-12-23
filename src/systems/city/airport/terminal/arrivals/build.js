@@ -8,7 +8,7 @@ import { LOW, ZB, XBC, XCUS, XCDIV, ZPRE, LOWER_Y } from './plan.js';
 
 const C = {
   steel: '#a9b0b5', dark: '#2a2e33', black: '#121416', mullion: '#737b82', wood: '#9a6c42', woodDark: '#5d3f28', oak: '#b58a5a', slab: '#3a3733',
-  stone: '#c2ab88', stoneDark: '#7d6c57', wall: '#d3c8b6', ceil: '#cbc4b7', floor: '#8f7c67', floorBag: '#7f7566', carpet: '#34465c',
+  stone: '#c0b39c', stoneDark: '#776b5c', wall: '#cfc7b8', ceil: '#cbc5ba', floor: '#8c8274', floorBag: '#7e776c', carpet: '#34465c',
   green: '#1e7a34', red: '#a3161b', rubber: '#1c1e21', locker: '#5f7488', booth: '#1f3750',
 };
 
@@ -99,8 +99,8 @@ export function buildArrivals(P, A, up) {
   // תקרה: פסי אור ארוכים, צלעות עץ באולם הכבודה ובאולם היוצאים
   const roomOf = (x, z) => (z < 5.4 && x < 68 ? [LOW.x0, LOW.z0, 68, 5.4] : z < ZB && x < 44.3 ? [LOW.x0, 5.4, 44.3, ZB] : z < ZB && x < 68 ? [44.3, 5.4, 68, ZB] : z < ZB ? [68, LOW.z0, LOW.x1, ZB] : x > XCUS && z < ZPRE ? (x < XCDIV ? [XCUS, ZB, XCDIV, ZPRE] : [XCDIV, ZB, LOW.x1, ZPRE]) : [LOW.x0, ZB, LOW.x1, LOW.z1]);
   for (let x = 24; x <= 172; x += 8) for (const z of [3.7, 8.6, 14.5, 21.5, 27.5, 33.5, 40, 46.5]) {
-    if (ceilHoles.some((h) => x + 3 > h.x0 - 0.5 && x - 3 < h.x1 + 0.5 && z > h.z0 - 1 && z < h.z1 + 1)) continue;
-    box(x - 2.6, HC - 0.05, z - 0.13, x + 2.6, HC - 0.005, z + 0.13, '#fff0d4', S.glow, { bot: true, skip: 't' }); lamp(x, z, 0.52, 6.5, { w: 5.2, d: 0.26, h: 3.8, room: roomOf(x, z) });
+    if (ceilHoles.some((h) => x + 4 > h.x0 && x - 4 < h.x1 && z > h.z0 - 1 && z < h.z1 + 1)) continue;
+    box(x - 4, HC - 0.05, z - 0.1, x + 4, HC - 0.005, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 'tew' }); lamp(x, z, 0.5, 6.5, { w: 7.9, d: 0.2, h: 3.8, room: roomOf(x, z) });
   }
   for (let x = 70; x < 150; x += 2) for (const [za, zb] of [[ZB + 0.2, LOW.z1 - 0.1], [LOW.z0 + 0.1, ZB - 0.2]]) { if (za < 5 && ((x > 86.5 && x < 105.5) || x < 87)) continue; box(x - 0.04, HC - 0.5, za, x + 0.04, HC - 0.14, zb, C.oak, S.wood, { bot: true, skip: 'tns' }); }
 
@@ -137,7 +137,7 @@ export function buildArrivals(P, A, up) {
   const egate = (za, zb) => {
     box(XBC - 1.14, 0, za + 0.04, XBC + 1.14, 0.12, zb - 0.04, '#1d1f22', S.metal); box(XBC - 1.2, 0.12, za, XBC + 1.2, 0.98, zb, '#cbc8bf', S.carpaint); box(XBC - 1.22, 0.98, za - 0.02, XBC + 1.22, 1.05, zb + 0.02, '#2a2e33', S.glass, { ao: 0 });
     for (const zz of [za - 0.006, zb + 0.006]) box(XBC - 1.0, 0.72, zz - 0.004, XBC + 1.0, 0.77, zz + 0.004, '#57d27a', S.glow, { ao: 0 });
-    box(XBC - 1.205, 0.35, za + 0.25, XBC - 1.2, 0.85, zb - 0.25, '#1f6b3f', S.glow, { ao: 0 });
+    box(XBC - 1.21, 0.24, za + 0.12, XBC - 1.2, 0.9, zb - 0.12, '#22272c', S.glass, { ao: 0 }); { const m = (za + zb) / 2; for (const e of [-1, 1]) B.beam([XBC - 1.22, 0.57 + e * 0.13, m - 0.12], [XBC - 1.22, 0.57, m + 0.12], 0.045, '#57d27a', S.glow); }
     F.monitor(XBC - 0.85, 1.05, (za + zb) / 2 - 0.15, -Math.PI / 2, 0.4, 0.34, '#7fd0ff'); bx(XBC - 0.6, 1.05, (za + zb) / 2 + 0.35, 0.3, 0.05, 0.22, '#17181a', S.glass); bx(XBC - 0.6, 1.1, (za + zb) / 2 + 0.35, 0.2, 0.006, 0.12, '#57d27a', S.glow);
     box(XBC + 0.94, 1.05, (za + zb) / 2 - 0.05, XBC + 1.04, 1.7, (za + zb) / 2 + 0.05, C.steel, S.chrome); box(XBC + 0.9, 1.7, (za + zb) / 2 - 0.12, XBC + 1.06, 1.94, (za + zb) / 2 + 0.12, '#57d27a', S.glow, { bot: true });
   };

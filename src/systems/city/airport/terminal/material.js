@@ -3,11 +3,11 @@
 // בלי שום תמונה. הרצפה מבריקה: חספוס נמוך + מפת סביבה שצולמה פעם אחת מתוך האולם (index.js — CubeCamera).
 import * as THREE from 'three';
 import { patchOccluder, OCC_KEY } from '../../../../shared/interior_cam.js';
-import { SURF, createSurfMaterial, createSurfUniforms, buildSorted } from '../../../../shared/interior_surf.js';
+import { SURF, createSurfMaterial, createSurfUniforms, applyBake, buildSorted } from '../../../../shared/interior_surf.js';
 import { Geo, col } from '../../geo.js';
 
-// (r4-gfx-inside2) הטרמינל עצמו עבר לחומר המשותף של הפנים (shared/interior_surf.js) — החלק השני של הקובץ: createTermSurf,
-// createSurfBuilder, fixtures. החלק הראשון (TK, createTerminalMaterial, createGlass) נשאר לקניון (city/mall) בדיוק כמו שהיה.
+// (r4-gfx-inside2) הטרמינל עצמו עבר לחומר המשותף של הפנים (shared/interior_surf.js) — החלק השני של הקובץ: createTermMats,
+// bakeMap, createSurfBuilder, fixtures. החלק הראשון (TK, createTerminalMaterial, createGlass) נשאר לקניון (city/mall) בדיוק כמו שהיה.
 
 // סוגי החומר (aKind)
 export const TK = {
@@ -195,16 +195,40 @@ export function nightFactor(tod) {
 
 // ================= r4-gfx-inside2: הטרמינל על interior_surf =================
 export { SURF };
-/** שני חומרים (אולם / מפלס הנחיתות) — אותה תוכנית שיידר, אותה מפה אפויה (שתי קומות), תקרה אחרת להשתקפות ברצפה */
-export function createTermSurf() {
+const DUSKC = new THREE.Color(1, 0.62, 0.36);
+/** כל החומרים של הטרמינל (נשמרים בין כניסות): שני חומרי מבנה (אולם / מפלס הנחיתות — אותה תוכנית שיידר ואותה מפה, תקרה אחרת
+ *  להשתקפות ברצפה), זכוכית זולה בלי אורות, ושלטים בלי אורות (קריאים תמיד; הבהירות לפי השעה — lightTerm) */
+export function createTermMats() {
   const up = createSurfUniforms(), low = createSurfUniforms();
-  return { up, low, mat: createSurfMaterial(up), matLow: createSurfMaterial(low) };
+  for (const u of [up, low]) { u.uLampC.value.setRGB(1, 0.905, 0.765); u.uAmbG.value.setRGB(0.36, 0.34, 0.315); } // אור לבן־חם של אולם גדול
+  const basic = () => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff }); m.fog = false; return m; };
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0xbfdbe6, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }); glassMat.fog = false;
+  return { U: { up, low }, mat: createSurfMaterial(up), matLow: createSurfMaterial(low), glassMat, signMat: basic(), boardMat: basic(), arrSignMat: basic(), beltMat: basic() };
 }
-/** זכוכית זולה (בלי אורות): גוון עדין ביום, כמעט כלום בלילה */
-export function createClearGlass() {
-  const m = new THREE.MeshBasicMaterial({ color: 0xbfdbe6, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide });
-  m.fog = false;
-  return m;
+/** המפה האפויה: מהנתונים של buildTerminalAll → טקסטורה + sample (האור על הדמויות) */
+export function bakeMap(b) {
+  const tex = new THREE.DataTexture(b.data, b.w, b.h, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const H = b.h / b.nf, cl = (v, m) => Math.max(0, Math.min(m, Math.floor(v)));
+  return { ...b, tex, dispose() { tex.dispose(); },
+    sample(x, z, f = 0) { const q = ((f * H + cl((z - b.z0) / b.SZ * H, H - 1)) * b.w + cl((x - b.x0) / b.SX * b.w, b.w - 1)) * 4; return { lamp: b.data[q] / 127, ao: b.data[q + 1] / 255, day: b.data[q + 2] / 127 }; } };
+}
+/** בכל כניסה: המפה והמיקום של הבניין → החומרים */
+export function bindTerm(U, bake, group) {
+  applyBake(U.up, bake, { ceil: 11.4 }); applyBake(U.low, bake, { ceil: 5.6 });
+  group.updateMatrixWorld(true);
+  U.up.uInv.value.copy(group.matrixWorld).invert(); U.low.uInv.value.copy(U.up.uInv.value);
+}
+/** בכל פריים: יום/לילה של המבנה, והאור על הדמויות לפי המקום של יוסף במפה. o — מצב הטרמינל (index.js), c — skyColors, nf — לילה 0..1 */
+export function lightTerm(o, c, nf, t, low) {
+  const day = 1 - nf;
+  for (const u of [o.U.up, o.U.low]) { u.uDay.value = day; u.uTime.value = t; u.uSkyC.value.copy(c.horizon).lerp(c.zenith, 0.4); u.uDayC.value.setRGB(1, 0.96, 0.89).lerp(DUSKC, c.dusk * 0.6); }
+  o.glassMat.color.setRGB(0.52 - 0.46 * nf, 0.7 - 0.62 * nf, 0.78 - 0.66 * nf);
+  const st = o.walker.st, q = o.bake.sample(st.x, st.z, low ? 0 : 1), want = Math.min(1.45, 0.62 + q.lamp * 0.5 + q.day * day * 0.45);
+  o.lit = (o.lit || want) + (want - (o.lit || want)) * 0.12;
+  o.hemi.intensity = 1.05 * o.lit; o.sun.intensity = (0.25 + 0.95 * day) * (1 - 0.8 * (o.under || 0)) * o.lit;
+  o.signMat.color.setScalar(0.8 + 0.1 * nf); o.boardMat.color.setScalar(1.15);
+  if (o.arrSigns) { o.arrSigns.material.color.setScalar(0.85); o.beltBoards.material.color.setScalar(1.15); }
 }
 
 /**
