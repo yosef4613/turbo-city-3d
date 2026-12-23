@@ -75,10 +75,10 @@ export async function openGame(o = {}) {
     if (!h.shotsDir) return null;
     fs.mkdirSync(h.shotsDir, { recursive: true });
     await page.setViewportSize({ width: 960, height: 540 });
-    await ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); window.__TC3D.render(); window.__TC3D.render(); });
+    await ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); const g = window.__TC3D.api('render').renderer(); window.__pr = g.getPixelRatio(); g.setPixelRatio(1); window.__TC3D.render(); window.__TC3D.render(); });
     const f = path.join(h.shotsDir, String(h.shotN++).padStart(3, '0') + '_' + name.replace(/[^\w.-]/g, '_') + '.jpg');
     await page.screenshot({ path: f, type: 'jpeg', quality: 72 });
-    await ev(() => window.__H.draw(false));
+    await ev(() => { window.__TC3D.api('render').renderer().setPixelRatio(window.__pr); window.__H.draw(false); });
     await page.setViewportSize({ width: 192, height: 108 });
     return f;
   };
