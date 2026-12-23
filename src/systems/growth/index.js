@@ -300,6 +300,7 @@ export default function create() {
     update(dt) {
       tick++;
       if (fleet) fleet.update(dt, tick);
+      if (fleet && world3d) world3d.fleetStep(dt); // fleet: כלי צי שיוצא מהשער (world3d)
       if (interiors) interiors.step(dt);
       if (tick % 30 === 0) {
         if (finishBuildIfDue(false)) return;

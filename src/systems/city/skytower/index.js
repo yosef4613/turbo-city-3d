@@ -460,7 +460,7 @@ export function withSkytower(lm, { world, env, ctx }) {
       const b = parts.beacon.pts;
       b.visible = night > 0.05; // אורות הצריח — רק כשמחשיך (ביום: בלי קריאת ציור ובלי תוכנית שיידר)
       b.matrix.copy(_far); b.matrixWorldNeedsUpdate = true;
-      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * cv.height) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
+      if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * (render.sceneHeight ? render.sceneHeight() : cv.height)) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     }
     if (parts.show && parts.show.frame) {
       parts.show.frame(night, t, cam, d);

@@ -1,7 +1,7 @@
 // יוסף יהודה — הדמות הראשית. המידות והשלד: rig.js · הבנייה: human.js (אותו מחולל של דמויות הסיפור, ברמה צפופה יותר) ·
 // הפנים: head.js · הבד: cloth_tex.js · החומר: human_mat.js. התנועה — animator.js.
 // חולצה לבנה מכופתרת, מכנסיים כהים, כיפה, ציצית, זקן קצר ופאות; רשת אחת וחומר אחד = קריאת ציור אחת.
-import { buildHuman } from './human.js';
+import { buildHumanSteps } from './human.js';
 import { prepHumans } from './human_prep.js';
 
 prepHumans(); // מתחיל מיד בטעינת המודול (Worker)
@@ -24,7 +24,12 @@ export function buildCharacter(opts = {}) {
   if (typeof opts.beard === 'string') o.beard = { ...YOSEF.beard, style: opts.beard };
   if (opts.sleeves) o.outfit = { ...YOSEF.outfit, sleeves: opts.sleeves };
   if (opts.kippah === false) o.accessories = YOSEF.accessories.filter((a) => a !== 'kippah');
-  const h = buildHuman(o, { lods: ['y'], name: 'yosef-body' });
+  const it = characterSteps(o); let r; do r = it.next(); while (!r.done);
+  return r.value;
+}
+// בחלקים (yield): החלפת בגדים באמצע המשחק (index.js · setLook). geos — הרשתות כבר נבנו ב-Worker ('npc.geo')
+export function* characterSteps(o, geos = null) {
+  const h = yield* buildHumanSteps(o, { lods: ['y'], geos, name: 'yosef-body' });
   const mesh = h.lods[0];
   mesh.name = 'yosef';
   mesh.removeFromParent();

@@ -11,10 +11,10 @@
 //
 // אותן קואורדינטות ב-at/out/pose: בחוץ — עולם; בפנים — המקומיות של המקום.
 // בלי קפיצה הלוך ושוב: אחרי מעבר, שום דלת לא מגיבה עד שהתרחקו 1.5 מ' מהסף. מי שהונח ליד דלת (קפיצה במפה, טעינת שמירה,
-// סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה.
+// סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה. מי שהסתובב מיד וחזר אל הדלת לא נתקע: אם הוא דוחף אותה שנייה — היא נפתחת.
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, TURN_MS: 1000 };
+export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, REARM_SEC: 1, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4 };
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -28,7 +28,7 @@ export function walkDoor(ctx, o) {
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
   const halfW = o.halfW || 1;
   let px = NaN, pz = NaN, pd = 0;   // המיקום בצעד הקודם, והמרחק מהסף בצד של מי שעומד לחצות (חיובי = עוד לא חצה)
-  let since = 0; // מתי הופיע ליד הדלת (מעבר, מדרגות, טעינה)
+  let since = 0, push = false;      // כמה זמן הדלת לא דרוכה, והאם חצו את הסף בזמן הזה (הסתובבו מיד וחזרו)
   let armed = true, loaded = false, amount = 0, locked = '', signOn = false, off = false;
 
   function sign(text) {
@@ -48,10 +48,9 @@ export function walkDoor(ctx, o) {
     if (gap > DOOR.PRELOAD_R) { idle(dt); armed = true; return; }
     if (!loaded) { loaded = true; if (o.preload) { try { o.preload(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); } } }
     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
-    if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); since = nowMs(); pd = d; }
+    if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; since = 0; push = false; }
     px = p.x; pz = p.z;
-    // מי שהסתובב מיד לצאת, או ירד במדרגות שמסתיימות ליד הדלת, לא צריך להתרחק קודם: אחרי שנייה ליד הדלת היא עובדת שוב, גם אם הוא כבר עומד עליה
-    if (!armed && (gap >= DOOR.REARM_R || nowMs() - since > DOOR.TURN_MS)) armed = true;
+    if (!armed && gap >= DOOR.REARM_R) armed = true;
 
     const ok = o.open ? o.open() : true;
     locked = ok === true ? '' : String(ok || 'סגור');
@@ -59,11 +58,12 @@ export function walkDoor(ctx, o) {
     amount = near ? Math.min(1, amount + dt / DOOR.OPEN_SEC) : Math.max(0, amount - dt / DOOR.OPEN_SEC);
     sign(locked && gap < DOOR.SIGN_R && d > -0.5 ? locked : '');
 
-    const crossed = pd > 0 && d <= 0 && Math.abs(side) <= halfW;
-    if (crossed && !armed) return; // לחץ על הדלת מוקדם מדי: זוכרים, והיא נפתחת כשהשנייה נגמרת
+    const inW = Math.abs(side) <= halfW, crossed = pd > 0 && d <= 0 && inW;
     pd = d;
-    if (!crossed || locked || !armed) return;
-    armed = false; px = NaN; lastGo = nowMs();
+    if (d > 0 || !inW) push = false;
+    if (!armed) { since += dt; if (crossed) push = true; if (push && since >= DOOR.REARM_SEC) armed = true; }
+    if (!(crossed || push) || locked || !armed) return;
+    armed = push = false; px = NaN; lastGo = nowMs();
     try { o.go(); } catch (e) { ctx.warn && ctx.warn('דלת ' + o.id + ': ' + (e && e.message)); }
   }
   return {
