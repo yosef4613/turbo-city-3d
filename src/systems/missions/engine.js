@@ -8,7 +8,7 @@ import { KIT } from './actions/kit.js';
 import { dockPose } from './dock.js';
 import { ROLES, asGroup, normalizeDef, setStageSource } from './story.js';
 import { resolvePlace, toRoad, heb } from './places.js';
-import { buildPath, buildCourse } from './routes.js';
+import { buildPath, buildCourse, alongRoads } from './routes.js';
 import { createRoadNet } from './roadnet.js';
 import { createComms } from './comms.js';
 import { createSayAt, sayHow } from './travel.js';
@@ -460,6 +460,7 @@ export function createEngine(ctx, story, acts) {
       if (!courses.has(s.id)) courses.set(s.id, buildCourse(s.route, env(), { laps: s.laps || 1, boat: !!s.boat }));
       return courses.get(s.id);
     },
+    alongRoads: (pts) => alongRoads(pts, env().net),
     routePath: (places) => { const b = buildPath(places, env()); return b ? b.path : null; },
     fleePath(from, alleys) {
       const net = env().net;
@@ -765,7 +766,7 @@ export function createEngine(ctx, story, acts) {
     autoRepair(def);
     tutorialPolice(def);
     promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
-    const from = opts.from ?? resume[def.id] ?? 0;
+    const from = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0); // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
@@ -1182,18 +1183,26 @@ export function createEngine(ctx, story, acts) {
   }
 
   // ---------- G / F (פעולה במשימה — F, כמו במשחק הקודם; E — רכב) ----------
+  let cancelAsk = null; // {m, t} — G ראשון בעבודה
+  // שיחה של הסיפור שמחכה מול עבודה שהסמן שלה כאן: בזמן הצלצול — השיחה, ואחריו — העבודה שעומדים בה. ההנחיה על המסך לפי אותו סדר
   function pressG() {
     if (M) {
       const H = HANDLERS[M.step && M.step.type] || {};
       if (H.skip && M.step.skippable && H.skip(M, M.step, M.st, E)) return true;
       if (H.travel && H.travel(M, M.step, M.st, E)) return true;
+      // עבודה (לא סיפור): G פעמיים — מבטלים. במירוץ G מחזיר לקו הזינוק
+      if (!defs.has(M.id) && M.step && M.step.type !== 'race') {
+        if (cancelAsk && cancelAsk.m === M && t - cancelAsk.t < 4) { cancelAsk = null; abort(true); comms.notify('העבודה בוטלה', { ms: 2500 }); return true; }
+        cancelAsk = { m: M, t };
+        comms.notify(`${M.def.title} — G שוב מבטל את העבודה`, { ms: 3500 });
+        return false;
+      }
       comms.notify('משימה פעילה: ' + M.def.title);
       return false;
     }
     if (retry) return doRetry();
     const p = readPos();
-    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמחכה ("לחץ G כדי לענות") → עבודה/מירוץ שהסמן שלהם כאן.
-    // (בלי זה, G אחרי m07 ליד בית החולים פתח את עבודת האמבולנס במקום לענות לשבתאי)
+    // הסדר: סמן של הסיפור כאן → שיחה של הסיפור שמצלצלת → עבודה/מירוץ שהסמן שלהם כאן → שיחה שמחכה.
     const nearest = (list) => {
       let best = null, bd = Infinity;
       for (const a of list) {
@@ -1206,8 +1215,8 @@ export function createEngine(ctx, story, acts) {
     const story = nearest(storyAvail);
     if (story) return start(story.id);
     const call = storyAvail.find((a) => !a.at);
-    if (call) return start(call.id);
     const best = nearest(offers);
+    if (call && (!best || flow.ringing())) return start(call.id);
     if (best) return start(best.id, best.def && !defs.has(best.id) ? { def: best.def } : {});
     // אין כאן משימה — אומרים מה הבא בסיפור (ולמשימה עם מקום: יעד GPS אל נקודת ההתחלה). בקשת הבעלים: "G אומר שאין כלום"
     const n = storyNext();
@@ -1238,7 +1247,7 @@ export function createEngine(ctx, story, acts) {
     if (M) return;
     let near = null;
     const callWaiting = storyAvail.some((a) => !a.at);
-    for (const a of [...storyAvail, ...(callWaiting ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
+    for (const a of [...storyAvail, ...(callWaiting && flow.ringing() ? [] : offers)]) if (a.at && (a.at.x - p.x) ** 2 + (a.at.z - p.z) ** 2 <= startR2(a, env())) { near = a; break; }
     // הנחיה קבועה כל עוד עומדים בנקודה (ברכב או ברגל) — לא הודעה חולפת שקל לפספס
     if (near && promptNear !== near.id) {
       promptNear = near.id;
