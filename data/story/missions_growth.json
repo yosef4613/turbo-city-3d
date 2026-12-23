@@ -17,9 +17,14 @@
     "at": "garage_turbo",
     "time": "morning",
     "bridge": {
-     "kind": "wait",
-     "char": "zeev"
-    }
+     "kind": "chain",
+     "after": 5,
+     "cut": {
+      "at": "garage_turbo",
+      "time": "morning"
+     }
+    },
+    "nextDay": true
    },
    "steps": [
     {
@@ -646,15 +651,7 @@
        "char": "shabtai",
        "text": "חמישה תאים, מחסן חלקים, תא צבע, וחדר לחישוקים וצמיגים. עכשיו זה מוסך.",
        "act": {
-        "cam": [
-         -2.6,
-         1.75,
-         3.0,
-         1.0,
-         1.35,
-         -1.4,
-         46
-        ]
+        "shot": "two"
        }
       },
       {
@@ -765,22 +762,55 @@
        ]
       ]
      ]
+    },
+    {
+     "id": "g2.s10",
+     "type": "g_scene",
+     "hint": "דבר עם זאב",
+     "after": true,
+     "near": 30,
+     "set": "g2_keep",
+     "scene": {
+      "at": {
+       "site": 2,
+       "u": 9.6,
+       "v": 1.6
+      },
+      "cast": [
+       {
+        "char": "yosef",
+        "to": [
+         -0.9,
+         0.4
+        ],
+        "look": "zeev"
+       },
+       {
+        "char": "zeev",
+        "to": [
+         0.7,
+         0.3
+        ],
+        "look": "yosef"
+       }
+      ]
+     },
+     "lines": [
+      {
+       "id": "g2.08",
+       "char": "zeev",
+       "text": "ארבעים שנה עבדתי בשני תאים, ולא היה לי בשביל מה יותר. אתה הבאת את הבשביל מה. תודה, בני.",
+       "act": {
+        "shot": "two"
+       }
+      }
+     ]
     }
    ],
    "reward": {
     "money": 150
    },
    "done": [
-    {
-     "do": "call",
-     "lines": [
-      {
-       "id": "g2.08",
-       "char": "zeev",
-       "text": "ארבעים שנה עבדתי בשני תאים, ולא היה לי בשביל מה יותר. אתה הבאת את הבשביל מה. תודה, בני."
-      }
-     ]
-    },
     {
      "do": "radio",
      "lines": [

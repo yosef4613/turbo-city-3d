@@ -166,6 +166,13 @@ window.__mkH = (net) => {
     return ret('timeout');
   }
 
+  // בתוך הבית: פונים לכיוון (dx, dz) והולכים ישר — חציית הסף בדלת
+  function indoorPush(dx, dz, n = 90) {
+    const Hm = T.api('home');
+    for (let k = 0; k < n; k += 2) { const w = Hm.walker(); if (!w) break; const e = wrap(hd(dx, dz) - w.yaw); set('right', e > 0.12); set('left', e < -0.12); set('up', Math.abs(e) < 0.4); T.step(2); }
+    off();
+  }
+
   // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
   function footPath(tx, tz) {
     const p = P.position(), C = T.api('city'), R0 = 70;
@@ -281,5 +288,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { setBlocks, indoor, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
+  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
 };

@@ -305,6 +305,7 @@ export function scene(M, E, W, spec, lines, o = {}) {
     tick(dt) {
       if (done) return true;
       t += dt; cam.tick(dt);
+      quiet(() => E.api('peds').keepClear(at.x, at.z, spec.clearR || 9, 0.6)); // עוברי אורח לא נכנסים לשיחה
       // החזקת F — דילוג על כל הסצנה
       { const dn = !!(E.actionDown && E.actionDown()); if (!dn) free = true; holdT = dn && free ? holdT + dt : 0; }
       if (holdT > 1.1 && phase !== 'close') { quietNpc(); phase = 'close'; t = 99; }

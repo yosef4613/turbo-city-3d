@@ -405,6 +405,19 @@ export function createPedSim(ctx) {
   }
 
   // ---------- הצעד ----------
+  // מקום פנוי לסצנה: מי שבפנים יורד, ומי שבא מבחוץ מסתובב בשפה. בלי קריאה חוזרת הוא נגמר לבד
+  let clearX = 0, clearZ = 0, clearR = 0, clearT = 0;
+  function keepOut(dt) {
+    clearT -= dt;
+    for (let i = agents.length - 1; i >= 0; i--) {
+      const a = agents[i], d = Math.hypot(a.x - clearX, a.z - clearZ);
+      if (d >= clearR) continue;
+      if (a.st === ST.WALK && a.lane && d > clearR - 1.2) {
+        const p = sampleLane(a.lane, a.s, _ls);
+        if ((p.tx * (clearX - a.x) + p.tz * (clearZ - a.z)) * a.dir > 0) { a.dir = -a.dir; a.off = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); stat.uturns++; }
+      } else removeAgent(i);
+    }
+  }
   function stepAgent(a, dt) {
     a.cooldown = Math.max(0, a.cooldown - dt);
     switch (a.st) {
@@ -754,6 +767,7 @@ export function createPedSim(ctx) {
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) separate();
+    if (clearT > 0) keepOut(dt);
     for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
@@ -849,6 +863,8 @@ export function createPedSim(ctx) {
       }
       return out;
     },
+    // סצנה: בלי עוברי אורח בעיגול הזה בשניות הקרובות (הסצנה קוראת שוב ושוב)
+    keepClear(x, z, r = 7, sec = 1) { clearX = x; clearZ = z; clearR = r; clearT = sec; },
     // בדיקות: הולך רגל שעומד במקום (x, z) — הקרוב לשם עובר לשם (הולך על הנתיב הקרוב)
     place(x, z) {
       const hit = graph && graph.nearestLane(x, z, 30);

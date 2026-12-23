@@ -4,8 +4,8 @@
 // נטען בטעינה עצלה ב-init — קובץ המשחק הראשי לא גדל. ה-api יציב מרגע היצירה ומעביר אל המימוש אחרי init.
 // api: count() · near(x, z, r) · list() · get(id) · snapshot() · setDensity(d) · density() · setEnabled(on) · audit() · place(x, z) ·
 //      graphStats() · crossings(x, z, r) · setCull(on) (בדיקות עם מצלמה מוחלפת)
-export const PEDS_API = ['count', 'near', 'list', 'get', 'setDensity', 'density', 'setEnabled', 'audit', 'place', 'graphStats', 'crossings', 'setCull'];
-const EMPTY = { count: 0, near: [], list: [], get: null, setDensity: 0, density: 0, setEnabled: false, audit: null, place: null, graphStats: null, crossings: [], setCull: false };
+export const PEDS_API = ['count', 'near', 'list', 'get', 'setDensity', 'density', 'setEnabled', 'audit', 'place', 'graphStats', 'crossings', 'setCull', 'keepClear'];
+const EMPTY = { count: 0, near: [], list: [], get: null, setDensity: 0, density: 0, setEnabled: false, audit: null, place: null, graphStats: null, crossings: [], setCull: false, keepClear: null };
 
 export default function create() {
   let inst = null;

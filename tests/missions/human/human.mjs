@@ -47,6 +47,8 @@ export async function openGame(o = {}) {
   await page.addScriptTag({ content: INPAGE });
   await page.addScriptTag({ content: '(() => {' + fs.readFileSync(path.join(ROOT, 'src/systems/missions/roadnet.js'), 'utf8').replace(/^export /gm, '') + '\nwindow.__roadnet = createRoadNet; })();' });
   await page.evaluate((roads) => { window.__H = window.__mkH(window.__roadnet(roads)); }, world.roads);
+  // שורה בלי הקלטה מוצגת ככתובית בלבד — נרשמת גם היא (אחרת נראה כאילו שקט)
+  await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__subt = []; if (f) U.subtitle = (who, text, ...r) => { if (text) window.__subt.push({ t: T.state().tick, who: String(who || ''), text: String(text) }); return f.call(U, who, text, ...r); }; });
   const ev = (fn, a) => page.evaluate(fn, a);
   const h = { page, ev, net, world, errors, notes: [], timeline: [], quiet: !!o.quiet, shotsDir: o.shots || null, shotN: 0 };
   const log = (...a) => { if (!h.quiet) console.log(...a); };
@@ -71,6 +73,8 @@ export async function openGame(o = {}) {
   // אירועים מאז הקריאה הקודמת → ציר הזמן (הזמן המדויק נרשם בתוך הדף, inpage.js takeEvents)
   h.pull = async () => {
     const evs = await ev(() => window.__H.takeEvents());
+    const voiced = new Set(evs.filter((e) => e.type === 'audio:voice-start').map((e) => e.p && e.p.text));
+    for (const q of await ev(() => window.__subt.splice(0))) { if (voiced.has(q.text) || h.timeline.slice(-40).some((e) => (e.type === 'subtitle' || e.type === 'audio:voice-start') && e.info.includes(q.text))) continue; h.timeline.push({ t: q.t, type: 'subtitle', info: `${q.who}: ${q.text}` }); log(`      ${mmss(q.t)} 💬 ${q.who}: ${q.text}`); }
     for (const e of evs) {
       let info = '';
       try { info = e.type === 'audio:voice-start' ? `[${e.p.lineId}] ${e.p.who}: ${e.p.text}` : JSON.stringify(e.p).slice(0, 220); } catch { /* */ }
@@ -169,6 +173,7 @@ export async function openGame(o = {}) {
   h.play = async (id, op = {}) => {
     let s = await h.status(true), waited = 0;
     const T0 = s.tick, tl0 = h.timeline.length;
+    if (op.running) s.avail = [{ id, title: id, x: null }]; // המשחק כבר התחיל אותה לבד (רצף, seq.mjs)
     if (op.force && !s.avail.some((a) => a.id === id)) s.avail = [{ id, x: null }];
     while (!s.avail.some((a) => a.id === id) && waited < 60 * 200) { await h.step(120); waited += 120; s = await h.status(true); }
     const av = s.avail.find((a) => a.id === id);
@@ -186,7 +191,7 @@ export async function openGame(o = {}) {
       if ((await h.status()).vid) await h.driveTo(av, { stopShort: 8 }); else await h.walkTo(av, { near: 10, max: 60 * 60 });
     }
     await h.shot(id + '_start');
-    if (op.force) await ev(([id, from]) => { const M = window.__TC3D.api('missions'); if (!M.active() || M.active().id !== id) M.start(id, { force: true, from }); }, [id, op.from]); else await h.tap('mission');
+    if (op.running) { /* כבר רצה */ } else if (op.force) await ev(([id, from]) => { const M = window.__TC3D.api('missions'); if (!M.active() || M.active().id !== id) M.start(id, { force: true, from }); }, [id, op.from]); else await h.tap('mission');
     await h.step(10);
     s = await h.status();
     if (!s.a || s.a.id !== id) { out.why = 'G לא התחיל'; h.note(`${id}: G לא התחיל את המשימה ב-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return out; }
@@ -226,7 +231,7 @@ export async function openGame(o = {}) {
     out.hits = tl.filter((e) => e.type === 'vehicle:collision').length;
     // רגעים מתים: פרק זמן בלי שורה / שלב / פעולה / הודעה
     let prev = tStart; out.dead = [];
-    for (const e of [...tl.filter((x) => x.t >= tStart && /voice-start|mission:|ui:phone|toast/.test(x.type)), { t: s.tick, type: 'end', info: '' }]) { if (e.t - prev > 60 * 25) out.dead.push(`${Math.round((e.t - prev) / 60)} שנ׳ (מ-${mmss(prev - tStart)})`); prev = Math.max(prev, e.t); }
+    for (const e of [...tl.filter((x) => x.t >= tStart && /voice-start|subtitle|mission:|ui:phone|toast/.test(x.type)), { t: s.tick, type: 'end', info: '' }]) { if (e.t - prev > 60 * 25) out.dead.push(`${Math.round((e.t - prev) / 60)} שנ׳ (מ-${mmss(prev - tStart)})`); prev = Math.max(prev, e.t); }
     out.notes = h.notes.slice(notes0);
     await h.step(90); await h.shot(id + '_done');
     log(`━━ ${id}: ${out.ok ? 'הושלמה' : 'לא הושלמה — ' + out.why} · ${mmss(out.secs * 60)} · כישלונות ${out.fails.length ? out.fails.join(',') : 0} · שורות ${out.lines} · מכות ${out.hits} · רגעים מתים: ${out.dead.join(' ; ') || 'אין'}`);
@@ -278,7 +283,7 @@ export async function openGame(o = {}) {
         if (s.vid) { if (Math.hypot(t.x - s.p.x, t.z - s.p.z) > 45) await h.driveTo(t, { stopShort: 18 }); await h.exitCar(); }
         // נכנסים ויוצאים בהליכה (core/walkdoor.js): מגיעים לדלת וממשיכים ישר דרך הסף, בלי כפתור
         for (let k = 0; k < 3; k++) {
-          if (was) await h.indoor({ ...t, z: t.z + 0.45 }, { near: 0.2, max: 900 });
+          if (was) { await h.indoor({ ...t, z: t.z + 0.45 }, { near: 0.2, max: 900 }); await ev(() => window.__H.indoorPush(0, 1)); }
           else { await h.walkTo(t, { near: 0.5, max: 1200, slow: true }); await ev(([x, z]) => window.__H.look(x, z), [t.x, t.z - 3]); await h.hold('up', 70); }
           await h.step(40);
           const q = await h.status(); if (!!q.in !== was || !q.a || q.a.stepId !== a.stepId) break;
@@ -329,6 +334,8 @@ export async function openGame(o = {}) {
         if (d > 160) { if (await h.nearestCar()) return; }
         await h.walkTo(tg, { near: Math.min(1.5, (tg.radius || 3) * 0.6), max: 60 * 60 });
         await h.step(20);
+        // עומדים בדיוק על הסמן ושום דבר לא קרה: כמו אדם מול דלת — ממשיכים ללכת קדימה, לכל כיוון בתורו
+        if (same >= 1 && d < 2.5) { const g = (same - 1) * Math.PI / 4; await ev(([x, z]) => window.__H.look(x, z), [tg.x + Math.sin(g) * 6, tg.z - Math.cos(g) * 6]); await h.hold('up', 60); }
       }
       return;
     }

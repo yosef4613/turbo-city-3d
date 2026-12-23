@@ -14,7 +14,7 @@ const J = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/missions_home.j
 let bad = 0;
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 const t0 = Date.now(), only = arg('only');
-const h = await openGame({ dist: arg('dist') || undefined, quiet: true });
+const h = await openGame({ dist: arg('dist') || undefined, quiet: !process.argv.includes('--log'), shots: arg('shots') || null });
 const T = (fn, a) => h.ev(fn, a);
 const at = { h1: { from: 2, lv: 1, to: 2 }, h2: { from: 1, lv: 2, to: 4 }, h3: { from: 1, lv: 4, to: 7 } };
 await T(() => { const Q = window.__TC3D; Q.api('traffic').setDensity(0); Q.api('police').setEnabled(false); const M = Q.api('missions'); M.start('m02', { force: true }); window.__H.step(5); M.complete(); window.__H.step(300); });
