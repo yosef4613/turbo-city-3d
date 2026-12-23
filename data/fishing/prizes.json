@@ -28,7 +28,7 @@
     {"id": "market", "name": "מוכר הדגים בשוק", "counter": "market"},
     {"id": "diner", "name": "ר' שמחה מהמסעדה", "counter": "sorting"}
   ]},
-  "contest": {"every": 7, "first": 3, "from": 9, "to": 17, "money": [600, 300, 150],
+  "contest": {"every": 7, "first": 2, "from": 9, "to": 17, "money": [600, 300, 150],
     "rivals": [
       {"name": "ר' הלל", "kind": "man", "h": 1.76, "coat": "#3e5a48", "kg": [1.6, 5.5]},
       {"name": "שמעון", "kind": "man", "h": 1.72, "coat": "#6a3b2e", "kg": [0.9, 4.2]},

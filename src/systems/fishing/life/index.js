@@ -10,6 +10,7 @@ import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
 import { createBoatLicence } from './boat_licence.js';
 import { createRewards } from './rewards.js';
+import { nextGoal } from './goals.js';
 
 const NEAR = 70, FAR = 100;
 // המקומות של מכונה 86 (places/index.js → placesOf) — כשקיימים: שולחן המיון והביתן שלה, והדוכנים שלנו יושבים עליהם
@@ -63,6 +64,7 @@ export function createLife(ctx) {
       rewards = createRewards(ctx, { api, call, toast, data, cfg: prizes, list: all, S: () => S, clock, take, openContest: () => (rewards ? showMenu(rewards.contestMenu()) : false) });
     }
     for (const load of Object.values(PLACES)) await load().then((m) => { placesOf = m.placesOf; }).catch(() => {});
+    ctx.emit('fishing:ready', {});
     return true;
   }
   const species = (id) => speciesById.get(id) || null;
@@ -339,6 +341,7 @@ export function createLife(ctx) {
       notebook: notebookOwned() && stories ? stories.notebook() : null,
       creel: { count: keepers().length, kg: keepKg(), value: F('quote', 1) || creelValue() },
       prizes: rewards ? rewards.journal() : null,
+      goal: goal(),
     };
   }
 
@@ -360,7 +363,62 @@ export function createLife(ctx) {
     if (stories) stories.check();
     boats.sync();
     if (rewards) { rewards.tick(); if (S.counts.total > 0) rewards.check(); }
+    tellGoal();
   }
+  // ---------- המטרה הבאה, והמקומות של הדיג במפה ----------
+  const spotAt = (f) => { const s = (F('spots') || []).find(f); return s ? { x: s.x, z: s.z } : null; };
+  function placeOfGoal(at) {
+    const W = call('world', 'data') || {};
+    if (at === 'mall') { const p = (W.poi || []).find((q) => q.id === 'mall'); return p ? { x: p.x, z: p.z } : null; }
+    if (at === 'sorting') { // למכור: הדלפק הקרוב ביותר (שולחן המיון, השוק, ביתן הבריכה או החנות בקניון)
+      const p = playerPos(), list = [...standDefs().filter((d) => d.id === 'sorting' || d.id === 'market' || d.id === 'booth'), placeOfGoal('mall')].filter(Boolean);
+      return p ? list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : list[0];
+    }
+    if (at === 'pond') return spotAt((s) => s.water === 'pond');
+    if (at === 'boat') return spotAt((s) => s.id === 'marina_2');
+    return spotAt((s) => s.id === 'marina_1');
+  }
+  function goal() {
+    if (!data) return null;
+    const c = F('state') || {};
+    return nextGoal({
+      total: S.counts.total, creel: keepers().length, sold: (F('log') || {}).sold || S.sold.count, rod: c.rod, money: call('economy', 'money') || 0,
+      water: { pond: 0, shore: 0, ...water() }, deep: licence('FISH-OFF'), sea: S.counts.sea, albums: rewards ? rewards.journal().albums : [],
+      hasPond: !!spotAt((s) => s.water === 'pond'),
+    });
+  }
+  let marked = null; // המטרה שמסומנת עכשיו במפה (אחרי "לסמן במפה")
+  function markGoal() {
+    const g = goal(), p = g && placeOfGoal(g.at);
+    if (!p) return false;
+    call('ui', 'setMarker', 'fish_goal', { x: p.x, z: p.z, kind: 'poi', icon: 'fish', color: '#2f9fd0', label: 'דיג: המטרה הבאה' });
+    call('ui', 'setGps', { x: p.x, z: p.z, label: 'דיג', kind: 'user' });
+    marked = g.id;
+    toast('מסומן במפה, והדרך על המפה הקטנה', { icon: 'fish', ms: 3000 });
+    return true;
+  }
+  function unmark() { if (marked) { marked = null; call('ui', 'removeMarker', 'fish_goal'); } }
+  // הודעה אחת כשהמטרה מתחלפת (לא באמצע הטלה או שיחה). הראשונה — רק כשמגיעים לאזור המרינה
+  function tellGoal() {
+    if (shift || (F('state') || {}).phase !== 'idle' || call('audio', 'speaking') || (call('missions', 'active') && /^[mhg]\d/.test(call('missions', 'active').id || ''))) return;
+    const g = goal();
+    if (!g) return;
+    if (marked && marked !== g.id) unmark();
+    if (S.pz.goals[g.id]) return;
+    if (g.id === 'first') { const p = playerPos(), m = placeOfGoal('marina'); if (!p || !m || Math.hypot(p.x - m.x, p.z - m.z) > 220) return; }
+    S.pz.goals[g.id] = 1;
+    toast(g.id === 'first' ? 'אפשר לדוג כאן: במזח הדיג הצפוני מחכים לך חכה ולחם במתנה' : `המטרה הבאה בדיג: ${g.text}`, { icon: 'fish', ms: 7000 });
+  }
+  // המקומות של הדיג על המפה (ui מוסיף אותם ל"מקרא")
+  function mapPois() {
+    if (!data) return [];
+    const out = [], add = (id, name, p) => { if (p) out.push({ id, name, x: p.x, z: p.z }); };
+    add('fish_pier', 'מזח הדיג', spotAt((s) => s.id === 'marina_1'));
+    add('fish_pond', 'בריכת הדיג', spotAt((s) => s.water === 'pond'));
+    for (const d of standDefs()) if (d.id === 'market' || d.id === 'sorting') add('fish_' + d.id, d.name, d);
+    return out;
+  }
+
   function frame() {
     if (!data || (!stands.size && !(rewards && rewards.scene))) return;
     const cam = call('render', 'camera'), night = call('render', 'isNight') ? 1 : 0;
@@ -385,6 +443,7 @@ export function createLife(ctx) {
     load(s) {
       if (shift) endShift('cancel');
       S = state.restore(s);
+      unmark();
       if (rewards) { rewards.reset(); rewards.gear(); }
       if (stories) stories.check();
       if (trophyOn) showWall();
@@ -398,6 +457,7 @@ export function createLife(ctx) {
       for (const id of placeIds) call('ui', 'removePlace', 'fish-' + id);
       hideWall();
       if (rewards) rewards.reset();
+      unmark();
       if (current.life === life) current.life = null;
     },
     // ---- api (מצטרף ל-ctx.api('fishing')) ----
@@ -417,7 +477,7 @@ export function createLife(ctx) {
     // לבדיקות
     test: { get state() { return S; }, standSpots: () => standDefs().map((d) => { const P = place(d), f = toWorld(P, 0.05, 0.75); return { id: d.id, x: P.x, z: P.z, fx: f.x, fz: f.z }; }), get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
-  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test, special: life.special, rentFactor: life.rentFactor };
+  life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test, special: life.special, rentFactor: life.rentFactor, markGoal, mapPois };
   Object.defineProperty(life.test, 'rewards', { get: () => rewards, enumerable: false });
   current.life = life;
   return life;

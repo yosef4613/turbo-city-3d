@@ -47,3 +47,5 @@
 .tcui .fj-page .fj-sign { font-style: italic; text-align: center; border: 0; }
 .tcui .fj-sticker { position: absolute; bottom: 4px; left: 5px; width: 17px; height: 17px; line-height: 17px; text-align: center; border-radius: 50%; background: #f2c14e; color: #5a3c08; font-size: 11px; transform: rotate(-12deg); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .tcui .fj-album.on { border-color: #e0b23c; }
+.tcui .fj-goal { border-color: rgba(98,200,244,.55); display: flex; flex-direction: column; gap: 6px; }
+.tcui .fj-goal p { margin: 0; font-size: var(--tc-fs-sm); }

@@ -23,10 +23,13 @@ export default function create(K) {
       L ? h('span', { class: 'fj-sticker', text: '★' }) : null,
       sp.keep ? null : h('span', { class: 'fj-release', text: 'תפוס ושחרר' }));
   }
+  // המטרה הבאה — למעלה, עם סימון במפה
+  const goalCard = (j) => (j.goal ? h('div', { class: 'ph-card fj-goal' }, h('b', { text: 'המטרה הבאה' }), h('p', { text: j.goal.text }), btn('לסמן במפה', () => { F('markGoal'); }, 'primary', 'pin')) : null);
   function speciesTab(j) {
     const list = j.species.filter((s) => filter === 'all' || s.water === filter);
     const total = j.species.length;
     return [
+      goalCard(j),
       h('div', { class: 'ph-card fj-head' },
         h('div', { class: 'fj-count' }, h('b', {}, num(j.caught + ' / ' + total)), h('small', { text: 'מינים ביומן' })),
         h('div', { class: 'fj-count' }, h('b', {}, num(j.counts.total)), h('small', { text: 'דגים שתפסת' })),

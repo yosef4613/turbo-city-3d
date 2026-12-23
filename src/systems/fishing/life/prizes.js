@@ -12,6 +12,8 @@ export const fresh = () => ({
   orders: { day: 0, list: [] }, // {key, buyer, id, done}
   contest: null,              // {day, best, id, done, place}
   podiums: [],                // מקומות בתחרויות (1–3)
+  goals: {},                  // מטרות שכבר הוזכרו בהודעה
+  streak: 0,                  // תפיסות ברצף בלי מין חדש
 });
 
 export function restore(s) {

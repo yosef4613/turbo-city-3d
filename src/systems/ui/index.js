@@ -172,6 +172,18 @@ export default function create() {
     return true;
   }
 
+  // המקומות של הדיג (fishing.mapPois — אחרי שהדיג עלה)
+  function addFishPois() {
+    if (!U || !U.map || !U.map.pois) return false;
+    for (const q of safe('fishing', 'mapPois') || []) {
+      const rec = { id: q.id, name: q.name, x: q.x, z: q.z, icon: 'fish', tone: 'teal' };
+      const i = U.map.pois.findIndex((r) => r.id === q.id);
+      if (i >= 0) U.map.pois[i] = rec; else U.map.pois.push(rec);
+    }
+    if (fullmap) fullmap.markDirty();
+    return true;
+  }
+
   // ===== הודעות הטלפון =====
   function addMessage(from, text, { me = false, read = false } = {}) {
     const c = resolveChar(from);
@@ -572,6 +584,7 @@ export default function create() {
       if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת', { kind: 'info', icon: 'home', ms: 4200 });
     });
     on('home:ready', () => addHomePoi());
+    on('fishing:ready', () => addFishPois());
     on('growth:poi', () => { try { syncGrowthPois(); } catch (e) { /* */ } });
     on('weather:changed', (e) => { st.weather = e.kind || 'clear'; });
     on('vehicle:nitro', (e) => { if (e.vid === safe('player', 'vehicle')) U.nitroOn = !!e.on; });
@@ -795,7 +808,7 @@ export default function create() {
       if (!w) return null;
       st.built = true;
       U.map = buildMap(w);
-      addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
+      addHomePoi(); addFishPois(); try { syncGrowthPois(); } catch (e) { /* */ }
       if (w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
       fullmap.markDirty();
       return { mapMs: U.map.buildMs || 0 };
@@ -818,7 +831,7 @@ export default function create() {
         if (w || !ctx.api('world') || ctx.status('world') === 'failed' || st.domAge > 5) {
           st.built = true;
           U.map = buildMap(w || null);
-          addHomePoi(); try { syncGrowthPois(); } catch (e) { /* */ }
+          addHomePoi(); addFishPois(); try { syncGrowthPois(); } catch (e) { /* */ }
           if (w && w.roads) { try { U.gpsEngine = createGps(U.map); } catch { U.gpsEngine = null; } }
           fullmap.markDirty();
         }

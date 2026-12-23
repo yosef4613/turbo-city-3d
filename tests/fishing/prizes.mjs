@@ -31,7 +31,8 @@ const ok = (t, c, i = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '�
   ok('דג ענק כל כמה ימים', P.dayFish(P.fresh(), cfg.dayFish, 6, spots, LIST).giant === true);
   const o = P.orders(P.fresh(), cfg.orders, 3, LIST);
   ok('שתי הזמנות ביום, לשני קונים ולשני מינים', o.length === 2 && o[0].id !== o[1].id && o[0].buyer !== o[1].buyer, o);
-  ok('תחרות כל שבעה ימים', P.isContestDay(cfg.contest, 3) && P.isContestDay(cfg.contest, 10) && !P.isContestDay(cfg.contest, 4) && P.nextContest(cfg.contest, 3, 18) === 10);
+  const c0 = cfg.contest.first;
+  ok('תחרות כל שבעה ימים', P.isContestDay(cfg.contest, c0) && P.isContestDay(cfg.contest, c0 + 7) && !P.isContestDay(cfg.contest, c0 + 1) && P.nextContest(cfg.contest, c0, 18) === c0 + 7);
   const pc = P.fresh(); pc.contest = { day: 3, best: 99, done: false };
   const r = P.finish(cfg.contest, pc);
   ok('ניצחון בתחרות: מקום 1, הפרס הגדול', r.place === 1 && r.money === cfg.contest.money[0] && pc.wins === 1 && !P.finish(cfg.contest, pc));
@@ -39,6 +40,14 @@ const ok = (t, c, i = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '�
   ok('מי שלא תפס — בלי מקום', P.finish(cfg.contest, pl).place === 0);
   const old = P.restore(undefined), part = P.restore({ cups: 3, albums: { pond: 1 }, podiums: [1, 'x'] });
   ok('שמירה ישנה וחלקית נטענות', old.cups === 0 && part.cups === 3 && part.albums.pond === 1 && part.podiums.length === 1 && Array.isArray(part.orders.list));
+}
+
+// ---------- המטרה הבאה ----------
+{
+  const { nextGoal } = await import('../../src/systems/fishing/life/goals.js');
+  const base = { total: 0, creel: 0, sold: 0, rod: 'rod-l1', money: 500, water: { pond: 0, shore: 0 }, deep: 'none', sea: 0, albums: [], hasPond: true };
+  const g = (q) => nextGoal({ ...base, ...q }).id;
+  ok('מטרות לפי הסדר: דג ראשון, מכירה, חכה, בריכה, ים', [g({}), g({ total: 5, creel: 5 }), g({ total: 9, sold: 4 }), g({ total: 9, sold: 4, money: 100 }), g({ total: 20, sold: 4, rod: 'rod-l2', water: { pond: 3, shore: 12 } }), g({ total: 30, rod: 'rod-l2', water: { pond: 16, shore: 12 }, sold: 9, deep: 'can' }), g({ total: 30, rod: 'rod-l2', deep: 'owned', sold: 9, water: { pond: 16, shore: 12 } })].join() === 'first,sell,rod,pond,deep,lic,sea');
 }
 
 // ---------- בדפדפן ----------
@@ -131,8 +140,8 @@ try {
   const got = await ev(() => { const F = window.__TC3D.api('fishing'); return { o: F.lifeTest.rewards.todayOrders()[0], creel: F.creel().length, done: F.lifeTest.state.pz.ordersDone }; });
   ok('מסירה: מחיר כפול, הדג יוצא מהצידנית', (await money()) - m >= 200 && got.o.done && got.creel === 0 && got.done === 1, `${(await money()) - m} ${JSON.stringify(got)}`);
 
-  // התחרות: יום 3
-  await ev(() => window.__TC3D.api('core').setTime(9.5, 3)); await step(30);
+  // התחרות: היום הראשון שלה
+  await ev(() => window.__TC3D.api('core').setTime(9.5, 2)); await step(30);
   await tp(866, 1183.9, -Math.PI / 2); await settle(400, 120);
   const sc = await ev(() => !!window.__TC3D.api('fishing').lifeTest.rewards.scene);
   ok('יום תחרות: לוח ומתחרים במזח', sc);
@@ -144,7 +153,7 @@ try {
   m = await money();
   const res = await ev(() => window.__TC3D.api('fishing').lifeTest.rewards.end());
   ok('ניצחון בתחרות: ₪600 והישג', res && res.place === 1 && (await money()) - m === 600 + 300, res && { place: res.place, d: (await money()) - m });
-  await ev(() => window.__TC3D.api('core').setTime(18, 3)); await step(90);
+  await ev(() => window.__TC3D.api('core').setTime(18, 2)); await step(90);
   ok('אחרי התחרות המזח מתפנה', !(await ev(() => !!window.__TC3D.api('fishing').lifeTest.rewards.scene)));
 
   // מפה ויומן
