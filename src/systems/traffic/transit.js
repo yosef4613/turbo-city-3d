@@ -20,7 +20,7 @@ const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה ב
 
 const r1 = (x) => Math.round(x * 10) / 10;
 export function createTransit(E) {
-  const { ctx, cfg, net, world, root, drv } = E;
+  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -352,6 +352,15 @@ export function createTransit(E) {
     grp.userData.info = m.info;
     return grp;
   }
+  // המטוסים הישנים של השדה מוסתרים תמיד כששדה התעופה החי עובד (airport/index.js): בעלייה — קבוצה ריקה עם אותם סימנים,
+  // והרשת נבנית (fillPlanes) רק אם השדה החי נכשל
+  const lazy = [];
+  function lazyPlane(id, make) {
+    const grp = new THREE.Group();
+    grp.userData.strobe = new THREE.Object3D(); grp.userData.info = { id };
+    lazy.push(() => { const o = make(); if (!o) return; grp.add(...o.children); Object.assign(grp.userData, o.userData); });
+    return grp;
+  }
   function buildPlanes() {
     const P = (world && world.paths && world.paths.planes) || [];
     const get = (id) => P.find((p) => p.id === id);
@@ -370,7 +379,8 @@ export function createTransit(E) {
       ];
       const ids = ['AC-NB-01', 'AC-MW-01', 'AC-NB-01'];
       for (let k = 0; k < ids.length; k++) {
-        const obj = planeObj(ids[k], liveryFor(k * 3 + 1));
+        const make = () => planeObj(ids[k], liveryFor(k * 3 + 1));
+        const obj = field ? lazyPlane(ids[k], make) : make();
         if (!obj) continue;
         group.add(obj);
         const pl = { obj, phases, ph: 0, s: 0, t: 0, id: ids[k], sid: '' };
@@ -984,6 +994,7 @@ export function createTransit(E) {
       for (const m of mats) m.dispose();
     },
     lines, vbus,
+    fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
   };
 }

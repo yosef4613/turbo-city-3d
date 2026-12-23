@@ -671,6 +671,12 @@ export default function createRender() {
     },
   };
 
+  function bakeWater(lakes) {
+    scene.remove(water.mesh); water.dispose();
+    water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
+    scene.add(water.mesh);
+  }
+
   return {
     id: 'render',
     needs: ['core'],
@@ -742,6 +748,8 @@ export default function createRender() {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.info.autoReset = false;
+      // בדיקת שגיאות שיידר: 4 שאילתות סינכרוניות לכל תוכנית (מחכות לכרטיס) — רק בבדיקות; במשחק הדפדפן מדווח בעצמו
+      renderer.debug.checkShaderErrors = !!ctx.sync || !!(ctx.params && ctx.params.has('diag'));
       sortActive = ctx.params.get('ro') !== '0';
       if (sortActive) renderer.setOpaqueSort(opaqueSort);
       renderer.domElement.classList.add('tc-canvas');
@@ -754,7 +762,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      water = createWater({ quality, weak, refl: wrefl });
+      water = createWater({ quality, weak, refl: wrefl, lakes: 'later' }); // המסכה האמיתית — ב-world:loaded (או ב-prewarm)
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
@@ -782,11 +790,7 @@ export default function createRender() {
       ctx.on('world:loaded', () => {
         const wd = ctx.api('world').data && ctx.api('world').data();
         const lakes = wd && wd.water && wd.water.lakes;
-        if (Array.isArray(lakes) && lakes.length) {
-          scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
-          scene.add(water.mesh);
-        }
+        if (water.bare || (Array.isArray(lakes) && lakes.length)) bakeWater(Array.isArray(lakes) && lakes.length ? lakes : null);
       });
 
       applyLighting();
@@ -929,6 +933,7 @@ export default function createRender() {
     // מוסתרים), חומרי העומק של הצל, וה-postfx — כדי שלא תהיה קומפילציית שיידר (= "קפיצה") באמצע נסיעה.
     async prewarm() {
       if (!renderer || lost) return { ms: 0, programs: 0 };
+      if (water.bare) bakeWater(null); // העולם לא הודיע world:loaded
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);

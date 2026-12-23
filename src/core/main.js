@@ -21,6 +21,8 @@ import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
+import { startPrebuild } from './prebuild.js';
+import { headArgs } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -50,6 +52,8 @@ async function settleFrames(loop, idle, systems, onProgress, { maxMs = 5000, sta
   while (performance.now() - t0 < maxMs) {
     await new Promise((r) => requestAnimationFrame(() => r()));
     loop.step(0);
+    // מאחורי מסך הטעינה אין מה לשמור על קצב פריימים: העבודה הדחויה בפרוסות גדולות (במשחק — 2 מ"ש לפריים)
+    if (idle.pending) idle.run(performance.now(), 30, 30);
     frames++;
     const s = sig();
     same = s === last ? same + 1 : 0;
@@ -69,7 +73,16 @@ function createMarks() {
   };
 }
 
+// קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
+const BOOT_CODE = [
+  () => import('../systems/traffic/airport/index.js'), () => import('../systems/player/npc/index.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
+];
+const BOOT_FILES = ['world/world.json', 'world/world_1.json', 'world/world_2.json', 'traffic/config.json'];
+
 async function boot() {
+  // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
+  startPrebuild({ 'player.head': headArgs(), 'airport.fleet': null });
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: TEST });
@@ -137,6 +150,9 @@ async function boot() {
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
   await data.ready();
+  // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
+  data.prefetch(prof.files || BOOT_FILES);
+  for (const f of BOOT_CODE) f().catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
@@ -192,7 +208,7 @@ async function boot() {
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };
-  if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs) });
+  if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs), files: data.loads().map((l) => l.path) });
   engine.ready = true;
 
   if (TEST) {

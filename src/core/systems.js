@@ -156,7 +156,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
-        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
+        await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
         tYield = now();
       }
       const tInit = now();

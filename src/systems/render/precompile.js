@@ -11,6 +11,7 @@
 //     שימו לב: מעבר הצל מצויר עם מצב האורות של ה-setupLights הקודם — לכן העומק אחרון (מצב האורות האמיתי של הסצנה).
 // KHR_parallel_shader_compile (אם יש) — compileAsync: הקומפילציה ברקע, מוגבלת בזמן.
 import * as THREE from 'three';
+import { breathe } from '../../core/prebuild.js';
 
 const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 
@@ -117,6 +118,13 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     res.depth = n2 - n1;
   } finally {
     renderer.setRenderTarget(prevRT);
+  }
+  // three קורא את רשימת ה-uniforms וה-attributes של כל תוכנית בציור הראשון שלה (שאילתות סינכרוניות לכרטיס) — בפריים הראשון
+  // זה הצטבר לחסימה אחת ארוכה. כאן — מראש, עם נשימה בין תוכנית לתוכנית (מסך הטעינה ממשיך לזוז)
+  let tb = performance.now();
+  for (const p of (renderer.info.programs || []).slice()) {
+    try { if (p.program && p.getUniforms) { p.getUniforms(); p.getAttributes(); } } catch { /* הציור הראשון ידווח */ }
+    if (performance.now() - tb > 25) { await breathe(); tb = performance.now(); }
   }
   res.programs = progs();
   res.ms = Math.round(performance.now() - t0);

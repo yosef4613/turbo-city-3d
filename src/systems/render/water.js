@@ -33,7 +33,14 @@ function polyPath(g, poly, k) {
   g.closePath();
 }
 
+// lakes === 'later' — המים נבנים לפני שהעולם נטען (render.init) ומוחלפים ב-world:loaded: טקסטורות של פיקסל אחד, בלי האפייה
+function bareMask() {
+  const px = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; return t; };
+  const n = WGRID.n * WGRID.n;
+  return { mask: px(0, 0, 0, 0), flow: px(128, 128, 0, 255), grid: new Uint8Array(n), wdist: new Float32Array(n).fill(1e9) };
+}
 export function bakeMask(lakes) {
+  if (lakes === 'later') return bareMask();
   const N = MASK.res, k = N / MASK.size;
   const sea = makeCanvas(N), g = sea.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
@@ -146,7 +153,11 @@ export function waterDist(wdist, x, z) {
 }
 
 // ---------- טקסטורת הנורמלים (מתאחה) ----------
-export function makeNormalTexture(n = 256) {
+// (מכונה 46) כל גל תלוי רק במספר השלם m = kx·x + ky·y (n חזקה של 2 ← החילוק מדויק): טבלת סינוס/קוסינוס לכל גל במקום
+// 2 פונקציות טריגונומטריות לכל פיקסל×גל. אותם ערכים בדיוק (ביט־לביט). הנתונים נשמרים — המים נבנים פעמיים בעלייה.
+let normalData = null;
+function normalPixels(n) {
+  if (normalData && normalData.length === n * n * 4) return normalData;
   let seed = 9173;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const waves = [];
@@ -158,15 +169,16 @@ export function makeNormalTexture(n = 256) {
     waves.push({ kx, ky, a: 1 / Math.pow(Math.hypot(kx, ky), 1.15), ph: rnd() * Math.PI * 2 });
   }
   const data = new Uint8Array(n * n * 4);
-  const TAU = Math.PI * 2;
+  const TAU = Math.PI * 2, N1 = n - 1;
+  const DX = new Float64Array(n * n), DY = new Float64Array(n * n), HH = new Float64Array(n * n);
+  for (const w of waves) {
+    const { kx, ky, a } = w, lo = Math.min(0, kx) * N1 + Math.min(0, ky) * N1, cnt = Math.max(0, kx) * N1 + Math.max(0, ky) * N1 - lo + 1;
+    const cx = new Float64Array(cnt), cy = new Float64Array(cnt), sh = new Float64Array(cnt);
+    for (let i = 0; i < cnt; i++) { const ph = TAU * ((i + lo) / n) + w.ph, c = Math.cos(ph) * a; cx[i] = c * kx; cy[i] = c * ky; sh[i] = Math.sin(ph) * a; }
+    for (let y = 0, j = 0; y < n; y++) for (let x = 0, m = ky * y - lo; x < n; x++, m += kx, j++) { DX[j] += cx[m]; DY[j] += cy[m]; HH[j] += sh[m]; }
+  }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let dx = 0, dy = 0, h = 0;
-    const u = x / n, v = y / n;
-    for (const w of waves) {
-      const ph = TAU * (w.kx * u + w.ky * v) + w.ph;
-      const c = Math.cos(ph) * w.a;
-      dx += c * w.kx; dy += c * w.ky; h += Math.sin(ph) * w.a;
-    }
+    const dx = DX[y * n + x], dy = DY[y * n + x], h = HH[y * n + x];
     const s = 0.045;
     let nx = -dx * s, ny = -dy * s, nz = 1;
     const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
@@ -176,7 +188,11 @@ export function makeNormalTexture(n = 256) {
     data[j + 2] = Math.round((nz * 0.5 + 0.5) * 255);
     data[j + 3] = Math.round(Math.min(1, Math.max(0, h * 0.18 + 0.5)) * 255); // גובה — לקצף ולשבירה
   }
-  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  normalData = data;
+  return data;
+}
+export function makeNormalTexture(n = 256) {
+  const t = new THREE.DataTexture(normalPixels(n), n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -840,6 +856,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
 
   const out = {
     mesh,
+    bare: lakes === 'later', // מסכה ריקה — חייבים להחליף לפני הציור הראשון
     uniforms,
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {

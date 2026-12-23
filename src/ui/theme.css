@@ -66,6 +66,6 @@ html, body {
 #loading .ld-title b { color: var(--tc-gold); }
 #loading .ld-sub { font-size: var(--tc-fs-md); color: var(--tc-mut); }
 #loading .ld-bar { width: min(420px, 70vw); height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
-#loading .ld-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); transition: width 0.25s var(--tc-ease); }
+#loading .ld-bar > i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: 100% 50%; will-change: transform; background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); transition: transform 0.25s var(--tc-ease); }
 #loading .ld-msg { font-size: var(--tc-fs-sm); color: var(--tc-mut); min-height: 1.4em; }
 #loading.ld-err .ld-msg { color: var(--tc-red); }
