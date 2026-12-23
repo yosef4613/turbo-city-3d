@@ -51,7 +51,7 @@
 
 ## למתאם, לפני המיזוג
 - "התרופה מהאוויר" נסתרת עד ש-r5-fly ממוזג (הדגל `air_ready`). נבדקה על מיזוג מקומי של שני הענפים.
-- במיזוג עם r5-fly יש התנגשות אחת, ב-`player/npc/anim.js`: צריך את שני הצדדים (`lowSeat` מכאן, `legUp`/`setLegs` משם).
+- במיזוג עם r5-fly יש התנגשות ב-`data/voices/QUEUE.json` וב-`tools/voices_sync.mjs`: לקחת את הקובץ מ-r5-fly בשניהם, לצרף ל-`voices_sync.mjs` את השינוי מכאן, ואז `node tools/voices_sync.mjs --write` משלים את השורות. אם מופיעה גם ב-`player/npc/anim.js`, צריך את שני הצדדים (`lowSeat` מכאן, `legUp`/`setLegs` משם).
 
 ## מה נבדק
 - כל הסיפורים מההתחלה עד הסוף בכל הדרכים, בשחקן האנושי.
