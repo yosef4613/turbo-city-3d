@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { createGB, chaikin, makePath, samplePath } from './geo.js';
 import { project } from './lanes.js';
-import { planeMesh } from './planes_q.js';
+import { buildPlane, planeGeometry } from './planes_q.js';
 import { AIRLINES } from './liveries_q.js';
 import { createTrains } from './train.js';
 import { buildShipQ, createShipAtlas, CARGO_BRANDS, buildMarinaQ, marinaMat } from './ships_q.js';
@@ -183,7 +183,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     const rail = world && world.rail;
     if (!rail || !Array.isArray(rail.loop) || rail.loop.length < 3) return;
     // (r3-rail) פרופיל גובה, שתי רכבות, דלתות ונוסעים — train.js
-    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat, glowMat }); return; }
+    if (rail.version === 2 && Array.isArray(rail.y)) { trains2 = createTrains({ ctx, cfg, world, group, farReg, stdMat }); return; }
     const H = (x, z) => Math.max(W().heightAt(x, z) || 0, 0.3) + (rail.deckHeight || RAIL_DECK);
     const pts = rail.loop.map(([x, z]) => [x, 0, z]);
     const path = makePath(pts, true);
@@ -315,14 +315,16 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   }
   function planeObj(id, liv) {
     let m;
-    try { m = planeMesh(id, liv, { lod: true }); } catch { return null; }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
-    const col = new Float32Array(m.color.length);
-    // הצבעים מהמחצבה ב-sRGB → ליניארי
-    for (let i = 0; i < col.length; i++) { const c = m.color[i]; col[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
+    // המטוס בצבעי העטיפה (בלי אטלס): גג בצבע הזנב, פס, בסיס, ובטן — והחלונות כמשטחים כהים
+    const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng) }, sw = [P.eng, P.t, P.b, P.u];
+    const roof = 0.135, line = 0.158, belly = 0.37;
+    const map = {
+      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.t : d < line ? P.m : d < belly ? P.b : P.u)]; },
+      fin: () => [0, 0, ...P.t], sw: (k) => [0, 0, ...sw[k]], none: () => [0, 0, 1, 1, 1],
+    };
+    try { m = buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+    const geo = planeGeometry(m, false);
     const mat = stdMat({ roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
     const body = new THREE.Mesh(geo, mat);
     body.castShadow = true;
@@ -543,7 +545,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         atlas.drawLogo(i, (c, x, y, w, h) => { const k = Math.min(w / r.w, h / r.h); c.drawImage(im, x + (w - r.w * k) / 2, y + (h - r.h * k) / 2, r.w * k, r.h * k); });
         logosN++;
       });
-    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; });
+    }), 600)))).then(() => { logosState = 2; }).catch(() => { logosState = 3; }).then(() => atlas.flush());
   }
   const PORTX = 1182; // קו העגינה מול רציף המכולות (שפת היבשה ב-x≈1196)
   function buildShips() {
@@ -944,6 +946,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // הקרובים (עד FAR_T מ' מהמצלמה, היסטרזיס) — כמו קודם: גוף וזכוכית נפרדים. רק הציור משתנה, לא התנועה.
   const FAR_T = [60, 52];
   const farObjs = [];
+  const farShapes = new Map(); // farParts → מזהה הצורה
   const _mw = new THREE.Matrix4();
   // grp: [גוף, זכוכית] (קרון, אונייה) — מוסתר כולו כשרחוק. מטוס: גוף, כן נסע ואורות ניווט (מוארים) — מוסתרים בנפרד;
   // ההבזק (strobe) נשאר
@@ -954,7 +957,13 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     if (!F) return;
     const body = grp.children[0];
     if (!body || !body.isMesh) return;
-    if (plane) {
+    if (u.farParts) {
+      // גרסה מיוחדת למרחק (train_mesh.js / רכבת המשא): צורה אחת לכל סוג, גם כשיש כמה קרונות ממנו
+      // (farParts2 — מצב שני, למשל קרון משא בלי המכולה: train.js בוחר farId1 / farId2)
+      if (!farShapes.has(u.farParts)) farShapes.set(u.farParts, F.shape(u.farParts));
+      u.farId = u.farId1 = farShapes.get(u.farParts);
+      if (u.farParts2) u.farId2 = F.shape(u.farParts2);
+    } else if (plane) {
       const gear = u.gear || null, nav = grp.children.find((c) => c.isMesh && c !== body && c !== gear && c !== u.strobe) || null;
       u.farId = F.shape([{ g: body.geometry }, gear ? { g: gear.geometry } : null, nav ? { g: nav.geometry, glow: 4 } : null]);
       u.farHide = [body, gear, nav].filter(Boolean);
@@ -997,6 +1006,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     night = n;
     for (let i = 0; i < mats.length; i++) { const m = mats[i]; if (m.userData.glow) { m.emissiveIntensity = n ? 1.6 : 0.04; m.color.setHex(n ? 0x2a2418 : 0x0f161d); } }
     if (atlas) atlas.night(n);
+    if (wakes) wakes.night(n);
     if (marinaGlass) marinaGlass.material.emissiveIntensity = n ? 1.8 : 0.05;
   }
 
@@ -1051,6 +1061,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     },
     dispose() {
       if (wakes) wakes.dispose();
+      if (trains2) trains2.dispose();
       root.remove(group);
       group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       for (const m of mats) m.dispose();

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS, setLookProvider } from './geo.js';
 import { setL1Provider } from './look.js';
 import { makeShape, stations, loft, surf, meshField } from './body.js';
-import { buildWheel } from './mesh_wheel.js';
+import { buildWheel, calipers } from './mesh_wheel.js';
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, glassZones, frontDoor } from './trim.js';
@@ -277,6 +277,7 @@ function buildLevel(info, level) {
   const wx = dm.W / 2 - info.tw / 2 - 0.02 + (ds.pt || 0.3) * 0.02;
   const wheels = [];
   for (const [z, front] of [[info.zF, true], [info.zR, false]]) for (const sx of [-1, 1]) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
+  if (level === 0 && info.kind === 'car') calipers(B.detail, { ...info, xw: wx }, ds.rim || 'alloy');
   return {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsGeo(B.lights),
     glows, wheels, S, door: info.kind === 'car' ? frontDoor(S, info) : null,
@@ -357,7 +358,7 @@ export function buildGlow(glows, info) {
   if (info && info.kind !== 'boat') {
     const L = info.len, W = info.w;
     // צל מגע (ראשון — מתחת לאלומות): הרכב "יושב" על הכביש גם ב-low ובצל
-    for (const [cx, cy] of quad) { P.push(0, 0.022, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
+    for (const [cx, cy] of quad) { P.push(0, 0.03, 0); CR.push(cx, cy); G.push(0); SZ.push(1); CL.push(0, 0, 0); FL.push(3); DR.push(W * (info.form === 'bike' ? 0.42 : 0.62), L * 0.545, 0); }
     col.set('#fff0d8');
     const len = info.kind === 'car' ? 16 : 18;
     for (const sx of [-0.28, 0.28]) {

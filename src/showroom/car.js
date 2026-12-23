@@ -62,7 +62,7 @@ export function createCar(type, color, lod, env) {
   if (boat) grp.position.y = info.b.draft;
 
   const car = {
-    type, info, grp, paint, lightM, glowM, glassM, wheels, flame, door: 0, steer: 0, spin: 0,
+    type, info, grp, detail, glass, paint, lightM, glowM, glassM, wheels, flame, door: 0, steer: 0, spin: 0,
     tris() {
       let n = 0;
       grp.traverse((o) => {

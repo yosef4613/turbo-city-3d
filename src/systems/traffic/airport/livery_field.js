@@ -81,16 +81,27 @@ function fieldAt(q, u, a, co) {
 }
 
 /* ---- שורה באטלס הצי: ‏v מ-0.05- עד 1.05 (שוליים נגד התפר בשדרה) ---- */
+// ההיקף פרוס לא אחיד: הצדדים (שם החברה, הסמל, הפסים) מקבלים פי 1.5 שורות, הגג והבטן — פחות. rowV(v) → 0..1 בתוך השורה
+// (גם fleet_mesh.js ממפה דרכה); ROW_KNOTS — הקפלים (שם יש קודקודים ברשת)
 export const ROW_V0 = -0.05, ROW_V1 = 1.05;
-/** הפיקסלים (RGBA) של הפיוזלאז׳ בשורה: אותו ערך בכל פיקסל כמו field(q, x/(W-1), V0 + y/(H-1)·span) */
+export const ROW_KNOTS = [0.13, 0.38, 0.62, 0.87];
+export const VK = [ROW_V0, ...ROW_KNOTS, ROW_V1], VY = [0];
+const VW = [0.66, 1.5, 0.4667, 1.5, 0.66];
+VW.forEach((w, i) => VY.push(VY[i] + w * (VK[i + 1] - VK[i])));
+VY.forEach((y, i) => { VY[i] = y / VY[5]; });
+VY[5] = 1;
+const pw = (X, Y, x) => { let i = 0; while (i < X.length - 2 && x > X[i + 1]) i++; return Y[i] + ((x - X[i]) / (X[i + 1] - X[i])) * (Y[i + 1] - Y[i]); };
+export const rowV = (v) => pw(VK, VY, v);
+export const unrowV = (y) => pw(VY, VK, y);
+/** הפיקסלים (RGBA) של הפיוזלאז׳ בשורה: אותו ערך בכל פיקסל כמו field(q, x/(W-1), unrowV(y/(H-1))) */
 export function rowPixels(id, W, H) {
-  const [a, b] = String(id).split(':'), q = AIR[a].variants[Number(b) || 0], span = ROW_V1 - ROW_V0;
+  const [a, b] = String(id).split(':'), q = AIR[a].variants[Number(b) || 0];
   const out = new Uint8ClampedArray(W * H * 4), px = new Uint32Array(out.buffer), rgba = new Map();
   const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
   const pack = (h) => { const n = parseInt(h.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, l = n & 255; return little ? (255 << 24 | l << 16 | g << 8 | r) >>> 0 : (r << 24 | g << 16 | l << 8 | 255) >>> 0; };
   let last = null, lp = 0;
   for (let y = 0, k = 0; y < H; y++) {
-    const ang = TAU * mod(ROW_V0 + (y / (H - 1)) * span), co = Math.cos(ang);
+    const ang = TAU * mod(unrowV(y / (H - 1))), co = Math.cos(ang);
     for (let x = 0; x < W; x++) {
       const c = fieldAt(q, clamp(x / (W - 1), 0, 1), ang, co);
       if (c !== last) { last = c; lp = rgba.get(c); if (lp === undefined) rgba.set(c, (lp = pack(c))); }
