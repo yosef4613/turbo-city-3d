@@ -15,6 +15,7 @@ import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
 import { PORT } from '../../shared/portstate.js';
+import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחבה, חלונות הראווה, והמרפסת במדרון
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
@@ -775,7 +776,7 @@ export function buildLandmarks(world, env) {
     const ring = normRing(b.poly);
     const [cx, cz] = centroid(ring);
     const g = env.geo(cx, cz, 'walls');
-    const y0 = env.H(cx, cz);
+    const y0 = env.H(cx, cz), site = fuelSite(b.poly, env.H), yS = site.floor; // yS — רצפת החנות (במדרון גבוהה מהמשאבות)
     // חנות קטנה בצד אחד, חופה גדולה מעל המשאבות
     let A = ring[0], B = ring[1], D = ring[3];
     if (edgeLen(ring[0], ring[1]) < edgeLen(ring[1], ring[2])) { A = ring[1]; B = ring[2]; D = ring[0]; }
@@ -786,11 +787,11 @@ export function buildLandmarks(world, env) {
     // החנות: קופסת ויטרינות עם מסד (הקרקע משופעת), חזית מוארת לכביש, כרכוב צהוב וגגון
     const G = { g, y0, L: Lx, ang, P: (s, d) => [A[0] + ux * (Lx / 2 - s) + vx * (Lz + d), A[1] + uz * (Lx / 2 - s) + vz * (Lz + d)] }; // הצד של הכביש (מול A–B)
     const ss = -Lx * 0.32, sw = Lx * 0.15, d1 = -Lz * 0.1, d0 = -Lz * 0.9;
-    mass(G, ss - sw, ss + sw, d0, d1, y0, y0 + 4.2, WHITE, [K.STORE, b.id, 4.4, 0], { bay: 3, cap: '#F5B700', out: 0.3, ch: 0.9 });
-    bump(G, ss - sw, ss + sw, d0, d1, y0 - 1.6, y0, '#8F8A80', PL, { back: true, noTop: true });
-    pane(G, ss - sw + 0.5, ss + sw - 0.5, d1 + 0.05, y0 + 0.1, y0 + 3.1, '#8FB4C8', [K.CURTAIN, 6, 3, 20], 4);
-    { const F2 = { ...G, P: (s, d) => G.P(s, d + d1) }; canopy(F2, ss - sw, ss + sw, 1.8, y0 + 3.15, 0.25, '#C8312B', { pool: 8, cool: 1 }); }
-    gear(G, ss + 0.8, -Lz * 0.6, 2.4, 2, y0 + 4.7, 1.3, '#B5B1AA');
+    mass(G, ss - sw, ss + sw, d0, d1, yS, yS + 4.2, WHITE, PL, { bay: 3, cap: '#F5B700', out: 0.3, ch: 0.9 });
+    bump(G, ss - sw, ss + sw, d0, d1, Math.min(yS - 1.6, site.low - 0.6), yS, '#8F8A80', PL, { back: true, noTop: true });
+    pane(G, ss - sw + 0.5, ss + sw - 0.5, d1 + 0.05, yS + 0.1, yS + 3.1, '#8FB4C8', [K.CURTAIN, 6, 3, 20], 4);
+    { const F2 = { ...G, P: (s, d) => G.P(s, d + d1) }; canopy(F2, ss - sw, ss + sw, 1.8, yS + 3.15, 0.25, '#C8312B', { pool: 8, cool: 1 }); }
+    gear(G, ss + 0.8, -Lz * 0.6, 2.4, 2, yS + 4.7, 1.3, '#B5B1AA');
     // החופה: תקרה לבנה עם לוחות אור, מצח צהוב עם פס אדום זוהר, ושכבה עליונה מוגבהת
     const canX = A[0] + ux * Lx * 0.36 + vx * Lz * 0.5, canZ = A[1] + uz * Lx * 0.36 + vz * Lz * 0.5, cs = Lx * 0.14;
     const cw = Lx * 0.31, cd = Lz * 0.45, md = -Lz * 0.5;
@@ -803,18 +804,20 @@ export function buildLandmarks(world, env) {
     }
     for (const s of [-0.22, 0.22]) for (const t of [-0.25, 0.25]) {
       const x = canX + ux * Lx * s + vx * Lz * t, z = canZ + uz * Lx * s + vz * Lz * t;
-      g.cyl(x, y0 - 0.8, z, 0.25, 0.25, 5.9, 7, col('#D8DCDF'), PL, { noTop: true });
-      g.box(x, y0 - 0.8, z, 0.8, 0.8, 2.0, ang, col('#F5B700'), PL);
+      const yp = env.H(x, z);
+      g.cyl(x, yp - 0.8, z, 0.25, 0.25, y0 + 5.1 - yp + 0.8, 7, col('#D8DCDF'), PL, { noTop: true });
+      g.box(x, yp - 0.8, z, 0.8, 0.8, 2.0, ang, col('#F5B700'), PL);
     }
     for (const t of [-0.25, 0.25]) {
       const x = canX + vx * Lz * t, z = canZ + vz * Lz * t;
-      g.box(x, y0 - 0.6, z, 4.6, 1.3, 0.8, ang, col('#D8D2C4'), PL);
-      g.box(x, y0 + 0.2, z, 1.0, 0.6, 1.75, ang, col('#F1F1EE'), PL);
-      g.box(x, y0 + 1.5, z, 1.02, 0.62, 0.3, ang, col('#C8312B'), GLOWP);
+      const yp = env.H(x, z);
+      g.box(x, yp - 0.6, z, 4.6, 1.3, 0.8, ang, col('#D8D2C4'), PL);
+      g.box(x, yp + 0.2, z, 1.0, 0.6, 1.75, ang, col('#F1F1EE'), PL);
+      g.box(x, yp + 1.5, z, 1.02, 0.62, 0.3, ang, col('#C8312B'), GLOWP);
     }
     // עמוד מחירים עם המותג
-    const px = A[0] + vx * 1.5, pz = A[1] + vz * 1.5;
-    g.box(px, y0, pz, 0.5, 0.5, 7, ang, col('#4A4F55'), [K.PLAIN, 0, 3, 0]);
+    const px = A[0] + vx * 1.5, pz = A[1] + vz * 1.5, yq = env.H(px, pz);
+    g.box(px, yq, pz, 0.5, 0.5, 7, ang, col('#4A4F55'), [K.PLAIN, 0, 3, 0]);
     const tex = tt('', { w: 256, h: 512, draw: (x2, w, h) => {
       x2.fillStyle = '#0f3a5a'; x2.fillRect(0, 0, w, h);
       if (!env.brands.drawBrand(x2, 'fuel', 'logo', 12, 12, w - 24, 200, 'contain')) { x2.fillStyle = '#F5B700'; x2.fillRect(12, 12, w - 24, 200); }
@@ -822,11 +825,12 @@ export function buildLandmarks(world, env) {
       x2.font = `700 40px ${FONT}`; x2.fillStyle = '#F3F7FA'; x2.direction = 'ltr';
       x2.fillText('95   7.29', w / 2, 350); x2.fillText('98   8.11', w / 2, 410); x2.fillText('D    7.64', w / 2, 470);
     } });
-    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px - vx * 0.3, y0 + 5.0, pz - vz * 0.3, Math.atan2(-vx, -vz), SIGN_EM);
-    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, y0 + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
+    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px - vx * 0.3, yq + 5.0, pz - vz * 0.3, Math.atan2(-vx, -vz), SIGN_EM);
+    board.add(cellOf(tex), new THREE.PlaneGeometry(2.0, 4.0), px + vx * 0.3, yq + 5.0, pz + vz * 0.3, Math.atan2(vx, vz), SIGN_EM);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2, id: b.id, y0, y1: y0 + 4.2 }, null);
+    env.addCollider({ minX: shopX - 4, maxX: shopX + 4, minZ: shopZ - 4, maxZ: shopZ + 4, h: 4.2 + yS - y0, id: b.id, y0, y1: yS + 4.2 }, null);
+    buildFuelSite(env, site, board, b.id);
     void minX; void maxX; void minZ; void maxZ;
   }
 
