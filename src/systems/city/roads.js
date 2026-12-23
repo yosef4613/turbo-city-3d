@@ -5,6 +5,7 @@ import { col, hash1 } from './geo.js';
 import { K } from './materials.js';
 import earcut from 'earcut';
 import { isWater as terrainWater } from '../../shared/terrain.js';
+import { TB } from '../../shared/bigbridges.js';
 
 export const ROAD_LIFT = 0.1;     // הכביש מעל הקרקע
 export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
@@ -401,6 +402,8 @@ export function prepareRoads(world, env) {
       const dy = env.deckY(q, s);
       return { s, x: p[0], z: p[1], tx, tz, deck: dy };
     });
+    // (r4-bridges) גשר המגדלים: הקטע שבין הצירים לא נבנה כאן (gap) — הכנפיים הן רשת נעה (bigbridges/tower)
+    if (q.e.bridgeType === 'bascule') for (const p of q.samples) { if (p.z > TB.hingeN - 0.05 && p.z < TB.hingeS - 0.05) p.gap = true; else if (p.z > TB.hingeN - TB.pier - 0.05 && p.z < TB.hingeS + TB.pier - 0.05) p.tower = true; }
   }
   // חיבורים חלקים (2 קשתות באותו רוחב): כיוון משותף בנקודת החיבור
   for (const j of J) {
@@ -511,6 +514,7 @@ export function prepareRoads(world, env) {
       for (let k = 0; k < n; k++) {
         const s = a.s + ((b.s - a.s) * k) / n, t = k / n;
         dense.push({ s, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, tx: a.tx, tz: a.tz, deck: k ? env.deckY(q, s) : a.deck });
+        if (a.gap) dense[dense.length - 1].gap = true;
       }
     }
     { const e = q.draw[D1]; dense.push({ s: e.s, x: e.x, z: e.z, tx: e.tx, tz: e.tz, deck: e.deck }); }
@@ -617,7 +621,8 @@ export function buildRoads(net, env) {
   for (const q of E) {
     if (!q.draw || q.draw.length < 2) continue;
     q._inA = mouth(J[q.e.a]) ? 1 : 0; q._inB = mouth(J[q.e.b]) ? 1 : 0;
-    const mid = q.draw[q.draw.length >> 1];
+    let mid = q.draw[q.draw.length >> 1];
+    if (q.e.bridgeType === 'bascule') mid = { x: 1010, z: TB.zc - 30 }; // (r4-bridges) באריח הנמל השכן — בלי אריח חדש (שתי קריאות ציור) רק לגשר
     const gg = env.geo(mid.x, mid.z, 'ground');
     const mg = env.geo(mid.x, mid.z, 'marks');
     const wg = env.geo(mid.x, mid.z, 'walls');
@@ -634,7 +639,7 @@ export function buildRoads(net, env) {
     else junction(j, E, gg, mg, env, signalHeads, ctx);
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
-  for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  for (const q of E) if (q._wg && !q.struct && !q.e.beach /* סמטאות אי הדקל: חוף ומזחים (r4-island) */ && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
   // (r4-gfx-streets) משולשי המדרכה ליד עצים ומעברי חצייה נשמרים (WK) — לגומות ולהנמכות (street/marks.js)
   ctx.WK = net.WK = new FootGrid(8);
   const want = new Set(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);
@@ -966,6 +971,9 @@ function emitMarks(ctx) {
 
 // (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_paint.js):
 // גרניט במרכז ובשדה התעופה, אבן משתלבת בפרברים, גלים בטיילת ובמרינה, אבן ירושלמית בעיר העתיקה
+// שפה כחולה-לבנה (חניה מוסדרת) בצד הזה של הכביש — גם למכוניות החונות (street/parked.js)
+const PAINTED = new Set(['downtown', 'suburbs', 'marina']);
+export const blueCurb = (q, side) => (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist) && q.e.id % 3 !== 0 && hash1(q.e.id * 7 + side) < 0.6;
 const LANES = { highway: 6, avenue: 4, street: 2, lane: 2 };
 function paveStyle(q) {
   if (q.dist === 'oldtown') return 4;
@@ -993,6 +1001,7 @@ function ribbon(q, g, env, ctx) {
   const own = { e: q.e.id };
   for (let i = 0; i + 1 < rows.length; i++) {
     const a = rows[i], b = rows[i + 1];
+    if (a.p.gap) continue;
     // u = אורך (מ'), v = רוחב (מ' מהשול השמאלי) — לפסי הצמיגים
     const A = [a.L[0], a.yL, a.L[1]], Bq = [b.L[0], b.yL, b.L[1]], Cq = [b.R[0], b.yR, b.R[1]], D = [a.R[0], a.yR, a.R[1]];
     if (a.p.crown || b.p.crown) {
@@ -1010,16 +1019,17 @@ function ribbon(q, g, env, ctx) {
   if (sw > 0) {
     const surf = q.alley ? K.STONE : (q.dist === 'oldtown' ? K.STONE : K.PAVERS);
     const sc = surf === K.STONE ? C.stone : C.pavers;
-    const paint = (q.e.cls === 'street' || q.e.cls === 'avenue') && (q.dist === 'downtown' || q.dist === 'suburbs' || q.dist === 'marina') ? 1 + (q.e.id % 3 === 0 ? 0 : 1) : 0;
+    const paint = (q.e.cls === 'street' || q.e.cls === 'avenue') && PAINTED.has(q.dist);
     for (const side of [-1, 1]) {
       for (let i = 0; i + 1 < rows.length; i++) {
         const a = rows[i], b = rows[i + 1];
+        if (a.p.gap) continue;
         const ia = side > 0 ? a.R : a.L, ib = side > 0 ? b.R : b.L;
         const yia = side > 0 ? a.yR : a.yL, yib = side > 0 ? b.yR : b.yL;
         const oa = [ia[0] + a.rx * sw * side, ia[1] + a.rz * sw * side], ob = [ib[0] + b.rx * sw * side, ib[1] + b.rz * sw * side];
         // אבן שפה (הדופן) — צבועה לפעמים
         // (r4-gfx-streets: רציף ולא אקראי) אדום-לבן ליד הצמתים, כחול-לבן (חניה) באמצע חלק מהרחובות
-        const cp = !paint ? 0 : i < 2 || i > rows.length - 4 ? 1 : paint > 1 && hash1(q.e.id * 7 + side) < 0.6 ? 2 : 0;
+        const cp = !paint ? 0 : i < 2 || i > rows.length - 4 ? 1 : blueCurb(q, side) ? 2 : 0;
         // השפה החיצונית: ביבשה — לא שוקעת בקרקע; על הסיפון — בגובה הפנימית (ובקצה שמתחבר ליבשה — עוברת בהדרגה לכלל של היבשה)
         const gy = (r, P, y) => {
           const land = Math.max(y, env.H(P[0], P[1]) + ROAD_LIFT);
@@ -1113,6 +1123,7 @@ function line(q, g, env, off, w, dash, gap, colr) {
   };
   const quadSeg = (a, b, sa, sb) => {
     // a,b — דגימות; sa,sb — מרחקים בתוך הקטע (לחתיכת מקף)
+    if (a.gap) return;
     edgeY(a); edgeY(b);
     const span = b.s - a.s || 1;
     const ta = (sa - a.s) / span, tb = (sb - a.s) / span, fc = fOf(off);

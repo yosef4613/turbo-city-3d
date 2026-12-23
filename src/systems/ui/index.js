@@ -39,7 +39,7 @@ export default function create() {
   const listeners = [];
   const st = {
     gps: null, missionTarget: null, gpsCheck: 0, district: null, weather: 'clear', mapPause: false, mapFromPause: false,
-    chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), messages: [],
+    chars: [], charIdx: new Map(), stations: new Map(), chapters: [], lineKinds: new Map(), lineNames: new Map(), messages: [],
     call: null, subId: null, subTimer: null, k: 1, fps: { n: 0, t: 0, v: 0 }, upTap: 0, objective: null, domAge: 1, built: false,
     lastMode: 'play', hudMode: 'on', notifHold: [], perf: { avg: 0, max: 0 }, storyNext: null,
     extPrompt: null, // ui.prompt של מערכת אחרת (דלת הבית, הטרמינל) — גובר על ההנחיה של תפריט המקום (places.js)
@@ -229,14 +229,14 @@ export default function create() {
       // שורה של יוסף בלי שיחה פתוחה — ממשיכה את השיחה האחרונה (זאב...), לא "לקוח" (R5-12)
       const recentRec = st.lastCaller && performance.now() - st.lastCaller.t < 30000 ? st.lastCaller : null;
       const recent = recentRec ? recentRec.c : null;
-      const caller = c && c.id !== 'yosef' ? c : recent || resolveChar('client');
+      const caller = c && c.id !== 'yosef' ? c : !c && who && who !== 'client' ? { ...resolveChar('client'), name: String(who), short: String(who) } : recent || resolveChar('client');
       // ברכב בתנועה — דיבורית (כרטיס קטן; הטקסט בכתובית) כדי לא לכסות את מד המהירות ואת הכביש. ברכב עומד — בטלפון,
       // ואם מתחילים לנסוע באמצע השיחה היא עוברת לדיבורית (callToHands)
       const inCar = !!safe('player', 'vehicle') && !!p && Math.abs(p.kmh || 0) > 5;
       // הפתיחה: השיחה הראשונה של זאב בדיבורית, יוסף כבר הולך. והמשך של אותה שיחה (שורה שהגיעה אחרי הפסקה) — באותו מצב כמו קודם
       const same = recentRec && (!c || c.id === 'yosef' || c.id === recentRec.c.id);
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
-      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
+      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה'); }
     } else if (!st.call.caller || (st.call.caller.id === 'client' && c && c.id !== 'yosef')) st.call.caller = c;
@@ -260,6 +260,7 @@ export default function create() {
   function setHudMode(m) {
     st.hudMode = m;
     root.dataset.hud = m === 'on' ? '' : m;
+    if (m === 'on' && hud) hud.pumpToasts();
   }
   function onMode(e) {
     // מעבר בין תפריט / סרט / משחק: מקש שנלחץ בתפריט (או שה-keyup שלו הלך לאיבוד) לא נשאר "לחוץ" במשחק (R5-01)
@@ -493,8 +494,14 @@ export default function create() {
       const m = /^([^:]{1,24}):\s*(.+)$/.exec(t);
       if (m) hud.setTicker(m[2], m[1]); else hud.setTicker(t, null);
     });
+    const lineNames = st.lineNames;
+    // w68-scene: סצנה מבוימת — פסים שחורים וכתוביות, בלי שעונים ומפה; בסוף חוזר
+    const sceneHud = (on) => { if (on ? st.hudMode === 'on' : st.hudMode === 'cine' && safe('core', 'mode') === 'play') setHudMode(on ? 'cine' : 'on'); };
+    on('scene:cine', (e) => { sceneHud(!!(e && e.on)); if (e && e.on) callToHands(); });
+    on('core:system-fallback', (e) => { if (e && e.id === 'missions') sceneHud(false); }); // המשימות נפלו באמצע סצנה
     on('audio:voice-start', (e) => {
       const kind = (e.lineId && st.lineKinds.get(e.lineId)) || e.kind || null;
+      if (e.lineId && lineNames.has(e.lineId)) e = { ...e, who: lineNames.get(e.lineId) }; // שם הדובר מהשורה עצמה
       const ms = Math.round((e.duration || 3) * 1000);
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
@@ -526,6 +533,7 @@ export default function create() {
     const endMission = () => { if (help) help.missionEnded(); st.objective = null; objFallback(); st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
     on('mission:completed', (e) => {
       endMission();
+      if (e && e.quiet) return; // הסיפור ממשיך ישר למשימה הבאה — בלי שלט באמצע (missions/flow.js, chain)
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
     });
@@ -609,6 +617,8 @@ export default function create() {
     markers: () => [...markers.entries()].map(([id, m]) => ({ id, ...m })),
     setGps(t) { return setGps(t, { mission: !(t && t.kind === 'user'), user: !!(t && t.kind === 'user'), label: t && t.label }); },
     phoneMessage(from, text, opts = {}) { if (phone) phoneMessage(from, text, opts); },
+    // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
+    lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     openPhone(app) {
       if (!phone || menus.isOpen) return false;
       if (fullmap.isOpen) closeMap();
@@ -668,7 +678,7 @@ export default function create() {
       for (const [k, v] of Object.entries(PAL)) pal[k] = pt['ui-map-' + v];
       U = {
         ctx, tok, pal, rootEl: root, objective: () => st.objective, map: null, gpsEngine: null, test: !!ctx.test, params: ctx.params, nitroOn: false,
-        busy: () => busy(), api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
+        busy: () => busy(), cine: () => st.hudMode === 'cine', api: safe, emit: (t, p) => ctx.emit(t, p), settings: (k) => ctx.settings.get(k),
         time, chars: () => st.chars, char: resolveChar, chapters: () => st.chapters, stations: stationList,
         playerPose: pose, district: (x, z) => safe('world', 'district', x, z),
         poi: (id) => safe('world', 'poi', id), nearestPoi(x, z, re) {
@@ -868,7 +878,7 @@ export default function create() {
       messages: st.messages.length,
       unread: st.messages.filter((m) => !m.read && !m.me).length,
       call: st.call ? (st.call.hands ? 'handsfree' : 'phone') : null,
-      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home'), sky: U.map.pois.some((q) => q.id === 'sky_tower'), cable: !!U.map.cable, cablePois: U.map.pois.filter((q) => /^cablecar_/.test(q.id)).length } : null,
+      map: U && U.map ? { ok: U.map.ok, cells: U.map.cells.size, ms: U.map.buildMs || 0, home: U.map.pois.some((q) => q.id === 'player_home'), sky: U.map.pois.some((q) => q.id === 'sky_tower'), shul: U.map.pois.some((q) => q.id === 'great_synagogue'), cable: !!U.map.cable, cablePois: U.map.pois.filter((q) => /^cablecar_/.test(q.id)).length } : null,
       help: help ? help.snapshot() : null,
       ...(hud ? hud.snapshot() : {}),
     }),

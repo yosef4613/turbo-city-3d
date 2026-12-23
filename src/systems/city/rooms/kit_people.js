@@ -3,12 +3,12 @@
 // ובין המבנים, ודמויות נוספות באותו מראה חולקות גאומטריה (שלד משלהן). נבנות מדורג, ומונפשות רק כשהחדר שלהן נראה.
 //
 // הגדרת דמות: { id, role, at: {x, z, yaw, sit?, lie?, y?} או [x, z, yaw], room, storey, do: 'stand'|'sit'|'type'|'talk'|'lie'|'point'|'watch',
-//   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
+//   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), char ('shmuel' — דמות סיפור מ-npc_looks.json), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
 import * as THREE from 'three';
 import * as SkelUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { occludable } from '../../../shared/interior_cam.js';
 
-let LIB = null, MAT = null;
+let LIB = null, MAT = null, LOOKS = null;
 const CACHE = new Map(); // מראה → הדמות המקורית (לא מוצגת; משכפלים ממנה)
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const rng = (s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -44,21 +44,36 @@ function lookOf(role, v) {
     outfit: d.outfit, accessories: [...d.accessories, ...(d.accessories.includes('police_cap') ? [] : ['kippah'])], anim: { posture: age > 60 ? 0.35 : 0.05, energy: kid ? 0.9 : 0.3 + r() * 0.4, gesture: kid ? 'lively' : pick(r, ['calm', 'calm', 'storyteller']) },
   };
 }
-async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+async function lib() { if (!LIB) { const [b, a] = await Promise.all([import('../../player/npc/build.js'), import('../../player/npc/anim.js')]); LIB = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, faceRig: b.faceRig, makeHumanMaterial: b.makeHumanMaterial }; MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.fog = false; MAT.name = 'rooms-people'; occludable(MAT); } return LIB; }
+const keyOf = (d) => (d.look ? 'look:' + (d.look.id || d.id) : d.char ? 'look:' + d.char : (d.role || 'visitor') + ':' + (d.v ?? 0));
+// חומר הדמויות (player/human_mat.js) לכל מראה: מפת הפנים שלו, אור מילוי קבוע של פנים, וההסתרה מול המצלמה
+const FILL_IN = { value: 0.1 };
+function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_IN); if (face) m.map = face; m.fog = false; return occludable(m, true); }
+// הדמות המקורית של מראה (נבנית פעם אחת)
+async function source(ctx, d) {
+  if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
+  const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
+  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; } CACHE.set(key, src); }
+  return src;
+}
+/** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
+export async function warmLooks(ctx, defs, pause) { for (const d of defs) { await source(ctx, d); await pause(); } }
 // דמות חדשה על אותה גאומטריה: שלד חדש, אותן רשתות
 function instance(src) {
   const root = SkelUtils.clone(src.root), bones = {}, lods = []; let skeleton = null;
   root.traverse((o) => { if (o.isBone) bones[o.name] = o; else if (o.isSkinnedMesh) { lods.push(o); o.castShadow = o.receiveShadow = false; o.userData.shadow = false; } });
   skeleton = lods[0].skeleton; for (const l of lods) l.skeleton = skeleton;
+  const base = { root, bones, skeleton, lods, height: src.height, scale: src.scale, build: src.build, points: src.points, props: {}, setLod(i) { i = Math.min(i, lods.length - 1); lods.forEach((l, n) => { l.visible = n === i; }); } };
+  if (src.single) { const rig = LIB.faceRig(bones); rig.setShade(0); return Object.assign(base, rig, { setShade() {} }); } // הצל מתחת לרגליים: blobs של הערכה
   const X = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), rest = bones.jaw.quaternion.clone(), cl = (v) => Math.max(0, Math.min(1, v));
-  return { root, bones, skeleton, lods, height: src.height, scale: src.scale, build: src.build, points: src.points, props: {}, setLod(i) { i = Math.min(i, lods.length - 1); lods.forEach((l, n) => { l.visible = n === i; }); }, setMouth(v) { bones.jaw.quaternion.copy(rest).multiply(q.setFromAxisAngle(X, 0.13 * cl(v))); }, setBlink(v) { const a = -1.05 * cl(v); bones.lidL.rotation.set(a, 0, 0); bones.lidR.rotation.set(a, 0, 0); } };
+  return Object.assign(base, { setMouth(v) { bones.jaw.quaternion.copy(rest).multiply(q.setFromAxisAngle(X, 0.13 * cl(v))); }, setBlink(v) { const a = -1.05 * cl(v); bones.lidL.rotation.set(a, 0, 0); bones.lidR.rotation.set(a, 0, 0); } });
 }
 const wrap = (a) => { a %= 6.28318530718; return a > Math.PI ? a - 6.28318530718 : a < -Math.PI ? a + 6.28318530718 : a; };
 
 // צל מגע רך מתחת לדמות (שקיפות לפי קודקוד — בלי טקסטורה)
 function blobGeo() { const g = new THREE.CircleGeometry(0.46, 18).rotateX(-Math.PI / 2), n = g.attributes.position.count, c = new Float32Array(n * 4); c[3] = 1; g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g; }
 
-export function createPeople({ plan, groups, layer, nav, walker, quality, extraMeshes }) {
+export function createPeople({ ctx, plan, groups, layer, nav, walker, quality, extraMeshes }) {
   const rand = rng(plan.storeys.length * 101 + 7); // זרם משלנו — לא נוגעים באקראיות של המשחק
   const list = [], S1 = 1 / 60, blobs = new THREE.InstancedMesh(blobGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), 48);
   blobs.name = 'rooms-blobs'; blobs.frustumCulled = false; blobs.count = 0; blobs.renderOrder = 1; blobs.material.fog = false; blobs.layers.set(layer); extraMeshes.push(blobs);
@@ -66,13 +81,18 @@ export function createPeople({ plan, groups, layer, nav, walker, quality, extraM
   function norm(d) { const a = Array.isArray(d.at) ? { x: d.at[0], z: d.at[1], yaw: d.at[2] || 0 } : d.at || (d.roam && toP(d.roam[0])); const room = d.room || null, si = d.storey ?? (room && plan.roomOf.get(room) ? plan.roomOf.get(room).storey.i : 0); return { d, at: a, si, room }; }
   const toP = (q) => (Array.isArray(q) ? { x: q[0], z: q[1], yaw: q[2], do: q[3] } : q);
   async function make(d) {
-    const L = await lib(), n = norm(d), v = d.v ?? 0, key = d.look ? 'look:' + (d.look.id || d.id) : (d.role || 'visitor') + ':' + v;
-    let src = CACHE.get(key);
-    if (!src) { const look = d.look || lookOf(d.role || 'visitor', v); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; for (const m of src.lods) { m.geometry.clearGroups(); m.material = MAT; m.frustumCulled = false; } CACHE.set(key, src); }
+    const L = await lib(), src = await source(ctx, d), n = norm(d), v = d.v ?? 0, key = keyOf(d);
     const b = instance(src), an = src.look.anim || {}, anim = L.createNpcAnim(b, { seed: 31 + list.length * 7 + v, posture: an.posture || 0, energy: an.energy ?? 0.4, gesture: an.gesture || 'calm' });
     const holder = new THREE.Group(); holder.name = 'room-person-' + (d.id || key); holder.add(b.root); holder.rotation.order = 'YXZ';
     holder.traverse((o) => o.layers.set(layer)); b.setLod(1);
     const P = { d, id: d.id || key + '#' + list.length, role: d.role, b, anim, holder, x: n.at.x, z: n.at.z, y: 0, yaw: n.at.yaw || 0, si: n.si, room: n.room, path: null, pi: 0, wait: 1 + rand() * 3, ri: 0, acc: 0, tick: list.length, lod: 1, vis: false, state: '', hidden: false, talkT: 0 };
+    // שליטה למשימות: P.go(at, speed) → Promise · P.sit(at) · P.stand(at?) · P.lieOn(at) · P.talk(on) · P.look({x, z}|null) · P.wave/point(on) · P.gesture('thanks'|'watch'|'brace', sec) · P.give(obj) · P.remove()
+    Object.assign(P, {
+      go: (to, sp) => { P.hold = true; return new Promise((r) => { if (!api.go(P, to, r, sp)) r(false); }); }, sit: (a) => { P.hold = true; api.place(P, a, 'sit'); }, stand: (a) => { P.hold = true; api.place(P, a || { x: P.x, z: P.z, yaw: P.yaw }, 'stand'); }, lieOn: (a) => { P.hold = true; api.place(P, { ...a, lie: true }, 'lie'); },
+      talk: (on = true) => { P.anim.talk(on); P.talkT = on ? 1e6 : 0; }, look: (q) => { P.faceT = q || null; P.lookT = q || null; }, wave: (on = true) => P.anim.wave(on), point: (on = true) => P.anim.point(on), gesture: (k, sec) => P.anim.gesture(k, sec),
+      // חפץ ביד ימין (Object3D, מידות במטרים); give(null) — מוריד ומחזיר אותו
+      give: (o) => { const h = b.bones.handR || b.bones.lowerArmR || b.bones.forearmR; const was = P.item; if (was) was.removeFromParent(); P.item = o || null; if (o && h) { o.traverse((q) => { q.layers.set(layer); if (q.isMesh) q.castShadow = q.receiveShadow = false; }); o.position.set(0, -0.12, -0.03); h.add(o); } return was || null; }, remove: () => api.remove(P),
+    });
     settle(P, n.at, d.do); groups[P.si].add(holder); list.push(P); return P;
   }
   function settle(P, at, act) {
@@ -104,15 +124,15 @@ export function createPeople({ plan, groups, layer, nav, walker, quality, extraM
         } else if (P.d.roam && !P.talkT && !P.hold && (P.wait -= dt) <= 0) { P.ri = (P.ri + 1) % P.d.roam.length; if (!api.go(P, P.d.roam[P.ri])) P.wait = 5; }
         else if (P.faceT && P.state !== 'sit' && !P.lie) { const w = Math.atan2(P.faceT.x - P.x, -(P.faceT.z - P.z)); P.yaw += wrap(w - P.yaw) * Math.min(1, dt * 5); }
         // מבט אל יוסף כשהוא קרוב
-        if (P.vis && !P.lie && !P.path) { if (d < 3.2) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(me.x - P.x, -(me.z - P.z)) - P.yaw))), 0); else P.anim.setLook(0, P.act === 'type' ? -0.25 : 0); }
+        if (P.vis && !P.lie && !P.path) { if (P.lookT) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(P.lookT.x - P.x, -(P.lookT.z - P.z)) - P.yaw))), 0); else if (d < 3.2) P.anim.setLook(Math.max(-1, Math.min(1, -wrap(Math.atan2(me.x - P.x, -(me.z - P.z)) - P.yaw))), 0); else P.anim.setLook(0, P.act === 'type' ? -0.25 : 0); }
         if (P.talkT && P.talkT < 90 && (P.talkT -= dt) <= 0) { P.talkT = 0; P.anim.talk(P.act === 'talk'); P.faceT = null; }
         P.acc += dt; const every = d < 9 ? 1 : d < 18 ? 2 : 4; if (P.vis && ++P.tick % every === 0) { P.anim.update(Math.min(0.1, P.acc)); P.acc = 0; P.dirty = true; } else if (!P.vis) P.acc = 0;
       }
     },
-    frame(me) {
+    frame(me, cam) {
       let n = 0;
       for (const P of list) {
-        P.holder.visible = P.vis; if (!P.vis) continue;
+        P.holder.visible = P.vis; if (!P.vis) continue; if (cam && !P.lie && P.dist < 4 && Math.abs(cam.y - me.y - 1.2) < 1.6 && Math.hypot(cam.x - P.x, cam.z - P.z) < 0.5) { P.holder.visible = false; continue; } // צמוד לעדשה — לא ממלאים את המסך בפנים
         const lod = P.dist < (quality === 'low' ? 5 : 9) ? 0 : 1; if (lod !== P.lod) { P.lod = lod; P.b.setLod(lod); P.dirty = true; }
         const gy = P.path || P.lie ? 0 : 0; P.holder.position.set(P.x, P.y + (P.lie ? 0.1 : 0) + gy, P.z); P.holder.rotation.set(P.lie ? Math.PI / 2 : 0, -P.yaw, 0); if (P.dirty) { P.anim.apply(); P.dirty = false; }
         if (!P.lie && n < 46) { M4.makeTranslation(P.x, plan.storeys[P.si].y + 0.02, P.z); blobs.setMatrixAt(n++, M4); }

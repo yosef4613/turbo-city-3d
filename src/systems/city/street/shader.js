@@ -253,9 +253,11 @@ if (fKind == 14.0) {
     // אבני הקשת: בלוקים מסותתים סביב הפתח
     float an = y < yc ? y / 0.42 : (atan(y - yc, abs(xm)) * R + yc) / 0.42;
     float vou = (1.0 - smoothstep(0.30 - ax, 0.30 + ax, d)) * (1.0 - open);
-    vec2 st = vec2(f.x * bw / 0.85, y / 0.44); st.x += floor(st.y) * 0.5;
-    float jn = 1.0 - bmask(fract(st), vec2(0.03), vec2(0.97), vec2(ax / 0.85, ay / 0.44));
-    vec3 wallS = base * (0.88 + 0.2 * h21(floor(st) + seed)) * (1.0 - 0.25 * jn * (1.0 - far));
+    vec2 st = vec2(f.x * bw / 0.56, y / 0.31); st.x += floor(st.y) * 0.37;   // (r4-gfx-buildings) אותה מידת אבן כמו בקומות שמעל
+    float jn = 1.0 - bmask(fract(st), vec2(0.03), vec2(0.97), vec2(ax / 0.56, ay / 0.31));
+    float sv = h21(floor(st) + seed), sy = fract(st.y);
+    vec3 wallS = base * (0.84 + 0.26 * sv) * mix(vec3(1.03, 0.98, 0.90), vec3(0.95, 0.97, 1.02), fract(sv * 7.7)) * (1.0 - 0.25 * jn * (1.0 - far));
+    wallS *= 1.0 + (0.10 * smoothstep(0.78, 0.95, sy) - 0.16 * (1.0 - smoothstep(0.05, 0.24, sy))) * (1.0 - smoothstep(0.25, 0.6, ay / 0.31));
     base = mix(wallS, base * (1.10 + 0.12 * h21(vec2(floor(an), col))) * (1.0 - 0.3 * step(0.93, fract(an)) * (1.0 - far)), vou);
     base *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.10, abs(d - 0.0))) * (1.0 - open);
     base *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 1.2, y));
@@ -339,6 +341,8 @@ if (fKind == 15.0) {
 }
 `;
 export const STORE_END = /* glsl */`
+if (fKind == 33.0) { glass = 0.24; rough = 0.34; }          // צבע רכב: ברק השמיים מעל הצבע
+if (fKind == 34.0) { glass = 0.42; rough = 0.10; }          // שמשה של רכב חונה
 if (fKind == 14.0) { glass = gS; rough = mix(rough, 0.08, gS); }
 emis += sEmis;
 `;

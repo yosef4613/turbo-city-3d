@@ -15,8 +15,10 @@ import { loadLogos, setBrands } from '../inside/labels.js';
 import { nightFactor } from '../inside/material.js';
 import { createWalker } from '../inside/walker.js';
 import { crowdSteps } from '../inside/crowd.js';
+import { primePeople } from '../airport/terminal/people.js';
 import { createDoors } from '../inside/doors.js';
-import { CATALOG } from '../inside/catalog.js';
+import { CATALOG, restItems } from '../inside/catalog.js';
+import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { skyColors } from '../airport/terminal/outside.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled } from '../../../core/interior_loader.js';
@@ -26,6 +28,8 @@ import { ACTIONS } from '../../../core/input.js';
 
 export const MALL_LAYER = 8;
 // שם המקש מתוך ACTIONS (כמו במשחק הקודם: F — מקום/דלת/פעולה, E — רכב); KeyF → "F"
+// השלטים שרואים מהאטריום בכניסה; הגלריה, הכלבו, הסופר ופנים החנויות — מצוירים שנייה אחרי הכניסה
+const EARLY = /^(welcome|banner|p-|exit|upstairs|directory|foodcourt|food-|shop-|juice|pretzel|dept$|super$)/;
 const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
 const KF = keyOf('action');
 const WARM = new THREE.Color(1, 0.9, 0.78);
@@ -93,7 +97,7 @@ export function withMall(lm, { world, env, ctx }) {
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     T.walker.place(P.door.x, 2.4, Math.PI);
-    T.view = createInteriorView(ctx, {
+    T.view = createInteriorView(ctx, { noShade: true,
       toWorld: (x, y, z, out) => { const w = P.toWorld(x, z); return out.set(w.x, P.G + y, w.z); },
       // כיוון מקומי → עולם (הקניון מסובב: הצירים u, v)
       heading: (yaw) => { const lx = Math.sin(yaw), lz = -Math.cos(yaw); return Math.atan2(lx * P.u[0] + lz * P.v[0], -(lx * P.u[1] + lz * P.v[1])); },
@@ -127,9 +131,10 @@ export function withMall(lm, { world, env, ctx }) {
   function* build(S) {
     const tA = performance.now(), ms = {}, logos = loadLogos();
     yield S.CLOSE;
+    const crowdO = { quality: call('render', 'quality') === 'low' ? 'low' : 'high', pool: POOL, eager: 3 }; primePeople(S, crowdO); // ב-Worker, במקביל לגאומטריה
     S.label('סמלים'); yield logos; yield 0.1;
     S.label('גאומטריה, אור ושלטים');
-    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], cap: 150000 }, (K) => buildMall(K, P), S);
+    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], early: EARLY, cap: 150000 }, (K) => buildMall(K, P), S);
     Object.assign(ms, C.ms); yield 0.55;
     S.label('הרכבה');
     const M = insideMats(), group = new THREE.Group();
@@ -150,14 +155,14 @@ export function withMall(lm, { world, env, ctx }) {
     const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: HALL }, { y: Y2, bounds: HALL, areas }], ramps: ESCALATORS });
     yield 0.6;
     S.label('דמויות');
-    const tP = performance.now(), q = call('render', 'quality');
-    const people = yield* crowdSteps(S, group, C.K.spots, { quality: q === 'low' ? 'low' : 'high', layer: MALL_LAYER, pool: POOL, workerRole: 'seller' });
+    const tP = performance.now();
+    const people = yield* crowdSteps(S, group, keepSeats(C.K.spots), { ...crowdO, layer: MALL_LAYER, workerRole: 'seller' });
     ms.people = Math.round(performance.now() - tP); yield 0.75;
     group.traverse((obj) => { obj.layers.set(MALL_LAYER); if (obj.isMesh || obj.isPoints) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     bagMesh.traverse((o) => o.layers.set(MALL_LAYER)); // השקית ביד — מחוץ לקבוצה המסובבת (במרחב העולם)
     group.updateMatrixWorld(true); yield;
     S.label('כרטיס');
-    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx);
+    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx, tx === C.signs ? { until: C.labels.until } : undefined);
     yield 0.9;
     yield* S.warm(group, { layer: MALL_LAYER });
     ms.total = Math.round(performance.now() - tA);
@@ -229,6 +234,15 @@ export function withMall(lm, { world, env, ctx }) {
     if (text) toast(text, 'clock');
   }
   const brandColor = { books: '#3c0812', antenna: '#032a6b', brand: '#25083f', sole: '#f39a1e', eyes: '#04214f', fishing: '#35b2e8', post: '#a31f1f', bay: '#1a4785', vine: '#07582c', flowers: '#ef6b98', haircut: '#e8473e', cellar: '#5a1a2e', table: '#490f0e', cafe: '#d99a4e', icecream: '#f4c7a0', dept: '#f5c518', shibolet: '#f2b705' };
+  // חנות לבוש ומספרה (player/wardrobe.js): מה שקונים נראה על יוסף, והמצלמה מראה אותו מלפנים
+  function wearMenu(id, name, cat) {
+    const W = (api('player') || {}).wardrobe, E = CATALOG[cat]; if (!W) return shopMenu(id, name, E.items);
+    const rest = restItems(E), H = { W, toast, open: (m) => openMenu(id, () => m), buy: (n, p) => buy(id, n, p, brandColor[id]), after: (x, done) => {
+      if (E.service) { sitNear('service', 14); skip(E.service, `${x.name} — נראה מצוין! (עברו ${E.service} דקות)`); }
+      Promise.resolve(done).then(() => { if (T && T.view) T.view.mirror(E.service ? 4.5 : 3.6, !!E.service || x.slot === 'glasses' || x.slot === 'kippah' || x.slot === 'hat'); });
+    } };
+    return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => openMenu(id, () => shopMenu(id, name, rest)) }] : []);
+  }
   // תפריט קנייה (עם עמודים כשיש יותר מ-7 פריטים)
   function shopMenu(id, title, items, extra = [], page = 0, after = null) {
     const opts = [];
@@ -246,6 +260,15 @@ export function withMall(lm, { world, env, ctx }) {
     return false;
   }
 
+  // ספסלים: בכל ספסל שני נשאר מקום פנוי ליוסף (השאר — גם זוגות שמדברים). keep — הדמויות לא מתיישבות שם
+  const BENCH = new Set(['atrium', 'street', 'gallery']);
+  function keepSeats(spots) {
+    const heads = [];
+    for (const s of spots) if (s.kind === 'sit' && BENCH.has(s.tag)) { let h = heads.find((q) => q.lv === (s.lv || 0) && Math.hypot(q.x - s.x, q.z - s.z) < 1.5); if (!h) { h = { x: s.x, z: s.z, lv: s.lv || 0, keep: heads.length % 2 === 0 }; heads.push(h); s.keep = h.keep; } }
+    return spots.filter((s) => !s.keep);
+  }
+  const seatFree = (a) => T.K.spots.some((s) => s.kind === 'sit' && (s.lv || 0) === a.lv && Math.hypot(s.x - a.x, s.z - a.z) < 1.5 && !T.people.people.some((p) => p.spot && p.spot.x === s.x && p.spot.z === s.z));
+
   function makeActions(K) {
     const A = [];
     const add = (id, x, z, r, text, menuFn, keys = [KF], lv = 0) => A.push({ id, x, z, r, text, menu: menuFn, keys, lv });
@@ -254,7 +277,7 @@ export function withMall(lm, { world, env, ctx }) {
     add('fountain', FOUNTAIN.x, FOUNTAIN.z - FOUNTAIN.r - 1.0, 1.7, 'לזרוק מטבע למזרקה', () => ({ title: 'המזרקה', opts: [{ label: 'לזרוק מטבע ולבקש משאלה · ₪1', run: () => { if (call('economy', 'spend', 1, 'mall:fountain')) { toast('פלופ! המטבע שקע במים — שתתגשם המשאלה', 'coin'); ctx.emit('mall:coin', {}); } } }] }));
     for (const s of P.shops) {
       const c = svc('shop-' + s.id) || { x: s.x, z: (s.z0 + s.z1) / 2, r: 3 }; s.counter = { x: c.x, z: c.z };
-      if (s.type === 'barber') add('shop-' + s.id, c.x, c.z, 2.8, `${s.name} — לבחור תספורת`, () => shopMenu(s.id, s.name, s.items, [], 0, (it) => { sitNear('service', 14); skip(20, `${it[0]} — נראה מצוין! (עברו 20 דקות)`); }));
+      if (CATALOG[s.id] && CATALOG[s.id].wear) add('shop-' + s.id, c.x, c.z, 2.8, s.type === 'barber' ? `${s.name} — לבחור תספורת` : `לקנות ב${s.name.split(' — ')[0]}`, () => wearMenu(s.id, s.name, s.id));
       else if (s.type === 'bank') add('shop-' + s.id, c.x, c.z, 3.4, `${s.name} — לדלפק`, () => shopMenu(s.id, s.name, s.items, [{ label: 'לבדוק את היתרה', run: () => toast(`היתרה שלך: ₪${money()}`, 'coin') }]));
       else add('shop-' + s.id, c.x, c.z, 2.8, `לקנות ב${s.name.split(' — ')[0]}`, () => shopMenu(s.id, s.name, s.items));
     }
@@ -262,7 +285,7 @@ export function withMall(lm, { world, env, ctx }) {
     for (const u of P.upper) {
       const c = u.room && svc('shop-' + u.id); if (!c) continue;
       const E = CATALOG[u.cat];
-      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => shopMenu(u.id, u.name, E.items), [KF], 1);
+      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
     }
     const eat = (it) => {
       if (!MEALS.has(it[0])) return;
@@ -272,18 +295,18 @@ export function withMall(lm, { world, env, ctx }) {
       ] }));
     };
     for (const f of P.foods) add('food-' + f.id, f.x, 55.2, 2.8, `${f.name} — להזמין`, () => shopMenu(f.id, f.name, f.items, [], 0, eat));
-    for (const [id, name] of [['clothes', 'כלבו השדרה — קופת הביגוד'], ['home', 'כלבו השדרה — קופת הבית']]) { const c = svc('dept-' + id) || { x: DEPT.x1 - 4, z: 32 }; add('dept-' + id, c.x, c.z, 2.6, name, () => shopMenu('dept', DEPT_SHOP.counters[id].name, DEPT_SHOP.counters[id].items)); }
+    for (const [id, name] of [['clothes', 'כלבו השדרה — קופת הביגוד'], ['home', 'כלבו השדרה — קופת הבית']]) { const c = svc('dept-' + id) || { x: DEPT.x1 - 4, z: 32 }; add('dept-' + id, c.x, c.z, 2.6, name, () => (id === 'clothes' ? wearMenu('dept', DEPT_SHOP.counters[id].name, 'dept') : shopMenu('dept', DEPT_SHOP.counters[id].name, DEPT_SHOP.counters[id].items))); }
     { const c = svc('super') || { x: 51, z: 17 }; add('super', c.x, c.z, 4.4, 'שיבולת — לשלם בקופה', () => shopMenu('shibolet', SUPER_SHOP.name, SUPER_SHOP.items)); }
     // ספסלים — לשבת לנוח
     for (const s of K.spots) if (s.kind === 'sit' && (s.tag === 'atrium' || s.tag === 'street' || s.tag === 'gallery')) {
       if (A.some((a) => a.id.startsWith('bench') && a.lv === (s.lv || 0) && Math.hypot(a.x - s.x, a.z - s.z) < 1.5)) continue;
-      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { sitNear(s.tag, 3); toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
+      add('bench-' + A.length, s.x, s.z, 1.3, 'לשבת על הספסל', () => { if (!sitNear(s.tag, 3)) return null; toast('נחים רגע… המזרקה והאנשים מסביב', 'clock', 2500); return null; }, [KF], s.lv || 0);
     }
     return A;
   }
   function nearestAction(x, z) {
     let best = null, bd = 1e9; const lv = T.walker.st.lv;
-    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of T.actions) { if (a.lv !== lv || T.walker.st.ramp) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd && (!a.id.startsWith('bench-') || seatFree(a))) { bd = d; best = a; } }
     return best;
   }
   function openMenu(id, fn) {

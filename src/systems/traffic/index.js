@@ -6,6 +6,7 @@
 // תחבורה ותפאורה (אוטובוסים, רכבת, מטוסים, אוניות, מעבורת) — transit.js. ראשי הרמזורים — heads.js (רק כש-city לא מציירת אותם).
 import * as THREE from 'three';
 import { buildNet, pointAt, project } from './lanes.js';
+import { HARBOR, TB } from '../../shared/bigbridges.js';
 import { createDriver, sigState, idm } from './drive.js';
 import { createTransit } from './transit.js';
 import { createHeads } from './heads.js';
@@ -31,7 +32,7 @@ const FALLBACK_DIMS = { len: 4.5, w: 1.85, h: 1.5, wb: 2.7, kind: 'car' };
 const DEF_MIX = [['sedan', 1]];
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
-const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck']);
+const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck', 'turbo_ambulance']); // r4-gfx-inside2: הצי של טורבו
 // דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3; r6-cpu: 60/15/4Hz): עד near — כל צעד; עד mid — כל midK צעדים;
 // מעבר — כל far (באיכות נמוכה farLow). בין העדכונים הרכב נוסע בפקודות האחרונות (הפיזיקה של vehicles רצה בכל צעד)
 const TIER = { near: 80, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };
@@ -47,6 +48,7 @@ export default function create() {
   let farCars = null;
   let simT = 0, stepNo = 0, density = 1;
   let testMode = false;
+  let fleetFn = null; // r4-gfx-inside2: הצי של טורבו — fn(target) מחזירה {type, color} כשחסר כלי צי, אחרת null
   const root = new THREE.Group();
   root.name = 'traffic';
   const agents = [];
@@ -167,6 +169,7 @@ export default function create() {
     a.udt = 0; a.tick = false; a.tierK = 1; a.ovRef = 'ov' + a.id; a.far = false;
     // כל השדות כבר כאן ובאותו סדר (גם אלה שנכתבים רק לפעמים) — צורה אחת לכל הסוכנים: גישה מונומורפית ובלי קופסאות למספרים
     a.unstuck = 0; a.yieldFrom = null; a.wantLane = -1; a.mx = 0; a.mz = 0; a.mh = 0; a.partMask = 0;
+    a.fleet = false; // r4-gfx-inside2: הצי של טורבו (הסוכנים ממוחזרים)
     drv.laneAdd(lane, a);
     agents.push(a);
     byVid.set(vid, a);
@@ -230,13 +233,13 @@ export default function create() {
     const p = pointAt(lane, s, tmpP);
     if (lane.bridge || deckLift(p.x, p.z) > 0.8) return null;
     const heading = Math.atan2(p.tx, -p.tz);
-    const color = opts.color ?? pickColor();
+    const color = opts.own ? null : opts.color ?? pickColor(); // r4-gfx-inside2: הצי של טורבו — own: הצבע של הדגם עצמו
     const vid = V().spawn(type, { x: p.x, z: p.z, heading: heading < 0 ? heading + Math.PI * 2 : heading }, { driver: 'ai', color });
     if (!vid) return null;
     if (V().get(vid) && V().get(vid).driver !== 'ai') V().setDriver(vid, 'ai');
     stats.spawned++;
     const a = newAgent(vid, type, sp, lane, s, opts);
-    a.color = color;
+    a.color = color ?? (V().get(vid) ? V().get(vid).color : null); // r4-gfx-inside2: הצי של טורבו
     a.x = p.x; a.z = p.z; a.h = heading;
     return a;
   }
@@ -273,14 +276,18 @@ export default function create() {
     if (visible(slot.x, slot.z) && d < (initial ? 120 : sc.hidden)) return false;
     if (excluded(slot.x, slot.z)) return false;
     const lane = net.lanes[slot.lane];
-    if (lane.blocked) return false;
+    if (lane.blocked || (lane.gateS !== undefined && HARBOR.closed)) return false;
     if (maxDistW < 0) { maxDistW = 0; for (const k in cfg.districts) maxDistW = Math.max(maxDistW, cfg.districts[k]); }
     const maxW = maxDistW;
     const w = cfg.districts[lane.district] ?? 1;
     if (maxW > 0 && r.next() > w / maxW) return false;
     if (!clearAt(lane, slot.s, 12)) return false;
     // לא ליד השחקן (גם כשהשחקן לא על כביש)
-    return !!spawnAt(lane, slot.s);
+    // r4-gfx-inside2: הצי של טורבו — כלי צי נולד במקום רכב רגיל (לא בנוסף), בלי לגעת ב-rngSpawn
+    const f = fleetFn && !testMode ? fleetFn(target()) : null;
+    const a = spawnAt(lane, slot.s, f || undefined);
+    if (a && f) a.fleet = true;
+    return !!a;
   }
 
   // ---------- מכשולים חיצוניים (השחקן ורכבים שאינם של התנועה) ----------
@@ -922,6 +929,27 @@ export default function create() {
       return n;
     },
     isAi: (vid) => byVid.has(vid),
+    // r4-gfx-inside2: הצי של טורבו — רישום, ספירה, ורענון אחרי עליית שלב
+    setFleet(fn) { fleetFn = typeof fn === 'function' ? fn : null; if (!fleetFn) for (let i = 0; i < agents.length; i++) agents[i].fleet = false; },
+    fleetCount() { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].fleet) n++; return n; },
+    fleetStats() {
+      let mine = 0;
+      const list = [];
+      for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.owner === 'traffic') mine++; if (a.fleet) list.push({ vid: a.vid, type: a.type }); }
+      return { count: list.length, traffic: mine, target: net ? target() : 0, list };
+    },
+    // מעלים עד n רכבים רגילים שלא רואים — ובמקומם ייוולדו כלי צי (ההופעה הרגילה של התנועה). n שלילי: מעלים כלי צי עודפים
+    refreshFleet(n) {
+      if (!fleetFn || testMode) return 0;
+      let k = 0;
+      const extra = n < 0, m = Math.abs(n);
+      for (let i = agents.length - 1; i >= 0 && k < m; i--) {
+        const a = agents[i];
+        if (a.owner !== 'traffic' || !!a.fleet !== extra || visible(a.x, a.z)) continue;
+        dropAgent(a, true); k++;
+      }
+      return k;
+    },
     spawnAi(type, pose = {}, opts = {}) {
       if (!net || !pose || !Number.isFinite(pose.x)) return null;
       const h = Number.isFinite(pose.heading) ? pose.heading : 0;
@@ -984,6 +1012,7 @@ export default function create() {
       const roads = world && world.roads && world.roads.edges && world.roads.edges.length ? world : { roads: ctx.api('city').roadGraph() };
       net = buildNet(roads, { district: (x, z) => { const d = W.district(x, z); return d ? d.id : null; } });
       markBlocked(net, ctx.api('city'));
+      markHarborGate(net, roads.roads);
       for (let i = 0; i < net.signals.length; i++) {
         const sg = net.signals[i];
         const cyc = sg.g[0] + sg.g[1] + 10;
@@ -1135,6 +1164,14 @@ export default function create() {
 
 // נתיבים שקופסאות ההתנגשות של city (collidersNear) נכנסות אליהם — לא מופיעים בהם ומעדיפים לא לפנות אליהם.
 // (בגיבוי של city הקופסאות הן המלבן החוסם של הבניין, ולפעמים נכנסות לכביש צר.)
+// (r4-bridges) קווי העצירה של גשר המגדלים (shared/bigbridges.js): gateS — המרחק על הנתיב שבו עוצרים כשהמחסום סגור
+function markHarborGate(net, roads) {
+  const ei = roads.edges.findIndex((e) => e.bridgeType === 'bascule');
+  if (ei < 0) return;
+  const o = { s: 0, d: 0, i: 0, dist: 0 };
+  for (const ln of net.lanes) if (ln.edge === ei && ln.kind === 'road') ln.gateS = project(ln, TB.x, ln.dir > 0 ? TB.stopN : TB.stopS, null, o).s;
+}
+
 function markBlocked(net, city) {
   if (!city || !city.collidersNear) return;
   let n = 0;

@@ -90,12 +90,26 @@ window.__solveMission = function solveMission(id, opts) {
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
+        if (a.phase === 'walk' && tg) { P.teleport(tg.x + 1.6, tg.z, 0); T.step(3); break; } // ניגשים אל הדמות
         T.step(15);
         break;
       case 'garage_build': // לוחצים פעם אחת ונותנים לפעולה להיגמר (לחיצה חוזרת מאפסת את מפתח המומנט)
         if (tg) { tp(tg); T.step(20); }
         if (/^F — /.test(a.objective)) { M.trigger('interact'); T.step(300); } else T.step(30);
         break;
+      case 'photo_shoot': {
+        // צילום (jobs/photo.js): מגיעים, מסתובבים אל הנושא ומצלמים
+        if (a.phase === 'go' && tg) { tp(tg); T.step(4); break; }
+        if (a.phase === 'aim') {
+          const sb = window.__TC3D_PHOTO && window.__TC3D_PHOTO();
+          // מסתירים — כמה צעדים הצידה, כמו שחקן
+          if (sb && Number.isFinite(sb.x)) { const p = P.position(), k = same % 12, ang = (k * Math.PI) / 3, r = sb.state === 'hidden' ? 4 + k : 0, x = p.x + Math.cos(ang) * r, z = p.z + Math.sin(ang) * r; P.teleport(x, z, Math.atan2(sb.x - x, -(sb.z - z))); }
+          T.step(30);
+        }
+        if (/^F — /.test((M.active() || {}).objective || '')) M.trigger('interact');
+        T.step(15);
+        break;
+      }
       case 'wait_time':
         if (tg) { tp(tg); T.step(3); } else if (/G — /.test(a.objective)) { T.input.tap('mission'); T.step(3); } else T.step(30);
         break;

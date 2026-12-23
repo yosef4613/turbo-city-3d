@@ -101,6 +101,9 @@
 .tcui .hud { transition: opacity var(--ui-dur) var(--tc-ease); }
 .tcui[data-hud='off'] .hud { opacity: 0; }
 .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
+.tcui[data-hud='cine'] .hud .notif, .tcui[data-hud='cine'] .hud .handsfree, .tcui[data-hud='cine'] .hud .toasts { opacity: 0; } /* בסצנה — כתובית בלבד */
+.tcui[data-hud='cine'] .helpl { opacity: 0; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
+.tcui .helpl { transition: opacity 400ms var(--tc-ease); }
 .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
 
 /* למעלה מימין — הארנק והכוכבים: hud/hud.css (r7-hud) */
@@ -203,7 +206,7 @@
 .tcui .banner.on { animation: tcui-banner var(--bd, 3.6s) var(--tc-ease) forwards; }
 .tcui .banner .k { font-size: var(--tc-fs-sm); letter-spacing: 4px; color: var(--tc-gold); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
-.tcui .banner.gold .t { background: linear-gradient(180deg, #fff6d4, var(--tc-gold) 55%, var(--ui-gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.7)); }
+.tcui .banner.gold .t { background: linear-gradient(180deg, #fff6d4, var(--tc-gold) 55%, var(--ui-gold-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; /* הצל נצבע מעל הזהב, והכותרת יצאה שחורה */ filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.7)); }
 .tcui .banner.fail .t { color: var(--tc-red); }
 .tcui .banner .s { font-size: var(--tc-fs-lg); color: var(--tc-ink); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
 .tcui .banner .s .num { color: var(--tc-ok); font-weight: 700; }
@@ -243,7 +246,7 @@
 .tcui .sub .who { color: var(--tc-gold); font-weight: 700; margin-left: 8px; }
 .tcui .sub .who::after { content: ':'; }
 .tcui .sub .src { display: inline-block; font-size: var(--tc-fs-xs); color: var(--tc-mut); border: 1px solid var(--ui-edge); padding: 1px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 3px; }
-.tcui[data-hud='cine'] .subs { bottom: 13vh; }
+.tcui[data-hud='cine'] .subs { bottom: calc(12.5vh / var(--ui-k, 1)); } /* zoom מקטין גם את המרחק — שהכתובית לא תיכנס מתחת לפס השחור */
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }

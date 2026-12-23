@@ -111,3 +111,11 @@ export function lotKeepOut(c8, margin = 1.5) {
   return out;
 }
 
+
+// (r4-inside-civic) השביל אל מוזיאון המדע: עצים צמחו באמצע הריצוף והסתירו את הדלת. הרצועה לפי skytower/extras.js (safe('dome'))
+export function museumKeepOut(world) {
+  const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
+  if (!b || !poi) return [];
+  const c = bbox(b.poly), cx = (c.x0 + c.x1) / 2, zDoor = c.z0 - 5, hw = 5.5;
+  return [[[poi.x - hw, poi.z + 4], [poi.x + hw, poi.z + 4], [cx + hw + 2.5, zDoor], [cx + hw + 2.5, c.z0], [cx - hw - 2.5, c.z0], [cx - hw - 2.5, zDoor]]];
+}

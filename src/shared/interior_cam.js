@@ -15,7 +15,7 @@
 // הכול במרחב המקומי של המבנה (x, y, z; y למעלה; קדימה = (sin yaw, ‎-cos yaw)) — toWorld ממיר לעולם.
 import * as THREE from 'three';
 
-export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.4 };
+export const INTERIOR_CAM = { dist: 2.6, run: 0.35, pivot: 1.5, shoulder: 0.22, elev: 0.15, fov: 66, fovFirst: 68, minDist: 0.3, hideDist: 0.66 };
 
 // ---------- שקיפות של מה שבין המצלמה לשחקן (בחומר של המבנה) ----------
 // uOccA — המצלמה, uOccB — החזה של השחקן (שניהם במרחב המקומי של הרשת = vLoc), uOccR — רדיוס (0 = כבוי)
@@ -58,10 +58,13 @@ export function patchOccluder(sh) {
 export const OCC_KEY = '-occ1';
 // חומר רגיל (MeshStandard וכו'): מוסיף מיקום בעולם (vOccW) והשקיפות בקואורדינטות עולם — עובד גם לרשתות מוזזות/מסובבות.
 // לא נוגע בחומר שכבר יש לו onBeforeCompile משלו (שם — patchOccluder מתוך ה-onBeforeCompile שלו).
-export function occludable(mat) {
-  if (!mat || mat.userData.tcOcc || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return mat;
+// chain — גם לחומר עם onBeforeCompile משלו (הדמויות): קודם שלו, ואחריו ההסתרה.
+export function occludable(mat, chain = false) {
+  const was = mat && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? mat.onBeforeCompile : null;
+  if (!mat || mat.userData.tcOcc || (was && !chain)) return mat;
   mat.userData.tcOcc = true;
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh, r) => {
+    if (was) was.call(mat, sh, r);
     Object.assign(sh.uniforms, OCC_W_UNIFORMS);
     sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'varying vec3 vOccW;\nuniform vec3 uOccWA;\nuniform vec3 uOccWB;\nuniform float uOccWR;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + occBody('vOccW', 'uOccWA', 'uOccWB', 'uOccWR'));
@@ -119,12 +122,26 @@ export function createInteriorView(ctx, o) {
   const v = {
     started: false, mode: interiorCamMode(ctx), camYaw: 0, bodyYaw: 0, dist: C.dist, coll: 99, blend: null,
     pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: C.fov, visible: true, hiddenBody: false,
-    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0,
+    pivot: new THREE.Vector3(), lastY: 0, vy: 0, lift: 0, liftT: 0, mir: 0, mirClose: false, mirOff: null,
   };
-  const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer, visible: true };
+  const P = { x: 0, y: 0, z: 0, heading: 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer, visible: true, noShade: !!o.noShade };
   const wA = new THREE.Vector3(), wB = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const out = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: C.fov };
+  const cutPos = new THREE.Vector3(), cutLook = new THREE.Vector3();
+  let cutK = 0, cutFov = 55;
   const toW = (x, y, z, dst) => { const r = o.toWorld(x, y, z, dst); if (r && r !== dst) dst.set(r.x, r.y, r.z); return dst; };
+
+  // הזווית של "מבט במראה": מלפנים, ואם יש שם רהיט או קיר — הזווית הקרובה ביותר לחזית שבה רואים את יוסף ממרחק סביר
+  function mirrorAngle(st, floorY) {
+    const want = v.mirClose ? 1.35 : 2.6; let best = Math.PI * 0.94, bd = -1;
+    for (const k of [0.94, 1.12, 0.8, 1.26, 0.66, 1.4]) {
+      const yaw = st.yaw + Math.PI * k, bx = -Math.sin(yaw), bz = Math.cos(yaw), sx = st.x + Math.cos(yaw) * C.shoulder, sz = st.z + Math.sin(yaw) * C.shoulder, y = floorY + C.pivot - (st.seated ? 0.42 : 0);
+      const ox = o.block(sx, sz, y) ? st.x : sx, oz = ox === st.x ? st.z : sz; let d = 0.12;
+      while (d < want && !o.block(ox + bx * d, oz + bz * d, y + d * 0.15)) d += 0.08;
+      if (d > bd + 0.2) { bd = d; best = Math.PI * k; } if (d >= 1.3) break;
+    }
+    return best;
+  }
 
   // המצב הרצוי (מקומי) → v.pos / v.look / v.fov
   function desired(st, dt, mode) {
@@ -139,7 +156,11 @@ export function createInteriorView(ctx, o) {
       v.camYaw = st.yaw; v.coll = 99;
       return;
     }
-    v.camYaw = angDamp(v.camYaw, st.yaw, 10, dt);
+    // "מבט במראה" (view.mirror): המצלמה מקיפה את יוסף ומראה אותו מלפנים, עד שהזמן עובר או שהוא זז
+    if (v.mir > 0) { v.mir -= dt; if ((st.speed || 0) > 0.4) v.mir = 0; }
+    if (v.mir > 0 && v.mirOff == null) v.mirOff = mirrorAngle(st, floorY);
+    v.camYaw = angDamp(v.camYaw, st.yaw + (v.mir > 0 ? v.mirOff : 0), v.mir > 0 || v.mirBack > 0 ? 4 : 10, dt); v.mirBack = v.mir > 0 ? 1.2 : Math.max(0, (v.mirBack || 0) - dt);
+    const near = v.mir > 0 && v.mirClose;
     const yaw = v.camYaw;
     let elev = clamp(C.elev - (st.pitch || 0) * 0.55, -0.12, 0.85);
     const seatDrop = st.seated ? 0.42 : 0;
@@ -148,7 +169,7 @@ export function createInteriorView(ctx, o) {
     const py = floorY + C.pivot - seatDrop;
     if (o.block(px, pz, py)) { px = st.x; pz = st.z; }
     v.pivot.set(px, py, pz);
-    const want = C.dist + C.run * (st.run || 0);
+    const want = near ? 1.25 : C.dist + C.run * (st.run || 0);
     // הקרן מהציר אחורה (בזווית e): עד הקיר/הרהיט הגבוה הראשון, או עד התקרה/הרצפה
     const ray = (e) => {
       const ce = Math.cos(e), se = Math.sin(e);
@@ -181,9 +202,9 @@ export function createInteriorView(ctx, o) {
     v.pos.set(px + bx * v.dist, py + by * v.dist, pz + bz * v.dist);
     // מבט: מעט לפני השחקן ומתחת לראש — כל הגוף בפריים (הראש בשליש העליון, הרגליים מעל תחתית המסך)
     const ahead = 2.0;
-    v.look.set(st.x + Math.sin(yaw) * ahead, floorY + 0.95 - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
+    v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
     v.fov = C.fov + 3 * (st.run || 0);
-    v.hiddenBody = v.dist < C.hideDist;
+    v.hiddenBody = v.dist < C.hideDist + (v.hiddenBody ? 0.08 : 0); // הגוף ברוחב חצי מטר: קרוב מזה המצלמה כבר בתוך החולצה
   }
 
   function startBlend(dur) {
@@ -206,11 +227,13 @@ export function createInteriorView(ctx, o) {
       ctx.emit && ctx.emit('player:interior-cam', { mode: next });
       return next;
     },
+    /** להראות את יוסף מלפנים (בגד חדש, תספורת): sec שניות; close — רק הפנים */
+    mirror(sec = 3, close = false) { v.mir = sec; v.mirOff = null; v.mirClose = !!close; },
     mode: () => v.mode,
     // st — מצב ההולך (מקומי); dt — שניות אמיתיות
     frame(st, dt = 1 / 60) {
       dt = clamp(dt || 1 / 60, 0.0005, 0.1);
-      const mode = interiorCamMode(ctx);
+      const mode = v.mir > 0 ? 'behind' : interiorCamMode(ctx);
       if (!v.started) {
         v.started = true; v.mode = mode; v.camYaw = st.yaw; v.bodyYaw = st.yaw; v.coll = 99; v.lastY = st.y || 0;
         startBlend(0.7);
@@ -228,10 +251,17 @@ export function createInteriorView(ctx, o) {
         fov = b.fov + (fov - b.fov) * e;
         if (b.t >= b.dur) v.blend = null;
       }
+      // קטע מצולם של משימה בתוך חדר (player.cameraCut): מעבר רך אליו ובחזרה
+      {
+        const ct = call('player', 'cutNow') || null;
+        if (ct) { cutPos.set(ct.x, ct.y, ct.z); cutLook.set(ct.lx, ct.ly, ct.lz); cutFov = ct.fov || 55; }
+        cutK = clamp(cutK + (ct ? 1 : -1) * dt / 0.5, 0, 1);
+        if (cutK > 0) { const e = easeIO(cutK); wA.lerp(cutPos, e); wB.lerp(cutLook, e); fov += (cutFov - fov) * e; }
+      }
       out.x = wA.x; out.y = wA.y; out.z = wA.z; out.lx = wB.x; out.ly = wB.y; out.lz = wB.z; out.fov = fov;
       call('render', 'setCameraOverride', out);
       // שקיפות של מה שבין המצלמה לחזה (רק מאחור)
-      if (mode === 'behind' && !v.blend) {
+      if (mode === 'behind' && !v.blend && cutK <= 0) {
         OCC_UNIFORMS.uOccA.value.copy(v.pos);
         OCC_UNIFORMS.uOccB.value.set(st.x, (st.y || 0) + (st.seated ? 0.85 : 1.2), st.z);
         OCC_UNIFORMS.uOccR.value = 0.5;
@@ -253,7 +283,7 @@ export function createInteriorView(ctx, o) {
       P.seat = st.seated ? 1 : 0;
       P.seatH = st.seatH || 0.46;
       P.climb = v.vy;
-      P.visible = (!v.hiddenBody || !!v.blend && mode === 'behind') && !v.testHide;
+      P.visible = (!v.hiddenBody || cutK > 0.4 || !!v.blend && mode === 'behind') && !v.testHide;
       call('player', 'puppet', P);
       return out;
     },

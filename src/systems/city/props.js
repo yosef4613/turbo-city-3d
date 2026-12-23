@@ -9,9 +9,11 @@ import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LA
 import { CURB_H, placeClear } from './roads.js';
 import { partOf, PullSet } from './pull.js';
 import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
+import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
+import { buildHalos } from './halos.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
@@ -118,8 +120,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // (r3-buildings-gfx: אופציונלי — [5] סוג האור (LAMP_SODIUM לפנסי קיר חמים בעיר העתיקה), [6] גובה הראש מעל הקרקע)
   for (const [x, z, r, , , sel, hh] of env.spots || []) {
     const hM = hh || r / 1.7;
-    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6 });
+    lampEntries.push({ x, z, y: env.H(x, z) + hM, h: hM, sel: sel || LAMP_MAST, r: Math.min(60, r * 1.15), w: sel ? 1 : 0.6, noHalo: r >= 55 }); // r ≥ 55 — הצפת הרציף מהעגורנים: אין ראש פנס בנקודה עצמה
   }
+  for (const l of env.flood || []) lampEntries.push(l); // (r4-bridges) תאורת הצפה של גשר המגדלים — גובה מוחלט
   // (r4-gfx-streets) אור שנשפך מחלונות הראווה אל המדרכה (סוג 0 — רך וחם)
   for (const s of env.signs || []) {
     const dx = s.c[0] - s.a[0], dz = s.c[1] - s.a[1], l = Math.hypot(dx, dz) || 1;
@@ -146,14 +149,20 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // העדשות (K_LENS) דולקות לפי צבע המופע: r — אדום, g — צהוב, b — ירוק (pull.js)
   const signalKind = (arm) => { const k = kindOf('signal:' + arm, () => [P(signalPole(arm))]); if (set.lod[k] == null) set.setLod(k, kindOf('signal-far:' + arm, () => [P(signalFar(arm))])); return k; };
   const nH = signalHeads.length;
+  const haloSig = [];
   const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {
     const ax = -h.rx, az = -h.rz; // הזרוע: מהמדרכה אל הכביש
     const ang = Math.atan2(-az, ax);
     const arm = Math.max(0.5, Math.round(h.arm * 4) / 4);
     sigItem[k] = item(signalKind(arm), pose(h.x, h.y, h.z, ang), [0, 0, 0], 0, true);
+    // העדשות פונות ל-−z מקומי (0.4 מ' לפני קצה הזרוע)
+    const nx = -Math.sin(ang), nz = -Math.cos(ang);
+    haloSig.push({ x: h.x + ax * arm + nx * 0.42, y: h.y + 6.0 - 0.575, z: h.z + az * arm + nz * 0.42, dx: nx, dz: nz });
     addB({ id: 'signal:' + k, kind: 'signal', x: h.x, z: h.z, y: h.y, r: 0.3, item: -1, idx: k, solid: true });
   });
+  const halos = buildHalos(lampEntries, haloSig);
+  group.add(halos.mesh);
   const sigState = new Array(nH).fill('');
   const sigTint = [0, 0, 0];
   function paintSignal(k, st) {
@@ -161,6 +170,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     sigState[k] = st;
     sigTint[0] = st === 'red' ? 1 : 0; sigTint[1] = st === 'yellow' ? 1 : 0; sigTint[2] = st === 'green' ? 1 : 0;
     set.setTint(sigItem[k], sigTint[0], sigTint[1], sigTint[2]);
+    halos.setSignal(k, st);
     return true;
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
@@ -208,6 +218,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // ריהוט הרחוב: תחנות אוטובוס, ספסלים, פחים, דוכנים, מה שלפני החנויות … (אותה רשת, אפס קריאות ציור). ממלא גם את net.benches
   const furniture = buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads, stops });
+  // מכוניות חונות (street/parked.js) — אחרי הריהוט, כדי לא לחנות עליו
+  const parked = buildParked({ world, net, env, set, kindOf, P, signalHeads });
   // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
   const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
   const propMat = set.material;
@@ -334,7 +346,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     const t = b.tint, k = off ? OFF_K : 1;
     set.setTint(b.item, t[0] * k, t[1] * k, t[2] * k);
     const idx = lampEntryOf.get(b.id);
-    if (idx != null && lampField.set(idx, !off)) lampField.commit();
+    if (idx != null && lampField.set(idx, !off)) { lampField.commit(); halos.setLamp(idx, !off); }
   }
   function breakProp(id, by) {
     const b = breakablesById.get(id);
@@ -416,6 +428,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   // ראשי הפנסים נדלקים לבד (סוג LAMP בחומר הבניינים — uNight); כאן רק השלטים, שלוליות האור והרמזורים
   let sigTick = 0;
   function frame(night, cam, signalOf) {
+    halos.frame(night, cam);
     if (Math.abs(night - lastNight) > 0.02) {
       // הטקסטורה מחושבת רק בלילה (ביום — 0 פנסים, אפס עלות)
       U.uLampSlots.value = night > 0.004 ? lampSlots : 0;
@@ -440,7 +453,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
-      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK;
+      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
       set.refresh(cam.x, cam.z);
@@ -455,7 +468,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, frame, near,
+    group, breakProp, step, hits, frame, near, parked,
     breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

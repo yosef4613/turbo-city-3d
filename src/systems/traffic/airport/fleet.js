@@ -367,7 +367,7 @@ void main() {
     let dLod = D_LOD;
     const groundY = layout && Number.isFinite(layout.ground) ? layout.ground : 0;
     try {
-      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = c.height / 2;
+      const R = ctx && ctx.api && ctx.api('render'); const c = R && R.canvas && R.canvas(); if (c && c.height) uScale.value = (R.sceneHeight ? R.sceneHeight() : c.height) / 2;
       // r6-cpu (בקשה מ-HANDOFF): ב-low — מטוסים על הקרקע מעבר ל-900 מ' לא מצוירים (מהגשר התלוי, 1.25 ק"מ: 3 קריאות ו-35k
       // משולשים בשביל כמה פיקסלים בערפל). מטוס בנחיתה עם אורות — נשאר
       if (R && R.quality && R.quality() === 'low') dLod = D_LOD_LOW;

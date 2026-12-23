@@ -276,6 +276,7 @@ export function createPhone(U) {
         dest('radio_station', 'קול טורבו', 'mic'),
         dest('lighthouse', 'המגדלור', 'lighthouse'),
         dest('sky_tower', 'מגדל הרקיע ומופע המזרקות', 'skytower'),
+        dest('great_synagogue', 'בית הכנסת הגדול', 'shul'),
         stations.length ? stItem(stations[0], 'תחנת הרכבת הקרובה') : null,
         stations.length ? sec('תחנות הרכבת') : null,
         ...stations.map((st) => stItem(st)),
@@ -463,7 +464,8 @@ export function createPhone(U) {
     const c = P.call;
     P.call = null;
     if (c.el.parentNode) c.el.remove();
-    if (closePhone) { P.closeAfterCall = false; close(); }
+    // closeAfterCall: הטלפון נפתח בשביל השיחה הקודמת, ושיחה חדשה התחילה לפני שהספיק להיסגר — קודם הוא נשאר פתוח על מסך הבית
+    if (closePhone || P.closeAfterCall) { P.closeAfterCall = false; close(); }
   }
 
   // ===== פתיחה וסגירה =====
