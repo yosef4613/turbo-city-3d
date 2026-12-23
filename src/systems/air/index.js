@@ -18,7 +18,7 @@ export default function create() {
   const live = new Map();       // id של כלי שלך → vid
   const moving = [];            // הגורר: {id, vid, from, to, t, sec, done}
   let ses = null;               // שיעור / מבחן / טיסת ניסיון
-  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0, warmed = false, loadT = 0;
+  let hintKey = '', menu = null, menuN = 0, slow = 0, time = 0, padHidden = false, board = null, retry = null, rented = null, invite = 0, warmed = false, loadT = 0, acc = 0, idle = false;
   const api_ = (id) => { try { return ctx.api(id); } catch { return null; } };
   const call = (id, fn, ...a) => { const s = api_(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { ctx.warn('air: ' + id + '.' + fn + ' — ' + (e && e.message)); return undefined; } };
   const toast = (t, icon = 'info', ms = 4200) => call('ui', 'toast', t, { icon, ms });
@@ -193,6 +193,7 @@ export default function create() {
       onRun() { const r = look(o.id, v); if (!r.ok) { toast(r.reason, 'coin'); return; } P.close(); toast('נצבע. יצא יפה מאוד', 'trophy'); call('audio', 'play', 'airBrake', { volume: 0.5 }); },
       onClose() { board = null; if (vid && C.get(vid)) C.look(vid, o); call('player', 'setControlEnabled', true); } }); board = P;
   }
+  const nearCraft = (p) => { if (home && Math.hypot(p.x - home.x, p.z - home.z) < 30) return true; for (const o of M.list()) { const a = placeOf(o); if (Math.hypot(a.x - p.x, a.z - p.z) < 40) return true; } return false; };
   function outside(p) {
     if (menu || board || ses || call('player', 'mode') !== 'foot' || call('city', 'rooms') && call('city', 'rooms').inside() || call('ui', 'isOpen')) { prompt(null); return; }
     let best = null, bd = 1e9, text = '', sub = '', run = null;
@@ -232,7 +233,9 @@ export default function create() {
       ctx.on('core:loaded', () => { if (!gotLoad) { M.load(null); } gotLoad = false; loadT = 1.6; for (const id of [...live.keys()]) hideCraft(id); live.clear(); moving.length = 0; menu = null; retry = null; rented = null; if (padHidden) { padHidden = false; call('home', 'padClear', false); } home = null; if (ses) { if (rings) rings.clear(); if (bar) { bar.dispose(); bar = null; } call('ui', 'removeMarker', 'air'); call('ui', 'hideObjective'); call('ui', 'fade', false, 200); if (ses.vid) C.despawn(ses.vid); ses = null; } prompt(null); });
     },
     update(dt) {
-      if (!M) return; time += dt; towStep(dt); if (board) board.step(ctx.input);
+      if (!M) return;
+      // רחוק מהשדה ומהכלים ובלי שום דבר פעיל: בודקים 5 פעמים בשנייה, לא בכל צעד
+      acc += dt; if (idle && !ses && !board && !moving.length && !menu && acc < 0.2) return; dt = acc; acc = 0; time += dt; towStep(dt); if (board) board.step(ctx.input);
       const p = call('player', 'position'); if (!p) return;
       if (ses) { sesStep(dt); } else if (retry && (retry.t -= dt) <= 0) { const r = retry; retry = null; ask('לנסות שוב את המבחן? האגרה כבר שולמה', [{ label: 'כן, מההתחלה', run: () => { const q = start(r.mode, r.kind); if (!q.ok) toast(q.reason); } }]); }
       if (invite > 0 && !ses && (invite -= dt) <= 0) { if (M.told() || M.count() || M.has('LIC-14')) invite = 0; else if (call('missions', 'active')) invite = 8; else { M.setTold(); call('ui', 'phoneMessage', 'אורי, טורבו אוויר', 'שלום יוסף יהודה! השיעור הראשון בבית הספר לטיסה בחינם. אנחנו בשדה התעופה, אחרי החניון של הטרמינל. בוא לראות את המסוקים.'); } }
@@ -242,7 +245,7 @@ export default function create() {
         if (t && ![...live.values()].includes(v) && !call('missions', 'active') && !(club && M.has(lidOf(t.type)))) { call('player', 'exit', true); C.despawn(v); call('player', 'teleport', AIR.school.x, AIR.school.z, AIR.school.h); }
       }
       if ((slow -= dt) <= 0) { slow = 0.5; if (M.count() || homeLevel() >= 7) sync(p); }
-      const near = inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.hall.z0, z1: AIR.apron.z1 }, 40) || M.count() || home; if (near) outside(p); else if (hintKey) prompt(null);
+      const near = inBox(p, { x0: AIR.hall.x0, x1: AIR.apron.x1, z0: AIR.hall.z0, z1: AIR.apron.z1 }, 40) || nearCraft(p); idle = !near; if (near) outside(p); else if (hintKey) prompt(null);
     },
     save() { for (const o of M ? M.list() : []) o.fly = false; for (const [id, vid] of live) { if (call('player', 'vehicle') === vid) { const v = C.get(vid), o = M.byId(id); if (v && o) { o.fly = true; o.at = { x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2), h: +(v.heading || 0).toFixed(3) }; } } } return M ? M.save() : loadedSlice || null; },
     load(s) { gotLoad = true; if (M) M.load(s); else loadedSlice = s; },
