@@ -84,6 +84,8 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     const tg = a.target;
+    // מיני־משחק של שלב (המנוף, ההתכופפות…): השלב פותר את עצמו
+    if (/^mini/.test(a.phase || '')) { M.trigger('solve'); T.step(10); continue; }
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
@@ -105,6 +107,7 @@ window.__solveMission = function solveMission(id, opts) {
         } else { tp(tg); T.step(4); }
         break;
       }
+      case 'tail':
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);

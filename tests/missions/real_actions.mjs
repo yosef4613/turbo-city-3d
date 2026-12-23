@@ -81,12 +81,21 @@ const CASES = [
   { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
   // ---------- פרק 4 ----------
   {
-    id: 'm16', title: 'הולכים עם יעקב, החותמת על המכולה והציוד בחריץ',
-    actions: [['inspect', 'container']],
+    id: 'm16', title: 'קסדה, השומר עם הפנס, המנוף, החותמת, החריץ והשומר שחזר',
+    actions: [['wear', 'helmet'], ['hide', 'guard'], ['lower', 'container'], ['scrape', 'container'], ['peek', 'container'], ['hide', 'guard']],
+    phases: ['m16.s3|hide', 'm16.s3b|mini', 'm16.s4|hide'],
     stops: [
-      { step: 'm16.s3', wait: 60, shot: 'm16_walk_with_yaakov', check: () => '' },
-      { step: 'm16.s4', phase: 'look', wait: 150, shot: 'm16_container_stamp', check: (r) => (r.props.some((p) => p.kind === 'container') ? '' : 'אין מכולה') },
+      { step: 'm16.s2', phase: 'talk', wait: 90, shot: 'm16_helmet', check: () => '' },
+      { step: 'm16.s3', phase: 'hide', wait: 120, shot: 'm16_guard_light', check: () => '' },
+      { step: 'm16.s3b', phase: 'mini:show', wait: 60, shot: 'm16_crane', check: (r) => (r.pose === 'work' ? '' : 'לא מפעיל את המנוף: ' + r.pose) },
+      { step: 'm16.s4', phase: 'mini:scrape', wait: 40, shot: 'm16_scrape', check: (r) => (r.pose === 'look' ? '' : 'לא מגרד: ' + r.pose) },
     ],
+  },
+  {
+    id: 'm17', title: 'המשאית, העצירה בצד, והחתול במרינה',
+    actions: [['cat', 'can']],
+    phases: ['m17.s2|tail', 'm17.s2|stop', 'm17.s2b|sneak', 'm17.s3|mini'],
+    stops: [{ step: 'm17.s3', wait: 60, shot: 'm17_listen', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף מאחורי הארגזים: ' + r.pose) }],
   },
   {
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
