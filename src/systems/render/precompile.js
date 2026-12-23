@@ -32,9 +32,10 @@ function depthSig(o, m, g) {
 }
 
 // בובות העומק: אחת לכל צירוף. ‏skip(o) — מטיל שלא מצויר אף פעם במעבר הצל (בלי ביטי שכבות)
-function depthProxies(scene, skip, sigs = new Set()) {
+function depthProxies(scene, skip) {
   const root = new THREE.Object3D();
   root.userData.tcProxy = true; // variants: לא לסרוק (ה-userData וה-layers של הבובה — של הרשת האמיתית)
+  const sigs = new Set();
   scene.traverse((o) => {
     if (!o.castShadow || !o.isMesh || !o.geometry || skip(o)) return;
     for (const m of [].concat(o.material || [])) {
@@ -147,8 +148,8 @@ function drawSig(o, m) {
     + (o.isSkinnedMesh ? 'S' : '') + (o.isMesh ? '' : o.type) + (o.receiveShadow ? 'r' : '') + '|' + Object.keys(A).join() + (A.color ? A.color.itemSize : '')
     + (M.position ? 'p' + M.position.length : '') + (M.normal ? 'n' + M.normal.length : '') + (M.color ? 'c' + M.color.length : '');
 }
-export function drawables(obj, seen = new Set()) {
-  const root = new THREE.Object3D();
+export function drawables(obj) {
+  const root = new THREE.Object3D(), seen = new Set();
   root.userData.tcProxy = true;
   obj.traverse((o) => {
     if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
@@ -161,8 +162,7 @@ export function drawables(obj, seen = new Set()) {
 }
 
 // משלב אחד לשני: כמה תוכניות נוספו
-// part — הגשה חלקית בזמן שהמערכות עוד נבנות: { sent, depth — מה שכבר הוגש, lights() — מחזיקי מקום לאורות שיגיעו } (render/index.js)
-export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false, part = null }) {
+export async function precompile({ renderer, scene, camera, post, variants, shadows, warn = () => {}, timeoutMs = 20000, onProgress = null, warm = false, submitOnly = false }) {
   const t0 = performance.now();
   const progs = () => (renderer.info.programs ? renderer.info.programs.length : 0);
   const n0 = progs();
@@ -174,7 +174,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
   // 1) ה-postfx: פריים דרך ה-composer כשהסצנה מוסתרת — מעברי המסך המלא בלבד (לקנבס, כמו בציור האמיתי). ראשון:
   //    הציור הזה "רואה" 0 אורות, ומעבר הצל של הפריים הבא מצויר עם מצב האורות של ה-setupLights הקודם (three קורא לו
   //    אחרי מעבר הצל) — הקומפילציות שאחריו (הסצנה, העומק) מחזירות את מצב האורות האמיתי.
-  if (!part && post && typeof post.render === 'function') {
+  if (post && typeof post.render === 'function') {
     const np = progs();
     const vis = scene.visible;
     scene.visible = false;
@@ -194,11 +194,7 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
       root.children = all.slice(i, i + n);
       if (rt) renderer.setRenderTarget(rt);
       if (fogOff) scene.fog = null;
-      const nc = scene.children.length, hold = part ? part.lights() : null; // אורות שעוד לא נוצרו (part) — מחזיקי מקום, רק בזמן ההגשה
-      if (hold) scene.children.push(...hold);
-      try { renderer.compile(root, camera, scene); } finally {
-        if (hold) scene.children.length = nc;
-        renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
+      try { renderer.compile(root, camera, scene); } finally { renderer.setRenderTarget(prev); scene.fog = fog; root.children = all; }
       i += n;
       const ms = performance.now() - t;
       n = Math.max(4, Math.min(400, Math.round(n * Math.min(4, 30 / Math.max(1, ms))))); // ~30 מ"ש לחתיכה
@@ -206,12 +202,12 @@ export async function precompile({ renderer, scene, camera, post, variants, shad
     }
   };
   // 2) הסצנה, ו-3) העומק (מעבר הצל: בלי ערפל, אותם אורות) — מוגשים יחד, וההמתנה אחת: הדרייבר מקמפל הכול במקביל
-  try { await submit(drawables(scene, part ? part.sent : undefined), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
+  try { await submit(drawables(scene), buf); } catch (err) { warn('קומפילציה מראש (סצנה) נכשלה', err && err.message); }
   const n1 = progs();
   res.scene = n1 - n0 - res.post;
   try {
     // tcShadowMask === 0 (shadows.js) — בלי אף שכבה (ב-low: חלקי רכב שאינם הגוף, traffic-far) — לא מצויר בצל
-    const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0, part ? part.depth : undefined);
+    const root = depthProxies(scene, (o) => o.userData.tcShadowMask === 0);
     res.depthVariants = root.children.length;
     if (root.children.length) {
       // r3-perf3: מפת הצל היא מאגר יעד — three מקמפל את חומרי העומק בלי מיפוי טונים ובמרחב ליניארי. בלי מאגר

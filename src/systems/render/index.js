@@ -466,18 +466,6 @@ export default function createRender() {
   // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
   // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
   let hold = 0;
-  // הגשה חלקית (prewarmPart): האורות של המשחק — הפנסים של השחקן והמסוק, ניידות (2) ואש. מערכת שמוסיפה אור קבוע לסצנה — לעדכן כאן
-  const LIGHTS = { PointLight: 3, SpotLight: 2 }, PART_AFTER = new Set(['world', 'city', 'player']);
-  let partP = null;
-  const partState = {
-    sent: new Set(), depth: new Set(),
-    lights() {
-      const n = { PointLight: LIGHTS.PointLight, SpotLight: LIGHTS.SpotLight }, out = [];
-      scene.traverseVisible((o) => { if (o.isLight && n[o.type] > 0) n[o.type]--; });
-      for (const k in n) for (; n[k] > 0; n[k]--) { const l = new THREE[k](0xffffff, 0); l.castShadow = false; out.push(l); }
-      return out;
-    },
-  };
   let normalP = null; // מפת הנורמלים של הגלים, בדרך מה-Worker
   let early = null; // ההגשה המוקדמת (prewarmEarly)
   let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
@@ -1183,26 +1171,12 @@ export default function createRender() {
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
     // הגשה מוקדמת (r4-load): כל מה שכבר בסצנה נשלח לקומפילציה בזמן שהעיר מחכה ל-Worker; ה-prewarm עצמו מחכה לתוצאה
-    // עוד לפני כן (r4-stall-gc): אחרי העולם, העיר והשחקן מוגש מה שכבר נבנה. הכרטיס מקמפל בזמן שהחוט הראשי בונה את השאר, ובסוף
-    // כמעט אין למה לחכות. מפתח התוכנית תלוי במספר האורות, ולכן הקומפילציה רואה כבר עכשיו את מספרם הסופי (LIGHTS)
-    prewarmPart(id) {
-      if (!PART_AFTER.has(id) || !renderer || lost || water.bare || !!(ctx.sync ?? ctx.test) || ctx.params.get('epart') === '0') return;
-      partP = (partP || Promise.resolve()).then(() => {
-        applyLighting();
-        camera.updateMatrixWorld();
-        shadows.update(shadowDir(), lightC, curLight.int);
-        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true, part: partState });
-      }).catch((err) => ctx.warn('קומפילציה חלקית נכשלה', err && err.message));
-    },
     prewarmEarly() {
-      return (early = (async () => {
-        if (partP) await partP;
-        if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
-        applyLighting();
-        camera.updateMatrixWorld();
-        shadows.update(shadowDir(), lightC, curLight.int);
-        return precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true });
-      })());
+      if (!renderer || lost || water.bare || !!(ctx.sync ?? ctx.test)) return null;
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update(shadowDir(), lightC, curLight.int);
+      return (early = precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, submitOnly: true }));
     },
     async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
