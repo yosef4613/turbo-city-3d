@@ -320,10 +320,9 @@ export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
   const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(14 + L * 2.4);
   for (let i = 0; i <= n; i++) list.push((i / n) * L);
-  const fr = lod === 2 ? [0.03, 0.12, 0.35] : lod === 1 ? [0.02, 0.09, 0.3, 0.6] : [0.01, 0.045, 0.12, 0.26, 0.5];
+  const fr = lod === 2 ? [0.14, 0.45] : lod === 1 ? [0.05, 0.2, 0.5] : [0.01, 0.045, 0.12, 0.26, 0.5];
   fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
-    if (lod && k < 2) list.push(u * S.zfL + S.recTopF * u, L - u * S.zrL - S.recTopR * u);
   });
   const ks = [S.k0, S.k1, S.k2, S.k3];
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) list.push(k - 0.035, k + 0.035); }
@@ -343,6 +342,8 @@ export function stations(S, lod, extra = []) {
     const t = i / 5;
     for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * t), L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * t)]) { backs.add(e); list.push(e); }
   }
+  // רמות רחוקות: החזית והאחור נבנים מהפגוש ומשפת המכסה (ולא מתחנות אקראיות) — הצללית נשארת של הדגם
+  if (lod) for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * 0.75), S.recF(S.nose) + 0.004, L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * 0.75), L - S.recR(S.topR) - 0.004]) { backs.add(e); list.push(e); }
   if (S.boxy && lod < 2) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
   list.sort((a, b) => a - b);
   for (const d of list) {

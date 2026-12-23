@@ -166,9 +166,9 @@ function drawTurbo(g, ox, oy, rear) {
     big('טורבו', ox + w / 2, oy + 164, 82, 400, '#ffc21a');
     big('תיקון · גרירה · משלוחים', ox + w / 2, oy + 224, 32, 400, '#ffffff');
   } else {
-    turboMark(g, ox + w - 96, oy + 118, 66);
-    big('טורבו', ox + 212, oy + 104, 132, 330, '#ffc21a');
-    big('המוסך של העיר', ox + 236, oy + 204, 44, 330, '#ffffff');
+    turboMark(g, ox + w - 88, oy + 112, 60);
+    big('טורבו', ox + 190, oy + 104, 128, 280, '#ffc21a');
+    big('המוסך של העיר', ox + 214, oy + 206, 46, 330, '#ffffff');
   }
   g.restore();
 }
