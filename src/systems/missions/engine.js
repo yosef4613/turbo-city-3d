@@ -43,6 +43,7 @@ export function createEngine(ctx, story, acts) {
   const resume = {}; // id → אינדקס השלב לחידוש
   const announced = new Set();
   let t = 0;
+  let clkWant = null; // קצב השעון שהמשימה ביקשה
   let M = null; // המשימה הפעילה
   let retry = null; // {id, index, pose, def?}
   let chapter = 0;
@@ -353,6 +354,9 @@ export function createEngine(ctx, story, acts) {
     notify: (text, o) => comms.notify(text, o), flash: (text, ms, kind) => comms.flash(text, ms, kind),
     emit: (type, e) => ctx.emit(type, e),
     busy: (m) => comms.busy(m.id),
+    input: ctx.input,
+    hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
+    speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
     setTimeOfDay, isPhase, weather, cinematic,
     isTrafficAi: (vid) => trafficAi.has(vid),
@@ -499,7 +503,7 @@ export function createEngine(ctx, story, acts) {
         announced.add(a.id);
         crewSafe(() => crew.hush(15));
         const where = a.def.start.at ? placeName(a.def.start.at) : '';
-        api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
+        if (!(a.def.start.bridge && a.def.start.bridge.kind === 'chain')) api('ui').phoneMessage(a.def.giver || 'rivi', where ? `"${a.def.title}" — מחכה לך ${heb('ב', where)}. לחץ G כשתגיע.` : `"${a.def.title}" — לחץ G כדי לענות.`, { app: 'messages', mission: a.id, name: comms.charName(a.def.giver) });
       } else if (a.kind !== 'story' && !announced.has('offer:' + a.kind)) {
         announced.add('offer:' + a.kind);
         crewSafe(() => crew.hush(10));
@@ -508,7 +512,16 @@ export function createEngine(ctx, story, acts) {
     }
     syncStartMarkers();
     syncStoryNext();
+    // זמני (מכונה 65) עד bridge של 68: משימה עם bridge "chain" מתחילה לבד כשהקודמת נגמרה ואין שיחה באמצע
+    const ch = !M && !retry && storyAvail.find((a) => a.kind === 'story' && a.def.start.bridge && a.def.start.bridge.kind === 'chain' && !a.resume);
+    if (ch && !chained.has(ch.id) && !comms.busy() && !npcConv && (!ctx.test || ctx.params.has('chain'))) {
+      const cut = ch.def.start.bridge.cut, at = cut && place(cut.at, 'road');
+      chained.add(ch.id);
+      if (at && Math.hypot(at.x - readPos().x, at.z - readPos().z) > 60) teleportTo(safePose({ x: at.x, z: at.z, heading: at.heading || 0 }));
+      start(ch.id, { force: true });
+    }
   }
+  const chained = new Set();
 
   // "הבא בסיפור" (בקשת הבעלים, 04.12 — "אי אפשר להתקדם בסיפור"): כשאין משימה פעילה, השורה למעלה אומרת תמיד מה המשימה
   // הבאה ואיך מתחילים אותה. במיוחד משימה בלי מקום (שיחה — m12 אחרי m11): בלי זה הסימן היחיד היה הודעה אחת בטלפון,
@@ -1025,6 +1038,10 @@ export function createEngine(ctx, story, acts) {
   function update(dt, gPressed) {
     const t0 = performance.now();
     t += dt;
+    { // "start.clock": 0.5 — השעון זז לאט יותר בזמן משימה, כדי שהיום לא ייגמר באמצע הסיפור (פרק 1 מתחיל בבוקר ונגמר בערב)
+      const want = (ctx.settings.get('timeScale') ?? 1) * (M && M.def.start && M.def.start.clock > 0 ? M.def.start.clock : 1);
+      if (clkWant !== want) { clkWant = want; ctx.clock.scale = want; }
+    }
     const p = readPos();
     if (p.vid && !isBoatType((vehicle(p.vid) || {}).type || '')) lastCar = p.vid;
     comms.tick(dt);
