@@ -823,6 +823,13 @@ function roomLeave(st, E) {
   }
   try { const K = roomsKit(E), mem = K && K.mem && K.mem('archive'); if (mem && mem.state && mem.state.find) mem.state.find.active = false; } catch { /* */ }
 }
+// על סף הדלת, החדר לא פתוח ולא נפתח כרגע, ואין כוכבים (אז הדלת סגורה בכוונה)
+function doorStuck(E) {
+  const d = roomDoor(E), K = roomsKit(E);
+  if (!d || !K || (K.state && K.state() !== 'out')) return false;
+  if (D(E.pos(), { x: d.wx ?? d.x, z: d.wz ?? d.z }) > 1.6) return false;
+  try { return !(E.api('police').wanted() > 0); } catch { return true; }
+}
 const roomLock = (E, on) => { const R = insideRoom(E); if (R) R.locked = on; };
 function roomSay(M, s, st, E, id) {
   if (st.got[id]) return;
@@ -931,8 +938,8 @@ export const HANDLERS = {
         if (st.wantMatch) { st.wantMatch = false; matchStart(M, s, st, E); return null; }
         // בפנים החדר מסמן בעצמו; אנחנו רק את הרמז של ריבי
         if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; L(s, M, E, ['m11.21']); } }
-        // החדר לא נפתח (לא נטען): אחרי חצי דקה ליד הדלת — החיפוש בחוץ
-        if (!st.got.enter) { if (D(E.pos(), roomDoor(E) || ROOM_DOOR) < 6) st.wait += dt; if (st.wait > 30) goOutside(M, s, st, E); }
+        // יש חדר — יש רק חדר. הארונות בחוץ מופיעים רק אם הוא באמת לא נפתח: עומדים על הסף 20 שנ' ואין כניסה
+        if (!st.got.enter) { st.wait = doorStuck(E) ? st.wait + dt : 0; if (st.wait > 20) goOutside(M, s, st, E); }
         if (st.visEarly && st.matched && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
         return st.finished && st.pending <= 0 ? 'done' : null;
       }
@@ -1003,7 +1010,8 @@ export const HANDLERS = {
       if (name !== 'solve' || !isTest()) return false;
       if (st.phase === 'mini_room') {
         const K = roomsKit(E), R = insideRoom(E);
-        if (!R) { K.enter('archive', { force: true }); return true; }
+        // שחקן הבדיקה רץ בלולאה אחת ולא יכול לחכות לטעינת חדר: בלי כניסה מראש — בודקים את הגיבוי שבחוץ
+        if (!R) { st.tries = (st.tries || 0) + 1; if (st.tries > 5) goOutside(M, s, st, E); return true; }
         if (R._sheet) { R._sheet.close(true); return true; }
         const f = R.arch.find, id = !f.found ? (!f.ships ? 'shelf_ships' : !f.maps ? 'map_table' : 'shelf_recipes') : f.carrying ? 'read' : f.read && st.matched ? 'guest_book' : null;
         const q = id && K.actions().find((x) => x.id === id);

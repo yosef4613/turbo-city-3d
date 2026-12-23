@@ -69,11 +69,22 @@ const CASES = [
   },
   // ---------- פרק 3 ----------
   {
-    // יש חדר לארכיון: החיפוש בפנים (הפעולות שם של החדר), ומאיתנו — חידת המפה. הגיבוי שבחוץ: מגירות, יומן וספר מבקרים
-    id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה',
+    // שני מהלכים, ושניהם תקינים. בפנים (יש חדר): הפעולות הן של החדר, ומאיתנו — חידת המפה. נכנסים לפני ההתחלה
+    id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה', from: 1,
+    pre: async () => { const T = window.__TC3D, RM = T.api('city').rooms(), P = T.api('player'), d = RM.door('archive'); if (P.vehicle()) P.exit(); T.step(60); P.teleport(d.x, d.z, 0); T.step(30); await RM.enter('archive', { force: true }); T.step(60); },
+    post: () => { const T = window.__TC3D; T.api('city').rooms().exit('main'); T.step(30); },
     actions: [['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
+    stops: [{ step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' }],
+  },
+  {
+    // הגיבוי שבחוץ (כשאין חדר): מדמים עיר בלי דלת לארכיון
+    id: 'm11', title: 'החיפוש בארכיון: הגיבוי שבחוץ',
+    pre: () => { const RM = window.__TC3D.api('city').rooms(); window.__door = RM.door; RM.door = () => null; },
+    post: () => { window.__TC3D.api('city').rooms().door = window.__door; },
+    actions: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
     stops: [
-      { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
+      { step: 'm11.s2', phase: 'open', wait: 100, shot: 'm11_drawer', check: () => '' },
+      { step: 'm11.s2', phase: 'carry', wait: 30, shot: 'm11_carry_logbook', check: (r) => (/^carry/.test(r.pose || '') ? '' : 'היומן לא ביד: ' + r.pose) },
     ],
   },
   {
@@ -205,13 +216,14 @@ try {
   for (const C of CASES) {
     if (only.length && !only.includes(C.id)) continue;
     console.log(`— ${C.id}: ${C.title}`);
-    const seq0 = await page.evaluate(([id, stage]) => {
+    if (C.pre) await page.evaluate(C.pre);
+    const seq0 = await page.evaluate(([id, stage, from]) => {
       const T = window.__TC3D;
       const h = T.api('missions').realState().hist || [];
       if (stage) T.api('missions').setFlag('growth_stage', stage);
-      T.api('missions').start(id, { force: true });
+      T.api('missions').start(id, { force: true, from });
       return h.length ? h[h.length - 1].n : 0;
-    }, [C.id, C.stage || 0]);
+    }, [C.id, C.stage || 0, C.from || 0]);
     const keys = [];
     const forcedStops = [];
     await page.setViewportSize({ width: 960, height: 540 });
@@ -250,6 +262,7 @@ try {
     const got = fin.ev.map((a, i) => (C.actions[i] && C.actions[i].length === 1 ? a[0] : a.join(':'))).join(' ');
     ok(`${C.id}: הפעולות קרו בסדר`, got.startsWith(want) || got === want, `צפוי: ${want} · היה: ${got}`);
     if (C.phases) for (const ph of C.phases) ok(`${C.id}: עבר בשלב ${ph}`, keys.some((k) => k.startsWith(ph)), keys.filter((k) => k.startsWith(ph.split('|')[0])).join(' '));
+    if (C.post) await page.evaluate(C.post);
     if (C.after) { const w = C.after(fin); ok(`${C.id}: אחרי המשימה`, !w, w); }
   }
   const se = await page.evaluate(() => { const e = window.__TC3D.errors(); return Object.entries(e).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; ')); });
