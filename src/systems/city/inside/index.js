@@ -56,7 +56,7 @@ export function createInside({ env, ctx, shops }) {
     if (near) {
       const d = Math.hypot(near.x - p.x, near.z - p.z);
       if (foot) loader(near.brand).approach(d); // מתחיל לבנות ברקע כשמתקרבים ברגל
-      WD.step(dt, { x: p.x, z: p.z, foot }); SD.open(WD.amount); if (state !== 'out') return;
+      const w = WD; w.step(dt, { x: p.x, z: p.z, foot }); if (state !== 'out' || w !== WD) return; SD.open(w.amount); // go() נכנס, ומשחרר את הדלת
     }
     if (++tick % 8) return;
     let best = null, bd = NEAR_R * NEAR_R;
@@ -66,8 +66,8 @@ export function createInside({ env, ctx, shops }) {
     const y = doorY(best);
     if (!SD) SD = createStreetDoor((g) => call('render', 'add', g));
     SD.show(best, y);
-    // הסף: 0.6 מ' לפני החזית (השחקן נעצר בקיר כ-0.4 מ' ממנה)
-    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.5, best.z - best.nz * 0.5], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
+    // הסף: 0.75 מ' לפני החזית (השחקן נעצר בקיר 0.4–0.72 מ' ממנה)
+    WD = walkDoor(ctx, { id: 'shop-' + best.bid, name: best.name, at: [best.x - best.nx * 0.35, best.z - best.nz * 0.35], out: [best.nx, best.nz], halfW: 0.95, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter(best) });
   }
   function leaveDoor() { if (near) loader(near.brand).approach(1e4); if (WD) { WD.dispose(); WD = null; } if (SD) SD.hide(); near = null; }
   // טעינה אחת לכל מותג (core/interior_loader.js): נבנה ברקע ליד הדלת, ונשאר בזיכרון לביקור הבא — גם בסניף אחר
@@ -103,7 +103,7 @@ export function createInside({ env, ctx, shops }) {
     T.ms.enter = Math.round(performance.now() - t0);
     call('render', 'setInterior', INSIDE_LAYER);
     const cam = call('render', 'camera'); if (cam) { T.near = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
-    T.walker.place(def.doorX || 0, 1.35, Math.PI);
+    T.walker.place(def.doorX || 0, 1.75, Math.PI); // יותר מ-1.5 מ' מהסף: הדלת דרוכה מיד, גם מי שמסתובב ויוצא
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => { const w = T.toWorld(x, z); return out.set(w.x, T.O.y + y, w.z); },
       heading: (yaw) => { const lx = Math.sin(yaw), lz = -Math.cos(yaw); return Math.atan2(lx * T.u[0] + lz * T.v[0], -(lx * T.u[1] + lz * T.v[1])); },
@@ -129,7 +129,7 @@ export function createInside({ env, ctx, shops }) {
       K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));
       K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
       K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); def.build(K, { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true }); });
-    });
+    }, S);
     yield 0.5; S.label('הרכבה');
     const group = new THREE.Group(); group.name = 'inside-shop';
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0x8a7458, 1.5), sun = new THREE.DirectionalLight(0xffe2ba, 1.1); sun.position.set(-3, 6, -4); sun.target.position.set(0, 0, def.D * 0.5);
@@ -160,7 +160,7 @@ export function createInside({ env, ctx, shops }) {
     const cam = call('render', 'camera'); if (cam && T.near != null) { cam.near = T.near; cam.updateProjectionMatrix(); }
     const d = T.d, V = T; T = null;
     if (V.out) V.out.dispose(); if (V.view) { V.view.release(); V.view = null; } V.crowd.detach(); call('render', 'remove', V.group); V.L.release();
-    if (d.x != null) call('player', 'teleport', d.x + d.nx * 0.7, d.z + d.nz * 0.7, Math.atan2(d.nx, -d.nz)); // 1.2 מ' מעבר לסף, בכיוון ההליכה
+    if (d.x != null) call('player', 'teleport', d.x + d.nx * 1.25, d.z + d.nz * 1.25, Math.atan2(d.nx, -d.nz)); // 1.6 מ' מעבר לסף, בכיוון ההליכה (הדלת דרוכה מיד)
     call('player', 'setControlEnabled', true); state = 'out'; ov.close(200); ctx.emit('inside:exited', {});
   }
 

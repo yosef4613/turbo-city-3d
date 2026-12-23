@@ -61,8 +61,8 @@ try {
     H.left = () => { let n = 0; A('render').scene().traverse((o) => { if (o.name === 'inside-shop') n++; }); return n; };
     // ברחוב: עומדים מחוץ לדלת (out מ' ממנה), עם הפנים אל הבניין
     H.toDoor = (d, out = 0) => { const P = A('player'); if (P.mode() === 'drive') { P.exit(); T.step(40); } P.teleport(d.x + d.nx * out, d.z + d.nz * out, Math.atan2(-d.nx, d.nz)); T.step(12); };
-    // הסף של דלת בחוץ: 0.6 מ' לפני החזית (d עצמה 1.1 מ' ממנה). gap — המרחק מהסף החוצה
-    H.gap = (d) => { const p = A('player').position(); return (p.x - (d.x - d.nx * 0.5)) * d.nx + (p.z - (d.z - d.nz * 0.5)) * d.nz; };
+    // הסף של דלת בחוץ: 0.75 מ' לפני החזית (d עצמה 1.1 מ' ממנה). gap — המרחק מהסף החוצה
+    H.gap = (d) => { const p = A('player').position(); return (p.x - (d.x - d.nx * 0.35)) * d.nx + (p.z - (d.z - d.nz * 0.35)) * d.nz; };
     // ברחוב: פונים אל הבניין ומחזיקים "קדימה" — עד שעוברים את הדלת (או שנתקעים)
     H.walkThrough = (d, max = 600) => {
       const P = A('player'), p0 = P.position();
@@ -299,8 +299,8 @@ try {
     const bad = (f) => rows.filter((r) => r.fail || !f(r)), show = (l) => (l.length ? JSON.stringify(l[0]) + ` (${l.length})` : '');
     const stuck = rows.filter((r) => r.fail || r.retry);
     ok('10 כניסות ויציאות בהליכה ברצף, בלי להיתקע', rows.length === 10 && !stuck.length, stuck.length ? `${stuck.length} מחזורים נתקעו, למשל ${JSON.stringify(stuck[0].retry || stuck[0])}` : '10/10');
-    let l = bad((r) => r.gap > 0.9 && r.gap < 1.55 && r.side < 0.5);
-    ok('אחרי יציאה: ברחוב, כ-1.2 מ\' מהסף', !l.length, show(l) || rows.map((r) => r.gap).join(' '));
+    let l = bad((r) => r.gap > 1.4 && r.gap < 2 && r.side < 0.5);
+    ok('אחרי יציאה: ברחוב, כ-1.6 מ\' מהסף', !l.length, show(l) || rows.map((r) => r.gap).join(' '));
     l = bad((r) => r.da < 0.25);
     ok('אחרי יציאה: עם הגב לבניין', !l.length, show(l));
     l = bad((r) => r.ctl === true && r.mode === 'foot' && r.layers === 1 && r.left === 0 && r.after.moved > 1);
@@ -324,7 +324,7 @@ try {
       const T = window.__TC3D, H = window.__H, P = T.api('player'), out = [];
       for (const gap of [0.3, 0, -0.2]) {
         H.toDoor(d, 12); T.step(30);
-        P.teleport(d.x + d.nx * (gap - 0.5), d.z + d.nz * (gap - 0.5), Math.atan2(-d.nx, d.nz)); T.step(120);
+        P.teleport(d.x + d.nx * (gap - 0.35), d.z + d.nz * (gap - 0.35), Math.atan2(-d.nx, d.nz)); T.step(120);
         out.push({ gap, state: H.I().state() });
       }
       return out;
@@ -440,7 +440,7 @@ try {
           const q = P.position(); r.moved = +Math.hypot(q.x - p.x, q.z - p.z).toFixed(2); r.state = H.I().state();
           return r;
         }, door);
-        ok(`${tag} ברחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && o.gap > 0.9 && o.gap < 1.55 && o.da < 0.25 && o.left === 0 && o.moved > 0.4, JSON.stringify(o));
+        ok(`${tag} ברחוב ליד הדלת, עם שליטה`, o.state === 'out' && o.layers === 1 && o.ctl === true && o.mode === 'foot' && o.gap > 1.4 && o.gap < 2 && o.da < 0.25 && o.left === 0 && o.moved > 0.4, JSON.stringify(o));
       }
     } catch (e) {
       ok(`${tag} הבדיקה של החדר רצה עד הסוף`, false, e.message);

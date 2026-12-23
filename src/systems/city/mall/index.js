@@ -92,7 +92,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (R && typeof R.setInterior === 'function') R.setInterior(MALL_LAYER);
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
-    T.walker.place(P.door.x, 2.0, Math.PI);
+    T.walker.place(P.door.x, 2.4, Math.PI);
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => { const w = P.toWorld(x, z); return out.set(w.x, P.G + y, w.z); },
       // כיוון מקומי → עולם (הקניון מסובב: הצירים u, v)
@@ -129,7 +129,7 @@ export function withMall(lm, { world, env, ctx }) {
     yield S.CLOSE;
     S.label('סמלים'); yield logos; yield 0.1;
     S.label('גאומטריה, אור ושלטים');
-    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], cap: 150000 }, (K) => buildMall(K, P));
+    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], cap: 150000 }, (K) => buildMall(K, P), S);
     Object.assign(ms, C.ms); yield 0.55;
     S.label('הרכבה');
     const M = insideMats(), group = new THREE.Group();
@@ -201,7 +201,7 @@ export function withMall(lm, { world, env, ctx }) {
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     leave();
-    const o = P.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -2.0);
+    const o = P.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -2.4);
     call('player', 'teleport', o.x, o.z, P.yaw);
     call('player', 'setControlEnabled', true);
     state = 'out';
