@@ -225,21 +225,22 @@ function raceStage(k) {
   function pace(dt) {
     const u = S.ps, end = u > finS - 380, soft = Math.pow(0.93, Math.min(5, losses));
     // המהירות של השחקן, מוחלקת: בלימה לפנייה לא מאטה את גדעון באותו רגע
-    S.sp = S.sp == null ? 12 : S.sp + (Math.abs(E.pos().speed || 0) - S.sp) * Math.min(1, dt / 2.5);
+    S.sp = S.sp == null ? 6 : S.sp + (Math.abs(E.pos().speed || 0) - S.sp) * Math.min(1, dt / 2.5);
     const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 14 : u < finS - 420 ? 6 : u < finS - 220 ? 2 : -8;
     st.rivals.forEach((r, i) => {
       const d = r.drv, c = d.cfg, g = d.progress() - u, e = g - (i === 0 ? want : -28 - i * 22);
       // בקטע האחרון, כשהוא מוביל — הרצפה יורדת: מי שנוהג נקי ב-70 קמ"ש ונצמד אליו יכול לעקוף לפני הקו
       const floor = i === 0 ? (end && g > 4 ? 18 : 21.5) : 19;
       c.top = clamp(33 - e * 0.6, S.wait ? 8 : floor * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
-      // ניסיון חוזר: כשגדעון מוביל הוא איטי מהשחקן ב-2 מ'/שנ' לכל הפסד, וכשהוא מאחור — רק מעט מהר ממנו. מי שנוהג עד הסוף מנצח
-      // (קודם: תמיד מהיר מהשחקן עד ההפסד השלישי, ולכן מי שפיגר לא הדביק אף פעם). לא פחות מ-9 מ'/שנ' — לא נראה עומד
-      if (losses) c.top = Math.min(c.top, Math.max(9, S.sp + (g > -5 ? -2 * Math.min(3, losses) : 1.5)));
+      // ניסיון חוזר: כשגדעון מוביל הוא נוסע במהירות קבועה (68, 60, 54 קמ"ש) ובצד, כך שאפשר לעקוף; מאחור — רק מעט מהר מהשחקן.
+      // קבועה, ולא "קצת פחות מהשחקן": מי שנצמד לפגוש שלו היה מאט איתו, ושניהם זחלו. מי שנוהג עד הסוף מנצח
+      // בקטע האחרון עוד 2.5 מ'/שנ' פחות: "נסה שוב" מתחיל שם מעמידה, 250 מ' ושתי פניות חדות לפני הקו
+      if (losses) { const slow = [19, 16.5, 15][Math.min(3, losses) - 1] - (end ? 2.5 : 0); c.top = Math.min(c.top, g > -5 ? slow : Math.max(9, Math.min(slow, S.sp + 1))); }
       c.grip = clamp(1 - e / 260, 0.88, end ? 1 : 1.12);
-      if (i === 0) c.off = end && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
+      if (i === 0) c.off = (end || losses) && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
       c.early = i === 0 && d.progress() < 130 ? 1 : 0;
       // חוסם: השחקן צמוד מאחור — זז לקו שלו לשתי שניות, ואז משאיר מקום לעקוף
-      c.block = i === 0 && u > 380 && !end && g > 4 && g < 24 && k.t % 6 < 2.4 ? clamp(S.lat, -line.half(u) + 1.6, line.half(u) - 1.6) : null;
+      c.block = i === 0 && !losses && u > 380 && !end && g > 4 && g < 24 && k.t % 6 < 2.4 ? clamp(S.lat, -line.half(u) + 1.6, line.half(u) - 1.6) : null;
       const v = E.vehicle(r.vid);
       c.avoid = null;
       if (!v) return;

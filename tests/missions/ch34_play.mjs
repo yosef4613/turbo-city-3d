@@ -979,7 +979,7 @@ async function playMission(id) {
       if (a.type === 'talk' && !a.intro && !/^F — /.test(a.objective) && lastPk !== a.stepId) { lastPk = a.stepId; await actionShots('talk'); }
       continue;
     }
-    if (s.tick - stepTick > ((dT > 200 && dT < 1e8) || /רדוף/.test(a.objective || '') ? Math.max(STUCK_S, 240) : STUCK_S) * 60) { // נסיעה ארוכה בכביש מתפתל: המרחק האווירי לא תמיד קטן
+    if (s.tick - stepTick > ((dT > 200 && dT < 1e8) || /רדוף/.test(a.objective || '') ? Math.max(STUCK_S, /האפור/.test(a.objective || '') ? 900 : 240) : STUCK_S) * 60) { // המרדף ב-m13 הוא 2.6 ק"מ של סמטאות, בלי שינוי במטרה // נסיעה ארוכה בכביש מתפתל: המרחק האווירי לא תמיד קטן
       const how = tries === 0 && a.phase && /^mini/.test(a.phase) ? 'solve' : tries < 2 && a.intro ? 'advance' : 'force';
       await note(`תקוע: ${Math.round((s.tick - stepTick) / 60)} שנ' משחק באותו מצב — ${how}. שלב ${a.stepId}${a.phase ? '/' + a.phase : ''}. מטרה: "${a.objective}"`);
       await shot('STUCK');
