@@ -161,7 +161,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     const glass = new THREE.Mesh(G.glass, glassMat); glass.name = 'terminal-glass'; glass.renderOrder = 3;
     // השלטים: אטלס קבוע + הלוח החי
     const labels = createLabels(P);
-    const board = createBoard(P, flights);
+    const board = createBoard(P, flights, { getRenderer: () => call('render', 'renderer'), sync: !!(ctx.sync ?? ctx.test) });
     const stat = G.signs.filter((s) => !s.dynamic), dyn = G.signs.filter((s) => s.dynamic);
     signMat.map = signMat.emissiveMap = labels.tex;
     boardMat.map = boardMat.emissiveMap = board.tex;

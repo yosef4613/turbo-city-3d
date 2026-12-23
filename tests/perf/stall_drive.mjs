@@ -90,8 +90,9 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
       const t1 = performance.now(); lastEnd = t1;
       const ms = t1 - ts + tasks; S.n++; if (ts - t0 - tasks > 50) S.browser++; S.simSec += k / 60; S.cpu.push(ms);
       const L = S.last, pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
+      const tm = T.takeTiming(); for (const s in tm) S.sys[s] = (S.sys[s] || 0) + tm[s].u + tm[s].f;
       if (ms > TH) {
-        const tm = T.takeTiming(), id = T.idle(), p = A('player').position();
+        const id = T.idle(), p = A('player').position();
         const top = Object.entries(tm).map(([s, v]) => [s, v.u + v.f]).filter((x) => x[1] > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
         const mk = Object.entries(T.takeMarks()).filter(([, v]) => v > 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, v]) => `${s} ${v.toFixed(0)}`).join(', ');
         S.heavy.push({ seg: S.seg, l: label, n: S.n, sim: +S.simSec.toFixed(1), x: Math.round(p.x), z: Math.round(p.z), t0, t1, ms: +ms.toFixed(1), between: +tasks.toFixed(1), k, top, mk, idle: `${id.frameKey || ''} ${(id.frameMs || 0).toFixed(1)}`, gl: +window.__gl.ms.toFixed(1), glBy: Object.entries(window.__gl.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b.toFixed(0)}`).join(', '), slow: (window.__gl.slow || []).slice(0, 4), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc: h < L.h - 5e5 ? +((L.h - h) / 1048576).toFixed(1) : 0 });
@@ -103,7 +104,7 @@ await page.evaluate(({ TH, FPS, DRAW, NOFIN, NOYIELD, LEGSEC }) => {
     async run(label, n, each) { for (let i = 0; i < n; i++) { if (each && each(i) === false) break; await S.frame(label); } },
     async until(label, max, cond) { for (let i = 0; i < max; i++) { if (cond()) return true; await S.frame(label); } return cond(); },
     // תוכניות חדשות: השם, וההבדל במפתח מול התוכנית הקיימת הכי דומה (כמה אורות, מיפוי טונים, מופעים…)
-    progs: [],
+    progs: [], sys: {},
     progDiff(from) {
       const A0 = info.programs.map((p) => ({ name: p.name, k: p.cacheKey.split(',') }));
       return A0.slice(from).map((p) => { let best = null, bd = 1e9; for (let i = 0; i < from; i++) { const q = A0[i]; if (q.name !== p.name || q.k.length !== p.k.length) continue; let d = 0; for (let j = 0; j < q.k.length; j++) if (q.k[j] !== p.k[j]) d++; if (d < bd) { bd = d; best = q; } }
@@ -240,11 +241,12 @@ for (const leg of legs) {
   if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + 240; }
 }
 memSnaps.push(await page.evaluate(() => window.__SD.snapMem()));
-const out = await page.evaluate(() => ({ browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
+const out = await page.evaluate(() => ({ sys: window.__SD.sys, browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
 await browser.close(); await server.close();
 const s = [...out.cpu].sort((a, b) => a - b), q = (p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1) : 0);
 const o50 = s.filter((x) => x > 50).length, o100 = s.filter((x) => x > 100).length, mins = out.sim / 60;
 console.log(`\nתקיעות — ${Q}, האטה ×${THR}, ${mins.toFixed(1)} דקות משחק, ${s.length} פריימים · p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} מרבי ${q(1)} · מעל 50: ${o50} (${(o50 / mins).toFixed(2)} לדקה) · מעל 100: ${o100} · (הרכבת העמוד של הדפדפן מעל 50, לא נספר: ${out.browser})`);
+console.log('ממוצע לפריים לפי מערכת (מ"ש): ' + Object.entries(out.sys).map(([k, v]) => [k, v / s.length]).sort((a, b) => b[1] - a[1]).filter((x) => x[1] > 0.02).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · '));
 console.log(`עבודה דחויה: הכבדה ${out.idle.slow} ${(out.idle.slowMs || 0).toFixed(1)} מ"ש, חרגו ${out.idle.over}`);
 console.log('זיכרון: ' + memSnaps.map((m) => `${m.sim}שנ' ${m.heapMB}MB geo ${m.geo} tex ${m.tex} prog ${m.prog}`).join(' | '));
 for (const h of [...out.heavy].sort((a, b) => b.ms - a.ms).slice(0, Number(arg('--list', 40)))) printHeavy(h);
