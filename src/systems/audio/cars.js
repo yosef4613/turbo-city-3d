@@ -63,6 +63,7 @@ export function createCars(S) {
       for (const v of list) {
         if (n >= 2 || (v.type !== 'police' && v.type !== 'police_car')) continue;
         const dx = v.x - L.x, dz = v.z - L.z; if (dx * dx + dz * dz > 320 * 320) continue;
+        const tm = env.V && env.V.telemetry ? env.V.telemetry(v.id) : null; if (tm && tm.siren === false) continue; // ניידת שמחכה בשקט (r4-synagogue)
         S.loop('siren:' + v.id, 'siren', { v: 1 }, { pos: { x: v.x, y: (v.y || 0) + 1.6, z: v.z }, ref: 18, max: 320, prio: 3 }); n++;
       }
     }

@@ -68,6 +68,7 @@ export default function create() {
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
   const placed = new Map(); // placeMusic: ידית → { g, player }
+  let quietK = 1; // quiet(k): רעשי העיר במקום שקט (בית הכנסת הגדול, r4-synagogue)
   const envBox = { env: null };
 
   const P = () => ctx.api('player'), V = () => ctx.api('vehicles'), W = () => ctx.api('world'), Rn = () => ctx.api('render');
@@ -166,7 +167,7 @@ export default function create() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
     A.S.subLevel('player', paused ? 0 : cut ? 0.4 : 1, 0.15);
-    A.S.subLevel('env', paused ? 0 : cut ? 0.6 : 1, 0.25);
+    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : 1) * quietK, 0.25);
     A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
   }
   /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — המלחין יורד עמוק לכל אורך המבזק */
@@ -179,7 +180,7 @@ export default function create() {
     // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
     const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
     A.duckG.gain.setTargetAtTime(flashOn ? 0.06 : talkItem ? 0.02 : on ? 0.3 : 1, t, on || flashOn ? 0.08 : 0.45);
-    A.S.subLevel('env', on && mode === 'play' ? 0.7 : mode === 'play' ? 1 : A.S.sub.env.gain.value, 0.3);
+    A.S.subLevel('env', on && mode === 'play' ? 0.7 * quietK : mode === 'play' ? quietK : A.S.sub.env.gain.value, 0.3);
   }
 
   /* ---------- טיימר: הרדיו והקולות (בלי api של מערכות אחרות) ---------- */
@@ -546,6 +547,8 @@ export default function create() {
       return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
     },
     stop(handle) { loops.delete(handle); },
+    /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
+    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') A.S.subLevel('env', quietK * (speakOn ? 0.7 : 1), 0.8); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
      *  מתנגנת חיה בערוץ המוזיקה; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {

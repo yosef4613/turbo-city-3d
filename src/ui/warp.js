@@ -4,6 +4,7 @@
 
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
+  ['great_synagogue', 'בית הכנסת הגדול'],
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
   ['twin_towers', 'מגדלי התאומים'],
   ['science_museum', 'מוזיאון המדע'],
@@ -49,6 +50,9 @@ export function attachWarp(U) {
     if (M && M.door) top.push({ id: '@mall_in', name: 'הקניון מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('mall') });
     if (U.api('home', 'info')) top.push({ id: '@home_in', name: 'הבית מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('home') });
     if (T && T.door) top.push({ id: '@terminal_in', name: 'הטרמינל מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('terminal') });
+    // בית הכנסת הגדול מבפנים (r4-synagogue)
+    const SY = U.api('city', 'synagogue');
+    if (SY && SY.enter) top.push({ id: '@synagogue_in', name: 'בית הכנסת הגדול מבפנים', sub: 'קופצים לדלת ונכנסים', go: () => goInside('synagogue') });
     // מגדל הרקיע מבפנים (r3-skytower-in): הלובי, וקומת התצפית (148)
     const SK = U.api('city', 'skytower');
     if (SK && SK.enter) {
@@ -77,6 +81,7 @@ export function attachWarp(U) {
     try { const M = U.api('city', 'mall'); if (M && M.inside && M.inside()) M.exit(); } catch { /* */ }
     try { const SK = U.api('city', 'skytower'); if (SK && SK.inside && SK.inside()) SK.exit(); } catch { /* */ }
     try { const GI = U.api('growth', 'interior'); if (GI && GI.inside && GI.inside()) GI.exit(); } catch { /* */ }
+    try { const SY = U.api('city', 'synagogue'); if (SY && SY.inside && SY.inside()) SY.exit(); } catch { /* */ }
   }
 
   function jump(x, z, heading) {
@@ -106,6 +111,13 @@ export function attachWarp(U) {
     } else if (kind.startsWith('garage:')) {
       const GI = U.api('growth', 'interior');
       if (GI && GI.enter) setTimeout(() => { try { GI.enter(kind.slice(7)); } catch { /* */ } }, 300);
+    } else if (kind === 'synagogue') {
+      const SY = U.api('city', 'synagogue');
+      if (!SY || !SY.door) return;
+      if (U.api('player', 'mode') === 'drive') U.api('player', 'exit');
+      const d = SY.door();
+      U.api('player', 'teleport', d.x, d.z, d.heading);
+      setTimeout(() => { try { SY.enter(); } catch { /* */ } }, 500);
     } else if (kind === 'mall') {
       const M = U.api('city', 'mall');
       if (!M || !M.door) return;

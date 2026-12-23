@@ -19,6 +19,7 @@ export const POI_STYLE = {
   mega_motors: { icon: 'garage', tone: 'steel' },
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
+  great_synagogue: { icon: 'shul', tone: 'gold', big: true }, // בית הכנסת הגדול (r4-synagogue)
   twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'target', tone: 'gold' }, sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
   city_square: { icon: 'civic', tone: 'sand' },
