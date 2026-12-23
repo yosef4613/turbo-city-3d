@@ -90,6 +90,7 @@ window.__solveMission = function solveMission(id, opts) {
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
+        if (a.phase === 'walk' && tg) { P.teleport(tg.x + 1.6, tg.z, 0); T.step(3); break; } // ניגשים אל הדמות
         T.step(15);
         break;
       case 'garage_build': // לוחצים פעם אחת ונותנים לפעולה להיגמר (לחיצה חוזרת מאפסת את מפתח המומנט)

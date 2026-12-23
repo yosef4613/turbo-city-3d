@@ -147,25 +147,6 @@ export function createSide(E, side, acts) {
     };
   }
 
-  // הקו של היריבים במירוץ רחוב — לאורך הכביש בין נקודות הביקורת. בלי זה הם נסעו בקו ישר: 18–35% מהדרך מחוץ לכביש, דרך
-  // בניינים ואל הנהר. מסלול ההמראה ומסלול המירוצים (לא רחובות) והקפות — כמו שהיו (steps.js: path רק למירוץ בלי הקפה)
-  function racePath(r) {
-    if (r.loop || (r.laps || 1) > 1 || !(r.checkpoints || []).length) return null;
-    const net = E.env().net;
-    if (!net || !net.count) return null;
-    const pts = [r.start, ...r.checkpoints], out = [[r.start.x, r.start.z]];
-    let straight = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const leg = net.route(pts[i - 1], pts[i]);
-      if (!leg || leg.length < 2) return null;
-      for (const q of leg) { const l = out[out.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 1) out.push([q[0], q[1]]); }
-      straight += dist(pts[i - 1], pts[i]);
-    }
-    let len = 0;
-    for (let i = 1; i < out.length; i++) len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]);
-    return len <= straight * 1.3 ? out : null;
-  }
-
   function raceDef(r, idx) {
     const drift = r.kind === 'drift';
     const n = Math.max(0, r.rivals || 0);
@@ -176,7 +157,7 @@ export function createSide(E, side, acts) {
       start: { at: { x: r.start.x, z: r.start.z }, time: r.time || null },
       intro: { kind: 'scene', lines: r.intro || [] },
       steps: [{ id: `race.${r.id}.s1`, type: 'race', raceId: r.id, objective: r.name, laps: r.laps || 1,
-        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop, path: racePath(r) }, rivals, mustWin: !drift && n > 0,
+        course: drift ? null : { start: r.start, checkpoints: r.checkpoints, loop: r.loop }, rivals, mustWin: !drift && n > 0,
         drift: drift ? { zone: r.zone, scoreTarget: r.scoreTarget || 20000, timeLimit: r.timeLimit || 90 } : null }],
       reward: { money: r.reward || 500 }, done: [{ do: 'say', kind: 'scene', lines: r.win || [] }], fail: { kind: 'scene', lines: r.lose || [] },
     };

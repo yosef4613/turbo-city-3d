@@ -9,7 +9,7 @@
 // הכריעה ליד הפצוע 2.6 שנ', הנשיאה ב-0.8 ממהירות ההליכה, ההכנסה 1.4 שנ', והטקסטים.
 import * as THREE from 'three';
 import { addFx, removeFx, groundY, fwd, headingOf, angDiff, clamp, ease, round10, mat, box, cyl, textSign, sceneGroup, makePerson, LOOKS, tiltModel } from './fx.js';
-import { cancelJob, expectedPay, roadSpot } from './common.js';
+import { expectedPay, roadSpot } from './common.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -415,7 +415,6 @@ export const ambulance = {
   },
 
   interact() { return false; },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
 
   target(M, s, st) {
     if (st.phase === 'drive') return st.pick && { ...st.pick, radius: 13, label: 'הפצוע' };

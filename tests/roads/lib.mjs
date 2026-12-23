@@ -9,6 +9,7 @@ import { makeDeckFn } from '../../src/systems/city/bridges.js';
 import { K } from '../../src/systems/city/materials.js';
 import { heightAt, pointInPoly } from '../../src/shared/terrain.js';
 import { mergeWorldPart } from '../../src/shared/worldload.js';
+import { extendWorld } from '../../src/shared/bigbridges.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -16,6 +17,7 @@ export function loadWorldSync() {
   const dir = path.join(ROOT, 'data', 'world');
   const w = JSON.parse(fs.readFileSync(path.join(dir, 'world.json'), 'utf8'));
   for (const n of w.parts || []) mergeWorldPart(w, JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
+  extendWorld(w); // (r4-bridges) הכביש של גשר המגדלים — נוסף בטעינה, כמו במשחק (world/index.js)
   return w;
 }
 

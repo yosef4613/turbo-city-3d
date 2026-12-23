@@ -14,7 +14,7 @@ import { drawFine } from '../../../../quarry/brands/tcb.js';
 import { buildNpc } from '../../player/npc/build.js';
 import { createNpcAnim } from '../../player/npc/anim.js';
 import { heb } from '../places.js';
-import { withCancel, expectedPay } from './common.js';
+import { expectedPay } from './common.js';
 import { PHOTO_HANDLERS } from './photo.js'; // הצילומים למרדכי — נרשמים יחד עם שלבי המשלוח (steps.js: ...DELIVERY_HANDLERS)
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
@@ -584,11 +584,13 @@ export function customerMesh(kind, seed) {
 }
 
 // ---------- מקומות: הצד של הכביש, קיר של בניין ----------
+// המשטח שרואים (מדרכה, כביש, רחבה) מעל קרקע המשחק — בלי זה חפצים וסימונים שקועים בו
+export function standLift(E, x, z) { const C = E.api('city'); return (C && C.standLift && C.standLift(x, z)) || 0; }
 export function groundY(E, x, z) {
   const W = E.api('world');
   let y = W.raycastGround ? W.raycastGround(x, z) : null;
   if (!Number.isFinite(y)) y = W.heightAt ? W.heightAt(x, z) : 0;
-  return Number.isFinite(y) ? y : 0;
+  return (Number.isFinite(y) ? y : 0) + standLift(E, x, z);
 }
 function insideBuilding(E, x, z) {
   const C = E.api('city');
@@ -1617,5 +1619,5 @@ const pass = (name) => ({
   timeLeft: (...a) => (INST && INST.handlers[name].timeLeft ? INST.handlers[name].timeLeft(...a) : null),
   exit: (...a) => INST && INST.handlers[name].exit && INST.handlers[name].exit(...a),
 });
-export const DELIVERY_HANDLERS = { dlv_shop: withCancel(pass('dlv_shop')), dlv_load: withCancel(pass('dlv_load')), dlv_drive: withCancel(pass('dlv_drive')), dlv_hand: withCancel(pass('dlv_hand')), ...PHOTO_HANDLERS };
+export const DELIVERY_HANDLERS = { dlv_shop: pass('dlv_shop'), dlv_load: pass('dlv_load'), dlv_drive: pass('dlv_drive'), dlv_hand: pass('dlv_hand'), ...PHOTO_HANDLERS };
 export const deliverySnapshot = () => (INST ? INST.snapshot() : null);

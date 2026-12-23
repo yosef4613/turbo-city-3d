@@ -9,7 +9,7 @@
 // של המשחק הקודם, 074v_econ2_tow), ועוד בונוס זמן שמשולם כאן. הזמן: 90 שנ' לחיבור (ET_HOOK_MIN) + 0.12 שנ' למטר.
 import * as THREE from 'three';
 import { addFx, removeFx, groundY, fwd, headingOf, angDiff, clamp, ease, round10, mat, box, sphere, cyl, beam, sceneGroup, makePerson, LOOKS, tiltModel, padMesh } from './fx.js';
-import { cancelJob, expectedPay, roadSpot } from './common.js';
+import { expectedPay, roadSpot } from './common.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -418,7 +418,9 @@ export const tow = {
 
   // "מרגישים" את הנגרר: זווית חדה במהירות, מכות של הרכב הנגרר בתנועה
   feel(M, E, st, tv, dt) {
-    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt;
+    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt; st.sayT = (st.sayT || 0) - dt;
+    // בסיפור (m04) מרדכי משדר — הודעת אזהרה אחת ב-25 שניות, ולא אחת על השנייה
+    const flash = (t, ms) => { if (st.s2) { if (st.sayT > 0) return; st.sayT = 25; } E.flash(t, ms, 'warn'); };
     const sp = Math.abs(tv.speed || 0);
     const a = Math.abs(angDiff(st.hu, tv.heading));
     // תאוצה צידית של הגרר (מהירות × קצב הסיבוב): הנגרר "מושך" החוצה ומתנדנד
@@ -428,12 +430,12 @@ export const tow = {
     if (lat > 3.2 && lat < 40) { st.w -= yaw * Math.min(2.5, lat - 3.2) * 2.5 * dt; }
     if ((a > WARN_A && sp > 5) || lat > 6.2) {
       st.cond -= ((a > WARN_A ? (a - WARN_A) * sp * 0.35 : 0) + (lat > 6.2 && lat < 40 ? (lat - 6.2) * 0.9 : 0)) * dt;
-      if (st.warnT <= 0) { st.warnT = 4; E.flash('זהירות — הרכב הנגרר מתנדנד!', 1300, 'warn'); }
+      if (st.warnT <= 0) { st.warnT = 4; flash('זהירות — הרכב הנגרר מתנדנד!', 1300); }
       M.dirty = true;
     }
     if (a > JACK_A && sp > 6 && st.jackT <= 0) { // מעל ~22 קמ"ש: פנייה איטית ברחוב צר לא שורטת
       st.jackT = 4; st.cond -= 8;
-      E.flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600, 'warn');
+      flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600);
       E.emit('job:tow-jolt', { angle: Math.round(a * 57), cond: Math.round(st.cond) });
     }
     // התנגשות של הרכב הנגרר ברכב אחר (הנגרר "רוח" אצל vehicles — בודקים כאן)
@@ -444,7 +446,7 @@ export const tow = {
       if (hit) {
         st.hitT = 1.2;
         st.cond -= 4 + sp * 0.6;
-        E.flash('הרכב הנגרר נפגע!', 1200, 'warn');
+        flash('הרכב הנגרר נפגע!', 1200);
         M.dirty = true;
       }
     }
@@ -482,7 +484,6 @@ export const tow = {
     }
     return false;
   },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
   manual(M, s, st, E, name) { return name === 'hook' || name === 'drop' ? tow.interact(M, s, st, E) : false; },
 
   event(M, s, st, E, type, e) {

@@ -14,7 +14,6 @@
 // הנוסעים: גברים, בחורים, ילד עם אבא — אף פעם לא אישה או בת מעל גיל 6. מצוירים במערכת הדמויות (player/npc, ‏pose.look).
 import { headingOf } from '../../../core/util.js';
 import { readTime } from '../comms.js';
-import { cancelJob } from './common.js';
 import { hash01, onIsland, roadDist, villaStops } from '../island.js';
 import { PALM } from '../../../shared/palm.js';
 
@@ -625,7 +624,6 @@ const TX = {
     if (st.phase === 'drop' && E.pos().vid !== st.vid) { const v = E.vehicle(st.vid); if (v) return { x: v.x, z: v.z, radius: 4, label: 'הנוסע מחכה ברכב' }; }
     return st.drop && { ...st.drop, radius: s.radius || 15, label: 'הורדת נוסע' };
   },
-  travel(M, s, st, E) { return cancelJob(M, s, st, E); },
   objective(M, s, st, E) {
     const T = s.taxi;
     if (st.phase === 'pickup') {

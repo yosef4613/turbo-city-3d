@@ -8,6 +8,7 @@
 //       (שטח שבוקע, אספלט שמרחף/שוקע ביחס לקרקע של הרכב), שפות "תלויות"/קבורות; והדוח של הבוט (tests/roads/drive.mjs), אם קיים
 // פלט: tests/roads/report.json (רשימה עם קואורדינטות וחומרה) + סיכום. קוד יציאה 1 אם יש בעיות "גבוהות".
 // שימוש: node tests/roads/check.mjs [--out path] [--quiet]
+import { TB } from '../../src/shared/bigbridges.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildNet, hits, samplesIn, inTri, triY, ROOT } from './lib.mjs';
@@ -133,6 +134,8 @@ const isRoad = (t) => t.cls === 'road';
       for (let o = -q.hw + 1; o <= q.hw - 1 + 1e-6; o += Math.max(1, (q.hw * 2 - 2) / 4)) {
         const x = px + rx * o, z = pz + rz * o;
         if (inIsland(x, z)) continue;
+        // (r4-bridges) בין הצירים של גשר המגדלים אין כביש קבוע — הכנפיים הנעות מכסות בדיוק את הפתח (tests/city/bigbridges.mjs)
+        if (q.e.bridgeType === 'bascule' && z > TB.hingeN && z < TB.hingeS) continue;
         const h = hits(B, x, z, (t) => isRoad(t) || t.cls === 'island', 0);
         if (!h.length) {
           // על פיתולים חדים הקו האמצעי יכול לצאת מהרצועה עצמה — רק אם גם משטח השוליים לא מכסה
