@@ -222,6 +222,8 @@ async function playMission(id) {
   // מחכים שתהיה זמינה (delay)
   let waited = 0;
   while (!running && !s.avail.some((a) => a.id === id) && !(s.a && s.a.id === id) && waited < 60 * 180) { await step(60); waited += 60; s = await st(); }
+  // עם מעברים (?flow) המשימה מתחילה לבד — או שהטלפון מצלצל ועונים ב-G
+  if (argv.includes('--newgame')) for (let k = 0; k < 40 && !(s.a && s.a.id === id); k++) { await step(60); s = await st(); if (k > 6 && k % 4 === 0 && !(s.a && s.a.id === id)) await ev(() => window.__TC3D.input.tap('mission')); }
   const auto = s.a && s.a.id === id;
   const av = auto ? { x: null } : s.avail.find((a) => a.id === id);
   if (!av) { ok(`${id}: זמינה`, false, 'לא נפתחה אחרי ' + Math.round(waited / 60) + ' שנ׳'); return false; }
@@ -280,7 +282,7 @@ async function playMission(id) {
           await step(30);
           if (n === 90) await shot(id + '_' + String(guard).padStart(3, '0') + '_' + a.stepId.replace(/.*\./, '') + '_hold');
           const b = (await st()).a;
-          if (!b || b.id !== id || b.stepId !== a.stepId || b.phase !== a.phase || (n > 30 && !/F —|%|…/.test(b.objective || ''))) break;
+          if (!b || b.id !== id || b.stepId !== a.stepId || (b.phase !== a.phase && !/%/.test(b.objective || '')) || (n > 30 && !/F —|%|…/.test(b.objective || ''))) break;
         }
         await ev(() => window.__TC3D.input.release('action'));
       } else { await ev(() => window.__TC3D.input.tap('action')); await step(30); }
