@@ -30,6 +30,9 @@ const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 const tLoad = Date.now();
+// ‏--nodraw — קריאות הציור מבוטלות (כמו ב-blackbox.mjs): כל ה-JS כולל הגשת הציור נמדד (עמודת הזמן הכולל), בלי זמן ה-GPU בתוכנה
+const NODRAW = process.argv.includes('--nodraw');
+if (NODRAW) await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; const ge = P.getExtension; P.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k of ['multiDrawArraysWEBGL', 'multiDrawElementsWEBGL', 'multiDrawArraysInstancedWEBGL', 'multiDrawElementsInstancedWEBGL']) e[k] = function () {}; } return e; }; });
 await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=3`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
 const loadSec = (Date.now() - tLoad) / 1000;
@@ -279,7 +282,7 @@ await browser.close(); await server.close();
 
 const r1 = (x) => Math.round(x * 100) / 100;
 const pct = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : 0; };
-const stat = (fr) => { const c = fr.map((f) => f[1]); return { n: fr.length, p50: r1(pct(c, 0.5)), p95: r1(pct(c, 0.95)), p99: r1(pct(c, 0.99)), max: r1(Math.max(0, ...c)), o12: c.filter((x) => x > 12).length, o25: c.filter((x) => x > 25).length, gc: fr.filter((f) => f[7]).length, gcMB: r1(fr.reduce((a, f) => a + f[7], 0)), progs: fr.reduce((a, f) => a + Math.max(0, f[4]), 0), tex: fr.reduce((a, f) => a + Math.max(0, f[6]), 0), rfP99: r1(pct(fr.map((f) => f[2]), 0.99)) }; };
+const stat = (fr) => { const c = fr.map((f) => f[NODRAW ? 3 : 1]); return { n: fr.length, mean: r1(c.reduce((a, b) => a + b, 0) / Math.max(1, c.length)), o50: c.filter((x) => x > 50).length, p50: r1(pct(c, 0.5)), p95: r1(pct(c, 0.95)), p99: r1(pct(c, 0.99)), max: r1(Math.max(0, ...c)), o12: c.filter((x) => x > 12).length, o25: c.filter((x) => x > 25).length, gc: fr.filter((f) => f[7]).length, gcMB: r1(fr.reduce((a, f) => a + f[7], 0)), progs: fr.reduce((a, f) => a + Math.max(0, f[4]), 0), tex: fr.reduce((a, f) => a + Math.max(0, f[6]), 0), rfP99: r1(pct(fr.map((f) => f[2]), 0.99)) }; };
 console.log(`\nגמגומי CPU — ${Q}, ‏?realidle · טעינה ${loadSec.toFixed(1)} שנ' · תוכניות בסוף ${out.programs}`);
 const groups = new Map();
 for (const f of out.frames) { const g = f[0].split(':')[0]; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(f); }
@@ -297,4 +300,5 @@ for (const t of [...out.heavy].sort((a, b) => b.cpu - a.cpu).slice(0, 30)) {
   if (t.prof) for (const p of t.prof) console.log(`      ${p}`);
 }
 if (errs.length) console.log('שגיאות בעמוד:', errs.slice(0, 5).join(' | '));
+if (table['סה"כ']) console.log(`סיכום: ממוצע ${table['סה"כ'].mean} · p50 ${table['סה"כ'].p50} · p99 ${table['סה"כ'].p99} · מעל 50: ${table['סה"כ'].o50} · מרבי ${table['סה"כ'].max}`);
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ Q, loadSec, segRes, table, heavy: out.heavy, idle }, null, 1));
