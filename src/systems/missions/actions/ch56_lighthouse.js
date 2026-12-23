@@ -140,14 +140,16 @@ function build(k) {
     if (!R || !R.mech) return;
     const M = R.mech; if (want.gear != null) M.gear(want.gear); M.cell(want.cell); M.lever(want.lever);
     if (want.ang != null) { M.spin(0); R.lh.v = 0; R.lh.A = want.ang; } else M.spin(want.spin);
-    if (beam) { beam.visible = want.hl > 0.01; beam.material.opacity = 0.2 * want.hl; } if (prints) prints.visible = want.prints;
+    if (beam) { beam.visible = want.hl > 0.01; beam.material.opacity = 0.3 * want.hl; } if (prints) prints.visible = want.prints;
   };
   // אלומת פנסים מהחלון המזרחי, ועקבות רטובות מהדלת אל המנגנון
   function extras(r) {
     const bm = new THREE.MeshBasicMaterial({ color: 0xfff0cc, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); own.push(bm);
-    const a = [[4.4, 1.7, -4.8], [4.4, 1.7, -4.2], [4.4, 3.0, -4.2], [4.4, 3.0, -4.8]], b = [[-3.6, 0.3, -7.6], [-3.6, 0.3, -5.0], [-3.6, 2.9, -5.0], [-3.6, 2.9, -7.6]];
-    const qs = [0, 1, 2, 3].map((i) => quad(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i])); qs.push(quad(...a.map((q) => [4.36, q[1], q[2]]))); const g = mergeGeometries(qs); for (const q of qs) q.dispose(); own.push(g);
-    { const p = g.attributes.position, c = new Float32Array(p.count * 3), n = p.count - 6; for (let i = 0; i < p.count; i++) { const v = i >= n ? 3 : Math.max(0, Math.min(1, (p.getX(i) + 3.6) / 8)); c.fill(v, i * 3, i * 3 + 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // חזק בחלון, נעלם בקצה
+    // שני מישורים מוצלבים: בהיר בקו האמצע ליד החלון, ונעלם אל הצדדים ואל הקצה; ובחלון עצמו — כתם בוהק
+    const P = [], C = [], tri = (...v) => { for (const [x, y, z, c] of v) { P.push(x, y, z); C.push(c, c, c); } };
+    for (const [dy, dz, ey, ez] of [[0, 0.3, 0, 1.5], [0.62, 0, 1.25, 0]]) for (const q of [-1, 1]) { const n0 = [4.36, 2.35, -4.5, 1], n1 = [4.36, 2.35 + dy * q, -4.5 + dz * q, 0.12], f0 = [-3.4, 1.5, -6.2, 0], f1 = [-3.4, 1.5 + ey * q, -6.2 + ez * q, 0]; tri(n0, n1, f1, n0, f1, f0); }
+    for (let i = 0; i < 16; i++) { const v = (u) => { const an = (u / 16) * Math.PI * 2; return [4.34, 2.35 + Math.sin(an) * 0.95, -4.5 + Math.cos(an) * 0.6, 0]; }; tri([4.34, 2.35, -4.5, 3], v(i), v(i + 1)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); own.push(g);
     beam = r.add(new THREE.Mesh(g, bm), { x: 0, y: 0, z: 0, storey: 0 }); beam.renderOrder = 7;
     const pm = new THREE.MeshBasicMaterial({ color: 0x0b0d10, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(pm);
     const pg = [], c = new THREE.CircleGeometry(0.5, 12);
@@ -195,9 +197,11 @@ function build(k) {
   for (const n in wrap) P[n] = wrap[n];
   const layer = (o, on) => { if (!o || o.userData.lhIn === on) return; o.userData.lhIn = on; o.traverse((q) => { if (on) q.layers.set(INNER); else q.layers.set(0); }); };
   const wp = new THREE.Vector3(), inner = (o) => { o.layers.set(INNER); }; // דמות: בכל פריים, כי רמות הפירוט שלה נבנות בהמשך
+  const figs = new Map(); // הרשת של דמות (player/npc: 'npc-<מזהה>')
+  const figure = (id) => { let g = figs.get(id); if (!g || !g.parent) { const S = RD.scene && RD.scene(); g = (S && S.getObjectByName('npc-' + id)) || null; if (g) figs.set(id, g); else figs.delete(id); } return g; };
   function sweep() {
     const N = k.N, own2 = L.owner;
-    if (N) for (const id of ids) { const n = N.get(id); if (!n || !n.group) continue; const on = inBox(n.x, n.z); if (on) n.group.traverse(inner); else if (n.group.userData.lhIn) layer(n.group, false); n.group.userData.lhIn = on; if (on && Math.abs(n.y - F) > 0.02) n.y = n.py = F; }
+    if (N) for (const id of ids) { const n = N.get(id), g = n && figure(id); if (!g) continue; const on = inBox(n.x, n.z); if (on) { g.traverse(inner); if (inside() && Math.abs(n.y - F) > 0.02) N.spawn(id, { x: n.x, z: n.z, y: F, heading: n.heading ?? n.h ?? 0 }); } else if (g.userData.lhIn) layer(g, false); g.userData.lhIn = on; }
     const g = own2 && !own2.dead ? own2.group().children : [];
     for (const l of [g, shown]) for (const o of l) { o.getWorldPosition(wp); const on = inBox(wp.x, wp.z); if (on || o.userData.lhIn) layer(o, on); }
   }
@@ -208,7 +212,7 @@ function build(k) {
     inside, gear(on) { want.gear = on !== false; apply(); }, spin(s) { want.spin = s || 0; want.ang = null; apply(); }, angle(a) { want.ang = a; apply(); }, angleNow: () => (R && R.lh ? R.lh.A : want.ang || 0),
     cell(q) { want.cell = q; apply(); }, lever(q) { want.lever = q; apply(); }, lamp() {},
     // מסובב את הגלגל הגדול קדימה (sec שנ') ועוצר כשהתא הסודי ברווח שבין שני חישורים
-    toCell(sec) { const g = (Math.PI * 2) / 5, a0 = L.angleNow(); let a1 = 2.11; while (a1 < a0 + 0.9) a1 += g; let u = 0; L.owner.onTick((dt) => { if (u >= 1) return; u = Math.min(1, u + dt / sec); L.angle(a0 + (a1 - a0) * u * u * (3 - 2 * u)); }); },
+    toCell(sec) { const g = (Math.PI * 2) / 5, a0 = L.angleNow(); let a1 = 1.48; while (a1 < a0 + 0.9) a1 += g; let u = 0; L.owner.onTick((dt) => { if (u >= 1) return; u = Math.min(1, u + dt / sec); L.angle(a0 + (a1 - a0) * u * u * (3 - 2 * u)); }); },
     // הפנס של המגדל נדלק לבד לפי הדגל lighthouse_lit; פנסי היד תמיד דולקים
     headlights(q) { if (Math.abs(q - want.hl) > 0.004) { want.hl = q; apply(); } }, prints(on) { want.prints = on !== false; apply(); }, wind() {},
     shot: (n) => sh(...SHOTS[n]),
@@ -220,7 +224,7 @@ function build(k) {
     destroy() {
       off(); E.pos = pos0; for (const n in wrap) if (P[n] === wrap[n]) P[n] = keep[n];
       if (inside()) { view(false); R.locked = false; if (R.mech) R.mech.people(true); }
-      const N = k.N; if (N) for (const id of ids) { const n = N.get(id); if (n && n.group && n.group.userData.lhIn) N.despawn(id); }
+      const N = k.N; if (N) for (const id of ids) { const g = N.get(id) && figure(id); if (g && g.userData.lhIn) N.despawn(id); }
       for (const o of [beam, prints]) if (o) o.removeFromParent(); for (const o of own) o.dispose();
     },
   };
