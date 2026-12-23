@@ -438,7 +438,7 @@ export function createPhone(U) {
     const lbl = h('div', { class: 'lbl', text: 'שיחה נכנסת…' });
     const okb = h('button', { class: 'cb ok tc-interactive', title: 'מענה', on: { click: () => answer() } }, iconEl('call', 28, tok['tc-bg'], 'ico', 2.4));
     const nob = h('button', { class: 'cb no tc-interactive', title: 'ניתוק', on: { click: () => endCall(true) } }, iconEl('call', 28, tok['tc-ink'], 'ico', 2.4));
-    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
+    const el = h('div', { class: 'call' }, lbl, h('div', { class: 'nm', text: name }), h('div', { class: 'rl', text: ch && ch.id !== 'client' ? ch.role : '' }), h('div', { class: 'av' }, avatarEl(ch, 120, { glow: true })), tm, cap, h('div', { class: 'acts' }, nob, okb));
     el.style.setProperty('--cc', (ch && ch.color) || tok['tc-blue']);
     P.call.el = el; P.call.cap = cap; P.call.tm = tm; P.call.lbl = lbl;
     callLayer.replaceChildren(el);

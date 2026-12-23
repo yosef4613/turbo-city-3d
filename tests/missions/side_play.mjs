@@ -139,7 +139,7 @@ try {
         { const RM = G.api('city').rooms && G.api('city').rooms(); if (RM && RM.inside()) { RM.exit(); G.step(4); await new Promise((r) => setTimeout(r, 250)); } }
         const q = M._sideMark(w.key);
         if (q) P.teleport(q.x + 6, q.z + 6, 0);
-        for (let i = 0; i < 60; i++) { G.step(6); await new Promise((r) => setTimeout(r, 8)); const x = M._sides().world.find((y) => y.key === w.key); if (x.on || x.dead) break; }
+        for (let i = 0; i < 160; i++) { /* עד 16 שנ׳: מי שנשאר ליד סוף הסיפור הולך למקומו ברגל */ G.step(6); await new Promise((r) => setTimeout(r, 8)); const x = M._sides().world.find((y) => y.key === w.key); if (x.on || x.dead) break; }
         const x = M._sides().world.find((y) => y.key === w.key);
         out.push({ key: w.key, on: x.on, dead: x.dead });
       }

@@ -73,8 +73,8 @@ export function createSideWorld(E, defs, info) {
       if (!N) return null;
       const g = N.get(w.npc);
       if (g && ((N.conversing && N.conversing()) || info.talking())) return null;
-      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3) return { npc: w.npc, mine: false }; // כבר כאן (מהשלב)
-      if (g) { if (info.active() || Math.hypot(g.x - here(E).x, g.z - here(E).z) < 25) return null; N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
+      if (g && Math.hypot(g.x - pt.x, g.z - pt.z) < 3) { it.walk = 0; return { npc: w.npc, mine: !info.active() }; } // כבר כאן (מהשלב); אחרי הסיפור — של הסימן
+      if (g) { if (info.active() || Math.hypot(g.x - here(E).x, g.z - here(E).z) < 25) { if (!info.active() && N.walkTo && !(N.riding && N.riding(w.npc)) && !((it.walk = (it.walk || 0) - 0.25) > 0)) { it.walk = 6; N.walkTo(w.npc, pt.x, pt.z, 1.5); } return null; } N.despawn(w.npc); } // נשאר במקום אחר מהסיפור — עובר לכאן כשלא רואים
       const look = N.lookOf(w.npc);
       if (!look || !N.spawn(w.npc, { x: pt.x, y: pt.room ? pt.y : undefined, z: pt.z, heading: pt.h, look, state: w.pose || 'stand' })) return null;
       if (w.wear) { const p = makeProp(w.wear.kind, w.wear), k = w.wear.fit || 1; p.group.scale.setScalar(k); p.group.position.set(0, w.wear.lift ?? 0.09, 0.01); p.group.rotation.set(0, Math.PI, 0); if (N.wear) N.wear(w.npc, p.group); return { npc: w.npc, mine: true, worn: p }; }

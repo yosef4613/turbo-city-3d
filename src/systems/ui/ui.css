@@ -248,6 +248,7 @@
 .tcui .sub .who::after { content: ':'; }
 .tcui .sub .src { display: inline-block; font-size: var(--tc-fs-xs); color: var(--tc-mut); border: 1px solid var(--ui-edge); padding: 1px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 3px; }
 .tcui[data-hud='cine'] .subs { bottom: calc(10vh / var(--ui-k) + 18px); } /* מעל הפס השחור (10vh) — בכל קנה מידה */
+.tcui:has(.phone-wrap.on) .subs { left: calc(50% - 215px); width: min(980px, calc(100vw / var(--ui-k) - 470px)); } /* הטלפון פתוח: הכתובית לידו, לא מתחתיו */
 
 /* ===== בחירה ===== */
 .tcui .choice { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 16px); width: 560px; padding: 18px 20px 14px; opacity: 0; pointer-events: none; transition: opacity var(--ui-dur) var(--tc-ease), transform var(--ui-dur) var(--tc-ease); zoom: var(--ui-k); }
