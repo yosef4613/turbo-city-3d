@@ -70,7 +70,7 @@ export function createAirHud({ api, setting }) {
     tape(12, 58, a.kmh, 'קמ"ש', 10, 1.35, 1, false);
     tape(W - 70, 58, Math.max(0, a.agl), "גובה מ'", 5, 2.7, -1, true);
     if (a.air === 'plane') { // מהירות ההמראה — סימון ירוק
-      const y = 100 - (101 - a.kmh) * 1.35; if (y > 26 && y < 174) { g.fillStyle = C.ok; g.beginPath(); g.moveTo(70, y); g.lineTo(79, y - 5); g.lineTo(79, y + 5); g.fill(); }
+      const y = 100 - (a.vR * 3.6 - a.kmh) * 1.35; if (y > 26 && y < 174) { g.fillStyle = C.ok; g.beginPath(); g.moveTo(70, y); g.lineTo(79, y - 5); g.lineTo(79, y + 5); g.fill(); }
     }
     // קצב עלייה: פס ליד הגובה
     const vh = clamp(a.vs / 10, -1, 1) * 62, vx = W - 80; g.fillStyle = 'rgba(243,247,250,.16)'; g.fillRect(vx, 38, 5, 124); g.fillStyle = a.vs < -4.5 && a.agl < 40 ? C.red : a.vs >= 0 ? C.ok : C.blue; g.fillRect(vx, vh >= 0 ? 100 - vh : 100, 5, Math.abs(vh)); 
@@ -100,7 +100,7 @@ export function createAirHud({ api, setting }) {
       if (near && near.d < 260 && a.kmh > 60) return [`${near.name} קרוב — עוזבים את ${K('W')} כדי להאט`, 0];
       return L.air < 26 ? [`${K('A')}${K('D')} — פנייה · ${K('רווח')} — ירידה · עוזבים הכול — מרחפים במקום`, 0] : null;
     }
-    if (a.ground && !L.took) return [a.kmh < 90 ? `${K('W')} — גז · ${K('A')}${K('D')} — להתיישר עם המסלול` : `${K('Shift')} — למשוך ולהמריא!`, 0];
+    if (a.ground && !L.took) return [a.kmh < a.vR * 3.2 ? `${K('W')} — גז · ${K('A')}${K('D')} — להתיישר עם המסלול` : `${K('Shift')} — למשוך ולהמריא!`, 0];
     if (a.ground) return [a.kmh > 8 ? `${K('S')} — בולמים` : `נחיתה יפה! ${K('E')} — יציאה`, 0];
     if (L.air < 9) return ['המטוס מטפס לבד — אפשר לעזוב את המקשים', 0];
     if (near && L.air > 25 && near.d < 1500 && a.agl < 160) return a.thr > 0.25 ? [`המסלול קרוב — ${K('S')} להוריד גז`, 0] : [`${K('רווח')} — יורדים אל המסלול, הנגיעה רכה לבד`, 0];
