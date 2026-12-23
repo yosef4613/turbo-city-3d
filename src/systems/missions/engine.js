@@ -645,6 +645,7 @@ export function createEngine(ctx, story, acts) {
         storyAvail.push({ id: sid, at: d.start.at && resume[sid] == null ? place(d.start.at, 'road') : null, def: d, kind: 'story', resume: resume[sid] != null });
       }
     }
+    offers = []; // לפני הספירה — אחרת ההצעות של הפעם הקודמת ממלאות את המכסה
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
     // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
     for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
@@ -655,7 +656,6 @@ export function createEngine(ctx, story, acts) {
       if (storyAvail.length + offers.length >= 1 + SIDE_LIMIT) break;
       storyAvail.push({ id: d.id, at: d.start.at ? place(d.start.at, 'road') : null, def: d, kind: d.kind });
     }
-    offers = [];
     if (M) storyAvail = [];
     if (!M) {
       for (const o of side.offers(SIDE_LIMIT)) {

@@ -47,11 +47,11 @@ const CASES = [
     after: (r) => (r.left && r.left.some((p) => p.kind === 'sign' && p.y > 1.5) ? '' : 'השלט לא תלוי על הקיר אחרי המשימה: ' + JSON.stringify(r.left)),
   },
   {
-    id: 'm05', title: 'עוגה, ומשקפיים לידיים של אלון',
-    actions: [['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel']], // העוגה — עכשיו נמסרת ליד (לאחות) ולא מונחת על הדשא
+    id: 'm05', title: 'החבילה מהתחנה, העוגה, והמשקפיים לידיים של אלון',
+    // m05.s4b לוקחים (take) · העוגה נמסרת ליד · המשקפיים מהכיס (m05.s6, give)
+    actions: [['take', 'parcel'], ['pick', 'parcel'], ['load', 'parcel'], ['unload', 'parcel'], ['give', 'parcel'], ['give', 'parcel']],
     stops: [
       { step: 'm05.s5', phase: 'load', wait: 90, shot: 'm05_cake_in_hands', check: (r) => (r.hand !== 'parcel' ? 'העוגה לא ביד' : '') },
-      { step: 'm05.s6', phase: 'place', wait: 90, shot: 'm05_glasses_to_alon', check: (r) => (r.hand !== 'parcel' ? 'המשקפיים לא ביד' : '') },
     ],
   },
   // ---------- פרק 2 ----------
