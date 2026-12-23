@@ -69,7 +69,7 @@ export function createYtTalks(o) {
     load: (p) => o.buffer(p.key),
     est: (p) => o.est(p),
     say: (p, off, dur) => o.say({ lineId: p.key, text: '', char: p.char, buf: p.buf || null, offset: off, duration: dur }),
-    stopVoice: (id) => o.stopVoice(id),
+    stopVoice: (id, how) => o.stopVoice(id, how), alive: o.alive, at: o.at,
     busy: () => o.busy(),
     onEnd: (why) => done(why),
   });
@@ -117,7 +117,7 @@ export function createYtTalks(o) {
     /** מעבר תחנה: השיחה נגמרת (הנגן של התחנה מתפרק ממילא) */
     abort() { if (!cur) return; note('abort', cur.id); cur = null; seq.stop(); },
     voiceStart(id, dur) { seq.voiceStart(id, dur); },
-    voiceEnd(id) { seq.voiceEnd(id); },
+    voiceEnd(id, e) { seq.voiceEnd(id, e); },
     active: (sid) => !!(cur && (!sid || cur.sid === sid)),
     nowPlaying: (sid) => (cur && cur.sid === sid ? { station: sid, title: cur.title, kind: 'show', series: cur.series, guest: cur.guest, talk: cur.kind } : null),
     state: () => ({ cur: cur ? { sid: cur.sid, id: cur.id, kind: cur.kind } : null, seq: seq.state(), pos: seq.pos(), st: JSON.parse(JSON.stringify(P)), log: log.slice(-10) }),
