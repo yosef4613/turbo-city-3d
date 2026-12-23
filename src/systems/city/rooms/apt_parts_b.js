@@ -48,7 +48,7 @@ export function voussoirs(g, x, w, ys, rise, t, z, zb, mt, n = 9) {
 /** חלון בקשת: מכסה את הפינות של חלון מלבני (אותו u-מרכז, w, y0, y1) באבן, עם מסגרת אבנים */
 export function archWindow(K, side, u, w, y0, y1, wall, trim, rise = Math.min(w / 2, 0.85)) {
   const p = K.wall(side, u, 0), ys = y1 - rise;
-  here(K, p, (g) => { archFill(g, 0, w, ys, rise, y1 + 0.04, -0.05, 0.1, wall); voussoirs(g, 0, w, ys, rise, 0.2, -0.075, 0, trim); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = (ys - y0) / 4; g.box(s * (w / 2 + (i % 2 ? 0.08 : 0.12)), y0 + i * h, -0.03, i % 2 ? 0.16 : 0.24, h - 0.012, 0.09, trim, { noTop: true, ao: 1 }); } g.box(0, y0 - 0.1, -0.11, w + 0.5, 0.1, 0.22, trim, { bottom: true, bev: 0.015, ao: 1 }); });
+  here(K, p, (g) => { archFill(g, 0, w, ys, rise, y1 + 0.04, -0.05, 0.1, wall); voussoirs(g, 0, w, ys, rise, 0.2, -0.075, 0, trim); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = (ys - y0) / 4; g.box(s * (w / 2 + (i % 2 ? 0.08 : 0.12)), y0 + i * h, -0.03, i % 2 ? 0.16 : 0.24, h, 0.09, trim, { bottom: true, ao: 1 }); } g.box(0, y0 - 0.1, -0.11, w + 0.5, 0.1, 0.22, trim, { bottom: true, bev: 0.015, ao: 1 }); });
 }
 /** פתח פתוח בין חדרים (דלת kind: 'open'): דפנות, ואם rise — קשת עם אבנים משני הצדדים */
 export function opening(K, x, z, axis, w, H, o = {}) {
@@ -57,7 +57,7 @@ export function opening(K, x, z, axis, w, H, o = {}) {
     if (o.rise) {
       const ys = (o.top || H) - o.rise; archFill(g, 0, w, ys, o.rise, H, -t, t, wall, 12); voussoirs(g, 0, w - 0.001, ys, o.rise, 0.22, -t - 0.03, -t, trim, 11);
       g.at(x, z, (axis === 'x' ? 0 : PI / 2) + PI); voussoirs(g, 0, w - 0.001, ys, o.rise, 0.22, -t - 0.03, -t, trim, 11); g.at(x, z, axis === 'x' ? 0 : PI / 2);
-      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) g.box(s * (w / 2 + (i % 2 ? 0.02 : 0.05)), (ys * i) / 5, 0, i % 2 ? 0.14 : 0.2, ys / 5 - 0.01, 0.31, trim, { noTop: true });
+      for (const s of [-1, 1]) { g.box(s * (w / 2 + 0.03), 0, 0, 0.1, ys, 0.3, trim, { noTop: true }); for (let i = 0; i < 5; i += 2) g.box(s * (w / 2 + 0.06), (ys * i) / 5, 0, 0.24, ys / 5, 0.335, trim, { bottom: true }); }
     } else { for (const s of [-1, 1]) g.box(s * (w / 2), 0, 0, 0.1, H, 0.26, trim, { noTop: true }); const y = o.top || H - 0.12; g.box(0, y, 0, w, H - y, 0.26, trim, { bottom: true, noTop: true }); }
   });
 }
@@ -192,7 +192,8 @@ export function leaf(g, A, B, w, mt, tint = 1) {
 export function bush(g, x, y, z, n, R, H, w, mats = GREEN, o = {}) { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, a = i * 2.39996 + (o.seed || 0), r = R * (1 - t * 0.7) * (0.82 + ((i * 7) % 5) / 14), C = Math.cos(a), S = Math.sin(a), h = H * (0.18 + 0.82 * t) + (o.droop ? -R * o.droop * (1 - t) : 0), b = o.in ?? 0.25; leaf(g, [x + C * r * b, y + H * t * 0.45, z + S * r * b], [x + C * r, y + h, z + S * r], w * (1.1 - t * 0.35), mats[i % mats.length], 0.88 + ((i * 5) % 7) / 28); } }
 /** ענף נופל עם עלים */
 export function vine(g, x, y, z, len, w = 0.05, mats = GREEN, seed = 0, dx = 0, dz = 0) { const n = Math.max(3, Math.round(len / 0.085)); g.rod([x, y, z], [x + dx, y - len, z + dz], 0.004, mats[2] || mats[0], 3); for (let i = 0; i < n; i++) { const t = (i + 0.6) / n, a = i * 2.2 + seed, X = x + dx * t, Y = y - len * t, Z = z + dz * t; leaf(g, [X, Y, Z], [X + Math.cos(a) * w * 1.7, Y - w * 0.9, Z + Math.sin(a) * w * 1.7], w * 0.62, mats[i % mats.length], 0.9 + (i % 3) * 0.08); } }
-const potM = (c) => flat(c, { gloss: 0.25 }), SOIL = m('concrete', '#5a4230');
+export const SOIL = m('concrete', '#5a4230');
+const potM = (c) => flat(c, { gloss: 0.25 });
 export function pot(g, x, y, z, r, h, c = '#c8714a', seg = 12) { g.cyl(x, y, z, r * 0.74, r, h, potM(c), seg, { top: SOIL }); g.cyl(x, y + h * 0.84, z, r * 1.06, r * 1.08, h * 0.17, potM(c), seg, { noTop: true, bottom: true }); }
 /** עציץ תלוי בחבלים: y — תחתית העציץ, len — אורך הענפים */
 export function hangPot(K, x, z, y, o = {}) { const r = o.r || 0.15, len = o.len || 0.6, M = o.m || GREEN; here(K, [x, z, 0], (g) => { pot(g, 0, y, 0, r, r * 1.25, o.pot || '#e9e2d2', 10); for (let i = 0; i < 3; i++) { const a = i * 2.094; g.rod([Math.cos(a) * r, y + r * 1.2, Math.sin(a) * r], [0, y + 0.75, 0], 0.006, m('fabric', '#d9c49a'), 3); } g.rod([0, y + 0.75, 0], [0, K.R.h, 0], 0.007, m('fabric', '#d9c49a'), 3); bush(g, 0, y + r * 1.15, 0, o.n || 12, r * 1.9, 0.26, 0.055, M, { droop: 0.5, seed: o.seed }); const n = o.v ?? 6; for (let i = 0; i < n; i++) { const a = i * (6.283 / n) + (o.seed || 0); vine(g, Math.cos(a) * r, y + r * 1.2, Math.sin(a) * r, len * (0.55 + ((i * 3) % 5) / 9), 0.05, M, i, Math.cos(a) * 0.09, Math.sin(a) * 0.09); } }); }
