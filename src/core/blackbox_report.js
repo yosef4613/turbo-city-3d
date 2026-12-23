@@ -4,7 +4,7 @@ const CAUSE = {
   save: 'שמירה', script: 'קוד מחוץ לפריים', layout: 'עדכון המסכים (DOM)', gpu: 'כרטיס המסך / הדפדפן', outside: 'מחוץ למשחק (לא ידוע)', slow: 'קצב נמוך קבוע', mixed: 'פריים כבד (כמה מערכות יחד)',
 };
 export const causeName = (c) => CAUSE[c] || c;
-const AUD = { underrun: 'השמע נקטע ברמקול', suspended: 'השמע הושהה', 'voice-cut': 'משפט נעצר באמצע', late: 'קטע התחיל באיחור', cut: 'קטע נעצר באמצע', stream: 'שידור חי / יוטיוב נתקע', source: 'תחנה עברה לגיבוי' };
+const AUD = { underrun: 'השמע נקטע ברמקול', suspended: 'השמע הושהה', 'voice-cut': 'משפט נחתך באמצע', 'voice-soft': 'דיבור נעצר בסוף מילה או משפט', late: 'קטע התחיל באיחור', cut: 'קטע נעצר באמצע', stream: 'שידור חי / יוטיוב נתקע', source: 'תחנה עברה לגיבוי' };
 export const audioName = (k) => AUD[k] || k;
 const WHY = {
   station: 'הוחלפה תחנה', 'exit-car': 'יציאה מהרכב', mission: 'שלב במשימה', call: 'שיחה אחרת התחילה', replaced: 'קול אחר החליף אותו', skip: 'השחקן דילג', timeout: 'עבר הזמן', error: 'שגיאה', pause: 'הפסקה', load: 'טעינת שמירה',
