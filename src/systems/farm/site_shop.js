@@ -43,7 +43,7 @@ function gable(k, U0, U1, V0, V1, yE, yR, ov, c, par, under = true) {
 
 export function* buildShop(k, S, data) {
   const b = BUILD.shop, U0 = b.u - b.w / 2, U1 = b.u + b.w / 2, V0 = b.v - b.d / 2, V1 = b.v + b.d / 2, HL = k.HL, uc = b.u, yg = HL(b.u, b.v), Y = (h) => yg + h, low = yg - 0.65, FL = (u, v) => HL(u, v) + 0.08;
-  const D = [uc - b.dw / 2, uc + b.dw / 2], cr = '#f4e8cf', gr = C.green, DH = 2.5;
+  const D = [uc - b.dw / 2, uc + b.dw / 2], cr = '#dfd2b4', gr = C.green, DH = 2.5;
   const nw = [[U0 + 0.8, U0 + 4.5], [U1 - 4.5, U1 - 0.8]], sw = [[U0 + 1.1, U0 + 4.4], [U1 - 4.4, U1 - 1.1]], ew = [[2.2, 4.2]];
   const gab = [[0, Y(b.h), b.d / 2, Y(b.top)], [b.d / 2, Y(b.top), b.d, Y(b.h)]];
   k.use('walls'); {

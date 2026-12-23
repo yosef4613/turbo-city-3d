@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // צילומי האתר של החווה (מכונה 88, סוכן ג'): נקודות קבועות במסגרת המקומית (u מזרחה, v דרומה — src/shared/farm.js).
-// ‏node tests/farm/site_shots.mjs <תיקיית פלט> --dist <בנייה> [--q low] [--tod 10,22] [--only gate,barn_in] [--qs "&chunk"]
-// האתר מגיע מהמערכת farm (‏api('farm').site()) או ממערכת הבדיקה הזמנית farmdev. מדפיס קריאות ציור, משולשים ותוכניות שיידר לכל צילום.
+// ‏node tests/farm/site_shots.mjs <תיקיית פלט> --dist <בנייה> [--q low] [--tod 10,22] [--only gate,barn_in] [--apples — תפוחים, שלט בעלות ודלת חצי פתוחה]
+// האתר מגיע מהמערכת farm (‏api('farm').site()). מדפיס קריאות ציור, משולשים ותוכניות שיידר לכל צילום.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ for (const s of SHOTS.filter((x) => !only.length || only.includes(x.id))) for (c
     T.api('player').teleport(x - ((lx - x) / d) * 30, z - ((lz - z) / d) * 30, 0);
     R.setCameraOverride({ x, y: Wd.heightAt(x, z) + y, z, lx, ly: Wd.heightAt(lx, lz) + ly, lz, fov }); T.step(12); T.step(1); T.step(1);
     // העלות של האתר: אותו פריים עם האתר ובלעדיו
-    const a = T.api(T.statuses().farm ? 'farm' : 'farmdev'), s = a && a.site && a.site(); if (s && apples) { s.setApples(true, [2, 5, 11]); T.step(1); } const one = () => { T.step(1); const q = R.stats(); return [q.calls, Math.round(q.triangles / 100) / 10]; };
+    const a = T.api(T.statuses().farm ? 'farm' : 'farmdev'), s = a && a.site && a.site(); if (s && apples) { s.setApples(true, [2, 5, 11]); s.setOwned(true); s.setDoor('barn', 0.5); T.step(1); } const one = () => { T.step(1); const q = R.stats(); return [q.calls, Math.round(q.triangles / 100) / 10]; };
     const on = one(), pr = R.renderer().info.programs.length; let off = null; if (s) { const v = s.group.parent; v.remove(s.group); off = one(); v.add(s.group); T.step(1); }
     return { on, off, add: off && [on[0] - off[0], Math.round((on[1] - off[1]) * 10) / 10], pr };
   }, { x, y, z, lx, ly, lz, tod, fov: s.fov, apples: process.argv.includes('--apples') });
