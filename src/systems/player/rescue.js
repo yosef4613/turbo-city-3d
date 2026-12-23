@@ -31,6 +31,7 @@
 // · ידני: להחזיק R שנייה וחצי ("תקוע? החזק R") — לחיצה קצרה על R עדיין מחליפה תחנה (audio מחליף בשחרור).
 // · נקודה בטוחה אחרונה (כמו E.last במשחק הקודם, 074zu_locks_phys): נשמרת כל שנייה כשהכול תקין — גיבוי כשאין כביש קרוב.
 // אירוע: 'player:unstuck' {reason, x, z, vid}.
+import { sceneLocked } from '../../shared/scene_lock.js';
 import './rescue.css';
 import { headingOf } from '../../core/util.js';
 
@@ -322,6 +323,8 @@ export function createRescue({ exitNow }) {
   // שליטה נעולה בלי סיבה → משחררים. סיבות לגיטימיות: שיחה פנים אל פנים, בתוך הבית, סרט/מסך הפתיחה, הפינוי,
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
+    try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
+    try { if (sceneLocked(A('missions').active())) return 'scene'; } catch { /* */ } // סצנה / מיני־משחק של השלב הפעיל
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
     try {
@@ -341,7 +344,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
-    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && lockAll >= LOCK_MAX) {
+    if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && lockAll >= (why === 'scene' ? LOCK_MAX * 3 : LOCK_MAX)) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
       return releaseLock('max');
