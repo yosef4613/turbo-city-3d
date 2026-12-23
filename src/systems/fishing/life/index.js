@@ -122,8 +122,9 @@ export function createLife(ctx) {
     if (!data) return [];
     const out = [];
     const list = keepers();
-    if (list.length) out.push({ label: `למכור את הדגים (${list.length}) · ${money(creelValue())}`, run: () => sell('shop', indoorStage(at)) }); // צידנית ריקה — התפריט של החנות כמו שהוא
-    for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
+    if (!list.length) return out; // צידנית ריקה — התפריט של החנות נשאר כמו שהוא (FISH-A הוא כבר פריט בחנות)
+    out.push({ label: `למכור את הדגים (${list.length}) · ${money(creelValue())}`, run: () => sell('shop', indoorStage(at)) });
+    if (licence('FISH-OFF') === 'can') for (const L of licences()) if (L.id === 'FISH-OFF') out.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
     return out;
   }
 
