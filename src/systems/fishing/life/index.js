@@ -4,7 +4,7 @@
 import * as state from './state.js';
 import { current } from './current.js';
 import { buildStand, toWorld } from './stand.js';
-import { createTransfer, cooler, disposeTree } from './show.js';
+import { createTransfer, cooler, disposeTree, bake } from './show.js';
 import { startShift, inHours, hoursText } from './shifts.js';
 import { buildTrophyWall } from './trophy.js';
 import { createStories } from './stories.js';
@@ -112,7 +112,7 @@ export function createLife(ctx) {
     at.group.traverse((o) => { if (layers == null && o.isMesh) layers = o.layers.mask; });
     const holder = new at.group.constructor();
     holder.position.set(at.x, at.y || 0, at.z); holder.rotation.y = at.yaw || 0;
-    const c = cooler(); c.position.set(-0.95, 0, 0.45); c.rotation.y = 0.3; holder.add(c);
+    const c = cooler(); c.position.set(-0.95, 0, 0.45); c.rotation.y = 0.3; holder.add(c); bake(holder);
     if (layers != null) holder.traverse((o) => { o.layers.mask = layers; });
     at.group.add(holder);
     return { parent: holder, from: { x: -0.95, y: 0.45, z: 0.45 }, to: { x: 0.1, y: at.top || 1.12, z: -0.05 }, layers, own: { dispose: () => disposeTree(holder) } };
@@ -168,7 +168,7 @@ export function createLife(ctx) {
     // מכונה 86 (places) — אם היא מציבה שם שולחן או ביתן משלה, לוקחים את המקום ממנה ולא בונים שולחן
     const a = (F('anchor', def.id)) || null;
     const x = a ? a.x : def.x, z = a ? a.z : def.z, h = a && a.heading != null ? a.heading : def.heading || 0;
-    return { x, z, h, y: a && a.y != null ? a.y : call('world', 'heightAt', x, z) || 0, anchored: !!a };
+    return { x, z, h, y: a && a.y != null ? a.y : call('world', 'heightAt', x, z) || 0, top: a && a.top, anchored: !!a };
   }
   function build(def, P) {
     const obj = buildStand(P, def, { noTable: P.anchored });
@@ -185,6 +185,7 @@ export function createLife(ctx) {
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
     else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
     if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
+    if (id === 'booth') opts.push({ label: 'לקנות פיתיון', run: () => openBaits() });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
     if (kind) {
       const d = data.shifts[kind], ok = inHours(clock().tod, d);
@@ -198,6 +199,12 @@ export function createLife(ctx) {
     menu = { id: 'fish-place:' + (++seq), ...m };
     call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
     return true;
+  }
+  // הפיתיונות שעל המחירון של הביתן — אותם מחירים כמו ב"קרס וחכה"
+  function openBaits() {
+    const g = api('fishing') && api('fishing').gear; if (!g) return;
+    const opts = ['bait-bread', 'bait-worm', 'bait-corn', 'bait-insect', 'bait-minnow'].map((id) => g.item(id)).filter(Boolean).map((b) => { const full = g.full(b.id); return { label: full ? `${b.name} · התיק מלא` : `${b.name} · ${money(b.price)} — ${b.desc}`, run: () => { if (full) return; if (call('economy', 'spend', b.price, 'fishing:פיתיון')) { g.give(b.id); toast(`${b.name}: ${g.own(b.id)} בתיק הדיג`, { icon: 'shop' }); } else toast('אין מספיק כסף', { icon: 'coin' }); openBaits(); } }; });
+    menu = { id: 'fish-place:' + (++seq), title: 'פיתיון לבריכה', opts }; call('ui', 'choice', menu.id, menu.title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
   }
   function onChoice(e) {
     if (!menu || !e || e.id !== menu.id) return;
@@ -363,7 +370,7 @@ export function createLife(ctx) {
       return list.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a));
     },
     // לבדיקות
-    test: { get state() { return S; }, get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
+    test: { get state() { return S; }, standSpots: () => standDefs().map((d) => { const P = place(d), f = toWorld(P, 0.05, 0.75); return { id: d.id, x: P.x, z: P.z, fx: f.x, fz: f.z }; }), get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
   life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test };
   current.life = life;

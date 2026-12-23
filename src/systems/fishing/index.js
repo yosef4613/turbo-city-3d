@@ -113,6 +113,7 @@ export default function create() {
   const baitsFor = (rod, water) => gear.baits.filter((b) => own(b.id) > 0 && eng.baitFits(rod, b.id, water)).map((b) => b.id);
   // כמה פיתיונות מכל סוג נכנסים לתיק: 20, ועם אפוד דייג 60. מתנות וקנייה מהדייג השכן תמיד נכנסות; נבדק רק בחנות
   const baitMax = () => (own('vest') ? BAIT_MAX * 3 : BAIT_MAX);
+  const baitFull = (id) => { const it = items.get(id); return !!it && it.kind === 'bait' && !it.reuse && own(id) + (it.pack || 1) > baitMax(); };
   function useBait(id) {
     const b = eng.bait(id);
     if (!b || b.reuse || !own(id)) return own(id);
@@ -120,7 +121,7 @@ export default function create() {
     return own(id);
   }
   const gearApi = {
-    own, give, equip, baitsFor, use: useBait,
+    own, give, equip, baitsFor, use: useBait, full: baitFull,
     rod: () => G.rod, bait: () => G.bait, item: (id) => items.get(id) || null,
     list: () => [...items.values()].filter((i) => !i.licence && own(i.id)).map((i) => ({ id: i.id, name: i.name, kind: i.kind, count: own(i.id), desc: i.desc || '', reuse: !!i.reuse, equipped: i.id === G.rod || i.id === G.bait })),
   };
@@ -147,7 +148,7 @@ export default function create() {
     const id = gear && gear.shop[name], it = id && items.get(id);
     if (!it) return null;
     if (ownedItem(name)) return { block: 'owned', note: 'בבעלותך' };
-    if (it.kind === 'bait' && !it.reuse && own(id) + (it.pack || 1) > baitMax()) return { block: 'full', note: own('vest') ? 'התיק מלא' : 'התיק מלא. עם אפוד דייג נכנס יותר' };
+    if (baitFull(id)) return { block: 'full', note: own('vest') ? 'התיק מלא' : 'התיק מלא. עם אפוד דייג נכנס יותר' };
     return { block: null, note: it.kind === 'rod' ? `הטלה עד ${it.throw} מ׳, לדגים כבדים פי ${+(it.power / 2).toFixed(1)}` : it.desc || '' };
   }
 
@@ -262,6 +263,8 @@ export default function create() {
       },
     },
     sea: () => (sea ? sea.get() : null), loadSea: () => (sea ? sea.load() : null),
+    // anchor(id) — דלפק שכבר בנוי בעולם (places/build.js): life/ מעמיד שם מוכר במקום לבנות דוכן משלו
+    anchor: (id) => (id === 'booth' && places && places.booth) || null,
     load, places: () => places, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
     // שורת המקשים הקבועה (ui/help) — null כשלא דגים
     keys: () => (shore && busy ? shore.hud.keys() : null),

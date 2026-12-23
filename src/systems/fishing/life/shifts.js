@@ -2,7 +2,7 @@
 //   מיון: דג אחרי דג על הדלפק, ו-← / F / → מחליק אותו לארגז השמאלי / האמצעי / הימני (לא ↑ — הוא פותח את הטלפון).
 //   תיקון רשת: ששה קרעים; F בכל קרע — יוסף עומד מולו, המחט רצה והחוט נתפר.
 import * as THREE from 'three';
-import { makeFish, box, mat, signBoard, disposeTree } from './show.js';
+import { makeFish, box, mat, signBoard, disposeTree, bake } from './show.js';
 import { toWorld, facing, HOLES, TRAY_Y } from './stand.js';
 
 export const inHours = (tod, def) => tod >= def.from && tod + def.min / 60 <= def.to + 1e-6;
@@ -33,6 +33,7 @@ function sorting(E, S, stand) {
     box(c, 0.56, 0.03, 0.34, '#2f6fa0', 0, 0.015, 0);
     for (const s of [-1, 1]) { box(c, 0.56, 0.1, 0.025, '#2f6fa0', 0, 0.06, s * 0.17); box(c, 0.025, 0.1, 0.34, '#2f6fa0', s * 0.28, 0.06, 0); }
     for (let k = 0; k < 10; k++) box(c, 0.07, 0.04, 0.07, k % 2 ? '#e8f6fc' : '#bfe2f2', ((k % 5) - 2) * 0.1, 0.05, (k < 5 ? -1 : 1) * 0.07, k);
+    bake(c);
     const tag = signBoard([sp.name], 0.5, 0.17, { bg: '#1c4f7a' }); tag.position.set(0, 0.06, 0.2); tag.rotation.x = -0.35; c.add(tag);
     crates.push({ sp, c, n: 0 });
   });

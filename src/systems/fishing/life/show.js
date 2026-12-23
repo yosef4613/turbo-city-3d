@@ -25,17 +25,35 @@ export function makeFish(sp, lenCm) {
   return ownFish(sp, lenCm);
 }
 
-const MATS = new Map();
+const MATS = new Map(), SHARED = new Set(); // SHARED — החומרים של mat(), שמותר לאחד
 export function mat(color, extra) {
   const k = color + (extra ? JSON.stringify(extra) : '');
   let m = MATS.get(k);
-  if (!m) { m = new THREE.MeshLambertMaterial({ color, ...extra }); MATS.set(k, m); }
+  if (!m) { m = new THREE.MeshLambertMaterial({ color, ...extra }); MATS.set(k, m); if (!extra) SHARED.add(m); }
   return m;
 }
 export function box(parent, w, h, d, color, x, y, z, ry = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
   m.position.set(x, y, z); m.rotation.y = ry; m.userData.shadow = false; parent.add(m);
   return m;
+}
+// כל הקופסאות הקבועות של דוכן — לרשת אחת עם צבע לכל קודקוד: קריאת ציור אחת במקום כמעט מאה. לא נוגעים במה שיש לו חומר משלו
+// (שלט, רשת, טבעות), במה שמוסתר, ובמה שזז (keep)
+let BAKED = null;
+export function bake(root, keep = []) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3(), list = [], P = [], Q = [], C = [], I = [];
+  (function walk(o) { for (const c of o.children) { if (!c.visible || keep.includes(c)) continue; if (c.isMesh && !c.userData.ownMat && SHARED.has(c.material)) list.push(c); walk(c); } })(root);
+  if (list.length < 3) return null;
+  for (const m of list) {
+    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, base = P.length / 3, k = m.material.color; M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(N).normalize(); Q.push(v.x, v.y, v.z); C.push(k.r, k.g, k.b); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) I.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(base + i);
+  }
+  for (const m of list) { m.geometry.dispose(); m.removeFromParent(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  if (!BAKED) BAKED = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const out = new THREE.Mesh(g, BAKED); out.name = 'baked'; out.userData.shadow = false; root.add(out); return out;
 }
 export function disposeTree(o) {
   if (!o) return;
