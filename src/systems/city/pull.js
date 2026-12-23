@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 export const K_LENS = 41;
-const K_PAINT = 18; // K.CARPAINT — צבע הגוף של מכונית חונה (צבע המופע)
+const K_PAINT = 33; // K.CARPAINT — צבע הגוף של מכונית חונה (צבע המופע)
 const DECL = /* glsl */`
 attribute float aRow;
 uniform highp sampler2D uPullTex;

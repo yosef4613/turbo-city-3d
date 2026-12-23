@@ -15,7 +15,11 @@ export const K = {
   // המספרים 16–19 מחולקים בין הענפים (המתאם, 23.12): ‏16 LOGGIA ו-17 INDUS (r4-gfx-buildings) · 18 ASHLAR (r4-synagogue) · 19 INDOOR
   INDOOR: 19, // פנים שרואים מבעד לזכוכית (r4-inside-towers): הצבע והאור אפויים בקודקוד, אותו דבר ביום ובלילה
   // r4-gfx-buildings: עמודת מרפסות (בליטה עם מרפסות עמוקות) · אולם/מחסן (u במטרים, ex = גובה הקיר)
-  LOGGIA: 16, INDUS: 17, CARPAINT: 18, CARGLASS: 19, // 18–19: מכוניות חונות (street/parked.js)
+  LOGGIA: 16, INDUS: 17,
+  // r4-fortress: צוק, אבן גזית, חלק. aFac במטרים; aPar = (סוג, דגם, מצב, אור); צוק בדגם 1 = עפר. מצב 1 — בחוץ, האור נדלק בלילה (תאורת הצפה אפויה);
+  // מצב 9 — בפנים: כל האור אפוי בקודקודים (בלי שמש שחודרת קירות ובלי אורות חיים)
+  ROCK: 30, MASON: 31, FINE: 32,
+  CARPAINT: 33, CARGLASS: 34, // מכוניות חונות (street/parked.js)
   // ground
   ASPHALT: 20, PAVERS: 21, CURB: 22, GRASS: 23, STONE: 24, CONCRETE: 25, DIRT: 26, KERB: 27, DECK: 28,
   // סבב 4: הסימונים (קווים, מעברי חצייה, כיסויים) — באותה רשת של הקרקע; הצבע מהקודקוד כמו שהוא, חלק יותר
@@ -629,6 +633,53 @@ if (fKind == 12.0) {
   emis = base * (0.5 + uNight * 2.5);
   base *= 0.4;
 }
+// r4-fortress: צוק / אבן גזית / חלק — הדגם במטרים, בלי תלות במתג הרעש של low (זו כל היופי של האבן)
+if (fKind > 29.5 && fKind < 32.5) {
+  if (fKind < 30.5 && seed > 0.5) {
+    // פני הרמה: עפר, חצץ וכתמים (ox — מיקום בעולם)
+    vec2 g1 = vWPos.xz * 0.16, gi = floor(g1), gf = fract(g1); gf = gf * gf * (3.0 - 2.0 * gf);
+    float gn = mix(mix(h21(gi), h21(gi + vec2(1.0, 0.0)), gf.x), mix(h21(gi + vec2(0.0, 1.0)), h21(gi + vec2(1.0, 1.0)), gf.x), gf.y);
+    vec2 pb = vWPos.xz * 6.5; float pa = fwidth(pb.x) + fwidth(pb.y), pv = h21(floor(pb));
+    base *= 0.84 + 0.30 * gn;
+    base *= 1.0 + (step(0.88, pv) * 0.10 - step(pv, 0.10) * 0.10) * (1.0 - smoothstep(0.3, 1.2, pa));
+    rough = 1.0;
+  } else if (fKind < 30.5) {
+    // צוק: שכבות אופקיות לא אחידות, חריצי סחיפה אנכיים וכתמי פטינה — בלי תאים (שלא ייראה כמו לבנים)
+    float wx = vWPos.x * 0.83 + vWPos.z * 0.57;
+    float yy = vWPos.y + sin(wx * 0.07) * 1.6 + sin(wx * 0.19 + 2.0) * 0.5;
+    float px = fwidth(yy) + fwidth(wx);
+    float st = h21(vec2(floor(yy / 1.7), 3.0)), st2 = h21(vec2(floor(yy / 0.55), 9.0));
+    float fy = fract(yy / 1.7);
+    vec2 q1 = vec2(wx * 0.62, yy * 0.10), i1 = floor(q1), f1 = fract(q1); f1 = f1 * f1 * (3.0 - 2.0 * f1);
+    float er = mix(mix(h21(i1), h21(i1 + vec2(1.0, 0.0)), f1.x), mix(h21(i1 + vec2(0.0, 1.0)), h21(i1 + vec2(1.0, 1.0)), f1.x), f1.y);
+    float k1 = 1.0 - smoothstep(0.5, 2.2, px), k2 = 1.0 - smoothstep(0.15, 0.7, px);
+    base *= mix(1.0, 0.86 + 0.24 * st, k1);
+    base *= mix(1.0, 0.93 + 0.12 * st2, k2);
+    base *= 1.0 - 0.30 * k1 * (1.0 - smoothstep(0.0, 0.16, fy)) * step(0.35, st);  // הצל שמתחת למדף
+    base *= 0.80 + 0.36 * smoothstep(0.12, 0.62, er);                               // חריצים
+    base = mix(base, base * vec3(1.12, 0.88, 0.68), 0.5 * smoothstep(0.55, 0.9, h21(vec2(floor(yy / 5.1), 21.0)) * 0.6 + er * 0.5));
+    rough = 0.95;
+  } else if (fKind < 31.5) {
+    // נדבכים: 0 אבן גדולה, 1 אבן קטנה, 2 מרצפות, 3 אבן שדה
+    vec2 bs = seed < 0.5 ? vec2(0.95, 0.46) : seed < 1.5 ? vec2(0.55, 0.28) : seed < 2.5 ? vec2(1.1, 0.75) : vec2(0.42, 0.24);
+    vec2 st = f / bs; float rw = floor(st.y);
+    vec2 sa = fwidth(st) + 1e-4;                       // לפני ההסטה של הנדבך (אחרת קו מקווקו בין נדבכים)
+    st.x += h21(vec2(rw, seed + 1.0));
+    float fd = 1.0 - smoothstep(0.3, 0.85, max(sa.x, sa.y));
+    vec2 fs = fract(st);
+    float bv = h21(floor(st) + seed * 17.0), bv2 = h21(floor(st) + 41.0);
+    vec2 e = seed > 2.5 ? vec2(0.045, 0.07) * (0.6 + bv) : seed > 1.5 ? vec2(0.022, 0.03) : vec2(0.02, 0.038);
+    float inb = bmask(fs, e, 1.0 - e, sa * 0.7);
+    vec3 bc = base * (0.84 + 0.26 * bv);
+    bc = mix(bc, bc * vec3(1.06, 0.93, 0.78), bv2 * 0.6);
+    // שפה עליונה מוארת ותחתונה מוצלת — נפח של אבן מסותתת
+    if (seed < 1.5) bc *= 1.0 + 0.10 * (smoothstep(0.72, 0.95, fs.y) - smoothstep(0.30, 0.05, fs.y)) * fd;
+    base = mix(base * 0.97, mix(base * 0.60, bc, inb), fd);
+    rough = 0.9;
+  } else { rough = seed > 0.5 ? 0.34 : 0.8; metal = seed > 0.5 ? 0.25 : 0.0; }
+  if (vPar.z > 8.0) { emis = base * ex; base *= 0.05; metal = 0.0; }
+  else emis = base * vec3(1.0, 0.70, 0.40) * ex * uNight;
+}
 if (fKind == 19.0) { emis = base * 0.9; base *= 0.04; }
 if (fKind == 0.0) base *= 0.975 + 0.03 * blot;
 bool tower = fKind == 3.0 || fKind == 11.0;
@@ -761,7 +812,7 @@ if (glass > 0.004) {
   emis += litCol * nightLit * 0.35;
 }
 // קירות בלילה: אור סביבה ליילי עדין (שמיים + זוהר העיר) — לא שחור
-emis += base * (1.0 - glass) * uNight * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
+emis += base * (1.0 - glass) * uNight * (fKind > 29.5 && vPar.z > 8.0 ? 0.0 : 1.0) * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
 ${STORE_END}
 // r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
 if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
@@ -803,6 +854,7 @@ function patchFacade(mat) {
           refl *= (1.0 - uNight * 0.85) * cTint * (1.0 + 0.45 * step(0.3, cF0));
           outgoingLight += refl * fr * cGlass * mix(uFakeEnv, 1.0, step(0.13, cF0)) * (1.0 - min(nightLit, 1.0) * 0.6);
         }
+        if (vPar.z > 8.0 && vPar.x > 29.5 && vPar.x < 32.5) outgoingLight = totalEmissiveRadiance; // בפנים — רק האור האפוי (r4-fortress)
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'tc3d-facade-5';

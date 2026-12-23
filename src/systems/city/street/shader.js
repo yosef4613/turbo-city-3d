@@ -339,8 +339,8 @@ if (fKind == 15.0) {
 }
 `;
 export const STORE_END = /* glsl */`
-if (fKind == 18.0) { glass = 0.24; rough = 0.34; }          // צבע רכב: ברק השמיים מעל הצבע
-if (fKind == 19.0) { glass = 0.42; rough = 0.10; }          // שמשה של רכב חונה
+if (fKind == 33.0) { glass = 0.24; rough = 0.34; }          // צבע רכב: ברק השמיים מעל הצבע
+if (fKind == 34.0) { glass = 0.42; rough = 0.10; }          // שמשה של רכב חונה
 if (fKind == 14.0) { glass = gS; rough = mix(rough, 0.08, gS); }
 emis += sEmis;
 `;

@@ -33,6 +33,11 @@
     "fallbackBase": 120,
     "fallbackPerMeter": 0.08
   },
+  "island": {
+    "chance": 0.2,
+    "hotel": 0.15,
+    "marina": 0.15
+  },
   "shops": [
     {
       "id": "market",
