@@ -46,6 +46,12 @@ export function createStaticCull({ root, occ, defer = null }) {
     const g = o.geometry, n = o.isInstancedMesh ? o.count : 1;
     if (!n || n > MAX_INST) return false;
     if (!g.boundingSphere) g.computeBoundingSphere();
+    if (!o.isInstancedMesh) {
+      const e = o.matrixWorld.elements, b = g.boundingSphere, p = b.center;
+      const x = e[0] * p.x + e[4] * p.y + e[8] * p.z + e[12], y = e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13], z = e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14];
+      const r = b.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])) + 0.5;
+      return !occ.seen(x - r, x + r, z - r, z + r, y + r);
+    }
     for (let i = 0; i < n; i++) {
       _s.copy(g.boundingSphere);
       if (o.isInstancedMesh) { o.getMatrixAt(i, _m); _s.applyMatrix4(_m); }
@@ -151,7 +157,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       for (let i = movers.length - 1; i >= 0; i--) {
         const e = movers[i], o = e.o;
         if (!o.parent) { movers.splice(i, 1); continue; }
-        if (!o.visible) continue;
+        if (!o.visible || (!e.off && active && (i + tick) % 4 !== 0)) continue; // נראה — בודקים אם הוסתר פעם ב-4 פריימים; מוסתר — בכל פריים
         const off = active && moverHidden(o);
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
       }
