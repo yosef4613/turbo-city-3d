@@ -8,7 +8,6 @@ import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
-const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 const SLOW = 15; // קמ"ש במרינה
 const EXIT = [{ x: 851, z: 1205 }, { x: 827, z: 1213 }, { x: 800, z: 1244 }];
@@ -17,7 +16,6 @@ const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h)
 const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
 const ISLAND = { x: 592, z: 1768 };
 const tickSea = (E, st, dt) => { st.seaT = (st.seaT ?? 1) + dt; if (st.seaT > 0.5) { st.seaT = 0; seaTick(E.api); } };
-const smoke = (E, M) => scoped(E, M, 'smoke', () => createSpray(E, 30, true));
 const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
 const dolphin = (E, M) => scoped(E, M, 'dolphin', () => createDolphin(E));
 
@@ -70,6 +68,54 @@ const meet_nahum = {
   exit(M, s, st, E) { if (st.walk) st.walk.stop(); const N = NPC(E); if (N && N.get('nahum')) N.wave('nahum', false); },
 };
 
+// ================= המנוע נכבה: מושכים בחוט (גם ל-m23) =================
+// startCord(E, st, {pulls: 2, beat: (k, ctl), cam: true}) → ctl. השחקן כבר בסירה; לא צריך את נחום ולא את boat_lesson.
+//   ctl.tick(dt) → true כשהמנוע נדלק · ctl.press() — F (מ-interact של השלב) · ctl.objective() — המטרה למסך ·
+//   ctl.pause(שניות) — הפסקה באמצע (רגע אחר בסצנה) · ctl.stop() — ניקוי מלא (מותר לקרוא כמה פעמים; גם ב-exit של השלב).
+// הסירה נעצרת, עשן מהמנוע, יוסף עובר לירכתיים ומתכופף אליו; כל משיכה — הגוף לאחור והחוט נמתח. אחרי 40 שנ' בלי לחיצה הוא מושך לבד
+const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
+export function startCord(E, st, o = {}) {
+  const need = Math.max(1, o.pulls || 2), cam = createCam(E), sm = createSpray(E, 30, true), wet = createSpray(E, 24), R = E.api('render');
+  const cg = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), cm = new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 }), cord = new THREE.Mesh(cg, cm);
+  cord.name = 'ch4-cord'; cord.visible = false; if (R && R.add) R.add(cord);
+  let t = 0, k = 0, pull = 0, wait = 0, idle = 0, puff = 0, up = 0, off = false, on = false;
+  const ctl = {
+    cam, count: () => k, ready: () => on && pull <= 0 && wait <= 0 && k < need,
+    pause(sec) { wait = Math.max(wait, sec); },
+    press() { if (!ctl.ready()) return false; k++; pull = 0.75; idle = 0; sfx(E, 'reel', 0.8); return true; },
+    objective: () => (t < 1.7 ? 'המנוע נכבה!' : pull > 0 || k >= need ? 'מושך…' : wait > 0 ? '' : `${KEY()} — משוך בחוט${k ? ' שוב, בנימוס' : ' של המנוע'}`),
+    shot() { cam.track(() => { const v = E.pos().vid; if (!v) return null; const c = onBoat(E, v, 3.3, 2.5, 4.9), l = onBoat(E, v, 0, 1.6, 2.1); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; }); },
+    tick(dt) {
+      if (off) return true;
+      t += dt; sm.tick(dt); wet.tick(dt); cam.tick(dt);
+      const p = E.pos(), vid = p.vid, h = p.heading; if (!vid) return false;
+      lockPlayer(E, true);
+      if (V(E).push && p.kmh > 5) { const s = Math.sign(V(E).get(vid).speed) || 1; V(E).push(vid, -fwdX(h) * 9 * dt * s, -fwdZ(h) * 9 * dt * s); }
+      if (t < 1.9 && (puff -= dt) <= 0) { puff = 0.22; const m = onBoat(E, vid, 0, 1.45, 3.2); sm.burst(m.x, m.y, m.z, 3, 0.8); }
+      if (t > 1.7 && (p.kmh < 9 || t > 3.4)) {
+        // פונה אל המנוע ומתכופף אליו. במשיכה: הגוף נזרק לאחור והחוט נמתח מהמנוע אל היד
+        if (!on) { on = true; if (o.cam !== false) ctl.shot(); }
+        const q = pull > 0 ? Math.sin(clamp((0.75 - pull) / 0.45) * Math.PI * 0.5) * clamp(pull / 0.2) : 0, a = h + Math.PI - 0.12, m = onBoat(E, vid, -0.12, 1.02, 2.28 - 0.42 * q);
+        P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: a, pitch: 0.24 * q, speed: 0, visible: true }); P(E).setAction(pull > 0 ? 'carryHeavy' : 'inspect');
+        const f = lerp(0.56, 0.3, q), r = lerp(0.16, 0.2, q), H = { x: m.x + fwdX(a) * f + Math.cos(a) * r, y: m.y + lerp(0.5, 1.0, q), z: m.z + fwdZ(a) * f + Math.sin(a) * r }, O = onBoat(E, vid, 0, 1.42, 3.0);
+        const dx = H.x - O.x, dy = H.y - O.y, dz = H.z - O.z, len = Math.hypot(dx, dy, dz) || 1; cord.visible = true; cord.position.set((H.x + O.x) / 2, (H.y + O.y) / 2, (H.z + O.z) / 2); cord.scale.y = len; cord.quaternion.setFromUnitVectors(UP, _d.set(dx / len, dy / len, dz / len));
+      }
+      if (pull > 0 && (pull -= dt) <= 0) {
+        const m = onBoat(E, vid, 0, 1.45, 3.3), last = k >= need; sm.burst(m.x, m.y, m.z, last ? 14 : 5, last ? 1.5 : 0.9); sfx(E, last ? 'ratchet' : 'bump', 0.7);
+        if (last) { const w = onBoat(E, vid, 0, 0.1, 3.5); wet.burst(w.x, 0.15, w.z, 18, 0.7); }
+        if (o.beat) o.beat(k, ctl);
+      }
+      if (wait > 0) wait -= dt;
+      if (ctl.ready() && (idle += dt) > 40) ctl.press();
+      if (k >= need && pull <= 0) { up += dt; if (up > 0.8) { ctl.stop(); return true; } }
+      return false;
+    },
+    stop() { if (off) return; off = true; cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); sm.dispose(); wet.dispose(); if (R && R.remove) R.remove(cord); cord.removeFromParent(); cg.dispose(); cm.dispose(); },
+  };
+  if (st) st.cord = ctl;
+  return ctl;
+}
+
 // ================= השיעור =================
 const PARTS = {
   // --- לאט במרינה: השכן שותה תה על קצה שובר הגלים ---
@@ -86,17 +132,19 @@ const PARTS = {
         if (fast && !st.spill) { st.spill = true; spray(E, M).burst(tea.x + 1.2, tea.y + 0.1, tea.z + 1.2, 34, 1.1); sfx(E, 'splash', 0.7); E.notify('הגל שלך שפך לשכן את התה', { ms: 2800 }); } else if (!fast && near(p, tea, 24) && !st.spill && !st.hi) { st.hi = true; N.gesture('tea_man', 'thanks', 2.4); E.notify('השכן מרים לך כוס תה', { ms: 2400 }); }
       }
       if (fast && !st.slowHint) { st.slowHint = true; E.notify('שחרר את הגז. בתוך המרינה — לאט', { ms: 2600 }); }
-      showMeter('boat', { label: `לאט: ${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 32, color: fast ? '#e5533d' : '#4cd17b', hint: `עד ${SLOW} קמ"ש · W — גז · S — האט` });
-      if (near(p, EXIT[st.k], 13)) { st.k++; E.play('checkpoint'); E.stepChanged(M); }
+      showMeter('boat', { label: `לאט: ${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 32, color: fast ? '#e5533d' : '#4cd17b', hint: fast ? 'S — האט' : p.kmh < 4 ? 'W — גז' : `עד ${SLOW} קמ"ש` });
+      // עזרה: 40 שנ' בלי להתקדם — הנקודה מתרחבת; עוד קצת — נחום לוקח את ההגה עד אליה
+      st.w = (st.w || 0) + dt; if (st.w > 60) wheel(E, st, EXIT[st.k], 13);
+      if (near(p, EXIT[st.k], st.w > 40 ? 26 : 13)) { st.w = 0; unwheel(E, st); st.k++; E.play('checkpoint'); E.stepChanged(M); }
       return st.k >= EXIT.length;
     },
     target: (M, s, st) => ({ ...EXIT[Math.min(st.k, EXIT.length - 1)], radius: 11, label: 'היציאה מהמרינה' }),
     objective: () => 'צא מהמרינה לאט, בלי גלים',
-    exit(M, s, st) { unscope(M, 'tea'); void st; },
+    exit(M, s, st, E) { unscope(M, 'tea'); unwheel(E, st); },
   },
   // --- סלאלום: מצוף אחרי מצוף, החץ על השלט מראה מאיזה צד ---
   slalom: {
-    enter(M, s, st, E) { st.k = 0; st.good = 0; say(E, M, linesOf(s, 'm19.12')); st.pt = 0; },
+    enter(M, s, st, E) { st.k = 0; st.good = 0; st.w = 0; say(E, M, linesOf(s, 'm19.12')); st.pt = 0; },
     tick(M, s, st, E, dt, p) {
       const B = scoped(E, M, 'buoys', () => createBuoys(E, [0, 1, 2, 3, 4].map((i) => { const b = buoyAt(i); return { x: b.x, z: b.z, h: SL.h + (b.sg > 0 ? 0 : Math.PI), s: 1.15 }; }), 'slalom'));
       B.tick(E.time(), dt);
@@ -104,18 +152,20 @@ const PARTS = {
       if (st.k < SL.n && near(p, b, 3.2) && st.bump !== st.k) { st.bump = st.k; B.kick(st.k); sfx(E, 'bump', 0.7); E.notify('פגשת את המצוף מקרוב. הוא סולח', { ms: 2400 }); }
       if (N && aboard(E) && st.pt !== st.k + 1) { st.pt = st.k + 1; N.point('nahum', true); st.pto = 1.6; }
       if (st.pto > 0 && (st.pto -= dt) <= 0 && N && N.get('nahum')) N.point('nahum', false);
+      st.w += dt; if (st.w > 40) wheel(E, st, gateAt(Math.min(st.k, SL.n - 1)), 28);
       if (al > SL.gap * st.k + 1.5 && Math.abs(sd) < 60) {
+        st.w = 0; unwheel(E, st);
         const ok = Math.sign(sd) === b.sg && Math.abs(sd) < 30; if (ok) st.good++; B.kick(st.k); E.play(ok ? 'checkpoint' : 'click');
         if (!ok && !st.sideHint) { st.sideHint = true; E.notify('מהצד השני! החץ על המצוף מראה לאן', { ms: 2800 }); }
         st.k++; E.stepChanged(M);
       }
-      showMeter('boat', st.k < SL.n ? { label: `מצוף ${st.k + 1} מתוך ${SL.n}`, k: st.k / SL.n, color: '#4cd17b', hint: `עבור מ${b.sg > 0 ? 'ימין' : 'שמאל'} · A/D — הגה` } : null);
+      showMeter('boat', st.k < SL.n ? { label: `מצוף ${st.k + 1} מתוך ${SL.n}`, k: st.k / SL.n, color: '#4cd17b', hint: st.k < 1 ? 'A/D — הגה' : `עבור מ${b.sg > 0 ? 'ימין' : 'שמאל'}` } : null);
       if (st.k >= SL.n) { E.notify(st.good === SL.n ? 'חמישה מתוך חמישה!' : `${st.good} מתוך ${SL.n}. הים נשאר רגוע`, { kind: 'ok', ms: 3000 }); return true; }
       return false;
     },
     target: (M, s, st) => ({ ...gateAt(Math.min(st.k, SL.n - 1)), radius: 7, label: 'בין המצופים' }),
     objective: (M, s, st) => `עבור מ${buoyAt(Math.min(st.k, 4)).sg > 0 ? 'ימין' : 'שמאל'} למצוף`,
-    exit(M) { release2(M); },
+    exit(M, s, st, E) { unwheel(E, st); },
   },
   // --- גז מלא ---
   gas: {
@@ -123,7 +173,7 @@ const PARTS = {
     tick(M, s, st, E, dt, p) {
       const b = peekScope(M, 'buoys'); if (b) b.tick(E.time(), dt);
       if (p.kmh > 52) st.k += dt;
-      showMeter('boat', { label: `${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 80, color: p.kmh > 52 ? '#4cd17b' : '#f2b33a', hint: 'W — גז · Shift — עוד יותר' });
+      showMeter('boat', { label: `${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 80, color: p.kmh > 52 ? '#4cd17b' : '#f2b33a', hint: st.k > 0.5 ? '' : p.kmh > 40 ? 'Shift — עוד יותר' : 'W — גז מלא' });
       return st.pt2 > 40 || (dist(p, st.p0) > 150 && st.k > 2.5) || near(p, ISLAND, 120) || (st.pt2 = (st.pt2 || 0) + dt) > 40;
     },
     target: () => ({ ...ISLAND, radius: 26, label: 'נמל הדייגים' }),
@@ -131,39 +181,26 @@ const PARTS = {
   },
   // --- המנוע נכבה ---
   stall: {
-    enter(M, s, st, E) { st.t = 0; st.k = 0; st.pull = 0; st.phase = 'stall'; lockPlayer(E, true); showMeter('boat', null); sfx(E, 'bump', 0.7); },
-    tick(M, s, st, E, dt, p) {
-      lockPlayer(E, true); st.t += dt; const vid = p.vid, N = NPC(E), h = p.heading, sp = spray(E, M), dl = dolphin(E, M);
-      if (V(E).push && p.kmh > 5) V(E).push(vid, -fwdX(h) * 9 * dt, -fwdZ(h) * 9 * dt);
-      if (st.t < 1.8 && (st.cf = (st.cf || 0) - dt) <= 0) { st.cf = 0.22; const m = onBoat(E, vid, 0, 1.45, 3.2); smoke(E, M).burst(m.x, m.y, m.z, 3, 0.8); }
-      if (st.t > 0.9 && !st.said) { st.said = true; say(E, M, linesOf(s, 'm19.14')); if (N && N.get('nahum')) N.gesture('nahum', 'watch', 2); }
-      if (st.t > 1.7 && (p.kmh < 9 || st.t > 3.2)) {
-        // יוסף עובר לירכתיים ועומד מעל המנוע
-        // פונה אל המנוע ומתכופף אליו. במשיכה: הגוף נזרק לאחור והחוט נמתח מהמנוע אל היד
-        const k = st.pull > 0 ? Math.sin(clamp((0.75 - st.pull) / 0.5) * Math.PI * 0.5) * clamp(st.pull / 0.2) : 0, a = h + Math.PI - 0.12, m = onBoat(E, vid, -0.12, 1.02, 2.28 - 0.42 * k);
-        P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: a, pitch: 0.24 * k, speed: 0, visible: true }); P(E).setAction(st.pull > 0 ? 'carryHeavy' : 'inspect');
-        const hand = { f: lerp(0.56, 0.3, k), r: lerp(0.16, 0.2, k), y: lerp(0.5, 1.0, k) }, H = { x: m.x + fwdX(a) * hand.f + Math.cos(a) * hand.r, y: m.y + hand.y, z: m.z + fwdZ(a) * hand.f + Math.sin(a) * hand.r }, O = onBoat(E, vid, 0, 1.42, 3.0);
-        const L = scoped(E, M, 'cord', () => { const g = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), l = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 })), R = E.api('render'); if (R && R.add) R.add(l); return { l, dispose() { if (R && R.remove) R.remove(l); l.removeFromParent(); g.dispose(); l.material.dispose(); } }; }).l;
-        const dx = H.x - O.x, dy = H.y - O.y, dz = H.z - O.z, len = Math.hypot(dx, dy, dz) || 1; L.position.set((H.x + O.x) / 2, (H.y + O.y) / 2, (H.z + O.z) / 2); L.scale.y = len; L.quaternion.setFromUnitVectors(UP, _d.set(dx / len, dy / len, dz / len));
-        if (!st.cam.on()) st.cam.track(() => { const c = onBoat(E, vid, 3.3, 2.5, 4.9), l = onBoat(E, vid, 0, 1.6, 2.1); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; });
-      }
-      if (st.pull > 0 && (st.pull -= dt) <= 0) {
-        const m = onBoat(E, vid, 0, 1.45, 3.3); smoke(E, M).burst(m.x, m.y, m.z, st.k > 1 ? 14 : 5, st.k > 1 ? 1.5 : 0.9); if (st.k > 1) { const w = onBoat(E, vid, 0, 0.1, 3.5); sp.burst(w.x, 0.15, w.z, 18, 0.7); } sfx(E, st.k > 1 ? 'ratchet' : 'bump', 0.7);
-        if (st.k === 1) { st.quiet = 0.001; E.stepChanged(M); }
-      }
-      // הפתעה: בשקט שאחרי המשיכה הראשונה — דולפין אמיתי קופץ ליד הסירה, ונחום מצביע
-      if (st.quiet > 0) {
-        st.quiet += dt;
-        if (st.quiet > 0.7 && !st.lp) { st.lp = true; const q = onBoat(E, vid, 5.4, 0, -0.6); dl.leap(q.x, q.z, h + 0.25, { T: 1.6, H: 2.1 }); sfx(E, 'splash', 0.6); if (N && N.get('nahum')) { N.lookAt('nahum', q.x, 1, q.z); N.point('nahum', true); } st.cam.track(() => { const c = onBoat(E, vid, -4.4, 2.5, 1.4), l = onBoat(E, vid, 4.2, 1.3, -0.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 54 }; }); }
-        if (st.quiet > 3) { st.quiet = 0; if (N && N.get('nahum')) N.point('nahum', false); st.cam.end(); E.notify('"הדולפין" נקראת על שמו', { ms: 2600 }); E.stepChanged(M); }
-      }
-      if (st.k >= 2 && st.pull <= 0) { st.up = (st.up || 0) + dt; if (st.up > 0.7) return true; }
-      return false;
+    enter(M, s, st, E) {
+      st.phase = 'stall'; st.t = 0; showMeter('boat', null); sfx(E, 'bump', 0.7); st.lp = 0;
+      // הפתעה: בשקט שאחרי המשיכה הראשונה דולפין אמיתי קופץ ליד הסירה, ונחום מצביע
+      st.cord = startCord(E, st, { pulls: 2, beat: (k, c) => { REAL.act(M, s, E, 'pull', null); if (k === 1) { c.pause(3.4); st.lp = 0.001; } E.stepChanged(M); } });
     },
-    interact(M, s, st, E) { if (st.t < 1.5 || st.pull > 0 || st.quiet > 0 || st.k >= 2) return true; st.k++; st.pull = 0.75; sfx(E, 'reel', 0.8); REAL.act(M, s, E, 'pull', null); E.stepChanged(M); return true; },
+    tick(M, s, st, E, dt, p) {
+      const N = NPC(E), vid = p.vid, on = N && N.get('nahum'); st.t += dt;
+      if (st.t > 0.9 && !st.said) { st.said = true; say(E, M, linesOf(s, 'm19.14')); if (on) N.gesture('nahum', 'watch', 2); }
+      const rd = st.cord.ready(); if (rd !== st.rd) { st.rd = rd; E.stepChanged(M); }
+      if (st.lp > 0) {
+        const t0 = st.lp; st.lp += dt;
+        if (t0 < 0.7 && st.lp >= 0.7) { const q = onBoat(E, vid, 5.4, 0, -0.6); dolphin(E, M).leap(q.x, q.z, p.heading + 0.25, { T: 1.6, H: 2.1 }); sfx(E, 'splash', 0.6); if (on) { N.lookAt('nahum', q.x, 1, q.z); N.point('nahum', true); } st.cord.cam.track(() => { const c = onBoat(E, vid, -4.4, 2.5, 1.4), l = onBoat(E, vid, 4.2, 1.3, -0.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 54 }; }); }
+        if (st.lp > 3.2) { st.lp = 0; if (on) N.point('nahum', false); st.cord.shot(); E.notify('על שמו היא נקראת', { ms: 2400 }); }
+      }
+      return st.cord.tick(dt);
+    },
+    interact(M, s, st, E) { st.cord.press(); E.stepChanged(M); return true; },
     target: () => null,
-    objective: (M, s, st) => (st.t < 1.5 ? 'המנוע נכבה!' : st.quiet > 0 ? 'תראה!' : st.pull > 0 || st.k >= 2 ? 'מושך…' : `${KEY()} — משוך בחוט${st.k ? ' שוב, בנימוס' : ' של המנוע'}`),
-    exit(M, s, st, E) { st.phase = 'boat'; st.cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); unscope(M, 'cord'); },
+    objective: (M, s, st) => (st.lp > 0 ? 'תראה!' : st.cord.objective() || 'רגע…'),
+    exit(M, s, st) { st.phase = 'boat'; if (st.cord) { st.cord.stop(); st.cord = null; } },
   },
   island: {
     enter(M, s, st) { st.k = 0; },
@@ -179,20 +216,25 @@ const PARTS = {
   },
   // --- עגינה: לעצור בתוך הסימון, לאט ---
   dock: {
-    enter(M, s, st, E) { st.k = 0; st.lined = false; say(E, M, linesOf(s, 'm19.15')); },
+    enter(M, s, st, E) { st.k = 0; st.lined = false; st.w = 0; st.tries = 0; st.was = false; say(E, M, linesOf(s, 'm19.15')); },
     tick(M, s, st, E, dt, p) {
       const d = marinaDock(E);
       if (!E.isWater(p.x, p.z) || V(E).get(p.vid).y > 1) { st.dry = (st.dry || 0) + dt; if (st.dry > 1.2) { st.dry = 0; E.api('ui').fade(true, 200); V(E).teleport(p.vid, { x: d.x - 6, z: d.z + 26, heading: 0 }); E.api('ui').fade(false, 500); E.notify('זה חוף, לא מזח. עוד פעם, לאט', { ms: 2600 }); } } else st.dry = 0;
       const mk = scoped(E, M, 'mark', () => { const m = new THREE.Mesh(dockMarkGeo(4.4, 9), seaMaterial()); m.name = 'ch4-dock-mark'; m.position.set(d.x - d.sx * 1.2, 0, d.z - d.sz * 1.2); m.rotation.y = -d.heading; const R = E.api('render'); if (R && R.add) R.add(m); return { m, dispose() { if (R && R.remove) R.remove(m); m.removeFromParent(); m.geometry.dispose(); } }; });
       mk.m.position.y = 0.07 * Math.sin(E.time() * 1.3);
       const dx = p.x - d.x, dz = p.z - d.z, al = dx * fwdX(d.heading) + dz * fwdZ(d.heading), sd = dx * Math.cos(d.heading) + dz * Math.sin(d.heading);
-      st.inside = al > -2.2 && al < 4.2 && Math.abs(sd) < 2;
+      // עזרה: שני ניסיונות או 40 שנ' — הסימון סלחני יותר; 70 שנ' — נחום מכניס אותה למקום
+      st.w += dt; if (st.was && !st.inside) st.tries++; st.was = st.inside; const easy = st.w > 40 || st.tries >= 2;
+      if (st.w > 70 && !st.fx) { st.fx = 0.001; E.notify('נחום מכניס אותה למקום', { ms: 2600 }); E.api('ui').fade(true, 300); }
+      if (st.fx) { st.fx += dt; if (st.fx > 0.5) { st.fx = 0; V(E).teleport(p.vid, { ...d, heading: d.heading + Math.PI }); E.api('ui').fade(false, 500); return true; } }
+      if (easy && !st.easy) { st.easy = true; E.notify('נחום תפס את החבל. רק תתקרב', { ms: 2600 }); }
+      st.inside = al > (easy ? -5 : -2.2) && al < (easy ? 8 : 4.2) && Math.abs(sd) < (easy ? 4.5 : 2);
       const D0 = Math.hypot(dx, dz), want = D0 > 45 ? SLOW : 7;
       if (p.kmh > want + 7 && D0 < 70 && !st.fastHint) { st.fastHint = true; E.notify('שחרר גז מוקדם. S — דוחף אחורה', { ms: 3000 }); }
       // בתוך הסימון נחום מחזיק את החבל: שחררת גז — הסירה נעצרת
       if (st.inside && !keyDown(E, 'up') && V(E).push && p.kmh > 1) { const v = V(E).get(p.vid), u = Math.sign(v.speed) * Math.min(4.5 * dt, Math.abs(v.speed)); V(E).push(p.vid, -fwdX(v.heading) * u, -fwdZ(v.heading) * u); }
       if (st.inside && p.kmh < 4) st.k += dt; else st.k = Math.max(0, st.k - dt);
-      showMeter('boat', { label: st.inside ? 'בתוך הסימון — עצור' : `${Math.round(D0)} מ' לסימון`, k: st.inside ? st.k : p.kmh / 30, color: st.inside || p.kmh < want + 3 ? '#4cd17b' : '#e5533d', hint: `${Math.round(p.kmh)} קמ"ש · S — אחורה` });
+      showMeter('boat', { label: st.inside ? 'בתוך הסימון — עצור' : `${Math.round(D0)} מ' לסימון`, k: st.inside ? st.k : p.kmh / 30, color: st.inside || p.kmh < want + 3 ? '#4cd17b' : '#e5533d', hint: p.kmh > want + 3 ? 'S — האט' : `${Math.round(p.kmh)} קמ"ש` });
       return st.k >= 1;
     },
     target: (M, s, st, E) => { const d = marinaDock(E), p = E.pos(); if (st.inside) return null; const q = { x: d.x + fwdX(d.heading), z: d.z + fwdZ(d.heading) }, a = { x: d.x + fwdX(d.heading) * 20, z: d.z + fwdZ(d.heading) * 20 }; if (dist(p, a) < 9 || dist(p, q) < 17) st.lined = true; return st.lined ? { ...q, radius: 3, label: 'הסימון הצהוב' } : { ...a, radius: 8, label: 'מול הסימון' }; },
@@ -213,7 +255,15 @@ const PARTS = {
     exit(M, s, st, E) { st.cam.end(); lockPlayer(E, false); if (st.off) walkAway(E, M); },
   },
 };
-function release2() { /* המצופים נשארים בים עד סוף המשימה */ }
+// נחום מושיט יד להגה: מפליגים לבד אל הנקודה, והשליטה חוזרת כשמגיעים (או כשהשחקן לוחץ על ההגה)
+function wheel(E, st, q, v) {
+  const p = E.pos(); if (!p.vid) return;
+  if (!st.wh) { st.wh = true; E.notify('נחום לוקח רגע את ההגה', { ms: 2600 }); const N = NPC(E); if (N && N.get('nahum')) N.point('nahum', true); }
+  if (keyDown(E, 'left') || keyDown(E, 'right')) { unwheel(E, st); st.w = 0; return; }
+  lockPlayer(E, true); const u = V(E).get(p.vid), e = wrap(headingOf(q.x - u.x, q.z - u.z) - u.heading), k = v / 3.6;
+  V(E).setControls(p.vid, { steer: clamp(e * 2, -1, 1), throttle: u.speed < k * (Math.abs(e) > 1 ? 0.6 : 1) ? 0.6 : 0, brake: u.speed > k + 1.5 ? 0.5 : 0 });
+}
+function unwheel(E, st) { if (!st.wh) return; st.wh = false; lockPlayer(E, false); const N = NPC(E); if (N && N.get('nahum')) N.point('nahum', false); }
 function teaSpot() { return { x: 812.6, z: 1197.5, y: 1.22, h: 2.35 }; } // על קצה שובר הגלים, מול פתח המרינה
 // הדולפין מלווה את הסירה כל כמה שניות
 function escort(M, st, E, dt, p) {
@@ -241,7 +291,7 @@ const boat_lesson = {
   restore(M, s, st, E, d) { if (d && Number.isFinite(d.i)) st.i = clamp(d.i, 0, (s.parts || []).length - 1); },
   travel(M, s, st, E) { const p = E.pos(), q = partOf(s, st), t = q && q.target(M, s, st, E); if (!p.vid || !t || dist(p, t) < 600) return false; const h = headingOf(t.x - p.x, t.z - p.z); E.travelTo({ x: t.x - fwdX(h) * 150, z: t.z - fwdZ(h) * 150, heading: h }); return true; },
   tick(M, s, st, E, dt) {
-    const p = E.pos(); tickSea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); smoke(E, M).tick(dt); dolphin(E, M).tick(dt, spray(E, M)); namePlate(E, M);
+    const p = E.pos(); tickSea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); dolphin(E, M).tick(dt, spray(E, M)); namePlate(E, M);
     if (!p.vid) return null;
     // נחום עולה לסירה: קופץ מהמזח ומתיישב ליד יוסף
     if (!st.in) {

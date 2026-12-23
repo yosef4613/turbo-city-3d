@@ -175,7 +175,7 @@ const wreck_dive = {
     if (t > 2.15) {
       st.fade = false; st.cam.end(); if (!D.ready) D.buildAll();
       st.S = {}; interior(E, D, true, st.S);
-      st.p = { x: START.x, y: START.y, z: START.z }; st.yaw = headingOf(-START.x * 0.7, 21); st.vel = { f: 0.6, y: -0.6 }; st.pst = { inside: false }; st.air = AIR; st.silt = 0; st.lift = 0; st.b2 = 0; st.k = 0; st.reveal = 0;
+      st.p = { x: START.x, y: START.y, z: START.z }; st.yaw = headingOf(-START.x * 0.7, 21); st.vel = { f: 0.6, y: -0.6 }; st.pst = { inside: false }; st.air = AIR; st.silt = 0; st.lift = 0; st.b2 = 0; st.help = 0; st.led = false; st.tips = null; st.k = 0; st.reveal = 0;
       const g = (st.chest = makeProp('chest', {})).group; D.toDive(CHEST_AT[0], CHEST_AT[1], CHEST_AT[2], g.position); g.rotation.setFromRotationMatrix(SHIP_M); g.rotateY(0.5); g.scale.setScalar(1.15); g.traverse((o) => { o.layers.set(DIVE_LAYER); o.castShadow = o.receiveShadow = false; }); D.root.add(g);
       st.phase = 'mini_dive'; st.t = 0; P(E).setAction('swim'); E.api('ui').fade(false, 500); E.stepChanged(M);
       wreck_dive.swim(M, s, st, E, 1 / 60, D);
@@ -190,7 +190,12 @@ const wreck_dive = {
   },
   swim(M, s, st, E, dt, D) {
     const p = st.p, W = (a) => keyDown(E, a), fast = W('boost');
-    // --- תנועה ---
+    // --- תנועה --- מקש חדש אחד בכל פעם: W, ואז A/D, ורק בעלייה Space
+    st.tips = st.tips || { w: 0, ad: 0, sp: 0 }; if (W('up')) st.tips.w += dt; if (W('left') || W('right')) st.tips.ad += dt; if (W('handbrake')) st.tips.sp += dt;
+    // עזרה: 40 שנ' (או אחרי שנגמר האוויר פעם אחת) — החבל מוביל בעדינות אל היעד הבא; 60 שנ' — עד הסוף
+    st.help = (st.help || 0) + dt; { const g = st.hooked ? (st.pst.inside ? [0, 5.4, -1.1] : null) : st.pst.inside ? [CHEST_AT[0], CHEST_AT[1] + 0.7, CHEST_AT[2] + 0.9] : [0, 6.2, -1.1], over = st.help - (st.breaths ? 12 : 40);
+      if (g && over > 0 && !(st.nearChest && !st.hooked)) { if (!st.led) { st.led = true; E.notify('החבל מוביל אותך אל הפתח', { ms: 2600 }); } D.toDive(...g, _q); if (!st.hooked && !st.pst.inside && Math.hypot(p.x - _q.x, p.z - _q.z) < 1.2) D.toDive(0, 3.6, -1.6, _q); const L = Math.hypot(_q.x - p.x, _q.y - p.y, _q.z - p.z) || 1, k = clamp(over / 20) * 2.2 * dt / L; p.x += (_q.x - p.x) * k; p.y += (_q.y - p.y) * k; p.z += (_q.z - p.z) * k; if (over > 8 && !W('left') && !W('right')) st.yaw = wrap(st.yaw + clamp(wrap(headingOf(_q.x - p.x, _q.z - p.z) - st.yaw), -dt, dt)); }
+      if (st.nearChest && !st.hooked && over > 25) st.auto = true; }
     const busy = !st.hooked && st.nearChest && (W('action') || !!st.auto);
     const turn = (W('right') ? 1 : 0) - (W('left') ? 1 : 0), fw = (W('up') ? 1 : 0) - (W('down') ? 0.5 : 0);
     st.tr = lerp(st.tr || 0, busy ? 0 : turn, 1 - Math.exp(-6 * dt)); st.yaw = wrap(st.yaw + st.tr * 1.75 * dt);
@@ -212,7 +217,7 @@ const wreck_dive = {
         st.yaw = wrap(st.yaw + clamp(wrap(headingOf(ch.x - p.x, ch.z - p.z) - st.yaw), -3 * dt, 3 * dt));
         REAL.showBar({ label: 'מחבר את הוו לתיבה…', k: st.k, hint: st.auto ? '' : `החזק ${KEY()}` });
         if (st.k > 0.4) { st.lift = smooth((st.k - 0.4) / 0.35); st.siltOn = true; if (!st.crk) { st.crk = true; sfx(E, 'bump', 0.6); } }
-        if (st.k >= 1) { st.hooked = true; st.auto = false; st.phase = 'mini_up'; REAL.showBar(null); REAL.act(M, s, E, 'hook', st.chest); sfx(E, 'pickup', 0.6); st.b2 = 0.001; E.stepChanged(M); }
+        if (st.k >= 1) { st.hooked = true; st.auto = false; st.phase = 'mini_up'; REAL.showBar(null); REAL.act(M, s, E, 'hook', st.chest); sfx(E, 'pickup', 0.6); st.help = 15; st.led = true; st.b2 = 0.001; E.stepChanged(M); }
       } else if (st.k > 0) REAL.showBar({ label: 'חבר את הוו', k: st.k, hint: `החזק ${KEY()} כדי להמשיך` });
     }
     st.silt = clamp(st.silt + (st.siltOn && !st.hooked ? 0.5 : -0.11) * dt, 0, 0.72);
@@ -223,8 +228,8 @@ const wreck_dive = {
     // --- אוויר: נגמר — עולים, נושמים ויורדים שוב ---
     st.air = p.y > -0.75 ? Math.min(AIR, st.air + 45 * dt) : st.air - dt;
     if (st.air <= 0 && !st.gasp) { st.gasp = 0.001; E.api('ui').fade(true, 350); }
-    if (st.gasp) { st.gasp += dt; if (st.gasp > 0.7 && st.gasp < 5) { st.gasp = 10; p.x = START.x; p.y = -0.6; p.z = START.z; st.pst.inside = st.pst.neck = false; st.yaw = headingOf(-p.x * 0.7, 21); st.air = AIR; st.cp = null; E.api('ui').fade(false, 500); E.notify('נשמת. עכשיו שוב למטה', { ms: 2600 }); } if (st.gasp > 11) st.gasp = 0; }
-    const a = clamp(st.air / AIR); showMeter('air', { label: 'אוויר', k: a, color: a < 0.25 ? '#e5533d' : a < 0.5 ? '#f2b33a' : '#5cc8f0', hint: a < 0.25 ? 'Space — עלה לנשום' : st.hooked ? 'Space — למעלה · W — קדימה' : 'W — צלול קדימה · A/D — פנייה · Space — למעלה · Shift — מהר' });
+    if (st.gasp) { st.gasp += dt; if (st.gasp > 0.7 && st.gasp < 5) { st.gasp = 10; st.breaths = (st.breaths || 0) + 1; p.x = START.x; p.y = -0.6; p.z = START.z; st.pst.inside = st.pst.neck = false; st.yaw = headingOf(-p.x * 0.7, 21); st.air = AIR; st.cp = null; E.api('ui').fade(false, 500); E.notify('נשמת. עכשיו שוב למטה', { ms: 2600 }); } if (st.gasp > 11) st.gasp = 0; }
+    const a = clamp(st.air / AIR); showMeter('air', { label: 'אוויר', k: a, color: a < 0.25 ? '#e5533d' : a < 0.5 ? '#f2b33a' : '#5cc8f0', hint: st.hooked ? (st.tips.sp < 1 ? 'Space — למעלה' : '') : st.tips.w < 1.2 ? 'W — צלול קדימה' : st.tips.ad < 0.6 && !st.pst.inside ? 'A/D — פנייה' : a < 0.25 ? 'נגמר האוויר? עולים, נושמים וחוזרים' : '' });
     // --- יוסף ---
     if (busy) { P(E).setAction('work'); st.pitch = lerp(st.pitch || 0, 0.1, 0.1); } else { P(E).setAction('swim'); st.pitch = lerp(st.pitch || 0, clamp(Math.atan2(vy, Math.max(0.9, Math.abs(st.vel.f))) * 0.85, -0.95, 0.95), 1 - Math.exp(-4 * dt)); }
     puppetAt(E, { x: WRECK.x + p.x, y: p.y, z: WRECK.z + p.z }, st.yaw, st.pitch, DIVE_LAYER);
@@ -277,6 +282,7 @@ const wreck_dive = {
     if (!vid || !V(E).get(vid)) return null;
     const me = onBoat(E, vid, 0.45, 1.02, 2.15), h = V(E).get(vid).heading;
     if (st.holding && !st.auto && !keyDown(E, 'action')) st.holding = false;
+    if (st.w < 1 && st.t > 40) { st.holding = st.auto = true; }
     if (st.holding && st.w < 1) { st.w = Math.min(1, st.w + dt / 4.2); st.kf += dt; if (st.kf > 0.45) { st.kf = 0; sfx(E, 'reel', 0.35); } }
     if (st.w >= 1) st.swing = Math.min(1, st.swing + dt / 1.5);
     P(E).setAction(st.swing >= 1 ? 'look' : st.holding ? 'pull' : 'work'); P(E).puppet({ x: me.x, y: me.y, z: me.z, heading: h + Math.PI * 0.93, speed: 0, visible: true });
@@ -363,7 +369,8 @@ const boat_escape = {
       if (d > 190) { const a = p.heading + Math.PI + 0.25, q = { x: p.x + fwdX(a) * 120, z: p.z + fwdZ(a) * 120 }; if (E.isWater(q.x, q.z)) Va.teleport(mm, { ...q, heading: headingOf(p.x - q.x, p.z - q.z) }); }
       showMeter('gap', { label: 'הרודפים', k: clamp(1 - (d - 15) / 110), hint: `${Math.round(d)} מ' מאחוריך` });
       const inX = Math.abs(p.x - GATE.x) < 46;
-      if (p.z < GATE.z + 6 && (inX || p.z < GATE.z - 45)) {
+      if (st.t > 60 && !st.hint2) { st.hint2 = true; E.notify('המעבר מסומן בין שני הסלעים הגדולים', { ms: 3000 }); }
+      if ((st.t > 110 && dist(p, GATE) < 500) || p.z < GATE.z + 6 && (inX || p.z < GATE.z - 45)) {
         st.phase = 'flinch'; st.t = 0; st.pass = inX; showMeter('gap', null);
         // הם מגיעים אל המעבר בדיוק מאחורינו, בכל הכוח. המצלמה בין הסלעים, מסתכלת אחורה אליהם
         Va.teleport(mm, { x: GATE.x - 1, z: GATE.z + 52, heading: 0 }); if (Va.push) for (let i = 0; i < 15; i++) Va.push(mm, 0, -1);
