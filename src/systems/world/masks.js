@@ -216,7 +216,7 @@ export function buildMasks(world) {
       return road[k] !== 0 || (blk[k] & 1) !== 0;
     };
     for (let i = 0; i < count; i += 3) {
-      if (Q[i * 4] === skipKind) continue;
+      if (Q[i * 4] === skipKind || Q[i * 4] === 29) continue; // דשא, סימוני כביש (K.MARK)
       const a = i * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[a + 3], by = P[a + 4], bz = P[a + 5], cx = P[a + 6], cy = P[a + 7], cz = P[a + 8];
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az); // כפול שטח ההיטל האופקי
       if (Math.abs(ny) < 0.05) continue;
@@ -224,21 +224,25 @@ export function buildMasks(world) {
       if (ny * ny < 0.4 * (nx * nx + ny * ny + nz * nz)) continue; // לא אופקי
       const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
       if (known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
-      const dy = (ay + by + cy) / 3 - H(mx, mz);
-      if (dy > (low ? 0.8 : 2) || dy < -1.5) continue; // גשר, גג, מרפסת
-      const s = ny > 0 ? 1 : -1; // כיוון הסיבוב
-      const e = [ax, az, bx, bz, bx, bz, cx, cz, cx, cz, ax, az], L = [];
-      for (let k = 0; k < 3; k++) L.push(1 / (Math.hypot(e[k * 4 + 2] - e[k * 4], e[k * 4 + 3] - e[k * 4 + 1]) || 1));
-      const i0 = Math.max(0, Math.floor(Math.min(ax, bx, cx) - PE)), i1 = Math.min(MAP - 1, Math.floor(Math.max(ax, bx, cx) + PE));
-      const j0 = Math.max(0, Math.floor(Math.min(az, bz, cz) - PE)), j1 = Math.min(MAP - 1, Math.floor(Math.max(az, bz, cz) + PE));
-      for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) {
-        const x = q + 0.5, z = j + 0.5;
-        let inside = true;
-        for (let k = 0; k < 3 && inside; k++) {
-          const o = k * 4, d = ((e[o + 3] - e[o + 1]) * (x - e[o]) - (e[o + 2] - e[o]) * (z - e[o + 1])) * s * L[k];
-          if (d < -PE) inside = false;
+      if (low || Q[i * 4] === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
+        const dy = (ay + by + cy) / 3 - H(mx, mz);
+        if (dy > (low ? 0.8 : 2) || dy < -1.5) continue;
+      }
+      // סריקה בשורות: לכל שורה — הקטע שבתוך שלושת חצאי המישור (מוזזים PE החוצה), בלי בדיקה לכל תא
+      const s = ny > 0 ? 1 : -1, x0 = Math.min(ax, bx, cx) - PE, x1 = Math.max(ax, bx, cx) + PE;
+      const j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(Math.max(az, bz, cz) + PE - 0.5));
+      for (let j = j0; j <= j1; j++) {
+        const z = j + 0.5;
+        let lo = x0, hi = x1;
+        for (let k = 0; k < 3; k++) {
+          const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
+          const ex = (qx - px) * s, ez = (qz - pz) * s, l = Math.sqrt(ex * ex + ez * ez);
+          // ez·(x − px) − ex·(z − pz) ≥ −PE·l
+          const rhs = ex * (z - pz) - PE * l;
+          if (ez > 1e-6) lo = Math.max(lo, px + rhs / ez); else if (ez < -1e-6) hi = Math.min(hi, px + rhs / ez); else if (rhs > 0) hi = -1;
         }
-        if (inside) { const n = j * MAP + q; pave[n >> 3] |= 1 << (n & 7); }
+        const i0 = Math.max(0, Math.ceil(lo - 0.5)), i1 = Math.min(MAP - 1, Math.floor(hi - 0.5));
+        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) pave[n >> 3] |= 1 << (n & 7);
       }
     }
   }
