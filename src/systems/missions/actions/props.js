@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { parcelMesh } from '../jobs/delivery.js';
 import { mat, box, cyl, sphere } from '../jobs/fx.js';
+import { KIT_PROPS } from './kit_props.js'; // חפצי ערכת הפעולות (דלת, מגירות, קופסת חשמל…)
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
 const TAU = Math.PI * 2;
@@ -51,9 +52,12 @@ function drawEagleStamp(g, cx, cy, r, color, cracked) {
   g.beginPath(); g.arc(cx, cy, r * 0.84, 0, TAU); g.stroke();
   // העוגן
   g.lineWidth = r * 0.08;
-  g.beginPath(); g.moveTo(cx, cy - r * 0.35); g.lineTo(cx, cy + r * 0.55); g.stroke();
-  g.beginPath(); g.arc(cx, cy + r * 0.2, r * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
-  g.beginPath(); g.moveTo(cx - r * 0.22, cy - r * 0.18); g.lineTo(cx + r * 0.22, cy - r * 0.18); g.stroke();
+  // טבעת עגולה בראש, קנה, וזרועות מעוגלות — בלי מוט ישר לרוחב
+  g.beginPath(); g.arc(cx, cy - r * 0.16, r * 0.1, 0, TAU); g.stroke();
+  g.beginPath(); g.moveTo(cx, cy - r * 0.06); g.lineTo(cx, cy + r * 0.56); g.stroke();
+  g.lineCap = 'round';
+  g.beginPath(); g.arc(cx, cy + r * 0.14, r * 0.42, 0.06 * Math.PI, 0.94 * Math.PI); g.stroke();
+  g.lineCap = 'butt';
   // הנשר: כנפיים פרושות מעל העוגן
   g.beginPath(); g.moveTo(cx, cy - r * 0.42);
   g.quadraticCurveTo(cx - r * 0.35, cy - r * 0.75, cx - r * 0.7, cy - r * 0.45);
@@ -486,12 +490,13 @@ B.ribbon = () => {
 
 // ---------- הכניסה ----------
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
+Object.assign(B, KIT_PROPS);
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
   p.kind = kind;
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
   const glowMats = [];
   p.glow = (k) => {

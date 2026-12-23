@@ -158,6 +158,7 @@ export function createHelp(U, env) {
     if (S.screen || e.mode !== 'play' || e.hud === 'cine' || e.open || e.choice || e.call === 'phone') return false;
     const act = api('missions', 'active');
     if (act && act.intro && act.type === 'talk') return false;
+    if (act && act.scene) return false; // סצנה פנים אל פנים — הכרטיס מחכה לסופה (מכונה 68)
     return true;
   }
   function tickCard(dt, e) {
@@ -165,6 +166,7 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      else if (act.card === false) S.pending = null; // המשימה ביקשה בלי כרטיס
       else if (cardAllowed(e)) showCard(S.pending.id);
     }
     const c = S.card;

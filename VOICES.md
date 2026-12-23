@@ -1,8 +1,9 @@
 # מצב ההקלטות
 
-**הוקלטו: 1,129 מתוך 1,129** (עודכן 2026-12-13 — מכונה 31 הקליטה את 69 השורות האחרונות שחיכו, ומכונה 32 את 19 השורות של יוני (pack_080): חדשות טורבו 1.2–6.2, פרסומות מוסך טורבו, צמיחת המוסך, משימות צד ושורות סיפור; אין שורות todo).
+**הוקלטו: 1,129 מתוך 1,156** (עודכן 2026-12-23; 1,006 מ-QUEUE.json ו-123 מ-QUEUE_shows.json). 27 שורות עבודות הצד (gig.*) עדיין todo: ב-Gemini חזר 402 "Your prepayment credits are depleted" (נגמר הקרדיט המשולם). לא מנסים שוב עד שהבעלים כותב שהמכסה השתחררה.
 
-- **הבא בתור:** — (אין)
+- **הבא בתור:** gig.lab.1
+- **כשהמכסה משתחררת:** `python3 tools/voices_record.py` (הקלטה, בדיקה ב-tools/voices_check.py ואריזה; עובר על השורות ה-todo שב-QUEUE.json, שורה בבקשה).
 - **הסדר:** לפי prio ואחר כך לפי הסדר ב-QUEUE.json; status ‏todo / done / skip. מוקלט בקבוצות של עד 6 שורות של אותה דמות בבקשה אחת, נחתך לפי ההפסקות.
 - **הפורמט:** Gemini TTS ‏(tools/gemini_tts.py) ← Ogg Opus מונו 24kbps ← base64 בקידוד NV64 (tools/nv_encode.py).
 - **הקבצים:** `data/voices/pack_NNN.js` (מודול ES, ‏`export default {key: "^…"}`, כל קובץ ≤ 1.25 מ"ב), `data/voices/index.json` (key ← שם החבילה), `data/voices/decode.js` (‏`decodeVoice(s)` ← ArrayBuffer ל-decodeAudioData).
