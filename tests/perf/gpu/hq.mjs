@@ -24,6 +24,8 @@ const SHOTS = arg('--shots', null);
 const jsonOut = arg('--json', null);
 // ‏--size 960x540 — גודל החלון (CSS; dpr 1.5). SwiftShader: ב-1280×720 פריים high ~10+ שנ' — לסריקה מהירה חלון קטן
 const [VW, VH] = arg('--size', '1280x720').split('x').map(Number);
+// ‏--dpr 1.25 — הבעלים (1920×1080 ב-125%); עם ‎--params rweak=1 — הכרטיס המשולב שלו
+const DPR = Number(arg('--dpr', 1.5));
 const t00 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t00) / 1000).toFixed(0)}s]`, ...a);
 const COND = { day: { tod: 12, wx: 'clear' }, night: { tod: 22, wx: 'clear' }, rain: { tod: 12, wx: 'rain' } };
@@ -203,7 +205,7 @@ const out = { frames: FRAMES, params: EXTRA, runs: [] };
 for (const q of QS) {
   for (const cn of CONDS) {
     const c = COND[cn];
-    const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1.5 });
+    const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: DPR });
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });

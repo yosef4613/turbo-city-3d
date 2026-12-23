@@ -14,6 +14,7 @@ import { createWater } from './water.js';
 import { createWeatherState, createRain, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
+import { createPipe, pipeSupported } from './pipe.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
@@ -24,6 +25,8 @@ const QUALITIES = ['high', 'medium', 'low'];
 const AUTO_MIN_ROWS = 540;
 // pixelRatio מרבי לפי רמה (מסך 4K / הגדלה של Windows — לא מציירים פי 2 פיקסלים): high 1.25, medium/low — 1
 const PIXEL_RATIO = { high: 1.25, medium: 1, low: 1 };
+// r4-fast2x: הסצנה ב-high מצוירת בחלק מהקנבס, וההגדלה החדה (pipe.js) משלימה
+const INNER = { start: 0.7, min: 0.5, max: 0.85, targetMs: 25 };
 const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
 // כרטיס מסך משולב חלש (Intel HD/UHD 6xx וכדומה — אצל הבעלים HD 620: ‏6–11 fps ב-high): האוטומטית מתחילה ב-low
 // וברזולוציה 80%, ויכולה לרדת עד 60%. ‏Iris Xe / Radeon משולב — מתחילים בבינונית (כמו כולם).
@@ -424,6 +427,14 @@ export default function createRender() {
       return;
     }
     try {
+      if (level !== 'low' && ctx.params.get('oldpost') !== '1' && pipeSupported(renderer)) {
+        const ms = ctx.params.get('msaa'), ed = Number(ctx.params.get('fsedge'));
+        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', innerScale: innerFor(level), msaa: ms == null ? null : Number(ms), edge: ed > 0 ? ed : 0.06 });
+        post.setSize();
+        renderer.toneMapping = THREE.NoToneMapping;
+        setVignette(false);
+        return;
+      }
       post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
       post.setSize(window.innerWidth, window.innerHeight);
       syncSharpen();
@@ -456,12 +467,22 @@ export default function createRender() {
   function pixelRatioFor(level) {
     if (softScale) return 0.5;
     // כרטיס משולב: תמיד pixelRatio 1 (אצל הבעלים DPR 1.5 = פי 2.25 פיקסלים)
+    // r4-fast2x (medium/high — pipe.js): הקנבס תמיד ברזולוציה של המסך (עד 1.25), והרזולוציה הדינמית היא של הסצנה (innerFor)
+    if (pipeLevel(level)) return Math.max(0.25, Math.round(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[level] === 1 ? 1 : 1.25) * probeScale * 100) / 100);
     const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
     return Math.max(0.25, Math.round(base * (auto ? resScale : 1) * probeScale * 100) / 100);
+  }
+  const pipeLevel = (level) => level !== 'low' && ctx.params.get('oldpost') !== '1' && !!renderer && pipeSupported(renderer);
+  // הרזולוציה הפנימית של הסצנה מתוך הקנבס: ‏?inner=0.7 — קבועה (בדיקות)
+  function innerFor(level) {
+    const f = Number(ctx.params.get('inner'));
+    if (f > 0) return Math.min(1, f);
+    return auto ? resScale : level === 'high' ? INNER.start : 1;
   }
   function setResScale(s) {
     resScale = s;
     if (!renderer) return;
+    if (post && post.pipe) { post.setInner(innerFor(quality)); return; }
     renderer.setPixelRatio(pixelRatioFor(quality));
     resize();
     syncSharpen();
@@ -477,8 +498,17 @@ export default function createRender() {
   // הגדרת האיכות: 'auto' (ברירת מחדל) או רמה קבועה
   let weak = false; // GPU משולב חלש (WEAK_GPU)
   let gpuName = '';
-  function startAuto(on) {
-    if (!on) { auto = null; resScale = 1; return; }
+  function startAuto(on, fixed = null) {
+    if (!on) {
+      auto = null; resScale = 1;
+      // r4-fast2x: ‏high שנבחר ידנית — הרמה לא משתנה אף פעם, אבל הרזולוציה הפנימית של הסצנה דינמית (יעד ~40 fps): ציור
+      // כבד יורד עד INNER.min, קל עולה עד INNER.max. ההגדלה החדה (pipe.js) והממשק — תמיד ברזולוציה המלאה.
+      if (fixed === 'high' && pipeLevel('high') && !(Number(ctx.params.get('inner')) > 0) && ctx.params.get('dynres') !== '0') {
+        resScale = INNER.start;
+        auto = createAutoQuality({ start: 'high', scale: resScale, lock: true, minScale: INNER.min, maxScale: INNER.max, targetMs: INNER.targetMs });
+      }
+      return;
+    }
     const from = soft || weak ? 'low' : 'medium';
     const min = autoMinScale(from);
     resScale = Math.max(min, weak ? 0.8 : 1);
@@ -515,7 +545,7 @@ export default function createRender() {
     if (!camera) return;
     const w = window.innerWidth, h = Math.max(1, window.innerHeight);
     // גודל החלון השתנה — הרצפה של הרזולוציה הדינמית בהתאם (בלי רקורסיה: setResScale קורא ל-resize)
-    if (auto && !probe) {
+    if (auto && !auto.lock && !probe) {
       const ns = auto.setMinScale(autoMinScale(quality));
       if (ns != null && ns !== resScale) { resScale = ns; if (renderer) renderer.setPixelRatio(pixelRatioFor(quality)); syncSharpen(); }
     }
@@ -530,14 +560,14 @@ export default function createRender() {
     if (e.key === 'quality' || e.key === '*') {
       const q = ctx.settings.get('quality');
       if (q === 'auto' || !QUALITIES.includes(q)) {
-        if (auto || ctx.params.has('rq')) return;
+        if ((auto && !auto.lock) || ctx.params.has('rq')) return;
         const from = startAuto(true);
         if (from !== quality) applyQuality(from, true); else setResScale(1);
       } else {
         const had = !!auto;
-        startAuto(false);
+        startAuto(false, q);
         if (q !== quality) applyQuality(q, true);
-        else if (had) setResScale(1);
+        else if (had) setResScale(auto ? resScale : 1);
       }
     }
   }
@@ -657,6 +687,8 @@ export default function createRender() {
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
     stats: () => ({ ...statsCache }),
+    // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
+    sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose || null; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
@@ -732,9 +764,10 @@ export default function createRender() {
         weak = (!soft && WEAK_GPU.test(name)) || ctx.params.get('rweak') === '1';
         if (weak) ctx.log('כרטיס מסך משולב (' + name + ') — האוטומטית מתחילה בנמוכה, רזולוציה 80%');
         const rq = ctx.params.get('rq');
-        if (QUALITIES.includes(rq)) quality = rq;
+        if (QUALITIES.includes(rq)) { quality = rq; startAuto(false, rq); }
         else if (soft && !ctx.params.has('aq')) { quality = 'low'; softScale = true; ctx.log('GPU בתוכנה (' + name + ') — איכות low, חצי רזולוציה'); }
         else if (wantAuto) quality = startAuto(true);
+        else startAuto(false, quality);
         // במצב בדיקה הבקר קפוא (דטרמיניזם); ?aq — פעיל גם בבדיקה
         autoFrozen = !!ctx.test && !ctx.params.has('aq');
         // ?test&aq&aqfast — חלונות מדידה קצרים (בדיקה: מאות פריימים ולא אלפים)
@@ -814,7 +847,7 @@ export default function createRender() {
             setRt16: (on) => {
               if (probeRt16 === !!on) return;
               probeRt16 = !!on;
-              if (!post) return;
+              if (!post || post.pipe) return;
               try {
                 post.dispose();
                 post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'aces', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
@@ -823,7 +856,7 @@ export default function createRender() {
               } catch { post = null; }
             },
             // רזולוציה מלאה (כמו "בדיקת ביצועים" ב-?diag) × k; האוטומטית קפואה בזמן הבדיקה
-            setScale: (k) => { resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
+            setScale: (k) => { if (post && post.pipe) { post.setInner(innerFor(quality) * k); return; } resScale = 1; probeScale = k; renderer.setPixelRatio(pixelRatioFor(quality)); resize(); syncSharpen(); },
             meta: () => ({ gpu: gpuName || '?', canvas: renderer.domElement.width + '×' + renderer.domElement.height, pr: renderer.getPixelRatio(), quality }),
             sky: () => sky && sky.mesh,
             water: () => water && water.mesh,
@@ -954,7 +987,8 @@ export default function createRender() {
       shadowCasters: shadows ? shadows.casterStats() : null,
       viewRange: Math.round(viewR),
       far: camera ? camera.far : 0,
-      auto: !!auto,
+      auto: !!(auto && !auto.lock),
+      inner: post && post.pipe ? { scale: post.innerScale, size: post.size() } : null,
       resScale: Math.round(resScale * 100) / 100,
       pixelRatio: renderer ? renderer.getPixelRatio() : 0,
       lostCount,

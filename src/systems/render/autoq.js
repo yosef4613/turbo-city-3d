@@ -52,7 +52,7 @@ export const AQ = {
   EM_MAX_DT: 2.5,
 };
 
-export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'high', minScale = AQ.MIN_SCALE, maxScale = 1, targetMs = AQ.TARGET_MS } = {}) {
+export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'high', minScale = AQ.MIN_SCALE, maxScale = 1, targetMs = AQ.TARGET_MS, lock = false } = {}) {
   const S = {
     level: LEVELS.includes(start) ? start : 'medium',
     scale,
@@ -113,7 +113,8 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
   // החירום יורד לרצפה — לא מתחתיה (דוח הבודק R5-04: הרצפה לא נאכפה, ו-640×360 מטושטש מדי)
   const emScale = () => Math.max(AQ.EM_SCALE, minScale);
   // חירום מותר: רמה גבוהה מ-low, או רזולוציה מעל המינימום — אלא אם כבר התברר שהפיקסלים לא הצוואר (cpu-bound)
-  const canEmergency = () => S.level !== 'low' || (S.scale > emScale() + 1e-6 && clock >= S.noDownUntil);
+  // lock (r4-fast2x): ‏high שנבחר ידנית — רק הרזולוציה זזה; הרמה אף פעם לא, גם לא בחירום
+  const canEmergency = () => !lock && (S.level !== 'low' || (S.scale > emScale() + 1e-6 && clock >= S.noDownUntil));
   function emergency(f) {
     S.lastFps = Math.round(f * 10) / 10;
     for (let i = 1; i < LEVELS.length; i++) S.blocked.set(LEVELS[i], clock + AQ.BLOCK_DOWN);
@@ -206,7 +207,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
       if ((S.scale <= minScale + 1e-6 || clock < S.noDownUntil) && S.settle <= 0 && ++S.slowAtMin >= 2) {
         S.slowAtMin = 0;
         const i = idx(S.level);
-        if (i > 0) {
+        if (i > 0 && !lock) {
           S.blocked.set(S.level, clock + AQ.BLOCK_DOWN);
           S.scale = r2(Math.max(minScale, Math.min(maxScale, 0.85)));
           return setLevel(LEVELS[i - 1], 'down');
@@ -223,7 +224,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
         return setScale(Math.min(maxScale, q(S.scale + (ms < T * AQ.FAST ? AQ.STEP_UP_FAST : AQ.STEP_UP))));
       }
       // ברזולוציה המלאה ובקצב מלא — רמה למעלה (על תנאי)
-      if (ms < 1000 / AQ.UP_FPS && S.settle <= 0) {
+      if (!lock && ms < 1000 / AQ.UP_FPS && S.settle <= 0) {
         S.fastFull += win;
         if (S.fastFull >= AQ.UP_TIME) {
           S.fastFull = 0;
@@ -251,6 +252,7 @@ export function createAutoQuality({ start = 'medium', scale = 1, maxLevel = 'hig
 
   return {
     feed,
+    lock,
     setMinScale,
     get minScale() { return minScale; },
     get level() { return S.level; },
