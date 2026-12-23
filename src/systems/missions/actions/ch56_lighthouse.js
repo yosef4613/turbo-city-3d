@@ -315,7 +315,7 @@ function build(k) {
     A, F, root,
     inside(p) { const q = p || E.pos(); return Math.hypot(q.x - TOWER.x, q.z - TOWER.z) < 6.0; },
     way(label = 'הדלת') { return L.inside() ? null : near1(E.pos()) ? { ...A.door, radius: 1.2, label } : { ...A.outside, radius: 1.4, label }; },
-    wayOut(label = 'החוצה') { const p = E.pos(); if (!L.inside() && p.x > TOWER.x + 6.8) return null; return p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6 ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
+    wayOut(label = 'החוצה') { const p = E.pos(); if (!L.inside() && (p.x > TOWER.x + 8.3 || Math.hypot(p.x - TOWER.x, p.z - TOWER.z) > 9.5)) return null; return p.x < A.door.x - 0.4 || Math.abs(p.z - TOWER.z) > 0.6 ? (Math.hypot(p.x - A.door.x, p.z - A.door.z) > 0.9 ? { ...A.door, radius: 1, label } : { ...A.outside, radius: 1.4, label }) : { ...A.outside, radius: 1.4, label }; },
     gear(on) { main.visible = on !== false; }, spin(s) { speed = s || 0; }, angle(a) { speed = 0; setAng(a); }, angleNow: () => ang,
     cell(q) { lid.rotation.y = q * 1.95; }, lever(q) { levA.rotation.x = -0.6 + 1.2 * q; },
     lamp(on) { lampOn = on !== false; flames.visible = lampOn; matl.color.setScalar(lampOn ? 1 : 0.42); },

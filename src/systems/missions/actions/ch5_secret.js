@@ -93,7 +93,7 @@ export function deedSheet(w = 0.72) {
   const q = cv.getContext('2d');
   paintDeed(q, 0);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: 0xe2dccb });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
   const half = (left) => {
     const N = 40, P = [], U = [], I = [];
     for (let i = 0; i <= N; i++) {
@@ -303,7 +303,7 @@ const tower = (k) => {
         if (!s3 && !p.vid && (inn || dist(p, L.A.outside) < 7)) { s3 = true; k.say(lines('m24.03'), 'scene'); }
         if (!s4 && inn) { s4 = true; k.say(lines('m24.04'), 'call'); }
       }
-      if (ph === 'run' && (p.vid || (!L.inside() && p.x > TOWER.x + 8.6))) return 'done';
+      if (ph === 'run' && (p.vid || !L.wayOut())) return 'done';
       return 'hold';
     },
     event(type, e) { if (type === 'audio:voice-start' && k.st.phase === 'look' && /^m24\.07/.test(e.lineId || '') && !hlT) k.after(1.2, lights); },
@@ -658,9 +658,10 @@ const joinStage = (k) => {
       night(k); S = garageSet(k); S.cast(k); S.sheet.left.visible = S.sheet.right.visible = false; S.sheet.reveal(0); S.sheet.join(0);
       const P = S.P;
       C = {
-        sheet: camAt(P(0.02, 0.5, 1.78), P(0, 0.03, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
+        sheet: camAt(P(0, 0.2, S.top + 0.86), P(0, 0.055, S.top), 44), phone: camAt(P(0.38, 0.62, 1.22), P(0.76, -0.1, 0.96), 40),
         wide: camAt(P(-2.5, 3.0, 1.95), P(0.1, -0.1, 1.12), 48), side: camAt(P(1.55, 1.5, 1.72), P(-0.7, -0.25, 1.22), 46), shuki: camAt(P(-0.45, 0.75, 1.62), P(1.62, 0.15, 1.45), 44),
       };
+      k.warmFaces();
       phase(k, 'walk', FOOT);
     },
     exit() { k.st.req = null; if (hop) k.N.follow('shuki', null); if (S) S.speak(false); },
@@ -760,7 +761,7 @@ function archiveRoom(k) {
       q.fillStyle = 'rgba(58,36,18,.5)'; for (let i = 0; i < 14; i++) q.fillRect(BW * 0.56 + (i % 3) * 20, 180 + i * 38, BW * 0.38 - (i % 3) * 20, 4); for (let i = 0; i < 4; i++) q.fillRect(BW * 0.07 + i * 22, 560 + i * 38, BW * 0.36 - i * 22, 4);
       drawEagleStamp(q, BW * 0.25, 320, 160, 'rgba(150,26,24,.9)', true);
     }
-    const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; const bm = new THREE.MeshBasicMaterial({ map: bt, color: 0xe2dccb }); own.push(bt, bm);
+    const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; const bm = new THREE.MeshBasicMaterial({ map: bt }); own.push(bt, bm);
     const AX = -0.42, BX = 0.42, PZ = TZ - 0.1; // השטר משמאל, הספר מימין; הקורא בצד הדלת, לכן הדפים מסובבים אליו
     const bookG = new THREE.PlaneGeometry(bw, bdp, 12, 1);
     { const p = bookG.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(Math.min(1, Math.abs(p.getX(i)) / 0.36) * Math.PI * 0.8)); bookG.rotateX(-Math.PI / 2); bookG.rotateY(Math.PI); }
@@ -811,7 +812,10 @@ const archive = (k) => {
   const setTime = (tod) => { try { k.E.api('core').setTime(tod, day); } catch { /* */ } };
   function compare() {
     phase(k, 'look'); act(k, 'inspect', 'stamp_compare'); k.lock(true); k.cinema(true); k.lightYosef(); face(k, A.stand); k.pose('inspect'); u = 0;
-    k.cam({ ...camAt(A.P(0.02, A.top + 0.78, A.TZ - 0.62), A.P((A.stampA.x + A.stampB.x) / 2, A.top, A.TZ - 0.12), 46), ...HOLD });
+    // קודם שני המסמכים מלמעלה, ואז המצלמה צמודה לזכוכית: החותמת והסדק ממלאים את התמונה
+    const over = (x, z, h, fov) => camAt(A.P(x, A.top + h, z - 0.16), A.P(x, A.top, z), fov);
+    const all = over(0, A.TZ - 0.12, 1.1, 46), a = over(A.stampA.x, A.stampA.z, 0.46, 42), b = over(A.stampB.x, A.stampB.z, 0.46, 42);
+    k.dolly(all, all, 0.9, () => k.dolly(all, a, 1.4, () => k.after(2.2, () => k.dolly(a, b, 1.7))));
     k.after(1.2, () => k.say(pick(k.s, 'm25.15'), k.s.kind, sunrise));
   }
   // השחר: השעון זז קדימה, האור נכנס מהחלון, ויוסף מביט החוצה
@@ -827,7 +831,7 @@ const archive = (k) => {
     tick(dt) {
       if (u >= 0) {
         // מעל החותמת של השטר → מעבר → מעל החותמת שבספר, על הסדק שבכנף
-        u += dt; const a = A.stampA, b = A.stampB, m = smooth(4.2, 6.2, u), w = 0.012;
+        u += dt; const a = A.stampA, b = A.stampB, m = smooth(4.5, 6.2, u), w = 0.012;
         A.look(a.x + (b.x - a.x) * m + Math.sin(u * 1.7) * w - 0.02, a.z + (b.z - a.z) * m + Math.cos(u * 1.3) * w + 0.02, m > 0.5);
       }
       if (dawnT >= 0) { const o = dawnT; dawnT += dt; const q = smooth(0, 5, dawnT); A.dawn(q); if (q < 1 && Math.floor(o * 5) !== Math.floor(dawnT * 5)) setTime(4.7 + 1.55 * q); }

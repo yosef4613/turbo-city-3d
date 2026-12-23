@@ -118,7 +118,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, yl = null, fxo = null;
+  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, yl = null, wf = null, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -210,6 +210,17 @@ export function createKit(M, s, st, E) {
       }
       for (const q of yl || []) { if (on) { q.m.emissive.setRGB(0.042, 0.034, 0.027); q.m.emissiveIntensity = 1; } else { q.m.emissive.copy(q.c); q.m.emissiveIntensity = q.i; } }
       if (!on) yl = null;
+    },
+    // אור חם של מנורה על הפנים של הדמויות (npc): פליטה קטנה בחומרים המשותפים שלהן, בלי אור בסצנה ובלי קומפילציה. מתאפס בסוף השלב
+    warmFaces(on = true) {
+      if (!wf && on) {
+        const sc = k.group().parent, root = sc && sc.getObjectByName('npc'), mats = new Set();
+        if (root) root.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.emissive && /^npc-/.test(m.name)) mats.add(m); });
+        if (!mats.size) return;
+        wf = [...mats]; offs.push(() => k.warmFaces(false));
+      }
+      for (const m of wf || []) m.emissive.setRGB(...(on ? (m.name === 'npc-skin' ? [0.1, 0.056, 0.026] : [0.035, 0.022, 0.011]) : [0, 0, 0]));
+      if (!on) wf = null;
     },
     sound(id) { try { E.play(id); } catch { /* */ } },
 
