@@ -44,12 +44,13 @@ ok('חמש כניסות נבנו', built.length === 5, built.join(', '));
 for (const id of ids) {
   const r = await page.evaluate((id) => {
     const T = window.__TC3D, E = T.api('city').civicDoors().get(id), d = E.door;
-    const mid = window.__walk(d, 0, 3, 100), jamb = window.__walk(d, d.halfW + 0.3, 3, 100);
+    const has = T.api('city').rooms().places().some((p) => p.id === E.room), jamb = window.__walk(d, d.halfW + 0.3, 3, 100), mid = has ? null : window.__walk(d, 0, 3, 100);
     E.setOpen(1); const o1 = E.open(); T.step(2); const vis = E.group.visible; E.setOpen(0);
     return { mid, jamb, o1, o0: E.open(), vis, y: d.y, halfW: d.halfW };
   }, id);
-  ok(`${id}: הולכים ישר וחוצים את הסף`, r.mid.mode === 'foot' && r.mid.crossed && Math.abs(r.mid.crossed.s) < r.halfW, JSON.stringify(r.mid));
-  ok(`${id}: לא עוברים דרך הקיר`, r.mid.min > -2.2 && !(r.jamb.crossed && Math.abs(r.jamb.crossed.s) > r.halfW + 0.1), `אמצע ${r.mid.min}, משקוף ${JSON.stringify(r.jamb)}`);
+  // למבנה שיש לו פנים: הכניסה בהליכה נבדקת ב-tests/city/rooms.mjs (חציית הסף מכניסה פנימה)
+  if (r.mid) ok(`${id}: הולכים ישר וחוצים את הסף`, r.mid.mode === 'foot' && r.mid.crossed && Math.abs(r.mid.crossed.s) < r.halfW, JSON.stringify(r.mid));
+  ok(`${id}: לא עוברים דרך הקיר`, !(r.mid && r.mid.min < -2.2) && !(r.jamb.crossed && Math.abs(r.jamb.crossed.s) > r.halfW + 0.1), `אמצע ${r.mid ? r.mid.min : 'פנים'}, משקוף ${JSON.stringify(r.jamb)}`);
   ok(`${id}: הכנפיים נראות, נפתחות ונסגרות`, r.vis && r.o1 === 1 && r.o0 === 0);
   if (SHOTS) {
     await page.evaluate((id) => {
