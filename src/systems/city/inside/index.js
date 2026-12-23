@@ -7,7 +7,7 @@ import { setBrands, loadLogos, deep, accent, brandMeta, shopSign, menuBoard, tex
 import { shell } from './shell.js';
 import { ROOMS } from './rooms/index.js';
 import { CATALOG, entryOf, restItems } from './catalog.js';
-import { belongings, byName } from '../../../shared/belongings.js';
+import { keepMenu } from './keep_menu.js';
 import { wearShopMenu } from '../../player/wardrobe_menu.js';
 import { createWalker } from './walker.js';
 import { crowdSteps } from './crowd.js';
@@ -255,22 +255,9 @@ export function createInside({ env, ctx, shops }) {
     } };
     return wearShopMenu(H, E.wear, name, rest.length ? [{ label: 'עוד בחנות', run: () => open(shopMenu({ ...E, wear: null, items: rest }, name, d)) }] : []);
   }
-  // תיקים וכלי בית: קונים פעם אחת, והדבר נשאר — התיק ביד (ובתא המטען), כלי הבית בבית. תיק שכבר יש — מחליפים בלי לשלם
-  function keepMenu(E, name, d, page) {
-    const n = Math.ceil(E.items.length / PAGE), held = belongings.held(), opts = E.items.slice(page * PAGE, page * PAGE + PAGE).map(([label, price]) => {
-      const x = byName(label), has = belongings.has(x.id), bag = E.keep === 'bags';
-      return { label: !has ? `${label} · ₪${price}` : bag ? (held === x.id ? `${label} · אצלך עכשיו` : `${label} · כבר שלך, לקחת`) : `${label} · כבר בבית`, run: () => {
-        if (has) { if (bag && held !== x.id) { belongings.hold(x.id); toast(`${label} — אצלך`, 'shop'); } else toast(bag ? 'התיק הזה כבר אצלך' : 'זה כבר בבית שלך', 'shop'); return; }
-        if (!buy(d.brand, label, price)) return; belongings.own(x.id); toast(bag ? (x.carry === 'back' ? 'התרמיל על הגב' : 'התיק ביד שלך') : 'נשלח הביתה — תראה אותו שם', 'shop', 4200);
-        if (bag) { menu = null; if (T && T.view) T.view.mirror(3.6, false); }
-      } };
-    });
-    if (n > 1) opts.push({ label: 'עוד…', run: () => open(keepMenu(E, name, d, (page + 1) % n)) });
-    if (T && T.biz && opts.length < 8) opts.push({ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) });
-    return { title: name, opts };
-  }
   function shopMenu(E, name, d, page = 0) {
-    if (E.keep) return keepMenu(E, name, d, page);
+    if (E.keep) return keepMenu({ open, toast: (t) => toast(t, 'shop', 4200), buy: (n, p) => buy(d.brand, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, name, { size: PAGE,
+      extra: T && T.biz ? [{ label: T.biz.owned ? 'החנות שלך — לנהל' : `לקנות את החנות · ₪${T.biz.price.toLocaleString('en-US')}`, run: () => open(ownerMenu()) }] : [] });
     if (E.wear && (api('player') || {}).wardrobe) return wearMenu(E, name, d);
     const n = Math.ceil(E.items.length / PAGE), opts = [];
     for (const it of E.items.slice(page * PAGE, page * PAGE + PAGE)) opts.push({ label: `${it[0]} · ₪${it[1]}`, run: () => { if (!buy(d.brand, it[0], it[1])) return; if (E.service) { sit('service'); skip(E.service, `${it[0]} — נראה מצוין! (עברו ${E.service} דקות)`); } else if (E.sit) open({ title: `${it[0]} — איפה?`, opts: [{ label: 'לשבת כאן (20 דקות)', run: () => { sit(); skip(20, 'בתיאבון!'); } }, { label: 'לקחת לדרך', run: () => toast('ארוז לדרך — בתיאבון', 'shop') }] }); } });

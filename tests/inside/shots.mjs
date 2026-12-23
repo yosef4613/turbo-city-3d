@@ -24,7 +24,7 @@ const MALL = [
   ...[['post', -42.3], ['bay', -31], ['vine', -19.7], ['flowers', 19.7], ['haircut', 31], ['cellar', 42.3]].flatMap(([id, x]) => [['shop_' + id, x, 39.8, PI, -0.03], ['front_' + id, x, 32.5, PI, 0.02]]),
   // הגלריה העליונה (סבב 4): [.., מפלס]
   ['up_bridge', 0, 24.6, 0, -0.12, 1], ['up_west', -13, 24.2, -PI / 2, -0.05, 1], ['up_street', -31, 33, PI / 2, -0.1, 1],
-  ...[['suits', -30], ['toys', -18], ['judaica', 18], ['tools', 30]].map(([id, x]) => ['up_' + id, x, 20.6, 0, -0.03, 1]), ['up_bakery', -19.7, 43.4, PI, -0.03, 1], ['up_cafe', 19.7, 43.4, PI, -0.03, 1],
+  ...[['suits', -30], ['toys', -18], ['judaica', 18], ['tools', 30]].map(([id, x]) => ['up_' + id, x, 20.6, 0, -0.03, 1]), ['up_bakery', -19.7, 43.4, PI, -0.03, 1], ['up_cafe', 19.7, 43.4, PI, -0.03, 1], ['up_bags', -31, 43.4, PI, -0.03, 1], ['up_home', -42.3, 43.4, PI, -0.03, 1],
 ];
 const dist = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 const server = await serve(dist, 0);
