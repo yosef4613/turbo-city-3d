@@ -67,6 +67,32 @@ function boxes(parts, material) {
 }
 const waveFn = (E) => { const R = E.api('render'); return R && typeof R.waveAt === 'function' ? (x, z, t) => Number(R.waveAt(x, z, t)) || 0 : null; };
 
+// מי שנפל למים (קיר הרציף גבוה, ואין איך לטפס): אחרי ~2 שניות (לפני השומר הכללי, שמחזיר לכביש — player/rescue.js) — החשכה קצרה, ויוסף שוב על הרציף עם מה שהיה בידו.
+// spot() → {x, z, h}, או {vid} — חזרה לסירה. רץ בציור ולא ב-tick: כשחסר רכב/סירה (gate) השלב עצמו לא רץ
+function outOfWater(k, spot, say) {
+  const { E, P } = k;
+  let wet = 0, seq = 0, own = false, last = E.clock();
+  const fade = (on, ms) => { try { E.api('ui').fade(on, ms); } catch { /* */ } };
+  const free = () => { if (own) { own = false; k.lock(false); fade(false, 450); } };
+  k.onDispose(free);
+  k.onFrame(() => {
+    const now = E.clock(), dt = clamp(now - last, 0, 0.5); last = now; // שעון הסימולציה, לא של הציור
+    if (seq) {
+      seq += dt;
+      if (!own) seq = 0;
+      else if (seq > 1.75 && own === 'moved') { free(); k.note(say, { ms: 4000 }); k.dirty(); }
+      else if (seq > 1.3 && own === true) {
+        const q = spot();
+        if (q && q.vid) P.enter(q.vid, true); else if (q) P.teleport(q.x, q.z, q.h || 0);
+        own = 'moved';
+      }
+      return;
+    }
+    const p = E.pos();
+    wet = !p.vid && P.controlEnabled() && E.isWater(p.x, p.z) && (p.y || 0) < 0.9 ? wet + dt : 0;
+    if (wet > 1.6 && spot()) { wet = 0; seq = 1; own = true; k.lock(true); fade(true, 260); }
+  });
+}
 // ---------- הצידנית על הסירה: על הספסל האחורי, קשורה בחבל לשני הצדדים ----------
 // הצידנית נראית גם בלילה: מעט אור עצמי מהציור שלה (מדבקה מחזירת אור)
 function brightCooler() {
@@ -469,9 +495,17 @@ function coolerStage(k) {
     k.after(1.35, () => { fade(false, 350); k.say(T.bridge || [], 'radio', () => k.after(0.5, fin)); });
     k.after(10, fin);
   }
+  // מהרכב אל נחום: קודם תחילת הרציף, ואז לאורכו — לא בקו ישר מעל המים
+  const pierWay = () => {
+    const p = E.pos();
+    if (p.x > 938 || (p.x > 929 && Math.abs(p.z - 1233) > 2)) return { x: 936.5, z: 1233, radius: 2.5, label: 'תחילת הרציף' };
+    return p.x > 925.5 ? { x: 923.5, z: 1232.2, radius: 2.2, label: 'הרציף' } : undefined;
+  };
   return {
+    target: () => (st.phase === 'place' && dock ? pierWay() : undefined),
     enter() {
       E.weather('storm'); night(E);
+      outOfWater(k, () => (dock ? { x: 883, z: 1232.2, h: -Math.PI / 2 } : null), 'נחום משך אותך בחבל. "הים רטוב. לידיעתך."');
       // עוצרים מול הרציף של נחום, לא ליד מועדון השייט
       { const r = E.api('world').nearestRoad(PARK.x, PARK.z, 40); if (r && st.drop && !r.bridge) st.drop = { ...st.drop, x: r.x, z: r.z }; }
       k.add(rope); k.onFrame(rope3d);
@@ -686,6 +720,7 @@ function seaStage(k) {
     enter() {
       night(E); harbourClosed(k);
       buildSea(); rocks(k);
+      outOfWater(k, () => { const b = M.vehicles.boat_motor, v = b && V.get(b); return !v || dist(v, BOAT) < 40 ? { x: 883, z: 1232.2, h: -Math.PI / 2 } : { vid: b }; }, 'נחום: "הים רטוב. לידיעתך."');
       k.onDispose(() => { if (V.setWave) V.setWave(null); });
       k.npc('nahum', NAHUM, { force: false });
       if (k.N && k.N.wave) k.N.wave('nahum', true);
@@ -848,6 +883,7 @@ function clinicStage(k) {
     enter() {
       night(E); E.weather('storm'); harbourClosed(k);
       build();
+      outOfWater(k, () => ({ x: 552, z: 1796, h: -2.3 }), 'הדייג משך אותך אל המזח: "הים רטוב. לידיעתך."');
       cl.kidTo = cl.kidLight = cl.doorTo = 0; // משחקים שוב — החלון חשוך והדלת סגורה
       // הסירה ליד המזח (גם כשמתחילים כאן ישר)
       vid = E.ensureRole(M, 'boat_motor', { x: DOCK.x, z: DOCK.z });

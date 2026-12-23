@@ -95,10 +95,15 @@ window.__solveMission = function solveMission(id, opts) {
     // הפותר מחזיר אז Promise (מי שקורא — await). בפנים: למשרד, ולהנחה של התיק אצל אלון — הפעולה 'evidence'
     { const RM = !opts.noRoom && T.api('city') && T.api('city').rooms && T.api('city').rooms();
       if (RM && RM.door) {
+<<<<<<< HEAD
         const want = id !== 'm18' ? null : /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : null;
+=======
+        const want = /יעקב/.test(a.objective) && RM.door('port') ? 'port' : /למשרד של אלון|למטה עם התיק/.test(a.objective) && RM.door('police') ? 'police' : (a.phase !== 'run' && ((/^m(24|28|30)$/.test(id) && !P.vehicle() && a.target && RM.door('lighthouse') && Math.hypot(a.target.x - RM.door('lighthouse').x, a.target.z - RM.door('lighthouse').z) < 1) || (/^m(24|28|30)\./.test(a.stepId) && RM.building() === 'lighthouse'))) ? 'lighthouse' : null;
+>>>>>>> origin/r4-ch56
         if (want && !RM.inside()) {
           if (P.vehicle()) { P.exit(); T.step(20); }
           return (async () => {
+            if (want === 'lighthouse') { const d = RM.door(want); P.teleport(d.x, d.z, d.heading); T.step(10); }
             RM.enter(want);
             for (let i = 0; i < 450 && !RM.inside(); i++) { await new Promise((r) => setTimeout(r, 200)); T.step(3); }
             const r = await window.__solveMission(id, { ...opts, noStart: true, sinceSeq: seq, noRoom: !RM.inside() });
@@ -108,6 +113,7 @@ window.__solveMission = function solveMission(id, opts) {
         }
         if (want === 'police' && a.phase === 'place') { RM.walkTo(-11.9, -4.2, Math.PI, 1); T.step(20); RM.run('evidence'); T.step(420); continue; }
         if (want === 'port' && RM.room() !== 'office') { RM.walkTo(-1.5, -1.6, -Math.PI / 2, 0); T.step(30); continue; }
+<<<<<<< HEAD
         if (want) { T.step(10); continue; }
         // כל מבנה אחר עם פנים: המטרה היא הדלת שלו ולא קרה כלום — נכנסים (פעם אחת לכל שלב פנימי), ובפנים עושים את הפעולה של
         // המשימה (המזהה שלה מתחיל ב-"mNN_"). בלי פעולה כזאת — המטרה עצמה בתוך המבנה (המגדלור), או שיוצאים אליה בטלפורט
@@ -134,6 +140,10 @@ window.__solveMission = function solveMission(id, opts) {
             })();
           }
         }
+=======
+        if (want && want !== 'lighthouse') { T.step(10); continue; } // במגדלור ממשיכים לפתור כרגיל: הבמה עצמה עובדת בתוך החדר (ch56_lighthouse.js)
+        if (!want && RM.inside() && a.type !== 'alon_desk') { RM.exit(); T.step(60); continue; }
+>>>>>>> origin/r4-ch56
       }
     }
     const tg = a.target;

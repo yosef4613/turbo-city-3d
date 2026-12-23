@@ -109,7 +109,8 @@ export default function create() {
     }
     const p = pose() || { x: target.x, z: target.z };
     let r = null;
-    if (U.gpsEngine) { try { r = U.gpsEngine.route(p, target); } catch { r = null; } }
+    if (Array.isArray(target.pts) && target.pts.length > 1) r = { pts: target.pts, len: target.pts.reduce((l, q, i, A) => l + (i ? Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) : 0), 0) }; // קו מוכן (מירוץ)
+    else if (U.gpsEngine) { try { r = U.gpsEngine.route(p, target); } catch { r = null; } }
     if (!r) r = { pts: [[p.x, p.z], [target.x, target.z]], len: Math.hypot(target.x - p.x, target.z - p.z), straight: true };
     st.gps = { x: target.x, z: target.z, user: !!opts.user, mission: !!opts.mission, label: opts.label || target.label || null, pts: r.pts, len: r.len, straight: !!r.straight };
     ctx.emit('ui:gps', { target: { x: Math.round(target.x * 10) / 10, z: Math.round(target.z * 10) / 10 } });

@@ -155,7 +155,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   function spawnVehicle(role, pose, opts = {}) {
-    const type = pickType(role);
+    const type = opts.type || pickType(role);
     const R = ROLES[role] || {};
     let vid = null;
     if (opts.ai && opts.ai.route && opts.useTraffic) {
@@ -870,7 +870,9 @@ export function createEngine(ctx, story, acts) {
         // מתחילים כבר ברכב: זה שנהג בו אחרון (לא סירה), ואם אין — רכב שמחכה שם
         const pose = safePose({ x: q.x, z: q.z, heading: q.heading || 0 });
         let v = vehicle(readPos().vid) || vehicle(lastCar);
-        if (!usableCar(v)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none' }));
+        // vtype — רכב מסוים (m28: טנדר לגלגל הכבד, לא מכונית המירוץ של אתמול)
+        const vt = c.to.vtype;
+        if (!usableCar(v) || (vt && v.type !== vt)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', ...(vt ? { type: vt } : null) }));
         if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
         else P.teleport(q.x, q.z, q.heading || 0);
       } else { if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); }
@@ -1030,6 +1032,15 @@ export function createEngine(ctx, story, acts) {
     syncTargetMarker(target, true);
   }
 
+  // במירוץ הקו במפה הוא קו המירוץ עצמו עד השער הבא, ולא הניווט הרגיל (באי הוא עקף בסמטאות)
+  function raceLine(target) {
+    const F = M && M.step && M.step.type === 'race' && M.st && M.st.full;
+    if (!F || F.length < 3) return null;
+    const p = readPos(), near = (x, z) => { let b = 0, bd = 1e18; for (let i = 0; i < F.length; i++) { const d = (F[i][0] - x) ** 2 + (F[i][1] - z) ** 2; if (d < bd) { bd = d; b = i; } } return [b, bd]; };
+    const [a, da] = near(p.x, p.z), [b] = near(target.x, target.z);
+    if (b <= a || da > 60 * 60) return null;
+    return [[p.x, p.z], ...F.slice(a + 1, b + 1).map((q) => [q[0], q[1]]), [target.x, target.z]];
+  }
   function syncTargetMarker(target, force) {
     const key = target ? `${Math.round(target.x / 6)},${Math.round(target.z / 6)}` : '';
     if (!force && key === M.tkey) return;
@@ -1037,7 +1048,7 @@ export function createEngine(ctx, story, acts) {
     if (target) {
       api('ui').setMarker('mission:target', { x: target.x, z: target.z, kind: 'target', label: target.label || M.def.title, color: '#f2c14e' });
       const far = !gps || Math.hypot(gps.x - target.x, gps.z - target.z) > 25;
-      if (far) { gps = { x: target.x, z: target.z }; api('ui').setGps(gps); ctx.emit('ui:gps', { target: gps }); }
+      if (far) { gps = { x: target.x, z: target.z }; api('ui').setGps({ ...gps, pts: raceLine(target) }); ctx.emit('ui:gps', { target: gps }); }
     } else {
       api('ui').removeMarker('mission:target');
       if (gps) { gps = null; api('ui').setGps(null); }
@@ -1569,6 +1580,7 @@ export function createEngine(ctx, story, acts) {
       const H = HANDLERS[M.step.type] || {};
       const tl = H.timeLeft ? H.timeLeft(M, M.step, M.st, E) : M.step.timeLimit ? Math.max(0, M.step.timeLimit - M.stepT) : null;
       const out = { id: M.id, index: M.index, stepId: M.step.id, objective: currentObjective(), target: currentTarget(), t: Math.round(M.t * 100) / 100, type: M.step.type };
+      if (ctx.test && M.step.type === 'race' && out.target) out.line = raceLine(out.target); // לשחקן האוטומטי: הקו שרואים במפה
       if (tl != null) out.timeLeft = Math.round(tl * 10) / 10;
       const g = M.introWait ? null : gate();
       if (g) { out.need = g.need; if (g.vid) out.needVid = g.vid; }
