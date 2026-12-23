@@ -235,13 +235,13 @@ function end(M, s, st, E) {
   K.lock(E, false); camOff(E); const P = K.player(E); if (P.guide) P.guide(null);
   M.dirty = true; stage(M, s, st, E);
 }
-const hush = (E) => { const N = K.npcOf(E); if (N) for (const id of [EL, AR, 'ss_shimon', 'ss_ovadia']) if (N.get(id)) N.talk(id, false); };
+const hush = (E) => { const N = K.npcOf(E); if (N) for (const id of [EL, AR, 'ss_avram', 'ss_ovadia']) if (N.get(id)) N.talk(id, false); };
 // מי שמדבר — המצלמה מעל הכתף של מי שמקשיב. בתוך האסם המצלמה לא יוצאת מהקיר
 function talkCam(M, s, st, E) {
   const r = st.run, c = E.speaking(), who = c ? c.char : null, N = K.npcOf(E), p = here(E);
   if (!who || c.id === r.lid || !N) return;
   r.lid = c.id; r.side = -(r.side || -1);
-  for (const id of [EL, AR, 'ss_shimon', 'ss_ovadia']) { const g = N.get(id); if (!g) continue; N.talk(id, id === who); if (!g.rider) N.lookAt(id, p.x, p.y + 1.6, p.z); }
+  for (const id of [EL, AR, 'ss_avram', 'ss_ovadia']) { const g = N.get(id); if (!g) continue; N.talk(id, id === who); if (!g.rider) N.lookAt(id, p.x, p.y + 1.6, p.z); }
   let g = who === 'yosef' ? r.other && N.get(r.other) : N.get(who);
   if (who !== 'yosef') r.other = who;
   if (!g) { let bd = 9; for (const id of [EL, AR]) { const q = N.get(id), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99; if (d < bd) { bd = d; g = q; } } }

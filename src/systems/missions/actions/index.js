@@ -3,13 +3,13 @@
 //   HOOKS    = { 'm07.s2': { enter(M,s,st,E), tick(M,s,st,E,dt), exit(M,s,st,E) }, '*': {…} } — תוספת לשלב קיים, לפי מזהה השלב;
 //              '*' רץ על כל שלב, לפני המפתח של השלב עצמו
 //   WORLD    = { init(ctx), tick(dt), dispose() } — תפאורה קבועה שקיימת גם בלי משימה. tick כל חצי שנייה; שגיאה מכבה רק את הקובץ שלה
-// סיפורי הצד: sidestories/act_*.js — אותו חוזה.
+// סיפורי הצד: השלבים הכלליים (choice, room) כאן; הקוד של כל סיפור — sidestories/lazy.js, אותו חוזה, נטען אחרי העלייה (addChapters).
 // הקבצים של פרקים 5–6 כבדים ונטענים בעצלות (actions/stage.js) — לכן לא כאן.
 // הסדר — לפי שם הקובץ. ייצוא לא תקין או שם של סוג שכבר תפוס: אזהרה, והשאר נטענים.
 let mods = {};
 try {
   // vite מחליף את הקריאה הזאת בזמן הבנייה. ב-Node (בדיקות) אין import.meta.glob — נופלים ל-catch
-  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js', '../sidestories/act_*.js'], { eager: true });
+  mods = import.meta.glob(['./ch[1-4]*.js', './ch[7-8]*.js', '../sidestories/act_choice.js', '../sidestories/act_room.js', '../sidestories/act_props.js'], { eager: true });
 } catch { mods = {}; }
 
 const warn = (t, e) => console.warn('missions/actions: ' + t + (e ? ' ' + (e.message || e) : ''));
@@ -47,11 +47,13 @@ export const CHAPTER_FILES = got.files;
 const NONE = Object.freeze([]);
 export function makeHooksFor(hooks) {
   const memo = new Map(), all = hooks['*'] || NONE;
-  return (id) => {
+  const find = (id) => {
     let l = memo.get(id);
     if (!l) { const own = id !== '*' && Object.prototype.hasOwnProperty.call(hooks, id) ? hooks[id] : NONE; l = own.length ? all.concat(own) : all; memo.set(id, l); }
     return l;
   };
+  find.clear = () => memo.clear(); // תוספות שהגיעו אחר כך (addChapters)
+  return find;
 }
 export const hooksFor = makeHooksFor(CHAPTER_HOOKS);
 
@@ -110,6 +112,15 @@ export function withChapters(base, ch = got, find = hooksFor) {
     };
   }
   return out;
+}
+
+// קבצים שנטענו אחרי העלייה (sidestories/lazy.js): סוגי השלבים, התוספות לפי מזהה שלב והתפאורה מצטרפים לקיימים. '*' — רק בקבצים שנטענים בהתחלה
+export function addChapters(all, ch) {
+  for (const [id, l] of Object.entries(ch.hooks)) { if (id === '*') { warn("תוספת '*' לא נתמכת בקובץ שנטען מאוחר"); continue; } got.hooks[id] = (got.hooks[id] || []).concat(l); }
+  hooksFor.clear();
+  const more = withChapters({}, { handlers: ch.handlers, hooks: got.hooks });
+  for (const [k, h] of Object.entries(more)) { if (all[k]) warn(`הסוג "${k}" כבר קיים — נשאר הראשון`); else all[k] = h; }
+  CHAPTER_WORLDS.push(...ch.worlds);
 }
 
 // ---------- תפאורה קבועה (WORLD) — missions/index.js קורא ----------

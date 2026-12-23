@@ -63,8 +63,8 @@
         "anim": {"posture": 0.3, "energy": 0.9, "gesture": "lively"}
       }
     },
-    "ss_shimon": {
-      "name": "ר׳ שמעון",
+    "ss_avram": {
+      "name": "ר׳ אברהם",
       "role": "הנוסע האחרון, אבא של אריה",
       "color": "#a8b4a0",
       "voice": "Algieba",
@@ -372,7 +372,7 @@
       ],
       "waiter": {"x": 1250, "z": 1490},
       "stallSay": [{"id": "ss_barn.46", "char": "ss_elazar", "text": "תדפוק על לוח השעונים. אבא דפק על הכול."}],
-      "fixSay": [{"id": "ss_barn.47", "char": "ss_elazar", "text": "עובד. ככה הוא תיקן גם את הטלוויזיה."}],
+      "fixSay": [{"id": "ss_barn.47", "char": "ss_elazar", "text": "עובד. ככה הוא תיקן גם את הרדיו."}],
       "coughs": [{"id": "ss_barn.48", "char": "ss_elazar", "text": "לא את. לא עכשיו."}]
     },
     {
@@ -463,7 +463,7 @@
       "flag": "home",
       "vehicle": "taxi_one",
       "q": "איפה חונה מונית 1?",
-      "hint": "בחר איפה חונה מונית 1, ונהג אליה לשם",
+      "hint": "נהג במונית 1 אל אחת משלוש החניות",
       "say": {
         "kind": "scene",
         "lines": [
@@ -504,9 +504,9 @@
             {"id": "ss_barn.72", "char": "ss_elazar", "text": "בבוקר ביצים, אחר הצהריים מונית. אבא עשה כל אחד מהם בנפרד.", "if": "home=road"},
             {"id": "ss_barn.73", "char": "ss_ovadia", "text": "פנוי? סוף סוף! אני עומד פה ארבעים שנה!", "gesture": "wave", "if": "home=road"},
             {"id": "ss_barn.74", "char": "ss_elazar", "text": "היה פקק.", "if": "home=road"},
-            {"id": "ss_barn.75", "char": "ss_shimon", "text": "זאת היא. ישבתי מאחור, מימין. ירד גשם.", "if": "home=square"},
+            {"id": "ss_barn.75", "char": "ss_avram", "text": "זאת היא. ישבתי מאחור, מימין. ירד גשם.", "if": "home=square"},
             {"id": "ss_barn.76", "char": "ss_elazar", "text": "אתה הנוסע? שכחת אצלנו משהו?", "if": "home=square"},
-            {"id": "ss_barn.77", "char": "ss_shimon", "text": "בדקתי עכשיו. הפעם לא.", "if": "home=square"},
+            {"id": "ss_barn.77", "char": "ss_avram", "text": "בדקתי עכשיו. הפעם לא.", "if": "home=square"},
             {"id": "ss_barn.78", "char": "ss_elazar", "text": "מאתיים תרנגולות יישנו סביב מונית. לך תסביר את זה לווטרינר.", "if": "home=barn"},
             {"id": "ss_barn.79", "char": "ss_arie", "text": "באתי לבדוק משהו. אפשר לשבת רגע מאחור? לא צריך לנסוע.", "if": "home=barn"},
             {"id": "ss_barn.80", "char": "ss_elazar", "text": "שב. המונה סגור.", "if": "home=barn"}
@@ -528,7 +528,7 @@
     {"id": "nopark", "prop": {"kind": "noparking"}, "at": {"x": 1397.2, "z": 1744.7, "h": 0.44}},
     {"id": "arie", "npc": "ss_arie", "at": {"x": 1399.7, "z": 1745.4, "h": 0.44}, "steps": ["s4", "s6"]},
     {"id": "ovadia7", "npc": "ss_ovadia", "at": {"x": 1328.3, "z": 1809.6, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=road"},
-    {"id": "shimon7", "npc": "ss_shimon", "at": {"x": 1980.7, "z": 1746.4, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=square"},
+    {"id": "shimon7", "npc": "ss_avram", "at": {"x": 1980.7, "z": 1746.4, "h": 0.9}, "steps": ["s7", "s7"], "if": "home=square"},
     {"id": "arie7", "npc": "ss_arie", "at": {"x": 1614.3, "z": 268.4, "h": -2.57}, "steps": ["s7", "s7"], "if": "home=barn"},
     {
       "id": "hens",
@@ -576,13 +576,13 @@
     },
     {
       "id": "s_square",
-      "npc": "ss_shimon",
+      "npc": "ss_avram",
       "at": {"x": 1980.5, "z": 1745.4, "h": -1.2},
       "if": ["done", "home=square"],
       "say": [
-        {"id": "ss_barn.89", "char": "ss_shimon", "text": "אני הנוסע ששכח. בא לפה כל יום שלישי, לבדוק שלא שכחתי עוד משהו."},
-        {"id": "ss_barn.90", "char": "ss_shimon", "text": "ילד אחד שאל אותי מה זה מונה. הסברתי לו שעה. ארבע עשרים."},
-        {"id": "ss_barn.91", "char": "ss_shimon", "text": "הבן שלי מתקשר עכשיו כל ערב. שואל איפה השארתי את המפתחות."}
+        {"id": "ss_barn.89", "char": "ss_avram", "text": "אני הנוסע ששכח. בא לפה כל יום שלישי, לבדוק שלא שכחתי עוד משהו."},
+        {"id": "ss_barn.90", "char": "ss_avram", "text": "ילד אחד שאל אותי מה זה מונה. הסברתי לו שעה. ארבע עשרים."},
+        {"id": "ss_barn.91", "char": "ss_avram", "text": "הבן שלי מתקשר עכשיו כל ערב. שואל איפה השארתי את המפתחות."}
       ]
     },
     {
