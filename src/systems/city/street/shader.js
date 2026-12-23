@@ -110,16 +110,24 @@ else if (fKind == 21.0 || fKind == 24.0) {
     base *= 1.0 - 0.34 * smoothstep(vPar.z - 0.7, vPar.z, v);
     base = mix(base, cs, cu);
   }
+  if (fKind == 24.0 && ex < -0.5) {
+    // סמטה מרוצפת (‎-ex = הרוחב): תעלת ניקוז באמצע מאבנים קטנות כהות, ופס אבן צר לאורך הקירות — שהרחוב ייקרא כרחוב ולא כמשטח ריק
+    float fa = fwidth(vFac.y) + 1e-4, cc = abs(vFac.y + ex * 0.5), ea = min(vFac.y, -ex - vFac.y);
+    float ch = 1.0 - smoothstep(0.34 - fa, 0.34 + fa, cc), eb = smoothstep(0.35 - fa, 0.35 + fa, ea) * (1.0 - smoothstep(0.62 - fa, 0.62 + fa, ea));
+    float jn = smoothstep(0.86, 1.0, abs(fract(vFac.x / 0.36) - 0.5) * 2.0) * (1.0 - smoothstep(0.1, 0.4, fwidth(vFac.x)));
+    base = mix(base, vec3(0.33, 0.29, 0.24) * (0.55 + 0.9 * g0.g) * (1.0 - 0.4 * jn), max(ch * 0.8, eb * 0.5));
+    base *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.05 + fa, cc));
+  }
   puddle = smoothstep(0.72, 0.95, g1.a) * 0.7;
 }
 else if (fKind == 22.0) {
   // אבן שפה (הדופן): צבועה לפי ex, מישקים כל מטר, כהה למטה
-  if (ex > 0.5) {
+  if (ex > 0.5 && ex < 2.5) {
     vec3 pc = ex > 1.5 ? vec3(0.05, 0.17, 0.50) : vec3(0.52, 0.05, 0.04);
     base = mix(vec3(0.74, 0.74, 0.71), pc, step(0.5, fract(vFac.x * 0.5))) * mix(0.72, 1.1, g1.a);
   }
   float fx = fwidth(vFac.x) + 1e-4;
-  base *= (0.45 + 1.05 * g0.g) * mix(0.55, 1.0, smoothstep(0.0, 0.13, vFac.y));
+  base *= (0.45 + 1.05 * g0.g) * mix(ex > 2.5 ? 0.8 : 0.55, 1.0, smoothstep(0.0, 0.13, vFac.y));
   base *= 1.0 - 0.45 * smoothstep(1.0 - 0.03 - fx * 2.0, 1.0, abs(fract(vFac.x) - 0.5) * 2.0) * (1.0 - smoothstep(0.1, 0.5, fx));
   rough = 0.8;
 }
@@ -172,7 +180,7 @@ export const GROUND_LAMP = /* glsl */`
 vec3 wetGlow = vec3(0.0);
 if (uNight > 0.004) {
   vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-  vec3 lamp = lampLight(vWPos, lNw) * uNight;
+  vec3 lamp = lampLight(vWPos, lNw) * uNight * (fKind == 22.0 && ex > 2.5 ? 0.4 : 1.0); // גב המדרכה: אבן בהירה ביום, ובלילה לא זוהרת
   // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
   vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.21;
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.5 * uWet) + 0.012 * uWet);
