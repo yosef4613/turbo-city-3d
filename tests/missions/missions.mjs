@@ -471,15 +471,15 @@ if (needBrowser) {
         out.tutorialAlive = !!M.active() && M.active().id === 'm01';
         out.tutorialRepaired = !!pk && (V.get(pk).damage || 0) < 0.1;
         out.m01 = window.__solveMission('m01', { noStart: true }).ok;
-        // m02 (הדרכה): הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05)
-        M.start('m02', { force: true, from: 0 });
+        // הדרכה: הטנדר בנהר ליד המוסך → מחולץ לכביש ומתוקן, בלי כישלון (R5-05). ב-m01 — ב-m02 החדשה אין נהיגה
+        M.start('m01', { force: true, from: 2 });
         T.step(30);
         a = M.active(); g = 0;
         while (a && (a.need || a.intro) && g++ < 30) { if (a.need) board(a); else T.step(30); a = M.active(); }
         const pk2 = P.vehicle();
         if (pk2) { V.teleport(pk2, { x: 1429, z: 2215, heading: 0 }); T.step(60 * 4); }
         const pv2 = pk2 && V.get(pk2);
-        out.rescued = !!M.active() && M.active().id === 'm02' && !!pv2 && !T.api('world').isWater(pv2.x, pv2.z);
+        out.rescued = !!M.active() && M.active().id === 'm01' && !!pv2 && !T.api('world').isWater(pv2.x, pv2.z);
         // "נתפסת" באמצע משימה → נכשלת עם "נסה שוב" (R5-08)
         if (M.active()) M.abort();
         T.step(5);
@@ -501,7 +501,7 @@ if (needBrowser) {
       ok('m04: הושלמה אחרי הניסיון החוזר', r.done);
       ok('m01 (הדרכה): הרכב מתוקן, המשימה לא נכשלת', r.tutorialAlive && r.tutorialRepaired, JSON.stringify([r.tutorialAlive, r.tutorialRepaired]));
       ok('m01 הושלמה', r.m01);
-      ok('m02 (הדרכה): הטנדר שטבע מחולץ לכביש, המשימה ממשיכה', r.rescued);
+      ok('m01 (הדרכה): הטנדר שטבע מחולץ לכביש, המשימה ממשיכה', r.rescued);
       ok('נתפסת באמצע משימה → כישלון "נתפסת"', r.bustedFail);
       ok('ההצעה "לנסות שוב" פגה אחרי ~20 שנ\'', r.retryBefore === 'm04' && r.retryAfter === null, JSON.stringify([r.retryBefore, r.retryAfter]));
       ok('ז: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
@@ -514,8 +514,8 @@ if (needBrowser) {
       const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
       const cases = [
         { id: 'm01', from: 1, char: 'zeev', at: null },
-        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', intro: true },
-        { id: 'm06', from: 1, char: 'shuki', at: { x: 903, z: 1421 } },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo' },
+        { id: 'm06', from: 2, char: 'shuki', at: { x: 903, z: 1421 } },
         { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
       const res = await page.evaluate((cases) => {
@@ -537,7 +537,8 @@ if (needBrowser) {
               inList = Math.max(inList, N.list().length);
               if (g.talking) talking = true;
               if (g.talking) { const pn = P.position(); dist = Math.max(dist, Math.hypot(pn.x - g.x, pn.z - g.z)); } // מיוסף עכשיו — הוא ניגש אליה
-              if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
+              // פונה למי שמדברים איתו: יוסף, או דמות אחרת בסצנה (m07: מנשה ושמואל)
+              if (g.talking) faces = g.state === 'sit' /* יושב בכיסא: רק הראש פונה */ || [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
             }
             const a = M.active();
             if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); T.step(3); } // ניגשים אל הדמות
@@ -571,8 +572,8 @@ if (needBrowser) {
       }, cases);
       ok('npc: המערכת עלתה', res.status === 'ok', res.status);
       for (const r of res.list) {
-        ok(`${r.id}: הדמות נוצרה ופונה ליוסף`, r.seen && r.faces !== false, JSON.stringify([r.seen, r.faces]));
-        ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0 + (r.id === 'm02' ? -99 : 0), JSON.stringify([r.talking, r.convEnded, r.next]));
+        ok(`${r.id}: הדמות נוצרה ופונה למי שמדברים איתו`, r.seen && r.faces !== false, JSON.stringify([r.seen, r.faces]));
+        ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0, JSON.stringify([r.talking, r.convEnded, r.next]));
         ok(`${r.id}: לא יותר משתי דמויות`, r.maxNpcs <= 2, String(r.maxNpcs));
         ok(`${r.id}: נעלמת כשמתרחקים`, r.gone);
         ok(`${r.id}: הדמות נוצרה ליד יוסף, לא בבית רחוק (≤ 30 מ')`, r.dist <= 30, String(r.dist));
