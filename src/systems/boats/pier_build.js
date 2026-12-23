@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { col } from '../city/geo.js';
 import { K } from '../city/materials.js';
 import { FONT } from '../city/brands.js';
+import { LAMP_SODIUM } from '../city/lamps.js';
 import { MOD } from './catalog.js';
 import { PIER, BERTHS, SHOW, FINGERS, FINGER_Y, DESK, FUEL } from './berths.js';
 
@@ -24,9 +25,10 @@ export function buildPier({ env, ctx }) {
   // ---------- סיפון עץ על הבטון, והאצבעות ----------
   const w = env.geo(888, 1050, 'walls');
   // לוחות לרוחב, בשלושה גוונים, עם חריץ כהה ביניהם
-  w.box((PIER.x0 + 921.4) / 2 + 0.25, Y - 0.03, 1050, 921.4 - PIER.x0 - 0.5, 3.64, 0.045, 0, C.woodD, PL);
-  const tone = [col('#c39a6b'), col('#b78c5d'), col('#bd9363'), col('#ae8455')];
-  for (let x = PIER.x0 + 0.6, i = 0; x < 921; x += 0.62, i++) w.box(x + 0.29, Y - 0.02, 1050, 0.58, 3.6, 0.05, 0, tone[(i * 7 + (i >> 2)) % 4], PL);
+  const gd = env.geo(888, 1050, 'ground'), DK = [K.MARK, 0, 3, 0]; // בשכבת הקרקע, כמו פני המזח — אחרת הבטון מנצח אותם מרחוק
+  const tone = [col('#c39a6b'), col('#b78c5d'), col('#bd9363'), col('#ae8455')], ty = Y + 0.03, z0 = 1048.2, z1 = 1051.8;
+  const strip = (a, b, c) => gd.quadAuto([a, ty, z1], [b, ty, z1], [b, ty, z0], [a, ty, z0], c, DK);
+  for (let x = PIER.x0 + 0.6, i = 0; x < 921; x += 0.62, i++) { strip(x, x + 0.58, tone[(i * 7 + (i >> 2)) % 4]); strip(x + 0.58, x + 0.62, C.woodD); }
   for (const f of FINGERS) {
     const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, l = f.z1 - f.z0, out = f.z1 <= PIER.z0 + 0.01 ? f.z0 : f.z1;
     w.box(cx, FINGER_Y - 0.2, cz, f.x1 - f.x0, l, 0.2, 0, C.woodD, PL, { topCol: C.wood, bottom: true });
@@ -107,7 +109,7 @@ export function buildPier({ env, ctx }) {
   // ---------- עמודי תאורה, ספסל וגלגל הצלה ----------
   for (const [x, z] of [[914.6, PIER.z0 + 0.5], ...[5, 8].map((i) => [BERTHS[i].finger.x0 + 0.35, PIER.z0 + 0.95]), [850.5, PIER.z1 - 0.5]]) {
     w.cyl(x, Y, z, 0.07, 0.05, 3.9, 6, C.dark, PL); w.box(x, Y + 3.9, z, 0.4, 0.4, 0.34, 0, C.lamp, LAMP, { bottom: true }); w.box(x, Y + 4.24, z, 0.52, 0.52, 0.07, 0, C.dark, PL, { bottom: true });
-    if (env.spots) env.spots.push([x, z, 11, 0xffe2b0, 0.75]);
+    if (env.spots) env.spots.push([x, z, 11, 0xffe2b0, 0.75, LAMP_SODIUM, Y + 4.05 - env.H(x, z)]);
   }
   { const x = 846.5, z = PIER.z1 - 0.7; w.box(x, Y + 0.42, z, 1.9, 0.5, 0.07, 0, C.wood, PL, { bottom: true }); for (const s of [-0.75, 0.75]) w.box(x + s, Y, z, 0.1, 0.45, 0.42, 0, C.dark, PL); w.box(x, Y + 0.6, z + 0.25, 1.9, 0.06, 0.4, 0, C.wood, PL); }
   void ctx;
