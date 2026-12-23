@@ -93,6 +93,48 @@
      "color": "#1f1915"
     }
    }
+  },
+  "ss_zuri": {
+   "name": "אורי",
+   "role": "הבן של דניאל",
+   "voice": "Leda",
+   "style": "ילד בן שבע, רעב, סקרן",
+   "gameVoice": {
+    "pitch": 292,
+    "range": 7,
+    "rate": 6.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "pattern": "up"
+   },
+   "look": {
+    "height": 1.2,
+    "age": 7,
+    "build": {
+     "width": 0.92,
+     "belly": 0
+    },
+    "skin": "#b9845e",
+    "hair": {
+     "style": "short",
+     "color": "#4a3020"
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#dfe8f2",
+     "main": "#a83b30",
+     "trousers": "#2b3a55"
+    },
+    "accessories": [
+     "kippah",
+     "peyot"
+    ],
+    "anim": {
+     "posture": 0.1,
+     "energy": 0.9,
+     "gesture": "calm"
+    }
+   }
   }
  },
  "police": false,
@@ -101,8 +143,8 @@
    "m06"
   ],
   "at": {
-   "x": 3260,
-   "z": 1470,
+   "x": 3257.9,
+   "z": 1481.5,
    "h": 4.71
   },
   "hours": [
@@ -127,14 +169,8 @@
    },
    {
     "id": "ss_z_parcel.02",
-    "char": "yosef",
-    "text": "איזה שכן?",
-    "note": "בטלפון"
-   },
-   {
-    "id": "ss_z_parcel.03",
     "char": "rivi",
-    "text": "ברחוב השקד יש שלושים. עשרים ותשעה אמרו \"לא אני\". אחד לא פתח, אבל הווילון זז.",
+    "text": "ברחוב השקד יש שלושים. עשרים ותשעה אמרו \"לא אני\". אחד לא פתח, אבל הווילון זז. אדום.",
     "note": "בטלפון"
    }
   ]
@@ -145,8 +181,8 @@
    "type": "take",
    "hint": "הרם את החבילה מהמדרכה",
    "at": {
-    "x": 3260,
-    "z": 1470,
+    "x": 3257.9,
+    "z": 1481.5,
     "h": 4.71,
     "label": "החבילה"
    },
@@ -162,11 +198,11 @@
    "id": "mend",
    "type": "drive_to",
    "onFoot": true,
-   "hint": "מצא את הבית עם הווילון שזז",
+   "hint": "מצא את הבית עם הווילון האדום",
    "at": {
-    "x": 3235.6,
-    "z": 1482.2,
-    "h": 6.282,
+    "x": 3259.8,
+    "z": 1471.6,
+    "h": 1.568,
     "label": "הבית עם הווילון"
    },
    "radius": 2.6
@@ -175,7 +211,7 @@
    "id": "men",
    "type": "talk",
    "foot": true,
-   "hint": "מצא את הבית עם הווילון שזז",
+   "hint": "מצא את הבית עם הווילון האדום",
    "kind": "scene",
    "scene": {
     "cast": [
@@ -193,9 +229,9 @@
      "sec": 2.0
     },
     "at": {
-     "x": 3235.6,
-     "z": 1482.2,
-     "h": 6.282
+     "x": 3259.8,
+     "z": 1471.6,
+     "h": 1.568
     },
     "close": {
      "shot": "wide",
@@ -204,32 +240,32 @@
    },
    "lines": [
     {
-     "id": "ss_z_parcel.04",
+     "id": "ss_z_parcel.03",
      "char": "yosef",
      "text": "ארבעים קילו. \"שולחן גן, שמונה סועדים\". מי ששכח להזמין אורחים, לא שכח להזמין שולחן."
     },
     {
-     "id": "ss_z_parcel.05",
+     "id": "ss_z_parcel.04",
      "char": "ss_zmenahem",
      "text": "זה לא שלי."
     },
     {
-     "id": "ss_z_parcel.06",
+     "id": "ss_z_parcel.05",
      "char": "yosef",
      "text": "עוד לא שאלתי."
     },
     {
-     "id": "ss_z_parcel.07",
+     "id": "ss_z_parcel.06",
      "char": "ss_zmenahem",
      "text": "…זה שלי. אני גר לבד, בחור. אדם לבד שמזמין שולחן לשמונה, השליח מסתכל עליו. אז כתבתי \"השכן\"."
     },
     {
-     "id": "ss_z_parcel.08",
+     "id": "ss_z_parcel.07",
      "char": "yosef",
      "text": "ומי השכן?"
     },
     {
-     "id": "ss_z_parcel.09",
+     "id": "ss_z_parcel.08",
      "char": "ss_zmenahem",
      "text": "זאת בדיוק הבעיה. תשע שנים ברחוב, ואני לא יודע."
     }
@@ -244,21 +280,21 @@
    "options": [
     {
      "id": "yard",
-     "label": "בחצר, עם השער פתוח",
+     "label": "על הדשא, עם השער פתוח",
      "at": {
-      "x": 3229.3,
-      "z": 1480.4,
-      "h": 4.71,
-      "label": "בחצר"
+      "x": 3266.2,
+      "z": 1484.5,
+      "h": 0,
+      "label": "על הדשא"
      },
      "lines": [
       {
-       "id": "ss_z_parcel.10",
+       "id": "ss_z_parcel.09",
        "char": "ss_zmenahem",
-       "text": "בחצר. ומי ייכנס?"
+       "text": "על הדשא שלי. ומי ייכנס?"
       },
       {
-       "id": "ss_z_parcel.11",
+       "id": "ss_z_parcel.10",
        "char": "yosef",
        "text": "מי שיראה שער פתוח. סקרנות זה כוח גדול."
       }
@@ -268,19 +304,19 @@
      "id": "walk",
      "label": "על המדרכה, מול כולם",
      "at": {
-      "x": 3259.3,
-      "z": 1482.5,
+      "x": 3257.8,
+      "z": 1488.8,
       "h": 0,
       "label": "על המדרכה"
      },
      "lines": [
       {
-       "id": "ss_z_parcel.12",
+       "id": "ss_z_parcel.11",
        "char": "ss_zmenahem",
-       "text": "באמצע הרחוב?! מה יגידו?"
+       "text": "על המדרכה?! מה יגידו?"
       },
       {
-       "id": "ss_z_parcel.13",
+       "id": "ss_z_parcel.12",
        "char": "yosef",
        "text": "שלום. זה מה שבדרך כלל אומרים."
       }
@@ -292,12 +328,12 @@
    "id": "buildA",
    "if": "choice=yard",
    "type": "install",
-   "hint": "הרכב את השולחן בחצר",
+   "hint": "הרכב את השולחן על הדשא",
    "at": {
-    "x": 3229.3,
-    "z": 1480.4,
-    "h": 4.71,
-    "label": "החצר של מנחם"
+    "x": 3266.2,
+    "z": 1484.5,
+    "h": 0,
+    "label": "הדשא של מנחם"
    },
    "where": "השולחן",
    "seconds": 6,
@@ -305,38 +341,6 @@
    "pose": "work",
    "helper": [
     "ss_zmenahem"
-   ],
-   "lines": [
-    {
-     "id": "ss_z_parcel.14",
-     "char": "ss_zmenahem",
-     "text": "נשאר בורג."
-    },
-    {
-     "id": "ss_z_parcel.15",
-     "char": "yosef",
-     "text": "תמיד נשאר בורג."
-    },
-    {
-     "id": "ss_z_parcel.16",
-     "char": "ss_zdaniel",
-     "text": "סליחה, השער היה פתוח… זה שלך? גם אני קיבלתי פעם חבילה בלי שם. התביישתי לשאול."
-    },
-    {
-     "id": "ss_z_parcel.17",
-     "char": "ss_zmenahem",
-     "text": "כמה זמן אתה גר פה?"
-    },
-    {
-     "id": "ss_z_parcel.18",
-     "char": "ss_zdaniel",
-     "text": "שמונה שנים. חשבתי שאתה לא אוהב אנשים."
-    },
-    {
-     "id": "ss_z_parcel.19",
-     "char": "ss_zmenahem",
-     "text": "חשבתי אותו דבר. עליך."
-    }
    ],
    "onDone": [
     {
@@ -348,13 +352,102 @@
    "curb": false
   },
   {
+   "id": "guestA",
+   "if": "choice=yard",
+   "type": "talk",
+   "foot": true,
+   "hint": "חכה ליד השולחן",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 3266.2,
+     "z": 1484.7,
+     "h": 4.9
+    },
+    "cast": [
+     {
+      "char": "ss_zmenahem",
+      "to": [
+       1.2,
+       1.1
+      ],
+      "look": "ss_zdaniel"
+     },
+     {
+      "char": "ss_zdaniel",
+      "from": [
+       -1,
+       7
+      ],
+      "to": [
+       -0.5,
+       2.0
+      ],
+      "look": "ss_zmenahem"
+     },
+     {
+      "char": "ss_zuri",
+      "from": [
+       -1.8,
+       7.6
+      ],
+      "to": [
+       -1.4,
+       1.9
+      ],
+      "look": "ss_zmenahem"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.4
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_parcel.13",
+     "char": "ss_zmenahem",
+     "text": "נשאר בורג."
+    },
+    {
+     "id": "ss_z_parcel.14",
+     "char": "yosef",
+     "text": "תמיד נשאר בורג."
+    },
+    {
+     "id": "ss_z_parcel.15",
+     "char": "ss_zdaniel",
+     "text": "סליחה, השער היה פתוח… זה שלך? גם אני קיבלתי פעם חבילה בלי שם. התביישתי לשאול."
+    },
+    {
+     "id": "ss_z_parcel.16",
+     "char": "ss_zuri",
+     "text": "אבא, יש פה עוגה. ויש שמונה מקומות. אנחנו רק שניים. זה חבל."
+    },
+    {
+     "id": "ss_z_parcel.17",
+     "char": "ss_zdaniel",
+     "text": "שמונה שנים אני ממול. חשבתי שאתה לא אוהב אנשים."
+    },
+    {
+     "id": "ss_z_parcel.18",
+     "char": "ss_zmenahem",
+     "text": "חשבתי אותו דבר. עליך."
+    }
+   ]
+  },
+  {
    "id": "buildB",
    "if": "choice=walk",
    "type": "install",
    "hint": "הרכב את השולחן על המדרכה",
    "at": {
-    "x": 3259.3,
-    "z": 1482.5,
+    "x": 3257.8,
+    "z": 1488.8,
     "h": 0,
     "label": "המדרכה ברחוב השקד"
    },
@@ -365,26 +458,96 @@
    "helper": [
     "ss_zmenahem"
    ],
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "built",
+     "value": true
+    }
+   ],
+   "curb": false
+  },
+  {
+   "id": "guestB",
+   "if": "choice=walk",
+   "type": "talk",
+   "foot": true,
+   "hint": "חכה ליד השולחן",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 3257.8,
+     "z": 1488.9,
+     "h": 3.14
+    },
+    "cast": [
+     {
+      "char": "ss_zmenahem",
+      "to": [
+       1.0,
+       0.9
+      ],
+      "look": "ss_zdaniel"
+     },
+     {
+      "char": "ss_zdaniel",
+      "from": [
+       0,
+       7
+      ],
+      "to": [
+       0.3,
+       2.1
+      ],
+      "look": "ss_zmenahem"
+     },
+     {
+      "char": "ss_zuri",
+      "from": [
+       -0.6,
+       7.6
+      ],
+      "to": [
+       -0.7,
+       1.9
+      ],
+      "look": "ss_zmenahem"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 2.4
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 2
+    }
+   },
    "lines": [
     {
-     "id": "ss_z_parcel.20",
+     "id": "ss_z_parcel.19",
      "char": "ss_zmenahem",
      "text": "כולם מסתכלים."
     },
     {
-     "id": "ss_z_parcel.21",
+     "id": "ss_z_parcel.20",
      "char": "yosef",
      "text": "זה הרעיון."
     },
     {
-     "id": "ss_z_parcel.22",
+     "id": "ss_z_parcel.21",
      "char": "ss_zdaniel",
      "text": "מה, מותר לשבת פה? מי מחליט?"
     },
     {
-     "id": "ss_z_parcel.23",
+     "id": "ss_z_parcel.22",
      "char": "ss_zmenahem",
-     "text": "אני… אני מחליט? כן. שב. יש עוגה. יש שמונה כיסאות ועוגה אחת."
+     "text": "אני… אני מחליט? כן. שב. יש שמונה מקומות ועוגה אחת."
+    },
+    {
+     "id": "ss_z_parcel.23",
+     "char": "ss_zuri",
+     "text": "אז שמונה שיבואו, ואני אשמור על העוגה."
     },
     {
      "id": "ss_z_parcel.24",
@@ -396,15 +559,7 @@
      "char": "ss_zmenahem",
      "text": "חשבתי אותו דבר. עליך."
     }
-   ],
-   "onDone": [
-    {
-     "do": "set_flag",
-     "flag": "built",
-     "value": true
-    }
-   ],
-   "curb": false
+   ]
   },
   {
    "id": "end",
@@ -440,42 +595,42 @@
  ],
  "world": [
   {
+   "id": "curtain",
+   "code": "z_curtain",
+   "at": {
+    "x": 3262.72,
+    "z": 1474.9,
+    "h": 4.71
+   },
+   "up": 2.35
+  },
+  {
+   "id": "fence",
+   "prop": {
+    "kind": "yard_fence",
+    "size": [
+     7.4,
+     8.4
+    ]
+   },
+   "at": {
+    "x": 3265.6,
+    "z": 1482.4,
+    "h": 4.71
+   }
+  },
+  {
    "id": "men0",
    "npc": "ss_zmenahem",
    "at": {
-    "x": 3235.6,
-    "z": 1480.6,
-    "h": 3.14
+    "x": 3261.4,
+    "z": 1471.6,
+    "h": 4.71,
+    "label": "הבית עם הווילון"
    },
    "steps": [
     "take",
     "choice"
-   ]
-  },
-  {
-   "id": "danA",
-   "npc": "ss_zdaniel",
-   "at": {
-    "x": 3224.8,
-    "z": 1482.4,
-    "h": 1.2
-   },
-   "steps": [
-    "buildA",
-    "buildA"
-   ]
-  },
-  {
-   "id": "danB",
-   "npc": "ss_zdaniel",
-   "at": {
-    "x": 3257.6,
-    "z": 1484.6,
-    "h": 0.9
-   },
-   "steps": [
-    "buildB",
-    "buildB"
    ]
   },
   {
@@ -484,10 +639,10 @@
     "kind": "garden_table"
    },
    "at": {
-    "x": 3227.2,
-    "z": 1480.9,
+    "x": 3266.2,
+    "z": 1482.4,
     "h": 3.14,
-    "label": "החצר של מנחם"
+    "label": "הדשא של מנחם"
    },
    "solid": [
     2.4,
@@ -505,8 +660,8 @@
     "kind": "garden_table"
    },
    "at": {
-    "x": 3259.3,
-    "z": 1480.2,
+    "x": 3257.75,
+    "z": 1486.5,
     "h": 4.71,
     "label": "המדרכה ברחוב השקד"
    },
@@ -526,10 +681,10 @@
     "kind": "garden_table"
    },
    "at": {
-    "x": 3227.2,
-    "z": 1480.9,
+    "x": 3266.2,
+    "z": 1482.4,
     "h": 3.14,
-    "label": "החצר של מנחם"
+    "label": "הדשא של מנחם"
    },
    "solid": [
     2.4,
@@ -552,9 +707,9 @@
     "fg": "#fff4dc"
    },
    "at": {
-    "x": 3224.4,
-    "z": 1482.7,
-    "h": 3.14
+    "x": 3261.1,
+    "z": 1484.6,
+    "h": 4.71
    },
    "if": [
     "done",
@@ -565,9 +720,9 @@
    "id": "menA",
    "npc": "ss_zmenahem",
    "at": {
-    "x": 3229.4,
-    "z": 1480.6,
-    "h": 3.3
+    "x": 3263.6,
+    "z": 1481.2,
+    "h": 4.71
    },
    "if": [
     "done",
@@ -588,13 +743,49 @@
    ]
   },
   {
+   "id": "danA",
+   "npc": "ss_zdaniel",
+   "pose": "sit",
+   "at": {
+    "x": 3265.7,
+    "z": 1481.62,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=yard"
+   ],
+   "sayR": 3.4,
+   "say": [
+    {
+     "id": "ss_z_parcel.30",
+     "char": "ss_zdaniel",
+     "text": "באתי לחמש דקות. ביום שני."
+    }
+   ]
+  },
+  {
+   "id": "uriA",
+   "npc": "ss_zuri",
+   "pose": "sit",
+   "at": {
+    "x": 3266.7,
+    "z": 1481.62,
+    "h": 3.14
+   },
+   "if": [
+    "done",
+    "choice=yard"
+   ]
+  },
+  {
    "id": "tableB",
    "prop": {
     "kind": "garden_table"
    },
    "at": {
-    "x": 3259.3,
-    "z": 1480.2,
+    "x": 3257.75,
+    "z": 1486.5,
     "h": 4.71,
     "label": "המדרכה ברחוב השקד"
    },
@@ -619,8 +810,8 @@
     "fg": "#ffffff"
    },
    "at": {
-    "x": 3260.4,
-    "z": 1484.2,
+    "x": 3260.6,
+    "z": 1489.4,
     "h": 4.71
    },
    "if": [
@@ -632,9 +823,9 @@
    "id": "menB",
    "npc": "ss_zmenahem",
    "at": {
-    "x": 3260.9,
-    "z": 1477.6,
-    "h": 4.4
+    "x": 3260.3,
+    "z": 1486.9,
+    "h": 4.6
    },
    "if": [
     "done",
@@ -643,15 +834,51 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_z_parcel.30",
+     "id": "ss_z_parcel.31",
      "char": "ss_zmenahem",
      "text": "שב! לא משנה מי אתה. גם אני לא ידעתי מי אתה."
     },
     {
-     "id": "ss_z_parcel.31",
+     "id": "ss_z_parcel.32",
      "char": "ss_zmenahem",
      "text": "נהג אוטובוס עצר פה אתמול. לא תחנה. עוגה."
     }
+   ]
+  },
+  {
+   "id": "danB",
+   "npc": "ss_zdaniel",
+   "pose": "sit",
+   "at": {
+    "x": 3258.55,
+    "z": 1486.0,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=walk"
+   ],
+   "sayR": 3.4,
+   "say": [
+    {
+     "id": "ss_z_parcel.33",
+     "char": "ss_zdaniel",
+     "text": "מי שעובר, יושב. זה כבר חוק ברחוב. לא כתוב. סליחה, כתוב."
+    }
+   ]
+  },
+  {
+   "id": "uriB",
+   "npc": "ss_zuri",
+   "pose": "sit",
+   "at": {
+    "x": 3258.55,
+    "z": 1487.0,
+    "h": 4.71
+   },
+   "if": [
+    "done",
+    "choice=walk"
    ]
   }
  ],

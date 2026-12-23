@@ -29,6 +29,7 @@ export const ROLES = {
   police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },
   works_truck: { types: ['truck'], name: 'משאית עבודות', color: 0xf2a33a }, // m28: "עבודות בגשר, נתיב אחד"
   // סיפורי הצד (sidestories/act_side_b.js)
+  zevulun_truck: { types: ['truck'], name: 'המשאית של זבולון', color: 0x2f5f93 }, // z_truck
   bus5: { types: ['bus'], name: 'האוטובוס של קו 5', color: 0x2f6fb0 },
   gemach_van: { types: ['minivan', 'van'], name: 'הרכב של הגמ"ח', color: 0x5f7f9a },
   yosef_own: { types: ['hatch', 'sedan'], name: 'הרכב הצהוב שלך', color: 0xffc828 }, // גמ"ח הרכבים: יוסף נותן את הרכב שלו, לא את הגרר

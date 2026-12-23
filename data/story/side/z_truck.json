@@ -160,7 +160,7 @@
     {
      "id": "ss_z_truck.05",
      "char": "yosef",
-     "text": "מנוע תקין. שמן תקין. ונורת האזהרה… יורדת עם האצבע."
+     "text": "הוצאתי את לוח השעונים החוצה. מנוע תקין. שמן תקין. ונורת האזהרה… יורדת עם האצבע."
     },
     {
      "id": "ss_z_truck.06",
@@ -296,45 +296,14 @@
     "x": 2214,
     "z": 3243,
     "h": 0,
-    "label": "הקיר של הקפה"
+    "label": "ליד הקפה"
    },
-   "where": "הקיר של הקפה",
+   "where": "ליד הקפה",
    "seconds": 5,
    "label": "מציירים",
    "pose": "work",
    "helper": [
     "ss_zzevulun"
-   ],
-   "lines": [
-    {
-     "id": "ss_z_truck.17",
-     "char": "ss_zzevulun",
-     "text": "העץ שמן מדי. במציאות הוא רזה.",
-     "if": "choice=map"
-    },
-    {
-     "id": "ss_z_truck.18",
-     "char": "yosef",
-     "text": "זה לא עץ, זאת כיכר.",
-     "if": "choice=map"
-    },
-    {
-     "id": "ss_z_truck.19",
-     "char": "ss_zzevulun",
-     "text": "יוּד. צדי. יוּד. אלף. הֵא. …זה כתוב בכל מקום! חשבתי שזה שם של מישהו!",
-     "if": "choice=read"
-    },
-    {
-     "id": "ss_z_truck.20",
-     "char": "yosef",
-     "text": "\"יציאה\".",
-     "if": "choice=read"
-    },
-    {
-     "id": "ss_z_truck.21",
-     "char": "ss_znaftali",
-     "text": "מה אתם עושים לי על הקיר? …יפה. תשאירו."
-    }
    ],
    "onDone": [
     {
@@ -346,6 +315,119 @@
    "curb": false
   },
   {
+   "id": "show",
+   "type": "talk",
+   "foot": true,
+   "hint": "הראה לזבולון את הלוח",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 2215.4,
+     "z": 3244.9,
+     "h": 5.6
+    },
+    "cast": [
+     {
+      "char": "ss_zzevulun",
+      "to": [
+       1.1,
+       1.2
+      ],
+      "look": "yosef"
+     },
+     {
+      "char": "ss_znaftali",
+      "to": [
+       -1.3,
+       1.1
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": {
+      "at": {
+       "x": 2214.75,
+       "y": 8.0,
+       "z": 3243.35
+      },
+      "look": {
+       "x": 2213.4,
+       "y": 7.65,
+       "z": 3241.6
+      },
+      "fov": 60
+     },
+     "sec": 2
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.6
+    }
+   },
+   "lines": [
+    {
+     "id": "ss_z_truck.17",
+     "char": "ss_zzevulun",
+     "text": "העץ שמן מדי. במציאות הוא רזה.",
+     "if": "choice=map",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 2214.75,
+        "y": 8.0,
+        "z": 3243.35
+       },
+       "look": {
+        "x": 2213.4,
+        "y": 7.65,
+        "z": 3241.6
+       },
+       "fov": 60
+      }
+     }
+    },
+    {
+     "id": "ss_z_truck.18",
+     "char": "yosef",
+     "text": "זה לא עץ, זאת כיכר.",
+     "if": "choice=map"
+    },
+    {
+     "id": "ss_z_truck.19",
+     "char": "ss_zzevulun",
+     "text": "יוּד. צדי. יוּד. אלף. הֵא. …זה כתוב בכל מקום! חשבתי שזה שם של מישהו!",
+     "if": "choice=read",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 2214.75,
+        "y": 8.0,
+        "z": 3243.35
+       },
+       "look": {
+        "x": 2213.4,
+        "y": 7.65,
+        "z": 3241.6
+       },
+       "fov": 60
+      }
+     }
+    },
+    {
+     "id": "ss_z_truck.20",
+     "char": "yosef",
+     "text": "\"יציאה\".",
+     "if": "choice=read"
+    },
+    {
+     "id": "ss_z_truck.21",
+     "char": "ss_znaftali",
+     "text": "מה אתם שמים לי ליד הקיר? …יפה. תשאירו."
+    }
+   ]
+  },
+  {
    "id": "ready",
    "type": "drive_to",
    "hint": "היכנס לרכב, מאחורי המשאית",
@@ -354,7 +436,7 @@
     "z": 3258,
     "label": "מאחורי המשאית"
    },
-   "radius": 14,
+   "radius": 22,
    "needVehicle": true
   },
   {
@@ -362,7 +444,7 @@
    "type": "follow",
    "hint": "סע אחרי זבולון עד הנמל",
    "target": {
-    "car": "works_truck",
+    "car": "zevulun_truck",
     "route": [
      {
       "x": 2196,
@@ -501,7 +583,7 @@
     {
      "id": "ss_z_truck.32",
      "char": "mordechai",
-     "text": "מקפה נהגים מוסרים: על הקיר יש מפה בלי אף מילה. שלושה נהגים כבר הודו שהם מעדיפים ככה.",
+     "text": "מקפה נהגים מוסרים: ליד הדלת עומדת מפה בלי אף מילה. שלושה נהגים כבר הודו שהם מעדיפים ככה.",
      "note": "בשידור"
     }
    ],
@@ -546,7 +628,7 @@
    },
    "steps": [
     "dash",
-    "board"
+    "show"
    ]
   },
   {
@@ -559,7 +641,7 @@
    },
    "steps": [
     "dash",
-    "board"
+    "show"
    ]
   },
   {
@@ -573,10 +655,13 @@
     "h": 2.3
    },
    "steps": [
-    "go",
+    "board",
     "end"
    ],
-   "if": "choice=map"
+   "if": [
+    "choice=map",
+    "board"
+   ]
   },
   {
    "id": "mapA",
@@ -614,10 +699,13 @@
     "h": 2.3
    },
    "steps": [
-    "go",
+    "board",
     "end"
    ],
-   "if": "choice=read"
+   "if": [
+    "choice=read",
+    "board"
+   ]
   },
   {
    "id": "signB",

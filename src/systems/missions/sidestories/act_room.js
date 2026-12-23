@@ -22,6 +22,9 @@ import { roomsOf, gate, ring, hold, letGo, cut, wanted } from '../actions/ch1_ro
 import { makeProp } from '../actions/props.js';
 
 const LIVE = { R: null, people: new Map(), props: new Map(), spot: new Map() }; // מה שהסיפור שם בחדר בביקור הזה
+// film: 'שם' בפעולה — רגע מצולם בקוד של הסיפור (act_*.js): registerFilm(שם, ({E, R, people, a, done}) => …); בלי פנים — מדלגים ישר לשורות
+const FILMS = new Map();
+export const registerFilm = (name, fn) => FILMS.set(name, fn);
 const P3 = (a) => ({ x: a[0], z: a[1], yaw: a[2] || 0 });
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const storeyOf = (R, o) => { if (o.storey != null) return o.storey; const r = o.room && R.B && R.plan && R.plan.roomOf ? R.plan.roomOf.get(o.room) : null; return r ? r.storey.i : 0; };
@@ -102,6 +105,7 @@ function run(M, s, st, E, i) {
   const talk = () => { if (!st.gone) speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
   // מי שהולך (go) — קודם מגיע, ואז מדברים (עד 6 שנ')
   const after = () => { if (st.gone) return; effects(M, s, st, E, a); if (st.R && a.go && a.goWait !== false) { hold(E, st.R); st.come = { who: list(a.go).map((g) => g.char), t: 0, then: talk }; } else talk(); };
+  if (a.film && R && FILMS.has(a.film)) { hold(E, R); FILMS.get(a.film)({ E, M, s, st, a, R, people: LIVE.people, live: () => !st.gone && st.R === R, done: () => { if (!st.gone && st.R === R) after(); } }); return; }
   if (a.sec && R) {
     hold(E, R);
     if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: null });
