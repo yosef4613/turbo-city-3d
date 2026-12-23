@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import {
   REAL, D, clamp, lerp, smooth, fwdX, fwdZ, headingOf, wrap, KEY, rel, gy, P, V, N, quiet, sfx, lock, cine, dip,
-  createCam, shotOf, Boxes, plate, txt, disposeTree, world, walk, scene, lane, along, createConvoy, createCrowd,
+  createCam, shotOf, Boxes, disposeTree, world, scene, lane, along, createConvoy,
 } from './ch7_kit.js';
-import { site, spot, floorY, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
+import { site, spot, floorY, setTod, tod, route, wayOut, atSite, cargoOf, ensureCargo, loader, leadTruck, W_drop, rideAlong, SETS, link } from './ch7_garage.js';
 
 const runs = (p) => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; };
 const left = (E, a, b) => { const r = route(E, a, b); return runs(r)[r.length - 1]; };
@@ -240,31 +240,41 @@ const g_parade = {
 
 // ==================== g_finale: התצפית ====================
 const CREDITS = (() => { try { return import.meta.glob('./ch56_credits.js'); } catch { return {}; } })();
+// הגג של המטה בערב: יוסף וזאב מול העיר, ואז המצלמה ממריאה מעליהם אל העיר, אורות הצי והמגדלור הדולק. יוסף "האמיתי" והמשאית מחכים בכניסה למגדל
 const g_finale = {
   wantsInteract: () => false,
   enter(M, s, st, E) {
-    const W = (st.W = world(M, E)); st.at = spot(E, s.at); st.phase = 'arrive'; st.t = 0; st.cam = createCam(E); lock(E, true); cine(true); dip(E, true, 200); const r = spot(E, s.park); st.park = r;
-    const v = W.mem.truck && V(E).get(W.mem.truck), old = E.pos().vid; if (old) quiet(() => P(E).exit()); if (!v) W.mem.truck = W.car('truck', { x: r.x, z: r.z, heading: r.h }); else V(E).teleport(W.mem.truck, { x: r.x, z: r.z, heading: r.h }); quiet(() => V(E).setLights(W.mem.truck, true)); if (s.hour) setTod(E, s.hour);
+    const W = (st.W = world(M, E)), f = site(E, 5); st.phase = 'arrive'; st.t = 0; st.cam = createCam(E); lock(E, true); cine(true); dip(E, true, 200); if (s.hour) setTod(E, s.hour); hideParked(W, E);
+    const G = quiet(() => E.api('growth').site()) || {}, top = (Number.isFinite(G.towerTop) ? G.towerTop : floorY(E, f, 18, -42, 58, -18) + 32) + 0.02, a = rel(f, 21.6, -19.6); st.at = { x: a.x, z: a.z, h: f.h - 0.72, y: top };
+    if (E.pos().vid) quiet(() => P(E).exit()); const v = W.mem.truck && V(E).get(W.mem.truck), q = atSite(f, 27, -9.5, Math.PI / 2); if (!v) W.mem.truck = W.car('truck', q); else V(E).teleport(W.mem.truck, q); quiet(() => V(E).setLights(W.mem.truck, true));
+    const d = rel(f, 36, -12.5); quiet(() => P(E).teleport(d.x, d.z, f.h)); st.yo = { x: a.x, y: top, z: a.z, heading: st.at.h, speed: 0 }; quiet(() => P(E).puppet(st.yo)); const z = rel(st.at, 1.35, 0.1); W.npc('zeev', { x: z.x, z: z.z, y: top, h: st.at.h - 0.12 }); st.z = z;
+    // מעקה בקצה הגג
+    const g = new THREE.Group(), b = new Boxes(); g.position.set(f.x, top, f.z); g.rotation.y = -f.h; b.add(40, 0.07, 0.07, 38, 1.02, 18.25, '#c9ced2').add(40, 0.05, 0.05, 38, 0.55, 18.25, '#c9ced2').add(0.07, 0.07, 23.6, 18.2, 1.02, 30, '#c9ced2').add(0.05, 0.05, 23.6, 18.2, 0.55, 30, '#c9ced2'); for (let i = 0; i <= 16; i++) b.add(0.06, 1.05, 0.06, 18.2 + i * 2.48, 0, 18.25, '#9aa4ab'); for (let i = 1; i <= 9; i++) b.add(0.06, 1.05, 0.06, 18.2, 0, 18.25 + i * 2.6, '#9aa4ab'); g.add(b.mesh()); g.userData.at = { x: a.x, z: a.z }; W.root.add(g); st.rail = g;
   },
   lights(st, E, s) {
     // אורות הצי בעיר: נקודות צהובות שזזות על הכבישים (ציור אחד)
     const W = st.W, n = 26, pos = new Float32Array(n * 3), paths = []; for (let i = 0; i < n; i++) { const c = s.city[i % s.city.length], a = { x: c[0] + ((i * 137) % 340) - 170, z: c[1] + ((i * 211) % 340) - 170 }, b = { x: c[0] - ((i * 97) % 500) + 250, z: c[1] + ((i * 61) % 500) - 250 }, r = route(E, a, b), p = r.map((q) => [q[0], q[1], (E.api('world').heightAt(q[0], q[1]) || 0) + 3]); paths.push([r, runs(r), (i * 53) % 100, p]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.PointsMaterial({ color: 0xffc933, size: 5.5, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }), o = new THREE.Points(g, m); o.frustumCulled = false; o.userData.own = [g, m]; W.root.add(o); let t = 0;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.PointsMaterial({ color: 0xffc933, size: 8, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }), o = new THREE.Points(g, m); o.frustumCulled = false; o.userData.own = [g, m]; W.root.add(o); let t = 0;
     const f = (dt) => { t += dt; for (let i = 0; i < n; i++) { const [r, R, o0] = paths[i], L = R[R.length - 1] || 1, q = along(r, R, (o0 + t * 11) % L); pos[i * 3] = q.x; pos[i * 3 + 1] = (E.api('world').heightAt(q.x, q.z) || 0) + 4; pos[i * 3 + 2] = q.z; } g.attributes.position.needsUpdate = true; }; f(0); st.lf = W.frame(f); st.lo = o;
   },
   tick(M, s, st, E, dt) {
-    st.t += dt; st.cam.tick(dt); if (st.phase === 'arrive') { if (st.t < 0.6) return null; g_finale.lights(st, E, s); st.phase = 'talk'; st.t = 0; st.sc = scene(M, E, st.W, { ...sceneSpec(E, s), at: st.at }, s.lines); st.sc.start(); dip(E, false, 700); E.stepChanged(M); return null; }
-    if (st.phase === 'talk') { if (!st.sc.tick(dt)) return null; st.sc.cam.end(); st.phase = 'end'; st.t = 0; st.ci = -1; lock(E, true); cine(true); E.stepChanged(M); if (s.outro) E.say(M, s.outro); }
+    st.t += dt; st.cam.tick(dt); if (!st.off) quiet(() => P(E).puppet(st.yo)); const n = N(E), S = (c) => shotOf(E, st.at, c);
+    if (st.phase === 'arrive') { if (st.t < 0.8) return null; g_finale.lights(st, E, s); st.phase = 'talk'; st.t = 0; st.i = -1; st.cam.go(S([2.3, 2.2, -5.2, 0.5, 1.25, 7, 52]), S([1.7, 1.95, -3.7, 0.6, 1.35, 7, 50]), 5); dip(E, false, 800); E.stepChanged(M); return null; }
+    if (st.phase === 'talk') {
+      if (st.i < 0 && st.t > 4.2) { st.i = 0; st.said = false; st.cam.go(S([2.9, 1.62, 2.3, 0.75, 1.42, 0.05, 40]), S([2.6, 1.6, 2.0, 0.75, 1.44, 0.05, 36]), 6); if (n) { n.lookAt('zeev', st.at.x, st.at.y + 1.6, st.at.z); n.talk('zeev', true); } E.say(M, { kind: 'scene', lines: s.lines }, () => { st.said = true; if (n) n.talk('zeev', false); }); st.ts = st.t; }
+      if (!st.said || st.t < st.ts + 3.2) return null; if (st.tb == null) { st.tb = st.t; if (n) { const q = rel(st.at, 0, 60); n.lookAt('zeev', q.x, st.at.y, q.z); } } if (st.t < st.tb + 0.9) return null;
+      // ממריאים: מאחוריהם, מעל הראשים, ואל העיר
+      st.phase = 'end'; st.t = 0; const A = S([1.5, 2.0, -4.4, 0.5, 1.4, 7, 52]), F0 = s.flight[0], k0 = (x, y, z, k) => (1 - k) * (1 - k) * x + 2 * k * (1 - k) * y + k * k * z, m = rel(st.at, 0, 45); st.T0 = F0.sec; st.cam.track((t) => { const k = smooth(t / F0.sec), kl = smooth(t / (F0.sec * 0.75)); return { x: k0(A.x, m.x, F0.b[0], k), y: k0(A.y, st.at.y + 58, F0.b[1], k), z: k0(A.z, m.z, F0.b[2], k), lx: lerp(A.lx, F0.b[3], kl), ly: lerp(A.ly, F0.b[4], kl), lz: lerp(A.lz, F0.b[5], kl), fov: 52 }; }); st.ci = 0; E.stepChanged(M); if (s.outro) E.say(M, s.outro); return null;
+    }
     if (st.phase === 'end') {
-      // מעוף: העיר עם אורות הצי, ואז המגדלור
-      let a = 0, k = 0; const F = s.flight; while (k < F.length - 1 && st.t > a + F[k].sec) { a += F[k].sec; k++; } if (k !== st.ci) { st.ci = k; const q = F[k], S = (c) => ({ x: c[0], y: c[1], z: c[2], lx: c[3], ly: c[4], lz: c[5], fov: q.fov || 50 }); st.cam.go(S(q.a), S(q.b), q.sec); }
+      let a = 0, k = 0; const F = s.flight; while (k < F.length - 1 && st.t > a + F[k].sec) { a += F[k].sec; k++; } if (k !== st.ci) { st.ci = k; const q = F[k], C = (c) => ({ x: c[0], y: c[1], z: c[2], lx: c[3], ly: c[4], lz: c[5], fov: q.fov || 50 }); st.cam.go(C(q.a), C(q.b), q.sec); }
       const T = F.reduce((x, q) => x + q.sec, 0); if (st.t < T || (E.busy(M) && st.t < T + 22)) return null;
       st.phase = 'fin'; st.t = 0; const load = Object.values(CREDITS)[0]; if (!load) return 'done'; st.wait = true; load().then((m) => { if (m && m.playCredits) m.playCredits(E, { onDone: () => { st.wait = false; } }); else st.wait = false; }).catch(() => { st.wait = false; }); return null;
     }
     return st.phase === 'fin' && (!st.wait || st.t > 240) ? 'done' : null;
   },
   target: () => null, objective: (M, s) => s.objective,
-  exit(M, s, st, E) { if (st.sc) st.sc.stop(); st.cam.end(); if (st.lf) st.lf(); if (st.lo) disposeTree(st.lo); cine(false); lock(E, false); dip(E, false, 500); },
+  exit(M, s, st, E) { st.off = true; quiet(() => P(E).puppet(null)); st.W.gone('zeev'); if (st.rail) disposeTree(st.rail); st.cam.end(); if (st.lf) st.lf(); if (st.lo) disposeTree(st.lo); cine(false); lock(E, false); dip(E, false, 500); },
 };
 link({ rows, gate });
 export const HANDLERS = { g_tow, g_convoy, g_gate, g_parade, g_finale };

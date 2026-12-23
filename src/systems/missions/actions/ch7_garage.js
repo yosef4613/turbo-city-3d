@@ -101,7 +101,7 @@ export const grow = {
     const paidNow = !st.had && S.building;
     if (st.had && S.price > 0 && !flag(E, 'growth_story_' + n)) { flag(E, 'growth_story_' + n, true); E.api('economy').add(S.price, 'mission:' + M.id + ':refund'); st.note = S.price; } else if (paidNow) st.note = S.price;
     const y0 = floorY(E, f, ...o.box), cam = (st.cam = createCam(E)), h0 = s.hours ? s.hours[0] : tod(E), h1 = s.hours ? s.hours[1] : h0;
-    let T = 0; const total = st.had ? 3 : 10.5; let film = null, root = null, fr = null;
+    let T = 0; let film = null, root = null, fr = null;
     const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k))); };
     const say = () => { if (st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); if (s.done) E.notify(s.done, { kind: 'ok', urgent: true, ms: 4000 }); };
     const setK = (k) => { root = growthRoot(E); if (!root || o.tower) return; root.scale.y = k; root.position.y = y0 * (1 - k); };
@@ -111,20 +111,23 @@ export const grow = {
     const ready = (b) => { const i = quiet(() => G.site()); return !!(i && (b ? i.build === n : i.stage >= n && !i.build)); };
     lock(E, true); cine(true); dip(E, true, 250);
     const beats = [{ min: 0.35, start() { if (E.pos().vid) quiet(() => V(E).setControls(E.pos().vid, { brake: 1, handbrake: 1 })); } }];
+    const still = shotOf(E, { ...f, y: y0 }, o.C[1]); // אותה זווית לפני הבנייה ואחריה
     if (!st.had) beats.push(
-      { min: 0.3, max: 6, until: () => ready(true), start() { sun(0); quiet(() => G.story(n, 0.12)); st.rig = rig(E, f, o, y0); W.root.add(st.rig.root); if (o.tower) { film = towerFilm(E, f, y0); film.set(0); W.root.add(film.g); } fr = W.frame((dt) => { if (st.rig) st.rig.frame(dt); }); move(o.A, 3.6); }, end() { dip(E, false, 350); } },
-      { min: 3.3, start() { sfx(E, 'clank', 0.6); }, tick(dt, t) { sun(t / 3.3 * 0.34); if (film) film.set(t / 3.3 * 0.4); if ((T += dt) > 0.75) { T = 0; sfx(E, 'clank', 0.35); } } },
+      { min: 2.3, start() { sun(0); cam.hold(still); dip(E, false, 350); } },
       { min: 0.25, start() { dip(E, true, 160); } },
-      { min: 3, start() { quiet(() => G.story(n, 0.62)); move(o.B, 3.2); dip(E, false, 220); }, tick(dt, t) { sun(0.34 + t / 3 * 0.3); if (film) film.set(0.4 + t / 3 * 0.6); if ((T += dt) > 0.6) { T = 0; sfx(E, 'clank', 0.35); } } },
+      { min: 0.3, max: 6, until: () => ready(true), start() { sun(0); quiet(() => G.story(n, 0.12)); st.rig = rig(E, f, o, y0); W.root.add(st.rig.root); if (o.tower) { film = towerFilm(E, f, y0); film.set(0); W.root.add(film.g); } fr = W.frame((dt) => { if (st.rig) st.rig.frame(dt); }); move(o.A, 3.0); }, end() { dip(E, false, 220); } },
+      { min: 2.7, start() { sfx(E, 'clank', 0.6); }, tick(dt, t) { sun(t / 2.7 * 0.34); if (film) film.set(t / 2.7 * 0.4); if ((T += dt) > 0.75) { T = 0; sfx(E, 'clank', 0.35); } } },
+      { min: 0.25, start() { dip(E, true, 160); } },
+      { min: 2.6, start() { quiet(() => G.story(n, 0.62)); move(o.B, 2.8); dip(E, false, 220); }, tick(dt, t) { sun(0.34 + t / 2.6 * 0.3); if (film) film.set(0.4 + t / 2.6 * 0.6); if ((T += dt) > 0.6) { T = 0; sfx(E, 'clank', 0.35); } } },
       { min: 0.25, start() { dip(E, true, 160); } });
     beats.push(
-      { min: 0.2, max: 6, until: () => ready(false), start() { st.open(); move(o.C, st.had ? 4 : 6); if (!st.had) setK(0.03); else sun(1); if (o.tower && film) film.set(1); }, end() { dip(E, false, 260); sfx(E, 'whoosh', 0.5); if (W.mem.siteSign) { disposeTree(W.mem.siteSign); W.mem.siteSign = null; } } },
-      { min: st.had ? 2.8 : 5.2, start() { if (n === 2) st.neon = neon(E, f, y0); }, tick(dt, t) {
+      { min: 0.2, max: 6, until: () => ready(false), start() { st.open(); move(o.C, 3); if (!st.had) setK(0.03); else sun(1); if (o.tower && film) film.set(1); }, end() { dip(E, false, 260); sfx(E, 'whoosh', 0.5); if (W.mem.siteSign) { disposeTree(W.mem.siteSign); W.mem.siteSign = null; } } },
+      { min: st.had ? 3.4 : 5.6, start() { if (n === 2) st.neon = neon(E, f, y0); }, tick(dt, t) {
         if (!st.had) { const k = smooth(t / 2.3); setK(Math.max(0.03, k)); if (st.rig) st.rig.sink = smooth((t - 1.9) / 1.5); sun(0.64 + t / 4.6 * 0.36); if (film && t > 0.1) { film.dispose(); film = null; } }
         if (st.neon) st.neon.tick(t - (st.had ? 0.4 : 2.9)); if (st.heli) st.heli(t); }, end() { say(); } },
       { min: 0.3, start() { dip(E, true, 250); } });
     if (o.tower && !st.had) st.heli = heli(E, W, f, y0);
-    st.seq = createSeq(beats); void total;
+    st.seq = createSeq(beats);
   },
   tick(M, s, st, E, dt) { if (st.skip) return 'done'; st.cam.tick(dt); return st.seq.tick(dt) ? 'done' : null; },
   interact(M, s, st) { st.skip = true; return true; },
