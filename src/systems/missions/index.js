@@ -4,6 +4,8 @@
 // "הצוות מדבר" (ריבי, שמואל, שוקי, חני, אסתי ומלכי בין המשימות) — crew_chatter.js עם data/story/crew_chatter.json.
 // מקשים: G — התחלת משימה ליד נקודת ההתחלה / מענה לשיחה / "נסה שוב" / דילוג על המתנה · F — פעולה במשימה, דילוג על שורה (E — כניסה/יציאה מרכב, כמו במשחק הקודם).
 // (G עוד לא במפת המקשים של הליבה — מאזינים לו כאן, וגם לפעולה הווירטואלית 'mission' של __TC3D.input.)
+// תפאורה קבועה של פרק: קובץ actions/ch<N>*.js מייצא WORLD = { init(ctx), tick(dt), dispose() } (הכול רשות) — tick כל חצי שנייה, גם בלי משימה.
+// הבנייה — עם createSpot של actions/world_spot.js: מתחת ל-400 מ', בחלקים בזמן פנוי, עם ההתנגשות; מעל 600 מ' הכול משתחרר.
 import { loadStory } from './story.js';
 import { createEngine } from './engine.js';
 import { setTaxiInput } from './jobs/taxi.js';
@@ -15,8 +17,31 @@ import { createBuyHint } from './buy_hint.js';
 const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activity:stunt', 'vehicle:landed', 'vehicle:collision', 'vehicle:destroyed',
   'garage:upgraded', 'garage:vehicle', 'money:changed', 'clock:phase', 'weather:changed', 'settings:changed', 'police:escaped'];
 
+let CH = {};
+try { CH = import.meta.glob('./actions/ch[0-9]*.js', { eager: true }); } catch { CH = {}; } // Node: אין glob
+
+// קובץ שנכשל נכבה לבד (אזהרה אחת), והשאר ממשיכים
+function createChapterWorld(ctx) {
+  let list = Object.entries(CH).filter(([, m]) => m.WORLD).map(([file, m]) => ({ file, w: m.WORLD }));
+  let acc = 0;
+  const drop = (x) => { try { if (x.w.dispose) x.w.dispose(); } catch { /* כבר דווח */ } };
+  const run = (fn, arg) => {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const x = list[i];
+      if (!x.w[fn]) continue;
+      try { x.w[fn](arg); } catch (err) { list.splice(i, 1); ctx.warn('תפאורת הפרק נכבתה: ' + x.file, err && err.message); drop(x); }
+    }
+  };
+  run('init', ctx);
+  return {
+    update(dt) { if (!list.length || (acc += dt) < 0.5) return; const step = acc; acc = 0; run('tick', step); },
+    dispose() { for (const x of list) drop(x); list = []; },
+  };
+}
+
 export default function create() {
   let ctx = null;
+  let chWorld = null; // WORLD של קובצי הפרקים
   let eng = null;
   let marks = null;
   let gKey = false;
@@ -81,6 +106,7 @@ export default function create() {
       // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
       if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
       if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
+      chWorld = createChapterWorld(ctx);
     },
     update(dt) {
       if (!eng) return;
@@ -88,6 +114,7 @@ export default function create() {
       gKey = false;
       eng.update(dt, g);
       if (hint) hint.update(dt);
+      if (chWorld) chWorld.update(dt);
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
@@ -109,6 +136,7 @@ export default function create() {
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
+      if (chWorld) chWorld.dispose();
       if (marks) {
         if (addedTo) addedTo.remove(marks.root);
         marks.dispose();
