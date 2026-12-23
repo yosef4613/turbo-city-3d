@@ -266,13 +266,19 @@ export function createRescue({ exitNow }) {
   }
   // יוסף במים והולך אל קיר של רציף (המרינה: 2.2 מ' מעל המים) — עולה עליו. קודם: ברצועה הרדודה שצמודה לקיר (עד 45 ס"מ)
   // זה לא נחשב "במים", העומק חסם מצד אחד והקיר מהצד השני, ולא הייתה שום דרך החוצה (m20, ליד "הדולפין")
+  // נחסמו (כמעט לא זזים) — גם קיר שבצד נחשב: הולכים אל היעד לאורך הרציף, והעומק עוצר
+  const CLIMB_SIDES = [0, 0.7, -0.7, 1.35, -1.35];
   function climbQuay(p) {
-    const W = A('world'), lv = W.waterLevel() || 0, sx = Math.sin(p.heading), cz = -Math.cos(p.heading);
-    for (let d = 0.7; d <= 1.35; d += 0.3) {
-      const x = p.x + sx * d, z = p.z + cz * d, g = W.raycastGround(x, z);
-      if (!(g > lv + 0.6 && g - p.y > 0.9 && g - p.y < 3.2)) continue;
-      const tx = x + sx * 0.6, tz = z + cz * 0.6, tg = W.raycastGround(tx, tz);
-      if (Math.abs(tg - g) < 0.5 && !inBuilding(tx, tg, tz, -0.3)) return { x: tx, z: tz };
+    const W = A('world'), lv = W.waterLevel() || 0;
+    for (const a of CLIMB_SIDES) {
+      if (a && Math.abs(p.speed || 0) > 0.4) break;
+      const sx = Math.sin(p.heading + a), cz = -Math.cos(p.heading + a);
+      for (let d = 0.7; d <= 1.35; d += 0.3) {
+        const x = p.x + sx * d, z = p.z + cz * d, g = W.raycastGround(x, z);
+        if (!(g > lv + 0.6 && g - p.y > 0.9 && g - p.y < 3.2)) continue;
+        const tx = x + sx * 0.6, tz = z + cz * 0.6, tg = W.raycastGround(tx, tz);
+        if (Math.abs(tg - g) < 0.5 && !inBuilding(tx, tg, tz, -0.3)) return { x: tx, z: tz };
+      }
     }
     return null;
   }
