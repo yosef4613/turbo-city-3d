@@ -11,6 +11,7 @@ import { K, U } from '../materials.js';
 import { normRing, wall, flatPoly } from '../buildings.js';
 import { FONT } from '../brands.js';
 import { EXTRA, twinCenters, starPlan } from './layout.js';
+import { buildSailHotel } from '../rooms/hotel_exterior.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 function upQuad(g, a, b, c, d, colr, par) {
@@ -235,96 +236,17 @@ export function buildExtras({ world, env, ctx, safe }) {
     return true;
   });
 
-  // ---------- מלון המפרש ----------
+  // ---------- מלון המפרש (r4-inside-towers: city/rooms/hotel_*.js — חוץ, לובי, גשר ואי) ----------
   safe('sail', () => {
     if (!(world.poi || []).some((p) => p.id === 'sail_hotel')) return null; // רק כשהנתונים כוללים את שלב 2
-    const S = EXTRA.sail, [cx, cz] = S.C;
-    const g = env.geo(cx, cz, 'walls');
-    const yI = 1.8; // פני האי
-    // האי: טבעת אבן וחול, חומה נמוכה
-    g.cyl(cx, -3, cz, S.islandR + 2, S.islandR, yI + 3, 40, col('#D8CBAE'), [K.STONE, 0, 3, 0], { topCol: col('#E6D9BB'), topPar: [K.PAVERS, 0, 3, 0] });
-    g.cyl(cx, yI, cz, S.islandR, S.islandR, 0.9, 40, col('#EEE6D4'), [K.PLAIN, 0, 3, 0], { noTop: true });
-    // המבנה: בכל גובה — קודקוד (מערב, אל הים), שתי כנפיים, והמפרש בצד החוף (מזרח)
-    const n = 16, H = S.H;
-    const lv = [];
-    for (let k = 0; k <= n; k++) {
-      const t = k / n, y = yI + 0.05 + t * (H - 6);
-      const ax = cx - 16 + 5 * t * t, Lx = 40 * (1 - Math.pow(t, 1.7)) + 5, Wz = 30 * (1 - Math.pow(t, 2.2)) + 3;
-      lv.push({ y, A: [ax, cz], Bp: [ax + Lx, cz + Wz / 2], Bm: [ax + Lx, cz - Wz / 2], bulge: Wz * 0.3 });
-    }
-    const glassW = col('#B8CCD8'), white = col('#F3F3F0');
-    for (let k = 0; k < n; k++) {
-      const a = lv[k], b = lv[k + 1];
-      // שתי הכנפיים (זכוכית במסגרת לבנה)
-      for (const [p, q] of [[[a.A, a.Bp], [b.A, b.Bp]], [[a.Bm, a.A], [b.Bm, b.A]]]) {
-        const P0 = [p[0][0], a.y, p[0][1]], P1 = [p[1][0], a.y, p[1][1]], Q1 = [q[1][0], b.y, q[1][1]], Q0 = [q[0][0], b.y, q[0][1]];
-        outQuad(g, P0, P1, Q1, Q0, glassW, [K.CURTAIN, 7501, 4.0, 1], cx + 2, cz);
-      }
-      // שלד חיצוני: קורה לבנה לאורך הקצה האחורי של כל כנף
-      for (const key of ['Bp', 'Bm']) g.beam(a[key][0], a.y, a[key][1] + (key === 'Bp' ? 0.8 : -0.8), b[key][0], b.y, b[key][1] + (key === 'Bp' ? 0.8 : -0.8), 1.4, white, [K.PLAIN, 0, 3, 0]);
-    }
-    // התורן מעל הקודקוד וקשת לבנה
-    const top = lv[n];
-    for (let k = 0; k < n; k++) g.beam(lv[k].A[0] - 1.2, lv[k].y, cz, lv[k + 1].A[0] - 1.2, lv[k + 1].y, cz, 2.2, white, [K.PLAIN, 0, 3, 0]);
-    g.beam(top.A[0] - 1.2, top.y, cz, top.A[0] + 2, top.y + 26, cz, 1.2, white, [K.PLAIN, 0, 3, 0]);
-    g.box(top.A[0] + 2, top.y + 26, cz, 0.6, 0.6, 0.6, 0, col('#ff3020'), [K.LAMP, 0, 3, 0]);
-    // הגג
-    const roof = normRing([top.A, top.Bp, top.Bm]);
-    flatPoly(g, roof, top.y, col('#E9E9E6'), [K.ROOF, 0, 3, 0]);
-    // מנחת המסוקים — עיגול שבולט אל הים בגובה 0.82
-    const kH = Math.round(n * 0.82), yh = lv[kH].y, hx = lv[kH].A[0] - 13;
-    g.cyl(hx, yh - 0.8, cz, 11, 11, 0.8, 24, col('#3E4A45'), [K.PLAIN, 0, 3, 0], { topCol: col('#2F6B4F') });
-    g.cyl(hx, yh + 0.01, cz, 9.5, 9.5, 0.06, 24, col('#F4F4F2'), [K.PLAIN, 0, 3, 0], { topCol: col('#F4F4F2') });
-    g.cyl(hx, yh + 0.02, cz, 9.0, 9.0, 0.06, 24, col('#2F6B4F'), [K.PLAIN, 0, 3, 0], { topCol: col('#2F6B4F') });
-    g.beam(hx + 6, yh - 0.6, cz, lv[kH - 3].A[0], lv[kH - 3].y, cz, 0.8, white, [K.PLAIN, 0, 3, 0]);
-    // הגשר אל החוף
-    const [sx, sz] = S.shore, bx0 = cx + S.islandR - 1, bz0 = cz;
-    const nb = 12, bw = 3.6;
-    for (let k = 0; k < nb; k++) {
-      const t0 = k / nb, t1 = (k + 1) / nb;
-      const xa = bx0 + (sx - bx0) * t0, za = bz0 + (sz - bz0) * t0, xb = bx0 + (sx - bx0) * t1, zb = bz0 + (sz - bz0) * t1;
-      const ya = yI + 0.4 + 1.2 * Math.sin(Math.PI * t0), yb2 = yI + 0.4 + 1.2 * Math.sin(Math.PI * t1);
-      upQuad(g, [xa, ya, za - bw], [xb, yb2, zb - bw], [xb, yb2, zb + bw], [xa, ya, za + bw], col('#E7E1D3'), [K.DECK, 0, 3, 0]);
-      for (const s of [-bw, bw]) {
-        outQuad(g, [xa, ya - 0.8, za + s], [xb, yb2 - 0.8, zb + s], [xb, yb2, zb + s], [xa, ya, za + s], col('#D8D1C1'), [K.PLAIN, 0, 3, 0], (xa + xb) / 2, (za + zb) / 2);
-        g.beam(xa, ya + 1.0, za + s, xb, yb2 + 1.0, zb + s, 0.1, col('#CFD5DA'), [K.PLAIN, 0, 3, 0]);
-      }
-      if (k % 2 === 0) for (const s of [-bw, bw]) { g.box(xa, ya, za + s * 1.02, 0.18, 0.18, 4, 0, col('#3a3f44'), [K.PLAIN, 0, 3, 0]); g.box(xa, ya + 4, za + s * 1.02, 0.5, 0.5, 0.35, 0, col('#FFE6B0'), [K.LAMP, 0, 3, 0]); }
-      if (k % 3 === 1) g.box((xa + xb) / 2, -4, (za + zb) / 2, 1.6, 1.6, ya - 0.8 + 4, 0, col('#BFB7A6'), [K.CONCRETE, 0, 3, 0]);
-    }
-    // התנגשות: האי והבניין
-    const isl = Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return [cx + Math.cos(a) * S.islandR, cz + Math.sin(a) * S.islandR]; });
-    env.addCollider({ ...bbox(isl), h: yI + 3, id: 'sail-island', y0: -3, y1: yI }, normRing(isl));
-    const base = normRing([lv[0].A, lv[0].Bp, lv[0].Bm]);
-    env.addCollider({ ...bbox(base), h: H, id: 'sail-hotel', y0: yI, y1: yI + H - 6 }, base);
-    // המפרש (רשת משלנו): משטח מעוגל בין הכנפיים, בצד החוף — לבן ביום, מחליף צבעים בלילה
-    const P = [], Nn = [], T = [];
-    const M = 10;
-    for (let k = 0; k <= n; k++) {
-      const L = lv[k];
-      for (let j = 0; j <= M; j++) {
-        const s = j / M, z = L.Bm[1] + (L.Bp[1] - L.Bm[1]) * s, x = L.Bm[0] + L.bulge * Math.sin(Math.PI * s);
-        P.push(x, L.y, z); Nn.push(Math.sin(Math.PI * s) * 0.8 + 0.2, 0, Math.cos(Math.PI * s) * -0.8); T.push(s, k / n);
-      }
-    }
-    const idx = [];
-    for (let k = 0; k < n; k++) for (let j = 0; j < M; j++) { const a = k * (M + 1) + j, b2 = a + 1, c = a + M + 1, d = c + 1; idx.push(a, c, b2, b2, c, d); }
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-    sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(Nn), 3));
-    sg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(T), 2));
-    sg.setIndex(idx); sg.computeVertexNormals(); sg.computeBoundingSphere();
-    const smat = new THREE.ShaderMaterial({ uniforms: { uNight: U.uNight, uTime: U.uTime, uSun: U.uSun, uSunCol: U.uSunCol, uSkyHor: U.uSkyHor }, vertexShader: SAIL_VERT, fragmentShader: SAIL_FRAG, side: THREE.DoubleSide });
-    const sail = new THREE.Mesh(sg, smat);
-    sail.name = 'sail-hotel-membrane'; sail.matrixAutoUpdate = false; sail.castShadow = true; sail.receiveShadow = false; sail.userData.tcShadowSet = true;
-    parts.sail = { mesh: sail, x: cx, z: cz };
+    parts.hotel = buildSailHotel({ env, ctx });
     return true;
   });
 
   const group = new THREE.Group();
   group.name = 'skytower-extras';
   if (parts.wheel) { group.add(parts.wheel.rim); group.add(parts.wheel.cabins); }
-  if (parts.sail) group.add(parts.sail.mesh);
+  if (parts.hotel) for (const m of parts.hotel.meshes) group.add(m);
   return {
     group,
     frame(night, t, cam) {
@@ -335,41 +257,8 @@ export function buildExtras({ world, env, ctx, safe }) {
         W.rim.visible = on; W.cabins.visible = on && d < 1200;
         if (on) { W.th = (t / 300) * Math.PI * 2; W.set(W.th); } // סיבוב אחד ב-5 דקות
       }
-      if (parts.sail) parts.sail.mesh.visible = Math.hypot(px - parts.sail.x, pz - parts.sail.z) < 2600;
+      if (parts.hotel) parts.hotel.frame(night, t, cam);
     },
-    state: () => ({ wheel: !!parts.wheel, wheelAngle: parts.wheel ? parts.wheel.th || 0 : null, wheelVisible: parts.wheel ? parts.wheel.rim.visible : null, sail: !!parts.sail, sailVisible: parts.sail ? parts.sail.mesh.visible : null }),
+    state: () => ({ wheel: !!parts.wheel, wheelAngle: parts.wheel ? parts.wheel.th || 0 : null, wheelVisible: parts.wheel ? parts.wheel.rim.visible : null, sail: !!parts.hotel, sailVisible: parts.hotel ? parts.hotel.meshes[2].visible : null, hotel: parts.hotel ? parts.hotel.state() : null }),
   };
 }
-
-const SAIL_VERT = /* glsl */`
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vN; varying vec2 vUv; varying vec3 vW;
-void main(){
-  vUv = uv; vN = normalize(mat3(modelMatrix) * normal);
-  vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-  #include <logdepthbuf_vertex>
-}`;
-// המפרש: בד לבן עם תפרים אנכיים ואופקיים, מואר מהשמש; בלילה — זוהר מבפנים שעובר בין צבעים (לאט, מלמטה למעלה)
-const SAIL_FRAG = /* glsl */`
-#include <common>
-#include <logdepthbuf_pars_fragment>
-uniform float uNight; uniform float uTime; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSkyHor;
-varying vec3 vN; varying vec2 vUv; varying vec3 vW;
-vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
-void main(){
-  #include <logdepthbuf_fragment>
-  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-  float seamU = 1.0 - smoothstep(0.0, 0.02, abs(fract(vUv.x * 10.0) - 0.5) * 2.0 - 0.94);
-  float seamV = 1.0 - smoothstep(0.0, 0.05, abs(fract(vUv.y * 16.0) - 0.5) * 2.0 - 0.9);
-  float seam = max(seamU, seamV) * 0.12;
-  vec3 base = vec3(0.93, 0.93, 0.91) * (1.0 - seam);
-  float dif = max(dot(N, normalize(uSun)), 0.0);
-  vec3 c = base * (uSkyHor * 0.85 + uSunCol * dif * 0.55 + 0.12) * (1.0 - uNight * 0.85);
-  vec3 glow = hue(fract(uTime * 0.02 + vUv.y * 0.35)) * (0.55 + 0.45 * vUv.x * (1.0 - vUv.x) * 4.0);
-  c += glow * uNight * 1.3 * (1.0 - seam * 2.0);
-  gl_FragColor = vec4(c, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
