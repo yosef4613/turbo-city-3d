@@ -44,7 +44,7 @@ export default function create() {
   function hideCraft(id) { const v = live.get(id); if (v) { live.delete(id); C.despawn(v); } }
   function showCraft(o) { const m = M.model(o.m), vid = C.spawn(m, placeOf(o), o); if (vid) { live.set(o.id, vid); glow(o); } return vid; }
   /** בתוך ההאנגר אין שמש: צבע הגוף מקבל מעט אור משלו (בלי אור חי), ובחוץ חוזר לרגיל */
-  function glow(o) { const g = call('vehicles', 'object3d', live.get(o.id)), on = o.at === 'bay' ? 0.34 : 0; if (!g || !g.traverse) return; const seen = new Set(); g.traverse((q) => { const m = q.material; if (!m || seen.has(m) || !m.emissive || m.transparent || m.map || /lamps|^air-(detail|rotor|tail|glass)/.test(q.name)) return; /* פרטי הדגמים של r5-fly בחומר המשותף לכל הרכבים */ seen.add(m); if (m.vertexColors) m.emissive.setScalar(on * 0.16); else m.emissive.copy(m.color).multiplyScalar(on); }); }
+  function glow(o) { const g = call('vehicles', 'object3d', live.get(o.id)), on = o.at === 'bay' ? 0.34 : 0; if (!g || !g.traverse) return; g.userData.airLit = on ? 1.5 : 0; const seen = new Set(); g.traverse((q) => { const m = q.material; if (!m || seen.has(m) || !m.emissive || m.transparent || m.map || /lamps|^air-(detail|rotor|tail|glass|parked)/.test(q.name)) return; /* פרטי הדגמים של r5-fly בחומר המשותף לכל הרכבים */ seen.add(m); if (m.vertexColors) m.emissive.setScalar(on * 0.16); else m.emissive.copy(m.color).multiplyScalar(on); }); }
   /** השחקן נשמר בתוך הכלי שלו (או לידו): המערכת של השחקן כבר החזירה אותו — מאמצים, ולא מציבים עוד אחד */
   function adopt(o, a) {
     const t = C.typeOf(M.model(o.m)), used = new Set(live.values()), mine = call('player', 'vehicle');

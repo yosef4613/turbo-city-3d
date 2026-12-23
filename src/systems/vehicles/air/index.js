@@ -24,6 +24,7 @@ import { mkInfo } from '../specs.js';
 import { createPads } from './pads.js';
 import { createFlight, newState } from './fly.js';
 import { buildAircraft, SEATS } from './models.js';
+import { createParked } from './parked.js';
 import { prepareShop, shopReady } from './models_shop.js'; // r5-air-shop
 import { createAirHud } from './hud.js';
 import { createShadow } from './shadow.js';
@@ -108,13 +109,15 @@ export function createAir(host) {
     const p = pads.at(v.p.x, v.p.z, v.p.y);
     v.A.padId = p ? p.id : null; v.A.from = p ? p.id : null;
   }
+  const parked = createParked(); // חונה ורחוק: רשת אחת (r5-air-shop)
+  const lookKey = (v) => [v.color, v.look && v.look.accent, v.look && v.look.logo].join('|');
   function makeVisual(v) {
     const m = buildAircraft(v.info, { ...v.look, color: v.color });
     m.group.name = 'vehicle-' + v.id;
     host.root.add(m.group);
     v.vis = { grp: m.group, paint: m.paint, model: m, burnt: false, air: true };
   }
-  function disposeVisual(v) { if (!v.vis) return; host.root.remove(v.vis.grp); v.vis.model.dispose(); v.vis = null; }
+  function disposeVisual(v) { if (!v.vis) return; parked.drop(v.vis); host.root.remove(v.vis.grp); v.vis.model.dispose(); v.vis = null; }
 
   // ---------- צעד ----------
   function stepOne(v, dt) {
@@ -169,7 +172,7 @@ export function createAir(host) {
   /** המראה של כלי (r5-air-shop): {color, accent, logo: 'turbo' | 'air' | 'none'} */
   function setLook(vid, look) {
     const v = recOf(vid); if (!v) return false; const n = { ...v.look }; for (const k of ['accent', 'logo']) if (look[k] != null) n[k] = look[k]; v.look = n; if (look.color != null) v.color = look.color;
-    const m = v.vis && v.vis.model; if (m) { if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
+    const m = v.vis && v.vis.model; if (m) { parked.drop(v.vis); if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
   }
   function current() { const P = api0('player'), id = P && P.vehicle ? P.vehicle() : null; return id && recOf(id) ? id : null; }
   function canEnter(vid) {
@@ -251,6 +254,7 @@ export function createAir(host) {
     const d = g.position.distanceTo(cam.position);
     g.visible = d < 1400 || v.driver === 'player';
     if (!g.visible) return;
+    v.vis.lookKey = lookKey(v); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
     v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160 });
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }
