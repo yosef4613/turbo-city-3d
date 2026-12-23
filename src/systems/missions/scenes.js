@@ -557,7 +557,7 @@ export function createScenes(host) {
     }
     // מי שעוד הולך למקומו לא עובר צמוד לעדשה
     for (const a of S.cast) {
-      if (a.gone || a.arrived) continue;
+      if (a.gone || a.arrived || (kind === 'follow' && a.id === main)) continue;
       const x = a.exists ? a.x : a.ex, z = a.exists ? a.z : a.ez, dx = a.mx - x, dz = a.mz - z, L2 = dx * dx + dz * dz || 1;
       const k = clamp(((c.x - x) * dx + (c.z - z) * dz) / L2, 0, 1), d = Math.hypot(x + dx * k - c.x, z + dz * k - c.z);
       if (d < 1.7) s -= 9 * (1 - d / 2.4);
@@ -588,6 +588,7 @@ export function createScenes(host) {
           if (off > hh - 0.1) s -= 6;
         }
       }
+      else if (kind !== 'over' && L < 1.5 && headDiff(headingOf(dx, dz), headingOf(c.tx - c.x, c.tz - c.z)) < Math.atan(Math.tan((c.fov * Math.PI) / 360) * aspect()) + 0.12) s -= 3.5; // כתף זרה בקדמת התמונה
       // ראש של אחר מסתיר את הנושא הראשי
       if (id !== main) {
         const m = subject(main, sB);
@@ -673,7 +674,7 @@ export function createScenes(host) {
       const w = a.path[a.pi], h = headingOf(w.x - u.x, w.z - u.z);
       for (const m of [1, -1]) for (const o of [0.6, 0.95, 1.4]) {
         setCam(CT, a.mx, u.y - 0.25, a.mz, h + m * o, 3, u.y + 0.05, 38);
-        const e = rate(CT, spk, 'wide');
+        const e = rate(CT, spk, 'follow');
         setCam(CT, u.x, u.y - 0.25, u.z, h + m * o, 3, u.y + 0.05, 38);
         keep(Math.min(e, S.st.open(CT.x, CT.z, 0.28) && !carAt(CT.x, CT.z, CT.y, 0.2) ? 9 : -40));
       }
@@ -691,7 +692,7 @@ export function createScenes(host) {
     let spare = null, ss = -9; // אין שוט טוב — הפחות גרוע, כל עוד הוא לא בקיר
     for (const kind of [...order, 'spare']) {
       if (kind === 'spare') { if (!spare || S.hide || (S.sh.on && S.sh.spk === spk)) break; Object.assign(C0, spare.c); }
-      if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && kind !== 'pan') return true;
+      if (S.sh.on && S.sh.kind === kind && S.sh.spk === spk && !S.hide && (kind !== 'pan' || S.sh.line === S.i)) return true;
       const sc = kind === 'spare' ? 9 : propose(kind, spk, lis, C0);
       S.tries[kind] = Math.round(sc * 10) / 10;
       if (sc < 2.5) { if (sc > ss) { ss = sc; spare = { k: kind, c: { ...C0 } }; } continue; }
@@ -711,8 +712,9 @@ export function createScenes(host) {
       // הנקודה שהמצלמה מביטה בה זזה עם הנושא (מי שעוד מתקרב למקום שלו — לא)
       const u = subject(spk, sA);
       s.ox = u ? C0.tx - u.x : 0; s.oy = u ? C0.ty - u.y : 0; s.oz = u ? C0.tz - u.z : 0;
-      if (kind === 'pan') { const b = lis && subject(lis, sB); s.pan = 0; s.p0x = b ? b.x : C0.tx; s.p0y = b ? b.y - 0.15 : C0.ty; s.p0z = b ? b.z : C0.tz; if (u) { s.p1x = u.x; s.p1y = u.y - 0.15; s.p1z = u.z; } s.tx = s.p0x; s.ty = s.p0y; s.tz = s.p0z; }
-      if (kind === 'follow') { s.rx = C0.x - C0.tx; s.ry = C0.y - C0.ty; s.rz = C0.z - C0.tz; }
+      s.line = S.i;
+      if (s.kind === 'pan') { const b = lis && subject(lis, sB); s.pan = 0; s.p0x = b ? b.x : C0.tx; s.p0y = b ? b.y - 0.15 : C0.ty; s.p0z = b ? b.z : C0.tz; if (u) { s.p1x = u.x; s.p1y = u.y - 0.15; s.p1z = u.z; } s.tx = s.p0x; s.ty = s.p0y; s.tz = s.p0z; }
+      if (s.kind === 'follow') { s.rx = C0.x - C0.tx; s.ry = C0.y - C0.ty; s.rz = C0.z - C0.tz; }
       S.shT = 0; S.cuts++;
       P.cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.tx, ly: s.ty, lz: s.tz, fov: s.fov, duration: 999, then: 'hold' });
       if (S.st.cam) S.st.cam(s.x, s.z);
