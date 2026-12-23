@@ -12,7 +12,7 @@ import { HANDLERS as STEPS } from '../steps.js'; // (מעגלי — נקרא ר�
 import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
-  clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, fit, stage, byTable, overlay,
+  clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, hop, fit, stage, byTable, overlay,
   roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
@@ -22,6 +22,7 @@ const HAM = ['h8w0', 'h8w1', 'h8w2'];
 // ---------- הליכה אל מקום (דרך הדלת והמדרגות) — משותף ----------
 function nav(st, E, tg, r = 1.5) {
   const m = me(E), g = guide(E, tg), c = REAL.rt(E);
+  if (m.in && (hop(E, g.here ? tg : { ...g, f: m.f }))) { st.near = false; return false; }
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
   if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.mx ?? g.x, g.mz ?? g.z, g.here ? 1.0 : 1.7, true, g.y);

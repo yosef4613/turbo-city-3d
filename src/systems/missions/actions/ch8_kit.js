@@ -77,6 +77,24 @@ export function crumb(h, m, tg) {
   h.crumb = { key, p };
   return p;
 }
+// חדר שהתוכנית של הבית לא מחברת למדרגות (המרפסת ברמות 6 ו-8, למי שקנה אותן לבד): מעבר קצר וחשוך אליו, ובחזרה אל המדרגות.
+// tg — לאן צריך להגיע בקומה הזאת. מחזיר true בזמן המעבר
+export function hop(E, tg, dt = 1 / 60) {
+  const h = house(E), m = me(E);
+  if (!h || !m.in || m.climbing) return false;
+  if (h.hopT) { h.hopT -= dt; if (h.hopT <= 0) { h.hopT = 0; E.api('ui').fade(false, 400); } return true; }
+  if (!tg || (m.f !== tg.f && !h.hop)) return false;
+  const R = reach(h); if (!R) return false;
+  const c = nearCell(R, tg.x, tg.z), q = c < 0 ? null : R.at(c % R.nx, (c / R.nx) | 0);
+  if (q && Math.hypot(q[0] - tg.x, q[1] - tg.z) < 1.7) return false;
+  const b = balconyOf(h), z = tg.z - cfg.origin[1] - h.m.z0, p = b && b.f === m.f && z > b.y0 - 0.1 ? spot(E, 'balconyIn') : tg;
+  if (!h.hop) h.hop = { x: m.x, z: m.z, f: m.f, h: 0 }; else if (!(m.f === tg.f && p !== tg)) h.hop = null;
+  E.api('ui').fade(true, 1); homeApi(E).walkTo(p.x, p.z, p.h || 0, m.f);
+  h.reach[m.f] = null; h.spots.clear(); h.crumb = null; h.hopT = 0.35;
+  return true;
+}
+// המשימה נגמרה כשיוסף בחדר כזה — חזרה אל ראש המדרגות, שלא יישאר כלוא
+export function hopBack(E) { const h = HC, p = h && h.hop; if (!p) return; h.hop = null; h.hopT = 0; const m = me(E); if (m.in && m.f === p.f) { homeApi(E).walkTo(p.x, p.z, p.h, p.f); h.reach[p.f] = null; } E.api('ui').fade(false, 300); }
 // החלק של המרפסת שמגיעים אליו — [lo, hi] לאורך (מהרשת; לפני שעלו לקומה — הערכה לפי הדלת והרהיטים)
 export function balconySeg(h) {
   const b = balconyOf(h); if (!b) return null;
@@ -287,7 +305,7 @@ export function stage(E, M) {
     dispose() {
       if (ST === s) ST = null;
       removeFx(s.fx);
-      s.cam.end(); cine(false);
+      s.cam.end(); cine(false); hopBack(E);
       for (const f of s.undo.values()) { try { f(); } catch { /* */ } }
       s.undo.clear();
       for (const n of [...s.loops.keys()]) s.unloop(n);

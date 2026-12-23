@@ -4,7 +4,7 @@
 import { pointIn } from '../geom.js';
 import { EYE } from '../walker.js';
 
-const R = 0.26;
+const R = 0.26, HOLE = -0.1;
 
 export function createWalker8(I) {
   const st = { f: 0, x: 0, z: 0, h: I.hb, yaw: 0, pitch: -0.05, eyeY: I.hb + EYE, speed: 0, climb: null };
@@ -20,7 +20,9 @@ export function createWalker8(I) {
     if (!inside) return false;
     // שוליים מקירות החדר (בלי לצאת מהמצולע ברדיוס הגוף)
     for (const [dx, dz] of [[R, 0], [-R, 0], [0, R], [0, -R]]) { let ok = false; for (const r of L.rooms) if (pointIn(x + dx, z + dz, r.poly)) { ok = true; break; } if (!ok) return false; }
-    if (L.hole && inRect(x, z, L.hole, R)) return false;
+    // חור המדרגות: עומדים גם צמוד לשפה (הכתף מעל המעקה). עם רדיוס הגוף המלא המעבר בין החור לקיר היה ברוחב אפס,
+    // וחדרים שלמים והמרפסת לא היו נגישים (רמות 2–8)
+    if (L.hole && inRect(x, z, L.hole, HOLE)) return false;
     for (const q of I.flights) if (q.f === f && inRect(x, z, flightRect(q), R * 0.6)) return false;
     for (const s of L.segs) {
       const [ax, az, bx, bz, t] = s;
