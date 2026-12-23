@@ -534,6 +534,7 @@ export default function create() {
       const m = brands.brandMeta(best.brand) || {};
       return { ...best, name: m.name || best.brand, kind: m.kind || '', dist: Math.round(bd * 10) / 10 };
     },
+    solidsNear: (x, z, r, out = []) => (props && props.solidsNear ? props.solidsNear(x, z, r, out) : out), // עמודי רמזור ושלטי חוצות
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps

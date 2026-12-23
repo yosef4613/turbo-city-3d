@@ -925,6 +925,7 @@ export default function create() {
       const Wd = ctx.api('world');
       _trunks.length = 0;
       if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks);
+      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
       for (const t of _trunks) {
         let P = boxCache.get(t.id);
         if (!P) {
