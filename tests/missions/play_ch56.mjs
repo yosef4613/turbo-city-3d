@@ -96,7 +96,9 @@ window.__p = (() => {
   function walk(t, o) {
     o = o || {};
     const cam = T.api('render').camera(), k0 = key(M.active());
-    let ticks = 0, still = 0, last = null, jumps = 0, det = 0;
+    let ticks = 0, still = 0, last = null, jumps = 0;
+    // כמה פעמים כבר עקפנו בדרך אל אותו יעד — נשמר בין הקריאות (קודם התאפס בכל פרוסה, והבודק נתקע לנצח בין שני רכבים חונים ב-m27)
+    const tk = Math.round(t.x) + ',' + Math.round(t.z); let det = walk.tk === tk ? walk.det : 0; walk.tk = tk; walk.det = det;
     while (ticks < (o.max || 1500)) {
       const p = P.position(), dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
       if (d < (o.r || 1)) { off(); return { why: 'end', ticks, jumps }; }
@@ -110,8 +112,8 @@ window.__p = (() => {
       last = q;
       // תקוע מול מכשול: עוקפים בקשת (90° לצד אחד, ובפעם הבאה לצד השני, כל פעם רחוק יותר) — כמו שחקן; רק אחרי 4 ניסיונות מקפיצים
       if (still > 60) {
-        still = 0; det++;
-        if (det > 4) { P.teleport(t.x, t.z, 0); jumps++; det = 0; step(4); }
+        still = 0; walk.det = ++det;
+        if (det > 4) { P.teleport(t.x, t.z, 0); jumps++; walk.det = det = 0; step(4); }
         else { const a = Math.atan2(dx, -dz) + (det % 2 ? 1.45 : -1.45), L = 5 + det * 4; for (let i = 0; i < 60 + det * 50; i += 4) { const w = P.position(), ee = cam.matrixWorld.elements, y2 = Math.atan2(-ee[8], ee[10]), r2 = wrap(a - y2); set('up', Math.cos(r2) > 0.38); set('down', Math.cos(r2) < -0.38); set('right', Math.sin(r2) > 0.38); set('left', Math.sin(r2) < -0.38); step(4); ticks += 4; if (Math.hypot(w.x - q.x, w.z - q.z) > L) break; } }
       }
       if (key(M.active()) !== k0) { off(); return { why: 'step', ticks, jumps }; }
@@ -227,7 +229,7 @@ async function play(id) {
       continue;
     }
     // בתוך חדר אמיתי (city.rooms): הולכים אל הפעולה של המשימה (id שמתחיל במזהה שלה) ולוחצים F
-    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z } }; }, id);
+    const rm = await ev((id) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || R.state() === 'out') return null; if (R.building() === 'lighthouse') return { lh: true }; const q = R.actions().find((x) => String(x.id).startsWith(id + '_')); return { near: R.near(), q: q && { id: q.id, x: q.x, z: q.z, storey: q.storey } }; }, id);
     // המגדלור: הבמה עצמה עובדת בתוך החדר. הולכים במקשים (סיבוב ואז קדימה) אל המטרה, וה-F מטופל למטה כרגיל
     if (rm && rm.lh && a.target && !/^F — /.test(s.obj || a.objective)) {
       await ev((t) => { const T = window.__TC3D, RM = T.api('city').rooms(), pl = RM.places().find((q) => q.id === 'lighthouse'), I = T.input, X = t.x - pl.x, Z = t.z - pl.z; let on = {};
@@ -238,7 +240,7 @@ async function play(id) {
       await page.waitForTimeout(200); await run(6); continue;
     }
     if (rm && !rm.lh) {
-      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0), rm.q); await run(20); } else await run(30);
+      if (rm.q && rm.near === rm.q.id) { await tap('action'); await run(25); } else if (rm.q) { await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z, 0, q.storey), rm.q); await run(20); } else await run(30);
       await page.waitForTimeout(30);
       continue;
     }
