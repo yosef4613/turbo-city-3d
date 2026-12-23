@@ -16,9 +16,9 @@ export const CATALOG = {
   stationk: { room: 'grocery', items: [['נרתיק כרטיס', 35], ['עיתון', 12], ['קפה', 24], ['כבל טעינה', 75]], say: 'הרכבת עוד מעט — להזדרז?' },
   fishmarket: { room: 'fish', items: [['דג סול', 58], ['פילה סלמון', 72], ['קרפיון שלם', 46], ['דגים מלוחים', 28]], say: 'הדגים הגיעו מהנמל לפני שעה.' },
   cafe: { room: 'cafe', items: mallItems('cafe'), sit: true, say: 'מה תשתה היום?' },
-  coastcafe: { room: 'cafe', items: [['קפה', 26], ['לימונדה', 24], ['כריך פיקניק', 38], ['תרמוס', 85]], sit: true, say: 'שולחן ליד החלון פנוי.' },
-  driverscafe: { room: 'cafe', items: [['קפה נהג', 22], ['ארוחת נהג', 35], ['מים', 18], ['חטיף', 12]], sit: true, say: 'קפה לדרך, נהג?' },
-  bistro: { room: 'restaurant', items: [['מרק היום', 42], ['שניצל עם תוספת', 58], ['סלט גדול', 38], ['קינוח', 26]], sit: true, say: 'שולחן לאחד? בבקשה.' },
+  coastcafe: { room: 'coastcafe', items: [['קפה', 26], ['לימונדה', 24], ['כריך פיקניק', 38], ['תרמוס', 85]], sit: true, say: 'שולחן ליד החלון פנוי.' },
+  driverscafe: { room: 'diner', items: [['קפה נהג', 22], ['ארוחת נהג', 35], ['מים', 18], ['חטיף', 12]], sit: true, say: 'קפה לדרך, נהג?' },
+  bistro: { room: 'bistro', items: [['מרק היום', 42], ['שניצל עם תוספת', 58], ['סלט גדול', 38], ['קינוח', 26]], sit: true, say: 'שולחן לאחד? בבקשה.' },
   table: { room: 'restaurant', items: mallItems('table'), sit: true, say: 'האוכל חם, תתיישב.' },
   icecream: { room: 'icecream', items: mallItems('icecream'), sit: true, say: 'איזה טעם? אפשר לטעום.' },
   cellar: { room: 'cellar', items: mallItems('cellar'), say: 'משהו לכבוד שבת?' },
@@ -31,7 +31,7 @@ export const CATALOG = {
   flowers: { room: 'flowers', items: mallItems('flowers'), say: 'זר לשבת?' },
   fishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
   coastfishing: { room: 'fishing', items: mallItems('fishing'), say: 'הים שקט היום, יום טוב לדיג.' },
-  boatrental: { room: 'fishing', items: [['אפוד הצלה', 120], ['חבל עגינה', 55], ['מפת החוף', 30], ['קרם הגנה', 32]], say: 'הסירות קשורות למזח.' },
+  boatrental: { room: 'boats', items: [['אפוד הצלה', 120], ['חבל עגינה', 55], ['מפת החוף', 30], ['קרם הגנה', 32]], say: 'הסירות קשורות למזח.' },
   tools: { room: 'tools', items: [['סט בוקסות', 180], ['כפפות עבודה', 55], ['סט מקדחים', 95], ['רצועות קשירה', 120], ['ערכת תיקון', 180]], say: 'מה בונים היום?' },
   vine: { room: 'pharmacy', items: mallItems('vine'), say: 'במה אפשר לעזור?' },
   toys: { room: 'toys', name: 'עולם הצעצועים', items: [['מכונית שלט', 140], ['קוביות בנייה', 90], ['דובי גדול', 75], ['פאזל 500', 60], ['רכבת עץ', 120]], say: 'המתנה הכי טובה — כאן.' },
@@ -45,7 +45,7 @@ export const CATALOG = {
   taxi: { room: 'taxi', name: 'מוניות טורבו — המשרד', items: [['כרטיסיית נסיעות', 150], ['מפת העיר', 30], ['קפה מהמכונה', 8]], do: ['taxi'], say: 'מוניות טורבו, שלום! לאן?' },
   hotel: { room: 'hotel', items: [['ארוחת בוקר', 55], ['עיתון', 12]], do: ['night'], say: 'ברוך הבא למלון. חדר ללילה?' },
 };
-CATALOG.hotel2 = CATALOG.seahotel = CATALOG.hostel = CATALOG.hotel;
+CATALOG.hotel2 = CATALOG.hotel; CATALOG.seahotel = { ...CATALOG.hotel, room: 'seahotel' }; CATALOG.hostel = { ...CATALOG.hotel, room: 'hostel' };
 CATALOG.lakec = CATALOG.coastcafe; CATALOG.marina = CATALOG.boatrental;
 void COFFEE;
 export const entryOf = (brand) => CATALOG[brand] || null;
