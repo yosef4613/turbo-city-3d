@@ -1,10 +1,10 @@
 // הסירות העוגנות, כשלא נוגעים בהן (r5-boats): כל הסירות למכירה והסירות של השחקן — רשת אחת, קריאת ציור אחת במקום 5 לכל סירה.
 // הגאומטריה היא של הסירה האמיתית (vehicles.boatGeo), בצבעי קודקוד; ההתנודה — אותה נוסחה של הסירה הקשורה (vehicles.bobAt), מהמעבד, ב-uniform
-// לכל סירה — כך שכשהסירה האמיתית מחליפה את התמונה (עולים, F, עבודה) אין קפיצה. רחוק מ-NEAR — גרסה בלי הפרטים הקטנים.
+// לכל סירה — כך שכשהסירה האמיתית מחליפה את התמונה (עולים, F, עבודה) אין קפיצה. בלי המשולשים הזעירים (ידיות, ברגים): רואים אותם כשהסירה האמיתית מגיעה. רחוק מ-NEAR — גם בלי הפרטים הקטנים.
 import * as THREE from 'three';
 import { berthPose } from './berths.js';
 
-const MAX = 24, NEAR = 62, SHOWN = 1500, SMALL = 0.014; // SMALL — מ"ר: משולש קטן מזה לא נראה מ-60 מ'
+const MAX = 24, NEAR = 38, SHOWN = 1500, TINY = 0.002, SMALL = 0.014; // מ"ר: משולש קטן מזה לא נראה מהמזח / מ-40 מ'
 const lin = (hex, c = new THREE.Color()) => { c.set(hex); return [c.r, c.g, c.b]; };
 
 // הסירה → מערכים מקומיים: מקום, נורמל, צבע, מבריק
@@ -22,11 +22,11 @@ function flat(G, hull) {
   if (G.sail) { const n0 = out.p.length, c = G.sail.geo.attributes.color, q = G.sail.pivot; add(G.sail.geo, (i) => { tmp[0] = c.getX(i); tmp[1] = c.getY(i); tmp[2] = c.getZ(i); return tmp; }); for (let k = n0; k < out.p.length; k++) out.p[k] += q[(k - n0) % 3]; }
   return out;
 }
-function thin(f) {
+function thin(f, min) {
   const o = { p: [], n: [], c: [] }, P = f.p;
   for (let k = 0; k < P.length; k += 9) {
     const ux = P[k + 3] - P[k], uy = P[k + 4] - P[k + 1], uz = P[k + 5] - P[k + 2], wx = P[k + 6] - P[k], wy = P[k + 7] - P[k + 1], wz = P[k + 8] - P[k + 2];
-    if (Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2 < SMALL) continue;
+    if (Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2 < min) continue;
     for (let q = 0; q < 9; q++) { o.p.push(P[k + q]); o.n.push(f.n[k + q]); o.c.push(f.c[k + q]); }
   }
   return o;
@@ -106,8 +106,8 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
         if (!G) continue;
         made++;
         if (i < 0) { i = slots.findIndex((q) => !q); if (i < 0) i = slots.length; if (i >= MAX) continue; }
-        const f = flat(G, u.color), p = berthPose(u.berth, u.model.len);
-        slots[i] = { key: u.key, sig, f, t: thin(f), hidden: !!u.hidden, x: p.x, z: p.z, h: p.heading, L: u.model.len, B: u.model.beam, ph: u.berth.n * 1.7 + (u.berth.side > 0 ? 3 : 0), a: null, b: null };
+        const f = thin(flat(G, u.color), TINY), p = berthPose(u.berth, u.model.len);
+        slots[i] = { key: u.key, sig, f, t: thin(f, SMALL), hidden: !!u.hidden, x: p.x, z: p.z, h: p.heading, L: u.model.len, B: u.model.beam, ph: u.berth.n * 1.7 + (u.berth.side > 0 ? 3 : 0), a: null, b: null };
         dirty = true;
       }
       return { ready: units.every((u) => slots.some((q) => q && q.key === u.key)), made };
