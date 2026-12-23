@@ -1,5 +1,5 @@
 // המבצר מקרוב (r4-fortress): נטען כשהשחקן מתקרב להר (index.js), נבנה בחלקים קטנים (ctx.defer) ומשתחרר כשמתרחקים.
-// קריאות ציור: המבנים, הבור (רק כשרואים אותו), שלטים ודגל, מטיילים (1–2), והפנס והכד של משימת הצד. שתי דמויות מלאות: המדריך וד"ר אלקנה.
+// שלוש קריאות ציור: הסלע עם המבנים, השלטים עם הדגל, והמטיילים. ועוד אחת רק כשצריך: הבור (בפנים), והפנס והכד (עד 35 מ'). שתי דמויות מלאות: המדריך וד"ר אלקנה.
 import * as THREE from 'three';
 import { Geo, col, hash1 } from '../geo.js';
 import { K } from '../materials.js';
@@ -69,7 +69,7 @@ const TOUR = [
   'ומהמרפסת של הארמון רואים את כל העיר, מהנמל ועד שדה התעופה. בשקיעה זה הכי יפה.',
 ];
 
-export async function createNear({ ctx, env, world }) {
+export async function createNear({ ctx, env, world, rock }) {
   // כל הבנייה בעבודה דחויה: ממשיכים צעדים עד סוף הפרוסה של הפריים (core/idle.js), והשאר בפריים הבא
   const sync = ctx.sync ?? ctx.test;
   const drive = (it) => new Promise((res, rej) => {
@@ -88,7 +88,9 @@ export async function createNear({ ctx, env, world }) {
   const pole = [KEEP.a + KEEP.h - 0.5, KEEP.b + KEEP.h - 0.5], py = Y + KEEP.top; m.cyl(pole[0], py, pole[1], 0.09, 0.05, 8.2, 8, C.white, { light: 0.5 }); m.cyl(pole[0], py + 8.2, pole[1], 0.13, 0.02, 0.22, 8, C.ochre, { light: 0.5 });
   const vb = [61.1, -1.1]; // לוח הנוף — שולחן נטוי ליד המעקה
   m.box(vb[0] - 0.12, Y, vb[1] - 1.5, vb[0] + 0.12, Y + 0.8, vb[1] - 1.3, C.iron); m.box(vb[0] - 0.12, Y, vb[1] + 1.3, vb[0] + 0.12, Y + 0.8, vb[1] + 1.5, C.iron);
-  const mains = []; for (const [name, q] of parts) { mains.push(mk(await drive(q.buildSteps()), 'fortress-' + name)); await breathe(); }
+  // הסלע וכל המבנים — רשת אחת (קריאת ציור אחת)
+  const all = new Geo(rock.count + parts.reduce((s, q) => s + q[1].count, 0)); all.append(rock); for (const q of parts) { all.append(q[1]); await breathe(); }
+  const main = mk(await drive(all.buildSteps()), 'fortress-main'); await breathe();
   const Gc = await drive(buildCistern()), cist = mk(await drive(Gc.buildSteps()), 'fortress-cistern', false); await breathe();
 
   // שלטים ודגל — רשת אחת
@@ -109,32 +111,40 @@ export async function createNear({ ctx, env, world }) {
   }
   wave(0); await breathe();
 
-  // הפנס והכד
-  const prop = (fn) => { const g = new Geo(512), q = new Mesher({ x: 0, z: 0, ax: 1, az: 0 }, g); q.set({ mode: IN, kind: K.FINE, pat: 0, light: 0.75 }); fn(q); const me = mk(g.build(), 'fortress-prop', false), o = { mesh: me, held: false, place(p) { o.held = false; me.matrix.makeTranslation(p.x, p.y, p.z); me.matrixWorldNeedsUpdate = true; }, carry() { o.held = true; } }; return o; };
+  // הפנס והכד — רשת אחת; כל חפץ הוא טווח קודקודים שמוזז על המעבד כשהוא זז
+  const pg = new Geo(1024), props = [];
+  const prop = (fn) => { const q = new Mesher({ x: 0, z: 0, ax: 1, az: 0 }, pg), o = { at: { x: 0, y: 0, z: 0 }, start: pg.count, end: 0, held: false, carry() { o.held = true; }, place(p) { o.held = false; o.move(p); }, move(p) {
+    if (p.x === o.at.x && p.y === o.at.y && p.z === o.at.z) return; o.at.x = p.x; o.at.y = p.y; o.at.z = p.z;
+    const a = pmesh.geometry.attributes.position; for (let v = o.start; v < o.end; v++) { a.array[v * 3] = pg.p[v * 3] + p.x; a.array[v * 3 + 1] = pg.p[v * 3 + 1] + p.y; a.array[v * 3 + 2] = pg.p[v * 3 + 2] + p.z; } a.needsUpdate = true;
+  } }; q.set({ mode: IN, kind: K.FINE, pat: 0, light: 0.75 }); fn(q); o.end = pg.count; props.push(o); return o; };
   const lamp = prop((q) => { q.cyl(0, 0, 0, 0.26, 0.2, 0.08, 10, C.iron, { cap: true }); q.cyl(0, 0.08, 0, 0.17, 0.17, 0.34, 10, C.lamp, { light: 2.4 }); q.cyl(0, 0.42, 0, 0.24, 0.08, 0.16, 10, C.iron, { cap: true }); for (let i = 0; i < 4; i++) { const t = (i * TAU) / 4; q.beam([Math.cos(t) * 0.19, 0.05, Math.sin(t) * 0.19], [Math.cos(t) * 0.19, 0.45, Math.sin(t) * 0.19], 0.03, C.iron); } q.beam([-0.12, 0.62, 0], [0.12, 0.62, 0], 0.03, C.iron); q.beam([-0.12, 0.5, 0], [-0.12, 0.62, 0], 0.03, C.iron); q.beam([0.12, 0.5, 0], [0.12, 0.62, 0], 0.03, C.iron); });
   const jar = prop((q) => { const p = [[0, 0.1], [0.1, 0.2], [0.24, 0.27], [0.36, 0.25], [0.46, 0.13], [0.54, 0.1], [0.6, 0.14]], c = [C.jar, C.black, C.jarL, C.red, C.jar, C.jarL]; for (let i = 0; i + 1 < p.length; i++) q.cyl(0, p[i][0], 0, p[i][1], p[i + 1][1], p[i + 1][0] - p[i][0], 14, c[i], { light: (a, y, b, na, ny, nb) => 0.62 + 0.3 * na + 0.12 * nb }); for (let i = 0; i < 7; i++) { const t = (i * TAU) / 7; q.box(Math.cos(t) * 0.265 - 0.03, 0.27, Math.sin(t) * 0.265 - 0.03, Math.cos(t) * 0.265 + 0.03, 0.33, Math.sin(t) * 0.265 + 0.03, C.white, { light: 0.9 }); } for (const s of [-1, 1]) { q.beam([s * 0.12, 0.52, 0], [s * 0.27, 0.46, 0], 0.035, C.jar); q.beam([s * 0.27, 0.46, 0], [s * 0.25, 0.34, 0], 0.035, C.jar); } });
+  const pmesh = mk(pg.build(), 'fortress-props', false); pmesh.frustumCulled = false; pmesh.visible = false; // הסינון — לפי מרחק
   const mission = createFortMission({ ctx, props: { lamp, jar }, key });
 
   // המטיילים
-  const peds = makePedMeshes(26, 26); group.add(peds.near, peds.far); for (const q of [peds.near, peds.far]) q.userData.tcShadowSet = true;
+  const peds = makePedMeshes(26, 1), crowdM = peds.near; peds.far.geometry.dispose(); group.add(crowdM); crowdM.userData.tcShadowSet = true; // רמת פירוט אחת: קריאת ציור אחת, ורק מי שבכיוון המבט
   const P = [], pp = pathPts();
   STAND.forEach(([a, b, y, t, pose, kid], i) => { const p = fortW(a, b), q = fortW(t[0], t[1]); P.push({ L: look(i, kid), x: p[0], z: p[1], y, yaw: Math.atan2(q[0] - p[0], q[1] - p[1]), pose, ph: i * 1.7, amp: 0 }); });
   ROUTES.forEach((r, i) => { const pts = (r.kind === 'path' ? pp : r.pts.map((q) => [q[0], q[1], Y])).map((q) => [...fortW(q[0], q[1]), q[2]]), S = [0]; for (let k = 1; k < pts.length; k++) S.push(S[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); P.push({ L: look(i + 40, r.kid), route: { pts, S, len: S[S.length - 1], v: r.v, off: (r.t0 ?? i * 0.2) }, pose: 0, ph: 0, amp: 0.62, x: 0, y: 0, z: 0, yaw: 0 }); });
   const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E3 = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), AT = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
+  let camObj = null;
   function crowd(t, cam, night) {
+    if (!camObj) camObj = call('render', 'camera') || null;
     peds.material.userData.glow.value = night * 0.16;
     const tod = ctx.clock.tod, shut = tod > 20.5 || tod < 6.5; // בלילה המבצר סגור לקבוצות: נשארים רק שניים במרפסת
-    let n = 0, f = 0, idx = -1; const inside = cam.y < Y - 4 && cist.visible;
+    let n = 0, idx = -1; const e = camObj ? camObj.matrixWorld.elements : null; const inside = cam.y < Y - 4 && cist.visible;
     for (const p of P) {
       idx++; if (shut && idx !== 5 && idx !== 6) continue;
       if (p.route) { const r = p.route, T = 2 * r.len, d0 = ((t * r.v + r.off * T) % T + T) % T, back = d0 > r.len, d = back ? T - d0 : d0; let k = 1; while (k < r.S.length - 1 && r.S[k] < d) k++; const a = r.pts[k - 1], b = r.pts[k], u = (d - r.S[k - 1]) / (r.S[k] - r.S[k - 1] || 1); p.x = a[0] + (b[0] - a[0]) * u; p.z = a[1] + (b[1] - a[1]) * u; p.y = a[2] + (b[2] - a[2]) * u; const w = Math.atan2(b[0] - a[0], b[1] - a[1]) + (back ? Math.PI : 0); p.yaw += Math.atan2(Math.sin(w - p.yaw), Math.cos(w - p.yaw)) * 0.12; p.ph = d * 4.4 * (back ? -1 : 1); }
       const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, d2 = dx * dx + dy * dy + dz * dz, under = p.y < Y - 16 && p.y > Y - 19;
       if (d2 > 110 * 110 || (under && !inside && d2 > 900)) continue;
-      const near = d2 < 32 * 32, q = near ? peds.near : peds.far, k = near ? n++ : f++, sc = p.L.h / 1.75, g = q.geometry.attributes, w4 = (a, x, y, z, w) => { const o = k * 4, A = a.array; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = w; };
+      if (e && dx * -e[8] + dy * -e[9] + dz * -e[10] < -2.5) continue; // מאחורי המצלמה
+      const q = crowdM, k = n++, sc = p.L.h / 1.75, g = q.geometry.attributes, w4 = (a, x, y, z, w) => { const o = k * 4, A = a.array; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = w; };
       E3.set(0, p.yaw, 0); M4.compose(V3.set(p.x, p.pose === 1 ? p.y + 0.48 - 0.9 * sc : p.y, p.z), Q4.setFromEuler(E3), S3.set(sc, sc, sc)).toArray(q.instanceMatrix.array, k * 16);
       w4(g.iShirt, ...p.L.shirt, 0); w4(g.iPants, ...p.L.pants, 0); w4(g.iSkin, ...p.L.skin, p.L.hair); w4(g.iAcc, ...p.L.acc, p.L.flags); w4(g.iAnim, p.pose === 4 ? t * 1.3 : p.ph % (TAU * 64), p.amp, p.pose, p.route ? 0 : Math.sin(t * 0.5 + p.ph) * 0.45);
     }
-    for (const [q, c] of [[peds.near, n], [peds.far, f]]) { q.count = c; q.visible = c > 0; if (c) { q.instanceMatrix.needsUpdate = true; for (const a of AT) q.geometry.attributes[a].needsUpdate = true; } }
+    { const q = crowdM; q.count = n; q.visible = n > 0; if (n) { q.instanceMatrix.needsUpdate = true; for (const a of AT) q.geometry.attributes[a].needsUpdate = true; } }
   }
 
   // הדמויות המלאות: המדריך (מול הקבוצה) וד"ר אלקנה
@@ -152,7 +162,7 @@ export async function createNear({ ctx, env, world }) {
   let tour = -1, tourT = 0; const pos = { x: 0, y: 0, z: 0 };
   const key4 = new THREE.Vector3();
   return {
-    group, tris: (parts.reduce((s, q) => s + q[1].count, 0) + Gc.count) / 3, mission, signs: SIGNS.length, people: () => ({ near: peds.near.count, far: peds.far.count, all: P.length }), npcs: () => npcs > 1, props: { lamp, jar },
+    group, tris: (all.count + Gc.count) / 3, mission, signs: SIGNS.length, people: () => ({ shown: crowdM.count, all: P.length }), npcs: () => npcs > 1, props: { lamp, jar },
     step(dt, p) {
       if (p) { pos.x = p.x; pos.y = p.y; pos.z = p.z; }
       people(dt); mission.step(dt, p);
@@ -163,14 +173,16 @@ export async function createNear({ ctx, env, world }) {
       const [a, b] = fortL(cam.x, cam.z), over = a > -47 && a < 8 && b > -34 && b < -9;
       cist.visible = (over && cam.y < Y + 9) || Math.hypot(a + 42, b + 14) < 30;
       const up = !(over && cam.y < Y - 7 && a > CISTERN.a0 + 1); // עמוק בבור: מה שלמעלה מוסתר ממילא
-      for (const q of mains) q.visible = up;
+      main.visible = up;
       signs.visible = up; if (signs.visible && Math.hypot(cam.x - fp[0], cam.z - fp[1]) < 260) wave(t);
       crowd(t, cam, night);
-      for (const o of [lamp, jar]) { if (o.held && p) { const h = p.heading || 0; o.place(key4.set(p.x + Math.sin(h) * 0.42 + Math.cos(h) * 0.16, p.y + 0.82, p.z - Math.cos(h) * 0.42 + Math.sin(h) * 0.16)); o.held = true; } const q = o.mesh.matrix.elements; o.mesh.visible = Math.hypot(q[12] - cam.x, q[13] - cam.y, q[14] - cam.z) < 70; }
+let seen = false;
+      for (const o of props) { if (o.held && p) { const h = p.heading || 0; o.move(key4.set(p.x + Math.sin(h) * 0.42 + Math.cos(h) * 0.16, p.y + 0.82, p.z - Math.cos(h) * 0.42 + Math.sin(h) * 0.16)); } if (Math.hypot(o.at.x - cam.x, o.at.y - cam.y, o.at.z - cam.z) < 35) seen = true; }
+      pmesh.visible = seen;
     },
     dispose() {
       mission.leave(); call('ui', 'removePlace', 'fort_guide'); if (npcs) { call('npc', 'despawn', 'fort_guide'); call('npc', 'despawn', 'fort_elkana'); }
-      for (const g of tmp) g.dispose(); peds.near.geometry.dispose(); peds.far.geometry.dispose(); peds.material.dispose(); tex.dispose(); signs.material.dispose();
+      for (const g of tmp) g.dispose(); crowdM.geometry.dispose(); peds.material.dispose(); tex.dispose(); signs.material.dispose();
     },
   };
 }
