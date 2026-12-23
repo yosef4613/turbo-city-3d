@@ -228,9 +228,9 @@ export function buildLandmarks(world, env) {
       const a = (k / 20) * Math.PI * 2;
       g.beam(cx + Math.cos(a) * (rt + 1.2), yt + 0.35, cz + Math.sin(a) * (rt + 1.2), cx + Math.cos(a) * (rt + 1.2), yt + 1.4, cz + Math.sin(a) * (rt + 1.2), 0.05, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
     }
-    // חדר הפנס: זכוכית + מנורה זוהרת + כיפה אדומה
-    g.cyl(cx, yt + 0.35, cz, rt * 0.82, rt * 0.82, 3.0, 12, col('#9FC8D8'), [K.GLASS, 3, 1.0, 0], { noTop: true });
-    g.cyl(cx, yt + 1.0, cz, rt * 0.4, rt * 0.4, 1.4, 10, col('#FFF4C2'), [K.LAMP, 0, 3, 0]);
+    // חדר הפנס: זכוכית + מנורה (כבויה — הנורה הדולקת שייכת לאלומה, ונדלקת רק אחרי התיקון בסיפור) + כיפה אדומה
+    g.cyl(cx, yt + 0.35, cz, rt * 0.82, rt * 0.82, 3.0, 12, col('#6E94A3'), [K.PLAIN, 0, 3, 0], { noTop: true }); // לא K.GLASS: שם חלק מהלוחות נדלקים בלילה כמו חלונות
+    g.cyl(cx, yt + 1.0, cz, rt * 0.4, rt * 0.4, 1.4, 10, col('#8C897C'), [K.PLAIN, 0, 3, 0]);
     g.cyl(cx, yt + 3.35, cz, rt * 0.95, 0.15, 2.0, 12, col('#9E4430'), [K.PLAIN, 0, 3, 0]);
     g.cyl(cx, yt + 5.3, cz, 0.08, 0.02, 1.4, 4, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
     env.addCollider({ minX: cx - r0 - 1, maxX: cx + r0 + 1, minZ: cz - r0 - 1, maxZ: cz + r0 + 1, h: H, id: b.id, y0, y1: y0 + H }, ring);
@@ -245,8 +245,11 @@ export function buildLandmarks(world, env) {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xfff4c2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
     glow.scale.set(34, 34, 1);
     pivot.add(glow);
+    pivot.add(new THREE.Mesh(new THREE.CylinderGeometry(rt * 0.84, rt * 0.84, 2.5, 12), new THREE.MeshBasicMaterial({ color: 0xfff4c2 })));
+    pivot.visible = false;
     group.add(pivot);
     pivot.traverse((o) => { o.userData.shadow = false; });
+    pivot.name = 'lighthouse_beam';
     anim.beams = { pivot, mat: beamMat, glow };
     done.add('lighthouse');
   });
@@ -274,6 +277,7 @@ export function buildLandmarks(world, env) {
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
     for (let s = 6; s < L - 4; s += 12) {
+      if (Math.abs(s - L / 2) < 4) continue; // מול הדלת הראשית — פנוי (אחרת העמוד מסתיר את השחקן כשהוא נכנס)
       const x = a[0] + ux * s + uz * 3.6, z = a[1] + uz * s - ux * 3.6;
       info.g.cyl(x, info.y0, z, 0.45, 0.45, yR - info.y0, 10, col('#F1F1EE'), [K.PLAIN, 0, 3, 0]);
     }
@@ -590,7 +594,7 @@ export function buildLandmarks(world, env) {
     onBrands() { if (anim.mallSign) anim.mallSign.redraw(); },
     // (היה: הסתרת המסכים של האצטדיון — הוחלף בהיכל התערוכות; נשאר לתאימות)
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
-    frame(night, t, cam, lit = true) {
+    frame(night, t, cam, lit = false) { // lit — מ-lighthouseLit (city/index.js); מי שעוטף את frame מעביר את כל הפרמטרים
       const tq = MK ? performance.now() : 0;
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;
       if (anim.beams) {
@@ -691,18 +695,34 @@ function fountain(px, y, pz) {
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
   const pa = geo.attributes.position, na = geo.attributes.normal;
-  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), s = new THREE.Vector3();
+  // בלי סגירות, פירוק מערכים וקריאות setXYZ (רץ בכל פריים ליד הכיכר — ~430 קודקודים, ~33 ק"ב לפריים): הסילון המקומי
+  // בטבלה שטוחה, המטריצות נקראות ישר, והתוצאה נכתבת ישר למערכים. אותו חישוב כמו applyMatrix4 / applyMatrix3().normalize()
+  const nl = local.length, LT = new Float64Array(nl * 6);
+  local.forEach(([lv, ln], i) => { LT.set(lv, i * 6); LT.set(ln, i * 6 + 3); });
+  const PA = pa.array, NA = na.array, JR = { start: jetStart * 3, count: (pa.count - jetStart) * 3 };
   const place = (t) => {
-    jets.forEach((j, k) => {
-      const f = 0.9 + 0.1 * Math.sin(t * 6 + k);
-      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * f, j.sc[2]));
+    const E = m.elements, Q = nm.elements;
+    for (let k = 0; k < jets.length; k++) {
+      const j = jets[k];
+      m.compose(j.pos, j.q, s.set(j.sc[0], j.sc[1] * (0.9 + 0.1 * Math.sin(t * 6 + k)), j.sc[2]));
       nm.getNormalMatrix(m);
-      local.forEach(([lv, ln], i) => {
-        v.set(lv[0], lv[1], lv[2]).applyMatrix4(m); pa.setXYZ(j.at + i, v.x, v.y, v.z);
-        v.set(ln[0], ln[1], ln[2]).applyMatrix3(nm).normalize(); na.setXYZ(j.at + i, v.x, v.y, v.z);
-      });
-    });
-    pa.addUpdateRange(jetStart * 3, (pa.count - jetStart) * 3); na.addUpdateRange(jetStart * 3, (na.count - jetStart) * 3);
+      for (let i = 0; i < nl; i++) {
+        const o = i * 6, a = (j.at + i) * 3;
+        const x = LT[o], yy = LT[o + 1], z = LT[o + 2];
+        const w = 1 / (E[3] * x + E[7] * yy + E[11] * z + E[15]);
+        PA[a] = (E[0] * x + E[4] * yy + E[8] * z + E[12]) * w;
+        PA[a + 1] = (E[1] * x + E[5] * yy + E[9] * z + E[13]) * w;
+        PA[a + 2] = (E[2] * x + E[6] * yy + E[10] * z + E[14]) * w;
+        const lx = LT[o + 3], ly = LT[o + 4], lz = LT[o + 5];
+        const nx = Q[0] * lx + Q[3] * ly + Q[6] * lz, ny = Q[1] * lx + Q[4] * ly + Q[7] * lz, nz = Q[2] * lx + Q[5] * ly + Q[8] * lz;
+        const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        NA[a] = nx * l; NA[a + 1] = ny * l; NA[a + 2] = nz * l;
+      }
+    }
+    // אותו טווח תמיד; נוסף רק אם הקודם כבר הועלה (כשהמזרקה לא בתמונה, רשימת הטווחים גדלה בכל פריים)
+    if (!pa.updateRanges.length) pa.updateRanges.push(JR);
+    if (!na.updateRanges.length) na.updateRanges.push(JR);
     pa.needsUpdate = true; na.needsUpdate = true;
   };
   place(0);

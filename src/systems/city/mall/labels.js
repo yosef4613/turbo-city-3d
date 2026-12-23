@@ -100,10 +100,10 @@ function cellList() {
 }
 
 /** createLabels() → { tex, uvOf(name), dispose() } — אטלס 2048×4096 עם אריזה במדפים (כמו בטרמינל) */
-export function createLabels() {
-  const W = 2048, H = 4096;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+export function createLabels() { const it = labelSteps(); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+// בצעדים: כל שלט — צעד (core/interior_loader.js)
+export function* labelSteps() {
+  const W = 2048;
   const cells = cellList();
   const rect = new Map();
   let x = 0, y = 0, rowH = 0;
@@ -112,8 +112,14 @@ export function createLabels() {
     rect.set(c.name, [x, y, c.w, c.h]); c.rect = rect.get(c.name);
     x += c.w + 4; rowH = Math.max(rowH, c.h);
   }
+  // גובה האטלס — לפי מה שבאמת בשימוש (כפולה של 256): פחות זיכרון ופחות העלאה לכרטיס
+  const H = Math.min(4096, Math.ceil((y + rowH + 4) / 256) * 256);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  // willReadFrequently — הקנבס בזיכרון הרגיל: ההעלאה לכרטיס ברצועות לא מחכה לקריאה חזרה מהכרטיס
+  const g = cv.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
-  for (const c of cells) { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); }
+  yield;
+  for (const c of cells) { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); yield; }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return {

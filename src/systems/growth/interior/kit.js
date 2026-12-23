@@ -51,10 +51,11 @@ export function createKit({ layer, stage, place }) {
   const group = new THREE.Group();
   const L0 = { geo, glow, metal, glassG, board, group: new THREE.Group() }; L0.group.name = 'level-0'; group.add(L0.group);
   const LV = new Map([[0, L0]]);
-  let gcur = L0.group;
+  let gcur = L0.group, curLevel = 0;
   group.name = 'garage-interior-' + place + '-' + stage;
   const segs = [], boxes = [], anims = [], lights = [], parts = new Set();
   const rooms = []; // r3-interior-cam: [x0,z0,x1,z1,h] — גובה התקרה למצלמת הפנים (ceilingAt)
+  const todo = []; // עבודה שנדחתה ל-finishSteps (הציור הראשון של המסכים)
   let lightN = 0;
   const C = (c) => (typeof c === 'string' || typeof c === 'number' ? col(c) : c);
   const pick = (o) => (o && o.glow ? glow : o && o.metal ? metal : geo);
@@ -117,7 +118,7 @@ export function createKit({ layer, stage, place }) {
     lamp(x, y, z, w = 1.2, d = 0.25, c = '#fff6df', intensity = 14, dist = 14) {
       K.box(x, y - 0.08, z, w, d, 0.08, c, { glow: true });
       K.box(x, y, z, w + 0.1, d + 0.1, 0.06, '#3a3f44');
-      if (lightN < 8 && intensity > 0) { const L = new THREE.PointLight(0xfff1d8, intensity, dist, 1.6); L.position.set(x, y - 0.3, z); gcur.add(L); lights.push(L); lightN++; }
+      if (lightN < 8 && intensity > 0) { const L = new THREE.PointLight(0xfff1d8, intensity, dist, 1.6); L.position.set(x, y - 0.3, z); gcur.add(L); lights.push(L); L.userData.level = curLevel; lightN++; }
     },
     // ---- חפצים מוכנים ----
     car(x, z, yaw, color, o = {}) { const m = new THREE.Mesh(carGeo(color, o), M.main); m.position.set(x, o.y || 0, z); m.rotation.y = yaw; gcur.add(m); K.col.box(x, z, Math.abs(Math.sin(yaw)) > 0.7 ? 2.3 : 1.0, Math.abs(Math.sin(yaw)) > 0.7 ? 1.0 : 2.3); parts.add('car'); return m; },
@@ -195,7 +196,7 @@ export function createKit({ layer, stage, place }) {
       m.position.set(x, y + h / 2, z); m.rotation.y = face; gcur.add(m);
       let next = 0;
       const paint = (t, tod) => { try { draw(g, cv.width, cv.height, t, tod); tex.needsUpdate = true; } catch (e) { /* */ } };
-      paint(0, 12);
+      todo.push((tod) => { paint(0, tod); next = 0.05 + (todo.length % 8) * 0.06; }); // הציור הראשון — ב-finishSteps, בצעד משלו; ואחר כך המסכים לא מצטיירים כולם באותו פריים
       anims.push((t, dt, tod) => { if (t >= next) { next = t + 1 / Math.max(0.1, fps); paint(t, tod); } });
       parts.add('screen');
       return m;
@@ -204,10 +205,18 @@ export function createKit({ layer, stage, place }) {
     level(n) {
       let L = LV.get(n);
       if (!L) { L = { geo: new Geo(8192), glow: new Geo(1024), metal: new Geo(2048), glassG: new Geo(256), board: new SignBoard(), group: new THREE.Group() }; L.group.name = 'level-' + n; group.add(L.group); LV.set(n, L); }
-      ({ geo, glow, metal, glassG, board } = L); gcur = L.group;
+      ({ geo, glow, metal, glassG, board } = L); gcur = L.group; curLevel = n;
       return K;
     },
     showLevels(pred) { for (const [n, L] of LV) L.group.visible = !!pred(n); },
+    // צירופי הנורות שיכולים להיות דלוקים יחד כשמציגים רק חלק מהרמות (three מקמפל תוכנית לכל מספר נורות): כל רמה לבד, כולן, ובלי
+    // נורות. עם רמה אחת — אין צירופים אחרים
+    lightSets() {
+      if (LV.size < 2) return [];
+      const base = group.children.filter((o) => o.isLight), out = new Map();
+      for (const L of [[], lights, ...[...LV.keys()].map((n) => lights.filter((l) => l.userData.level === n))]) out.set(L.length, base.concat(L));
+      return [...out.values()];
+    },
     colliders: () => ({ segs, boxes }),
     // r3-interior-cam: גובה התקרה מעל הרצפה בנקודה — החדר הנמוך שמכיל אותה (מחוץ לכל חדר — def). יחסי לקומה: גם בשלב רב־קומתי
     // (stage5 מזיז כל קומה ב-dy, ו-K.room נרשם בגובה של הקומה עצמה)
@@ -215,16 +224,16 @@ export function createKit({ layer, stage, place }) {
     parts: () => [...parts],
     stats: () => ({ tris: Math.round([...LV.values()].reduce((a, L) => a + L.geo.count + L.glow.count + L.metal.count, 0) / 3), signs: [...LV.values()].reduce((a, L) => a + L.board.items.length, 0), lights: lights.length, moving: anims.length, colliders: segs.length + boxes.length }),
     // ---- בסוף ----
-    finish() {
+    // בצעדים (r4-stall-doors, core/interior_loader.js): כל מסך חי, כל מאפיין של רשת וכל שלט — צעד
+    *finishSteps(tod = 12) {
+      while (todo.length) { todo.pop()(tod); yield; }
       const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x8f8578, 0.95);
       const sun = new THREE.DirectionalLight(0xfff1dc, 0.8); sun.position.set(-20, 40, -30); sun.target.position.set(0, 0, 10);
       group.add(hemi, sun, sun.target);
       let sm = null;
       for (const [n, L] of LV) {
-        if (L.geo.count) L.group.add(new THREE.Mesh(L.geo.build(), M.main));
-        if (L.metal.count) L.group.add(new THREE.Mesh(L.metal.build(), M.metal));
-        if (L.glow.count) L.group.add(new THREE.Mesh(L.glow.build(), M.glow));
-        const sg = L.board.items.length ? L.board.finish('garage-interior-signs' + (n ? '-' + n : '')) : null;
+        for (const [src, m] of [[L.geo, M.main], [L.metal, M.metal], [L.glow, M.glow]]) if (src.count) { L.group.add(new THREE.Mesh(yield* src.buildSteps(), m)); yield; }
+        const sg = L.board.items.length ? yield* L.board.finishSteps('garage-interior-signs' + (n ? '-' + n : ''), true) : null;
         if (sg) { L.group.add(sg); if (n === 0) sm = sg; }
       }
       K._signs = sm;

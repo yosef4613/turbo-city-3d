@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import createGraph from 'ngraph.graph';
 import { aStar } from 'ngraph.path';
@@ -17,6 +18,7 @@ import { buildAreas, buildBlocks } from './areas.js';
 import { buildProps } from './props.js';
 import * as brands from './brands.js';
 import createFallback from './fallback.js';
+import { createOccluder } from './occl.js';
 import { createRockslide } from './rockslide.js';
 
 const TILE = 500;
@@ -80,7 +82,7 @@ export default function create() {
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
-  const boxes = [];
+  let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
   const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
@@ -92,7 +94,7 @@ export default function create() {
   let graph = { nodes: [], edges: [], classes: {} };
   let net = null;
   let props = null;
-  let lhT = -9, lhOn = true, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
+  let lhT = -9, lhOn = false, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
   const lighthouseLit = () => {
     try {
       const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
@@ -107,8 +109,8 @@ export default function create() {
       }
       const e = ctx.status('economy') === 'ok' ? ctx.api('economy') : null;
       if (e && typeof e.unlocked === 'function') return !!e.unlocked('lighthouse_on');
-      return !m; // בלי מערכת המשימות/הכלכלה (בדיקות העיר) — דולקת כמו קודם
-    } catch { return true; }
+      return false; // לא יודעים שהוא תוקן — כבוי (הבעלים 23.12: "התאורה במגדל כבוי עד שזה מתוקן בסיפור")
+    } catch { return false; }
   };
   let mats = null;
   let bvh = null, bvhIds = null;
@@ -202,6 +204,7 @@ export default function create() {
     if (sz === dsize) return;
     for (const c of dsets[dsize].values()) {
       if (c.detail && !c.detail.dummy) { root.remove(c.detail); c.detail.geometry.dispose(); }
+      if (occl && c.oc) { occl.remove(c.oc); c.oc = null; }
       c.detail = null; c.pg = null; c.pj = 0; c.pb = null;
     }
     dsize = sz;
@@ -251,7 +254,8 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
+    nBoxes += list.length;
+    for (const b0 of list) { const b = colBox(b0); b[SEEN] = 0; indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
     if (!ring) return;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
@@ -548,6 +552,7 @@ export default function create() {
     },
     cheap: () => { const v = U.uCheap.value; return { noise: v.x > 0.5, env: v.y > 0.5, interior: v.z > 0.5, lamps: v.w > 0.5 }; },
     // מעבר העומק המקדים של הקירות (ברירת מחדל: פועל) — להשוואה ולמדידה
+    setOccl(on) { if (occl) occl.enable(on); }, // ‏?gpuprobe
     setPrepass(on) { prezMode = on === 'auto' ? 'auto' : on ? 'on' : 'off'; prezOn = prezMode !== 'off'; syncPrez(); return prezMode; },
     prepass: () => ({ mode: prezMode, active: prezOn && prezWant }),
     // מפולת הסלעים בדרך לראש הגבעה (פרק 3): { on, rocks, tris, ramp: {x, z, endX, endZ, rise} } או null
@@ -900,6 +905,7 @@ export default function create() {
     updateLod(cam.position, cam);
     const t1 = M ? performance.now() : 0;
     updateShadowProxy(cam.position, sunDir);
+    if (occl) occl.update(cam, occlOn && !(ctx.api('render').waterSeen && ctx.api('render').waterSeen()));
     if (M) { const t2 = performance.now(); M.add('city.lod', t1 - t0); M.add('city.shadow', t2 - t1); }
   }
   function installHook() {
@@ -916,6 +922,21 @@ export default function create() {
     };
     scene.userData.tcCityLod = true;
     hooked = true;
+  }
+  // r4-fast2x: אריחים שמוסתרים לגמרי בבניינים לא מצוירים (occl.js) — medium/high. ‏?occl=0 — כבוי
+  let occl = null, occlOn = false;
+  function makeOccluder() {
+    const R = ctx.api('render'), r = R && R.renderer ? R.renderer() : null;
+    if (!r || !r.capabilities || !r.capabilities.isWebGL2 || (ctx.params && ctx.params.get && ctx.params.get('occl') === '0')) return;
+    occl = createOccluder({ renderer: r, parent: root });
+    const box = new THREE.Box3();
+    const put = (objs) => {
+      box.makeEmpty();
+      for (const o of objs) if (o && o !== objs[2]) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox); }
+      if (!box.isEmpty()) occl.add(objs, box);
+    };
+    for (const t of tileList) put([t.wm, t.gm, t.pm]);
+    for (const p of pairs) put([p.wm, p.gm]);
   }
   // low: הצל של העיר מהרשת הקרובה בלבד · אחרת: כל אריח מטיל צל (כמו קודם)
   function setShadowMode(proxy) {
@@ -1056,6 +1077,7 @@ export default function create() {
           m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
           root.add(m);
           t.detail = m;
+          if (occl) { if (!built.boundingBox) built.computeBoundingBox(); t.oc = occl.add([m], built.boundingBox); }
         } else t.detail = { visible: false, dummy: true };
       }
       if (t.detail && !t.detail.dummy) {
@@ -1064,6 +1086,7 @@ export default function create() {
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
         if (d > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
+          if (occl && t.oc) { occl.remove(t.oc); t.oc = null; }
           t.detail.geometry.dispose();
           t.detail = null;
           stats.detailFreed = (stats.detailFreed || 0) + 1;
@@ -1078,18 +1101,21 @@ export default function create() {
   // ‏low (סבב 6, מילוי פיקסלים בלילה): 3 פנסים לתא, עד 200 מ' (היה 4 / 300)
   const LAMP_Q = { high: [6, 0], medium: [6, 700], low: [3, 150] };
   function setQuality(q) {
-    detailDist = DETAIL[q] || DETAIL.high;
+    // r4-fast2x: ב-high המרחקים לפי הרזולוציה שהסצנה מצוירת בה (render.lodK)
+    let k = 1; try { const R = ctx.api('render'); if (R.lodK && R.quality() === q) k = R.lodK(); } catch { k = 1; }
+    occlOn = q !== 'low';
+    detailDist = (DETAIL[q] || DETAIL.high) * k;
     setDetailSize(DCELL[q] || DCELL.high);
-    farDist = FAR[q] || FAR.high;
-    midDist = MID[q] || MID.high;
-    far2Dist = FAR2[q] || FAR2.high;
+    farDist = (FAR[q] || FAR.high) * k;
+    midDist = (MID[q] || MID.high) * k;
+    far2Dist = (FAR2[q] || FAR2.high) * k;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
     prezAlways = true; // מדידה אמיתית (pc2, ‏Intel UHD): בלי המעבר המקדים ברחוב ‏+9–11 מ"ש — תמיד פועל, בכל רמה
     // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
     // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
     if (!cheapManual) U.uCheap.value.x = q === 'low' ? 1 : 0;
-    if (props && props.setNearK) props.setNearK(NEAR_K[q] || 1);
+    if (props && props.setNearK) props.setNearK((NEAR_K[q] || 1) * (k < 1 ? 0.85 : 1));
     const lq = LAMP_Q[q] || LAMP_Q.high;
     if (props && props.setLampQuality) props.setLampQuality(lq[0], lq[1]);
   }
@@ -1181,17 +1207,21 @@ export default function create() {
       ctx.api('render').add(root);
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
+      try { makeOccluder(); } catch (e) { occl = null; ctx.warn('הסתרת אריחים לא פעילה: ' + (e && e.message)); }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
       R.registerMaterial(mats.facade, { kind: 'building' });
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
+      ctx.on('render:context-lost', () => { if (occl) occl.lost(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
+      // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
+      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       stats.initMs = Math.round(performance.now() - t0);
-      ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
+      ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: הלוגואים והפוסטרים נטענים ברקע ומעדכנים את האטלסים
       brandsP = brands.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'city_3.js', 'city_4.js', 'city_5.js']).then(() => {
@@ -1276,7 +1306,7 @@ export default function create() {
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
       for (const t of tiles.values()) if (t.lod >= 2) far++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, occl: occl ? occl.stats() : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }

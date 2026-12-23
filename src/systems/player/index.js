@@ -89,7 +89,11 @@ export default function createPlayer() {
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
-      return !Number.isFinite(h) || h < -0.45;
+      if (Number.isFinite(h) && h >= -0.45) return false;
+      // על סיפון מעל המים (גשר, אי בנוי, מזח — env.addDeck) הולכים; קודם גשר מעל ים עמוק עצר את ההליכה (r4-island, r4-inside-towers)
+      if (w.raycastGround(x, z) > 0.3) return false;
+      const c = ctx.api('city'), dk = c && c.heightOnRoad ? c.heightOnRoad(x, z) : null;
+      return !(Number.isFinite(dk) && dk > 0.2);
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];
@@ -379,6 +383,12 @@ export default function createPlayer() {
       return true;
     },
     puppetOn: () => !!pup,
+    // הרשת של יוסף עם החומר שלו בתוך מבנה — לחימום התוכנית לפני הכניסה (core/interior_loader.js · warmSteps)
+    puppetMesh() {
+      if (!char) return null;
+      try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } } catch (e) { return null; }
+      const m = Object.create(char.mesh); m.material = onePass; return m;
+    },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }

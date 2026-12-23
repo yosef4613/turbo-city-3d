@@ -193,7 +193,7 @@ export function createKolTurbo(o) {
     load: (p) => o.buffer(p.key),
     est: (p) => o.est(p),
     say: (p, off, dur) => o.say({ lineId: p.key, text: '', char: p.char, buf: p.buf || null, offset: off, duration: dur, show: true }),
-    stopVoice: (id) => o.stopVoice(id),
+    stopVoice: (id, how) => o.stopVoice(id, how), alive: o.alive, at: o.at,
     busy: () => o.busy(),
     onPart: (p, i) => { if (R.item && R.item.kind === 'pod') { P.cur = { id: R.item.id, i, t: 0 }; keep(); } },
     onEnd: (why) => itemEnd(why),
@@ -219,6 +219,7 @@ export function createKolTurbo(o) {
       const next = pickNext();
       if (!next) { goLegacy('empty'); return; }
       B.next = next; B.st = B.quick ? 'start' : 'line';
+      if (next.show) { next.parts = partsOf(next.show); seq.prime(next.parts[next.resume ? next.resume.i : 0]); }   // נטען בזמן שמרדכי מדבר
     }
     if (B.st === 'line') {
       B.st = 'start';
@@ -269,7 +270,7 @@ export function createKolTurbo(o) {
     o.emit('radio:nowplaying', { station: SID, title: sh.title || '', kind: kind === 'pod' ? 'podcast' : kind === 'seg' ? 'segment' : 'show', show: sh.id,
       series: R.item.series, guest: R.item.guest, guestName: R.item.guestName });
     o.emit('radio:ticker', { text: `קול טורבו · ${label}: ${sh.title || ''}`, station: SID, kind: 'show', show: sh.id });
-    seq.play(partsOf(sh), next.resume ? next.resume.i : 0, next.resume ? next.resume.t : 0);
+    seq.play(next.parts || partsOf(sh), next.resume ? next.resume.i : 0, next.resume ? next.resume.t : 0);
   }
   function itemEnd(why) {
     const it = R.item; if (!it) return;
@@ -352,8 +353,9 @@ export function createKolTurbo(o) {
   /* המקום בפודקאסט — נשמר (רענון הדף / טעינה ממשיכים מכאן) */
   function keepPos() { if (R.item && R.item.kind === 'pod') { const q = seq.pos(); if (q) { P.cur = { id: R.item.id, i: q.i, t: q.t }; keep(); } } }
   function pauseAll() {
-    if (R.phase === 'item') { seq.pause(); keepPos(); }
-    if (R.phase === 'break' && R.B && R.B.voice) { const v = R.B.voice; R.B.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
+    // יציאה מהרכב / מפה / תפריט: מסיימים את המשפט (עד 3 שנ׳) — לא נעצרים באמצעו
+    if (R.phase === 'item') { seq.pause('sentence'); keepPos(); }
+    if (R.phase === 'break' && R.B && R.B.voice) { const v = R.B.voice; R.B.voice = null; try { o.stopVoice(v, 'sentence'); } catch (e) { /* */ } }
   }
   function begin() {
     if (R.item && seq.paused) { R.phase = 'item'; if (!R.held) seq.resume(); return; }
@@ -380,7 +382,7 @@ export function createKolTurbo(o) {
     if (R.phase === 'idle' || (R.phase === 'item' && R.item && seq.paused && !R.held)) begin();
     else if (R.phase === 'break' && R.B) {
       const B = R.B;
-      if (B.voice && tnow(false) > B.until) { const v = B.voice; B.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
+      if (B.voice && tnow(false) > B.until && !(o.alive && o.alive(B.voice))) { const v = B.voice; B.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
       if (!B.voice) stepBreak();
     } else if (R.phase === 'song' && !R.trk) beginBreak({ quick: true });
     // המקום בפודקאסט — לשמירה (טעינה / רענון הדף ממשיכים מאותה נקודה)
@@ -415,7 +417,7 @@ export function createKolTurbo(o) {
       if (on === R.held) return;
       R.held = on; R.heldWhy = on ? why || 'news' : '';
       if (on) {
-        if (R.phase === 'item') seq.pause();
+        if (R.phase === 'item') seq.pause('sentence');              // המבזק מחכה לסוף המשפט
         else if (R.phase === 'song' && R.trk && R.trk.c) R.trk.c.hold(true, why);
         else if (R.phase === 'break' && R.B) R.B.waitFlash = true;
         note('hold', why);
@@ -436,8 +438,8 @@ export function createKolTurbo(o) {
     /** שורות הפתיחה / החזרה של המבזק: בהפסקה — בלי (מרדכי הוא השדרן); באמצע פודקאסט — שלנו; באמצע שיר — null (flash.json) */
     flashLines: () => (R.phase === 'item' ? { breakin: KT_BREAKIN.slice(), back: KT_BACK.slice() } : R.phase === 'song' ? null : { breakin: [], back: [] }),
     voiceStart(id, dur) { seq.voiceStart(id, dur); },
-    voiceEnd(id) {
-      seq.voiceEnd(id);
+    voiceEnd(id, e) {
+      seq.voiceEnd(id, e);
       const B = R.B;
       if (B && id && B.voice === id) { B.voice = null; stepBreak(); }
     },

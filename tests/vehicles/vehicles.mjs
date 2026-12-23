@@ -31,7 +31,7 @@ const ok = (name, cond, info = '') => {
   console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`);
 };
 
-const server = await serve(path.join(ROOT, process.env.TC3D_DIST || 'dist'), 0);
+const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -315,15 +315,17 @@ try {
     const { T, V, car, spot, events } = window.H;
     if (typeof V.setDamageMul !== 'function' || typeof V.respawnNear !== 'function') return { missing: true };
     const w = spot('wall');
+    // המאגר שומר 300 אירועים אחרונים — סופרים לפי המספר הסידורי (seq), לא לפי האורך (מאגר מלא = אורך קבוע)
+    const lastSeq = () => { const e = T.events(1)[0]; return e ? e.seq : 0; };
     // נגיחה בקיר (‎z = w.z − 100) במהירות נתונה: מאיצים ומחזיקים מהירות עד ההתנגשות
     const crash = (id, kmh) => {
       V.teleport(id, { x: w.x, z: w.z - 35, heading: 0 }); T.step(2);
-      const n0 = T.events(2000).length;
+      const n0 = lastSeq();
       for (let i = 0; i < 60 * 9; i += 2) {
         const g = V.get(id);
         V.setControls(id, { throttle: g.kmh < kmh ? 1 : 0.25 });
         T.step(2);
-        if (T.events(2000).slice(n0).some((e) => e.type === 'vehicle:collision' && e.payload.vid === id)) break;
+        if (T.events(2000).some((e) => e.seq > n0 && e.type === 'vehicle:collision' && e.payload.vid === id)) break;
       }
       V.setControls(id, { brake: 1 }); T.step(40);
       return V.get(id).damage;
@@ -347,10 +349,10 @@ try {
     V.setLights(c, true);
     V.setControls(c, { throttle: 1 }); T.step(150);
     const after = { kmh: V.get(c).kmh, damage: V.get(c).damage, lights: V.telemetry(c).lights };
-    const n1 = T.events(2000).length;
+    const n1 = lastSeq();
     V.setDamageMul(c, 5); crash(c, 80);
     const pose = V.respawnNear(c);
-    const resp = T.events(2000).slice(n1).filter((e) => e.type === 'vehicle:respawned' && e.payload.vid === c).length;
+    const resp = T.events(2000).filter((e) => e.seq > n1 && e.type === 'vehicle:respawned' && e.payload.vid === c).length;
     const afterResp = V.get(c);
     V.despawn(c);
     return { d1, d3, dMul, k, destroyed, deadKmh, rep, after, pose, resp, respDmg: afterResp.damage };

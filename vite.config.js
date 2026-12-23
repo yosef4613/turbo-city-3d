@@ -69,6 +69,48 @@ function scrubPlugin() {
   };
 }
 
+// r4-stall-gc: הקצאות בתוך three בכל ציור (WebGLUniforms, ‏~80 ק"ב לצעד ב-high). gl.uniform3f(addr, v.x, v.y, v.z) — כל מספר עשרוני
+// שעובר לפונקציה של הדפדפן נעטף באובייקט, והמטמון של כל אחיד הוא מערך JS כללי (כל כתיבה לתוכו — עוד אובייקט). כאן: אותה קריאה
+// עם Float32Array קבוע אחד, והמטמון של אחידים עשרוניים — Float64Array (מתחיל ב-NaN: ההשוואה הראשונה תמיד "שונה", כמו מערך ריק).
+// אותם ערכים בדיוק. three בגרסה קבועה; אם הקוד שלו משתנה — הבנייה נכשלת כאן בקול ולא בשקט.
+function threeAllocPlugin() {
+  const RX = /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/;
+  // הקריאה של v.x עצמה מקצה: לפונקציה מגיעים סוגים רבים (Vector3, Color…), ואז V8 עוטף כל מספר עשרוני שהוא קורא מהשדות. לכן
+  // הערכים נכתבים דרך מתודה של הסוג (tcPut), שרואה תמיד סוג אחד. מה שאינו מהסוגים האלה (מערך, אובייקט פשוט) — הקוד המקורי.
+  const vec = (n) => `function setValueV${n}f( gl, v ) {\n\n	if ( v.tcPut !== undefined ) { v.tcPut(); tcVec${n}( gl, this ); return; }\n`;
+  const mat = (n) => `function setValueM${n}( gl, v ) {\n\n	if ( v.elements !== undefined ) { if ( tcMat( this.cache, v.elements, tcM${n}, ${n * n} ) ) gl.uniformMatrix${n}fv( this.addr, false, tcM${n} ); return; }\n`;
+  const swaps = [
+    ...[2, 3, 4].map((n) => [new RegExp(`function setValueV${n}f\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, vec(n)]),
+    ...[3, 4].map((n) => [new RegExp(`function setValueM${n}\\( gl, v \\) \\{\\r?\\n`, 'g'), 1, mat(n)]),
+    [/(class SingleUniform \{\s*constructor\( id, activeInfo, addr \) \{\s*this\.id = id;\s*this\.addr = addr;\s*)this\.cache = \[\];/g, 1, '$1this.cache = tcUniformCache( activeInfo.type );'],
+  ];
+  const HEAD = `
+const tcD = new Float64Array( 4 ), tcU2 = new Float32Array( 2 ), tcU3 = new Float32Array( 3 ), tcU4 = new Float32Array( 4 ), tcM3 = new Float32Array( 9 ), tcM4 = new Float32Array( 16 );
+const tcFloatLen = { 0x1406: 1, 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
+function tcUniformCache( type ) { const n = tcFloatLen[ type ]; return n ? new Float64Array( n ).fill( NaN ) : []; }
+Vector2.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; };
+Vector3.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; };
+Vector4.prototype.tcPut = function () { tcD[ 0 ] = this.x; tcD[ 1 ] = this.y; tcD[ 2 ] = this.z; tcD[ 3 ] = this.w; };
+Color.prototype.tcPut = function () { tcD[ 0 ] = this.r; tcD[ 1 ] = this.g; tcD[ 2 ] = this.b; };
+function tcVec2( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] ) return; tcU2[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU2[ 1 ] = c[ 1 ] = tcD[ 1 ]; gl.uniform2fv( u.addr, tcU2 ); }
+function tcVec3( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] ) return; tcU3[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU3[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU3[ 2 ] = c[ 2 ] = tcD[ 2 ]; gl.uniform3fv( u.addr, tcU3 ); }
+function tcVec4( gl, u ) { const c = u.cache; if ( c[ 0 ] === tcD[ 0 ] && c[ 1 ] === tcD[ 1 ] && c[ 2 ] === tcD[ 2 ] && c[ 3 ] === tcD[ 3 ] ) return; tcU4[ 0 ] = c[ 0 ] = tcD[ 0 ]; tcU4[ 1 ] = c[ 1 ] = tcD[ 1 ]; tcU4[ 2 ] = c[ 2 ] = tcD[ 2 ]; tcU4[ 3 ] = c[ 3 ] = tcD[ 3 ]; gl.uniform4fv( u.addr, tcU4 ); }
+function tcMat( c, e, out, n ) { let d = false; for ( let i = 0; i < n; i ++ ) { if ( c[ i ] !== e[ i ] ) { c[ i ] = e[ i ]; d = true; } } if ( d ) for ( let i = 0; i < n; i ++ ) out[ i ] = c[ i ]; return d; }
+`;
+  return {
+    name: 'tc3d-three-alloc',
+    transform(code, id) {
+      if (!RX.test(id)) return null;
+      for (const [rx, n, to] of swaps) {
+        const hits = (code.match(rx) || []).length;
+        if (hits !== n) this.error(`threeAllocPlugin: ${rx} נמצא ${hits} פעמים במקום ${n} — הגרסה של three השתנתה?`);
+        code = code.replace(rx, to);
+      }
+      return { code: code + HEAD, map: null };
+    },
+  };
+}
+
 // hls.js (השידור החי): מילים שהסינון מסמן בתוך שמות של הספרייה (updating, remuxVideo, rollover…) — אחרי הכיווץ, בקובץ של hls בלבד,
 // אות אחת בכל מילה נכתבת כ-‎\uXXXX‎. ב-JS זה אותו שם בדיוק (מזהה, שם תכונה, מחרוזת, תבנית או ביטוי רגולרי) — לא משנה התנהגות.
 const HLS_SCRUB = [
@@ -93,7 +135,9 @@ function hlsScrubPlugin() {
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), scrubPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
+  worker: { format: 'es' },
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',
