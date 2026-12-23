@@ -149,7 +149,7 @@ const SENT = ['"איפה שהלחם מריח והשעון מצלצל."', '"אי�
 const ANSWER = ['old', 'hills', 'marina'];
 function drawMatch(g, E, W, H, m) {
   g.fillStyle = '#d9c38c'; g.fillRect(0, 0, W, H);
-  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 3600 }, { x: 16, y: 148, w: W - 32, h: H - 164 });
+  const P = drawCity(g, E, { x0: 300, z0: 100, x1: 3900, z1: 4000 }, { x: 16, y: 148, w: W - 32, h: H - 164 });
   g.strokeStyle = '#6b4a22'; g.lineWidth = 6; g.strokeRect(16, 148, W - 32, H - 164);
   g.fillStyle = '#fff6de'; g.fillRect(16, 12, W - 32, 122);
   const k = Math.min(2, m.k);
@@ -164,7 +164,7 @@ function drawMatch(g, E, W, H, m) {
     g.beginPath(); g.arc(x, y, done ? 25 : 16, 0, Math.PI * 2); g.fill();
     if (done) text(g, String(n + 1), x, y + 2, 32, '#fff', { weight: 800 });
     g.font = `800 ${sel ? 36 : 29}px ${FONT}`;
-    const w = g.measureText(p.name).width + 22, h = sel ? 48 : 40, ly = y + 30;
+    const w = g.measureText(p.name).width + 22, h = sel ? 48 : 40, ly = y + 30 + h > H - 26 ? y - 30 - h : y + 30;
     g.fillStyle = sel ? '#d0352a' : done ? '#1f7a43' : 'rgba(255,248,228,.93)';
     g.beginPath(); g.roundRect(x - w / 2, ly, w, h, 8); g.fill();
     text(g, p.name, x, ly + h / 2 + 2, sel ? 36 : 29, sel || done ? '#fff' : '#2a1c08', { weight: 800 });
@@ -546,6 +546,8 @@ function cleanCine(st, E) {
   if (st.locked) { lockPlayer(E, false); st.locked = false; }
   if (st.posed) { pose(E, null, { prop: null }); st.posed = false; }
   closeOverlay(st, E);
+  if (st.faded) { st.faded = false; E.api('ui').fade(false, 250); }
+  readingHud(st, false);
   st.introT = null;
 }
 function closeOverlay(st, E) {
@@ -683,7 +685,7 @@ function matchStart(M, s, st, E, k = 0) {
     cine(true); st.cined = true;
     const cv = paintCanvas(1024, 724, null);
     if (cv) {
-      cv.canvas.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,900px,104vh);z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
+      cv.canvas.style.cssText = 'position:fixed;left:50%;top:52.5%;transform:translate(-50%,-50%);height:min(76vh,60vw);width:auto;z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
       cv.canvas.className = 'tc-m11-map';
       document.body.appendChild(cv.canvas);
       st.overlay = cv;
@@ -758,6 +760,12 @@ function visitSeq(M, s, st, E) {
   st.cam = st.cam || createCam(E);
   st.seq = createSeq(E, M, [
     {
+      name: 'dark', min: 1.15,
+      start: () => { E.api('ui').fade(true, 150); st.faded = true; hideYosef(E, true); },
+      cam: (cam) => cam.hold({ x: VISIT.x, y: top + 0.56, z: VISIT.z + 0.2, lx: VISIT.x, ly: top, lz: VISIT.z, fov: 46 }),
+      end: () => { E.api('ui').fade(false, 250); st.faded = false; },
+    },
+    {
       name: 'sign', min: 4.5, lines: linesOf(s, 'm11.09'),
       start: () => hideYosef(E, true),
       cam: (cam) => cam.go({ x: VISIT.x, y: top + 0.56, z: VISIT.z + 0.2, lx: VISIT.x, ly: top, lz: VISIT.z, fov: 46 }, { x: VISIT.x, y: top + 0.44, z: VISIT.z + 0.14, lx: VISIT.x, ly: top, lz: VISIT.z + 0.03, fov: 46 }, 3.5),
@@ -823,6 +831,15 @@ function roomLeave(st, E) {
   }
   try { const K = roomsKit(E), mem = K && K.mem && K.mem('archive'); if (mem && mem.state && mem.state.find) mem.state.find.active = false; } catch { /* */ }
 }
+// על סף הדלת, החדר לא פתוח ולא נפתח כרגע, ואין כוכבים (אז הדלת סגורה בכוונה)
+function doorStuck(E) {
+  const d = roomDoor(E), K = roomsKit(E);
+  if (!d || !K || (K.state && K.state() !== 'out')) return false;
+  if (D(E.pos(), { x: d.wx ?? d.x, z: d.wz ?? d.z }) > 1.6) return false;
+  try { return !(E.api('police').wanted() > 0); } catch { return true; }
+}
+// דף פתוח בחדר (כרטיס, יומן, ספר מבקרים): מצב סצנה, כדי שכרטיס המשימה וההנחיות לא יציצו מאחוריו
+function readingHud(st, on) { if (!!st.reading !== !!on) { st.reading = !!on; cine(!!on); } }
 const roomLock = (E, on) => { const R = insideRoom(E); if (R) R.locked = on; };
 function roomSay(M, s, st, E, id) {
   if (st.got[id]) return;
@@ -921,6 +938,7 @@ export const HANDLERS = {
       st.intro = true;
     },
     tick(M, s, st, E, dt) {
+      if (st.inside) { const R = insideRoom(E); readingHud(st, !!(R && R._sheet)); }
       if (st.phase === 'mini_match') { tickMatch(M, s, st, E, dt); return null; }
       if (st.inside) {
         if (st.hiT >= 0) {
@@ -931,8 +949,8 @@ export const HANDLERS = {
         if (st.wantMatch) { st.wantMatch = false; matchStart(M, s, st, E); return null; }
         // בפנים החדר מסמן בעצמו; אנחנו רק את הרמז של ריבי
         if (st.got.enter && !st.got.logbook_found && !st.got.logbook_read && !st.hinted) { st.idle += dt; if (st.idle > 40) { st.hinted = true; L(s, M, E, ['m11.21']); } }
-        // החדר לא נפתח (לא נטען): אחרי חצי דקה ליד הדלת — החיפוש בחוץ
-        if (!st.got.enter) { if (D(E.pos(), roomDoor(E) || ROOM_DOOR) < 6) st.wait += dt; if (st.wait > 30) goOutside(M, s, st, E); }
+        // יש חדר — יש רק חדר. הארונות בחוץ מופיעים רק אם הוא באמת לא נפתח: עומדים על הסף 20 שנ' ואין כניסה
+        if (!st.got.enter) { st.wait = doorStuck(E) ? st.wait + dt : 0; if (st.wait > 20) goOutside(M, s, st, E); }
         if (st.visEarly && st.matched && st.pending <= 0) { st.visEarly = false; roomSay(M, s, st, E, 'visitors_book'); }
         return st.finished && st.pending <= 0 ? 'done' : null;
       }
@@ -1003,7 +1021,8 @@ export const HANDLERS = {
       if (name !== 'solve' || !isTest()) return false;
       if (st.phase === 'mini_room') {
         const K = roomsKit(E), R = insideRoom(E);
-        if (!R) { K.enter('archive', { force: true }); return true; }
+        // שחקן הבדיקה רץ בלולאה אחת ולא יכול לחכות לטעינת חדר: בלי כניסה מראש — בודקים את הגיבוי שבחוץ
+        if (!R) { st.tries = (st.tries || 0) + 1; if (st.tries > 5) goOutside(M, s, st, E); return true; }
         if (R._sheet) { R._sheet.close(true); return true; }
         const f = R.arch.find, id = !f.found ? (!f.ships ? 'shelf_ships' : !f.maps ? 'map_table' : 'shelf_recipes') : f.carrying ? 'read' : f.read && st.matched ? 'guest_book' : null;
         const q = id && K.actions().find((x) => x.id === id);
