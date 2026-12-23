@@ -8,7 +8,7 @@
 // התפאורה הקבועה — ch3_places.js. לכל סוג שלב save/restore (שמירה באמצע).
 import * as THREE from 'three';
 import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, REAL } from './ch34_kit.js';
-import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, makeBoulder } from './ch3_places.js';
+import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, createDrip, makeBoulder } from './ch3_places.js';
 
 const F = () => KEY() + ' — ';
 const gy = (E, x, z) => REAL.groundY(E, x, z);
@@ -88,6 +88,14 @@ function glowMesh() { // החץ המאיר, מעל המרקם של הטבעת
   m.userData.own = [m.material]; m.renderOrder = 4;
   return m;
 }
+function northMark() { // משולש זהב על שפת הטבעת, בצפון האמיתי
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -RING.r * 0.98, -0.07, 0, -RING.r * 1.2, 0.07, 0, -RING.r * 1.2, 0, 0, -RING.r * 0.98, 0.07, 0, -RING.r * 1.2, -0.07, 0, -RING.r * 1.2], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0.5, 0.45, 0.45, 0.55, 0.45, 0.5, 0.5, 0.55, 0.45, 0.45, 0.45], 2));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTex || (glowMesh(), glowTex), color: '#ffd24a', transparent: true, depthWrite: false }));
+  m.userData.own = [m.material]; m.renderOrder = 4;
+  return m;
+}
 const setRing = (st) => { const o = places().town; if (o && o.ring) o.ring.rotation.y = -st.ang; if (st.glow) st.glow.rotation.y = -st.ang; };
 const ring = {
   wantsInteract: () => true,
@@ -111,7 +119,16 @@ const ring = {
     if (N && st.hi && st.t - st.hi > 3 && !st.hi2) { st.hi2 = true; try { N.wave('ch3_baker', false); } catch { /* */ } }
     // מי שעובר ליד היונים — מבריח חלק מהן? לא: הן עפות כולן, ברגע הנכון
     if (st.phase === 'walk') return null;
-    if (st.phase === 'intro') { st.cam.tick(dt); st.pt += dt; if (st.pt > 3.1) { st.phase = 'mini_ring'; st.pt = 0; st.cam.track(() => ringShot(E, st.up)); M.dirty = true; } return null; }
+    if (st.phase === 'intro') { st.cam.tick(dt); st.pt += dt; if (st.pt > 2.2) { st.phase = 'mini_look'; st.pt = 0; st.cam.track(() => ringShot(E, st.up)); M.dirty = true; } return null; }
+    if (st.phase === 'mini_look') { // קודם מקש אחד: W — למעלה, אל "צ" של השבשבת
+      st.pt += dt;
+      const w = keyDown(E, 'up') || st.pt > 14; // לא לחץ? המבט עולה לבד
+      st.up = clamp(st.up + (w ? dt : -dt) / 0.9);
+      st.seen = st.up >= 1 ? (st.seen || 0) + dt : st.seen || 0;
+      if (st.seen > 0.9) { st.phase = 'mini_ring'; st.pt = 0; st.tries = 0; st.lvl = 0; M.dirty = true; }
+      st.cam.tick(dt);
+      return null;
+    }
     if (st.phase === 'mini_ring') {
       st.pt += dt;
       const l = keyDown(E, 'left'), r = keyDown(E, 'right'), w = keyDown(E, 'up');
@@ -122,9 +139,14 @@ const ring = {
         st.ang = wrap(st.ang + v * TURN * dt); setRing(st); st.rest = 0; st.moved = true;
         if (Math.floor(st.ang / 0.2618) !== a0) sfx(E, 'step', 0.8);
       } else st.rest = (st.rest || 0) + dt;
-      if (Math.abs(st.ang) < SNAP && !v && st.rest > 0.45) { ring.solve(M, s, st, E); return null; }
-      if (!st.hint && st.pt > 9) { st.hint = 1; const L = lineAt(s, 'm12.15'); if (L.length) E.say(M, { kind: 'msg', lines: L }); }
-      if (st.hint === 1 && st.pt > 34) { st.hint = 2; E.notify('החזק W: למעלה, "צ" המוזהבת של השבשבת מראה את הצפון', { ms: 6000 }); }
+      if (Math.abs(st.ang) < (st.lvl ? 0.34 : SNAP) && !v && st.rest > 0.45) { ring.solve(M, s, st, E); return null; }
+      if (st.moved && !v && st.rest > 0.8) { st.moved = false; st.tries++; } // עצר במקום לא נכון — ניסיון
+      if (!st.hint && st.pt > 8) { st.hint = 1; const L = lineAt(s, 'm12.15'); if (L.length) E.say(M, { kind: 'msg', lines: L }); }
+      // עזרה לבד: אחרי שני ניסיונות או 40 שנ' — סימן זהב בצפון של הטבעת וסובלנות רחבה; ואם גם זה לא — הטבעת מסתובבת לבד
+      if (!st.lvl && (st.tries >= 2 || st.pt > 40)) { st.lvl = 1; st.lt = st.pt; st.tries = 0; st.mark = northMark(); st.set.add(st.mark, RING.x, gy(E, RING.x, RING.z) + RING.y + 0.015, RING.z, 0); sfx(E, 'ding', 0.6); }
+      if (st.mark) st.mark.material.opacity = 0.65 + 0.35 * Math.sin(st.t * 5);
+      if (st.lvl === 1 && (st.tries >= 2 || st.pt - st.lt > 20)) st.lvl = 2;
+      if (st.lvl === 2 && !v) { st.ang = wrap(st.ang - Math.sign(st.ang) * Math.min(Math.abs(st.ang), TURN * dt)); setRing(st); }
       st.cam.tick(dt);
       return null;
     }
@@ -141,15 +163,16 @@ const ring = {
     put(E, STAND.x, STAND.z, VIEW);
     lockPlayer(E, true); pose(E, 'work');
     REAL.act(M, s, E, 'inspect', { kind: 'stone_rose' });
-    // מיוסף אל ראש המגדל: שם "צ" המוזהבת, ומשם יורדים אל הטבעת
+    // המגדל כולו, ואז יורדים אל הטבעת
     st.cam = createCam(E, { hud: true });
     const g = gy(E, TOWER.x, TOWER.z), rx = rightX(VIEW), rz = rightZ(VIEW);
-    const a = { x: STAND.x + fwdX(TOWER.h) * 2.4 + rx * 1.7, y: g + 1.25, z: STAND.z + fwdZ(TOWER.h) * 2.4 + rz * 1.7, lx: TOWER.x, ly: g + 5.2, lz: TOWER.z, fov: 62 };
-    st.cam.track((k) => (k < 0.5 ? { ...a, ly: lerp(g + 3.2, g + 12.6, smooth(k * 2)), fov: lerp(62, 38, smooth(k * 2)) } : ringShot(E, 1 - (k - 0.5) * 2)), 3.1);
+    const a = { x: STAND.x + fwdX(TOWER.h) * 2.4 + rx * 1.7, y: g + 1.5, z: STAND.z + fwdZ(TOWER.h) * 2.4 + rz * 1.7, lx: TOWER.x, ly: g + 4.6, lz: TOWER.z, fov: 64 };
+    st.cam.track((k) => { const b = ringShot(E, 0), q = smooth((k - 0.25) / 0.75), o = {}; for (const n of ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov']) o[n] = lerp(a[n], b[n], q); return o; }, 2.2);
     M.dirty = true;
     return true;
   },
   solve(M, s, st, E) {
+    if (st.mark) st.mark.visible = false;
     st.phase = 'end'; st.ang = 0; st.up = 0; st.t1 = st.t; setRing(st);
     st.glow = glowMesh(); st.set.add(st.glow, RING.x, gy(E, RING.x, RING.z) + RING.y + 0.012, RING.z, 0); setRing(st);
     sfx(E, 'clank', 0.9); sfx(E, 'place', 1);
@@ -186,7 +209,7 @@ const ring = {
   close: (E) => Math.hypot(E.pos().x - RING.x, E.pos().z - RING.z) <= 2.3,
   objective(M, s, st, E) {
     if (st.phase === 'walk') return ring.close(E) ? F() + 'סובב את טבעת האבן' : s.objective;
-    return st.phase === 'mini_ring' ? 'A/D — סובב · W — הבט אל השבשבת' : 'שושנת הרוח';
+    return st.phase === 'mini_look' ? 'W — הבט למעלה, אל השבשבת' : st.phase === 'mini_ring' ? 'A/D — סובב את "צ" של האבן לאותו כיוון' : 'שושנת הרוח';
   },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
@@ -205,10 +228,10 @@ const ring = {
 // המסלול: מהמדרון שמצפון, קפיצה אחת בשולי הכביש, ואל הערימה (מצפון לרמפה — לא עליה)
 const FALL = [[3430.5, 641.5, 0], [3427.5, 648, 0], [3424.2, 655.5, 0.2], [3421.5, 659, 1.3], [3419, 661, 0.05], [3417.6, 662, 0.35], [BOULDER.x, BOULDER.z, 0]];
 const rockfall = {
-  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
+  enter(M, s, st, E) { st.phase = 'drive'; st.drip = createDrip(s.msgs, 6); st.tg = E.place(s.at, 'road'); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'drive') {
-      st.dt = (st.dt || 0) + dt;
+      st.dt = (st.dt || 0) + dt; st.drip.tick(M, E, dt);
       if (D(E.pos(), st.tg) > (s.radius || 14)) return null;
       rockfall.begin(M, s, st, E);
       return null;
@@ -273,8 +296,8 @@ const AX = new THREE.Vector3();
 
 // ---------- הירידה למרינה: נסיעה רגילה (מאחור — האפור של פרק 13), או דרך קצרה ----------
 const ride = {
-  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.t = 0; },
-  tick(M, s, st, E, dt) { st.t += dt; return D(E.pos(), st.tg) <= (s.radius || 20) ? 'done' : null; },
+  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); },
+  tick(M, s, st, E, dt) { st.drip.tick(M, E, dt); return D(E.pos(), st.tg) <= (s.radius || 20) ? 'done' : null; },
   travel(M, s, st, E) { return hop(E, s.hop, st.tg); },
   target: (M, s, st) => ({ ...st.tg, radius: s.radius || 20 }),
   objective(M, s, st, E) { return s.objective + (s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — ירידה מהירה למרינה' : ''); },
@@ -307,7 +330,7 @@ const meet = {
   begin(M, s, st, E) {
     st.phase = 'talk'; M.dirty = true;
     alone(E, st, true);
-    const N = REAL.npcOf(E), p = E.pos(), dx = p.x - MEET.x, dz = p.z - MEET.z, L = Math.max(0.1, Math.hypot(dx, dz)), ux = dx / L, uz = dz / L, h = headingOf(-ux, -uz);
+    const N = REAL.npcOf(E), p = E.pos(), dx = p.x - MEET.x, dz = p.z - MEET.z, L = Math.hypot(dx, dz), ux = L > 1 ? dx / L : 1, uz = L > 1 ? dz / L : 0, h = headingOf(-ux, -uz);
     // יוסף עוצר, ונחום הולך אליו עד מטר וחצי
     const you = { x: MEET.x + ux * Math.max(3.6, L), z: MEET.z + uz * Math.max(3.6, L) }, him = { x: you.x - ux * 1.55, z: you.z - uz * 1.55 };
     put(E, you.x, you.z, h); lockPlayer(E, true);
@@ -411,10 +434,14 @@ const posts = {
     if (st.phase === 'mini_posts') {
       const near = posts.near(st, E);
       if (near !== st.nearI) { st.nearI = near; M.dirty = true; }
+      // שני עמודים לא נכונים או 40 שנ' — סמן על עמוד הברזל, ונחום מצביע עליו
+      st.ct = (st.ct || 0) + dt;
+      if (!st.lvl && (Object.keys(st.tried).length >= 2 || st.ct > 40)) { st.lvl = 1; posts.showIron(st, E, true); if (N && N.get('nahum')) { N.lookAt('nahum', postX(PIER.ironIndex), PIER.deck + 0.8, PIER.postZ); N.point('nahum', true); st.pointed = st.t; st.unpoint = false; } }
       return null;
     }
     if (st.phase === 'mini_scrub') {
       const hold = st.auto || keyDown(E, 'action');
+      if (!hold && (st.idle += dt) > 40) st.auto = true; // לא הבין שמחזיקים — יוסף גומר לבד
       if (hold) {
         const k0 = Math.floor((st.prog / SCRUB) * 3 + 0.12);
         st.prog += dt; st.quiet = 0; st.scr = (st.scr || 0) - dt;
@@ -435,6 +462,7 @@ const posts = {
     if (st.phase === 'end') return st.seq.tick(dt) ? 'done' : null;
     return null;
   },
+  showIron(st, E, on) { const c = REAL.rt(E); if (on) REAL.setMark(c, postX(PIER.ironIndex), PIER.postZ, 1.2, true, PIER.deck); else REAL.setMark(c, null); },
   near(st, E) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd) { bd = d; b = i; } }); return b; },
   leave(M, st, E) { st.phase = 'mini_posts'; st.cam.end(); REAL.showBar(null); pose(E, null); lockPlayer(E, false); M.dirty = true; },
   interact(M, s, st, E) {
@@ -446,17 +474,17 @@ const posts = {
       put(E, E.pos().x, E.pos().z, headingOf(x - E.pos().x, PIER.postZ - E.pos().z));
       sfx(E, 'step', 1); st.tried[i] = 1;
       const n = Object.keys(st.tried).length;
-      E.notify(n > 2 ? 'עוד עץ. חפש כתם חלודה על הרצפה' : ['עץ. נשמע חלול', 'גם זה עץ, עם חבל ישן'][n - 1], { ms: 2600 });
-      if (N && N.get('nahum')) { const p = E.pos(); N.lookAt('nahum', p.x, PIER.deck + 1.5, p.z); N.gesture('nahum', 'thanks', 1.6); if (n > 1) { N.lookAt('nahum', postX(PIER.ironIndex), PIER.deck + 0.8, PIER.postZ); N.point('nahum', true); st.pointed = st.t; st.unpoint = false; } }
+      E.notify(n > 1 ? 'גם זה עץ. נחום מצביע על העמוד הנכון' : 'עץ. נשמע חלול', { ms: 2600 });
+      if (N && N.get('nahum') && n < 2) { const p = E.pos(); N.lookAt('nahum', p.x, PIER.deck + 1.5, p.z); N.gesture('nahum', 'thanks', 1.6); }
       M.dirty = true;
       return true;
     }
-    st.phase = 'mini_scrub'; st.quiet = 0;
+    st.phase = 'mini_scrub'; st.quiet = 0; st.idle = 0; posts.showIron(st, E, false);
     REAL.act(M, s, E, 'inspect', { kind: 'iron_plate' });
     put(E, x + 0.12, PIER.postZ + 0.86, -0.12);
     lockPlayer(E, true); pose(E, 'work');
     st.cam = createCam(E, { hud: true });
-    st.cam.go({ x: x + 1.5, y: PIER.deck + 1.75, z: PIER.postZ + 1.55, lx: x, ly: PIER.deck + 0.8, lz: PIER.postZ + 0.3, fov: 50 }, { x: x + 0.62, y: PIER.deck + 1.12, z: PIER.postZ + 1.12, lx: x + 0.02, ly: PIER.deck + 0.72, lz: PIER.postZ + 0.18, fov: 40 }, 1.6);
+    st.cam.go({ x: x + 1.5, y: PIER.deck + 1.75, z: PIER.postZ + 1.55, lx: x, ly: PIER.deck + 0.8, lz: PIER.postZ + 0.3, fov: 50 }, { x: x + 0.62, y: PIER.deck + 1.12, z: PIER.postZ + 1.12, lx: x + 0.02, ly: PIER.deck + 0.6, lz: PIER.postZ + 0.18, fov: 42 }, 1.6);
     M.dirty = true;
     return true;
   },
@@ -479,7 +507,8 @@ const posts = {
     st.auto = true;
     return true;
   },
-  target(M, s, st) { return st.phase === 'walk' ? { x: 927, z: 1185, radius: 4, label: 'המזח הישן' } : null; },
+  // גם מי שהתרחק באמצע החיפוש מקבל דרך חזרה — דרך הכניסה למזח, לא דרך המים
+  target(M, s, st, E) { const p = E.pos(); return st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)) ? { x: p.x > 942 ? 941 : 927, z: p.x > 942 ? 1188 : 1185, radius: 4, label: 'המזח הישן' } : null; },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : s.objective;
@@ -488,7 +517,7 @@ const posts = {
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
     if (st.cam) st.cam.end();
-    REAL.showBar(null);
+    REAL.showBar(null); posts.showIron(st, E, false);
     if (st.phase === 'mini_scrub' || st.phase === 'end') { lockPlayer(E, false); pose(E, null); }
     if (st.path) st.path.stop();
     alone(E, st, false);

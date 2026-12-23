@@ -7,7 +7,7 @@ import { D, clamp, lerp, smooth, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockP
 import { addFx, removeFx } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { SPEC } from '../../city/rockslide.js';
-import { SURVEY, SCOPE_H, places, createDust } from './ch3_places.js';
+import { SURVEY, SCOPE_H, places, createDust, createDrip } from './ch3_places.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 const gy = (E, x, z) => REAL.groundY(E, x, z);
@@ -272,11 +272,11 @@ const turnHead = (st) => { const o = places().survey; if (o && o.head) o.head.ro
 const door = (k) => { const o = places().survey; if (o && o.door) o.door.rotation.y = -SCOPE_H + smooth(k) * 1.9; };
 const scope = {
   wantsInteract: () => true,
-  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.az = AZ_R - 1; st.el = -0.5; st.t = 0; turnHead(st); door(0); st.cam = createCam(E, { hud: true }); },
+  enter(M, s, st, E) { st.phase = 'walk'; st.req = null; st.drip = createDrip(s.msgs, 1.5); st.az = AZ_R - 1; st.el = -0.5; st.t = 0; turnHead(st); door(0); st.cam = createCam(E, { hud: true }); },
   tick(M, s, st, E, dt) {
     st.t += dt;
     st.cam.tick(dt);
-    if (st.phase === 'walk') { if (!st.req && D(E.pos(), SURVEY) < 30) { st.req = { foot: true }; M.dirty = true; } return null; } // אפשר להגיע ברכב
+    if (st.phase === 'walk') { st.drip.tick(M, E, dt); if (!st.req && D(E.pos(), SURVEY) < 30) { st.req = { foot: true }; M.dirty = true; } return null; } // אפשר להגיע ברכב
     st.pt += dt;
     const bear = () => `${Math.round(BEAR + st.az)}°`;
     if (st.phase === 'intro') {
@@ -287,18 +287,23 @@ const scope = {
     }
     if (st.phase === 'mini_scope') {
       const l = keyDown(E, 'left'), r = keyDown(E, 'right'), up = keyDown(E, 'up'), dn = keyDown(E, 'down');
-      st.v = lerp(st.v || 0, l && !r ? 7.5 : 0, 1 - Math.exp(-dt * 5));
+      // עזרה לבד: אחרי 40 שנ' בשלב (או שני נעילות שגויות של D) — חץ וסובלנות; אחרי עוד 15 — הקנה זז לבד
+      const ph = st.az > 0 ? 1 : 2;
+      if (ph !== st.ph) { st.ph = ph; st.ht = 0; }
+      st.ht += dt;
+      const lvl = st.ht > 55 ? 2 : st.ht > 40 || (ph === 1 && st.bad >= 2) ? 1 : 0;
+      st.v = lerp(st.v || 0, (l && !r) || (lvl === 2 && ph === 1) ? 7.5 : 0, 1 - Math.exp(-dt * 5));
       const a0 = st.az; st.az = Math.max(0, st.az - st.v * dt);
       if (Math.floor(a0 / 2) !== Math.floor(st.az / 2)) sfx(E, 'step', 0.35);
       if (st.az === 0 && a0 > 0) { sfx(E, 'clank', 0.9); st.jolt = 0.4; M.dirty = true; } // כאן הציר נעצר: לשם רצו שיסתכלו
-      if (r && !st.rHeld) { sfx(E, 'clank', 0.4); st.jolt = 0.25; if (!st.rSaid) { st.rSaid = true; E.notify('תקוע. הציר מסתובב רק שמאלה', { ms: 3000 }); } }
+      if (r && !st.rHeld) { st.bad = (st.bad || 0) + 1; sfx(E, 'clank', 0.4); st.jolt = 0.25; if (!st.rSaid) { st.rSaid = true; E.notify('תקוע. הציר מסתובב רק שמאלה', { ms: 3000 }); } }
       st.rHeld = r;
-      st.el = clamp(st.el + ((up ? 1 : 0) - (dn ? 1 : 0)) * 2.2 * dt, -5.2, 0.6);
+      if (ph === 2) st.el = clamp(st.el + (lvl === 2 && !up && !dn ? Math.sign(T_EL - st.el) * Math.min(1, Math.abs(T_EL - st.el) * 4) * 0.8 : (up ? 1 : 0) - (dn ? 1 : 0)) * 2.2 * dt, -5.2, 0.6); // קודם A, אחר כך W/S
       st.jolt = Math.max(0, (st.jolt || 0) - dt);
-      const on = st.az < 0.3 && Math.abs(st.el - T_EL) < 0.32;
+      const on = st.az < 0.3 && Math.abs(st.el - T_EL) < (lvl ? 0.6 : 0.32);
       st.on = on && !up && !dn ? (st.on || 0) + dt : 0;
       turnHead(st);
-      if (st.ui) st.ui.set(st.az + Math.sin(st.t * 70) * st.jolt * 0.12, st.el, 1, 1, bear(), on);
+      if (st.ui) st.ui.set(st.az + Math.sin(st.t * 70) * st.jolt * 0.12, st.el, 1, 1, lvl ? (ph === 1 ? '◀ A' : st.el > T_EL ? '▼ S' : '▲ W') : bear(), on);
       if (st.on > 0.5) scope.lock(M, st, E);
       return null;
     }
@@ -342,7 +347,7 @@ const scope = {
       { // מוציא ומרים אל העיניים
         min: 2.8, lines: linesOf(s, 'm14.08'), kind: 'scene',
         start: () => { c.hand = t; REAL.setPose(E, 'carrySmall', { prop: t.group }); REAL.act(M, s, E, 'take', t); st.took = true; sfx(E, 'pickup', 0.8); },
-        cam: (k) => { const p = E.pos(), a = { x: p.x + FX * 0.95 + RX * 1.05, y: y + 1.6, z: p.z + FZ * 0.95 + RZ * 1.05, lx: p.x + FX * 0.2 + RX * 0.05, ly: y + 1.3, lz: p.z + FZ * 0.2 + RZ * 0.05, fov: 50 }; k.go(a, { ...a, x: a.x - RX * 0.3, z: a.z - RZ * 0.3, ly: a.ly - 0.08, fov: 42 }, 5); },
+        cam: (k) => { const p = E.pos(), a = { x: p.x + FX * 0.95 + RX * 1.05, y: y + 1.6, z: p.z + FZ * 0.95 + RZ * 1.05, lx: p.x + FX * 0.2 + RX * 0.05, ly: y + 1.3, lz: p.z + FZ * 0.2 + RZ * 0.05, fov: 50 }; k.go(a, { ...a, x: a.x - RX * 0.2, z: a.z - RZ * 0.2, lx: p.x + FX * 0.3 + RX * 0.2, ly: y + 1.08, lz: p.z + FZ * 0.3 + RZ * 0.2, fov: 21 }, 3.2); },
       },
       { // ומאחוריו — המפרץ והעיר
         min: 2.2, lines: linesOf(s, 'm14.09'), kind: 'call',
@@ -357,7 +362,7 @@ const scope = {
   target(M, s, st, E) { return st.phase === 'walk' && D(E.pos(), SURVEY) > 2.3 ? { x: EYE.x, z: EYE.z, radius: st.req ? 1.3 : 25, label: 'מכשיר המדידה' } : null; },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return scope.target(M, s, st, E) ? s.objective : `${KEY()} — הסתכל בקנה`;
-    if (st.phase === 'mini_scope') return st.az > 0 ? 'A — סובב את הקנה שמאלה, עד הסוף' : 'W/S — הבא את המגדלור לאמצע הצלב';
+    if (st.phase === 'mini_scope') return st.az > 0 ? 'A — סובב את הקנה שמאלה, עד הסוף' : 'W/S — כוון את המגדלור לאמצע הצלב';
     return 'הלוח החרוט';
   },
   exit(M, s, st, E) {
@@ -371,4 +376,5 @@ const scope = {
 };
 
 export const HANDLERS = { ch3_scope: scope };
-export const HOOKS = { 'm14.s2': jumpHook };
+const s1Hook = { enter(M, s, st) { st.drip = createDrip(s.msgs, 6); }, tick(M, s, st, E, dt) { if (st.drip) st.drip.tick(M, E, dt); }, exit() { /* אין מה לנקות */ } };
+export const HOOKS = { 'm14.s1': s1Hook, 'm14.s2': jumpHook };

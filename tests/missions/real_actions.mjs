@@ -69,15 +69,17 @@ const CASES = [
   // ---------- פרק 3 ----------
   { id: 'm11', title: 'היומן בארכיון', actions: [['inspect', 'paper']], stops: [{ phase: 'look', wait: 110, shot: 'm11_logbook', check: (r) => (r.pose ? '' : 'אין תנוחת בדיקה') }] },
   {
-    id: 'm12', title: 'החריטה במגדל השעון והלוחית במזח',
+    id: 'm12', title: 'טבעת האבן מול השבשבת, הסלע, נחום, והחלודה במזח',
     actions: [['inspect', 'stone_rose'], ['inspect', 'iron_plate']],
     stops: [
-      { step: 'm12.s2', phase: 'look', wait: 110, shot: 'm12_stone_rose', check: (r) => (r.pose === 'inspect' ? '' : 'לא מתכופף: ' + r.pose) },
-      { step: 'm12.s6', phase: 'look', wait: 110, shot: 'm12_iron_plate', check: () => '' },
+      { step: 'm12.s2', phase: 'mini_look', wait: 20, shot: 'm12_ring', check: (r) => (r.pose === 'work' ? '' : 'הידיים לא על הטבעת: ' + r.pose) },
+      { step: 'm12.s3', phase: 'fall', wait: 80, shot: 'm12_boulder', check: () => '' },
+      { step: 'm12.s5', phase: 'talk', wait: 260, shot: 'm12_nahum', check: () => '' },
+      { step: 'm12.s6', phase: 'mini_posts', wait: 20, shot: 'm12_old_pier', check: () => '' },
     ],
   },
   { id: 'm13', title: 'הרכב הנטוש: כרטיס ופתק על המושב', actions: [['inspect', 'card_note']], stops: [{ phase: 'look', wait: 110, shot: 'm13_abandoned_car', check: () => '' }] },
-  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'look', wait: 110, shot: 'm14_survey_post', check: () => '' }] },
+  { id: 'm14', title: 'עמוד המדידה והלוח החרוט', actions: [['inspect', 'survey_post'], ['take', 'metal_plate']], stops: [{ step: 'm14.s3', phase: 'mini_scope', wait: 20, shot: 'm14_scope', check: (r) => (r.pose === 'look' ? '' : 'לא מסתכל בקנה: ' + r.pose) }] },
   { id: 'm15', title: 'הרמזים על שולחן העבודה', actions: [['inspect', 'clues']], stops: [{ phase: 'look', wait: 110, shot: 'm15_clues_table', check: () => '' }] },
   // ---------- פרק 4 ----------
   {

@@ -597,3 +597,21 @@ function boulderTick(ctx) {
   m.position.set(B.x, groundY(E, B.x, B.z) + B.r * 0.72, B.z);
   ctx.api('render').add(m);
 }
+
+// הודעות בזמן נסיעה: שורה אחת בכל פעם, ורק כשהכביש ישר (הכיוון כמעט לא משתנה שנייה וחצי) או בעמידה. group — {kind, lines} מהנתונים
+export function createDrip(group, first = 5) {
+  const L = (group && group.lines) || [];
+  let i = 0, wait = first, calm = 0, h0 = null;
+  return {
+    tick(M, E, dt) {
+      if (i >= L.length) return;
+      wait -= dt;
+      const p = E.pos(), dh = h0 == null ? 0 : Math.abs(Math.atan2(Math.sin(p.heading - h0), Math.cos(p.heading - h0))) / Math.max(dt, 1 / 120);
+      h0 = p.heading;
+      calm = Math.abs(p.speed || 0) < 2 || dh < 0.07 ? calm + dt : 0;
+      if (wait > 0 || calm < 1.5 || E.busy(M)) return;
+      E.say(M, { kind: group.kind || 'msg', lines: [L[i++]] });
+      wait = 14;
+    },
+  };
+}
