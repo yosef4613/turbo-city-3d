@@ -408,14 +408,22 @@ export function act(st, id, op, arg) {
   const n = award({ ...st, x: { ...st.x, [id]: r.s } }, id, out);
   return { st: n, out };
 }
-/** צעד בזמן לכל התצוגות → {st, out} */
-export function step(st, dt) {
+/** צעד בזמן → {st, out}. own — התצוגה שהשחקן מפעיל (או הפעיל זה עתה): רק היא נותנת חותמת, והאחרות (שהמבקרים מפעילים) לא. בלי own — כולן */
+export function step(st, dt, own) {
   dt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.25);
   const x = {}, out = [];
-  for (const id of EXHIBIT_IDS) x[id] = SIMS[id].step(st.x[id], dt);
+  for (const id of EXHIBIT_IDS) { const q = st.x[id], r = SIMS[id].step(q, dt); x[id] = own === undefined || own === id || r.flags === q.flags ? r : { ...r, flags: q.flags }; }
   let n = { ...st, x };
-  for (const id of EXHIBIT_IDS) n = award(n, id, out);
+  for (const id of EXHIBIT_IDS) if (own === undefined || own === id) n = award(n, id, out);
   return { st: n, out };
+}
+/** פעולה של מבקר (לא של השחקן): התצוגה זזה, אבל אין גילוי ואין חותמת */
+export function demoAct(st, id, op, arg) { const q = st.x[id], r = SIMS[id].act(q, op, arg); return { ...st, x: { ...st.x, [id]: { ...r.s, flags: q.flags } } }; }
+/** השחקן ניגש לתצוגה: מתחילים מנקודת הפתיחה שכתובה בשלט, ומה שכבר גילה נשמר. הקורה והגלגלים ממשיכים מאיפה שהם, בלי קפיצה */
+export function begin(st, id) {
+  const q = st.x[id], n = { ...SIMS[id].init(), flags: q.flags };
+  if (id === 'levers') Object.assign(n, { th: q.th, w: q.w }); if (id === 'water') Object.assign(n, q, { cork: null, corkT: 0 }); if (id === 'engine') Object.assign(n, { a: q.a, seen: q.seen }); if (id === 'gears') { const a = Math.ceil(q.a / QUARTER - 1e-6) * QUARTER; Object.assign(n, { a: q.a, to: a, turned: q.a - a }); } if (id === 'planets') Object.assign(n, q);
+  return { ...st, x: { ...st.x, [id]: n } };
 }
 export const pose = (st, id) => SIMS[id].pose(st.x[id]);
 export function cardView(st) { return { list: EXHIBIT_IDS.map((id) => ({ id, name: EXHIBITS[id].name, got: !!st.stamps[id] })), n: stampCount(st), of: EXHIBIT_IDS.length, prize: st.prize }; }
