@@ -1,0 +1,75 @@
+{
+  "note": "הציוד מהמשחק הקודם (RODS, LAKE_BAITS, COAST_BAITS, RODS3, BAITS3, WEIGHTS3, TOOLS3). cast — ההטלה המקורית במטרים; throw — המרחק המרבי בעולם התלת־ממדי; shop — שם המוצר בחנות → מה נכנס לציוד",
+  "rods": [
+    {"id":"rod-l1","lv":1,"name":"חכה טלסקופית","sub":"בלי סליל","kind":"pole","len":4,"cast":5,"throw":9,"reelSpeed":1.5,"power":2,"sens":5,"reel":"none","blank":"#3e5a37","tip":"#e9e3cf","grip":"#2e2e2c","price":0,"rig":"מצוף קטן 1 ג׳ · משקולות זעירות · קרס 14","fish":["FS-LK-02","FS-LK-01","FS-LK-07"],"baits":["bait-bread","bait-worm","bait-corn","bait-insect"],"desc":"בלי סליל · בלי סליל — החוט קשור לקצה"},
+    {"id":"rod-l2","lv":2,"name":"חכת מצוף","sub":"סליל פתוח קטן","kind":"float","len":3.6,"cast":20,"throw":18,"reelSpeed":1.9,"power":3,"sens":4,"reel":"open","blank":"#8b97a2","tip":"#d23a3a","grip":"#c9a06a","price":450,"rig":"מצוף ארוך 3 ג׳ · משקולות על החוט · קרס 12","fish":["FS-LK-01","FS-LK-02","FS-LK-07","FS-LK-04"],"baits":["bait-bread","bait-corn","bait-worm","bait-insect","bait-minnow"],"desc":"סליל פתוח קטן · סליל פתוח קטן"},
+    {"id":"rod-l3","lv":3,"name":"חכת זריקה מקרבון","sub":"ספינינג","kind":"spin","len":2.4,"cast":40,"throw":28,"reelSpeed":2.6,"power":6,"sens":5,"reel":"spin","blank":"#22272e","tip":"#2f6fd0","grip":"#c9a06a","price":900,"rig":"פיתיון מלאכותי עם קרס משולש · חוט קלוע","fish":["FS-LK-05","FS-LK-04","FS-LK-07"],"baits":["lure-spinner","lure-spoon","bait-minnow"],"desc":"ספינינג · סליל פתוח בינוני, בלם קדמי"},
+    {"id":"rod-l4","lv":4,"name":"חכת תחתית עם פעמון","sub":"על משענת","kind":"bottom","len":3.3,"cast":50,"throw":34,"reelSpeed":2.5,"power":8,"sens":4,"reel":"free","blank":"#4d4030","tip":"#f2efe6","grip":"#262626","price":1800,"rig":"משקולת 40 ג׳ על התחתית · קרס 6 · פעמון על הקצה","fish":["FS-LK-03","FS-LK-06","FS-LK-08","FS-LK-01","FS-LK-09"],"baits":["bait-worm","bait-corn","bait-bread","bait-minnow"],"desc":"על משענת · סליל עם בלם חופשי"},
+    {"id":"rod-l5","lv":5,"name":"חכת חוף ארוכה","sub":"כבדה, על מעמד","kind":"surf","len":4.2,"cast":100,"throw":46,"reelSpeed":3,"power":12,"sens":3,"reel":"surf","blank":"#d9822b","tip":"#f4ef4a","grip":"#1e1e1e","price":3500,"rig":"משקולת פירמידה 120 ג׳ · חוט מוביל עבה · קרס 2/0","fish":["FS-LK-09","FS-LK-03","FS-LK-05"],"baits":["bait-minnow","bait-worm"],"desc":"כבדה, על מעמד · סליל גדול, סליל הטלה ארוך"}
+  ],
+  "seaRods": [
+    {"id":"SR-JIG","name":"חכת ג׳יגינג","sub":"קצרה וקשיחה · 1.9 מ׳","cls":1,"len":1.9,"line":14,"reel":"סליל ספינינג 8000 · חוט קלוע 30 ליברות","reelSpeed":5.2,"cap":260,"blank":"#16324a","tip":"#e8c33a","heavy":false},
+    {"id":"SR-TROLL","name":"חכת טרולינג וסטנד-אפ","sub":"בתושבת בזמן השיט · 2.1 מ׳","cls":2,"len":2.1,"line":24,"reel":"סליל מולטיפלייר 30 · חוט 50 ליברות","reelSpeed":4.2,"cap":420,"blank":"#262a2e","tip":"#d23a3a","heavy":true},
+    {"id":"SR-DEEP","name":"חכת עומק","sub":"עם סליל חשמלי · 2.4 מ׳","cls":3,"len":2.4,"line":36,"reel":"סליל חשמלי 3000 · חוט 80 ליברות","reelSpeed":6.8,"cap":800,"blank":"#b4521c","tip":"#f4ef4a","heavy":true}
+  ],
+  "baits": [
+    {"id":"bait-bread","name":"לחם / בצק","water":"pond","key":"bread","price":5,"shift":[-1,1,0,0],"desc":"קרפיון, אמנון וקרפיון עשב","pack":1},
+    {"id":"bait-worm","name":"תולעת","water":"pond","key":"worm","price":13,"shift":[-5,0,4,1],"desc":"שפמנון, צלופח ובינית","pack":1},
+    {"id":"bait-corn","name":"תירס","water":"pond","key":"corn","price":9,"shift":[-3,1,2,0],"desc":"קרפיון וקרפיון עשב","pack":1},
+    {"id":"bait-insect","name":"חרק / חגב","water":"pond","key":"insect","price":17,"shift":[-4,1,3,0],"desc":"פורל, בינית ואמנון","pack":1},
+    {"id":"bait-minnow","name":"דגיג קטן","water":"pond","key":"minnow","price":22,"shift":[-7,0,5,2],"desc":"פייק, פורל ודגים טורפים","pack":1},
+    {"id":"lure-spinner","name":"נצנץ","water":"pond","key":"lure","price":60,"reuse":true,"lure":true,"shift":[-4,1,3,0],"desc":"פורל, בינית ופייק · לחכת זריקה","pack":1},
+    {"id":"lure-spoon","name":"כפית","water":"pond","key":"lure","price":75,"reuse":true,"lure":true,"shift":[-7,0,5,2],"desc":"פייק ופורל גדולים · לחכת זריקה","pack":1},
+    {"id":"bait-sea-worm","name":"תולעת ים","water":"shore","key":"sea-worm","index":0,"price":18,"shift":[-2,1,1,0],"desc":"דניס, ברבוניה וסיגן","pack":1},
+    {"id":"bait-silicone","name":"דמוי סיליקון","water":"shore","key":"silicone","index":1,"price":26,"shift":[-5,2,3,0],"desc":"מגוון ימי ודגים בינוניים","pack":1},
+    {"id":"bait-paste","name":"בצק ריחני","water":"shore","key":"paste","index":2,"price":22,"shift":[-3,1,2,0],"desc":"חוף סלעי, דניס ולוקוס נדיר","pack":1},
+    {"id":"bait-mackerel","name":"רצועות מקרל","water":"shore","key":"mackerel","index":3,"price":34,"shift":[-6,2,3.5,0.5],"desc":"דגים גדולים יותר ומורנה","pack":1},
+    {"id":"bait-sea-chunk","name":"חתיכות סרדין","water":"shore","key":"sea-chunk","index":4,"price":30,"shift":[-5,1,3.5,0.5],"desc":"לברק, לוקוס וברקודה נדירה","pack":1},
+    {"id":"lure-coast-plug","name":"דמוי דגיג (פלאג)","water":"shore","key":"plug","index":5,"price":150,"reuse":true,"lure":true,"shift":[-7,2,4.5,0.5],"desc":"לברק ומקרל · רב־פעמי","pack":1},
+    {"id":"sea-jig","name":"ג׳יג מתכת 200 ג׳","water":"sea","key":"jig","price":120,"reuse":true,"lure":true,"pack":1,"desc":"מקרל, ברקודה ולוקוס — משחקים בו מהתחתית למעלה"},
+    {"id":"sea-plug","name":"רפלה — דמוי דגיג צולל","water":"sea","key":"plug","price":150,"reuse":true,"lure":true,"pack":1,"desc":"לטרולינג בשיט איטי: ברקודה, לברק וטונה"},
+    {"id":"sea-mackerel","name":"רצועות מקרל גדולות","water":"sea","key":"mackerel","price":36,"pack":6,"desc":"לוקוס, מורנה, ובלילה — דג חרב"},
+    {"id":"sea-sardine","name":"סרדין שלם","water":"sea","key":"sardine","price":30,"pack":6,"desc":"מורנה, לוקוס ומקרל"},
+    {"id":"sea-live","name":"דגיג חי (סקד)","water":"sea","key":"live","price":56,"pack":4,"desc":"הפיתיון הטוב ביותר לטונה, ללוקוס ולברקודה"},
+    {"id":"sea-chunk","name":"נתחי טונה (צ׳אנק)","water":"sea","key":"chunk","price":48,"pack":6,"desc":"זורקים נתחים למים — טונה ולוקוס גדולים"}
+  ],
+  "weights": [
+    {"id":"w0","name":"בלי משקולת — טרולינג","max":4,"sink":0,"desc":"הפיתיון שוחה מאחורי הסירה בשיט איטי (3–6 קשר)"},
+    {"id":"w150","name":"משקולת 150 ג׳","max":45,"sink":9,"desc":"עד 45 מ׳ במים רגועים"},
+    {"id":"w300","name":"משקולת 300 ג׳","max":140,"sink":14,"desc":"עד 140 מ׳; ברוח ובזרם — פחות"},
+    {"id":"w600","name":"משקולת 600 ג׳","max":600,"sink":20,"desc":"לעומק — עם החכה והסליל החשמלי"}
+  ],
+  "tools": [
+    {"id":"net","name":"רשת הרמה","max":15,"price":190},
+    {"id":"gaff","name":"גאף","max":400},
+    {"id":"line-strong","name":"חוט דיג מחוזק","price":160,"power":1.25},
+    {"id":"scale","name":"משקל דגים דיגיטלי","price":130},
+    {"id":"box","name":"קופסת ציוד דיג","price":240},
+    {"id":"vest","name":"אפוד דייג","price":240}
+  ],
+  "licences": [
+    {"id":"FISH-A","name":"רישיון דיג בסיסי","price":120},
+    {"id":"FISH-OFF","name":"רישיון דיג עמוק","price":250,"need":{"pond":15,"shore":10}},
+    {"id":"BOAT-B","name":"רישיון סירה","price":120,"exam":true}
+  ],
+  "shop": {
+    "רשת הרמה": "net",
+    "קופסת ציוד דיג": "box",
+    "חוט דיג מחוזק": "line-strong",
+    "משקל דגים דיגיטלי": "scale",
+    "אפוד דייג": "vest",
+    "רישיון FISH-A — דיג בסיסי": "FISH-A",
+    "פיתיון לחם": "bait-bread",
+    "פיתיון תירס": "bait-corn",
+    "תולעת": "bait-worm",
+    "חגב": "bait-insect",
+    "דגיג קטן": "bait-minnow",
+    "נצנץ": "lure-spinner",
+    "כפית": "lure-spoon",
+    "חכת מצוף · רמה 2": "rod-l2",
+    "חכת זריקה מקרבון · רמה 3": "rod-l3",
+    "חכת תחתית עם פעמון · רמה 4": "rod-l4",
+    "חכת חוף ארוכה · רמה 5": "rod-l5"
+  },
+  "gift": { "rod": "rod-l1", "bait": "bait-bread", "count": 10, "trial": 5 }
+}
