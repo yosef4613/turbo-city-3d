@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, cine, D, smooth, headingOf, REAL } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
+import { drawEagleStamp } from './props.js';
 
 export const isTest = () => typeof location !== 'undefined' && /[?&]test\b/.test(location.search);
 export const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -279,9 +280,7 @@ function drawSpread(g, W, H, mode, hi) {
     text(g, '"הנשר"', W * 0.75, 260, 104, '#3a2410', { weight: 800 });
     text(g, 'העתק לבית העירייה', W * 0.75, 370, 34, '#5a4326');
     // נשר עם עוגן
-    g.strokeStyle = '#4a3216'; g.lineWidth = 8; g.beginPath();
-    g.moveTo(W * 0.66, 500); g.quadraticCurveTo(W * 0.72, 450, W * 0.75, 500); g.quadraticCurveTo(W * 0.78, 450, W * 0.84, 500);
-    g.moveTo(W * 0.75, 500); g.lineTo(W * 0.75, 620); g.moveTo(W * 0.72, 530); g.lineTo(W * 0.78, 530); g.moveTo(W * 0.7, 585); g.quadraticCurveTo(W * 0.75, 650, W * 0.8, 585); g.stroke();
+    drawEagleStamp(g, W * 0.75, 530, 105, '#4a3216');
     scrawl(50, W / 2 - 60, 80, 15, 2);
   } else {
     text(g, 'העמוד האחרון', W * 0.75, 70, 40, '#5a4326', { weight: 800 });

@@ -717,20 +717,21 @@ const car_clue = {
       m.position.set(hold.x, hold.y, hold.z);
       m.lookAt(eye.x, eye.y, eye.z);
     };
-    // אגודל ואצבעות שמחזיקים את הנייר מלמטה
-    const finger = (x, y, z, rz) => { const g = new THREE.CapsuleGeometry(0.011, 0.05, 3, 8); g.rotateZ(rz); return part(g, '#c8956f', x, y, z, 0, 0.1); };
-    const fingers = merged([finger(0.035, 0.012, 0.012, 0.5), ...[0, 1, 2].map((i) => finger(0.02 + i * 0.024, -0.012, -0.012, -0.25))]);
-    fingers.userData.own = [fingers.geometry];
-    st.fingers = fingers;
-    fingers.scale.setScalar(0.8);
-    const grip = (m) => { m.add(fingers); const bb = m.geometry.parameters; fingers.position.set(bb.width / 2 - 0.045, -bb.height / 2, 0); };
-    const rise = (m) => (dt, t) => { const k = clamp(t / 0.6); m.position.y = hold.y - 0.28 * (1 - k) * (1 - k); };
-    REAL.setPose(E, 'carrySmall', {});
+    // בלי יד: הנייר מונח על ריפוד המושב, והמצלמה מתקרבת
+    const seatPad = merged([part(new THREE.BoxGeometry(0.62, 0.5, 0.05), '#2a2f37', 0, 0, 0, 0, 0.1), ...[-0.17, 0, 0.17].map((x) => part(new THREE.BoxGeometry(0.012, 0.5, 0.012), '#3d4450', x, 0, 0.027, 0, 0))]);
+    seatPad.userData.own = [seatPad.geometry];
+    st.pad = seatPad;
+    const grip = (m) => {
+      st.stage.root.add(seatPad);
+      seatPad.position.copy(m.position); seatPad.quaternion.copy(m.quaternion);
+      seatPad.translateZ(-0.045);
+    };
+    const rise = () => () => {};
     st.seq = createSeq(E, M, [
       { name: 'card', kind: 'scene', min: 2.6, lines: linesOf(s, 'm13.07'), cam: (c) => c.go(shot(0.08, 36), shot(0, 22), 0.9), start: () => { lift(st.card); grip(st.card); sfx(E, 'pickup', 0.5); REAL.act(M, s, E, 'inspect', { kind: 'card_note' }); }, tick: rise(st.card) },
       { name: 'note', kind: 'scene', min: 3, lines: linesOf(s, 'm13.08'), cam: (c) => c.go(shot(0, 32), shot(0, 27), 1.4), start: () => { st.card.visible = false; lift(st.note); grip(st.note); sfx(E, 'pickup', 0.5); }, tick: rise(st.note) },
       {
-        name: 'think', kind: 'scene', min: 2, lines: linesOf(s, 'm13.09'), start: () => { st.note.visible = false; REAL.setPose(E, null, {}); },
+        name: 'think', kind: 'scene', min: 2, lines: linesOf(s, 'm13.09'), start: () => { st.note.visible = false; st.pad.visible = false; },
         cam: (c) => c.go(null, { x: p.x - fwdX(h) * 2.2 + rightX(h) * 1.8, y: y + 1.9, z: p.z - fwdZ(h) * 2.2 + rightZ(h) * 1.8, lx: p.x + fwdX(h) * 0.8, ly: y + 1, lz: p.z + fwdZ(h) * 0.8, fov: 48 }, 1.4),
       },
     ]);
@@ -741,8 +742,8 @@ const car_clue = {
   objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'צא מהרכב וגש לדלת הפתוחה'; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
-    if (st.phase === 'look') { lockPlayer(E, false); REAL.setPose(E, null, {}); }
-    for (const m of [st.card, st.note, st.fingers]) if (m) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
+    if (st.phase === 'look') lockPlayer(E, false);
+    for (const m of [st.card, st.note, st.pad]) if (m) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
     if (st.stage) st.stage.dispose();
     if (!st.done) disposeScene();
   },
