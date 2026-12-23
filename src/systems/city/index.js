@@ -294,6 +294,7 @@ export default function create() {
       if (q.e.bridge && q.samples) {
         const S = q.samples;
         for (let i = 0; i + 1 < S.length; i++) {
+          if (S[i].gap) continue; // (r4-bridges) הכנפיים הנפתחות — סיפון נע (bigbridges/tower)
           const seg = { ei, ax: S[i].x, az: S[i].z, bx: S[i + 1].x, bz: S[i + 1].z, ya: S[i].deck, yb: S[i + 1].deck, w: q.hw + q.sw + 0.6, ext: !!(S[i].ext || S[i + 1].ext) };
           const x0 = Math.floor((Math.min(seg.ax, seg.bx) - 20) / CELL), x1 = Math.floor((Math.max(seg.ax, seg.bx) + 20) / CELL);
           const z0 = Math.floor((Math.min(seg.az, seg.bz) - 20) / CELL), z1 = Math.floor((Math.max(seg.az, seg.bz) + 20) / CELL);
@@ -407,6 +408,8 @@ export default function create() {
     fortress: () => (lm && lm.fortress) || null, // מבצר הצוק (r4-fortress)
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // הגשרים הגדולים (r4-bridges): { cable, tower } — או null
+    bigbridges: () => (lm && lm.bigbridges) || null,
     // אי הדקל והגשר האדום (r4-island): info() / dist(x, z) / plan / light() — או null
     island: () => (lm && lm.island) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
@@ -1235,6 +1238,7 @@ export default function create() {
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
+      try { lm = (await import('./bigbridges/index.js')).withBigBridges(lm, { world, env, ctx }); } catch (e) { ctx.warn('הגשרים הגדולים לא נבנו: ' + (e && e.message)); } // גשר המיתרים וגשר המגדלים (r4-bridges)
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
       try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic

@@ -159,7 +159,10 @@ export default defineConfig({
             { name: 'libs', test: /node_modules[\\/]/, priority: 10 },
             // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
             // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
-            { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
+            // (r4-bridges) shared/bigbridges.js — קבועים בלי תלויות שנקראים כבר באתחול של city ושל התנועה: אותו קובץ, מאותה סיבה
+            { name: 'micro', test: /(quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)|src[\\/]shared[\\/]bigbridges)\.js$/, priority: 7 },
+            // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
+            { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
             { name: 'places', test: /src[\\/]shared[\\/](terrain|palm|volumes|fortress|clocktower)\.js$/, priority: 7 },
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
@@ -168,7 +171,7 @@ export default defineConfig({
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע, הגשר והטבלאות (villaspec, decks, light, resort) משותפים לצללית הרחוקה (city)
             { name: 'island-near', test: /src[\\/]systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west)/, priority: 6 },
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
-            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
+            { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
             // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
@@ -177,6 +180,8 @@ export default defineConfig({
             { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance|walkin|highdeck\.js)(?![^\\/]*\.(?:place|deck)\.js)(?![^\\/]*_(?:exterior|plan)\.js)[^\\/]+\.js$/, priority: 7 }, // highdeck, *.deck, *_exterior, *_plan נטענים עם העיר ולא עם החדר (אחרת הקובץ רץ לפני materials.js והמשחק לא עולה)
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
+            // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
+            { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
             // maxSize משלו: ב-1,000,000 (הברירת מחדל למעלה) הקוד של city (מקור, לפני כיווץ) חצה את הגבול והתפצל לשני קבצים שמייבאים זה את זה
             // (מעגל — K מ-materials עדיין לא מוגדר כשהקובץ הראשון רץ: "Cannot read properties of undefined (reading 'PLAIN')"); הקובץ אחרי כיווץ ~0.5 מ"ב
@@ -185,6 +190,9 @@ export default defineConfig({
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5, maxSize: 2_400_000 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5, maxSize: 2_400_000 },
+            // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
+            { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
+            { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
           ],
         },
       },
