@@ -194,7 +194,7 @@ export const parts = [
     const M = o.M, r = rnd(5);
     // הרצפה והמשטח שלפני הדלת: רשת שיושבת על הקרקע
     const patch = (x0, x1, z0, z1, nx, nz, fn) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const X = (k) => x0 + ((x1 - x0) * k) / nx, Z = (k) => z0 + ((z1 - z0) * k) / nz, p = (a, b) => [X(a), o.fy(X(a), Z(b)) + 0.045, Z(b)]; M.face(p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j), fn(X(i + 0.5), Z(j + 0.5))); } };
-    patch(-H, H, 0, D, 11, 15, () => ['#8f7650', '#87704b', '#977e57', '#8a734c'][Math.floor(r() * 4)]);
+    patch(-H, H, 0, D, 22, 30, () => ['#a5814f', '#a07c4b', '#ab8755', '#a28052'][Math.floor(r() * 4)]);
     patch(-3.2, 3.2, -3.6, 0, 8, 5, () => ['#bfa06a', '#b79863', '#c4a670'][Math.floor(r() * 3)]);
     const shell = meshOf(M); shell.name = 'barn-shell'; o.root.add(shell);
     o.M = null;
@@ -238,12 +238,12 @@ export const parts = [
 
 // ---------- הברזנט: יורד לפי הצללית של המונית, מאובק, עם קפלים ----------
 export function tarp() {
-  const L = 5.0, W = 2.16, nx = 13, nz = 27, pos = [], col = [], idx = [], sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, r = rnd(3);
-  const top = (s) => { const m = (a, b, y0, y1) => y0 + (y1 - y0) * sm((s - a) / (b - a)); return s < 0.12 ? 0.72 : s < 1.5 ? m(0.1, 1.5, 0.84, 1.03) : s < 2.05 ? m(1.5, 2.05, 1.03, 1.56) : s < 3.45 ? 1.56 : s < 3.95 ? m(3.45, 3.95, 1.56, 1.1) : 1.08; };
+  const L = 5.15, W = 2.3, nx = 13, nz = 27, pos = [], col = [], idx = [], sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, r = rnd(3);
+  const top = (s) => { const m = (a, b, y0, y1) => y0 + (y1 - y0) * sm((s - a) / (b - a)); return s < 0.12 ? 0.8 : s < 1.3 ? m(0.1, 1.3, 0.94, 1.12) : s < 2.0 ? m(1.3, 2.0, 1.12, 1.6) : s < 3.55 ? 1.6 : s < 4.1 ? m(3.55, 4.1, 1.6, 1.14) : 1.12; };
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const u = j / nz, v = (i / nx) * 2 - 1, av = Math.abs(v), hump = 0.27 * Math.exp(-(((u * L - 2.62) / 0.3) ** 2)) * (1 - sm(av / 0.42)), side = Math.max(0, Math.min(1, (av - 0.6) / 0.4)), end = Math.min(1, Math.min(u, 1 - u) / 0.035), fold = (Math.sin(u * 44) * 0.05 + Math.sin(u * 21 + 1) * 0.03) * side;
+    const u = j / nz, v = (i / nx) * 2 - 1, av = Math.abs(v), hump = 0.27 * Math.exp(-(((u * L - 2.7) / 0.3) ** 2)) * (1 - sm(av / 0.42)), side = Math.max(0, Math.min(1, (av - 0.6) / 0.4)), end = Math.min(1, Math.min(u, 1 - u) / 0.035), fold = (Math.sin(u * 44) * 0.05 + Math.sin(u * 21 + 1) * 0.03) * side;
     pos.push(Math.sign(v) * ((Math.min(av, 0.6) / 0.6) * (W / 2 - 0.14) + side * (0.14 + fold)), Math.max(0.06, ((top(u * L) + hump) * (1 - side * side) + 0.12 * side * side - 0.03 * Math.cos(v * 3)) * end + 0.09 * (1 - end)), (u - 0.5) * L);
-    const k = 1.05 + 0.2 * r() - 0.24 * side, d = r() > 0.8 ? 1.1 : 1; _c.set('#8f8a63'); col.push(_c.r * k * d + 0.05, _c.g * k * d + 0.045, _c.b * k * d + 0.03);
+    const k = 1.05 + 0.2 * r() - 0.24 * side, d = r() > 0.8 ? 1.1 : 1; _c.set('#b09a62'); col.push(_c.r * k * d + 0.05, _c.g * k * d + 0.045, _c.b * k * d + 0.03);
     if (i < nx && j < nz) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -307,4 +307,4 @@ function hens(o) {
 export const SOLIDS = [[-H - 0.08, -H + 0.1, 0, D, 4], [H - 0.1, H + 0.08, 0, D, 4], [-H, H, D - 0.1, D + 0.08, 4], [-H, -BARN.door, -0.06, 0.1, 4], [BARN.door, H, -0.06, 0.1, 4],
   [-5.4, -4.35, 3.5, 6.3, 1], [4.2, 5.4, 1.7, 3.4, 1.3], [3.35, 4.1, 1.75, 2.75, 0.45], [-5.4, -2.15, 13.6, 14.9, 1.3], [-5.4, -4.4, 7.95, 9.45, 1], [-5.3, -4.2, 9.85, 10.7, 0.7], [2.7, 4.8, 9.4, 12.3, 1.6], [4.45, 5.4, 4.6, 7.4, 1.6]];
 export const DOOR_SHUT = [[-BARN.door, BARN.door, -0.08, 0.05, 3.4]];
-export const DOOR_OPEN = [[-BARN.door - 0.6, -BARN.door, -2.05, -0.05, 3.4], [BARN.door, BARN.door + 0.6, -2.05, -0.05, 3.4]];
+export const DOOR_OPEN = []; // פתוחות עד הסוף: שוכבות על הקיר, ולא מפריעות למונית

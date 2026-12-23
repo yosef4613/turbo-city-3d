@@ -94,9 +94,9 @@ function dress(vid) {
   const fl = new THREE.Group(), F = maker(() => 1); fl.position.set(mx + 0.13, my + 0.24, mz); F.add(['c', 0.01, 0.2, 6], '#c5cacd', [0, 0.1, 0]).add(['b', 0.014, 0.1, 0.17], '#c8362a', [0, 0.21, 0.05]); fl.add(mesh(F)); g.add(fl);
   // מכסים שנפתחים: תא המטען ומכסה המנוע. סגורים — לא מצויר כלום
   const lid = (z0, len, w, y, sgn) => { const G = new THREE.Group(), hole = box(w - 0.04, 0.012, len - 0.04, mat('#0d0f10', { r: 1, m: 0 })), p = new THREE.Group(), m = box(w, 0.035, len, new THREE.MeshStandardMaterial({ color: DUSTY, roughness: 0.5, metalness: 0.2 })); hole.position.set(0, y, z0 + (sgn * len) / 2); p.position.set(0, y + 0.012, z0); m.position.set(0, 0.018, (sgn * len) / 2); m.userData.own = [m.material]; p.add(m); G.add(hole, p); G.visible = false; g.add(G); return { G, p, sgn, m }; };
-  const trunk = lid(1.4, 0.84, 1.3, 1.015, 1), hood = lid(-1.02, 1.05, 1.36, 0.985, -1);
-  const par = makeProp('oldparcel'); par.group.position.set(-0.1, 1.02, 1.86); par.group.scale.setScalar(1.25); g.add(par.group); par.group.visible = false;
-  const bat = makeProp('carbattery'); bat.group.position.set(0.38, 0.995, -1.55); g.add(bat.group); bat.group.visible = false;
+  const trunk = lid(1.4, 0.84, 1.3, 1.045, 1), hood = lid(-1.02, 1.05, 1.36, 1.02, -1);
+  const par = makeProp('oldparcel'); par.group.position.set(-0.1, 1.055, 1.84); par.group.scale.setScalar(1.25); g.add(par.group); par.group.visible = false;
+  const bat = makeProp('carbattery'); bat.group.position.set(0.38, 1.03, -1.55); g.add(bat.group); bat.group.visible = false;
   grp.add(g);
   TX.vid = vid; TX.o = { g, signM, signTex, sg, dm, dt, face, fl, trunk, hood, par, bat }; TX.digits = null; TX.color = '';
   g.traverse((x) => { if (x.isMesh) x.castShadow = true; });
@@ -140,7 +140,7 @@ function barnLive(o, dt) {
   // הדלתות
   const dk = RUN.doorK != null ? RUN.doorK : open ? 1 : 0;
   if (dk !== o.dk) {
-    o.dk = dk; for (const d of o.doors) d.g.rotation.y = d.s * ease(dk) * 1.72;
+    o.dk = dk; for (const d of o.doors) d.g.rotation.y = d.s * ease(dk) * 2.88;
     const C = CTX.api('city'), want = dk > 0.9 ? 'open' : dk > 0.05 ? 'none' : 'shut';
     if (want !== o.doorState) { for (const b of o.doorCols || []) { C.removeSolid(b); const i = o.cols.indexOf(b); if (i >= 0) o.cols.splice(i, 1); } o.doorCols = (want === 'shut' ? DOOR_SHUT : want === 'open' ? DOOR_OPEN : []).map((s) => C.addSolid(boxOf(s, o.base))).filter(Boolean); o.cols.push(...o.doorCols); o.doorState = want; }
   }
@@ -222,7 +222,7 @@ function after(M, s, st, E) {
 }
 function end(M, s, st, E) {
   const r = st.run; if (!r) return;
-  st.done.add(r.i); st.run = null; hush(E);
+  st.done.add(r.i); st.run = null; hush(E); E.lockMark(false);
   K.lock(E, false); camOff(E); const P = K.player(E); if (P.guide) P.guide(null);
   M.dirty = true; stage(M, s, st, E);
 }
@@ -230,25 +230,29 @@ const hush = (E) => { const N = K.npcOf(E); if (N) for (const id of [EL, AR, 'ss
 // מי שמדבר — המצלמה מעל הכתף של מי שמקשיב. בתוך האסם המצלמה לא יוצאת מהקיר
 function talkCam(M, s, st, E) {
   const r = st.run, c = E.speaking(), who = c ? c.char : null, N = K.npcOf(E), p = here(E);
-  if (!who || who === r.who || !N) return;
-  r.who = who;
+  if (!who || c.id === r.lid || !N) return;
+  r.lid = c.id; r.side = -(r.side || -1);
   for (const id of [EL, AR, 'ss_shimon', 'ss_ovadia']) { const g = N.get(id); if (!g) continue; N.talk(id, id === who); if (!g.rider) N.lookAt(id, p.x, p.y + 1.6, p.z); }
   let g = who === 'yosef' ? r.other && N.get(r.other) : N.get(who);
   if (who !== 'yosef') r.other = who;
   if (!g) { let bd = 9; for (const id of [EL, AR]) { const q = N.get(id), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99; if (d < bd) { bd = d; g = q; } } }
-  const line = r.a.lines.find((l) => l.id === c.id);
-  if (line && line.shot) { cam(E, ...shotOf(M, s, E, r.a, line.shot)); return; }
-  if (line && line.gesture && g && who !== 'yosef') N.gesture(who, line.gesture, 2.4);
+  const line = r.a.lines.find((l) => l.id === c.id) || {};
+  if (line.phone != null) phone(E, who, line.phone);
+  if (line.gesture && g && who !== 'yosef') N.gesture(who, line.gesture, 3);
+  if (line.shot) { cam(E, ...shotOf(M, s, E, r.a, line.shot)); return; }
   if (r.a.talkShot || !g || !Number.isFinite(g.x)) return;
   const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
-  if (d < 0.6 || d > 11) return;
-  const ux = dx / d, uz = dz / d, sx = -uz, sz = ux, back = d > 4 ? -(d - 3) : 0.45; // רחוקים — המצלמה באמצע הדרך, לא מאחורי רהיט
+  if (d < 0.6 || d > 14) return;
+  const ux = dx / d, uz = dz / d, sx = -uz * r.side, sz = ux * r.side;
   if (d < 6 && !g.rider) K.faceTo(E, g);
+  // המצלמה עד 2.3 מ' מהפנים של מי שמדבר, בצד — ככה אף אחד (ואף עמוד) לא נכנס באמצע
   let f, l;
-  if (who === 'yosef') { f = { x: p.x + ux * 2.1 + sx * 0.8, z: p.z + uz * 2.1 + sz * 0.8, y: p.y + 1.62 }; l = { x: p.x, y: p.y + 1.45, z: p.z }; } else { f = { x: p.x - ux * back + sx * 0.7, z: p.z - uz * back + sz * 0.7, y: p.y + 1.72 }; l = { x: g.x, y: g.y + 1.45, z: g.z }; }
+  if (who === 'yosef') { f = { x: p.x + ux * Math.min(2.1, d + 0.4) + sx * 0.8, z: p.z + uz * Math.min(2.1, d + 0.4) + sz * 0.8, y: p.y + 1.62 }; l = { x: p.x, y: p.y + 1.45, z: p.z }; } else { const k = Math.min(2.3, d + 0.45); f = { x: g.x - ux * k + sx * 0.7, z: g.z - uz * k + sz * 0.7, y: g.y + 1.7 }; l = { x: g.x, y: g.y + 1.42, z: g.z }; }
   if (inBarn(p, 0.1)) { f.x = clamp(f.x, BARN.x - 4.9, BARN.x + 4.9); f.z = clamp(f.z, BARN.z + 0.5, BARN.z + BARN.d - 0.6); }
   cam(E, f, l, 44);
 }
+let PHONE = null;
+function phone(E, id, on) { const N = K.npcOf(E); if (!N || !N.get(id)) return; if (on) { if (!PHONE) { const g = new THREE.Group(), M = maker(() => 1); M.add(['b', 0.022, 0.15, 0.075], '#15181b', [0, 0, 0]).add(['b', 0.003, 0.13, 0.065], '#4f7f9c', [-0.012, 0, 0]); g.add(mesh(M)); PHONE = g; } PHONE.position.set(-0.03, -0.03, 0); if (TOY.who === id) { N.hold(id, null); TOY.who = null; TOY.p.group.removeFromParent(); } N.hold(id, PHONE); } else { N.hold(id, null); } }
 // מה עומד איפה לפני הפעולה הבאה
 function stage(M, s, st, E) {
   const w = openActs(s, st); if (!w.length) return;
@@ -262,10 +266,15 @@ function needTaxi(M, s, E) {
   if (vid) dress(vid);
 }
 
+// אלעזר במושב הנהג בזמן שדוחפים (כמו שוקי בקופה שלו, ch2_m06.js)
+function atWheel(E, N, vid) {
+  const V = E.api('vehicles'); let last = { x: PARK.x, z: PARK.z, heading: 0, state: 'sit' };
+  N.follow(EL, () => { const v = V.get(vid), q = v && V.seat(vid, 'driver'); if (!q) return last; const s = Math.sin(v.heading), c = Math.cos(v.heading), eye = q.eye ? q.eye.y : q.y + 1.05; last = { x: v.x + q.x * c - q.z * s, z: v.z + q.x * s + q.z * c, y: (Number.isFinite(v.y) ? v.y : 0) + Math.max(0.02, eye - 0.04 - 1.231), heading: v.heading, state: 'sit' }; return last; });
+}
 // התנועה עצמה של כל פעולה: start · step(k: 0..1) · tap · end
 const FXS = {
   doors: { step(M, s, st, E, a, k) { RUN.doorK = k; }, end() { RUN.doorK = null; }, start(M, s, st, E) { E.play('clank'); } },
-  tarp: { start(M, s, st, E) { E.play('whoosh'); }, step(M, s, st, E, a, k) { RUN.tarpK = k; }, end() { RUN.tarpK = null; } },
+  tarp: { start(M, s, st, E) { RUN.tarpK = 0; needTaxi(M, s, E); E.play('whoosh'); }, step(M, s, st, E, a, k) { RUN.tarpK = k; }, end() { RUN.tarpK = null; } },
   trunk: { start() { TX.parcel = true; }, step(M, s, st, E, a, k) { TX.trunk = k; } },
   take: { start(M, s, st, E) { K.setPose(E, 'reach', { prop: null }); }, end(M, s, st, E) { TX.parcel = false; TX.trunk = 0; giveParcel(st, E); } },
   unwrap: {
@@ -282,14 +291,14 @@ const FXS = {
     start(M, s, st, E) {
       const V = E.api('vehicles'), N = K.npcOf(E);
       for (const v of V.list()) if (v.id !== M.vehicles[ROLE] && Math.abs(v.x - BARN.x) < 4 && v.z < BARN.z + 2 && v.z > BARN.z - 13) V.teleport(v.id, { x: BARN.x + 8.5, z: BARN.z - 5, heading: 0 });
-      if (N && N.get(EL) && !N.board(EL, { vid: M.vehicles[ROLE], seat: 'driver', instant: true })) { /* אין מושב — הולך לצד */ }
+if (N && N.get(EL)) atWheel(E, N, M.vehicles[ROLE]);
       RUN.pushed = true;
     },
     step(M, s, st, E, a, k) {
       const e = k, turn = clamp((e - 0.62) / 0.38, 0, 1), z = PARK.z + (OUT.z - PARK.z) * e, x = PARK.x + (OUT.x - PARK.x) * turn * turn, h = OUT.heading * ease(turn), V = E.api('vehicles'), vid = M.vehicles[ROLE];
       V.teleport(vid, { x, z, heading: h });
       const b = carPt({ x, z, heading: h }, 0, -2.78), P = K.player(E), p = E.pos();
-      P.teleport(b.x, b.z, h); void p;
+      if (P.walkTo) P.walkTo(b.x, b.z, D(p, b) > 0.9); else P.teleport(b.x, b.z, h);
       const side = k < 0.5 ? { x: BARN.x + 3.3, z: BARN.z + 4.2 } : { x: BARN.x + 6.4, z: BARN.z - 11.5 };
       if (st.pushSide !== (k < 0.5)) { st.pushSide = k < 0.5; } cam(E, { ...side, y: groundY(E, side.x, side.z) + (k < 0.5 ? 1.9 : 2.0) }, { x: x, y: groundY(E, x, z) + 0.9, z: z + 0.6 }, 56);
       K.setPose(E, 'connect', { prop: null });
@@ -297,7 +306,7 @@ const FXS = {
       if (k > 0.86 && st.fire === true) { st.fire = 2; E.play('pop'); E.play('blowoff'); }
     },
     tap(M, s, st, E) { E.play('step'); },
-    end(M, s, st, E) { RUN.pushed = false; const V = E.api('vehicles'), vid = M.vehicles[ROLE], N = K.npcOf(E), q = carPt(E.vehicle(vid), 1.75, 0.2); V.teleport(vid, OUT); V.setSteam(vid, false); E.play('nitroOn'); if (N && N.get(EL)) { if (N.riding(EL)) N.unride(EL); N.spawn(EL, { x: q.x, z: q.z, heading: OUT.heading + Math.PI / 2 }); } if (M.touched) M.touched.add(vid); },
+    end(M, s, st, E) { RUN.pushed = false; const V = E.api('vehicles'), vid = M.vehicles[ROLE], N = K.npcOf(E), q = carPt(E.vehicle(vid), 1.75, 0.2); V.teleport(vid, OUT); V.setSteam(vid, false); E.play('nitroOn'); if (N && N.get(EL)) { N.follow(EL, null); N.spawn(EL, { x: q.x, z: q.z, heading: OUT.heading + Math.PI / 2 }); } if (M.touched) M.touched.add(vid); },
   },
   // החבילה עוברת מאלעזר לאריה
   hand: {
@@ -331,6 +340,8 @@ function giveParcel(st, E) { const p = K.spawnProp(st.c, 'oldparcel', {}); p.P =
 function dropParcel(st, E) { if (!st.hand) return; K.setPose(E, null, { prop: null }); K.dropProp(st.c, st.hand); st.hand = null; }
 
 const stepNo = (M) => M.index;
+// המונית נולדת רק כשמושכים את הברזנט (קודם היא הייתה בולטת מתחתיו)
+const due = (s) => !!s.taxi && (s.frame !== 'barn' || flag('bare') || RUN.tarpK != null);
 const HB = {
     wantsInteract: () => true,
     enter(M, s, st, E) {
@@ -338,14 +349,17 @@ const HB = {
       if (s.park) { // המונית זזה בדיוק למקום שנבחר, בהחשכה קצרה
         const o = parkOf(M), p = o && o.at, vid = E.ensureRole(M, ROLE, p), V = E.api('vehicles'), P = E.api('player');
         if (vid && p) { E.api('ui').fade(true, 250); if (E.pos().vid) P.exit(true); V.teleport(vid, { x: p.x, z: p.z, heading: p.h }); if (V.repair) V.repair(vid); dress(vid); const b = carPt({ x: p.x, z: p.z, heading: p.h }, -2.0, 0.6); P.teleport(b.x, b.z, p.h + Math.PI / 2); const N = K.npcOf(E), q = carPt({ x: p.x, z: p.z, heading: p.h }, -2.2, -1.1); if (N) { if (N.riding && N.riding(EL)) N.unride(EL); N.spawn(EL, { x: q.x, z: q.z, heading: p.h + Math.PI / 2, look: N.lookOf(EL) }); } E.api('ui').fade(false, 700); }
-      } else if (s.taxi) needTaxi(M, s, E);
+      } else {
+        if (s.frame === 'barn' && M.index > 0) for (const f of ['opened', 'bare']) if (!flag(f)) E.setFlag(`${S}.${f}`, true);
+        if (due(s)) needTaxi(M, s, E);
+      }
       if (s.taxi === 'in') TX.flat = s.flat ? 1 : 0;
       Object.defineProperty(st, 'req', { configurable: true, enumerable: false, get: () => { if (st.run) return null; const q = HB.point(M, s, st, E); return q ? K.trip(E, st, q) : null; } });
       stage(M, s, st, E); M.dirty = true;
     },
     point(M, s, st, E) { const w = openActs(s, st); if (!w.length) return null; const p = here(E); let b = null, bd = 1e9; for (const i of w) { const a = s.acts[i]; if ((a.car || a.elCar) && !taxi(M, E)) continue; const q = W(M, s, E, a, a.at || a.car), d = D(p, q); if (d < bd) { bd = d; b = { ...q, i, a, d, label: s.name || 'האסם' }; } } return b; },
     tick(M, s, st, E, dt) {
-      if (s.taxi && !taxi(M, E)) { needTaxi(M, s, E); return null; }
+      if (due(s) && !taxi(M, E)) { needTaxi(M, s, E); return null; }
       if (s.taxi === 'in' && E.pos().vid && E.pos().vid === M.vehicles[ROLE]) { E.api('player').exit(true); E.notify('היא עוד לא נוסעת'); }
       const r = st.run;
       if (!r) {
@@ -373,10 +387,13 @@ const HB = {
     },
     objective(M, s, st, E) { const r = st.run; if (r) return r.a.hint || r.a.text || s.hint; const q = HB.point(M, s, st, E); if (!q) return s.hint; if (st.trip) return s.go || s.hint; return q.d < (q.a.r || 1.5) && !q.a.auto ? `${KEY()} — ${q.a.text}` : q.a.hint || q.a.text || s.hint; },
     target(M, s, st, E) { if (st.run) return null; const q = HB.point(M, s, st, E); if (!q) return null; return st.trip ? K.tripTarget(E, st, q, q.label) : { x: q.x, z: q.z, radius: 1.4, label: q.a.text || '' }; },
+    // דילוג על השורות (החזקת F, והבדיקות)
+    skip(M, s, st, E) { const r = st.run; if (!r || r.st !== 'talk' || !r.talk) return false; E.hush(M); r.talk = false; return true; },
     save: (st) => ({ done: [...st.done] }),
     restore(M, s, st, E, d) { const A = (d && d.done) || []; if (s.acts.some((a, i) => A.includes(i) && a.solo)) return; st.done = new Set(A); stage(M, s, st, E); },
     repair(M, s, st, E) { if (st.run && st.run.st === 'talk') st.run.talk = false; else if (st.run) end(M, s, st, E); return true; },
     exit(M, s, st, E) {
+      if (RUN.pushed) { const N = K.npcOf(E); if (N) N.follow(EL, null); }
       if (st.run) { K.lock(E, false); camOff(E); K.setPose(E, null, { prop: null }); K.showBar(null); st.run = null; }
       dropParcel(st, E); for (const k of ['pump', 'par']) if (st[k]) { K.dropProp(st.c, st[k]); st[k] = null; }
       Object.assign(TX, { trunk: 0, hood: 0, flat: 0, battery: false, parcel: false, polish: null }); Object.assign(RUN, { step: -1, tarpK: null, doorK: null, pushed: false });
@@ -425,7 +442,7 @@ const drive1 = {
   objective(M, s, st) { return st.stall === 1 ? `${KEY()} — לדפוק על לוח השעונים` : null; },
   exit(M, s, st, E) { if (st.locked) K.lock(E, false); const V = E.api('vehicles'); if (M.vehicles[ROLE]) V.setSteam(M.vehicles[ROLE], false); const N = K.npcOf(E); if (N && N.get('ss_ovadia')) N.wave('ss_ovadia', false); RUN.step = -1; },
 };
-function fixStall(M, s, st, E) { st.stall = 2; st.locked = false; K.lock(E, false); E.play('clank'); E.play('pop'); E.play('nitroOn'); E.api('vehicles').setSteam(M.vehicles[ROLE], false); if (s.fixSay) E.say(M, { kind: 'scene', lines: s.fixSay }); M.dirty = true; }
+function fixStall(M, s, st, E) { E.lockMark(false); st.stall = 2; st.locked = false; K.lock(E, false); E.play('clank'); E.play('pop'); E.play('nitroOn'); E.api('vehicles').setSteam(M.vehicles[ROLE], false); if (s.fixSay) E.say(M, { kind: 'scene', lines: s.fixSay }); M.dirty = true; }
 
 // ---------- ההחלטה: איפה מחנים אותה ----------
 const PAD_R = 4.6;

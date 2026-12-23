@@ -444,7 +444,7 @@ const X3 = {
   },
   // מונית 1 (סיפור הצד "הרכב באסם"): מונית משנות השמונים — פנסים עגולים, פגושי כרום, גג לבן; איטית. השלט והמונה — sidestories/act_barn.js
   oldtaxi: {
-    q: 'VS-TX-02', name: 'מונית 1', cat: 'service', kind: 'car', seats: 5, mass: 1400, power: 62, vmax: 16.6, drive: 'rwd', mu: 1.02, gears: 4, colors: ['#E9A91C'], livery: 'taxi',
+    q: 'VS-TX-02', name: 'מונית 1', cat: 'service', kind: 'car', seats: 5, mass: 1400, power: 58, vmax: 14.6, drive: 'rwd', mu: 1.02, gears: 4, colors: ['#E9A91C'], livery: 'taxi',
     d: { L: 4.62, W: 1.76, H: 1.47, wb: 2.74, of: 0.86, hood: 1.36, ws: 0.5, roof: 1.42, rw: 0.4, trunk: 0.94, nose: 0.82, belt: 0.98, tail: 0.98, gc: 0.17, wd: 0.66 },
     ds: { zf: 0.06, pf: 4.5, zr: 0.05, pr: 5, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.12, rim: 'steel', feat: ['chromeBumpers', 'whiteRoof'], lamp: { hc: [0.62], hr: 0.1, hy: 0.7 } },
   },
