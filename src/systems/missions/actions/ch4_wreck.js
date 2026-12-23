@@ -740,3 +740,7 @@ export function noYoni(E, M) {
   const go = (on) => { try { const N = E.api('npc'); if (N && N.companion) N.companion({ with: on }); } catch { /* */ } };
   scoped(E, M, 'yoni', () => { go(false); return { dispose() { go(true); } }; });
 }
+// הרציף הדרומי עוצר סירות (פיזיקת הסירה מכירה רק קרקע). h נמוך: מי שהולך על הדק לא מרגיש אותו
+export function pierSolid(E, M) {
+  scoped(E, M, 'pier', () => { const C = E.api('city'), d = marinaDock(E), z = d.z + d.sz * (d.edge + 2.6), q = d.sz && C && C.addSolid ? C.addSolid({ id: 'ch4-pier3', minX: 840, maxX: 936, minZ: z - 2.3, maxZ: z + 2.3, y0: -4, y1: 0.95, h: 0.05 }) : null; return { dispose() { if (q && C.removeSolid) C.removeSolid(q); } }; });
+}

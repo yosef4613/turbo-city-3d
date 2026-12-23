@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
-import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni } from './ch4_wreck.js';
+import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles');
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -35,7 +35,7 @@ const dolphinVid = (E, M) => { const p = E.pos(); return p.vid || (M.vehicles &&
 // ================= מהבית אל הסירה: עובד גם כשכבר עומדים במרינה (ישר אחרי m19) =================
 const to_boat = {
   enter(M, s, st, E) {
-    st.dk = marinaDock(E); st.t = 0; st.req = null; noYoni(E, M);
+    st.dk = marinaDock(E); st.t = 0; st.req = null; noYoni(E, M); pierSolid(E, M);
     if (!M.vehicles.boat_motor) { const p = E.pos(), v = p.vid && V(E).get(p.vid); if (v && (V(E).spec(v.type) || {}).kind === 'boat') M.vehicles.boat_motor = p.vid; }
   },
   tick(M, s, st, E, dt) {
@@ -126,6 +126,7 @@ const wreck_dive = {
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); spray(E, M).tick(dt); st.cam.tick(dt);
     const p = E.pos(), D = dive(E, M), vid = dolphinVid(E, M);
+    if (st.phase !== 'go') lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
     if (!D.ready && near(p, WRECK, 900)) { st.bt = (st.bt || 0) + dt; if (st.bt > 0.2) { st.bt = 0; D.buildStep(); } }
     if (vid && st.phase !== 'go') scoped(E, M, 'davit', () => createRig(davitGeo(), 'davit')).ensure(E, vid);
     const mm = mmBoat(E, M);

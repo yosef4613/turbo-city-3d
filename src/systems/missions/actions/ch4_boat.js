@@ -3,14 +3,14 @@
 // stall — המנוע נכבה, מושכים בחוט פעמיים · island — נמל הדייגים · home · dock — עגינה · bye — הפרידה על המזח.
 // בלי שום כישלון: טעות מקבלת רמז קצר. התפאורה (מצופים, דולפין, שולחן התה, סימון העגינה) — ch4_wreck.js.
 import * as THREE from 'three';
-import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, linesOf, npcPath, sfx } from './ch34_kit.js';
+import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
-import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni } from './ch4_wreck.js';
+import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 const SLOW = 15; // קמ"ש במרינה
-const EXIT = [{ x: 851, z: 1205 }, { x: 829, z: 1216 }, { x: 800, z: 1244 }];
+const EXIT = [{ x: 851, z: 1205 }, { x: 827, z: 1213 }, { x: 800, z: 1244 }];
 const SL = { x: 776, z: 1276, h: headingOf(-62, 232), gap: 58, n: 5, off: 8 };
 const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h) * SL.gap * i, sg: i % 2 ? 1 : -1 });
 const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
@@ -70,18 +70,18 @@ const meet_nahum = {
 
 // ================= השיעור =================
 const PARTS = {
-  // --- לאט במרינה: השכן שותה תה על הרציף ---
+  // --- לאט במרינה: השכן שותה תה על קצה שובר הגלים ---
   slow: {
     enter(M, s, st, E) { st.k = 0; say(E, M, linesOf(s, 'm19.11')); },
     tick(M, s, st, E, dt, p) {
       const N = NPC(E), tea = teaSpot(E);
       scoped(E, M, 'tea', () => { const m = new THREE.Mesh(teaGeo(), seaMaterial()); m.position.set(tea.x, tea.y, tea.z); m.rotation.y = -tea.h; m.name = 'ch4-tea'; const R = E.api('render'); if (R && R.add) R.add(m); return { m, dispose() { if (R && R.remove) R.remove(m); m.removeFromParent(); m.geometry.dispose(); const n = NPC(E); if (n) n.despawn('tea_man'); } }; });
       const mx = tea.x - fwdX(tea.h) * 0.72, mz = tea.z - fwdZ(tea.h) * 0.72;
-      if (N && !N.get('tea_man') && near(p, tea, 58)) N.spawn('tea_man', { x: mx, z: mz, y: tea.y, heading: tea.h, state: 'sit', look: LOOKS.elder });
+      if (N && !N.get('tea_man') && near(p, tea, 70)) N.spawn('tea_man', { x: mx, z: mz, y: tea.y, heading: tea.h, state: 'sit', look: LOOKS.elder });
       const fast = p.kmh > SLOW + 2;
-      if (near(p, tea, 30) && N && N.get('tea_man')) {
+      if (near(p, tea, 34) && N && N.get('tea_man')) {
         N.lookAt('tea_man', p.x, 1.5, p.z);
-        if (fast && !st.spill) { st.spill = true; spray(E, M).burst(tea.x, tea.y + 0.2, tea.z - 0.6, 26, 0.9); sfx(E, 'splash', 0.7); E.notify('הגל שלך שפך לשכן את התה', { ms: 2800 }); } else if (!fast && near(p, tea, 14) && !st.spill && !st.hi) { st.hi = true; N.gesture('tea_man', 'thanks', 2.4); E.notify('השכן מרים לך כוס תה', { ms: 2400 }); }
+        if (fast && !st.spill) { st.spill = true; spray(E, M).burst(tea.x + 1.2, tea.y + 0.1, tea.z + 1.2, 34, 1.1); sfx(E, 'splash', 0.7); E.notify('הגל שלך שפך לשכן את התה', { ms: 2800 }); } else if (!fast && near(p, tea, 24) && !st.spill && !st.hi) { st.hi = true; N.gesture('tea_man', 'thanks', 2.4); E.notify('השכן מרים לך כוס תה', { ms: 2400 }); }
       }
       if (fast && !st.slowHint) { st.slowHint = true; E.notify('שחרר את הגז. בתוך המרינה — לאט', { ms: 2600 }); }
       showMeter('boat', { label: `לאט: ${Math.round(p.kmh)} קמ"ש`, k: p.kmh / 32, color: fast ? '#e5533d' : '#4cd17b', hint: `עד ${SLOW} קמ"ש · W — גז · S — האט` });
@@ -131,13 +131,13 @@ const PARTS = {
   stall: {
     enter(M, s, st, E) { st.t = 0; st.k = 0; st.pull = 0; st.phase = 'stall'; lockPlayer(E, true); showMeter('boat', null); sfx(E, 'bump', 0.7); },
     tick(M, s, st, E, dt, p) {
-      st.t += dt; const vid = p.vid, N = NPC(E), h = p.heading, sp = spray(E, M), dl = dolphin(E, M);
+      lockPlayer(E, true); st.t += dt; const vid = p.vid, N = NPC(E), h = p.heading, sp = spray(E, M), dl = dolphin(E, M);
       if (V(E).push && p.kmh > 5) V(E).push(vid, -fwdX(h) * 9 * dt, -fwdZ(h) * 9 * dt);
       if (st.t < 1.8 && (st.cf = (st.cf || 0) - dt) <= 0) { st.cf = 0.28; const m = onBoat(E, vid, 0, 1.0, 3.1); sp.burst(m.x, m.y, m.z, 3, 0.35); }
       if (st.t > 0.9 && !st.said) { st.said = true; say(E, M, linesOf(s, 'm19.14')); if (N && N.get('nahum')) N.gesture('nahum', 'watch', 2); }
       if (st.t > 1.7 && (p.kmh < 9 || st.t > 3.2)) {
         // יוסף עובר לירכתיים ועומד מעל המנוע
-        const m = onBoat(E, vid, 0.1, 1.02, 2.05); P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: h + Math.PI, speed: 0, visible: true });
+        const m = onBoat(E, vid, -0.35, 1.02, 2.5); P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: h + Math.PI, speed: 0, visible: true });
         P(E).setAction(st.pull > 0 ? 'pull' : 'inspect');
         if (!st.cam.on()) st.cam.track(() => { const c = onBoat(E, vid, 3.7, 2.55, 4.6), l = onBoat(E, vid, 0, 1.55, 1.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; });
       }
@@ -183,12 +183,14 @@ const PARTS = {
       st.inside = al > -2.2 && al < 4.2 && Math.abs(sd) < 2;
       const D0 = Math.hypot(dx, dz), want = D0 > 45 ? SLOW : 7;
       if (p.kmh > want + 7 && D0 < 70 && !st.fastHint) { st.fastHint = true; E.notify('שחרר גז מוקדם. S — דוחף אחורה', { ms: 3000 }); }
+      // בתוך הסימון נחום מחזיק את החבל: שחררת גז — הסירה נעצרת
+      if (st.inside && !keyDown(E, 'up') && V(E).push && p.kmh > 1) { const v = V(E).get(p.vid), u = Math.sign(v.speed) * Math.min(4.5 * dt, Math.abs(v.speed)); V(E).push(p.vid, -fwdX(v.heading) * u, -fwdZ(v.heading) * u); }
       if (st.inside && p.kmh < 4) st.k += dt; else st.k = Math.max(0, st.k - dt);
       showMeter('boat', { label: st.inside ? 'בתוך הסימון — עצור' : `${Math.round(D0)} מ' לסימון`, k: st.inside ? st.k : p.kmh / 30, color: st.inside || p.kmh < want + 3 ? '#4cd17b' : '#e5533d', hint: `${Math.round(p.kmh)} קמ"ש · S — אחורה` });
       return st.k >= 1;
     },
     target: (M, s, st, E) => { const d = marinaDock(E), p = E.pos(); if (st.inside) return null; const q = { x: d.x + fwdX(d.heading), z: d.z + fwdZ(d.heading) }, a = { x: d.x + fwdX(d.heading) * 20, z: d.z + fwdZ(d.heading) * 20 }; if (dist(p, a) < 9 || dist(p, q) < 17) st.lined = true; return st.lined ? { ...q, radius: 3, label: 'הסימון הצהוב' } : { ...a, radius: 8, label: 'מול הסימון' }; },
-    objective: (M, s, st) => (st.inside ? 'עצור כאן' : 'עגון בתוך הסימון הצהוב, לאט'),
+    objective: (M, s, st) => (st.inside ? 'שחרר גז ועצור כאן' : 'עגון בתוך הסימון הצהוב, לאט'),
     exit(M) { unscope(M, 'mark'); },
   },
   // --- נחום יורד למזח ונפרד ---
@@ -199,14 +201,14 @@ const PARTS = {
       const b = onBoat(E, vid, 0, 0, 0), ox = d.sz ? 1 : 0, oz = d.sz ? 0 : 1, C0 = (al, back, y) => ({ x: b.x - ox * al + d.sx * back, y, z: b.z - oz * al + d.sz * back }), to = { lx: lerp(q.x, b.x, 0.25), ly: d.deck + 1.0, lz: lerp(q.z, b.z, 0.25) };
       st.cam.go({ ...C0(5.6, -1.2, 3.3), ...to, fov: 50 }, { ...C0(4.4, 0.4, d.deck + 1.6), lx: q.x, ly: d.deck + 1.15, lz: q.z, fov: 40 }, 7);
     },
-    tick(M, s, st, E, dt, p) { st.t += dt; const N = NPC(E); if (N && N.get('nahum')) N.lookAt('nahum', p.x, 2.2, p.z); if (st.off && N && !st.g) { st.g = true; N.gesture('nahum', 'thanks', 2.2); } return (st.fin && st.t > 2) || st.t > 40; },
+    tick(M, s, st, E, dt, p) { lockPlayer(E, true); st.t += dt; const N = NPC(E); if (N && N.get('nahum')) N.lookAt('nahum', p.x, 2.2, p.z); if (st.off && N && !st.g) { st.g = true; N.gesture('nahum', 'thanks', 2.2); } return (st.fin && st.t > 2) || st.t > 40; },
     target: () => null,
     objective: () => '"הדולפין" שלך',
     exit(M, s, st, E) { st.cam.end(); lockPlayer(E, false); if (st.off) walkAway(E, M); },
   },
 };
 function release2() { /* המצופים נשארים בים עד סוף המשימה */ }
-function teaSpot(E) { const d = marinaDock(E); return d.sz ? { x: d.x - 7.5, z: d.z + d.sz * (d.edge + 0.7), y: d.deck, h: d.sz > 0 ? 0 : Math.PI } : { x: d.x + d.sx * (d.edge + 0.7), z: d.z - 7.5, y: d.deck, h: 0 }; }
+function teaSpot() { return { x: 812.6, z: 1197.5, y: 1.22, h: 2.35 }; } // על קצה שובר הגלים, מול פתח המרינה
 // הדולפין מלווה את הסירה כל כמה שניות
 function escort(M, st, E, dt, p) {
   const dl = dolphin(E, M); st.es = (st.es ?? 2) - dt;
@@ -225,7 +227,7 @@ const boat_lesson = {
   wantsInteract: (M, s, st) => { const q = partOf(s, st); return !!(q && q.interact); },
   enter(M, s, st, E) {
     st.i = 0; st.on = false; st.phase = 'boat'; st.req = BOAT; st.cam = createCam(E); st.bt = 0;
-    noYoni(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road'));
+    noYoni(E, M); pierSolid(E, M); nahum(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road'));
     const p = E.pos(); if (p.vid && E.inRole(M, 'boat_motor') && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, marinaDock(E));
   },
   // שמירה באמצע: החלק של השיעור. אחרי טעינה הסירה ונחום מחכים, וממשיכים מאותו חלק
