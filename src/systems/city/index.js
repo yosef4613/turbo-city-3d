@@ -1137,7 +1137,49 @@ export default function create() {
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
   // focus — מקום שהמצלמה עומדת לקפוץ אליו (השוט הבא של סרט): הפרטים סביבו נבנים מראש, ומוצגים כשהיא שם
   let focus = null;
+  // בונה מנה מהתא (עד התקציב); התא מוצג רק כשהוא שלם
+  function buildDetail(t, t0, budgetMs) {
+    if (performance.now() - t0 > budgetMs) return;
+    // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
+    // קודם כל התא נבנה בבת אחת: 5–10 מ"ש בפריים אחד (התקציב נבדק רק לפני התחלת תא). אותן עבודות, באותו סדר,
+    // לתוך אותו Geo — אותה גאומטריה; התא מוצג רק כשהוא שלם. (בבדיקה — תקציב בלי גבול: הכול בפריים אחד, כמו קודם)
+    let g = t.pg;
+    if (!g) { g = t.pg = new Geo(); t.pj = 0; }
+    let ran = false;
+    while (t.pj < t.jobs.length) {
+      const fn = t.jobs[t.pj++];
+      ran = true;
+      try { fn(g); } catch (e) { /* פרט פגום */ }
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    if (t.pj < t.jobs.length) return;
+    // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
+    // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
+    if (ran && performance.now() - t0 > budgetMs * 0.5) return;
+    let built = null;
+    if (g.count) {
+      if (!t.pb) t.pb = g.buildSteps();
+      let r = t.pb.next();
+      while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
+      if (!r.done) return;
+      built = r.value; t.pb = null;
+    }
+    t.pg = null; t.pj = 0;
+    if (g.count) {
+      const m = new THREE.Mesh(built, mats.facade);
+      m.name = 'city-detail-' + t.size + '-' + t.key;
+      m.matrixAutoUpdate = false;
+      m.castShadow = false; m.receiveShadow = true;
+      m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
+      root.add(m);
+      t.detail = m;
+      if (surface) surface.detail(t.size + '-' + t.key, g, t.cx, t.cz, t.size / 2);
+    } else t.detail = { visible: false, dummy: true };
+  }
+  // r5-cpu: בנסיעה התא נבנה 40 מ' לפני שהוא נכנס לטווח (מוצג באותו מרחק כמו קודם), ולכן מספיקה מנה קטנה יותר בכל פריים
+  const AHEAD = 40;
   function updateDetail(cam, budgetMs) {
+    const pre = budgetMs < 5 ? AHEAD : 0; let ahead = null;
     const t0 = performance.now();
     const dl = dlists[dsize];
     for (let di = 0; di < dl.length; di++) {
@@ -1147,49 +1189,14 @@ export default function create() {
       const d = Math.sqrt(ex * ex + ez * ez);
       let dn = d;
       if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
-      const want = dn < detailDist;
+      const want = dn < detailDist + pre;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
       if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
-        if (performance.now() - t0 > budgetMs) continue;
-        // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
-        // קודם כל התא נבנה בבת אחת: 5–10 מ"ש בפריים אחד (התקציב נבדק רק לפני התחלת תא). אותן עבודות, באותו סדר,
-        // לתוך אותו Geo — אותה גאומטריה; התא מוצג רק כשהוא שלם. (בבדיקה — תקציב בלי גבול: הכול בפריים אחד, כמו קודם)
-        let g = t.pg;
-        if (!g) { g = t.pg = new Geo(); t.pj = 0; }
-        let ran = false;
-        while (t.pj < t.jobs.length) {
-          const fn = t.jobs[t.pj++];
-          ran = true;
-          try { fn(g); } catch (e) { /* פרט פגום */ }
-          if (performance.now() - t0 > budgetMs) break;
-        }
-        if (t.pj < t.jobs.length) continue;
-        // הרשת עצמה (g.build — עד ~4 מ"ש לתא צפוף ב-low, עד ~16 ב-medium): אם הפריים הזה כבר עבד על התא — בפריים
-        // הבא; r3-perf3: והבנייה עצמה בשלבים (Geo.buildSteps) עד התקציב, וממשיכה בפריים הבא
-        if (ran && performance.now() - t0 > budgetMs * 0.5) continue;
-        let built = null;
-        if (g.count) {
-          if (!t.pb) t.pb = g.buildSteps();
-          let r = t.pb.next();
-          while (!r.done && performance.now() - t0 <= budgetMs) r = t.pb.next();
-          if (!r.done) continue;
-          built = r.value; t.pb = null;
-        }
-        t.pg = null; t.pj = 0;
-        if (g.count) {
-          const m = new THREE.Mesh(built, mats.facade);
-          m.name = 'city-detail-' + t.size + '-' + t.key;
-          m.matrixAutoUpdate = false;
-          m.castShadow = false; m.receiveShadow = true;
-          m.userData.tcShadowSet = true; // פרטים קטנים: בלי הטלת צל (חיסכון)
-          root.add(m);
-          t.detail = m;
-          if (surface) surface.detail(t.size + '-' + t.key, g, t.cx, t.cz, t.size / 2);
-        } else t.detail = { visible: false, dummy: true };
+        if (dn < detailDist) buildDetail(t, t0, budgetMs); else if (!ahead) ahead = t;
       }
       if (t.detail && !t.detail.dummy) {
-        t.detail.visible = d < detailDist * 1.15;
+        t.detail.visible = d < detailDist * (pre && !t.shown ? 1 : 1.15); t.shown = t.detail.visible;
         if (detOn.indexOf(t) < 0) detOn.push(t);
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
@@ -1202,6 +1209,7 @@ export default function create() {
         }
       }
     }
+    if (ahead) buildDetail(ahead, t0, budgetMs);
   }
 
   // סבב 3: גם רדיוס התפאורה הקרובה (עמודי תאורה, רמזורים, ספסלים) — ב-low חצי
@@ -1501,7 +1509,9 @@ export default function create() {
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
       let tm = M ? performance.now() : 0;
-      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 2.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      const tb = performance.now();
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 1.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: מנה לפריים (היה תא שלם בבת אחת); r5-cpu: ‏1.5 מ"ש (היה 2.5), כי מתחילים מוקדם יותר
+      if (ctx.engine) ctx.engine.busyMs = (ctx.engine.busyMs || 0) + performance.now() - tb;
       if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)

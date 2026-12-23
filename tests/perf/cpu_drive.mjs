@@ -22,6 +22,8 @@ const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const Q = arg('--q', 'high'), SEC = Number(arg('--sec', 60)), TH = Number(arg('--th', 12)), PROF = argv.includes('--prof');
 const SEGS = arg('--seg', 'drive,mall,terminal,home,garage,jobs,police,cable,quality').split(',');
 const jsonOut = arg('--json', null);
+const rawOut = arg('--raw', null);
+const WALL = argv.includes('--wall'); // ‏--wall — פריים כבד לפי כל הפריים, כולל ה-frame של render (עם ‎--nodraw)
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
 
 const server = await serve(DIST, 0);
@@ -35,6 +37,8 @@ const NODRAW = process.argv.includes('--nodraw');
 if (NODRAW) await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; const ge = P.getExtension; P.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k of ['multiDrawArraysWEBGL', 'multiDrawElementsWEBGL', 'multiDrawArraysInstancedWEBGL', 'multiDrawElementsInstancedWEBGL']) e[k] = function () {}; } return e; }; });
 await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=3`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
+const perFrame = arg('--perframe', null); // ‏--perframe קובץ — מ"ש לכל מערכת בכל פריים (מי מאחורי ה-p99: tests/review/p99_who.mjs)
+if (perFrame) await page.evaluate(() => { window.__CDPF = 1; });
 const loadSec = (Date.now() - tLoad) / 1000;
 
 // מיפוי שורות → קובץ מקור (בבנייה בלי כיווץ יש הערות "// src/...")
@@ -44,16 +48,16 @@ if (PROF) for (const f of fs.readdirSync(path.join(DIST, 'assets')).filter((x) =
 }
 const srcOf = (url, line) => { const f = (url || '').split('/').pop(); const m = marks.get(f); if (!m || !m.length) return f || '(native)'; let s = f; for (const [i, p] of m) { if (i <= line) s = p; else break; } return s.replace(/^src\/systems\//, ''); };
 const cdp = PROF ? await page.context().newCDPSession(page) : null;
-if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); }
+if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: Number(arg('--us', 500)) }); }
 
 // כלי עזר בתוך העמוד
-await page.evaluate(({ TH }) => {
-  const T = window.__TC3D; const A = (id) => T.api(id);
+await page.evaluate(({ TH, WALL }) => {
+  const T = window.__TC3D; const A = (id) => T.api(id); const PF = window.__CDPF ? [] : null;
   const R = A('render'); const info = R.renderer().info; const gl = R.renderer().getContext();
   const mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
   let acc = 0;
   const S = window.__CD = {
-    frames: [], heavy: [], sys: {}, TH, gpuMs: 0,
+    frames: [], heavy: [], sys: {}, TH, WALL, PF, gpuMs: 0,
     last: { pg: info.programs.length, g: info.memory.geometries, tx: info.memory.textures, h: mem() },
     // פריים אחד: 1 או 2 צעדים (45 fps), ומדידה
     frame(label, k) {
@@ -69,15 +73,16 @@ await page.evaluate(({ TH }) => {
       for (const s in tm) { u += tm[s].u; if (s === 'render') rf = tm[s].f; else fr += tm[s].f; }
       // מ"ש לכל מערכת (update+frame), מצטבר
       for (const s in tm) S.sys[s] = (S.sys[s] || 0) + tm[s].u + tm[s].f;
+      if (S.PF) { const o = { w: +wall.toFixed(2) }; for (const s in tm) { const x = tm[s].u + tm[s].f; if (x > 0.15) o[s] = +x.toFixed(2); } o.idle = +(wall - u - fr - rf).toFixed(2); const mk = T.takeMarks(); if ((o.city || 0) > 2.7) o.marks = Object.entries(mk).filter((e) => e[1] > 0.3).map((e) => e[0] + " " + e[1].toFixed(1)).join(", "); const I = T.idle(); if (I && I.frameMs > 1) o.job = [I.frameKey, +I.frameMs.toFixed(1)]; S.PF.push(o); }
       const L = S.last;
       const pg = info.programs.length, g = info.memory.geometries, tx = info.memory.textures, h = mem();
       const gc = h < L.h - 256 * 1024 ? Math.round((L.h - h) / 1048576 * 10) / 10 : 0;
       const cpu = wall - rf; // בלי ה-frame של render: ב-SwiftShader ב-high הוא נחסם בקריאות GL (התור של ה-GPU מתמלא בתוך הפריים)
       const rec = { l: label, t0, wall: +wall.toFixed(2), cpu: +cpu.toFixed(2), rf: +rf.toFixed(2), u: +u.toFixed(2), fr: +fr.toFixed(2), pg: pg - L.pg, g: g - L.g, tx: tx - L.tx, gc };
       S.frames.push([label, rec.cpu, rec.rf, rec.wall, rec.pg, rec.g, rec.tx, gc]);
-      if (cpu > S.TH || pg > L.pg || (tx > L.tx && rf > S.TH)) {
+      if ((S.WALL ? wall : cpu) > S.TH || pg > L.pg || (tx > L.tx && rf > S.TH)) {
         rec.f = S.frames.length - 1;
-        rec.top = Object.entries(tm).map(([s, v]) => [s, s === 'render' ? v.u : v.u + v.f]).filter((x) => x[1] > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([s, v]) => `${s} ${v.toFixed(1)}`).join(', ');
+        rec.top = Object.entries(tm).map(([s, v]) => [s, s === 'render' && !S.WALL ? v.u : v.u + v.f]).filter((x) => x[1] > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([s, v]) => `${s} ${v.toFixed(1)}`).join(', ');
         rec.idle = +(cpu - u - fr).toFixed(1);
         S.heavy.push(rec);
       }
@@ -101,7 +106,7 @@ await page.evaluate(({ TH }) => {
     T, A,
   };
   T.timing(true);
-}, { TH });
+}, { TH, WALL });
 
 // קטע = פונקציה בעמוד (מחרוזת). כל קטע משתמש ב-__CD.run / frame / until
 const SEG = {
@@ -259,10 +264,11 @@ for (const seg of SEGS) {
   segRes[seg] = { ...segRes[seg], sec: (Date.now() - t0) / 1000 };
   if (cdp) {
     const { profile } = await cdp.send('Profiler.stop');
+    if (rawOut) fs.writeFileSync(rawOut, JSON.stringify(profile)); // ‏--raw קובץ — הפרופיל המלא (tests/review/prof_tree.mjs)
     // זמני הדגימות (מיקרו־שניות מתחילת הפרופיל) → performance.now() של העמוד
     const ts = []; let t = 0; for (const d of profile.timeDeltas) { t += d; ts.push(tp0 + t / 1000); }
     const byId = new Map(profile.nodes.map((n) => [n.id, n]));
-    const heavy = await page.evaluate((seg) => window.__CD.heavy.filter((h) => !h.prof && h.cpu > window.__CD.TH), seg);
+    const heavy = await page.evaluate((seg) => window.__CD.heavy.filter((h) => !h.prof && (window.__CD.WALL ? h.wall : h.cpu) > window.__CD.TH), seg);
     const profs = {};
     for (const h of heavy) {
       const agg = new Map(); let tot = 0;
@@ -293,6 +299,7 @@ await cdpH.send('HeapProfiler.collectGarbage'); await cdpH.send('HeapProfiler.co
 const heapMB = Math.round((await cdpH.send('Runtime.getHeapUsage')).usedSize / 1048576);
 console.log(`זיכרון JS בסוף ${heapMB} מ"ב${GCT ? ` · איסופים גדולים ${gcMajor} (${gcMajorMs} מ"ש, מרבי ${gcMax})` : ''}`);
 const out = await page.evaluate(() => { const S = window.__CD; return { sys: S.sys, frames: S.frames, heavy: S.heavy, idle: S.T.idle(), programs: S.A('render').renderer().info.programs.length }; });
+if (perFrame) fs.writeFileSync(perFrame, JSON.stringify(await page.evaluate(() => window.__CD.PF)));
 await browser.close(); await server.close();
 
 const r1 = (x) => Math.round(x * 100) / 100;

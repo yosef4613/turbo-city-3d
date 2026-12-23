@@ -104,9 +104,12 @@ export function withRooms(lm, { world, env, ctx }) {
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
   let nearT = 0, lastX = 1e9, lastZ = 0;
+  let farN = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
-    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (farN > 0) farN--; else { let any = false; // אין מבנה עד 190 מ' — הלולאה חוזרת אחרי 8 צעדים (עד 8 מ' נסיעה)
+    for (const pl of places) { if (!any && Math.abs(pl.x - p.x) < 190 && Math.abs(pl.z - p.z) < 190) any = true; if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (!any) farN = 8; }
     if (!SYNC && (nearT -= dt) <= 0) { // ברגל או ברכב עומד, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
       const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11 && !driving(ctx)) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
     }
