@@ -171,7 +171,7 @@ const g_scene = {
   tick(M, s, st, E, dt) {
     if (st.setTick) st.setTick(dt);
     if (st.phase === 'go') {
-      const p = E.pos(); if (s.rider) { st.rider = s.rider; rideAlong(st, E); } rideSay(M, s, st, E, dt, st.at);
+      const p = E.pos(); if (s.rider) { st.rider = s.rider; rideAlong(st, E); } rideSay(M, s, st, E, dt, st.at); if (D(p, st.at) < 45) keepOut(E);
       if (D(p, st.at) > st.near) { st.req = !p.vid && D(p, st.at) > 160 ? { vehicle: true } : null; return null; }
       if (p.vid && !s.inCar) { if (s.after || st.fast) { quiet(() => P(E).exit()); } st.req = { foot: true }; return null; }
       if (E.busy(M) && (st.wait = (st.wait || 0) + dt) < 9) return null; // שורות קודמות נגמרות קודם
