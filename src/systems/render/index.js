@@ -20,6 +20,7 @@ import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
 import { precompile, waitPrograms, drawables } from './precompile.js';
+import { createPipeGuard } from './pipeguard.js';
 import { createSeen } from './seen.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
@@ -418,7 +419,7 @@ export default function createRender() {
     water.setQuality(level, weak);
     if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
-    if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
+    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored, level === 'low' ? 384 : 512);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
@@ -453,6 +454,8 @@ export default function createRender() {
   // של הדפדפן, לא ה-GPU של המשחק). אין bloom ב-low ממילא; החידוד של הרזולוציה הדינמית — רק עם postfx.
   // ‏?post=1 — ה-postfx גם ב-low (השוואה); ‏?gpuprobe מודד את שניהם. קנבס בלי עומק צף: עומק 24 ביט (בעומק הפוך — אותו
   // דיוק כמו עומק רגיל; polygonOffset של הכבישים והסימונים ביחידות של המאגר).
+  // השמיים האפויים — בכל רמה (r4-fast2x; קודם רק ב-low): השמש, הירח והכוכבים חדים בכל פיקסל, ורק הפיזור והעננים מהקובייה
+  const skyCached = () => ctx.params.get('skycache') !== '0' && !probeSkyFull;
   let probePipe = null; // ‏?gpuprobe
   let probeComposer = false, probeSkyFull = false;
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
@@ -466,10 +469,11 @@ export default function createRender() {
       return;
     }
     try {
-      if (level !== 'low' && ctx.params.get('oldpost') !== '1' && !(probePipe && probePipe.old) && pipeSupported(renderer)) {
+      if (pipeLevel(level) && !(probePipe && probePipe.old)) {
         const ms = ctx.params.get('msaa'), ed = Number(ctx.params.get('fsedge'));
-        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : 0.025 });
+        post = createPipe({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', innerScale: probePipe && probePipe.inner ? probePipe.inner : innerFor(level), msaa: probePipe && probePipe.msaa != null ? probePipe.msaa : ms == null ? null : Number(ms), edge: ed > 0 ? ed : 0.025, sabotage: ctx.params.get('pipefail') || '' });
         post.setSize();
+        if (guard) guard.reset();
         renderer.toneMapping = THREE.NoToneMapping;
         setVignette(false);
         return;
@@ -511,7 +515,32 @@ export default function createRender() {
     const base = Math.min(window.devicePixelRatio || 1, weak ? 1 : PIXEL_RATIO[level] || 1);
     return Math.max(0.25, Math.round(base * (auto ? resScale : 1) * probeScale * 100) / 100);
   }
-  const pipeLevel = (level) => level !== 'low' && ctx.params.get('oldpost') !== '1' && !!renderer && pipeSupported(renderer);
+  // ‏?pipe=old (או ?oldpost=1) — הצינור הישן ביד
+  const pipeLevel = (level) => level !== 'low' && !pipeOff && ctx.params.get('pipe') !== 'old' && ctx.params.get('oldpost') !== '1' && !!renderer && pipeSupported(renderer);
+  // הצינור החדש לא עובד בכרטיס הזה (שיידר שלא נקשר, מאגר לא שלם, חריגה, תמונה שחורה — pipeguard.js): לצינור הישן, עד סוף
+  // הריצה. מאגר הסצנה בשניהם ליניארי ובלי טון, כך ששיידרי העולם לא מתקמפלים מחדש.
+  let pipeOff = '', guard = null;
+  function pipeFault(reason) {
+    pipeOff = String(reason).slice(0, 120);
+    ctx.warn('צינור הציור החדש לא עובד כאן — עוברים לישן: ' + pipeOff);
+    if (auto && auto.lock) { auto = null; resScale = 1; }
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = shAuto;
+    buildPost(quality);
+    renderer.setPixelRatio(pixelRatioFor(quality));
+    resize();
+    ctx.emit('render:pipe', { name: pipeName(), reason: pipeOff });
+  }
+  const pipeName = () => (!post ? 'direct' : post.pipe ? 'new' : 'old');
+  function drawPost(dt) {
+    if (!post.pipe) { post.render(dt); return; }
+    let why = null;
+    try { why = post.render(dt); } catch (err) { why = 'חריגה: ' + (err && err.message); }
+    if (!why && !(probe && probe.running)) { if (!guard) guard = createPipeGuard(renderer); why = guard.after(post); }
+    if (!why) return;
+    pipeFault(why);
+    if (post) post.render(dt); else renderer.render(scene, camera); // אותו פריים, בצינור הישן
+  }
   // הרזולוציה הפנימית של הסצנה מתוך הקנבס: ‏?inner=0.7 — קבועה (בדיקות)
   function innerFor(level) {
     const f = Number(ctx.params.get('inner'));
@@ -681,6 +710,7 @@ export default function createRender() {
     envBake = createEnvBake(renderer, envScene, cubeRT);
     renderer.info.autoReset = false;
     if (seen) seen.reset();
+    if (guard) guard.lost();
     water.refreshTextures();
     applyQuality(quality, false, true);
     if (live) variants.setAsync(true); // כל התוכניות נוצרות מחדש
@@ -751,6 +781,7 @@ export default function createRender() {
     stats: () => ({ ...statsCache }),
     // רואים מים ומצוירת להם השתקפות (city/occl.js לא מסתיר אז אריחים: מצלמת ההשתקפות רואה אחרת)
     waterSeen: () => { const s = water && water.reflStats ? water.reflStats() : null; return !!(s && s.gate && (!seen || seen.last().visible)); },
+    pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
     setCameraOverride(pose) { override = pose || null; },
@@ -931,7 +962,7 @@ export default function createRender() {
             // medium/high: הצינור הישן / MSAA אחר / רזולוציה פנימית אחרת (null — בחזרה)
             setPipe: (o) => { probePipe = o; buildPost(quality); },
             setComposer: (on) => { if (probeComposer === !!on) return; probeComposer = !!on; buildPost(quality); },
-            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, quality === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull); },
+            setSkyFull: (on) => { probeSkyFull = !!on; if (sky.setCache) sky.setCache(renderer, skyCached(quality), false, quality === 'low' ? 384 : 512); },
             setRt16: (on) => {
               if (probeRt16 === !!on) return;
               probeRt16 = !!on;
@@ -1041,7 +1072,7 @@ export default function createRender() {
       renderer.info.reset();
       const hk = ctx.engine && ctx.engine.hook, hk0 = hk ? hk.city + hk.world : 0;
       const tDraw = hk ? performance.now() : 0;
-      if (post && !dbg.has('nopost') && !probeNoPost) post.render(dt);
+      if (post && !dbg.has('nopost') && !probeNoPost) drawPost(dt);
       else renderer.render(scene, camera);
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
@@ -1088,6 +1119,7 @@ export default function createRender() {
       viewRange: Math.round(viewR),
       far: camera ? camera.far : 0,
       auto: !!(auto && !auto.lock),
+      pipe: pipeName(), pipeFault: pipeOff, pipeChecks: guard ? guard.checks() : 0,
       inner: post && post.pipe ? { scale: post.innerScale, size: post.size() } : null,
       resScale: Math.round(resScale * 100) / 100,
       pixelRatio: renderer ? renderer.getPixelRatio() : 0,
@@ -1113,6 +1145,7 @@ export default function createRender() {
       wetMats.clear();
       try { probe && probe.dispose(); } catch { /* */ }
       try { shadows && shadows.dispose(); } catch { /* */ }
+      try { guard && guard.dispose(); } catch { /* */ }
       try { post && post.dispose(); } catch { /* */ }
       try { water && water.dispose(); } catch { /* */ }
       try { rain && rain.dispose(); } catch { /* */ }

@@ -353,8 +353,9 @@ export function createKolTurbo(o) {
   /* המקום בפודקאסט — נשמר (רענון הדף / טעינה ממשיכים מכאן) */
   function keepPos() { if (R.item && R.item.kind === 'pod') { const q = seq.pos(); if (q) { P.cur = { id: R.item.id, i: q.i, t: q.t }; keep(); } } }
   function pauseAll() {
-    if (R.phase === 'item') { seq.pause('word'); keepPos(); }
-    if (R.phase === 'break' && R.B && R.B.voice) { const v = R.B.voice; R.B.voice = null; try { o.stopVoice(v); } catch (e) { /* */ } }
+    // יציאה מהרכב / מפה / תפריט: מסיימים את המשפט (עד 3 שנ׳) — לא נעצרים באמצעו
+    if (R.phase === 'item') { seq.pause('sentence'); keepPos(); }
+    if (R.phase === 'break' && R.B && R.B.voice) { const v = R.B.voice; R.B.voice = null; try { o.stopVoice(v, 'sentence'); } catch (e) { /* */ } }
   }
   function begin() {
     if (R.item && seq.paused) { R.phase = 'item'; if (!R.held) seq.resume(); return; }
