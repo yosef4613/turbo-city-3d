@@ -83,9 +83,9 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
     },
     // ---------- תאורה ----------
     /** אור בלבד (כתם על הרצפה והקירות) */
-    light(x, z, r = 3, i = 0.8, c = null, w = 0, d = 0) { const p = geo.pt(x, z), q = Math.abs(Math.sin(geo.rot())) > 0.7; map.lamp({ x: p[0], z: p[1], r, i, c: c || undefined, w: q ? d : w, d: q ? w : d, lv: F.lv, clip: F.clip }); },
+    light(x, z, r = 3, i = 0.8, c = null, w = 0, d = 0, vis = false) { const p = geo.pt(x, z), q = Math.abs(Math.sin(geo.rot())) > 0.7; map.lamp({ x: p[0], z: p[1], r, i, c: c || undefined, w: q ? d : w, d: q ? w : d, vis, lv: F.lv, clip: F.clip }); }, // vis — גוף תאורה אמיתי (משתקף ברצפה); אחרת רק אור
     /** פנל תקרה מואר w×d */
-    lampPanel(x, z, w = 1.2, d = 0.3, o = {}) { const y = o.y || F.H; geo.box(x - w / 2 - 0.04, y - 0.05, z - d / 2 - 0.04, x + w / 2 + 0.04, y, z + d / 2 + 0.04, o.frame || '#d9d5cc', S.metal, { skip: 't', aoB: 1 }); geo.quad([x - w / 2, y - 0.055, z - d / 2], [x + w / 2, y - 0.055, z - d / 2], [x + w / 2, y - 0.055, z + d / 2], [x - w / 2, y - 0.055, z + d / 2], [0, -1, 0], o.color || '#fff0d8', S.lamp); K.light(x, z, o.r || 2.6, o.i || 0.75, o.c, w, d); },
+    lampPanel(x, z, w = 1.2, d = 0.3, o = {}) { const y = o.y || F.H; geo.box(x - w / 2 - 0.04, y - 0.05, z - d / 2 - 0.04, x + w / 2 + 0.04, y, z + d / 2 + 0.04, o.frame || '#d9d5cc', S.metal, { skip: 't', aoB: 1 }); geo.quad([x - w / 2, y - 0.055, z - d / 2], [x + w / 2, y - 0.055, z - d / 2], [x + w / 2, y - 0.055, z + d / 2], [x - w / 2, y - 0.055, z + d / 2], [0, -1, 0], o.color || '#fff0d8', S.lamp); K.light(x, z, o.r || 2.6, o.i || 0.75, o.c, w, d, true); },
     /** מנורה תלויה: style ‏'dome' | 'globe' | 'cone' | 'cage' */
     pendant(x, z, y, o = {}) {
       const r = o.r || 0.24, top = o.top || F.H, c = o.color || COL.dark;
@@ -93,10 +93,10 @@ export function createKit({ geo, glass, map, labels, y2 = 0 }) {
       if (o.style === 'globe') geo.ball(x, y, z, r * 0.8, '#fff0d0', S.lamp, { seg: 8 });
       else if (o.style === 'cone') { geo.cyl(x, y, z, r, r * 1.1, c, S.gloss, { r2: 0.04, caps: '' , seg: 12 }); geo.ball(x, y + 0.03, z, r * 0.42, '#fff0d0', S.lamp, { seg: 6 }); }
       else { geo.cyl(x, y, z, r, r * 0.55, c, S.gloss, { r2: r * 0.35, seg: 12 }); geo.cyl(x, y - 0.012, z, r * 0.9, 0.01, '#fff0d0', S.lamp, { caps: 'b', seg: 12 }); }
-      K.light(x, z, o.lr || 2.0, o.i || 0.8, o.c || [1, 0.82, 0.58], r, r);
+      K.light(x, z, o.lr || 2.0, o.i || 0.8, o.c || [1, 0.82, 0.58], r, r, true);
     },
     /** מסילה עם ספוטים לאורך x (או z): מאירה מדפים */
-    track(x0, x1, z, n = 4, o = {}) { const y = (o.y || F.H) - 0.12; geo.box(x0, y + 0.08, z - 0.03, x1, y + 0.12, z + 0.03, COL.black, S.metal); for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (i + 0.5) / n; geo.cyl(x, y - 0.12, z, 0.06, 0.18, o.color || COL.black, S.gloss, { seg: 7, r2: 0.045 }); geo.cyl(x, y - 0.13, z, 0.052, 0.01, '#fff0d8', S.lamp, { caps: 'b', seg: 7 }); K.light(x, z + (o.aim || 0), o.r || 1.5, o.i || 0.7, o.c, 0.14, 0.14); } },
+    track(x0, x1, z, n = 4, o = {}) { const y = (o.y || F.H) - 0.12; geo.box(x0, y + 0.08, z - 0.03, x1, y + 0.12, z + 0.03, COL.black, S.metal); for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (i + 0.5) / n; geo.cyl(x, y - 0.12, z, 0.06, 0.18, o.color || COL.black, S.gloss, { seg: 7, r2: 0.045 }); geo.cyl(x, y - 0.13, z, 0.052, 0.01, '#fff0d8', S.lamp, { caps: 'b', seg: 7 }); K.light(x, z + (o.aim || 0), o.r || 1.5, o.i || 0.7, o.c, 0.14, 0.14, true); } },
     /** פס לד זוהר (מתחת למדף, מאחורי דלפק) */
     led(x0, y, z, x1, c = COL.led, e = 0.8) { geo.box(x0, y, z - 0.012, x1, y + 0.025, z + 0.012, c, S.glow, { e: e * 255 }); },
     // ---------- סחורה ----------

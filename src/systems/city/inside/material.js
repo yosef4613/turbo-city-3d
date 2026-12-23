@@ -235,7 +235,7 @@ void main() {
     float up = smoothstep(0.15, 0.95, r.y);
     float fr = 0.12 + 0.55 * pow(1.0 - abs(dot(vd, n)), 4.0);
     vec3 env = mix(vec3(0.20, 0.18, 0.17), vec3(1.0, 0.94, 0.84), up) * dot(L, vec3(0.34));
-    if (k == 4 || k == 3) col = mix(col, env * (k == 4 ? vec3(1.15) : base * 1.6 + 0.12), spec * 0.62);
+    if (k == 4 || k == 3) col = mix(col, env * (k == 4 ? base * 1.25 + 0.28 : base * 1.6 + 0.12), spec * 0.62);
     else col += env * spec * fr;
   }
   gl_FragColor = vec4(col * uGain, 1.0);

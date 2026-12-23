@@ -38,7 +38,7 @@ export function createRoomMap({ x0, x1, z0, z1, px = 0.145, levels = 1, y2 = 100
             L[q * 3] += f * c[0]; L[q * 3 + 1] += f * c[1]; L[q * 3 + 2] += f * c[2];
           }
         }
-        if (l.w) {
+        if (l.w && l.vis !== false) {
           const m = 0.16, a0 = cl(Math.floor(cx(l.x - hw - m * 3)), 0, W - 1), a1 = cl(Math.ceil(cx(l.x + hw + m * 3)), 0, W - 1), b0 = cl(Math.floor(cz(l.z - hd - m * 3)), 0, H - 1), b1 = cl(Math.ceil(cz(l.z + hd + m * 3)), 0, H - 1);
           for (let j = b0; j <= b1; j++) for (let k = a0; k <= a1; k++) {
             const ex = Math.max(0, Math.abs((k + 0.5) / sx + x0 - l.x) - hw), ez = Math.max(0, Math.abs((j + 0.5) / sz + z0 - l.z) - hd);
