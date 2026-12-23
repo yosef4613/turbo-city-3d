@@ -264,8 +264,8 @@ try {
       });
       // דמות בתוך בניין / מתחת לקרקע
       const building = () => { const p = P.position(); let best = null, bd = 1e9; for (const b of W.data().buildings) { let x = 0, z = 0; for (const q of b.poly) { x += q[0]; z += q[1]; } x /= b.poly.length; z /= b.poly.length; const xs = b.poly.map((q) => q[0]), zs = b.poly.map((q) => q[1]); const w = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)); const d = Math.hypot(x - p.x, z - p.z); if (w > 14 && d < bd) { bd = d; best = { x, z, d }; } } return best; };
-      trial('דמות בתוך בניין (m09)', () => {
-        M.start('m09', { force: true, from: 0 }); T.step(60);
+      trial('דמות בתוך בניין (m03)', () => {
+        M.start('m03', { force: true, from: 0 }); T.step(60);
         const b = building();
         { const q = P.position(); N.spawn('zeev', { x: q.x + 5, z: q.z, heading: 0 }); T.step(40); } // הייתה בחוץ
         N.spawn('zeev', { x: b.x, z: b.z, heading: 0, y: W.heightAt(b.x, b.z) }); T.step(5);
@@ -275,8 +275,8 @@ try {
         N.despawn('zeev');
         return { pass: d > 3, info: [Math.round(b.d), d && Math.round(d), Math.round(g * 10 / 6) / 10 + ' שנ׳'] };
       });
-      trial('דמות מתחת לקרקע (m09)', () => {
-        M.start('m09', { force: true, from: 0 }); T.step(60);
+      trial('דמות מתחת לקרקע (m03)', () => {
+        M.start('m03', { force: true, from: 0 }); T.step(60);
         const p = P.position(), x = p.x + 12, z = p.z + 12, y = W.heightAt(x, z);
         N.spawn('zeev', { x, z, heading: 0 }); T.step(40);
         N.spawn('zeev', { x, z, heading: 0, y: y - 6 });
