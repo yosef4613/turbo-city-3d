@@ -1,0 +1,65 @@
+From f539e00f9ce5cb3e08ba052449a4e0e637ebac48 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:20:58 +0000
+Subject: [PATCH] =?UTF-8?q?m20:=20=D7=94=D7=9E=D7=99=D7=A8=D7=95=D7=A5=20?=
+ =?UTF-8?q?=D7=A6=D7=9E=D7=95=D7=93=20=D7=92=D7=9D=20=D7=91=D7=9C=D7=99=20?=
+ =?UTF-8?q?=D7=A0=D7=99=D7=98=D7=A8=D7=95,=20=D7=95=D7=94=D7=A4=D7=A1?=
+ =?UTF-8?q?=D7=93=20=D7=91=D7=9E=D7=99=D7=A8=D7=95=D7=A5=20=D7=97=D7=95?=
+ =?UTF-8?q?=D7=91=D7=94=20=D7=9E=D7=A7=D7=9C=20=D7=A2=D7=9C=20=D7=94=D7=A0?=
+ =?UTF-8?q?=D7=99=D7=A1=D7=99=D7=95=D7=9F=20=D7=94=D7=91=D7=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zoiiT3rpDbQhEcbh3b
+---
+ src/systems/missions/steps.js | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/src/systems/missions/steps.js b/src/systems/missions/steps.js
+index 642cec22..8eff6d91 100644
+--- a/src/systems/missions/steps.js
++++ b/src/systems/missions/steps.js
+@@ -207,6 +207,7 @@ const deliver = {
+ 
+ // ---------- מירוץ (גם דריפט) ----------
+ const FAR_START = 1200; // קו זינוק רחוק מזה — G מקפיץ אליו (בלי נסיעה ארוכה ומשעממת)
++const RACE_LOST = new Map(); // שלב → כמה פעמים הפסידו בו ברצף (רק מירוצי חובה)
+ const race = {
+   travel(M, s, st, E) {
+     if (st.phase !== 'gather' || !st.start) return false;
+@@ -326,7 +327,8 @@ const race = {
+       const finishedBefore = st.rivals.filter((r) => r.finished != null).length;
+       st.result = { place: finishedBefore + 1, time: tt };
+       E.emit('race:finished', { id: s.raceId || M.id, place: st.result.place, time: Math.round(tt * 100) / 100 });
+-      if (s.mustWin && st.result.place > 1) return { fail: 'race' };
++      if (s.mustWin && st.result.place > 1) { RACE_LOST.set(s.id, (RACE_LOST.get(s.id) || 0) + 1); return { fail: 'race' }; }
++      RACE_LOST.delete(s.id);
+       if (s.timeTarget && tt > s.timeTarget) return { fail: 'slow' };
+       return 'done';
+     }
+@@ -348,7 +350,8 @@ const race = {
+       const vid = E.spawnNpc(M, role, pose, { driver: 'ai', color: RIVAL_COLORS[i % RIVAL_COLORS.length], ai: { behavior: 'race', route: st.full } });
+       if (!vid) return;
+       const skill = rv.skill ?? 0.6;
+-      const base = st.boat ? 13 + skill * 10 : 21 + skill * 20;
++      // הפסידו במירוץ חובה — בניסיון הבא היריב איטי ב-7% (עד שלוש פעמים): הסיפור לא נעצר על מירוץ
++      const base = (st.boat ? 13 + skill * 10 : 21 + skill * 20) * (s.mustWin ? 1 - 0.07 * Math.min(3, RACE_LOST.get(s.id) || 0) : 1);
+       st.rivals.push({ vid, skill, base, drv: createDriver(st.full, { speed: base }), finished: null, label: rv.label || (rv.char ? E.charName(rv.char) : 'יריב'), own: !E.isTrafficAi(vid) });
+     });
+     if (st.rivals.length) for (const r of st.rivals) V.setControls(r.vid, { brake: 1 });
+@@ -370,7 +373,9 @@ const race = {
+     } else {
+       // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
+       const gap = r.drv.progress() - ps;
+-      const k = gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
++      // בסירה המהירות של השחקן בגלים היא כ-15 מ'/שנ' (vmax 21): יריב שמוביל ב-90 מ' ונוסע 15.5 לא נתפס אף פעם, ולכן שם הוא מאט יותר
++      const k = st.boat && s.mustWin && gap > 25 ? (gap > 150 ? 0.62 : gap > 70 ? 0.72 : 0.82)
++        : gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
+       const out = r.drv.control(v, dt, r.base * k);
+       E.api('vehicles').setControls(r.vid, out.controls);
+       if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);
+-- 
+2.43.0
+
