@@ -148,6 +148,7 @@ export default function createRender() {
   // בחזית — אחרי השטח: המישור של המים (שזורק פרגמנטים מעל היבשה) מוסתר כולו ביבשה ובקירות. בדיקה כל 15 פריימים:
   // 15 נקודות על הקרקע לפני המצלמה (15–350 מ', ‎±30°)
   let waterFirst = false;
+  let cityRoot = null; // הקבוצה של city (userData.occl — מה מוסתר מאחורי הבניינים; water.cullHidden)
   const waterFwd = new THREE.Vector3();
   function checkWater() {
     camera.getWorldDirection(waterFwd);
@@ -754,7 +755,7 @@ export default function createRender() {
 
       // ההשתקפות במים (סבב 4): בכרטיס משולב — זולה בכל רמה; ‏?wrefl=all|full|cheap|off — להשוואה ולבדיקות
       const wrefl = ctx.params.get('wrefl');
-      water = createWater({ quality, weak, refl: wrefl });
+      water = createWater({ quality, weak, refl: wrefl, sectors: ctx.params.get('wsec') !== '0' });
       scene.add(water.mesh);
       shadows = createShadows({ scene, camera, renderer, dbg: ctx.params.get('shtight') || '', pcf4: ctx.params.get('pcf') !== '5', stagger: ctx.params.get('shstag') !== '0' });
       variants = createVariants({ shadows, renderer, scene });
@@ -764,6 +765,10 @@ export default function createRender() {
         const prevHook = scene.onBeforeRender;
         scene.onBeforeRender = function (r, sc, cam, rt) {
           if (prevHook) prevHook.call(this, r, sc, cam, rt);
+          if (cam === camera && water && quality === 'low') {
+            const city = cityRoot && cityRoot.parent === sc ? cityRoot : (cityRoot = sc.children.find((o) => o.userData.occl) || null);
+            if (city) water.cullHidden(city.userData.occl);
+          }
           if (cam === camera && water) water.renderReflection(r, sc, cam);
         };
       }
@@ -793,7 +798,7 @@ export default function createRender() {
         const lakes = wd && wd.water && wd.water.lakes;
         if (Array.isArray(lakes) && lakes.length) {
           scene.remove(water.mesh); water.dispose();
-          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl') });
+          water = createWater({ quality, lakes, weak, refl: ctx.params.get('wrefl'), sectors: ctx.params.get('wsec') !== '0' });
           scene.add(water.mesh);
         }
       });

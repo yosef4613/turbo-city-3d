@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { SEA_POLY, ISLAND_POLY, RIVER_POLY, RIVER_LINE, riverHalfWidth, RIVER_LENGTH, SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
 import { atmoUniforms } from './atmo.js';
+import { buildSectors, sectorRange, createWaterGate } from './water_cull.js';
 
 export const MASK = { x0: -300, z0: -300, size: 4600, res: 1024 };
 // מעל פני הים של המחולל: מונע "הבהוב" מול משטחים שטוחים בגובה 0 (קרקע הגיבוי, הים השטוח שלה ב-0.05)
@@ -453,7 +454,7 @@ const WAVES = [
 ];
 
 // weak — כרטיס מסך משולב חלש (השתקפות זולה בכל רמה) · refl — כפייה לבדיקות/השוואה: 'all' | 'full' | 'cheap' | 'off'
-export function createWater({ quality = 'high', lakes = null, weak = false, refl = null } = {}) {
+export function createWater({ quality = 'high', lakes = null, weak = false, refl = null, sectors = true } = {}) {
   const force = ['all', 'full', 'cheap', 'off'].includes(refl) ? refl : null;
   const baked = bakeMask(lakes);
   const normal = makeNormalTexture(256);
@@ -500,7 +501,20 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   });
   material.alphaToCoverage = true;
   const sizes = { high: 300, medium: 200, low: 128 };
-  let grid = makeGrid(sizes[quality] || 200);
+  // low (r4-low, water_cull.js): רק הטריז שבתמונה, ובלי מים בתמונה — בלי קריאה. ‏sectors = false — הרשת המלאה (השוואה)
+  let sec = null, wetGate = null;
+  function newGrid(q) {
+    const g = makeGrid(sizes[q] || 200);
+    sec = null;
+    if (q === 'low' && sectors) {
+      sec = buildSectors(g.geometry.attributes.position.array, g.geometry.index.array, g.spacing);
+      g.geometry.setIndex(new THREE.BufferAttribute(sec.index, 1));
+      g.geometry.setDrawRange(0, sec.full);
+      g.geometry.userData.full = sec.full;
+    }
+    return g;
+  }
+  let grid = newGrid(quality);
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -848,10 +862,10 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     renderReflection,
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
-      const n = sizes[q] || 200;
       grid.geometry.dispose();
-      grid = makeGrid(n);
+      grid = newGrid(q);
       mesh.geometry = grid.geometry;
+      mesh.layers.enable(0);
       curQ = q; weakGpu = !!isWeak;
       applyCfg();
     },
@@ -859,7 +873,13 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     follow(cam) {
       const s = grid.spacing;
       mesh.position.set(Math.round(cam.position.x / s) * s, 0, Math.round(cam.position.z / s) * s);
+      if (!sec) return;
+      cam.updateMatrixWorld();
+      if (!wetGate) wetGate = createWaterGate((x, z) => waterAt(baked.grid, x, z), WGRID.cell, MASK.x0, MASK.z0, Math.max(SEA_Y, RIVER_Y));
+      if (wetGate.gate(cam)) { mesh.layers.enable(0); sectorRange(sec, grid.geometry, cam); } else mesh.layers.disable(0);
     },
+    // לפני הציור (scene.onBeforeRender, אחרי city): המים שבתמונה מוסתרים כולם מאחורי בניינים — בלי לצייר
+    cullHidden(occl) { if (sec && wetGate && (mesh.layers.mask & 1) && wetGate.hidden(occl)) mesh.layers.disable(0); },
     reflStats: () => ({ ...RS, scale: reflCfg ? reflCfg.scale : 0, every: reflCfg ? reflCfg.every : 0, on: Math.round(uniforms.uReflOn.value * 100) / 100 }),
     // לבדיקות: המועמדים (אריחים / ציוני דרך) ומה נכנס, מנקודת הסינון האחרונה
     reflDebug: () => cands.map((e) => ({ name: e.o.name || e.o.type, near: Math.round(Math.hypot(e.cx - F.x, e.cz - F.z) - e.r), r: Math.round(e.r), top: Math.round(e.top), pass: e.pass })),
@@ -875,5 +895,6 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
   // לכלי המדידה (tests/perf/calls.mjs): דרך הרשת בסצנה, בלי להרחיב את ה-api של render
   mesh.userData.reflStats = out.reflStats;
   mesh.userData.reflDebug = out.reflDebug;
+  mesh.userData.first = false; // לבדיקה (low_check.mjs): סדר הציור הקודם — המים לפני הכבישים גם ב-low
   return out;
 }
