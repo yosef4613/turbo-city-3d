@@ -14,7 +14,7 @@
 // סרטון) לא "חוצה" אותה: קפיצה של המיקום היא לא הליכה.
 // arrive(at, out, side) — איפה לעמוד אחרי המעבר: 1.2 מ' מעבר לסף, בכיוון ההליכה: { x, z, dir: [dx, dz] }.
 
-export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4 };
+export const DOOR = { OPEN_R: 3.5, PRELOAD_R: 25, REARM_R: 1.5, ARRIVE: 1.2, JUMP: 1.6, OPEN_SEC: 0.3, SIGN_R: 2.4, TURN_MS: 1000 };
 let lastGo = -1e9; // מתי עברו לאחרונה בדלת כלשהי (מ"ש)
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -49,7 +49,8 @@ export function walkDoor(ctx, o) {
     // הופיע כאן בבת אחת (קפיצה, טעינה, או מעבר בדלת): אין חצייה. מיד אחרי מעבר — הדלת דרוכה רק אחרי 1.5 מ'
     if (!Number.isFinite(px) || Math.hypot(p.x - px, p.z - pz) > DOOR.JUMP) { armed = gap >= DOOR.REARM_R || (nowMs() - lastGo > 2000 && d > 0.3); pd = d; }
     px = p.x; pz = p.z;
-    if (!armed && gap >= DOOR.REARM_R) armed = true;
+    // מי שהסתובב מיד לצאת (נכנס בטעות) לא צריך להתרחק קודם: אחרי שנייה מספיק חצי מטר מהסף
+    if (!armed && (gap >= DOOR.REARM_R || (d > 0.5 && nowMs() - lastGo > DOOR.TURN_MS))) armed = true;
 
     const ok = o.open ? o.open() : true;
     locked = ok === true ? '' : String(ok || 'סגור');

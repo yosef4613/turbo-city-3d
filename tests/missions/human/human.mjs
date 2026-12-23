@@ -128,7 +128,8 @@ export async function openGame(o = {}) {
     if (!op.quiet) log(`      הליכה → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d} מ'${r.tries ? ', ניסיונות ' + r.tries : ''}${r.blocked ? ', חסום ×' + r.blocked : ''}`);
     return r;
   };
-  h.exitCar = async () => { await h.tap('use'); for (let k = 0; k < 12; k++) { const s = await h.status(); if (!s.vid) return true; await h.step(30); } return false; };
+  // קודם בולמים עד עצירה, כמו נהג (יציאה מרכב נוסע — הוא מתגלגל הלאה בלי אף אחד)
+  h.exitCar = async () => { for (let k = 0; k < 20; k++) { const s = await h.status(); if (!s.vid || !s.v || Math.abs(s.v.spd || 0) < 1.2) break; await h.hold('down', 12); } await h.tap('use'); for (let k = 0; k < 12; k++) { const s = await h.status(); if (!s.vid) return true; await h.step(30); } return false; };
   // הולכים אל רכב ולוחצים E
   h.enterCar = async (vid) => {
     for (let k = 0; k < 4; k++) {
