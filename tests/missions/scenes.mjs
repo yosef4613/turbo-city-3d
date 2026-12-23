@@ -212,7 +212,7 @@ try {
       if (s.kinds.length < 1) f.push('אין שוטים');
       if (s.pops.length) f.push('קפיצה מול המצלמה ' + JSON.stringify(s.pops.slice(0, 2)));
       if (s.ypop >= 0.5) f.push('יוסף הוקפץ ' + s.ypop.toFixed(1));
-      if (s.mouth.length) f.push('פה בלי קול');
+      if (s.mouth.length) f.push('פה בלי קול ' + JSON.stringify(s.mouth.slice(0, 3)) + ' ×' + s.mouth.length);
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
       if (!s.face) f.push('לא הגיעו למקום'); else if (!s.face.every((x) => x.off < 0.6 && x.err < 0.7)) f.push('מבט/מקום ' + JSON.stringify(s.face));
       if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
