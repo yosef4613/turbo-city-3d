@@ -280,7 +280,9 @@ function make(E) {
 
   Object.assign(f, {
     startBuild() { if (!f.job && !f.ready) f.job = build(); },
-    startPeople() { if (!f.job && f.ready && !f.crowd) f.job = fill(); },
+    // הולכי הרגל של העיר לא מכירים את הבמה וחוצים אותה: בערב הפתיחה כולם כבר בכיכר, אז בסביבה אין עוברי אורח
+    walkers(on) { try { const P = E.api('peds'); if (!on && f.dens == null) { f.dens = P.density(); P.setDensity(0); } else if (on && f.dens != null) { P.setDensity(f.dens); f.dens = null; } } catch { /* */ } },
+    startPeople() { if (!f.job && f.ready && !f.crowd) { f.job = fill(); f.walkers(false); } },
     // בלי פרוסות — כששלב מתחיל ישר כאן (טעינה, "נסה שוב") וצריך את הכיכר עכשיו
     cheer(v, sec = 3) { f.cheerTo = v; f.cheerT = sec; },
     sing(on) { if (on && !f.singing) f.songT = f.t; f.singing = !!on; },
@@ -293,7 +295,7 @@ function make(E) {
       if (Q) f.npc(...Q); else f.cast = true;
     },
     castDown() { f.cast = false; const N = E.api('npc'); for (const id of f.npcs) { try { N.despawn(id); } catch { /* */ } } f.npcs.clear(); },
-    peopleDown() { f.castDown(); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; dropChoir(); },
+    peopleDown() { f.castDown(); f.walkers(true); try { for (const h of f.sounds.splice(0)) E.api('audio').stop(h); } catch { /* */ } if (f.crowd) { f.crowd.dispose(); f.crowd = null; } if (f.fw) { f.fw.dispose(); f.fw = null; } if (f.balloons) { root.remove(f.balloons); f.balloons.geometry.dispose(); f.balloons = null; } f.choir.length = f.homes.length = f.riders.length = 0; f.people = false; f.singing = false; dropChoir(); },
     step(dt, pos) {
       f.t += dt;
       if (f.job) { const t0 = performance.now(), r = f.job.next(), ms = performance.now() - t0; f.steps = (f.steps || 0) + 1; if (ms > (f.worst || [0])[0]) f.worst = [Math.round(ms * 10) / 10, f.steps, f.ready]; if (r.done) f.job = null; }
