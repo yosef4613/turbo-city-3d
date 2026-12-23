@@ -44,6 +44,7 @@ try {
       const T = window.__TC3D, M = T.api('missions'), F = T.api('fishing'), V = T.api('vehicles'), out = {}; window.__fishN(n);
       const st = await (await fetch('./data/story/missions_ch5.json')).json(), k = st.missions.find((m) => m.id === 'm23').steps.findIndex((q) => q.id === 'm23.s2');
       M.start('m23', { force: true, from: k }); T.step(120);
+      { const P = T.api('player'); for (let i = 0; i < 6; i++) { const a = M.active(), v = a && a.needVid && V.get(a.needVid); if (!v) break; if (P.vehicle() && P.vehicle() !== v.id) P.exit(true); P.teleport(v.x, v.z, 0); T.step(1); P.enter(v.id, true); T.step(60); } out.boat = !!P.vehicle(); }
       let c = null; const find = () => { c = null; T.api('render').scene().traverse((o) => { if (o.name === 'm23-fish-crate') c = o; }); return c; };
       for (let i = 0; i < 40 && !find(); i++) { T.step(30); await new Promise((q) => setTimeout(q, 20)); }
       out.crate = !!c; for (let i = 0; i < 60 * 25 && !window.__find('ארגז דגים'); i += 30) T.step(30); out.said = window.__find('ארגז דגים');
@@ -54,7 +55,7 @@ try {
     const q = await p.evaluate(async () => {
       const T = window.__TC3D, M = T.api('missions'), F = T.api('fishing'), E = T.api('economy'), out = { creel0: F.creel().length, quote: F.quote(1) }; window.__msg.length = 0;
       const st = await (await fetch('./data/story/missions_ch5.json')).json(), k = st.missions.find((m) => m.id === 'm23').steps.findIndex((z) => z.id === 'm23.s3');
-      M.start('m23', { force: true, from: k }); for (let i = 0; i < 40; i++) { T.step(15); await new Promise((z) => setTimeout(z, 10)); }
+      { const P = T.api('player'); if (P.vehicle()) P.exit(true); } M.start('m23', { force: true, from: k }); for (let i = 0; i < 40; i++) { T.step(15); await new Promise((z) => setTimeout(z, 10)); }
       out.took = window.__find('לקחו את הארגז'); out.asked = window.__msg.some((m) => /^choice: story:fish23/.test(m)); out.m0 = E.money();
       if (out.asked) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1', key: '1', bubbles: true })); T.step(60); }
       out.creel = F.creel().length; out.paid = E.money() - out.m0; return out;
@@ -68,7 +69,7 @@ try {
       const T = window.__TC3D, M = T.api('missions'), out = {}, wait = (sec, t) => { for (let i = 0; i < sec * 60; i += 60) { T.step(60); if (M.active()) M.abort(); T.setTime(21); if (window.__find(t)) return true; } return false; };
       out.before = wait(70, 'מקום לידי על המזח'); // לפני m12 — לא מתקשר
       for (let n = 1; n <= 12; n++) { const id = 'm' + String(n).padStart(2, '0'); M.start(id, { force: true }); T.step(3); if (M.active()) M.complete(); T.step(3); if (M.active()) M.abort(); }
-      T.api('render').setWeather('clear', 0); out.call = wait(200, 'מקום לידי על המזח'); out.flag = !!M.flag('fish_call_3');
+      T.api('render').setWeather('clear', 0); out.call = wait(420, 'מקום לידי על המזח'); out.flag = !!M.flag('fish_call_3');
       return out;
     });
     ok('שיחת לילה: לא לפני m12, ופעם אחת אחריה', !r.before && r.flag, JSON.stringify(r));

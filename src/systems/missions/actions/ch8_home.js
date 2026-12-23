@@ -99,7 +99,7 @@ function sceneBegin(M, s, st, E) {
   // הרצף: פתיחה, שורה־שורה, סגירה
   const q = (st.q = []), shots = SC.shots || {};
   if (sc.open) q.push({ sec: sc.open.sec || 2, start: () => shoot(X, shots.open || sc.open.shot || 'wide', 'yosef') });
-  (s.lines || []).filter((l) => l.if !== 'fish' || fished(E)).forEach((l, i) => { // if: 'fish' — רק למי שכבר תפס דג
+  (s.lines || []).filter((l) => l.need !== 'fish' || fished(E)).forEach((l, i) => { // need: 'fish' — רק למי שכבר תפס דג
     const gap = SC.gap && SC.gap[l.id];
     if (gap) q.push({ sec: gap.sec, start: () => gap.start && gap.start(X), tick: (dt, t) => gap.tick && gap.tick(X, dt, t) });
     q.push({ line: l, start: () => {
