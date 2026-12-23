@@ -784,7 +784,7 @@ function holdBoat(v, up, fwd) {
   _F.x += ax * s.m; _F.z += az * s.m;
   if (H.heading != null) {
     const e = H.heading - Math.atan2(fwd.x, -fwd.z), w = Math.atan2(Math.sin(e), Math.cos(e)), ky = H.ky || k;
-    _T.addScaledVector(up, s.I[1] * (-clamp(ky * w, -0.9, 0.9) - 1.8 * Math.sqrt(ky) * v.w.dot(up)));
+    _T.addScaledVector(up, s.I[1] * (-clamp(ky * w, -1.6, 1.6) - 1.8 * Math.sqrt(ky) * v.w.dot(up)));
   }
 }
 function stepBoat(v, dt, E, ctl) {

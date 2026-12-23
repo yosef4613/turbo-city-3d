@@ -1271,7 +1271,7 @@ export default function create() {
         const ph = (realT * 2.2) % 1;
         const a = ph < 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0, b = ph >= 0.5 ? (ph % 0.25 < 0.12 ? 2.2 : 0) : 0;
         L[LG.sirA] = a; L[LG.sirB] = b;
-      } else { L[LG.sirA] = v.work && !v.destroyed ? 1.7 : 0; L[LG.sirB] = 0; } // בסירת דיג — פנסי העבודה (mesh_fishing.js)
+      } else { L[LG.sirA] = v.work && !v.destroyed ? 1.0 : 0; L[LG.sirB] = 0; } // בסירת דיג — פנסי העבודה (mesh_fishing.js)
       const tow = v.info.tow && (v.towing || v.driver === 'ai');
       L[LG.aux] = v.info.kind === 'boat' ? (on ? 1.2 : 0) : v.info.taxiSign ? (on ? 1.4 : 0.5) : tow ? ((realT * 1.4) % 1 < 0.5 ? 1.6 : 0.1) : on ? 0.9 : 0.25;
       vis.glowM.uniforms.uBeam.value = on && !v.destroyed ? 1 : 0;

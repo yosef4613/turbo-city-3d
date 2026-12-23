@@ -76,11 +76,23 @@ export function createFleet(ctx, D, model) {
   // כניסה: עולים צפונה בנתיב, מסתובבים במקום מול המעגן, ונצמדים
   function dock(b, then) {
     const q = b.def.berth, near = Math.hypot(b.pose.x - q.x, b.pose.z - q.z) < 9;
-    const end = [{ x: q.x - 4, z: q.z, heading: q.heading, T: near ? 3 : 6.5 }, { x: q.x, z: q.z, heading: q.heading, T: 3.6 }];
-    glide(b, end, () => { moor(b); if (then) then(); });
+    const end = [{ x: q.x - 4, z: q.z, heading: q.heading, T: near ? 3 : 7.5 }, { x: q.x, z: q.z, heading: q.heading, T: 3.6 }];
+    // קשורים רק כשהסירה באמת במעגן. נתקעה בדרך — עוד ניסיון, ואחרי שלושה מניחים אותה במקום
+    let n = 0; const check = () => {
+      const d = Math.hypot(b.pose.x - q.x, b.pose.z - q.z);
+      const turned = Math.abs(wrap(b.pose.heading - q.heading)) < 0.3; if ((d > 1.6 || !turned) && ++n < 3) { glide(b, [{ x: q.x, z: q.z, heading: q.heading, T: 3 + d * 0.5 }], check); return; }
+      if (d > 1.6) V().teleport(b.vid, { x: q.x, z: q.z, heading: q.heading });
+      moor(b); if (then) then();
+    };
+    glide(b, end, check);
   }
   function goHome(b, vmax, then) {
     const q = b.def.berth, last = [M.lane - 1, q.z + 13];
+    // בתוך המרינה ולא בנתיב (ליד שובר הגלים, בין הרציפים): קודם נהדפים אל אמצע הנתיב ומיישרים צפונה, ואז ממשיכים
+    if (model.inBasin(b.pose.x, b.pose.z) && b.pose.z > last[1] - 8 && (Math.abs(b.pose.x - M.lane) > 5 || Math.abs(wrap(b.pose.heading)) > 0.9) && !b.lined) {
+      b.lined = true; const z = Math.max(b.pose.z, last[1]); glide(b, [{ x: M.lane, z, heading: 0, T: 4 + Math.abs(b.pose.x - M.lane) * 0.35 }], () => goHome(b, vmax, then)); return;
+    }
+    b.lined = false;
     const pts = model.inBasin(b.pose.x, b.pose.z) ? [last] : [...route(b.pose.x, b.pose.z, M.mouth[0], M.mouth[1]).slice(0, -1), last];
     if (Math.hypot(b.pose.x - q.x, b.pose.z - q.z) < 16) { dock(b, then); return; }
     go(b, pts, vmax, () => dock(b, then), { stop: true });
@@ -135,6 +147,9 @@ export function createFleet(ctx, D, model) {
   // סחף של הרוח על סירה חופשית (מקור: ‎.32 × הרוח בקשרים, בפיקסלים לשנייה) — מ-setHold הוא מוחזק
   function drift(b, S, dt) { if ((b.mode === 'helm' || b.mode === 'idle') && b.vid && !model.inBasin(b.pose.x, b.pose.z)) { const a = S.wind * 0.012 * dt * (1 - cl(Math.abs(b.pose.speed) / 6, 0, 0.85)); V().push(b.vid, Math.sin(S.dir) * a, -Math.cos(S.dir) * a); } }
 
+  // במרינה הסירה לא עוברת 5 קשר גם בגז מלא (מקור: BASIN_V) — מי שנכנס מהר מואט ברכות
+  function basinCap(b, dt) { const p = b.pose, v = p.speed, mx = M.knots * KNOT; if (b.mode !== 'helm' || Math.abs(v) <= mx || !model.inBasin(p.x, p.z)) return; const a = -Math.sign(v) * Math.min(Math.abs(v) - mx, 4.5 * dt); V().push(b.vid, Math.sin(p.heading) * a, -Math.cos(p.heading) * a); }
+
   // פעם בשנייה: מי קרוב מספיק כדי להיות בעולם
   function presence(px, pz) {
     const d = Math.hypot(px - 838, pz - 1140);
@@ -148,7 +163,7 @@ export function createFleet(ctx, D, model) {
   function seeShips(dt) { shipT -= dt; if (shipT > 0) return; shipT = 0.5; try { const T = ctx.api('traffic'); ships = T.fleet ? T.fleet() : []; } catch { ships = []; } }
 
   return {
-    boats, byId, byVid, presence, step, drift, seeShips, go, route, goHome, leaveBerth, dock, anchor, troll, free, moor, spawn, drop, clear, readPose,
+    boats, byId, byVid, presence, step, drift, basinCap, seeShips, go, route, goHome, leaveBerth, dock, anchor, troll, free, moor, spawn, drop, clear, readPose,
     helm(b) { free(b); b.mode = 'helm'; b.path = null; b.seq = null; V().setControls(b.vid, ZERO); },
     idle(b) { free(b); b.mode = 'idle'; b.path = null; b.seq = null; },
     setPlates(p) { plates = p; },

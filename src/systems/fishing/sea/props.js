@@ -53,7 +53,7 @@ export function createProps(ctx, D) {
     q.lineWidth = 9; q.lineJoin = 'round'; q.strokeStyle = dark ? '#10243c' : '#ffffff'; q.strokeText(name, 256, 66); q.fillStyle = dark ? '#f3efe2' : '#17507f'; q.fillText(name, 256, 66);
     const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x;
   }
-  const plates = new Map();
+  const plates = new Map(); let pool = null;
   const api = {
     root, buoyAt: (id) => spots[S.findIndex((s) => s.id === id)],
     exam(v) { exam = !!v; }, hide(id) { hidden = id; }, // הלהקה הקרובה מצוירת בדגם המפורט (tackle.birds)
@@ -68,7 +68,20 @@ export function createProps(ctx, D) {
       }
       g0.add(m);
     },
-    drop(b) { const m = plates.get(b.id); if (m) m.removeFromParent(); },
+    drop(b) { const m = plates.get(b.id); if (m) m.removeFromParent(); if (pool && pool.userData.b === b.id) pool.removeFromParent(); },
+    // האור של פנסי העבודה: כתם חם על הסיפון האחורי ועל המים שמאחוריו (מישור מוסיף אחד, בלי אור חי)
+    deckLight(b, on) {
+      if (!on) { if (pool && pool.userData.b === b.id) pool.removeFromParent(); return; }
+      const g0 = ctx.api('vehicles').object3d(b.vid); if (!g0) return;
+      if (!pool) {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), r = q.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, 'rgba(255,240,205,1)'); r.addColorStop(0.45, 'rgba(255,226,170,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128);
+        const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; const P = [], U = [], N = [], K = [];
+        for (const [y, z, hw, hl, k] of [[1.075, 2.2, 1.25, 1.45, 0.55], [0.42, 6.2, 4.6, 3.6, 0.2]]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * hw, y, z + (1 - v * 2) * hl); U.push(u, v); N.push(0, 1, 0); K.push(k, k, k); }
+        const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['uv', U, 2], ['normal', N, 3], ['color', K, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+        pool = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: x, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, forceSinglePass: true })); pool.name = 'sea-worklight'; pool.renderOrder = 3;
+      }
+      pool.userData.b = b.id; if (pool.parent !== g0) g0.add(pool);
+    },
     frame(dt, cam) {
       t += dt; let near = false, x = 0, z = 0; if (cam) { x = cam.position.x; z = cam.position.z; for (const s of S) if (Math.abs(x - s.x) + Math.abs(z - s.z) < 900) near = true; }
       const show = near || exam; root.visible = show; if (!show) return;
@@ -87,7 +100,7 @@ export function createProps(ctx, D) {
       }
       birds.instanceMatrix.needsUpdate = true;
     },
-    dispose() { for (const m of plates.values()) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } plates.clear(); R().remove(root); root.removeFromParent(); buoys.geometry.dispose(); birds.geometry.dispose(); buoys.dispose(); birds.dispose(); mat.dispose(); },
+    dispose() { if (pool) { pool.removeFromParent(); pool.geometry.dispose(); pool.material.map.dispose(); pool.material.dispose(); } for (const m of plates.values()) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } plates.clear(); R().remove(root); root.removeFromParent(); buoys.geometry.dispose(); birds.geometry.dispose(); buoys.dispose(); birds.dispose(); mat.dispose(); },
   };
   return api;
 }

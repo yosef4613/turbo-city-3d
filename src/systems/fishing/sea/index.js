@@ -157,7 +157,7 @@ export async function createSea(ctx, core) {
   }
   const allBaits = () => ['sea-live', 'sea-mackerel', 'sea-sardine', 'sea-chunk', 'sea-jig', 'sea-plug'].filter((x) => baitN(x) > 0 || x in S.b.def.baits);
   function drawTackle() {
-    const e = core.engine(), q = S.cfg, c = cond(), c2 = { ...c, knots: q.weight === 'w0' ? 4.5 : 0, jig: 0.7 }, rod = e.rod(q.rod), bait = e.bait(q.bait), w = core.gear.item(q.weight), troll = q.weight === 'w0', dep = model.effDepth(q, c.bottom, c.sea), O = model.odds(q, c2).filter((r) => r.pct >= 0.5).slice(0, 4), want = q.bottom ? c.bottom : q.depth;
+    const e = core.engine(), q = S.cfg, c = cond(), c2 = { ...c, knots: q.weight === 'w0' ? 4.5 : 0, jig: 0.7 }, rod = e.rod(q.rod), bait = e.bait(q.bait), w = core.gear.item(q.weight), troll = q.weight === 'w0', dep = model.effDepth(q, c.bottom, c.sea), O = model.odds(q, c2).filter((r) => r.pct >= 1).slice(0, 4), want = q.bottom ? c.bottom : q.depth;
     const n = bait.reuse ? '' : ` · נשארו ${baitN(q.bait)}`;
     const tip = baitN(q.bait) <= 0 ? 'הפיתיון הזה נגמר' : troll && !['plug', 'live'].includes(bait.key) ? 'לטרולינג לוקחים רפלה או דגיג חי' : !troll && bait.key === 'plug' ? 'רפלה עובדת רק בטרולינג, בלי משקולת' : dep < want - 3 && !troll ? `המשקולת מגיעה רק ל-${dep} מ׳` : bait.key === 'jig' ? 'ג׳יג: מקפיצים אותו עם W' : model.seaText(c.sea);
     ui.tackle({ title: c.spot ? c.spot.name : 'ים פתוח', sub: c.spot ? `${c.spot.desc} · קרקעית ב-${Math.round(c.bottom)} מ׳` : `אין כאן להקה · קרקעית ב-${Math.round(c.bottom)} מ׳`,
@@ -185,8 +185,8 @@ export async function createSea(ctx, core) {
   // המצלמה בזמן הדיג: מאחורי הכתף ומהצד, רואים את יוסף, החכה, החוט והמים
   function shot(C, p) {
     const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', k = -1;
-    if (show) { C.x = p.x + fx * 2.5 + rx * 1.0; C.z = p.z + fz * 2.5 + rz * 1.0; C.y = p.y + 1.55; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.y + 1.12; C.fov = 46; return; }
-    const back = f.troll ? 3.6 : 3.5, s = f.troll ? 1.9 : 2.5; const o = S.look || 0, yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2); void o;
+    if (show) { C.x = p.x + fx * 2.5 + rx * 1.0; C.z = p.z + fz * 2.5 + rz * 1.0; C.y = p.y + 1.55; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.y + 0.82; C.fov = 47; return; }
+    const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
     const a = S.look, ca = Math.cos(a), sa = Math.sin(a), bx = -fx * back + rx * s * k, bz = -fz * back + rz * s * k;
     C.x = p.x + bx * ca - bz * sa; C.z = p.z + bx * sa + bz * ca; C.y = p.y + 2.15 - cl(deck.S.view.pitch + 0.2, -0.4, 0.3) * 2.4; C.lx = p.x + fx * (fight ? 3 : 2.2); C.lz = p.z + fz * (fight ? 3 : 2.2); C.ly = p.y + (fight ? 0.25 : 0.55); C.fov = 56;
   }
@@ -233,7 +233,7 @@ export async function createSea(ctx, core) {
       if (q.done === 'landed') { const L = model.landing(b.def, f.fish, rnd); f.tool = L.tool; f.phase = 'land'; f.t = 0; f.ok = L.ok; if (!f.troll) deck.skipperAt(b, 'help', -f.side); ui.fight(null); ui.keys(null); ui.status(L.tool === 'net' ? 'הרשת מתחת לדג' : 'הגאף תופס אותו'); gear.land(L.tool); }
     } else if (f.phase === 'land') {
       if (f.t > 0.8 && !f.ok) { lose('hook', f.fish.kg > 15 ? 'הדג גדול מדי לרשת ונפל למים. לדגים גדולים צריך גאף' : 'הדג נפל ליד הסירה'); return; }
-      if (f.t > 1.5) { f.phase = 'show'; f.t = 0; ui.status(null); const r = core.land(f.fish, { spot: f.spot ? f.spot.id : 'SEA', water: 'sea', rod: f.cfg.rod, bait: f.cfg.bait }); G.caught++; f.row = r; sfx('cash', 0.5); gear.show(f.fish); ui.catch({ ...f.fish, kg: core.kgText(f.fish.kg), record: r && r.record, note: r && r.record ? 'שיא אישי!' : f.fish.keep ? 'בצידנית' : 'תפוס ושחרר: מדדנו, וחוזר לים', sec: 4.6 }); }
+      if (f.t > 1.5) { f.phase = 'show'; f.t = 0; ui.status(null); const r = core.land(f.fish, { spot: f.spot ? f.spot.id : 'SEA', water: 'sea', rod: f.cfg.rod, bait: f.cfg.bait }); G.caught++; f.row = r; sfx('cash', 0.5); gear.show(f.fish); ui.catch({ ...f.fish, kg: core.kgText(f.fish.kg), record: r && r.record, note: (r && r.record ? 'שיא אישי! ' : '') + (f.fish.keep ? 'נכנס לצידנית' : 'תפוס ושחרר: מדדנו, וחוזר לים'), sec: 4.6 }); }
     } else if (f.phase === 'show') {
       ui.keys([['F', 'להמשיך']]); if (f.t > 4.6 || (f.t > 1 && F)) { if (F) inp.consume('action'); ui.catch(null); if (!f.fish.keep) { gear.release(); sfx('splash', 0.8); } endFish(); S.wait = 0.9; }
     } else if (f.phase === 'lost') { ui.keys(null); if (f.t > 2) endFish(); }
@@ -269,7 +269,7 @@ export async function createSea(ctx, core) {
     if (ev && ev.type === 'gate') { sfx('ding', 0.8); mark(); toast(ev.all ? 'כל השערים! עכשיו חזרה למעגן, E ליד המזח' : `שער ${ev.n} מתוך ${D.exam.gates.length}`, 'ok', 2600); }
     if (ev && ev.type === 'missed') toast(`עברת ליד שער ${ev.n}. מסתובבים וחוזרים אליו`, 'warn', 2800);
     if (st.phase === 'failed') { failExam(); return; }
-    const slow = model.inBasin(b.pose.x, b.pose.z) && kn > D.marina.knots, outb = st.out > 0.2; ui.exam({ time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, n: D.exam.gates.length, done: st.next, bad: slow || outb, text: slow ? 'לאט! עד 5 קשר במרינה' : outb ? 'לחזור אל המסלול!' : st.next >= D.exam.gates.length ? 'חזרה למעגן' : `שער ${st.next + 1}` });
+    const slow = model.inBasin(b.pose.x, b.pose.z) && kn > D.marina.knots * 1.3, outb = st.out > 0.2; ui.exam({ time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, n: D.exam.gates.length, done: st.next, bad: slow || outb, text: slow ? 'לאט! עד 5 קשר במרינה' : outb ? 'לחזור אל המסלול!' : st.next >= D.exam.gates.length ? 'חזרה למעגן' : `שער ${st.next + 1}` });
   }
   function failExam() { const E = S.ex; E.bad = E.x.state.why; ui.exam(null); deck.say(S.b, `${E.bad}. לא נורא, אני מחזיר אותנו. תנסה שוב.`, 5); home(); }
   function finishExam() {
@@ -309,7 +309,7 @@ export async function createSea(ctx, core) {
       const d = deck.deckOf(b), e = (840 - b.pose.x) * Math.cos(b.pose.heading) > 0 ? 1 : -1; if ((inp.axis('x') || inp.axis('y')) && deck.S.x * e > d.aft[1] - 0.06) { stepAshore(); return; } }
     else ui.keys(null);
     if (S.at !== 'helm') deck.step(dt, { walk: !f && !ui.open && !S.asking && S.at !== 'ashore' && S.at !== 'berth', fixed: f ? f.stand : null });
-    if (S.b && f) gear.step(dt, S.b, S.f, W, deck);
+    if (S.b && S.f) gear.step(dt, S.b, S.f);
     // לוח הסירה
     if (S.b && S.at !== 'ashore') { ui.sonar.update(dt, S.sn = (S.hudT -= dt) <= 0 ? echo(b) : { ...S.sn, lure: S.f && S.f.phase !== 'show' ? S.f.depth : null }); if (S.hudT <= 0) { S.hudT = 0.2; const left = G.rental ? model.leftMin(G.rental, now()) : 0; ui.hud({ name: `"${b.def.name}"`.replace('"סירת המבחן"', 'סירת המבחן'), left: !G.rental ? '' : left >= 0 ? `נשארו ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'שעה נוספת', depth: S.sn.depth, knots: Math.abs(b.pose.speed) / KNOT, sea: W }); } }
   }
@@ -333,8 +333,8 @@ export async function createSea(ctx, core) {
     model, fleet, deck, ui, props, S, G, D,
     update(dt) {
       const W = S.wx && S.wxT > 0 ? S.wx : (S.wxT = 0.25, S.wx = sea()); S.wxT -= dt; ui.tick(dt);
-      if ((slow -= dt) <= 0) { slow = 1; const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) ctx.api('vehicles').setWorkLights(b.vid, !!b.def.workLights && S.b === b && call('render', 'isNight')); } rentalTick(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'place', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
-      let any = false; for (const b of fleet.boats) if (b.vid && b.mode !== 'moored') { any = true; fleet.step(b, dt); fleet.drift(b, W, dt); }
+      if ((slow -= dt) <= 0) { slow = 1; const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); } } rentalTick(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'place', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
+      let any = false; for (const b of fleet.boats) if (b.vid && b.mode !== 'moored') { any = true; fleet.step(b, dt); fleet.drift(b, W, dt); fleet.basinCap(b, dt); }
       if (any) fleet.seeShips(dt);
       if (slow === 1) { const s = S.b && S.at !== 'berth' ? model.nearSpot(S.b.pose.x, S.b.pose.z, 260) : null; gear.birds(s); props.hide(s ? s.id : null); }
       if (S.b) { fleet.readPose(S.b); pauseClock(dt); if (S.at) { weather(W, dt); if (S.b) aboard(dt, W); } }

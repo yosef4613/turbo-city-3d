@@ -100,7 +100,7 @@ export function createExam(D, model) {
       E.t += dt;
       if (E.t > X.limit) return fail('הזמן נגמר');
       const basin = model.inBasin(b.x, b.z), kn = Math.abs(b.speed) / KNOT;
-      if (basin && kn > D.marina.knots * 1.15) { E.slow += dt; if (E.slow > 1.5) return fail('מהירות מעל 5 קשר במרינה'); } else E.slow = Math.max(0, E.slow - dt);
+      if (basin && kn > D.marina.knots * 1.5) { E.slow += dt; if (E.slow > 3) return fail('מהירות מעל 5 קשר במרינה'); } else E.slow = Math.max(0, E.slow - dt);
       const Q = X.box, inside = basin || (b.x > Q[0] && b.x < Q[2] && b.z > Q[1] && b.z < Q[3]);
       if (!inside) { E.out += dt; if (E.out > X.outSec) return fail('יצאת ממסלול המבחן'); } else E.out = 0;
       let ev = null;
