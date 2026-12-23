@@ -161,8 +161,10 @@ async function enterCar(vid) {
   const s = await st();
   if (s.vid === vid) return true;
   if (s.vid) { await tap('use'); await run(100); }
+  // כמו שחקן: ניגשים לצד הקרוב ולוחצים E — יוסף מקיף לבד אל הדלת
+  const near = (s.p.x - v.x) * Math.cos(v.h) + (s.p.z - v.z) * Math.sin(v.h) > 0 ? 1 : -1;
   for (let k = 0; k < 3; k++) {
-    const side = k % 2 ? 2.2 : -2.2;
+    const side = near * (k % 2 ? -2.2 : 2.2);
     for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
     await tap('use'); await run(110);
     if ((await st()).vid === vid) return true;
@@ -265,6 +267,7 @@ async function play(id) {
     // השיעור של שוקי (m27.s7): נוסעים אחריו במסלול שלו (הקיצורים לא על כבישים), במהירות של נהג רגיל
     if (a.stepId === 'm27.s7' && a.phase === 'gates') {
       const L = lessonPath(); let bi = 0, bd = 1e9; L.forEach((q, i) => { if (i < lessonI || i > lessonI + 60) return; const e = Math.hypot(q[0] - s.p.x, q[1] - s.p.z); if (e < bd) { bd = e; bi = i; } }); lessonI = Math.max(lessonI, bi);
+      if (bd > 25) { const r = await ev(([p, o]) => window.__p.drive(p, o), [roadPath(s.p, { x: L[bi][0], z: L[bi][1] }), { race: false, speed: 14, stop: 0, max: 300, keep: true }]); tele += r.unstuck || 0; continue; }
       const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
       tele += r.unstuck || 0; continue;
     }
