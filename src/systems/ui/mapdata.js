@@ -42,6 +42,9 @@ export const POI_STYLE = {
   island_harbor: { icon: 'anchor', tone: 'teal' },
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
+  fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
+  fortress_top: { icon: 'fortress', tone: 'sand' },
+  clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
 };
 const HIDDEN_POI = new Set(['shipwreck_site', 'hills_road_top', 'ring_road_north', 'ring_road_south']);

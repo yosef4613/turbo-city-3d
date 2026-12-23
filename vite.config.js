@@ -126,10 +126,15 @@ export default defineConfig({
             // הקבוצות והסמלים (quarry/teams) והמפענח tcb — תמיד בקובץ משלהם: כשהם נבלעים ב-game נוצר מעגל game↔city ו-TEAMS
             // עוד לא מוגדר באתחול של city (קרה גם כש-growth טוען בניינים מ-city בייבוא דינמי, וגם כשנוסף הקניון — r3-mall)
             { name: 'micro', test: /quarry[\\/](teams[\\/](meta|micro)|brands[\\/]tcb)\.js$/, priority: 7 },
+            // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
+            { name: 'places', test: /src[\\/]shared[\\/](terrain|volumes|fortress|clocktower)\.js$/, priority: 7 },
             // גרסה 2: הקניון מבפנים (city/mall) — קובץ משלו, נטען רק בכניסה הראשונה (import() מ-city)
             { name: 'mall', test: /src[\\/]systems[\\/]city[\\/]mall[\\/]/, priority: 6 },
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior\.js$/, priority: 6 },
+            // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
+            { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
+            { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
             { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside)\.js$|arrivals[\\/](?:build|belts|labels|ops)\.js$)/, priority: 6 },
             // קוד המשחק: city בקובץ משלו — קובץ הכניסה (game) נשאר מתחת ל-1.3 מ"ב
