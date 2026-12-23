@@ -15,7 +15,8 @@ export function farMaterial() {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = U.uNight;
     sh.vertexShader = 'attribute vec4 aPar;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      vGlow = aPar.x > 8.5 ? ( aPar.x > 11.5 ? 2.5 : 3.0 ) : aPar.w;
+      // רק נורות (LAMP 9, GLOW 12) וחלונות (aPar.w בקירות) — לא הקרקע (20 ומעלה): החוף זהר בלבן בלילה
+      vGlow = abs( aPar.x - 9.0 ) < 0.5 ? 3.0 : abs( aPar.x - 12.0 ) < 0.5 ? 2.5 : aPar.x < 8.5 ? aPar.w : 0.0;
       #ifdef USE_REVERSED_DEPTH_BUFFER
         gl_Position.z = max( gl_Position.z, gl_Position.w * 1e-7 );
       #else
