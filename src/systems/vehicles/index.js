@@ -403,7 +403,7 @@ export default function create() {
       sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
-      ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
+      ph: null, vis: null, rig: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
@@ -527,6 +527,9 @@ export default function create() {
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
+    // r5-careers: כלי עם נהיגה משלו (המלגזה — missions/jobs/careers/forklift.js): rig = { step(v, dt, E), seat: {x, y, z, eye} }.
+    // step מזיז את v במקום הפיזיקה; ההתנגשויות עם קירות ורכבים נשארות כאן. null — חוזר להיות רכב רגיל
+    setRig(id, rig) { const v = list.get(id); if (!v) return false; v.rig = rig || null; v.forced = rig ? 'simple' : null; wake(v); return true; },
     teleport(id, pose) {
       const v = list.get(id);
       if (!v || !pose) return;
@@ -701,6 +704,7 @@ export default function create() {
     seat(id, which = 'driver') {
       const v = list.get(id);
       if (!v) return null;
+      if (v.rig && v.rig.seat) return v.rig.seat; // r5-careers
       const info = v.info, L = info.len;
       const sx = which === 'passenger' ? 1 : -1;
       if (info.form) {
@@ -722,6 +726,7 @@ export default function create() {
     cabinEye(id) {
       const v = list.get(id);
       if (!v) return null;
+      if (v.rig && v.rig.seat) return v.rig.seat.eye; // r5-careers
       if (!v._cabEye || v._cabEyeT !== v.type) { v._cabEye = cabinEye(v.info, api.seat(id, 'driver').eye, v.info.kind === 'boat' || v.info.form ? null : geomsFor(v.type, false).detail); v._cabEyeT = v.type; }
       return v._cabEye;
     },
@@ -989,7 +994,8 @@ export default function create() {
         continue;
       }
       ground.setCurrent(null);
-      if (v.tier === 'full') stepFull(v, dt, E);
+      if (v.rig) v.rig.step(v, dt, E); // r5-careers: רכב עם נהיגה משלו (setRig)
+      else if (v.tier === 'full') stepFull(v, dt, E);
       else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;
       if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.q._w - v.q._w === 0)) { // לא סופי (Number.isFinite מקצה)
