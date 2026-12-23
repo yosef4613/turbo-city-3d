@@ -53,6 +53,8 @@ const QUALITY = {
 const FADE = 11, MARGIN = 7;
 // medium/high: שיחים ותפאורה מטילים צל רק עד כאן, ורק במפת הצל הקרובה (perf_gpu.md: צל השיחים היה היקר ביותר בגבעות)
 const SHRUB_SHADOW = 55;
+// low: עצים מטילים צל עד כאן
+const TREE_SHADOW = 42;
 
 // אטלס העלים: R = בהירות, G = כיסוי. alpha שלא "נמס" במיפמפים רחוקים
 const LEAF_MAP = `
@@ -598,7 +600,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   // ל-deopt חוזר בכל רענון — והלולאה רצה במפרש, עם מספר עשרוני "מאוגרף" (הקצאה) לכל חישוב.
   // tCat: 3 קרוב · 2 בינוני · 1 billboard · 0 מחוץ לטווח. nearL/midL — רשימות האינדקסים (בלי ענף: כותבים תמיד, מקדמים לפי התנאי)
   const tCat = new Uint8Array(NT), nearL = new Int32Array(NT), midL = new Int32Array(NT);
-  let nNear = 0, nMid = 0, pullN = 0;
+  let nNear = 0, nMid = 0, pullN = 0, pullCast = 0;
   function countNear(cx, cy, cz, r2) {
     let cnt = 0;
     for (let i = 0; i < NT; i++) {
@@ -623,18 +625,23 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     nNear = nn; nMid = nm;
   }
   // low: עץ קרוב = kN[t] מופעים (חתיכות) ב-pull עם אותה מטריצה וצבע; בלי מקום (לא אמור לקרות) — ל-billboard
-  function nearToPull(nn) {
+  // שני סבבים: קודם העצים עד TREE_SHADOW מ' (מטילים צל — pullCast), ואחריהם השאר (שם מספיק הכתם האפוי בקרקע)
+  function nearToPull(nn, cx, cz) {
     const pm = pull.instanceMatrix.array, pcl = pull.instanceColor.array, prw = rowAttr.array;
     let pn = 0, pt = 0;
-    for (let j = 0; j < nn; j++) {
-      const i = nearL[j], t = tType[i], kn = kN[t];
-      if (pn + kn > PT_CAP) { tCat[i] = 1; continue; }
-      for (let c = 0, r = kRow[t]; c < kn; c++, pn++) {
-        for (let e = 0, o = pn * 16, src = i * 16; e < 16; e++) pm[o + e] = tMat[src + e];
-        pcl[pn * 3] = tCol[i * 3]; pcl[pn * 3 + 1] = tCol[i * 3 + 1]; pcl[pn * 3 + 2] = tCol[i * 3 + 2];
-        prw[pn] = r + c;
+    for (let ps = 0; ps < 2; ps++) {
+      for (let j = 0; j < nn; j++) {
+        const i = nearL[j], t = tType[i], kn = kN[t], dx = tPos[i * 3] - cx, dz = tPos[i * 3 + 2] - cz;
+        if ((dx * dx + dz * dz < TREE_SHADOW * TREE_SHADOW) !== (ps === 0)) continue;
+        if (pn + kn > PT_CAP) { tCat[i] = 1; continue; }
+        for (let c = 0, r = kRow[t]; c < kn; c++, pn++) {
+          for (let e = 0, o = pn * 16, src = i * 16; e < 16; e++) pm[o + e] = tMat[src + e];
+          pcl[pn * 3] = tCol[i * 3]; pcl[pn * 3 + 1] = tCol[i * 3 + 1]; pcl[pn * 3 + 2] = tCol[i * 3 + 2];
+          prw[pn] = r + c;
+        }
+        pt++;
       }
-      pt++;
+      if (ps === 0) pullCast = pn;
     }
     pullN = pn;
     return pt;
@@ -694,7 +701,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     nc.fill(0); mc.fill(0);
     const pullOn = !!Q.pull;
     let pn = 0, pt = 0; // pull: מופעים (חתיכות), עצים
-    if (pullOn) { pt = nearToPull(nNear); pn = pullN; } else nearToTypes(nNear, n2 <= m2 || !bill);
+    if (pullOn) { pt = nearToPull(nNear, cx, cz); pn = pullN; } else nearToTypes(nNear, n2 <= m2 || !bill);
     midToTypes(nMid);
     const fc = bill ? toBill() : 0;
     let sn = pt, sm = 0;
@@ -738,7 +745,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     let casters;
     if (pullOn) {
       // low: אחרי העצים הקרובים, בלי צל
-      casters = pn;
+      casters = pullCast;
       const n0 = pn;
       pn = fillAt(pn, bushL, pn + sCap, sR * sR, cx, cz);
       const n1 = pn;

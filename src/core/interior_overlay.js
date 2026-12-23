@@ -52,9 +52,10 @@ export function showOverlay(title, sub, start = 0.1, opts = {}) {
   el.classList.add('on');
   const eng = opts.engine || null;
   let covered = false, closed = false;
-  // אטום רק אחרי שהדהייה נגמרה — עד אז רואים את העולם מאחור
-  const covT = eng ? setTimeout(() => { if (!closed) { covered = true; covers++; eng.covered = true; } }, 280) : 0;
-  const uncover = () => { clearTimeout(covT); if (covered) { covered = false; covers--; if (eng) eng.covered = covers > 0; } };
+  // מיד, ולא אחרי הדהייה: העולם עומד על הפריים האחרון (הקנבס נשאר כמו שהוא) בזמן ש-0.24 השניות של הדהייה עוברות. קודם הוא המשיך
+  // לרוץ ולצייר עד שהטיימר הגיע — ובמחשב איטי, עם הבנייה במקביל, זה נמשך יותר משנייה
+  if (eng) { covered = true; covers++; eng.covered = true; }
+  const uncover = () => { if (covered) { covered = false; covers--; if (eng) eng.covered = covers > 0; } };
   return {
     shown: new Promise((r) => setTimeout(r, quick ? 105 : 250)),
     progress: set,

@@ -9,7 +9,7 @@
 // סוג צפוף (חיטה, ירק, כרם, מטע) מוגדר פעמיים-שלוש עם r שונה ואותה גאומטריה: מקרוב כל השורות, ומרחוק הן מתדללות
 // בהדרגה — כך המכסה של low (‏420 חתיכות) מספיקה, ואין "קו" שבו השדה נגמר.
 import * as THREE from 'three';
-import { Builder, CELL, cellUV } from './trees.js';
+import { Builder, CELL, cellUV, UV_BLOOM } from './trees.js';
 import { heightAt, isWater, coastSigned, noise2 } from '../../shared/terrain.js';
 import { NB, MAP } from './masks.js';
 
@@ -162,9 +162,11 @@ function flowerPatch(seed, petal, { h = 0.3, spike = false, leaf = '#6E9A45' } =
     card(b, V(Math.cos(a) * d, h * 0.85, Math.sin(a) * d), V(Math.cos(q) * w, 0, Math.sin(q) * w), V(-Math.sin(q) * w * 0.7, w * 0.6, Math.cos(q) * w * 0.7), CELL.FLOWER, mul(p, 0.85), mul(p, 1.15), UP, 0.2, 0.3);
   }
   for (let i = 0; i < 11; i++) {
-    const a = i * 2.399963 + 0.7, d = Math.sqrt((i + 0.3) / 11) * 1.05, x = Math.cos(a) * d, z = Math.sin(a) * d, y = h * (0.85 + r() * 0.45), q = r() * 6.28, w = 0.095 + r() * 0.045, k = 0.9 + r() * 0.25;
+    const a = i * 2.399963 + 0.7, d = Math.sqrt((i + 0.3) / 11) * 1.05, x = Math.cos(a) * d, z = Math.sin(a) * d, y = h * (0.85 + r() * 0.45), q = r() * 6.28, w = 0.13 + r() * 0.05, k = 0.9 + r() * 0.25;
     const e = (j) => V(x + Math.cos(q + j * 1.571) * w, y + (j % 2 ? 0.05 : 0.005), z + Math.sin(q + j * 1.571) * w);
-    quad(b, e(0), e(3), e(2), e(1), mul(p, k), mul(p, 1.3 * k), 2, 0.3);
+    const E = [e(0), e(1), e(2), e(3)], c0 = mul(p, k), c1 = mul(p, 1.25 * k), U = UV_BLOOM;
+    b.tri(E[0], E[1], E[2], UP, UP, UP, c0, c1, c0, 0.3, 0.3, 0.3, U[0], U[1], U[2]);
+    b.tri(E[0], E[2], E[3], UP, UP, UP, c0, c0, c1, 0.3, 0.3, 0.3, U[0], U[2], U[3]);
   }
   return b.geometry();
 }

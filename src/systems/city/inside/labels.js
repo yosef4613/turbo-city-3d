@@ -47,9 +47,10 @@ export function poster(g, w, h, title, line, c1, c2, art) {
   g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16);
 }
 
-export function createLabels(W = 1024, H = 1024) {
+/** early — RegExp: שמות השלטים שרואים מיד בכניסה. כל השאר מצוירים אחרי שנכנסו (S.after), שלט אחד בכל פעם. בלי early — הכול לפני */
+export function createLabels(W = 1024, H = 1024, early = null) {
   const cells = [], byName = new Map(), shelves = [];
-  let top = 0, tex = null;
+  let top = 0, tex = null, until = Infinity;
   function alloc(w, h) {
     let best = null;
     for (const s of shelves) if (s.h >= h && s.h <= Math.max(h * 1.9, h + 30) && s.x + w <= W && (!best || s.h < best.h)) best = s;
@@ -66,15 +67,23 @@ export function createLabels(W = 1024, H = 1024) {
     },
     uv(name) { const c = byName.get(name); if (!c) return null; return [(c.x + 0.6) / W, 1 - (c.y + c.h - 0.6) / H, (c.x + c.w - 0.6) / W, 1 - (c.y + 0.6) / H]; },
     ratio(name) { const c = byName.get(name); return c ? c.w / c.h : 1; },
-    get used() { return top; }, get count() { return cells.length; }, H,
-    * texture() {
+    get used() { return top; }, get until() { return until; }, get count() { return cells.length; }, H,
+    * texture(S = null) {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = Math.max(256, Math.min(H, Math.ceil(top / 256) * 256));
       const k = H / cv.height; if (k !== 1) cv.height = H; // גובה קבוע (ה-uv כבר חושבו)
       const g = cv.getContext('2d'); g.fillStyle = '#23262b'; g.fillRect(0, 0, W, H); yield;
-      let n = 0;
-      for (const c of cells) { g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip(); g.clearRect(c.x, c.y, c.w, c.h); g.translate(c.x, c.y); try { c.draw(g, c.w, c.h); } catch (e) { console.warn('[inside] שלט ' + c.name + ': ' + e.message); } g.restore(); yield; }
+      const paint = (g, c, x, y) => { g.save(); g.beginPath(); g.rect(x, y, c.w, c.h); g.clip(); g.clearRect(x, y, c.w, c.h); g.translate(x, y); try { c.draw(g, c.w, c.h); } catch (e) { console.warn('[inside] שלט ' + c.name + ': ' + e.message); } g.restore(); };
+      const late = early && S && !S.sync && S.after && S.patch ? cells.filter((c) => !early.test(c.name)) : [];
+      for (const c of cells) if (!late.includes(c)) { paint(g, c, c.x, c.y); yield; }
+      until = late.length ? Math.max(0, ...cells.filter((c) => !late.includes(c)).map((c) => c.y + c.h)) : Infinity; // עד איזו שורה צריך להעלות עכשיו
+      if (late.length) S.after(function* () {
+        for (let i = 0; i < late.length; i++) {
+          const c = late[i], q = document.createElement('canvas'); q.width = c.w; q.height = c.h; paint(q.getContext('2d'), c, 0, 0); yield;
+          if (!tex) return; g.drawImage(q, c.x, c.y); S.patch(tex, q, c.x, c.y, i === late.length - 1); yield;
+        }
+      });
       tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
     },
-    dispose() { if (tex) tex.dispose(); },
+    dispose() { if (tex) tex.dispose(); tex = null; },
   };
 }
