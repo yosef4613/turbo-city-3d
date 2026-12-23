@@ -35,7 +35,7 @@ const L = new THREE.Vector3(1, 1, 1), S = new THREE.Vector3(0.6, 0.75, 0.9), cT 
 
 // בריכה (places/): מים בגובה משלהם. fn(x, z) → גובה פני המים, או null כשהנקודה לא בבריכה
 export function setPond(fn) { pond = fn; }
-export function waterY(x, z) { const p = pond ? pond(x, z) : null; return p != null ? p : SEA_Y + (R && R.waveAt ? R.waveAt(x, z) || 0 : 0); }
+export function waterY(x, z) { const p = pond ? pond(x, z) : null; return p != null ? p : SEA_Y + (R && R.surfaceAt ? R.surfaceAt(x, z) || 0 : 0); }
 
 function effects() {
   if (!fx) { fx = fx0({ waterY }); if (R && R.add) R.add(fx.mesh); }

@@ -1105,6 +1105,7 @@ export default function create() {
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),
     // הקרונות של הרכבות במרחק ≤ r — נוספים ל-out: {x,y,z,heading,len,w,h,side} (לשחקן ברגל: הרכבת היא קיר, לא רוח)
     trainsNear(x, z, r, out) { const R = transit && transit.rail ? transit.rail() : null; if (R && R.near) R.near(x, z, r, out); return out; },
+    boatAt: (x, z, pad) => !!(transit && transit.mooredAt && transit.mooredAt(x, z, pad)),
     boardBus(vid) {
       const a = byVid.get(vid);
       if (!a || !a.bus) return false;

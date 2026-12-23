@@ -826,6 +826,8 @@ export default function createRender() {
     rainbow: () => Math.round(rainbow * 100) / 100,
     // גובה פני המים המצוירים מעל המפלס הרגוע (מ') — גל־העל של הסערה (water.js); 0 ביבשה ובמזג אוויר רגוע
     waveAt: (x, z, t = ctx.clock.t) => (water ? water.waveAt(x, z, t) : 0),
+    // כולל הגלים הקטנים: בדיוק פני המים שרואים (לדברים שצפים). depth — עומק המים שם
+    surfaceAt: (x, z, depth = 6) => (water && water.surfaceAt ? water.surfaceAt(x, z, depth, ctx.clock.t) : 0),
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
     // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
