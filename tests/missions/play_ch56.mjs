@@ -272,7 +272,7 @@ async function play(id) {
       const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
       tele += r.unstuck || 0; continue;
     }
-    const pts = s.boat || (chase && d < 16) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
+    const pts = s.boat || (chase && d < 16) || (d < 25 && !a.line) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : a.line || roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;
     if (r.why === 'end') await run(40);
