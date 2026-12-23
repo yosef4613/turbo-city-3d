@@ -155,7 +155,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   function spawnVehicle(role, pose, opts = {}) {
-    const type = pickType(role);
+    const type = opts.type || pickType(role);
     const R = ROLES[role] || {};
     let vid = null;
     if (opts.ai && opts.ai.route && opts.useTraffic) {
@@ -852,7 +852,9 @@ export function createEngine(ctx, story, acts) {
         // מתחילים כבר ברכב: זה שנהג בו אחרון (לא סירה), ואם אין — רכב שמחכה שם
         const pose = safePose({ x: q.x, z: q.z, heading: q.heading || 0 });
         let v = vehicle(readPos().vid) || vehicle(lastCar);
-        if (!usableCar(v)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none' }));
+        // vtype — רכב מסוים (m28: טנדר לגלגל הכבד, לא מכונית המירוץ של אתמול)
+        const vt = c.to.vtype;
+        if (!usableCar(v) || (vt && v.type !== vt)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', ...(vt ? { type: vt } : null) }));
         if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
         else P.teleport(q.x, q.z, q.heading || 0);
       } else { if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); }
