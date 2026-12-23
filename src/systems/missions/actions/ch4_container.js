@@ -92,11 +92,11 @@ function glowTex() {
 }
 export function mats() {
   if (MATS) return MATS;
-  const map = canvasTex(ATLAS_N, ATLAS_N, atlas);
+  const map = canvasTex(ATLAS_N, ATLAS_N, atlas), po = (k) => ({ polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -8 * k }); // הצבע והאור שעל הרצפה לא נבלעים בה מרחוק (לא משנה תוכנית)
   return (MATS = {
-    day: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0.05 }),
-    night: new THREE.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false }),
-    glow: new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+    day: new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.74, metalness: 0.05, ...po(1) }),
+    night: new THREE.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false, ...po(1) }),
+    glow: new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...po(2) }),
   });
 }
 // ---------- כמה חפצים שזזים ברשת אחת: לכל אחד "בובה" (Object3D לא מצויר), והקודקודים זזים לפיה רק כשהיא זזה ----------
@@ -336,11 +336,11 @@ function rigGeo(E, y0) {
   b.box(1.25, 0.2, 0.62, -7.0, 0.1, 4.2, '#8f887a', { lo: 0.55 }); b.box(1.02, 0.95, 0.34, -7.0, 0.62, 4.2, '#b5ad9b', { lo: 0.6 }); b.box(1.12, 0.14, 0.44, -7.0, 1.15, 4.2, '#a69e8c', { lo: 0.85 });
   b.tile(0.98, 0.36, 'stone', -7.0, 0.66, 4.372);
   // על הרצפה: המספרים הישנים והסימון (פסים צבועים, לא טקסטורה)
-  const F = (x, z, w, l, c = '#d9c987') => b.box(w, 0.012, l, x, 0.045, z, c, { lo: 1 });
+  const F = (x, z, w, l, c = '#d9c987', hi = 1) => b.box(w, 0.012, l, x, 0.045, z, c, { lo: hi, hi });
   const seg = { 7: [[0, -0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.2]], 3: [[0, -0.6, 0.62, 0.15], [0, 0, 0.5, 0.15], [0, 0.6, 0.62, 0.15], [0.24, 0, 0.15, 1.3]], 1: [[0, 0, 0.15, 1.3]] };
   for (const [d, dx] of [['7', -1.5], ['3', -0.25], ['1', 0.85], ['1', 1.3]]) for (const [a, q, w, l] of seg[d]) F(-7.3 + dx + a, 6.3 + q, w, l);
   for (const dx of [-0.9, 0.4]) F(-7.3 + dx, 6.3, 0.16, 0.16);
-  for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) F(DROP_X + s * 1.42, -2.95 + i * 0.74, 0.13, 0.46, '#ffd95e'); for (let i = 0; i < 4; i++) F(DROP_X - 1.08 + i * 0.72, s * 3.25, 0.46, 0.13, '#ffd95e'); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) F(DROP_X + s * 1.5, -2.95 + i * 0.74, 0.3, 0.5, '#ffe14a', 1.7); for (let i = 0; i < 4; i++) F(DROP_X - 1.08 + i * 0.72, s * 3.35, 0.5, 0.3, '#ffe14a', 1.7); }
   // חבית וקונוסים ליד הסימון
   for (const [cx, cz] of [[-6.2, -3.6], [-2.6, -3.6], [-2.5, 3.9]]) { b.box(0.4, 0.04, 0.4, cx, 0.02, cz, '#d9551e'); b.cyl(0.15, 0.6, cx, 0.34, cz, '#ef6a24', { r2: 0.03, seg: 8 }); b.cyl(0.1, 0.12, cx, 0.38, cz, '#f4f4f0', { r2: 0.085, seg: 8 }); }
   gateGeo(b, E, y0);
