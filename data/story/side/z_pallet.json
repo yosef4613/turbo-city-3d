@@ -540,22 +540,6 @@
    ]
   },
   {
-   "id": "crateP",
-   "prop": {
-    "kind": "cat_crate"
-   },
-   "at": {
-    "x": 1397,
-    "z": 2814.9,
-    "h": 0
-   },
-   "up": 0.12,
-   "steps": [
-    "office",
-    "office"
-   ]
-  },
-  {
    "id": "crateA",
    "prop": {
     "kind": "cat_crate"
