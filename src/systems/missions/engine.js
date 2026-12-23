@@ -637,7 +637,8 @@ export function createEngine(ctx, story, acts) {
       }
     }
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
-    for (const d of defs.values()) {
+    // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
+    for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
       if (d.kind === 'story' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
       if (d.seq && !passed(d.id) && !(d.start.growth && growthStage() >= d.start.growth)) continue; // עוד יגיע ברצף
       if (!(d.start.after || []).every((a) => done.has(a))) continue;
