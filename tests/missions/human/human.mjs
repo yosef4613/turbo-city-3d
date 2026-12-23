@@ -66,12 +66,15 @@ export async function openGame(o = {}) {
   h.step = async (n) => { await ev((n) => { window.__H.step(n); }, n); await h.pull(); };
   h.tap = async (k, ticks) => { await ev(([k, t]) => window.__H.tap(k, t), [k, ticks || 6]); await h.pull(); };
   h.hold = async (k, n) => { await ev(([k, n]) => { window.__H.hold(k); for (let i = 0; i < n; i += 5) window.__H.step(5); window.__H.release(k); }, [k, n]); await h.pull(); };
+  // קצב אמיתי: הסימולציה רצה בערך פי 25 מהזמן, אבל הטיימרים של הממשק (החשכה, כרטיס שיחה, טוסט) הם בזמן אמת.
+  // לפני שמחליטים שמשהו בממשק "נתקע" או "חופף" — לשחק את הקטע ב-real(שניות) ולצלם שוב.
+  h.real = async (sec) => { for (let k = 0; k < sec * 10; k++) { const t = Date.now(); await ev(() => window.__H.step(6)); await new Promise((r) => setTimeout(r, Math.max(0, 100 - (Date.now() - t)))); } await h.pull(); };
   // צילום: 960×540 של מה שהשחקן רואה (כולל הממשק)
   h.shot = async (name) => {
     if (!h.shotsDir) return null;
     fs.mkdirSync(h.shotsDir, { recursive: true });
     await page.setViewportSize({ width: 960, height: 540 });
-    await ev(() => { window.__H.draw(true); window.__TC3D.render(); window.__TC3D.render(); });
+    await ev(async () => { window.__H.draw(true); window.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 450)); window.__TC3D.render(); window.__TC3D.render(); });
     const f = path.join(h.shotsDir, String(h.shotN++).padStart(3, '0') + '_' + name.replace(/[^\w.-]/g, '_') + '.jpg');
     await page.screenshot({ path: f, type: 'jpeg', quality: 72 });
     await ev(() => window.__H.draw(false));
@@ -240,6 +243,11 @@ export async function openGame(o = {}) {
       await h.driveTo(run, { stopShort: 6 });
       await h.driveTo(tg, { pts: [[run.x, run.z], [tg.x, tg.z], [tg.x + fx * 160, tg.z + fz * 160]], speed: 60, race: true, boost: true, max: 60 * 40 });
       await h.step(150); return;
+    }
+    // היעד הוא רכב ("קח את הגרר") — הולכים ונכנסים אליו
+    if (tg && (tg.radius || 10) <= 5 && a.type === 'drive_to' && d < 60) {
+      const vid = await ev((t) => { const T = window.__TC3D; const id = T.api('vehicles').nearest(t.x, t.z, 5); return id && id !== T.api('player').vehicle() ? id : null; }, tg);
+      if (vid) { await h.enterCar(vid); return; }
     }
     if (tg) {
       if ((a.type === 'chase' || a.type === 'follow') && s.vid) {
