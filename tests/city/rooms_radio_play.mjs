@@ -23,7 +23,8 @@ await page.evaluate(() => {
 });
 const ev = (f, a) => page.evaluate(f, a);
 const enter = () => ev(async () => { const H = window.__H; const r = await H.RM.enter('radio', { force: true }); if (!r) return { err: H.RM.err() }; H.R().ctx.on('rooms:action', (e) => { if (e.building === 'radio' && e.id) H.ev.push(e.id); }); H.s(30); return { r }; });
-let r = await enter(); ok('נכנסים', r.r, r.err || (await ev(() => window.__H.RM.stats().enterMs)) + ' ms'); await shot('enter');
+await ev(() => { window.__TC3D.api('missions').photosDone = () => ['photo_lighthouse', 'photo_market', 'zzz']; });
+let r = await enter(); ok('צילומים שיוסף עשה למרדכי עולים לקיר באולפן', await ev(() => window.__H.A().st.save.photos.join()) === 'photo_lighthouse,photo_market'); ok('נכנסים', r.r, r.err || (await ev(() => window.__H.RM.stats().enterMs)) + ' ms'); await shot('enter');
 r = await ev(() => { const H = window.__H, a = H.R().anchor('studio_window'); H.RM.walkTo(a.x, a.z, a.yaw, 0); H.s(5); return { a, room: H.RM.pos().room, all: ['radio_door', 'studio_window', 'studio_guest', 'mordechai_mic', 'tech_desk', 'record_booth', 'store_speakers'].every((k) => !!H.R().anchor(k)) }; }); ok('עוגן studio_window, וכל העוגנים קיימים', r.all && r.room === 'lobby', r.a);
 r = await ev(() => { const H = window.__H; H.s(30); return { on: H.A().lamp.on, pose: H.A().pose, rx: H.R().props.hostPapers.rotation.x }; }); ok('בלי שידור: הנורה כבויה ומרדכי מסדר דפים', !r.on && r.pose === 'papers', r);
 r = await ev(() => { const H = window.__H; const c = H.R().command('on_air', true); H.s(30); return { c, on: H.A().lamp.on, pose: H.A().pose, talk: H.M().anim.snapshot().talking }; }); ok('on_air: הנורה נדלקת ומרדכי מדבר', r.c && r.on && r.pose === 'talk' && r.talk, r);

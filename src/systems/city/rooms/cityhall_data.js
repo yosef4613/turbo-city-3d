@@ -10,7 +10,7 @@ export const UP = 4.2;
 export const PLACE = { id: 'cityhall', poi: 'city_hall', name: 'העירייה', lot: [60, 39.9], floorH: UP, inside: [-29, 0.5, 29, 39] };
 
 export const PAL = {
-  marble: '#e8e0cf', marbleDark: '#8d7f6a', stone: '#e6d3b3', white: '#f4f1ea', gold: '#c9a24a', brass: '#c79a3e', wine: '#5a0d18', wineDark: '#3a060e',
+  marble: '#e8e0cf', marbleDark: '#8d7f6a', stone: '#e6d3b3', white: '#f4f1ea', gold: '#c9a24a', brass: '#c79a3e', bordo: '#5a0d18', wineDark: '#3a060e',
   green: '#2f5d3a', wood: '#6e4a2c', woodDark: '#43281a', woodLight: '#b98a58', ink: '#2b1a0c', paper: '#f1e7cc', red: '#a3281c', blue: '#1f4a6e',
   water: '#4f8fb3', sand: '#e5cf96', land: '#d9cfae', park: '#8fae66', road: '#5d5348',
 };
@@ -18,7 +18,7 @@ export const PAL = {
 export const ROOMS = [
   { id: 'hall', name: 'אולם הכניסה', x0: -12, x1: 12, z0: 0.5, z1: 22, y: 0, h: 9.6, wall: PAL.white, wains: PAL.stone, floor: { kind: 'marble', color: PAL.marble }, ceil: '#f8f5ee' },
   { id: 'services', name: 'דלפקי השירות', x0: 12.4, x1: 29, z0: 0.5, z1: 16, y: 0, h: 4.2, wall: '#ece4d2', wains: PAL.woodLight, floor: { kind: 'terrazzo', color: '#d6cdb8' }, ceil: '#f6f2e8' },
-  { id: 'model', name: 'דגם העיר', x0: -29, x1: -12.4, z0: 0.5, z1: 16, y: 0, h: 4.2, wall: '#dfe4df', wains: '#5d7266', floor: { kind: 'wood', color: '#a87c4f' }, ceil: '#f4f4ee' },
+  { id: 'mini', name: 'דגם העיר', x0: -29, x1: -12.4, z0: 0.5, z1: 16, y: 0, h: 4.2, wall: '#dfe4df', wains: '#5d7266', floor: { kind: 'wood', color: '#a87c4f' }, ceil: '#f4f4ee' },
   { id: 'gallery', name: 'היציע', x0: -12, x1: 12, z0: 17, z1: 22, y: UP, h: 5.4, wall: PAL.white, wains: PAL.stone, floor: { kind: 'marble', color: '#ded3bd' }, ceil: '#f8f5ee', open: true },
   { id: 'council', name: 'אולם המועצה', x0: -14, x1: 14, z0: 22.4, z1: 39, y: UP, h: 6, wall: '#efe6d3', wains: PAL.wood, floor: { kind: 'carpet', color: '#6b1a26' }, ceil: '#f5efe2' },
   { id: 'office', name: 'לשכת ראש העיר', x0: 14.4, x1: 29, z0: 22.4, z1: 39, y: UP, h: 4, wall: '#e9dcc3', wains: PAL.woodDark, floor: { kind: 'wood', color: '#8d6540' }, ceil: '#f3ecdd' },
@@ -29,7 +29,7 @@ export const ROOMS = [
 export const OPENINGS = [
   { id: 'door_main', kind: 'door', n: 'z', at: [0, 0.5], c: 0, w: 2.6, y: 0, y1: 3.5, a: 'street', b: 'hall' },
   { id: 'arch_services', kind: 'open', n: 'x', at: [12, 12.4], c: 8, w: 3.4, y: 0, y1: 3.2, a: 'hall', b: 'services' },
-  { id: 'arch_model', kind: 'open', n: 'x', at: [-12.4, -12], c: 8, w: 3.4, y: 0, y1: 3.2, a: 'model', b: 'hall' },
+  { id: 'arch_model', kind: 'open', n: 'x', at: [-12.4, -12], c: 8, w: 3.4, y: 0, y1: 3.2, a: 'mini', b: 'hall' },
   { id: 'door_council', kind: 'door', n: 'z', at: [22, 22.4], c: 0, w: 2.6, y: UP, y1: 3.4, a: 'gallery', b: 'council' },
   { id: 'door_office', kind: 'door', n: 'x', at: [14, 14.4], c: 30, w: 1.4, y: UP, y1: 2.6, a: 'council', b: 'office' },
   { id: 'door_secretariat', kind: 'door', n: 'x', at: [-14.4, -14], c: 30, w: 1.4, y: UP, y1: 2.6, a: 'secretariat', b: 'council' },
@@ -89,17 +89,17 @@ export const ITEMS = [
   F('hall', 'bench_r', 'bench', -11.4, 13.6, 2.4, 0.6, 0.5, H),
   F('hall', 'mop_bucket', 'mop_bucket', -9.6, 11.6, 0.55, 0.55, 0.5),
   W('hall', 'sign_services', 'sign', 11.97, 8, 2.4, 0.6, 3.4, -H, { art: ['sign', { id: 'services' }] }),
-  W('hall', 'sign_model', 'sign', -11.97, 8, 2.4, 0.6, 3.4, H, { art: ['sign', { id: 'model' }] }),
+  W('hall', 'sign_model', 'sign', -11.97, 8, 2.4, 0.6, 3.4, H, { art: ['sign', { id: 'mini' }] }),
   W('hall', 'welcome', 'sign', 0, 0.53, 3.6, 0.8, 4.2, 0, { art: ['welcome', {}] }),
   W('hall', 'hall_clock', 'wall_clock', -11.97, 4, 0.9, 0.9, 3.2, H, { live: 'clock' }),
 
   // ---------- דלפקי השירות ----------
   ...SERVICES.map((s, i) => F('services', 'counter_' + s.counter, 'counter', COUNTER_X[i], 12.8, 3.4, 0.8, 1.15, P, { color: PAL.wood, service: s.id, art: ['counterSign', { id: s.id }] })),
-  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 2.2, 0.08, 0.7, P, { hang: true, y: 2.5, art: ['counterSign', { id: s.id }], live: 'counter' })),
+  ...SERVICES.map((s, i) => F('services', 'counter_sign_' + s.counter, 'sign', COUNTER_X[i], 12.8, 1.8, 0.08, 0.56, P, { hang: true, y: 2.1, art: ['counterSign', { id: s.id }], live: 'counter' })),
   F('services', 'partition', 'partition', 13.2, 12.8, 1.6, 0.8, 1.5),
   F('services', 'end_cabinet', 'filing', 28.3, 12.8, 1.4, 0.8, 1.6, P),
   F('services', 'ticket_machine', 'ticket_machine', 13.3, 3.4, 0.6, 0.5, 1.45, H, { art: ['sign', { id: 'ticket' }], live: 'ticket' }),
-  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.55, P, { art: ['queueBoard', {}], live: 'queue' }),
+  W('services', 'queue_board', 'screen', 20.8, 15.97, 4.6, 1.3, 2.75, P, { art: ['queueBoard', {}], live: 'queue' }),
   F('services', 'row_a', 'chair_row', 21, 5.2, 6.4, 0.6, 0.9, 0),
   F('services', 'row_b', 'chair_row', 21, 8, 6.4, 0.6, 0.9, 0),
   F('services', 'forms_stand', 'forms_stand', 28.3, 5.4, 1.6, 0.9, 1.1, -H, { art: ['sign', { id: 'forms' }] }),
@@ -107,11 +107,11 @@ export const ITEMS = [
   F('services', 'water_cooler', 'water_cooler', 28.6, 9.4, 0.45, 0.45, 1.3, -H),
 
   // ---------- דגם העיר ----------
-  F('model', 'city_table', 'city_model', -21, 8.3, 7.4, 7.4, 0.9, 0, { live: 'model' }),
-  W('model', 'model_title', 'sign', -20.7, 15.97, 2.8, 0.7, 2.9, P, { art: ['sign', { id: 'model' }] }),
-  ...HISTORY.map((h, i) => { const at = [[-28.97, 3.6, H], [-28.97, 8.3, H], [-28.97, 13, H], [-25.4, 15.97, P], [-16, 15.97, P]][i]; return W('model', 'history_' + h.id, 'panel', at[0], at[1], 2.2, 1.54, 1.05, at[2], { art: ['history', { id: h.id }] }); }),
-  F('model', 'model_bench', 'bench', -20.7, 14.6, 2.8, 0.6, 0.5, P),
-  F('model', 'plant_model', 'plant', -28.3, 1.2, 0.7, 0.7, 1.6),
+  F('mini', 'city_table', 'city_model', -21, 8.3, 7.4, 7.4, 0.9, 0, { live: 'mini' }),
+  W('mini', 'model_title', 'sign', -20.7, 15.97, 2.8, 0.7, 2.9, P, { art: ['sign', { id: 'mini' }] }),
+  ...HISTORY.map((h, i) => { const at = [[-28.97, 3.6, H], [-28.97, 8.3, H], [-28.97, 13, H], [-25.4, 15.97, P], [-16, 15.97, P]][i]; return W('mini', 'history_' + h.id, 'panel', at[0], at[1], 2.2, 1.54, 1.05, at[2], { art: ['history', { id: h.id }] }); }),
+  F('mini', 'model_bench', 'bench', -20.7, 14.6, 2.8, 0.6, 0.5, P),
+  F('mini', 'plant_model', 'plant', -28.3, 1.2, 0.7, 0.7, 1.6),
 
   // ---------- היציע ----------
   F('gallery', 'gal_bench_l', 'bench', 7.4, 21.6, 3, 0.6, 0.5, P),
@@ -120,7 +120,7 @@ export const ITEMS = [
   W('gallery', 'sign_council', 'sign', 3.1, 21.97, 2.6, 0.65, 2.1, P, { art: ['sign', { id: 'council' }] }),
 
   // ---------- אולם המועצה ----------
-  F('council', 'aisle_rug', 'rug', 0, 28.2, 1.8, 11, 0.02, 0, { flat: true, color: PAL.wine, trim: PAL.gold }),
+  F('council', 'aisle_rug', 'rug', 0, 28.2, 1.8, 11, 0.02, 0, { flat: true, color: PAL.bordo, trim: PAL.gold }),
   F('council', 'dais', 'rug', 0, 37.4, 11, 2.8, 0.02, 0, { flat: true, color: PAL.wineDark, trim: PAL.gold }),
   ...[24.8, 26.6, 28.4].flatMap((z, i) => [-1, 1].map((s) => F('council', `aud_${i}_${s > 0 ? 'l' : 'r'}`, 'chair_row', s * 5, z, 5.2, 0.6, 0.9, 0))),
   ...MEMBER_DESKS.map((m) => F('council', 'desk_m' + m.n, 'council_desk', m.x, m.z, m.n === 6 ? 2.6 : 1.7, 0.75, 0.95, m.ry, { color: PAL.woodDark })),
@@ -140,7 +140,7 @@ export const ITEMS = [
   // ---------- לשכת ראש העיר ----------
   F('office', 'office_rug', 'rug', 23, 31.6, 6, 6, 0.02, 0, { flat: true, color: '#7a2a22', trim: PAL.gold }),
   F('office', 'mayor_table', 'heavy_desk', 24.4, 31.6, 2.8, 1.25, 0.85, -H, { color: PAL.woodDark }),
-  F('office', 'mayor_chair', 'armchair', 25.8, 31.6, 0.85, 0.85, 1.35, -H, { color: PAL.wine }),
+  F('office', 'mayor_chair', 'armchair', 25.8, 31.6, 0.85, 0.85, 1.35, -H, { color: PAL.bordo }),
   F('office', 'speech_page', 'paper', 24.2, 32.3, 0.3, 0.4, 0.015, -H, { on: 'mayor_table', y: 0.85, art: ['speech', {}] }),
   F('office', 'desk_lamp_m', 'green_lamp', 24.6, 30.6, 0.3, 0.3, 0.45, -H, { on: 'mayor_table', y: 0.85 }),
   F('office', 'library_wall', 'bookcase', 21.4, 38.7, 9, 0.5, 2.9, P),
@@ -170,7 +170,7 @@ export const ITEMS = [
 export const POOLS = [
   ['hall', 0, 2, 2.4, '#fff1d0', 0.5], ['hall', 0, 6.4, 4.2, '#ffe6b0', 0.75], ['hall', 8, 4.6, 2, '#ffe2ae', 0.55], ['hall', -7.6, 4.4, 1.6, '#ffe2ae', 0.5], ['hall', 0, 18, 3.4, '#fff0cf', 0.45],
   ['services', 15.7, 11.4, 1.8, '#fff6e2', 0.55], ['services', 19.1, 11.4, 1.8, '#fff6e2', 0.55], ['services', 22.5, 11.4, 1.8, '#fff6e2', 0.55], ['services', 25.9, 11.4, 1.8, '#fff6e2', 0.55], ['services', 13.6, 3.4, 1.4, '#ffd596', 0.6],
-  ['model', -21, 8.3, 4.6, '#fff4da', 0.65], ['model', -27.6, 8.3, 1.8, '#ffe2ae', 0.5],
+  ['mini', -21, 8.3, 4.6, '#fff4da', 0.65], ['mini', -27.6, 8.3, 1.8, '#ffe2ae', 0.5],
   ['gallery', 0, 20.6, 3, '#ffe9c4', 0.5],
   ['council', 0, 34.6, 2.6, '#ffe2a4', 0.85], ['council', 0, 37.4, 4, '#ffd596', 0.5], ['council', 0, 26, 3.6, '#fff0cf', 0.4],
   ['office', 24, 31.6, 3, '#ffd596', 0.75], ['office', 18.7, 25, 2.2, '#ffe2ae', 0.55], ['office', 27.4, 32, 2.4, '#eaf6ff', 0.5],
@@ -189,7 +189,7 @@ export const PEOPLE = [
   man('clerk_b', 'הפקיד בדלפקים 3–4', 'services', 24.2, 14.2, P, 'type', 'מקליד, ומציץ בלוח התור', { spots: [{ x: 22.5, z: 14.2, ry: P, sec: 24 }, { x: 25.9, z: 14.2, ry: P, sec: 18 }] }),
   man('waiter_a', 'פונה בתור', 'services', 19.4, 5.2, 0, 'sit', 'מסובב את הפתק בין האצבעות ומסתכל בלוח', { seat: 'row_a', look: 'old', staff: false }),
   man('waiter_b', 'בחור בתור', 'services', 22.8, 8, 0, 'sit', 'קורא ספר קטן ומרים עיניים ללוח', { seat: 'row_b', look: 'bachur', staff: false }),
-  man('visitor', 'ילד ליד הדגם', 'model', -16.5, 10.4, -H, 'point', 'מקיף את הדגם ומחפש את הבית שלו', { look: 'boy', staff: false, spots: [{ x: -16.6, z: 10.4, ry: -H, sec: 20 }, { x: -18.5, z: 3.4, ry: 0, sec: 14 }, { x: -25.8, z: 7, ry: H, sec: 20 }] }),
+  man('visitor', 'ילד ליד הדגם', 'mini', -16.5, 10.4, -H, 'point', 'מקיף את הדגם ומחפש את הבית שלו', { look: 'boy', staff: false, spots: [{ x: -16.6, z: 10.4, ry: -H, sec: 20 }, { x: -18.5, z: 3.4, ry: 0, sec: 14 }, { x: -25.8, z: 7, ry: H, sec: 20 }] }),
   man('member_talk_a', 'חבר מועצה', 'gallery', -6.2, 19.4, H, 'argue', 'מסביר בשתי ידיים', { look: 'old' }),
   man('member_talk_b', 'חבר מועצה', 'gallery', -4.9, 19.4, -H, 'listen', 'מהנהן, ולא מסכים'),
   ...MEMBERS.map((m, i) => { const d = MEMBER_DESKS[i], c = chairBehind(d, 0.75); return man(m.id, m.name, 'council', c.x, c.z, d.ry, 'sit', 'מדפדף בניירות, לוגם מים ומרים יד בהצבעה', { seat: 'seat_m' + i, look: LOOK[m.id] || 'man', member: true }); }),
@@ -197,7 +197,7 @@ export const PEOPLE = [
   man('secretary', 'המזכיר', 'secretariat', -20.55, 26.4, H, 'type', 'מקליד את טיוטה 24 ונאנח', { seat: 'chair_work_a', look: 'bachur', spots: [{ x: -20.55, z: 26.4, ry: H, seat: 'chair_work_a', sec: 45 }, { x: -27.6, z: 37.4, ry: 0, sec: 15 }] }),
 ];
 /* מי מצויר מכל חדר (עד 8 דמויות יחד) */
-export const SEES = { hall: ['hall', 'services', 'model'], services: ['services', 'hall'], model: ['model', 'hall'], gallery: ['gallery', 'hall'], council: ['council'], office: ['office'], secretariat: ['secretariat'] };
+export const SEES = { hall: ['hall', 'services', 'mini'], services: ['services', 'hall'], mini: ['mini', 'hall'], gallery: ['gallery', 'hall'], council: ['council'], office: ['office'], secretariat: ['secretariat'] };
 
 /* ---------- פעולות ---------- at — איפה עומדים (ry — לאן מסתכלים), item — החפץ */
 const A = (id, room, item, x, z, ry, label, o = {}) => ({ id, room, item, at: { x, z, ry }, label, ...o });
@@ -206,14 +206,17 @@ export const ACTIONS = [
   A('guestbook', 'hall', 'guest_book', -6.5, 4.4, -H, 'לחתום בספר האורחים'),
   A('ticket', 'services', 'ticket_machine', 14.3, 3.4, -H, 'לקחת מספר'),
   ...SERVICES.map((s, i) => A('counter_' + s.counter, 'services', 'counter_' + s.counter, COUNTER_X[i], 11.8, 0, 'דלפק ' + s.counter + ': ' + s.name, { service: s.id })),
-  A('city_model', 'model', 'city_table', -21, 3.9, 0, 'לסובב את הדגם ולבחור מקום'),
-  ...HISTORY.map((h, i) => { const at = [[-27.8, 3.6, -H], [-27.8, 8.3, -H], [-27.8, 13, -H], [-25.4, 14.8, 0], [-16, 14.8, 0]][i]; return A('history_' + h.id, 'model', 'history_' + h.id, at[0], at[1], at[2], 'לקרוא: ' + h.title); }),
+  A('city_model', 'mini', 'city_table', -21, 3.9, 0, 'לסובב את הדגם ולבחור מקום'),
+  ...HISTORY.map((h, i) => { const at = [[-27.8, 3.6, -H], [-27.8, 8.3, -H], [-27.8, 13, -H], [-25.4, 14.8, 0], [-16, 14.8, 0]][i]; return A('history_' + h.id, 'mini', 'history_' + h.id, at[0], at[1], at[2], 'לקרוא: ' + h.title); }),
   A('council', 'council', 'podium', -3.2, 30, 0, 'להציע הצעה למועצה'),
   A('vote_board', 'council', 'vote_board', -12.6, 35, -H, 'לקרוא את לוח ההצבעות'),
   A('sign_table', 'council', 'sign_table', 0, 33.6, 0, 'להסתכל על שולחן החתימה'),
   A('deed_frame', 'council', 'deed_frame', 12.6, 34.2, H, 'לקרוא את השטר', { show: 'saved' }),
   A('ask_mayor', 'office', 'mayor_table', 21, 34.6, H, 'לשאול את ראש העיר', { who: 'mayor' }),
   A('speech', 'office', 'speech_page', 22.6, 32.3, H, 'להציץ בנאום'),
+  A('gallery_view', 'gallery', 'gal_bench_l', 6, 18.1, P, 'להשקיף על האולם'),
+  A('gallery_rest', 'gallery', 'gal_bench_r', -7.4, 20.7, 0, 'לשבת רגע על הספסל'),
+  A('coffee', 'secretariat', 'coffee_corner', -26.6, 37.5, 0, 'להכין כוס קפה'),
   A('events', 'secretariat', 'events_board', -21.5, 37.7, 0, 'לקרוא את לוח האירועים'),
 ];
 
@@ -222,7 +225,7 @@ const N = (room, x, z, ry, note) => ({ room, x, z, y: ROOMS.find((r) => r.id ===
 export const ANCHORS = {
   hall_door: N('hall', 0, 1.6, 0, 'פנימה מהכניסה: הסמל, העמודים, הנברשת והמדרגות'),
   info_desk: N('hall', 6.8, 4.6, H, 'מול דלפק המודיעין'),
-  city_model: N('model', -21, 3.9, 0, 'מול הדגם, הצפון רחוק והמזרח מימין'),
+  city_model: N('mini', -21, 3.9, 0, 'מול הדגם, הצפון רחוק והמזרח מימין'),
   council_door: N('council', 0, 22.9, 0, 'בתוך דלת המועצה; קו ישר ופנוי אל שולחן החתימה'),
   council_table: N('council', 0, 33.6, 0, 'כאן מניחים את השטר'),
   council_mayor: N('council', 0, 35.65, P, 'ראש העיר, מאחורי שולחן החתימה'),
@@ -237,7 +240,7 @@ export const ANCHORS = {
 export const VIEWS = {
   opening: { eye: [0, 1.7, 1.1], look: [0, 2.6, 17] },
   council: { eye: [0, UP + 1.7, 22.9], look: [0, UP + 1.4, 36] },
-  model: { eye: [-21, 3.2, 2.2], look: [-21, 0.9, 8.6] },
+  mini: { eye: [-21, 3.2, 2.2], look: [-21, 0.9, 8.6] },
 };
 
 /* פקודות מבחוץ (מכונות הסיפור): state = command(state, id, value, t) ב-cityhall_logic.js. כולן מתאפסות ביציאה מהמבנה */

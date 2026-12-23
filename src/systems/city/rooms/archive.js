@@ -1,7 +1,7 @@
 // ארכיון העירייה מבפנים (מכונה 63) — על ערכת החדרים. התוכנית: archive_data.js, המצבים: archive_logic.js, הציורים: archive_art.js.
 // קומה 0 = המרתף (‎-3.6), קומה 1 = הכניסה. ההמרה לצירי הערכה — civic_build.js.
 // למשימות: rooms().onEnter('archive', (R) => { R.command('m11_begin'); R.anchor('shelf_ships') … }). האירועים: rooms:action {building:'archive', id}.
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import * as D from './archive_data.js';
 import * as L from './archive_logic.js';
 import * as Art from './archive_art.js';
@@ -137,16 +137,16 @@ const ST = { x0: -D.STAIR.x1, x1: -D.STAIR.x0 }, HOLE = [-16, -16, ST.x1, -12.2]
 const storeys = toStoreys(DATA, {
   levels: [{ id: 'cellar', y: BASE, h: 3.3 }, { id: 'g', y: 0, h: 5.2 }],
   style: {
-    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.9, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
-    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 0.82, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
-    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 0.92, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
-    stairs: { style: 'wood', floor: STONE, wall: CELL, dado: null, base: STONED, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ ...hang(11.6, 14, 3), power: 0.9 }], floorHole: HOLE, link: 'foot' },
+    hall: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.19, windows: [{ side: 's', a: 1.4, b: 4.2, y0: 1.35, y1: 4.2 }, { side: 's', a: 5.6, b: 8.4, y0: 1.35, y1: 4.2 }, { side: 's', a: 9.8, b: 11.9, y0: 1.35, y1: 4.2 }, { side: 's', a: 19.6, b: 22.2, y0: 1.35, y1: 4.2 }], frameDark: true, lamps: [hang(0, 4.6, 3.6), hang(-6.6, 7.6, 3.6), hang(-12, 7.6, 3.6), hang(4.6, 7, 3.6), ...pools('hall')] },
+    stacks: { style: 'wood', floor: FLOOR, wall: WALL, dado: LOW, dadoH: 1.25, base: OAKD, ceil: m('plaster', '#f2e6cc'), light: 1.08, lamps: [...rowLamps, { ...hang(0, 11.4, 3.9), power: 0.9 }, { ...hang(-13.6, 11.2, 3.9), power: 0.7 }, { ...hang(5.6, 11.2, 3.9), power: 0.7 }] },
+    maps: { style: 'wood', floor: FLOOR, wall: m('plaster', '#c9d2c4'), dado: LOW, dadoH: 1.1, base: OAKD, ceil: m('plaster', '#efe6cf'), light: 1.21, windows: [{ side: 's', a: 2.4, b: 5.6, y0: 1.5, y1: 3.4 }], frameDark: true, lamps: [hang(12.4, 6.6, 2.7, { range: 3.6 }), hang(12.2, 10.6, 3, { power: 0.8 }), ...pools('maps')] },
+    stairs: { style: 'wood', floor: STONE, wall: CELL, dado: null, base: STONED, ceil: m('plaster', '#cfc3a6'), light: 1.32, lamps: [{ ...hang(11.6, 14, 3), power: 0.9 }], floorHole: HOLE, link: ['foot', 'cellar_e'] },
   },
   door: { entry: { kind: 'double', color: '#8a5c36', h: 2.9 }, maps: { frame: true, frameM: OAKD }, stairs: { frame: true, frameM: OAKD }, arch: { frame: true, frameM: OAKD } },
   extraRooms: [
-    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.88, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
-    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 0.8, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
-    { level: 'cellar', id: 'foot', name: 'תחתית המדרגות', r: [-16, -16.2, -8, -12.2], h: 3.6, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('plaster', '#cfc3a6'), light: 1.0, lamps: [{ x: -11.6, z: -14, w: 0.3, d: 0.3, power: 1, range: 3, hide: true }], ceilHole: HOLE, link: 'stairs' },
+    { level: 'cellar', id: 'basement', name: 'המרתף', r: [-7.6, -24, 8, -12.4], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 1.16, lamps: [hang(4.6, 18.5, 2.5, { range: 3.8, w: 0.36, d: 0.36 }), hang(3.8, 15.4, 2.5, { range: 3, w: 0.36, d: 0.36 }), hang(-3.8, 18, 2.5, { range: 3.4, w: 0.36, d: 0.36, power: 0.8 }), ...pools('basement')] },
+    { level: 'cellar', id: 'cellar_e', name: 'מחסן הארגזים', r: [-16, -24, -7.6, -16.2], h: 3.2, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('stone', '#cabb9d'), light: 1.06, lamps: [hang(12.4, 19.6, 2.5, { range: 4, w: 0.36, d: 0.36 })] },
+    { level: 'cellar', id: 'foot', name: 'תחתית המדרגות', r: [-16, -16.2, -8, -12.2], h: 3.6, floor: PAVE, wall: CELL, base: STONED, dado: null, ceil: m('plaster', '#cfc3a6'), light: 1.32, lamps: [{ x: -11.6, z: -14, w: 0.3, d: 0.3, power: 1, range: 3, hide: true }], ceilHole: HOLE, link: ['stairs', 'stacks'] },
   ],
   extraDoors: [{ level: 'cellar', at: [-7.6, -20.1], w: 5.2, kind: 'open', h: 2.75 }, { level: 'cellar', at: [-15.15, -16.2], w: 1.5, kind: 'open', h: 2.3 }],
   stairs: [{ level: 'cellar', r: [ST.x0, -16, ST.x1, -12.4], dir: 'e', rise: 3.6, room: 'foot' }],
@@ -169,6 +169,8 @@ const BEFORE = {
     K.prop('mark', s, (g) => { g.cyl(0, 0, 0, 0.001, 0.13, 0.22, m('flat', '#ffcf4a', { glow: 1 }), 4, { bottom: false }); }); K.prop('lit', s, (g) => { for (const [x, y, w, h] of [[0, 0.17, 0.56, 0.025], [0, -0.02, 0.56, 0.025], [-0.27, -0.02, 0.025, 0.215], [0.27, -0.02, 0.025, 0.215]]) g.box(x, y, 0, w, h, 0.03, m('flat', '#ffd766', { glow: 1 }), { bottom: true }); });
   },
   maps(K) { K.rug(-12.2, -6.6, 5, 4.2, { tex: 'rug', color: '#8fa7a0' }); beams(K, -16, -7.8, -12.2, 0, 4, 3); },
+  // משקוף אבן לפתח שבין תחתית המדרגות למחסן הארגזים
+  foot(K) { const g = K.G; g.at(0, 0, 0, 0); for (const x of [-15.93, -14.37]) g.box(x, 0, -16.2, 0.16, 2.3, 0.5, CELL, { bev: 0.015 }); g.box(-15.15, 2.27, -16.2, 1.72, 0.14, 0.5, CELL, { bev: 0.015, bottom: true }); },
   basement(K) { arches(K, [[-7.6, -12.4, 8, -24]], 3.2); }, cellar_e(K) { arches(K, [[-16, -16.2, -7.6, -24]], 3.2); },
 };
 // קורות עץ לרוחב התקרה
@@ -243,7 +245,7 @@ const LADDER_ACT = { id: 'ladder', room: 'stacks', storey: 1, at: at(-0.2, D.LAD
 
 export default (place) => {
   const B = {
-    style: 'wood', storeys, world: place.world, furnish: furnisher(D.FURNITURE, DRAW, { hall: D.ROOMS.hall, stacks: 0, maps: 0, stairs: 0, basement: 0, cellar_e: 0 }, { before: BEFORE, moved: MOVED }), actions: ACTIONS,
+    style: 'wood', storeys, world: place.world, furnish: furnisher(D.FURNITURE, DRAW, { hall: D.ROOMS.hall, stacks: 0, maps: 0, stairs: 0, foot: 0, basement: 0, cellar_e: 0 }, { before: BEFORE, moved: MOVED }), actions: ACTIONS,
     people: (R) => { const a = R.api('missions'), ms = a && a.active ? a.active() : null, on = L.peopleAt(R.tod(), ms && ms.id); return PEOPLE.filter((p) => on.includes(p.id)); },
     start(R) {
       R._ladAct = R.addAction(LADDER_ACT); R.world = place.world; R.arch = L.archiveInit(R.mem.state); R.arch.find.last = null; const S = R.plan.storeys[1];
@@ -279,7 +281,9 @@ function ladder(R, dt) {
     if (I.pressed('action')) { I.consume('action'); run(R, L.ladderAct(A.ladder, 'open'), 'ladder'); } else if (I.pressed('use')) { I.consume('use'); run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
     // על הרצפה: צעד אחורה, או 4 שניות בלי לגעת, עוזבים את הסולם לבד — אף אחד לא נתקע כאן
     A.ladIdle = inp.push || inp.climb || A.ladder.h > 0 ? 0 : (A.ladIdle || 0) + dt; if (A.ladder.h === 0 && A.ladder.mode === 'hold' && (inp.climb < 0 || A.ladIdle > 4)) { A.ladIdle = 0; run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); }
-    const r = L.ladderStep(A.ladder, inp, dt); A.ladder = r.s; effects(R, 'archive', r.out, show); s = A.ladder;
+    const r = L.ladderStep(A.ladder, inp, dt), was = A.ladder; A.ladder = r.s;
+    // למעלה: ממשיכים ללחוץ "קדימה" בקצה הסולם שנייה וחצי, או 12 שניות בלי לגעת — יורדים לבד ומשתחררים, גם בלי למצוא את E
+    if (r.s.h > 0 && r.s.mode === 'climb') { A.ladTop = inp.climb > 0 && r.s.h === was.h ? (A.ladTop || 0) + dt : 0; A.ladRest = inp.push || inp.climb ? 0 : (A.ladRest || 0) + dt; if (A.ladTop > 1.5 || A.ladRest > 12) { A.ladTop = A.ladRest = 0; run(R, L.ladderAct(A.ladder, 'release'), 'ladder'); } } effects(R, 'archive', r.out, show); s = A.ladder;
   }
   const q = L.ladderPose(s), p = pt(q.x - 0.28, q.z, q.face), st = R.st; st.x = p.x; st.z = p.z; st.y = s.h; st.yaw = p.yaw; st.speed = 0; A.ladAt = { x: p.x, z: p.z };
   if (s.mode === 'free') { A.ladAt = null; R.locked = false; hintKeys(R, null); st.y = 0; const e = pt(q.x - 0.75, q.z, '+x'); st.x = e.x; st.z = e.z; } else if (!sheetOn && !A.ladHint) { A.ladHint = true; } else if (sheetOn) A.ladHint = false;

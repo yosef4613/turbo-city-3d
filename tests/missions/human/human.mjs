@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { serve } from '../../../tools/serve.mjs';
 import { ROOT, loadWorld, makeEnv, readJson } from '../world_node.mjs';
 import { buildCourse } from '../../../src/systems/missions/routes.js';
+import { computeLayout } from '../../../src/systems/home/house8/layout.js';
 import { createRoadNet } from '../../../src/systems/missions/roadnet.js';
 
 const INPAGE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'inpage.js'), 'utf8');
@@ -46,16 +47,34 @@ export async function openGame(o = {}) {
   await page.addScriptTag({ content: INPAGE });
   await page.addScriptTag({ content: '(() => {' + fs.readFileSync(path.join(ROOT, 'src/systems/missions/roadnet.js'), 'utf8').replace(/^export /gm, '') + '\nwindow.__roadnet = createRoadNet; })();' });
   await page.evaluate((roads) => { window.__H = window.__mkH(window.__roadnet(roads)); }, world.roads);
+  // שורה בלי הקלטה מוצגת ככתובית בלבד — נרשמת גם היא (אחרת נראה כאילו שקט)
+  await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__subt = []; if (f) U.subtitle = (who, text, ...r) => { if (text) window.__subt.push({ t: T.state().tick, who: String(who || ''), text: String(text) }); return f.call(U, who, text, ...r); }; });
   const ev = (fn, a) => page.evaluate(fn, a);
   const h = { page, ev, net, world, errors, notes: [], timeline: [], quiet: !!o.quiet, shotsDir: o.shots || null, shotN: 0 };
   const log = (...a) => { if (!h.quiet) console.log(...a); };
   h.log = log;
   h.note = (t) => { h.notes.push(t); log('  !! ' + t); };
-  h.status = (full) => ev((f) => window.__H.status(f), full);
+  // הקירות של בית השחקן לפי הרמה (ההליכה ליד הבית עוקפת אותם, כמו עין אנושית)
+  const HC = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/home/house8.json'), 'utf8')); let ext0 = 0;
+  const homeBlocks = (n) => {
+    const L = computeLayout(HC, n), o = HC.origin, R = [];
+    for (const s of L.sites) R.push([s.x0, s.z0, s.x1, s.z1]);
+    const m = L.main, dx = m.x0 + m.doorX, w = m.T.palace ? 2.3 : m.T.grand ? 1.8 : 1.2; R.push([dx - w, m.z1, dx + w, m.z1 + (m.T.palace || m.T.grand ? 3.0 : 1.9)]);
+    for (const g of [L.garage.north, L.garage.south]) if (g) { R.push([g.x0, g.z0, g.x0 + 0.4, g.z1], [g.x1 - 0.4, g.z0, g.x1, g.z1]); const z = g === L.garage.north ? g.z0 : g.z1; R.push([g.x0, z - 0.2, g.x1, z + 0.2]); }
+    if (L.aqua) R.push([L.aqua.x0 - 1.2, L.aqua.z0 - 1.2, L.aqua.x1 + 1.2, L.aqua.z1 + 1.2]);
+    if (L.pad) for (const [a, b] of [[0.75, 0.75], [1, 0.37], [0.37, 1]]) R.push([L.pad.x - L.pad.r * a, L.pad.z - L.pad.r * b, L.pad.x + L.pad.r * a, L.pad.z + L.pad.r * b]);
+    if (L.fountain) R.push([L.fountain.x - L.fountain.r, L.fountain.z - L.fountain.r, L.fountain.x + L.fountain.r, L.fountain.z + L.fountain.r]);
+    return R.map((b) => [b[0] + o[0], b[1] + o[1], b[2] + o[0], b[3] + o[1]]);
+  };
+  h.status = async (full) => { const s = await ev((f) => window.__H.status(f), full); if (s.ext && s.ext !== ext0) { ext0 = s.ext; await ev((l) => window.__H.setBlocks(l), homeBlocks(ext0)); } return s; };
+  // בתוך הבית: הליכה עם מקשים; הדלת — בהליכה (או F, עד ש-walkdoor קיים), המדרגות — F
+  h.indoor = async (t, op = {}) => { const r = await ev(([x, z, op]) => window.__H.indoor(x, z, op), [t.x, t.z, op]); await h.pull(); log(`      בפנים → ${t.label || ''} (${t.x.toFixed(1)},${t.z.toFixed(1)}): ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d}`); return r; };
 
   // אירועים מאז הקריאה הקודמת → ציר הזמן (הזמן המדויק נרשם בתוך הדף, inpage.js takeEvents)
   h.pull = async () => {
     const evs = await ev(() => window.__H.takeEvents());
+    const voiced = new Set(evs.filter((e) => e.type === 'audio:voice-start').map((e) => e.p && e.p.text));
+    for (const q of await ev(() => window.__subt.splice(0))) { if (voiced.has(q.text) || h.timeline.slice(-40).some((e) => (e.type === 'subtitle' || e.type === 'audio:voice-start') && e.info.includes(q.text))) continue; h.timeline.push({ t: q.t, type: 'subtitle', info: `${q.who}: ${q.text}` }); log(`      ${mmss(q.t)} 💬 ${q.who}: ${q.text}`); }
     for (const e of evs) {
       let info = '';
       try { info = e.type === 'audio:voice-start' ? `[${e.p.lineId}] ${e.p.who}: ${e.p.text}` : JSON.stringify(e.p).slice(0, 220); } catch { /* */ }
@@ -109,7 +128,8 @@ export async function openGame(o = {}) {
     if (!op.quiet) log(`      הליכה → ${Math.round(t.x)},${Math.round(t.z)}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d} מ'${r.tries ? ', ניסיונות ' + r.tries : ''}${r.blocked ? ', חסום ×' + r.blocked : ''}`);
     return r;
   };
-  h.exitCar = async () => { await h.tap('use'); for (let k = 0; k < 12; k++) { const s = await h.status(); if (!s.vid) return true; await h.step(30); } return false; };
+  // קודם בולמים עד עצירה, כמו נהג (יציאה מרכב נוסע — הוא מתגלגל הלאה בלי אף אחד)
+  h.exitCar = async () => { for (let k = 0; k < 20; k++) { const s = await h.status(); if (!s.vid || !s.v || Math.abs(s.v.spd || 0) < 1.2) break; await h.hold('down', 12); } await h.tap('use'); for (let k = 0; k < 12; k++) { const s = await h.status(); if (!s.vid) return true; await h.step(30); } return false; };
   // הולכים אל רכב ולוחצים E
   h.enterCar = async (vid) => {
     for (let k = 0; k < 4; k++) {
@@ -154,6 +174,8 @@ export async function openGame(o = {}) {
   h.play = async (id, op = {}) => {
     let s = await h.status(true), waited = 0;
     const T0 = s.tick, tl0 = h.timeline.length;
+    if (op.running) s.avail = [{ id, title: id, x: null }]; // המשחק כבר התחיל אותה לבד (רצף, seq.mjs)
+    if (op.force && !s.avail.some((a) => a.id === id)) s.avail = [{ id, x: null }];
     while (!s.avail.some((a) => a.id === id) && waited < 60 * 200) { await h.step(120); waited += 120; s = await h.status(true); }
     const av = s.avail.find((a) => a.id === id);
     const out = { id, ok: false, fails: [], secs: 0, waited: Math.round(waited / 60), steps: [], notes: [] };
@@ -170,7 +192,7 @@ export async function openGame(o = {}) {
       if ((await h.status()).vid) await h.driveTo(av, { stopShort: 8 }); else await h.walkTo(av, { near: 10, max: 60 * 60 });
     }
     await h.shot(id + '_start');
-    await h.tap('mission');
+    if (op.running) { /* כבר רצה */ } else if (op.force) await ev(([id, from]) => { const M = window.__TC3D.api('missions'); if (!M.active() || M.active().id !== id) M.start(id, { force: true, from }); }, [id, op.from]); else await h.tap('mission');
     await h.step(10);
     s = await h.status();
     if (!s.a || s.a.id !== id) { out.why = 'G לא התחיל'; h.note(`${id}: G לא התחיל את המשימה ב-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return out; }
@@ -191,7 +213,7 @@ export async function openGame(o = {}) {
         if (!q.a) { h.note(`${id}: אחרי כישלון (${out.fails.at(-1)}) G לא מחזיר (retry=${q.retry}, prompt=${JSON.stringify(q.prompt)})`); await h.step(240); await h.tap('mission'); await h.step(30); if (!(await h.status()).a) { out.why = 'אי אפשר לנסות שוב'; break; } }
         last = ''; continue;
       }
-      if (a.id !== id) { out.why = 'פעילה אחרת ' + a.id; break; }
+      if (a.id !== id) { if (h.timeline.slice(tl0).some((e) => e.type === 'mission:completed' && e.p && e.p.id === id)) out.ok = true; else out.why = 'פעילה אחרת ' + a.id; break; } // הבאה כבר התחילה לבד (chain)
       const k = [a.stepId, a.phase || '', a.need || '', a.intro ? 'i' : ''].join('|');
       if (k !== last) {
         out.steps.push({ k, t: Math.round((s.tick - tStart) / 60), obj: a.objective });
@@ -200,7 +222,7 @@ export async function openGame(o = {}) {
         await h.step(45); await h.shot(id + '_' + k.replace(/\|+/g, '_'));
         if (op.onStep && (await op.onStep(h, s, k))) continue;
       } else same++;
-      if (same > (op.patience || (['chase', 'follow', 'race'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
+      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
       await h.act(s, a, same);
     }
     s = await h.status();
@@ -210,7 +232,7 @@ export async function openGame(o = {}) {
     out.hits = tl.filter((e) => e.type === 'vehicle:collision').length;
     // רגעים מתים: פרק זמן בלי שורה / שלב / פעולה / הודעה
     let prev = tStart; out.dead = [];
-    for (const e of [...tl.filter((x) => x.t >= tStart && /voice-start|mission:|ui:phone|toast/.test(x.type)), { t: s.tick, type: 'end', info: '' }]) { if (e.t - prev > 60 * 25) out.dead.push(`${Math.round((e.t - prev) / 60)} שנ׳ (מ-${mmss(prev - tStart)})`); prev = Math.max(prev, e.t); }
+    for (const e of [...tl.filter((x) => x.t >= tStart && /voice-start|subtitle|mission:|ui:phone|toast/.test(x.type)), { t: s.tick, type: 'end', info: '' }]) { if (e.t - prev > 60 * 25) out.dead.push(`${Math.round((e.t - prev) / 60)} שנ׳ (מ-${mmss(prev - tStart)})`); prev = Math.max(prev, e.t); }
     out.notes = h.notes.slice(notes0);
     await h.step(90); await h.shot(id + '_done');
     log(`━━ ${id}: ${out.ok ? 'הושלמה' : 'לא הושלמה — ' + out.why} · ${mmss(out.secs * 60)} · כישלונות ${out.fails.length ? out.fails.join(',') : 0} · שורות ${out.lines} · מכות ${out.hits} · רגעים מתים: ${out.dead.join(' ; ') || 'אין'}`);
@@ -256,8 +278,23 @@ export async function openGame(o = {}) {
       if (a.target && Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) > 60 && s.vid) await h.driveTo(a.target, { stopShort: 12 });
       await h.enterCar(vid); return;
     }
+    if (/^home_/.test(a.type) && a.target) {
+      const t = a.target, was = !!s.in;
+      if (t.label === 'הדלת') {
+        if (s.vid) { if (Math.hypot(t.x - s.p.x, t.z - s.p.z) > 45) await h.driveTo(t, { stopShort: 18 }); await h.exitCar(); }
+        // נכנסים ויוצאים בהליכה (core/walkdoor.js): מגיעים לדלת וממשיכים ישר דרך הסף, בלי כפתור
+        for (let k = 0; k < 3; k++) {
+          if (was) { await h.indoor({ ...t, z: t.z + 0.45 }, { near: 0.2, max: 900 }); await ev(() => window.__H.indoorPush(0, 1)); }
+          else { await h.walkTo(t, { near: 0.5, max: 1200, slow: true }); await ev(([x, z]) => window.__H.look(x, z), [t.x, t.z - 3]); await h.hold('up', 70); }
+          await h.step(40);
+          const q = await h.status(); if (!!q.in !== was || !q.a || q.a.stepId !== a.stepId) break;
+        }
+        return;
+      }
+      if (was) { await h.indoor(t, { near: t.label === 'המדרגות' ? 0.7 : 0.6 }); await h.step(10); return; }
+    }
     const obj = a.objective || '', tg = a.target, d = tg ? Math.hypot(tg.x - s.p.x, tg.z - s.p.z) : 0;
-    if (/^F — |\(F\)/.test(obj)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); await h.step(60); return; }
+    if (/^F — |\(F\)/.test(obj)) { if (/החזק|להחזיק/.test(obj) || a.type === 'install') await h.hold('action', 60 * 8); else await h.tap('action'); if (/מדרגות/.test(obj)) await h.step(110); await h.step(60); return; }
     if (/^G — /.test(obj)) { await h.tap('mission'); await h.step(60); return; }
     if (a.type === 'install') { if (tg && d > 2.5 && !s.vid) await h.walkTo(tg, { near: 1.6 }); else if (tg && s.vid && d > (tg.radius || 6)) await h.driveTo(tg, { stopShort: 5 }); else if (s.vid) await h.exitCar(); await h.hold('action', 60 * 6); return; }
     if (a.type === 'wait_time' && !tg) { await h.step(120); if (/G — /.test(obj)) await h.tap('mission'); await h.waitChange(60 * 20); return; }
@@ -267,14 +304,16 @@ export async function openGame(o = {}) {
       await h.driveTo(tg, { pts: [[run.x, run.z], [tg.x, tg.z], [tg.x + fx * 160, tg.z + fz * 160]], speed: 60, race: true, boost: true, max: 60 * 40 });
       await h.step(150); return;
     }
+    if (/^היכנס ל.*\(E\)/.test(obj) && tg) { if (s.vid) { await h.exitCar(); return; } const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), tg); if (vid) { await h.enterCar(vid); return; } }
     // היעד הוא רכב ("קח את הגרר") — הולכים ונכנסים אליו
     if (tg && (tg.radius || 10) <= 5 && a.type === 'drive_to' && d < 60) {
       const vid = await ev((t) => { const T = window.__TC3D; const id = T.api('vehicles').nearest(t.x, t.z, 5); return id && id !== T.api('player').vehicle() ? id : null; }, tg);
       if (vid) { await h.enterCar(vid); return; }
     }
     if (tg) {
-      if ((a.type === 'chase' || a.type === 'follow') && s.vid) {
-        const gap = a.type === 'follow' ? (tg.min ? Math.max(tg.min + 16, Math.min(60, (tg.max || 120) * 0.45)) : 45) : 0;
+      if ((a.type === 'chase' || a.type === 'follow' || (a.type === 'g_chase' && a.phase === 'run')) && s.vid) {
+        if (a.type === 'g_chase' && d < 32) await h.tap('horn', 12);
+        const gap = a.type === 'g_chase' ? 14 : a.type === 'follow' ? (tg.min ? Math.max(tg.min + 16, Math.min(60, (tg.max || 120) * 0.45)) : 45) : 0;
         const r = await ev((o) => window.__H.tail(o), { gap, boat: s.v.kind === 'boat', max: 60 * 15 }); await h.pull();
         log(`      ${a.type === 'follow' ? 'מעקב' : 'מרדף'}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, מרחק ${r.dmin}–${r.dmax} מ', שיא ${r.maxK} קמ"ש, מכות ${r.hits}${r.revs ? ', רוורס ×' + r.revs : ''} (${r.x},${r.z})`);
         if (r.why === 'novehicle') await h.step(60);
@@ -296,6 +335,8 @@ export async function openGame(o = {}) {
         if (d > 160) { if (await h.nearestCar()) return; }
         await h.walkTo(tg, { near: Math.min(1.5, (tg.radius || 3) * 0.6), max: 60 * 60 });
         await h.step(20);
+        // עומדים בדיוק על הסמן ושום דבר לא קרה: כמו אדם מול דלת — ממשיכים ללכת קדימה, לכל כיוון בתורו
+        if (same >= 2 && d < 1.6) { const g = (same - 2) * Math.PI / 4; await ev(([x, z]) => window.__H.look(x, z), [tg.x + Math.sin(g) * 6, tg.z - Math.cos(g) * 6]); await h.hold('up', 60); }
       }
       return;
     }

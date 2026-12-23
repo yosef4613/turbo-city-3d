@@ -90,6 +90,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     pay(price, why) { const ok = call('economy', 'spend', price, 'rooms:' + B.id + ':' + (why || '')); if (ok === false) { toast(`אין מספיק כסף — ₪${price}`, 'coin'); return false; } return true; },
     earn(sum, why) { call('economy', 'add', sum, 'rooms:' + B.id + ':' + (why || '')); },
     /** תפריט: options = [{label, run}] */
+    /** סוגר דף פתוח (civic_build.js · sheet) ומחזיר את השליטה; false — לא היה דף */
+    closeSheet() { if (!R._sheet) return false; R._sheet.close(); return true; },
     menu(title, options) { S.menu = { id: 'rooms:' + B.id + ':' + ++menuN, title, options }; call('ui', 'choice', S.menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); },
     /** משפט של דמות (כתובית קצרה) + תנועת דיבור */
     say(P, text, sec = 3.6) { if (typeof P === 'string') P = people.get(P); if (P) { P.anim.talk(true); P.talkT = sec; P.faceT = { x: st.x, z: st.z }; } toast((P && P.d.name ? P.d.name + ': ' : '') + text, 'talk', sec * 1000); },
@@ -198,7 +200,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     S.vx = camL.x; S.vz = camL.z; S.visT = S.t; const ch = st.si !== S.vsi; S.vsi = st.si;
     S.vis.clear(); sight(st.si, st.x, st.z, S.room, S.vis); const cr = walker.roomAt(camL.x, camL.z, st.si); if (cr) sight(st.si, camL.x, camL.z, cr.id, S.vis);
     // ליד מדרגות או חלל כפול — גם הקומה המחוברת
-    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) linked.add(q.link); } void rr;
+    const linked = new Set(); const rr = r || (S.room && plan.roomOf.get(S.room)); for (const id of S.vis) { const q = plan.roomOf.get(id); if (q && q.link) for (const l of [].concat(q.link)) linked.add(l); } void rr;
     for (const Q of ST) {
       if (Q.S.i === st.si) { Q.g.visible = true; Q.b.main.show(S.vis); for (const p of Q.props) { const h = p.hidden || p.me.hidden; p.me.visible = !h && (S.vis.has(p.p.room) || p.me === S.carry || p.always || p.me.always); } }
       else { const v = new Set(); for (const id of linked) { const q = plan.roomOf.get(id); if (q && q.storey === Q.S) { v.add(id); } } Q.g.visible = v.size > 0; if (v.size) { Q.b.main.show(v); for (const p of Q.props) p.me.visible = v.has(p.p.room); } }
@@ -217,6 +219,8 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     if (S.mode === 'fade') { const f = S.fade; f.t += dt; if (f.mid && f.t > 0.28) { const g = f.mid; f.mid = null; g(); visibility(true); } if (f.t > 0.65 && veil) veil.style.opacity = '0'; if (f.t > 0.8) S.mode = 'walk'; return; }
     if (S.cut) { S.cut.t += dt; hint(null); if (S.cut.t >= S.cut.sec) { const d = S.cut.done; S.cut = null; if (d) d(R); } return; }
     if (S.hold) { const h = S.hold; h.t += dt; const k = Math.min(1, h.t / h.sec); hint({ keys: [], text: h.text, sub: '▰'.repeat(Math.round(k * 10)) + '▱'.repeat(10 - Math.round(k * 10)) }); if (k >= 1) { S.hold = null; hint(null); if (h.done) h.done(R); } return; }
+    // תפריט שהחלון שלו נעלם בלי אירוע (הוחלף בחלון אחר לפני שהוצג) — לא משאיר את יוסף נעול; ממשק המשחק סוגר לבד אחרי 20 שנ'
+    if (S.menu && (S.menu.age = (S.menu.age || 0) + dt) > 23) S.menu = null;
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
     walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
@@ -288,6 +292,6 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
 // כנף דלת: ציר ב-x=0, הכנף לכיוון ‎+x, מידה 1×1 (ננעצת לפי רוחב וגובה), עם ידית וחלון קטן
 function makeLeaf() {
   const g = new RoomGeo(400); g.room('*'); g.at(0, 0, 0, 0); const w = m('veneer', '#ffffff', { gloss: 0.2 }), k = m('metal', '#dfe4e8', { gloss: 0.9 }), d = m('flat', '#5a646c');
-  g.box(0.5, 0, 0, 1, 1, 0.045, w, { ao: 0.92 }); for (const s of [-1, 1]) { g.box(0.89, 0.46, s * 0.05, 0.12, 0.012, 0.02, k, { bottom: true }); g.box(0.93, 0.44, s * 0.03, 0.04, 0.05, 0.012, k); g.box(0.5, 0.03, s * 0.024, 0.9, 0.09, 0.004, d); } g.box(0.72, 0.62, 0, 0.16, 0.24, 0.052, m('flat', '#cfe3ea', { gloss: 0.8 }));
+  g.box(0.5, 0, 0, 1, 1, 0.045, w, { ao: 0.92 }); for (const s of [-1, 1]) { g.box(0.94, 0.4, s * 0.052, 0.022, 0.13, 0.016, k, { bottom: true }); for (const y of [0.415, 0.505]) g.box(0.94, y, s * 0.034, 0.014, 0.008, 0.03, k); /* ידית משיכה אנכית — בלי מוט רוחבי */ g.box(0.5, 0.03, s * 0.024, 0.9, 0.09, 0.004, d); } g.box(0.72, 0.62, 0, 0.16, 0.24, 0.052, m('flat', '#cfe3ea', { gloss: 0.8 }));
   return g.build().geo;
 }

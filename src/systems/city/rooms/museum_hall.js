@@ -1,6 +1,7 @@
 // מוזיאון המדע — האולם העגול: קיר תוף, פס חלונות, כיפת זכוכית עם צלעות, רצפה עם טבעות, מבואה, ריהוט, ואור אפוי משלו.
 // הערכה יודעת חדר מלבני; כאן ציירנו עיגול בתוך חדר 57×58.5 בלי קירות (noWall), ורשמנו התנגשות לאורך התוף. צירי הערכה: פנימה = ‎-z.
-import { m, KIND } from './kit_mat.js';
+import { KIND } from './kit_mat.js';
+import { m } from './civic_mat.js';
 import * as D from './museum_data.js';
 import * as Art from './museum_art.js';
 import { EXHIBITS, SIGNS } from './museum_text.js';

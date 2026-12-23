@@ -3,7 +3,7 @@
 // הצירים: בתוכניות פנימה = ‎+z ו-‎+x בצד שמאל של הנכנס. בערכה פנימה = ‎-z ו-‎+x בצד ימין. זה סיבוב של 180 מעלות: (x, z) → (‎-x, ‎-z).
 // הכיוון: בתוכניות ry=0 פונה פנימה ו-π/2 אל ‎+x; בערכה yaw=0 פנימה ו-π/2 אל ‎+x שלה → yaw = ‎-ry.
 // הקירות: בתוכניות יש 0.4 מ' בין חדרים; בערכה חדרים צמודים חולקים קו → הצלעות נפגשות באמצע, והחזית ב-z=0.
-import { m } from './kit_mat.js';
+import { m } from './civic_mat.js';
 
 const FACE_RY = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 };
 export const ryOf = (o) => (typeof o === 'number' ? o : typeof o === 'string' ? FACE_RY[o] : Number.isFinite(o?.ry) ? o.ry : FACE_RY[o?.face] ?? 0);
