@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 
 export const G = 9.81;
+const FLAT_MU = 0.38, FLAT_V = 0.55; // צמיגים מפונצ'רים: כמה אחיזה הולכת לאיבוד, ואיזה חלק מהמהירות המרבית נשאר
 const RHO = 1.2;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -187,7 +188,7 @@ function controlsFor(v, dt) {
     // (בלי לגרד מעבר לשיא). חד במהירות נמוכה (עד maxSteer), יציב במהירות גבוהה; גלגל ההגה מסתובב מהר באיטי ולאט יותר במהיר.
     // נהגים אוטומטיים (traffic/police/missions, ותסריט הבדיקה של המשטרה שנוהג ברכב של השחקן) מחשבים את זווית ההגה לפי
     // העקומה הקבועה שלמטה — ולכן היא נשארת להם בדיוק כמו שהייתה.
-    lim = clamp(s.wbG / Math.max(1, spd * spd) + s.steerSlack, s.steerMin, s.maxSteer);
+    lim = clamp((s.wbG * (1 - FLAT_MU * v.flat)) / Math.max(1, spd * spd) + s.steerSlack, s.steerMin, s.maxSteer);
     if (v.hbT > 0 || v.driftT > 0) lim = Math.max(lim, Math.min(s.maxSteer, 0.32));
     const tf = s.steerT0 + (s.steerT1 - s.steerT0) * clamp((spd - 4) / 26, 0, 1);
     rIn = lim / tf; rOut = lim / (tf * 0.55);
@@ -294,7 +295,8 @@ export function stepFull(v, dt, E) {
   const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY, v._gi || (v._gi = {}));
   v.gnd = g0;
   _n.set(g0.nx, g0.ny, g0.nz);
-  const mu0 = s.mu * g0.mu;
+  // צמיגים מפונצ'רים (setFlat): פחות אחיזה, ומעל FLAT_V מהמהירות המרבית אין יותר דחיפה (גם לא בניטרו)
+  const flat = v.flat, mu0 = s.mu * g0.mu * (1 - FLAT_MU * flat);
   // מנוע: כוח ההנעה הכולל לגלגלים המונעים
   const fwdV = v.speed;
   const R = gearbox(v, ctl.thr, dt, fwdV);
@@ -310,11 +312,13 @@ export function stepFull(v, dt, E) {
     // רוורס: תאוצה עד ~3.2 מ"ש², ונחלשת בהדרגה עד המהירות המרבית לאחור (בלי "קיר" פתאומי)
     if (v.gear < 0) Fdrive = -Math.min(Fdrive, s.m * 3.2) * clamp((s.revMax - Math.max(0, -fwdV)) / 2, 0, 1);
   }
+  const flatK = flat > 0 ? clamp(1 - (v.speed - s.vmax * (1 - (1 - FLAT_V) * flat)) / 3, 0, 1) : 1;
+  if (v.gear > 0) Fdrive *= flatK;
   // ניטרו
   const nitroOn = ctl.boost && v.nitro > 0.01 && v.dir > 0 && !v.destroyed && !v.waterKill && (ctl.thr > 0.2 || true);
   // ניטרו: דחיפה ישירה בגוף (לא דרך הצמיגים — בלי סחרור וענן עשן)
   let Fnitro = 0;
-  if (nitroOn) { Fnitro = s.nitroP / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
+  if (nitroOn) { Fnitro = (flatK * s.nitroP) / Math.max(8, Math.abs(fwdV)); v.nitro = Math.max(0, v.nitro - dt * 0.26); }
   else v.nitro = Math.min(s.nitroCap, v.nitro + dt * (0.035 + (Math.abs(v.beta) > 0.2 && Math.abs(fwdV) > 10 ? 0.12 : 0)));
   if (nitroOn !== v.nitroOn) { v.nitroOn = nitroOn; E.emit('vehicle:nitro', { vid: v.id, on: nitroOn }); }
   v.load = clamp(ctl.thr, 0, 1);

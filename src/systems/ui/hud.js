@@ -422,6 +422,12 @@ export function createHud(U) {
       for (let i = 0; i < nCops; i++) {
         const dx = (cops[i].x - S.x) * S.scale, dz = (cops[i].z - S.z) * S.scale;
         const d = Math.hypot(dx, dz), edge = d > R - 8, k = edge ? (R - 8) / d : 1;
+        if (cops[i].spikes) { // דוקרנים (★5): משולש אזהרה
+          if (edge) continue;
+          const sx = c + dx * cr - dz * sr, sy = c + dx * sr + dz * cr;
+          g.fillStyle = tok['tc-warn']; g.beginPath(); g.moveTo(sx, sy - 7); g.lineTo(sx + 6.5, sy + 5); g.lineTo(sx - 6.5, sy + 5); g.closePath(); g.fill(); g.stroke();
+          continue;
+        }
         g.fillStyle = (i & 1) === (blink ? 1 : 0) ? tok['tc-red'] : tok['ui-police-blue'];
         g.beginPath(); g.arc(c + (dx * cr - dz * sr) * k, c + (dx * sr + dz * cr) * k, edge ? 3.5 : 5, 0, Math.PI * 2); g.fill(); g.stroke();
       }

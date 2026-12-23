@@ -62,7 +62,7 @@ export function createCars(S) {
     if (env.wanted > 0) {
       let n = 0;
       for (const v of list) {
-        if (n >= 2 || (v.type !== 'police' && v.type !== 'police_car')) continue;
+        if (n >= 2 || (v.type !== 'police' && v.type !== 'police_car' && !(v.type === 'motorboat' && v.driver === 'ai'))) continue;
         const dx = v.x - L.x, dz = v.z - L.z; if (dx * dx + dz * dz > 320 * 320) continue;
         S.loop('siren:' + v.id, 'siren', { v: 1 }, { pos: { x: v.x, y: (v.y || 0) + 1.6, z: v.z }, ref: 18, max: 320, prio: 3 }); n++;
       }

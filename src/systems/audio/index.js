@@ -297,6 +297,7 @@ export default function create() {
     on('activity:stunt', () => { ui('stunt', { v: 0.8 }, 4); news('stunt', false); });
     on('police:wanted', (e) => { wanted = +e.level || 0; if (e.level > (e.prev || 0)) ui('wantedUp', { v: 0.8 }, 5); if (e.level >= 2 && (e.prev || 0) < 2) news('police_chase', true); });
     on('police:escaped', () => { wanted = 0; ui('wantedClear', { v: 0.8 }, 5); news('police_lost', true); });
+    on('police:spikes-hit', () => ui('crashLight', { v: 0.9 }, 5));
     on('police:busted', () => { wanted = 0; ui('busted', { v: 0.9 }, 5); });
     on('weather:changed', (e) => {
       const prev = weather; weather = e.kind || 'clear';

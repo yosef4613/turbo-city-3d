@@ -7,6 +7,8 @@ import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js
 import { createRoadNet } from './graph.js';
 import { lineClear } from './sight.js';
 import { planRoute, newPilot, followPath, steerTo } from './driver.js';
+import { createSpikes } from './spikes.js';
+import { createBoats } from './boats.js';
 import { createPoliceFx } from './fx.js';
 import { createScenario } from './scenario.js';
 
@@ -29,6 +31,10 @@ export default function create() {
   let net = null;
   let fx = null;
   let scenario = null;
+  let boatSeenVid;
+  let spikes = null; // הדוקרנים של ★5 (spikes.js)
+  let boats = null; // סירות המשטרה (boats.js)
+  let boatVid = null, boatLen = 0, lastBoatT = -99; // השחקן בסירה: הסירה שלו (null — לא בסירה), אורכה, ומתי נוצרה סירת משטרה
   let rngSpawn = null, rngSearch = null;
 
   // ---- מצב
@@ -43,6 +49,7 @@ export default function create() {
   let disabledControl = false;
   let lastBustWarn = -99;
   let needFirst = false;
+  let lastTouchT = -99; // מתי ניידת נגעה בשחקן לאחרונה
   let chaseT = -99; // מתי עלה הכוכב הראשון — אין מעצר לפני bust.minAfter שנ' (יש זמן להבין ולהגיב)
   let groundT = 0, heliBackT = -99; // מתי ניידת ראתה את השחקן לאחרונה · עד מתי המסוק מתדלק
   let lastSpawnT = -99, lastRbT = -99, lastSpottedT = -99;
@@ -92,6 +99,7 @@ export default function create() {
     o.x = p.x; o.y = p.y || 0; o.z = p.z; o.heading = p.heading || 0; o.speed = p.speed || 0; o.kmh = p.kmh || 0;
     return o;
   }
+  const _tm = {};
   const _cars = [], _carPool = [], _vl = [];
   const _ul = []; // צילום של רשימת הניידות (במקום [...units.values()] בכל צעד)
   const unitsNow = () => { _ul.length = 0; for (const u of units.values()) _ul.push(u); return _ul; };
@@ -232,17 +240,19 @@ export default function create() {
     }
   }
 
-  function spawnAt(x, z, heading, role) {
-    const vid = V().spawn(vtype, { x, z, heading }, { driver: 'ai', livery: 'police' });
+  function spawnAt(x, z, heading, role, boat = false) {
+    const type = boat ? C.boat.type : vtype;
+    const vid = V().spawn(type, { x, z, heading }, boat ? { driver: 'ai', livery: 'police', color: C.boat.color } : { driver: 'ai', livery: 'police' });
     if (!vid) return null;
-    const spec = V().spec(vtype) || { len: 4.9, w: 1.9, h: 1.5, vmax: 50 };
+    if (boat) V().setUpgrades(vid, { engine: 3 });
+    const spec = V().spec(type) || { len: 4.9, w: 1.9, h: 1.5, vmax: 50 };
     const v = V().get(vid) || { x, y: 0, z, heading };
     const u = {
-      vid, role, pilot: newPilot(), spec,
+      vid, role, boat, pilot: newPilot(), spec,
       sees: false, seeT: -99, siren: role !== 'patrol' && level > 0, born: t, seq: spawnSeq++,
       phase: (spawnSeq * 0.37) % 1, lat: ((spawnSeq % 3) - 1) * 2.4,
       prev: { x: v.x, y: v.y || 0, z: v.z, h: v.heading }, cur: { x: v.x, y: v.y || 0, z: v.z, h: v.heading },
-      goal: null, searchPt: null, best: Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
+      goal: null, searchPt: null, best: boat ? { x: v.x, z: v.z } : Infinity, progT: t, roadSpd: 14, leaveT: 0, rb: null, hitT: -99,
     };
     units.set(vid, u);
     V().setSiren(vid, u.siren);
@@ -316,7 +326,7 @@ export default function create() {
   }
 
   function assignRoles() {
-    const list = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol').sort((a, b) => a.seq - b.seq);
+    const list = [...units.values()].filter((u) => !u.boat).filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol').sort((a, b) => a.seq - b.seq);
     const nInt = lv('interceptors');
     let i = 0;
     for (const u of list) {
@@ -328,8 +338,8 @@ export default function create() {
   }
 
   function manageUnits(P) {
-    const want = !enabled ? 0 : level > 0 ? (t < graceUntil ? 0 : lv('chasers')) : t >= C.patrol.delay ? C.patrol.count : 0;
-    const active = [...units.values()].filter((u) => u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol');
+    const want = !enabled ? 0 : level > 0 ? (t < graceUntil ? 0 : boatVid ? Math.min(C.boat.land, lv('chasers')) : lv('chasers')) : t >= C.patrol.delay ? C.patrol.count : 0;
+    const active = [...units.values()].filter((u) => !u.boat && (u.role === 'chase' || u.role === 'intercept' || u.role === 'patrol'));
     const blocks = [...units.values()].filter((u) => u.role === 'block');
     // עודפים — הרחוקים עוזבים
     if (active.length > want) {
@@ -358,8 +368,9 @@ export default function create() {
         if (s) relocate(u, s);
       }
     }
+    manageBoats(P);
     // מחסומים ב-4+
-    if (enabled && level > 0 && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
+    if (enabled && level > 0 && !boatVid && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
       // לא הצליח (הכול בטווח הראייה / אין דרך ישרה) — מנסים שוב בעוד 3 שנ׳
       lastRbT = placeRoadblock(P) ? t : t - C.roadblock.every + 3;
     }
@@ -382,19 +393,35 @@ export default function create() {
     }
   }
 
-  // מחסום: שתי ניידות לרוחב הכביש, לפני השחקן לאורך הדרך שבה הוא נוסע (ממשיכים בכל צומת ביציאה הכי ישרה),
-  // בנקודה הראשונה בטווח שהשחקן לא רואה, לפחות 25 מ' מצומת. מחזיר true אם הוצב.
-  function placeRoadblock(P) {
-    if (!net) return false;
+  // סירות משטרה: מ-★2, כשהשחקן בסירה — הראשונה באה מלפנים (או מאחורי עיקול), השנייה מאחור. יורדים ליבשה — הן עוזבות
+  const otherNear = (x, z) => { for (const u of units.values()) if (Math.hypot(u.cur.x - x, u.cur.z - z) < C.spawn.gap) return true; return false; };
+  function manageBoats(P) {
+    const want = enabled && boatVid && t >= graceUntil ? lv('boats') : 0;
+    let n = 0, ints = 0;
+    for (const u of units.values()) if (u.boat && u.role !== 'leave') { n++; if (n > want) leave(u); else if (u.role === 'intercept') ints++; }
+    if (n >= want || units.size >= C.maxUnits || t - lastBoatT < (n ? C.boat.every : C.boat.first)) return;
+    const opt = { ahead: !ints, rng: rngSpawn, sees: playerSees, gap: otherNear };
+    const s = boats.findSpawn(P, opt) || boats.findSpawn(P, { ...opt, ahead: !opt.ahead });
+    lastBoatT = s ? t : t - C.boat.every + 2; // אין מקום — מנסים שוב בעוד 2 שנ'
+    if (!s) return;
+    const u = spawnAt(s.x, s.z, s.heading, ints ? 'chase' : 'intercept', true);
+    if (u) counts.boats = (counts.boats || 0) + 1;
+    if (u && ctx.test) spawnLog.push({ t: r1(t), vid: u.vid, role: 'boat', d: Math.round(s.d), seen: playerSees(P, s.x, s.z) });
+  }
+
+  // נקודה על הכביש לפני השחקן, לאורך הדרך שבה הוא נוסע (ממשיכים בכל צומת ביציאה הכי ישרה): הראשונה בטווח ahead (מטרים)
+  // שהשחקן לא רואה, לפחות 25 מ' מצומת. מחזיר {x, z, h — כיוון הנסיעה, W — רוחב הכביש} או null. (מחסום, דוקרנים)
+  function findAhead(P, ahead) {
+    if (!net) return null;
     const r = net.nearestRoad(P.x, P.z, 40);
-    if (!r) return false;
+    if (!r) return null;
     const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
     const na = net.nodes.get(r.edge.a), nb = net.nodes.get(r.edge.b);
     const fwdB = (nb.x - P.x) * fx + (nb.z - P.z) * fz >= (na.x - P.x) * fx + (na.z - P.z) * fz;
     let node = fwdB ? nb : na, from = fwdB ? na.id : nb.id;
     let acc = Math.hypot(node.x - P.x, node.z - P.z);
     let dirH = P.heading;
-    const [a0, a1] = C.roadblock.ahead;
+    const [a0, a1] = ahead;
     for (let hop = 0; hop < 14 && acc < a1; hop++) {
       let best = null, bd = -2;
       for (const l of node.links) {
@@ -404,7 +431,7 @@ export default function create() {
         const dd = Math.cos(wrapAngle(headingOf(q[0] - node.x, q[1] - node.z) - dirH));
         if (dd > bd) { bd = dd; best = { l, lp }; }
       }
-      if (!best || bd < 0.3) { counts.rbFail = (counts.rbFail || 0) + 1; return false; }
+      if (!best || bd < 0.3) { counts.rbFail = (counts.rbFail || 0) + 1; return null; }
       const { l, lp } = best;
       // נקודות לאורך הקטע, כל 20 מ', לפחות 25 מ' מהצמתים
       let s0 = 0;
@@ -416,24 +443,7 @@ export default function create() {
           const k = (d - s0) / L;
           const x = lerp(lp[i - 1][0], lp[i][0], k), z = lerp(lp[i - 1][1], lp[i][1], k);
           if (playerSees(P, x, z)) { counts.rbSeen = (counts.rbSeen || 0) + 1; continue; } // הוגנות: לא מול העיניים
-          const h = headingOf(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1]);
-          const rx = Math.cos(h), rz = Math.sin(h);
-          // שתי ניידות באלכסון, מדורגות לאורך הכביש: חוסמות את רוב הרוחב אבל משאירות מעבר צר ליד המדרכה
-          // (אפשר לברוח — לאט ובדיוק — במקום להתרסק ולהיהרס). הצד של המעבר מתחלף בין מחסומים.
-          const W = l.edge.width || 10;
-          const gapSide = (counts.rb = (counts.rb || 0) + 1) % 2 ? 1 : -1;
-          // בקואורדינטה u (לרוחב, לכיוון המעבר): ניידת אחת ב-u≈−3.4, השנייה ב-u≈−0.8 (7 מ' אחריה) → מעבר ב-u∈[1.8, W/2]
-          const gu = (1.8 + W / 2) / 2;
-          const rb = { x, z, h, id: 'rb' + tick, gapSide, gx: x + rx * gapSide * gu, gz: z + rz * gapSide * gu };
-          const fh = Math.sin(h), fzh = -Math.cos(h);
-          const lanes = [[-gapSide, Math.min(W * 0.32, 3.4), 0], [-gapSide, 0.8, 7]];
-          for (const [side, off, back] of lanes) {
-            const px = x + rx * side * off - fh * back, pz = z + rz * side * off - fzh * back;
-            const u = spawnAt(px, pz, wrapAngle(h + side * (Math.PI / 2 - 0.5)), 'block');
-            if (u) { u.rb = rb; u.siren = true; V().setSiren(u.vid, true); }
-          }
-          if (ctx.test) spawnLog.push({ t: r1(t), role: 'block', d: Math.round(Math.hypot(x - P.x, z - P.z)), seen: false });
-          return true;
+          return { x, z, h: headingOf(lp[i][0] - lp[i - 1][0], lp[i][1] - lp[i - 1][1]), W: l.edge.width || 10 };
         }
         s0 += L;
       }
@@ -442,8 +452,33 @@ export default function create() {
       dirH = headingOf(lp[lp.length - 1][0] - lp[lp.length - 2][0], lp[lp.length - 1][1] - lp[lp.length - 2][1]);
       node = net.nodes.get(l.to);
     }
-    return false;
+    return null;
   }
+
+  // מחסום: שתי ניידות באלכסון, מדורגות לאורך הכביש: חוסמות את רוב הרוחב אבל משאירות מעבר צר ליד המדרכה
+  // (אפשר לברוח — לאט ובדיוק — במקום להתרסק ולהיהרס). הצד של המעבר מתחלף בין מחסומים. מחזיר true אם הוצב.
+  function placeRoadblock(P) {
+    const s = findAhead(P, C.roadblock.ahead);
+    if (!s) return false;
+    const { x, z, h, W } = s;
+    const st = spikes.current();
+    if (st && Math.hypot(st.x - x, st.z - z) < C.spikes.apart) return false;
+    const rx = Math.cos(h), rz = Math.sin(h);
+    const gapSide = (counts.rb = (counts.rb || 0) + 1) % 2 ? 1 : -1;
+    // בקואורדינטה u (לרוחב, לכיוון המעבר): ניידת אחת ב-u≈−3.4, השנייה ב-u≈−0.8 (7 מ' אחריה) → מעבר ב-u∈[1.8, W/2]
+    const gu = (1.8 + W / 2) / 2;
+    const rb = { x, z, h, id: 'rb' + tick, gapSide, gx: x + rx * gapSide * gu, gz: z + rz * gapSide * gu };
+    const fh = Math.sin(h), fzh = -Math.cos(h);
+    const lanes = [[-gapSide, Math.min(W * 0.32, 3.4), 0], [-gapSide, 0.8, 7]];
+    for (const [side, off, back] of lanes) {
+      const px = x + rx * side * off - fh * back, pz = z + rz * side * off - fzh * back;
+      const u = spawnAt(px, pz, wrapAngle(h + side * (Math.PI / 2 - 0.5)), 'block');
+      if (u) { u.rb = rb; u.siren = true; V().setSiren(u.vid, true); }
+    }
+    if (ctx.test) spawnLog.push({ t: r1(t), role: 'block', d: Math.round(Math.hypot(x - P.x, z - P.z)), seen: false });
+    return true;
+  }
+  const nearBlock = (x, z) => { for (const u of units.values()) if (u.role === 'block' && Math.hypot(u.cur.x - x, u.cur.z - z) < C.spikes.apart) return true; return false; };
 
   const dist = (u, P) => Math.hypot(u.cur.x - P.x, u.cur.z - P.z);
 
@@ -511,7 +546,8 @@ export default function create() {
         // PIT: רק מאחור־מהצד, באותו כיוון נסיעה, ולא מיד אחרי מגע
         const behind = (u.cur.x - P.x) * fx + (u.cur.z - P.z) * fz < 1;
         // ניסיון PIT אחד נמשך עד ~2.5 שנ׳ — אחר כך נסוגים (לא "דבוקים לפגוש" כל הזמן)
-        const pitOk = lv('pit') && d < 22 && Math.abs(sp) > 8 && behind && Math.cos(u.cur.h - P.heading) > 0.8 && !(t < (u.backT || 0));
+        // הוגנות: אחרי שניידת כלשהי נגעה בשחקן — אין PIT מאף אחת כמה שניות (זמן ליישר את הרכב; קודם השנייה דחפה מיד)
+        const pitOk = lv('pit') && t - lastTouchT > (C.drive.pitEvery ?? 7) && d < 22 && Math.abs(sp) > 8 && behind && Math.cos(u.cur.h - P.heading) > 0.8 && !(t < (u.backT || 0));
         if (pitOk && u.pitT == null) u.pitT = t;
         if (!pitOk && d > 26) u.pitT = null;
         if (pitOk && t - u.pitT > (C.drive.pitTime ?? 2.5)) { u.backT = t + (C.drive.backoff ?? 3); u.pitT = null; }
@@ -605,6 +641,7 @@ export default function create() {
       V().setControls(u.vid, v.speed > 0.8 ? { brake: 1 } : { handbrake: 1 });
       return;
     }
+    if (u.boat) { driveBoat(u, v, P, dt); return; }
     const g = goalFor(u, P);
     // היעד במים (סירה): לא נוסעים אליו ישר — רק בכבישים, ועוצרים בנקודה הקרובה בחוף
     const wet = A('world').isWater(g.x, g.z) && !A('city').onRoad(g.x, g.z);
@@ -673,9 +710,10 @@ export default function create() {
     }
     const c = steerTo(u.pilot, v, {
       tx, tz, vT, dt, cap, wb: u.spec.wb || 2.9, corner: C.drive.corner, boostOk: chasing && level >= 3 && d > C.drive.catchUp,
-      avoid: av, stuckTime: C.drive.stuckTime, reverseTime: C.drive.reverseTime,
+      avoid: av, stuckTime: C.drive.stuckTime, reverseDist: C.drive.reverseDist,
     });
     V().setControls(u.vid, c);
+    if (ctx.test) u.dbg = [g.direct ? 'D' : 'P', g.block ? 'B' : '', 'd' + Math.round(d), 'vT' + r1(vT), 'cap' + (cap == null ? '-' : r1(cap)), 'thr' + r1(c.throttle), 'br' + r1(c.brake), 'st' + r1(c.steer), c.reverse ? 'REV' : '', c.handbrake ? 'HB' : '', 'tgt' + r1(tx - v.x) + ',' + r1(tz - v.z), av ? 'av' + r1(av.brake) + ',' + r1(av.steer) : ''].join(' ');
 
     // התקדמות אל היעד; תקועה הרבה זמן ואף אחד לא רואה — מעבירים (רק כשהשחקן לא רואה)
     const gd = Math.hypot(g.x - v.x, g.z - v.z);
@@ -691,6 +729,16 @@ export default function create() {
         relocate(u, s);
       }
     }
+  }
+
+  const _bo = { P: null, plen: 6, others: _ul, tick: 0, dt: 0, t: 0 };
+  function driveBoat(u, v, P, dt) {
+    const g = boats.goal(u, P, informed(), search, lastSeen, rngSearch, t);
+    _bo.P = P; _bo.plen = boatLen || 5; _bo.tick = tick; _bo.dt = dt; _bo.t = t;
+    V().setControls(u.vid, boats.drive(u, v, g, _bo));
+    // לא התקדמה (אי, רציף) או נשארה הרחק מאחור, ולא רואים אותה — יורדת, ובמקומה תבוא אחרת
+    if (Math.hypot(v.x - u.best.x, v.z - u.best.z) > 15 || dist(u, P) < 40) { u.best.x = v.x; u.best.z = v.z; u.progT = t; }
+    if (u.role !== 'leave' && t - u.progT > C.drive.relocateAfter && !playerSees(P, v.x, v.z)) despawn(u);
   }
 
   // ---- המסוק
@@ -822,6 +870,7 @@ export default function create() {
       if (A('player').controlEnabled()) { A('player').setControlEnabled(false); disabledControl = true; }
     }
     if (heli) heli = null;
+    spikes.clear();
   }
 
   const inBoat = (P) => { const v = P.vid && V().get(P.vid); const sp = v && V().spec(v.type); return !!(sp && sp.kind === 'boat'); };
@@ -926,6 +975,7 @@ export default function create() {
       const u = units.get(other);
       // אחרי מגע — הניידת נסוגה מעט (בלי PIT) כמה שניות: מרדף לחוץ, לא מכונת ריסוק
       u.backT = t + (C.drive.backoff ?? 3);
+      lastTouchT = t;
       if (!cooled('hp:' + other, C.offenses.cooldown + 0.5)) return;
       u.hitT = t;
       u.sees = true; u.seeT = t;
@@ -1049,9 +1099,11 @@ export default function create() {
       let n = 0;
       if (level > 0) for (const u of units.values()) {
         if (u.role === 'leave') continue;
-        const b = out[n] || (out[n] = { x: 0, z: 0, sees: false });
-        b.x = u.cur.x; b.z = u.cur.z; b.sees = u.sees; n++;
+        const b = out[n] || (out[n] = { x: 0, z: 0, sees: false, spikes: false });
+        b.x = u.cur.x; b.z = u.cur.z; b.sees = u.sees; b.spikes = false; n++;
       }
+      const st = spikes && spikes.current();
+      if (st && level > 0) { const b = out[n] || (out[n] = { x: 0, z: 0, sees: false, spikes: false }); b.x = st.x; b.z = st.z; b.sees = false; b.spikes = true; n++; }
       return n;
     },
     searchArea: () => (level > 0 && search && !seen ? { x: r1(search.x), z: r1(search.z), radius: Math.round(search.r) } : null),
@@ -1070,6 +1122,8 @@ export default function create() {
       rngSearch = ctx.rng('search');
       const rg = A('city').roadGraph();
       net = createRoadNet(rg);
+      spikes = createSpikes({ cfg: C.spikes, A, playerSees, findAhead, emit });
+      boats = createBoats({ cfg: C.boat, A });
       for (const n of (rg && rg.nodes) || []) if (n.signal) signalNodes.push({ id: String(n.id), raw: n.id, x: n.x, z: n.z });
       vtype = pickType();
       lightsOn = nightK() > 0.3;
@@ -1104,7 +1158,7 @@ export default function create() {
         const on = nightK() > 0.3;
         if (on !== lightsOn) { lightsOn = on; for (const u of units.values()) V().setLights(u.vid, on); }
       });
-      if (ctx.test && ctx.params.get('test') === 'police') scenario = createScenario({ ctx, api, net, units, heliState: () => !!heli });
+      if (ctx.test && ctx.params.get('test') === 'police') scenario = createScenario({ ctx, api, net, units, heliState: () => !!heli, strip: () => spikes.current() });
     },
     update(dt) {
       const t0 = scenario ? performance.now() : 0;
@@ -1122,6 +1176,7 @@ export default function create() {
         if (t >= release.t) finishRelease();
         return;
       }
+      if (P.vid !== boatSeenVid) { boatSeenVid = P.vid; boatVid = inBoat(P) ? P.vid : null; boatLen = boatVid ? V().spec(V().get(boatVid).type).len : 0; }
       // מיקום הניידות (אחרי הצעד של vehicles) — לתוך אובייקט קבוע של כל ניידת (vehicles.getInto)
       const Vu = V();
       for (const u of unitsNow()) {
@@ -1200,6 +1255,7 @@ export default function create() {
       if (tick % CHECK === 3) continuousOffenses(P);
       const pf1 = scenario ? performance.now() : 0;
       if (tick % 15 === 0) manageUnits(P);
+      spikes.update(P, t, tick, level >= 5 && enabled && !softNow() && t - (lastSeen ? lastSeen.t : -99) < 2, nearBlock);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
@@ -1225,14 +1281,17 @@ export default function create() {
             if (du < C.bust.radius && su < 9) { near = true; break; }
             // השחקן עומד (תקוע / הרכב הרוס) והניידת לא מצליחה להגיע צמוד (קיר, מדרכה) אבל רואה אותו מקרוב:
             // השוטרים יוצאים ברגל — מעצר מטווח קצר
-            u.reachT = u.role !== 'block' && u.sees && du < (C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
+            u.reachT = u.role !== 'block' && u.sees && du < (u.boat ? C.boat.reach : C.bust.reach ?? 30) && su < 2 ? (u.reachT || 0) + dt : 0;
             if (u.reachT > (C.bust.reachTime ?? 3)) { near = true; break; }
           }
         }
         // ברגל, רץ וניידת צמודה אליו: המעצר מתקדם לאט (כ-8 שנ'). קודם מי שרץ על הכביש לא נעצר ולא ברח — ניידת נסעה אחריו לנצח
         let trail = false;
         if (!near && P.mode === 'foot' && seen) for (const u of units.values()) if (u.role !== 'leave' && u.sees && dist(u, P) < C.bust.radius) { trail = true; break; }
-        bust = near ? bust + dt : trail ? bust + dt * C.bust.trail : Math.max(0, bust - dt * 2);
+        // מי שנאבק לצאת (גז / רוורס) — המעצר מתקדם לאט: רגע אחרי התנגשות יש זמן לסגת ולברוח; מי שוויתר נעצר כרגיל
+        let fight = 1;
+        if (near && P.mode === 'drive' && P.vid) { const tm = V().telemetryInto ? V().telemetryInto(P.vid, _tm) : V().telemetry(P.vid); if (tm && tm.load > 0.3 && !(tm.damage >= 1)) fight = C.bust.fight ?? 0.4; }
+        bust = near ? bust + dt * fight : trail ? bust + dt * C.bust.trail : Math.max(0, bust - dt * 2);
         // אומרים לפני המעצר, לא רק אחריו: יש עוד רגע לזוז
         if ((near || trail) && bust > 0.4 && t - lastBustWarn > 12) {
           lastBustWarn = t;
@@ -1254,7 +1313,7 @@ export default function create() {
       for (const u of units.values()) {
         const c = _carPool[n] || (_carPool[n] = {});
         c.x = lerp(u.prev.x, u.cur.x, alpha); c.y = lerp(u.prev.y, u.cur.y, alpha); c.z = lerp(u.prev.z, u.cur.z, alpha);
-        c.heading = angleLerp(u.prev.h, u.cur.h, alpha); c.h = u.spec.h || 1.5; c.w = u.spec.w || 1.9; c.siren = !!u.siren && level > 0 || u.role === 'block'; c.phase = u.phase;
+        c.heading = angleLerp(u.prev.h, u.cur.h, alpha); c.h = u.spec.h || 1.5; c.w = u.spec.w || 1.9; c.siren = !!u.siren && level > 0 || u.role === 'block'; c.phase = u.phase; c.boat = u.boat; c.obj = u.boat ? V().object3d(u.vid) : null;
         cars[n++] = c;
       }
       cars.length = n;
@@ -1267,7 +1326,7 @@ export default function create() {
           sx: lerp(p.sx, heli.sx, alpha), sy: lerp(p.sy, heli.sy, alpha), sz: lerp(p.sz, heli.sz, alpha), sr: heli.sr, spot: !heli.leaving,
         };
       }
-      fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
+      fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay, spikes: spikes.current() });
     },
     save: () => ({ enabled }),
     // טעינה באמצע מרדף / מעצר (המסך הכהה): הכוכבים, הניידות, המסוק וההעברה לתחנה לא עוברים לשמירה שנטענה
@@ -1277,6 +1336,7 @@ export default function create() {
       heat = 0; peak = 0; bust = 0; evade = 0; search = null; lastSeen = null; seen = wasSeen = wasSpotted = false;
       calmUntil = graceUntil = informedUntil = lastSpottedT = heliBackT = -99;
       heli = null; missionId = null; softMission = false; missionWanted = false;
+      spikes.reset(); lastBoatT = -99;
       for (const u of [...units.values()]) despawn(u);
       if (s && typeof s.enabled === 'boolean') enabled = s.enabled;
     },
@@ -1306,8 +1366,8 @@ export default function create() {
       wanted: level, heat: r1(heat), peak, enabled, seen, units: api.units(), total: units.size, roles,
       heli: heli ? { x: r1(heli.x), y: r1(heli.y), z: r1(heli.z), sees: !!heli.sees, leaving: heli.leaving } : null,
       search: search && level > 0 ? { x: r1(search.x), z: r1(search.z), r: Math.round(search.r) } : null,
-      evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts }, fair: api.fair(),
-      list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0, path: u.pilot.path ? u.pilot.path.length - u.pilot.pi : 0, goal: u.goal ? [Math.round(u.goal.x), Math.round(u.goal.z)] : null })),
+      evade: r1(evade), bust: r1(bust), releasing: !!release, counts: { ...counts, spikes: { ...spikes.counts } }, fair: api.fair(), spikes: spikes.current() ? { x: r1(spikes.current().x), z: r1(spikes.current().z), h: spikes.current().h, u0: r1(spikes.current().u0), u1: r1(spikes.current().u1), gx: r1(spikes.current().gx), gz: r1(spikes.current().gz), d0: spikes.current().d0, warned: spikes.current().warned, hit: spikes.current().hit } : null,
+      list: [...units.values()].map((u) => ({ vid: u.vid, role: u.role, boat: u.boat, x: r1(u.cur.x), z: r1(u.cur.z), sp: r1(u.v ? u.v.speed : 0), sees: u.sees, stuck: u.pilot.stuck || 0, dbg: u.dbg, path: u.pilot.path ? u.pilot.path.length - u.pilot.pi : 0, goal: u.goal ? [Math.round(u.goal.x), Math.round(u.goal.z)] : null })),
     };
   }
 }

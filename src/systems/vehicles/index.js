@@ -365,14 +365,14 @@ export default function create() {
       sleep: false, still: 0, knockT: 0, tier: 'full', forced: null, siren: false, lightsMode: null, heading: 0, speed: 0,
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
-      ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
+      flat: 0.5, ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
     };
     v._lh = Number(pose.heading) || 0; v._lean = 0; v._lt = simT;
-    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
+    v.flat = 0; v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0;
     v.ph = derive(info, v.upg);
     let ps = { x: Number.isFinite(pose.x) ? pose.x : 2000, z: Number.isFinite(pose.z) ? pose.z : 2000, heading: Number(pose.heading) || 0 };
     if (tg && v.driver === 'player' && !tg.inside(ps.x, ps.z)) ps = { ...tg.spots.player };
@@ -510,7 +510,7 @@ export default function create() {
     repair(id) {
       const v = list.get(id);
       if (!v) return false;
-      v.damage = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false; v.waterT = 0;
+      v.damage = 0; v.flat = 0; v.destroyed = false; v.dents = []; v.inWater = false; v.waterKill = false; v.waterT = 0;
       v.flipT = 0; v.lastHitDv = 0;
       syncDents(v);
       if (v.vis) { v.vis.paint.color.set(v.color); v.vis.burnt = false; }
@@ -524,6 +524,16 @@ export default function create() {
       if (!v) return null;
       const o = pub(v);
       return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null };
+    },
+    // setFlat(vid, k) → bool: צמיגים מפונצ'רים (דוקרני המשטרה), 0–1 — פחות אחיזה ופחות מהירות מרבית (physics.js), עד repair /
+    // respawnNear. עם נזק קטן, כדי שהמוסך יציע תיקון
+    setFlat(id, k) {
+      const v = list.get(id);
+      if (!v || v.ph.boat || !Number.isFinite(k)) return false;
+      const was = v.flat;
+      v.flat = Math.max(0, Math.min(1, k));
+      if (v.flat > was) damage(v, 0.06);
+      return true;
     },
     // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
     setDamage(id, d) {
@@ -594,7 +604,7 @@ export default function create() {
       const v = list.get(id);
       return v ? telInto(v, {}) : null;
     },
-    setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && !!v.info.siren; },
+    setSiren(id, on) { const v = list.get(id); if (v) v.siren = !!on && (!!v.info.siren || v.livery === 'police'); }, // livery: סירת המשטרה (סירת מנוע רגילה)
     setLights(id, on) { const v = list.get(id); if (v) v.lightsMode = on == null ? null : !!on; },
     // ---- תוספות (מעבר לחוזה; ראו הדיווח) ----
     state(id) { const g = api.get(id); return g ? { ...g, ...api.telemetry(id) } : null; },
@@ -699,7 +709,7 @@ export default function create() {
     o.rpm = Math.round(v.rpm); o.gear = v.gear; o.load = Math.round(v.load * 100) / 100; o.slip = Math.round(skidOf(v) * 100) / 100; o.slipMs = Math.round(v.slip * 100) / 100;
     o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
-    o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
+    o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.flat = v.flat; o.inWater = !!v.inWater;
     o.ev = !!v.info.ev; o.kind = v.info.kind; o.lights = lightsOn(v); o.siren = !!v.siren; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;

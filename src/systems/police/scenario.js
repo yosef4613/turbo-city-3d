@@ -6,7 +6,7 @@
 import { headingOf, wrapAngle, clamp } from '../../core/util.js';
 import { fleeRoute, newPilot, followPath, steerTo } from './driver.js';
 
-export function createScenario({ ctx, api, net, units, heliState }) {
+export function createScenario({ ctx, api, net, units, heliState, strip }) {
   const A = (id) => ctx.api(id);
   const log = [];
   let phase = 'setup', pt = 0, t = 0;
@@ -95,6 +95,16 @@ export function createScenario({ ctx, api, net, units, heliState }) {
       const vSafe = Math.sqrt(9 * 9 + 2 * 4 * Math.max(0, along - 14));
       cap = cap == null ? vSafe : Math.min(cap, vSafe);
       break;
+    }
+    // דוקרנים (★5): מאטים ועוברים במעבר הפתוח — כמו שחקן שקרא את ההודעה
+    const st = strip();
+    if (st && Math.abs(Math.cos(st.h - v.heading)) > 0.5) {
+      const along = (st.x - v.x) * fx + (st.z - v.z) * fz, lat = (st.x - v.x) * Math.cos(v.heading) + (st.z - v.z) * Math.sin(v.heading);
+      if (along > -2 && along < 120 && Math.abs(lat) < 14) {
+        if (along < 45) { tx = st.gx + fx * 5; tz = st.gz + fz * 5; }
+        const vSafe = Math.sqrt(15 * 15 + 2 * 4 * Math.max(0, along - 20));
+        cap = cap == null ? vSafe : Math.min(cap, vSafe);
+      }
     }
     const c = steerTo(pilot, v, { tx, tz, vT, dt, cap, corner, boostOk: boost && cap == null });
     A('vehicles').setControls(vid, c);

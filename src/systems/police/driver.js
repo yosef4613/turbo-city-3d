@@ -83,7 +83,7 @@ export function fleeRoute(net, x, z, heading, away, length = 450, straight = 0.7
 }
 
 export function newPilot() {
-  return { path: null, pi: 0, pathT: -99, goalKey: '', stuckT: 0, revT: 0, revSteer: 1, lastSteer: 0 };
+  return { path: null, pi: 0, pathT: -99, goalKey: '', stuckT: 0, revT: 0, revSteer: 1, revN: 0, revD: 0, rx: 0, rz: 0, lastSteer: 0 };
 }
 
 // מהירות מרבית לפנייה בזווית turn (רדיאנים); v90 — המהירות בפנייה של 90°
@@ -157,11 +157,17 @@ export function steerTo(p, v, o) {
   // רוורס להיחלצות
   if (p.revT > 0) {
     p.revT -= o.dt;
-    // vehicles: רוורס של נהג מחשב = controls.reverse + גז (הבלם לבד רק עוצר)
-    c.reverse = 1;
-    c.throttle = 0.6;
-    c.steer = p.revSteer;
-    return c;
+    p.revN += o.dt;
+    // נוסעים אחורה *מרחק* (revD), לא זמן: קודם 1.3 שנ' בחצי גז הזיזו את הניידת מטר וחצי, והיא חזרה לאותו קיר שוב ושוב.
+    // משהו חוסם גם מאחור (0.6 שנ' בלי תזוזה) — מוותרים ומנסים קדימה
+    if (Math.hypot(v.x - p.rx, v.z - p.rz) < p.revD && !(p.revN > 0.6 && sp > -0.3)) {
+      // vehicles: רוורס של נהג מחשב = controls.reverse + גז (הבלם לבד רק עוצר)
+      c.reverse = 1;
+      c.throttle = 1;
+      c.steer = p.revSteer;
+      return c;
+    }
+    p.revT = 0;
   }
   if (Math.abs(ang) > 1.7) {
     // המטרה מאחור: במהירות — בולמים; לאט — פניית פרסה
@@ -192,14 +198,17 @@ export function steerTo(p, v, o) {
   // וגז בזמן הזה דוחף אותו עוד אחורה
   if (sp < -0.4) { c.throttle = 0; c.boost = 0; c.brake = 1; c.reverse = 0; }
   // תקועים: מנסים לנסוע ולא זזים → רוורס עם היגוי הפוך
-  if (c.throttle > 0.3 && Math.abs(sp) < 1.0) p.stuckT += o.dt;
+  if (c.throttle > 0.3 && Math.abs(sp) < 1.0) p.stuckT += Math.abs(sp) < 0.15 ? o.dt * 1.6 : o.dt; // צמוד לקיר ממש — מזהים מהר יותר
   else p.stuckT = Math.max(0, p.stuckT - o.dt * 0.5);
-  if (p.stuckT > (o.stuckTime ?? 1.4)) {
+  if (p.stuckT > (o.stuckTime ?? 0.7)) {
     p.stuckT = 0;
-    // נתקעה שוב מיד — נסיגה ארוכה יותר בכל פעם (קודם: אותה נסיגה קצרה וחזרה לאותו קיר)
+    // נתקעה שוב מיד — נסיגה ארוכה יותר בכל פעם
     p.row = (p.freeT || 0) < 6 ? Math.min(3, (p.row || 0) + 1) : 0;
     p.freeT = 0;
-    p.revT = (o.reverseTime ?? 1.3) * (1 + p.row * 0.7);
+    p.revT = 4;
+    p.revN = 0;
+    p.revD = (o.reverseDist ?? 4.5) + p.row * 2.5;
+    p.rx = v.x; p.rz = v.z;
     p.revSteer = -(Math.sign(ang) || 1);
     p.stuck = (p.stuck || 0) + 1;
   }
