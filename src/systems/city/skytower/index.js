@@ -18,6 +18,7 @@ import { SKY, toWorld, yOutline, wingLengths, tierY, ledgePairs, lakeRing, siteB
 import { createShow } from './show.js';
 import { buildExtras } from './extras.js';
 import { buildExpo } from './expo.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const TW = (p) => toWorld(p[0], p[1]);
@@ -401,10 +402,11 @@ export function withSkytower(lm, { world, env, ctx }) {
   const far = { on: false }, _far = new THREE.Matrix4();
   const prevFrame = lm.frame, prevStep = lm.step;
   lm.done = done;
-  // ---------- מגדל הרקיע מבפנים (r3-skytower-in): F צמוד לדלת שמתחת לחופה → הלובי; המעלית → התצפית ----------
+  // ---------- מגדל הרקיע מבפנים (r3-skytower-in): הולכים אל תוך הדלת שמתחת לחופה → הלובי; המעלית → התצפית ----------
   const [doorX, doorZ] = toWorld(0, SKY.T[1] + 10.4);
   const [outX, outZ] = toWorld(0, SKY.T[1] + 13.5);
-  const IN = { ctl: null, loading: false, placed: false };
+  const IN = { ctl: null, loading: false, wd: null, pos: {} };
+  const DL = Math.hypot(doorX - outX, doorZ - outZ) || 1;
   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
   async function enterInterior(start = 'lobby') {
     if (IN.ctl || IN.loading) return false;
@@ -422,10 +424,12 @@ export function withSkytower(lm, { world, env, ctx }) {
   }
   lm.step = function (dt) {
     if (prevStep) prevStep.call(lm, dt);
-    if (!IN.placed) {
-      // תפריט המקום: F צמוד לדלת (ברגל בלבד — E נשאר לרכב)
-      IN.placed = !!icall('ui', 'addPlace', { id: 'skytower_door', name: 'מגדל הרקיע', sub: 'הלובי והמעלית לתצפית · קומה 148', x: doorX, z: doorZ, r: 4.5,
-        when: () => !IN.ctl && !IN.loading && icall('player', 'mode') === 'foot', open: () => { enterInterior('lobby'); return true; } });
+    // נכנסים בהליכה דרך הדלת שמתחת לחופה, בלי כפתור (core/walkdoor.js)
+    if (!IN.ctl && !IN.loading) {
+      if (!IN.wd) IN.wd = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: [doorX + (doorX - outX) / DL * 1.5, doorZ + (doorZ - outZ) / DL * 1.5], out: [outX - doorX, outZ - doorZ], halfW: 2, side: 'enter',
+        open: () => ((icall('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
+      const Pl = ctx.api('player'), pp = Pl && (Pl.positionInto ? Pl.positionInto(IN.pos) : Pl.position && Pl.position());
+      IN.wd.step(dt, pp && Math.abs(pp.x - doorX) + Math.abs(pp.z - doorZ) < 60 ? { x: pp.x, z: pp.z, foot: icall('player', 'mode') === 'foot' } : null);
     }
     if (IN.ctl) { try { IN.ctl.step(dt); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
   };

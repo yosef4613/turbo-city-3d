@@ -12,6 +12,7 @@ import { buildPlan, LEVEL } from './plan.js';
 import { buildShell, buildFar } from './exterior.js';
 import { buildInterior } from './interior.js';
 import { createWalker } from './walker.js';
+import { walkDoor } from '../../core/walkdoor.js';
 import { createHomeMaterial, createGlassMaterial, HOME_UNIFORMS, nightFactor } from './material.js';
 import { pointIn } from './geom.js';
 import { buildEntrance } from './entrance.js';
@@ -26,8 +27,6 @@ const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכ�
 const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (עם היסטרזיס)
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
 const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: F נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
-const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — רכב צמוד לדלת: ההנחיה מזכירה "E — לרכב"
-const freeCar = (v) => v.driver === 'none' || v.driver === 'ai';
 
 export default function create() {
   let ctx = null, R = null;
@@ -40,6 +39,7 @@ export default function create() {
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46, seatBack: 0 };
   let house8 = null; // בית השחקן (house8/index.js)
   let Hb = 0, plinth = 1;
+  let wdIn = null, wdOut = null;
   let doorOut = null, doorIn = null, bedSpot = null, exitSpot = null;
   let pathStart = null, entrance = null; // r2-unstuck: תחילת השביל מול הרחוב (יעד ה-GPS) · השלט, הלוחית וההילות
   let prompt = null, promptT = 0;
@@ -115,10 +115,7 @@ export default function create() {
 
   // הנחיה קבועה וגדולה (ui.prompt) — רק כשהתוכן משתנה; בלי ui.prompt (ui בגיבוי) — הודעה רגילה
   const HINTS = {
-    door: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'בית השכן — הבית של יוסף' },
-    doorCar: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'E — לרכב' },
-    car: { keys: ['F'], text: 'לבקר אצל השכן', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' },
-    exit: { keys: ['F', 'E'], text: 'לצאת מבית השכן', sub: '' },
+    car: { keys: ['E'], text: 'לצאת מהרכב', sub: 'לבית השכן נכנסים בהליכה, דרך הדלת' },
     bed: { keys: ['F'], text: 'לישון עד הבוקר', sub: 'והמשחק נשמר' },
   };
   function hint(key) {
@@ -177,7 +174,7 @@ export default function create() {
     call('ui', 'fade', false, 500);
     ctx.emit('home:entered', { poi: NEIGHBOR_POI.id, house: 'neighbor', ms: Math.round(performance.now() - t0) });
     hint('');
-    say('ביקור אצל השכן · F או E ליד הדלת — לצאת · לישון ולשמור — בבית שלך', 'home', 4200);
+    say('ביקור אצל השכן · לישון ולשמור — בבית שלך', 'home', 4200);
     return true;
   }
 
@@ -419,15 +416,14 @@ export default function create() {
         const dDoor = Math.hypot(p.x - doorOut.x, p.z - doorOut.z);
         const was = prevMode;
         prevMode = mode;
-        if (mode === 'foot' && dDoor < DOOR_R) {
-          const V = api('vehicles');
-          const carNear = !!(V && V.nearest && V.nearest(p.x, p.z, CAR_ENTER_R, freeCar));
-          hint(carNear ? 'doorCar' : 'door');
-          if (input.pressed('action') && was === 'foot') { input.consume('action'); enter(); }
-        } else if (mode === 'drive' && dDoor < CAR_R && Math.abs(p.kmh || 0) < 6) {
-          hint('car');
-          if (input.pressed('action')) { input.consume('action'); enter(); }
-        } else if (hintKey) hint('');
+        if (!wdIn) {
+          const a = toWorld(cfg.door.x - 0.4, 0, cfg.door.z), b = toWorld(cfg.door.x - 1.4, 0, cfg.door.z);
+          wdIn = walkDoor(ctx, { id: 'neighbor', name: 'בית השכן', at: [a.x, a.z], out: [b.x - a.x, b.z - a.z], halfW: 0.8, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() });
+        }
+        wdIn.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
+        if (inside) return;
+        if (mode === 'drive' && dDoor < CAR_R && Math.abs(p.kmh || 0) < 6) hint('car');
+        else if (hintKey) hint('');
         return;
       }
       // ---- בפנים ----
@@ -438,9 +434,10 @@ export default function create() {
       walker.step(sitT > 0 ? 0 : fwd, 0, input.down('boost') ? 1 : 0, sitT > 0 ? 0 : turnKeys * 2.2 * dt, dt);
       const st = walker.st;
       // בית השכן: בלי שינה ובלי שמירה (החלטת הבעלים 13.12) — רק יציאה
-      const nearExit = Math.abs(st.h - exitSpot.h) < 0.5 && Math.hypot(st.x - exitSpot.x, st.z - exitSpot.z) < 1.3;
-      if (nearExit) { hint('exit'); if (input.pressed('action') || input.pressed('use')) { exit(); return; } }
-      else if (hintKey) hint('');
+      if (!wdOut) wdOut = walkDoor(ctx, { id: 'neighbor-exit', name: 'בית השכן', at: [exitSpot.x - 0.12, exitSpot.z], out: [-1, 0], halfW: 0.8, side: 'exit', go: () => exit() });
+      wdOut.step(dt, Math.abs(st.h - exitSpot.h) < 0.5 ? st : null);
+      if (!inside) return;
+      if (hintKey) hint('');
     },
     frame(alpha, real) {
       if (!ready) return;

@@ -18,6 +18,7 @@ import { createWalker } from '../airport/terminal/walker.js';
 import { createPeople } from '../airport/terminal/people.js';
 import { showOverlay } from '../airport/terminal/overlay.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
 export const DECK_TIER = 23;          // קומת התצפית — בתוך הנסיגה ה-23 (272 מ')
@@ -425,7 +426,7 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
   // ---------- פעולות ----------
   function nearest() {
     const st = floor.walker.st; let best = null, bd = 1e9;
-    for (const a of floor.B.actions) { const d = Math.hypot(st.x - a.x, st.z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of floor.B.actions) { if (a.id === 'exit') continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
     return best;
   }
   function openMenu(id, title, opts) {
@@ -525,6 +526,8 @@ export async function enterTower({ ctx, world, G0, start = 'lobby', onExit }) {
     const fwd = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0), turn = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0);
     W.step(fwd, 0, I.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
     if (people) people.update(dt, W.st.x, W.st.z, Math.sin(W.st.yaw), -Math.cos(W.st.yaw));
+    // יוצאים מהלובי בהליכה, דרך הדלת
+    if (floor.kind === 'lobby') { if (!S.wd) { const e = floor.exitDoor; S.wd = walkDoor(ctx, { id: 'skytower-exit', name: 'הכיכר', at: [e[0] + floor.sx * 0.2, e[1] + floor.sz * 0.2], out: [floor.sx, floor.sz], halfW: 2, side: 'exit', go: () => exit() }); } S.wd.step(dt, W.st); if (S.closed) return; }
     if (S.menu) { hint(null); return; }
     const a = nearest();
     if (a) {

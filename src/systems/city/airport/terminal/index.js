@@ -1,4 +1,4 @@
-// הטרמינל של שדה התעופה — מבפנים (בקשת הבעלים, גרסה 2). נכנסים ברגל בדלת הראשית (F ליד הדלת; גם מרכב שעצר ליד הכניסה — E רק לרכב),
+// הטרמינל של שדה התעופה — מבפנים (בקשת הבעלים, גרסה 2). נכנסים ברגל בדלת הראשית (בהליכה; מרכב שעצר ליד הכניסה — E רק לרכב),
 // מסך מעבר קצר, ובפנים — עולם שלם: אולם גבוה עם חלונות ענק לרחבה (המטוסים האמיתיים של התנועה נראים בחוץ), צ'ק-אין של 8
 // חברות התעופה, לוח טיסות חי לפי שעון המשחק, בידוק, 7 חנויות + מלון השדה, מתחם המזון, שערים עם מושבים, שירותים, חדר תפילה,
 // פינת ילדים וטרקלין. ליד דלפק או חנות — "F — …" ותפריט קצר. אנשים: נוסעים בתור ובמושבים, עובדים בדלפקים.
@@ -14,6 +14,7 @@ import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE
 import { createWalker, LOWER_Y } from './walker.js';
 import { showOverlay } from './overlay.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
+import { walkDoor } from '../../../../core/walkdoor.js';
 import { makeArrivals, LOW, XBC, ZB, beltOfGate } from './arrivals/plan.js';
 // הפנים עצמו (הגאומטריה, החומרים, השלטים, הדמויות, צד הנחיתה) — נטען רק בכניסה הראשונה (import דינמי; קובץ נפרד בבנייה,
 // הקבוצה 'terminal-in' ב-vite.config.js), כדי שקובץ העיר לא יגדל ושלא נטען בעלייה קוד שרק מי שנכנס לטרמינל צריך
@@ -37,7 +38,6 @@ import { HALL } from './plan.js';
 export const TERMINAL_LAYER = 7;
 const WARM = new THREE.Color(1, 0.9, 0.78);
 let MATS = null; // החומרים של הטרמינל (נשמרים בין כניסות)
-const DOOR_R = 4.0;     // ברגל: רדיוס הכניסה ליד הדלת
 const CAR_R = 22;       // ברכב שעצר ליד הכניסה
 const MIN_SHOW = 1100;  // מסך המעבר — לפחות (מ"ש)
 
@@ -427,7 +427,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     let best = null, bd = 1e9;
     const lv = T.walker.st.lv;
     for (const a of T.actions) {
-      if ((a.lv || 0) !== lv) continue;
+      if ((a.lv || 0) !== lv || a.menu === 'exit' || a.menu === 'taxi') continue; // יוצאים בהליכה, דרך הדלת
       if (a.id === 'lounge-bar' && !loungePaid) continue;
       const d = Math.hypot(x - a.x, z - a.z);
       if (d < a.r && d < bd) { bd = d; best = a; }
@@ -452,7 +452,12 @@ export function withTerminal(lm, { L, ctx, world }) {
   });
 
   // ================= בכל צעד =================
-  function stepOut() {
+  // נכנסים ויוצאים בהליכה, בלי כפתור (core/walkdoor.js): הדלת הראשית, ובנחיתות — דלתות "יציאה · מוניות"
+  const wantedD = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
+  const dIn = walkDoor(ctx, { id: 'terminal', name: 'הטרמינל', at: [P.OX, P.OZ - 0.65], out: [0, -1], halfW: 3, side: 'enter', open: wantedD, go: () => enter() });
+  const dOut = walkDoor(ctx, { id: 'terminal-exit', name: 'היציאה', at: [P.door.x, 0.75], out: [0, -1], halfW: 3, side: 'exit', go: () => exit() });
+  const dTaxi = walkDoor(ctx, { id: 'terminal-taxi', name: 'תחנת המוניות', at: [A.exitTaxi.x, 0.9], out: [0, -1], halfW: A.exitTaxi.w / 2, side: 'exit', go: () => exit('taxi') });
+  function stepOut(dt) {
     const Pl = api('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
@@ -460,13 +465,10 @@ export function withTerminal(lm, { L, ctx, world }) {
     const mode = call('player', 'mode');
     const was = prevMode; prevMode = mode;
     if (d > 60) { if (hintKey) hint(null); return; }
-    if (mode === 'foot' && d < DOOR_R) {
-      hint({ keys: ['F'], text: 'להיכנס לטרמינל', sub: 'נמל התעופה טורבו סיטי' });
-      if (ctx.input.pressed('action') && was === 'foot') { ctx.input.consume('action'); enter(); }
-    } else if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) {
-      hint({ keys: ['F'], text: 'להיכנס לטרמינל', sub: 'הרכב יחכה כאן · E — לצאת מהרכב' });
-      if (ctx.input.pressed('action')) { ctx.input.consume('action'); enter(); }
-    } else if (hintKey) hint(null);
+    dIn.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
+    if (state !== 'out') return;
+    if (mode === 'drive' && d < CAR_R && Math.abs(p.kmh || 0) < 6) hint({ keys: ['E'], text: 'לצאת מהרכב', sub: 'הכניסה לטרמינל — בהליכה, דרך הדלתות' });
+    else if (hintKey) hint(null);
   }
   function stepIn(dt) {
     const input = ctx.input;
@@ -497,11 +499,13 @@ export function withTerminal(lm, { L, ctx, world }) {
     lastZ = st.z; lastX = st.x;
     T.people.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw), st.lv);
     stepArrivals(dt);
+    (st.lv === 1 ? dTaxi : dOut).step(dt, st);
+    if (state !== 'in') return;
     if (menu) { if (hintKey) hint(null); return; }
     const a = nearestAction(st.x, st.z);
     if (a) {
       hint({ keys: a.keys, text: a.text, sub: '' });
-      if (input.pressed('action') || ((a.menu === 'exit' || a.menu === 'taxi') && input.pressed('use'))) { input.consume('action'); input.consume('use'); openAction(a); }
+      if (input.pressed('action')) { input.consume('action'); openAction(a); }
     } else if (hintKey) hint(null);
   }
 
@@ -571,7 +575,7 @@ export function withTerminal(lm, { L, ctx, world }) {
   lm.step = function (dt) {
     if (prevStep) prevStep.call(lm, dt);
     try {
-      if (state === 'out') stepOut();
+      if (state === 'out') stepOut(dt);
       else if (state === 'in' && T) stepIn(dt);
     } catch (e) { ctx.warn('הטרמינל: ' + (e && e.message)); }
   };

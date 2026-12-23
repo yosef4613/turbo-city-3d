@@ -10,6 +10,7 @@ import { pointIn } from '../geom.js';
 import { buildInterior8, roomCenter } from './interior8.js';
 import { createWalker8 } from './walker8.js';
 import { EYE as EYE8 } from '../walker.js';
+import { walkDoor } from '../../../core/walkdoor.js';
 import { ACTIONS } from '../../../core/input.js';
 import { createInteriorView, segBoxBlock } from '../../../shared/interior_cam.js';
 
@@ -29,10 +30,10 @@ export function createHouse8(env) {
   let layout = null, built = null, Y0 = 0;
   let ext = 1, int = 1;
   let lod = 'far';
-  let doorW = null, doorOutW = null;
+  let doorW = null, doorOutW = null, wdIn = null;
   let blockW = [];
   let farR2 = 0;
-  let lastValid = null, lastVeh = null, prevMode = null, hintKey = '', hintCar = false;
+  let lastValid = null, lastVeh = null, prevMode = null, hintKey = '';
   let carsT = 0, wasNear = false;
   const parked = new Map(); // מזהה דגם → vid (רכבים שהועברו לחניות)
   let peekS = null;          // { kind, n, t, group, prev }
@@ -246,7 +247,7 @@ export function createHouse8(env) {
     call('ui', 'fade', false, 500);
     hintKey = ''; hint(null);
     ctx.emit('home:entered', { poi: cfg.poi.id, house: 'player', ext, int, ms, tris: I ? I.tris : 0 });
-    say('ברוך הבא הביתה · ' + levelOf(int).inside.split(' — ')[0] + ' · ' + AK() + ' בחדר ההורים — לישון · ' + AK() + ' ליד הדלת — לצאת', 'home', 4200);
+    say('ברוך הבא הביתה · ' + levelOf(int).inside.split(' — ')[0] + ' · ' + AK() + ' בחדר ההורים — לישון', 'home', 4200);
     return true;
   }
   function exit() {
@@ -292,7 +293,10 @@ export function createHouse8(env) {
     const st = walker.st;
     // הדלת (יציאה), המדרגות, ופריט עם פעולה — הקרוב
     let best = null, bd = 1e9;
-    if (st.f === 0) { const d = Math.hypot(st.x - I.entry.x, st.z - I.entry.z); if (d < 1.1) { best = { act: 'exit', label: 'לצאת מהבית', keys: [AK(), UK()] }; bd = d; } }
+    // יוצאים בהליכה דרך הדלת, בלי כפתור
+    if (!I.wdOut) I.wdOut = walkDoor(ctx, { id: 'home8-exit', name: 'הבית שלי', at: [I.entry.x, I.entry.z + 0.12], out: [0, 1], halfW: 0.8, side: 'exit', go: () => exit() });
+    I.wdOut.step(dt, st.f === 0 ? st : null);
+    if (!inside) return;
     const sn = walker.stairsNear(1.3);
     if (sn && sn.d < bd) { best = { act: 'stairs', s: sn, label: sn.dir === 'up' ? 'לעלות לקומה ' + (st.f + 2) : 'לרדת לקומה ' + st.f, keys: [AK()] }; bd = sn.d; }
     for (const a of I.actions) {
@@ -304,7 +308,6 @@ export function createHouse8(env) {
     if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : '' } : null); }
     actNow = best;
     if (!best) return;
-    if (best.act === 'exit' && (input.pressed('action') || input.pressed('use'))) { exit(); return; }
     if (input.pressed('action')) {
       if (best.act === 'stairs') { walker.climb(best.s, 1.5); ctx.emit('home:stairs', { dir: best.s.dir, from: st.f }); }
       else doAction(best);
@@ -488,21 +491,16 @@ export function createHouse8(env) {
       }
       const was = prevMode; prevMode = mode;
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
+      // נכנסים בהליכה דרך הדלת, בלי כפתור (core/walkdoor.js)
+      if (!wdIn || wdIn.key !== doorW.x + ',' + doorW.z) { if (wdIn) wdIn.d.dispose(); wdIn = { key: doorW.x + ',' + doorW.z, d: walkDoor(ctx, { id: 'home8', name: 'הבית שלי', at: [doorOutW.x, doorOutW.z - 0.6], out: [0, 1], halfW: 0.9, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => enter() }) }; }
+      wdIn.d.step(dt, { x: p.x, z: p.z, foot: mode === 'foot' && was === 'foot' });
+      if (inside) return;
       let key = '';
-      if (mode === 'foot' && dDoor < DOOR_R) key = 'door';
-      else if (mode === 'drive' && dDoor < 16 && Math.abs(p.kmh || 0) < 6) key = 'car';
-      const V = api('vehicles');
-      const carNear = key === 'door' && !!(V && V.nearest && V.nearest(p.x, p.z, 5, (v) => v.driver === 'none' || v.driver === 'ai'));
-      if (carNear) key = 'doorCar';
+      if (mode === 'drive' && dDoor < 16 && Math.abs(p.kmh || 0) < 6) key = 'car';
       if (key !== hintKey) {
         hintKey = key;
-        if (key === 'car') hint({ keys: [AK()], text: 'להיכנס הביתה', sub: 'הרכב יחכה כאן · ' + UK() + ' — לצאת מהרכב' });
-        else hint(key ? { keys: [AK()], text: 'להיכנס הביתה', sub: levelOf(ext).name + ' · רמה ' + ext + ' · עיצוב פנים ' + int + (carNear ? ' · ' + UK() + ' — לרכב' : '') } : null);
-        hintCar = carNear;
+        hint(key ? { keys: [UK()], text: 'לצאת מהרכב', sub: 'הביתה נכנסים בהליכה, דרך הדלת' } : null);
       }
-      // "תפריט המקום" (action) בדלת → הביתה; מקש הרכב (use) — רק לרכב
-      if ((key === 'door' || key === 'doorCar') && input.pressed('action') && was === 'foot') { input.consume && input.consume('action'); enter(); }
-      else if (key === 'car' && input.pressed('action')) { input.consume && input.consume('action'); enter(); } // מהרכב שעצר ליד הבית: יוצאים ונכנסים, הרכב מחכה
     },
     onChoice(e) {
       if (!e || e.id !== 'home8-door' || e.choice == null || e.choice === 'no') return false;
