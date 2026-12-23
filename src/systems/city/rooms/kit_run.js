@@ -117,7 +117,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     const o = D.out || [0, 1], at = [origin.x + D.x + o[0] * 0.35, origin.z + D.z + o[1] * 0.35];
     exits.push({ id: d.id, si, x: D.x + o[0] * 0.35, z: D.z + o[1] * 0.35, out: o, w: D.w, D, wd: walkDoor(ctx, { id: 'rooms:' + B.id + ':' + d.id + ':out', name: pl.name, at, out: o, halfW: D.w / 2, y: origin.y + S0.y, side: 'exit', go: () => { S.leave = d.id; } }) });
   }
-  const pose = { x: 0, z: 0, y: 0, mode: 'foot', heading: 0 };
+  const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
   for (const a of (typeof B.actions === 'function' ? B.actions(R) : B.actions) || []) actions.push(normAct(a));
 
   function hint(h) { const k = h ? (h.keys || []).join('|') + h.text + (h.sub || '') : ''; if (k === S.hintKey) return; S.hintKey = k; call('ui', 'prompt', h || null); }
