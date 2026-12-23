@@ -492,6 +492,7 @@ export default function create() {
       const v = list.get(id);
       if (!v) return false;
       if (Number.isFinite(o.dy)) v.p.y += o.dy;
+      if (Number.isFinite(o.damage)) damage(v, o.damage); // נזק ישיר (tests/save)
       // hole: r — בור ברדיוס r סביב הרכב (0 — ביטול); הרכב נופל דרכו
       if (o.hole != null && ground) ground.hole = o.hole ? { x: v.p.x, z: v.p.z, r: o.hole } : null;
       if (Number.isFinite(o.roll) && o.roll) {
@@ -514,6 +515,21 @@ export default function create() {
       if (v.vis) { v.vis.paint.color.set(v.color); v.vis.burnt = false; }
       wake(v);
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
+      return true;
+    },
+    // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
+    saveState(id) {
+      const v = list.get(id);
+      if (!v) return null;
+      const o = pub(v);
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null };
+    },
+    // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
+    setDamage(id, d) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(d)) return false;
+      v.damage = Math.max(0, Math.min(1, d));
+      ctx.emit('vehicle:damaged', { vid: id, damage: Math.round(v.damage * 100) / 100 });
       return true;
     },
     // setDamageMul(vid, k) → bool: מקדם נזק לרכב (ברירת מחדל 1; 0 — בלי נזק; עד 5). המשימות: 0.3 בהדרכה
@@ -1174,16 +1190,9 @@ export default function create() {
     update,
     frame,
     save: () => ({ list: [...list.values()].filter((v) => v.driver === 'player').map((v) => { const o = pub(v); return { type: v.type, x: o.x, z: o.z, heading: v.heading, damage: v.damage, color: v.color, upg: v.upg }; }) }),
-    load(s) {
-      if (!s || !Array.isArray(s.list) || !s.list.length) return;
-      const mine = [...list.values()].find((v) => v.driver === 'player');
-      const sv = s.list[0];
-      if (mine && sv && sv.type === mine.type) {
-        if (Number.isFinite(sv.damage)) mine.damage = sv.damage;
-        if (sv.upg) api.setUpgrades(mine.id, sv.upg);
-        if (sv.color) api.setColor(mine.id, sv.color);
-      }
-    },
+    // הרכב של השחקן נטען אצל player (player.car: דגם, צבע, נזק, מקום) — vehicles נטענת לפניו, כשהרכב הנכון עוד לא קיים.
+    // list נשאר בשמירה לתאימות עם גרסאות קודמות; השדרוגים — economy מחילה על כל רכב שהשחקן נכנס אליו
+    load() {},
     snapshot: () => ({
       count: list.size,
       list: [...list.values()].map((v) => { const o = originOf(v, _v); return { id: v.id, type: v.type, x: r3(o.x), z: r3(o.z), heading: r3(v.heading), speed: r3(v.speed), driver: v.driver }; }),

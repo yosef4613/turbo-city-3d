@@ -206,6 +206,7 @@ export default function createPlayer() {
     return null;
   }
   let noExitT = -99;
+  let lastVid = null; // הרכב האחרון שנהגו בו — נשמר גם כשיוסף ברגל לידו
 
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
   function enter(id, instant = false) {
@@ -216,6 +217,7 @@ export default function createPlayer() {
     const fromExit = state === 'exit';
     const d = Math.hypot(v.x - foot.x, v.z - foot.z);
     vid = id;
+    lastVid = id;
     geo = seatGeometry(V(), id);
     V().setDriver(id, 'player');
     V().setControls(id, park(v));
@@ -314,6 +316,45 @@ export default function createPlayer() {
     rig.reset();
   }
 
+  // ---------- טעינת שמירה ----------
+  // עוזבים את הרכב מיד, בכל מצב (גם סירה בלב ים, גם באמצע כניסה/יציאה) — exit() מסרב לסירה רחוק מהחוף
+  function dropVehicle(remove) {
+    const id = vid;
+    if (id) {
+      setDoor(V(), id, 0);
+      V().setDriver(id, 'none');
+      ctx.emit('player:exit-vehicle', { vid: id });
+      if (remove) V().despawn(id);
+    }
+    state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false; closingDoor = null;
+    foot.speed = 0; foot.vy = 0; foot.grounded = true; foot.slide = null;
+  }
+  // מקום שאפשר לעמוד בו: בתוך העולם, לא במים ולא בתוך בניין. אחרת — הכביש הקרוב (שמירה תוך כדי נפילה, טביעה, מתחת לקרקע…)
+  function safePose(x, z, heading, onFoot) {
+    const h = Number.isFinite(heading) ? heading : 0;
+    if (Number.isFinite(x) && Number.isFinite(z) && !rescue.badSpot(x, z)) return { x, z, heading: h };
+    const s = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : W().spawn() || { x: 2000, z: 2000 };
+    return rescue.roadSpot(s.x, s.z, onFoot);
+  }
+  // המקום פנוי: רכב תנועה / חונה שעומד בדיוק שם מתפנה. בלי זה הרכב שנטען נוצר בתוך רכב אחר, ושניהם לא זזים
+  function clearSpot(pose, len) {
+    for (const u of V().list() || []) {
+      if (u.id === vid || u.id === lastVid || u.driver === 'player') continue;
+      const sp = specOf(u.type), r = ((sp ? sp.len : 4.6) + len) / 2 + 0.4;
+      if ((u.x - pose.x) ** 2 + (u.z - pose.z) ** 2 < r * r) V().despawn(u.id);
+    }
+  }
+  function spawnSaved(car, pose) {
+    const sp = specOf(car.type || 'van');
+    clearSpot(pose, sp ? sp.len : 4.6);
+    const dmg = Number(car.damage) || 0;
+    const id = V().spawn(car.type || 'van', pose, { driver: 'none', color: car.color || undefined, livery: car.livery || undefined, plate: car.plate || undefined });
+    // רכב הרוס — נטען פגוע קשה אבל נוסע (אחרת הטעינה מתחילה ברכב שלא זז)
+    if (id && dmg > 0 && V().setDamage) V().setDamage(id, Math.min(0.85, dmg));
+    if (id) lastVid = id;
+    return id;
+  }
+
   function checkPois() {
     const p = position();
     const pois = W().pois() || [];
@@ -347,6 +388,7 @@ export default function createPlayer() {
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
+    lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),
     enter: (id) => enter(id),
     exit: () => exit(),
     teleport,
@@ -791,19 +833,43 @@ export default function createPlayer() {
     save() {
       const p = position();
       const v = vid && V().get(vid);
-      return { mode: api.mode(), x: p.x, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx };
+      // car — הרכב שנוהגים בו, או (ברגל) האחרון שנהגו בו אם הוא קרוב: עם הצבע, הנזק והמקום שלו
+      const near = v || (lastVid && V().get(lastVid));
+      const st = near && (v || Math.hypot(near.x - p.x, near.z - p.z) < 300) && V().saveState ? V().saveState(near.id) : null;
+      return { mode: api.mode(), x: p.x, z: p.z, heading: p.heading, vtype: v ? v.type : null, cam: camIdx, car: st || null };
     },
     load(s) {
-      if (!s || !Number.isFinite(s.x)) return;
+      if (!s) return;
       controlEnabled = true; // CH2-C01: שמירה נטענת — השליטה חוזרת (גם אם נטענה באמצע רצף שנעל אותה)
       if (Number.isInteger(s.cam)) camIdx = clamp(s.cam, 0, DRIVE_MODES.length - 1);
-      const m = api.mode();
-      if (s.mode === 'foot' && m === 'drive') exit(true);
-      else if (s.mode === 'drive' && m === 'foot') {
-        const id = V().spawn(s.vtype || 'van', { x: s.x, z: s.z, heading: s.heading || 0 }, { driver: 'none' });
+      cut = null; hiddenBy = false; fly = null;
+      api.puppet(null); api.setAction(null);
+      // הרכב שלפני הטעינה (המיניוואן של ההתחלה, או מה שנהגו בו עכשיו) — לא חלק מהשמירה: מפנים אותו.
+      // קודם הוא נשאר אצל השחקן: אחרי רענון כל רכב — גם ספורט, גם סירה בים — הפך למיניוואן
+      if (state !== 'foot' || vid) dropVehicle(true);
+      else if (lastVid && V().get(lastVid) && V().get(lastVid).driver === 'none') V().despawn(lastVid);
+      lastVid = null;
+      const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
+      if (s.mode === 'drive') {
+        const type = (car && car.type) || s.vtype || 'van';
+        const boat = isBoat({ type });
+        const x = s.x, z = s.z;
+        const pose = boat && Number.isFinite(x) && Number.isFinite(z) && rescue.deep(x, z) ? { x, z, heading: s.heading || 0 } : safePose(x, z, s.heading, boat);
+        // סירה שנשמרה על היבשה (או בלי מקום תקין) — יוסף ברגל על הכביש; רכב — ממשיך לנסוע
+        const id = boat && !rescue.deep(pose.x, pose.z) ? null : spawnSaved(car || { type }, pose);
         if (id) enter(id, true);
+        teleport(pose.x, pose.z, pose.heading || 0);
+      } else {
+        const pose = safePose(s.x, s.z, s.heading, true);
+        clearSpot(pose, 0.5); // יוסף לא עומד בתוך רכב
+        teleport(pose.x, pose.z, pose.heading || 0);
+        // הרכב שחנה ליד — מחכה שם
+        if (car && Number.isFinite(car.x) && Number.isFinite(car.z)) {
+          const boat = isBoat(car);
+          if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
+          else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
+        }
       }
-      teleport(s.x, s.z, s.heading || 0);
     },
     snapshot() {
       const p = position();

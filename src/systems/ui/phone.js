@@ -30,7 +30,9 @@ const TYPE_NAME = { sedan: 'משפחתית', hatch: 'עירונית', van: 'הט
 const PART_NAME = { engine: 'מנוע', brakes: 'בלמים', grip: 'אחיזה', nitro: 'ניטרו' };
 const PART_ICON = { engine: 'gear', brakes: 'target', grip: 'wheel', nitro: 'bolt' };
 const PAINTS = [['#C8312B', 'אדום'], ['#2F7FD1', 'כחול'], ['#F1F1EE', 'לבן פנינה'], ['#15181C', 'שחור'], ['#AEB4BA', 'כסף'], ['#F5B700', 'צהוב טורבו'], ['#1F8A70', 'ירוק ים'], ['#E06A1A', 'כתום'], ['#6E1F2B', 'בורדו'], ['#2AA6B8', 'טורקיז'], ['#4A4F55', 'אפור כהה'], ['#E9DFC8', 'שמנת']];
-const KEEPS = [['auto', 'שמירה אוטומטית'], ['save1', 'משבצת 1'], ['save2', 'משבצת 2'], ['save3', 'משבצת 3']];
+// אותן שלוש משבצות של מסך הפתיחה (src/ui/opening/slots.js). קודם הטלפון שמר ל-save1..3 — ומסך הפתיחה לא ראה אותן
+const KEEPS = [['auto', 'שמירה אוטומטית'], ['slot1', 'משבצת 1'], ['slot2', 'משבצת 2'], ['slot3', 'משבצת 3']];
+const OLD_KEEPS = [['save1', 'שמירה ישנה 1'], ['save2', 'שמירה ישנה 2'], ['save3', 'שמירה ישנה 3']]; // מוצגות רק אם קיימות, לטעינה בלבד
 
 export function createPhone(U) {
   const { tok } = U;
@@ -374,14 +376,15 @@ export function createPhone(U) {
     save() {
       const meta = U.saveMeta();
       const out = [h('div', { class: 'ph-card', style: { fontSize: '13px', color: 'var(--tc-mut)', lineHeight: 1.5 } }, 'המשחק נשמר לבד כל שתי דקות. אפשר גם לשמור ידנית לאחת משלוש המשבצות.')];
-      for (const [sv, label] of KEEPS) {
-        const has = U.api('core', 'hasSave', sv);
+      for (const [sv, label] of [...KEEPS, ...OLD_KEEPS]) {
+        const has = U.api('core', 'hasSave', sv), old = sv.startsWith('save');
+        if (old && !has) continue;
         const m = meta[sv];
         const sub = has ? (m ? m.label : 'נשמר') : 'ריק';
         const row = h('div', { class: 'ph-card', data: { id: 'sv_' + sv } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' } }, iconEl('save', 24, has ? tok['tc-ok'] : tok['tc-mut']), h('div', { style: { flex: 1 } }, h('b', { text: label }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: sub }))),
           h('div', { style: { display: 'flex', gap: '8px' } },
-            sv !== 'auto' ? btn('שמור כאן', () => { if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' }); }, 'primary', 'save') : null,
+            sv !== 'auto' && !old ? btn('שמור כאן', () => { if (U.doSave(sv)) { U.toast('נשמר: ' + label, { kind: 'ok', icon: 'save' }); refresh(); } else U.toast('השמירה נכשלה', { kind: 'warn' }); }, 'primary', 'save') : null,
             has ? btn('טען', () => { if (U.api('core', 'load', sv)) { U.toast('נטען: ' + label, { kind: 'ok' }); close(); } }, '', 'play') : null));
         out.push(row);
       }

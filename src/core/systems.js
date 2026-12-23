@@ -49,9 +49,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   function record(e, phase, err) {
     const msg = (err && (err.stack || err.message)) || String(err);
+    note(e, phase, err, true);
+    console.warn(`[מערכת ${e.id}] שגיאה ב-${phase} — עוברת לגיבוי\n${msg}`);
+  }
+  // רישום שגיאה בלי מעבר לגיבוי (שמירה / טעינה)
+  function note(e, phase, err, quiet = false) {
     e.errors.push({ phase, error: String(err && err.message ? err.message : err), tick: updates });
     if (e.errors.length > 20) e.errors.shift();
-    console.warn(`[מערכת ${e.id}] שגיאה ב-${phase} — עוברת לגיבוי\n${msg}`);
+    if (!quiet) console.warn(`[מערכת ${e.id}] שגיאה ב-${phase}`, (err && (err.stack || err.message)) || err);
   }
 
   async function toFallback(e, phase, err) {
@@ -275,19 +280,30 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       }
       return out;
     },
+    // → { slices, weak }: weak — מערכות שלא מחזיקות את המצב המלא (גיבוי / מושבתת / שגיאה ב-save): save.js משאיר להן
+    // את מה שכבר שמור, כדי שתקלה במערכת לא תמחק את ההתקדמות של השחקן
     saveAll() {
-      const out = {};
+      const slices = {}, weak = [];
       for (const e of entries.values()) {
+        if (e.status === 'fallback' || e.status === 'failed' || !e.impl) weak.push(e.id);
         if (!e.impl || !e.impl.save) continue;
-        try { out[e.id] = e.impl.save(); } catch (err) { record(e, 'save', err); }
+        try { slices[e.id] = e.impl.save(); } catch (err) { note(e, 'save', err); if (!weak.includes(e.id)) weak.push(e.id); }
       }
-      return out;
+      return { slices, weak };
     },
-    loadAll(slices) {
+    // spare(id) — החלק של אותה מערכת מהגיבוי. חלק פגום לא מפיל את המערכת לגרסת הגיבוי (היה: שדה אחד פגום ב-missions →
+    // משחק בלי משימות): מנסים את הגיבוי, ואם אין — המערכת ממשיכה ממה שיש. מחזיר את המזהים שלא נטענו
+    loadAll(slices, spare = null) {
+      const bad = [];
       for (const e of entries.values()) {
-        if (!e.impl || !e.impl.load || !slices || !(e.id in slices)) continue;
-        try { e.impl.load(slices[e.id]); } catch (err) { toFallback(e, 'load', err); }
+        if (!e.impl || !e.impl.load || !slices) continue;
+        const list = [slices[e.id], spare && spare(e.id)];
+        if (list[0] == null) list.shift();
+        for (let i = 0; i < list.length && list[i] != null; i++) {
+          try { e.impl.load(list[i]); break; } catch (err) { note(e, 'load', err); if (i === 0) bad.push(e.id); }
+        }
       }
+      return bad;
     },
   };
 }

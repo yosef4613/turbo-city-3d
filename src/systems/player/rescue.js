@@ -501,7 +501,15 @@ export function createRescue({ exitNow }) {
     if (p.inMission && lastUnstuck) lastUnstuck.mission = true;
   }
 
+  // מים עמוקים (לא גשר/מזח) — שם רכב טובע וסירה שטה
+  function deep(x, z) {
+    const W = A('world');
+    return !!W.isWater(x, z) && W.heightAt(x, z) < -0.45 && !(W.raycastGround(x, z) > 0.05);
+  }
   return {
+    // לטעינת שמירה (player/index.js)
+    roadSpot, deep,
+    badSpot: (x, z) => deep(x, z) || inBuilding(x, null, z, 0.3) || !Number.isFinite(A('world').heightAt(x, z)),
     init(c) {
       ctx = c;
       ctx.on('mission:failed', () => { if (wetT > 0) retryWait = RETRY_WAIT; });

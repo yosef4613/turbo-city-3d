@@ -1145,7 +1145,17 @@ export default function create() {
       fx.update({ t: t + alpha * ctx.STEP, cars, night: nightK(), camera: A('render').camera(), heli: H, showOverlay: fx.overlay });
     },
     save: () => ({ enabled }),
-    load(s) { if (s && typeof s.enabled === 'boolean') enabled = s.enabled; },
+    // טעינה תוך כדי מרדף / מעצר: הכוכבים, הניידות, המסוק וההעברה לתחנה לא שייכים לשמירה (היו נשארים — ובמעצר
+    // השחקן הועבר למטה המשטרה אחרי הטעינה)
+    load(s) {
+      if (level > 0) setLevel(0, 'load');
+      heat = 0; peak = 0; bust = 0; evade = 0; search = null; lastSeen = null; seen = wasSeen = wasSpotted = false; informedUntil = -99;
+      heli = null; missionId = null; softMission = false; missionWanted = false; graceUntil = -99; calmUntil = -99;
+      if (release) { release = null; A('ui').fade(false, 300); }
+      if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
+      for (const u of [...units.values()]) despawn(u);
+      if (s && typeof s.enabled === 'boolean') enabled = s.enabled;
+    },
     snapshot() {
       const s = snapshotCore();
       if (scenario) {

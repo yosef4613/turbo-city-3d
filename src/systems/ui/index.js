@@ -467,7 +467,7 @@ export default function create() {
     });
     on('core:saved', (e) => { if (e && e.slot && e.slot !== 'auto') hud.toast('המשחק נשמר', { kind: 'ok', icon: 'save', ms: 1600 }); else hud.toast('נשמר אוטומטית', { kind: 'ok', icon: 'save', ms: 1300 }); saveMetaSet(e && e.slot); });
     on('core:loaded', () => { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.reload(); hud.toast('המשחק נטען', { kind: 'ok', ms: 1600 }); });
-    on('core:save-failed', () => hud.toast('השמירה נכשלה', { kind: 'warn' }));
+    on('core:save-failed', (e) => hud.toast(e && e.reason === 'quota' ? 'השמירה נכשלה — אין מקום בדפדפן. השמירה הקודמת נשארה' : 'השמירה נכשלה — השמירה הקודמת נשארה', { kind: 'warn', icon: 'save', ms: 5000 }));
     on('money:changed', (e) => { hud.setMoney(e.money, e.delta, e.reason); phone.refresh(); });
     const starBanners = new Set(); // r3-police-fair: משימות שכבר הוצגה בהן הכרזה "מעצר מכשיל"
     on('police:wanted', (e) => {
@@ -850,6 +850,11 @@ export default function create() {
     save: () => ({ messages: st.messages.slice(-80) }),
     load(slice) {
       if (slice && Array.isArray(slice.messages)) st.messages = slice.messages.filter((m) => m && typeof m.text === 'string').slice(-240);
+      // מה שהיה על המסך לפני הטעינה: שיחה פתוחה, מסך שחור, ההנחיה של הדלת
+      st.pendingChoice = null;
+      if (st.call) endCall();
+      st.extPrompt = null; if (hud) applyPrompt();
+      if (fadeEl) fadeEl.classList.remove('on');
       if (hud) { hud.setMoney(safe('economy', 'money') || 0, 0, 'load'); hud.status.markCareer(true); hud.status.markAssets(); }
     },
     snapshot: () => ({
