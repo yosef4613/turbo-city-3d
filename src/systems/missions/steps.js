@@ -786,6 +786,7 @@ const stunt = {
   },
   target(M, s, st) { return st.ramp ? { x: st.ramp.x, z: st.ramp.z, radius: 8, label: 'הרמפה', heading: st.ramp.heading } : null; },
   objective(M, s, st, E) {
+    if (st.obj) return st.obj; // תוספת של פרק קובעת טקסט קצר (מכונה 66)
     const p = E.pos();
     const g = st.run && D(p, st.run) >= 25 ? ' · G — לנקודת התנופה מול הרמפה' : ' · גז מלא ישר לאמצע הרמפה';
     return (st.ramp && D(p, st.ramp) < 350 ? `${s.objective} · ${speedGauge(p.kmh, stunt.need(E, s, st))}` : s.objective) + g;

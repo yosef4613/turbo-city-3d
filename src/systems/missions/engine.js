@@ -235,6 +235,11 @@ export function createEngine(ctx, story, acts) {
     else api('core').setTime(TOD[name]);
     api('ui').fade(false, 600);
   }
+  // start.clock (0.5 — חצי מהירות): היום לא נגמר באמצע משימה. חוזר לרגיל בסוף המשימה, בהפסקה ובטעינה
+  let slowClock = false;
+  function clockRate(k) {
+    if (k > 0 && k !== 1) { slowClock = true; api('core').setTimeScale(k); } else if (slowClock) { slowClock = false; api('core').setTimeScale(1); }
+  }
   let lapse = null;
   function lapseTick(dt) {
     const L = lapse;
@@ -429,7 +434,8 @@ export function createEngine(ctx, story, acts) {
     busy: (m) => comms.busy(m.id),
     react: (m, line, o) => comms.react(line, { owner: m ? m.id : '', ...o }), // תגובה קצרה בין שורות הנסיעה (מכה, צופר)
     travelSay: (m, g) => say(m, g), // שורות נסיעה מקוד של פרק: מתפזרות לפי המרחק כמו say של השלב
-    input: ctx.input,
+    input: ctx.input, // האובייקט עצמו (E.input.pressed('action'))
+    time: () => t, // שניות משחק מתחילת הריצה
     hush: (m) => comms.cancel(m.id), // עוצר את מה שעוד לא נאמר (הטלפון נסגר כשנפגשים)
     speaking: () => comms.current(), // מי מדבר עכשיו בתור של המשימות {id, char, kind} | null
     charName: (id) => comms.charName(id),
@@ -758,6 +764,7 @@ export function createEngine(ctx, story, acts) {
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
     if (def.start.time && !opts.cut && !(from > 0 && opts.pose)) setTimeOfDay(def.start.time, def.start.nextDay && from === 0);
     if (def.start.weather) weather(def.start.weather);
+    clockRate(def.start.clock);
     if (def.kind === 'story' && def.chapter && def.chapter !== chapter) {
       chapter = def.chapter;
       const ch = story.chapters.find((c) => c.num === chapter);
@@ -773,7 +780,7 @@ export function createEngine(ctx, story, acts) {
     api('ui').removeMarker('m:' + def.id);
     // הפתיח: חוסם רק אם השלב הראשון הוא שיחה
     const first = def.steps[from];
-    if (def.intro && from === 0) {
+    if (def.intro && from === 0 && !opts.pose) { // "נסה שוב" (pose) — בלי לשמוע שוב את כל הפתיח
       // CH1-11: פתיח פנים אל פנים לא עולה על שיחה של המשימה הקודמת ("הגענו…") — מחכים שהתור יתרוקן (עד 12 שנ')
       if (def.intro.kind === 'scene' && comms.busy()) {
         const m = M, blocking = first && first.type === 'talk';
@@ -1065,6 +1072,7 @@ export function createEngine(ctx, story, acts) {
     if (!M) return;
     const m = M;
     const def = m.def;
+    clockRate(1);
     if (ok) {
       exitStep(false);
       M = null;
@@ -1554,6 +1562,7 @@ export function createEngine(ctx, story, acts) {
     retry = null;
     lapse = null;
     if (cutting) { cutting = null; api('ui').fade(false, 200); }
+    slowClock = true; clockRate(1); // השמירה יכולה להכיל שעון איטי של משימה
     later.length = 0;
     for (const x of s.later || []) if (x && x.a && x.a.do) later.push({ left: Number(x.left) || 0, owner: x.owner || '', a: x.a });
     flow.reset();

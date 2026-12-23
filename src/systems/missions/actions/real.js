@@ -23,7 +23,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 
 // המקש של "פעולה" (אחרי החלפת המקשים של מכונה 30 — F; היום — E). הטקסט על המסך נגזר ממנו
 export const KEY = () => { const c = (ACTIONS.action && ACTIONS.action[0]) || 'KeyE'; return c.replace(/^Key/, ''); };
-const PICK_R = 2.2, TRUNK_R = 2.4, PLACE_R = 2.0;
+const PICK_R = 2.2, TRUNK_R = 2.8 /* כמו הטווח של interact: מכשול ליד המדרכה עוצר לפעמים ב-2.42 מ' */, PLACE_R = 2.0;
 
 // ---------- הדרך אל המקום (install, inspect וכל ערכת הפעולות) ----------
 // רחוק מ-60 מ' — נוסעים: הדרישה היא רכב, והמטרה והסמן על המקום. ברגל — רק כשמגיעים (26 מ', או עצרו / יצאו בטווח 60).
@@ -523,7 +523,7 @@ export function withRealDeliver(base) {
         const h = list.find((q) => q.state === 'carry');
         const vid = cargoVid(E, st);
         const tp = vid && trunkPointOf(E, vid);
-        if (!h || !tp || D(p, tp) > TRUNK_R + 0.4) return false;
+        if (!h || !tp || D(p, tp) > TRUNK_R) return false;
         st.vid = vid;
         R.loadInto(st, E, h, vid);
         act(M, s, E, 'load', h);
@@ -535,7 +535,7 @@ export function withRealDeliver(base) {
       if (st.phase === 'unload') {
         const inCar = list.find((q) => q.state === 'car');
         const tp = inCar && trunkPointOf(E, inCar.vid);
-        if (!inCar || !tp || D(p, tp) > TRUNK_R + 0.4) return false;
+        if (!inCar || !tp || D(p, tp) > TRUNK_R) return false;
         inCar.state = 'carry';
         c.cargo = c.cargo.filter((q) => q !== inCar);
         c.hand = inCar;
@@ -1226,7 +1226,7 @@ export function withRealCollect(base) {
       const it = st.items.find((x) => x.prop.state === 'carry');
       const vid = cargoVid(E, st);
       const tp = vid && trunkPointOf(E, vid);
-      if (!it || !tp || D(p, tp) > TRUNK_R + 0.4) return false;
+      if (!it || !tp || D(p, tp) > TRUNK_R) return false;
       st.vid = vid;
       R2.load(M, s, st, E, it, vid);
       return true;
