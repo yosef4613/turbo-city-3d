@@ -232,7 +232,7 @@
      "stage": "m27_home",
      "hint": "חזור למוסך עם כל החלקים",
      "poi": "garage_turbo",
-     "radius": 22,
+     "radius": 11,
      "needVehicle": true
     },
     {
