@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // הגשרים הגדולים (r4-bridges): גשר המיתרים על המסילה וגשר המגדלים הנפתח בפתח הנמל. צריך dist בנוי (או TC3D_DIST).
-//   node tests/city/bigbridges.mjs [--only data,cycle,player,mission,cable] [--shots <dir>]
+//   node tests/city/bigbridges.mjs [--only data,cross,cycle,player,mission,cable] [--shots <dir>]
 // data   — בלי דפדפן: הכביש החדש, השיפועים, המרווח לאוניות, נתיבי האוניות לא נוגעים במגדלים וברציף.
+// cross  — גשר המגדלים מקצה לקצה, הלוך ושוב, ברגל וברכב; המעקה עוצר משני הצדדים.
 // cycle  — מחזור מלא: אונייה מבקשת → פעמון ורמזור → מחסום → התנועה עוצרת → הכנפיים עולות → עוברת → יורדות → התנועה ממשיכה.
 // player — עומד על הכנף: לא עולה; בקצה כנף מורמת: לא נלכד ולא נופל לקרקע; קפיצה מעל הפתח; נפילה למים → חילוץ.
 // mission— לא נפתח במרדף, במשימה שעוברת כאן, או לפני שעבר המרווח; ונפתח כשהמשימה בנויה על זה.
@@ -20,7 +21,7 @@ import { makeDeckFn, BRIDGE_REPORT } from '../../src/systems/city/bridges.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const ONLY = arg('--only', 'data,cycle,player,mission,cable').split(',');
+const ONLY = arg('--only', 'data,cross,cycle,player,mission,cable').split(',');
 const SHOTS = process.argv.includes('--shots') ? path.resolve(arg('--shots')) : null;
 let fails = 0, n = 0;
 const ok = (name, c, info = '') => { n++; if (!c) fails++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); };
@@ -89,6 +90,35 @@ if (needBrowser) {
   ok('הגשר קיים, סגור לאוניות ופתוח לתנועה', base.info && base.info.state === 'closed' && !base.info.closed, JSON.stringify(base.info));
   ok('חוזה ה-api שלם', Object.keys(base.contract || {}).length === 0, JSON.stringify(base.contract));
   ok('מקום במפה: גשר המגדלים', !!base.poi, base.poi && base.poi.name);
+
+  if (ONLY.includes('cross')) {
+    const r = await page.evaluate((TB) => {
+      const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'), I = T.input, out = { foot: [], car: [], rail: [] };
+      T.api('traffic').setDensity(0); T.api('traffic').clearArea(TB.x, TB.zc, 500);
+      if (P.mode() === 'drive') { P.exit(); T.stepOnly(150); }
+      const run = (z0, z1, x, h) => {
+        P.teleport(x, z0, h); T.stepOnly(20); I.hold('up'); I.hold('boost');
+        const o = { from: z0, dy: 0, dx: 0, t: 0, z: z0 }; const sg = Math.sign(z1 - z0);
+        for (; o.t < 150; o.t += 0.5) { T.stepOnly(30); const p = P.position(); o.dy = Math.max(o.dy, Math.abs(p.y - W.raycastGround(p.x, p.z))); o.dx = Math.max(o.dx, Math.abs(p.x - x)); o.low = Math.min(o.low ?? 99, p.y); o.z = p.z; if ((p.z - z1) * sg >= 0) { o.ok = true; break; } }
+        I.clear(); return o;
+      };
+      out.foot.push(run(TB.z0 - 6, TB.z1 + 6, TB.x + 6.8, Math.PI), run(TB.z1 + 6, TB.z0 - 6, TB.x - 6.8, 0));
+      // המעקה: רצים הצידה בשלושה מקומות (קשתות, שרשראות, כנף, מגדל) לשני הצדדים
+      for (const z of [2650, 2800, TB.hingeN + 11, TB.towerN, 2960]) for (const s of [-1, 1]) { P.teleport(TB.x + s * 5, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); T.stepOnly(10); I.hold('up'); I.hold('boost'); T.stepOnly(150); I.clear(); const p = P.position(); out.rail.push([z, +(Math.abs(p.x - TB.x)).toFixed(2), +p.y.toFixed(2)]); }
+      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; P.enter(vid); T.stepOnly(90);
+      const drive = (z0, z1, x, h) => {
+        P.teleport(x, z0, h); T.stepOnly(40); const sg = Math.sign(z1 - z0), o = { from: z0, vMax: 0, bump: 0, t: 0 }; let vy = null, y = null;
+        for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); o.bump = Math.max(o.bump, Math.abs(d)); o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; void vy; void y; if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
+        I.clear(); I.hold('handbrake'); T.stepOnly(120); I.clear(); return o;
+      };
+      out.car.push(drive(TB.z0 + 2, TB.z1 - 4, TB.x - 2.7, Math.PI), drive(TB.z1 - 2, TB.z0 + 4, TB.x + 2.7, 0));
+      P.exit(); T.stepOnly(150); V.despawn(vid); T.api('traffic').setDensity(1);
+      return out;
+    }, TB);
+    ok('ברגל מגדה לגדה, הלוך ושוב, על המדרכה', r.foot.every((q) => q.ok && q.dy < 0.3 && q.low > 2.4), JSON.stringify(r.foot));
+    ok('המעקה עוצר משני הצדדים בכל הגשר', r.rail.every((q) => q[1] < 8.4 && q[2] > 3), JSON.stringify(r.rail));
+    ok('ברכב מגדה לגדה, הלוך ושוב, בלי מדרגות', r.car.every((q) => q.ok && q.bump < 0.35 && q.dx < 2.5), JSON.stringify(r.car));
+  }
 
   if (ONLY.includes('cycle')) {
     // השחקן ליד הגשר (שתהיה תנועה), והאונייה הראשונה שמבקשת
