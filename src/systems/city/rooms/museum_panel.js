@@ -8,7 +8,7 @@ const n1 = (v) => String(Math.round(v * 10) / 10), RTL = '\u200f', IDLE = 30;
 export function status(id, s, p) {
   switch (id) {
     case 'levers': return `אצלך ${s.kg} ק״ג, במרחק ${n1(LEVER.youX - s.f)} מ׳ מהמשען · בארגז ${LEVER.crateKg} ק״ג, במרחק ${n1(s.f - LEVER.loadX)} מ׳ · ${p.lifted ? 'הארגז באוויר!' : 'הארגז על הרצפה'}`;
-    case 'gears': { const t = Math.max(0, s.turned) / (Math.PI * 2); return `הצהוב (36 שיניים): ${n1(t)} סיבובים · האדום (18 שיניים): ${n1(t * 2)} סיבובים, לכיוון ההפוך`; }
+    case 'gears': { const t = Math.max(0, s.turned) / (Math.PI * 2); const r = (v) => (n1(v) === '1' ? 'סיבוב אחד' : n1(v) + ' סיבובים'); return `הצהוב (36 שיניים): ${r(t)} · האדום (18 שיניים): ${r(t * 2)}, לכיוון ההפוך`; }
     case 'electric': return !s.fuse ? 'הנתיך קפץ. קודם מסירים את הקצר, ואז מחזירים אותו' : `${s.mode === 'series' ? 'חיבור בטור' : 'חיבור במקביל'} · ${!s.main ? 'המתג כבוי' : `דולקות ${p.bulbs.filter((i) => i > 0.01).length} מתוך 3`} · זרם: ${n1(p.I)} אמפר`;
     case 'water': return `${n1(s.f)} גלים בשנייה, גל כל ${n1(p.wavelength)} מ׳ · ${s.cork === null ? 'אין פקק על המים' : 'הפקק: עולה, יורד ונשאר במקום'} · הברז ${['סגור', 'פתוח קצת', 'פתוח', 'פתוח עד הסוף'][s.valve]}`;
     case 'bridges': return s.load ? `${s.load === 1 ? 'משקל אחד' : s.load + ' משקלות'} על כל גשר · כפיפה: ${BRIDGE.ids.map((k) => `${{ beam: 'קורה', arch: 'קשת', suspension: 'תלוי' }[k]} ${p[k].gone ? 'נכנע' : n1(p[k].sagNow * 100) + ' ס״מ'}`).join(', ')}` : 'הגשרים ריקים. שימו עליהם משקל';

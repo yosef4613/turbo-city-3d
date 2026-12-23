@@ -237,6 +237,11 @@ ok('יציאה מהמבנה עוצרת מנועים וזמזם', !lv.x.gears.mot
 
 /* ============ ה. הציורים והקבצים ============ */
 const arts = [...new Set(D.ITEMS.filter((i) => i.art).map((i) => i.art[0]))];
+{ // לוח ההפעלה והמבקרים
+  const Pn = await import('../../src/systems/city/rooms/museum_panel.js'), bad = []; for (const id of T.EXHIBIT_IDS) { let q = L.SIMS[id].init(); for (let i = 0; i < 60; i++) { const ops = Pn.opsOf(id), o = ops[(i * 7 + (i >> 2)) % ops.length].op; q = L.SIMS[id].step(L.SIMS[id].act(q, o).s, 0.2); const t = Pn.status(id, q, L.SIMS[id].pose(q)); if (!t || /undefined|NaN|null/.test(t)) bad.push(id + ': ' + t); if (typeof !!Pn.isOn(id, o, q) !== 'boolean') bad.push(id); } } ok('לוח ההפעלה: משפט מצב תקין בכל מצב', !bad.length, bad.slice(0, 3).join(' | '));
+  let q = L.stateNew(); const evs = []; for (const id of T.EXHIBIT_IDS) for (let i = 0; i < 40; i++) { const ops = Pn.opsOf(id); q = L.demoAct(q, id, ops[(i * 5) % ops.length].op); const r = L.step(q, 0.25, null); q = r.st; evs.push(...r.out); } ok('מבקרים שמפעילים תצוגות לא נותנים לשחקן חותמת או גילוי', !evs.length && !L.stampCount(q) && T.EXHIBIT_IDS.every((id) => !Object.keys(q.x[id].flags).length));
+  const b = L.begin({ ...q, x: { ...q.x, levers: { ...q.x.levers, flags: { lifted: true } } } }, 'levers').x.levers; ok('השחקן מתחיל מהמצב שכתוב בשלט, והגילויים נשמרים', b.kg === 20 && b.f === 0 && b.flags.lifted);
+}
 ok('לכל ציור שהתוכנית מבקשת יש פונקציה ומידה', arts.every((a) => A.SIZES[a] && typeof A.SIZES[a].fn === 'function'), arts.join(' '));
 const AT = A.atlasPlan(), rs = Object.values(AT.rects), ov = []; rs.forEach((a, i) => rs.forEach((b, j) => { if (j > i && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) ov.push(i + ',' + j); }));
 ok('האטלס: עד 2048, בלי חפיפות, וכל ציור קבוע שבתוכנית נמצא בו', AT.w <= 2048 && AT.h <= 2048 && !ov.length && D.ITEMS.filter((i) => i.art && !A.SIZES[i.art[0]].live).every((i) => AT.rects[A.atlasKey(...i.art)]), `${AT.w}×${AT.h}, ${rs.length} ציורים`);
