@@ -432,7 +432,8 @@ function bench(K, hipD, hipY, rec, hw, nHead) {
   const X = [1, 0, 0], z0 = hipD - L / 2, yc = hipY - 0.085, yBot = Math.max(hipY - 0.42, yc - 0.2);
   const u = [-1, -0.2, 0.2, 1], cu = [0.012, 0, 0.016, 0.0], at1 = (r, c) => (c === 1 ? A : C);
   const rib = (r, c, i, j) => (c === 1 ? 0.95 : (i ? 0.8 : 1.1) * (j === (c ? 0 : 1) ? 0.72 : 1));
-  sheet(B, [[yBot, -0.29], [yc - 0.025, -0.34], [yc + 0.015, -0.28], [yc - 0.01, 0.12]].map(([y, z]) => u.map((k, j) => [k * hw, y + cu[j], z0 + z])), at1, [0, 1, -0.4], 0.5, rib);
+  sheet(B, [[yBot, -0.29], [yc - 0.025, -0.34], [yc + 0.015, -0.28], [yc - 0.01, 0.12]].map(([y, z]) => u.map((k, j) => [k * hw, y + cu[j], z0 + z])), (r, c) => (r === 0 && hipD > K.rig.hipD + 0.1 ? null : at1(r, c)), // החזית של ספסל אחורי מוסתרת במושבים הקדמיים
+    [0, 1, -0.4], 0.5, rib);
   const U = [0, Math.cos(rec), Math.sin(rec)], F = [0, Math.sin(rec), -Math.cos(rec)], H = [0, hipY, z0];
   let bh = 0.6;
   for (let k = 0; k < 20; k++) { const p = at(H, X, U, F, hw * 0.7, bh, -0.2); if (p[1] < sp.roof(p[2] + L / 2, hw * 0.7) - 0.02) break; bh -= 0.025; }
@@ -501,7 +502,7 @@ function dashboard(K) {
   // פתחי אוורור: שקע כהה ושלבים בהירים
   const Vd = M('#0b0c0d', 0, 0.8, 1), Vs = M(pal.spoke, 0.4, 0.4);
   const vy0 = yAc + 0.012, vy1 = yF - 0.006, vm = (vy0 + vy1) / 2;
-  if (!old) for (const [x0, x1] of [[-hw + 0.03, -hw + 0.13], [hw - 0.15, hw - 0.04], [0.09, 0.19], ...(ev ? [] : [[-0.05, 0.05]])]) {
+  if (!old) for (const [x0, x1] of [[-hw + 0.03, -hw + 0.13], [hw - 0.15, hw - 0.04], [0.09, 0.19], ...(ev || K.lite ? [] : [[-0.05, 0.05]])]) {
     if (x0 < rig.xs + bw && x1 > rig.xs - bw) continue;
     D.on(x0, x1, vy0, vy1, Vd); D.on(x0 + 0.004, x1 - 0.004, vm - 0.004, vm + 0.004, Vs, 0.008);
   }
@@ -583,13 +584,20 @@ function screen(K, D, old) {
   q(-sw, sw, 0, sh, Fr, 0);
   sheet(B, [[P(-sw, 0, 0), P(-sw, sh, 0), P(sw, sh, 0), P(sw, 0, 0)], [P(-sw, 0, -0.018), P(-sw, sh, -0.018), P(sw, sh, -0.018), P(sw, 0, -0.018)]], Fr, (m) => sub(m, P(0, sh / 2, -0.009)), 0.9);
   const n0 = B.n, b = 0.007, Em = (h) => { return M(h, 0, 0.6, 1); };
-  q(-sw + b, sw - b, b, sh - b, Em('#1c3a55'), 0.002);
-  q(-sw + b, -sw * 0.2, sh * 0.45, sh - b, Em('#2f6d4c'), 0.003);
-  q(sw * 0.45, sw - b, b, sh * 0.42, Em('#2f6d4c'), 0.003);
-  quad(B, P(-sw * 0.5, b, 0.004), P(-sw * 0.36, b, 0.004), P(sw * 0.5, sh - b, 0.004), P(sw * 0.36, sh - b, 0.004), Em('#c9d6df'), N);
+  // מפה במצב לילה: קרקע, פארק, נחל, רשת רחובות, כביש ראשי אלכסוני — והמסלול המואר עם חץ המיקום
+  const st = (x0, y0, x1, y1, t, a, e) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, u = (-dy / l) * t, v = (dx / l) * t; quad(B, P(x0 + u, y0 + v, e), P(x0 - u, y0 - v, e), P(x1 - u, y1 - v, e), P(x1 + u, y1 + v, e), a, N); };
+  const X0 = -sw + b, X1 = sw - b, Y0 = b, Y1 = sh - b, mx = (k) => X0 + (X1 - X0) * k, my = (k) => Y0 + (Y1 - Y0) * k, Rd = Em('#8f9aa6');
+  q(X0, X1, Y0, Y1, Em('#3a434e'), 0.002);
+  q(mx(0.06), mx(0.3), my(0.6), my(0.92), Em('#3c8a56'), 0.003);
+  st(X1, my(0.18), mx(0.55), Y0 + 0.004, 0.0075, Em('#2f74b0'), 0.003);
+  if (K.id !== 'micro') { st(X0, my(0.48), X1, my(0.48), 0.0022, Rd, 0.0036); st(mx(0.74), Y0, mx(0.74), Y1, 0.0022, Rd, 0.0036); }
+  st(mx(0.28), Y0, mx(0.52), Y1, 0.0042, Em('#d8dee4'), 0.0042);
   K.noAO.push([n0, B.n]);
   for (let i = n0; i < B.n; i++) for (let k = 0; k < 3; k++) B._col[i * 3 + k] *= 1.6;
-  glowPoly(K, [P(-sw * 0.05, sh * 0.42, 0.006), P(sw * 0.1, sh * 0.42, 0.006), P(sw * 0.025, sh * 0.66, 0.006)], N); // חץ המיקום
+  // המסלול (צהוב מואר): לאורך הכביש הראשי ואז ימינה, וחץ המיקום
+  const x48 = mx(0.28 + 0.24 * 0.48), y48 = my(0.48), gl = (p) => glowPoly(K, p.map(([x, y]) => P(x, y, 0.0052)), N), rw = 0.0021;
+  gl([[mx(0.33) - rw, my(0.2)], [mx(0.33) + rw, my(0.2)], [x48 + rw, y48], [x48 - rw, y48]]); gl([[x48, y48 - rw], [mx(0.74), y48 - rw], [mx(0.74), y48 + rw], [x48, y48 + rw]]);
+  gl([[mx(0.33) - 0.0085, my(0.1)], [mx(0.33) + 0.0085, my(0.1)], [mx(0.33) + 0.002, my(0.3)]]);
   if (ev) digitsAt(K, P(-sw + 0.02, sh * 0.5, 0.005), P(-sw + 0.115, sh * 0.5, 0.005), P(-sw + 0.115, sh * 0.5 + 0.058, 0.005), N);
 }
 
@@ -629,10 +637,11 @@ function steering(K, dash) {
   const lo = (k, c) => oc.concat([oc[0]]).map(([a, b]) => loc(a * k, b * k, c));
   sheet(B, [lo(1.02, -0.022), lo(0.76, 0.012)], Hub, (m) => add(sub(m, loc(0, 0, -0.03)), mul(N, 0.02)), 0.4);
   poly(B, lo(0.76, 0.012).slice(0, 7), Hub, N);
-  quad(B, loc(0, -0.017, 0.0135), loc(0.02, 0, 0.0135), loc(0, 0.012, 0.0135), loc(-0.02, 0, 0.0135), Sp, N);
+  // הסמל: ברק (טורבו)
+  for (const q of [[[0.007, 0.021], [-0.013, -0.004], [0.004, -0.002]], [[-0.007, -0.025], [0.013, 0], [-0.004, -0.002]]]) poly(B, q.map(([a, b]) => loc(a * kp, b * kp, 0.0135)), Sp, N);
   // הגל (לא מסתובב) וידיות האיתות והמגבים
   const colEnd = [rig.xs, Math.min(dash.yB - 0.07, rig.wY - 0.05), dash.dR - 0.06 - L / 2];
-  tube(B, loc(0, 0, -0.028), colEnd, 0.036, 0.05, 5, M(pal.dash, 0, 0.7));
+  tube(B, loc(0, 0, -0.028), colEnd, 0.036, 0.05, 4, M(pal.dash, 0, 0.7));
   const St = M('#25272a', 0, 0.5);
   for (const s of [-1, 1]) { const a = loc(s * 0.03, 0, -0.05), b = loc(s * 0.15, 0.03, -0.045), u = mul(V, 0.009); quad(B, sub(a, u), sub(b, u), add(b, u), add(a, u), St, N); quad(B, sub(a, u), sub(b, u), add(b, u), add(a, u), St, mul(N, -1)); }
 }
@@ -713,10 +722,13 @@ function lining(K, opt) {
   if (!bus && pal !== PALS.old && dFire + 0.3 < rig.hipD - 0.4) for (const [x, w] of [[0.09, 0.022], [-0.02, 0.035]]) quad(B, [rig.xs + x - w, yFl + 0.06, z(dFire + 0.24)], [rig.xs + x + w, yFl + 0.06, z(dFire + 0.24)], [rig.xs + x + w, yFl + 0.17, z(dFire + 0.17)], [rig.xs + x - w, yFl + 0.17, z(dFire + 0.17)], M(pal === PALS.sport ? '#b9bfc5' : '#4a4d52', 0.3, 0.5), [0, 0.4, 1]);
   // מסילת הגג: מראש החלון אל שפת השמשה / התקרה (מיתר — תמיד בתוך הפח). בג'יפ פתוח — רק מסגרת השמשה
   const ry = (d, i) => { const p = pt(d, i); return [Math.max(0, p[0] - 0.012), p[1] - 0.012]; };
+  // העמוד הקדמי: רצועה דקה לאורך קו הדלת (מהעין ~5°, כמו רכב אמיתי). הפח שמאחוריו רחב יותר (~20 ס"מ), אבל הוא חד־צדדי —
+  // מבפנים רואים דרכו את הכביש כמו דרך השמשה
+  const POST = S.big ? 0.075 : 0.06;
   const rl = []; // תחנות [d, הנקודה הפנימית]
   const dc0 = S.k1 - 0.025, dc1 = S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
   const nW = S.big ? 3 : 2;
-  for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, q = ry(d, 19); rl.push([d, [q[0] - 0.02, q[1] - 0.004]]); }
+  for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {
     const nR = bus ? 5 : Math.max(2, Math.min(3, Math.round((dc1 - dc0) / 0.8)));
     for (let i = 1; i <= nR; i++) { const d = dc0 + ((dc1 - dc0) * i) / nR; const p = pt(d, 18); rl.push([d, [p[0] - 0.045, p[1] - 0.03]]); }
@@ -727,7 +739,7 @@ function lining(K, opt) {
     sheet(B, [rl.map(([d]) => { const p = ry(d, 15); return [s * p[0], p[1] - (d > S.k2 + 0.05 && !S.boxy ? 0.04 : 0.016), z(d)]; }), rl.map(([d, q]) => [s * q[0], q[1], z(d)])], Rf, (m) => [-s, -0.6, 0], 0.5);
     // עמודים בין החלונות: מראש הדלת אל המסילה
     if (open) continue;
-    const bands = zones.bands.filter(([a, b]) => b > a && a > S.k0 + 0.05 && b < dEnd + 0.02).concat([[S.k0 + (S.big ? 0.03 : 0), S.k0 + (S.big ? 0.11 : 0.095)]]);
+    const bands = zones.bands.filter(([a, b]) => b > a && a > S.k0 + 0.05 && b < dEnd + 0.02).concat(S.big ? [[S.k0 + 0.03, S.k0 + 0.07]] : []);
     const lastE = zones.side.length ? zones.side[zones.side.length - 1][1] : S.k1;
     if (bus && s > 0) for (const [a, b] of zones.busDoors) bands.push([a, a + 0.05], [b - 0.05, b], [(a + b) / 2 - 0.02, (a + b) / 2 + 0.02]);
     const tailC = S.boxy ? [lastE, dEnd + 0.03] : [lastE, S.k3 - 0.02];
@@ -787,13 +799,19 @@ function mirror(K, open) {
   if (info.kind !== 'car' && info.kind !== 'bus') return;
   const bus = info.kind === 'bus';
   const d = S.k0 + (S.k1 - S.k0) * (bus ? 1 : 0.8) + (bus ? 0.12 : 0.05), yT = sp.sf.topY(d, 0) - 0.012;
-  const w = bus ? 0.17 : 0.11, h = 0.03, y = Math.min(yT - 0.075, K.yEye + 0.13 < yT - 0.075 ? Math.max(yT - 0.11, K.yEye + 0.1) : yT - 0.075), c = [0, y, z(d + 0.05)];
+  const w = bus ? 0.16 : 0.088, h = bus ? 0.03 : 0.025, y = Math.min(yT - 0.075, K.yEye + 0.13 < yT - 0.075 ? Math.max(yT - 0.11, K.yEye + 0.1) : yT - 0.075), c = [0, y, z(d + 0.05)];
   const F = norm([-0.35, 0, 1]), X = norm(cross([0, 1, 0], F)), U = [0, 1, 0];
   const o = [[-1, -0.5], [-0.86, -1], [0.86, -1], [1, -0.5], [1, 0.5], [0.86, 1], [-0.86, 1], [-1, 0.5]];
   const Hs = M('#1c1e21', 0, 0.5);
   sheet(B, [o.concat([o[0]]).map(([a, b]) => at(c, X, U, F, a * w * 0.8, b * h * 0.7, -0.03)), o.concat([o[0]]).map(([a, b]) => at(c, X, U, F, a * w, b * h, 0))].map((r) => r.filter((_, i) => i % 2 === 0)), Hs, (m) => add(sub(m, c), mul(F, -0.01)), 0.2);
-  const n0 = B.n;
-  poly(B, o.map(([a, b]) => at(c, X, U, F, a * w, b * h, 0)), M('#56636d', 0, 0.3), F);
+  // הזכוכית: שמיים חיוורים למעלה, קו אופק בהיר, וכביש כהה למטה (מעבר בצבעי הקודקודים); מסגרת דקה כהה סביבה
+  const n0 = B.n, Gl = M('#ffffff', 0, 0.5, 1), kx = w * 0.95, ky = h * 0.86, m = (a, b) => at(c, X, U, F, a * kx, b * ky, 0.001);
+  const grad = (P, f) => { const i0 = B.n; poly(B, P.map(([a, b]) => m(a, b)), Gl, F); for (let i = i0; i < B.n; i++) { const t = Math.max(0, Math.min(1, f((B._pos[i * 3 + 1] - c[1]) / ky))), [c0, c1] = f.c; for (let k = 0; k < 3; k++) B._col[i * 3 + k] = c0[k] + (c1[k] - c0[k]) * t; } };
+  const H0 = -0.1, sky = (v) => (v - H0) / (1 - H0), road = (v) => (v + 1) / (1 + H0);
+  sky.c = [lin('#d9dcd8'), lin('#8296a6')]; road.c = [lin('#2c2e30'), lin('#6d6e6c')];
+  poly(B, o.map(([a, b]) => at(c, X, U, F, a * w, b * h, 0)), Hs, F);
+  grad([[-1, H0], [1, H0], [1, 0.5], [0.86, 1], [-0.86, 1], [-1, 0.5]], sky);
+  grad([[-1, -0.5], [-0.86, -1], [0.86, -1], [1, -0.5], [1, H0], [-1, H0]], road);
   K.noAO.push([n0, B.n]);
   if (!open) quad(B, [-0.012, y + 0.01, z(d + 0.02)], [0.012, y + 0.01, z(d + 0.02)], [0.012, yT, z(d)], [-0.012, yT, z(d)], Hs, [0, 0, 1]);
 }
@@ -996,7 +1014,7 @@ export function buildCabin(S, info, B) {
   else if (truckish && dEnd > rig.hipD + 0.6) { dEnd = rig.hipD + 0.42; wall = true; }
   sp.rearOpen = (d) => dEnd - d > 0.7;
   const K = {
-    B: D, G: B.lights, sp, S, info, pal, rig, L, z: (d) => d - L / 2, yFl, dEnd, wall, open, ev: !!info.ev, lite: id === 'comet' || id === 'micro' || id === 'luxury', taxi: feat.has('taxiSign'), zones: glassZones(S, info), occ: [], noAO: [], gain: open ? 1.3 : GAIN, gainIn: open ? 2 : GAIN_IN, warm: !open,
+    B: D, G: B.lights, sp, S, info, pal, rig, L, z: (d) => d - L / 2, yFl, dEnd, wall, open, ev: !!info.ev, lite: id === 'wagon' || id === 'comet' || id === 'micro' || id === 'luxury', taxi: feat.has('taxiSign'), zones: glassZones(S, info), occ: [], noAO: [], gain: open ? 1.3 : GAIN, gainIn: open ? 2 : GAIN_IN, warm: !open,
     id, dFire: Math.max(0.06, S.k0 - 0.02), yGlass: (d, x) => Math.min(sp.sf.topY(d, 0), sp.sf.topY(d, x)),
     yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05), dm.H - 0.12), rear: null,
   };
