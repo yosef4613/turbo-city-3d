@@ -495,9 +495,9 @@ try {
     const lv1 = await ev(page, () => { window.__TC3D.step(1); const L = window.__TC3D.state().audio.level; return L.radio ?? L.music; });
     const adc = await stepUntil(page, 'fl && fl.active && fl.kind === "ad"', 12 * 60 * 60, 60, 3);
     await page.waitForTimeout(1500);
-    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, fl: s.flash, adReady: s.shows.adReady }; });
+    const am = await ev(page, () => { window.__TC3D.step(1); const s = window.__TC3D.state().audio; return { lv: s.level.radio ?? s.level.music, dk: s.duck, fl: s.flash, adReady: s.shows.adReady }; });
     const AP = adSeq(await since(page, sP));
-    ok('המלחין: פרסומת אחרי ~10 דק׳ האזנה (9–11), מוקלטת, וה-duck עמוק', adc && AP && isAd(AP.on.steps[0]) && am.fl.ads.heard >= 535 && am.lv < lv1 - 4, `${AP ? AP.on.steps[0] : ''} · heard=${am.fl.ads.heard} · ${lv1} → ${am.lv} dB`);
+    ok('המלחין: פרסומת אחרי ~10 דק׳ האזנה (9–11), מוקלטת, וה-duck עמוק', adc && AP && isAd(AP.on.steps[0]) && am.fl.ads.heard >= 535 && am.dk >= 0.25 && am.dk <= 0.35, `${AP ? AP.on.steps[0] : ''} · heard=${am.fl.ads.heard} · ${am.dk} · ${lv1} → ${am.lv} dB`);
     ok('פרסומת ארוכה — מהשקית של "קול טורבו" (הבאה נטענת), קצרה — מהסבב של מרדכי', AP && (/^shows\.ad\./.test(AP.on.steps[0]) ? AP.on.ad === adReady0 && am.adReady !== adReady0 : isNews(AP.on.steps[0], 'ads')), `${AP && AP.on.ad} · לפני: ${adReady0} · אחרי: ${am.adReady}`);
     const re = realErrors(errors);
     ok('הקשר שמע: אין שגיאות בקונסול', re.length === 0, re.slice(0, 3).join(' | '));

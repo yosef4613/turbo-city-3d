@@ -35,16 +35,52 @@ export function signGeometry(P, N, UV, EM) {
 }
 
 const W = 2048;
+const HALF = (W >> 1) - 1; // שני תאים רחבים בשורה: 1024 + רווח + 1024 לא נכנסים ב-2048, וכל שלט רחב תפס שורה שלמה
+
+// אריזת "קו רקיע" (r4-stall-gc): כל תא במקום הנמוך ביותר שהוא נכנס בו. קודם — מדפים לפי הגובה, עם ~30% שטח ריק. מחזיר את הגובה
+function packSkyline(cells, order, gap = 2) {
+  let sky = [{ x: 0, y: 0, w: W }], H = 0;
+  for (const i of order) {
+    const c = cells[i], h = c.ph + gap;
+    let bx = 0, by = Infinity;
+    for (let k = 0; k < sky.length; k++) {
+      const x = sky[k].x;
+      if (x + c.pw > W) break;
+      let y = 0, rem = Math.min(c.pw + gap, W - x);
+      for (let j = k; rem > 0 && j < sky.length; j++) { y = Math.max(y, sky[j].y); rem -= sky[j].w; }
+      if (y < by) { by = y; bx = x; }
+    }
+    c.x = bx; c.y = by; H = Math.max(H, by + c.ph);
+    const x1 = Math.min(W, bx + c.pw + gap), next = [];
+    for (const s of sky) {
+      const e = s.x + s.w;
+      if (e <= bx || s.x >= x1) { next.push(s); continue; }
+      if (s.x < bx) next.push({ x: s.x, y: s.y, w: bx - s.x });
+      if (e > x1) next.push({ x: x1, y: s.y, w: e - x1 });
+    }
+    next.push({ x: bx, y: by + h, w: x1 - bx });
+    next.sort((p, q) => p.x - q.x);
+    sky = [];
+    for (const s of next) { const l = sky[sky.length - 1]; if (l && l.y === s.y) l.w += s.w; else sky.push(s); }
+  }
+  return H;
+}
+
 export class SignBoard {
   constructor() {
     this.cells = []; // { w, h, s (קנה מידה באטלס), draw, x, y, pw, ph }
+    // התאמת הרזולוציה למה שרואים (r4-stall-gc; רק גיליון העיר — props.js): { rows — שורות פיקסלים במסך, maxH — גובה מרבי לגיליון,
+    // atlas — קנה מידה לאטלס שלטי החוצות, ground(x, z) }. תא עם keep — לא מוקטן (שלטי החנויות: עוברים לידם ברגל). בלי fit — כל תא בגודל שביקשו
+    this.fit = null;
     this.items = []; // { cell, geo, m (Matrix4), em, sub }
     this.mesh = null; this.canvas = null; this.tex = null;
   }
-  // תא באטלס: w×h (פיקסלים של הציור), draw(g, w, h); maxW — רוחב מרבי באטלס (הקטנה)
-  cell(w, h, draw, maxW = 1024) {
-    const s = Math.min(1, maxW / w);
-    this.cells.push({ w, h, s, draw, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
+  // תא באטלס: w×h (פיקסלים של הציור), draw(g, w, h); maxW — רוחב מרבי באטלס (הקטנה); near — המרחק הקרוב ביותר (מ') שממנו רואים
+  // את השלט, כשהגובה מעל הקרקע מטעה (רציף של רכבת, מזח); ‏'atlas' — אטלס של שלטים רבים.
+  // draw = null — תא שמצויר בחלקים אחרי finish (paint)
+  cell(w, h, draw, maxW = 1024, near = 0) {
+    const s = Math.min(1, (maxW > HALF && maxW < W ? HALF : maxW) / w);
+    this.cells.push({ w, h, s, draw, parts: null, near, x: 0, y: 0, pw: Math.ceil(w * s), ph: Math.ceil(h * s) });
     return this.cells.length - 1;
   }
   // גאומטריה של three (position, normal, uv 0..1 בתוך התא) במיקום (x, y, z) ובסיבוב y (כמו mesh.position / mesh.rotation.y);
@@ -55,20 +91,49 @@ export class SignBoard {
     this.items.push(it);
     return it;
   }
+  // כמה פיקסלים למטר צריך כל תא: בשלט במרחק d, מטר אחד תופס ‎0.866·rows/d שורות במסך (שדה ראייה 60°). מעבר לזה הכרטיס ממילא
+  // דוגם רמה קטנה יותר. המרחק — לפי הגובה מעל העיניים (שלט על גג לא רואים מ-4 מ'), ולא פחות מ-5 מ' (3 מ' לשלט בגובה העיניים, שניגשים אליו ברגל)
+  fitCells() {
+    const F = this.fit, need = new Float64Array(this.cells.length), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (const it of this.items) {
+      const cl = this.cells[it.cell], P = it.geo.attributes.position, U = it.geo.attributes.uv;
+      if (cl.keep) { need[it.cell] = 1; continue; }
+      if (cl.near === 'atlas') { need[it.cell] = Math.max(need[it.cell], F.atlas || 1); continue; }
+      if (!U) continue;
+      let mA = 0, uA = 0, y = 0, x = 0, z = 0;
+      for (let k = 0; k + 2 < P.count; k += 3) {
+        a.fromBufferAttribute(P, k); b.fromBufferAttribute(P, k + 1).sub(a); c.fromBufferAttribute(P, k + 2).sub(a);
+        mA += b.cross(c).length() / 2;
+        uA += Math.abs((U.getX(k + 1) - U.getX(k)) * (U.getY(k + 2) - U.getY(k)) - (U.getY(k + 1) - U.getY(k)) * (U.getX(k + 2) - U.getX(k))) / 2;
+      }
+      if (it.sub) uA *= Math.abs((it.sub[2] - it.sub[0]) * (it.sub[3] - it.sub[1]));
+      if (!(mA > 0) || !(uA > 0)) continue;
+      a.setFromMatrixPosition(it.m); x = a.x; y = a.y; z = a.z;
+      const g = F.ground ? F.ground(x, z) : y, dy = Math.max(0, y - (Number.isFinite(g) ? g : y) - 1.7);
+      const d = cl.near > 0 ? cl.near : Math.max(dy < 1.5 ? 3 : 5, 1.2 * dy);
+      // שלט קטן (עד 8 מ"ר) גבוה מעל ה"קרקע" — אולי עומדים לידו על סיפון שהקרקע לא יודעת עליו: לא פחות מ-90 (‏1080 שורות)
+      const ppm = Math.max((0.866 * F.rows) / d, mA < 8 ? (90 * F.rows) / 1080 : 0);
+      need[it.cell] = Math.max(need[it.cell], ppm * Math.sqrt(mA / (uA * cl.pw * cl.ph)));
+    }
+    this.cells.forEach((cl, i) => { const k = need[i]; if (k > 0 && k < 1) { cl.pw = Math.max(16, Math.ceil(cl.pw * k)); cl.ph = Math.max(8, Math.ceil(cl.ph * k)); } });
+  }
   finish(name = 'city-signs') { const it = this.finishSteps(name); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
   // אותה בנייה בצעדים (r4-stall-doors): yield אחרי כל תא — לפנים שנבנים תוך כדי משחק. cpu — הקנבס בזיכרון הרגיל
-  // (ההעלאה לכרטיס ברצועות לא מחכה לקריאה חזרה)
-  *finishSteps(name = 'city-signs', cpu = false) {
+  // (ההעלאה לכרטיס ברצועות לא מחכה לקריאה חזרה). maxH — גובה מרבי: אטלס גבוה מזה מוקטן מראש (הכרטיס היה מקטין אותו בעצמו, לאט)
+  *finishSteps(name = 'city-signs', { cpu = false, maxH = this.fit ? this.fit.maxH : 8192 } = {}) {
     if (this.mesh || !this.items.length) return this.mesh;
-    // אריזה במדפים (גובה יורד), רוחב 2048
-    const order = this.cells.map((c, i) => i).sort((a, b) => this.cells[b].ph - this.cells[a].ph);
-    let x = 0, y = 0, shelf = 0;
-    for (const i of order) {
-      const c = this.cells[i];
-      if (x + c.pw > W) { x = 0; y += shelf + 2; shelf = 0; }
-      c.x = x; c.y = y; x += c.pw + 2; shelf = Math.max(shelf, c.ph);
+    if (this.fit) this.fitCells();
+    // אריזה (גובה יורד), רוחב 2048; גבוה מהמותר (גבול הכרטיס / התקציב) — מקטינים את כולם מעט ואורזים שוב
+    const C = this.cells, order = C.map((c, i) => i);
+    let top = 0;
+    for (let k = 0; k < 24; k++) {
+      order.sort((a, b) => C[b].ph - C[a].ph || C[b].pw - C[a].pw);
+      top = packSkyline(C, order);
+      if (!(top > maxH)) break;
+      const f = Math.max(0.9, Math.sqrt(maxH / top));
+      for (const c of C) if (!c.keep) { c.pw = Math.max(16, Math.floor(c.pw * f)); c.ph = Math.max(8, Math.floor(c.ph * f)); }
     }
-    const H = Math.max(4, Math.ceil((y + shelf) / 4) * 4);
+    const H = Math.max(4, Math.ceil(top / 4) * 4);
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
     if (cpu) this.canvas.getContext('2d', { willReadFrequently: true });
@@ -113,17 +178,63 @@ export class SignBoard {
     for (const it of this.items) { if (it.hidden) this.hide(it); it.geo = null; }
     return this.mesh;
   }
-  draw(i) {
-    const c = this.cells[i], g = this.canvas.getContext('2d');
+  draw(i, cv = this.canvas, x = this.cells[i].x, y = this.cells[i].y) {
+    const c = this.cells[i];
+    if (c.draw) this.within(i, c.draw, true, cv, x, y);
+    if (c.parts) for (const fn of c.parts) this.within(i, fn, false, cv, x, y);
+  }
+  // ציור חלק מתא, מעל מה שכבר יש בו (העלאה לכרטיס — כשהקורא מסמן tex.needsUpdate). החלקים נשמרים — לציור מחדש (restore)
+  paint(i, fn) { const c = this.cells[i]; (c.parts || (c.parts = [])).push(fn); if (this.canvas) this.within(i, fn, false); }
+  within(i, fn, clear = true, cv = this.canvas, x = this.cells[i].x, y = this.cells[i].y) {
+    const c = this.cells[i], g = cv.getContext('2d');
     g.save();
-    g.beginPath(); g.rect(c.x, c.y, c.pw, c.ph); g.clip();
-    g.clearRect(c.x, c.y, c.pw, c.ph);
-    g.translate(c.x, c.y); g.scale(c.pw / c.w, c.ph / c.h);
-    try { c.draw(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
+    g.beginPath(); g.rect(x, y, c.pw, c.ph); g.clip();
+    if (clear) g.clearRect(x, y, c.pw, c.ph);
+    g.translate(x, y); g.scale(c.pw / c.w, c.ph / c.h);
+    try { fn(g, c.w, c.h); } catch (e) { /* שלט פגום */ }
     g.restore();
   }
-  // ציור מחדש של תא (למשל אחרי טעינת המותגים) — העלאה של האטלס בפריים הבא
-  redraw(i) { if (!this.canvas) return; this.draw(i); this.tex.needsUpdate = true; }
+  // ציור מחדש של תא (למשל אחרי טעינת המותגים). הגיליון כבר בכרטיס — מעלים רק את התא (r4-stall-gc: קודם עלו מחדש כל ~100 מ"ב)
+  redraw(i, renderer = null) {
+    if (!this.tex) return;
+    if (this.canvas) this.draw(i);
+    if (this.live(renderer)) this.patch(i, renderer);
+    else if (this.canvas) this.tex.needsUpdate = true;
+  }
+  live(r) { return !!(r && r.properties && r.properties.has(this.tex) && this.tex.version > 0 && r.properties.get(this.tex).__version === this.tex.version); }
+  patch(i, r) {
+    const c = this.cells[i], gl = r.getContext(), cv = document.createElement('canvas');
+    cv.width = c.pw; cv.height = c.ph;
+    this.draw(i, cv, 0, 0);
+    const src = new THREE.Texture(cv), auto = this.tex.mipmapsAutoUpdate;
+    r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+    this.tex.mipmapsAutoUpdate = true; // המיפמפים נבנים בכרטיס, אחרי התא
+    try { r.copyTextureToTexture(src, this.tex, null, new THREE.Vector2(c.x, this.H - c.y - c.ph), 0, 0); } finally { this.tex.mipmapsAutoUpdate = auto; }
+  }
+  // הקנבס של הגיליון לא נחוץ אחרי שהוא בכרטיס (עשרות מ"ב בזיכרון הרגיל): משתחרר אחרי ההעלאה הבאה. redraw ממשיך לעבוד, תא תא
+  release(renderer = null) {
+    if (!this.canvas) return;
+    const free = () => {
+      this.tex.onUpdate = null;
+      if (!this.canvas) return;
+      this.tex.image = { width: W, height: this.H }; // three שואל על המידות (העתקת תאים)
+      this.canvas.width = this.canvas.height = 1;
+      this.canvas = null;
+    };
+    if (this.live(renderer)) free(); else this.tex.onUpdate = free;
+  }
+  // הכרטיס אותחל (אובדן הקשר): הטקסטורה תועלה מחדש, ולכן צריך שוב את הקנבס
+  restore() {
+    if (!this.tex) return;
+    const freed = !this.canvas; // אובדן באמצע הטעינה: עוד לא צויר הכול, והקנבס נשאר
+    if (freed) {
+      this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = this.H;
+      for (let i = 0; i < this.cells.length; i++) this.draw(i);
+      this.tex.image = this.canvas;
+    }
+    this.tex.needsUpdate = true;
+    if (freed) this.release();
+  }
   // הסתרת שלט (כיווץ הקודקודים שלו לנקודה)
   hide(it) {
     it.hidden = true;

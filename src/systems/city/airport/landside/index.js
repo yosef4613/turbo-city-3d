@@ -5,7 +5,7 @@
 // (5 סוגים), + נקודות אור אחת, + לוח הטיסות (קנבס חי של הטרמינל, createBoard). קריאות ציור: ~12 (בלי אריחים).
 import * as THREE from 'three';
 import { landsideLayout, lotFree } from './layout.js';
-import { createLandsideSigns } from './signs.js';
+import { createLandsideSignsSteps } from './signs.js';
 import { createSignBatch } from './sbatch.js';
 import { buildFront } from './front.js';
 import { buildBusStops } from './transit.js';
@@ -14,19 +14,31 @@ import { buildHotel } from './hotel.js';
 import { buildWalkways } from './walkway.js';
 import { buildCars } from './cars.js';
 import { buildBarriers } from './barrier.js';
+import { MEN } from './prims.js';
+import { createStanders } from '../../../peds/standers.js';
+import { F, STYLE } from '../../../peds/mesh.js';
 import { makePlan, schedule } from '../terminal/plan.js';
 import { createBoard, signGeometry } from '../terminal/labels.js';
 
 const NEAR = 700;   // מ' מהמלבן של הצד של העיר: מעבר לזה — רק ההילות (בלילה)
 const FAR = 1500;
 
-export function buildLandside(L, world, env, ctx) {
+// הרשומות של man() (prims.js) → מראה של הולכי הרגל: כובע מצחייה או כיפה; חליפה, סוודר או חולצה; ילדים אין כאן
+function standerLook(q, i) {
+  const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, vest = q.shirt === '#ff8a1f', r = (k) => ((i * 37 + k * 53) % 100) / 100, kip = !q.hat;
+  const top = vest ? F.VEST : r(1) < 0.3 ? F.JACKET : r(1) < 0.55 ? F.SWEATER : F.TUCK, dark = top === F.JACKET;
+  return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, L: { kind: r(2) > 0.85 ? 'old' : 'man', h: q.h, skin: lin(q.skin), hair: r(2) > 0.85 ? 0.8 : r(3) < 0.5 ? r(4) * 0.08 : 1 + r(4) * 0.4, pants: lin(q.trousers),
+    shirt: vest || top === F.TUCK && !dark ? lin(vest ? '#26303a' : q.shirt) : lin('#eceae4'), coat: lin(vest ? '#ff7a10' : dark ? '#1c2028' : q.shirt), acc: lin(q.hat || (r(5) < 0.5 ? '#101216' : '#1f2a44')), style: vest ? STYLE.HIVIS : 0,
+    flags: top | (kip ? F.KIPPAH : F.CAP) | (r(6) < 0.6 ? F.BEARD : 0) | (r(7) < 0.3 ? F.GLASSES : 0) | (kip && r(8) < 0.4 ? F.PEOT : 0) } };
+}
+
+export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield בין החלקים (shared/slice.js)
   const S = landsideLayout(world, L);
   if (!S) return null;
   const warn = (m) => { try { ctx.warn(m); } catch { /* */ } };
   const t0 = performance.now();
   let buildMs = 0;
-  const signs = createLandsideSigns(ctx, S);
+  const signs = yield* createLandsideSignsSteps(ctx, S, env.primes);
   const B = createSignBatch(signs.uvOf);
   // מעקב אחרי שכבות האריחים שנוגעים בהן (גאומטריה חדשה באריח שלא היה בו — קריאת ציור נוספת)
   const touched = new Map(), fresh = [];
@@ -38,13 +50,13 @@ export function buildLandside(L, world, env, ctx) {
     },
   });
   const Z = { S, env: genv, B, halos: [], colliders: [], board: null, ledPanel: null, walk: null };
-  const parts = {};
+  const parts = {}; MEN.length = 0;
   const safe = (name, fn) => { try { parts[name] = fn(Z); } catch (e) { warn('הצד של העיר: ' + name + ' — ' + (e && e.message)); if (ctx.test) console.error(e); } };
-  safe('front', buildFront);
-  safe('bus', buildBusStops);
-  safe('parking', buildParking);
-  safe('hotel', buildHotel);
-  safe('walkways', buildWalkways);
+  yield; safe('front', buildFront);
+  yield; safe('bus', buildBusStops);
+  yield; safe('parking', buildParking);
+  yield; safe('hotel', buildHotel);
+  yield; safe('walkways', buildWalkways);
   // רכבים חונים — גושי התנגשות (כל רכב, בציר ראשי: הרכבים בחניונים ובמפרצים עומדים בכיוון x או z)
   S.cars.forEach((c, i) => {
     const alongX = Math.abs(Math.sin(c.h)) > 0.7, hl = c.type === 'van' ? 2.5 : c.taxi || c.type === 'sedan' || c.type === 'suv' ? 2.3 : 1.95, hw = 0.98;
@@ -61,16 +73,19 @@ export function buildLandside(L, world, env, ctx) {
   const signMesh = new THREE.Mesh(B.build(), signMat);
   signMesh.name = 'landside-signs'; signMesh.castShadow = false; signMesh.receiveShadow = true; signMesh.userData.tcShadowSet = true;
   group.add(signMesh);
+  yield;
   // הרכבים
   const cars = buildCars(S.cars, (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33)));
   group.add(cars.group);
   // לוח הטיסות הגדול (אותו לוח של הטרמינל מבפנים — createBoard)
+  yield;
   let board = null, boardMesh = null, boardMat = null, flights = null;
   if (Z.board) {
     try {
       const P = makePlan(L);
       flights = schedule(P.gates);
-      board = createBoard(P, flights);
+      board = createBoard(P, flights, { getRenderer: () => ctx.api('render').renderer(), screens: false, sync: !!(ctx.sync ?? ctx.test) });
+      board.update(((ctx.clock && ctx.clock.tod) || 12) * 60); // הציור המלא הראשון — מאחורי מסך הטעינה
       boardMat = new THREE.MeshStandardMaterial({ map: board.tex, emissiveMap: board.tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.05 });
       const b = Z.board, off = 0.36;
       boardMesh = new THREE.Mesh(signGeometry([
@@ -81,6 +96,8 @@ export function buildLandside(L, world, env, ctx) {
       group.add(boardMesh);
     } catch (e) { warn('לוח הטיסות החיצוני: ' + (e && e.message)); }
   }
+  const men = MEN.length ? createStanders(MEN.map(standerLook), 'landside-people') : null; MEN.length = 0;
+  if (men) group.add(men.group);
   let barriers = null;
   if (Z.barriers) { try { barriers = buildBarriers(Z.barriers); group.add(barriers.group); } catch (e) { warn('מחסום: ' + (e && e.message)); } }
   const halos = Z.halos;   // הילות האור — מצטרפות לנקודות האור של השדה (airport/lights.js: L.extraHalos) — בלי קריאת ציור נוספת
@@ -89,7 +106,7 @@ export function buildLandside(L, world, env, ctx) {
 
   // ---- חיווי תנועה: מרכז ומידות לבדיקת מרחק ----
   const bx0 = S.hotel.x0 - 20, bx1 = S.eastLot.x1 + 20, bz0 = S.rentLot.z0 - 10, bz1 = S.zN + 6;
-  let render = null, lastLot = -1, lastMin = -1, lastT = 0;
+  let render = null, lastLot = -1, lastT = 0;
   const api = {
     layout: S,
     group,
@@ -110,11 +127,12 @@ export function buildLandside(L, world, env, ctx) {
     group.visible = forced !== null ? forced : d < FAR;
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
-    signMesh.visible = near; cars.group.visible = near; if (boardMesh) boardMesh.visible = near;
+    signMesh.visible = near; cars.group.visible = near; if (men) men.group.visible = near; if (boardMesh) boardMesh.visible = near;
     if (barriers && barriers.group) barriers.group.visible = near; // r3-perf3: זרועות המחסום (מופעים) — מעבר ל-700 מ' פחות מפיקסל, וקריאת ציור
     signMat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
     if (boardMat) boardMat.emissiveIntensity = 0.5 + 0.5 * Math.max(0, Math.min(1, night));
     if (!near) return;
+    if (men) men.frame(night, t, cam);
     const tod = (ctx.clock && ctx.clock.tod) != null ? ctx.clock.tod : 12;
     // לוח "פנוי/מלא": מתעדכן כשהמספר משתנה; הלוח הגדול — פעם בדקה של המשחק
     const lot = lotFree(S, tod);
@@ -123,7 +141,7 @@ export function buildLandside(L, world, env, ctx) {
     let tk = MK ? performance.now() : 0;
     signs.frame();
     if (MK) { const t2 = performance.now(); MK.add('city.landside.signs', t2 - tk); tk = t2; }
-    if (board) { const m = Math.floor(tod * 60); if (m !== lastMin) { lastMin = m; board.update(tod * 60); } }
+    if (board) board.update(tod * 60); // תא או רצועה אחת לפריים
     if (MK) { const t2 = performance.now(); MK.add('city.landside.board', t2 - tk); tk = t2; }
     if (barriers) {
       let p = null; try { p = ctx.api('player').position(); } catch { p = null; }

@@ -14,9 +14,10 @@
 // בתוך build:
 //   yield;                                 — נשימה (לשים אחרי כל 2–4 מ"ש של עבודה; צעד אחד לעולם לא יותר מ-15)
 //   yield 0.4;                             — נשימה + התקדמות (0..1) לפס
-//   const geo = yield S.job('mall.geo', args);   — עבודה ב-Worker (core/interior_jobs.js)
+//   const geo = yield S.job('terminal.geo', args);   — עבודה ב-Worker (core/interior_jobs.js)
 //   const m = yield import('./x.js');      — כל הבטחה
-//   yield S.CLOSE;                         — מכאן עבודה בחוט הראשי: ברקע ממשיכים רק כשהשחקן באמת קרוב
+//   yield S.CLOSE;                         — מכאן עבודה בחוט הראשי ושיידרים: ברקע ממשיכים רק כשהשחקן קרוב
+// בנסיעה הכול עומד — עבודות, בנייה וקומפילציה (מכונות 70, 44: פריימים ארוכים בנסיעה במרכז). מתחילים ברגל או בעמידה.
 //   yield* S.texture(canvasTexture);       — העלאת אטלס גדול לכרטיס ברצועות
 //   S.after(function* () {…});             — צעדים שלא חייבים לפני הכניסה (עוד דמויות): רצים ברקע אחרי שהמקום מוכן
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
@@ -29,7 +30,10 @@ export const FAR_R = 420;       // התרחק: הבנייה ברקע נעצרת 
 const KEEP = 2;                 // כמה מקומות נשארים בזיכרון
 const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
 const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
-const MAX_MS = 60000;           // גג לכניסה: אחריו מוותרים, והשליטה חוזרת לשחקן
+const FG_COVERED = 44;          // … וכשהמסך כבר אטום (אין מה לצייר מאחוריו): פחות עצירות, ועדיין הרבה מתחת ל-100
+const STILL_MS = 700;           // רכב שעומד כך הרבה זמן — כנראה חונים ונכנסים
+const GAP_FRAMES = 3;           // ברקע: שיידר אחד בכל כמה פריימים (yield GAP)
+const STUCK_MS = 60000;         // הבנייה לא התקדמה אף צעד הרבה זמן: מוותרים, והשליטה חוזרת לשחקן. מחשב חלש שמתקדם לאט — ממשיך
 const STEP_WARN = 15;
 
 const now = () => performance.now();
@@ -52,7 +56,37 @@ export const nextFrame = () => new Promise((r) => {
   setTimeout(f, 120);
 });
 
-const CLOSE = Symbol('close');
+const CLOSE = Symbol('close'), GAP = Symbol('gap');
+
+// השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
+let drvAt = -1e9, drv = false, moveAt = -1e9;
+function driving(ctx) {
+  const t = now(); if (t - drvAt < 15) return drv;
+  drvAt = t; drv = false;
+  try { const P = ctx.api('player'); if (P && P.mode() === 'drive') { if (Math.abs(P.position().speed || 0) > 1) moveAt = t; drv = t - moveAt < STILL_MS; } } catch { /* */ }
+  return drv;
+}
+const frames = async (n) => { for (let i = 0; i < n; i++) await nextFrame(); };
+
+// מריץ גנרטור של צעדים בקצב נתון, גם מחוץ ל"מקום": pace() → { ms — כמה עבודה ברצף, frame — לחכות לפריים (רקע) או רק לנשום
+// (מאחורי מסך) }. צעד שמחזיר הבטחה — מחכים לה. stop() → true מבטל. מחזיר true כשהסתיים
+export async function runSteps(it, { pace = () => ({ ms: BG_SLICE, frame: true }), stop = null, on = null } = {}) {
+  let v;
+  for (;;) {
+    const p = pace();
+    await (p.frame ? nextFrame() : breathe());
+    if (stop && stop()) { try { it.return(); } catch { /* */ } return false; }
+    const t0 = now();
+    do {
+      const s0 = now(), r = it.next(v); v = undefined;
+      if (on) on(now() - s0);
+      if (r.done) return true;
+      if (r.value === GAP && p.frame) { await frames(GAP_FRAMES - 1); break; }
+      if (isP(r.value)) { v = await r.value; break; }
+    } while (now() - t0 + 1 < p.ms);
+  }
+}
+
 
 export function createInteriorLoader(ctx, spec) {
   const { id, build, drop: dropT = () => {}, variant = () => '', keep = true } = spec;
@@ -64,12 +98,14 @@ export function createInteriorLoader(ctx, spec) {
   const rcall = (fn) => { const R = api('render'); try { return R && typeof R[fn] === 'function' ? R[fn]() : null; } catch { return null; } };
 
   const S = {
-    CLOSE,
+    CLOSE, GAP,
     sync: !!ctx.sync,
     // עבודה ב-Worker; direct — אותה עבודה בחוט הראשי, סינכרונית (לבנייה "מיד" של ctx.sync)
     job: (name, args, direct) => (ctx.sync && direct ? direct() : offload(name, args)),
     label(t) { mark(); label = t; },
     texture: (tex, o) => textureSteps(rcall('renderer'), tex, o),
+    // עדכון של חלק מאטלס שכבר עלה (למשל שלט שצויר אחרי הכניסה): canvas — החלק, x, y — הפינה שלו בקנבס של האטלס; last — לבנות מיפים
+    patch: (tex, canvas, x, y, last) => patchTexture(rcall('renderer'), tex, canvas, x, y, last),
     // עבודה שלא מעכבת את הכניסה: ברקע, אחרי ש-build הסתיים (גם כשהשחקן כבר בפנים). ב-ctx.sync אין "אחר כך" — לבדוק S.sync
     after: (g) => { later.push(g); },
     warm: (group, o = {}) => warmSteps(ctx, group, o),
@@ -95,7 +131,7 @@ export function createInteriorLoader(ctx, spec) {
     const mine = laterOn = {}; let it = null, v;
     const next = () => nextFrame().then(() => {
       if (laterOn !== mine) return false;
-      if (ctx.engine && ctx.engine.covered) { next(); return false; } // קודם הכניסה
+      if ((ctx.engine && ctx.engine.covered) || (!busy && driving(ctx))) { next(); return false; } // קודם הכניסה; ולא תוך כדי נסיעה
       const deadline = now() + BG_SLICE / 2;
       do {
         if (!it) { const g = later.shift(); if (!g) { laterOn = null; return false; } it = g(); v = undefined; }
@@ -104,13 +140,14 @@ export function createInteriorLoader(ctx, spec) {
         const ms = now() - t0; if (ms > st.worstLater) st.worstLater = Math.round(ms * 10) / 10;
         v = undefined;
         if (r.done) { it = null; continue; }
+        if (r.value === GAP) { frames(GAP_FRAMES - 1).then(next); return false; }
         if (isP(r.value)) { r.value.then((x) => { v = x; next(); }, () => { it = null; next(); }); return false; }
       } while (now() + 1 < deadline);
       next(); return true;
     });
     next();
   }
-  // צעד אחד. מחזיר: 'done' | 'wait' (הבטחה) | 'close' (עוצרים ברקע עד שקרובים) | 'ok'
+  // צעד אחד. מחזיר: 'done' | 'gap' (שיידר: ברקע ממתינים כמה פריימים) | 'wait' (הבטחה) | 'close' (עוצרים ברקע עד שקרובים) | 'ok'
   function step() {
     const t0 = now();
     let r;
@@ -123,6 +160,7 @@ export function createInteriorLoader(ctx, spec) {
     if (r.done) { T = r.value; settle(null); return 'done'; }
     const v = r.value;
     if (v === CLOSE) return 'close';
+    if (v === GAP) return 'gap';
     if (typeof v === 'number') { prog = Math.max(prog, v); if (onProg) onProg(prog); return 'ok'; }
     if (isP(v)) {
       const g = gen; pend = v;
@@ -138,7 +176,7 @@ export function createInteriorLoader(ctx, spec) {
   // לא דרך ctx.defer: התור שם נעצר על העבודה הראשונה כשהפריים מלא, ובמחשב חלש כל פריים מלא — הבנייה לא הייתה מתקדמת.
   // כאן: פרוסה אחת אחרי כל פריים, ולא יותר מ-BG_SLICE
   let atClose = false;
-  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || !!(ctx.engine && ctx.engine.covered) || inOther();
+  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || driving(ctx) || !!(ctx.engine && ctx.engine.covered) || inOther();
   // השחקן בתוך מקום אחר: לא בונים ברקע (הדמויות המשותפות היו עוברות לכאן מול עיניו). ממשיכים ב-approach אחרי היציאה
   function inOther() { for (const m of ALL.values()) if (m !== me && m.busy()) return true; return false; }
   function pumpBg() {
@@ -153,6 +191,7 @@ export function createInteriorLoader(ctx, spec) {
     do {
       const r = step();
       if (r === 'close') { atClose = true; if (!near) return; }
+      if (r === 'gap') { bgOn = true; frames(GAP_FRAMES).then(bgRun); return; }
       if (r === 'done') { st.mode = ''; if (T) remember(); return; }
       if (r === 'wait') return;
     } while (now() + 1 < deadline);
@@ -166,14 +205,15 @@ export function createInteriorLoader(ctx, spec) {
   // ---------- מאחורי מסך המעבר ----------
   let fg = null;
   async function pumpFg() {
-    const t00 = now();
+    const t00 = now(); let alive = t00;
     try {
       while (gen) {
         const t0 = now();
         let r = 'ok';
-        while (gen && !pend && now() - t0 < FG_SLICE) { r = step(); if (r === 'wait' || r === 'done') break; }
+        const slice = ctx.engine && ctx.engine.covered ? FG_COVERED : FG_SLICE;
+        while (gen && !pend && now() - t0 < slice) { r = step(); alive = now(); if (r === 'wait' || r === 'done') break; }
         if (!gen) break;
-        if (now() - t00 > MAX_MS) { const g = gen; settle(new Error('הבנייה ארכה יותר מדי')); try { g.return(); } catch { /* */ } break; }
+        if (now() - alive > STUCK_MS) { const g = gen; settle(new Error('הבנייה נתקעה')); try { g.return(); } catch { /* */ } break; }
         if (pend) { const p = pend; await Promise.race([p.then(() => {}, () => {}), new Promise((q) => setTimeout(q, 1000))]); } else await breathe();
       }
     } finally { fg = null; st.mode = ''; st.fgMs = Math.round(now() - t00); }
@@ -202,7 +242,7 @@ export function createInteriorLoader(ctx, spec) {
       if (ctx.sync || busy || inOther()) return;
       near = d < CLOSE_R;
       if (d < PREFETCH_R) {
-        if (st.mode === 'fg') return;
+        if (st.mode === 'fg' || driving(ctx)) return; // בנסיעה לא נטען, לא נבנה ולא מתקמפל כלום; גם מה שהתחיל נעצר (bgIdle)
         if (st.state !== 'none' && key !== String(variant())) drop(); // הרמה השתנתה — בונים את החדשה
         if (st.state === 'ready') return;
         if (st.state === 'none') { if (failedAt && now() - failedAt < 30000) return; start(); waiters.push({ resolve() {}, reject(e) { if (e && e.cancelled) return; failedAt = now(); ctx.warn('פנים ' + id + ': הבנייה ברקע — ' + (e && e.message)); } }); }
@@ -272,11 +312,13 @@ export function dropAllInteriors() { for (const m of ALL.values()) if (!m.busy()
 
 // ---------- לכרטיס המסך, צעד אחר צעד ----------
 // אטלס גדול (קנבס): הקצאה בלי תוכן, ואז רצועות. בסוף — mipmaps. הטקסטורה נשארת CanvasTexture רגילה (needsUpdate עובד).
-export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
+// כל מה ש-drawImage מקבל: קנבס, OffscreenCanvas (הקנבסים של quarry/brands), ImageBitmap, תמונה
+const drawable = (i) => ['HTMLCanvasElement', 'OffscreenCanvas', 'ImageBitmap', 'HTMLImageElement'].some((k) => typeof globalThis[k] === 'function' && i instanceof globalThis[k]);
+export function* textureSteps(renderer, tex, { rows = 256, until = Infinity } = {}) { // until — רק עד השורה הזאת (השאר יגיע ב-S.patch)
   const img = tex && tex.image;
   if (!renderer || !tex || !img || typeof renderer.initTexture !== 'function') return;
   const W = img.width, H = img.height, src = tex.source;
-  if (!(img instanceof HTMLCanvasElement) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
+  if (!drawable(img) || H <= rows || W > renderer.capabilities.maxTextureSize || H > renderer.capabilities.maxTextureSize) { renderer.initTexture(tex); yield; return; }
   const mips = tex.generateMipmaps;
   const c = document.createElement('canvas'); c.width = W; c.height = rows;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -289,7 +331,7 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
     yield;
     tex.generateMipmaps = false;
     const box = new THREE.Box2(), at = new THREE.Vector2();
-    for (let y = 0; y < H; y += rows) {
+    for (let y = 0; y < H && y < until; y += rows) {
       const h = Math.min(rows, H - y);
       g.clearRect(0, 0, W, rows); g.drawImage(img, 0, y, W, h, 0, 0, W, h);
       // רצועה חלקית בסוף: flipY הופך את כל הרצועה, לכן השורות שלה יושבות בתחתית הקנבס
@@ -302,6 +344,14 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
     if (mips) { tex.generateMipmaps = true; const one = document.createElement('canvas'); one.width = one.height = 1; one.getContext('2d').drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); const t1 = new THREE.CanvasTexture(one); t1.colorSpace = tex.colorSpace; t1.generateMipmaps = false; t1.flipY = tex.flipY; renderer.copyTextureToTexture(t1, tex, null, new THREE.Vector2(0, tex.flipY ? H - 1 : 0)); t1.dispose(); }
   } finally { src.dataReady = true; tex.generateMipmaps = mips; strip.dispose(); }
   yield;
+}
+
+function patchTexture(renderer, tex, canvas, x, y, last = false) {
+  if (!renderer || !tex || !tex.image) return;
+  const t = new THREE.CanvasTexture(canvas), m = tex.generateMipmaps, H = tex.image.height;
+  t.colorSpace = tex.colorSpace; t.generateMipmaps = false; t.flipY = tex.flipY; t.premultiplyAlpha = tex.premultiplyAlpha; t.minFilter = t.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = !!last && m;
+  try { renderer.copyTextureToTexture(t, tex, null, new THREE.Vector2(x, tex.flipY ? H - y - canvas.height : y)); } finally { tex.generateMipmaps = m; t.dispose(); }
 }
 
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
@@ -340,14 +390,14 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)
   const c2 = cam.clone(false); c2.layers.set(layer);
   let ls = scene;
-  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; if (lit) ls.children.push(...lit); else group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
+  if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
   for (const [o, m] of mats.values()) {
     const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
-    yield;
+    yield GAP;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
   // 4) השימוש הראשון בכל תוכנית (‏three קורא אז את המשתנים שלה, ובדפדפן בלי קומפילציה מקבילה — מחכה לה): כל אחת בצעד משלה,
@@ -366,7 +416,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();
       renderer.getScissor(R2); if (buf) renderer.setRenderTarget(buf); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 0, 0);
       try { renderer.render(ls, c2); } catch (e) { ctx.warn('חימום ציור — ' + (e && e.message)); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt0); renderer.setScissorTest(st); renderer.setScissor(R2); }
-      yield;
+      yield GAP;
     }
   }
   ls.children = [];

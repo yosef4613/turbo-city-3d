@@ -7,12 +7,13 @@ import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
 import { normRing, wall } from './buildings.js';
 import { FONT } from './brands.js';
-import { subtractTri, clipHalf } from './roads.js';
+import { subtractTri, clipTri } from './roads.js';
+import { drain } from '../../shared/slice.js';
 
 const GRID = 24;
 const SURF = {
-  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13 },
-  site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08 },
+  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13, s: 9 }, // s — דוגמת הריצוף (street/ground_paint.js)
+  site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
   taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
@@ -67,17 +68,16 @@ function roadCutter(env) {
         const next = [];
         for (const p of pieces) {
           // החלק המשותף: אם אין, או שהכביש במפלס אחר בנקודה הזו (גשר מעל / כביש בתעלה) — לא חותכים
-          let r = p;
-          for (let i = 0; i < 3 && r.length >= 3; i++) r = clipHalf(r, t.p[i], t.p[(i + 1) % 3], true);
-          if (r.length < 3) { next.push(p); continue; }
+          const rn = clipTri(p, t.p), r = clipTri.out;
+          if (rn < 3) { next.push(p); continue; }
           let ar = 0, mx = 0, mz = 0;
-          for (let i = 0; i < r.length; i++) { const A = r[i], B = r[(i + 1) % r.length]; ar += A[0] * B[1] - B[0] * A[1]; mx += A[0]; mz += A[1]; }
-          mx /= r.length; mz /= r.length;
+          for (let i = 0; i < rn; i++) { const a = i * 2, b = i + 1 === rn ? 0 : a + 2; ar += r[a] * r[b + 1] - r[b] * r[a + 1]; mx += r[a]; mz += r[a + 1]; }
+          mx /= rn; mz /= rn;
           if (Math.abs(ar) / 2 < 1e-4) { next.push(p); continue; }
           // d = המשטח פחות הכביש: מוסתר מתחת לאספלט (≥ 4 ס"מ בכל נקודה; הבדיקה סופרת מ-3 ס"מ — מרווח) — לא חותכים (בלי
           // שברים מיותרים = בלי משולשים נוספים); הכביש רחוק מתחת (תעלה) או מעל (גשר) — מפלס אחר, לא חותכים
           let dmax = yOf(mx, mz) - planeY(t, mx, mz), dabs = Math.abs(dmax);
-          for (const v of r) { const d = yOf(v[0], v[1]) - planeY(t, v[0], v[1]); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
+          for (let i = 0; i < rn; i++) { const vx = r[i * 2], vz = r[i * 2 + 1], d = yOf(vx, vz) - planeY(t, vx, vz); if (d > dmax) dmax = d; if (Math.abs(d) < dabs) dabs = Math.abs(d); }
           if (dmax < -0.04 || dabs > 1.5) { next.push(p); continue; }
           for (const o of subtractTri(p, t.p)) next.push(o);
         }
@@ -98,13 +98,33 @@ function emitPiece(g, piece, yOf, colr, par) {
   }
 }
 
+// משולש שטוח של 24 מ' מעל קרקע קמורה (גדת הנהר) "מרחף" מעל הקרקע — הולכים ושוקעים בו. תא כזה נחתך לתאים של 6 מ'.
+function bulges(piece, yOf) {
+  const tri = earcut(piece.flat());
+  for (let i = 0; i < tri.length; i += 3) {
+    const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
+    const ya = yOf(a[0], a[1]), yb = yOf(b[0], b[1]), yc = yOf(c[0], c[1]);
+    for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) {
+      const wa = u / 4, wb = v / 4, wc = 1 - wa - wb;
+      if (wa * ya + wb * yb + wc * yc - yOf(wa * a[0] + wb * b[0] + wc * c[0], wa * a[1] + wb * b[1] + wc * c[1]) > 0.45) return true;
+    }
+  }
+  return false;
+}
+
 function fillPoly(g, ring, yOf, colr, par, cut = null) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+  const pieces = [];
   for (let x = Math.floor(minX / GRID) * GRID; x < maxX; x += GRID) {
     for (let z = Math.floor(minZ / GRID) * GRID; z < maxZ; z += GRID) {
-      const piece = clipRect(ring, x, z, x + GRID, z + GRID);
-      if (piece.length < 3) continue;
+      const big = clipRect(ring, x, z, x + GRID, z + GRID);
+      if (big.length < 3) continue;
+      if (!bulges(big, yOf)) { pieces.push(big); continue; }
+      for (let sx = x; sx < x + GRID; sx += 6) for (let sz = z; sz < z + GRID; sz += 6) { const s = clipRect(big, sx, sz, sx + 6, sz + 6); if (s.length >= 3) pieces.push(s); }
+    }
+  }
+  for (const piece of pieces) {
       const flat = [];
       for (const p of piece) flat.push(p[0], p[1]);
       const tri = earcut(flat);
@@ -125,7 +145,6 @@ function fillPoly(g, ring, yOf, colr, par, cut = null) {
         const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
         if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
       }
-    }
   }
 }
 // פס סימון ישר (מ-a ל-b ברוחב w)
@@ -157,10 +176,12 @@ function axisOf(ring) {
 
 // ריצוף הבלוקים העירוניים (בין הכבישים) — מרכז העסקים, העתיקה, המרינה והנמל; בשכבה "base" (מאחורי הכבישים)
 const BLOCK_SURF = {
-  downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD' },
+  downtown: { k: K.PAVERS, c: '#C8C1B3' }, oldtown: { k: K.STONE, c: '#D6C49F' }, marina: { k: K.PAVERS, c: '#D3CCBD', s: 3 },
   port_airport: { k: K.CONCRETE, c: '#A9A59D' },
 };
-export function buildBlocks(world, env) {
+export function buildBlocks(world, env) { return drain(buildBlocksSteps(world, env)); }
+// (r4-load) הבלוקים והשטחים כמחוללים — yield אחרי כל אחד (shared/slice.js)
+export function* buildBlocksSteps(world, env) {
   let n = 0;
   const cut = roadCutter(env);
   for (const b of world.blocks || []) {
@@ -170,23 +191,26 @@ export function buildBlocks(world, env) {
     let cx = 0, cz = 0;
     for (const p of ring) { cx += p[0]; cz += p[1]; }
     cx /= ring.length; cz /= ring.length;
-    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, 0], cut);
+    fillPoly(env.geo(cx, cz, 'base'), ring, (x, z) => env.H(x, z) + 0.05, col(S.c), [S.k, 0, 3, S.s || 0], cut);
     n++;
+    yield;
   }
   return n;
 }
 
-export function buildAreas(world, env) {
+export function buildAreas(world, env) { return drain(buildAreasSteps(world, env)); }
+export function* buildAreasSteps(world, env) {
   const white = col('#EDEDE6', 1.05), yellow = col('#F2C230');
   const cut = roadCutter(env);
   for (const a of world.areas || []) {
+    yield;
     const S = SURF[a.kind];
     if (!S || !a.poly || a.poly.length < 3) continue;
     const ring = normRing(a.poly);
     const ax = axisOf(ring);
     const g = env.geo(ax.cx, ax.cz, 'ground');
     const yOf = S.fixed != null ? () => S.fixed : (x, z) => env.H(x, z) + S.lift;
-    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, 0], S.fixed != null ? null : cut);
+    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, S.s || 0], S.fixed != null ? null : cut);
     const mg = env.geo(ax.cx, ax.cz, 'marks');
     const yM = (x, z) => yOf(x, z) + 0.012;
     if (S.fixed != null) {
@@ -345,4 +369,35 @@ function raceTrack(env) {
   g.box(gx + rx * sd * 4, y, gz + rz * sd * 4, 70, 9.5, 0.1, ang, col('#8E9499'), [K.PLAIN, 0, 3, 0]);
   for (let k = -30; k <= 30; k += 15) g.cyl(gx + s.tx * k + rx * sd * 8.6, y, gz + s.tz * k + rz * sd * 8.6, 0.2, 0.2, 9, 6, steel, [K.PLAIN, 0, 3, 0]);
   g.box(gx + rx * sd * 4.5, y + 9, gz + rz * sd * 4.5, 72, 11, 0.35, ang, col('#F4F4F0'), [K.PLAIN, 0, 3, 0]);
+}
+
+// כמה המשטח המצויר (רחבה, חניה, גוש…) גבוה מהקרקע בנקודה — city.standLift. רשת תאים, כל מצולע עם התיבה שלו.
+export function surfaceLift(world) {
+  const C = 60, grid = new Map();
+  const add = (poly, lift) => {
+    if (!poly || poly.length < 3 || !(lift > 0)) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    const it = { poly, lift, x0, x1, z0, z1 };
+    for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) {
+      const k = a * 1000 + b;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(it);
+    }
+  };
+  for (const a of world.areas || []) { const S = SURF[a.kind]; if (S && S.lift) add(a.poly, S.lift); }
+  for (const b of world.blocks || []) if (BLOCK_SURF[b.district]) add(b.poly, 0.05);
+  return (x, z) => {
+    let best = 0;
+    for (const q of grid.get(Math.floor(x / C) * 1000 + Math.floor(z / C)) || []) {
+      if (q.lift <= best || x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
+      let inside = false;
+      const P = q.poly;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        if ((P[i][1] > z) !== (P[j][1] > z) && x < ((P[j][0] - P[i][0]) * (z - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) inside = !inside;
+      }
+      if (inside) best = q.lift;
+    }
+    return best;
+  };
 }

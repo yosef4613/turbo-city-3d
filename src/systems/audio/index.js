@@ -70,6 +70,7 @@ export default function create() {
   let hostCount = 0, hostNext = 2, lastTalk = -99, nextHandle = 1, pumpTimer = null, demoMode = false, unlockTried = false;
   const loops = new Map(), kinds = new Map(), domL = [], perf = { t0: 0, ms: 0, perSec: 0, peakSec: 0, max: 0, tickMax: 0, sched0: 0, totMs: 0, totT: 0, over8: 0, top: [] };
   const placed = new Map(); // placeMusic: ידית → { g, player }
+  let quietK = 1; // quiet(k): רעשי העיר במקום שקט (בית הכנסת הגדול, r4-synagogue)
   const envBox = { env: null };
 
   const P = () => ctx.api('player'), V = () => ctx.api('vehicles'), W = () => ctx.api('world'), Rn = () => ctx.api('render');
@@ -170,14 +171,21 @@ export default function create() {
     if (!A) return;
     for (const [k, ch] of Object.entries(VOL_KEYS)) { const v = ctx.settings.get(k); if (Number.isFinite(+v)) A.bus.set(ch, +v); }
   }
+  /* המנוע (player) ורעשי העיר (env) לפי המצב; בדיבור במשחק הם יורדים ברכות כ-5–6 dB, שהקול ייצא מעל המנוע (ביקורת שמע, סבב 4) */
+  const SPEECH_DUCK = { player: 0.55, env: 0.5 };
+  function subLevels() {
+    if (!A) return;
+    const paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene', talk = speakOn && mode === 'play';
+    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : talk ? SPEECH_DUCK.player : 1, talk ? 0.15 : 0.4);
+    A.S.subLevel('env', (paused ? 0 : cut ? 0.6 : talk ? SPEECH_DUCK.env : 1) * quietK, talk ? 0.15 : 0.4);
+  }
   function applyMode() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
-    A.S.subLevel('player', paused ? 0 : cut ? 0.4 : 1, 0.15);
-    A.S.subLevel('env', paused ? 0 : cut ? 0.6 : 1, 0.25);
+    subLevels();
     A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
   }
-  /* דיבור → המוזיקה והעיר יורדות; במבזק (flashOn) — לכל אורך המבזק */
+  /* דיבור → המוזיקה, העיר והמנוע יורדים; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {
     speakOn = !!on;
     for (const c of ytAll()) c.setDuck(on || flashOn);              // שיחה / משימה / השדרן — גם שיר היוטיוב יורד
@@ -187,7 +195,7 @@ export default function create() {
     // קטע דיבור מוקלט במלחין (תוכנית / פרסומת) בזמן דיבור של משימה — כמעט שקט, כמו במבזק: אף פעם לא שני דוברים (r3-voice)
     const talkItem = on && radio && (((radio.nowPlaying() || {}).kind) === 'show' || ((radio.nowPlaying() || {}).kind) === 'ad');
     A.duckG.gain.setTargetAtTime(talkItem ? 0.02 : flashOn || on ? 0.28 : 1, t, on || flashOn ? 0.15 : 0.6);   // המוזיקה נשמעת מתחת לדיבור ולא נעלמת (סבב 4)
-    A.S.subLevel('env', on && mode === 'play' ? 0.7 : mode === 'play' ? 1 : A.S.sub.env.gain.value, 0.3);
+    subLevels();
   }
 
   /* ---------- טיימר: הרדיו והקולות (בלי api של מערכות אחרות) ---------- */
@@ -232,7 +240,7 @@ export default function create() {
     if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
   }
   /* שורת מעבר של מרדכי (מצב המלחין) — לא ממשיכה אחרי יציאה מהרכב / מעבר תחנה */
-  function stopHost(why) { if (hostVoice && voices && voices.alive(hostVoice)) voices.stop(hostVoice, 'word', why); hostVoice = null; }
+  function stopHost(why) { if (hostVoice && voices && voices.alive(hostVoice)) voices.stop(hostVoice, why === 'station' ? 'switch' : 'word', why); hostVoice = null; }
   function hostTalk() {
     if (!radio || !radio.active || radio.station !== 'kol_turbo' || (kt && kt.owns()) || !voices || voices.busy() || radio.inShow() || (shows && shows.live()) || (radio.nowPlaying() || {}).kind === 'ad') return false;
     const line = host.next({ tod: ctx.clock.tod, weather });
@@ -561,6 +569,8 @@ export default function create() {
       return A.S.play(soundId, { v, rate: o.rate }, pos ? { pos, ref: 10, max: 140, prio: 3 } : { sub: 'ui', prio: 4 }) ? h : null;
     },
     stop(handle) { loops.delete(handle); },
+    /** מקום שקט: רעשי העיר (רכבים, רוח, ציפורים) יורדים ל-k (0..1) ברכות; 1 — חזרה. לא נוגע בשיחות, בממשק וברדיו */
+    quiet(k) { quietK = Math.max(0, Math.min(1, Number.isFinite(+k) ? +k : 1)); if (A && mode === 'play') subLevels(); return quietK; },
     /** מוזיקה כלית של מקום בעולם (מופע המזרקות של מגדל הרקיע, r3-skytower): spec של makeSong (המלחין התזמורתי — בלי שירה),
      *  מתנגנת בערוץ המוזיקה, בקטעים מוכנים; העוצמה (0..1) נקבעת מבחוץ לפי המרחק — musicVolume; stopMusic — דעיכה ועצירה. מחזיר ידית או null. */
     placeMusic(key, o = {}) {
@@ -569,6 +579,16 @@ export default function create() {
       const g = A.ac.createGain(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
       const player = renderer.playSpec(A.ac, g, o.spec, o.spec.len || 60);   // קטעים מוכנים מראש — לא סינתזה חיה על תהליכון השמע (r4)
       placed.set(key, { g, player });
+      return key;
+    },
+    /** חוצץ מוכן (AudioBuffer) בערוץ המוזיקה — המקהלה של ערב הפתיחה (m29, ch56_choir_sound.js). at — בעוד כמה שניות מתחילים;
+     *  offset — מאיזו שנייה בחוצץ. musicVolume / stopMusic עובדים גם כאן. מחזיר ידית או null. */
+    placeBuffer(key, buffer, o = {}) {
+      if (!A || A.ac.state !== 'running' || !buffer) return null;
+      api.stopMusic(key);
+      const g = A.ac.createGain(), s = A.ac.createBufferSource(); g.gain.value = Math.max(0, Math.min(1, +o.volume || 0)); g.connect(A.bus.bus.music);
+      s.buffer = buffer; s.connect(g); s.start(A.ac.currentTime + Math.max(0, +o.at || 0), Math.max(0, +o.offset || 0));
+      placed.set(key, { g, player: { stop: () => s.stop() } });
       return key;
     },
     musicVolume(key, v) { const p = placed.get(key); if (p && A) p.g.gain.setTargetAtTime(Math.max(0, Math.min(1, +v || 0)), A.ac.currentTime, 0.25); },

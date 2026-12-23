@@ -33,6 +33,11 @@
     "fallbackBase": 120,
     "fallbackPerMeter": 0.08
   },
+  "island": {
+    "chance": 0.2,
+    "hotel": 0.15,
+    "marina": 0.15
+  },
   "shops": [
     {
       "id": "market",
@@ -516,6 +521,24 @@
       "intro": "חלות חמות מהמאפייה, ישר מהתנור. הריח כבר ברכב. שיגיעו חמות!",
       "fail": "החלות הגיעו קרות. עדיין טעימות, אבל זה לא אותו דבר."
     },
+    "benches": {
+      "name": "זוג ספסלי עץ",
+      "shape": "bench",
+      "size": [
+        1.3,
+        0.88,
+        0.42
+      ],
+      "fragile": 0,
+      "needs": "bed",
+      "timeMul": 1.35,
+      "to": [
+        "great_synagogue"
+      ],
+      "label": "ספסלים",
+      "intro": "זוג ספסלי עץ חדשים לבית הכנסת הגדול. הם מגיעים מצוחצחים — שיישארו ככה.",
+      "fail": "הספסלים לא הגיעו. הגבאי אמר שיסתדרו עוד יום עם הישנים."
+    },
     "seforim": {
       "name": "ארגז ספרי קודש",
       "shape": "crate",
@@ -684,11 +707,11 @@
     "title": "משלוחים",
     "routeTitle": "סבב משלוחים · {n} תחנות",
     "specialTitle": "משלוח מיוחד · דרגה {r}",
-    "toShop": "סע ל{shop} — {what} מחכה לך שם",
-    "toShopMany": "סע ל{shop} — {n} חבילות מחכות לך שם",
+    "toShop": "סע {shop} — מחכה לך שם: {what}",
+    "toShopMany": "סע {shop} — {n} חבילות מחכות לך שם",
     "parkShop": "עצור ליד הדוכן של {shop}",
     "walkToParcel": "גש לדוכן ואסוף: {parcel}",
-    "pickUp": "F — הרם את {parcel}",
+    "pickUp": "F — הרם: {parcel}",
     "carryToCar": "סחוב אל תא המטען של הרכב",
     "load": "F — העמס לרכב",
     "loaded": "{parcel} הועמס · {left}",
@@ -697,9 +720,14 @@
     "driveOne": "סע אל {where}",
     "backToCar": "החבילות ברכב השני — חזור אליו (E)",
     "parkDoor": "עצור ליד הבית",
-    "takeOut": "F — הוצא את {parcel} מהרכב",
+    "parkPlace": "עצור ליד הדלת עם הסימון",
+    "takeOut": "F — הוצא מהרכב: {parcel}",
     "toTrunk": "גש אל תא המטען — {parcel} שם",
     "carryToDoor": "מסור ללקוח בדלת",
+    "carryToGabbai": "הבא לגבאי, ליד הכניסה לרחבה",
+    "handGabbai": "F — מסור לגבאי",
+    "parkPlaza": "עצור ליד הרחבה",
+    "loan": "{parcel} לא ייכנסו לרכב הזה — הטנדר של {shop} מחכה ליד הדוכן",
     "handOver": "F — מסור ללקוח",
     "thanks": "הלקוח מקבל את החבילה…",
     "delivered": "נמסר: {parcel} · ₪{pay}",
@@ -770,7 +798,7 @@
       "holy": {
         "hitMul": 0.5,
         "cleanMul": 1.25,
-        "rough": 4
+        "rough": 7
       },
       "short": "ספרי קודש — בלי אף מכה"
     }

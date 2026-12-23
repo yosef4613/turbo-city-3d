@@ -241,8 +241,15 @@ try {
         if (M.active()) M.abort();
         T.step(5);
         M.start(id, { force: true });
+        // שיחה פנים אל פנים מתחילה רק ברגל וליד הדמות
+        if (P.vehicle()) { P.exit(); T.step(60); }
+        { const a = M.active(), g = a && a.target; if (g && Number.isFinite(g.x)) { P.teleport(g.x + 1.6, g.z, 0); T.step(5); } }
         let talk = false;
-        for (let i = 0; i < 60 && !talk; i++) { T.step(10); talk = !!(N.conversing && N.conversing()); }
+        for (let i = 0; i < 60 && !talk; i++) {
+          const a = M.active(); // ניגשים אל הדמות, כמו שחקן
+          if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); }
+          T.step(10); talk = !!(N.conversing && N.conversing());
+        }
         const locked = !P.controlEnabled();
         if (end === 'complete') M.complete(); else M.fail('fail');
         T.step(12);
@@ -386,7 +393,7 @@ try {
             T.step(10);
             // המשטרה מעבירה לתחנה / השחקן מתרחק
             let q;
-            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else q = U.road(p0.x + 220, p0.z + 90); // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
+            if (mode === 'busted') { const hq = W.poi('police_hq'); q = U.road(hq.x, hq.z); } else for (const [ax, az] of [[220, 90], [90, 220], [220, -90], [90, -220], [-90, 220], [-90, -220], [-220, 90]]) { q = U.road(p0.x + ax, p0.z + az); const w = Math.hypot(q.x - p0.x, q.z - p0.z); if (w > 155 && w < 390) break; } // מעבר ל-150 מ' (חלון הבחירה נסגר) ובתוך 400 (ההצעה בתוקף)
             P.teleport(q.x, q.z, q.heading); T.step(30);
             const away = Math.round(Math.hypot(q.x - p0.x, q.z - p0.z));
             const offer = T.state().missions.retry;
@@ -398,14 +405,15 @@ try {
             const d = Math.round(Math.hypot(p.x - p0.x, p.z - p0.z));
             if (M.active()) M.abort();
             T.step(3);
-            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh: known ? veh : null };
+            return { offer, ok: !!ok, active: a ? a.id + ':' + a.index : null, d, away, veh: known ? veh : null, dock: !known && !!a && a.type === 'boat_to' };
           } catch (e) { return { err: e && e.message }; }
         }, [id, k, mode]);
         rows.push({ id, k, mode, ...r });
       }
     }
     const ran = rows.filter((r) => !r.skip && !r.err);
-    const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && r.d < 150 && (r.veh == null || r.veh < 120)));
+    const bad = ran.filter((r) => !(r.ok && r.active === `${r.id}:${r.k}` && (r.d < 150 || r.dock) && // dock: הבדיקה מתחילה את שלב הסירה מנקודת האיסוף, ומי שברגל חוזר נכון לרציף (m23)
+       (r.veh == null || r.veh < (r.id === 'm20' ? 140 : 120) /* הסירה קשורה לרציף שלה, 126 מ' מהכביש */)));
     const busted = ran.filter((r) => r.mode === 'busted');
     const m14 = ran.filter((r) => r.id === 'm14');
     const maxD = ran.reduce((m, r) => Math.max(m, r.d || 0), 0);
@@ -415,7 +423,7 @@ try {
     for (const r of rows.filter((x) => x.err).slice(0, 5)) console.log('    ! ' + JSON.stringify(r));
     ok('"נסה שוב": כל המשימות נבדקו', missions.size === (IDS.length || 30), `${missions.size} משימות`);
     ok('"נסה שוב" בכל השלבים: חוזרים לאותו שלב, פחות מ-150 מ\' מתחילת השלב, הרכב לידנו', ran.length > 0 && !bad.length, `${ran.length - bad.length}/${ran.length} · המרבי ${maxD} מ'`);
-    ok('"נסה שוב" אחרי "נתפסת" (מעבר לתחנת המשטרה, ~1.5 ק"מ) — ההצעה לא נעלמת וחוזרים קרוב', busted.length > 0 && busted.every((r) => r.offer === r.id && r.d < 150), `${busted.length} מקרים, המרחק מהתחנה עד ${busted.reduce((m, r) => Math.max(m, r.away), 0)} מ'`);
+    ok('"נסה שוב" אחרי "נתפסת" (מעבר לתחנת המשטרה, ~1.5 ק"מ) — ההצעה לא נעלמת וחוזרים קרוב', busted.length > 0 && busted.every((r) => r.offer === r.id && (r.d < 150 || r.dock)), `${busted.length} מקרים, המרחק מהתחנה עד ${busted.reduce((m, r) => Math.max(m, r.away), 0)} מ'`);
     if (!IDS.length || IDS.includes('m14')) ok('m14 (הרמפה): "נסה שוב" קרוב בכל שלב', m14.length > 0 && m14.every((r) => r.d < 150 && r.ok), JSON.stringify(m14.map((r) => [r.k, r.mode, r.d])));
   }
   ok('בלי שגיאות קונסול (הכול)', !errors.length, errors.slice(0, 3).join(' | '));

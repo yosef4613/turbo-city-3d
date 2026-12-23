@@ -2,147 +2,148 @@
  "version": "v2.0.4 (000acb1)",
  "size": "1536x864",
  "dpr": 1.25,
+ "metric": "whole",
  "states": {
   "center_day": {
-   "t": 32.52,
+   "t": 32.57,
    "mb": 287,
    "calls": 176,
-   "tris": 1900
+   "tris": 1899
   },
   "skytower_day": {
-   "t": 29.59,
+   "t": 30.63,
    "mb": 285,
    "calls": 127,
-   "tris": 1611
+   "tris": 1612
   },
   "port_day": {
-   "t": 36.11,
+   "t": 33.78,
    "mb": 287,
    "calls": 203,
    "tris": 1675
   },
   "airport_day": {
-   "t": 29.91,
+   "t": 28.81,
    "mb": 285,
    "calls": 151,
    "tris": 1367
   },
   "bay_day": {
-   "t": 40.28,
+   "t": 36.86,
    "mb": 287,
-   "calls": 115,
-   "tris": 1263
+   "calls": 114,
+   "tris": 1262
   },
   "hills_day": {
-   "t": 34.68,
+   "t": 35.32,
    "mb": 285,
    "calls": 223,
-   "tris": 1655
+   "tris": 1654
   },
   "mall_in_day": {
-   "t": 14.97,
+   "t": 15.26,
    "mb": 235,
    "calls": 63,
    "tris": 338
   },
   "terminal_in_day": {
-   "t": 17.29,
+   "t": 17.95,
    "mb": 235,
    "calls": 71,
    "tris": 425
   },
   "center_night": {
-   "t": 36.26,
+   "t": 37.4,
    "mb": 287,
    "calls": 188,
-   "tris": 1988
+   "tris": 1987
   },
   "skytower_night": {
-   "t": 31.01,
+   "t": 31.84,
    "mb": 285,
    "calls": 132,
-   "tris": 1657
+   "tris": 1658
   },
   "port_night": {
-   "t": 37.08,
+   "t": 34.6,
    "mb": 287,
    "calls": 221,
    "tris": 1737
   },
   "airport_night": {
-   "t": 28.31,
+   "t": 31.37,
    "mb": 285,
    "calls": 154,
    "tris": 1368
   },
   "bay_night": {
-   "t": 38.99,
+   "t": 38.98,
    "mb": 287,
    "calls": 122,
    "tris": 1333
   },
   "hills_night": {
-   "t": 35.85,
+   "t": 38.17,
    "mb": 285,
    "calls": 226,
    "tris": 1661
   },
   "mall_in_night": {
-   "t": 14.17,
+   "t": 18.21,
    "mb": 235,
    "calls": 64,
    "tris": 338
   },
   "terminal_in_night": {
-   "t": 17.59,
+   "t": 18.25,
    "mb": 235,
    "calls": 72,
    "tris": 425
   },
   "center_rain": {
-   "t": 32.5,
+   "t": 33.15,
    "mb": 287,
    "calls": 177,
-   "tris": 1900
+   "tris": 1899
   },
   "skytower_rain": {
-   "t": 26.92,
+   "t": 28.42,
    "mb": 285,
    "calls": 128,
    "tris": 1611
   },
   "port_rain": {
-   "t": 36.69,
+   "t": 35.64,
    "mb": 287,
-   "calls": 203,
+   "calls": 205,
    "tris": 1675
   },
   "airport_rain": {
-   "t": 29.78,
+   "t": 30.68,
    "mb": 285,
    "calls": 152,
    "tris": 1366
   },
   "bay_rain": {
-   "t": 39.75,
+   "t": 38.21,
    "mb": 287,
    "calls": 116,
-   "tris": 1263
+   "tris": 1262
   },
   "hills_rain": {
-   "t": 36.27,
+   "t": 34.72,
    "mb": 285,
    "calls": 224,
    "tris": 1654
   },
   "mall_in_rain": {
-   "t": 14.43,
+   "t": 15.28,
    "mb": 235,
    "calls": 63,
    "tris": 338
   },
   "terminal_in_rain": {
-   "t": 16.78,
+   "t": 19.37,
    "mb": 235,
    "calls": 71,
    "tris": 425

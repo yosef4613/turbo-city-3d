@@ -15,6 +15,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+import { applySite } from '../../src/systems/city/synagogue/layout.js';
+import { mergeWorldPart } from '../../src/shared/worldload.js';
 import { TARIFF, TIP, TYPES, RIDES, PENALTY, fareFor, tipFor, tipBreakdown } from '../../src/systems/missions/jobs/taxi.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,6 +24,12 @@ const argv = process.argv.slice(2);
 const SHOTS = path.resolve(process.env.TC3D_SHOTS || path.join(os.tmpdir(), 'tc3d_shots', 'taxi'));
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
+// העולם כמו במשחק: כל החלקים, והמגרש של בית הכנסת הגדול (great_synagogue)
+function loadWorld() {
+  const dir = path.join(ROOT, 'data/world'), rd = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), W = rd('world.json');
+  for (const p of W.parts || []) mergeWorldPart(W, rd(p));
+  return applySite(W);
+}
 
 // ---------- א) Node ----------
 console.log('— א) תעריף, טיפ ונתונים');
@@ -36,7 +44,7 @@ ok('הגעה מוקדמת — עוד בונוס', tipFor(500, 100, { type: 'flig
 ok('נוחות נמוכה — בלי טיפ', tipFor(500, TIP.floor, { type: 'regular' }) === 0);
 ok('איחור — בלי טיפ', tipFor(500, 100, { type: 'prayer', late: true }) === 0);
 ok('מכה — בלי בונוס נקי', tipFor(500, 90, { type: 'regular', hits: 1 }) < tipFor(500, 90, { type: 'regular', hits: 0 }));
-const world = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world/world.json'), 'utf8'));
+const world = loadWorld();
 const pois = new Set((world.pois || world.poi).map((p) => p.id));
 const side = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/story/side.json'), 'utf8'));
 const vids = new Set(side.jobs.taxi.variants.map((v) => v.id));
@@ -60,7 +68,7 @@ if (!argv.includes('--no-build')) {
   const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
   if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
 }
-const server = await serve(path.join(ROOT, 'dist'), 0);
+const server = await serve(process.env.TC3D_DIST ? path.resolve(process.env.TC3D_DIST) : path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 async function open(query, vp = { width: 320, height: 180 }, dsf = 1) {
   const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
@@ -69,7 +77,7 @@ async function open(query, vp = { width: 320, height: 180 }, dsf = 1) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(server.url + query);
-  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 90000 });
+  await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 60000 });
   // עזרים בדף: התחלת עבודת מונית ברכב, מעבר לשלב, נסיעה אל המטרה
   await page.evaluate(() => {
     const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), EC = T.api('economy');
@@ -296,6 +304,8 @@ try {
     const say = () => (document.querySelector('.tc-taxi .say') || {}).textContent || '';
     const honk = () => { T.input.hold('horn'); T.step(3); T.input.release('horn'); T.step(150); };
     const out = {};
+    // (r4-island) נסיעות מלאות אל אי הדקל וממנו: איסוף, נסיעה, הורדה ותשלום
+    out.isle = ['isle.hotel', 'isle.brit', 'isle.sunset'].map((id) => { const q = ride(id); return { id, err: q.err, drop: q.drop, fare: q.fare && q.fare.total != null ? q.fare.total : q.fare && (q.fare.pay || q.fare.fare), dest: q.brief && q.brief.note, x: Math.round(P.position().x), z: Math.round(P.position().z) }; });
     // שקט ונקי: הרדיו כבוי, בלי צפירות
     A.setStation('off');
     out.calm = ride('headache', () => { T.step(400); });
@@ -328,6 +338,7 @@ try {
     });
     return out;
   });
+  ok('אי הדקל: אל המלון, אל וילה, ומהמרינה לטיילת — נוסע נאסף, הגיע ושילם', (ch.isle || []).length === 3 && ch.isle.every((q) => !q.err && q.drop && q.fare > 0) && ch.isle.slice(0, 2).every((q) => Math.hypot(q.x - 335, q.z - 1270) < 380) && ch.isle[2].x > 800, JSON.stringify(ch.isle));
   const c = ch.calm || {}, l = ch.loud || {}, f = ch.flight || {};
   ok('הבקשה של הנוסע — בכרטיס ההוראות ובמונה', c.brief && /בלי צפירות/.test(c.brief.note) && /בקשה: .*בלי צפירות/.test(c.req), (c.brief && c.brief.note) + ' · ' + c.req);
   ok('נסיעה שקטה ונקייה: טיפ, ובלי פירוט של הורדות', c.fare && c.fare.tip > 0 && c.fare.breakdown && !c.fare.breakdown.length, JSON.stringify(c.fare));

@@ -1,8 +1,8 @@
-// עטיפות הרכבים (סבב 4): אוטובוסי העיר בעטיפות המותגים (wrap + rear), משאיות המשלוחים עם המותג על ארגז המטען (side + rear),
+// עטיפות הרכבים (סבב 4): אוטובוסי העיר עם פרסומות המותגים, משאיות המשלוחים עם המותג על ארגז המטען (הציור — ads.js, בקוד),
 // והלוגו של תחנת המוניות על דלתות המוניות. ל-vehicles אין api של טקסטורה — לכן המודול הזה "מלביש" את הרשת:
 // מוסיף לקבוצה של הרכב ('vehicle-<id>' בסצנה) רשת דקה אחת (2–3 מלבנים, 2 ס"מ מחוץ לגוף) על אטלס עטיפות משלו.
 // בלי לגעת בקובצי vehicles. רק הרכבים הקרובים (עד 8; אוטובוס/משאית ≤ 160 מ', מונית ≤ 90 מ'), קריאת ציור אחת לכל רכב.
-// הפענוח (נתיבי TCB של המעצב) ב-Worker, ההעלאה חלקית לתא שלה.
+// הלוחות יושבים מעל קשתות הגלגלים ובין הדלתות — לא מכסים גלגל, דלת, פנס או לוחית רישוי.
 import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { builder } from './geom.js';
@@ -10,13 +10,8 @@ import { decode } from './decode.js';
 import { loadHQ } from './local.js';
 import { createAtlas } from './atlas.js';
 
-const FILES = {
-  'city_3.js': () => import('../../../../quarry/brands/data/city_3.js'),
-  'city_4.js': () => import('../../../../quarry/brands/data/city_4.js'),
-  'city_5.js': () => import('../../../../quarry/brands/data/city_5.js'),
-};
 const MAX = 8, R_BIG = 160, R_TAXI = 90;
-const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap);
+const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap && BRANDS[id].type !== 'cinema');
 const TRUCK_PREF = ['depot', 'shibolet', 'market', 'post', 'tools', 'cellar', 'flowers', 'icecream', 'dept', 'mall', 'fuel', 'books', 'fishing', 'antenna'];
 const TRUCK = TRUCK_PREF.filter((id) => BRANDS[id] && BRANDS[id].parts && BRANDS[id].parts.side).concat(WRAP.filter((id) => !TRUCK_PREF.includes(id) && BRANDS[id].parts.side));
 // תאים: 14 גדולים 1024×256 (2×7), 10 קטנים 204×256 בשורה התחתונה
@@ -27,12 +22,11 @@ function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4;
 
 export function createWraps({ ctx }) {
   let atlas = null, mat = null, vroot = null, acc = 0;
-  const parts = new Map();   // "id/part" → נתוני TCB
   const cells = new Map();   // "id/part" → { big, i, state: 0 טוען | 1 מוכן, users }
   const used = { big: new Array(NB).fill(null), small: new Array(NS).fill(null) };
   const on = new Map();      // vid → { grp, mesh, keys: [] }
+  let force = null;          // לבדיקות וצילומים: מותג קבוע לכל האוטובוסים והמשאיות
   let stats = { buses: 0, trucks: 0, taxis: 0 };
-  const loadFile = (f) => (FILES[f] ? FILES[f]().then((m) => { for (const k in m.default) parts.set(k, m.default[k]); }) : Promise.resolve());
 
   function init() {
     if (atlas) return true;
@@ -52,16 +46,20 @@ export function createWraps({ ctx }) {
     c = { key, big, i, state: 0, users: 0 };
     cells.set(key, c);
     const cell = big ? BIG(i) : SMALL(i);
-    const job = (P) => {
-      if (!P) return Promise.reject(new Error('אין נתונים'));
-      const bg = P.L ? P.L[0][0] : (P.background || '#ffffff');
-      return decode(P.L ? { kind: 'tcb', part: P, w: cell[2], h: cell[3], bg, fit: 'contain' } : { kind: 'rects', part: P, w: cell[2], h: cell[3], bg: '#ffffff', pad: 0.04, fit: 'contain', trim: true }, 5);
-    };
-    const src = id === 'airport-taxi' ? loadHQ(id).then((m) => m.default.logo)
-      : loadFile(BRANDS[id].files[part]).then(() => parts.get(key));
-    src.then(job).then((bmp) => atlas.put(cell, bmp, 5, () => { if (cells.get(key) === c) c.state = 1; })).catch(() => { cells.delete(key); arr[i] = null; });
+    const done = () => { if (cells.get(key) === c) c.state = 1; };
+    let src;
+    if (id !== 'airport-taxi') {
+      const { name, slogan, kind, type, colors } = BRANDS[id];
+      src = decode({ kind: 'ad', form: part === 'rear' ? 'rear' : part === 'side' ? 'truck' : 'side', brand: { name, slogan, kind, type, colors }, w: cell[2], h: cell[3] }, 5);
+    } else src = loadHQ(id).then((m) => m.default.logo).then((P) => {
+      if (!P) throw new Error('אין נתונים');
+      return decode(P.L ? { kind: 'tcb', part: P, w: cell[2], h: cell[3], bg: P.L[0][0], fit: 'contain' } : { kind: 'rects', part: P, w: cell[2], h: cell[3], bg: '#ffffff', pad: 0.04, fit: 'contain', trim: true }, 5);
+    });
+    src.then((bmp) => atlas.put(cell, bmp, 5, done)).catch(() => { cells.delete(key); arr[i] = null; });
     return c;
   }
+  // חיתוך אמצע התא (4:1) ליחס צר יותר — הטקסט כולו באמצע, רק האיורים בקצוות יורדים
+  const crop = (uv, r) => { const c = (uv[0] + uv[2]) / 2, k = Math.min(1, r / 4) * (uv[2] - uv[0]) / 2; return [c - k, uv[1], c + k, uv[3]]; };
   // הגאומטריה לסוג (בקואורדינטות של הרכב: x לרוחב, y למעלה, z לאורך — החזית ב-z שלילי)
   function dress(type, sh, big, small) {
     const B = builder();
@@ -70,17 +68,17 @@ export function createWraps({ ctx }) {
     if (!sh.boundingBox) sh.computeBoundingBox();
     const bb = sh.boundingBox, xw = Math.max(Math.abs(bb.min.x), bb.max.x) + 0.02;
     if (type === 'bus') {
-      // עטיפה מלאה בצד (1200×280 ≈ אוטובוס 12 מ') מאחורי הדלת הקדמית, מתחת לחלונות ומעליהם (ויניל מחורר)
-      const z0 = -3.3, z1 = bb.max.z - 0.25, L = z1 - z0, h = Math.min(bb.max.y - 0.7, L / 4.29), yc = 0.62 + h / 2;
-      B.panel(xw, yc, (z0 + z1) / 2, L, h, 1, 0, ub);
-      B.panel(-xw, yc, (z0 + z1) / 2, L, h, -1, 0, ub);
-      if (us) B.panel(0, 0.62 + 1.1, bb.max.z + 0.025, 1.75, 2.0, 0, 1, us);
+      // צד הדלתות (x חיובי): לוח בין הדלת הקדמית לאמצעית; הצד השני: לוח ארוך. התחתית מעל קשת הגלגל (r ≈ 0.5)
+      const y0 = 1.14, h = Math.min(bb.max.y - 0.38 - y0, 1.56), yc = y0 + h / 2;
+      B.panel(xw, yc, -2.66, 3.42, h, 1, 0, crop(ub, 3.42 / h));
+      B.panel(-xw, yc, 0.7, h * 4, h, -1, 0, ub);
+      if (us) B.panel(0, yc, bb.max.z + 0.025, h * 0.8, h, 0, 1, us);
     } else if (type === 'truck') {
-      // ארגז המטען: מ-z≈-1.95 עד הסוף, גובה 0.9..3.35
-      const z0 = -1.85, z1 = bb.max.z - 0.15, L = z1 - z0, h = Math.min(2.35, L / 2.88), yc = 0.95 + 2.4 / 2 + 0.05;
+      // ארגז המטען: בתוך מסגרת האלומיניום
+      const z0 = -1.72, z1 = bb.max.z - 0.17, L = z1 - z0, h = 2.0, yc = 2.2;
       B.panel(xw, yc, (z0 + z1) / 2, L, h, 1, 0, ub);
       B.panel(-xw, yc, (z0 + z1) / 2, L, h, -1, 0, ub);
-      if (us) B.panel(0, yc, bb.max.z + 0.03, 1.85, 2.3, 0, 1, us);
+      if (us) B.panel(0, yc, bb.max.z + 0.03, h * 0.8, h, 0, 1, us);
     } else if (type === 'taxi') {
       // הלוגו של תחנת המוניות על הדלתות הקדמיות
       for (const s of [1, -1]) B.panel(s * (xw - 0.005), 0.68, -0.8, 0.58, 0.46, s, 0, us);
@@ -97,8 +95,8 @@ export function createWraps({ ctx }) {
     if (!shell.geometry.boundingBox) shell.geometry.computeBoundingBox();
     const h = hash(Number(String(v.id).replace(/\D/g, '')) || String(v.id).length * 977);
     let big = null, small = null, brand = null;
-    if (v.type === 'bus') { brand = WRAP[h % WRAP.length]; big = cellFor(brand, 'wrap', true); small = cellFor(brand, 'rear', false); }
-    else if (v.type === 'truck') { brand = TRUCK[h % TRUCK.length]; big = cellFor(brand, 'side', true); small = cellFor(brand, 'rear', false); }
+    if (v.type === 'bus') { brand = force || WRAP[h % WRAP.length]; big = cellFor(brand, 'wrap', true); small = cellFor(brand, 'rear', false); }
+    else if (v.type === 'truck') { brand = force || TRUCK[h % TRUCK.length]; big = cellFor(brand, 'side', true); small = cellFor(brand, 'rear', false); }
     else if (v.type === 'taxi') { brand = 'airport-taxi'; small = cellFor(brand, 'logo', false); }
     if ((v.type !== 'taxi' && !big) || !small) return false;
     const keys = [big, small].filter(Boolean);
@@ -114,6 +112,8 @@ export function createWraps({ ctx }) {
   }
   return {
     stats: () => ({ ...stats, on: on.size, atlas: atlas ? atlas.stats() : null, cells: [...cells.values()].filter((c) => c.state === 1).length }),
+    /** לצילומים: force('mall') — הפרסומת הזאת על כל האוטובוסים והמשאיות; force(null) — חזרה לרגיל */
+    force(id) { force = BRANDS[id] ? id : null; for (const vid of [...on.keys()]) detach(vid); },
     list: () => [...on.entries()].map(([vid, o]) => ({ vid, type: o.type, brand: o.brand, shown: !!(o.mesh && o.mesh.visible) })),
     frame(dt, cam) {
       if (atlas) atlas.flush(1);

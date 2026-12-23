@@ -4,6 +4,7 @@
 // "רגילה" מקודם (נסיעה חופשית ליד המוסך). בודקים: אחרי הטעינה אפשר לנהוג (W במקלדת אמיתית) ולצאת מהרכב (F),
 // והאם השיחה של הדמות ממשיכה לרוץ ("רפאים") — שורות, מצלמה.
 // שימוש: node tests/chapters/ch2/persist/ctl_lock.mjs
+import fs from 'node:fs';
 import { launch, openTest, toChapter2, ok, log, summary } from './lib.mjs';
 
 const PARTS = String(process.argv.find((a) => a.startsWith('--parts=')) || '--parts=A,B,C').slice(8).split(',');
@@ -26,12 +27,17 @@ async function canDrive() {
 const ctl = () => ev(() => window.__TC3D.api('player').controlEnabled());
 const back = () => ev(() => window.__TC3D.load('free'));
 let a = null, k = 0;
+// השלבים לפי הסוג בנתונים, לא לפי מספר — הסיפור מתעדכן
+const CH2 = JSON.parse(fs.readFileSync(new URL('../../../../data/story/missions_ch2.json', import.meta.url), 'utf8')).missions;
+const idx = (id, type) => CH2.find((m) => m.id === id).steps.findIndex((q) => q.type === type);
+const RACE = idx('m06', 'race'), BUILD = idx('m08', 'garage_build'), TALK = idx('m06', 'talk');
 
 // א. בספירה של המירוץ
 if (PARTS.includes('A')) {
-await ev(() => { const T = window.__TC3D, M = T.api('missions'); for (let i = 0; i < 60 && !M.available().some((a) => a.id === 'm06'); i++) T.step(60); M.start('m06', { force: true, from: 2 }); T.step(5); const t = M.active().target; T.api('vehicles').teleport(T.api('player').vehicle(), { x: t.x, z: t.z, heading: 0 }); T.step(20); });
+await ev((RACE) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'); for (let i = 0; i < 60 && !M.available().some((a) => a.id === 'm06'); i++) T.step(60); M.start('m06', { force: true, from: RACE }); T.step(30); let a = M.active(); if (a.need && a.needVid) { if (P.vehicle()) { P.exit(true); T.step(5); } P.enter(a.needVid, true); T.step(5); a = M.active(); } const t = a.target; V.teleport(P.vehicle(), { x: t.x, z: t.z, heading: 0 }); for (let i = 0; i < 40 && P.controlEnabled(); i++) T.step(5); }, RACE);
 a = await ev(() => window.__TC3D.api('missions').active());
 log(`א. ${a.stepId}/${a.phase} שליטה=${await ctl()}`);
+ok('א. באמצע הספירה השליטה באמת נעולה (אחרת אין מה לבדוק)', !(await ctl()), a.stepId + '/' + a.phase);
 await back();
 await step(60);
 k = await canDrive();
@@ -52,9 +58,10 @@ await back(); await step(30);
 
 // ב. בהתקנה במוסך (m08.s3)
 if (PARTS.includes('B')) {
-await ev(() => { const T = window.__TC3D, M = T.api('missions'); M.start('m06', { force: true }); T.step(5); M.complete(); M.start('m07', { force: true }); T.step(5); M.complete(); M.start('m08', { force: true, from: 2 }); T.step(5); const a = M.active(); const t = (a && a.target) || T.api('world').poi('garage_turbo'); T.api('vehicles').teleport(T.api('player').vehicle(), { x: t.x, z: t.z, heading: 0 }); T.step(60); });
+await ev((BUILD) => { const T = window.__TC3D, M = T.api('missions'); M.start('m06', { force: true }); T.step(5); M.complete(); M.start('m07', { force: true }); T.step(5); M.complete(); M.start('m08', { force: true, from: BUILD }); T.step(5); const a = M.active(); const t = (a && a.target) || T.api('world').poi('garage_turbo'); T.api('vehicles').teleport(T.api('player').vehicle(), { x: t.x, z: t.z, heading: 0 }); for (let i = 0; i < 80 && T.api('player').controlEnabled(); i++) T.step(5); }, BUILD);
 a = await ev(() => window.__TC3D.api('missions').active());
 log(`ב. ${a.stepId}/${a.phase || ''} "${a.objective}" שליטה=${await ctl()}`);
+ok('ב. באמצע ההרכבה השליטה באמת נעולה', !(await ctl()), a.stepId + '/' + (a.phase || ''));
 await back();
 await step(60);
 k = await canDrive();
@@ -65,7 +72,7 @@ await back(); await step(30);
 
 // ג. באמצע שיחה עם שוקי (npc.converse) — השיחה ממשיכה אחרי הטעינה?
 if (PARTS.includes('C')) {
-await ev(() => { const T = window.__TC3D, M = T.api('missions'); M.start('m06', { force: true, from: 1 }); T.step(240); });
+await ev((TALK) => { const T = window.__TC3D, M = T.api('missions'); M.start('m06', { force: true, from: TALK }); T.step(30); const a = M.active(); if (a && a.target) { const P = T.api('player'); if (P.vehicle()) { P.exit(true); T.step(10); } P.teleport(a.target.x + 1.6, a.target.z, 0); } T.step(240); }, TALK);
 const s0 = await ev(() => { const s = window.__TC3D.state(); return { conv: s.npc.conversing, convo: s.npc.convo, ctl: window.__TC3D.api('player').controlEnabled(), seq: window.__TC3D.events(1)[0].seq }; });
 log(`ג. לפני הטעינה: ${JSON.stringify(s0)}`);
 await back();

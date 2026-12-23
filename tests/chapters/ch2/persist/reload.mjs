@@ -148,11 +148,11 @@ try {
     await P.key('Enter');
     await P.page.waitForTimeout(4000);
     const h3 = await P.hud();
-    row('R3', 'משבצת 3 (m10 מחכים ללילה) נטענה במקלדת', !(await P.titleOn()), h3.slice(0, 120));
+    row('R3', 'משבצת 3 (m10 בשקיעה) נטענה במקלדת', !(await P.titleOn()), h3.slice(0, 120));
     await P.key('KeyG');
-    const h4 = await P.waitText(/לילה|האגדה|לדלג/, 20000);
+    const h4 = await P.waitText(/השמש|האגדה|תצפית/, 20000);
     await P.shot('R3_slot3_G');
-    row('R3', 'G אחרי משבצת 3 — m10 ממשיכה בהמתנה ללילה', !!h4, (h4 || await P.hud()).slice(0, 200));
+    row('R3', 'G אחרי משבצת 3 — m10 ממשיכה מהשקיעה', !!h4, (h4 || await P.hud()).slice(0, 200));
     row('R3', 'בלי שגיאות בקונסול', !P.errors.length, P.errors.slice(0, 2).join(' | '));
     await P.close();
   }
@@ -160,7 +160,7 @@ try {
   if (ONLY.includes('R4')) {
     const pt = 'm09_s3_return';
     const sv = readSave(pt), meta = readMeta(pt);
-    // "כדי להגיע למקום": השחקן והרכב שלו ליד המוסך (היעד של m09.s3)
+    // "כדי להגיע למקום": השחקן והרכב שלו ליד המוסך (היעד של m09.s4)
     const tg = meta.active.target;
     sv.systems.player.x = tg.x; sv.systems.player.z = tg.z;
     if (sv.systems.vehicles && sv.systems.vehicles.list && sv.systems.vehicles.list[0]) { sv.systems.vehicles.list[0].x = tg.x; sv.systems.vehicles.list[0].z = tg.z; }
@@ -195,7 +195,7 @@ try {
     const pt = 'm10_night';
     const sv = readSave(pt);
     const P0 = { tod: sv.clock.tod };
-    // היעד של m10.s4 (התצפית): מה-meta של הנקודה אחרי G, או מהשמירה של saveload (ch2_done) — השחקן שם
+    // היעד של m10.s5 (התצפית): מה-meta של הנקודה אחרי G, או מהשמירה של saveload (ch2_done) — השחקן שם
     const m2 = readMeta('ch2_done');
     const P = await openNormal({ 'tc3d.save.auto': sv });
     await P.goto();
@@ -257,7 +257,7 @@ try {
     await P.shot('R7_phone_save');
     const rows = await P.page.evaluate(() => [...document.querySelectorAll('[data-id^="sv_"]')].map((r) => r.dataset.id + ': ' + r.innerText.replace(/\s+/g, ' ')));
     log(`R7: אפליקציית השמירה: ${rows.join(' | ')}`);
-    await P.page.locator('[data-id="sv_save2"] button', { hasText: 'שמור כאן' }).click();
+    await P.page.locator('[data-id="sv_slot2"] button', { hasText: 'שמור כאן' }).click();
     await P.page.waitForTimeout(1500);
     const keys = await P.page.evaluate(() => Object.keys(localStorage).filter((k) => /save\./.test(k)));
     log(`   המפתחות ב-localStorage אחרי "שמור כאן" במשבצת 2 של הטלפון: ${keys.join(', ')}`);

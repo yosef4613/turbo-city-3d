@@ -114,7 +114,9 @@ try {
     // (סבב 5) 1347 קשתות — המחולל מוסיף צמתים אמיתיים במקום שלושה קצוות מתים שחצו כביש (tools/worldgen/fixups.mjs)
     // (r2-roads-clean) 1344: +2 צמתים במקום קצוות מתים (n228, n395), −1 שלוחה של 6 מ' (e281), −4 קשתות כפולות בין אותם צמתים;
     // 223 רמזורים: +n228 (שדרה שמתחברת לכביש הטבעת), −n16 ו-−n25 (בלי הקשת הכפולה נשארו המשך ישר של הכביש, בלי צומת)
-    ok('גרף הכבישים', r.graph.nodes === 960 && r.graph.edges === 1344, JSON.stringify(r.graph));
+    // (r4-island) ‏+22 צמתים ו-+22 קשתות: הגשר האדום ואי הדקל (shared/palm.js → addPalm)
+    // (r4-bridges) ‏+3 צמתים ו-+4 קשתות: שדרת המגדלים והגשר הנפתח בנמל (shared/bigbridges.js → extendWorld)
+    ok('גרף הכבישים', r.graph.nodes === 960 + 22 + 3 && r.graph.edges === 1344 + 22 + 4, JSON.stringify(r.graph));
     ok('223 רמזורים', r.signals === 223, String(r.signals));
     // traffic האמיתי עובד — מצב חוקי מהמחזור שלו; בגיבוי של traffic — תמיד green (הבדיקה הישנה הניחה גיבוי)
     ok('signalState: מצב חוקי (בגיבוי של traffic — green)', r.trafficStatus === 'ok' ? ['red', 'yellow', 'green'].includes(r.sigState) : r.sigState === 'green', `${r.sigState} (traffic: ${r.trafficStatus})`);

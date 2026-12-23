@@ -1,294 +1,370 @@
-// ציור ואווירה — השמיים: Sky של three.js (מודל Preetham, כולל העננים שלו) ועליו:
-// דמדומים (כתום → סגול), שמיים של לילה (כחול כהה, כוכבים, זוהר העיר באופק), הירח, כיסוי עננים בגשם,
-// ואובך באופק שמתמזג בדיוק עם הערפל של הסצנה (אותה פונקציה — atmo.js), כך שאין "תפר" בין הים הרחוק לשמיים.
-// שני חומרים על אותם מדים: לתצוגה, ולמפת הסביבה (PMREM) — בלי דיסקת השמש, ומתחת לאופק צבע קרקע כהה.
+// ציור ואווירה — השמיים (סבב 4, r4-gfx-light: נכתבו מחדש). לא מודל פיזיקלי (Preetham יצא ירוק־עכור בזריחה ובשקיעה
+// וכחול כהה מדי בצהריים), אלא שמיים "מצוירים" לפי עקומות הצבע של sun.js:
+//   · שלוש רצועות: אופק (= בדיוק צבע הערפל של הסצנה — atmo.js, אין תפר), אמצע, וזנית;
+//   · זוהר נמוך לכיוון השמש + קשת ורודה־סגולה מעליו (זריחה/שקיעה/דמדומים), הילה סביב השמש;
+//   · עננים: שכבת כבשים (cumulus) עם צד מואר וצד מוצל לפי כיוון השמש ושוליים זוהרים מולה, ושכבת נוצות דקה מעל.
+//     הרעש — טקסטורה אחת שנוצרת בקוד (makeNoise), כמה דגימות לפיקסל במקום חישוב רעש;
+//   · לילה: כוכבים, שביל החלב, ירח עם מכתשים, זוהר העיר באופק; כיסוי עננים בגשם; קשת אחרי הגשם; ברק.
+// ארבעה חומרים על אותם מדים: מלא (medium/high), זול (low — דוגם קובייה אפויה), אפייה, ומפת הסביבה (PMREM).
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { ATMO_GLSL, atmoUniforms } from './atmo.js';
+import { smooth, lerp } from './sun.js';
 
-const EXTRA_PARS = /* glsl */`
-uniform float uSkyScale;
-uniform float uNightMix;
-uniform float uTwilight;
-uniform float uStars;
-uniform float uOvercast;
-uniform float uHaze;
-uniform float uFlash;
+const VERT = /* glsl */`
+varying vec3 vDir;
+void main() {
+	vec4 wp = modelMatrix * vec4( position, 1.0 );
+	vDir = wp.xyz - cameraPosition;
+	gl_Position = projectionMatrix * viewMatrix * wp;
+	// העומק בדיוק על far (r6-gpu): השמיים מצוירים אחרי כל האטומים (index.js) — רק פיקסלים שרואים בהם שמיים
+	gl_Position.z = gl_Position.w;
+	#ifdef USE_REVERSED_DEPTH_BUFFER
+	gl_Position.z = 0.0;
+	#endif
+}
+`;
+
+const PARS = /* glsl */`
+varying vec3 vDir;
+uniform float time;
 uniform vec3 uMoonDir;
 uniform vec3 uMoonColor;
-uniform vec3 uNightZenith;
-uniform vec3 uNightHorizon;
-uniform vec3 uTwiLow;
-uniform vec3 uTwiHigh;
-uniform vec3 uOvercastColor;
-uniform vec3 uCityGlow;
-uniform vec3 uFogColor;
-uniform vec3 uGroundColor;
-uniform vec3 uNightCloud;
+uniform vec3 uSunDisc;
+uniform float uNightMix;
+uniform float uStars;
+uniform float uOvercast;
+uniform float uFlash;
+uniform vec4 uBolt;
 uniform vec3 atmoSunDir;
 uniform vec3 atmoSunColor;
 uniform vec4 atmoParams;
-${ATMO_GLSL}
 float tcHash( vec3 p ) {
 	p = fract( p * 0.3183099 + 0.1 );
 	p *= 17.0;
 	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
 }
-// השמיים של הלילה והדמדומים (מתווסף כשהשמש מתחת לאופק)
-vec3 tcNightSky( vec3 dir ) {
-	float up = clamp( dir.y, 0.0, 1.0 );
-	vec3 col = mix( uNightHorizon, uNightZenith, pow( up, 0.45 ) );
-	// זוהר העיר (אורות מלאכותיים) נמוך באופק
-	col += uCityGlow * exp( - up * 9.0 );
-	// דמדומים: פס חם צמוד לאופק לכיוון השמש, סגול מעליו
-	vec3 sd = normalize( vec3( atmoSunDir.x, 0.0, atmoSunDir.z ) + 1e-4 );
-	float toward = clamp( dot( normalize( vec3( dir.x, 0.0, dir.z ) + 1e-4 ), sd ) * 0.5 + 0.5, 0.0, 1.0 );
-	float band = exp( - up * mix( 4.0, 9.0, 1.0 - toward ) );
-	vec3 twi = mix( uTwiHigh, uTwiLow, pow( toward, 2.0 ) * exp( - up * 6.0 ) );
-	col += uTwilight * twi * band * ( 0.45 + 0.55 * toward );
-	// כוכבים (באפייה לקובייה — לא: השיידר הזול מוסיף אותם בכל פיקסל, חדים)
-	#ifndef TC_BAKE
-	if ( uStars > 0.001 && dir.y > 0.0 ) {
-		vec3 q = dir * 380.0;
-		vec3 cell = floor( q );
-		float h = tcHash( cell );
-		if ( h > 0.9965 ) {
-			vec3 c = cell + 0.5 + ( vec3( tcHash( cell + 3.1 ), tcHash( cell + 7.7 ), tcHash( cell + 1.3 ) ) - 0.5 ) * 0.6;
-			float d = length( q - c );
-			float tw = 0.75 + 0.25 * sin( time * ( 1.5 + 4.0 * tcHash( cell + 5.0 ) ) + h * 50.0 );
-			float b = smoothstep( 0.5, 0.0, d ) * ( h - 0.9965 ) / 0.0035;
-			col += vec3( 0.75, 0.82, 1.0 ) * b * b * tw * uStars * 0.6 * smoothstep( 0.02, 0.25, dir.y );
+// הברק: ערוץ שבור מהעננים עד האופק בכיוון uBolt.xy (אזימוט), ושני ענפים שנחלשים; uBolt.z — הזרע. הקו: רעש לינארי
+// למקוטעין (פינות חדות, לא גלים) בשלושה קני מידה
+float tcJag1( float x, float s ) {
+	float i = floor( x );
+	return mix( fract( sin( i * 12.9898 + s ) * 43758.5453 ), fract( sin( ( i + 1.0 ) * 12.9898 + s ) * 43758.5453 ), x - i ) - 0.5;
+}
+float tcJag( float y, float s ) { return tcJag1( y * 7.0, s ) * 0.10 + tcJag1( y * 25.0, s + 1.7 ) * 0.034 + tcJag1( y * 90.0, s + 4.1 ) * 0.010; }
+vec3 tcBolt( vec3 dir ) {
+	float front = dot( dir.xz, uBolt.xy );
+	if ( front < 0.5 || dir.y < -0.03 ) return vec3( 0.0 );
+	float side = dot( dir.xz, vec2( - uBolt.y, uBolt.x ) ) / front, y = dir.y / front;
+	float top = 0.40 + 0.10 * fract( uBolt.z * 7.31 ), sg = fract( uBolt.z * 3.7 ) > 0.5 ? 1.0 : -1.0;
+	float fall = max( 0.0, 1.0 - abs( side ) / 0.5 );
+	// העננים סביב ראש הברק מוארים מבפנים
+	vec2 g = vec2( side, ( y - top ) * 1.5 );
+	vec3 c = vec3( 0.55, 0.62, 1.0 ) * 0.9 * exp( - dot( g, g ) * 14.0 ) * fall;
+	float x0 = tcJag( y, uBolt.z ), d = abs( side - x0 );
+	float vis = 1.0 - smoothstep( top - 0.06, top + 0.03, y );
+	float core = 1.0 - smoothstep( 0.0009, 0.0030, d );
+	float glow = 0.0032 / ( d + 0.0035 ) * fall * fall;
+	// ענפים: יוצאים מהערוץ ביורד, מתרחקים ונחלשים
+	float y1 = top * 0.74, y2 = top * 0.45, u1 = y1 - y, u2 = y2 - y;
+	if ( u1 > 0.0 ) { float b = abs( side - x0 - sg * ( u1 * 0.85 + tcJag( u1, uBolt.z + 9.0 ) * min( u1 * 8.0, 1.0 ) - tcJag( 0.0, uBolt.z + 9.0 ) * min( u1 * 8.0, 1.0 ) ) ), k = max( 0.0, 1.0 - u1 / 0.17 ); core += k * 0.55 * ( 1.0 - smoothstep( 0.0004, 0.0024, b ) ); glow += k * 0.0010 / ( b + 0.004 ); }
+	if ( u2 > 0.0 ) { float b = abs( side - x0 + sg * ( u2 * 0.7 + tcJag( u2, uBolt.z + 5.0 ) * min( u2 * 8.0, 1.0 ) - tcJag( 0.0, uBolt.z + 5.0 ) * min( u2 * 8.0, 1.0 ) ) ), k = max( 0.0, 1.0 - u2 / 0.12 ); core += k * 0.45 * ( 1.0 - smoothstep( 0.0004, 0.0022, b ) ); glow += k * 0.0008 / ( b + 0.004 ); }
+	c += ( vec3( 0.92, 0.94, 1.0 ) * core * 16.0 + vec3( 0.55, 0.62, 1.0 ) * glow * 1.6 ) * vis;
+	return c * uFlash;
+}
+// מה שחייב להיות חד (לא באפייה): דיסקת השמש, הירח, הכוכבים, הברק. vis — כמה רואים מבעד לעננים/לאובך
+vec3 tcSharp( vec3 dir, float vis ) {
+	vec3 col = vec3( 0.0 );
+	float mu = dot( dir, atmoSunDir );
+	if ( mu > 0.9996 ) col += uSunDisc * smoothstep( 0.99978, 0.99990, mu ) * vis;
+	if ( uNightMix > 0.001 ) {
+		float md = dot( dir, uMoonDir );
+		if ( md > 0.9997 ) {
+			vec3 mx = normalize( cross( uMoonDir, vec3( 0.0, 1.0, 0.01 ) ) );
+			vec2 q = vec2( dot( dir, mx ), dot( dir, cross( mx, uMoonDir ) ) ) / 0.0212;
+			float r2 = dot( q, q );
+			float maria = 0.5 + 0.5 * sin( q.x * 3.1 + 1.3 + sin( q.y * 2.7 ) ) * sin( q.y * 3.7 + 0.6 );
+			float crater = smoothstep( 0.16, 0.10, length( q - vec2( 0.3, -0.45 ) ) ) + smoothstep( 0.12, 0.07, length( q - vec2( -0.42, 0.3 ) ) );
+			col += uMoonColor * 1.5 * ( 0.62 + 0.38 * maria + 0.14 * crater ) * ( 1.0 - 0.45 * r2 ) * smoothstep( 1.0, 0.93, r2 ) * uNightMix * vis;
+		}
+		if ( uStars > 0.001 && dir.y > 0.0 ) {
+			vec3 q = dir * 260.0;
+			vec3 cell = floor( q );
+			float h = tcHash( cell );
+			if ( h > 0.991 ) {
+				vec3 rnd = vec3( tcHash( cell + 3.1 ), tcHash( cell + 7.7 ), tcHash( cell + 1.3 ) );
+				float d = length( q - cell - 0.5 - ( rnd - 0.5 ) * 0.6 );
+				float m = ( h - 0.991 ) / 0.009;
+				float tw = 0.7 + 0.3 * sin( time * ( 1.5 + 4.0 * rnd.x ) + h * 900.0 );
+				col += mix( vec3( 0.7, 0.82, 1.0 ), vec3( 1.0, 0.86, 0.68 ), step( 0.72, rnd.y ) ) * smoothstep( 0.42, 0.0, d ) * ( 0.25 + 1.5 * m * m * m ) * tw * uStars * smoothstep( 0.03, 0.3, dir.y ) * vis;
+			}
 		}
 	}
-	#endif
+	if ( uFlash > 0.001 ) {
+		col += uFlash * vec3( 0.62, 0.7, 1.0 ) * ( 0.25 + 0.5 * clamp( dir.y, 0.0, 1.0 ) );
+		if ( uBolt.w > 0.5 ) col += tcBolt( dir );
+	}
 	return col;
 }
 `;
 
-// הירח והגשם — אחרי העננים
-const EXTRA_FINAL = /* glsl */`
-	vec3 tcCol = texColor * uSkyScale;
-	// "ברך" רכה לבהירות: ההילה של השמש הנמוכה נשארת כתומה ולא נשרפת ללבן (שומרים על יחס הערוצים)
-	#ifndef TC_ENV
-	float tcSunDisc = sundisc;
-	#else
-	float tcSunDisc = 0.0;
-	#endif
-	float tcLum = max( max( tcCol.r, tcCol.g ), tcCol.b );
-	if ( tcLum > 0.8 && tcSunDisc < 0.5 ) {
-		float tcK = 0.8 + ( tcLum - 0.8 ) / ( 1.0 + ( tcLum - 0.8 ) * 0.5 );
-		tcCol *= tcK / tcLum;
+const FULL_PARS = /* glsl */`
+uniform sampler2D uNoise;
+uniform vec3 uZenith;
+uniform vec3 uMid;
+uniform vec3 uFogColor;
+uniform vec3 uGlowLow;
+uniform vec3 uGlowHigh;
+uniform float uGlow;
+uniform float uHalo;
+uniform vec4 uCloud;
+uniform vec2 uCloudOff;
+uniform vec3 uCloudLit;
+uniform vec3 uCloudDark;
+uniform vec3 uOvercastColor;
+uniform vec3 uGroundColor;
+uniform float uHaze;
+uniform float uRainbow;
+${ATMO_GLSL}
+// צפיפות הכבשים: צורה גדולה × פרטים, מוגבהת מעל סף הכיסוי
+float tcDens( vec2 p ) {
+	float a = texture2D( uNoise, p ).r;
+	float b = texture2D( uNoise, vec2( p.y, -p.x ) * 2.6 + 0.31 ).g;
+	float d = texture2D( uNoise, p * 7.3 + 0.7 ).g;
+	return a * 0.70 + b * 0.19 + d * 0.11;
+}
+vec4 tcSkyFull( vec3 dir ) {
+	float up = max( dir.y, 0.0 );
+	float mu = max( dot( dir, atmoSunDir ), 0.0 );
+	vec3 hor = tcAtmoColor( dir, uFogColor );
+	vec3 c = mix( uMid, uZenith, smoothstep( 0.04, 0.72, up ) );
+	// רצועת האופק: האובך עבה למטה ונמוג למעלה (uHaze — ערפל מזג אוויר מרים אותה)
+	float hz = exp( - up * uHaze );
+	c = mix( c, hor, hz );
+	float az = dot( normalize( dir.xz + 1e-5 ), normalize( atmoSunDir.xz + 1e-5 ) ) * 0.5 + 0.5;
+	float lift = 1.0 - exp( - up * 16.0 );
+	if ( uGlow > 0.001 ) {
+		c += uGlowLow * pow( az, 4.0 ) * exp( - up * 6.0 ) * lift * uGlow;
+		c = mix( c, uGlowHigh, clamp( ( 0.16 + 0.84 * az * az * az ) * exp( - pow( ( up - 0.15 ) * 5.6, 2.0 ) ) * uGlow * 0.72, 0.0, 1.0 ) );
 	}
-	// הירח: דיסקה עם "ים" כהה ועטרה רכה
-	float tcMd = dot( direction, normalize( uMoonDir ) );
-	#if !defined( TC_ENV ) && !defined( TC_BAKE )
-	float tcDisk = smoothstep( 0.99955, 0.99968, tcMd );
-	vec2 tcMp = ( direction - normalize( uMoonDir ) * tcMd ).xz * 900.0;
-	float tcMaria = 0.82 + 0.18 * sin( tcMp.x * 1.7 + 1.0 ) * sin( tcMp.y * 2.3 );
-	tcCol += uMoonColor * tcDisk * 6.0 * tcMaria * uNightMix * ( 1.0 - uOvercast * 0.9 );
-	#endif
-	tcCol += uMoonColor * ( pow( max( tcMd, 0.0 ), 900.0 ) * 0.25 + pow( max( tcMd, 0.0 ), 60.0 ) * 0.03 ) * uNightMix * ( 1.0 - uOvercast * 0.7 );
-	// כיסוי עננים (מעונן / גשם / סערה): השמיים מאפירים
-	float tcUp = clamp( direction.y, 0.0, 1.0 );
-	tcCol = mix( tcCol, uOvercastColor * ( 0.8 + 0.2 * tcUp ), uOvercast );
-	// אובך באופק = צבע הערפל של הסצנה (אותה פונקציה), מתחת לאופק — מלא
-	float tcHz = 1.0 - smoothstep( -0.015, uHaze, direction.y );
-	tcCol = mix( tcCol, tcAtmoColor( direction, uFogColor ), tcHz );
+	c += atmoSunColor * ( pow( mu, 5.0 ) * 0.10 + pow( mu, 40.0 ) * 0.16 + pow( mu, 420.0 ) * 0.55 ) * uHalo * ( 0.25 + 0.75 * lift );
+	// שביל החלב (לילה): פס רך עם גושים
+	if ( uStars > 0.001 ) {
+		float mw = dot( dir, normalize( vec3( 0.52, 0.42, -0.74 ) ) );
+		float n = texture2D( uNoise, dir.xz * 0.6 + dir.y * 0.4 ).r;
+		c += vec3( 0.040, 0.046, 0.078 ) * exp( - mw * mw * 18.0 ) * smoothstep( 0.3, 0.75, n ) * uStars * smoothstep( 0.05, 0.4, up );
+	}
+	// העטרה של הירח
+	float md = max( dot( dir, uMoonDir ), 0.0 );
+	c += uMoonColor * ( pow( md, 700.0 ) * 0.16 + pow( md, 40.0 ) * 0.035 ) * uNightMix * ( 1.0 - uOvercast * 0.7 );
+	float ca = 0.0;
+	if ( up > 0.012 && uCloud.x > 0.01 ) {
+		// הטלה על כיפה נמוכה: עננים גדולים מעל, נדחסים לקראת האופק
+		vec2 p = dir.xz / ( up + 0.30 );
+		vec2 q = p * uCloud.z + uCloudOff;
+		float fade = smoothstep( 0.012, 0.11, up );
+		// נוצות דקות וגבוהות
+		float cir = texture2D( uNoise, vec2( q.x * 0.55 + q.y * 0.3, q.y * 1.1 - q.x * 0.25 ) + uCloudOff * 0.4 + 0.17 ).r * texture2D( uNoise, q * 0.42 + 0.63 ).g;
+		float cirA = smoothstep( 0.22, 0.52, cir ) * uCloud.w * fade;
+		c = mix( c, mix( c, uCloudLit, 0.8 ), cirA );
+		// כבשים
+		float th = mix( 0.72, 0.20, uCloud.x );
+		float d0 = tcDens( q );
+		float a = smoothstep( th, th + uCloud.y, d0 );
+		if ( a > 0.002 ) {
+			// כמה ענן יש בדרך לשמש: צד מואר / צד מוצל; ובסיס כהה (המרכז העבה)
+			vec2 ls = normalize( atmoSunDir.xz + 1e-4 ) * mix( 0.030, 0.012, clamp( atmoSunDir.y, 0.0, 1.0 ) );
+			float d1 = tcDens( q + ls );
+			float lit = clamp( 0.60 + ( d0 - d1 ) * 6.5 - ( d0 - th ) * 1.35, 0.0, 1.0 );
+			vec3 cl = mix( uCloudDark, uCloudLit, lit );
+			cl += atmoSunColor * pow( mu, 14.0 ) * ( 1.0 - a * 0.75 ) * 0.55 * uHalo;
+			// עננים רחוקים שוקעים באובך של האופק
+			cl = mix( cl, hor, exp( - up * 9.0 ) * 0.75 );
+			ca = a * fade;
+			c = mix( c, cl, ca );
+		}
+		ca = max( ca, cirA * 0.35 );
+	}
+	// כיסוי מלא (מעונן / גשם / סערה): לא אפור אחיד — גושים בהירים וכהים שזזים
+	if ( uOvercast > 0.001 ) {
+		vec2 p = dir.xz / ( up + 0.22 ) * uCloud.z * 1.3 + uCloudOff * 1.6;
+		float n = tcDens( p ) * 0.65 + texture2D( uNoise, p * 0.45 + 0.2 ).r * 0.35;
+		vec3 oc = uOvercastColor * mix( 1.22, 0.72, smoothstep( 0.30, 0.66, n ) );
+		oc = mix( oc, hor, exp( - up * 5.5 ) );
+		c = mix( c, oc, uOvercast );
+		ca = max( ca, uOvercast );
+	}
+	// קשת אחרי הגשם — הטיפות לפני העננים, אז היא מצוירת מעליהם: 42° מהנקודה שמול השמש; אדום בחוץ, סגול בפנים
+	if ( uRainbow > 0.002 ) {
+		float ang = acos( clamp( - dot( dir, atmoSunDir ), -1.0, 1.0 ) ) * 57.2958;
+		// הספקטרום: אדום בחוץ (42.6°), כתום, צהוב, ירוק, כחול, סגול בפנים (39.8°). ערבוב לצבע ולא רק תוספת אור —
+		// אחרת על שמיים כחולים האדום יוצא ורוד
+		float t = ( ang - 39.0 ) / 4.0;
+		vec3 rb = vec3( smoothstep( 0.42, 0.66, t ) + 0.42 * ( 1.0 - smoothstep( 0.08, 0.30, t ) ), 0.06 + 0.86 * smoothstep( 0.16, 0.44, t ) * ( 1.0 - smoothstep( 0.62, 0.90, t ) ), 0.06 + 0.94 * ( 1.0 - smoothstep( 0.34, 0.60, t ) ) );
+		float lum = max( max( c.r, c.g ), c.b ), rk = uRainbow * smoothstep( 0.0, 0.07, up );
+		// השמיים בתוך הקשת בהירים מעט, והקשת המשנית (51°, סדר הפוך) — חלשה מאוד
+		c += 0.05 * smoothstep( 40.5, 28.0, ang ) * rk * lum;
+		c = mix( c, rb * lum * 1.12, 0.55 * rk * ( 1.0 - 0.3 * ca ) * smoothstep( 0.0, 0.3, t ) * ( 1.0 - smoothstep( 0.78, 1.06, t ) ) );
+		float t2 = ( ang - 49.8 ) / 4.6;
+		c += vec3( 1.0 - smoothstep( 0.2, 0.55, t2 ), smoothstep( 0.1, 0.5, t2 ) * ( 1.0 - smoothstep( 0.5, 0.9, t2 ) ), smoothstep( 0.45, 0.8, t2 ) ) * 0.07 * lum * rk * smoothstep( 0.0, 0.25, t2 ) * ( 1.0 - smoothstep( 0.75, 1.0, t2 ) );
+	}
+	// שארית האובך ממש באופק ומתחתיו — צבע הערפל המלא
+	float hh = 1.0 - smoothstep( -0.01, 0.035, dir.y );
+	c = mix( c, hor, hh );
+	return vec4( c, ( 1.0 - ca ) * ( 1.0 - hz * 0.8 ) * ( 1.0 - hh ) );
+}
+`;
+const OUT = '\n\t#include <tonemapping_fragment>\n\t#include <colorspace_fragment>\n';
+const FULL_FRAG = PARS + FULL_PARS + /* glsl */`
+void main() {
+	vec3 dir = normalize( vDir );
+	vec4 s = tcSkyFull( dir );
+	vec3 c = s.rgb;
 	#ifdef TC_ENV
-	// מפת הסביבה: מתחת לאופק — "קרקע" (ההחזרה מלמטה)
-	tcCol = mix( tcCol, uGroundColor, smoothstep( 0.0, -0.12, direction.y ) );
+	// מפת הסביבה: בלי דיסקת השמש, ומתחת לאופק — "קרקע" (ההחזרה מלמטה)
+	c = mix( c, uGroundColor, smoothstep( 0.0, -0.12, dir.y ) );
+	#endif
+	#if !defined( TC_ENV ) && !defined( TC_BAKE )
+	c += tcSharp( dir, s.a );
 	#endif
 	#ifdef TC_BAKE
-	// האפייה לקובייה (low): בלי ברק; באלפא — כמה רואים מבעד לעננים, לאובך ולכיסוי (לשמש, לירח ולכוכבים בשיידר הזול)
-	gl_FragColor = vec4( min( max( tcCol, vec3( 0.0 ) ), vec3( 6.0e4 ) ), ( 1.0 - tcCloudA ) * ( 1.0 - tcHz ) * ( 1.0 - uOvercast ) );
+	gl_FragColor = vec4( clamp( c, 0.0, 6.0e4 ), s.a );
 	#else
-	tcCol += uFlash * vec3( 0.75, 0.8, 1.0 ) * ( 0.4 + 0.6 * tcUp );
-	gl_FragColor = vec4( min( max( tcCol, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 ); // בלי NaN/Inf (סבב 3)
+	gl_FragColor = vec4( clamp( c, 0.0, 6.0e4 ), 1.0 );
 	#endif
+	#if !defined( TC_ENV ) && !defined( TC_BAKE )` + OUT + /* glsl */`	#endif
+}
 `;
-
-// השמיים הזולים (low — r6-gpu, ‏?gpuprobe על Intel UHD: עד 3 מ"ש כשרואים הרבה שמיים): השמיים המלאים (פיזור, עננים,
-// אובך) נאפים לקובייה (TC_BAKE, פאה אחת כל כמה פריימים — setCache/updateCache), והשיידר הנראה רק דוגם אותה ומוסיף את מה
-// שחייב להיות חד: דיסקת השמש (אותה נוסחה, רק ליד השמש), הירח והכוכבים — מוסתרים לפי האלפא של האפייה (עננים/אובך/כיסוי)
-const CHEAP_FRAG = /* glsl */`
-varying vec3 vWorldPosition;
-varying vec3 vSunDirection;
-varying vec3 vBetaR;
-varying vec3 vBetaM;
-varying float vSunE;
+// השמיים הזולים (low — r6-gpu): השמיים המלאים נאפים לקובייה (פאה אחת כל כמה פריימים), והשיידר הנראה רק דוגם אותה
+// ומוסיף את מה שחייב להיות חד, לפי האלפא של האפייה
+const CHEAP_FRAG = PARS + /* glsl */`
 uniform samplerCube uSkyCube;
-uniform float showSunDisc;
-uniform float uSkyScale;
-uniform float uNightMix;
-uniform float uStars;
-uniform float uOvercast;
-uniform float uFlash;
-uniform float time;
-uniform vec3 uMoonDir;
-uniform vec3 uMoonColor;
-const float pi = 3.141592653589793;
-float tcHash( vec3 p ) {
-	p = fract( p * 0.3183099 + 0.1 );
-	p *= 17.0;
-	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
-}
 void main() {
-	vec3 direction = normalize( vWorldPosition - cameraPosition );
-	vec4 c = textureCube( uSkyCube, direction );
-	vec3 col = c.rgb;
-	float vis = c.a;
-	float cosTheta = dot( direction, vSunDirection );
-	if ( cosTheta > 0.9998 && showSunDisc > 0.0 ) {
-		float zenithAngle = acos( max( 0.0, direction.y ) );
-		float inverse = 1.0 / ( cos( zenithAngle ) + 0.15 * pow( 93.885 - ( ( zenithAngle * 180.0 ) / pi ), -1.253 ) );
-		vec3 Fex = exp( -( vBetaR * 8.4E3 * inverse + vBetaM * 1.25E3 * inverse ) );
-		float sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;
-		col += ( 760.0 * sundisc ) * min( vSunE * Fex, 80.0 ) * uSkyScale * vis;
-	}
-	if ( uNightMix > 0.001 ) {
-		float tcMd = dot( direction, normalize( uMoonDir ) );
-		if ( tcMd > 0.9995 ) {
-			float tcDisk = smoothstep( 0.99955, 0.99968, tcMd );
-			vec2 tcMp = ( direction - normalize( uMoonDir ) * tcMd ).xz * 900.0;
-			float tcMaria = 0.82 + 0.18 * sin( tcMp.x * 1.7 + 1.0 ) * sin( tcMp.y * 2.3 );
-			col += uMoonColor * tcDisk * 6.0 * tcMaria * uNightMix * vis;
-		}
-		if ( uStars > 0.001 && direction.y > 0.0 ) {
-			vec3 q = direction * 380.0;
-			vec3 cell = floor( q );
-			float h = tcHash( cell );
-			if ( h > 0.9965 ) {
-				vec3 cc = cell + 0.5 + ( vec3( tcHash( cell + 3.1 ), tcHash( cell + 7.7 ), tcHash( cell + 1.3 ) ) - 0.5 ) * 0.6;
-				float d = length( q - cc );
-				float tw = 0.75 + 0.25 * sin( time * ( 1.5 + 4.0 * tcHash( cell + 5.0 ) ) + h * 50.0 );
-				float b = smoothstep( 0.5, 0.0, d ) * ( h - 0.9965 ) / 0.0035;
-				col += vec3( 0.75, 0.82, 1.0 ) * b * b * tw * uStars * 0.6 * smoothstep( 0.02, 0.25, direction.y ) * uNightMix * vis;
-			}
-		}
-	}
-	col += uFlash * vec3( 0.75, 0.8, 1.0 ) * ( 0.4 + 0.6 * clamp( direction.y, 0.0, 1.0 ) );
-	gl_FragColor = vec4( min( max( col, vec3( 0.0 ) ), vec3( 6.0e4 ) ), 1.0 );
-	#include <tonemapping_fragment>
-	#include <colorspace_fragment>
-}
-`;
+	vec3 dir = normalize( vDir );
+	vec4 s = textureCube( uSkyCube, dir );
+	vec3 c = s.rgb + tcSharp( dir, s.a );
+	// dither עדין: מעברי צבע חלקים בלי "מדרגות" ב-8 ביט
+	c *= 1.0 + ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.014;
+	gl_FragColor = vec4( clamp( c, 0.0, 6.0e4 ), 1.0 );
+` + OUT + '}\n';
 
-function buildFragment() {
-  let f = Sky.SkyShader.fragmentShader;
-  const must = (s) => { if (!f.includes(s)) throw new Error('Sky.js השתנה — לא נמצא: ' + s.slice(0, 40)); };
-  const mainAt = 'void main() {';
-  must(mainAt);
-  f = f.replace(mainAt, EXTRA_PARS + '\n' + mainAt);
-  // הלילה מתחת לעננים (העננים מסתירים כוכבים)
-  const tex = 'vec3 texColor = ( Lin + L0 ) * 0.04 + sundiscColor + vec3( 0.0, 0.0003, 0.00075 );';
-  must(tex);
-  // שמי הלילה — רק כשהם נראים (ביום uNightMix = 0: ענף אחיד לכל הפיקסלים, בלי החישוב)
-  f = f.replace(tex, tex + '\n\t\t\tif ( uNightMix > 0.0005 ) texColor += tcNightSky( direction ) * uNightMix / max( uSkyScale, 1e-3 );\n\t\t\tfloat tcCloudA = 0.0;');
-  // שקיפות העננים — לאלפא של האפייה (TC_BAKE)
-  const ca = 'float alpha = ( 1.0 - exp( depth * cloudDensity * -12.0 ) ) * horizonFade;';
-  must(ca);
-  f = f.replace(ca, ca + '\n\t\t\t\ttcCloudA = alpha;');
-  // העננים (fbm): TC_FBM_OCT אוקטבות (ברירת מחדל 4 כמו Sky.js; ב-low — 3, ‏setQuality)
-  const fbm = 'for ( int i = 0; i < 4; i ++ ) {';
-  must(fbm);
-  f = f.replace(fbm, 'for ( int i = 0; i < TC_FBM_OCT; i ++ ) {');
-  f = '#ifndef TC_FBM_OCT\n#define TC_FBM_OCT 4\n#endif\n' + f;
-  // העננים בלילה — מוארים מעט (הירח, אורות העיר)
-  const cc = 'cloudColor *= max( dayFactor, 0.03 );';
-  must(cc);
-  f = f.replace(cc, cc + '\n\t\t\t\tcloudColor = max( cloudColor, uNightCloud * uNightMix / max( uSkyScale, 1e-3 ) );');
-  // דיסקת השמש — לא במפת הסביבה (מונע "נקודה חמה" בהשתקפויות)
-  const sd = 'float sundisc = clamp( ( cosTheta - sunAngularDiameterCos ) * 50000.0, 0.0, 1.0 ) * showSunDisc;';
-  must(sd);
-  // שמש קצת גדולה מהאמיתית (קריא במשחק), רכה בשוליים
-  f = f.replace(sd, '#if defined( TC_ENV ) || defined( TC_BAKE )\n\t\t\tfloat sundisc = 0.0;\n\t\t\t#else\n\t\t\tfloat sundisc = smoothstep( 0.99990, 0.999945, cosTheta ) * showSunDisc;\n\t\t\t#endif');
-  const out = 'gl_FragColor = vec4( texColor, 1.0 );';
-  must(out);
-  f = f.replace(out, EXTRA_FINAL);
-  return f;
+// רעש מתאחה (256²): R — צורות גדולות "תפוחות" (billow + fbm), G — פרטים. נוצר בקוד, פעם אחת בטעינה (~40 מ"ש)
+export function makeNoise(n = 256) {
+  let s = 77123;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const layer = (p) => { const g = new Float32Array(p * p); for (let i = 0; i < p * p; i++) g[i] = rnd(); return g; };
+  const add = (out, p, amp, billow) => {
+    const g = layer(p);
+    for (let y = 0; y < n; y++) {
+      const fy = (y / n) * p, y0 = Math.floor(fy), ty = fy - y0, wy = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
+      const r0 = y0 * p, r1 = ((y0 + 1) % p) * p;
+      for (let x = 0; x < n; x++) {
+        const fx = (x / n) * p, x0 = Math.floor(fx), tx = fx - x0, wx = tx * tx * tx * (tx * (tx * 6 - 15) + 10), x1 = (x0 + 1) % p;
+        const a = g[r0 + x0] + (g[r0 + x1] - g[r0 + x0]) * wx, b = g[r1 + x0] + (g[r1 + x1] - g[r1 + x0]) * wx;
+        let v = a + (b - a) * wy;
+        if (billow) v = 1 - Math.abs(v * 2 - 1);
+        out[y * n + x] += v * amp;
+      }
+    }
+  };
+  const R = new Float32Array(n * n), G = new Float32Array(n * n);
+  add(R, 6, 0.50, false); add(R, 12, 0.25, false); add(R, 25, 0.15, true); add(R, 51, 0.09, true); add(R, 101, 0.03, false);
+  add(G, 9, 0.4, true); add(G, 19, 0.3, true); add(G, 40, 0.18, false); add(G, 80, 0.12, false);
+  const norm = (a) => { let lo = 1e9, hi = -1e9; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; } const k = 255 / (hi - lo); return (v) => Math.round((v - lo) * k); };
+  const nr = norm(R), ng = norm(G), d = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { d[i * 4] = nr(R[i]); d[i * 4 + 1] = ng(G[i]); d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.needsUpdate = true;
+  t.name = 'tc-sky-noise';
+  return t;
+}
+
+const A = new THREE.Color(), B = new THREE.Color();
+const setLin = (c, rgb) => c.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+// כל ערכי השמיים לשעה ולמזג האוויר — מקום אחד לכולם (render/index.js וחדר התצוגה). L = lightingAt(tod);
+// W = מצב מזג האוויר (PRESETS); fog — צבע האופק בפועל (כבר עם מזג האוויר), overcast — צבע הכיסוי
+export function applySky(sky, L, W, { time = 0, fog, overcast, flash = 0, rainbow = 0 } = {}) {
+  const U = sky.uniforms, oc = W.overcast, el = L.sun.elevDeg;
+  U.time.value = time;
+  setLin(U.uZenith.value, L.zenith); setLin(U.uMid.value, L.mid);
+  U.uFogColor.value.copy(fog);
+  setLin(U.uGlowLow.value, L.glowLow); setLin(U.uGlowHigh.value, L.glowHigh);
+  U.uGlow.value = L.glow * (1 - oc * 0.85);
+  U.uHalo.value = (L.sunInt > 0 || el > -8 ? smooth(-8, 1, el) : 0) * (1 - Math.min(1, oc * 1.15));
+  // כיסוי, רכות השוליים, קנה מידה, נוצות
+  U.uCloud.value.set(lerp(W.cloud, 1, oc * 0.6), lerp(0.085, 0.2, oc), 0.16, 0.32 * (1 - oc));
+  // ההיסט נצבר (ולא זמן × רוח): כשהרוח מתחזקת העננים מאיצים — ולא "קופצים" קדימה. עטיפה ב-100: כפולה שלמה של כל קני
+  // המידה של הרעש בשיידר (עטיפה ב-1 הזיזה את הכיסוי בבת אחת)
+  const dt = Math.min(1, Math.max(0, time - (sky.cloudT ?? time - 1)));
+  sky.cloudT = time;
+  U.uCloudOff.value.set((U.uCloudOff.value.x + dt * (0.0007 + W.wind * 0.0014)) % 100, (U.uCloudOff.value.y + dt * (0.0002 + W.wind * 0.0004)) % 100);
+  setLin(U.uCloudLit.value, L.cloudLit); setLin(U.uCloudDark.value, L.cloudDark);
+  if (overcast) { U.uOvercastColor.value.copy(overcast); U.uCloudLit.value.lerp(A.copy(overcast).multiplyScalar(1.3), oc * 0.8); U.uCloudDark.value.lerp(B.copy(overcast).multiplyScalar(0.8), oc * 0.8); }
+  U.uOvercast.value = Math.min(1, smooth(0.3, 0.8, oc));
+  U.uHaze.value = lerp(9, 1.2, smooth(0.0007, 0.003, W.fog));
+  U.uStars.value = L.night * (1 - Math.min(1, oc * 1.2));
+  U.uNightMix.value = 1 - smooth(-7, 2, el);
+  U.uMoonDir.value.set(L.moon.x, L.moon.y, L.moon.z).normalize();
+  setLin(U.uSunDisc.value, L.sunColor).multiplyScalar(30 * smooth(-1.5, 1, el) * (1 - Math.min(1, oc * 1.5)));
+  U.uFlash.value = flash;
+  U.uRainbow.value = rainbow;
 }
 
 export function createSky() {
-  const fragmentShader = buildFragment();
-  const U = THREE.UniformsUtils.clone(Sky.SkyShader.uniforms);
   const c = (hex) => ({ value: new THREE.Color(hex) });
-  Object.assign(U, {
-    uSkyScale: { value: 0.55 },
-    uNightMix: { value: 0 },
-    uTwilight: { value: 0 },
-    uStars: { value: 0 },
-    uOvercast: { value: 0 },
-    uHaze: { value: 0.12 },
-    uFlash: { value: 0 },
-    uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
-    uMoonColor: c(0xcfe3ff),
-    uNightZenith: { value: new THREE.Color(0x0b1424).multiplyScalar(2.4) },
-    uNightHorizon: { value: new THREE.Color(0x1c2a46).multiplyScalar(2.2) },
-    uTwiLow: c(0xf08a5d),
-    uTwiHigh: c(0x6b4c8a),
-    uOvercastColor: c(0x8a96a0),
-    uCityGlow: c(0x3a2a1c),
-    uFogColor: c(0xbfe3f5),
-    uGroundColor: c(0x3a3630),
-    uNightCloud: c(0x1c2230),
+  const f = (v) => ({ value: v });
+  const noise = makeNoise();
+  const U = {
+    time: f(0), uNoise: f(noise), uSkyCube: f(null),
+    uZenith: c(0x2a78d6), uMid: c(0x74b6f0), uFogColor: c(0xc8e4f6),
+    uGlowLow: c(0xff9a50), uGlowHigh: c(0xd070a0), uGlow: f(0), uHalo: f(1),
+    uCloud: { value: new THREE.Vector4(0.3, 0.13, 0.115, 0.7) }, uCloudOff: { value: new THREE.Vector2() },
+    uCloudLit: c(0xffffff), uCloudDark: c(0x9fb2c8),
+    uOvercast: f(0), uOvercastColor: c(0x8a96a0), uGroundColor: c(0x3a3630), uHaze: f(9), uRainbow: f(0),
+    uNightMix: f(0), uStars: f(0), uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonColor: c(0xdfe9ff), uSunDisc: c(0xffffff),
+    uFlash: f(0), uBolt: { value: new THREE.Vector4(1, 0, 0, 0) },
     ...atmoUniforms(),
-  });
-  // העומק של השמיים — בדיוק על far (r6-gpu): Sky.js שם z = w, כלומר far בעומק רגיל אבל near בעומק הפוך (reversed-Z).
-  // כך אפשר לצייר את השמיים אחרי כל האטומים (index.js, סדר הציור) — רק הפיקסלים שבאמת רואים בהם שמיים עוברים את
-  // בדיקת העומק (early-Z), ולא כל המסך כמו קודם (השמיים צוירו ראשונים, והכול צויר מעליהם).
-  const vz = 'gl_Position.z = gl_Position.w; // set z to camera.far';
-  if (!Sky.SkyShader.vertexShader.includes(vz)) throw new Error('Sky.js השתנה — לא נמצא: ' + vz.slice(0, 30));
-  const vertexShader = Sky.SkyShader.vertexShader.replace(vz, vz + '\n#ifdef USE_REVERSED_DEPTH_BUFFER\ngl_Position.z = 0.0;\n#endif');
-  U.uSkyCube = { value: null };
-  const make = (env) => new THREE.ShaderMaterial({
-    name: env === 'bake' ? 'TcSkyBake' : env ? 'TcSkyEnv' : 'TcSky',
-    uniforms: U,
-    vertexShader,
-    fragmentShader,
-    defines: env === 'bake' ? { TC_BAKE: 1 } : env ? { TC_ENV: 1 } : {},
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
+  };
+  const make = (name, frag, defines) => new THREE.ShaderMaterial({
+    name, uniforms: U, vertexShader: VERT, fragmentShader: frag, defines, side: THREE.BackSide, depthWrite: false, fog: false,
   });
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mesh = new THREE.Mesh(geo, make(false));
+  const fullMat = make('TcSky', FULL_FRAG, {});
+  const envMat = make('TcSkyEnv', FULL_FRAG, { TC_ENV: 1 });
+  const cheapMat = make('TcSkyCheap', CHEAP_FRAG, {});
+  const bakeMat = make('TcSkyBake', FULL_FRAG, { TC_BAKE: 1 });
+  bakeMat.blending = THREE.NoBlending;
+  const mesh = new THREE.Mesh(geo, fullMat);
   mesh.name = 'tc-sky';
   mesh.scale.setScalar(2000);
   mesh.frustumCulled = false;
   // סדר הציור נקבע ב-index.js (אחרי כל האטומים); renderOrder נשאר לגיבוי (?ro=0 — הסדר הישן: ראשון)
   mesh.renderOrder = -1000;
   mesh.userData.shadow = false;
-  const envMesh = new THREE.Mesh(geo, make(true));
+  const envMesh = new THREE.Mesh(geo, envMat);
   envMesh.scale.setScalar(100);
   envMesh.frustumCulled = false;
 
-  // ---------- השמיים הזולים (low): אפייה לקובייה + שיידר דוגם (CHEAP_FRAG) ----------
-  const fullMat = mesh.material;
-  const cheapMat = new THREE.ShaderMaterial({
-    name: 'TcSkyCheap', uniforms: U, vertexShader, fragmentShader: CHEAP_FRAG,
-    side: THREE.BackSide, depthWrite: false, fog: false,
-  });
-  const bakeMat = make('bake');
+  // ---------- השמיים הזולים (low): אפייה לקובייה ----------
   const bakeMesh = new THREE.Mesh(geo, bakeMat);
   bakeMesh.scale.setScalar(100);
   bakeMesh.frustumCulled = false;
   const bakeScene = new THREE.Scene();
   bakeScene.add(bakeMesh);
-  const CACHE = { size: 384, every: 3 };
+  const CACHE = { size: 512, every: 5 }; // היה 384 כל 3 פריימים — אותה עלות ממוצעת, עננים חדים יותר
   let cache = null; // { rt, cam, face, tick }
-  function bakeFace(renderer, f) {
+  function bakeFace(renderer, face) {
     const cam = cache.cam;
     if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
-    const rt = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
-    renderer.setRenderTarget(cache.rt, f, 0);
-    renderer.render(bakeScene, cam.children[f]);
-    renderer.setRenderTarget(rt, face, mip);
+    const rt = renderer.getRenderTarget(), pf = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    renderer.setRenderTarget(cache.rt, face, 0);
+    renderer.render(bakeScene, cam.children[face]);
+    renderer.setRenderTarget(rt, pf, mip);
   }
   return {
     mesh,
     envMesh,
     uniforms: U,
-    // low (r6-gpu, ‏HD 620): עננים ב-3 אוקטבות — רבע מחישוב הרעש בכל פיקסל של שמיים (בגבעות ~חצי מסך)
     // low: השמיים הזולים (on) או המלאים; restored — אחרי שחזור הקשר (הקובייה הישנה כבר לא קיימת)
     // size — גודל הפאה: ‏384 ב-low, ‏512 ב-medium/high (r4-fast2x). הפאה הגדולה — כל 6 פריימים ולא 3: בממוצע אותה עבודה לפריים
     setCache(renderer, on, restored = false, size = CACHE.size) {
@@ -305,27 +381,21 @@ export function createSky() {
         bakeScene.add(cam);
         cache = { rt, cam, face: 0, tick: 0, size };
         U.uSkyCube.value = rt.texture;
-        for (let f = 0; f < 6; f++) bakeFace(renderer, f);
+        for (let i = 0; i < 6; i++) bakeFace(renderer, i);
         mesh.material = cheapMat;
       }
     },
-    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 18 פריימים; העננים והשעה זזים לאט)
+    // כל CACHE.every פריימים — הפאה הבאה (כל הקובייה מתחדשת כל 30 פריימים; העננים והשעה זזים לאט)
     updateCache(renderer) {
       if (!cache || ++cache.tick % (cache.size > CACHE.size ? CACHE.every * 2 : CACHE.every)) return;
       bakeFace(renderer, cache.face);
       cache.face = (cache.face + 1) % 6;
     },
     // אפייה מלאה (6 פאות) — אחרי התאורה הראשונה, ובכל עדכון של מפת הסביבה (שעה / מזג אוויר — index.js)
-    bakeAll(renderer) { if (cache && renderer) for (let f = 0; f < 6; f++) bakeFace(renderer, f); },
+    bakeAll(renderer) { if (cache && renderer) for (let i = 0; i < 6; i++) bakeFace(renderer, i); },
     get cached() { return !!cache; },
-    setQuality(level) {
-      const oct = level === 'low' ? 3 : 4;
-      for (const m of [fullMat, envMesh.material, bakeMat]) {
-        if ((m.defines.TC_FBM_OCT || 4) === oct) continue;
-        if (oct === 4) delete m.defines.TC_FBM_OCT; else m.defines.TC_FBM_OCT = oct;
-        m.needsUpdate = true;
-      }
-    },
-    dispose() { geo.dispose(); fullMat.dispose(); cheapMat.dispose(); bakeMat.dispose(); envMesh.material.dispose(); if (cache) cache.rt.dispose(); },
+    setQuality() { /* אותם שמיים בכל הרמות (אין וריאנטים) */ },
+    refreshTextures() { noise.needsUpdate = true; },
+    dispose() { geo.dispose(); noise.dispose(); fullMat.dispose(); cheapMat.dispose(); bakeMat.dispose(); envMat.dispose(); if (cache) cache.rt.dispose(); },
   };
 }

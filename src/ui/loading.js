@@ -1,5 +1,8 @@
-// מסך הטעינה (ה-HTML שלו ב-index.html). בזמן הטעינה עולה גם הלוגו החי (src/ui/logo.js — קובץ נפרד, import דינמי);
-// עד שהוא מוכן — הכותרת בטקסט. אותו מודול משמש אחר כך את מסך הפתיחה של ui, כך שהוא כבר בזיכרון.
+// מסך הטעינה (ה-HTML שלו ב-index.html). בזמן הטעינה עולה גם הלוגו החי (logo_view.js — ב-Worker, לא על החוט הראשי);
+// עד שהוא מוכן — הכותרת בטקסט. אותו Worker משמש אחר כך את מסך הפתיחה של ui, כך שהנתונים כבר פתוחים.
+// הכול זז ב-transform/opacity בלבד (הפס — scaleX, theme.css): הדפדפן מנפיש גם כשהחוט הראשי עסוק.
+import { mountLogoView } from './logo_view.js';
+
 export function createLoading(root) {
   const bar = root && root.querySelector('.ld-bar > i');
   const msg = root && root.querySelector('.ld-msg');
@@ -16,19 +19,18 @@ export function createLoading(root) {
     }).catch(() => {});
   }
   if (root && title && typeof DecompressionStream === 'function') {
-    import('./logo.js').then((L) => {
-      if (finished) return;
-      const box = document.createElement('div');
-      box.className = 'ld-logo';
-      box.style.cssText = 'width:min(640px,60vw);aspect-ratio:1536/1024;display:none';
-      title.before(box);
-      logo = L.mountLogo(box, { fps: () => 30, dpr: 1.25 });
-      L.logoReady().then((d) => { if (d && !finished) { box.style.display = ''; title.style.display = 'none'; } });
-    }).catch(() => {});
+    const box = document.createElement('div');
+    box.className = 'ld-logo';
+    // עד שהלוגו מוכן התיבה מחוץ לזרימה ושקופה (לא display:none — הרוחב שלה קובע את גודל הציור)
+    const css = 'width:min(640px,60vw,68vh);aspect-ratio:1536/1024;';
+    box.style.cssText = css + 'position:absolute;visibility:hidden';
+    title.before(box);
+    logo = mountLogoView(box, { fps: () => 30, dpr: 1.25 });
+    logo.ready.then((ok) => { if (finished) return; if (ok) { box.style.cssText = css; title.style.display = 'none'; } else box.remove(); });
   }
   return {
     set(p, text) {
-      if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+      if (bar) bar.style.transform = `scaleX(${Math.round(Math.max(0, Math.min(1, p)) * 100) / 100})`;
       if (msg && text) msg.textContent = text;
     },
     done() {

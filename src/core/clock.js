@@ -70,9 +70,11 @@ export function createClock(bus, { tod = 17, day = 1, scale = 1 } = {}) {
     save: () => ({ t: c.t, tod: c.tod, day: c.day, scale: c.scale }),
     load(s) {
       if (!s) return;
-      c.t = s.t ?? c.t;
-      c.scale = s.scale ?? c.scale;
-      set(s.tod ?? c.tod, s.day ?? c.day);
+      // שמירה פגומה (null / טקסט במקום מספר) — לא מקלקלת את השעון
+      const num = (v, d) => (Number.isFinite(v) ? v : d);
+      c.t = Math.max(0, num(s.t, c.t));
+      c.scale = num(s.scale, 0) > 0 ? s.scale : c.scale;
+      set(num(s.tod, c.tod), Math.max(1, Math.round(num(s.day, c.day))));
     },
   };
 }

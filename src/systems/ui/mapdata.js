@@ -4,6 +4,7 @@
 
 import { heightAt } from '../../shared/terrain.js';
 import { railKind } from '../../shared/rail.js';
+import { palmDist } from '../../shared/palm.js';
 
 export const CELL = 250;
 const SIZE = 4000;
@@ -19,6 +20,7 @@ export const POI_STYLE = {
   mega_motors: { icon: 'garage', tone: 'steel' },
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
+  great_synagogue: { icon: 'shul', tone: 'gold', big: true }, // בית הכנסת הגדול (r4-synagogue)
   twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'target', tone: 'gold' }, sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
   city_square: { icon: 'civic', tone: 'sand' },
@@ -36,12 +38,18 @@ export const POI_STYLE = {
   port_containers: { icon: 'crane', tone: 'steel' },
   airport_terminal: { icon: 'plane', tone: 'blue' },
   airport_runway: { icon: 'plane', tone: 'steel' },
-  stadium: { icon: 'ball', tone: 'green' },
+  stadium: { icon: 'expo', tone: 'green' }, // היכל התערוכות (המזהה ישן)
   racetrack: { icon: 'flag', tone: 'red' },
   hills_lookout: { icon: 'eye', tone: 'green' },
   island_harbor: { icon: 'anchor', tone: 'teal' },
+  // אי הדקל (r4-island)
+  palm_island: { icon: 'palm', tone: 'green', big: true }, palm_marina: { icon: 'anchor', tone: 'teal' }, palm_hotel: { icon: 'home', tone: 'sand' },
+  bay_light: { icon: 'lighthouse', tone: 'orange' }, red_bridge: { icon: null, tone: 'orange', label: true },
   lighthouse: { icon: 'lighthouse', tone: 'gold' },
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
+  fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
+  fortress_top: { icon: 'fortress', tone: 'sand' },
+  clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
 };
 const HIDDEN_POI = new Set(['shipwreck_site', 'hills_road_top', 'ring_road_north', 'ring_road_south']);
@@ -104,12 +112,13 @@ export function buildMap(world) {
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
   polyPath(M.island, w.island);
+  if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 
   // הרובעים: נתיב, וגם נקודה לתווית (ממוצע הדגימות ששייכות לרובע, ואז הדגימה הקרובה לממוצע)
   const ds = world.districts || [];
   const samples = ds.map(() => []);
   for (let x = 40; x < SIZE; x += 80) for (let z = 40; z < SIZE; z += 80) {
-    if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island))) continue;
+    if (w.sea && Array.isArray(w.sea[0]) && !Array.isArray(w.sea[0][0]) && inPoly(x, z, w.sea) && !(w.island && inPoly(x, z, w.island)) && !(w.palm && palmDist(x, z) > 0)) continue;
     for (let i = 0; i < ds.length; i++) if (ds[i].poly && inPoly(x, z, ds[i].poly)) { samples[i].push([x, z]); break; }
   }
   ds.forEach((d, i) => {
@@ -284,6 +293,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
   g.fill(M.island);
   const isl = M.districts.find((d) => d.style === 'island');
   if (isl && pal.d_island) { g.fillStyle = pal.d_island; g.fill(M.island); }
+  if (M.palm) { g.fillStyle = pal.shallow; g.strokeStyle = pal.shallow; g.lineWidth = Math.max(14, 3 * px); g.stroke(M.palm); g.fillStyle = pal.d_island || pal.island; g.fill(M.palm); }
   g.fillStyle = pal.river;
   g.fill(M.river);
   yield;

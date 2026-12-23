@@ -14,6 +14,7 @@ import { K } from './materials.js';
 import { SignBoard } from './signs.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
+import { planCableBridge } from '../../shared/cablebridge.js'; // (r4-bridges) בין s0 ל-s1 — גשר המיתרים (bigbridges/cable) במקום הסיפון, העמודים והמסבך שכאן
 
 const STEP = 4;                 // אורך מקטע הציור (מ')
 const BALLAST = 0.37;           // ראש החצץ מתחת לראש המסילה
@@ -83,6 +84,9 @@ export function buildRailV2(world, env) {
   const n = Math.max(8, Math.round(P.L / STEP)), ds = P.L / n;
   const X = new Float64Array(n), Z = new Float64Array(n), Y = new Float64Array(n), G = new Float64Array(n), NX = new Float64Array(n), NZ = new Float64Array(n), TX = new Float64Array(n), TZ = new Float64Array(n);
   const KIND = new Array(n);
+  // (r4-bridges) טווח גשר המיתרים: שם bigbridges/cable מצייר סיפון, עמודים ועמודי קטנרי משלו. בלי תכנון (מסילה אחרת) — הכול כרגיל
+  const cb = planCableBridge(world);
+  const inCB = (s, m = 0) => !!cb && cb.inRange(s, m);
   const tmp = {}, ta = {}, tb = {};
   for (let k = 0; k < n; k++) {
     P.at(k * ds, tmp); P.at(k * ds - 2, ta); P.at(k * ds + 2, tb);
@@ -118,7 +122,7 @@ export function buildRailV2(world, env) {
   const railVis = (s) => VIS[((Math.floor(P.wrap(s) / ds) % n) + n) % n] === 1;
   // פישוט לאורך (שער הביצועים): בגשר גבוה, קטע ישר (סטייה ≤ 4 ס"מ מהקו — גם בגובה) מצויר כמקטע אחד עד 40 מ'
   // במקום מקטע לכל 4 מ' — הסיפון נראה מכל העיר, וכל משולש שלו מצויר גם מרחוק. סוללה, קרקע, תחנות ומעברים — כל 4 מ'.
-  const simple = (k) => segV(k) && VIS[k] === 0 && !stationAt((k + 0.5) * ds);
+  const simple = (k) => segV(k) && VIS[k] === 0 && !stationAt((k + 0.5) * ds) && !inCB((k + 0.5) * ds, 1.5 * ds); // (ליד גשר המיתרים — מקטעים קצרים, שהחיתוך יהיה בקצה)
   const nodes = [];
   {
     const TOL = 0.04, MAXJ = Math.max(1, Math.round(40 / ds));
@@ -144,6 +148,7 @@ export function buildRailV2(world, env) {
     const g = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'walls');
     const gr = env.geo((X[k] + X[j]) / 2, (Z[k] + Z[j]) / 2, 'ground');
     const st = stationAt((k + 0.5) * ds);
+    if (inCB(k * ds, 0.1) && inCB((k + 1) * ds, 0.1)) continue; // (r4-bridges) הסיפון של גשר המיתרים
     const crib = VIS[k] === 1;
     const Q = (kk, o, dy) => off(kk, o, Y[kk] + dy);
     // החצץ: כתפיים, רצועת האדנים לכל מסילה, ובאמצע (נראה גם מרחוק — האדנים והפסים עצמם רק בקרבה)
@@ -221,6 +226,7 @@ export function buildRailV2(world, env) {
     env.addCollider({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, h: y1 - y0, y0, y1, id, rail: true }, ring); // rail: true — רכבים בודקים רק את הרשת הזו (vehicles queryExtra)
   };
   (R.piers || []).forEach((p, i) => {
+    if (inCB(p.s, -2)) return; // (r4-bridges) בלי עמודים בנהר — שני עמודי הקצה נשארים
     const a = P.at(p.s, {});
     const yb = a.y - RAIL.girder; // תחתית הקורה
     const ang = Math.atan2(a.tz, a.tx);
@@ -247,7 +253,8 @@ export function buildRailV2(world, env) {
   // ---- תאורה מתחת לסיפון מעל רחובות (נדלקת בלילה; גם כתם אור על הכביש — env.spots, כמו תרני הנמל) ----
   for (const [lx, lz, ly] of R.lights || []) {
     const g = env.geo(lx, lz, 'walls');
-    g.box(lx, ly - 0.12, lz, 0.9, 0.5, 0.12, 0, C.lamp, parL, { bottom: true });
+    // (שער הביצועים) בלי פאה עליונה — הגוף תלוי 25 ס"מ מתחת לסיפון, ומלמעלה הסיפון מסתיר אותו
+    g.box(lx, ly - 0.12, lz, 0.9, 0.5, 0.12, 0, C.lamp, parL, { bottom: true, noTop: true });
     const gh = H(lx, lz);
     if (ly - gh > 2) (env.spots || (env.spots = [])).push([lx, lz, 1.7 * (ly - gh)]);
   }
@@ -258,6 +265,7 @@ export function buildRailV2(world, env) {
   const trusses = [];
   for (let i = 0; i < ps.length; i++) {
     const s0 = ps[i], s1 = i + 1 < ps.length ? ps[i + 1] : ps[0] + P.L;
+    if (inCB((s0 + s1) / 2)) continue; // (r4-bridges)
     if (s1 - s0 < RAIL.trussSpan || !allV(s0 + 1, s1 - 1)) continue;
     if (stationAt((s0 + s1) / 2)) continue;
     trusses.push([s0, s1]);
@@ -284,7 +292,7 @@ export function buildRailV2(world, env) {
   // ---- עמודי חשמל (כל ~48 מ', לסירוגין) ----
   const masts = [];
   for (let s = 10, m = 0; s < P.L - 5; s += 48, m++) {
-    if (stationAt(s)) continue;
+    if (stationAt(s) || inCB(s)) continue; // (r4-bridges) על גשר המיתרים — עמודי קטנרי משלו
     const k = ((Math.round(s / ds) % n) + n) % n;
     const sg = m % 2 ? 1 : -1;
     const isV = KIND[k] === 'v';
@@ -300,11 +308,34 @@ export function buildRailV2(world, env) {
     g.beam(x, top - 1.3, z, ex, top - 0.45, ez, 0.08, C.mast, parM);
     masts.push(s);
   }
-  // ---- חוטי המגע — באריחים (מיתרים של 16 מ'; דקים — האריח מסתיר אותם במרחק) ----
-  for (let s = 0; s < P.L - 0.01; s += 16) {
-    const q = P.at(s, {}), q2 = P.at(Math.min(P.L, s + 16), {});
+  // ---- חוטי המגע — באריחים (מיתרים של 16 מ', ובקו ישר עד 48 מ'; דקים — האריח מסתיר אותם במרחק) ----
+  // (שער הביצועים) חוט של 4 ס"מ: חתך משולש (6 משולשים במקום 8) — ברוחב של פחות מפיקסל אין הבדל
+  const WH = 0.02;
+  const wire = (g, q, q2, c) => {
+    const nx = -q.tz, nz = q.tx, mx = -q2.tz, mz = q2.tx, y = q.y + WIRE_H, y2 = q2.y + WIRE_H;
+    const x = q.x + nx * c, z = q.z + nz * c, x2 = q2.x + mx * c, z2 = q2.z + mz * c;
+    const l = [x - nx * WH, y - WH, z - nz * WH], r = [x + nx * WH, y - WH, z + nz * WH], t = [x, y + WH, z];
+    const l2 = [x2 - mx * WH, y2 - WH, z2 - mz * WH], r2 = [x2 + mx * WH, y2 - WH, z2 + mz * WH], t2 = [x2, y2 + WH, z2];
+    fq(g, l, r, r2, l2, DOWN, C.wire, parM);
+    fq(g, l, l2, t2, t, [-nx, 0.5, -nz], C.wire, parM);
+    fq(g, r, t, t2, r2, [nx, 0.5, nz], C.wire, parM);
+  };
+  // קטע ארוך מותר רק אם כל נקודות הביניים של 16 מ' יושבות עליו (עד 2 ס"מ)
+  const straight = (s0, s1) => {
+    const a = P.at(s0, {}), b = P.at(s1, {});
+    for (let s = s0 + 16; s < s1 - 0.01; s += 16) {
+      const m = P.at(s, {}), t = (s - s0) / (s1 - s0);
+      if (Math.hypot(m.x - a.x - (b.x - a.x) * t, m.z - a.z - (b.z - a.z) * t, m.y - a.y - (b.y - a.y) * t) > 0.02) return false;
+    }
+    return true;
+  };
+  for (let s = 0; s < P.L - 0.01;) {
+    let e = Math.min(P.L, s + 16);
+    while (e < P.L && e - s < 47.9 && straight(s, Math.min(P.L, e + 16))) e = Math.min(P.L, e + 16);
+    const q = P.at(s, {}), q2 = P.at(e, {});
     const g = env.geo((q.x + q2.x) / 2, (q.z + q2.z) / 2, 'walls');
-    for (const c of [-RAIL.track, RAIL.track]) g.beam(q.x - q.tz * c, q.y + WIRE_H, q.z + q.tx * c, q2.x - q2.tz * c, q2.y + WIRE_H, q2.z + q2.tx * c, 0.04, C.wire, parM);
+    for (const c of [-RAIL.track, RAIL.track]) wire(g, q, q2, c);
+    s = e;
   }
   // ---- אדנים ופסים — בשכבת הפרטים (רק ליד המצלמה), ורק איפה שרואים אותם (railVis) ----
   const CH = 60; // אורך עבודה (מ')
@@ -334,7 +365,7 @@ export function buildRailV2(world, env) {
       g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`;
       while (g.measureText(t).width > w * 0.92 && size > 8) { size *= 0.92; g.font = `${i === 0 ? 800 : 600} ${size}px Arial, sans-serif`; }
       g.fillStyle = i === 0 ? fg : fg2;
-      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i));
+      g.fillText(t, w / 2, lines.length === 1 ? h * 0.53 : lines.length > 2 ? h * [0.27, 0.58, 0.83][i] : i === 0 ? h * 0.36 : h * (0.36 + 0.3 * i)); // שלוש שורות: האחרונה נחתכה בתחתית
     });
   };
   const cellBus = board.cell(512, 160, drawText(['תחנת אוטובוס', 'רכבת טורבו סיטי ←'], '#1F5FA8', '#FFFFFF', '#DCE8F5'));
@@ -348,9 +379,9 @@ export function buildRailV2(world, env) {
   // נוסע בתחנה: מיקום להמתנה ולירידה (לרכבת — transit.js)
   for (const st of stations) {
     const { next, prev } = cycle(st);
-    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'));
+    const cellName = board.cell(1024, 180, drawText([st.name, 'רכבת טורבו סיטי'], '#123E63', '#FFFFFF', '#BFD6EA'), 1024, 5); // על הרציף — הקרקע למטה מטעה (signs.js fitCells)
     const tt = ['לוח זמנים', `לכיוון ${next.name.replace('תחנת ', '')} — כל 6 דקות`, `לכיוון ${prev.name.replace('תחנת ', '')} — כל 6 דקות`];
-    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'));
+    const cellTT = board.cell(768, 384, drawText(tt, '#14181D', '#FFD36A', '#E9EEF2'), 1024, 2.5);
     const yp = st.y + PLAT_UP; // גובה הרציף
     const s0 = st.s - half, s1 = st.s + half;
     const q = {}, q2 = {};

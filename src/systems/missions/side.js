@@ -4,13 +4,16 @@
 import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
-import { createJournalHint } from './journal_hint.js';
+import { createJournalHint, pageOpen } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { groundJob } from './jobs/ground.js';
 import { createDelivery } from './jobs/delivery.js';
 import { makeTaxiJob, tickTaxiLeavers } from './jobs/taxi.js';
+import { photoStep } from './jobs/photo.js';
 import { createGigs } from './jobs/gigs.js';
+import { closedNow } from '../city/synagogue/rides.js';
+import { palmStunt, palmRace } from './island.js';
 const JOB_ORDER = ['delivery', 'taxi', 'ambulance', 'tow', 'ground'];
 const JOB_AFTER = { delivery: 'm05', taxi: 'm05', tow: 'm04', ambulance: 'm07', ground: 'm07', photo: 'm05', races: 'm06' };
 
@@ -24,6 +27,9 @@ export function createSide(E, side, acts) {
     const src = ((side && side.stunts) || []).find((x) => x.id === s.id) || {};
     return { ...src, ...s, at: s.ramp };
   });
+  // אי הדקל (r4-island): קפיצה ומסלול "סיבוב האי" — מוגדרים בקוד (island.js), בסוף הרשימות
+  races.push(palmRace());
+  { const st = palmStunt(); stunts.push({ ...st, ramp: { ...st.ramp, real: true }, at: st.ramp }); }
   const journalSrc = (side && side.journal) || { pages: [] };
   const pages = ((acts.journal && acts.journal.pages) || []).map((p) => ({ ...(journalSrc.pages.find((x) => x.id === p.id) || {}), ...p }));
   const photos = (jobs.photo && jobs.photo.spots) || [];
@@ -63,8 +69,9 @@ export function createSide(E, side, acts) {
     const list = (jobs[job] && jobs[job].variants) || [];
     if (!list.length) return null;
     const used = S.used[job] || (S.used[job] = []);
-    let free = list.filter((v) => !used.includes(v.id));
-    if (!free.length) { used.length = 0; free = list; }
+    const on = list.filter((v) => !v.off); // off — קריאה שיצאה משימוש (ההקלטה נשארת)
+    let free = on.filter((v) => !used.includes(v.id));
+    if (!free.length) { used.length = 0; free = on; }
     const v = free[Math.floor(E.rng().next() * free.length)];
     used.push(v.id);
     return v;
@@ -125,7 +132,7 @@ export function createSide(E, side, acts) {
       };
     }
     // הגרר והאמבולנס "כמו באמת" — jobs/tow.js, jobs/ambulance.js
-    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts };
+    const J = { E, t, v, base, here, randomRoad, dist, pickVariant, acts, variants: j.variants || [], rough: j.rough || null };
     if (job === 'ambulance') return ambulanceJob(J);
     if (job === 'tow') return towJob(J);
     if (job === 'ground') return groundJob(J);   // שירותי קרקע בשדה התעופה — jobs/ground.js
@@ -136,10 +143,7 @@ export function createSide(E, side, acts) {
     return {
       id: 'photo:' + spot.id, kind: 'photo', job: 'photo', title: spot.title, giver: 'mordechai', chapter: 0, start: { at: 'radio_station' },
       intro: { kind: 'call', lines: spot.intro || [] },
-      steps: [
-        { id: `photo.${spot.id}.s1`, type: 'drive_to', poi: (spot.step && spot.step.poi) || spot.poi, radius: (spot.step && spot.step.radius) || 60, objective: 'סע לצלם: ' + spot.title },
-        { id: `photo.${spot.id}.s2`, type: 'manual', trigger: 'photo', interact: true, objective: 'F — צלם: ' + spot.title },
-      ],
+      steps: [photoStep(spot)], // jobs/photo.js — מכוונים, מצלמים ורואים את התמונה
       reward: { money: spot.reward || 300 }, done: [{ do: 'call', lines: spot.done || [] }],
     };
   }
@@ -163,7 +167,10 @@ export function createSide(E, side, acts) {
   // ---------- ההצעות (עד limit בבת אחת) ----------
   function offers(limit) {
     const cand = [];
-    const nextRace = races.findIndex((r) => jobUnlocked('races') && (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
+    let nextRace = races.findIndex((r) => jobUnlocked('races') && (!r.unlockAfter || E.isDone(r.unlockAfter)) && S.racesWon[r.id] == null);
+    // ליד הזינוק של "סיבוב האי" (הכניסה לגשר) — הוא ההצעה, גם אם יש מירוצים קודמים שלא נוצחו
+    const palm = races.findIndex((r) => r.id === 'race_palm');
+    if (palm >= 0 && jobUnlocked('races') && S.racesWon.race_palm == null) { const p = E.pos(); if (p && dist(p, races[palm].start) < 350) nextRace = palm; }
     if (nextRace >= 0) {
       const r = races[nextRace];
       cand.push({ id: 'race:' + r.id, kind: 'race', def: () => raceDef(r, nextRace) });
@@ -192,6 +199,9 @@ export function createSide(E, side, acts) {
   }
 
   function instFor(job) {
+    // הצעה שנבנתה לפני שבת אל בית הכנסת הגדול — מוחלפת
+    const was = inst.get(job);
+    if (was && (was.steps || []).some((q) => closedNow(E, q.dropoff))) inst.delete(job);
     if (!inst.has(job)) inst.set(job, makeJob(job));
     return inst.get(job);
   }
@@ -223,7 +233,7 @@ export function createSide(E, side, acts) {
     if (r.wrong) return;
     if (r.slow) { E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — נסה שוב`, { kind: 'warn' }); return; }
     const good = r.kmh >= need && (r.distance || 0) >= st.minDist;
-    if (!good && r.soft) return; // קפיצונת מקרית — לא נחשבת ניסיון
+    if (!good && r.soft && !st.real) return; // קפיצונת מקרית — לא נחשבת ניסיון (רמפה אמיתית — כן)
     stuntCand = null;
     if (good) { stuntCool = 6; stuntSuccess(st, Math.round((r.distance || 0) * 10 + (r.airtime || 0) * 100 + r.kmh)); }
     else E.notify(r.kmh < need ? `מהר יותר: צריך ${need} קמ"ש` : `קפיצה קצרה מדי — צריך ${st.minDist} מ'`);
@@ -239,10 +249,13 @@ export function createSide(E, side, acts) {
   // ---------- היומן: מצב לטלפון ורמז בקנייה (journal_hint.js) ----------
   const jh = createJournalHint(E, S, pages, journalSrc, journalOn);
   const jhintSync = jh.sync;
+  const openPage = (pg) => pageOpen(E, S, pg);
+  let lockedN = null; // כמה דפים עוד סגורים (after) — כשנפתחים: הודעה אחת, והרמז השמור מסומן
 
   return {
     races, stunts, pages, photos,
     journal: jh.status,
+    photosDone: () => S.photos.slice(), // קיר התמונות בקול טורבו (rooms/radio.js)
     journalHint: jh.buy,
     offers,
     jobUnlocked,
@@ -291,18 +304,21 @@ export function createSide(E, side, acts) {
       }
       if (journalOn() && ++pageTick >= 10) {
         pageTick = 0;
+        const locked = pages.reduce((a, pg) => a + (openPage(pg) ? 0 : 1), 0);
+        if (lockedN != null && locked < lockedN) { E.notify(`${lockedN - locked} דפים חדשים ביומן "הנשר" — עכשיו אפשר למצוא אותם`, { ms: 4500 }); jhintSync(); }
+        lockedN = locked;
         for (const pg of pages) {
-          if (S.pages.includes(pg.id)) continue;
+          if (S.pages.includes(pg.id) || !openPage(pg)) continue;
           if ((pg.x - p.x) ** 2 + (pg.z - p.z) ** 2 > 7 * 7) continue;
           S.pages.push(pg.id);
-          const n = S.pages.length, total = pages.length;
+          const n = S.pages.length, total = pages.length - locked;
           E.emit('activity:collected', { id: pg.id, count: n, total });
           const reward = (journalSrc.reward && journalSrc.reward.perPage) || 100;
           E.api('economy').add(reward, 'journal:' + pg.id);
           E.notify(`דף ${n} מתוך ${total} — יומן "הנשר" (עמוד ${pg.num})`, { kind: 'ok', urgent: true });
           if (S.jhint && S.jhint.id === pg.id) { S.jhint = null; jhintSync(); }
           if (pg.text) E.api('ui').phoneMessage(journalSrc.author || 'יומן "הנשר"', pg.text, { app: 'journal', page: pg.num });
-          if (n === total && journalSrc.reward) {
+          if (n === pages.length && journalSrc.reward) {
             if (journalSrc.reward.all) E.api('economy').add(journalSrc.reward.all, 'journal:all');
             if (journalSrc.reward.unlock) E.api('economy').unlock(journalSrc.reward.unlock);
             E.notify('כל 40 הדפים! היומן שלם — "הנשר" מחכה לך במוסך', { kind: 'ok', urgent: true, ms: 5000 });
@@ -316,7 +332,7 @@ export function createSide(E, side, acts) {
       const r = jumps.event(type, e, p);
       if (r) judgeJump(r);
     },
-    visiblePages(p, r) { return journalOn() ? pages.filter((pg) => !S.pages.includes(pg.id) && Math.abs(pg.x - p.x) < r && Math.abs(pg.z - p.z) < r) : []; },
+    visiblePages(p, r) { return journalOn() ? pages.filter((pg) => !S.pages.includes(pg.id) && openPage(pg) && Math.abs(pg.x - p.x) < r && Math.abs(pg.z - p.z) < r) : []; },
     visibleRamps(p, r) { return stuntsOn() ? stunts.filter((st) => st.kind !== 'story' && Math.abs(st.ramp.x - p.x) < r && Math.abs(st.ramp.z - p.z) < r) : []; },
     stuntsOn, journalOn,
     save: () => JSON.parse(JSON.stringify(S)),
@@ -324,6 +340,7 @@ export function createSide(E, side, acts) {
       if (!s) return;
       for (const k of Object.keys(S)) if (s[k] != null) S[k] = s[k];
       if (!s.jhint) S.jhint = null;
+      lockedN = null;
       jhintSync();
     },
     snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, gigs: gigs ? gigs.status() : [], pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),

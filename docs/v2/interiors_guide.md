@@ -18,12 +18,14 @@
 1. **גאומטריה גדולה ואפייה — ב-Worker.** הקוד שלה טהור: בלי `document`, בלי `canvas`, בלי `ctx`, בלי `Math.random`, ובלי פונקציות בתוצאה. ב-`build.js` של הקניון, של הטרמינל ושל הבית פשוט ממשיכים להוסיף קופסאות, כרגיל. עבודה חדשה רושמים בשורה אחת ב-`src/core/interior_jobs.js`. מה שהבנייה כותבת לתוך הפרמטרים שלה (למשל `s.counter = …` בתוך התוכנית) לא חוזר מה-Worker: מחזירים אותו בתוצאה.
 2. **מה שחייב את החוט הראשי — בצעדים.** שמים `yield` אחרי כל 2–4 מ"ש של עבודה (שלט אחד, דמות אחת, רשת אחת). צעד אחד לא עובר 15 מ"ש.
 3. **כל רשת, טקסטורה וחומר חדשים נכנסים ל-`group` לפני `S.warm(group, { layer })`.** מה שנוסף אחרי כן יעלה לכרטיס ויתקמפל בפריים הראשון, וזו בדיוק התקיעה.
+   בנסיעה כל הטעינה ברקע עומדת (עבודות, בנייה, קומפילציה), וממשיכה כשהשחקן ברגל או עומד — שיידר אחד בכל שלושה פריימים.
+   בדיקה: `node tests/perf/drive_by.mjs` — 0 קומפילציות ו-0 צעדי טעינה בנסיעה.
 4. **אין מצב שנשאר מכניסה קודמת.** `build` רץ פעם אחת. מה שצריך להתאפס בכל כניסה (מיקום, דמויות, אור לפי השעה) נמצא ב-`enter`.
 
 ## דוגמה
 ```js
 function* build(S) {
-  const geo = S.job('mall.geo', { b, poi, G });   // מתחיל ב-Worker, לא מחכים
+  const geo = S.job('terminal.geo', { L });   // מתחיל ב-Worker, לא מחכים
   geo.catch(() => {});
   yield S.CLOSE;                                  // מכאן: רק כשהשחקן קרוב
   const labels = yield* labelSteps();             // yield אחרי כל שלט
@@ -46,6 +48,8 @@ const LOAD = createInteriorLoader(ctx, { id: 'mall', build, drop: dropAll, varia
 `peopleSteps(S, group, spots, opts)` ב-`terminal/people.js`. הרשתות נבנות ב-Worker, והדמויות משותפות לכל המקומות. 6 מוכנות בכניסה, והשאר מצטרפות אחריה רחוק מהעין. שינוי מראה עושים ב-`lookFor`; הוא חייב לתת אותה תוצאה בכל פעם.
 
 ## הדלת: נכנסים ויוצאים בהליכה
+מי שעבר אחורה עם S וממשיך להחזיק עומד במקום עד שהוא עוזב את המקש (`ctx.input.hush('down')`, בתוך הדלת עצמה).
+
 `src/core/walkdoor.js` (הבדיקה: `tests/core/walkdoor.mjs`). דלת בחוץ ודלת בפנים, כל אחת עם `step` בכל צעד:
 ```js
 const dIn = walkDoor(ctx, { id: 'mall', name: 'הקניון', at: [doorX, doorZ], out: [nx, nz], halfW: 2, side: 'enter',
@@ -64,3 +68,11 @@ node tests/perf/doors.mjs --dist /tmp/dist-x --seg mall --approach 0 --log
 ```
 זה מאט את המעבד פי 4. `--seg` יכול להיות mall, terminal, garage, home, house8 או skytower.
 היעד: כניסה ראשונה עד 3 שנ', שנייה עד 1 שנ', ואף חסימה מעל 100 מ"ש. `--log` מראה איזה שלב ארוך ומה הצעד הכבד, ו-`--prof` מראה איזו פונקציה.
+
+## המוסך והבתים
+- **המוסך:** `stageN.js` מייצא `function* build(K, opt)`, עם `yield;` בין חלק לחלק. טוען נפרד לכל מקום (`garage:old`, `garage:compound`…). הרכבים, מיון הרשת ואפיית האור רצים ב-Worker (`growth/interior/level.js`), והמדפים, קירות הכלים ושולחנות העבודה נבנים כל אחד בצעד משלו (`defer` ב-`kit.js`).
+- **פתח חדש במוסך:** שורה ב-`gates` ב-`growth/frames.js` (מקום לאורך החזית, חצי רוחב, עומק הקיר). הדלת בחוץ ובפנים נוצרת לבד.
+- **הבתים:** `buildInterior` ו-`buildInterior8` רצים ב-Worker, ולכן הקוד שלהם טהור. כנף הדלת היא רשת נפרדת (`home/doorleaf.js`).
+- **הטרמינל והמגדל:** `buildTerminalAll`, `buildFloorData` ו-`buildCabData` רצים ב-Worker (`terminal.geo`, `skytower.floor`, `skytower.cab`) ומחזירים נתונים בלבד. הטקסטורה של מפת האור נוצרת בחוט הראשי.
+- **חומר משותף, מפת אור לכל מקום:** החומרים של `interior_surf` נשמרים בין כניסות. לכן מחברים אליהם את מפת האור מחדש בכל כניסה (`K.use()` במוסך, `mountInside` בבתים).
+- הבדיקות של כל הדלתות: `node tests/inside2/walkin.mjs` ו-`node tests/home/walkdoors.mjs`. כניסה ברכב למוסך: `tests/inside2/drivein.mjs`. מדידה בשלב או ברמה גבוהים: `doors.mjs --stage 5 --home 8`, וקנייה והצצה: `--seg houseup`.

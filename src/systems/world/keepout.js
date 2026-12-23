@@ -95,8 +95,12 @@ export function growthKeepOut(cfg, margin = 2) {
   };
   const L = cfg.lots && (cfg.lots[cfg.lot] || cfg.lots.A);
   if (L) rect(L.x, L.z, L.w, L.d, L.heading || 0);
+  // (r4-gfx-inside2) כביש הגישה של המתחם: מהשער עד סוף רחוב הגויאבה — בלי שיחים ופרחים באמצע (שורות [u שמאל, u ימין, v])
+  if (L && L.drive) { const h = L.heading || 0, P = (u, v) => [L.x + Math.cos(h) * u + Math.sin(h) * v, L.z + Math.sin(h) * u - Math.cos(h) * v]; out.push([...L.drive.map((d) => P(d[0] - 1, d[2])), ...L.drive.map((d) => P(d[1] + 1, d[2])).reverse()]); }
   const b = cfg.branch;
   if (b) rect(b.x, b.z, b.w, b.d, b.heading || 0);
+  const a = cfg.annex && cfg.annex.box; // האולם של שלב 2, ליד המוסך הישן: העשב הגבוה צמח מתוך הרצפה שלו
+  if (a) out.push([[a[0] - 0.5, a[1] - 0.5], [a[2] + 0.5, a[1] - 0.5], [a[2] + 0.5, a[3] + 0.5], [a[0] - 0.5, a[3] + 0.5]]);
   return out;
 }
 // r3-home8: מגרש בית השחקן (data/home/house8.json) — המגרש, השביל מהרחוב, הטרסה הדרומית והמנחת; המקומי = עולם פחות origin (בלי סיבוב)
@@ -111,3 +115,36 @@ export function lotKeepOut(c8, margin = 1.5) {
   return out;
 }
 
+
+// (r4-inside-civic) השביל אל מוזיאון המדע: עצים צמחו באמצע הריצוף והסתירו את הדלת. הרצועה לפי skytower/extras.js (safe('dome'))
+// רציף מחסן הסירות במרינה (משימה 17, missions/actions/ch4_tail.js): בלי סלעים ועשב שבולטים מהבטון
+// ורחבת מגדל השעון (משימה 12): שיחים פורחים כיסו את שושנת הרוחות שבאבן
+export const quayKeepOut = () => [rect(935, 1155, 961, 1198), rect(1460, 1715, 1487, 1744), rect(3413, 638, 3436, 664)]; // האחרון: מסלול הסלע המתגלגל (m12.s3) — שיח הסתיר אותו מהמצלמה
+export function museumKeepOut(world) {
+  const b = ((world && world.buildings) || []).find((q) => q.lm === 'dome'), poi = ((world && world.poi) || []).find((p) => p.id === 'science_museum');
+  if (!b || !poi) return [];
+  const c = bbox(b.poly), cx = (c.x0 + c.x1) / 2, zDoor = c.z0 - 5, hw = 5.5;
+  return [[[poi.x - hw, poi.z + 4], [poi.x + hw, poi.z + 4], [cx + hw + 2.5, zDoor], [cx + hw + 2.5, c.z0], [cx - hw - 2.5, c.z0], [cx - hw - 2.5, zDoor]]];
+}
+
+// (פרקים 5–6) m27: חצר הסדנה ליד המוסך, והקיצורים של השיעור (החניון וטיילת הנהר) — בלי קני סוף, דשא ופרחים בתוכם
+const M27_YARD = { x: 1432.35, z: 2190.3, r: 7.6 };
+const M27_LOT = [[1214, 2403], [1286, 2431], [1303, 2435], [1313, 2467], [1319, 2473]];
+const M27_PARK = [[1541, 2334], [1553, 2331], [1572, 2319], [1620, 2301], [1722, 2248], [1739, 2249], [1744, 2256]];
+export function missionKeepOut() {
+  const out = [], band = (P, hw) => { for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, e = 1.5; out.push([[a[0] - ux * e - uz * hw, a[1] - uz * e + ux * hw], [b[0] + ux * e - uz * hw, b[1] + uz * e + ux * hw], [b[0] + ux * e + uz * hw, b[1] + uz * e - ux * hw], [a[0] - ux * e + uz * hw, a[1] - uz * e - ux * hw]]); } };
+  out.push(Array.from({ length: 12 }, (_, i) => [M27_YARD.x + Math.cos((i / 12) * Math.PI * 2) * M27_YARD.r, M27_YARD.z + Math.sin((i / 12) * Math.PI * 2) * M27_YARD.r]));
+  band(M27_LOT, 4.9); band(M27_PARK, 3.2);
+  return out;
+}
+
+// (r4-inside-towers) הרחבה הסלולה של תחנות הדלק: המגרש ועוד כ-4 מ' עד המדרכה (rooms/fuel_exterior.js)
+export function fuelKeepOut(world) {
+  return ((world && world.buildings) || []).filter((b) => b.style === 'gas' && Array.isArray(b.poly)).map((b) => {
+    const n = b.poly.length, cx = b.poly.reduce((a, q) => a + q[0], 0) / n, cz = b.poly.reduce((a, q) => a + q[1], 0) / n;
+    return b.poly.map(([x, z]) => { const d = Math.hypot(x - cx, z - cz) || 1, k = (d + 5.5) / d; return [cx + (x - cx) * k, cz + (z - cz) * k]; });
+  });
+}
+
+// (r4-gfx-inside1) הריצוף שלפני חנות הצעצועים בעיר העתיקה: גבעולי דשא צמחו מתוך האבן
+export const shopKeepOut = () => [rect(1581, 1449, 1599, 1467)];

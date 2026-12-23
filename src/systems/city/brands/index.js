@@ -109,6 +109,7 @@ export function withBrands(lm, { world, env, ctx }) {
       local: () => (parts.local ? parts.local.stats() : null),
       streets: () => (parts.streets ? parts.streets.stats() : null),
       wraps: () => (parts.wraps ? parts.wraps.stats() : null),
+      wrapForce: (id) => { if (parts.wraps) parts.wraps.force(id); },
       wrapList: () => (parts.wraps ? parts.wraps.list() : []),
       decode: () => decodeStats(),
       poles: () => (parts.streets ? parts.streets.poles.map((p) => ({ x: p.x, y: p.y, z: p.z, ta: p.ta, s1: p.s1, s2: p.s2, place: p.place, district: p.district })) : []),
