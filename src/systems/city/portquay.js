@@ -28,7 +28,7 @@ export function buildPortQuay(world, env, board, cranes) {
   // מרובע שפונה למעלה: ארבע פינות [x, z] סביב, והגובה מ-yf
   const flat = (g, p, yf, c, par = PM) => {
     const P = p.map(([x, z]) => [x, typeof yf === 'number' ? yf : yf(x, z), z]);
-    const ux = P[1][0] - P[0][0], uz = P[1][2] - P[0][2], wx = P[2][0] - P[0][0], wz = P[2][2] - P[0][2];
+    const ux = P[2][0] - P[0][0], uz = P[2][2] - P[0][2], wx = P[3][0] - P[1][0], wz = P[3][2] - P[1][2]; // לפי האלכסונים (קצה חתוך — משולש)
     if (uz * wx - ux * wz >= 0) g.quadAuto(P[0], P[1], P[2], P[3], c, par); else g.quadAuto(P[0], P[3], P[2], P[1], c, par);
   };
   const rect = (g, xa, xb, za, zb, yf, c, par) => flat(g, [[xa, za], [xb, za], [xb, zb], [xa, zb]], yf, c, par);
