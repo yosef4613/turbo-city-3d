@@ -91,7 +91,9 @@ export default function createPlayer() {
       if (!w.isWater(x, z)) return false;
       if (w.deckAt && w.deckAt(x, z) != null) return false; // על רציף — הולכים
       const h = w.heightAt(x, z);
-      return !Number.isFinite(h) || h < -0.45;
+      if (Number.isFinite(h) && h >= -0.45) return false;
+      // (r4-island) על סיפון של גשר / מזח (env.addDeck) מעל המים — הולכים; קודם כל גשר מעל ים עמוק עצר את ההליכה
+      return !(w.raycastGround(x, z) > 0.3);
     },
     boxes: (x, z, r) => {
       const list = ctx.api('city').collidersNear(x, z, r) || [];

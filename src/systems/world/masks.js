@@ -199,7 +199,7 @@ export function buildMasks(world) {
   const occTest = (k) => road[k] || blk[k] || texA[k * 4 + 2] > 128 || texA[k * 4 + 3] > 128;
   const keepTest = (k) => (blk[k] & 2) !== 0;
   // ביט 2 במצולע (addKeepOut) — אותה סריקה כמו rasterPolygon, לתוך מערך זמני קטן לפי התחום
-  const keepPoly = (poly) => {
+  const keepPoly = (poly, bit = 2) => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const p of poly) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
     const cs = MAP / NA;
@@ -216,7 +216,7 @@ export function buildMasks(world) {
       xs.sort((p, q) => p - q);
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const a0 = Math.max(i0, Math.ceil(xs[k] / cs - 0.5)), a1 = Math.min(i1, Math.floor(xs[k + 1] / cs - 0.5));
-        for (let i = a0; i <= a1; i++) blk[j * NA + i] |= 2;
+        for (let i = a0; i <= a1; i++) blk[j * NA + i] |= bit;
       }
     }
   };
@@ -234,6 +234,7 @@ export function buildMasks(world) {
     occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
+    addBuilt(polys) { for (const p of polys || []) if (Array.isArray(p) && p.length >= 3) keepPoly(p, 1); }, // כמו בניין (r4-island): בלי שיחים ודשא, העצים של world.json נשארים
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
