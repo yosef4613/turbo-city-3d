@@ -28,7 +28,7 @@ const live = (K, p, id, y, w, h, out, draw, o = {}) => { const f = K.pt(p, 0, -o
 /* ================= אדריכלות ================= */
 function baluster(g, x, y, z, h = 0.8) {
   g.box(x, y, z, 0.13, 0.05, 0.13, CREAM, { noTop: true });
-  g.cyl(x, y + 0.05, z, 0.035, 0.075, h * 0.32, WHITE, 8, { noTop: true }); g.cyl(x, y + 0.05 + h * 0.32, z, 0.075, 0.03, h * 0.38, WHITE, 8, { noTop: true }); g.cyl(x, y + 0.05 + h * 0.7, z, 0.03, 0.05, h * 0.3 - 0.05, WHITE, 8, { noTop: true });
+  g.cyl(x, y + 0.05, z, 0.035, 0.075, h * 0.32, WHITE, 6, { noTop: true }); g.cyl(x, y + 0.05 + h * 0.32, z, 0.075, 0.03, h * 0.38, WHITE, 6, { noTop: true }); g.cyl(x, y + 0.05 + h * 0.7, z, 0.03, 0.05, h * 0.3 - 0.05, WHITE, 6, { noTop: true });
 }
 /** מעקה ישר לאורך x */
 function railing(g, x0, x1, y, z) {
@@ -69,17 +69,17 @@ function pilaster(g, x, z, nx, nz, y0, y1) {
   b(y1 - 0.32, 0.08, w + 0.06, d + 0.04, GOLD, { bottom: true }); b(y1 - 0.24, 0.24, w + 0.16, d + 0.08, CREAM, { bottom: true });
 }
 /** נברשת: נתלית מ-y=0 (המקומי) כלפי מטה */
-function chandelierG(g, drop, R) {
+function chandelierG(g, drop, R, lite = false) { // lite — הקטנות (מועצה, לשכה): חצי מהנרות, בגלל תקציב המשולשים
   g.cyl(0, -0.08, 0, 0.3, 0.2, 0.08, GOLD, 16, { bottom: true }); g.rod([0, -0.05, 0], [0, -drop, 0], 0.03, GOLDD, 6);
   for (let i = 1; i < drop / 0.3 - 1; i++) g.ball(0, -i * 0.3, 0, 0.06, 0.1, 0.06, GOLD, 8, 5);
-  const tiers = [[R, -drop - 0.5, 16], [R * 0.66, -drop + 0.1, 10], [R * 0.36, -drop + 0.62, 6]];
+  const tiers = lite ? [[R, -drop - 0.5, 8], [R * 0.6, -drop + 0.1, 5]] : [[R, -drop - 0.5, 16], [R * 0.66, -drop + 0.1, 10], [R * 0.36, -drop + 0.62, 6]];
   for (const [r, y, n] of tiers) {
     for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * PI * 2, b = ((i + 1) / (n * 2)) * PI * 2; g.rod([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(b) * r, y, Math.sin(b) * r], 0.04, GOLD, 5); }
     for (let i = 0; i < n; i++) {
       const a = (i / n) * PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r, a2 = a + PI / n;
-      g.cyl(x, y + 0.02, z, 0.09, 0.05, 0.04, GOLD, 8, { bottom: true }); g.cyl(x, y + 0.06, z, 0.022, 0.022, 0.17, M.white, 6); g.ball(x, y + 0.29, z, 0.045, 0.085, 0.045, LAMP, 8, 6);
-      g.rod([x, y, z], [x, y - 0.14, z], 0.006, CRYSTAL, 4); g.ball(x, y - 0.2, z, 0.035, 0.07, 0.035, CRYSTAL, 6, 5);
-      const dx = Math.cos(a2) * r, dz = Math.sin(a2) * r; g.ball(dx, y - 0.13 - (i % 2) * 0.03, dz, 0.028, 0.05, 0.028, CRYSTAL, 6, 4);
+      g.cyl(x, y + 0.02, z, 0.09, 0.05, 0.04, GOLD, 6, { bottom: true }); g.cyl(x, y + 0.06, z, 0.022, 0.022, 0.17, M.white, 4); g.ball(x, y + 0.29, z, 0.045, 0.085, 0.045, LAMP, 5, 4);
+      g.rod([x, y, z], [x, y - 0.14, z], 0.006, CRYSTAL, 4); g.ball(x, y - 0.2, z, 0.035, 0.07, 0.035, CRYSTAL, 4, 3);
+      const dx = Math.cos(a2) * r, dz = Math.sin(a2) * r; g.ball(dx, y - 0.13 - (i % 2) * 0.03, dz, 0.028, 0.05, 0.028, CRYSTAL, 4, 3);
       if (i % 2 === 0) g.rod([0, y + 0.45, 0], [x, y, z], 0.014, GOLD, 4);
     }
   }
@@ -184,6 +184,8 @@ function hallArch(K) {
   K.prop('mop', { x: 8.6, z: -11.6, yaw: 0 }, (q) => { q.rod([0.14, 1.05, -0.16], [0.02, 0.06, -0.75], 0.018, WOODL, 6); q.box(0.02, 0, -0.8, 0.42, 0.07, 0.18, m('fabric', '#d8d2c4'), { bev: 0.025 }); for (let i = 0; i < 7; i++) q.rod([-0.17 + i * 0.065, 0.05, -0.76], [-0.19 + i * 0.07, 0.012, -0.64], 0.014, m('fabric', '#bdb6a4'), 4); });
   // דלת המועצה הסגורה כפי שרואים אותה מלמטה (הערכה לא מציבה כנפי דלתות של קומה אחרת)
   K.prop('doorShade', { x: 0, z: -22.14, yaw: 0 }, (q) => { for (const s of [-1, 1]) { q.box(s * 0.65, 0, 0, 1.27, 3.38, 0.06, WOOD); for (const [y, h] of [[0.25, 1.2], [1.7, 1.45]]) q.box(s * 0.65, y, 0.04, 0.9, h, 0.03, WOODL, { bev: 0.012 }); q.ball(s * 0.14, 1.5, 0.08, 0.06, 0.06, 0.04, GOLD, 8, 6); } }, { y: UP });
+  // מהיציע לא מציירים את האגפים: בתוך הקשתות נראה קיר של חדר מואר ולא חור שחור
+  for (const [id, s, wall] of [['shadeS', -1, '#a8997a'], ['shadeM', 1, '#8f9a89']]) K.prop(id, { x: s * 12.2, z: -8, yaw: 0 }, (q) => { q.box(0, 0, 0, 0.02, 3.2, 3.4, m('plaster', wall)); q.box(-s * 0.02, 0, 0, 0.02, 1.1, 3.4, WOOD); q.box(-s * 0.035, 1.1, 0, 0.02, 0.06, 3.4, GOLDD); });
   K.prop('chandelier', { x: 0, z: -8.2, yaw: 0 }, (q) => chandelierG(q, 4.15, 1.65), { y: 9.3 });
 }
 
@@ -231,14 +233,14 @@ const BEFORE = {
     g.flat(-5.6, -38.9, 5.6, -36.0, 0.02, m('carpet', '#5c101c'), true); for (const [x0, z0, x1, z1] of [[-5.6, -36.04, 5.6, -35.96], [-5.64, -38.9, -5.56, -36], [5.56, -38.9, 5.64, -36]]) g.flat(x0, z0, x1, z1, 0.022, GOLD, true);
     // וילונות משני צדי הסמל
     for (const x of [-2.5, 2.5]) { for (let i = 0; i < 6; i++) g.cyl(x + (i - 2.5) * 0.17, 0.05, -38.8, 0.11, 0.09, 4.9, WINEF, 8, { noTop: true }); g.box(x, 4.9, -38.78, 1.15, 0.24, 0.26, GOLD, { bev: 0.04, bottom: true }); g.cyl(x, 1.7, -38.72, 0.56, 0.56, 0.06, GOLD, 14); }
-    for (const x of [-6.5, 6.5]) for (const z of [-27.5, -34]) { g.at(x, z, 0, 6); chandelierG(g, 0.6, 0.62); g.at(0, 0, 0, 0); }
+    for (const x of [-6.5, 6.5]) for (const z of [-27.5, -34]) { g.at(x, z, 0, 6); chandelierG(g, 0.6, 0.62, true); g.at(0, 0, 0, 0); }
     for (const s of [-1, 1]) for (const z of [-25, -29.4]) sconce(g, s * 14.12, 2.6, z, -s, 0);
   },
   office(K) {
     const g = K.G; g.at(0, 0, 0, 0); cornice(g, -28.92, -38.92, -14.28, -22.48, 4);
     for (let z = -23.4; z > -38.6; z -= 1.9) { g.box(-14.3, 0.2, z, 0.06, 0.85, 1.5, WOODL, { bev: 0.02 }); }
-    g.at(0, -31.6, 0, 4); chandelierG(g, 0.35, 0.62); g.at(0, 0, 0, 0);
-    g.at(-21.4, -30, 0, 4); chandelierG(g, 0.3, 0.55); g.at(0, 0, 0, 0);
+    g.at(0, -31.6, 0, 4); chandelierG(g, 0.35, 0.62, true); g.at(0, 0, 0, 0);
+    g.at(-21.4, -30, 0, 4); chandelierG(g, 0.3, 0.55, true); g.at(0, 0, 0, 0);
     K.picture({ x: -14.34, z: -26, yaw: -PI / 2 }, { w: 2.0, h: 1.2, y: 1.6, kind: 'hills' }); K.picture({ x: -14.34, z: -36, yaw: -PI / 2 }, { w: 2.0, h: 1.2, y: 1.6, kind: 'sea' });
     K.plant([-15, -38.2, 0], { s: 1.4 }); K.plant([-28.2, -23.3, 0], { s: 1.4 });
   },
@@ -614,6 +616,7 @@ function apply(R, dt = 0) {
   if (P.pen) { const up = v.pen === 'hand', m0 = D.ANCHORS.council_mayor, home = item('gold_pen'), p = up ? pt(m0.x - 0.32, m0.z - 0.4) : pt(home.x, home.z); P.pen.position.set(p.x, up ? 1.18 : home.y, p.z); P.pen.rotation.z = up ? 0.9 : 0; P.pen.scale.setScalar(v.pen ? 1 : 0.0001); }
   // נברשת, מגדלור, דגם
   if (P.doorShade) P.doorShade.scale.setScalar(R.st.si === 0 ? 1 : 0.0001);
+  for (const id of ['shadeS', 'shadeM']) if (P[id]) P[id].scale.setScalar(R.st.si === 1 ? 1 : 0.0001);
   if (P.chandelier) P.chandelier.rotation.z = L.chandelierSway(t);
   if (P.beam) P.beam.rotation.y = t * 1.3;
   if (c.model && P.cityModel) {
