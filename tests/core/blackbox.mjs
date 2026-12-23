@@ -47,7 +47,7 @@ try {
   await page.waitForTimeout(3500);
   const au = await bb((b) => b.summary().audio);
   ok('הקשר השמע מחובר, והקטיעות נמדדות', au.state === 'running' && !!au.src, `${au.state} · ${au.src} · ריקונים ${au.underN}`);
-  ok('משפט שנעצר באמצע — נרשם', !!au.by['voice-cut'], JSON.stringify(au.by));
+  ok('משפט שנעצר באמצע — נרשם', !!(au.by['voice-cut'] || au.by['voice-soft']), JSON.stringify(au.by));
   ok('השמע הושהה — נרשם', !!au.by.suspended, JSON.stringify(au.by));
 
   // F8, הגדרות, F1
