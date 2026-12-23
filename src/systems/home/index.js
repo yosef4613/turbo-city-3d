@@ -19,6 +19,8 @@ import { buildEntrance } from './entrance.js';
 import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
+import { openPack } from './n7/decode.js';
+import { extGeometry } from './n7/exterior7.js';
 import { createHouse8 } from './house8/index.js';
 import { createActionMarks } from '../../shared/interior_surf.js'; // interior_surf
 import { INSIDE, mountInside, unmountInside, insideFrame, lightYosef } from './inside.js'; // interior_surf
@@ -58,7 +60,7 @@ export default function create() {
   const pose = { x: 0, z: 0, foot: true }, poseIn = { x: 0, z: 0, y: 0 };
   let IN_AT = null, IN_OUT = null; // קו הסף מבפנים (מקומי)
   let stats = { far: 0, near: 0, interior: 0 };
-  let blockPolys = [];
+  let blockPolys = [], P7 = null;
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
   const api = (id) => (ctx ? ctx.api(id) : null);
@@ -354,10 +356,10 @@ export default function create() {
     group.name = 'home';
     group.position.set(cfg.origin[0], Hb, cfg.origin[1]);
     group.rotation.y = cfg.rotY;
-    far = new THREE.Mesh(farG.main, mat); far.name = 'home-far';
+    far = new THREE.Mesh(extGeometry(P7.far, 'far'), mat); far.name = 'home-far';
     far.userData.shadowMinDist = 0;
-    near = new THREE.Mesh(shell.main, mat); near.name = 'home-near';
-    nearGlass = new THREE.Mesh(shell.glass, mat); nearGlass.name = 'home-near-glass';
+    near = new THREE.Mesh(extGeometry(P7.near, 'near'), mat); near.name = 'home-near';
+    nearGlass = new THREE.Mesh(extGeometry(P7.near, 'glass'), mat); nearGlass.name = 'home-near-glass';
     for (const m of [far, near, nearGlass]) { m.castShadow = true; m.receiveShadow = true; }
     group.add(far, near, nearGlass);
     near.visible = false; nearGlass.visible = false;
@@ -447,6 +449,7 @@ export default function create() {
       model = await ctx.data.json('home/model.json');
       cfg = await ctx.data.json('home/home.json');
       if (!model || !cfg) throw new Error('חסרים נתוני הבית (data/home)');
+      P7 = { far: await openPack(await ctx.data.text('home/n7_far.nv')), near: await openPack(await ctx.data.text('home/n7_near.nv')) };
       build();
       R = api('render');
       R.add(group);

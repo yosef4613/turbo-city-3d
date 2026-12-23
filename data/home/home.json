@@ -4,6 +4,7 @@
   "origin": [3342.96, 827.86],
   "rotY": -1.8326,
   "baseAboveTerrain": 0.45,
+  "base": 113.03,
   "door": { "x": -7.93, "z": 0.89, "ry": -1.5708, "inside": [-7.15, 0.89], "insideYaw": 1.5708 },
   "parking": { "x": -9.8, "z": -1.1, "headingLocal": -1.5708 },
   "drive": [
