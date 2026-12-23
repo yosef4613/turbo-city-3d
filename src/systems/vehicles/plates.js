@@ -168,7 +168,7 @@ function drawTurbo(g, ox, oy, rear) {
   } else {
     turboMark(g, ox + w - 88, oy + 112, 60);
     big('טורבו', ox + 190, oy + 104, 128, 280, '#ffc21a');
-    big('המוסך של העיר', ox + 214, oy + 206, 46, 330, '#ffffff');
+    big('צוות טורבו · שירות', ox + 214, oy + 206, 46, 330, '#ffffff');
   }
   g.restore();
 }

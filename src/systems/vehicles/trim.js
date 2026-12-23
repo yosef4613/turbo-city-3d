@@ -531,7 +531,7 @@ export function carTrim(S, info, B, glows, sf) {
       const ys = rpy - 0.035, xs = wAtR(ys) * 0.93, xt = TP.round ? W * 0.3 : tx0 + 0.015;
       rear(-xs, xs, ys - 0.004, ys + 0.004, 0.002, A.gloss, 18, 1);
       if (ty0 - ys > 0.08) for (const sx of [-1, 1]) patch(B.detail, (u, v) => R(sx * (xt + (u - 0.5) * 0.008), lerp(ys, ty0, v)), 1, 4, 0.002, A.gloss, RW);
-      const barA = feat.has('chromeLine') || feat.has('chromeBumpers') || info.id === 'luxury' || info.id === 'taxi' ? A.chrome : A.gloss;
+      const barA = feat.has('chromeLine') || feat.has('chromeBumpers') || info.id === 'luxury' || (info.base || info.id) === 'taxi' ? A.chrome : A.gloss;
       if (ty0 - rpy > 0.17 || !TP.bar) rear(-0.31, 0.31, rpy + 0.142, rpy + 0.164, 0.012, barA, 6, 1);
     }
     for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
@@ -706,7 +706,7 @@ export function carTrim(S, info, B, glows, sf) {
   }
   if (feat.has('beacon') || feat.has('beaconAmber')) {
     const amber = feat.has('beaconAmber');
-    const d = kind === 'car' && info.id !== 'ambulance' ? S.k1 + 0.22 : Math.max(S.k1 + 0.15, 0.4);
+    const d = kind === 'car' && (info.base || info.id) !== 'ambulance' ? S.k1 + 0.22 : Math.max(S.k1 + 0.15, 0.4);
     const y = S.ytop(d) + 0.012;
     const bw = Math.min(W * 0.72, 1.3);
     B.detail.box(0, y + 0.02, d - L / 2, bw + 0.04, 0.04, 0.24, A.black);
@@ -716,7 +716,7 @@ export function carTrim(S, info, B, glows, sf) {
       B.lights.rbox(sx * bw * 0.25, y + 0.09, d - L / 2, bw * 0.46, 0.1, 0.2, 0.04, { c: col, mr: [0, 0.1], g }, 2);
       glows.push({ p: [sx * bw * 0.25, y + 0.1, d - L / 2], n: [0, 1, 0], size: 0.55, g, col: amber ? '#ffa020' : LIGHT_COLORS[g], omni: true });
     }
-    if (info.id === 'ambulance') for (const sx of [-1, 1]) {
+    if ((info.base || info.id) === 'ambulance') for (const sx of [-1, 1]) {
       const g = sx < 0 ? LG.sirA : LG.sirB;
       B.lights.box(sx * (W / 2 - 0.12), S.Hr - 0.05, L / 2 - 0.05, 0.12, 0.08, 0.04, { c: sx < 0 ? C.sirenR : C.sirenB, mr: [0, 0.1], g });
       glows.push({ p: [sx * (W / 2 - 0.12), S.Hr - 0.05, L / 2 - 0.02], n: [0, 0, 1], size: 0.7, g, col: LIGHT_COLORS[g] });
@@ -835,8 +835,9 @@ function decals(S, info, B, sf, coarse) {
   if (lv === 'deliv') put('deliv', L * 0.62, b - 0.4, 0.9, 0.2);
   if (lv === 'svc') put('svc', L * 0.62, b - 0.36, 0.9, 0.2);
   if (lv === 'turbo' && info.kind === 'car') {
-    if (info.id === 'turbopickup') put('turbo', mid + 0.05, b - 0.62, 0.82, 0.41);
-    else if (info.id === 'turbobus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
+    if (info.id === 'turbo_pickup') put('turbo', mid + 0.05, b - 0.62, 0.82, 0.41);
+    else if (info.id === 'turbo_bus') put('turbo', L * 0.6, dm.gc + 0.22, 1.16, b - dm.gc - 0.4);
+    else if (info.id === 'turbo_taxi') { put('turbo', mid + 0.1, b - 0.6, 0.76, 0.38); put('taxi', (fd[1] + S.dB - S.ra) / 2 + 0.1, b - 0.46, 0.5, 0.13); }
     else put('turbo', L * 0.64, b - 0.42, 1.9, 0.95);
   }
   if (lv === 'maint') put('maint', mid + 0.1, b - 0.55, 0.62, 0.15);

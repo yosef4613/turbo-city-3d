@@ -505,7 +505,7 @@ const PAINT_AO = `
 	}`;
 
 export function paintMaterial(color, env, type) {
-  const P = PAINT_BY[type] || PAINT_DEF;
+  const P = PAINT_BY[type] || (/^turbo_/.test(type) ? PAINT_BY.taxi : PAINT_DEF);
   const m = new THREE.MeshPhysicalMaterial({
     color, metalness: P.m, roughness: P.r, clearcoat: 1, clearcoatRoughness: P.cr, specularIntensity: 0.45,
     envMap: env || null, envMapIntensity: 1,

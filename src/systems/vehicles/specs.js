@@ -454,15 +454,23 @@ Object.assign(T, X, W2, X3);
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
 {
   const Y = '#F5B700', noF = (d, ...x) => ({ ...d, feat: (d.feat || []).filter((f) => !x.includes(f)) });
+  // base — דגם המקור (לבדיקות "איזה סוג זה" בתא הנהג, במושב ובפיזיקה)
+  const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {
-    turbotruck: { ...T.truck, q: 'TB-TR-01', name: 'משאית טורבו', cat: 'heavy', colors: [Y], livery: 'turbo' },
-    turbotow: { ...T.tow, q: 'TB-TW-01', name: 'גרר טורבו', cat: 'heavy', colors: [Y], livery: 'turbo' },
-    turbovan: { ...T.cargovan, q: 'TB-VN-01', name: 'ואן טורבו', cat: 'work', colors: [Y], livery: 'turbo' },
-    turbopickup: { ...T.workpickup, q: 'TB-PK-01', name: 'טנדר טורבו', cat: 'work', colors: [Y], livery: 'turbo' },
-    turbobus: { ...T.longvan, q: 'TB-MB-01', name: 'אוטובוסון טורבו', cat: 'work', seats: 8, colors: [Y], livery: 'turbo', ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } },
+    turbo_truck: mk('truck', 'TB-TR-01', 'משאית טורבו', 'heavy'),
+    turbo_light: mk('truck', 'TB-LT-01', 'משאית משלוחים טורבו', 'heavy', {
+      mass: T.lighttruck.mass, power: T.lighttruck.power, d: { ...T.lighttruck.d, box: 2.85 }, ds: { ...noF(T.lighttruck.ds, 'dropside'), feat: ['cargoBox'] },
+    }),
+    turbo_tow: mk('tow', 'TB-TW-01', 'גרר טורבו', 'heavy'),
+    turbo_heavytow: mk('heavytow', 'TB-TW-02', 'גרר כבד טורבו', 'heavy'),
+    turbo_van: mk('cargovan', 'TB-VN-01', 'ואן שירות טורבו', 'work'),
+    turbo_pickup: mk('workpickup', 'TB-PK-01', 'טנדר טורבו', 'work'),
+    turbo_bus: mk('longvan', 'TB-MB-01', 'אוטובוסון טורבו', 'work', { seats: 8, ds: { ...noF(T.longvan.ds, 'vanBox'), doors: 4 } }),
+    turbo_ambulance: mk('ambulance', 'TB-AM-01', 'אמבולנס טורבו', 'service'),
+    turbo_taxi: mk('taxi', 'TB-TX-01', 'מונית טורבו', 'service'),
   });
 }
-export const FLEET = ['turbotruck', 'turbotow', 'turbovan', 'turbopickup', 'turbobus'];
+export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
 // הישן (המקור: quarry/vehicles/lights.js — LAMP_M). hs/ts — סגנון; hc/tc — מרכזי פנסים עגולים (x), hy/ty — גובה המרכז, hr/tr — רדיוס;
@@ -548,7 +556,7 @@ export function mkInfo(type) {
     const d = t.d;
     info.len = d.L; info.w = d.W; info.h = d.H; info.wb = d.wb;
     info.r = d.wd / 2;
-    info.tw = t.tyre || (t.kind === 'car' ? (id === 'sport' || id === 'wedge' || id === 'comet' ? 0.29 : id === 'jeep' || id === 'pickup' || id === 'suv' || id === 'oldpickup' ? 0.27 : id === 'ambulance' ? 0.24 : 0.225) : 0.3);
+    info.tw = t.tyre || (t.kind === 'car' ? (id === 'sport' || id === 'wedge' || id === 'comet' ? 0.29 : id === 'jeep' || id === 'pickup' || id === 'suv' || id === 'oldpickup' ? 0.27 : (t.base || id) === 'ambulance' ? 0.24 : 0.225) : 0.3);
     info.zF = d.of - d.L / 2; // הסרן הקדמי (z מקומי; החרטום ב-‎-L/2)
     info.zR = d.of + d.wb - d.L / 2;
     info.track = d.W - info.tw - 0.05;
