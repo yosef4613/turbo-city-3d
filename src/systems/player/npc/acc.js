@@ -39,7 +39,7 @@ export function addAccessories(K) {
 
   // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
   if (acc.has('hat')) {
-    const SG = S(26, 12), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const SG = S(20, 12), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
     const tiltB = 0.06;
     const base = []; // קו הישיבה על הראש
     for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }
@@ -58,7 +58,7 @@ export function addAccessories(K) {
       return [cx + x * pinch, Y(y + dent + 0.012 * front * smooth(0.05, 0.1, y), z), z];
     });
     addHead(g, MAT_CLOTH, (x, y, z, v) => { const j = v / (SG + 1) | 0; const [y0] = pr[j]; return y0 > 0.001 && y0 <= 0.0301 ? rb : mulc(hc, 1.25); }, 0.92);
-    const BR = S(3, 1), W = 0.066;
+    const BR = S(2, 1), W = 0.066;
     const mk = (dy) => grid(BR, SG, (j, k) => {
       const t = j / BR, [dx, dz] = rad(k), l = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
       const w = W * t * (1 + 0.04 * Math.cos(2 * a)), z = cz + dz * (1 + w / l);
@@ -73,7 +73,7 @@ export function addAccessories(K) {
 
   // ===== כובע קפטן / כובע שוטר / כובע מצחייה =====
   const capHat = (kind) => {
-    const capt = kind === 'captain', SG = S(24, 12);
+    const capt = kind === 'captain', SG = S(18, 12);
     const crownC = capt ? lin('#eceae2') : C.main, bandC = capt ? lin('#101218') : mulc(C.main, 0.5);
     const el = 0.6, base = [];
     for (let k = 0; k <= SG; k++) base.push(surf((k / SG) * TAU, el, 0.006));
@@ -115,7 +115,7 @@ export function addAccessories(K) {
 
   // ===== אוזניות (שדרן) =====
   if (acc.has('headphones')) {
-    const dark = lin('#23262c'), accent = C.trim, N = S(16, 8), path = [];
+    const dark = lin('#23262c'), accent = C.trim, N = S(12, 8), path = [];
     const e0 = surf(Math.PI / 2, 0.0, 0.0);
     for (let k = 0; k <= N; k++) {
       const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
@@ -127,9 +127,9 @@ export function addAccessories(K) {
     bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
     for (const sx of [-1, 1]) {
       const x = Math.abs(e0[0]);
-      const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([12, 6], [6, 3]) });
+      const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([10, 5], [6, 3]) });
       bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
-      const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([10, 4], [5, 2]) });
+      const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([8, 3], [5, 2]) });
       bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
     }
   }
@@ -231,20 +231,20 @@ export function addAccessories(K) {
   // ===== ציצית: ארבע קבוצות חוטים שיוצאות מתחת לחולצה, תלויות חופשי ומתנועעות עם הירך =====
   if (acc.has('tzitzit')) {
     const col = [0.84, 0.83, 0.78];
-    for (const sx of [-1, 1]) for (const [a0, len] of [[1.08, 0.19], [2.2, 0.21]]) {
-      const NT = S(3, 1), th = sx < 0 ? B.thighL : B.thighR;
+    for (const sx of [-1, 1]) for (const [a0, len] of [[0.74, 0.17], [2.5, 0.19]]) {
+      const NT = q.hand === 2 ? 3 : S(2, 1), th = sx < 0 ? B.thighL : B.thighR;
       for (let t = 0; t < NT; t++) {
-        const path = [], M = S(5, 2), dl = [1, 0.86, 0.94][t], da = [0, -0.05, 0.055][t];
+        const path = [], M = q.hand === 2 ? 5 : S(3, 2), dl = [1, 0.86, 0.94][t], da = [0, -0.05, 0.055][t];
         for (let k = 0; k <= M; k++) {
           const f = k / M, y = 1.016 - len * dl * f, r = bodyAt(Math.max(0.93, y)), spread = smooth(0.3, 1, f);
-          const p = ringAt(r, sx * (a0 + da * (0.25 + spread)), 0.007 + 0.009 * Math.sin(f * 2.2 + t * 0.8));
+          const p = ringAt(r, sx * (a0 + da * (0.25 + spread)), 0.006 + 0.016 * f + 0.005 * Math.sin(f * 2.2 + t * 0.8));
           path.push({ c: [p[0], y, p[1] + 0.004 * Math.sin(f * 6 + t * 2) * f], rs: 0.0016, ru: 0.0016 });
         }
         bld.add({ ...tube(path, 3, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: col, w: (x, y) => { const w = 0.75 * smooth(1.0, 0.86, y); return [[B.hips, 1 - w], [th, w]]; } });
       }
       // הגדיל הכרוך בראש החוטים
       const kn = []; for (let k = 0; k <= 2; k++) { const y = 1.018 - 0.055 * k / 2, p = ringAt(bodyAt(y), sx * a0, 0.008 + 0.002 * k); kn.push({ c: [p[0], y, p[1]], rs: 0.0034, ru: 0.0034 }); }
-      if (hi) bld.add({ ...tube(kn, 4, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: mulc(col, 0.92), w: [[B.hips, 1]] });
+      if (q.hand === 2) bld.add({ ...tube(kn, 4, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: mulc(col, 0.92), w: [[B.hips, 1]] });
     }
   }
 

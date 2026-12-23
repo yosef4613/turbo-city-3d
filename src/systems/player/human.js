@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 // רמות הפירוט: 0 — קרוב (עד ~14 מ'), 1 — רחוק, 'y' — יוסף (הראש צפוף יותר)
 export const QUALITY = {
   y: { torso: 26, arm: 12, leg: 12, head: [46, 36], eye: true, hand: 2, detail: true, S: 320, shoe: 8, neck: 12 },
-  0: { torso: 22, arm: 10, leg: 10, head: [36, 29], eye: true, hand: 1, detail: true, S: 256, shoe: 6, neck: 10 },
+  0: { torso: 20, arm: 10, leg: 10, head: [36, 28], eye: true, hand: 1, detail: true, S: 256, shoe: 6, neck: 10 },
   1: { torso: 14, arm: 7, leg: 7, head: [20, 15], eye: false, hand: 0, detail: false, S: 256, shoe: 6, neck: 8 },
 };
 const JACKETS = new Set(['suit', 'captain_jacket', 'sport_jacket']);
@@ -131,10 +131,12 @@ function faceRig(b) {
 }
 
 function faceOf(L) {
-  const age = clamp01((L.age - 20) / 55), skin0 = lin(L.skin), acc = L.accessories;
+  // הצבעים נכתבו לתאורה הישנה: באור הצהריים של המשחק (שמש מלמעלה, ACES) הפנים בצל — מבהירים ומחממים מעט
+  const up = (c, k, w = 0) => { const v = lin(c); return [Math.min(0.92, v[0] * k * (1 + w) + 0.004), Math.min(0.9, v[1] * k + 0.003), Math.min(0.9, v[2] * k * (1 - w) + 0.002)]; };
+  const age = clamp01((L.age - 20) / 55), skin0 = up(L.skin, 1.22, 0.02), acc = L.accessories;
   return {
     skin: mixc(skin0, [skin0[0] * 0.96, skin0[1] * 0.93, skin0[2] * 0.92], age * 0.6),
-    hairC: lin(L.hair.color), browC: lin(L.brows.color), beardC: lin(L.beard.color),
+    hairC: up(L.hair.color, 1.35), browC: up(L.brows.color, 1.1), beardC: up(L.beard.color, 1.45),
     iris: lin(L.eyes || (L.age > 60 ? '#5a4632' : ['#4a3220', '#3d2a1c', '#5b4a2c', '#46525a'][(L.height * 1000 | 0) % 4])), sclera: lin(L.age > 60 ? '#d9d2c4' : '#e6e2da'),
     hair: L.hair.style, beard: L.beard.style, brow: L.brows.thick, age, wrinkles: Math.max(L.face.wrinkles || 0, age * 0.55),
     width: 1 + (L.build.width - 1) * 0.7 + (L.build.belly || 0) * 0.05, jaw: L.face.jaw, nose: L.face.nose, cheeks: L.face.cheeks, long: L.face.long, chin: L.face.chin,
@@ -297,7 +299,7 @@ function buildGeometry(L, F, q) {
     // כשיש בגד מעל — מציירים רק את מה שנראה (החזית)
     if (shell) { // מתחת לבגד עליון רואים רק את החזית: בלי הגב
       const keep = []; const cut = Math.round(seg * 0.2);
-      for (let k = 0; k < g.i.length; k += 3) { const m = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) % (seg + 1), j = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) / (seg + 1) | 0; if ((m < cut || m >= seg - cut) && (D || rows[j][0] < 1.44 || rows[j][0] > 1.49) || rows[j][0] > (D ? 1.42 : 1.49) || (P0 && rows[j][0] > 1.33)) keep.push(g.i[k], g.i[k + 1], g.i[k + 2]); }
+      for (let k = 0; k < g.i.length; k += 3) { const m = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) % (seg + 1), j = Math.min(g.i[k], g.i[k + 1], g.i[k + 2]) / (seg + 1) | 0; if ((m < cut || m >= seg - cut) && (!wearsJacket || rows[j][0] < 1.44 || rows[j][0] > 1.47) || rows[j][0] > (wearsJacket ? 1.475 : 1.42) || (P0 && rows[j][0] > 1.33)) keep.push(g.i[k], g.i[k + 1], g.i[k + 2]); }
       g.n = computeNormals(g.p, g.i); g.i = keep;
     }
     bld.add({ ...g, mat: MAT_CLOTH, w: bodyW, color: (x, y, z) => mulc(top === 'sport_jacket' && y > 1.47 ? C.main : topC, aoBody(x, y, z)) });
@@ -305,7 +307,7 @@ function buildGeometry(L, F, q) {
   mark('גו');
   // ===== אגן =====
   {
-    const seg = q.torso;
+    const seg = D ? q.torso - 4 : q.torso;
     const g = grid(PV.length - 1, seg, (j, k) => { const r = PV[j], p = ringAt(r, (k / seg) * TAU); return [p[0], r[0], p[1]]; }, (j, k) => [0.75 + 0.02 * Math.cos((k / seg) * TAU), 0.9 + 0.02 * j / PV.length], (x, y) => [0, y, 0.01]);
     const pc = C.trousers;
     bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z) => mulc(pc, (1 - 0.3 * smooth(0.9, 0.84, y)) * (1 - 0.12 * gauss(x, 0.01) * smooth(1.0, 0.9, y))),
@@ -480,7 +482,7 @@ function buildGeometry(L, F, q) {
   mark('פרטים2');
   // ===== צווארון: פס עומד + עלה מתקפל עם חודים =====
   {
-    const seg = D ? 20 : 10, col = coverall || uniform || top === 'sport_jacket' ? C.main : top === 'colorful_shirt' ? C.trim : C.shirt;
+    const seg = D ? (q.hand === 2 ? 20 : 16) : 10, col = coverall || uniform || top === 'sport_jacket' ? C.main : top === 'colorful_shirt' ? C.trim : C.shirt;
     const stand = top === 'sport_jacket';
     const gap = acc.has('tie') ? 0.13 : 0.2; // הפתח מלפנים (רדיאנים מכל צד)
     // מסלול סביב הצוואר: a = ‎-1..1 (0 = עורף)
@@ -644,7 +646,7 @@ function buildGeometry(L, F, q) {
       const bp = [], bi = []; for (let j = 0; j <= R; j++) { const [z, w] = rows[j]; bp.push(cx(z) - w * sm, 0.0005, z, cx(z) + w * sm, 0.0005, z); if (j) bi.push(j * 2 - 2, j * 2, j * 2 - 1, j * 2 - 1, j * 2, j * 2 + 1); }
       fixFacing(bp, bi, [0, -1, 0]);
       bld.add({ p: bp, i: bi, mat: MAT_CLOTH, rough: 0.8, color: mulc(C.sole, 0.7), w: [[ft, 1]] });
-      if (D) for (let k = 0; k < 3; k++) { // שרוכים
+      if (D) for (let k = 0; k < (q.hand === 2 ? 3 : 2); k++) { // שרוכים
         const z = -0.052 - k * 0.018, y = mix(0.1, 0.078, (k + 0.6) / 3);
         const lc = blob({ c: [cx(z), y + 0.0015, z], r: [0.017 - 0.002 * k, 0.0028, 0.003], seg: [6, 2], n: 2.4, deform: (x, yy, zz) => [x, yy - 9 * x * x, zz + 0.12 * x] });
         bld.add({ ...lc, mat: MAT_CLOTH, color: sneaker ? [0.75, 0.75, 0.73] : mulc(C.shoe, 0.55), w: [[ft, 1]] });

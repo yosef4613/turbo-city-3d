@@ -237,7 +237,7 @@ function beardShift(style, x, y, z, m, az, len) {
   const below = smooth(-0.05, -0.105, y), front = smooth(1.15, 0.2, Math.abs(az)), ax = Math.abs(x);
   const tuft = Math.sin(az * 19 + y * 30) * 0.5 + Math.sin(az * 41 + 1.3) * 0.3;
   switch (style) {
-    case 'full': { const o = m * (0.0055 + 0.0085 * below + 0.0012 * tuft); const h = m * below * front * len * (1 - 0.35 * smooth(0, 0.045, ax)); return [o, h * (1 + 0.1 * tuft), h * 0.16]; }
+    case 'full': { const o = m * (0.0055 + 0.0085 * below + 0.0012 * tuft); const b2 = mix(smooth(-0.079, -0.107, y), below, smooth(0.022, 0.04, ax)); const h = m * b2 * front * len * (1 - 0.35 * smooth(0, 0.045, ax)); return [o, h * (1 + 0.1 * tuft), h * 0.16]; }
     case 'short': return [m * (0.0032 + 0.0028 * below + 0.0005 * tuft), m * below * front * 0.0065, 0];
     case 'goatee': return [m * (0.0035 + 0.0025 * below), m * below * 0.009, 0];
     case 'mustache': return [m * 0.0048, m * 0.0015 * smooth(0.01, 0.03, ax), 0];

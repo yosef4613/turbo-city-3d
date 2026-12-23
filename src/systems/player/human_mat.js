@@ -47,7 +47,7 @@ export function makeHumanMaterial(name = 'human', fill = FILL) {
     normal = normalize( tbn * hkN );
   }
 `);
-    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill;');
+    f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uNpcFill * ( vHk.y > 1.5 ? vec3( 2.7, 2.3, 2.1 ) : vec3( 1.0 ) );');
     const chunk = THREE.ShaderChunk.lights_physical_pars_fragment;
     if (chunk && chunk.includes(DIFFUSE_LINE)) f = f.replace('#include <lights_physical_pars_fragment>', chunk.replace(DIFFUSE_LINE, SKIN_WRAP));
     sh.fragmentShader = f;
