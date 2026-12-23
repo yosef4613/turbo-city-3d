@@ -30,7 +30,7 @@ try {
     const h = (W.data().pois || []).filter((p) => /home|terminal|mall|hospital|police|radio|tower|market/.test(p.id)); for (const p of h) out.push([p.name || p.id, p.x, p.z]);
     return out;
   });
-  let menus = 0, wrong = [], noClose = [];
+  let menus = 0, street = [], wrong = [], noClose = [];
   for (const [name, x, z] of list) {
     await page.evaluate(([x, z]) => { const T = window.__TC3D, q = T.api('city').nearestRoad(x, z, 60) || { x, z }; const d = Math.hypot(q.x - x, q.z - z) || 1, k = Math.min(1, 14 / d); T.api('player').teleport(x + (q.x - x) * k, z + (q.z - z) * k, 0); T.step(40); }, [x, z]);
     const s0 = await S();
@@ -41,6 +41,7 @@ try {
     if ((await S()).open) noClose.push(name);
     if (s0.place) {
       menus++;
+      if (/^biz:/.test(s0.place)) street.push(name);
       await key('KeyF');
       const s2 = await S();
       const isPhone = s2.open === 'phone';
@@ -58,7 +59,8 @@ try {
   }
   ok(`P ליד ${list.length} מקומות — תמיד הטלפון, במסך הבית`, list.length > 3 && !wrong.length, wrong.slice(0, 4).join(' | '));
   ok('P שוב — סוגר את הטלפון; F שוב — סוגר את תפריט המקום', !noClose.length, noClose.slice(0, 4).join(' | '));
-  ok('נבדקו מקומות עם תפריט F', menus >= 2, String(menus));
+  // לכל הנכסים יש פנים: נכנסים בהליכה וקונים בפנים, ולכן ברחוב נשאר F רק ליד המוסך (הכלל של הבעלים; tests/economy/walkin.mjs)
+  ok('נבדק תפריט F, ואין F ברחוב ליד נכסים', menus >= 1 && !street.length, menus + (street.length ? ' · ' + street.join(', ') : ''));
   // מתוך הטלפון, ליד המוסך: אפליקציית המוסך נפתחת, ו-P סוגר
   const [, gx, gz] = list[0];
   await page.evaluate(([x, z]) => { const T = window.__TC3D; T.api('player').teleport(x, z, 0); T.step(40); T.api('ui').openPhone('garage'); T.step(6); }, [gx, gz]);
