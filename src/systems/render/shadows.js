@@ -338,7 +338,9 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     for (const l of csm.lights) {
       l.color.copy(color);
       l.intensity = intensity;
-      l.castShadow = enabled && intensity > 0.002;
+      // r4-stall-drive: תמיד מטיל צל, גם כשהאור כמעט 0 (בין השמש לירח). קודם castShadow כבה בדמדומים — מספר האורות עם צל
+      // השתנה, ו-three קימפל מחדש את כל החומרים שנראים בפריים אחד (12 תוכניות ב-low, ‏25 ב-high) בערב הראשון של כל משחק
+      l.castShadow = enabled;
     }
     const tight = q.tight && dbg !== '0';
     if (tight && dbg !== 'nofar') {
@@ -400,7 +402,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   return {
     build, scan, update, updateFrustums, dispose,
     setPcf4,
-    setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled && l.intensity > 0.002; },
+    setEnabled(on) { enabled = !!on; if (csm) for (const l of csm.lights) l.castShadow = enabled; },
     get csm() { return csm; },
     get level() { return q; },
     count: () => setup.size,
