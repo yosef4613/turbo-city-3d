@@ -33,6 +33,7 @@ export function createCameraRig() {
   const hood = { q: new THREE.Quaternion(), init: false, yaw: 0, pitch: 0 };
   let shake = 0, shakeT = 0;
   const tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const lastCut = new THREE.Vector3(); // w68-scene: המקום של הקטע המצולם בפריים הקודם
   const dPos = new THREE.Vector3(), dQuat = new THREE.Quaternion();
   const fwd = new THREE.Vector3(), pivotV = new THREE.Vector3();
   const eul = new THREE.Euler();
@@ -198,6 +199,8 @@ export function createCameraRig() {
       mode = m;
       if (m !== 'foot') ft.yaw = null;
     }
+    // w68-scene: חיתוך לשוט אחר באמצע הכניסה — חותכים ישר, לא ממשיכים "לטוס" אל המקום החדש
+    if (m === 'cut') { if (blend.on && blend.t > 0 && lastCut.distanceTo(dPos) > 2.5) blend.on = false; lastCut.copy(dPos); }
     if (blend.on) {
       blend.t += dt;
       const e = easeIO(clamp(blend.t / blend.dur, 0, 1));
@@ -223,6 +226,7 @@ export function createCameraRig() {
     kick(amount) { shake = Math.min(1.2, shake + amount); },
     reset() { inited = false; ch.lastYaw = null; blend.on = false; ft.yaw = null; ch.coll = 99; ft.coll = 99; },
     mode: () => mode,
+    settle() { blend.t = blend.dur; }, // לצילומי בדיקה: המעבר נגמר מיד
     // לבדיקות: הזווית הנוכחית של מצלמת הרדיפה ביחס לרכב
     debug: () => ({ dist: +ch.dist.toFixed(2), roll: +ch.roll.toFixed(3), fov: +fov.toFixed(1), coll: +Math.min(ch.coll, 99).toFixed(2), lag: +ch.lag.toFixed(2) }),
   };

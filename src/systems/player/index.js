@@ -692,6 +692,7 @@ export default function createPlayer() {
       ctx.on('vehicle:landed', onLanded);
       rescue.init(ctx);
       if (ctx.test) {
+        api._camSettle = () => rig.settle();
         // _testHole(r) — בור ברדיוס r סביב יוסף (ברגל), ויוסף נופל לתוכו · _testHole(0) — ביטול
         api._testHole = (r = 6) => {
           if (!r) { testHole = null; return true; }

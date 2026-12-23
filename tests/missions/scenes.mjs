@@ -116,7 +116,7 @@ const PAGE = () => {
         if (s.phase === 'lines' && s.shotT > 0.9 && s.cast.every((a) => a.arrived || a.gone)) rec.face = R.facing();
         if (s.shot && s.cuts !== last && s.shotT > (last < 0 ? 1.2 : 0.7)) {
           last = s.cuts; rec.kinds.push(s.shot + ':' + s.on + '@' + s.index);
-          if (shots) { T.render(); rec.img.push(T.api('render').canvas().toDataURL('image/jpeg', 0.8)); }
+          if (shots) { P()._camSettle(); T.render(); rec.img.push(T.api('render').canvas().toDataURL('image/jpeg', 0.8)); }
         }
       }
       let max = 0, p = cam().position.clone();
@@ -128,7 +128,7 @@ const PAGE = () => {
     };
   };
   // אל מי כל אחד פונה בפועל
-  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: g.ride ? 0 : +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: g.ride ? 0 : +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), ride: g.ride || undefined, arrived: a.arrived }; }); };
+  R.facing = () => { const st = S().state(); const y = P().position(); return st.cast.filter((a) => a.exists).map((a) => { const t = a.look === 'yosef' ? y : st.cast.find((b) => b.id === a.look) || T.api('world').poi(a.look); const g = N().get(a.id); const w = Math.atan2(t.x - g.x, -(t.z - g.z)); return { id: a.id, look: a.look, err: g.ride || g.state === 'sit' ? 0 : +Math.abs(Math.atan2(Math.sin(w - g.heading), Math.cos(w - g.heading))).toFixed(2), off: g.ride ? 0 : +Math.hypot(g.x - a.mx, g.z - a.mz).toFixed(2), ride: g.ride || undefined, arrived: a.arrived }; }); };
 };
 
 async function open() {
@@ -170,7 +170,7 @@ async function runScene(page, tag, { minCast = 1, minShots = 2 } = {}) {
     if (st.arrived && st.phase === 'lines' && st.started && st.shotT > 1) face = await page.evaluate(() => window.__scn.facing());
     if (st.cuts !== last && st.shot && st.shotT > (n ? 0.45 : 1.15)) {
       last = st.cuts; kinds.push(`${st.shot}:${st.on}`);
-      if (shots) { await page.evaluate(() => window.__TC3D.render()); await page.screenshot({ path: path.join(SHOTS, `${tag}_${String(n).padStart(2, '0')}_${st.shot}_${st.on}_l${st.i}.png`) }).catch(() => {}); }
+      if (shots) { await page.evaluate(() => { window.__TC3D.api('player')._camSettle(); window.__TC3D.render(); }); await page.screenshot({ path: path.join(SHOTS, `${tag}_${String(n).padStart(2, '0')}_${st.shot}_${st.on}_l${st.i}.png`) }).catch(() => {}); }
       n++;
     }
   }

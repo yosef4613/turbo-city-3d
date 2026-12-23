@@ -240,7 +240,7 @@ export function createScenes(host) {
     if (sitter && !S.inCar && !S.yWalk) {
       const d = Math.hypot(sitter.x - S.ym.x, sitter.z - S.ym.z);
       const x = sitter.x + Math.sin(sitter.h) * 1.9, z = sitter.z - Math.cos(sitter.h) * 1.9;
-      if (d > 2.6 && d < 9 && P.walkTo && pathOk(p.x, p.z, x, z, 'yosef')) walkYosef(x, z);
+      if (d > 2.6 && d < 11 && P.walkTo && pathOk(p.x, p.z, x, z, 'yosef')) walkYosef(x, z);
     }
     writtenMarks();
     autoMarks();
@@ -875,6 +875,7 @@ export function createScenes(host) {
       else if (S.cast.length > 1 && S.i % 5 === 4) k = 'wide';
       else k = S.run === 0 ? (S.turns % 3 === 2 ? 'close' : 'over') : ['two', 'close', 'over'][(S.run - 1) % 3];
     }
+    if (k === 'over' && point(spk, P1) && point(lis, P2) && Math.hypot(P1.x - P2.x, P1.z - P2.z) > 3.4) k = 'close'; // רחוקים זה מזה — אין כתף להציץ מעליה
     if (S.inCar && (k === 'over' || (k === 'close' && spk === 'yosef'))) k = spk === 'yosef' ? 'two' : 'close';
     if (!cut([k, ...FALL.filter((x) => x !== k)], spk, lis) && !S.sh.on) S.nocam = true;
   }
