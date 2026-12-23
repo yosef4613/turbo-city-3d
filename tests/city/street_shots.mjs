@@ -29,7 +29,7 @@ export const SHOTS = [
   { id: '07_shop_street', shop: ['bistro', 'cafe', 'books'], dist: 7.5, along: -11, up: 1.65 },
   { id: '08_shop_front', shop: ['corner', 'haircut', 'vine'], dist: 6.5, along: 2, up: 1.6 },
   { id: '09_shop_old', shop: ['flowers', 'market', 'shibolet'], dist: 6, along: 5, up: 1.6, d: 'oldtown' },
-  { id: '10_parking', at: [3280, 3390], right: 0, up: 1.6, ahead: 40, look: 1.2 },
+  { id: '10_parking', cam: [3108, 1.65, 3628, 3170, 0.6, 3652] },
   { id: '11_busstop', bus: 1, up: 1.65 },
   { id: '12_junction', signal: [2005, 1828], up: 1.45 },
   { id: '13_suburb', at: [2105, 2290], right: 2, up: 1.45, ahead: 60, look: 1.8 },
