@@ -298,7 +298,7 @@ try {
   // תור הדיבור של המשימות שדילגנו עליהן — מרוקנים (אחרת הפתיח הראשון מחכה דקות)
   await ev(() => { const T = window.__TC3D, M = T.api('missions'); T.setTime(16.5); for (let i = 0; i < 1500 && (T.state().missions.comms || M.active()); i++) { M.trigger("interact"); window.__p.run(12); } T.api('audio').stopVoice && 0; window.__p.run(120); });
   // מתחילים ליד המוסך ברכב
-  await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); });
+  await ev(() => { const T = window.__TC3D, P = T.api('player'), V = T.api('vehicles'), W = T.api('world'); if (T.api('missions').active()) return; const g = W.poi('garage_turbo'), r = W.nearestRoad(g.x, g.z, 60) || g; if (!P.vehicle()) { const v = V.spawn('oldpickup', { x: r.x, z: r.z, heading: r.heading || 0 }); P.teleport(r.x + 2, r.z, 0); P.enter(v); } window.__p.run(120); });
   for (const id of order) { if (id < FROM || id > UPTO) continue; console.log('— ' + id); await play(id); }
 } catch (e) { console.error(e); ok('בלי חריגה', false, e.message); }
 const se = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.slice(0, 2).map((x) => x.phase + ' ' + x.error).join('; ')));
