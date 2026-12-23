@@ -3,7 +3,7 @@
 // במינון שלא מציק:
 //   · במשימה, בעבודה, במבחן ובמרדף המיכל לא יורד מתחת ל-FLOOR — הדלק לא נגמר אף פעם באמצע;
 //   · מיכל ריק לא עוצר: הרכב זוחל (vehicles.setLimp), ו-F ליד הרכב נותן שלוש דרכים להמשיך — מיכל נייד, תדלוק חירום חינם, גרירה;
-//   · שמירה ישנה, רכב חדש — מיכל מלא. אופניים וסירות — בלי דלק. רכב חשמלי — אותו דבר, "טעינה".
+//   · כל רכב שלא נהגת בו עוד, וכל רכב בשמירה ישנה — מיכל מלא. הדלק מחושב רק לרכב של השחקן, 10 פעמים בשנייה. אופניים וסירות — בלי דלק. רכב חשמלי — אותו דבר, "טעינה".
 // מה שרואים (המתדלק, הצינור) — fuel_view.js, נטען רק ליד תחנה. המד — ui/hud/speedo.js (economy.fuel()).
 export const PER_PCT = 4, CAN_PRICE = 120, CAN_PCT = 15, FLOOR = 6, LOW = 15;
 const PER_M = 0.0035, LIMP = 5.6, RATE = 14; // % למטר · מ"ש · % לשנייה בתדלוק
@@ -12,7 +12,7 @@ const HEAVY = { truck: 1.7, bus: 1.7 };
 
 export function createFuel(ctx, H) {
   const { call, change, money, myCars, playerVid } = H;
-  let byModel = {}, cans = 0, pending = null, told = 0;
+  let byModel = {}, cans = 0, pending = null;
   const tank = new Map(); // vid → %
   let last = null, acc = 0, warned = '', limped = null, fill = null, sites = null, view = null, viewP = null, hint = '';
   const infoOf = (vid) => { const v = vid ? call('vehicles', 'get', vid) : null; if (!v) return null; const s = call('vehicles', 'spec', v.type) || {}; return { v, s, kind: s.kind === 'boat' || NONE.has(v.type) ? null : EV.test(v.type) ? 'electric' : 'fuel' }; };
@@ -21,7 +21,6 @@ export function createFuel(ctx, H) {
     const m = myCars.get(vid);
     let p = m && Number.isFinite(byModel[m]) ? byModel[m] : 100;
     if (!m && pending != null && (vid === playerVid() || vid === call('player', 'lastVehicle'))) { p = pending; pending = null; }
-    else if (!m && told) { let h = 0; for (const c of String(vid)) h = (h * 31 + c.charCodeAt(0)) >>> 0; p = 55 + (h % 41); } // רכב שלקחת ברחוב
     tank.set(vid, p);
     return p;
   }
@@ -149,7 +148,7 @@ export function createFuel(ctx, H) {
       if (fill) filling(dt);
       acc += dt;
       if (acc < 0.1) return;
-      acc = 0; told = 1;
+      acc = 0;
       const pos = call('player', 'position');
       if (pos && sites.length) {
         const s = nearest();
