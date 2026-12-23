@@ -620,7 +620,8 @@ export function buildRoads(net, env) {
   for (const q of E) {
     if (!q.draw || q.draw.length < 2) continue;
     q._inA = mouth(J[q.e.a]) ? 1 : 0; q._inB = mouth(J[q.e.b]) ? 1 : 0;
-    const mid = q.draw[q.draw.length >> 1];
+    let mid = q.draw[q.draw.length >> 1];
+    if (q.e.bridgeType === 'bascule') mid = { x: 1010, z: TB.zc - 30 }; // (r4-bridges) באריח הנמל השכן — בלי אריח חדש (שתי קריאות ציור) רק לגשר
     const gg = env.geo(mid.x, mid.z, 'ground');
     const mg = env.geo(mid.x, mid.z, 'marks');
     const wg = env.geo(mid.x, mid.z, 'walls');

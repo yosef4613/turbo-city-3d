@@ -354,6 +354,7 @@ export function makeDeckFn(world, H) {
   return fn;
 }
 
+const NULL_GEO = { box() {}, beam() {} };
 const rot = (x, z) => [-z, x];
 const PAR = [K.PLAIN, 0, 3, 0];
 
@@ -363,11 +364,16 @@ export function buildBridges(net, env) {
   for (const q of net.E) {
     const S = q.draw || q.samples;
     if (!q.struct || !S || S.length < 2) continue;
-    const mid = S[S.length >> 1];
+    const mid = q.e.bridgeType === 'bascule' ? { x: 1010, z: TB.zc - 30 } : S[S.length >> 1]; // (r4-bridges) באריח הנמל השכן
     const g = env.geo(mid.x, mid.z, 'walls');
     const type = q.e.bridgeType || 'beam';
     deckStructure(q, g, env, type);
-    railing(q, g, env, type);
+    // (r4-bridges) גשר המגדלים: המעקה (עמוד כל 6 מ', ~5 אלף משולשים) מצויר רק ליד המצלמה — שכבת הפרטים; ההתנגשות תמיד
+    if (type === 'bascule' && env.detail) {
+      railing(q, NULL_GEO, env, type);
+      const S = q.draw || q.samples, n = 10;
+      for (let i = 0; i + 1 < S.length; i += n) { const part = S.slice(i, i + n + 1), m = part[part.length >> 1]; env.detail(m.x, m.z, (dg) => railing({ ...q, draw: part }, dg, { ...env, addCollider() {} }, type)); }
+    } else railing(q, g, env, type);
     if (type === 'suspension') info.push(suspension(q, g, env));
     if (type === 'long' || (type === 'beam' && q.e.cls === 'highway')) bridgeLamps(q, g, env, type);
     void info;

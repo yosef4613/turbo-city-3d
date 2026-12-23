@@ -8,10 +8,11 @@ import { buildBody, buildLines, frames, lowAt, stairSolid } from './base.js';
 import { makeBody, makeLines, mesh } from './kit.js';
 import { col } from '../../geo.js';
 import { K } from '../../materials.js';
+import { liteGeo } from './lite.js';
 
 const NEAR = { low: 260, medium: 420, high: 600 }; // מ' מהגשר: טעינת הפירוט, לפי האיכות (הסתרה +60, שחרור +500)
-// מ': מעבר לזה הגשר כולו לא מצויר (בעיר הצפופה הוא ממילא מוסתר), ומעל SHADOW — בלי צל (מעבר ציור נוסף)
-export const FAR_LIMIT = { low: 1500, medium: 2200, high: 3200 }, SHADOW = 350;
+// מ': מעבר ל-MID הגוף עובר לרשת הרחוקה המשותפת (../far.js, lite.js), מעבר ל-LINES גם המיתרים לא מצוירים; עד SHADOW — עם צל
+const MID = { low: 330, medium: 600, high: 900 }, LINES = { low: 800, medium: 1500, high: 2600 }, SHADOW = 300;
 
 export function createCable({ world, env, ctx }) {
   const P = planCableBridge(world);
@@ -56,15 +57,16 @@ export function createCable({ world, env, ctx }) {
     D.state = 'off'; tris.near = 0;
   }
   let tick = 0;
-  const mats = env.mats;
+  const mats = env.mats, far = { lite: true };
   return {
-    group,
+    group, far, lite: (g) => liteGeo(P, g),
     frame(night, t, cp) {
       if (mats && mats.facade.envMap && body.envMap !== mats.facade.envMap) { const first = !body.envMap; body.envMap = mats.facade.envMap; body.envMapIntensity = 0.55; if (first) body.needsUpdate = true; }
       if (!cp || tick++ % 8) return;
       const d = dist(cp.x, cp.z) + Math.max(0, cp.y - 140) * 0.8;
       const R = ctx.api('render'), q = (R && R.quality && R.quality()) || 'low', nr = NEAR[q] || NEAR.low;
-      group.visible = d < (FAR_LIMIT[q] || FAR_LIMIT.low);
+      far.lite = d > (MID[q] || MID.low);
+      mBody.visible = !far.lite; mLines.visible = d < (LINES[q] || LINES.low);
       mBody.castShadow = d < SHADOW;
       if (d < nr) load();
       else if (d > nr + 500 && (D.state === 'on' || D.state === 'building')) free();

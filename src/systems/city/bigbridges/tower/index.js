@@ -10,7 +10,7 @@
 // פיזיקה: כל כנף היא "סיפון" נע (env.addDeck — heightOnRoad): אותו קטע משתנה במקום, בלי הקצאות.
 import * as THREE from 'three';
 import { TB, HARBOR } from '../../../../shared/bigbridges.js';
-import { farGeo, leafGeo, armGeo, postGeo, POST, floodLamps, addPlaques, colliderBoxes } from './shape.js';
+import { leafGeo, armGeo, postGeo, POST, floodLamps, addPlaques, colliderBoxes } from './shape.js';
 
 const MIN_GAP = 260;           // שניות בין סוף פתיחה לתחילת הבאה
 const T_BELL = 3.5, T_ARM = 2.6; // פעמון ורמזור לפני שהמחסומים יורדים; משך תנועת המחסום
@@ -18,7 +18,7 @@ const RATE = 0.085;            // רדיאנים לשנייה (פתיחה מלא
 const RAMP_MAX = 0.62;         // עד הזווית הזו (35°) הכנף היא רמפה שאפשר לנסוע עליה; מעליה — קיר
 const HOLD_MAX = 9;            // שניות שהכנפיים מחכות למי שעליהן
 const NEAR = { low: 105, medium: 240, high: 380 }; // מ' מהציר — מאיפה רואים את הפירוט המלא (נטען 260 מ' לפני כן)
-const FAR_LIMIT = { low: 1500, medium: 2200, high: 3200 }, SHADOW = 350; // מעבר לזה הגשר לא מצויר / בלי צל
+const TINY = 700, SHADOW = 200; // מ': מעבר ל-TINY — צללית זעירה; עד SHADOW — עם צל
 const W = TB.hw + TB.sw;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -37,12 +37,14 @@ export function createTower({ world, env, ctx }) {
   };
   const Y0 = deck(TB.zc); // פני הסיפון בפתח (פיזי; המצויר 0.1 מ' מעליו, כמו כל הכביש)
   const LIFT = 0.1, CURB = 0.14;
+  const far = { tower: 2, shadow: false }; // מה לצייר ברשת הרחוקה (../index.js)
   const group = new THREE.Group();
   group.name = 'bridge-tower';
   const mat = env.mats.facade;
 
   // ---------- הציור ----------
-  // כשהגשר סגור הכנפיים "אפויות" בסוף הרשת הקבועה (קריאת ציור אחת לכל הגשר); בזמן מחזור — הטווח מתקצר והכנפיים הנעות מצוירות לבד
+  // הגרסה הרחוקה — ברשת המשותפת לשני הגשרים (../far.js). בקרובה הכנפיים הסגורות "אפויות" בסוף הרשת (קריאת ציור אחת);
+  // בזמן מחזור — הטווח מתקצר והכנפיים הנעות מצוירות לבד
   const leafG = leafGeo();
   const bakeLeaves = (g) => {
     const n0 = g.count;
@@ -53,11 +55,6 @@ export function createTower({ world, env, ctx }) {
     }
     return n0;
   };
-  const farG = farGeo(deck), farN = bakeLeaves(farG), farAll = farG.count;
-  const far = new THREE.Mesh(farG.build(), mat);
-  far.name = 'bridge-tower-far';
-  far.castShadow = true; far.receiveShadow = true;
-  group.add(far);
   const lg = leafG.build();
   const leaves = [];
   for (const s of [1, -1]) { // 1 — הצפונית (נמשכת דרומה, ‎+z), ‎-1 — הדרומית
@@ -278,11 +275,9 @@ export function createTower({ world, env, ctx }) {
     const dl = Math.hypot(cp.x - TB.x, cp.y - Y0, cp.z - clamp(cp.z, TB.z0, TB.z1));
     S.near = dl < (S.near ? lim + 40 : lim);
     if (!near && dl < lim + 260) loadNear();
-    group.visible = dl < (FAR_LIMIT[R && R.quality ? R.quality() : 'low'] || FAR_LIMIT.low);
-    far.castShadow = dl < SHADOW;
-    if (near) { near.visible = S.near; far.visible = !S.near; near.castShadow = dl < SHADOW;  }
+    if (near) { near.visible = S.near; near.castShadow = dl < SHADOW; }
     const moving = S.ang > 0;
-    far.geometry.setDrawRange(0, moving ? farN : farAll);
+    far.tower = S.near && near ? 0 : dl > TINY ? 1 : moving ? 3 : 2; far.shadow = dl < SHADOW && far.tower > 1;
     if (near) near.geometry.setDrawRange(0, moving ? nearN : nearAll);
     for (const p of leaves) { p.visible = moving; if (moving) p.rotation.x = -S.ang; } // הקצה (‎+z מקומי) עולה
     const armsOn = S.near || (d < 600 && S.st !== 'closed');
@@ -301,7 +296,9 @@ export function createTower({ world, env, ctx }) {
 
   const info = () => ({ state: S.st, angle: S.ang, arm: S.arm, opens: S.opens, why: S.why, jump: S.jump ? { ...S.jump } : null, occ: S.occ, req: HARBOR.req ? { ...HARBOR.req } : null, open: HARBOR.open, closed: HARBOR.closed, passing: HARBOR.passing, near: !!(near && near.visible), deck: Y0, sinceLast: S.sim - S.last, log: S.log.slice() });
   return {
-    group, step, frame, info,
+    group, step, frame, info, deck, far,
+    /** דוחה את הפתיחה הבאה (בדיקות) */
+    postpone() { S.last = S.sim; },
     /** פתיחה לפי משימה — גם באמצע משימה או מרדף ובלי אונייה. מחזיר false אם הגשר כבר במחזור.
      *  'story' — מחזור מלא. 'jump' { ang = 0.35 (20°), wait = 25 } — הכנפיים עולות מיד לזווית הרמפה (~3 שנ' ל-20°) ומחכות שם
      *  לשחקן; אחרי שעבר לצד השני הן ממשיכות לעלות. הצד שממנו הוא בא — לפי המקום שלו בזמן הקריאה */

@@ -79,6 +79,7 @@ if (needBrowser) {
       // מחכים שיוסף יישב והבלם ישוחרר (הכניסה לרכב נמשכת כמה שניות גם אחרי mode = drive)
       window.board = (vid) => { const P = T.api('player'), V = T.api('vehicles'); for (let i = 0; i < 40 && P.mode() !== 'foot'; i++) { P.exit(); T.stepOnly(15); } const g = V.get(vid); P.teleport(g.x + Math.cos(g.heading) * -2.2, g.z + Math.sin(g.heading) * -2.2, g.heading); T.stepOnly(10); P.enter(vid); window.ready(vid); };
       window.ready = (vid) => { const V = T.api('vehicles'), P = T.api('player'); for (let i = 0; i < 80 && (P.mode() !== 'drive' || P.vehicle() !== vid); i++) T.stepOnly(15); T.stepOnly(60); };
+      window.noPolice = () => { T.api('police').setEnabled(false); T.stepOnly(5); for (const v of T.api('vehicles').list()) if (/police/.test(v.type)) T.api('vehicles').despawn(v.id); };
       window.fleet = () => T.api('traffic') && T.state().traffic.transit.fleet;
       // מריץ עד שהמצב st (או עד max שניות); every(info) — נקרא בכל רבע שנייה
       window.until = (st, max, every, dt = 0.5) => { let t = 0; for (; t < max; t += dt) { T.stepOnly(Math.round(dt * 60)); const i = window.B().info(); if (every) every(i, t); if (typeof st === 'function' ? st(i) : i.state === st) return { t, i }; } return { t: -1, i: window.B().info() }; };
@@ -108,8 +109,9 @@ if (needBrowser) {
       out.foot.push(run(TB.z0 - 6, TB.z1 + 6, TB.x + 6.8, Math.PI), run(TB.z1 + 6, TB.z0 - 6, TB.x - 6.8, 0));
       // המעקה: רצים הצידה בשלושה מקומות (קשתות, שרשראות, כנף, מגדל) לשני הצדדים
       for (const z of [2650, 2800, TB.hingeN + 11, TB.towerN, 2960]) for (const s of [-1, 1]) { P.teleport(TB.x + s * 5, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); T.stepOnly(10); I.hold('up'); I.hold('boost'); T.stepOnly(150); I.clear(); const p = P.position(); out.rail.push([z, +(Math.abs(p.x - TB.x)).toFixed(2), +p.y.toFixed(2)]); }
-      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; window.board(vid); out.mode = P.vehicle() === vid; T.api('police').setEnabled(false);
+      const id = V.spawn('sedan', { x: TB.x - 2.7, z: TB.z0 - 4, heading: Math.PI }, {}), vid = id && id.id ? id.id : id; window.board(vid); out.mode = P.vehicle() === vid; window.noPolice();
       const drive = (z0, z1, x, h) => {
+        window.until('closed', 200); window.B().postpone(); // בלי פתיחה לאונייה באמצע החצייה
         V.teleport(vid, { x, z: z0, heading: h }); T.stepOnly(40); const sg = Math.sign(z1 - z0), o = { from: z0, vMax: 0, bump: 0, t: 0, path: [] };
         for (; o.t < 60; o.t += 0.1) { const g = V.get(vid); if (Math.abs(g.speed) > 19) I.release('up'); else I.hold('up'); T.stepOnly(6); const q = V.get(vid); o.vMax = Math.max(o.vMax, Math.abs(q.speed)); const d = q.y - W.raycastGround(q.x, q.z); if (Math.abs(d) > o.bump && o.t > 1) { o.bump = Math.abs(d); o.bumpAt = [+q.z.toFixed(1), +q.y.toFixed(2)]; } // השנייה הראשונה — הרכב מתיישב אחרי ההצבה
           o.dx = Math.max(o.dx || 0, Math.abs(q.x - x)); o.z = q.z; if (Math.round(o.t * 10) % 40 === 0) o.path.push([+q.x.toFixed(1), +q.z.toFixed(0)]); if (!o.hit && Math.abs(q.x - x) > 0.8) o.hit = { at: [+q.x.toFixed(1), +q.y.toFixed(1), +q.z.toFixed(1), +q.speed.toFixed(1)], near: V.list().filter((v) => v.id !== vid && Math.hypot(v.x - q.x, v.z - q.z) < 14).map((v) => [v.type, v.driver, +v.x.toFixed(1), +v.z.toFixed(1)]) }; if ((q.z - z1) * sg >= 0) { o.ok = true; break; } }
@@ -180,6 +182,7 @@ if (needBrowser) {
   if (ONLY.includes('player')) {
     const r = await page.evaluate((TB) => {
       const T = window.__TC3D, P = T.api('player'), b = window.B(), V = T.api('vehicles'), W = T.api('world'), I = T.input, out = {};
+      window.noPolice(); // בלי ניידת סיור שעומדת בדרך
       const closed = () => { P.teleport(TB.x - 5, TB.stopN - 120, 0); I.clear(); window.until('closed', 120); };
       const Y0 = b.info().deck;
       // 2. נכנס לכנף מורמת (פרץ את המחסום ברגל): הכנפיים מחכות, ואז יורדות איתו בעדינות
@@ -225,7 +228,7 @@ if (needBrowser) {
       P.teleport(TB.x, TB.zc, Math.PI); T.stepOnly(30); { const p = P.position(); out.fall = { fell: p.y < 2, landed: false, y: p.y, mode: P.mode(), st: b.info().state }; }
       let rescued = -1; for (let i = 0; i < 60; i++) { T.stepOnly(30); const p = P.position(); if (p.y > 1 && !(W.isWater(p.x, p.z) && W.raycastGround(p.x, p.z) < 1)) { rescued = i / 2; if (i > 6) break; } else rescued = -1; }
       const p = P.position(); out.rescue = { rescued, p, road: T.api('city').nearestRoad(p.x, p.z, 60) };
-      closed(); T.api('traffic').setDensity(1);
+      closed(); T.api('traffic').setDensity(1); T.api('police').setEnabled(true);
       return out;
     }, TB);
     ok('עלה על כנף מורמת: היא עוצרת, ואז יורדת איתו חזרה — והוא על הסיפון', r.hold.grow < 0.02 && r.hold.down > 0 && r.hold.minAbove > -0.35 && Math.abs(r.hold.y - r.hold.wet) < 0.3, JSON.stringify(r.hold));
