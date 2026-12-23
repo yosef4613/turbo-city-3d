@@ -348,7 +348,7 @@ const meet = {
       { min: 0.3, start: () => { try { N && N.point('nahum', false); } catch { /* */ } } },
     ]);
   },
-  target(M, s, st, E) { return st.phase === 'go' ? { x: MEET.x, z: MEET.z, radius: D(E.pos(), MEET) > 34 ? 25 : 4, label: 'קפטן נחום' } : null; },
+  target(M, s, st, E) { return st.phase === 'go' ? { x: MEET.x, z: MEET.z, radius: D(E.pos(), MEET) > 34 ? 25 : 3.5, label: 'קפטן נחום' } : null; },
   objective(M, s) { return s.objective; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
@@ -508,7 +508,7 @@ const posts = {
     return true;
   },
   // גם מי שהתרחק באמצע החיפוש מקבל דרך חזרה — דרך הכניסה למזח, לא דרך המים
-  target(M, s, st, E) { const p = E.pos(); return st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)) ? { x: p.x > 942 ? 941 : 927, z: p.x > 942 ? 1188 : 1185, radius: 4, label: 'המזח הישן' } : null; },
+  target(M, s, st, E) { const p = E.pos(); return st.phase === 'walk' || (st.phase === 'mini_posts' && (p.x > 940 || Math.abs(p.z - 1185) > 8)) ? { x: p.x > 942 ? 941 : 927, z: p.x > 942 ? 1188 : 1185, radius: 3.5, label: 'המזח הישן' } : null; },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
     if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : s.objective;

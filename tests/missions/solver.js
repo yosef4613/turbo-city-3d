@@ -70,8 +70,6 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     if (a.intro) { T.step(20); continue; }
-    // מיני־משחק (שלבי הפרקים): phase שמתחיל ב-mini — השלב פותר את עצמו לבדיקה
-    if (/^mini/.test(a.phase || '') && !a.need) { M.trigger('solve'); T.step(15); continue; }
     if (a.need === 'foot') { P.exit(); T.step(2); continue; }
     if (a.need === 'role' || a.need === 'vehicle') {
       let vid = a.needVid;
@@ -88,8 +86,6 @@ window.__solveMission = function solveMission(id, opts) {
     // מיני־משחק / קטע של פרק (phase שמתחיל ב-mini): פותרים דרך manual(…, 'solve')
     if (a.phase && /^mini/.test(a.phase)) { M.trigger('solve'); T.step(10); continue; }
     const tg = a.target;
-    // מיני־משחק של שלב (המנוף, ההתכופפות…): השלב פותר את עצמו
-    if (/^mini/.test(a.phase || '')) { M.trigger('solve'); T.step(10); continue; }
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
