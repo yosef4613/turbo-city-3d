@@ -61,7 +61,13 @@ export function findPlaces(K, def, blocked) {
   const c = K.counters[0] || null, s0 = K.services[0]; if (!s0) return null;
   const C = c || { x: s0.x, z: s0.z + 1.1, rot: 0, w: 2.4, d: 0.7 }, m = local(C.x, C.z, C.rot), taken = [];
   const free = (x, z, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (blocked(x + a, z + b)) return false; if (Math.abs(x - (def.doorX || 0)) < 1.15 && z < 3) return false; for (const p of K.spots) if (Math.hypot(p.x - x, p.z - z) < r + 0.42) return false; for (const t of taken) if (Math.hypot(t.x - x, t.z - z) < t.r + r) return false; return true; };
-  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r)) { taken.push({ x: q[0], z: q[2], r }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
+  // לאן באמת מגיעים ברגל מהכניסה: הצפה בצעדים של 25 ס"מ. מקום שנקודת ה-F שלו מאחורי הדלפק — פסול גם אם הוא פנוי
+  const ST = 0.25, X0 = -def.W / 2, NX = Math.ceil(def.W / ST) + 1, NZ = Math.ceil(def.D / ST) + 1, seen = new Uint8Array(NX * NZ), q0 = [];
+  const visit = (i, j) => { const k = j * NX + i; if (i < 0 || j < 0 || i >= NX || j >= NZ || seen[k]) return; if (blocked(X0 + i * ST, j * ST)) return; seen[k] = 1; q0.push(i, j); };
+  { const i = Math.round(((def.doorX || 0) - X0) / ST), j = Math.round(1.75 / ST); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) visit(i + a, j + b); }
+  for (let h = 0; h < q0.length; h += 2) { const i = q0[h], j = q0[h + 1]; visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
+  const reach = (x, z) => { const i = Math.round((x - X0) / ST), j = Math.round(z / ST); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (i + a >= 0 && i + a < NX && j + b >= 0 && j + b < NZ && seen[(j + b) * NX + i + a] && Math.hypot(a, b) * ST <= 0.55) return true; return false; };
+  const pick = (L, r) => { for (const [a, b] of L) { const q = m(a, 0, b); if (free(q[0], q[2], r) && reach(q[0] - Math.sin(C.rot) * 0.6, q[2] - Math.cos(C.rot) * 0.6)) { taken.push({ x: q[0], z: q[2], r }); return { x: q[0], z: q[2], rot: C.rot }; } } return null; };
   const w = C.w / 2, f = -C.d / 2, near = [], far = []; for (const sd of [-1, 1]) for (const [a, b] of [[0.55, 0.05], [0.75, -0.2], [1.0, -0.1], [0.5, -0.5], [0.2, -0.75], [1.2, -0.5], [-0.1, -0.9], [1.5, -0.3]]) near.push([sd * (w + a), f + b]);
   for (const sd of [1, -1]) for (let a = 0.6; a < 3; a += 0.3) for (const b of [0.1, -0.5, -1.1, -1.7, -2.3, -2.9]) far.push([sd * (w + a), f + b]);
   const stand = pick(near, 0.3) || pick(far, 0.3); if (!stand) return null;
