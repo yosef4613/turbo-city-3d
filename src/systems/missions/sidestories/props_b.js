@@ -224,4 +224,30 @@ registerProp('old_letters', (o = {}) => {
   const m = plane(1.7, 0.57, tex, { ds: true, transparent: true, r: 0.8 }); m.position.y = 0.3; p.group.add(m);
   return p;
 });
+// ---------- התרופה מהאוויר ----------
+registerProp('cooler', () => wrap(forge().box(0.42, 0.26, 0.28, 0, 0.13, 0, '#2f7fb8').box(0.44, 0.07, 0.3, 0, 0.295, 0, '#f4f7fa').box(0.3, 0.025, 0.03, 0, 0.36, 0, '#c9ccd1').box(0.1, 0.1, 0.01, 0, 0.14, 0.145, '#ffffff').box(0.07, 0.02, 0.012, 0, 0.14, 0.15, '#d2342a').box(0.02, 0.07, 0.012, 0, 0.14, 0.15, '#d2342a').mesh(), [0.44, 0.37, 0.3]));
+// H מסדינים על העשב: שלושה סדינים, חצי לבנים וחצי בפסים (צד אחד קצת עקום), ואבנים בפינות
+registerProp('sheet_h', () => {
+  const f = forge(), sheet = (x, z, w, l, ry, striped) => {
+    const c = Math.cos(ry), s = Math.sin(ry), n = Math.max(1, Math.round(l / 0.5));
+    for (let i = 0; i < n; i++) { const o = -l / 2 + (i + 0.5) * (l / n); f.box(w, 0.03, l / n, x + o * s, 0.05 + 0.012 * Math.sin(i * 1.7), z + o * c, striped && i % 2 ? '#3f7fbf' : '#f7f5ee', { ry }); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = a * (w / 2 - 0.12), v = b * (l / 2 - 0.12); f.box(0.24, 0.16, 0.2, x + u * c + v * s, 0.12, z - u * s + v * c, '#8d8678', { ry: a * b }); }
+  };
+  sheet(-1.7, 0, 1.2, 6.4, 0, false); sheet(1.8, 0.1, 1.2, 6.2, 0.09, true); sheet(-0.55, 0, 1.15, 1.5, Math.PI / 2, false); sheet(0.75, 0.05, 1.15, 1.4, Math.PI / 2, true);
+  return wrap(f.mesh(), [5, 0.2, 6.6], { flat: true });
+});
+// המנחת שנשאר: משטח עגול, H שחציו בפסים, ארבעה פנסים
+registerProp('hill_pad', () => {
+  const f = forge().cyl(5.4, 0.12, 0, 0.0, 0, '#6d7378', { seg: 40 }).cyl(5.0, 0.125, 0, 0.004, 0, '#4b5157', { seg: 40 });
+  for (let i = 0; i < 40; i++) { const a = (i * TAU) / 40; if (i % 2) f.box(0.5, 0.02, 0.18, Math.cos(a) * 4.7, 0.075, Math.sin(a) * 4.7, '#f2c21b', { ry: -a + Math.PI / 2 }); }
+  f.box(0.6, 0.02, 4.2, -1.2, 0.078, 0, '#f7f5ee'); for (let i = 0; i < 8; i++) f.box(0.6, 0.02, 0.53, 1.2, 0.078, -1.84 + i * 0.527, i % 2 ? '#3f7fbf' : '#f7f5ee'); f.box(1.1, 0.02, 0.6, -0.45, 0.079, 0, '#f7f5ee').box(1.1, 0.02, 0.6, 0.55, 0.079, 0, '#3f7fbf');
+  for (const [x, z] of [[4.3, 4.3], [-4.3, 4.3], [4.3, -4.3], [-4.3, -4.3]]) f.cyl(0.09, 0.34, x, 0.17, z, '#33383d').cyl(0.1, 0.09, x, 0.38, z, '#ffd76a');
+  return wrap(f.mesh(), [10.8, 0.45, 10.8]);
+});
+registerProp('clothesline', () => {
+  const f = forge(); for (const x of [-2.4, 2.4]) f.cyl(0.05, 2.0, x, 1.0, 0, '#7a5535').box(0.06, 0.06, 0.8, x, 1.95, 0, '#7a5535');
+  for (const z of [-0.3, 0.3]) f.bar([-2.4, 1.95, z], [2.4, 1.95, z], 0.008, '#e9e4d4');
+  f.box(1.7, 1.25, 0.02, -1.15, 1.32, 0.3, '#f7f5ee'); for (let i = 0; i < 6; i++) f.box(0.28, 1.25, 0.02, 0.45 + i * 0.28, 1.32, -0.3, i % 2 ? '#3f7fbf' : '#f7f5ee');
+  return wrap(f.mesh(), [4.9, 2.05, 0.8]);
+});
 export const PROPS_B = true;
