@@ -526,6 +526,7 @@ export default function create() {
     const endMission = () => { if (help) help.missionEnded(); st.objective = null; objFallback(); st.missionTarget = null; if (st.gps && st.gps.mission) setGps(null); phone.refresh(); };
     on('mission:completed', (e) => {
       endMission();
+      if (e && e.quiet) return; // הסיפור ממשיך ישר למשימה הבאה — בלי שלט באמצע (missions/flow.js, chain)
       const money = e && e.reward && (e.reward.money || (typeof e.reward === 'number' ? e.reward : 0));
       hud.showBanner({ k: 'צוות טורבו', t: 'המשימה הושלמה', s: money ? h('span', {}, 'פרס: ', h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + new Intl.NumberFormat('he-IL').format(money) })) : null, kind: 'gold', ms: 4200 });
     });

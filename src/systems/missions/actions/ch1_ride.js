@@ -78,8 +78,6 @@ export const HOOKS = {
     },
     tick(M, s, st, E, dt) {
       const p = E.pos();
-      // sayAt: שורה לפי המקום — [{ at:{x,z}, r, say }]
-      if (s.sayAt && s.type !== 'follow') for (const x of s.sayAt) if (!(st.saidAt || (st.saidAt = new Set())).has(x) && D(p, x.at) < (x.r || 50)) { st.saidAt.add(x); E.say(M, x.say); }
       if (s.stop && p.vid && p.kmh > 4 && st.tg && D(p, st.tg) <= (s.radius || 20)) return 'wait';
       const R = st.ride;
       if (!R || !p.vid) return null;
