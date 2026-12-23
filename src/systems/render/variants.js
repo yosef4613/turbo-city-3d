@@ -25,6 +25,7 @@
 // וגם renderer.compile מבחוץ (למשל home.compileNow) — הסריקה קודם, כדי שהקומפילציה תהיה של החומר הסופי.
 import * as THREE from 'three';
 import { createSceneWalk } from '../../shared/scene_walk.js';
+import { meshProxy } from '../../shared/mesh_proxy.js';
 
 const SKIP = new Set(['id', 'uuid', 'name', 'type', 'version', 'userData', 'defines', 'uniforms', 'onBeforeCompile', 'customProgramCacheKey', 'onBuild', 'onBeforeRender']);
 const DEFAULT_OBC = THREE.Material.prototype.onBeforeCompile;
@@ -49,6 +50,7 @@ export function whiteTexture() {
 export function createVariants({ shadows, renderer = null, scene = null }) {
   const byMat = new Map(); // מקורי → { first, clones: Map(key → clone) }
   const pairs = []; // [orig, clone, keys, version]
+  const pairOf = new WeakMap(); // עותק → הזוג שלו
   const watched = new WeakSet();
   const onMatDispose = (ev) => { byMat.delete(ev.target); waiting.delete(ev.target); };
   const clones = new WeakSet();
@@ -129,7 +131,8 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
       const v = m[k];
       return v === null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string' || (v && v.isTexture);
     });
-    pairs.push([m, c, keys, m.version]);
+    const pair = [m, c, keys, m.version];
+    pairs.push(pair); pairOf.set(c, pair);
     m.addEventListener('dispose', () => {
       c.dispose();
       const i = pairs.findIndex((p) => p[1] === c);
@@ -206,14 +209,24 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     if (o.material !== m) shadows.adopt(o.material);
   }
 
-  // כל פריים: ערכים פשוטים מהמקור לעותק; שינוי מבני במקור (needsUpdate) — גם בעותק
+  // ערכים פשוטים מהמקור לעותק; שינוי מבני במקור (needsUpdate) — גם בעותק
+  function syncPair(p) {
+    const m = p[0], c = p[1], keys = p[2];
+    for (let j = 0; j < keys.length; j++) { const k = keys[j]; if (c[k] !== m[k]) c[k] = m[k]; }
+    if (m.version !== p[3]) { p[3] = m.version; c.needsUpdate = true; }
+  }
+  // כל פריים (r4-stall-gc): רק מה ש-three קורא לפני ציור הרשת — רשימת הציור (visible, transparent, transmission), שני הצדדים
+  // וחומר העומק של הצל. שאר ~50 הערכים של כל זוג מסונכרנים רק כשהעותק באמת מצויר (renderBufferDirect), וזוג אחד בכל פריים, בתור
+  let turn = 0;
   function sync() {
-    for (let i = 0; i < pairs.length; i++) {
-      const p = pairs[i];
-      const m = p[0], c = p[1], keys = p[2];
-      for (let j = 0; j < keys.length; j++) { const k = keys[j]; if (c[k] !== m[k]) c[k] = m[k]; }
-      if (m.version !== p[3]) { p[3] = m.version; c.needsUpdate = true; }
+    const n = pairs.length;
+    for (let i = 0; i < n; i++) {
+      const p = pairs[i], m = p[0], c = p[1];
+      if (m.version !== p[3] || c.visible !== m.visible || c.opacity !== m.opacity || c.transparent !== m.transparent || c.side !== m.side
+        || c.alphaTest !== m.alphaTest || c.map !== m.map || c.alphaMap !== m.alphaMap || c.shadowSide !== m.shadowSide
+        || c.forceSinglePass !== m.forceSinglePass || c.transmission !== m.transmission) syncPair(p);
     }
+    if (n) { turn = (turn + 1) % n; syncPair(pairs[turn]); }
   }
 
   // ---------- הווים ----------
@@ -280,7 +293,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     for (const [mat, w] of waiting) {
       if (w.sent) continue;
       w.sent = true;
-      const p = Object.create(w.obj);
+      const p = meshProxy(w.obj);
       p.children = []; p.parent = null; p.material = mat; p.userData = {};
       holder.children.length = 0;
       holder.children.push(p);
@@ -297,6 +310,8 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
       if (sc === scene) {
         if (obj.userData.tcVariant !== mat) mat = drawPrep(obj, mat);
         if (tooFresh(obj)) return undefined;
+        const pair = pairOf.get(mat);
+        if (pair !== undefined) syncPair(pair);
         if (asyncOn && !readyToDraw(mat, obj)) return undefined;
       }
       else if (sc === null && mat && mat.isMeshDepthMaterial) {

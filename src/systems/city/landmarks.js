@@ -930,6 +930,9 @@ export function* buildLandmarksSteps(world, env) {
       for (const c of anim.cranes) {
         if (Math.abs(c.x - cx) + Math.abs(c.z - cz) > 2200) continue;
         const work = PORT.docked && PORT.dockT > 8 + c.k * 5;
+        // עומד (בלי אונייה): אותן מטריצות בכל פריים — לא כותבים אותן שוב (ולא מעלים שוב לכרטיס)
+        if (!work && c.still && PORT.cranes[c.k]) { if (c.placed && PORT.trucks && !PORT.cranes[c.k].pending) c.still = false; else continue; }
+        c.still = !work;
         const u = work ? ((PORT.dockT - 8 - c.k * 5) % 48) / 48 : 0;
         const out = smooth(0.04, 0.26, u) - smooth(0.52, 0.76, u); // 0 — מעל הרציף, 1 — מעל האונייה
         const pos = -1 + out * (c.gauge + 25.5); // ‎-1 — מעל נתיב המשאיות בין רגלי העגורן

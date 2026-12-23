@@ -159,7 +159,7 @@ const _vfs = [new THREE.Frustum(), new THREE.Frustum(), new THREE.Frustum()]; //
 // (phase), (ג) גודל הקופסה קבוע במדרגות (SIZE_Q) — וב-low הוא נגזר מטווח הדעיכה, לא מה-fov.
 const STEP_DEG = 0.1, STEP_MIN = 0.02, SIZE_Q = 16, REF = 25;
 const _p = new THREE.Vector3(), _f = new THREE.Vector3();
-const _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
+const _c = new THREE.Vector3();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
@@ -175,7 +175,6 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   let gen = 0; // מתחלף בכל build — הסריקה מחשבת מחדש את ביטי השכבות
   let ranges = []; // [near, far] במטרים לכל שכבה
   const casters = []; // מטילי הצל (נאסף בכל סריקה של הסצנה) — לבדיקה בכל ציור של המפה (tight)
-  const inst = new WeakMap(); // InstancedMesh → { ver, count, sphere } (כדור מקומי של כל המופעים)
   let shStats = { casters: 0, culled: 0 };
   let cullPending = false;
   let stagFrame = 0;
@@ -362,31 +361,53 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       if (whole && o.castShadow && o.userData.tcShadowMask) list.push(o);
   }
 
-  // הכדור החוסם בעולם (לתוך _s); false — אין מה לצייר (InstancedMesh ריק)
+  // הכדור החוסם בעולם של מטיל (o.tcSh; null — אין מה לצייר). r4-stall-gc: נשמר ומחושב שוב רק כשהמטריצה, המופעים או
+  // הגאומטריה השתנו — רוב המטילים (בניינים, עצים, רכבים חונים) עומדים, ועד עכשיו כולם חושבו בכל ציור של המפה
+  function instSphere(o, g, e) {
+    const a = o.instanceMatrix.array, n = o.count, c = g.boundingSphere.center, cx = c.x, cy = c.y, cz = c.z;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0, j = 0; i < n; i++, j += 16) {
+      const x = a[j] * cx + a[j + 4] * cy + a[j + 8] * cz + a[j + 12], y = a[j + 1] * cx + a[j + 5] * cy + a[j + 9] * cz + a[j + 13], z = a[j + 2] * cx + a[j + 6] * cy + a[j + 10] * cz + a[j + 14];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2, rg = g.boundingSphere.radius;
+    let r = 0;
+    for (let i = 0, j = 0; i < n; i++, j += 16) {
+      const x = a[j] * cx + a[j + 4] * cy + a[j + 8] * cz + a[j + 12] - mx, y = a[j + 1] * cx + a[j + 5] * cy + a[j + 9] * cz + a[j + 13] - my, z = a[j + 2] * cx + a[j + 6] * cy + a[j + 10] * cz + a[j + 14] - mz;
+      const s = Math.max(a[j] * a[j] + a[j + 1] * a[j + 1] + a[j + 2] * a[j + 2], a[j + 4] * a[j + 4] + a[j + 5] * a[j + 5] + a[j + 6] * a[j + 6], a[j + 8] * a[j + 8] + a[j + 9] * a[j + 9] + a[j + 10] * a[j + 10]);
+      const d = Math.sqrt(x * x + y * y + z * z) + rg * Math.sqrt(s);
+      if (d > r) r = d;
+    }
+    e.lx = mx; e.ly = my; e.lz = mz; e.lr = r;
+  }
   function worldSphere(o) {
     const g = o.geometry;
-    if (!g) return false;
+    if (!g) return null;
     if (!g.boundingSphere) g.computeBoundingSphere();
-    if (o.isInstancedMesh) {
-      if (o.count === 0) return false;
-      let e = inst.get(o);
-      const ver = o.instanceMatrix.version;
-      if (!e) { e = { ver: -1, count: -1, sphere: new THREE.Sphere() }; inst.set(o, e); }
-      if (e.ver !== ver || e.count !== o.count) {
-        e.ver = ver; e.count = o.count;
-        const sp = e.sphere; sp.makeEmpty();
-        for (let i = 0; i < o.count; i++) {
-          o.getMatrixAt(i, _m);
-          _s.copy(g.boundingSphere).applyMatrix4(_m);
-          sp.union(_s);
-        }
-      }
-      _s.copy(e.sphere);
-    } else _s.copy(g.boundingSphere);
-    _s.applyMatrix4(o.matrixWorld);
-    // תנועה מאז הציור הקודם (matrixWorld של הפריים הקודם), שלד (הכדור של תנוחת הבסיס)
-    _s.radius = (o.isSkinnedMesh ? _s.radius * 1.5 : _s.radius) + 2;
-    return true;
+    const isI = o.isInstancedMesh === true;
+    if (isI && o.count === 0) return null;
+    const bs = g.boundingSphere, m = o.matrixWorld.elements;
+    let e = o.tcSh;
+    if (e === undefined) e = o.tcSh = { m: new Float64Array(12).fill(NaN), g: null, bs: null, br: 0, ver: -1, count: -1, lx: 0, ly: 0, lz: 0, lr: 0, x: 0, y: 0, z: 0, r: 0 };
+    let ch = false;
+    if (e.g !== g || e.bs !== bs || e.br !== bs.radius) { e.g = g; e.bs = bs; e.br = bs.radius; e.ver = -1; ch = true; }
+    if (isI) {
+      const v = o.instanceMatrix.version;
+      if (e.ver !== v || e.count !== o.count) { e.ver = v; e.count = o.count; instSphere(o, g, e); ch = true; }
+    } else if (ch) { e.lx = bs.center.x; e.ly = bs.center.y; e.lz = bs.center.z; e.lr = bs.radius; }
+    const w = e.m;
+    if (ch || w[9] !== m[12] || w[10] !== m[13] || w[11] !== m[14] || w[0] !== m[0] || w[1] !== m[1] || w[2] !== m[2] || w[3] !== m[4] || w[4] !== m[5] || w[5] !== m[6] || w[6] !== m[8] || w[7] !== m[9] || w[8] !== m[10]) {
+      w[0] = m[0]; w[1] = m[1]; w[2] = m[2]; w[3] = m[4]; w[4] = m[5]; w[5] = m[6]; w[6] = m[8]; w[7] = m[9]; w[8] = m[10]; w[9] = m[12]; w[10] = m[13]; w[11] = m[14];
+      e.x = m[0] * e.lx + m[4] * e.ly + m[8] * e.lz + m[12];
+      e.y = m[1] * e.lx + m[5] * e.ly + m[9] * e.lz + m[13];
+      e.z = m[2] * e.lx + m[6] * e.ly + m[10] * e.lz + m[14];
+      const r = e.lr * Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
+      // תנועה מאז הציור הקודם (matrixWorld של הפריים הקודם), שלד (הכדור של תנוחת הבסיס)
+      e.r = (o.isSkinnedMesh ? r * 1.5 : r) + 2;
+    }
+    return e;
   }
 
   // מי מטיל צל לתוך מה שרואים (tight): הכדור, נמתח לאורך קרן האור עד הקרקע, מול חרוט הראייה עד סוף השכבה
@@ -404,18 +425,19 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     }
     const sinE = Math.max(0.05, -dir.y);
     const yLow = camera.position.y - TIGHT.below;
-    const ddx = dir.x, ddy = dir.y, ddz = dir.z;
+    const ddx = dir.x, ddy = dir.y, ddz = dir.z, cpx = camera.position.x, cpy = camera.position.y, cpz = camera.position.z;
     let culled = 0;
     for (let k = 0; k < casters.length; k++) {
       const o = casters[k];
       if (o.visible === false) { culled++; continue; } // לא מצויר בשום מעבר
       // r4-fast2x: השטח לא מטיל צל כשהשמש גבוהה מהשיפוע שלו (~40°); הנהג — בתוך צל הרכב
-      if ((sinE > 0.66 && /^terrain/.test(o.name)) || (out.driving && o.name === 'yosef')) { culled++; o.layers.mask &= ~CASCADE_BITS; continue; }
+      if ((sinE > 0.66 && o.name.startsWith('terrain')) || (out.driving && o.name === 'yosef')) { culled++; o.layers.mask &= ~CASCADE_BITS; continue; }
       const allowed = o.userData.tcShadowMask | 0;
       let on = 0;
       const near = o.userData.tcShadowNear;
-      if (allowed && worldSphere(o) && !(near && camera.position.distanceToSquared(_s.center) > near * near)) {
-        const c = _s.center, r = _s.radius;
+      const c = allowed ? worldSphere(o) : null;
+      if (c !== null && !(near && (cpx - c.x) * (cpx - c.x) + (cpy - c.y) * (cpy - c.y) + (cpz - c.z) * (cpz - c.z) > near * near)) {
+        const r = c.r;
         const L = Math.min(LIGHT_FAR, Math.max(0, c.y + r - yLow) / sinE);
         for (let ci = 0; ci < nC; ci++) {
           const bit = 1 << (CASCADE_LAYER + ci);
@@ -424,9 +446,8 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
           let inside = true;
           for (let i = 0; i < 6; i++) {
             const n = P[i].normal;
-            const da = n.dot(c) + P[i].constant;
-            const db = da + L * (n.x * ddx + n.y * ddy + n.z * ddz);
-            if (da < -r && db < -r) { inside = false; break; }
+            const da = n.x * c.x + n.y * c.y + n.z * c.z + P[i].constant;
+            if (da < -r && da + L * (n.x * ddx + n.y * ddy + n.z * ddz) < -r) { inside = false; break; }
           }
           if (inside) on |= bit;
         }

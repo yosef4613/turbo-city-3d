@@ -477,6 +477,8 @@ export default function create() {
     // ---- r6-cpu: גרסאות בלי הקצאה (מעבר לחוזה; גם בגיבוי). הקורא מחזיק אובייקט out ומשתמש בו שוב ושוב ----
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
     getInto(id, out) { const v = list.get(id); return v && out ? pubInto(v, out) : null; },
+    // floating(vid) → באוויר או במים (צל המגע שואל בכל פריים על כל רכב קרוב — בלי למלא את כל הטלמטריה)
+    floating(id) { const v = list.get(id); return !!v && (!!v.air || !!v.inWater); },
     telemetryInto(id, out) { const v = list.get(id); return v && out ? telInto(v, out) : null; },
     list: () => [...list.values()].map(pub),
     // listInto(arr) → arr — כמו list, לתוך מערך של הקורא: הרשומות שבו נשמרות ומתעדכנות (בלי הקצאה בקריאות הבאות)

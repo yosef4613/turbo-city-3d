@@ -13,7 +13,7 @@
 // wallPairs / cellsOf — חישוב טהור שרץ ב-Worker של אריזת האריחים (tiles.js). בלי הקצאות בפריים. ‏?occl=0 — כבוי.
 import { makeWedge, viewWedge } from '../../shared/view_wedge.js';
 
-const K = 320; // עמודות (קנבס 1024 — ‎~3.2 פיקסלים)
+const K = 192; // עמודות (קנבס 1024 — ‎~5.3 פיקסלים). r4-stall-gc: קודם 320; עמודה חלקית אף פעם לא נחשבת, ולכן גס יותר = שמרני יותר
 const LAYERS = [8, 12, 18, 27, 40, 55, 75, 100, 130, 170, 220, 310], NL = LAYERS.length;
 const REACH = 290, MOVE = 12; // קירות עד כאן; הרשימה הקרובה נבנית מחדש כל MOVE מ'
 const MINW = 0.03; // קיר צר מזה (יחסית למרחק, ~8 עמודות) לא נבדק. r5-cpu: עם 290 מ' ו-0.03 מוסתרים אותם אריחים (84.4 במקום 84.8) בשליש מהזמן
@@ -51,10 +51,30 @@ export function cellsOf(g, a, b) {
 }
 
 // קבוצת תאים לבדיקה: התאים, התיבה של כולם (רוב האריחים נפסלים בה — מחוץ לטריז), והתא שנראה בפעם הקודמת (נבדק ראשון)
-export function cellSet(c) {
+// g — גושים של 150 מ' (תיבה + טווח התאים שלה): גוש מוסתר = כל התאים שבו מוסתרים, בבדיקה אחת
+const BLOCK = 150;
+export function cellSet(src) {
+  const by = new Map();
+  for (let i = 0; i < src.length; i += 5) {
+    const k = Math.floor((src[i] + src[i + 1]) / 2 / BLOCK) * 4096 + Math.floor((src[i + 2] + src[i + 3]) / 2 / BLOCK), l = by.get(k);
+    if (l) l.push(i); else by.set(k, [i]); // (המקור מהגבוה לנמוך — גם הגושים, וגם התאים בכל גוש)
+  }
+  const c = new Float32Array(src.length), g = new Float32Array(by.size * 7);
+  let n = 0, m = 0;
+  for (const l of by.values()) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y = -Infinity;
+    g[m + 5] = n;
+    for (const i of l) {
+      for (let j = 0; j < 5; j++) c[n + j] = src[i + j];
+      x0 = Math.min(x0, c[n]); x1 = Math.max(x1, c[n + 1]); z0 = Math.min(z0, c[n + 2]); z1 = Math.max(z1, c[n + 3]); y = Math.max(y, c[n + 4]);
+      n += 5;
+    }
+    g[m] = x0; g[m + 1] = x1; g[m + 2] = z0; g[m + 3] = z1; g[m + 4] = y; g[m + 6] = n;
+    m += 7;
+  }
   const b = [Infinity, -Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < c.length; i += 5) { b[0] = Math.min(b[0], c[i]); b[1] = Math.max(b[1], c[i + 1]); b[2] = Math.min(b[2], c[i + 2]); b[3] = Math.max(b[3], c[i + 3]); b[4] = Math.max(b[4], c[i + 4]); }
-  return { c, b: Float32Array.from(b), last: 0 };
+  return { c, g, b: Float32Array.from(b), last: 0, vis: true };
 }
 
 // הקירות האנכיים של Geo (המרובעים של wall() / box()): מפה מנקודת ההתחלה → [{ax, az, bx, bz, nx, nz, iv: [[y0, y1], ...]}]
@@ -120,7 +140,7 @@ export function createOcclusion({ H }) {
   let near = null, nNear = 0, NW = null; // NW — הקירות הקרובים ברצף: [ax, az, bx, bz, nx, nz, top] (r5-cpu: קודם גישה מפוזרת לזיכרון קר)
   const E = new Float32Array(K * NL), V = makeWedge();
   const C = new Float64Array(8); // px, py, pz, fx, fz, U, scale, פעיל
-  const at = { x: 1e9, z: 0 };
+  const at = { x: 1e9, z: 0 }, cam0 = new Float64Array(10).fill(NaN);
   const st = { walls: 0, near: 0, front: 0 };
 
   // הקירות של אריח (wallPairs — מחושב ב-Worker של אריזת האריחים, tiles.js)
@@ -191,7 +211,7 @@ export function createOcclusion({ H }) {
     });
     // השכן: סוף של קיר = התחלה של הבא באותה טבעת (שניים בלבד בנקודה; יותר — לא יודעים מי, בלי שכן)
     for (const l of ends.values()) if (l.length === 2 && l[0][1] !== l[1][1]) for (const [p, q] of [[l[0], l[1]], [l[1], l[0]]]) (p[1] ? nbB : nbA)[p[0]] = q[0];
-    S = []; st.walls = nW;
+    S = []; st.walls = nW; cam0.fill(NaN);
   }
 
   function gather(px, py, pz) {
@@ -212,6 +232,10 @@ export function createOcclusion({ H }) {
 
   // בונה את האופק לפריים; false — לא פעיל (מבט תלול / מצלמה גבוהה מכול) — הכול נראה
   function begin(camera) {
+    // המצלמה לא זזה ולא הסתובבה מאז הפריים הקודם — האופק אותו אופק
+    const me = camera.matrixWorld.elements, pe = camera.projectionMatrix.elements;
+    if (cam0[0] === me[12] && cam0[1] === me[13] && cam0[2] === me[14] && cam0[3] === me[8] && cam0[4] === me[9] && cam0[5] === me[10] && cam0[6] === me[0] && cam0[7] === me[5] && cam0[8] === pe[0] && cam0[9] === pe[5]) return C[7] === 1;
+    cam0[0] = me[12]; cam0[1] = me[13]; cam0[2] = me[14]; cam0[3] = me[8]; cam0[4] = me[9]; cam0[5] = me[10]; cam0[6] = me[0]; cam0[7] = me[5]; cam0[8] = pe[0]; cam0[9] = pe[5];
     C[7] = 0;
     if (!nW || !viewWedge(camera, V) || V.half > 1.25) return false;
     const m = camera.matrixWorld.elements, px = m[12], py = m[13], pz = m[14];
@@ -279,15 +303,26 @@ export function createOcclusion({ H }) {
   function hidden(set) {
     if (!C[7] || !set) return false;
     const c = set.c, b = set.b, l = set.last;
-    if (l < c.length && seen(c[l], c[l + 1], c[l + 2], c[l + 3], c[l + 4])) return false;
+    if (set.vis && l < c.length && seen(c[l], c[l + 1], c[l + 2], c[l + 3], c[l + 4])) return false;
+    set.vis = false;
     if (!seen(b[0], b[1], b[2], b[3], b[4])) return true;
-    for (let i = 0; i < c.length; i += 5) if (seen(c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4])) { set.last = i; return false; }
+    const g = set.g;
+    for (let j = 0; j < g.length; j += 7) {
+      const e = g[j + 6];
+      if (e - g[j + 5] > 5 && !seen(g[j], g[j + 1], g[j + 2], g[j + 3], g[j + 4])) continue;
+      for (let i = g[j + 5]; i < e; i += 5) if (seen(c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4])) { set.last = i; set.vis = true; return false; }
+    }
     return true;
   }
   function seen(x0, x1, z0, z1, y) {
     const px = C[0], pz = C[2], fx = C[3], fz = C[4];
     x0 -= px; x1 -= px; z0 -= pz; z1 -= pz;
     const U = C[5], sc = C[6];
+    {
+      // רוב התיבות מחוץ לטריז: פסילה מהמרכז ומחצי הרוחב, לפני החישוב של ארבע הפינות
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, R = (x1 - x0 + z1 - z0) / 2, f = mx * fx + mz * fz, s = Math.abs(mz * fx - mx * fz);
+      if (f + R < 0 || s - f * U > R * (1 + U)) return false;
+    }
     let fmin = Infinity, fmax = -Infinity, umin = Infinity, umax = -Infinity, nr = 0, nl = 0;
     for (let j = 0; j < 4; j++) {
       const x = j & 1 ? x1 : x0, z = j & 2 ? z1 : z0, f = x * fx + z * fz, s = z * fx - x * fz;

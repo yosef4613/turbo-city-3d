@@ -12,6 +12,7 @@
 // KHR_parallel_shader_compile (אם יש) — compileAsync: הקומפילציה ברקע, מוגבלת בזמן.
 import * as THREE from 'three';
 import { breathe } from '../../shared/slice.js';
+import { meshProxy } from '../../shared/mesh_proxy.js';
 
 const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 
@@ -52,7 +53,7 @@ function depthProxies(scene, skip) {
       dm.displacementMap = m.displacementMap;
       dm.displacementScale = m.displacementScale;
       dm.displacementBias = m.displacementBias;
-      const p = Object.create(o);
+      const p = meshProxy(o);
       p.material = dm;
       p.children = [];
       p.parent = null;
@@ -110,12 +111,10 @@ export function warmDraw({ renderer, scene, camera, post }) {
   root.userData.tcProxy = true;
   root.matrixAutoUpdate = false;
   for (const { o, m } of best.values()) {
-    const p = Object.create(o);
+    const p = meshProxy(o);
     p.material = m; p.children = []; p.parent = root; p.visible = true; p.frustumCulled = false; p.castShadow = false;
     p.layers = new THREE.Layers(); p.layers.mask = camera.layers.mask;
     p.updateMatrixWorld = noop; p.onBeforeRender = noop; p.onAfterRender = noop;
-    // (three מגדיר אותן בלי writable — השמה רגילה על הבובה זורקת, והציור כולו נכשל)
-    Object.defineProperties(p, { modelViewMatrix: { value: new THREE.Matrix4() }, normalMatrix: { value: new THREE.Matrix3() } });
     if (o.isInstancedMesh && !o.count && o.instanceMatrix && o.instanceMatrix.count) p.count = 1;
     root.children.push(p);
   }
@@ -146,7 +145,7 @@ export function drawables(obj) {
   root.userData.tcProxy = true;
   obj.traverse((o) => {
     if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
-    const p = Object.create(o);
+    const p = meshProxy(o);
     p.children = []; p.parent = null;
     root.children.push(p);
   });

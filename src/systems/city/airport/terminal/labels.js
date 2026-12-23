@@ -10,9 +10,17 @@ import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf }
 import { textureSteps } from '../../../../core/interior_loader.js';
 
 export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// הגודל שנמצא נשמר: הלוח החי מצייר שוב ושוב את אותן מחרוזות, ו-measureText עולה זמן. כשגופן מגיע — המדידות מתבטלות
+const FITS = new Map();
+if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => FITS.clear());
 export function fit(g, str, maxW, size, weight) {
-  let s = size;
-  do { g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(str).width <= maxW) break; s -= 2; } while (s > 8);
+  const key = `${weight}|${size}|${maxW}|${str}`;
+  let f = FITS.get(key);
+  if (f) { g.font = `${weight} ${f[0]}px ${FONT}`; return f[1]; }
+  let s = size, used;
+  do { used = s; g.font = `${weight} ${s}px ${FONT}`; if (g.measureText(str).width <= maxW) break; s -= 2; } while (s > 8);
+  if (FITS.size > 4000) FITS.clear();
+  FITS.set(key, [used, s]);
   return s;
 }
 export function text(g, str, x, y, maxW, size, color, align = 'right', weight = 700) {
@@ -180,7 +188,7 @@ export function* labelSteps(P) {
 // board: 1024×512 (המראות מימין, נחיתות משמאל; 5 עמודות מימין לשמאל: שעה, טיסה, יעד, שער, מצב — כמו הלוח הישן)
 // gscreen-N: 8 מסכים של 256×128 (הטיסה הבאה מהשער)
 // r4-stall-drive: הלוח צויר כולו ועלה כולו לכרטיס (1024×1024) בכל דקת משחק — פעם בשנייה כל עוד קרובים לשדה, 10 מ"ש ויותר
-// בכל פעם. עכשיו כל תא (המראות, נחיתות, השעון, מסך של שער) מצויר רק כשהתוכן שלו השתנה, תא אחד לפריים, ועולה לבד
+// בכל פעם. עכשיו כל תא (המראות, נחיתות, השעון, מסך של שער) מצויר רק כשהתוכן שלו השתנה, תא אחד לפריים (בלוח — כל שורה תא), ועולה לבד
 // ברצועות (tex_patch.js). getRenderer — בלעדיו העלאה מלאה כמו קודם · screens: false — בלי מסכי השערים (הלוח שבחוץ) ·
 // sync — הכול באותה קריאה (בדיקות). update נקרא בכל פריים.
 export function createBoard(P, flights, { getRenderer = null, screens = true, sync = false } = {}) {
@@ -192,26 +200,27 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
   const RECT = { board: [0, 0, 1024, 512] };
   P.gates.forEach((gt, i) => { RECT['gscreen-' + gt.gate] = [(i % 4) * 256, 528 + Math.floor(i / 4) * 136, 256, 128]; });
   let lastMin = -1;
-  function side(rows, x0, w, title, en) {
-    const y0 = 0;
-    g.fillStyle = '#1c2a3a'; g.fillRect(x0, y0, w, 64);
-    text(g, title, x0 + w - 18, y0 + 33, 220, 40, '#ffffff');
-    text(g, en, x0 + 18, y0 + 33, 200, 24, '#9fb7cc', 'left', 600);
-    const cols = { time: x0 + w - 14, flight: x0 + w - 104, city: x0 + w - 214, gate: x0 + 120, st: x0 + 12 };
-    for (const [s, cx, al] of [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], [title === 'המראות' ? 'יעד' : 'מוצא', cols.city, 'right'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']]) text(g, s, cx, y0 + 84, 100, 18, '#7d8a96', al, 600);
-    const rh = 50;
-    rows.forEach((r, k) => {
-      const ry = y0 + 100 + k * rh;
-      if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x0, ry, w, rh); }
-      const f = r.f, st = STATUS[r.st];
-      const amber = '#ffc34d';
-      text(g, hhmm(f.t), cols.time, ry + rh / 2, 80, 26, f.late ? '#8a96a3' : amber, 'right', 700);
-      if (f.late) text(g, hhmm(f.t + f.late), cols.time - 2, ry + rh - 8, 80, 14, '#ff7a5c', 'right', 700);
-      text(g, `${f.code} ${f.num}`, cols.flight, ry + rh / 2, 100, 24, amber, 'right', 600);
-      text(g, f.city, cols.city, ry + rh / 2, cols.city - cols.gate - 40, 26, '#f3f7fa', 'right', 600);
-      text(g, String(f.gate), cols.gate, ry + rh / 2, 40, 28, '#F2C230', 'center', 800);
-      text(g, st.he, cols.st, ry + rh / 2, 92, 20, st.c, 'left', 700);
-    });
+  // עמודות (מימין לשמאל): שעה, טיסה, יעד, שער, מצב
+  const colsOf = (x0, w) => ({ time: x0 + w - 14, flight: x0 + w - 104, city: x0 + w - 214, gate: x0 + 120, st: x0 + 12 });
+  function head(x0, w, title, en) {
+    g.fillStyle = '#1c2a3a'; g.fillRect(x0, 0, w, 64);
+    text(g, title, x0 + w - 18, 33, 220, 40, '#ffffff');
+    text(g, en, x0 + 18, 33, 200, 24, '#9fb7cc', 'left', 600);
+    const cols = colsOf(x0, w);
+    for (const [s, cx, al] of [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], [title === 'המראות' ? 'יעד' : 'מוצא', cols.city, 'right'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']]) text(g, s, cx, 84, 100, 18, '#7d8a96', al, 600);
+  }
+  const RH = 50, ROWS = 8, rowY = (k) => 100 + k * RH;
+  function row(r, k, x0, w) {
+    const cols = colsOf(x0, w), ry = rowY(k);
+    if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x0, ry, w, RH); }
+    const f = r.f, st = STATUS[r.st];
+    const amber = '#ffc34d';
+    text(g, hhmm(f.t), cols.time, ry + RH / 2, 80, 26, f.late ? '#8a96a3' : amber, 'right', 700);
+    if (f.late) text(g, hhmm(f.t + f.late), cols.time - 2, ry + RH - 8, 80, 14, '#ff7a5c', 'right', 700);
+    text(g, `${f.code} ${f.num}`, cols.flight, ry + RH / 2, 100, 24, amber, 'right', 600);
+    text(g, f.city, cols.city, ry + RH / 2, cols.city - cols.gate - 40, 26, '#f3f7fa', 'right', 600);
+    text(g, String(f.gate), cols.gate, ry + RH / 2, 40, 28, '#F2C230', 'center', 800);
+    text(g, st.he, cols.st, ry + RH / 2, 92, 20, st.c, 'left', 700);
   }
   const patcher = getRenderer ? createPatcher(tex, getRenderer) : null;
   const rowsKey = (L) => L.map((r) => `${r.f.code}${r.f.num},${r.f.t},${r.f.late},${r.f.gate},${r.st}`).join('|');
@@ -220,11 +229,12 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
     g.fillStyle = '#0f151c'; g.fillRect(412, 486, 200, 26);
     text(g, hhmm(now), 512, 499, 180, 22, '#ffffff', 'center', 700);
   }
-  function paintSide(x0, w, rows, now, title, en) {
-    g.fillStyle = '#0b0d10'; g.fillRect(x0, 0, w, 512);
-    side(rows, x0, w, title, en);
-    g.fillStyle = '#2a3440'; g.fillRect(508, 0, 4, 512);
-    paintClock(now);
+  const divider = () => { g.fillStyle = '#2a3440'; g.fillRect(508, 0, 4, 512); };
+  // שורה אחת של צד (שורה ריקה — רק רקע); השעון יושב על השורה האחרונה ומצויר שוב מעליה
+  function paintRow(r, k, x0, w, now) {
+    g.fillStyle = '#0b0d10'; g.fillRect(x0, rowY(k), w, RH);
+    if (r) row(r, k, x0, w);
+    if (k === ROWS - 1) { divider(); paintClock(now); }
   }
   function paintScreen(gt, r) {
       const [x, y, w, h] = RECT['gscreen-' + gt.gate];
@@ -238,12 +248,14 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
         text(g, st.he, x + w - 60, y + 102, w - 70, 22, st.c, 'right', 700);
       } else text(g, 'אין טיסה כרגע', x + w - 60, y + h / 2, w - 70, 22, '#9aa3ad');
   }
-  // התאים: key(now) — מה שמוצג; משתנה → paint(now) והעלאה של rect
-  const cells = [
-    { rect: [512, 0, 512, 512], key: (now) => rowsKey(boardRows(flights, now, 'dep', 8)), paint: (now) => paintSide(512, 512, boardRows(flights, now, 'dep', 8), now, 'המראות', 'DEPARTURES') },
-    { rect: [0, 0, 512, 512], key: (now) => rowsKey(boardRows(flights, now, 'arr', 8)), paint: (now) => paintSide(0, 508, boardRows(flights, now, 'arr', 8), now, 'נחיתות', 'ARRIVALS') },
-    { rect: [412, 486, 200, 26], key: (now) => hhmm(now), paint: paintClock },
-  ];
+  // התאים: key(now) — מה שמוצג; משתנה → paint(now) והעלאה של rect. כל שורה בלוח — תא לעצמה (צד שלם עלה 35 מ"ש בפריים)
+  let memoMin = -1; const memo = {};
+  const list = (now, kind) => { if (memoMin !== now) { memoMin = now; memo.dep = memo.arr = null; } return memo[kind] || (memo[kind] = boardRows(flights, now, kind, ROWS)); };
+  const cells = [];
+  const SIDES = [['dep', 512, 512, 'המראות', 'DEPARTURES'], ['arr', 0, 508, 'נחיתות', 'ARRIVALS']]; // הצד השמאלי צר ב-4 (הקו המפריד)
+  for (const [, x0, w, title, en] of SIDES) cells.push({ rect: [x0, 0, 512, 512], key: () => 'h', paint: (now) => { g.fillStyle = '#0b0d10'; g.fillRect(x0, 0, w, 512); head(x0, w, title, en); divider(); paintClock(now); } });
+  for (const [kind, x0, w] of SIDES) for (let k = 0; k < ROWS; k++) cells.push({ rect: [x0, rowY(k), 512, RH], key: (now) => { const r = list(now, kind)[k]; return r ? rowsKey([r]) : ''; }, paint: (now) => paintRow(list(now, kind)[k], k, x0, w, now) });
+  cells.push({ rect: [412, 486, 200, 26], key: (now) => hhmm(now), paint: paintClock });
   if (screens) for (const gt of P.gates) cells.push({ rect: RECT['gscreen-' + gt.gate], key: (now) => rowsKey(boardRows(flights, now, 'dep', 1, gt.gate)), paint: (now) => paintScreen(gt, boardRows(flights, now, 'dep', 1, gt.gate)[0]) });
   g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
   // בצעדים: כל yield — תא שצויר או רצועה שעלתה. אם הטקסטורה עוד לא בכרטיס — העלאה מלאה (הראשונה)
