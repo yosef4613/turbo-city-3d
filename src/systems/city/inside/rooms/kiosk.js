@@ -1,7 +1,7 @@
 // קיוסק: חדר אחד, שני מראות לגמרי שונים לפי המותג (o.brand).
 //   lakek  — "קיוסק האגם": סככת קרשים בטורקיז ליד המים: מקרר שתייה, מכונת גלידה, כובעי שמש, מחצלות, מצופים וגלגלי ים.
 //   stationk — "קיוסק התחנה": שיש שחמט ואריחים כחולים, לוח רכבות, שעון תחנה גדול, קיר עיתונים, אשנב כרטיסים, תאי מזוודות וקפה לדרך.
-// o.level (0/1/2) — רמת השדרוג: רצפה, תאורה, שלט מואר, עוד מדפים, ובסוף עמדה חדשה.
+// o.level (0/1/2): כאן רק מה שמיוחד לקיוסק (רצפה, שלט וגל ניאון, עוד גלגלי ים, מכונות כרטיסים, ברד, רכבת על המדף); ההגדלה, פס האור והוויטרינה — upgrade.js. הכול לפי K.D.
 import { single, singles } from '../goods.js';
 import { text } from '../labels.js';
 import { shade } from '../geom.js';
@@ -9,7 +9,7 @@ import { awning, face, strip } from './food_parts.js';
 
 // ---------- עזרים (משותפים גם ל-supermarket.js ול-lakecafe.js) ----------
 /** רמת השדרוג 0..2 */
-export const levelOf = (o) => Math.max(0, Math.min(2, Math.floor((o.level != null ? o.level : globalThis.__BIZLV) || 0)));
+export const levelOf = (o) => Math.max(0, Math.min(2, Math.floor(o.level || 0)));
 /** חלק מתא באטלס השלטים: f = [שמאל, למעלה, ימין, למטה] ב-0..1 */
 export function part(K, name, f, x, y, z, w, h, e = 0.5) {
   const uv = K.labels.uv(name); if (!uv) return; const [a, b, c, d] = uv;
@@ -31,7 +31,7 @@ export function cups(K, x, y, z, n = 4, c = '#f7f1e2', band = '#8a5a30') { const
 /** מעטפת לפי המותג, סנטימטר לפני המעטפת המשותפת (shell.js): רצפה, קירות, תקרה והקיר שמעל החזית */
 export function dress(K, o) {
   const w = K.W / 2, D = K.D, H = K.H, e = 0.014, lh = o.low ? o.low.h : 0;
-  if (o.floor) K.floor(-w, 0, w, D, o.floor[0], o.floor[1], o.floor[2] || 0, H, 0.004);
+  if (o.floor) K.floor(-w, 0, w, D, o.floor[0], o.floor[1], o.floor[2] || 0, H, 0.002);
   if (o.ceil) K.ceil(-w, 0, w, D, H - 0.012, o.ceil, o.ceilK == null ? K.S.plaster : o.ceilK);
   for (const [ax, az, bx, bz, back] of [[-w + e, D, -w + e, 0], [w, D - e, -w, D - e, 1], [w - e, 0, w - e, D]]) {
     if (o.low) K.wall(ax, az, bx, bz, 0, lh, o.low.c, o.low.k);
@@ -63,7 +63,7 @@ function lake(K, o, lv) {
   });
   { const y0 = 1.2, vh = 1.72; for (const q of ['left', 'right']) K[q](D / 2, () => { for (let i = 0; i < 2; i++) K.sign('lk_view', -D / 4 + i * D / 2, y0, 0.035, D / 2, vh, 0.3); geo.box(-D / 2, y0 + vh, -0.02, D / 2, y0 + vh + 0.07, 0.05, cream, S.gloss); }); }
   // ---- הביתן: דלפק קרשים, סוכך פסים ושלט
-  const cz = D - 2.45;
+  const cz = D - 2.45, k = cz - 5.55; // k — בכמה החדר גדל
   K.at(0.3, cz, 0, () => {
     K.counter(2.9, { d: 0.75, c: teal, k: S.slats, top: '#e3bd84', topK: S.wood, till: 0.35, wx: 0.15, led: lv ? '#8ffff0' : '#ffd98a' });
     geo.box(-1.45, 0.86, -0.4, 1.45, 0.98, -0.375, cream, S.gloss, { skip: 'k' }); geo.box(-1.45, 0.1, -0.4, 1.45, 0.2, -0.375, cream, S.gloss, { skip: 'k' });
@@ -91,9 +91,9 @@ function lake(K, o, lv) {
   strip(K, 0, D - 0.75, 1.5, 0.85, [1, 0.94, 0.8], 5.4, 0); strip(K, 0, cz - 0.75, 1.5, 0.75, [1, 0.92, 0.74], 5.2, 0);
 
   // ---- מקררי השתייה (מימין לנכנס)
-  K.left(2.95, () => K.fridge(2.75, ['bottles', 'juice', 'cans'], { h: 2.02, n: 5, head: '#0f7f9c', sign: 'lk_cold' }));
+  { const L = 2.75 + k * 0.3; K.left(1.57 + L / 2, () => K.fridge(L, ['bottles', 'juice', 'cans'], { h: 2.02, n: 5, head: '#0f7f9c', sign: 'lk_cold' })); }
   // ---- קיר הציוד לאגם (משמאל): כובעים, פנסי ראש ופיתיונות, מחצלות, גלגלי ים
-  K.right(3.2, () => {
+  K.right(3.2 + k * 0.35, () => {
     const L = 3.3; geo.box(-L / 2, 0.2, -0.05, L / 2, 2.62, 0, '#f2d9a6', S.slats, { aoB: 0.85 }); K.sign('lk_gear', 0, 2.68, -0.06, 2.4, 0.46, [0.5, 0.75, 1][lv]);
     for (const [y, x0, x1] of [[2.02, -L / 2, 0.42], [1.5, -L / 2, 0.42], [1.02, -L / 2, 0.42]]) { geo.box(x0, y - 0.035, -0.34, x1, y, 0, wood, S.wood); geo.box(x0, y - 0.06, -0.35, x1, y - 0.01, -0.34, red, S.gloss, { skip: 'k' }); if (lv) K.led(x0 + 0.05, y - 0.075, -0.3, x1 - 0.05, '#fff0c0', 0.9); }
     singles(K, 'hat', -L / 2 + 0.05, 0.38, 2.02, -0.2, 1.3); singles(K, 'hat', -L / 2 + 0.05, 0.38, 1.5, -0.2, 1.3, { gap: 0.05 }); singles(K, 'headlamp', -L / 2 + 0.05, -0.36, 1.02, -0.22, 1.05); K.row('lures', -0.34, 0.38, 1.02, -0.24, { sc: 0.95 });
@@ -118,24 +118,24 @@ function lake(K, o, lv) {
   });
   // ---- מצופים על חבל לאורך הקיר, משוטים מוצלבים, וגביע ענק ליד הדלפק
   { const B = (t) => [-w + 0.2, 2.86 - 0.34 * 4 * t * (1 - t), 0.4 + 4.9 * t]; for (let i = 0; i < 10; i++) { geo.rod(B(i / 10), B((i + 1) / 10), 0.014, '#e8d6a8', S.fabric, { seg: 3 }); const p = B((i + 0.5) / 10); geo.ball(p[0], p[1], p[2], 0.105, i % 2 ? '#ffffff' : '#ef5a2e', S.gloss, { seg: 7, rings: 4 }); } }
-  K.left(5.0, () => { for (const s of [-1, 1]) { geo.rod([s * 0.42, 0.75, -0.08], [-s * 0.3, 2.35, -0.08], 0.024, wood, S.wood, { seg: 5 }); geo.box(s * 0.42 - 0.09, 0.42, -0.11, s * 0.42 + 0.09, 0.9, -0.06, s > 0 ? red : teal, S.gloss); } ringV(K, 0.06, 1.62, -0.13, 0.27, 0.075, red, cream, { step: 3 }); });
+  K.left(cz - 0.55, () => { for (const s of [-1, 1]) { geo.rod([s * 0.42, 0.75, -0.08], [-s * 0.3, 2.35, -0.08], 0.024, wood, S.wood, { seg: 5 }); geo.box(s * 0.42 - 0.09, 0.42, -0.11, s * 0.42 + 0.09, 0.9, -0.06, s > 0 ? red : teal, S.gloss); } ringV(K, 0.06, 1.62, -0.13, 0.27, 0.075, red, cream, { step: 3 }); });
   K.at(-2.85, cz - 0.95, 0, () => { geo.cyl(0, 0, 0, 0.27, 0.09, deep, S.gloss, { seg: 10 }); geo.cyl(0, 0.09, 0, 0.05, 0.85, '#dfa256', S.fabric, { seg: 11, r2: 0.29, aoB: 0.8 }); geo.cyl(0, 0.92, 0, 0.31, 0.07, '#c98540', S.fabric, { seg: 11 }); geo.ball(-0.12, 1.1, 0, 0.21, '#ff9db6', S.gloss, { seg: 9, rings: 6 }); geo.ball(0.13, 1.1, 0.02, 0.21, '#8a5636', S.gloss, { seg: 9, rings: 6 }); geo.ball(0, 1.32, 0, 0.21, '#fff6e2', S.gloss, { seg: 9, rings: 6 }); geo.ball(0.02, 1.55, 0, 0.06, red, S.gloss, { seg: 6, rings: 4 }); K.solid(-0.26, -0.26, 0.26, 0.26, 1.4); });
   K.at(-1.55, 1.15, -0.25, () => { for (const s of [0, Math.PI]) K.at(0, 0, s, () => { geo.quad([0.3, 0.05, -0.24], [-0.3, 0.05, -0.24], [-0.3, 0.95, -0.03], [0.3, 0.95, -0.03], [0, 0.22, -0.97], teal, S.wood, 0.95); }); part(K, 'lk_ice', [0, 0, 1, 1], 0, 0.34, -0.245, 0.5, 0.3, 0.7); K.solid(-0.3, -0.24, 0.3, 0.24, 0.9); });
   K.at(-w + 0.55, 0.85, 0, () => K.plant({ kind: 'palm', s: 1.15, pot: sun })); K.at(1.3, 0.5, 0, () => K.plant({ kind: 'bush', s: 0.85, pot: red }));
-  if (lv) K.at(w - 0.55, 5.0, 0, () => K.plant({ kind: 'palm', s: 1.3, pot: teal }));
+  if (lv) K.at(w - 0.55, cz - 0.6, 0, () => K.plant({ kind: 'palm', s: 1.3, pot: teal }));
   // ---- תאורה: שרשראות נורות צבעוניות, ומנורות מעל הדלפק
   const BC = lv ? ['#ffd86a', '#ff9a7a', '#8ff0e0', '#fff2c8'] : ['#ffe2a6'];
-  bulbs(K, [-w + 0.1, 3.02, 0.9], [w - 0.1, 3.02, 1.7], 10, 0.2, { every: 3, i: 0.45, colors: BC }); bulbs(K, [-w + 0.1, 3.02, 3.0], [w - 0.1, 3.02, 3.9], 10, 0.2, { every: 3, i: 0.45, colors: BC });
+  bulbs(K, [-w + 0.1, 3.02, 0.9], [w - 0.1, 3.02, 1.7], 10, 0.2, { every: 3, i: 0.45, colors: BC }); bulbs(K, [-w + 0.1, 3.02, cz - 2.5], [w - 0.1, 3.02, cz - 1.6], 10, 0.2, { every: 3, i: 0.45, colors: BC });
   for (const x of [-2.05, 0.3, 2.5]) K.pendant(x, cz + 0.35, 2.36, { style: 'dome', color: lv > 1 ? COL.brass : teal, r: 0.2, lr: 1.5, i: 0.75 });
-  K.light(0, 2.6, 2.2, 0.55, [1, 0.94, 0.8]); K.light(0, 1.0, 1.8, 0.3 + lv * 0.1, [1, 0.94, 0.8]);
+  K.light(0, 2.6 + k * 0.5, 2.2, 0.55, [1, 0.94, 0.8]); K.light(0, 1.0, 1.8, 0.3 + lv * 0.1, [1, 0.94, 0.8]);
   // ---- רמה 2: עמדת ברד מוארת, גל ניאון על הקיר ושטיח דשא
   if (lv > 1) {
     K.at(0.05, 2.75, 0, () => K.rug(-0.95, -0.9, 0.95, 0.9, '#2f9a96', '#f7eccb'));
-    K.left(5.72, () => { geo.box(-0.62, 0, -0.62, 0.62, 0.95, 0, '#ffffff', S.gloss); geo.box(-0.66, 0.95, -0.66, 0.66, 1.0, 0, COL.brass, S.gloss); for (const [x, c] of [[-0.38, '#ff4f6a'], [0, '#39c0ff'], [0.38, '#ffb52e']]) { geo.box(x - 0.16, 1.0, -0.5, x + 0.16, 1.16, -0.1, '#e9eef0', S.chrome); geo.box(x - 0.15, 1.16, -0.48, x + 0.15, 1.62, -0.12, c, S.glow, { e: 110 }); geo.box(x - 0.17, 1.62, -0.5, x + 0.17, 1.72, -0.1, '#ffffff', S.gloss); geo.box(x - 0.03, 1.02, -0.58, x + 0.03, 1.1, -0.5, '#23262b', S.gloss); } K.solid(-0.64, -0.64, 0.64, 0, 1.7); K.light(0, -0.9, 1.2, 0.6, [0.9, 0.85, 1]); });
+    K.left(cz - 1.85, () => { geo.box(-0.62, 0, -0.62, 0.62, 0.95, 0, '#ffffff', S.gloss); geo.box(-0.66, 0.95, -0.66, 0.66, 1.0, 0, COL.brass, S.gloss); for (const [x, c] of [[-0.38, '#ff4f6a'], [0, '#39c0ff'], [0.38, '#ffb52e']]) { geo.box(x - 0.16, 1.0, -0.5, x + 0.16, 1.16, -0.1, '#e9eef0', S.chrome); geo.box(x - 0.15, 1.16, -0.48, x + 0.15, 1.62, -0.12, c, S.glow, { e: 110 }); geo.box(x - 0.17, 1.62, -0.5, x + 0.17, 1.72, -0.1, '#ffffff', S.gloss); geo.box(x - 0.03, 1.02, -0.58, x + 0.03, 1.1, -0.5, '#23262b', S.gloss); } K.solid(-0.64, -0.64, 0.64, 0, 1.7); K.light(0, -0.9, 1.2, 0.6, [0.9, 0.85, 1]); });
   }
-  if (lv) K.right(5.55, () => { for (const [y, c] of [[2.42, '#39d8ff'], [2.2, '#8ffff0']]) { let p = null; for (let i = 0; i <= 14; i++) { const q = [-0.75 + i * 0.107, y + Math.sin(i * 0.9) * 0.075, -0.06]; if (p) geo.rod(p, q, 0.02, c, S.glow, { seg: 4, e: 255 }); p = q; } } K.light(0, -0.4, 1.1, 0.4, [0.5, 0.95, 1]); });
+  if (lv) K.right(cz + 0.1, () => { for (const [y, c] of [[2.42, '#39d8ff'], [2.2, '#8ffff0']]) { let p = null; for (let i = 0; i <= 14; i++) { const q = [-0.75 + i * 0.107, y + Math.sin(i * 0.9) * 0.075, -0.06]; if (p) geo.rod(p, q, 0.02, c, S.glow, { seg: 4, e: 255 }); p = q; } } K.light(0, -0.4, 1.1, 0.4, [0.5, 0.95, 1]); });
   // ---- אנשים
-  K.person(w - 1.35, 3.4, { yaw: Math.PI / 2, kind: 'worker', act: 'stock' }); // מסדר כובעים על הקיר
+  K.person(w - 1.35, 3.4 + k * 0.35, { yaw: Math.PI / 2, kind: 'worker', act: 'stock' }); // מסדר כובעים על הקיר
   K.person(0.3, cz - 1.15, { yaw: Math.PI, kind: 'queue', act: 'wait' }); K.person(-w + 1.55, 3.35, { yaw: -Math.PI / 2, act: 'browse' }); K.person(-1.75, cz - 0.95, { yaw: Math.PI, kind: 'kid', role: 'kid', act: 'browse' });
 }
 
@@ -157,7 +157,7 @@ function station(K, o, lv) {
   K.label('st_cof', 252, 74, (g, a, b) => { g.fillStyle = '#5a3218'; g.fillRect(0, 0, a, b); text(g, 'קפה לדרך', a / 2, b / 2 + 2, a - 20, 48, '#ffe2a6', 'center', 800); });
 
   // ---- הדלפק: אשנב כרטיסים מימין, קופה באמצע, עמדת קפה משמאל
-  const cz = D - 2.3;
+  const cz = D - 2.3, k = cz - 5.7;
   K.at(-0.2, cz, 0, () => {
     K.counter(5.2, { d: 0.78, c: dark, k: S.gloss, top: '#d9c49a', topK: S.wood, accent: yel, till: 0.55, wx: 0.35, led: lv ? '#8fc4ff' : '#ffd98a' });
     { const q = K.labels.ratio(o.logo), lw = 2.6; K.sign(o.logo, 0.2, 0.36, -0.41, lw, lw / q, [0.45, 0.8, 1][lv]); }
@@ -180,23 +180,23 @@ function station(K, o, lv) {
   strip(K, 0, D - 0.75, 1.5, 0.85, [1, 0.92, 0.75], 5.4, 0); strip(K, 0, cz - 0.75, 1.5, 0.8, [1, 0.93, 0.76], 5.4, 0);
 
   // ---- קיר העיתונים (משמאל לנכנס): מתקן משופע בחמש קומות
-  K.right(2.85, () => {
-    const L = 3.5, T = 4; geo.box(-L / 2, 0, -0.06, L / 2, 2.32, 0, wood, S.wood, { aoB: 0.8 }); for (const s of [-1, 1]) geo.box(s * L / 2 - 0.03, 0, -0.62, s * L / 2 + 0.03, 1.0, 0, shade(wood, 0.8), S.wood), geo.box(s * L / 2 - 0.03, 1.0, -0.36, s * L / 2 + 0.03, 2.32, 0, shade(wood, 0.8), S.wood);
+  const nL = 3.5 + k * 0.7; K.right(1.1 + nL / 2, () => {
+    const L = nL, T = 4, N = Math.floor((L - 0.05) / 0.265); geo.box(-L / 2, 0, -0.06, L / 2, 2.32, 0, wood, S.wood, { aoB: 0.8 }); for (const s of [-1, 1]) geo.box(s * L / 2 - 0.03, 0, -0.62, s * L / 2 + 0.03, 1.0, 0, shade(wood, 0.8), S.wood), geo.box(s * L / 2 - 0.03, 1.0, -0.36, s * L / 2 + 0.03, 2.32, 0, shade(wood, 0.8), S.wood);
     const TI = ['#ffffff', '#ffe6bf', '#dcebfa', '#ffd9d0', '#e6f2d6'];
-    for (let i = 0; i < T; i++) { const y = 0.42 + i * 0.47, z = -0.56 + i * 0.13; geo.box(-L / 2, y - 0.05, z, L / 2, y, z + 0.18, shade(wood, 1.2), S.wood); geo.box(-L / 2, y - 0.05, z - 0.02, L / 2, y + 0.05, z, yel, S.gloss, { skip: 'k' }); for (let k = 0; k < 13; k++) { const x = -L / 2 + 0.16 + k * 0.265; single(K, 'paper', x, y, z + 0.05 + (k % 2) * 0.01, 1.0, { tint: TI[(Math.floor(k / 3) + i * 2) % 5], ao: 1 }); if (k % 2) single(K, 'paper', x + 0.02, y + 0.03, z + 0.1, 1.0, { tint: '#b9b2a4' }); } if (lv) K.led(-L / 2 + 0.05, y + 0.41, z + 0.12, L / 2 - 0.05, '#ffe6b0', 0.9); }
+    for (let i = 0; i < T; i++) { const y = 0.42 + i * 0.47, z = -0.56 + i * 0.13; geo.box(-L / 2, y - 0.05, z, L / 2, y, z + 0.18, shade(wood, 1.2), S.wood); geo.box(-L / 2, y - 0.05, z - 0.02, L / 2, y + 0.05, z, yel, S.gloss, { skip: 'k' }); for (let k = 0; k < N; k++) { const x = (k - (N - 1) / 2) * 0.265; single(K, 'paper', x, y, z + 0.05 + (k % 2) * 0.01, 1.0, { tint: TI[(Math.floor(k / 3) + i * 2) % 5], ao: 1 }); if (k % 2) single(K, 'paper', x + 0.02, y + 0.03, z + 0.1, 1.0, { tint: '#b9b2a4' }); } if (lv) K.led(-L / 2 + 0.05, y + 0.41, z + 0.12, L / 2 - 0.05, '#ffe6b0', 0.9); }
     geo.box(-L / 2, 0, -0.6, L / 2, 0.37, -0.02, dark, S.gloss); part(K, 'st_board', [0, 0.85, 1, 1], 0, 2.38, -0.08, 2.5, 0.42, [0.5, 0.8, 1][lv]); K.solid(-L / 2, -0.62, L / 2, 0.02, 1.6); strip(K, 0, -0.95, 1.35, 0.85, [1, 0.94, 0.78], L, 0);
   });
   // ---- משמאל: מקרר קטן, מתלה כבלים ונרתיקי כרטיס, ותאי מזוודות
   K.left(1.95, () => K.fridge(1.55, ['bottles', 'cans', 'juice'], { h: 2.0, n: 5, head: '#c8321c' }));
-  K.left(3.62, () => {
+  K.left(3.62 + k * 0.5, () => {
     geo.box(-0.8, 0.5, -0.06, 0.8, 2.3, 0, '#e9dfc4', S.slats, { aoB: 0.9 }); geo.box(-0.84, 2.3, -0.1, 0.84, 2.38, 0, yel, S.gloss); geo.box(-0.8, 0, -0.34, 0.8, 0.5, 0, dark, S.gloss);
     singles(K, 'cable', -0.76, 0.76, 1.78, -0.12, 1.15); singles(K, 'sleeve', -0.76, 0.76, 1.24, -0.12, 1.2); singles(K, 'cable', -0.76, 0.0, 0.72, -0.12, 1.15); singles(K, 'sleeve', 0.02, 0.76, 0.72, -0.12, 1.15); for (const y of [2.2, 1.68, 1.14]) geo.rod([-0.76, y, -0.1], [0.76, y, -0.1], 0.012, COL.chrome, S.chrome, { seg: 4 });
     K.solid(-0.82, -0.36, 0.82, 0.02, 1.2); strip(K, 0, -0.6, 1.2, 0.75, [1, 0.94, 0.8], 1.6, 0);
   });
-  K.left(5.55, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = -0.78 + i * 0.52, y = 0.12 + j * 0.62; geo.box(x + 0.02, y, -0.56, x + 0.5, y + 0.58, 0, (i + j) % 2 ? yel : navy, S.gloss, { skip: 'k' }); geo.box(x + 0.4, y + 0.24, -0.585, x + 0.44, y + 0.36, -0.56, COL.chrome, S.chrome); geo.box(x + 0.1, y + 0.42, -0.566, x + 0.22, y + 0.5, -0.56, '#ffffff', S.plain, { skip: 'k' }); } geo.box(-0.8, 0, -0.52, 0.82, 0.12, 0, iron, S.metal); geo.box(-0.82, 1.98, -0.6, 0.84, 2.04, 0, iron, S.metal); K.solid(-0.8, -0.58, 0.82, 0.02, 2); });
+  K.left(5.55 + k, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const x = -0.78 + i * 0.52, y = 0.12 + j * 0.62; geo.box(x + 0.02, y, -0.56, x + 0.5, y + 0.58, 0, (i + j) % 2 ? yel : navy, S.gloss, { skip: 'k' }); geo.box(x + 0.4, y + 0.24, -0.585, x + 0.44, y + 0.36, -0.56, COL.chrome, S.chrome); geo.box(x + 0.1, y + 0.42, -0.566, x + 0.22, y + 0.5, -0.56, '#ffffff', S.plain, { skip: 'k' }); } geo.box(-0.8, 0, -0.52, 0.82, 0.12, 0, iron, S.metal); geo.box(-0.82, 1.98, -0.6, 0.84, 2.04, 0, iron, S.metal); K.solid(-0.8, -0.58, 0.82, 0.02, 2); });
   // ---- שעון התחנה הגדול, תלוי מהתקרה (שני צדדים), ושלט הרציף
-  { const x = -2.5, y = 2.45, z = 3.95, R = 0.52; geo.rod([x, y, z - 0.09], [x, y, z + 0.09], R, lv > 1 ? COL.brass : dark, S.gloss, { seg: 22 }); K.sign('st_clock', x, y - R, z - 0.095, R * 2, R * 2, 0.6); K.at(x, z + 0.095, Math.PI, () => K.sign('st_clock', 0, y - R, 0, R * 2, R * 2, 0.6)); geo.rod([x, y + R, z], [x, H, z], 0.045, lv > 1 ? COL.brass : iron, S.metal, { seg: 6 }); K.light(x, z - 0.3, 1.2, 0.3); }
-  { const x = 2.5, z = 4.25; geo.box(x - 0.55, 2.34, z - 0.04, x + 0.55, 2.94, z + 0.04, dark, S.gloss); K.sign('st_plat', x, 2.36, z - 0.045, 1.04, 0.56, 0.7); K.at(x, z + 0.045, Math.PI, () => K.sign('st_plat', 0, 2.36, 0, 1.04, 0.56, 0.7)); for (const s of [-0.4, 0.4]) geo.rod([x + s, 2.94, z], [x + s, H, z], 0.014, iron, S.metal, { seg: 4 }); }
+  { const x = -2.5, y = 2.45, z = 3.95 + k * 0.6, R = 0.52; geo.rod([x, y, z - 0.09], [x, y, z + 0.09], R, lv > 1 ? COL.brass : dark, S.gloss, { seg: 22 }); K.sign('st_clock', x, y - R, z - 0.095, R * 2, R * 2, 0.6); K.at(x, z + 0.095, Math.PI, () => K.sign('st_clock', 0, y - R, 0, R * 2, R * 2, 0.6)); geo.rod([x, y + R, z], [x, H, z], 0.045, lv > 1 ? COL.brass : iron, S.metal, { seg: 6 }); K.light(x, z - 0.3, 1.2, 0.3); }
+  { const x = 2.5, z = 4.25 + k; geo.box(x - 0.55, 2.34, z - 0.04, x + 0.55, 2.94, z + 0.04, dark, S.gloss); K.sign('st_plat', x, 2.36, z - 0.045, 1.04, 0.56, 0.7); K.at(x, z + 0.045, Math.PI, () => K.sign('st_plat', 0, 2.36, 0, 1.04, 0.56, 0.7)); for (const s of [-0.4, 0.4]) geo.rod([x + s, 2.94, z], [x + s, H, z], 0.014, iron, S.metal, { seg: 4 }); }
   // ---- ספסל רציף עם נוסע וילד, מזוודות, ופס בטיחות צהוב
   K.floor(-w + 0.75, cz - 1.42, w - 0.72, cz - 1.24, yel, S.tile, 6, H, 0.008);
   K.at(1.45, 1.75, 0, () => { K.bench(1.9, { c: '#a8703c', n: 2, act: 'chat' }); });
@@ -205,24 +205,24 @@ function station(K, o, lv) {
   K.at(-w + 0.5, 0.75, 0, () => K.plant({ kind: 'bush', s: 1.05, pot: navy }));
   // ---- תאורה: מנורות רציף
   for (const [x, z] of [[-0.75, 1.5], [1.6, 1.9], [-2.6, 1.9]]) K.pendant(x, z, 2.76, { style: 'dome', color: lv > 1 ? COL.brass : navy, r: 0.27, lr: 2.0, i: 0.85, c: [1, 0.9, 0.7] });
-  for (const x of [-1.9, 2.6]) K.pendant(x, cz + 0.4, 2.62, { style: 'cone', color: yel, r: 0.18, lr: 1.4, i: 0.7 }); K.light(0, 1.0, 1.8, 0.35, [1, 0.93, 0.8]); K.light(0.2, 4.0, 2.0, 0.75, [1, 0.9, 0.7]); K.light(-1.6, 3.2, 1.8, 0.5, [1, 0.9, 0.7]);
-  K.left(3.62, () => K.picture('pic0', 2.78, 1.0, 0.62)); K.left(5.55, () => K.picture('pic2', 2.6, 1.3, 0.8)); K.left(1.95, () => K.picture('pic1', 2.78, 0.9, 0.56));
+  for (const x of [-1.9, 2.6]) K.pendant(x, cz + 0.4, 2.62, { style: 'cone', color: yel, r: 0.18, lr: 1.4, i: 0.7 }); K.light(0, 1.0, 1.8, 0.35, [1, 0.93, 0.8]); K.light(0.2, cz - 1.7, 2.0, 0.75, [1, 0.9, 0.7]); K.light(-1.6, 3.2, 1.8, 0.5, [1, 0.9, 0.7]);
+  K.left(3.62 + k * 0.5, () => K.picture('pic0', 2.78, 1.0, 0.62)); K.left(5.55 + k, () => K.picture('pic2', 2.6, 1.3, 0.8)); K.left(1.95, () => K.picture('pic1', 2.78, 0.9, 0.56));
   // ---- רמה 1: מכונת כרטיסים; רמה 2: עוד אחת, ורכבת צעצוע על מדף מסביב לקיר
-  const auto = (x, z, r) => K.at(x, z, r, () => { geo.box(-0.4, 0, -0.42, 0.4, 1.85, 0, navy, S.gloss); geo.box(-0.42, 1.85, -0.46, 0.42, 1.98, 0, yel, S.glow, { e: 60 }); geo.box(-0.32, 1.05, -0.45, 0.32, 1.62, -0.42, '#10151c', S.gloss); K.card('screen', 0, 1.09, -0.455, 0.56, 0.48, { glow: 0.9 }); geo.box(-0.22, 0.66, -0.44, 0.22, 0.8, -0.42, '#10151c', S.plain); geo.box(0.05, 0.86, -0.45, 0.28, 0.96, -0.42, '#6fe08a', S.glow, { e: 160 }); K.solid(-0.4, -0.46, 0.4, 0, 1.9); K.light(0, -0.8, 1.0, 0.45, [0.8, 0.9, 1]); });
-  if (lv) auto(-1.35, 0.62, Math.PI);
+  const auto = () => { geo.box(-0.4, 0, -0.42, 0.4, 1.85, 0, navy, S.gloss); geo.box(-0.42, 1.85, -0.46, 0.42, 1.98, 0, yel, S.glow, { e: 60 }); geo.box(-0.32, 1.05, -0.45, 0.32, 1.62, -0.42, '#10151c', S.gloss); K.card('screen', 0, 1.09, -0.455, 0.56, 0.48, { glow: 0.9 }); geo.box(-0.22, 0.66, -0.44, 0.22, 0.8, -0.42, '#10151c', S.plain); geo.box(0.05, 0.86, -0.45, 0.28, 0.96, -0.42, '#6fe08a', S.glow, { e: 160 }); K.solid(-0.4, -0.46, 0.4, 0, 1.9); K.light(0, -0.8, 1.0, 0.45, [0.8, 0.9, 1]); };
+  if (lv) K.right(cz - 0.95, auto);
   if (lv > 1) {
-    auto(-2.25, 0.62, Math.PI);
+    K.left(3.27, auto);
     const y = 2.62; geo.box(-w, y - 0.06, 0.4, -w + 0.26, y, D, wood, S.wood); geo.box(-w, y - 0.06, D - 0.5, w, y, D - 0.0, wood, S.wood); for (const x of [0.07, 0.19]) geo.box(-w + x, y, 0.4, -w + x + 0.015, y + 0.02, D, COL.steel, S.chrome);
     K.left(3.1, () => { const car = (x, c, L, loco) => { geo.box(x - L / 2, y + 0.06, -0.19, x + L / 2, y + (loco ? 0.2 : 0.29), -0.05, c, S.gloss); if (loco) { geo.box(x + L * 0.12, y + 0.2, -0.19, x + L / 2, y + 0.33, -0.05, c, S.gloss); geo.cyl(x - L * 0.3, y + 0.2, -0.12, 0.025, 0.1, '#23262b', S.gloss, { seg: 6, r2: 0.035 }); geo.ball(x - L / 2 - 0.01, y + 0.13, -0.12, 0.03, '#fff0b0', S.lamp, { seg: 5, rings: 3 }); } else for (let k = 0; k < 4; k++) geo.box(x - L / 2 + 0.05 + k * L * 0.23, y + 0.16, -0.194, x - L / 2 + 0.05 + k * L * 0.23 + 0.07, y + 0.24, -0.19, '#fff2c0', S.glow, { e: 90, skip: 'k' }); for (const q of [-0.3, 0.3]) geo.box(x + q * L - 0.04, y + 0.015, -0.17, x + q * L + 0.04, y + 0.08, -0.07, '#17191c', S.gloss); }; car(-1.35, '#c8321c', 0.42, true); car(-0.86, navy, 0.48); car(-0.34, yel, 0.48); car(0.18, '#2f7a5a', 0.48); car(0.7, '#c8321c', 0.48); });
-    K.at(0.25, 2.65, 0, () => K.rug(-1.0, -0.62, 1.0, 0.62, dark, '#2b5fb4'));
+    K.at(0.25, 2.9 + k * 0.4, 0, () => K.rug(-1.0, -0.62, 1.0, 0.62, dark, '#2b5fb4'));
   }
   // ---- אנשים
   K.person(w - 1.25, 3.3, { yaw: Math.PI / 2, kind: 'worker', act: 'stock' }); // מסדר עיתונים
-  K.person(0.15, cz - 1.12, { yaw: Math.PI, kind: 'queue', act: 'wait' }); K.person(-w + 1.35, 3.7, { yaw: -Math.PI / 2, act: 'browse' }); K.person(-1.95, cz - 1.05, { yaw: Math.PI, act: 'phone' }); K.person(0.75, cz - 1.2, { yaw: Math.PI + 0.3, kind: 'kid', role: 'kid', act: 'browse' });
+  K.person(0.15, cz - 1.12, { yaw: Math.PI, kind: 'queue', act: 'wait' }); K.person(-w + 1.35, 3.7 + k * 0.5, { yaw: -Math.PI / 2, act: 'browse' }); K.person(-1.95, cz - 1.05, { yaw: Math.PI, act: 'phone' }); K.person(0.75, cz - 1.2, { yaw: Math.PI + 0.3, kind: 'kid', role: 'kid', act: 'browse' });
 }
 
 export default {
-  id: 'kiosk', W: 7.8, D: 8.0, H: 3.3,
+  id: 'kiosk', W: 7.8, D: 8.0, H: 3.3, runner: 0,
   floor: ['#cdb48c', 11, 30], wall: '#f6ecd2', ceil: '#f4ecd8', trim: '#26444c', frame: '#1f3f4a',
   views: [{ name: '', x: 0, z: 2.6, yaw: Math.PI, pitch: -0.02 }, { name: 'b', x: 0.4, z: 4.0, yaw: Math.PI * 0.62, pitch: -0.04 }, { name: 'c', x: 0.2, z: 3.6, yaw: Math.PI * 1.4, pitch: -0.04 }],
   build(K, o) {

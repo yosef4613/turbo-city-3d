@@ -53,7 +53,7 @@ export default {
     // ---- שלוש קופות: סרט נע עם מצרכים, קופאי, עמוד עם מספר מואר, מתלה ממתקים
     const lane = (x, i) => {
       K.at(x, 3.05, Math.PI / 2, () => { // המוכר ב-‎+x, הלקוח ב-‎-x; לאורך z
-        K.counter(2.7, { d: 0.72, h: 0.86, c: lv ? '#f4f1e8' : G2, k: S.gloss, top: '#d9dcd8', topK: S.metal, accent: YEL, till: 0, worker: 0, led: LED || 0, r: 1.7 });
+        K.counter(2.7, { d: 0.72, h: 0.86, c: lv ? '#b98348' : G2, k: lv ? S.wood : S.gloss, top: '#d9dcd8', topK: S.metal, accent: YEL, till: 0, worker: 0, led: LED || 0, r: 1.7 });
         geo.box(-1.2, 0.91, -0.3, 0.35, 0.93, 0.16, '#1d2024', S.plain); geo.box(0.42, 0.91, -0.3, 0.75, 0.94, 0.16, '#30363c', S.gloss); geo.box(0.47, 0.94, -0.2, 0.7, 0.945, 0.05, '#ff5a4a', S.glow, { e: 120 });
         const GD = [['dairy', 'pasta', 'cereal'], ['bottles', 'cans', 'snacks'], ['cereal', 'jars', 'bread']][i]; K.row(GD[0], -1.15, -0.7, 0.93, -0.12, { sc: 0.8 }); K.row(GD[1], -0.6, -0.15, 0.93, -0.2, { sc: 0.8 }); K.row(GD[2], -0.1, 0.3, 0.93, -0.1, { sc: 0.8 });
         K.at(-0.4, -0.05, Math.PI, () => { K.row(GD[1], -0.55, 0.55, 0.93, -0.12, { sc: 0.8 }); });
@@ -70,9 +70,10 @@ export default {
     K.person(-3.12, 3.15, { yaw: Math.PI / 2, kind: 'queue', act: 'wait' }); K.at(-3.3, 4.75, 0, () => cart(K, ['cereal', 'bottles']));
 
     // ---- הגונדולות: שלוש שורות, כל אחת שני גושים עם מעבר ביניהם, וראשי מדפים עם מבצעים
-    const gh = [1.72, 1.95, 1.95][lv], sh = { c: WH, k: S.metal, backC: '#cfc9b9', price: RED, h: gh, n: 5, led: LED, topC: lv ? wood : G2 };
+    const gh = [1.72, 1.95, 1.95][lv], sh = { c: WH, k: S.metal, backC: '#cfc9b9', price: RED, h: gh, n: 5, led: LED, topC: ['#cfc8b6', wood, wood][lv] };
     const GN = [[-5.35, [['oil', 'cans', 'pasta', 'jars', 'pasta'], ['cans', 'jars', 'cans', 'pasta', 'cans']], [['paper', 'cleaning', 'cleaning', 'paper', 'cleaning'], ['paper', 'paper', 'cleaning', 'cleaning', 'paper']], 0, 3], [-2.95 + 0.05, [['bottles', 'juice', 'bottles', 'cans', 'coffee'], ['coffee', 'coffee', 'jars', 'mugs', 'coffee']], [['cereal', 'snacks', 'cereal', 'snacks', 'snacks'], ['snacks', 'cereal', 'candy', 'cereal', 'candy']], 1, 2], [2.0, [['snacks', 'candy', 'snacks', 'candy', 'cereal'], ['jars', 'oil', 'jars', 'candy', 'jars']], [['cereal', 'pasta', 'jars', 'cans', 'oil'], ['plates', 'pots', 'mugs', 'motoroil', 'tools']], 1, 7]];
     for (const [gx, A, B] of GN) [[7.95, 0], [12.55, 1]].forEach(([z, k]) => K.at(gx, z, Math.PI / 2, () => K.gondola(3.7, A[k], B[k], { ...sh, endGoods: k ? ['bottles', 'juice', 'bottles', 'cans', 'snacks'] : ['paper', 'cans', 'snacks', 'cereal', 'snacks'] })));
+    if (!lv) for (const [gx] of GN) for (const z of [7.95, 12.55]) for (const r of [0, Math.PI]) K.at(gx, z, Math.PI / 2 + r, () => K.row(['parcels', 'paper'], -1.75, 1.7 - (z > 9 ? 1.2 : 0.4), gh + 0.03, -0.3, { sc: 0.85, deep: 0 })); // קרטונים על המדפים
     for (const [i, x, z] of [[0, -4.1, 6.3], [3, -6.6, 6.3], [2, -4.1, 11.2], [1, 3.2, 6.3], [7, 3.2, 11.0]]) hang(i, x, z);
     // ---- משטחי מבצע באמצע השדרה: מארזי מים, קופסאות חטיפים, צידניות וסלי פיקניק
     K.at(-0.5, 7.4, 0, () => {
@@ -114,8 +115,10 @@ export default {
     for (let i = 0; i < 8; i++) { const x = -7.1 + i * 2.03; if (Math.abs(x) > 0.6) K.pendant(x, bz, 2.45, { style: 'cone', color: x < 0 ? '#7a2a1c' : wood, r: 0.2, lr: 1.4, i: 0.6 }); }
 
     // ---- ליד הכניסה: שורת עגלות, שקי אורז, תבניות ביצים וציוד לרכב
-    K.at(3.2, 0.95, Math.PI / 2, () => { for (let i = 0; i < 6; i++) K.at(0, 0.3 + i * 0.3, 0, () => cart(K, null, false)); K.solid(-0.34, -0.25, 0.34, 2.4, 0.9); });
-    { const z0 = 0.52, z1 = 1.38; for (const z of [z0, z1]) { geo.rod([2.6, 0.55, z], [5.7, 0.55, z], 0.02, COL.chrome, S.chrome, { seg: 4 }); for (const x of [2.6, 4.1, 5.7]) geo.rod([x, 0, z], [x, 0.55, z], 0.02, COL.chrome, S.chrome, { seg: 4 }); } }
+    K.at(5.05, 1.5, 0, () => { for (let i = 0; i < 6; i++) K.at(0, 0.3 + i * 0.32, 0, () => cart(K, null, false)); K.solid(-0.42, -0.25, 0.42, 2.5, 0.9); for (const s of [-1, 1]) { geo.rod([s * 0.4, 0.5, -0.3], [s * 0.4, 0.5, 2.4], 0.022, YEL, S.gloss, { seg: 4 }); for (const z of [-0.3, 2.4]) geo.rod([s * 0.4, 0, z], [s * 0.4, 0.5, z], 0.022, YEL, S.gloss, { seg: 4 }); } });
+    // שטיח "ברוכים הבאים" על הרצפה, ודוכן פרחים ליד השדרה
+    { const uv = K.labels.uv('welcome'); if (uv) geo.quad([1.35, 0.012, 3.25], [-1.35, 0.012, 3.25], [-1.35, 0.012, 3.83], [1.35, 0.012, 3.83], [0, 1, 0], '#ffffff', S.sign, 1, { uv, e: 60 }); }
+    K.at(2.3, 4.75, 0, () => { for (const [y, z, n] of [[0.32, -0.42, 'blooms'], [0.62, -0.08, 'flowers'], [0.92, 0.26, 'blooms']]) { geo.box(-0.95, 0, z, 0.95, y, z + 0.34, '#4f7a44', S.wood); K.row(n, -0.92, 0.92, y, z + 0.08, { sc: 1.15, jit: 0 }); } K.at(0, 0.6, Math.PI, () => { geo.box(-0.95, 0, -0.02, 0.95, 1.2, 0, '#3f6a38', S.wood); K.row('flowers', -0.92, 0.92, 0.95, -0.14, { sc: 1.1, jit: 0 }); }); K.solid(-0.97, -0.44, 0.97, 0.62, 1.2); K.light(0, -0.5, 1.4, 0.6); });
     K.right(2.2, () => { K.shelf(3.2, ['parts', 'motoroil', 'tools', 'parts'], { ...sh, h: 1.95, n: 4, d: 0.42 }); dep(7, 0, 2.12, -0.1, 2.2, glowE); geo.box(-1.14, 2.08, -0.09, 1.14, 2.56, 0, '#33414d', S.gloss); }); // ערכות תיקון ושמנים
     for (let i = 0; i < 3; i++) { const z = 4.15; const x = 5.9 + i * 0.52; geo.box(x - 0.2, 0, z - 0.13, x + 0.2, 0.5, z + 0.13, '#d2352b', S.gloss); geo.box(x - 0.12, 0.5, z - 0.03, x + 0.08, 0.56, z + 0.03, '#8c1f18', S.gloss); geo.cyl(x + 0.13, 0.5, z, 0.035, 0.09, '#23262b', S.gloss, { seg: 6 }); } K.solid(5.65, 4.0, 7.2, 4.3, 0.6); // מיכלי דלק 10 ליטר
     K.at(-0.5, 5.35, 0, () => { K.table(1.7, 0.95, null, { c: '#8a5f35', h: 0.5 }); for (const r of [0, Math.PI]) K.at(0, 0, r, () => { singles(K, 'rice', -0.8, 0.02, 0.5, -0.36, 1.4); K.row('eggs', 0.08, 0.82, 0.5, -0.36, { sc: 1 }); }); geo.box(-0.8, 0.5, -0.12, 0.8, 0.78, 0.12, '#7a5230', S.wood); for (const r of [0, Math.PI]) K.at(0, 0, r, () => K.row(['pasta', 'cereal'], -0.78, 0.78, 0.78, -0.08, { sc: 0.9, deep: 0 })); });
@@ -126,8 +129,8 @@ export default {
     // ---- רמה 1: עציצים וצמחייה על הגונדולות, רמה 2: קופות עצמיות ואי טבע מואר
     if (lv) { for (const [x, z] of [[1.45, 0.7], [-1.45, 0.7], [7.9, 14.6], [-7.9, 15.4]]) K.at(x, z, 0, () => K.plant({ kind: 'bush', s: 1.15, pot: G2 })); for (const [gx] of GN) for (const z of [7.95, 12.55]) for (const dz of [-1.1, 0, 1.1]) K.leafCard('leaf', gx, gh + 0.02, z + dz, 0.62, 0.42, Math.PI / 2); K.back(0, () => K.card('ivy', 0, 1.2, -0.06, 0.9, 2.1)); }
     if (lv > 1) {
-      for (const x of [2.55, 3.45, 4.35]) K.at(x, 3.15, 0, () => { geo.box(-0.27, 0, -0.2, 0.27, 0.9, 0.22, '#f4f1e8', S.gloss); geo.box(-0.27, 0.9, -0.24, 0.27, 0.95, 0.24, '#23262b', S.gloss); geo.box(-0.03, 0.95, 0.1, 0.03, 1.3, 0.15, '#5b646b', S.metal); geo.box(-0.24, 1.22, 0.06, 0.24, 1.62, 0.1, '#16181b', S.gloss); K.card('screen', 0, 1.25, 0.05, 0.42, 0.33, { glow: 1 }); geo.box(-0.2, 0.95, -0.14, 0.12, 0.96, 0.04, '#7fe0ff', S.glow, { e: 160 }); geo.rod([0.24, 0.9, 0.18], [0.24, 1.95, 0.18], 0.018, COL.steel, S.metal, { seg: 4 }); geo.ball(0.24, 1.99, 0.18, 0.07, '#5fe08a', S.lamp, { seg: 6, rings: 4 }); K.solid(-0.28, -0.24, 0.28, 0.24, 1.5); K.light(0, -0.4, 0.9, 0.5, [0.8, 0.95, 1]); });
-      part(K, 'sp_nums', [0.75, 0, 1, 1], 3.45, 2.2, 3.3, 0.6, 0.6, 1);
+      for (const x of [2.15, 2.95, 3.75]) K.at(x, 2.55, 0, () => { geo.box(-0.27, 0, -0.2, 0.27, 0.9, 0.22, G1, S.gloss); geo.box(-0.275, 0.62, -0.205, 0.275, 0.72, 0.225, YEL, S.gloss); geo.box(-0.27, 0.9, -0.24, 0.27, 0.95, 0.24, '#23262b', S.gloss); geo.box(-0.03, 0.95, 0.1, 0.03, 1.3, 0.15, '#5b646b', S.metal); geo.box(-0.24, 1.22, 0.06, 0.24, 1.62, 0.1, '#16181b', S.gloss); K.card('screen', 0, 1.25, 0.05, 0.42, 0.33, { glow: 1 }); geo.box(-0.2, 0.95, -0.14, 0.12, 0.96, 0.04, '#7fe0ff', S.glow, { e: 160 }); geo.rod([0.24, 0.9, 0.18], [0.24, 1.95, 0.18], 0.018, COL.steel, S.metal, { seg: 4 }); geo.ball(0.24, 1.99, 0.18, 0.07, '#5fe08a', S.lamp, { seg: 6, rings: 4 }); K.solid(-0.28, -0.24, 0.28, 0.24, 1.5); K.light(0, -0.4, 0.9, 0.5, [0.8, 0.95, 1]); });
+      part(K, 'sp_nums', [0.75, 0, 1, 1], 2.95, 2.2, 2.7, 0.6, 0.6, 1); geo.rod([2.95, 2.8, 2.72], [2.95, H, 2.72], 0.012, '#5b646b', S.plain, { seg: 3 });
       K.at(-0.5, 14.35, 0, () => { geo.cyl(0, 0, 0, 0.85, 0.55, wood, S.slats, { seg: 16 }); geo.cyl(0, 0.55, 0, 0.9, 0.06, '#e3bd84', S.wood, { seg: 16 }); for (let i = 0; i < 4; i++) K.at(0, 0, i * Math.PI / 2, () => K.row(['jars', 'wine1', 'jars', 'oil'][i], -0.5, 0.5, 0.61, -0.62, { sc: 0.95 })); K.plant({ kind: 'tree', s: 1.05, pot: G2, solid: 0 }); K.solid(-0.75, -0.75, 0.75, 0.75, 1); });
       { const y = 3.72; geo.torus(-0.5, y, 14.35, 1.25, 0.05, '#ffe6a8', S.glow, { seg: 20, tube: 4, e: 255 }); for (let i = 0; i < 3; i++) geo.rod([-0.5 + Math.cos(i * 2.1) * 1.25, y, 14.35 + Math.sin(i * 2.1) * 1.25], [-0.5, H, 14.35], 0.01, '#5b646b', S.plain, { seg: 3 }); K.light(-0.5, 14.35, 2.4, 0.9, [1, 0.88, 0.62]); }
     }

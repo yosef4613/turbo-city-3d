@@ -51,7 +51,7 @@ function bollard(K, x, z, lamp = false, h = 0.85) { const { geo, S } = K; geo.cy
 function rope(K, a, b, sag = 0.18, r = 0.02) { let p = a; for (let i = 1; i <= 6; i++) { const t = i / 6, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; K.geo.rod(p, q, r, ROPE, K.S.fabric, { seg: 4 }); p = q; } }
 
 export default {
-  id: 'lakecafe', W: 9.8, D: 10.4, H: 3.8,
+  id: 'lakecafe', W: 9.8, D: 10.4, H: 3.8, runner: 0,
   floor: ['#b99468', 10], wall: '#dfe9e6', ceil: '#6b4e36', ceilK: 2, trim: '#1f4756', frame: '#1f4756',
   views: [{ name: '', x: 0, z: 2.6, yaw: Math.PI, pitch: 0 }, { name: 'b', x: -1.0, z: 5.6, yaw: Math.PI * 0.62, pitch: -0.03 }],
   build(K, o) {
@@ -59,7 +59,7 @@ export default {
     const cz = D - 2.35, cx = -0.9, f = (t) => 1.6 + (cz - 2.4 - 1.6) * t; // f — מיקום לאורך אולם הישיבה (0 ליד הדלת, 1 לפני הדלפק): נמתח כשהחדר גדל
     dress(K, { low: { h: 1.0, c: AQUA, k: S.slats }, cap: CREAM, wall: '#eef3ee', back: TEAL, backK: S.slats });
     // הדק: קרשים עם תפרים כהים
-    { const c = ['#a8845c', '#bf8a55', '#c9925a'][lv]; K.floor(-w, 0, w, D, c, S.parquet, 0, H, 0.004); for (let z = 0.9; z < D; z += 1.62) K.floor(-w, z, w, z + 0.035, shade(c, 0.45), S.carpet, 0, H, 0.007); }
+    { const c = ['#a8845c', '#bf8a55', '#c9925a'][lv]; K.floor(-w, 0, w, D, c, S.parquet, 0, H, 0.002); for (let z = 0.9; z < D; z += 1.62) K.floor(-w, z, w, z + 0.035, shade(c, 0.45), S.carpet, 0, H, 0.007); }
 
     // ---- הקיר הפתוח אל האגם (משמאל לנכנס): עמודים, מעקה ואדניות
     K.label('lc_view', 510, 438, (g, a, b) => {
@@ -101,8 +101,8 @@ export default {
     K.label('lc_open', 250, 140, (g, a, b) => { g.fillStyle = TEAL; g.fillRect(0, 0, a, b); g.strokeStyle = CREAM; g.lineWidth = 5; g.strokeRect(8, 8, a - 16, b - 16); text(g, 'שולחן ליד', a / 2, 48, a - 30, 44, '#ffffff', 'center', 800); text(g, 'המים', a / 2, 94, a - 30, 48, '#ffe08a', 'center', 900); });
 
     // ---- הסירה התלויה, שולחנות הפיקניק והמעגן
-    const z1 = f(0.45), z2 = f(1) + 0.1, z3 = f(0.68), bz = f(0.72);
-    boat(K, 0.15, 2.72, bz, 4.0, 0.62, 0.46, RED);
+    const z1 = f(0.45), z2 = f(1) + 0.1, z3 = f(0.68), bz = f(0.92);
+    boat(K, 0.15, 2.74, bz, 3.5, 0.62, 0.46, RED);
     K.at(2.95, z1, 0, () => picnic(K, [[-0.42, 1], [0.42, -1]], { cloth: RED })); K.at(2.95, Math.max(z2, z1 + 2.3), 0, () => picnic(K, [[0.35, 1], [-0.35, 1, true]], { cloth: TEAL })); K.at(-2.95, z3, 0, () => picnic(K, [[0.38, -1]], { cloth: '#d9a02b', c: '#a8784a' }));
     { const za = 1.9, zb = cz - 1.6, zm = (za + zb) / 2; bollard(K, 1.55, za, true); bollard(K, 1.55, zm); rope(K, [1.55, 0.7, za], [1.55, 0.7, zm], 0.16, 0.022); }
     // ---- הקיר שמימין: גלגל הצלה גדול, משוטים, שלט ותמונה; אדנית ועציצים
@@ -125,7 +125,7 @@ export default {
       K.back(0, () => { let p = null; for (let i = 0; i <= 16; i++) { const q = [-1.6 + i * 0.2, 3.38 + Math.sin(i * 0.95) * 0.07, -0.06]; if (p) geo.rod(p, q, 0.022, lv > 1 ? '#ffd45e' : '#9fe8ff', S.glow, { seg: 4, e: 255 }); p = q; } });
     }
     if (lv > 1) {
-      K.left(cz - 1.6, () => K.at(0, -0.35, 0, () => { geo.box(-0.75, 0, -0.35, 0.75, 0.95, 0.3, '#f7d84a', S.slats); geo.box(-0.8, 0.95, -0.4, 0.8, 1.0, 0.34, CREAM, S.gloss); for (const [x, c] of [[-0.45, '#ffd92e'], [0, '#ff7fa0'], [0.45, '#8fe05a']]) { geo.cyl(x, 1.0, 0, 0.16, 0.5, c, S.glow, { seg: 10, r2: 0.18, e: 90 }); geo.cyl(x, 1.5, 0, 0.19, 0.06, COL.brass, S.metal, { seg: 10 }); } for (const s of [-1, 1]) geo.rod([s * 0.72, 1.0, 0], [s * 0.72, 2.1, 0], 0.025, CREAM, S.wood, { seg: 5 }); awning(K, -0.9, 0.9, 2.3, 0.3, 2.02, -0.5, '#f7d84a', '#fffaf0', 8, 0.14); K.solid(-0.8, -0.4, 0.8, 0.34, 1.6); K.light(0, -0.8, 1.3, 0.7, [1, 0.92, 0.6]); }));
+      K.left(cz - 1.95, () => K.at(0, -0.35, 0, () => { geo.box(-0.75, 0, -0.35, 0.75, 0.95, 0.3, '#f7d84a', S.slats); geo.box(-0.8, 0.95, -0.4, 0.8, 1.0, 0.34, CREAM, S.gloss); for (const [x, c] of [[-0.45, '#ffd92e'], [0, '#ff7fa0'], [0.45, '#8fe05a']]) { geo.cyl(x, 1.0, 0, 0.16, 0.5, c, S.glow, { seg: 10, r2: 0.18, e: 90 }); geo.cyl(x, 1.5, 0, 0.19, 0.06, COL.brass, S.metal, { seg: 10 }); } for (const s of [-1, 1]) geo.rod([s * 0.72, 1.0, 0], [s * 0.72, 2.1, 0], 0.025, CREAM, S.wood, { seg: 5 }); awning(K, -0.9, 0.9, 2.3, 0.3, 2.02, -0.5, '#f7d84a', '#fffaf0', 8, 0.14); K.solid(-0.8, -0.4, 0.8, 0.34, 1.6); K.light(0, -0.8, 1.3, 0.7, [1, 0.92, 0.6]); }));
       K.at(3.7, 1.0, 0, () => { geo.cyl(0, 0, 0, 0.42, 0.34, '#8f8a80', S.marble, { seg: 12 }); geo.cyl(0, 0.34, 0, 0.44, 0.06, '#5b5852', S.marble, { seg: 12 }); for (let i = 0; i < 5; i++) { const a = i * 1.257; geo.cyl(Math.cos(a) * 0.13, 0.4, Math.sin(a) * 0.13, 0.085, 0.3 + (i % 2) * 0.12, i % 2 ? '#ffb02e' : '#ff7a1e', S.glow, { seg: 5, r2: 0.005, e: 220 }); } geo.cyl(0, 0.4, 0, 0.1, 0.52, '#ffe07a', S.glow, { seg: 6, r2: 0.005, e: 255 }); K.solid(-0.42, -0.42, 0.42, 0.42, 0.7); K.light(0, 0, 2.0, 1.0, [1, 0.6, 0.25]); });
     }
     // ---- אנשים: מלצר שמסדר את המדף, לקוח בתור וילד ליד העוגות
