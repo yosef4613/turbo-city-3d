@@ -592,7 +592,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end']) {
+      'money:changed', 'radio:station', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'boats:bought', 'boats:sold', 'boats:moored', 'boats:work', 'boats:upgraded', 'boats:work-done', 'boats:tick']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -747,7 +747,7 @@ export default function create() {
       menus = createMenus(U);
       help = createHelp(U, () => ({
         mode: st.lastMode, menuKind: menus.isOpen ? menus.kind : null, menuSub: menus.isOpen && menus.sub, open: isOpen(), choice: menus.choiceOpen,
-        nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
+        placeOpen: places ? places.openId() : null, nChoices: menus.choiceOpen ? menus.choiceEl.querySelectorAll('button').length : 0,
         call: st.call ? (st.call.hands ? 'hands' : 'phone') : null, subOn: !!(subEl && subEl.classList.contains('on')),
         storyNext: st.storyNext, hud: st.hudMode,
       }));
@@ -804,7 +804,7 @@ export default function create() {
       if (!hud) return;
       const inp = ctx.input;
       const mode = st.lastMode;
-      if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (phone.isOpen) phone.close(); else phone.open(); }
+      if (inp.pressed('phone') && !menus.isOpen && !fullmap.isOpen && mode !== 'cutscene') { if (!phone.isOpen) phone.open(); else if (!(places && places.keyPhone())) phone.close(); }
       if (inp.pressed('map') && !menus.isOpen && mode !== 'cutscene' && mode !== 'menu') { if (fullmap.isOpen) closeMap(); else openMap(false); }
       // F — תפריט המקום שלידו (אחרי missions: פעולה במשימה כבר קיבלה את F אם הייתה לה)
       if (places) places.update(inp);

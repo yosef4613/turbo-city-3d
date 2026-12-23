@@ -288,7 +288,7 @@ const crane = {
     // עגורן הרציף — כשיש אונייה עם מספיק מכולות וזמן; אחרת מנוף החצר (ולסירוגין, כשאפשר)
     const force = (typeof window !== 'undefined' && window.__TC3D_SHIFT && window.__TC3D_SHIFT.force) || null;
     const k = force === 'rtg' ? -1 : sh.bestSts(LIFTS);
-    st.C = k >= 0 && (force === 'sts' || (M.def.shiftN || 0) % 2 === 1) ? sh.crane('sts', k) : sh.crane('rtg', E.pos().z > 2690 ? 1 : 0);
+    st.C = k >= 0 && (force === 'sts' || (M.def.shiftN || 0) % 2 === 1) ? sh.crane('sts', k) : sh.crane('rtg', sh.nearRtg(E.pos().z));
     st.n = 0; st.T = TIME.crane; st.dist = 500; st.sub = 'walk'; st.view = 0; st.armed = true;
   },
   tick(M, s, st, E, dt) {
@@ -319,7 +319,7 @@ const crane = {
     const q = C.state();
     if (C.kind === 'sts' && !C.c.cargo && !q.job && !C.left()) { // האונייה יצאה או התרוקנה
       if (st.n > 0) { E.notify('אין עוד מכולות לעגורן הזה — המשמרת נסגרת', { kind: 'info' }); return 'done'; }
-      crane.down(M, st, E); st.C = PORT.shift.crane('rtg', 0); E.notify('האונייה יוצאת — עוברים למנוף החצר', { kind: 'warn' }); E.stepChanged(M); return null;
+      crane.down(M, st, E); st.C = PORT.shift.crane('rtg', PORT.shift.nearRtg(E.pos().z)); E.notify('האונייה יוצאת — עוברים למנוף החצר', { kind: 'warn' }); E.stepChanged(M); return null;
     }
     crane.panel(st, q);
     if (st.n >= LIFTS) { st.w += dt; if (st.w > 1.1) return 'done'; }

@@ -41,10 +41,12 @@ export function seatGeometry(V, vid) {
 }
 
 // תנוחת הנהיגה לפי הדגם (drive_rigs.js): גובה הירך, הטיית המשענת, וההגה / הכידון האמיתיים — ל-sitPose. null — ברירת המחדל
+// אופנועי הים של חנות הסירות (r5-boats): כידון ושקעי רגליים, מהטבלאות של mesh_boats5_jet.js, יחסית לשורש (b.seatAt ב-specs.js). כמו bar ב-drive_rigs.js
+const JET_RIGS = { boat_j110: { bar: [0.29, 0.71, -0.42, 0.35, -0.12, -0.16, 0.36] }, boat_j180: { bar: [0.31, 0.7, -0.46, 0.37, -0.07, -0.12, 0.42] } };
 const rigs = new Map();
 export function driveRig(type, resolve) {
   if (rigs.has(type)) return rigs.get(type);
-  const d = DRIVE_RIGS[type] || (resolve && DRIVE_RIGS[resolve(type)]) || null;
+  const d = DRIVE_RIGS[type] || JET_RIGS[type] || (resolve && DRIVE_RIGS[resolve(type)]) || null;
   let r = null;
   if (d && d.car) {
     const c = d.car;

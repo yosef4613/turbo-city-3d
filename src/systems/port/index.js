@@ -14,7 +14,7 @@ export function createPort(E, group, freight) {
   const rng = ctx.rng('port');
   const groundAt = (x, z) => heightAt(x, z);
   const T0 = freight ? freight.terms[0] : null, T1 = freight ? freight.terms[1] : null;
-  const rail = freight ? { x: T0.x, z: T0.z, y: T0.y, h: RAIL_H, air: { x: T1.x, y: T1.y, z: T1.z }, airCrane: null, groundAt, wagonMatrix: freight.wagonMatrix } : { h: RAIL_H, y: 0, air: { x: 1e9, y: 0, z: 1e9 }, groundAt, wagonMatrix: () => false };
+  const rail = freight ? { x: T0.x, z: T0.z, y: T0.y, h: RAIL_H, air: { x: T1.x, y: T1.y, z: T1.z }, airCrane: null, groundAt, wagonMatrix: freight.wagonMatrix, wagonPos: freight.wagonPos } : { h: RAIL_H, y: 0, air: { x: 1e9, y: 0, z: 1e9 }, groundAt, wagonMatrix: () => false };
   const pl = { x: 0, z: 0, half: 0 };
   let plOk = false, focus = { x: 0, z: 0 };
   const crossClear = () => {
@@ -40,6 +40,7 @@ export function createPort(E, group, freight) {
     sim.setTrain(st);
     air = rail.airCrane = { x: T1.x, y: T1.y + 9.2, z: T1.z, vx: 0, vy: 0, lat: 9.7, w: 0, ph: 0, i: -1, cargo: null };
     freight.setControl({
+      loaded: () => W.reduce((n, u) => n + (u ? 1 : 0), 0),
       // בכל צעד בתחנה: מחזיר את הקרון שצריך להיות מתחת לעגורן, או -1 כשאפשר לצאת
       station(isPort, dwell) {
         st.at = isPort; st.y = T0.y + 1.33;

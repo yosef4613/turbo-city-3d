@@ -176,8 +176,8 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (held) { held = null; try { V().carry(t.vid, null); } catch { /* */ } }
         if (req && !L) req.cancel();
         if (L && !t.cargo) { // המנוף כבר בדרך עם המכולה (או אל המכולה): מניח אותה במקום פנוי בערימה
-          const z = box && box.u ? box.u.z : bayZ(2), k = z < (bayZ(RTG_ZONE[0][1]) + bayZ(RTG_ZONE[1][0])) / 2 ? 0 : 1;
-          L.cell = freeCell(RTG_ZONE[k]);
+          const z = box && box.u ? box.u.z : bayZ(2), b = clamp(Math.round((z - BAY_Z) / BAY_D), 0, BAYS - 1);
+          L.cell = freeCell(RTG_ZONE.find((q) => b >= q[0] && b <= q[1]));
           L.cell.rsv++;
           for (const c of sim.rtg) if (c.cargo && c.cargo.boxes.includes(box) && c.ph > 4) { c.ph = 4; c.w = 0; } // קודם מעלים, ואז נוסעים
         }
@@ -254,7 +254,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
     const c = kind === 'sts' ? sim.sts[k] : sim.rtg[k];
     if (!c) return null;
     let idle = 0, bump = 0, bumpT = 0, snap = null, on = false, ended = false;
-    const lim = kind === 'rtg' ? { a0: bayZ(c.zone[0]) - 7, a1: bayZ(c.zone[1]) + 7, b0: 1221.6, b1: 1242.4 } : { a0: c.z0 - 6, a1: c.z0 + 6, b0: 1166, b1: 1217 };
+    const lim = kind === 'rtg' ? { a0: bayZ(c.zone[0]) - 3.4, a1: bayZ(c.zone[1]) + 3.4, b0: 1221.6, b1: 1242.4 } : { a0: c.z0 - 6, a1: c.z0 + 6, b0: 1166, b1: 1217 };
     const railY = kind === 'rtg' ? sim.gy + RTG.h : c.y0 + 30;
     const half = () => lenOf(c.cargo || (c.job && c.job.u)) / 2;
     const from = (u) => { const s = u.stage; return s === 'tractor' ? 'מהגורר' : s === 'ship' ? 'מהאונייה' : 'מהערימה'; };
@@ -302,7 +302,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         // העבודה הבאה: מהתור של המנוף (גורר שעומד במקום / משאית), ואם אין — סידור הערימה
         if (!c.job) {
           idle += dt;
-          const i = c.queue.findIndex((q) => !q.tr || !!(q.tr.stop && q.tr.stop.here));
+          const i = c.queue.findIndex((q) => (q.tr ? !!(q.tr.stop && q.tr.stop.here) : !q.can || q.can()));
           if (i >= 0) c.job = c.queue.splice(i, 1)[0]; else if (kind === 'rtg' && idle > 2.2) c.job = restack();
           if (c.job) { c.ph = 0; c.w = 0; idle = 0; label(c.job); sfx('ding', c.x, railY, c.z, 0.5); }
         } else if (!c.job.txt) label(c.job);
@@ -313,14 +313,14 @@ export function createShift({ ctx, sim, road, groundAt }) {
         const aid = (w, d, vmax) => (w ? w * vmax * (Math.abs(d) < 1.6 && Math.sign(d) === Math.sign(w) ? 0.35 : 1) : P && Math.abs(d) < 0.8 ? clamp(d * 1.6, -0.45, 0.45) : 0); // קרוב ליעד — לאט, ויישור עדין לבד
         let da = 0, db = 0;
         if (snap) { snap.t += dt; const e = Math.min(1, dt * 7); c.a += (snap.a - c.a) * e; c.b += (snap.b - c.b) * e; c.va = c.vb = 0; if (snap.t > 0.5) snap = null; } else {
-          da = drive(c, 'a', aid(wa, P ? P.a - c.a : 0, c.sa), c.aa * 1.4, dt); db = drive(c, 'b', aid(wb, P ? P.b - c.b : 0, c.sb), c.ab * 1.4, dt);
+          da = drive(c, 'a', aid(wa, P ? P.a - c.a : 0, Math.min(3.4, c.sa)), Math.min(1.3, c.aa * 1.4), dt); db = drive(c, 'b', aid(wb, P ? P.b - c.b : 0, Math.min(4, c.sb)), c.ab * 1.4, dt);
         }
         const hz = half(), f0 = floorAt(c.b, c.a, 1.22, hz, c.cargo);
         const block = (a, b, vk) => { const f = floorAt(b, a, 1.22, hz, c.cargo); if (f > low + 0.04 && f > f0 + 0.04) { if (Math.abs(c[vk]) > 0.5 && bumpT <= 0) { bump++; bumpT = 1.2; sfx('clank', c.x, c.y, c.z); } c[vk] = 0; return true; } return false; };
         if (da) { const a = clamp(c.a + da, lim.a0, lim.a1); if (!block(a, c.b, 'va')) c.a = a; }
         if (db) { const b = clamp(c.b + db, lim.b0, lim.b1); if (!block(c.a, b, 'vb')) c.b = b; }
         const floor = floorAt(c.b, c.a, 1.22, hz, c.cargo) + (c.cargo ? BOX_H : 0), gap = c.y - floor;
-        const vy = inp.y > 0 ? c.sy : inp.y < 0 ? -Math.min(c.sy, 0.5 + Math.max(0, gap) * 1.1) : 0; // קרוב למטה — מאט
+        const sy = Math.min(4, c.sy), vy = inp.y > 0 ? sy : inp.y < 0 ? -Math.min(sy, 0.5 + Math.max(0, gap) * 1.1) : 0; // קרוב למטה — מאט
         const dy = drive(c, 'y', vy, c.ay * 1.6, dt);
         if (dy) { let y = c.y + dy; if (y > c.travel) { y = c.travel; c.vy = 0; } if (y < floor) { if (c.vy < -1.5) sfx('land', c.x, c.y, c.z, 0.5); y = floor; c.vy = 0; } c.y = y; }
         api.near = near;
@@ -344,7 +344,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (!q.seat) return 'low';
         const j = c.job, P = target();
         if (!c.cargo) {
-          const u = j.take(); c.cargo = u; u.held = c; sim.stage(u, c.kind); c.ph = 4; c.w = 0; snap = { a: P.a, b: P.b, t: 0 };
+          const u = j.take(); c.cargo = u; u.held = c; sim.face(u, c.h); sim.stage(u, c.kind); c.ph = 4; c.w = 0; snap = { a: P.a, b: P.b, t: 0 };
           sfx('clank', c.x, c.y, c.z); return 'lock';
         }
         const u = c.cargo;
@@ -523,6 +523,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
 
   return {
     sim, haul, crane, fork, scan, countable, bestSts,
+    nearRtg: (z) => sim.rtg.reduce((b, c, i) => (Math.abs(c.a - z) < Math.abs(sim.rtg[b].a - z) ? i : b), 0), // מנוף החצר הקרוב
     ready: () => road.ready(),
     step(dt) { unloadStep(dt); },
     // view.js: מצייר בזמן משמרת בלבד; far — צריך לצייר גם כשהנמל רחוק (המכולה על המשאית של השחקן)

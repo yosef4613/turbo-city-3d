@@ -21,6 +21,7 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
+  { id: 'boats', name: 'המעגן שלי', icon: 'anchor', c: '#1e8fa6' }, // r5-boats: חנות הסירות והסירות שלך (apps/boats.js)
   { id: 'save', name: 'שמירה', icon: 'save', c: '#4aa86a' },
   { id: 'settings', name: 'הגדרות', icon: 'gear', c: '#7d8c99' },
   // יומן רב־החובל (apps/journal.js) — רק אחרי שנפתח (m11)
@@ -480,8 +481,7 @@ export function createPhone(U) {
   }
 
   // ===== פתיחה וסגירה =====
-  // ליד המוסך (economy.garageView().open) — P פותח ישר את אפליקציית המוסך ("P לפתיחת אפליקציית המוסך")
-  const atGarage = () => { try { const g = U.api('economy', 'garageView'); return !!(g && g.open); } catch { return false; } };
+  // P פותח תמיד את הטלפון — מסך הבית — גם ליד המוסך וליד כל מקום אחר. תפריט של מקום נפתח רק ב-F (places.js; בקשת הבעלים 23.12)
   function open(app) {
     const was = P.open;
     if (!P.open) {
@@ -491,7 +491,6 @@ export function createPhone(U) {
       if (U.rootEl) U.rootEl.dataset.phone = 'on';
       U.emit('ui:phone', { open: true });
     }
-    if (!app && !was && atGarage()) app = 'garage';
     if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
     // פתיחה מחדש: תמיד מסך הבית, מצויר מחדש ועם מיקוד במקלדת (גם כשיש שיחה — המסך שמתחת לשיחה)
     else if (!was || app === 'home' || !P.viewArgs) { resetHome(); render(); }

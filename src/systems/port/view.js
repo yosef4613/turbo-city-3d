@@ -58,7 +58,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   }
   const _m = new THREE.Matrix4(), _o = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const put = (id, x, y, z, h, col = WHITE, sx = 1, sy = 1, sz = 1) => { _q.setFromAxisAngle(UP, -h); _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)); F.put(id, _m, col); };
-  let cam = null, clock = 0, count = 0;
+  let cam = null, clock = 0, count = 0, draws = 0;
   // יחידה (מכולה אחת או שתיים) לפי מטריצה של תחתית המרכז
   function drawBox(b, m) {
     _o.makeTranslation(0, 0, b.oz).premultiply(m);
@@ -116,7 +116,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (!any) for (const e of extra) if (e.active(d2xz)) { any = true; break; }
     if (!any) { if (nums && nums.mesh.visible) { nums.begin(); nums.end(); } return; }
     if (built < steps.length) { steps[built++](); return; }
-    nums.begin(); painted = 0; count = 0;
+    nums.begin(); painted = 0; count = 0; draws++;
     const S = sim.S;
     if (inPort) {
       for (const c of sim.rtg) {
@@ -164,5 +164,5 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   }
   let night = -1;
   void BOX_H; void OWNERS;
-  return { frame, extra, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built }), dispose() { if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
+  return { frame, extra, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built, draws }), dispose() { if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
 }

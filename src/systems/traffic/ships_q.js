@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { BOAT_T, boatOutline } from '../../../quarry/vehicles/boats.js';
 import { createGB } from './geo.js';
 import { CARGO_BRANDS, TRIM_WIN } from './ships_atlas.js';
+import { shipSize } from '../port/sizes.js';
 
 export { createShipAtlas, CARGO_BRANDS } from './ships_atlas.js';
 
@@ -159,6 +160,7 @@ function createSB(atlas) {
   return {
     f4, wall, box, slab, cyl, beam, rail, decal, lamp, rect,
     near(fn) { const l = lvl; lvl = 1; fn(); lvl = l; }, far(fn) { const l = lvl; lvl = -1; fn(); lvl = l; },
+    count: () => A.P.length / 3,
     build: () => ({ merged: toGeo(A, true, true), body: toGeo(F, true, false), glass: toGeo(G, true, false) }),
   };
 }
@@ -273,19 +275,25 @@ export function hullQ(sb, type, lv, opt = {}) {
 
 // ---------- כל הסוגים ----------
 const SMALL = new Set(['motor', 'console', 'sport', 'speed', 'rent', 'cruiser', 'sail', 'jetski', 'yacht', 'yachtL']);
-const BIG = { container: 1, tanker: 1, cruise: 1, roro: 1 };
+const BIG = { container: 1, feeder: 1, bulk: 1, tanker: 1, cruise: 1, roro: 1 };
+// ערכות צבע משלהן (r5-port): כל אונייה נבדלת מהאחרות במבט אחד
+const LV = {
+  feeder: { hull: '#d9641c', stripe: '#f4f1e8', sup: '#fbfaf4', deck: '#8b8f8c', boot: '#5a2320', funnel: '#1d6f8f' },
+  bulk: { hull: '#2c7350', stripe: '#f2efe2', sup: '#f4f3ea', deck: '#9a5a45', boot: '#7a2a24', funnel: '#e9b52a' },
+  police: { hull: '#f7f9fb', stripe: '#1c4fb0', sup: '#ffffff', deck: '#9aa4ab', boot: '#1c2f55', funnel: '#1c4fb0' },
+  fire: { hull: '#d3201c', stripe: '#f6d02c', sup: '#fbfbf6', deck: '#7d868a', boot: '#2a2f35', funnel: '#d3201c' },
+  mega: { hull: '#16294a', stripe: '#d8b26a', sup: '#fdfdfb', deck: '#cfa46c', boot: '#7a2a24', funnel: '#fdfdfb' },
+};
+const SLOOP = [{ hull: '#fbfbf8', stripe: '#1f6fb0', sail: '#ffffff', jib: '#f7f8f8', band: '#1f6fb0' }, { hull: '#1d3f6e', stripe: '#f2f2ee', sail: '#fdf6e6', jib: '#e23b2e', band: '#e23b2e' }, { hull: '#f6f3ea', stripe: '#e8872a', sail: '#ffffff', jib: '#f6b42c', band: '#1f9a8a' }];
 // kind: container | tanker | cruise | ferry | roro | trawl | fish | tug | pilot | tour, והקטנות (SMALL)
 // מחזיר { merged — הרשת הקרובה, body + glass — הרחוקה, L, B, fb }
 export function buildShipQ(kind, name, atlas, liv = 0) {
   if (SMALL.has(kind)) return smallBoat(kind, liv, atlas);
   const sb = createSB(atlas);
-  const type = kind === 'cruise' ? 'tour' : kind;
-  const T = BOAT_T[type] || BOAT_T.motor;
-  const lv = Object.assign({}, T.lv[liv % T.lv.length]);
+  const D = shipSize(kind), type = BOAT_T[D.type] ? D.type : 'motor';
+  const T = BOAT_T[type];
+  const lv = Object.assign({}, LV[kind] || (kind === 'sloop' ? { ...SLOOP[liv % 3], sup: '#ffffff', deck: '#d9b98a', boot: '#23394f' } : T.lv[liv % T.lv.length]));
   lv.hull = lift(lv.hull);
-  const D = { L: T.real[0], B: T.real[1], fb: T.fb };
-  if (kind === 'cruise') Object.assign(D, { L: 150, B: 24, fb: 7.5 }); // אוניית הנוסעים הגדולה: אותו קו של tour, בגודל של אוניית שייט
-  if (kind === 'container') Object.assign(D, { L: 132, B: 21 });
   const { L, B, fb } = D;
   const sup = lv.sup || '#f2f2ee', funnel = lv.funnel || lv.stripe || '#c43b2f', dark = '#2a2f35', grey = '#aeb6b9';
   const bootH = Math.min(1.1, fb * 0.17), stripeH = Math.min(1.2, fb * 0.13);
@@ -295,15 +303,21 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   const ports = (y1, step, r) => (c, x, y, w, h, px, py, ge) => { // שורת אשנבים עגולים (מוארים חלקית בלילה)
     for (let m = L * 0.24, k = 0; m < L * 0.765; m += step, k++) { c.fillStyle = '#c8d0d4'; c.fillRect(x + m * px - r - 1, y + h * y1 - r - 1, r * 2 + 2, r * 2 + 2); c.fillStyle = '#1d2c3a'; c.fillRect(x + m * px - r, y + h * y1 - r, r * 2, r * 2); if ((k * 7) % 5 < 3 && ge) { ge.fillStyle = '#ffcf90'; ge.fillRect(x + m * px - r, y + h * y1 - r, r * 2, r * 2); } }
   };
-  const art = { container: big('BOXLINE', 4.4, '#ffffff'), roro: null, cruise: (c, x, y, w, h) => { const q = [['#1f6fb0', 0.60], ['#f4b62c', 0.70], ['#2f9fd6', 0.76]]; q.forEach(([k, t], i) => { c.fillStyle = k; c.beginPath(); c.moveTo(x, y + h * t); for (let i2 = 0; i2 <= 40; i2++) c.lineTo(x + (w * i2) / 40, y + h * (t + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); for (let i2 = 40; i2 >= 0; i2--) c.lineTo(x + (w * i2) / 40, y + h * (t + (i === 0 ? 0.075 : 0.035) + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); c.fill(); }); } }[kind];
+  const slash = (cols) => (c, x, y, w, h) => { cols.forEach(([k, a, b]) => { for (const m of [0, 1]) { const X = (t) => x + w * (m ? 1 - t : t); c.fillStyle = k; c.beginPath(); c.moveTo(X(a), y); c.lineTo(X(b), y); c.lineTo(X(b - 0.05), y + h); c.lineTo(X(a - 0.05), y + h); c.fill(); } }); }; // פסים אלכסוניים (סימטרי — שני הצדדים)
+  const art = { container: big('BOXLINE', 4.4, '#ffffff'), feeder: big('CRATEWAY', 3.0, '#ffffff', 0.5), bulk: big('GRANO', 3.3, '#f2efe2', 0.52), police: slash([['#1c4fb0', 0.2, 0.3], ['#e23b2e', 0.31, 0.325]]), fire: slash([['#f6d02c', 0.24, 0.29], ['#ffffff', 0.3, 0.32]]), roro: null, cruise: (c, x, y, w, h) => { const q = [['#1f6fb0', 0.60], ['#f4b62c', 0.70], ['#2f9fd6', 0.76]]; q.forEach(([k, t], i) => { c.fillStyle = k; c.beginPath(); c.moveTo(x, y + h * t); for (let i2 = 0; i2 <= 40; i2++) c.lineTo(x + (w * i2) / 40, y + h * (t + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); for (let i2 = 40; i2 >= 0; i2--) c.lineTo(x + (w * i2) / 40, y + h * (t + (i === 0 ? 0.075 : 0.035) + Math.sin((i2 / 40) * Math.PI * 2 + 0.6) * 0.1)); c.fill(); }); } }[kind];
   const after = kind === 'cruise' ? (...a) => { ports(0.3, 2.6, 2.4)(...a); } : null;
-  const uv = atlas.hull(kind + liv, !!BIG[kind], { L, fb, hull: lv.hull, stripe: lv.stripe || lv.hull, boot: lift(lv.boot || '#7a2a24'), bootH: Math.max(bootH, fb * 0.12), stripeH, art, after, rust: kind === 'cruise' ? 0.15 : kind === 'ferry' || kind === 'pilot' ? 0.4 : kind === 'tanker' ? 1.3 : 1 });
+  const uv = atlas.hull(kind + liv, !!BIG[kind], { L, fb, hull: lv.hull, stripe: lv.stripe || lv.hull, boot: lift(lv.boot || '#7a2a24'), bootH: Math.max(bootH, fb * 0.12), stripeH, art, after, rust: kind === 'cruise' || kind === 'mega' || kind === 'sloop' || kind === 'police' ? 0.12 : kind === 'fire' ? 0.3 : kind === 'ferry' || kind === 'pilot' ? 0.4 : kind === 'tanker' ? 1.3 : 1 });
   const hullOpt = {
-    container: { rake: 7.5, flare: 0.5, bulb: 1.9, bulwark: 1.5, rail: 1, sheer: 2.6 }, tanker: { rake: 5.5, flare: 0.4, bulb: 1.8, bulwark: 1.3, rail: 1 },
+    container: { rake: 7.5, flare: 0.5, bulb: 1.9, bulwark: 1.5, rail: 1, sheer: 2.6 }, feeder: { rake: 4.5, flare: 0.45, bulb: 1.3, bulwark: 1.5, rail: 1, sheer: 3 }, bulk: { rake: 3.5, flare: 0.3, bulb: 1.4, bulwark: 1.1, rail: 1, sheer: 1.8 },
+    police: { rake: 2.2, flare: 0.5, bulwark: 0.3, sheer: 0.8 }, fire: { rake: 1.6, flare: 0.4, bulwark: 0.95, sheer: 1.3 }, sloop: { rake: 2.4, flare: 0.35, sheer: 0.45 }, mega: { rake: 5, flare: 0.5, bulwark: 0.7, sheer: 1.6 }, tanker: { rake: 5.5, flare: 0.4, bulb: 1.8, bulwark: 1.3, rail: 1 },
     cruise: { rake: 12, flare: 0.55, bulb: 1.8, bulwark: 1.3, rail: 1, sheer: 1.8 }, roro: { rake: 5, flare: 0.4, bulb: 1.7, bulwark: 1.2 },
     ferry: { rake: 2.2, flare: 0.3, bulwark: 0.9, rail: 1 }, trawl: { rake: 2.6, flare: 0.5, bulwark: 1.1, rail: 1, sheer: 1.6 }, fish: { rake: 1.0, flare: 0.5, bulwark: 0.45, sheer: 0.6 },
     tug: { rake: 1.2, flare: 0.35, bulwark: 1.0, sheer: 1.3 }, pilot: { rake: 1.7, flare: 0.5, bulwark: 0.4 }, tour: { rake: 3, flare: 0.5, bulwark: 0.9, rail: 1 },
   }[kind] || {};
+  // פנסים כחולים מהבהבים: שתי קבוצות, אחת בתחילת הרשת ואחת בסופה — מהבהבים בהחלפת drawRange (בלי חומר ובלי קריאת ציור)
+  const FL = { police: [fb + 4.55, -L * 0.03 + 0.9, B * 0.22, 1.15], fire: [fb + 5.5, -L * 0.03 - 0.4, B * 0.24, 1.2] }[kind];
+  const flash = (sd) => { if (FL) sb.near(() => sb.lamp(sd * FL[2], FL[0], FL[1], FL[3], atlas.lampUV.blue)); return sb.count(); };
+  const fA = flash(1);
   const H = hullQ(sb, type, lv, { L, B, fb, uv, atlas, bootH, stripeH, ...hullOpt });
   const LU = atlas.lampUV;
 
@@ -391,6 +405,13 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
       sb.decal([0, ys, zt + 0.12], [0, 0, 1], [0, 1, 0], sw, Math.min(size, hs * 0.24), u);
     });
   };
+  // הכיתוב הגדול בגרסה הרחוקה: מלבן לכל אות (בלי טקסטורה) — מרחוק נראה אותו דבר, ובלי קפיצה במעבר
+  const farText = (zc, y, w, h, letters, col, x = null) => sb.far(() => { const n = letters.length, p = w / n; for (const sd of [1, -1]) for (let i = 0; i < n; i++) { if (letters[i] === ' ') continue; const z0 = zc + sd * (w / 2 - i * p - p * 0.16), z1 = z0 - sd * p * 0.68, X = (z, yy) => (x == null ? H.pt(sd, z, yy)[0] + sd * 0.1 : sd * x); sb.f4([[X(z0, y - h / 2), y - h / 2, z0], [X(z1, y - h / 2), y - h / 2, z1], [X(z1, y + h / 2), y + h / 2, z1], [X(z0, y + h / 2), y + h / 2, z0]], [sd, 0, 0], { c: col }); } });
+  if (kind === 'container') farText(0, fb * 0.44, 28, 2.6, 'BOXLINE', '#aebccd');
+  if (kind === 'feeder') farText(0, fb * 0.5, 22, 1.9, 'CRATEWAY', '#f3dccb');
+  if (kind === 'bulk') farText(0, fb * 0.48, 15, 2.0, 'GRANO', '#cfd8c8');
+  if (kind === 'police') farText(0, fb * 0.6, 3.4, 0.5, 'משטרה', '#1c4fb0');
+  if (kind === 'fire') farText(0, fb * 0.58, 7, 0.75, 'כיבוי והצלה', '#ffffff');
   // פס גומי שטוח לאורך שפת הסיפון (פאה אחת: קורה עגולה מחזירה אור שמש מלמעלה ונראית אפורה)
   const band = (sd, z0, z1, out, h) => { const q = (z, y) => { const a = H.pt(sd, z, H.deckY(z) - y); return [a[0] + sd * out, a[1], a[2]]; }; sb.f4([q(z0, h + 0.05), q(z1, h + 0.05), q(z1, 0.05), q(z0, 0.05)], [sd, 0, 0], { c: '#15181b', s: [0.6, 0.6, 1.2, 1.2] }); };
   // תריסי אוורור על בית המכונות
@@ -400,37 +421,29 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
   // כננת עוגן ועמודי קשירה על סיפון החרטום
   const foredeck = (z, s) => sb.near(() => { const y = H.deckY(z); sb.cyl(0, y + s * 0.5, z, s * 0.45, s * 3.4, 'x', '#5d696f', 8); for (const sd of [1, -1]) { sb.box(sd * s * 1.2, y, z, s * 0.35, s * 1.1, s * 1.1, '#3f6b5c'); sb.cyl(sd * s * 2.6, y + s * 0.35, z - s * 2, s * 0.2, s * 0.7, 'y', '#e8c23a', 6); } });
 
-  if (kind === 'container') {
-    const zH = L * 0.36; // המגורים מאחור
-    const h = house(zH, 11, B * 0.74, fb, 5, { wings: 1.32 });
-    stack(0, fb + 14, zH + 9.2, 4.6, 10, 5.2, funnel);
-    sb.box(0, fb, zH + 9.2, B * 0.6, 14, 6.4, sup, { ao: 0.72, top: '#8d9a9c' }); // בית המכונות מתחת לארובה
-    vents(B * 0.3, fb + 3, zH + 9.2, 4.6, 3);
-    mast(zH - 1.4, h.top, 6.5); dome(-3.4, h.top, zH + 0.6, 0.9); dome(3.4, h.top, zH + 0.6, 0.6);
-    mast(-L / 2 + 7.5, H.deckY(-L / 2 + 7.5), 9);
-    foredeck(-L / 2 + 13, 1.1); anchor(2.2);
-    flagAt(H.deckY(L / 2 - 1) + 4.2, L / 2 - 1.6, 2.4);
-    nav(h.z, h.y + 1.9, h.wing, 0.95);
-    for (const sd of [1, -1]) lifeboat(sd, B * 0.37 + 1.5, fb + 6.2, zH + 0.4, 7);
-    crane(-B * 0.33, fb, zH + 14.6, 7, 8, 2.4, '#f2a81c');
+  // ערמות מכולות. spec — [z, קומות, כמה מקומות חיים לרוחב (0 — אין)]; bridges — גשרי קשירה בין המפרצים
+  const slots = [];
+  const stacks = (spec, seed, bridges) => {
     // מכולות: מפרצים של 12.2 מ' מהחרטום עד המגורים. רק הפאות שנראות נבנות (השכנה נמוכה יותר), כל מכולה עם צלעות ומסגרת
     const pal = ['#c93a30', '#3b86cf', '#2f9a7d', '#e47a28', '#efb722', '#8a3040', '#c3c9cd', '#35aabb', '#6a737a', '#efe6d2', '#4f6fb8', '#7d9a3f'];
-    const cw = 2.44, ch = 2.59, cl = 12.2, gap = 0.12, y0 = fb + 1.0;
-    let sd0 = 97; const rr = () => { sd0 = (sd0 * 16807) % 2147483647; return sd0 / 2147483647; };
+    const cw = 2.44, ch = 2.59, cl = 12.2, gap = 0.12;
+    let sd0 = seed; const rr = () => { sd0 = (sd0 * 16807) % 2147483647; return sd0 / 2147483647; };
     const bays = [];
-    for (let z = -L * 0.33; z < zH - 13; z += 13.0) {
-      const hw = Math.min(H.halfW(z - 6), H.halfW(z + 6)), nc = Math.min(8, Math.floor((hw * 2 - 1.2) / (cw + 0.1)));
-      const base = 3 + Math.floor(rr() * 2.4), hs = [];
-      for (let c = 0; c < nc; c++) hs.push(clamp(base - (rr() < 0.32 ? 1 : 0) + (rr() < 0.16 ? 1 : 0), 2, 5));
-      bays.push({ z, nc, hs });
+    for (const [z, base, live] of spec) {
+      const hw = Math.min(H.halfW(z - 6), H.halfW(z + 6)), nc = Math.min(8, Math.floor((hw * 2 - 0.9) / (cw + 0.12)));
+      const y0 = Math.max(fb, H.deckY(z - 6) - 0.4) + 1.0, hs = [];
+      for (let c = 0; c < nc; c++) hs.push(live ? base : clamp(base - (rr() < 0.32 ? 1 : 0) + (rr() < 0.16 ? 1 : 0), 2, 5));
+      // מפרץ חי: בקומה העליונה, באמצע הרוחב, אין מכולות אפויות — הפנקס של הנמל מצייר שם מכולות אמיתיות (docs/v2/r5-port.md)
+      if (live) { const c0 = Math.min(nc - live, Math.ceil((nc - live) / 2)); for (let c = c0; c < c0 + live; c++) { hs[c] = base - 1; slots.push({ x: (c - (nc - 1) / 2) * (cw + gap), y: y0 + (base - 1) * ch, z }); } }
+      bays.push({ z, nc, hs, y0 });
     }
     const X = (nc, c) => (c - (nc - 1) / 2) * (cw + gap);
     const hAt = (b, x) => { if (!b) return 0; const c = Math.round(x / (cw + gap) + (b.nc - 1) / 2); return c >= 0 && c < b.nc ? b.hs[c] : 0; };
     bays.forEach((b, bi) => {
-      const { z, nc, hs } = b, wB = nc * (cw + gap);
-      sb.box(0, fb - 0.05, z, wB + 0.5, 1.05, cl + 0.3, '#66767c', { ao: 0.6, no: 't' }); // דופן פתח הסַפָּן
+      const { z, nc, hs, y0 } = b, wB = nc * (cw + gap);
+      sb.box(0, fb - 0.05, z, wB + 0.5, y0 - fb + 0.05, cl + 0.3, '#66767c', { ao: 0.6, no: 't' }); // דופן פתח הסַפָּן
       // גשר קשירה בין המפרצים: עמודים ומשטח
-      sb.near(() => { for (const x of [-wB / 2 - 0.25, wB / 2 + 0.25]) sb.box(x, fb, z - cl / 2 - 0.4, 0.35, 6.4, 0.45, '#8c989d'); sb.box(0, fb + 6.2, z - cl / 2 - 0.4, wB + 0.8, 0.25, 0.6, '#8c989d', { bot: true });
+      sb.near(() => { if (bridges) for (const x of [-wB / 2 - 0.25, wB / 2 + 0.25]) sb.box(x, fb, z - cl / 2 - 0.4, 0.35, 6.4, 0.45, '#8c989d'); if (bridges) sb.box(0, fb + 6.2, z - cl / 2 - 0.4, wB + 0.8, 0.25, 0.6, '#8c989d', { bot: true });
         for (const sd of [1, -1]) sb.decal([sd * (wB / 2 + 0.5), fb + 5.4, z - cl / 2 - 0.4], [sd, 0, 0], [0, 1, 0], 1.1, 1.1, LU.white); }); // פנסי עבודה — שורה לאורך הדופן בלילה
       for (let c = 0; c < nc; c++) for (let y = 0; y < hs[c]; y++) {
         const x = X(nc, c), cy = y0 + y * ch, hL = c > 0 ? hs[c - 1] : 0, hR = c + 1 < nc ? hs[c + 1] : 0;
@@ -452,7 +465,156 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
         }
       }
     });
+  };
+
+  if (kind === 'container') {
+    const zH = 41.5; // המגורים מאחור
+    const h = house(zH, 11, B * 0.74, fb, 5, { wings: 1.32 });
+    stack(0, fb + 14, zH + 9.2, 4.6, 10, 5.2, funnel);
+    sb.box(0, fb, zH + 9.2, B * 0.6, 14, 6.4, sup, { ao: 0.72, top: '#8d9a9c' }); // בית המכונות מתחת לארובה
+    vents(B * 0.3, fb + 3, zH + 9.2, 4.6, 3);
+    mast(zH - 1.4, h.top, 6.5); dome(-3.4, h.top, zH + 0.6, 0.9); dome(3.4, h.top, zH + 0.6, 0.6);
+    mast(-L / 2 + 7.5, H.deckY(-L / 2 + 7.5), 9);
+    foredeck(-L / 2 + 13, 1.1); anchor(2.2);
+    flagAt(H.deckY(L / 2 - 1) + 4.2, L / 2 - 1.6, 2.4);
+    nav(h.z, h.y + 1.9, h.wing, 0.95);
+    for (const sd of [1, -1]) lifeboat(sd, B * 0.37 + 1.5, fb + 6.2, zH + 0.4, 7);
+    crane(-B * 0.33, fb, zH + 16, 7, 8, 2.4, '#f2a81c');
+    stacks([[-52, 3, 3], [-39, 4, 0], [-26, 4, 3], [-13, 5, 0], [0, 4, 3], [13, 5, 0], [26, 4, 3]], 97, true);
     names(-L / 2 + L * 0.155, fb * 0.8, 1.75);
+  } else if (kind === 'feeder') {
+    // אוניית מכולות קטנה: הגשר והמגורים בחרטום, הסיפון נמוך ופתוח עד הירכתיים, ושם ארובה כפולה לבד — הפוך מהגדולה
+    const zH = -L / 2 + 6.6, yd = H.deckY(zH) - 0.7;
+    const h = house(zH, 6.6, B * 0.72, yd, 3, { wings: 1.3 });
+    mast(zH + 0.6, h.top, 5.5); dome(2.4, h.top, zH + 1, 0.7);
+    anchor(1.6);
+    stacks([[-26, 3, 4], [-13, 3, 0], [0, 3, 0], [13, 3, 0], [26, 3, 4]], 1231, false);
+    // הקיר שמגן על המכולות הראשונות מהגלים, ומסילות תאים (cell guides) בין המפרצים
+    sb.box(0, fb, -32.7, B * 0.86, 5.4, 0.35, lv.hull, { top: '#ffffff' });
+    for (const z of [-19.5, -6.5, 6.5, 19.5]) for (const sd of [1, -1]) sb.box(sd * (B / 2 - 0.55), fb, z, 0.4, 8.2, 0.5, '#f2c230', { no: 't' });
+    sb.box(0, fb, L / 2 - 6.6, B * 0.66, 2.8, 5.4, sup, { trimS: 'house', trimK: 'house', top: '#8d9a9c', ao: 0.75 });
+    for (const sd of [1, -1]) stack(sd * B * 0.2, fb + 2.8, L / 2 - 6.6, 2.0, 7, 3, funnel);
+    mast(L / 2 - 3.6, fb + 2.8, 5, { lamp: false });
+    flagAt(H.deckY(L / 2 - 1) + 3.6, L / 2 - 1.2, 1.9);
+    nav(h.z, h.y + 1.9, h.wing, 0.8);
+    lifeboat(1, B * 0.2, fb + 2.9, L / 2 - 2.9, 4.6);
+    names(-L / 2 + L * 0.2, H.deckY(-L / 2 + L * 0.2) * 0.8, 1.35);
+  } else if (kind === 'bulk') {
+    // צובר: סיפון אדמדם עם מכסי סַפָּנים, שלושה מנופים צהובים עם כף, ושני סַפָּנים פתוחים עם גרעינים; המגורים מאחור
+    const zH = L * 0.385;
+    const h = house(zH, 8.5, B * 0.7, fb, 3, { wings: 1.4 });
+    stack(0, fb + 8.6, zH + 6.6, 3.6, 6.5, 4, funnel); sb.box(0, fb, zH + 6.6, B * 0.5, 8.6, 4.8, sup, { ao: 0.72, top: '#8d9a9c' });
+    mast(zH - 1, h.top, 5); dome(2.4, h.top, zH + 0.6, 0.7);
+    mast(-L / 2 + 5.5, H.deckY(-L / 2 + 5.5), 7);
+    foredeck(-L / 2 + 9, 0.9); anchor(1.7);
+    flagAt(H.deckY(L / 2 - 1) + 3.4, L / 2 - 1.2, 1.9);
+    nav(h.z, h.y + 1.9, h.wing, 0.85);
+    for (const sd of [1, -1]) lifeboat(sd, B * 0.35 + 1.2, fb + 4.6, zH + 0.4, 5.6);
+    const hold = 13, pitch = 18.2, z0 = -L * 0.335, hwB = B * 0.56;
+    for (let k = 0; k < 4; k++) {
+      const z = z0 + k * pitch, open = k === 1 || k === 2, y = fb + 1.7;
+      sb.box(0, fb, z, hwB, 1.7, hold, '#b8432f', { ao: 0.6, no: open ? 't' : '', top: '#c4513a' });
+      if (open) { // פתוח: שפה כהה, ערמת גרעינים זהובה, והמכסים מקופלים בקצה
+        sb.f4([[-hwB / 2, y, z - hold / 2], [hwB / 2, y, z - hold / 2], [hwB / 2, y, z + hold / 2], [-hwB / 2, y, z + hold / 2]], [0, 1, 0], { c: k === 1 ? '#8a6420' : '#5a4a34' });
+        sb.box(0, y, z + 0.8, hwB - 1, 1.5, hold - 3, k === 1 ? '#e8b440' : '#c98f3c', { tx: 3.1, tz: 3.6, ao: 0.75 });
+        for (const e of [-1, 1]) sb.box(0, y, z + e * (hold / 2 - 0.7), hwB + 0.4, 3.1, 0.5, '#c4513a', { ao: 0.7 });
+      } else {
+        for (let q = 0; q < 4; q++) sb.box(0, y, z - hold / 2 + (q + 0.5) * (hold / 4), hwB + 0.5, 0.55, hold / 4 - 0.25, q % 2 ? '#c4513a' : '#cf5c44', { ao: 0.7, tz: 0.12 });
+      }
+      sb.near(() => { for (const sd of [1, -1]) for (let q = 0; q < 5; q++) sb.box(sd * (hwB / 2 + 0.25), fb, z - hold / 2 + 1 + q * 2.7, 0.5, 1.5, 0.25, '#8f3324', { no: 't', tx: 0.12 }); });
+    }
+    // המנופים: עמוד לבן, תא וזרוע צהובים, וכף שתלויה מעל הסַפָּן
+    const yel = '#f4b81c';
+    [[0, 0.18, 0.5], [1, -2.6, 0.34], [2, 0.5, 0.62]].forEach(([k, ang, up]) => {
+      const z = z0 + (k + 0.5) * pitch, hP = 11.5, reach = 14.5, dx = Math.sin(ang), dz = -Math.cos(ang), yb = fb + hP * 0.72, tip = [dx * reach * Math.cos(up), yb + reach * Math.sin(up), z + dz * reach * Math.cos(up)];
+      sb.box(0, fb, z, 3.6, 2.2, 3.4, '#e9ece9', { ao: 0.7 });
+      sb.cyl(0, fb + hP * 0.45, z, 1.15, hP * 0.7, 'y', '#f4f4ee', 10, 1.0, false);
+      sb.box(-dx * 0.6, fb + hP * 0.72, z - dz * 0.6, 3.1, 3.6, 3.4, yel, { tx: 0.3, tz: 0.3, top: '#ffd45c' });
+      sb.near(() => sb.box(dx * 1.4, fb + hP * 0.76, z + dz * 1.4, 1.5, 1.5, 1.5, '#23313d'));
+      for (const s of [-1, 1]) sb.beam([dz * s * 1.0 + dx * 1.2, yb, z - dx * s * 1.0 + dz * 1.2], tip, 0.75, yel);
+      sb.near(() => { for (let q = 1; q < 5; q++) { const t = q / 5, w = 1 - t, m = [dx * 1.2, yb, z + dz * 1.2], P = (s, tt) => [lerp(m[0] + dz * s * 1.0, tip[0], tt), lerp(yb, tip[1], tt), lerp(m[2] - dx * s * 1.0, tip[2], tt)]; void w; sb.beam(P(-1, t), P(1, t + 0.1), 0.24, '#d99a12'); }
+        const top = [-dx * 1.2, fb + hP * 1.32, z - dz * 1.2]; sb.beam([0, fb + hP, z], top, 0.4, yel); sb.beam(top, tip, 0.12, dark); });
+      const yg = Math.max(fb + 5, tip[1] - 6.5); // הכף: שני רבעי גליל סגורים
+      sb.beam(tip, [tip[0], yg + 1.6, tip[2]], 0.16, dark);
+      sb.box(tip[0], yg + 0.9, tip[2], 1.0, 0.8, 1.6, '#c43b2f'); sb.box(tip[0], yg - 0.7, tip[2], 2.8, 1.6, 2.2, '#3a4046', { tx: 0.75, tz: 0.1 }); sb.near(() => sb.box(tip[0], yg - 1.5, tip[2], 1.4, 0.8, 2.0, '#2c3136', { tx: -0.6, bot: true }));
+    });
+    names(-L / 2 + L * 0.17, fb * 0.78, 1.45);
+  } else if (kind === 'police') {
+    // משטרה: לבן וכחול, תא נמוך ומשופע, קשת עם מכ"ם ופנסים כחולים מהבהבים, סירת גומי בירכתיים
+    const zc = -L * 0.03, len = L * 0.4, ww = B * 0.68, y2 = fb + 2.55;
+    sb.box(0, fb, zc, ww, 1.15, len, '#ffffff', { no: 't', ao: 0.75, tf: 0.5 });
+    sb.box(0, fb + 1.15, zc + 0.25, ww * 0.99, 1.35, len - 0.5, '#ffffff', { trim: 'bridge', no: 't', tf: 1.25, tx: 0.16 });
+    sb.box(0, fb + 0.45, zc, ww + 0.06, 0.4, len - 1.2, '#1c4fb0', { no: 'tfk', ao: 1 });
+    sb.slab(0, y2 - 0.05, zc + 0.95, ww * 0.94, len * 0.8, '#1c4fb0', '#f4f7fa', 0.16);
+    for (const sd of [1, -1]) sb.decal([sd * (H.halfW(0) + 0.07), fb * 0.6, 0], [sd, 0, 0], [0, 1, 0], 6.4, 0.8, atlas.name('משטרה', '#1c4fb0', lv.hull));
+    sb.near(() => sb.f4([[-1.5, y2 + 0.13, zc + 2.6], [1.5, y2 + 0.13, zc + 2.6], [1.5, y2 + 0.13, zc + 3.6], [-1.5, y2 + 0.13, zc + 3.6]], [0, 1, 0], { c: '#1c4fb0' }));
+    const za = zc + 0.9; // הקשת
+    for (const sd of [1, -1]) sb.beam([sd * ww * 0.42, y2, za + 0.9], [sd * ww * 0.3, y2 + 1.25, za], 0.26, '#ffffff');
+    sb.box(0, y2 + 1.2, za, ww * 0.78, 0.2, 0.6, '#ffffff', { bot: true });
+    sb.box(0, y2 + 1.4, za, ww * 0.7, 0.26, 0.4, '#1c4fb0');
+    sb.cyl(0, y2 + 1.85, za + 0.1, 0.42, 0.4, 'y', '#f7f8f8', 8, 0.34); sb.beam([0.9, y2 + 1.4, za], [1.0, y2 + 3.0, za + 0.3], 0.05, '#2a2f35'); sb.beam([-0.9, y2 + 1.4, za], [-1.0, y2 + 2.7, za + 0.3], 0.05, '#2a2f35');
+    // סירת הגומי על רמפה, מעקה, תותח מים קטן בחרטום
+    const zr = L * 0.33; sb.cyl(0.85, fb + 0.62, zr, 0.3, 3.9, 'z', '#2b3138', 8); sb.cyl(-0.85, fb + 0.62, zr, 0.3, 3.9, 'z', '#2b3138', 8); sb.box(0, fb + 0.45, zr - 1.4, 1.5, 0.5, 0.9, '#2b3138', { tx: 0.2 }); sb.box(0, fb + 0.45, zr + 0.3, 0.6, 0.9, 0.7, '#f07a1c'); sb.box(0, fb + 0.55, zr + 1.9, 0.5, 0.95, 0.5, '#1d2126');
+    for (let i = 0; i < 6; i++) { const z0 = -L * 0.44 + i * L * 0.15, z1 = z0 + L * 0.15; for (const sd of [1, -1]) sb.rail([sd * H.halfW(z0) * 0.92, H.deckY(z0), z0], [sd * H.halfW(z1) * 0.92, H.deckY(z1), z1], 0.95); }
+    sb.box(0, H.deckY(-L * 0.33), -L * 0.33, 0.7, 0.55, 0.9, '#c3cacf'); sb.beam([0, H.deckY(-L * 0.33) + 0.6, -L * 0.33], [0, H.deckY(-L * 0.33) + 0.95, -L * 0.33 - 1.1], 0.16, '#2b3138');
+    flagAt(fb + 1.9, L / 2 - 0.4, 0.95); nav(zc - 1, fb + 2, ww / 2, 0.36);
+    names(-L / 2 + L * 0.27, H.deckY(-L / 2 + L * 0.27) * 0.72, 0.42);
+  } else if (kind === 'fire') {
+    // סירת כיבוי: גוף אדום עם פס צהוב, שלושה תותחי מים (חרטום, גג, מגדל אחורי), ופנסים כחולים
+    const zc = -L * 0.03, ww = B * 0.62, y1 = fb + 2.5, y2 = y1 + 2.35;
+    sb.box(0, fb, zc + 1, ww, 2.5, L * 0.38, sup, { trimS: 'house', trimF: 'house', trimK: 'house', no: 't' });
+    sb.box(0, fb + 0.25, zc + 1, ww + 0.08, 0.5, L * 0.38 + 0.08, '#d3201c', { no: 't', ao: 1 });
+    sb.slab(0, y1 - 0.06, zc + 1.2, ww + 0.9, L * 0.43, '#d3201c', '#8f979a', 0.24);
+    for (const sd of [1, -1]) sb.rail([sd * (ww / 2 + 0.4), y1 + 0.18, zc - 3.6], [sd * (ww / 2 + 0.4), y1 + 0.18, zc + 6.8], 0.95);
+    sb.box(0, y1 + 0.18, zc - 1.2, ww * 0.84, 2.1, L * 0.2, sup, { trim: 'bridge', no: 't', tf: 0.4 });
+    sb.slab(0, y2 - 0.1, zc - 1.1, ww * 0.95, L * 0.23, '#d3201c', '#f4f4ee', 0.2);
+    // תותח מים: בסיס, זרוע ופייה צהובה
+    const gun = (x, y, z, s) => { sb.cyl(x, y + s * 0.35, z, s * 0.36, s * 0.7, 'y', '#c3cacf', 8); sb.box(x, y + s * 0.7, z, s * 0.6, s * 0.5, s * 0.7, '#d3201c'); sb.beam([x, y + s * 0.95, z - s * 0.2], [x, y + s * 1.9, z - s * 1.9], s * 0.42, '#f6d02c'); sb.near(() => sb.cyl(x, y + s * 1.0, z + s * 0.45, s * 0.5, s * 0.1, 'z', '#2a2f35', 8)); };
+    gun(0, H.deckY(-L * 0.33), -L * 0.33, 1.05); gun(0, y2 + 0.1, zc - 1.8, 0.7);
+    const zt = L * 0.27; // המגדל האחורי: מסבך אדום
+    for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) sb.beam([x, fb, zt + z], [x * 0.7, fb + 3.5, zt + z * 0.7], 0.2, '#d3201c');
+    sb.near(() => { for (const sd of [1, -1]) { sb.beam([sd * 0.8, fb + 0.2, zt - 0.8], [sd * 0.6, fb + 3.2, zt + 0.6], 0.12, '#d3201c'); sb.beam([sd * 0.8, fb + 0.2, zt + 0.8], [sd * 0.6, fb + 3.2, zt - 0.6], 0.12, '#d3201c'); } });
+    sb.box(0, fb + 3.5, zt, 1.7, 0.16, 1.7, '#c3cacf', { bot: true }); gun(0, fb + 3.6, zt, 0.62);
+    for (const sd of [1, -1]) { sb.decal([sd * (H.halfW(0) + 0.08), fb * 0.58, 0], [sd, 0, 0], [0, 1, 0], 9.6, 1.2, atlas.name('כיבוי והצלה', '#ffffff', lv.hull)); sb.cyl(sd * B * 0.3, fb + 0.7, L * 0.38, 0.6, 0.9, 'x', '#f6d02c', 10); sb.decal([sd * (ww / 2 + 0.06), fb + 1.4, zc + 5.6], [sd, 0, 0], [0, 1, 0], 0.95, 0.95, atlas.ringUV); }
+    for (let i = 0; i < 6; i++) for (const sd of [1, -1]) { const z = -L * 0.3 + i * L * 0.14; if (i < 5) band(sd, z, z + L * 0.14, 0.1, 0.35); }
+    const mh = mast(zc + 2.2, y1 + 0.2, 3.1, { lamp: false }); sb.lamp(0, mh + 0.2, zc + 2.2, 0.45, LU.white);
+    flagAt(fb + 2.4, L / 2 - 0.7, 1.05); nav(zc - 2.6, y1 + 1.2, ww * 0.42, 0.45);
+    names(-L / 2 + L * 0.23, H.deckY(-L / 2 + L * 0.23) * 0.62, 0.7);
+  } else if (kind === 'sloop') {
+    // מפרשית בהפלגה: מפרש ראשי וחלוץ נפוחים לצד הרוח (‎−X), תא נמוך, תורן וחבלים
+    const S = SLOOP[liv % 3], zm = -L * 0.09, hm = 18, yb = fb + 1.75, lee = -1;
+    sb.box(0, fb, -L * 0.02, B * 0.52, 0.62, L * 0.36, '#ffffff', { tx: 0.25, tz: 0.4, ao: 0.8, top: '#f2f0e8' });
+    sb.near(() => { for (const sd of [1, -1]) sb.box(sd * B * 0.225, fb + 0.2, -L * 0.02, 0.08, 0.26, L * 0.25, '#22303c', { no: 'tfk' }); });
+    sb.box(0, fb + 0.03, L * 0.31, B * 0.5, 0.12, L * 0.24, '#8a5f38', { ao: 0.6 }); for (const sd of [1, -1]) sb.box(sd * B * 0.3, fb, L * 0.31, 0.45, 0.42, L * 0.24, '#ffffff', { ao: 0.7 });
+    sb.near(() => { sb.cyl(0, fb + 0.95, L * 0.37, 0.55, 0.05, 'z', '#dfe5e8', 10); sb.box(0, fb, L * 0.35, 0.22, 0.9, 0.22, '#ffffff'); });
+    sb.cyl(0, fb + hm / 2, zm, 0.1, hm, 'y', '#eef0ee', 6, 0.06, false);
+    const tip = [0, fb + hm, zm], tack = [0, H.deckY(-L * 0.46) + 0.35, -L * 0.46];
+    // יריעה בין שלוש נקודות: מקומרת לצד הרוח; פס צבע לרוחב
+    const sail = (A, Bp, C, belly, col, bandC, n = 7, m = 4) => { // A למטה בקדמה, Bp למטה מאחור, C למעלה
+      const P = (i, j) => { const t = i / n, u = j / m, w = 1 - t, r = 0.1 * Math.sin(t * Math.PI) * u; const p = [0, 1, 2].map((q) => A[q] * w + C[q] * t + (Bp[q] - A[q]) * w * u + (Bp[q] - A[q]) * r); p[0] += lee * belly * Math.sin(Math.PI * Math.min(1, u * 0.9 + 0.05)) * (0.35 + Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2)) * 0.65) * (w * 0.8 + 0.2); return p; };
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], c = bandC && (i === 1 || i === 2) ? bandC : col, k = 0.93 + 0.07 * ((i + j) % 2); sb.f4(q, [1, 0, 0], { c, s: [k, k, 1, 1] }); sb.f4(q, [-1, 0, 0], { c, s: [0.9, 0.9, 0.95, 0.95] }); }
+    };
+    const clew = [lee * 1.9, yb + 0.1, zm + L * 0.42];
+    sb.beam([0, yb, zm], [clew[0], yb - 0.05, clew[2] + 0.15], 0.17, '#eef0ee');
+    sail([lee * 0.1, yb + 0.2, zm + 0.12], clew, [0, fb + hm - 0.5, zm + 0.1], 0.75, S.sail, S.band);
+    sail(tack, [lee * 1.75, fb + 1.1, zm + 1.2], [0, fb + hm * 0.9, zm - 0.25], 1.05, S.jib, null, 7, 4);
+    sb.near(() => { sb.beam([0, fb + 0.3, L * 0.48], tip, 0.035, '#cfd6d8'); for (const sd of [1, -1]) { sb.beam([sd * B * 0.45, fb, zm + 0.2], [sd * 0.75, fb + hm * 0.55, zm], 0.035, '#cfd6d8'); sb.beam([sd * 0.75, fb + hm * 0.55, zm], tip, 0.035, '#cfd6d8'); } sb.beam([-0.75, fb + hm * 0.55, zm], [0.75, fb + hm * 0.55, zm], 0.06, '#eef0ee'); });
+    for (let i = 0; i < 5; i++) { const z0 = -L * 0.46 + i * L * 0.18, z1 = z0 + L * 0.18; for (const sd of [1, -1]) sb.rail([sd * H.halfW(z0) * 0.95, H.deckY(z0), z0], [sd * H.halfW(z1) * 0.95, H.deckY(z1), z1], 0.6); }
+    flagAt(fb + 1.3, L / 2 - 0.3, 0.7); nav(-L * 0.2, fb + 0.5, B * 0.42, 0.26); sb.lamp(0, fb + hm + 0.2, zm, 0.4, LU.white);
+  } else if (kind === 'mega') {
+    // יאכטת פאר: גוף כחול כהה ארוך, שלוש קומות לבנות משופעות עם פסי זכוכית כהים, מנחת מסוקים בחרטום ובריכה מאחור
+    const tier = (zf, zk, w, y, h, lean) => { const len = zk - zf, zc = (zf + zk) / 2; sb.box(0, y, zc, w, h, len, sup, { no: 't', tf: lean, ao: 0.85 }); for (const sd of [1, -1]) sb.f4([[sd * (w / 2 + 0.05), y + h * 0.32, zf + lean * 0.32 + 0.5], [sd * (w / 2 + 0.05), y + h * 0.32, zk - 1.1], [sd * (w / 2 + 0.05), y + h * 0.82, zk - 2.1], [sd * (w / 2 + 0.05), y + h * 0.82, zf + lean * 0.82 + 0.5]], [sd, 0, 0], { c: '#1b2a38', glass: true, uv: sb.rect(atlas.winRect) }); sb.f4([[-w * 0.44, y + h * 0.3, zf + lean * 0.3 - 0.05], [w * 0.44, y + h * 0.3, zf + lean * 0.3 - 0.05], [w * 0.42, y + h * 0.86, zf + lean * 0.86 - 0.05], [-w * 0.42, y + h * 0.86, zf + lean * 0.86 - 0.05]], [0, 0.3, -1], { c: '#1b2a38', glass: true, uv: sb.rect(atlas.winRect) }); sb.slab(0, y + h - 0.02, zc + 0.9, w + 0.7, len + 1.4 - lean * 0.6, '#ffffff', '#cfa46c', 0.2); };
+    tier(-L * 0.2, L * 0.33, B * 0.84, fb, 2.6, 3.2); tier(-L * 0.11, L * 0.25, B * 0.72, fb + 2.78, 2.5, 2.6); tier(-L * 0.03, L * 0.15, B * 0.56, fb + 5.46, 2.3, 2.2);
+    for (const [y, z0, z1, w] of [[2.8, L * 0.26, L * 0.35, 0.84], [5.5, L * 0.16, L * 0.27, 0.72]]) for (const sd of [1, -1]) sb.rail([sd * B * w / 2, fb + y, z0], [sd * B * w / 2, fb + y, z1], 0.95);
+    // קשת, כיפות ומכ"ם
+    for (const sd of [1, -1]) sb.beam([sd * B * 0.22, fb + 7.9, L * 0.1], [sd * B * 0.15, fb + 10, L * 0.075], 0.4, '#ffffff'); sb.box(0, fb + 9.9, L * 0.075, B * 0.36, 0.3, 1.1, '#ffffff', { bot: true }); dome(1.1, fb + 10.2, L * 0.075, 0.62); dome(-1.1, fb + 10.2, L * 0.075, 0.62); mast(L * 0.075, fb + 10.2, 2.6, { w: 0.12 });
+    { const y = H.deckY(-L * 0.31) + 0.12, r = 2.9, z = -L * 0.31; sb.near(() => sb.f4([[-r, y, z - r], [r, y, z - r], [r, y, z + r], [-r, y, z + r]], [0, 1, 0], { uv: sb.rect(atlas.heliUV) })); }
+    sb.box(0, fb, L * 0.4, B * 0.5, 0.55, 4, '#ffffff', { ao: 0.8 }); sb.f4([[-B * 0.2, fb + 0.58, L * 0.4 - 1.6], [B * 0.2, fb + 0.58, L * 0.4 - 1.6], [B * 0.2, fb + 0.58, L * 0.4 + 1.6], [-B * 0.2, fb + 0.58, L * 0.4 + 1.6]], [0, 1, 0], { c: '#35c3e0' });
+    for (const sd of [1, -1]) for (let k = 0; k < 3; k++) sb.box(sd * B * 0.2, fb + 5.45, L * 0.17 + k * 1.5, 0.8, 0.4, 1.1, k % 2 ? '#1f8fb0' : '#ffffff', { ao: 0.8 });
+    sb.box(0, 0.3, L / 2 + 0.6, B * 0.8, 0.16, 1.6, '#cfa46c', { bot: true });
+    sb.near(() => { for (const sd of [1, -1]) for (let k = 0; k < 9; k++) { const z = -L * 0.22 + k * 2.6, p = H.pt(sd, z, fb * 0.62); sb.decal([p[0] + sd * 0.08, fb * 0.62, z], [sd, 0, 0], [0, 1, 0], 1.1, 0.5, atlas.winRect); } });
+    flagAt(fb + 2.2, L / 2 - 0.6, 1.2); nav(-L * 0.05, fb + 6.6, B * 0.28, 0.5);
+    names(-L / 2 + L * 0.24, H.deckY(-L / 2 + L * 0.24) * 0.74, 0.8);
   } else if (kind === 'tanker') {
     const zH = L * 0.36;
     const h = house(zH, 11, B * 0.72, fb, 4, { wings: 1.36 });
@@ -563,6 +725,8 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
         sb.rail([sd * (B * 0.48), yb, -L * 0.2], [sd * (B * 0.48), yb, L * 0.46]);
       }
     });
+    farText(L * 0.04, y1 + 13, 27, 3.4, 'גלי הכרמל', '#c43b2f', B * 0.4925 + 0.2);
+    sb.far(() => { for (const sd of [1, -1]) for (let k = 0; k < 10; k++) { const z = -L * 0.2 + k * 6.9, x = sd * (W2(z) + 0.1), y = y1 + top - 2.3; sb.f4([[x, y - 0.6, z - 1.7], [x, y - 0.6, z + 1.7], [x, y + 0.6, z + 1.7], [x, y + 0.6, z - 1.7]], [sd, 0, 0], { c: '#59646b' }); } });
     const zb = -L * 0.3;
     sb.box(0, yb, zb + 2, B * 0.62, 2.8, 12, sup, { trim: 'house', no: 't' });
     sb.slab(0, yb + 2.7, zb, B * 1.0, 6, '#ffffff', '#8d9a9c', 0.35);
@@ -669,8 +833,9 @@ export function buildShipQ(kind, name, atlas, liv = 0) {
     nav(zc - 0.6, fb + 1.75, ww / 2, 0.32);
     names(-L / 2 + L * 0.24, H.deckY(-L / 2 + L * 0.24) * 0.66, 0.42);
   }
+  const fB = sb.count(), fN = flash(-1);
   const G = sb.build();
-  return { ...G, L, B, fb };
+  return { ...G, L, B, fb, slots: slots.length ? slots : null, flash: FL ? [fA, fB, fN] : null };
 }
 
 // ---------- הסירות הקטנות (המרינה): גוף V עם פס צבע, תא פתוח עם רצפה ומושבים, שמשה, מנוע, מעקה ----------
@@ -864,7 +1029,7 @@ export function buildMarinaQ(piers, buoys, rng, atlas) {
     const dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
     for (const sd of [1, -1]) {
       const nx = -uz * sd, nz = ux * sd; // מהרציף אל המים
-      const maxL = sd === p.wide ? 21 : 15;
+      const maxL = sd === p.short ? 8 : sd === p.wide ? 21 : 15;
       let s = 4;
       while (s < len - 3) {
         const t = pick(maxL), T = BOAT_T[t];

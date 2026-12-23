@@ -14,7 +14,7 @@ export const ROWS = [1227.6, 1230.5, 1233.4, 1236.3];
 export const BAYS = 12, BAY_Z = 2618, BAY_D = 12.8, TIERS = 4;
 export const bayZ = (b) => BAY_Z + b * BAY_D;
 export const RTG = { cx: 1232, span: 26, h: 17.5, travel: 13.6 };
-export const RTG_ZONE = [[0, 5], [6, 11]];
+export const RTG_ZONE = [[0, 3], [4, 7], [8, 11]];
 // הגושים הקבועים של world.json שכאן הוחלפו בערימה החיה (city/portquay.js LIVE_YARD) — גם לא קיר בלתי נראה לרכבים (vehicles)
 export const inLiveStack = (x, z) => x > 1217 && x < 1251 && z > 2600 && z < 2778;
 export const STACK_POLY = [[1226.2, 2612], [1237.7, 2612], [1237.7, 2765], [1226.2, 2765]];
