@@ -4,7 +4,7 @@
   "tip": { "gentle": 0.25, "time": 0.2 },
   "list": [
     { "id": "meeting", "kind": "pax", "craft": "heli", "title": "פגישה במגדל הרקיע", "who": "suit", "from": "apron", "to": "sky_tower", "pay": 520,
-      "sum": "איש עסקים ממהר לפגישה. להעלות אותו כאן ולנחות על המרפסת של המגדל." },
+      "sum": "איש עסקים ממהר לפגישה. להעלות אותו בשדה ולנחות על המרפסת של המגדל." },
     { "id": "doctor", "kind": "pax", "craft": "heli", "title": "רופא למשמרת", "who": "doctor", "from": "apron", "to": "hospital", "limit": 170, "pay": 600,
       "sum": "רופא נחת עכשיו, והמחלקה מחכה לו. עד הגג של בית החולים." },
     { "id": "hotel", "kind": "pax", "craft": "heli", "title": "אורח מהמלון לטיסה", "who": "tourist", "from": "sail_hotel", "to": "apron", "limit": 200, "pay": 580,
