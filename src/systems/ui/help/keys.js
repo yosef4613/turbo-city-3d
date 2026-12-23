@@ -106,9 +106,10 @@ export function barFor(s) {
       break;
     default: {
       const m = s.mission;
-      if (s.sub) add('F', 'המשפט הבא');
+      if (s.sub && !(m && m.keys && m.keys.some((q) => q[0] === 'F'))) add('F', 'המשפט הבא');
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
+        if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
         if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
         else if (m.need === 'foot' && s.inCar) add('E', 'צא מהרכב — ממשיכים ברגל', true);
         else if (m.type === 'stunt') add('Shift', 'ניטרו — צריך ' + (m.minSpeed || 120) + ' קמ"ש', true);

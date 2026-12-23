@@ -88,6 +88,21 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const lenOf = (c) => { const u = c.cargo || (c.job && c.job.u); return u && u.boxes.length === 1 && u.boxes[0].len < 9 ? 6 : 12; };
   const d2xz = (x, z) => (x - cam.x) ** 2 + (z - cam.z) ** 2;
 
+  // מלגזת מכולות: q = { x, z, h, gy, top — ראש המכולה מעל הקרקע, bx, bz — מרכז המכולה }
+  function drawStacker(q) {
+    put(sh.stk, q.x, q.gy, q.z, q.h);
+    // הזרוע: מהציר (מאחור למעלה) אל ראש התופסן
+    const P = M.STACKER_PIVOT, c = Math.cos(q.h), s = Math.sin(q.h);
+    const px = q.x + P.x * c - P.z * s, pz = q.z + P.x * s + P.z * c, py = q.gy + P.y;
+    const ty = q.gy + q.top + M.SPREADER_TOP, fw = Math.hypot(q.bx - px, q.bz - pz), len = Math.hypot(fw, ty - py);
+    _q.setFromAxisAngle(UP, -q.h); _o.makeRotationFromQuaternion(_q);
+    _m.makeRotationX(Math.atan2(ty - py, fw)).premultiply(_o).setPosition(px, py, pz);
+    _m.scale(_s.set(1, 1, len)); F.put(sh.boom, _m, WHITE);
+    put(sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
+  }
+  // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
+  const extra = [], K = { F: null, sh, put, stacker: drawStacker, drawBox };
+
   function frame(camera, alpha, dt) {
     void alpha;
     clock += dt;
@@ -98,6 +113,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     if (!any && road.ready()) for (const t of road.trucks) if (d2xz(t.x, t.z) < 420 * 420) { any = true; break; }
     if (!any && rail && d2xz(rail.air.x, rail.air.z) < 700 * 700) any = true;
     if (!any && road.ready()) for (const d of road.dests) if (d2xz(d.D.x || d.D.d1, d.D.z || d.D.face) < 420 * 420) { any = true; break; }
+    if (!any) for (const e of extra) if (e.active(d2xz)) { any = true; break; }
     if (!any) { if (nums && nums.mesh.visible) { nums.begin(); nums.end(); } return; }
     if (built < steps.length) { steps[built++](); return; }
     nums.begin(); painted = 0; count = 0; draws++;
@@ -139,21 +155,14 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
         if (D.kind === 'door') { if (d2xz(D.d1, D.face) < 420 * 420) { const y = rail.groundAt(D.d1, D.face + 1); put(sh.door, D.d1, y, D.face, 0); put(sh.door, D.d2, y, D.face, 0); } } else if (d2xz(D.x, D.z) < 420 * 420) {
           const q = d.leg.st;
           if (q.x == null) continue;
-          put(sh.stk, q.x, q.gy, q.z, q.h);
-          // הזרוע: מהציר (מאחור למעלה) אל ראש התופסן
-          const P = M.STACKER_PIVOT, c = Math.cos(q.h), s = Math.sin(q.h);
-          const px = q.x + P.x * c - P.z * s, pz = q.z + P.x * s + P.z * c, py = q.gy + P.y;
-          const ty = q.gy + q.top + M.SPREADER_TOP, fw = Math.hypot(q.bx - px, q.bz - pz), len = Math.hypot(fw, ty - py);
-          _q.setFromAxisAngle(UP, -q.h); _o.makeRotationFromQuaternion(_q);
-          _m.makeRotationX(Math.atan2(ty - py, fw)).premultiply(_o).setPosition(px, py, pz);
-          _m.scale(_s.set(1, 1, len)); F.put(sh.boom, _m, WHITE);
-          put(sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
+          drawStacker(q);
         }
       }
     }
+    if (extra.length) { K.F = F; for (const e of extra) e.draw(K); }
     nums.end();
   }
   let night = -1;
   void BOX_H; void OWNERS;
-  return { frame, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built, draws }), dispose() { if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
+  return { frame, extra, night(n) { if (nums && n !== night) { night = n; nums.night(n); } }, stats: () => ({ boxes: count, built, draws }), dispose() { if (nums) { group.remove(nums.mesh); nums.dispose(); } } };
 }

@@ -206,6 +206,7 @@ export function buildMap(world) {
     if (!st) st = { icon: 'pin', tone: 'steel' };
     M.pois.push({ id: p.id, name: p.name, x: p.x, z: p.z, ...st });
   }
+  M.pois.push({ id: 'license_center', name: 'מרכז הרישוי', x: 2522.5, z: 2776, icon: 'card', tone: 'gold' }); // r5c-d: missions/licenses/center_plan.js
   M.buildMs = Math.round(performance.now() - t0);
   return M;
 }
