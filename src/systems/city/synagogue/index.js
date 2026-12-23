@@ -10,7 +10,8 @@ import { ACTIONS } from '../../../core/input.js';
 
 const NEAR_IN = { high: 420, medium: 320, low: 260 }, NEAR_OUT = 1.3;
 const DOOR_R = 3.4;
-const KF = String((ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, '');
+// נקרא רק בזמן ריצה (ייבוא מעגלי: ACTIONS עוד לא מוגדר בטעינת המודול)
+const keyF = () => String((ACTIONS && ACTIONS.action && ACTIONS.action[0]) || 'KeyF').replace(/^Key/, '');
 
 export function withSynagogue(lm, { world, env, ctx }) {
   if (!lm || !(world.areas || []).some((a) => a.id === 'synagogue_plaza')) return lm;
@@ -62,7 +63,7 @@ export function withSynagogue(lm, { world, env, ctx }) {
     const mode = call('player', 'mode'), was = T.prev; T.prev = mode;
     const [v, s] = toLocal(p.x, p.z);
     if (mode === 'foot' && Math.hypot(v - DOOR.v, s - DOOR.s) < DOOR_R) {
-      hint({ keys: [KF], text: 'להיכנס לבית הכנסת', sub: SYN.name });
+      hint({ keys: [keyF()], text: 'להיכנס לבית הכנסת', sub: SYN.name });
       if (was === 'foot' && ctx.input.pressed('action')) { ctx.input.consume('action'); enter(); }
     } else if (T.hint) hint(null);
   }
