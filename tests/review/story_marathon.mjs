@@ -27,7 +27,7 @@ await page.setViewportSize({ width: 192, height: 108 });
 let crashed = false; page.on('crash', () => { crashed = true; console.log('!! הדף קרס'); });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 await page.addInitScript((d) => { globalThis.__DUR = d; window.AudioContext = undefined; window.webkitAudioContext = undefined; }, D);
-await page.goto(server.url + '?test&rstill&flow&q=low');
+await page.goto(server.url + '?test&rstill&flow&keys&q=low');
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
 const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable'); await cdp.send('HeapProfiler.enable');
 const marks = [];
