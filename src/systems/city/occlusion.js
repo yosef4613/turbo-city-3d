@@ -13,7 +13,7 @@
 // wallPairs / cellsOf — חישוב טהור שרץ ב-Worker של אריזת האריחים (tiles.js). בלי הקצאות בפריים. ‏?occl=0 — כבוי.
 import { makeWedge, viewWedge } from '../../shared/view_wedge.js';
 
-const K = 320; // עמודות (קנבס 1024 — ‎~3.2 פיקסלים)
+const K = 192; // עמודות (קנבס 1024 — ‎~5.3 פיקסלים). r4-stall-gc: קודם 320; עמודה חלקית אף פעם לא נחשבת, ולכן גס יותר = שמרני יותר
 const LAYERS = [8, 12, 18, 27, 40, 55, 75, 100, 130, 170, 220, 310], NL = LAYERS.length;
 const REACH = 290, MOVE = 12; // קירות עד כאן; הרשימה הקרובה נבנית מחדש כל MOVE מ'
 const MINW = 0.03; // קיר צר מזה (יחסית למרחק, ~8 עמודות) לא נבדק. r5-cpu: עם 290 מ' ו-0.03 מוסתרים אותם אריחים (84.4 במקום 84.8) בשליש מהזמן
@@ -120,7 +120,7 @@ export function createOcclusion({ H }) {
   let near = null, nNear = 0;
   const E = new Float32Array(K * NL), V = makeWedge();
   const C = new Float64Array(8); // px, py, pz, fx, fz, U, scale, פעיל
-  const at = { x: 1e9, z: 0 };
+  const at = { x: 1e9, z: 0 }, cam0 = new Float64Array(10).fill(NaN);
   const st = { walls: 0, near: 0, front: 0 };
 
   // הקירות של אריח (wallPairs — מחושב ב-Worker של אריזת האריחים, tiles.js)
@@ -191,7 +191,7 @@ export function createOcclusion({ H }) {
     });
     // השכן: סוף של קיר = התחלה של הבא באותה טבעת (שניים בלבד בנקודה; יותר — לא יודעים מי, בלי שכן)
     for (const l of ends.values()) if (l.length === 2 && l[0][1] !== l[1][1]) for (const [p, q] of [[l[0], l[1]], [l[1], l[0]]]) (p[1] ? nbB : nbA)[p[0]] = q[0];
-    S = []; st.walls = nW;
+    S = []; st.walls = nW; cam0.fill(NaN);
   }
 
   function gather(px, py, pz) {
@@ -208,6 +208,10 @@ export function createOcclusion({ H }) {
 
   // בונה את האופק לפריים; false — לא פעיל (מבט תלול / מצלמה גבוהה מכול) — הכול נראה
   function begin(camera) {
+    // המצלמה לא זזה ולא הסתובבה מאז הפריים הקודם — האופק אותו אופק
+    const me = camera.matrixWorld.elements, pe = camera.projectionMatrix.elements;
+    if (cam0[0] === me[12] && cam0[1] === me[13] && cam0[2] === me[14] && cam0[3] === me[8] && cam0[4] === me[9] && cam0[5] === me[10] && cam0[6] === me[0] && cam0[7] === me[5] && cam0[8] === pe[0] && cam0[9] === pe[5]) return C[7] === 1;
+    cam0[0] = me[12]; cam0[1] = me[13]; cam0[2] = me[14]; cam0[3] = me[8]; cam0[4] = me[9]; cam0[5] = me[10]; cam0[6] = me[0]; cam0[7] = me[5]; cam0[8] = pe[0]; cam0[9] = pe[5];
     C[7] = 0;
     if (!nW || !viewWedge(camera, V) || V.half > 1.25) return false;
     const m = camera.matrixWorld.elements, px = m[12], py = m[13], pz = m[14];

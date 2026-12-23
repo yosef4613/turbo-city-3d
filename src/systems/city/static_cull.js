@@ -104,6 +104,7 @@ export function createStaticCull({ root, occ, defer = null }) {
     if (n) { s.attr.addUpdateRange(0, n); s.attr.needsUpdate = true; }
     if (n) s.o.layers.enable(0); else s.o.layers.disable(0);
   }
+  // (סטטיות — הבדיקה בתור, כל רשת פעם ב-8 פריימים)
   const moved = (e) => { const a = e.o.matrixWorld.elements, b = e.m; for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) return true; return false; };
 
   return {
@@ -130,7 +131,7 @@ export function createStaticCull({ root, occ, defer = null }) {
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], o = e.o;
         // הוסרה, זזה או שהגאומטריה שלה השתנתה — כבר לא סטטית: יוצאת מהרשימה, גלויה
-        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || moved(e)) { o.layers.enable(0); list.splice(i, 1); continue; }
+        if (!o.parent || o.geometry !== e.g || e.g.attributes.position.version !== e.ver || ((i + tick) % 8 === 0 && moved(e))) { o.layers.enable(0); list.splice(i, 1); continue; }
         if (!o.visible) continue;
         const off = active && occ.hidden(e.cells);
         if (off !== e.off) { e.off = off; if (off) o.layers.disable(0); else o.layers.enable(0); }
