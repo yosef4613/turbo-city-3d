@@ -440,7 +440,11 @@ function seatHeli(E, vid, ids) {
 }
 
 export const HANDLERS = { ss_fly, ss_room, ss_bus, ss_people, ss_busride, ss_escort, ss_train, ss_paint, ss_hold, ss_cut };
+// השעה מתקדמת עם הסיפור: מוקדם מהשעה הזאת — קופצים אליה, מאוחר — לא נוגעים
+const dusk = (h) => ({ enter(M, s, st, E) { const c = api(E, 'core'); if (c && c.setTime && E.tod() < h) c.setTime(h); } });
+
 export const HOOKS = {
+  'ss_station.find': dusk(17.7),
   // יוני הביא את הרכב של הגמ"ח לבית החולים
   'ss_gemach.last': { enter(M, s, st, E) { const p = E.pos(), q = E.shoulder(E.place(s.near, 'road'), 2), vid = M.vehicles.gemach_van; if (vid && E.vehicle(vid) && D(E.vehicle(vid), p) > 90) V(E).teleport(vid, { x: q.x, z: q.z, heading: q.heading || 0 }); else E.ensureRole(M, 'gemach_van', q); } },
 };
