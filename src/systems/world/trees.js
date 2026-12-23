@@ -21,7 +21,7 @@ const noise3 = createNoise3D(mulberry(7310));
 const col = (hex) => new THREE.Color(hex);
 
 // ---------- אטלס העלים (קנבס, 1024×512; 4×2 תאים) ----------
-// 0 עלים רחבים · 1 מחטים · 2 כף דקל · 3 אטום (חצי עליון: מרקם עלים מלא לליבת הצמרת; חצי תחתון: לבן — גזעים, סלעים, עץ)
+// 0 עלים רחבים · 1 מחטים · 2 כף דקל · 3 אטום (חצי עליון: מרקם עלים מלא לליבת הצמרת; חצי תחתון: לבן — גזעים, סלעים, עץ; בפינה שלו פרח בודד)
 // 4 עלים קטנים ומאורכים (זית) · 5 שרשרות תלויות (אקליפטוס) · 6 פרחים · 7 גבעולים מהקרקע (עשב, שיבולים, ירק)
 // R = בהירות העלה, G = כיסוי (alpha). רקע שחור אטום — בלי בעיות premultiply במיפמפים.
 export const ATLAS_COLS = 4, ATLAS_ROWS = 2;
@@ -30,6 +30,8 @@ export const CELL = { BROAD: 0, NEEDLE: 1, PALM: 2, SOLID: 3, SMALL: 4, HANG: 5,
 export const cellUV = (k, u, v) => ({ x: ((k % ATLAS_COLS) + u) / ATLAS_COLS, y: 1 - (Math.floor(k / ATLAS_COLS) + 1 - v) / ATLAS_ROWS });
 const OP = cellUV(CELL.SOLID, 0.5, 0.2);
 export const UV_OPAQUE = [OP.x, OP.y];
+// פרח בודד (4 פינות נגד כיוון השעון)
+export const UV_BLOOM = [cellUV(CELL.SOLID, 0.765, 0.015), cellUV(CELL.SOLID, 0.985, 0.015), cellUV(CELL.SOLID, 0.985, 0.235), cellUV(CELL.SOLID, 0.765, 0.235)];
 export function createLeafAtlas() {
   let cv = null;
   const W = 1024, H = 512, C = 256;
@@ -95,6 +97,10 @@ export function createLeafAtlas() {
     g.fillStyle = fill(120); g.fillRect(0, 0, 256, 128);
     for (let i = 0; i < 620; i++) leaf(rnd() * 256, rnd() * 122, rnd() * 6.28, 14 + rnd() * 9, 5 + rnd() * 2.5, 105 + rnd() * 120);
     g.fillStyle = '#fff'; g.fillRect(0, 128, 256, 128);
+    // הפינה הימנית התחתונה (64×64): פרח בודד — UV_BLOOM
+    g.fillStyle = 'rgb(200,0,0)'; g.fillRect(188, 188, 68, 68);
+    for (let k = 0; k < 7; k++) { const b = (k / 7) * 6.283; g.save(); g.translate(224, 224); g.rotate(b); g.fillStyle = fill(k % 2 ? 250 : 215); g.beginPath(); g.ellipse(17, 0, 13, 8, 0, 0, 6.3); g.fill(); g.restore(); }
+    g.fillStyle = fill(95); g.beginPath(); g.arc(224, 224, 7, 0, 6.3); g.fill();
   });
   // אקליפטוס — שרשרות עלים מוארכים שתלויות כלפי מטה
   cell(CELL.HANG, () => {

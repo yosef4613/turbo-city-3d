@@ -399,6 +399,8 @@ export default function create() {
     cablecar: () => (lm && lm.cablecar) || null,
     // מגדל הרקיע (r3-skytower): info() / show() / startShow(delay) — לבדיקות ולממשק
     skytower: () => (lm && lm.skytower) || null,
+    // הפארקים (parks/): info() — רחבות, אגמים, גני שעשועים וכמה ילדים בתמונה (r4-gfx-nature)
+    parks: () => (lm && lm.parks) || null,
     // הקניון מבפנים (city/mall) — ה-api שלו, או null
     mall: () => (lm && lm.mall) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
@@ -1162,6 +1164,7 @@ export default function create() {
       mark();
       buildAreas(world, env);
       buildBlocks(world, env);
+      lm = (await import('./parks/index.js')).withParks(lm, { world, env, ctx }); // הפארקים: שבילים, אגמים, גני שעשועים, טיילת הנהר (r4-gfx-nature)
       mark();
       props = buildProps(world, net, signalHeads, env, mats);
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
