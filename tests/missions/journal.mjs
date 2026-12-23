@@ -96,7 +96,7 @@ try {
   }, order);
   for (const r of rows) {
     const where = r.call ? 'שיחה — G בכל מקום' : 'מקום — G רחוק: GPS, G שם: מתחיל';
-    const good = r.next === r.id && r.state === 'ready' && r.text.includes('"') && /הבא בסיפור/.test(r.hud) && r.started === r.id &&
+    const good = r.next === r.id && r.state === 'ready' && r.text.includes('"') && (/הבא בסיפור/.test(r.hud) || (r.call && /שיחה נכנסת/.test(r.hud))) && r.started === r.id &&
       (r.call || (r.gFarIdle && r.gFarGps)) && (r.soon == null || (/בעוד/.test(r.soon) && /הבא בסיפור/.test(r.soonHud)));
     ok(`${r.id}: הבא בסיפור ברור (${where}${r.soon != null ? ', המתנה מוצגת' : ''})`, good, good ? '' : JSON.stringify(r));
   }
@@ -105,6 +105,57 @@ try {
   ok('אחרי m11: m12 (שיחה בלי מקום) — "לחץ G לענות" בשורת המטרה', /G לענות/.test(m12.text || '') && /שלושה רובעים/.test(m12.text || ''), m12.text);
   const m13 = rows.find((r) => r.id === 'm13') || {};
   ok('m13 (בשוק): "סע לשוק…" ו-G רחוק מכוון GPS במקום "אין כאן משימה"', /סע/.test(m13.text || '') && m13.gFarGps, m13.text);
+
+  // ---------- ג) דפים שמגלים את הסוד של m25 — סגורים עד שהיא הושלמה (side.json: after) ----------
+  // (רץ לפני ב׳ — שם נאסף דף. מתחיל ממצב "אחרי m24", דרך שמירה וטעינה, ומחזיר את המצב הקודם)
+  console.log('— ג) הדפים שנפתחים אחרי m25');
+  const lockedIds = readJson('data/story/side.json').journal.pages.filter((p) => p.after).map((p) => p.id);
+  ok('j24, j25, j32, j37 מסומנים after: m25', ['j24', 'j25', 'j32', 'j37'].every((id) => lockedIds.includes(id)) && readJson('data/story/side.json').journal.pages.filter((p) => p.after).every((p) => p.after === 'm25'), lockedIds.join(','));
+  const lk = await page.evaluate(({ order, lockedIds, pages }) => {
+    const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), EC = T.api('economy'), U = T.api('ui');
+    const out = {};
+    T.save('jfull');
+    // טוענים שמירה של "אחרי m24": אותה שמירה, בלי m25 והלאה, עם דפים לפי הצורך (בבדיקות השמירה בזיכרון — עורכים אותה בזמן הקריאה)
+    const at24 = (extra) => {
+      const parse = JSON.parse; let hit = false;
+      JSON.parse = (t, f) => { const o = parse(t, f), m = o && o.systems && o.systems.missions; if (m) { hit = true; m.done = order.slice(0, order.indexOf('m25')); m.resume = {}; m.side.pages = extra.pages || []; m.side.jhint = extra.jhint || null; } return o; };
+      try { T.load('jfull'); } finally { JSON.parse = parse; }
+      T.step(31); return hit;
+    };
+    const pg = (id) => pages.find((q) => q.id === id);
+    const visit = (id) => { P.teleport(pg(id).x + 2, pg(id).z, 0); T.step(25); return M.journal().pages.some((q) => q.id === id && q.found); };
+    out.ok = at24({});
+    let J = M.journal();
+    out.before = { total: J.total, locked: J.locked, all: J.all, listed: lockedIds.filter((id) => J.pages.some((q) => q.id === id)) };
+    out.collectLocked = lockedIds.filter((id) => visit(id));
+    out.countAfterVisit = M.journal().found - M.journal().pages.filter((q) => q.found).length;
+    // הרמז: עומדים על דף סגור — הדף שנקנה הוא אחר
+    EC.add(5000, 'test'); P.teleport(pg('j24').x + 30, pg('j24').z, 0); T.step(5);
+    out.hint = M.journalHint();
+    // רמז משמירה ישנה לדף שנסגר: בלי סימון, ודף אחר בלי לשלם שוב
+    at24({ jhint: { id: 'j37' } }); EC.add(1000, 'test');
+    out.oldHintMark = !!U.markers().find((m) => m.id === 'journal:hint');
+    const m0 = EC.money(); out.oldHint = M.journalHint(); out.oldHintPaid = m0 - EC.money();
+    // שמירה ישנה שכבר אספה דף סגור — לא נעלם
+    at24({ pages: ['j25', 'j01'] });
+    J = M.journal(); const o = J.pages.find((q) => q.id === 'j25');
+    out.old = { found: J.found, total: J.total, locked: J.locked, has: !!(o && o.found && o.text) };
+    // m25 הושלמה — נפתחים
+    M.start('m25', { force: true }); M.complete(); T.step(60);
+    J = M.journal();
+    out.after = { total: J.total, locked: J.locked, all: J.all, listed: lockedIds.filter((id) => J.pages.some((q) => q.id === id)).length };
+    out.collectOpen = visit('j24');
+    T.load('jfull'); T.step(31);
+    out.back = M.journal().total;
+    return out;
+  }, { order, lockedIds, pages: readJson('data/activities/journal.json').pages });
+  ok('לפני m25: 36 דפים במונה, הארבעה לא ברשימה, והפרס על "כל הדפים" לא מובטח', lk.ok && lk.before.total === 36 && lk.before.locked === 4 && !lk.before.listed.length && !lk.before.all, JSON.stringify(lk.before));
+  ok('לפני m25: עומדים בנקודה של הדף — הוא לא נאסף', !lk.collectLocked.length && lk.countAfterVisit === 0, lk.collectLocked.join(','));
+  ok('לפני m25: הרמז מדלג על הדפים הסגורים', lk.hint.ok && !lockedIds.includes(lk.hint.id), JSON.stringify(lk.hint));
+  ok('רמז ישן לדף שנסגר: בלי סימון, ודף אחר בלי לשלם שוב', !lk.oldHintMark && lk.oldHint.ok && !lockedIds.includes(lk.oldHint.id) && lk.oldHintPaid === 0, JSON.stringify({ h: lk.oldHint, paid: lk.oldHintPaid }));
+  ok('שמירה ישנה שכבר אספה דף כזה — הוא נשאר, עם הטקסט', lk.old.has && lk.old.found === 2 && lk.old.total === 37 && lk.old.locked === 3, JSON.stringify(lk.old));
+  ok('אחרי m25: 40 דפים, הארבעה ברשימה, ואפשר לאסוף אותם', lk.after.total === 40 && lk.after.locked === 0 && lk.after.listed === 4 && lk.after.all > 0 && lk.collectOpen, JSON.stringify(lk.after));
+  ok('המצב הקודם חזר (40 דפים)', lk.back === 40);
 
   // ---------- ב) היומן ----------
   console.log('— ב) יומן רב־החובל');

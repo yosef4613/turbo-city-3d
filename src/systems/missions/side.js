@@ -4,7 +4,7 @@
 import { createJumpWatch } from './jump.js';
 import { jumpNeed } from './steps.js';
 import { heb } from './places.js';
-import { createJournalHint } from './journal_hint.js';
+import { createJournalHint, pageOpen } from './journal_hint.js';
 import { towJob } from './jobs/tow.js';
 import { ambulanceJob } from './jobs/ambulance.js';
 import { groundJob } from './jobs/ground.js';
@@ -238,6 +238,8 @@ export function createSide(E, side, acts) {
   // ---------- היומן: מצב לטלפון ורמז בקנייה (journal_hint.js) ----------
   const jh = createJournalHint(E, S, pages, journalSrc, journalOn);
   const jhintSync = jh.sync;
+  const openPage = (pg) => pageOpen(E, S, pg);
+  let lockedN = null; // כמה דפים עוד סגורים (after) — כשנפתחים: הודעה אחת, והרמז השמור מסומן
 
   return {
     races, stunts, pages, photos,
@@ -290,18 +292,21 @@ export function createSide(E, side, acts) {
       }
       if (journalOn() && ++pageTick >= 10) {
         pageTick = 0;
+        const locked = pages.reduce((a, pg) => a + (openPage(pg) ? 0 : 1), 0);
+        if (lockedN != null && locked < lockedN) { E.notify(`${lockedN - locked} דפים חדשים ביומן "הנשר" — עכשיו אפשר למצוא אותם`, { ms: 4500 }); jhintSync(); }
+        lockedN = locked;
         for (const pg of pages) {
-          if (S.pages.includes(pg.id)) continue;
+          if (S.pages.includes(pg.id) || !openPage(pg)) continue;
           if ((pg.x - p.x) ** 2 + (pg.z - p.z) ** 2 > 7 * 7) continue;
           S.pages.push(pg.id);
-          const n = S.pages.length, total = pages.length;
+          const n = S.pages.length, total = pages.length - locked;
           E.emit('activity:collected', { id: pg.id, count: n, total });
           const reward = (journalSrc.reward && journalSrc.reward.perPage) || 100;
           E.api('economy').add(reward, 'journal:' + pg.id);
           E.notify(`דף ${n} מתוך ${total} — יומן "הנשר" (עמוד ${pg.num})`, { kind: 'ok', urgent: true });
           if (S.jhint && S.jhint.id === pg.id) { S.jhint = null; jhintSync(); }
           if (pg.text) E.api('ui').phoneMessage(journalSrc.author || 'יומן "הנשר"', pg.text, { app: 'journal', page: pg.num });
-          if (n === total && journalSrc.reward) {
+          if (n === pages.length && journalSrc.reward) {
             if (journalSrc.reward.all) E.api('economy').add(journalSrc.reward.all, 'journal:all');
             if (journalSrc.reward.unlock) E.api('economy').unlock(journalSrc.reward.unlock);
             E.notify('כל 40 הדפים! היומן שלם — "הנשר" מחכה לך במוסך', { kind: 'ok', urgent: true, ms: 5000 });
@@ -315,7 +320,7 @@ export function createSide(E, side, acts) {
       const r = jumps.event(type, e, p);
       if (r) judgeJump(r);
     },
-    visiblePages(p, r) { return journalOn() ? pages.filter((pg) => !S.pages.includes(pg.id) && Math.abs(pg.x - p.x) < r && Math.abs(pg.z - p.z) < r) : []; },
+    visiblePages(p, r) { return journalOn() ? pages.filter((pg) => !S.pages.includes(pg.id) && openPage(pg) && Math.abs(pg.x - p.x) < r && Math.abs(pg.z - p.z) < r) : []; },
     visibleRamps(p, r) { return stuntsOn() ? stunts.filter((st) => st.kind !== 'story' && Math.abs(st.ramp.x - p.x) < r && Math.abs(st.ramp.z - p.z) < r) : []; },
     stuntsOn, journalOn,
     save: () => JSON.parse(JSON.stringify(S)),
@@ -323,6 +328,7 @@ export function createSide(E, side, acts) {
       if (!s) return;
       for (const k of Object.keys(S)) if (s[k] != null) S[k] = s[k];
       if (!s.jhint) S.jhint = null;
+      lockedN = null;
       jhintSync();
     },
     snapshot: () => ({ delivery: dlv ? dlv.snapshot() : null, gigs: gigs ? gigs.status() : [], pages: S.pages.length, stunts: Object.keys(S.stunts).length, races: Object.keys(S.racesWon).length, photos: S.photos.length, jobs: { ...S.jobsDone } }),
