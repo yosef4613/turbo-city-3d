@@ -57,7 +57,7 @@
 | גרסה | ענף מאוחד | המכונה האחראית | מה נכנס |
 |---|---|---|---|
 | 2.2 | r5-fish-core | 84 | 85, 86, 87 (ואצלי: 68, 90) |
-| 3 | int-30 | 75 | r5-air-shop + r5-fly, ‏r5-boats, ‏r5-port |
-| 4 | int-40 | 77 | r5-econ, ‏r5-biz-inside, ‏r5-shops, ‏r5-careers, ‏r5-side-a/b |
+| 3 | r5-air-shop | 75 | r5-fly, ‏r5-boats, ‏r5-port |
+| 4 | r5-econ | 77 | ‏r5-biz-inside, ‏r5-shops, ‏r5-careers, ‏r5-side-a/b |
 
 מיזוג ל-int-21 ול-main נעשה רק אצל המתאם, לפי סדר הגרסאות. סיום שדווח: 86 (9774a429), 77 (f87c3b20), 75 (60a888e3).
