@@ -38,24 +38,42 @@ export function clearShot(E, s) {
     return { ...s, x: s.lx + dx * k, y: s.ly + dy * k, z: s.lz + dz * k };
   } catch { return s; }
 }
-export function createCam(E) {
+// בזמן שהמצלמה שלנו פעילה — "מצב סצנה": פסים, בלי מד מהירות, מפה, ארנק וכרטיס המשימה (הכתוביות, המטרה והמדים נשארים).
+// createCam(E, { hud: true }) — בלי מצב סצנה (מיני־משחק שצריך מסך מלא, קפיצה).
+let cineN = 0;
+export function cine(on) {
+  if (typeof document === 'undefined') return;
+  const u = document.querySelector('.tcui');
+  if (!u) return;
+  if (!document.getElementById('tc-m34-cine')) {
+    const st = document.createElement('style');
+    st.id = 'tc-m34-cine';
+    st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}";
+    document.head.appendChild(st);
+  }
+  cineN = Math.max(0, cineN + (on ? 1 : -1));
+  const want = cineN > 0;
+  u.classList.toggle('m34cine', want);
+  if (want) { if (!u.dataset.hud) u.dataset.hud = 'cine'; } else if (u.dataset.hud === 'cine') u.dataset.hud = '';
+}
+export function createCam(E, o = {}) {
   let a = null, b = null, fn = null, t = 0, T = 0, on = false, ease = true;
   const K = ['x', 'y', 'z', 'lx', 'ly', 'lz', 'fov'];
-  const put = (s) => { on = true; player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
+  const put = (s) => { if (!on) { on = true; if (!o.hud) cine(true); } player(E).cameraCut({ x: s.x, y: s.y, z: s.z, lx: s.lx, ly: s.ly, lz: s.lz, fov: s.fov || 50, duration: 1e6, then: 'hold' }); };
   const cur = () => {
     if (fn) return fn(T > 0 ? clamp(t / T) : t, t);
     if (!b) return a;
-    const k = ease ? smooth(t / T) : clamp(t / T), o = {};
-    for (const q of K) o[q] = lerp(a[q] ?? 50, b[q] ?? a[q] ?? 50, k);
-    return o;
+    const k = ease ? smooth(t / T) : clamp(t / T), r = {};
+    for (const q of K) r[q] = lerp(a[q] ?? 50, b[q] ?? a[q] ?? 50, k);
+    return r;
   };
   return {
     hold(s) { a = clearShot(E, s); b = null; fn = null; t = 0; put(a); },
-    go(from, to, sec, o = {}) { a = from ? clearShot(E, from) : cur() || clearShot(E, to); b = clearShot(E, to); fn = null; t = 0; T = Math.max(0.05, sec); ease = o.ease !== false; put(cur()); },
+    go(from, to, sec, g = {}) { a = from ? clearShot(E, from) : cur() || clearShot(E, to); b = clearShot(E, to); fn = null; t = 0; T = Math.max(0.05, sec); ease = g.ease !== false; put(cur()); },
     track(f, sec = 0) { fn = f; a = b = null; t = 0; T = sec; const s = cur(); if (s) put(s); },
     tick(dt) { if (!on) return; t += dt; if (fn || b) { const s = cur(); if (s) put(s); } },
     on: () => on,
-    end() { if (!on) return; on = false; a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
+    end() { if (!on) return; on = false; if (!o.hud) cine(false); a = b = fn = null; try { player(E).cameraCut(null); } catch { /* */ } },
   };
 }
 // שוט "מהצד" על נקודה: רואים את יוסף ואת מה שהוא עושה. side — 1 ימין, ‎-1 שמאל
