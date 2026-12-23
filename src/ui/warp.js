@@ -185,8 +185,11 @@ export function attachWarp(U) {
       await ov.shown; await wait(COVER_MS);
       if (me !== seq) return false;
       leaveInteriors();
-      const p = enter();
-      await wait(ENTER_MS); // המסך של המקום כבר אטום מעלינו
+      const p = enter(), t0 = performance.now(); let done = false;
+      Promise.resolve(p).then(() => { done = true; }, () => { done = true; });
+      // מקום שטוען קודם את הקוד שלו (מגדל הרקיע) פותח את המסך באיחור — עד אז המסך שלנו נשאר, והרחוב לא מצויר מאחוריו
+      while (!done && document.querySelectorAll('.tc-term-ov.on').length < 2 && performance.now() - t0 < 8000) await frame();
+      if (!done) await wait(ENTER_MS); // המסך של המקום כבר אטום מעלינו
       return p;
     } finally { ov.uncover(); await frame(); await frame(); ov.close(0); } // הפריימים הראשונים בפנים — עוד מאחורי המסך
   }
