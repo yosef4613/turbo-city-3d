@@ -19,6 +19,7 @@ import * as brands from './brands.js';
 import createFallback from './fallback.js';
 import { createRockslide } from './rockslide.js';
 import { createOcclusion, cellsOf } from './occlusion.js';
+import { createStaticCull } from './static_cull.js';
 
 const TILE = 500;
 const CELL = 50;
@@ -132,7 +133,7 @@ export default function create() {
   // רק לאריחים ברמה 0–1 (קרובים — רוב הפיקסלים); אריח רחוק (וזוג) קטן על המסך — קריאה נוספת לא שווה (תצפית s4: +23)
   const prez = []; // [רשת הקירות, רשת העומק, האריח]
   // r4-low (occlusion.js): אריחים שמוסתרים לגמרי מאחורי הבניינים הקרובים — לא מצוירים (רק ב-low). ‏?occl=0 — כבוי
-  let occ = null, occOn = true;
+  let occ = null, occOn = true, statics = null;
   // ‏?gpuprobe אמיתי (Intel UHD, ‏low): ברחוב המעבר עולה 0.5–1.3 מ"ש ולא חוסך (השיידר של החזית זול שם); חוסך 2–3 מ"ש
   // רק במבט מגובה על הרבה בניינים (התצפית בגבעות). לכן ב-low — 'auto': רק כשהמצלמה גבוהה מהקרקע (>18 מ', יורד ב-<12);
   // ב-medium/high — תמיד (שם החזית יקרה יותר). setPrepass(true|false|'auto') — בכוח / כבוי / לפי הגובה
@@ -603,7 +604,7 @@ export default function create() {
     let tris = 0;
     occ = createOcclusion({ H });
     if (ctx.params && ctx.params.get && ctx.params.get('occl') === '0') occOn = false;
-    Object.defineProperty(root.userData, 'occl', { value: { get stats() { return occ.stats(); }, get active() { return occOn && shadow.on && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות, ולמים (render/water_cull.js)
+    Object.defineProperty(root.userData, 'occl', { value: { get stats() { return { ...occ.stats(), ...(statics ? statics.stats() : {}) }; }, get active() { return occOn && shadow.on && occ.active; }, seen: occ.seen, tiles: tileList, set(on) { occOn = !!on; } }, enumerable: false }); // לבדיקות, ולמים (render/water_cull.js)
     const layerTris = (layer, g) => { if (g && g.count) stats.layer[layer] = (stats.layer[layer] || 0) + Math.round(g.count / 3); };
     const light = (g, i) => { const k = g.q[i * 4]; return k === K.LAMP || k === K.GLOW; };
     const small = (g, i) => !light(g, i) && triMaxEdge2(g, i) < SMALL_TRI * SMALL_TRI;
@@ -987,6 +988,8 @@ export default function create() {
       t.ow = oc && !t.cull && occ.hidden(t.wc); t.og = oc && !t.cull && occ.hidden(t.gc);
     }
     for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) t.detail.visible = t.dVis && !(oc && occ.hidden(detCells(t))); }
+    if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
+    if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
       let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
@@ -1214,6 +1217,7 @@ export default function create() {
       for (const m of env.extra) root.add(m);
       if (lm && lm.group) root.add(lm.group);
       ctx.api('render').add(root);
+      statics = createStaticCull({ root, occ, defer: ctx.defer && !(ctx.sync ?? ctx.test) ? (fn) => ctx.defer(fn, { key: 'city-static', maxWaitMs: 2000 }) : null });
       const R = ctx.api('render');
       try { installHook(); } catch (e) { hooked = false; }
       R.registerMaterial(mats.ground, { wet: true, kind: 'road' });
