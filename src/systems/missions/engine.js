@@ -1196,6 +1196,7 @@ export function createEngine(ctx, story, acts) {
   const BASE_EVENTS = ['vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'police:wanted', 'police:busted', 'police:escaped', 'audio:voice-start', 'audio:voice-end'];
   function onEvent(type, e) {
     if (type === 'audio:voice-end') comms.onVoiceEnd(e.id);
+    else if (type === 'audio:voice-start') comms.onVoiceStart(e.id, e.duration);
     const p = pos || readPos();
     if (type === 'vehicle:airborne' || type === 'vehicle:landed') side.event(type, e, p);
     if (type === 'vehicle:despawned') { trafficAi.delete(e.vid); typesCache = null; }
