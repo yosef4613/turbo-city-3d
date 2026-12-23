@@ -6,9 +6,11 @@
 //   roam: [נקודה…] (הולך ביניהן), wait: [4, 10], speed, name, lines: ['…'] (F — לדבר), v (גרסת מראה), char ('shmuel' — דמות סיפור מ-npc_looks.json), look (מראה מלא משלכם), extra: true (רק ב-medium/high) }
 import * as THREE from 'three';
 import * as SkelUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { offload } from '../../../core/interior_offload.js';
 import { occludable } from '../../../shared/interior_cam.js';
 
 let LIB = null, MAT = null, LOOKS = null;
+const MAKING = new Map(); // מראה → הבטחה (שתי דמויות באותו מראה מחכות לאותה בנייה)
 const CACHE = new Map(); // מראה → הדמות המקורית (לא מוצגת; משכפלים ממנה)
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const rng = (s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -52,9 +54,18 @@ function humanMat(L, face) { const m = L.makeHumanMaterial('rooms-human', FILL_I
 // הדמות המקורית של מראה (נבנית פעם אחת)
 async function source(ctx, d) {
   if (d.char && !d.look) { if (!LOOKS) { try { LOOKS = await ctx.data.json('story/npc_looks.json'); } catch { LOOKS = {}; } } const q = (LOOKS.characters || {})[d.char]; if (q) d.look = { id: d.char, ...q }; }
-  const L = await lib(), key = keyOf(d); let src = CACHE.get(key);
-  if (!src) { const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0); src = L.buildNpc(look, { lods: [0, 1] }); src.look = look; const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; } CACHE.set(key, src); }
-  return src;
+  const L = await lib(), key = keyOf(d);
+  if (CACHE.has(key)) return CACHE.get(key);
+  if (MAKING.has(key)) return MAKING.get(key);
+  // הרשתות והפנים ב-Worker (קודם: 25–60 מ"ש לדמות בתוך פריים אחד, פי 5 במחשב חלש, 15 דמויות בזו אחר זו בזמן נסיעה)
+  const p = (async () => {
+    const look = d.look || lookOf(d.role || 'visitor', d.v ?? 0), lods = [0, 1], all = ctx.sync ? null : await offload('npc.all', { look, lods }).catch(() => null);
+    const src = L.buildNpc(look, { lods, ...all }); src.look = look;
+    const mat = src.single ? humanMat(L, src.material.map) : MAT; for (const m of src.lods) { m.geometry.clearGroups(); m.material = mat; m.frustumCulled = false; }
+    CACHE.set(key, src); return src;
+  })();
+  MAKING.set(key, p);
+  try { return await p; } finally { MAKING.delete(key); }
 }
 /** בונה מראש את המראות של הדמויות (ברקע, כשמתקרבים למבנה) */
 export async function warmLooks(ctx, defs, pause) { for (const d of defs) { await source(ctx, d); await pause(); } }

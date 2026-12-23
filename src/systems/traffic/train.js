@@ -132,29 +132,33 @@ export function createTrains({ ctx, cfg, world, group, farReg, stdMat }) {
   function loadNpc() {
     if (npc || npcLoading) return;
     npcLoading = true;
-    Promise.all([import('../player/npc/build.js'), import('../player/npc/anim.js')])
-      .then(([b, a]) => { npc = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim }; })
+    Promise.all([import('../player/npc/build.js'), import('../player/npc/anim.js'), import('../player/npc/pool.js')])
+      .then(([b, a, q]) => { npc = { buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim, npcSoon: q.npcSoon, sync: q.npcSync }; })
       .catch(() => { npc = null; });
   }
   let seedN = 1;
+  let making = false;
   function person() {
     let it = pool.find((q) => !q.busy);
     if (!it) {
-      if (!npc || pool.length >= 14) return null;
-      try {
-        const look = LOOKS[pool.length % LOOKS.length];
-        const b = npc.buildNpc(look, { lods: [1] });
-        const anim = npc.createNpcAnim(b, { seed: seedN++, posture: look.age > 65 ? 0.5 : 0.2, energy: 0.5, gesture: 'calm' });
-        const root = new THREE.Group(); root.add(b.root); root.name = 'rail-passenger';
-        let st = '';
-        const p = { root, set(s) { if (s !== st) { st = s; anim.set(s); if (s === 'walk') anim.setWalk(1.15); } }, update(dt) { anim.update(dt); anim.apply(); } };
-        it = { p, busy: false };
-        pool.push(it);
-      } catch { return null; }
+      if (!npc || making || pool.length >= 14) return null;
+      const look = LOOKS[pool.length % LOOKS.length];
+      // נוסע חדש נבנה ב-Worker ועולה בתחנה הבאה (קודם נבנה בתוך הפריים שבו הרכבת עצרה)
+      if (!npc.sync) { making = true; npc.npcSoon(look, [1]).then((b) => add(look, b), () => {}).finally(() => { making = false; }); return null; }
+      try { it = add(look, npc.buildNpc(look, { lods: [1] })); } catch { return null; }
     }
     it.busy = true;
     it.p.root.visible = true;
     group.add(it.p.root);
+    return it;
+  }
+  function add(look, b) {
+    const anim = npc.createNpcAnim(b, { seed: seedN++, posture: look.age > 65 ? 0.5 : 0.2, energy: 0.5, gesture: 'calm' });
+    const root = new THREE.Group(); root.add(b.root); root.name = 'rail-passenger'; root.visible = false;
+    let st = '';
+    const p = { root, set(s) { if (s !== st) { st = s; anim.set(s); if (s === 'walk') anim.setWalk(1.15); } }, update(dt) { anim.update(dt); anim.apply(); } };
+    const it = { p, busy: false };
+    pool.push(it);
     return it;
   }
   function release(it) { it.busy = false; it.p.root.visible = false; group.remove(it.p.root); }

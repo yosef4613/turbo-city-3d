@@ -6,6 +6,7 @@
 // איכות אוטומטית (ההגדרה quality='auto', ברירת המחדל): מתחילה בבינונית, עולה/יורדת לפי הקצב, עם רזולוציה דינמית (autoq.js).
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
+import { installMatrices } from './matrices.js';
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
@@ -206,6 +207,8 @@ export default function createRender() {
   let memoTod = NaN, memoL = null;
   const sunDirOut = { x: 0, y: 1, z: 0 };
   function lightAt(tod) {
+    // בצעדים של 15 שנ' משחק (השמש זזה ‎0.06°): קודם כל צבע וכיוון השתנו מעט בכל פריים, ונשלחו מחדש לכל תוכנית שיידר
+    tod = Math.round(tod * 240) / 240;
     if (tod !== memoTod || !memoL) {
       memoTod = tod; memoL = lightingAt(tod);
       sunDirOut.x = memoL.sun.x; sunDirOut.y = memoL.sun.y; sunDirOut.z = memoL.sun.z;
@@ -896,6 +899,7 @@ export default function createRender() {
       quality = wantAuto ? 'medium' : qs;
 
       scene = new THREE.Scene();
+      if (ctx.params.get('mw') !== '0') installMatrices(scene); // מה שמוסתר לא עולה זמן (matrices.js)
       scene.name = 'tc-scene';
       scene.fog = new THREE.FogExp2(0xbfe3f5, 0.00035);
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.4, CAM_FAR);

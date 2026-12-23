@@ -1439,7 +1439,7 @@ export default function create() {
     },
     frame() {
       if (fb) return;
-      const tod = ctx.clock.tod;
+      const tod = Math.round(ctx.clock.tod * 240) / 240; // כמו האור של render (lightAt): הצבעים לא נשלחים מחדש בכל פריים
       // עוצמת הלילה: העקומה לפי השעה, מתואמת עם render.isNight() (השמש מתחת לאופק)
       let night = nightAt(tod);
       const isN = ctx.api('render').isNight();
