@@ -95,6 +95,8 @@ export function createPort(E, group, freight) {
     acc += dt;
     // רחוק: צעד אחד מכל 16, באורך 4 צעדים — החצר עובדת לאט (אף אחד לא רואה), והמשאיות מקבלות מכולה מהערימה מיד (road.js)
     if (!near) { if (++skip < 16) return; skip = 0; acc = dt * 4; }
+    // 700–1500 מ' (העיר העתיקה, הגשרים): אותו קצב עבודה, אבל צעד אחד מכל ארבעה. מרחוק לא רואים, וזה חוסך זמן וזבל זיכרון
+    else if (d > 700 && !shift.drawing() && ++skip % 4) return;
     const h = acc; acc = 0;
     if (PORT.fleet) sim.shipLoads(PORT.fleet);
     sim.setShip(PORT.ship || null);
