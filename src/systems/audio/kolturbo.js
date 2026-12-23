@@ -406,7 +406,7 @@ export function createKolTurbo(o) {
     /** מעבר תחנה (מכל תחנה לכל תחנה): שיר — נגמר; פודקאסט — נעצר וממשיך כשחוזרים; מרדכי — בפתיחה כשחוזרים */
     stationChanged() {
       if (R.trk) songDone(R.trk, 'abort');
-      if (R.phase === 'break') { if (R.B && R.B.voice) { const v = R.B.voice; try { o.stopVoice(v); } catch (e) { /* */ } } R.B = null; R.phase = 'idle'; }
+      if (R.phase === 'break') { if (R.B && R.B.voice) { const v = R.B.voice; try { o.stopVoice(v, 'switch'); } catch (e) { /* */ } } R.B = null; R.phase = 'idle'; }
       if (R.phase === 'item') { seq.pause(); keepPos(); }
       R.opened = false; R.wasL = false; R.held = false;
       sync();

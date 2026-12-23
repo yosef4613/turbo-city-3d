@@ -5,6 +5,7 @@
 // החיתוך בצמתים והחלוקה לנתיבים — באותן נוסחאות כמו הסימונים של city (קו העצירה נופל על הקו הלבן).
 
 import { drain } from '../../shared/slice.js';
+import { BAY_L, PARK_END, PARK_IN, busStops, laneShift, parkSide } from '../../shared/parking.js';
 
 const LANE_GEO = { highway: [0.7, 0.55], avenue: [0.2, 0.3] }; // [מרווח פנימי מקו האמצע, שוליים חיצוניים]
 const SW = (cls, d) => {
@@ -52,7 +53,7 @@ function mkLane(net, kind, xs, zs, extra) {
     spawnable: false, district: null, main: true,
     // (מהירות שלב 3) כל שאר השדות שנתיב יכול לקבל — כבר כאן ובאותו סדר, ערך undefined (כמו "אין שדה" בקריאה):
     // צורה (hidden class) אחת לכל הנתיבים — הגישה אליהם בלולאות של drive מונומורפית ונשארת ממוטבת
-    cls: undefined, off: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
+    cls: undefined, off: undefined, park: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
     portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
     zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
     cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined,
@@ -287,6 +288,7 @@ export function* buildNetSteps(world, opts = {}) {
     const lw = (q.hw - g[1] - g[0]) / n;
     return Array.from({ length: n }, (_, k) => g[0] + lw * (n - 1 - k + 0.5)); // 0 = הימני (החיצוני)
   };
+  const stops = busStops(world || {});
   for (const q of E) {
     yield;
     q.lanes = { F: [], B: [] };
@@ -304,23 +306,28 @@ export function* buildNetSteps(world, opts = {}) {
       for (let k = 0; k < nseg; k++) S.push(a + ((b - a) * k) / nseg);
     }
     S.push(s1);
+    // (חניה) מצומת אמיתי יוצאים ישר לנתיב המוזז; רק כשהרחוב ממשיך ברחוב אחר — מעבר הדרגתי
+    const mouth = (n) => J[n].type === 'junction' || J[n].type === 'round', mA = mouth(q.a), mB = mouth(q.b);
+    const mid = at(q.pts, q.cum, q.L / 2), near = stops.filter((b) => Math.hypot(b.x - mid[0], b.z - mid[1]) < q.L / 2 + 40);
     const smp = S.map((s) => {
       const p = at(q.pts, q.cum, s);
       const pa = at(q.pts, q.cum, Math.max(0, s - 2)), pb = at(q.pts, q.cum, Math.min(q.L, s + 2));
       let tx = pb[0] - pa[0], tz = pb[1] - pa[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-      return [p[0], p[1], tx, tz];
+      let st = 1e9; for (const b of near) st = Math.min(st, Math.hypot(b.x - p[0], b.z - p[1]));
+      return [p[0], p[1], tx, tz, Math.min(mA ? 99 : s - s0, mB ? 99 : s1 - s), st];
     });
     for (const [dirKey, n, other, sign] of [['F', q.nF, q.nB, 1], ['B', q.nB, q.nF, -1]]) {
       if (n <= 0) continue;
       const offs = tmpOff(q, n, other);
+      const park = n === 1 && other === 1 && s1 - s0 > PARK_IN + PARK_END + BAY_L && parkSide(q.e, q.dist, sign); // שורת חניה בצד הזה — הנתיב זז לאמצע
       const gid = q.ei * 2 + (sign < 0 ? 1 : 0);
       const ids = [];
       for (let k = 0; k < n; k++) {
         const o = offs[k] * sign; // לכיוון b→a: הצד הימני הוא השמאלי של a→b
         const xs = [], zs = [];
         const order = sign > 0 ? smp : smp.slice().reverse();
-        for (const [x, z, tx, tz] of order) { xs.push(x - tz * o); zs.push(z + tx * o); }
-        const lane = mkLane(net, 'road', xs, zs, { edge: q.ei, dir: sign, li: k, group: gid, vmax: q.speed, district: q.dist, cls: q.cls, off: offs[k], startNode: sign > 0 ? q.a : q.b, endNode: sign > 0 ? q.b : q.a, bridge: !!q.e.bridge });
+        for (const [x, z, tx, tz, d, st] of order) { const p = park ? o - laneShift(d, st) * sign : o; xs.push(x - tz * p); zs.push(z + tx * p); }
+        const lane = mkLane(net, 'road', xs, zs, { edge: q.ei, dir: sign, li: k, group: gid, vmax: q.speed, district: q.dist, cls: q.cls, off: offs[k], park, startNode: sign > 0 ? q.a : q.b, endNode: sign > 0 ? q.b : q.a, bridge: !!q.e.bridge });
         ids.push(lane.id);
       }
       for (let k = 0; k < ids.length; k++) {

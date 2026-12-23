@@ -104,6 +104,8 @@ export function outline(v) {
   return pts;
 }
 
+// סבב 4 (הקצאות): כיוון המכה ל-E.hit — אותם שני אובייקטים בכל פעם (נקרא מיד, לא נשמר); שדות עשרוניים מראש
+const _dir = { x: 0.5, z: 0.5 }, _dir2 = { x: 0.5, z: 0.5 };
 // פתרון מגע: n — כיוון ההזזה של הרכב (מהמכשול החוצה), depth, נקודה
 function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
   const s = v.ph;
@@ -131,7 +133,8 @@ function resolveStatic(v, px, pz, nx, nz, depth, E, kind, id) {
   const ix = nx * j - (tl > 1e-4 ? (tx / tl) * jt : 0), iz = nz * j - (tl > 1e-4 ? (tz / tl) * jt : 0);
   applyImpulse(v, ix, 0, iz, _d);
   const dv = j / s.m;
-  E.hit(v, kind, null, dv, px, pz, { x: -nx, z: -nz }, id);
+  _dir.x = -nx; _dir.z = -nz;
+  E.hit(v, kind, null, dv, px, pz, _dir, id);
   return dv;
 }
 
@@ -151,7 +154,7 @@ export function applyImpulse(v, ix, iy, iz, r) {
 const SPIN_MAX = 8;
 
 const _near = [];
-const _q4 = [0, 0, 0, 0];
+const _q4 = new Float64Array(4);
 // מועמדים למגע: [x, z, nx, nz, d] לכל אחד — כל הנקודות שחודרות, לא רק העמוקה ביותר
 const _ct = new Float64Array(5 * 96);
 let _cn = 0;
@@ -162,7 +165,7 @@ function pushContact(x, z, nx, nz, d) {
 }
 // נקודת המגע: הכיוון של העמוקה ביותר, והמיקום — ממוצע (משוקלל בעומק) של כל הנקודות על אותה פאה. קודם נלקחה הנקודה הראשונה
 // ברשימה — תמיד הפינה הימנית — וגם נגיחה ישרה לגמרי בקיר סובבה את הרכב (מכונית 19°, אופנוע 90°)
-const _hit = { x: 0, z: 0, nx: 0, nz: 0, d: 0 };
+const _hit = { x: 0.5, z: 0.5, nx: 0.5, nz: 0.5, d: 0.5 };
 const PATCH = 0.08; // מ' — נקודות שרדודות מהעמוקה ביותר עד כדי כך עדיין משתתפות במגע
 function reduceContacts() {
   let best = -1, bd = 1e-4;
@@ -250,7 +253,7 @@ export function collideStatic(v, statics, E, extra) {
 }
 
 // ---------- רכב מול רכב ----------
-const _ca = { ox: 0, oz: 0, cs: 0, sn: 0, hw: 0, hl: 0 }, _cb = { ox: 0, oz: 0, cs: 0, sn: 0, hw: 0, hl: 0 };
+const _ca = { ox: 0.5, oz: 0.5, cs: 0.5, sn: 0.5, hw: 0.5, hl: 0.5 }, _cb = { ox: 0.5, oz: 0.5, cs: 0.5, sn: 0.5, hw: 0.5, hl: 0.5 };
 function corners(v, o) {
   const info = v.info, s = v.ph;
   o.cs = Math.cos(v.heading); o.sn = Math.sin(v.heading);
@@ -311,7 +314,8 @@ export function collidePair(A, B, E) {
   applyImpulse(A, ix, 0, iz, ra);
   applyImpulse(B, -ix, 0, -iz, rb);
   const dva = j / ma, dvb = j / mb;
-  E.hit(A, 'vehicle', B.id, dva, px, pz, { x: -nx, z: -nz });
-  E.hit(B, 'vehicle', A.id, dvb, px, pz, { x: nx, z: nz });
+  _dir.x = -nx; _dir.z = -nz; _dir2.x = nx; _dir2.z = nz;
+  E.hit(A, 'vehicle', B.id, dva, px, pz, _dir);
+  E.hit(B, 'vehicle', A.id, dvb, px, pz, _dir2);
   return Math.max(dva, dvb);
 }

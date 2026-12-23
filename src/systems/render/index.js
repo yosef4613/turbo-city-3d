@@ -468,6 +468,7 @@ export default function createRender() {
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
+      updateEnv(true); // השיידר של שמי מפת הסביבה תלוי באיכות (sky.js TC_FBM_OCT) — עכשיו, ולא בעדכון הבא באמצע נסיעה
       await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
     } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
     if (id !== hold) return; // הוחלפה שוב בינתיים
@@ -598,7 +599,7 @@ export default function createRender() {
   }
   // חידוד (סבב 4): לפי כמה הקנבס קטן מהמסך — 100% → 0, ‏60% → ~0.8. ?sharp=0 — כבוי
   function scanAll() { if (!renderer || lost) return; variants.scan(scene); shadows.scan(scene); }
-  function scanMats() { if (renderer && !lost) variants.scan(scene); }
+  function scanMats() { if (renderer && !lost) variants.scan(scene, true); }
   function scanShadows() { if (renderer && !lost) shadows.scan(scene); }
   function syncSharpen() {
     if (!post || !post.setSharpen || !renderer) return;

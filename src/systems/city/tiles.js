@@ -94,6 +94,16 @@ function rangeBox(P, a, b) {
   return x1 < x0 || y1 < y0 || z1 < z0 ? [0, 0, 0, 0, 0, 0] : [x0, y0, z0, x1, y1, z1];
 }
 
+function areaOf(P, a, b) {
+  let q = 0;
+  for (let i = a * 3; i < b * 3; i += 9) {
+    const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    q += Math.sqrt(cx * cx + cy * cy + cz * cz);
+  }
+  return q;
+}
+
 // המשולשים [a, b) לתאי הצל (לפי המרכז), עם גבולות מדויקים לכל תא: [{ k, pos, b: [x0, x1, y0, y1, z0, z1] }]
 function shadowCells(P, a, b, S) {
   const slotOf = new Map(), out = [], n = new Array(0), slot = new Int32Array(Math.max(0, (b - a) / 3));
@@ -142,6 +152,9 @@ export function packPair({ A, B, opt }) {
   // טווחים [התחלה, אורך] לכל רמה: 0 קרוב, 1 בינוני, 2 רחוק, 3 רחוק מאוד (בקרקע — כמו 2)
   // pz — מעבר העומק המקדים: [רמה 0: הבניינים המלאים | רמה 1: "שאר רחב" + המפושטים] — רציפים בשני הצדדים
   const R = (a, b) => [a, b - a];
+  // r4-fast2x: אריחי הנמל (205, 306, 606) — רוב השטח שלהם הוא מכולות ומנופים ("שאר רחב") ולא בניינים, והמעבר המקדים של
+  // הבניינים כיסה שם רק 13–24%: כל פיקסל של ערימת מכולות הוצלל כמה פעמים. שם יש ל-pz טווח שלישי לרמה 0: "שאר רחב"
+  const wide = (w) => (W && areaOf(W.p, w.huge, w.huge1) > areaOf(W.p, w.bld, w.bld1) ? R(w.huge, w.huge1) : []);
   const sides = [], cells = [];
   const side = (which, wr, gr, pz, sh) => {
     sides.push({
@@ -151,8 +164,8 @@ export function packPair({ A, B, opt }) {
     });
     if (W) for (const c of shadowCells(W.p, sh[0], sh[1], opt.cell)) cells.push(c);
   };
-  if (A.length) side('A', [...R(wa.bld, wa.huge1), ...R(wa.small, wa.far1), ...R(wa.mid, wa.far1), ...R(wa.huge, wa.far1)], [...R(ga.v, ga.hw1), ...R(ga.m, ga.hw1), ...R(ga.ht, ga.hw1), ...R(ga.hw, ga.hw1)], [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1)], [wa.mid, wa.far1]);
-  if (B.length) side('B', [...R(wb.huge, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.mid1), ...R(wb.far, wb.huge1)], [...R(gb.hw, gb.v1), ...R(gb.hw, gb.m1), ...R(gb.hw, gb.ht1), ...R(gb.hw, gb.hw1)], [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1)], [wb.far, wb.mid1]);
+  if (A.length) side('A', [...R(wa.bld, wa.huge1), ...R(wa.small, wa.far1), ...R(wa.mid, wa.far1), ...R(wa.huge, wa.far1)], [...R(ga.v, ga.hw1), ...R(ga.m, ga.hw1), ...R(ga.ht, ga.hw1), ...R(ga.hw, ga.hw1)], [...R(wa.bld, wa.bld1), ...R(wa.huge, wa.far1), ...wide(wa)], [wa.mid, wa.far1]);
+  if (B.length) side('B', [...R(wb.huge, wb.bld1), ...R(wb.far, wb.small1), ...R(wb.far, wb.mid1), ...R(wb.far, wb.huge1)], [...R(gb.hw, gb.v1), ...R(gb.hw, gb.m1), ...R(gb.hw, gb.ht1), ...R(gb.hw, gb.hw1)], [...R(wb.bld, wb.bld1), ...R(wb.far, wb.huge1), ...wide(wb)], [wb.far, wb.mid1]);
   // רשת הזוג (רק כששני האריחים קיימים): החלקים הרחוקים של שניהם — מ"שאר" של A עד "שאר" של B
   // r2 / r3 — הטווח של רמה 2 / 3 (רמה 3 רק כששני האריחים ברמה 3)
   let pair = null;

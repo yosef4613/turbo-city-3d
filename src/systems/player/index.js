@@ -142,10 +142,11 @@ export default function createPlayer() {
         if (b.rail && Number.isFinite(b.y0) && Number.isFinite(b.y1)) { out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: b.y0, top: b.y1 }); continue; }
         if (b.y1 < here - 1) continue; // כולה מתחת למשטח שהולכים עליו (עמוד של גשר מתחת לסיפון)
         const base = ground((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
-        out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8) });
+        out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, bottom: base - 5, top: base + (b.h || 8), exact: !!b.exact });
       }
       return out;
     },
+    polys: (x, z, r) => { const C = ctx.api('city'); return platform || !C.polysNear ? NO_BOXES : C.polysNear(x, z, r); }, // הקיר המדויק של הבניינים
     vehicles: (x, z) => {
       // כל כלי הרכב שנוגעים בנו (קודם — רק הקרוב ביותר לפי המרכז, עד 7 מ': דרך הקצה של משאית או בין שני רכבים צמודים עברו)
       const Va = V(), list = Va.listInto ? Va.listInto(vlist) : Va.list();

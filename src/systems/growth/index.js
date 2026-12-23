@@ -205,6 +205,36 @@ export default function create() {
   const view = () => ({ stage, build: show && show.stage > stage ? { ...show } : build ? { stage: build.stage, t: buildT() } : null, lot: lot(), branch: cfg.branch, annex: cfg.annex, overtake: seen.has('overtake') });
   const buildT = () => { if (!build) return 0; const s = S(build.stage); const tot = (s && s.build) || 1; return Math.max(0, Math.min(1, 1 - (build.until - absHour()) / tot)); };
 
+  // בניין או גדר חדשים נבנו על מי שכבר עומד שם (שמירה ישנה, רכב שחנה על קו הגדר): מזיזים אותו למקום הפנוי הקרוב
+  let freedKey = '';
+  function freeStuck() {
+    const i = world3d && world3d.info && world3d.info(), key = i ? `${i.stage}|${i.build || 0}` : '';
+    if (!key || key === freedKey) return;
+    freedKey = key;
+    const V = A('vehicles'), P = A('player'), hit = (x, z, h, l, w) => {
+      const fx = Math.sin(h), fz = -Math.cos(h);
+      for (let a = -l; a <= l + 0.01; a += l / 6) for (const c of [-w, 0, w]) if (world3d.solidAt(x + fx * a - fz * c, z + fz * a + fx * c, 0.25)) return true;
+      return false;
+    };
+    const spot = (x, z, test) => {
+      for (let r = 1; r <= 16; r += 0.75) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r; if (!test(X, Z)) return { x: X, z: Z }; }
+      return null;
+    };
+    try {
+      const mine = P && P.vehicle ? P.vehicle() : null;
+      for (const v of (V && V.list && V.list()) || []) {
+        if (v.id !== mine && v.driver && v.driver !== 'player') continue; // רכבי התנועה — של מערכת התנועה
+        const h = v.heading || 0, T = (x, z) => hit(x, z, h, 2.6, 1.05);
+        if (!T(v.x, v.z)) continue;
+        // לא מספיק שהמקום פנוי — צריך גם דרך לצאת (לא בין הגדר לגדר החיה): 9 מ' פנויים קדימה או אחורה
+        const way = (x, z, d) => { for (let k = 3; k <= 9; k += 3) if (T(x + Math.sin(h) * k * d, z - Math.cos(h) * k * d)) return false; return true; };
+        const q = spot(v.x, v.z, (x, z) => T(x, z) || !(way(x, z, 1) || way(x, z, -1))) || spot(v.x, v.z, T);
+        if (q) V.teleport(v.id, { x: q.x, z: q.z, heading: h });
+      }
+      if (P && !mine) { const p = P.position(), T = (x, z) => world3d.solidAt(x, z, 0.35); if (p && T(p.x, p.z) && !(interiors && interiors.api.inside && interiors.api.inside())) { const q = spot(p.x, p.z, T); if (q) P.teleport(q.x, q.z, p.heading || 0); } }
+    } catch (e) { ctx.warn && ctx.warn('growth: פינוי — ' + (e && e.message)); }
+  }
+
   // ---------- אירועים ----------
   function onHour() {
     const h = absHour();
@@ -308,6 +338,7 @@ export default function create() {
       if (fleet && world3d) world3d.fleetStep(dt); // fleet: כלי צי שיוצא מהשער (world3d)
       if (interiors) interiors.step(dt);
       if (tick % 30 === 0) {
+        freeStuck();
         if (finishBuildIfDue(false)) return;
         if (build && world3d && tick % 120 === 0) world3d.set(view());
       }

@@ -27,7 +27,7 @@ export function tower(k, fr, o) {
   // עמודת המדרגות: כהה, בולטת, גבוהה מהגג, עם השם לאורכה
   k.box(fr, U0 + 3.2, V1 - 1.4, yb, 7.6, 6, y0 - yb + HH + 5.5, Y.navy); k.box(fr, U0 + 3.2, V1 - 1.4, y0 + HH + 5.5, 8.1, 6.5, 0.4, Y.gold, IN);
   for (const s of [-1, 1]) k.box(fr, U0 + 3.2 + s * 3.1, V1 + 1.66, y0 + 3.4, 0.2, 0.1, HH + 1.4, Y.gold, IN);
-  k.sign(fr, U0 + 3.2, V1 + 1.68, y0 + 6.2, 4.7, 27, art.vertical('טורבו'), 0, [0.55, 0.6], 178);
+  k.sign(fr, U0 + 3.2, V1 + 1.68, y0 + 6.2, 4.7, 27, art.vertical('טורבו'), 0, [0.55, 0.38], 178);
   // ---- הלובי ----
   const L0 = UC + 0.6, L1 = U1 - 0.3, VG = V1 - 2.6, VB = V1 - 11, hL = FL - 0.35, lc = (L0 + L1) / 2, lm = o.door; // lm — ציר הדלת (הפתח של הלובי: interiorPlaces ב-growth/frames.js)
   k.box(fr, lc, (V1 + VB) / 2, y0 - 0.05, L1 - L0, V1 - VB, 0.1, '#cdc6ba', IN); // רצפה
@@ -45,15 +45,16 @@ export function tower(k, fr, o) {
   k.pane(at(fr, L0, VG), at(fr, L1, VG), y0 + 0.1, y0 + hL);
   for (let i = 0; i <= 10; i++) { const u = L0 + i * (L1 - L0) / 10; if (Math.abs(u - lm) > 2.1) k.box(fr, u, VG, y0, 0.09, 0.14, hL, Y.navy); }
   for (const s of [-1, 1]) k.box(fr, lm + s * 2.0, VG + 0.08, y0, 0.16, 0.22, 2.9, Y.gold); k.box(fr, lm, VG + 0.1, y0 + 2.8, 4.2, 0.3, 0.32, Y.gold);
+  for (const e of [-1, 1]) { k.box(fr, lm + e * 0.05, VG + 0.05, y0, 0.07, 0.1, 2.8, Y.navy); k.box(fr, lm + e * 1.86, VG + 0.05, y0, 0.08, 0.1, 2.8, Y.navy); k.box(fr, lm + e * 0.2, VG + 0.12, y0 + 0.9, 0.05, 0.06, 0.9, Y.gold, IN); } // כנפי הדלת וידיות
   for (let i = 0; i < 6; i++) { const u = L0 + 0.5 + i * (L1 - L0 - 1) / 5; if (Math.abs(u - lm) < 3.4) continue; k.cyl(fr, u, V1 - 0.55, y0 - 0.4, 0.36, 0.36, FL + 0.2, 10, '#f5f6f6'); k.solid(fr, 'tower-col' + i, u - 0.35, V1 - 0.9, u + 0.35, V1 - 0.2, 4, y0); }
   // סוכך, שלט, שביל וכניסה
   k.box(fr, lm, V1 + 2.1, y0 + 3.55, 14, 4.6, 0.32, Y.navy, P0, { bottom: true, topCol: col('#d9dde0') }); ring(k, fr, lm - 7, V1 - 0.2, lm + 7, V1 + 4.4, y0 + 3.52, 0.4, 0.07, Y.gold, IN);
   for (const s of [-1, 1]) { k.box(fr, lm + s * 6.5, V1 + 3.9, y0 - 0.3, 0.26, 0.26, 3.9, '#f5f6f6'); k.solid(fr, 'canopy' + s, lm + s * 6.5 - 0.15, V1 + 3.75, lm + s * 6.5 + 0.15, V1 + 4.05, 3.8, y0); for (let i = 0; i < 2; i++) k.box(fr, lm + s * (2 + i * 2.6), V1 + 2.1, y0 + 3.5, 0.7, 0.7, 0.06, '#fff4d8', GL, { bottom: true }); }
   ramp(k, fr, lm - 5.8, lm + 5.8, V1, 5, y0); entry(k, fr, lm, VG, y0, 2.82, 3, { off: 9.2 });
-  k.sign(fr, lm, V1 + 4.5, y0 + 3.95, 13, 1.65, art.brand('מטה צוות טורבו'), 0, [0.5, 0.65], 768);
+  k.sign(fr, lm, V1 + 4.5, y0 + 3.95, 13, 1.65, art.brand('מטה צוות טורבו'), 0, [0.5, 0.42], 768);
   // שלט הגג, משני הצדדים, על שלד
   for (let i = 0; i < 5; i++) { const u = um - 6 + i * 5; k.box(fr, u, V1 - 1.2, y0 + HH, 0.3, 0.3, 6.2, Y.steel); k.beam(fr, u, V1 - 1.4, y0 + HH + 5, u, V1 - 4, y0 + HH, 0.2, Y.steel); }
-  k.box(fr, um + 4, V1 - 1, y0 + HH + 1.6, 25, 0.35, 4.9, Y.navy); k.sign(fr, um + 4, V1 - 0.8, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), 0, [0.55, 0.65], 768); k.sign(fr, um + 4, V1 - 1.2, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), Math.PI, [0.55, 0.65], 768);
+  k.box(fr, um + 4, V1 - 1, y0 + HH + 1.6, 25, 0.35, 4.9, Y.navy); k.sign(fr, um + 4, V1 - 0.8, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), 0, [0.55, 0.38], 768); k.sign(fr, um + 4, V1 - 1.2, y0 + HH + 1.8, 24.6, 4.5, art.brand('צוות טורבו'), Math.PI, [0.55, 0.38], 768);
   rooftop(k, fr, [[U0 + 3, V0 + 3], [U0 + 3, V0 + 7], [U1 - 3, V0 + 3]], y0 + HH);
   k.solid(fr, 'tower', U0, V0, U1, VG, HH + 2, yb); k.solid(fr, 'tower-core', U0 - 0.6, VG, UC, V1 + 1.6, HH + 2, yb); k.solid(fr, 'tower-side', U1 - 0.5, VG, U1, V1, HH + 2, yb);
 }
@@ -67,14 +68,15 @@ export function office(k, fr, o) {
   ring(k, fr, U0, V0, U1, V1, yb, y0 - yb + 0.6, 0.1, Y.navy); ring(k, fr, U0, V0, U1, V1, y0 + HH - 0.3, 1.0, 0.25, Y.navy); ring(k, fr, U0, V0, U1, V1, y0 + HH + 0.7, 0.3, 0.38, Y.gold, IN);
   // בליטת הכניסה: שער כהה סביב פתח מואר, גגון ושלטים. uE — ציר הדלת (growth/frames.js)
   const uE = o.door;
-  for (const e of [-1, 1]) { k.box(fr, uE + e * 3.35, V1 + 0.6, yb, 2.7, 1.6, y0 - yb + 3.1, Y.navy); k.solid(fr, 'office-p' + e, uE + e * 3.35 - 1.35, V1, uE + e * 3.35 + 1.35, V1 + 1.4, 4, yb); }
+  // העמודים צרים: מ-28.1 ימינה עומד יוסף כשהוא תולה את השלט הישן (g4.s8)
+  for (const e of [-1, 1]) { k.box(fr, uE + e * 2.65, V1 + 0.6, yb, 1.3, 1.6, y0 - yb + 3.1, Y.navy); k.solid(fr, 'office-p' + e, uE + e * 2.65 - 0.65, V1, uE + e * 2.65 + 0.65, V1 + 1.4, 4, yb); }
   k.box(fr, uE, V1 + 0.6, y0 + 3.1, 9.4, 1.6, HH - 0.9, Y.navy, P0, { bottom: true }); k.box(fr, uE, V1 + 0.6, y0 + HH + 2.2, 9.9, 2.1, 0.35, Y.gold, IN);
-  k.box(fr, uE, V1 + 0.04, y0 - 0.02, 4, 0.06, 3.1, '#e8dfca', IN); k.box(fr, uE, V1 + 0.09, y0 + 0.05, 3.7, 0.05, 2.75, '#a9713f', IN); k.box(fr, uE, V1 + 0.13, y0, 2.5, 0.05, 1.05, '#f1ede4', IN); k.sign(fr, uE, V1 + 0.17, y0 + 1.35, 2.8, 0.7, art.brand('טורבו'), 0, [0.7, 0.3], 192);
+  k.box(fr, uE, V1 + 0.04, y0 - 0.3, 4, 0.06, 3.4, '#1d2a35'); k.sign(fr, uE, V1 + 0.09, y0 + 0.02, 3.8, 3.05, art.lobbyDoor, 0, [0.72, 0.18], 384); // דלתות הזזה ולובי חם
   for (const e of [-1, 1]) k.box(fr, uE + e * 1.95, V1 + 0.5, y0, 0.14, 0.5, 3.05, Y.gold, IN);
   k.box(fr, uE, V1 + 3, y0 + 3.2, 9.4, 3.4, 0.28, Y.navy, P0, { bottom: true }); ring(k, fr, uE - 4.7, V1 + 1.3, uE + 4.7, V1 + 4.7, y0 + 3.2, 0.3, 0.06, Y.gold, IN);
   for (const e of [-1, 1]) k.box(fr, uE + e * 4.3, V1 + 4.4, y0 - 0.4, 0.2, 0.2, 3.6, Y.steel);
   k.sign(fr, uE, V1 + 1.44, y0 + 6.1, 7.6, 1.8, art.brand('צוות טורבו'), 0, [0.45, 0.6], 512); k.sign(fr, uE, V1 + 4.8, y0 + 3.55, 6.4, 0.85, art.plate('קבלה · שירות לקוחות'), 0, [0.35, 0.8], 384);
-  entry(k, fr, uE, V1 + 1.1, y0, 2.35, 2.6, { off: 4.6 });
+  ramp(k, fr, uE - 1.85, uE + 1.85, V1 + 0.1, 4.6, y0); entry(k, fr, uE, V1 + 3.0, y0, 2.45, 2.6, { off: 3.6 });
   k.sign(fr, 49, V1 + 0.36, y0 + HH - 0.25, 13, 0.9, art.brand('המתחם של טורבו', '', { mark: false }), 0, [0.4, 0.6], 512);
   rooftop(k, fr, [[22, V0 + 6], [42, V0 + 6], [50, V0 + 9, 3.4, 2]], y0 + HH);
   k.solid(fr, 'office', U0, V0, U1, V1, HH + 1, yb);
@@ -104,7 +106,7 @@ export function showroom(k, fr, o) {
   // הגג: לוח עבה עם שפה כהה, קו זהב מאיר, ובתקרה פסי אור
   k.box(fr, um, vm, y0 + HH, U1 - U0 + 2.4, V1 - V0 + 2.4, 1.25, Y.navy, P0, { bottom: true, topPar: [K.ROOF, 7, 3, 0], topCol: col('#d5d8da') }); ring(k, fr, U0 - 1.2, V0 - 1.2, U1 + 1.2, V1 + 1.2, y0 + HH + 1.22, 0.3, 0.08, Y.gold, IN); ring(k, fr, U0 - 1.2, V0 - 1.2, U1 + 1.2, V1 + 1.2, y0 + HH - 0.04, 0.14, 0.05, Y.gold, IN);
   for (let i = 0; i < 6; i++) k.box(fr, U0 + 3 + i * 6, vm, y0 + HH - 0.1, 0.4, V1 - V0 - 3, 0.08, '#fff8e6', GL, { bottom: true });
-  k.sign(fr, um, V1 + 1.32, y0 + HH + 0.2, 20, 2.5, art.brand('אולם התצוגה של טורבו'), 0, [0.5, 0.65], 1024);
+  k.sign(fr, um, V1 + 1.32, y0 + HH + 0.2, 20, 2.5, art.brand('אולם התצוגה של טורבו'), 0, [0.5, 0.42], 1024);
   k.pane(at(fr, U0, V1), at(fr, U1, V1), y0 + 0.1, y0 + HH); k.pane(at(fr, U1, V1), at(fr, U1, V0), y0 + 0.1, y0 + HH); k.pane(at(fr, U0, V0), at(fr, U0, V1), y0 + 0.1, y0 + HH);
   for (const s of [-1, 1]) { k.box(fr, um + s * 1.95, V1 + 0.1, y0, 0.16, 0.24, 3, Y.gold); } k.box(fr, um, V1 + 0.1, y0 + 3, 4.06, 0.24, 0.22, Y.gold); // מסגרת הדלת
   k.ground(fr, um, vm, 19, 12, art.paintLogo, 512, 0, [0.3, 0.45], 0, y0 + HH + 1.4); rooftop(k, fr, [[U0 + 3, V0 + 3], [U0 + 3, V0 + 7], [U1 - 3, V0 + 4]], y0 + HH + 1.25);

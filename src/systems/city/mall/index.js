@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM } from './plan.js';
 import { buildMall } from './build.js';
 import { createFountain } from './water.js';
-import { createEntrance } from './exterior.js';
+import { createEntrance, SILL } from './exterior.js';
 import { compose, insideMats } from '../inside/compose.js';
 import { loadLogos, setBrands } from '../inside/labels.js';
 import { nightFactor } from '../inside/material.js';
@@ -53,6 +53,7 @@ export function withMall(lm, { world, env, ctx }) {
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
   // הכניסה מבחוץ (בעולם)
   let ent = null;
+  let entTick = 0;
   try { ent = createEntrance(P); (lm.group || env.group || null)?.add?.(ent.group); if (!ent.group.parent) { const R = api('render'); if (R && R.add) R.add(ent.group); } } catch (e) { ctx.warn('הקניון: הכניסה מבחוץ — ' + (e && e.message)); ent = null; }
 
   function hint(h) {
@@ -206,7 +207,7 @@ export function withMall(lm, { world, env, ctx }) {
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     leave();
-    const o = P.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -2.4);
+    const o = P.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -SILL - 1.65);
     call('player', 'teleport', o.x, o.z, P.yaw);
     call('player', 'setControlEnabled', true);
     state = 'out';
@@ -329,7 +330,7 @@ export function withMall(lm, { world, env, ctx }) {
 
   // ================= בכל צעד =================
   // הדלתות בהליכה (core/walkdoor.js): הסף בחוץ — כ-0.6 מ' לפני החזית; בפנים — מיד אחרי הדלתות
-  const inAt = P.toWorld(0, -0.75), outN = [-P.v[0], -P.v[1]];
+  const inAt = P.toWorld(0, -SILL), outN = [-P.v[0], -P.v[1]];
   const dIn = walkDoor(ctx, { id: 'mall', name: 'קניון טורבו', at: [inAt.x, inAt.z], out: outN, halfW: 2, side: 'enter', open: () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true), go: () => enter() });
   const dOut = walkDoor(ctx, { id: 'mall-exit', at: [0, 0.75], out: [0, -1], halfW: 2, side: 'exit', go: () => exit({ smooth: true }) });
   function stepOut(dt) {
@@ -337,7 +338,7 @@ export function withMall(lm, { world, env, ctx }) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     const d = Math.hypot(p.x - P.doorOut.x, p.z - P.doorOut.z);
-    if (ent) ent.update(d, dIn.amount); // הדלת נפתחת לפי walkdoor
+    if (ent) { ent.update(d, dIn.amount); if (d < 260 && ++entTick % 60 === 1) ent.light(nightFactor(tod())); } // הדלת נפתחת לפי walkdoor
     LOAD.approach(d);
     dIn.step(dt, { x: p.x, z: p.z, foot: call('player', 'mode') === 'foot' }); // נכנסים בהליכה, בלי כפתור
     if (hintKey) hint(null);
@@ -420,7 +421,7 @@ export function withMall(lm, { world, env, ctx }) {
     state: () => state,
     enter: () => enter(),
     exit: (o) => exit(o),
-    door: () => ({ x: P.doorOut.x, z: P.doorOut.z }),
+    door: () => ({ x: P.doorOut.x, z: P.doorOut.z, nx: -P.v[0], nz: -P.v[1] }), // nx, nz — החוצה
     plan: () => ({ shops: P.shops.map((s) => ({ id: s.id, name: s.name, x: s.x, front: s.front, side: s.side, counter: s.counter || null, items: s.items.length })), foods: P.foods.map((f) => ({ id: f.id, x: f.x })), OX: P.OX, OZ: P.OZ, G: P.G, yaw: P.yaw }),
     // r3-interior-cam: מצב מצלמת הפנים (לבדיקות)
     view: () => (T && T.view ? T.view.debug() : null),

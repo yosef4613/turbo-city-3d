@@ -3,6 +3,7 @@
 // בנייני ציון (landmarks.js), שטחים בנויים (areas.js), תפאורה ושלטים (props.js, brands.js).
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
+import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift } from '../../shared/pads.js';
 import createGraph from 'ngraph.graph';
@@ -89,12 +90,14 @@ export default function create() {
   const tiles = new Map();
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
-  const boxes = [];
+  let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
   const buildingIds = new Set();
   const boxGrid = new Map();
   const segGrid = new Map();
   const bridgeGrid = new Map();
   const nearOut = []; // collidersNear — המערך המשותף
+  const polyGrid = new Map(); // הקירות המדויקים של הבניינים הרגילים (polysNear)
+  const polyOut = [];
   const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
@@ -262,11 +265,17 @@ export default function create() {
     }
     return out.length ? out : [];
   }
+  // מחזיר את הקופסה שברשת (בלי ring): היא עותק חסכוני (colBox) — מי שמשנה קופסה בזמן המשחק (גשר נפתח, מגדלור) משנה אותה, לא את המקור
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
-    for (const b of list) { boxes.push(b); if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); }
-    if (!ring) return;
+    // הקיר המדויק להולך הרגל (polysNear): הקופסאות למעלה ישרות, ובבניין מסובב נשארים ביניהן ובין הקיר "חורי שיניים" עד 3 מ' —
+    // דרכם נכנסו לתוך חנויות; ובבניין שמסובב מעט הקופסה בולטת וחוסמת חצי דלת. לרכבים — הקופסאות, כמו קודם
+    if (box.exact && !box.vehOnly && ring && ring.length >= 3) { const rec = { ...box, ring }; indexBox(rec, polyGrid); for (const b of list) b.exact = true; }
+    nBoxes += list.length;
+    let last = null;
+    for (const b0 of list) { const b = last = colBox(b0); b[SEEN] = 0; if (!b.vehOnly) indexBox(b); if (b.rail) indexBox(b, railGrid); } // (r4-stall-gc) המספרים במערך שטוח
+    if (!ring) return last;
     const id = box.id;
     const y0 = box.y0 != null ? box.y0 : 0, y1 = box.y1 != null ? box.y1 : y0 + box.h;
     const P = colTris.pos, I = colTris.ids;
@@ -472,7 +481,10 @@ export default function create() {
           if (d <= g.hw + g.sw) walk = true;
         }
       }
-      if (walk) return ROAD_LIFT + CURB_H;
+      // צומת: האספלט שלו, ואז המדרכה שבפינה (לא לאורך קטע — בלי זה עומדים בה בגובה הגוש והנעליים בתוך הריצוף)
+      const h = ctx.api('world').heightAt(x, z) || 0;
+      if (net.FP && net.FP.yAt(x, z, h + ROAD_LIFT) != null) return ROAD_LIFT;
+      if (walk || (net.WK && net.WK.yAt(x, z, h + ROAD_LIFT + CURB_H, 1e-3) != null)) return ROAD_LIFT + CURB_H;
       const up = (areaLift ||= surfaceLift(world))(x, z);
       return PADS.size ? Math.max(up, padLift(x, z, (a, b) => ctx.api('world').heightAt(a, b))) : up; // חצרות המוסך והמטה
     },
@@ -558,6 +570,16 @@ export default function create() {
         }
       }
       return out;
+    },
+    // הבניינים (מצולע מדויק) ליד נקודה: [{ ring: [[x, z]…], y0, y1, id }]. המערך משותף — כמו collidersNear
+    polysNear(x, z, r = 2) {
+      polyOut.length = 0; if (fb) return polyOut;
+      const stamp = ++seenStamp, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const l = polyGrid.get(i * 1000 + j); if (!l) continue;
+        for (let k = 0; k < l.length; k++) { const b = l[k]; if (b[SEEN] === stamp) continue; b[SEEN] = stamp; if (b.maxX < x - r || b.minX > x + r || b.maxZ < z - r || b.minZ > z + r) continue; polyOut.push(b); }
+      }
+      return polyOut;
     },
     raycast(origin, dir, far = 1000) {
       if (fb || !bvh || !origin || !dir) return null;
@@ -647,7 +669,7 @@ export default function create() {
         for (const b of api.collidersNear(x, z, 0.6)) if ((typeof b.id === 'number' || b.id === 'vol:clocktower') && !b.rail && x >= b.minX - 0.3 && x <= b.maxX + 0.3 && z >= b.minZ - 0.3 && z <= b.maxZ + 0.3) return true;
         return false;
       };
-      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt };
+      return { E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: net.benches || [], furnitureAt: net.furnitureAt || null, H, buildingAt, lift: (x, z) => api.standLift(x, z) };
     },
     // (r3-pedestrians) הולכי הרגל — קיצור אל ה-api של המערכת peds (count, near, list, snapshot)
     pedestrians() { try { return ctx.api('peds') || null; } catch { return null; } },
@@ -973,12 +995,19 @@ export default function create() {
     for (const p of pairs) if (p.wm) p.wm.castShadow = !shadow.on;
     if (shadow.mesh) { shadow.mesh.visible = shadow.on && shadow.n > 0; shadow.cx = 1e9; }
   }
+  // ברמה 0, באריח שרובו "שאר רחב" (הנמל — tiles.js) — הם במעבר המקדים במקום הבניינים. לא ב-low: שם השיידר זול
+  let prezWide = false;
+  function setPrezRange(t) {
+    if (!t.pm) return;
+    const p = t.lod >= 1 ? 2 : prezWide && t.pz.length > 4 ? 4 : 0;
+    t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]);
+  }
   function setTileLod(t, lod) {
     if (t.lod === lod) return;
     t.lod = lod;
     const o = lod * 2;
     if (t.wm) t.wm.geometry.setDrawRange(t.wr[o], t.wr[o + 1]);
-    if (t.pm) { const p = lod >= 1 ? 2 : 0; t.pm.geometry.setDrawRange(t.pz[p], t.pz[p + 1]); }
+    setPrezRange(t);
     if (t.gm) t.gm.geometry.setDrawRange(t.gr[o], t.gr[o + 1]);
   }
   // רמת הפירוט של האריחים לפי המרחק מהמצלמה למלבן של האריח (כל האריח רחוק מהסף), עם היסטרזיס
@@ -1143,6 +1172,7 @@ export default function create() {
     far2Dist = (FAR2[q] || FAR2.high) * k;
     setShadowMode(q === 'low');
     U.uIntDist.value = INT_DIST[q] || INT_DIST.high;
+    if (prezWide !== (q !== 'low')) { prezWide = !prezWide; for (const t of tileList) setPrezRange(t); }
     prezAlways = true; // מדידה אמיתית (pc2, ‏Intel UHD): בלי המעבר המקדים ברחוב ‏+9–11 מ"ש — תמיד פועל, בכל רמה
     // ב-low בלי רעש הטיח/האספלט (vnoise/fbm2 — כמעט בלי הבדל בצילום, 0.1–0.8% פיקסלים); השאר — אחרי מדידה על HD 620.
     // אחרי setCheap (בדיקה, ?diag, ‎?citycheap) — לא נוגעים
@@ -1228,6 +1258,7 @@ export default function create() {
         brandForBillboard: brands.brandForBillboard,
         makeBillboardAtlas: brands.makeBillboardAtlas,
         makeSignAtlas: brands.makeSignAtlas,
+        renderer: () => ctx.api('render').renderer(), quality: ctx.api('render').quality(),
         textTexture: brands.textTexture,
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
@@ -1249,6 +1280,7 @@ export default function create() {
       env.trees = (world.props && world.props.trees) || [];
       // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
       env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
+      env.world = world; // מקומות החניה: תחנות האוטובוס (roads.js: parkBays)
       const { signalHeads } = await sliced(buildRoadsSteps(net, env));
       stats.street = buildStreetMarks(world, net, env); // (r4-gfx-streets) גומות עצים והנמכות במעברי חצייה
       mark();
@@ -1329,14 +1361,17 @@ export default function create() {
       if (props.material) R.registerMaterial(props.material, { kind: 'building' }); // רשת התפאורה הקרובה (pull.js)
       ctx.on('core:system-fallback', reAdd);
       ctx.on('render:context-lost', () => { if (occl) occl.lost(); });
+      ctx.on('render:context-lost', () => { if (props && props.signBoard) props.signBoard.restore(); });
       // הרמה בפועל — של render (ההגדרה יכולה להיות 'auto'); render:quality מגיע בכל שינוי
       const rq = () => { const q = ctx.api('render').quality(); return DETAIL[q] ? q : ctx.settings.get('quality'); };
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
+      // r4-stall-gc: הדגימות לאורך הכבישים משמשות רק בבנייה (city, ובסוף הטעינה גם גרף הולכי הרגל) — ~320 אלף צמתים בערימה
+      ctx.on('core:ready', () => { if (net && net.E) for (const q of net.E) { q.samples = null; q.draw = null; } });
       setQuality(rq());
       await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
-      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
+      buildP = tilesP.then(() => ctx.log(`נבנו ${buildingIds.size} בניינים (${nBoxes} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`));
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });
       // המותגים: כשהלוגואים והפוסטרים מוכנים (Worker) — השלטים מצוירים, תא אחרי תא, ועולים לכרטיס ברצועות (prewarm מחכה)
       brandsP = logosP.catch((e) => ctx.warn('המותגים לא נטענו', e && e.message))
@@ -1347,6 +1382,7 @@ export default function create() {
           const gl = ctx.api('render').renderer();
           for (const tex of [props.signTex(), ...env.primes]) if (gl && tex) await sliced(textureSteps(gl, tex, { rows: 128 }), 20);
           brands.releaseLogos();
+          if (props.signBoard) props.signBoard.release(gl); // r4-stall-gc: כל התאים סופיים והגיליון בכרטיס — הקנבס משתחרר
         }).catch((e) => ctx.warn('השלטים לא צוירו', e && e.message));
       // (r3-skytower) סמלי הקבוצות לא נטענים — האצטדיון הוחלף בהיכל התערוכות
     },

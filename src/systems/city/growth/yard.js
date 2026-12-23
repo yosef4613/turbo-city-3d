@@ -55,7 +55,7 @@ export function hedge(k, fr, u0, v0, u1, v1, h = 0.95, w = 0.8, flowers = 0) {
   for (let i = 0; i < n; i++) {
     const f = (i + 0.5) / n, u = u0 + (u1 - u0) * f, v = v0 + (v1 - v0) * f, q = hash1(i * 31 + Math.round(u0 * 7)), y = k.hy(fr, u, v), hh = h * (0.92 + 0.16 * q);
     k.box(fr, u, v, y - 0.1, along ? L / n + 0.05 : w, along ? w : L / n + 0.05, hh + 0.1, col('#4a7a2c', 0.72 + 0.2 * q), P0, { topCol: col('#7aa83c', 0.85 + 0.3 * q) });
-    if (flowers) for (let j = 0; j < 3; j++) { const o = (hash1(i * 7 + j) - 0.5) * (L / n), s = (hash1(i * 5 + j * 3) - 0.5) * w * 0.7; k.box(fr, u + (along ? o : s), v + (along ? s : o), y + hh - 0.02, 0.26, 0.26, 0.12, flowers === 1 ? (j % 2 ? '#e8402a' : '#ffd34a') : (j % 2 ? '#d85a9c' : '#ffffff')); }
+    if (flowers) for (let j = 0; j < 2; j++) { const o = (hash1(i * 7 + j) - 0.5) * (L / n), s = (hash1(i * 5 + j * 3) - 0.5) * w * 0.7; k.box(fr, u + (along ? o : s), v + (along ? s : o), y + hh - 0.02, 0.26, 0.26, 0.12, flowers === 1 ? (j % 2 ? '#e8402a' : '#ffd34a') : (j % 2 ? '#d85a9c' : '#ffffff')); }
   }
 }
 export function lawn(k, fr, u0, v0, u1, v1) {
@@ -186,7 +186,7 @@ export function gate(k, fr, v, hw, big) {
     k.solid(fr, 'gate' + s, u - 1.35, v - 1.1, u + 1.35, v + 1.1, H + B, yb);
   }
   k.box(fr, 0, v, yt + H, hw * 2, 1.2, B, Y.navy, P0, { bottom: true }); k.box(fr, 0, v, yt + H + B, hw * 2, 1.4, 0.24, Y.gold, IN); k.box(fr, 0, v, yt + H - 0.12, hw * 2, 1.4, 0.14, Y.gold, IN, { bottom: true });
-  for (const [e, a] of [[1, 0], [-1, Math.PI]]) k.sign(fr, 0, v + e * 0.64, yt + H + 0.2, hw * 2 - 1.6, B - 0.4, art.brand('צוות טורבו', '', {}), a, [0.5, 0.65], 1024);
+  for (const [e, a] of [[1, 0], [-1, Math.PI]]) k.sign(fr, 0, v + e * 0.64, yt + H + 0.2, hw * 2 - 1.6, B - 0.4, art.brand('צוות טורבו', '', {}), a, [0.5, 0.42], 1024);
   for (let u = -hw + 3; u < hw; u += 5.2) k.box(fr, u, v, yt + H - 0.3, 0.9, 0.5, 0.18, '#fff2cf', LAMP, { bottom: true });
 }
 // ביתן שומר ומחסומים מורמים
