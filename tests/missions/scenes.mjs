@@ -121,7 +121,7 @@ const PAGE = () => {
       }
       let max = 0, p = cam().position.clone();
       for (let i = 0; i < 70 && !S().active(); i++) { T.stepOnly(1); const q = cam().position; max = Math.max(max, q.distanceTo(p)); p = q.clone(); }
-      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
+      Object.assign(rec, { pops: R.pops, ypop: R.ypop, mouth: R.mouth, bad: R.bad.length, badAt: R.bad[0], over: R.over, max: +max.toFixed(2), film: (T.api('missions').active() || {}).type === 'lapse', ended: !S().active() || S().state() !== first, hudAfter: S().active() ? '' : document.querySelector('.tcui').dataset.hud || '' });
       R.scenes.push(rec);
       inside = false;
       return out;
@@ -212,10 +212,10 @@ try {
       if (s.kinds.length < 1) f.push('אין שוטים');
       if (s.pops.length) f.push('קפיצה מול המצלמה ' + JSON.stringify(s.pops.slice(0, 2)));
       if (s.ypop >= 0.5) f.push('יוסף הוקפץ ' + s.ypop.toFixed(1));
-      if (s.mouth.length) f.push('פה בלי קול');
+      if (s.mouth.length) f.push('פה בלי קול ' + JSON.stringify(s.mouth.slice(0, 3)) + ' ×' + s.mouth.length);
       if (s.gone.length) f.push('לא על הבמה: ' + s.gone.join());
       if (!s.face) f.push('לא הגיעו למקום'); else if (!s.face.every((x) => x.off < 0.6 && x.err < 0.7)) f.push('מבט/מקום ' + JSON.stringify(s.face));
-      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter) f.push('HUD לא חזר'); if (s.max > 1.5) f.push('סוף קופץ ' + s.max);
+      if (s.bad) f.push('מתחת לקרקע ' + JSON.stringify(s.badAt)); if (s.over) console.log('    משטח מעל המצלמה: ' + JSON.stringify(s.over)); if (s.hud) f.push('HUD מכסה'); if (s.hudAfter && !s.film) f.push('HUD לא חזר'); /* film: ישר אחרי הסצנה מתחיל צילום (השקיעה ב-m10) */ if (s.max > 1.5 && !s.film) f.push('סוף קופץ ' + s.max);
       ok(`${t} ${s.lead}${s.car ? ' (ברכב)' : ''}: ${s.kinds.join(' → ')}`, !f.length, f.join(' · '));
       if (f.length) console.log('    ' + JSON.stringify(s.last).slice(0, 900));
     });
@@ -334,6 +334,35 @@ try {
       ok('give: החפץ היה ביד של זאב', hold.zeev && hold.reach, JSON.stringify(hold));
       const rs = await page.evaluate(() => { const r = window.__TC3D.api('missions').realState(); return { hand: r.hand, held: r.held }; });
       ok('give: בסוף ידיו של יוסף ריקות, והמעטפה (keep) אצל זאב', !rs.hand && (rs.held || []).some((h) => h[1] === 'zeev' && h[0] === 'paper') && x.done === 1, JSON.stringify(rs));
+      // קטיעה באמצע המסירה: F מוחזק, stop, והפסקת משימה — שום חפץ לא נשאר דבוק ליד
+      const cut = await page.evaluate((l) => {
+        const T = window.__TC3D, R = window.__scn, M = T.api('missions'), S = M._scenes, out = {};
+        const stuck = () => { let n = 0; T.api('render').scene().traverse((o) => { if (o.name === 'npc-grip' || o.name === 'yosef-root') n += o.children.filter((c) => /^real-prop/.test(c.name || '')).length; }); return n; };
+        out.keep = stuck(); // המעטפה (keep) אצל זאב
+        for (const id of T.api('npc').list()) T.api('npc').despawn(id);
+        // המעטפה (keep) נשארת של זאב עד סוף המשימה, וחוזרת אליו גם כשהוא מופיע מחדש: מסיימים משימה כדי להתחיל בידיים ריקות
+        M.start('m01', { force: true }); T.stepOnly(5); M.abort(); for (const id of T.api('npc').list()) T.api('npc').despawn(id); T.stepOnly(20); out.base = stuck();
+        for (const [name, at, how] of [['לפני', 'near', 'skip'], ['באמצע', 'reach', 'skip'], ['אחרי', 'take', 'skip'], ['עצירה', 'reach', 'stop'], ['F', 'reach', 'F']]) {
+          R.start(l.slice(0, 1));
+          let seen = 0;
+          for (let i = 0; i < 900 && S.active(); i++) { T.stepOnly(2); const s = S.state(); seen = Math.max(seen, stuck()); if (s && s.give === at) break; }
+          if (how === 'skip') S.skipAll(); else if (how === 'stop') S.stop(); else { T.input.hold('action'); for (let i = 0; i < 90 && S.active(); i++) T.stepOnly(1); T.input.release('action'); }
+          T.stepOnly(20);
+          const r = M.realState();
+          out[name] = { seen, left: stuck(), hand: r.hand, held: (r.held || []).filter((h) => h[0] === 'keys').length, action: T.api('player').action(), active: S.active() };
+        }
+        // מסירה של שלב (handoff): מפסיקים את המשימה כשהמפתחות ביד של זאב
+        M.start('m01', { force: true });
+        window.__solveMission('m01', { noStart: true, untilStep: 'm01.s2' });
+        let on = 0;
+        for (let i = 0; i < 900 && !on; i++) { T.stepOnly(3); on = stuck(); }
+        M.abort(); T.stepOnly(20);
+        out.handoff = { on, left: stuck() };
+        return out;
+      }, G);
+      const parts = ['לפני', 'באמצע', 'אחרי', 'עצירה', 'F'].map((k) => cut[k]);
+      ok('give: החפץ ביד עצמה, ודילוג / stop / F משחררים אותו', cut.base === 0 && parts.every((q) => q.seen > 0 && q.left === cut.base && !q.hand && !q.held && !q.active && !q.action), JSON.stringify(cut));
+      ok('handoff: הפסקת משימה באמצע — החפץ לא נשאר ביד', cut.handoff.on > cut.base && cut.handoff.left === cut.base, JSON.stringify(cut.handoff));
     }
     if (want('aside')) {
       console.log('— יוני לא שייך לסצנה');

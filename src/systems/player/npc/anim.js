@@ -30,7 +30,8 @@ const runOf = (v) => smooth(2.2, 3.6, v);
 // ברכב (r3-companion-riders): נשענים לאחור על המשענת, הידיים על הירכיים, המבט אל הדרך
 export const NPC_CAR = { lapY: 0.6, lapZ: -0.24, lapX: 0.13 };
 // ---------- הישיבה. car 0..1: כיסא ליד שולחן (זקוף, הידיים על השולחן) ↔ מושב ברכב (נשען, הידיים על הירכיים) ----------
-function chairPose(p, t, car) {
+// low — מושב של מכונית נמוכה { hipY, hipZ, rec }: ירך נמוכה, גב מוטה, הראש זקוף והרגליים קדימה (כמו sitPose של יוסף)
+function chairPose(p, t, car, low = null) {
   const br = Math.sin(t * 1.5 + 0.3 * Math.sin(t * 1.5)), d = 1 - car;
   p.hx = 0; p.hy = 0.495; p.hz = lerp(0.035, 0.06, car); p.hp = lerp(-0.06, -0.12, car); p.hyaw = 0; p.hr = 0;
   p.sp = lerp(0.12, -0.03, car) - 0.006 * br; p.sy = 0; p.sr = 0; p.cp = lerp(0.15, 0.02, car) - 0.016 * br; p.cy = 0; p.cr = 0;
@@ -48,6 +49,11 @@ function chairPose(p, t, car) {
     // כף היד כלפי מטה: שטוחה על השולחן / מונחת על הירך
     p[K.ow] = 1; p[K.fx] = -sx * 0.22 * d; p[K.fy] = lerp(-0.05, -0.3, car); p[K.fz] = -0.95; p[K.nx] = -sx * 0.1; p[K.ny] = -1; p[K.nz] = lerp(0.05, 0.3, car);
     p[K.c] = 0.28; p[K.t] = 0.2; p[K.p] = 0;
+  }
+  if (low) {
+    p.hy = low.hipY; p.hz = low.hipZ; p.hp = -low.rec - 0.12; p.sp = 0.05 - 0.006 * br; p.cp = 0.07 - 0.016 * br; p.np = 0.05 + 0.008 * br; p.hdp = low.rec * 0.95 - 0.06;
+    p.ly = p.ry = ANK + 0.04; p.lz = low.hipZ - 0.72; p.rz = low.hipZ - 0.74; p.lp = p.rp = 0.4;
+    p[KL.y] = p[KR.y] = low.hipY + 0.17; p[KL.z] = low.hipZ - 0.2; p[KR.z] = low.hipZ - 0.21;
   }
   p.gzy = p.gzp = p.brw = p.mth = p.blk = 0;
   return p;
@@ -78,7 +84,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
   let listenOn = false, ls = 0; // הקשבה
   let waveOn = false, wv = 0; // נפנוף ביד ימין (נוסע שמחכה למונית — jobs/taxi.js): מטרה, ומשקל מוחלק
   let pointOn = false, pw = 0, pointSide = 1; // הצבעה קדימה (החבר ברכב מראה משהו בדרך): מטרה, משקל, יד (1 = ימין)
-  let car = false, carK = 0; // ישיבה ברכב במקום ליד שולחן
+  let car = false, lowSeat = null, carK = 0; // ישיבה ברכב במקום ליד שולחן
   // מחוות בשם (gestures.js): gKind — המבוקשת, gShow — המוצגת (החלפה: הישנה יוצאת ואז החדשה נכנסת), gT0 — תחילת המוצגת
   let gKind = null, gUntil = 0, gw = 0, gShow = null, gT0 = 0;
   let holding = false, hk = 0; // חפץ ביד ימין (npc.hold): האצבעות אוחזות
@@ -179,7 +185,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
       const a = clamp(acc, -5, 4) * 0.012, l = clamp((turnV * v) / 9.8, -0.4, 0.4) * 0.5;
       pWalk.hp += a; pWalk.hdp -= a; pWalk.hr -= l * 0.75; pWalk.hx += l * 0.5; pWalk.hdr += l * 0.6; pWalk.ny -= clamp(turnV * 0.05, -0.15, 0.15); pWalk.hdy -= clamp(turnV * 0.07, -0.2, 0.2);
     }
-    if (wt > 0) { chairPose(pSit, t + ofs, ease(carK)); applyPosture(pSit, posture * 0.6); }
+    if (wt > 0) { chairPose(pSit, t + ofs, ease(carK), lowSeat); applyPosture(pSit, posture * (lowSeat ? 0.3 : 0.6)); }
     // מיזוג: גוף — סכום משוקלל; מטרות IK — משוקללות גם במשקל ה-IK של כל תנוחה (בלי "זבל" של תנוחה בלי IK)
     mixPose(pose, pStand, ws, pWalk, ww, pSit, wt);
     const aL = pStand.ikLw * ws, bL = pWalk.ikLw * ww, cL = pSit.ikLw * wt, sL = aL + bL + cL, aR = pStand.ikRw * ws, bR = pWalk.ikRw * ww, cR = pSit.ikRw * wt, sR = aR + bR + cR;
@@ -248,7 +254,7 @@ export function createNpcAnim(char, { seed = 1, posture = 0, energy = 0.5, gestu
     point(on, side) { pointOn = !!on; if (side === 'L' || side === -1) pointSide = -1; else if (side === 'R' || side === 1) pointSide = 1; },
     pointing: () => pointOn,
     // 'car' — ישיבה ברכב (ידיים על הירכיים, גב למשענת) · 'chair' — ליד שולחן (ברירת המחדל)
-    setSeat(mode) { car = mode === 'car'; },
+    setSeat(mode, low = null) { car = mode === 'car'; lowSeat = car ? low : null; },
     update,
     apply,
     pose, talker, fidget,
