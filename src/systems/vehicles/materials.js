@@ -798,7 +798,7 @@ const LIGHT_EMIT = /* glsl */`
 		float I = uL[ tcGi ];
 		vec3 lc = uLC[ tcGi ] * ( I * mix( tcElemLo < 0.0 ? tcElem : tcElemLo, tcElem, smoothstep( 0.3, 0.9, I ) ) );
 		// ליבה כמעט לבנה (bloom) והצבע סביבה; כבוי — רק העדשה
-		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( 0.24 * smoothstep( 0.6, 1.2, I ) );
+		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( ( tcGi == 1 ? 0.07 : 0.24 ) * smoothstep( 0.6, 1.2, I ) ); // בלם — נשאר אדום, לא "נשרף" ללבן
 	} else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
 `;
 const LIGHT_ENV = /* glsl */`
