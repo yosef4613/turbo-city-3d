@@ -69,7 +69,7 @@ ok('הדרך של היורדים: עולה מהרחבה אל הפודיום', mo
   const gigs = readJson('data/jobs/gigs.json').gigs.filter((g) => /shul_|elder_/.test(g.id));
   files.push(['gigs.json', JSON.stringify(gigs)]);
   // שמות קודש, פתיחות של ברכות ותפילות, ופסוקים מוכרים — בכל צורה, גם עם ניקוד
-  const BAD = [/י[־-]?הו[־-]?ה/, /אלו?[הק]ים/, /אלו?[הק]י(נו|ך|כם)/, /אדנ[־-]?י/, /(^|[^א-ת])שדי([^א-ת]|$)/, /ברוך אתה/, /שמע ישראל/, /שויתי/, /דע לפני מי/, /מה טובו/, /אשרי יושבי/, /קדוש קדוש/, /בשם ה['׳]/];
+  const BAD = [/י[־-]?הו[־-]?ה/, /אלו?[הק]ים/, /אלו?[הק]י(נו|ך|כם)/, /(^|[^א-ת])[בלוהמכ]?אדנ[־-]?י([^א-ת]|$)/, /(^|[^א-ת])שדי([^א-ת]|$)/, /ברוך אתה/, /שמע ישראל/, /שויתי/, /דע לפני מי/, /מה טובו/, /אשרי יושבי/, /קדוש קדוש/, /בשם ה['׳]/];
   const found = files.flatMap(([f, t]) => { const s = t.normalize('NFD').replace(/[\u0591-\u05c7]/g, (c) => (c === '\u05be' ? '-' : '')); return BAD.filter((r) => r.test(s)).map((r) => f + ':' + r); });
   ok('אין שמות קודש, ברכות או פסוקים בקבצים של המקום ובמשימות אליו', found.length === 0 && gigs.length === 2, found.join(' ') || files.length + ' קבצים');
 }
@@ -232,7 +232,7 @@ try {
       const push = async (k) => { T.input.hold('up'); for (let i = 0; i < k && S.state() === 'out'; i++) { T.step(3); await new Promise((q) => setTimeout(q, 15)); } T.input.clear(); return S.state(); };
       H.foot(0, H.G.DOOR.s + 3); T.api('police').setWanted(1, 'test'); out.wanted = await push(50); out.sign = document.body.innerText.includes('המשטרה מחפשת'); T.api('police').clear('test'); T.step(5);
       H.foot(0, H.G.DOOR.s + 3); T.step(30); out.amount0 = Math.max(...S.doorAmount());
-      T.input.hold('up'); T.step(40); out.amount1 = Math.max(...S.doorAmount()); T.input.clear();
+      T.input.hold('up'); for (let i = 0; i < 40 && H.local().s > H.G.DOOR.s + 0.5; i++) T.step(4); out.amount1 = Math.max(...S.doorAmount()); T.input.clear();
       out.enter = await push(80); out.in = await wait('in'); T.step(40); out.rules = H.rules();
       out.exit = S.exit(); out.out = await wait('out'); T.step(20); out.rules2 = H.rules(); out.pos = H.local();
       return out;
