@@ -12,11 +12,13 @@ import { coastSigned } from '../../../shared/terrain.js';
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 const COOLER = { shape: 'cooler', label: 'צידנית התרופות', brand: 'vine', size: [0.5, 0.32, 0.34] };
 // ---------- מקומות ----------
-const BOAT = { x: 916, z: 1180.8, heading: -Math.PI / 2 }; // הדולפין ברציף 3 במרינה (dock.js מגיע לאותה נקודה)
-const DECK = { x: 914.6, z: 1183.8, h: 0 }; // כאן מניחים את הצידנית
-const NAHUM = { x: 912.4, z: 1183.6, h: 0.35 };
+// הדולפין קשורה ברציף המעבורת: בסערה המעבורת לא יוצאת, וזה הרציף היחיד במרינה בלי סירות צמודות
+const BOAT = { x: 878, z: 1227.2, heading: -Math.PI / 2 };
+const DECK = { x: 879.4, z: 1230.3, h: 0, y: 1.7 }; // כאן מניחים את הצידנית
+const NAHUM = { x: 875.6, z: 1230.2, h: 0.35 };
+const PARK = { x: 958, z: 1232 }; // כאן עוצרים, מול הרציף
 const BRIDGE = { x: 926, z: 2040 };
-const EXIT = { x: 788, z: 1226 }; // היציאה מהמרינה: אחרי שובר הגלים
+const EXIT = { x: 788, z: 1229 }; // היציאה מהמרינה: אחרי שובר הגלים
 const MID = { x: 672, z: 1500 };
 const DOCK = { x: 562, z: 1790 }; // לצד המזח של האי
 const FISHER = { x: 560.6, z: 1787.4, h: 0.9 };
@@ -372,25 +374,34 @@ function coolerStage(k) {
   function bridgeShot(then) {
     const h = groundY(E, BRIDGE.x + 8, BRIDGE.z);
     if (!sir) { sir = true; for (const id of M.npcs || []) { const v = V.get(id); if (v && dist(v, BRIDGE) < 60) V.setSiren(id, true); } }
-    k.npc('alon', { x: BRIDGE.x + 5.5, z: BRIDGE.z - 2.6, h: Math.PI / 2 });
+    k.npc('alon', { x: BRIDGE.x + 5.2, z: BRIDGE.z - 1.7, y: groundY(E, BRIDGE.x + 5.2, BRIDGE.z - 1.7), h: Math.PI / 2 - 0.3 });
     if (!lights) {
-      // אורות המחסום: כחול ואדום מתחלפים על הגגות, ופנס עבודה על אלון
+      // אורות המחסום: כחול ואדום מתחלפים על הגגות
       lights = [];
       for (let i = 0; i < 6; i++) { const o = halo(i % 2 ? '#3f7dff' : '#ff3b30', 3.4, 1); o.position.set(BRIDGE.x + (i % 2 ? -0.45 : 0.45), h + 1.75, BRIDGE.z + (Math.floor(i / 2) - 1) * 5.4); k.add(o); lights.push(o); }
-      const w = halo('#fff0cf', 5, 0.35); w.position.set(BRIDGE.x + 5, h + 1.6, BRIDGE.z - 3.2); k.add(w);
       k.onFrame((dt, t) => { lights.forEach((o, i) => { o.material.opacity = (Math.floor(t * 5) + i) % 2 ? 1 : 0.05; }); });
     }
     k.lock(true);
-    let done = false;
-    let dl = null;
-    const fin = () => { if (done) return; done = true; if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); k.lock(false); then(); };
-    dl = k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 5);
-    k.say(T.bridge || [], 'radio', () => k.after(0.5, fin));
-    k.after(9, fin);
+    // הגשר רחוק (1.7 ק"מ): המצלמה עוברת לשם ובחזרה מאחורי מסך שחור קצר — אחרת היא טסה דרך הבניינים
+    const fade = (on, ms) => { try { E.api('ui').fade(on, ms); } catch { /* */ } };
+    k.onDispose(() => fade(false, 200));
+    let done = false, dl = null;
+    const fin = () => {
+      if (done) return; done = true;
+      fade(true, 220);
+      k.after(0.3, () => { if (dl) dl.stop(); k.gone('alon'); k.P.cameraCut(null); });
+      k.after(1.3, () => { fade(false, 400); k.lock(false); then(); });
+    };
+    fade(true, 220);
+    k.after(0.3, () => { dl = k.dolly({ x: BRIDGE.x + 17, y: h + 2.1, z: BRIDGE.z - 5.5, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 0.5, fov: 40 }, { x: BRIDGE.x + 12, y: h + 1.8, z: BRIDGE.z - 4.6, lx: BRIDGE.x + 2, ly: h + 1.5, lz: BRIDGE.z - 1.2, fov: 40 }, 6); });
+    k.after(1.35, () => { fade(false, 350); k.say(T.bridge || [], 'radio', () => k.after(0.5, fin)); });
+    k.after(10, fin);
   }
   return {
     enter() {
       E.weather('storm'); night(E);
+      // עוצרים מול הרציף של נחום, לא ליד מועדון השייט
+      { const r = E.api('world').nearestRoad(PARK.x, PARK.z, 40); if (r && st.drop && !r.bridge) st.drop = { ...st.drop, x: r.x, z: r.z }; }
       k.add(rope); k.onFrame(rope3d);
       k.after(9, () => { if (st.phase === 'go') { try { E.api('ui').phoneMessage('rivi', 'הרוקח מחכה לך בכניסה לבית החולים, עם צידנית כחולה. התרופות חייבות להישאר בקור.', { app: 'messages', mission: M.id, name: 'ריבי' }); } catch { /* */ } } });
     },
@@ -421,8 +432,11 @@ function coolerStage(k) {
       if (!dock && dist(p, BOAT) < 200) {
         dock = true;
         harbourClosed(k);
-        E.ensureRole(M, 'boat_motor', { x: BOAT.x, z: BOAT.z });
+        { const id = E.ensureRole(M, 'boat_motor', { x: BOAT.x, z: BOAT.z }); if (id && id !== p.vid) V.teleport(id, BOAT); }
         k.npc('nahum', NAHUM, { keep: true });
+        // פנס סערה על הרציף ליד נחום
+        const L = halo('#ffcf86', 5.5, 0.75), bulb = sphere(0.1, mat('#ffe2a0', { e: '#ffcf6b', ei: 2.4 })), post = cyl(0.035, 1.5, mat('#2b2b2b', { r: 0.5, m: 0.6 }));
+        post.position.set(873.9, DECK.y + 0.75, 1231.4); bulb.position.set(873.9, DECK.y + 1.55, 1231.4); L.position.copy(bulb.position); k.add(post); k.add(bulb); k.add(L);
         st.spots = [{ ...DECK }];
       }
       if (dock) { const n = k.get('nahum'); if (n && dist(p, n) < 25 && !beat) k.look('nahum', p); if (st.spots) st.spots[0] = { ...DECK }; }
@@ -434,10 +448,10 @@ function coolerStage(k) {
       beat = { done: false, t: 0 };
       const pr = prop(), vid = boatVid(), o = vid && V.object3d(vid);
       if (!pr || !o || !k.get('nahum')) { beat.done = true; return true; }
-      const a = pr.group.position.clone(), b = new THREE.Vector3(), y = groundY(E, DECK.x, DECK.z);
+      const a = pr.group.position.clone(), b = new THREE.Vector3(), y = DECK.y;
       k.lock(true);
       k.look('nahum', { x: DECK.x, z: DECK.z });
-      k.cam({ x: 920.8, y: y + 2.1, z: 1187.2, lx: 915.6, ly: y + 0.6, lz: 1181.6, fov: 46, sec: 9, hold: true });
+      k.cam({ x: 884.6, y: y + 2.2, z: 1232.8, lx: 878.4, ly: y + 0.35, lz: 1228.4, fov: 50, sec: 9, hold: true });
       let bc = null;
       k.onTick((dt) => {
         if (beat.done) return;
@@ -463,7 +477,7 @@ function seaStage(k) {
   const { M, s, st, E, V, P } = k;
   const W = waveFn(E);
   st.phase = 'basin'; st.med = 100;
-  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, d0 = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0;
+  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, d0 = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0, placed = false;
   const hud = seaHud(k);
   const tele = {};
   const now = () => E.clock();
@@ -550,6 +564,8 @@ function seaStage(k) {
     tick(dt) {
       const p = E.pos(), v = p.vid && V.get(p.vid);
       if (!v) return 'hold';
+      // "נסה שוב" מחזיר לרציף הקרוב, בין הסירות הקשורות — מתחילים תמיד מהרציף של נחום
+      if (!placed) { placed = true; if (st.phase === 'basin' && dist(v, { x: 916, z: 1181 }) < 14) { V.teleport(p.vid, BOAT); return 'hold'; } }
       if (vid !== p.vid) { vid = p.vid; if (cooler) cooler.dispose(); cooler = boatCooler(k, vid); }
       Object.assign(tele, V.telemetry(vid));
       gasT = tele.load > 0.5 && v.speed > -0.5 ? Math.min(1, gasT + dt) : Math.max(0, gasT - dt * 2);
