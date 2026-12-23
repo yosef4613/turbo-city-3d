@@ -63,7 +63,7 @@ const z_film = {
     const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z, (P[i].up - P[i - 1].up) * 1.4));
     const total = L[L.length - 1], v = g.sec ? total / g.sec : g.speed || 1.25, t0 = st.t + (g.delay || 0);
     if ('hold' in g) { if (w && w.held) { w.held.dispose(); } N.hold(g.char, null); }
-    w = { x: P[0].x, z: P[0].z, up: P[0].up, h: g.h ?? (w && w.h) ?? 0, gone: g.gone, held: null }; if (g.hold) { w.held = makeProp(g.hold.kind, g.hold); N.hold(g.char, w.held.group); }
+    w = { x: P[0].x, z: P[0].z, up: P[0].up, h: g.h ?? (w && w.h) ?? 0, gone: g.gone, held: null, end: P[P.length - 1] }; if (g.hold) { w.held = makeProp(g.hold.kind, g.hold); N.hold(g.char, w.held.group); }
     st.who.set(g.char, w); let shown = false;
     N.follow(g.char, () => {
       const d = clamp((st.t - t0) * v, 0, total); let k = 0; while (k < L.length - 2 && d > L[k + 1]) k++; const a = P[k], b = P[k + 1] || a, u = L[k + 1] > L[k] ? (d - L[k]) / (L[k + 1] - L[k]) : 0, mv = d > 0 && d < total;
@@ -81,7 +81,7 @@ const z_film = {
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop(); if (st.phase === 'play') { lockPlayer(E, false); if (s.pose) REAL.setPose(E, null, { prop: null }); } drop();
     for (const p of st.pr.values()) { E.api('render').remove(p.group); p.dispose(); } st.pr.clear(); const N = npcs(E);
-    for (const [id, w] of st.who) { if (!N || !N.get(id)) continue; N.follow(id, null); if (w.held) { N.hold(id, null); w.held.dispose(); } if (w.gone || w.up > 0.3) N.despawn(id); else N.spawn(id, { x: w.x, z: w.z, heading: w.h }); }
+    for (const [id, w] of st.who) { if (!N || !N.get(id)) continue; N.follow(id, null); if (w.held) { N.hold(id, null); w.held.dispose(); } if (w.gone || w.up > 0.3) N.despawn(id); else N.spawn(id, { x: w.end.x, z: w.end.z, heading: w.h }); }
   },
   target: (M, s, st) => (st.phase === 'go' ? { x: s.at.x, z: s.at.z, radius: 2, label: s.where || s.at.label || '' } : null),
   objective: (M, s) => s.objective,
