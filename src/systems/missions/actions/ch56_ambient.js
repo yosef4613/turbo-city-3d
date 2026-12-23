@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createCrowd, groundY, dist, wrap, fx, fz, rand } from './ch56_kit.js';
 import { mat, sceneGroup, addFx, removeFx } from '../jobs/fx.js';
 import { festStep, festDrop } from './ch56_festival_set.js';
-import { createFlood, createSplash, waterDrag, fallenTree, CREW } from './ch5_storm.js';
+import { createFlood, createSplash, waterDrag, fallenTree, fillTick, CREW } from './ch5_storm.js';
 
 // ---------- סערה ----------
 // מקומות קבועים לצד הדרכים של m21–m24: ענף או עץ שנפל על המדרכה, ושלוליות ליד אבן השפה (נצמדים לכביש הקרוב)
@@ -120,6 +120,7 @@ function stormAmbient(E, dt, info) {
   const on = (info.active && STORM_IDS.has(info.active.id)) || (info.flag('storm') === true && !info.done('m24'));
   if (!on) { if (S) stormClose(); return; }
   if (!S) stormOpen(E);
+  fillTick(E);
   S.drag.tick(dt); S.splash.tick(dt);
   if (S.crowd) S.crowd.tick(dt);
   if ((S.slow += dt) < 0.35) return;
