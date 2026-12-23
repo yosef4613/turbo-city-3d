@@ -173,5 +173,12 @@
  "shop": {
   "business": "farmmarket",
   "ownerBonus": 0.1
+ },
+ "market": {
+  "note": "ביקוש: מאותו גידול נמכרות free יחידות במחיר מלא; כל יחידה נוספת מורידה step מהמחיר, עד floor. הביקוש חוזר recover יחידות לדקה.",
+  "free": 14,
+  "step": 0.035,
+  "floor": 0.25,
+  "recover": 0.25
  }
 }

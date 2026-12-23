@@ -33,9 +33,9 @@ export default function create(K) {
     out.push(sec('מכירת תוצרת'));
     if (!bag.length) out.push(h('div', { class: 'ph-card', text: 'אין תוצרת בתיק. קוצרים או קוטפים, וחוזרים לכאן.' }));
     else {
-      const sum = bag.reduce((a, [k, n]) => a + n * F('price', k), 0);
+      const sum = bag.reduce((a, [k]) => a + F('value', k), 0);
       out.push(act('sell_all', `למכור הכול · ${fmtMoney(sum)}`, () => { let s = 0; for (const [k] of bag) s += F('sell', k, true) || 0; if (s) U.toast('מכרת תוצרת ב-' + fmtMoney(s), { kind: 'ok', icon: 'coin' }); K.refresh(); }, false, 'primary'));
-      for (const [k, n] of bag) out.push(line('b_' + k, by[k].color, `${n} × ${by[k].unit}`, `${F('price', k)} ₪ ליחידה`, act('sell_' + k, 'למכור', () => { const s = F('sell', k, true); if (s) U.toast('מכרת ב-' + fmtMoney(s), { kind: 'ok', icon: 'coin' }); K.refresh(); })));
+      for (const [k, n] of bag) out.push(line('b_' + k, by[k].color, `${n} × ${by[k].unit}`, `${fmtMoney(F('value', k))} על הכול${F('value', k) < n * F('fullPrice', k) ? ' · הביקוש ירד, עם הזמן המחיר חוזר' : ` · ${F('price', k)} ₪ ליחידה`}`, act('sell_' + k, 'למכור', () => { const s = F('sell', k, true); if (s) U.toast('מכרת ב-' + fmtMoney(s), { kind: 'ok', icon: 'coin' }); K.refresh(); })));
     }
     out.push(sec('זרעים — מנה אחת לחלקה'));
     for (const c of I.crops) out.push(line('c_' + c.id, c.color, 'זרעי ' + c.name, `${c.kind === 'beds' ? 'ערוגות וחממות' : 'שדה פתוח'} · בתיק ${I.seeds[c.id] || 0}`, act('seed_' + c.id, fmtMoney(c.seed), () => { F('buySeed', c.id, 1); K.refresh(); }, money < c.seed)));

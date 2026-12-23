@@ -13,7 +13,7 @@ const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 export function createRules(cfg) {
   const crops = cfg.crops, byId = Object.fromEntries(crops.map((c) => [c.id, c]));
   const plots = new Map();
-  const S = { clock: 0, seeds: {}, bag: {}, n: { sown: 0, harvested: 0, sold: 0, earned: 0, machine: 0 }, pref: null, visited: false, apples: { ripeAt: 0 } };
+  const S = { clock: 0, seeds: {}, bag: {}, n: { sown: 0, harvested: 0, sold: 0, earned: 0, machine: 0 }, pref: null, visited: false, apples: { ripeAt: 0 }, mkt: {} };
   let rev = 0;
   for (const p of PLOTS) plots.set(p.id, { p, nu: Math.round(p.w / CELL), nv: Math.round(p.d / CELL), phase: 'raw', crop: null, planted: 0, ready: 0, water: false, op: null, mine: false, told: false, rev: 0 });
 
@@ -25,7 +25,7 @@ export function createRules(cfg) {
     'C1-VEG': 'plowed', 'D1-FIELD': 'plowed', 'D1-GH-W-S': 'plowed', 'D0-POTATO': 'plowed',
   };
   function reset() {
-    S.clock = 0; S.seeds = {}; S.bag = {}; S.n = { sown: 0, harvested: 0, sold: 0, earned: 0, machine: 0 }; S.pref = null; S.visited = false; S.apples = { ripeAt: 0 };
+    S.clock = 0; S.seeds = {}; S.bag = {}; S.n = { sown: 0, harvested: 0, sold: 0, earned: 0, machine: 0 }; S.pref = null; S.visited = false; S.apples = { ripeAt: 0 }; S.mkt = {};
     for (const [id, s] of plots) {
       const v = START[id];
       s.op = null; s.mine = false; s.told = true; s.crop = null; s.planted = 0; s.ready = 0; s.phase = v === 'plowed' ? 'plowed' : 'raw';
@@ -109,7 +109,14 @@ export function createRules(cfg) {
 
   // ---------- קנייה ומכירה (הכסף — אצל מי שקורא) ----------
   const item = (id) => (id === 'apple' ? cfg.apple : byId[id]);
-  const priceOf = (id, bonus = 0) => Math.round(item(id).price * (1 + bonus));
+  // ביקוש: המחיר של המשחק הישן הוא המחיר המלא. מי שמוכר הרבה מאותו גידול מוריד אותו (cfg.market), והוא חוזר עם הזמן —
+  // בלי זה 20 חלקות ברצף הרוויחו כמעט כמו כל העסקים בעיר יחד (tests/farm/balance_node.mjs)
+  const M = cfg.market || { free: Infinity, step: 0, floor: 1, recover: 0 };
+  const sat = (id) => { const m = S.mkt[id]; return m ? Math.max(0, m.n - ((S.clock - m.t) / 60) * M.recover) : 0; };
+  const unit = (id, n, bonus) => Math.round(item(id).price * Math.max(M.floor, 1 - Math.max(0, n - M.free) * M.step) * (1 + bonus));
+  const priceOf = (id, bonus = 0) => unit(id, sat(id), bonus);
+  const sellValue = (id, k, bonus = 0) => { let sum = 0; const n = sat(id); for (let i = 0; i < k; i++) sum += unit(id, n + i, bonus); return sum; };
+  function sell(id, all, bonus = 0) { const n = sat(id), k0 = all ? S.bag[id] || 0 : 1, sum = sellValue(id, Math.min(k0, S.bag[id] || 0), bonus), k = take(id, all); if (!k) return { n: 0, sum: 0 }; S.mkt[id] = { n: n + k, t: S.clock }; return { n: k, sum }; }
   function addSeeds(id, n = 1) { S.seeds[id] = (S.seeds[id] || 0) + n; }
   function take(id, all) { const have = S.bag[id] || 0, k = all ? have : Math.min(1, have); if (!k) return 0; S.bag[id] = have - k; if (!S.bag[id]) delete S.bag[id]; S.n.sold += k; return k; }
 
@@ -126,7 +133,7 @@ export function createRules(cfg) {
       if (s.op) o.op = { k: s.op.kind, b: s.op.by, s: Array.from(s.op.cells).join('') };
       P[id] = o;
     }
-    return { v: 1, clock: Math.round(S.clock * 10) / 10, plots: P, seeds: { ...S.seeds }, bag: { ...S.bag }, n: { ...S.n }, pref: S.pref, visited: S.visited, apples: S.apples.ripeAt };
+    return { v: 1, clock: Math.round(S.clock * 10) / 10, plots: P, seeds: { ...S.seeds }, bag: { ...S.bag }, n: { ...S.n }, pref: S.pref, visited: S.visited, apples: S.apples.ripeAt, mkt: Object.fromEntries(Object.keys(S.mkt).filter((k) => sat(k) > 0).map((k) => [k, Math.round(sat(k) * 10) / 10])) };
   }
   const PH = new Set(['raw', 'plowed', 'sown', 'growing']);
   const cleanBag = (o, ok) => { const r = {}; for (const [k, v] of Object.entries(o || {})) if (ok(k) && num(v) >= 1) r[k] = Math.min(9999, Math.floor(v)); return r; };
@@ -137,6 +144,7 @@ export function createRules(cfg) {
     S.seeds = cleanBag(d.seeds, (k) => byId[k]); S.bag = cleanBag(d.bag, (k) => byId[k] || k === 'apple');
     for (const k of Object.keys(S.n)) S.n[k] = Math.max(0, num(d.n && d.n[k]));
     S.pref = byId[d.pref] ? d.pref : null; S.visited = !!d.visited; S.apples.ripeAt = num(d.apples);
+    for (const [k, v] of Object.entries(d.mkt || {})) if ((byId[k] || k === 'apple') && num(v) > 0) S.mkt[k] = { n: Math.min(9999, v), t: S.clock };
     for (const [id, s] of plots) {
       const o = d.plots[id]; if (!o || !PH.has(o.f)) continue;
       const c = fits(s, o.c) ? o.c : null;
@@ -155,6 +163,6 @@ export function createRules(cfg) {
     S, plots, crops, byId, cfg, get: (id) => plots.get(id) || null, tick(sec) { if (sec > 0) S.clock += sec; }, reset,
     phase, stage, progress, isReady, need, fits, cropsFor, can, begin, cover, coverTo, finish, done01, total, handSec,
     left: (s) => (s.phase === 'growing' ? Math.max(0, Math.ceil(s.ready - S.clock)) : 0),
-    applesRipe, pickApples, item, priceOf, addSeeds, take, save, load, get rev() { return rev; }, bump() { for (const s of plots.values()) touch(s); },
+    applesRipe, pickApples, item, priceOf, sellValue, sell, addSeeds, take, save, load, get rev() { return rev; }, bump() { for (const s of plots.values()) touch(s); },
   };
 }

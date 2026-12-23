@@ -288,10 +288,12 @@ export default function create() {
     },
     sell(id, all = true) {
       const t = findTarget(); if (!P.foot || !t || !t.market) { toast('מוכרים בחנות החווה, בבית האריזה או בחנות הכפר', 'warn'); return 0; }
-      const price = R.priceOf(id, bonus()), k = R.take(id, all); if (!k) return 0;
-      const sum = k * price; R.S.n.earned += sum; call('economy', 'add', sum, 'farm:sell'); ctx.emit('farm:sold', { item: id, n: k, sum }); return sum;
+      const { n: k, sum } = R.sell(id, all, bonus()); if (!k) return 0;
+      R.S.n.earned += sum; call('economy', 'add', sum, 'farm:sell'); ctx.emit('farm:sold', { item: id, n: k, sum }); return sum;
     },
     price: (id) => R.priceOf(id, bonus()),
+    value: (id, n = R.S.bag[id] || 0) => R.sellValue(id, n, bonus()), // כמה ישלמו עכשיו על n יחידות (הביקוש יורד תוך כדי מכירה)
+    fullPrice: (id) => Math.round(R.item(id).price * (1 + bonus())),
     setPref(crop) { R.S.pref = R.byId[crop] ? crop : null; ctx.emit('farm:pref', { crop: R.S.pref }); return R.S.pref; },
     tractor: () => (T ? { vid: T.vid, down: tool.down, kind: tool.kind } : null),
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
