@@ -14,7 +14,7 @@
 // בתוך build:
 //   yield;                                 — נשימה (לשים אחרי כל 2–4 מ"ש של עבודה; צעד אחד לעולם לא יותר מ-15)
 //   yield 0.4;                             — נשימה + התקדמות (0..1) לפס
-//   const geo = yield S.job('mall.geo', args);   — עבודה ב-Worker (core/interior_jobs.js)
+//   const geo = yield S.job('terminal.geo', args);   — עבודה ב-Worker (core/interior_jobs.js)
 //   const m = yield import('./x.js');      — כל הבטחה
 //   yield S.CLOSE;                         — מכאן עבודה בחוט הראשי: ברקע ממשיכים רק כשהשחקן באמת קרוב
 //   yield* S.texture(canvasTexture);       — העלאת אטלס גדול לכרטיס ברצועות
@@ -29,6 +29,7 @@ export const FAR_R = 420;       // התרחק: הבנייה ברקע נעצרת 
 const KEEP = 2;                 // כמה מקומות נשארים בזיכרון
 const BG_SLICE = 8;              // מ"ש לפריים ברקע, אחרי הפריים (רק בשניות שבהן מתקרבים לדלת; צעד בודד — עד 15)
 const FG_SLICE = 26;            // מ"ש — פרוסה מאחורי מסך המעבר
+const FG_COVERED = 44;          // … וכשהמסך כבר אטום (אין מה לצייר מאחוריו): פחות עצירות, ועדיין הרבה מתחת ל-100
 const MAX_MS = 60000;           // גג לכניסה: אחריו מוותרים, והשליטה חוזרת לשחקן
 const STEP_WARN = 15;
 
@@ -171,7 +172,8 @@ export function createInteriorLoader(ctx, spec) {
       while (gen) {
         const t0 = now();
         let r = 'ok';
-        while (gen && !pend && now() - t0 < FG_SLICE) { r = step(); if (r === 'wait' || r === 'done') break; }
+        const slice = ctx.engine && ctx.engine.covered ? FG_COVERED : FG_SLICE;
+        while (gen && !pend && now() - t0 < slice) { r = step(); if (r === 'wait' || r === 'done') break; }
         if (!gen) break;
         if (now() - t00 > MAX_MS) { const g = gen; settle(new Error('הבנייה ארכה יותר מדי')); try { g.return(); } catch { /* */ } break; }
         if (pend) { const p = pend; await Promise.race([p.then(() => {}, () => {}), new Promise((q) => setTimeout(q, 1000))]); } else await breathe();

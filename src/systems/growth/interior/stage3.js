@@ -15,18 +15,22 @@ const HP = Math.PI / 2;
 export function* build(K, opt = {}) {
   const X0 = -14, X1 = 14, W1 = 20, Z0 = 0, Z1 = 24, H = 8.5, BW = 7, WH = 3.6;
   const bx = [-10.5, -3.5, 3.5, 10.5];            // מרכזי התאים
+  yield;
   K.outside(3, -12, 140);
 
   // ===== האולם: 4 תאים. אפוקסי כחול־אפור בתאים, מעברים בהירים, בלוקים כחולים למטה, תקרת פח גלי =====
   const gates = bx.map((x) => ({ side: 'front', a: x - 2.4, b: x + 2.4, h: 4.4 })), RD = [[16, 17.4], [7, 8.4], [1.5, 4.5], [20.6, 23.4]];
+  yield;
   K.room(X0, Z0, X1, Z1, H, {
     wall: '#e9edef', floor: false, ceil: '#c3cacd', ceilMat: 'rib',
     doors: [...gates, { side: 'right', a: 16, b: 17.4, h: 2.3 }, { side: 'right', a: 7, b: 8.4, h: 2.3 }, { side: 'right', a: 1.5, b: 4.5, h: 3.0 }, { side: 'right', a: 20.6, b: 23.4, h: 3.4 }],
   });
   yield;
   { const GR = '#a6afb4', BY = '#4f6779', e = [X0]; for (const x of bx) e.push(x - 2.5, x + 2.5); e.push(X1);
+    yield;
     for (let i = 0; i + 1 < e.length; i++) { K.flat(e[i], Z0, e[i + 1], 19.6, 0, i % 2 ? BY : GR, true, { mat: 'epoxy' }); if (i) K.box(e[i], 0.004, 10.1, 0.11, 18.8, 0.007, '#f2c230', { mat: 'paint', noAO: true }); }
     K.flat(X0, 19.6, X1, Z1, 0, '#8f9694', true, { mat: 'concrete' }); K.box(0, 0.004, 19.6, X1 - X0, 0.12, 0.007, '#f2c230', { mat: 'paint', noAO: true }); }
+  yield;
   { const c = '#2a5f8e'; Q.dado(K, 'left', X0, Z0, Z1, 1.7, c, 'block', YEL); Q.dado(K, 'right', X1, Z0, Z1, 1.7, c, 'block', YEL, RD); Q.dado(K, 'front', Z0, X0, X1, 1.7, c, 'block', YEL, bx.map((x) => [x - 2.6, x + 2.6])); }
   yield;
   // ארבע מסגרות שער: עמודי פלדה צהובים, קורת כותרת, תוף גלילה עם הדלת הנאספת, מסילות
@@ -36,6 +40,7 @@ export function* build(K, opt = {}) {
     K.lamp(x, 5.3, Z0 + 0.7, 2.4, 0.18, '#ffeccc', 0, 6);
     K.sign(x, 5.45, Z0 + 0.2, 1.8, 0.7, K.text(String(i + 1), { bg: '#0a141d', fg: YEL, frame: TURBO }), FACE.back, [0.6, 0.7], 256);
   });
+  yield;
   K.sign(0, 6.4, Z0 + 0.22, 8.6, 1.1, K.text('תחנת חילוץ · צוות טורבו\nגרר · אמבולנס · שירות דרכים', { bg: '#0a141d', frame: TURBO, fg: YEL }), FACE.back, [0.7, 0.8], 1024);
   yield;
   // רצפה: שמות ומספרים, תעלות ניקוז (רשת), כתמי שמן
@@ -50,13 +55,18 @@ export function* build(K, opt = {}) {
   // עמודי פלדה עם פסי אזהרה בין התאים, קורות גג, תעלת אוויר, צינור כיבוי אדום
   for (const [x, z] of [[-7, 3.4], [7, 3.4], [0, 17.2], [-7, 17.2], [7, 17.2]]) {
     K.box(x, 0, z, 0.34, 0.34, H - 0.5, '#8f9aa1', { metal: true, solid: true }); K.box(x, 0, z, 0.56, 0.56, 0.06, '#4a525a', { metal: true });
+    yield;
     for (let k = 0; k < 6; k++) K.box(x, 0.12 + k * 0.28, z, 0.38, 0.38, 0.28, k % 2 ? '#1d1f22' : YEL, { mat: 'paint', noAO: true });
   }
+  yield;
   for (const z of [3.4, 7.2, 11, 14.8, 18.6, 22.4]) Q.ibeam(K, X0, z, X1, z, H - 0.52, 0.44);
+  yield;
   for (const x of [-7, 0, 7]) K.box(x, H - 0.12, 12, 0.12, 24, 0.12, '#98a2a8', { mat: 'metal' });
   Q.duct(K, X0 + 0.2, 20.6, X1 - 0.2, 20.6, 7.2, 0.32); for (const x of [-0.6, 13.4]) Q.pipe(K, [[x, H - 0.75, 0.2], [x, H - 0.75, 23.8]], 0.08, '#b3261e', 'carpaint');
   bx.forEach((x) => { K.lamp(x, H - 0.75, 6.2, 0.36, 4.4, '#f6fbff', 12, 14); K.lamp(x, H - 0.75, 13.6, 0.36, 4.4, '#f6fbff', 11, 13); });
+  yield;
   for (const x of [-9, 0, 9]) K.lamp(x, 5.2, 21.8, 3.4, 0.2, '#fff2d8', 9, 7);
+  yield;
   K.part('skylight');
   yield;
   // שרוולי פליטה צהובים תלויים מעל התאים
@@ -82,6 +92,7 @@ export function* build(K, opt = {}) {
   Q.stretcher(K, bx[1] + 0.2, 0.78, 16.0, HP, { legs: true, blanket: true });
   yield;
   { const f = Q.frame(K, bx[1] + 1.7, 15.2, 0); Q.rescueBag(f, 0, 0); Q.rescueBag(f, 0.05, 0.7, '#c8312b'); f.l(-0.05, 0, 1.35, [[0.09, 0], [0.09, 0.55], [0.03, 0.62], [0.03, 0.68], [0.001, 0.68]], 9, '#2f8f5a', 'carpaint'); f.col(0.55, 1.6, 0, 0.5); }
+  yield;
   K.part('ambulance');
 
   // ===== תא 3: רכב שירות דרכים =====
@@ -93,42 +104,59 @@ export function* build(K, opt = {}) {
   yield;
   { const f = Q.frame(K, bx[2] + 1.9, 16.4, 0); for (let k = 0; k < 3; k++) Q.tireLP(f, (k % 2) * 0.03, k * 0.225, 0, 0.34, 0.22, null, 1); f.col(0.7, 0.7); }
   Q.trolley(K, bx[2] - 1.9, 17.0, -HP, '#28609a');
+  yield;
   K.box(bx[2], 0.006, 17.9, 1.7, 0.7, 0.01, '#e0b020', { mat: 'paint', noAO: true }); K.floorText(bx[2], 17.9, 1.5, 0.5, K.text('שירות דרכים', { bg: null, fg: '#151516', size: 38 }), Math.PI, 0.02);
 
   // ===== תא 4: קבלת רכב גרור — מתקן הרמה, רכב מורם, מכונאי, דולי =====
   K.lift(bx[3], 11.2, 0, '#c8312b', 1.3, 30);
+  yield;
   K.mechanic(bx[3] + 1.0, 10.2, -1.4, '#2d5f8a');
+  yield;
   K.mechanic(bx[3] - 2.0, 15.2, 2.4, '#3f5a78'); Q.trolley(K, bx[3] - 1.2, 16.2, 0); Q.floodlight(K, bx[3] + 2.0, 15.6, 0.6);
   yield;
   { const f = Q.frame(K, bx[3], 7.7, 0); for (const s of [-0.8, 0.8]) { f.l(s, 0.13, 0, [[0.001, -0.06], [0.13, -0.06], [0.13, 0.06], [0.001, 0.06]], 9, '#1b1d20', 'rubber', 'x'); f.b(s * 0.7, 0.16, 0, 0.32, 0.5, 0.05, '#e0701f', 'carpaint'); } f.b(0, 0.16, 0, 1.6, 0.1, 0.07, CH, 'metal'); f.r(0, 0.2, 0, 0, 0.75, -1.0, 0.05, CH, 'metal'); f.r(-0.18, 0.75, -1.0, 0.18, 0.75, -1.0, 0.045, '#1b1d20', 'rubber'); } // דולי הובלה
+  yield;
   for (let i = 0; i < 3; i++) Q.cone(K, bx[3] - 2.0 + i * 0.5, 6.0 + (i % 2) * 0.2); K.col.box(bx[3] - 1.5, 6.1, 0.6, 0.2);
+  yield;
   K.sign(7.0, 2.0, 3.22, 0.9, 0.9, K.text('תא 4\nרישום נזקים', { bg: '#0a141d', frame: YEL }), FACE.door, [0.5, 0.6], 256);
 
   // ===== קיר ציוד החילוץ (z=24): לוח מחורר, מדף תחתון, כל פריט על הוו שלו =====
   K.box(0, 0.55, Z1 - 0.04, 27.8, 0.06, 3.5, '#6b8091', { mat: 'peg' }); K.box(0, 4.05, Z1 - 0.06, 27.8, 0.1, 0.08, YEL, { mat: 'carpaint' });
+  yield;
   K.box(0, 0.38, Z1 - 0.3, 27.8, 0.55, 0.05, '#8a6238', { mat: 'wood' }); for (let k = 0; k < 9; k++) K.box(-13.6 + k * 3.4, 0, Z1 - 0.3, 0.07, 0.5, 0.38, DARK, { metal: true });
+  yield;
   K.sign(-8, 4.35, Z1 - 0.06, 5, 0.7, K.text('ציוד חילוץ וגרירה', { bg: '#0a141d', frame: YEL }), FACE.door, [0.6, 0.7], 512);
+  yield;
   K.sign(6, 4.35, Z1 - 0.06, 5, 0.7, K.text('עזרה ראשונה והצלה', { bg: '#0a141d', frame: '#c8312b' }), FACE.door, [0.6, 0.7], 512);
   yield;
   { const f = Q.frame(K, 0, Z1 - 0.07, 0);
     Q.cableDrum(K, -13.2, 22.7, 0); Q.cableDrum(K, -11.9, 22.7, 0, '#2f6fb0');
     f.b(-9.0, 3.5, -0.08, 3.4, 0.08, 0.08, DARK, 'metal'); for (let c = 0; c < 6; c++) Q.chain(f, -10.4 + c * 0.55, 3.42, -0.1, [16, 11, 19, 13, 18, 10][c]);  // שרשראות עם ווי גרירה
+    yield;
     for (let c = 0; c < 4; c++) Q.coil(f, -6.4 + c * 0.85, 2.85, 0, 0.34, [YEL, '#e8601a', '#2f6fb0', '#c8312b'][c], 0.06, 2);                       // רצועות וחבלים מגולגלים
+    yield;
     for (let c = 0; c < 3; c++) { Q.towHook(f, -6.3 + c * 0.55, 2.2, -0.1, ['#c8312b', YEL, '#8d959b'][c], 2.2); f.b(-6.3 + c * 0.55, 2.2, -0.04, 0.14, 0.08, 0.14, DARK, 'metal'); }
+    yield;
     // כלי יד: מוט, גרזן כיבוי, את, מטאטא
     f.r(-4.3, 1.0, -0.08, -4.3, 2.3, -0.08, 0.04, '#c8312b', 'carpaint'); f.r(-4.3, 2.3, -0.08, -4.22, 2.4, -0.12, 0.05, '#c8312b', 'carpaint');
     f.r(-3.85, 1.1, -0.08, -3.85, 2.05, -0.08, 0.045, '#a5794a', 'wood'); f.b(-3.79, 1.95, -0.08, 0.3, 0.05, 0.13, '#c8312b', 'carpaint'); f.b(-3.62, 1.92, -0.08, 0.04, 0.03, 0.2, CH, 'chrome');
     f.r(-3.35, 1.5, -0.08, -3.35, 2.7, -0.08, 0.04, '#a5794a', 'wood'); f.b(-3.35, 1.12, -0.08, 0.26, 0.04, 0.4, '#5f676d', 'metal'); f.r(-2.85, 1.35, -0.08, -2.85, 2.7, -0.08, 0.04, '#a5794a', 'wood'); f.b(-2.85, 1.15, -0.1, 0.46, 0.09, 0.2, '#c49a5a', 'fabric');
+    yield;
     // מגבהים על הרצפה, מפסק הידראולי, בלוני אוויר
     Q.floorJack(K, -8.6, 22.7, 0); Q.floorJack(K, -7.8, 22.7, 0, '#2f6fb0'); { const g = Q.frame(K, -6.6, 22.8, 0); for (let k = 0; k < 4; k++) Q.stand(g, k * 0.45, 0, 0.45); g.col(1.7, 0.35, 0.68); }
     Q.spreader(K, 1.8, 22.6, 0); { const g = Q.frame(K, 3.6, 23.1, 0); for (let k = 0; k < 3; k++) { g.l(k * 0.34, 0, 0, [[0.13, 0], [0.13, 0.95], [0.05, 1.12], [0.05, 1.2], [0.001, 1.2]], 10, ['#2f6fb0', '#2f6fb0', '#e8eae8'][k], 'carpaint', undefined, { noAO: false }); g.b(k * 0.34, 1.16, 0, 0.12, 0.04, 0.05, YEL, 'metal'); } g.r(-0.15, 0.7, -0.14, 0.83, 0.7, -0.14, 0.03, '#6d747a', 'metal'); g.col(1.0, 0.3, 0.34); }
+    yield;
     for (let c = 0; c < 3; c++) { f.path([[-1.6 + c * 0.75, 2.75, 0], [-1.6 + c * 0.75, 2.75, -0.16]], 0.03, CH, 'chrome'); Q.coil(f, -1.6 + c * 0.75, 2.45, 0, 0.3, ['#23262a', '#e0a020', '#23262a'][c], 0.045, 2); } f.b(1.6, 2.3, -0.12, 1.0, 0.22, 0.5, '#c8312b', 'carpaint'); f.b(1.6, 2.35, -0.24, 0.9, 0.02, 0.4, '#d8433a', 'carpaint'); f.sign(1.6, 2.45, -0.262, 0.7, 0.2, K.text('מפסק הידראולי', { bg: '#c8312b', fg: '#ffffff' }), [0.6, 0.6], 256);
+    yield;
     for (const x of [5.3, 6.7]) Q.firstAid(f, x, 1.4, 0);
+    yield;
     for (let k = 0; k < 3; k++) { const y = 0.72 + k * 0.42; Q.stretcher(K, 8.7, y, 23.5, 0, { c: ['#e8601a', '#f0c419', '#e8601a'][k] }); for (const s of [-0.8, 0.8]) f.b(8.7 + s, y - 0.05, -0.36, 0.05, 0.72, 0.04, DARK, 'metal'); } K.col.box(8.7, 23.4, 1.05, 0.4);
     Q.extinguisher(K, 10.15, Z1 - 0.07, 0, 1.2); Q.extinguisher(K, 10.55, Z1 - 0.07, 0, 1.2);
     f.b(12.35, 2.35, -0.16, 2.6, 0.34, 0.05, '#8a6238', 'wood'); f.b(12.35, 2.2, -0.03, 2.6, 0.05, 0.1, '#8a6238', 'wood'); for (let k = 0; k < 6; k++) Q.helmet(f, 11.25 + k * 0.44, 2.4, -0.18, ['#f2f2ee', YEL, '#c8312b'][k % 3]); for (let k = 0; k < 5; k++) Q.vest(f, 11.35 + k * 0.5, 1.5, -0.03, k % 2 ? '#e8601a' : '#e6e019', k % 2 ? '#e6e019' : '#e8601a');
+    yield;
     { const g = Q.frame(K, 12.4, Z1 - 0.35, 0); for (let k = 0; k < 5; k++) Q.boots(g, -0.95 + k * 0.46, 0.43, 0); }
     K.part('rescuegear'); }
+  yield;
   // הקיר המערבי: שולחן עבודה ולוח כלים, מדחס, צינור אוויר, חביות עם ברזים, מתלה צמיגים, ארון חשמל
   K.toolWall(X0 + 0.06, 1.85, 18.9, 3.2, 1.2, FACE.right); K.bench(X0 + 0.5, 18.9, 3.2, -HP);
   Q.compressor(K, X0 + 0.5, 15.4, -HP); Q.hoseReel(K, X0, 2.9, 13.9, -HP); Q.drumRack(K, X0 + 0.62, 11.6, -HP, ['#2f6fb0', '#c8312b', '#e0a020']); Q.tireRack(K, X0 + 0.42, 7.6, 3.2, -HP, 2); Q.elecPanel(K, X0, 4.6, -HP, 1.9, 7); Q.extinguisher(K, X0, 3.6, -HP, 1.75);
@@ -157,7 +185,9 @@ export function* build(K, opt = {}) {
   yield;
   // חלון זכוכית מחדר הכוננות אל האולם
   K.wall(X1 + 0.02, 20.6, X1 + 0.02, 23.4, 0, 1.0, '#e6e8ea', { both: true });
+  yield;
   K.glassPane(X1 + 0.03, 1.0, 22.0, 2.8, 2.4, Math.PI / 2); for (const y of [0.98, 3.38]) K.box(X1, y, 22.0, 0.14, 2.9, 0.06, '#8d959b', { metal: true }); for (const z of [20.6, 22, 23.4]) K.box(X1, 1.0, z, 0.1, 0.06, 2.4, '#8d959b', { metal: true });
+  yield;
   for (const z of [12.4, 16.6, 21]) K.lamp(17, WH - 0.04, z, 1.8, 0.3, '#fff2d8', 9, 9);
   yield;
   { // מפת העיר על הקיר המזרחי (x=20): כבישים, נהר, פארק, סיכות אדומות מהבהבות
@@ -174,6 +204,7 @@ export function* build(K, opt = {}) {
       g.fillStyle = '#F5B700'; g.beginPath(); g.arc(w * 0.62, h * 0.55, h * 0.04, 0, 7); g.fill(); g.font = `700 ${h * 0.06}px Arial`; g.fillText('תחנת החילוץ', w * 0.62, h * 0.66);
     }, FACE.left, [0.45, 0.55], 1024);
     K.box(W1 - 0.03, 0.85, 17, 0.08, 9.6, 0.06, '#222'); K.box(W1 - 0.03, 3.4, 17, 0.08, 9.6, 0.06, '#222');
+    yield;
     // סיכות אדומות מהבהבות (אנימציה)
     [[1.5, 2.2, 0], [4.5, 1.7, 1.3], [7.0, 1.5, 2.6]].forEach(([dz, dy, ph]) => {
       const m = Q.pin(); m.position.set(W1 - 0.14, dy, dz + 13);
@@ -190,38 +221,47 @@ export function* build(K, opt = {}) {
     DAYS.forEach((d, i) => { g.fillStyle = '#14284a'; g.font = `800 ${h * 0.09}px Arial`; g.fillText(d, w - cw * (i + 0.5), h * 0.23); });
     for (let r = 0; r < 4; r++) for (let i = 0; i < 7; i++) { g.fillStyle = (r + i) % 2 ? '#e3e8ee' : '#fafafa'; g.fillRect(w - cw * (i + 1) + 2, h * (0.3 + r * 0.17), cw - 4, h * 0.15); g.fillStyle = '#222'; g.font = `600 ${h * 0.075}px Arial`; g.fillText(NAMES[(i * 3 + r * 2) % 7], w - cw * (i + 0.5), h * (0.375 + r * 0.17)); }
   }, FACE.right, [0.3, 0.4], 768);
+  yield;
   K.box(X1 + 0.03, 1.15, 12.6, 0.05, 3.3, 0.06, '#222'); K.box(X1 + 0.03, 2.8, 12.6, 0.05, 3.3, 0.06, '#222');
   yield;
   // שולחן קשר: מוקד עם מחשב, שני בסיסי קשר, מכשירי קשר בטעינה (נוריות ירוקות), כיסא
   { Q.officeDesk(K, 18.75, 23.5, 0, 2.3, { mug: TURBO }); const f = Q.frame(K, 18.75, 23.5, 0); Q.radio(f, 0.72, 0.75, 0.1); f.b(-0.62, 0.75, -0.16, 0.62, 0.16, 0.05, DARK, 'metal'); for (let k = 0; k < 5; k++) { f.b(-0.86 + k * 0.12, 0.79, -0.16, 0.07, 0.05, 0.17, '#1d1f22'); f.b(-0.86 + k * 0.12, 0.9, -0.19, 0.025, 0.006, 0.025, '#38e06a', 'glow'); f.r(-0.88 + k * 0.12, 0.95, -0.16, -0.88 + k * 0.12, 1.08, -0.16, 0.014, '#111'); }
     K.sign(18.75, 1.75, Z1 - 0.04, 1.6, 0.45, K.text('מוקד קשר', { bg: '#0a141d', frame: YEL }), FACE.door, [0.6, 0.7], 256); Q.chairPC(K, 18.45, 22.7, Math.PI + 0.4);
     K.person(19.4, 22.5, 0.25, '#2d5f8a'); K.part('radiodesk'); }
+  yield;
   // מטבחון: ארונות, כיור, כיריים, מיקרוגל, מכונת קפה, קומקום וספלים, מקרר
   { const f = Q.cabinetRun(K, 15.4, 23.68, 0, 2.6, { c: '#e6e2d8', door: '#7f9db4' }); Q.sink(f, -0.8, 0.905, -0.02); f.b(0.1, 0.905, -0.02, 0.56, 0.46, 0.012, '#1a1c1f', 'glass'); for (const s of [-1, 1]) f.l(0.1 + s * 0.14, 0.918, -0.02, [[0.1, 0], [0.08, 0.004], [0.001, 0.004]], 12, '#5a1a14', 'paint'); Q.coffee(K, f, 0.68, 0.905, 0.05);
     f.l(0.24, 0.92, -0.02, [[0.09, 0], [0.1, 0.05], [0.07, 0.17], [0.03, 0.19], [0.001, 0.2]], 10, CH, 'chrome'); f.path([[0.32, 0.98, -0.02], [0.4, 1.08, -0.02]], 0.03, CH, 'chrome'); f.path([[0.17, 1.08, -0.02], [0.24, 1.2, -0.02], [0.31, 1.08, -0.02]], 0.02, DARK, 'rubber');
+    yield;
     for (let k = 0; k < 4; k++) f.l(-0.42 + k * 0.1, 0.905, 0.14, [[0.035, 0], [0.04, 0.09], [0.034, 0.09], [0.03, 0.02], [0.001, 0.02]], 7, ['#f2f2ee', TURBO, YEL, '#c8312b'][k], 'carpaint');
     f.b(0, 1.0, 0.31, 2.6, 0.012, 0.45, '#dfe8ea', 'tile'); f.b(0, 1.5, 0.12, 2.6, 0.36, 0.72, '#e6e2d8', 'paint'); for (let k = 0; k < 4; k++) { f.b(-0.975 + k * 0.65, 1.52, -0.07, 0.62, 0.02, 0.68, '#7f9db4'); f.b(-0.975 + k * 0.65 + (k % 2 ? -0.24 : 0.24), 1.58, -0.09, 0.02, 0.02, 0.18, CH, 'chrome'); }
     Q.fridge(K, 17.15, 23.6, 0); K.part('kitchenette'); }
+  yield;
   // ספות מול המפה, שולחן קפה, שטיח, מיטת קומתיים, שולחן עם שלושה כיסאות
   Q.sofa(K, 15.5, 18.8, 2.5, HP, '#2f5a8a'); Q.sofa(K, 17.5, 12.2, 2.0, 0, '#5a6c80', '#c8312b');
+  yield;
   K.box(17.3, 0.004, 18.6, 2.6, 3.4, 0.012, '#8e3a30', { mat: 'carpet', noAO: true }); K.box(17.3, 0.004, 18.6, 2.8, 3.6, 0.008, '#d9b98a', { mat: 'carpet', noAO: true });
   yield;
   { const f = Q.frame(K, 17.4, 18.8, HP); f.b(0, 0.38, 0, 1.3, 0.62, 0.05, '#8a5a32', 'wood'); f.b(0, 0.14, 0, 1.15, 0.5, 0.03, '#8a5a32', 'wood'); for (const a of [-1, 1]) for (const b of [-1, 1]) f.b(a * 0.58, 0, b * 0.25, 0.06, 0.06, 0.38, '#5a3a22', 'wood', { ao: 1 }); f.b(-0.3, 0.43, 0.02, 0.22, 0.3, 0.015, '#eef2f5'); f.b(-0.26, 0.445, 0, 0.22, 0.3, 0.012, '#28609a'); f.l(0.2, 0.43, 0, [[0.035, 0], [0.04, 0.09], [0.001, 0.08]], 8, YEL, 'carpaint'); f.l(0.42, 0.43, 0.05, [[0.06, 0], [0.13, 0.06], [0.12, 0.06], [0.001, 0.02]], 10, '#e9e3d6', 'paint'); for (let k = 0; k < 3; k++) f.l(0.4 + (k % 2) * 0.07, 0.46, 0.02 + k * 0.035, [[0.001, 0], [0.04, 0.02], [0.04, 0.05], [0.001, 0.07]], 6, k ? '#e0701f' : '#3f8f5a'); f.col(1.3, 0.62); }
   Q.bunk(K, 18.9, 10.62, Math.PI);
+  yield;
   K.lathe(18.5, 0, 14.4, [[0.26, 0], [0.26, 0.03], [0.045, 0.05], [0.045, 0.7]], 12, DARK, { mat: 'metal' }); K.lathe(18.5, 0.7, 14.4, [[0.001, 0], [0.52, 0], [0.53, 0.02], [0.52, 0.045], [0.001, 0.045]], 16, '#b98a55', { mat: 'wood', noAO: true }); K.col.box(18.5, 14.4, 0.45, 0.45);
   yield;
   { const f = Q.frame(K, 18.5, 14.4, 0); f.b(0.1, 0.745, 0.1, 0.3, 0.22, 0.006, '#f7f5ee'); f.l(-0.2, 0.745, 0.05, [[0.035, 0], [0.04, 0.09], [0.001, 0.08]], 8, '#c8312b', 'carpaint'); f.b(0.05, 0.745, -0.22, 0.14, 0.09, 0.03, '#28609a'); }
   Q.diner(K, 17.65, 14.4, -HP); Q.diner(K, 18.5, 13.55, Math.PI); Q.diner(K, 18.55, 15.25, 0);
+  yield;
   K.sign(14.1, 3.05, 14.9, 1.0, 0.4, K.text('כוננות', { bg: '#0a141d', frame: YEL }), FACE.right, [0.6, 0.7], 256);
   yield;
   { const f = Q.frame(K, 15.15, 10, Math.PI); f.b(0, 1.95, -0.03, 1.7, 0.05, 0.12, '#8a6238', 'wood'); for (let k = 0; k < 3; k++) Q.vest(f, -0.55 + k * 0.55, 1.28, -0.02, k % 2 ? '#e8601a' : '#e6e019', '#c8312b'); f.b(0, 2.1, -0.16, 1.7, 0.3, 0.04, '#8a6238', 'wood'); for (let k = 0; k < 3; k++) Q.helmet(f, -0.55 + k * 0.55, 2.14, -0.17, k % 2 ? '#f2f2ee' : YEL); }
   Q.clock(K, 17, 2.75, 10, Math.PI); Q.plant(K, 14.4, 15.6, 1.05); Q.plant(K, 19.55, 22.0, 0.8, 'snake', '#e6e8e8');
   yield;
   { const f = Q.frame(K, X1 + 0.02, 18.9, -HP); f.b(0, 2.35, -0.14, 2.2, 0.26, 0.04, '#7a5230', 'wood'); f.b(-0.3, 2.39, -0.14, 1.4, 0.19, 0.27, '#5a3a22', 'books'); Q.binders(f, 0.55, 2.39, -0.15, 5); f.sign(0, 1.35, -0.02, 1.6, 0.8, (g, w, h) => { g.fillStyle = '#dceaf2'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fb0d0'; g.fillRect(0, 0, w, h * 0.5); g.fillStyle = '#e8d49a'; g.beginPath(); g.arc(w * 0.75, h * 0.3, h * 0.1, 0, 7); g.fill(); g.fillStyle = '#5a7a58'; g.beginPath(); g.moveTo(0, h * 0.62); g.quadraticCurveTo(w * 0.3, h * 0.3, w * 0.55, h * 0.6); g.quadraticCurveTo(w * 0.8, h * 0.42, w, h * 0.58); g.lineTo(w, h); g.lineTo(0, h); g.fill(); g.fillStyle = '#c9a86a'; g.beginPath(); g.moveTo(w * 0.45, h); g.quadraticCurveTo(w * 0.5, h * 0.75, w * 0.6, h * 0.62); g.quadraticCurveTo(w * 0.62, h * 0.8, w * 0.7, h); g.fill(); }, [0.55, 0.55], 256); for (const e of [0, 1]) f.b(0, 1.32 + e * 0.8, -0.02, 1.68, 0.04, 0.05, '#7a5230', 'wood'); }
+  yield;
   K.part('standby');
 
   // — מלתחה ומקלחות (z 5..10): אריחים
   K.room(X1, 5, W1, 10, WH, { ...R, floor: '#c7d0d3', floorMat: 'tile', wall: '#e3edf0', wallMat: 'tile', doors: [{ side: 'left', a: 7, b: 8.4, h: 2.3 }, { side: 'back', a: 16.3, b: 17.7, h: 2.2 }, { side: 'front', a: 16.3, b: 17.7, h: 2.2 }] });
+  yield;
   K.lamp(17, WH - 0.04, 7.5, 1.6, 0.3, '#f4fbff', 9, 9);
   Q.locker(K, W1 - 0.3, 7.5, HP, 11);
   yield;
@@ -233,20 +273,26 @@ export function* build(K, opt = {}) {
   { const f = Q.cabinetRun(K, 15.15, 9.7, 0, 1.7, { c: '#e6e8e8', top: '#dfe6e8' }); for (const s of [-1, 1]) { f.l(s * 0.42, 0.905, -0.02, [[0.2, 0], [0.22, 0.09], [0.2, 0.09], [0.12, 0.02], [0.001, 0.015]], 12, '#f7f8f8', 'marble'); f.path([[s * 0.42, 0.9, 0.22], [s * 0.42, 1.14, 0.22], [s * 0.42, 1.14, 0.06]], 0.03, CH, 'chrome'); } f.b(0, 1.3, 0.27, 1.6, 0.03, 0.85, '#b8c8d0', 'mirror'); f.b(0, 1.27, 0.26, 1.66, 0.05, 0.04, '#8d959b', 'metal'); f.l(0, 0.905, 0.1, [[0.035, 0], [0.035, 0.13], [0.012, 0.15], [0.012, 0.18]], 8, '#6fc0a0', 'carpaint'); }
   yield;
   { const f = Q.frame(K, 18.85, 5.22, Math.PI); f.b(0, 0.3, 0, 1.6, 0.32, 0.04, '#8d959b', 'metal', { ao: 1 }); f.b(0, 0.02, 0, 1.6, 0.32, 0.03, '#8d959b', 'metal'); for (let k = 0; k < 4; k++) Q.boots(f, -0.6 + k * 0.4, 0.34, 0); for (let k = 0; k < 3; k++) f.b(-0.3 + k * 0.35, 1.5, -0.05, 0.26, 0.05, 0.6, ['#e9e3d6', TURBO, '#f2c230'][k], 'fabric'); f.b(0.05, 2.1, -0.05, 1.3, 0.04, 0.03, CH, 'chrome'); }
+  yield;
   K.part('washroom');
 
   // — כניסת הצוות והקשר (z 0..5): דלת הולכי רגל זכוכית, דלפק מוקדן, ארון מפתחות, לוח מודעות
   K.room(X1, Z0, W1, 5, WH, { ...R, floor: '#b9bdb6', floorMat: 'terrazzo', doors: [{ side: 'front', a: 16.3, b: 17.7, h: 2.3 }, { side: 'left', a: 1.5, b: 4.5, h: 3.0 }, { side: 'back', a: 16.3, b: 17.7, h: 2.2 }] });
   Q.dado(K, 'right', W1, Z0, 5, 1.05, '#7f9db4', 'plaster', '#8a6238'); Q.dado(K, 'back', 5, X1, W1, 1.05, '#7f9db4', 'plaster', '#8a6238', [[16.3, 17.7]]); Q.dado(K, 'front', Z0, X1, W1, 1.05, '#7f9db4', 'plaster', '#8a6238', [[16.3, 17.7]]);
+  yield;
   K.glassPane(17, 0, Z0 + 0.04, 1.4, 2.3, 0); K.box(17, 2.3, Z0 + 0.06, 1.6, 0.1, 0.1, STEEL, { metal: true }); K.box(17, 0.004, 0.75, 1.5, 0.9, 0.015, '#3a3d42', { mat: 'carpet', noAO: true });
+  yield;
   K.lamp(17, WH - 0.04, 2.5, 1.6, 0.3, '#fff2d8', 9, 8);
   Q.officeDesk(K, 18.9, 2.1, Math.PI, 1.9); { const f = Q.frame(K, 18.9, 2.1, Math.PI); Q.radio(f, 0.62, 0.75, -0.05); }
+  yield;
   K.person(18.2, 3.1, Math.PI, '#2d5f8a');
   yield;
   { const f = Q.frame(K, W1, 3.8, HP); f.b(0, 1.2, -0.1, 1.1, 0.2, 1.25, '#5f6f7c', 'carpaint'); f.b(0, 1.24, -0.2, 1.0, 0.012, 1.17, '#2b343b', 'peg'); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { f.b(-0.36 + c * 0.24, 1.42 + r * 0.27, -0.215, 0.045, 0.03, 0.045, '#d9b52c', 'gold'); f.b(-0.36 + c * 0.24, 1.32 + r * 0.27, -0.222, 0.05, 0.02, 0.09, ['#c8312b', TURBO, YEL, '#2f8f5a'][(r + c) % 4], 'paint'); } f.b(0.66, 1.2, -0.42, 0.04, 0.44, 1.25, '#5f6f7c', 'carpaint'); K.col.box(W1 - 0.2, 3.8, 0.18, 0.5); }
+  yield;
   K.sign(W1 - 0.06, 2.55, 3.8, 1.2, 0.4, K.text('מפתחות הצי', { bg: '#0a141d', frame: YEL }), FACE.left, [0.5, 0.6], 256);
   Q.waitChairs(K, 15.1, 0.5, Math.PI, 3); Q.plant(K, 14.45, 1.05, 0.9);
   Q.notices(K, 15.15, 1.45, 5, 2.0, 1.1, 0, 'הודעות לצוות', [['סדר גרירות', '1. הנמל', '2. הפרברים'], ['בטיחות', 'קסדה ואפוד', 'תמיד'], ['תורנות', 'ניקיון התאים', 'יום חמישי']]); Q.waterCooler(K, 18.05, 4.75, 0);
+  yield;
   K.part('entry');
 
   return {
