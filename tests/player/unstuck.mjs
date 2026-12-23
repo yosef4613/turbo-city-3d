@@ -402,7 +402,7 @@ try {
             }
             const a0 = M.active();
             if (!a0 || a0.id !== id || a0.index !== k) return { skip: true, why: a0 ? a0.id + ':' + a0.index : 'done' };
-            T.step(20);
+            T.step(a0.type === 'scene' ? 120 : 20); // סצנה מעבירה את השחקן למקום שלה אחרי ההחשכה (m30: מהכיכר לצוק) — מודדים מהמקום שלה
             const p0 = P.position();
             M.fail(mode === 'busted' ? 'busted' : 'time');
             T.step(10);
