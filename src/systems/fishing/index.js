@@ -4,6 +4,7 @@
 // קניות: 'mall:bought' / 'inside:bought' — שם המוצר → הציוד (gear.json · shop).
 import { createFishEngine, kgText } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
+import { PIER } from '../boats/berths.js';
 import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
@@ -43,6 +44,8 @@ export default function create() {
   const deckY = (x, z) => { const d = ctx.api('world').deckAt(x, z); if (d != null) return d; const h = ctx.api('city').heightOnRoad(x, z); return h != null && h < 4 ? h : null; };
   // כל מקום על מזח ליד מים: העומק והכיוון נבדקים בשטח
   function freeSpot(x, z, heading) {
+    // המזח הצפוני הוא חנות הסירות והמעגן: ליד הסירות F פותח אותן. שם דגים רק בעמדה המסומנת שבקצה
+    if (x > PIER.x0 && x < PIER.x1 && z > PIER.z0 - 6 && z < PIER.z1 + 6) return null;
     const W = ctx.api('world');
     if (!W.deckAt || deckY(x, z) == null) return null;
     let best = null, bs = -9;
