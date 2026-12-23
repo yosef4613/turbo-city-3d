@@ -960,6 +960,8 @@ export function createPedSim(ctx) {
     },
     // on=false: בלי סינון לפי חרוט הראייה; at={x,z} — נקודת הייחוס לרמות הפירוט (המצלמה המוחלפת של הבדיקה)
     setCull(on, at) { noCull = !on; viewAt = at && Number.isFinite(at.x) ? { x: at.x, z: at.z } : null; return !noCull; },
+    // גובה פני המדרכה בנקודה (null — לא על מדרכה): לציור של יוסף ודמויות הסיפור (player/surface.js)
+    walkY(x, z) { const h = graph && graph.nearestLane(x, z, 4); return h && h.d <= h.l.w * 0.5 + 0.1 ? sampleLane(h.l, h.s).y : null; },
     graphStats: () => (graph ? { ...graph.stats } : null),
     crossings: (x, z, r = 200) => (graph ? graph.crossings.filter((X) => (X.x - x) ** 2 + (X.z - z) ** 2 < r * r).map((X) => ({ id: X.id, x: X.x, z: X.z, sig: X.sig, light: X.last, cA: X.cA, cB: X.cB, nid: X.nid, heading: X.heading })) : []),
   };

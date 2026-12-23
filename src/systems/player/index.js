@@ -1,16 +1,18 @@
 // השחקן והמצלמה (player) — המערכת המלאה. החוזה: PLAN.md סעיף 12.6.
-// יוסף יהודה: דמות בקוד (character.js) עם אנימציה פרוצדורלית (animator.js), תנועה ברגל (foot.js),
+// יוסף יהודה: דמות בקוד (character.js) עם אנימציה פרוצדורלית (body.js מעל animator.js), תנועה ברגל (foot.js),
 // כניסה/יציאה מרכב עם פתיחת דלת (seat.js; הדלת — vehicles.setDoor אם קיים), ומצלמות (camera.js).
 // מצבים פנימיים: foot · enter (גישה לדלת → פתיחה → ישיבה) · drive · exit. ‏mode() החוזי: 'drive' מרגע enter, 'foot' מרגע exit.
 // הכול בסימולציה (update) דטרמיניסטי; frame — רק ציור ומצלמה. מקשים: WASD, Shift ריצה, רווח קפיצה (ברכב — בלם יד),
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
-import { buildCharacter, prepHumans, DIM } from './character.js';
-import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
-import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
+import { buildCharacter, prepHumans } from './character.js';
+import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
+import { SEAT, GAIT } from './animator.js';
+import { createBody } from './body.js'; // התנוחה של יוסף: כל המצבים והשכבות (מעברים, נעילת כפות, מבט, דיבור, טלפון)
+import { HOLD, ACTION_RATE, holdAt } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
-import { seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
+import { driveRig, seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
 import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
 import { createRescue } from './rescue.js';
@@ -20,7 +22,6 @@ const POI_RADIUS = 30;
 const ENTER_RADIUS = 5;
 const ANIM_ENTER_MAX = 7; // רחוק מזה — כניסה מיידית (api של משימות)
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const ease = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t, 0, 1));
 
 export default function createPlayer() {
   let ctx = null;
@@ -45,23 +46,26 @@ export default function createPlayer() {
   let fly = null;
   const near = new Set();
   let poiTick = 0, distTick = 0, district = null;
-  let char = null, solver = null;
+  let char = null, body = null;
   const root = new THREE.Group();
   root.name = 'player';
   const charGroup = new THREE.Group();
   charGroup.name = 'yosef-root';
   root.add(charGroup);
   // פעולה במשימה (action_pose.js): kind — התנוחה, k — המשקל (נכנס ויוצא בעדינות), prop — חפץ בידיים (ילד של הקבוצה של יוסף)
-  const act = { kind: null, want: null, k: 0, prop: null };
+  const act = { kind: null, want: null, k: 0, prop: null, box: null, dx: 0, dy: 0, dz: 0, ry: 0 };
+  const holdP = { x: 0, y: 0, z: 0 };
   const rig = createCameraRig();
   const rescue = createRescue({ exitNow: () => exit(true) });
-  const pose = newPose(), poseA = newPose(), poseB = newPose(), poseFrom = newPose(), lastPose = newPose();
-  let fadeT = 1, fadeDur = 0.25, lastAnimKey = '';
+  // דיבור ומבט (שיחות, טלפון): speakUntil — יוסף מדבר עד הזמן הזה (sim) · look3 — נקודה בעולם שמסתכלים עליה · phoneUntil — שיחת טלפון ליד האוזן
+  let speakUntil = -1, speakVid = null, look3 = null, listening = false, phoneUntil = -1, phone = null, lastBodyT = 0;
+  // נהיגה: תאוצה קדימה ולצד (מ/ש², מוחלקות) — לתנועת הגוף
+  let accS = 0, latS = 0, prevV = 0, prevVh = 0, wheelS = 0;
   let canvasEl = null;
   let envTex = null, envCheck = 0;
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
-  const poseC = newPose();
+  const matOf = () => char.material;
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
   const onCollision = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp(e.impulse / 40, 0.05, 0.8)); };
   const onLanded = (e) => { if (e && e.vid === vid && state === 'drive') rig.kick(clamp((e.airtime || 0) * 0.35, 0.05, 0.5)); };
@@ -361,8 +365,8 @@ export default function createPlayer() {
     puppet(p) {
       if (!p) {
         if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
-        if (pup && char) { char.mesh.material = char.material; char.mesh.castShadow = true; }
-        pup = null; lastAnimKey = '';
+        if (pup && char) { char.mesh.material = matOf(); char.mesh.castShadow = true; }
+        pup = null; if (body) body.reset();
         return true;
       }
       if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
@@ -370,7 +374,7 @@ export default function createPlayer() {
         try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
         char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
       }
-      if (!pup) { pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
+      if (!pup) { if (body) body.reset(); pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
       const L = p.layer | 0;
       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
@@ -395,17 +399,37 @@ export default function createPlayer() {
       if (prop !== act.prop) {
         if (act.prop && act.prop.parent === charGroup) charGroup.remove(act.prop);
         act.prop = prop || null;
-        if (act.prop) charGroup.add(act.prop);
+        if (act.prop) {
+          act.box = measure(act.prop);
+          charGroup.add(act.prop);
+          if (HOLD[kind] && act.k > 0.35) act.k = 0.35; // חפץ חדש: מרימים אותו (הידיים יורדות אליו), לא "קופץ" ליד
+        }
       }
       if (act.prop) {
-        const h = HOLD[kind] || HOLD[act.kind] || HOLD.carry;
-        act.prop.position.set(h.x + (opts.dx || 0), h.y + (opts.dy || 0), h.z + (opts.dz || 0));
-        act.prop.rotation.set(0, opts.ry || 0, 0);
+        act.dx = opts.dx || 0; act.dy = opts.dy || 0; act.dz = opts.dz || 0; act.ry = opts.ry || 0;
+        placeProp();
       }
       return true;
     },
     action: () => (act.want ? act.kind : null),
     cameraMode,
+    // ---- הפנים של יוסף (שיחות) ----
+    // speak(text, sec) — יוסף אומר שורה (פה לפי הטקסט, תנועות ידיים ברגל); בלי text — מפסיק
+    speak(text, sec) { speak(text, sec, null); return true; },
+    speaking: () => simT < speakUntil,
+    // lookAt(x, y, z) — מסתכל על נקודה בעולם (בן השיחה); lookAt(null) — חוזר לרגיל · listen(on) — מקשיב (הנהון קטן)
+    lookAt(x, y, z) { if (x === null || x === undefined || !Number.isFinite(x)) { look3 = null; return true; } look3 = look3 || { x: 0, y: 0, z: 0 }; look3.x = x; look3.y = y; look3.z = z; return true; },
+    listen(on) { listening = !!on; return true; },
+    // phoneCall(sec) — שיחת טלפון: ברגל, בלי פעולה אחרת — הטלפון ליד האוזן (missions/comms.js, שורות 'call'); 0 — סוף
+    phoneCall(sec) { phoneUntil = sec > 0 ? simT + sec : Math.min(phoneUntil, simT + 0.1); return true; },
+    phoning: () => simT < phoneUntil,
+    // מחווה בשם (gestures.js — אותם שמות כמו npc.gesture), ל-sec שניות: רק ברגל וכשאין setAction. null — מפסיקים; שם לא מוכר — false
+    gesture(kind, sec) {
+      if (!body) return false;
+      if (!kind) return body.gesture(null);
+      if (state !== 'foot' || act.want) return false;
+      return body.gesture(kind, sec);
+    },
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
       if (!on) { fly = null; emitCam(); return true; }
@@ -424,104 +448,133 @@ export default function createPlayer() {
     return 'foot';
   }
 
-  function footPose(out, t, alpha) {
-    const ph = lerp(foot.prev.phase, foot.phase, alpha);
-    idlePose(poseA, t);
-    if (foot.grounded) {
-      gaitPose(poseB, ph, foot.speed, foot.runW, foot.turn, t);
-      blendInto(out, poseA, poseB, smooth(0.0, 1, foot.moving));
-    } else {
-      airPose(out, foot.vy, foot.airT, foot.speed);
-    }
-    applyLanding(out, foot.landK);
-    if (act.k > 0.001) actionPose(out, act.kind, act.k, t);
-    // נטייה לתוך הפנייה ובתאוצה
-    out.hr -= clamp(foot.turn * foot.speed * 0.022, -0.22, 0.22);
-    out.sr -= clamp(foot.turn * foot.speed * 0.01, -0.1, 0.1);
-    return out;
+  const _wp = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+  // מידות החפץ בידיים (פעם אחת, כשהוא מגיע): חצי רוחב, גובה, חצי עומק
+  function measure(o) {
+    try {
+      const px = o.position.x, py = o.position.y, pz = o.position.z;
+      o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o);
+      o.position.set(px, py, pz);
+      if (b.isEmpty()) return null;
+      return { hw: clamp((b.max.x - b.min.x) / 2, 0.01, 0.6), h: clamp(b.max.y - b.min.y, 0.01, 1.4), hd: clamp((b.max.z - b.min.z) / 2, 0.01, 0.5) };
+    } catch { return null; }
+  }
+  // החפץ זז עם הידיים: מסלול ההרמה, והתנודה של הגוף בהליכה
+  function placeProp() {
+    const o = act.prop;
+    if (!o) return;
+    const kd = HOLD[act.kind] ? act.kind : 'carry';
+    holdAt(kd, act.k, act.box, holdP);
+    o.position.set(holdP.x + act.dx, holdP.y + act.dy, holdP.z + act.dz);
+    o.rotation.set(0, act.ry, 0);
+  }
+  function speak(text, sec, id) {
+    if (!text) { speakUntil = simT; body && body.hush(); speakVid = null; return; }
+    const d = sec > 0.2 ? sec : 0.9 + String(text).length * 0.06;
+    speakUntil = simT + d; speakVid = id;
+    if (body) body.say(text, d);
+  }
+  // שורות של יוסף — בכל מקום (שיחה פנים אל פנים, טלפון, ברכב)
+  const onVoiceStart = (e) => { if (e && e.who === 'yosef' && e.channel !== 'radio') speak(e.text || ' ', Number(e.duration) || 0, e.id); };
+  const onVoiceEnd = (e) => { if (e && speakVid && e.id === speakVid) speak(null); if (phoneUntil > simT) phoneUntil = Math.min(phoneUntil, simT + 2.6); };
+  // הטלפון שביד: קופסה כהה קטנה מעוגלת, ילדה של עצם כף היד
+  function makePhone() {
+    const g = new THREE.Group(), s = new THREE.Shape(), w = 0.036, h = 0.074, r = 0.012;
+    s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
+    const geo2 = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false, curveSegments: 3 });
+    geo2.translate(0, 0, -0.004); geo2.rotateY(Math.PI / 2);
+    const m = new THREE.Mesh(geo2, new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.35, metalness: 0.1 }));
+    m.name = 'yosef-phone'; m.castShadow = false;
+    m.position.set(-0.03, -0.085, -0.004);
+    g.add(m); g.userData.dispose = () => { geo2.dispose(); m.material.dispose(); };
+    char.bones.handR.add(g);
+    return g;
   }
 
-  // הרצף של כניסה/יציאה: מיזוג בין עמידה לישיבה + IK לדלת
-  function seqPose(out, fr, t) {
-    idlePose(poseA, t);
-    sitPose(poseB, 0, t);
-    blendInto(out, poseA, poseB, fr.sit);
-    // בזמן המעבר הרגליים "נכנסות" — שמאל אחרון
-    out.hp += 0.55 * fr.duck;
-    out.cp += 0.25 * fr.duck;
-    out.hdp += 0.2 * fr.duck;
-    out.hy -= 0.12 * fr.duck * (1 - fr.sit);
-    out.ikLw = 0; out.ikRw = 0;
-    // בישיבה — הידיים על ההגה (IK של sitPose) רק בסוף
-    const wheel = smooth(0.85, 1, fr.sit);
-    if (wheel > 0) { out.ikLw = wheel; out.ikRw = wheel; }
-    for (const [side, w, h] of [['R', fr.ikR, fr.handR], ['L', fr.ikL, fr.handL]]) {
-      if (!h || w <= 0.001) continue;
-      // מקומי לרכב → מקומי לדמות (השורש ב-root, כיוון head)
-      const dx = h.x - fr.rootX, dz = h.z - fr.rootZ;
-      const s = Math.sin(fr.head), c = Math.cos(fr.head);
-      // הדמות: קדימה ‎-Z, ימינה ‎+X; בכיוון head יחסית לרכב
-      const lx = dx * c + dz * s, lz = -dx * s + dz * c;
-      const ly = h.y - fr.rootY;
-      const k = 'ik' + side;
-      const base = out[k + 'w'];
-      out[k + 'x'] = lerp(out[k + 'x'], lx, w); out[k + 'y'] = lerp(base > 0 ? out[k + 'y'] : ly, ly, w); out[k + 'z'] = lerp(out[k + 'z'], lz, w);
-      if (base <= 0) { out[k + 'x'] = lx; out[k + 'y'] = ly; out[k + 'z'] = lz; }
-      out[k + 'w'] = Math.max(base, w);
+  // מה שהגוף צריך לדעת בכל פריים (body.S — אובייקט אחד קבוע)
+  function fillBody(t) {
+    const S = body.S;
+    S.t = t;
+    S.act = act.k > 0.001 ? act.kind : null; S.actK = act.k; S.box = act.box; S.prop = !!act.prop;
+    S.talk = simT < speakUntil; S.listen = listening;
+    S.phone = simT < phoneUntil && state === 'foot' && !pup && !act.want && !listening && !look3;
+    const A = ctx.api('audio');
+    S.level = S.talk && A.voiceLevel ? A.voiceLevel() : undefined;
+    return S;
+  }
+  // המבט: אל בן השיחה; בעמידה — לכיוון שהמצלמה מסתכלת אליו
+  function fillLook(S, x, y, z, h) {
+    S.lookOn = false; S.lookY = 0; S.lookP = 0;
+    if (look3) {
+      const dx = look3.x - x, dz = look3.z - z, d = Math.hypot(dx, dz);
+      if (d > 0.1) { const r = wrapAngle(headingOf(dx, dz) - h); if (Math.abs(r) < 2.4) { S.lookOn = true; S.lookY = -clamp(r, -1.2, 1.2); S.lookP = clamp(Math.atan2(look3.y - (y + 1.66), d), -0.45, 0.45); } }
+    } else if (S.key === 'foot' && controlEnabled && !act.want && !cut && !fly && !pup) {
+      const r = wrapAngle(cam.yaw - h), k = (1 - 0.6 * foot.moving) * smooth(2.5, 1.7, Math.abs(r));
+      if (Math.abs(r) > 0.12 && k > 0.02) { S.lookOn = true; S.lookY = -clamp(r * 0.75, -0.95, 0.95) * k; S.lookP = clamp((cam.pitch + 0.2) * 0.5, -0.3, 0.3) * k; }
     }
-    return out;
   }
 
+  // ההרמה מעל המשטח: נמדדת 10 פעמים בשנייה, ומוחלקת (עולים למדרכה — לא קופצים)
+  let surface = null, liftK = 0, liftT = 0, liftWait = 0;
+  function liftAt(x, z, h, dt, snap) {
+    liftWait -= dt;
+    if (liftWait <= 0 || snap) { liftWait = 0.1; if (!surface) surface = createSurface(ctx); liftT = surface.lift(x, z, h); if (snap) liftK = liftT; }
+    liftK += (liftT - liftK) * (1 - Math.exp(-dt * 16));
+    return liftK;
+  }
+  let lastX = 1e9, lastZ = 1e9;
   function placeCharacter(alpha) {
-    const t = simT + alpha / 60;
-    const key = animKeyFor();
-    if (key !== lastAnimKey) {
-      copyPose(poseFrom, lastPose); fadeT = 0; fadeDur = key === 'foot' && lastAnimKey === 'exit' ? 0.3 : 0.2; lastAnimKey = key;
-    }
-    let px, py, pz, ph;
+    const t = simT + alpha / 60, dt = clamp(t - lastBodyT, 0, 0.1);
+    lastBodyT = t;
+    const key = animKeyFor(), S = fillBody(t);
+    S.key = key; S.seatK = 0; S.climbK = 0; S.fr = null;
     if (key === 'foot') {
-      footPose(pose, t, alpha);
-      px = lerp(foot.prev.x, foot.x, alpha); py = lerp(foot.prev.y, foot.y, alpha) + yOff; pz = lerp(foot.prev.z, foot.z, alpha);
-      yOff *= 0.84;
+      const px = lerp(foot.prev.x, foot.x, alpha), py = lerp(foot.prev.y, foot.y, alpha) + yOff, pz = lerp(foot.prev.z, foot.z, alpha);
+      yOff *= Math.exp(-dt * 10.5);
       if (Math.abs(yOff) < 1e-3) yOff = 0;
-      ph = angleLerp(foot.prev.heading, foot.heading, alpha);
-      charGroup.position.set(px, py, pz);
+      const ph = angleLerp(foot.prev.heading, foot.heading, alpha);
+      const jump = Math.abs(px - lastX) + Math.abs(pz - lastZ) > 3; lastX = px; lastZ = pz;
+      charGroup.position.set(px, py + liftAt(px, pz, foot.grounded ? foot.y : ground(px, pz), dt, jump), pz);
       charGroup.rotation.set(0, -ph, 0);
+      S.x = px; S.z = pz; S.h = ph;
+      S.speed = foot.speed; S.run = foot.runW; S.turn = foot.turn; S.moving = foot.moving; S.phase = lerp(foot.prev.phase, foot.phase, alpha);
+      S.grounded = foot.grounded; S.vy = foot.vy; S.airT = foot.airT; S.landK = foot.landK;
+      fillLook(S, px, py, pz, ph);
     } else {
       const o = vehObj();
       if (!o || !geo) return false;
       o.updateMatrixWorld();
-      let fr;
+      if (geo.rig === undefined) { const v = carNow(vid); geo.rig = v ? driveRig(v.type) : null; }
+      S.rig = geo.rig;
+      let rx = geo.seat.x, ry = geo.seat.y, rz = geo.seat.z, head = 0, gk = 0;
       if (key === 'sit') {
-        sitPose(pose, lerp(prevSteerS, steerS, alpha), t);
-        fr = { rootX: geo.seat.x, rootY: geo.seat.y, rootZ: geo.seat.z, head: 0, ground: 0 };
+        S.steer = lerp(prevSteerS, steerS, alpha); S.wheel = wheelS * S.steer; S.acc = accS; S.lat = latS;
       } else {
         const st = lerp(prevSeqT, seqT, alpha);
-        fr = key === 'enter' ? enterFrame(geo, st) : exitFrame(geo, st);
-        seqPose(pose, fr, t);
+        const fr = key === 'enter' ? enterFrame(geo, st) : exitFrame(geo, st);
         // בתחילת הכניסה: מסתובבים בעדינות מכיוון ההליכה אל הדלת
-        if (key === 'enter' && st < 0.3) fr = { ...fr, head: angleLerp(seqStartYaw, fr.head, smooth(0, 0.3, st)) };
+        if (key === 'enter' && st < 0.3) fr.head = angleLerp(seqStartYaw, fr.head, smooth(0, 0.3, st));
+        S.fr = fr; rx = fr.rootX; ry = fr.rootY; rz = fr.rootZ; head = fr.head; gk = fr.ground;
       }
       // מיקום: מקומי לרכב → עולם
-      const wp = new THREE.Vector3(fr.rootX, fr.rootY, fr.rootZ).applyMatrix4(o.matrixWorld);
-      if (fr.ground > 0) wp.y = lerp(wp.y, ground(wp.x, wp.z), fr.ground);
-      charGroup.position.copy(wp);
-      const q = new THREE.Quaternion();
-      o.getWorldQuaternion(q);
-      charGroup.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -fr.head));
+      _wp.set(rx, ry, rz).applyMatrix4(o.matrixWorld);
+      if (gk > 0) { const g = ground(_wp.x, _wp.z); _wp.y = lerp(_wp.y, g + liftAt(_wp.x, _wp.z, g, dt, false), gk); lastX = _wp.x; lastZ = _wp.z; }
+      charGroup.position.copy(_wp);
+      o.getWorldQuaternion(_q);
+      charGroup.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -head));
+      if (key === 'sit') { const v = carNow(vid); fillLook(S, _wp.x, _wp.y - 0.5, _wp.z, v ? v.heading : 0); } else S.lookOn = false;
     }
-    if (fadeT < 1) {
-      fadeT = Math.min(1, fadeT + 1 / 60 / fadeDur);
-      blendInto(pose, poseFrom, pose, ease(fadeT));
-    }
-    solver.solve(pose);
-    copyPose(lastPose, pose);
+    const p = body.run(dt);
+    if (act.prop) { placeProp(); const b = p.hy - 0.94; if (state === 'foot' && act.k >= 1) { act.prop.position.y += b; act.prop.position.x += p.hx; } }
+    const ph2 = body.phoneK() > 0.35;
+    if (ph2 && !phone) phone = makePhone();
+    if (phone && phone.visible !== ph2) phone.visible = ph2;
     return true;
   }
 
   // r3-interior-cam: התנוחה והמקום של "הבובה" (יוסף בתוך מבנה) — אותם מחוללים של הליכה/עמידה/ישיבה
   function placePuppet(dt) {
-    const t = simT;
     const q = pup;
     dt = clamp(dt || 1 / 60, 0.001, 0.1);
     q.runW = damp(q.runW, smooth(2.7, 4.8, q.speed), 6, dt);
@@ -530,32 +583,18 @@ export default function createPlayer() {
     const Cy = GAIT.cycle(Math.max(0.6, q.speed), q.runW);
     q.phase += (q.speed / Cy) * dt;
     if (q.speed < 0.25) { const ph = q.phase % 0.5; if (ph > 0.02 && ph < 0.48) q.phase += Math.min(0.5 - ph, dt * 1.2); }
-    idlePose(poseA, t);
-    gaitPose(poseB, q.phase, q.speed, q.runW, q.turn, t);
-    blendInto(pose, poseA, poseB, smooth(0.0, 1, q.moving));
-    // מדרגות: הרגל באוויר עולה גבוה יותר, והגוף נוטה קדימה בעלייה
     q.climbK = damp(q.climbK, clamp(Math.abs(q.climb) / 0.6, 0, 1) * smooth(0.2, 0.8, q.speed), 8, dt);
-    if (q.climbK > 0.01) {
-      const ank = DIM.ankleY;
-      pose.ly = ank + (pose.ly - ank) * (1 + 1.6 * q.climbK) + 0.03 * q.climbK * (pose.lz < 0 ? 1 : 0);
-      pose.ry = ank + (pose.ry - ank) * (1 + 1.6 * q.climbK) + 0.03 * q.climbK * (pose.rz < 0 ? 1 : 0);
-      pose.hp += (q.climb > 0 ? 0.1 : -0.03) * q.climbK;
-    }
-    pose.hr -= clamp(q.turn * q.speed * 0.022, -0.22, 0.22);
-    // ישיבה על כיסא/מושב/מיטה: תנוחת הנהג בלי ההגה — ידיים על הברכיים, כפות הרגליים על הרצפה
+    // ישיבה על כיסא/מושב/מיטה: ידיים על הברכיים, כפות הרגליים על הרצפה
     q.seatK = damp(q.seatK, q.seat, 6, dt);
-    if (q.seatK > 0.005) {
-      sitPose(poseC, 0, t);
-      poseC.ikLw = 0; poseC.ikRw = 0; poseC.elbL = 0; poseC.elbR = 0;
-      poseC.lz = -0.46; poseC.rz = -0.44; poseC.ly = DIM.ankleY; poseC.ry = DIM.ankleY; poseC.lp = 0; poseC.rp = 0; poseC.lx = -0.13; poseC.rx = 0.13;
-      for (const s of ['L', 'R']) { poseC[`a${s}sp`] = 0.62; poseC[`a${s}ab`] = 0.12; poseC[`a${s}tw`] = 0.15; poseC[`a${s}el`] = 0.95; poseC[`a${s}ft`] = 0.4; poseC[`a${s}hp`] = 0.15; poseC[`a${s}hr`] = 0.1; }
-      poseC.hdy = 0;
-      blendInto(pose, pose, poseC, ease(q.seatK));
-    }
+    const S = fillBody(simT + (q.t = (q.t || 0) + dt));
+    S.key = 'foot'; S.act = null; S.actK = 0; S.phone = false; S.prop = false; S.fr = null;
+    S.x = q.x; S.z = q.z; S.h = q.heading; S.speed = q.speed; S.run = q.runW; S.turn = q.turn; S.moving = q.moving; S.phase = q.phase;
+    S.grounded = true; S.vy = 0; S.airT = 0; S.landK = 0; S.climb = q.climb; S.climbK = q.climbK; S.seatK = q.seatK; S.seatH = q.seatH;
+    fillLook(S, q.x, q.y, q.z, q.heading);
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
-    solver.solve(pose);
-    copyPose(lastPose, pose);
+    body.run(dt);
+    if (phone) phone.visible = false;
     return true;
   }
 
@@ -575,12 +614,15 @@ export default function createPlayer() {
       ctx = c;
       await prepHumans(); // בסיס הפנים מה-Worker (התחיל כשהמודול נטען)
       char = buildCharacter();
-      solver = createSolver(char);
+      body = createBody(char);
+      phone = makePhone(); // נראה בפריים הראשון בלבד (הקומפילציה מראש של render מכירה אותו), ואז מוסתר עד לשיחה
       charGroup.add(char.mesh);
       ctx.api('render').add(root);
       ctx.on('core:system-fallback', reAdd);
       ctx.on('vehicle:collision', onCollision);
       ctx.on('vehicle:landed', onLanded);
+      ctx.on('audio:voice-start', onVoiceStart);
+      ctx.on('audio:voice-end', onVoiceEnd);
       rescue.init(ctx);
       if (ctx.test) {
         // _testHole(r) — בור ברדיוס r סביב יוסף (ברגל), ויוסף נופל לתוכו · _testHole(0) — ביטול
@@ -609,7 +651,7 @@ export default function createPlayer() {
       const inp = ctx.input;
       simT += dt;
       // תנוחת הפעולה נכנסת ויוצאת בעדינות (ברכב — לא)
-      act.k = clamp(act.k + (act.want && state === 'foot' ? 1 : -1) * dt * 4, 0, 1);
+      act.k = clamp(act.k + (act.want && state === 'foot' ? ACTION_RATE[act.kind] || 3 : -3) * dt, 0, 1);
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot';
       rescue.update(dt);
@@ -632,6 +674,11 @@ export default function createPlayer() {
       if (state === 'drive') {
         const v = vid && carNow(vid);
         if (!v) { vid = null; geo = null; state = 'foot'; return; }
+        // תאוצות (לתנועת הגוף של הנהג בלבד) וכמה ההגה מסתובב: הרבה בחניה, מעט במהירות
+        const dv = (v.speed - prevV) / dt, wr = wrapAngle(v.heading - prevVh) / dt;
+        prevV = v.speed; prevVh = v.heading;
+        accS = damp(accS, clamp(dv, -14, 10), 5, dt); latS = damp(latS, clamp(wr * v.speed, -12, 12), 5, dt);
+        wheelS = lerp(2.05, 0.5, smooth(4, 24, Math.abs(v.speed)));
         if (controlEnabled && !pendingExit) {
           const steer = inp.axis('x');
           // r6-cpu: אותו אובייקט בכל צעד (vehicles מעתיק את השדות)
@@ -817,8 +864,9 @@ export default function createPlayer() {
     dispose() {
       if (canvasEl) canvasEl.removeEventListener('mousedown', onMouseDown);
       if (vid) setDoor(V(), vid, 0);
+      if (phone) { phone.userData.dispose(); phone.removeFromParent(); phone = null; }
       ctx && ctx.api('render').remove(root);
-      if (char) { char.mesh.material = char.material; char.dispose(); }
+      if (char) { char.mesh.material = matOf(); char.dispose(); }
       if (onePass) { onePass.dispose(); onePass = null; }
     },
     api,

@@ -7,6 +7,10 @@ import * as AN from '@src/systems/player/animator.js';
 import { actionPose } from '@src/systems/player/action_pose.js';
 import { buildNpc, setNpcFill } from '@src/systems/player/npc/build.js';
 import { createNpcAnim } from '@src/systems/player/npc/anim.js';
+import * as ACT from '@src/systems/player/action_pose.js';
+import { createFoot, stepFoot } from '@src/systems/player/foot.js';
+import { createBody } from '@body';
+const GN = ['brace', 'watch', 'thanks', 'nod', 'shake', 'shrug', 'think', 'count', 'open', 'beckon', 'give', 'take', 'lift', 'work', 'connect'];
 import * as PED from '@src/systems/peds/mesh.js';
 import * as SIM from '@src/systems/peds/sim.js';
 import LOOKS from '@src/../data/story/npc_looks.json';
@@ -46,27 +50,61 @@ const VIEWS = {
   half: [1.32, 1.7, 1.4, 0.35, 30], halfback: [1.32, 1.7, 1.5, Math.PI - 0.4, 30],
   full: [0.92, 4.1, 1.25, 0.45, 28], side: [0.92, 4.1, 1.2, 1.5, 28], fullback: [0.92, 4.1, 1.4, Math.PI - 0.35, 28],
   game: [1.35, 4.2, 2.1, Math.PI - 0.12, 60], hand: [0.86, 0.75, 0.95, 0.9, 30], handR: [0.86, 0.75, 0.95, -0.9, 30], far: [1.1, 9, 2.0, 0.6, 50],
-  wheel: [1.0, 1.5, 1.5, 0.8, 34], drive: [0.8, 2.6, 1.3, 1.0, 34], driveback: [0.9, 2.4, 1.5, Math.PI - 0.5, 34], lap: [0.85, 1.0, 1.35, 0.5, 34],
+  wheel: [1.0, 1.5, 1.5, 0.8, 34], drive: [0.8, 2.6, 1.3, 1.0, 34], driveback: [0.9, 2.4, 1.5, Math.PI - 0.5, 34], front: [0.92, 4.1, 1.25, 0.0, 28], back: [0.92, 4.1, 1.4, Math.PI, 28], halffront: [1.22, 2.3, 1.3, 0.0, 30], halfq: [1.22, 2.3, 1.3, -0.9, 30], wheelfront: [0.9, 1.5, 1.3, 0.0, 40], lap: [0.85, 1.0, 1.35, 0.5, 34],
 };
 
-function makeYosef(c) {
+// קופסה לדוגמה בידיים (גלריית הפעולות)
+function sampleProp(k) {
+  const sz = { carry: [0.42, 0.3, 0.3], carryHeavy: [0.5, 0.36, 0.34], carrySmall: [0.2, 0.05, 0.14], give: [0.2, 0.05, 0.14], fuel: [0.03, 0.12, 0.2], phone: null, work: null }[k];
+  if (!sz) return null;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(...sz), new THREE.MeshStandardMaterial({ color: 0xb08a55, roughness: 0.8 }));
+  m.castShadow = true; m.userData.sz = sz;
+  return m;
+}
+// תסריט: [[שניות, {fwd, side, run, jump, talk, phone, look:[yaw,pitch]}]…] — הסימולציה האמיתית של foot.js ו-body.js עד הזמן t
+function makeYosefSim(c) {
   const ch = buildCharacter(c.opts || {});
-  for (const m of ch.materials) { m.envMap = ENV; }
+  for (const m of ch.materials || [ch.material]) m.envMap = ENV;
+  const g = new THREE.Group(); g.add(ch.mesh);
+  if (!createBody) { const s = AN.createSolver(ch), P = AN.newPose(); AN.idlePose(P, c.t || 1); s.solve(P); return { g, tris: ch.triangles, dispose: () => ch.dispose() }; }
+  const b = createBody(ch), f = createFoot(), S = b.S, dt = 1 / 60;
+  f.x = f.z = f.prev.x = f.prev.z = 2000; f.y = f.prev.y = 0;
+  const env = { ground: () => 0, boxes: () => [], vehicles: () => [], water: () => false };
+  let t = 0, said = null, forced = false;
+  outer: for (const [sec, ctl] of c.script) for (let i = 0; i < Math.round(sec / dt); i++) {
+    if (t >= c.t - 1e-6) break outer;
+    t += dt; stepFoot(f, dt, ctl, env, 0);
+    S.t = t; S.x = f.x; S.z = f.z; S.h = f.heading; S.speed = f.speed; S.run = f.runW; S.turn = f.turn; S.moving = f.moving; S.phase = f.phase; S.grounded = f.grounded; S.vy = f.vy; S.airT = f.airT; S.landK = f.landK;
+    S.talk = !!ctl.talk; S.phone = !!ctl.phone; if (ctl.talk && said !== ctl.talk) { said = ctl.talk; b.say(said, 4); }
+    S.lookOn = !!ctl.look; if (ctl.look) { S.lookY = ctl.look[0]; S.lookP = ctl.look[1]; }
+    if (c.fid && t > 0.5 && !forced) { forced = true; b.fidget.force(c.fid); }
+    if (c.ges && t < 0.03) b.gesture(c.ges, 99);
+    if (c.gest) b.talker.force && t < 0.1 && b.talker.force(c.gest);
+    if (c.act) { S.act = c.act; S.actK = Math.min(1, S.actK + dt * 2.2); }
+    b.run(dt);
+  }
+  g.position.y = f.y; g.rotation.y = -f.heading + (c.keepH ? 0 : f.heading);
+  return { g, tris: ch.triangles, gx: f.x, gz: f.z, gh: f.heading, dispose: () => ch.dispose() };
+}
+function makeYosef(c) {
+  if (c.pose === 'sim') return makeYosefSim(c);
+  const ch = buildCharacter(c.opts || {});
+  for (const m of ch.materials || [ch.material]) { m.envMap = ENV; }
   const s = AN.createSolver(ch);
   const A = AN.newPose(), Bp = AN.newPose(), P = AN.newPose();
   const t = c.t || 1.3;
   AN.idlePose(A, t);
-  const k = c.pose || 'idle';
-  if (k === 'walk') { AN.gaitPose(Bp, c.phase ?? 0.12, 1.6, 0, 0, t); AN.copyPose(P, Bp); }
-  else if (k === 'run') { AN.gaitPose(Bp, c.phase ?? 0.12, 5, 1, 0, t); AN.copyPose(P, Bp); }
-  else if (k === 'drive') AN.sitPose(P, c.steer || 0, t);
-  else { AN.copyPose(P, A); if (k !== 'idle') actionPose(P, k, 1, t); }
-  if (ch.setHand) for (const sd of ['L', 'R']) ch.setHand(sd, k === 'drive' ? 0.85 : k.startsWith('carry') ? 0.5 : c.curl ?? 0.34, k === 'drive' ? 0.6 : 0.32, c.point || 0);
+  const k = c.pose || 'idle', prop = sampleProp(k);
+  if (k === 'walk') { AN.gaitPose(Bp, c.phase ?? 0.12, c.speed || 1.6, 0, 0, t); AN.copyPose(P, Bp); }
+  else if (k === 'run') { AN.gaitPose(Bp, c.phase ?? 0.12, c.speed || 5, c.run ?? 1, 0, t); AN.copyPose(P, Bp); }
+  else if (k === 'drive') AN.sitPose(P, c.steer || 0, t, null, c.wheelA);
+  else { AN.copyPose(P, A); if (k !== 'idle') actionPose(P, k, c.k ?? 1, t, prop ? { hw: prop.userData.sz[0] / 2, h: prop.userData.sz[1], hd: prop.userData.sz[2] / 2 } : null); }
   s.solve(P);
   const g = new THREE.Group(); g.add(ch.mesh);
+  if (prop && ACT.holdAt) { const o = ACT.holdAt(k, c.k ?? 1, { hw: prop.userData.sz[0] / 2, h: prop.userData.sz[1], hd: prop.userData.sz[2] / 2 }, {}); prop.position.set(o.x, o.y + prop.userData.sz[1] / 2, o.z); g.add(prop); }
   if (k === 'drive') {
     const w = new THREE.Mesh(new THREE.TorusGeometry(AN.SEAT.wheelR, 0.014, 10, 40), new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.6 }));
-    w.position.set(0, AN.SEAT.wheelY, AN.SEAT.wheelZ); w.rotation.x = 0.42 ; w.rotation.z = -(c.steer || 0) * 1.15; g.add(w);
+    w.position.set(0, AN.SEAT.wheelY, AN.SEAT.wheelZ); w.rotation.x = AN.SEAT.tilt ? -AN.SEAT.tilt : 0.42; g.add(w);
   }
   return { g, tris: ch.triangles, dispose: () => ch.dispose() };
 }
@@ -75,11 +113,14 @@ function makeNpc(c) {
   const n = buildNpc(look, { lods: [c.lod || 0] });
   const a = createNpcAnim(n, { seed: 7, ...(look.anim || {}) });
   const k = c.pose || 'idle';
-  if (k === 'walk') { a.set('walk'); a.setWalk(1.4); }
+  if (k === 'walk') { a.set('walk'); a.setWalk(c.speed || 1.4); }
+  if (k === 'wave') a.wave(true); if (k === 'point') a.point(true);
+  if (c.sit) { a.setSeat(c.sit === 'car' ? 'car' : 'chair'); a.set('sit'); }
   if (k === 'sit' || k === 'car') { a.setSeat(k === 'car' ? 'car' : 'chair'); a.set('sit'); }
   if (k === 'talk') a.talk(true);
   const steps = Math.round((c.t || 1.6) * 60);
-  for (let i = 0; i < steps; i++) a.update(1 / 60);
+  if (GN.includes(k)) a.gesture(k, 99);
+  for (let i = 0; i < steps; i++) { if (c.gest && a.talker && i === Math.max(0, steps - 80)) a.talker.force(c.gest); a.update(1 / 60); }
   a.apply();
   if (n.setBlink) n.setBlink(c.blink || 0);
   if (c.mouth != null) n.setMouth(c.mouth);
@@ -130,6 +171,10 @@ window.__G = {
       sc.add(o.g);
       const gr = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x8f8d88, roughness: 0.95 }));
       gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; sc.add(gr);
+      if (o.gx !== undefined) { // פסים בעולם (כל חצי מטר) — רואים אם הכף מחליקה
+        const gg = new THREE.Group(), lm = new THREE.MeshBasicMaterial({ color: 0x77756f }); gg.rotation.y = o.gh; sc.add(gg);
+        for (let q = -6; q <= 6; q++) { const a = new THREE.Mesh(new THREE.BoxGeometry(6, 0.004, 0.012), lm); a.position.set(0, 0, q * 0.5 - (o.gz % 0.5)); const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 6), lm); b2.position.set(q * 0.5 - (o.gx % 0.5), 0, 0); gg.add(a, b2); }
+      }
       const V = Array.isArray(c.view) ? c.view : VIEWS[c.view || 'full'];
       const k = c.scale || 1;
       const cam = new THREE.PerspectiveCamera(V[4], w / h, 0.05, 100);
