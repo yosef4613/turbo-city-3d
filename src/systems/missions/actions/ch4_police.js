@@ -316,7 +316,7 @@ const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדי�
 // ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
 const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
 // כבוי: המהלך בתוך המטה האמיתי עוד לא עבר בדיקה מקצה לקצה — השולחן שבחוץ. להפעלה: false (ואם המטה לא נטען — חוזר ל-true)
-let HQ_DEAD = true;
+let HQ_DEAD = false;
 export function roomsOf(E) { if (HQ_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
 const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
@@ -671,7 +671,7 @@ const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id =
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
 // כבוי יחד עם המטה: בבדיקה הדף קרס אחרי המשרד — השיחה בשער. להפעלה: false
-let PORT_DEAD = true;
+let PORT_DEAD = false;
 function portBroken(RM, st, dt) {
   const state = RM.state ? RM.state() : 'out';
   st.load = state === 'entering' || (inPort(RM) && !(RM.R() && RM.R().people.get('yaakov'))) ? (st.load || 0) + dt : 0;
