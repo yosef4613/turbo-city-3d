@@ -7,6 +7,7 @@ import { dist, rel, rand, clamp, ease, groundY, headingOf } from './ch56_kit.js'
 import { mat, textSign, beam, cyl, box, sphere, addFx, removeFx, LOOKS, makePerson } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { logAction } from './real.js';
+import { pointAlong, runLengths } from '../roadnet.js';
 import { coastSigned } from '../../../shared/terrain.js';
 
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
@@ -214,7 +215,8 @@ function rogueWave(k, at, lead) {
         P.array[i * 3 + 1] = SEA_Y + (W ? W(x, z, t) : 0) + e * sh - 0.55 * clamp(1 - e / 0.28, 0, 1);
         // הפסגה לבנה, המדרון שמולנו כהה עם פסים, ומאחור שובל קצף
         const u = base[i * 3] / L, d = e / H, q = clamp(clamp((d - 0.7) * 3.6, 0, 1) * (0.55 + foam[i] * 0.6) + (u > 0 ? 0.14 : 0.05) * d * foam[(i * 7) % N], 0, 1);
-        col[i * 3] = 0.008 + 0.035 * d * d + q * 1.35; col[i * 3 + 1] = 0.014 + 0.15 * d * d + q * 1.5; col[i * 3 + 2] = 0.045 + 0.17 * d * d + q * 1.55;
+        // הצבעים של ים הלילה שמסביב (render/water.js): כחול כהה בבסיס, כחול-אפור על הפנים, וקצף קר למעלה — בלי תפר
+        col[i * 3] = 0.004 + 0.03 * d * d + q * 0.95; col[i * 3 + 1] = 0.014 + 0.075 * d * d + q * 1.15; col[i * 3 + 2] = 0.055 + 0.24 * d * d + q * 1.75;
       }
       P.needsUpdate = true; geo.attributes.color.needsUpdate = true;
     },
@@ -500,9 +502,9 @@ function coolerStage(k) {
         cine = true;
         st.t0 = M.t + 6;
         const road = () => {
-          const path = st.drop && E.routePath ? E.routePath([E.pos(), st.drop]) : null, on = (u) => path && path[Math.floor(path.length * u)];
+          const path = st.drop && E.routePath ? E.routePath([E.pos(), st.drop]) : null, lens = path && runLengths(path), on = (u) => { if (!path || path.length < 2) return null; const q = pointAlong(path, lens[lens.length - 1] * u); return [q.x, q.z]; };
           windLeaves(k);
-          const t1 = on(0.45);
+          const t1 = on(0.5);
           if (t1) k.after(0.5, () => fallenTree(k, t1));
           alongRoad(k, [
             { at: 0.03, msg: ['nahum', 'אני על הרציף, מחזיק את "הדולפין" בחבל. הרוח כבר לקחה לי כובע אחד.'] },
@@ -536,7 +538,7 @@ function coolerStage(k) {
       const pr = prop(), vid = boatVid(), o = vid && V.object3d(vid);
       if (!pr || !o || !k.get('nahum')) { beat.done = true; return true; }
       const a = pr.group.position.clone(), b = new THREE.Vector3(), y = DECK.y;
-      k.lock(true); k.cinema(true);
+      k.lock(true); k.cinema(true); k.lightYosef(); k.warmFaces();
       k.look('nahum', { x: DECK.x, z: DECK.z });
       k.cam({ x: 884.6, y: y + 2.2, z: 1232.8, lx: 878.4, ly: y + 0.35, lz: 1228.4, fov: 50, sec: 9, hold: true });
       let bc = null;
@@ -575,17 +577,17 @@ function rocks(k) {
   const r = rand(909), parts = [], V = k.V;
   for (const [x, z, R0] of ROCKS) for (let i = 0; i < 4; i++) {
     const a = r() * 6.28, d = i ? R0 * 0.55 : 0, q = (i ? 0.45 + r() * 0.3 : 0.8) * R0, g = new THREE.IcosahedronGeometry(q, 1), P = g.attributes.position;
-    for (let j = 0; j < P.count; j++) { const s = 0.86 + 0.28 * Math.abs(Math.sin(P.getX(j) * 1.7 + P.getZ(j) * 2.3 + P.getY(j))); P.setXYZ(j, P.getX(j) * s, P.getY(j) * s * 0.62, P.getZ(j) * s); }
+    for (let j = 0; j < P.count; j++) { const s = 0.86 + 0.28 * Math.abs(Math.sin(P.getX(j) * 1.7 + P.getZ(j) * 2.3 + P.getY(j))); P.setXYZ(j, P.getX(j) * s, P.getY(j) * s * 0.85, P.getZ(j) * s); }
     g.translate(x + Math.cos(a) * d, SEA_Y - 0.2, z + Math.sin(a) * d);
     parts.push(g.index ? g.toNonIndexed() : g);
   }
   const geo = mergeGeometries(parts, false); geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#4d5356', roughness: 0.9, emissive: '#1b2226', emissiveIntensity: 0.8, flatShading: true }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#4d5356', roughness: 0.9, emissive: '#2c3438', emissiveIntensity: 1, flatShading: true }));
   mesh.userData.free = true; k.add(mesh);
   // קצף סביב כל סלע, ופנס אזהרה אדום על שלושה מהם
-  const fm = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#b9cdd2', transparent: true, opacity: 0.5, depthWrite: false }), fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
+  const fm = new THREE.MeshBasicMaterial({ map: glowTex(), color: '#b9cdd2', transparent: true, opacity: 0.8, depthWrite: false }), fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
   const foam = new THREE.InstancedMesh(fg, fm, ROCKS.length); foam.frustumCulled = false; foam.userData.own = [fm, fg]; foam.renderOrder = 2; k.add(foam);
-  const lamps = [0, 2, 5].map((i) => { const [x, z, R0] = ROCKS[i], h = halo('#ff4a35', 7, 1), b = sphere(0.22, mat('#ff6a55', { e: '#ff2a18', ei: 2 })); h.position.set(x, R0 * 0.6 + 1.1, z); b.position.copy(h.position); k.add(h); k.add(b); return h; });
+  const lamps = [0, 2, 5].map((i) => { const [x, z, R0] = ROCKS[i], h = halo('#ff4a35', 7, 1), b = sphere(0.22, mat('#ff6a55', { e: '#ff2a18', ei: 2 })); h.position.set(x, R0 * 0.75 + 1.2, z); b.position.copy(h.position); k.add(h); k.add(b); return h; });
   const m4 = new THREE.Matrix4(), W = waveFn(k.E);
   k.onFrame((dt, t) => {
     ROCKS.forEach(([x, z, R0], i) => { const s = R0 * (3.3 + 0.35 * Math.sin(t * 0.9 + i)); m4.makeScale(s, 1, s); m4.setPosition(x, SEA_Y + 0.12 + (W ? W(x, z, k.E.clock()) : 0), z); foam.setMatrixAt(i, m4); });
@@ -664,7 +666,7 @@ function seaStage(k) {
     // מצופים עם אור: היציאה מהמרינה, ואמצע הדרך
     const red = mat('#d43a24', { r: 0.5, e: '#5a1208', ei: 0.6 }), buoys = [EXIT, ...GATES].map((b, i) => {
       const g = new THREE.Group(), body = cyl(0.75, 0.9, red), neck = cyl(0.12, 1.7, mat('#e8e4d8', { r: 0.6 })), top = sphere(0.16, mat('#fff3c4', { e: '#ffe08a', ei: 2 })), h = halo(i ? '#ffd27a' : '#8dffb0', i ? 11 : 7, 0.9);
-      body.position.y = 0.1; neck.position.y = 1.3; top.position.y = 2.2; h.position.y = 2.2; g.add(body, neck, top, h); g.position.set(b.x + (i ? 13 : 7), 0, b.z + (i ? 0 : -9)); // שער: עוברים ממערב למצוף k.add(g); return { g, h, i };
+      body.position.y = 0.1; neck.position.y = 1.3; top.position.y = 2.2; h.position.y = 2.2; g.add(body, neck, top, h); g.position.set(b.x + (i ? 13 : 7), 0, b.z + (i ? 0 : -9)); /* השער: עוברים ממערב למצוף */ k.add(g); return { g, h, i };
     });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     k.onFrame((dt, t) => {
@@ -801,7 +803,7 @@ function clinicStage(k) {
   function meet() {
     st.phase = 'door';
     k.dirty();
-    k.lock(true);
+    k.lock(true); k.lightYosef(); k.warmFaces();
     const me = cl.at(-2.55, -5.0), out = cl.at(-2.6, -3.35), h = CLINIC.h, y = groundY(E, me.x, me.z);
     const w = cl.at(0.4, -8.4), l = cl.at(-2.5, -3.7);
     const wide = { x: w.x, y: y + 1.7, z: w.z, lx: l.x, ly: y + 1.2, lz: l.z, fov: 44 };
