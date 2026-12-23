@@ -23,12 +23,12 @@ export { SIDE };
 
 // סגנונות מוכנים: רצפה, קיר, פס תחתון, תקרה
 export const STYLE = {
-  clinic: { floor: m('vinyl', '#b4c9c5'), wall: m('plaster', '#f3efe4'), dado: m('plaster', '#8fc0bd'), dadoH: 1.05, rail: m('veneer', '#b98a58'), base: m('flat', '#5e8583'), ceil: m('panel', '#f4f5f2') },
+  clinic: { floor: m('vinyl', '#a5bdb8'), wall: m('plaster', '#f3efe4'), dado: m('plaster', '#8fc0bd'), dadoH: 1.05, rail: m('veneer', '#b98a58'), base: m('flat', '#5e8583'), ceil: m('panel', '#f4f5f2') },
   office: { floor: m('carpet', '#66788a'), wall: m('plaster', '#ece7db'), base: m('veneer', '#6b4a30'), ceil: m('panel', '#f4f2ec') },
   lobby: { floor: m('marble', '#e9e2d4'), wall: m('plaster', '#f3ecdd'), dado: m('veneer', '#a9774a'), dadoH: 1.1, base: m('veneer', '#6d4527'), ceil: m('plaster', '#fbf8f0') },
   police: { floor: m('terrazzo', '#c9ced4'), wall: m('plaster', '#e9edf1'), dado: m('plaster', '#2f5588'), dadoH: 1.15, base: m('flat', '#1b2f4a'), ceil: m('panel', '#eef1f4') },
   garage: { floor: m('epoxy', '#9aa1a6'), wall: m('brick', '#d8cdbd'), base: m('concrete', '#5b6066'), ceil: m('concrete', '#c8c9c6') },
-  tech: { floor: m('carpet', '#2e3947'), wall: m('plaster', '#43536a'), base: m('flat', '#1b232e'), ceil: m('panel', '#59646f') },
+  tech: { floor: m('carpet', '#4a5a70'), wall: m('plaster', '#6f829c'), base: m('flat', '#1b232e'), ceil: m('panel', '#8b96a3') },
   wood: { floor: m('wood', '#a87546'), wall: m('plaster', '#f0e6d2'), dado: m('slats', '#8a5a33'), dadoH: 1.2, base: m('veneer', '#5a3820'), ceil: m('plaster', '#f7f2e6') },
   tiled: { floor: m('tile', '#b9c2c4'), wall: m('tile', '#f4f6f4'), base: m('tile', '#7d8f96'), ceil: m('plaster', '#f7f8f6') },
   museum: { floor: m('herring', '#a97c4e'), wall: m('plaster', '#e7e1d6'), base: m('flat', '#3a332b'), ceil: m('plaster', '#d9d4c9') },
@@ -144,7 +144,7 @@ function shell(R, S, G, glass, col) {
   // המנורות
   for (const l of R.lampList) {
     if (l.hide || !R.ceil) continue;
-    const y = num(l.y, h), mt = m('flat', l.color || '#fff4dd', { glow: 1 });
+    const y = num(l.y, h), mt = m('flat', l.color || '#fff4dd', { glow: 1, kind: KIND.lamp });
     if (l.round) { G.cyl(l.x, y - 0.035, l.z, l.w / 2, l.w / 2, 0.035, mt, 10, { bottom: true, noTop: true }); }
     else { G.box(l.x, y - 0.05, l.z, l.w + 0.06, 0.05, l.d + 0.06, m('flat', '#c9ccce'), { noTop: true, ao: 0.9 }); G.flat(l.x - l.w / 2, l.z - l.d / 2, l.x + l.w / 2, l.z + l.d / 2, y - 0.052, mt, false); }
     if (y < h - 0.1) { const c = m('metal', '#3a3f44'); G.rod([l.x - (l.w > l.d ? l.w * 0.35 : 0), y, l.z - (l.d > l.w ? l.d * 0.35 : 0)], [l.x - (l.w > l.d ? l.w * 0.35 : 0), h, l.z - (l.d > l.w ? l.d * 0.35 : 0)], 0.008, c, 4); if (l.w !== l.d) G.rod([l.x + (l.w > l.d ? l.w * 0.35 : 0), y, l.z + (l.d > l.w ? l.d * 0.35 : 0)], [l.x + (l.w > l.d ? l.w * 0.35 : 0), h, l.z + (l.d > l.w ? l.d * 0.35 : 0)], 0.008, c, 4); }
