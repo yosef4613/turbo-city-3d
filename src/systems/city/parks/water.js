@@ -100,6 +100,7 @@ export function createWater(plan, env) {
     for (let i = 0; i < 16; i++) {
       const k = 0.62 + rnd() * 0.24, [x, z] = pt((((i >> 2) * 9 + Math.floor(rnd() * 4)) + pi * 3) % n, k);
       if (l.bridge && Math.abs(z - l.bridge.az) < 2.2) continue;
+      if (l.fish && l.fish.piers.some((p) => Math.abs((x - l.x) * -p.dz + (z - l.z) * p.dx) < 2.6)) continue; // לא מתחת למזחי הדיג
       const r = 0.28 + rnd() * 0.24, a0 = rnd() * TAU, gr = rnd() < 0.5 ? [0.10, 0.30, 0.06] : [0.17, 0.38, 0.09], y = wy + 0.03;
       for (let q = 0; q < 7; q++) { const t0 = a0 + (q / 7.6) * TAU, t1 = a0 + ((q + 1) / 7.6) * TAU; v(x, y, z, gr, O4, 3); v(x + Math.cos(t1) * r, y, z + Math.sin(t1) * r, gr, O4, 3); v(x + Math.cos(t0) * r, y, z + Math.sin(t0) * r, gr, O4, 3); }
       if (i % 3 === 0) for (let q = 0; q < 6; q++) { const t0 = (q / 6) * TAU, c = q % 2 ? [0.9, 0.35, 0.55] : [0.95, 0.75, 0.85]; v(x, y + 0.02, z, c, O4, 3); v(x + Math.cos(t0 - 0.35) * 0.1, y + 0.1, z + Math.sin(t0 - 0.35) * 0.1, c, O4, 3); v(x + Math.cos(t0) * 0.17, y + 0.16, z + Math.sin(t0) * 0.17, c, O4, 3); }
@@ -109,7 +110,7 @@ export function createWater(plan, env) {
     for (let i = 0; i < nD; i++) {
       const wh = i % 5 !== 3, body = wh ? [0.92, 0.91, 0.86] : [0.30, 0.20, 0.12], head = wh ? body : [0.03, 0.22, 0.10], beak = [0.95, 0.42, 0.04], s = i === 4 ? 0.7 : 1;
       // בפארק העיר הגשר חוצה את האגם — כל ברווז נשאר בצד שלו
-      const sideZ = l.bridge ? (i % 2 ? 1 : -1) * l.rz * 0.52 : 0, rr = l.bridge ? 2.4 + i * 0.75 : minR * (0.22 + 0.09 * i), a = [l.x, l.z + sideZ, rr, (i * 0.37 + pi * 0.13) % 1];
+      const sideZ = l.bridge ? (i % 2 ? 1 : -1) * l.rz * 0.52 : 0, rr = l.bridge ? 2.4 + i * 0.75 : minR * (l.fish ? 0.12 + 0.045 * i : 0.22 + 0.09 * i), a = [l.x, l.z + sideZ, rr, (i * 0.37 + pi * 0.13) % 1];
       const S = (x, y, z) => [x * s, y * s, z * s], ring = [[-0.34, 0.24, 0.02], [-0.2, 0.13, 0.15], [0.05, 0.1, 0.19], [0.26, 0.13, 0.1]];
       const T = (p, q, r, c) => { for (const e of [p, q, r]) v(e[0], wy + e[1], e[2], c, a, 2); };
       for (let k = 0; k + 1 < ring.length; k++) { const [x0, h0, w0] = ring[k], [x1, h1, w1] = ring[k + 1], u0 = h0 + 0.09, u1 = h1 + 0.13;

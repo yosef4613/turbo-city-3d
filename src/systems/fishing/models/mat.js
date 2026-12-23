@@ -102,13 +102,13 @@ export function fishMaterial() {
             float e = f.x - ( 1.0 - 1.6 * f.y * f.y ) * 0.92; if ( e > 0.0 ) id.x += 1.0;
             fRnd = fH( id + 3.7 ); fScale = k;
             float edge = smoothstep( 0.0, 0.22, abs( e ) );
-            diffuseColor.rgb *= mix( 1.0, ( 0.72 + 0.28 * edge ) * ( 0.9 + 0.2 * fRnd ), k );
+            diffuseColor.rgb *= mix( 1.0, ( 0.76 + 0.24 * edge ) * ( 0.93 + 0.14 * fRnd ), k );
           }
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( vSf.x - 0.12 * fSilver + ( fRnd - 0.5 ) * 0.22 * fScale, 0.04, 1.0 );')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp( vSf.y + 0.62 * fSilver, 0.0, 1.0 );')
       .replace('#include <normal_fragment_maps>', /* glsl */`
-        if ( fScale > 0.0 ) normal = normalize( normal + ( vec3( fRnd, fract( fRnd * 7.31 ), fract( fRnd * 17.7 ) ) - 0.5 ) * 0.30 * fScale );
+        if ( fScale > 0.0 ) normal = normalize( normal + ( vec3( fRnd, fract( fRnd * 7.31 ), fract( fRnd * 17.7 ) ) - 0.5 ) * 0.2 * fScale );
         if ( fSilver > 0.02 ) {
           float nv = saturate( dot( normal, normalize( vViewPosition ) ) );
           vec3 ir = 0.5 + 0.5 * cos( 6.2832 * ( nv * 1.25 + vec3( 0.0, 0.33, 0.62 ) + 0.25 * fRnd ) );

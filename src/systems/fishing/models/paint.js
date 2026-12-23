@@ -26,10 +26,11 @@ export function atlasTexture() {
   return tex;
 }
 function* paintCell(k) {
-  const sp = SPECIES[IDS[k]], [x0, y0] = cellOf(k), out = [0, 0, 0, 0];
+  const sp = SPECIES[IDS[k]], [x0, y0] = cellOf(k), out = [0, 0, 0, 0], f2 = [0, 0, 0, 0];
   const put = (x, y) => { const o = (y * AW + x) * 4; for (let q = 0; q < 4; q++) data[o + q] = out[q] <= 0 ? 0 : out[q] >= 1 ? 255 : Math.round(out[q] * 255); };
   for (let y = 0; y < CH; y++) {
-    if (y < FIN_Y) { const v = Math.min(1, Math.max(0, (y - 1) / (BODY_H - 3))); for (let x = 0; x < CW; x++) { sp.paint(Math.min(1, Math.max(0, (x - 1) / (CW - 3))), v, out, sp); put(x0 + x, y0 + y); } }
+    if (y < FIN_Y) { const v = Math.min(1, Math.max(0, (y - 1) / (BODY_H - 3))); for (let x = 0; x < CW; x++) { const u = Math.min(1, Math.max(0, (x - 1) / (CW - 3))); sp.paint(u, v, out, sp); if (u > 0.93 && sp.tail) { // העור נמוג אל בסיס הזנב
+          const t = (u - 0.93) / 0.07, k2 = t * t * (3 - 2 * t); f2[3] = 0; sp.fin(1, 0.5 + (v - 0.5) * 0.9, 0.02, f2, sp); for (let q = 0; q < 4; q++) out[q] += (f2[q] - out[q]) * k2; } put(x0 + x, y0 + y); } }
     else {
       const v = Math.min(1, Math.max(0, (y - FIN_Y - 1) / (FIN_H - 3)));
       for (let x = 0; x < CW; x++) { const b = x < 256 ? 0 : x < 384 ? 1 : 2, w = b ? 128 : 256, u = Math.min(1, Math.max(0, (x - [0, 256, 384][b] - 1) / (w - 3))); out[3] = 0; sp.fin(b, u, v, out, sp); put(x0 + x, y0 + y); }

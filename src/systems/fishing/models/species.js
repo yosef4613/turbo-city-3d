@@ -28,8 +28,8 @@ function shade(o, v, u, belly, side, back, { a = 0.2, b = 0.42, c = 0.6, d = 0.8
 }
 // מכסה הזימים, קו הפה, נחיר, וכהות ליד העין
 function face(o, u, v, S, { gill = 0.55, mouth = 0.62, mv = 0.42, mu = 0.1, lip = null, slope = -0.3 } = {}) {
-  const H = S.head, dv = (v - 0.46) / 0.5, gu = H - 0.16 * H * dv * dv * 1.6 + 0.0, d = (u - gu) / 0.0065;
-  if (v < 0.86 && v > 0.04) { const g = Math.exp(-d * d) * gill * ss(0.86, 0.7, v); to(o, DARK, g); if (d > 0 && d < 6) for (let q = 0; q < 3; q++) o[q] *= 1 - 0.22 * (1 - d / 6) * gill; if (d < 0 && d > -5) { for (let q = 0; q < 3; q++) o[q] *= 1 + 0.1 * (1 + d / 5); } }
+  const H = S.head, dv = (v - 0.46) / 0.5, gu = H - 0.16 * H * dv * dv * 1.6 - 0.05 * H * ss(0.3, 0.05, v), d = (u - gu) / 0.0045;
+  if (v < 0.86 && v > 0.04) { const g = Math.exp(-d * d) * gill * 0.62 * ss(0.86, 0.68, v) * (0.35 + 0.65 * ss(0.05, 0.4, v)); to(o, DARK, g); if (d > 0 && d < 9) for (let q = 0; q < 3; q++) o[q] *= 1 - 0.3 * (1 - d / 9) * gill; if (d < 0 && d > -5) { for (let q = 0; q < 3; q++) o[q] *= 1 + 0.1 * (1 + d / 5); } }
   // קו עדין של עצם הלחי
   const gu2 = gu - H * 0.2, d2 = (u - gu2) / 0.004; if (v > 0.12 && v < 0.6) to(o, DARK, Math.exp(-d2 * d2) * 0.16 * gill);
   // הפה: קו מהחרטום אחורה ומעט למטה
@@ -42,10 +42,10 @@ function face(o, u, v, S, { gill = 0.55, mouth = 0.62, mv = 0.42, mu = 0.1, lip 
 // קו הצד
 function lateral(o, u, v, S, y = (t) => 0.62 - 0.1 * t, k = 0.3) { if (u < S.head) return; const d = (v - y((u - S.head) / (1 - S.head))) / 0.011; to(o, DARK, Math.exp(-d * d) * k * (0.65 + 0.35 * Math.sin(u * 420))); }
 // סנפיר עם קרניים: צבע בסיס → קצה; n — מספר הקרניים; edge — שפה
-function rays(o, u, v, base, tip, n, { k = 0.32, edge = null, ew = 0.12, spine = false } = {}) {
+function rays(o, u, v, base, tip, n, { k = 0.3, edge = null, ew = 0.12, spine = false } = {}) {
   set(o, base); to(o, tip, ss(0.05, 1, v));
   const f = u * n, r = Math.abs((f % 1) - 0.5) * 2, w = spine ? 0.82 : 0.62 + 0.25 * v; // הקרן בהירה, הקרום ביניהן כהה ושקוף
-  const c = ss(w - 0.35, w + 0.05, r); for (let q = 0; q < 3; q++) o[q] *= 1 - k * (1 - c) * (0.5 + 0.5 * v);
+  const c = ss(w - 0.35, w + 0.05, r); for (let q = 0; q < 3; q++) o[q] *= 1 - k * 0.8 * (1 - c) * (0.4 + 0.5 * v);
   if (!spine && v > 0.35 && c > 0.4) { const s = Math.sin(v * 70); for (let q = 0; q < 3; q++) o[q] *= 1 - 0.07 * s * c; }
   if (edge) to(o, edge, ss(1 - ew, 1 - ew * 0.3, v));
 }
@@ -176,7 +176,7 @@ export const SPECIES = {
     wid: [[0, 0.008], [0.04, 0.026], [0.12, 0.046], [0.26, 0.062], [0.43, 0.066], [0.6, 0.055], [0.78, 0.031], [0.92, 0.016], [1, 0.012]],
     fins: [{ top: 1, a: 0.32, b: 0.46, h: [0.05, 0.085, 0.07, 0.045, 0.02, 0.004], rake: 0.55, spiny: 1 }, { top: 1, a: 0.63, b: 0.74, h: [0.03, 0.055, 0.032, 0.016], rake: 0.8 }, { a: 0.65, b: 0.76, h: [0.03, 0.052, 0.03, 0.015], rake: 0.8 }],
     finlets: [5, 0.79, 0.97, 0.018], tail: { kind: 'fork', len: 0.135, span: 0.215, fork: 0.72 }, pec: { u: 0.245, y: 0.1, len: 0.085, w: 0.035 }, pel: { u: 0.33, len: 0.06, w: 0.03 },
-    pal: C('#F6F6F0', '#D3DBD6', '#1E7E86', '#5C6A66', '#4A5956'),
+    pal: C('#F4F4EC', '#CFD8D3', '#1C5E66', '#5C6A66', '#4A5956'),
     paint(u, v, o, S) {
       const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.1, b: 0.3, c: 0.54, d: 0.64, s: 0.95, wob: 0.015 }); o[3] = Math.max(o[3], 0.35);
       to(o, hx('#D8C77A'), 0.22 * Math.exp(-(((v - 0.48) / 0.07) ** 2)));
