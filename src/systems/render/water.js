@@ -1124,6 +1124,21 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     reflDebug: () => cands.map((e) => ({ name: e.o.name || e.o.type, near: Math.round(Math.hypot(e.cx - F.x, e.cz - F.z) - e.r), r: Math.round(e.r), top: Math.round(e.top), pass: e.pass })),
     // גובה גל־העל ב-(x, z) מעל המפלס הרגוע (מ') בזמן t — אותה נוסחה ואותה דעיכה לפי עומק כמו בשיידר הקודקודים.
     // בלי הקצאות. לא כולל את הגלים הקטנים (הם לפי הזמן של render) ואת דעיכת ההזזה הרחק מהמצלמה
+    // גובה פני המים המצוירים מעל המפלס, עם הגלים הקטנים (אותה נוסחה כמו ב-VERT; r5-fish-core: המצוף, החוט והדג יושבים על המים
+    // שרואים). depth — עומק המים במ'. קרוב למצלמה בלבד, בים פתוח מהחוף. הגל מזיז גם לצד — שני סיבובי תיקון
+    surfaceAt(x, z, depth, t) {
+      const W = uniforms.uWaves.value, T = uniforms.uTime.value, q = Math.min(1, Math.max(0, (depth - 0.5) / 6.5)), amp = uniforms.uWaveGain.value * (0.4 + 0.6 * q * q * (3 - 2 * q));
+      let y = 0, dx = 0, dz = 0;
+      for (let it = 0; it < 3; it++) {
+        const px = x - dx, pz = z - dz; y = dx = dz = 0;
+        for (let i = 0; i < 4; i++) {
+          const w = W[i], l = Math.hypot(w.x, w.y), ux = w.x / l, uz = w.y / l, k = 6.28318 / w.w, A = w.z * amp, Q = A > 1e-4 ? Math.min(1, 0.16 / (k * A)) : 0;
+          const f = k * (ux * px + uz * pz - Math.sqrt(9.81 / k) * T), c = Math.cos(f);
+          dx += Q * A * ux * c; dz += Q * A * uz * c; y += A * Math.sin(f);
+        }
+      }
+      return y + this.waveAt(x, z, t);
+    },
     waveAt(x, z, t) {
       const A = uniforms.uSwell.value;
       if (!(A > 0.001)) return 0;
