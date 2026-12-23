@@ -48,11 +48,14 @@ try {
       if (!M.start(id, { force: true, from: i, cut: true })) return { why: 'start' };
       T.step(60);
       out.free = free(i);
+      // כמו שחקן: ברכב / בסירה שהשלב דורש, או ברגל
+      for (let k = 0; k < 4; k++) { const a = M.active(); if (!a || a.index !== i || !a.need) break; if (a.need === 'foot') { P.exit(); T.step(50); continue; } const v = a.needVid && V.get(a.needVid); if (!v) { T.step(30); continue; } if (P.vehicle()) { P.exit(); T.step(50); } P.teleport(v.x + 1.4, v.z, v.heading); T.step(2); P.enter(a.needVid); T.step(60); }
+      if (out.free === 'free') out.free = free(i);
       out.a = see();
       if (!out.a || out.free === 'moved' || out.free === 'over') { out.skip = out.free; return out; }
       const once = async (how) => {
         let r = M.trigger('restart', how);
-        for (let k = 0; !r && k < 90 && M.active() && M.active().index === i; k++) { if (M._scenes && M._scenes.active()) M._scenes.skipAll(); T.step(20); r = M.trigger('restart', how); } // עוד מדברים
+        for (let k = 0; !r && k < 90 && M.active() && M.active().index === i; k++) { if (M._scenes && M._scenes.active()) M._scenes.skipAll(); T.step(20); if (!M.active() || M.active().index !== i) break; r = M.trigger('restart', how); } // עוד מדברים
         const at = see();
         T.step(60); await rest(); T.step(1);
         const t0 = T.state().t, f = free(i), b = see(), ev = f === 'moved' || f === 'over' ? T.events(300).filter((e) => /^(mission:(failed|completed|repair|step)|vehicle:destroyed)$/.test(e.type)).slice(-5).map((e) => e.type + ' ' + (e.payload.code || e.payload.action || e.payload.stepId || e.payload.id || '')).concat(['לפני: ' + (out.last || {}).obj, 'אחרי האתחול: ' + (at || {}).obj, Math.round(T.state().t - t0) + ' שנ׳']) : null;

@@ -1003,6 +1003,12 @@ export function createGuard(host) {
   function checkNpcs(M, step) {
     const N = npc();
     if (!N) return;
+    if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
+      const S = host.scenes.state();
+      if (S && M && M.step && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
+      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, low: false, set: false });
+      return;
+    }
     // בין המשימות, ובשלב של פרק (או עם תוספת / במה) — מי שהעמיד את הדמויות מנהל אותן
     if (!M || !M.step || !plain(M.step)) { walkers.clear(); return; }
     // דמות שהשלב צריך ואיננה
@@ -1012,12 +1018,6 @@ export function createGuard(host) {
       if (s.type === 'install' && st.helpUp && st.helpers && st.helpers.some((id) => !N.get(id))) { st.helpUp = false; st.helperLook = false; record('npc-missing', 'respawn-npc'); }
       if (s.type === 'deliver' && st.npcUp && s.prop && s.prop.handTo && (st.phase === 'unload' || st.phase === 'place') && !N.get(s.prop.handTo) && !count.receiver && !stage()) { count.receiver = 1; st.spotBase = null; if (receiver(M, s, st)) record('npc-missing', 'respawn-npc'); }
       if (s.type === 'deliver' && st.rd && st.rd.ids && (st.rd.phase === 'wait' || st.rd.phase === 'board') && st.phase === 'pickup' && st.rd.ids.some((q) => !st.rd.N.get(q.id))) { fix('npc-missing', null); return; }
-    }
-    if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
-      const S = host.scenes.state();
-      if (S && M && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
-      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, low: false, set: false });
-      return;
     }
     goneIn = '';
     const conv = host.conv(), talkId = conv && conv.handle ? conv.handle.id : null;
