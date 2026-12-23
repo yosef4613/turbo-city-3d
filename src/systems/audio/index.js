@@ -189,7 +189,7 @@ export default function create() {
     if (!A) return;
     const t = A.ac.currentTime, paused = mode === 'pause' || mode === 'menu', cut = mode === 'cutscene';
     subLevels();
-    A.pauseG.gain.setTargetAtTime(paused ? 0.35 : 1, t, 0.2);
+    A.pauseG.gain.setTargetAtTime(mode === 'pause' && muffled() ? 0 : paused ? 0.35 : 1, t, 0.2);   // באוזניות — הפסקה עוצרת
   }
   /* דיבור → המוזיקה, העיר והמנוע יורדים; במבזק (flashOn) — לכל אורך המבזק */
   function duck(on) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // אוזניות (מכונה 92): הרדיו גם ברגל. מקלדת אמיתית (?test&run&keys) — כמו שחקן, ושעוני הנגנים עצמם מוכיחים שאין קטיעה.
-//   node tests/audio/headphones.mjs [--no-build] [--part live|places|pod]     (TC3D_DIST=<dir> — הבנייה; בלי --part — שלושתם במקביל)
-// live:   E החוצה מהרכב → שקט; P → רדיו → "שמע באוזניות" → נשמע בהליכה (dB); R ברגל; כניסה ויציאה מרכב בלי קטיעה (שידור חי + יוטיוב,
+//   node tests/audio/headphones.mjs [--no-build] [--part live|talk|places|pod]     (TC3D_DIST=<dir> — הבנייה; בלי --part — כולם, שניים במקביל)
+// live, talk: E החוצה מהרכב → שקט; P → רדיו → "שמע באוזניות" → נשמע בהליכה (dB); R ברגל; כניסה ויציאה מרכב בלי קטיעה (שידור חי + יוטיוב,
 //         לפי השעון שלהם: לא חוזר, לא עומד, לא נטען מחדש); דיבור ושיחה מנמיכים; כיבוי; בלי אוזניות — R לא עושה כלום ובחירת תחנה מדליקה.
 // places: בתוך הקניון (חנות) וברכבל; הדגם על הראש (בלי קריאת ציור ובלי שיידר נוספים); שמירה וטעינה, ושמירה ישנה — כבוי.
 // pod:    "קול טורבו" (פודקאסט מוקלט, ‎&kt‎): ממשיך מאותה נקודה ברכב↔רגל, לפי המיקום בפודקאסט.
@@ -19,11 +19,13 @@ if (!PART) {
     const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn', '--outDir', DIST, '--emptyOutDir'], { cwd: ROOT, stdio: 'inherit' });
     if (b.status) { console.error('הבנייה נכשלה'); process.exit(1); }
   }
-  const codes = await Promise.all(['live', 'places', 'pod'].map((p) => new Promise((r) => {
+  const run = (p) => new Promise((r) => {
     let out = ''; const k = spawn(process.execPath, [ME, '--part', p], { env: { ...process.env, TC3D_DIST: DIST } });
     k.stdout.on('data', (d) => { out += d; }); k.stderr.on('data', (d) => { out += d; });
     k.on('close', (c) => { console.log(`--- ${p}\n${out.trimEnd()}`); r(c); });
-  })));
+  });
+  const line = async (ps) => { const c = []; for (const p of ps) c.push(await run(p)); return c; };
+  const codes = (await Promise.all([line(['live', 'pod']), line(['talk', 'places'])])).flat();
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 
@@ -42,22 +44,29 @@ const open = async (q) => {
 const key = async (code, ms = 260) => { await page.keyboard.down(code); await wait(ms); await page.keyboard.up(code); await wait(160); };
 const info = () => ev(() => { const T = window.__TC3D, A = T.api('audio'), r = document.querySelector('.tcui .radio'); return { mode: T.api('player').mode(), by: A.listening(), head: A.headphones(), st: A.station(), plate: !r.classList.contains('off'), badge: r.classList.contains('head') }; });
 const peak = async (k, ms) => { let m = -200; for (const t = Date.now(); Date.now() - t < ms;) { m = Math.max(m, await ev((k) => window.__TC3D.state().audio.level[k], k)); await wait(70); } return m; };
-/* הטלפון, בחיצים בלבד, עד הכפתור id */
-const goTo = async (id, keyc = 'ArrowDown', n = 40) => {
-  for (let i = 0; i < n; i++) { if (await ev((id) => { const f = document.querySelector('.tcui .phone-wrap .pbody .focus'); return !!f && f.dataset.id === id; }, id)) return true; await key(keyc, 60); }
+/* הטלפון, בחיצים בלבד, עד הכפתור id: כל שורה — עד הקצה לשני הצדדים, ואז שורה למטה */
+const focus = () => ev(() => { const f = document.querySelector('.tcui .phone-wrap .pbody .focus'); return f ? f.dataset.id || f.textContent : null; });
+const goTo = async (id) => {
+  let f = await focus();
+  for (let row = 0; row < 12; row++) {
+    for (const c of ['ArrowLeft', 'ArrowRight']) for (let i = 0; i < 5; i++) { if (f === id) return true; await key(c, 40); const g = await focus(); if (g === f) break; f = g; }
+    if (f === id) return true;
+    await key('ArrowDown', 40); f = await focus();
+  }
   return false;
 };
 const radioApp = async () => {
   await key('KeyP'); await until(() => window.__TC3D.state().ui.open === 'phone');
-  // הסמל של הרדיו בלוח הבית — חיצים שמאלה עוברים על כל הלוח
-  for (let i = 0; i < 14; i++) { if (await ev(() => /רדיו/.test((document.querySelector('.tcui .phone-wrap .pbody .focus') || {}).textContent || ''))) break; await key('ArrowLeft', 60); }
+  // הסמל של הרדיו בלוח הבית — שורה שנייה: למטה, ואז שמאלה
+  await key('ArrowDown', 60);
+  for (let i = 0; i < 4; i++) { if (await ev(() => /רדיו/.test((document.querySelector('.tcui .phone-wrap .pbody .focus') || {}).textContent || ''))) break; await key('ArrowLeft', 60); }
   await key('Enter', 80); return until(() => window.__TC3D.state().ui.phoneApp === 'radio', null, 5000);
 };
 /* שעון הנגן, כל 40 מ"ש — והבדיקה: רציף (לא חוזר ולא עומד), באותו קצב כמו השעון האמיתי, ובאותה טעינה */
 const rec = (kind) => ev((kind) => {
   const T = window.__TC3D, sys = () => T.state().audio; window.__rec = [];
   const read = { stream: () => { const s = sys().stream; return [s.time, s.plays, s.audible && !s.paused]; }, yt: () => { const c = sys().choir || {}; return [0, c.id + '/' + c.played, !!c.playing && c.driving]; },
-    pod: () => { const k = sys().kt, p = k.pos || {}; return [(+p.i || 0) * 1000 + (+p.t || 0), k.cur ? k.cur.id : null, k.phase !== 'idle' && !k.muted]; } }[kind];
+    pod: () => { const k = sys().kt, p = k.pos || {}; return [(+p.i || 0) * 1000 + (+p.t || 0), k.cur ? k.cur.id : null, k.phase !== 'idle']; } }[kind];
   clearInterval(window.__recT); window.__recT = setInterval(() => { const r = read(); window.__rec.push([performance.now() / 1000, ...r]); }, 40);
 }, kind);
 const got = async (kind) => {
@@ -76,11 +85,13 @@ const exitCar = async () => { await key('KeyE'); return until(() => window.__TC3
 const enterCar = async () => { await key('KeyE'); return until(() => window.__TC3D.state().player.state === 'drive', null, 25000); };
 
 try {
-  if (PART === 'live') {
+  if (PART === 'live' || PART === 'talk') {
+   const talk = PART === 'talk';
     await open('?test&run&keys&nosave&nomenu&rq=low&seed=3&stream=fail&tod=11');
     await page.mouse.click(320, 60);
     await until(() => window.__TC3D.state().audio.ctx === 'running');
     await ev(() => window.__TC3D.api('audio').setStation('kol_turbo')); await wait(2500);
+   if (!talk) {
     const car = await peak('radio', 2500);
     ok('ברכב: הרדיו נשמע, הלוחית בלי סימן אוזניות', car > -50 && (await info()).plate && !(await info()).badge, `${car} dB`);
     await exitCar(); await wait(1600);
@@ -98,29 +109,32 @@ try {
     const p1 = await ev(() => window.__TC3D.api('player').position());
     ok('הולכים — ממשיך', lw > -50 && Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, `${lw} dB, ${Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(1)} מ'`);
     await key('KeyR'); const r1 = await info(); ok('R ברגל באוזניות — מחליף תחנה', r1.st !== 'kol_turbo' && r1.by === 'headphones', r1.st);
+   } else {
+    await exitCar(); await ev(() => window.__TC3D.api('audio').headphones(true)); await wait(1800); const l1 = await peak('radio', 2000);
     // דיבור ושיחה מנמיכים
     const dk = async (o) => { await ev((o) => { const T = window.__TC3D; T.api('audio').setStation('kol_turbo'); window.__v = T.api('audio').say({ char: 'mordechai', text: 'בדיקה של שיחה ארוכה מספיק כדי לשמוע שהרדיו יורד מתחתיה', ...o }); }, o);
       const lo = await until(() => window.__TC3D.state().audio.duck < 0.4, null, 9000); await ev(() => window.__TC3D.api('audio').stopVoice(window.__v)); const hi = await until(() => window.__TC3D.state().audio.duck > 0.9, null, 12000); return { lo, hi }; };
     const d1 = await dk({}), d2 = await dk({ kind: 'call' });
     ok('דיבור של דמות, ושיחת טלפון — מנמיכים את הרדיו באוזניות, והוא חוזר', d1.lo && d1.hi && d2.lo && d2.hi, { d1, d2 });
-    await ev(() => window.__TC3D.api('core').pause()); await wait(900); const pz = await ev(() => window.__TC3D.api('audio').headphones()); const lp = await peak('radio', 900); await ev(() => window.__TC3D.api('core').resume());
-    ok('הפסקה מנמיכה (כמו ברכב), והאוזניות נשארות דלוקות', pz && lp < l1 - 4, `${lp} dB`);
+    await ev(() => window.__TC3D.api('core').pause()); await wait(1500); const pz = await ev(() => window.__TC3D.api('audio').headphones()); const lp = await peak('radio', 900); await ev(() => window.__TC3D.api('core').resume()); await wait(900); const lr = await peak('radio', 900); ok('חוזרים מההפסקה — הרדיו חוזר', lr > -50, `${lr} dB`);
+    ok('הפסקה עוצרת, והאוזניות נשארות דלוקות', pz && lp < -60, `${lp} dB`);
     await radioApp(); await goTo('head'); await key('Enter', 80); await wait(1600);
     const f2 = await info(), l2 = await peak('radio', 900);
     ok('"הורד אוזניות" — שקט, והלוחית נעלמת', f2.by === null && !f2.head && l2 < -60 && !f2.plate, `${l2} dB`);
     await goTo('s_kol_turbo'); await key('Enter', 80); const f3 = await info();
     ok('בחירת תחנה בטלפון ברגל — מדליקה את האוזניות לבד', f3.head && f3.by === 'headphones' && f3.st === 'kol_turbo');
-    await goTo('s_off'); await key('Enter', 80); const f4 = await info();
-    ok('"כבוי" בטלפון ברגל — מוריד אותן', !f4.head && f4.st === 'off' && !f4.plate); await key('Escape');
+    await key('ArrowUp', 40); await key('ArrowUp', 40); await goTo('s_off'); await key('Enter', 80); const f4 = await info();
+    ok('"כבוי" בטלפון ברגל — מוריד אותן', !f4.head && f4.st === 'off' && !f4.plate);
+   }
   }
   if (PART === 'places' || PART === 'pod') {
     const pod = PART === 'pod';
-    await open('?test&run&keys&nomenu&rq=low&seed=3&tod=11' + (pod ? '&kt' : ''));
+    await open('?test&run&keys&nomenu&persist&rq=low&seed=3&tod=11' + (pod ? '&kt' : ''));
     await page.mouse.click(320, 60); await until(() => window.__TC3D.state().audio.ctx === 'running');
     // רכב ↔ רגל, לפי שעון הנגן
     for (const [kind, st, name] of pod ? [['pod', 'kol_turbo', 'פודקאסט']] : [['stream', 'english', 'שידור חי'], ['yt', 'calm', 'יוטיוב']]) {
       await ev((st) => { const A = window.__TC3D.api('audio'); A.setStation(st); A.headphones(true); }, st);
-      const up = await until((k) => { const a = window.__TC3D.state().audio; return k === 'stream' ? a.stream.ok : k === 'yt' ? a.choir && a.choir.playing : a.kt && a.kt.phase === 'pod' && a.kt.pos && a.kt.pos.t > 0.5; }, kind, 60000);
+      const up = await until((k) => { const a = window.__TC3D.state().audio; return k === 'stream' ? a.stream.ok : k === 'yt' ? a.choir && a.choir.playing : a.kt && a.kt.phase === 'item' && a.kt.pos && a.kt.pos.t > 0.5; }, kind, 60000);
       if (!up) { ok(name + ': התחנה עלתה', false, await ev(() => JSON.stringify(window.__TC3D.state().audio.kt || window.__TC3D.state().audio.choir).slice(0, 400))); continue; }
       await rec(kind); await wait(400);
       const a = await exitCar(); await wait(900); const i1 = await info(); const b = await enterCar(); await wait(900); const i2 = await info();
