@@ -35,6 +35,7 @@ export default function createFallback() {
     walkTo: () => false,
     wave: () => false,
     gesture: () => false,
+    hold: () => false,
     follow: () => false,
     board: () => null,
     alight: () => false,

@@ -164,6 +164,7 @@ export function createHud(U) {
     pumpToasts();
   }
   function pumpToasts() {
+    if (U.cine && U.cine()) return; // באמצע סצנה — ההודעות מחכות לסופה (setHudMode קורא שוב)
     const max = U.busy && U.busy() ? 1 : 3;
     while (S.toastLive.length < max && S.toastQ.length) {
       const t = S.toastQ.shift();
@@ -514,7 +515,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjTime, setClock, showDistrict,
-    setRadio, setSong, setTicker, stationCard, showBanner, rankBanner, showNotif, setHandsfree, frame,
+    setRadio, setSong, setTicker, stationCard, pumpToasts, showBanner, rankBanner, showNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

@@ -115,7 +115,7 @@ const talkTo = (R, id, sec = 3) => R.people.get(id) && R.people.talk(R.people.ge
 export default {
   id: 'hospital', style: 'clinic', storeys: [G, F1, ROOF], ambience: [{ id: 'crowd', volume: 0.045 }],
   // עוגנים למשימות (R.anchor('שם') בפנים · RM.anchors('hospital') מבחוץ)
-  anchors: {
+  keep: true, anchors: {
     lobby_desk: { room: 'lobby', x: 0, z: -7.1, yaw: 0 }, lobby_counter: { room: 'lobby', x: 0, y: 1.08, z: -8.3, yaw: PI }, pharm_counter: { room: 'pharmacy', x: -15.3, z: -6.4, yaw: 0 }, pharmacist: { room: 'pharmacy', x: -15.3, z: -8.3, yaw: PI },
     er_door: { room: 'bay', x: 27, z: -1.2, yaw: 0 }, gurney: { room: 'bay', x: 27, z: -5, yaw: 0 }, socket: { room: 'bay', x: 29.7, z: -10, yaw: 0 }, generator: { room: 'bay', x: 29.5, z: -10.85, yaw: 0 },
     er_bed: { room: 'er', x: 19.2, y: 0.56, z: -27.47, yaw: PI, lie: true }, er_bed_side: { room: 'er', x: 20.3, z: -26.6, yaw: -2.4 }, er_doctor: { room: 'er', x: 18.2, z: -27.2, yaw: 1.6 }, er_shmuel: { room: 'er', x: 19.2, z: -25.4, yaw: 0 },

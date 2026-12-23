@@ -113,8 +113,8 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     if (c) return c;
     const b = LIB.buildNpc(t.look, { lods: [0, 1], geos });
     const anim = LIB.createNpcAnim(b, { seed: 77 + t.i * 13 + t.role.length, posture: t.look.anim.posture, energy: t.look.anim.energy, gesture: t.look.anim.gesture });
-    // קריאת ציור אחת לדמות: חומר אחד (צבע לקודקוד) במקום שלושה (בד · עור · מבריק)
-    for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
+    // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js)
+    if (!b.single) for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
     const holder = new THREE.Group();
     holder.name = 'terminal-person-' + t.role + t.i;
     holder.add(b.root);

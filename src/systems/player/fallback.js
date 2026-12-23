@@ -105,6 +105,7 @@ export default function createPlayerFallback() {
     cameraMode: () => (mode === 'drive' ? 'chase' : 'foot'),
     // מעוף קולנועי (מסך הפתיחה) — הגיבוי לא יודע: false
     flyover: () => false,
+    gesture: () => false,
   };
 
   return {
