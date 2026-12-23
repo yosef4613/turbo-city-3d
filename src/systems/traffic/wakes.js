@@ -5,8 +5,9 @@ import * as THREE from 'three';
 
 const NS = 22;          // דגימות בהיסטוריה לכל מקור
 const MAXSRC = 18;
-const ACROSS = [-1, -0.8, -0.35, 0, 0.35, 0.8, 1];
-const ALPHA = [0, 1, 0.25, 0.55, 0.25, 1, 0];
+// 9 נקודות לרוחב: זרוע דקה שנגמרת ברכות משני צדיה, מים כמעט נקיים, והקצף של המדחף במרכז (ברוחב הסירה, רק מהירכתיים אחורה)
+const ACROSS = [-1, -1, -1, -1, 0, 1, 1, 1, 1];
+const NOISE = (t, k) => { const v = Math.sin(t * 91.7 + k * 47.3) * 4375.5; return v - Math.floor(v); };
 const Y = 0.42;         // מעל פני הים (SEA_Y 0.25) — עם polygonOffset
 
 const ptAt = (hd, H, j) => (j === 0 ? hd : H[j - 1]);
@@ -43,7 +44,7 @@ export function createWakes(root) {
       if (!s) { s = { pts: [], seen: 0 }; src.set(key, s); }
       s.seen = T;
       const bx = x + Math.sin(h) * L * 0.48, bz = z - Math.cos(h) * L * 0.48;
-      s.v = v; s.b = halfB; s.bx = bx; s.bz = bz;
+      s.v = v; s.b = halfB; s.L = L; s.bx = bx; s.bz = bz;
       const last = s.pts[0];
       const gap = Math.max(1.2, L * 0.12, v * 0.7);
       if (v > 0.6 && (!last || Math.hypot(bx - last.x, bz - last.z) > gap)) { s.pts.unshift({ x: bx, z: bz, t: T, w: halfB, v }); if (s.pts.length > NS - 1) s.pts.length = NS - 1; }
@@ -66,14 +67,19 @@ export function createWakes(root) {
           const q = ptAt(hd, H, Math.min(i + 1, PN - 1)), r = ptAt(hd, H, Math.min(Math.max(0, i - 1), PN - 1));
           let dx = r.x - q.x, dz = r.z - q.z; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
           const age = T - p.t, f = i >= PN ? 0 : Math.max(0, 1 - age / life);
-          const half = p.w * (i === 0 ? 0.25 : 0.95) + age * (0.35 + p.v * 0.09);
-          const strength = Math.min(1, p.v / 5) * f * f * 0.85;
-          const cf = Math.exp(-age / 5);
+          const open = Math.min(1, (age * p.v) / (s.L * 0.4)); // נפתח בהדרגה מהחרטום
+          const half = p.w * (0.3 + 1.06 * open * (2 - open)) + age * (0.5 + p.v * 0.1);
+          const arm = Math.min(half * 0.62, 0.7 + p.w * 0.42 + age * 0.4), lane = Math.min(half - arm, p.w * (0.72 + age * 0.03));
+          const strength = Math.min(1, (p.v + 2) / 6) * f * Math.sqrt(f) * (0.2 + 0.8 * open);
+          const behind = Math.max(0, Math.min(1, (age * p.v - s.L * 0.8) / (s.L * 0.25 + 0.5))); // הקצף מתחיל בירכתיים
+          const cf = Math.exp(-age / 9) * behind;
           for (let k = 0; k < ACROSS.length; k++, o++) {
-            const a = ACROSS[k];
-            pos[o * 3] = p.x - dz * half * a; pos[o * 3 + 1] = Y; pos[o * 3 + 2] = p.z + dx * half * a;
-            const al = ALPHA[k] * strength * (k === 3 || k === 2 || k === 4 ? cf : 1);
-            colr[o * 4] = 0.94; colr[o * 4 + 1] = 0.98; colr[o * 4 + 2] = 1; colr[o * 4 + 3] = al;
+            const sd = k < 4 ? -1 : k > 4 ? 1 : 0, m = k < 4 ? k : 8 - k; // m: 0 שפה חיצונית, 1 רכס הזרוע, 2 סוף הזרוע, 3 שולי הקצף, 4 המרכז
+            const d = sd * (m === 0 ? half : m === 1 ? half - arm * 0.45 : m === 2 ? half - arm : m === 3 ? lane : 0);
+            pos[o * 3] = p.x - dz * d; pos[o * 3 + 1] = Y; pos[o * 3 + 2] = p.z + dx * d;
+            const nz = 0.6 + 0.4 * NOISE(p.t, k); // הקצף נשבר — לא פס אחיד
+            colr[o * 4] = 0.95; colr[o * 4 + 1] = 0.985; colr[o * 4 + 2] = 1;
+            colr[o * 4 + 3] = m === 0 ? 0 : strength * (m === 1 ? 1.05 * nz : m === 2 ? 0.16 : m === 3 ? cf * 0.62 * nz : cf * 0.95 * nz);
           }
         }
         n++;
@@ -84,6 +90,7 @@ export function createWakes(root) {
       return n;
     },
     count: () => src.size,
+    night(n) { mat.color.setScalar(n ? 0.22 : 1); }, // חומר בלי תאורה: בלילה הקצף לא זוהר
     dispose() { root.remove(mesh); geo.dispose(); mat.dispose(); },
   };
 }

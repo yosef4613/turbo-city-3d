@@ -392,7 +392,7 @@ export function createConvoy(E, o = {}) {
 
 // ---------- קהל: שתי קריאות ציור. גברים, בחורים וילדים בלבד ----------
 export function createCrowd(E, W, max = 60) {
-  const Q = makePedMeshes(max, max), root = new THREE.Group(), list = []; root.name = 'ch7-crowd'; root.add(Q.near, Q.far); W.root.add(root);
+  const Q = makePedMeshes(max, max, 'ch7-crowd'), root = new THREE.Group(), list = []; root.name = 'ch7-crowd'; root.add(Q.near, Q.far); W.root.add(root);
   Q.near.userData.own = [Q.near.geometry, Q.material]; Q.far.userData.own = [Q.far.geometry];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Yv = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   let seed = 77, t = 0, A = null, ix = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
