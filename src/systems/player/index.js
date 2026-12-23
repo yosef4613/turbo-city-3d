@@ -563,7 +563,7 @@ export default function createPlayer() {
     if (!(Math.abs(foot.x - up.x) < 0.15 && Math.abs(foot.z - up.z) < 0.15)) {
       const first = !(Math.abs(foot.x - up.x) + Math.abs(foot.z - up.z) < 3), c = ctx.api('city');
       up.x = foot.x; up.z = foot.z;
-      up.t = c && c.standLift && Math.abs(foot.y - ground(foot.x, foot.z)) < 0.05 ? c.standLift(foot.x, foot.z) : 0;
+      up.t = c && c.standLift && Math.abs(foot.y - W().raycastGround(foot.x, foot.z)) < 0.05 ? c.standLift(foot.x, foot.z) : 0; // בקומה או במפלס של מבנה — 0
       if (first) up.v = up.t;
     }
     up.v += (up.t - up.v) * 0.2;
