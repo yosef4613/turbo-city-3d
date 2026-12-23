@@ -127,7 +127,6 @@ export function buildTerminal(P, L, holes = []) {
   wallGrid(-LAND_X, 0.02, LAND_X, 0.02, 12, H, C.wall, TK.plaster, [0, 0, 1], 6);
   for (const d of doors) {
     box(d - 2.2, 3.0, -0.3, d + 2.2, 3.4, 0.4, C.dark, TK.metal);                          // משקוף
-    gbox(d - 2.0, 0.05, 0.05, d - 0.2, 3.0, 0.09); gbox(d + 0.2, 0.05, 0.05, d + 2.0, 3.0, 0.09);   // כנפי הדלת (פתוחות למחצה)
     box(d - 1.8, 0.0, 0.3, d + 1.8, 0.02, 2.4, '#3b3f44', TK.carpet);                       // שטיח כניסה
     sign('exit', d, 3.75, 0.45, 1.6, 0.5, 's');
   }

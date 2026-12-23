@@ -89,18 +89,22 @@ try {
     P.teleport(d.x - 6, d.z - 9, 0); T.step(10);
     const far = H.prompt();
     const w = H.walkOut(d.x, d.z, 1200, 1.2);
-    T.step(3);
-    return { ok: !!tm, mode: P.mode(), far, walk: w, prompt: H.prompt(), state: tm.state(), flights: tm.flights(), live: tm.liveFlights ? tm.liveFlights() : 0 };
+    T.step(30);
+    return { ok: !!tm, open: tm.sills()[0].open, mode: P.mode(), far, walk: w, prompt: H.prompt(), state: tm.state(), flights: tm.flights(), live: tm.liveFlights ? tm.liveFlights() : 0 };
   });
   // (v2: הלוח מהטיסות האמיתיות של השדה — traffic 'airport:flights'; תנועה כל ~3 שעות משחק, לכן כמה טיסות ולא עשרות)
   ok('הטרמינל קיים (city.terminal) עם לוח טיסות מהשדה החי', s1.ok && s1.flights >= 3 && s1.live === s1.flights, `${s1.flights} טיסות, ${s1.live} מהשדה החי`);
   ok('ברגל — הולכים לדלת הראשית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
-  ok('ליד הדלת: "F — להיכנס לטרמינל"', !!s1.prompt && s1.prompt.includes('להיכנס לטרמינל'), s1.prompt);
+  ok('ליד הדלת: אין כפתור — הדלת נפתחת ופשוט נכנסים', !(s1.prompt || '').includes('להיכנס') && s1.open > 0.9, `${s1.prompt} · פתוחה ${s1.open}`);
   // מדידה בחוץ, ליד הטרמינל (מבט אל הבניין)
   const outM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(30); return H.flow(120); });
 
   // ---------- 2) כניסה ----------
-  await page.evaluate(() => window.__TC3D.input.tap('action'));
+  // F לא עושה כלום ליד הדלת; ואז צועדים פנימה
+  const viaF = await page.evaluate(() => { const T = window.__TC3D; T.input.tap('action'); T.step(4); return window.__H.tm().state(); });
+  ok('F ליד הדלת לא מכניס', viaF === 'out', viaF);
+  const walked = await page.evaluate(() => { const T = window.__TC3D, tm = window.__H.tm(), P = T.api('player'), S = tm.sills()[0]; P.teleport(S.x, S.z - 2, Math.PI); T.step(3); T.input.hold('up'); let n = 0; for (; n < 400 && tm.state() === 'out'; n++) T.step(1); T.input.release('up'); return { n, state: tm.state() }; });
+  ok('חוצים את הסף בהליכה → נכנסים', walked.state !== 'out', JSON.stringify(walked));
   const overlay = await page.evaluate(() => !!document.querySelector('[data-terminal-overlay]'));
   await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return window.__H.tm().inside(); }, null, { timeout: 120000, polling: 300 });
   const s2 = await page.evaluate(() => {
@@ -113,7 +117,7 @@ try {
   ok('מסך מעבר בכניסה', overlay);
   ok('בפנים: מציירים רק את שכבת הטרמינל', s2.layers === (1 << 7), 'mask ' + s2.layers);
   ok('השחקן בחוץ בלי שליטה (המצלמה של הטרמינל)', s2.ctl === false, String(s2.ctl));
-  ok('ליד הדלת מבפנים: "לצאת מהטרמינל"', !!s2.prompt && s2.prompt.includes('לצאת'), s2.prompt);
+  ok('ליד הדלת מבפנים: אין כפתור יציאה', !(s2.prompt || '').includes('לצאת'), String(s2.prompt));
   ok('הלוגואים של החברות והחנויות נטענו', s2.st.logos >= 15, `${s2.st.logos}/18`);
   await page.waitForTimeout(1500);
 
@@ -258,12 +262,12 @@ try {
     const w1 = H.walkIn(0, 24.0, 800, 0.6), w0 = H.walkIn(6, 12, 1500, 0.7, true), w3 = H.walkIn(6, 3, 1500, 0.7), w2 = H.walkIn(0, 2.4, 1500, 0.7);
     T.step(3);
     const prompt = H.prompt();
-    T.input.tap('action'); T.step(5);
+    { const q = tm.pos(); tm.walkTo(q.x, q.z, 0); T.input.hold('up'); for (let n = 0; n < 300 && tm.state() === 'in'; n++) T.step(1); T.input.release('up'); T.step(3); }
     const p = A('player').position(), d = tm.door();
     return { w2, prompt, state: tm.state(), layers: A('render').camera().layers.mask, ctl: A('player').controlEnabled(), mode: A('player').mode(), dist: Math.hypot(p.x - d.x, p.z - d.z), geo: A('render').renderer().info.memory };
   });
   ok('הולכים חזרה אל הדלת (דרך הבידוק)', s11.w2.ok, JSON.stringify(s11.w2));
-  ok('יציאה: "לצאת מהטרמינל" → בחוץ, השליטה חוזרת', s11.prompt && s11.prompt.includes('לצאת') && s11.state === 'out' && s11.ctl === true && s11.mode === 'foot' && s11.dist < 4, `${s11.prompt} · ${s11.state} · ${Math.round(s11.dist * 10) / 10} מ'`);
+  ok('יוצאים בהליכה דרך הדלת → בחוץ, השליטה חוזרת', !(s11.prompt || '').includes('לצאת') && s11.state === 'out' && s11.ctl === true && s11.mode === 'foot' && s11.dist < 4, `${s11.prompt} · ${s11.state} · ${Math.round(s11.dist * 10) / 10} מ'`);
   ok('אחרי היציאה: המצלמה רואה שוב את העולם', s11.layers === 1, 'mask ' + s11.layers);
 
   // ---------- 12) כניסה ויציאה שנייה ----------
@@ -272,6 +276,28 @@ try {
   const s12 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); T.step(20); const st = tm.stats(); tm.exit(); T.step(10); return { st, out: tm.state(), geo: T.api('render').renderer().info.memory }; });
   ok('כניסה שנייה (הדמויות מהמאגר — מהר יותר) ויציאה', s12.out === 'out' && s12.st.inside, `בנייה ${s12.st.buildMs} מ"ש`);
   ok('בלי דליפה: מספר הגאומטריות חוזר', s12.geo.geometries <= s11.geo.geometries + 3 && s12.geo.textures <= s11.geo.textures + 2, `${JSON.stringify(s11.geo)} → ${JSON.stringify(s12.geo)}`);
+
+  // ---------- 12ב) 10 פעמים ברצף, בהליכה בלבד, בדלת הראשית ובדלתות המוניות: בלי להיתקע ובלי להיזרק חזרה ----------
+  for (const [k, name] of [[0, 'הדלת הראשית'], [1, 'הדלת המערבית'], [3, 'דלתות המוניות']]) {
+    const loop = await page.evaluate(async (k) => {
+      const T = window.__TC3D, tm = window.__H.tm(), P = T.api('player'), S = tm.sills()[k], log = [], lv = S.inside.lv, near = S.inside.at[1];
+      const walk = async (turn, cond, max = 700) => { turn(); T.input.hold('up'); let n = 0; for (; n < max && !cond(); n++) { T.step(1); if (n % 10 === 0) await new Promise((r) => setTimeout(r, 0)); } T.input.release('up'); return cond(); };
+      const face = (h) => () => { const p = P.position(); P.teleport(p.x, p.z, h); }, turn = (y) => () => { const q = tm.pos(); tm.walkTo(q.x, q.z, y, 0, lv); };
+      P.teleport(S.x, S.z - 2.5, Math.PI); T.step(5);
+      let ins = 0, outs = 0;
+      for (let i = 0; i < 10; i++) {
+        if (!(await walk(face(Math.PI), () => tm.state() === 'in'))) { log.push('כניסה ' + i + ' ' + tm.state() + ' ' + JSON.stringify(P.position())); break; } ins++;
+        if (tm.pos().lv !== lv) { log.push('מפלס ' + tm.pos().lv); break; }
+        if (!(await walk(turn(Math.PI), () => tm.state() !== 'in' || tm.pos().z > near + 2.4))) { log.push('פנימה ' + i); break; }
+        if (tm.state() !== 'in') { log.push('נזרק החוצה ' + i); break; }
+        if (!(await walk(turn(0), () => tm.state() === 'out'))) { log.push('יציאה ' + i + ' ' + JSON.stringify(tm.pos())); break; } outs++;
+        if (!(await walk(face(0), () => P.position().z < S.z - 1.8))) { log.push('החוצה ' + i); break; }
+        if (tm.state() !== 'out') { log.push('נזרק פנימה ' + i); break; }
+      }
+      return { ins, outs, log };
+    }, k);
+    ok(`${name}: 10 כניסות ויציאות בהליכה ברצף`, loop.ins === 10 && loop.outs === 10, JSON.stringify(loop));
+  }
 
   // ---------- 13) שלב 2 — צד הנחיתה: מדרגות נעות למטה, ביקורת גבולות, סרטי המזוודות, מכס, אולם היוצאים, יציאה למוניות ----------
   await page.evaluate(() => { const T = window.__TC3D; T.setTime(12.6); T.step(5); window.__H.tm().enter(); });
@@ -357,7 +383,7 @@ try {
   ok('מכס: הנתיב הירוק ודלתות היציאה', a4.c5.ok && a4.cus === 'green', JSON.stringify(a4.cus) + ' ' + JSON.stringify([a4.c1, a4.c2, a4.c3, a4.c4].map((x) => x.ok)));
   ok('אולם היוצאים: מקבלי פנים עם שלטים ונוסעים עם מזוודות', a4.ppl.greeters >= 3 && a4.ppl.walking >= 1, JSON.stringify(a4.ppl));
   ok('מדרגות נעות B: מאולם היוצאים למעלה (צד הנוסעים) — וחזרה למטה', a4.up.ok && a4.up.pos.lv === 0 && a4.down.ok && a4.down.pos.lv === 1, JSON.stringify(a4.up.pos) + ' ' + JSON.stringify(a4.down.pos));
-  ok('דלתות "יציאה · מוניות": הנחיה', !!a4.prompt && a4.prompt.includes('מוניות'), a4.prompt);
+  ok('דלתות "יציאה · מוניות": מגיעים אליהן, בלי כפתור', a4.t2.ok && !(a4.prompt || '').includes('לצאת'), String(a4.prompt));
   // ביצועים במפלס הנחיתות (אולם הכבודה, מבט על הסרטים)
   const lowM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(104, 30, -Math.PI / 2, -0.1, 1); T.step(30); return H.flow(120); });
   ok('מפלס הנחיתות: לא יותר קריאות ציור מאשר בחוץ', lowM.calls <= outM.calls + 5, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
@@ -365,7 +391,7 @@ try {
   const a5 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones(), A = (id) => T.api(id);
     tm.walkTo(Z.taxi[0], Z.taxi[1], 0, 0, 1); T.step(3);
-    T.input.tap('action'); T.step(5);
+    T.input.hold('up'); for (let n = 0; n < 300 && tm.state() === 'in'; n++) T.step(1); T.input.release('up'); T.step(3);
     const p = A('player').position(), ts = tm.taxiStand();
     return { state: tm.state(), dist: Math.hypot(p.x - ts.exit.x, p.z - ts.exit.z), ctl: A('player').controlEnabled(), mode: A('player').mode(), recent: tm.recentArrival(200) };
   });

@@ -19,6 +19,7 @@ import { SKY, toWorld, yOutline, wingLengths, tierY, wingDir } from './layout.js
 import { createWalker } from '../airport/terminal/walker.js';
 import { peopleSteps } from '../airport/terminal/people.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
+import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 
 export const TICKET = 45;            // מחיר הכרטיס לתצפית (₪)
@@ -60,7 +61,7 @@ function makeFloor(kind, G0) {
   const liftDoor = [sx * ap, sz * ap], liftOut = [sx * (ap + 1.6), sz * (ap + 1.6)], cab = [sx * (ap - 1.4), sz * (ap - 1.4)];
   const yawSouth = Math.atan2(sx, -sz), yawNorth = yawSouth + Math.PI;
   return { kind, cx, cz, y, H, L, P, outline, glass, walk, wing, wingYaw, core, ap, liftDoor, liftOut, cab, sx, sz, yawSouth, yawNorth,
-    entry: P(0, 6.4), exitDoor: P(0, 7.3) };
+    exitSill: P(0, 7.0) };
 }
 
 // ---------- אטלס השלטים (קנבס אחד) ----------
@@ -217,7 +218,6 @@ function buildLobby(F, world, atlas, o) {
   });
   // מאבטח בכניסה, ושלט גדול מעל המעליות
   const gp = F.P(2.6, 5.4); spots.push({ kind: 'worker', x: gp[0], z: gp[1], yaw: F.yawNorth + 0.5, role: 'guard' });
-  actions.push({ id: 'exit', x: F.exitDoor[0], z: F.exitDoor[1], r: 1.8, text: 'לצאת לכיכר', sub: 'אגם המזרקות' });
   signs.push({ r: atlas.cell(768, 160, (x2, w, h) => T(x2, w, h, 'מגדל הרקיע', 'ברוכים הבאים')), x: F.liftDoor[0] * 1.04, z: F.liftDoor[1] * 1.04, y: 6.0, w: 5.2, h: 1.08, yaw: F.yawSouth });
 }
 
@@ -425,7 +425,7 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
   function placeAt(F, where) {
     if (where === 'cab') F.walker.place(F.cab[0], F.cab[1], F.yawSouth);
     else if (where === 'liftOut') F.walker.place(F.liftOut[0], F.liftOut[1], F.yawSouth);
-    else F.walker.place(F.entry[0], F.entry[1], F.yawNorth);
+    else { const a = arrive(F.exitSill, [F.sx, F.sz], 'enter'); F.walker.place(a.x, a.z, F.yawNorth); }
   }
   placeAt(floor, start === 'deck' ? 'liftOut' : 'entry');
   if (start === 'deck') S.ticket = true;
@@ -476,7 +476,6 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     return true;
   }
   function act(a) {
-    if (a.id === 'exit') { exit({ smooth: true }); return; }
     if (a.id === 'desk') { openMenu('desk', 'מגדל הרקיע — כרטיסים ומודיעין', [{ label: S.ticket ? 'כבר יש לך כרטיס לתצפית' : `כרטיס לתצפית, קומה 148 · ₪${TICKET}`, run: () => buyTicket() }, { label: 'מתי מופע המזרקות?', run: () => toast('כל כמה דקות, באגם שמול הכניסה — מהתצפית רואים אותו מלמעלה', 'info', 5000) }]); return; }
     if (a.id === 'shop') { openMenu('shop', 'חנות המזכרות', [['דגם קטן של המגדל', 39], ['גלויה מהתצפית', 5], ['כובע מגדל הרקיע', 29]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:shop') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else { S.bought++; toast(`קנית ${n} · ₪${p}`, 'shop'); } } }))); return; }
     if (a.id === 'cafe') { openMenu('cafe', 'קפה הרקיע', [['קפה', 12], ['מאפה', 14], ['מיץ תפוזים', 11]].map(([n, p]) => ({ label: `${n} · ₪${p}`, run: () => { if (call('economy', 'spend', p, 'skytower:cafe') === false) toast(`אין מספיק כסף — ₪${p}`, 'coin'); else toast(`${n} — בתיאבון, עם נוף של כל העיר`, 'shop'); } }))); return; }
@@ -545,6 +544,8 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     call('render', 'setCameraOverride', { x, y, z, lx: x + Math.sin(sc.yaw) * cp * 10, ly: y + Math.sin(sc.pitch) * 10, lz: z - Math.cos(sc.yaw) * cp * 10, fov: 16 });
     call('player', 'puppet', { x, y: floor.y, z, heading: sc.yaw, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: false });
   }
+  // ---------- הדלת: יוצאים בהליכה (core/walkdoor.js), בפינה שבין שתי הכנפיים הדרומיות ----------
+  const L0 = floors.lobby, door = walkDoor(ctx, { id: 'skytower-exit', at: L0.exitSill, out: [L0.sx, L0.sz], halfW: 1.3, side: 'exit', go: () => { exit({ smooth: true }); } });
   // ---------- צעד ופריים ----------
   function step(dt) {
     if (S.closed) return;
@@ -555,6 +556,8 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
     const W = floor.walker;
     const fwd = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0), turn = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0);
     W.step(fwd, 0, I.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
+    door.step(dt, floor === L0 ? W.st : null);
+    if (S.closed) return;
     if (people) people.update(dt, W.st.x, W.st.z, Math.sin(W.st.yaw), -Math.cos(W.st.yaw));
     if (S.menu) { hint(null); return; }
     const a = nearest();
@@ -604,6 +607,8 @@ function enterTower({ ctx, V, start = 'lobby', t0, onExit }) {
   return {
     step, frame, exit,
     floor: () => floor.kind,
+    doorAmount: () => door.amount,
+    exitSill: () => ({ at: L0.exitSill.slice(), out: [L0.sx, L0.sz] }),
     mode: () => S.mode,
     ticket: () => S.ticket,
     pos: () => ({ x: floor.walker.st.x, z: floor.walker.st.z, yaw: floor.walker.st.yaw, floor: floor.kind, y: floor.y }),

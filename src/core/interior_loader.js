@@ -351,11 +351,16 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
   // 4) השימוש הראשון בכל תוכנית (‏three קורא אז את המשתנים שלה, ובדפדפן בלי קומפילציה מקבילה — מחכה לה): כל אחת בצעד משלה,
-  //    עם חיתוך ריק — שום פיקסל לא נצבע. רק לשכבת פנים (האורות של הקבוצה לבדה)
-  if (layer) {
+  //    עם חיתוך ריק — שום פיקסל לא נצבע. שכבה 0 — מול האורות של העיר, בלי שאר הסצנה
+  if (!layer) {
+    ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {};
+    scene.traverseVisible((o) => { if (o.isLight && o.layers.test(c2.layers)) ls.children.push(o); });
+    yield;
+  }
+  {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {};
+      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();
@@ -364,7 +369,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
       yield;
     }
   }
-  if (layer) ls.children = [];
+  ls.children = [];
 }
 const sent = new WeakMap(); // טקסטורה → הגרסה שכבר עלתה דרך textureOnce
 function* textureOnce(renderer, t) {
