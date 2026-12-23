@@ -6,7 +6,7 @@
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
-import { buildCharacter, DIM } from './character.js';
+import { buildCharacter, DIM, OUTFITS } from './character.js';
 import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
 import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
@@ -60,6 +60,7 @@ export default function createPlayer() {
   let canvasEl = null;
   let envTex = null, envCheck = 0;
   let pup = null; // r3-interior-cam: יוסף בתוך מבנה (api.puppet)
+  let outfitId = OUTFITS[0].id;
   let onePass = null; // החומר האחד של יוסף בתוך מבנים (3 קריאות → 1)
   const poseC = newPose();
   const reAdd = (e) => { if (e.id === 'render') ctx.api('render').add(root); };
@@ -405,6 +406,15 @@ export default function createPlayer() {
       return true;
     },
     action: () => (act.want ? act.kind : null),
+    // הבגדים של יוסף (הארון בבית): outfits() → [{id,name}] · outfit() → id · setOutfit(id) → bool. נשמר אצל home
+    outfits: () => OUTFITS.map((o) => ({ id: o.id, name: o.name })),
+    outfit: () => outfitId,
+    setOutfit(id) {
+      const o = OUTFITS.find((q) => q.id === id);
+      if (!o || !char) return false;
+      if (id !== outfitId) { char.setOutfit(o); outfitId = id; }
+      return true;
+    },
     cameraMode,
     // מעוף קולנועי מעל העיר (מסך הפתיחה). בקשת שינוי חוזה: player.flyover(on, {speed}) → bool
     flyover(on = true, opts = {}) {
@@ -552,6 +562,7 @@ export default function createPlayer() {
       poseC.hdy = 0;
       blendInto(pose, pose, poseC, ease(q.seatK));
     }
+    if (act.k > 0.001) actionPose(pose, act.kind, act.k, t); // פעולה בפנים (הארון, המטבח, המשקולות)
     charGroup.position.set(q.x, q.y + q.seatK * (q.seatH - SEAT.hipH - 0.02), q.z);
     charGroup.rotation.set(0, -q.heading, 0);
     solver.solve(pose);
@@ -608,7 +619,7 @@ export default function createPlayer() {
       const inp = ctx.input;
       simT += dt;
       // תנוחת הפעולה נכנסת ויוצאת בעדינות (ברכב — לא)
-      act.k = clamp(act.k + (act.want && state === 'foot' ? 1 : -1) * dt * 4, 0, 1);
+      act.k = clamp(act.k + (act.want && (state === 'foot' || pup) ? 1 : -1) * dt * 4, 0, 1);
       if (!act.want && act.k <= 0) act.kind = null;
       if (act.prop) act.prop.visible = state === 'foot';
       rescue.update(dt);
