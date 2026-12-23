@@ -42,6 +42,7 @@ h.act = async (s, a, same) => {
       await h.ev(() => { const R = window.__TC3D.api('city').rooms(), e = (R.exits() || [])[0]; if (e) { const o = e.out || [0, 1]; R.walkTo(e.x - o[0] * 2.2, e.z - o[1] * 2.2, Math.atan2(o[0], -o[1]), e.si); } });
       await h.step(20); await h.hold('up', 160); await h.page.waitForTimeout(900); await h.step(60); return;
     }
+    if (want[ci] && await h.ev(() => { const q = window.__TC3D.api('missions')._room(); return !!(q && q.ask); })) { await h.shot(id + '_choice'); const o = want[ci]; if (await h.ev((o) => window.__TC3D.api('missions').trigger('choose', o), o)) { ci++; console.log('   » ' + o); } await h.step(120); return; }
     await h.shot(id + '_room');
     const S = def.steps.find((x) => id + '.' + x.id === a.stepId);
     const spot = await h.ev((sid) => { const R = window.__TC3D.api('city').rooms(), L = (R.actions() || []).filter((x) => String(x.id).startsWith(sid + '.') || x.first); const w = L[0]; if (!w) return null; R.walkTo(w.x, w.z + 0.5, 0, w.si); return { id: w.id, text: typeof w.text === 'string' ? w.text : '' }; }, a.stepId);
