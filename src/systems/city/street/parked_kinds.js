@@ -158,5 +158,7 @@ export const showPart = (type, hex, near, P) => { let b = null, i = 0; return [P
 }, () => b.uv[i++])]; };
 // רכבי התצוגה של מגה־מוטורס (landmarks.js: vitrine): [דגם, צבע]
 export const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1EE'], ['ev', '#2F7FD1'], ['crossover', '#AEB4BA'], ['hatch', '#E0A020']];
+// הגאומטריה הגולמית של הדגמים הקרובים (סוג → {count, p, n, c, q}) — לחצר של המוסך (growth/yard.js); מתמלאת מה-Worker (kinds_job.js) או כשצריך
+export const RAW = new Map();
 export const CAR_TYPES = Object.keys(CARS);
 export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true) model(b, type); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };
