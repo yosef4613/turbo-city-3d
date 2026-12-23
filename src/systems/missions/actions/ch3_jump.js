@@ -401,5 +401,4 @@ const scope = {
 };
 
 export const HANDLERS = { ch3_scope: scope };
-const s1Hook = { enter(M, s, st) { st.drip = createDrip(s.msgs, 6); }, tick(M, s, st, E, dt) { if (st.drip) st.drip.tick(M, E, dt); }, exit() { /* אין מה לנקות */ } };
-export const HOOKS = { 'm14.s1': s1Hook, 'm14.s2': jumpHook };
+export const HOOKS = { 'm14.s2': jumpHook };

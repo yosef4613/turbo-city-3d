@@ -21,7 +21,12 @@ const lineAt = (s, id) => linesOf(s, id);
 function hop(E, to, tg) {
   const p = E.pos();
   if (!to || !p.vid || !tg || D(p, tg) < 900) return false;
-  E.travelTo({ x: to.x, z: to.z, heading: to.h });
+  if (to.approx) { // נקודה על הכביש הקרוב, עם הפנים אל היעד
+    const q = E.place({ x: to.x, z: to.z, approx: true }, 'road');
+    if (!q) return false;
+    const h = q.heading || 0, face = (tg.x - q.x) * fwdX(h) + (tg.z - q.z) * fwdZ(h) >= 0;
+    E.travelTo({ x: q.x, z: q.z, heading: face ? h : h + Math.PI });
+  } else E.travelTo({ x: to.x, z: to.z, heading: to.h });
   return true;
 }
 // יוני ("החבר לדרך") לא חלק מהסצנות האלה: הולך הביתה, וחוזר בסוף השלב
@@ -299,11 +304,20 @@ const AX = new THREE.Vector3();
 
 // ---------- הירידה למרינה: נסיעה רגילה (מאחור — האפור של פרק 13), או דרך קצרה ----------
 const ride = {
-  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); },
-  tick(M, s, st, E, dt) { st.drip.tick(M, E, dt); return D(E.pos(), st.tg) <= (s.radius || 20) ? 'done' : null; },
-  travel(M, s, st, E) { return hop(E, s.hop, st.tg); },
+  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); st.d0 = D(E.pos(), st.tg); st.road = (s.road || []).map((g) => ({ ...g })); },
+  tick(M, s, st, E, dt) {
+    st.drip.tick(M, E, dt);
+    const p = E.pos(), d = D(p, st.tg);
+    // road: הודעות לפי ההתקדמות בדרך (at: 0..1). מי שקפץ ב-G לא מקבל את כולן בבת אחת
+    if (st.hopped && !--st.hopped) while (st.road.length && st.road[0].at < 1 - d / st.d0 - 0.02) st.road.shift();
+    if (!st.hopped && st.road.length && 1 - d / st.d0 >= st.road[0].at && !E.busy(M)) { const g = st.road.shift(); E.say(M, { kind: g.kind || 'msg', lines: g.lines }); }
+    if (d > (s.radius || 20)) { st.near = false; return null; }
+    st.near = !!s.stop && !!p.vid && p.kmh > 9; // stop: עוצרים לפני שממשיכים ברגל
+    return st.near ? null : 'done';
+  },
+  travel(M, s, st, E) { return hop(E, s.hop, st.tg) && !!(st.hopped = 3); },
   target: (M, s, st) => ({ ...st.tg, radius: s.radius || 20 }),
-  objective(M, s, st, E) { return s.objective + (s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — ירידה מהירה למרינה' : ''); },
+  objective(M, s, st, E) { return s.objective + (s.hop && E.pos().vid && D(E.pos(), st.tg) > 900 ? ' · G — ' + (s.hop.label || 'ירידה מהירה למרינה') : st.near ? ' · עצור כאן' : ''); },
   save: () => ({}),
   restore() { /* היעד קבוע */ },
 };
