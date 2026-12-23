@@ -137,7 +137,7 @@ const A = {
       const c = K.wall('s', 4.05, 0.3), k = lv ? COPPER : IRON; K.put(c, 0.95, 0.5, 0.5, (g) => { const w = m('veneer', '#8a5a33'); g.box(0, 0.02, 0, 0.95, 0.4, 0.5, w, { noTop: true }); g.flat(-0.45, -0.22, 0.45, 0.22, 0.3, m('fabric', '#a8382f'), true); for (const [x, z] of [[-0.25, 0.02], [0.05, -0.05], [0.28, 0.06]]) g.ball(x, 0.32, z, 0.1, 0.08, 0.09, x > 0 ? COPPER : BRASS, 9, 6); for (const x of [-0.36, 0, 0.36]) g.box(x, 0.02, -0.255, 0.05, 0.4, 0.012, k); });
       const l = K.pt(c, 0, 0.25); K.prop('n1a_lid', [l.x, l.z, c.yaw], (g) => { const w = m('veneer', '#99673b'); g.box(0, 0, -0.26, 0.98, 0.09, 0.54, w, { bottom: true, bev: 0.03 }); for (const x of [-0.36, 0, 0.36]) g.box(x, 0.0, -0.26, 0.05, 0.1, 0.56, k, { bev: 0.03 }); g.box(0, -0.06, -0.54, 0.12, 0.1, 0.02, BRASS, { bottom: true }); }, { y: 0.42 });
       const e = by(lv, ['#d8cdb4', '#f1dcae', '#ead3a0']); for (const [a, q] of [[-3.45, -3.0], [-1.0, -0.55]]) drape(K, a, q, 6.62, { axis: 'z', h: 2.75, color: e }); here(K, [0, 0, 0], (g) => g.rod([6.62, 2.78, -3.55], [6.62, 2.78, -0.45], 0.018, k, 6));
-      K.picture(K.wall('w', 2.9, 0.03), { w: 0.75, h: 0.55, kind: 'hills' }); pendant(K, 4.3, -1.8, 2.3, lv ? { kind: 'lantern', r: 0.26, m: COPPER } : { kind: 'bulb' });
+      K.picture(K.wall('w', 2.9, 0.03), { w: 0.75, h: 0.55, kind: 'hills' }); K.picture(K.wall('s', 4.05, 0.03), { w: 0.95, h: 0.6, y: 1.5, draw: oldTown, frame: lv > 1 ? '#c79a45' : '#6e4a2f' }); pendant(K, 4.3, -1.8, 2.3, lv ? { kind: 'lantern', r: 0.26, m: COPPER } : { kind: 'bulb' });
       if (lv > 1) armchair(K, [6.05, -1.9, -PI / 2], { color: '#d6b67a', tex: 'fabric' }); else potPlant(K, [6.35, -2.0, 0], { kind: 'tall', s: 0.9, pot: '#c8764a' });
     },
   },
@@ -149,7 +149,7 @@ const A = {
     { id: 'candles', room: 'living', at: [4.05, -6.0], r: 1.0, text: () => (A.lit ? 'לכבות את הנרות בנישות' : 'להדליק נרות בנישות'), run: (R) => { A.lit = !A.lit; const on = A.lit; for (let i = 0; i < 4; i++) R.after(i * 0.25, () => show(R, 'n1a_f' + i, on)); return on ? 'הנחושת מבריקה כמו זהב' : null; } },
     { id: 'river', room: 'living', at: [1.95, -9.35], r: 1.0, text: 'לשבת בחלון, מול הנהר', run: (R) => { R.sit({ x: 1.95, z: -9.95, yaw: PI, seatH: 0.52 }); } },
     { id: 'sofa', room: 'living', at: [2.9, -6.45], r: 0.8, text: 'לשבת על הספה', run: (R) => { R.sit({ x: 2.6, z: -5.6, yaw: 0 }); } },
-    { id: 'chest', room: 'bed', at: [2.95, -1.05], r: 0.95, text: () => (A.open ? 'לסגור את התיבה' : 'לפתוח את התיבה הישנה'), run: (R) => { A.open = !A.open; A.anim.to(R.props.n1a_lid, { rx: A.open ? 1.75 : 0 }, 0.9); return A.open ? 'כלי נחושת ישנים, עטופים בבד אדום' : null; } },
+    { id: 'chest', room: 'bed', at: [2.95, -1.05], r: 0.95, text: () => (A.open ? 'לסגור את התיבה' : 'לפתוח את התיבה הישנה'), run: (R) => { A.open = !A.open; A.anim.to(R.props.n1a_lid, { rx: A.open ? 1.42 : 0 }, 0.9); return A.open ? 'כלי נחושת ישנים, עטופים בבד אדום' : null; } },
   ],
   start(R) { A.anim.clear(); A.baked = A.lit = A.open = false; const b = R.props.n1a_bread; A.oven = { x: b.position.x, y: b.position.y, z: b.position.z }; show(R, 'n1a_fire', false); for (let i = 0; i < 4; i++) show(R, 'n1a_f' + i, false); },
   step(R, dt) { A.anim.step(dt); },
