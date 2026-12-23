@@ -671,6 +671,15 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     count: NT,
     setTime(t) { uniforms.uTime.value = t; },
     setWind(w) { uniforms.uWind.value = w; },
+    // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
+    trunksNear(x, z, r, out) {
+      for (let i = 0; i < NT; i++) {
+        const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z;
+        if (dx > r || dx < -r || dz > r || dz < -r) continue;
+        out.push({ x: tPos[i * 3], y: tPos[i * 3 + 1], z: tPos[i * 3 + 2], r: 0.2, id: 'tree:' + i });
+      }
+      return out;
+    },
     treesNear(x, z, r) {
       let n = 0;
       for (let i = 0; i < NT; i++) { const dx = tPos[i * 3] - x, dz = tPos[i * 3 + 2] - z; if (dx * dx + dz * dz <= r * r) n++; }

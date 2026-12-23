@@ -259,10 +259,20 @@ export function withSkytower(lm, { world, env, ctx }) {
       acc += L;
       if (acc > 2.4 || i === 0) { acc = 0; g.beam(a[0], cY, a[1], a[0], cY + 0.95, a[1], 0.07, steel, [K.PLAIN, 0, 3, 0]); }
     }
-    // התנגשות: האגם כולו (גובה המעקה) — לא נכנסים למים ברכב או ברגל
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const p of outer) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX, maxX, minZ, maxZ, h: 1.6, id: 'skytower-lake', y0: y0 - 0.5, y1: cY + 1.0 }, normRing(outer));
+    // התנגשות: האגם (גובה המעקה) — לא נכנסים למים ברכב או ברגל. פתוח רק רצועת גשר הולכי הרגל (למטה: סיפון ומעקות)
+    let minX, maxX, minZ, maxZ;
+    const outerL = lakeRing(0.9), gap = 1.7; // בקואורדינטות המקומיות (v, s)
+    for (const [cut, sg] of [[SKY.bridgeS - gap, 1], [SKY.bridgeS + gap, -1]]) {
+      const part = [];
+      for (let i = 0; i < outerL.length; i++) {
+        const a = outerL[i], b = outerL[(i + 1) % outerL.length], da = (cut - a[1]) * sg, db = (cut - b[1]) * sg;
+        if (da >= 0) part.push(a);
+        if (da * db < 0) part.push([a[0] + (b[0] - a[0]) * (da / (da - db)), cut]);
+      }
+      const r = part.map(TW);
+      minX = Math.min(...r.map((p) => p[0])); maxX = Math.max(...r.map((p) => p[0])); minZ = Math.min(...r.map((p) => p[1])); maxZ = Math.max(...r.map((p) => p[1]));
+      env.addCollider({ minX, maxX, minZ, maxZ, h: 1.6, id: 'skytower-lake', y0: y0 - 0.5, y1: cY + 1.0 }, normRing(r));
+    }
 
     // גשר הולכי הרגל (קשת נמוכה) מעל הקצה הדרומי של האגם
     const sB = SKY.bridgeS, half = SKY.lake.v + 1.2, nB = 16, bw = 1.7;
@@ -281,6 +291,19 @@ export function withSkytower(lm, { world, env, ctx }) {
         g.beam(p0[0], h0 + 0.9, p0[1], p1[0], h1 + 0.9, p1[1], 0.05, col('#CFE2FF'), [K.LAMP, 0, 3, 0]);
       }
       upQuad(g, [a0[0], h0 - 0.45, a0[1]], [b0[0], h0 - 0.45, b0[1]], [b1[0], h1 - 0.45, b1[1]], [a1[0], h1 - 0.45, a1[1]], side, [K.PLAIN, 0, 3, 0]);
+      // הולכים על הגשר: סיפון בגובה המצויר, ומעקה שעוצר בשני הצדדים
+      const c0 = P(v0, sB), c1 = P(v1, sB);
+      env.addDeck({ ei: -1, ax: c0[0], az: c0[1], bx: c1[0], bz: c1[1], ya: h0, yb: h1, w: bw, ext: false });
+      for (const [p0, p1] of [[a0, a1], [b0, b1]]) env.addCollider({ minX: Math.min(p0[0], p1[0]) - 0.08, maxX: Math.max(p0[0], p1[0]) + 0.08, minZ: Math.min(p0[1], p1[1]) - 0.08, maxZ: Math.max(p0[1], p1[1]) + 0.08, h: 1.2, id: 'skytower-footbridge', y0: h0, y1: h1 + 1.0 });
+    }
+    // כבש קצר מהקרקע אל כל קצה של הגשר (בלעדיו — מדרגה של 80 ס"מ)
+    for (const e of [-1, 1]) {
+      const yb = cY + 0.2, ya = G0 + 0.05, v0 = e * (half + 2.2), v1 = e * half;
+      const q0 = P(v0, sB - bw), q1 = P(v1, sB - bw), r0 = P(v0, sB + bw), r1 = P(v1, sB + bw);
+      upQuad(g, [q0[0], ya, q0[1]], [q1[0], yb, q1[1]], [r1[0], yb, r1[1]], [r0[0], ya, r0[1]], deck, [K.DECK, 0, 3, 0]);
+      for (const [p0, p1] of [[q0, q1], [r0, r1]]) outQuad(g, [p0[0], ya - 0.2, p0[1]], [p1[0], ya - 0.2, p1[1]], [p1[0], yb, p1[1]], [p0[0], ya, p0[1]], side, [K.PLAIN, 0, 3, 0], ...P(e * half, sB));
+      const c0 = P(v0, sB), c1 = P(v1, sB);
+      env.addDeck({ ei: -1, ax: c0[0], az: c0[1], bx: c1[0], bz: c1[1], ya, yb, w: bw, ext: false });
     }
     // ספסלים: בטיילת הדרומית (פונים אל המגדל) ובכיכר הצפונית
     const bench = (v, s, faceS) => {

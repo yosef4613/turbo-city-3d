@@ -30,7 +30,7 @@ import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
 import { derive, initDyn, place, stepFull, stepSimple, headingOfQ, waves } from './physics.js';
-import { createStatic, collideStatic, collidePair } from './collide.js';
+import { createStatic, collideStatic, collidePair, railPoly } from './collide.js';
 import { createGround } from './ground.js';
 import { createTestGround } from './testground.js';
 import { createFx } from './fx.js';
@@ -281,7 +281,8 @@ export default function create() {
       if (dv > 4.5) {
         // סבב 4 (משוב הבעלים: "התחיל לצאת עשן שחור ואש, ואין לי איך להמשיך"): נזק רק מעל ~22 קמ"ש מכה, ומתון יותר —
         // נגיחה ב-70 קמ"ש ≈ 0.12 (היה 0.20), ב-36 קמ"ש ≈ 0.02 (היה 0.06). עשן רק אחרי כמה מכות חזקות, אש — רק כשהרכב הושבת.
-        if (dv > 6) damage(v, (Math.pow(dv - 6, 1.3) / 260) * (v.ph.m > 3000 ? 0.45 : 1));
+        // (המקדם 260 → 340: מאז שהמכה הישרה לא "מתבזבזת" על סיבוב הרכב, dv גדול יותר — אותו נזק כמו שהבעלים אישר)
+        if (dv > 6) damage(v, (Math.pow(dv - 6, 1.3) / 340) * (v.ph.m > 3000 ? 0.45 : 1));
         if (dir) addDent(v, x, z, dir, dv);
       }
     },
@@ -496,6 +497,7 @@ export default function create() {
       const v = list.get(id);
       if (!v) return false;
       if (Number.isFinite(o.dy)) v.p.y += o.dy;
+      if (Number.isFinite(o.damage)) damage(v, o.damage); // נזק ישיר (tests/save)
       // hole: r — בור ברדיוס r סביב הרכב (0 — ביטול); הרכב נופל דרכו
       if (o.hole != null && ground) ground.hole = o.hole ? { x: v.p.x, z: v.p.z, r: o.hole } : null;
       if (Number.isFinite(o.roll) && o.roll) {
@@ -520,6 +522,21 @@ export default function create() {
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
       return true;
     },
+    // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
+    saveState(id) {
+      const v = list.get(id);
+      if (!v) return null;
+      const o = pub(v);
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null };
+    },
+    // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
+    setDamage(id, d) {
+      const v = list.get(id);
+      if (!v || !Number.isFinite(d)) return false;
+      v.damage = Math.max(0, Math.min(1, d));
+      ctx.emit('vehicle:damaged', { vid: id, damage: Math.round(v.damage * 100) / 100 });
+      return true;
+    },
     // setDamageMul(vid, k) → bool: מקדם נזק לרכב (ברירת מחדל 1; 0 — בלי נזק; עד 5). המשימות: 0.3 בהדרכה
     setDamageMul(id, k) {
       const v = list.get(id);
@@ -534,8 +551,8 @@ export default function create() {
       if (!v) return null;
       const o = at && Number.isFinite(Number(at.x)) ? { x: Number(at.x), z: Number(at.z) } : originOf(v, new THREE.Vector3());
       const C = ctx.api('city');
-      let pose = null;
-      for (const r of [0, 12, -12, 24, -24, 40, -40, 60]) {
+      let pose = v.ph.boat ? waterSpot(v, o.x, o.z) : null; // סירה — למים, לא לכביש
+      if (!v.ph.boat) for (const r of [0, 12, -12, 24, -24, 40, -40, 60]) {
         const base = C && C.nearestRoad ? C.nearestRoad(o.x, o.z, 250) : null;
         if (!base) break;
         const nr = r ? C.nearestRoad(base.x + Math.sin(base.heading) * r, base.z - Math.cos(base.heading) * r, 60) : base;
@@ -665,6 +682,22 @@ export default function create() {
     addStatic(pts, h, id, base = 0) { if (!Array.isArray(pts) || pts.length < 3) return false; statics.add(pts, h, id, 'building', base); boxCache.clear(); return true; },
     removeStatic: (id) => { const n = statics.remove(id); for (const v of list.values()) v._sxOk = false; return n; },
   };
+
+  // נקודה במים עמוקים ופנויים הכי קרובה, עם החרטום הרחק מהיבשה (respawnNear של סירה). אין ב-400 מ' — null
+  function waterSpot(v, x, z) {
+    const W = ctx.api('world'), R = v.info.len * 0.6 + 2;
+    const deep = (px, pz) => W.isWater(px, pz) && W.heightAt(px, pz) < -1.2 && !(W.deckAt && W.deckAt(px, pz) != null);
+    for (let d = 0; d <= 400; d += d < 60 ? 5 : 15) for (let k = 0; k < (d ? 16 : 1); k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z - Math.cos(a) * d;
+      if (!deep(px, pz)) continue;
+      let ok = true, ax = 0, az = 0;
+      for (let i = 0; i < 8 && ok; i++) { const b = (i / 8) * Math.PI * 2; ok = deep(px + Math.sin(b) * R, pz - Math.cos(b) * R); if (deep(px + Math.sin(b) * 40, pz - Math.cos(b) * 40)) { ax += Math.sin(b); az -= Math.cos(b); } }
+      if (!ok) continue;
+      for (const u of list.values()) if (u !== v && (u.p.x - px) ** 2 + (u.p.z - pz) ** 2 < ((u.info.len + v.info.len) * 0.5 + 2) ** 2) { ok = false; break; }
+      if (ok) return { x: px, z: pz, heading: Math.hypot(ax, az) > 0.5 ? Math.atan2(ax, -az) : v.heading };
+    }
+    return null;
+  }
 
   function telInto(v, o) {
     o.rpm = Math.round(v.rpm); o.gear = v.gear; o.load = Math.round(v.load * 100) / 100; o.slip = Math.round(skidOf(v) * 100) / 100; o.slipMs = Math.round(v.slip * 100) / 100;
@@ -815,6 +848,7 @@ export default function create() {
     for (const v of list.values()) {
       if (v.sleep || v.tier === 'towed' || v._coast || v._rest) continue;
       collideStatic(v, statics, E, staticExtra(v));
+      if (v.driver === 'player') hitTrains(v);
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
     }
     // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
@@ -873,6 +907,30 @@ export default function create() {
     perf.ring[perf.n++ % perf.ring.length] = ms;
   }
 
+  // קרון רכבת מול הרכב של השחקן (קודם נסעו דרך הצד של הרכבת): קופסה מסובבת שזזה — פותרים במערכת הייחוס של הקרון
+  // (מחסירים את מהירותו ומחזירים אחרי), כך שרכבת נוסעת גוררת ודוחפת, ורכבת עומדת היא קיר
+  const _wag = [], NO_STATIC = { near: (a, b, c, d, out) => { out.length = 0; return out; } };
+  const _wagP = { pts: new Float64Array(8), minX: 0, maxX: 0, minZ: 0, maxZ: 0, h: 4, base: 0, top: 0, id: 'train', kind: 'train' }, _wagL = [_wagP];
+  function hitTrains(v) {
+    const Tr = ctx.api('traffic');
+    if (!Tr.trainsNear || v.ph.boat) return;
+    _wag.length = 0;
+    Tr.trainsNear(v.p.x, v.p.z, v.info.len * 0.5 + 16, _wag);
+    for (let i = 0; i < _wag.length; i++) {
+      const w = _wag[i], yb = v.p.y - v.ph.comY;
+      if (yb + v.info.h < w.y + 0.3 || yb > w.y + w.h) continue; // מתחת לגשר הרכבת / מעליה
+      const c = Math.cos(w.heading), s = Math.sin(w.heading), a = w.w / 2, b = w.len / 2, P = _wagP, q = P.pts;
+      q[0] = w.x + a * c - b * s; q[1] = w.z + a * s + b * c; q[2] = w.x + a * c + b * s; q[3] = w.z + a * s - b * c;
+      q[4] = w.x - a * c + b * s; q[5] = w.z - a * s - b * c; q[6] = w.x - a * c - b * s; q[7] = w.z - a * s + b * c;
+      P.minX = Math.min(q[0], q[2], q[4], q[6]); P.maxX = Math.max(q[0], q[2], q[4], q[6]);
+      P.minZ = Math.min(q[1], q[3], q[5], q[7]); P.maxZ = Math.max(q[1], q[3], q[5], q[7]);
+      P.base = w.y; P.top = w.y + w.h;
+      const tx = s * (w.v || 0), tz = -c * (w.v || 0);
+      v.vel.x -= tx; v.vel.z -= tz;
+      collideStatic(v, NO_STATIC, E, _wagL);
+      v.vel.x += tx; v.vel.z += tz;
+    }
+  }
   // מכשולים מ-city (כשאין בניינים ב-world.json)
   // r6-cpu: מטמון לכל רכב — שאילתה חדשה רק אחרי תזוזה של 2 מ' (ברדיוס גדול ב-2 מ'), כך שכל מכשול בטווח len+4
   // מהמיקום הנוכחי כבר ברשימה; הבדיקה המדויקת (collideStatic) — כמו קודם
@@ -889,12 +947,30 @@ export default function create() {
     const C = ctx.api('city');
     // יש מצולעי בניינים מ-world.json → מ-city רק מעקות הגשרים (B09)
     const boxes = C && C.collidersNear(v.p.x, v.p.z, v.info.len + 4 + SX_MOVE, statics.count() > 0 ? 'rail' : undefined);
-    if (!boxes || !boxes.length) return null;
     const out = v._sx || (v._sx = []);
     out.length = 0;
+    // גזעי עצים — רק לרכב של השחקן (קודם נסעו דרך כל עץ כאילו איננו). התנועה והמשטרה לא יורדות מהכביש
+    if (v.driver === 'player') {
+      const Wd = ctx.api('world');
+      _trunks.length = 0;
+      if (Wd.trunksNear) Wd.trunksNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks);
+      if (C && C.solidsNear) C.solidsNear(v.p.x, v.p.z, v.info.len * 0.5 + 1 + SX_MOVE, _trunks); // עמודי רמזור ושלטי חוצות
+      for (const t of _trunks) {
+        let P = boxCache.get(t.id);
+        if (!P) {
+          const a = new Float64Array(12);
+          for (let i = 0; i < 6; i++) { a[i * 2] = t.x + Math.cos((i * Math.PI) / 3) * t.r; a[i * 2 + 1] = t.z + Math.sin((i * Math.PI) / 3) * t.r; }
+          P = { pts: a, minX: t.x - t.r, maxX: t.x + t.r, minZ: t.z - t.r, maxZ: t.z + t.r, h: 3, base: t.y, top: t.y + 3, id: t.id, kind: 'tree' };
+          boxCache.set(t.id, P);
+        }
+        out.push(P);
+      }
+    }
+    if (!boxes) return out.length ? out : null;
     for (const b of boxes) {
       const key = b.id != null ? b.id : `${b.minX},${b.minZ}`;
       let P = boxCache.get(key);
+      if (!P && b.seg) { P = railPoly(b.seg, b.y0, b.y1, b.id); boxCache.set(key, P); }
       if (!P) {
         const a = new Float64Array([b.minX, b.minZ, b.maxX, b.minZ, b.maxX, b.maxZ, b.minX, b.maxZ]);
         const base = b.rail ? b.y0 : 0, top = b.rail ? b.y1 : b.h || 8;
@@ -904,7 +980,19 @@ export default function create() {
       }
       out.push(P);
     }
-    return out;
+    return out.length ? out : null;
+  }
+  const _trunks = [];
+  // עמוד / פח / ספסל שנשבר (city:prop-broken): קודם הרכב לא הרגיש כלום. מעט מהירות הולכת לאיבוד לפי המסה (מכונית ששוברת עמוד
+  // תאורה — כ-7%, אופנוע — כשליש), והמצלמה רועדת (player מאזין ל-vehicle:collision)
+  function onPropBroken(e) {
+    const v = e && e.by && list.get(e.by);
+    if (!v || v.driver !== 'player') return;
+    const J = e.kind === 'lamp' ? 1400 : 300, sp = v.vel.length();
+    const dv = Math.min(sp * 0.35, J / v.ph.m * Math.min(1, sp / 10));
+    if (sp < 1 || v.tier !== 'full') return;
+    v.vel.multiplyScalar(1 - dv / sp);
+    ctx.emit('vehicle:prop-hit', { vid: v.id, kind: e.kind, dv: Math.round(dv * 10) / 10 });
   }
 
   // ---------- ציור ----------
@@ -1165,6 +1253,7 @@ export default function create() {
       const R = ctx.api('render');
       R.add(root);
       ctx.on('core:system-fallback', reAdd);
+      ctx.on('city:prop-broken', onPropBroken);
       // בקשת r7-cars: רמת הפירוט של החומרים לפי האיכות בפועל של render (גם 'auto' — מגיע ב-render:quality)
       try { if (R.quality) setVehicleQuality(R.quality()); } catch { /* */ }
       ctx.on('render:quality', (e) => { try { if (e && e.level) setVehicleQuality(e.level); } catch { /* */ } });
@@ -1178,16 +1267,9 @@ export default function create() {
     update,
     frame,
     save: () => ({ list: [...list.values()].filter((v) => v.driver === 'player').map((v) => { const o = pub(v); return { type: v.type, x: o.x, z: o.z, heading: v.heading, damage: v.damage, color: v.color, upg: v.upg }; }) }),
-    load(s) {
-      if (!s || !Array.isArray(s.list) || !s.list.length) return;
-      const mine = [...list.values()].find((v) => v.driver === 'player');
-      const sv = s.list[0];
-      if (mine && sv && sv.type === mine.type) {
-        if (Number.isFinite(sv.damage)) mine.damage = sv.damage;
-        if (sv.upg) api.setUpgrades(mine.id, sv.upg);
-        if (sv.color) api.setColor(mine.id, sv.color);
-      }
-    },
+    // הרכב של השחקן נטען אצל player (player.car: דגם, צבע, נזק, מקום) — vehicles נטענת לפניו, כשהרכב הנכון עוד לא קיים.
+    // list נשאר בשמירה לתאימות עם גרסאות קודמות; השדרוגים — economy מחילה על כל רכב שהשחקן נכנס אליו
+    load() {},
     snapshot: () => ({
       count: list.size,
       list: [...list.values()].map((v) => { const o = originOf(v, _v); return { id: v.id, type: v.type, x: r3(o.x), z: r3(o.z), heading: r3(v.heading), speed: r3(v.speed), driver: v.driver }; }),

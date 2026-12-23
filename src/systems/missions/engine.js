@@ -581,7 +581,9 @@ export function createEngine(ctx, story, acts) {
     autoRepair(def);
     tutorialPolice(def);
     promptNear = null; // ההנחיה "לחץ G" מתחלפת במטרת המשימה
-    const from = opts.from ?? resume[def.id] ?? 0;
+    // שלב שלא קיים (שמירה פגומה, או משימה שהשתנתה בין גרסאות) — מההתחלה
+    const want = opts.from ?? resume[def.id] ?? 0;
+    const from = def.steps[want] ? want : 0;
     delete resume[def.id];
     retry = null;
     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false };
@@ -1305,20 +1307,23 @@ export function createEngine(ctx, story, acts) {
   function load(s) {
     if (!s) return;
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
-    if (M) { exitStep(false); comms.cancel(M.id); cleanupVehicles(M); clearMissionUi(); M = null; }
+    // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
+    if (M) abort(true);
+    dropRetry(); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
+    comms.reset();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
     done.clear();
-    for (const id of s.done || []) done.add(id);
+    for (const id of Array.isArray(s.done) ? s.done : []) done.add(id);
     for (const k of Object.keys(flags)) delete flags[k];
     Object.assign(flags, s.flags || {});
-    chapter = s.chapter || 0;
+    chapter = Number(s.chapter) || 0;
     for (const k of Object.keys(readyAt)) delete readyAt[k];
-    for (const [k, v] of Object.entries(s.readyIn || {})) readyAt[k] = t - v;
+    for (const [k, v] of Object.entries(s.readyIn || {})) if (Number.isFinite(v)) readyAt[k] = t - v;
     for (const k of Object.keys(resume)) delete resume[k];
     Object.assign(resume, s.resume || {});
     announced.clear();
-    for (const a of s.announced || []) announced.add(a);
+    for (const a of Array.isArray(s.announced) ? s.announced : []) announced.add(a);
     side.load(s.side);
     crewSafe(() => crew.load(s.crew));
     retry = null;

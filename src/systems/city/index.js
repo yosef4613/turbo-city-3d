@@ -534,6 +534,7 @@ export default function create() {
       const m = brands.brandMeta(best.brand) || {};
       return { ...best, name: m.name || best.brand, kind: m.kind || '', dist: Math.round(bd * 10) / 10 };
     },
+    solidsNear: (x, z, r, out = []) => (props && props.solidsNear ? props.solidsNear(x, z, r, out) : out), // עמודי רמזור ושלטי חוצות
     breakProp: (id, by) => (props ? props.breakProp(id, by) : false),
     // סבב 6 — מתגי "זול" בשיידרים של העיר (למדידה על GPU משולב, ?diag של render): { noise, env, interior, lamps } —
     // true = מכבה את הרכיב. בלי וריאנט שיידר (uniform אחד); חוזר: המצב הנוכחי. גם ‎?citycheap=noise,env,interior,lamps
@@ -1163,6 +1164,7 @@ export default function create() {
         makeSignAtlas: brands.makeSignAtlas,
         textTexture: brands.textTexture,
         brands,
+        vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
         mats, net,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
@@ -1170,6 +1172,8 @@ export default function create() {
         spots: [],
       };
       brands.setShopWorld(world); // שלט אמיתי לכל חנות: מיפוי קבוע בניין → מותג (shops.js), לפני הבניינים
+      // מזחים: מעקה הגדה לא חוסם את הכניסה אליהם (roads.js)
+      env.piers = (world.areas || []).filter((a) => a.kind === 'pier' && a.poly).map((a) => ({ x0: Math.min(...a.poly.map((q) => q[0])), x1: Math.max(...a.poly.map((q) => q[0])), z0: Math.min(...a.poly.map((q) => q[1])), z1: Math.max(...a.poly.map((q) => q[1])) }));
       const { signalHeads } = buildRoads(net, env);
       mark();
       buildBridges(net, env);

@@ -98,13 +98,33 @@ function emitPiece(g, piece, yOf, colr, par) {
   }
 }
 
+// משולש שטוח של 24 מ' מעל קרקע קמורה (גדת הנהר) "מרחף" מעל הקרקע — הולכים ושוקעים בו. תא כזה נחתך לתאים של 6 מ'.
+function bulges(piece, yOf) {
+  const tri = earcut(piece.flat());
+  for (let i = 0; i < tri.length; i += 3) {
+    const a = piece[tri[i]], b = piece[tri[i + 1]], c = piece[tri[i + 2]];
+    const ya = yOf(a[0], a[1]), yb = yOf(b[0], b[1]), yc = yOf(c[0], c[1]);
+    for (let u = 0; u <= 4; u++) for (let v = 0; u + v <= 4; v++) {
+      const wa = u / 4, wb = v / 4, wc = 1 - wa - wb;
+      if (wa * ya + wb * yb + wc * yc - yOf(wa * a[0] + wb * b[0] + wc * c[0], wa * a[1] + wb * b[1] + wc * c[1]) > 0.45) return true;
+    }
+  }
+  return false;
+}
+
 function fillPoly(g, ring, yOf, colr, par, cut = null) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+  const pieces = [];
   for (let x = Math.floor(minX / GRID) * GRID; x < maxX; x += GRID) {
     for (let z = Math.floor(minZ / GRID) * GRID; z < maxZ; z += GRID) {
-      const piece = clipRect(ring, x, z, x + GRID, z + GRID);
-      if (piece.length < 3) continue;
+      const big = clipRect(ring, x, z, x + GRID, z + GRID);
+      if (big.length < 3) continue;
+      if (!bulges(big, yOf)) { pieces.push(big); continue; }
+      for (let sx = x; sx < x + GRID; sx += 6) for (let sz = z; sz < z + GRID; sz += 6) { const s = clipRect(big, sx, sz, sx + 6, sz + 6); if (s.length >= 3) pieces.push(s); }
+    }
+  }
+  for (const piece of pieces) {
       const flat = [];
       for (const p of piece) flat.push(p[0], p[1]);
       const tri = earcut(flat);
@@ -125,7 +145,6 @@ function fillPoly(g, ring, yOf, colr, par, cut = null) {
         const ux = B[0] - A[0], uz = B[2] - A[2], wx = C[0] - A[0], wz = C[2] - A[2];
         if (uz * wx - ux * wz >= 0) g.triAuto(A, B, C, colr, par); else g.triAuto(A, C, B, colr, par);
       }
-    }
   }
 }
 // פס סימון ישר (מ-a ל-b ברוחב w)

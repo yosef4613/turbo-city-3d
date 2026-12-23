@@ -634,6 +634,13 @@ export function buildRoads(net, env) {
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
   for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  // מדרכה שמרחפת מעל גדה או מדרון (גם בפינות הצמתים): סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים
+  if (env.addDeck) for (const w of ctx.walks) {
+    const { I0, I1, O0, O1 } = w;
+    if (!(Math.max(w.bO0 - env.H(O0[0], O0[1]), w.bO1 - env.H(O1[0], O1[1])) > 0.6)) continue;
+    const width = Math.max(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
+    env.addDeck({ ei: -1, ax: (I0[0] + O0[0]) / 2, az: (I0[1] + O0[1]) / 2, bx: (I1[0] + O1[0]) / 2, bz: (I1[1] + O1[1]) / 2, ya: (w.bI0 + w.bO0) / 2, yb: (w.bI1 + w.bO1) / 2, w: width / 2 + 0.2, ext: false });
+  }
   for (const w of ctx.walks) emitWalk(w, ctx);
   emitMarks(ctx);
   // (r2-roads-clean) עמוד רמזור שנפל על משטח של כביש אחר (צמתים צמודים, זרוע שכנה) — זז הרחק מהזרוע שלו, ואם צריך
@@ -706,6 +713,7 @@ function bankRails(q, g, env, ctx, poiPts) {
       const d = Math.max(e0 + 0.3, hit - 1), x = p.x + rx * d, z = p.z + rz * d;
       for (const [px, pz] of poiPts) if ((px - x) ** 2 + (pz - z) ** 2 < BANK_POI * BANK_POI) return null;
       if (ctx.FP.yAt(x, z, null, 0.3) != null) return null;
+      for (const r of env.piers || []) if (x > r.x0 - 1.5 && x < r.x1 + 1.5 && z > r.z0 - 1.5 && z < r.z1 + 1.5) return null;
       return [x, env.H(x, z), z];
     });
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -725,6 +733,7 @@ function bankRails(q, g, env, ctx, poiPts) {
         env.addCollider({
           minX: Math.min(x0, x1) - 0.15, maxX: Math.max(x0, x1) + 0.15, minZ: Math.min(z0, z1) - 0.15, maxZ: Math.max(z0, z1) + 0.15,
           h: top - Math.min(y0, y1), id: `bank:${q.e.id}:${sd}:${i}:${k}`, y0: Math.min(y0, y1) - 0.3, y1: top, rail: true,
+          seg: [x0, z0, x1, z1, 0.15, k > 0 || pts[i - 1] ? 0 : 1, k + 1 < n || pts[i + 2] ? 0 : 1], // כמו ב-bridges.js
         }, null);
       }
     }
