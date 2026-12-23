@@ -428,7 +428,7 @@ async function playSpecial(a, obj, s) {
   // דף / כרטיס פתוח בחדר: קוראים (6 שנ'), מצלמים וסוגרים ב-F
   if (R.in && await sheetOpen()) { await closeSheet(); return true; }
   // ---- מבנים ----
-  if (/היכנס לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
+  if (/(היכנס|חזור) לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
   if (/מחסן 228|משרד של יעקב/.test(obj)) {
     if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('port'); return true; }
     if (R.room !== 'office') { await roomGo({ x: -1.5, z: -1.6 }, { stop: 0.6 }); await step(30); if ((await rooms()).room === 'office') await actionShots('office'); }
@@ -906,7 +906,7 @@ async function playMission(id) {
     const a = s.a;
     const k = [a.stepId, a.phase || '', a.need || '', a.intro ? 'intro' : ''].join('|');
     // "אותו מצב": שלב, phase, need והמטרה (בלי מספרים). התקרבות ליעד ב-40 מ' — התקדמות
-    const sk = k + '|' + String(a.objective || '').replace(/[0-9:▰▱✓★%]+/g, '');
+    const sk = k + '|' + (a.type === 'race' ? String(a.objective || '').replace(/ · מקום.*/, '') : String(a.objective || '').replace(/[0-9:▰▱✓★%]+/g, '')); // במירוץ — נקודה חדשה היא התקדמות
     const dT = a.target ? Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) : 1e9;
     if (sk !== stKey) { stKey = sk; stepTick = s.tick; bestD = dT; tries = 0; }
     else if (dT < bestD - 40) { bestD = dT; stepTick = s.tick; }
