@@ -33,19 +33,23 @@ export function createInside({ env, ctx, shops }) {
   function hint(h) { const k = h ? h.text + (h.sub || '') : ''; if (k === hintKey) return; hintKey = k; call('ui', 'prompt', h || null); }
 
   // ---------- הדלתות בעיר ----------
+  const ELSEWHERE = new Set(['fuel']); // תחנות הדלק: הפנים שלהן במכונה 64 (city/rooms) — כאן לא פותחים דלת
   let DOORS = null, near = null, tick = 0, WD = null, SD = null; // WD — הדלת הקרובה (walkdoor), SD — הכנפיים
   function doors() {
     if (DOORS) return DOORS;
     const list = shops() || []; if (!list.length) return [];
     DOORS = [];
-    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
+    for (const s of list) { const e = entryOf(s.brand); if (!e || !ROOMS[e.room] || !s.sign || ELSEWHERE.has(s.brand)) continue; DOORS.push({ bid: s.bid, brand: s.brand, name: e.name || s.name, x: s.sign.x + s.sign.nx * 1.1, z: s.sign.z + s.sign.nz * 1.1, nx: s.sign.nx, nz: s.sign.nz, biz: s.biz }); }
     return DOORS;
   }
   const _p = {};
   const doorY = (d) => (env.H ? env.H(d.x - d.nx * 1.1, d.z - d.nz * 1.1) : 0);
   // בניין שיש לו פנים בערכה של המבנים הגדולים (city/rooms, מכונות 62–64) — הדלת שלו קודמת, לא פותחים שם חנות
   let TAKEN = null;
-  const taken = (d) => { if (!TAKEN) { TAKEN = []; try { const R = api('city').rooms && api('city').rooms(); const L = R && (R.doors ? R.doors() : []); for (const q of L || []) if (Number.isFinite(q.x)) TAKEN.push(q); } catch { /* */ } } return TAKEN.some((q) => Math.hypot(q.x - d.x, q.z - d.z) < 14); };
+  function taken(d) {
+    if (!TAKEN) { TAKEN = []; try { const R = api('city').rooms && api('city').rooms(); for (const p of (R && R.places ? R.places() : [])) for (const q of p.doors || []) if (Number.isFinite(q.x)) TAKEN.push(q); } catch { /* */ } }
+    return TAKEN.some((q) => Math.hypot(q.x - d.x, q.z - d.z) < 12);
+  }
   function stepOut(dt) {
     const Pl = api('player'), p = Pl && (Pl.positionInto ? Pl.positionInto(_p) : Pl.position && Pl.position()); if (!p) return;
     const foot = call('player', 'mode') === 'foot';
