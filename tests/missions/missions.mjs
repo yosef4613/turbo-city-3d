@@ -13,6 +13,7 @@
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
@@ -22,6 +23,8 @@ import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 // סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
 const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+// קובץ פרק שמייבא JSON (ch8_kit.js): Vite עושה את זה לבד, ול-Node צריך להגיד
+registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
 const STORY_TYPES = [...BASE_TYPES];
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
