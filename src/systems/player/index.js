@@ -104,7 +104,7 @@ export default function createPlayer() {
     if (y != null) {
       let h = w.heightAt(x, z);
       const top = w.raycastGround(x, z);
-      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return volumeFloor(x, z, yIn, top); // (r5-farm) גם ברגל: רצפות ומדרגות של מקום עם מפלסים
+      if (Number.isFinite(top) && (top <= y + 1.2 || !Number.isFinite(h))) return volumeFloor(x, z, yIn, top); // גם כאן שואלים את המפלסים: בלי זה אי אפשר לעלות במגדל השעון ובמבצר
       const dk = w.deckAt ? w.deckAt(x, z) : null;
       if (dk != null && dk > h && dk <= y + 1.2) h = dk;
       return volumeFloor(x, z, yIn, Number.isFinite(h) ? h : 0);
@@ -184,6 +184,7 @@ export default function createPlayer() {
     const C = ctx.api('city');
     _wo.x = x; _wo.y = y; _wo.z = z; _wd.x = dx; _wd.z = dz;
     const h = C.raycast(_wo, _wd, far);
+    if (h && typeof h.id === 'string' && h.id.startsWith('vol:')) return null; // מגדל השעון, המבצר: הקירות עצמם ב-volumes, והפתח פתוח
     return h && h.point && !C.raycast(_wo, UPV, 400) ? h : null;
   };
 
