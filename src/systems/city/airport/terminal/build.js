@@ -66,7 +66,7 @@ function buildTerminal(P, L, holes = []) {
   const R = P.rooms;
   floor(R.wcAir.x0, R.wcAir.z0, R.wcAir.x1, R.wcAir.z1, '#97a19f', S.tile); floor(R.wcLand.x0, R.wcLand.z0, R.wcLand.x1, R.wcLand.z1, '#97a19f', S.tile);
   floor(R.prayer.x0, R.prayer.z0, R.prayer.x1, R.prayer.z1, '#8a5f38', S.planks);
-  inlay(R.lounge.x0, R.lounge.z0, R.lounge.x1, R.lounge.z1, '#3e4d55', S.carpet, '#6d4a30', 0.6, S.planks);
+  inlay(R.lounge.x0, R.lounge.z0, R.lounge.x1, R.lounge.z1, '#4f6267', S.carpet, '#8a6240', 0.6, S.planks);
   floor(R.kids.x0, R.kids.z0, R.kids.x1, R.kids.z1, '#4d8fa8', S.carpet);
   floor(R.cafe.x0, R.cafe.z0 - 2, R.cafe.x1, R.cafe.z1, '#7d5737', S.planks);
   inlay(P.food[0].x - 6.5, ZSEC, P.food[4].x + 6.5, ZSEC + 13.6, '#9a6a48', S.tile, '#54402f', 0.3);
@@ -209,7 +209,7 @@ function buildTerminal(P, L, holes = []) {
   for (const s of [-1, 1]) {
     for (let i = 0; i < 9; i++) F.trolley(s * (14.2 + i * 0.36), 1.15, s * Math.PI / 2);
     B.beam([s * 13.4, 0.1, 0.62], [s * 18.2, 0.1, 0.62], 0.05, C.steel, S.chrome); B.beam([s * 13.4, 0.1, 1.68], [s * 18.2, 0.1, 1.68], 0.05, C.steel, S.chrome);
-    box(Math.min(s * 13.3, s * 13.42), 0, 0.55, Math.max(s * 13.3, s * 13.42), 1.25, 1.75, '#b02a2a', S.carpaint);
+    for (const z of [0.6, 1.7]) box(s * 13.36 - 0.04, 0, z - 0.04, s * 13.36 + 0.04, 1.2, z + 0.04, C.steel, S.chrome); box(s * 13.36 - 0.03, 0.82, 0.6, s * 13.36 + 0.03, 1.16, 1.7, '#a12c2c', S.carpaint, { bot: true }); box(s * 13.36 - 0.035, 0.74, 0.6, s * 13.36 + 0.035, 0.78, 1.7, '#d9d0c0', S.paint, { bot: true });
     block(s * 13.3, 0.5, s * 18.4, 1.8);
   }
   // ---- לוח הטיסות הראשי (מושעה מהתקרה, שני צדדים) ----
@@ -263,7 +263,7 @@ function buildTerminal(P, L, holes = []) {
   // ---- קפה הטרמינל (צד הנוסעים, מערב) ----
   {
     const r = R.cafe, z = r.z0;
-    box(r.x0, 0, z, r.x1, 4.2, z + 0.3, '#5a3d28', S.rib, { g: 1 }); box(r.x0 + 1, 4.2, z - 0.1, r.x1, 4.34, z + 2.9, '#3b2a1d', S.wood, { bot: true });
+    box(r.x0, 0, z, r.x1, 4.2, z + 0.3, '#8a6242', S.rib, { g: 1 }); box(r.x0 + 1, 4.2, z - 0.1, r.x1, 4.34, z + 2.9, '#3b2a1d', S.wood, { bot: true });
     F.rack(r.x0 + 4.4, z + 0.5, 4.6, 0, { h: 1.9, lv: 3, d: 0.36, y: 1.0, pal: ['#6d4326', '#c9b28a', '#8a2f2a', '#3b5a48'], pw: 0.14, frame: '#3b2a1d' });
     F.rack(r.x0 + 13.4, z + 0.5, 4.6, 0, { h: 1.9, lv: 3, d: 0.36, y: 1.0, pal: ['#d8cbb0', '#7d5734', '#a5752f'], pw: 0.1, frame: '#3b2a1d' });
     sign('cafe', r.x0 + 9, 3.6, z + 0.36, 8, 1.1, 's');
@@ -493,7 +493,7 @@ function buildTerminal(P, L, holes = []) {
     // תצוגת הראווה מאחורי הזכוכית
     for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { const px = s.x + e * (3.6 + i * 1.55); if (e < 0 && i < 0) continue; bx(px, 0, z1 - 0.62, 0.62, 0.42 + (i % 2) * 0.22, 0.62, i % 2 ? '#d8cdb8' : D.fascia, S.wood); B.fine(() => B.quiet(() => hero(id, px, 0.42 + (i % 2) * 0.22, z1 - 0.62, i + (e > 0 ? 2 : 0), 1.7))); }
     register(x0 + 2.4, z1 - 2.6, id, { panel: D.fascia, body: '#3a3029' });
-    if (id === 'apt-electronics') for (let i = 0; i < 3; i++) { box(s.x - 5.4 + i * 3.8, 2.62, z0 + 0.26, s.x - 2.2 + i * 3.8, 4.3, z0 + 0.36, '#101214', S.paint, { bot: true }); box(s.x - 5.3 + i * 3.8, 2.7, z0 + 0.36, s.x - 2.3 + i * 3.8, 4.22, z0 + 0.37, ['#3f7fae', '#c2803f', '#4f9a68'][i], S.glow); }
+    if (id === 'apt-electronics') for (let i = 0; i < 3; i++) { box(s.x - 5.4 + i * 3.8, 2.62, z0 + 0.26, s.x - 2.2 + i * 3.8, 4.3, z0 + 0.36, '#101214', S.paint, { bot: true }); const X = s.x - 5.3 + i * 3.8, q = (a, b, c, d, cc, o) => box(X + a, 2.7 + b, z0 + 0.36, X + c, 2.7 + d, z0 + 0.37 + o, cc, S.glow, { skip: 'tew' }), T3 = [['#3f86c4', '#7fb6dd', '#3f7a48', '#2c5a36', '#ffe9a8'], ['#c2683a', '#e8a55a', '#6b4a3a', '#46332c', '#ffe2a0'], ['#1d3a5f', '#3f6a94', '#24476b', '#162f4a', '#e6eef4']][i]; q(0, 0, 3, 1.52, T3[0], 0); q(0, 0, 3, 0.85, T3[1], 0.002); for (let h = 0; h < 10; h++) { q(h * 0.3, 0, h * 0.3 + 0.3, 0.42 + 0.2 * Math.sin(h * 0.9 + i), T3[2], 0.004); q(h * 0.3, 0, h * 0.3 + 0.3, 0.2 + 0.12 * Math.sin(h * 0.7 + i * 2 + 1), T3[3], 0.006); } q(2.2, 1.0, 2.5, 1.3, T3[4], 0.003); }
     if (id === 'apt-pharmacy') { box(s.x - 0.22, 2.75, z0 + 0.25, s.x + 0.22, 4.25, z0 + 0.36, '#2fae5a', S.glow, { bot: true }); box(s.x - 0.75, 3.28, z0 + 0.25, s.x + 0.75, 3.72, z0 + 0.365, '#2fae5a', S.glow, { bot: true }); }
     spots.push({ kind: 'stand', x: s.x + 1.4, z: z0 + 2.4, yaw: 0, tag: 'shop-' + id });
   }
@@ -501,7 +501,7 @@ function buildTerminal(P, L, holes = []) {
   function hero(id, x, y, z, i, s = 1) {
     const P5 = ['#a5303a', '#2a5f8f', '#c99a2e', '#2f6b45', '#c2672a'], c = P5[i % 5];
     at(x, y, z, (i * 1.3) % 0.5 - 0.25, () => {
-      if (id === 'apt-books') { for (let q = 0; q < 2 + i % 3; q++) { bx(0, q * 0.05 * s, 0, 0.24 * s, 0.045 * s, 0.32 * s, P5[(i + q) % 5], S.leather); bx(0.006, q * 0.05 * s + 0.006, 0.006, 0.236 * s, 0.032 * s, 0.32 * s, '#e6dcc8', S.paint); } if (s > 1) { bx(0, 0.2, -0.1, 0.34, 0.46, 0.05, c, S.leather, { lean: -0.08 }); bx(0, 0.4, -0.085, 0.22, 0.04, 0.045, '#d8b25a', S.gold, { lean: -0.01 }); } } else if (id === 'apt-toys') {
+      if (id === 'apt-books') { for (let q = 0; q < 2 + i % 3; q++) { const o = (q % 2) * 0.014 * s; bx(o, q * 0.052 * s, 0, 0.24 * s, 0.05 * s, 0.32 * s, P5[(i + q) % 5], S.leather); bx(o + 0.03 * s, q * 0.052 * s + 0.012 * s, 0.012 * s, 0.19 * s, 0.026 * s, 0.32 * s, '#d9cfba', S.paint, { skip: 'tewn' }); } if (s > 1) { bx(0, 0.2, -0.1, 0.34, 0.46, 0.05, c, S.leather, { lean: -0.08 }); bx(0, 0.4, -0.085, 0.22, 0.04, 0.045, '#d8b25a', S.gold, { lean: -0.01 }); } } else if (id === 'apt-toys') {
         const t = i % 4;
         if (t === 0) { bx(0, 0.06 * s, 0, 0.09 * s, 0.1 * s, 0.42 * s, '#e6e2d8', S.carpaint); bx(0, 0.09 * s, 0, 0.5 * s, 0.02 * s, 0.11 * s, c, S.carpaint); bx(0, 0.16 * s, -0.18 * s, 0.02 * s, 0.12 * s, 0.08 * s, c, S.carpaint); bx(0, 0.1 * s, 0.215 * s, 0.03, 0.05 * s, 0.01, '#17181a', S.glass); } // מטוס צעצוע
         else if (t === 1) { const f = '#9a6a3a'; B.ball(0, 0.12 * s, 0, 0.11 * s, f, S.fabric, 8); B.ball(0, 0.29 * s, 0, 0.085 * s, f, S.fabric, 8); for (const e of [-1, 1]) { B.ball(e * 0.07 * s, 0.36 * s, 0, 0.032 * s, f, S.fabric, 6); B.ball(e * 0.11 * s, 0.14 * s, 0.04, 0.042 * s, f, S.fabric, 6); B.ball(e * 0.07 * s, 0.04 * s, 0.08 * s, 0.045 * s, f, S.fabric, 6); } bx(0, 0.33 * s, 0.01, 0.15 * s, 0.05 * s, 0.15 * s, '#2a3f5f', S.fabric); } // דובי טייס
@@ -627,7 +627,7 @@ function buildTerminal(P, L, holes = []) {
   room(R.lounge, 'lounge', 's', { lounge: true });
   function room(r, cell, face, opt) {
     const hgt = 4.4, dw = 1.4, d = r.door != null ? r.door : (r.x0 + r.x1) / 2, zf = r.z1, RM = [r.x0, r.z0, r.x1, r.z1 + 0.3];
-    const [wc, wk] = opt.lounge ? ['#5d4630', S.wood] : opt.prayer ? [C.stone, S.stone] : ['#c4c8c2', S.tile];
+    const [wc, wk] = opt.lounge ? ['#a07c56', S.wood] : opt.prayer ? [C.stone, S.stone] : ['#c4c8c2', S.tile];
     for (const xx of [r.x0, r.x1]) { box(xx - 0.12, 0, r.z0, xx + 0.12, hgt, r.z1, wc, wk); wallSeg(xx, r.z0, xx, r.z1, 0.3); }
     box(r.x0, 0, r.z0 - 0.12, r.x1, hgt, r.z0 + 0.12, wc, wk); wallSeg(r.x0, r.z0, r.x1, r.z0, 0.3);
     for (const [a, b] of [[r.x0, d - dw], [d + dw, r.x1]]) {
@@ -635,10 +635,11 @@ function buildTerminal(P, L, holes = []) {
       wallSeg(a, zf, b, zf, 0.3);
     }
     box(d - dw, 2.5, zf - 0.12, d + dw, hgt, zf + 0.12, wc, wk, { bot: true });
-    flat(r.x0, r.z0, r.x1, r.z1, hgt, opt.lounge ? '#6b5138' : C.ceil, opt.lounge ? S.wood : S.plaster, false); flat(r.x0, r.z0 - 0.12, r.x1, r.z1 + 0.12, hgt + 0.15, '#4a4743', S.concrete); box(r.x0 - 0.12, hgt, zf, r.x1 + 0.12, hgt + 0.15, zf + 0.14, C.dark, S.metal);
+    flat(r.x0, r.z0, r.x1, r.z1, hgt, opt.lounge ? '#c9bda8' : C.ceil, S.plaster, false); flat(r.x0, r.z0 - 0.12, r.x1, r.z1 + 0.12, hgt + 0.15, '#4a4743', S.concrete); box(r.x0 - 0.12, hgt, zf, r.x1 + 0.12, hgt + 0.15, zf + 0.14, C.dark, S.metal);
     for (const e of [-1, 1]) box(d + e * (dw + 0.02) - 0.09, 0, zf - 0.18, d + e * (dw + 0.02) + 0.09, 2.55, zf + 0.18, C.woodDark, S.wood); box(d - dw - 0.1, 2.5, zf - 0.18, d + dw + 0.1, 2.68, zf + 0.18, C.woodDark, S.wood, { bot: true });
     sign(cell, d, 3.3, zf + 0.16, 3.4, 0.9, face, 1.2); lamp(d, zf + 0.8, 0.4, 3, { w: 3, h: 3 });
-    downlights(r.x0 + 0.5, r.x1 - 0.5, (r.z0 + r.z1) / 2, hgt, opt.prayer ? 0.75 : 0.62, 6, RM, 4.2, 1.1, 0.5);
+    downlights(r.x0 + 0.5, r.x1 - 0.5, (r.z0 + r.z1) / 2, hgt, opt.prayer ? 0.75 : opt.lounge ? 0.95 : 0.62, opt.lounge ? 8 : 6, RM, opt.lounge ? 3.2 : 4.2, 1.1, 0.5);
+    if (opt.lounge) for (const zz of [r.z0 + 2, r.z1 - 2]) downlights(r.x0 + 0.5, r.x1 - 0.5, zz, hgt, 0.6, 6, RM, 4.4, 1.1, 0.24);
     if (opt.wc) {
       box(d - 3, 0, zf - 2.2, d + 3, 2.6, zf - 2.0, '#8aa0a3', S.tile); block(d - 3, zf - 2.2, d + 3, zf - 2.0);
       box(r.x0 + 0.8, 0.8, r.z0 + 0.15, r.x0 + 5.2, 0.9, r.z0 + 0.75, C.slab, S.marble, { bot: true }); box(r.x0 + 0.8, 0.4, r.z0 + 0.15, r.x0 + 5.2, 0.8, r.z0 + 0.6, C.wood, S.wood, { bot: true });
@@ -811,7 +812,7 @@ function bakeTerminal(lowerY, lists) {
       }
     }
     if (l.shape === false) return;
-    const s = Math.max(0.12, cell * 0.8) * 2, k = Math.min(1, 0.35 + l.I * 0.6);
+    const s = Math.max(0.12, cell * 0.8) * 2, k = Math.min(1, 0.16 + l.I * 0.42);
     for (let j = lo(l.z - hd - s, z0, cz); j <= hi(l.z + hd + s, z0, cz, H); j++) for (let i = lo(l.x - hw - s, x0, cx); i <= hi(l.x + hw + s, x0, cx, W); i++) {
       const v = 1 - Math.hypot(Math.max(Math.abs(x0 + (i + 0.5) * cx - l.x) - hw, 0), Math.max(Math.abs(z0 + (j + 0.5) * cz - l.z) - hd, 0)) / s, o = l.f * W * H + j * W + i;
       if (v > 0) E[o] = Math.max(E[o], v * v * k);

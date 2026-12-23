@@ -85,6 +85,9 @@ export function buildArrivals(P, A, up) {
   floor(152, ZB + 0.4, 154, ZPRE + 2, '#2a8a45', S.epoxy); floor(165, ZB + 0.4, 167, ZPRE + 2, '#a8302c', S.epoxy);
   for (const c of A.carousels) { floor(c.x - 4.6, c.z0 - 4.9, c.x + 4.6, c.z1 + 4.4, '#5b6166', S.terrazzo); floor(c.x - 4.85, c.z0 - 5.15, c.x + 4.85, c.z1 + 4.65, '#c99a2e', S.paint); }
   floor(97, 9.6, 113, ZB, '#7d5737', S.planks);
+  // הציר של הנוסע הנוחת: שביל אבן בהיר עם שוליים כהים — מהביקורת דרך הסרטים, לפני המכס, ובאולם היוצאים אל דלתות המוניות
+  const path = (x0, z0, x1, z1) => { floor(x0, z0, x1, z1, '#b0a591', S.marble); floor(x0 - 0.16, z0 - 0.16, x1 + 0.16, z1 + 0.16, '#45403a', S.marble); };
+  path(69, 19.3, 137.2, 21.9); path(134, 22, 137.2, 47.8); path(137.3, 45, 162, 47.8); path(155, 6.6, 159, 17); path(122, 5, 154.9, 7.8); path(42, 36.9, 62.2, 40);
   floor(45, 21, 62.4, 38, '#6b6458', S.terrazzo);
   floor(LOW.x0, LOW.z0, 68, 5.4, '#8b9391', S.tile);                       // מסדרון הצוות
   floor(LOW.x0, ZB, LOW.x1, LOW.z1, C.floorBag, S.terrazzo); floor(68, LOW.z0, LOW.x1, ZB, C.floor, S.terrazzo);
@@ -347,6 +350,11 @@ export function buildArrivals(P, A, up) {
       block(x - 1.3, tz - 0.6, x + 1.3, tz + 0.6);
     }
     lamp(xc, z - 2, 0.6, 5, { w: 12, d: 0.3, room: [68, LOW.z0, LOW.x1, ZB] });
+  }
+  // ספסלי עץ לאורך הקירות (כבודה ואולם היוצאים), עם עציץ בקצה
+  for (const [x, z, yaw] of [[80, 49.2, Math.PI], [101, 49.2, Math.PI], [124, 49.2, Math.PI], [160, 3.2, 0], [168, 3.2, 0]]) {
+    at(x, 0, z, yaw, () => { for (let i = 0; i < 3; i++) box(-1.6, 0.42, -0.24 + i * 0.165, 1.6, 0.47, -0.1 + i * 0.165, C.wood, S.wood, { bot: true, ao: 0.4 }); for (const e of [-1.3, 1.3]) box(e - 0.04, 0, -0.22, e + 0.04, 0.42, 0.22, '#3a3e43', S.metal, { skip: 't' }); });
+    block(x - 1.6, z - 0.28, x + 1.6, z + 0.28);
   }
   // מושבי המתנה ליד הלוח
   seatRow(116.5, 15.4, 16, -1, 'arrseat');
