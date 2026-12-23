@@ -1,0 +1,177 @@
+{
+ "version": 1,
+ "note": "החווה של טורבו סיטי 3D. המקור במשחק הקודם: 074v_farm.js (FARM_CROPS, FARM_HAND, FARM_MACH_*) ו-074v_farm_plots.js (4 הגידולים הנוספים, FARM2_LOW). seed — ₪ לחלקה · grow — שניות משחק (שנייה אמיתית; שעת משחק = 60) · yield — יחידות · price — ₪ ליחידה · machine — אפשר לקצור בטרקטור.",
+ "crops": [
+  {
+   "id": "wheat",
+   "name": "חיטה",
+   "kind": "field",
+   "seed": 60,
+   "grow": 240,
+   "yield": 10,
+   "price": 26,
+   "machine": true,
+   "color": "#bca951",
+   "unit": "שק חיטה"
+  },
+  {
+   "id": "corn",
+   "name": "תירס",
+   "kind": "field",
+   "seed": 70,
+   "grow": 270,
+   "yield": 10,
+   "price": 30,
+   "machine": true,
+   "color": "#78a04e",
+   "unit": "ארגז תירס"
+  },
+  {
+   "id": "sunflower",
+   "name": "חמניות",
+   "kind": "field",
+   "seed": 80,
+   "grow": 300,
+   "yield": 9,
+   "price": 38,
+   "machine": true,
+   "color": "#e0b52e",
+   "unit": "שק גרעיני חמניות"
+  },
+  {
+   "id": "veg",
+   "name": "ירקות",
+   "kind": "beds",
+   "seed": 35,
+   "grow": 150,
+   "yield": 5,
+   "price": 32,
+   "machine": false,
+   "color": "#509c50",
+   "unit": "ארגז ירקות"
+  },
+  {
+   "id": "tomato",
+   "name": "עגבניות",
+   "kind": "beds",
+   "seed": 50,
+   "grow": 180,
+   "yield": 6,
+   "price": 34,
+   "machine": false,
+   "color": "#c8463a",
+   "unit": "ארגז עגבניות"
+  },
+  {
+   "id": "cucumber",
+   "name": "מלפפונים",
+   "kind": "beds",
+   "seed": 40,
+   "grow": 150,
+   "yield": 6,
+   "price": 28,
+   "machine": false,
+   "color": "#4f8f3f",
+   "unit": "ארגז מלפפונים"
+  },
+  {
+   "id": "strawberry",
+   "name": "תותים",
+   "kind": "beds",
+   "seed": 90,
+   "grow": 360,
+   "yield": 8,
+   "price": 48,
+   "machine": false,
+   "color": "#d63a4f",
+   "unit": "סלסלת תותים"
+  },
+  {
+   "id": "pepper",
+   "name": "פלפלים",
+   "kind": "beds",
+   "seed": 45,
+   "grow": 180,
+   "yield": 6,
+   "price": 36,
+   "machine": false,
+   "color": "#d6312a",
+   "unit": "ארגז פלפלים"
+  },
+  {
+   "id": "melon",
+   "name": "מלונים",
+   "kind": "field",
+   "seed": 70,
+   "grow": 270,
+   "yield": 9,
+   "price": 34,
+   "machine": false,
+   "color": "#d8c27a",
+   "unit": "ארגז מלונים"
+  },
+  {
+   "id": "potato",
+   "name": "תפוחי אדמה",
+   "kind": "field",
+   "seed": 50,
+   "grow": 240,
+   "yield": 10,
+   "price": 24,
+   "machine": true,
+   "color": "#9a7a4a",
+   "unit": "שק תפוחי אדמה"
+  },
+  {
+   "id": "onion",
+   "name": "בצל",
+   "kind": "field",
+   "seed": 40,
+   "grow": 210,
+   "yield": 10,
+   "price": 22,
+   "machine": true,
+   "color": "#c98a4a",
+   "unit": "שק בצל"
+  }
+ ],
+ "low": [
+  "wheat",
+  "melon",
+  "potato",
+  "onion"
+ ],
+ "apple": {
+  "id": "apple",
+  "name": "תפוחים",
+  "yield": 3,
+  "price": 38,
+  "grow": 300,
+  "unit": "ארגז תפוחים",
+  "color": "#d8352a"
+ },
+ "hand": {
+  "perUnit": 0.6,
+  "min": 2
+ },
+ "machine": {
+  "fee": 40,
+  "bonus": 2
+ },
+ "work": {
+  "plow": 5,
+  "sow": 4,
+  "water": 4,
+  "dry": 0.5,
+  "cover": 0.9
+ },
+ "stages": [
+  0.25,
+  0.6,
+  1
+ ],
+ "shop": {
+  "business": "farmmarket",
+  "ownerBonus": 0.1
+ }
+}
