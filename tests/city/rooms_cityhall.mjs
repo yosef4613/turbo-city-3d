@@ -159,7 +159,7 @@ ok('modelYaw מביא את המקום אל הצופה', m.places.every((p) => { 
 
 /* ============ 8) ציורים ============ */
 const ctx = () => { const calls = [], grad = { addColorStop() {} }; return new Proxy({ calls }, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? (s) => ({ width: String(s).length * 7 }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => grad : (...a) => { if (k === 'fillText') calls.push(a); }), set: (o, k, v) => { o[k] = v; return true; } }); };
-const drawBad = []; for (const s of ART.SHEET({ model: m })) { const g = ctx(); try { s.draw(g, s.w, s.h, s.state); if (g.calls.some((c) => /undefined|NaN/.test(c[0]))) drawBad.push(s.name + ':text'); } catch (e) { drawBad.push(s.name + ':' + e.message); } }
+const drawBad = []; for (const s of ART.SHEET({ mini: m })) { const g = ctx(); try { s.draw(g, s.w, s.h, s.state); if (g.calls.some((c) => /undefined|NaN/.test(c[0]))) drawBad.push(s.name + ':text'); } catch (e) { drawBad.push(s.name + ':' + e.message); } }
 ok('כל הציורים רצים', drawBad);
 const at = ART.atlasPlan(), rs = Object.entries(at.rects);
 ok('אטלס אחד עד 2048, בלי חפיפות', at.used <= 2048 && at.w === 2048 && rs.every(([, a], i) => a.x + a.w <= 2048 && rs.slice(i + 1).every(([, b]) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), `${rs.length} מלבנים, גובה ${at.used}`);

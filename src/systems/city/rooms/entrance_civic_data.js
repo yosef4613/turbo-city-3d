@@ -6,11 +6,12 @@ export const PLACES = [
   {
     id: 'radio_station', room: 'radio', poi: 'radio_station', name: 'קול טורבו', w: 2.8, h: 2.9, depth: 1.2, jamb: 0.3, head: 0.95,
     style: { canopy: [7.2, 2.3, 0.22], side: 2.6, colors: { inside: '#E9D9BD', glow: WARM, step: '#6B7178', jamb: '#12293A', trim: '#2A3B48', canopy: '#12293A', accent: '#62C8F4', glass: '#BFD3E0', leaf: '#1B2C38', leaf2: '#1B2C38', handle: '#E3E7EA' } },
-    sign: { text: 'קול טורבו', sub: '101.7 · בואו להגיד שלום', w: 3.4, h: 0.86, y: 2.95, out: 1.22, bg: '#0A141D', fg: '#FFE08A', fg2: '#9FD9F5', line: '#62C8F4' },
+    sign: { text: 'קול טורבו', sub: '101.7 · בואו להגיד שלום', w: 4.4, h: 1.1, y: 4.09, out: 2.26, // עומד על קצה הגגון, שלא יוסתר
+      bg: '#0A141D', fg: '#FFE08A', fg2: '#9FD9F5', line: '#62C8F4' },
   },
   {
-    // בין שני העמודים האמצעיים (העמודים כל 4 מ' מ-3 מ' מהקצה)
-    id: 'city_hall', room: 'cityhall', poi: 'city_hall', name: 'העירייה', shift: -1, w: 2.6, h: 3.5, depth: 1.0, jamb: 0.5, head: 0.8,
+    // באמצע החזית, במפתח הרחב שבין העמודים (landmarks.js · hallCols)
+    id: 'city_hall', room: 'cityhall', poi: 'city_hall', name: 'העירייה', w: 2.6, h: 3.5, depth: 1.0, jamb: 0.5, head: 0.8,
     style: { stone: true, base: true, pediment: 1.05, swing: true, leaf: 'wood', colors: { inside: '#EAD9B8', glow: WARM, step: '#E6D3B3', jamb: '#F4F1EA', trim: '#C9B78F', canopy: '#F4F1EA', accent: '#C9A24A', glass: '#CFE0E8', leaf: '#5B3A22', leaf2: '#6E4A2C', handle: '#D8B24A' } },
     sign: { text: 'עיריית טורבו סיטי', sub: 'ברוכים הבאים', w: 3.1, h: 0.68, y: 3.55, out: 1.02, bg: '#F4F1EA', fg: '#7A5A2A' },
   },

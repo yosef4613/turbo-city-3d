@@ -23,6 +23,8 @@ const WHITE = '#F4F1EA', WARM = '#FFE2B0';
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 function centroid(r) { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[1]; } return [x / r.length, z / r.length]; }
 
+// עמודי העירייה: 3.4 מ' לכל צד של אמצע החזית (שם הדלת), ואז כל 4 מ'
+const hallCols = (L) => { const out = []; for (let d = 3.4; d < L / 2 - 2; d += 4) out.push(L / 2 - d, L / 2 + d); return out; };
 export function buildLandmarks(world, env) {
   const MK = env.marks || null; // ?test&budget — מקטעי זמן
   const group = new THREE.Group();
@@ -617,7 +619,7 @@ export function buildLandmarks(world, env) {
     if (isHall) {
       // עמודים, כרכוב ומדרגות
       const colH = Math.min(info.top - info.y0 - 2, 12);
-      for (let s = 3; s < L - 2; s += 4) {
+      for (const s of hallCols(L)) { // סימטרי סביב הדלת, עם מפתח אמצעי רחב
         const x = a[0] + ux * s + nx * 3, z = a[1] + uz * s + nz * 3;
         info.g.cyl(x, info.y0, z, 0.55, 0.5, colH, 9, col('#F4F1EA'), PL, { noTop: true });
         info.g.box(x, info.y0 + colH - 0.55, z, 1.4, 1.4, 0.55, Math.atan2(uz, ux), col('#EFE3C6'), PL, { noTop: true, bottom: true });
@@ -675,7 +677,7 @@ export function buildLandmarks(world, env) {
       mass(F, 8.5, e + 0.6, -17, 0.9, Y - 0.5, T + 7.5, '#8A6A4C', [K.METAL, 6, 3, 0], { bay: 0.9, cap: lt, out: 0.45, ch: 1.1 });
       pane(F, 8.9 + (e - 8.5) / 2 - 0.45, 8.9 + (e - 8.5) / 2 + 0.45, 0.96, Y + 5, T + 5.6, '#8FA9B4', [K.CURTAIN, 5, 3.4, 20], 1);
       pane(F, -7.2, 7.2, 0.1, Y, Y + 8.5, '#8FA9B4', [K.CURTAIN, 6, 4.25, 20], 8);
-      for (const s of [-7.4, -3.7, 0, 3.7, 7.4]) bump(F, s - 0.45, s + 0.45, 0, 1.1, Y, Y + 8.4, lt);
+      for (const s of [-7.4, -3.7, 3.7, 7.4]) bump(F, s - 0.45, s + 0.45, 0, 1.1, Y, Y + 8.4, lt); // בלי עמוד באמצע: שם הדלת (rooms/entrance_civic.js)
       canopy(F, -8.3, 8.3, 1.5, Y + 8.4, 0.95, lt, { pool: 13, lamp: WARM });
       bump(F, -8.3, 8.3, 0, 1.5, Y - 0.4, Y + 0.18, '#D9CDB4');
       mass(F, -e + 3, 5, -20, -7, T - 1, T + 3.2, '#8FA9B4', [K.CURTAIN, 7, 4.2, 21], { bay: 1.6, cap: '#6B4F38', out: 0.6 });

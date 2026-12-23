@@ -48,6 +48,8 @@ const F = (id, kind, x, z, w, d, h, ry = 0, o = {}) => ({ id, kind, room: 'hall'
 const deco = (id, kind, x, y, z, w, d, h, ry = 0, o = {}) => F(id, kind, x, z, w, d, h, ry, { y, solid: false, ...o });
 
 export const BOOTH_Z = [12.6, 19, 25.4, 31.8, 38.2, 44.6];
+/** איי ישיבה בין הרכבים לדוכנים: עציץ גדול וארבעה ספסלים סביבו */
+export const ISLANDS = [15.8, 28.6, 41.4];
 const CAFE_TABLES = [[-12, 50.4], [-7, 52.6], [7, 52.6], [12, 50.4], [-17, 53.4], [-2.6, 49]];
 
 export const FURNITURE = [
@@ -60,7 +62,7 @@ export const FURNITURE = [
   F('bench_foyer_l', 'bench', 13.4, 1.2, 2.4, 0.6, 0.48, 0), F('bench_foyer_r', 'bench', -13.4, 1.2, 2.4, 0.6, 0.48, 0),
   F('plant_l', 'plant', 3.6, 1.3, 0.7, 0.7, 1.6, 0), F('plant_r', 'plant', -3.6, 1.3, 0.7, 0.7, 1.6, 0),
   deco('aisle_carpet', 'carpet', 0, 0, 17.6, 4.4, 16, 0.015),
-  deco('theme_banner', 'hanging_sign', 0, 7.2, 12, 12, 0.12, 2.6, P, { art: 'themeSign' }),
+  deco('theme_banner', 'hanging_sign', 0, 7.4, 16, 12, 0.12, 2.6, P, { art: 'themeSign' }),
   // ---------- הבמה, המסך והמציג ----------
   F('stage', 'turntable', STAGE.x, STAGE.z, STAGE.r * 2, STAGE.r * 2, STAGE.h, 0, { round: true }),
   F('screen_post_l', 'truss_post', 6.1, 40.9, 0.4, 0.4, 9), F('screen_post_r', 'truss_post', -6.1, 40.9, 0.4, 0.4, 9),
@@ -70,21 +72,22 @@ export const FURNITURE = [
   ...SLOTS.map((s) => F('pad_' + (s.i + 1), 'car_pad', s.x, s.z, PAD.w, PAD.d, PAD.h, s.ry, { slot: s.i })),
   ...SLOTS.map((s) => F('post_' + (s.i + 1), 'spec_post', s.post.x, s.post.z, 0.9, 0.16, 1.5, -s.side * H, { art: 'specPost', slot: s.i })),
   // ---------- מנועים וטכנולוגיה (+x) ----------
-  F('engine', 'engine_cut', 32, 15, 2.6, 2.2, 2.3, -H),
+  F('engine', 'engine_cut', 32, 15, 5, 1.6, 2.3, -H),
   F('chassis', 'chassis', 33, 24.6, 3, 5.6, 1.2, -H * 0.55),
   F('gearbox', 'gearbox_stand', 32, 33.4, 3, 1.6, 1.8, -H),
   F('suspension', 'susp_rig', 32, 41, 2.4, 1.4, 2.1, -H),
-  ...[['engine', 15], ['chassis', 24.6], ['gearbox', 33.4], ['suspension', 41]].map(([k, z]) => deco('tech_sign_' + k, 'sign', 41.85, 2.6, z, 4, 0.08, 1.8, -H, { art: 'techBoard', tech: k })),
+  ...[['engine', 10], ['chassis', 24.6], ['gearbox', 33.4], ['suspension', 41]].map(([k, z]) => deco('tech_sign_' + k, 'sign', 41.85, 2.6, z, 4, 0.08, 1.8, -H, { art: 'techBoard', tech: k })),
   F('tool_cart', 'tool_cart', 37.6, 27.4, 1.2, 0.6, 1, -H),
   F('rail_tech_1', 'post_rope', 28.6, 19.6, 0.2, 0.2, 1), F('rail_tech_2', 'post_rope', 28.6, 29.2, 0.2, 0.2, 1),
   // ---------- דוכני היצרנים (‎-x, לאורך הקיר) ----------
   ...BOOTHS.flatMap((b, i) => { const z = BOOTH_Z[i], n = i + 1; return [
     F('booth_back_' + n, 'booth_back', -41.45, z, 5.6, 0.3, 3.4, H, { booth: i }),
     F('booth_counter_' + n, 'booth_counter', -37.6, z + 0.5, 2.6, 0.8, 1.05, H, { booth: i }),
-    deco('booth_sign_' + n, 'sign', -41.25, 2.05, z, 4.6, 0.08, 1.25, H, { art: 'boothSign', booth: i }),
+    deco('booth_sign_' + n, 'sign', -41.22, 2.05, z, 4.6, 0.13, 1.25, H, { art: 'boothSign', booth: i }),
     deco('leaflets_' + n, 'leaflet_stack', -37.6, 1.05, z - 0.3, 0.34, 0.4, 0.1, H, { booth: i, on: 'booth_counter_' + n }),
     deco('booth_lamp_' + n, 'lamp', -38.4, 3.5, z, 1.6, 0.3, 0.2, H, { booth: i }),
   ]; }),
+  ...ISLANDS.flatMap((z, i) => [F('isle_plant_' + i, 'plant', -29.4, z, 0.9, 0.9, 2.2, 0), ...[[0, -1.7, 0], [0, 1.7, P], [-1.7, 0, H], [1.7, 0, -H]].map(([dx, dz, ry], k) => F('isle_bench_' + i + k, 'bench', -29.4 + dx, z + dz, 2.2, 0.6, 0.48, ry))]),
   // ---------- קפה טורבו ופינת הילדים ----------
   F('cafe_counter', 'cafe_counter', 0, 55.6, 8, 1, 1.1, P),
   F('cafe_fridge', 'fridge', 5.2, 57.3, 1.4, 0.7, 2.1, P), F('cafe_machine', 'coffee_shelf', -2.4, 57.4, 2.6, 0.6, 1.1, P),
@@ -144,11 +147,11 @@ const who = (id, look, name, at, doing, o = {}) => ({ id, look, name, at: { room
 export const PEOPLE = [
   who('host', 'clerk', 'המציג', { x: -4.9, z: 27, face: '-z' }, 'מציג את הרכב שעל הבמה ומצביע עליו'),
   who('ticket', 'clerk', 'מוכר הכרטיסים', { x: 9.5, z: 5.5, face: '-z' }, 'מדפיס כרטיסים ומברך את הנכנסים'),
-  ...BOOTHS.map((b, i) => who('seller_' + (i + 1), 'seller', b.seller, { x: -39.4, z: BOOTH_Z[i] + 0.5, face: '+x' }, 'מסדר עלונים ומסביר לעוברים', { booth: i, extra: i % 3 !== 1 })),
+  ...BOOTHS.map((b, i) => who('seller_' + (i + 1), 'seller', b.seller, { x: -39.4, z: BOOTH_Z[i] + 0.5, face: '+x' }, 'מסדר עלונים ומסביר לעוברים', { booth: i, extra: i % 2 !== 0 })),
   who('mechanic', 'worker', 'המכונאי', { x: 36, z: 22.4, face: '-x' }, 'מהדק ברגים בשלדה ובודק את ההיגוי'),
   who('photographer', 'visitor', 'הצלם', { x: 7.6, z: 22.4, face: '-x' }, 'מצלם את הרכבים מזוויות שונות', { extra: true }),
-  who('father', 'visitor', 'אבא עם ילד', { x: 28.8, z: 17.6, face: '+x' }, 'מסביר לבנו איך עובדת הבוכנה', { extra: true }),
-  who('kid', 'boy', 'ילד', { x: 28.8, z: 16.7, face: '+x' }, 'סופר בוכנות בקול', { extra: true }),
+  who('father', 'visitor', 'אבא עם ילד', { x: 28.8, z: 17.6, face: '+x' }, 'מסביר לבנו איך עובדת הבוכנה'),
+  who('kid', 'boy', 'ילד', { x: 28.8, z: 16.7, face: '+x' }, 'סופר בוכנות בקול'),
 ];
 
 /* נקודות מבט לצילום ולבדיקת קווי הראייה */
