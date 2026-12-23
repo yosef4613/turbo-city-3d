@@ -12,6 +12,7 @@
 import { BRANDS } from '../../../quarry/brands/meta.js';
 import { PLACES } from '../../../quarry/brands/places.js';
 import { EXTRA } from './marks.js';
+import { SHOP_ASSETS } from '../economy/assets.js';
 
 // אסור בעיר (כללי הפרויקט): קולנוע ותאטרון — לא מקבלים שלט, גם אם הכלכלה מבקשת
 export const BANNED = new Set(['cinema', 'theatre']);
@@ -60,8 +61,8 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 // הבניינים שיכולים לקבל שלט חנות — אותו תנאי כמו ב-buildings.js (shop)
 export const isShop = (b) => (b.use === 'mixed' || b.use === 'commercial' || b.use === 'hotel') && b.style !== 'hall' && b.style !== 'warehouse';
 
-// העסקים של הכלכלה — עותק של data/economy/econ.json (businesses.list: id, brand, poi, use, pick); הבדיקה tests/city/signs.mjs
-// משווה לבניין ש-economy.businesses() מחזיר בפועל, כך שסטייה תתגלה.
+// 10 העסקים הוותיקים (עד 2.1) — העוגנים שלפיהם חולקו כל שאר השלטים בעיר. לא משנים: כל שינוי כאן מערבב מחדש 562 שלטים.
+// הרשימה המלאה של הנכסים והבניינים: economy/assets.js (שלב 7). הבדיקה tests/city/signs.mjs משווה למה ש-economy.businesses() מחזיר.
 export const ECON_BIZ = [["icecream", "icecream", "promenade", ["commercial", "mixed"], 0], ["cafe", "cafe", "city_square", ["commercial", "mixed"], 0], ["antenna", "antenna", "mall", ["commercial", "mixed"], 1], ["fishing", "fishing", "marina", ["commercial", "mixed"], 0], ["table", "table", "old_town_market", ["commercial", "mixed"], 0], ["market", "market", "old_town_market", ["commercial", "mixed"], 1], ["books", "books", "mall", ["commercial", "mixed"], 2], ["fuel", "fuel", "gas_station_1", ["commercial", "mixed", "industrial"], 0], ["hotel", "hotel", "promenade", ["hotel", "mixed", "commercial"], 0], ["mall", "mall", "mall", ["landmark", "commercial"], 0]];
 // הבניין של כל עסק בכלכלה — אותו חישוב כמו economy/index.js locateBusinesses (הבניין של ה-POI, אחרת הקרובים עם use מתאים)
 function economyAnchors(world, cent) {
@@ -158,6 +159,8 @@ export function buildShopMap(world) {
   }
   // 6. עסקים חדשים עם פנים (סבב 4): מחליפים סניפים של המותגים הנפוצים, אחרי כל החלוקה — שאר העיר נשארת בדיוק כמו שהייתה
   freshShops(map);
+  // 7. הנכסים שקונים (economy/assets.js): כל אחד בבניין שלו, עם המותג שלו — אחרי כל החלוקה
+  ownableShops(map);
   // שם המקום הראשי (TCS12 / G7) — לבניין הראשון של כל מותג (העסק של הכלכלה קודם)
   const first = new Map();
   for (const rec of [...map.values()].sort((a, c) => (a.why === 'biz' ? 0 : 1) - (c.why === 'biz' ? 0 : 1) || a.bid - c.bid)) {
@@ -181,6 +184,17 @@ function freshShops(map) {
       if (r.why !== 'street' || !dist.includes(r.district) || count.get(r.brand) <= 24 || got.some((q) => Math.hypot(q.x - r.x, q.z - r.z) < 260)) continue;
       count.set(r.brand, count.get(r.brand) - 1); r.brand = id; r.why = 'fresh'; got.push(r);
     }
+  }
+}
+
+// מותג שעוד אין לו לוגו (brandInfo ריק) — השלט הקודם נשאר עד שהלוגו נכנס ל-marks.js
+function ownableShops(map) {
+  for (const r of map.values()) r.biz = null;
+  for (const a of SHOP_ASSETS) {
+    const r = map.get(a.bid);
+    if (!r) continue;
+    r.biz = a.id; r.why = 'biz';
+    if (brandInfo(a.brand) && !BANNED.has(a.brand)) r.brand = a.brand;
   }
 }
 

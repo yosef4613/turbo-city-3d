@@ -94,7 +94,7 @@ async function run(vp, tag) {
     T.step(1);
     return { money: E.money(), d, n: list.length, brands: list.filter((b) => b.brand && b.colors).length };
   });
-  ok(tag + ': 10 עסקים עם מותג וצבעים', setup.n === 10 && setup.brands === 10, JSON.stringify({ n: setup.n, brands: setup.brands }));
+  ok(tag + ': 45 נכסים ו-4 חברות עם מותג וצבעים', setup.n === 49 && setup.brands === 49, JSON.stringify({ n: setup.n, brands: setup.brands }));
   const far = setup.d.filter((x) => x.avail && x.d != null && x.d > 60).map((x) => x.id);
   ok(tag + ': יש עסקים זמינים רחוקים מהשחקן', far.length >= 2, JSON.stringify(setup.d));
   const [A, B] = far;
