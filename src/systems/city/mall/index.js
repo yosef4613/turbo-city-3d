@@ -175,11 +175,13 @@ export function withMall(lm, { world, env, ctx }) {
     const V = { group, G, U, mat, main, glass, labels, signs, signMat, sky, fountain, doors, hemi, sun, walker, people, cubeRT: null, bagMesh, bagMat, ms, tris: G.tris, actions: makeActions(G), envTod: -9 };
     // הכרטיס: מאגרים, האטלס ברצועות, תוכניות — ואז ההשתקפות, פאה בכל צעד
     S.label('כרטיס');
-    yield* S.warm(group, { layer: MALL_LAYER });
-    yield 0.9;
+    V.cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+    yield* S.warm(group, { layer: MALL_LAYER, rt: V.cubeRT });
+    yield 0.85;
     S.label('השתקפות');
     yield* envSteps(V);
-    yield* S.warm(group, { layer: MALL_LAYER }); // התוכניות עם מפת הסביבה
+    yield 0.92;
+    yield* S.warm(group, { layer: MALL_LAYER, also: ['yosef-root'] }); // התוכניות של המסך, עם מפת הסביבה
     ms.total = Math.round(performance.now() - tA);
     return V;
   }
@@ -188,7 +190,6 @@ export function withMall(lm, { world, env, ctx }) {
     const renderer = call('render', 'renderer'), scene = call('render', 'scene');
     if (!renderer || !scene) return;
     try {
-      if (!V.cubeRT) V.cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
       const cw = P.toWorld(0, 30);
       applyLight(V, tod());
       V.people.frame();

@@ -20,6 +20,8 @@
 //   yield* S.texture(canvasTexture);       — העלאת אטלס גדול לכרטיס ברצועות
 //   S.after(function* () {…});             — צעדים שלא חייבים לפני הכניסה (עוד דמויות): רצים ברקע אחרי שהמקום מוכן
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
+//     rt — התוכניות לציור לתוך יעד (לפני cubeSteps: ההשתקפות מצוירת בתוכניות אחרות מהמסך) · also — שמות של אובייקטים בסצנה
+//     שנראים גם בפנים (השחקן, המטוסים): התוכניות שלהם מול האורות של המקום
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
 
@@ -304,19 +306,25 @@ export function* textureSteps(renderer, tex, { rows = 256 } = {}) {
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
-export function* warmSteps(ctx, group, { layer = 0 } = {}) {
+export function* warmSteps(ctx, group, { layer = 0, rt = null, also = [] } = {}) {
   const R = ctx.api('render'), renderer = R && R.renderer ? R.renderer() : null, scene = R && R.scene ? R.scene() : null, cam = R && R.camera ? R.camera() : null;
   if (!renderer || !scene || !cam) return;
   const geos = new Map(), mats = new Map(), texs = new Set();
-  group.traverse((o) => {
+  let mine = true;
+  const take = (o) => {
     if (!o.geometry || !o.material) return;
-    if (!geos.has(o.geometry)) geos.set(o.geometry, o);
+    if (mine && !geos.has(o.geometry)) geos.set(o.geometry, o);
     for (const m of [].concat(o.material)) {
       const k = m.uuid + (o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : '') + (o.isSkinnedMesh ? 's' : '') + Object.keys(o.geometry.attributes).sort().join();
       if (!mats.has(k)) mats.set(k, [o, m]);
-      for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
+      for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (mine && m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }
-  });
+  };
+  group.traverse(take);
+  mine = false;
+  for (const n of also) { const o = scene.getObjectByName(n); if (o) o.traverse(take); }
+  // כל פעולה מול היעד הנכון (התוכנית תלויה בו), והחזרה של מה שהיה
+  const onTarget = (f) => { const was = renderer.getRenderTarget(), pf = renderer.getActiveCubeFace(), pm = renderer.getActiveMipmapLevel(); renderer.setRenderTarget(rt); try { return f(); } finally { renderer.setRenderTarget(was, pf, pm); } };
   // 1) מאגרים
   if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
   for (const g of geos.keys()) {
@@ -336,24 +344,29 @@ export function* warmSteps(ctx, group, { layer = 0 } = {}) {
   const waits = [];
   for (const [o, m] of mats.values()) {
     const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
-    try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); }
+    try { waits.push(onTarget(() => renderer.compileAsync(p, c2, ls))); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); }
     yield;
   }
   yield Promise.race([Promise.all(waits).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
   // 4) השימוש הראשון בכל תוכנית (‏three קורא אז את המשתנים שלה, ובדפדפן בלי קומפילציה מקבילה — מחכה לה): כל אחת בצעד משלה,
-  //    עם חיתוך ריק — שום פיקסל לא נצבע. רק לשכבת פנים (האורות של הקבוצה לבדה)
-  if (layer) {
+  //    עם חיתוך ריק — שום פיקסל לא נצבע. שכבה 0 — מול האורות של העיר, בלי שאר הסצנה
+  if (!layer) {
+    ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {};
+    scene.traverseVisible((o) => { if (o.isLight && o.layers.test(c2.layers)) ls.children.push(o); });
+    yield;
+  }
+  {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {};
+      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       renderer.getScissor(R2); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 0, 0);
-      try { renderer.render(ls, c2); } catch (e) { ctx.warn('חימום ציור — ' + (e && e.message)); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setScissorTest(st); renderer.setScissor(R2); }
+      try { onTarget(() => renderer.render(ls, c2)); } catch (e) { ctx.warn('חימום ציור — ' + (e && e.message)); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setScissorTest(st); renderer.setScissor(R2); }
       yield;
     }
   }
-  if (layer) ls.children = [];
+  ls.children = [];
 }
 const sent = new WeakMap(); // טקסטורה → הגרסה שכבר עלתה דרך textureOnce
 function* textureOnce(renderer, t) {
