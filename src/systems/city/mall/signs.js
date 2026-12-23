@@ -24,11 +24,14 @@ export function addSigns(K, P) {
   L('upstairs', 420, 80, (g, w, h) => plate(g, w, h, '↑ הגלריה · קומה 2', null, '#1b2530'));
   L('directory', 440, 500, (g, w, h) => directory(g, w, h));
   for (const s of SHOPS) L('shop-' + s.id, 680, 94, (g, w, h) => shopSign(g, s.brand, w, h, s.name));
-  for (const u of P.upper) L(u.id, 680, 94, (g, w, h) => { if (u.brand && !u.window) shopSign(g, u.brand, w, h, u.name); else { const [a, b] = u.colors || [deep(u.brand), accent(u.brand)]; g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(0, h - 7, w, 7); text(g, u.name, w / 2, h / 2, w - 60, 62, b, 'center', 900); } });
-  L('closed', 200, 110, (g, w, h) => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h); text(g, 'סגור', w / 2, 36, w - 20, 44, '#b0212e', 'center', 900); text(g, 'חוזרים אחרי הצהריים', w / 2, 82, w - 16, 22, '#2b2f36', 'center', 600); });
-  for (const f of FOODS) { L('food-' + f.id, 680, 94, (g, w, h) => shopSign(g, f.brand, w, h, f.name)); L('menu-' + f.id, 560, 260, (g, w, h) => menuBoard(g, w, h, f.items, { ac: accent(f.brand), frame: '#4a3020' })); }
+  // עד כאן, ובשורות הבאות: מה שרואים מיד בכניסה (EARLY ב-index.js). הם ראשונים באטלס, ולכן לכרטיס עולה קודם רק החלק העליון
+  for (const f of FOODS) L('food-' + f.id, 680, 94, (g, w, h) => shopSign(g, f.brand, w, h, f.name));
   L('foodcourt', 720, 104, (g, w, h) => plate(g, w, h, 'מתחם המזון', 'שולחן העיר · קפה טורבו · גלידת הכפר', '#3a1a0c', '#fff', '#ffb45a'));
   L('dept', 900, 190, (g, w, h) => shopSign(g, 'dept', w, h, 'כלבו השדרה')); L('super', 900, 190, (g, w, h) => shopSign(g, 'shibolet', w, h, 'שיבולת'));
+  L('juice', 300, 80, (g, w, h) => plate(g, w, h, 'מיץ סחוט', null, '#d9731e')); L('pretzel', 300, 80, (g, w, h) => plate(g, w, h, 'בייגלה חם', null, '#7a4a1f'));
+  for (const u of P.upper) L(u.id, 680, 94, (g, w, h) => { if (u.brand && !u.window) shopSign(g, u.brand, w, h, u.name); else { const [a, b] = u.colors || [deep(u.brand), accent(u.brand)]; g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(0, h - 7, w, 7); text(g, u.name, w / 2, h / 2, w - 60, 62, b, 'center', 900); } });
+  L('closed', 200, 110, (g, w, h) => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h); text(g, 'סגור', w / 2, 36, w - 20, 44, '#b0212e', 'center', 900); text(g, 'חוזרים אחרי הצהריים', w / 2, 82, w - 16, 22, '#2b2f36', 'center', 600); });
+  for (const f of FOODS) { L('menu-' + f.id, 560, 260, (g, w, h) => menuBoard(g, w, h, f.items, { ac: accent(f.brand), frame: '#4a3020' })); }
   const D = deep('dept', '#2c0a3c');
   for (const [n, a, b] of [['dept-wear', 'גברים ונוער', 'חליפות · חולצות · כובעים'], ['dept-home', 'הבית', 'צלחות · סירים · ספלים'], ['dept-bags', 'תיקים ואביזרים', null], ['fitting', 'תאי מדידה', null], ['till-clothes', 'קופה', null], ['till-home', 'קופה — הבית', null]]) L(n, 420, 90, (g, w, h) => plate(g, w, h, a, b, D, '#fff', accent('dept')));
   const G = deep('shibolet', '#0f3a14'), Y = accent('shibolet', '#f2b705');
@@ -37,7 +40,6 @@ export function addSigns(K, P) {
   for (const n of ['חלב', 'גבינות', 'יוגורט', 'מיצים', 'ביצים']) L('fr-' + n, 300, 60, (g, w, h) => { g.fillStyle = '#1f5a8a'; g.fillRect(0, 0, w, h); text(g, n, w / 2, h / 2 + 2, w - 20, 44, '#fff', 'center', 800); });
   L('veg', 520, 96, (g, w, h) => plate(g, w, h, 'ירקות ופירות', 'טרי מהשדה, כל בוקר', '#2f7a3a'));
   for (let i = 1; i <= 4; i++) L('till-' + i, 96, 96, (g, w, h) => { g.fillStyle = Y; g.fillRect(0, 0, w, h); text(g, String(i), w / 2, h / 2 + 4, w, 80, G, 'center', 900); });
-  L('juice', 300, 80, (g, w, h) => plate(g, w, h, 'מיץ סחוט', null, '#d9731e')); L('pretzel', 300, 80, (g, w, h) => plate(g, w, h, 'בייגלה חם', null, '#7a4a1f'));
 }
 function directory(g, w, h) {
   g.fillStyle = '#10202c'; g.fillRect(0, 0, w, h); text(g, 'מפת הקניון', w / 2, 30, w - 40, 36, '#fff', 'center', 800);
