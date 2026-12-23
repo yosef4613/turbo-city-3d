@@ -64,3 +64,9 @@ node tests/perf/doors.mjs --dist /tmp/dist-x --seg mall --approach 0 --log
 ```
 זה מאט את המעבד פי 4. `--seg` יכול להיות mall, terminal, garage, home, house8 או skytower.
 היעד: כניסה ראשונה עד 3 שנ', שנייה עד 1 שנ', ואף חסימה מעל 100 מ"ש. `--log` מראה איזה שלב ארוך ומה הצעד הכבד, ו-`--prof` מראה איזו פונקציה.
+
+## המוסך והבתים
+- **המוסך:** `stageN.js` מייצא `function* build(K, opt)`, עם `yield;` בין חלק לחלק. טוען נפרד לכל מקום (`garage:old`, `garage:compound`…). הרכבים, מיון הרשת ואפיית האור רצים ב-Worker (`growth/interior/level.js`), והמדפים, קירות הכלים ושולחנות העבודה נבנים כל אחד בצעד משלו (`defer` ב-`kit.js`).
+- **פתח חדש במוסך:** שורה ב-`gates` ב-`growth/frames.js` (מקום לאורך החזית, חצי רוחב, עומק הקיר). הדלת בחוץ ובפנים נוצרת לבד.
+- **הבתים:** `buildInterior` ו-`buildInterior8` רצים ב-Worker, ולכן הקוד שלהם טהור. כנף הדלת היא רשת נפרדת (`home/doorleaf.js`).
+- הבדיקה של כל הדלתות: `node tests/home/walkdoors.mjs`. מדידה בשלב או ברמה גבוהים: `doors.mjs --stage 5 --home 8`, וקנייה והצצה: `--seg houseup`.
