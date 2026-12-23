@@ -458,6 +458,17 @@ if (run('b') || run('c') || run('d') || run('e') || run('f')) {
       ok('הפותר הכללי מסיים את הסבב בלי כפייה', r.res.ok && !r.res.forced.length, JSON.stringify(r.res));
       ok('3 מסירות, תשלום לכל אחת, וסה"כ שולם', r.handed.length === 3 && r.handed.every((h) => h.pay > 0) && r.pay > 0, `₪${r.pay} · ${r.handed.map((h) => h.pay + '/' + h.customer).join(', ')}`);
       ok('משלוח אקראי (startJob) — הושלם ושולם', r.rand && r.res2.ok && !r.res2.forced.length && r.pay2 > 0, JSON.stringify(r.res2) + ' ₪' + r.pay2);
+      // (r4-island) משלוח מתחילתו עד סופו אל וילה, אל מלון הדקל ואל המרינה: הדלת נגישה ברגל והמסירה על היבשה של האי
+      for (const where of ['villa', 'hotel', 'marina']) {
+        const q = await page.evaluate((where) => {
+          const X = window.__dlv, { T, EC } = X, m = EC.money();
+          const def = X.startForced({ shop: 'post', types: ['docs'], island: where });
+          if (!def) return { ok: false, why: 'לא נוצר' };
+          const st = def.dlv.stops[0], res = window.__solveMission(def.id, { noStart: true }), p = X.P.position();
+          return { ok: res.ok, forced: res.forced, why: res.why, label: st.label, dry: !T.api('world').isWater(p.x, p.z), near: Math.round(Math.hypot(p.x - st.x, p.z - st.z)), pay: EC.money() - m };
+        }, where);
+        ok(`משלוח לאי הדקל (${where}): נמסר ושולם, בלי כפייה`, q.ok && !q.forced.length && q.pay > 0 && q.dry && q.near < 45, JSON.stringify(q));
+      }
       ok('XP ודרגה במשלוחים עלו', r.jobs && r.jobs.xp > 0 && r.jobs.count >= 2, JSON.stringify(r.jobs));
       const se = await sysErrors(page);
       ok('בלי שגיאות (ד)', !errors.length && !se.length, errors.concat(se).slice(0, 5).join(' | '));

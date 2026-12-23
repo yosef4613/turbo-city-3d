@@ -875,6 +875,9 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
       if (o.name === 'city') {
         for (const c of o.children) {
           const n = c.name || '';
+          // (r4-island) אי הדקל והגשר: הצללית הרחוקה משתקפת (קריאה אחת, בכל רמה); הגושים המפורטים — לא (היו מוכפלים במעבר הזה)
+          if (n === 'city-island') { hideList.push(c); continue; }
+          if (n === 'city-island-far') continue;
           if (/^city-(ground|marks|base)-/.test(n)) hideList.push(c);
           else if (/^city-walls-/.test(n)) cand(c);
           else if (/^city-detail-/.test(n)) { if (cheap) hideList.push(c); else cand(c); }
