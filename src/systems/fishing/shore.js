@@ -28,8 +28,9 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const group = new THREE.Group(); group.name = 'fishing-shore'; group.visible = false;
   const fx = F3.createFx(), line = F3.line(), net = F3.landingNet(true), cooler = F3.cooler();
   // בלילה: מקל אור צהוב על המצוף (כמו המצוף הזוהר במשחק הקודם), ובמאבק — על החוט ליד הדג
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe34d, transparent: true, opacity: 0.95, depthWrite: false })), halo = new THREE.Mesh(glow.geometry, new THREE.MeshBasicMaterial({ color: 0xffd83a, transparent: true, opacity: 0.2, depthWrite: false }));
-  halo.scale.setScalar(2.6); glow.add(halo); glow.visible = false; glow.name = 'float-glow';
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe34d, transparent: true, opacity: 0.95, depthWrite: false })), halo = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: 0xffd83a, transparent: true, vertexColors: true, depthWrite: false }));
+  { const n = halo.geometry.attributes.position.count, c = new Float32Array(n * 4).fill(1); for (let i = 0; i < n; i++) c[i * 4 + 3] = i ? 0 : 0.6; halo.geometry.setAttribute('color', new THREE.BufferAttribute(c, 4)); } // דעיכה מהמרכז לקצה
+  halo.scale.setScalar(4.2); glow.add(halo); glow.visible = false; glow.name = 'float-glow';
   group.add(fx.group, line.mesh, cooler.group, glow);
   let R3 = ctx.api('render'), added = false;
   const R = createRig();
@@ -177,7 +178,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     api.lost(why, { id: S.c && S.c.id });
     say(LOST_TEXT[why] || LOST_TEXT.hook, 3.2); sfx('fishLost', S.x, S.z, 1); reelSound(false);
     if (fish) fx.splash(fish.group.position.x, S.hy, fish.group.position.z, 1);
-    if (back) { if (!engine.bait(S.bait).reuse && rnd() < 0.5) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = engine.waitSec({ tod: todOf(ctx.clock.tod), easy: S.first }, rnd); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
+    if (back) { if (!engine.bait(S.bait).reuse && rnd() < (api.gear.own('box') ? 0.2 : 0.5)) useBait(S.bait); dropFish(); if (!api.gear.own(S.bait)) { toAim(); return; } go('wait'); S.w = 0; S.wait = engine.waitSec({ tod: todOf(ctx.clock.tod), easy: S.first }, rnd); S.nib = [S.wait - 1.9, S.wait - 1.1, S.wait - 0.55]; S.c = null; } else toAim();
   }
   function landed() {
     go('land'); reelSound(false); S.landX = null;
@@ -445,7 +446,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     o.visible = vis; o.scale.setScalar(zoom);
     if (near > 0.01) shade.set(sx, sz, head, near, S.T, sp); else shade.hide();
   }
-  function shine(x, y, z) { if (!S.night) return; const c = cam(), d = c ? Math.hypot(c.position.x - x, c.position.z - z) : 8; glow.visible = true; glow.position.set(x, y, z); glow.scale.setScalar(0.022 * clamp(d / 5, 1, 4)); }
+  function shine(x, y, z) { if (!S.night) return; const c = cam(), d = c ? Math.hypot(c.position.x - x, c.position.z - z) : 8; glow.visible = true; glow.position.set(x, y, z); glow.scale.setScalar(0.022 * clamp(d / 5, 1, 4)); if (c) halo.quaternion.copy(c.quaternion); }
   // הפה של הדג, בעולם → V2
   const mouth = (o, k) => V2.copy(fish.mouth).multiplyScalar(k).applyEuler(o.rotation).add(o.position);
 
@@ -455,6 +456,6 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     hud, ready, scene: group, start, stop, update, frame, active: () => on,
     state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
     snapsalert: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
-    dispose(keep = false) { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.material.dispose(); group.removeFromParent(); if (!keep) F3.teardown(); },
+    dispose(keep = false) { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.geometry.dispose(); halo.material.dispose(); group.removeFromParent(); if (!keep) F3.teardown(); },
   };
 }

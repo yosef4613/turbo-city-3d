@@ -9,7 +9,7 @@ import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
 const FREE_R = 600;     // מ' — רחוק: הדגמים והטקסטורה משתחררים
 const SPOT_R = 3.4;     // מ' — "לדוג כאן"
-const CREEL_MAX = 50;   // כמו במשחק הקודם
+const CREEL_MAX = 50;   // כמו במשחק הקודם; עם צידנית מהחנות — פי שניים
 const int = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
@@ -130,6 +130,7 @@ export default function create() {
     if (it.licence) return;
     if (it.kind === 'rod') toast(had ? `${it.name} כבר בציוד שלך` : `${it.name} — בציוד. זאת החכה שתהיה לך ביד`);
     else if (it.kind === 'bait') toast(`${it.name}: ${own(id)} בתיק הדיג`);
+    else if (it.desc) toast(`${it.name} — ${it.desc}`);
   }
 
   // מה שקונים פעם אחת (חכה, נצנץ, רישיון, כלי) וכבר יש — החנות כותבת "בבעלותך" ולא גובה כסף שוב
@@ -148,7 +149,7 @@ export default function create() {
     if (record) G.rec[c.id] = { ...row };
     if (!G.best || c.value > G.best.value) G.best = { ...row };
     const keep = c.keep !== false;
-    if (keep) { G.creel.push(row); if (G.creel.length > CREEL_MAX) G.creel.shift(); }
+    if (keep) { G.creel.push(row); if (G.creel.length > CREEL_MAX * (own('cooler') ? 2 : 1)) { const min = G.creel.reduce((m, r) => (r.value < m.value ? r : m)); G.creel.splice(G.creel.indexOf(min), 1); toast(`הצידנית מלאה — ${eng.species(min.id).name} (₪${min.value}) חזר למים. כדאי למכור`, 'warn'); } } // מוותרים על הזול ביותר, ואומרים
     else { G.freed++; G.granted += c.value; call('economy', 'add', c.value, 'fishing:מענק ממכון חקר הים'); }
     ctx.emit('fishing:landed', { id: c.id, len: c.len, kg: c.kg, size: row.size, value: c.value, keep, spot: row.spot, record, water });
     if (!keep) ctx.emit('fishing:released', { id: c.id, len: c.len, kg: c.kg, grant: c.value });
@@ -293,7 +294,7 @@ export default function create() {
         if (isObj(s.own)) for (const [k, v] of Object.entries(s.own)) if (items.has(k) && int(v)) N.own[k] = int(v);
         N.rod = N.own[s.rod] && eng.rod(s.rod) ? s.rod : null; N.bait = N.own[s.bait] && eng.bait(s.bait) ? s.bait : null;
         const row = (r) => isObj(r) && eng.species(r.id) && Number.isFinite(r.len) && Number.isFinite(r.value);
-        if (Array.isArray(s.creel)) N.creel = s.creel.filter(row).slice(-CREEL_MAX).map((r) => ({ ...r }));
+        if (Array.isArray(s.creel)) N.creel = s.creel.filter(row).slice(-CREEL_MAX * 2).map((r) => ({ ...r }));
         if (isObj(s.rec)) for (const [k, r] of Object.entries(s.rec)) if (row(r)) N.rec[k] = { ...r };
         if (isObj(s.n)) for (const [k, v] of Object.entries(s.n)) if (eng.species(k)) N.n[k] = int(v);
         if (isObj(s.water)) for (const k of Object.keys(N.water)) N.water[k] = int(s.water[k]);

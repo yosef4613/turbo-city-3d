@@ -281,6 +281,18 @@ try {
     ok('שמירה וטעינה: היומן, ההישגים, השיאים והרישיון', r.j.caught === before.j.caught && r.j.counts.total === before.j.counts.total && r.j.achievements.filter((a) => a.on).length === before.j.achievements.filter((a) => a.on).length && r.lic === before.lic, `${before.j.caught}/${r.mid}/${r.j.caught}`);
   }
 
+  if (want('cooler')) {
+    // צידנית מלאה: הזול ביותר חוזר למים ואומרים את זה; "צידנית לדגים" מהחנות — מקום ל-100
+    const r = await ev(() => { const T = window.__TC3D, F = T.api('fishing'); F.sell(0);
+      const L = (v) => F.land({ id: 'FS-SE-03', name: 'דניס', size: 1, len: 40, kg: 1, value: v, keep: true }, { water: 'shore' });
+      for (let i = 0; i < 50; i++) L(100 + i); L(90); const a = F.creel().length, minA = Math.min(...F.creel().map((q) => q.value)); L(500); const b = F.creel();
+      const before = F.gear.own('cooler'); F.gear.give('cooler'); for (let i = 0; i < 20; i++) L(80); const c = F.creel().length; const s = F.ownedItem('צידנית לדגים'); F.sell(0); return { a, minA, b: b.length, minB: Math.min(...b.map((q) => q.value)), has500: b.some((q) => q.value === 500), before, c, s }; });
+    ok('צידנית מלאה: 50 דגים, הזול ביותר חוזר למים', r.a === 50 && r.minA === 100 && r.b === 50 && r.minB === 101 && r.has500, JSON.stringify(r));
+    let said = false; for (let i = 0; i < 40 && !(said = await ev(() => document.body.textContent.includes('הצידנית מלאה'))); i++) await settle(500, 30); // ההודעות מחכות בתור
+    ok('והשחקן מקבל הודעה', said);
+    ok('עם צידנית מהחנות יש מקום ליותר', !r.before && r.c === 70 && r.s === true, String(r.c));
+  }
+
   const errs = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length));
   ok('בלי שגיאות מערכת', !errs.length, JSON.stringify(errs).slice(0, 400));
   ok('בלי שגיאות בקונסול', !errors.length, errors.slice(0, 5).join(' || '));
