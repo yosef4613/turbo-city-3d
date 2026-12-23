@@ -37,7 +37,7 @@ export function createTackle(ctx) {
     bite() { dip = 1; }, hook() { dip = 0; },
     lose() { if (fish) { fish.dispose(); fish = null; } for (const m of [ln, lure, sink]) if (m) m.group.visible = false; },
     land(kind) { if (tool) tool.dispose(); tool = kind === 'net' ? F.landingNet(true) : F.gaff(); tool.kind = kind; root.add(tool.group); F.splash(L.x, L.z, 1.3); },
-    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; J.fishW = cl(f.len / 100 * 0.24, 0.07, 0.3); J.fishH = 0; },
+    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; J.fishW = cl(f.len / 100 * 0.24, 0.07, 0.3); J.fishH = f.len > 75 ? 0.15 : 0.05; },
     // "תפוס ושחרר": הדג חוזר למים ושוחה לדרכו
     release() { if (!fish) return; if (gone) gone.m.dispose(); gone = { m: fish, t: 0, x: K.rx, z: K.rz, h: K.h || 0 }; fish = null; F.splash(gone.x, gone.z, 1.4); },
     step(dt, b, f) { if (f.jerk) { dip = -0.8; f.jerk = 0; } },
@@ -72,7 +72,7 @@ export function createTackle(ctx) {
         if (!fish) { fish = F.fishMesh(f.fish.id, f.fish.len / 100); fish.group.rotation.order = 'YXZ'; root.add(fish.group); }
         const g = fish.group, yaw = bh + h;
         if (f.phase === 'show') {
-          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + 1.14 + fish.girth.down, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
+          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + 1.13 - J.fishH + fish.girth.down * 0.9, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
           if (f.t < 2.6) fish.flop(spin, 0.35); else fish.hold(spin, 0.6); K.h = yaw; K.rx = _v.x + Math.sin(yaw) * 1.7; K.rz = _v.z - Math.cos(yaw) * 1.7;
         } else if (f.phase === 'land') {
           const k = cl((f.t - 0.45) / 0.95, 0, 1), e = k * k * (3 - 2 * k); local(b, S.x + sx * 0.55, d.y + 1.0, S.z + sz * 0.55, _v); g.position.set(wx + (_v.x - wx) * e, wy - 0.08 + (_v.y - wy) * e + 0.3 * Math.sin(e * Math.PI), wz + (_v.z - wz) * e); g.rotation.set(tool && tool.kind === 'gaff' ? 0.7 * (1 - e * 0.6) : 0.15, -yaw + (Math.PI / 2) * e + 1.2 * (1 - e), 0); fish.flop(spin, 0.9);

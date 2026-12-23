@@ -77,7 +77,7 @@ export function createProps(ctx, D) {
       if (!pool) {
         const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), r = q.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, 'rgba(255,240,205,1)'); r.addColorStop(0.45, 'rgba(255,226,170,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128);
         const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; const P = [], U = [], N = [], K = [];
-        for (const [y, z, hw, hl, k] of [[1.075, 2.2, 1.25, 1.45, 0.55], [0.42, 6.2, 4.6, 3.6, 0.2]]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * hw, y, z + (1 - v * 2) * hl); U.push(u, v); N.push(0, 1, 0); K.push(k, k, k); }
+        for (const [y, z, hw, hl, k] of [[1.075, 2.2, 1.25, 1.45, 0.34], [0.42, 6.2, 4.6, 3.6, 0.2]]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * hw, y, z + (1 - v * 2) * hl); U.push(u, v); N.push(0, 1, 0); K.push(k, k, k); }
         const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['uv', U, 2], ['normal', N, 3], ['color', K, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
         pool = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: x, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, forceSinglePass: true })); pool.name = 'sea-worklight'; pool.renderOrder = 3;
       }

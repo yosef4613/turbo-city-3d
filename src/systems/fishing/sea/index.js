@@ -46,7 +46,9 @@ export async function createSea(ctx, core) {
         : { id, name: `לשכור את "${b.def.name}"`, sub: `${b.def.kind} · ₪${b.def.price} לשעה`, x: q[0] + 2, z: q[1], r: 5, when: () => idle(b), open: () => { offer(b); return false; } });
     }
   }
-  const idle = (b) => !S.at && !G.rental && !S.ex && b.mode === 'moored' && call('player', 'mode') === 'foot' && !call('missions', 'active');
+  const idle = (b) => !S.at && !G.rental && !S.ex && b.mode === 'moored' && call('player', 'mode') === 'foot' && freeOf();
+  // משימה פעילה חוסמת את ההשכרה, חוץ מסיפורי הדיג (life/missions_step.js: fish_*) — הם שולחים לים
+  const freeOf = () => { const m = call('missions', 'active'); return !m || /^fish/.test(m.id || '') || m.type === 'fish_catch'; };
   function offer(b) {
     const L = core.licence('FISH-OFF');
     if (L !== 'owned') {
@@ -263,7 +265,7 @@ export async function createSea(ctx, core) {
   function startExam() {
     const b = S.b; S.at = 'helm'; S.ex.x = createExam(D, model); fleet.helm(b); deck.helm(true); P().setCrewed('helm'); deck.say(b, 'לאט החוצה מהמרינה, דרומה. אחר כך ארבעה שערים בין המצופים הכתומים.', 5); mark();
   }
-  function mark() { const x = S.ex && S.ex.x, g = x && D.exam.gates[x.state.next]; const t = g || (S.ex ? { x: S.ex.b.def.berth.x, z: S.ex.b.def.berth.z } : null); if (t) call('ui', 'setMarker', 'sea_exam', { x: t.x, z: t.z, kind: 'mission', label: g ? `שער ${x.state.next + 1}` : 'המעגן' }); else call('ui', 'removeMarker', 'sea_exam'); }
+  function mark() { const x = S.ex && S.ex.x, g = x && D.exam.gates[x.state.next]; const t = g || (S.ex ? { x: S.ex.b.def.berth.x, z: S.ex.b.def.berth.z } : null); if (t) call('ui', 'setMarker', 'sea_exam', { x: t.x, z: t.z, kind: 'target', color: '#f2c14e', label: g ? `שער ${x.state.next + 1}` : 'המעגן' }); else call('ui', 'removeMarker', 'sea_exam'); }
   function examStep(dt) {
     const E = S.ex, x = E.x; if (!x || S.at !== 'helm') return; const b = S.b, ev = x.step(dt, b.pose), st = x.state, left = x.left(), kn = Math.abs(b.pose.speed) / KNOT;
     if (ev && ev.type === 'gate') { sfx('ding', 0.8); mark(); toast(ev.all ? 'כל השערים! עכשיו חזרה למעגן, E ליד המזח' : `שער ${ev.n} מתוך ${D.exam.gates.length}`, 'ok', 2600); }
@@ -327,13 +329,17 @@ export async function createSea(ctx, core) {
     if (!S.at && !r.out && left < -D.rental.graceMin) { G.rental = null; toast('לא הגעת לסירה, וההשכרה נסגרה', 'warn'); }
   }
 
+  // חמש הנקודות על המפה — בזמן שיש סירה שכורה
+  let mapped = false;
+  function mapSpots() { const on = !!G.rental; if (on === mapped) return; mapped = on; for (const s of D.spots) { if (on) call('ui', 'setMarker', s.id, { x: s.x, z: s.z, kind: 'item', label: `${s.name} · ${s.depth} מ׳`, color: '#58c6e8' }); else call('ui', 'removeMarker', s.id); } }
+
   let slow = 0;
   places();
   return {
     model, fleet, deck, ui, props, S, G, D,
     update(dt) {
       const W = S.wx && S.wxT > 0 ? S.wx : (S.wxT = 0.25, S.wx = sea()); S.wxT -= dt; ui.tick(dt);
-      if ((slow -= dt) <= 0) { slow = 1; const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'place', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
+      if ((slow -= dt) <= 0) { slow = 1; const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); mapSpots(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'target', color: '#f2c14e', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
       let any = false; for (const b of fleet.boats) if (b.vid && b.mode !== 'moored') { any = true; fleet.step(b, dt); fleet.drift(b, W, dt); fleet.basinCap(b); }
       if (any) fleet.seeShips(dt);
       if (slow === 1) { const s = S.b && S.at !== 'berth' ? model.nearSpot(S.b.pose.x, S.b.pose.z, 260) : null; gear.birds(s); props.hide(s ? s.id : null); }
@@ -352,7 +358,7 @@ export async function createSea(ctx, core) {
       if (o.aboard && G.rental && fleet.byId(o.aboard.boat)) S.adopt = { boat: o.aboard.boat, n: 0 }; slow = 0;
     },
     snapshot: () => ({ at: S.at, boat: S.b ? S.b.id : null, spot: S.spot ? S.spot.id : null, phase: S.f ? S.f.phase : null, cfg: S.cfg ? { ...S.cfg } : null, rental: G.rental ? { boat: G.rental.boat, hours: G.rental.hours } : null, asking: S.asking ? S.asking.opts.map((q) => q[0]) : null, tackle: ui.open, fish: S.f && S.f.fish ? { id: S.f.fish.id, kg: S.f.fish.kg } : null, T: S.f && S.f.fight ? S.f.fight.T : null, dist: S.f && S.f.fight ? S.f.fight.dist : null, side: S.f && S.f.fight ? S.f.fight.side : 0, boats: fleet.boats.map((b) => ({ id: b.id, vid: b.vid, mode: b.mode, x: Math.round(b.pose.x * 10) / 10, z: Math.round(b.pose.z * 10) / 10, h: Math.round(b.pose.heading * 100) / 100 })), exam: S.ex && S.ex.x ? { ...S.ex.x.state } : null, trips: G.trips, caught: G.caught }),
-    dispose() { finish(); deck.dispose(); fleet.dispose(); props.dispose(); gear.dispose(); ui.dispose(); for (const b of fleet.boats) call('ui', 'removePlace', 'sea_' + b.id); },
+    dispose() { G.rental = null; mapSpots(); finish(); deck.dispose(); fleet.dispose(); props.dispose(); gear.dispose(); ui.dispose(); for (const b of fleet.boats) call('ui', 'removePlace', 'sea_' + b.id); },
   };
   // שמירה שנעשתה בלב ים: player מחזיר את הסירה עצמה (רכב של השחקן) — מאמצים אותה, הסקיפר בהגה, ויוסף על הסיפון
   function adopt() {
