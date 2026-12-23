@@ -631,6 +631,16 @@ export function createEngine(ctx, story, acts) {
     calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), start: (id) => start(id, { force: !M }),
   });
   // השלב הבא שהתנאי שלו מתקיים (if — הסתעפות לפי מה שנבחר)
+  // הסיפור לא נתקע על שלב אחד: אחרי כל כישלון של זמן או נזק יש יותר זמן (25%) והמטען סובל יותר מכות (50%), עד שלוש פעמים
+  const stepFails = new Map(); // שלב → כמה פעמים נכשלו בו
+  function eased(def, s) {
+    const n = Math.min(3, (s && stepFails.get(s.id)) || 0);
+    if (!n) return s;
+    const o = { ...s };
+    if (Number.isFinite(s.time)) o.time = Math.round(s.time * (1 + 0.25 * n));
+    if (Number.isFinite(s.maxDamage)) { o.maxDamage = s.maxDamage * (1 + 0.5 * n); o.hurt = 1 / (1 + 0.5 * n); }
+    return o;
+  }
   function stepFrom(def, i) { while (i < def.steps.length && !condOk(def.steps[i].if)) i++; return i; }
 
   // ---------- "הצוות מדבר" (crew_chatter.js): ריבי, שמואל ושוקי בין המשימות ----------
@@ -970,7 +980,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   function enterStep(i) {
-    const s = M.def.steps[i];
+    const s = eased(M.def, M.def.steps[i]);
     M.index = i;
     M.step = s;
     M.exited = false;
@@ -1237,6 +1247,7 @@ export function createEngine(ctx, story, acts) {
       if (pay > 0) api('economy').add(pay, (def.kind === 'story' || def.kind === 'side' ? 'mission:' : 'job:') + def.id);
       for (const u of reward.unlock || []) api('economy').unlock(u);
       if (def.kind === 'story' || def.kind === 'custom' || def.kind === 'growth' || def.kind === 'home' || def.kind === 'side') done.add(def.id);
+      for (const q of def.steps) stepFails.delete(q.id);
       delete resume[def.id];
       delete readyAt[def.id];
       runActions(def.done, def.id);
@@ -1255,6 +1266,7 @@ export function createEngine(ctx, story, acts) {
       }
     } else {
       const s = m.step;
+      if (s && s.id && (reason === 'time' || reason === 'damage') && (def.kind === 'story' || def.kind === 'growth' || def.kind === 'home')) stepFails.set(s.id, (stepFails.get(s.id) || 0) + 1);
       exitStep(false);
       M = null;
       comms.cancel(def.id);
@@ -1780,7 +1792,7 @@ export function createEngine(ctx, story, acts) {
     comms.reset();
     npcStop();
     { const P = api('player'); if (P && typeof P.setControlEnabled === 'function') P.setControlEnabled(true); }
-    done.clear();
+    done.clear(); stepFails.clear();
     for (const id of Array.isArray(s.done) ? s.done : []) done.add(id);
     for (const k of Object.keys(flags)) delete flags[k];
     Object.assign(flags, s.flags || {});

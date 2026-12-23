@@ -2,7 +2,7 @@
 // (מכונה 65) פרקים 1–2 כמו שחקן, כולל כל הפעולות ברגל (F, החזקת F), וצילום בכל שינוי מצב. נגזר מ-playthrough.mjs.
 // זרימה מלאה של פרקים 1–2 במשחק המשולב (?test — כל המערכות האמיתיות), כמו שחקן:
 // G ליד נקודת ההתחלה, נהיגה אמיתית במקשים (מעלה/מטה/ימינה/שמאלה) לאורך מסלול על רשת הכבישים, כניסה לרכב במקש F,
-// המתנה לשיחות ולרדיו, משימה הבאה. בלי טלפורט ברכב. ברגל — הליכה (טלפורט קצר עם זמן הליכה אמיתי שעובר).
+// המתנה לשיחות ולרדיו, משימה הבאה. בלי טלפורט ברכב. ברגל ובתוך מבנים — הליכה במקשים; כל קפיצה נרשמת בהערות.
 // מודד כמה זמן משחק לוקחת כל משימה, סופר הודעות על המסך, ומצלם רגעים מרכזיים ביום ובלילה.
 // שימוש: node tests/missions/playthrough.mjs [--no-build] [--upto=m10] [--shots] [--headed]
 import os from 'node:os';
@@ -44,7 +44,7 @@ window.__bot = (() => {
   const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), U = T.api('ui');
   const I = T.input;
   const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Math.PI * 2 : a) - Math.PI; };
-  const keys = { up: false, down: false, left: false, right: false, handbrake: false };
+  const keys = { up: false, down: false, left: false, right: false, handbrake: false, boost: false };
   const set = (k, v) => { if (keys[k] !== v) { keys[k] = v; v ? I.hold(k) : I.release(k); } };
   const off = () => { for (const k in keys) set(k, false); };
   const key = (a) => a ? [a.id, a.stepId, a.phase || '', a.need || '', a.intro ? 'i' : ''].join('|') : 'none';
@@ -125,7 +125,95 @@ window.__bot = (() => {
     off();
     return { why: ticks >= (o.max || 60 * 150) ? 'timeout' : 'novehicle', ticks, s, total, maxK, unstuck, trail };
   }
-  return { drive, off, key };
+  const W = T.api('world'), extra = [];
+  // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
+  function footPath(tx, tz) {
+    const p = P.position(), C = T.api('city'), R0 = 70;
+    const dd = Math.hypot(tx - p.x, tz - p.z);
+    const gx = dd > R0 - 8 ? p.x + (tx - p.x) / dd * (R0 - 8) : tx, gz = dd > R0 - 8 ? p.z + (tz - p.z) / dd * (R0 - 8) : tz;
+    const N = R0 * 2 + 1, ox = p.x - R0, oz = p.z - R0, blk = new Uint8Array(N * N);
+    const mark = (x, z) => { const i = Math.round(x - ox), j = Math.round(z - oz); if (i >= 0 && j >= 0 && i < N && j < N) blk[j * N + i] = 1; };
+    const y = p.y || 0;
+    for (const b of C.collidersNear(p.x, p.z, R0) || []) { const g = W.heightAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2); if (Number.isFinite(g) && g + (b.h || 8) < y - 0.1) continue; for (let x = Math.max(ox, b.minX - 0.6); x <= Math.min(ox + N, b.maxX + 0.6); x += 0.5) for (let z = Math.max(oz, b.minZ - 0.6); z <= Math.min(oz + N, b.maxZ + 0.6); z += 0.5) mark(x, z); }
+    for (const b of extra) for (let x = Math.max(ox, b[0] - 0.45); x <= Math.min(ox + N, b[2] + 0.45); x += 0.5) for (let z = Math.max(oz, b[1] - 0.45); z <= Math.min(oz + N, b[3] + 0.45); z += 0.5) mark(x, z);
+    for (const v of V.list() || []) { if (Math.abs(v.x - p.x) > R0 || Math.abs(v.z - p.z) > R0 || Math.abs(v.speed || 0) > 2) continue; const sp = V.spec(v.type) || { len: 4.6, w: 1.9 }, sn = Math.sin(v.heading), cs = Math.cos(v.heading); for (let a = -sp.w / 2 - 0.55; a <= sp.w / 2 + 0.56; a += 0.4) for (let l = -sp.len / 2 - 0.55; l <= sp.len / 2 + 0.56; l += 0.4) mark(v.x + cs * a + sn * l, v.z + sn * a - cs * l); }
+    const water = (i, j) => { const x = ox + i, z = oz + j; return W.isWater(x, z) && !(W.deckAt && W.deckAt(x, z) != null) && W.heightAt(x, z) < -0.4; };
+    const s0 = R0 * N + R0, ti = Math.round(gx - ox), tj = Math.round(gz - oz), g = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1), open = [[0, s0]]; g[s0] = 0;
+    let best = s0, bh = 1e9; const seen = new Uint8Array(N * N);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) blk[(R0 + dj) * N + R0 + di] = 0; // לא כלואים בתא של עצמנו
+    while (open.length) {
+      let m = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[m][0]) m = k;
+      const [, c] = open[m]; open[m] = open[open.length - 1]; open.pop();
+      if (seen[c]) continue; seen[c] = 1;
+      const ci = c % N, cj = (c / N) | 0, h = Math.hypot(ci - ti, cj - tj); if (h < bh) { bh = h; best = c; } if (h < 1) break;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const q = j * N + i; if (blk[q] || seen[q] || water(i, j)) continue; if (di && dj && (blk[cj * N + i] || blk[j * N + ci])) continue; const ng = g[c] + (di && dj ? 1.414 : 1); if (ng < g[q]) { g[q] = ng; prev[q] = c; open.push([ng + Math.hypot(i - ti, j - tj), q]); } }
+    }
+    const out = []; for (let c = best; c !== -1 && c !== s0; c = prev[c]) out.push([ox + c % N, oz + ((c / N) | 0)]);
+    out.reverse(); if (bh < 1.5 && dd <= R0 - 8) out.push([tx, tz]);
+    return { path: out, reach: bh < 2, partial: dd > R0 - 8 };
+  }
+  // הליכה במקשים אל t. כיוון המצלמה נגזר מכיוון הדמות פחות זווית המקשים. o.st — המשך
+  function walk(t, o) {
+    const k0 = key(M.active());
+    let p = P.position();
+    const st = o.st || { yaw: p.heading, ang: 0, prevAng: 0, best: 1e9, bestAt: 0, age: 0, det: 0, detSign: 1, dets: 0 };
+    let ticks = 0;
+    const N = 9;
+    const end = (why) => { if (why !== 'chunk') off(); return { why, ticks, st }; };
+    while (ticks < (o.max || 900)) {
+      if (P.vehicle()) return end('invehicle');
+      p = P.position();
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d <= (o.stop || 1)) return end('arrived');
+      if (d < st.best - 1) { st.best = d; st.bestAt = st.age; }
+      if (st.age - st.bestAt > 60 * 20) return end('stuck');
+      let off2 = 0;
+      if (st.det > 0) { st.det -= N; off2 = st.detSign * 1.45; }
+      else if (st.age - st.bestAt > 90) { st.dets++; st.detSign = -st.detSign; st.det = 45 + st.dets * 30; if (st.dets < 4) st.bestAt = Math.max(st.bestAt, st.age - 60 * 8); }
+      const want = Math.atan2(t.x - p.x, -(t.z - p.z)) + off2;
+      const rel = wrap(want - st.yaw);
+      const oct = Math.round(rel / (Math.PI / 4));
+      set('up', Math.abs(oct) <= 1);
+      set('down', Math.abs(oct) >= 3);
+      set('right', oct >= 1 && oct <= 3);
+      set('left', oct <= -1 && oct >= -3);
+      set('boost', !o.walkOnly && d > 8);
+      const ang = ((keys.down ? (keys.right ? 3 : keys.left ? -3 : 4) : keys.up ? (keys.right ? 1 : keys.left ? -1 : 0) : keys.right ? 2 : -2) * Math.PI) / 4;
+      const turned = Math.abs(wrap(ang - st.ang));
+      st.ang = ang;
+      T.step(N); ticks += N; st.age += N;
+      if (turned < 0.9) st.yaw = wrap(P.position().heading - ang);
+      if (key(M.active()) !== k0) return end('step');
+    }
+    return end('chunk');
+  }
+
+  // הליכה בתוך מבנה (חדרים): במקשים — קדימה ופניות — לאורך המסלול של החדר
+  function room(t, o) {
+    const RM = T.api('city').rooms();
+    const k0 = key(M.active());
+    let ticks = 0, best = 1e9, bestAt = 0, path = null, at = 0;
+    const end = (why) => { off(); return { why, ticks }; };
+    while (ticks < (o.max || 2400)) {
+      if (!RM.inside()) return end('outside');
+      const p = RM.pos();
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d <= (o.stop || 0.5)) return end('arrived');
+      if (o.id && RM.near() === o.id) return end('arrived');
+      if (d < best - 0.3) { best = d; bestAt = ticks; }
+      if (ticks - bestAt > 60 * 12) return end('stuck');
+      if (!path || ticks - at > 90) { const q = RM.path(t.x, t.z); path = (q || []).map((w) => (Array.isArray(w) ? { x: w[0], z: w[1] } : w)); path.push({ x: t.x, z: t.z }); at = ticks; }
+      while (path.length > 1 && Math.hypot(path[0].x - p.x, path[0].z - p.z) < 0.45) path.shift();
+      const w = path[0];
+      const err = wrap(Math.atan2(w.x - p.x, -(w.z - p.z)) - p.yaw);
+      set('left', err < -0.1); set('right', err > 0.1); set('up', Math.abs(err) < 0.7);
+      T.step(3); ticks += 3;
+      if (o.id && key(M.active()) !== k0) return end('step');
+    }
+    return end('chunk');
+  }
+
+  return { drive, off, key, walk, room, footPath };
 })();
 `;
 
@@ -176,7 +264,10 @@ async function enterVehicle(vid) {
   if (!info) return false;
   if (info.cur === vid) return true;
   if (info.cur) { await ev(() => window.__TC3D.input.tap('use')); await step(90); }
-  await walkTo({ x: info.x + Math.cos(info.h) * 2.2, z: info.z + Math.sin(info.h) * 2.2 });
+  // כבר ליד הרכב — קודם מנסים E; אחרת הולכים אל דלת הנהג
+  if (info.d < 4.5) { await ev(() => window.__TC3D.input.tap('use')); await step(150); if ((await ev(() => window.__TC3D.api('player').vehicle())) === vid) return true; }
+  const door = await ev((vid) => { const V = window.__TC3D.api('vehicles'), d = (V.doors ? V.doors(vid) : []).find((x) => x.role === 'driver'); return d ? { x: d.x, z: d.z } : null; }, vid);
+  await walkTo(door || { x: info.x - Math.cos(info.h) * 1.8, z: info.z - Math.sin(info.h) * 1.8 }, 1.2);
   for (let k = 0; k < 3; k++) {
     await ev(() => window.__TC3D.input.tap('use'));
     await step(120);
@@ -188,17 +279,63 @@ async function enterVehicle(vid) {
   await step(90);
   return (await ev(() => window.__TC3D.api('player').vehicle())) === vid;
 }
-async function walkTo(t) {
-  const s = await st();
-  if (s.vid) { await ev(() => window.__TC3D.input.tap('use')); await step(90); }
-  const p = (await st()).p;
-  const d = Math.hypot(t.x - p.x, t.z - p.z);
-  // הליכה/ריצה ~5 מ'/שנ׳: הזמן עובר באמת, ואז השחקן במקום
-  const n = Math.round((d / 5) * 60);
-  for (let k = 0; k < n; k += 60) await step(Math.min(60, n - k));
-  await ev((t) => window.__TC3D.api('player').teleport(t.x, t.z, 0), t);
+// הליכה וריצה במקשים בלבד. נתקע — נרשם "קפיצה ברגל", ורק אז מועבר אל היעד
+let jumps = 0;
+async function walkTo(t, stop = 1) {
+  let s = await st();
+  if (s.vid) { await ev(() => window.__TC3D.input.tap('use')); await step(90); s = await st(); }
+  const d = Math.hypot(t.x - s.p.x, t.z - s.p.z);
+  // המסלול עוקף בניינים, דוכנים ורכבים (מה שעין רואה); נתקעים — מסלול חדש, עד שלוש פעמים
+  for (let n = 0, bad = 0; n < 40 && bad < 3; n++) {
+    const r = await ev(([t, stop]) => {
+      const B = window.__bot, P = window.__TC3D.api('player'), f = B.footPath(t.x, t.z), pts = f.path.filter((_, i) => i % 3 === 2 || i === f.path.length - 1).map((c) => ({ x: c[0], z: c[1] }));
+      if (f.reach && !f.partial) { pts.pop(); pts.push({ x: t.x, z: t.z }); }
+      let ticks = 0, r = null;
+      for (const q of pts) { const last = q === pts[pts.length - 1]; r = B.walk(q, { stop: last && !f.partial ? stop : 0.9, max: 420, walkOnly: Math.hypot(t.x - P.position().x, t.z - P.position().z) < 6 }); ticks += r.ticks; if (r.why !== 'arrived' || ticks > 1500) break; }
+      B.off(); const p = P.position();
+      return { why: r ? r.why : 'none', d: Math.hypot(t.x - p.x, t.z - p.z) };
+    }, [t, stop]);
+    if (r.why === 'step' || r.why === 'invehicle' || r.d <= stop + 0.3) { await step(10); return d; }
+    if (r.why !== 'arrived') bad++;
+  }
+  const q = (await st()).p; jumps++;
+  notes.push(`קפיצה ברגל: מ-(${Math.round(q.x)},${Math.round(q.z)}) אל (${Math.round(t.x)},${Math.round(t.z)})`); console.log('    ! ' + notes.at(-1));
+  await ev((t) => { window.__bot.off(); window.__TC3D.api('player').teleport(t.x, t.z, 0); }, t);
   await step(10);
   return d;
+}
+// ---------- חדרים: נכנסים דרך הדלת, הולכים במקשים, יוצאים דרך הדלת ----------
+const inRoom = () => ev(() => { const C = window.__TC3D.api('city'), RM = C.rooms && C.rooms(); return !!(RM && RM.inside()); });
+async function enterDoor(id, which) {
+  const door = await ev(([id, w]) => window.__TC3D.api('city').rooms().door(id, w), [id, which]);
+  if (door) {
+    const L = Math.hypot(door.nx, door.nz) || 1, nx = door.nx / L, nz = door.nz / L;
+    await walkTo({ x: door.wx + nx * 2.5, z: door.wz + nz * 2.5 }, 1.2);
+    for (let k = 0; k < 6 && !(await inRoom()); k++) {
+      await ev((t) => window.__bot.walk(t, { stop: 0.3, max: 150, walkOnly: true }), { x: door.wx - nx * 2, z: door.wz - nz * 2 });
+      for (let i = 0; i < 25 && !(await inRoom()); i++) { await page.waitForTimeout(150); await step(3); }
+    }
+    await ev(() => window.__bot.off());
+  }
+  if (await inRoom()) return;
+  jumps++; notes.push('קפיצה: ההליכה בדלת לא הכניסה למבנה ' + id); console.log('    ! ' + notes.at(-1));
+  await ev(([id, w]) => window.__TC3D.api('city').rooms().enter(id, { door: w }), [id, which]);
+}
+async function roomGo(g) {
+  const r = await ev((g) => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); if (g.storey != null && p.storey !== g.storey) return { why: 'קומה ' + g.storey }; return window.__bot.room(g, { stop: 0.45, max: 2400 }); }, g);
+  if (r.why === 'arrived' || r.why === 'outside') return;
+  jumps++; notes.push(`קפיצה בחדר: ${r.why} בדרך אל (${g.x.toFixed(1)},${g.z.toFixed(1)})`); console.log('    ! ' + notes.at(-1));
+  await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, g);
+}
+async function leaveRoom() {
+  for (let k = 0; k < 4 && (await inRoom()); k++) {
+    const e = await ev(() => { const RM = window.__TC3D.api('city').rooms(), p = RM.pos(); return RM.exits().filter((e) => e.storey === p.storey).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null; });
+    if (!e) break;
+    const o = e.out || [0, 1], ox = Array.isArray(o) ? o[0] : o.x, oz = Array.isArray(o) ? o[1] : o.z;
+    await ev(([a, b]) => { window.__bot.room(a, { stop: 0.5 }); window.__bot.room(b, { stop: 0.3, max: 300 }); }, [{ x: e.x - ox * 1.2, z: e.z - oz * 1.2 }, { x: e.x + ox * 1.5, z: e.z + oz * 1.5 }]);
+    await step(60);
+  }
+  if (await inRoom()) { jumps++; notes.push('קפיצה: לא יצאנו מהמבנה בהליכה'); console.log('    ! ' + notes.at(-1)); await ev(() => window.__TC3D.api('city').rooms().exit()); }
 }
 async function driveTo(t, o = {}) {
   const s = await st();
@@ -271,12 +408,12 @@ async function playMission(id) {
     // בתוך מבנה (city/rooms): הולכים אל R.goal של השלב (זמן הליכה אמיתי), לוחצים F אם צריך; אין יעד — מחכים, או יוצאים
     const room = await ev(() => { const C = window.__TC3D.api('city'), RM = C.rooms && C.rooms(); if (!RM || RM.state() === 'out') return null; const r = RM.R(), p = RM.pos(); return r ? { locked: !!r.locked, goal: r.goal || null, p } : { locked: true }; });
     if (room) {
-      if (room.goal && !room.locked) { const d = Math.hypot(room.goal.x - room.p.x, room.goal.z - room.p.z); await step(Math.round((d / 2.2) * 60) + 10); await ev((g) => { const RM = window.__TC3D.api('city').rooms(); if (RM.inside() && !RM.R().locked) RM.walkTo(g.x, g.z, 0, g.storey); }, room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
+      if (room.goal && !room.locked) { await roomGo(room.goal); await step(20); if (room.goal.act) await ev(() => window.__TC3D.input.tap('action')); }
       await page.waitForTimeout(60); await step(60);
-      if (!room.goal && !room.locked && !a.intro && (a.need || a.target || /^צא /.test(a.objective || ''))) await ev(() => window.__TC3D.api('city').rooms().exit());
+      if (!room.goal && !room.locked && !a.intro && (a.need || a.target || /^צא /.test(a.objective || ''))) await leaveRoom();
       same = 0; continue;
     }
-    if (a.target && /^הכניסה ל(בית החולים|תחנה|מגה־מוטורס)$|^המיון$|^החנות של התחנה$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((l) => window.__TC3D.api('city').rooms().enter(/חנות/.test(l) ? 'fuel_3' : /תחנה/.test(l) ? 'radio' : /מגה/.test(l) ? 'mega' : 'hospital', { door: l === 'המיון' ? 'er' : 'main' }), a.target.label); await step(10); continue; }
+    if (a.target && /^הכניסה ל(בית החולים|תחנה|מגה־מוטורס)$|^המיון$|^החנות של התחנה$/.test(a.target.label || '') && !s.vid) { const l = a.target.label; await enterDoor(/חנות/.test(l) ? 'fuel_3' : /תחנה/.test(l) ? 'radio' : /מגה/.test(l) ? 'mega' : 'hospital', l === 'המיון' ? 'er' : 'main'); await step(10); continue; }
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
@@ -438,6 +575,7 @@ ok('אין שגיאות בקונסול', !errors.length, errors.slice(0, 3).join
 console.log('\nזמנים:', timings.map((t) => `${t.id} ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}`).join(' · '));
 const ch1 = timings.filter((t) => t.id <= 'm05').reduce((a, t) => a + t.secs, 0), ch2 = timings.filter((t) => t.id > 'm05').reduce((a, t) => a + t.secs, 0);
 console.log(`פרק 1: ${Math.round(ch1 / 60)} דק׳ · פרק 2: ${Math.round(ch2 / 60)} דק׳`);
+console.log('קפיצות ברגל: ' + jumps);
 if (notes.length) console.log('הערות:\n  ' + notes.join('\n  '));
 await browser.close();
 await server.close?.();

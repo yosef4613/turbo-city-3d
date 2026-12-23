@@ -22,6 +22,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const world = loadWorld();
 const net = createRoadNet(world.roads);
 const results = [];
+let seqC = 0;
 const ok = (name, cond, info = '') => { results.push(!!cond); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const log = (...a) => console.log('   ', ...a);
 
@@ -296,6 +297,12 @@ async function play(id) {
     const pts = s.boat || (chase && d < 16) || (d < 25 && !a.line) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : a.line || roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     if (race && has('trace')) { const q = await st(); log(`נתיב: ${Math.round(q.p.x)},${Math.round(q.p.z)} → ${Math.round(tg.x)},${Math.round(tg.z)} · ${r.why} · ${r.maxK} קמ"ש · ${(q.a && q.a.objective) || ''}` + (r.unstuck ? ' · חולץ' : '')); }
+    // --trace: כל פגיעה וכל חילוץ — איפה, במה, ובאיזו עוצמה
+    if (has('trace')) {
+      const c = await ev((q0) => { const T = window.__TC3D, vid = T.api('player').vehicle(), E = T.events(300).filter((e) => e.type === 'vehicle:collision' && e.seq > q0 && e.payload && (e.payload.vid === vid || e.payload.other === vid)), v = vid && T.api('vehicles').get(vid); return { seq: (T.events(1)[0] || {}).seq || q0, l: E.map((e) => `${Math.round(e.payload.x)},${Math.round(e.payload.z)} ${e.payload.other}${e.payload.kind ? '/' + e.payload.kind : ''} ${Math.round(e.payload.impulse * 10) / 10}`), v: v && [Math.round(v.x), Math.round(v.z), v.type, Math.round((v.damage || 0) * 100)] }; }, seqC);
+      seqC = c.seq; if (c.l.length || r.unstuck) log(`פגיעות: ${c.l.join(' · ')}${r.unstuck ? ' · חולץ ×' + r.unstuck : ''} · רכב ${JSON.stringify(c.v)} · ${(await st()).obj || ''}`);
+      if (r.unstuck && SHOTS_ON) await shot(`${id}_stuck_${Math.round(s.p.x)}_${Math.round(s.p.z)}`);
+    }
     tele += r.unstuck || 0;
     if (r.why === 'end') await run(40);
   }
