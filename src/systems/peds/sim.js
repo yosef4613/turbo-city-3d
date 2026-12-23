@@ -57,18 +57,18 @@ export function makeLook(seed, commercial, kindIn) {
   for (let i = 0; i < 3; i++) r();
   const u = r();
   const kind = kindIn || (u < 0.58 ? 'man' : u < 0.75 ? 'teen' : u < 0.91 ? 'kid' : 'old');
-  const L = { kind, flags: 0, style: 0, pat: 0, bodyW: 1, belly: 0, head: 1, stoop: 0, leg: 1 };
-  // (הרוחב — bodyW, במורף בשיידר ולא בקנה המידה)
+  const L = { kind, flags: 0, style: 0, pat: 0, broad: 1, belly: 0, head: 1, stoop: 0, leg: 1 };
+  // (הרוחב — broad, במורף בשיידר ולא בקנה המידה)
   if (kind === 'man') { L.h = 1.66 + r() * 0.22; L.v = 1.25 + r() * 0.3; }
   else if (kind === 'teen') { L.h = 1.54 + r() * 0.22; L.v = 1.35 + r() * 0.3; }
   else if (kind === 'kid') { L.h = 1.08 + r() * 0.34; L.v = 1.2 + r() * 0.3; }
   else { L.h = 1.60 + r() * 0.16; L.v = 0.85 + r() * 0.25; }
   const adult = kind === 'man' || kind === 'old';
   // גוף
-  if (kind === 'man') { const b = r(); if (b < 0.28) L.bodyW = 0.88 + r() * 0.06; else if (b < 0.68) L.bodyW = 0.96 + r() * 0.08; else { L.bodyW = 1.05 + r() * 0.10; if (r() < 0.6) L.belly = 0.03 + r() * 0.055; } L.head = 0.97 + r() * 0.06; L.leg = 0.96 + r() * 0.07; }
-  else if (kind === 'teen') { L.bodyW = 0.82 + r() * 0.14; L.head = 1.02 + r() * 0.05; L.leg = 0.97 + r() * 0.07; }
-  else if (kind === 'kid') { const t = (L.h - 1.08) / 0.34; L.bodyW = 1.02 - t * 0.12 + r() * 0.06; L.head = 1.42 - t * 0.2; L.leg = 0.82 + t * 0.08; }
-  else { L.bodyW = 0.92 + r() * 0.2; if (r() < 0.45) L.belly = 0.03 + r() * 0.05; L.head = 1.0; L.leg = 0.95; L.stoop = 0.06 + r() * 0.24; }
+  if (kind === 'man') { const b = r(); if (b < 0.28) L.broad = 0.88 + r() * 0.06; else if (b < 0.68) L.broad = 0.96 + r() * 0.08; else { L.broad = 1.05 + r() * 0.10; if (r() < 0.6) L.belly = 0.03 + r() * 0.055; } L.head = 0.97 + r() * 0.06; L.leg = 0.96 + r() * 0.07; }
+  else if (kind === 'teen') { L.broad = 0.82 + r() * 0.14; L.head = 1.02 + r() * 0.05; L.leg = 0.97 + r() * 0.07; }
+  else if (kind === 'kid') { const t = (L.h - 1.08) / 0.34; L.broad = 1.02 - t * 0.12 + r() * 0.06; L.head = 1.42 - t * 0.2; L.leg = 0.82 + t * 0.08; }
+  else { L.broad = 0.92 + r() * 0.2; if (r() < 0.45) L.belly = 0.03 + r() * 0.05; L.head = 1.0; L.leg = 0.95; L.stoop = 0.06 + r() * 0.24; }
   // עור ושיער
   L.skin = hex(pick(r, SKIN)); L.skin[1] *= 0.93; L.skin[2] *= 0.80; // גוון חם (שלא ייראו חיוורים בשמש)
   { const q = r(); L.hair = kind === 'old' ? 0.55 + r() * 0.42 : kind === 'man' && q < 0.18 ? 0.22 + r() * 0.35 : q < 0.55 ? r() * 0.05 : q < 0.9 ? 1 + r() * 0.35 : 1.6 + r() * 0.4; }
@@ -139,7 +139,7 @@ export function makeLook(seed, commercial, kindIn) {
   L.hip = (0.9 * 1.765) / (0.815 * L.leg + 0.085 + 0.6 + 0.265 * L.head);
   L.at = {
     iShirt: [...L.shirt, L.pat], iPants: [...L.pants, L.leg], iSkin: [...L.skin, L.hair], iAcc: [...L.acc, L.flags],
-    iCoat: [...L.coat, L.style], iBody: [L.bodyW, L.belly, L.head, L.stoop],
+    iCoat: [...L.coat, L.style], iBody: [L.broad, L.belly, L.head, L.stoop],
   };
   return L;
 }

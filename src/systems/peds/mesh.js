@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 
 // חלקים (שלד)
-export const P = { BODY: 0, HEAD: 1, LEGL: 2, LEGR: 3, FOOTL: 4, FOOTR: 5, ARL: 6, ARR: 7, CART: 8, UMB: 9, SKIRT: 10, HAT: 11, HELD: 12, CANE: 13, PHONE: 14, SHADOW: 15 };
+export const P = { TORSO: 0, HEAD: 1, LEGL: 2, LEGR: 3, FOOTL: 4, FOOTR: 5, ARL: 6, ARR: 7, CART: 8, UMB: 9, SKIRT: 10, HAT: 11, HELD: 12, CANE: 13, PHONE: 14, SHADOW: 15 };
 // משבצות ציור
 const S = { SKIN: 0, TOP: 1, PANTS: 2, SHOE: 3, HEAD: 4, ACC: 5, SHADOW: 6, METAL: 7, COLLAR: 8, BLACK: 9, SLEEVE: 10, SKIRT: 11, HAT: 12, HAIR: 13, PACK: 14, PELV: 15, HAND: 16, HELD: 17, NECK: 18, BOOK: 19, WOOD: 20, FRAME: 21 };
 // דגלים (מספר שלם במופע, עד 23 סיביות — מדויק ב-float)
@@ -36,16 +36,16 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // הצללה אפויה לפי המיקום במנוחה: בתי שחי, מתחת לסנטר, בין הרגליים, מתחת לשולי הבגד
-function bakeAO(part, slot, x, y, z, nx, ny) {
+function bakeAO(part, tile, x, y, z, nx, ny) {
   const ax = Math.abs(x);
   let a = 1;
-  if (slot === S.TOP) {
+  if (tile === S.TOP) {
     a *= 1 - 0.42 * sstep(0.12, 0.17, ax) * sstep(1.0, 1.12, y) * (1 - sstep(1.22, 1.34, y));
     a *= 1 - 0.3 * sstep(1.43, 1.49, y);
     a *= 1 - 0.12 * (1 - sstep(0.96, 1.08, y));
-  } else if (slot === S.PELV) a *= 0.72 + 0.28 * sstep(0.8, 0.94, y);
-  else if (slot === S.SKIRT) a *= 1 - 0.25 * sstep(0.12, 0.17, ax);
-  else if (slot === S.PANTS) {
+  } else if (tile === S.PELV) a *= 0.72 + 0.28 * sstep(0.8, 0.94, y);
+  else if (tile === S.SKIRT) a *= 1 - 0.25 * sstep(0.12, 0.17, ax);
+  else if (tile === S.PANTS) {
     const inner = clamp01(-Math.sign(x) * nx);
     a *= 1 - 0.5 * inner * sstep(0.35, 0.85, y);
     a *= 1 - 0.28 * sstep(0.72, 0.88, y);
@@ -53,10 +53,10 @@ function bakeAO(part, slot, x, y, z, nx, ny) {
   } else if (part === P.ARL || part === P.ARR) {
     const inner = clamp01(-Math.sign(x) * nx);
     a *= 1 - 0.48 * inner * (1 - sstep(1.24, 1.38, y));
-    if (slot === S.HAND) a *= 0.94;
-  } else if (slot === S.NECK) a *= 0.62 + 0.1 * sstep(1.5, 1.46, y);
-  else if (slot === S.HEAD) { a *= 0.6 + 0.4 * sstep(1.515, 1.575, y); if (ny < -0.6) a *= 0.8; }
-  else if (slot === S.SHOE) a *= 0.75 + 0.25 * sstep(0, 0.05, y);
+    if (tile === S.HAND) a *= 0.94;
+  } else if (tile === S.NECK) a *= 0.62 + 0.1 * sstep(1.5, 1.46, y);
+  else if (tile === S.HEAD) { a *= 0.6 + 0.4 * sstep(1.515, 1.575, y); if (ny < -0.6) a *= 0.8; }
+  else if (tile === S.SHOE) a *= 0.75 + 0.25 * sstep(0, 0.05, y);
   return a;
 }
 
@@ -64,7 +64,7 @@ class G {
   constructor() { this.pos = []; this.nrm = []; this.data = []; this.idx = []; }
   get n() { return this.pos.length / 3; }
   // גוף מטבעות: כל טבעת — מערך של n נקודות (מהחזית ‎+Z אל ‎+X), מלמטה למעלה. נורמלים חלקים. bot/top — נקודת סגירה
-  loft(part, slot, flag, rings, { bot = null, top = null, open = false, ao = null } = {}) {
+  loft(part, tile, flag, rings, { bot = null, top = null, open = false, ao = null } = {}) {
     const i0 = this.n, n = rings[0].length, V = [], T = [];
     for (const r of rings) for (const p of r) V.push(p);
     const m = open ? n - 1 : n;
@@ -85,13 +85,13 @@ class G {
       const q = N[i], l = Math.hypot(q[0], q[1], q[2]) || 1;
       const nx = q[0] / l, ny = q[1] / l, nz = q[2] / l;
       this.pos.push(p[0], p[1], p[2]); this.nrm.push(nx, ny, nz);
-      this.data.push(part, slot, flag, ao != null ? ao : bakeAO(part, slot, p[0], p[1], p[2], nx, ny));
+      this.data.push(part, tile, flag, ao != null ? ao : bakeAO(part, tile, p[0], p[1], p[2], nx, ny));
     });
     for (const t of T) this.idx.push(i0 + t[0], i0 + t[1], i0 + t[2]);
     return this;
   }
   // קופסה עם נורמלים שטוחים (אביזרים): [x0,x1],[y0,y1],[z0,z1]; tx,tz — היצרות למעלה; faces — אילו פאות
-  box(part, slot, flag, x0, x1, y0, y1, z0, z1, { tx = 1, tz = 1, faces = 'fblrtd', ao = 1 } = {}) {
+  box(part, tile, flag, x0, x1, y0, y1, z0, z1, { tx = 1, tz = 1, faces = 'fblrtd', ao = 1 } = {}) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const p = (x, y, z) => (y ? [cx + (x - cx) * tx, y1, cz + (z - cz) * tz] : [x, y0, z]);
     const q = {
@@ -99,13 +99,13 @@ class G {
       r: [p(x1, 0, z1), p(x1, 0, z0), p(x1, 1, z0), p(x1, 1, z1)], l: [p(x0, 0, z0), p(x0, 0, z1), p(x0, 1, z1), p(x0, 1, z0)],
       t: [p(x0, 1, z1), p(x1, 1, z1), p(x1, 1, z0), p(x0, 1, z0)], d: [p(x0, 0, z0), p(x1, 0, z0), p(x1, 0, z1), p(x0, 0, z1)],
     };
-    for (const k of faces) this.poly(part, slot, flag, q[k], ao);
+    for (const k of faces) this.poly(part, tile, flag, q[k], ao);
   }
-  poly(part, slot, flag, pts, ao = 1) {
+  poly(part, tile, flag, pts, ao = 1) {
     const [A, B, C] = pts, i0 = this.n;
     const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
-    for (const p of pts) { this.pos.push(p[0], p[1], p[2]); this.nrm.push(x / l, y / l, z / l); this.data.push(part, slot, flag, ao); }
+    for (const p of pts) { this.pos.push(p[0], p[1], p[2]); this.nrm.push(x / l, y / l, z / l); this.data.push(part, tile, flag, ao); }
     for (let i = 1; i + 1 < pts.length; i++) this.idx.push(i0, i0 + i, i0 + i + 1);
   }
   geometry() {
@@ -171,8 +171,8 @@ function nearGeometry() {
   const g = new G();
   shadowGeo(g);
   // אגן (מכנסיים) וגו (חולצה/מעיל) — הקו ביניהם הוא קו החגורה
-  g.loft(P.BODY, S.PELV, 0, [ring(12, 0.845, 0.148, 0.098, 0.112, 0, 0, 2.4), ring(12, 0.962, 0.163, 0.106, 0.108, 0, 0, 2.3)], { bot: [0, 0.8, 0] });
-  g.loft(P.BODY, S.TOP, 0, [
+  g.loft(P.TORSO, S.PELV, 0, [ring(12, 0.845, 0.148, 0.098, 0.112, 0, 0, 2.4), ring(12, 0.962, 0.163, 0.106, 0.108, 0, 0, 2.3)], { bot: [0, 0.8, 0] });
+  g.loft(P.TORSO, S.TOP, 0, [
     ring(12, 0.958, 0.166, 0.110, 0.110, 0, 0, 2.3), ring(12, 1.06, 0.163, 0.110, 0.103, 0, 0, 2.3), ring(12, 1.18, 0.168, 0.119, 0.112, 0, 0, 2.3),
     ring(12, 1.30, 0.175, 0.121, 0.122, 0, 0, 2.4), ring(12, 1.386, 0.169, 0.098, 0.110, 0, 0, 2.2), ring(12, 1.440, 0.120, 0.074, 0.090, 0, -0.004, 2), ring(12, 1.488, 0.062, 0.052, 0.062, 0, -0.006, 2)]);
   // שולי הבגד מתחת למותן (חולצה בחוץ, ז'קט, מעיל ארוך): הגובה נקבע בשיידר לפי הדגלים; y כאן = 0..1 לאורך
@@ -195,11 +195,11 @@ function nearGeometry() {
     g.loft(part, S.HAND, 0, [th(0.800, 0.206, 0.045, 0.0085), th(0.862, 0.214, 0.026, 0.013)], { bot: [sd * 0.206, 0.788, 0.047], ao: 0.92 });
   }
   // צוואר וצווארון (פתוח מעט מלפנים)
-  g.loft(P.BODY, S.NECK, 0, [ring(6, 1.45, 0.056, 0.054, 0.060, 0, 0), ring(6, 1.55, 0.052, 0.052, 0.058, 0, 0.004)]);
+  g.loft(P.TORSO, S.NECK, 0, [ring(6, 1.45, 0.056, 0.054, 0.060, 0, 0), ring(6, 1.55, 0.052, 0.052, 0.058, 0, 0.004)]);
   {
     const lo = ring(8, 1.472, 0.074, 0.068, 0.070, 0, -0.004), hi = ring(8, 1.514, 0.060, 0.058, 0.064, 0, -0.002);
     lo[0][1] = 1.452; lo[0][2] = 0.074; hi[0][1] = 1.464; hi[0][2] = 0.066; hi[1][1] = hi[7][1] = 1.507;
-    g.loft(P.BODY, S.COLLAR, 0, [lo, hi], { ao: 0.95 });
+    g.loft(P.TORSO, S.COLLAR, 0, [lo, hi], { ao: 0.95 });
   }
   // ראש: לסת, לחיים, רכס מצח, עורף; השיער בולט החוצה (הצבע — בשיידר הפיקסל)
   headGeo(g, 12, [[1.521, 0.030, 0.074, 0.004], [1.548, 0.051, 0.089, 0.045], [1.590, 0.064, 0.091, 0.076], [1.630, 0.0705, 0.0905, 0.088], [1.664, 0.0745, 0.0875, 0.095], [1.700, 0.0745, 0.0915, 0.097], [1.746, 0.060, 0.072, 0.082]], 1.760);
@@ -219,7 +219,7 @@ function nearGeometry() {
     g.loft(P.HEAD, S.HAIR, F.PEOT, [pr(1.575, 0.080, 0.018, 0.0085), pr(1.645, 0.075, 0.020, 0.0065)], { bot: [sd * 0.078, 1.525, 0.030], ao: 0.9 });
   }
   // תרמיל (הרצועות מצוירות על החולצה)
-  g.loft(P.BODY, S.PACK, F.PACK, [ring(8, 1.02, 0.135, 0.07, 0.075, 0, -0.185, 3.2), ring(8, 1.33, 0.13, 0.075, 0.055, 0, -0.175, 3.2)], { bot: [0, 0.99, -0.18], top: [0, 1.42, -0.15], ao: 0.95 });
+  g.loft(P.TORSO, S.PACK, F.PACK, [ring(8, 1.02, 0.135, 0.07, 0.075, 0, -0.185, 3.2), ring(8, 1.33, 0.13, 0.075, 0.055, 0, -0.175, 3.2)], { bot: [0, 0.99, -0.18], top: [0, 1.42, -0.15], ao: 0.95 });
   propsGeo(g, true);
   return g.geometry();
 }
@@ -254,7 +254,7 @@ function propsGeo(g, near) {
     g.box(P.HELD, S.BLACK, F.BAG | F.SHOPBAG, -0.06, 0.06, 0, 0.3, -0.2, 0.2, { faces: 'lr' });
     g.box(P.PHONE, S.BLACK, F.PHONE, -0.036, 0.036, -0.07, 0.075, -0.005, 0.005, { faces: 'fbrt' });
     // ספר מתחת לזרוע
-    g.box(P.BODY, S.BOOK, F.BOOK, -0.218, -0.178, 0.985, 1.21, 0.0, 0.17, { faces: 'fblrt' });
+    g.box(P.TORSO, S.BOOK, F.BOOK, -0.218, -0.178, 0.985, 1.21, 0.0, 0.17, { faces: 'fblrt' });
   } else {
     g.box(P.CART, S.METAL, F.CART, -0.21, 0.21, 0.3, 0.84, 0.5, 1.02, { tx: 1.2, faces: 'flrt' });
     g.loft(P.UMB, S.ACC, F.UMB, [ring(6, 1.99, 0.56, 0.56, 0.56, 0.1, 0.12)], { top: [0.1, 2.22, 0.12], ao: 1 });
@@ -267,7 +267,7 @@ function farGeometry() {
   const g = new G();
   shadowGeo(g);
   const R = (y, rx, rf, rb, cz = 0, e = 2.3) => ring(6, y, rx, rf, rb, 0, cz, e);
-  g.loft(P.BODY, S.TOP, 0, [R(0.958, 0.168, 0.114, 0.114), R(1.30, 0.182, 0.130, 0.128), R(1.40, 0.170, 0.092, 0.106), R(1.5, 0.056, 0.05, 0.058)]);
+  g.loft(P.TORSO, S.TOP, 0, [R(0.958, 0.168, 0.114, 0.114), R(1.30, 0.182, 0.130, 0.128), R(1.40, 0.170, 0.092, 0.106), R(1.5, 0.056, 0.05, 0.058)]);
   g.loft(P.SKIRT, S.SKIRT, 0, [ring(6, 0, 1, 1, 1, 0, 0, 2.3), ring(6, 1, 1, 1, 1, 0, 0, 2.3)], { ao: 0.92 }); // עם חולצה בפנים — זה האגן (בשיידר)
   for (const [sd, leg, foot] of [[-1, P.LEGL, P.FOOTL], [1, P.LEGR, P.FOOTR]]) {
     const L = (y, rx, rz, cx) => ring(4, y, rx * 1.18, rz * 1.18, rz * 1.18, sd * cx, 0, 2.6, 0.5);
@@ -283,7 +283,7 @@ function farGeometry() {
   }
   g.loft(P.HEAD, S.HEAD, 0, [ring(6, 1.505, 0.046, 0.066, 0.045, 0, 0, 2.15), ring(6, 1.58, 0.070, 0.098, 0.078, 0, 0, 2.15), ring(6, 1.703, 0.083, 0.100, 0.108, 0, 0, 2.15)]);
   hatGeo(g, 6, [[2, 3], [4, 6, 7]], 0); // בלי כובע — כיפת השיער (פרופיל 6)
-  g.loft(P.BODY, S.PACK, F.PACK, [ring(4, 1.02, 0.17, 0.09, 0.1, 0, -0.17, 2, 0.5), ring(4, 1.37, 0.16, 0.09, 0.08, 0, -0.16, 2, 0.5)], { ao: 0.95 });
+  g.loft(P.TORSO, S.PACK, F.PACK, [ring(4, 1.02, 0.17, 0.09, 0.1, 0, -0.17, 2, 0.5), ring(4, 1.37, 0.16, 0.09, 0.08, 0, -0.16, 2, 0.5)], { ao: 0.95 });
   propsGeo(g, false);
   return g.geometry();
 }
@@ -314,7 +314,7 @@ const VERT_RIG = /* glsl */ `
   vec3 pp = position; vec3 nn = normal;
   int fl = int(iAcc.w + 0.5);
   int need = int(floor(aData.z + 0.5));
-  int part = int(aData.x + 0.5), slot = int(aData.y + 0.5);
+  int part = int(aData.x + 0.5), tile = int(aData.y + 0.5);
   float ph = iAnim.x, amp = iAnim.y, sPh = sin(ph);
   int pose = int(iAnim.z + 0.5);
   bool sit = pose == 1;
@@ -356,14 +356,14 @@ const VERT_RIG = /* glsl */ `
   float twP = 0.10 * amp * sPh, twS = -0.15 * amp * sPh;
   #define SPINE(q, nq) { float t_ = smoothstep(0.92, 1.38, q.y); mat3 r_ = rX(lean * t_) * rY(mix(twP, twS, t_)); vec3 pv_ = vec3(0.0, 0.95, 0.0); q = pv_ + r_ * (q - pv_); nq = r_ * nq; }
 
-  if (part == ${P.BODY}) {
-    if (slot == ${S.TOP} || slot == ${S.PELV}) {
+  if (part == ${P.TORSO}) {
+    if (tile == ${S.TOP} || tile == ${S.PELV}) {
       pp.x *= wUp * (1.0 + belly * 0.7 * bellW);
       pp.z *= mix(1.0, wUp, 0.75);
       pp.z += belly * bellW * smoothstep(-0.03, 0.09, pp.z) + breath * smoothstep(0.0, 0.08, pp.z);
-      if (slot == ${S.TOP}) pp.xz *= mix(puff, 1.0, smoothstep(1.43, 1.48, pp.y));
+      if (tile == ${S.TOP}) pp.xz *= mix(puff, 1.0, smoothstep(1.43, 1.48, pp.y));
       nn = normalize(nn + vec3(0.0, belly * 2.2 * (pp.y - 1.05) / 0.13 * bellW * step(0.02, pp.z), 0.0));
-    } else if (slot == ${S.PACK} || slot == ${S.BOOK}) { pp.x *= wUp; pp.z *= mix(1.0, wUp, 0.75) * puff; }
+    } else if (tile == ${S.PACK} || tile == ${S.BOOK}) { pp.x *= wUp; pp.z *= mix(1.0, wUp, 0.75) * puff; }
     SPINE(pp, nn)
   } else if (part == ${P.HEAD} || part == ${P.HAT}) {
     if (part == ${P.HAT}) {
@@ -381,7 +381,7 @@ const VERT_RIG = /* glsl */ `
       if (ty == 3 && k > 3) { pp.z += 0.008; pp.y -= 0.010 * d.y; }
       if (ty == 4 || ty == 5) { pp.y += (position.z > 0.0 ? -0.004 : 0.016) * d.y; pp.z -= 0.014; }
       rest = pp;
-    } else if ((fl & ${F.BEARD}) != 0 && slot == ${S.HEAD}) {
+    } else if ((fl & ${F.BEARD}) != 0 && tile == ${S.HEAD}) {
       // זקן: הלסת והסנטר מתנפחים; זקן מלא גם יורד
       float b = smoothstep(1.615, 1.565, pp.y) * smoothstep(-0.02, 0.035, pp.z);
       bool lg = (fl & ${F.LONG}) != 0;
@@ -389,7 +389,7 @@ const VERT_RIG = /* glsl */ `
       if (lg) { float c = smoothstep(1.57, 1.517, pp.y) * smoothstep(-0.02, 0.05, pp.z); pp.y -= 0.075 * c; pp.z += 0.012 * c; pp.x *= 1.0 - 0.1 * c; }
     }
     if (hs > 1.12 && part == ${P.HEAD}) pp.x *= 1.0 + 0.07 * smoothstep(1.52, 1.60, pp.y); // ילד: פנים עגולות
-    if (slot == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.BEANIE | F.FLATCAP}) != 0) { float c = smoothstep(1.665, 1.70, position.y); pp.xz *= 1.0 - 0.13 * c; pp.y -= 0.02 * smoothstep(1.71, 1.75, position.y); } // השיער נכנס מתחת לכובע
+    if (tile == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.BEANIE | F.FLATCAP}) != 0) { float c = smoothstep(1.665, 1.70, position.y); pp.xz *= 1.0 - 0.13 * c; pp.y -= 0.02 * smoothstep(1.71, 1.75, position.y); } // השיער נכנס מתחת לכובע
     vec3 pv = vec3(0.0, ${f3(NY)}, 0.0), nb = pv, dum = vec3(0.0);
     SPINE(nb, dum)
     float yaw = iAnim.w + still * 0.22 * sin(uPedTime * 0.31 + seed * 2.0) * step(abs(iAnim.w), 0.01);
@@ -472,7 +472,7 @@ const VERT_RIG = /* glsl */ `
     vec3 eW = S1 + ru * (E0 - S0);
     vec3 hand = eW + rf * (vec3(sd * 0.221, 0.800, 0.012) - E0);
     if (part == ${P.ARL} || part == ${P.ARR}) {
-      if (slot == ${S.SLEEVE}) { float cx = sd * mix(0.220, 0.176, smoothstep(0.87, 1.38, pp.y)); float k = puff * (outer ? 1.03 : 1.0) * mix(1.0, wid, 0.5); pp.x = cx + (pp.x - cx) * k; pp.z *= k; }
+      if (tile == ${S.SLEEVE}) { float cx = sd * mix(0.220, 0.176, smoothstep(0.87, 1.38, pp.y)); float k = puff * (outer ? 1.03 : 1.0) * mix(1.0, wid, 0.5); pp.x = cx + (pp.x - cx) * k; pp.z *= k; }
       float we = smoothstep(${f3(EY + 0.05)}, ${f3(EY - 0.05)}, pp.y);
       vec3 up = S1 + ru * (pp - S0), lo = eW + rf * (pp - E0);
       pp = mix(up, lo, we); nn = normalize(mix(ru * nn, rf * nn, we));
@@ -480,7 +480,7 @@ const VERT_RIG = /* glsl */ `
       bool shop = (fl & ${F.SHOPBAG}) != 0;
       vec3 sz = shop ? vec3(0.17, 0.33, 0.27) : vec3(0.075, 0.25, 0.36);
       vec3 q = position; float tp = shop ? 0.10 : 0.035;
-      if (slot == ${S.BLACK}) q = vec3(q.x * 0.12, q.y * tp / 0.3 , q.z * (shop ? 0.4 : 0.3)); else q *= sz;
+      if (tile == ${S.BLACK}) q = vec3(q.x * 0.12, q.y * tp / 0.3 , q.z * (shop ? 0.4 : 0.3)); else q *= sz;
       q.y -= tp; rest = position;
       if (sit) hand = vec3(sd * 0.31, ${f3(HY)} - 0.46 / (length(instanceMatrix[1].xyz) * comp) + sz.y + tp, 0.26); // יושב: התיק על הקרקע לידו
       mat3 r = rX(sit ? 0.0 : -0.35 * min(ar + 0.03, 0.5)); pp = hand + r * q; nn = r * nn;
@@ -500,37 +500,37 @@ const VERT_RIG = /* glsl */ `
   if (part != ${P.SHADOW} && part != ${P.CART}) pp.y += lift;
   pp *= part == ${P.CART} ? 1.0 : comp;
   if (hide) pp = vec3(0.0, 1.0, 0.0);
-  if (slot == ${S.HEAD} && hs > 1.12) { rest.y = mix(1.655 + (rest.y - 1.643) * 0.90, rest.y, smoothstep(1.67, 1.71, rest.y)); rest.x *= 0.93; } // ילד: עיניים גדולות ונמוכות יותר
+  if (tile == ${S.HEAD} && hs > 1.12) { rest.y = mix(1.655 + (rest.y - 1.643) * 0.90, rest.y, smoothstep(1.67, 1.71, rest.y)); rest.x *= 0.93; } // ילד: עיניים גדולות ונמוכות יותר
 
   // ---- צבעים: A ראשי, B משני (לפי המשבצת) ----
   float ht = iSkin.w;
   vec3 hairC = ht <= 1.0 ? mix(vec3(0.030, 0.024, 0.020), vec3(0.74, 0.73, 0.71), ht) : mix(vec3(0.075, 0.040, 0.022), vec3(0.38, 0.15, 0.045), ht - 1.0);
   bool over = (fl & ${F.JACKET | F.COAT | F.SWEATER | F.VEST}) != 0;
   vec3 A = iShirt.rgb, B = iCoat.rgb;
-  if (slot == ${S.SKIN} || slot == ${S.HAND}) A = iSkin.rgb;
-  else if (slot == ${S.NECK}) { A = iSkin.rgb; }
-  else if (slot == ${S.HEAD} || slot == ${S.HAIR}) { A = iSkin.rgb; B = hairC; }
-  else if (slot == ${S.TOP}) { if (over) { A = iCoat.rgb; B = iShirt.rgb; } }
-  else if (slot == ${S.SKIRT}) { if (over) { A = iCoat.rgb; B = outer ? iPants.rgb : iShirt.rgb; } }
-  else if (slot == ${S.SLEEVE}) { if (over && (fl & ${F.VEST}) == 0) { A = iCoat.rgb; B = iShirt.rgb; } }
-  else if (slot == ${S.PANTS} || slot == ${S.PELV}) { A = iPants.rgb; B = iSkin.rgb; }
-  else if (slot == ${S.ACC} || slot == ${S.HAT} || slot == ${S.HELD}) { A = iAcc.rgb; }
-  else if (slot == ${S.PACK}) { A = outer ? iAcc.rgb : iCoat.rgb; }
-  else if (slot == ${S.BOOK}) A = vec3(0.20, 0.045, 0.035);
-  else if (slot == ${S.SHOE}) A = vec3(fract(seed * 1.7) * 0.35);
+  if (tile == ${S.SKIN} || tile == ${S.HAND}) A = iSkin.rgb;
+  else if (tile == ${S.NECK}) { A = iSkin.rgb; }
+  else if (tile == ${S.HEAD} || tile == ${S.HAIR}) { A = iSkin.rgb; B = hairC; }
+  else if (tile == ${S.TOP}) { if (over) { A = iCoat.rgb; B = iShirt.rgb; } }
+  else if (tile == ${S.SKIRT}) { if (over) { A = iCoat.rgb; B = outer ? iPants.rgb : iShirt.rgb; } }
+  else if (tile == ${S.SLEEVE}) { if (over && (fl & ${F.VEST}) == 0) { A = iCoat.rgb; B = iShirt.rgb; } }
+  else if (tile == ${S.PANTS} || tile == ${S.PELV}) { A = iPants.rgb; B = iSkin.rgb; }
+  else if (tile == ${S.ACC} || tile == ${S.HAT} || tile == ${S.HELD}) { A = iAcc.rgb; }
+  else if (tile == ${S.PACK}) { A = outer ? iAcc.rgb : iCoat.rgb; }
+  else if (tile == ${S.BOOK}) A = vec3(0.20, 0.045, 0.035);
+  else if (tile == ${S.SHOE}) A = vec3(fract(seed * 1.7) * 0.35);
   bool farK = false;
-  if (slot == ${S.HAT}) {
+  if (tile == ${S.HAT}) {
     if ((fl & ${F.HAT}) != 0) A = vec3(0.028, 0.028, 0.032);
-    else if (need == 0 && (fl & ${HATF}) == 0) { A = (int(iCoat.w + 0.5) & 4) != 0 ? iSkin.rgb : hairC; slot = ${S.HAIR}; B = A; }
+    else if (need == 0 && (fl & ${HATF}) == 0) { A = (int(iCoat.w + 0.5) & 4) != 0 ? iSkin.rgb : hairC; tile = ${S.HAIR}; B = A; }
     else if (need == 0 && (fl & ${F.KIPPAH}) != 0) { B = hairC; farK = true; }
   }
-  if (slot == ${S.SKIRT} && (fl & ${F.TUCK}) != 0) { slot = ${S.PELV}; A = iPants.rgb; }
+  if (tile == ${S.SKIRT} && (fl & ${F.TUCK}) != 0) { tile = ${S.PELV}; A = iPants.rgb; }
   vPedA = A; vPedB = B;
   float ao = aData.w;
-  if (outer && slot == ${S.PANTS}) ao *= 1.0 - 0.3 * smoothstep((fl & ${F.COAT}) != 0 ? 0.36 : 0.68, (fl & ${F.COAT}) != 0 ? 0.5 : 0.8, rest.y);
-  if (slot == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.FLATCAP}) != 0) ao *= 1.0 - 0.35 * smoothstep(1.655, 1.70, rest.y);
+  if (outer && tile == ${S.PANTS}) ao *= 1.0 - 0.3 * smoothstep((fl & ${F.COAT}) != 0 ? 0.36 : 0.68, (fl & ${F.COAT}) != 0 ? 0.5 : 0.8, rest.y);
+  if (tile == ${S.HEAD} && (fl & ${F.HAT | F.CAP | F.FLATCAP}) != 0) ao *= 1.0 - 0.35 * smoothstep(1.655, 1.70, rest.y);
   vPedR = vec4(rest, ao);
-  vPedI = ivec3(slot, fl, int(iCoat.w + 0.5) + 8 * int(iShirt.w + 0.5) + (farK ? 64 : 0));
+  vPedI = ivec3(tile, fl, int(iCoat.w + 0.5) + 8 * int(iShirt.w + 0.5) + (farK ? 64 : 0));
   vec3 objectNormal = nn;
 `;
 
@@ -543,14 +543,14 @@ uniform float uPedGlow;
 float pedRough = 0.85;
 // ציור הבגדים והפנים לפי המיקום במנוחה (מ'). fw — גודל פיקסל: הקווים מתרככים ונעלמים ממרחק
 vec3 pedPaint() {
-  int slot = vPedI.x, fl = vPedI.y, style = vPedI.z & 3, pat = (vPedI.z >> 3) & 7;
+  int tile = vPedI.x, fl = vPedI.y, style = vPedI.z & 3, pat = (vPedI.z >> 3) & 7;
   vec3 p = vPedR.xyz, A = vPedA, B = vPedB, c = A;
   float ax = abs(p.x), fw = max(max(fwidth(p.x), fwidth(p.y)), 1e-4) * 0.75;
   float near = 1.0 - smoothstep(0.004, 0.012, fw); // פרטים דקים
   #define IN(d) smoothstep(-fw, fw, (d))
   #define LINE(d, w) (IN((w) - abs(d)) * near)
   bool front = p.z > 0.0;
-  if (slot == ${S.HEAD}) {
+  if (tile == ${S.HEAD}) {
     pedRough = 0.7;
     bool bald = (vPedI.z & 4) != 0;
     // קו השיער: מצח, רקות, מעל האוזן, עורף
@@ -601,7 +601,7 @@ vec3 pedPaint() {
       c = mix(c, vec3(0.018), frame * 0.95);
     }
     if (hair > 0.5) pedRough = 0.62;
-  } else if (slot == ${S.TOP} || slot == ${S.SKIRT}) {
+  } else if (tile == ${S.TOP} || tile == ${S.SKIRT}) {
     bool jk = (fl & ${F.JACKET}) != 0, coat = (fl & ${F.COAT}) != 0, sw = (fl & ${F.SWEATER}) != 0, vs = (fl & ${F.VEST}) != 0;
     bool plain = !(jk || coat || sw || vs);
     // קפלים עדינים במותן ובבית השחי
@@ -617,9 +617,9 @@ vec3 pedPaint() {
         float by = mod(p.y - 0.03, 0.088) - 0.044;
         c = mix(c, A * 0.42 + 0.02, IN(0.0052 - length(vec2(p.x, by))) * near);
         float pk = max(abs(p.x - 0.082) - 0.036, abs(p.y - 1.245) - 0.042);                           // כיס
-        if (slot == ${S.TOP}) c *= 1.0 - 0.22 * LINE(pk, 0.0013);
+        if (tile == ${S.TOP}) c *= 1.0 - 0.22 * LINE(pk, 0.0013);
       }
-      if (slot == ${S.TOP}) c = mix(c, A, IN(p.y - 1.462) * 0.6);
+      if (tile == ${S.TOP}) c = mix(c, A, IN(p.y - 1.462) * 0.6);
     } else if (sw || vs) {
       if (style == ${STYLE.HIVIS}) {
         float bnd = max(IN(0.024 - abs(p.y - 1.05)), IN(0.024 - abs(p.y - 1.19)) );
@@ -630,13 +630,13 @@ vec3 pedPaint() {
       } else if (style == ${STYLE.SPORT} || style == ${STYLE.TIE}) {                                  // ז'קט עם רוכסן
         if (style == ${STYLE.SPORT}) { c = mix(c, B, IN(p.y - 1.315 - ax * 0.12)); c = mix(c, vec3(0.75), IN(0.006 - abs(p.y - 1.308 - ax * 0.12))); }
         if (front) { c = mix(c, vec3(0.30), LINE(p.x, 0.0035)); c *= 1.0 - 0.35 * LINE(abs(p.x) - 0.006, 0.0015); }
-        if (front && slot == ${S.TOP}) c *= 1.0 - 0.35 * LINE((ax - 0.10) - (p.y - 1.05) * 0.35, 0.002) * step(abs(p.y - 1.05), 0.05);
+        if (front && tile == ${S.TOP}) c *= 1.0 - 0.35 * LINE((ax - 0.10) - (p.y - 1.05) * 0.35, 0.002) * step(abs(p.y - 1.05), 0.05);
       } else {                                                                                       // סוודר / אפודה סרוגה: צווארון וי
         float v = (p.y - (vs ? 1.22 : 1.31)) * 0.40 - ax;
         if (front) { c = mix(c, A * 0.72, IN(v + 0.013)); c = mix(c, B, IN(v)); if (vs) { float by = mod(p.y, 0.075) - 0.0375; c *= 1.0 - 0.3 * LINE(p.x, 0.0015) * step(v, 0.0); } }
         else c = mix(c, B, IN(p.y - 1.468));
         c *= 1.0 - 0.10 * near * smoothstep(0.2, 0.9, sin(p.x * 420.0)) * (front ? step(v, 0.0) : 1.0);
-        if (slot == ${S.SKIRT}) c *= 1.0 - 0.18 * IN(0.895 - p.y);
+        if (tile == ${S.SKIRT}) c *= 1.0 - 0.18 * IN(0.895 - p.y);
       }
     } else {
       float lo = coat ? 1.20 : 1.10;                                                                  // הכפתור העליון
@@ -651,19 +651,19 @@ vec3 pedPaint() {
         s2 = mix(s2, B * 0.4, IN(0.0045 - length(vec2(p.x, mod(p.y, 0.085) - 0.0425))) * near);
         if (style == ${STYLE.TIE}) s2 = mix(s2, vec3(0.035, 0.04, 0.075), IN(0.012 + 0.016 * smoothstep(1.44, 1.15, p.y) - ax));
         s2 *= 0.80 + 0.20 * smoothstep(0.0, 0.03, v);
-        if (slot == ${S.TOP}) c = mix(c, s2, IN(v) * step(lo, p.y));
+        if (tile == ${S.TOP}) c = mix(c, s2, IN(v) * step(lo, p.y));
         c *= 1.0 - 0.55 * LINE(p.x - 0.010, 0.0022) * step(p.y, lo);                                  // סגירת המעיל
         float by = coat ? mod(p.y - lo, 0.13) : p.y - (lo - 0.012);
         if (p.y < lo && p.y > 0.7) c = mix(c, A * 0.3 + 0.03, IN(0.0085 - length(vec2(ax - (coat ? 0.045 : 0.0), coat ? by - 0.065 : (p.y > 1.0 ? by : p.y - 0.985)))) * near);
         c *= 1.0 - 0.45 * LINE(p.y - 0.955 - (ax - 0.11) * 0.15, 0.003) * step(0.065, ax) * step(ax, 0.150);  // כיס
-        if (jk && slot == ${S.SKIRT}) c = mix(c, B * 0.55, IN((0.925 - p.y) * 0.42 - ax));            // הז'קט נפתח למטה
+        if (jk && tile == ${S.SKIRT}) c = mix(c, B * 0.55, IN((0.925 - p.y) * 0.42 - ax));            // הז'קט נפתח למטה
       } else {
         c = mix(c, B, IN(p.y - 1.478));
         c *= 1.0 - 0.4 * LINE(p.x, 0.0018) * step(p.y, coat ? 0.95 : 0.93);                           // שסע בגב
       }
     }
     if ((fl & ${F.PACK}) != 0 && front) c = mix(c, vec3(0.035), IN(0.017 - abs(ax - 0.105)) * IN(p.y - 1.08)); // רצועות התרמיל
-  } else if (slot == ${S.SLEEVE}) {
+  } else if (tile == ${S.SLEEVE}) {
     bool over = (fl & ${F.JACKET | F.COAT | F.SWEATER}) != 0;
     c *= 1.0 - 0.13 * near * (0.5 + 0.5 * sin(p.y * 150.0 + p.z * 60.0)) * smoothstep(0.09, 0.0, abs(p.y - 1.11)); // קפלי המרפק
     if (!over) {
@@ -676,12 +676,12 @@ vec3 pedPaint() {
       if ((fl & ${F.JACKET | F.COAT}) != 0) c = mix(c, B, IN(0.889 - p.y));                           // חפת לבנה
       else c *= 1.0 - 0.2 * IN(0.915 - p.y);
     }
-  } else if (slot == ${S.PELV}) {
+  } else if (tile == ${S.PELV}) {
     float belt = IN(p.y - 0.930);
     c = mix(c, vec3(0.020, 0.017, 0.015), belt);
     if (front) c = mix(c, vec3(0.42, 0.40, 0.36), belt * IN(0.018 - ax) * IN(0.011 - abs(p.y - 0.946)));
     if (front) c *= 1.0 - 0.35 * LINE(p.x, 0.0015);
-  } else if (slot == ${S.PANTS}) {
+  } else if (tile == ${S.PANTS}) {
     float cx = ax - 0.088;
     c *= 1.0 + 0.10 * near * LINE(cx, 0.003) * step(0.0, p.z);                                        // קפל הגיהוץ
     float wr = smoothstep(0.10, 0.0, abs(p.y - 0.48)) + 1.2 * smoothstep(0.24, 0.08, p.y);
@@ -692,19 +692,19 @@ vec3 pedPaint() {
       float t = max(IN(0.0019 - abs(tx)), max(IN(0.0017 - abs(tx - 0.0075 - (0.86 - p.y) * 0.06)), IN(0.0017 - abs(tx + 0.0065 + (0.86 - p.y) * 0.05))));
       c = mix(c, vec3(0.62, 0.61, 0.57), t * step(0.10, ax) * IN(p.y - 0.70) * near);
     }
-  } else if (slot == ${S.SHOE}) {
+  } else if (tile == ${S.SHOE}) {
     pedRough = 0.45;
     bool sport = (fl & ${F.TUCK | F.JACKET | F.COAT}) == 0;
     c = sport ? (A.r > 0.24 ? vec3(0.33, 0.33, 0.34) : A.r > 0.10 ? vec3(0.10, 0.065, 0.04) : vec3(0.045, 0.048, 0.06)) : vec3(0.022, 0.019, 0.017);
     c = mix(c, sport ? vec3(0.48) : vec3(0.012), IN(0.017 - p.y));
     if (sport && p.z > 0.02 && p.z < 0.11) c = mix(c, vec3(0.5), 0.6 * LINE(mod(p.z, 0.022) - 0.011, 0.002) * step(0.05, p.y));
-  } else if (slot == ${S.HAND}) {
+  } else if (tile == ${S.HAND}) {
     pedRough = 0.7;
     float fz = mod(p.z + 0.0095, 0.0175) - 0.00875;
     c *= 1.0 - 0.35 * LINE(fz, 0.0014) * step(p.y, 0.783);                                            // אצבעות
-  } else if (slot == ${S.SKIN} || slot == ${S.NECK}) {
+  } else if (tile == ${S.SKIN} || tile == ${S.NECK}) {
     pedRough = 0.7;
-  } else if (slot == ${S.HAT}) {
+  } else if (tile == ${S.HAT}) {
     if ((fl & ${F.HAT}) != 0) {
       pedRough = 0.72;
       float rb = IN(p.y - 1.702) * IN(1.726 - p.y) * step(length(p.xz * vec2(1.0, 0.833)), 0.0895);
@@ -717,27 +717,27 @@ vec3 pedPaint() {
       c = mix(c, c * 0.6 + 0.07, 0.55 * near * IN(r - R + 0.009));
       if (vPedI.z >= 64) c = mix(c, B, max(IN(r - R), IN(1.704 - p.y)));
     }
-  } else if (slot == ${S.HAIR}) c = B;
-  else if (slot == ${S.PACK}) {
+  } else if (tile == ${S.HAIR}) c = B;
+  else if (tile == ${S.PACK}) {
     c *= 1.0 - 0.4 * LINE(p.y - 1.20 - 0.02 * cos(p.x * 12.0), 0.004);
     if (p.z < -0.2) c *= 1.0 - 0.4 * LINE(max(ax - 0.09, abs(p.y - 1.11) - 0.05), 0.003);
     pedRough = 0.75;
-  } else if (slot == ${S.HELD}) {
+  } else if (tile == ${S.HELD}) {
     if ((fl & ${F.SHOPBAG}) != 0) { c = mix(vec3(0.72, 0.71, 0.68), A, IN(0.16 - abs(p.y + 0.55)) * step(abs(p.z), 0.52)); }
     else { c = vec3(0.045, 0.026, 0.016); c *= 1.0 - 0.45 * LINE(p.y + 0.34, 0.012); c = mix(c, vec3(0.5, 0.42, 0.2), IN(0.03 - length(vec2(p.z, p.y + 0.36))) * near); pedRough = 0.5; }
-  } else if (slot == ${S.BOOK}) {
+  } else if (tile == ${S.BOOK}) {
     c = mix(c, vec3(0.70, 0.66, 0.55), step(ax, 0.213) * step(0.183, ax));
     c = mix(c, vec3(0.55, 0.40, 0.14), LINE(max(abs(p.y - 1.10) - 0.085, abs(p.z - 0.085) - 0.06), 0.003));
-  } else if (slot == ${S.METAL}) {
+  } else if (tile == ${S.METAL}) {
     float g = max(IN(0.006 - abs(mod(p.y, 0.05) - 0.025)), IN(0.006 - abs(mod(p.x + p.z, 0.05) - 0.025)));
     c = mix(vec3(0.09), vec3(0.55, 0.57, 0.60), mix(0.42, g, near)); pedRough = 0.45;
-  } else if (slot == ${S.WOOD}) c = vec3(0.13, 0.062, 0.028);
-  else if (slot == ${S.FRAME}) { // מסגרת העגלה: מוטות, ידית וגלגלים
+  } else if (tile == ${S.WOOD}) c = vec3(0.13, 0.062, 0.028);
+  else if (tile == ${S.FRAME}) { // מסגרת העגלה: מוטות, ידית וגלגלים
     bool up = p.y > 0.7;
     if (up ? (p.y < 0.985 && abs(ax - 0.215) > 0.012) : (ax < 0.172 && abs(p.y - 0.13) > 0.012)) discard;
     c = up || p.y < 0.10 ? vec3(0.02) : vec3(0.42, 0.44, 0.46);
-  } else if (slot == ${S.BLACK}) c = vec3(0.022);
-  else if (slot == ${S.SHADOW}) {
+  } else if (tile == ${S.BLACK}) c = vec3(0.022);
+  else if (tile == ${S.SHADOW}) {
     float r = length(p.xz) / 0.3;
     float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (r > 0.72 + 0.28 * d) discard;
