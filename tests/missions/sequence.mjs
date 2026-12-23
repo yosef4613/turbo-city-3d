@@ -33,7 +33,7 @@ const r = await page.evaluate(() => {
     if (!M.start(n.id)) { out.stuck = { ...n, start: false }; break; }
     T.step(3); M.complete(); T.step(3);
     if (!M.isDone(n.id)) { out.stuck = { ...n, done: false }; break; }
-    out.seq.push([n.id, g]);
+    out.seq.push([n.id, /^g\d/.test(n.id) ? G.stage() : g]); // g2–g5 מביאות את השלב בעצמן (שלב grow): בסוף המשימה הוא פתוח
     if (n.id === 'm30') out.flag = !!M.flag('story_complete');
   }
   out.money = EC.money(); out.stage = G.stage();

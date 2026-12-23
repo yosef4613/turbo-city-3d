@@ -186,7 +186,7 @@ export async function openGame(o = {}) {
       if ((await h.status()).vid) await h.driveTo(av, { stopShort: 8 }); else await h.walkTo(av, { near: 10, max: 60 * 60 });
     }
     await h.shot(id + '_start');
-    if (op.force) await ev((id) => { const M = window.__TC3D.api('missions'); if (!M.active()) M.start(id, { force: true }); }, id); else await h.tap('mission');
+    if (op.force) await ev(([id, from]) => { const M = window.__TC3D.api('missions'); if (!M.active() || M.active().id !== id) M.start(id, { force: true, from }); }, [id, op.from]); else await h.tap('mission');
     await h.step(10);
     s = await h.status();
     if (!s.a || s.a.id !== id) { out.why = 'G לא התחיל'; h.note(`${id}: G לא התחיל את המשימה ב-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return out; }
@@ -216,7 +216,7 @@ export async function openGame(o = {}) {
         await h.step(45); await h.shot(id + '_' + k.replace(/\|+/g, '_'));
         if (op.onStep && (await op.onStep(h, s, k))) continue;
       } else same++;
-      if (same > (op.patience || (['chase', 'follow', 'race'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
+      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
       await h.act(s, a, same);
     }
     s = await h.status();
@@ -298,14 +298,16 @@ export async function openGame(o = {}) {
       await h.driveTo(tg, { pts: [[run.x, run.z], [tg.x, tg.z], [tg.x + fx * 160, tg.z + fz * 160]], speed: 60, race: true, boost: true, max: 60 * 40 });
       await h.step(150); return;
     }
+    if (/^היכנס ל.*\(E\)/.test(obj) && tg) { if (s.vid) { await h.exitCar(); return; } const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), tg); if (vid) { await h.enterCar(vid); return; } }
     // היעד הוא רכב ("קח את הגרר") — הולכים ונכנסים אליו
     if (tg && (tg.radius || 10) <= 5 && a.type === 'drive_to' && d < 60) {
       const vid = await ev((t) => { const T = window.__TC3D; const id = T.api('vehicles').nearest(t.x, t.z, 5); return id && id !== T.api('player').vehicle() ? id : null; }, tg);
       if (vid) { await h.enterCar(vid); return; }
     }
     if (tg) {
-      if ((a.type === 'chase' || a.type === 'follow') && s.vid) {
-        const gap = a.type === 'follow' ? (tg.min ? Math.max(tg.min + 16, Math.min(60, (tg.max || 120) * 0.45)) : 45) : 0;
+      if ((a.type === 'chase' || a.type === 'follow' || (a.type === 'g_chase' && a.phase === 'run')) && s.vid) {
+        if (a.type === 'g_chase' && d < 32) await h.tap('horn', 12);
+        const gap = a.type === 'g_chase' ? 14 : a.type === 'follow' ? (tg.min ? Math.max(tg.min + 16, Math.min(60, (tg.max || 120) * 0.45)) : 45) : 0;
         const r = await ev((o) => window.__H.tail(o), { gap, boat: s.v.kind === 'boat', max: 60 * 15 }); await h.pull();
         log(`      ${a.type === 'follow' ? 'מעקב' : 'מרדף'}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, מרחק ${r.dmin}–${r.dmax} מ', שיא ${r.maxK} קמ"ש, מכות ${r.hits}${r.revs ? ', רוורס ×' + r.revs : ''} (${r.x},${r.z})`);
         if (r.why === 'novehicle') await h.step(60);
