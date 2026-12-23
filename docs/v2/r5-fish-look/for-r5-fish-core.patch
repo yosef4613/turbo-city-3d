@@ -1,0 +1,438 @@
+From 8313e0eeb18e4c805027a5839ffebbe06ad6294e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 21:09:57 +0000
+Subject: [PATCH] =?UTF-8?q?=D7=93=D7=99=D7=92:=20=D7=93=D7=92=20=D7=9B?=
+ =?UTF-8?q?=D7=91=D7=93=20=D7=9E=D7=95=D7=A0=D7=97=20=D7=A2=D7=9C=20=D7=94?=
+ =?UTF-8?q?=D7=A1=D7=99=D7=A4=D7=95=D7=9F=20=D7=90=D7=95=20=D7=A2=D7=9C=20?=
+ =?UTF-8?q?=D7=A9=D7=A4=D7=AA=20=D7=94=D7=A1=D7=99=D7=A8=D7=94,=20=D7=9E?=
+ =?UTF-8?q?=D7=9B=D7=A1=D7=94=20=D7=94=D7=96=D7=99=D7=9E=D7=99=D7=9D=20?=
+ =?UTF-8?q?=D7=A8=D7=9A,=20=D7=95=D7=93=D7=95=D7=9B=D7=9F=20=D7=94=D7=91?=
+ =?UTF-8?q?=D7=A8=D7=99=D7=9B=D7=94=20=D7=91=D7=A8=D7=A9=D7=AA=20=D7=90?=
+ =?UTF-8?q?=D7=97=D7=AA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- pose.js, tackle.js: טונה ודג חרב מ-1.6 מ' — יוסף כורע מאחוריהם עם הידיים על הגב, והפנים נראות. גם בסירה ההחזקה לפי fishPlace.
+- species.js: בלי הקו האנכי הכהה מאחורי הזימים.
+- life/stand.js, show.js: הדוכנים היו כ-90 קריאות ציור; עכשיו רשת אחת, והחומרים מתקמפלים לפני שהדוכן מופיע.
+- בדיקות: sea.mjs hold, no_compiles --scn pond, gate.mjs --stops.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LQv4zpt6XkWX8gUngQ3aN2
+---
+ src/systems/fishing/life/index.js     |  4 ++--
+ src/systems/fishing/life/show.js      | 21 +++++++++++++++++++--
+ src/systems/fishing/life/stand.js     |  6 +++---
+ src/systems/fishing/models/fish.js    |  8 ++++----
+ src/systems/fishing/models/species.js | 19 +++++++++++--------
+ src/systems/fishing/pose.js           | 19 ++++++++++++++-----
+ src/systems/fishing/sea/index.js      |  2 +-
+ src/systems/fishing/sea/tackle.js     |  9 ++++++---
+ src/systems/fishing/shore.js          |  2 +-
+ tests/fishing/hold.mjs                |  2 +-
+ tests/fishing/sea.mjs                 | 15 ++++++++++++++-
+ tests/perf/gate.mjs                   |  7 ++++---
+ tests/perf/no_compiles.mjs            |  9 +++++++++
+ 13 files changed, 89 insertions(+), 34 deletions(-)
+
+diff --git a/src/systems/fishing/life/index.js b/src/systems/fishing/life/index.js
+index 9d54896c..1e7f7d91 100644
+--- a/src/systems/fishing/life/index.js
++++ b/src/systems/fishing/life/index.js
+@@ -172,8 +172,8 @@ export function createLife(ctx) {
+   }
+   function build(def, P) {
+     const obj = buildStand(P, def, { noTable: P.anchored });
+-    call('render', 'add', obj.group);
+-    if (obj.men) call('render', 'add', obj.men.group);
++    // החומרים מתקמפלים לפני שהדוכן מופיע (70 מ' משם) — בלי גמגום בדרך לבריכה
++    for (const g of [obj.group, obj.men && obj.men.group]) if (g) { const show = () => { g.visible = true; }, q = call('render', 'prepare', g); if (q && q.then) { g.visible = false; q.then(show, show); } call('render', 'add', g); }
+     return obj;
+   }
+   function menuFor(id) {
+diff --git a/src/systems/fishing/life/show.js b/src/systems/fishing/life/show.js
+index eeedb96a..2f638a97 100644
+--- a/src/systems/fishing/life/show.js
++++ b/src/systems/fishing/life/show.js
+@@ -1,7 +1,8 @@
+ // מה שרואים: צידנית, דוכן, והדגים שעוברים אחד־אחד מהצידנית אל הדלפק. משמש את הדוכנים בעולם (places.js), את חנויות הדיג
+ // שבתוך מבנים (קניון / חנות ברחוב — האובייקטים מתווספים לקבוצה של הפנים) ואת המסירה למטבח.
+ import * as THREE from 'three';
+-import { fishMesh as ownFish } from './fishgeo.js';
++import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
++import { fishMesh as ownFish, fishMaterial } from './fishgeo.js';
+ 
+ // דגמי מכונה 86 (models/index.js) — כשקיימים, משתמשים בהם; בלי הקובץ — הדגם שלנו
+ const MODELS = import.meta.glob ? import.meta.glob('../models/index.js') : {};
+@@ -37,6 +38,22 @@ export function box(parent, w, h, d, color, x, y, z, ry = 0) {
+   m.position.set(x, y, z); m.rotation.y = ry; m.userData.shadow = false; parent.add(m);
+   return m;
+ }
++// כל התיבות הקבועות של g → רשת אחת עם צבע בקודקודים (דוכן היה 57 קריאות ציור, ועוד 34 בצידנית). מה שזז או מוסתר עכשיו — לא נוגעים
++export function mergeStatic(g) {
++  const parts = [], shared = new Set(MATS.values()), fm = fishMaterial(), c = new THREE.Color(), inv = new THREE.Matrix4(), m4 = new THREE.Matrix4();
++  g.updateMatrixWorld(true); inv.copy(g.matrixWorld).invert();
++  (function walk(o) { if (!o.visible) return; if (o.isMesh && (shared.has(o.material) || o.material === fm) && !o.userData.ownMat) parts.push(o); for (const ch of o.children) walk(ch); })(g);
++  if (parts.length < 2) return g;
++  const geos = parts.map((o) => {
++    const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = q.attributes.position.count; q.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
++    if (!q.attributes.color) { c.copy(o.material.color); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
++    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'color'].includes(k)) q.deleteAttribute(k);
++    return q;
++  });
++  const one = new THREE.Mesh(mergeGeometries(geos, false), fm); one.userData.shadow = false; one.name = 'static';
++  for (const o of parts) { o.geometry.dispose(); o.removeFromParent(); } for (const q of geos) q.dispose();
++  g.add(one); return g;
++}
+ export function disposeTree(o) {
+   if (!o) return;
+   o.traverse((n) => { if (n.geometry) n.geometry.dispose(); if (n.userData.ownMat && n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } });
+@@ -74,7 +91,7 @@ export function cooler() {
+   for (let i = 0; i < 26; i++) { const a = (i * 137.5 * Math.PI) / 180, r = ((i * 29) % 10) / 10; const c = box(g, 0.09, 0.06, 0.09, i % 3 ? '#dff2fa' : '#c4e4f2', Math.cos(a) * r * 0.34, 0.31 + (i % 3) * 0.012, Math.sin(a) * r * 0.16, a); c.rotation.z = a * 0.3; }
+   const lid = new THREE.Group(); box(lid, 0.86, 0.07, 0.5, white, 0, 0.035, 0.25); box(lid, 0.8, 0.012, 0.44, '#dbe4e8', 0, -0.004, 0.25);
+   lid.position.set(0, 0.4, -0.25); lid.rotation.x = -1.9; g.add(lid);
+-  return g;
++  return mergeStatic(g);
+ }
+ 
+ // ההעברה: fish = [{sp, len}], from/to — נקודות בקואורדינטות של parent. מחזיר {step(dt) → false כשנגמר, dispose()}
+diff --git a/src/systems/fishing/life/stand.js b/src/systems/fishing/life/stand.js
+index ec17d7e0..3d1475d5 100644
+--- a/src/systems/fishing/life/stand.js
++++ b/src/systems/fishing/life/stand.js
+@@ -4,7 +4,7 @@
+ import * as THREE from 'three';
+ import { createStanders } from '../../peds/standers.js';
+ import { F, STYLE } from '../../peds/mesh.js';
+-import { box, mat, cooler, signBoard, disposeTree } from './show.js';
++import { box, mat, cooler, signBoard, disposeTree, mergeStatic } from './show.js';
+ 
+ const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+ export function clerkLook(o = {}) {
+@@ -40,7 +40,7 @@ export function buildStand(S, def, o = {}) {
+   for (const [x, z, y] of [[1.3, -0.75, 0.16], [1.3, -0.75, 0.48], [0.85, -1.05, 0.16]]) { box(g, 0.5, 0.3, 0.36, '#a57a4c', x, y, z, x * 0.2); box(g, 0.52, 0.04, 0.38, dark, x, y + 0.08, z, x * 0.2); }
+   const sign = signBoard([def.name, def.sub || ''], 1.9, 0.5);
+   sign.position.set(0, 2.03, -0.82); g.add(sign);
+-  const cool = cooler(); cool.position.set(-1.45, 0, 0.25); cool.rotation.y = 0.25; g.add(cool);
++  const cool = cooler(); cool.position.set(-1.45, 0, 0.25); cool.rotation.y = 0.25; g.add(cool); mergeStatic(g);
+   const c = toWorld(S, 0.05, -0.68);
+   const men = createStanders([{ x: c.x, y: S.y, z: c.z, yaw: S.h, L: clerkLook(def.look) }], 'fish-clerk');
+   return {
+@@ -93,6 +93,6 @@ function buildRack(g, S, def) {
+     m.userData.ownMat = true; m.geometry.setDrawRange(0, 0); m.position.z = 0.012; g.add(m);
+     return { line: m, n: pts.length / 3 };
+   });
+-  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle);
++  const needle = new THREE.Group(); box(needle, 0.16, 0.018, 0.018, '#e7ebee', 0, 0, 0); box(needle, 0.05, 0.026, 0.026, '#c9a25a', -0.09, 0, 0); needle.visible = false; g.add(needle); mergeStatic(g);
+   return { group: g, parent: g, rings, patches, needle, frame() {}, dispose() { disposeTree(g); } };
+ }
+diff --git a/src/systems/fishing/models/fish.js b/src/systems/fishing/models/fish.js
+index 98605f07..858ab13b 100644
+--- a/src/systems/fishing/models/fish.js
++++ b/src/systems/fishing/models/fish.js
+@@ -165,8 +165,8 @@ export function fishGeometry(id, lod = 0) {
+   }
+   const g = m.build('fish-' + id + '-' + lod);
+   // הבטן לאורך הדג (13 נקודות, מהחרטום לזנב) — איפה כפות הידיים נוגעות בו
+-  const under = Array.from({ length: 13 }, (_, i) => bot(Math.min(1, i / 12 / uT)));
+-  g.userData = { under, bill: S.bill || 0, flat: !!S.flat, tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
++  const under = Array.from({ length: 13 }, (_, i) => bot(Math.min(1, i / 12 / uT))), over = Array.from({ length: 13 }, (_, i) => top(Math.min(1, i / 12 / uT)));
++  g.userData = { under, over, bill: S.bill || 0, flat: !!S.flat, tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
+   return g;
+ }
+ 
+@@ -196,13 +196,13 @@ export function fishMesh(id, len, { lod = 0 } = {}) {
+   const step = (t, w) => { const dt = last == null ? 0 : clamp(t - last, 0, 0.1); last = t; ph += dt * w; if (ph > 6283) ph -= 6283.185; return dt; };
+   const small = clamp(Math.pow(0.45 / Math.max(0.1, L), 0.45), 0.55, 1.7); // דג קטן מנפנף מהר יותר
+   // עומק הבטן (מ') מתחת לציר בנקודה z ‏(מ', ‎- אל החרטום), כולל התנפחות
+-  const under = (z) => { const q = clamp(z / L + 0.5, 0, 1) * 12, i = Math.min(11, Math.floor(q)); return (U.under[i] + (U.under[i + 1] - U.under[i]) * (q - i)) * L * (1 + 0.55 * puff); };
++  const along = (A, z) => { const q = clamp(z / L + 0.5, 0, 1) * 12, i = Math.min(11, Math.floor(q)); return (A[i] + (A[i + 1] - A[i]) * (q - i)) * L * (1 + 0.55 * puff); }, under = (z) => along(U.under, z), over = (z) => along(U.over, z); // over — גובה הגב, בלי הסנפירים
+   const inflate = (k) => { puff = k; mesh.scale.set(L * (1 + 0.62 * k), L * (1 + 0.55 * k), L * (1 - 0.06 * k)); };
+   const M = {
+     id, len: L, group, mesh, tris: U.tris,
+     // נקודות אחיזה במטרים (במרחב ה-group): הפה, מכסה הזימים, בסיס הזנב, הבטן; ‏girth — חצי גובה הגוף
+     mouth: new THREE.Vector3(0, U.mouth[1] * L, -0.5 * L), gill: new THREE.Vector3(0, 0, U.gill * L), tailRoot: new THREE.Vector3(0, 0, U.tail * L), belly: new THREE.Vector3(0, -U.bot * L, -0.08 * L),
+-    under, flat: U.flat, balance: U.bill ? 0.09 * L : 0, get puff() { return puff; }, // balance — מרכז הכובד ביחס לאמצע (דג חרב: אחורי, בגלל החרב)
++    under, over, flat: U.flat, balance: U.bill ? 0.09 * L : 0, get puff() { return puff; }, // balance — מרכז הכובד ביחס לאמצע (דג חרב: אחורי, בגלל החרב)
+     girth: { up: U.top * L, down: U.bot * L, side: U.wid * L },
+     swim(t, speed = 0.6, turn = 0) {
+       const s = clamp(speed, 0, 2); step(t, (2.2 + 9.5 * s) * small);
+diff --git a/src/systems/fishing/models/species.js b/src/systems/fishing/models/species.js
+index 24976067..a161e501 100644
+--- a/src/systems/fishing/models/species.js
++++ b/src/systems/fishing/models/species.js
+@@ -27,11 +27,14 @@ function shade(o, v, u, belly, side, back, { a = 0.2, b = 0.42, c = 0.6, d = 0.8
+   o[3] = s * (0.55 + 0.45 * ss(0, a, w)) * (1 - 0.8 * ss(c, d, w));
+ }
+ // מכסה הזימים, קו הפה, נחיר, וכהות ליד העין
++// קצה מכסה הזימים: קשת מעוגלת. ‏inHead — 1 על הראש, 0 על הגוף, במעבר רך (בלי קו ישר לרוחב הדג)
++const gillU = (v, H) => { const dv = (v - 0.46) / 0.5; return H - 0.42 * H * dv * dv - 0.05 * H * ss(0.3, 0.05, v); };
++const inHead = (u, v, S) => 1 - ss(-0.02, 0.022, u - gillU(v, S.head));
+ function face(o, u, v, S, { gill = 0.55, mouth = 0.62, mv = 0.42, mu = 0.1, lip = null, slope = -0.3 } = {}) {
+-  const H = S.head, dv = (v - 0.46) / 0.5, gu = H - 0.16 * H * dv * dv * 1.6 - 0.05 * H * ss(0.3, 0.05, v), d = (u - gu) / 0.0045;
+-  if (v < 0.86 && v > 0.04) { const g = Math.exp(-d * d) * gill * 0.62 * ss(0.86, 0.68, v) * (0.35 + 0.65 * ss(0.05, 0.4, v)); to(o, DARK, g); if (d > 0 && d < 9) for (let q = 0; q < 3; q++) o[q] *= 1 - 0.3 * (1 - d / 9) * gill; if (d < 0 && d > -5) { for (let q = 0; q < 3; q++) o[q] *= 1 + 0.1 * (1 + d / 5); } }
++  const H = S.head, gu = gillU(v, H), d = (u - gu) / 0.006, en = ss(0.84, 0.6, v) * ss(0.1, 0.34, v); // נמוג אל הגב ואל הבטן
++  if (en > 0) { to(o, DARK, Math.exp(-d * d) * gill * 0.36 * en); if (d > 0 && d < 7) { const k = 1 - d / 7; for (let q = 0; q < 3; q++) o[q] *= 1 - 0.16 * k * k * gill * en; } if (d < 0 && d > -5) for (let q = 0; q < 3; q++) o[q] *= 1 + 0.08 * (1 + d / 5) * en; }
+   // קו עדין של עצם הלחי
+-  const gu2 = gu - H * 0.2, d2 = (u - gu2) / 0.004; if (v > 0.12 && v < 0.6) to(o, DARK, Math.exp(-d2 * d2) * 0.16 * gill);
++  const gu2 = gu - H * 0.2, d2 = (u - gu2) / 0.004; to(o, DARK, Math.exp(-d2 * d2) * 0.1 * gill * en);
+   // הפה: קו מהחרטום אחורה ומעט למטה
+   if (u < mu) { const ml = mv + slope * u + 0.02 * Math.sin(u * 60), q = Math.abs(v - ml) / 0.016; to(o, DARK, Math.exp(-q * q) * mouth); if (lip) { const w = Math.abs(v - ml) / 0.045; to(o, lip, Math.exp(-w * w) * 0.5); } }
+   const e = S.eye, ev = 0.5 + 0.5 * Math.min(1, e[1]) * 0.62; // הילה כהה סביב העין
+@@ -63,7 +66,7 @@ export const SPECIES = {
+     tail: { kind: 'fork', len: 0.18, span: 0.27, fork: 0.42 }, pec: { u: 0.29, y: -0.62, len: 0.13, w: 0.07 }, pel: { u: 0.47, len: 0.1, w: 0.06 },
+     barbels: [[0.03, -0.35, 0.05], [0.05, -0.3, 0.03]],
+     pal: C('#F0DFA8', '#C08B35', '#5E4318', '#8A4A26', '#C0532E'),
+-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.1, b: 0.36, c: 0.55, d: 0.95, s: 0.62 }); const f = fbm(u * 9, v * 5); for (let q = 0; q < 3; q++) o[q] *= 0.88 + 0.24 * f; if (u < S.head) { o[3] *= 0.5; to(o, k, 0.2); } face(o, u, v, S, { mu: 0.05, mv: 0.36, lip: hx('#D9A35E') }); lateral(o, u, v, S, () => 0.5, 0.35); },
++    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.1, b: 0.36, c: 0.55, d: 0.95, s: 0.62 }); const f = fbm(u * 9, v * 5); for (let q = 0; q < 3; q++) o[q] *= 0.88 + 0.24 * f; { const w = inHead(u, v, S); o[3] *= 1 - 0.5 * w; to(o, k, 0.2 * w); } face(o, u, v, S, { mu: 0.05, mv: 0.36, lip: hx('#D9A35E') }); lateral(o, u, v, S, () => 0.5, 0.35); },
+     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], b === 0 ? hx('#6B4A24') : S.pal[4], b ? 14 : 20, { k: 0.4 }); },
+   },
+   'FS-LK-02': { // אמנון: גבוה ושטוח מהצדדים, סנפיר גב ארוך עם קוצים, פסים רוחביים עדינים, זנב ישר מפוספס
+@@ -131,7 +134,7 @@ export const SPECIES = {
+     tail: { kind: 'fork', len: 0.18, span: 0.23, fork: 0.5 }, pec: { u: 0.265, y: -0.7, len: 0.12, w: 0.055 }, pel: { u: 0.5, len: 0.095, w: 0.05 },
+     barbels: [[0.018, -0.75, 0.045], [0.055, -0.65, 0.055]],
+     pal: C('#F4ECCB', '#C0A052', '#5B5026', '#A8603A', '#D9793E'),
+-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.34, c: 0.52, d: 0.86, s: 0.8 }); if (u < S.head) o[3] *= 0.5; to(o, k, 0.3 * ss(0.55, 0.75, fbm(u * 14, v * 7)) * ss(0.4, 0.6, v)); face(o, u, v, S, { mu: 0.06, mv: 0.2, slope: 0.2, lip: hx('#E0A070') }); lateral(o, u, v, S, () => 0.52, 0.32); },
++    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.34, c: 0.52, d: 0.86, s: 0.8 }); o[3] *= 1 - 0.5 * inHead(u, v, S); to(o, k, 0.3 * ss(0.55, 0.75, fbm(u * 14, v * 7)) * ss(0.4, 0.6, v)); face(o, u, v, S, { mu: 0.06, mv: 0.2, slope: 0.2, lip: hx('#E0A070') }); lateral(o, u, v, S, () => 0.52, 0.32); },
+     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], b === 0 ? hx('#8C6B38') : S.pal[4], 14, { k: 0.36 }); },
+   },
+   'FS-LK-08': { // קרפיון עשב: גליל ארוך, קשקשים גדולים עם מסגרת כהה, סנפיר גב קצר, בלי שפם
+@@ -142,7 +145,7 @@ export const SPECIES = {
+     fins: [{ top: 1, a: 0.44, b: 0.55, h: [0.05, 0.11, 0.095, 0.07, 0.04], rake: 0.5 }, { a: 0.78, b: 0.87, h: [0.04, 0.085, 0.06, 0.03], rake: 0.5 }],
+     tail: { kind: 'fork', len: 0.17, span: 0.245, fork: 0.4 }, pec: { u: 0.235, y: -0.6, len: 0.13, w: 0.06 }, pel: { u: 0.48, len: 0.095, w: 0.055 },
+     pal: C('#F5F1DC', '#AFAE80', '#4D5634', '#5A5E40', '#7F8058'),
+-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.36, c: 0.55, d: 0.9, s: 0.72 }); if (u < S.head) { o[3] *= 0.55; to(o, hx('#8A8B60'), 0.25 * ss(0.3, 0.6, v)); } face(o, u, v, S, { mu: 0.045, mv: 0.5, slope: -0.4 }); lateral(o, u, v, S, (t) => 0.55 - 0.14 * Math.sin(Math.PI * t), 0.26); },
++    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.36, c: 0.55, d: 0.9, s: 0.72 }); { const w = inHead(u, v, S); o[3] *= 1 - 0.45 * w; to(o, hx('#8A8B60'), 0.25 * w * ss(0.3, 0.6, v)); } face(o, u, v, S, { mu: 0.045, mv: 0.5, slope: -0.4 }); lateral(o, u, v, S, (t) => 0.55 - 0.14 * Math.sin(Math.PI * t), 0.26); },
+     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], 15, { k: 0.4 }); },
+   },
+   'FS-LK-09': { // חדקן: חרטום מחודד, ארבעה שפמים, שורות לוחיות עצם, סנפיר גב ליד הזנב, זנב שאונתו העליונה ארוכה
+@@ -204,7 +207,7 @@ export const SPECIES = {
+     fins: [{ top: 1, a: 0.37, b: 0.57, h: [0.03, 0.08, 0.1, 0.092, 0.075, 0.055, 0.03, 0.006], rake: 0.45, spiny: 1 }, { top: 1, a: 0.61, b: 0.79, h: [0.04, 0.085, 0.07, 0.052, 0.038], rake: 0.5 }, { a: 0.65, b: 0.79, h: [0.03, 0.075, 0.06, 0.035], rake: 0.5 }],
+     tail: { kind: 'fork', len: 0.165, span: 0.235, fork: 0.35 }, pec: { u: 0.285, y: -0.45, len: 0.11, w: 0.05 }, pel: { u: 0.35, len: 0.1, w: 0.045 },
+     pal: C('#F5F5F1', '#C3CACB', '#4A5A62', '#7B8586', '#9BA3A1'),
+-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.32, c: 0.58, d: 0.88, s: 1 }); if (u < S.head) o[3] *= 0.75; const d = Math.hypot(u - S.head + 0.022, (v - 0.64) * 0.3) / 0.021; to(o, hx('#23292D'), 0.72 * (1 - ss(0.4, 1.1, d))); face(o, u, v, S, { mu: 0.115, mv: 0.47, slope: -0.8, mouth: 0.75 }); lateral(o, u, v, S, (t) => 0.62 - 0.1 * t, 0.42); },
++    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.32, c: 0.58, d: 0.88, s: 1 }); o[3] *= 1 - 0.25 * inHead(u, v, S); const d = Math.hypot(u - S.head + 0.022, (v - 0.64) * 0.3) / 0.021; to(o, hx('#23292D'), 0.72 * (1 - ss(0.4, 1.1, d))); face(o, u, v, S, { mu: 0.115, mv: 0.47, slope: -0.8, mouth: 0.75 }); lateral(o, u, v, S, (t) => 0.62 - 0.1 * t, 0.42); },
+     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], b === 0 ? 15 : 17, { k: 0.32, spine: b === 0 }); },
+   },
+   'FS-SE-05': { // לוקוס: עבה, ראש גדול ופה גדול, חום עם כתמים בהירים, סנפיר גב קוצני, זנב עגול
+@@ -215,7 +218,7 @@ export const SPECIES = {
+     fins: [{ top: 1, a: 0.34, b: 0.88, h: [0.03, 0.06, 0.07, 0.068, 0.064, 0.062, 0.075, 0.095, 0.09, 0.05], rake: 0.5, spiny: 0.6 }, { a: 0.68, b: 0.87, h: [0.03, 0.07, 0.1, 0.09, 0.05], rake: 0.5 }],
+     tail: { kind: 'round', len: 0.18, span: 0.21, fork: -0.22 }, pec: { u: 0.355, y: -0.4, len: 0.15, w: 0.09 }, pel: { u: 0.38, len: 0.12, w: 0.05 },
+     pal: C('#C99D66', '#7F5A36', '#3B2718', '#57391F', '#8C5F35'),
+-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.06, b: 0.36, c: 0.5, d: 1, s: 0.1 }); const m = fbm(u * 11 + 3, v * 5); to(o, hx('#E3CC9A'), 0.8 * ss(0.56, 0.7, m) * ss(0.05, 0.25, v)); to(o, k, 0.6 * ss(0.56, 0.7, fbm(u * 13 + 40, v * 6 + 8))); if (u < S.head) { const r = Math.sin((v - 0.6 + (u - 0.14) * 1.4) * 40); to(o, hx('#DDBE84'), 0.3 * ss(0.7, 1, r) * ss(0.12, 0.2, u)); } to(o, hx('#D8A964'), 0.4 * ss(0.12, 0, v)); face(o, u, v, S, { mu: 0.16, mv: 0.5, slope: -1.0, mouth: 0.95, lip: hx('#9C6B40'), gill: 0.7 }); },
++    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.06, b: 0.36, c: 0.5, d: 1, s: 0.1 }); const m = fbm(u * 11 + 3, v * 5); to(o, hx('#E3CC9A'), 0.8 * ss(0.56, 0.7, m) * ss(0.05, 0.25, v)); to(o, k, 0.6 * ss(0.56, 0.7, fbm(u * 13 + 40, v * 6 + 8))); { const r = Math.sin((v - 0.6 + (u - 0.14) * 1.4) * 40); to(o, hx('#DDBE84'), 0.3 * inHead(u, v, S) * ss(0.7, 1, r) * ss(0.12, 0.2, u)); } to(o, hx('#D8A964'), 0.4 * ss(0.12, 0, v)); face(o, u, v, S, { mu: 0.16, mv: 0.5, slope: -1.0, mouth: 0.95, lip: hx('#9C6B40'), gill: 0.7 }); },
+     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], b === 0 ? 24 : 16, { k: 0.36, spine: b === 0 && u < 0.6, edge: b === 1 ? hx('#E8DDBE') : null, ew: 0.1 }); to(o, hx('#C99B60'), 0.5 * ss(0.56, 0.68, fbm(u * 9 + b * 5, v * 4))); },
+   },
+   'FS-SE-06': { // טונה כחולת סנפיר: גוף טורפדו עבה, גב כחול־כהה, זנב סהר דק, סנפירונים צהובים, עוקצי צד
+diff --git a/src/systems/fishing/pose.js b/src/systems/fishing/pose.js
+index 582976a4..eba31293 100644
+--- a/src/systems/fishing/pose.js
++++ b/src/systems/fishing/pose.js
+@@ -15,13 +15,17 @@ export function rodDir(R, o) {
+ const d = { x: 0, y: 0, z: 0 };
+ // איפה הדג המוצג ואיפה כפות הידיים (מרחב הדמות), לפי הגודל והצורה שלו (מכונה 86). נקרא בכל פריים של ההצגה; משותף ליבשה ולסירה.
+ //   עד 45 ס"מ — על כף יד אחת (ימין) · עד 1.2 מ' — שתי ידיים מתחת לבטן · יותר — נמוך וקרוב לגוף, נשענים אחורה.
++//   מ-1.6 מ' ודג עבה (טונה, דג חרב) — כבד מדי להרים: הוא מונח על משענת בגובה rest (הסיפון, או שפת הסירה), ויוסף כורע מאחוריו עם הידיים על הגב.
+ // המרחק מהגוף לפי עובי הדג, כך שהוא לא נכנס לחולצה; כל כף נוגעת בבטן בדיוק במקום שלה (fish.under).
+ // out: ‏{ x, y, z, yaw, pitch, roll } — מקום ה-group של הדג; ‏yaw=π/2: הראש לשמאל של יוסף, הצד לצופה
+-export function fishPlace(R, fish, out) {
+-  const L = fish.len, k = L < 0.45 ? 0 : L < 1.2 ? 1 : 2, side = fish.girth.side * (1 + 0.62 * (fish.puff || 0)), tilt = fish.flat ? -1.05 : 0;
++export function fishPlace(R, fish, out, rest = 0) {
++  const L = fish.len, tall = fish.girth.up + fish.girth.down, k = L < 0.45 ? 0 : L < 1.2 ? 1 : L >= 1.6 && (tall > 0.38 || fish.balance > 0) ? 3 : 2, side = fish.girth.side * (1 + 0.62 * (fish.puff || 0)), tilt = fish.flat ? -1.05 : 0;
+   const deep = fish.flat ? fish.girth.side * 0.72 : 0; // דג שטוח מוטה: הצד הרחב שלו יורד אל הידיים
+   R.fishK = k; R.fz = -(0.215 + (k === 2 ? -0.02 : 0.07) + side * Math.cos(tilt)) - (k === 0 ? 0.08 : 0);
+-  if (k === 0) {
++  if (k === 3) {
++    const b = fish.balance || 0, w = 0.33, v = 0.2; R.fx = -b; R.fz = -(0.38 + side); R.fy = rest + fish.girth.down + 0.015;
++    R.h0x = -w; R.h1x = v; R.h0y = R.fy + fish.over(-w + b) * 0.93; R.h1y = R.fy + fish.over(v + b) * 0.93;
++  } else if (k === 0) {
+     const x = 0.12, u = Math.max(fish.under(0), deep); R.fx = x; R.fy = 1.13 + u; R.h1x = x; R.h1y = R.fy - u;
+   } else {
+     const w = k === 2 ? Math.min(0.34, 0.2 + L * 0.06) : Math.min(0.27, 0.05 + L * 0.21), b = fish.balance || 0; // ראש לשמאל: ‎z של הדג = x של יוסף
+@@ -60,8 +64,13 @@ export function fishingPose(R, p, e, t) {
+     }
+   }
+   if (R.show > 0.01) { // מציג את הדג (fishPlace), והחיוך למצלמה
+-    const s = e * R.show, one = R.fishK === 0, big = R.fishK === 2;
+-    for (let i = one ? 1 : 0; i < 2; i++) {
++    const s = e * R.show, one = R.fishK === 0, big = R.fishK === 2, down = R.fishK === 3;
++    if (down) { // כורע על ברך ימין מאחורי הדג, שתי הידיים מונחות על הגב, הפנים מעליו
++      const low = Math.max(0, Math.min(0.4, 0.8 - (R.h0y + R.h1y) / 2)); // דג על הסיפון — נרכנים אליו; על שפת הסירה — כמעט זקופים
++      p.hy -= 0.4 * s; p.hp += (0.12 + 0.75 * low) * s; p.sp += (0.05 + 0.5 * low) * s; p.cp += 0.35 * low * s; p.hdp -= 0.9 * low * s; p.hz += 0.1 * s; p.lz += 0.03 * s; p.lx -= 0.05 * s; p.rz += 0.3 * s; p.ry += 0.07 * s; p.rp -= 0.95 * s;
++      for (let i = 0; i < 2; i++) { const K = i ? KR : KL, q = K.sx, fx = -q * 0.3, fz = -0.95; putHand(p, K, s, (i ? R.h1x : R.h0x) - fx * 0.07, (i ? R.h1y : R.h0y) + 0.035, R.fz + 0.05 - fz * 0.07, q * 0.35); aimHand(p, K, s, fx, -0.12, fz, 0, -0.98, -0.12); fingers(p, K, s, 0.22, 0.3, 0); }
++    }
++    for (let i = down ? 2 : one ? 1 : 0; i < 2; i++) {
+       const K = i ? KR : KL, q = K.sx, cx = i ? R.h1x : R.h0x, cy = (i ? R.h1y : R.h0y) + br * 2, fx = -q * (one ? 0.3 : 0.42), fz = -Math.sqrt(1 - fx * fx); // הכף למעלה, האצבעות קדימה ופנימה
+       putHand(p, K, s, cx - fx * 0.078, cy - 0.03, R.fz - fz * 0.078, q * (big ? 0.15 : 0.3)); aimHand(p, K, s, fx, 0.06, fz, -q * 0.1, 0.99, 0.08); fingers(p, K, s, 0.3, one ? 0.6 : 0.45, 0);
+     }
+diff --git a/src/systems/fishing/sea/index.js b/src/systems/fishing/sea/index.js
+index 0778728f..d6f2a865 100644
+--- a/src/systems/fishing/sea/index.js
++++ b/src/systems/fishing/sea/index.js
+@@ -195,7 +195,7 @@ export async function createSea(ctx, core) {
+   // המצלמה בזמן הדיג: מאחורי הכתף ומהצד, רואים את יוסף, החכה, החוט והמים
+   function shot(C, p) {
+     const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', k = -1;
+-    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + 0.92; C.fov = 47; return; }
++    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + (gear.resting() ? 0.7 : 0.92); C.fov = gear.resting() ? 52 : 47; return; } // דג כבד על שפת הסירה — מורידים את המבט, שהכרטיס לא יסתיר אותו
+     const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
+     const a = S.look, ca = Math.cos(a), sa = Math.sin(a), bx = -fx * back + rx * s * k, bz = -fz * back + rz * s * k;
+     C.x = p.x + bx * ca - bz * sa; C.z = p.z + bx * sa + bz * ca; C.y = p.y + 2.15 - cl(deck.S.view.pitch + 0.2, -0.4, 0.3) * 2.4; C.lx = p.x + fx * (fight ? 3 : 2.2); C.lz = p.z + fz * (fight ? 3 : 2.2); C.ly = p.y + (fight ? 0.25 : 0.55); C.fov = 56;
+diff --git a/src/systems/fishing/sea/tackle.js b/src/systems/fishing/sea/tackle.js
+index 33683ec1..fac0cd69 100644
+--- a/src/systems/fishing/sea/tackle.js
++++ b/src/systems/fishing/sea/tackle.js
+@@ -2,7 +2,7 @@
+ // ונלחם ליד הסירה, הרשת והגאף של הסקיפר, והדג ביד. הדגמים — models/ (מכונה 86); נבנים כשמתחילים לדוג ומשתחררים בסוף.
+ import * as THREE from 'three';
+ import * as F from '../models/index.js';
+-import { createRig, fishingPose } from '../pose.js'; // הגוף של יוסף כשהוא דג — משותף עם היבשה (מכונה 84)
++import { createRig, fishingPose, fishPlace } from '../pose.js'; // הגוף של יוסף כשהוא דג — משותף עם היבשה (מכונה 84)
+ 
+ const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
+ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+@@ -12,6 +12,7 @@ export function createTackle(ctx) {
+   const R = () => ctx.api('render'), P = () => ctx.api('player');
+   const root = new THREE.Group(); root.name = 'sea-tackle';
+   let on = false, rod = null, holder = null, ln = null, lure = null, sink = null, fish = null, tool = null, gulls = null, gullAt = null, bend = 0, dip = 0, spin = 0, crank = 0, gone = null, K = {}, inRoot = false;
++  const HOLD = {}, GUNWALE = 0.34; // גובה שפת הסירה מעל הסיפון (mesh_boat.js — topZ)
+   const J = createRig(), pose = (p, k, t) => fishingPose(J, p, k, t), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+   const _v = new THREE.Vector3(), tip = new THREE.Vector3(), L = new THREE.Vector3(), G = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+   const attach = () => { if (!inRoot) { R().add(root); inRoot = true; } };
+@@ -34,10 +35,11 @@ export function createTackle(ctx) {
+       root.add(ln.group, lure.group); if (sink) root.add(sink.group); Object.assign(J, createRig(), { elev: 0.55, reelScale: cfg.rod === 'SR-JIG' ? 1.4 : -1.1 });
+       P().setAction('custom', { prop: null, pose });
+     },
++    resting: () => K.show && J.fishK === 3,
+     bite() { dip = 1; }, hook() { dip = 0; },
+     lose() { if (fish) { fish.dispose(); fish = null; } for (const m of [ln, lure, sink]) if (m) m.group.visible = false; },
+     land(kind) { if (tool) tool.dispose(); tool = kind === 'net' ? F.landingNet(true) : F.gaff(); tool.kind = kind; root.add(tool.group); F.splash(L.x, L.z, 1.3); },
+-    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; J.fishW = cl(f.len / 100 * 0.24, 0.07, 0.3); J.fishH = f.len > 75 ? 0.15 : 0.05; },
++    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; },
+     // "תפוס ושחרר": הדג חוזר למים ושוחה לדרכו
+     release() { if (!fish) return; if (gone) gone.m.dispose(); gone = { m: fish, t: 0, x: K.rx, z: K.rz, h: K.h || 0 }; fish = null; F.splash(gone.x, gone.z, 1.4); },
+     step(dt, b, f) { if (f.jerk) { dip = -0.8; f.jerk = 0; } },
+@@ -72,7 +74,8 @@ export function createTackle(ctx) {
+         if (!fish) { fish = F.fishMesh(f.fish.id, f.fish.len / 100); fish.group.rotation.order = 'YXZ'; root.add(fish.group); }
+         const g = fish.group, yaw = bh + h;
+         if (f.phase === 'show') {
+-          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + 1.13 - J.fishH + fish.girth.down * 0.9, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
++          const H = fishPlace(J, fish, HOLD, GUNWALE); // בידיים לפי הגודל; דג כבד מונח על שפת הסירה
++          local(b, S.x - sx * H.z + rx * H.x, d.y + H.y, S.z - sz * H.z + rz * H.x, _v); g.position.copy(_v); g.rotation.set(H.pitch + (J.fishK === 3 ? 0 : 0.04 * Math.sin(spin * 7)), H.yaw - yaw, H.roll);
+           if (f.t < 2.6) fish.flop(spin, 0.35); else fish.hold(spin, 0.6); K.h = yaw; K.rx = _v.x + Math.sin(yaw) * 1.7; K.rz = _v.z - Math.cos(yaw) * 1.7;
+         } else if (f.phase === 'land') {
+           const k = cl((f.t - 0.45) / 0.95, 0, 1), e = k * k * (3 - 2 * k); local(b, S.x + sx * 0.55, d.y + 1.0, S.z + sz * 0.55, _v); g.position.set(wx + (_v.x - wx) * e, wy - 0.08 + (_v.y - wy) * e + 0.3 * Math.sin(e * Math.PI), wz + (_v.z - wz) * e); g.rotation.set(tool && tool.kind === 'gaff' ? 0.7 * (1 - e * 0.6) : 0.15, -yaw + (Math.PI / 2) * e + 1.2 * (1 - e), 0); fish.flop(spin, 0.9);
+diff --git a/src/systems/fishing/shore.js b/src/systems/fishing/shore.js
+index 23db5c6d..e88eb99a 100644
+--- a/src/systems/fishing/shore.js
++++ b/src/systems/fishing/shore.js
+@@ -322,7 +322,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
+     let ex, ey, ez, lx, ly, lz, fov = 50;
+     if (S.phase === 'show') { // מלפנים: יוסף והדג, והעיר מאחור
+       const big = clamp((S.c.len - 40) / 100, 0, 1), d = 1.75 + big * 0.9;
+-      ex = S.x + s * d + rx * 0.5; ez = S.z + c * d + rz * 0.5; ey = S.y + 1.5; lx = S.x - rx * (0.42 + big * 0.15); lz = S.z - rz * (0.42 + big * 0.15); ly = S.y + 1.22; fov = 46;
++      ex = S.x + s * d + rx * 0.5; ez = S.z + c * d + rz * 0.5; ey = S.y + 1.5; lx = S.x - rx * (0.42 + big * 0.15); lz = S.z - rz * (0.42 + big * 0.15); ly = S.y + (R.fishK === 3 ? 0.72 : 1.22); fov = 46;
+     } else {
+       const far = S.phase === 'aim' ? S.edge + 5 : S.phase === 'cast' ? lerp(S.edge + 5, S.to, ease((S.t - 0.2) / S.fly)) : S.far, near = S.phase === 'land' ? 1 : 0, play = S.phase === 'wait' || S.phase === 'bite' || S.phase === 'fight', f = Math.max(S.edge + 1.4, far);
+       const bk = play ? 2.35 : 3.1 - near * 0.6, rt = play ? 1.3 : 0.95 + near * 0.3; // בהמתנה ובמאבק המים במרכז, ויוסף בצד שמאל
+diff --git a/tests/fishing/hold.mjs b/tests/fishing/hold.mjs
+index c0eb843d..ac86f4f1 100644
+--- a/tests/fishing/hold.mjs
++++ b/tests/fishing/hold.mjs
+@@ -18,7 +18,7 @@ for (const [id, len] of LIST) for (const view of ['front', 'side']) {
+     const inv = root.matrixWorld.clone().invert(), H = {}; root.traverse((o) => { if (o.isBone && /^hand[LR]$/i.test(o.name)) { const q = o.getWorldPosition(new o.position.constructor()).applyMatrix4(inv); H[o.name] = [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2)]; } });
+     return { k: rig.fishK, fz: +rig.fz.toFixed(2), back: +(rig.fz + fish.girth.side).toFixed(2), want: [rig.h0x, rig.h0y, rig.h1x, rig.h1y].map((q) => +q.toFixed(2)), H };
+   }, [id, len, view]);
+-  if (view === 'front') { const miss = Math.max(...Object.entries(r.H).filter(([k]) => r.k || /R$/i.test(k)).map(([k, q]) => Math.abs(q[1] + 0.03 - (/R$/i.test(k) ? r.want[3] : r.want[1])))); const okB = r.back < -0.15; if (!okB || miss > 0.07) bad++; console.log(okB && miss <= 0.07 ? '✓' : '✗', id, len, JSON.stringify(r), 'סטיית כף', miss.toFixed(3)); }
++  if (view === 'front') { const miss = Math.max(...Object.entries(r.H).filter(([k]) => r.k || /R$/i.test(k)).map(([k, q]) => Math.abs(q[1] + (r.k === 3 ? -0.035 : 0.03) - (/R$/i.test(k) ? r.want[3] : r.want[1])))); const okB = r.back < -0.15; if (!okB || miss > 0.07) bad++; console.log(okB && miss <= 0.07 ? '✓' : '✗', id, len, JSON.stringify(r), 'סטיית כף', miss.toFixed(3)); }
+   await g.page.screenshot({ path: path.join(OUT, `${id}_${len}_${view}.jpg`), type: 'jpeg', quality: 85 });
+ }
+ if (g.errors.length) console.log('שגיאות', g.errors.slice(0, 3)); await L.close(); process.exit(bad || g.errors.length ? 1 : 0);
+diff --git a/tests/fishing/sea.mjs b/tests/fishing/sea.mjs
+index 042bc60d..f4d2a6e8 100644
+--- a/tests/fishing/sea.mjs
++++ b/tests/fishing/sea.mjs
+@@ -8,7 +8,7 @@ import path from 'node:path';
+ const argv = process.argv.slice(2), opt = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
+ if (opt('--shots')) process.env.TC3D_SHOTS = path.resolve(opt('--shots'));
+ const { start, ROOT } = await import('../qa/world/lib.mjs');
+-const ALL = ['rocks', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
++const ALL = ['rocks', 'hold', 'trip', 'helm', 'deep', 'storm', 'exam', 'save'], want = argv.filter((a) => ALL.includes(a)), run = want.length ? want : ALL, QL = opt('--q', 'low'), shots = !!opt('--shots');
+ const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/fishing/sea.json'), 'utf8'));
+ let bad = 0, n = 0;
+ const ok = (name, c, info = '') => { n++; if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${name}${info !== '' ? ' — ' + info : ''}`); return !!c; };
+@@ -62,6 +62,19 @@ const T = {
+     await g.step(60); await g.ev(() => window.__TC3D.api('player').teleport(846, 1140, -Math.PI / 2)); await g.step(80); await g.board(1); await g.tap('Digit' + (k + 1), 10); const trace = []; for (let i = 0; i < 60; i++) { s = await g.snap(); if (s.at === 'land') break; trace.push(`${s.boats[0].x},${s.boats[0].z}`); await g.step(60); } ok('שוב נקשרים שם', s.at === 'land' && Math.abs(s.boats[0].x - 806) < 1.5, trace.join(' ')); await g.step(60); s = await g.ashore('land'); ok('ושוב יורדים', !s.at, s.at); await g.ev(() => window.__TC3D.api('player').teleport(960, 1140, 0)); await g.step(200);
+     s = await g.snap(); p = await where(); ok('עזב בלי הסירה: ההשכרה נסגרה ויוסף חופשי', !s.rental && !s.at && p.ctl, J(s.rental)); for (let i = 0; i < 60 && (await g.snap()).boats[0].mode !== 'moored'; i++) await g.step(60); ok('והסירה חזרה למעגן לבד', (await g.snap()).boats[0].mode === 'moored', J((await g.snap()).boats[0])); await g.done();
+   },
++  async hold() { // הדג המוצג על הסירה, בכל הגדלים: הכפות עליו, והפנים של יוסף מעל הגב שלו (מכונה 86)
++    const g = await boot(1140); await g.board(1); await g.sail(0);
++    for (const [id, len] of [['FS-SE-06', 190], ['FS-SE-08', 250], ['FS-SE-05', 95], ['FS-SE-03', 32]]) {
++      let s = await g.snap(); for (let i = 0; i < 3 && s.phase !== 'show'; i++) {
++        await g.until((q) => !q.phase, 600); await g.step(70); await g.ev(([id, len]) => { const E = window.__TC3D.api('fishing').engine(); E.seaCatch0 = E.seaCatch0 || E.seaCatch; E.seaCatch = (...a) => { const f = E.seaCatch0(...a); return f && { ...f, id, len, name: E.species(id).name, kg: 0.4 }; }; }, [id, len]); // המשקל קל — רק כדי שהמאבק יהיה קצר
++        await g.tap('KeyF', 6); await g.tap('KeyF', 6); s = await g.fight(false, 'hold'); if (s.phase === 'land') s = await g.until((q) => q.phase === 'show' || q.phase === 'lost', 200, 10);
++      }
++      await g.step(120); await g.pic(`hold_${id}`);
++      const r = await g.ev((id) => { const S = window.__TC3D.api('render').scene(), H = []; let F = null; S.updateMatrixWorld(true); S.traverse((o) => { if (o.name === 'fish-' + id) F = o; if (o.isBone && /^(handR|head)$/.test(o.name)) H.push(o); }); const p = (o) => { const e = o.matrixWorld.elements; return [e[12], e[13], e[14]].map((v) => +v.toFixed(2)); }; if (!F) return {}; const f = p(F), near = (n) => H.filter((o) => o.name === n).map(p).sort((a, b) => Math.hypot(a[0] - f[0], a[2] - f[2]) - Math.hypot(b[0] - f[0], b[2] - f[2]))[0]; return { fish: f, handR: near('handR'), head: near('head') }; }, id);
++      const d = (a) => (a && r.fish ? Math.hypot(a[0] - r.fish[0], a[1] - r.fish[1], a[2] - r.fish[2]) : 9); ok(`${id} ${len}: הכף על הדג, הפנים מעליו`, s.phase === 'show' && d(r.handR) < 0.62 && r.head && r.head[1] > r.fish[1] + 0.3, J(r)); await g.tap('KeyF', 60);
++    }
++    await g.done();
++  },
+   async trip() {
+     const g = await boot(1140), m0 = await g.money(); const { a, r } = await g.board(1);
+     ok('F ליד "שחף" מציע השכרה', a && a.length === 4 && /₪140/.test(a[0]), J(a)); ok('שכר לשעתיים, 140', r && r.boat === 'shahaf' && m0 - (await g.money()) === 140);
+diff --git a/tests/perf/gate.mjs b/tests/perf/gate.mjs
+index 08c3db0b..57eb4091 100644
+--- a/tests/perf/gate.mjs
++++ b/tests/perf/gate.mjs
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env node
+ // שער הביצועים הקבוע (סבב 4, יעד 45 fps על Intel HD 620) — כל מכונה מריצה לפני ואחרי שינוי.
+-// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01]
++// node tests/perf/gate.mjs [--strict] [--json <file>] [--quick] [--names] [--m01] [--no-m01] [--stops x/z,poi]
+ //   ‏--q medium — איכות אחרת · ‏TC3D_DIST — בנייה אחרת (לפני/אחרי) · ‏TC3D_GPU=1 — כרטיס מסך אמיתי במקום SwiftShader
+ //   ‏TC3D_GATE_QS — פרמטרים נוספים לכתובת (למשל ‎&growth=5 — כל שלבי מוסך טורבו בנויים)
+ //
+@@ -36,7 +36,8 @@ const Q = argv.includes('--q') ? argv[argv.indexOf('--q') + 1] : 'low';
+ const jsonOut = argv.includes('--json') ? argv[argv.indexOf('--json') + 1] : null;
+ const BUDGET = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/perf/budget.json'), 'utf8'));
+ const STEPS = QUICK ? 120 : 240;
+-const STOPS = ['city_square', 'old_town_market', 'river_bridge_suspension', 'port_containers'];
++// ‏--stops x/z,poi… — תחנות אחרות (נקודה, או מזהה POI): למשל ‎--stops 1246/1017 — הכביש שליד בריכת הדיג
++const STOPS = argv.includes('--stops') ? argv[argv.indexOf('--stops') + 1].split(',') : ['city_square', 'old_town_market', 'river_bridge_suspension', 'port_containers'];
+ const TODS = QUICK ? [12] : [12, 22];
+ const FPS = BUDGET.fps || 45;
+ const M01 = !argv.includes('--no-m01') && (!QUICK || argv.includes('--m01'));
+@@ -104,7 +105,7 @@ for (const tod of TODS) {
+     };
+     const stops = [];
+     for (const id of STOPS) {
+-      const p = W.poi(id);
++      const p = id.includes('/') ? { x: +id.split('/')[0], z: +id.split('/')[1] } : W.poi(id);
+       if (!p) { stops.push({ id, missing: true }); continue; }
+       const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
+       T.input.clear();
+diff --git a/tests/perf/no_compiles.mjs b/tests/perf/no_compiles.mjs
+index 2e45d309..295a1944 100644
+--- a/tests/perf/no_compiles.mjs
++++ b/tests/perf/no_compiles.mjs
+@@ -121,6 +121,15 @@ const SCN = {
+       S.drive(24); S.look(6); P.exit(); S.f(4); V.despawn(id);
+     }
+   } },
++  // בריכת הדיג: מגיעים מהכביש, הביתן והדוכן נטענים, והולכים על המזח; ואז אותו דבר בלילה, ובנמל — שולחן המיון (מכונה 86)
++  pond: { tod: 12, run: async () => {
++    const S = window.__NC, P = S.A('player'), wait = () => new Promise((r) => setTimeout(r, 60)); S.foot();
++    for (const [n, x, z, h, far] of [['pond', 1245.9, 1017, -Math.PI / 2, [1330, 1017]], ['night', 1245.9, 1017, -Math.PI / 2, [1330, 1017]]]) {
++      S.ph(n + ' far'); if (n === 'night') S.T.setTime(22); P.teleport(far[0], far[1], -Math.PI / 2); S.f(20); await wait();
++      S.ph(n + ' walk'); for (let k = 0; k <= 6; k++) { P.teleport(far[0] + ((x - far[0]) * k) / 6, far[1] + ((z - far[1]) * k) / 6, h); S.f(8, 5); await wait(); }
++      S.ph(n + ' at'); S.look(8, 6); const F = S.A('fishing'); if (F.load) await F.load(); S.f(6); S.ph(n + ' fish'); S.note('דיג: ' + F.start()); await wait(); S.f(60, 4); await wait(); S.f(20, 4); F.stop(); S.f(6);
++    }
++  } },
+   // נזק: שקעים, עשן, אש ורכב הרוס
+   damage: { tod: 12, run: async () => {
+     const S = window.__NC, V = S.A('vehicles'), P = S.A('player'), id = S.car('sport'); V.setDamageMul(id, 5); S.f(2);
+-- 
+2.43.0
+
