@@ -12,7 +12,7 @@ const diff = () => g.page.evaluate(() => { const T = window.__TC3D, R = T.api('r
   run(); const L = [...mine, ...rod].map((o) => [o, o.layers.mask]); for (const [o] of L) o.traverse((c) => { c.userData.m0 = c.layers.mask; c.layers.mask = 0; }); const b = run(); for (const [o] of L) o.traverse((c) => { c.layers.mask = c.userData.m0; }); const a = run(); return { calls: a[0] - b[0], tris: a[1] - b[1], programs: R.info.programs.length, frame: a[0] }; });
 const p0 = await g.page.evaluate(() => window.__TC3D.api('render').renderer().info.programs.length);
 let max = { calls: 0, tris: 0 }; const see = async (n) => { const d = await diff(); console.log('  ' + n, JSON.stringify(d)); max.calls = Math.max(max.calls, d.calls); max.tris = Math.max(max.tris, d.tris); return d; };
-await g.press('KeyF'); await g.step(1); await see('הכנה'); await g.cast(); await g.step(0.5); await see('המתנה'); await g.until('bite', 20); await g.step(0.1); await see('נשיכה'); await g.press('KeyF'); await g.step(0.8, true); await see('מאבק');
+await g.press('KeyF'); await g.step(1); await g.step(0.7, true); await see('הכנה'); await g.cast(); await g.step(0.5); await see('המתנה'); await g.until('bite', 20); await g.step(0.1); await see('נשיכה'); await g.press('KeyF'); await g.step(0.8, true); await see('מאבק');
 await g.fight(); await g.step(0.6, true); await see('רשת'); await g.until('show', 6); await g.step(1, true); const e = await see('הדג ביד');
 ok('עד 12 קריאות ציור', max.calls <= 12, max.calls); ok('עד 15 אלף משולשים', max.tris <= 15000, max.tris);
 ok('אפס שיידרים חדשים מרגע שמתחילים לדוג', e.programs === p0, `${p0} → ${e.programs}`);
