@@ -1409,6 +1409,7 @@
     },
     {
      "id": "m10.s6",
+     "quiet": true,
      "type": "binoculars",
      "hint": "הבט אל המגדלור",
      "at": "hills_lookout",
@@ -1425,6 +1426,7 @@
     },
     {
      "id": "m10.s7",
+     "quiet": true,
      "type": "talk",
      "hint": "ריבי על הקו",
      "kind": "call",

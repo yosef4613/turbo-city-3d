@@ -3,7 +3,7 @@
 import { FONT } from './archive_font.js';
 import { THEMES, BOOTHS, HALL, UI, SPEC, TECH, CAFE, PRIZE } from './expo_text.js';
 import { PAL, ZONES, SLOTS, FURNITURE, STAGE } from './expo_data.js';
-import { specOf, specRows, compare, CAFE_MENU } from './expo_logic.js';
+import { specOf, specRows, compare, cylinder, CAFE_MENU } from './expo_logic.js';
 
 const TAU = Math.PI * 2;
 const font = (g, s, w = 700) => { g.font = `${w} ${Math.max(6, s).toFixed(1)}px ${FONT}`; };
@@ -60,10 +60,10 @@ export function themeSign(g, w, h, s = {}) {
 /* ---------- עמוד המפרט ליד כל רכב ---------- */
 export function specPost(g, w, h, s = {}) {
   const t = THEMES[s.theme || 0], c = t.cars[1 + (s.slot || 0)], sp = specOf(c.id);
-  fill(g, 0, 0, w, h, PAL.cream); fill(g, 0, 0, w, h * 0.2, t.color);
+  fill(g, 0, 0, w, h, '#d5cfbf'); fill(g, 0, 0, w, h * 0.2, t.color);
   block(g, [sp.name], w * 0.07, h * 0.015, w * 0.86, h * 0.175, { max: h * 0.085, weight: 900, center: true, color: t.ink });
   const rows = specRows(c.id), pick = [rows[0], rows[1], rows[2], rows[3]];
-  pick.forEach(([k, v], i) => { const y = h * (0.27 + i * 0.15); T(g, k, w * 0.93, y, h * 0.042, { align: 'right', color: '#5a6b78', weight: 600, maxW: w * 0.86 }); T(g, v, w * 0.93, y + h * 0.065, h * 0.07, { align: 'right', weight: 900, maxW: w * 0.86 }); if (i < 3) fill(g, w * 0.07, y + h * 0.11, w * 0.86, 2, '#d5cdb8'); });
+  pick.forEach(([k, v], i) => { const y = h * (0.27 + i * 0.15); T(g, k, w * 0.93, y, h * 0.042, { align: 'right', color: '#41525e', weight: 700, maxW: w * 0.86 }); T(g, v, w * 0.93, y + h * 0.065, h * 0.07, { align: 'right', weight: 900, maxW: w * 0.86 }); if (i < 3) fill(g, w * 0.07, y + h * 0.11, w * 0.86, 2, '#d5cdb8'); });
   round(g, w * 0.07, h * 0.875, w * 0.86, h * 0.095, h * 0.02, PAL.night);
   T(g, 'F — לבחון מקרוב', w / 2, h * 0.925, h * 0.045, { color: PAL.gold, weight: 700, maxW: w * 0.8 });
 }
@@ -165,9 +165,24 @@ export function cafeMenu(g, w, h) {
 }
 export function techBoard(g, w, h, s = {}) {
   const t = TECH[s.tech || 'engine'];
-  fill(g, 0, 0, w, h, PAL.cream); fill(g, 0, 0, w, h * 0.22, PAL.wallLow);
-  T(g, t.title, w / 2, h * 0.115, h * 0.13, { color: '#fff', weight: 900, maxW: w * 0.9 });
-  block(g, t.lines, w * 0.05, h * 0.28, w * 0.9, h * 0.68, { max: h * 0.1 });
+  fill(g, 0, 0, w, h, PAL.night); fill(g, 0, 0, w, h * 0.22, PAL.wallLow); fill(g, 0, h * 0.22, w, h * 0.018, PAL.sky);
+  T(g, t.title, w / 2, h * 0.115, h * 0.14, { color: PAL.gold, weight: 900, maxW: w * 0.9 });
+  block(g, t.lines, w * 0.05, h * 0.29, w * 0.9, h * 0.68, { max: h * 0.115, weight: 700, color: '#e8f1f6' });
+}
+
+/* ---------- לוח הפעימות של המנוע (חי) ---------- state: {theta, speed} */
+const STROKE_C = { power: '#c8312b', exhaust: '#6b7785', intake: '#2f7fd1', compression: '#e08a1a' };
+export function engineScreen(g, w, h, s = {}) {
+  fill(g, 0, 0, w, h, PAL.night);
+  T(g, TECH.engine.title, w / 2, h * 0.11, h * 0.13, { color: PAL.gold, weight: 900, maxW: w * 0.94 });
+  T(g, 'סדר הצתה: 1-8-4-3-6-5-7-2 · ' + TECH.engine.speeds[s.speed || 0], w / 2, h * 0.25, h * 0.07, { color: '#cfe0ea', maxW: w * 0.94 });
+  for (let c = 1; c <= 8; c++) {
+    const col = (c - 1) >> 1, row = (c - 1) % 2, cw = w * 0.235, x = w * 0.985 - (col + 1) * w * 0.245, y = h * (0.33 + row * 0.33), q = cylinder(c, s.theta || 0);
+    round(g, x, y, cw, h * 0.29, h * 0.03, STROKE_C[q.stroke]);
+    T(g, `גליל ${c}`, x + cw / 2, y + h * 0.075, h * 0.07, { color: '#fff', weight: 600, maxW: cw * 0.9 });
+    T(g, TECH.engine.strokes[q.stroke], x + cw / 2, y + h * 0.19, h * 0.11, { color: '#fff', weight: 900, maxW: cw * 0.9 });
+    if (q.spark > 0) circle(g, x + cw * 0.9, y + h * 0.05, h * 0.03, '#ffe66b');
+  }
 }
 
 /* ---------- האטלס והגיליון ---------- */
@@ -197,5 +212,6 @@ export function SHEET(catalog = []) {
     it('השוואה', compareSheet, 760, 500, { id: 'comet', mine: 'oldpickup', catalog }), it('השוואה אופניים', compareSheet, 760, 500, { id: 'bicycle', mine: 'sedan' }), it('השוואה כבאית', compareSheet, 760, 500, { id: 'firetruck', mine: 'firetruck' }),
     it('מפה', hallMap, 640, 520), it('כרטיס', ticket, 560, 250, { theme: 1, day: 6 }), it('דלפק', ticketsSign, 512, 120), it('שלט קפה', cafeSign, 768, 134), it('תפריט', cafeMenu, 512, 240),
     ...Object.keys(TECH).map((k) => it('טכניקה ' + k, techBoard, 480, 216, { tech: k })),
+    it('לוח פעימות', engineScreen, 640, 420, { theta: 45, speed: 2 }),
   ];
 }

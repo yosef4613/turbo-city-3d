@@ -13,6 +13,7 @@
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
@@ -22,6 +23,8 @@ import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
 import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
 // סוגי השלבים של קובצי הפרקים (actions/ch<N>*.js): ב-Node אין import.meta.glob, אז טוענים אותם כאן
 const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
+// קובץ פרק שמייבא JSON (ch8_kit.js): Vite עושה את זה לבד, ול-Node צריך להגיד
+registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
 const STORY_TYPES = [...BASE_TYPES];
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 const FOOT_ACT = new Set(['take', 'put', 'give', 'open', 'search', 'peek']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
@@ -149,9 +152,11 @@ if (needBrowser) {
       const t0 = Date.now();
       for (const id of ids) {
         const r = await page.evaluate(async (id) => {
-          const G0 = window.__TC3D.state().missions.guard.total;
+          // המערכת עברה לגיבוי באמצע (אין guard) — אומרים למה, במקום "Cannot read properties of undefined"
+          const guard = () => { const T = window.__TC3D, g = (T.state().missions || {}).guard; if (!g) throw new Error('missions ' + T.statuses().missions + ' לפני/אחרי ' + id + ': ' + JSON.stringify(T.errors().missions || []).slice(0, 900)); return g; };
+          const G0 = guard().total;
           const res = await window.__solveMission(id, {});
-          const g = window.__TC3D.state().missions.guard;
+          const g = guard();
           res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
           return res;
@@ -363,7 +368,7 @@ if (needBrowser) {
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
       ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'mall_escape' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
-      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
+      ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18, JSON.stringify([r.m18escaped, r.m18]));
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');
       const pages = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/journal.json'), 'utf8')).pages;

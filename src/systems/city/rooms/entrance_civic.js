@@ -105,7 +105,7 @@ function buildOne(place, world, env, mat) {
   // --- חלונות צד מזכוכית, עם מסגרת ---
   for (const s of S.side ? [-1, 1] : []) {
     const w = S.side, a = s * (hw + J + w / 2 + 0.02);
-    box(a, 0.02, 0.1, 0.35, w, H - 0.35, C.glass, [K.STORE, 6300 + Math.round(F.ox) % 97, H, 0], { noTop: true });
+    box(a, 0.02, 0.1, 0.35, w, H - 0.35, C.glass, [K.CURTAIN, 5, H, 20], { noTop: true });
     for (const e of [-1, 0, 1]) box(a + (e * w) / 2, 0.02, 0.16, 0, 0.07, H, C.trim);
     box(a, 0.02, 0.18, 0, w, 0.35, C.jamb, S.stone ? ST : PL); box(a, 0.02, 0.18, H, w + 0.07, 0.12, C.trim);
   }
@@ -167,7 +167,7 @@ function buildOne(place, world, env, mat) {
     const lh = H - 0.08, f = S.leaf === 'wood' ? 0.16 : 0.08;
     L(0.01, f, 0.02, lh, 0.08, C.leaf, PL); L(lw - f, lw - 0.01, 0.02, lh, 0.08, C.leaf, PL);
     L(f, lw - f, 0.02, S.leaf === 'wood' ? 0.95 : 0.14, 0.08, C.leaf, PL); L(f, lw - f, lh - f, lh, 0.08, C.leaf, PL);
-    if (S.leaf === 'wood') { L(f + 0.08, lw - f - 0.08, 0.2, 0.78, 0.11, C.leaf2, PL); L(f, lw - f, lh * 0.66, lh * 0.66 + 0.08, 0.08, C.leaf, PL); }
+    if (S.leaf === 'wood') { L(f + 0.08, lw - f - 0.08, 0.2, 0.78, 0.11, C.leaf2, PL); }
     L(f, lw - f, S.leaf === 'wood' ? 0.95 : 0.14, lh - f, 0.03, C.glass, GL);
     L(0.1, 0.15, 0.85, 1.45, 0.2, C.handle, PL); // ידית ליד קו האמצע
     return q.build();

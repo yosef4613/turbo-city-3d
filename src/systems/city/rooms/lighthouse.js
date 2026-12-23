@@ -123,7 +123,7 @@ const PEOPLE = {
 export default {
   id: 'lighthouse', style: 'wood',
   storeys: [
-    { id: 'mech', name: 'חדר המכונה', y: 0, h: 4.3, horizon: 10, rooms: [{ id: 'mech', name: 'חדר המכונה', r: [-HW, -9, HW, 0], light: 0.66, floor: m('stone', '#7d776a', { gloss: 0.25, scale: 1.3 }), wall: m('stone', '#a89a80'), dado: null, base: STONED, ceil: m('wood', '#6b4a2e'), lamps: hung([[-0.2, -7.9, 1.9], [0.6, -7.2, 1.1], [2.4, -6.6, 1.2], [-2.5, -6.2, 1.1], [-3.5, -4.6, 1.1], [2.4, -2.2, 1.3], [0, -2.4, 0.7]], 3.1), frameDark: true, windows: [{ side: 'w', a: 3.7, b: 4.3, y0: 1.5, y1: 2.9 }, { side: 'e', a: 4.2, b: 4.8, y0: 1.7, y1: 3.0 }] }], doors: [{ at: [0, 0], w: 1.25, h: 2.2, kind: 'open', frame: true /* הדלת הכבדה עומדת פתוחה, צמודה לקיר */, frameColor: '#4a3220' }] },
+    { id: 'mech', name: 'חדר המכונה', y: 0, h: 4.3, horizon: 10, rooms: [{ id: 'mech', name: 'חדר המכונה', r: [-HW, -9, HW, 0], light: 0.66, floor: m('stone', '#7d776a', { gloss: 0.25, scale: 1.3 }), wall: m('stone', '#a89a80'), dado: null, base: STONED, ceil: m('wood', '#6b4a2e'), lamps: hung([[-0.2, -7.9, 1.9], [0.6, -7.2, 1.1], [2.4, -6.6, 1.2], [-2.5, -6.2, 1.1], [-3.5, -4.6, 1.1], [2.4, -2.2, 1.3], [0, -2.4, 0.7]], 3.1), frameDark: true, windows: [{ side: 'w', a: 3.7, b: 4.3, y0: 1.5, y1: 2.9 }, { side: 'e', a: 3.85, b: 5.15, y0: 1.35, y1: 3.0 }] }], doors: [{ at: [0, 0], w: 1.25, h: 2.2, kind: 'open', frame: true /* הדלת הכבדה עומדת פתוחה, צמודה לקיר */, frameColor: '#4a3220' }] },
     { id: 'clock', name: 'חדר השעון', y: 22, h: 4, horizon: 10, rooms: [{ id: 'clock', name: 'חדר השעון', r: [-HC, CZ - HC, HC, CZ + HC], light: 0.62, floor: m('wood', '#7d5a38'), wall: m('brick', '#d8c9ac'), dado: null, base: m('veneer', '#33524a'), ceil: m('slats', '#6a4a30'), lamps: hung([[0, -6.9, 1.7], [1.6, -5.9, 1.1], [-1.9, -5.9, 1.1], [-2.2, -4.2, 1], [0.6, -2.4, 1]], 2.9), frameDark: true, windows: [{ side: 'e', a: 3.45, b: 4.15, y0: 1.2, y1: 2.8 }] }], doors: [] },
     { id: 'lamp', name: 'חדר הפנס', y: 28.4, h: 4.5, horizon: 10, rooms: [{ id: 'lamp', name: 'חדר הפנס', r: [-HL, CZ - HL, HL, CZ + HL], light: 0.66, sky: true, floor: m('perf', '#a08a5e', { gloss: 0.5 }), ceil: null, base: null, noWall: ['n', 's', 'w', 'e'], lamps: [[0, -7.2, 0.9], [2.7, -4.5, 0.9], [-2.7, -4.5, 0.9], [0, -1.8, 0.9]].map(([x, z, power]) => ({ x, z, w: 0.3, d: 0.3, power, range: 2.6, round: true, hide: true })) }], doors: [] },
   ],
@@ -261,7 +261,9 @@ export default {
   ],
   anchors: {
     door: { room: 'mech', at: [0, -1.5], yaw: 0 }, mech: { room: 'mech', at: [1.1, -7.35], yaw: 0, pos: [M.main.x, M.main.y, M.z] }, cell: { room: 'mech', at: [-0.85, -7.35], yaw: 0, pos: [M.cell.x, M.cell.y, -8.7] }, lever: { room: 'mech', at: [LEV.x - 0.1, LEV.z + 0.75], yaw: 0, pos: [LEV.x, 1.6, LEV.z] },
-    lamp: { room: 'lamp', storey: 2, at: [0, -2.2], yaw: 0, pos: [0, 1.85, CZ] }, standYosef: { room: 'mech', at: [0.45, -7.1], yaw: 0.45 }, standShabtai: { room: 'mech', at: [1.75, -7.2], yaw: -0.6 }, clock: { room: 'clock', storey: 1, at: [-0.05, -5.8], yaw: 0 }, deckDoor: { room: 'lamp', storey: 2, at: [0, -7.1], yaw: 0 }, log: { room: 'mech', at: [-3.1, -4.95], yaw: -PI / 2 },
+    lamp: { room: 'lamp', storey: 2, at: [0, -2.2], yaw: 0, pos: [0, 1.85, CZ] }, standYosef: { room: 'mech', at: [0.45, -7.1], yaw: 0.45 }, standShabtai: { room: 'mech', at: [1.75, -7.2], yaw: -0.6 }, clock: { room: 'clock', storey: 1, at: [-0.05, -5.8], yaw: 0 }, deckDoor: { room: 'lamp', storey: 2, at: [0, -7.1], yaw: 0 }, log: { room: 'mech', at: [-2.75, -4.95], yaw: -PI / 2 },
+    // למשימה 28: הגלגל על הרצפה מול המנגנון, המקום שלו (r — הרדיוס), וו הכננת בתקרה, והעמדה מול החלון אל המפרץ
+    gearFloor: { room: 'mech', at: [0.55, -5.7], yaw: 0.6, pos: [M.main.x, 0.6, -6.6] }, gearSlot: { room: 'mech', at: [0.55, -7.2], yaw: 0.45, pos: [M.main.x, M.main.y, M.z], r: M.main.r }, hoist: { room: 'mech', at: [0.55, -6.6], yaw: 0.45, pos: [M.main.x, 4.05, -7.9] }, bay: { room: 'mech', at: [3.0, -4.5], yaw: PI / 2, pos: [HW, 2.15, -4.5] },
   },
   ambience: [{ id: 'waves', volume: 0.12 }, { id: 'wind', volume: 0.08 }],
   start(R) {
@@ -280,6 +282,10 @@ export default {
     R.mech = {
       /** הגלגל הראשי במקום / חסר */
       gear(on) { s.gear = !!on; show('gearMain', s.gear); R.redraw('gearTag'); },
+      /** הגלגל הראשי בכל מקום בחדר (מרימים, מיישרים): {x, y, z, yaw, roll} — המרכז שלו; null — בחזרה במקום. gearAt() מראה אותו */
+      gearAt(p) { const o = R.props.gearMain; if (!p) { s.free = null; o.rotation.y = 0; o.position.set(M.main.x, s.gear ? o.userData.y0 : -400, M.z); return; } s.free = p; if (o.userData.y0 === undefined) o.userData.y0 = o.position.y; o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.yaw || 0, p.roll || 0); },
+      /** לסובב ביד: מוסיף זווית (רדיאנים) לגלגל הגדול, והגלגל הראשי והגל מסתובבים איתו */
+      turn(a) { s.A += a; if (s.gear) s.T = s.A; },
       /** מהירות הגלגל הגדול, רדיאנים לשנייה (0.35 — עבודה רגילה, 0 — עצירה). בלי הגלגל הראשי רק הגדול זז */
       spin(w) { s.w = Number(w) || 0; },
       /** דלתית התא הסודי: 0 סגורה … 1 פתוחה (התא ריק) */
@@ -292,7 +298,7 @@ export default {
       test(sec = 5) { if (!s.on) s.flick = sec; },
       /** להסתיר את השומר ואת הילד בזמן סצנה */
       people(on) { for (const id of ['keeper', 'boy']) R.people.hide(id, !on); },
-      state: () => ({ gear: s.gear, cell: s.cell, lever: s.lev, lamp: !!s.on, spin: s.w, speed: s.v }), at: R.B.anchors,
+      state: () => ({ gear: s.gear, cell: s.cell, lever: s.lev, lamp: !!s.on, spin: s.w, speed: s.v, free: !!s.free }), at: R.B.anchors,
     };
     if (q.lit) { if (R.mem.day !== R.ctx.clock.day) { R.mem.day = R.ctx.clock.day; R.mem.nights = (R.mem.nights || 0) + 1; } }
     s.camBox.off = Math.cos(R.st.yaw) < 0.2 || R.st.z > -0.8; R.mech.gear(q.gear); R.mech.cell(q.cell ? 1 : 0); R.mech.lever(q.lit ? 1 : 0); R.mech.lamp(q.lit); if (q.lit) s.v = s.w = 0.35; if (q.empty) R.mech.people(false);
@@ -311,7 +317,7 @@ export default {
     s.camBox.off = Math.cos(R.st.yaw) < 0.2 || R.st.z > -0.8 || R.st.si !== 0;
     const room = R.room();
     if (room === 'mech') {
-      const mn = (A) => mesh(A, 40, 0, 20); P.gearBig.rotation.z = s.A; P.gearMain.rotation.z = mn(s.A); P.crank.rotation.z = mesh(s.A, 40, M.crank.th, 12); const p = mesh(mn(s.T), 20, PI / 2, 10); P.gearPin.rotation.z = p; P.shaft.rotation.y = -p; P.fly.rotation.z = s.fa;
+      const mn = (A) => mesh(A, 40, 0, 20); P.gearBig.rotation.z = s.A; if (!s.free) P.gearMain.rotation.z = mn(s.A); P.crank.rotation.z = mesh(s.A, 40, M.crank.th, 12); const p = mesh(mn(s.T), 20, PI / 2, 10); P.gearPin.rotation.z = p; P.shaft.rotation.y = -p; P.fly.rotation.z = s.fa;
       P.weight.position.y = 2.85 - ((s.A * 0.05) % 0.5); if (s.cell < 0.02) P.cellLid.rotation.y = -Math.max(0, Math.sin(s.wob * 18)) * 0.09 * Math.max(0, s.wob);
     } else if (room === 'clock') {
       let a = -s.C, q = 0; C.g.forEach((g, i) => { if (i) a = mesh(a, C.g[i - 1].n, g.th, g.n); P['c' + i].rotation.z = a; q = a; }); P.shaftC.rotation.y = s.C * 4; P.shaftL.rotation.y = -q; P.crankC.rotation.z = -s.C * 3; P.bell.rotation.x = s.bell > 0 ? Math.sin(s.bell * 5.5) * 0.4 * Math.min(1, s.bell * 0.5) : 0;
