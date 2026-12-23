@@ -748,10 +748,20 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     yield;
     const g = createGB();
     // משאית סמי־טריילר (16.5 מ'): קבינה מקדימה (‎-Z), שלדה, גלגלים, עמודי הנעילה של המכולה
-    g.box(0, 1.9, -6.9, 2.5, 2.6, 2.3, '#e8e8e2'); g.box(0, 2.2, -8.06, 2.3, 1.0, 0.05, '#24394c'); g.box(0, 3.35, -6.6, 2.4, 0.3, 1.6, '#d8d8d2');
-    g.box(0, 0.9, 0, 2.4, 0.35, 15.5, '#3a3f44');
-    for (const z of [-7, -4.6, -3.4, 4.6, 5.8, 7.0]) for (const sd of [1, -1]) g.box(sd * 1.05, 0.5, z, 0.5, 1.0, 1.0, '#1d1f22');
-    g.box(0, 0.95, -8.0, 2.4, 0.5, 0.3, '#2a2f35');
+    // (r4-crit-look) היתה שש קופסאות: עכשיו קבינה עם שמשה, חלונות, סבכה, פנסים, מראות ומסיט רוח, גלגלים עגולים, מכל דלק ושלדה פתוחה
+    const CAB = '#e8e8e2', GL = '#22384a', BK = '#1d1f22', ST = '#9aa1a6';
+    g.box(0, 1.6, -7.0, 2.48, 1.5, 2.2, CAB); g.box(0, 2.85, -6.95, 2.44, 1.0, 2.1, CAB, { taperX: 0.06, taperZ: 0.16 }); g.box(0, 3.55, -6.6, 2.1, 0.55, 1.4, CAB, { taperX: 0.1, taperZ: 0.55 });
+    g.quad([1.1, 2.42, -8.03], [-1.1, 2.42, -8.03], [-1.05, 3.24, -7.9], [1.05, 3.24, -7.9], GL);
+    for (const s of [1, -1]) {
+      const x = s * 1.235, a = [x, 2.42, -7.75], b = [x, 2.42, -6.6], c = [x - s * 0.05, 3.2, -6.65], d = [x - s * 0.05, 3.2, -7.6]; if (s > 0) g.quad(b, a, d, c, GL); else g.quad(a, b, c, d, GL);
+      g.box(s * 1.4, 2.75, -7.95, 0.1, 0.62, 0.22, BK); g.box(s * 0.92, 1.05, -8.13, 0.42, 0.24, 0.08, '#fff4cf'); g.box(s * 1.25, 1.9, -6.35, 0.03, 0.08, 0.22, BK);
+      g.box(s * 1.12, 1.06, -7, 0.34, 0.14, 1.25, BK); g.box(s * 0.98, 0.95, 7.78, 0.42, 0.18, 0.06, '#c01c14'); g.box(s * 0.5, 0.95, 1.2, 0.18, 0.34, 13.2, '#3a3f44');
+      g.cyl(s * 1.0, 0.82, -5.75, 0.3, 0.95, 'z', ST, 8); g.box(s * 0.85, 0.55, -1.9, 0.14, 0.9, 0.14, ST);
+      for (const z of [-7, -4.6, -3.4, 4.6, 5.8, 7.0]) { g.cyl(s * 1.03, 0.51, z, 0.51, z < -6 ? 0.32 : 0.46, 'x', BK, 10); g.cyl(s * 1.05, 0.51, z, 0.25, z < -6 ? 0.33 : 0.47, 'x', ST, 6); }
+    }
+    g.box(0, 1.62, -8.12, 1.75, 0.72, 0.06, '#2a2f35'); for (const y of [1.42, 1.62, 1.82]) g.box(0, y, -8.16, 1.65, 0.05, 0.04, ST);
+    g.box(0, 0.72, -8.08, 2.46, 0.42, 0.32, '#5b6268'); g.box(0, 0.92, -5.4, 0.9, 0.3, 3.4, '#3a3f44'); g.box(0, 0.86, 7.7, 2.4, 0.2, 0.12, '#3a3f44'); g.box(0, 1.06, -4.2, 2.3, 0.12, 1.2, '#50575c');
+    for (const z of [-5.6, 0.8, 7.2]) g.box(0, 1.06, z, 2.42, 0.13, 0.3, '#3a3f44');
     const gb = createGB();
     gb.box(0, 0, 0, 2.44, 2.59, 12.2, '#ffffff', { noBottom: true });
     const tm = new THREE.InstancedMesh(g.build(), stdMat({ roughness: 0.6 }), NTRUCK);
@@ -780,7 +790,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     yield;
     // גובה הקרקע לאורך המסלול — פעם אחת (heightAt יקר לכל משאית בכל פריים)
     const ys = new Float32Array(Math.ceil(path.L / 2) + 2);
-    for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.05; }
+    for (let i = 0; i < ys.length; i++) { samplePath(path, i * 2, _q); ys[i] = heightAt(_q.x, _q.z) + 0.08; }
     group.add(tm, bm); // רק עכשיו — לפני שיש מיקומים המשאיות היו מופיעות בראשית
     trk = { path, stops, T, tm, bm, picked: 0, fs, ys };
     PORT.trucks = true;
@@ -1056,7 +1066,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         fleet: ships.map((s) => ({ kind: s.kind, name: s.name, ph: s.phases[s.ph].kind, x: Math.round(s.x), z: Math.round(s.z), busy: !!s.busy })),
         marina: marinaInfo,
         wakes: wakes ? wakes.count() : 0,
-        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length } : null,
+        trucks: trk ? { n: trk.T.filter((t) => t.st !== 'gone').length, loaded: trk.T.filter((t) => t.box >= 0).length, picked: trk.picked, stops: trk.stops.length, at: trk.T.filter((t) => t.st !== 'gone').map((t) => { samplePath(trk.path, t.s, _q); return [Math.round(_q.x * 10) / 10, Math.round(_q.z * 10) / 10]; }) } : null,
         port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, logos: logosState, logosN },
       };
     },

@@ -596,6 +596,14 @@ else if (fKind == 5.0 || fKind == 8.0) {
   // גלי פח (מחסנים) / מכולה: צלעות אנכיות; במחסן — שורת חלונות עליונה
   float rib = sin(f.x * 6.2832) * 0.5 + 0.5;
   float ribAA = 1.0 - smoothstep(0.3, 0.8, aa.x * 2.0);
+  // מכולה מפורטת (containers.js): מסגרת חלקה מסביב, ובקצה — דלתות עם מוטות נעילה, בלי צלעות
+  float cFr = 0.0, cDoor = 0.0, cAx = aa.x * 1.4, cAy = aa.y * flH * 1.4;
+  if (fKind == 8.0 && ex > 0.5) {
+    cFr = 1.0 - smoothstep(0.42 - cAx, 0.42 + cAx, min(f.x, floor(ex) - f.x));
+    cFr = max(cFr, 1.0 - smoothstep(0.15 - cAy, 0.15 + cAy, min(f.y, 2.59 - f.y)));
+    cDoor = step(abs(ex - 8.0), 0.2);
+    ribAA *= (1.0 - cFr) * (1.0 - cDoor);
+  }
   base *= mix(1.0, 0.82 + 0.18 * rib, ribAA);
   rough = 0.55; metal = 0.25;
   if (fKind == 8.0) {
@@ -603,6 +611,22 @@ else if (fKind == 5.0 || fKind == 8.0) {
     base *= (0.85 + 0.25 * dirt) * (0.93 + 0.09 * blot);
     base *= 1.0 - 0.25 * exp(-max(f.y, 0.0) * 2.0);
     rough = 0.6; metal = 0.3;
+    if (ex > 0.5) {
+      base *= 1.0 - 0.26 * cFr;
+      float cu = abs(f.x - 4.0);
+      if (cDoor > 0.5) {
+        base *= 1.0 - 0.55 * (1.0 - smoothstep(0.05, 0.05 + cAx * 2.0, cu)) - 0.12 * (1.0 - cFr) * step(0.5, fract(f.y * 1.35)); // המישק בין הדלתות, ופח אופקי
+        float cb = 1.0 - smoothstep(0.09, 0.09 + cAx * 2.0, min(abs(cu - 0.95), abs(cu - 2.8)));
+        float ch = (1.0 - smoothstep(0.045, 0.045 + cAy * 2.0, abs(f.y - 1.05))) * step(0.95, cu) * step(cu, 2.8);
+        base = mix(base, vec3(0.42, 0.43, 0.44), max(cb, ch) * 0.85 * step(0.08, f.y));
+      } else if (ex > 20.0) {
+        // מספר המכולה: שתי שורות קטנות של תווים ליד הפינה העליונה, ומתחת לרכה — פס לכלוך
+        vec2 cq = vec2((f.x - (ex - 9.0)) / 0.62, (f.y - 1.86) / 0.2); vec2 ci = floor(cq);
+        float cn = step(0.0, cq.x) * step(ci.x, 10.0) * step(0.0, cq.y) * step(ci.y, 1.0) * step(ci.x, 10.0 - ci.y * 0.0 - (1.0 - ci.y) * 4.0);
+        vec2 cc = fract(cq); cn *= step(0.18, cc.x) * step(cc.x, 0.86) * step(0.18, cc.y) * step(cc.y, 0.9) * step(0.28, h21(floor(cc * vec2(3.0, 4.0)) + ci * 7.0 + seed));
+        base = mix(base, vec3(0.80), cn * nf * 0.9);
+      }
+    }
   } else if (ex > 0.5) {
     float m = bmask(vec2(0.5, f.y), vec2(0.0, ex - 2.0), vec2(1.0, ex - 0.8), vec2(1e-4, aa.y * flH));
     glass = m * 0.8;

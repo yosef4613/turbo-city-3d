@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Part, SIDE, bake, geom, ball } from './models_shop_kit.js';
 import { heliTour, heliExec } from './models_shop_heli.js';
 import { planeTwin, planeJet } from './models_shop_plane.js';
+import { cockpitKit, dialMaterial } from './cockpit_air.js';
 
 // eye — מעט מאחורי הראש (כמו ב-SEATS), שהמסכים של הלוח ייכנסו לתמונה
 // seat.y — הרצפה שמתחת לטייס (השורש של הדמות בישיבה), לא הכרית: הכרית חצי מטר מעליה
@@ -26,6 +27,17 @@ const colorOf = (t) => COL[t] || COL.dark;
 const LAMP = { L: ['#5a1210', '#ff0a06'], R: ['#0f4a22', '#08ff48'], T: ['#8d9296', '#ffffff'], S: ['#8d9296', '#ffffff'], B: ['#5a1210', '#ff0a06'], D: ['#a9b0b4', '#fff3d6'] };
 for (const k of Object.keys(LAMP)) LAMP[k] = LAMP[k].map((h) => new THREE.Color(h));
 
+// השעונים החיים על המסכים (אותם שעונים כמו ברוח ובשחף): לכל מסך — שעון גדול משמאל ושניים קטנים מימין.
+// סדר: 0 מהירות · 1 אופק · 2 גובה · 3 סיבובים · 4 מצפן · 5 קצב טיפוס. y, z — מרכז המסכים; tilt — ההטיה שלהם
+const two = (a, b, h) => { const R = h * 0.43, q = h * 0.215, l = -0.075, m = 0.1, e = h * 0.24; return [[a + m, e, q], [a + l, 0, R], [b + m, e, q], [b + m, -e, q], [b + l, 0, R], [a + m, -e, q]]; };
+const three = (d, w, h) => { const R = h * 0.43, q = h * 0.215, l = -w * 0.21, m = w * 0.29, e = h * 0.24; return [[-d + m, e, q], [-d + l, 0, R], [-d + m, -e, q], [d + l, 0, R], [l, 0, R], [m, 0, q * 1.15]]; };
+const dialsAt = (y, z, t, pos, plane) => ({ o: [0, y + Math.sin(t) * 0.0105, z + Math.cos(t) * 0.0105], tilt: -t, pos, plane });
+const DIALS = {
+  heli_tour: { dials: dialsAt(1.21, -2.478, 0.2, two(-0.21, 0.21, 0.2)) }, heli_exec: { dials: dialsAt(1.44, -3.555, 0.2, three(0.5, 0.38, 0.22)) },
+  plane_twin: { dials: dialsAt(1.35, -1.6, 0.15, two(-0.24, 0.2, 0.17), true), stick: { kind: 'yoke', p: [-0.27, 1.27, -1.62] } },
+  plane_jet: { dials: dialsAt(1.55, -3.728, 0.2, three(0.38, 0.31, 0.19), true), stick: { kind: 'yoke', p: [-0.35, 1.44, -3.75], dx: 0.7 } },
+};
+const dashKits = {};
 const cache = {};
 function data(id) {
   if (cache[id]) return cache[id];
@@ -87,29 +99,42 @@ export function buildShop(info, look = {}) {
   lampM.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * vColor.rgb * 1.4;'); };
   lampM.customProgramCacheKey = () => 'air-shop-lamps';
   const lamps = mesh(D.lamps, lampM, 'lamps', false), lc = lamps.geometry.attributes.color, lp = lamps.geometry.attributes.position, near = D.lamps.pos.slice(); lamps.receiveShadow = false; lp.array = near.slice();
+  let dash = null, dashMesh = null; // נבנה רק כשיושבים בתא, ומצויר רק שם (הזכוכית והלוגו אז כבויים: אין קריאה נוספת)
   let key = -1, farOn = false, inside = false, kind = 'none';
   function lit(s) {
     const t = s.t || 0, on = !!s.on, st = on && (t % 1.1 < 0.06 || (t % 1.1 > 0.16 && t % 1.1 < 0.22)), be = on && t % 1.3 < 0.28, d = !!s.landing, k = (on ? 1 : 0) | (st ? 2 : 0) | (be ? 4 : 0) | (d ? 8 : 0);
     if (k === key) return; key = k;
     D.lamps.kinds.forEach((q, i) => { const c = LAMP[q][q === 'S' ? +st : q === 'B' ? +be : q === 'D' ? +d : +on]; lc.setXYZ(i, c.r, c.g, c.b); }); lc.needsUpdate = true;
   }
+  const _st = {}; let pP = null, pR = 0, rP = 0, rR = 0;
+  function steer(s) { // מה שהידיים עושות — מקצב ההטיה (כמו ב-models.js)
+    const dt = Math.min(0.1, s.dt || 0), k = 1 - Math.exp(-8 * dt), c = (v) => Math.max(-1, Math.min(1, v));
+    if (pP == null) { pP = s.pitch || 0; pR = s.roll || 0; }
+    if (dt > 0) { rP += (Math.max(-2, Math.min(2, ((s.pitch || 0) - pP) / dt)) - rP) * k; rR += (Math.max(-2, Math.min(2, ((s.roll || 0) - pR) / dt)) - rR) * k; pP = s.pitch || 0; pR = s.roll || 0; }
+    Object.assign(_st, s); _st.stickP = c((s.pitch || 0) * 1.5 + rP * 0.8); _st.stickR = c(-rR * 0.8 - (s.roll || 0) * 0.7);
+    return _st;
+  }
   const _c = new THREE.Color();
   const api = {
-    group, paint,
+    group, paint, wantInside: true, // index.js אומר מתי המצלמה בתוך התא
     anim(s) {
       const u = s.spool || 0, thr = s.thr || 0;
       D.rotors.forEach((r, i) => { rot[i].rotation[r.ax] = (rot[i].rotation[r.ax] + (i ? -1 : 1) * u * (r.rate + (r.thr || 0) * thr) * (s.dt || 0)) % (Math.PI * 2); });
       const b = u > 0.62; if (blur.visible !== b) { blur.visible = b; for (const o of rot) o.visible = !b; }
+      if (dash && inside) dash.update(steer(s));
       const f = !!s.far; if (f !== farOn) { farOn = f; lp.array.set(f ? D.lamps.far : near); lp.needsUpdate = true; }
     },
     lights: lit,
-    cockpit(on) { inside = !!on; glass.visible = !inside; logo.visible = !inside && kind !== 'none'; },
+    cockpit(on) {
+      inside = !!on;
+      if (inside && !dash) { const K = dashKits[info.id] || (dashKits[info.id] = cockpitKit(DIALS[info.id])); dash = K.make(); dashMesh = new THREE.Mesh(dash.g, dialMaterial()); dashMesh.name = 'dash'; dashMesh.castShadow = dashMesh.receiveShadow = false; group.add(dashMesh); }
+      if (dashMesh) dashMesh.visible = inside; glass.visible = !inside; logo.visible = !inside && kind !== 'none'; },
     setLook({ color, accent, logo: lg } = {}) {
       if (color != null) paint.color.set(color);
       if (accent != null) { _c.set(accent); const a = detail.geometry.attributes.color; for (const i of D.detail.acc) a.setXYZ(i, _c.r, _c.g, _c.b); a.needsUpdate = true; }
       if (lg != null) { kind = lg === 'turbo' || lg === 'air' ? lg : 'none'; if (kind !== 'none' && cv) { drawLogo(cv, kind, D.aspect); tex.needsUpdate = true; } logo.visible = !inside && kind !== 'none'; }
     },
-    dispose() { for (const o of own) o.dispose(); },
+    dispose() { for (const o of own) o.dispose(); if (dash) { dash.g.deleteAttribute('uv'); dash.g.deleteAttribute('color'); dash.g.dispose(); } },
   };
   api.setLook({ color: look.color ?? (info.colors && info.colors[0]) ?? '#f3f3ee', accent: look.accent ?? '#F5B700', logo: look.logo ?? 'none' }); lit({ on: false, t: 0 });
   return api;

@@ -76,29 +76,29 @@ export function decalGeometry(list, hullX, row) {
 const FAN = 28, HN = 12; // קודקודי עיגול השעון · קודקודי קשת הקרקע באופק
 /** בונה פעם אחת לסוג; make() — מופע (מערך המקומות שלו, השאר משותף) */
 export function cockpitKit(m) {
-  const { o, tilt, r, dx, dy } = m.dials, S = m.stick;
+  const { o, tilt, r, dx, dy, pos } = m.dials, S = m.stick; // pos — [x, y, רדיוס] לכל שעון (המסכים של דגמי החנות); בלי stick — ההגה הוא חלק מהדגם
   const up = [0, Math.cos(tilt), Math.sin(tilt)], nr = [0, -Math.sin(tilt), Math.cos(tilt)];
   const P = [], U = [], C = [], W = [4 / 768, 4 / 512];
-  const at = (k) => [((k % 3) - 1) * dx, (k < 3 ? 0.5 : -0.5) * dy];
+  const at = (k) => (pos ? pos[k] : [((k % 3) - 1) * dx, (k < 3 ? 0.5 : -0.5) * dy]), rk = (k) => (pos ? pos[k][2] : r);
   // נקודה במישור הלוח (x ימינה, y למעלה, h — מעל הלוח)
   const w3 = (x, y, h) => [o[0] + x, o[1] + up[1] * y + nr[1] * h, o[2] + up[2] * y + nr[2] * h];
   const add = (p, u, c) => { P.push(...p); U.push(...u); C.push(...c); };
   const parts = {};
   const uvOf = (k, x, y) => [((k % 3) + 0.5 + x * 0.5) / 3, 1 - (Math.floor(k / 3) + 0.5 - y * 0.5) / 2];
-  const ring = (k) => { const [cx, cy] = at(k), b = P.length / 3; for (let i = 0; i < FAN; i++) { const a = (i / FAN) * 2 * PI, e = ((i + 1) / FAN) * 2 * PI; for (const [x, y] of [[0, 0], [Math.cos(a), Math.sin(a)], [Math.cos(e), Math.sin(e)]]) add(w3(cx + x * r, cy + y * r, 0), uvOf(k, x, y), [1, 1, 1]); } return b; };
+  const ring = (k) => { const [cx, cy] = at(k), r = rk(k), b = P.length / 3; for (let i = 0; i < FAN; i++) { const a = (i / FAN) * 2 * PI, e = ((i + 1) / FAN) * 2 * PI; for (const [x, y] of [[0, 0], [Math.cos(a), Math.sin(a)], [Math.cos(e), Math.sin(e)]]) add(w3(cx + x * r, cy + y * r, 0), uvOf(k, x, y), [1, 1, 1]); } return b; };
   for (let k = 0; k < 6; k++) { const b = ring(k); if (k === 4) parts.rose = b; }
   // קרקע האופק: מניפה של HN משולשים (החלק מתחת לקו)
   const solid = (n, c) => { const b = P.length / 3; for (let i = 0; i < n; i++) add([0, 0, 0], W, c); return b; };
   parts.ground = solid(HN * 3, [0.3, 0.16, 0.06]); parts.hline = solid(6, [0.95, 0.95, 0.92]);
   const quad = (pts, c, h) => { for (const i of [0, 1, 2, 0, 2, 3]) add(w3(pts[i][0], pts[i][1], h), W, c); };
   // סימן המטוס (קבוע) וקו הכיוון במצפן
-  { const [cx, cy] = at(1), y = [1, 0.62, 0.04], q = r; quad([[cx - q * 0.55, cy - q * 0.03], [cx - q * 0.16, cy - q * 0.03], [cx - q * 0.16, cy + q * 0.03], [cx - q * 0.55, cy + q * 0.03]], y, 0.004); quad([[cx + q * 0.16, cy - q * 0.03], [cx + q * 0.55, cy - q * 0.03], [cx + q * 0.55, cy + q * 0.03], [cx + q * 0.16, cy + q * 0.03]], y, 0.004); quad([[cx - q * 0.04, cy - q * 0.04], [cx + q * 0.04, cy - q * 0.04], [cx + q * 0.04, cy + q * 0.04], [cx - q * 0.04, cy + q * 0.04]], y, 0.004); }
-  { const [cx, cy] = at(4), y = [1, 0.62, 0.04], q = r; quad([[cx - q * 0.035, cy - q * 0.42], [cx + q * 0.035, cy - q * 0.42], [cx + q * 0.035, cy + q * 0.42], [cx - q * 0.035, cy + q * 0.42]], y, 0.003); quad([[cx - q * 0.3, cy - q * 0.02], [cx + q * 0.3, cy - q * 0.02], [cx + q * 0.3, cy + q * 0.08], [cx - q * 0.3, cy + q * 0.08]], y, 0.003); }
+  { const [cx, cy] = at(1), y = [1, 0.62, 0.04], q = rk(1); quad([[cx - q * 0.55, cy - q * 0.03], [cx - q * 0.16, cy - q * 0.03], [cx - q * 0.16, cy + q * 0.03], [cx - q * 0.55, cy + q * 0.03]], y, 0.004); quad([[cx + q * 0.16, cy - q * 0.03], [cx + q * 0.55, cy - q * 0.03], [cx + q * 0.55, cy + q * 0.03], [cx + q * 0.16, cy + q * 0.03]], y, 0.004); quad([[cx - q * 0.04, cy - q * 0.04], [cx + q * 0.04, cy - q * 0.04], [cx + q * 0.04, cy + q * 0.04], [cx - q * 0.04, cy + q * 0.04]], y, 0.004); }
+  { const [cx, cy] = at(4), y = [1, 0.62, 0.04], q = rk(4); quad([[cx - q * 0.035, cy - q * 0.42], [cx + q * 0.035, cy - q * 0.42], [cx + q * 0.035, cy + q * 0.42], [cx - q * 0.035, cy + q * 0.42]], y, 0.003); quad([[cx - q * 0.3, cy - q * 0.02], [cx + q * 0.3, cy - q * 0.02], [cx + q * 0.3, cy + q * 0.08], [cx - q * 0.3, cy + q * 0.08]], y, 0.003); }
   // מחטים: [שעון, אורך, רוחב, צבע, גובה מעל הלוח]
   const ND = [['spd', 0, 0.8, 0.05, [0.98, 0.96, 0.9], 0.003], ['alt1', 2, 0.5, 0.075, [0.98, 0.96, 0.9], 0.003], ['alt', 2, 0.82, 0.045, [0.98, 0.96, 0.9], 0.0045], ['rpm', 3, 0.8, 0.05, [0.98, 0.96, 0.9], 0.003], ['vs', 5, 0.8, 0.05, [0.98, 0.96, 0.9], 0.003]];
-  const needles = ND.map(([id, k, l, w, c, h]) => ({ id, c: at(k), l: l * r, w: w * r, h, b: solid(6, c) }));
+  const needles = ND.map(([id, k, l, w, c, h]) => ({ id, c: at(k), l: l * rk(k), w: w * rk(k), h, b: solid(6, c) }));
   // כיפת המרכז לכל מחט (קבועה)
-  for (const k of [0, 2, 3, 5]) { const [cx, cy] = at(k), q = r * 0.11; for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, e = ((i + 1) / 8) * 2 * PI; add(w3(cx, cy, 0.006), W, [0.16, 0.17, 0.18]); add(w3(cx + Math.cos(a) * q, cy + Math.sin(a) * q, 0.006), W, [0.1, 0.1, 0.11]); add(w3(cx + Math.cos(e) * q, cy + Math.sin(e) * q, 0.006), W, [0.1, 0.1, 0.11]); } }
+  for (const k of [0, 2, 3, 5]) { const [cx, cy] = at(k), q = rk(k) * 0.11; for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, e = ((i + 1) / 8) * 2 * PI; add(w3(cx, cy, 0.006), W, [0.16, 0.17, 0.18]); add(w3(cx + Math.cos(a) * q, cy + Math.sin(a) * q, 0.006), W, [0.1, 0.1, 0.11]); add(w3(cx + Math.cos(e) * q, cy + Math.sin(e) * q, 0.006), W, [0.1, 0.1, 0.11]); } }
   // ההגה / הסטיק: צינורות כהים עם הצללה אפויה (לא תלוי בחומר מואר)
   const s0 = P.length / 3, tube = (a, b, ra, rb, c) => {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), t = d.map((q) => q / l), e = Math.abs(t[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0];
@@ -108,13 +108,14 @@ export function cockpitKit(m) {
     for (let i = 0; i < n; i++) { const A = pt(a, ra, i), B = pt(a, ra, i + 1), E = pt(b, rb, i + 1), F = pt(b, rb, i); put(A); put(B); put(E); put(A); put(E); put(F); put([b, 0.9]); put(F); put(E); }
   };
   const K = [0.055, 0.058, 0.063], KG = [0.02, 0.021, 0.023], RD = [0.5, 0.05, 0.03];
-  if (S.kind === 'cyclic') {
+  const YD = (S && S.dx) || 0.54; // המרחק בין שני ההגאים
+  if (!S) { /* ההגה הוא חלק מהדגם */ } else if (S.kind === 'cyclic') {
     // סטיק מרכזי עם מוט רוחב ושתי ידיות (כמו ב-R44)
     const h = 0.37, z = -0.1;
     tube([0, -0.2, 0.06], [0, h - 0.02, z - 0.02], 0.017, 0.014, K); tube([-0.36, h, z], [0.36, h, z], 0.012, 0.012, K);
     for (const x of [-0.36, 0.36]) { tube([x, h + 0.015, z], [x, h - 0.1, z + 0.025], 0.016, 0.019, KG); tube([x, h + 0.01, z], [x, h + 0.03, z + 0.006], 0.013, 0.008, RD); }
   } else {
-    for (const s of [0, 0.54]) { tube([s, 0, 0], [s, 0.0, 0.2], 0.012, 0.012, [0.3, 0.31, 0.33]); tube([s, 0.0, 0.18], [s, 0.0, 0.225], 0.03, 0.026, K); for (const q of [-1, 1]) { tube([s, -0.005, 0.2], [s + q * 0.11, -0.012, 0.215], 0.013, 0.012, KG); tube([s + q * 0.11, -0.02, 0.215], [s + q * 0.135, 0.085, 0.215], 0.015, 0.013, KG); } }
+    for (const s of [0, YD]) { tube([s, 0, 0], [s, 0.0, 0.2], 0.012, 0.012, [0.3, 0.31, 0.33]); tube([s, 0.0, 0.18], [s, 0.0, 0.225], 0.03, 0.026, K); for (const q of [-1, 1]) { tube([s, -0.005, 0.2], [s + q * 0.11, -0.012, 0.215], 0.013, 0.012, KG); tube([s + q * 0.11, -0.02, 0.215], [s + q * 0.135, 0.085, 0.215], 0.015, 0.013, KG); } }
   }
   const s1 = P.length / 3, base = new Float32Array(P), uvA = new THREE.Float32BufferAttribute(U, 2), colA = new THREE.Float32BufferAttribute(C, 3);
   const sphere = new THREE.Sphere(new THREE.Vector3(o[0], o[1], o[2]), 0.9);
@@ -125,21 +126,21 @@ export function cockpitKit(m) {
     const hand = (n, a) => { const s = Math.sin(a), c = Math.cos(a), [cx, cy] = n.c; const q = (i, x, y) => put(n.b + i, cx + x * c + y * s, cy - x * s + y * c, n.h); const w = n.w, l = n.l; q(0, -w, -l * 0.18); q(1, w, -l * 0.18); q(2, w * 0.35, l); q(3, -w, -l * 0.18); q(4, w * 0.35, l); q(5, -w * 0.35, l); };
     let sP = 0, sR = 0;
     function update(s) {
-      const v = { spd: spd(Math.abs(s.vf || 0) * 3.6), alt: ((s.alt || 0) / 100) * 2 * PI, alt1: ((s.alt || 0) / 1000) * 2 * PI, rpm: rpmA((s.spool || 0) * (m.stick.kind === 'yoke' ? 0.35 + 0.6 * (s.thr || 0) : 0.97)), vs: vsA(s.vs || 0) };
+      const v = { spd: spd(Math.abs(s.vf || 0) * 3.6), alt: ((s.alt || 0) / 100) * 2 * PI, alt1: ((s.alt || 0) / 1000) * 2 * PI, rpm: rpmA((s.spool || 0) * ((S ? S.kind === 'yoke' : m.dials.plane) ? 0.35 + 0.6 * (s.thr || 0) : 0.97)), vs: vsA(s.vs || 0) };
       for (const n of needles) hand(n, v[n.id]);
       // מצפן: הלוח מסתובב
-      { const [cx, cy] = at(4), y = s.yaw || 0; for (let i = 0; i < FAN; i++) { const a = (i / FAN) * 2 * PI + y, e = ((i + 1) / FAN) * 2 * PI + y; put(parts.rose + i * 3 + 1, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0); put(parts.rose + i * 3 + 2, cx + Math.cos(e) * r, cy + Math.sin(e) * r, 0); } }
+      { const [cx, cy] = at(4), r = rk(4), y = s.yaw || 0; for (let i = 0; i < FAN; i++) { const a = (i / FAN) * 2 * PI + y, e = ((i + 1) / FAN) * 2 * PI + y; put(parts.rose + i * 3 + 1, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0); put(parts.rose + i * 3 + 2, cx + Math.cos(e) * r, cy + Math.sin(e) * r, 0); } }
       // אופק: הקו יורד כשהאף עולה, ומסתובב נגד ההטיה
-      { const [cx, cy] = at(1), q = r * 0.8, d = clamp((-(s.pitch || 0) / 0.6) * q, -q * 0.9, q * 0.9), rl = -(s.roll || 0), c = Math.cos(rl), n = Math.sin(rl), h = Math.acos(clamp(d / q, -1, 1)); // קשת הקרקע: מ-PI/2 + h דרך התחתית; מרכז המניפה — אמצע הקו
+      { const [cx, cy] = at(1), r = rk(1), q = r * 0.8, d = clamp((-(s.pitch || 0) / 0.6) * q, -q * 0.9, q * 0.9), rl = -(s.roll || 0), c = Math.cos(rl), n = Math.sin(rl), h = Math.acos(clamp(d / q, -1, 1)); // קשת הקרקע: מ-PI/2 + h דרך התחתית; מרכז המניפה — אמצע הקו
         const rot = (i, x, y, z) => put(i, cx + x * c - y * n, cy + x * n + y * c, z), a0 = PI / 2 + h, a1 = PI * 2.5 - h;
         for (let i = 0; i < HN; i++) { const a = a0 + ((a1 - a0) * i) / HN, e = a0 + ((a1 - a0) * (i + 1)) / HN; rot(parts.ground + i * 3, 0, d, 0.0015); rot(parts.ground + i * 3 + 1, Math.cos(a) * q, Math.sin(a) * q, 0.0015); rot(parts.ground + i * 3 + 2, Math.cos(e) * q, Math.sin(e) * q, 0.0015); }
         const L = Math.sqrt(Math.max(0, q * q - d * d)), t = r * 0.018, b = parts.hline; rot(b, -L, d - t, 0.0025); rot(b + 1, L, d - t, 0.0025); rot(b + 2, L, d + t, 0.0025); rot(b + 3, -L, d - t, 0.0025); rot(b + 4, L, d + t, 0.0025); rot(b + 5, -L, d + t, 0.0025); }
       // ההגה
       const kx = clamp(s.stickP || 0, -1, 1), kz = clamp(s.stickR || 0, -1, 1);
-      if (Math.abs(kx - sP) + Math.abs(kz - sR) > 1e-3) {
+      if (S && Math.abs(kx - sP) + Math.abs(kz - sR) > 1e-3) {
         sP = kx; sR = kz; const X = S.p[0], Y = S.p[1], Z = S.p[2];
         if (S.kind === 'cyclic') { const ax = kx * 0.12, az = -kz * 0.1; for (let i = s0 * 3; i < s1 * 3; i += 3) { const y = base[i + 1] - Y + 0.2; A[i] = base[i] - az * y; A[i + 1] = base[i + 1]; A[i + 2] = base[i + 2] + ax * y; } } else {
-          const c = Math.cos(kz * 1.1), n = -Math.sin(kz * 1.1), half = (s1 - s0) / 2; for (let i = s0; i < s1; i++) { const j = i * 3, xc = X + (i - s0 < half ? 0 : 0.54), x = base[j] - xc, y = base[j + 1] - Y; A[j] = xc + x * c - y * n; A[j + 1] = Y + x * n + y * c; A[j + 2] = base[j + 2] + (base[j + 2] - Z > 0.05 ? kx * 0.07 : 0); }
+          const c = Math.cos(kz * 1.1), n = -Math.sin(kz * 1.1), half = (s1 - s0) / 2; for (let i = s0; i < s1; i++) { const j = i * 3, xc = X + (i - s0 < half ? 0 : YD), x = base[j] - xc, y = base[j + 1] - Y; A[j] = xc + x * c - y * n; A[j + 1] = Y + x * n + y * c; A[j + 2] = base[j + 2] + (base[j + 2] - Z > 0.05 ? kx * 0.07 : 0); }
         }
       }
       pos.needsUpdate = true;
