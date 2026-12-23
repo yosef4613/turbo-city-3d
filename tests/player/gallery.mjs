@@ -41,6 +41,7 @@ pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') co
 await pg.goto(url);
 await pg.waitForFunction('window.__READY', null, { timeout: 60000 });
 if (process.argv.includes('--time')) for (const w of ['yosef', 'yoni', 'zeev', 'nahum']) console.log('בנייה', w, JSON.stringify(await pg.evaluate((x) => __G.buildTime(x), w)));
+if (arg('parts')) for (const w of arg('parts').split(',')) console.log(w, JSON.stringify(await pg.evaluate((x) => __G.parts(x), w)));
 const jobs = spec ? Object.entries(JSON.parse(fs.readFileSync(spec, 'utf8'))) : want.filter((k) => SHEETS[k]).map((k) => [k, SHEETS[k]]);
 for (const [k, s] of jobs) {
   const info = await pg.evaluate((x) => __G.sheet(x), s);

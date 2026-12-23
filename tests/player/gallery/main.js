@@ -57,7 +57,7 @@ function makeYosef(c) {
   else if (k === 'run') { AN.gaitPose(Bp, c.phase ?? 0.12, 5, 1, 0, t); AN.copyPose(P, Bp); }
   else if (k === 'drive') AN.sitPose(P, c.steer || 0, t);
   else { AN.copyPose(P, A); if (k !== 'idle') actionPose(P, k, 1, t); }
-  if (ch.setHands) ch.setHands(k === 'drive' ? 'grip' : k.startsWith('carry') ? 'hold' : 'rest', 1);
+  if (ch.setHand) for (const sd of ['L', 'R']) ch.setHand(sd, k === 'drive' ? 0.85 : k.startsWith('carry') ? 0.5 : c.curl ?? 0.34, k === 'drive' ? 0.6 : 0.32, c.point || 0);
   s.solve(P);
   const g = new THREE.Group(); g.add(ch.mesh);
   if (k === 'drive') {
@@ -147,6 +147,7 @@ window.__G = {
     });
     return info;
   },
+  parts(who, lod = 0) { const o = buildNpc({ ...LOOKS.characters[who], id: who }, { lods: [lod] }); const r = o.parts && o.parts[0]; o.dispose(); return r; },
   // זמן בנייה (ms) לדמות — חציון של n
   buildTime(who, n = 5) {
     const ts = [];

@@ -92,8 +92,8 @@ export async function createPeople(group, spots, { quality = 'high', layer = 0, 
       const look = lookFor(role, i);
       const b = LIB.buildNpc(look, { lods: [0, 1] });
       const anim = LIB.createNpcAnim(b, { seed: 77 + i * 13 + role.length, posture: look.anim.posture, energy: look.anim.energy, gesture: look.anim.gesture });
-      // קריאת ציור אחת לדמות: חומר אחד (צבע לקודקוד) במקום שלושה (בד · עור · מבריק)
-      for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
+      // קריאת ציור אחת לדמות: הדמות עצמה כבר חומר אחד (player/human_mat.js); בלי ערפל בתוך המבנה
+      if (!b.single) for (const m of b.lods) { m.geometry.clearGroups(); m.material = peopleMat(); }
       const holder = new THREE.Group();
       holder.name = 'terminal-person-' + role + i;
       holder.add(b.root);

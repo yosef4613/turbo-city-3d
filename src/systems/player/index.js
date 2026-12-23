@@ -361,7 +361,7 @@ export default function createPlayer() {
     puppet(p) {
       if (!p) {
         if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
-        if (pup && char) { char.mesh.material = char.materials; char.mesh.castShadow = true; }
+        if (pup && char) { char.mesh.material = char.material; char.mesh.castShadow = true; }
         pup = null; lastAnimKey = '';
         return true;
       }
@@ -817,7 +817,7 @@ export default function createPlayer() {
       if (canvasEl) canvasEl.removeEventListener('mousedown', onMouseDown);
       if (vid) setDoor(V(), vid, 0);
       ctx && ctx.api('render').remove(root);
-      if (char) { char.mesh.material = char.materials; char.dispose(); }
+      if (char) { char.mesh.material = char.material; char.dispose(); }
       if (onePass) { onePass.dispose(); onePass = null; }
     },
     api,

@@ -1,335 +1,282 @@
-// אביזרים של דמויות הסיפור — חלק מהרשת של הדמות (אותם 3 חומרים, בלי קריאות ציור נוספות).
-// כל אביזר צמוד לעצם אחת (או לשרשרת הגוף): כיפה, אוזניות, כובע קפטן, כובע שוטר, משקפיים, אף אדום, צעיף, עניבה,
-// ממחטה בכיס, שעון, תג, מכשיר קשר, כתפיות, סמרטוט, עט, מפתח ברגים, שפופרת שרטוטים עם רצועה.
-import * as THREE from 'three';
-import { MAT_CLOTH, MAT_SKIN, MAT_GLOSS, smooth, gauss, lin, mixc, mulc, loft, blob, rotM, applyM, fixWindingRadial } from './mesh.js';
-import { DIM } from '../character.js';
+// אביזרים של הדמויות — חלק מהרשת של הדמות (אותו חומר, בלי קריאות ציור נוספות). כל אביזר צמוד לעצם אחת (או לשרשרת הגוף):
+// כיפה, מגבעת, כובע קפטן, כובע שוטר, כובע מצחייה, אוזניות, משקפיים, אף אדום, צעיף, ממחטה, שעון, תג, מכשיר קשר, כתפיות, ציצית,
+// סמרטוט, עט, מפתח ברגים, שפופרת שרטוטים. (עניבה — ב-human.js, מתחת לבגד העליון; פאות — ב-head.js.)
+import { MAT_CLOTH, MAT_SKIN, MAT_GLOSS, smooth, gauss, lin, mixc, mulc, loft, blob, grid, tube, flip, rotM, fixWindingRadial, fixFacing } from './mesh.js';
+import { DIM } from '../rig.js';
 
 const GOLD = '#d6b25a';
+const TAU = Math.PI * 2;
 
 export function addAccessories(K) {
-  const { bld, B, C, L, q, acc, HC, HR, headPoint, faceZ, torsoFront, torsoBack, tw, strip, patch, age, headW } = K;
-  const hiSeg = q.detail;
-  const S = (a, b) => (hiSeg ? a : b);
+  const { bld, B, C, L, F, q, acc, head, torsoFront, torsoBack, frontZ, ringAt, bodyAt, tw, strip } = K;
+  const hi = q.detail;
+  const S = (a, b) => (hi ? a : b);
+  const HW = [[B.head, 1]], CW = [[B.chest, 1]];
+  const surf = head.surf;
+  const HC = [0, 1.7, 0.012];
+  // רשת סביב הראש; כיוון החוצה
+  const addHead = (g, mat, color, rough) => { fixWindingRadial(g.p, g.i, HC); bld.add({ p: g.p, i: g.i, uv: undefined, mat, rough, color, w: HW }); };
+  const both = (g, mat, color, rough, color2) => { bld.add({ p: g.p, i: g.i, mat, rough, color, w: HW }); bld.add({ p: g.p.slice(), i: flip(g.i), mat, rough, color: color2 || color, w: HW }); };
 
-  // טבעת סביב הראש בגובה el (מנורמל), במרחק נוסף d — לכובעים ולאוזניות
-  const headRing = (el, d, seg, dy = 0) => {
-    const pts = [];
-    for (let k = 0; k < seg; k++) {
-      const az = (k / seg) * Math.PI * 2;
-      const p = headPoint(az, el);
-      const dx = p[0] - HC[0], dz = p[2] - HC[2];
-      const l = Math.hypot(dx, dz) || 1;
-      pts.push([HC[0] + dx * (1 + d / l), p[1] + dy, HC[2] + dz * (1 + d / l)]);
-    }
-    return pts;
-  };
-  const ringsFromPts = (list) => {
-    // list: [[pts, color], ...] → רשת אחת (כל הטבעות באותו מספר נקודות)
-    const p = [], idx = [], cols = [];
-    const seg = list[0][0].length;
-    for (const [pts, col] of list) for (const pt of pts) { p.push(pt[0], pt[1], pt[2]); cols.push(col); }
-    for (let j = 0; j < list.length - 1; j++) for (let k = 0; k < seg; k++) {
-      const a = j * seg + k, b = j * seg + ((k + 1) % seg), c = (j + 1) * seg + k, d = (j + 1) * seg + ((k + 1) % seg);
-      idx.push(a, c, b, b, c, d);
-    }
-    return { p, i: idx, cols };
-  };
-  const addRadial = (part, mat, center, w = headW) => {
-    fixWindingRadial(part.p, part.i, center);
-    let vi = 0;
-    bld.add({ p: part.p, i: part.i, mat, w, color: () => part.cols[vi++] });
-  };
-  // דיסק (מכסה) בגובה y מעל טבעת נקודות
-  const disc = (pts, col, mat, w = headW, up = 1) => {
-    const p = [], idx = [];
-    let cx = 0, cy = 0, cz = 0;
-    for (const pt of pts) { p.push(...pt); cx += pt[0]; cy += pt[1]; cz += pt[2]; }
-    const n = pts.length;
-    p.push(cx / n, cy / n + 0.002 * up, cz / n);
-    for (let k = 0; k < n; k++) idx.push(k, (k + 1) % n, n);
-    // כיוון כלפי מעלה/מטה
-    const ax = p[3] - p[0], ay = p[4] - p[1], az = p[5] - p[2];
-    const bx = p[n * 3] - p[0], by = p[n * 3 + 1] - p[1], bz = p[n * 3 + 2] - p[2];
-    const ny = az * bx - ax * bz;
-    if (ny * up < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
-    bld.add({ p, i: idx, mat, w, color: col });
-  };
+  // ===== כיפה: קטיפה, יושבת על השיער, מעט מאחור, עם שפה ותפרי פאנלים =====
+  const hasHat = acc.has('captain_hat') || acc.has('police_cap') || acc.has('hat') || acc.has('cap');
+  if (acc.has('kippah') && !hasHat) {
+    const R = S(4, 2), SG = S(16, 8), size = L.outfit.kippahSize || 0.56;
+    const tilt = acc.has('headphones') ? 0.52 : 0.5; // זווית אחורה מהקודקוד
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
+    const g = grid(R, SG, (j, k) => {
+      const edge = j === R, a = size * (edge ? 1.0 : (j / (R - 1)) * 0.985), ph = (k / SG) * TAU;
+      // כיוון: סביב ציר מוטה אחורה (‎+Z)
+      const x = Math.sin(a) * Math.cos(ph), y0 = Math.cos(a), z0 = Math.sin(a) * Math.sin(ph);
+      const y = y0 * ct - z0 * st, z = y0 * st + z0 * ct;
+      const p = surf(Math.atan2(x, -z), Math.asin(Math.max(-1, Math.min(1, y))), edge ? -0.0015 : 0.0052 + 0.0012 * (1 - a / size));
+      return p;
+    });
+    fixWindingRadial(g.p, g.i, HC);
+    const kc = C.kippah;
+    bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.96, w: HW, color: (x, y, z, v) => { const j = v / (SG + 1) | 0, k = v % (SG + 1); return mulc(kc, (j >= R - 1 ? 0.75 : 1.1) * (hi && k % 3 === 0 && j > 0 ? 0.82 : 1)); } });
+  }
 
-  // ===== כיפה =====
-  if (acc.has('kippah') && !acc.has('captain_hat') && !acc.has('police_cap')) {
-    const kp = [], ki = [];
-    const tilt = acc.has('headphones') ? 1.0 : 1.15; // מתחת לקשת האוזניות — מעט אחורה
-    const d0 = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
-    const t1 = new THREE.Vector3(1, 0, 0), t2 = new THREE.Vector3().crossVectors(d0, t1);
-    const R = S(4, 2), SS = S(20, 10);
-    const lift = L.hair.style === 'curly' ? 0.026 : L.hair.style === 'bald_ring' ? 0.004 : 0.017;
-    for (let r = 0; r <= R; r++) for (let k = 0; k < SS; k++) {
-      const ang = (0.5 * r) / R, ph = (k / SS) * Math.PI * 2;
-      const d = d0.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t1, Math.cos(ph) * Math.sin(ang)).addScaledVector(t2, Math.sin(ph) * Math.sin(ang));
-      const pp = headPoint(Math.atan2(d.x, d.z), Math.asin(d.y));
-      const s2 = 1 + (lift - 0.004 * (r / R)) / Math.hypot(pp[0] - HC[0], pp[1] - HC[1], pp[2] - HC[2]);
-      kp.push(HC[0] + (pp[0] - HC[0]) * s2, HC[1] + (pp[1] - HC[1]) * s2, HC[2] + (pp[2] - HC[2]) * s2);
+  // ===== מגבעת שחורה: כתר עם קפל, סרט, ושוליים מעוגלים =====
+  if (acc.has('hat')) {
+    const SG = S(26, 12), hc = lin(L.outfit.hat || '#0d0d10'), rb = lin('#050506');
+    const tiltB = 0.06;
+    const base = []; // קו הישיבה על הראש
+    for (let k = 0; k <= SG; k++) { const p = surf((k / SG) * TAU, 0.62 + 0.02 * Math.cos((k / SG) * TAU), 0.0055); base.push(p); }
+    const cy = base.reduce((a, p) => a + p[1], 0) / base.length;
+    const cx = 0, cz = 0.006;
+    const rad = (k) => [base[k][0] - cx, base[k][2] - cz];
+    const Y = (y, z) => cy + y + (z - cz) * -tiltB;
+    const prof = [[0.0, 1.0], [0.004, 1.012], [0.03, 1.0], [0.0302, 0.99], [0.075, 0.955], [0.098, 0.9], [0.106, 0.8], [0.1, 0.5], [0.094, 0]];
+    const pr = hi ? prof : prof.filter((_, n) => n !== 1 && n !== 3 && n !== 7);
+    const g = grid(pr.length - 1, SG, (j, k) => {
+      const [y, s] = pr[j], [dx, dz] = rad(k);
+      const front = Math.max(0, -dz / 0.1), x = dx * s, z = cz + dz * s;
+      // צביטה בחזית וקפל לאורך הכתר
+      const pinch = 1 - 0.16 * front * smooth(0.05, 0.1, y) * (Math.abs(x) > 0.02 ? 1 : 0.4);
+      const dent = -0.016 * Math.exp(-((x / 0.022) ** 2)) * smooth(0.085, 0.1, y);
+      return [cx + x * pinch, Y(y + dent + 0.012 * front * smooth(0.05, 0.1, y), z), z];
+    });
+    addHead(g, MAT_CLOTH, (x, y, z, v) => { const j = v / (SG + 1) | 0; const [y0] = pr[j]; return y0 > 0.001 && y0 <= 0.0301 ? rb : mulc(hc, 1.25); }, 0.92);
+    const BR = S(3, 1), W = 0.066;
+    const mk = (dy) => grid(BR, SG, (j, k) => {
+      const t = j / BR, [dx, dz] = rad(k), l = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
+      const w = W * t * (1 + 0.04 * Math.cos(2 * a)), z = cz + dz * (1 + w / l);
+      const roll = 0.016 * t * t * Math.pow(Math.abs(Math.sin(a)), 2) - 0.012 * t * t * Math.max(0, Math.cos(a)) + 0.004 * t * t * Math.max(0, -Math.cos(a));
+      return [dx * (1 + w / l), Y(roll + dy, z), z];
+    });
+    const b1 = mk(0.0012), b2 = mk(-0.0012);
+    fixFacing(b1.p, b1.i, [0, 1, 0]); fixFacing(b2.p, b2.i, [0, -1, 0]);
+    bld.add({ p: b1.p, i: b1.i, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z, v) => mulc(hc, (v / (SG + 1) | 0) === BR ? 1.7 : 1.2), w: HW });
+    bld.add({ p: b2.p, i: b2.i, mat: MAT_CLOTH, rough: 0.9, color: mulc(hc, 0.7), w: HW });
+  }
+
+  // ===== כובע קפטן / כובע שוטר / כובע מצחייה =====
+  const capHat = (kind) => {
+    const capt = kind === 'captain', SG = S(24, 12);
+    const crownC = capt ? lin('#eceae2') : C.main, bandC = capt ? lin('#101218') : mulc(C.main, 0.5);
+    const el = 0.6, base = [];
+    for (let k = 0; k <= SG; k++) base.push(surf((k / SG) * TAU, el, 0.006));
+    const cz = 0.006;
+    const prof = [[0, 1, 0], [0.036, 1.02, 0], [0.0362, 1.03, 0], [0.056, 1.2, 0.35], [0.07, capt ? 1.36 : 1.3, 0.8], [0.078, capt ? 1.33 : 1.27, 1], [0.086, 0.9, 1], [0.088, 0, 1]];
+    const pr = hi ? prof : prof.filter((_, n) => n !== 2 && n !== 3 && n !== 6);
+    const g = grid(pr.length - 1, SG, (j, k) => {
+      const [y, s, t] = pr[j], b = base[k], dx = b[0], dz = b[2] - cz, fr = -dz / (Math.hypot(dx, dz) || 1);
+      return [dx * s, b[1] + y + t * 0.016 * fr, cz + dz * s - 0.004 * t];
+    });
+    addHead(g, MAT_CLOTH, (x, y, z, v) => { const j = v / (SG + 1) | 0; return pr[j][0] < 0.0361 ? bandC : mulc(crownC, 0.9 + 0.1 * smooth(0.05, 0.08, pr[j][0])); }, 0.75);
+    const VN = S(12, 6);
+    const vis = grid(2, VN, (j, k) => {
+      const a = -1.12 + (2.24 * k) / VN, b = surf(a, el, 0.0062), t = j / 2, reach = 0.058 * Math.pow(Math.cos(a * 1.28), 0.8) * t;
+      return [b[0] + Math.sin(a) * reach * 0.55, b[1] + 0.003 - 0.026 * t * t * Math.cos(a), b[2] - Math.cos(a) * reach];
+    });
+    fixFacing(vis.p, vis.i, [0, 1, 0]);
+    both(vis, MAT_GLOSS, lin('#0b0c0e'), 0.16, lin('#0b0c0e'));
+    const fp = surf(0, el, 0.006);
+    const emb = blob({ c: [0, fp[1] + 0.022 + (capt ? 0.012 : 0.03), fp[2] - (capt ? 0.004 : 0.013)], r: [capt ? 0.017 : 0.013, capt ? 0.013 : 0.015, 0.004], n: capt ? 2 : 3, seg: S([8, 4], [5, 2]) });
+    bld.add({ ...emb, mat: MAT_GLOSS, w: HW, rough: 0.25, color: lin(GOLD) });
+    if (capt && hi) {
+      for (const s of [-1, 1]) { const lf = blob({ c: [s * 0.024, fp[1] + 0.024, fp[2] - 0.001 + 0.004], r: [0.013, 0.004, 0.002], seg: [6, 2], m: rotM(0, 0, s * 0.45) }); bld.add({ ...lf, mat: MAT_GLOSS, w: HW, color: lin(GOLD) }); }
+      const cd = grid(1, 12, (j, k) => { const a = -1.05 + (2.1 * k) / 12, b = surf(a, el, 0.0085); return [b[0], b[1] + 0.004 + j * 0.0065, b[2]]; });
+      addHead(cd, MAT_GLOSS, lin(GOLD), 0.3);
     }
-    for (let r = 0; r < R; r++) for (let k = 0; k < SS; k++) {
-      const a = r * SS + k, b = r * SS + ((k + 1) % SS), c = (r + 1) * SS + k, d = (r + 1) * SS + ((k + 1) % SS);
-      ki.push(a, b, c, b, d, c);
-    }
-    fixWindingRadial(kp, ki, HC);
-    let vi = 0;
-    bld.add({ p: kp, i: ki, mat: MAT_CLOTH, w: headW, color: () => { const r = Math.floor(vi++ / SS); return mulc(C.kippah, r === R ? 0.8 : 1 + 0.15 * (r === R - 1 ? 1 : 0)); } });
+  };
+  if (acc.has('captain_hat')) capHat('captain');
+  if (acc.has('police_cap')) capHat('police');
+  if (acc.has('cap')) {
+    const SG = S(20, 10), cc = lin(L.outfit.cap || L.outfit.trim || '#1f4e79'), R = S(5, 3);
+    const g = grid(R, SG, (j, k) => { const t = j / R, el = 0.52 + (Math.PI / 2 - 0.52) * Math.pow(t, 0.9); return surf((k / SG) * TAU, el, 0.006 + 0.007 * Math.sin(t * 2.4)); });
+    addHead(g, MAT_CLOTH, (x, y, z, v) => mulc(cc, (v % (SG + 1)) % 4 === 0 ? 0.82 : 1), 0.9);
+    const VN = S(10, 5);
+    const vis = grid(2, VN, (j, k) => { const a = -0.95 + (1.9 * k) / VN, b = surf(a, 0.53, 0.0065), t = j / 2, reach = 0.068 * Math.pow(Math.cos(a * 1.45), 0.7) * t; return [b[0] + Math.sin(a) * reach * 0.35, b[1] + 0.002 - 0.018 * t * t, b[2] - Math.cos(a) * reach]; });
+    fixFacing(vis.p, vis.i, [0, 1, 0]);
+    both(vis, MAT_CLOTH, cc, 0.8, mulc(cc, 0.5));
   }
 
   // ===== אוזניות (שדרן) =====
   if (acc.has('headphones')) {
-    const dark = lin('#2a2d33'), pad = lin('#141518'), accent = C.trim;
-    // קשת מעל הראש: מאוזן לאוזן במישור X–Y (מעט אחורה)
-    const seg = S(16, 8);
-    const rings = [];
-    const zc = 0.012, ry = HR[1] + 0.03, rx = HR[0] + 0.022;
-    for (let k = 0; k <= seg; k++) {
-      const a = -Math.PI / 2 + (Math.PI * k) / seg;
-      const cx = Math.sin(a) * rx, cy = HC[1] + 0.005 + Math.cos(a) * ry * (0.62 + 0.38 * Math.cos(a) ** 0.5);
-      rings.push({ c: [cx, cy, zc], a: [Math.cos(a), -Math.sin(a), 0], b: [0, 0, 1], rx: 0.0042, rf: 0.012, rb: 0.012, n: 3 });
+    const dark = lin('#23262c'), accent = C.trim, N = S(16, 8), path = [];
+    const e0 = surf(Math.PI / 2, 0.0, 0.0);
+    for (let k = 0; k <= N; k++) {
+      const a = -Math.PI / 2 + (Math.PI * k) / N; // מאוזן לאוזן
+      const el = Math.max(0.05, Math.PI / 2 - Math.abs(a)), p = surf(a < 0 ? -Math.PI / 2 : Math.PI / 2, el, 0.012);
+      const t = Math.abs(a) / (Math.PI / 2);
+      path.push({ c: [Math.sign(a || 1) * Math.max(Math.abs(p[0]), t > 0.8 ? Math.abs(e0[0]) + 0.02 : 0), p[1], 0.012], rs: 0.0125, ru: 0.004 });
     }
-    const band = loft(rings, 6, { capStart: true, capEnd: true });
-    bld.add({ ...band, mat: MAT_GLOSS, w: headW, color: (x, y) => (y > HC[1] + 0.1 ? mulc(dark, 1.1) : dark) });
+    const band = tube(path, 6, [0, 0, 1], { capEnd: false, n: 3 });
+    bld.add({ ...band, mat: MAT_GLOSS, rough: 0.4, w: HW, color: mulc(dark, 1.15) });
     for (const sx of [-1, 1]) {
-      const cup = blob({ c: [sx * (HR[0] + 0.019), HC[1] - 0.004, zc], r: [0.016, 0.038, 0.032], n: 2.6, seg: S([10, 6], [6, 3]) });
-      bld.add({ ...cup, mat: MAT_GLOSS, w: headW, color: (x) => (Math.abs(x) > HR[0] + 0.03 ? mixc(dark, accent, 0.35) : dark) });
-      const cush = blob({ c: [sx * (HR[0] + 0.006), HC[1] - 0.004, zc], r: [0.007, 0.034, 0.029], n: 2.4, seg: S([8, 4], [5, 2]) });
-      bld.add({ ...cush, mat: MAT_CLOTH, w: headW, color: pad });
+      const x = Math.abs(e0[0]);
+      const cup = blob({ c: [sx * (x + 0.027), e0[1] - 0.012, 0.014], r: [0.0135, 0.036, 0.031], n: 2.8, seg: S([12, 6], [6, 3]) });
+      bld.add({ ...cup, mat: MAT_GLOSS, rough: 0.35, w: HW, color: (px) => (Math.abs(px) > x + 0.036 ? mixc(dark, accent, 0.55) : dark) });
+      const cu = blob({ c: [sx * (x + 0.012), e0[1] - 0.012, 0.014], r: [0.011, 0.037, 0.032], n: 2.6, seg: S([10, 4], [5, 2]) });
+      bld.add({ ...cu, mat: MAT_CLOTH, rough: 0.8, w: HW, color: lin('#101114') });
     }
   }
 
-  // ===== כובע קפטן / כובע שוטר =====
-  const cap = (kind) => {
-    const isCapt = kind === 'captain';
-    const seg = S(22, 10);
-    const crownC = isCapt ? lin('#f4f3ee') : C.main;
-    const bandC = isCapt ? lin('#15171c') : mulc(C.main, 0.6);
-    const base = headRing(0.28, 0.012, seg, 0.0);
-    const bandTop = headRing(0.28, 0.013, seg, 0.034);
-    // הכתר מתרחב למעלה וקדימה, נוטה מעט
-    const expand = isCapt ? 0.03 : 0.018;
-    const crown = bandTop.map((p) => {
-      const dx = p[0] - HC[0], dz = p[2] - HC[2], l = Math.hypot(dx, dz) || 1;
-      const front = Math.max(0, -dz / l);
-      return [HC[0] + dx * (1 + expand / l), p[1] + 0.018 + 0.012 * front, HC[2] + dz * (1 + expand / l) - 0.008];
-    });
-    const crownTop = crown.map((p) => {
-      const dx = p[0] - HC[0], dz = p[2] - HC[2] + 0.008;
-      return [HC[0] + dx * 0.96, p[1] + 0.008, HC[2] + dz * 0.96 - 0.008];
-    });
-    const part = ringsFromPts([[base, bandC], [bandTop, bandC], [crown, crownC], [crownTop, crownC]]);
-    addRadial(part, MAT_CLOTH, [HC[0], HC[1] + 0.06, HC[2]]);
-    disc(crownTop, crownC, MAT_CLOTH);
-    // מצחייה שחורה מבריקה
-    const vp = [], vi = [];
-    const VN = S(10, 5);
-    for (let k = 0; k <= VN; k++) {
-      const a = Math.PI - 1.05 + (2.1 * k) / VN;
-      const p0 = headPoint(a, 0.28);
-      const dx = p0[0] - HC[0], dz = p0[2] - HC[2], l = Math.hypot(dx, dz);
-      const inner = [HC[0] + dx * (1 + 0.012 / l), p0[1] + 0.002, HC[2] + dz * (1 + 0.012 / l)];
-      const reach = 0.055 * Math.cos((a - Math.PI) * 1.3);
-      const outer = [inner[0] + (dx / l) * reach * 0.6, inner[1] - 0.018 * Math.cos((a - Math.PI) * 1.4), inner[2] + (dz / l) * reach];
-      vp.push(...inner, ...outer);
-    }
-    for (let k = 0; k < VN; k++) { const a = k * 2; vi.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    const vpart = { p: vp, i: vi };
-    bld.add({ ...vpart, mat: MAT_GLOSS, w: headW, color: lin('#0d0e10') });
-    const back = { p: vp.slice(), i: vi.slice() };
-    for (let k = 0; k < back.i.length; k += 3) { const t = back.i[k + 1]; back.i[k + 1] = back.i[k + 2]; back.i[k + 2] = t; }
-    bld.add({ ...back, mat: MAT_GLOSS, w: headW, color: lin('#16181b') });
-    // סמל בחזית
-    const fp = headPoint(Math.PI, 0.28);
-    const ez = fp[2] - 0.016 - (isCapt ? 0.004 : 0);
-    const emb = blob({ c: [0, fp[1] + 0.03, ez], r: [isCapt ? 0.016 : 0.012, isCapt ? 0.011 : 0.013, 0.003], n: isCapt ? 2 : 3, seg: S([8, 3], [5, 2]) });
-    bld.add({ ...emb, mat: MAT_GLOSS, w: headW, color: lin(GOLD) });
-    if (isCapt) { // שרוך זהב מעל המצחייה
-      const cord = blob({ c: [0, fp[1] + 0.008, fp[2] - 0.0125], r: [0.045, 0.0022, 0.004], seg: S([10, 2], [5, 2]),
-        deform: (x, y, z) => [x, y, z + 0.022 * (x / 0.045) ** 2] });
-      bld.add({ ...cord, mat: MAT_GLOSS, w: headW, color: lin(GOLD) });
-    }
-  };
-  if (acc.has('captain_hat')) cap('captain');
-  if (acc.has('police_cap')) cap('police');
-
   // ===== משקפיים =====
   if (L.glasses) {
-    const gc = lin(L.glasses.color || '#1d2024');
-    const round = L.glasses.style === 'round';
-    const ey = 1.6855;
-    const RS = S(14, 8);
+    const gc = lin(L.glasses.color || '#1d2024'), round = L.glasses.style === 'round', RS = S(12, 8);
+    const eL = head.point(-0.0318, 0, -0.0772);
+    const ey = eL[1] - 0.0015, nose = head.point(0, 0.002, -0.0915);
+    const zf = nose[2] - 0.0035, rx = round ? 0.0205 : 0.0245, ry = round ? 0.0195 : 0.0155, pw = round ? 2 : 3.6;
     for (const sx of [-1, 1]) {
-      const ex = sx * 0.0325;
-      const ez = faceZ(ex, ey) - 0.0125;
-      const rings = [];
-      // מסגרת: לופט של צינור דק לאורך קו המסגרת
-      const path = [];
-      for (let k = 0; k <= RS; k++) {
-        const a = (k / RS) * Math.PI * 2;
-        let rx = round ? 0.0195 : 0.0235, ry = round ? 0.0185 : 0.0155;
-        const c = Math.cos(a), s = Math.sin(a);
-        const pw = round ? 2 : 4;
-        const dx = rx * Math.sign(c) * Math.pow(Math.abs(c), 2 / pw), dy = ry * Math.sign(s) * Math.pow(Math.abs(s), 2 / pw);
-        path.push([ex + dx, ey + dy - 0.001, ez + 0.003 * (dx * sx > 0 ? (dx * sx) / rx : 0)]);
-      }
-      for (let k = 0; k < path.length; k++) {
-        const p0 = path[Math.max(0, k - 1)], p1 = path[Math.min(path.length - 1, k + 1)];
-        const t = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
-        const tl = Math.hypot(...t) || 1;
-        const a = [t[0] / tl, t[1] / tl, t[2] / tl];
-        // ציר שני: ניצב לכיוון ול-Z
-        const bv = [a[1], -a[0], 0];
-        rings.push({ c: path[k], a: [0, 0, 1], b: bv, rx: round ? 0.0016 : 0.0022, rf: 0.0014, rb: 0.0014, n: 2 });
-      }
-      const frame = loft(rings, 4);
-      bld.add({ ...frame, mat: MAT_GLOSS, w: headW, color: gc });
-      // זרוע: מהקצה החיצוני לאוזן
-      const ox = ex + sx * (round ? 0.0195 : 0.0235);
-      const tr = [];
-      for (let k = 0; k <= 4; k++) {
-        const t = k / 4;
-        const x = ox + sx * (HR[0] + 0.006 - Math.abs(ox)) * Math.min(1, t * 2.2);
-        tr.push({ c: [x, ey + 0.003 - 0.004 * t * t, ez + (0.012 + 0.1) * t], rx: 0.0012, rf: 0.0016, rb: 0.0016, n: 2, a: [0, 1, 0], b: [sx, 0, 0] });
-      }
-      const temple = loft(tr, 4);
-      bld.add({ ...temple, mat: MAT_GLOSS, w: headW, color: gc });
+      const ex = sx * (Math.abs(eL[0]) + 0.0015);
+      const P = (a, k = 1) => { const c = Math.cos(a), s = Math.sin(a), x = rx * k * Math.sign(c) * Math.pow(Math.abs(c), 2 / pw), y = ry * k * Math.sign(s) * Math.pow(Math.abs(s), 2 / pw); return [ex + x, ey + y, zf + 0.0055 * Math.max(0, (x * sx) / rx + 0.2)]; };
+      const path = []; for (let k = 0; k <= RS; k++) path.push({ c: P((k / RS) * TAU), rs: round ? 0.0013 : 0.0019, ru: round ? 0.0013 : 0.0017 });
+      const fr = tube(path, 3, [0, 0, 1], { capEnd: false, n: 2 });
+      bld.add({ ...fr, mat: MAT_GLOSS, rough: 0.3, w: HW, color: gc });
+      const ear = head.point(sx * 0.074, 0.004, 0.012), o = P(sx > 0 ? 0.25 : Math.PI - 0.25);
+      const tr = []; for (let k = 0; k <= 5; k++) { const t = k / 5; tr.push({ c: [o[0] + (ear[0] + sx * 0.004 - o[0]) * Math.pow(t, 0.5), o[1] + (ear[1] + 0.004 - o[1]) * t - 0.012 * smooth(0.85, 1, t), o[2] + (ear[2] + 0.006 - o[2]) * t], rs: 0.0011, ru: 0.0017 }); }
+      const tp = tube(tr, 4, [1, 0, 0], { n: 2.5 });
+      bld.add({ ...tp, mat: MAT_GLOSS, rough: 0.3, w: HW, color: gc });
     }
-    const bridge = blob({ c: [0, ey + 0.004, faceZ(0, ey + 0.004) - 0.011], r: [0.009, 0.0014, 0.0016], seg: [6, 2],
-      deform: (x, y, z) => [x, y + 0.002 * (1 - (x / 0.009) ** 2), z] });
-    bld.add({ ...bridge, mat: MAT_GLOSS, w: headW, color: gc });
+    const br = []; for (let k = 0; k <= 4; k++) { const t = -1 + k / 2; br.push({ c: [t * (Math.abs(eL[0]) - rx + 0.002), ey + 0.003 + 0.0035 * (1 - t * t), zf - 0.0012], rs: 0.0013, ru: 0.0013 }); }
+    bld.add({ ...tube(br, 4, [0, 0, 1], { n: 2 }), mat: MAT_GLOSS, rough: 0.3, w: HW, color: gc });
   }
 
   // ===== אף אדום (ליצן רפואי) =====
   if (acc.has('clown_nose')) {
-    const ny = 1.676 + (-0.25) * 0.112 + 0.001;
-    const nz = faceZ(0, ny) - 0.009;
-    const nose = blob({ c: [0, ny, nz], r: [0.0155, 0.0148, 0.0145], seg: S([12, 8], [6, 4]) });
-    bld.add({ ...nose, mat: MAT_GLOSS, w: headW, color: (x, y, z) => mulc(lin('#d8231f'), 1 - 0.15 * smooth(0.0, 0.012, y - ny)) });
+    const n0 = head.point(0, -0.032, -0.113);
+    const nose = blob({ c: [n0[0], n0[1], n0[2]], r: [0.0165, 0.0158, 0.0155], seg: S([14, 9], [7, 5]) });
+    bld.add({ ...nose, mat: MAT_GLOSS, rough: 0.22, w: HW, color: lin('#d21f1b') });
   }
 
-  // ===== עניבה: קשר =====
-  if (acc.has('tie') && hiSeg) {
-    const ky = 1.49;
-    const knot = blob({ c: [0, ky, torsoFront(0, ky) - 0.012], r: [0.0115, 0.013, 0.007], n: 2.4, seg: [6, 4] });
-    bld.add({ ...knot, mat: MAT_CLOTH, w: () => [[B.chest, 0.5], [B.neck, 0.5]], color: mulc(C.trim, 0.92) });
-  }
-
-  // ===== צעיף =====
+  // ===== צעיף: שתי כריכות ושני קצוות =====
   if (acc.has('scarf')) {
-    const sc = C.trim, sc2 = mixc(C.trim, lin('#f1f1ee'), 0.6);
-    const seg = S(16, 8);
-    const rings = [];
-    for (const [y, r] of [[1.468, 0.086], [1.49, 0.088], [1.515, 0.082], [1.535, 0.075]]) rings.push({ c: [0, y, 0.016], rx: r * 1.08, rf: r * 1.02, rb: r, n: 2.2 });
-    const wrap = loft(rings, seg);
-    bld.add({ ...wrap, mat: MAT_CLOTH, w: (x, y) => [[B.neck, 0.6], [B.chest, 0.4]], color: (x, y) => (Math.abs(y - 1.49) < 0.006 ? sc2 : sc) });
-    // שני קצוות תלויים לפני החזה (מעל הז'קט)
+    const sc = C.trim, dk = mulc(C.trim, 0.72), SG = S(13, 8);
+    for (const [y0, r0, w0] of [[1.507, 0.083, 0.02], [1.535, 0.076, 0.0175]]) {
+      const ring = []; for (let k = 0; k <= SG; k++) { const a = (k / SG) * TAU; ring.push({ c: [Math.sin(a) * r0 * 1.04, y0 + 0.012 * Math.cos(a) * -1 + 0.012 * Math.cos(a) * 0 - 0.01 * Math.max(0, Math.cos(a)), 0.016 - Math.cos(a) * r0], rs: w0, ru: 0.0125 }); }
+      const t = tube(ring, 5, [0, 1, 0], { capEnd: false, n: 2.2 });
+      let vi = 0;
+      bld.add({ ...t, mat: MAT_CLOTH, rough: 0.96, w: [[B.neck, 0.55], [B.chest, 0.45]], color: () => { const k = (vi++ / 5 | 0); return k % 3 === 0 ? dk : sc; } });
+    }
     for (const sx of [-1, 1]) {
-      const path = [];
-      for (let y = 1.47; y >= (sx < 0 ? 1.06 : 1.1); y -= 0.035) path.push([sx * (0.052 + 0.01 * (1.47 - y)), y]);
-      strip(path, 0.024, { lift: 0.0085, color: (x, y) => (y < 1.13 && Math.sin(y * 260) > 0.3 ? sc2 : sc) });
+      const y1 = sx < 0 ? 1.1 : 1.16, NY = S(7, 4);
+      const g = grid(NY, 3, (j, k) => { const t = j / NY, y = 1.5 + (y1 - 1.5) * t, x = sx * (0.034 + 0.014 * t) + (k - 1.5) * 0.017; return [x, y, torsoFront(x * 0.9, Math.min(y, 1.46)) - 0.011 - 0.006 * Math.sin((k / 3) * Math.PI) - 0.004 * Math.sin(t * 9 + k)]; });
+      fixFacing(g.p, g.i, [0, 0, -1]);
+      const col = (x, y) => (y < y1 + 0.02 ? mixc(sc, [1, 1, 1], 0.25) : Math.sin(y * 150) > 0.72 ? dk : sc);
+      bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.96, color: col, w: (x, y) => tw(y) });
+      bld.add({ p: g.p.slice(), i: flip(g.i), mat: MAT_CLOTH, rough: 0.96, color: mulc(sc, 0.5), w: (x, y) => tw(y) });
     }
   }
 
   // ===== ממחטה בכיס הז'קט =====
-  if (acc.has('pocket_square') && hiSeg) {
-    const y = 1.345, x = -0.095;
-    const sq = blob({ c: [x, y, torsoFront(x, y) - 0.004], r: [0.016, 0.009, 0.003], n: 2, seg: [6, 3],
-      deform: (px, py, pz) => [px, py + 0.006 * Math.abs(Math.sin(px * 280)), pz] });
-    bld.add({ ...sq, mat: MAT_CLOTH, w: () => [[B.chest, 1]], color: mixc(C.trim, lin('#ffffff'), 0.25) });
+  if (acc.has('pocket_square') && hi) {
+    const y = 1.346, x = -0.0975;
+    const sq = blob({ c: [x, y, torsoFront(x, y) - 0.003], r: [0.018, 0.011, 0.003], n: 2, seg: [8, 3], deform: (px, py, pz) => [px, py + 0.007 * Math.abs(Math.sin(px * 260)), pz] });
+    bld.add({ ...sq, mat: MAT_CLOTH, w: CW, color: mixc(C.trim, [1, 1, 1], 0.35) });
   }
 
   // ===== שעון =====
   if (acc.has('watch')) {
-    const x = -DIM.shoulderX, y = DIM.wristY + 0.028;
-    const band = loft([0, 1, 2].map((j) => ({ c: [x, y - 0.007 + j * 0.007, 0.01], rx: 0.028, rf: 0.025, rb: 0.025, n: 2 })), S(10, 6));
-    bld.add({ ...band, mat: MAT_GLOSS, w: () => [[B.foreArmL, 0.7], [B.handL, 0.3]], color: lin('#b9bcc0') });
-    const face = blob({ c: [x - 0.026, y, 0.01], r: [0.003, 0.012, 0.012], seg: [8, 3] });
-    bld.add({ ...face, mat: MAT_GLOSS, w: () => [[B.foreArmL, 0.7], [B.handL, 0.3]], color: lin('#20252c') });
+    const x = -DIM.shoulderX, y = DIM.wristY + 0.012, W = [[B.foreArmL, 0.55], [B.handL, 0.45]];
+    const band = loft([0, 1].map((j) => ({ c: [x, y - 0.006 + j * 0.012, 0.01], rx: 0.0225, rf: 0.0275, rb: 0.0275, n: 2 })), S(12, 6));
+    bld.add({ ...band, mat: MAT_GLOSS, rough: 0.45, w: W, color: lin('#2a1c14') });
+    if (hi) {
+      const face = blob({ c: [x - 0.0225, y, 0.01], r: [0.0042, 0.0145, 0.0145], n: 2.4, seg: [10, 4] });
+      bld.add({ ...face, mat: MAT_GLOSS, rough: 0.2, w: W, color: (px, py, pz) => (Math.hypot(py - y, pz - 0.01) < 0.0095 ? lin('#f0efe9') : lin('#b9bcc0')) });
+    }
   }
 
-  // ===== תג משטרה =====
+  // ===== תג וכותפות =====
   if (acc.has('badge')) {
-    const x = -0.082, y = 1.375;
-    const b = blob({ c: [x, y, torsoFront(x, y) - 0.005], r: [0.016, 0.019, 0.003], n: 3, seg: S([8, 3], [5, 2]),
-      deform: (px, py, pz) => [px * (1 - 0.35 * smooth(0.0, -0.019, py)), py, pz] });
-    bld.add({ ...b, mat: MAT_GLOSS, w: () => [[B.chest, 1]], color: lin(GOLD) });
-    // כותפות
-    for (const sx of [-1, 1]) {
-      const ep = blob({ c: [sx * 0.13, 1.468, 0.012], r: [0.052, 0.006, 0.026], n: 3, seg: S([8, 3], [5, 2]), m: rotM(0, 0, sx * -0.22) });
-      bld.add({ ...ep, mat: MAT_CLOTH, w: () => [[B.chest, 1]], color: mulc(lin('#1f2c44'), 1) });
-      const st = blob({ c: [sx * 0.15, 1.47, -0.004], r: [0.007, 0.004, 0.007], seg: [5, 2] });
-      bld.add({ ...st, mat: MAT_GLOSS, w: () => [[B.chest, 1]], color: lin(GOLD) });
+    const x = -0.082, y = 1.378;
+    const b = blob({ c: [x, y, torsoFront(x, y) - 0.004], r: [0.016, 0.0195, 0.0035], n: 3, seg: S([10, 4], [5, 2]), deform: (px, py, pz) => [px * (1 - 0.4 * smooth(0.0, -0.019, py)), py, pz] });
+    bld.add({ ...b, mat: MAT_GLOSS, rough: 0.25, w: CW, color: lin(GOLD) });
+    if (L.outfit.top === 'police_uniform') for (const sx of [-1, 1]) {
+      const ep = blob({ c: [sx * 0.128, 1.4695, 0.012], r: [0.042, 0.0045, 0.022], n: 3.4, seg: S([8, 3], [5, 2]), m: rotM(0, 0, sx * -0.4) });
+      bld.add({ ...ep, mat: MAT_CLOTH, w: CW, color: lin('#16213a') });
+      if (hi) for (const d of [0.118, 0.14]) { const st = blob({ c: [sx * d, 1.4755 - (d - 0.118) * 0.42, 0.012], r: [0.0055, 0.0025, 0.0055], seg: [5, 2] }); bld.add({ ...st, mat: MAT_GLOSS, w: CW, color: lin(GOLD) }); }
     }
   }
 
   // ===== מכשיר קשר על הכתף =====
   if (acc.has('radio')) {
-    const x = 0.105, y = 1.42;
-    const r = blob({ c: [x, y, torsoFront(x, y) - 0.016], r: [0.016, 0.03, 0.011], n: 3.5, seg: S([8, 4], [5, 2]) });
-    bld.add({ ...r, mat: MAT_GLOSS, w: () => [[B.chest, 1]], color: lin('#18191c') });
-    const ant = blob({ c: [x + 0.008, y + 0.045, torsoFront(x, y) - 0.016], r: [0.0028, 0.018, 0.0028], seg: [5, 2] });
-    bld.add({ ...ant, mat: MAT_GLOSS, w: () => [[B.chest, 1]], color: lin('#101113') });
+    const x = 0.1, y = 1.402, z = torsoFront(x, y) - 0.013;
+    bld.add({ ...blob({ c: [x, y, z], r: [0.0165, 0.029, 0.0105], n: 4.5, seg: S([8, 4], [5, 2]) }), mat: MAT_GLOSS, rough: 0.5, w: CW, color: lin('#17181b') });
+    bld.add({ ...tube([{ c: [x + 0.009, y + 0.026, z], rs: 0.0028, ru: 0.0028 }, { c: [x + 0.01, y + 0.062, z + 0.003], rs: 0.002, ru: 0.002 }], 5, [1, 0, 0]), mat: MAT_GLOSS, rough: 0.5, w: CW, color: lin('#101113') });
+    if (hi) { const w = []; for (let k = 0; k <= 6; k++) { const t = k / 6, xx = x + 0.02 * t, yy = y - 0.03 - 0.22 * t; w.push({ c: [xx, yy, torsoFront(xx, yy) - 0.005 - 0.004 * Math.sin(t * 9)], rs: 0.0022, ru: 0.0022 }); } bld.add({ ...tube(w, 4, [1, 0, 0]), mat: MAT_CLOTH, w: (px, py) => tw(py), color: lin('#101113') }); }
   }
 
   // ===== כתפיות =====
-  if (acc.has('suspenders')) {
-    for (const sx of [-1, 1]) {
-      const path = [];
-      for (let y = 1.03; y <= 1.47; y += 0.04) path.push([sx * (0.08 + 0.01 * (y - 1.03)), y]);
-      strip(path, 0.0115, { lift: 0.0032, color: C.trim });
-      const bp = [];
-      for (let y = 1.03; y <= 1.47; y += 0.04) bp.push([sx * (0.03 + 0.11 * (y - 1.03)), y]);
-      strip(bp, 0.0115, { lift: 0.0032, back: true, color: mulc(C.trim, 0.9) });
+  if (acc.has('suspenders')) for (const sx of [-1, 1]) {
+    const a = [], b = [];
+    for (let y = 1.03; y <= 1.462; y += 0.036) { a.push([sx * (0.082 + 0.012 * (y - 1.03) / 0.43), y]); b.push([sx * (0.03 + 0.15 * (y - 1.03)), y]); }
+    strip(a, 0.012, { lift: 0.0032, color: C.trim });
+    strip(b, 0.012, { lift: 0.0032, back: true, color: mulc(C.trim, 0.9) });
+    if (hi) { const c = blob({ c: [sx * 0.082, 1.045, torsoFront(0.082, 1.045) - 0.0045], r: [0.009, 0.011, 0.003], n: 3, seg: [6, 2] }); bld.add({ ...c, mat: MAT_GLOSS, w: () => tw(1.04), color: lin('#c9ccd0') }); }
+  }
+
+  // ===== ציצית: ארבע קבוצות חוטים שיוצאות מתחת לחולצה, תלויות חופשי ומתנועעות עם הירך =====
+  if (acc.has('tzitzit')) {
+    const col = [0.84, 0.83, 0.78];
+    for (const sx of [-1, 1]) for (const [a0, len] of [[1.08, 0.19], [2.2, 0.21]]) {
+      const NT = S(3, 1), th = sx < 0 ? B.thighL : B.thighR;
+      for (let t = 0; t < NT; t++) {
+        const path = [], M = S(5, 2), dl = [1, 0.86, 0.94][t], da = [0, -0.05, 0.055][t];
+        for (let k = 0; k <= M; k++) {
+          const f = k / M, y = 1.016 - len * dl * f, r = bodyAt(Math.max(0.93, y)), spread = smooth(0.3, 1, f);
+          const p = ringAt(r, sx * (a0 + da * (0.25 + spread)), 0.007 + 0.009 * Math.sin(f * 2.2 + t * 0.8));
+          path.push({ c: [p[0], y, p[1] + 0.004 * Math.sin(f * 6 + t * 2) * f], rs: 0.0016, ru: 0.0016 });
+        }
+        bld.add({ ...tube(path, 3, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: col, w: (x, y) => { const w = 0.75 * smooth(1.0, 0.86, y); return [[B.hips, 1 - w], [th, w]]; } });
+      }
+      // הגדיל הכרוך בראש החוטים
+      const kn = []; for (let k = 0; k <= 2; k++) { const y = 1.018 - 0.055 * k / 2, p = ringAt(bodyAt(y), sx * a0, 0.008 + 0.002 * k); kn.push({ c: [p[0], y, p[1]], rs: 0.0034, ru: 0.0034 }); }
+      if (hi) bld.add({ ...tube(kn, 4, [1, 0, 0]), mat: MAT_CLOTH, rough: 0.9, color: mulc(col, 0.92), w: [[B.hips, 1]] });
     }
   }
 
   // ===== שפופרת שרטוטים על הגב, רצועה אלכסונית על החזה =====
   if (acc.has('blueprint_tube')) {
-    const a = [0.1, 0.98], b = [-0.12, 1.48];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const rings = [];
-    const n = S(6, 3);
-    for (let k = 0; k <= n; k++) {
-      const t = k / n;
-      const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
-      const z = torsoBack(x, y) + 0.046;
-      rings.push({ c: [x, y, z], a: [Math.cos(0.42), Math.sin(0.42), 0], b: [0, 0, 1], rx: 0.04, rf: 0.04, rb: 0.04, n: 2, col: k === 0 || k === n ? 'cap' : 'tube' });
-    }
-    // לאורך הציר — הטבעות ניצבות לציר
-    const ax = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, 0];
-    for (const r of rings) { r.a = [ax[1], -ax[0], 0]; r.b = [0, 0, 1]; }
-    const tube = loft(rings, S(12, 6), { capStart: true, capEnd: true });
-    bld.add({ ...tube, mat: MAT_GLOSS, w: () => tw(1.25), color: (x, y) => (Math.abs(y - a[1]) < 0.04 || Math.abs(y - b[1]) < 0.04 ? lin('#2c3038') : lin('#c9b48a')) });
-    const path = [];
-    for (let k = 0; k <= 8; k++) { const t = k / 8; path.push([0.15 - 0.27 * t, 1.42 - 0.38 * t]); }
-    strip(path, 0.011, { lift: 0.004, color: lin('#2c3038') });
+    const a = [0.1, 0.98], b = [-0.12, 1.48], n = S(5, 3), path = [];
+    for (let k = 0; k <= n; k++) { const t = k / n; path.push({ c: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, torsoBack(0.06, 1.3) + 0.046], rs: 0.038, ru: 0.038 }); }
+    path.unshift({ ...path[0], c: [path[0].c[0] + 0.002, path[0].c[1] - 0.004, path[0].c[2]], rs: 0.001, ru: 0.001 });
+    const tb = tube(path, S(14, 7), [0, 0, 1], { bulge: 0.02, n: 2 });
+    bld.add({ ...tb, mat: MAT_GLOSS, rough: 0.55, w: () => tw(1.25), color: (x, y) => (y < a[1] + 0.05 || y > b[1] - 0.05 ? lin('#23262d') : lin('#bfa676')) });
+    const st = []; for (let k = 0; k <= 9; k++) { const t = k / 9; st.push([0.15 - 0.27 * t, 1.43 - 0.38 * t]); }
+    strip(st, 0.0125, { lift: 0.004, color: lin('#23262d') });
   }
 
   // ===== סמרטוט בכיס האחורי (מכונאי) =====
   if (acc.has('rag')) {
-    const x = 0.095, y = 0.93;
-    const r = blob({ c: [x, y, torsoBack(x, 0.95) + 0.006], r: [0.03, 0.055, 0.006], n: 2.2, seg: S([6, 5], [4, 3]),
-      deform: (px, py, pz) => [px + 0.006 * Math.sin(py * 90), py, pz + 0.004 * Math.sin(px * 120)] });
-    bld.add({ ...r, mat: MAT_CLOTH, w: () => [[B.hips, 1]], color: (px, py) => mulc(lin('#b8402f'), 0.85 + 0.15 * Math.sin(py * 200)) });
+    const x = 0.095, y = 0.915, r = bodyAt(0.95), z = r[4] + r[3];
+    const g = blob({ c: [x, y, z - 0.012], r: [0.032, 0.065, 0.006], n: 2.4, seg: S([8, 6], [4, 3]), deform: (px, py, pz) => [px + 0.007 * Math.sin(py * 80), py, pz + 0.005 * Math.sin(px * 130 + py * 30) - 0.25 * Math.max(0, -py) * 0.1] });
+    bld.add({ ...g, mat: MAT_CLOTH, w: [[B.hips, 0.6], [B.thighR, 0.4]], color: (px, py) => mulc(lin('#b03a2a'), Math.sin(py * 260) > 0.6 ? 1.5 : 0.95) });
   }
 
   // ===== מפתח ברגים בכיס הצד =====
   if (acc.has('wrench')) {
-    const x = 0.168, y = 0.92;
-    const shaft = blob({ c: [x + 0.012, y, -0.02], r: [0.004, 0.07, 0.009], n: 3, seg: [5, 3] });
-    bld.add({ ...shaft, mat: MAT_GLOSS, w: () => [[B.hips, 1]], color: lin('#a9adb2') });
-    const head = blob({ c: [x + 0.012, y + 0.075, -0.02], r: [0.005, 0.018, 0.02], n: 2.5, seg: [6, 3] });
-    bld.add({ ...head, mat: MAT_GLOSS, w: () => [[B.hips, 1]], color: lin('#a9adb2') });
+    const x = 0.178, y = 0.9, W = [[B.hips, 0.5], [B.thighR, 0.5]], c = lin('#a9adb2');
+    bld.add({ ...blob({ c: [x, y, -0.02], r: [0.0035, 0.075, 0.008], n: 3.5, seg: [6, 3] }), mat: MAT_GLOSS, w: W, color: c });
+    bld.add({ ...blob({ c: [x, y + 0.08, -0.02], r: [0.0048, 0.017, 0.019], n: 2.5, seg: S([10, 4], [5, 2]), deform: (px, py, pz) => [px, py - 0.012 * gauss(pz, 0.006) * (py > 0 ? 1 : 0), pz] }), mat: MAT_GLOSS, w: W, color: c });
   }
 
   // ===== עט בכיס החזה =====
-  if (acc.has('pen') && hiSeg) {
-    const x = -0.09, y = 1.35;
-    const pen = blob({ c: [x, y, torsoFront(x, y) - 0.007], r: [0.0035, 0.024, 0.0035], seg: [5, 2] });
-    bld.add({ ...pen, mat: MAT_GLOSS, w: () => [[B.chest, 1]], color: lin('#1e3f7a') });
+  if (acc.has('pen') && hi) {
+    const x = -0.062, y = 1.362;
+    bld.add({ ...blob({ c: [x, y, torsoFront(x, y) - 0.0045], r: [0.0032, 0.022, 0.0032], seg: [5, 2] }), mat: MAT_GLOSS, w: CW, color: lin('#1e3f7a') });
   }
+  void MAT_SKIN; void F; void frontZ;
 }
