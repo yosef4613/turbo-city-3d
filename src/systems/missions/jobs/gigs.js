@@ -1,9 +1,11 @@
 // משימות צד קצרות (data/jobs/gigs.json) — על המשלוחים (jobs/delivery.js) והמונית (jobs/taxi.js) האמיתיים, עם דמויות
 // קיימות מהעיר (שמואל, שבתאי, מרדכי, קפטן נחום; ריבי — רק בהודעה). לא נוגעות בסיפור הראשי.
+// (הסעה וספסלים אל בית הכנסת הגדול — r4-synagogue: מנשה, ובערב הסבא של שמואל; לא בשבת.)
 // נפתחות אחת אחת, לפי הסדר בקובץ: כשהעבודה פתוחה והדרגה בה (economy.jobs ‏rank) הגיעה ל-rank של המשימה.
 // side.js מוסיף את המשימה הפתוחה להצעות (מזהה 'gig:<id>', ‏kind 'job' — כדי שהשכר וה-XP יעברו כמו בעבודה רגילה).
 // המצב (אילו הושלמו, על אילו כבר הודיעו) — בתוך המצב של side.js (S.gigs), כדי שיישמר איתו.
 import { makeTaxiJob, RIDES } from './taxi.js';
+import { closedNow } from '../../city/synagogue/rides.js';
 
 export function createGigs(E, data, h) {
   const list = ((data && data.gigs) || []).filter((g) => g && g.id && (g.job === 'delivery' || g.job === 'taxi'));
@@ -14,7 +16,10 @@ export function createGigs(E, data, h) {
   const rankOf = (job) => {
     try { const j = (E.api('economy').jobs() || []).find((x) => x.id === job); return (j && j.rank) || 1; } catch { return 1; }
   };
-  const isOpen = (g) => !S().done.includes(g.id) && h.jobUnlocked(g.job) && rankOf(g.job) >= (g.rank || 1);
+  // when — רק בשעות האלה ('evening'); יעד בבית הכנסת הגדול — לא בשבת
+  const dests = (g) => (g.ride ? [g.ride.dest] : (g.to || []).flat());
+  const inTime = (g) => (!g.when || E.isPhase(g.when)) && !dests(g).some((d) => closedNow(E, d));
+  const isOpen = (g) => !S().done.includes(g.id) && h.jobUnlocked(g.job) && rankOf(g.job) >= (g.rank || 1) && inTime(g);
   // הבאה בתור: הראשונה שלא הושלמה; פתוחה רק אם הדרגה מספיקה (לא מדלגים קדימה)
   const next = () => list.find((g) => !S().done.includes(g.id)) || null;
 
@@ -32,7 +37,7 @@ export function createGigs(E, data, h) {
     try { return buildRaw(g); } finally { E.rng = saved; }
   }
   function buildRaw(g) {
-    const force = { gig: g.id, title: g.title, giver: g.giver, kind: g.kind || 'call', intro: g.intro, done: g.done, summary: g.summary || '' };
+    const force = { gig: g.id, title: g.title, giver: g.giver, kind: g.kind || 'call', intro: g.intro, done: g.done, bad: g.bad || null, summary: g.summary || '' };
     if (g.job === 'delivery') {
       const dlv = h.dlv();
       if (!dlv) return null;
@@ -40,7 +45,7 @@ export function createGigs(E, data, h) {
     }
     const j = h.jobs.taxi || {};
     const base = { id: 'job:taxi', kind: 'job', job: 'taxi', title: g.title, giver: g.giver, chapter: 0, start: {}, reward: { money: 0 } };
-    return makeTaxiJob(E, j, { here: E.pos(), choosePoi: h.choosePoi, poiName: h.poiName, heb: h.heb, base, variants: j.variants }, { ...force, ride: g.ride, pickup: g.pickup });
+    return makeTaxiJob(E, j, { here: E.pos(), choosePoi: h.choosePoi, poiName: h.poiName, heb: h.heb, base, variants: j.variants }, { ...force, ride: g.ride, pickup: g.pickup, isle: g.isle || null });
   }
   function defOf(id) {
     const g = list.find((x) => x.id === id);
@@ -68,9 +73,10 @@ export function createGigs(E, data, h) {
     status: () => list.map((g) => ({ id: g.id, job: g.job, rank: g.rank || 1, title: g.title, done: S().done.includes(g.id), open: isOpen(g) && next() === g })),
     // לבדיקות: נסיעת מונית מסוג מסוים (מזהה ב-RIDES), דרך אותו בנאי
     taxiDef(rideId, pickup) {
-      const ride = RIDES.find((r) => r.id === rideId);
+      const isle = /^isle\./.test(rideId) ? rideId : null; // נסיעה מסוימת אל אי הדקל או ממנו (taxi.js, ISLE_RIDES)
+      const ride = isle ? RIDES[0] : RIDES.find((r) => r.id === rideId);
       if (!ride) return null;
-      const d = build({ id: 't_' + rideId, job: 'taxi', title: 'מונית', giver: 'chani', kind: 'msg', ride, pickup });
+      const d = build({ id: 't_' + rideId, job: 'taxi', title: 'מונית', giver: 'chani', kind: 'msg', ride, pickup, isle });
       if (d) { d.id = 'job:taxi'; d.gig = null; }
       return d;
     },

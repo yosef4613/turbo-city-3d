@@ -116,7 +116,7 @@ export async function buildStorey(B, S, signs, pause) {
   for (const D of S.doors) if (D.rooms.length === 1 && D.kind !== 'window') {
     const R = S.byId.get(D.rooms[0]), mid = D.axis === 'x' ? R.z0 + R.z1 < 2 * D.z : R.x0 + R.x1 < 2 * D.x, s = mid ? 1 : -1, ox = D.axis === 'x' ? 0 : s, oz = D.axis === 'x' ? s : 0; D.out = [ox, oz];
     G.room(R.id); G.at(D.x, D.z, Math.atan2(-ox, oz), 0); // ‎+z המקומי = החוצה
-    G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q > 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q > 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q > 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q > 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
+    G.flat(-D.w / 2 - 0.4, 0, D.w / 2 + 0.4, 2.2, -0.01, m('concrete', '#a9aba6'), true); G.plane(0, -0.6, 2.2, D.w + 9, D.h + 3, WIN); for (const q of [-1, 1]) { const x = q * (D.w / 2 + 0.4); G.quad(q < 0 ? [x, -0.02, 2.2] : [x, -0.02, 0], q < 0 ? [x, -0.02, 0] : [x, -0.02, 2.2], q < 0 ? [x, D.h + 0.4, 0] : [x, D.h + 0.4, 2.2], q < 0 ? [x, D.h + 0.4, 2.2] : [x, D.h + 0.4, 0], [-q, 0, 0], m('concrete', '#c9c4b8'), [[0, 0], [2.2, 0], [2.2, D.h], [0, D.h]], 0.9); }
     G.quad([-D.w / 2 - 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 0], [D.w / 2 + 0.4, D.h + 0.35, 2.2], [-D.w / 2 - 0.4, D.h + 0.35, 2.2], [0, -1, 0], m('flat', '#e9e6de'), [[0, 0], [D.w, 0], [D.w, 2], [0, 2]], 0.9); G.at(0, 0, 0, 0);
   }
   for (const q of S.stairs) { stairs(q, S, G, col); }
@@ -129,9 +129,10 @@ export async function buildStorey(B, S, signs, pause) {
     if (pause) await pause();
   }
   G.at(0, 0, 0, 0);
-  const light = bakeStorey(S);
+  const light = (S.light = await bakeStorey(S, pause)); // S.light — (63) מבנה יכול לעמעם אזור בזמן ריצה (כיבוי שורות בארכיון)
   if (pause) await pause();
-  return { main: G.build(), light, glass, col, K };
+  const main = G.build(); if (pause) await pause();
+  return { main, light, glass, col, K };
 }
 
 function shell(R, S, G, glass, col) {
@@ -201,8 +202,8 @@ function windowPane(G, R, sd, ox, oz, c, h) {
   for (const s of [-1, 1]) G.box(s * (w / 2 - 0.035), y, -0.02, 0.07, H, 0.16, f, { noTop: true, ao: 1 });
   G.box(0, y + H - 0.07, -0.02, w, 0.07, 0.16, f, { bottom: true, ao: 1 });
   G.box(0, y - 0.03, -0.1, w + 0.16, 0.05, 0.26, SILL, { bottom: true, ao: 1 });
-  const n = Math.max(0, Math.round(w / 1.3) - 1); for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
-  if (H > 1.9) G.box(0, y + H * 0.36, 0.02, w, 0.05, 0.06, f, { ao: 1 });
+  // כנפיים אנכיות בלבד, אף פעם לא פס אנכי יחיד ובלי פס רוחב: יחד הם נראים כמו צלב (בקשת הבעלים)
+  let n = Math.max(0, Math.round(w / 1.3) - 1); if (n === 1) n = 2; for (let i = 1; i <= n; i++) G.box(-w / 2 + (w * i) / (n + 1), y, 0.02, 0.05, H, 0.06, f, { noTop: true, ao: 1 });
   if (c.blinds) { const bl = m('slats', '#e3ddd0'); G.box(0, y + H - 0.55, -0.02, w - 0.14, 0.5, 0.03, bl, { bottom: true, ao: 1 }); }
   G.at(0, 0, 0, 0); void h;
 }

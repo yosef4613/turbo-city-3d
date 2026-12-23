@@ -242,7 +242,11 @@ try {
         T.step(5);
         M.start(id, { force: true });
         let talk = false;
-        for (let i = 0; i < 60 && !talk; i++) { T.step(10); talk = !!(N.conversing && N.conversing()); }
+        for (let i = 0; i < 60 && !talk; i++) {
+          const a = M.active(); // ניגשים אל הדמות, כמו שחקן
+          if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); }
+          T.step(10); talk = !!(N.conversing && N.conversing());
+        }
         const locked = !P.controlEnabled();
         if (end === 'complete') M.complete(); else M.fail('fail');
         T.step(12);

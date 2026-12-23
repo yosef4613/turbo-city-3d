@@ -44,6 +44,11 @@ export function createPlaces(U, env) {
     S.bizT -= EVERY;
     return S.biz;
   }
+  let doorBiz = null; // מזהי העסקים שיש להם דלת הליכה
+  function walkIn(id) {
+    if (!doorBiz) { const I = safe('city', 'inside'), L = I && I.doors ? I.doors() : []; if (!L.length) return false; doorBiz = new Set(L.map((d) => d.biz).filter((x) => x != null)); }
+    return doorBiz.has(id);
+  }
   function bizPlace(p) {
     let best = null, bd = BIZ_R * BIZ_R;
     for (const b of bizList()) {
@@ -52,6 +57,8 @@ export function createPlaces(U, env) {
     }
     if (!best) return null;
     const b = best;
+    // ברגל, ולעסק יש דלת שנכנסים בה בהליכה (city/inside): בלי הנחיית F ברחוב — "לקנות או לנהל את העסק" נמצא אצל המוכר בפנים
+    if (safe('player', 'mode') === 'foot' && walkIn(b.id)) return null;
     return {
       id: 'biz:' + b.id, name: b.name, sub: b.owned ? 'העסק שלך' : b.available ? 'למכירה' : 'עסק', x: b.x, z: b.z, r: BIZ_R,
       open: () => { env.phone.open('business'); env.phone.openApp('bizinfo', { id: b.id, title: b.name }); return true; },

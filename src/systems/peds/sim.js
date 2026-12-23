@@ -8,19 +8,21 @@
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
 import * as THREE from 'three';
 import { buildPedGraph, sampleLane, COMMERCIAL } from './graph.js';
-import { makePedMeshes, F } from './mesh.js';
+import { makePedMeshes, F, STYLE, PED_ATTRS } from './mesh.js';
 // r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
-const INST_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iAnim'];
+const INST_ATTRS = PED_ATTRS;
 const byD = (a, b) => a._d - b._d;
 function w4(at, i, a0, a1, a2, a3) { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; }
+
+function c4(at, i, v) { const arr = at.array, o = i * 4; arr[o] = v[0]; arr[o + 1] = v[1]; arr[o + 2] = v[2]; arr[o + 3] = v[3]; }
 
 const TAU = Math.PI * 2;
 const DENS = { downtown: 3.2, oldtown: 3.6, marina: 2.6, island: 1.5, suburbs: 1.0, sports: 0.9, hills: 0.5, port_airport: 0.6, rural: 0.25 };
 const CLS_W = { avenue: 1.25, street: 1.0, lane: 0.7 };
 const Q = {
-  low: { R: 150, max: 46, near: 14, nearD: 26, farD: 150 },
-  medium: { R: 190, max: 70, near: 20, nearD: 34, farD: 190 },
-  high: { R: 230, max: 96, near: 28, nearD: 42, farD: 230 },
+  low: { R: 150, max: 46, near: 9, nearD: 26, farD: 150 },
+  medium: { R: 190, max: 70, near: 14, nearD: 34, farD: 190 },
+  high: { R: 230, max: 96, near: 24, nearD: 42, farD: 230 },
 };
 const HOURS = [[5.5, 2], [7, 18], [9.5, 44], [17, 40], [20, 48], [22.5, 24], [24, 8]];
 export function hourFactor(tod) {
@@ -33,43 +35,128 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>>
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map((v) => v * v * 0.9 + v * 0.1); };
 
-const SKIN = ['#e6c0a0', '#e0b494', '#d8a988', '#cf9f80', '#c99673', '#b98462', '#a8714f', '#8d5a3c'];
-const SHIRT_M = ['#f1f0eb', '#f1f0eb', '#ffffff', '#a9c6e0', '#6fa3d0', '#22324a', '#8c9198', '#d8c7a6', '#6b7350', '#7a2e2e', '#2e6b4f', '#1f5fd1', '#2b2f33'];
-const SHIRT_K = ['#f2c230', '#c0392b', '#1f5fd1', '#2e8b57', '#e67e22', '#7b3fb3', '#f4f4f0', '#6fa3d0', '#e7c75a'];
-const PANTS = ['#1d1f24', '#1d1f24', '#2f3540', '#2a3550', '#3c5a86', '#8a7d5c', '#5a5f66', '#4b3b2f'];
-const JACKET = ['#15171b', '#1d2430', '#2b2f36', '#3a3226', '#23262b'];
-const ACC = ['#1f4e79', '#b03a2e', '#2e7d4f', '#3b3b46', '#c9a227', '#6c3483', '#2b2f33', '#8a5a35'];
-const KIPPAH = ['#14161a', '#14161a', '#1f2a44', '#f4f4f0', '#3b3b46'];
+const SKIN = ['#ebc7aa', '#e8c0a0', '#e3b796', '#ddac8a', '#e8c0a0', '#ebc7aa', '#e8c0a0', '#e3b796', '#ddac8a', '#d5a07d', '#ca9270', '#b98060', '#a06a4b', '#855640'];
+// חולצות: הלבנה והתכלת שכיחות; השאר — צבעים רגועים של בגדים אמיתיים
+const WHITE = ['#f6f5f0', '#f1f0ea', '#e9edf2'];
+const SHIRT_M = ['#a9c4de', '#c9d9e8', '#7f9fc0', '#8c9a86', '#5b6b7e', '#dfe3da', '#8c3b3b', '#3f5a4c', '#2f3b52', '#9aa0a6', '#6d5a72', '#c7b26a'];
+const SHIRT_K = ['#d8a531', '#b5473c', '#2f66b0', '#3d8a63', '#cf7a35', '#5aa0c8', '#e9e6dc', '#6b4f8f', '#86b04a', '#27405f'];
+const PANTS_D = ['#1c1d22', '#202228', '#282b33', '#202839'];                                   // כהים (עם חליפה / חולצה לבנה)
+const PANTS_C = ['#2c3a54', '#3f5674', '#56708f', '#8a7a5c', '#a3936f', '#4c5148', '#5d5f64', '#4a3a30', '#2a2d33'];
+const SUIT = ['#191a1f', '#1c1d23', '#1c2028', '#202940', '#2a2c31', '#3b3f46', '#3a3029'];
+const KNIT = ['#26324a', '#5a2a30', '#3c4a3a', '#6a5a48', '#4a4d54', '#7c6a4e', '#1f3b44', '#2a2a30', '#8a5a3a'];
+const SPORT = ['#1f2a3d', '#2b2d33', '#3c5a48', '#7a2f2c', '#2d5c8a', '#4b4f57'];
+const HIVIS = ['#e8d21c', '#f07a1a'];
+const ACC = ['#1f4e79', '#8f3a30', '#2e6b4a', '#34343e', '#b08a2c', '#5a3a70', '#23262b', '#7a5030'];
+const KIPPAH = ['#101114', '#101114', '#101114', '#1c2740', '#ece9e0', '#3a2f28', '#27453a'];
+const BLACK_K = ['#0f1013', '#121317'];
 
-// מראה: גבר / בחור / ילד / מבוגר — גובה, מהירות, צבעים, אביזרים
-function makeLook(seed, commercial) {
+// מראה: גבר / בחור / ילד / מבוגר — טיפוס לבוש, גוף (רוחב, כרס, ראש, כפיפות, רגליים), צבעים ואביזרים.
+// kindIn — לבדיקות: סוג קבוע. הכול נשמר ב-L.at (מערכים מוכנים למופע) — הסימולציה והגלריה כותבות משם.
+export function makeLook(seed, commercial, kindIn) {
   const r = rng(seed * 2654435761);
+  for (let i = 0; i < 3; i++) r();
   const u = r();
-  const kind = u < 0.58 ? 'man' : u < 0.75 ? 'teen' : u < 0.91 ? 'kid' : 'old';
-  const L = { kind, flags: 0 };
-  if (kind === 'man') { L.h = 1.68 + r() * 0.2; L.v = 1.25 + r() * 0.3; }
-  else if (kind === 'teen') { L.h = 1.55 + r() * 0.2; L.v = 1.35 + r() * 0.3; }
-  else if (kind === 'kid') { L.h = 1.12 + r() * 0.3; L.v = 1.2 + r() * 0.3; }
-  else { L.h = 1.62 + r() * 0.16; L.v = 0.85 + r() * 0.25; }
-  L.skin = hex(pick(r, SKIN));
-  L.hair = kind === 'old' ? 0.65 + r() * 0.25 : kind === 'man' && r() < 0.15 ? 0.35 + r() * 0.3 : r() * 0.12;
-  L.shirt = hex(pick(r, kind === 'kid' || (kind === 'teen' && r() < 0.5) ? SHIRT_K : SHIRT_M));
-  L.pants = hex(pick(r, PANTS));
-  L.acc = hex(pick(r, ACC));
+  const kind = kindIn || (u < 0.58 ? 'man' : u < 0.75 ? 'teen' : u < 0.91 ? 'kid' : 'old');
+  const L = { kind, flags: 0, style: 0, pat: 0, broad: 1, belly: 0, head: 1, stoop: 0, leg: 1 };
+  // (הרוחב — broad, במורף בשיידר ולא בקנה המידה)
+  if (kind === 'man') { L.h = 1.66 + r() * 0.22; L.v = 1.25 + r() * 0.3; }
+  else if (kind === 'teen') { L.h = 1.54 + r() * 0.22; L.v = 1.35 + r() * 0.3; }
+  else if (kind === 'kid') { L.h = 1.08 + r() * 0.34; L.v = 1.2 + r() * 0.3; }
+  else { L.h = 1.60 + r() * 0.16; L.v = 0.85 + r() * 0.25; }
   const adult = kind === 'man' || kind === 'old';
-  if (adult && r() < 0.32) { L.flags |= F.JACKET; L.acc = hex(pick(r, JACKET)); }
-  const hatP = adult ? ((L.flags & F.JACKET) ? 0.45 : 0.12) : 0.03;
-  if (r() < hatP) L.flags |= F.HAT;
-  else if (!adult && r() < 0.25) { L.flags |= F.CAP; L.acc = hex(pick(r, ACC)); }
-  else if (r() < (kind === 'kid' ? 0.55 : 0.45)) { L.flags |= F.KIPPAH; if (!(L.flags & F.JACKET)) L.acc = hex(pick(r, KIPPAH)); }
-  if ((adult && r() < (kind === 'old' ? 0.6 : 0.35)) || (kind === 'teen' && r() < 0.08)) L.flags |= F.BEARD;
-  if (!adult && r() < 0.35) L.flags |= F.PACK;
-  else if (adult && r() < 0.1) L.flags |= F.PACK;
-  if (adult && r() < 0.16) L.flags |= F.BAG;
-  if (adult && commercial && r() < 0.06) { L.flags |= F.CART; L.flags &= ~F.BAG; L.v *= 0.85; }
+  // גוף
+  if (kind === 'man') { const b = r(); if (b < 0.28) L.broad = 0.88 + r() * 0.06; else if (b < 0.68) L.broad = 0.96 + r() * 0.08; else { L.broad = 1.05 + r() * 0.10; if (r() < 0.6) L.belly = 0.03 + r() * 0.055; } L.head = 0.97 + r() * 0.06; L.leg = 0.96 + r() * 0.07; }
+  else if (kind === 'teen') { L.broad = 0.82 + r() * 0.14; L.head = 1.02 + r() * 0.05; L.leg = 0.97 + r() * 0.07; }
+  else if (kind === 'kid') { const t = (L.h - 1.08) / 0.34; L.broad = 1.02 - t * 0.12 + r() * 0.06; L.head = 1.42 - t * 0.2; L.leg = 0.82 + t * 0.08; }
+  else { L.broad = 0.92 + r() * 0.2; if (r() < 0.45) L.belly = 0.03 + r() * 0.05; L.head = 1.0; L.leg = 0.95; L.stoop = 0.06 + r() * 0.24; }
+  // עור ושיער
+  L.skin = hex(pick(r, SKIN)); L.skin[1] *= 0.93; L.skin[2] *= 0.80; // גוון חם (שלא ייראו חיוורים בשמש)
+  { const q = r(); L.hair = kind === 'old' ? 0.55 + r() * 0.42 : kind === 'man' && q < 0.18 ? 0.22 + r() * 0.35 : q < 0.55 ? r() * 0.05 : q < 0.9 ? 1 + r() * 0.35 : 1.6 + r() * 0.4; }
+  if ((kind === 'old' && r() < 0.4) || (kind === 'man' && r() < 0.12)) L.style |= 4; // קרחת
+  L.shirt = hex(pick(r, WHITE)); L.pants = hex(pick(r, PANTS_D)); L.coat = hex(pick(r, SUIT)); L.acc = hex(pick(r, ACC));
+  const casual = () => {
+    L.pants = hex(pick(r, PANTS_C)); L.shirt = hex(pick(r, r() < 0.25 ? WHITE : SHIRT_M));
+    const q = r(); L.pat = q < 0.5 ? 0 : q < 0.7 ? 1 : 2; L.coat = L.pat === 1 ? hex(pick(r, SHIRT_M)) : hex(pick(r, r() < 0.5 ? WHITE : KNIT));
+    if (r() < 0.5) L.flags |= F.TUCK;
+  };
+  let hat = 0; // הסתברות למגבעת; השאר — כיפה/קסקט/מצחייה לפי הטיפוס
+  let kip = 0.6, frum = false;
+  const t = r();
+  if (adult) {
+    const old = kind === 'old';
+    if (t < 0.22) { L.flags |= F.JACKET; hat = 0.72; frum = true; if (r() < 0.45) L.style |= STYLE.TIE; }                       // חליפה
+    else if (t < (old ? 0.40 : 0.33)) { L.flags |= F.COAT; hat = 0.85; frum = true; L.coat = hex(pick(r, SUIT.slice(0, 4))); }  // פראק / מעיל ארוך
+    else if (t < (old ? 0.48 : 0.50)) { L.flags |= F.TUCK; hat = 0.12; frum = true; kip = 1; }                                  // חולצה לבנה ומכנסיים שחורים
+    else if (t < (old ? 0.78 : 0.62)) { const v = r() < 0.5; if (v) { frum = r() < 0.5; } else casual(); L.flags &= ~F.TUCK; L.pat = 0; L.flags |= v ? F.VEST : F.SWEATER; L.coat = hex(pick(r, KNIT)); }
+    else if (t < (old ? 0.80 : 0.72)) { casual(); L.pat = 0; L.flags &= ~F.TUCK; L.flags |= F.SWEATER; L.style |= r() < 0.5 ? STYLE.SPORT : STYLE.TIE; L.coat = hex(pick(r, SPORT)); kip = 0.35; }
+    else if (t < (old ? 0.80 : 0.78)) { casual(); L.pat = 0; L.flags &= ~F.TUCK; L.flags |= F.VEST; L.style |= STYLE.HIVIS; L.coat = hex(pick(r, HIVIS)); kip = 0.2; }
+    else casual();
+    if (L.flags & (F.JACKET | F.COAT) && r() < 0.14) { L.pants = hex(pick(r, PANTS_C)); L.coat = hex(pick(r, SUIT.slice(3))); hat = 0.05; L.style &= ~3; }
+  } else if (kind === 'teen') {
+    if (t < 0.36) { L.flags |= F.TUCK; frum = true; kip = 1; hat = 0.2; }
+    else if (t < 0.5) { L.flags |= F.JACKET; frum = true; kip = 1; hat = 0.55; }
+    else if (t < 0.74) { casual(); L.pat = 0; L.flags &= ~F.TUCK; L.flags |= F.SWEATER; L.style |= r() < 0.6 ? STYLE.SPORT : STYLE.TIE; L.coat = hex(pick(r, r() < 0.5 ? SPORT : SHIRT_K)); }
+    else { casual(); L.flags &= ~F.TUCK; }
+  } else {
+    kip = 0.8;
+    if (t < 0.25) { L.flags |= F.TUCK; frum = true; kip = 1; }
+    else if (t < 0.42) { L.flags |= F.VEST; frum = true; kip = 1; L.coat = hex(pick(r, KNIT)); }
+    else if (t < 0.6) { casual(); L.pat = 0; L.flags &= ~F.TUCK; L.flags |= F.SWEATER; L.style |= r() < 0.5 ? STYLE.SPORT : STYLE.TIE; L.coat = hex(pick(r, SHIRT_K)); }
+    else { casual(); L.flags &= ~F.TUCK; L.shirt = hex(pick(r, SHIRT_K)); L.pat = 3 + (r() < 0.4 ? 1 : 0); L.coat = hex(pick(r, r() < 0.5 ? WHITE : SHIRT_K)); if (r() < 0.3) L.pat = 0; }
+  }
+  // כיסוי ראש
+  const big = r() < (frum ? 0.75 : 0.25);
+  const hiv = (L.style & 3) === STYLE.HIVIS && (L.flags & F.VEST);
+  if (r() < hat) L.flags |= F.HAT;
+  else if (hiv && r() < 0.6) { L.flags |= F.CAP; L.acc = hex(pick(r, ACC)); }
+  else if (kind === 'old' && r() < 0.3) { L.flags |= F.FLATCAP; L.acc = hex(pick(r, KNIT)); }
+  else if (r() < kip) { L.flags |= F.KIPPAH; L.acc = hex(pick(r, frum ? BLACK_K : KIPPAH)); if (big) L.flags |= F.LONG; }
+  else { const q = r(); if (q < 0.45) { L.flags |= F.CAP; } else if (q < 0.62) L.flags |= F.BEANIE; else if (q < 0.7 && adult) { L.flags |= F.FLATCAP; L.acc = hex(pick(r, KNIT)); } }
+  if (kind === 'kid') L.flags &= ~F.LONG;
+  if (L.flags & HEADS) L.style &= 3; // קרחת — רק בלי כיסוי ראש
+  // זקן, פאות, משקפיים, ציצית
+  const covered = L.flags & (F.HAT | F.KIPPAH);
+  if ((adult && r() < (kind === 'old' ? 0.7 : frum ? 0.72 : 0.36)) || (kind === 'teen' && r() < 0.1)) {
+    L.flags |= F.BEARD;
+    if (!(L.flags & F.KIPPAH)) { if (adult && r() < (frum || kind === 'old' ? 0.55 : 0.2)) L.flags |= F.LONG; }
+  }
+  if (frum && covered && r() < (kind === 'kid' ? 0.55 : 0.3)) L.flags |= F.PEOT;
+  if (r() < (kind === 'old' ? 0.6 : kind === 'kid' ? 0.12 : 0.3)) L.flags |= F.GLASSES;
+  if (covered && !(L.flags & F.COAT) && r() < (frum ? 0.5 : 0.18)) L.flags |= F.TZITZIT;
+  // חפצים: ביד שמאל (מקל / טלפון / ספר), ביד ימין (תיק / שקית), על הגב (תרמיל)
+  const hv = r();
+  if (kind === 'old' && hv < 0.42) L.flags |= F.CANE;
+  else if (kind !== 'kid' && hv < 0.15) L.flags |= F.PHONE;
+  else if (frum && kind !== 'kid' && hv < 0.33) L.flags |= F.BOOK;
+  if (!adult && r() < 0.4) L.flags |= F.PACK;
+  else if (kind === 'man' && !(L.flags & (F.COAT | F.JACKET)) && r() < 0.14) L.flags |= F.PACK;
+  if (adult && !hiv && r() < 0.26) L.flags |= r() < (commercial ? 0.7 : 0.4) ? F.SHOPBAG : F.BAG;
+  if (adult && commercial && r() < 0.06) { L.flags |= F.CART; L.flags &= ~(F.BAG | F.SHOPBAG | F.PHONE | F.BOOK | F.CANE); L.v *= 0.85; }
+  if (L.flags & F.CANE) L.v *= 0.85;
   L.umb = r() < 0.75; // בגשם — מטרייה (3 מכל 4)
   L.k = 0.25 + r() * 0.35; // ההיסט מהאמצע לכיוון "ימין" (שמירת ימין)
+  // גובה האגן ביחידות הדמות (לישיבה על ספסל): אותו חישוב כמו comp בשיידר
+  L.hip = (0.9 * 1.765) / (0.815 * L.leg + 0.085 + 0.6 + 0.265 * L.head);
+  L.at = {
+    iShirt: [...L.shirt, L.pat], iPants: [...L.pants, L.leg], iSkin: [...L.skin, L.hair], iAcc: [...L.acc, L.flags],
+    iCoat: [...L.coat, L.style], iBody: [L.broad, L.belly, L.head, L.stoop],
+  };
   return L;
+}
+const LOOK_ATTRS = ['iShirt', 'iPants', 'iSkin', 'iAcc', 'iCoat', 'iBody'];
+// מקור אמת אחד לתכונות המופע (הגלריה כותבת דרכו; הסימולציה מעתיקה מאותם מערכים, בלי הקצאות)
+export function pedAttrs(L, w) { L.at.iAcc[3] = L.flags; for (let i = 0; i < LOOK_ATTRS.length; i++) w(LOOK_ATTRS[i], L.at[LOOK_ATTRS[i]]); }
+// כמה שני מראות דומים (0 = שונים לגמרי): כיסוי ראש, סוג הבגד, צבע הגו, הסוג
+const HEADS = F.HAT | F.CAP | F.KIPPAH | F.BEANIE | F.FLATCAP, TOPS = F.JACKET | F.COAT | F.SWEATER | F.VEST | F.TUCK;
+function alike(a, b) {
+  let s = 0;
+  if ((a.flags & HEADS) === (b.flags & HEADS)) s += 1;
+  if ((a.flags & TOPS) === (b.flags & TOPS)) s += 1.5;
+  if (a.kind === b.kind) s += 0.5;
+  if ((a.flags & F.BEARD) === (b.flags & F.BEARD)) s += 0.5;
+  const A = a.flags & TOPS & ~F.TUCK ? a.coat : a.shirt, B = b.flags & TOPS & ~F.TUCK ? b.coat : b.shirt;
+  if (Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]) < 0.22) s += 1.5;
+  return s;
 }
 
 const ST = { WALK: 0, LINK: 1, WAIT: 2, SIT: 3, STOP: 4, IDLE: 5, DODGE: 6, FALL: 7, LOOK: 8, INSIDE: 9, PLAZA: 10 };
@@ -201,6 +288,18 @@ export function createPedSim(ctx) {
     return Math.min(q.max, Math.round((candW / 100) * hourFactor(tod) * density));
   }
 
+  // מראה חדש שלא דומה לשכנים (עד 16 מ'): עד 5 ניסיונות, רק ברגע היצירה
+  function pickLook(seed, commercial, x, z) {
+    let best = null, bestS = Infinity;
+    for (let k = 0; k < 5; k++) {
+      const L = makeLook(seed + k * 15485863, commercial);
+      let s = 0;
+      for (const a of agents) { const d2 = (a.x - x) ** 2 + (a.z - z) ** 2; if (d2 < 256) s = Math.max(s, alike(L, a.look) * (d2 < 64 ? 1 : 0.8)); }
+      if (s < bestS) { best = L; bestS = s; }
+      if (s < 2.6) break;
+    }
+    return best;
+  }
   function newAgent(look, x, y, z) {
     const a = { id: nextId++, look, x, y, z, yaw: 0, st: ST.WALK, lane: null, s: 0, dir: 1, off: 0, v: look.v, vCur: look.v, ph: Math.random() * TAU, amp: 0,
       pose: 0, pitch: 0, headYaw: 0, path: null, pi: 0, pt: 0, link: null, t: 0, tEnd: 0, bench: null, after: 0, lookAt: null, wait: 0, blockT: 0, hop: 0, cooldown: 0,
@@ -229,7 +328,7 @@ export function createPedSim(ctx) {
       // לא מול העיניים (חוץ מהמילוי הראשון): רחוק מ-60 מ' מהמצלמה או מחוץ לתמונה
       if (!initial && ci && Math.hypot(p.x - ci.x, p.z - ci.z) < 70 && inView(ci, p.x, p.z, 0.15)) continue;
       if (nearAvoid(p.x, p.z, 6)) continue;
-      const look = makeLook(nextId * 7919 + Math.floor(simT * 13), !!COMMERCIAL[l.dist]);
+      const look = pickLook(nextId * 7919 + Math.floor(simT * 13), !!COMMERCIAL[l.dist], p.x, p.z);
       const a = newAgent(look, p.x, p.y, p.z);
       placeOnLane(a, l, s, Math.random() < 0.5 ? 1 : -1);
       // יוצא מחנות (באזור מסחרי, ליד דלת)
@@ -260,7 +359,7 @@ export function createPedSim(ctx) {
       const k = st.n;
       const s = Math.max(1, Math.min(l.len - 1, st.s + (k % 2 ? 1 : -1) * (0.8 + k * 0.7)));
       const p = sampleLane(l, s, _ls);
-      const look = makeLook(nextId * 104729 + 17, false);
+      const look = pickLook(nextId * 104729 + 17, false, p.x, p.z);
       if (look.flags & F.CART) look.flags &= ~F.CART;
       const a = newAgent(look, p.x, p.y, p.z);
       a.lane = l; a.s = s; a.dir = 1; a.st = ST.STOP; a.stop = st; st.n++;
@@ -312,7 +411,7 @@ export function createPedSim(ctx) {
       const q = plazaPoint(P);
       if (!q) continue;
       if (!initial && ci && Math.hypot(q[0] - ci.x, q[1] - ci.z) < 70 && inView(ci, q[0], q[1], 0.15)) continue;
-      const look = makeLook(nextId * 6151 + 3, true);
+      const look = pickLook(nextId * 6151 + 3, true, q[0], q[1]);
       const a = newAgent(look, q[0], plazaY(q[0], q[1]), q[1]);
       a.st = ST.PLAZA; a.plaza = P; P.n++;
       a.yaw = Math.random() * TAU;
@@ -405,6 +504,19 @@ export function createPedSim(ctx) {
   }
 
   // ---------- הצעד ----------
+  // מקום פנוי לסצנה: מי שבפנים יורד, ומי שבא מבחוץ מסתובב בשפה. בלי קריאה חוזרת הוא נגמר לבד
+  let clearX = 0, clearZ = 0, clearR = 0, clearT = 0;
+  function keepOut(dt) {
+    clearT -= dt;
+    for (let i = agents.length - 1; i >= 0; i--) {
+      const a = agents[i], d = Math.hypot(a.x - clearX, a.z - clearZ);
+      if (d >= clearR) continue;
+      if (a.st === ST.WALK && a.lane && d > clearR - 1.2) {
+        const p = sampleLane(a.lane, a.s, _ls);
+        if ((p.tx * (clearX - a.x) + p.tz * (clearZ - a.z)) * a.dir > 0) { a.dir = -a.dir; a.off = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); stat.uturns++; }
+      } else removeAgent(i);
+    }
+  }
   function stepAgent(a, dt) {
     a.cooldown = Math.max(0, a.cooldown - dt);
     switch (a.st) {
@@ -754,6 +866,7 @@ export function createPedSim(ctx) {
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) separate();
+    if (clearT > 0) keepOut(dt);
     for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
@@ -771,7 +884,8 @@ export function createPedSim(ctx) {
     if (ci && enabled && !inside) {
       const R = api('render');
       const night = R && R.isNight && R.isNight() ? 1 : 0;
-      meshes.material.userData.glow.value = night ? 0.16 : 0;
+      meshes.material.userData.glow.value = night ? 0.16 : 0.07; // ביום — מעט מילוי, שהפנים לא ייבלעו בצל הבניינים
+      meshes.material.userData.time.value = simT % 1000;
       // הקרובים ביותר — ברמת הפירוט הגבוהה (עד q.near), השאר ברחוקה
       vis.length = 0;
       for (const a of agents) {
@@ -802,7 +916,7 @@ export function createPedSim(ctx) {
     const L = a.look;
     const sc = L.h / 1.75;
     let x = a.x, y = a.y + (a.hop || 0), z = a.z, yaw = a.yaw, pitch = a.pitch || 0;
-    if (a.st === ST.SIT && a.seat) { x = a.seat[0]; z = a.seat[1]; yaw = a.seat[3]; y = a.seat[2] + 0.47 - 0.9 * sc; }
+    if (a.st === ST.SIT && a.seat) { x = a.seat[0]; z = a.seat[1]; yaw = a.seat[3]; y = a.seat[2] + 0.47 - L.hip * sc; }
     if (a.st === ST.FALL) y += 0.12 * Math.min(1, -pitch / 1.2);
     _e.set(pitch, yaw, 0, 'YXZ');
     _q.setFromEuler(_e);
@@ -810,9 +924,8 @@ export function createPedSim(ctx) {
     _m.compose(_p, _q, _s);
     _m.toArray(M.instanceMatrix.array, k * 16);
     const g = M.geometry.attributes;
-    w4(g.iShirt, k, L.shirt[0], L.shirt[1], L.shirt[2], 0);
-    w4(g.iPants, k, L.pants[0], L.pants[1], L.pants[2], 0);
-    w4(g.iSkin, k, L.skin[0], L.skin[1], L.skin[2], L.hair);
+    const at = L.at;
+    c4(g.iShirt, k, at.iShirt); c4(g.iPants, k, at.iPants); c4(g.iSkin, k, at.iSkin); c4(g.iCoat, k, at.iCoat); c4(g.iBody, k, at.iBody);
     let fl = L.flags;
     if (rain && L.umb && !(fl & F.CART)) fl |= F.UMB;
     w4(g.iAcc, k, L.acc[0], L.acc[1], L.acc[2], fl);
@@ -849,6 +962,8 @@ export function createPedSim(ctx) {
       }
       return out;
     },
+    // סצנה: בלי עוברי אורח בעיגול הזה בשניות הקרובות (הסצנה קוראת שוב ושוב)
+    keepClear(x, z, r = 7, sec = 1) { clearX = x; clearZ = z; clearR = r; clearT = sec; },
     // בדיקות: הולך רגל שעומד במקום (x, z) — הקרוב לשם עובר לשם (הולך על הנתיב הקרוב)
     place(x, z) {
       const hit = graph && graph.nearestLane(x, z, 30);
@@ -862,6 +977,8 @@ export function createPedSim(ctx) {
     },
     // on=false: בלי סינון לפי חרוט הראייה; at={x,z} — נקודת הייחוס לרמות הפירוט (המצלמה המוחלפת של הבדיקה)
     setCull(on, at) { noCull = !on; viewAt = at && Number.isFinite(at.x) ? { x: at.x, z: at.z } : null; return !noCull; },
+    // גובה פני המדרכה בנקודה (null — לא על מדרכה): לציור של יוסף ודמויות הסיפור (player/surface.js)
+    walkY(x, z) { const h = graph && graph.nearestLane(x, z, 4); return h && h.d <= h.l.w * 0.5 + 0.1 ? sampleLane(h.l, h.s).y : null; },
     graphStats: () => (graph ? { ...graph.stats } : null),
     crossings: (x, z, r = 200) => (graph ? graph.crossings.filter((X) => (X.x - x) ** 2 + (X.z - z) ** 2 < r * r).map((X) => ({ id: X.id, x: X.x, z: X.z, sig: X.sig, light: X.last, cA: X.cA, cB: X.cB, nid: X.nid, heading: X.heading })) : []),
   };

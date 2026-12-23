@@ -3,7 +3,7 @@
 //  1) ההגעה: סירנה, פצוע (גבר / בחור / ילד / זקן — לעולם לא אישה או בת) ששוכב ליד הכביש, שני חובשים מוכנים.
 //  2) הטעינה: עוצרים — אלונקה, חובשים, הפצוע עולה עליה ונכנס לאמבולנס; זזים באמצע — מתחילים מחדש.
 //  3) הנסיעה: זמן קצוב ומצב הפצוע; נסיעה עדינה כמעט לא פוגעת, בלימת חירום מורידה.
-//  4) ביעד: כניסת המיון (שלט), האלונקה נכנסת, הפצוע נמסר; המשמרת (4 קריאות) מסתיימת ומשולמת.
+//  4) ביעד: כניסת המיון (שלט), האלונקה נכנסת, הפצוע נמסר; המשמרת (3 קריאות) מסתיימת ומשולמת.
 //  5) כישלון: הזמן נגמר בדרך; שחקן הבדיקה (tests/missions/solver.js) פותר משמרת שלמה בלי כפייה.
 // צילומים (deviceScaleFactor 2) ל-TC3D_SHOTS (ברירת מחדל: <tmp>/tc3d_shots/jobs): amb_load, amb_hospital, amb_patient.
 import os from 'node:os';
@@ -71,11 +71,11 @@ try {
     ok('זזים באמצע הטעינה — מתחילים מחדש', ra.afterAbort === 'reset' || ra.afterAbort === 'start', ra.afterAbort);
     const rl = await page.evaluate((s) => window.__jobs.ambLoad({ shotAt: s ? 6 : 0 }), shots);
     if (rl.paused) { await shot('load', 'amb_load'); await page.evaluate(() => window.__jobs.ambFinishLoad()); }
-    const rl2 = await page.evaluate(() => ({ phase: window.__jobs.phase(), obj: window.__jobs.objective(), siren: !!window.__TC3D.api('vehicles').telemetry(window.__TC3D.api('player').vehicle()).siren }));
+    const rl2 = await page.evaluate(() => (window.__TC3D.step(3), { phase: window.__jobs.phase(), obj: window.__jobs.objective(), left: (window.__TC3D.api('missions').active() || {}).timeLeft, siren: !!window.__TC3D.api('vehicles').telemetry(window.__TC3D.api('player').vehicle()).siren }));
     ok('בזירה הסירנה כבויה', rl.sirenAtScene === false);
     ok('אלונקה וחובשים יוצאים', rl.seen.stretcher && rl.seen.medicsWalk, JSON.stringify(rl.seen));
     ok('הפצוע עולה על האלונקה', rl.seen.onStretcher);
-    ok('אחרי הטעינה — "בדרך למיון" עם זמן ומצב, וסירנה', rl2.phase === 'transport' && /בדרך למיון · \d+:\d\d · מצב הפצוע 100%/.test(rl2.obj) && rl2.siren, rl2.obj);
+    ok('אחרי הטעינה — "בדרך למיון" עם זמן ומצב, וסירנה', rl2.phase === 'transport' && /בדרך למיון · מצב הפצוע 100%/.test(rl2.obj) && rl2.left > 0 /* הזמן — בתג של ההנחיה (timeLeft) */ && rl2.siren, JSON.stringify(rl2));
 
     // 3) הנסיעה
     const rd = await page.evaluate(() => window.__jobs.ambDrive());
@@ -99,7 +99,7 @@ try {
       const ev = T.events(300).filter((e) => e.type === 'job:patient-delivered').map((e) => e.payload.call);
       return { ok: res.ok, forced: res.forced, why: res.why, pay: EC.money() - before, calls: ev };
     });
-    ok('המשמרת הושלמה (4 קריאות) ושולמה', rs.ok && !rs.forced.length && rs.pay > 0 && rs.calls.includes(4), `₪${rs.pay} · קריאות ${rs.calls.join(',')} ${rs.why || ''}`);
+    ok('המשמרת הושלמה (3 קריאות) ושולמה', rs.ok && !rs.forced.length && rs.pay > 0 && rs.calls.includes(3), `₪${rs.pay} · קריאות ${rs.calls.join(',')} ${rs.why || ''}`);
     ok('בלי שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }

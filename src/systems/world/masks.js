@@ -1,5 +1,5 @@
 // מסכות השטח — רסטר של world.json לרשתות (Uint8), בלי three:
-//   A (2048², ‏~2 מ'): חול · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
+//   A (2048², ‏~2 מ'): חול (מחוץ למלבן החול — צל העצים) · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
 //   B (512², ‏~8 מ'): יובש (לפי הרובע) · שדות · בלאי עירוני · שולי כביש (מטושטש)
 //   C (256², ‏~16 מ'): קרבה לחוף · קרבה לנהר · האי
 //   road/bld (2048²): טביעת הכבישים (בלי גשרים) והבניינים — לשקיעת השטח מתחת לכביש ולצמחייה (לא על כביש ולא בתוך בניין)
@@ -143,6 +143,14 @@ export function buildMasks(world) {
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
   for (let i = 0; i < A2; i++) { texA[i * 4] = sand[i]; texA[i * 4 + 1] = lawn[i]; texA[i * 4 + 2] = paved[i]; texA[i * 4 + 3] = asphalt[i]; }
+  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
+  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
+  const sandBox = [1e9, 1e9, -1e9, -1e9];
+  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
+    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
+    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
+  }
+  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
   // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
   const CH = (c) => ({ ch: c });
   const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
@@ -196,6 +204,53 @@ export function buildMasks(world) {
     }
     return false;
   };
+  // ריצוף בפועל (r4-gfx-nature): רשת ביטים של 1 מ' מכל המשטחים הקשיחים שהעיר ציירה ליד הקרקע — מדרכות, ריצוף בלוקים,
+  // רחבות, מדרגות ורחבות כניסה (city/index.js קורא addPaving על כל אריח לפני finishTiles). כלל אחד במקום רשימת מקומות.
+  let pave = null;
+  const PE = 0.45; // הרחבת המשולש (מ')
+  function addPaving(P, Q, count, low, skipKind, H) {
+    if (!pave) pave = new Uint8Array((MAP * MAP) >> 3);
+    const known = (x, z) => { // כבר חסום במסכות של 2 מ' (כביש/בניין) — חוסך את בדיקת הגובה
+      if (x < 0 || z < 0 || x >= MAP || z >= MAP) return true;
+      const k = Math.floor((z / MAP) * NA) * NA + Math.floor((x / MAP) * NA);
+      return road[k] !== 0 || (blk[k] & 1) !== 0;
+    };
+    for (let i = 0; i < count; i += 3) {
+      if (Q[i * 4] === skipKind || Q[i * 4] === 29) continue; // דשא, סימוני כביש (K.MARK)
+      const a = i * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[a + 3], by = P[a + 4], bz = P[a + 5], cx = P[a + 6], cy = P[a + 7], cz = P[a + 8];
+      const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az); // כפול שטח ההיטל האופקי
+      if (Math.abs(ny) < 0.05) continue;
+      const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (ny * ny < 0.4 * (nx * nx + ny * ny + nz * nz)) continue; // לא אופקי
+      const mx = (ax + bx + cx) / 3, mz = (az + bz + cz) / 3;
+      if (known(ax, az) && known(bx, bz) && known(cx, cz) && known(mx, mz)) continue;
+      if (low || Q[i * 4] === 20) { // הגובה (יקר) — רק איפה שהמשטח יכול להיות גבוה: אספלט של גשר, גג, מרפסת
+        const dy = (ay + by + cy) / 3 - H(mx, mz);
+        if (dy > (low ? 0.8 : 2) || dy < -1.5) continue;
+      }
+      // סריקה בשורות: לכל שורה — הקטע שבתוך שלושת חצאי המישור (מוזזים PE החוצה), בלי בדיקה לכל תא
+      const s = ny > 0 ? 1 : -1, x0 = Math.min(ax, bx, cx) - PE, x1 = Math.max(ax, bx, cx) + PE;
+      const j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - PE - 0.5)), j1 = Math.min(MAP - 1, Math.floor(Math.max(az, bz, cz) + PE - 0.5));
+      for (let j = j0; j <= j1; j++) {
+        const z = j + 0.5;
+        let lo = x0, hi = x1;
+        for (let k = 0; k < 3; k++) {
+          const px = k === 0 ? ax : k === 1 ? bx : cx, pz = k === 0 ? az : k === 1 ? bz : cz, qx = k === 0 ? bx : k === 1 ? cx : ax, qz = k === 0 ? bz : k === 1 ? cz : az;
+          const ex = (qx - px) * s, ez = (qz - pz) * s, l = Math.sqrt(ex * ex + ez * ez);
+          // ez·(x − px) − ex·(z − pz) ≥ −PE·l
+          const rhs = ex * (z - pz) - PE * l;
+          if (ez > 1e-6) lo = Math.max(lo, px + rhs / ez); else if (ez < -1e-6) hi = Math.min(hi, px + rhs / ez); else if (rhs > 0) hi = -1;
+        }
+        const i0 = Math.max(0, Math.ceil(lo - 0.5)), i1 = Math.min(MAP - 1, Math.floor(hi - 0.5));
+        for (let n = j * MAP + i0, e = j * MAP + i1; n <= e; n++) pave[n >> 3] |= 1 << (n & 7);
+      }
+    }
+  }
+  const paved1 = (x, z, r) => {
+    const i0 = Math.max(0, Math.floor(x - r)), i1 = Math.min(MAP - 1, Math.floor(x + r)), j0 = Math.max(0, Math.floor(z - r)), j1 = Math.min(MAP - 1, Math.floor(z + r));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const n = j * MAP + i; if (pave[n >> 3] & (1 << (n & 7))) return true; }
+    return false;
+  };
   const occTest = (k) => road[k] || blk[k] || texA[k * 4 + 2] > 128 || texA[k * 4 + 3] > 128;
   const keepTest = (k) => (blk[k] & 2) !== 0;
   // ביט 2 במצולע (addKeepOut) — אותה סריקה כמו rasterPolygon, לתוך מערך זמני קטן לפי התחום
@@ -227,14 +282,29 @@ export function buildMasks(world) {
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
       if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+      if (arr && arr.ch === 0 && !inSandBox(x, z)) return 0;
       if (arr && arr.ch !== undefined) return texA[(j * NA + i) * 4 + arr.ch] / 255;
       return arr[j * N + i] / 255;
     },
     // תפוס (כביש, בניין, ריצוף/אספלט, או שטח בלי צמחייה) ברדיוס קטן — לשיחים ולדשא
-    occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
+    // כולל הריצוף שצויר בפועל (addPaving)
+    occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest) || (pave !== null && paved1(x, z, Math.min(3, pad * 1.2))); },
+    addPaving,
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
     addBuilt(polys) { for (const p of polys || []) if (Array.isArray(p) && p.length >= 3) keepPoly(p, 1); }, // כמו בניין (r4-island): בלי שיחים ודשא, העצים של world.json נשארים
+    sandBox,
+    // צל העץ על הקרקע: כתם רך ברדיוס r (מ'), עוצמה k (0..1) — מצטבר בין עצים סמוכים. לפני ההעלאה הראשונה של texA
+    addTreeShade(x, z, r, k) {
+      const cs = MAP / NA, i0 = Math.max(0, Math.floor((x - r) / cs)), i1 = Math.min(NA - 1, Math.floor((x + r) / cs));
+      const j0 = Math.max(0, Math.floor((z - r) / cs)), j1 = Math.min(NA - 1, Math.floor((z + r) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const X = (i + 0.5) * cs, Z = (j + 0.5) * cs, d = Math.hypot(X - x, Z - z) / r;
+        if (d >= 1 || inSandBox(X, Z)) continue;
+        const o = (j * NA + i) * 4, v = k * (1 - d * d) * (1 - texA[o] / 255);
+        texA[o] = Math.min(255, texA[o] + v * 255);
+      }
+    },
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);

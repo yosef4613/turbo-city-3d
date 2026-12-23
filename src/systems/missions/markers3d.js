@@ -41,7 +41,7 @@ void main(){
 }`;
 
 // ניצוץ מעל דפי היומן (בקשת הבעלים: "ניצוץ מעל הדפים" — שיראו אותם מרחוק): נקודות (Points) — קריאת ציור אחת לכולם,
-// כוכב בן 4 קרניים שמנצנץ; הגודל במסך לא יורד מתחת ל-5 פיקסלים, כך שגם דף במרחק 600 מ' נראה כנקודת אור.
+// כוכב בן 6 קרניים שמנצנץ; הגודל במסך לא יורד מתחת ל-5 פיקסלים, כך שגם דף במרחק 600 מ' נראה כנקודת אור.
 const SPARK_MAX = 16;
 const SPARK_VERT = `
 attribute float aPh; uniform float uTime; uniform float uPx; varying float vTw;
@@ -56,8 +56,9 @@ varying float vTw;
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = length(q);
-  float rays = max(1.0 - smoothstep(0.0, 0.16, abs(q.x)) , 0.0) * (1.0 - smoothstep(0.2, 1.0, abs(q.y)))
-             + max(1.0 - smoothstep(0.0, 0.16, abs(q.y)) , 0.0) * (1.0 - smoothstep(0.2, 1.0, abs(q.x)));
+  // שש קרניים (לא ארבע — כוכב של ארבע נראה בלילה כמו צלב): המרחק מהציר הקרוב מבין ששת הכיוונים
+  float off = r * abs(sin(3.0 * (atan(q.y, q.x) - 1.5708))) / 3.0;
+  float rays = (1.0 - smoothstep(0.0, 0.1, off)) * (1.0 - smoothstep(0.2, 0.95, r));
   float core = pow(max(0.0, 1.0 - r * 1.6), 2.0);
   float halo = pow(max(0.0, 1.0 - r), 3.0) * 0.45;
   float a = clamp(rays * 0.85 + core + halo, 0.0, 1.0) * vTw;

@@ -29,11 +29,11 @@ const r = await page.evaluate(() => {
     if (M.available().filter((a) => a.id === n.id).length !== 1) out.dup++;
     const g = G.stage();
     // המוסך עבר (שלב 4): המשימה מובילה למקום החדש, לא לזה שנשמר בתחילת הריצה
-    if (n.id === 'g5' || n.id === 'g4') { const q = T.api('world').poi('garage_turbo'); (out.garage ||= []).push([n.id, Math.round(n.x), Math.round(n.z), Math.round(Math.hypot(n.x - q.x, n.z - q.z))]); }
+    if (/^g[45]$/.test(n.id)) { const q = T.api('world').poi('garage_turbo'); (out.garage ||= []).push([n.id, Math.round(q.x), Math.round(q.z), n.x == null ? 0 : Math.round(Math.hypot(n.x - q.x, n.z - q.z))]); } // g4 ו-g5 מתחילות בטלפון — אין סמן התחלה, ובודקים את המקום עצמו
     if (!M.start(n.id)) { out.stuck = { ...n, start: false }; break; }
     T.step(3); M.complete(); T.step(3);
     if (!M.isDone(n.id)) { out.stuck = { ...n, done: false }; break; }
-    out.seq.push([n.id, g]);
+    out.seq.push([n.id, /^g\d/.test(n.id) ? G.stage() : g]); // g2–g5 מביאות את השלב בעצמן (שלב grow): בסוף המשימה הוא פתוח
     if (n.id === 'm30') out.flag = !!M.flag('story_complete');
   }
   out.money = EC.money(); out.stage = G.stage();
@@ -57,10 +57,10 @@ const o = await page2.evaluate(() => {
   T.step(60 * 14); T.step(31);
   const n = M.storyNext();
   T.api('growth').setStage(2); T.step(62);
-  return { next: n && n.id, stage: T.api('growth').stage(), g2: M.available().some((a) => a.id === 'g2'), next2: (M.storyNext() || {}).id };
+  return { next: n && n.id, stage: T.api('growth').stage(), g2: M.available().some((a) => a.id === 'g2'), av: M.available().map((a) => a.id), act: (M.active() || {}).id, next2: (M.storyNext() || {}).id };
 });
 ok('שמירה ישנה אחרי m12: ממשיכים ל-m13, לא נחסמים על g2', o.next === 'm13' && o.next2 === 'm13', JSON.stringify(o));
-ok('שמירה ישנה: g2 מוצעת בצד כשהמוסך בשלב 2', o.g2);
+ok('שמירה ישנה: g2 מוצעת בצד כשהמוסך בשלב 2', o.g2, JSON.stringify([o.av, o.act]));
 await browser.close(); await server.close?.();
 const bad = res.filter((x) => !x).length;
 console.log(bad ? `\n${bad} נכשלו` : '\nהכול עבר');

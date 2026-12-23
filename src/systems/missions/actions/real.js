@@ -23,7 +23,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial",sans-serif';
 
 // המקש של "פעולה" (אחרי החלפת המקשים של מכונה 30 — F; היום — E). הטקסט על המסך נגזר ממנו
 export const KEY = () => { const c = (ACTIONS.action && ACTIONS.action[0]) || 'KeyE'; return c.replace(/^Key/, ''); };
-const PICK_R = 2.2, TRUNK_R = 2.8 /* כמו הטווח של interact: מכשול ליד המדרכה עוצר לפעמים ב-2.42 מ' */, PLACE_R = 2.0;
+const PICK_R = 2.2, TRUNK_R = 2.8, PLACE_R = 2.0; // TRUNK_R: יש חניות (הטרמינל) שבהן אי אפשר להתקרב לתא המטען יותר מ-2.42 מ'
 
 // ---------- הדרך אל המקום (install, inspect וכל ערכת הפעולות) ----------
 // רחוק מ-60 מ' — נוסעים: הדרישה היא רכב, והמטרה והסמן על המקום. ברגל — רק כשמגיעים (26 מ', או עצרו / יצאו בטווח 60).
@@ -104,6 +104,17 @@ function trunkPointOf(E, vid) {
   return p;
 }
 
+// הגענו לרכב: נקודת הגישה; ואם הדרך אליה חסומה (הרכב חנה עם האף לקיר) — אחרי 8 שניות גם כל צד של הרכב שעומדים צמוד אליו
+function atCar(E, st, p, vid, tp, r) {
+  if (tp && D(p, tp) <= r) return true;
+  if (!((st.reachT || 0) > 8)) return false;
+  const V = E.api('vehicles'), v = vid && V.get(vid);
+  if (!v) return false;
+  const sp = (V.spec && V.spec(v.type)) || { len: 4.5, w: 1.8 }, dx = p.x - v.x, dz = p.z - v.z;
+  const al = Math.abs(dx * fwdX(v.heading) + dz * fwdZ(v.heading)) - sp.len / 2, sd = Math.abs(dx * Math.cos(v.heading) + dz * Math.sin(v.heading)) - sp.w / 2;
+  return Math.hypot(Math.max(0, al), Math.max(0, sd)) < 1.1;
+}
+
 // ---------- המצב הפעיל ----------
 let CUR = null;
 function rt(E) {
@@ -157,7 +168,7 @@ export function realEnd() {
   const keep = c.placed.filter((p) => p.group.parent && p.group.parent.name === 'real-actions' && !c.held.has(p));
   for (const p of keep) c.props.delete(p);
   keepLeft(c.E, c, keep);
-  for (const p of c.props) p.dispose();
+  for (const p of c.props) { ungrip(c, p); p.dispose(); }
   c.marker.dispose();
   const R = c.E.api('render');
   if (R && R.remove) R.remove(c.root);
@@ -180,7 +191,16 @@ function placeAt(c, p, at) {
   p.group.rotation.set(0, -(at.h || 0), 0);
   p.where = 'world';
 }
-function dropProp(c, p) { c.props.delete(p); p.dispose(); }
+function dropProp(c, p) { ungrip(c, p); c.props.delete(p); p.dispose(); }
+// חפץ קטן (מפתחות, פלאפל) יושב ביד עצמה של הדמות — npc.hold; ארגז גדול נשאר בין שתי הידיים (מחוות hold)
+const SMALL = (p, o) => /^(keys|wrench|falafel)$/.test(p.kind) || !!(o && (o.small || o.shape === 'envelope' || o.shape === 'small'));
+function grip(c, p, who) { const N = npcOf(c.E); try { if (N && N.hold && N.hold(who, p.group) !== false) { p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); p.inHand = who; } } catch { /* */ } }
+function ungrip(c, p) {
+  if (!p.inHand) return;
+  const N = npcOf(c.E), mine = !p.group.parent || p.group.parent.name === 'npc-grip';
+  try { N.hold(p.inHand, null); } catch { /* */ }
+  p.inHand = null; if (mine && c.root) { c.root.add(p.group); p.group.scale.setScalar(1); }
+}
 // כל פעולה שקרתה — אירוע (לבדיקות, לצלילים, ליומן): {id, step, action, prop}
 const HIST = []; // כל הפעולות (גם של משימות שנגמרו), עד 300 אחרונות — לבדיקות
 let ACTN = 0;
@@ -191,6 +211,8 @@ function act(M, s, E, action, p) {
   if (HIST.length > 300) HIST.shift();
   E.emit('mission:action', e);
 }
+// פעולה שבמה (stage.js) עשתה בעצמה — נרשמת כמו כל פעולה אמיתית (m23: הרופא מקבל את הצידנית)
+export function logAction(M, s, E, action, kind) { act(M, s, E, action, kind ? { kind } : null); }
 // מצב לבדיקות (missions.realState())
 export function realState(E) {
   const c = CUR;
@@ -223,17 +245,30 @@ function frame(dt) {
   } else mk.group.visible = false;
   // חפצים בידיים של דמות (npc): מול החזה שלה
   const N = npcOf(c.E);
+  if (c.held.size) c.holdT = (c.holdT || 0) - dt;
+  const lift = c.held.size && c.holdT <= 0;
+  if (lift) c.holdT = 1.1;
   for (const [p, who] of c.held) {
     const g = N && N.get(who);
     if (!g) continue;
-    const h = g.heading || 0;
+    if (!p.group.visible) continue; // עוד בכיס (המסירה בהמשך השיחה)
+    if (p.inHand && p.inHand !== who) ungrip(c, p);
+    if (!p.inHand && p.gripMe) grip(c, p, who);
     if (p.inHand) continue; // מחובר ליד עצמה (npc.hold)
+    if (lift && N.gesture && !g.rider && !p.reach) N.gesture(who, 'hold', 1.6); // היד מושטת ומחזיקה — החפץ לא מרחף ליד גוף עם ידיים שמוטות
+    const h = g.heading || 0;
     const rc = p.reach || 0; // מושיט (scenes.js): החפץ יוצא קדימה עם היד
-    p.group.position.set(g.x + fwdX(h) * (0.34 + 0.22 * rc) + Math.cos(h) * 0.12 * rc, (g.y || 0) + 1.0 + 0.1 * rc, g.z + fwdZ(h) * (0.34 + 0.22 * rc) + Math.sin(h) * 0.12 * rc);
+    p.group.position.set(g.x + fwdX(h) * (0.34 + 0.22 * rc) + Math.cos(h) * 0.12 * rc, (g.y || 0) + drawLift(c.E, g) + 1.0 + 0.1 * rc, g.z + fwdZ(h) * (0.34 + 0.22 * rc) + Math.sin(h) * 0.12 * rc);
     p.group.rotation.set(0, -h, 0);
   }
   for (const p of c.props) if (p.pulse) p.glow(0.5 + 0.5 * Math.sin(c.t * 5));
   for (const f of c.ticks) f(dt);
+}
+// המדרכה והרחבה מצוירות מעל קרקע המשחק — גם הדמות, ולכן גם מה שהיא מחזיקה
+function drawLift(E, g) {
+  const C = E.api('city'), W = E.api('world');
+  if (!C || !C.standLift || !W.raycastGround || Math.abs((g.y || 0) - W.raycastGround(g.x, g.z)) > 0.05) return 0;
+  return C.standLift(g.x, g.z) || 0;
 }
 function npcOf(E) { try { const N = E.api('npc'); return N && typeof N.get === 'function' ? N : null; } catch { return null; } }
 function player(E) { return E.api('player'); }
@@ -413,9 +448,11 @@ export function withRealDeliver(base) {
           st.rp.list.push(p);
         }
         st.rp.n = m;
-        st.phase = 'go';
+        // כבר ברגל ליד החפץ (לקחו משהו באותו מקום) — ישר אליו, בלי לחזור לרכב
+        const q0 = E.pos(), f0 = st.rp.list[0];
+        st.phase = !q0.vid && f0 && D(q0, f0.group.position) <= 26 ? 'pick' : 'go';
       }
-      st.req = st.phase === 'go' ? { vehicle: true } : null;
+      st.req = st.phase === 'go' ? { vehicle: true } : st.phase === 'pick' ? { foot: true } : null;
     },
     tick(M, s, st, E, dt) {
       if (!s.prop) return base.tick(M, s, st, E, dt);
@@ -424,6 +461,8 @@ export function withRealDeliver(base) {
       if (p.vid && !isBoat(E, p.vid)) c.vid = p.vid;
       const ph = st.phase;
       const list = st.rp.list;
+      // כמה זמן מנסים להגיע לרכב (atCar): רק ברגל, צמוד לרכב, ובהעמסה — עם החפץ ביד
+      { const cv = (ph === 'load' || ph === 'unload') && !p.vid && E.vehicle(st.vid || c.vid); if (!cv) st.reachT = 0; else if (D(p, cv) < 6.2 && (ph === 'unload' || c.hand)) st.reachT = (st.reachT || 0) + dt; }
       if (ph === 'go') {
         const first = list.find((q) => q.state === 'shop');
         if (first) setMark(c, first.group.position.x, first.group.position.z, (first.height || 0.4) + 0.2, false);
@@ -474,6 +513,7 @@ export function withRealDeliver(base) {
         const inCar = list.find((q) => q.state === 'car');
         if (!inCar) {
           if (s.prop.install && !st.installed) { R.go(M, st, E, 'install'); return null; }
+          setMark(c, null); // הכול הונח — החץ לא נשאר תלוי (במה שממשיכה אחרי ה-handler)
           return 'done';
         }
         const tp = trunkPointOf(E, inCar.vid);
@@ -577,7 +617,7 @@ export function withRealDeliver(base) {
         const h = list.find((q) => q.state === 'carry');
         const vid = cargoVid(E, st);
         const tp = vid && trunkPointOf(E, vid);
-        if (!h || !tp || D(p, tp) > TRUNK_R) return false;
+        if (!h || !tp || !atCar(E, st, p, vid, tp, TRUNK_R + 0.4)) return false;
         st.vid = vid;
         R.loadInto(st, E, h, vid);
         act(M, s, E, 'load', h);
@@ -589,7 +629,7 @@ export function withRealDeliver(base) {
       if (st.phase === 'unload') {
         const inCar = list.find((q) => q.state === 'car');
         const tp = inCar && trunkPointOf(E, inCar.vid);
-        if (!inCar || !tp || D(p, tp) > TRUNK_R) return false;
+        if (!inCar || !tp || !atCar(E, st, p, inCar.vid, tp, TRUNK_R + 0.4)) return false;
         inCar.state = 'carry';
         c.cargo = c.cargo.filter((q) => q !== inCar);
         c.hand = inCar;
@@ -635,9 +675,9 @@ export function withRealDeliver(base) {
         const at = n.group.position;
         return D(p, at) <= PICK_R ? null : { x: at.x, z: at.z, radius: 1.2, label: n.label || s.prop.label || '' };
       }
-      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
+      if (st.phase === 'load') { const vid = cargoVid(E, st); const tp = vid && trunkPointOf(E, vid); return !tp || atCar(E, st, p, vid, tp, TRUNK_R) ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'drop') return base.target(M, s, st, E);
-      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || D(p, tp) <= TRUNK_R ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
+      if (st.phase === 'unload') { const q = list.find((x) => x.state === 'car'); const tp = q && trunkPointOf(E, q.vid); return !tp || atCar(E, st, p, q.vid, tp, TRUNK_R) ? null : { x: tp.x, z: tp.z, radius: 1.4, label: accessLabel(tp) }; }
       if (st.phase === 'place' || st.phase === 'install') { const sp = R.dropSpot(M, s, st, E, st.phase === 'place' ? st.rp.placed : 0); return D(p, sp) <= PLACE_R ? null : { x: sp.x, z: sp.z, radius: 1.4, label: s.prop.dropLabel || '' }; }
       return null;
     },
@@ -1092,7 +1132,10 @@ export function withHandoff(base) {
       setPose(E, 'give', { prop: st.ho.prop.group });
     } else {
       st.ho.prop = spawnProp(c, ho.prop.kind, ho.prop);
-      c.held.set(st.ho.prop, ho.from);
+      c.held.set(st.ho.prop, ho.from); st.ho.prop.gripMe = SMALL(st.ho.prop, ho.prop);
+      // בכיס עד השורה שבה באמת מושיטים אותו (act.give או תנועת 'give')
+      st.ho.line = (s.lines || []).findIndex((l) => l.act && (l.act.give || l.act.gesture === 'give'));
+      if (st.ho.line >= 0) st.ho.prop.group.visible = false;
     }
     // מי שמקבל לא דמות של הסיפור (הרופא במרפאה): דמות כללית מול יוסף
     if (ho.spawn) {
@@ -1112,14 +1155,18 @@ export function withHandoff(base) {
     if (!s.handoff || !st.ho) return base.tick(M, s, st, E, dt);
     const r = base.tick(M, s, st, E, dt);
     const ho = s.handoff, c = rt(E);
+    if (st.ho.line >= 0 && (r === 'done' || (E.npcLine && E.npcLine() >= st.ho.line))) { st.ho.line = -1; st.ho.prop.group.visible = true; }
     if (st.ho.phase === 'talk' && r === 'done') { st.ho.phase = 'pass'; st.ho.t = 0; }
     if (st.ho.phase === 'pass') {
       st.ho.t += dt;
       if (st.ho.t > 0.4 && !st.ho.moved) {
         st.ho.moved = true;
         const pr = st.ho.prop;
-        if (ho.to === ho.from) { st.ho.moved = true; st.ho.t = 9; act(M, s, E, 'show', pr); return 'done'; }
-        c.held.delete(pr);
+        // הבמאי כבר העביר אותו מיד ליד באמצע השיחה (act.give)
+        if (ho.to === 'yosef' && c.hand === pr) { act(M, s, E, 'receive', pr); E.notify(`${ho.label || ho.prop.label || 'קיבלת'}`, { kind: 'ok' }); st.ho.t = 1.2; }
+        else if (ho.to === ho.from) { st.ho.moved = true; st.ho.t = 9; act(M, s, E, 'show', pr); return 'done'; }
+        else {
+        c.held.delete(pr); ungrip(c, pr);
         act(M, s, E, ho.to === 'yosef' ? 'receive' : 'give', pr);
         if (ho.to === 'yosef') {
           c.hand = pr;
@@ -1132,6 +1179,7 @@ export function withHandoff(base) {
           c.held.set(pr, ho.to);
           const N = npcOf(E);
           if (N) { N.talk(ho.to, true); setTimeout(() => { try { N.talk(ho.to, false); } catch { /* */ } }, 1200); }
+        }
         }
       }
       if (st.ho.t > 1.1) {
@@ -1154,16 +1202,17 @@ export function withHandoff(base) {
 // ---------- הידיים של הסצנות (scenes.js, act.give): אותם חפצים ואותן ידיים כמו במסירה שבסוף שיחה ----------
 export function sceneHands(getE) {
   const list = new Set(); // מה שהסצנה יצרה
-  // npc.hold (מכונה 53): החפץ ביד ימין של הדמות. אין — הוא מול החזה שלה (frame)
-  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function' && N.hold(who, p.group) !== false) p.inHand = who; } catch { /* */ } };
-  const unhold = (E, c, p) => { if (!p.inHand) return; const N = npcOf(E); try { N.hold(p.inHand, null); } catch { /* */ } p.inHand = null; c.root.add(p.group); p.group.scale.setScalar(1); };
+  // npc.hold (מכונה 53): חפץ קטן ביד ימין של הדמות. גדול, או בלי npc.hold — מול החזה שלה (frame)
+  const hold = (E, p, who) => { if (p.gripMe) grip(rt(E), p, who); };
+  const unhold = (E, c, p) => ungrip(c, p);
   return {
     // חפץ ביד של holder. כבר יש לו כזה (המסירה של השלב) — משתמשים בו, לא יוצרים שני
     show(P, holder) {
       const E = getE(), c = rt(E), kind = P.kind || 'parcel';
-      for (const [q, who] of c.held) if (who === holder && q.kind === kind) return q;
+      for (const [q, who] of c.held) if (who === holder && q.kind === kind) { q.group.visible = true; return q; }
       if (holder === 'yosef' && c.hand && c.hand.kind === kind) { setPose(E, 'give', { prop: c.hand.group }); return c.hand; }
       const p = spawnProp(c, kind, P);
+      p.gripMe = SMALL(p, P);
       list.add(p);
       if (holder === 'yosef') { c.hand = p; setPose(E, 'give', { prop: p.group }); } else { c.held.set(p, holder); hold(E, p, holder); }
       return p;
@@ -1366,5 +1415,6 @@ export const REAL = {
   offWall,
   trip, tripTarget, tripText, tripReq, KEY, makeProp, roadNear, propSpot, cargoVid, trunkPointOf, groundY,
   rt, cur: () => CUR, spawnProp, placeAt, dropProp, act, setMark, npcOf, player, setPose, showBar, holdStart, holdTick, holdEnd, holdObjective,
+  isBoat, focusOf, // ch3/ch4
   sidewalkNear, spotBlocked, carryPose, propOpts, inRoom, lock, faceTo, clearCam, D, clamp, wrap, fwdX, fwdZ, headingOf,
 };

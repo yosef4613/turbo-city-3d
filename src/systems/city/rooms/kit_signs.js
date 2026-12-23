@@ -22,7 +22,7 @@ export function createSigns(U) {
     list,
     /** {text | draw, x, z, y (תחתית), w, h, yaw, storey, room, px, key (אותו ציור — תא אחד), glow 0..1, bg, fg, flat (על הרצפה)} */
     add(o) { list.push(o); },
-    build(maxSize = 2048) {
+    async build(maxSize = 2048, pause = async () => {}) {
       if (!list.length) return [];
       let X = 0, Y = 0, rowH = 0; const order = list.map((o) => { const px = o.px || Math.min(512, Math.max(96, Math.round(o.w * 190))); return { o, w: px, h: Math.max(16, Math.round((px * o.h) / o.w)) }; });
       const uniq = new Map(); for (const q of order) { const k = q.o.key || (q.o.text != null ? 't' + q.o.text + q.o.bg + q.o.fg + q.w + 'x' + q.h : 'u' + uniq.size); q.k = k; if (!uniq.has(k)) uniq.set(k, q); }
@@ -31,7 +31,7 @@ export function createSigns(U) {
       while (!place() && scale > 0.2) scale *= 0.88;
       let H = 64; while (H < Y + rowH) H *= 2;
       const cv = document.createElement('canvas'); cv.width = maxSize; cv.height = H; const g = cv.getContext('2d');
-      for (const q of U1) { const c = cells.get(q.k); g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); try { (q.o.draw || textDraw(q.o))(g, c.w, c.h); } catch (e) { console.warn('[rooms] שלט', e); } g.restore(); }
+      for (const q of U1) { const c = cells.get(q.k); g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); try { (q.o.draw || textDraw(q.o))(g, c.w, c.h); } catch (e) { console.warn('[rooms] שלט', e); } g.restore(); await pause(); }
       tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       mat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: false, alphaTest: 0.4 }); mat.fog = false; mat.name = 'rooms-signs';
       expMat(mat, U);
@@ -61,18 +61,19 @@ export function expMat(mat, U) {
   mat.customProgramCacheKey = () => 'rooms-exp';
 }
 // המסכים החיים של קומה: רק עד 14 מ' ובחדר שרואים, ולכל היותר ציור אחד לפריים
-export function createScreens(defs, U, R) {
+export function createScreens(defs, U, R0) {
+  let R = R0;
   const list = defs.map((d) => {
     const cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.max(16, Math.round((d.px * d.h) / d.w));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: d.round ? 0xffffff : 0xffffff, transparent: false, alphaTest: d.round ? 0.5 : 0 }); mat.color.setScalar(d.round ? 0.95 : 1.35); mat.fog = false; expMat(mat, U);
-    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; me.name = 'rooms-screen';
+    const me = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), mat); me.position.set(d.x + Math.sin(d.yaw) * 0.006, d.y + d.h / 2, d.z - Math.cos(d.yaw) * 0.006); me.rotation.y = Math.PI - d.yaw; if (d.flat) { me.position.set(d.x, d.y, d.z); me.rotation.set(-Math.PI / 2, -d.yaw, 0, 'YXZ'); } /* (63) מסך שוכב על שולחן: yaw = לאן מסתכל הקורא */ me.name = 'rooms-screen';
     return { d, cv, g: cv.getContext('2d'), tex, mat, me, next: 0, drawn: false };
   });
   const paint = (q, t) => { try { q.g.save(); q.d.draw(q.g, q.cv.width, q.cv.height, t, R); q.g.restore(); q.tex.needsUpdate = true; q.drawn = true; } catch (e) { if (!q.err) { q.err = true; console.warn('[rooms] מסך', e); } } };
   let turn = 0;
   return {
-    list,
+    list, setR(r) { R = r; },
     update(t, x, z, vis) {
       for (const q of list) q.me.visible = vis.has(q.d.room);
       for (let k = 0; k < list.length; k++) { const q = list[(turn + k) % list.length]; if (!q.me.visible || t < q.next) continue; if (q.drawn && Math.hypot(q.d.x - x, q.d.z - z) > 14) continue; q.next = t + 1 / q.d.fps; paint(q, t); turn = (turn + k + 1) % list.length; break; }

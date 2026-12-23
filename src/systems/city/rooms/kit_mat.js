@@ -63,10 +63,10 @@ const DRAW = [
   (g, r) => { base(g, 60); for (let j = 0; j < 8; j++) for (let i = 0; i < 16; i++) { g.fillStyle = r() < 0.06 ? '#d9534f' : g255(118 + r() * 24); g.fillRect(i * 16 + 1.5, j * 32 + 3, 13, 26); } }, // מקשים
 ];
 
-let ARR = null;
+let ARR = null, MAKING = null;
 // האטלס — פעם אחת לכל המשחק; pause() — הפסקה בין שכבות (בנייה מדורגת)
-export async function atlas(pause) {
-  if (ARR) return ARR;
+export function atlas(pause) { if (ARR) return Promise.resolve(ARR); return MAKING || (MAKING = makeAtlas(pause)); }
+async function makeAtlas(pause) {
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const data = new Uint8Array(N * N * 4 * LAYERS);
@@ -103,7 +103,7 @@ export const KIND = { normal: 0, window: 1, alarm: 2, flicker: 3, lamp: 4, sky: 
 // ---------- השיידר ----------
 export function buildingUniforms() {
   return {
-    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 },
+    uBInv: { value: new THREE.Matrix4() }, uCamL: { value: new THREE.Vector3() }, uExp: { value: 1 }, uDay: { value: 1 }, uTimeR: { value: 0 }, uAlarm: { value: 0 }, uPow: { value: 1 }, uLit: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLitN: { value: 0 },
     uLamp: { value: new THREE.Color(1.03, 0.955, 0.845) }, uSun: { value: new THREE.Color(1, 0.97, 0.9) }, uHor: { value: 0 },
   };
 }
@@ -115,15 +115,23 @@ varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; vary
 const FH = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uArr; uniform sampler2D uLight;
-uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow;
+uniform vec4 uLRect; uniform vec2 uStorey; uniform vec3 uCamL; uniform float uExp; uniform float uDay; uniform float uTimeR; uniform float uAlarm; uniform float uPow; uniform vec4 uLit[16]; uniform int uLitN;
 uniform vec3 uLamp; uniform vec3 uSun; uniform float uHor;
 varying vec3 vLoc; varying vec3 vNL; varying vec3 vUvL; varying vec4 vTint; varying vec2 vGK;
 float rh(float n) { return fract(sin(n * 91.7) * 43758.5); }
 vec3 outdoors(vec3 d) {
-  float e = d.y + uHor, t = clamp(e * 1.7, 0.0, 1.0), a = atan(d.x, -d.z);
+  float sea = step(5.0, uHor), e = d.y + uHor - 10.0 * sea, t = clamp(e * 1.7, 0.0, 1.0), a = atan(d.x, -d.z); // horizon: 10 ומעלה — החלון פונה לים (בלי בניינים)
   vec3 day = mix(vec3(0.86, 0.93, 0.97), vec3(0.33, 0.60, 0.92), pow(t, 0.7)), night = mix(vec3(0.085, 0.10, 0.17), vec3(0.012, 0.018, 0.045), t);
   float cl = sin(a * 5.0 + 1.3) * sin(a * 11.0 + e * 9.0) * smoothstep(0.12, 0.35, e) * (1.0 - smoothstep(0.4, 0.75, e));
   vec3 c = mix(night, day + max(cl, 0.0) * 0.35, uDay);
+  if (sea > 0.5) {
+    if (e < 0.0) {
+      vec2 p = d.xz / max(-e, 0.015); float far = clamp(-e * 2.2, 0.0, 1.0), wv = sin(p.y * 2.3 + sin(p.x * 0.9) * 1.7 + uTimeR * 0.5) * sin(p.x * 1.7 - uTimeR * 0.35);
+      vec3 w = mix(vec3(0.62, 0.80, 0.88), vec3(0.08, 0.40, 0.52), sqrt(far)) + smoothstep(0.55, 1.0, wv) * 0.13 * smoothstep(0.05, 0.3, far);
+      c = mix(mix(vec3(0.05, 0.07, 0.12), vec3(0.012, 0.03, 0.055), far) + smoothstep(0.8, 1.0, wv) * 0.03, w, uDay);
+    } else c = mix(c, mix(vec3(0.09, 0.10, 0.16), vec3(0.93, 0.95, 0.96), uDay), exp(-e * 14.0) * 0.6);
+    return c * mix(0.9, 1.32, uDay);
+  }
   float hill = 0.045 + 0.03 * sin(a * 3.0) + 0.016 * sin(a * 7.3 + 1.0);
   if (e < hill) c = mix(vec3(0.035, 0.045, 0.075), vec3(0.62, 0.76, 0.82), uDay);
   for (int i = 0; i < 2; i++) {
@@ -149,6 +157,8 @@ const FB = /* glsl */`
   vec4 tx = texture(uArr, vUvL);
   vec3 base = vTint.rgb * vTint.rgb * tx.rgb;
   float kd = vGK.y; float glow = vTint.a;
+  // הפסקת חשמל: בחדרים שברשימה האור כבר חזר (R.power(true, 'חדר'))
+  float pw = uPow; if (uLitN > 0) { vec2 q = vLoc.xz + nn.xz * 0.12; for (int i = 0; i < 16; i++) { if (i >= uLitN) break; vec4 r = uLit[i]; if (q.x > r.x && q.x < r.z && q.y > r.y && q.y < r.w) pw = 1.0; } }
   if ((kd > 0.5 && kd < 1.5) || kd > 4.5) {
     vec3 o = outdoors(V);
     float gl = (1.0 - smoothstep(0.0, 0.35, abs(fract((vLoc.x + vLoc.z) * 0.22 + vLoc.y * 0.12) - 0.5))) * 0.05;
@@ -162,7 +172,7 @@ const FB = /* glsl */`
     float ground = step(hgt, 0.06) * step(0.5, upw);
     float ao = vGK.x * mix(1.0, L.b, ground);
     ao *= mix(1.0, (0.60 + 0.40 * smoothstep(0.0, 1.5, hgt)) * (1.0 - 0.24 * smoothstep(uStorey.y - 0.75, uStorey.y, hgt)), sidew);
-    vec3 li = mix(vec3(0.55, 0.75, 1.0) * 0.13, uLamp, uPow) * lamp * shade + vec3(0.095, 0.092, 0.092) * (0.35 + 0.65 * uPow) + uSun * day * (0.65 + 0.35 * shade);
+    vec3 li = mix(vec3(0.55, 0.75, 1.0) * 0.13, uLamp, pw) * lamp * shade + vec3(0.095, 0.092, 0.092) * (0.35 + 0.65 * pw) + uSun * day * (0.65 + 0.35 * shade);
     vec3 c = base * li * ao;
     float gls = aGloss;
     if (gls > 0.02) {
@@ -173,7 +183,7 @@ const FB = /* glsl */`
         float lm = texture(uLight, (hit - uLRect.xy) * uLRect.zw, 2.3 + dist * 0.1).a * (1.0 - smoothstep(7.0, 26.0, dist));
         float fr = 0.05 + 0.75 * pow(1.0 - vy, 4.0);
         c = mix(c, c * 0.72 + uLamp * lamp * 0.24, fr * gls);
-        c += uLamp * uPow * lm * gls * (0.17 + fr * 1.5) * ao;
+        c += uLamp * pw * lm * gls * (0.17 + fr * 1.5) * ao;
       } else {
         vec3 R = reflect(V, nn);
         float sp = smoothstep(0.72, 1.0, R.y) * lamp;
@@ -181,7 +191,7 @@ const FB = /* glsl */`
       }
     }
     if (kd > 1.5 && kd < 2.5) glow *= mix(0.12, 1.0, uAlarm * step(0.5, fract(uTimeR * 1.6)));
-    if (kd > 3.5) glow *= mix(0.02, 1.0, uPow); else if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
+    if (kd > 3.5) glow *= mix(0.02, 1.0, pw); else if (kd > 2.5) glow *= 0.86 + 0.14 * sin(uTimeR * 13.0 + vLoc.x * 9.0);
     c = mix(c, base * 1.55, glow);
     c = mix(c, c * vec3(1.35, 0.42, 0.36), uAlarm * (0.35 + 0.35 * sin(uTimeR * 6.5)));
     diffuseColor.rgb = c;
@@ -212,7 +222,7 @@ export function createRoomMaterial(U, S) {
     sh.vertexShader = sh.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '');
     patchOccluder(sh);
   };
-  mat.customProgramCacheKey = () => 'rooms-6' + OCC_KEY;
+  mat.customProgramCacheKey = () => 'rooms-7' + OCC_KEY;
   return mat;
 }
 void OCC_UNIFORMS;

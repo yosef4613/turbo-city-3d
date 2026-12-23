@@ -6,7 +6,7 @@ window.__mkH = (net) => {
   // צעדים בלי ציור (input.tap של testapi: צעד אחד בלי פריים) ופריים אחד כל 12 צעדים — פי כמה מהר יותר ב-SwiftShader
   let sinceFrame = 0;
   // יומן אירועים שלא מאבד כלום: bus.history שומר רק 300 אירועים, וקטע נהיגה של 20 שנ׳ מוחק שורות (→ "רגעים מתים" שלא היו). דוגמים כל 20 צעדים, עם הזמן המדויק
-  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth)/;
+  const KEEP = /^(mission|audio:voice-start|ui:(phone|toast|choice)|vehicle:(collision|destroyed|landed)|police|player:(enter|exit|bust|death|wasted|rescue)|job|story|activity|economy|money|npc|growth|taxi:|photo:|delivery:)/;
   let evSeq = (T0.events(1)[0] || { seq: 0 }).seq, evBuf = [], evT = 0;
   const sweep = () => { evT = ticks0; for (const e of T0.events(300)) if (e.seq > evSeq) { evSeq = e.seq; if (KEEP.test(e.type)) { let p = null; try { p = JSON.parse(JSON.stringify(e.payload || {})); } catch { /* */ } evBuf.push({ t: ticks0, seq: e.seq, type: e.type, p }); } } };
   const takeEvents = () => { sweep(); const r = evBuf; evBuf = []; return r; };
@@ -123,6 +123,56 @@ window.__mkH = (net) => {
     return ret('timeout');
   }
 
+  // קירות של בית השחקן (לא בקופסאות של city) — Node שולח אותם לפי הרמה: [[x0,z0,x1,z1],…]
+  let extra = [];
+  const setBlocks = (l) => { extra = l || []; };
+  // הליכה בתוך הבית: מסלול ברשת 0.2 מ' לפי home.walker().free, ומקשים בלבד (A/D לסיבוב, W קדימה)
+  function indoor(tx, tz, o = {}) {
+    const Hm = T.api('home'), k0 = key(); let ticks = 0, still = 0, last = null;
+    const ret = (why) => { off(); const w = Hm.walker(); return { why, ticks, d: w ? Math.round(Math.hypot(tx - w.x, tz - w.z) * 100) / 100 : null }; };
+    let path = null, i = 0, ends = 0;
+    while (ticks < (o.max || 1800)) {
+      const w = Hm.walker(); if (!w) return ret('out');
+      if (w.climbing) { off(); T.step(6); ticks += 6; path = null; continue; }
+      const d = Math.hypot(tx - w.x, tz - w.z); if (d < (o.near || 0.5)) return ret('there');
+      if (!path || i >= path.length) {
+        const G = 0.2, R0 = 90, N = R0 * 2 + 1, prev = new Int32Array(N * N).fill(-1), seen = new Uint8Array(N * N), q = [R0 * N + R0]; seen[q[0]] = 1; let best = q[0], bd = d;
+        for (let h = 0; h < q.length; h++) {
+          const c = q[h], ci = c % N, cj = (c / N) | 0, x = w.x + (ci - R0) * G, z = w.z + (cj - R0) * G, dd = Math.hypot(tx - x, tz - z);
+          if (dd < bd - 1e-6) { bd = dd; best = c; } if (dd < 0.15) break;
+          for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+            const ni = ci + a, nj = cj + b; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+            const n = nj * N + ni; if (seen[n] || !w.free(x + a * G, z + b * G)) continue;
+            if (a && b && (!w.free(x + a * G, z) || !w.free(x, z + b * G))) continue;
+            seen[n] = 1; prev[n] = c; q.push(n);
+          }
+        }
+        path = []; for (let c = best; c !== -1 && c !== R0 * N + R0; c = prev[c]) path.push([w.x + (c % N - R0) * G, w.z + (((c / N) | 0) - R0) * G]); path.reverse(); i = 0;
+        if (!path.length && d >= 1.3 && ends < 4) { // נקודה צרה (ראש המדרגות): לוחצים קדימה לכל כיוון עד שזזים, כמו שחקן
+          const p0 = [w.x, w.z], a0 = [-Math.PI / 2, Math.PI / 2, 0, Math.PI][ends++];
+          for (let k = 0; k < 60; k++) { const e = wrap(a0 - Hm.walker().yaw); set('right', e > 0.1); set('left', e < -0.1); set('up', Math.abs(e) < 0.2); T.step(2); ticks += 2; const q2 = Hm.walker(); if (Math.hypot(q2.x - p0[0], q2.z - p0[1]) > 1) break; }
+          off(); path = null; continue;
+        }
+        if (!path.length) return ret(d < 1.3 ? 'there' : 'blocked');
+      }
+      while (i < path.length - 1 && Math.hypot(path[i][0] - w.x, path[i][1] - w.z) < 0.28) i++;
+      const g = path[i]; if (i >= path.length - 1 && Math.hypot(g[0] - w.x, g[1] - w.z) < 0.25) { i = path.length; if (d < 1.3) return ret('there'); if (++ends > 3) return ret('blocked'); ticks += 1; continue; }
+      const e = wrap(hd(g[0] - w.x, g[1] - w.z) - w.yaw);
+      set('right', e > 0.12); set('left', e < -0.12); set('up', Math.abs(e) < 0.5);
+      T.step(2); ticks += 2;
+      const p = Hm.walker(); if (p && last && Math.hypot(p.x - last[0], p.z - last[1]) < 0.02 && Math.abs(e) < 0.5) { still += 2; if (still > 60) { path = null; still = 0; } } else still = 0; if (p) last = [p.x, p.z];
+      if (key() !== k0 && o.until !== 'none') return ret('step');
+    }
+    return ret('timeout');
+  }
+
+  // בתוך הבית: פונים לכיוון (dx, dz) והולכים ישר — חציית הסף בדלת
+  function indoorPush(dx, dz, n = 90) {
+    const Hm = T.api('home');
+    for (let k = 0; k < n; k += 2) { const w = Hm.walker(); if (!w) break; const e = wrap(hd(dx, dz) - w.yaw); set('right', e > 0.12); set('left', e < -0.12); set('up', Math.abs(e) < 0.4); T.step(2); }
+    off();
+  }
+
   // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
   function footPath(tx, tz) {
     const p = P.position(), C = T.api('city'), R0 = 70;
@@ -132,6 +182,7 @@ window.__mkH = (net) => {
     const mark = (x, z) => { const i = Math.round(x - ox), j = Math.round(z - oz); if (i >= 0 && j >= 0 && i < N && j < N) blk[j * N + i] = 1; };
     const y = p.y || 0;
     for (const b of C.collidersNear(p.x, p.z, R0) || []) { const g = W.heightAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2); if (Number.isFinite(g) && g + (b.h || 8) < y - 0.1) continue; for (let x = Math.max(ox, b.minX - 0.6); x <= Math.min(ox + N, b.maxX + 0.6); x += 0.5) for (let z = Math.max(oz, b.minZ - 0.6); z <= Math.min(oz + N, b.maxZ + 0.6); z += 0.5) mark(x, z); }
+    for (const b of extra) for (let x = Math.max(ox, b[0] - 0.45); x <= Math.min(ox + N, b[2] + 0.45); x += 0.5) for (let z = Math.max(oz, b[1] - 0.45); z <= Math.min(oz + N, b[3] + 0.45); z += 0.5) mark(x, z);
     for (const v of V.list() || []) { if (Math.abs(v.x - p.x) > R0 || Math.abs(v.z - p.z) > R0 || Math.abs(v.speed || 0) > 2) continue; const sp = V.spec(v.type) || { len: 4.6, w: 1.9 }, sn = Math.sin(v.heading), cs = Math.cos(v.heading); for (let a = -sp.w / 2 - 0.55; a <= sp.w / 2 + 0.56; a += 0.4) for (let l = -sp.len / 2 - 0.55; l <= sp.len / 2 + 0.56; l += 0.4) mark(v.x + cs * a + sn * l, v.z + sn * a - cs * l); }
     const water = (i, j) => { const x = ox + i, z = oz + j; return W.isWater(x, z) && !(W.deckAt && W.deckAt(x, z) != null) && W.heightAt(x, z) < -0.4; };
     const s0 = R0 * N + R0, ti = Math.round(gx - ox), tj = Math.round(gz - oz), g = new Float32Array(N * N).fill(1e9), prev = new Int32Array(N * N).fill(-1), open = [[0, s0]]; g[s0] = 0;
@@ -232,9 +283,10 @@ window.__mkH = (net) => {
   function status(full) {
     const a = M.active(), p = P.position(), vid = P.vehicle(), v = vid && V.get(vid), U = T.api('ui');
     const o = { tick: ticks0, tod: Math.round(T.api('core').time().tod * 100) / 100, a, p: { x: p.x, y: p.y, z: p.z, h: p.heading }, mode: P.mode(), vid: vid || null, v: v ? { type: v.type, kind: (V.spec(v.type) || {}).kind, dmg: v.damage || 0, spd: v.speed || 0 } : null,
+      in: (() => { try { const w = T.api('home').walker(); return w ? { x: w.x, z: w.z, f: w.f } : null; } catch { return null; } })(), ext: (() => { try { return T.api('home').levels().ext; } catch { return 0; } })(),
       money: T.api('economy').money(), wanted: wanted(), ui: !!U.isOpen(), real: M.realState ? M.realState() : null };
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
+  return { setBlocks, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, waterPath, status, camYaw, wanted, wrap };
 };
