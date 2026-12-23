@@ -1,7 +1,7 @@
 // הראש של כל הדמויות — "ריאליזם מסוגנן". משטח אחד רציף: עור, שיער וזקן (כנפח אמיתי מעל העור), בלי קליפות ובלי תפרים.
 // איך זה עובד מהר: הפנים הבסיסיות (צורות רכות — SDF: גולגולת, לחיים, לסת, אף, שפתיים) נדגמות פעם אחת לכל רמת פירוט ונשמרות;
 // כל דמות מקבלת עיוות משלה (רוחב, לסת, אף, לחיים, גיל) + עובי שיער וזקן לפי הסגנון. גם מסכות הצבע (שפתיים, גבות, זקן, קמטים)
-// מחושבות פעם אחת, וכל דמות רק מרכיבה מהן מפת צבע משלה (256² / 320²): צבע ב-RGB וחספוס ב-A.
+// מחושבות פעם אחת, וכל דמות רק מרכיבה מהן מפת צבע משלה (256²): צבע ב-RGB וחספוס ב-A.
 // הפה: חריץ אמיתי עם חלל כהה ושיניים, שנפתח עם עצם הלסת. עיניים על עצמות (מבט), עפעפיים על עצמות (מצמוץ), גבות על עצם.
 // מרחב: כמו הדמות (Y למעלה, מבט אל ‎-Z, ימין = ‎+X); המידות הפנימיות יחסית ל-HEAD_O (גובה העיניים).
 import * as THREE from 'three';
@@ -292,7 +292,7 @@ const MASKS = new Map();
 function masksOf(S) {
   let M = MASKS.get(S);
   if (M) return M;
-  const b = baseOf(56, 44, true), { NA, NE, T, P, N } = b;
+  const b = baseOf(46, 36, true), { NA, NE, T, P, N } = b;
   const n = S * S;
   M = { S, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), ao: new Float32Array(n), blush: new Float32Array(n), lip: new Float32Array(n), browD: new Float32Array(n), beard: new Float32Array(n), goatee: new Float32Array(n), mus: new Float32Array(n), wr: new Float32Array(n), str: new Float32Array(n), str2: new Float32Array(n), pore: new Float32Array(n), az: new Float32Array(S), eye: new Float32Array(n) };
   let j0 = 0;

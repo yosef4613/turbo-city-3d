@@ -16,7 +16,7 @@ import { addAccessories } from './npc/acc.js';
 const TAU = Math.PI * 2;
 // רמות הפירוט: 0 — קרוב (עד ~14 מ'), 1 — רחוק, 'y' — יוסף (הראש צפוף יותר)
 export const QUALITY = {
-  y: { torso: 26, arm: 12, leg: 12, head: [46, 36], eye: true, hand: 2, detail: true, S: 320, shoe: 8, neck: 12 },
+  y: { torso: 26, arm: 12, leg: 12, head: [46, 36], eye: true, hand: 2, detail: true, S: 256, shoe: 8, neck: 12 },
   0: { torso: 20, arm: 10, leg: 10, head: [36, 28], eye: true, hand: 1, detail: true, S: 256, shoe: 6, neck: 10 },
   1: { torso: 14, arm: 7, leg: 7, head: [20, 15], eye: false, hand: 0, detail: false, S: 256, shoe: 6, neck: 8 },
 };
