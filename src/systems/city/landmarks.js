@@ -285,7 +285,7 @@ export function* buildLandmarksSteps(world, env) {
     // בית שידור: אולפן זכוכית עגול שתלוי בפינה, "אקולייזר" זוהר על החזית, קומת גג סביב האנטנה, כניסה וצלחות
     {
       const F = frameOf(info), L = F.L, Y = info.y0, T = info.roofTop, q = F.P(L / 2 - 1.6, -1.6), nb = '#1B2C3A';
-      info.g.cyl(q[0], Y + 4.1, q[1], 1.4, 4.1, 0.7, 12, col(nb), PL, { noTop: true });
+      info.g.cyl(q[0], Y + 4.1, q[1], 1.4, 4.1, 0.7, 12, col('#C4CDD3'), PL, { noTop: true });
       info.g.cyl(q[0], Y + 4.8, q[1], 4.1, 4.1, 7.2, 12, col('#6FA6C4'), [K.CURTAIN, 11, 3.6, 21], { noTop: true, bays: 1.9 });
       info.g.cyl(q[0], Y + 12, q[1], 4.45, 4.45, 0.8, 12, col('#62C8F4'), PL, { topCol: col('#C9C3B8') });
       pane(F, -8.2, 8.2, 0.12, Y + 5.2, info.top - 5.6, nb, PL);
