@@ -477,17 +477,23 @@
      "id": "ss_z_pallet.26",
      "char": "nahum",
      "text": "נמל לכל כלי השיט: בחצר שלוש נוסעים לאט. יש שם ארגז שלא יוצא, ויחיאל שומר.",
-     "note": "בקשר",
-     "if": "choice=stay"
-    },
+     "note": "בקשר"
+    }
+   ],
+   "if": "choice=stay"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_pallet.27",
      "char": "nahum",
      "text": "נמל לכל כלי השיט: המשרד פתוח כרגיל. נא לדפוק בלי לדפוק.",
-     "note": "בקשר",
-     "if": "choice=move"
+     "note": "בקשר"
     }
-   ]
+   ],
+   "if": "choice=move"
   }
  ],
  "world": [

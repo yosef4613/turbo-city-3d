@@ -466,17 +466,23 @@
      "id": "ss_z_flag.31",
      "char": "nahum",
      "text": "לסירות מהאי: הדגל בראש הגשר תקין. ישן, מטולא, ורשמי. להסתכל עליו לפני הכניסה.",
-     "note": "בקשר",
-     "if": "choice=old"
-    },
+     "note": "בקשר"
+    }
+   ],
+   "if": "choice=old"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_flag.32",
      "char": "nahum",
      "text": "לסירות מהאי: מסתכלים על הסרט, לא על הדגל. הדגל לתיירים.",
-     "note": "בקשר",
-     "if": "choice=both"
+     "note": "בקשר"
     }
-   ]
+   ],
+   "if": "choice=both"
   }
  ],
  "world": [

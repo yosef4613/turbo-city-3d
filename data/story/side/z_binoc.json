@@ -486,17 +486,23 @@
      "id": "ss_z_binoc.29",
      "char": "mordechai",
      "text": "הנוחתים בעיר ישמעו היום קול חדש במגדל. כלומר, ישן. הוא אומר \"ברוך הבא\", ומתכוון לזה.",
-     "note": "בשידור",
-     "if": "choice=tower"
-    },
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=tower"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_binoc.30",
      "char": "mordechai",
      "text": "לתשומת לב הטייסים: יש שני מגדלים. אחד גבוה, ואחד יושב על שק חול. לשניהם עונים.",
-     "note": "בשידור",
-     "if": "choice=ilan"
+     "note": "בשידור"
     }
-   ]
+   ],
+   "if": "choice=ilan"
   }
  ],
  "world": [

@@ -478,17 +478,23 @@
      "id": "ss_z_bag.32",
      "char": "mordechai",
      "text": "בכניסה לקניון נפתח ארון. לוקחים מה שצריך, שמים מה שאפשר. המאבטח מאבטח, המנקה מנקה, ושניהם מחייכים.",
-     "note": "בשידור",
-     "if": "choice=tell"
-    },
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=tell"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_bag.33",
      "char": "mordechai",
      "text": "תזכורת: התיק שעל הספסל ליד הקניון לא אבד. הוא מחכה.",
-     "note": "בשידור",
-     "if": "choice=secret"
+     "note": "בשידור"
     }
-   ]
+   ],
+   "if": "choice=secret"
   }
  ],
  "world": [
@@ -496,7 +502,7 @@
    "id": "bench",
    "prop": {
     "kind": "bench_line",
-    "text": "",
+    "text": "קניון טורבו",
     "cap": 0
    },
    "at": {

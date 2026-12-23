@@ -310,57 +310,117 @@
   },
   {
    "id": "wait",
-   "type": "peek",
+   "type": "drive_to",
+   "onFoot": true,
    "hint": "חכה עם שמחה לאונייה, מול הים",
    "at": {
-    "x": 886,
-    "z": 1559,
+    "x": 886.4,
+    "z": 1561.6,
     "h": 4.71,
     "label": "קו המים"
    },
-   "look": {
-    "x": 700,
-    "z": 1560
+   "radius": 2.6
+  },
+  {
+   "id": "ship",
+   "type": "talk",
+   "foot": true,
+   "hint": "חכה עם שמחה לאונייה, מול הים",
+   "kind": "scene",
+   "scene": {
+    "at": {
+     "x": 886.4,
+     "z": 1561.6,
+     "h": 4.71
+    },
+    "cast": [
+     {
+      "char": "ss_zsimcha",
+      "to": [
+       0.9,
+       1.3
+      ],
+      "look": "yosef"
+     }
+    ],
+    "open": {
+     "shot": "wide",
+     "sec": 1.6
+    },
+    "close": {
+     "shot": "wide",
+     "sec": 1.8
+    }
    },
-   "cover": false,
-   "label": "קו המים",
-   "what": "הים",
-   "seconds": 6,
-   "kind": "call",
    "lines": [
     {
      "id": "ss_z_kite.16",
-     "char": "nahum",
-     "text": "יוסף, כאן נחום. יש לי אונייה שצופרת שלוש פעמים מול החוף, בלי שום סיבה. אתה יודע משהו?",
-     "note": "בקשר"
+     "char": "ss_zsimcha",
+     "text": "תראה! קוראים אותו! אפילו מפה קוראים אותו!",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 891,
+        "y": 3.4,
+        "z": 1561
+       },
+       "look": {
+        "x": 880,
+        "y": 21,
+        "z": 1568
+       },
+       "fov": 30
+      }
+     }
     },
     {
      "id": "ss_z_kite.17",
+     "char": "nahum",
+     "text": "יוסף, כאן נחום. יש לי אונייה שצופרת שלוש פעמים מול החוף, בלי שום סיבה. אתה יודע משהו?",
+     "note": "בקשר",
+     "act": {
+      "shot": {
+       "at": {
+        "x": 893,
+        "y": 5,
+        "z": 1560
+       },
+       "look": {
+        "x": 760,
+        "y": 3,
+        "z": 1550
+       },
+       "fov": 38
+      }
+     }
+    },
+    {
+     "id": "ss_z_kite.18",
      "char": "ss_zsimcha",
      "text": "שלוש! שלוש זה \"ראיתי\"!"
     },
     {
-     "id": "ss_z_kite.18",
+     "id": "ss_z_kite.19",
      "char": "ss_zefraim",
      "text": "תמסור לו שראיתי. ותמסור שישנתי הלילה כמו תינוק. מראש.",
      "note": "בקשר",
      "if": "choice=fine"
     },
     {
-     "id": "ss_z_kite.19",
+     "id": "ss_z_kite.20",
      "char": "ss_zefraim",
      "text": "תמסור לו מילה אחת. \"גם\". הוא יבין.",
      "note": "בקשר",
      "if": "choice=miss"
     },
     {
-     "id": "ss_z_kite.20",
+     "id": "ss_z_kite.21",
      "char": "ss_zsimcha",
      "text": "הוא אמר \"גם\"! זאת המילה הכי ארוכה שהוא אמר השנה!",
      "if": "choice=miss"
     },
     {
-     "id": "ss_z_kite.21",
+     "id": "ss_z_kite.22",
      "char": "ss_zsimcha",
      "text": "עכשיו מותר לי להתגעגע בשקט. הוא כבר ישן.",
      "if": "choice=fine"
@@ -377,7 +437,7 @@
    "after": 20,
    "lines": [
     {
-     "id": "ss_z_kite.22",
+     "id": "ss_z_kite.23",
      "char": "nahum",
      "text": "לכל כלי השיט: פעם ביום, מול החוף, מותר לצפור שלוש. באישור הנמל. ובאישור ילד אחד.",
      "note": "בקשר"
@@ -410,7 +470,7 @@
    },
    "steps": [
     "wait",
-    "wait"
+    "ship"
    ]
   },
   {
@@ -440,25 +500,25 @@
    "gesture": "wave",
    "say": [
     {
-     "id": "ss_z_kite.23",
+     "id": "ss_z_kite.24",
      "char": "ss_zsimcha",
      "text": "אבא ביקש לתלות עפיפון גם בחדר המכונות. אין שם רוח. הם מצאו מאוורר.",
      "if": "choice=fine"
     },
     {
-     "id": "ss_z_kite.24",
+     "id": "ss_z_kite.25",
      "char": "ss_zsimcha",
      "text": "היום צפרו ארבע. בדקתי ברשימה. ארבע זה \"עוד יומיים\".",
      "if": "choice=fine"
     },
     {
-     "id": "ss_z_kite.25",
+     "id": "ss_z_kite.26",
      "char": "ss_zsimcha",
      "text": "המלחים מתווכחים אצלו מי עולה לקרוא. כולם מתגעגעים, רק לי יש חוט.",
      "if": "choice=miss"
     },
     {
-     "id": "ss_z_kite.26",
+     "id": "ss_z_kite.27",
      "char": "ss_zsimcha",
      "text": "אבא שלח לי בקבוק עם פתק. הבקבוק הגיע בדואר, אבל הוא ניסה.",
      "if": "choice=miss"

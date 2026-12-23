@@ -443,17 +443,23 @@
      "id": "ss_z_lamp.25",
      "char": "mordechai",
      "text": "הודעה מהעיר העתיקה: בתשע בערב נכבה פנס אחד. לא תקלה. ילד מסתכל.",
-     "note": "בשידור",
-     "if": "choice=timer"
-    },
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=timer"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_lamp.26",
      "char": "mordechai",
      "text": "הודעה מהעיר העתיקה: פנס אחד קיבל כובע. ארבעת האחרים כבר שואלים איפה קונים.",
-     "note": "בשידור",
-     "if": "choice=hood"
+     "note": "בשידור"
     }
-   ]
+   ],
+   "if": "choice=hood"
   }
  ],
  "world": [

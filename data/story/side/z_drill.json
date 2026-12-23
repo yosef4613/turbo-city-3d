@@ -427,17 +427,23 @@
      "id": "ss_z_drill.27",
      "char": "mordechai",
      "text": "תחנת הכיבוי מודיעה על שיא חדש: ארבע־עשרה שניות. בעמוד. בעיניים עצומות.",
-     "note": "בשידור",
-     "if": "choice=pole"
-    },
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=pole"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_drill.28",
      "char": "mordechai",
      "text": "תחנת הכיבוי מודיעה על שיא חדש: אחת־עשרה שניות. במדרגות. העמוד ביקש לא להגיב.",
-     "note": "בשידור",
-     "if": "choice=stairs"
+     "note": "בשידור"
     }
-   ]
+   ],
+   "if": "choice=stairs"
   }
  ],
  "world": [

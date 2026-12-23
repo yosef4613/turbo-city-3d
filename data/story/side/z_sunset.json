@@ -620,17 +620,23 @@
      "id": "ss_z_sunset.38",
      "char": "mordechai",
      "text": "במצפה על הרכס יש ספסל חדש. שני אנשים יושבים עליו ומתווכחים איפה השמש. היא במקום.",
-     "note": "בשידור",
-     "if": "choice=up"
-    },
+     "note": "בשידור"
+    }
+   ],
+   "if": "choice=up"
+  },
+  {
+   "do": "radio",
+   "after": 20,
+   "lines": [
     {
      "id": "ss_z_sunset.39",
      "char": "mordechai",
      "text": "תחנת הדלק בגבעות מציעה מהיום: דלק, מים, ושקיעה. השקיעה בחינם.",
-     "note": "בשידור",
-     "if": "choice=bring"
+     "note": "בשידור"
     }
-   ]
+   ],
+   "if": "choice=bring"
   }
  ],
  "world": [
