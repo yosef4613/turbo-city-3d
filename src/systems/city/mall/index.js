@@ -403,7 +403,7 @@ export function withMall(lm, { world, env, ctx }) {
     view: () => (T && T.view ? T.view.debug() : null),
     viewTestHide: (on) => { if (T && T.view) T.view.testHide(on); return !!(T && T.view); },
     pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, y: T.walker.st.y, lv: T.walker.st.lv, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
-    walkTo(x, z, yaw, pitch, lv = 0) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw, lv); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
+    walkTo(x, z, yaw, pitch, lv = T ? T.walker.st.lv : 0) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw, lv); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
     blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),
     actions: () => (T ? T.actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
     nearAction: () => { if (!T) return null; const a = nearestAction(T.walker.st.x, T.walker.st.z); return a ? a.id : null; },
