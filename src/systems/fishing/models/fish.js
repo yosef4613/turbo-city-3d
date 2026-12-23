@@ -49,6 +49,8 @@ export function fishGeometry(id, lod = 0) {
     for (let j = 0; j < N; j++) m.t(c, rings[0][j], rings[0][(j + 1) % N]);
   }
 
+  if (S.tail) { const e = rings[R]; for (let j = 0; j < H; j++) { const a = e[j], b = e[j + 1], c = e[(N - j - 1) % N], d = e[(N - j) % N]; if (a !== d) m.t(a, b, d); if (b !== c) m.t(b, c, d); } } // סוף הגוף סגור (רואים אותו מאחור)
+
   // ---------- סנפירי גב ובטן ----------
   for (const f of S.fins) {
     const sp = f.spiny || 0, long = f.b - f.a > 0.3, n = lod ? (long ? 8 : 4) : (long ? (S.eel ? 24 : S.barbels ? 13 : 20) : 9), h = curve(f.h.map((y, i) => [i / (f.h.length - 1), y]));
@@ -162,7 +164,9 @@ export function fishGeometry(id, lod = 0) {
     for (let i = 0; i < S.spines; i++) for (const sd of [1, -1]) { const u = 0.27 + 0.36 * ((i * 0.618) % 1), v = 0.05 + 0.36 * ((i * 0.381) % 1), p = pt(u, v, sd), g = (v - 0.5) * Math.PI, z = p[2], q = mv(z), e = 0.0032; m.t(m.v(p[0], p[1], z - e, WHITE_UV, m.col, m.surf, q), m.v(p[0], p[1] + e, z + e, WHITE_UV, m.col, m.surf, q), m.v(p[0] + sd * Math.cos(g) * 0.011, p[1] + Math.sin(g) * 0.011, z + 0.004, WHITE_UV, m.col, m.surf, q)); }
   }
   const g = m.build('fish-' + id + '-' + lod);
-  g.userData = { tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
+  // הבטן לאורך הדג (13 נקודות, מהחרטום לזנב) — איפה כפות הידיים נוגעות בו
+  const under = Array.from({ length: 13 }, (_, i) => bot(Math.min(1, i / 12 / uT)));
+  g.userData = { under, bill: S.bill || 0, flat: !!S.flat, tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
   return g;
 }
 
@@ -191,11 +195,14 @@ export function fishMesh(id, len, { lod = 0 } = {}) {
   let ph = 0, last = null, puff = 0, gone = false;
   const step = (t, w) => { const dt = last == null ? 0 : clamp(t - last, 0, 0.1); last = t; ph += dt * w; if (ph > 6283) ph -= 6283.185; return dt; };
   const small = clamp(Math.pow(0.45 / Math.max(0.1, L), 0.45), 0.55, 1.7); // דג קטן מנפנף מהר יותר
+  // עומק הבטן (מ') מתחת לציר בנקודה z ‏(מ', ‎- אל החרטום), כולל התנפחות
+  const under = (z) => { const q = clamp(z / L + 0.5, 0, 1) * 12, i = Math.min(11, Math.floor(q)); return (U.under[i] + (U.under[i + 1] - U.under[i]) * (q - i)) * L * (1 + 0.55 * puff); };
   const inflate = (k) => { puff = k; mesh.scale.set(L * (1 + 0.62 * k), L * (1 + 0.55 * k), L * (1 - 0.06 * k)); };
   const M = {
     id, len: L, group, mesh, tris: U.tris,
     // נקודות אחיזה במטרים (במרחב ה-group): הפה, מכסה הזימים, בסיס הזנב, הבטן; ‏girth — חצי גובה הגוף
     mouth: new THREE.Vector3(0, U.mouth[1] * L, -0.5 * L), gill: new THREE.Vector3(0, 0, U.gill * L), tailRoot: new THREE.Vector3(0, 0, U.tail * L), belly: new THREE.Vector3(0, -U.bot * L, -0.08 * L),
+    under, flat: U.flat, balance: U.bill ? 0.09 * L : 0, get puff() { return puff; }, // balance — מרכז הכובד ביחס לאמצע (דג חרב: אחורי, בגלל החרב)
     girth: { up: U.top * L, down: U.bot * L, side: U.wid * L },
     swim(t, speed = 0.6, turn = 0) {
       const s = clamp(speed, 0, 2); step(t, (2.2 + 9.5 * s) * small);
@@ -215,7 +222,7 @@ export function fishMesh(id, len, { lod = 0 } = {}) {
     // תלוי מהקרס או מוחזק: הגוף כמעט ישר, רעד קל בזנב ומדי פעם טלטול
     hold(t, k = 0.5) {
       step(t, 6); const T = t + id.charCodeAt(7), b = Math.max(0, Math.sin(T * 0.9)) ** 6 * k;
-      setAnim(mesh, 0, ph, 0.05 + 0.35 * b, 0.12 * Math.sin(T * 0.7) + b * 1.1 * Math.sin(T * 13)); body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
+      setAnim(mesh, 0, ph, 0.05 + 0.3 * b, 0.08 * Math.sin(T * 0.7) + b * 0.75 * Math.sin(T * 13)); body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
       if (S.puffer) inflate(clamp(puff + 0.01 * k, 0, 1));
     },
     inflate: S.puffer ? inflate : () => {},

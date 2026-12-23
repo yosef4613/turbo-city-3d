@@ -4,7 +4,7 @@
 import { KL, KR, gripBar, putHand, aimHand, fingers } from '../player/animator.js';
 
 export function createRig() {
-  return { elev: 0.5, yaw: 0, gx: 0.12, gy: 1.02, gz: -0.34, reelK: 0, crank: 0, reelScale: 0, lean: 0, back: 0, show: 0, fishW: 0.2, fishH: 0.1, netK: 0, netP: 0, look: 0 };
+  return { elev: 0.5, yaw: 0, gx: 0.12, gy: 1.02, gz: -0.34, reelK: 0, crank: 0, reelScale: 0, lean: 0, back: 0, show: 0, fishK: 1, fx: 0, fy: 1.14, fz: -0.4, h0x: 0, h0y: 1, h1x: 0, h1y: 1, fishW: 0.2, fishH: 0.1, netK: 0, netP: 0, look: 0 };
 }
 // כיוון החכה במרחב הדמות
 export function rodDir(R, o) {
@@ -13,6 +13,25 @@ export function rodDir(R, o) {
   return o;
 }
 const d = { x: 0, y: 0, z: 0 };
+// איפה הדג המוצג ואיפה כפות הידיים (מרחב הדמות), לפי הגודל והצורה שלו (מכונה 86). נקרא בכל פריים של ההצגה; משותף ליבשה ולסירה.
+//   עד 45 ס"מ — על כף יד אחת (ימין) · עד 1.2 מ' — שתי ידיים מתחת לבטן · יותר — נמוך וקרוב לגוף, נשענים אחורה.
+// המרחק מהגוף לפי עובי הדג, כך שהוא לא נכנס לחולצה; כל כף נוגעת בבטן בדיוק במקום שלה (fish.under).
+// out: ‏{ x, y, z, yaw, pitch, roll } — מקום ה-group של הדג; ‏yaw=π/2: הראש לשמאל של יוסף, הצד לצופה
+export function fishPlace(R, fish, out) {
+  const L = fish.len, k = L < 0.45 ? 0 : L < 1.2 ? 1 : 2, side = fish.girth.side * (1 + 0.62 * (fish.puff || 0)), tilt = fish.flat ? -1.05 : 0;
+  const deep = fish.flat ? fish.girth.side * 0.72 : 0; // דג שטוח מוטה: הצד הרחב שלו יורד אל הידיים
+  R.fishK = k; R.fz = -(0.215 + (k === 2 ? -0.02 : 0.07) + side * Math.cos(tilt)) - (k === 0 ? 0.08 : 0);
+  if (k === 0) {
+    const x = 0.12, u = Math.max(fish.under(0), deep); R.fx = x; R.fy = 1.13 + u; R.h1x = x; R.h1y = R.fy - u;
+  } else {
+    const w = k === 2 ? Math.min(0.34, 0.2 + L * 0.06) : Math.min(0.27, 0.05 + L * 0.21), b = fish.balance || 0; // ראש לשמאל: ‎z של הדג = x של יוסף
+    // דג גבוה — נמוך יותר, שלא יסתיר את הפנים
+    const a = Math.max(fish.under(-w + b), deep), c = Math.max(fish.under(w + b), deep), m = Math.max(a, c, 0.02);
+    R.fx = -b; R.fy = Math.max(1.0, Math.min(k === 2 ? 1.04 : 1.09, 1.42 - 1.2 * (fish.girth.up + m))) + m; R.h0x = -w; R.h0y = R.fy - a; R.h1x = w; R.h1y = R.fy - c;
+  }
+  out.x = R.fx; out.y = R.fy; out.z = R.fz; out.yaw = Math.PI / 2; out.pitch = 0; out.roll = tilt;
+  return out;
+}
 
 export function fishingPose(R, p, e, t) {
   if (e <= 0.001) return;
@@ -40,9 +59,14 @@ export function fishingPose(R, p, e, t) {
       const h = -0.27; gripBar(p, KL, hold, x + d.x * h, y + d.y * h, z + d.z * h, fx, fy, fz, d.x, d.y, d.z, 0.92, -0.35);
     }
   }
-  if (R.show > 0.01) { // הדג בשתי ידיים מול החזה, והחיוך למצלמה
-    const s = e * R.show, w = R.fishW, y = 1.14 - R.fishH + br * 2, z = -0.4;
-    for (let i = 0; i < 2; i++) { const K = i ? KR : KL, q = K.sx; putHand(p, K, s, q * (w + 0.02), y - 0.015, z + 0.09, q * 0.3); aimHand(p, K, s, -q * 0.5, 0.04, -0.86, -q * 0.12, 0.98, 0.1); fingers(p, K, s, 0.34, 0.45, 0); }
+  if (R.show > 0.01) { // מציג את הדג (fishPlace), והחיוך למצלמה
+    const s = e * R.show, one = R.fishK === 0, big = R.fishK === 2;
+    for (let i = one ? 1 : 0; i < 2; i++) {
+      const K = i ? KR : KL, q = K.sx, cx = i ? R.h1x : R.h0x, cy = (i ? R.h1y : R.h0y) + br * 2, fx = -q * (one ? 0.3 : 0.42), fz = -Math.sqrt(1 - fx * fx); // הכף למעלה, האצבעות קדימה ופנימה
+      putHand(p, K, s, cx - fx * 0.078, cy - 0.03, R.fz - fz * 0.078, q * (big ? 0.15 : 0.3)); aimHand(p, K, s, fx, 0.06, fz, -q * 0.1, 0.99, 0.08); fingers(p, K, s, 0.3, one ? 0.6 : 0.45, 0);
+    }
+    if (one) { putHand(p, KL, s, -0.27, 0.93, -0.02, -0.9); aimHand(p, KL, s, 0.75, -0.2, -0.6, 0.7, 0.1, 0.65); fingers(p, KL, s, 0.45, 0.4, 0); } // שמאל על המותן
+    if (big) { p.hy -= 0.045 * s; p.hp -= 0.05 * s; p.sp -= 0.06 * s; p.hz += 0.03 * s; p.lx -= 0.05 * s; p.rx += 0.05 * s; }
     p.cp -= 0.05 * s; p.hdp -= 0.06 * s; p.brw += 0.5 * s;
   }
 }
