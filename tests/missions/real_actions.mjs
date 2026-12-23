@@ -69,11 +69,10 @@ const CASES = [
   },
   // ---------- פרק 3 ----------
   {
-    id: 'm11', title: 'החיפוש בארכיון: מגירות, היומן, חידת המפה וספר המבקרים',
-    actions: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
+    // יש חדר לארכיון: החיפוש בפנים (הפעולות שם של החדר), ומאיתנו — חידת המפה. הגיבוי שבחוץ: מגירות, יומן וספר מבקרים
+    id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה',
+    actions: [['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
     stops: [
-      { step: 'm11.s2', phase: 'open', wait: 100, shot: 'm11_drawer', check: () => '' },
-      { step: 'm11.s2', phase: 'carry', wait: 30, shot: 'm11_carry_logbook', check: (r) => (/^carry/.test(r.pose || '') ? '' : 'היומן לא ביד: ' + r.pose) },
       { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
     ],
   },
