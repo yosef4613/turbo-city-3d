@@ -595,7 +595,7 @@ const alon_desk = {
   },
   tick(M, s, st, E, dt) {
     // יצאו מהמשרד באמצע — מנקים ומשחררים; בכניסה הבאה הסצנה מתחילה שוב
-    if (st.seq && st.G.R) {
+    if (st.seq && st.G && st.G.R) {
       const RM = roomsOf(E);
       if (!RM || !insideHQ(RM)) {
         st.seq.stop(); st.G.rm(); lockPlayer(E, false); REAL.setPose(E, null, {});
@@ -610,7 +610,7 @@ const alon_desk = {
       if (R && !R.locked && R.people.get('alon')) { alon_desk.begin(M, s, st, E, RM); E.stepChanged(M); }
       return null;
     }
-    if (!st.G.R && (st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
+    if (st.G && !st.G.R && (st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
     if (st.seq.tick(dt)) { st.done = true; return 'done'; }
     return null;
   },

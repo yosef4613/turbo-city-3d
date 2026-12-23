@@ -32,6 +32,18 @@ const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
 const dive = (E, M) => scoped(E, M, 'dive', () => createDive(E));
 const dolphinVid = (E, M) => { const p = E.pos(); return p.vid || (M.vehicles && M.vehicles.boat_motor) || null; };
 
+// שלבי הים מתחילים בסירה ובמים: מי שנכנס לשלב ביבשה (ניסיון חוזר, אתחול) — ברכב יוצא ממנו ועובר לסירה, ומהמזח הסירה עוברת למקום
+function seatInBoat(E, M, at) {
+  const p = E.pos(), Va = V(E), isBoat = (id) => { const v = id && Va.get(id); return !!v && (Va.spec(v.type) || {}).kind === 'boat'; };
+  if (isBoat(p.vid)) { if (!E.isWater(p.x, p.z)) Va.teleport(p.vid, at); return; }
+  if (!p.vid) return; // ברגל — המנוע מכוון אל הסירה (st.req)
+  let b = M.vehicles.boat_motor;
+  if (!isBoat(b)) b = Va.spawn('motorboat', at, { driver: 'none' });
+  if (!b) return;
+  M.vehicles.boat_motor = b;
+  Va.teleport(b, at); P(E).exit(true); P(E).enter(b, true);
+}
+
 // ================= מהבית אל הסירה: עובד גם כשכבר עומדים במרינה (ישר אחרי m19) =================
 const to_boat = {
   enter(M, s, st, E) {
@@ -120,8 +132,7 @@ const wreck_dive = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     st.phase = 'go'; st.req = BOAT; st.t = 0; st.cam = createCam(E); noYoni(E, M);
-    const p = E.pos();
-    if (p.vid && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, marinaDock(E));
+    seatInBoat(E, M, marinaDock(E));
     E.weather('clear');
   },
   travel(M, s, st, E) { const p = E.pos(); if (st.phase !== 'go' || !p.vid || dist(p, ANCHOR) < 500) return false; E.travelTo({ x: ANCHOR.x + 90, z: ANCHOR.z - 150, heading: headingOf(-90, 150) }); return true; },
@@ -344,7 +355,7 @@ const boat_escape = {
   wantsInteract: (M, s, st) => st.phase === 'flinch',
   enter(M, s, st, E) {
     st.phase = 'show'; st.req = BOAT; st.t = 0; st.cam = createCam(E); noYoni(E, M);
-    const p = E.pos(); if (p.vid && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, { x: ANCHOR.x, z: ANCHOR.z, heading: headingOf(GATE.x - ANCHOR.x, GATE.z - ANCHOR.z) });
+    seatInBoat(E, M, { x: ANCHOR.x, z: ANCHOR.z, heading: headingOf(GATE.x - ANCHOR.x, GATE.z - ANCHOR.z) });
   },
   tick(M, s, st, E, dt) {
     st.t += dt; sea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); namePlate(E, M);
