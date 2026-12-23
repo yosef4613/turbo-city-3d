@@ -14,7 +14,7 @@ export const STALLS = [59, 63, 67, 71, 75, 79];         // חניית אורחי
 export const STALL_OWN = { u: 59, v: 8, h: S }, STALL_LONG = { u: 95, v: 10.5, h: W };
 export const BACK = { u: 16.5, v: 12, h: S };           // הרכב של השחקן מחכה לו כאן בסוף
 export const STRIP = { v: 68, v0: 60.5, v1: 75.5 };     // רצועת הסלאלום
-export const RAMP = { u: 27, w: 3, v0: 24, v1: 33, v2: 43, v3: 52, h: 1.1 };
+export const RAMP = { u: 27, w: 3.4, v0: 24, v1: 33, v2: 43, v3: 52, h: 1.1 };
 export const CURB = 19;                                  // שפת המדרכה הצפונית
 export const STOPLINE = { v: 44, u0: 88, u1: 97 };
 export const DOCK = { u: 98, bays: [30, 35, 40], v0: 25.5, v1: 43.5, h: 1.1 };

@@ -50,7 +50,7 @@ export function* buildYard(ctx) {
     }
     return best;
   }
-  function line(u0, v0, u1, v1, w = 0.14, c = '#f2f2ea', lift = 0.028) {
+  function line(u0, v0, u1, v1, w = 0.14, c = '#f2f2ea', lift = 0.045) {
     const L = Math.hypot(u1 - u0, v1 - v0) || 1, nu = (-(v1 - v0) / L) * w / 2, nv = ((u1 - u0) / L) * w / 2, n = Math.max(1, Math.ceil(L / 1.6)), cc = col(c);
     const q = (u, v) => [X(u), surf(u, v) + lift, Z(v)];
     for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, ua = u0 + (u1 - u0) * a, va = v0 + (v1 - v0) * a, ub = u0 + (u1 - u0) * b, vb = v0 + (v1 - v0) * b; up(q(ua - nu, va - nv), q(ua + nu, va + nv), q(ub + nu, vb + nv), q(ub - nu, vb - nv), cc, [K.MARK, 0, 3, 0]); }
@@ -63,7 +63,7 @@ export function* buildYard(ctx) {
   // כיתוב על האספלט, קורא מי שנוסע בכיוון h
   const paint = (u, v, w, h, draw, head = 0, px = 256) => {
     const g = new THREE.PlaneGeometry(w, h, Math.max(1, Math.ceil(w / 1.4)), Math.max(1, Math.ceil(h / 1.4))), p = g.attributes.position, n = g.attributes.normal, c = Math.cos(head), s = Math.sin(head);
-    for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), pu = u + a * c + b * s, pv = v + a * s - b * c; p.setXYZ(i, X(pu), surf(pu, pv) + 0.045, Z(pv)); n.setXYZ(i, 0, 1, 0); }
+    for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), pu = u + a * c + b * s, pv = v + a * s - b * c; p.setXYZ(i, X(pu), surf(pu, pv) + 0.065, Z(pv)); n.setXYZ(i, 0, 1, 0); }
     board.add(cell(w, h, draw, px), g, 0, 0, 0, 0, [0.1, 0.25]);
   };
 
