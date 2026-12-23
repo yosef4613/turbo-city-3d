@@ -62,7 +62,7 @@ export function createProps(ctx, D) {
       let m = plates.get(b.id);
       if (!m) {
         const big = b.def.type === 'albatross', half = big ? 1.4 : 1.2, z0 = big ? 0.5 : 0.3, z1 = z0 + (big ? 2.3 : 1.9), y0 = big ? 0.86 : 0.7, h = (z1 - z0) / 4, P = [], U = [], N = [];
-        for (const s of [-1, 1]) { const T = big ? 1.37 : 1.22, X = (y) => s * (half * (1 - 0.07 * (1 - y / T)) + 0.012), L = s > 0 ? [z1, z0] : [z0, z1], q = [[X(y0 - h), y0 - h, L[0], 0, 0], [X(y0 - h), y0 - h, L[1], 1, 0], [X(y0), y0, L[1], 1, 1], [X(y0), y0, L[0], 0, 1]]; // הדופן צרה כלפי מטה (mesh_boat.js hp) for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i][0], q[i][1], q[i][2]); U.push(q[i][3], q[i][4]); N.push(s, 0, 0); } }
+        for (const s of [-1, 1]) { const T = big ? 1.37 : 1.22, X = (y) => s * (half * (1 - 0.07 * (1 - y / T)) + 0.012), L = s > 0 ? [z1, z0] : [z0, z1], q = [[X(y0 - h), y0 - h, L[0], 0, 0], [X(y0 - h), y0 - h, L[1], 1, 0], [X(y0), y0, L[1], 1, 1], [X(y0), y0, L[0], 0, 1]]; /* הדופן צרה כלפי מטה — mesh_boat.js hp */ for (const i of [0, 1, 2, 0, 2, 3]) { P.push(q[i][0], q[i][1], q[i][2]); U.push(q[i][3], q[i][4]); N.push(s, 0, 0); } }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
         m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: plate(b.def.name, big), transparent: true, roughness: 0.5, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'sea-name-' + b.id; plates.set(b.id, m);
       }
