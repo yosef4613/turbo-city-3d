@@ -10,6 +10,7 @@ export default function create() {
     dispose() {},
     api: {
       stage: () => 1, info, stages: () => [], invest: () => ({ ok: false, reasons: ['לא זמין כרגע'] }),
+      grant: () => false,
       pois: () => [], poi: () => null, index: () => info().index, lot: () => null, site: () => ({ fallback: true }),
       setStage: () => 1, finishBuild: () => false, fleet: () => null, interior: () => null,
     },
