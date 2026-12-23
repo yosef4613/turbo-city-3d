@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { builder } from './geom.js';
 import { decode } from './decode.js';
-import { drawSide, drawTruck, drawRear } from './ads.js';
 import { loadHQ } from './local.js';
 import { createAtlas } from './atlas.js';
 
@@ -47,11 +46,15 @@ export function createWraps({ ctx }) {
     cells.set(key, c);
     const cell = big ? BIG(i) : SMALL(i);
     const done = () => { if (cells.get(key) === c) c.state = 1; };
-    if (id !== 'airport-taxi') { atlas.paint(cell, (g, w, h) => (part === 'rear' ? drawRear : part === 'side' ? drawTruck : drawSide)(g, w, h, BRANDS[id]), 5, done); return c; }
-    loadHQ(id).then((m) => m.default.logo).then((P) => {
+    let src;
+    if (id !== 'airport-taxi') {
+      const { name, slogan, kind, type, colors } = BRANDS[id];
+      src = decode({ kind: 'ad', form: part === 'rear' ? 'rear' : part === 'side' ? 'truck' : 'side', brand: { name, slogan, kind, type, colors }, w: cell[2], h: cell[3] }, 5);
+    } else src = loadHQ(id).then((m) => m.default.logo).then((P) => {
       if (!P) throw new Error('אין נתונים');
       return decode(P.L ? { kind: 'tcb', part: P, w: cell[2], h: cell[3], bg: P.L[0][0], fit: 'contain' } : { kind: 'rects', part: P, w: cell[2], h: cell[3], bg: '#ffffff', pad: 0.04, fit: 'contain', trim: true }, 5);
-    }).then((bmp) => atlas.put(cell, bmp, 5, done)).catch(() => { cells.delete(key); arr[i] = null; });
+    });
+    src.then((bmp) => atlas.put(cell, bmp, 5, done)).catch(() => { cells.delete(key); arr[i] = null; });
     return c;
   }
   // חיתוך אמצע התא (4:1) ליחס צר יותר — הטקסט כולו באמצע, רק האיורים בקצוות יורדים

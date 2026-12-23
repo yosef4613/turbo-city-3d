@@ -1,7 +1,11 @@
 // ציור חלק של מותג/סמל לתוך תא (משותף ל-Worker ולחוט הראשי כגיבוי).
 // job: { kind: 'rects' | 'tcb', part, w, h, bg, pad (0..0.5), fit: 'contain' | 'cover', trim (חיתוך שוליים לבנים) }
+//   או { kind: 'ad', form: 'side' | 'truck' | 'rear', brand } — פרסומת לאוטובוס/משאית שמצוירת בקוד (ads.js)
+import { drawSide, drawTruck, drawRear } from './ads.js';
+
 export function render(g, job, { texture, drawFine, mk }) {
   const { w, h } = job, pad = job.pad || 0;
+  if (job.kind === 'ad') { (job.form === 'rear' ? drawRear : job.form === 'truck' ? drawTruck : drawSide)(g, w, h, job.brand); return; }
   g.fillStyle = job.bg || '#ffffff'; g.fillRect(0, 0, w, h);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const bx = w * pad, by = h * pad, bw = w - 2 * bx, bh = h - 2 * by;
