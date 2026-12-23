@@ -15,6 +15,7 @@ import { loadLogos, setBrands } from '../inside/labels.js';
 import { nightFactor } from '../inside/material.js';
 import { createWalker } from '../inside/walker.js';
 import { crowdSteps } from '../inside/crowd.js';
+import { primePeople } from '../airport/terminal/people.js';
 import { createDoors } from '../inside/doors.js';
 import { CATALOG } from '../inside/catalog.js';
 import { skyColors } from '../airport/terminal/outside.js';
@@ -26,6 +27,8 @@ import { ACTIONS } from '../../../core/input.js';
 
 export const MALL_LAYER = 8;
 // שם המקש מתוך ACTIONS (כמו במשחק הקודם: F — מקום/דלת/פעולה, E — רכב); KeyF → "F"
+// השלטים שרואים מהאטריום בכניסה; הגלריה, הכלבו, הסופר ופנים החנויות — מצוירים שנייה אחרי הכניסה
+const EARLY = /^(welcome|banner|p-|exit|upstairs|directory|foodcourt|food-|shop-|juice|pretzel|dept$|super$)/;
 const keyOf = (a) => String((ACTIONS[a] && ACTIONS[a][0]) || '').replace(/^Key/, '');
 const KF = keyOf('action');
 const WARM = new THREE.Color(1, 0.9, 0.78);
@@ -127,9 +130,10 @@ export function withMall(lm, { world, env, ctx }) {
   function* build(S) {
     const tA = performance.now(), ms = {}, logos = loadLogos();
     yield S.CLOSE;
+    const crowdO = { quality: call('render', 'quality') === 'low' ? 'low' : 'high', pool: POOL, eager: 3 }; primePeople(S, crowdO); // ב-Worker, במקביל לגאומטריה
     S.label('סמלים'); yield logos; yield 0.1;
     S.label('גאומטריה, אור ושלטים');
-    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], cap: 150000 }, (K) => buildMall(K, P), S);
+    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], early: EARLY, cap: 150000 }, (K) => buildMall(K, P), S);
     Object.assign(ms, C.ms); yield 0.55;
     S.label('הרכבה');
     const M = insideMats(), group = new THREE.Group();
@@ -150,14 +154,14 @@ export function withMall(lm, { world, env, ctx }) {
     const walker = createWalker({ segs: C.K.segs, boxes: C.K.boxes }, { levels: [{ y: 0, bounds: HALL }, { y: Y2, bounds: HALL, areas }], ramps: ESCALATORS });
     yield 0.6;
     S.label('דמויות');
-    const tP = performance.now(), q = call('render', 'quality');
-    const people = yield* crowdSteps(S, group, C.K.spots, { quality: q === 'low' ? 'low' : 'high', layer: MALL_LAYER, pool: POOL, workerRole: 'seller' });
+    const tP = performance.now();
+    const people = yield* crowdSteps(S, group, C.K.spots, { ...crowdO, layer: MALL_LAYER, workerRole: 'seller' });
     ms.people = Math.round(performance.now() - tP); yield 0.75;
     group.traverse((obj) => { obj.layers.set(MALL_LAYER); if (obj.isMesh || obj.isPoints) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     bagMesh.traverse((o) => o.layers.set(MALL_LAYER)); // השקית ביד — מחוץ לקבוצה המסובבת (במרחב העולם)
     group.updateMatrixWorld(true); yield;
     S.label('כרטיס');
-    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx);
+    for (const tx of [C.goods, C.signs, C.mapTex]) yield* S.texture(tx, tx === C.signs ? { until: C.labels.until } : undefined);
     yield 0.9;
     yield* S.warm(group, { layer: MALL_LAYER });
     ms.total = Math.round(performance.now() - tA);
