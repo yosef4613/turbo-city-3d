@@ -9,7 +9,7 @@
 // סדר הטיפול ב-F בצעד אחד: city (הטרמינל) → missions (פעולה במשימה / דילוג על משפט — אם עשתה משהו, consume) → ui (כאן) → home.
 
 const SHOW_KMH = 30;    // מעל זה — בלי הנחיה (נוסעים דרך, לא עוצרים)
-const BIZ_R = 24;       // מ' ממרכז הבניין של העסק
+const BIZ_R = 14;       // מ' מהדלת של הנכס (כמו economy canBuyHere)
 const LEAVE_PAD = 12;   // מ' מעבר לרדיוס — התפריט שנפתח ב-F נסגר
 const GARAGE_POI = 'garage_turbo';
 const EVERY = 6;        // חישוב המקום הקרוב — כל 6 צעדים (0.1 שנ')
@@ -53,14 +53,15 @@ export function createPlaces(U, env) {
     let best = null, bd = BIZ_R * BIZ_R;
     for (const b of bizList()) {
       const d = (b.x - p.x) ** 2 + (b.z - p.z) ** 2;
-      if (d < bd) { bd = d; best = b; }
+      // שני נכסים באותה דלת (דירות, קומות משרדים) — קודם זה שעוד לא שלך; השני מופיע באותו מסך
+      if (d < bd || (best && d === bd && best.owned && !b.owned)) { bd = d; best = b; }
     }
     if (!best) return null;
     const b = best;
     // ברגל, ולעסק יש דלת שנכנסים בה בהליכה (city/inside): בלי הנחיית F ברחוב — "לקנות או לנהל את העסק" נמצא אצל המוכר בפנים
     if (safe('player', 'mode') === 'foot' && walkIn(b.id)) return null;
     return {
-      id: 'biz:' + b.id, name: b.name, sub: b.owned ? 'העסק שלך' : b.available ? 'למכירה' : 'עסק', x: b.x, z: b.z, r: BIZ_R,
+      id: 'biz:' + b.id, name: b.group === 'apt' || b.group === 'office' ? b.name.split(' — ')[1] || b.name : b.name, sub: b.owned ? (b.group === 'biz' ? 'העסק שלך' : 'בבעלותך') : b.available ? 'למכירה' : b.type, x: b.x, z: b.z, r: BIZ_R,
       open: () => { env.phone.open('business'); env.phone.openApp('bizinfo', { id: b.id, title: b.name }); return true; },
       app: ['business', 'bizinfo'],
     };

@@ -639,9 +639,11 @@ export default function create() {
     phoneMessage(from, text, opts = {}) { if (phone) phoneMessage(from, text, opts); },
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
-    openPhone(app) {
+    // args — למסך פנימי: openPhone('bizinfo', { id, title }) פותח את הנכס, ו"חזרה" חוזרת לרשימה
+    openPhone(app, args) {
       if (!phone || menus.isOpen) return false;
       if (fullmap.isOpen) closeMap();
+      if (app === 'bizinfo' && args && args.id) { phone.open('business'); phone.openApp('bizinfo', args); return true; }
       return phone.open(app);
     },
     closePhone() { return phone ? phone.close() : false; },
