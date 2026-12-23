@@ -34,9 +34,14 @@ vec3 tap( vec2 o ) {
 	return c;
 }
 void main() {
+	#ifdef FIRST
+	// כל דגימה ליניארית כאן נופלת בין 4 טקסלים: 5 דגימות מכסות את אותו ריבוע 4×4 (הרמות הבאות מחליקות ממילא)
+	vec3 c = tap( vec2( 0.0 ) ) * 0.32 + ( tap( vec2( -1.0, 1.0 ) ) + tap( vec2( 1.0, 1.0 ) ) + tap( vec2( -1.0, -1.0 ) ) + tap( vec2( 1.0, -1.0 ) ) ) * 0.17;
+	#else
 	vec3 c = ( tap( vec2( -1.0, 1.0 ) ) + tap( vec2( 1.0, 1.0 ) ) + tap( vec2( -1.0, -1.0 ) ) + tap( vec2( 1.0, -1.0 ) ) ) * 0.125;
 	c += ( tap( vec2( -2.0, 2.0 ) ) + tap( vec2( 0.0, 2.0 ) ) + tap( vec2( 2.0, 2.0 ) ) + tap( vec2( -2.0, 0.0 ) ) + tap( vec2( 0.0 ) )
 		+ tap( vec2( 2.0, 0.0 ) ) + tap( vec2( -2.0, -2.0 ) ) + tap( vec2( 0.0, -2.0 ) ) + tap( vec2( 2.0, -2.0 ) ) ) * 0.05556;
+	#endif
 	#ifdef FIRST
 	if ( ( floatBitsToUint( c.r + c.g + c.b ) & 0x7f800000u ) == 0x7f800000u ) c = vec3( 0.0 );
 	#endif

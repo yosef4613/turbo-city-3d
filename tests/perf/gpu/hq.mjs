@@ -257,7 +257,7 @@ for (const q of QS) {
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-    await page.goto(server.url + `?test&nomenu&nosave&rsoft=0&rq=${q}&tod=${c.tod}&weather=${c.wx}${EXTRA ? '&' + EXTRA : ''}`);
+    await page.goto(server.url + `?test&nomenu&nosave&rstill&rsoft=0&rq=${q}&tod=${c.tod}&weather=${c.wx}${EXTRA ? '&' + EXTRA : ''}`);
     await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 900000 });
     log(q, cn, 'מוכן');
     await page.evaluate(() => {
