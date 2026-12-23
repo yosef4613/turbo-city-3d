@@ -145,7 +145,8 @@ B.generator = () => {
 B.gear = (o) => {
   const R = o.r || 0.55, T = 0.12, n = o.teeth || 18;
   const g = new THREE.Group();
-  const br = mat('#b0812f', { m: 0.85, r: 0.35 }), dk = mat('#5e4520', { m: 0.7, r: 0.4 });
+  // פליז: מתכתיות נמוכה ומעט אור עצמי — בלילה, בלי מפת סביבה, מתכת מלאה נראתה שחורה
+  const br = mat('#c8953c', { m: 0.35, r: 0.42, e: 0x6b4512, ei: 0.45 }), dk = mat('#7c5a28', { m: 0.35, r: 0.5, e: 0x3a2508, ei: 0.45 });
   const disc = new THREE.Group(); g.add(disc);
   const d = cyl(R, T, br); d.rotation.x = Math.PI / 2; disc.add(d);
   for (let i = 0; i < n; i++) { const a = (i * TAU) / n; const t = box(0.11, 0.12, T, br); t.position.set(Math.cos(a) * (R + 0.04), Math.sin(a) * (R + 0.04), 0); t.rotation.z = a; disc.add(t); }
