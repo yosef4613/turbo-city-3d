@@ -1310,6 +1310,7 @@ function m27Lesson(k) {
       vid = k.car('shuki_coupe', { ...rel({ x: q.x, z: q.z, h: q.heading }, 1.8, 0), h: q.heading }, { driver: 'ai' });
       drv = createDriver(path, { speed: 17, startS: s0 });
       k.npc('shuki', { x: q.x + 3, z: q.z, h: q.heading }); k.N.board('shuki', { vid, seat: 'driver', instant: true });
+      k.V.setUpgrades(vid, { engine: 3, brakes: 3, grip: 3 }); // הרכב שלו משופר — הוא זה שמוביל
     },
     tick(dt) {
       const p = k.pos(), v = k.vehicle(vid);
@@ -1329,7 +1330,7 @@ function m27Lesson(k) {
       }
       // שוקי: נוסע לפניך, מאט כשאתה רחוק, ועוצר כשפספסת שער
       const gap = drv.progress() - ps, home = LEN - drv.progress() < 6;
-      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 6 ? 28 : gap < 28 ? 25 : 18;
+      let want = missed ? 0 : gap > 75 ? 0 : gap > 50 ? 8 : gap < 16 ? 30 : gap < 30 ? 26 : 18;
       if (g && !missed && drv.progress() > g.s + 45) want = 0;
       wait = want === 0 ? wait + dt : 0;
       if (wait > 7 && gap > 75 && !farSaid) { farSaid = true; talk('far'); }
@@ -1338,8 +1339,6 @@ function m27Lesson(k) {
       const at = pointAlong(path, drv.progress());
       offT = dist(v, at) > 13 ? offT + dt : 0;
       if (offT > 1.8 && d > 16) { offT = 0; o.teleport = { x: at.x, z: at.z, heading: at.heading }; }
-      // יוסף לפניו — עוקף אותו משמאל (הוא המורה)
-      if (gap < 7 && d < 26 && want > 0) { const q = rel(pointAlong(path, drv.progress() + 15), -3.4, 0); o.controls.steer = clamp(wrap(headingOf(q.x - v.x, q.z - v.z) - v.heading) * 2, -1, 1); }
       k.V.setControls(vid, home || want === 0 ? { brake: 1 } : o.controls);
       if (o.teleport && d > 16) k.V.teleport(vid, o.teleport);
       if (gi >= gates.length && !fin && dist(p, FINISH) < 11) {
