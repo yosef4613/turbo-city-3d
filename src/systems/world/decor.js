@@ -156,13 +156,13 @@ function flowerPatch(seed, petal, { h = 0.3, spike = false, leaf = '#6E9A45' } =
     }
     return b.geometry();
   }
-  // 4 צרורות פרחים קטנים (כרטיסים נוטים) ו-11 ראשי פרח גדולים, בגבהים שונים
+  // 4 צמחים זקופים (כרטיסים עומדים: עלים ירוקים ופרחים) ו-11 ראשי פרח בודדים, בגבהים שונים
   for (let i = 0; i < 4; i++) {
-    const a = i * 1.571 + 0.5 + r() * 0.6, d = 0.42 + r() * 0.3, q = r() * 3.14, w = 0.24 + r() * 0.06;
-    card(b, V(Math.cos(a) * d, h * 0.85, Math.sin(a) * d), V(Math.cos(q) * w, 0, Math.sin(q) * w), V(-Math.sin(q) * w * 0.7, w * 0.6, Math.cos(q) * w * 0.7), CELL.FLOWER, mul(p, 0.85), mul(p, 1.15), UP, 0.2, 0.3);
+    const a = i * 1.571 + 0.5 + r() * 0.6, d = 0.4 + r() * 0.35, k = 0.9 + r() * 0.2;
+    stand(b, Math.cos(a) * d, Math.sin(a) * d, a + 0.8 + r(), 0.62, h * 1.5, CELL.FLOWER, mul(p, 0.85 * k), mul(p, 1.12 * k), { lean: (r() - 0.5) * 0.3, sway: 0.3, y: -0.1 });
   }
   for (let i = 0; i < 11; i++) {
-    const a = i * 2.399963 + 0.7, d = Math.sqrt((i + 0.3) / 11) * 1.05, x = Math.cos(a) * d, z = Math.sin(a) * d, y = h * (0.85 + r() * 0.45), q = r() * 6.28, w = 0.13 + r() * 0.05, k = 0.9 + r() * 0.25;
+    const a = i * 2.399963 + 0.7, d = Math.sqrt((i + 0.3) / 11) * 1.05, x = Math.cos(a) * d, z = Math.sin(a) * d, y = h * (0.5 + r() * 0.5), q = r() * 6.28, w = 0.13 + r() * 0.05, k = 0.9 + r() * 0.25;
     const e = (j) => V(x + Math.cos(q + j * 1.571) * w, y + (j % 2 ? 0.05 : 0.005), z + Math.sin(q + j * 1.571) * w);
     const E = [e(0), e(1), e(2), e(3)], c0 = mul(p, k), c1 = mul(p, 1.25 * k), U = UV_BLOOM;
     b.tri(E[0], E[1], E[2], UP, UP, UP, c0, c1, c0, 0.3, 0.3, 0.3, U[0], U[1], U[2]);
@@ -194,10 +194,25 @@ function cushion() {
   leafBall(b, r, V(0, 0.2, 0), V(0.72, 0.42, 0.68), 15, () => [CELL.SMALL, a], mul(a, 0.8), { size: 0.78, sway: 0.1, up: 1 });
   return b.geometry();
 }
-// שיח פורח (הרדוף, בוגנוויליה): ליבה ירוקה, 6 כרטיסי עלים, 9 כרטיסי פרחים = 38
+// שיח פורח (הרדוף, בוגנוויליה): כיפה ירוקה שיושבת על הקרקע (12), ו-13 כרטיסים מסביב — כולם עלים ופרחים יחד (26) = 38
 function flowerBush(seed, petal, leaf = '#4F7F36') {
   const b = new Builder(), r = rng(seed), g = col(leaf), p = col(petal);
-  leafBall(b, r, V(0, 0.66, 0), V(0.88, 0.86, 0.88), 15, (i) => ((i * 7) % 5 < 2 ? [CELL.BROAD, g] : [CELL.FLOWER, p]), g, { size: 0.98, span: 1.35, sway: 0.35, up: 0.8 });
+  const ring = (y, rad, t) => Array.from({ length: 4 }, (_, i) => V(Math.cos(i * 1.571 + t) * rad, y, Math.sin(i * 1.571 + t) * rad));
+  const lo = ring(-0.12, 0.6, 0.3), mi = ring(0.62, 0.66, 0.5), T = V(0, 1.12, 0), uv = [cellUV(CELL.SOLID, 0.08, 0.55), cellUV(CELL.SOLID, 0.58, 0.55), cellUV(CELL.SOLID, 0.33, 0.95), cellUV(CELL.SOLID, 0.83, 0.95)];
+  const nn = (q) => V(q.x, q.y * 0.5, q.z).normalize().addScaledVector(UP, 0.8).normalize();
+  const c = [mul(g, 0.5), mul(g, 0.8), mul(g, 1.0)];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    b.tri(lo[j], lo[i], mi[i], nn(lo[j]), nn(lo[i]), nn(mi[i]), c[0], c[0], c[1], 0.05, 0.05, 0.25, uv[0], uv[1], uv[2]);
+    b.tri(lo[j], mi[i], mi[j], nn(lo[j]), nn(mi[i]), nn(mi[j]), c[0], c[1], c[1], 0.05, 0.25, 0.25, uv[0], uv[2], uv[3]);
+    b.tri(mi[j], mi[i], T, nn(mi[j]), nn(mi[i]), nn(T), c[1], c[1], c[2], 0.25, 0.25, 0.35, uv[0], uv[1], uv[2]);
+  }
+  for (let i = 0; i < 13; i++) { // כיפה אחידה: מהקרקע ועד הראש, בכל הכיוונים
+    const y = 0.97 - 0.92 * (i / 12), q = Math.sqrt(1 - y * y), a = i * 2.399963 + r() * 0.4, d = V(Math.cos(a) * q, y, Math.sin(a) * q);
+    const pt = V(d.x * 0.78, 0.2 + d.y * 0.92, d.z * 0.78), N = d.clone().add(V(r() - 0.5, r() * 0.5, r() - 0.5).multiplyScalar(0.7)).normalize();
+    const t1 = V(0, 0, 0).crossVectors(N, Math.abs(N.y) < 0.9 ? UP : V(1, 0, 0)).normalize(), t2 = V(0, 0, 0).crossVectors(t1, N).normalize(), h = 0.4 + r() * 0.1, k = 0.72 + 0.36 * y;
+    card(b, pt, t1.multiplyScalar(h), t2.multiplyScalar(h), CELL.FLOWER, mul(p, k * 0.9), mul(p, k * 1.08), nn(pt), 0.3, 0.3);
+  }
   return b.geometry();
 }
 // צבר: ‏11 כפות (‏6 משולשים) + 10 פירות = 76
@@ -433,7 +448,7 @@ const TABLE = [
   ['tuft', () => bladeClump(24, 1.0, 0.7, 0.42, col('#4F7230'), col('#A9C765')), 0, 0.5],
   ['cane', () => bladeClump(26, 1.1, 0.95, 2.5, col('#5D6B35'), col('#C9C884'), { lean: 0.35, sway: 1 }), 0, 1],
   ['cushion', cushion, 0, 0.65], ['cactus', cactus, 1, 1],
-  ['anemone', () => flowerPatch(51, '#E0261C'), 0, 0.55], ['daisy', () => flowerPatch(52, '#F7C51E'), 0, 0.55], ['lupin', () => flowerPatch(53, '#5B45C8', { spike: true, h: 0.42 }), 0, 0.55], ['lily', () => flowerPatch(54, '#F8F4EA', { h: 0.34, leaf: '#6F9660' }), 0, 0.5],
+  ['anemone', () => flowerPatch(51, '#D93A2E'), 0, 0.55], ['daisy', () => flowerPatch(52, '#F2D25A'), 0, 0.55], ['lupin', () => flowerPatch(53, '#5B45C8', { spike: true, h: 0.42 }), 0, 0.55], ['lily', () => flowerPatch(54, '#F8F4EA', { h: 0.34, leaf: '#6F9660' }), 0, 0.5],
   ['oleander', () => flowerBush(61, '#EE6F9E'), 1, 1], ['bougain', () => flowerBush(62, '#D0218F'), 1, 1], ['oleanderW', () => flowerBush(63, '#FBF3EE'), 1, 1],
   ['wheat', gWheat, 0, 0.36], ['wheatM', gWheat, 0, 0.6], ['wheatF', gWheat, 0, 1],
   ['crop', gCrop, 0, 0.36], ['cropM', gCrop, 0, 0.6], ['cropF', gCrop, 0, 1],

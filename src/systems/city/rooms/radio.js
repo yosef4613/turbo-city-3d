@@ -235,6 +235,7 @@ export default (place) => {
     start(R) {
       inside = true;
       R.rad = { st: L.load(R.mem.state), sense: L.senseNew(), lamp: null, pose: null, mix: L.mixNew(), desk: 0, reels: true, run: 0, recRun: 0, spin: 0, tap: null, cargo: { open: false, t: -10 }, speakersHidden: 0, far, papersY: 0.775, coneZ: R.props.cone ? R.props.cone.position.z : 0 };
+      const shots = R.call('missions', 'photosDone'); if (Array.isArray(shots) && shots.length) { R.rad.st.save.photos = [...new Set([...R.rad.st.save.photos, ...shots])].filter((id) => T.PHOTOS.some((p) => p.id === id)); keep(R); } // צילומים שיוסף עשה למרדכי עולים לקיר
       const pp = R.call('player', 'position'); R.rad.door = pp ? { x: pp.x, z: pp.z } : null; roomRadio(R, true);
       R.rad.off = EVENTS.map((ev) => R.ctx.on(ev, (p) => { if (R.rad) R.rad.sense = L.sense(R.rad.sense, ev, p); }));
       R.rad.off.push(R.ctx.on('core:loaded', () => { roomRadio(R, false); if (R.rad) R.rad.door = null; }));

@@ -241,7 +241,7 @@ const SCENE = {
 /** תמונה ממוסגרת: state {i או id, on} */
 export function photo(g, w, h, s = {}) {
   const p = PHOTOS.find((x) => x.id === s.id) || PHOTOS[(s.i || 0) % PHOTOS.length]; base(g, w, h, 264, 200); box(g, 0, 0, 264, 200, '#4a3324'); box(g, 6, 6, 252, 188, '#fdf9ef');
-  g.save(); g.translate(12, 12); g.beginPath(); g.rect(0, 0, 240, 150); g.clip(); if (s.on === false) { box(g, 0, 0, 240, 150, '#d9d5ca'); box(g, 88, 52, 64, 42, '#b3ada0', 7); box(g, 106, 44, 26, 12, '#b3ada0', 4); dot(g, 120, 73, 14, '#d9d5ca'); dot(g, 120, 73, 8, '#b3ada0'); } else SCENE[p.id](g); g.restore();
+  g.save(); g.translate(12, 12); g.beginPath(); g.rect(0, 0, 240, 150); g.clip(); if (s.on === false) { box(g, 0, 0, 240, 150, '#e6dcc6'); g.save(); g.globalAlpha = 0.34; SCENE[p.id](g); g.restore(); g.globalAlpha = 0.4; box(g, 0, 0, 240, 150, '#c9a877'); g.globalAlpha = 1; box(g, 92, 54, 56, 38, 'rgba(74,51,36,.62)', 7); box(g, 108, 47, 22, 10, 'rgba(74,51,36,.62)', 4); dot(g, 120, 73, 12, '#efe4cd'); dot(g, 120, 73, 7, 'rgba(74,51,36,.8)'); } else SCENE[p.id](g); g.restore();
   txt(g, s.on === false ? PHOTO_EMPTY : p.name, 132, 179, 20, s.on === false ? '#9a9382' : '#4a3324', { max: 236 }); g.restore();
 }
 
