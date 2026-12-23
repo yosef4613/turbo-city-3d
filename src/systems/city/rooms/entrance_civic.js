@@ -167,7 +167,7 @@ function buildOne(place, world, env, mat) {
     const lh = H - 0.08, f = S.leaf === 'wood' ? 0.16 : 0.08;
     L(0.01, f, 0.02, lh, 0.08, C.leaf, PL); L(lw - f, lw - 0.01, 0.02, lh, 0.08, C.leaf, PL);
     L(f, lw - f, 0.02, S.leaf === 'wood' ? 0.95 : 0.14, 0.08, C.leaf, PL); L(f, lw - f, lh - f, lh, 0.08, C.leaf, PL);
-    if (S.leaf === 'wood') { L(f + 0.08, lw - f - 0.08, 0.2, 0.78, 0.11, C.leaf2, PL); L(f, lw - f, lh * 0.66, lh * 0.66 + 0.08, 0.08, C.leaf, PL); }
+    if (S.leaf === 'wood') { L(f + 0.08, lw - f - 0.08, 0.2, 0.78, 0.11, C.leaf2, PL); }
     L(f, lw - f, S.leaf === 'wood' ? 0.95 : 0.14, lh - f, 0.03, C.glass, GL);
     L(0.1, 0.15, 0.85, 1.45, 0.2, C.handle, PL); // ידית ליד קו האמצע
     return q.build();
