@@ -166,11 +166,13 @@ const S = {
   async footwall() {
     const L = await g.ev(() => window.__NAV.walls(10));
     let bad = 0, max = 0, n = 0;
+    await g.sit('sedan', { x: 1660, z: 3346, heading: 1.57 }, { clear: 20 }); // אם התרחיש הקודם נגמר בסירה — אין יציאה ביבשה
     for (const w of L) {
+      const s0 = await seq();
       await g.ev((w) => { const P = window.__TC3D.api('player'); if (P.mode() === 'drive') { P.exit(); window.__TC3D.stepOnly(80); } P.teleport(w.px, w.pz, w.h); window.__TC3D.stepOnly(3); }, w);
       await g.hold('KeyW', 150);
       const p = (await g.pos()).player, d = (p.x - w.x) * w.nx + (p.z - w.z) * w.nz; // מרחק חתום מהקיר
-      n++; max = Math.max(max, -d); if (d < 0.1) { bad++; if (bad < 3) await shot('footwall' + bad); }
+      n++; max = Math.max(max, -d); if (d < 0.1) { bad++; console.log('  ', JSON.stringify(w), JSON.stringify({ x: p.x, z: p.z, mode: p.mode, state: p.state }), f(d, 2), JSON.stringify((await evs(s0, 'player:|enter|debug')).slice(0, 4))); if (bad < 3) await shot('footwall' + bad); }
     }
     console.log(`הליכה אל קיר: ${bad}/${n} נכנסים לקיר, עד ${f(max, 2)} מ'`);
   },
