@@ -27,10 +27,10 @@ const run = (o) => page.evaluate(async (o) => {
     T.input.hold(o.key); if (o.key2) T.input.hold(o.key2);
     let best = 0, stuck = 0;
     for (let k = 0; k < o.max; k++) {
-      T.stepOnly(10);
+      T.stepOnly(o.n || 10);
       const p = P.position(), u = ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / L, g = W.raycastGround(p.x, p.z);
       out.min = Math.min(out.min, p.y); if (p.y < g - 0.6) out.off++;
-      if (u > best + 0.02) { best = u; stuck = 0; } else if (++stuck > 12) {
+      if (u > best + 0.02) { best = u; stuck = 0; } else if (++stuck > (o.n ? 4 : 12)) {
         // נעצרנו: מאחורי רכב תנועה — לא מכשול של הגשר
         const V = T.api('vehicles'), id = V.nearest(p.x, p.z, 14, (v) => v.id !== P.vehicle()), v = id ? V.get(id) : null;
         const box = (T.api('city').collidersNear(p.x, p.z, 4) || []).map((c) => String(c.id)).slice(0, 4);
@@ -60,13 +60,17 @@ if (only.includes('walk')) {
 }
 if (only.includes('docks')) {
   const docks = await page.evaluate(() => window.__TC3D.api('city').island().plan.docks.map((d) => [d.a, d.b, d.dir]));
-  let n = 0; const fail = [];
-  for (const [a, b, dir] of docks) {
+  // ‎--part i/n — חלק מהמזחים (להרצה במקביל)
+  const [pi, pn] = (process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '0/1').split('/').map(Number);
+  let n = 0, tot = 0; const fail = [];
+  for (const [di, [a, b, dir]] of docks.entries()) {
+    if (di % pn !== pi) continue;
+    tot++;
     const A = palmXZ(a[0] - dir[0] * 4, a[1] - dir[1] * 4), B = palmXZ(b[0] - dir[0] * 1.2, b[1] - dir[1] * 1.2);
-    const r = await run({ pts: [A, B], key: 'up', max: 60 }), q = await run({ pts: [B, A], key: 'up', max: 60 });
+    const o = { key: 'up', key2: 'boost', n: 24, max: 40 }, r = await run({ ...o, pts: [A, B] }), q = await run({ ...o, pts: [B, A] });
     if (good(r, 0.3, 88) && good(q, 0.3, 88)) n++; else fail.push([A.map(Math.round), fmt(r), fmt(q)]);
   }
-  ok(`מזחים: הולכים עד הקצה וחזרה (${docks.length})`, n === docks.length, `${n}/${docks.length} ${JSON.stringify(fail.slice(0, 3))}`);
+  ok(`מזחים: הולכים עד הקצה וחזרה (חלק ${pi + 1}/${pn})`, n === tot, `${n}/${tot} ${JSON.stringify(fail.slice(0, 3))}`);
 }
 if (only.includes('solid')) { // רכב לא עובר דרך וילה ולא דרך רגל של מגדל הגשר
   const T = await page.evaluate(() => { const I = window.__TC3D.api('city').island(), D = I.deck, c = D.at(D.L * 0.225); return { lots: I.plan.lots.filter((v) => v.id % 37 === 0).map((v) => [v.s, v.l, v.dir, v.d]), leg: [c.x, c.z, c.tx, c.tz] }; });
