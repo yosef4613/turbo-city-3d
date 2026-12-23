@@ -159,12 +159,18 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   let veil = null;
   function fade(text, mid) { if (S.mode === 'fade') return; S.mode = 'fade'; hint(null); if (typeof document !== 'undefined') { if (!veil) { veil = document.createElement('div'); veil.dataset.roomsVeil = '1'; veil.style.cssText = 'position:fixed;inset:0;z-index:54;background:#0b1118;color:#ffe2a6;display:flex;align-items:center;justify-content:center;font:800 34px Rubik,Assistant,"Arial Hebrew",Arial,sans-serif;direction:rtl;opacity:0;transition:opacity .22s;pointer-events:none'; document.body.appendChild(veil); } veil.textContent = text; void veil.offsetWidth; veil.style.opacity = '1'; } S.fade = { t: 0, mid }; }
 
+  /** שורה מוקלטת (tools/voices_rooms.mjs): הקול, והכתובית שהממשק מציג איתו. false — אין הקלטה, או שמישהו מדבר עכשיו */
+  function voiced(P, k, text) {
+    const lineId = 'room.' + String(pl.file || pl.id).replace(/^\.\/|\.js$/g, '') + '.' + P.id + '.' + k;
+    if (!call('audio', 'recorded', lineId) || call('audio', 'speaking')) return false;
+    P.anim.talk(true); P.talkT = Math.max(2.4, text.length / 13); P.faceT = { x: st.x, z: st.z }; call('audio', 'say', P.d.name || 'client', text, { lineId }); return true;
+  }
   // ---------- פעולות ----------
   function nearest() {
     let b = null, bd = 1e9; const rid = S.room;
     for (const a of actions) { if (a.si !== st.si) continue; const d = Math.hypot(st.x - a.x, st.z - a.z); if (d > a.r || (d >= bd && !(a.first && b && !b.first)) || (b && b.first && !a.first)) continue; if (a.roomId && !a.any && rid && a.roomId !== rid) continue; if (a.when) { let ok = false; try { ok = a.when(R); } catch { ok = false; } if (!ok) continue; } bd = d; b = a; }
     const P = people.near(st.x, st.z, st.si, Math.min(1.7, bd + 0.2), (p) => p.d.lines && p.vis && (!b || p.d.first));
-    if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; R.say(P, L[k]); } };
+    if (P && (!b || P.d.first)) return { id: 'talk:' + P.id, text: 'לדבר עם ' + (P.d.name || 'האיש'), sub: P.d.title || '', run: () => { const L = typeof P.d.lines === 'function' ? P.d.lines(R) : P.d.lines; const k = (P.li = (P.li ?? -1) + 1) % L.length; if (L === P.d.lines && voiced(P, k, L[k])) return; R.say(P, L[k]); } };
     return b;
   }
   const val = (v) => (typeof v === 'function' ? v(R) : v);
