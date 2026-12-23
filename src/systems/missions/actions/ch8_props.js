@@ -6,6 +6,7 @@ import { registerProp } from './props.js';
 import { box, cyl, sphere, mat, beam } from '../jobs/fx.js';
 
 const V = (x, y, z) => ({ x, y, z });
+const V3S = new THREE.Vector3(0.92, 0.95, 1.2); // פלפל: מאורך מעט (הכדור עצמו מוקטן ב-scale — מכפילים, לא מחליפים)
 const at = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
 const rod = (a, b, r, m) => { const o = cyl(r, 1, m); beam(o, a, b, r); return o; };
 const none = () => {};
@@ -104,9 +105,9 @@ function trayInto(g, y, kind) {
   for (const [w, d, x, z] of [[0.52, 0.02, 0, 0.17], [0.52, 0.02, 0, -0.17], [0.02, 0.34, 0.25, 0], [0.02, 0.34, -0.25, 0]]) g.add(at(box(w, 0.05, d, M.steel()), x, y + 0.03, z));
   const c = (h) => mat(h, { r: 0.8, m: 0 }), rn = (i) => { const q = Math.sin(i * 12.9898 + kind * 78.2) * 43758.5; return q - Math.floor(q); };
   if (kind % 3 === 0) { // פיתות, נשענות אחת על השנייה
-    for (let i = 0; i < 8; i++) { const x = -0.175 + (i % 4) * 0.117, z = i < 4 ? -0.075 : 0.075; g.add(at(cyl(0.072, 0.02, c(i % 3 ? '#e9c98d' : '#dfb673')), x, y + 0.05 + (i % 2) * 0.012, z, 0.2, 0, 0.16), at(cyl(0.03, 0.021, c('#c98f4c')), x + 0.012, y + 0.053 + (i % 2) * 0.012, z + 0.01, 0.2, 0, 0.16)); }
+    for (let i = 0; i < 8; i++) { const x = -0.175 + (i % 4) * 0.117, z = i < 4 ? -0.075 : 0.075; g.add(at(cyl(0.072, 0.02, c(i % 3 ? '#e8b45e' : '#dba24a')), x, y + 0.064 + (i % 2) * 0.012, z, 0.2, 0, 0.16), at(cyl(0.03, 0.021, c('#b0702e')), x + 0.012, y + 0.067 + (i % 2) * 0.012, z + 0.01, 0.2, 0, 0.16)); }
   } else if (kind % 3 === 1) { // פלפלים ממולאים — האמצעי, החריף
-    for (let i = 0; i < 10; i++) { const x = -0.19 + (i % 5) * 0.095, z = i < 5 ? -0.075 : 0.075, s = sphere(0.046, c(i % 3 === 1 ? '#f08a1e' : '#dd3a24')); s.scale.set(0.92, 0.95, 1.2); g.add(at(s, x, y + 0.062, z), at(cyl(0.028, 0.016, c('#f3e3bd')), x, y + 0.104, z), at(box(0.012, 0.02, 0.012, c('#4f8a34')), x + 0.014, y + 0.116, z)); }
+    for (let i = 0; i < 10; i++) { const x = -0.19 + (i % 5) * 0.095, z = i < 5 ? -0.075 : 0.075, s = sphere(0.046, c(i % 3 === 1 ? '#f08a1e' : '#dd3a24')); s.scale.multiply(V3S); g.add(at(s, x, y + 0.062, z), at(cyl(0.028, 0.016, c('#f3e3bd')), x, y + 0.104, z), at(box(0.012, 0.02, 0.012, c('#4f8a34')), x + 0.014, y + 0.116, z)); }
   } else { // סלט קצוץ
     g.add(at(box(0.46, 0.03, 0.3, c('#8fc25a')), 0, y + 0.04, 0));
     for (let i = 0; i < 54; i++) g.add(at(box(0.026, 0.02, 0.026, c(['#e2402e', '#a9d66b', '#f4f1df', '#5fa53c'][i % 4])), -0.21 + rn(i) * 0.42, y + 0.06 + rn(i + 90) * 0.014, -0.13 + rn(i + 40) * 0.26, rn(i) * 0.8, rn(i + 7) * 3, 0));
