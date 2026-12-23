@@ -106,7 +106,7 @@ export function idlePose(p, t, shift) {
   const br = breath(t);
   if (shift === undefined) shift = stepNoise(t, 7.5, 1.6, 3) * 0.9;
   const aS = Math.abs(shift), sway = Math.sin(t * 0.61) * 0.5 + Math.sin(t * 0.37) * 0.5;
-  p.hx = 0.034 * shift + 0.004 * sway; p.hy = 0.946 - 0.009 * aS + 0.0015 * br; p.hz = 0.004 * Math.sin(t * 0.47); p.hp = 0.015; p.hyaw = 0.05 * shift; p.hr = 0.055 * shift;
+  p.hx = 0.034 * shift + 0.004 * sway; p.hy = 0.9495 - 0.002 * aS + 0.0005 * br; p.hz = 0.004 * Math.sin(t * 0.47); p.hp = 0.015; p.hyaw = 0.05 * shift; p.hr = 0.055 * shift;
   p.sp = 0.01 - 0.008 * br; p.sy = -0.03 * shift; p.sr = -0.045 * shift; p.cp = -0.025 - 0.022 * br; p.cy = -0.01 * shift; p.cr = -0.03 * shift;
   p.np = 0.03 + 0.012 * br; p.ny = 0; p.nr = 0.01 * shift;
   p.hdp = -0.01 + 0.012 * br + 0.012 * Math.sin(t * 0.21); p.hdy = 0; p.hdr = 0.01 * shift + 0.008 * sway;
@@ -370,11 +370,11 @@ export function createSolver(char) {
 
   // IK של שתי עצמות: A (שורש), T (מטרה), אורכים, pole (כיוון המפרק האמצעי), zSign (+1: ה-Z המקומי לכיוון ה-pole)
   // מחזיר בסיסים למודל: qa (עליון), qb (תחתון). מתיחה מלאה — רכה (המפרק לא "ננעל" בקפיצה)
-  function twoBone(A, T, L1, L2, pole, zSign, qa, qb) {
+  function twoBone(A, T, L1, L2, pole, zSign, qa, qb, da = 0.012) { // da — כמה לפני המתיחה המלאה מתחיל הריכוך
     v1.subVectors(T, A);
     let d = v1.length();
     const dir = v1.multiplyScalar(1 / Math.max(1e-6, d));
-    const full = L1 + L2 - 5e-4, da = 0.012;
+    const full = L1 + L2 - 5e-4;
     if (d > full - da) d = full - da * Math.exp(-(d - (full - da)) / da);
     d = Math.max(d, Math.abs(L1 - L2) + 1e-3);
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
@@ -416,7 +416,7 @@ export function createSolver(char) {
     qYaw.setFromAxisAngle(UP, p.hyaw * 0.5 + gyaw * 0.35 + knee);
     pole.set(0, 0, -1).applyQuaternion(qYaw);
     pole.y += 0.9 * smooth(-0.05, -0.3, p.hp); // בישיבה הברכיים מצביעות למעלה־קדימה
-    twoBone(hip, tgt, LEN.thigh, LEN.shin, pole, -1, qT, qK);
+    twoBone(hip, tgt, LEN.thigh, LEN.shin, pole, -1, qT, qK, 0.0025); // רגל: fitHips כבר דואג שהאגן לא גבוה מדי
     qInv.copy(qH).invert();
     S.thigh.quaternion.copy(qT).premultiply(qInv);
     qInv.copy(qT).invert();
