@@ -120,16 +120,18 @@ function collide(env, k) {
   };
   const rect = (r, t, y0, y1, extra) => { const [a, b, c, d] = r; wallC(a, c, b, c, t, y0, y1, extra); wallC(b, c, b, d, t, y0, y1, extra); wallC(b, d, a, d, t, y0, y1, extra); wallC(a, d, a, c, t, y0, y1, extra); };
   const { hall, wing, portico, podium, stairs, lot, tower } = SYN, yb = G0 - 1;
-  rect([-hall.v, hall.v, hall.s0, hall.s1], 1.6, F - 1, F + hall.h + 4);
+  // המזהים של ארבעת הבניינים מנתוני העולם — כך העיר סופרת אותם והולכי הרגל יודעים שיש כאן בניין
+  rect([-hall.v, hall.v, hall.s0, hall.s1], 1.6, F - 1, F + hall.h + 4, { id: SYN.ids.hall });
   rect([-hall.v + 1.4, hall.v - 1.4, hall.s0 + 1.4, hall.s1 - 1.4], 1.6, F - 1, F + 4);
   for (const [tv, ts] of towers()) rect([tv - tower.half, tv + tower.half, ts - tower.half, ts + tower.half], 1.2, F - 1, F + tower.h);
   for (const m of [-1, 1]) {
-    wallC(m * wing.v1, wing.s0, m * wing.v1, wing.s1, 1.6, F - 1, F + wing.h);
+    const wid = { id: m > 0 ? SYN.ids.wingE : SYN.ids.wingW };
+    wallC(m * wing.v1, wing.s0, m * wing.v1, wing.s1, 1.6, F - 1, F + wing.h, wid);
     wallC(m * wing.v0, wing.s0, m * wing.v1, wing.s0, 1.6, F - 1, F + wing.h);
     wallC(m * wing.v0, wing.s1, m * wing.v1, wing.s1, 1.6, F - 1, F + wing.h);
     // האכסדרה: קירות הצד והעמודים
     wallC(m * (portico.v - 0.7), portico.s0, m * (portico.v - 0.7), portico.s1, 1.6, F - 1, F + portico.h);
-    wallC(m * 17.6, portico.s1 - 0.8, m * portico.v, portico.s1 - 0.8, 2.0, F - 1, F + portico.h);
+    wallC(m * 17.6, portico.s1 - 0.8, m * portico.v, portico.s1 - 0.8, 2.0, F - 1, F + portico.h, { id: SYN.ids.portico });
     wallC(m * 5.0, portico.s1 - 0.8, m * 8.4, portico.s1 - 0.8, 2.0, F - 1, F + portico.h);
     // מעקה הפודיום ולחיי המדרגות
     wallC(m * podium.v, podium.s0, m * podium.v, podium.s1, 0.7, yb, F + 1.0);
