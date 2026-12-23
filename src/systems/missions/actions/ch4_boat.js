@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, lockPlayer, createCam, showMeter, keyDown, linesOf, npcPath, sfx } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
-import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid } from './ch4_wreck.js';
+import { BOAT, pierWay, seaTick, createBuoys, createSpray, createDolphin, dockMarkGeo, teaGeo, seaMaterial, scoped, peekScope, unscope, release, marinaDock, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles'), NPC = (E) => REAL.npcOf(E);
+const UP = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 const SLOW = 15; // קמ"ש במרינה
 const EXIT = [{ x: 851, z: 1205 }, { x: 827, z: 1213 }, { x: 800, z: 1244 }];
@@ -16,6 +17,7 @@ const buoyAt = (i) => ({ x: SL.x + fwdX(SL.h) * SL.gap * i, z: SL.z + fwdZ(SL.h)
 const gateAt = (i) => { const b = buoyAt(i); return { x: b.x + Math.cos(SL.h) * b.sg * SL.off, z: b.z + Math.sin(SL.h) * b.sg * SL.off }; };
 const ISLAND = { x: 592, z: 1768 };
 const tickSea = (E, st, dt) => { st.seaT = (st.seaT ?? 1) + dt; if (st.seaT > 0.5) { st.seaT = 0; seaTick(E.api); } };
+const smoke = (E, M) => scoped(E, M, 'smoke', () => createSpray(E, 30, true));
 const spray = (E, M) => scoped(E, M, 'spray', () => createSpray(E));
 const dolphin = (E, M) => scoped(E, M, 'dolphin', () => createDolphin(E));
 
@@ -55,7 +57,7 @@ const aboard = (E) => { const N = NPC(E), g = N && N.get('nahum'), p = E.pos(); 
 const meet_nahum = {
   enter(M, s, st, E) { st.t = 0; st.req = { foot: true }; noYoni(E, M); E.ensureRole(M, 'boat_motor', E.place('marina', 'road')); },
   tick(M, s, st, E, dt) {
-    st.t += dt; tickSea(E, st, dt);
+    st.t += dt; tickSea(E, st, dt); namePlate(E, M);
     const p = E.pos(), N = nahum(E, M), g = N && N.get('nahum'); if (!g) return st.t > 6 ? 'done' : null;
     const d = dist(p, g);
     // הולך לאורך הסירה ובודק אותה; כשיוסף מתקרב — נעצר, מנופף ופונה אליו
@@ -133,16 +135,20 @@ const PARTS = {
     tick(M, s, st, E, dt, p) {
       lockPlayer(E, true); st.t += dt; const vid = p.vid, N = NPC(E), h = p.heading, sp = spray(E, M), dl = dolphin(E, M);
       if (V(E).push && p.kmh > 5) V(E).push(vid, -fwdX(h) * 9 * dt, -fwdZ(h) * 9 * dt);
-      if (st.t < 1.8 && (st.cf = (st.cf || 0) - dt) <= 0) { st.cf = 0.28; const m = onBoat(E, vid, 0, 1.0, 3.1); sp.burst(m.x, m.y, m.z, 3, 0.35); }
+      if (st.t < 1.8 && (st.cf = (st.cf || 0) - dt) <= 0) { st.cf = 0.22; const m = onBoat(E, vid, 0, 1.45, 3.2); smoke(E, M).burst(m.x, m.y, m.z, 3, 0.8); }
       if (st.t > 0.9 && !st.said) { st.said = true; say(E, M, linesOf(s, 'm19.14')); if (N && N.get('nahum')) N.gesture('nahum', 'watch', 2); }
       if (st.t > 1.7 && (p.kmh < 9 || st.t > 3.2)) {
         // יוסף עובר לירכתיים ועומד מעל המנוע
-        const m = onBoat(E, vid, -0.35, 1.02, 2.5); P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: h + Math.PI, speed: 0, visible: true });
-        P(E).setAction(st.pull > 0 ? 'pull' : 'inspect');
-        if (!st.cam.on()) st.cam.track(() => { const c = onBoat(E, vid, 3.7, 2.55, 4.6), l = onBoat(E, vid, 0, 1.55, 1.5); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; });
+        // פונה אל המנוע ומתכופף אליו. במשיכה: הגוף נזרק לאחור והחוט נמתח מהמנוע אל היד
+        const k = st.pull > 0 ? Math.sin(clamp((0.75 - st.pull) / 0.5) * Math.PI * 0.5) * clamp(st.pull / 0.2) : 0, a = h + Math.PI - 0.12, m = onBoat(E, vid, -0.12, 1.02, 2.28 - 0.42 * k);
+        P(E).puppet({ x: m.x, y: m.y, z: m.z, heading: a, pitch: 0.24 * k, speed: 0, visible: true }); P(E).setAction(st.pull > 0 ? 'carryHeavy' : 'inspect');
+        const hand = { f: lerp(0.56, 0.3, k), r: lerp(0.16, 0.2, k), y: lerp(0.5, 1.0, k) }, H = { x: m.x + fwdX(a) * hand.f + Math.cos(a) * hand.r, y: m.y + hand.y, z: m.z + fwdZ(a) * hand.f + Math.sin(a) * hand.r }, O = onBoat(E, vid, 0, 1.42, 3.0);
+        const L = scoped(E, M, 'cord', () => { const g = new THREE.CylinderGeometry(0.016, 0.016, 1, 5), l = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd9391f, roughness: 0.8 })), R = E.api('render'); if (R && R.add) R.add(l); return { l, dispose() { if (R && R.remove) R.remove(l); l.removeFromParent(); g.dispose(); l.material.dispose(); } }; }).l;
+        const dx = H.x - O.x, dy = H.y - O.y, dz = H.z - O.z, len = Math.hypot(dx, dy, dz) || 1; L.position.set((H.x + O.x) / 2, (H.y + O.y) / 2, (H.z + O.z) / 2); L.scale.y = len; L.quaternion.setFromUnitVectors(UP, _d.set(dx / len, dy / len, dz / len));
+        if (!st.cam.on()) st.cam.track(() => { const c = onBoat(E, vid, 3.3, 2.5, 4.9), l = onBoat(E, vid, 0, 1.6, 2.1); return { x: c.x, y: c.y, z: c.z, lx: l.x, ly: l.y, lz: l.z, fov: 50 }; });
       }
       if (st.pull > 0 && (st.pull -= dt) <= 0) {
-        const m = onBoat(E, vid, 0, 1.1, 3.1); sp.burst(m.x, m.y, m.z, st.k > 1 ? 16 : 7, st.k > 1 ? 0.8 : 0.45); sfx(E, st.k > 1 ? 'ratchet' : 'bump', 0.7);
+        const m = onBoat(E, vid, 0, 1.45, 3.3); smoke(E, M).burst(m.x, m.y, m.z, st.k > 1 ? 14 : 5, st.k > 1 ? 1.5 : 0.9); if (st.k > 1) { const w = onBoat(E, vid, 0, 0.1, 3.5); sp.burst(w.x, 0.15, w.z, 18, 0.7); } sfx(E, st.k > 1 ? 'ratchet' : 'bump', 0.7);
         if (st.k === 1) { st.quiet = 0.001; E.stepChanged(M); }
       }
       // הפתעה: בשקט שאחרי המשיכה הראשונה — דולפין אמיתי קופץ ליד הסירה, ונחום מצביע
@@ -157,7 +163,7 @@ const PARTS = {
     interact(M, s, st, E) { if (st.t < 1.5 || st.pull > 0 || st.quiet > 0 || st.k >= 2) return true; st.k++; st.pull = 0.75; sfx(E, 'reel', 0.8); REAL.act(M, s, E, 'pull', null); E.stepChanged(M); return true; },
     target: () => null,
     objective: (M, s, st) => (st.t < 1.5 ? 'המנוע נכבה!' : st.quiet > 0 ? 'תראה!' : st.pull > 0 || st.k >= 2 ? 'מושך…' : `${KEY()} — משוך בחוט${st.k ? ' שוב, בנימוס' : ' של המנוע'}`),
-    exit(M, s, st, E) { st.phase = 'boat'; st.cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); },
+    exit(M, s, st, E) { st.phase = 'boat'; st.cam.end(); P(E).setAction(null, { prop: null }); P(E).puppet(null); lockPlayer(E, false); unscope(M, 'cord'); },
   },
   island: {
     enter(M, s, st) { st.k = 0; },
@@ -235,7 +241,7 @@ const boat_lesson = {
   restore(M, s, st, E, d) { if (d && Number.isFinite(d.i)) st.i = clamp(d.i, 0, (s.parts || []).length - 1); },
   travel(M, s, st, E) { const p = E.pos(), q = partOf(s, st), t = q && q.target(M, s, st, E); if (!p.vid || !t || dist(p, t) < 600) return false; const h = headingOf(t.x - p.x, t.z - p.z); E.travelTo({ x: t.x - fwdX(h) * 150, z: t.z - fwdZ(h) * 150, heading: h }); return true; },
   tick(M, s, st, E, dt) {
-    const p = E.pos(); tickSea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); dolphin(E, M).tick(dt, spray(E, M));
+    const p = E.pos(); tickSea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); smoke(E, M).tick(dt); dolphin(E, M).tick(dt, spray(E, M)); namePlate(E, M);
     if (!p.vid) return null;
     // נחום עולה לסירה: קופץ מהמזח ומתיישב ליד יוסף
     if (!st.in) {
@@ -262,5 +268,29 @@ const boat_lesson = {
   },
 };
 
+// ================= m19.s2: המכירה — נחום, יוסף ו"הדולפין" בתמונה אחת =================
+const deal = {
+  enter(M, s, st, E) {
+    const d = marinaDock(E), N = nahum(E, M), sg = d.sz || 1, c = st.c4 = { t: 0, cam: createCam(E), n: 0, sg };
+    // שניהם על שפת הרציף, הסירה מאחוריהם. x לאורך הרציף, k — פנימה מהמים אל הדק
+    const at = (x, k, y = 0) => ({ x: d.x + x, z: d.z + sg * (d.edge + k), y: d.deck + y }); c.at = at; c.d = d;
+    const a = at(2.35, 0.7), b = at(0.8, 0.95), q = E.pos();
+    if (N && N.get('nahum')) { N.follow('nahum', () => ({ x: a.x, z: a.z, heading: headingOf(b.x - a.x, b.z - a.z), state: 'stand' })); N.wave('nahum', false); }
+    if (!q.vid) P(E).teleport(b.x, b.z, headingOf(a.x - b.x, a.z - b.z));
+    lockPlayer(E, true);
+  },
+  tick(M, s, st, E, dt) {
+    const c = st.c4; if (!c) return; c.t += dt; tickSea(E, c, dt); namePlate(E, M); c.cam.tick(dt);
+    const N = NPC(E), d = c.d, at = c.at, S = (n, p, l, f, p2, l2, f2, sec) => { if (c.n >= n) return; c.n = n; c.cam.go({ ...p, lx: l.x, ly: l.y, lz: l.z, fov: f }, { ...p2, lx: l2.x, ly: l2.y, lz: l2.z, fov: f2 }, sec); };
+    const boat = { x: d.x, y: 0.7, z: d.z };
+    if (N && N.get('nahum')) { N.talk('nahum', E.busy(M) && (c.t < 9 || (c.t * 0.5) % 1 < 0.8)); if (c.t > 0.8 && !c.pt) { c.pt = true; N.point('nahum', true); N.lookAt('nahum', boat.x, 0.6, boat.z); } if (c.t > 4.4 && c.pt && !c.pe) { c.pe = true; N.point('nahum', false); const p = E.pos(); N.lookAt('nahum', p.x, d.deck + 1.6, p.z); } }
+    if (c.t < 3.4) S(1, at(-5.4, 0.6, 2.1), at(0.3, -1.3, -0.15), 56, at(-4.7, 0.3, 1.9), at(0.4, -1.2, -0.1), 53, 3.6);
+    else if (c.t < 7.2) S(2, at(-4.3, -0.6, 0.9), { x: d.x - 1.2, y: 0.3, z: d.z - 1.1 * -c.sg }, 40, at(-3.9, -1.2, 0.6), { x: d.x - 1.2, y: 0.28, z: d.z + 0.95 * c.sg }, 33, 4);
+    else S(3, at(2.9, 3.5, 1.75), at(1.35, 0.5, 1.05), 48, at(2.3, 3.1, 1.7), at(1.45, 0.6, 1.15), 42, 12);
+  },
+  exit(M, s, st, E) { const c = st.c4; if (!c) return; c.cam.end(); lockPlayer(E, false); const N = NPC(E); if (N && N.get('nahum')) { N.point('nahum', false); N.talk('nahum', false); } },
+};
+
 export const HANDLERS = { meet_nahum, boat_lesson };
+export const HOOKS = { 'm19.s2': deal };
 void wrap;

@@ -318,19 +318,19 @@ export function dolphinGeo() {
   return G.build();
 }
 // רסס וטיפות: burst(x,y,z,n,עוצמה)
-export function createSpray(E, n = 48) {
-  const g = new THREE.TetrahedronGeometry(0.09), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xe9f6f8 }), n), o = new THREE.Object3D(), P = [];
+export function createSpray(E, n = 48, smoke = false) {
+  const g = smoke ? new THREE.IcosahedronGeometry(0.16, 1) : new THREE.TetrahedronGeometry(0.06), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(smoke ? { color: 0x8d9296, transparent: true, opacity: 0.42, depthWrite: false } : { color: 0xe9f6f8 }), n), o = new THREE.Object3D(), P = [];
   for (let i = 0; i < n; i++) P.push({ t: 9, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, s: 1 });
-  m.name = 'ch4-spray'; m.frustumCulled = false; m.count = n;
+  m.name = smoke ? 'ch4-smoke' : 'ch4-spray'; m.frustumCulled = false; m.count = n;
   const R = E.api('render'); if (R && R.add) R.add(m);
   let k = 0, live = 0;
-  const put = (i) => { const q = P[i]; o.position.set(q.x, q.y, q.z); o.rotation.set(q.t * 5, q.t * 7 + i, 0); o.scale.setScalar(q.y < -0.4 ? 0.0001 : q.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
+  const put = (i) => { const q = P[i]; o.position.set(q.x, q.y, q.z); o.rotation.set(q.t * 5, q.t * 7 + i, 0); o.scale.setScalar(q.y < -0.4 || (smoke && q.t > 1.9) ? 0.0001 : smoke ? q.s * (0.5 + q.t * 1.5) * (1 - clamp(q.t / 1.9) ** 3) : q.s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); };
   for (let i = 0; i < n; i++) put(i);
   m.visible = false;
   return {
-    burst(x, y, z, c = 20, pw = 1) { for (let i = 0; i < c; i++) { const q = P[k = (k + 1) % n], a = hash(k, i, 7) * TAU, r = 0.4 + hash(k, i, 3); q.x = x; q.y = y; q.z = z; q.vx = Math.cos(a) * r * 1.8 * pw; q.vz = Math.sin(a) * r * 1.8 * pw; q.vy = (2 + 3.2 * hash(i, k, 5)) * pw; q.s = (0.7 + 1.6 * hash(i, 11, k)) * Math.min(1.5, 0.5 + pw * 0.6); q.t = 0; } live = 2.4; m.visible = true; },
+    burst(x, y, z, c = 20, pw = 1) { for (let i = 0; i < c; i++) { const q = P[k = (k + 1) % n], a = hash(k, i, 7) * TAU, r = 0.4 + hash(k, i, 3); q.x = x; q.y = y; q.z = z; q.vx = Math.cos(a) * r * 1.8 * pw; q.vz = Math.sin(a) * r * 1.8 * pw; q.vy = (smoke ? 0.5 + 0.7 * hash(i, k, 5) : 2 + 3.2 * hash(i, k, 5)) * pw; if (smoke) { q.vx *= 0.35; q.vz *= 0.35; } q.s = (0.7 + 1.6 * hash(i, 11, k)) * Math.min(1.5, 0.5 + pw * 0.6); q.t = 0; } live = 2.4; m.visible = true; },
     drip(x, y, z) { const q = P[k = (k + 1) % n]; q.x = x + (hash(k, 1) - 0.5) * 0.6; q.z = z + (hash(k, 2) - 0.5) * 0.4; q.y = y; q.vx = q.vz = 0; q.vy = 0; q.s = 0.55; q.t = 0; live = 1.5; m.visible = true; },
-    tick(dt) { if (live <= 0) return; live -= dt; for (let i = 0; i < n; i++) { const q = P[i]; q.t += dt; q.vy -= 9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; put(i); } m.instanceMatrix.needsUpdate = true; if (live <= 0) m.visible = false; },
+    tick(dt) { if (live <= 0) return; live -= dt; for (let i = 0; i < n; i++) { const q = P[i]; q.t += dt; if (!smoke) q.vy -= 9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; put(i); } m.instanceMatrix.needsUpdate = true; if (live <= 0) m.visible = false; },
     dispose() { if (R && R.remove) R.remove(m); m.removeFromParent(); g.dispose(); m.material.dispose(); m.dispose(); },
   };
 }
@@ -393,7 +393,7 @@ function causticTex() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let a = 1e9, b = 1e9; const wx = x + 7 * Math.sin((y / N) * TAU * 2), wy = y + 7 * Math.sin((x / N) * TAU * 2);
     for (const p of P) { let dx = Math.abs(wx - p[0]) % N, dy = Math.abs(wy - p[1]) % N; if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < a) { b = a; a = d; } else if (d < b) b = d; }
-    const e = Math.sqrt(b) - Math.sqrt(a), v = 172 + 83 * Math.pow(Math.max(0, 1 - e / 15), 3), i = (y * N + x) * 4;
+    const e = Math.sqrt(b) - Math.sqrt(a), v = 196 + 59 * Math.pow(Math.max(0, 1 - e / 24), 2.4), i = (y * N + x) * 4;
     im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
   }
   q.putImageData(im, 0, 0);
@@ -561,7 +561,7 @@ export function createDive(E) {
       // פני הים מלמטה: אור שבור, בהיר מעל הראש
       const t = own(cau.clone()); t.repeat.set(9, 9); t.needsUpdate = true;
       const s = new THREE.CircleGeometry(46, 40), S = s.attributes.position, cc = [];
-      for (let i = 0; i < S.count; i++) { const r = Math.hypot(S.getX(i), S.getY(i)) / 46; cc.push(...mix([0.62, 1.28, 1.25], [0.06, 0.36, 0.44], smooth(0, 0.5, r))); }
+      for (let i = 0; i < S.count; i++) { const r = Math.hypot(S.getX(i), S.getY(i)) / 46; cc.push(...mix([0.24, 0.86, 0.9], [0.03, 0.26, 0.36], smooth(0, 0.5, r))); }
       s.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); s.rotateX(Math.PI / 2);
       D.surf = mesh(s, own(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide })), 'sea-from-below', -4); D.surfTex = t;
     },
@@ -658,7 +658,7 @@ export function createDive(E) {
     D.boat.position.set(START.x - 1.8, 0.05 * Math.sin(t * 0.9), START.z - 2.5); D.boat.rotation.set(0.03 * Math.sin(t * 0.8), 2.4, 0.05 * Math.sin(t * 0.7));
     D.boat2.visible = !!o.boat2; if (o.boat2) { D.boat2.position.set(o.boat2.x, 0.04, o.boat2.z); D.boat2.rotation.y = -o.boat2.h; }
     // החבל: מהסירה אל הוו
-    const hk = o.hookAt; D.hook.visible = D.rope.visible = !!hk; if (hk) { D.hook.position.copy(hk); tmp.set(D.boat.position.x, 0, D.boat.position.z); const len = tmp.distanceTo(hk); D.rope.position.copy(tmp).add(hk).multiplyScalar(0.5); D.rope.scale.set(1, len, 1); D.rope.quaternion.setFromUnitVectors(o3.up, tmp.sub(hk).normalize()); }
+    const hk = o.hookAt; D.hook.visible = D.rope.visible = !!hk; if (hk) { D.hook.position.copy(hk); tmp.set(D.boat.position.x, 0, D.boat.position.z); const len = tmp.distanceTo(hk); D.rope.position.copy(tmp).add(hk).multiplyScalar(0.5); D.rope.scale.set(1, len, 1); tmp.sub(hk).normalize(); D.rope.quaternion.setFromUnitVectors(o3.up, tmp); if (o.eye) { _v.set(o.eye.x, o.eye.y, o.eye.z).sub(hk); const al = clamp(_v.dot(tmp), 0, len); D.rope.visible = _v.addScaledVector(tmp, -al).length() > 0.7; } } // חבל שעובר ממש ליד המצלמה — לא מצויר
   };
   D.dispose = () => { const R = E.api('render'); if (R && R.remove) R.remove(D.root); D.root.removeFromParent(); for (const x of D.own) if (x && x.dispose) x.dispose(); D.own.length = 0; if (D.grass) D.grass.dispose(); if (D.fish) D.fish.dispose(); if (D.bub) D.bub.dispose(); };
   return D;
@@ -744,3 +744,17 @@ export function noYoni(E, M) {
 export function pierSolid(E, M) {
   scoped(E, M, 'pier', () => { const C = E.api('city'), d = marinaDock(E), z = d.z + d.sz * (d.edge + 2.6), q = d.sz && C && C.addSolid ? C.addSolid({ id: 'ch4-pier3', minX: 840, maxX: 936, minZ: z - 2.3, maxZ: z + 2.3, y0: -4, y1: 0.95, h: 0.05 }) : null; return { dispose() { if (q && C.removeSolid) C.removeSolid(q); } }; });
 }
+// "הדולפין" על דופן הסירה, משני הצדדים, והשריטות שנחום מתגאה בהן (ילד של הסירה, קריאת ציור אחת)
+export function createNamePlate() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const q = c.getContext('2d'), r = rng(12);
+  q.fillStyle = '#17406f'; q.font = '800 74px "Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.direction = 'rtl'; q.fillText('הדולפין', 300, 60);
+  q.strokeStyle = '#17406f'; q.lineWidth = 7; q.lineCap = 'round'; q.beginPath(); q.moveTo(60, 78); q.quadraticCurveTo(100, 18, 150, 60); q.moveTo(104, 40); q.lineTo(112, 20); q.moveTo(148, 60); q.lineTo(168, 48); q.moveTo(148, 60); q.lineTo(164, 76); q.stroke();
+  for (let i = 0; i < 11; i++) { const x = 20 + r() * 440, y = 70 + r() * 46, l = 24 + r() * 80, a = -0.25 + r() * 0.4; for (const [w, k] of [[4.5, 'rgba(96,84,70,.75)'], [1.6, 'rgba(225,228,230,.95)']]) { q.strokeStyle = k; q.lineWidth = w; q.beginPath(); q.moveTo(x, y); q.lineTo(x + l * 0.6, y + l * 0.6 * a + 2); q.lineTo(x + l, y + l * a); q.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const p = [], u = [], n = [], z0 = -0.3, z1 = 2.2, y0 = 0.1, y1 = 0.7;
+  for (const s of [-1, 1]) { const x0 = s * 1.222, x1 = s * 1.256, L = s > 0 ? [z1, z0] : [z0, z1]; /* הטקסט נקרא ישר משני הצדדים */ const A = [x0, y0, L[0]], B = [x0, y0, L[1]], C1 = [x1, y1, L[1]], D1 = [x1, y1, L[0]]; for (const [v, uv] of [[A, [0, 0]], [B, [1, 0]], [C1, [1, 1]], [A, [0, 0]], [C1, [1, 1]], [D1, [0, 1]]]) { p.push(...v); u.push(...uv); n.push(s, 0, 0); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'ch4-name';
+  return { mesh: m, ensure(E, vid) { const V = E.api('vehicles'), o = vid && V.object3d ? V.object3d(vid) : null; if (!o) { m.removeFromParent(); return; } if (m.parent !== o) o.add(m); }, dispose() { m.removeFromParent(); g.dispose(); t.dispose(); m.material.dispose(); } };
+}
+export const namePlate = (E, M) => { const v = M.vehicles && M.vehicles.boat_motor; if (v) scoped(E, M, 'name', () => createNamePlate()).ensure(E, v); };

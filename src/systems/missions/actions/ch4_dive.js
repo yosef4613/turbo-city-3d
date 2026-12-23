@@ -3,10 +3,10 @@
 // התפאורה — ch4_wreck.js; המצלמה, המד והדמויות — ch34_kit.js.
 // הצלילה היא סצנה בשכבה משלה (render.setInterior): יוסף — player.puppet בתנוחת 'swim', והסירה מחכה למעלה.
 import * as THREE from 'three';
-import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx } from './ch34_kit.js';
+import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
-import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid } from './ch4_wreck.js';
+import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate } from './ch4_wreck.js';
 
 const P = (E) => E.api('player'), V = (E) => E.api('vehicles');
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
@@ -98,10 +98,10 @@ function interior(E, D, on, S) {
     R.setInterior(DIVE_LAYER);
     if (cam) { S.near = cam.near; cam.near = 0.12; cam.updateProjectionMatrix(); }
     // הערפל של המים: render קובע את הערפל בכל פריים, וכאן הוא מוחלף רגע לפני הציור
-    if (typeof document !== 'undefined') { if (!document.getElementById('tc-dive-css')) { const c = document.createElement('style'); c.id = 'tc-dive-css'; c.textContent = '.tc-diving .tcui .hud .speedo{visibility:hidden}'; document.head.appendChild(c); } document.body.classList.add('tc-diving'); }
+    if (!S.cine) { S.cine = true; cine(true); } // בלי מד מהירות, מפה ומזג אוויר: רק האוויר, המטרה והרמז
     if (sc) { const prev = sc.onBeforeRender; S.sc = sc; S.prev = prev; S.live = true; S.hook = function hook(...a) { prev.apply(this, a); if (S.live && this.fog) { this.fog.color.copy(D.fog.color); this.fog.density = D.fog.density; } }; sc.onBeforeRender = S.hook; }
   } else {
-    S.live = false; if (typeof document !== 'undefined') document.body.classList.remove('tc-diving');
+    S.live = false; if (S.cine) { S.cine = false; cine(false); }
     R.setInterior(0); D.root.visible = false;
     if (cam && S.near != null) { cam.near = S.near; cam.updateProjectionMatrix(); S.near = null; }
     if (S.sc && S.sc.onBeforeRender === S.hook) S.sc.onBeforeRender = S.prev;
@@ -128,6 +128,7 @@ const wreck_dive = {
     const p = E.pos(), D = dive(E, M), vid = dolphinVid(E, M);
     if (st.phase !== 'go') lockPlayer(E, true); // הסירה עוגנת כל הצלילה (שיחה שנגמרת מחזירה שליטה — לא כאן)
     if (!D.ready && near(p, WRECK, 900)) { st.bt = (st.bt || 0) + dt; if (st.bt > 0.2) { st.bt = 0; D.buildStep(); } }
+    namePlate(E, M);
     if (vid && st.phase !== 'go') scoped(E, M, 'davit', () => createRig(davitGeo(), 'davit')).ensure(E, vid);
     const mm = mmBoat(E, M);
     // הסירה של גדעון מחפשת במקום הלא נכון, ומסתובבת 90 מ' משם
@@ -175,7 +176,7 @@ const wreck_dive = {
       st.fade = false; st.cam.end(); if (!D.ready) D.buildAll();
       st.S = {}; interior(E, D, true, st.S);
       st.p = { x: START.x, y: START.y, z: START.z }; st.yaw = headingOf(-START.x * 0.7, 21); st.vel = { f: 0.6, y: -0.6 }; st.pst = { inside: false }; st.air = AIR; st.silt = 0; st.lift = 0; st.b2 = 0; st.k = 0; st.reveal = 0;
-      const g = (st.chest = makeProp('chest', {})).group; D.toDive(CHEST_AT[0], CHEST_AT[1], CHEST_AT[2], g.position); g.rotation.setFromRotationMatrix(SHIP_M); g.rotateY(0.5); g.traverse((o) => { o.layers.set(DIVE_LAYER); o.castShadow = o.receiveShadow = false; }); D.root.add(g);
+      const g = (st.chest = makeProp('chest', {})).group; D.toDive(CHEST_AT[0], CHEST_AT[1], CHEST_AT[2], g.position); g.rotation.setFromRotationMatrix(SHIP_M); g.rotateY(0.5); g.scale.setScalar(1.15); g.traverse((o) => { o.layers.set(DIVE_LAYER); o.castShadow = o.receiveShadow = false; }); D.root.add(g);
       st.phase = 'mini_dive'; st.t = 0; P(E).setAction('swim'); E.api('ui').fade(false, 500); E.stepChanged(M);
       wreck_dive.swim(M, s, st, E, 1 / 60, D);
     }
@@ -203,6 +204,7 @@ const wreck_dive = {
     // --- התיבה ---
     const ch = st.chest.group.position, dc = Math.hypot(p.x - ch.x, p.y - ch.y - 0.5, p.z - ch.z);
     const was = st.nearChest; st.nearChest = !st.hooked && dc < 2.3; if (!!was !== st.nearChest) E.stepChanged(M);
+    if (st.chest.glow) st.chest.glow(st.hooked ? 0.12 : 0.3 + 0.16 * Math.sin(st.t * 3)); // נצנוץ הנחושת: רואים אותה גם במחסן החשוך
     if (!st.nearChest && !st.hooked) { st.auto = false; if (st.k > 0) { REAL.showBar(null); st.k = Math.max(0, st.k - dt * 0.2); } }
     if (st.nearChest) {
       if (busy) {
@@ -227,7 +229,7 @@ const wreck_dive = {
     if (busy) { P(E).setAction('work'); st.pitch = lerp(st.pitch || 0, 0.1, 0.1); } else { P(E).setAction('swim'); st.pitch = lerp(st.pitch || 0, clamp(Math.atan2(vy, Math.max(0.9, Math.abs(st.vel.f))) * 0.85, -0.95, 0.95), 1 - Math.exp(-4 * dt)); }
     puppetAt(E, { x: WRECK.x + p.x, y: p.y, z: WRECK.z + p.z }, st.yaw, st.pitch, DIVE_LAYER);
     const hk = st.hooked ? _c.set(ch.x, ch.y + 0.62, ch.z) : _c.set(p.x + fwdX(st.yaw) * 0.25, p.y - 0.42, p.z + fwdZ(st.yaw) * 0.25);
-    D.tick(dt, p, { silt: st.silt, lift: st.lift, burst: st.burst, boat2: b2, dim, hookAt: hk, mouth: { x: p.x + fwdX(st.yaw) * 0.85, y: p.y + 0.25, z: p.z + fwdZ(st.yaw) * 0.85 } });
+    D.tick(dt, p, { silt: st.silt, lift: st.lift, burst: st.burst, boat2: b2, dim, hookAt: hk, eye: st.cp, mouth: { x: p.x + fwdX(st.yaw) * 0.85, y: p.y + 0.25, z: p.z + fwdZ(st.yaw) * 0.85 } });
     wreck_dive.view(st, E, dt, D);
     if (typeof window !== 'undefined' && window.__TC3D) window.__TC3D.dive = st; // ‎?test: מצב הצולל לבדיקות
     if (st.hooked && p.y > -0.85) wreck_dive.surface(M, s, st, E);
@@ -244,7 +246,13 @@ const wreck_dive = {
       if (st.reveal > 2 && keyDown(E, 'action')) st.reveal = 6;
       return;
     }
-    const up = ins ? 0.75 : 1.0 - clamp(st.pitch, -0.8, 0.5) * 1.5, c = { x: p.x - fwdX(h) * d, y: p.y + up, z: p.z - fwdZ(h) * d };
+    if (ins && !st.hooked && st.k > 0 && st.nearChest) {
+      // מחברים את הוו: מהצד, רואים את הידיים, התיבה והקורה
+      const ch = st.chest.group.position, a = headingOf(ch.x - p.x, ch.z - p.z), q0 = { x: (p.x + ch.x) / 2 - Math.cos(a) * 2.4 - fwdX(a) * 0.7, y: ch.y + 1.25, z: (p.z + ch.z) / 2 - Math.sin(a) * 2.4 - fwdZ(a) * 0.7 }; D.collide(q0, 0.25, { inside: true });
+      st.cp = st.cp || { ...q0, l: { ...p } }; const e = 1 - Math.exp(-4 * dt), l = st.cp; for (const k of ['x', 'y', 'z']) l[k] = lerp(l[k], q0[k], e); l.l.x = lerp(l.l.x, (p.x + ch.x) / 2, e); l.l.y = lerp(l.l.y, ch.y + 0.45, e); l.l.z = lerp(l.l.z, (p.z + ch.z) / 2, e);
+      put(l, l.l, 56); return;
+    }
+    const up = ins ? 0.75 : 1.0 - clamp(st.pitch, -0.8, 0.5) * 1.5, sd = ins ? 0.85 : 0, c = { x: p.x - fwdX(h) * d - Math.cos(h) * sd, y: p.y + up, z: p.z - fwdZ(h) * d - Math.sin(h) * sd };
     D.collide(c, 0.28, { inside: ins });
     if (!st.cp) st.cp = { ...c, l: { ...p } };
     const q = 1 - Math.exp(-(ins ? 7 : 4.2) * dt), l = st.cp; l.x = lerp(l.x, c.x, q); l.y = lerp(l.y, c.y, q); l.z = lerp(l.z, c.z, q);
@@ -275,12 +283,12 @@ const wreck_dive = {
     // הדרך של התיבה: ישר למעלה מתחת לקצה המנוף, ואז פנימה אל הספסל האחורי
     const sw = smooth(st.swing), tx = lerp(DAVIT.tip[0], 0, sw), tz = lerp(DAVIT.tip[2], 1.62, sw), y = lerp(lerp(-1.6, 2.15, st.w), 1.44, clamp((sw - 0.55) / 0.45)), b = onBoat(E, vid, tx, y, tz), tip = onBoat(E, vid, lerp(DAVIT.tip[0], 0.1, sw), DAVIT.tip[1], lerp(DAVIT.tip[2], 1.9, sw));
     const swg = 0.09 * Math.sin(st.t * 2.1) * (1 - sw) * st.w; b.x += swg * Math.cos(h); b.z += swg * Math.sin(h);
-    st.box.group.position.set(b.x, b.y, b.z); st.box.group.rotation.set(0.05 * Math.sin(st.t * 1.7) * (1 - sw), -h + 0.35 * (1 - sw), swg);
+    st.box.group.position.set(b.x, b.y, b.z); st.box.group.rotation.set(0.05 * Math.sin(st.t * 1.7) * (1 - sw), -h + Math.PI + 0.35 * (1 - sw), swg); if (st.box.glow) st.box.glow(0.22);
     const lt = { x: b.x, y: b.y + 0.5, z: b.z }, L = Math.hypot(tip.x - lt.x, tip.y - lt.y, tip.z - lt.z) || 1; st.line.visible = st.swing < 0.97; st.line.position.set((tip.x + lt.x) / 2, (tip.y + lt.y) / 2, (tip.z + lt.z) / 2); st.line.scale.y = L; st.line.quaternion.setFromUnitVectors(_c.set(0, 1, 0), _q.set(tip.x - lt.x, tip.y - lt.y, tip.z - lt.z).normalize());
     if (b.y > 0.05 && st.swing < 1) { st.dr = (st.dr || 0) - dt; if (st.dr <= 0) { st.dr = 0.05; spray(E, M).drip(b.x, b.y + 0.05, b.z); } if (!st.out) { st.out = true; spray(E, M).burst(b.x, 0.1, b.z, 26, 0.8); sfx(E, 'splash', 0.7); radio(E, M, linesOf(s, 'm20.05'), () => { st.said = true; }); } }
     // מצלמה: מהצד, רואים את יוסף, החבל והמים. בסוף — קרוב על הנשר שעל המכסה
     if (!st.wc) { st.wc = true; st.cam.track(() => {
-      const c0 = onBoat(E, vid, -5.6, 2.4, 6.2), l0 = onBoat(E, vid, 0.2, 1.25, 2.9), c1 = onBoat(E, vid, -1.7, 2.75, 0.35), l1 = onBoat(E, vid, 0.05, 1.75, 1.6), k = smooth((st.close || 0) / 1.3);
+      const c0 = onBoat(E, vid, -3.1, 2.5, 7.4), l0 = onBoat(E, vid, 0.25, 1.35, 2.9), c1 = onBoat(E, vid, -0.95, 2.95, 0.1), l1 = onBoat(E, vid, 0, 1.75, 1.66), k = smooth((st.close || 0) / 1.3);
       return { x: lerp(c0.x, c1.x, k), y: lerp(c0.y, c1.y, k), z: lerp(c0.z, c1.z, k), lx: lerp(l0.x, l1.x, k), ly: lerp(l0.y, l1.y, k), lz: lerp(l0.z, l1.z, k), fov: lerp(46, 42, k) };
     }); }
     if (st.swing >= 1) {
@@ -318,7 +326,7 @@ const wreck_dive = {
 };
 function loadChest(E, vid, box) {
   const c = REAL.rt(E), o = V(E).object3d(vid); if (!o) return;
-  o.add(box.group); box.group.position.set(0, 1.44, 1.62); box.group.rotation.set(0, 0, 0); box.state = 'car'; box.vid = vid; if (!c.cargo.includes(box)) c.cargo.push(box);
+  o.add(box.group); box.group.position.set(0, 1.44, 1.62); box.group.rotation.set(0, Math.PI, 0); box.state = 'car'; box.vid = vid; if (!c.cargo.includes(box)) c.cargo.push(box);
 }
 const chestOf = (E) => { const c = REAL.cur(); return c ? c.cargo.find((p) => p.kind === 'chest') || null : null; };
 
@@ -331,7 +339,7 @@ const boat_escape = {
     const p = E.pos(); if (p.vid && !E.isWater(p.x, p.z)) V(E).teleport(p.vid, { x: ANCHOR.x, z: ANCHOR.z, heading: headingOf(GATE.x - ANCHOR.x, GATE.z - ANCHOR.z) });
   },
   tick(M, s, st, E, dt) {
-    st.t += dt; sea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt);
+    st.t += dt; sea(E, st, dt); st.cam.tick(dt); spray(E, M).tick(dt); namePlate(E, M);
     const p = E.pos(), Va = V(E); if (!p.vid) return null;
     if (!chestOf(E)) loadChest(E, p.vid, REAL.spawnProp(REAL.rt(E), 'chest', {}, null));
     if (Va.get(p.vid).damage > 0.75) { Va.repair(p.vid); E.notify('"הדולפין" חזקה יותר ממה שהיא נראית', { ms: 2500 }); }
@@ -357,10 +365,10 @@ const boat_escape = {
       const inX = Math.abs(p.x - GATE.x) < 46;
       if (p.z < GATE.z + 6 && (inX || p.z < GATE.z - 45)) {
         st.phase = 'flinch'; st.t = 0; st.pass = inX; showMeter('gap', null);
-        // הם מגיעים אל קו הסלעים בדיוק מאחורינו
-        const q = { x: GATE.x - 3, z: GATE.z + 74 }; if (Math.abs(v.z - q.z) > 34 || Math.abs(v.x - q.x) > 30) { Va.teleport(mm, { ...q, heading: 0 }); if (Va.push) for (let i = 0; i < 13; i++) Va.push(mm, 0, -1); }
+        // הם מגיעים אל המעבר בדיוק מאחורינו, בכל הכוח. המצלמה בין הסלעים, מסתכלת אחורה אליהם
+        Va.teleport(mm, { x: GATE.x - 1, z: GATE.z + 52, heading: 0 }); if (Va.push) for (let i = 0; i < 15; i++) Va.push(mm, 0, -1);
         st.path = createDriver([[p.x, p.z], [GATE.x + 6, GATE.z - 60], [672, 2080], [676, 1960], [676, 1800]], { speed: 18 }); lockPlayer(E, true);
-        st.cam.track((q3, t) => { const w = Va.get(mm) || v; return { x: GATE.x - 7 + t * 0.7, y: 2.5 + t * 0.12, z: GATE.z + 13, lx: w.x, ly: 1.5, lz: w.z, fov: lerp(46, 30, smooth(t / 2.4)) }; });
+        st.cam.track((q3, t) => { const w = Va.get(mm) || v; return { x: GATE.x + 6.5 - t * 0.5, y: 1.9 + t * 0.2, z: GATE.z - 9, lx: lerp(GATE.x - 1, w.x, 0.8), ly: 1.7, lz: w.z, fov: lerp(44, 36, smooth(t / 1.6)) }; });
         REAL.act(M, s, E, 'rocks', null); E.stepChanged(M);
       }
       return null;
@@ -369,13 +377,17 @@ const boat_escape = {
       // יוסף ממשיך ישר בזמן המבט לאחור (קצר), ואז ההגה חוזר אליו
       Va.setControls(p.vid, st.path.control(Va.get(p.vid), dt, 17).controls);
       const S = ROCKS.shoal, t = st.t;
-      if (t < 0.55) Va.setControls(mm, { throttle: 1 });
-      else if (t < 2.1) { Va.setControls(mm, { brake: 1, steer: -1 }); if (Va.push && v.speed > 3) Va.push(mm, -fwdX(v.heading) * 9 * dt, -fwdZ(v.heading) * 9 * dt); if (!st.sp && t > 0.7) { st.sp = true; const o = onBoat(E, mm, 0, 0.2, -3.2); spray(E, M).burst(o.x, 0.2, o.z, 44, 1.5); sfx(E, 'splash', 0.8); } } else {
+      if (t < 0.7) Va.setControls(mm, { throttle: 1 });
+      else if (t < 3) { Va.setControls(mm, { brake: 1, steer: -1 }); if (Va.push && v.speed > 3) Va.push(mm, -fwdX(v.heading) * 9 * dt, -fwdZ(v.heading) * 9 * dt); if (!st.sp && t > 0.95) { st.sp = true; const o = onBoat(E, mm, 0, 0.2, -3.2); spray(E, M).burst(o.x, 0.2, o.z, 44, 1.5); sfx(E, 'splash', 0.8); } } else {
         // פונים שמאלה, אל המים הרדודים של האי — ועולים על שרטון
         const at = near(v, S, 9), e = wrap(headingOf(S.x - v.x, S.z - v.z) - v.heading); Va.setControls(mm, { throttle: at || st.ground ? 0 : 1, steer: clamp(e * 2.2, -1, 1), brake: at || st.ground ? 1 : 0 });
-        if (!st.ground && t > 3.4 && (v.speed < 1.2 || at)) { st.ground = true; const o = onBoat(E, mm, 0, 0, -3); spray(E, M).burst(o.x, 0.5, o.z, 30, 1); sfx(E, 'bump', 0.9); }
+        if (!st.ground && t > 3.6 && (v.speed < 1.2 || at)) { st.ground = true; const o = onBoat(E, mm, 0, 0, -3); spray(E, M).burst(o.x, 0.5, o.z, 30, 1); sfx(E, 'bump', 0.9); }
       }
-      if (t > 3.2 && !st.near2) { st.near2 = true; st.cam.track((q3, t2) => { const w = Va.get(mm) || v, dx = GATE.x - 20 - w.x, dz = GATE.z + 34 - w.z, L = Math.hypot(dx, dz) || 1; return { x: w.x + (dx / L) * 15, y: 4.4, z: w.z + (dz / L) * 15 + t2 * 0.4, lx: w.x, ly: 1.4, lz: w.z, fov: 46 }; }); }
+      if (t > 3 && !st.near2) {
+        // חיתוך: הם בורחים שמאלה מהסלעים — ועולים על השרטון של האי. מהחוף, מולם
+        st.near2 = true; Va.teleport(mm, { x: S.x + 24, z: S.z + 1.5, heading: -Math.PI / 2 }); if (Va.push) for (let i = 0; i < 11; i++) Va.push(mm, -1, 0);
+        st.cam.track((q3, t2) => { const w = Va.get(mm) || v; return { x: S.x - 7, y: 2.6, z: S.z + 9 - t2 * 0.6, lx: w.x + 1, ly: 1.1, lz: w.z, fov: 48 }; });
+      }
       if (t > 7.4 || (t > 1 && st.skip)) { st.phase = 'home'; st.t = 0; st.cam.end(); lockPlayer(E, false); E.notify(st.pass ? 'הם על השרטון. אתה — לא' : 'הם ניסו לקצר בין הסלעים, ונשארו שם', { kind: 'ok', ms: 3500 }); E.stepChanged(M); }
       return null;
     }
@@ -409,9 +421,8 @@ const pier_chest = {
     const d = st.dk = marinaDock(E);
     // המקום על הדק: באמצע הרציף, כמה צעדים לכיוון החוף
     st.spot = d.sz ? { x: d.x + 5, z: d.z + d.sz * (d.edge + 2.4), y: d.deck } : { x: d.x + d.sx * (d.edge + 2.4), z: d.z + 5, y: d.deck };
-    st.box = chestOf(E);
+    st.box = chestOf(E); // בוקר: השמש נמוכה מעל הבניינים (לא קופצים בזמן)
     if (!st.box) { st.box = REAL.spawnProp(REAL.rt(E), 'chest', {}, { ...st.spot, h: Math.PI / 2 }); st.phase = 'open'; }
-    E.setTimeOfDay('dawn');
   },
   boatAt(st, E) { const v = st.box && st.box.vid && V(E).get(st.box.vid); return v ? { x: v.x, z: v.z } : st.dk; },
   tick(M, s, st, E, dt) {
