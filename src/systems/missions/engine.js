@@ -1046,9 +1046,11 @@ export function createEngine(ctx, story, acts) {
     if (s.type === 'follow') { out.min = tg.min; out.max = tg.max; }
     return out;
   }
+  const inGarage = () => { try { const I = api('growth').interior(); return !!(I && I.inside()); } catch { return false; } };
   function currentObjective() {
     if (!M || !M.step) return '';
     if (M.introWait) return M.def.title;
+    if (inGarage() && currentTarget()) return 'צא מהמוסך דרך הפתח — היעד בחוץ'; // r5: בפנים המיקום קופא, והיעד נשאר "ישר לפניך"
     const g = gate();
     if (g) return g.objective;
     const s = M.step;

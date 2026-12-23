@@ -290,10 +290,10 @@ export function createInteriors(ctx, places) {
   let outDoors = [], outFor = null;
   const pose = { x: 0, z: 0, foot: true };
   const wantedMsg = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
-  // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך: הפתח לא מגיב, ולא בולע את מי שעומד עליו
+  // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך, או הולכים אל סצנה שלידו (g2: מתחילים צמוד לדלת): הפתח לא מגיב, ולא בולע את מי שעומד עליו
   const handsBusy = () => {
     const a = call('missions', 'active');
-    return !!a && (a.type === 'shutter' || a.type === 'refuel' || (a.type === 'deliver' && /^(pick|load|carry|unload|place)$/.test(a.phase || '')));
+    return !!a && (a.type === 'shutter' || a.type === 'refuel' || (a.type === 'g_scene' && a.phase === 'go') || (a.type === 'deliver' && /^(pick|load|carry|unload|place)$/.test(a.phase || '')));
   };
   function doorsOf(list) {
     if (list === outFor) return outDoors;

@@ -77,6 +77,22 @@ try {
   });
   ok("עם הג'ריקן ביד הפתח לא בולע", carry.phase === 'carry' && !carry.inside && carry.after === 'carry', JSON.stringify(carry));
   const free = await page.evaluate(async () => { const T = window.__TC3D, J = window.__j; T.api('missions').abort(); T.step(120); const g = T.api('growth').interior().places()[0].gates[1]; return J.walk({ x: g.sill.x + g.out[0] * 5, z: g.sill.z + g.out[1] * 5 }, { x: g.sill.x - g.out[0] * 1.5, z: g.sill.z - g.out[1] * 1.5 }, 0.5, 1); });
+  // g2: מתחילים צמוד לדלת, וזאב 18 מ' משם — הולכים ישר אליו ונשארים בחוץ
+  const g2 = await page.evaluate(async () => {
+    const T = window.__TC3D, J = window.__j, M = T.api('missions');
+    M.start('g2', { force: true, cut: true }); T.step(10);
+    for (let k = 0; k < 40 && !(M.active() && M.active().phase === 'go'); k++) { if (M.active() && M.active().intro) M.advance(); T.step(10); }
+    const t = J.info().tg; if (!t) return { none: true, ...J.info() };
+    const g = T.api('growth').interior().places()[0].gates[1], out = [];
+    for (const [r, o] of [[0, 1.2], [1.5, 0.9], [2.2, 1.4]]) out.push(await J.walk({ x: g.sill.x + g.out[0] * o + g.out[1] * r, z: g.sill.z + g.out[1] * o - g.out[0] * r }, t, 15, 0.2));
+    // מי שבכל זאת בפנים (נכנס לפני המשימה) — ההנחיה אומרת לצאת
+    const I = T.api('growth').interior(); I.enter('old');
+    for (let k = 0; k < 200 && !I.inside(); k++) await new Promise((q) => setTimeout(q, 50));
+    T.step(40); const obj = M.active() && M.active().objective; I.exit(); M.abort(); T.step(30);
+    return { out, obj, inside: true };
+  });
+  ok('g2: הולכים מהדלת אל זאב ולא נבלעים', !!g2.out && !g2.out.some((o) => o.inside), JSON.stringify(g2.out || g2));
+  ok('בתוך המוסך והיעד בחוץ — "צא מהמוסך"', /צא מהמוסך/.test(g2.obj || ''), g2.obj);
   ok('בלי משימה — נכנסים בהליכה כרגיל', free.inside, `עד ${free.min} מ'`);
   ok('0 שגיאות בקונסול', !errors.length, errors.slice(0, 3).join(' | '));
 } finally { await browser.close(); server.close && server.close(); }
