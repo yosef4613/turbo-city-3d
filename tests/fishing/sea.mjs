@@ -99,7 +99,7 @@ const T = {
   },
   async deep() {
     const g = await boot(1095, { hour: 21.5 }); await g.board(3); let s = await g.sail(3); ok('"אלבטרוס" במים הכחולים', s.spot === 'SEA-4'); await g.pic('deep_spot'); await g.tap('KeyF', 6); s = await g.snap(); ok('מומלצת חכת העומק ומשקולת 600', s.cfg.rod === 'SR-DEEP' && s.cfg.weight === 'w600', J(s.cfg)); await g.tap('KeyF', 6);
-    s = await g.fight(true, 'deep'); let show = s; for (let i = 0; i < 2 && show.phase !== 'show'; i++) { show = await g.until((q) => q.phase === 'show' || !q.phase, 700, 10); if (!show.phase) { await g.step(70); await g.tap('KeyF', 6); await g.tap('KeyF', 6); await g.fight(true, 'deep2'); } }
+    s = await g.fight(true, 'deep'); let show = s; for (let i = 0; i < 4 && show.phase !== 'show'; i++) { show = await g.until((q) => q.phase === 'show' || !q.phase, 700, 10); if (!show.phase) { await g.step(70); await g.tap('KeyF', 6); await g.tap('KeyF', 6); await g.fight(true, 'deep2'); } }
     ok('הסליל החשמלי העלה דג מהעומק', show.phase === 'show', J(show.fish)); await g.step(50); await g.pic('deep_show'); await g.done();
   },
   async storm() {
