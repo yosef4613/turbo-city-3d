@@ -400,6 +400,19 @@ export default function create() {
     return { d: bestD, x: bx, z: bz, t: bt, heading: Math.atan2(bestS.bx - bestS.ax, -(bestS.bz - bestS.az)), seg: bestS };
   }
   const api = {
+    // לבנות מראש את הפרטים סביב מקום שהמצלמה תקפוץ אליו (סרט הפתיחה); בלי ארגומנטים — מבטל
+    focus(x, z) { focus = Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null; },
+    // כמה תאי פרטים (מרפסות, כרכובים) סביב הנקודה עוד לא נבנו — מסך הקפיצה מחכה ל-0 (ui/warp.js)
+    nearPending(x, z) {
+      let n = 0;
+      if (fb) return 0;
+      for (const t of dlists[dsize]) {
+        if (t.detail || !t.jobs.length) continue;
+        const ex = Math.max(0, Math.abs(x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(z - t.cz) - t.size / 2);
+        if (ex * ex + ez * ez < Math.min(160, detailDist) ** 2) n++;
+      }
+      return n;
+    },
     // הטרמינל של שדה התעופה מבפנים (airport/terminal) — ה-api שלו, או null
     terminal: () => (lm && lm.airport && lm.airport.terminal) || null,
     // הרכבל מההר לעיר (cablecar/): תכנון, קרונות, נסיעה — או null
@@ -980,6 +993,8 @@ export default function create() {
 
   // שכבת הפרטים: נבנית לתאים קרובים (בבדיקה — הכול בבת אחת), מוסתרת ברחוקים. סבב 4: ב-low תאים של 250 מ' (היו
   // אריחים של 500 מ' במרחק בציר הגדול — ארבעה אריחים של פרטים, ~110k משולשים בעיר העתיקה), מרחק אוקלידי למלבן
+  // focus — מקום שהמצלמה עומדת לקפוץ אליו (השוט הבא של סרט): הפרטים סביבו נבנים מראש, ומוצגים כשהיא שם
+  let focus = null;
   function updateDetail(cam, budgetMs) {
     const t0 = performance.now();
     const dl = dlists[dsize];
@@ -988,9 +1003,11 @@ export default function create() {
       if (!t.jobs.length && !t.detail) continue;
       const ex = Math.max(0, Math.abs(cam.x - t.cx) - t.size / 2), ez = Math.max(0, Math.abs(cam.z - t.cz) - t.size / 2);
       const d = Math.sqrt(ex * ex + ez * ez);
-      const want = d < detailDist;
+      let dn = d;
+      if (focus) { const fx = Math.max(0, Math.abs(focus.x - t.cx) - t.size / 2), fz = Math.max(0, Math.abs(focus.z - t.cz) - t.size / 2); dn = Math.min(d, Math.sqrt(fx * fx + fz * fz)); }
+      const want = dn < detailDist;
       // תא שבנייתו התחילה והתרחקנו ממנו מאוד — מוותרים על החלק שנבנה (ייבנה מחדש, אותה תוצאה)
-      if (!want && t.pg && d > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
+      if (!want && t.pg && dn > detailDist * 1.6 + t.size) { t.pg = null; t.pj = 0; t.pb = null; }
       if (want && !t.detail && t.jobs.length) {
         if (performance.now() - t0 > budgetMs) continue;
         // r2-perf1: התא נבנה במנות — עבודה אחר עבודה עד התקציב, וממשיך בפריים הבא מאותה עבודה (t.pg / t.pj).
@@ -1033,7 +1050,7 @@ export default function create() {
         t.detail.visible = d < detailDist * 1.15;
         // שחרור (סבב 3): תא שהתרחקנו ממנו הרבה — הגיאומטריה יוצאת מזיכרון ה-GPU ותיבנה מחדש כשנחזור
         // (הפרטים דטרמיניסטיים — אותה תוצאה). בלי זה, בנסיעה ארוכה כל העיר נבנית בפירוט מלא ונשארת.
-        if (d > detailDist * 1.6 + t.size) {
+        if (dn > detailDist * 1.6 + t.size) {
           root.remove(t.detail);
           if (occl && t.oc) { occl.remove(t.oc); t.oc = null; }
           t.detail.geometry.dispose();
@@ -1258,7 +1275,7 @@ export default function create() {
       const cp = cam ? cam.position : { x: 2000, z: 2000 };
       const M = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (main.js)
       let tm = M ? performance.now() : 0;
-      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : 2.5); // r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
+      updateDetail(cp, (ctx.sync ?? ctx.test) ? 1e9 : ctx.engine && ctx.engine.prep ? 14 : 2.5); // prep — מאחורי מסך של קפיצה (ui/warp.js); r2-perf1: ‏2.5 מ"ש לפריים (היה 4, ותא שלם בבת אחת)
       if (M) { const t = performance.now(); M.add('city.detail', t - tm); tm = t; }
       if (sd) sunDir.set(sd.x, sd.y, sd.z);
       // רמות הפירוט, הזוגות והצל הקרוב — לפי המצלמה של הציור עצמו (beforeRender); בלי ה-hook — כאן (פריים אחד באיחור)
