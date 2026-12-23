@@ -138,7 +138,9 @@ export function createInteriorLoader(ctx, spec) {
   // לא דרך ctx.defer: התור שם נעצר על העבודה הראשונה כשהפריים מלא, ובמחשב חלש כל פריים מלא — הבנייה לא הייתה מתקדמת.
   // כאן: פרוסה אחת אחרי כל פריים, ולא יותר מ-BG_SLICE
   let atClose = false;
-  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || !!(ctx.engine && ctx.engine.covered);
+  const bgIdle = () => st.mode !== 'bg' || !gen || !!pend || (atClose && !near) || !!(ctx.engine && ctx.engine.covered) || inOther();
+  // השחקן בתוך מקום אחר: לא בונים ברקע (הדמויות המשותפות היו עוברות לכאן מול עיניו). ממשיכים ב-approach אחרי היציאה
+  function inOther() { for (const m of ALL.values()) if (m !== me && m.busy()) return true; return false; }
   function pumpBg() {
     if (bgOn || bgIdle()) return;
     bgOn = true;
@@ -197,7 +199,7 @@ export function createInteriorLoader(ctx, spec) {
     stats: () => ({ ...st, progress: prog }),
     // בכל צעד בחוץ. d — מרחק לדלת (מ'). בבדיקות דטרמיניסטיות (ctx.sync) — לא בונים ברקע
     approach(d) {
-      if (ctx.sync || busy) return;
+      if (ctx.sync || busy || inOther()) return;
       near = d < CLOSE_R;
       if (d < PREFETCH_R) {
         if (st.mode === 'fg') return;

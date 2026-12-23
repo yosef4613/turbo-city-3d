@@ -73,8 +73,7 @@ export function withMall(lm, { world, env, ctx }) {
     try {
       const V = await LOAD.ensure({ onProgress: ov.progress });
       // הדמויות משותפות עם הטרמינל — חוזרות לכאן; והשתקפות הרצפה — אם השעה השתנתה מאז שצולמה
-      if (!V.fresh) V.people.attach();
-      V.fresh = false;
+      V.people.attach();
       if (Math.abs(V.envTod - tod()) > 0.7) await LOAD.run(envSteps(V));
       T = V;
       const R0 = api('render');
@@ -170,7 +169,7 @@ export function withMall(lm, { world, env, ctx }) {
     bagMesh.traverse((o) => o.layers.set(MALL_LAYER));
     group.updateMatrixWorld(true);
     yield;
-    const V = { group, G, U, mat, main, glass, labels, signs, signMat, sky, fountain, doors, hemi, sun, walker, people, cubeRT: null, bagMesh, bagMat, ms, tris: G.tris, actions: makeActions(G), envTod: -9, fresh: true };
+    const V = { group, G, U, mat, main, glass, labels, signs, signMat, sky, fountain, doors, hemi, sun, walker, people, cubeRT: null, bagMesh, bagMat, ms, tris: G.tris, actions: makeActions(G), envTod: -9 };
     // הכרטיס: מאגרים, האטלס ברצועות, תוכניות — ואז ההשתקפות, פאה בכל צעד
     S.label('כרטיס');
     yield* S.warm(group, { layer: MALL_LAYER });

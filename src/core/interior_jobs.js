@@ -7,6 +7,16 @@ export const JOBS = {
     const [{ makePlan }, { buildMall }] = await Promise.all([import('../systems/city/mall/plan.js'), import('../systems/city/mall/build.js')]);
     return buildMall(makePlan(b, poi, () => G));
   },
+  // הטרמינל: האולם וצד הנחיתה (הפריסה L — נתונים בלבד) + האור האפוי של שלושתם; המדרגות — במנורות של שני המפלסים
+  'terminal.geo': async ({ L }) => {
+    const [{ makePlan }, { makeArrivals }, { buildTerminal, bake }, { buildArrivals }] = await Promise.all([import('../systems/city/airport/terminal/plan.js'),
+      import('../systems/city/airport/terminal/arrivals/plan.js'), import('../systems/city/airport/terminal/build.js'), import('../systems/city/airport/terminal/arrivals/build.js')]);
+    const P = makePlan(L), A = makeArrivals(P);
+    const G = buildTerminal(P, L, [A.wells.A, A.wells.B]), AR = buildArrivals(P, A);
+    bake(AR.lower, AR.lamps, A.Y + 4.5);
+    bake(AR.esc, G.lamps.concat(AR.lamps), 6);
+    return { G, AR };
+  },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
