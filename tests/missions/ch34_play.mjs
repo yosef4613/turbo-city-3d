@@ -428,7 +428,7 @@ async function playSpecial(a, obj, s) {
   // דף / כרטיס פתוח בחדר: קוראים (6 שנ'), מצלמים וסוגרים ב-F
   if (R.in && await sheetOpen()) { await closeSheet(); return true; }
   // ---- מבנים ----
-  if (/היכנס לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
+  if (/(היכנס|חזור) לארכיון/.test(obj)) { if (!R.in) await enterDoor('archive'); else await step(120); return true; }
   if (/מחסן 228|משרד של יעקב/.test(obj)) {
     if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('port'); return true; }
     if (R.room !== 'office') { await roomGo({ x: -1.5, z: -1.6 }, { stop: 0.6 }); await step(30); if ((await rooms()).room === 'office') await actionShots('office'); }
@@ -477,7 +477,7 @@ async function playSpecial(a, obj, s) {
   mm = obj.match(/^([ADSW]) — /);
   if (mm) { await shot('lever-' + mm[1]); await holdWhile({ A: 'left', D: 'right', W: 'up', S: 'down' }[mm[1]], obj); await step(6); return true; }
   // ---- עמודי המזח: קודם עמוד לא נכון (לראות את המשוב), ואז הברזל (ch3_places.js: PIER) ----
-  if (/מצא את עמוד הברזל/.test(obj) && a.phase === 'mini_posts') {
+  if (/מצא את עמוד הברזל|נסה עמוד אחר/.test(obj) && a.phase === 'mini_posts' && !a.target) {
     mini.post = (mini.post || 0) + 1;
     const x = mini.post < 2 ? 926 : 899;
     await ev((t) => window.__bot.walk(t, { stop: 0.6, max: 600, walkOnly: true }), { x, z: 1184.3 });
@@ -583,8 +583,13 @@ async function driveTo(t, o = {}) {
   const s = await st();
   const key = (o.id || '') + ':' + Math.round(t.x) + ',' + Math.round(t.z);
   let d = o.id && driveStates[key];
+  // המרדף בסמטאות (m13): נוסעים אחרי האפור בדרך שלו, כמו שחקן שרואה אותו — ולא בעיקוף על הכבישים הגדולים
+  if (o.chase && !s.boat) {
+    const al = await ev(([p, t]) => { const P = window.__TC3D.m13path; if (!P) return null; const near = (q) => { let b = 0, d = 1e9; P.forEach((c, i) => { const e = Math.hypot(c[0] - q.x, c[1] - q.z); if (e < d) { d = e; b = i; } }); return [b, d]; }; const [i, di] = near(p), [j, dj] = near(t); return di < 35 && dj < 25 && j > i ? [[p.x, p.z], ...P.slice(i + 1, j + 1).map((c) => [c[0], c[1]]), [t.x, t.z]] : null; }, [{ x: s.p.x, z: s.p.z }, { x: t.x, z: t.z }]);
+    if (al) o = { ...o, pts: al, speed: Math.min(o.speed || 30, 17) };
+  }
   // מרדף: היעד זז, אבל מוני התקיעה (רוורס) נשמרים בין מנה למנה
-  if (!d && o.chase && driveStates.chase) d = { pts: roadPath({ x: s.p.x, z: s.p.z }, t), st: { ...driveStates.chase, s: 0, i: 1 } };
+  if (!d && o.chase && driveStates.chase) d = { pts: o.pts || roadPath({ x: s.p.x, z: s.p.z }, t), st: { ...driveStates.chase, s: 0, i: 1 } };
   if (!d) {
     const pts = o.pts || (s.boat ? await ev(([a, b]) => window.__bot.waterPath(a, b), [s.p, t]) : roadPath({ x: s.p.x, z: s.p.z }, t));
     d = { pts, st: null };
@@ -906,7 +911,7 @@ async function playMission(id) {
     const a = s.a;
     const k = [a.stepId, a.phase || '', a.need || '', a.intro ? 'intro' : ''].join('|');
     // "אותו מצב": שלב, phase, need והמטרה (בלי מספרים). התקרבות ליעד ב-40 מ' — התקדמות
-    const sk = k + '|' + String(a.objective || '').replace(/[0-9:▰▱✓★%]+/g, '');
+    const sk = k + '|' + (a.type === 'race' ? String(a.objective || '').replace(/ · מקום.*/, '') : String(a.objective || '').replace(/[0-9:▰▱✓★%]+/g, '')); // במירוץ — נקודה חדשה היא התקדמות
     const dT = a.target ? Math.hypot(a.target.x - s.p.x, a.target.z - s.p.z) : 1e9;
     if (sk !== stKey) { stKey = sk; stepTick = s.tick; bestD = dT; tries = 0; }
     else if (dT < bestD - 40) { bestD = dT; stepTick = s.tick; }
@@ -925,7 +930,7 @@ async function playMission(id) {
       if (a.type === 'talk' && !a.intro && !/^F — /.test(a.objective) && lastPk !== a.stepId) { lastPk = a.stepId; await actionShots('talk'); }
       continue;
     }
-    if (s.tick - stepTick > (dT > 200 && dT < 1e8 ? Math.max(STUCK_S, 240) : STUCK_S) * 60) { // נסיעה ארוכה בכביש מתפתל: המרחק האווירי לא תמיד קטן
+    if (s.tick - stepTick > ((dT > 200 && dT < 1e8) || /רדוף/.test(a.objective || '') ? Math.max(STUCK_S, 240) : STUCK_S) * 60) { // נסיעה ארוכה בכביש מתפתל: המרחק האווירי לא תמיד קטן
       const how = tries === 0 && a.phase && /^mini/.test(a.phase) ? 'solve' : tries < 2 && a.intro ? 'advance' : 'force';
       await note(`תקוע: ${Math.round((s.tick - stepTick) / 60)} שנ' משחק באותו מצב — ${how}. שלב ${a.stepId}${a.phase ? '/' + a.phase : ''}. מטרה: "${a.objective}"`);
       await shot('STUCK');
