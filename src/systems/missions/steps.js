@@ -27,6 +27,7 @@ export { fmtTime };
 // st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
 export function requirement(s, st) {
   if (st && st.req !== undefined) return st.req;
+  if (HANDLERS[s.type] && HANDLERS[s.type].career) return s.vehicle ? { role: s.vehicle } : null; // הקריירות החדשות — רק מה ש-st.req אומר
   if (s.type === 'talk' && s.foot !== false && (s.interact || s.foot)) return { foot: true }; // פעולה ביד (הידית של המגדלור) — לא מתוך הרכב
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
