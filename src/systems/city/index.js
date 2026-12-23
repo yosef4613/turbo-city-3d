@@ -90,6 +90,8 @@ export default function create() {
   const segGrid = new Map();
   const bridgeGrid = new Map();
   const nearOut = []; // collidersNear — המערך המשותף
+  const polyGrid = new Map(); // הקירות המדויקים של הבניינים הרגילים (polysNear)
+  const polyOut = [];
   const railGrid = new Map(); // מעקות הגשרים בלבד (collidersNear(x, z, r, 'rail') — בדיקה זולה לכל רכב)
   const nodeR = new Map();
   const nodeGrid = new Map();
@@ -259,6 +261,9 @@ export default function create() {
   function addCollider(box, ring) {
     if (typeof box.id === 'number') buildingIds.add(box.id);
     const list = ring && ring.length >= 3 ? tightBoxes(box, ring) : [box];
+    // הקיר המדויק להולך הרגל (polysNear): הקופסאות למעלה ישרות, ובבניין מסובב נשארים ביניהן ובין הקיר "חורי שיניים" עד 3 מ' —
+    // דרכם נכנסו לתוך חנויות; ובבניין שמסובב מעט הקופסה בולטת וחוסמת חצי דלת. לרכבים — הקופסאות, כמו קודם
+    if (box.exact && ring && ring.length >= 3) { const rec = { ...box, ring }; indexBox(rec, polyGrid); for (const b of list) b.exact = true; }
     for (const b of list) { boxes.push(b); indexBox(b); if (b.rail) indexBox(b, railGrid); }
     if (!ring) return;
     const id = box.id;
@@ -523,6 +528,16 @@ export default function create() {
         }
       }
       return out;
+    },
+    // הבניינים (מצולע מדויק) ליד נקודה: [{ ring: [[x, z]…], y0, y1, id }]. המערך משותף — כמו collidersNear
+    polysNear(x, z, r = 2) {
+      polyOut.length = 0; if (fb) return polyOut;
+      const stamp = ++seenStamp, x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const l = polyGrid.get(i * 1000 + j); if (!l) continue;
+        for (let k = 0; k < l.length; k++) { const b = l[k]; if (b[SEEN] === stamp) continue; b[SEEN] = stamp; if (b.maxX < x - r || b.minX > x + r || b.maxZ < z - r || b.minZ > z + r) continue; polyOut.push(b); }
+      }
+      return polyOut;
     },
     raycast(origin, dir, far = 1000) {
       if (fb || !bvh || !origin || !dir) return null;

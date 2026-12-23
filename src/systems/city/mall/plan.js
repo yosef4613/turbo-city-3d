@@ -147,7 +147,7 @@ export function makePlan(b, poi, H) {
     OX, OZ, G, u: [ux, uz], v: [vx, vz], yaw: Math.atan2(-uz, ux), width: L, toWorld,
     shops, upper: UPPER.map((u) => { const w = SHOP_W[u.side], front = u.side === 'N' ? 22.4 : 41.6; return { ...u, w, front, x0: u.x - w / 2, x1: u.x + w / 2 }; }), foods: FOODS, door: { x: 0, z: 0.9 },
     // הדלת בחוץ (מול החזית) — לרמז הכניסה וליציאה
-    doorOut: toWorld(0, -1.8),
+    doorOut: toWorld(0, -3.1),
   };
 }
 

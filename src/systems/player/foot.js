@@ -28,6 +28,33 @@ export function savePrev(f) {
   f.prev.x = f.x; f.prev.y = f.y; f.prev.z = f.z; f.prev.heading = f.heading; f.prev.phase = f.phase;
 }
 
+// הבניינים לפי הקיר עצמו (city.polysNear): מחוץ לקיר — לפחות r ממנו; מי שנמצא בפנים — יוצא דרך הקיר הקרוב.
+// שני סבבים (פינה בין שני בניינים); אם גם אז לא יוצא (סמטה צרה מהגוף) — נשארים במקום
+const _w = { x: 0, z: 0 };
+function wallPush(f, env, x, z, r) {
+  let hit = false;
+  for (let it = 0; it < 3; it++) {
+    let any = false; const L = env.polys(x, z, r + 0.1);
+    for (let k = 0; k < L.length; k++) {
+      const b = L[k], R = b.ring, n = R.length; if (f.y > b.y1 - 0.1 || f.y + 1.75 < b.y0 - 5) continue;
+      let ins = false, bd = 1e9, qx = 0, qz = 0, ex = 0, ez = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const ax = R[j][0], az = R[j][1], dx = R[i][0] - ax, dz = R[i][1] - az;
+        if ((az > z) !== (R[i][1] > z) && x < dx * (z - az) / dz + ax) ins = !ins;
+        const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+        if (d < bd) { bd = d; qx = px; qz = pz; ex = dx; ez = dz; }
+      }
+      if (!ins && bd >= r) continue;
+      let ux = (x - qx) * (ins ? -1 : 1), uz = (z - qz) * (ins ? -1 : 1), l = Math.hypot(ux, uz);
+      if (l < 1e-5) { l = Math.hypot(ex, ez) || 1; ux = ez; uz = -ex; } // בדיוק על הקו
+      x = qx + (ux / l) * r; z = qz + (uz / l) * r; any = hit = true;
+    }
+    if (!any) break;
+    if (it === 2) { x = f.x; z = f.z; }
+  }
+  _w.x = x; _w.z = z; return hit;
+}
+
 // env: { ground(x,z,yRef?), boxes(x,z,r), vehicle(x,z) → [{x,z,heading,len,w}], water(x,z,y?) → bool, skipVid }
 export function stepFoot(f, dt, ctl, env, camYaw) {
   savePrev(f);
@@ -75,6 +102,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
   }
   const r = FOOT.radius;
   for (const b of env.boxes(nx, nz, r + 1.5, f.y)) {
+    if (b.exact && env.polys) continue; // בניין עם קיר מדויק — למטה
     if (f.y > b.top - 0.1 || f.y + 1.75 < b.bottom) continue; // מעל הגג, או (r4-bridges) מתחת למעקה של גשר
     const cx = clamp(nx, b.minX, b.maxX), cz = clamp(nz, b.minZ, b.maxZ);
     const ddx = nx - cx, ddz = nz - cz;
@@ -88,6 +116,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
       if (f.grounded) f.speed *= 0.96;
     }
   }
+  if (env.polys) { if (wallPush(f, env, nx, nz, r)) { nx = _w.x; nz = _w.z; if (f.grounded) f.speed *= 0.96; } }
   if (!f.slide) for (const v of env.vehicles(nx, nz)) {
     // מלבן מסובב של הרכב
     const s = Math.sin(v.heading), c = Math.cos(v.heading);

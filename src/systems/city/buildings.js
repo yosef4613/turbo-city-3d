@@ -551,7 +551,7 @@ function buildOne(b, env) {
     env.detail(cx, cz, (dg) => details(dg, info, env));
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-    env.addCollider({ minX, maxX, minZ, maxZ, h: t.top + 1 - gMin, id: b.id, y0: yb, y1: t.top + 1 }, ring);
+    env.addCollider({ minX, maxX, minZ, maxZ, h: t.top + 1 - gMin, id: b.id, y0: yb, y1: t.top + 1, exact: true }, ring);
     return info;
   }
   const kind = st.kind;
@@ -764,7 +764,7 @@ function buildOne(b, env) {
       const cs = [[-1.4, -0.55], [1.4, -0.55], [1.4, 0.55], [-1.4, 0.55]].map(([u, v]) => [sx + ux * u + nx * v, sz + uz * u + nz * v]);
       let mnX = Infinity, mxX = -Infinity, mnZ = Infinity, mxZ = -Infinity;
       for (const p of cs) { mnX = Math.min(mnX, p[0]); mxX = Math.max(mxX, p[0]); mnZ = Math.min(mnZ, p[1]); mxZ = Math.max(mxZ, p[1]); }
-      env.addCollider({ minX: mnX, maxX: mxX, minZ: mnZ, maxZ: mxZ, h: y0 + sh - gMin, id: b.id, y0: yb, y1: y0 + sh }, normRing(cs));
+      env.addCollider({ minX: mnX, maxX: mxX, minZ: mnZ, maxZ: mxZ, h: y0 + sh - gMin, id: b.id, y0: yb, y1: y0 + sh, exact: true }, normRing(cs));
     }
   }
   // פנסי קיר בעיר העתיקה (r3-buildings-gfx): פנס ברזל על הקיר לרחוב — אור חם על הסמטה בלילה (שדה הפנסים, env.spots)
@@ -794,7 +794,7 @@ function buildOne(b, env) {
   // התנגשויות
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of ring) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
-  env.addCollider({ minX, maxX, minZ, maxZ, h: roofTop - gMin, id: b.id, y0: yb, y1: roofTop }, ring);
+  env.addCollider({ minX, maxX, minZ, maxZ, h: roofTop - gMin, id: b.id, y0: yb, y1: roofTop, exact: true }, ring);
   return info;
 }
 

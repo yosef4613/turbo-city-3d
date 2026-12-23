@@ -723,6 +723,7 @@ export function buildLandmarks(world, env) {
         const v = w > 60 ? 15 : 12;
         bump(F, -v, v, -6, 1.45, Y, T + (k === near ? 5 : 0.4), '#7FB0BE', GLS, { bay: 2.4, top: '#C9C3B8' });
         for (const e of [-1, 1]) bump(F, e * v - 0.9, e * v + 0.9, -6, 1.5, Y, T + (k === near ? 6 : 1), '#EFE6D2');
+        { const R = [F.P(-v - 0.9, -1), F.P(v + 0.9, -1), F.P(v + 0.9, 1.45), F.P(-v - 0.9, 1.45)], X = R.map((q) => q[0]), Z = R.map((q) => q[1]); env.addCollider({ minX: Math.min(...X), maxX: Math.max(...X), minZ: Math.min(...Z), maxZ: Math.max(...Z), h: T - Y, id: b.id, y0: Y - 1, y1: T, exact: true }, R); } // קיר הזכוכית שבולט — מוצק
         const D = reach(F, -v, v, 6);
         bump(F, -v - 1, v + 1, 1.45, D, Y + 5, Y + 5.8, '#EFE6D2', PL, { bot: [PL, '#D8D2C4'] });
         for (const s of [-8, 0, 8]) upQ(info.g, at3(F.P(s - 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, 2.2), Y + 4.97), at3(F.P(s + 2.5, D - 1), Y + 4.97), at3(F.P(s - 2.5, D - 1), Y + 4.97), col(WARM), LAMPP, -1);
