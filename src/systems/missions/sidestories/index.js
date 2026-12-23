@@ -7,7 +7,7 @@
 //   · בלי hook — רק הסימון במפה והטלפון ("צוות טורבו")
 // סיפור שמשהים (G פעמיים, או משימה אחרת) — המקום בסיפור נשמר, והסמן עובר לשלב שבו עצרו. כמה סיפורים יכולים להיות פתוחים יחד.
 import { condOk } from './cond.js';
-import { createSideWorld, fixedSpot } from './world.js';
+import { createSideWorld, fixedSpot, hasMark } from './world.js';
 import { makeProp } from '../actions/props.js';
 import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
@@ -114,7 +114,7 @@ export function createSideStories(E, defs, h) {
   }
 
   return {
-    defs, offers, world, setReady() { ready = true; },
+    defs, offers, world, setReady() { ready = true; }, isReady: () => ready, hasMark,
     isOpen: (id) => { const d = defs.find((x) => x.id === id); return !!d && open(d); },
     tick(dt) {
       t += dt;

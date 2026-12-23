@@ -1839,6 +1839,13 @@ export function createEngine(ctx, story, acts) {
   if (ctx.test) Object.assign(publicApi, {
     _room: () => { const H = M && M.step && HANDLERS[M.step.type]; return H && H.botState && !M.introWait ? H.botState(M.step, M.st) : null; },
     _sides: () => sides.state(), _sideSpot: (id) => sides.spot(id), _sideMark: (k) => sides.mark(k),
+    // כל סוג שלב וכל סימן מקוד שמופיעים בנתונים רשומים בבנייה הזאת? (smoke) — חלוקת קבצים שגויה משאירה אותם בחוץ בלי שגיאה
+    _stepGaps() {
+      const miss = [], all = [...defs.values(), ...sides.defs.values()]; let n = 0;
+      for (const d of all) for (const s of d.steps || []) { n++; if (!Object.hasOwn(HANDLERS, s.type)) miss.push(`${s.id}: ${s.type}`); }
+      for (const d of sides.defs.values()) for (const w of d.world || []) if (w.code && !sides.hasMark(w.code)) miss.push(`${d.id}.${w.id}: סימן ${w.code}`);
+      return { ready: sides.isReady(), stories: all.length, side: sides.defs.size ?? sides.defs.length, steps: n, miss };
+    },
     _sideLater(id) { flags[id + '.day'] = -1; }, // לבדיקות: כאילו עבר לילה מאז הסיום
     _doneForTest(ids) { for (const x of ids) done.add(x); refreshAvailability(); },
   });

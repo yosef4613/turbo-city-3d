@@ -15,6 +15,7 @@ import { roomLook } from './act_room.js';
 
 const CODE = new Map();
 export const registerMark = (name, d) => CODE.set(name, d);
+export const hasMark = (name) => CODE.has(name);
 const R = { npc: [75, 95], prop: [130, 160], car: [170, 210], code: [260, 320] };
 const kindOf = (w) => (w.npc ? 'npc' : w.prop ? 'prop' : w.car ? 'car' : 'code');
 
