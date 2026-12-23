@@ -168,7 +168,7 @@ export function realEnd() {
   const keep = c.placed.filter((p) => p.group.parent && p.group.parent.name === 'real-actions' && !c.held.has(p));
   for (const p of keep) c.props.delete(p);
   keepLeft(c.E, c, keep);
-  for (const p of c.props) p.dispose();
+  for (const p of c.props) { ungrip(c, p); p.dispose(); }
   c.marker.dispose();
   const R = c.E.api('render');
   if (R && R.remove) R.remove(c.root);
@@ -191,7 +191,16 @@ function placeAt(c, p, at) {
   p.group.rotation.set(0, -(at.h || 0), 0);
   p.where = 'world';
 }
-function dropProp(c, p) { c.props.delete(p); p.dispose(); }
+function dropProp(c, p) { ungrip(c, p); c.props.delete(p); p.dispose(); }
+// חפץ קטן (מפתחות, פלאפל) יושב ביד עצמה של הדמות — npc.hold; ארגז גדול נשאר בין שתי הידיים (מחוות hold)
+const SMALL = (p, o) => /^(keys|wrench|falafel)$/.test(p.kind) || !!(o && (o.small || o.shape === 'envelope' || o.shape === 'small'));
+function grip(c, p, who) { const N = npcOf(c.E); try { if (N && N.hold && N.hold(who, p.group) !== false) { p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); p.inHand = who; } } catch { /* */ } }
+function ungrip(c, p) {
+  if (!p.inHand) return;
+  const N = npcOf(c.E), mine = !p.group.parent || p.group.parent.name === 'npc-grip';
+  try { N.hold(p.inHand, null); } catch { /* */ }
+  p.inHand = null; if (mine && c.root) { c.root.add(p.group); p.group.scale.setScalar(1); }
+}
 // כל פעולה שקרתה — אירוע (לבדיקות, לצלילים, ליומן): {id, step, action, prop}
 const HIST = []; // כל הפעולות (גם של משימות שנגמרו), עד 300 אחרונות — לבדיקות
 let ACTN = 0;
@@ -243,9 +252,11 @@ function frame(dt) {
     const g = N && N.get(who);
     if (!g) continue;
     if (!p.group.visible) continue; // עוד בכיס (המסירה בהמשך השיחה)
+    if (p.inHand && p.inHand !== who) ungrip(c, p);
+    if (!p.inHand && p.gripMe) grip(c, p, who);
+    if (p.inHand) continue; // מחובר ליד עצמה (npc.hold)
     if (lift && N.gesture && !g.rider && !p.reach) N.gesture(who, 'hold', 1.6); // היד מושטת ומחזיקה — החפץ לא מרחף ליד גוף עם ידיים שמוטות
     const h = g.heading || 0;
-    if (p.inHand) continue; // מחובר ליד עצמה (npc.hold)
     const rc = p.reach || 0; // מושיט (scenes.js): החפץ יוצא קדימה עם היד
     p.group.position.set(g.x + fwdX(h) * (0.34 + 0.22 * rc) + Math.cos(h) * 0.12 * rc, (g.y || 0) + drawLift(c.E, g) + 1.0 + 0.1 * rc, g.z + fwdZ(h) * (0.34 + 0.22 * rc) + Math.sin(h) * 0.12 * rc);
     p.group.rotation.set(0, -h, 0);
@@ -1121,7 +1132,7 @@ export function withHandoff(base) {
       setPose(E, 'give', { prop: st.ho.prop.group });
     } else {
       st.ho.prop = spawnProp(c, ho.prop.kind, ho.prop);
-      c.held.set(st.ho.prop, ho.from);
+      c.held.set(st.ho.prop, ho.from); st.ho.prop.gripMe = SMALL(st.ho.prop, ho.prop);
       // בכיס עד השורה שבה באמת מושיטים אותו (act.give או תנועת 'give')
       st.ho.line = (s.lines || []).findIndex((l) => l.act && (l.act.give || l.act.gesture === 'give'));
       if (st.ho.line >= 0) st.ho.prop.group.visible = false;
@@ -1155,7 +1166,7 @@ export function withHandoff(base) {
         if (ho.to === 'yosef' && c.hand === pr) { act(M, s, E, 'receive', pr); E.notify(`${ho.label || ho.prop.label || 'קיבלת'}`, { kind: 'ok' }); st.ho.t = 1.2; }
         else if (ho.to === ho.from) { st.ho.moved = true; st.ho.t = 9; act(M, s, E, 'show', pr); return 'done'; }
         else {
-        c.held.delete(pr);
+        c.held.delete(pr); ungrip(c, pr);
         act(M, s, E, ho.to === 'yosef' ? 'receive' : 'give', pr);
         if (ho.to === 'yosef') {
           c.hand = pr;
@@ -1191,9 +1202,9 @@ export function withHandoff(base) {
 // ---------- הידיים של הסצנות (scenes.js, act.give): אותם חפצים ואותן ידיים כמו במסירה שבסוף שיחה ----------
 export function sceneHands(getE) {
   const list = new Set(); // מה שהסצנה יצרה
-  // npc.hold (מכונה 53): החפץ ביד ימין של הדמות. אין — הוא מול החזה שלה (frame)
-  const hold = (E, p, who) => { const N = npcOf(E); try { if (N && typeof N.hold === 'function' && N.hold(who, p.group) !== false) p.inHand = who; } catch { /* */ } };
-  const unhold = (E, c, p) => { if (!p.inHand) return; const N = npcOf(E); try { N.hold(p.inHand, null); } catch { /* */ } p.inHand = null; c.root.add(p.group); p.group.scale.setScalar(1); };
+  // npc.hold (מכונה 53): חפץ קטן ביד ימין של הדמות. גדול, או בלי npc.hold — מול החזה שלה (frame)
+  const hold = (E, p, who) => { if (p.gripMe) grip(rt(E), p, who); };
+  const unhold = (E, c, p) => ungrip(c, p);
   return {
     // חפץ ביד של holder. כבר יש לו כזה (המסירה של השלב) — משתמשים בו, לא יוצרים שני
     show(P, holder) {
@@ -1201,6 +1212,7 @@ export function sceneHands(getE) {
       for (const [q, who] of c.held) if (who === holder && q.kind === kind) { q.group.visible = true; return q; }
       if (holder === 'yosef' && c.hand && c.hand.kind === kind) { setPose(E, 'give', { prop: c.hand.group }); return c.hand; }
       const p = spawnProp(c, kind, P);
+      p.gripMe = SMALL(p, P);
       list.add(p);
       if (holder === 'yosef') { c.hand = p; setPose(E, 'give', { prop: p.group }); } else { c.held.set(p, holder); hold(E, p, holder); }
       return p;
