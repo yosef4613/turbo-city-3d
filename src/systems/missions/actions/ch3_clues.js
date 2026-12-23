@@ -7,7 +7,7 @@
 //   ch3_posts   — לשפשף: נחום מוליך למזח הישן, השחקן מוצא איזה עמוד הוא ברזל, ומחזיק F
 // התפאורה הקבועה — ch3_places.js. לכל סוג שלב save/restore (שמירה באמצע).
 import * as THREE from 'three';
-import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, REAL } from './ch34_kit.js';
+import { D, clamp, lerp, smooth, headingOf, wrap, fwdX, fwdZ, rightX, rightZ, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, stage, sfx, hopRoad, REAL } from './ch34_kit.js';
 import { TOWER, RING, VANE_Y, BAKERY, PIER, BOULDER, places, createDust, createFlock, createDrip, makeBoulder, litLike, glowLike, whiten } from './ch3_places.js';
 
 const F = () => KEY() + ' — ';
@@ -232,22 +232,14 @@ const ring = {
   restore(M, s, st, E, d) { if (d && Number.isFinite(d.ang)) { st.ang = d.ang; setRing(st); } },
 };
 
-// road: הודעות לפי ההתקדמות בדרך (at: 0..1). מי שקפץ ב-G לא מקבל את כולן בבת אחת
-function roadStart(s, st, E) { st.d0 = Math.max(1, D(E.pos(), st.tg)); st.road = (s.road || []).slice(); }
-function roadTick(M, st, E, d) {
-  const k = 1 - d / st.d0;
-  if (st.hopped) { if (!--st.hopped) while (st.road.length && st.road[0].at < k - 0.02) st.road.shift(); return; }
-  if (st.road.length && k >= st.road[0].at && !E.busy(M)) { const g = st.road.shift(); E.say(M, { kind: g.kind || 'msg', lines: g.lines }); }
-}
-
 // ---------- ג. המפולת ----------
 // המסלול: מהמדרון שמצפון, קפיצה אחת בשולי הכביש, ואל הערימה (מצפון לרמפה — לא עליה)
 const FALL = [[3430.5, 641.5, 0], [3427.5, 648, 0], [3424.2, 655.5, 0.2], [3421.5, 659, 1.3], [3419, 661, 0.05], [3417.6, 662, 0.35], [BOULDER.x, BOULDER.z, 0]];
 const rockfall = {
-  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); roadStart(s, st, E); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
+  enter(M, s, st, E) { st.phase = 'drive'; st.tg = E.place(s.at, 'road'); BOULDER.fell = false; if (BOULDER.mesh) BOULDER.mesh.visible = false; },
   tick(M, s, st, E, dt) {
     if (st.phase === 'drive') {
-      st.dt = (st.dt || 0) + dt; roadTick(M, st, E, D(E.pos(), st.tg));
+      st.dt = (st.dt || 0) + dt; hopRoad(E, st, st.tg);
       if (D(E.pos(), st.tg) > (s.radius || 14)) return null;
       rockfall.begin(M, s, st, E);
       return null;
@@ -312,11 +304,11 @@ const AX = new THREE.Vector3();
 
 // ---------- הירידה למרינה: נסיעה רגילה (מאחור — האפור של פרק 13), או דרך קצרה ----------
 const ride = {
-  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); roadStart(s, st, E); },
+  enter(M, s, st, E) { st.tg = E.place(s.poi || s.at, 'road'); st.drip = createDrip(s.msgs, 8); },
   tick(M, s, st, E, dt) {
     st.drip.tick(M, E, dt);
     const p = E.pos(), d = D(p, st.tg);
-    roadTick(M, st, E, d);
+    hopRoad(E, st, st.tg);
     if (d > (s.radius || 20)) { st.near = false; return null; }
     st.near = !!s.stop && !!p.vid && p.kmh > 9; // stop: עוצרים לפני שממשיכים ברגל
     return st.near ? null : 'done';
@@ -486,7 +478,7 @@ const posts = {
     return null;
   },
   showIron(st, E, on) { const c = REAL.rt(E); if (on) REAL.setMark(c, postX(PIER.ironIndex), PIER.postZ, 1.2, true, PIER.deck); else REAL.setMark(c, null); },
-  near(st, E) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd) { bd = d; b = i; } }); return b; },
+  near(st, E) { const p = E.pos(); let b = -1, bd = 1.7; PIER.posts.forEach((x, i) => { const d = Math.hypot(p.x - x, p.z - PIER.postZ); if (d < bd && !st.tried[i]) { bd = d; b = i; } }); return b; }, // עמוד שכבר נבדק לא מוצע שוב
   leave(M, st, E) { st.phase = 'mini_posts'; st.cam.end(); REAL.showBar(null); pose(E, null); lockPlayer(E, false); M.dirty = true; },
   interact(M, s, st, E) {
     if (st.phase !== 'mini_posts') return st.phase === 'mini_scrub';
@@ -542,7 +534,7 @@ const posts = {
   },
   objective(M, s, st, E) {
     if (st.phase === 'walk') return 'לך אחרי נחום אל המזח הישן';
-    if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : s.objective;
+    if (st.phase === 'mini_posts') return posts.near(st, E) >= 0 ? F() + 'בדוק את העמוד' : (Object.keys(st.tried).length ? 'זה עץ. ' : '') + s.objective;
     return st.phase === 'mini_scrub' ? F() + 'החזק ושפשף את החלודה' : 'שבע, שלוש, אחת־עשרה';
   },
   exit(M, s, st, E) {

@@ -3,7 +3,7 @@
 // התפאורה — ch4_wreck.js; המצלמה, המד והדמויות — ch34_kit.js.
 // הצלילה היא סצנה בשכבה משלה (render.setInterior): יוסף — player.puppet בתנוחת 'swim', והסירה מחכה למעלה.
 import * as THREE from 'three';
-import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine } from './ch34_kit.js';
+import { REAL, D as dist, clamp, lerp, smooth, wrap, headingOf, fwdX, fwdZ, KEY, keyDown, lockPlayer, createCam, showMeter, linesOf, sfx, cine, hopRoad } from './ch34_kit.js';
 import { makeProp } from './props.js';
 import { createDriver } from '../driver.js';
 import { WRECK, ROCKS, START, DIVE_LAYER, CHEST_AT, DAVIT, BOAT, SHIP_M, seaTick, createDive, createBuoys, createStream, createSpray, createRig, crewGeo, davitGeo, scoped, peekScope, unscope, marinaDock, pierWay, onBoat, noYoni, pierSolid, namePlate, dressChest, heat } from './ch4_wreck.js';
@@ -51,7 +51,7 @@ const to_boat = {
     if (!M.vehicles.boat_motor) { const p = E.pos(), v = p.vid && V(E).get(p.vid); if (v && (V(E).spec(v.type) || {}).kind === 'boat') M.vehicles.boat_motor = p.vid; }
   },
   tick(M, s, st, E, dt) {
-    st.t += dt;
+    st.t += dt; hopRoad(E, st, st.dk);
     const p = E.pos(), d = dist(p, st.dk);
     if (d < 420) { const b = V(E).get(M.vehicles.boat_motor); if (!b || !near(b, st.dk, 260)) { const id = V(E).nearest(st.dk.x, st.dk.z, 60, (v) => v.type === 'motorboat' && v.driver === 'none' && !(M.npcs || []).includes(v.id)); if (id) M.vehicles.boat_motor = id; else { delete M.vehicles.boat_motor; E.ensureRole(M, 'boat_motor', E.place('marina', 'road')); } } }
     // הסירה מחכה עם החרטום החוצה (אחרי העגינה של m19 היא עמדה הפוך)
@@ -65,7 +65,7 @@ const to_boat = {
     return null;
   },
   // G: קפיצה לכניסה של המרינה (ביבשה, עם הרכב), ומשם ברגל
-  travel(M, s, st, E) { if (dist(E.pos(), (st && st.dk) || marinaDock(E)) < 260) return false; /* גם בזמן שיחת הפתיחה, לפני enter */ const q = E.place('marina', 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); return true; },
+  travel(M, s, st, E) { if (dist(E.pos(), (st && st.dk) || marinaDock(E)) < 260) return false; /* גם בזמן שיחת הפתיחה, לפני enter */ const q = E.place('marina', 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); if (st) st.hopped = 3; return true; },
   target(M, s, st, E) { const b = V(E).get(M.vehicles.boat_motor), p = E.pos(), q = b && dist(p, b) < 420 ? b : st.dk, g = E.place('marina', 'road'), w = p.vid && g && dist(p, st.dk) > 135 ? { x: g.x, z: g.z, radius: 14, label: 'המרינה' } : pierWay(E, p); return w || { x: q.x, z: q.z, radius: 4, label: '"הדולפין"' }; },
   objective(M, s, st, E) { const p = E.pos(), b = V(E).get(M.vehicles.boat_motor), d = dist(p, b && dist(p, b) < 90 ? b : st.dk); return d > (p.vid ? 135 : 90) ? 'מהר למרינה — גדעון כבר בסירה' : p.vid ? 'צא מהרכב ורוץ אל "הדולפין" (E)' : d > 4.9 ? 'רוץ על המזח אל "הדולפין"' : 'E — עלה ל"דולפין"'; },
   exit() {},
