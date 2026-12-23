@@ -398,6 +398,7 @@ const ss_hold = {
   target: (M, s, st) => ({ x: st.pt.x, z: st.pt.z, radius: 2.4, label: s.where || '' }),
   objective: (M, s, st) => (st.say ? s.objective : st.near ? `החזק F · ${s.label} ${Math.round(st.k * 100)}%` : s.objective),
 };
+// בבוקר של שבת לא פותחים חנות — קופצים לראשון
 const ss_cut = {
   enter(M, s, st) { st.t = 0; st.req = null; },
   tick(M, s, st, E, dt) {
@@ -405,7 +406,7 @@ const ss_cut = {
     const U = api(E, 'ui');
     if (!st.t) { U.fade(true, 450); lockPlayer(E, true); }
     const t0 = st.t; st.t += dt;
-    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) c.setTime(s.tod, n && s.tod <= n.tod ? n.day + 1 : undefined); if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); } }
+    if (t0 < 0.6 && st.t >= 0.6) { const c = api(E, 'core'), n = c.time ? c.time() : null; if (s.tod) { let d = n && s.tod <= n.tod ? n.day + 1 : undefined; if (d && (d - 1) % 7 === 6) d++; c.setTime(s.tod, d); } if (s.to) { const q = E.place(s.to, 'road'); E.travelTo({ x: q.x, z: q.z, heading: q.heading || 0 }); } }
     if (t0 < 1.3 && st.t >= 1.3) { U.fade(false, 700); lockPlayer(E, false); }
     return st.t > 1.9 ? 'done' : null;
   },
@@ -459,7 +460,11 @@ export const HANDLERS = { ss_fly, ss_room, ss_bus, ss_people, ss_busride, ss_esc
 // השעה מתקדמת עם הסיפור: מוקדם מהשעה הזאת — קופצים אליה, מאוחר — לא נוגעים
 const dusk = (h) => ({ enter(M, s, st, E) { const c = api(E, 'core'); if (c && c.setTime && E.tod() < h) c.setTime(h); } });
 
+// הסיפור קורה ביום שישי: בתחילתו הלוח מתקדם אל יום שישי הקרוב (יום 1 = ראשון), באותה שעה
+const friday = { enter(M, s, st, E) { const c = api(E, 'core'), n = c && c.time ? c.time() : null; if (!n || !c.setTime) return; const k = (5 - ((n.day - 1) % 7) + 7) % 7; if (k) c.setTime(n.tod, n.day + k); } };
+
 export const HOOKS = {
+  'ss_gemach.tow': friday,
   'ss_station.find': dusk(17.7),
   'ss_book.tell': dusk(18.5), 'ss_book.put': dusk(18.5),
   // יוני הביא את הרכב של הגמ"ח לבית החולים
