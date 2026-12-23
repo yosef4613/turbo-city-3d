@@ -210,11 +210,11 @@ export function createInside({ env, ctx, shops }) {
   function bizOf(d) { const L = call('economy', 'businesses') || []; return (d.bid != null && L.find((b) => b.building === d.bid)) || (d.biz && L.find((b) => b.id === d.biz)) || null; }
   const absH = () => (Number.isFinite(ctx.clock && ctx.clock.day) ? ctx.clock.day : 0) * 24 + tod();
   function ownRefresh(first = false) {
-    const b = bizOf(T.d), S0 = T.set; T.biz = b; T.flag.on = !!(b && b.owned);
+    const b = bizOf(T.d), S0 = T.set; T.biz = b; T.flag.on = !!(b && b.owned); if (T.flag.on) for (const p of T.crowd.people) if (p.role === 'seller' && !p.spot) p.late = false; // העובד של הבעלים מתחיל מיד
     if (!b || !S0.places) { S0.show(null); T.crates = 0; return; }
     const q = stockOf(OWN[b.id], absH()), crates = b.owned ? (shelving > 0 ? Math.min(q.crates, Math.ceil(shelving * 2)) : q.crates) : 0;
     if (b.owned && !first && crates > T.crates && !shelving) toast('הגיעה סחורה לחנות!', 'shop');
-    T.crates = crates; S0.show({ owned: b.owned, price: b.price, income: b.income, back: Math.round(b.price / Math.max(1, b.income)), reason: b.owned || b.available ? null : (b.reason || 'עוד לא למכירה'), till: b.till, level: Math.round((b.stock != null ? b.stock : q.level) * 20) / 20, crates, staff: b.staffName || null });
+    T.crates = crates; S0.show({ owned: b.owned, price: b.price, income: b.income, back: Math.round(b.price / Math.max(1, b.income)), reason: b.owned || b.available ? null : (b.reason || 'עוד לא למכירה'), earned: (b.earned || 0) + (b.till || 0), lv: b.level || 1, level: Math.round((b.stock != null ? b.stock : q.level) * 20) / 20, crates, staff: b.worker ? (call('economy', 'worker', b.id) || {}).name || null : null });
   }
   function ownerActions() {
     const b = T.biz, P = T.set.places; if (!b || !P) return []; const at = (p, r) => ({ x: p.x - Math.sin(p.rot) * 0.6, z: p.z - Math.cos(p.rot) * 0.6, r }), L = [{ id: 'owner', ...at(P.stand, 1.05), text: b.owned ? `${T.name} — החנות שלך` : `לקנות את החנות · ₪${b.price.toLocaleString('en-US')}`, sub: b.owned ? '' : `מכניסה ₪${b.income} לשעה`, menu: ownerMenu }];
@@ -226,12 +226,15 @@ export function createInside({ env, ctx, shops }) {
     if (!b.owned) {
       if (!b.available) return { title: `${T.name} · ${N(b.price)}`, opts: [{ label: b.reason || 'עוד לא למכירה', run: () => toast(b.reason || 'עוד לא למכירה', 'coin') }] };
       return { title: `${T.name} · ${N(b.price)} · מכניסה ${N(b.income)} לשעה`, opts: [{ label: `לקנות את החנות · ${N(b.price)}`, run: () => {
-        if (!call('economy', 'buyBusiness', id)) { toast(`אין מספיק כסף — החנות עולה ${N(b.price)}`, 'coin'); return; }
+        const r = call('economy', 'buy', id) || {}; if (!r.ok) { toast(r.reason || `אין מספיק כסף — החנות עולה ${N(b.price)}`, 'coin'); return; }
         OWN[id] = {}; again(); toast(`מזל טוב! ${T.name} — שלך`, 'shop', 4600); ctx.emit('inside:owned', { id, brand: T.d.brand });
       } }, { label: 'מה יוצא לי מזה?', run: () => toast(`${N(b.income)} בכל שעה, גם כשאינך כאן. תוך ${Math.round(b.price / Math.max(1, b.income))} דקות היא מחזירה את המחיר`, 'coin', 5200) }] };
     }
     const opts = [{ label: b.till > 0 ? `לקחת את הקופה · ${N(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', id) || 0; toast(n ? `לקחת ${N(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); again(); } }];
     if (T.crates) opts.push({ label: 'לסדר את הסחורה', run: () => { shelving = 3; } });
+    const up = call('economy', 'nextUpgrade', id), W = call('economy', 'candidates', id) || [];
+    if (up) opts.push({ label: `לשדרג לרמה ${up.level} · ${N(up.price)} (עוד ${N(up.add)} לשעה)`, run: () => { if (call('economy', 'upgradeBusiness', id)) { again(); toast(`${T.name} — רמה ${up.level}!`, 'shop'); } else toast(up.reason || 'אין מספיק כסף', 'coin'); } });
+    if (W.length) opts.push({ label: b.worker ? 'להחליף עובד' : 'לשכור עובד מצטיין', run: () => open({ title: 'מי יעבוד כאן?', opts: W.map((c) => ({ label: `${c.name} — ${c.trait} · ${N(c.fee)} (עוד ${N(c.add)} לשעה)${c.id === b.worker ? ' ✓' : ''}`, run: () => { if (c.id === b.worker) return; if (call('economy', 'hire', id, c.id)) { again(); toast(`${c.name} התחיל לעבוד אצלך`, 'shop'); } else toast('אין מספיק כסף', 'coin'); } })) }) });
     opts.push({ label: 'כל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }, { label: `למכור את החנות · ${N(b.sell)}`, run: () => open({ title: `למכור את ${T.name}?`, opts: [{ label: `כן, למכור ב-${N(b.sell)}`, run: () => { if (call('economy', 'sellBusiness', id)) { delete OWN[id]; again(); toast(`${T.name} נמכרה`, 'coin'); } } }] }) });
     return { title: `${T.name} — שלך`, opts };
   }

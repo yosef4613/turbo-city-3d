@@ -35,9 +35,9 @@ function board(g, brand, name, v) {
   text(g, name, w / 2, 134, w - 30, 38, '#23262b', 'center', 800); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(20, 160, w - 40, 2);
   const line = (y, a, b, c = '#1c2024') => { text(g, a, w - 20, y, 140, 30, '#5a5f66', 'right', 700); text(g, b, 20, y, 160, 36, c, 'left', 900); };
   if (own) {
-    line(192, 'בקופה', money(v.till), '#1f7a43'); line(238, 'לשעה', money(v.income));
+    line(192, 'הרווחת', money(v.earned || 0), '#1f7a43'); line(238, 'לשעה', money(v.income));
     text(g, 'מלאי', w - 20, 288, 100, 30, '#5a5f66', 'right', 700); g.fillStyle = '#ddd5bf'; g.fillRect(20, 274, 176, 28); g.fillStyle = v.level > 0.55 ? '#2f9a55' : v.level > 0.3 ? '#e0a02a' : '#c8371f'; g.fillRect(20, 274, 176 * v.level, 28); g.strokeStyle = '#5a5f66'; g.lineWidth = 3; g.strokeRect(20, 274, 176, 28);
-    line(334, 'עובד', v.staff || 'במשמרת'); g.fillStyle = dc; g.fillRect(0, 372, w, 76); text(g, v.crates ? 'הגיעה סחורה!' : 'בבעלות יוסף יהודה', w / 2, 411, w - 30, 38, ac, 'center', 800);
+    line(334, v.staff ? 'עובד' : `רמה ${v.lv || 1}`, v.staff || 'עובד במשמרת'); g.fillStyle = dc; g.fillRect(0, 372, w, 76); text(g, v.crates ? 'הגיעה סחורה!' : 'בבעלות יוסף יהודה', w / 2, 411, w - 30, 38, ac, 'center', 800);
   } else {
     text(g, money(v.price), w / 2, 206, w - 30, 78, '#1c2024', 'center', 900); line(270, 'לשעה', money(v.income), '#1f7a43'); line(314, 'מחזיר תוך', `${v.back} דק׳`);
     g.fillStyle = v.reason ? '#6b6f76' : '#1f7a43'; g.fillRect(0, 350, w, 98); text(g, v.reason || 'עומדים כאן וקונים', w / 2, 400, w - 28, 36, '#ffffff', 'center', 800);
@@ -67,7 +67,7 @@ export function findPlaces(K, def, blocked) {
   const stand = pick(near, 0.3) || pick(far, 0.3); if (!stand) return null;
   const crates = pick(near.slice().reverse(), 0.42) || pick(far, 0.42);
   let staff = null; const W = def.W / 2, D = def.D;
-  for (let z = D - 2.8; z > 2 && !staff; z -= 0.35) for (const sd of [-1, 1]) { let x = null; for (let q = W - 0.5; q > W - 2.6; q -= 0.12) if (!blocked(sd * q, z)) { x = sd * (q - 0.12); break; } if (x != null && Math.abs(x) > 0.9 && free(x, z, 0.3)) { staff = { x, z, yaw: sd < 0 ? -Math.PI / 2 : Math.PI / 2 }; break; } }
+  for (let z = D - 2.8; z > 2 && !staff; z -= 0.35) for (const sd of [-1, 1]) { let x = null; for (let q = W - 0.5; q > W - 2.6; q -= 0.12) if (!blocked(sd * q, z)) { x = sd * (q - 0.1); break; } if (x != null && Math.abs(x) > 0.9 && !blocked(x, z) && !K.spots.some((p) => Math.hypot(p.x - x, p.z - z) < 0.75) && !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.3)) { staff = { x, z, yaw: sd < 0 ? -Math.PI / 2 : Math.PI / 2 }; break; } }
   return { stand, crates, staff };
 }
 
