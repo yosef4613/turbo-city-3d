@@ -5,6 +5,7 @@ import { Geo } from '../geo.js';
 import { PALM } from '../../../shared/palm.js';
 import { buildGround } from './ground.js';
 import { buildBridge } from './bridge.js';
+import { villaJobs } from './villas.js';
 
 const VIS = { high: 1e9, medium: 900, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
 
@@ -21,6 +22,7 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     const c = D.at((D.L * (range[0] + range[1])) / 2);
     add({ name: 'bridge' + range[0], x: c.x, z: c.z, r: (D.L * (range[1] - range[0])) / 2, mat: mats.facade, shadow: true, vis: 620, fn: (g) => buildBridge(g, D, { range, water: (x, z) => ctx.api('world').isWater(x, z), H: env.H }) });
   }
+  for (const j of villaJobs({ env, plan, mats, ctx })) add(j);
 
   function* build(j) {
     const g = new Geo(4096);

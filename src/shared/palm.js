@@ -175,7 +175,7 @@ export function addPalm(world) {
     roads.trunk.push(edge(prev, n, 'avenue', line([ps, 0], [s, 0]), 'שדרת הדקל').id);
     for (const fr of FRONDS) if (fr.i === i) {
       const p = frondRoad(fr), T = p[p.length - 1], t = node(T[0], T[1], 'end');
-      fr.edge = edge(n, t, 'lane', p, names[i] + (fr.side > 0 ? '' : ' מערב')).id;
+      fr.edge = edge(n, t, 'lane', p, names[i] + (fr.side > 0 ? '' : ' מערב'), { beach: true }).id; // beach: חוף רחצה — בלי מעקה על קו המים (roads.js)
       roads.fronds.push(fr.edge);
     }
     prev = n; ps = s;

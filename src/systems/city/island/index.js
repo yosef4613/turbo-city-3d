@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PALM, PALM_R, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
 import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
+import { dockDecks } from './decks.js';
 
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
 const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
@@ -24,6 +25,7 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
   try {
     bridgeColliders(D, env.addCollider);
     cityEnv.lampLights = (cityEnv.lampLights || []).concat(bridgeLights(D));
+    for (const d of dockDecks(pl)) env.addDeck(d); // המרפסות, הכבשים והמזחים — הולכים עליהם באמת
     for (const v of pl.lots) {
       const m = [-v.dir[1], v.dir[0]];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
