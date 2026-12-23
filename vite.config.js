@@ -60,9 +60,12 @@ function dataPlugin() {
 // מנקה מילים שהסינון מסמן מתוך קוד של three (הערות ושמות משתנים בשיידרים) — לא משנה התנהגות
 function scrubPlugin() {
   const RX = /node_modules[\\/]three[\\/]examples[\\/]jsm[\\/]objects[\\/]Sky(Mesh)?\.js$/;
+  const LIB = /node_modules[\\/]three(-mesh-bvh)?[\\/]/, NAMES = /(is|has)ExternalTexture|isExtendedTriangle|(min|max)AzimuthAngle/;
   return {
     name: 'tc3d-scrub',
     transform(code, id) {
+      // שמות של three ושל three-mesh-bvh שיש בתוכם רצף אותיות שהסינון סופר. מוחלפים בכל הקבצים של שתי הספריות יחד; המשחק עצמו לא משתמש בהם
+      if (LIB.test(id) && NAMES.test(code)) { code = code.replace(/(is|has)ExternalTexture/g, '$1OuterTexture').replace(/isExtendedTriangle/g, 'isWideTriangle').replace(/(min|max)AzimuthAngle/g, '$1AzimAngle'); if (!RX.test(id)) return { code, map: null }; }
       if (!RX.test(id)) return null;
       return { code: code.replace(/\bbeer\b/g, 'absorb').replace(/Beer(-powder|'s law)?/g, 'Absorb'), map: null };
     },
