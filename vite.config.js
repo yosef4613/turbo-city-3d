@@ -184,6 +184,9 @@ export default defineConfig({
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
             { name: 'missions', test: /src[\\/]systems[\\/]missions[\\/]/, priority: 5 },
             { name: 'ui', test: /src[\\/]systems[\\/]ui[\\/]/, priority: 5 },
+            // r4-gfx-inside2: החומר והאור המשותפים לכל הפנים (תלויים רק ב-three), והבתים — מחוץ ל-game, שהגיע לגבול 1.3 מ"ב
+            { name: 'interior-shared', test: /src[\\/](shared[\\/]interior_(surf|cam)|core[\\/]walkdoor)\.js$/, priority: 9 },
+            { name: 'home', test: /src[\\/]systems[\\/]home[\\/]/, priority: 5 },
           ],
         },
       },

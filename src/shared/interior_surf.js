@@ -13,7 +13,6 @@
 //          שליליים: משטח של חדר (קיר/רצפה/תקרה — הצללה בפינות); 0: בלי שניהם.
 //   aFac = המרחק במטרים מהפינה של הפאה, לאורך u ולאורך v.
 import * as THREE from 'three';
-import { triMaxEdge2 } from '../systems/city/geo.js';
 import { OCC_KEY, OCC_W_UNIFORMS, occBody } from './interior_cam.js';
 
 export const SURF = {
@@ -370,6 +369,12 @@ export function markBox(G, start, x, y0, z, w, d, h, yaw, kind) {
 export function markKind(G, start, kind) { for (let i = start; i < G.count; i++) { G.q[i * 4] = kind; G.q[i * 4 + 1] = 0; G.q[i * 4 + 2] = 0; G.q[i * 4 + 3] = 0; } }
 
 // סדר ציור בתוך הרשת: חפצים קודם, משטחים גדולים (רצפה, קירות, תקרה) בסוף — פחות פיקסלים שמחושבים פעמיים. מחזיר BufferGeometry
+// ריבוע הצלע הארוכה של משולש (כמו ב-city/geo.js; כאן בלי ייבוא — הקובץ הזה בקובץ בנייה משלו, בלי תלות בעיר)
+function triMaxEdge2(src, i) {
+  const P = src.p, a = i * 3; let m = 0;
+  for (const [u, v] of [[0, 3], [3, 6], [6, 0]]) { const x = P[a + u] - P[a + v], y = P[a + u + 1] - P[a + v + 1], z = P[a + u + 2] - P[a + v + 2]; m = Math.max(m, x * x + y * y + z * z); }
+  return m;
+}
 export function buildSorted(G, big = 2.6) {
   const n = G.count, b2 = big * big, tag = new Uint8Array(n / 3); let nb = 0;
   for (let i = 0, t = 0; i < n; i += 3, t++) if (triMaxEdge2(G, i) > b2) { tag[t] = 1; nb++; }
