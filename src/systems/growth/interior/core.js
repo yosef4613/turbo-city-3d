@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
+import { createActionMarks } from '../../../shared/interior_surf.js';
 
 export const GARAGE_LAYER = 8;
 const DOOR_R = 1.7; // צמוד לדלת: מי שיוצא מהרכב ליד המוסך מקבל קודם את תפריט המוסך (F), ולפנים — הולכים עד הדלת
@@ -111,6 +112,9 @@ function createWalker(col, bounds, groundAt) {
 }
 
 // places() → [{id, stage, door:{x,z,heading} (בעולם, מבחוץ), origin:{x,z,rotY,y} (נקודת 0 המקומית: מרכז הכניסה, ברצפה), name}]
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const dayOf = (tod) => Math.min(ss(5.2, 6.8, tod), 1 - ss(18.3, 19.8, tod));
+
 export function createInteriors(ctx, places) {
   const A = (id) => { try { return ctx.api(id); } catch (e) { return null; } };
   const call = (id, fn, ...a) => { const s = A(id); try { return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch (e) { return undefined; } };
@@ -148,12 +152,14 @@ export function createInteriors(ctx, places) {
       const group = K.finish();
       group.position.set(pl.origin.x, pl.origin.y, pl.origin.z);
       group.rotation.y = pl.origin.rotY;
+      const marks = createActionMarks(B.actions || []); if (marks) group.add(marks.mesh);
       group.traverse((o) => { o.layers.set(GARAGE_LAYER); if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
       const R0 = A('render');
       R0.add(group);
       group.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
       const walker = createWalker(B.colliders || K.colliders(), B.bounds || null, typeof B.groundAt === 'function' ? B.groundAt : null);
-      I = { group, K, B, walker, actions: (B.actions || []).concat([{ id: 'exit', x: (B.spawn || { x: 0 }).x, z: 0.6, r: 2.6, text: 'לצאת', exit: true }]), t: 0 };
+      I = { group, K, B, walker, marks, inv, actions: (B.actions || []).concat([{ id: 'exit', x: (B.spawn || { x: 0 }).x, z: 0.6, r: 2.6, text: 'לצאת', exit: true }]), t: 0 };
       if (R0 && typeof R0.setInterior === 'function') R0.setInterior(GARAGE_LAYER);
       const cam = call('render', 'camera');
       if (cam) { I.savedNear = cam.near; cam.near = 0.06; cam.updateProjectionMatrix(); }
@@ -192,6 +198,7 @@ export function createInteriors(ctx, places) {
     const R0 = A('render');
     if (I.view) { I.view.release(); I.view = null; }
     if (R0 && I.group) R0.remove(I.group);
+    if (I.marks) I.marks.dispose();
     try { I.K.dispose(); } catch (e) { /* */ }
     I = null;
   }
@@ -242,7 +249,7 @@ export function createInteriors(ctx, places) {
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turn = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
     W.step(fwd, 0, input.down('boost') ? 1 : 0, turn * 2.2 * dt, dt);
-    const a = nearestAction(W.st.x, W.st.z);
+    const a = I.near = nearestAction(W.st.x, W.st.z);
     if (a) {
       hint({ keys: ['F'], text: a.text });
       if (input.pressed('action') || (a.exit && input.pressed('use'))) {
@@ -255,8 +262,10 @@ export function createInteriors(ctx, places) {
   function frameIn(dt) {
     if (!I) return;
     I.t += dt;
-    I.K.update(I.t, dt, ctx.clock ? ctx.clock.tod : 12);
-    const W = I.walker;
+    const tod = ctx.clock ? ctx.clock.tod : 12, W = I.walker;
+    I.K.update(I.t, dt, tod);
+    I.K.ambient(dayOf(tod), I.inv); I.K.lightAt(W.st.x, W.st.z, W.st.y);
+    if (I.marks) I.marks.update(I.t, I.near);
     const m = ctx.input && ctx.input.mouse ? ctx.input.mouse() : null;
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;

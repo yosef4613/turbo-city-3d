@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
-import { createSky } from './sky.js';
+import { createSky, applySky } from './sky.js';
+import { installTone, uninstallTone, toneConst } from './tone.js';
 import { createWater } from './water.js';
 import { createWeatherState, createRain, KINDS } from './weather.js';
 import { createShadows } from './shadows.js';
@@ -17,7 +18,7 @@ import { createPost } from './post.js';
 import { createAutoQuality, AQ } from './autoq.js';
 import { createVariants } from './variants.js';
 import { createGpuProbe } from './gpuprobe.js';
-import { precompile } from './precompile.js';
+import { precompile, waitPrograms, drawables } from './precompile.js';
 import { heightAt, isWater, SEA_LEVEL } from '../../shared/terrain.js';
 
 const QUALITIES = ['high', 'medium', 'low'];
@@ -29,8 +30,9 @@ const LOST_WAIT_MS = 7000; // אחרי זה — מציעים טעינה מחדש
 // וברזולוציה 80%, ויכולה לרדת עד 60%. ‏Iris Xe / Radeon משולב — מתחילים בבינונית (כמו כולם).
 export const WEAK_GPU = /Intel.*\b(U?HD) Graphics|Intel\(R\) (U?HD)\b|Intel.*\bGMA\b|Mali|Adreno|PowerVR|Mesa Intel.*\b(U?HD|HSW|BDW|SKL|KBL|CFL)\b/i;
 const RAIN_COUNT = { high: 9000, medium: 6000, low: 3000 };
-const OVERCAST = new THREE.Color(0x8a96a0);
+const OVERCAST = new THREE.Color(0x94a3b2);
 const WET_DARK = 0.6;
+const INTERIOR_EXPOSURE = 0.38;
 const WET_ROUGH = 0.15;
 const CAM_FAR = 12000; // העומק המלא (medium/high): העיר עד האופק
 // טווח ראייה (סבב 4, רק ב-low): R — האובייקטים מתמזגים בצבע האופק מ-start·R עד R (atmo.js), ו-camera.far = R:
@@ -188,6 +190,7 @@ export default function createRender() {
     }
     return memoL;
   }
+  const skyOpt = { time: 0, fog: fogC, overcast: tmpC, flash: 0, rainbow: 0 };
   const shDir = { x: 0, y: -1, z: 0 };
   const shadowDir = () => { shDir.x = -curLight.dir.x; shDir.y = -curLight.dir.y; shDir.z = -curLight.dir.z; return shDir; };
 
@@ -215,17 +218,9 @@ export default function createRender() {
 
     // הערפל / האופק
     setLin(fogC, L.fog);
-    const ocBright = (0.07 + 0.93 * Math.pow(day, 0.8)) * (1 - 0.3 * Math.min(1, W.rain));
+    const ocBright = (0.075 + 0.925 * Math.pow(day, 0.8)) * (1 - 0.25 * Math.min(1, W.rain));
     tmpC.copy(OVERCAST).multiplyScalar(ocBright);
     if (W.fog > 0.002) tmpC.lerp(tmpC2.set(0xc9cfd3).multiplyScalar(ocBright), 0.6);
-    {
-      // בלילה — צבע האופק של שמי הלילה (אותו צבע כמו בשיידר השמיים: אין פס כהה באופק)
-      const nm = 1 - smooth(-7, 2, sun.elevDeg);
-      if (nm > 0) {
-        tmpC3.copy(sky.uniforms.uNightHorizon.value).add(tmpC4.set(0x4a3420).multiplyScalar(L.night));
-        fogC.lerp(tmpC3, nm * 0.85);
-      }
-    }
     fogC.lerp(tmpC, Math.min(1, oc * 1.05));
     scene.fog.color.copy(fogC);
     scene.fog.density = W.fog;
@@ -234,7 +229,7 @@ export default function createRender() {
     setLin(hemi.color, L.hemiSky);
     setLin(hemi.groundColor, L.hemiGround);
     hemi.color.lerp(tmpC, oc * 0.7);
-    hemi.intensity = L.hemiInt * (1 + oc * 0.35) + flash * 2.2;
+    hemi.intensity = L.hemiInt * (1 + oc * 0.7) + flash * 2.2;
     scene.environmentIntensity = L.envInt * (1 - oc * 0.25);
 
     // הערפל לכיוון השמש (aerial perspective)
@@ -245,46 +240,26 @@ export default function createRender() {
     ATMO.sunColor.value.r = tmpC2.r; ATMO.sunColor.value.g = tmpC2.g; ATMO.sunColor.value.b = tmpC2.b;
     ATMO.params.value.w = 0.7 * (1 - oc) * (L.sunInt > 0.001 || L.sun.y > -0.2 ? 1 : 0.2);
     ATMO.params.value.z = lerp(9, 4, L.warm);
+    ATMO.night.value = L.night;
 
-    // השמיים
+    // השמיים (sky.js — אותן עקומות)
     const U = sky.uniforms;
-    U.sunPosition.value.copy(sunV);
-    U.turbidity.value = lerp(2.2, 3.4, L.warm) + oc * 6;
-    U.rayleigh.value = lerp(0.9, 2.4, L.warm) * (1 - oc * 0.5);
-    U.mieCoefficient.value = lerp(0.0035, 0.0038, L.warm);
-    U.mieDirectionalG.value = lerp(0.8, 0.93, L.warm);
-    U.cloudCoverage.value = lerp(W.cloud * 0.62, 1, oc);
-    U.cloudDensity.value = 0.3 + 0.55 * oc;
-    U.cloudScale.value = 0.00018;
-    U.cloudSpeed.value = 0.00001 + W.wind * 0.00003;
-    U.cloudElevation.value = 0.55;
-    U.showSunDisc.value = 1 - Math.min(1, oc * 1.3);
-    U.time.value = time;
-    const el = sun.elevDeg;
-    U.uNightMix.value = 1 - smooth(-7, 2, el);
-    U.uTwilight.value = smooth(-14, -2.5, el) * (1 - smooth(-0.5, 6, el)) * (1 - oc * 0.8) * 1.6;
-    U.uStars.value = L.night * (1 - oc);
-    U.uOvercast.value = Math.min(0.96, oc * 1.2);
-    U.uOvercastColor.value.copy(tmpC);
-    U.uHaze.value = lerp(0.1, 1.1, smooth(0.0006, 0.003, W.fog));
-    U.uFogColor.value.copy(fogC);
-    U.uMoonDir.value.set(moon.x, moon.y, moon.z);
-    U.uCityGlow.value.set(0x4a3420).multiplyScalar(L.night * (1 + oc));
-    U.uNightCloud.value.set(0x1a2030).multiplyScalar(1 + oc * 0.8);
+    skyOpt.time = time; skyOpt.flash = flash * 0.5; skyOpt.rainbow = 0;
+    applySky(sky, L, W, skyOpt);
     // ההחזר מהקרקע במפת הסביבה: קרקע מוארת בשמש (אלבדו ~0.25) — אור חם על קירות בצל
     U.uGroundColor.value.set(0x9a8670).convertSRGBToLinear()
       .multiply(tmpC3.copy(lightC).multiplyScalar(sunInt * Math.max(0, sun.y) * 0.32 + 0.02).add(tmpC4.copy(hemi.color).multiplyScalar(hemi.intensity * 0.18)));
-    U.uFlash.value = flash * 0.5;
 
     // החשיפה וה-bloom
-    renderer.toneMappingExposure = L.exposure;
+    // בפנים (שכבת פנים — קניון, טרמינל, מגדל, מוסך, בית): תאורה אפויה שלא תלויה בשעה — חשיפה קבועה
+    renderer.toneMappingExposure = interior ? INTERIOR_EXPOSURE : L.exposure;
     if (post) post.setBloom(L.bloom * (0.9 + oc * 0.2));
 
     // המים
     const WU = water.uniforms;
     WU.uLightDir.value.set(curLight.dir.x, curLight.dir.y, curLight.dir.z);
     WU.uLightCol.value.copy(lightC).multiplyScalar(curLight.int * (curLight.isSun ? 0.42 : 1.6));
-    WU.uAmbient.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.42);
+    WU.uAmbient.value.copy(hemi.color).multiplyScalar(hemi.intensity * lerp(0.6, 0.26, L.night)); // בלילה — מים כהים שמחזירים שמיים ואורות, לא טורקיז זוהר
     setLin(WU.uSkyZenith.value, L.zenith);
     WU.uSkyZenith.value.lerp(tmpC, oc);
     WU.uSkyHorizon.value.copy(fogC);
@@ -362,7 +337,9 @@ export default function createRender() {
     const lowQ = quality === 'low';
     if (!force && !envDirty && dt < (lowQ ? 0.2 : 0.08) && Math.abs(oc - envOvercast) < (lowQ ? 0.08 : 0.04)) return;
     // לא יותר מפעם ב-45 פריימים (כשהמחשב איטי השעה "קופצת" בין פריימים)
-    if (!force && !envDirty && frames - lastEnvFrame < 45) return;
+    // קפיצת שעה / מזג אוויר (שינה, משימה, טעינה) — מיד: אחרת השמיים, ההשתקפויות והאור נשארים שנייה בשעה הקודמת
+    const jump = dt > 0.5 || Math.abs(oc - envOvercast) > 0.3;
+    if (!force && !envDirty && !jump && frames - lastEnvFrame < 45) return;
     lastEnvFrame = frames;
     envTod = tod; envOvercast = oc; envDirty = false;
     cubeCam.update(renderer, envScene);
@@ -396,14 +373,34 @@ export default function createRender() {
     shadows.scan(scene);
     buildPost(level, restored);
     water.setQuality(level, weak);
-    if (sky.setQuality) sky.setQuality(ctx.params.get('skyq') || level);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
     if (sky.setCache) sky.setCache(renderer, level === 'low' && ctx.params.get('skycache') !== '0' && !probeSkyFull, restored);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level]);
     scene.add(rain.mesh);
     camKey = '';
-    if (emit) ctx.emit('render:quality', { level });
+    if (emit) { ctx.emit('render:quality', { level }); holdForPrograms(); }
+  }
+  // החלפת איכות באמצע המשחק (r4-stall-gc): כל החומרים מקבלים תוכנית חדשה (מספר שכבות הצל, טון בחומר או ב-postfx). קודם הן
+  // קומפלו אחת אחת בתוך הפריים הבא — קיפאון של כל המשחק. עכשיו: מגישים את כולן יחד לקומפילציה ברקע, ועד שהן מוכנות לא מציירים
+  // (שכבה "מחליפים איכות…"); הלולאה, הקלט והשמע ממשיכים. במצב בדיקה — מיד, כמו קודם.
+  let hold = 0;
+  let live = false; // אחרי prewarm: המשחק רץ (רשת הביטחון של variants.js פעילה)
+  async function holdForPrograms() {
+    if (!live || lost) return;
+    const id = ++hold;
+    showOverlay('quality');
+    variants.setAsync(false);
+    try {
+      applyLighting();
+      camera.updateMatrixWorld();
+      shadows.update(shadowDir(), lightC, curLight.int);
+      await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 8000 });
+    } catch (err) { ctx.warn('קומפילציה אחרי החלפת איכות נכשלה', err && err.message); }
+    if (id !== hold) return; // הוחלפה שוב בינתיים
+    hold = 0;
+    variants.setAsync(true);
+    if (!lost) hideOverlay();
   }
 
   // ציור ישיר ב-low (r6-gpu, ‏?gpuprobe על Intel UHD אמיתי: ה-postfx — מאגר HDR עם עומק צף, ומעבר מסך מלא — היה 51–77%
@@ -416,7 +413,7 @@ export default function createRender() {
   function directMode(level) { return level === 'low' && ctx.params.get('post') !== '1' && !probeComposer; }
   function buildPost(level, restored = false) {
     if (post) { if (!restored) post.dispose(); post = null; }
-    const tm = ctx.params.get('tone') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    const tm = toneConst(ctx.params.get('tone'));
     if (directMode(level)) {
       renderer.toneMapping = tm;
       renderer.autoClear = true; // ה-EffectComposer (אם היה — medium/high קודם) כיבה את הניקוי האוטומטי
@@ -424,7 +421,7 @@ export default function createRender() {
       return;
     }
     try {
-      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'aces', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
+      post = createPost({ renderer, scene, camera, level, tone: ctx.params.get('tone') || 'tc', rgb11: level === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
       post.setSize(window.innerWidth, window.innerHeight);
       syncSharpen();
       renderer.toneMapping = THREE.NoToneMapping;
@@ -564,6 +561,9 @@ export default function createRender() {
       t.textContent = 'הכרטיס הגרפי אותחל — משחזרים את התמונה…';
       sub.textContent = 'זה קורה כשהכרטיס הגרפי עמוס. המשחק ממתין ולא ממשיך בינתיים.';
       overlay.append(t, sub);
+    } else if (kind === 'quality') {
+      t.textContent = 'מחליפים איכות…';
+      overlay.append(t);
     } else {
       t.textContent = 'התמונה לא חזרה';
       sub.textContent = 'הדפדפן לא החזיר את הכרטיס הגרפי. אפשר לטעון מחדש — ההתקדמות נשמרת לפני הטעינה. כדאי לבחור איכות נמוכה יותר בהגדרות.';
@@ -608,7 +608,9 @@ export default function createRender() {
     envScene.add(cubeCam);
     renderer.info.autoReset = false;
     water.refreshTextures();
+    sky.refreshTextures();
     applyQuality(quality, false, true);
+    if (live) variants.setAsync(true); // כל התוכניות נוצרות מחדש
     updateEnv(true);
     ctx.log('הקשר WebGL שוחזר (' + Math.round(performance.now() - lostAt) + ' מ"ש)');
   }
@@ -644,6 +646,20 @@ export default function createRender() {
       return obj;
     },
     remove(obj) { if (obj && obj.parent) obj.parent.remove(obj); },
+    // קומפילציה ברקע של אובייקט לפני שהוא נראה (r4-stall-gc): פנים של מבנה, מקום חדש שנטען בהתקרבות. obj — כבר בסצנה (מוסתר או
+    // בשכבה אחרת — בסדר); layer — שכבת הפנים (setInterior): האורות של אותה שכבה, אחרת יוצאות תוכניות של החוץ. האורות שלו צריכים
+    // להיות "גלויים" בזמן הקריאה. מחזיר הבטחה: כמה תוכניות עוד לא מוכנות (0 — אפשר להראות בלי קפיצה). במצב בדיקה — מיד.
+    async prepare(obj, { layer = 0, timeoutMs = 8000, onProgress = null } = {}) {
+      if (!renderer || lost || !obj) return 0;
+      if (variants) variants.scan(obj);
+      if (shadows) shadows.scan(obj);
+      const cam = new THREE.PerspectiveCamera();
+      if (renderer.capabilities.reversedDepthBuffer) cam._reversedDepth = true;
+      cam.layers.set(layer);
+      renderer.compile(drawables(obj), cam, scene);
+      if (ctx.sync ?? ctx.test) return 0;
+      return waitPrograms(renderer, timeoutMs, onProgress);
+    },
     weather: () => wx.S.kind,
     setWeather(kind, transitionSec = 20) {
       const prev = wx.S.kind;
@@ -654,6 +670,15 @@ export default function createRender() {
     wetness: () => Math.round(wx.S.wet * 1000) / 1000,
     sunDirection: () => { lightAt(ctx.clock.tod); return { x: sunDirOut.x, y: sunDirOut.y, z: sunDirOut.z }; }, // עותק (הקוראים שומרים ערכים)
     isNight: () => lightAt(ctx.clock.tod).sun.elevDeg < 0.5,
+    // צבעי השמיים של הרגע (שעה + מזג אוויר) לתוך צבעים קיימים — להשתקפות המזויפת בחלונות ובשלוליות (city), בלי טבלה נפרדת
+    skyTint(top, hor, sun) {
+      if (!sky || !L) return false;
+      const U = sky.uniforms, oc = U.uOvercast.value;
+      top.copy(U.uZenith.value).lerp(U.uMid.value, 0.35).lerp(U.uOvercastColor.value, oc);
+      hor.copy(fogC);
+      if (sun) setLin(sun, L.sunColor).multiplyScalar(1 - Math.min(1, wx.S.cur.overcast * 1.2));
+      return true;
+    },
     envMap: () => (envTarget ? envTarget.texture : null),
     quality: () => quality,
     stats: () => ({ ...statsCache }),
@@ -679,6 +704,7 @@ export default function createRender() {
     async init(c) {
       ctx = c;
       installAtmosphere();
+      installTone();
       dbg = new Set((ctx.params.get('rdbg') || '').split(',').filter(Boolean));
       // ?view=0 — כבוי (השוואה, בדיקות) · ‏?view=1200 — טווח אחר ברחוב (כוונון)
       const vp = ctx.params.get('view');
@@ -826,7 +852,7 @@ export default function createRender() {
               if (!post) return;
               try {
                 post.dispose();
-                post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'aces', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
+                post = createPost({ renderer, scene, camera, level: quality, tone: ctx.params.get('tone') || 'tc', rgb11: quality === 'low' && ctx.params.get('rt16') !== '1' && !probeRt16 });
                 post.setSize(window.innerWidth, window.innerHeight);
                 syncSharpen();
               } catch { post = null; }
@@ -858,6 +884,7 @@ export default function createRender() {
       onAutoFrame(real);
       // ?test&rstill — מציירים רק בצעדים של __TC3D (step/render), לא בכל פריים של הדפדפן: צילומים מהירים ב-SwiftShader
       if (still && real !== ctx.STEP) return;
+      if (hold) return; // החלפת איכות: ממתינים לתוכניות (holdForPrograms)
       if (probe) probe.begin(real || ctx.STEP);
       const dt = Math.min(0.1, Math.max(0, real || 0));
       time += dt;
@@ -932,6 +959,7 @@ export default function createRender() {
       // ?test&budget: זמן הציור (ב-SwiftShader — המתנה ל-GPU בתוכנה), בלי עבודת city/world שרצה בתוכו
       if (hk) ctx.engine.drawMs = performance.now() - tDraw - (hk.city + hk.world - hk0);
       if (probe) probe.end();
+      variants.flushAsync(camera); // חומרים שנולדו באמצע המשחק — הקומפילציה שלהם ברקע (variants.js)
       statsCache = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpu: gpuCost(skipSh) };
     },
     // קומפילציה מראש (נקרא מהליבה אחרי שכל המערכות עלו, לפני שמסך הטעינה נעלם) — precompile.js: הסצנה (גם אובייקטים
@@ -939,12 +967,13 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
-    async prewarm() {
+    async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000 });
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress, warm: !(ctx.sync ?? ctx.test) });
+      if (!(ctx.sync ?? ctx.test) && ctx.params.get('acomp') !== '0') { live = true; variants.setAsync(true); }
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;
@@ -1000,6 +1029,7 @@ export default function createRender() {
       try { envTarget && envTarget.dispose(); cubeRT && cubeRT.dispose(); pmrem && pmrem.dispose(); } catch { /* */ }
       if (scene) scene.environment = null;
       uninstallAtmosphere();
+      uninstallTone();
       clearTimeout(lostTimer);
       if (overlay) { overlay.remove(); overlay = null; }
       if (vignetteEl) { vignetteEl.remove(); vignetteEl = null; }

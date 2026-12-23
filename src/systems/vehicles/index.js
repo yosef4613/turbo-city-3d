@@ -600,6 +600,8 @@ export default function create() {
       }
       return out;
     },
+    // אדים ממכסה המנוע (הטנדר של זאב, m01) — מראה בלבד, בלי נזק
+    setSteam(id, on) { const v = list.get(id); if (v) v.steam = on ? 1 : 0; return !!v; },
     // פתיחת דלת קדמית (0..1) — לאנימציית הכניסה/היציאה של player
     setDoor(id, side, amount) {
       const v = list.get(id);
@@ -1130,14 +1132,14 @@ export default function create() {
       } else w.skidLast = null;
     }
     // עשן נזק ואש: עשן בהיר מ-0.6, עשן כהה מ-0.85, אש — רק כשהרכב הושבת
-    if (v.damage > 0.6 || v.destroyed) {
+    if (v.damage > 0.6 || v.destroyed || v.steam > 0) {
       const front = info.kind === 'boat' ? 0 : -info.len / 2 + (info.kind === 'car' ? info.d.hood * 0.45 : 0.8);
       const hy = info.kind === 'car' ? info.d.nose + 0.05 : info.h * 0.6;
       _p.set(0, hy, front).applyMatrix4(M);
       const heavy = v.damage > 0.85 || v.destroyed;
       const n = poissonish((heavy ? 22 : 9) * dt, v);
       for (let k = 0; k < n; k++) {
-        const c = heavy ? 0.12 : 0.55;
+        const c = heavy ? 0.12 : v.steam > 0 ? 0.92 : 0.55;
         fx.smoke.spawn({ x: _p.x + (Math.random() - 0.5) * 0.5, y: _p.y, z: _p.z + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.6 + v.vel.x * 0.4, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6 + v.vel.z * 0.4, life: 0, max: 2.5 + Math.random() * 1.5, s0: 0.3, s1: heavy ? 3.2 : 2.2, a0: heavy ? 0.6 : 0.38, rot: Math.random() * 6, vr: (Math.random() - 0.5), r: c, g: c, b: c * 1.05, seed: Math.random(), drag: 0.6, lift: 0.5 });
       }
       if (v.destroyed) {

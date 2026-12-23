@@ -165,6 +165,7 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      else if ((briefOf(S.pending.id) || {}).card === false) S.pending = null; // פתיחה מצולמת בלי כרטיס (J פותח)
       else if (cardAllowed(e)) showCard(S.pending.id);
     }
     const c = S.card;
