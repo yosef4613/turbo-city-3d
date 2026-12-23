@@ -8,6 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT, loadWorld } from './world_node.mjs';
+import { LESSON } from '../../src/systems/missions/actions/ch6_deed.js';
 import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 
 const argv = process.argv.slice(2);
@@ -147,6 +148,13 @@ async function shot(name) {
 }
 const roadPath = (a, b) => { const r = net.route(a, b); const p = r && r.length ? r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])) : [[a.x, a.z]]; p.push([b.x, b.z]); return p; };
 
+let lessonP = null, lessonI = 0;
+function lessonPath() {
+  if (lessonP) return lessonP;
+  const g = world.poi.find((q) => q.id === 'garage_turbo'), pts = [net.nearest(g.x, g.z), { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LESSON.LOT, { x: 1462, z: 2421 }, ...LESSON.PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, LESSON.FINISH], P = [];
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], q = (b.raw ? null : net.route(a, b)) || [[a.x, a.z], [b.x, b.z]]; for (let j = 1; j < q.length; j++) { const n = Math.max(1, Math.round(Math.hypot(q[j][0] - q[j - 1][0], q[j][1] - q[j - 1][1]) / 4)); for (let k = 0; k <= n; k++) { const c = [q[j - 1][0] + ((q[j][0] - q[j - 1][0]) * k) / n, q[j - 1][1] + ((q[j][1] - q[j - 1][1]) * k) / n], l = P[P.length - 1]; if (!l || Math.hypot(l[0] - c[0], l[1] - c[1]) > 0.5) P.push(c); } } }
+  return (lessonP = P);
+}
 async function enterCar(vid) {
   const v = await ev((vid) => { const v = window.__TC3D.api('vehicles').get(vid); return v && { x: v.x, z: v.z, h: v.heading }; }, vid);
   if (!v) return false;
@@ -175,7 +183,7 @@ async function play(id) {
   const step0 = STEP0 && id === FROM;
   while (!(s.a && s.a.id === id) && w < 9000) {
     await run(60); w += 60; s = await st();
-    if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev(() => window.__TC3D.api('missions').abort()); continue; }
+    if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev((old) => { const M = window.__TC3D.api('missions'); if (old) M.complete(); else M.abort(); }, s.a.id < FROM); continue; } // משימה מוקדמת שנשארה פתוחה מהדילוג — מסיימים
     if (step0 && s.avail.some((a) => a.id === id)) break;
     if (w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); else if (w >= 600) await tap('mission'); }
   }
@@ -234,6 +242,12 @@ async function play(id) {
       continue;
     }
     const race = (a.type === 'race' && a.phase === 'run') || (a.type === 'scene' && a.phase === 'gates'), chase = a.type === 'chase' || a.type === 'follow';
+    // השיעור של שוקי (m27.s7): נוסעים אחריו במסלול שלו (הקיצורים לא על כבישים), במהירות של נהג רגיל
+    if (a.stepId === 'm27.s7' && a.phase === 'gates') {
+      const L = lessonPath(); let bi = 0, bd = 1e9; L.forEach((q, i) => { if (i < lessonI || i > lessonI + 60) return; const e = Math.hypot(q[0] - s.p.x, q[1] - s.p.z); if (e < bd) { bd = e; bi = i; } }); lessonI = Math.max(lessonI, bi);
+      const r = await ev(([p, o]) => window.__p.drive(p, o), [[[s.p.x, s.p.z], ...L.slice(Math.min(bi + 2, L.length - 1))], { race: false, speed: 17, stop: 0, max: 180, keep: true }]);
+      tele += r.unstuck || 0; continue;
+    }
     const pts = s.boat || (chase && d < 16) || (d < 25) ? [[s.p.x, s.p.z], [tg.x, tg.z]] : roadPath(s.p, tg);
     const r = await ev(([p, o]) => window.__p.drive(p, o), [pts, { race: race || chase, retarget: race, speed: race || chase ? 32 : 21, slow: !race && !chase, stop: Math.min(5, (tg.radius || 10) * 0.35), max: chase ? 90 : slice, keep: chase }]);
     tele += r.unstuck || 0;
