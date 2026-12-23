@@ -313,7 +313,9 @@ const dropAlon = (E) => { const Np = REAL.npcOf(E); if (Np) { try { Np.point('al
 // ---------- בתוך המטה (city.rooms(), id 'police') — כשאין, נשארת הגרסה שבחוץ ----------
 const UP = 4.2; // רצפת קומה 1
 const DK = { x: -11.9, z: -2.9 }; // השולחן של אלון (קואורדינטות המבנה)
-export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('police') ? RM : null; } catch { return null; } }
+// ערכה ישנה (בלי RM.where, R.add ופעולות הדמות) — לא נוגעים בה: נשארים בגרסה שבחוץ, מיד ובלי המתנה
+const newKit = (RM) => !!(RM && RM.door && typeof RM.where === 'function');
+export function roomsOf(E) { try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('police') ? RM : null; } catch { return null; } }
 const insideHQ = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'police'); };
 const hqDoor = (RM) => { const d = RM.door('police'); return { x: d.x, z: d.z, radius: 1.5, label: 'מטה המשטרה' }; };
 
@@ -626,7 +628,7 @@ const alon_desk = {
 };
 
 // ================= המשרד של יעקב (city.rooms(), id 'port') — כשאין, נשארת השיחה בשער =================
-function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return RM && RM.door && RM.door('port') ? RM : null; } catch { return null; } }
+function portRooms(E) { if (PORT_DEAD) return null; try { const C = E.api('city'); const RM = C && C.rooms && C.rooms(); return newKit(RM) && RM.door('port') ? RM : null; } catch { return null; } }
 const inPort = (RM) => { const w = RM.where && RM.where(); return !!(w && w.id === 'port'); };
 const portDoor = (RM) => { const d = RM.door('port'); return { x: d.x, z: d.z, radius: 2, label: 'המשרד של יעקב' }; };
 // המבנה לא נטען (שגיאה, או שהמעבר תקוע כמה שניות, או שאין יעקב בפנים) — חוזרים לשיחה בשער
@@ -667,6 +669,7 @@ function portScene(E, M, s, st, RM) {
   cs.scale.setScalar(0.8);
   R.add(cs, { x: -4.05, y: 0.79, z: -2.6, storey: 0 });
   st.P = { R, meshes: [book, cs], papers: [book] };
+  if (R.removeAction) R.removeAction('sign'); // אין "לחתום ביומן" כשההוכחות בדרך
   const two = () => shot({ x: -3.3, y: 1.95, z: -0.75 }, { x: -3.9, y: 1.05, z: -3.2 }, 52);
   return createSeq(E, M, [
     {
