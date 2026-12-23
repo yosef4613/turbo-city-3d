@@ -609,11 +609,14 @@ async function drainSkipped() {
   await ev(() => { const R = window.__rec; R.order.length = 0; R.steps = {}; R.cur = null; R.lastPos = null; R.lastTick = null; R.voices.clear(); R.seq = (window.__TC3D.events(1)[0] || { seq: 0 }).seq; });
 }
 
+// משימות המוסך והבית נכנסות לרצף אחרי הפרקים האלה והבאה בתור מחכה להן; כאן הן מדולגות (הן נבדקות ב-sequence.mjs וב-real_actions.mjs)
+const SIDE_AFTER = { m05: 'h1', m10: 'g2', m15: 'g3', m19: 'h2', m20: 'g4' };
+const skipMission = (id) => ev((id) => { const M = window.__TC3D.api('missions'); if (M.isDone(id)) return; M.start(id, { force: true }); window.__TC3D.step(5); M.complete(); window.__TC3D.step(5); }, id);
 const order = Array.from({ length: 30 }, (_, i) => 'm' + String(i + 1).padStart(2, '0'));
 try {
   await step(60);
   for (const id of order) {
-    if (id < FROM) { await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); window.__TC3D.step(5); M.complete(); window.__TC3D.step(5); }, id); continue; }
+    if (id < FROM) { await skipMission(id); if (SIDE_AFTER[id]) await skipMission(SIDE_AFTER[id]); continue; }
     if (id === FROM) {
       // נקודת פתיחה: ברכב ליד המוסך, ואחרי שהשיחות מהדילוג נגמרו
       const g = await ev(() => window.__TC3D.api('world').poi('garage_turbo'));
@@ -627,6 +630,7 @@ try {
     console.log('סיכום ' + ms[ms.length - 1].summary + (r.partial ? ' · חלקי' : ''));
     if (id === UPTO) break;
     if (timeUp()) break;
+    if (SIDE_AFTER[id]) await skipMission(SIDE_AFTER[id]);
   }
 } catch (e) {
   console.error(e);
