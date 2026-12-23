@@ -103,11 +103,12 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
       nz = v.z + ox * s + oz * c;
     }
   }
+  if (env.move) { const q = env.move(f.x, f.z, nx, nz, f.y, r); nx = q.x; nz = q.z; } // מקום עם מפלסים (shared/volumes.js)
   f.x = clamp(nx, 1, 3999);
   f.z = clamp(nz, 1, 3999);
 
   // קרקע, קפיצה, נפילה
-  const g = env.ground(f.x, f.z);
+  const g = env.ground(f.x, f.z, f.y);
   let jumped = false, landed = 0;
   if (f.grounded) {
     if (jump && f.landT <= 0.05) {

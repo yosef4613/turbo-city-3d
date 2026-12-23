@@ -204,7 +204,7 @@ export const tow = {
     const J = (E.api('economy').jobs() || []).find((x) => x.id === 'tow');
     st.rank = (J && J.rank) || 1;
     if (st.rank >= 3) st.fast = true;
-    E.notify(`גרר · דרגה ${st.rank}: ${TOW_RANKS[st.rank - 1] || TOW_RANKS[0]}`, { ms: 2600 });
+    if (!s.story) E.notify(`גרר · דרגה ${st.rank}: ${TOW_RANKS[st.rank - 1] || TOW_RANKS[0]}`, { ms: 2600 });
     if (c) {
       makeVisuals(E, st);
       // הבעלים מחכה ליד הרכב (מערכת הדמויות) — בצד הרחוק מהכביש
@@ -213,7 +213,7 @@ export const tow = {
       const f = fwd(c.heading);
       const ox = c.x + (out.x / ol) * (st.cwd / 2 + 1.4) - f.x * 1.2, oz = c.z + (out.z / ol) * (st.cwd / 2 + 1.4) - f.z * 1.2;
       st.ownerAt = { x: ox, z: oz };
-      makePerson(LOOKS.driver, 31).then((h) => {
+      if (!s.story) makePerson(LOOKS.driver, 31).then((h) => {
         if (!h) return;
         if (!st.vis || st.done) { h.dispose(); return; }
         st.owner = h;
@@ -310,9 +310,9 @@ export const tow = {
         st.done = true;
         // בונוס זמן (עד 25% מהשכר, לפי הזמן שנשאר)
         const frac = clamp((tl / st.T) * 2, 0, 1);
-        const q = E.api('economy').jobQuote('tow', { distance: (M.def.quote || {}).distance || 0, timeLimit: st.T, damage: (100 - st.cond) / 100 });
+        const q = s.story ? null : E.api('economy').jobQuote('tow', { distance: (M.def.quote || {}).distance || 0, timeLimit: st.T, damage: (100 - st.cond) / 100 });
         const bonus = q && q.pay > 0 ? round10(q.pay * 0.25 * frac) : 0;
-        E.notify(`הרכב בעמדת השירות במוסך · מצב ${Math.round(st.cond)}% · ${tl > 0 ? 'נשאר ' + fmt(tl) : 'באיחור'}`, { kind: 'ok', ms: 3500 });
+        if (!s.story) E.notify(`הרכב בעמדת השירות במוסך · מצב ${Math.round(st.cond)}% · ${tl > 0 ? 'נשאר ' + fmt(tl) : 'באיחור'}`, { kind: 'ok', ms: 3500 });
         if (bonus > 0) { E.api('economy').add(bonus, 'job:tow:time'); E.notify(`בונוס זמן: ₪${E.nf(bonus)}`, { kind: 'ok' }); }
         return 'done';
       }
@@ -353,7 +353,9 @@ export const tow = {
 
   // "מרגישים" את הנגרר: זווית חדה במהירות, מכות של הרכב הנגרר בתנועה
   feel(M, E, st, tv, dt) {
-    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt;
+    st.warnT -= dt; st.jackT -= dt; st.hitT -= dt; st.sayT = (st.sayT || 0) - dt;
+    // בסיפור (m04) מרדכי משדר — הודעת אזהרה אחת ב-25 שניות, ולא אחת על השנייה
+    const flash = (t, ms) => { if (st.s2) { if (st.sayT > 0) return; st.sayT = 25; } E.flash(t, ms, 'warn'); };
     const sp = Math.abs(tv.speed || 0);
     const a = Math.abs(angDiff(st.hu, tv.heading));
     // תאוצה צידית של הגרר (מהירות × קצב הסיבוב): הנגרר "מושך" החוצה ומתנדנד
@@ -363,12 +365,12 @@ export const tow = {
     if (lat > 3.2 && lat < 40) { st.w -= yaw * Math.min(2.5, lat - 3.2) * 4 * dt; }
     if ((a > WARN_A && sp > 5) || lat > 4.5) {
       st.cond -= ((a > WARN_A ? (a - WARN_A) * sp * 0.6 : 0) + (lat > 4.5 && lat < 40 ? (lat - 4.5) * 0.9 : 0)) * dt;
-      if (st.warnT <= 0) { st.warnT = 4; E.flash('זהירות — הרכב הנגרר מתנדנד!', 1300, 'warn'); }
+      if (st.warnT <= 0) { st.warnT = 4; flash('זהירות — הרכב הנגרר מתנדנד!', 1300); }
       M.dirty = true;
     }
     if (a > JACK_A && sp > 4 && st.jackT <= 0) {
       st.jackT = 3; st.cond -= 10;
-      E.flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600, 'warn');
+      flash('הרכב הנגרר נתקע בזווית — שריטה!', 1600);
       E.emit('job:tow-jolt', { angle: Math.round(a * 57), cond: Math.round(st.cond) });
     }
     // התנגשות של הרכב הנגרר ברכב אחר (הנגרר "רוח" אצל vehicles — בודקים כאן)
@@ -379,7 +381,7 @@ export const tow = {
       if (hit) {
         st.hitT = 1.2;
         st.cond -= 4 + sp * 0.6;
-        E.flash('הרכב הנגרר נפגע!', 1200, 'warn');
+        flash('הרכב הנגרר נפגע!', 1200);
         M.dirty = true;
       }
     }
@@ -411,7 +413,7 @@ export const tow = {
     }
     if (st.phase === 'drop') {
       st.phase = 'lowering'; st.lowT = 0; st.lowAt = M.t;
-      E.flash('מוריד את הרכב…', 1400);
+      if (!s.story) E.flash('מוריד את הרכב…', 1400);
       E.stepChanged(M);
       return true;
     }
