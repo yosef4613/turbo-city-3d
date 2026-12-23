@@ -1,6 +1,6 @@
 // הוו המשותף על תוכניות השיידר של three — לכלים compiles.mjs (מדידה) ו-tests/perf/no_compiles.mjs (הבדיקה שנכשלת).
 // ‏installHook רץ בתוך הדף (עובר כטקסט), ברגע ש-window.__TC3D נחשף: ב-?test&realidle — אחרי ה-prewarm ואחרי ההתייצבות.
-// מה שנרשם לכל תוכנית חדשה (window.__cmp.list): השלב, הסוג (play / transition / load), שם ומפתח, החומר שביקש אותה (ושל
+// מה שנרשם לכל תוכנית חדשה (window.__cmp.list): השלב, הסוג (play / background / transition / load), שם ומפתח, החומר שביקש אותה (ושל
 // הרשת, כשזה מעבר הצל), שרשרת האובייקט, הדרך (draw / shadow / compile), התוכניות שכבר היו לאותו חומר, ואיפה החומר נוצר
 // בקוד (רק כש-trackMaterials הוזרק).
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ export function installHook(T) {
   const covered = () => {
     for (const e of document.querySelectorAll('.tc-term-ov,[data-garage-overlay]')) if (e.classList.contains('on') || Number(getComputedStyle(e).opacity) > 0.5) return true;
     const v = document.querySelector('.tcr-veil.on'); if (v) return true;
+    const g = document.querySelector('.tc-gl-lost'); if (g && g.style.display !== 'none') return true; // "מחליפים איכות…" (render.holdForPrograms)
     try { const U = T.api('ui'); if (U && U.faded && U.faded()) return true; } catch { /* */ }
     return false;
   };
@@ -42,6 +43,7 @@ export function installHook(T) {
       fromSrc: from ? from._tcSrc || null : null, sh: m.isShaderMaterial ? h32(m.vertexShader + '|' + m.fragmentShader) : null,
     };
   };
+  const parallel = ren.extensions.has('KHR_parallel_shader_compile');
   const origPush = progs.push;
   progs.push = function (...a) {
     for (const p of a) {
@@ -49,13 +51,21 @@ export function installHook(T) {
       const m = H.lastMat;
       let o = null, via = 'draw';
       if (H.root) { via = 'compile'; H.root.traverse((x) => { if (!o && x.material && [].concat(x.material).includes(m)) o = x; }); } else { o = H.lastObj; if (H.lastScene === null) via = 'shadow'; }
-      const cls = document.body.dataset.state !== 'ready' ? 'load' : covered() ? 'transition' : H.cls || 'play';
+      let cls = document.body.dataset.state !== 'ready' ? 'load' : covered() ? 'transition' : H.cls || 'play';
+      // הוגשה ב-renderer.compile ולא מתוך ציור — הדרייבר מקמפל במקביל, בלי לעצור את הפריים. אבל אם השתמשו בה לפני שהייתה
+      // מוכנה, הציור חיכה לה — אז זו תקיעה (play)
+      if (cls === 'play' && via === 'compile' && parallel) cls = 'background';
       const om = o && !Array.isArray(o.material) && o.material !== m ? o.material : null;
-      H.list.push({
+      const rec = {
         phase: typeof H.phase === 'function' ? H.phase() : H.phase, cls, via, name: p.name, key: p.cacheKey,
         mat: label(m), obj: o ? chain(o) : H.root ? '(compile)' : '?', info: matInfo(m), objMat: matInfo(om),
         fog: !!scene.fog, stack: st.slice(0, 7).join(' < '),
-      });
+      };
+      H.list.push(rec);
+      if (cls === 'background' && p.getUniforms && p.isReady) {
+        const gu = p.getUniforms;
+        p.getUniforms = function () { p.getUniforms = gu; if (!p.isReady()) { rec.cls = covered() ? 'transition' : 'play'; rec.via = 'compile, צוירה לפני שהייתה מוכנה'; } return gu.apply(this, arguments); };
+      }
     }
     return origPush.apply(this, a);
   };
@@ -67,6 +77,19 @@ export function installHook(T) {
 export async function hookPage(page, extra = null) {
   await page.addInitScript(`(() => { const install = ${installHook.toString()}; const extra = ${extra ? extra.toString() : 'null'}; let v;
     Object.defineProperty(window, '__TC3D', { configurable: true, get: () => v, set(x) { v = x; try { install(x); if (extra) extra(x); } catch (e) { console.error('hook', e && e.message); } } }); })()`);
+}
+
+// ‏SwiftShader לא מכיר את KHR_parallel_shader_compile, ובלעדיה רשת הביטחון של variants.js (הציור מדלג על חומר שעוד לא מוכן,
+// והקומפילציה ברקע) כבויה — לא כמו במחשב אמיתי. מחקים: ההרחבה קיימת, ותוכנית "מוכנה" readyMs אחרי linkProgram.
+// לא נוגע בדפדפן שיש בו ההרחבה. window.__cmpParallel — 'native' / 'emulated'
+export async function emulateParallel(page, readyMs = 150) {
+  await page.addInitScript((readyMs) => {
+    const P = WebGL2RenderingContext.prototype, K = 'KHR_parallel_shader_compile', DONE = 0x91B1, at = new WeakMap();
+    const ge = P.getExtension, lp = P.linkProgram, gp = P.getProgramParameter;
+    P.getExtension = function (n) { const r = ge.call(this, n); if (n !== K) return r; window.__cmpParallel = r ? 'native' : 'emulated'; return r || { COMPLETION_STATUS_KHR: DONE }; };
+    P.linkProgram = function (p) { at.set(p, performance.now()); return lp.call(this, p); };
+    P.getProgramParameter = function (p, k) { return k === DONE && window.__cmpParallel === 'emulated' ? performance.now() - (at.get(p) || 0) > readyMs : gp.call(this, p, k); };
+  }, readyMs);
 }
 
 // איפה כל חומר נוצר בקוד: מזריקים לקובץ של three (בנייה בלי כיווץ) רישום מחסנית בבנאי של Material, ואת המקור ב-copy (clone).

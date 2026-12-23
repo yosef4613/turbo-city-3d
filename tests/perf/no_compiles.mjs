@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // בדיקה: אחרי מסך הטעינה לא נוצרת אף תוכנית שיידר חדשה (= תקיעה באמצע משחק). exit 1 אם נוצרה.
 //   node tests/perf/no_compiles.mjs [--q low,high] [--scn all|time,police,…] [--strict] [--json out.json] [--max 900] [--list] [--from a.json,b.json]
-//   ‏--scn selftest — בדיקת הכלי עצמו (חייבת להיכשל: play 2, transition 1)
+//   ‏--no-parallel — בלי חיקוי KHR_parallel_shader_compile (SwiftShader לא מכיר אותה; במחשב אמיתי היא קיימת, והמשחק נשען עליה)
+//   ‏--scn selftest — בדיקת הכלי עצמו (חייבת להיכשל; מה צפוי — בהערה שהיא מדפיסה)
 //   ‏TC3D_DIST=<dir> — בנייה אחרת. מומלץ: npx vite build --minify false --sourcemap --outDir <dir> — אז יש שמות, ולכל חומר
 //   גם הקובץ והשורה שבהם נוצר. בלי TC3D_DIST — ‏dist.
 // סוגים:  play — נוצרה בתוך פריים של משחק (תקיעה) → נכשל.
 //         transition — מאחורי מסך מעבר (כניסה/יציאה, fade) או בפריימים שמיד אחרי שינוי איכות בתפריט → נכשל רק עם --strict.
+//         background — הוגשה לקומפילציה מקבילה (renderer.compile, ‏KHR_parallel_shader_compile) ולא צוירה לפני שהייתה מוכנה:
+//                      הפריים לא מחכה לה → לא נכשל, רק מודפס. אם צוירה לפני כן — play.
 //         load — בפריים הראשון, עוד מאחורי מסך הטעינה → לא נספר.
 // לכל תוכנית: התרחיש, השלב, השם, החומר (ואיפה נוצר), שרשרת האובייקט, ו"במה המפתח שונה": אם לחומר כבר הייתה תוכנית — ההבדל
 // ממנה (= מצב שהשתנה: אורות, ערפל, איכות…); אחרת — ההבדל מהתוכנית הקרובה ביותר שכבר קיימת (= חומר שלא חומם).
@@ -17,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { parseKey } from './r6-flow/keyparse.mjs';
-import { hookPage, trackMaterials, srcMapper } from './r6-flow/proghook.mjs';
+import { hookPage, trackMaterials, srcMapper, emulateParallel } from './r6-flow/proghook.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -37,7 +40,8 @@ function helpers(maxSec) {
     f(n = 1, k = 4) { for (let i = 0; i < n; i++) { if ((performance.now() - t0) / 1000 > maxSec) throw new Error('נגמר הזמן בשלב ' + (typeof H.phase === 'function' ? H.phase() : H.phase)); T.stepOnly(k); } },
     // כמו f, אבל נותן ללולאת האירועים (async, setTimeout, CSS) לרוץ בין הפריימים
     async fa(n = 1, k = 2) { for (let i = 0; i < n; i++) { await new Promise((r) => setTimeout(r, 0)); S.f(1, k); } },
-    async until(max, cond, k = 2) { for (let i = 0; i < max; i++) { if (cond()) return true; await S.fa(1, k); } return cond(); },
+    // עד שהתנאי מתקיים: לפחות max פריימים וגם 60 שנ' (הבנייה ברקע ומאחורי מסך המעבר — לפי זמן אמיתי, לא לפי פריימים)
+    async until(max, cond, k = 2) { const u0 = performance.now(); for (let i = 0; i < max || performance.now() - u0 < 60000; i++) { if (cond()) return true; if (i > 20) await new Promise((r) => setTimeout(r, 8)); await S.fa(1, k); } return cond(); },
     calm() { try { A('police').clear('test'); A('police').setWanted(0, 'test'); } catch { /* */ } T.input.clear(); },
     foot() { if (A('player').mode() === 'drive') { A('player').exit(); S.f(12); } },
     // הרכב הקרוב (או חדש)
@@ -230,7 +234,7 @@ const SCN = {
   quality: { tod: 12, run: async (Q) => {
     const S = window.__NC; S.car(); S.f(10);
     const seq = { low: ['medium', 'high', 'medium', 'low'], medium: ['high', 'medium', 'low', 'medium'], high: ['medium', 'low', 'medium', 'high'] }[Q];
-    let prev = Q; for (const q of seq) { S.ph(prev + '→' + q, 'transition'); S.T.settings.set('quality', q); await S.fa(30, 1); S.ph(prev + '→' + q + ' drive'); S.drive(40); S.look(8); S.ph(prev + '→' + q + ' night'); S.T.setTime(21); S.f(8); S.look(4); S.T.setTime(12); S.f(6); prev = q; }
+    let prev = Q; for (const q of seq) { S.ph(prev + '→' + q, 'transition'); S.T.settings.set('quality', q); await S.until(1, () => { const g = document.querySelector('.tc-gl-lost'); return !g || g.style.display === 'none'; }, 1); await S.fa(30, 1); S.ph(prev + '→' + q + ' drive'); S.drive(40); S.look(8); S.ph(prev + '→' + q + ' night'); S.T.setTime(21); S.f(8); S.look(4); S.T.setTime(12); S.f(6); prev = q; }
   } },
 };
 
@@ -238,8 +242,8 @@ const SCN = {
 const SELF = { tod: 12, run: async () => {
   const S = window.__NC, sc = S.A('render').scene(); let o = null; S.f(3); sc.traverse((x) => { if (!o && x.isMesh && !x.isInstancedMesh && x.visible && x.material.isMeshStandardMaterial && x.geometry.attributes.uv) o = x; });
   const m = o.material.clone(); m.defines = { ...m.defines, TC_SELFTEST: 1 }; const k = o.clone(false); k.material = m; k.name = 'selftest'; k.frustumCulled = false; k.visible = true; k.userData = { shadow: false, tcShadowSet: true }; k.castShadow = false; sc.add(k);
-  S.ph('new'); S.f(3); S.ph('state'); m.flatShading = !m.flatShading; m.needsUpdate = true; S.f(3);
-  S.ph('covered'); S.A('ui').fade(true, 0); m.defines.TC_SELFTEST = 2; m.needsUpdate = true; S.f(3); S.A('ui').fade(false, 0); S.note('צפוי: play 2, transition 1');
+  S.ph('new'); await S.fa(20); S.ph('state'); m.flatShading = !m.flatShading; m.needsUpdate = true; await S.fa(20);
+  S.ph('covered'); S.A('ui').fade(true, 0); m.defines.TC_SELFTEST = 2; m.needsUpdate = true; S.f(3); S.A('ui').fade(false, 0); S.note('צפוי על selftest: covered — transition; state — play (רשת הביטחון לא תופסת חומר מוכר שהשתנה); new — background, ועם --no-parallel play');
 } };
 
 // ---------- ההבדל בין מפתחות ----------
@@ -275,7 +279,7 @@ else for (const Q of arg('--q', 'low').split(',')) for (const name of want) {
   page.setDefaultTimeout(600000);
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.slice(0, 200)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
-  await trackMaterials(page, DIST); await hookPage(page);
+  await trackMaterials(page, DIST); await hookPage(page); if (!argv.includes('--no-parallel')) await emulateParallel(page);
   let res = null, err = null;
   try {
     await page.goto(server.url + `?test&realidle&nosave&nomenu&rq=${Q}&tod=${sc.tod}&seed=3`);
@@ -283,12 +287,12 @@ else for (const Q of arg('--q', 'low').split(',')) for (const name of want) {
     if (sc.solver) await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8') });
     await page.evaluate(`(${helpers.toString()})(${MAX})`);
     err = await page.evaluate(`(async () => { try { await (${sc.run.toString()})(${JSON.stringify(Q)}); return null; } catch (e) { return String(e && e.message || e); } })()`);
-    res = await page.evaluate(() => { const H = window.__cmp; return { base: H.baseList, list: H.list, released: H.released, notes: window.__NC.notes, total: window.__TC3D.api('render').renderer().info.programs.length, tick: window.__TC3D.state().tick, sys: Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v[0].error) }; });
+    res = await page.evaluate(() => { const H = window.__cmp; return { base: H.baseList, list: H.list, released: H.released, notes: window.__NC.notes, par: window.__cmpParallel || (window.__TC3D.api('render').renderer().extensions.has('KHR_parallel_shader_compile') ? 'native' : 'none'), total: window.__TC3D.api('render').renderer().info.programs.length, tick: window.__TC3D.state().tick, sys: Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v[0].error) }; });
   } catch (e) { err = 'הדף נפל: ' + e.message.split('\n')[0]; }
   await page.close().catch(() => {});
   if (!res) { console.log(`\n### ${Q} · ${name} — ${err}`); brokenRuns.push(`${Q}/${name}: ${err}`); continue; }
   if (err) brokenRuns.push(`${Q}/${name}: ${err}`);
-  const seen = res.base.map((b) => ({ ...b })); const n = { play: 0, transition: 0, load: 0 };
+  const seen = res.base.map((b) => ({ ...b })); const n = { play: 0, background: 0, transition: 0, load: 0 };
   const rows = res.list.map((p) => {
     n[p.cls]++;
     const id = p.key; const again = seen.find((s) => s.key === id);
@@ -302,10 +306,10 @@ else for (const Q of arg('--q', 'low').split(',')) for (const name of want) {
     return { q: Q, scn: name, phase: p.phase, cls: p.cls, via: p.via, name: p.name, mat: p.mat, objMat: p.objMat && p.objMat.label, obj: p.obj, src: I ? src(I.fromSrc && I.fromSrc.length ? I.fromSrc : I.src) : '', born: I && I.born, key: id, again: !!again, own: own && own.d, near: near && { d: near.d, user: near.c.user, name: near.c.name }, stack: p.stack, fog: p.fog };
   });
   all.push(...rows);
-  console.log(`\n### ${Q} · ${name} — אחרי הטעינה ${res.base.length} · בסוף ${res.total} (שוחררו ${res.released}) · play ${n.play} · transition ${n.transition}${n.load ? ' · load ' + n.load : ''} · ${res.tick} צעדים, ${((Date.now() - t0) / 1000).toFixed(0)} שנ'${err ? ' · !! ' + err : ''}`);
+  console.log(`\n### ${Q} · ${name} — אחרי הטעינה ${res.base.length} · בסוף ${res.total} (שוחררו ${res.released}) · play ${n.play} · transition ${n.transition} · background ${n.background}${n.load ? ' · load ' + n.load : ''} · קומפילציה מקבילה: ${res.par} · ${res.tick} צעדים, ${((Date.now() - t0) / 1000).toFixed(0)} שנ'${err ? ' · !! ' + err : ''}`);
   for (const r of rows) {
     if (r.cls === 'load') continue;
-    console.log(`  ${r.cls === 'play' ? '✗ play' : '· transition'} [${r.phase}] ${r.name} · ${r.mat}${r.objMat ? ' ←' + r.objMat : ''} · ${r.obj} · ${r.via} · נוצר ב-${r.src || '?'} (${r.born || '?'})`);
+    console.log(`  ${r.cls === 'play' ? '✗ play' : '· ' + r.cls} [${r.phase}] ${r.name} · ${r.mat}${r.objMat ? ' ←' + r.objMat : ''} · ${r.obj} · ${r.via} · נוצר ב-${r.src || '?'} (${r.born || '?'})`);
     console.log('       ' + why(r));
   }
   if (res.notes.length) console.log('  הערות: ' + res.notes.join(' | '));
@@ -321,14 +325,14 @@ function why(r) {
 }
 
 // ---------- סיכום ----------
-for (const cls of ['play', 'transition']) {
+for (const cls of ['play', 'transition', 'background']) {
   const L = all.filter((r) => r.cls === cls); if (!L.length) continue;
   const g = new Map(); for (const r of L) { const k = r.q + '|' + r.name + '|' + r.mat + '|' + r.src + '|' + why(r).replace(/\(.*?\): /, ''); if (!g.has(k)) g.set(k, { r, n: 0, at: new Set() }); const e = g.get(k); e.n++; e.at.add(r.scn + '[' + r.phase + ']'); }
   console.log(`\n=== ${cls}: ${L.length} תוכניות, ${g.size} שונות ===`);
   for (const { r, at } of g.values()) console.log(`${r.q} · ${r.name} · ${r.mat} · ${r.src || '?'} · ${why(r)}\n      ב: ${[...at].slice(0, 8).join(', ')}${at.size > 8 ? ` ועוד ${at.size - 8}` : ''}`);
 }
-const nPlay = all.filter((r) => r.cls === 'play').length, nTr = all.filter((r) => r.cls === 'transition').length;
+const nPlay = all.filter((r) => r.cls === 'play').length, nTr = all.filter((r) => r.cls === 'transition').length, nBg = all.filter((r) => r.cls === 'background').length;
 const fail = nPlay > 0 || (STRICT && nTr > 0) || brokenRuns.length > 0;
 if (brokenRuns.length) console.log('\nתרחישים שלא הושלמו: ' + brokenRuns.join(' | '));
-console.log(`\n${fail ? '✗ נכשל' : '✓ עבר'} — play ${nPlay} · transition ${nTr}${STRICT ? ' (--strict)' : ''}`);
+console.log(`\n${fail ? '✗ נכשל' : '✓ עבר'} — play ${nPlay} · transition ${nTr} · background ${nBg}${STRICT ? ' (--strict)' : ''}`);
 process.exit(fail ? 1 : 0);
