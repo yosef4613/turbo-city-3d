@@ -388,7 +388,7 @@ const HB = {
     objective(M, s, st, E) { const r = st.run; if (r) return r.a.hint || r.a.text || s.hint; const q = HB.point(M, s, st, E); if (!q) return s.hint; if (st.trip) return s.go || s.hint; return q.d < (q.a.r || 1.5) && !q.a.auto ? `${KEY()} — ${q.a.text}` : q.a.hint || q.a.text || s.hint; },
     target(M, s, st, E) { if (st.run) return null; const q = HB.point(M, s, st, E); if (!q) return null; return st.trip ? K.tripTarget(E, st, q, q.label) : { x: q.x, z: q.z, radius: 1.4, label: q.a.text || '' }; },
     // דילוג על השורות (החזקת F, והבדיקות)
-    skip(M, s, st, E) { const r = st.run; if (!r || r.st !== 'talk' || !r.talk) return false; E.hush(M); r.talk = false; return true; },
+    skip(M, s, st, E) { const r = st.run; if (r && r.st === 'work' && r.a.taps) return HB.interact(M, s, st, E); if (!r || r.st !== 'talk' || !r.talk) return false; E.hush(M); r.talk = false; return true; },
     save: (st) => ({ done: [...st.done] }),
     restore(M, s, st, E, d) { const A = (d && d.done) || []; if (s.acts.some((a, i) => A.includes(i) && a.solo)) return; st.done = new Set(A); stage(M, s, st, E); },
     repair(M, s, st, E) { if (st.run && st.run.st === 'talk') st.run.talk = false; else if (st.run) end(M, s, st, E); return true; },
