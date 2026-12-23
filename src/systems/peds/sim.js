@@ -18,12 +18,12 @@ function c4(at, i, v) { const arr = at.array, o = i * 4; arr[o] = v[0]; arr[o + 
 
 const NONE = Object.freeze([]);
 const TAU = Math.PI * 2;
-const DENS = { downtown: 3.2, oldtown: 3.6, marina: 2.6, island: 1.5, suburbs: 1.0, sports: 0.9, hills: 0.5, port_airport: 0.6, rural: 0.25 };
+const DENS = { downtown: 4.8, oldtown: 4.6, marina: 4.0, island: 2.0, suburbs: 2.0, sports: 1.5, hills: 0.9, port_airport: 0.8, rural: 0.3 };
 const CLS_W = { avenue: 1.25, street: 1.0, lane: 0.7 };
 const Q = {
-  low: { R: 150, max: 46, near: 9, nearD: 26, farD: 150 },
-  medium: { R: 190, max: 70, near: 14, nearD: 34, farD: 190 },
-  high: { R: 230, max: 96, near: 24, nearD: 42, farD: 230 },
+  low: { R: 150, max: 76, near: 9, nearD: 26, farD: 150 },
+  medium: { R: 190, max: 110, near: 14, nearD: 34, farD: 190 },
+  high: { R: 230, max: 150, near: 24, nearD: 42, farD: 230 },
 };
 const HOURS = [[5.5, 2], [7, 18], [9.5, 44], [17, 40], [20, 48], [22.5, 24], [24, 8]];
 export function hourFactor(tod) {
@@ -182,7 +182,7 @@ export function createPedSim(ctx) {
   const plazas = []; // רחבות
   const stat = { spawned: 0, despawned: 0, dodges: 0, falls: 0, looks: 0, crossed: 0, crossStarts: 0, redCross: 0, sat: 0, shops: 0, uturns: 0, maxMs: 0, ms: 0, frameMs: 0 };
   let candidates = []; // נתיבים בטווח
-  let candW = 0;
+  let candW = 0, candN = 0;
   const vlist = [];
   const vis = [];
   const vnear = [];
@@ -270,29 +270,30 @@ export function createPedSim(ctx) {
   // ---------- הופעה ----------
   function laneW(l) { return (DENS[l.dist] ?? 0.5) * (CLS_W[l.cls] ?? 1); }
   function refreshCandidates(px, pz, R) {
-    candidates = []; candW = 0;
+    candidates = []; candW = 0; candN = 0;
     const C = graph.CELL, seen = new Set();
     for (let gx = Math.floor((px - R) / C); gx <= Math.floor((px + R) / C); gx++)
       for (let gz = Math.floor((pz - R) / C); gz <= Math.floor((pz + R) / C); gz++) {
         for (const l of graph.grid.get(gx * 100003 + gz) || []) {
           if (seen.has(l)) continue; seen.add(l);
           // החלק של הנתיב בתוך המעגל (בערך): לפי הנקודות
-          let inside = 0;
+          let inside = 0, close = 0;
           for (let i = 0; i + 1 < l.x.length; i++) {
             const mx = (l.x[i] + l.x[i + 1]) / 2, mz = (l.z[i] + l.z[i + 1]) / 2;
-            if ((mx - px) ** 2 + (mz - pz) ** 2 < R * R) inside += l.s[i + 1] - l.s[i];
+            const d2 = (mx - px) ** 2 + (mz - pz) ** 2, sl = l.s[i + 1] - l.s[i];
+            if (d2 < R * R) { inside += sl; if (d2 < 9000) close += sl; }
           }
           if (inside < 3) continue;
-          const w = inside * laneW(l);
-          candidates.push({ l, w, inside });
-          candW += w;
+          const w = inside * laneW(l), cw = w * (1 + 2.2 * (close / inside)); // מי שמופיע — בעיקר ברחובות הקרובים (עד ~95 מ'), שם רואים אותו
+          candidates.push({ l, w: cw, inside });
+          candW += cw; candN += w;
         }
       }
   }
   function targetCount() {
     const q = Q[qual];
     const tod = ctx.clock ? ctx.clock.tod : 12;
-    return Math.min(q.max, Math.round((candW / 100) * hourFactor(tod) * density));
+    return Math.min(q.max, Math.round((candN / 100) * hourFactor(tod) * density));
   }
 
   // מראה חדש שלא דומה לשכנים (עד 16 מ'): עד 5 ניסיונות, רק ברגע היצירה
