@@ -54,7 +54,7 @@ function stamp(g, cx, cy, r, text, c = 'rgba(150,40,30,0.75)', rot = -0.2) {
 // הסמל של "הנשר": נשר מעל עוגן (אותה צורה כמו drawEagleStamp ב-missions/actions/props.js). בלי הסדק: הסדק שייך לחותמת העיר ולמשימה 25
 export function eagle(g, cx, cy, r, c) {
   g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = r * 0.07; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.beginPath(); g.arc(cx, cy, r * 0.84, 0, TAU); g.stroke();
-  g.lineWidth = r * 0.08; g.beginPath(); g.moveTo(cx, cy - r * 0.35); g.lineTo(cx, cy + r * 0.55); g.stroke(); g.beginPath(); g.arc(cx, cy + r * 0.2, r * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); g.beginPath(); g.moveTo(cx - r * 0.22, cy - r * 0.18); g.lineTo(cx + r * 0.22, cy - r * 0.18); g.stroke();
+  g.lineWidth = r * 0.08; g.beginPath(); g.moveTo(cx, cy - r * 0.35); g.lineTo(cx, cy + r * 0.55); g.stroke(); g.beginPath(); g.arc(cx, cy + r * 0.2, r * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); // בלי מוט רוחבי (כמו ב-props.js)
   g.beginPath(); g.moveTo(cx, cy - r * 0.42); g.quadraticCurveTo(cx - r * 0.35, cy - r * 0.75, cx - r * 0.7, cy - r * 0.45); g.quadraticCurveTo(cx - r * 0.38, cy - r * 0.5, cx, cy - r * 0.3); g.quadraticCurveTo(cx + r * 0.38, cy - r * 0.5, cx + r * 0.7, cy - r * 0.45); g.quadraticCurveTo(cx + r * 0.35, cy - r * 0.75, cx, cy - r * 0.42); g.fill();
   g.beginPath(); g.arc(cx, cy - r * 0.5, r * 0.08, 0, TAU); g.fill(); g.restore();
 }

@@ -2,6 +2,7 @@
 // משמש את city (src/systems/city/parks — הגאומטריה) ואת world (keepOut — בלי עצים ושיחים על השבילים והמתקנים).
 // העיקרון: השביל מתעקל סביב העצים (relax) ולא להפך — מסתירים כמה שפחות עצים (העצים ב-data לא משתנים).
 // נקודות העוגן (לולאה, רחבה, אגם…) נבחרו ידנית בקרחות שבין העצים; כל השאר מחושב. בלי three, בלי Math.random.
+import { PLACES as CIVIC } from '../systems/city/rooms/entrance_civic_data.js';
 import { heightAt, riverInfo, RIVER_LINE, pointInPoly } from './terrain.js';
 import { planCablecar } from './cablecar.js';
 
@@ -96,6 +97,9 @@ const DEFS = [
 
 const CACHE = new WeakMap();
 
+// (r4-inside-civic) השביל אל דלת של מבנה ציבורי נשאר פנוי: בלי פנס, ספסל או פח מול הדלת (מוזיאון המדע)
+const DOORWAYS = CIVIC.filter((p) => p.path && p.at).map((p) => { const L = Math.hypot(p.out[0], p.out[1]); return { x: p.at[0], z: p.at[1], ox: p.out[0] / L, oz: p.out[1] / L, len: p.path.len + 2, hw: p.path.w / 2 + 0.6 }; });
+const inDoorway = (x, z) => DOORWAYS.some((d) => { const dx = x - d.x, dz = z - d.z, o = dx * d.ox + dz * d.oz, a = dx * -d.oz + dz * d.ox; return o > -1 && o < d.len && Math.abs(a) < d.hw; });
 export function planParks(world) {
   if (!world || !Array.isArray(world.areas) || !world.props || !Array.isArray(world.props.trees)) return { parks: [], prom: [], keepOut: [] };
   if (CACHE.has(world)) return CACHE.get(world);
@@ -316,7 +320,7 @@ export function planParks(world) {
     // רחבות פיקניק: שולחנות במעגל; הפרגולה — על קטע ישר של שביל קרוב
     const onPath = (x, z, gap) => { const s = near(paths, x, z); return s && s.d < s.p.w / 2 + gap; };
     const used = []; // חפצים שכבר הוצבו
-    const freeAt = (x, z, r, gapP = 0.3) => treeDist(x, z, r + 4) > r + 1.3 && !onPath(x, z, r + gapP) && solidDist(x, z) > r + 1.5 && roadDist(x, z) > r + 3.5 && !used.some((u) => hyp(u[0] - x, u[1] - z) < u[2] + r) && !circles.slice(0, 2).some((c) => hyp(c.x - x, c.z - z) < c.r + r) && hyp((x - l0.x) / (l0.rx * 1.2 + 3.4 + r), (z - l0.z) / (l0.rz * 1.2 + 3.4 + r)) > 1;
+    const freeAt = (x, z, r, gapP = 0.3) => !inDoorway(x, z) && treeDist(x, z, r + 4) > r + 1.3 && !onPath(x, z, r + gapP) && solidDist(x, z) > r + 1.5 && roadDist(x, z) > r + 3.5 && !used.some((u) => hyp(u[0] - x, u[1] - z) < u[2] + r) && !circles.slice(0, 2).some((c) => hyp(c.x - x, c.z - z) < c.r + r) && hyp((x - l0.x) / (l0.rx * 1.2 + 3.4 + r), (z - l0.z) / (l0.rz * 1.2 + 3.4 + r)) > 1;
     const tables = [];
     for (const c of picnic) for (let k = 0, m = 0; k < 40 && m < c.n; k++) {
       const t = k * 2.4 + 0.5, r = 2.6 + k * 0.42, x = c.x + Math.cos(t) * r, z = c.z + Math.sin(t) * r;

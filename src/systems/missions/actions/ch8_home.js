@@ -13,7 +13,7 @@ import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
   clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, hop, fit, stage, byTable, overlay,
-  roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
+  room, roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
 const EYE = 1.62;
@@ -723,8 +723,27 @@ function copCar(E, S) {
 }
 // האורחים סביב השולחן: נחום ליד המפה, שוקי, שמואל, יוני ושבתאי — והמפה והמגשים שכבר על השולחן
 const SEATS = { nahum: [0, 0.72], shuki: [3, 0.5], shabtai: [1, 1.04], shmuel: [0, 0.18], yoni: [2, 0.5] };
+// מי שיושב: על הכיסא הקרוב למקום שלו (נחום עומד ליד המפה, ויוני עומד — הוא תמיד בדרך לקום)
+const SITS = ['shuki', 'shabtai', 'shmuel'];
+function chairFor(E, id, taken) {
+  const h = house(E), t = tableOf(h), p = byTable(E, ...SEATS[id]); if (!t || !p) return null;
+  let best = null, bd = 1.5;
+  for (const c of h.g[0].items) {
+    if (c.seat !== t.it || taken.has(c)) continue;
+    const u = (c.x0 + c.x1) / 2, v = (c.y0 + c.y1) / 2;
+    const q = room(h, 0, u, v), d = D(q, p); if (d < bd && D(q, me(E)) > 0.7) { bd = d; const k = room(h, 0, clamp(u, t.it.x0 + 0.1, t.it.x1 - 0.1), clamp(v, t.it.y0 + 0.1, t.it.y1 - 0.1)); best = { c, ...q, h: headingOf(k.x - q.x, k.z - q.z) }; }
+  }
+  return best;
+}
 function guests(E, S, trays = 3) {
   if (!inside(E)) return;
+  const taken = (S.data.chairs ||= new Set());
+  for (const id of SITS) if (!S.actors.has(id)) {
+    const c = chairFor(E, id, taken); if (!c) continue; taken.add(c.c);
+    const a = S.actor(id, { x: c.x, z: c.z, y: c.y, h: c.h, state: 'sit' }), t = spot(E, 'table');
+    if (a) a.lookAt({ x: t.x, y: t.y + 0.95, z: t.z });
+    S.prop('plate_' + id, 'plate', { hot: id === 'shuki' }, { x: c.x + Math.sin(c.h) * 0.56, z: c.z - Math.cos(c.h) * 0.56, y: t.y + 0.775, h: c.h });
+  }
   for (const [id, [side, k]] of Object.entries(SEATS)) if (!S.actors.has(id)) { const p = byTable(E, side, k); if (p) { const a = S.actor(id, { x: p.x, z: p.z, y: p.y, h: p.h }); if (a) a.lookAt({ x: spot(E, 'table').x, y: p.y + 0.8, z: spot(E, 'table').z }); } }
   const h = house(E), t = tableOf(h), c = spot(E, 'table'), top = c.y + 0.775;
   S.prop('map', 'bay_map', {}, { x: c.x + t.w * 0.22, z: c.z, y: top, h: 0 });
@@ -992,7 +1011,7 @@ SCENES['h2.s6'] = {
     if (a) { const c = S.prop('cake', 'cake', {}); a.hold(c, { z: 0.34, y: 1.02 }); a.pin = true; }
     X.pal = S.actors.get('yoni'); if (X.pal) { X.pal.place({ x: A.x - 1.15, z: A.z - 0.75, y: A.y, h: Math.PI }); }
     const n = S.actors.get('nahum'); if (n) n.place({ x: A.x + 1.1, z: A.z - 0.85, y: A.y, h: Math.PI });
-    const sh = S.actors.get('shuki'); if (sh) sh.place({ x: A.x + 0.2, z: A.z - 1.75, y: A.y, h: Math.PI });
+    const sh = S.actors.get('shuki'); if (sh) sh.place({ x: A.x + 0.2, z: A.z - 1.75, y: A.y, h: Math.PI, state: 'stand' }); // קמו מהשולחן
   },
   tick(X, dt) { const b = X.S.data.blue; if (b) { if (X.line && X.line.id !== 'h2.10') b.k = Math.max(0.25, b.k - dt * 0.4); b.tick(dt); } },
   line: { 'h2.12': (X) => { const a = X.S.actors.get('alon'); if (a) { X.give = 0.01; } } },

@@ -517,10 +517,13 @@ export const SETS = {
   g5(M, s, st, E) {
     const W = st.W, f = site(E, 5); W.mem.rows = () => FLEETROWS && FLEETROWS(W, E); if (!W.mem.fleet) W.mem.rows();
     if (W.mem.crowd) return; const C = (W.mem.crowd = createCrowd(E, W, 60)), a = rel(f, -3, 6); C.face = a; C.cheer = 0.25;
-    // מאחורי הטקס (שתי שורות מול האולם), ולאורך שני הצדדים — מחוץ לדרך של הצי
+    // מאחורי הטקס: קבוצות של 2–4 בעומק של חמישה מטרים, לא שורה; ולאורך שני הצדדים — מחוץ לדרך של הצי
+    let sd = 41; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, spots = [];
+    const near = (u, v, r) => spots.some(([a0, b0]) => Math.hypot(a0 - u, b0 - v) < r);
+    for (let g0 = 0, tr = 0; spots.length < 26 && tr < 400; tr++) { const cu = -11.2 + rn() * 17, cv = -8.6 - rn() * 4.4, n0 = 2 + Math.floor(rn() * 3); if (near(cu, cv, 1.7) && g0 < 9) continue; g0++; for (let k = 0; k < n0 && spots.length < 26; k++) { const w = rn() * 6.28, r0 = k ? 0.62 + rn() * 0.3 : 0, u = cu + Math.cos(w) * r0, v = Math.min(-8.2, cv + Math.sin(w) * r0); if (!near(u, v, 0.58)) spots.push([u, v]); } }
     const put = (u, v) => { const q = rel(f, u, v); C.add(q.x, q.z, headingOf(a.x - q.x, a.z - q.z)); };
-    for (let i = 0; i < 26; i++) put(-10.6 + (i >> 1) * 1.28 + (i % 2) * 0.6, -10.2 - (i % 2) * 1.25 + ((i * 7) % 5) * 0.08);
-    for (let i = 0; i < 18; i++) put(11.4 + (i % 2) * 1.2, -4 + (i >> 1) * 4.6 + ((i * 5) % 4) * 0.4); for (let i = 0; i < 14; i++) put(-17.4 - (i % 2) * 1.2, 4 + (i >> 1) * 5 + ((i * 5) % 4) * 0.4);
+    for (const [u, v] of spots) put(u, v);
+    for (let i = 0; i < 18; i++) put(11.4 + (i % 2) * 0.9 + rn() * 1.3, -4 + (i >> 1) * 4.6 + rn() * 2.6); for (let i = 0; i < 14; i++) put(-17.4 - (i % 2) * 0.9 - rn() * 1.3, 4 + (i >> 1) * 5 + rn() * 2.8);
     // דגלי טורבו לאורך השביל, ושרשרת דגלונים
     const g = new THREE.Group(), po = new Boxes(), fl = []; g.position.set(f.x, 0, f.z); g.rotation.y = -f.h; g.userData.at = { x: f.x, z: f.z }; const cols = ['#f5b700', '#1f6fc0', '#f1f1ee'];
     for (let i = 0; i < 5; i++) for (const L of [-1, 1]) { const u = -3 + L * 12.2, v = -8 + i * 10, q = rel(f, u, v), y = gy(E, q.x, q.z); po.add(0.12, 6.2, 0.12, u, y, -v, '#c9ced2'); const m = new Boxes().add(1.7, 1.0, 0.03, 0.9, -0.5, 0, cols[(i + (L > 0 ? 1 : 0)) % 3]).add(1.7, 0.22, 0.04, 0.9, -0.1, 0, i % 2 ? '#0d2238' : '#f5b700').mesh(), h = new THREE.Group(); h.position.set(u, y + 5.9, -v); h.add(m); g.add(h); fl.push([h, i + L]); if (i < 4) for (let k = 1; k < 9; k++) { const t = k / 9; po.add(0.34, 0.4, 0.03, u, y + 5.9 - Math.sin(t * Math.PI) * 1.1 - 0.4, -v - t * 10, cols[k % 3], Math.PI / 2); } }

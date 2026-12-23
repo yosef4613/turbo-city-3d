@@ -1552,6 +1552,7 @@ export function createEngine(ctx, story, acts) {
     storyNext() { const n = storyNext(); return n ? { ...n, text: storyNextText(n) } : null; },
     // יומן רב־החובל (journal_hint.js): המצב לטלפון, ורמז בקנייה לדף הבא
     journal: () => side.journal(),
+    photosDone: () => side.photosDone(),
     journalHint: () => side.journalHint(),
     startJob(id) {
       const def = side.defForJob(id);

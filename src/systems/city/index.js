@@ -1297,6 +1297,11 @@ export default function create() {
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }
       mark();
+      try { // הצמחייה לא גדלה על שום ריצוף, מדרכה או רחבת כניסה (r4-gfx-nature)
+        const WA = ctx.api('world');
+        if (WA && WA.addPaving) { for (const t of tiles.values()) { WA.addPaving(t.base, false, K.GRASS); WA.addPaving(t.ground, false, K.GRASS); WA.addPaving(t.walls, true, K.GRASS); } WA.paveDone(); }
+      } catch (e) { ctx.warn('הריצוף לא סומן לצמחייה: ' + (e && e.message)); }
+      mark();
       finishTiles();
       makeShadowMesh();
       mark();

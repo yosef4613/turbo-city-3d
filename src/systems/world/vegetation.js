@@ -57,13 +57,20 @@ const SHRUB_SHADOW = 55;
 const TREE_SHADOW = 42;
 
 // אטלס העלים: R = בהירות, G = כיסוי. alpha שלא "נמס" במיפמפים רחוקים
+// ערוץ B: עלה ירוק עצמאי (העלים שבין הפרחים) — מחליף את צבע הקודקוד/המופע, שמוכפל אחר כך ב-color_fragment (LEAF_COL)
 const LEAF_MAP = `
+float tcOwn = 0.0;
 #ifdef USE_MAP
 { vec4 tcT = texture2D(map, vMapUv);
-  diffuseColor.rgb *= tcT.r;
+  diffuseColor.rgb *= tcT.r; tcOwn = tcT.b;
   diffuseColor.a *= tcT.g;
   vec2 tcSz = vec2(textureSize(map, 0)); vec2 dx = dFdx(vMapUv * tcSz), dy = dFdy(vMapUv * tcSz);
   diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.25; }
+#endif`;
+
+const LEAF_COL = `
+#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
+diffuseColor.rgb *= mix(vColor.rgb, vec3(0.115, 0.23, 0.05), tcOwn);
 #endif`;
 
 // הרוח בקודקודים: sway — 0 בגזע → 1 בקצות (aSway, או ערך שנשלף); הפאזה לפי מקום המופע
@@ -93,10 +100,10 @@ const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0
 // רוח בקודקודים (aSway) + פרמטר זמן
 function windMaterial(opts, uniforms, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({}, opts, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-wind-3';
+  m.customProgramCacheKey = () => 'tc-veg-wind-4';
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTcF;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
+      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_COL).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
     sh.vertexShader = sh.vertexShader
@@ -126,7 +133,7 @@ vec2 tcUv = vec2(tcV1.w, tcV2.w);`;
 // אותו מראה כמו windMaterial (עלים, רוח, נורמל דו־צדדי); הצבע: צבע הקודקוד × צבע המופע
 function pullMaterial(uniforms, vtx, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide }, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-pull-3';
+  m.customProgramCacheKey = () => 'tc-veg-pull-4';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
@@ -144,7 +151,7 @@ vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE.toFixed(1)}, 0.0, 1.0) : 1.0
 if (tcCls > 0.5) transformed *= clamp(((tcCls > 1.5 ? uFade.z : uFade.y * fract(aRow) * 2.5) - tcD) / (tcCls > 1.5 ? 8.0 : 12.0), 0.0, 1.0);` + windGlsl('(tcV0.w - 2.0 * tcCls)'));
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTcF;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP)
+      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_COL)
       .replace('#include <lights_fragment_begin>', SOFT_SHADOW)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
@@ -321,7 +328,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       atlas = new THREE.WebGLRenderTarget(COLS * CELL, ROWS * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter });
       const sc = new THREE.Scene();
       const bake = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, leaf ? { map: leaf, alphaTest: 0.5 } : {}));
-      bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP); };
+      bake.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', LEAF_MAP).replace('#include <color_fragment>', LEAF_COL); };
       const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
       const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, prevCol = new THREE.Color(), prevAlpha = renderer.getClearAlpha();
       renderer.getClearColor(prevCol);
@@ -446,11 +453,11 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const C = {
     maquis: [[0.50, 0.59, 0.33], [0.56, 0.63, 0.38], [0.64, 0.65, 0.43], [0.46, 0.56, 0.31]],
     garden: [[0.36, 0.55, 0.27], [0.42, 0.60, 0.30], [0.33, 0.50, 0.24]],
-    flower: [[0.76, 0.19, 0.49], [0.9, 0.56, 0.69], [0.93, 0.9, 0.88], [0.86, 0.36, 0.3]],
     reed: [[0.55, 0.6, 0.36], [0.62, 0.62, 0.4]],
     dune: [[0.76, 0.72, 0.5]],
   };
   const lin = (c) => cTmp.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+  const BLOOM = ['oleander', 'bougain', 'oleanderW'].map((id) => DECOR_KINDS.findIndex((d) => d.id === id)).filter((k) => k >= 0);
   function genShrubBlock(bx, bz) {
     const out = [];
     const STEP = 7;
@@ -465,17 +472,22 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       if (isWater(x, z)) continue;
       const sand = masks.at(masks.sand, x, z), lawn = masks.at(masks.lawn, x, z);
       const dry = masks.dryness(x, z), riv = masks.river(x, z), st = masks.style(x, z);
-      let p = 0, kind = 0, pal = C.maquis, size = 1;
+      let p = 0, kind = 0, pal = C.maquis, size = 1, bloom = false;
       const h = heightAt(x, z);
       if (riv > 0.25 && h < 2.6) { p = 0.55; kind = 1; pal = C.reed; size = 1.0; }
       else if (sand > 0.5 || (masks.coast(x, z) > 0.55 && h < 2.2)) { p = 0.06; kind = 1; pal = C.dune; size = 0.5; }
-      else if (lawn > 0.5) { p = 0.08; pal = hash(gi, gj, 9) < 0.35 ? C.flower : C.garden; size = 0.9; }
+      else if (lawn > 0.5) { p = 0.08; bloom = hash(gi, gj, 9) < 0.35; pal = C.garden; size = 0.9; }
       else if (st[1] > 0.5) { p = 0.015; }
       else { p = 0.02 + 0.5 * smooth(0.45, 0.92, dry); pal = dry > 0.5 ? C.maquis : C.garden; size = 0.8 + dry * 0.8; }
       if (r > p) continue;
       const gx = heightAt(x + 2, z) - h, gz = heightAt(x, z + 2) - h;
       const sl = Math.hypot(gx, gz) / 2;
       if (sl > 0.9) continue;
+      if (bloom) { // שיח פורח אמיתי (עלים ירוקים ופרחים, decor.js) — לא שיח שכולו צבוע
+        const f = 0.92 + hash(gi, gj, 6) * 0.14;
+        out.push(x, groundY(x, z) - 0.04, z, 0.62 + hash(gi, gj, 7) * 0.4, hash(gi, gj, 8) * 6.283, f, f, f, K_DECOR + BLOOM[Math.floor(hash(gi, gj, 5) * BLOOM.length)]);
+        continue;
+      }
       const c = pal[Math.floor(hash(gi, gj, 5) * pal.length)];
       lin(c);
       const f = 0.85 + hash(gi, gj, 6) * 0.3;
@@ -809,6 +821,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     stats,
     count: NT,
     setTime(t) { uniforms.uTime.value = t; },
+    // המסכות השתנו (הריצוף של העיר נוסף): בונים מחדש את הבלוקים ברענון הבא
+    invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
     treesNear(x, z, r) {
       let n = 0;
