@@ -9,7 +9,7 @@
    "name": "המכולה",
    "giver": "yaakov",
    "summary": "יעקב, מנהל משמרת בנמל, מראה ליוסף מכולה של מגה־מוטורס עם החותמת הישנה של \"הנשר\" — ובתוכה ציוד צלילה.",
-   "start": {"after": ["m15"], "delay": 30, "time": "evening"},
+   "start": {"after": ["m15"], "delay": 30, "time": "night"},
    "intro": {
     "kind": "call",
     "lines": [
@@ -18,12 +18,13 @@
     ]
    },
    "steps": [
-    {"id": "m16.s1", "type": "drive_to", "hint": "סע לשער הנמל", "poi": "port_gate", "radius": 20, "time": "evening"},
+    {"id": "m16.s1", "type": "drive_to", "hint": "סע לנמל וחנה לפני השער", "at": {"x": 1412, "z": 2803, "approx": true, "near": "port_gate", "label": "חניה, רחוק מהמצלמה"}, "radius": 14, "time": "night",
+     "say": {"kind": "msg", "lines": [
+      {"id": "m16.13", "char": "rivi", "text": "יעקב יודע הכול. גם מה שלומי, ולפניי."}
+     ]}},
     {
-     "id": "m16.s2",
-     "type": "talk",
-     "hint": "פגוש את יעקב",
-     "kind": "scene",
+     "id": "m16.s2", "type": "port_meet", "onFoot": true, "hint": "פגוש את יעקב בצל, ליד השער", "help": "יעקב מנופף ליד קיר המחסן, צפונית לכביש",
+     "at": {"x": 1394, "z": 2788.6}, "kind": "scene",
      "lines": [
       {"id": "m16.03", "char": "yaakov", "text": "קח קסדה. עכשיו אתה עובד נמל. אם מישהו שואל — אתה הבן דוד שלי מהצפון."},
       {"id": "m16.04", "char": "yosef", "text": "יש לך בן דוד מהצפון?"},
@@ -31,40 +32,30 @@
      ]
     },
     {
-     "id": "m16.s3",
-     "type": "drive_to",
-     "hint": "לך ברגל עם יעקב למזח שבע",
-     "at": {"x": 1215, "z": 2850, "approx": true, "near": "port_containers", "label": "מזח 7, שורה 3, מכולה 11"},
-     "radius": 15,
-     "onFoot": true,
-     "stealth": true,
-     "say": {
-      "kind": "scene",
-      "lines": [
-       {"id": "m16.06", "char": "yaakov", "text": "לאט, בצל של המכולות. השומר של גדעון עושה סיבוב כל שלוש דקות. אני יודע, כי אני מגיש לו קפה."}
-      ]
-     },
-     "companion": "yaakov"
+     "id": "m16.s3", "type": "port_sneak", "onFoot": true, "hint": "לך אחרי יעקב, בצל המכולות", "help": "כשרואים פנס: היכנס למעבר שמשמאל, בין המכולות",
+     "at": {"x": 1325, "z": 2733},
+     "say": {"kind": "scene", "lines": [
+      {"id": "m16.06", "char": "yaakov", "text": "לאט, בצל של המכולות. השומר של גדעון עושה סיבוב כל שלוש דקות. אני יודע, כי אני מגיש לו קפה."}
+     ]},
+     "lines": [
+      {"id": "m16.14", "char": "yaakov", "text": "עצור. פנס. תיכנס לפה, ואל תנשום."}
+     ]
     },
+    {"id": "m16.s3b", "type": "port_crane", "onFoot": true, "hint": "לך אל עמדת המנוף", "help": "בכל שלב מקש אחד, והוא כתוב במטרה. לאט, והמכולה לא מתנדנדת", "at": {"x": 1322.4, "z": 2732.4}},
     {
-     "id": "m16.s4",
-     "type": "inspect",
-     "hint": "בדוק את המכולה",
-     "at": {"x": 1215, "z": 2850, "approx": true, "near": "port_containers", "label": "מזח 7, שורה 3, מכולה 11"},
-     "prop": {"kind": "container", "label": "המכולה", "far": 5.5},
-     "act": "בדוק את הצד של המכולה",
-     "reveal": true,
-     "open": true,
-     "reach": 3.2,
-     "cam": {"dist": 3.6, "up": 0.4, "fov": 48, "time": 6},
-     "kind": "scene",
+     "id": "m16.s4", "type": "port_stamp", "onFoot": true, "hint": "לך אל צד המכולה", "help": "עמוד מול הלוח החלק בצד המכולה והחזק F",
+     "at": {"x": 1316.7, "z": 2723}, "kind": "scene",
      "lines": [
       {"id": "m16.07", "char": "yaakov", "text": "מזח שבע, שורה שלוש, מכולה אחת־עשרה. מגה־מוטורס. היא כאן שלושה חודשים, ואף אחד לא פותח אותה ביום."},
       {"id": "m16.08", "char": "yaakov", "text": "תסתכל על הצד. מתחת לצבע החדש יש חותמת ישנה: נשר עם עוגן."},
       {"id": "m16.09", "char": "yosef", "text": "החותמת של \"הנשר\"."},
       {"id": "m16.10", "char": "yaakov", "text": "בדיוק. ועכשיו תציץ דרך החריץ: ציוד צלילה, חבלים, מנוף קטן. מישהו מתכנן לחפש משהו מתחת לגלים."},
+      {"id": "m16.18", "char": "yaakov", "text": "הוא הקדים! מאחורי המכולה, עכשיו!"},
       {"id": "m16.11", "char": "yaakov", "text": "ועוד דבר. מחר יוצאת מכאן משאית של גדעון. אני יודע, כי אני חותם על כל משאית. אני יודע הכול על כולם."}
-     ]
+     ],
+     "onDone": [{"do": "msg", "lines": [
+      {"id": "m16.19", "char": "rivi", "text": "בדקתי. המקום הזה בנמל שכור על שמו כבר שלושה חודשים. הוא פתר את המספרים לפנינו."}
+     ]}]
     }
    ],
    "reward": {"money": 450},
@@ -96,63 +87,47 @@
    "steps": [
     {"id": "m17.s1", "type": "drive_to", "hint": "הגע לשער הנמל", "poi": "port_gate", "radius": 40},
     {
-     "id": "m17.s2",
-     "type": "follow",
-     "hint": "עקוב אחרי המשאית בלי שיבחינו בך",
-     "target": {
-      "car": "mm_truck",
-      "route": [
-       "port_gate",
-       "ring_road_south",
-       {"x": 1000, "z": 1420, "approx": true, "near": "marina", "label": "הכביש למרינה"},
-       "marina"
-      ]
-     },
-     "minDist": 25,
-     "maxDist": 160,
-     "detectTime": 4,
-     "say": {
-      "kind": "call",
-      "lines": [
-       {"id": "m17.03", "char": "rivi", "text": "אני רואה את שניכם על המפה. תישאר מאחור. תחשוב שאתה צל עם רישיון נהיגה."}
-      ]
-     },
-     "onTooClose": {
-      "kind": "msg",
-      "lines": [
-       {"id": "m17.04", "char": "rivi", "text": "קרוב מדי! הוא יראה אותך. תאט."}
-      ]
-     },
-     "onTooFar": {
-      "kind": "msg",
-      "lines": [
-       {"id": "m17.05", "char": "rivi", "text": "אתה מאבד אותו. תתקרב קצת."}
-      ]
-     },
-     "onMid": {
-      "kind": "call",
-      "lines": [
-       {"id": "m17.06", "char": "shuki", "text": "אתה במעקב? בלי לעקוף? בלי לצפור? איך אתה מחזיק את עצמך?"},
-       {"id": "m17.07", "char": "yosef", "text": "סבלנות."},
-       {"id": "m17.08", "char": "shuki", "text": "אה, זה. שמעתי על זה פעם."}
-      ]
-     },
+     "id": "m17.s2", "type": "tail", "hint": "עקוב אחרי המשאית הכחולה", "help": "שמור 50–120 מטר. מאחורי רכב אחר או בניין הוא לא רואה אותך",
+     "target": {"car": "mm_truck", "route": [{"x": 1362, "z": 2802, "approx": true, "near": "port_gate", "label": "בתוך הנמל"}, "port_gate", "ring_road_south", {"x": 1000, "z": 1420, "approx": true, "near": "marina", "label": "הכביש למרינה"}, "marina"]},
+     "stopAt": 0.52,
+     "say": {"kind": "call", "lines": [
+      {"id": "m17.03", "char": "rivi", "text": "אני רואה את שניכם על המפה. תישאר מאחור. תחשוב שאתה צל עם רישיון נהיגה."}
+     ]},
+     "onTooClose": {"kind": "msg", "lines": [
+      {"id": "m17.04", "char": "rivi", "text": "קרוב מדי! הוא יראה אותך. תאט."}
+     ]},
+     "onTooFar": {"kind": "msg", "lines": [
+      {"id": "m17.05", "char": "rivi", "text": "אתה מאבד אותו. תתקרב קצת."}
+     ]},
+     "onMid": {"kind": "call", "lines": [
+      {"id": "m17.06", "char": "shuki", "text": "אתה במעקב? בלי לעקוף? בלי לצפור? איך אתה מחזיק את עצמך?"},
+      {"id": "m17.07", "char": "yosef", "text": "סבלנות."},
+      {"id": "m17.08", "char": "shuki", "text": "אה, זה. שמעתי על זה פעם."}
+     ]},
+     "onStop": {"kind": "msg", "lines": [
+      {"id": "m17.16", "char": "rivi", "text": "הוא עוצר. תמשיך הלאה או תסתתר."}
+     ]},
+     "onGo": {"kind": "msg", "lines": [
+      {"id": "m17.17", "char": "rivi", "text": "נרגע וממשיך. גם אנחנו."}
+     ]},
      "failSayReason": "spotted",
-     "failSay": {
-      "kind": "call",
-      "lines": [
-       {"id": "m17.09", "char": "rivi", "text": "הוא ראה אותך. המשאית חזרה לנמל. ננסה שוב — ותשאיר יותר רווח."}
-      ]
-     }
+     "failSay": {"kind": "call", "lines": [
+      {"id": "m17.09", "char": "rivi", "text": "הוא ראה אותך. המשאית חזרה לנמל. ננסה שוב — ותשאיר יותר רווח."}
+     ]}
     },
     {
-     "id": "m17.s3",
-     "type": "talk",
-     "hint": "הקשב מאחורי המחסן במרינה",
-     "kind": "scene",
+     "id": "m17.s2b", "type": "dock_sneak", "onFoot": true, "hint": "התגנב אל הארגזים שליד הסירה", "help": "זוז רק כשהגב של גדעון אליך, ממחסה למחסה",
+     "at": {"x": 973, "z": 1194},
+     "say": {"kind": "msg", "lines": [
+      {"id": "m17.18", "char": "rivi", "text": "מכאן ברגל, ובשקט. גם הצל שלך."}
+     ]}
+    },
+    {
+     "id": "m17.s3", "type": "dock_listen", "onFoot": true, "hint": "הקשב מאחורי הארגזים", "kind": "scene",
      "lines": [
       {"id": "m17.10", "char": "gideon", "text": "מחר בשש בבוקר. הסירה מוכנה, הצוללנים מוכנים.", "note": "בטלפון, מרחוק"},
       {"id": "m17.11", "char": "gideon", "text": "ואני לא רוצה לשמוע את המילה \"טורבו\" עד שהתיבה אצלי. מובן?", "note": "בטלפון, מרחוק"},
+      {"id": "m17.19", "char": "gideon", "text": "מי שם? … חתול."},
       {"id": "m17.12", "char": "yosef", "text": "תיבה. הוא יודע מה יש שם."}
      ]
     }

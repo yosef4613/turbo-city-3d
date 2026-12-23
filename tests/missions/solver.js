@@ -86,6 +86,8 @@ window.__solveMission = function solveMission(id, opts) {
       continue;
     }
     const tg = a.target;
+    // מיני־משחק של שלב (המנוף, ההתכופפות…): השלב פותר את עצמו
+    if (/^mini/.test(a.phase || '')) { M.trigger('solve'); T.step(10); continue; }
     switch (a.type) {
       case 'talk':
         if (/^[EF] — /.test(a.objective)) M.trigger('interact');
@@ -108,6 +110,9 @@ window.__solveMission = function solveMission(id, opts) {
         } else { tp(tg); T.step(4); }
         break;
       }
+      case 'tail':
+        if (a.phase === 'park') { if (tg) tp(tg); T.step(30); break; } // המשאית הגיעה: חונים
+        // falls through
       case 'follow': {
         if (!tg) { T.step(10); break; }
         const vid = V.nearest(tg.x, tg.z, 6);
@@ -186,6 +191,7 @@ window.__solveMission = function solveMission(id, opts) {
           // כניסה לרכב מסוים (enterVehicle): המטרה היא הרכב
           if (tg.radius === 4) { const vid = V.nearest(tg.x, tg.z, 5); if (vid) { if (P.vehicle()) P.exit(); P.teleport(tg.x + 1.2, tg.z, 0); T.step(1); P.enter(vid); } }
           else tp(tg);
+          if (lastTg && Math.hypot(lastTg.x - tg.x, lastTg.z - tg.z) > 1.5) { same = 0; lastTg = { x: tg.x, z: tg.z }; } else if (!lastTg) lastTg = { x: tg.x, z: tg.z }; // היעד הולך (דמות שמובילה) — זו לא תקיעה
           T.step(a.type === 'deliver' ? 8 : 4);
         } else {
           if (/^[EF] — /.test(a.objective)) M.trigger('interact');

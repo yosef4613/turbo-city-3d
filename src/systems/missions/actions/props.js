@@ -46,24 +46,24 @@ function drawRose(g, cx, cy, r, color, width) {
   g.restore();
 }
 // חותמת "נשר עם עוגן" (הסמל של "הנשר" — המכולה, השטר, הארכיון)
-function drawEagleStamp(g, cx, cy, r, color, cracked) {
-  g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = r * 0.07;
-  g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
-  g.beginPath(); g.arc(cx, cy, r * 0.84, 0, TAU); g.stroke();
-  // העוגן
-  g.lineWidth = r * 0.08;
-  g.beginPath(); g.moveTo(cx, cy - r * 0.35); g.lineTo(cx, cy + r * 0.55); g.stroke();
-  g.beginPath(); g.arc(cx, cy + r * 0.2, r * 0.38, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
-  g.beginPath(); g.arc(cx, cy - r * 0.2, r * 0.1, 0, TAU); g.stroke(); // הטבעת בראש העוגן (בלי מוט רוחבי)
-  for (const sd of [-1, 1]) { const ax = cx + sd * r * 0.35, ay = cy + r * 0.38; g.beginPath(); g.moveTo(ax + sd * r * 0.1, ay - r * 0.2); g.lineTo(ax + sd * r * 0.06, ay + r * 0.08); g.lineTo(ax - sd * r * 0.12, ay - r * 0.04); g.closePath(); g.fill(); } // הכפות
-  // הנשר: כנפיים פרושות מעל העוגן
-  g.beginPath(); g.moveTo(cx, cy - r * 0.42);
-  g.quadraticCurveTo(cx - r * 0.35, cy - r * 0.75, cx - r * 0.7, cy - r * 0.45);
-  g.quadraticCurveTo(cx - r * 0.38, cy - r * 0.5, cx, cy - r * 0.3);
-  g.quadraticCurveTo(cx + r * 0.38, cy - r * 0.5, cx + r * 0.7, cy - r * 0.45);
-  g.quadraticCurveTo(cx + r * 0.35, cy - r * 0.75, cx, cy - r * 0.42);
-  g.fill();
-  g.beginPath(); g.arc(cx, cy - r * 0.5, r * 0.08, 0, TAU); g.fill();
+export function drawEagleStamp(g, cx, cy, r, color, cracked) {
+  g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round';
+  g.lineWidth = r * 0.07; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.lineWidth = r * 0.03; g.beginPath(); g.arc(cx, cy, r * 0.86, 0, TAU); g.stroke();
+  // העוגן: טבעת בראש, גוף, קשת וכפות בקצוות (בלי מוט רוחבי)
+  g.lineWidth = r * 0.06; g.beginPath(); g.arc(cx, cy + r * 0.05, r * 0.085, 0, TAU); g.stroke();
+  g.lineWidth = r * 0.09; g.beginPath(); g.moveTo(cx, cy + r * 0.15); g.lineTo(cx, cy + r * 0.66); g.stroke();
+  g.beginPath(); g.arc(cx, cy + r * 0.24, r * 0.42, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke();
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * r * 0.54, cy + r * 0.27); g.lineTo(cx + s * r * 0.42, cy + r * 0.52); g.lineTo(cx + s * r * 0.27, cy + r * 0.31); g.closePath(); g.fill(); }
+  // הנשר: שתי כנפיים עם נוצות, גוף, ראש ומקור
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(cx, cy - r * 0.36); g.quadraticCurveTo(cx + s * r * 0.3, cy - r * 0.76, cx + s * r * 0.76, cy - r * 0.5);
+    for (let i = 0; i < 4; i++) { const x = 0.7 - i * 0.16; g.lineTo(cx + s * r * (x - 0.02), cy - r * (0.26 - i * 0.03)); g.lineTo(cx + s * r * (x - 0.1), cy - r * (0.38 - i * 0.035)); }
+    g.lineTo(cx, cy - r * 0.14); g.closePath(); g.fill();
+  }
+  g.beginPath(); g.ellipse(cx, cy - r * 0.32, r * 0.11, r * 0.21, 0, 0, TAU); g.fill();
+  g.beginPath(); g.arc(cx, cy - r * 0.57, r * 0.1, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(cx + r * 0.07, cy - r * 0.62); g.lineTo(cx + r * 0.24, cy - r * 0.54); g.lineTo(cx + r * 0.07, cy - r * 0.52); g.fill();
   if (cracked) { g.strokeStyle = '#f3ead2'; g.lineWidth = r * 0.03; g.beginPath(); g.moveTo(cx + r * 0.42, cy - r * 0.62); g.lineTo(cx + r * 0.5, cy - r * 0.48); g.lineTo(cx + r * 0.46, cy - r * 0.4); g.stroke(); }
   g.restore();
 }
