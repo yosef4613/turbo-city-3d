@@ -125,7 +125,7 @@ export function withTerminal(lm, { L, ctx, world }) {
     T.people.place(T.walker.st.x, T.walker.st.z, 0);
     secPassed = false; bcPassed = false; cusPassed = null; lastZ = T.walker.st.z; lastX = T.walker.st.x;
     state = 'in';
-    frameIn(0);
+    try { frameIn(0); } catch (e) { ctx.warn('הטרמינל: הפריים הראשון — ' + (e && e.message)); } // תקלה כאן לא משאירה את מסך המעבר
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait);
     ctx.emit('terminal:entered', { ms: buildMs, tris: T.tris });
@@ -427,7 +427,7 @@ export function withTerminal(lm, { L, ctx, world }) {
   const wantedD = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
   const dIn = walkDoor(ctx, { id: 'terminal', name: 'הטרמינל', at: [P.OX, P.OZ - 0.65], out: [0, -1], halfW: 3, side: 'enter', open: wantedD, go: () => enter() });
   const dOut = walkDoor(ctx, { id: 'terminal-exit', name: 'היציאה', at: [P.door.x, 0.75], out: [0, -1], halfW: 3, side: 'exit', go: () => exit() });
-  const dTaxi = walkDoor(ctx, { id: 'terminal-taxi', name: 'תחנת המוניות', at: [A.exitTaxi.x, 0.9], out: [0, -1], halfW: A.exitTaxi.w / 2, side: 'exit', go: () => exit('taxi') });
+  const dTaxi = walkDoor(ctx, { id: 'terminal-taxi', name: 'תחנת המוניות', at: [A.exitTaxi.x, A.exitTaxi.z + 0.7], out: [0, -1], halfW: A.exitTaxi.w / 2, side: 'exit', go: () => exit('taxi') });
   function stepOut(dt) {
     const Pl = api('player');
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());

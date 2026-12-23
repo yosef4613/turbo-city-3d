@@ -464,7 +464,7 @@
    "name": "הסוד",
    "giver": "rivi",
    "summary": "המפה המלאה לא מראה אוצר — זה השטר של המייסד: האי שייך לעיר, ולא למוכרים. וראש העיר עומד למכור אותו.",
-   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3}},
+   "start": {"after": ["m24"], "delay": 0, "time": "night", "clock": 0.15, "bridge": {"kind": "chain", "after": 3, "cut": {"at": "old_town_market", "car": true}}},
    "intro": {
     "kind": "call",
     "lines": [

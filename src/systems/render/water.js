@@ -256,15 +256,17 @@ export function makeNormalTexture(n = 256) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4; // היה 8: בזווית נמוכה דגימה עולה עד פי 8; ‏4 זול יותר, וגם פחות ריצוד מרחוק
+  t.anisotropy = 2; // r4-fast2x: היה 8 — עד 8 קריאות לכל דגימה בפיקסל; גלים רחוקים ממילא ממוצעים
   t.needsUpdate = true;
   t.name = 'tc-water-normal';
   return t;
 }
 
 // ---------- הרשת: צפופה ליד המצלמה, דלילה עד האופק ----------
-export function makeGrid(n, inner = 360, outer = 14000) {
-  const idx = (u) => Math.sign(u) * (inner * Math.abs(u) + outer * Math.pow(Math.abs(u), 9)); // 9 (היה 7): צפופה עד ~250 מ' — גל־העל
+// r4-fast2x: ‏high ‏170×170 (היה 300×300): אותה צפיפות ליד המצלמה (2.4 מ'), ומשם מתרווח לפי דעיכת הגלים (נעלמים ב-140–420 מ').
+// במשולשים של פיקסל־שניים ליד האופק ה-MSAA מצליל כל פיקסל כמה פעמים — השיידר של המים היה עולה כמעט כפול.
+export function makeGrid(n, inner = n * 1.2, outer = 12500) {
+  const idx = (u) => { const a = Math.abs(u); return Math.sign(u) * (inner * a + 900 * a * a * a + outer * Math.pow(a, 9)); };
   const pos = new Float32Array((n + 1) * (n + 1) * 3);
   for (let j = 0, p = 0; j <= n; j++) {
     const z = idx((j / n) * 2 - 1);
@@ -720,8 +722,8 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     lights: false,
   });
   material.alphaToCoverage = true;
-  const sizes = { high: 300, medium: 200, low: 128 };
-  let grid = makeGrid(sizes[quality] || 200);
+  const sizes = { high: 170, medium: 130, low: 100 };
+  let grid = makeGrid(sizes[quality] || 200), coarse = null;
   const mesh = new THREE.Mesh(grid.geometry, material);
   // השם הזה — world מסתיר את המים הבסיסיים שלו כשהוא קיים בסצנה
   mesh.name = 'render:water';
@@ -873,6 +875,9 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
       if (o.name === 'city') {
         for (const c of o.children) {
           const n = c.name || '';
+          // (r4-island) אי הדקל והגשר: הצללית הרחוקה משתקפת (קריאה אחת, בכל רמה); הגושים המפורטים — לא (היו מוכפלים במעבר הזה)
+          if (n === 'city-island') { hideList.push(c); continue; }
+          if (n === 'city-island-far') continue;
           if (/^city-(ground|marks|base)-/.test(n)) hideList.push(c);
           else if (/^city-walls-/.test(n)) cand(c);
           else if (/^city-detail-/.test(n)) { if (cheap) hideList.push(c); else cand(c); }
@@ -1067,6 +1072,13 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     mesh,
     uniforms,
     renderReflection,
+    // r4-fast2x: מים מוסתרים לגמרי — רשת דלילה (6 אלף משולשים ולא 180 אלף): מספיקה לשאילתת ההסתרה של הפריים הבא
+    setSeen(on) {
+      if (!coarse) coarse = makeGrid(56);
+      const g = on ? grid.geometry : coarse.geometry;
+      if (mesh.geometry !== g) mesh.geometry = g;
+      if (!on) uniforms.uReflOn.value = 0;
+    },
     // weak — כרטיס משולב חלש (render: WEAK_GPU): השתקפות זולה בכל רמה
     setQuality(q, isWeak = weakGpu) {
       const n = sizes[q] || 200;
@@ -1101,6 +1113,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     refreshTextures() { baked.mask.needsUpdate = true; baked.flow.needsUpdate = true; normal.needsUpdate = true; },
     dispose() {
       grid.geometry.dispose();
+      if (coarse) coarse.geometry.dispose();
       material.dispose();
       baked.mask.dispose(); baked.flow.dispose(); normal.dispose();
       if (rt) { rt.dispose(); rt = null; }

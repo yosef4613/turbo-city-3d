@@ -40,6 +40,7 @@ export const CITIES = ['אתונה', 'לרנקה', 'רומא', 'פריז', 'בר
 export const STATUS = {
   ontime: { he: 'בזמן', c: '#57d27a' },
   board: { he: 'עלייה למטוס', c: '#ffd25a' },
+  approach: { he: 'בנחיתה', c: '#8fd0ff' }, // traffic/airport/flights.js — המטוס בגישה הסופית
   landed: { he: 'נחת', c: '#8fd0ff' },
   atgate: { he: 'בשער', c: '#8fd0ff' },
   gone: { he: 'יצא מהשער', c: '#c8d0da' },
@@ -106,7 +107,7 @@ export function schedule(gates) {
 
 /** הסטטוס של טיסה בשעה now (דקות מחצות) — לפי החוקים של הלוח הישן, בדקות משחק */
 export function statusOf(f, now) {
-  if (f.st) return f.st;   // טיסה אמיתית (traffic: 'airport:flights') — הסטטוס לפי השלב של המטוס
+  if (f.st) return STATUS[f.st] ? f.st : 'ontime';   // טיסה אמיתית (traffic: 'airport:flights') — הסטטוס לפי השלב של המטוס
   const t = f.t + f.late, d = t - now;
   if (f.kind === 'dep') {
     if (d < -12) return 'dep';

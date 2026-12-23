@@ -6,6 +6,6 @@ export default ({ world, H, edgeDoor }) => {
   return {
     id: 'port', name: 'מחסן הנמל', x: d.x, z: d.z, y: H(d.x, d.z), sub: 'נכנסים…', row: ['מחסן', 'משרד', 'בקרה'], icon: '⚓', bg: 'radial-gradient(ellipse at 50% 40%,#2f5d7a 0%,#15313f 55%,#08161e 100%)',
     hello: 'מחסן 228: המשרד של יעקב משמאל, ובקצה המבוא מדרגות לחדר הבקרה',
-    doors: [{ id: 'main', ...d, kind: 'bay', w: 6, color: '#2f4f66', label: 'נמל · מחסן 228', to: { room: 'warehouse', at: [4, -1.8], yaw: 0 } }],
+    doors: [{ id: 'main', ...d, kind: 'bay', view: 'depot', w: 6, color: '#2f4f66', label: 'נמל · מחסן 228', to: { room: 'warehouse', at: [4, -1.8], yaw: 0 } }],
   };
 };

@@ -45,7 +45,7 @@ export function createGigs(E, data, h) {
     }
     const j = h.jobs.taxi || {};
     const base = { id: 'job:taxi', kind: 'job', job: 'taxi', title: g.title, giver: g.giver, chapter: 0, start: {}, reward: { money: 0 } };
-    return makeTaxiJob(E, j, { here: E.pos(), choosePoi: h.choosePoi, poiName: h.poiName, heb: h.heb, base, variants: j.variants }, { ...force, ride: g.ride, pickup: g.pickup });
+    return makeTaxiJob(E, j, { here: E.pos(), choosePoi: h.choosePoi, poiName: h.poiName, heb: h.heb, base, variants: j.variants }, { ...force, ride: g.ride, pickup: g.pickup, isle: g.isle || null });
   }
   function defOf(id) {
     const g = list.find((x) => x.id === id);
@@ -73,9 +73,10 @@ export function createGigs(E, data, h) {
     status: () => list.map((g) => ({ id: g.id, job: g.job, rank: g.rank || 1, title: g.title, done: S().done.includes(g.id), open: isOpen(g) && next() === g })),
     // לבדיקות: נסיעת מונית מסוג מסוים (מזהה ב-RIDES), דרך אותו בנאי
     taxiDef(rideId, pickup) {
-      const ride = RIDES.find((r) => r.id === rideId);
+      const isle = /^isle\./.test(rideId) ? rideId : null; // נסיעה מסוימת אל אי הדקל או ממנו (taxi.js, ISLE_RIDES)
+      const ride = isle ? RIDES[0] : RIDES.find((r) => r.id === rideId);
       if (!ride) return null;
-      const d = build({ id: 't_' + rideId, job: 'taxi', title: 'מונית', giver: 'chani', kind: 'msg', ride, pickup });
+      const d = build({ id: 't_' + rideId, job: 'taxi', title: 'מונית', giver: 'chani', kind: 'msg', ride, pickup, isle });
       if (d) { d.id = 'job:taxi'; d.gig = null; }
       return d;
     },
