@@ -50,7 +50,7 @@ try {
   const shot = async (name, c) => { if (!SHOTS) return; await page.evaluate((c) => { const T = window.__TC3D; T.api('render').setCameraOverride(c); T.step(2); }, c); await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 80 }); await page.evaluate(() => window.__TC3D.api('render').setCameraOverride(null)); };
   const done = new Set();
   let r = null;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 62; k++) {
     r = await page.evaluate(() => window.__W.run(10));
     for (const st of Object.keys(r.first)) if (!done.has(st)) {
       done.add(st); const f = r.first[st];

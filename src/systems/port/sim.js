@@ -119,10 +119,10 @@ export function createPortSim(opts) {
     let j = c.job;
     if (!j) {
       // בוחרים עבודה שאפשר לסיים עכשיו: גורר שכבר עומד במקום (מי שמחכה מאחוריו לא חוסם), או עבודה בלי גורר
-      const k = c.queue.findIndex((q) => !q.tr || !!(q.tr.stop && q.tr.stop.here));
+      const k = c.queue.findIndex((q) => (q.tr ? !!(q.tr.stop && q.tr.stop.here) : !q.can || q.can()));
       j = c.job = k >= 0 ? c.queue.splice(k, 1)[0] : null;
       c.ph = 0; c.w = 0;
-      if (!j) { axis(c, 'y', c.travel, c.sy, c.ay, dt); if (c.rest != null) axis(c, 'b', c.rest, c.sb, c.ab, dt); c.world(c); return; }
+      if (!j) { axis(c, 'y', c.travel, c.sy, c.ay, dt); if (c.queue.length) { const P = c.queue[0].from(); axis(c, 'a', P.a, c.sa, c.aa, dt); axis(c, 'b', P.b, c.sb, c.ab, dt); } /* כבר נוסע אל מי שבדרך */ else if (c.rest != null) axis(c, 'b', c.rest, c.sb, c.ab, dt); c.world(c); return; }
     }
     if (j.dead) { if (!c.cargo) { c.job = null; return; } }
     const P = c.ph < 4 ? j.from() : j.to();
@@ -135,10 +135,10 @@ export function createPortSim(opts) {
       if (axis(c, 'y', ready ? top : Math.min(c.travel, top + 5), c.sy, c.ay, dt) && ready) { c.ph++; c.w = 0; }
     } else if (c.ph === 2) { // נועלים
       c.w += dt;
-      if (c.w > 1.1) { const u = j.take(); c.cargo = u; u.held = c; face(u, c.h); stage(u, c.kind); c.ph = 4; c.y = Math.max(c.y, u.y + BOX_H); }
+      if (c.w > 0.8) { const u = j.take(); c.cargo = u; u.held = c; face(u, c.h); stage(u, c.kind); c.ph = 4; c.y = Math.max(c.y, u.y + BOX_H); }
     } else if (c.ph === 6) { // משחררים
       c.w += dt;
-      if (c.w > 0.9) { const u = c.cargo; c.cargo = null; u.held = null; u.x = P.x ?? c.x; u.z = P.z ?? c.z; u.y = P.y; j.put(u); c.moves++; S.jobsDone++; c.job = null; c.ph = 0; }
+      if (c.w > 0.6) { const u = c.cargo; c.cargo = null; u.held = null; u.x = P.x ?? c.x; u.z = P.z ?? c.z; u.y = P.y; j.put(u); c.moves++; S.jobsDone++; c.job = null; c.ph = 0; }
     }
     hold(c);
   }
@@ -157,7 +157,7 @@ export function createPortSim(opts) {
   }
   // מנופי החצר
   const rtg = RTG_ZONE.map((zone, k) => makeCrane({
-    kind: 'rtg', k, zone, travel: gy + RTG.travel, a: bayZ(zone[0] + 1), b: RTG.cx, y: gy + RTG.travel, sa: 3.2,
+    kind: 'rtg', k, zone, travel: gy + RTG.travel, a: bayZ(zone[0] + 1), b: RTG.cx, y: gy + RTG.travel, sa: 5, aa: 1.3, sb: 4.6, sy: 4.4, ay: 3,
     world(o) { o.x = o.b; o.z = o.a; },
   }));
   // עגורן הרכבת בנמל: b — לרוחב מהמסילה דרומה, a — לאורך (קבוע)
@@ -319,7 +319,7 @@ export function createPortSim(opts) {
     if (!rail) return;
     let onway = 0;
     for (const t of S.tractors) if ((t.cargo && t.cargo.out) || t.toRail) onway++;
-    const busy = sts.some((c) => c.cargo && c.job && !c.job.t); // עגורן רציף מחזיק מכולה ומחכה לגורר — הוא קודם
+    const busy = sts.some((c) => c.cargo) || S.tractors.some((t) => t.cargo && !t.cargo.out); // פורקים אונייה — המכולות שלה קודם
     if (onway + S.buf.length >= 7 || onway >= (busy ? 1 : 3)) return;
     for (const cr of rtg) {
       if (cr.queue.length > 1 || cr.manual) continue;
@@ -356,7 +356,7 @@ export function createPortSim(opts) {
         cancel() { cell.lock = false; src.busy = false; },
         load(truck) {
           cr.queue.push({
-            u: src, from: () => ({ a: z, b: cell.x, y: src.y }), ready: () => true,
+            u: src, can: () => truck.ready(), from: () => ({ a: z, b: cell.x, y: src.y }), ready: () => true, // מרימים רק כשהמשאית כבר במקום
             take: () => {
               let u;
               if (one) { cell.us.pop(); u = src; u.cell = null; const b = u.boxes[0]; u.z = cell.z + b.oz; b.oz = 0; } else { u = split(src, bi); src.busy = false; }
