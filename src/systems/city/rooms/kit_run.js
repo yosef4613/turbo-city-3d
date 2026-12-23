@@ -273,7 +273,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   try { if (B.start) await B.start(R); } catch (e) { ctx.warn('חדרים — התחלה: ' + (e && e.message)); }
   doors(0, true); people.update(1 / 60, st, vis0); visibility(true);
   // קומפילציה מראש (במקביל, בלי לחסום) — לפני שמסך המעבר נעלם
-  if (renderer && renderer.compileAsync && cam) { const L = cam.layers.mask; cam.layers.set(ROOMS_LAYER); try { const p = renderer.compileAsync(root, cam, call('render', 'scene')); cam.layers.mask = L; await Promise.race([p, new Promise((r) => setTimeout(r, 6000))]); } catch { cam.layers.mask = L; } }
+  if (renderer && renderer.compileAsync && cam) { const L = cam.layers.mask; cam.layers.set(ROOMS_LAYER); try { const y = call('player', 'warmMesh', ROOMS_LAYER), p = Promise.all([renderer.compileAsync(root, cam, call('render', 'scene')), y ? renderer.compileAsync(y, cam, call('render', 'scene')) : null]); cam.layers.mask = L; await Promise.race([p, new Promise((r) => setTimeout(r, 6000))]); } catch { cam.layers.mask = L; } }
   if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER);
   mark('ready'); void readyAt; progress(1);
   for (const a of [].concat(B.ambience === undefined ? { id: 'crowd', volume: 0.05 } : B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }

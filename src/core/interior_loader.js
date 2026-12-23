@@ -325,6 +325,8 @@ export function* warmSteps(ctx, group, { layer = 0 } = {}) {
       for (const n of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap']) if (m[n] && m[n].isTexture && m[n].image) texs.add(m[n]);
     }
   });
+  // יוסף עצמו: אותה דמות, אבל מול האורות של הפנים זו תוכנית אחרת
+  if (layer) { let y = null; try { const P = ctx.api('player'); y = P && P.warmMesh ? P.warmMesh(layer) : null; } catch { /* */ } if (y) mats.set('yosef', [y, y.material]); }
   // 1) מאגרים
   if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
   for (const g of geos.keys()) {

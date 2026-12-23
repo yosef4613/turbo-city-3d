@@ -442,7 +442,7 @@ export default function createPlayer() {
       }
       if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
       if (!pup && char) {
-        try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } char.mesh.material = onePass; } catch (e) { onePass = null; }
+        try { char.mesh.material = insideMat(); } catch (e) { onePass = null; }
         char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
       }
       if (!pup) { if (body) body.reset(); pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
@@ -455,6 +455,15 @@ export default function createPlayer() {
       return true;
     },
     puppetOn: () => !!pup,
+    // לחימום לפני כניסה למבנה (core/interior_loader.js · warmSteps, rooms/kit_run.js): יוסף בחומר ובשכבה של הפנים, בלי לגעת ביוסף
+    // שמוצג עכשיו. בלי זה התוכנית שלו מול האורות של המקום מתקמפלת בפריים הראשון בפנים
+    warmMesh(layer = 0) {
+      if (!char) return null;
+      const m = Object.create(char.mesh);
+      m.material = insideMat(); m.children = []; m.parent = null; m.visible = true;
+      m.castShadow = false; m.layers = new THREE.Layers(); m.layers.set(layer);
+      return m;
+    },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     cameraCut(c) {
       if (!c) { cut = null; emitCam(); return true; }
@@ -715,6 +724,7 @@ export default function createPlayer() {
     return true;
   }
 
+  function insideMat() { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } return onePass; }
   function applyEnvMap() {
     const tex = ctx.api('render').envMap() || null;
     if (tex === envTex) return;
