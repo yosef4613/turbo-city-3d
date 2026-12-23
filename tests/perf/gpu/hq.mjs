@@ -40,6 +40,7 @@ const STOPS = {
   airport: { poi: 'airport_terminal', how: 'road' },
   bay: { poi: 'promenade', how: 'look', look: [929, 0, 1650, 400, 4, 1700] }, // הטיילת מול הים — ההשתקפות במים
   hills: { poi: 'hills_lookout', how: 'look', look: [3452, 0, 552, 2000, 60, 1800] },
+  oldtown: { poi: 'old_town_market', how: 'road' },
   suburb: { poi: 'home', how: 'road' }, // הרחוב של הבית (הפרברים) — צמחייה, חזיתות נמוכות
   mall_in: { how: 'inside', place: 'mall' },
   terminal_in: { how: 'inside', place: 'terminal' },
