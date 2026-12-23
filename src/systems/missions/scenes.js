@@ -1261,7 +1261,8 @@ export function createScenes(host) {
     state: () => (S ? {
       id: S.lead, phase: S.phase, index: S.i, who: S.who, to: S.to, shot: S.sh.on ? S.sh.kind : null, on: S.sh.spk, shotT: Math.round(S.shT * 100) / 100, cuts: S.cuts, side: S.side, voice: S.voice, started: S.started, inCar: !!S.inCar, nocam: S.nocam, hide: S.hide, tries: S.tries, give: S.give ? S.give.phase : null, owner: S.owner,
       cam: S.sh.on ? { x: S.sh.x, y: S.sh.y, z: S.sh.z, tx: S.sh.tx, ty: S.sh.ty, tz: S.sh.tz, fov: S.sh.fov } : null,
-      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, look: a.look, stay: a.stay })),
+      cast: S.cast.map((a) => ({ id: a.id, x: a.x, z: a.z, h: a.h, mx: a.mx, mz: a.mz, arrived: a.arrived, exists: a.exists, gone: a.gone, pending: !!a.pending, pend: a.pending, path: a.path, blockT: a.blockT, look: a.look, stay: a.stay })),
+      cars: S.cars, ym: S.ym,
       extras: S.extras.map((e) => ({ id: e.id, x: e.x, z: e.z })),
     } : null),
   };
