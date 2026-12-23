@@ -224,12 +224,17 @@ function raceStage(k) {
   // floor — מתחת לזה הוא לא יורד: מי שנוהג לאט מפסיד. top — הוא לא מדביק הכול: מי שנוהג היטב מנצח.
   function pace(dt) {
     const u = S.ps, end = u > finS - 380, soft = Math.pow(0.93, Math.min(5, losses));
+    // המהירות של השחקן, מוחלקת: בלימה לפנייה לא מאטה את גדעון באותו רגע
+    S.sp = S.sp == null ? 12 : S.sp + (Math.abs(E.pos().speed || 0) - S.sp) * Math.min(1, dt / 2.5);
     const want = u < 90 ? 8 : u < 640 ? 16 : u < 1350 ? -8 : u < 2060 ? 4 : u < 2560 ? 14 : u < finS - 420 ? 6 : u < finS - 220 ? 2 : -8;
     st.rivals.forEach((r, i) => {
       const d = r.drv, c = d.cfg, g = d.progress() - u, e = g - (i === 0 ? want : -28 - i * 22);
-      c.top = clamp(33 - e * 0.6, S.wait ? 8 : (i === 0 ? 21.5 : 19) * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
-      // ניסיון חוזר מתחיל מעמידה: גדעון לא נוסע מהר בהרבה מהשחקן, כדי שמי שנוהג עד הסוף ינצח (מי שעומד — עדיין מפסיד)
-      if (losses) c.top = Math.min(c.top, Math.max(9, Math.abs(E.pos().speed || 0) + 3 - Math.min(3, losses)));
+      // בקטע האחרון, כשהוא מוביל — הרצפה יורדת: מי שנוהג נקי ב-70 קמ"ש ונצמד אליו יכול לעקוף לפני הקו
+      const floor = i === 0 ? (end && g > 4 ? 18 : 21.5) : 19;
+      c.top = clamp(33 - e * 0.6, S.wait ? 8 : floor * soft, (end ? 34 : 52) * (losses > 1 ? soft : 1));
+      // ניסיון חוזר: כשגדעון מוביל הוא איטי מהשחקן ב-2 מ'/שנ' לכל הפסד, וכשהוא מאחור — רק מעט מהר ממנו. מי שנוהג עד הסוף מנצח
+      // (קודם: תמיד מהיר מהשחקן עד ההפסד השלישי, ולכן מי שפיגר לא הדביק אף פעם). לא פחות מ-9 מ'/שנ' — לא נראה עומד
+      if (losses) c.top = Math.min(c.top, Math.max(9, S.sp + (g > -5 ? -2 * Math.min(3, losses) : 1.5)));
       c.grip = clamp(1 - e / 260, 0.88, end ? 1 : 1.12);
       if (i === 0) c.off = end && Math.abs(g) < 40 ? (S.lat > 0 ? -1.9 : 1.9) : 0.4; // בקטע האחרון — לא חוסם: נתיב לכל אחד
       c.early = i === 0 && d.progress() < 130 ? 1 : 0;

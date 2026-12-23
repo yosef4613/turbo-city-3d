@@ -195,6 +195,8 @@ async function play(id) {
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
   await ev(() => { const v = window.__p.V0; v.talk = v.gap = v.maxGap = 0; v.lines = []; v.marks = []; v.t = 0; });
+  // כמו ברצף: המעבר ממשימה למשימה כבר הביא את השחקן ברגל למקום ההתחלה (start.bridge.cut)
+  if (step0) await ev((id) => { const T = window.__TC3D, P = T.api('player'), d = (T.api('missions').list ? T.api('missions').list() : []).find((q) => q.id === id), c = { m30: { x: 1968, z: 1754 } }[id] || (d && d.x != null ? d : null); if (c) { if (P.vehicle()) P.exit(true); P.teleport(c.x, c.z, 0); T.step(30); } }, id);
   if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();

@@ -205,6 +205,40 @@ window.__bot = (() => {
     return end('chunk');
   }
 
+  // מרדף (m13): כמו שחקן שרואה את הרכב שלפניו — נוסעים בעקבות שלו. העקבות נרשמות מהסמן שעל המסך; lead — הדרך אל העקבה הראשונה
+  const trail = { pts: [], i: 0, rev: 0, stuck: 0, revs: 0 };
+  function tail(id, lead, o) {
+    const k0 = key(M.active()), C = trail.pts;
+    let ticks = 0;
+    const N = 3;
+    while (ticks < o.max) {
+      const m = (T.api('ui').markers() || []).find((q) => q.id === id), vid = P.vehicle(), v = vid && V.get(vid);
+      if (!v) { off(); return { why: 'novehicle', ticks }; }
+      if (m) {
+        const l = C[C.length - 1];
+        if (l && Math.hypot(l[0] - m.x, l[1] - m.z) > 40) { C.length = 0; trail.i = 0; } // קפץ ("נסה שוב")
+        if (!C.length) { for (const q of lead || []) C.push(q); C.push([m.x, m.z]); trail.i = 0; } else if (Math.hypot(l[0] - m.x, l[1] - m.z) > 1.2) C.push([m.x, m.z]);
+      }
+      let b = 1e9, bi = trail.i;
+      for (let j = Math.max(0, trail.i - 3); j < Math.min(C.length, trail.i + 30); j++) { const d = Math.hypot(C[j][0] - v.x, C[j][1] - v.z); if (d < b) { b = d; bi = j; } }
+      trail.i = Math.max(trail.i, bi);
+      const spd = Math.abs(v.speed || 0), ahead = (L) => { let j = trail.i, d = 0; while (j < C.length - 1 && d < L) { d += Math.hypot(C[j + 1][0] - C[j][0], C[j + 1][1] - C[j][1]); j++; } return C[j] || [v.x, v.z]; };
+      const look = 4.5 + spd * 0.45, t1 = ahead(look), t2 = ahead(look + 9), t3 = ahead(look + 20), hd = (a, c) => Math.atan2(c[0] - a[0], -(c[1] - a[1]));
+      const err = wrap(hd([v.x, v.z], t1) - v.heading), bend = Math.max(Math.abs(err), Math.abs(wrap(hd(t1, t2) - hd([v.x, v.z], t1))), 0.7 * Math.abs(wrap(hd(t2, t3) - hd([v.x, v.z], t1))));
+      const gap = m ? Math.hypot(m.x - v.x, m.z - v.z) : 30;
+      let vmax = (o.speed || 17) * (bend > 1.1 ? 0.28 : bend > 0.7 ? 0.38 : bend > 0.4 ? 0.55 : bend > 0.2 ? 0.8 : 1);
+      if (gap < 12) vmax = Math.min(vmax, 5); if (gap < 7) vmax = 0;
+      if (spd < 0.6 && vmax > 0 && !trail.rev) trail.stuck += N; else trail.stuck = Math.max(0, trail.stuck - N);
+      if (trail.stuck > 75) { trail.stuck = 0; trail.rev = 60 + 25 * (trail.revs++ % 3); }
+      if (trail.rev > 0) { trail.rev -= N; set('up', false); set('down', true); set('left', err > 0.05); set('right', err < -0.05); }
+      else { set('down', vmax === 0 ? spd > 0.3 : spd > vmax + 1.5); set('up', spd < vmax); set('left', err < -0.05); set('right', err > 0.05); }
+      T.step(N); ticks += N;
+      if (ticks % 15 === 0) R.sample();
+      if (key(M.active()) !== k0) { off(); return { why: 'step', ticks }; }
+    }
+    return { why: 'chunk', ticks, revs: trail.revs };
+  }
+
   // הליכה במקשים אל t. כיוון המצלמה נגזר מכיוון הדמות פחות זווית המקשים. o.st — המשך
   function walk(t, o) {
     const k0 = key(M.active());
@@ -317,7 +351,7 @@ window.__bot = (() => {
     }
     return end('chunk');
   }
-  return { drive, walk, off, key, waterPath, room, swim };
+  return { drive, tail, walk, off, key, waterPath, room, swim };
 })();
 `;
 
@@ -783,6 +817,7 @@ async function playStep(id) {
     }
     const race = a.type === 'race' && a.phase === 'run';
     const chase = (a.type === 'chase' && !/marina|מרינה/.test(obj)) || /רדוף/.test(obj);
+    if (/רדוף אחרי הרכב האפור/.test(obj)) { await ev(([lead, o]) => window.__bot.tail('m13:grey', lead, o), [roadPath({ x: s.p.x, z: s.p.z }, tg).slice(0, -1), { max: 180 }]); await periodic('chase'); return true; }
     if (a.phase === 'count') { await step(60); return true; }
     if (d <= Math.min(6, (tg.radius || 10) * 0.5) && !race && !chase) {
       await ev(() => window.__bot.off());
