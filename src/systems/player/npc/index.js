@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, wrapAngle, angleLerp, headingOf } from '../../../core/util.js';
 import { buildNpc, setNpcFill } from './build.js';
+import { prebuildNpc, takeNpc } from './pool.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
 import { createDirector } from './converse.js';
@@ -208,7 +209,7 @@ export function createNpc(ctx) {
     if (!look || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return false;
     let n = npcs.get(id);
     if (n) { place(n, pose); return true; }
-    const b = buildNpc(look);
+    const b = takeNpc(look);
     const an = look.anim || {};
     const anim = createNpcAnim(b, { seed: hashId(id), posture: an.posture || 0, energy: an.energy ?? 0.5, gesture: an.gesture || 'calm' });
     const group = new THREE.Group();
@@ -694,6 +695,8 @@ export function createNpc(ctx) {
     companion: (cmd) => comp.api(cmd),
     // המראה של דמות סיפור (npc_looks.json) — לנוסע שהוא דמות מוכרת (שמואל בצעד deliver)
     lookOf: (id) => looks[id] || null,
+    // דמויות הסיפור שעוד מעט יופיעו — נבנות מראש, אחת בכל פריים (missions/engine.js בתחילת משימה)
+    prefetch(ids) { for (const id of ids || []) if (looks[id] && !npcs.has(id)) prebuildNpc(looks[id]); return true; },
     walkTo(id, x, z) {
       const n = npcs.get(id);
       if (!n || n.state === 'sit' || !Number.isFinite(x) || !Number.isFinite(z)) return false;

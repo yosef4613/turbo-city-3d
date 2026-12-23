@@ -52,6 +52,24 @@ export const nextFrame = () => new Promise((r) => {
   setTimeout(f, 120);
 });
 
+// מריץ גנרטור של צעדים בקצב נתון, גם מחוץ ל"מקום": pace() → { ms — כמה עבודה ברצף, frame — לחכות לפריים (רקע) או רק לנשום
+// (מאחורי מסך) }. צעד שמחזיר הבטחה — מחכים לה. stop() → true מבטל. מחזיר true כשהסתיים
+export async function runSteps(it, { pace = () => ({ ms: BG_SLICE, frame: true }), stop = null, on = null } = {}) {
+  let v;
+  for (;;) {
+    const p = pace();
+    await (p.frame ? nextFrame() : breathe());
+    if (stop && stop()) { try { it.return(); } catch { /* */ } return false; }
+    const t0 = now();
+    do {
+      const s0 = now(), r = it.next(v); v = undefined;
+      if (on) on(now() - s0);
+      if (r.done) return true;
+      if (isP(r.value)) { v = await r.value; break; }
+    } while (now() - t0 + 1 < p.ms);
+  }
+}
+
 const CLOSE = Symbol('close');
 
 export function createInteriorLoader(ctx, spec) {
