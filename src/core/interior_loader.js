@@ -357,6 +357,15 @@ function patchTexture(renderer, tex, canvas, x, y, last = false) {
 // כל הגאומטריות, הטקסטורות והתוכניות של group — כל אחת בצעד משלה. layer — שכבת הפנים (0: האורות של העיר).
 // הקבוצה עוד לא חייבת להיות בסצנה. בלי ציור: הרשתות "מצוירות" בחומר פשוט עם חיתוך ריק — רק כדי ש-three יעלה את המאגרים.
 let upScene = null, upMat = null, upCam = null;
+// מאגרי הקודקודים של גאומטריה אחת — לכרטיס, בלי לצייר (render ריק עם drawRange 0)
+export function uploadGeometry(renderer, g) {
+  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
+  const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
+  upScene.children.length = 0; upScene.children.push(m);
+  const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
+  renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
+  try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
+}
 // target — מאגר היעד שאליו יצויר (מפת סביבה): three מקמפל תוכנית אחרת לכל מרחב צבע/מיפוי טונים, אז מחממים מול היעד הנכון.
 //   lights — אורות אחרים מאלה שדולקים בקבוצה (המוסך: מספר הנורות הדלוקות משתנה לפי המקום), עם programsOnly — רק התוכניות.
 //   בלי target — הציור הרגיל למסך. extra — עצמים שמצוירים גם הם במקום (יוסף), מול האורות שלו.
@@ -376,15 +385,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   group.traverse(look);
   if (layer && !target) { const P = ctx.api('player'), pr = P && P.puppetMesh ? P.puppetMesh() : null; if (pr) look(pr); for (const x of extra || []) if (x) x.traverse(look); }
   // 1) מאגרים (עם target הם כבר עלו)
-  if (!upScene) { upScene = new THREE.Scene(); upMat = new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }); upMat.name = 'tc-upload'; upMat.colorWrite = false; upMat.depthWrite = false; upCam = new THREE.PerspectiveCamera(); upCam.layers.enableAll(); }
-  if (!target && !programsOnly) for (const g of geos.keys()) {
-    const m = new THREE.Mesh(g, upMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.tcShadowSet = true;
-    upScene.children.length = 0; upScene.children.push(m);
-    const ac = renderer.autoClear, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, dr = [g.drawRange.start, g.drawRange.count];
-    renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; g.setDrawRange(0, 0);
-    try { renderer.render(upScene, upCam); } finally { renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt); g.setDrawRange(dr[0], dr[1]); upScene.children.length = 0; }
-    yield;
-  }
+  if (!target && !programsOnly) for (const g of geos.keys()) { uploadGeometry(renderer, g); yield; }
   // 2) טקסטורות
   if (!target && !programsOnly) for (const t of texs) yield* textureOnce(renderer, t);
   // 3) תוכניות: מול האורות שיהיו בפועל (שכבת הפנים: רק האורות של הקבוצה)

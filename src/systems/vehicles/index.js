@@ -25,7 +25,8 @@
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
 import * as THREE from 'three';
 import { TYPES, mkInfo, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
-import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
+import { buildCar, buildWheel, buildGlow, LG, setL1Job } from './mesh_car.js';
+import { offload } from '../../core/interior_offload.js';
 import { buildBoat } from './mesh_boat.js';
 import { lookOf, LOOK } from './geo.js';
 import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, flameMaterial, fallbackEnv, setEnv, sharedEnvIntensity, MAX_DENTS, setVehicleQuality } from './materials.js';
@@ -1418,6 +1419,7 @@ export default function create() {
         const order = [...first, ...TYPES.filter((t) => !first.includes(t))];
         order.near = first;
         startGeoWorker(order);
+        if (typeof Worker !== 'undefined' && !(ctx.sync ?? ctx.test)) setL1Job((type) => offload('vehicle.l1', { type }));
       }
       // הבניינים מ-world.json → מצולעים להתנגשות
       const W = ctx.api('world');

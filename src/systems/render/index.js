@@ -7,6 +7,7 @@
 // יציבות (סבב 3): pixelRatio מוגבל (1.25 / 1 / 1), קומפילציה מראש של כל השיידרים בטעינה (prewarm), ואובדן הקשר:
 // preventDefault, שכבת הודעה, שחזור מלא (שיידרים, מאגרים, צללים, postfx, מפת סביבה) — ואם השחזור לא מגיע — כפתור טעינה מחדש.
 import { installMatrices } from '../../shared/matrices.js';
+import { createKeep } from './keep.js';
 import * as THREE from 'three';
 import { lightingAt, smooth, lerp } from './sun.js';
 import { installAtmosphere, uninstallAtmosphere, ATMO } from './atmo.js';
@@ -745,7 +746,10 @@ export default function createRender() {
     clearTimeout(lostTimer);
     lostTimer = setTimeout(() => { if (lost && !ctx.test) showOverlay('fail'); }, LOST_WAIT_MS);
   }
-  function onRestored() {
+  // המערכים שיצאו מהזיכרון אחרי ההעלאה (keep.js) חוזרים לפני הפריים הבא; משהו חסר — הדף נטען מחדש מהשמירה
+  const keep = createKeep({ off: ctx.params.get('keep') === '0' });
+  async function onRestored() {
+    if (keep.pending && !(await keep.restore())) { ctx.warn('הגאומטריה לא חזרה — טוענים מחדש'); try { ctx.api('core').save('auto'); } catch { /* */ } location.reload(); return; }
     lost = false;
     restoredCount++;
     clearTimeout(lostTimer);
@@ -793,6 +797,10 @@ export default function createRender() {
     renderer: () => renderer,
     canvas: () => (renderer ? renderer.domElement : null),
     hasWebGL: () => !!renderer,
+    // גאומטריה / טקסטורת נתונים שלא משתנות: אחרי ההעלאה לכרטיס המערכים יוצאים מהזיכרון (keep.js). אחרי זה לא קוראים את attribute.array
+    keepGeometry: (g) => keep.geometry(g),
+    keepTexture: (t) => keep.texture(t),
+    keepStats: () => keep.stats(),
     add(obj) {
       if (!obj) return obj;
       scene.add(obj);

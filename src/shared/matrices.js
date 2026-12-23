@@ -44,12 +44,14 @@ function own(o, c, force, trust) {
   return true;
 }
 function walk(o, force, trust) {
-  const kids = o.children, n = kids.length;
+  // עצם מוסתר בלי ילדים (רוב הסצנה) — נוגעים רק בו עצמו, לא במיקום ולא ברשימת הילדים שלו (זיכרון קר)
+  if (o.visible === false && o.tcMwLeaf === true) { if (!o.tcMwLate) o.tcMwLate = true; late[nLate++] = o; return; }
+  const n = o.children.length;
   let c = o.tcMw, first = false;
-  if (c === undefined) { c = o.tcMw = new Float64Array(20).fill(NaN); o.tcMwLate = false; o.tcMwParent = null; first = true; }
+  if (c === undefined) { c = o.tcMw = new Float64Array(20).fill(NaN); o.tcMwLate = false; o.tcMwParent = null; o.tcMwLeaf = n === 0; first = true; }
   const hidden = o.visible === false && !first;
+  if (o.tcMwLeaf !== (n === 0)) o.tcMwLeaf = n === 0;
   if (n === 0) {
-    if (hidden) { if (!o.tcMwLate) o.tcMwLate = true; late[nLate++] = o; return; }
     if (o.tcMwLate) { o.tcMwLate = false; force = true; }
     own(o, c, force, trust);
     return;

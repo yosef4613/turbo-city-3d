@@ -125,7 +125,7 @@ for (const n of profile.nodes) {
   own = own || s; info.set(n.id, { self: `${s} · ${fn || '(anon)'}`, own, sys: own.split(' ')[0].split('/').slice(0, own.startsWith('core') || own.startsWith('shared') ? 2 : 1).join('/'), chain });
 }
 const N = F.at.length, grp = (k) => (F.dt[k] > 100 ? 'ארוך' : 'רגיל') + (F.at[k] - t0 < SPLIT * 1000 ? '1' : '2');
-const G = {}; for (const g of ['רגיל1', 'רגיל2', 'ארוך1', 'ארוך2']) G[g] = { n: 0, ms: 0, sys: new Map(), own: new Map(), self: new Map(), incl: new Map() };
+const G = {}; for (const g of ['רגיל1', 'רגיל2', 'ארוך1', 'ארוך2']) G[g] = { n: 0, ms: 0, sys: new Map(), own: new Map(), self: new Map(), incl: new Map(), step: new Map(), frame: new Map(), stepF: new Map(), frameF: new Map() };
 for (let k = 0; k < N; k++) if (F.at[k] >= t0) { const g = G[grp(k)]; g.n++; g.ms += F.dt[k]; }
 const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 const per = new Map(); let t = profile.startTime, k = 0;
@@ -134,7 +134,7 @@ for (let i = 0; i < profile.samples.length; i++) {
   const ms = (t - nav) / 1000; while (k + 1 < N && ms > F.at[k] + F.dt[k]) k++;
   if (ms < F.at[k] || ms > F.at[k] + F.dt[k]) continue;
   const g = G[grp(k)], x = info.get(profile.samples[i]);
-  add(g.sys, x.sys, d); add(g.own, x.own, d); add(g.self, x.self, d); for (const c of x.chain) add(g.incl, c, d);
+  add(g.sys, x.sys, d); add(g.own, x.own, d); add(g.self, x.self, d); for (const c of x.chain) add(g.incl, c, d); { const ph = x.chain.some((c) => c.includes('· stepOnce')) ? 'step' : x.chain.some((c) => c.includes('core/loop.js · tick')) ? 'frame' : null; if (ph) { add(g[ph], x.own, d); add(g[ph + 'F'], x.own.split(' ')[0], d); } }
   if (F.dt[k] > 100) { let p = per.get(k); if (!p) per.set(k, p = new Map()); add(p, x.own, d); }
 }
 const top = (m, n, div) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([a, v]) => [a, +(v / div).toFixed(2)]);
@@ -142,7 +142,7 @@ const out = { dist: DIST, sec: SEC, rate: RATE, loadMs, heapLive, heapMax: Math.
 let gc = 0; for (let i = 1; i < N; i++) if (F.heap[i] < F.heap[i - 1] - 1e6) gc++;
 let alloc = 0; for (let i = 1; i < N; i++) if (F.heap[i] > F.heap[i - 1]) alloc += F.heap[i] - F.heap[i - 1];
 out.gc = gc; out.allocKBf = Math.round(alloc / 1024 / N);
-for (const [n, g] of Object.entries(G)) out.groups[n] = { n: g.n, msAvg: +(g.ms / Math.max(1, g.n)).toFixed(1), sys: top(g.sys, 40, g.n || 1), own: top(g.own, 80, g.n || 1), self: top(g.self, 80, g.n || 1), incl: top(g.incl, 250, g.n || 1) };
+for (const [n, g] of Object.entries(G)) out.groups[n] = { n: g.n, msAvg: +(g.ms / Math.max(1, g.n)).toFixed(1), sys: top(g.sys, 40, g.n || 1), own: top(g.own, 80, g.n || 1), self: top(g.self, 80, g.n || 1), incl: top(g.incl, 250, g.n || 1), ...Object.fromEntries(['step', 'frame', 'stepF', 'frameF'].map((k) => [k, top(g[k], 70, g.n || 1)])) };
 out.long = [...per].map(([i, m]) => ({ t: +((F.at[i] - t0) / 1000).toFixed(1), ms: Math.round(F.dt[i]), top: top(m, 6, 1) })).sort((a, b) => b.ms - a.ms);
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out));
 console.log(`פי ${RATE.toFixed(2)} · עלייה ${(loadMs / 1000).toFixed(1)} · זיכרון חי ${heapLive} שיא ${out.heapMax} · הקצאות ${out.allocKBf} ק"ב/פריים · GC ${gc}`);
