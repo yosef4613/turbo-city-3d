@@ -5,7 +5,7 @@ export const BUILDINGS = [
   { id: 'apt_n1', kind: 'apt', bid: 241, name: 'רחוב הגדה 4', door: 0, view: 2, color: '#8a6a4a', accent: '#c98a3a', view2: 'הנהר' },
   { id: 'apt_n2', kind: 'apt', bid: 278, name: 'שדרות העצמאות 6', door: 2, view: 0, color: '#4a5a48', accent: '#7aa36a', view2: 'השכונה והשדרה' },
   { id: 'apt_n3', kind: 'apt', bid: 198, name: 'שדרות הנביאים 10', door: 2, view: 0, color: '#4c4038', accent: '#b8653a', view2: 'הגבעות' },
-  { id: 'off_hq', kind: 'office', bid: 344, name: 'מגדל המטה', door: 0, view: 1, color: '#20303f', accent: '#ffe2a6', view2: 'מרכז העסקים' },
+  { id: 'off_hq', kind: 'office', bid: 1225, name: 'מגדל המטה', door: 3, view: 3, color: '#20303f', accent: '#ffe2a6', view2: 'העיר העתיקה והים' },
   { id: 'off_sq', kind: 'office', bid: 362, name: 'מגדל הכיכר', door: 2, view: 2, color: '#3a2a4a', accent: '#d9b56a', view2: 'כיכר העיר' },
 ];
 // storey — הקומה בתוכנית (0 = הכניסה), floor — המספר במעלית

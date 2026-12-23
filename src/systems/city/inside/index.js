@@ -84,9 +84,11 @@ export function createInside({ env, ctx, shops }) {
   // העסק של השחקן (d.biz) נבנה לפי רמת השדרוג שלו (upgrade.js); סניפים אחרים של אותו מותג נשארים ברמה 0
   let forced = null;
   function levelOf(d) { if (forced != null) return forced; if (!d || !d.biz) return 0; return call('economy', 'own', d.biz) ? Math.max(0, Math.min(2, (call('economy', 'level', d.biz) | 0) - 1)) : 0; /* בכלכלה 1–3 */ }
+  // העובד ששכרו לעסק (economy.worker, מכונה 77) נראה בחנות ומדבר עם יוסף
+  const hiredOf = (d) => (d && d.biz && call('economy', 'own', d.biz) ? call('economy', 'worker', d.biz) || null : null);
   function loader(d) {
     const brand = d.brand, k = d.biz ? brand + ':' + d.biz : brand; let L = LOADERS.get(k);
-    if (!L) LOADERS.set(k, L = createInteriorLoader(ctx, { id: 'shop:' + k, build: (S) => build(S, brand, levelOf(d)), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') + levelOf(d) }));
+    if (!L) LOADERS.set(k, L = createInteriorLoader(ctx, { id: 'shop:' + k, build: (S) => build(S, brand, levelOf(d), !!hiredOf(d)), drop, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') + levelOf(d) + (hiredOf(d) ? 'w' : '') }));
     return L;
   }
 
@@ -134,13 +136,13 @@ export function createInside({ env, ctx, shops }) {
     return { O, u, v, toWorld: (x, z) => ({ x: O.x + x * u[0] + z * v[0], z: O.z + x * u[1] + z * v[1] }) };
   }
   // הבנייה בצעדים (yield — נשימה). תלויה רק במותג, לא בסניף
-  function* build(S, id, level = 0) {
+  function* build(S, id, level = 0, hired = false) {
     const E = entryOf(id), def = levelDef(ROOMS[E.room], level), name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = loadLogos();
     yield S.CLOSE; yield logos; S.label('חדר');
     const C = yield* compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, level ? 1536 : 1024], cap: 26000 }, (K) => {
       K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));
       K.label('welcome', 512, 110, (g, w, h) => { g.fillStyle = dcOf(id); g.fillRect(0, 0, w, h); text(g, 'ברוכים הבאים', w / 2, h / 2, w - 40, 64, '#fff', 'center', 800); });
-      K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); const o = { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true, level }; def.build(K, o); extras(K, o, level, def); });
+      K.frame(0, 0, 0, { W: def.W, D: def.D, H: def.H, tag: 'shop', seed: 3, lv: 0 }, () => { shell(K, def, {}); const o = { brand: id, name, items: E.items, logo: 'brand', menu: 'menu', city: true, level, hired }; def.build(K, o); extras(K, o, level, def); });
     }, S);
     yield 0.5; S.label('הרכבה');
     const group = new THREE.Group(); group.name = 'inside-shop';
@@ -286,7 +288,7 @@ export function createInside({ env, ctx, shops }) {
     T.crowd.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw));
     who.length = 0; who.push(st); T.doors.update(dt, who);
     T.out.step(dt, st); if (state !== 'in') return; // יוצאים בהליכה דרך הדלת
-    sayT += dt; if (!said && sayT > 1.1) { said = true; if (T.E.say) toast(`המוכר: "${T.E.say}"`, 'chat', 4200); }
+    sayT += dt; if (!said && sayT > 1.1) { said = true; const w = hiredOf(T.d); if (w) toast(`${w.name}, העובד שלך: "הכול מסודר, בוס. הקופה מלאה והמדפים גם."`, 'chat', 4200); else if (T.E.say) toast(`המוכר: "${T.E.say}"`, 'chat', 4200); }
     ownT += dt; if (shelving > 0) { shelving = Math.max(0, shelving - dt); if (!shelving && T.biz) { (OWN[T.biz.id] = OWN[T.biz.id] || {}).shelved = absH(); call('economy', 'restock', T.biz.id); toast('המדפים מלאים', 'shop'); } ownT = 9; }
     if (ownT > (T.biz && T.biz.owned ? 2 : 6)) { ownT = 0; if (T.d.bid != null) ownRefresh(); }
     if (menu) { hint(null); return; }

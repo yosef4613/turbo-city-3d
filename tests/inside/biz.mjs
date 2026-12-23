@@ -23,12 +23,12 @@ try {
       const { R, I, E } = window.__H, T = window.__TC3D, doors = I().doors(), places = R().places(), props = R().bizProps(), out = [];
       for (const b of E().businesses()) {
         const d = doors.find((q) => q.biz === b.id), p = props.find((q) => q.econ === b.id), pl = p && places.find((q) => q.id === p.place);
-        let how = d ? 'חנות ' + d.brand : pl ? 'מבנה ' + pl.id : b.id === 'fuel' && R().has('fuel_1') ? 'מבנה fuel_1' : b.id === 'mall' && T.api('city').mall ? 'הקניון' : b.id === 'co_port' && R().has('port') ? 'מבנה port' : b.id === 'co_air' ? 'הטרמינל' : null;
-        const q = d || (pl && pl.doors[0]); out.push({ id: b.id, group: b.group, name: b.name, how, off: q && b.group !== 'company' ? Math.round(Math.hypot(q.x - b.x, q.z - b.z)) : 0, bid: b.building, bid2: d ? d.bid : p ? p.bid : b.building });
+        let how = d ? 'חנות ' + d.brand : pl ? 'מבנה ' + pl.id : b.id === 'fuel' && R().has('fuel_1') ? 'מבנה fuel_1' : b.id === 'mall' && T.api('city').mall ? 'הקניון' : b.id === 'co_port' && R().has('port') ? 'מבנה port' : b.id === 'co_bus' && R().has('busco') ? 'מבנה busco' : b.id === 'co_air' ? 'הטרמינל' : null;
+        const q = d || (pl && pl.doors[0]); out.push({ id: b.id, group: b.group, name: b.name, how, off: q && b.group !== 'company' ? Math.round(Math.hypot(q.x - b.x, q.z - b.z)) : 0, bid: b.building, bid2: d ? d.bid : p ? p.bid : b.building, taken: d ? (places.find((q) => q.doors.some((e) => Math.hypot(e.x - d.x, e.z - d.z) < 12)) || {}).id || '' : '' });
       }
       return out;
     });
-    for (const q of r) { if (q.group === 'company') { console.log(`${q.how ? '·' : '○'} חברה: ${q.name} — ${q.how || 'אין פנים משלה'}`); continue; } ok(`${q.name} (${q.id})`, !!q.how && q.bid === q.bid2 && q.off < 14, `${q.how || 'אין פנים'}${q.bid !== q.bid2 ? ` · בניין ${q.bid2}, ובכלכלה ${q.bid}` : ''}${q.off ? ` · ${q.off} מ' מהדלת שבכלכלה` : ''}`); }
+    for (const q of r) { if (q.group === 'company') { console.log(`${q.how ? '·' : '○'} חברה: ${q.name} — ${q.how || 'אין פנים משלה'}`); continue; } ok(`${q.name} (${q.id})`, !q.taken && !!q.how && q.bid === q.bid2 && q.off < 14, `${q.how || 'אין פנים'}${q.taken ? ' · הדלת של ' + q.taken + ' חוסמת אותה' : ''}${q.bid !== q.bid2 ? ` · בניין ${q.bid2}, ובכלכלה ${q.bid}` : ''}${q.off ? ` · ${q.off} מ' מהדלת שבכלכלה` : ''}`); }
     ok('45 נכסים (בלי החברות)', r.filter((q) => q.group !== 'company').length === 45, String(r.filter((q) => q.group !== 'company').length));
   }
   if (PART === 'deal') {
