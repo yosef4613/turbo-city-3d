@@ -682,7 +682,7 @@ function matchStart(M, s, st, E, k = 0) {
     cine(true); st.cined = true;
     const cv = paintCanvas(1024, 724, null);
     if (cv) {
-      cv.canvas.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,900px);z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
+      cv.canvas.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);width:min(78vw,900px,104vh);z-index:30;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.55);pointer-events:none';
       cv.canvas.className = 'tc-m11-map';
       document.body.appendChild(cv.canvas);
       st.overlay = cv;
