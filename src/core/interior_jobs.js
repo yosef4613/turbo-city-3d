@@ -12,7 +12,6 @@ export const JOBS = {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
     return buildNpcGeometry(look, lods);
   },
-  // בעלייה (core/prebuild.js): הראש של יוסף, והנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
-  'player.head': async (args) => (await import('../systems/player/head_job.js')).packHead(args),
+  // בעלייה (core/prebuild.js): הנתונים של צי שדה התעופה (שדה הצבע של העטיפות והרשתות)
   'airport.fleet': async () => (await import('../systems/traffic/airport/fleet_job.js')).buildFleetData(),
 };

@@ -304,14 +304,10 @@ function chainW(list, blend) {
 }
 
 // ---------- הדמות ----------
-const DEF = { sleeves: 'long', kippah: false, beard: 'short' };
-const colorsOf = (opts) => Object.fromEntries(Object.entries({ ...LOOK, ...(opts.colors || {}) }).map(([k, v]) => [k, lin(v)]));
-// הפרמטרים של הראש בברירת המחדל — להכנה המוקדמת שלו ב-Worker (head_job.js); התוצאה חוזרת ב-buildCharacter({ head })
-export const headArgs = () => ({ C: colorsOf({}), o: { beard: DEF.beard } });
 export function buildCharacter(opts = {}) {
   // beard: 'short' (זקן קצר מטופח — ברירת המחדל) | 'stubble' (זיפים) | 'none'
-  const o = { ...DEF, ...opts };
-  const C = colorsOf(opts);
+  const o = { sleeves: 'long', kippah: false, beard: 'short', ...opts };
+  const C = Object.fromEntries(Object.entries({ ...LOOK, ...(opts.colors || {}) }).map(([k, v]) => [k, lin(v)]));
   const bld = new Builder();
 
   // ===== פלג גוף עליון: אגן (מכנסיים) · חגורה · חולצה · כתפיים =====
@@ -483,7 +479,7 @@ export function buildCharacter(opts = {}) {
 
   // ===== ראש (head.js): משטח חלק אחד + מפת Canvas, עיניים, עפעפיים, אוזניים =====
   const headW = () => [[B.head, 1]];
-  const head = opts.head || buildHead(C, { beard: o.beard });
+  const head = buildHead(C, { beard: o.beard });
   const MATS = { cloth: MAT_CLOTH, skin: MAT_SKIN, gloss: MAT_GLOSS };
   for (const part of head.parts) bld.add({ ...part, mat: MATS[part.mat], w: headW });
   if (o.kippah) {

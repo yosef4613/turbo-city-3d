@@ -22,7 +22,6 @@ import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
 import { startPrebuild } from './prebuild.js';
-import { headArgs } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -78,11 +77,17 @@ const BOOT_CODE = [
   () => import('../systems/traffic/airport/index.js'), () => import('../systems/player/npc/index.js'),
   () => import('../systems/growth/index.js'), () => import('../systems/peds/sim.js'),
 ];
-const BOOT_FILES = ['world/world.json', 'world/world_1.json', 'world/world_2.json', 'traffic/config.json'];
+const BOOT_FILES = [
+  'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/model.json', 'home/home.json', 'home/house8.json',
+  'traffic/config.json', 'economy/econ.json', 'police/config.json', 'radio/stations.json', 'radio/mordechai.json', 'radio/shows.json',
+  'story/chapters.json', 'story/characters.json', 'story/side.json', 'story/missions_growth.json', 'story/crew_chatter.json', 'story/npc_looks.json',
+  ...[1, 2, 3, 4, 5, 6].map((i) => `story/missions_ch${i}.json`), 'voices/index.json',
+  'activities/races.json', 'activities/stunts.json', 'activities/journal.json', 'activities/places.json', 'jobs/delivery.json', 'jobs/gigs.json',
+];
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'player.head': headArgs(), 'airport.fleet': null });
+  startPrebuild({ 'airport.fleet': null });
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
   const storage = createStorage({ memoryOnly: TEST });

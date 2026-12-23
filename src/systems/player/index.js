@@ -7,8 +7,6 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
 import { buildCharacter, DIM } from './character.js';
-import { unpackHead } from './head_job.js';
-import { takePrebuilt } from '../../core/prebuild.js';
 import { createSolver, newPose, blendInto, copyPose, idlePose, gaitPose, airPose, applyLanding, sitPose, SEAT, GAIT } from './animator.js';
 import { actionPose, HOLD } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
@@ -575,7 +573,7 @@ export default function createPlayer() {
     needs: ['vehicles'],
     async init(c) {
       ctx = c;
-      char = buildCharacter({ head: unpackHead(await takePrebuilt('player.head')) });
+      char = buildCharacter();
       solver = createSolver(char);
       charGroup.add(char.mesh);
       ctx.api('render').add(root);

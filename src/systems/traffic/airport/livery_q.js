@@ -405,10 +405,8 @@ export function paintRow(ctx, id, x, y, W, H, fusW, tailW, marksOnly = false, pi
   if (r.kind !== 'air') throw new Error('liveries: הצי צריך עטיפה של חברה ' + id);
   const q = r.q, has = isLoaded(id), span = ROW_V1 - ROW_V0;
   if (!marksOnly) {
-    const fc = create(fusW, H), fg = fc.getContext('2d'), img = fg.createImageData(fusW, H);
-    img.data.set(pixels && pixels.length === img.data.length ? pixels : rowPixels(id, fusW, H));
-    fg.putImageData(img, 0, 0);
-    ctx.drawImage(fc, x, y);
+    // ישר לאטלס (הפיקסלים אטומים; x,y — בפיקסלים של הקנבס, בלי טרנספורמציה)
+    ctx.putImageData(new ImageData(pixels && pixels.length === fusW * H * 4 ? pixels : rowPixels(id, fusW, H), fusW, H), x, y);
   }
   if (has) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, fusW, H); ctx.clip();
