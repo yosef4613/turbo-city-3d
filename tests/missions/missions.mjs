@@ -518,7 +518,7 @@ if (needBrowser) {
       const { page, errors } = await open('?test=missions', { width: 480, height: 270 });
       const cases = [
         { id: 'm01', from: 1, char: 'zeev', at: null },
-        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo' },
+        { id: 'm02', from: 0, char: 'zeev', at: 'garage_turbo', dz: -6 }, // מהרחוב — 6 מ' פנימה זה כבר בתוך הקיר
         { id: 'm06', from: 2, char: 'shuki', at: { x: 960, z: 2227 } }, // השיחה עם שוקי — m06.s3
         { id: 'm07', from: 1, char: 'menashe', at: 'old_town_market' }, // מנשה (יש לו מראה) פותח את השיחה
       ];
@@ -529,7 +529,7 @@ if (needBrowser) {
         for (const c of cases) {
           const r = { id: c.id };
           const at = typeof c.at === 'string' ? W.poi(c.at) : c.at;
-          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + 6, 0); T.step(30); }
+          if (at) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(at.x + 6, at.z + (c.dz || 6), 0); T.step(30); }
           const calls0 = T.api('render').info ? (T.api('render').info().calls || 0) : 0;
           M.start(c.id, { force: true, from: c.from });
           let seen = false, talking = false, faces = null, steps = 0, inList = 0, dist = 0;
