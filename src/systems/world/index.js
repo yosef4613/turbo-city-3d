@@ -117,7 +117,7 @@ export default function create() {
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q);
+    if (veg) veg.refresh(camPos, sync, q, cam);
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
@@ -338,7 +338,8 @@ export default function create() {
       treesNear: veg ? veg.stats.near : 0,
       treesMid: veg ? veg.stats.mid : 0,
       treesFar: veg ? veg.stats.far : 0,
-      shrubs: veg ? veg.stats.shrubs + veg.stats.reeds : 0,
+      shrubs: veg ? veg.stats.shrubs : 0,
+      decor: veg ? veg.stats.decor : 0,
       grass: veg ? veg.stats.grass : 0,
       water: waterMode,
     }),
