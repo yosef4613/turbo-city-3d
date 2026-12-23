@@ -630,7 +630,7 @@
    },
    "steps": [
     "take",
-    "choice"
+    "end"
    ]
   },
   {
