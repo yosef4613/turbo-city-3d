@@ -4,11 +4,11 @@
 import { start } from './lib.mjs';
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log((c ? '✓ ' : '✗ ') + n + (i !== '' ? ' — ' + i : '')); };
 const g = await start({ query: 'seed=5', view: [1280, 585] }); let { ev } = g; const P = () => g.page;
-const key = async (k, n = 1) => { for (let i = 0; i < n; i++) await P().keyboard.press(k); await g.step(1); };
+const key = async (k, n = 1) => { for (let i = 0; i < n; i++) await P().keyboard.press(k); }; // התפריטים — DOM, בלי צעדי משחק (ציור בתוכנה איטי)
 await g.step(20);
 const S = () => ev(() => { const s = window.__TC3D.settings; const o = {}; for (const k of ['volumeMaster', 'volumeMusic', 'volumeSfx', 'volumeVoice', 'crewChatter', 'quality', 'showFps', 'minimapZoom', 'mouseSensitivity', 'invertY', 'speedUnit', 'interiorCam', 'tutorialTips', 'radioStation']) o[k] = s.get(k); return o; });
 const s0 = await S();
-await key('Escape'); await key('ArrowDown', 2); await key('Enter');
+await key('Escape'); await g.step(2); await key('ArrowDown', 2); await key('Enter');
 // כל שורה: לנווט אליה (מיקוד בחצים) ולשנות בחץ / Enter
 for (const tab of ['sound', 'gfx', 'ctl']) {
   for (let i = 0; i < 6 && !(await ev((t) => document.querySelector(`.set-nav [data-tab="${t}"]`).classList.contains('focus'), tab)); i++) await key(tab === 'sound' ? 'ArrowUp' : 'ArrowDown');
@@ -17,7 +17,6 @@ for (const tab of ['sound', 'gfx', 'ctl']) {
   for (let i = 0; i < 8; i++) await key('ArrowUp');
   const n = await ev(() => document.querySelectorAll('.set-body .row[data-nav]').length);
   for (let i = 0; i < n; i++) { const lab = await ev(() => { const r = document.querySelector('.set-body .row.focus'); return r && [r.querySelector('.lab').firstChild.textContent, !!r._adj]; }); if (lab) await key(lab[1] ? 'ArrowLeft' : 'Enter'); if (lab && lab[0] === 'איכות') await key('ArrowLeft', 2); await key('ArrowDown'); }
-  if (tab === 'gfx') await g.shot('set_gfx_kb');
   // חזרה ללשוניות: דרך Backspace? אין — חץ ימינה על שורה משנה ערך; Tab-nav: סוגרים ופותחים
   await key('Backspace'); await key('ArrowDown', 2); await key('Enter');
 }

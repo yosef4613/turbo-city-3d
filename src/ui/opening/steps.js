@@ -266,7 +266,6 @@ export function createSteps(U, tutorial) {
     if (api('core', 'mode') !== 'play') return false;
     const o = openNow();
     if (o === 'menu' || o === 'help') return false;
-    if (U.help && U.help.cardVisible) return false; // כרטיס המשימה (J) באותו מקום — אחד בכל פעם
     const hud = U.rootEl && U.rootEl.dataset ? U.rootEl.dataset.hud : '';
     return !(hud === 'off' || hud === 'cine');
   }
@@ -277,9 +276,10 @@ export function createSteps(U, tutorial) {
     // המפה הגדולה (ובחלק מהמצבים הטלפון) עוצרת את המשחק — את הפתיחה רושמים גם כשהכרטיס מוסתר
     const o = openNow();
     if ((step.id === 'map' && o === 'map') || (step.id === 'phone' && o === 'phone')) S.cx.saw = true;
-    S.visible = visibleNow();
+    const live = visibleNow();
+    S.visible = live && !(U.help && U.help.cardVisible); // כרטיס המשימה (J, או משימה שהתחילה) באותו מקום — אחד בכל פעם; הצעדים ממשיכים להיבדק
     if (S.card) S.card.classList.toggle('on', S.visible);
-    if (!S.visible) return; // בהשהיה / בסרט / בתפריט — לא מתקדמים
+    if (!live) return; // בהשהיה / בסרט / בתפריט — לא מתקדמים
     let done = false;
     try { done = !(step.wait && step.wait(S.cx)) && !!step.ok(S.cx); } catch { done = false; }
     let text = '';
