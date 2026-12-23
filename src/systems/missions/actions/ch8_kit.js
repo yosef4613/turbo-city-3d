@@ -10,7 +10,7 @@ import { addFx, removeFx, LOOKS } from '../jobs/fx.js';
 import { computeLayout } from '../../home/house8/layout.js';
 import { gen } from '../../home/house8/plan8.js';
 import { HOME_UNIFORMS } from '../../home/material.js';
-import cfg from '../../../../data/home/house8.json';
+import cfg from '../../../../data/home/house8.json' with { type: 'json' }; // with — כדי שגם הבדיקות ב-Node יוכלו לטעון
 
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, k) => a + (b - a) * k;
