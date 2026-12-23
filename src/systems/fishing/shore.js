@@ -27,7 +27,10 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   const hud = createHud(ctx.el.hud, { kgText });
   const group = new THREE.Group(); group.name = 'fishing-shore'; group.visible = false;
   const fx = F3.createFx(), line = F3.line(), net = F3.landingNet(true), cooler = F3.cooler();
-  group.add(fx.group, line.mesh, cooler.group);
+  // בלילה: מקל אור צהוב על המצוף (כמו המצוף הזוהר במשחק הקודם), ובמאבק — על החוט ליד הדג
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe34d, transparent: true, opacity: 0.95, depthWrite: false })), halo = new THREE.Mesh(glow.geometry, new THREE.MeshBasicMaterial({ color: 0xffd83a, transparent: true, opacity: 0.2, depthWrite: false }));
+  halo.scale.setScalar(2.6); glow.add(halo); glow.visible = false; glow.name = 'float-glow';
+  group.add(fx.group, line.mesh, cooler.group, glow);
   let R3 = ctx.api('render'), added = false;
   const R = createRig();
   let on = false, S = null, rod = null, rodId = null, tackle = null, tackleKind = null, fish = null, shade = null, root = null;
@@ -65,7 +68,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
   function dropFish() { if (shade) { shade.dispose(); shade = null; } if (fish) { fish.dispose(); fish = null; } }
 
   // צביעת הדגים ברקע והשיידרים מראש — כשמתקרבים לעמדה, לפני שרואים אותם
-  const warm = () => { ensureScene(); return F3.setup(ctx); };
+  const warm = () => { ensureScene(); return F3.setup(ctx).then(() => (R3.prepare ? R3.prepare(glow) : 0)); };
 
   // ---------- התחלה וסיום ----------
   function start(spot, { gift = false } = {}) {
@@ -82,6 +85,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     call('player', 'setControlEnabled', false);
     call('player', 'guide', spot.free ? { heading: S.base } : { x: spot.x, z: spot.z, heading: S.base });
     call('player', 'setAction', 'custom', { pose: (q, e, t) => fishingPose(R, q, e, t) });
+    S.night = !!call('render', 'isNight');
     Object.assign(R, { elev: 0.55, yaw: 0, gx: 0.12, gy: 1.02, gz: -0.34, show: 0, netK: 0, netP: 0, back: 0, lean: 0, reelK: 0 });
     root.add(net.group);
     cooler.open(0); cooler.setFish(api.creel()); S.cool = coolerSpot();
@@ -307,8 +311,9 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
       const far = S.phase === 'aim' ? S.edge + 5 : S.phase === 'cast' ? lerp(S.edge + 5, S.to, ease((S.t - 0.2) / S.fly)) : S.far, near = S.phase === 'land' ? 1 : 0, play = S.phase === 'wait' || S.phase === 'bite' || S.phase === 'fight', f = Math.max(S.edge + 1.4, far);
       const bk = play ? 2.35 : 3.1 - near * 0.6, rt = play ? 1.3 : 0.95 + near * 0.3; // בהמתנה ובמאבק המים במרכז, ויוסף בצד שמאל
       ex = S.x - s * bk + rx * rt; ez = S.z - c * bk + rz * rt; ey = S.y + (play ? 2.45 : 2.6);
-      const w = play ? lerp(0.95, 0.62, clamp((f - 10) / 24, 0, 1)) : clamp(0.7 + f * 0.012, 0, 0.9); lx = S.x + s * f * w + rx * 0.1; lz = S.z + c * f * w + rz * 0.1; ly = play ? S.level - 0.35 : lerp(S.y + 0.9, S.level, clamp(f / 12, 0.2, 0.85));
-      fov = (S.phase === 'aim' ? 52 : S.phase === 'cast' ? 48 : 42) - clamp((f - 8) * 0.6, 0, 13);
+      const w = play ? 0.96 : clamp(0.7 + f * 0.012, 0, 0.9); lx = S.x + s * f * w + rx * 0.1; lz = S.z + c * f * w + rz * 0.1; ly = play ? S.level - clamp(3.4 / f, 0.1, 0.4) : lerp(S.y + 0.9, S.level, clamp(f / 12, 0.2, 0.85));
+      // רחוק — מתקרבים: סביב המצוף רואים תמיד כ-7 מ' של מים
+      fov = S.phase === 'aim' ? 52 : S.phase === 'cast' ? 48 : S.phase === 'land' ? 42 : clamp(114.6 * Math.atan(3.5 / (f + 1.5)), 19, 42);
     }
     const G = S.cam || (S.cam = { ex, ey, ez, lx, ly, lz, fov }), k = S.phase === 'show' ? 5 : 3.4;
     G.ex = damp(G.ex, ex, k, dt); G.ey = damp(G.ey, ey, k, dt); G.ez = damp(G.ez, ez, k, dt); G.lx = damp(G.lx, lx, k, dt); G.ly = damp(G.ly, ly, k, dt); G.lz = damp(G.lz, lz, k, dt); G.fov = damp(G.fov, fov, 3, dt);
@@ -376,7 +381,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     net.group.visible = R.netK > 0.3 && S.phase === 'land';
     if (net.group.visible) { const q = R.netP; net.group.position.set(0.2, 1.02 - 0.3 * q, -0.42 - 0.08 * q); net.group.rotation.set(-0.12 - 0.95 * q, 0, 0); net.group.updateMatrixWorld(true); }
     if (S.phase === 'wait' || S.phase === 'bite' || S.phase === 'fight') S.hy = waterY(S.hx, S.hz); // הים זז בזמן הציור
-    tackleAt(dt); fishAt(dt);
+    glow.visible = false; tackleAt(dt); fishAt(dt);
   }
   const cam = () => call('render', 'camera');
   const lineTo = (x, y, z, slack, floor = -1e9) => line.path(rod, LX.set(x, y, z), slack, floor);
@@ -396,9 +401,9 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     } else if (ph === 'wait' || ph === 'bite') {
       g.position.set(S.hx, S.hy - (fl ? 0 : 0.03), S.hz);
       if (fl) { tackle.bob(S.T, ph === 'bite' ? 0.85 + 0.15 * Math.sin(S.T * 13) : 0.6 * Math.sin(Math.min(1, S.dip) * Math.PI), S.reeling ? 1.5 : 0.4); } else tackle.spin(S.T, S.reeling ? 1 : 0.1);
-      lineTo(S.hx, S.hy + 0.02, S.hz, ph === 'bite' ? 0.03 : S.reeling ? 0.06 : 0.32, S.hy + 0.01);
+      lineTo(S.hx, S.hy + 0.02, S.hz, ph === 'bite' ? 0.03 : S.reeling ? 0.06 : clamp(3 / S.far, 0.07, 0.32), S.hy + 0.01);
     }
-    if (g.visible && cam()) tackle.view(cam());
+    if (g.visible && cam()) { const k = tackle.view(cam()); if (fl && ph !== 'aim') shine(g.position.x, g.position.y + 0.12 * k - (ph === 'bite' ? 0.1 * k : 0), g.position.z); }
   }
   function fishAt() {
     const ph = S.phase; if (!fish) return;
@@ -414,7 +419,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
       zoom = wz; sp = 0.8 + f.run; fish.swim(S.T, sp, clamp(f.side, -1, 1) * 0.7);
       const yaw = toMe + f.side * 0.9 + Math.sin(S.T * 3) * 0.12; head = -yaw;
       putFish(o, S.hx, S.hy + (up ? up * (0.5 + L * 0.5) : (fish.girth.up * 0.15 + 0.02 * Math.sin(S.T * 6) + 0.05 * (1 - f.stam)) * zoom - deep), S.hz, yaw, up ? 0.9 * Math.cos(j * Math.PI) : 0.1, 0.35 * f.side + Math.sin(S.T * 7) * 0.15);
-      vis = true; near = up ? 0.3 : 0.9; mouth(o, zoom); lineTo(V2.x, Math.max(V2.y, S.hy), V2.z, 0.12 * Math.max(0, 0.5 - f.T), S.hy);
+      vis = true; near = up ? 0.3 : 0.9; mouth(o, zoom); shine(V2.x + (tip.x - V2.x) * 0.06, Math.max(V2.y, S.hy) + (tip.y - V2.y) * 0.06, V2.z + (tip.z - V2.z) * 0.06); lineTo(V2.x, Math.max(V2.y, S.hy), V2.z, 0.12 * Math.max(0, 0.5 - f.T), S.hy);
     } else if (ph === 'land') { // אל הרשת, ואיתה למעלה
       const u = ease((S.t - 0.15) / 0.5); V.copy(net.centre); net.group.localToWorld(V); if (S.landX === null) { S.landX = S.hx; S.landY = S.hy - 0.05; S.landZ = S.hz; }
       fish.flop(S.T, 0.5 + 0.5 * u); putFish(o, lerp(S.landX, V.x, u), lerp(S.landY, V.y, u), lerp(S.landZ, V.z, u), toMe + u * 0.9, 0.1 + 0.25 * u, 0); vis = true;
@@ -440,6 +445,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     o.visible = vis; o.scale.setScalar(zoom);
     if (near > 0.01) shade.set(sx, sz, head, near, S.T, sp); else shade.hide();
   }
+  function shine(x, y, z) { if (!S.night) return; const c = cam(), d = c ? Math.hypot(c.position.x - x, c.position.z - z) : 8; glow.visible = true; glow.position.set(x, y, z); glow.scale.setScalar(0.022 * clamp(d / 5, 1, 4)); }
   // הפה של הדג, בעולם → V2
   const mouth = (o, k) => V2.copy(fish.mouth).multiplyScalar(k).applyEuler(o.rotation).add(o.position);
 
@@ -449,6 +455,6 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     hud, ready, scene: group, start, stop, update, frame, active: () => on,
     state: () => ({ phase: S ? S.phase : 'idle', spot: S ? S.spot.id : null, rod: S ? S.rod : null, bait: S ? S.bait : null, dist: S ? Math.max(0, S.far - S.edge) : 0, fishIn: S && S.phase === 'wait' && S.c ? 1 - (S.wait - S.w) / 2.4 : 0, fight: S && S.fight ? { T: S.fight.T, dist: S.fight.dist, from: S.dist0, side: S.fight.side, stam: S.fight.stam, big: S.fight.big, jump: S.jumpT } : null }),
     snapshot: () => ({ phase: S.phase, t: +S.t.toFixed(2), charge: +S.charge.toFixed(2), bait: S.bait, fish: S.c ? S.c.id : null, text: hud.text() }),
-    dispose() { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); group.removeFromParent(); F3.teardown(); },
+    dispose() { stop(true); hud.dispose(); dropFish(); if (tackle) tackle.dispose(); fx.dispose(); line.dispose(); net.dispose(); cooler.dispose(); glow.geometry.dispose(); glow.material.dispose(); halo.material.dispose(); group.removeFromParent(); F3.teardown(); },
   };
 }
