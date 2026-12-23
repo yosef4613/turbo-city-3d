@@ -28,6 +28,7 @@ export function createFlight(env) {
   const o = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
 
   function place(v, pose) {
+    const k = v.controls; k.throttle = k.brake = k.steer = k.boost = k.handbrake = 0;
     v.A.padId = null; v.A.revOk = true; v.A.hurtT = 0;
     const A = v.A, h = Number(pose.heading) || 0;
     const y = Number.isFinite(pose.y) ? pose.y : null;
@@ -106,6 +107,8 @@ export function createFlight(env) {
         lt = damp(lt, 0, 2.6, dt);
         // הסיבוב לוקח איתו את המהירות (פונים כמו רכב, לא מחליקים הצידה)
         let up = u * (u > 0 ? info.climb : info.sink);
+        // כמעט על הקרקע ובלי מקשים — מתיישבים (לא מרחפים בגובה כמה ס"מ, שאי אפשר לצאת ממנו)
+        if (u === 0 && f === 0 && A.agl < 0.7 && !A.water) up = -0.7;
         // רכות: קצב הירידה קטן ככל שמתקרבים לקרקע
         if (up < 0) up = Math.max(up, -(0.75 + Math.max(0, A.agl) * 0.5));
         // קרקע עולה לפנים — מטפסים לבד

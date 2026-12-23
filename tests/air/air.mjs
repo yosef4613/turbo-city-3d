@@ -120,7 +120,8 @@ if (on('crash')) {
   await g.ev(() => { window.h = A.spawn('heli_light', { x: 1900, z: 1470, heading: Math.PI / 2, alt: 40 }); P.enter(h); T.stepOnly(5); });
   let s = await g.hold(['up'], 15); ok('מצב קל: המסוק נעצר לפני בניין', s.damage === 0 && s.kmh < 8, `${s.kmh} קמ"ש, אזהרה ${s.warn}`); const x0 = s.x, z0 = s.z;
   s = await g.hold(['up', 'climb'], 22); ok('עולים מעל הבניין וממשיכים', Math.hypot(s.x - x0, s.z - z0) > 40, `גובה ${s.y}`);
-  await g.ev(() => { const p = A.spawn('plane_light', { x: 1500, z: 1470, heading: Math.PI / 2, alt: 60 }); V.teleport(h, { x: 2560, z: 3700, heading: 0 }); T.stepOnly(5); P.exit(); T.stepOnly(5); window.p = p; });
+  await g.set([]); // W עוד לחוץ = המסוק ממריא שוב, ואי אפשר לצאת ממנו
+  await g.ev(() => { const p = A.spawn('plane_light', { x: 1500, z: 1470, heading: Math.PI / 2, alt: 60 }); V.teleport(h, { x: 2560, z: 3700, heading: 0 }); T.stepOnly(5); window.left = P.exit(); T.stepOnly(5); window.p = p; });
   await g.ev(() => { V.teleport(p, { x: 1500, z: 1470, heading: Math.PI / 2, alt: 60 }); P.enter(p); });
   await g.set(['up']); s = await g.ev(() => { let far = 0, x = 1500, z = 1470, s; for (let i = 0; i < 30; i++) { T.engine.loop.step(60, false); s = A.state(p); far += Math.hypot(s.x - x, s.z - z); x = s.x; z = s.z; } return { ...s, far }; }); const far = s.far; ok('מצב קל: מטוס דרך מרכז העסקים ממשיך לטוס', !s.destroyed && far > 1200, `${Math.round(far)} מ', נזק ${s.damage}`);
   // מצב אמיתי: התרסקות — נזק מלא, ואז חזרה למנחת
