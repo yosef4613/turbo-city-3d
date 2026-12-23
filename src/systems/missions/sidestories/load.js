@@ -15,10 +15,12 @@ export function normalizeSide(file) {
     for (const [k, v] of Object.entries(o)) out[k] = k === 'if' ? scopeCond(v, pre, id) : walk(v);
     if (out.do === 'set_flag' && out.flag && !String(out.flag).startsWith('@g:')) out.flag = String(out.flag).startsWith(pre) ? out.flag : pre + out.flag;
     else if (out.do === 'set_flag') out.flag = String(out.flag).slice(3);
+    // שם הדובר על המסך (הכתובית והטלפון קוראים אותו מהשורה)
+    if (typeof out.text === 'string' && !out.name && file.cast && file.cast[out.char]) out.name = file.cast[out.char].short || file.cast[out.char].name;
     if (out.type === 'choice') out.flag = pre + (out.flag || 'choice');
     return out;
   };
-  const def = walk({ ...file, steps });
+  const def = { ...walk({ ...file, steps }), cast: file.cast };
   const at = (x) => steps.findIndex((s) => s.id === pre + x);
   const world = (def.world || []).map((w, i) => {
     const r = Array.isArray(w.steps) ? [at(w.steps[0]), at(w.steps[1] ?? w.steps[0])] : null;

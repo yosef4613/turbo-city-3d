@@ -156,6 +156,7 @@ function answer(M, s, st, E, id) {
   const q = st.ask; if (!q) return false;
   const o = q.o.find((x) => x.id === id); if (!o) return false;
   st.ask = null;
+  { const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
   flag(M, E, q.c.flag || 'choice', o.id);
   E.emit('side:choice', { id: M.id, step: s.id, choice: o.id });
   const i = st.busy;
@@ -173,7 +174,7 @@ function finish(M, s, st, E, i) {
 
 const place = (s) => s.name || 'המבנה';
 const doorPt = (E, s) => { const RM = roomsOf(E, s.room), d = RM && RM.door(s.room, s.door); return d ? { x: d.x, z: d.z, label: place(s) } : null; };
-const mustExit = (M, s) => { if (s.exit != null) return s.exit; for (let k = M.index + 1; k < M.def.steps.length; k++) { const n = M.def.steps[k]; if (condOk(n.if)) return !(n.type === 'room' && n.room === s.room); } return false; };
+const mustExit = (M, s) => { if (s.exit != null) return s.exit; for (let k = M.index + 1; k < M.def.steps.length; k++) { const n = M.def.steps[k]; if (condOk(n.if)) return !(n.type === 'room' && n.room === s.room); } return true; };
 
 export const HANDLERS = {
   room: {
