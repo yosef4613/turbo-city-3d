@@ -5,6 +5,7 @@
 //   { on: 'hit'|'fast'|'jump', lines: [...] }                                 — תגובה למה שהשחקן עשה, פעם אחת
 //   { sec: 24, phase: 'run', lines: [...] }                                   — לפי זמן ולא לפי דרך (הקפה במסלול, המתנה)
 //   { fork: { a: מקום, b: מקום, … } }                                        — שתי דרכים: השחקן בוחר בהגה, והצוות מגיב
+//   ease: 0.35 על השלב                                                       — פחות תנועה מתחילת השלב (מרדף בסמטאות, m13)
 // אותו קטע בסדר הרשימה. אין דיבור 26 שנ' (gap) — הקטע הבא נאמר גם אם עוד לא הגיעו ל-at. שורות שלא נכנסות בזמן שנשאר — מוותרים.
 import { SHOWS } from './ch1_road_shows.js';
 import { runLengths, pointAlong, progressOn } from '../roadnet.js';
@@ -137,7 +138,7 @@ function timed(R, M, E, a, dt, talking) {
 
 export const HOOKS = {
   '*': {
-    enter(M, s, st) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; },
+    enter(M, s, st) { const d = DATA.steps[s.id]; if (d) st.road = { spec: d, beats: d.beats.map((b) => ({ b, done: false })), quiet: 12, t: 0, slow: 0, left: 0, d0: 0, s: 0 }; if (d && d.ease) { st.road.eased = true; try { E.api('traffic').ease(d.ease); } catch { /* */ } } },
     tick(M, s, st, E, dt) {
       const R = st.road;
       if (TAIL.size) { stepped = true; tailTick(dt); }
