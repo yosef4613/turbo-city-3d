@@ -10,7 +10,7 @@
    "name": "נגד השעון",
    "giver": "rivi",
    "summary": "מביאים את השטר מהארכיון לעירייה לפני שראש העיר חותם על מכירת האי — והרכבים של גדעון חוסמים את הדרך.",
-   "start": {"after": ["m25"], "delay": 30, "time": "noon", "at": "archive"},
+   "start": {"after": ["m25"], "delay": 30, "time": "noon", "at": "archive", "clock": 0.3},
    "intro": {
     "kind": "radio",
     "lines": [
@@ -139,7 +139,7 @@
    "name": "מכונית המירוץ",
    "giver": "shabtai",
    "summary": "שבתאי ויוני בונים מכונית מירוץ מחלקים שנאספים בכל העיר, ושוקי מלמד את הקיצורים במסלול.",
-   "start": {"after": ["m26"], "delay": 30, "time": "morning"},
+   "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4},
    "intro": {
     "kind": "call",
     "lines": [
@@ -374,7 +374,7 @@
    "name": "המגדלור",
    "giver": "shabtai",
    "summary": "שבתאי מתקן את המנגנון של המגדלור. יוסף מביא באמצע הלילה את החלק האחרון — גלגל השיניים הראשי.",
-   "start": {"after": ["m27"], "delay": 20, "time": "night"},
+   "start": {"after": ["m27"], "delay": 20, "time": "night", "clock": 0.15},
    "roadblock": {"x": 760, "z": 2045, "heading": 1.5708, "count": 2, "gap": 12, "car": "works_truck"},
    "intro": {
     "kind": "call",
@@ -449,7 +449,7 @@
    "name": "ערב הפתיחה",
    "giver": "mordechai",
    "summary": "ערב הפתיחה של הפסטיבל: מרדכי משדר מהכיכר, המקהלה שרה, וזיקוקים מעל המפרץ.",
-   "start": {"after": ["m28"], "delay": 30, "time": "evening"},
+   "start": {"after": ["m28"], "delay": 30, "time": "evening", "clock": 0.2},
    "intro": {
     "kind": "call",
     "lines": [
@@ -532,7 +532,7 @@
    "name": "המירוץ הגדול",
    "giver": "shuki",
    "summary": "המירוץ הגדול על הגשר המואר, מול גדעון — מהכיכר ועד המגדלור. ניצחון, והמגדלור נדלק שוב מעל העיר.",
-   "start": {"after": ["m29"], "delay": 30, "time": "night", "nextDay": true, "at": "city_square"},
+   "start": {"after": ["m29"], "delay": 30, "time": "night", "nextDay": true, "at": "city_square", "clock": 0.15},
    "steps": [
     {
      "id": "m30.s1",
