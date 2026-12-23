@@ -5,7 +5,8 @@
 //     "הבית שלי" במפה, ב-GPS ובטלפון (POI ‏player_home).
 // בית השכן:
 // מבחוץ: רמת פירוט רחוקה (רשת אחת) ומעטפת קרובה עד ~150 מ' (אבן, חלונות שמאירים בלילה, גג, חצרות, חניה).
-// מבפנים: נבנה רק כשנכנסים (F ליד דלת הכניסה, גם מרכב שעצר ליד הבית; E — רק רכב, כמו במשחק הקודם) ומשוחרר ביציאה — חדרים, מדרגות, מטבחים, רהיטים, אור חם.
+// מבפנים (F ליד דלת הכניסה, גם מרכב שעצר ליד הבית; E — רק רכב, כמו במשחק הקודם): חדרים, מדרגות, מטבחים, רהיטים, אור חם. נבנה ב-Worker
+// כשמתקרבים (core/interior_loader.js) או מאחורי מסך המעבר, וביציאה נשאר בזיכרון לכניסה הבאה.
 // בית השכן — בלי שינה ושמירה (רק בבית השחקן). ה-POI ‏neighbor_home; ‏player_home — מבית השחקן.
 import * as THREE from 'three';
 import { buildPlan, LEVEL } from './plan.js';
@@ -19,6 +20,8 @@ import { createInteriorView, segBoxBlock } from '../../shared/interior_cam.js';
 import { EYE } from './walker.js';
 import { WALL_H } from './plan.js';
 import { createHouse8 } from './house8/index.js';
+import { showOverlay } from '../../core/interior_overlay.js';
+import { createInteriorLoader, settled } from '../../core/interior_loader.js';
 
 // בית השכן — ה-POI (במקום player_home של פעם; home.json נשאר כמו שהוא)
 const NEIGHBOR_POI = { id: 'neighbor_home', kind: 'place', name: 'בית השכן', radius: 25 };
@@ -27,14 +30,16 @@ const NEAR_IN = 140, NEAR_OUT = 165; // מעבר בין רמות הפירוט (�
 const DOOR_R = 3.2;                   // ברגל: רדיוס ההנחיה והכניסה ליד הדלת (r9-home: היה 2.4 — קשה לפגוע)
 const CAR_R = 16;                     // ברכב שעצר (≤ 6 קמ"ש) על השביל/בחניה: F נכנס הביתה (היה 2.4 — כמעט בלתי אפשרי)
 const CAR_ENTER_R = 5;                // כמו ENTER_RADIUS של player — רכב צמוד לדלת: ההנחיה מזכירה "E — לרכב"
+const MIN_SHOW = 450;                 // מ"ש: מסך המעבר לא מהבהב
+const OV_BG = 'radial-gradient(ellipse at 50% 40%,#5a4128 0%,#2c1e12 55%,#150d07 100%)';
 const freeCar = (v) => v.driver === 'none' || v.driver === 'ai';
 
 export default function create() {
   let ctx = null, R = null;
   let cfg = null, plan = null, model = null;
-  let group = null, far = null, near = null, nearGlass = null, inner = null, innerGlass = null;
+  let group = null, far = null, near = null, nearGlass = null, innerG = null; // innerG — הפנים, רק כשהשחקן בפנים
   let mat = null, glassMat = null;
-  let ready = false, lod = 'far', inside = false;
+  let ready = false, lod = 'far', inside = false, entering = false, LOAD = null;
   let walker = null, interiorData = null;
   let view = null, sitT = 0, sitAt = null; // r3-interior-cam: המצלמה מאחור + יוסף בפנים · ישיבה על המיטה
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46, seatBack: 0 };
@@ -136,25 +141,62 @@ export default function create() {
   }
 
   // ---------- כניסה ויציאה ----------
-  function enter() {
-    if (!ready || inside) return false;
-    if ((call('police', 'wanted') || 0) > 0) { say('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
-    if (call('player', 'mode') === 'drive') call('player', 'exit');
-    const t0 = performance.now();
-    try {
-      interiorData = buildInterior(plan);
-    } catch (e) {
-      ctx.warn('בניית הפנים נכשלה', e && e.message);
-      return false;
-    }
-    inner = new THREE.Mesh(interiorData.main, mat);
+  // הבנייה: הגאומטריה והאור האפוי ב-Worker, ואז העלאה לכרטיס — רשת בכל צעד
+  function* buildIn(S) {
+    const job = S.job('home.int', { model }, () => buildInterior(plan));
+    if (job.catch) job.catch(() => {});
+    yield S.CLOSE;
+    S.label('גאומטריה (Worker)');
+    const data = yield job;
+    const g = new THREE.Group(); g.name = 'home-inside';
+    const inner = new THREE.Mesh(data.main, mat);
     inner.name = 'home-interior';
     inner.castShadow = false; inner.receiveShadow = true;
-    innerGlass = new THREE.Mesh(interiorData.glass, glassMat);
+    const innerGlass = new THREE.Mesh(data.glass, glassMat);
     innerGlass.name = 'home-interior-glass';
     innerGlass.renderOrder = 2;
     innerGlass.userData.shadow = false;
-    group.add(inner); group.add(innerGlass);
+    g.add(inner, innerGlass);
+    yield 0.7;
+    S.label('כרטיס');
+    if (!S.sync) yield* S.warm(g);
+    return { g, data };
+  }
+  const dropIn = (V) => V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+
+  // בבדיקות דטרמיניסטיות (ctx.sync), וכשהפנים כבר מוכן בזיכרון — נכנסים באותה קריאה (מחזיר true). אחרת — מסך מעבר (Promise)
+  function enter() {
+    if (!ready || inside || entering) return false;
+    if ((call('police', 'wanted') || 0) > 0) { say('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
+    if (call('player', 'mode') === 'drive') call('player', 'exit');
+    const t0 = performance.now();
+    if (!ctx.sync && !LOAD.ready()) return enterSoon(t0);
+    let V = null;
+    try { V = LOAD.ensureNow(); } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
+    if (!V) return false;
+    mount(V, t0);
+    call('ui', 'fade', false, 500);
+    return true;
+  }
+  async function enterSoon(t0) {
+    entering = true; hint('');
+    call('player', 'teleport', doorOut.x, doorOut.z, doorOut.heading);
+    call('player', 'setControlEnabled', false);
+    const ov = showOverlay('בית השכן', 'הבית של יוסף · נכנסים…', 0.1, { engine: ctx.engine, row: ['סלון', 'מטבח', 'חדרי שינה', 'מרתף'], icon: '🏠', bg: OV_BG });
+    let V = null;
+    try { V = await LOAD.ensure({ onProgress: ov.progress }); } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
+    entering = false;
+    if (!V || !group) { if (V) LOAD.release(); ov.close(0); call('player', 'setControlEnabled', true); if (group) say('אי אפשר להיכנס כרגע', 'home'); return false; }
+    mount(V, t0);
+    ov.uncover(); await settled(ctx); // הפריימים הראשונים — עוד מאחורי המסך
+    ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
+    return true;
+  }
+  // החלק שאחרי הבנייה: הפנים לסצנה, ההולך, המצלמה והשליטה
+  function mount(V, t0) {
+    interiorData = V.data;
+    innerG = V.g;
+    group.add(innerG);
     stats.interior = interiorData.tris;
     walker = createWalker(plan, interiorData);
     walker.place(cfg.door.inside[0], cfg.door.inside[1], LEVEL.basement, cfg.door.insideYaw);
@@ -174,11 +216,9 @@ export default function create() {
     const cam = call('render', 'camera');
     if (cam) { savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     HOME_UNIFORMS.uInterior.value = 1;
-    call('ui', 'fade', false, 500);
     ctx.emit('home:entered', { poi: NEIGHBOR_POI.id, house: 'neighbor', ms: Math.round(performance.now() - t0) });
     hint('');
     say('ביקור אצל השכן · F או E ליד הדלת — לצאת · לישון ולשמור — בבית שלך', 'home', 4200);
-    return true;
   }
 
   function exit() {
@@ -186,9 +226,9 @@ export default function create() {
     inside = false;
     if (view) { view.release(); view = null; }
     sitT = 0; sitAt = null;
-    if (inner) { group.remove(inner); inner.geometry.dispose(); inner = null; }
-    if (innerGlass) { group.remove(innerGlass); innerGlass.geometry.dispose(); innerGlass = null; }
+    if (innerG) { group.remove(innerG); innerG = null; }
     interiorData = null; walker = null; stats.interior = 0;
+    LOAD.release(); // נשאר בזיכרון לכניסה הבאה
     nearGlass.visible = true;
     HOME_UNIFORMS.uInterior.value = 0;
     call('render', 'setCameraOverride', null);
@@ -379,6 +419,7 @@ export default function create() {
         R.add(house8.group());
         ctx.on('ui:choice', (e) => { if (house8) house8.onChoice(e); });
       }
+      LOAD = createInteriorLoader(ctx, { id: 'home', build: buildIn, drop: dropIn });
       compileNow();
       ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render' && group) { const r = api('render'); if (r) { r.add(group); if (house8) r.add(house8.group()); } } });
       ready = true;
@@ -388,13 +429,15 @@ export default function create() {
     update(dt) {
       if (!ready) return;
       if (promptT > 0) { promptT -= dt; if (promptT <= 0) prompt = null; }
+      if (entering) return; // מסך המעבר — הפנים עוד נבנה
       const input = ctx.input;
       if (!inside && house8) house8.update(dt, input, false);
-      if (!inside && house8 && (house8.peeking() || house8.isInside())) return;
+      if (!inside && house8 && (house8.peeking() || house8.isInside() || house8.busy())) return;
       if (!inside) {
         const P = api('player');
         const p = P && (P.positionInto ? P.positionInto(_pos) : P.position && P.position());
         if (!p) return;
+        LOAD.approach(Math.hypot(p.x - doorOut.x, p.z - doorOut.z)); // הפנים — ברקע, כשמתקרבים
         // רחוק מהבית: רק המיקום האחרון (במקום), בלי בדיקות קירות ודלת
         if (!nearHome(p.x, p.z)) {
           const m = call('player', 'mode');
@@ -495,6 +538,7 @@ export default function create() {
         if (r) r.remove(group);
         group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
+      if (LOAD) LOAD.drop();
       if (entrance) { entrance.dispose(); entrance = null; }
       if (house8) { const r = api('render'); if (r && house8.group()) r.remove(house8.group()); house8.dispose(); house8 = null; }
       if (mat) mat.dispose();
@@ -510,7 +554,7 @@ export default function create() {
       info: () => (ready && house8 ? { ...house8.info(), inside: inside || house8.isInside() } : null),
       inside: () => inside || !!(house8 && house8.isInside()),
       // הכניסה לבית השחקן (הפנים נבנה עכשיו, ברמת הפנים שנקנתה); לבית השכן — neighbor.enter()
-      enter: () => (house8 && !inside ? house8.enter() : false),
+      enter: () => (house8 && !inside && !entering ? house8.enter() : false),
       exit: () => (inside ? exit() : house8 ? house8.exit() : false),
       // r3-interior-cam: מצב מצלמת הפנים (לבדיקות) — בבית השכן או בבית השחקן
       view: () => (view ? view.debug() : house8 && house8.view ? house8.view() : null),
@@ -569,7 +613,7 @@ export default function create() {
             inside, lod,
           };
         },
-        enter: () => enter(),
+        enter: () => (house8 && (house8.isInside() || house8.busy()) ? false : enter()),
         exit: () => exit(),
         nearDoor: () => nearDoor(),
         stats: () => ({ far: stats.far, near: stats.near, interior: stats.interior, calls: inside ? 4 : lod === 'near' ? 2 : 1 }),

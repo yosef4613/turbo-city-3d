@@ -10,11 +10,15 @@
 כל שלב מוגדר בקובץ `stageN.js`, שמייצא:
 
 ```js
-export async function build(K, opt) {   // opt: { stage, place: 'old'|'branch'|'compound', museum }
+export function* build(K, opt) {   // opt: { stage, place: 'old'|'branch'|'compound', museum }
   // ... בונים עם K ...
   return { title, bounds: [x0, z0, x1, z1], spawn: { x, z, yaw }, actions: [{ id, x, z, r, text, run: ({ toast, call, ctx }) => 'טקסט או null' }] };
 }
 ```
+
+**`yield;` בין חלק לחלק** (חדר, תא, קומה): בזמן הזה המשחק ממשיך לרוץ, ולכן הכניסה לא נתקעת. חלק אחד — עד כ-3 מ"ש במחשב רגיל. פונקציית עזר שיש בה `yield` היא גם `function*`, וקוראים לה ב-`yield* buildHall(K)`; בלי `yield*` היא פשוט לא תרוץ. ב-`stage5.js` שמים `yield` רק אחרי `done()` של הקומה. `async function build` עדיין עובד, אבל רץ בבת אחת.
+
+הפנים נבנה פעם אחת ונשאר בזיכרון גם אחרי היציאה. לכן הנפשות (`K.moving`, `K.screen`) לא מניחות ש-`t` מתחיל מ-0 בכל כניסה. המדריך המלא: `docs/v2/interiors_guide.md`.
 
 הקובץ נטען אוטומטית (`import.meta.glob('./stage[1-9].js')`). שלב שאין לו קובץ מקבל את ההודעה "הפנים של המקום הזה עוד בבנייה".
 

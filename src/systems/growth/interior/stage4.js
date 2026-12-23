@@ -13,8 +13,9 @@ import {
 const BAYS = ['תיקון ושדרוגים', 'שירות', 'קבלת רכב גרור', 'מנוע וגיר', 'אבחון ממוחשב', 'ליטוש וניקיון', 'צמיגים וחישוקים', 'מבחן כוח', 'תא צבע'];
 const bx = (i) => -33.78 + 8.44 * i;                    // מרכז תא i (0..8)
 
+// גנרטור: yield בין חלק לחלק (core/interior_loader.js) — קוראים לו ב-yield* .
 // האולם הראשי (9 פתחים: 8 תאים + תא צבע). hq=true — המטה (שלב 5): אפוקסי כחול־טורבו, פס לד נוסף, מצלמות, דגלים, פתח זכוכית רחב אל המגדל
-export function buildHall(K, hq = false) {
+export function* buildHall(K, hq = false) {
   const HX0 = -38, HX1 = 38, HZ1 = 28, HH = 9.5, CZ = 11.5;
 
   // ===== האולם הראשי: 9 פתחים, רצפה מחולקת (בור שירות בתא 2) =====
@@ -59,16 +60,20 @@ export function buildHall(K, hq = false) {
   K.lamp(-26, HH - 0.22, 22, 0.2, 10, '#f6fbff', 0, 10); K.lamp(8, HH - 0.22, 22, 0.2, 10, '#f6fbff', 0, 10);
   K.part('hall');
 
+  yield;
   // ===== תא 1: תיקון ושדרוגים — מתקן הרמה, רכב מורם, שני מכונאים =====
   { const x = bx(0); K.lift(x, CZ, 0, '#c8312b', 1.6, 26); K.mechanic(x + 1.1, CZ - 1.0, -1.4, '#2d5f8a'); K.mechanic(x - 2.6, CZ + 2.4, 1.6, '#2d5f8a'); toolTrolley(K, x - 2.4, CZ + 0.5, 1.57); hoseReel(K, HX0 + 0.3, 3.4, 6); }
+  yield;
   // ===== תא 2: שירות — רכב מעל הבור, מכונאי בבור =====
   { const x = bx(1); K.car(x, CZ + 0.2, 0, '#f5b700', { hood: true }); const m = K.mechanic(x, CZ - 0.1, 0, '#3f5a78'); m.group.position.y = -1.15; K.box(x + 1.9, 0, CZ - 1.0, 0.6, 0.45, 0.8, C.red, { solid: true }); K.box(x - 2.0, 0.003, CZ + 1.4, 0.9, 0.5, 0.01, '#4b5057'); }
+  yield;
   // ===== תא 3: קבלת רכב גרור — ג'יפ עם נזק קל, דולי, קונוסים, מכונאי עם לוח רישום =====
   { const x = bx(2); K.car(x, CZ + 0.3, 0, '#2f7fd1', { kind: 'pickup' }); K.box(x - 0.9, 0.55, CZ - 2.0, 0.7, 0.4, 0.5, '#161a1e'); K.box(x - 0.9, 0.55, CZ - 2.04, 0.5, 0.05, 0.3, '#3a1010');
     K.box(x, 0.1, CZ + 4.0, 1.8, 0.2, 0.06, '#7d858d', { metal: true }); for (const sx of [-0.8, 0.8]) K.cyl(x + sx, 0, CZ + 4.0, 0.12, 0.12, 0.18, 10, '#2a2d30');
     for (let i = 0; i < 3; i++) K.cyl(x - 2.5 + i * 0.4, 0, CZ + 3.2, 0.16, 0.05, 0.6, 8, '#e06a1a');
     K.person(x + 2.1, CZ + 0.5, 1.6, '#2d5f8a', false); K.box(x + 2.6, 1.0, CZ + 0.5, 0.05, 0.3, 0.4, '#e9e3d6');
     K.floorText(x, 4.6, 1.6, 0.5, K.text('חיבור גרר', { bg: null, fg: '#151516', size: 38 }), Math.PI, 0.016); }
+  yield;
   // ===== תא 4: מנוע וגיר — מנוף מנועים, מנוע תלוי, ריתוך =====
   { const x = bx(3); K.car(x, CZ + 0.3, 0, '#15181c', { hood: true, sport: true });
     // מנוף מנועים: רגליים, תורן, זרוע וקרס; מנוע (גוש + צילינדרים) תלוי וצף
@@ -79,22 +84,26 @@ export function buildHall(K, hq = false) {
     K.box(x - 3.2, 0, CZ + 0.6, 1.6, 0.8, 0.85, '#4a5058', { solid: true }); K.box(x - 3.2, 0.85, CZ + 0.6, 1.7, 0.9, 0.05, '#7d858d', { metal: true }); addSparks(K, x - 3.2, 1.15, CZ + 0.6, 9);
     K.mechanic(x - 3.2, CZ - 0.5, 0, '#2d5f8a'); K.mechanic(x + 2.2, CZ + 0.4, -1.5, '#3f5a78');
     K.box(x + 3.2, 0, CZ + 3.0, 0.9, 0.6, 0.5, '#3a3f44', { solid: true }); K.box(x + 3.2, 0.5, CZ + 3.0, 0.7, 0.4, 0.4, '#8a9096', { metal: true }); }   // תיבת הילוכים על עגלה
+  yield;
   // ===== תא 5: אבחון ממוחשב — עגלה עם מסך, מטען סוללות, מנורת בדיקה =====
   { const x = bx(4); K.car(x, CZ + 0.3, 0, '#aeb4ba', { hood: true });
     K.box(x + 2.8, 0, CZ + 1.4, 0.9, 0.6, 1.0, '#2a3138', { solid: true }); K.sign(x + 2.8, 1.0, CZ + 1.0, 0.8, 0.55, (g, w, h) => { g.fillStyle = '#04141c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#38e0a0'; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 40; k++) { const px = k / 39 * w, py = h * (0.5 + Math.sin(k * 0.7) * 0.25); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); g.fillStyle = '#9fd3ea'; g.direction = 'rtl'; g.textAlign = 'center'; g.font = `700 ${h * 0.14}px Arial`; g.fillText('OBD · אבחון מנוע', w / 2, h * 0.12); }, FACE.door, [0.8, 0.9], 256);
     K.box(x - 3.0, 0, CZ + 2.0, 0.5, 0.35, 0.8, '#d9421e', { solid: true }); K.box(x - 3.0, 0.8, CZ + 2.0, 0.45, 0.3, 0.2, '#2a2d30'); K.box(x - 3.0, 0.85, CZ + 1.85, 0.2, 0.02, 0.1, '#38e06a', { glow: true });
     K.cyl(x - 2.2, 0, CZ - 2.0, 0.22, 0.22, 0.06, 10, '#2a2d30'); K.cyl(x - 2.2, 0.06, CZ - 2.0, 0.025, 0.025, 1.5, 6, '#2a2d30'); K.box(x - 2.2, 1.5, CZ - 2.0, 0.5, 0.1, 0.1, '#fff6df', { glow: true });
     K.mechanic(x + 2.0, CZ + 0.5, -1.5, '#2d5f8a'); }
+  yield;
   // ===== תא 6: ליטוש וניקיון — רכב לבן, מלטש, מנורות ייבוש =====
   { const x = bx(5); K.car(x, CZ + 0.3, 0, '#f1f1ee'); for (const sx of [-2.0, 2.0]) K.box(x + sx, 3.2, CZ + 0.3, 0.1, 4.6, 0.12, '#fff6df', { glow: true });
     const m = K.mechanic(x - 1.5, CZ + 0.6, Math.PI / 2, '#3f5a78'); K.cyl(x + 2.6, 0, CZ + 2.2, 0.3, 0.3, 0.5, 12, '#1f6fb0', { solid: true }); K.cyl(x + 2.6, 0.5, CZ + 2.2, 0.28, 0.28, 0.02, 12, '#e8f6ff');
     for (let k = 0; k < 5; k++) K.box(x - 3.2, 0.9 + (k % 2) * 0.1, CZ + 1.5 + k * 0.18, 0.05, 0.28, 0.5, k % 2 ? C.yel : C.white);
     K.box(x - 3.2, 0, CZ + 2.0, 0.1, 1.2, 1.6, '#7d858d', { metal: true }); }
+  yield;
   // ===== תא 7: צמיגים וחישוקים — רכב על כנים, מכונת פירוק צמיגים ומאזנת =====
   { const x = bx(6); K.car(x, CZ + 0.3, 0, '#9aa4ab', { y: 0.5 }); jackStands(K, x, CZ + 0.3, 4, 2.1, 3.2); for (const [dx, dz] of [[-2.4, -2], [-2.4, -1.4], [2.4, 2.2]]) K.tires(x + dx, CZ + dz, 3);
     K.box(x - 2.6, 0, CZ + 3.4, 0.9, 0.9, 1.0, C.red, { solid: true }); K.cyl(x - 2.6, 1.0, CZ + 3.4, 0.4, 0.4, 0.08, 16, '#9aa4ab', { metal: true }); K.box(x - 2.6, 1.0, CZ + 3.9, 0.1, 0.1, 0.9, '#30343a');
     K.box(x + 2.8, 0, CZ + 3.4, 0.8, 0.7, 1.1, '#2f6fb0', { solid: true }); K.cyl(x + 3.1, 0.9, CZ + 3.4, 0.34, 0.34, 0.06, 14, '#d0d4d8', { metal: true });
     K.mechanic(x - 1.0, CZ + 3.4, Math.PI, '#2d5f8a'); }
+  yield;
   // ===== תא 8: מבחן כוח — דינמומטר עם גלילים מסתובבים, מאוורר, מסך =====
   { const x = bx(7), car = K.car(x, CZ + 0.3, 0, '#c8312b', { sport: true, y: 0.22 });
     K.box(x, 0, CZ + 1.6, 3.2, 3.6, 0.1, '#3a3f44'); K.box(x, 0, CZ - 0.9, 3.2, 3.6, 0.1, '#3a3f44');
@@ -105,6 +114,7 @@ export function buildHall(K, hq = false) {
     K.sign(x + 2.9, 1.1, CZ + 1.5, 1.2, 0.8, (g, w, h) => { g.fillStyle = '#04141c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff6a2a'; g.lineWidth = 4; g.beginPath(); for (let k = 0; k < 50; k++) { const t = k / 49, px = t * w * 0.9 + w * 0.05, py = h * (0.85 - Math.sin(t * 3.0) * 0.55 * (1 - t * 0.2)); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); g.fillStyle = '#fff'; g.direction = 'rtl'; g.textAlign = 'center'; g.font = `800 ${h * 0.13}px Arial`; g.fillText('מבחן כוח · 375 כ"ס', w / 2, h * 0.1); }, FACE.left, [0.9, 1.0], 384);
     K.box(x + 2.9, 0, CZ + 1.5, 0.5, 1.4, 1.1, '#2a3138', { solid: true }); K.mechanic(x + 2.6, CZ + 3.4, Math.PI, '#2d5f8a'); }
 
+  yield;
   // ===== תא 9: תא צבע — תא סגור: קירות לבנים, חלונות זכוכית, תקרת מסננים, ארובה, חדר ערבוב =====
   { const x0 = 29.8, x1 = 37.8, z0 = 2.4, z1 = 21.6, xm = (x0 + x1) / 2;
     K.room(x0, z0, x1, z1, 5.6, { wall: '#f4f6f7', floor: '#c9cdd0', ceil: '#e6f7ee', both: true, outer: '#e6eaec', doors: [{ side: 'front', a: xm - 2.4, b: xm + 2.4, h: 4.2 }, { side: 'left', a: 6, b: 16, h: 3.4 }, { side: 'right', a: 6, b: 16, h: 3.4 }] });
@@ -127,7 +137,9 @@ export function buildHall(K, hq = false) {
     K.box(xm - 2.4, 0, z1 - 1.6, 0.9, 0.7, 0.9, '#7d858d', { solid: true }); K.box(xm + 0.5, 0, z1 - 1.5, 0.9, 0.5, 0.8, '#d9d9d6', { solid: true });
     K.part('paintbooth'); }
 
+  yield;
   // ===== האזור האחורי של האולם (z 22..28): מחסן חלקים, קיר כלים וספסלים, חדר צמיגים =====
+  yield;
   // — מחסן חלקים (x ‎-38..-12): מדפים גבוהים לאורך הקיר האחורי ושורה כפולה, דלפק חלקים עם חלון, מלגזה, משטחים
   {
     for (let i = 0; i < 4; i++) K.shelf(-35 + i * 6.2, HZ1 - 0.4, 6, 0.7, 5.8, 6, 0);
@@ -141,10 +153,12 @@ export function buildHall(K, hq = false) {
     K.person(-24.4, 22.8, Math.PI, '#d9b52c', false);                                                         // נהג המלגזה (גבר בווסט צהוב)
     for (let k = 0; k < 3; k++) { K.box(-34 + k * 1.3, 0, 23.0, 1.1, 1.1, 0.15, '#c9a24a', { solid: true }); K.box(-34 + k * 1.3, 0.15, 23.0, 1.0, 1.0, 0.5 + k * 0.2, ['#c9a24a', '#2f6fb0', '#c8312b'][k]); }
     K.sign(-26, 5.4, HZ1 - 0.06, 7, 0.9, K.text('מחסן חלקים — מדפים A–F', { bg: '#0a141d', frame: '#e0a020' }), FACE.door, [0.6, 0.7], 768); K.part('parts'); }
+  yield;
   // — קיר כלים וספסלי עבודה (x ‎-10..8), מדחסים, מתקן מים
   { K.toolWall(-6, 1.2, HZ1 - 0.06, 6.4, 1.8, FACE.door); K.toolWall(2.4, 1.2, HZ1 - 0.06, 5.6, 1.8, FACE.door); K.bench(-6, HZ1 - 0.6, 4.4, 0); K.bench(2.4, HZ1 - 0.6, 4.0, 0);
     compressor(K, 7.4, 26.8); compressor(K, 9.0, 26.8); K.box(-10.5, 0, 26.6, 0.45, 0.45, 1.0, '#c9d7dc', { solid: true }); K.box(-10.5, 1.0, 26.6, 0.3, 0.3, 0.3, '#2f7fe0', { glow: true });  // מתקן מים
     K.sign(-2, 4.2, HZ1 - 0.06, 6, 0.8, K.text('סדנה — כל כלי במקומו', { bg: '#0a141d', frame: C.turbo }), FACE.door, [0.6, 0.7], 512); }
+  yield;
   // — חדר צמיגים (x 12..28): מתלי צמיגים בקומות, קיר חישוקים מואר, מכונה ומאזנת, מכונת אוויר
   { K.shelf(18, HZ1 - 0.5, 9, 0.8, 4.2, 4, 0, ['#1b1d20']); for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) K.cyl(13.7 + k * 0.95, 0.19 + r * 1.3, HZ1 - 0.5, 0.34, 0.34, 0.5, 12, '#1b1d20');
     for (const sx of [-4.3, 4.3]) K.box(20 + sx, 0, HZ1 - 2.4, 0.1, 0.1, 5.3, '#6d747a', { metal: true });
@@ -165,10 +179,10 @@ export function buildHall(K, hq = false) {
   }
 }
 
-export async function build(K, opt = {}) {
+export function* build(K, opt = {}) {
   const HX0 = -38, HX1 = 38, HZ1 = 28, HH = 9.5;
   K.outside(25, -14, 160);
-  buildHall(K, false);
+  yield* buildHall(K, false);
 
   // ===== מעבר הקישור = משרד מנהל העבודה (x 38..44, z 6..28): חלון זכוכית אל תא הצבע והאולם =====
   K.room(38, 6, 44, HZ1, 4.4, { wall: '#eceae4', floor: '#2b3a52', ceil: '#dcdcd8', doors: [{ side: 'left', a: 22.5, b: 24.1, h: 2.3 }, { side: 'left', a: 6.5, b: 20, h: 3.2 }, { side: 'right', a: 12.5, b: 14.5, h: 2.6 }] });
@@ -182,6 +196,7 @@ export async function build(K, opt = {}) {
   K.sign(43.9, 1.2, 8.8, 0.9, 1.4, K.text('תורים\nתא 1–9', { bg: '#caa56b', fg: '#2a1a0a', fg2: '#4a2f12' }), FACE.left, [0.3, 0.4], 256);
   K.lamp(41, 4.3, 17, 1.6, 0.3, '#fff2d8', 8, 11); K.part('foreman');
 
+  yield;
   // ===== בניין הקבלה (x 44..88, z 6..28): אטריום, קבלה ולקוחות, קפה, לוח עבודות, חדר אוכל, מלתחה =====
   K.room(44, 6, 76, HZ1, 5.8, { wall: '#eef0f1', floor: '#c7cbce', ceil: '#dcdcd8', doors: [
     { side: 'front', a: 58, b: 61.5, h: 2.7 }, { side: 'front', a: 46, b: 55, h: 3.9 }, { side: 'front', a: 64, b: 74, h: 3.9 },
@@ -225,6 +240,7 @@ export async function build(K, opt = {}) {
   K.sign(65.5, 0.2, 11.7, 1.8, 0.5, K.text('השביט — הצי של טורבו', { bg: '#0a141d', frame: C.turbo }), FACE.door, [0.6, 0.7], 256);
   K.part('waiting');
 
+  yield;
   // — חדר אוכל לצוות (x 76..88, z 6..20; דלת בקיר המערבי של האגף)
   K.room(76, 6, 88, 20, 3.8, { wall: '#eceae4', floor: '#d8d2c4', ceil: '#dcdcd8', doors: [{ side: 'left', a: 11, b: 13, h: 2.4 }, { side: 'back', a: 80, b: 82, h: 2.3 }] });
   K.wall(76, 6.0, 76, 20.0, 0, 0.01, '#eceae4', { solid: false });
@@ -234,6 +250,7 @@ export async function build(K, opt = {}) {
   K.box(87.5, 0.95, 9.0, 0.5, 0.6, 0.12, '#d0d4d8', { metal: true }); K.box(87.5, 0.95, 12.4, 0.5, 0.45, 0.28, '#30343a'); K.box(87.5, 1.25, 12.4, 0.4, 0.3, 0.2, '#9fd3ea', { glow: true }); K.box(87.3, 0, 19.0, 0.8, 0.8, 1.9, '#e8ebee', { solid: true }); K.box(87.3, 0, 6.6, 0.8, 0.8, 1.9, '#e8ebee', { solid: true });
   K.box(87.9, 1.4, 12.0, 0.05, 11, 1.1, '#d8d4cc'); clock(K, 83, 3.2, 6.1, 'z+'); noticeBoard(K, 76.1, 1.3, 16, 2.4, 1.2, 'תפריט היום\nשניצל · אורז · סלט · תה', FACE.right);
   K.lamp(82, 3.74, 13, 1.8, 0.3, '#fff2d8', 8, 12); K.part('canteen');
+  yield;
   // — מלתחה ושירותים (x 76..88, z 20..28)
   K.room(76, 20, 88, HZ1, 3.6, { wall: '#e9eef0', floor: '#bfc8cc', ceil: '#dcdcd8', doors: [{ side: 'front', a: 80, b: 82, h: 2.3 }, { side: 'left', a: 22, b: 24, h: 2.3 }] });
   lockerRow(K, 77.2, 27.55, 87.4, 27.55, 14, '#4a5058', 'z-'); K.box(81.2, 0, 25.2, 5.5, 0.45, 0.45, '#8a6a46', { solid: true }); K.box(81.2, 0.45, 25.2, 5.6, 0.5, 0.05, '#caa56b');
