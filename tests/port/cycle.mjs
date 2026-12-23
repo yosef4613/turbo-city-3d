@@ -73,6 +73,9 @@ try {
   ok(R.unseen.length === 0, 'כל מכולה בנמל מצוירת בכל שלב: ' + JSON.stringify(R.unseen.slice(0, 6)));
   ok(new Set(R.logs.map((l) => l.slice(0, 13))).size === R.logs.length, 'לכל מכולה מספר משלה');
   ok(R.snap.road && new Set(R.snap.road.map((t) => t.mode)).size >= 2, 'משאיות הכביש פעילות: ' + R.snap.road.map((t) => t.mode + '→' + t.dest).join(' · '));
+  // רבע שעה ליד השער: אף משאית לא נתקעת בכניסה או בחצר
+  const jam = await page.evaluate(() => { const T = window.__TC3D, P = T.api('traffic').port(); let m = 0, w = ''; for (let i = 0; i < 180; i++) { T.simOnly(300); for (const t of P.road.trucks) if (t.mode === 'port' && t.s < 20 && (t.wt || 0) > m) { m = t.wt; w = t.id; } } return { m: Math.round(m), w }; });
+  ok(jam.m < 150, 'משאיות נכנסות לנמל בלי להיתקע (ההמתנה הארוכה ביותר ' + jam.m + ' שנ\')');
   // רחוק: בלי ציור, אבל הפנקס ממשיך
   const far = await page.evaluate(() => { const T = window.__TC3D; T.api('player').teleport(2900, 1300, 0); T.step(60); const P = T.api('traffic').port(); const a = P.sim.S.t; T.simOnly(1200); T.step(1); const b0 = P.view.stats().draws; T.step(120); return { dt: P.sim.S.t - a, draws: P.view.stats().draws - b0, trips: P.snapshot().road.reduce((n, t) => n + t.trips, 0) }; });
   ok(far.dt > 4 && far.draws === 0, 'רחוק מהנמל: הפנקס ממשיך לאט (רבע מהירות), ואין ציור ' + JSON.stringify(far));

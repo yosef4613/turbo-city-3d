@@ -105,7 +105,7 @@ export function createRoad(E, sim, opts) {
   function gapAhead(t) { // בחצר: משאיות אחרות, השחקן, ורכבים אמיתיים על הדרך
     const fx = Math.sin(t.h), fz = -Math.cos(t.h);
     let g = 1e9;
-    for (const o of trucks) { if (o === t || o.hid) continue; const dx = o.x - t.x, dz = o.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0.5 && al < 30 && la < 2.6) g = Math.min(g, al - LEN); }
+    for (const o of trucks) { if (o === t || o.hid || (isRoad(o) && !o.agent)) continue; /* משאית מחושבת בכביש — לא באמת שם */ const dx = o.x - t.x, dz = o.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0.5 && al < 30 && la < 2.6) g = Math.min(g, al - LEN); }
     const pl = opts.playerAt();
     if (pl) { const dx = pl.x - t.x, dz = pl.z - t.z, al = dx * fx + dz * fz, la = Math.abs(-dx * fz + dz * fx); if (al > 0 && al < 26 && la < 2.6) g = Math.min(g, al - LEN / 2 - 1.8 - (pl.half || 0)); }
     return g;
@@ -210,7 +210,8 @@ export function createRoad(E, sim, opts) {
     t.v = V_ROAD;
     t.s += V_ROAD * dt;
     at(L.R, t.s, _p); t.x = _p.x; t.z = _p.z; t.h = _p.h;
-    if (t.s >= L.s1) { if (entryBusy(t)) { t.s = L.s1; return; } nextLeg(t); return; }
+    if (t.s > L.s1 - 34 && t.s < L.s1 - 26 && entryBusy(t)) t.s = L.s1 - 30; // הכניסה תפוסה: מחכים בכביש, לפניה
+    else if (t.s >= L.s1) { nextLeg(t); return; }
     if (t.cool > 0) { t.cool -= dt; return; }
     const d = Math.hypot(t.x - focus.x, t.z - focus.z);
     if (d > NEAR || (E.visible(t.x, t.z) && d < 230 && E.now() > 1)) return;
