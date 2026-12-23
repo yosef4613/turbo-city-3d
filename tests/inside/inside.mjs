@@ -394,6 +394,8 @@ try {
         const maxCalls = Math.max(...a.calls, ...viewCalls, w.calls);
         ok(`${tag} עד ${MAX_CALLS} קריאות ציור`, maxCalls <= MAX_CALLS, `${maxCalls} (דלת ${a.calls[0]} · מבטים ${viewCalls.join('/')} · דלפק ${w.calls})`);
         const m = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.api('economy').add(5000, 'test'); T.input.tap('action'); T.step(3); return { menu: H.I().menu(), open: H.choiceOpen(), money: T.api('economy').money(), bag: H.I().bag().length }; });
+        // חנות לבוש (player/wardrobe.js): קודם קטגוריה, ואז הפריטים
+        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await page.keyboard.press('Digit1'); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
         const priced = m.menu ? m.menu.options.filter((o) => /₪\s*\d/.test(o)) : [];
         ok(`${tag} F פותח תפריט עם מחירים`, m.open && priced.length >= 1, m.menu ? m.menu.options.slice(0, 4).join(' | ') : 'אין תפריט');
         if (priced.length) {

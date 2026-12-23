@@ -1,8 +1,8 @@
 // מערכת הדמויות (npc) בטעינה עצלה: אותה מעטפת כמו system.js, אבל הקוד הכבד (index.js — מחולל הדמויות, אנימציה,
 // שיחה) נטען ב-init בקובץ נפרד, כדי שקובץ המשחק הראשי יישאר מתחת ל-1.3 מ"ב (tools/check_build.mjs).
 // ה-api יציב מרגע היצירה (בדיקת החוזה) ומעביר אל המימוש אחרי init.
-export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow', 'board', 'alight', 'riding', 'unride', 'seats', 'point', 'companion', 'lookOf', 'gesture', 'stage'];
-const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false, board: null, alight: false, riding: null, unride: false, seats: [], point: false, companion: null, lookOf: null, gesture: false, stage: null };
+export const NPC_API = ['spawn', 'despawn', 'scene', 'talk', 'lookAt', 'walkTo', 'converse', 'conversing', 'list', 'get', 'wave', 'follow', 'board', 'alight', 'riding', 'unride', 'seats', 'point', 'companion', 'lookOf', 'gesture', 'hold', 'stage'];
+const EMPTY = { spawn: false, despawn: false, scene: false, talk: false, lookAt: false, walkTo: false, converse: null, conversing: null, list: [], get: null, wave: false, follow: false, board: null, alight: false, riding: null, unride: false, seats: [], point: false, companion: null, lookOf: null, gesture: false, hold: false, stage: null };
 
 export default function create() {
   let inst = null;

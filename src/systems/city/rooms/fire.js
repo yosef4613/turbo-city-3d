@@ -332,7 +332,7 @@ export default (pl) => {
   function bed() { F.show('messy', !F.neat); F.show('neat', !!F.neat); }
 
   return {
-    id: 'fire', style: 'garage', storeys, furnish, people, actions,
+    id: 'fire', keep: true, style: 'garage', storeys, furnish, people, actions,
     start(R) {
       R0 = R; const P = R.props; F.show = (n, on) => { const o = P[n]; if (!o) return; if (on) o.layers.set(8); else o.layers.disableAll(); }; F.stage = createStage(R, pl); F.alarm = createAlarm(R, F); F.best = R.mem.best || 0;
       // התנגשות עם הרכבים (אפשר לכבות כשהכבאית בחוץ)

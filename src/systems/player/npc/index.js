@@ -12,6 +12,7 @@ import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './sce
 import { createDirector } from './converse.js';
 import { createRiders } from './riders.js';
 import { createCompanion } from './companion.js';
+import { createSurface } from '../surface.js'; // הנעליים על המדרכה שרואים, לא בתוכה
 
 const VIS_R = 60, VIS_H = 4; // נראות (מטרים) + היסטרזיס
 const VIS_RIDE = 45;
@@ -212,7 +213,7 @@ export function createNpc(ctx) {
     if (n) { place(n, pose); return true; }
     const b = buildNpc(look);
     const an = look.anim || {};
-    const anim = createNpcAnim(b, { seed: hashId(id), posture: an.posture || 0, energy: an.energy ?? 0.5, gesture: an.gesture || 'calm' });
+    const anim = createNpcAnim(b, { seed: hashId(id), posture: an.posture || 0, energy: an.energy ?? 0.5, gesture: an.gesture || 'calm', belly: (look.build && look.build.belly) || 0 });
     const group = new THREE.Group();
     group.name = 'npc-' + id;
     group.add(b.root);
@@ -233,6 +234,7 @@ export function createNpc(ctx) {
     return true;
   }
 
+  function dropHeld(n) { if (n.held) { if (n.grip && n.held.parent === n.grip) n.grip.remove(n.held); n.held = null; } }
   function clearProps(n) {
     const pr = n.prop;
     n.prop = null; n.studio = null;
@@ -250,6 +252,7 @@ export function createNpc(ctx) {
     if (!n) return false;
     if (director.active() === id) director.cancel();
     if (n.rider) riders.drop(n);
+    dropHeld(n);
     clearProps(n);
     root.remove(n.group);
     n.b.dispose();
@@ -327,7 +330,8 @@ export function createNpc(ctx) {
     clearProps(n);
     n.sceneInfo = { poi: poi.id, moved: spot.moved, road: !!spot.road };
     if (studio) {
-      studio.group.position.set(spot.x, gy, spot.z);
+      n.liftT = surface.lift(spot.x, spot.z, gy);
+      studio.group.position.set(spot.x, gy + n.liftT, spot.z);
       studio.group.rotation.y = -spot.heading;
       studio.group.visible = false;
       root.add(studio.group);
@@ -340,6 +344,7 @@ export function createNpc(ctx) {
       const lx = 1.15, lf = 0.05;
       bp.group.position.set(spot.x + lx * c2 + lf * s2, 0, spot.z + lx * s2 - lf * c2);
       bp.group.position.y = ground(bp.group.position.x, bp.group.position.z);
+      bp.group.position.y += surface.lift(bp.group.position.x, bp.group.position.z, bp.group.position.y);
       bp.group.rotation.y = -spot.heading;
       bp.group.visible = false;
       root.add(bp.group);
@@ -394,6 +399,7 @@ export function createNpc(ctx) {
       return npcs.get(id) || null;
     },
     headOf, yosefHead, setFocus, talk,
+    say(n, text, sec) { n.anim.say(text, sec); }, expect(n) { n.anim.expect(); }, listen(n, on) { n.anim.listen(on); },
     // מכשולים שהמצלמה לא עוברת דרכם: רכב התפאורה של הדמות
     avoid(n, out) {
       out.length = 0;
@@ -645,6 +651,7 @@ export function createNpc(ctx) {
     // בתוך רכב — בלי צל (הוא ממילא בצל של הגג; חוסך את מעבר הצל)
     const rideNow = !!(n.ride && n.ride.vid);
     if (rideNow !== !!n.noShadow) { n.noShadow = rideNow; n.group.traverse((o) => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = rideNow ? false : o.userData.cs0; } }); }
+    n.anim.place(n.x, n.z, n.h, dt);
     if (n.visible) n.anim.update(dt);
   }
 
@@ -676,22 +683,19 @@ export function createNpc(ctx) {
   }
 
   // ---------- ציור ----------
-  // המדרכה והכביש מצוירים מעל קרקע המשחק (city.standLift) — רק הציור מורם, כמו ברכבים; המיקום ב-API לא משתנה
+  // המדרכה, הכביש והרחבה מצוירים מעל קרקע המשחק (city.standLift, דרך surface.js) — רק הציור מורם; המיקום ב-API לא משתנה
+  const surface = createSurface(ctx);
   function standLift(n) {
+    if (n.studio) return n.liftT || 0; // האולפן: הבמה כולה הורמה (scene)
     if (n.lx == null || Math.abs(n.x - n.lx) > 0.2 || Math.abs(n.z - n.lz) > 0.2 || Math.abs(n.y - n.ly) > 0.03) {
       const first = n.lx == null || Math.abs(n.x - n.lx) + Math.abs(n.z - n.lz) > 3, was = n.upT, ly = n.ly;
       n.lx = n.x; n.lz = n.z; n.ly = n.y;
-      n.upT = visLift(n.x, n.y, n.z);
+      n.upT = surface.lift(n.x, n.z, n.y);
       if (first) n.up = n.upT;
       else if (!was !== !n.upT && Math.abs(ly - n.y) < 0.4) n.up += ly - n.y; // הועמדה על המשטח המצויר עצמו והתחילה ללכת — בלי קפיצה
     }
     n.up += (n.upT - n.up) * 0.2;
     return n.up;
-  }
-  // 0 מתחת לגג של חדר, על רציף או בכל מקום שלא עומדים בו על הקרקע עצמה
-  function visLift(x, y, z) {
-    const c = C();
-    return c && c.standLift && Math.abs(y - ground(x, z)) < 0.03 ? c.standLift(x, z) : 0;
   }
   function drawNpc(n, alpha) {
     const g = n.group;
@@ -714,10 +718,13 @@ export function createNpc(ctx) {
       g.position.set(lerp(n.px, n.x, alpha), lerp(n.py, n.y, alpha) + standLift(n), lerp(n.pz, n.z, alpha));
       g.rotation.set(0, -angleLerp(n.ph, n.h, alpha), 0);
     }
+    const c = g.userData.contact || (g.userData.contact = { k: 1, y: 0 }); // צל המגע — render/contact.js
+    c.k = o ? 0 : 1; c.y = g.position.y;
+    if (!n.shadeOff && n.b.setShade) { n.shadeOff = true; n.b.setShade(0); }
     const belt = !!(o && rd.belt);
     if (belt && !n.belt) n.belt = makeBelt(n);
     if (n.belt && n.belt.visible !== belt) n.belt.visible = belt;
-    n.anim.apply();
+    if (o) n.anim.apply(); else n.anim.apply(g.position.x, g.position.z, -g.rotation.y);
     const st = n.studio;
     if (st) {
       st.setOnAir(n.talking);
@@ -763,11 +770,26 @@ export function createNpc(ctx) {
       n.anim.wave(on);
       return true;
     },
-    // מחווה קצרה: 'brace' (נאחז) · 'watch' (מסתכל בשעון) · 'thanks' (יד על הלב) — jobs/taxi.js
+    // מחווה בשם ל-sec שניות (gestures.js): brace · watch · thanks · nod · shake · shrug · think · count · open · beckon · give · take ·
+    // lift · work · connect. null — מפסיקים. שם או דמות לא מוכרים — false
     gesture(id, kind, sec) {
       const n = npcs.get(id);
       if (!n || !n.anim.gesture) return false;
-      n.anim.gesture(kind, sec);
+      return n.anim.gesture(kind, sec) !== false;
+    },
+    // חפץ ביד ימין (Object3D): נתלה בנקודת האחיזה של כף היד — ציר Y לאורך האצבעות (‎-Y אל הקצות), ‎-X אל כף היד. המיקום והסיבוב
+    // של החפץ עצמו נשמרים (יחסית לנקודה). null — מורידים. הגאומטריה והחומרים נשארים של מי שהעביר (לא משחררים אותם)
+    hold(id, obj) {
+      const n = npcs.get(id);
+      if (!n || (obj && !obj.isObject3D)) return false;
+      const hand = n.b.bones && n.b.bones.handR;
+      if (!hand) return false;
+      dropHeld(n);
+      if (obj) {
+        if (!n.grip) { n.grip = new THREE.Group(); n.grip.name = 'npc-grip'; n.grip.position.set(-0.024, -0.082, 0); hand.add(n.grip); }
+        n.grip.add(obj); n.held = obj;
+      }
+      n.anim.hold(!!obj);
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
@@ -837,7 +859,9 @@ export function createNpc(ctx) {
 
   const reAdd = (e) => { if (e && e.id === 'render') R().add(root); };
   const onVoiceEnd = (e) => { director.onVoiceEnd(e); comp.onVoiceEnd(e); };
-  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); };
+  // הפה של כל דמות שמדברת עכשיו — לפי הטקסט והמשך האמיתי של השורה (גם הקלטה)
+  const lipSync = (e) => { const n = e && npcs.get(e.who); if (n && n.talking) n.anim.say(e.text || '', Number(e.duration) || 0); };
+  const onVoiceStart = (e) => { director.onVoiceStart(e); comp.onVoiceStart(e); lipSync(e); };
   const onMStart = (e) => comp.onMission('started', e), onMDone = (e) => comp.onMission('completed', e), onMFail = (e) => comp.onMission('failed', e);
 
   return {
@@ -876,7 +900,7 @@ export function createNpc(ctx) {
       // אור מילוי: יום — מעט, דמדומים ולילה — יותר; בשיחה — עוד קצת
       const tod = ctx.clock && Number.isFinite(ctx.clock.tod) ? ctx.clock.tod : 12;
       const dark = tod < 6.5 ? 1 : tod < 8 ? (8 - tod) / 1.5 : tod < 17.5 ? 0 : tod < 20 ? (tod - 17.5) / 2.5 : 1;
-      setNpcFill(0.04 + 0.2 * dark + (director.active() || onStage ? 0.04 + 0.06 * dark : 0));
+      setNpcFill(0.025 + 0.055 * dark + (director.active() || onStage ? 0.02 + 0.04 * dark : 0));
       for (let i = 0; i < arr.length; i++) drawNpc(arr[i], a);
     },
     save: () => ({ companion: comp.save() }),

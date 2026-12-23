@@ -23,7 +23,8 @@ export function withRooms(lm, { world, env, ctx }) {
   const loadKit = () => import('./kit_run.js');
   // המבנה נבנה ברקע כשמתקרבים (25 מ'), בצעדים של ~4 מ"ש בין פריימים, ונשאר בזיכרון ליציאה וכניסה הבאה (המבנה האחרון בלבד)
   let made = null;
-  const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !ctx.test ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
+  const SYNC = ctx.sync ?? ctx.test; // בבדיקות דטרמיניסטיות: רק לפי הדלת, בלי בנייה מוקדמת
+  const breathe = () => new Promise((r) => { const f = typeof requestAnimationFrame === 'function' && !SYNC ? requestAnimationFrame : (g) => setTimeout(g, 0); f(() => setTimeout(r, 0)); });
   function prepare(pl) {
     const quality = call('render', 'quality') === 'low' ? 'low' : 'high';
     if (made && made.id === pl.id && made.quality === quality) return made;
@@ -31,7 +32,7 @@ export function withRooms(lm, { world, env, ctx }) {
     const m = (made = { id: pl.id, quality, fast: false, W: null, dead: false, p: null });
     m.p = (async () => {
       const [run, mod] = await Promise.all([loadKit(), MODS[pl.file]()]), quick = run.slicer(16); let t = performance.now();
-      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 4) { await breathe(); t = performance.now(); } };
+      const pause = async () => { if (m.dead) throw new Error('בוטל'); if (m.fast) return quick(); if (performance.now() - t > 6) { await breathe(); t = performance.now(); } };
       const B = { ...(typeof mod.default === 'function' ? mod.default(pl) : mod.default) }; B.id = pl.id;
       m.W = await run.prepareBuilding({ ctx, B, quality, pause });
       // עוד ברקע: המראות של הדמויות (הרשימה כמו בכניסה; R חלקי — מה שתלוי בו פשוט ייבנה בכניסה)
@@ -50,12 +51,17 @@ export function withRooms(lm, { world, env, ctx }) {
     let ov = null, p = 0.06, done = false; const t = setTimeout(() => { if (!done) { ov = showOverlay(pl.name, sub, p, { row: pl.row || [], icon: pl.icon || '●', bg: pl.bg || 'radial-gradient(ellipse at 50% 40%,#23506b 0%,#10283a 55%,#07141e 100%)' }); } }, 420);
     return { progress(x) { p = x; if (ov) ov.progress(x); }, close() { if (done) return; done = true; clearTimeout(t); if (ov) ov.close(0); v.style.opacity = '0'; setTimeout(() => v.remove(), 180); } };
   }
+  // יוסף הועבר למקום אחר (קפיצה במפה, משימה) או שנטענה שמירה בזמן שהוא בפנים: סוגרים את הפנים בלי להזיז אותו
+  let quiet = false, dropIn = false; const anchorP = { x: 0, z: 0 };
+  function abandon() { if (state === 'entering') { dropIn = true; return true; } if (!T) return false; quiet = true; try { T.close(T.R.doorId); } finally { quiet = false; } return true; }
+  const outAt = () => { const P = A('player'); return P && P.position ? P.position() : null; };
+  ctx.on('core:loaded', () => { abandon(); });
   async function enter(id, o = {}) {
     if (state !== 'out') return false;
     const pl = places.find((p) => p.id === id); if (!pl) return false;
     if (!o.force && (call('police', 'wanted') || 0) > 0 && !pl.wantedOk) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     const door = pl.doors.find((d) => d.id === o.door) || pl.doors[0], to = o.room || o.at ? { room: o.room, at: o.at, yaw: o.yaw, storey: o.storey } : { ...(door.to || {}), fromDoor: door.id };
-    state = 'entering'; const t0 = performance.now(); cur = { pl, door };
+    dropIn = false; state = 'entering'; const t0 = performance.now(); cur = { pl, door };
     if (call('player', 'mode') === 'drive') call('player', 'exit');
     if (!o.keep) call('player', 'teleport', door.ox ?? door.x, door.oz ?? door.z, door.heading || 0); call('player', 'setControlEnabled', false);
     const ov = transition(pl, o.sub || pl.sub || 'נכנסים…');
@@ -64,9 +70,10 @@ export function withRooms(lm, { world, env, ctx }) {
       const m = prepare(pl); m.fast = true; const [run, W] = await Promise.all([loadKit(), m.p]);
       T = await run.openBuilding({ ctx, world, W, pl, origin: { x: pl.x, y: pl.y, z: pl.z }, to, mem: mem[pl.id], progress: (v) => ov.progress(v), onExit: left });
       T.R.doorId = door.id; state = 'in'; mem[pl.id].visits = (mem[pl.id].visits || 0) + 1; enterMs = Math.round(performance.now() - t0);
-      T.step(1 / 60); T.frame(1 / 60); ov.close();
+      T.step(1 / 60); T.frame(1 / 60); ov.close(); { const q = outAt(); if (q) { anchorP.x = q.x; anchorP.z = q.z; } }
       ctx.emit('rooms:enter', { building: pl.id, door: door.id, ms: enterMs });
       for (const h of hooks) if (h.building === pl.id || h.building === '*') { try { h.fn(T.R, { door: door.id }); } catch (e) { ctx.warn('חדרים — חיבור משימה: ' + (e && e.message)); } }
+      if (dropIn) { dropIn = false; abandon(); return false; }
       if (pl.hello && mem[pl.id].visits === 1) setTimeout(() => toast(pl.hello, 'info', 5200), 900);
       return true;
     } catch (e) {
@@ -76,6 +83,9 @@ export function withRooms(lm, { world, env, ctx }) {
   }
   function left(doorId) {
     const pl = cur.pl, d = pl.doors.find((q) => q.id === doorId) || pl.doors[0]; T = null; state = 'out';
+    // נשמר לכניסה הבאה רק מבנה שהצהיר keep: true (start/stop שלו עומדים בכניסה חוזרת). האחרים נבנים מחדש ברקע, בשקט, כשעומדים ליד הדלת
+    if (made && made.id === pl.id && made.W && !made.W.B.keep) { const w = made.W; made.dead = true; made = null; try { w.dispose(); } catch { /* */ } }
+    if (quiet) { call('player', 'setControlEnabled', true); ctx.emit('rooms:exit', { building: pl.id, door: d.id, moved: true }); cur = null; return; }
     const ov = transition(pl, 'יוצאים…'); call('player', 'teleport', d.ox ?? d.x, d.oz ?? d.z, ((d.heading || 0) + Math.PI) % (Math.PI * 2)); call('player', 'setControlEnabled', true); setTimeout(() => ov.close(), 60);
     ctx.emit('rooms:exit', { building: pl.id, door: d.id }); cur = null;
   }
@@ -89,14 +99,18 @@ export function withRooms(lm, { world, env, ctx }) {
   let leaves = null; try { leaves = createLeaves(places, env, (o) => { const R = A('render'); if (R && R.add) R.add(o); }); } catch (e) { ctx.warn('חדרים — כנפי הדלתות: ' + (e && e.message)); }
   const held = []; // דלתות שמוחזקות פתוחות (אלונקה, משלוח)
   const pose = { x: 0, z: 0, y: 0, mode: 'foot', foot: true, heading: 0 };
+  let nearT = 0, lastX = 1e9, lastZ = 0;
   function stepOut(dt) {
     const P = A('player'), p = P && (P.positionInto ? P.positionInto(_p) : P.position && P.position()); if (!p) return; pose.x = p.x; pose.z = p.z; pose.y = Number.isFinite(p.y) ? p.y : undefined; pose.heading = p.heading || 0; pose.mode = call('player', 'mode'); pose.foot = pose.mode === 'foot';
-    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && Math.abs(pl.x - p.x) < 120 && Math.abs(pl.z - p.z) < 120 && !ctx.test) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    for (const pl of places) { if (Math.abs(pl.x - p.x) > 170 || Math.abs(pl.z - p.z) > 170) continue; if (!warmed && !SYNC && Math.abs(pl.x - p.x) < 150 && Math.abs(pl.z - p.z) < 150) warmAtlas(); for (const d of pl.doors) if (d.wd) { d.wd.step(dt, pose); if (state !== 'out') return; } }
+    if (!SYNC && (nearT -= dt) <= 0) { // ברגל או בנסיעה איטית, 95 מ' מדלת: המבנה הקרוב נבנה ברקע (מבנה אחר מחליף רק כשהקודם רחוק)
+      const sp = Math.hypot(p.x - lastX, p.z - lastZ) / 0.5; nearT = 0.5; lastX = p.x; lastZ = p.z; if (sp < 11) { let b = null, bd = 95, mine = 1e9; for (const pl of places) for (const d of pl.doors) { const q = Math.hypot(d.lx - p.x, d.lz - p.z); if (made && made.id === pl.id) mine = Math.min(mine, q); if (q < bd) { bd = q; b = pl; } } if (b && (!made || (made.id !== b.id && mine > 130))) prepare(b); }
+    }
     for (const h of held) h.t -= dt; while (held.length && held[0].t <= 0) held.shift();
     if (leaves) leaves.update(p.x, p.z, held);
   }
   const ps = lm.step, pf = lm.frame; let lt = performance.now();
-  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) T.step(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
+  lm.step = function (dt) { if (ps) ps.call(lm, dt); try { if (state === 'out') stepOut(dt); else if (state === 'in' && T) { const q = outAt(); if (q && Math.hypot(q.x - anchorP.x, q.z - anchorP.z) > 6) abandon(); else T.step(dt); } } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — צעד: ' + e.message); } } };
   lm.frame = function (...a) { if (pf) pf.apply(lm, a); const n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - lt) / 1000)); lt = n; if (state === 'in' && T) { try { T.frame(dt); } catch (e) { if (lastErr !== e.message) { lastErr = e.message; ctx.warn('חדרים — פריים: ' + e.message); } } } };
 
   // הפצוע שהגיע באמבולנס — נזכר, ושוכב במיון כשנכנסים (hospital.js · start)
@@ -125,7 +139,7 @@ export function withRooms(lm, { world, env, ctx }) {
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
     face: (yaw) => { if (T) T.R.st.yaw = yaw; }, path: (x, z) => (T ? T.R.nav.path(T.R.st.si, T.R.st.x, T.R.st.z, x, z) : null), actions: () => (T ? T.actions() : []), exits: () => (T ? T.exits() : []), run: (id) => (T ? T.run(id) : false), near: () => { const a = T && T.nearest(); return a ? a.id : null; }, menu: () => (T ? T.menu() : null),
     plan: () => (T ? T.plan.storeys.map((s) => ({ id: s.id, i: s.i, y: s.y, rooms: s.rooms.map((r) => ({ id: r.id, name: r.name, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1 })) })) : null), view: () => (T ? T.view.debug() : null), stats: () => (T ? { ...T.stats(), enterMs } : { inside: false, err: lastErr }), err: () => lastErr,
-    save: () => JSON.parse(JSON.stringify(mem)), load(s) { if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
+    save: () => JSON.parse(JSON.stringify(mem)), load(s) { abandon(); if (s) for (const k in s) { mem[k] = mem[k] || {}; Object.assign(mem[k], s[k]); } },
   };
   return lm.rooms;
 }
