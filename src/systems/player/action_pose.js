@@ -12,8 +12,8 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export const ACTION_KINDS = ['carry', 'carryHeavy', 'carrySmall', 'inspect', 'look', 'work', 'give', 'pull', 'fuel', 'phone', 'connect', 'take',
   // ערכת הפעולות (missions/actions/kit.js). 'talk' — body.js (ידיים מדברות)
-  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk',
-  'rod']; // חכת דיג (systems/fishing): שתי ידיים על הידית; arg — ראו case 'rod'
+  'custom', // פונקציית תנוחה של מערכת אחרת: setAction('custom', { pose: (p, k, t) => … }) — הדיג (r5-fish-core)
+  'lift', 'rummage', 'reach', 'drag', 'plug', 'turn', 'peek', 'crouch', 'swim', 'talk'];
 // מיקום החפץ בידיים (מרכז תחתית החפץ), לפי התנוחה
 export const HOLD = {
   carry: { x: 0, y: 0.94, z: -0.34 },
@@ -27,10 +27,10 @@ export const HOLD = {
   drag: { x: 0.26, y: 0.84, z: -0.2 }, // קצה הכבל ביד ימין, לצד הגוף
   plug: { x: 0.1, y: 0.98, z: -0.56 },
   turn: { x: 0.1, y: 0.94, z: -0.56 }, // מפתח ברגים
-  rod: { x: 0.1, y: 1.02, z: -0.34 }, // יד ימין על הידית — הראשית של models/rods.js
 };
 // קצב הכניסה של התנוחה (1/שנ'): הרמת חפץ — מתכופפים ומרימים, לא "קופצים" אליו
-export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2, rod: 3.4 };
+export const ACTION_RATE = { carry: 2.2, carryHeavy: 1.7, carrySmall: 2.8, give: 2.8, fuel: 2.4, work: 2.6, inspect: 2.2, look: 3, pull: 2.8, phone: 2.2, connect: 2.6, take: 2.8, lift: 2.2, crouch: 2.2, custom: 3.6 };
+export const CUSTOM = { fn: null };
 const LIFT = { carry: 0.62, carryHeavy: 0.55, carrySmall: 0.25 };
 // ברירת מחדל למידות החפץ: חצי רוחב, גובה, חצי עומק (מ')
 export const DEF_BOX = { hw: 0.2, h: 0.24, hd: 0.15 };
@@ -43,7 +43,6 @@ export function holdAt(kind, k, box, out) {
   return out;
 }
 
-const NO_ROD = { raise: 0.5, lean: 0, fight: 0, reel: null };
 const hold = { x: 0, y: 0, z: 0 };
 // יד אחת על דופן החפץ: מתחת לפינה הקדמית התחתונה, האצבעות מתקפלות מתחתיו
 function side(p, K, e, b, elb, low) {
@@ -67,7 +66,7 @@ function hand(p, K, w, x, y, z, k) {
 }
 
 // p — התנוחה של הפריים (אחרי עמידה/הליכה) · kind — שם התנוחה · k — משקל · t — זמן (לתנועה מחזורית) · box — מידות החפץ
-export function actionPose(p, kind, k, t, box, arg) {
+export function actionPose(p, kind, k, t, box) {
   k = clamp(k, 0, 1);
   if (!kind || k <= 0.001) return p;
   curl = CURL[kind] ?? 0.5; palmDown = kind === 'crouch' || kind === 'peek' || kind === 'rummage' ? 0.9 : 0;
@@ -150,6 +149,7 @@ export function actionPose(p, kind, k, t, box, arg) {
       hand(p, KL, 1, -x, y, z, k); hand(p, KR, 1, x, y, z, k); p.elbL = lerp(p.elbL, -0.5, k); p.elbR = lerp(p.elbR, 0.5, k);
       break;
     }
+    case 'custom': if (CUSTOM.fn) CUSTOM.fn(p, e, t); break;
     case 'phone': phonePose(p, e, t); break;
     case 'connect': gesturePose(p, 'connect', e, t); break;
     case 'take': gesturePose(p, 'take', e, 0.4); break; // מושיט שתי ידיים לקבל — כל עוד הפעולה נמשכת
@@ -184,19 +184,6 @@ export function actionPose(p, kind, k, t, box, arg) {
       hand(p, KR, 1, 0.1 + Math.cos(a) * 0.08, 0.98 + Math.sin(a) * 0.08, -0.56, k);
       hand(p, KL, 1, -0.18, 0.92, -0.5, k);
       p.hp += 0.16 * k; p.sp += 0.12 * k; p.sr += 0.04 * Math.cos(a) * k; p.hdp += 0.24 * k;
-      break;
-    }
-    case 'rod': { // arg: raise — זווית הקצה מעל האופק (רד'), lean ‎-1..1 — הטיה לצד, fight 0..1 — הדג מושך, reel — זווית ידית הסליל | null
-      const a = arg || NO_ROD, r = a.raise || 0, F = clamp(a.fight || 0, 0, 1), ln = clamp(a.lean || 0, -1, 1), sway = Math.sin(t * 1.15) * 0.006 * (1 - F);
-      const sr = Math.sin(r), cr = Math.cos(r), sl = Math.sin(ln * 0.6), dx = sl * cr, dy = sr, dz = -Math.cos(ln * 0.6) * cr; // כיוון החכה
-      // במאבק: ברכיים רכות, רגל קדימה, הגוף נשען אחורה נגד המשיכה ומסתובב עם החכה
-      p.hy -= (0.015 + 0.055 * F) * e; p.hz += 0.05 * F * e; p.hp -= 0.05 * F * e; p.cp -= 0.1 * F * e; p.sp -= 0.05 * F * e; p.hdp += (0.1 + 0.1 * F) * e;
-      p.lz -= (0.06 + 0.12 * F) * e; p.rz += (0.05 + 0.12 * F) * e; p.lx -= 0.03 * e; p.rx += 0.03 * e; p.cy -= 0.22 * ln * e; p.sy -= 0.1 * ln * e; p.brw -= 0.35 * F * e;
-      const hx = HOLD.rod.x + (a.dx || 0), hy = HOLD.rod.y + (a.dy || 0) + sway, hz = HOLD.rod.z + (a.dz || 0);
-      // ימין על הידית: הכף מהצד, האגודל לאורך החכה. שמאל — על ידית הסליל כשמגלגלים, ואחרת על הידית שלפני הסליל
-      gripBar(p, KR, e, hx, hy, hz, -0.92 * cr, -0.25, -0.38, dx, dy, dz, 0.86, 0.3);
-      if (a.reel != null) { const c = a.reel, q = a.top ? 0.055 : -0.07; hand(p, KL, 1, hx - 0.115, hy + q * cr + 0.045 * Math.sin(c), hz + 0.02 + q * sr * 0.6 + 0.045 * Math.cos(c), k); p.elbL = lerp(p.elbL, -0.28, e); }
-      else gripBar(p, KL, e, hx + dx * 0.2, hy + dy * 0.2 - 0.004, hz + dz * 0.2, 0.92 * cr, -0.25, -0.38, dx, dy, dz, 0.8, -0.3);
       break;
     }
     case 'peek': // צמודים לפינה: הברכיים כפופות, הגוף נשען הצידה והראש מציץ

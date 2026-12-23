@@ -52,6 +52,9 @@ for (const [id, b] of [...Object.entries(O.COAST_BAITS), ...Object.entries(O.BAI
 ok('5 חכות יבשה, 3 חכות ים, 7+6+6 פיתיונות, 4 משקולות, ומחירים כמו במקור', !bad.length && gear.rods.length === 5 && gear.seaRods.length === 3 && ['pond', 'shore', 'sea'].map((w) => gear.baits.filter((b) => b.water === w).length).join() === '7,6,6' && gear.weights.length === 4, bad.join(' '));
 const all = new Set([...gear.rods, ...gear.baits, ...gear.tools, ...gear.licences].map((i) => i.id));
 ok('כל מוצר בחנות מוביל לציוד קיים', Object.values(gear.shop).every((id) => all.has(id)));
+{ const { CATALOG } = await import('../../src/systems/city/inside/catalog.js'); const miss = [];
+  for (const b of ['fishing', 'coastfishing']) for (const [n, p] of CATALOG[b].items) { const id = gear.shop[n], it = [...gear.rods, ...gear.baits, ...gear.tools, ...gear.licences].find((i) => i.id === id); if (!id && n !== 'צידנית לדגים') miss.push(n); else if (it && it.price !== p) miss.push(`${n} ${p}≠${it.price}`); }
+  ok('קרס וחכה וחנות דיג החוף: כל מוצר נכנס לציוד, באותו מחיר', !miss.length && gear.baits.filter((b) => b.water === 'shore').every((b) => CATALOG.coastfishing.items.some((i) => gear.shop[i[0]] === b.id)), miss.join(' | ')); }
 ok('לכל חכה יש פיתיון שמתאים לה בבריכה ובחוף', gear.rods.every((r) => ['pond', 'shore'].every((w) => gear.baits.some((b) => E.baitFits(r.id, b.id, w)))));
 ok('לחם מתאים לחכה הטלסקופית בבריכה ובחוף', E.baitFits('rod-l1', 'bait-bread', 'pond') && E.baitFits('rod-l1', 'bait-bread', 'shore'));
 

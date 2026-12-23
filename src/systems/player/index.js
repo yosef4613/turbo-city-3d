@@ -14,7 +14,7 @@ import { breathe } from '../../core/interior_loader.js';
 import { createSurface } from './surface.js'; // גובה המשטח שרואים (מדרכה, כביש, רחבה) מעל הגובה הפיזי — שהנעליים לא יהיו קבורות
 import { SEAT, GAIT } from './animator.js';
 import { createBody } from './body.js'; // התנוחה של יוסף: כל המצבים והשכבות (מעברים, נעילת כפות, מבט, דיבור, טלפון)
-import { HOLD, ACTION_RATE, holdAt } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
+import { HOLD, ACTION_RATE, CUSTOM, holdAt } from './action_pose.js'; // תנוחות פעולה במשימות (מרימים, בודקים, מתקינים)
 import { createFoot, stepFoot, steerTo, savePrev, FOOT } from './foot.js';
 import { volumeFloor, volumeMove, volumeRay, volumeAt } from '../../shared/volumes.js'; // r4-fortress: מקומות עם כמה מפלסים (מגדל השעון, המבצר)
 import { driveRig, seatGeometry, setDoor, enterFrame, exitFrame, ENTER, EXIT } from './seat.js';
@@ -626,7 +626,7 @@ export default function createPlayer() {
     // פעולה במשימה: setAction('carry'|'inspect'|'work'|…, {prop}) — תנוחה וחפץ בידיים; setAction(null) — חזרה לרגיל
     setAction(kind, opts = {}) {
       act.want = kind || null;
-      act.arg = kind ? opts.arg || null : act.arg; // פרמטרים חיים של התנוחה ('rod': הטיית החכה) — אובייקט של הקורא, נקרא בכל פריים
+      if (kind === 'custom') CUSTOM.fn = opts.pose || null;
       // מתנוחה לתנוחה (הרמה → סחיבה): מיזוג קצר ולא קפיצה
       if (kind && act.kind && kind !== act.kind && act.k > 0.05 && body) body.blend(0.28);
       if (kind) act.kind = kind;
@@ -745,7 +745,7 @@ export default function createPlayer() {
     const S = body.S;
     S.t = t;
     const talkAct = act.kind === 'talk'; // סצנה: יוסף מדבר — הידיים של talker, לא תנוחת עבודה
-    S.act = act.k > 0.001 && !talkAct ? act.kind : null; S.actK = talkAct ? 0 : act.k; S.box = act.box; S.arg = act.arg || null; S.prop = !!act.prop;
+    S.act = act.k > 0.001 && !talkAct ? act.kind : null; S.actK = talkAct ? 0 : act.k; S.box = act.box; S.prop = !!act.prop;
     S.talk = simT < speakUntil || (talkAct && !!act.want); S.listen = listening;
     S.phone = simT < phoneUntil && state === 'foot' && !pup && !act.want && !listening && !look3;
     const A = ctx.api('audio');

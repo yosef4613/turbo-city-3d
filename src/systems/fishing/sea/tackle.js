@@ -2,6 +2,7 @@
 // ונלחם ליד הסירה, הרשת והגאף של הסקיפר, והדג ביד. הדגמים — models/ (מכונה 86); נבנים כשמתחילים לדוג ומשתחררים בסוף.
 import * as THREE from 'three';
 import * as F from '../models/index.js';
+import { createRig, fishingPose } from '../pose.js'; // הגוף של יוסף כשהוא דג — משותף עם היבשה (מכונה 84)
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -11,7 +12,7 @@ export function createTackle(ctx) {
   const R = () => ctx.api('render'), P = () => ctx.api('player');
   const root = new THREE.Group(); root.name = 'sea-tackle';
   let on = false, rod = null, holder = null, ln = null, lure = null, sink = null, fish = null, tool = null, gulls = null, gullAt = null, bend = 0, dip = 0, spin = 0, crank = 0, gone = null, K = {}, inRoot = false;
-  const arg = { raise: 0.6, lean: 0, fight: 0, reel: null, top: false, dx: 0, dy: 0, dz: 0 };
+  const J = createRig(), pose = (p, k, t) => fishingPose(J, p, k, t), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   const _v = new THREE.Vector3(), tip = new THREE.Vector3(), L = new THREE.Vector3(), G = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
   const attach = () => { if (!inRoot) { R().add(root); inRoot = true; } };
   const detach = () => { if (inRoot && !on && !gone && !gulls) { R().remove(root); root.removeFromParent(); inRoot = false; } };
@@ -23,19 +24,19 @@ export function createTackle(ctx) {
   }
 
   return {
-    warm: () => F.setup(ctx), active: () => on, arg,
+    warm: () => F.setup(ctx), active: () => on,
     // להקת השחפים של הנקודה הקרובה (הדגם המפורט; props.js מצייר את הרחוקות)
     birds(s) { if ((s && s.id) === gullAt) return; if (gulls) { gulls.dispose(); gulls = null; } gullAt = s ? s.id : null; if (s) { attach(); gulls = F.birds(s.x, s.z, { n: 7, r: 13, h: 9 }); root.add(gulls.group); } else detach(); },
     start(b, f, cfg) {
       clear(); on = true; bend = 0.05; dip = 0; attach(); K = { splashed: false };
-      rod = F.rodMesh(cfg.rod); holder = new THREE.Group(); holder.name = 'sea-rod'; holder.add(rod.group); ln = F.line(); lure = F.rig(RIGS[cfg.bait] || cfg.bait); sink = cfg.weight === 'w0' || cfg.bait === 'sea-jig' ? null : F.rig('sinker');
-      root.add(ln.group, lure.group); if (sink) root.add(sink.group); Object.assign(arg, { raise: 0.55, lean: 0, fight: 0, reel: null, top: cfg.rod !== 'SR-JIG' });
-      P().setAction('rod', { prop: holder, arg });
+      rod = F.rodMesh(cfg.rod); holder = new THREE.Group(); holder.name = 'sea-rod'; holder.add(rod.group); root.add(holder); ln = F.line(); lure = F.rig(RIGS[cfg.bait] || cfg.bait); sink = cfg.weight === 'w0' || cfg.bait === 'sea-jig' ? null : F.rig('sinker');
+      root.add(ln.group, lure.group); if (sink) root.add(sink.group); Object.assign(J, createRig(), { elev: 0.55, reelScale: cfg.rod === 'SR-JIG' ? 1.4 : -1.1 });
+      P().setAction('custom', { prop: null, pose });
     },
     bite() { dip = 1; }, hook() { dip = 0; },
     lose() { if (fish) { fish.dispose(); fish = null; } for (const m of [ln, lure, sink]) if (m) m.group.visible = false; },
     land(kind) { if (tool) tool.dispose(); tool = kind === 'net' ? F.landingNet(true) : F.gaff(); tool.kind = kind; root.add(tool.group); F.splash(L.x, L.z, 1.3); },
-    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.removeFromParent(); P().setAction(f.len > 75 ? 'carryHeavy' : 'carry', { prop: null }); },
+    show(f) { K.show = true; for (const m of [ln, lure, sink, tool]) if (m) m.group.visible = false; holder.visible = false; K.showT = 0; J.fishW = cl(f.len / 100 * 0.24, 0.07, 0.3); J.fishH = 0; },
     // "תפוס ושחרר": הדג חוזר למים ושוחה לדרכו
     release() { if (!fish) return; if (gone) gone.m.dispose(); gone = { m: fish, t: 0, x: K.rx, z: K.rz, h: K.h || 0 }; fish = null; F.splash(gone.x, gone.z, 1.4); },
     step(dt, b, f) { if (f.jerk) { dip = -0.8; f.jerk = 0; } },
@@ -44,13 +45,14 @@ export function createTackle(ctx) {
       const fight = f.phase === 'fight', q = f.fight, tight = fight ? cl(0.2 + q.T * 0.85, 0, 1.15) : f.phase === 'bite' ? 0.42 + 0.34 * Math.sin(spin * 17) : f.phase === 'land' ? 0.8 : f.troll ? 0.26 + 0.05 * Math.sin(spin * 5) : 0.09 + 0.03 * Math.sin(spin * 1.7) + Math.max(0, dip) * 0.4 - Math.min(0, dip) * 0.35;
       bend += (tight - bend) * (1 - Math.exp(-dt * 9)); dip += (0 - dip) * Math.min(1, dt * 5);
       const o = ctx.api('vehicles').object3d(b.vid); if (!o) return; o.updateMatrixWorld();
-      if (!K.show) { // החכה: רגילה — מעט מעל האופק; במאבק — נמשכת למעלה ויורדת (פמפום), ונוטה נגד הדג
-        const pump = fight && f.reeling ? 0.16 * Math.sin(spin * 2.6) : 0, wantR = fight || f.phase === 'land' ? 0.92 + pump : f.phase === 'bite' ? 0.42 : 0.55 - dip * 0.55, wantL = fight ? (f.lean || 0) * 0.85 : 0, k = 1 - Math.exp(-dt * 8);
-        arg.raise += (wantR - arg.raise) * k; arg.lean += (wantL - arg.lean) * k; arg.fight += ((fight ? 0.45 + 0.55 * q.T : 0) - arg.fight) * k * 0.6;
-        const turning = f.phase === 'drop' ? 0 : fight && f.reeling ? (f.elec ? 24 : 9.5) : 0; crank += turning * dt; arg.reel = fight && !f.elec ? crank : null;
-        // בתוך הקבוצה של יוסף: ‎-Z קדימה. הסירה מתנדנדת — והוא איתה
-        E.set(arg.raise, -arg.lean * 0.6, 0); rod.group.quaternion.setFromEuler(E); rod.bend(cl(bend, 0, 1.2), fight ? cl(q.side * 0.7 - arg.lean * 0.4, -1, 1) : 0); if (rod.reel) rod.reel(f.phase === 'drop' ? spin * 20 : crank);
-        rod.group.updateWorldMatrix(true, true); rod.tip.getWorldPosition(tip);
+      // החכה בידיים: רגילה — מעט מעל האופק; במאבק — נמשכת למעלה ויורדת (פמפום), ונוטה נגד הדג. pose.js מניח את הידיים על אותו מצב
+      const pump = fight && f.reeling ? 0.16 * Math.sin(spin * 2.6) : 0, k0 = 1 - Math.exp(-dt * 8);
+      J.elev += ((fight || f.phase === 'land' ? 0.92 + pump : f.phase === 'bite' ? 0.42 : 0.55 - dip * 0.55) - J.elev) * k0; J.yaw += ((fight ? (f.lean || 0) * 0.55 : 0) - J.yaw) * k0; J.back += ((fight ? 0.35 + 0.65 * q.T : 0) - J.back) * k0 * 0.6; J.lean = J.yaw;
+      crank += (fight && f.reeling ? (f.elec ? 24 : 9.5) : 0) * dt; J.reelK += ((fight && f.reeling && !f.elec ? 1 : 0) - J.reelK) * k0; J.crank = crank; J.look += ((fight ? 0.1 : 0.04) - J.look) * k0; J.show += ((K.show ? 1 : 0) - J.show) * (1 - Math.exp(-dt * 7));
+      if (!K.show) {
+        local(b, S.x, d.y, S.z, holder.position); o.getWorldQuaternion(_q); holder.quaternion.copy(_q).multiply(_q2.setFromAxisAngle(UP, -h));
+        rod.group.position.set(J.gx, J.gy, J.gz); E.set(J.elev, -J.yaw, 0); rod.group.quaternion.setFromEuler(E); rod.bend(cl(bend, 0, 1.2), fight ? cl(q.side * 0.7 - J.yaw * 0.7, -1, 1) : 0); rod.reel(f.phase === 'drop' ? spin * 20 : crank);
+        holder.updateWorldMatrix(true, true); rod.tip.getWorldPosition(tip);
       }
       // איפה החוט נכנס למים, ביחס ליוסף
       const sx = Math.sin(h), sz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), far = f.troll ? 15 : fight ? cl(1.7 + q.dist * 0.16, 1.7, 9) : 1.75 + Math.min(1.2, f.depth * 0.03), sw = fight ? q.side * cl(q.dist * 0.2, 0.4, 5) : 0;
@@ -67,9 +69,9 @@ export function createTackle(ctx) {
       // הדג: רואים אותו מתחת למים כשהוא קרוב, ואז עולה אל הרשת, ואל הידיים
       if (f.fish && (f.phase === 'land' || f.phase === 'show' || (fight && q.dist < 14))) {
         if (!fish) { fish = F.fishMesh(f.fish.id, f.fish.len / 100); fish.group.rotation.order = 'YXZ'; root.add(fish.group); }
-        const g = fish.group, big = f.fish.len > 75, yaw = bh + h;
+        const g = fish.group, yaw = bh + h;
         if (f.phase === 'show') {
-          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + (big ? 0.86 : 1.0) + fish.girth.down * 0.8, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
+          local(b, S.x + sx * (0.36 + fish.girth.side * 0.5), d.y + 1.14 + fish.girth.down, S.z + sz * (0.36 + fish.girth.side * 0.5), _v); g.position.copy(_v); g.rotation.set(0.04 * Math.sin(spin * 7), -yaw + Math.PI / 2, 0);
           if (f.t < 2.6) fish.flop(spin, 0.35); else fish.hold(spin, 0.6); K.h = yaw; K.rx = _v.x + Math.sin(yaw) * 1.7; K.rz = _v.z - Math.cos(yaw) * 1.7;
         } else if (f.phase === 'land') {
           const k = cl((f.t - 0.45) / 0.95, 0, 1), e = k * k * (3 - 2 * k); local(b, S.x + sx * 0.55, d.y + 1.0, S.z + sz * 0.55, _v); g.position.set(wx + (_v.x - wx) * e, wy - 0.08 + (_v.y - wy) * e + 0.3 * Math.sin(e * Math.PI), wz + (_v.z - wz) * e); g.rotation.set(tool && tool.kind === 'gaff' ? 0.7 * (1 - e * 0.6) : 0.15, -yaw + (Math.PI / 2) * e + 1.2 * (1 - e), 0); fish.flop(spin, 0.9);

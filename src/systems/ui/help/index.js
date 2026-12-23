@@ -72,7 +72,7 @@ export function createHelp(U, env) {
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
-    else if (e.open === 'phone') s.ctx = 'phone';
+    else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
     else if (inRoom()) s.ctx = 'room'; // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
@@ -94,8 +94,9 @@ export function createHelp(U, env) {
   }
   function renderBar() {
     const s = barState();
+    const fk = s && s.ctx === 'free' ? api('fishing', 'keys') : null; // דגים עכשיו: המקשים של הדיג
     if (!s) { if (S.barKey !== '-') { S.barKey = '-'; S.barId = 'hidden'; bar.classList.remove('on'); } return; }
-    const b = barFor(s);
+    const b = fk ? { id: 'fishing', keys: [...fk, ['F1', 'כל המקשים וההוראות', 'f1']] } : barFor(s);
     bar.classList.toggle('tut', !!(U.opening && U.opening.steps && U.opening.steps.on) && s.ctx !== 'phone' && s.ctx !== 'map' && s.ctx !== 'menu'); // בהדרכה — רק המקש החשוב ו-F1; השאר בכרטיס שלה
     const key = b.id + '|' + b.keys.map((k) => k[0] + ':' + k[1]).join('|');
     if (key === S.barKey) return;
