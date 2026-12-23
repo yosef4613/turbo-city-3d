@@ -64,6 +64,7 @@ function waterMat() {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   WATER = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.34, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  WATER.emissive.set(0xaab4bc); WATER.emissiveMap = t; WATER.emissiveIntensity = 0; // בלילה — מעט אור רחוב על המים (createFlood.tick)
   WATER.name = 'ch5-flood';
   return WATER;
 }
@@ -124,11 +125,29 @@ export function createFlood(E, o) {
       if (o.flat) { const u = headingOf(P[1][0] - P[0][0], P[1][1] - P[0][1]); if (o.flush && (x - P[0][0]) * fx(u) + (z - P[0][1]) * fz(u) < 0) return 0; return Math.max(0, base + F.level - groundY(E, x, z)); }
       return F.level * prof(s, lat);
     },
-    tick(t) { waterMat().map.offset.x = (t * 0.035) % 1; mesh.position.y = Math.sin(t * 1.3 + base) * 0.008; },
+    tick(t) { const w = waterMat(), h = E.tod ? E.tod() : 12; w.map.offset.x = (t * 0.035) % 1; w.emissiveIntensity = h > 19.5 || h < 5.5 ? 0.2 : h > 17.5 ? 0.07 : 0; mesh.position.y = Math.sin(t * 1.3 + base) * 0.008; },
     dispose() { mesh.removeFromParent(); geo.dispose(); },
   };
   F.set(o.level || 0);
   return F;
+}
+
+// הילת אור על הקרקע ועל המים סביב מנורה (בלי אור חי): עיגול מצויר, חיבור. intensity לפי השעה
+let POOL = null, POOLG = null;
+export function lightPool(E, x, z, r = 5, y) {
+  if (!POOL) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d'), q = g.createRadialGradient(64, 64, 2, 64, 64, 63);
+    q.addColorStop(0, 'rgb(150,116,66)'); q.addColorStop(0.35, 'rgb(76,58,34)'); q.addColorStop(0.7, 'rgb(22,17,10)'); q.addColorStop(1, 'rgb(0,0,0)');
+    g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    POOL = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    POOLG = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  }
+  const o = new THREE.Mesh(POOLG, POOL), h = E.tod ? E.tod() : 12;
+  o.position.set(x, (Number.isFinite(y) ? y : groundY(E, x, z)) + 0.05, z); o.scale.set(r, 1, r); o.renderOrder = 5;
+  o.visible = h > 17.5 || h < 6;
+  return o;
 }
 
 // טבעות ונתזים — שתי קריאות ציור לכל המים שבסביבה (חיבור: הצבע נמוג לשחור במקום שקיפות לכל מופע)
@@ -475,7 +494,7 @@ export function createER(E) {
     tick(dt) { if (k === want || !doors.length) return; k = clamp(k + Math.sign(want - k) * dt * 1.6, 0, 1); const e = ease(k); doors[0].position.x = -0.63 - e * 1.16; doors[1].position.x = 0.63 + e * 1.16; },
   };
 }
-function erOn(k) { const er = createER(k.E); k.add(er.group); k.onTick((dt) => er.tick(dt)); return er; }
+function erOn(k) { const er = createER(k.E), p = rel2(er.D, 0, 3.2); k.add(er.group); k.add(lightPool(k.E, p.x, p.z, 7)); k.onTick((dt) => er.tick(dt)); return er; }
 
 // החלונות: רצועה לכל קומה, צבע לכל קומה — חשוך או דלוק. קריאת ציור אחת
 function hospitalLights(k) {
@@ -566,7 +585,7 @@ function rel2(at, r, f) { return { x: at.x + Math.cos(at.h) * r + fx(at.h) * f, 
 const WHO = { m22_elder: LOOKS.elder, m22_driver: DRIVER2, m22_father: { ...LOOKS.man, age: 34 } };
 const NIGHT = (k) => { if (!k.E.isPhase('night')) k.E.setTimeOfDay('night'); };
 const amb = (k) => k.E.roleVehicle(k.M, 'ambulance');
-export const CREW = { on: false, off: [], ids: ['shmuel', 'm22_elder', 'm22_driver', 'm22_father'] };
+export const CREW = { on: false, forget: (id) => BACK.delete(id), off: [], ids: ['shmuel', 'm22_elder', 'm22_driver', 'm22_father'] };
 // הצוות והמטופלים שכבר באמבולנס (גם אחרי טעינה / "נסה שוב"): מי שלא יושב — מושב מיד. מחזיר true כשכולם בפנים
 function aboard(k, ids) {
   let ok = false;
@@ -576,9 +595,9 @@ function aboard(k, ids) {
     if (!v || !k.N) return !k.N;
     CREW.on = true;
     for (const id of ['shmuel', ...ids]) {
-      const r = k.N.riding(id);
+      const r = riding(k, id);
       if (r && r.vid === v.id && r.phase === 'in') continue;
-      if (r) k.N.unride(id);
+      if (r) unride(k, id);
       k.npc(id, { x: v.x + 2.6, z: v.z, h: v.heading }, { look: WHO[id], keep: true });
       seatIn(k, id, v.id, true);
     }
@@ -586,8 +605,43 @@ function aboard(k, ids) {
     return true;
   };
 }
-const seatIn = (k, id, vid, instant) => k.N.board(id, { vid, instant, hurt: id !== 'shmuel' && id !== 'm22_driver', seat: id === 'shmuel' ? ['front', 'rearL'] : ['rearR', 'rearL', 'rearM', 'front'] });
-// העלאה לאמבולנס עם גיבוי: זזו באמצע / נתקע — מנסים שוב, ואחרי 12 שניות יושבים
+// לאמבולנס יש במערכת הנוסעים רק מושב קדמי (לשמואל). המטופלים יושבים בתא האחורי: הולכים אל הדלתות מאחור, עולים, ויושבים על הספסל.
+const BACK = new Map(); // id → { phase: 'walk'|'step'|'in'|'out', slot, t }
+function backIn(k, id, vid, instant) {
+  const V = k.V, v0 = V.get(vid), n = k.N.get(id);
+  if (!v0 || !n) return;
+  const used = new Set([...BACK.values()].filter((q) => q.id !== id && k.N.get(q.id)).map((q) => q.slot));
+  const o = { id, vid, slot: used.has(0) ? 1 : 0, phase: instant ? 'in' : 'walk', t: 0, x: n.x, z: n.z, y: n.y, h: n.heading };
+  BACK.set(id, o);
+  const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, seat = V.seat(vid, 'passenger'), fl = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
+  const lx = o.slot ? -0.5 : 0.5, lz = L - 1.5, sitting = { vid, lx, ly: fl, lz, lh: o.slot ? Math.PI / 2 : -Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : 1.6;
+  let way = null;
+  k.N.follow(id, () => {
+    const v = V.get(vid);
+    if (!v) return null;
+    if (o.phase === 'in') return sitting;
+    const at = { x: v.x, z: v.z, h: v.heading }, rear = rel2(at, 0, -L - 0.75);
+    o.t += 1 / 60;
+    if (o.phase === 'walk') {
+      if (!way) { const dx = o.x - v.x, dz = o.z - v.z, f = dx * fx(v.heading) + dz * fz(v.heading), r = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); way = f > -L ? [rel2(at, Math.sign(r || 1) * (sp.w / 2 + 0.8), -L - 0.3)] : []; }
+      const q = way[0] || rear, d = Math.hypot(q.x - o.x, q.z - o.z);
+      if (d < 0.25) { if (way.length) way.shift(); else { o.phase = 'step'; o.t = 0; } } else { const h = headingOf(q.x - o.x, q.z - o.z), s = Math.min(d, spd / 60); o.h += wrap(h - o.h) * 0.16; o.x += fx(h) * s; o.z += fz(h) * s; }
+      if (Math.abs(v.speed || 0) > 1.5) { way = null; }
+      return { x: o.x, z: o.z, heading: o.h, state: 'walk', speed: spd };
+    }
+    // עולים / יורדים מאחור
+    const out = o.phase === 'out', e = smooth(o.t / 1.1), m = out ? 1 - e : e, c = rel2(at, lx * m, -L - 0.75 + (0.75 + 1.5) * m), gy = k.ground(c.x, c.z);
+    o.x = c.x; o.z = c.z; o.h = out ? wrap(v.heading + Math.PI) : v.heading;
+    if (e >= 1) { if (out) { o.phase = 'stood'; return { x: c.x, z: c.z, heading: o.h, state: 'stand' }; } if (o.phase === 'step') { o.phase = 'in'; return sitting; } }
+    return { x: c.x, y: gy + smooth(m * 1.6) * 0.62, z: c.z, heading: o.h, state: 'walk', speed: 1 };
+  });
+}
+function backOut(k, id) { const o = BACK.get(id); if (o && o.phase === 'in') { o.phase = 'out'; o.t = 0; } }
+const seatIn = (k, id, vid, instant) => (id === 'shmuel' ? k.N.board(id, { vid, instant, seat: ['front'] }) : backIn(k, id, vid, instant));
+// איפה הדמות: null — לא ברכב · {vid, phase}
+const riding = (k, id) => { if (id === 'shmuel') return k.N.riding(id); const o = BACK.get(id); return o && k.N.get(id) ? o : null; };
+const unride = (k, id) => { if (id === 'shmuel') k.N.unride(id); else { BACK.delete(id); k.N.follow(id, null); } };
+// העלאה לאמבולנס עם גיבוי: זזו באמצע / נתקע — מנסים שוב, ואחרי 14 שניות יושבים
 function boarding(k, ids) {
   let t = 0;
   return (dt) => {
@@ -596,12 +650,13 @@ function boarding(k, ids) {
     t += dt;
     let all = true;
     for (const id of ids) {
-      const r = k.N.riding(id);
+      let r = riding(k, id);
       if (r && r.phase === 'in') continue;
+      if (r && r.phase === 'stood') { unride(k, id); r = null; } // עמד ליד הרכב אחרי ירידה — עולה מחדש
       all = false;
       if (!k.N.get(id)) k.npc(id, { x: v.x + 3, z: v.z, h: v.heading }, { look: WHO[id], keep: true });
       k.keep(id);
-      if (t > 12) { if (r) k.N.unride(id); seatIn(k, id, v.id, true); } else if (!r && Math.abs(v.speed || 0) < 0.6) { k.N.follow(id, null); seatIn(k, id, v.id, false); }
+      if (t > 14) { if (r) unride(k, id); seatIn(k, id, v.id, true); } else if (!r && Math.abs(v.speed || 0) < 0.6) seatIn(k, id, v.id, false);
     }
     return all;
   };
@@ -644,7 +699,7 @@ function stageCall1(k) {
   const { st, s, E, N } = k, L = (id) => s.lines.filter((l) => id.includes(l.id));
   const inside = aboard(k, []);
   let ph = 'drive', w = null, t = 0, nose = null, up = null, said = false;
-  const go = (p) => { ph = st.phase = p; t = 0; st.req = p === 'wade' || p === 'escort' ? { foot: true } : undefined; if (st.req === undefined) delete st.req; k.dirty(); };
+  const go = (p) => { ph = st.phase = p; t = 0; if (p === 'wade' || p === 'escort') st.req = { foot: true }; else if (p === 'board' || p === 'hand') st.req = null; else delete st.req; k.dirty(); };
   function build() {
     w = water(k, { onDeep: () => {} });
     w.flood({ path: C1.flood, w: 34, level: 0.27, ramp: 8, rampW: 5 });
@@ -656,6 +711,7 @@ function stageCall1(k) {
     // פנס רוח על השולחן — הזקן נראה גם בלילה
     S.cyl(0.07, 0.08, 0.2, 0xffd98a, rel2(T, 0.55, 0.25).x, y + 0.86, rel2(T, 0.55, 0.25).z);
     k.add(S.mesh());
+    k.add(lightPool(E, T.x, T.z, 6.5, y + 0.3)); k.add(lightPool(E, T.x, T.z, 0.7, y + 0.72));
     k.npc('m22_elder', { x: T.x, z: T.z, y: y + 0.755, h: T.h }, { look: WHO.m22_elder, keep: true });
     N.wave('m22_elder', true);
   }
@@ -676,8 +732,7 @@ function stageCall1(k) {
       if (!w) return 'hold';
       if (ph === 'drive') { if (stopped(k, C1.stop, 13)) { go('wade'); N.alight('shmuel', { stay: true }); } }
       else if (ph === 'wade') {
-        const v = amb(k);
-        if (p.vid && v && dist(v, C1.stop) > 45) { up = null; go('drive'); return 'hold'; }
+        if (dist(p, C1.stop) > 90) { go('drive'); return 'hold'; } // נסע משם — חוזרים להתחלה של הקריאה
         if (!said && !p.vid && dist(p, C1.table) < 14) { said = true; k.say(L(['m22.04']), 'scene'); N.wave('m22_elder', false); }
         k.look('m22_elder', p);
       } else if (ph === 'hand') { if (t > 1.1) { k.pose(null); k.lock(false); escort(k, 'm22_elder', w, 2); go('escort'); k.say(L(['m22.05']), 'scene'); k.after(2.2, float); } }
@@ -689,7 +744,7 @@ function stageCall1(k) {
     },
     interact() {
       if (ph !== 'wade' || k.pos().vid || dist(k.pos(), C1.table) > 2.7) return false;
-      go('hand'); st.req = null; k.lock(true); k.pose('give'); N.gesture('m22_elder', 'thanks', 1.2);
+      go('hand'); k.lock(true); k.pose('give'); N.gesture('m22_elder', 'thanks', 1.2);
       return true;
     },
     target() {
@@ -703,7 +758,7 @@ function stageCall1(k) {
       if (ph === 'wade') return dist(k.pos(), C1.table) <= 2.7 ? F_KEY + 'תן לו יד' : 'לך במים אל הזקן שעל השולחן';
       if (ph === 'hand') return 'יורדים לאט…';
       if (ph === 'escort') return 'לאט לאט — ללוות אותו לאמבולנס';
-      return 'עולים לאמבולנס — רגע אחד';
+      return k.pos().vid ? 'עולים לאמבולנס — רגע אחד' : 'הם עולים — היכנס לאמבולנס (E)';
     },
   };
 }
@@ -717,7 +772,7 @@ function stageCall2(k) {
   const inside = aboard(k, ['m22_elder']);
   const hd = headingOf(C2.car.x - C2.stop.x, C2.car.z - C2.stop.z);
   let ph = 'drive', w = null, t = 0, car = null, C = null, hold = null, rope = null, Lc = 0, fly = 0, up = null, d0 = 0, end = 1;
-  const go = (p) => { ph = st.phase = p; t = 0; if (p === 'cable') st.req = { foot: true }; else if (p === 'throw') st.req = null; else delete st.req; k.dirty(); };
+  const go = (p) => { ph = st.phase = p; t = 0; if (p === 'cable') st.req = { foot: true }; else if (p === 'throw' || p === 'board') st.req = null; else delete st.req; k.dirty(); };
   const half = (v) => ((k.V.spec(v.type) || {}).len || 5) / 2;
   const bumper = () => { const v = amb(k); return { ...rel2({ x: v.x, z: v.z, h: v.heading }, 0, end * (half(v) + 0.05)), y: (v.y || k.ground(v.x, v.z)) + 0.55 }; };
   const hook = () => ({ ...rel2({ ...C, h: C.h }, 0, -2.15), y: k.ground(C.x, C.z) + 0.6 });
@@ -731,6 +786,7 @@ function stageCall2(k) {
     const roof = ((car && k.V.spec(k.V.get(car).type)) || {}).h || 1.45;
     N.follow('m22_driver', () => { const b = rel2(C, 0, -0.35); return { x: b.x, y: k.ground(C.x, C.z) + roof - 0.02, z: b.z, heading: wrap(C.h + Math.PI), state: 'stand' }; });
     N.wave('m22_driver', true);
+    k.add(lightPool(E, C2.car.x, C2.car.z, 9, k.ground(C2.car.x, C2.car.z) + 0.86));
     const S = shapes();
     // מחסום קטן לפני המים: שלט ושני חרוטים
     for (const [r, f] of [[4.6, 3], [-4.6, 3]]) { const q = rel2({ ...C2.stop, h: hd }, r, f), y = k.ground(q.x, q.z); S.cyl(0.03, 0.2, 0.62, 0xe8651d, q.x, y + 0.33, q.z, 0, 0, 0, 8); S.cyl(0.09, 0.13, 0.14, 0xf4f4f0, q.x, y + 0.4, q.z, 0, 0, 0, 8); }
@@ -760,7 +816,7 @@ function stageCall2(k) {
           hold = k.holdF({ at, r: 2.6, sec: 2.5, pose: 'work', label: 'לקשור את הכבל לאמבולנס', onDone: () => { go('throw'); rope.visible = true; fly = 0; k.pose('pull'); k.lock(true); N.wave('m22_driver', false); } });
           hold.at = at;
         }
-      } else if (ph === 'cable') { if (p.vid && dist(v, C2.stop) > 30) { go('drive'); hold = null; } }
+      } else if (ph === 'cable') { if (dist(p, C2.stop) > 60) { go('drive'); hold = null; } }
       else if (ph === 'throw') { fly = clamp(t / 1.1, 0, 1); if (t > 1.2 && !st.caught) { st.caught = true; N.gesture('m22_driver', 'brace', 2); k.note('הנהג תפס וקשר. עכשיו לאחור — לאט!'); } if (t > 2.2) { k.pose(null); k.lock(false); const a = bumper(), b = hook(); Lc = Math.hypot(a.x - b.x, a.z - b.z) + 0.4; d0 = w.depthAt(C.x, C.z); go('pull'); } }
       else if (ph === 'pull') {
         const a = bumper(), b = hook(), d = Math.hypot(a.x - b.x, a.z - b.z);
@@ -779,7 +835,7 @@ function stageCall2(k) {
           k.say(L(['m22.08', 'm22.09']), 'scene');
           up = boarding(k, ['m22_driver']); go('board');
         }
-      } else if (ph === 'board') { const g = k.get('m22_driver'); if (g && !N.riding('m22_driver') && dist(g, v) > 14 && !up.w) { up.w = true; k.walk('m22_driver', [rel2({ x: v.x, z: v.z, h: v.heading }, 3, 0)]); return 'hold'; } if ((!up.w || dist(g, v) < 9 || t > 9) && up(dt)) return 'done'; }
+      } else if (ph === 'board') { const g = k.get('m22_driver'); if (g && !riding(k, 'm22_driver') && dist(g, v) > 14 && !up.w) { up.w = true; k.walk('m22_driver', [rel2({ x: v.x, z: v.z, h: v.heading }, 3, 0)]); return 'hold'; } if ((!up.w || dist(g, v) < 9 || t > 9) && up(dt)) return 'done'; }
       return 'hold';
     },
     interact: () => (ph === 'cable' && hold ? hold.press() : false),
@@ -820,7 +876,7 @@ function stageCall3(k) {
       t += dt;
       inside();
       const p = k.pos();
-      if (!w && dist(p, C3.stop) < 180) { w = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); f = call3Water(k, w, 0.06); k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }); bundle(k); }
+      if (!w && dist(p, C3.stop) < 180) { w = water(k, { onDeep: () => k.warn('עמוק מדי — חזור!') }); f = call3Water(k, w, 0.06); k.npc('m22_father', C3.dad, { look: WHO.m22_father, keep: true }); bundle(k); k.add(lightPool(E, C3.dad.x, C3.dad.z, 5.5, k.ground(C3.dad.x, C3.dad.z) + 0.05)); }
       if (!w) return 'hold';
       if (ph === 'drive') { k.look('m22_father', p); if (stopped(k, C3.stop, 13)) { up = boarding(k, ['m22_father']); go('board'); k.say(s.lines, 'scene'); w.rise(f[1], 0.72, 14); } }
       else if (ph === 'board' && up(dt) && t > 3) { k.warn('המים סגרו את הדרך חזרה — ממשיכים ישר, מסביב'); return 'done'; }
@@ -852,16 +908,16 @@ export function enterER(k, er, ids, then) {
   const T = {
     start() {
       ph = 'out'; t = 0;
-      ids.forEach((id, j) => k.after(j * 0.7, () => { const r = N.riding(id); if (r && r.phase === 'in') N.alight(id, { stay: true }); k.keep(id); }));
+      ids.forEach((id, j) => k.after(j * 0.7, () => { backOut(k, id); k.keep(id); }));
     },
     get done() { return ph === 'done'; },
     tick(dt) {
       t += dt;
       if (ph === 'out') {
-        const okOut = ids.every((id) => { const r = N.riding(id); return !r || r.phase === 'stood'; });
+        const okOut = ids.every((id) => { const r = riding(k, id); return !r || r.phase === 'stood'; });
         if ((t > 2 && okOut) || t > 9) {
           ph = 'load'; t = 0;
-          for (const id of ids) { N.unride(id); if (id !== bed) { const q = ids.indexOf(id); k.walk(id, [rel2(D, 1.4 + q * 0.5, 5.5), rel2(D, 0.6, 2)]); } }
+          for (const id of ids) { unride(k, id); if (id !== bed) { const q = ids.indexOf(id); k.walk(id, [rel2(D, 1.4 + q * 0.5, 5.5), rel2(D, 0.6, 2)]); } }
           if (bed) k.walk(bed, [side]);
           er.open(true);
         }
@@ -872,7 +928,7 @@ export function enterER(k, er, ids, then) {
         }
       } else if (ph === 'roll') {
         const q = path[i], d = dist(G, q);
-        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id, j) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: [21 + j * 1.2, -20, 0], lines: ['תודה, צוות טורבו.'] })))); for (const id of [...ids, doc]) { N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
+        if (d < 0.15) { if (++i >= path.length) { ph = 'done'; CREW.off.push(onRoom(k.E, 'hospital', (R) => ids.forEach((id, j) => R.addPerson({ id, role: id === 'm22_elder' ? 'elder' : 'visitor', look: WHO[id], room: 'er', at: [21 + j * 1.2, -20, 0], lines: ['תודה, צוות טורבו.'] })))); for (const id of [...ids, doc]) { BACK.delete(id); N.follow(id, null); k.gone(id); } g.visible = false; er.open(false); if (then) then(); } }
         else { const h = headingOf(q.x - G.x, q.z - G.z), v = Math.min(d, 1.35 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 5); G.x += fx(h) * v; G.z += fz(h) * v; }
         pose();
       }
@@ -884,7 +940,7 @@ function stageER(k) {
   const { st, s, N } = k, ids = s.riders || [];
   const inside = aboard(k, ids);
   let ph = 'drive', w = null, er = null, T = null, via = s.via || null, t = 0, left = s.time || 0, bun = null;
-  const go = (p) => { ph = st.phase = p; t = 0; k.dirty(); };
+  const go = (p) => { ph = st.phase = p; t = 0; if (p !== 'drive') st.req = null; k.dirty(); };
   return {
     enter() { NIGHT(k); st.phase = 'drive'; if (ids.includes('m22_father')) bun = bundle(k); },
     tick(dt) {
@@ -904,12 +960,11 @@ function stageER(k) {
         return 'hold';
       }
       T.tick(dt);
-      const v = amb(k);
       if (T.done && ph === 'enter') {
         go('bye'); k.note(s.done || 'המטופלים אצל הרופא');
         if (s.last) N.alight('shmuel', { stay: true });
       }
-      if (ph === 'bye' && t > (s.last ? 2.6 : 1.2)) { if (s.last) { N.wave('shmuel', true); } void v; return 'done'; }
+      if (ph === 'bye' && t > (s.last ? 2.6 : 1.2)) { if (s.last) { N.wave('shmuel', true); } return 'done'; }
       return 'hold';
     },
     target() {

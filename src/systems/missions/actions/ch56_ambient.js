@@ -110,6 +110,7 @@ function crewCleanup(E, info) {
     const r = N.riding(id);
     if (!info.active && dist(g, p) < 70 && !(r && r.phase === 'in')) { left++; continue; }
     if (r) N.unride(id);
+    CREW.forget(id);
     N.despawn(id);
   }
   if (!left) { CREW.on = false; for (const f of CREW.off.splice(0)) f(); } // וגם המטופלים שבתוך המיון
