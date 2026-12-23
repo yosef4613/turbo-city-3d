@@ -147,9 +147,9 @@ if (needBrowser) {
       const spikes = [];
       const t0 = Date.now();
       for (const id of ids) {
-        const r = await page.evaluate((id) => {
+        const r = await page.evaluate(async (id) => {
           const G0 = window.__TC3D.state().missions.guard.total;
-          const res = window.__solveMission(id, {});
+          const res = await window.__solveMission(id, {});
           const g = window.__TC3D.state().missions.guard;
           res.repairs = (g.total > G0 ? g.repairs.slice(-Math.min(50, g.total - G0)) : []).map((x) => `${x.stepId} ${x.kind}:${x.action}`); // תיקונים של guard.js
           res.maxMs = window.__TC3D.state().missions.maxMs;
@@ -306,7 +306,7 @@ if (needBrowser) {
     if (run('d')) {
       console.log('— ד) משימות צד ופעילויות');
       const { page, errors } = await open('?test=missions');
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate(async () => {
         const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), EC = T.api('economy');
         const out = {};
         T.step(30);
@@ -351,9 +351,9 @@ if (needBrowser) {
         T.step(70);
         T.api('police').setWanted(0, 'test');
         T.emit('police:escaped', { prev: 3 });
-        T.step(3);
+        T.step(900); // אחרי הבריחה — ההודעה של ריבי, ואז השלב הבא
         out.m18escaped = M.active() && M.active().index === 1;
-        out.m18 = window.__solveMission('m18', { noStart: true }).ok;
+        out.m18 = (await window.__solveMission('m18', { noStart: true })).ok;
         return out;
       });
       ok('הצעות הצד אחרי פרק 3 — עד 4 + סיפור', r.offers.length <= 5 && r.offers.length >= 3, r.offers.join(','));
@@ -361,7 +361,7 @@ if (needBrowser) {
       ok('race:finished נפלט (מקום 1)', r.raceEv.some((e) => e.place === 1), JSON.stringify(r.raceEv));
       ok('מירוץ 3 הקפות במסלול', r.track.ok && !r.track.forced.length, r.track.why + ' ' + r.track.forced);
       ok('דריפט בנמל', r.drift.ok, r.drift.why + ' ' + r.drift.forced);
-      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'chase' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
+      ok('m18: נתפסת (police:busted) → כישלון ו"נסה שוב"', r.m18chase === 'mall_escape' && r.m18busted && r.m18retry, JSON.stringify([r.m18chase, r.m18busted, r.m18retry]));
       ok('m18: ברחת (police:escaped) → השלב הבא, והמשימה הושלמה', r.m18escaped && r.m18);
       // קפיצה ודף יומן
       const acts = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/activities/stunts.json'), 'utf8')).stunts.filter((s) => s.kind === 'side');

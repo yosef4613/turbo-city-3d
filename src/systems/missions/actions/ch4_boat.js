@@ -186,7 +186,7 @@ const PARTS = {
   // --- המנוע נכבה ---
   stall: {
     enter(M, s, st, E) {
-      st.phase = 'stall'; st.t = 0; showMeter('boat', null); sfx(E, 'bump', 0.7); st.lp = 0;
+      st.phase = 'stall'; st.t = 0; unscope(M, 'buoys'); showMeter('boat', null); sfx(E, 'bump', 0.7); st.lp = 0;
       // הפתעה: בשקט שאחרי המשיכה הראשונה דולפין אמיתי קופץ ליד הסירה, ונחום מצביע
       st.cord = startCord(E, st, { pulls: 2, beat: (k, c) => { REAL.act(M, s, E, 'pull', null); if (k === 1) { c.pause(3.4); st.lp = 0.001; } E.stepChanged(M); } });
     },

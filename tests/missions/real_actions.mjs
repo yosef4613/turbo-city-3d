@@ -84,11 +84,10 @@ const CASES = [
   },
   // ---------- פרק 3 ----------
   {
-    id: 'm11', title: 'החיפוש בארכיון: מגירות, היומן, חידת המפה וספר המבקרים',
-    actions: [['inspect', 'drawer'], ['inspect', 'drawer'], ['inspect', 'drawer'], ['take', 'paper'], ['inspect', 'paper'], ['mark', 'map'], ['mark', 'map'], ['mark', 'map'], ['inspect', 'visitors_book']],
+    // יש חדר לארכיון: החיפוש בפנים (הפעולות שם של החדר), ומאיתנו — חידת המפה. הגיבוי שבחוץ: מגירות, יומן וספר מבקרים
+    id: 'm11', title: 'החיפוש בארכיון: בתוך החדר, וחידת המפה',
+    actions: [['mark', 'map'], ['mark', 'map'], ['mark', 'map']],
     stops: [
-      { step: 'm11.s2', phase: 'open', wait: 100, shot: 'm11_drawer', check: () => '' },
-      { step: 'm11.s2', phase: 'carry', wait: 30, shot: 'm11_carry_logbook', check: (r) => (/^carry/.test(r.pose || '') ? '' : 'היומן לא ביד: ' + r.pose) },
       { step: 'm11.s2', phase: 'mini_match', wait: 90, shot: 'm11_map_riddle', check: () => '' },
     ],
   },
@@ -134,7 +133,7 @@ const CASES = [
     id: 'm18', title: 'ההוכחות מיעקב, לרכב, ולידיים של אלון',
     actions: [['receive', 'briefcase'], ['load', 'briefcase'], ['unload', 'briefcase'], ['give', 'briefcase']],
     stops: [
-      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') ? '' : 'התיק לא ביד של יעקב') },
+      { step: 'm18.s3', wait: 120, shot: 'm18_yaakov_evidence', check: (r) => (has(r.held, 'briefcase') || r.phase === 'port' ? '' : 'התיק לא ביד של יעקב') }, // עם חדרים: ההוכחות במשרד, לא בשער
       { step: 'm18.s4', phase: 'place', wait: 90, shot: 'm18_evidence_to_alon', check: (r) => (r.hand === 'briefcase' ? '' : 'התיק לא ביד') },
     ],
   },
@@ -240,14 +239,15 @@ try {
     const acts = [];
     await page.setViewportSize({ width: 960, height: 540 });
     for (const S of C.stops) {
-      const r = await page.evaluate(({ id, S }) => {
+      const r = await page.evaluate(async ({ id, S }) => {
         const T = window.__TC3D, M = T.api('missions');
-        const res = window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
+        const res = await window.__solveMission(id, { noStart: true, untilPhase: S.phase, untilStep: S.step });
         const at = M.active();
         const last = (T.events(1)[0] || { seq: 0 }).seq; // אירועים בזמן ההמתנה/הלחיצה — הפותר לא רואה אותם
         if (S.go && at && at.target) { T.api('player').teleport(at.target.x, at.target.z, T.api('player').position().heading); T.step(10); }
         if (S.hold) { if (S.wait) T.step(S.wait); M.trigger('interact'); T.step(S.hold); } else T.step(S.wait || 20);
         const st = M.realState();
+        st.phase = at && at.phase;
         st.objective = (M.active() || {}).objective || '';
         const acts = (res.acts || []).concat(T.events(300).filter((e) => e.seq > last && e.type === 'mission:action').map((e) => ({ seq: e.seq, ...e.payload })));
         return { solved: res.ok, steps: res.steps, forced: res.forced || [], at: at && at.stepId + '|' + (at.phase || ''), state: st, log: st.log || [], acts };
@@ -261,9 +261,9 @@ try {
     }
     // סוף המשימה בלי צילומים — בחלון קטן (כל צעד מצייר פריים; בציור בתוכנה זה היקר)
     await page.setViewportSize({ width: 192, height: 108 });
-    const fin = await page.evaluate(({ id, seq0 }) => {
+    const fin = await page.evaluate(async ({ id, seq0 }) => {
       const T = window.__TC3D, M = T.api('missions');
-      const r = window.__solveMission(id, { noStart: true });
+      const r = await window.__solveMission(id, { noStart: true });
       T.step(30);
       const ev = (M.realState().hist || []).filter((e) => e.n > seq0 && e.id === id).map((e) => [e.action, e.prop]);
       // מה שנשאר בעולם אחרי המשימה (השלט על הקיר)

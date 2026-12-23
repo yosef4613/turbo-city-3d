@@ -6,7 +6,7 @@ import { createDriver } from '../driver.js';
 import { pointAlong, polyLength, progressOn, runLengths } from '../roadnet.js';
 import { ROLES } from '../story.js';
 import { addFx, removeFx, LOOKS } from '../jobs/fx.js';
-import { MB, solidMat, Decals, megaLogo, txt, segBox, cityBlocks } from './ch4_container.js';
+import { MB, mats, Rigid, segBox, cityBlocks } from './ch4_container.js';
 import { REAL, D, clamp, lerp, headingOf, fwdX, fwdZ, wrap, KEY, keyDown, lockPlayer, createCam, createSeq, linesOf, npcPath, showMeter, sfx } from './ch34_kit.js';
 
 const missionId = (E) => { try { const a = E.api('missions').active(); return a ? a.id : null; } catch { return null; } };
@@ -19,12 +19,12 @@ export function suspicionRate(q) {
   // q: {d, behind, covered, moving, horn, looking, mirrorT} → {r, why}
   if (q.horn && q.d < 90) return { r: 26, why: 'צפרת. הוא הסתכל אחורה' };
   if (q.looking) { // הנהג עומד ליד המשאית ומסתכל סביב
-    if (q.covered) return { r: -12, why: 'מוסתר' };
+    if (q.covered) return { r: -12, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
     if (q.moving) return { r: q.d < 9 ? 10 : -3, why: 'עובר כמו כל נהג' };
     if (q.d < RULES.mirror) return { r: 15, why: 'עצרת לידו, והוא רואה אותך' };
     return { r: -5, why: 'רחוק ממנו' };
   }
-  if (q.covered) return { r: -13, why: 'מוסתר' };
+  if (q.covered) return { r: -13, why: q.covered === 'car' ? 'מוסתר מאחורי רכב' : 'מוסתר' };
   if (q.d < RULES.touch) return { r: 30, why: 'קרוב מדי!' };
   if (q.d < RULES.near) return { r: 13, why: 'קרוב מדי' };
   if (q.d > RULES.far) return { r: -7, why: 'רחוק מדי, אתה מאבד אותו' };
@@ -35,11 +35,11 @@ export function suspicionRate(q) {
 // מחסה: בניין בקו הראייה, או רכב אחר שנוסע ביניכם
 function coveredFrom(E, v, p, skip) {
   const a = { x: v.x, y: (v.y || 0) + 2.1, z: v.z }, b = { x: p.x, y: (p.y || 0) + 1.3, z: p.z };
-  if (cityBlocks(E, a, b)) return true;
+  if (cityBlocks(E, a, b)) return 'wall';
   const V = E.api('vehicles'), d = D(v, p), n = Math.min(9, Math.floor((d - 12) / 6));
   for (let i = 0; i < n; i++) {
     const k = (8 + i * 6) / d, id = V.nearest && V.nearest(lerp(v.x, p.x, k), lerp(v.z, p.z, k), 2.6, (q) => q.id !== skip[0] && q.id !== skip[1]);
-    if (id) return true;
+    if (id) return 'car';
   }
   return false;
 }
@@ -65,24 +65,22 @@ function brandTruck(E, st) {
   const V = E.api('vehicles'), o = V.object3d && V.object3d(st.vid);
   if (!o || (st.brand && st.brand.parent === o)) return;
   if (!st.brand) {
-    const dc = new Decals(1024, 768, (g) => {
-      const side = (x, y, w, h) => { const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#2f6fd8'); q.addColorStop(1, '#17479c'); g.fillStyle = q; g.fillRect(x, y, w, h); g.fillStyle = '#0f3478'; for (let i = 1; i < 7; i++) g.fillRect(x + (w * i) / 7, y, 3, h); g.fillStyle = '#ffffff'; g.fillRect(x, y + h - 34, w, 12); g.fillStyle = '#c8202a'; g.fillRect(x, y + h - 20, w, 20); };
-      side(0, 0, 1024, 384); megaLogo(g, 172, 172, 132, '#ffffff', '#c8202a'); txt(g, 'מגה־מוטורס', 660, 134, 130, '#ffffff', 900); txt(g, 'MEGA MOTORS', 660, 256, 70, '#cfe0f7', 800, 'ltr');
-      side(0, 392, 420, 376); megaLogo(g, 210, 530, 104, '#ffffff', '#c8202a'); txt(g, 'מגה־מוטורס', 210, 684, 62, '#ffffff', 900);
-    });
-    const sp = (V.spec && V.spec('truck')) || {}, w = (sp.w || 2.5) / 2 + 0.03, L = sp.len || 8;
-    for (const s of [-1, 1]) dc.plane(5.5, 2.06, [0, 0, 1024, 384], s * w, 2.3, L / 2 - 2.95, { ry: (s * Math.PI) / 2 });
-    dc.plane(2.3, 2.06, [0, 392, 420, 376], 0, 2.3, L / 2 + 0.03);
-    st.brand = dc.mesh(0.25);
+    const b = new MB(), sp = (V.spec && V.spec('truck')) || {}, w = (sp.w || 2.5) / 2 + 0.03, L = sp.len || 8;
+    for (const s of [-1, 1]) b.tile(5.5, 2.06, 'truckSide', s * w, 2.3, L / 2 - 2.95, { ry: (s * Math.PI) / 2 });
+    b.tile(2.3, 2.06, 'truckBack', 0, 2.3, L / 2 + 0.03);
+    st.brand = new THREE.Mesh(b.geo(), mats().day);
   }
   o.add(st.brand);
 }
 
 let SIG = null, SPOTTED = 0; // אחרי שני כישלונות של "הבחינו בך" המד סלחני יותר
-function nearSignal(E, v) {
+function signals(E) {
   if (!SIG) { const w = E.api('world').data(); SIG = ((w && w.roads && w.roads.nodes) || []).filter((n) => n.signal || n.signals || n.kind === 'signal' || n.type === 'signal'); }
+  return SIG;
+}
+function nearSignal(E, v) {
   const x = v.x + fwdX(v.heading) * 16, z = v.z + fwdZ(v.heading) * 16;
-  return SIG.some((n) => (n.x - x) ** 2 + (n.z - z) ** 2 < 144);
+  return signals(E).some((n) => (n.x - x) ** 2 + (n.z - z) ** 2 < 144);
 }
 // סמן קטן מעל המשאית, במקום עמוד האור הגדול של היעד (הוא הסתיר אותה). העמוד חוזר ביציאה מהשלב
 function truckMark(E, st, on) {
@@ -92,7 +90,7 @@ function truckMark(E, st, on) {
   if (g) for (const k of ['beam', 'core', 'ring', 'pool']) g.userData[k].visible = !on;
   if (g) g.userData.icon.scale.setScalar(on ? 0.001 : 1);
   if (!on) { if (st.mk) { st.mk.removeFromParent(); st.mk.geometry.dispose(); st.mk.material.dispose(); st.mk = null; } return; }
-  if (!st.mk) { const q = new THREE.ConeGeometry(0.42, 0.75, 4); q.rotateX(Math.PI); st.mk = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, depthTest: false, transparent: true })); st.mk.renderOrder = 8; }
+  if (!st.mk) { const q = new THREE.ConeGeometry(0.42, 0.75, 4); q.rotateX(Math.PI); st.mk = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false, depthTest: false, transparent: true, opacity: 0.95 })); st.mk.renderOrder = 8; }
   const o = E.api('vehicles').object3d(st.vid); if (o && st.mk.parent !== o) o.add(st.mk);
   const p = E.pos(), v = E.vehicle(st.vid), d = v ? D(p, v) : 0;
   st.mk.position.set(0, 4.6 + Math.sin(E.time() * 3) * 0.12 + d * 0.022, 0); st.mk.rotation.y = E.time() * 1.5; st.mk.scale.setScalar(clamp(d / 26, 1, 6));
@@ -100,19 +98,25 @@ function truckMark(E, st, on) {
 }
 const tail = {
   enter(M, s, st, E) {
-    st.req = { vehicle: true };
+    st.req = { vehicle: true }; if (!s.failSayGate) s.failSayGate = s.failSay; s.failSay = s.failSayGate;
     const b = buildPath((s.target || {}).route || [], E.env());
     st.path = rightLane(b && b.path.length > 1 ? b.path : E.fleePath(E.place(E.pos(), 'road'), false), E);
-    st.total = polyLength(st.path); st.stopAt = (s.stopAt ?? 0.52) * st.total;
+    st.total = polyLength(st.path); st.stopAt = (s.stopAt ?? 0.52) * st.total; st.cutAt = (s.cutAt ?? 0.33) * st.total; st.lens = runLengths(st.path); st.red = 0;
     // חוזרים באמצע (טעינה, "נסה שוב" רחוק מהשער): המשאית מחכה על המסלול, קצת לפני השחקן
     const p = E.pos(), pr = progressOn(st.path, runLengths(st.path), p.x, p.z, 1, st.path.length), q = pointAlong(st.path, pr.s);
     tail.setup(M, st, E, D(p, q) < 60 && pr.s > 260 ? pr.s + 60 : 0);
     st.fx = addFx({ frame: () => truckMark(E, st, true) });
     st.away = pr.s > 260; st.k = 0; st.chk = 0; st.far = 0; st.mirrorT = 0; st.why = ''; st.rate = 0;
   },
+  // השורה של הכישלון לפי המקום שממנו חוזרים: מהשער — השורה המוקלטת ("חזרה לנמל"); מנקודה על המסלול — הודעה קצרה
+  fail(s, st, why) {
+    const mid = st.ck || st.s0 > 0;
+    s.failSay = !mid ? s.failSayGate : why === 'spotted' ? s.failSayRoute : s.onTooFar; s.failSayReason = mid ? why : 'spotted';
+    return { fail: why };
+  },
   // המשאית עומדת בנקודה s0 על המסלול ומחכה שהשחקן יתקרב
   setup(M, st, E, s0) {
-    s0 = clamp(s0, 0, st.total - 120); st.phase = 'wait'; st.stopped = s0 > st.stopAt ? 'done' : null; st.mid = s0 > st.total * 0.24;
+    s0 = clamp(s0, 0, st.total - 120); st.s0 = s0; st.phase = 'wait'; st.stopped = s0 > st.stopAt ? 'done' : null; st.mid = s0 > st.total * 0.24;
     const a = pointAlong(st.path, s0), pose = { x: a.x, z: a.z, heading: a.heading };
     st.drv = createDriver(st.path, { speed: 12, startS: s0 });
     if (E.vehicle(st.vid)) E.api('vehicles').teleport(st.vid, pose); else tail.truck(M, st, E, pose);
@@ -134,7 +138,7 @@ const tail = {
     if (st.phase === 'park') { V.setControls(st.vid, { brake: 1, handbrake: 1 }); return D(p, PARK) < 34 && (!p.vid || p.kmh < 7) ? 'done' : null; }
     st.goT += dt; tail.sayLater(M, st, E, dt, p);
     // ----- הנהיגה
-    if (st.phase === 'stop') tail.stopTick(M, s, st, E, dt, v);
+    if (st.phase === 'stop') { tail.stopTick(M, s, st, E, dt, v); if (st.cut) tail.cutTick(M, st, E, dt); }
     else {
       const prog = st.drv.progress();
       if ((st.fc = (st.fc || 0) - dt) <= 0) {
@@ -146,14 +150,16 @@ const tail = {
       }
       // השחקן נשאר מאחור: המשאית מאטה, ואז נעצרת (ברמזור הקרוב, אם יש) עד שהוא מתקרב. אף פעם לא "בורחת"
       if (d > 150 && !st.hold && (d > 195 || nearSignal(E, v))) st.hold = true; else if (st.hold && d < 125) st.hold = false;
-      let want = st.hold ? 0 : st.goT < 5 ? 6 : (st.base || 12) * (d > 140 ? 0.4 : d > 105 ? 0.7 : 1);
+      tail.cutTick(M, st, E, dt);
+      const redWas = st.redNow, red = !st.hold && st.goT > 8 && tail.redLight(st, E, dt, v); if (!!redWas !== !!st.redNow) E.stepChanged(M);
+      let want = st.hold || red ? 0 : st.goT < 5 ? 6 : (st.base || 12) * (d > 140 ? 0.4 : d > 105 ? 0.7 : 1);
       if (st.lead != null) { st.blk = (st.blk || 0) + dt; if (st.blk < (st.mine ? 14 : 6)) want = Math.min(want, st.lead); else if (st.blk > 9) st.blk = 0; } else st.blk = 0;
       // הנהג בודק אם עוקבים: בלימה פתאומית בלי סיבה
-      if (!st.trick && st.stopped === 'done' && prog > st.total * 0.77 && !st.hold) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
+      if (!st.trick && st.stopped === 'done' && prog > st.total * 0.67 && !st.hold && !red) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
       if (st.trickOn) { want = Math.min(want, 3.6); if ((st.trick -= dt) <= 0) { st.trickOn = false; st.trick = 1; E.stepChanged(M); } }
       const out = st.drv.control(v, dt, want); V.setControls(st.vid, out.controls);
       if (out.teleport && d > 25 && st.lead == null) V.teleport(st.vid, out.teleport);
-      if (!st.stopped && prog > st.stopAt && (!E.busy(M) || prog > st.stopAt + 60)) tail.stopStart(M, s, st, E, v);
+      if (!st.stopped && !red && prog > st.stopAt && (!E.busy(M) || prog > st.stopAt + 60)) tail.stopStart(M, s, st, E, v);
     }
     if (!st.mid && st.drv.progress() > st.total * 0.24) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     // ----- החשד (חישוב כבד כל 0.2 שנ', והמד זז חלק)
@@ -170,17 +176,54 @@ const tail = {
     st.k = clamp(st.k + (st.bump || 0) + st.rate * (st.rate > 0 && SPOTTED >= 2 ? 0.55 : 1) * dt, 0, 100); st.bump = 0;
     showMeter('m17', { k: st.k / 100, label: 'חשד', hint: st.why, color: st.k > 70 ? '#e5533d' : st.k > 40 ? '#f2b33a' : '#4cd17b' });
     if (st.k > 70 && !st.warned) { st.warned = true; tail.later(st, s.onTooClose, 1.5); } else if (st.k < 35) st.warned = false;
-    if (st.k >= 100) { SPOTTED++; return { fail: 'spotted' }; }
+    if (st.k >= 100) { SPOTTED++; return tail.fail(s, st, 'spotted'); }
     if (d > RULES.far) { if (!st.saidFar) { st.saidFar = true; tail.later(st, s.onTooFar, 4); } }
     else if (d < 120) st.saidFar = false;
     // איבוד: רק אחרי 30 שנ' רצופות מחוץ לטווח (והיא עומדת ומחכה). הסמן מראה איפה נראתה לאחרונה
-    if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return { fail: 'lost' }; } else st.far = 0;
+    if (d > RULES.lost) { if ((st.far += dt) > RULES.back) return tail.fail(s, st, 'lost'); } else st.far = 0;
     if (d <= RULES.far || !st.seen || D(p, st.seen) < 45) st.seen = { x: v.x, z: v.z };
     // נקודת ביניים על המסלול: כישלון מחזיר לכאן, לא לשער
     if (st.phase === 'tail' && st.k < 45 && d < 130 && st.drv.progress() > (st.ck || 200) + 220) { st.ck = st.drv.progress(); const q = pointAlong(st.path, st.ck - 55); if (M.ckpt) M.ckpt.pose = { x: q.x, z: q.z, heading: q.heading }; }
     // הגיעה: חונה ליד המרינה. השחקן חונה מאחור, ומשם ברגל
     if (st.drv.state.done && st.phase === 'tail') { st.phase = 'park'; st.req = null; SPOTTED = 0; showMeter('m17', null); sfx(E, 'airBrake', 0.6); E.stepChanged(M); }
     return null;
+  },
+  // ----- משאית עבודות יוצאת מהשול ונכנסת ביניכם: מחסה אמיתי ל-15 שנ', ואז היא מאטה — עוקפים או מאבדים אותו
+  cutTick(M, st, E, dt) {
+    const V = E.api('vehicles'), prog = st.drv.progress(); let c = st.cut;
+    if (!c) {
+      if (st.cutAt == null || prog < st.cutAt - 160 || st.phase !== 'tail') return;
+      if (prog > st.cutAt - 60) { st.cutAt = null; return; } // התחילו אחרי המקום — מוותרים
+      const q = pointAlong(st.path, st.cutAt), vid = E.spawnNpc(M, 'works_truck', { x: q.x + Math.cos(q.heading) * 3.6, z: q.z + Math.sin(q.heading) * 3.6, heading: q.heading }, { driver: 'ai', ai: { behavior: 'cruise' } });
+      if (!vid) { st.cutAt = null; return; }
+      st.cut = c = { vid, st: 'park', t: 0 }; return;
+    }
+    const v = E.vehicle(c.vid); if (!v || c.st === 'end') { if (v) V.setControls(c.vid, { brake: 1, handbrake: 1 }); return; }
+    if (c.st === 'park') {
+      V.setControls(c.vid, { brake: 1, handbrake: 1 });
+      if (prog < st.cutAt + 18) return;
+      const p = E.pos(), ps = progressOn(st.path, st.lens, p.x, p.z, 1, st.path.length).s;
+      if (ps > st.cutAt - 6 || ps < st.cutAt - 140) { c.st = 'end'; return; } // השחקן לא מאחוריה
+      c.st = 'drive'; c.drv = createDriver(st.path, { speed: 13, startS: st.cutAt }); E.stepChanged(M); return;
+    }
+    c.t += dt; const was = c.st; c.st = c.t < 15 ? 'drive' : c.t < 22 ? 'slow' : 'aside'; if (was !== c.st) E.stepChanged(M);
+    if (c.st === 'aside' && !c.side) { const s0 = c.drv.progress(), pts = [[v.x, v.z]]; for (const [ds, o] of [[14, 1.6], [28, 3.4], [44, 3.6]]) { const q = pointAlong(st.path, Math.min(st.total - 1, s0 + ds)); pts.push([q.x + Math.cos(q.heading) * o, q.z + Math.sin(q.heading) * o]); } c.side = createDriver(pts, { speed: 8 }); }
+    if (c.side) { V.setControls(c.vid, c.side.control(v, dt, 8).controls); if (c.side.state.done || c.t > 34) c.st = 'end'; return; }
+    const gap = prog - c.drv.progress(); V.setControls(c.vid, c.drv.control(v, dt, c.st === 'slow' ? 5 : clamp(12 + (gap - 22) * 0.35, 4, 17)).controls);
+  },
+  // ----- רמזור אדום אמיתי (traffic.signal): המשאית עוצרת כמו כולם, והמרווח משתנה פתאום. עד שלוש פעמים, עד 10 שנ'
+  redLight(st, E, dt, v) {
+    if (st.red > 0) {
+      st.red -= dt; let g = false; try { g = E.api('traffic').signal(st.redN.id, v.heading + Math.PI) === 'green'; } catch { g = true; }
+      if ((g && st.red < 8) || st.red <= 0) { st.red = 0; st.redCd = 14; st.redNow = false; return false; }
+      return true;
+    }
+    if ((st.redCd = (st.redCd || 0) - dt) > 0 || (st.reds || 0) >= 3 || (st.rc = (st.rc || 0) - dt) > 0) return false;
+    st.rc = 0.25; const x = v.x + fwdX(v.heading) * 17, z = v.z + fwdZ(v.heading) * 17, n = signals(E).find((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 81);
+    if (!n) return false;
+    let s = 'green'; try { s = E.api('traffic').signal(n.id, v.heading + Math.PI); } catch { /* */ }
+    if (s === 'green') { st.redCd = 4; return false; }
+    st.red = 10; st.redN = n; st.reds = (st.reds || 0) + 1; st.redNow = true; return true;
   },
   // הודעה בזמן נהיגה: רק כשהכביש ישר או בעצירה (לא בזמן סיבוב), ולא מאוחר מ-max שניות
   later(st, g, max) { if (g) (st.msgs = st.msgs || []).push({ g, max }); },
@@ -234,19 +277,23 @@ const tail = {
     if (st.phase === 'stop') return st.covered ? 'חכה כאן עד שהוא ממשיך' : 'הוא עוצר. עבור אותו או הסתתר';
     if (st.phase === 'park') return 'המשאית חנתה. עצור מאחוריה';
     if (!st.away) return st.mine ? 'זוז הצידה, אתה חוסם את המשאית' : 'תן למשאית לעבור, וסע אחריה';
-    if (st.trickOn) return 'הוא מאט פתאום. תאט גם אתה';
     if (d > RULES.lost) return `חזור לטווח: ${Math.max(0, Math.ceil(RULES.back - st.far))} שנ'`;
     if (d > RULES.far) return `התקרב, המשאית מחכה ברחוב · ${d} מ'`;
+    if (st.cut && st.cut.st === 'drive') return 'משאית עבודות נכנסה ביניכם. היא מסתירה אותך';
+    if (st.cut && st.cut.st === 'slow') return 'היא מאטה. עקוף אותה, אל תאבד אותו';
+    if (st.redNow) return 'הוא עצר ברמזור. שמור מרחק';
+    if (st.trickOn) return 'הוא מאט פתאום. תאט גם אתה';
     return `${s.objective} · ${d} מ'`;
   },
   exit(M, s, st, E) {
     if (st.fx) { removeFx(st.fx); st.fx = null; } truckMark(E, st, false);
     showMeter('m17', null); const N = REAL.npcOf(E); if (N) N.despawn('m17_driver');
+    if (st.cut) { const v = E.vehicle(st.cut.vid); if (v && D(E.pos(), v) > 60) E.api('vehicles').despawn(st.cut.vid); }
     const b = st.brand; st.brand = null; if (!b) return;
     b.removeFromParent();
     // המשאית נשארת חונה במרינה עם הסמל; הסט של המרינה מנקה אותו
     const o = st.drv.state.done && E.vehicle(st.vid) && E.api('vehicles').object3d(st.vid);
-    if (o) { o.add(b); setOf17(E).brand = b; } else { b.geometry.dispose(); for (const q of b.userData.own) q.dispose(); }
+    if (o) { o.add(b); setOf17(E).brand = b; } else b.geometry.dispose();
   },
 };
 const pointAt = (v, f, r) => ({ x: v.x + fwdX(v.heading) * f + Math.cos(v.heading) * r, z: v.z + fwdZ(v.heading) * f + Math.sin(v.heading) * r });
@@ -309,7 +356,7 @@ function setGeo() {
   for (const z of [z0 + 0.05, cz, z1 - 0.05]) b.box(0.2, 3.25, 0.2, x0, 1.62, z, '#e8e4d8', { lo: 0.65 });
   b.box(0.24, 0.34, z1 - z0 + 0.3, x0, 3.3, cz, '#e8e4d8', { lo: 0.8 });
   for (let i = 0; i < 24; i++) b.box(x1 - x0 + 1.3, 0.05, (z1 - z0 + 0.9) / 24 - 0.05, cx - 0.25, 3.82 + (i % 2) * 0.04, z0 - 0.45 + ((z1 - z0 + 0.9) * (i + 0.5)) / 24, i % 5 === 3 ? '#a5583a' : i % 2 ? '#b9674a' : '#c57654', { rz: 0.13, lo: 0.95 });
-  b.box(1.9, 0.62, 0.07, x0 - 0.16, 3.05, cz, '#17455c', { ry: Math.PI / 2, lo: 0.95 });
+  b.tile(2.6, 0.65, 'shed', x0 - 0.21, 3.05, cz, { ry: -Math.PI / 2 });
   boatHull(b, 956.3, 0.5, 1170.2, 4.6, 1.7, '#d8d2c0', '#b5462f'); for (const dx of [-1.3, 1.2]) b.box(0.2, 0.55, 1.5, 956.3 + dx, 0.27, 1170.2, '#6b4d30');
   for (const y1 of [0.9, 1.8]) b.box(0.6, 0.06, 4, x1 - 0.45, y1, 1174.2, '#8a6640'); for (let i = 0; i < 6; i++) b.box(0.4, 0.34, 0.45, x1 - 0.45, (i % 2 ? 0.9 : 1.8) + 0.2, 1172.7 + i * 0.6, ['#c9a45c', '#4f6d7a', '#a14a35'][i % 3], { lo: 0.7 });
   for (const z of [1174.3, 1175.4]) { b.torus(0.32, 0.09, x0 + 1.4, 1.9, z1 - 0.18, '#f2f0e8', { lo: 0.9 }); b.torus(0.3, 0.085, x0 + 2.4, 1.9, z1 - 0.18, '#e2572e', { lo: 0.9 }); void z; }
@@ -317,11 +364,11 @@ function setGeo() {
   return b;
 }
 // רציף הבטון שמתחת לציוד: אריחים עם תפרים וכתמים, קורת עץ בשפת המים וקו צהוב
-function quayGeo() {
-  const b = new MB(), x0 = 936.4, x1 = 959.9, z0 = 1156, z1 = 1197, nx = 10, nz = 17, tone = ['#c6c0b2', '#cec8ba', '#bfb9ac', '#cac3b4', '#b5afa3'];
+function quayGeo(b) {
+  const x0 = 936.4, x1 = 959.9, z0 = 1156, z1 = 1197, nx = 10, nz = 17, tone = ['#c6c0b2', '#cec8ba', '#bfb9ac', '#cac3b4', '#b5afa3'];
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const xa = lerp(x0, x1, i / nx) + 0.03, xb = lerp(x0, x1, (i + 1) / nx) - 0.03, za = lerp(z0, z1, j / nz) + 0.03, zb = lerp(z0, z1, (j + 1) / nz) - 0.03, c = tone[(i * 7 + j * 11) % 5], c2 = tone[(i * 3 + j * 5 + 1) % 5];
-    b.quad([[xa, 0.045, zb], [xb, 0.045, zb], [xb, 0.045, za], [xa, 0.045, za]], [c, c2, c, c2]);
+    b.quad([[xa, 0.06, zb], [xb, 0.06, zb], [xb, 0.06, za], [xa, 0.06, za]], [c, c2, c, c2]);
   }
   b.quad([[x0, 0.03, z1], [x1, 0.03, z1], [x1, 0.03, z0], [x0, 0.03, z0]], ['#6f6b62']);
   b.box(x1 - x0, 0.05, 0.12, (x0 + x1) / 2, 0.02, z1, '#7d786d'); b.box(x1 - x0, 0.05, 0.12, (x0 + x1) / 2, 0.02, z0, '#7d786d');
@@ -329,13 +376,12 @@ function quayGeo() {
   for (let i = 0; i < 10; i++) b.quad([[x0 + 0.9, 0.055, z0 + i * 4 + 3], [x0 + 1.05, 0.055, z0 + i * 4 + 3], [x0 + 1.05, 0.055, z0 + i * 4 + 0.6], [x0 + 0.9, 0.055, z0 + i * 4 + 0.6]], ['#d9b23a']);
   return b;
 }
-function catGeo() {
-  const b = new MB(), c = '#d98b3a', d = '#f0dcc0';
+function catParts(b) {
+  const c = '#d98b3a', d = '#f0dcc0';
   const body = new THREE.SphereGeometry(0.13, 10, 8); body.scale(0.85, 0.95, 1.9); b.put(body, 0, 0.24, 0, c, { lo: 0.75 });
   b.ball(0.095, 0, 0.36, -0.26, c, { lo: 0.85 }); b.ball(0.045, 0, 0.335, -0.335, d);
   for (const s of [-1, 1]) { b.cyl(0.035, 0.07, s * 0.055, 0.455, -0.25, c, { r2: 0.003, seg: 4 }); b.box(0.045, 0.2, 0.05, s * 0.06, 0.1, -0.16, c, { lo: 0.9 }); b.box(0.045, 0.2, 0.05, s * 0.06, 0.1, 0.16, c, { lo: 0.9 }); b.ball(0.012, s * 0.035, 0.375, -0.345, '#1c2a16'); }
   b.beam([0, 0.3, 0.22], [0, 0.46, 0.42], 0.05, c); b.beam([0, 0.46, 0.42], [0.03, 0.6, 0.4], 0.045, d);
-  return b.geo();
 }
 function setOf17(E) {
   if (SET) return SET;
@@ -347,14 +393,17 @@ function setOf17(E) {
 const CAT0 = [951.2, 1.22, 1178.4], CAN0 = [948.0, 1.44, 1179.0];
 function build17(S) {
   const E = S.E; if (S.stage >= 2) return;
-  if (S.stage === 0) { S.stage = 1; S.y = REAL.groundY(E, 950, 1180); S.root.position.y = S.y; S.mat = solidMat({ r: 0.8 }); S.mb = setGeo(); return; }
+  if (S.stage === 0) { S.stage = 1; S.y = REAL.groundY(E, 950, 1180); S.root.position.y = S.y; S.mb = quayGeo(setGeo()); return; }
   S.stage = 2;
-  const m = S.crates = new THREE.Mesh(S.mb.geo(), S.mat); m.castShadow = m.receiveShadow = true; S.root.add(m); S.mb = null;
-  { const q = S.quay = new THREE.Mesh(quayGeo().geo(), solidMat({ r: 0.92 })); q.material.polygonOffset = true; q.material.polygonOffsetFactor = -1; q.material.polygonOffsetUnits = -2; q.receiveShadow = true; S.root.add(q); }
-  { const d = new Decals(512, 128, (g) => { g.fillStyle = '#17455c'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#e8e4d8'; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112); txt(g, 'מחסן סירות', 256, 68, 74, '#f3efe2', 900); }); d.plane(2.6, 0.65, [0, 0, 512, 128], SHED[0] - 0.21, 3.05, (SHED[2] + SHED[3]) / 2, { ry: -Math.PI / 2 }); S.sign = d.mesh(0); S.root.add(S.sign); }
-  S.cat = new THREE.Mesh(catGeo(), S.mat); S.cat.position.set(...CAT0); S.cat.rotation.y = 1.2; S.cat.castShadow = true; S.root.add(S.cat);
-  { const b = new MB(); b.cyl(0.06, 0.17, 0, 0, 0, '#c0392b', { seg: 10, lo: 0.8 }); b.cyl(0.061, 0.02, 0, 0.08, 0, '#e3e6e8'); b.cyl(0.061, 0.02, 0, -0.08, 0, '#e3e6e8'); S.can = new THREE.Mesh(b.geo(), S.mat); S.can.position.set(...CAN0); S.root.add(S.can); }
-  { const b = new MB(); b.cyl(0.13, 0.72, 0, 0, 0, '#f2c21a', { lo: 0.75, hi: 1.1 }); b.ball(0.13, 0, 0.36, 0, '#f2c21a'); b.cyl(0.04, 0.14, 0, 0.53, 0, '#d5dadd'); const g = b.geo(); S.carry = [0, 1].map(() => { const o = new THREE.Mesh(g, S.mat); o.visible = false; S.root.add(o); return o; }); }
+  // שתי רשתות: כל התפאורה (רציף, מחסן, ארגזים, סירות, שלט), וכל מה שזז (חתול, פחית, שני בלונים בידיים)
+  const M1 = mats().day, m = S.crates = new THREE.Mesh(S.mb.geo(), M1); m.castShadow = m.receiveShadow = true; S.root.add(m); S.mb = null;
+  const b = new MB(), at = [], part = (fn) => { const n = b.n; fn(); at.push([n, b.n]); };
+  part(() => catParts(b));
+  part(() => { b.cyl(0.06, 0.17, 0, 0, 0, '#c0392b', { seg: 10, lo: 0.8 }); b.cyl(0.061, 0.02, 0, 0.08, 0, '#e3e6e8'); b.cyl(0.061, 0.02, 0, -0.08, 0, '#e3e6e8'); });
+  for (let i = 0; i < 2; i++) part(() => { b.cyl(0.13, 0.72, 0, 0, 0, '#f2c21a', { lo: 0.75, hi: 1.1 }); b.ball(0.13, 0, 0.36, 0, '#f2c21a'); b.cyl(0.04, 0.14, 0, 0.53, 0, '#d5dadd'); });
+  const mv = new THREE.Mesh(b.geo(), M1); mv.castShadow = true; S.root.add(mv);
+  const O = () => new THREE.Object3D(); S.cat = O(); S.can = O(); S.carry = [O(), O()]; S.cat.position.set(...CAT0); S.cat.rotation.y = 1.2; S.can.position.set(...CAN0); for (const c of S.carry) c.visible = false;
+  S.rigid = new Rigid(mv, [S.cat, S.can, ...S.carry].map((o, i) => ({ o, from: at[i][0], to: at[i][1] }))); S.rigid.update();
   const C = E.api('city'); if (C && C.addSolid) for (const c of [...COVERS.map((q) => q.box), [943.6, 945.6, 1162.6, 1164.2], [SHED[0], SHED[1], SHED[2] - 0.1, SHED[2] + 0.1], [SHED[0], SHED[1], SHED[3] - 0.1, SHED[3] + 0.1], [SHED[1] - 0.1, SHED[1] + 0.1, SHED[2], SHED[3]]]) { const q = C.addSolid({ minX: c[0], maxX: c[1], minZ: c[2], maxZ: c[3], y0: S.y, y1: S.y + 1.4 }); if (q) S.cols.push(q); }
 }
 // הדמויות: גדעון הולך הלוך ושוב; שניים מעבירים בלונים אל הסירה
@@ -393,12 +442,12 @@ function frame17(S, dt) {
   if (S.stage < 2) { build17(S); return; }
   const N = REAL.npcOf(S.E);
   for (let i = 0; i < 2; i++) { const o = S.men[i], g = N && N.get('m17_man' + i), c = S.carry[i]; c.visible = !!(g && o && o.k < 0.5 && !(o.pause > 0.8 && o.k === 0)); if (c.visible) { c.position.set(g.x + fwdX(g.heading) * 0.34, g.y - S.y + 1.02, g.z + fwdZ(g.heading) * 0.34); c.rotation.set(0, -g.heading, Math.PI / 2); } }
-  if (!S.jump) S.cat.scale.y = 1 + Math.sin(S.t * 2.2) * 0.02;
-  else {
+  if (S.jump) {
     const t = (S.jump += dt), k = Math.min(1, t / 0.65);
     if (k < 1) { S.cat.position.set(lerp(CAT0[0], 945.6, k), lerp(CAT0[1], 0, k) + Math.sin(k * Math.PI) * 0.75, lerp(CAT0[2], 1180.4, k)); S.cat.rotation.set(lerp(0.4, -0.4, k), 1.9, 0); } else { S.cat.rotation.set(0, 2.5, 0); S.cat.position.set(945.6 - (t - 0.65) * 2.2, Math.abs(Math.sin(t * 13)) * 0.07, 1180.4 + (t - 0.65) * 3.2); if (t > 3.6) S.cat.visible = false; }
     const c = Math.max(0, t - 0.32); if (c < 0.5) S.can.position.set(CAN0[0] - c * 1.1, Math.max(0.06, CAN0[1] + c * 0.4 - 4.9 * c * c), CAN0[2] + c * 1.9); else { const r = Math.min(1.3, c - 0.5); S.can.position.set(CAN0[0] - 0.55 - r * 0.5, 0.06, CAN0[2] + 0.95 + r * 0.9); S.can.rotation.set(Math.PI / 2, 0, r * 9); }
   }
+  S.rigid.update();
   if ((S.chk = (S.chk || 0) + dt) > 1) {
     S.chk = 0; const on = missionId(S.E) === 'm17'; S.far = on ? 0 : S.far + 1;
     if (!on) { let d = 1e9; try { d = D(S.E.pos(), { x: 948, z: 1175 }); } catch { /* */ } if (d > 170 || S.far > 90) dispose17(); }
@@ -408,8 +457,8 @@ function dispose17() {
   const S = SET; if (!S) return; SET = null; removeFx(S.fx);
   const N = REAL.npcOf(S.E), C = S.E.api('city'); if (N) for (const id of ['gideon', 'm17_man0', 'm17_man1']) N.despawn(id);
   for (const q of S.cols) if (C && C.removeSolid) C.removeSolid(q);
-  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const q of o.userData.own || []) q.dispose(); }); if (S.mat) S.mat.dispose(); if (S.quay) S.quay.material.dispose();
-  if (S.brand) { S.brand.removeFromParent(); S.brand.geometry.dispose(); for (const q of S.brand.userData.own) q.dispose(); }
+  S.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  if (S.brand) { S.brand.removeFromParent(); S.brand.geometry.dispose(); }
   const R = S.E.api('render'); if (R && R.remove) R.remove(S.root); S.root.removeFromParent();
 }
 function ensure17(E, M) { const S = setOf17(E); while (S.stage < 2) build17(S); cast17(S, M); return S; }

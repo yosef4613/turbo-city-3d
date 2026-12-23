@@ -89,7 +89,7 @@
     {
      "id": "m17.s2", "type": "tail", "hint": "עקוב אחרי המשאית הכחולה", "help": "שמור 50–120 מטר. מאחורי רכב אחר או בניין הוא לא רואה אותך",
      "target": {"car": "mm_truck", "route": [{"x": 1362, "z": 2802, "approx": true, "near": "port_gate", "label": "בתוך הנמל"}, "port_gate", "ring_road_south", {"x": 1000, "z": 1420, "approx": true, "near": "marina", "label": "הכביש למרינה"}, "marina"]},
-     "stopAt": 0.52,
+     "stopAt": 0.52, "cutAt": 0.33,
      "say": {"kind": "call", "lines": [
       {"id": "m17.03", "char": "rivi", "text": "אני רואה את שניכם על המפה. תישאר מאחור. תחשוב שאתה צל עם רישיון נהיגה."}
      ]},
@@ -109,6 +109,9 @@
      ]},
      "onGo": {"kind": "msg", "lines": [
       {"id": "m17.17", "char": "rivi", "text": "נרגע וממשיך. גם אנחנו."}
+     ]},
+     "failSayRoute": {"kind": "msg", "lines": [
+      {"id": "m17.20", "char": "rivi", "text": "הוא ראה אותך. ננסה שוב, עם יותר רווח."}
      ]},
      "failSayReason": "spotted",
      "failSay": {"kind": "call", "lines": [
