@@ -38,8 +38,8 @@ export function createLine(path, halfAt) {
   for (let i = 1; i < n; i++) lens[i] = lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
   for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; pts[i].h = Math.atan2(b.x - a.x, -(b.z - a.z)); half[i] = i % 4 && i > 3 ? half[i - (i % 4)] : halfAt(pts[i].x, pts[i].z); }
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2); K[i] = wrap(pts[b].h - pts[a].h) / Math.max(1, lens[b] - lens[a]); }
-  // מהירות מותרת: אחיזה של 7.2 מ'/ש² בפנייה, ובלימה של 5.5 לפניה
-  for (let i = 0; i < n; i++) vmax[i] = Math.min(60, Math.sqrt(7.2 / Math.max(1e-4, Math.abs(K[i]))));
+  // מהירות מותרת: אחיזה של 6.2 מ'/ש² בפנייה, ובלימה של 5.5 לפניה
+  for (let i = 0; i < n; i++) vmax[i] = Math.min(60, Math.sqrt(6.2 / Math.max(1e-4, Math.abs(K[i]))));
   for (let i = n - 2; i >= 0; i--) vmax[i] = Math.min(vmax[i], Math.sqrt(vmax[i + 1] ** 2 + 2 * 5.5 * (lens[i + 1] - lens[i])));
   const total = lens[n - 1];
   const idx = (s) => clamp(Math.floor((s / total) * (n - 1)), 0, n - 2);
