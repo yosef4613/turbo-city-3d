@@ -23,7 +23,7 @@
 ## הקבצים
 - `src/systems/air/`: `index.js` המערכת · `model.js` קניות ורישיונות (טהור) · `exam.js`, `course.js` המבחן (טהור) · `rings.js` · `panel.js` · `craft.js` הגשר אל 74.
 - `src/shared/air_plan.js` המיקומים · `data/air/air.json` דגמים, מחירים, שאלות ומסלולים.
-- `city/airport/aircenter.js` המבנים מבחוץ · `city/rooms/airhall*.js` הפנים · `vehicles/air/types_shop.js`, `models_shop.js` ארבעת הדגמים הנוספים · `ui/apps/air.js`.
+- `city/airport/aircenter.js` המבנים מבחוץ · `city/rooms/airhall*.js` הפנים · `vehicles/air/types_shop.js`, `models_shop*.js` ארבעת הדגמים הנוספים · `vehicles/air/look_base.js` פס וסמל על רוח ושחף (הדגמים של 74) · `ui/apps/air.js`.
 
 ## חוזה למכונות אחרות: `ctx.api('air')`
 `catalog() · owned() · buy(model, look) · sell(id) · look(id, look) · bring(id, 'bay'|'home') · licenses() · canFly(vid|type) · start('lesson'|'exam', 'heli'|'plane') · start('trial', model) · session() · grant('LIC-14'|'LIC-16')`
@@ -37,13 +37,13 @@
 - בנייה ל-economy: הבדיקה קוראת רק מ-`dist/`, לא מ-`TC3D_DIST`.
 
 ## תוצאות (23.12)
-- `tests/air/shop.mjs`: כל עשרת החלקים עוברים, כולל מבחן מסוק ומבחן מטוס מלאים במקשים, ושמירה באמצע טיסה ובאמצע טיסת ניסיון.
+- `tests/air/shop.mjs`: כל תשעת החלקים עוברים, כולל מבחן מסוק ומבחן מטוס מלאים במקשים, ושמירה באמצע טיסה ובאמצע טיסת ניסיון.
 - smoke, economy, save, missions ו-check_build: עברו לפני המיזוג האחרון עם r5-fly, ורצים שוב על הגרסה הסופית.
 - שער הביצועים (`--quick --m01`, מול int-21): קריאות ציור 54 מול 54, משולשים 372k מול 371k, תוכניות 108 מול 108. החריגות מהתקרה קיימות גם ב-int-21.
 - לא נבדק על מחשב אמיתי.
 
 ## פתוח
-1. **הדגמים של רוח (heli_light) ושחף (plane_light)** עדיין גוף זמני. מכונה 74 בונה אותם; כשיגיעו, האולם וההאנגר יציגו אותם לבד. צריך שם setLook עם פס וסמל.
+1. **כפילות מול 74:** לפני שהגיעה ההודעה "לא לבנות דגמים" כבר נבנו כאן ארבעה סוגים נוספים (עיט, כתר, דרור, ברק). רוח ושחף הם הדגמים של 74.
 2. המשפטים של אורי הם כתוביות בלי הקלטה (מכונה 68).
 3. מבט על האולם ב-low במחשב אמיתי.
 4. גיל הסיפור: שיעור ומבחן פתוחים מההתחלה; הקנייה נפתחת לפי פרק (2–5).
