@@ -53,10 +53,12 @@ vec3 boatTurn(vec3 v, float h, float pitch, float roll) {
   { vec4 qP = uBoatP[int(slot + 0.5)], qR = uBoatR[int(slot + 0.5)]; transformed = boatTurn(transformed, qP.w, qR.x, qR.y) + qP.xyz; }`);
   };
   mat.customProgramCacheKey = () => 'boats-fleet';
-  const mk = (name) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), [mat]); m.name = name; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; return m; };
+  // גאומטריה ריקה עם כל התכונות: התוכניות נבנות במסך הטעינה (precompile) ולא כשהסירות הראשונות מגיעות
+  const blank = () => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['slot', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9 * n / 3), n)); g.addGroup(0, 3, 0); g.boundingSphere = sphere; return g; };
+  const sphere = new THREE.Sphere(new THREE.Vector3(885, 1, 1050), 56);
+  const mk = (name) => { const m = new THREE.Mesh(blank(), [mat]); m.name = name; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; return m; };
   const near = mk('boats-fleet'), far = mk('boats-fleet-far');
   far.castShadow = false; far.userData.shadow = false;
-  const sphere = new THREE.Sphere(new THREE.Vector3(885, 1, 1050), 56);
   const root = new THREE.Group(); root.name = 'boats-fleet-root'; root.add(near, far);
   const slots = []; // {key, sig, f, t, hidden, a: [תחילה, כמה] קרוב, b: רחוק}
   let dirty = false, shape = true;
