@@ -12,7 +12,7 @@ import { FONT } from '../brands.js';
 import { HOTEL, LOBBY, FLOORS, floorY, outline, front, isFront, bridgeAt, section } from './hotel_plan.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], DOORG = [K.GLASS, 7510, 3.4, 1];
-const FAR = 620, DOOR_FAR = 150;
+const FAR = 420, DOOR_FAR = 150;
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const C = {
@@ -172,6 +172,7 @@ export function buildSailHotel({ env: env0, ctx }) {
 
   const st = { near: false, open: 0, want: 0, last: 0, inside: false, crossings: 0 };
   let lastT = null;
+  const lobby = createLobbyLife({ ctx, env: env0 });
   return {
     meshes: [M.near, M.far, M.sail, M.door],
     frame(night, t, cam) {
@@ -179,6 +180,7 @@ export function buildSailHotel({ env: env0, ctx }) {
       st.near = d < (st.near ? FAR + 30 : FAR);
       M.near.visible = st.near; M.far.visible = !st.near && d < 2600; M.sail.visible = d < 2600;
       const dt = lastT == null ? 0 : Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
+      lobby.frame(d, dt, night);
       const close = d < DOOR_FAR;
       M.door.visible = close;
       if (!close) { st.open = 0; return; }
@@ -194,11 +196,75 @@ export function buildSailHotel({ env: env0, ctx }) {
       const k = st.open + Math.sign(st.want - st.open) * Math.min(Math.abs(st.want - st.open), dt * 2.4);
       if (k !== st.open) { st.open = k; door.set(k * k * (3 - 2 * k)); }
     },
-    state: () => ({ near: st.near, door: +st.open.toFixed(2), inside: st.inside, crossings: st.crossings, trisNear: M.near.geometry.attributes.position.count / 3, trisFar: M.far.geometry.attributes.position.count / 3 }),
+    state: () => ({ near: st.near, door: +st.open.toFixed(2), inside: st.inside, crossings: st.crossings, trisNear: M.near.geometry.attributes.position.count / 3, trisFar: M.far.geometry.attributes.position.count / 3, people: lobby.count() }),
   };
 }
 const helipad = { h: 0.82 * HOTEL.H };
 export { helipad };
+
+// ---------- החיים בלובי: המעלית, הקבלה, פעמון, אנשים ----------
+const NIGHT = 120; // ₪ — כמו במשחק הקודם (PLC_PRICE.night)
+function createLobbyLife({ ctx }) {
+  const { Y, Z } = HOTEL, L = LOBBY, call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
+  const toast = (t, icon = 'info') => call('ui', 'toast', t, { icon, ms: 4200 });
+  const rooms = () => call('city', 'rooms'), decks = () => call('city', 'decks');
+  let placed = false, menu = null, n = 0, bell = 0, people = null, making = false, group = null, q = 'low';
+  const open = (title, options) => { menu = { id: 'hotel-lobby:' + ++n, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); return true; };
+  ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.options[e.choice]; if (o) { const r = o.run(); if (typeof r === 'string') toast(r); } });
+  const foot = () => call('player', 'mode') === 'foot' && call('player', 'position') && call('player', 'position').y < Y + 3;
+  function lift() {
+    const R = rooms(), go = (o) => () => { if (R) R.enter('hotel', { keep: true, force: true, sub: 'המעלית עולה…', ...o }); };
+    return open('המעלית — לאן?', [{ label: 'קומה 24 · החדרים', run: go({ room: 'lifts', at: [-1.4, -1.6], yaw: 0 }) }, { label: 'קומה 33 · מסעדת המפרש', run: go({ room: 'rlift', at: [-1.4, -1.6], yaw: 0, storey: 1 }) }, { label: 'גג התצפית · 134 מטר', run: () => { const D = decks(); if (D) D.open('hotel_roof'); } }]);
+  }
+  function desk() {
+    const R = rooms(), mem = R && R.mem ? R.mem('hotel') : null;
+    return open('הקבלה — במה אפשר לעזור?', [
+      { label: mem && mem.booked ? 'יש לך חדר: 2407, קומה 24' : `חדר ללילה · ₪${NIGHT}`, run: () => {
+        if (mem && mem.booked) return 'המפתח כבר אצלך. המעלית מאחורי הבריכה';
+        if (call('economy', 'spend', NIGHT, 'hotel:night') === false) return `אין מספיק כסף — ₪${NIGHT}`;
+        if (mem) mem.booked = 1; ctx.emit('hotel:booked', { price: NIGHT }); return 'חדר 2407, קומה 24, עם נוף לים. לילה טוב!'; } },
+      { label: 'איפה המסעדה?', run: () => 'קומה 33. כשרה למהדרין, והדג של היום באמת של היום' },
+      { label: 'אפשר לעלות לגג?', run: () => 'בטח, בחינם. המעלית, הכפתור העליון. להחזיק את הכובע' },
+      { label: 'לצלצל בפעמון', run: () => { bell++; call('audio', 'play', 'ding', { volume: 0.7 }); return bell < 3 ? 'דינג!' : bell < 6 ? 'שמענו, שמענו' : 'הפעמון ביקש הפסקה'; } },
+    ]);
+  }
+  function setup() {
+    const D = L.desk, a = call('ui', 'addPlace', { id: 'hotel_lift', name: 'המעלית', sub: 'חדרים · מסעדה · גג התצפית', x: L.lift.x + L.lift.r + 1.4, z: Z, r: 2.4, when: foot, open: lift });
+    call('ui', 'addPlace', { id: 'hotel_desk', name: 'הקבלה', sub: 'חדר ללילה, מידע', x: (D.x0 + D.x1) / 2, z: D.z - 1.4, r: 3.4, when: foot, open: desk });
+    placed = !!a;
+  }
+  // האנשים: נבנים אחד־אחד בזמן פנוי כשמתקרבים, ומוצגים רק ליד
+  const S = (kind, x, z, yaw, o = {}) => ({ kind, x, z, y: Y, yaw, ...o }), PI = Math.PI;
+  const spots = [S('worker', 787.6, L.desk.z + 1.1, 0, { role: 'staff' }), S('worker', 791.2, L.desk.z + 1.1, 0, { role: 'staff' }), S('worker', 794.8, L.desk.z + 1.1, 0.2, { role: 'staff' }), S('worker', 804.6, 1703.4, PI / 2, { role: 'staff' }),
+    S('stand', 790.6, L.desk.z - 1.5, PI, { role: 'pax' }), S('stand', 799.4, 1694.6, 0.6, { role: 'pax' }), S('stand', 800.6, 1693.4, -2.4, { role: 'pax' }), S('stand', 784.9, 1698.3, -PI / 2, { role: 'pax' }), S('walk', 794, 1692, PI / 2, { role: 'pax', span: 6, sp: 0.9 }), S('kid', 800.9, 1697.4, -1.1, { role: 'kid' })];
+  const FULL = { low: { staff: 4, pax: 4, kid: 1 }, high: { staff: 4, pax: 5, kid: 1 } };
+  async function make() {
+    making = true; q = call('render', 'quality') === 'low' ? 'low' : 'high';
+    try {
+      const { createPeople } = await import('../airport/terminal/people.js'), T = await import('three'), want = FULL[q], g0 = new T.Group(), acc = { staff: 0, pax: 0, kid: 0 };
+      const idle = () => new Promise((r) => (ctx.defer && !ctx.test ? ctx.defer(r, { key: 'hotel-people', maxWaitMs: 1500 }) : setTimeout(r, 0)));
+      for (const role of Object.keys(want)) while (acc[role] < want[role]) { acc[role]++; await idle(); const P = await createPeople(g0, [], { quality: q, pool: { low: { ...acc }, high: { ...acc } } }); P.detach(); }
+      await idle();
+      group = new T.Group(); group.name = 'hotel-lobby-people'; people = await createPeople(group, spots, { quality: q, layer: 0, pool: { low: want, high: want } });
+      call('render', 'add', group);
+    } catch (e) { ctx.warn && ctx.warn('הלובי של מלון המפרש — אנשים: ' + (e && e.message)); }
+    making = false;
+  }
+  function drop() { try { people.detach(); } catch { /* */ } if (group) call('render', 'remove', group); people = null; group = null; }
+  return {
+    count: () => (people ? people.count().shown : 0),
+    frame(d, dt) {
+      if (d < 260 && !placed) setup();
+      const R = rooms(), away = (R && R.inside && R.inside());
+      if (away) { if (people) drop(); return; }   // הפנים של הערכה והטרמינל משתמשים באותו מאגר דמויות
+      if (d < 75 && !people && !making) make(); else if (d > 130 && people) drop();
+      if (!people) return;
+      const p = call('player', 'position'); if (!p) return;
+      group.visible = d < 90; if (!group.visible) return;
+      people.update(Math.max(dt, 1 / 120), p.x, p.z, 0, -1); people.frame();
+    },
+  };
+}
 
 // ---------- הגשר: סיפון, מדרכות, מעקות, עמודי תאורה, קשתות תמיכה ----------
 function buildBridge({ env, tile, ground, vq, hq }) {

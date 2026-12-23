@@ -74,8 +74,8 @@ export default function create() {
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
       if (!ctx.test || ctx.params.has('keys')) { keyTarget = window; window.addEventListener('keydown', onKey); }
       marks = createMarkers3d((x, z) => {
-        const r = ctx.api('city').heightOnRoad(x, z);
-        return r != null ? r : ctx.api('world').heightAt(x, z) || 0;
+        const c = ctx.api('city'), r = c.heightOnRoad(x, z);
+        return (r != null ? r : ctx.api('world').heightAt(x, z) || 0) + ((c && c.standLift && c.standLift(x, z)) || 0);
       });
       addToScene();
       // r3-perf3: בעלייה הרגילה — החימום של render (אחרי כל המערכות) מכסה גם את הסמנים המוסתרים, מול האורות, הערפל

@@ -541,7 +541,8 @@ if (needBrowser) {
               inList = Math.max(inList, N.list().length);
               if (g.talking) talking = true;
               if (g.talking) { const pn = P.position(); dist = Math.max(dist, Math.hypot(pn.x - g.x, pn.z - g.z)); } // מיוסף עכשיו — הוא ניגש אליה
-              if (g.talking) { const p = P.position(); const want = Math.atan2(p.x - g.x, -(p.z - g.z)); let d = want - g.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); faces = Math.abs(d) < 0.8; }
+              // פונה למי שמדברים איתו: יוסף, או דמות אחרת בסצנה (m07: מנשה ושמואל)
+              if (g.talking) faces = [P.position(), ...N.list().filter((id) => id !== c.char).map((id) => N.get(id)).filter((q) => q && Math.hypot(q.x - g.x, q.z - g.z) < 6)].some((p) => { const d = Math.atan2(p.x - g.x, -(p.z - g.z)) - g.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.8; });
             }
             const a = M.active();
             if (a && a.phase === 'walk' && a.target) { if (P.vehicle()) { P.exit(); T.step(40); } P.teleport(a.target.x + 1.6, a.target.z, 0); T.step(3); } // ניגשים אל הדמות
@@ -575,8 +576,8 @@ if (needBrowser) {
       }, cases);
       ok('npc: המערכת עלתה', res.status === 'ok', res.status);
       for (const r of res.list) {
-        ok(`${r.id}: הדמות נוצרה ופונה ליוסף`, r.seen && r.faces !== false, JSON.stringify([r.seen, r.faces]));
-        ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0 + (r.id === 'm02' ? -99 : 0), JSON.stringify([r.talking, r.convEnded, r.next]));
+        ok(`${r.id}: הדמות נוצרה ופונה למי שמדברים איתו`, r.seen && r.faces !== false, JSON.stringify([r.seen, r.faces]));
+        ok(`${r.id}: הדמות מדברת, והשיחה נגמרת (השלב ממשיך)`, r.talking && r.convEnded && r.next !== 0, JSON.stringify([r.talking, r.convEnded, r.next]));
         ok(`${r.id}: לא יותר משתי דמויות`, r.maxNpcs <= 2, String(r.maxNpcs));
         ok(`${r.id}: נעלמת כשמתרחקים`, r.gone);
         ok(`${r.id}: הדמות נוצרה ליד יוסף, לא בבית רחוק (≤ 30 מ')`, r.dist <= 30, String(r.dist));

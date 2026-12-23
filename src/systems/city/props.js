@@ -9,6 +9,7 @@ import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LA
 import { CURB_H, placeClear } from './roads.js';
 import { partOf, PullSet } from './pull.js';
 import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
+import { buildParked } from './street/parked.js';
 import { lampModern, lampClassic, signalPole, lampModernFar, lampClassicFar, signalFar } from './street/poles.js';
 import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
@@ -216,6 +217,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   // ריהוט הרחוב: תחנות אוטובוס, ספסלים, פחים, דוכנים, מה שלפני החנויות … (אותה רשת, אפס קריאות ציור). ממלא גם את net.benches
   const furniture = buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads, stops });
+  // מכוניות חונות (street/parked.js) — אחרי הריהוט, כדי לא לחנות עליו
+  const parked = buildParked({ world, net, env, set, kindOf, P, signalHeads });
   // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
   const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
   const propMat = set.material;
@@ -449,7 +452,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
-      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK;
+      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
       set.refresh(cam.x, cam.z);
@@ -464,7 +467,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     // שלוליות האור לפי האיכות: כמה פנסים לכל היותר בתא, ומרחק הדעיכה מהמצלמה (0 = בלי)
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
-    group, breakProp, step, hits, frame, near,
+    group, breakProp, step, hits, frame, near, parked,
     breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
     furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),

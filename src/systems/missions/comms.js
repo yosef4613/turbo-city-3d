@@ -121,7 +121,9 @@ export function createComms(env) {
   function begin(g, line, resume) {
     const kind = g.kind;
     const who = line.char || 'client';
-    const name = charName(who);
+    // name על השורה ("הרופא", "הדייג"): השם שמוצג במקום "לקוח". הקול — לפי char
+    const name = line.name || charName(who), shown = line.name || who;
+    if (line.name && line.id) { const U = env.api('ui'); if (U && typeof U.lineName === 'function') U.lineName(line.id, line.name); }
     const from = (g.travel && g.travel.from && g.travel.from.line === line && g.travel.from.at) || 0; // המשך של שורה שנקטעה
     const silentLine = mute(line, g);
     const sec = Math.max(0.3, lineTime(line, kind) - from);
@@ -131,14 +133,14 @@ export function createComms(env) {
     g.started = true;
     if (g.react) lastReact = t;
     if (kind === 'msg') {
-      env.api('ui').phoneMessage(who, line.text, { app: 'messages', lineId: line.id, name });
+      env.api('ui').phoneMessage(shown, line.text, { app: 'messages', lineId: line.id, name });
     } else if (kind === 'ticker') {
       env.api('audio').ticker(name + ': ' + line.text);
     } else if (silentLine) {
       // שורת סיפור שעוד לא הוקלטה: כתובית לזמן קריאה. בשיחת טלפון — גם כרטיס השיחה
       const ms = Math.round(left * 1000);
-      env.api('ui').subtitle(who, line.text, ms);
-      if (kind === 'call') env.api('ui').phoneMessage(who, line.text, { app: 'call', lineId: line.id, ms, name });
+      env.api('ui').subtitle(shown, line.text, ms);
+      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
     } else {
       const opts = { lineId: line.id, kind, note: line.note || null, hold: env.fast ? 0 : holdAfter(g, line, sec) };
@@ -150,7 +152,7 @@ export function createComms(env) {
       // ms — עד שהשורה הבאה מגיעה (ההקלטה יכולה להיות ארוכה מזמן הקריאה); בלי זה כרטיס השיחה נסגר באמצע,
       // והשורה של יוסף פותחת שיחה חדשה עם "לקוח" (R5-12). ה-ui סוגר בעצמו ~1.6 שנ' אחרי סוף הקול
       const guard = Math.max(readTime(line.text) * 2 + 4, sec + 5);
-      if (kind === 'call') env.api('ui').phoneMessage(who, line.text, { app: 'call', lineId: line.id, ms: Math.round(guard * 1000), name });
+      if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms: Math.round(guard * 1000), name });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
       // רשת ביטחון, עד שהקול מתחיל. מרגע שהתחיל — לפי האורך שלו (onVoiceStart)
       left = voiceId ? guard : readTime(line.text);
@@ -183,16 +185,15 @@ export function createComms(env) {
 
   // הטיימר של השורה הנוכחית
   function tickCur(dt) {
-    const c = cur;
+    const c = cur, A = env.api('audio');
     if (!env.fast && c.voiceId) {
-      if (c.startT == null && lastStart) { // עוד לא התחיל: מחכה מאחורי דובר אחר, מצלצל או נטען
+      if (c.startT == null && (lastStart || typeof A.voiceAlive === 'function')) { // עוד לא התחיל: מחכה מאחורי דובר אחר, מצלצל או נטען
         if (t - c.t0 < WAIT_MAX) return;
-        c.left = 0;
+        c.left = 0; c.extra = ALIVE_MAX;
       } else if (c.startT != null && c.line.clip > 0 && t - c.startT >= c.sec) { end(); stopVoice(c.voiceId, 'word', 'mission'); return; }
     }
     c.left -= dt;
     if (c.left > 0) return;
-    const A = env.api('audio');
     if (!env.fast && c.voiceId && c.extra < ALIVE_MAX && typeof A.voiceAlive === 'function' && A.voiceAlive(c.voiceId) === true) { c.extra += dt; return; }
     end();
     if (c.voiceId) stopVoice(c.voiceId, 'word', 'mission');
@@ -313,7 +314,7 @@ export function createComms(env) {
       if (vid) stopVoice(vid, 'word', 'skip');
       return true;
     },
-    onVoiceStart,
+    onVoiceStart: (e, dur) => onVoiceStart(e && typeof e === 'object' ? e : { id: e, duration: dur }),
     onVoiceEnd,
     /** אירועי המשחק שנוגעים לדיבור (המנוע מעביר הכול): הקול, מכה ברכב של השחקן, משטרה */
     event(type, e) {
