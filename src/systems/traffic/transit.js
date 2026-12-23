@@ -587,6 +587,17 @@ export function createTransit(E) {
       const P0 = P(f.pts), P1 = P(f.pts.slice().reverse());
       mk('ferry', 'מעבורת האי', [{ kind: 'move', path: P0, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }, { kind: 'move', path: P1, v: sp.ferry, slow: 1 }, { kind: 'dock', t: sp.ferryDwell }], 0);
     }
+    // מתחת לגשר האדום (shared/palm.js → paths.ships 'palm_bay'): שלושה כלי שיט נמוכים מהסיפון (עד 14.5 מ' כולל התורן —
+    // tests/roads/clearance.mjs), הלוך אל המפרץ, עוגנים, וחוזרים. מדורגים בשליש מחזור: בממוצע אחד מתחת לגשר כל ~2 דקות
+    const bay = get('palm_bay');
+    if (bay) {
+      const out = P(bay.pts), back = P(bay.pts.slice().reverse()), v = 7, dock = 45, away = 20, T = out.L / v + dock + back.L / v + away;
+      [['ferry', 'אוניית המפרץ', 0], ['trawl', 'דג הזהב', 1], ['yachtL', 'הדקל', 0]].forEach(([kind, name, liv], i) => {
+        const sh = mk(kind, name, [{ kind: 'move', path: out, v }, { kind: 'dock', t: dock }, { kind: 'move', path: back, v }, { kind: 'away', t: away }], liv);
+        let tau = (230 + (i * T) / 3) % T; // הראשון כבר בדרך אל הגשר בתחילת המשחק
+        while (true) { const ph = sh.phases[sh.ph], d = ph.path ? ph.path.L / ph.v : ph.t; if (tau < d) { if (ph.path) sh.s = tau * ph.v; else sh.t = tau; break; } tau -= d; sh.ph = (sh.ph + 1) % sh.phases.length; }
+      });
+    }
     // הגוררות וסירת הנתב: עוקבות אחרי האונייה שהן מלוות (ליד הרציף), ובשאר הזמן קשורות במעגן הגוררות בצפון האגן
     if (cargo) {
       const dz = 0;

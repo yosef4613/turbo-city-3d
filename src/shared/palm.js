@@ -62,6 +62,9 @@ const DISC = [ // הרחבות עגולות: [s, l, r]
   [PALM.R * Math.cos(PALM.RA * DEG), -PALM.R * Math.sin(PALM.RA * DEG), 30],  // קצה מערבי — רחבת התצפית
   [PALM.R + 12, 0, 44],                                                        // אמצע הטבעת — המלון
 ];
+// רחבת הנחיתה של קפיצת הפעלולים: המשך רחבת התצפית בכיוון המשיק של הטבעת (66 מ' מתחילת הרמפה)
+// (שני עיגולים — כדי שלא תהיה "מותן" בין הרחבות)
+for (const [m, r] of [[42, 31], [66, 34]]) { const a = -(PALM.RA - 3.6) * DEG; DISC.push([PALM.R * Math.cos(a) + Math.sin(a) * m, PALM.R * Math.sin(a) - Math.cos(a) * m, r]); }
 export const PALM_DISCS = DISC.map(([s, l, r]) => ({ s, l, r }));
 const SEG = (() => {
   const o = [];
@@ -150,6 +153,15 @@ function resample(pts, step, cut = 0) {
 export const frondRoad = (fr) => resample(quad(fr.pts[0], fr.pts[0], fr.pts[0], 0).slice(0, 0).concat(fr.pts), 11, 10);
 export { resample as palmResample };
 
+export const PALM_BAY_PATH = [[-1300, 280], [-700, 370], [-150, 500], [240, 594], [462, 666], [590, 722], [690, 830], [738, 940], [746, 1012]];
+
+// קפיצת הפעלולים: רמפה בקצה דרך הטבעת מערב, ברחבת התצפית (PALM_DISCS[1]) — עולים מהטבעת ונוחתים על הרחבה.
+// x,z — תחילת הרמפה (על הקרקע), heading — כיוון הנסיעה (המשיק לטבעת), len/wid/rise — מטרים
+export const PALM_RAMP = (() => {
+  const a = -(PALM.RA - 3.6) * DEG, [x, z] = palmXZ(PALM.R * Math.cos(a), PALM.R * Math.sin(a));
+  return { x: r1(x), z: r1(z), heading: Math.round(palmHeading(Math.sin(a), -Math.cos(a)) * 1000) / 1000, len: 9, wid: 6, rise: 1.5 };
+})();
+
 /** מוסיף לעולם את האי והגשר (פעם אחת). מחזיר את world */
 export function addPalm(world) {
   if (!world || world.palm || !world.roads || !Array.isArray(world.roads.nodes) || !Array.isArray(world.roads.edges)) return world;
@@ -201,6 +213,8 @@ export function addPalm(world) {
   ];
   if (Array.isArray(world.poi)) for (const p of add) if (!world.poi.some((q) => q.id === p.id)) world.poi.push(p);
   if (world.water) world.water.palm = PALM_POLYS;
+  // נתיב שיט מתחת לאמצע הגשר האדום (traffic/transit.js): מהים הפתוח בצפון־מערב אל המפרץ מול המרינה
+  if (world.paths) (world.paths.ships || (world.paths.ships = [])).push({ id: 'palm_bay', kind: 'palm', pts: PALM_BAY_PATH.map((p) => p.slice()) });
   // הצמחייה, הפנסים והרכבים החונים — במערכות הרגילות של העיר (עצים עם רמות פירוט, פנסים שמאירים את הכביש, תנועה)
   const pl = palmPlan();
   if (world.props) {

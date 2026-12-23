@@ -3,9 +3,10 @@
 // וילות, מזחים, מרינה, מלון ופנס המפרץ — ב-near.js: קובץ נפרד שנטען רק כשמתקרבים, ונבנה במנות דרך ctx.defer (core/idle.js).
 // הכבישים, הפנסים, הדקלים והרכבים החונים הם חלק מהעולם (shared/palm.js → addPalm) והמערכות הרגילות מטפלות בהם.
 import * as THREE from 'three';
-import { PALM, PALM_R, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
+import { PALM, PALM_R, PALM_RAMP, palmPlan, palmXZ, palmDist } from '../../../shared/palm.js';
 import { deckLine, bridgeColliders } from './bridge.js';
 import { buildFar } from './far.js';
+import { rampDecks } from './ramp.js';
 
 // מרחק הטעינה והשחרור של הגרסה הקרובה — ממרכז האי / מקו הגשר (מ' מעבר לשפה)
 const LOAD = { high: 900, medium: 700, low: 520 }, FREE = 500;
@@ -18,6 +19,7 @@ export function withIsland(lm, { world, env, ctx }) {
   const pl = palmPlan();
   try {
     bridgeColliders(D, env.addCollider);
+    if (env.addDeck) for (const d of rampDecks()) env.addDeck(d); // קפיצת הפעלולים (ramp.js)
     for (const v of pl.lots) {
       const m = [-v.dir[1], v.dir[0]];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
@@ -42,6 +44,7 @@ export function withIsland(lm, { world, env, ctx }) {
   const api = {
     info: () => ({ near: near ? near.stats() : null, lots: pl.lots.length, docks: pl.docks.length, deck: D ? Math.round(D.at(D.L / 2).y * 10) / 10 : null, bridge: D ? Math.round(D.L) : 0 }),
     dist: distTo, plan: pl, deck: D, onIsland: (x, z) => palmDist(x, z) > 0,
+    ramp: PALM_RAMP,
     light: () => (near && near.light ? near.light() : null),
     ready: () => !!(near && near.ready()),
   };

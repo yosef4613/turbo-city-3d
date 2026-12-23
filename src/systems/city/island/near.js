@@ -2,9 +2,10 @@
 // חומרים: רק אלה של העיר (mats.ground, mats.facade) — אין תוכניות שיידר חדשות באמצע נסיעה.
 import * as THREE from 'three';
 import { Geo } from '../geo.js';
-import { PALM } from '../../../shared/palm.js';
+import { PALM, PALM_RAMP } from '../../../shared/palm.js';
 import { buildGround } from './ground.js';
 import { buildBridge } from './bridge.js';
+import { build as buildRamp } from './ramp.js';
 
 const VIS = { high: 1e9, medium: 900, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
 
@@ -16,6 +17,7 @@ export function createNear({ root, world, env, ctx, D, plan }) {
   // job: { name, x, z, r, mat, shadow, fn(g) — מחולל או פונקציה שממלאת Geo }
   const add = (j) => { jobs.push(j); left++; };
   add({ name: 'ground', x: PALM.C[0], z: PALM.C[1], r: 1e9, mat: mats.ground, fn: (g) => buildGround(g, {}) });
+  add({ name: 'ramp', x: PALM_RAMP.x, z: PALM_RAMP.z, r: 12, mat: mats.facade, shadow: true, vis: 620, fn: buildRamp });
   // הגשר בשלושה גושים: ב-low גוש רחוק נמזג לאובך של טווח הראייה — שם נשארת הצללית הרחוקה (far.js), שלא דועכת
   if (D) for (const range of [[0, 0.36], [0.36, 0.64], [0.64, 1]]) {
     const c = D.at((D.L * (range[0] + range[1])) / 2);

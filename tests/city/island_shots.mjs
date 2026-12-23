@@ -37,6 +37,7 @@ export const CAMS = {
   lightair: { cam: at(P(LT.s - 90, LT.l + 110), 48, P(LT.s, LT.l), 14), fov: 55 },
   lighttop: { cam: at(P(LT.s + 1, LT.l + 1), 39, [1500, 1400], 20), fov: 66 },
   hotel: { cam: at(P(180, 60), 14, P(310, 0), 18), fov: 60 },
+  ramp: { cam: at(P(-214, -160), 10, P(-245, -153), 3), fov: 58 },
   ring: { cam: at(P(-30, 291), 5.2, P(-150, 252), 9), fov: 66 },
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
