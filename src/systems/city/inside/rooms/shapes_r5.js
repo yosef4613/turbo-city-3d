@@ -30,7 +30,7 @@ export function cap(K, x, y, z, c, o = {}) {
 /** כיפה (כ-50): על כרית או בערימה */
 export function kippah(K, x, y, z, c, o = {}) { const s = o.s || 1; K.ball(x, y, z, 0.085 * s, c, S.fabric, { seg: 8, rings: 2, half: true, sy: 0.55 }); if (o.rim) K.cyl(x, y, z, 0.088 * s, 0.01, o.rim, S.fabric, { seg: 10, caps: '' }); }
 /** קופסת כובעים עגולה (כ-50) */
-export function hatbox(K, x, y, z, r, h, c, lid) { K.cyl(x, y, z, r, h, c, S.gloss, { seg: 11, caps: '' }); K.cyl(x, y + h - 0.05, z, r + 0.008, 0.055, lid, S.gloss, { seg: 11 }); }
+export function hatbox(K, x, y, z, r, h, c, lid) { K.cyl(x, y, z, r, h, c, S.gloss, { seg: 9, caps: '' }); K.cyl(x, y + h - 0.05, z, r + 0.008, 0.055, lid, S.gloss, { seg: 9 }); }
 /** ראש עץ לעיצוב כובע (לא דמות): גוש עגול על רגל קצרה */
 export function block(K, x, y, z, c = '#b98a55') { K.cyl(x, y, z, 0.07, 0.03, shade(c, 0.6), S.wood, { seg: 7 }); K.cyl(x, y + 0.03, z, 0.03, 0.07, shade(c, 0.8), S.wood, { seg: 5, caps: '' }); K.cyl(x, y + 0.1, z, 0.082, 0.08, c, S.wood, { seg: 8, caps: 'b' }); K.ball(x, y + 0.18, z, 0.082, c, S.wood, { seg: 8, rings: 2, half: true, sy: 0.6 }); }
 

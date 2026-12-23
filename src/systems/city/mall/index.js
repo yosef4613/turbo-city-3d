@@ -137,7 +137,7 @@ export function withMall(lm, { world, env, ctx }) {
     const crowdO = { quality: call('render', 'quality') === 'low' ? 'low' : 'high', pool: POOL, eager: 3 }; primePeople(S, crowdO); // ב-Worker, במקביל לגאומטריה
     S.label('סמלים'); yield logos; yield 0.1;
     S.label('גאומטריה, אור ושלטים');
-    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3584], early: EARLY, cap: 150000 }, (K) => buildMall(K, P, levelOf(ctx, 'mall')), S);
+    const C = yield* compose({ bounds: { x0: -74.5, x1: 74.5, z0: -1, z1: 60.5 }, px: 0.145, levels: 2, y2: Y2 - 0.05, labels: [2048, 3840], early: EARLY, cap: 150000 }, (K) => buildMall(K, P, levelOf(ctx, 'mall')), S);
     Object.assign(ms, C.ms); yield 0.55;
     S.label('הרכבה');
     const M = insideMats(), group = new THREE.Group();
