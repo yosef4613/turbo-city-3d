@@ -74,7 +74,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
     else { nx = f.x; nz = f.z; }
   }
   const r = FOOT.radius;
-  for (const b of env.boxes(nx, nz, r + 1.5)) {
+  for (const b of env.boxes(nx, nz, r + 1.5, f.y)) {
     if (f.y > b.top - 0.1 || f.y + 1.75 < b.bottom) continue; // מעל הגג, או (r4-bridges) מתחת למעקה של גשר
     const cx = clamp(nx, b.minX, b.maxX), cz = clamp(nz, b.minZ, b.maxZ);
     const ddx = nx - cx, ddz = nz - cz;
@@ -103,6 +103,7 @@ export function stepFoot(f, dt, ctl, env, camYaw) {
       nz = v.z + ox * s + oz * c;
     }
   }
+  if (env.move) { const q = env.move(f.x, f.z, nx, nz, f.y, r); nx = q.x; nz = q.z; } // מקום עם מפלסים (shared/volumes.js)
   f.x = clamp(nx, 1, 3999);
   f.z = clamp(nz, 1, 3999);
 

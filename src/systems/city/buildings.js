@@ -9,6 +9,7 @@ import { Geo, col, mixCol, hash1, rngOf } from './geo.js';
 import { K } from './materials.js';
 import { LAMP_SODIUM } from './lamps.js';
 import { brandFor, brandMeta } from './brands.js';
+import { typeOfBrand, T as SHOP_T } from './street/types.js'; // (r4-gfx-streets) סוג החזית לפי מה שהחנות מוכרת
 
 // לוח הצבעים (15.1)
 const PAL = {
@@ -20,6 +21,8 @@ const PAL = {
   ochre: ['#C98E4B', '#D8A866', '#E0B987'],
   terracotta: ['#B5523B', '#C0643F', '#9E4430', '#B85A40'],
   greyRoof: ['#6E6A66', '#7D756C', '#5E5A57'],
+  brownRoof: ['#7A4A35', '#6B4232', '#8A5A40'],
+  sandRoof: ['#C9835A', '#C27A4E', '#CF9468'],
   // זכוכית: כחול ברור (התכנון, סעיף 6: "זכוכית כחולה במרכז"), ולצדו טורקיז, כסף וברונזה — לא כל המגדלים באותו גוון
   glass: ['#3C78B8', '#346CA8', '#4A86C2', '#2F64A0', '#4B80AE', '#3A70A6'],
   glassTeal: ['#2E7A88', '#3D8C96', '#2F6F7E', '#4A9098'],
@@ -27,7 +30,7 @@ const PAL = {
   glassBronze: ['#7A6A58', '#6E604F', '#85735E'],
   concrete: ['#CFCBC4', '#C9C3B8', '#D8D3CA', '#BDB8B0'],
   metal: ['#A9B1B7', '#8E9BA3', '#C2C6C4', '#7F8C8D', '#B9B19F', '#6F8FA6'],
-  hall: ['#2F7FD1', '#E06A1A', '#1F8A70', '#C8312B', '#AEB4BA'],
+  hall: ['#5F86A8', '#B9BDBE', '#8FA39A', '#D8D3C8', '#A66A4E', '#7E8C96'],
   fisher: ['#F4F1EA', '#F4F1EA', '#EFE6D2', '#E9F1F4', '#F2E7C9'],
   farm: ['#8E3B2A', '#A0522D', '#7B4A2A', '#E6D3B3'],
   // טיח ים־תיכוני (סבב הפרברים): גוונים חיוורים — "כל רובע 2–4 סגנונות", לא קרקס
@@ -36,20 +39,27 @@ const PAL = {
   ochreLight: ['#E0BE8C', '#DAB27C', '#E6C99D'],
   blueGrey: ['#DCE4E2', '#D0DCDC', '#E3E8E3', '#C9D7D8'],
   jerusalem: ['#DFC797', '#D8BE8A', '#E6D0A2', '#DCC28C'],
+  // r4-gfx-buildings: לבנים, וטיח בגוונים עמוקים יותר — שכנים לא באותו לבן־קרם
+  brick: ['#AE5A42', '#B96A4A', '#A04E3A', '#C07E58'],
+  brickSand: ['#D2A872', '#C99A66', '#D9B586'],
+  clay: ['#C98F6B', '#BE8260', '#D2A27A', '#C4785A'],
+  sage: ['#A9B08F', '#B5BA9E', '#9CA585'],
+  dusty: ['#93A7B2', '#A5B5BC', '#8799A6'],
+  greyWarm: ['#B9B1A5', '#A9A196', '#C6BEB2'],
 };
 // פלטות לפי רובע/סגנון: [שם פלטה, משקל]
 const DPAL = {
-  'suburbs|house': [['cream', 3], ['peach', 2], ['paleYellow', 1.6], ['white', 2], ['sand', 1.4]],
-  'suburbs|apartment': [['cream', 2.4], ['sand', 1.6], ['jerusalem', 1.8], ['peach', 1.4], ['white', 1.8], ['blueGrey', 1.1], ['ochreLight', 1], ['paleYellow', 0.8]],
+  'suburbs|house': [['cream', 2.4], ['peach', 1.5], ['paleYellow', 1.5], ['white', 2.2], ['sand', 1.2], ['brick', 0.9], ['brickSand', 0.7], ['clay', 1.1], ['sage', 0.7], ['dusty', 0.7], ['jerusalem', 0.8]],
+  'suburbs|apartment': [['cream', 2.4], ['sand', 1.6], ['jerusalem', 1.8], ['peach', 1.4], ['white', 1.8], ['blueGrey', 0.8], ['ochreLight', 0.8], ['paleYellow', 0.6], ['brick', 1], ['brickSand', 0.8], ['greyWarm', 0.6], ['clay', 1]],
   'hills|villa': [['white', 4], ['jerusalem', 3], ['sand', 1.5], ['cream', 1.5]],
   'island|fisher': [['white', 4.5], ['blueGrey', 3], ['paleYellow', 1.4], ['peach', 1.1]],
-  'marina|white': [['white', 5], ['cream', 2.5], ['blueGrey', 1.5], ['sand', 1]],
+  'marina|white': [['white', 5], ['cream', 2], ['blueGrey', 1.2], ['sand', 1], ['clay', 0.4], ['dusty', 0.5]],
   'oldtown|stone': [['stone', 6], ['jerusalem', 3], ['ochreLight', 0.7]],
   'oldtown|house': [['jerusalem', 1], ['ochreLight', 1]],
   'port_airport|house': [['cream', 1], ['sand', 1]],
-  'downtown|tower': [['glass', 5], ['glassTeal', 1.6], ['glassSilver', 1.4], ['glassBronze', 0.8]],
+  'downtown|tower': [['glass', 4.4], ['glassTeal', 1.6], ['glassSilver', 1.8], ['glassBronze', 1]],
   'downtown|glass': [['glass', 4], ['glassTeal', 1.6], ['glassSilver', 1.3], ['glassBronze', 1]],
-  'downtown|office': [['concrete', 3], ['sand', 1.6], ['white', 1], ['jerusalem', 1.3]],
+  'downtown|office': [['concrete', 2.2], ['sand', 1.3], ['white', 1.2], ['jerusalem', 1.4], ['brick', 1.2], ['greyWarm', 1.2], ['brickSand', 0.7]],
 };
 function pickPal(list, r) {
   let tot = 0;
@@ -70,8 +80,8 @@ const STYLE = {
   house: { kind: K.PUNCHED, bay: 2.8, flH: 3.0, roof: 'hip', pal: 'cream', ex: 2.45 },
   apartment: { kind: K.PUNCHED, bay: 3.0, flH: 3.0, roof: 'flat', pal: 'cream', ex: 2.5, balconies: true },
   villa: { kind: K.VILLA, bay: 3.6, flH: 3.4, roof: 'villa', pal: 'white', ex: 0 },
-  warehouse: { kind: K.METAL, bay: 0.6, flH: 4, roof: 'low', pal: 'metal', ex: 1 },
-  hall: { kind: K.LOUVER, bay: 4, flH: 5, roof: 'low', pal: 'hall', ex: 0 },
+  warehouse: { kind: K.INDUS, bay: 1, flH: 4, roof: 'low', pal: 'metal', ex: 1 },
+  hall: { kind: K.INDUS, bay: 1, flH: 5, roof: 'low', pal: 'hall', ex: 0 },
   fisher: { kind: K.PUNCHED, bay: 2.6, flH: 2.9, roof: 'flat', pal: 'fisher', ex: 1.4 },
   farm: { kind: K.PUNCHED, bay: 3.2, flH: 3.2, roof: 'hip', pal: 'farm', ex: 0.35 },
   hangar: { kind: K.METAL, bay: 0.7, flH: 6, roof: 'arch', pal: 'metal', ex: 0 },
@@ -102,11 +112,27 @@ export function wall(g, a, b, y0, y1, v0, v1, bays, colr, par) {
 }
 // מצולע אופקי (קמור או כמעט) כמניפה — פונה למעלה
 export function flatPoly(g, ring, y, colr, par) {
+  if (ring.length > 8 && concave(ring)) {
+    const [mx, mz] = centroid(ring);
+    for (let i = 0; i < ring.length; i++) {
+      const b = ring[i], c = ring[(i + 1) % ring.length];
+      g.tri([mx, y, mz], [c[0], y, c[1]], [b[0], y, b[1]], [0, 1, 0], colr, [mx, mz], [c[0], c[1]], [b[0], b[1]], par);
+    }
+    return;
+  }
   for (let i = 1; i + 1 < ring.length; i++) {
     const a = ring[0], b = ring[i], c = ring[i + 1];
     // טבעת חיובית: (a, c, b) פונה למעלה
     g.tri([a[0], y, a[1]], [c[0], y, c[1]], [b[0], y, b[1]], [0, 1, 0], colr, [a[0], a[1]], [c[0], c[1]], [b[0], b[1]], par);
   }
+}
+function concave(ring) {
+  const n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n], c = ring[(i + 2) % n];
+    if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-3) return true;
+  }
+  return false;
 }
 // הזזת הטבעת החוצה/פנימה (d>0 החוצה) — לכל פינה, חיתוך הקווים המוזזים
 export function offsetRing(ring, d) {
@@ -194,6 +220,15 @@ function parapetFar(g, ring, y, hgt, colr, roofCol, seed) {
   flatPoly(g, ring, y + hgt, roofCol, [K.ROOF, seed, 3, 0]);
 }
 
+// (r4-gfx-streets) צבע חזית החנות: הצבע העמוק של המותג (לא שחור — מוגבל מלמטה), אחרת אפור-חם מהקיר
+function storeCol(brand, base) {
+  const m = brand ? brandMeta(brand) : null;
+  if (!m || !m.colors || !m.colors.deep) return mixCol(base, [0.09, 0.09, 0.095], 0.75);
+  const c = col(m.colors.deep), k = Math.max(c[0], c[1], c[2]), f = k < 0.10 ? 0.10 / Math.max(k, 0.004) : 1;
+  return mixCol([Math.min(1, c[0] * f), Math.min(1, c[1] * f), Math.min(1, c[2] * f)], [0.16, 0.15, 0.14], f > 4 ? 0.35 : 0.12);
+}
+// רוחב המפרץ של חזית חנות, מקודד בשבר של הזרע (street/shader.js)
+const bayW = (L) => Math.min(0.49, L / Math.max(1, Math.round(L / 4.5)) / 16);
 const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
@@ -236,6 +271,7 @@ function pickArch(b, n, totalH, flH, store) {
       else if (r1 < 0.26 && floors >= 4) A.pilotis = true;
       else if (r1 < 0.5 && floors >= 4) { A.cut = 0.3 + 0.14 * r2; A.upFloors = r3 < 0.4 ? 2 : 1; }
       else if (r1 < 0.78) A.stair = true;
+      A.balc = floors >= 3 && !A.stair ? (ROLL(b.id, 9) < 0.78 ? 'stack' : '') : floors >= 3 && ROLL(b.id, 9) < 0.6 ? 'side' : '';
       A.tileRoof = quad && floors <= 5 && ROLL(b.id, 4) < 0.18;   // שיכון נמוך עם גג רעפים
       A.clad = !A.pilotis && r3 < 0.36;
       A.roofRoom = true;
@@ -244,6 +280,7 @@ function pickArch(b, n, totalH, flH, store) {
       if (!store && r1 < 0.3 && floors >= 3) A.pilotis = true;
       else if (r1 < 0.62 && floors >= 3) A.cut = 0.2 + 0.14 * r2;
       A.roofRoom = r3 < 0.5;
+      A.balc = floors >= 3 ? (ROLL(b.id, 9) < 0.5 ? 'full' : ROLL(b.id, 9) < 0.85 ? 'stack' : '') : '';
       break;
     case 'stone':
       if (r1 < 0.3 && floors >= 3) A.cut = 0.24 + 0.16 * r2;
@@ -258,7 +295,12 @@ function pickArch(b, n, totalH, flH, store) {
       else if (r1 < 0.52 && floors >= 2 && quad) A.cut = 0.34 + 0.16 * r2;
       break;
     case 'glass': case 'office':
-      if (floors >= 6 && r1 < 0.55) { A.inset = 2 + 2.2 * r2; A.upFloors = Math.max(2, Math.round(floors * (0.18 + 0.3 * r3))); }
+      // r4: מדורג / שני גושים בגבהים שונים / פינות מגרעת / פינות קטומות / גג משופע / תיבה — צללית שונה לכל בניין
+      if (floors >= 6 && r1 < 0.22) { A.inset = 2 + 2.2 * r2; A.upFloors = Math.max(2, Math.round(floors * (0.18 + 0.3 * r3))); }
+      else if (floors >= 6 && r1 < 0.46 && quad) { A.cut = 0.32 + 0.24 * r2; A.upFloors = Math.max(2, Math.round(floors * (0.22 + 0.34 * r3))); }
+      else if (r1 < 0.60 && quad) A.corner = 'notch';
+      else if (r1 < 0.76 && quad) A.corner = 'cham';
+      A.slant = quad && !A.corner && b.style === 'glass' && ROLL(b.id, 8) < 0.26;
       A.lobby = r3 < 0.7 && !store;
       break;
   }
@@ -334,11 +376,106 @@ function gableRoof(g, ring, y, rh, colr, par, wallCol, wallPar, far = false, ove
   }
 }
 
+// r4: טבעת עם פינות מגרעת (צלב) — כל פינה נסוגה פנימה במדרגה; לכל צלע ארבעה פסי אור וצל אנכיים אמיתיים
+function notchRing(ring, k) {
+  const out = [], n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const p = ring[(i - 1 + n) % n], q = ring[i], nx = ring[(i + 1) % n];
+    const l1 = edgeLen(p, q), l2 = edgeLen(q, nx), c1 = Math.min(k, l1 * 0.24), c2 = Math.min(k, l2 * 0.24);
+    const u1 = [(p[0] - q[0]) / l1, (p[1] - q[1]) / l1], u2 = [(nx[0] - q[0]) / l2, (nx[1] - q[1]) / l2];
+    out.push([q[0] + u1[0] * c1, q[1] + u1[1] * c1]);
+    out.push([q[0] + u1[0] * c1 + u2[0] * c2, q[1] + u1[1] * c1 + u2[1] * c2]);
+    out.push([q[0] + u2[0] * c2, q[1] + u2[1] * c2]);
+  }
+  return out;
+}
+// גמלון חזית: משולש קיר ושני שיפועים שנכנסים לגג
+function frontGable(gs, ring, s, y, rh, tc, base, seed, r) {
+  const a = ring[s], c = ring[(s + 1) % 4], q = ring[(s + 2) % 4], L = edgeLen(a, c), D = edgeLen(c, q);
+  if (L < 7) return;
+  const ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux;
+  const w = Math.min(L * 0.42, 5.4), h = Math.min(rh * 0.86, w * 0.42), half = Math.min(L, D) / 2;
+  const t = L * (L > 11 ? (r < 0.5 ? 0.3 : 0.7) : 0.5), inn = (h / rh) * (half + 0.45);
+  const P = (u, v, yy) => [a[0] + ux * u + nx * v, yy, a[1] + uz * u + nz * v];
+  const e0 = P(t - w / 2 - 0.3, 0.5, y - 0.06), e1 = P(t + w / 2 + 0.3, 0.5, y - 0.06), ap = P(t, 0.5, y + h), rd = P(t, 0.45 - inn, y + h);
+  for (const g of gs) {
+    slopeFace(g, [e0, rd, ap], e0, rd, tc, [K.TILES, seed, 3, 0]);
+    slopeFace(g, [e1, ap, rd], e1, rd, tc, [K.TILES, seed, 3, 0]);
+    g.tri(P(t + w / 2, 0.3, y - 0.05), P(t - w / 2, 0.3, y - 0.05), P(t, 0.3, y + h - 0.14), [nx, 0, nz], mixCol(base, [1, 1, 1], 0.12), [w, 0], [0, 0], [w / 2, h], [K.PLAIN, 0, 3, 0]);
+  }
+}
+// ראש הקיר מקודד בשבר של ה-seed (materials.js — צל המרזב והכרכוב); מעל 62 מ' — בלי
+const withTop = (seed, h) => seed + (h > 1 && h < 62 ? h / 142.2222 : 0);
+
+// r4: עמודת מרפסות — בליטה אמיתית אחת לכל הגובה (10 משולשים), והמרפסות עצמן בשיידר (K.LOGGIA): אותה צורה מקרוב ומרחוק
+function balconyStack(gs, a, c, t0, t1, yb, yt, dep, colr, par, bay) {
+  const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, nx = uz, nz = -ux;
+  const P = (t, d) => [a[0] + (c[0] - a[0]) * t + nx * d, a[1] + (c[1] - a[1]) * t + nz * d];
+  const i0 = P(t0, 0), i1 = P(t1, 0), o0 = P(t0, dep), o1 = P(t1, dep), H = yt - yb;
+  const bays = Math.max(1, Math.round((L * (t1 - t0)) / bay));
+  const p2 = [par[0], par[1] + 3, par[2], par[3]], pt = [K.PLAIN, 0, 3, 0];
+  const lt = mixCol(colr, [1, 1, 1], 0.12), dk = mixCol(colr, [0, 0, 0], 0.45);
+  for (const g of gs) {
+    wall(g, o0, o1, yb, yt, 0, H, bays, colr, par);
+    wall(g, i0, o0, yb, yt, 0, H, 1, colr, p2);
+    wall(g, o1, i1, yb, yt, 0, H, 1, colr, p2);
+    quadDir(g, [i0[0], yt, i0[1]], [o0[0], yt, o0[1]], [o1[0], yt, o1[1]], [i1[0], yt, i1[1]], true, lt, pt);
+    if (g === gs[0]) quadDir(g, [i0[0], yb, i0[1]], [o0[0], yb, o0[1]], [o1[0], yb, o1[1]], [i1[0], yb, i1[1]], false, dk, pt);
+  }
+}
+
+// r4: ציוד על הגג — מה שרואים מול השמיים: מבנה מיזוג ברפפות, מגדלי קירור, חדר מעלית, תורן; אותה צורה בשתי הרמות
+function roofGear(g, gf, ring, y, id, big) {
+  const [cx, cz] = centroid(ring);
+  let s0 = Infinity, k0 = 0, l0 = 0;
+  for (let i = 0; i < ring.length; i++) { const L = edgeLen(ring[i], ring[(i + 1) % ring.length]); s0 = Math.min(s0, L); if (L > l0) { l0 = L; k0 = i; } }
+  let rad = Infinity; for (const p of ring) rad = Math.min(rad, Math.hypot(p[0] - cx, p[1] - cz));
+  if (rad < 4) return;
+  const a = ring[k0], c = ring[(k0 + 1) % ring.length], ang = Math.atan2(c[1] - a[1], c[0] - a[0]), cs = Math.cos(ang), sn = Math.sin(ang);
+  const at = (u, v) => [cx + u * cs - v * sn, cz + u * sn + v * cs];
+  const h = (k) => hash1(id * 211 + k * 17 + 3);
+  const R = rad * 0.62, grey = col(pick(['#B5B1AA', '#8F9396', '#C9C6BE', '#74797C'], h(1))), dk = col('#5E6468');
+  const both = [g, gf];
+  const box = (gs, u, v, w, d, hh, cc, pr, yy = y) => { const q = at(u, v); for (const G of gs) G.box(q[0], yy, q[1], w, d, hh, ang, cc, pr, { topCol: mixCol(cc, [0.3, 0.3, 0.3], 0.3), topPar: [K.PLAIN, 0, 3, 0] }); };
+  const T = h(2);
+  const LV = [K.LOUVER, 1, 3, 0], PL = [K.PLAIN, 0, 3, 0];
+  if (T < 0.4) {            // מסך רפפות גדול, וחדר מעלית שעולה מעליו
+    box(both, 0, 0, R * 1.25, R * 0.8, 3.0, grey, LV);
+    box(both, (h(3) - 0.5) * R * 0.6, 0, R * 0.42, R * 0.44, 4.9, mixCol(grey, [1, 1, 1], 0.25), PL);
+  } else if (T < 0.75) {    // חדר מכונות בצד ושורת יחידות מיזוג
+    const sd = h(4) < 0.5 ? -1 : 1;
+    box(both, sd * R * 0.5, 0, R * 0.55, R * 0.72, 4.0, mixCol(grey, [1, 1, 1], 0.2), PL);
+    box([g], -sd * R * 0.42, -R * 0.3, R * 0.7, R * 0.26, 1.8, grey, LV);
+    box([g], -sd * R * 0.42, R * 0.28, R * 0.7, R * 0.26, 1.8, dk, LV);
+  } else {                  // שני מגדלי קירור עגולים ליד חדר נמוך
+    box(both, 0, R * 0.3, R * 0.9, R * 0.45, 3.2, grey, LV);
+    for (const u of [-0.34, 0.34]) { const q = at(u * R, -R * 0.34); for (const G of both) G.cyl(q[0], y, q[1], Math.min(2.2, R * 0.24), Math.min(1.9, R * 0.21), 2.9, G === g ? 6 : 5, dk, LV, { topPar: PL }); }
+  }
+  if (big && h(5) < 0.6) {  // תורן דק עם נורה אדומה
+    const q = at(R * 0.62 * (h(6) - 0.5), R * 0.2), mh = 6 + 8 * h(7);
+    for (const G of both) { G.cyl(q[0], y + 3, q[1], 0.16, 0.08, mh, 3, col('#D6D9DA'), PL, { noTop: true }); }
+    g.box(q[0], y + 3 + mh, q[1], 0.35, 0.35, 0.35, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
+  }
+}
+
+// r4: ראש משופע (כמה ממגדלי הזכוכית): הקירות נמשכים לקו אלכסוני וגג זכוכית/מתכת אחד
+function slantTop(gs, ring, y, dh, s, colr, par, bay, v0, roofC) {
+  const h = [0, 0, 0, 0]; h[s] = dh; h[(s + 1) % 4] = dh;
+  const T = ring.map((p, i) => [p[0], y + 0.6 + h[i], p[1]]);
+  for (const g of gs) {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, a = ring[i], c = ring[j], L = edgeLen(a, c) || 1, bays = Math.max(1, Math.round(L / bay));
+      g.quad([c[0], y, c[1]], [a[0], y, a[1]], T[i], T[j], [(c[1] - a[1]) / L, 0, -(c[0] - a[0]) / L], colr, [bays, v0], [0, v0], [0, v0 + 0.6 + h[i]], [bays, v0 + 0.6 + h[j]], [par[0], par[1] + i * 13, par[2], par[3]]);
+    }
+    quadDir(g, T[0], T[1], T[2], T[3], true, roofC, [K.PLAIN, 0, 3, 0]);
+  }
+}
+
 function centroid(ring) { let x = 0, z = 0; for (const p of ring) { x += p[0]; z += p[1]; } return [x / ring.length, z / ring.length]; }
 
 function buildOne(b, env) {
-  const ring = normRing(b.poly);
-  const n = ring.length;
+  let ring = normRing(b.poly);
+  let n = ring.length;
   const [cx, cz] = centroid(ring);
   const r = rngOf(b.id * 7919 + 13);
   const st0 = STYLE[b.style] || STYLE.house;
@@ -347,16 +484,20 @@ function buildOne(b, env) {
   let gMin = Infinity, gMax = -Infinity;
   for (const p of ring) { const h = env.H(p[0], p[1]); if (h < gMin) gMin = h; if (h > gMax) gMax = h; }
   const yb = gMin - 0.6, y0 = gMax + 0.05;
-  const seed = (b.id % 997) * 7;
+  const seed = (b.id % 499) * 2;   // קטן — שיישאר דיוק לשבר (withTop)
   // צבע
   let pal = st0.pal;
   const dl = DPAL[b.district + '|' + b.style] || (b.style === 'house' ? DPAL['suburbs|house'] : b.style === 'apartment' ? DPAL['suburbs|apartment']
     : b.style === 'villa' ? DPAL['hills|villa'] : b.style === 'fisher' ? DPAL['island|fisher'] : b.style === 'white' ? DPAL['marina|white'] : b.style === 'stone' ? DPAL['oldtown|stone']
       : b.style === 'glass' ? DPAL['downtown|glass'] : b.style === 'office' ? DPAL['downtown|office'] : b.style === 'tower' ? DPAL['downtown|tower'] : null);
   if (dl) pal = pickPal(dl, hash1(b.id * 17 + 3));
+  // r4: חלק ממגדלי המרכז — מגורים: מרפסות סביב כל הקומות, בלבן/חול/אפור (לא עוד זכוכית)
+  const resid = (b.style === 'tower' || b.style === 'glass') && ROLL(b.id, 10) < (b.style === 'tower' ? 0.2 : 0.17);
+  if (resid) pal = pickPal([['white', 3], ['sand', 1.4], ['greyWarm', 1.5], ['concrete', 1]], hash1(b.id * 19 + 3));
   let base = col(pick(PAL[pal], r()));
   const jitter = 0.94 + r() * 0.1;
-  base = base.map((x) => x * jitter);
+  // r4: צבע באמצע מדרגה של 1/255 — ה-hash לבניין בשיידר (floor(base·255)) יציב; קודם הוא קפץ בין פיקסלים (נקודות על תריסים)
+  base = base.map((x) => (Math.floor(x * jitter * 255) + 0.5) / 255);
   // גובה קומה ורוחב מפרץ ± לכל בניין, וסוג החלונות (וריאנט + רוחב) — לא אותה רשת חלונות בכל בית
   const st = Object.assign({}, st0, { flH: st0.flH * (0.96 + 0.1 * hash1(b.id * 61 + 5)), bay: st0.bay * (0.88 + 0.28 * hash1(b.id * 67 + 9)) });
   let ex = st0.ex || 0;
@@ -366,14 +507,21 @@ function buildOne(b, env) {
   else if (b.style === 'white') ex = 2 + 0.44 + 0.18 * ww;
   else if (b.style === 'stone') ex = 1 + 0.27 + 0.16 * ww;
   else if (b.style === 'fisher') ex = 1 + 0.3 + 0.2 * ww;
-  else if (b.style === 'glass') ex = Math.floor(r() * 4);
-  else if (b.style === 'tower') ex = [0, 1, 2, 2][Math.floor(r() * 4)];
+  else if (b.style === 'glass') ex = [0, 1, 2, 3, 4, 5, 0][Math.floor(r() * 7)];
+  else if (b.style === 'tower') ex = [0, 1, 2, 2, 5, 4, 0][Math.floor(r() * 7)];
+  else if (b.style === 'office') ex = Math.floor(r() * 4);
+  if (resid) { st.kind = K.LOGGIA; st.bay = 3.6; st.flH = 3.25; ex = 2.5; }
+  // r4: חומר הקיר (ex + 80·m): לבנים / לוחות בטון / טיח עם חריצים
+  const brick = pal === 'brick' || pal === 'brickSand';
+  if (b.style === 'office' && (brick || ww < 0.3)) { st.kind = K.PUNCHED; st.bay = 2.7; st.flH = 3.5; ex = 2.52 + 0.08 * wr; }
+  const wm = st.kind !== K.PUNCHED || b.style === 'stone' || b.style === 'farm' ? 0 : brick ? 1 : b.style === 'office' ? 2 : b.style === 'apartment' ? (ww < 0.36 ? 2 : ww < 0.6 ? 3 : 0) : ww < 0.3 ? 3 : 0;
   // וריאנט 1 בשיידר: קומה > 3.05 → אבן מסותתת, < 3.0 → תריסי האי. בטיח של הפרברים/המרינה — בין לבין
   if (st.kind === K.PUNCHED && Math.floor(ex) === 1) {
     if (b.style === 'stone') st.flH = Math.max(3.08, st.flH);
     else if (b.style === 'fisher') st.flH = Math.min(2.97, st.flH);
-    else st.flH = Math.min(3.04, Math.max(3.0, st.flH));
+    else st.flH = Math.min(3.04, Math.max(3.015, st.flH));   // לא 3.0 בדיוק: סף ה"אי" בשיידר — רעש אינטרפולציה הפך תריסים לנקודות
   }
+  ex += wm * 80;
   // גג
   let roof = st0.roof;
   if (roof === 'mix') roof = r() < 0.62 && n === 4 ? 'hip' : 'flat';
@@ -397,9 +545,8 @@ function buildOne(b, env) {
     if (rd && rd.dist < bestD) { bestD = rd.dist; streetWall = i; }
   }
   const store = shop || ((b.style === 'apartment' || b.style === 'white' || b.style === 'stone') && (b.floors || 0) >= 3 && bestD < 9 && hash1(b.id * 53 + 1) < 0.4);
-  const kind = st.kind;
   if (b.style === 'tower' && n === 4) {
-    const t = towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall);
+    const t = towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall, resid);
     const info = { b, ring, cx, cz, y0, top: t.top, roof: 'flat', roofTop: t.top + 1, st, base, seed, shop: false, streetWall, pal, ringTop: ring, wallTop: t.top, groundH: 0, A: {} };
     env.detail(cx, cz, (dg) => details(dg, info, env));
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -407,8 +554,16 @@ function buildOne(b, env) {
     env.addCollider({ minX, maxX, minZ, maxZ, h: t.top + 1 - gMin, id: b.id, y0: yb, y1: t.top + 1 }, ring);
     return info;
   }
+  const kind = st.kind;
   // הטיפוס
   const A = pickArch(b, n, totalH, st.flH, store);
+  if (resid) { A.lobby = !store; A.corner = null; A.slant = false; }
+  if (A.corner) {
+    ring = A.corner === 'notch' ? notchRing(ring, 2.6 + 2.2 * ROLL(b.id, 11)) : chamfer(ring, 2.4 + 3.4 * ROLL(b.id, 11));
+    // הצלע שפונה לרחוב — אותו קיר, במספור החדש
+    if (streetWall >= 0) streetWall = A.corner === 'notch' ? streetWall * 3 + 2 : streetWall * 2 + 1;
+    n = ring.length;
+  }
   if (A.flat) roof = 'flat';
   if (A.tileRoof) { roof = 'hip'; A.roofRoom = false; A.stair = false; }
   if (A.gable && roof === 'hip') roof = 'gable';
@@ -448,46 +603,51 @@ function buildOne(b, env) {
   const plinthCol = mixCol(base, [0.35, 0.33, 0.3], 0.35);
   const stoneCol = b.style === 'stone' ? mixCol(base, [0.42, 0.36, 0.28], 0.28) : col(pick(PAL.jerusalem, hash1(b.id * 83 + 1)));
   void stoneCol;
-  const upEx = (wk) => (wk === K.PUNCHED ? ex + 10 + accEx : ex);
+  const upEx = (wk) => (wk === K.PUNCHED || wk === K.LOGGIA ? ex + 10 + accEx : wk === K.INDUS ? wallH : ex);
+  // ראש הקיר (לצל המרזב/הכרכוב בשיידר) — ביחס לתחילת קטע הקיר; רק בקירות עם חלונות בודדים
+  const sTop = (wk, sd, h) => (wk === K.PUNCHED ? withTop(sd, h) : sd);
   const gSeg = new Array(n).fill(0);   // לכל צלע: גובה קטע הקרקע הנפרד (לרצף הקומות בגוש העליון)
   // הקירות של הגוש התחתון
   for (let i = 0; i < n; i++) {
     const a = ring[i], c = ring[(i + 1) % n];
     const L = edgeLen(a, c);
-    const bays = Math.max(1, Math.round(L / st.bay));
+    // אולמות ומחסנים: מספר שלם של מודולים (9 יחידות) לקיר — ששער או חלון לא ייחתך בפינה
+    const bays = kind === K.INDUS && L > 5 ? Math.max(1, Math.round(L / 9)) * 9 : Math.max(1, Math.round(L / st.bay));
     const wk = L < 1.6 ? K.PLAIN : kind;
-    if (y0 - yb > 0.05) wall(g, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
     const storeEdge = store && (i === streetWall || (shop && bestD < 12 && L > 8 && i !== streetWall && hash1(b.id * 31 + i) < 0.3));
     if (storeEdge) {
       gSeg[i] = 4.4;
       const sb = Math.max(1, Math.round(L / 4.5));
-      const sc = b.style === 'stone' ? base : mixCol(base, [0.25, 0.25, 0.26], 0.25), sp = [K.STORE, seed + i * 13 + 5, 4.4, b.style === 'stone' ? 1 : 0];
-      const up = [wk, seed + i * 13, st.flH, upEx(wk)];
-      wall(g, a, c, y0, y0 + 4.4, 0, 4.4, sb, sc, sp);
+      // (r4-gfx-streets) הפרמטר = 2·סוג + קשת אבן; צבע הקיר — צבע המותג (street/shader.js). הזרע אחיד לכל חזיתות החנות
+      const bid = shop ? brandFor(b.id) : null, sty = bid ? typeOfBrand(bid) : SHOP_T.GENERIC;
+      const sc = b.style === 'stone' ? base : storeCol(bid, base), sp = [K.STORE, seed + 5 + bayW(L), 4.4, 2 * sty + (b.style === 'stone' ? 1 : 0)];
+      const up = [wk, sTop(wk, seed + i * 13, midTop - y0 - 4.4), st.flH, upEx(wk)];
+      wall(g, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, sb, sc, sp);
       wall(g, a, c, y0 + 4.4, midTop, 0, midTop - y0 - 4.4, bays, base, up);
       wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, sb, sc, sp);
       wall(gf, a, c, y0 + 4.4, midTop, 0, midTop - y0 - 4.4, bays, base, up);
     } else if (groundH && !store && !A.pilotis) {
       gSeg[i] = groundH;
       // לובי זכוכית גבוה (משרדים)
-      const gp = [K.CURTAIN, seed + i * 13 + 5, 4.4, 1];
+      const gp = [K.CURTAIN, seed + i * 13 + 5, 4.4, 21];
       const gc = mixCol(base, [0.2, 0.22, 0.25], 0.35);
       const gb = Math.max(1, Math.round(L / 2.2));
-      const up = [wk, seed + i * 13, st.flH, upEx(wk)];
-      wall(g, a, c, y0, y0 + groundH, 0, groundH, gb, gc, gp);
+      const up = [wk, sTop(wk, seed + i * 13, midTop - y0 - groundH), st.flH, upEx(wk)];
+      wall(g, a, c, yb, y0 + groundH, -(y0 - yb), groundH, gb, gc, gp);
       wall(g, a, c, y0 + groundH, midTop, 0, midTop - y0 - groundH, bays, base, up);
       wall(gf, a, c, yb, y0 + groundH, -(y0 - yb), groundH, gb, gc, gp);
       wall(gf, a, c, y0 + groundH, midTop, 0, midTop - y0 - groundH, bays, base, up);
     } else if (A.pilotis) {
       gSeg[i] = groundH;
-      const up = [wk, seed + i * 13, st.flH, upEx(wk)];
+      const up = [wk, sTop(wk, seed + i * 13, midTop - y0 - groundH), st.flH, upEx(wk)];
       wall(g, a, c, y0 + groundH, midTop, 0, midTop - y0 - groundH, bays, base, up);
-      if (y0 - yb > 0.05) wall(gf, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
+      if (y0 - yb > 0.05) for (const G of [g, gf]) wall(G, a, c, yb, y0, -(y0 - yb), 0, bays, plinthCol, [K.PLAIN, seed, st.flH, 0]);
       wall(gf, a, c, y0 + groundH, midTop, 0, midTop - y0 - groundH, bays, base, up);
     } else {
       const ce = wk === K.PUNCHED ? cladEx + accEx : 0;
-      wall(g, a, c, y0, midTop, 0, midTop - y0, bays, base, [wk, seed + i * 13, st.flH, ex + ce]);
-      wall(gf, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, [wk, seed + i * 13, st.flH, ex + ce]);
+      const pw = [wk, sTop(wk, seed + i * 13, midTop - y0), st.flH, wk === K.INDUS ? midTop - y0 : wk === K.LOGGIA ? upEx(wk) : ex + ce];
+      wall(g, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
+      wall(gf, a, c, yb, midTop, -(y0 - yb), midTop - y0, bays, base, pw);
     }
   }
   // קומת עמודים: קיר פנימי (לובי זכוכית לרחוב), תקרה, ריצוף ועמודים
@@ -511,10 +671,30 @@ function buildOne(b, env) {
       const bays = Math.max(1, Math.round(L / st.bay));
       const wk = L < 1.6 ? K.PLAIN : kind;
       const vBase = gSeg[i] || 0;
-      const pp = [wk, seed + i * 13, st.flH, vBase ? upEx(wk) : ex + (wk === K.PUNCHED ? accEx : 0)];
       const v0 = midTop - y0 - vBase;
+      const pp = [wk, sTop(wk, seed + i * 13, v0 + top - midTop), st.flH, vBase || wk === K.LOGGIA ? upEx(wk) : ex + (wk === K.PUNCHED ? accEx : 0)];
       wall(g, a, c, midTop, top, v0, v0 + top - midTop, bays, base, pp);
       wall(gf, a, c, midTop, top, v0, v0 + top - midTop, bays, base, pp);
+    }
+  }
+  // r4: עמודות מרפסות בולטות (שיכונים ומרינה) — על הגוש התחתון, מקומה א׳ ועד ראשו
+  if (A.balc && kind === K.PUNCHED) {
+    const y1 = y0 + (groundH || st.flH), nf0 = Math.floor((midTop - y1 + 0.3) / st.flH), yt = y1 + nf0 * st.flH;
+    const bp = [K.LOGGIA, seed + 71, st.flH, (ex % 80) + 10], dep = b.style === 'white' ? 1.5 : 1.35;
+    let made = 0;
+    for (let k = 0; k < n && nf0 >= 1 && made < 3; k++) {
+      const i = (streetWall < 0 ? k : streetWall + k) % n, a = ring[i], c = ring[(i + 1) % n], L = edgeLen(a, c);
+      if (L < 8 || (A.balc === 'side' && i === streetWall) || (k && hash1(b.id * 37 + i) < 0.3)) continue;
+      // לא מעל הכביש: המרפסת לא יוצאת מעבר לקו המדרכה
+      if (i === streetWall && bestD < dep + 0.8) continue;
+      made++;
+      const bc = mixCol(base, [1, 1, 1], 0.0);
+      if (A.balc === 'full') balconyStack([g, gf], a, c, 0.06, 0.94, y1, yt, dep, bc, bp, 4.4);
+      else {
+        const w = Math.min(5.2, L * (L > 16 ? 0.26 : 0.36)) / L;
+        const cen = L > 24 ? [0.16, 0.5, 0.84] : L > 12 ? [0.24, 0.76] : [ROLL(b.id, 12) < 0.5 ? 0.3 : 0.7];
+        for (const t of cen) balconyStack([g, gf], a, c, t - w / 2, t + w / 2, y1, yt, dep, bc, bp, 5);
+      }
     }
   }
   // הגג (על הגוש העליון)
@@ -522,18 +702,26 @@ function buildOne(b, env) {
   const nT = ringTop.length;
   let roofY = top;   // גובה משטח הגג (לציוד שעל הגג)
   if (roof === 'flat') {
-    // בתים פרטיים (1–2 קומות): מעקה פשוט גם מקרוב — הגג בגובה הקופינג (מהרחוב לא רואים את השקע; חוסך משולשים)
-    if (b.style === 'house' || b.style === 'farm') { parapetFar(g, ringTop, top, 0.9, base, roofCol, seed); roofY = top + 0.9; } else {
+    if (A.slant && nT === 4) {
+      const dh = Math.min(16, 5 + 0.35 * edgeLen(ringTop[0], ringTop[1]));
+      slantTop([g, gf], ringTop, top, dh, Math.floor(ROLL(b.id, 13) * 4) % 4, base, [kind, seed, st.flH, ex], st.bay, top - y0 - (gSeg[0] || 0), mixCol(base, [0.55, 0.57, 0.6], 0.6));
+    } else {
+    // מעקה של בניין זכוכית — מתכת אפורה (בצבע הזכוכית הוא נראה כפס כחול זוהר)
+    const pc = b.style === 'glass' && !resid ? mixCol(base, [0.42, 0.45, 0.48], 0.82) : base;
+    // בתים פרטיים (1–2 קומות): מעקה פשוט גם מקרוב — הגג בגובה הקופינג (מהרחוב לא רואים את השקע; חוסך משולשים). r4: גם בעיר העתיקה — מממן את המרפסות וציוד הגג
+    if (b.style === 'house' || b.style === 'farm' || b.style === 'stone' || nT > 4) { parapetFar(g, ringTop, top, 0.9, pc, roofCol, seed); roofY = top + 0.9; } else {
       flatPoly(g, offsetRing(ringTop, -0.27), top, roofCol, [K.ROOF, seed, 3, 0]);
       const capCol = (b.style === 'fisher' || b.style === 'white') && hash1(b.id * 7 + 5) < 0.35 ? col(pick(['#3C7FA8', '#2F6E96', '#5C9BB8'], hash1(b.id))) : mixCol(base, [1, 1, 1], 0.15);
-      parapet(g, ringTop, top, 0.9, base, capCol);
+      parapet(g, ringTop, top, 0.9, pc, capCol);
     }
-    parapetFar(gf, ringTop, top, 0.9, base, roofCol, seed);
+    parapetFar(gf, ringTop, top, 0.9, pc, roofCol, seed);
+    }
     roofTop = top + 0.9;
     // חדר יציאה לגג / חדר מדרגות ומעלית (מגורים): קופסה קטנה בפינה
     if (A.roofRoom && nT >= 3) roofRoom(g, gf, ringTop, roofY, base, roofCol, seed, b.style === 'house');
   } else if (pitched) {
-    const tc = b.style === 'house' && pal === 'white' && r() < 0.35 ? col(pick(PAL.greyRoof, r())) : col(pick(PAL.terracotta, r()));
+    const rk = ROLL(b.id, 14);   // r4: לא כל הגגות באותו אדום
+    const tc = col(pick(b.style === 'stone' ? (rk < 0.7 ? PAL.terracotta : PAL.sandRoof) : rk < 0.5 ? PAL.terracotta : rk < 0.68 ? PAL.sandRoof : rk < 0.84 ? PAL.brownRoof : PAL.greyRoof, r()));
     if (roof === 'gable') {
       const gwp = [K.PLAIN, seed, 3, 0];
       gableRoof(g, ringTop, top, roofH, tc, [K.TILES, seed, 3, 0], base, gwp, true);
@@ -542,6 +730,8 @@ function buildOne(b, env) {
       hipRoof(g, ringTop, top, roofH, tc, [K.TILES, seed, 3, 0], 0.45, true);
       hipRoof(gf, ringTop, top, roofH, tc, [K.TILES, seed, 3, 0], 0.45, true);
     }
+    // r4: גמלון קטן מעל החזית לרחוב (3 משולשים) — שובר את קו הגג של הבתים
+    if (roof === 'hip' && streetWall >= 0 && setback === false && (b.style === 'house' || b.style === 'villa' || b.style === 'fisher') && ROLL(b.id, 15) < 0.5) frontGable([g, gf], ring, streetWall, top, roofH, tc, base, seed, ROLL(b.id, 16));
     roofTop = top + roofH;
     eave = { tc, gable: roof === 'gable' };
   } else if (roof === 'low' || roof === 'arch') {
@@ -553,9 +743,9 @@ function buildOne(b, env) {
     roofTop = top + roofH;
   }
   if (st.crown) { towerCrown(g, ringTop, top, totalH, base, seed, b.id); towerCrown(gf, ringTop, top, totalH, base, seed, b.id, true); } else if (b.style === 'glass' || b.style === 'office') {
-    mechBox(g, ringTop, roofTop - 0.9, r, gf);
+    if (!A.slant || nT !== 4) roofGear(g, gf, ringTop, roofY, b.id, totalH > 45);
     // חלק מהמשרדים: פס אור בראש הבניין (נדלק בלילה — נראה מהגבעות)
-    if (hash1(b.id * 89 + 3) < 0.3) crownBand(g, gf, ringTop, top - 1.5, b.id);
+    if (hash1(b.id * 89 + 3) < 0.26 && !A.slant) crownBand(g, gf, ringTop, top - 1.5, b.id);
   }
   // חדר מדרגות בולט בחזית (שיכונים): קופסה מהקרקע עד מעל הגג, עם חלון לכל קומה
   let stair = null;
@@ -617,7 +807,7 @@ function pilotisFloor(g, gf, ring, y0, gH, base, seed, streetWall) {
   for (let i = 0; i < n; i++) {
     const a = inner[i], c = inner[(i + 1) % n], L = edgeLen(a, c);
     const lobby = i === streetWall || i === (streetWall + 2) % n;
-    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 0] : [K.PLAIN, 0, 3, 0];
+    const par = lobby ? [K.CURTAIN, seed + i * 13 + 5, gH, 20] : [K.PLAIN, 0, 3, 0];
     const cc = lobby ? col('#3A4A56') : back;
     wall(g, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
     wall(gf, a, c, y0, y1, 0, gH, Math.max(1, Math.round(L / 1.8)), cc, par);
@@ -661,6 +851,8 @@ function eaves(g, ring, y, colr, gable, over = 0.45) {
     if (gable && (i % 2) !== k) continue;
     const p = R[i], q = R[(i + 1) % 4], pi = ring[i], qi = ring[(i + 1) % 4];
     g.quadAuto([p[0], y, p[1]], [q[0], y, q[1]], [qi[0], y - 0.02, qi[1]], [pi[0], y - 0.02, pi[1]], under, [K.PLAIN, 0, 3, 0]);
+    // r4: לוח מרזב בקצה הגג — לגג יש עובי
+    wall(g, p, q, y - 0.16, y + 0.05, 0, 0.2, 1, mixCol(colr, [0.75, 0.72, 0.68], 0.7), [K.PLAIN, 0, 3, 0]);
   }
 }
 // חדר על הגג: בבתים — חדר יציאה לגג בפינה (עם פרגולה בפרטים); בבנייני מגורים — חדר מדרגות/מעלית
@@ -745,7 +937,7 @@ function ringWalls(g, ring, y0, y1, v0, colr, par, bay) {
 }
 // מגדל (גרסה 2 — גיוון): פודיום (זכוכית/סרטים או חיפוי אבן), גוף ישר או קטום, 0–3 נסיגות (עוגת חתונה), ועטרה:
 // תורן עם אור אדום / חדר מכונות / צריח מחודד / פס אור LED (נדלק בלילה — קו רקיע מואר מהגבעות)
-function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall) {
+function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, streetWall, resid) {
   const flH = 3.7;
   const podH = 4.4 + flH * 2;
   const plinth = mixCol(base, [0.3, 0.3, 0.3], 0.4);
@@ -757,9 +949,9 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], L = edgeLen(a, c);
     const pb = Math.max(1, Math.round(L / (stonePod ? 3.2 : 3)));
-    wall(g, a, c, y0, y0 + 4.4, 0, 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
+    wall(g, a, c, y0, y0 + 4.4, 0, 4.4, Math.max(1, Math.round(L / 4.5)), storeCol(brandFor(b.id), podCol), [K.STORE, seed + 5 + bayW(L), 4.4, 2 * (brandFor(b.id) ? typeOfBrand(brandFor(b.id)) : SHOP_T.BANK)]);
     wall(g, a, c, y0 + 4.4, y0 + podH, stonePod ? 3.6 : 0, (stonePod ? 3.6 : 0) + podH - 4.4, pb, podCol, podPar(i));
-    wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, Math.max(1, Math.round(L / 4.5)), mixCol(podCol, [0.2, 0.2, 0.2], 0.3), [K.STORE, seed + i * 13 + 5, 4.4, 0]);
+    wall(gf, a, c, yb, y0 + 4.4, -(y0 - yb), 4.4, Math.max(1, Math.round(L / 4.5)), storeCol(brandFor(b.id), podCol), [K.STORE, seed + 5 + bayW(L), 4.4, 2 * (brandFor(b.id) ? typeOfBrand(brandFor(b.id)) : SHOP_T.BANK)]);
     wall(gf, a, c, y0 + 4.4, y0 + podH, stonePod ? 3.6 : 0, (stonePod ? 3.6 : 0) + podH - 4.4, pb, podCol, podPar(i));
   }
   flatPoly(g, ring, y0 + podH, col('#9b978f'), [K.ROOF, seed, 3, 0]);
@@ -768,7 +960,9 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   // הגוף
   let shaft = offsetRing(ring, -1.6);
   const shape = hash1(b.id * 127 + 1);
-  if (shape < 0.32) shaft = chamfer(shaft, 3.2); else if (shape < 0.47) shaft = chamfer(shaft, 6.5);
+  if (shape < 0.2) shaft = chamfer(shaft, 3.2); else if (shape < 0.36) shaft = chamfer(shaft, 7.5); else if (shape < 0.62) shaft = notchRing(shaft, 3 + 2.4 * hash1(b.id * 139 + 3));
+  // r4: מגדל מגורים — מרפסות עמוקות בכל הקומות; אחרת קיר מסך
+  const sk = resid ? K.LOGGIA : K.CURTAIN, sx = resid ? 12.5 : ex + (totalH > 75 ? 10 : 0), sb = resid ? 4.2 : 1.6, sf = resid ? 3.25 : flH;
   const top = y0 + Math.max(podH + 20, totalH - 9);
   // נסיגות: כמה ובאילו גבהים (חלק יחסי מהגוף)
   const tr = hash1(b.id * 131 + 7);
@@ -778,18 +972,19 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   const sh0 = y0 + podH;
   for (let k = 0; k <= fr.length; k++) {
     const yTop = k < fr.length ? sh0 + (top - sh0) * fr[k] : top;
-    const tint = k === 0 ? base : mixCol(base, [1, 1, 1], 0.05 * k);
-    ringWalls(g, shaft, y, yTop, y - sh0, tint, [K.CURTAIN, seed + k * 3, flH, ex], 1.6);
-    ringWalls(gf, shaft, y, yTop, y - sh0, tint, [K.CURTAIN, seed + k * 3, flH, ex], 1.6);
+    const tint = (k === 0 ? base : mixCol(base, [1, 1, 1], 0.05 * k)).map((x) => (Math.floor(x * 255) + 0.5) / 255);
+    ringWalls(g, shaft, y, yTop, y - sh0, tint, [sk, seed + k * 3, sf, sx], sb);
+    ringWalls(gf, shaft, y, yTop, y - sh0, tint, [sk, seed + k * 3, sf, sx], sb);
     if (k < fr.length) {
+      const wasNotch = shaft.length > 8;
       parapetFar(g, shaft, yTop, 1.1, mixCol(base, [0.85, 0.87, 0.9], 0.6), col('#9b978f'), seed);   // מדף נסיגה גבוה — מעקה פשוט גם מקרוב
       parapetFar(gf, shaft, yTop, 1.1, mixCol(base, [0.85, 0.87, 0.9], 0.6), col('#9b978f'), seed);
-      shaft = offsetRing(shaft, -(2.0 + 0.5 * k));
+      shaft = offsetRing(shaft, -(wasNotch ? 1.6 : 2.0 + 0.5 * k));
     }
     y = yTop;
   }
-  flatPoly(g, shaft, top, col('#8f8b84'), [K.ROOF, seed, 3, 0]);
-  parapet(g, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
+  // ראש מגדל בגובה 80+ מ' — מעקה פשוט גם מקרוב (הפנים שלו לא נראים מהרחוב)
+  parapetFar(g, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#8f8b84'), seed);
   parapetFar(gf, shaft, top, 1.0, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#8f8b84'), seed);
   towerCrown(g, shaft, top, totalH, base, seed, b.id);
   towerCrown(gf, shaft, top, totalH, base, seed, b.id, true);
@@ -808,11 +1003,7 @@ function towerCrown(g, ring, top, totalH, base, seed, id, far = false) {
     wall(g, a, c, top + 0.9, top + 0.9 + h1, 0, h1, Math.max(1, Math.round(edgeLen(a, c) / 1.6)), glassCol, [K.CURTAIN, seed + 3, 3.7, 0]);
   }
   const t2 = top + 0.9 + h1;
-  if (far) parapetFar(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#9a9a96'), seed);
-  else {
-    flatPoly(g, inner, t2, col('#9a9a96'), [K.ROOF, seed, 3, 0]);
-    parapet(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#C9D3DA'));
-  }
+  parapetFar(g, inner, t2, 1.2, mixCol(base, [0.8, 0.83, 0.86], 0.6), col('#9a9a96'), seed);
   let cx = 0, cz = 0;
   for (const p of inner) { cx += p[0]; cz += p[1]; }
   cx /= inner.length; cz /= inner.length;
@@ -836,16 +1027,6 @@ function towerCrown(g, ring, top, totalH, base, seed, id, far = false) {
     g.box(cx, t2, cz, 6, 5, 3.4, 0.3, col('#B9B6AF'), [K.LOUVER, seed, 3, 0]);
     g.box(cx + 2.4, t2 + 3.4, cz, 0.4, 0.4, 0.4, 0, col('#ff2a1a'), [K.GLOW, 0, 3, 0]);
   }
-}
-
-function mechBox(g, ring, y, r, gf = null) {
-  let cx = 0, cz = 0;
-  for (const p of ring) { cx += p[0]; cz += p[1]; }
-  cx /= ring.length; cz /= ring.length;
-  const a = Math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0]);
-  const w = 5 + r() * 4, d = 4 + r() * 3;
-  g.box(cx, y, cz, w, d, 3, a, col('#B5B1AA'), [K.LOUVER, 1, 3, 0]);
-  if (gf) gf.box(cx, y, cz, w, d, 3, a, col('#B5B1AA'), [K.LOUVER, 1, 3, 0]);
 }
 
 // ---------- שכבת הפרטים (נבנית רק לאריחים קרובים) ----------
@@ -888,7 +1069,7 @@ function details(g, info, env) {
     g.box(qx + (p[0] - qx) * 0.35, top, qz + (p[1] - qz) * 0.35, 0.7, 0.7, info.roofTop - top + 0.6, 0, mixCol(base, [0.6, 0.5, 0.45], 0.3), [K.PLAIN, 0, 3, 0], { topCol: col('#3a3633') });
   }
   // מרפסות
-  if ((st.balconies || st.bands || b.style === 'villa') && floors >= 2) {
+  if (b.style === 'villa' && floors >= 2) {
     for (let i = 0; i < n; i++) {
       const a = ring[i], c = ring[(i + 1) % n];
       const L = edgeLen(a, c);
@@ -983,10 +1164,16 @@ function details(g, info, env) {
       const p2 = [mx + ux * w / 2 + nx * 0.05, yA, mz + uz * w / 2 + nz * 0.05];
       const p3 = [mx + ux * w / 2 + nx * d, yB, mz + uz * w / 2 + nz * d];
       const p4 = [mx - ux * w / 2 + nx * d, yB, mz - uz * w / 2 + nz * d];
-      g.quadAuto(p1, p4, p3, p2, ac, [K.PLAIN, 0, 3, 0]);
-      g.quadAuto(p1, p2, p3, p4, mixCol(ac, [0, 0, 0], 0.4), [K.PLAIN, 0, 3, 0]);
+      // (r4-gfx-streets) סוכך בד מפוספס (הפסים בשיידר — K.AWNING), עם צדדים סגורים
+      const ns = Math.max(3, Math.round(w / 0.9)), aT = [K.AWNING, 0, 3, 0], aU = [K.AWNING, 0, 3, 1];
+      const wc = [Math.max(ac[0], 0.03), Math.max(ac[1], 0.03), Math.max(ac[2], 0.03)];
+      g.quadAuto(p1, p4, p3, p2, wc, aT, [0, 0], [0, 1], [ns, 1], [ns, 0]);
+      g.quadAuto(p1, p2, p3, p4, wc, aU);
+      g.triAuto(p1, [p1[0], yB, p1[2]], p4, wc, aU); g.triAuto(p1, p4, [p1[0], yB, p1[2]], wc, aU);
+      g.triAuto(p2, [p2[0], yB, p2[2]], p3, wc, aU); g.triAuto(p2, p3, [p2[0], yB, p2[2]], wc, aU);
       // שוליים
-      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, fringe, [K.PLAIN, 0, 3, 0]);
+      g.quadAuto(p4, [p4[0], yB - 0.35, p4[2]], [p3[0], yB - 0.35, p3[2]], p3, wc, aT, [0, 1], [0, 1.3], [ns, 1.3], [ns, 1]);
+      g.quadAuto([p4[0], yB - 0.35, p4[2]], [p4[0], yB - 0.4, p4[2]], [p3[0], yB - 0.4, p3[2]], [p3[0], yB - 0.35, p3[2]], fringe, [K.PLAIN, 0, 3, 0]);
     }
   }
 }
@@ -1023,11 +1210,11 @@ function entrance(g, info, env) {
   const p1 = P(-w / 2, off), p2 = P(w / 2, off);
   // הדלת
   if (ind) wall(g, p1, p2, y0, y0 + dh, 0, dh, 1, col('#9AA0A4'), [K.LOUVER, 0, 3, 0]);
-  else if (tall || b.style === 'apartment' || b.style === 'white') wall(g, p1, p2, y0, y0 + dh, 0, dh, tall ? 4 : 2, col('#33434E'), [K.GLASS, seed + 5, dh, 0]);
+  else if (tall || b.style === 'apartment' || b.style === 'white') wall(g, p1, p2, y0, y0 + dh, 0, dh, tall ? 4 : 2, col('#33434E'), [K.GLASS, seed + 5, dh, 20]);   // 20 — מבואה מוארת בלילה
   else {
     // דלת עץ צבועה עם צוהר זכוכית למעלה
     wall(g, p1, p2, y0, y0 + dh * 0.68, 0, dh * 0.68, 1, col(DOORS[Math.floor(hash1(b.id * 59 + 3) * DOORS.length)]), [K.LOUVER, 0, 3, 0]);
-    wall(g, p1, p2, y0 + dh * 0.68, y0 + dh, 0, dh * 0.32, 1, col('#33434E'), [K.GLASS, seed + 5, 1, 0]);
+    wall(g, p1, p2, y0 + dh * 0.68, y0 + dh, 0, dh * 0.32, 1, col('#33434E'), [K.GLASS, seed + 5, 1, hash1(b.id * 61 + 2) < 0.55 ? 20 : 0]);
   }
   // מסגרת: משקוף ומזוזות
   const fc = ind ? col('#6E757A') : tall ? col('#2A2F33') : mixCol(info.base, [1, 1, 1], 0.35);

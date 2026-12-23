@@ -166,6 +166,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
       return;
     }
+    { const m = call('missions', 'active'); if (m && /^F[ \u2009—-]/.test(m.objective || '')) { if (S.ptxt) prompt(null); return; } } // ה-F שייך עכשיו למשימה (למשל המשקפת שליד המעקה, m10)
     prompt({ keys: [keyLabel('action')], text: `כרטיס לרכבל · ₪${FARE}`, sub: 'אל ' + nameOf(other(k)) + ' · כ-3 דקות · ' + keyLabel('action') + ' בנסיעה — לדלג' });
     if (ctx.input.pressed('action')) buy(k);
   }

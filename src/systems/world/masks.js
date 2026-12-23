@@ -1,5 +1,5 @@
 // מסכות השטח — רסטר של world.json לרשתות (Uint8), בלי three:
-//   A (2048², ‏~2 מ'): חול · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
+//   A (2048², ‏~2 מ'): חול (מחוץ למלבן החול — צל העצים) · מדשאה/פארק · ריצוף · אספלט (מסלולי המראה, חניות)
 //   B (512², ‏~8 מ'): יובש (לפי הרובע) · שדות · בלאי עירוני · שולי כביש (מטושטש)
 //   C (256², ‏~16 מ'): קרבה לחוף · קרבה לנהר · האי
 //   road/bld (2048²): טביעת הכבישים (בלי גשרים) והבניינים — לשקיעת השטח מתחת לכביש ולצמחייה (לא על כביש ולא בתוך בניין)
@@ -143,6 +143,14 @@ export function buildMasks(world) {
   // טקסטורה A (הקצוות מתרככים בסינון הליניארי של הטקסטורה)
   const texA = new Uint8Array(A2 * 4);
   for (let i = 0; i < A2; i++) { texA[i * 4] = sand[i]; texA[i * 4 + 1] = lawn[i]; texA[i * 4 + 2] = paved[i]; texA[i * 4 + 3] = asphalt[i]; }
+  // (r4-gfx-nature) ערוץ החול משמש רק בתוך המלבן של שטחי החול (sandBox); מחוצה לו — צל העצים על הקרקע (addTreeShade):
+  // כתם רך מתחת לכל עץ, גם הרחוק שאין לו צל אמיתי. בלי טקסטורה ובלי דגימה נוספת
+  const sandBox = [1e9, 1e9, -1e9, -1e9];
+  for (const a of world.areas || []) if (a.kind === 'sand' && Array.isArray(a.poly)) for (const p of a.poly) {
+    sandBox[0] = Math.min(sandBox[0], p[0] - 6); sandBox[1] = Math.min(sandBox[1], p[1] - 6);
+    sandBox[2] = Math.max(sandBox[2], p[0] + 6); sandBox[3] = Math.max(sandBox[3], p[1] + 6);
+  }
+  const inSandBox = (x, z) => x > sandBox[0] && x < sandBox[2] && z > sandBox[1] && z < sandBox[3];
   // סמנים לערוצים (במקום ארבעת המערכים — ראו למעלה)
   const CH = (c) => ({ ch: c });
   const chSand = CH(0), chLawn = CH(1), chPaved = CH(2), chAsphalt = CH(3);
@@ -199,7 +207,7 @@ export function buildMasks(world) {
   const occTest = (k) => road[k] || blk[k] || texA[k * 4 + 2] > 128 || texA[k * 4 + 3] > 128;
   const keepTest = (k) => (blk[k] & 2) !== 0;
   // ביט 2 במצולע (addKeepOut) — אותה סריקה כמו rasterPolygon, לתוך מערך זמני קטן לפי התחום
-  const keepPoly = (poly) => {
+  const keepPoly = (poly, bit = 2) => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const p of poly) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
     const cs = MAP / NA;
@@ -216,7 +224,7 @@ export function buildMasks(world) {
       xs.sort((p, q) => p - q);
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const a0 = Math.max(i0, Math.ceil(xs[k] / cs - 0.5)), a1 = Math.min(i1, Math.floor(xs[k + 1] / cs - 0.5));
-        for (let i = a0; i <= a1; i++) blk[j * NA + i] |= 2;
+        for (let i = a0; i <= a1; i++) blk[j * NA + i] |= bit;
       }
     }
   };
@@ -227,6 +235,7 @@ export function buildMasks(world) {
     at(arr, x, z, N = NA) {
       const i = Math.floor((x / MAP) * N), j = Math.floor((z / MAP) * N);
       if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+      if (arr && arr.ch === 0 && !inSandBox(x, z)) return 0;
       if (arr && arr.ch !== undefined) return texA[(j * NA + i) * 4 + arr.ch] / 255;
       return arr[j * N + i] / 255;
     },
@@ -234,6 +243,19 @@ export function buildMasks(world) {
     occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest); },
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
+    addBuilt(polys) { for (const p of polys || []) if (Array.isArray(p) && p.length >= 3) keepPoly(p, 1); }, // כמו בניין (r4-island): בלי שיחים ודשא, העצים של world.json נשארים
+    sandBox,
+    // צל העץ על הקרקע: כתם רך ברדיוס r (מ'), עוצמה k (0..1) — מצטבר בין עצים סמוכים. לפני ההעלאה הראשונה של texA
+    addTreeShade(x, z, r, k) {
+      const cs = MAP / NA, i0 = Math.max(0, Math.floor((x - r) / cs)), i1 = Math.min(NA - 1, Math.floor((x + r) / cs));
+      const j0 = Math.max(0, Math.floor((z - r) / cs)), j1 = Math.min(NA - 1, Math.floor((z + r) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const X = (i + 0.5) * cs, Z = (j + 0.5) * cs, d = Math.hypot(X - x, Z - z) / r;
+        if (d >= 1 || inSandBox(X, Z)) continue;
+        const o = (j * NA + i) * 4, v = k * (1 - d * d) * (1 - texA[o] / 255);
+        texA[o] = Math.min(255, texA[o] + v * 255);
+      }
+    },
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);

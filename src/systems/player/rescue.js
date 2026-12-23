@@ -324,6 +324,9 @@ export function createRescue({ exitNow }) {
   function legitLock() {
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
+    // בתוך עסק, הקניון, הטרמינל, מגדל הרקיע או המוסך: השליטה של ההולך בפנים, השחקן שבחוץ נעול בכוונה (קודם הוא שוחרר אחרי 6 ש' והלך ברחוב)
+    for (const k of ['inside', 'mall', 'terminal', 'skytower']) { try { const I = A('city')[k](); if (I && ((I.inside && I.inside()) || (I.state && I.state() !== 'out'))) return 'home'; } catch { /* */ } }
+    try { const G = A('growth').interior(); if (G && G.inside && G.inside()) return 'home'; } catch { /* */ }
     try {
       const U = A('ui');
       if (U.cinematic && U.cinematic()) return 'cinematic';
@@ -331,7 +334,7 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try {
       const m = A('missions').active();
-      if (m && (m.type === 'race' || m.type === 'wait_time')) return 'mission';
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette')) return 'mission'; // סצנות מבוימות של הסיפור (עד ~50 שנ׳)
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;

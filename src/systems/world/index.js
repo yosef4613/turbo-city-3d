@@ -19,6 +19,9 @@ import { planCableBridge } from '../../shared/cablebridge.js';
 import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut } from './keepout.js';
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
+import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
+import { fortPois, fortKeepOut } from '../../shared/fortress.js';
+import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -118,7 +121,7 @@ export default function create() {
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, LOD_K[q] || 1, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q);
+    if (veg) veg.refresh(camPos, sync, q, cam);
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
@@ -164,6 +167,7 @@ export default function create() {
   function surfaceAt(x, z) {
     const h = hAt(x, z); // קודם הגובה (ממלא את המטמון), ואז המים מאותה משבצת — פונקציות טהורות, הסדר לא משנה
     if (waterAt(x, z)) return 'water';
+    { const pd = palmDist(x, z); if (pd > 0) return pd < PALM.BEACH ? 'sand' : 'grass'; } // אי הדקל
     const n = normalAt(x, z);
     if (Math.sqrt(n.x * n.x + n.z * n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
@@ -246,9 +250,10 @@ export default function create() {
       const t0 = performance.now();
       world = await ctx.data.parts('world/world');
       validateWorld(world);
-      // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
+      try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
+      // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
       try {
         if (world && world.roads && Array.isArray(world.poi) && !world.cablecar) {
@@ -258,6 +263,8 @@ export default function create() {
           cableKeep = cc.keepOut;
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
+      // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       basePois = pois;
       if (world) {
@@ -267,6 +274,8 @@ export default function create() {
         for (const poly of railKeepOut(world, heightAt)) masks.addKeepOut(poly); // (r3-rail) המסילה על הקרקע
         for (const poly of cableKeep) masks.addKeepOut(poly);
         { const cb = planCableBridge(world); if (cb) for (const poly of cb.keep) masks.addKeepOut(poly); } // (r4-bridges) גשר המיתרים: המעבר והרחבה שלרגלי העמוד
+        for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
+        if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
         try {
           const [hc, hm] = await Promise.all([ctx.data.json('home/home.json'), ctx.data.json('home/model.json')]);
           for (const poly of homeKeepOut(hc, hm)) masks.addKeepOut(poly);
@@ -339,7 +348,8 @@ export default function create() {
       treesNear: veg ? veg.stats.near : 0,
       treesMid: veg ? veg.stats.mid : 0,
       treesFar: veg ? veg.stats.far : 0,
-      shrubs: veg ? veg.stats.shrubs + veg.stats.reeds : 0,
+      shrubs: veg ? veg.stats.shrubs : 0,
+      decor: veg ? veg.stats.decor : 0,
       grass: veg ? veg.stats.grass : 0,
       water: waterMode,
     }),
