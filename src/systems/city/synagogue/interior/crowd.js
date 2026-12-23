@@ -78,12 +78,12 @@ export function* createCrowd(group, o) {
       const r = rng(900 + i * 61 + (kid ? 5 : 0)), age = kid ? 9 : 24 + Math.floor(r() * 48), gray = age > 56, hc = gray ? '#b4afa6' : ['#2a201a', '#1c1613', '#4a3526', '#6a4a30'][Math.floor(r() * 4)];
       const look = { id: 'syn' + key + i, height: kid ? 1.32 : 1.7 + r() * 0.15, age, skin: ['#cf9f80', '#d8a988', '#c99673', '#e0b494'][Math.floor(r() * 4)], build: { width: 0.96 + r() * 0.14, belly: kid ? 0 : r() * 0.5, shoulders: 0.98 }, hair: { style: 'short', color: hc }, beard: { style: kid ? 'none' : age < 27 ? 'short' : 'full', color: hc }, glasses: !kid && r() < 0.45 ? { style: 'round', color: '#2a2a2a' } : null, face: { jaw: 1, nose: 'straight', cheeks: 0.45, wrinkles: Math.max(0, (age - 38) / 45) }, outfit: kid ? { top: 'vest', shirt: '#f4f2ec', main: '#1f2430', trousers: '#1f2430', trim: '#1f2430', shoes: '#141414' } : { top: 'suit', shirt: '#f6f5f0', main: ['#141519', '#17181d', '#1a1b21'][i % 3], trousers: '#141519', trim: '#141519', shoes: '#101010' }, accessories: ['kippah'] }, lods = o.low ? [1] : [0, 1];
       const geos = o.job ? yield o.job('npc.geo', { look, lods }) : null, b = LIB.buildNpc(look, { lods, geos });
-      for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
+      if (b.single) { b.material.fog = false; } else for (const m of b.lods) { m.geometry.clearGroups(); m.material = mat; }
       const holder = new THREE.Group(); holder.name = 'synagogue-person'; holder.add(b.root);
       e = { key, b, holder, anim: LIB.createNpcAnim(b, { seed: 31 + i * 17, posture: gray ? 0.3 : 0.08, energy: 0.2, gesture: 'calm' }), kid }; DET.push(e);
     }
     s.det = e; e.b.setLod(o.low ? 0 : 1); group.add(e.holder); e.holder.traverse((q) => { q.layers.set(o.layer); if (q.isSkinnedMesh) { q.castShadow = q.receiveShadow = false; q.userData.shadow = false; } });
-    const sit = s.y > 0.3 && !s.stand && !s.bima; yield; e.anim.set(sit ? 'sit' : 'stand'); for (let k = 0; k < 24; k++) e.anim.update(1 / 24);
+    const sit = s.y > 0.3 && !s.stand && !s.bima; yield; e.anim.set(sit ? 'sit' : 'stand'); if (e.b.setShade) e.b.setShade(sit ? 0 : 1); for (let k = 0; k < 24; k++) e.anim.update(1 / 24);
     det.push({ e, s, sit, ph: i * 1.7, lod: -1 }); yield;
   }
   // ---------- הקהל ----------

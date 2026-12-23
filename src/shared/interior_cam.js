@@ -58,10 +58,13 @@ export function patchOccluder(sh) {
 export const OCC_KEY = '-occ1';
 // חומר רגיל (MeshStandard וכו'): מוסיף מיקום בעולם (vOccW) והשקיפות בקואורדינטות עולם — עובד גם לרשתות מוזזות/מסובבות.
 // לא נוגע בחומר שכבר יש לו onBeforeCompile משלו (שם — patchOccluder מתוך ה-onBeforeCompile שלו).
-export function occludable(mat) {
-  if (!mat || mat.userData.tcOcc || mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return mat;
+// chain — גם לחומר עם onBeforeCompile משלו (הדמויות): קודם שלו, ואחריו ההסתרה.
+export function occludable(mat, chain = false) {
+  const was = mat && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ? mat.onBeforeCompile : null;
+  if (!mat || mat.userData.tcOcc || (was && !chain)) return mat;
   mat.userData.tcOcc = true;
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh, r) => {
+    if (was) was.call(mat, sh, r);
     Object.assign(sh.uniforms, OCC_W_UNIFORMS);
     sh.vertexShader = 'varying vec3 vOccW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvOccW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'varying vec3 vOccW;\nuniform vec3 uOccWA;\nuniform vec3 uOccWB;\nuniform float uOccWR;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + occBody('vOccW', 'uOccWA', 'uOccWB', 'uOccWR'));
