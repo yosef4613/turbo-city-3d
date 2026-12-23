@@ -27,6 +27,7 @@ export async function openAudio(browser, url) {
         W.last = e.seq;
         const p = e.payload || {};
         if (e.type === 'audio:voice-start') (p.channel === 'radio' ? W.rad : W.dlg).add(p.id);
+        else if (e.type === 'audio:voice-hold') { if (p.on) W.rad.delete(p.id); else W.rad.add(p.id); }   // הרדיו מוחזק בזמן שיחה
         else if (e.type === 'audio:voice-end') { W.dlg.delete(p.id); W.rad.delete(p.id); }
       }
     };
