@@ -2,8 +2,8 @@
 // הוכחה שהחיסכון ב-low (r4-low) לא משנה את התמונה: בכל נקודה אותו מצב בדיוק (אותו רגע, אותן דמויות) מצויר פעמיים ישר
 // ב-renderer, בלי צעד סימולציה ביניהם — פעם הכול כמו קודם ופעם עם החיסכון — וכל הפיקסלים מושווים. הצפוי: 0 (עד TOL).
 // מה מתחלף: הסתרה מאחורי בניינים, ציוני דרך ושלטים (city: occlusion, static_cull), תפאורה לפי טריז הראייה (גם
-// בצל — המפה מצוירת מחדש בכל פעם; הצמחייה מסוננת ב-world/vegetation.js ולא נבדקת כאן), רשת המים והסדר שלה. ‏--only occl|water — רק אחד מהם.
-// node tests/perf/gpu/low_check.mjs [--n 200] [--seed 1] [--tod 12] [--size 1280x720] [--q high] [--out dir] ‏· TC3D_DIST — בנייה אחרת
+// בצל — המפה מצוירת מחדש בכל פעם; הצמחייה מסוננת ב-world/vegetation.js ולא נבדקת כאן), רשת המים והסדר שלה. ‏--only occl|water — רק אחד מהם; --only noise — אותו ציור פעמיים (הרעש של הכלי עצמו).
+// node tests/perf/gpu/low_check.mjs [--n 200] [--seed 1] [--tod 12] [--size 1280x720] [--q high — בלי ההשתקפות במים: היא מתעדכנת לסירוגין] [--out dir] ‏· TC3D_DIST — בנייה אחרת
 // הנקודות: אקראיות (זרע קבוע) על כבישי העיר, בגובה של מצלמת מרדף (1.6–9 מ'), וחלק מגבוה (עד 45 מ'); כיוון, הטיה ושדה ראייה אקראיים.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 page.setDefaultTimeout(1800000);
 page.on('pageerror', (e) => console.log('שגיאה:', e.message));
-await page.goto(`${server.url}?test&nosave&rstill&rweak=1&rsoft=0&tod=${TOD}${arg('--q', '') ? '&rq=' + arg('--q', '') : ''}`);
+await page.goto(`${server.url}?test&nosave&rstill&rweak=1&rsoft=0&tod=${TOD}${arg('--q', '') ? '&wrefl=off&rq=' + arg('--q', '') : ''}`);
 await page.waitForFunction(() => document.body.dataset.state === 'ready');
 const TOL = 6; // פיקסל בודד — סדק בתפר בין שני קירות של הבניין הקרוב (היה שם גם קודם: ראו דרכו מה שמאחור)
 let over = 0, bad = 0, maxBad = 0, c0 = 0, c1 = 0, t0 = 0, t1 = 0, ms = 0, worst = [];
@@ -48,7 +48,7 @@ for (let b = 0; b < N; b += BATCH) {
         if (has('occl')) O.set(on);
         if (has('water')) { wm.userData.first = !on; if (on || !full) { wm.geometry.setDrawRange(wr.start, wr.count); wm.layers.mask = wl; } else { wm.geometry.setDrawRange(0, full); wm.layers.mask = wl | 1; } }
         ren.shadowMap.needsUpdate = true; ren.info.reset(); ren.render(sc, cam); const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return { px, calls: ren.info.render.calls, tris: ren.info.render.triangles, url: null }; };
-      draw(true); const A = draw(false), B = draw(true);
+      draw(true); const A = draw(only === 'noise'), B = draw(true);
       let d = 0, m = 0; for (let k = 0; k < A.px.length; k += 4) { const q = Math.max(Math.abs(A.px[k] - B.px[k]), Math.abs(A.px[k + 1] - B.px[k + 1]), Math.abs(A.px[k + 2] - B.px[k + 2])); if (q) { d++; if (q > m) m = q; } }
       const rec = { x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), a: +a.toFixed(3), dy: +dy.toFixed(1), fov: +fov.toFixed(1), d, m, c0: A.calls, c1: B.calls, t0: A.tris, t1: B.tris };
       if (d && want) { // תמונה בלי / עם
