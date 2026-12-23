@@ -11,7 +11,8 @@ import { resortJobs } from './resort.js'; // המלון, המרינה והשער
 import { build as buildRamp } from './ramp.js';
 import { westGround, westProps } from './west.js'; // הרחבה המערבית: מסלול הנחיתה ומרפסת התצפית
 
-const VIS = { high: 1e9, medium: 900, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
+const VIS = { high: 800, medium: 620, low: 420 }; // פרטים קטנים (villas וכו') — מרחק התצוגה של גוש
+const SHADOW_D = 220; // מ' — מעבר לזה גוש לא מטיל צל
 
 export function createNear({ root, world, env, ctx, D, plan }) {
   const mats = env.mats;
@@ -47,7 +48,7 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     m.receiveShadow = true; m.castShadow = !!j.shadow;
     m.userData.tcShadowSet = true;
     root.add(m);
-    chunks.push({ mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0 });
+    chunks.push({ mesh: m, x: j.x, z: j.z, r: j.r, vis: j.vis || 0, shadow: !!j.shadow });
   }
   let cur = null;
   const work = (deadline) => {
@@ -67,7 +68,13 @@ export function createNear({ root, world, env, ctx, D, plan }) {
     ready: () => left === 0,
     frame(night, t, cp, q) {
       const v = VIS[q] || VIS.high;
-      for (let i = 0; i < chunks.length; i++) { const c = chunks[i]; c.mesh.visible = c.r > 1e8 || Math.hypot(cp.x - c.x, cp.z - c.z) - c.r < (q === 'high' ? v : Math.max(v, c.vis)); }
+      for (let i = 0; i < chunks.length; i++) {
+        const c = chunks[i];
+        if (c.r > 1e8) { c.mesh.visible = true; continue; }
+        const d = Math.hypot(cp.x - c.x, cp.z - c.z) - c.r;
+        c.mesh.visible = d < Math.max(v, c.vis);
+        if (c.shadow) c.mesh.castShadow = d < SHADOW_D; // גוש רחוק לא נכנס למעברי הצל (ב-high — עוד קריאה לכל שכבת צל)
+      }
     },
     dispose() {
       dead = true;
