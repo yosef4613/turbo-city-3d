@@ -565,7 +565,7 @@ export function createDriver(env) {
           }
           // איפה שהשחקן יהיה בעוד רגע (רכה): רק מי שעוד יכול לעצור לפני כן. מי שכבר קרוב — ממשיך ומפנה, לא נעמד בדרכו
           if (c.pseudo && c.soft && rel - c.len / 2 - front < (a.v * a.v) / 9 + 1.5) continue;
-          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + 0.7) continue;
+          if (c.pseudo && c.lat != null && Math.abs(c.lat - (a.lat || 0)) > (c.wid + a.wid) / 2 + (a.sqzT > 0 ? 0.15 : 0.7)) continue;
           considerLead(rel - c.len / 2 - front, c.vAlong != null ? c.vAlong : c.v, c, c.pseudo ? 'pseudo' : 'car');
           break;
         }
