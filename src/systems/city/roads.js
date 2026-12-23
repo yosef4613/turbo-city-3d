@@ -347,17 +347,21 @@ export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאו
   });
   // סבב 4: קצה מת שנוגע בכביש אחר (הכיפה והמדרכה שלה נכנסות לכביש השכן) — מקצרים את הקצה עד מרווח של 0.8 מ'
   const sideW = (q) => (q.sw > 0 ? q.sw : q.shoulder ? 1.6 : 0.6);
+  const boxes = E.map((o) => { // המלבן החוסם של כל קשת — פעם אחת, לא מחדש לכל קצה מת
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of o.pts) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1]; }
+    return [minX, maxX, minZ, maxZ];
+  });
   for (const j of J) {
     if (j.type !== 'end') continue;
     yield;
     const it = j.list[0], q = E[it.ei];
     const own = q.hw + q.sw;
     const near = [];
-    for (const o of E) {
+    for (let n = 0; n < E.length; n++) {
+      const o = E[n];
       if (o === q) continue;
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      for (const p of o.pts) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1]; }
-      const pad = 70;
+      const [minX, maxX, minZ, maxZ] = boxes[n], pad = 70;
       if (j.n.x < minX - pad || j.n.x > maxX + pad || j.n.z < minZ - pad || j.n.z > maxZ + pad) continue;
       near.push(o);
     }
@@ -728,10 +732,12 @@ function clearOfRoads(E, FP) {
         }
     }
   });
-  const RING = [[0, 0], [1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
+  const RING = [0, 0, 1, 0, 0.7, 0.7, 0, 1, -0.7, 0.7, -1, 0, -0.7, -0.7, 0, -1, 0.7, -0.7], none = [];
   return (x, z) => {
-    if (!RING.every(([u, v]) => FP.yAt(x + u * 0.35, z + v * 0.35, null) == null)) return false;
-    for (const s of grid.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) || []) {
+    for (let k = 0; k < 18; k += 2) if (FP.yAt(x + RING[k] * 0.35, z + RING[k + 1] * 0.35, null) != null) return false;
+    const l = grid.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) || none;
+    for (let k = 0; k < l.length; k++) {
+      const s = l[k];
       const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz || 1e-9;
       const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
       if (Math.hypot(s.ax + dx * t - x, s.az + dz * t - z) < s.r) return false;
@@ -851,15 +857,19 @@ class FootGrid {
     return { p: [[d[o], d[o + 1]], [d[o + 2], d[o + 3]], [d[o + 4], d[o + 5]]], y: [d[o + 6], d[o + 7], d[o + 8]],
       ym: (d[o + 6] + d[o + 7] + d[o + 8]) / 3, own: this.own[t], ring: this.ring[t] === 1, minX: d[o + 9], maxX: d[o + 10], minZ: d[o + 11], maxZ: d[o + 12] };
   }
-  apart(o, minX, maxX, minZ, maxZ) {
+  // כל הנקודות של המצולע Q מעבר לאחת הצלעות של המשולש (או עליה, עד עובי שערה) — אין חפיפה: כך כל מדרכה מול הכביש שלה
+  apart(o, Q) {
     const d = this.d;
     for (let s = 0; s < 6; s += 2) {
       const n = s === 4 ? 0 : s + 2, ax = d[o + s], az = d[o + s + 1], ex = d[o + n] - ax, ez = d[o + n + 1] - az;
-      if (ex * ((ex > 0 ? maxZ : minZ) - az) - ez * ((ez > 0 ? minX : maxX) - ax) < 0) return true; // הפינה הכי "פנימית" של המלבן בחוץ
+      let out = true;
+      for (let i = 0; i < Q.length && out; i++) out = ex * (Q[i][1] - az) - ez * (Q[i][0] - ax) <= 1e-4;
+      if (out) return true;
     }
     return false;
   }
-  query(minX, maxX, minZ, maxZ, yb = null) {
+  // Q, yb — רק משולשים בגובה yb (עד 1.5 מ') שבאמת יכולים לחפוף למצולע Q
+  query(minX, maxX, minZ, maxZ, Q = null, yb = 0) {
     // (r4-load) חותמת במקום Set: כל משולש פעם אחת, אותו סדר — פי כמה מהר בבנייה
     const c0 = this.c, out = [], d = this.d;
     if (!this.qs || this.qs.length < this.ring.length) { this.qs = new Int32Array(this.ring.length); this.qn = 0; }
@@ -870,8 +880,7 @@ class FootGrid {
           const t = this.item[e], o = t * FT;
           if (!(d[o + 10] >= minX && d[o + 9] <= maxX && d[o + 12] >= minZ && d[o + 11] <= maxZ) || qs[t] === qn) continue;
           qs[t] = qn;
-          // yb — רק משולשים בגובה הזה (עד 1.5 מ') שבאמת יכולים לגעת במלבן: כולו מעבר לאחת הצלעות — אין חפיפה
-          if (yb !== null && (Math.abs((d[o + 6] + d[o + 7] + d[o + 8]) / 3 - yb) > 1.5 || this.apart(o, minX, maxX, minZ, maxZ))) continue;
+          if (Q !== null && (Math.abs((d[o + 6] + d[o + 7] + d[o + 8]) / 3 - yb) > 1.5 || this.apart(o, Q))) continue;
           out.push(this.view(t));
         }
       }
@@ -971,8 +980,8 @@ const distSeg = (p, a, b) => {
 // מדרכה אחת (מרובע): I0→I1 שפת הכביש, O0→O1 השפה החיצונית; b* — גובה הבסיס (פני הכביש), החלק העליון = b + CURB_H
 // extra: style — דוגמת הריצוף (שכבה ב-ground_paint.js), u0 — המרחק לאורך הכביש בתחילת הקטע, curbPar (הצבע ב-[3])
 function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, extra = {}) {
-  const len = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
-  const wd = Math.min(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
+  const len = hypot2(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
+  const wd = Math.min(hypot2(O0[0] - I0[0], O0[1] - I0[1]), hypot2(O1[0] - I1[0], O1[1] - I1[1]));
   return { u0, u1: u0 + len, wd: Math.max(wd, 0.4), par: [surf, 1 + (extra.curbPar ? extra.curbPar[3] : 0), Math.max(wd, 0.4), extra.style || 0], g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, curbPar: extra.curbPar || [K.CURB, 0, 3, 0], bank: extra.bank || null, ring: extra.ring ?? -1, corner: extra.corner === true };
 }
 // גב המדרכה: במקום מדרגה של 25 ס"מ מעל הקרקע — סוללת עפר/דשא משופעת. אותו מספר משולשים כמו הדופן
@@ -998,7 +1007,7 @@ function emitWalk(w, ctx) {
   const convex = (c0 > 1e-6 && c1 > 1e-6 && c2 > 1e-6 && c3 > 1e-6) || (c0 < -1e-6 && c1 < -1e-6 && c2 < -1e-6 && c3 < -1e-6);
   let pieces = convex ? [quad] : [[w.I0, w.I1, w.O1], [w.I0, w.O1, w.O0]].filter((t) => polyArea(t) > 1e-4);
   const cut = [];
-  for (const t of ctx.FP.query(minX, maxX, minZ, maxZ, yb)) { // yb — בלי מעבר בגובה אחר (גשר)
+  for (const t of ctx.FP.query(minX, maxX, minZ, maxZ, quad, yb)) { // (בלי מעבר בגובה אחר — גשר)
     if (t.ring && t.own === w.ring) continue;            // הטבעת של אותה כיכר (האספלט שלה נכנס מעט מתחת לפינות)
     if (pieces.some((p) => interArea(p, t.p) > 0.02)) cut.push(t);
   }
@@ -1169,6 +1178,7 @@ function paveStyle(q) {
   if (q.e.tag === 'promenade' || q.dist === 'marina') return 5;
   return q.dist === 'suburbs' || q.dist === 'hills' || q.dist === 'rural' || q.dist === 'sports' ? 3 : 2;
 }
+const CURB_PAR = [0, 1, 2].map((c) => [K.CURB, 0, 3, c]); // צבע אבן השפה: רגילה, אדום-לבן, כחול-לבן
 // הרצועה: אספלט + שוליים + אבן שפה + מדרכה + דופן חיצונית
 function ribbon(q, g, env, ctx) {
   const S = q.draw;
@@ -1229,7 +1239,7 @@ function ribbon(q, g, env, ctx) {
         // (רק כשהשפה כבר מעל הקרקע שתחתיה — אחרת הדופן הרגילה, 0.5 מ', מספיקה)
         const need = (y, yi, P, r) => (y - yi < 0.02 && y > env.H(P[0], P[1]) + ROAD_LIFT + 0.05 ? y - env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side) + 0.3 : 0);
         const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, need(yoa, yia, oa, a), need(yob, yib, ob, b)));
-        ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp], style, u0: a.p.s, bank: down <= 0.5 && a.p.deck == null && b.p.deck == null ? BANK[q.dist] : null }));
+        ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: CURB_PAR[cp], style, u0: a.p.s, bank: down <= 0.5 && a.p.deck == null && b.p.deck == null ? BANK[q.dist] : null }));
       }
     }
   } else {
