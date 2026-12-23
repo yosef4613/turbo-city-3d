@@ -239,7 +239,7 @@ export default function create() {
     if (it.kind === 'voice' || !it.prev || !it.prev.show) ctx.emit('radio:ticker', { text: `קול טורבו · ${it.title}`, station: id, kind: it.ad ? 'ad' : 'show', show: it.show || null, ad: it.ad || null });
   }
   /* שורת מעבר של מרדכי (מצב המלחין) — לא ממשיכה אחרי יציאה מהרכב / מעבר תחנה */
-  function stopHost(why) { if (hostVoice && voices && voices.alive(hostVoice)) voices.stop(hostVoice, 'word', why); hostVoice = null; }
+  function stopHost(why) { if (hostVoice && voices && voices.alive(hostVoice)) voices.stop(hostVoice, why === 'station' ? 'switch' : 'word', why); hostVoice = null; }
   function hostTalk() {
     if (!radio || !radio.active || radio.station !== 'kol_turbo' || (kt && kt.owns()) || !voices || voices.busy() || radio.inShow() || (shows && shows.live()) || (radio.nowPlaying() || {}).kind === 'ad') return false;
     const line = host.next({ tod: ctx.clock.tod, weather });
