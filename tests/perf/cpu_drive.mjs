@@ -112,6 +112,8 @@ const SEG = {
     }
     if (P.mode() !== 'drive') { const vid = V.nearest(P.position().x, P.position().z, 60); if (vid) { P.enter(vid); T.step(30); } }
     const vid = P.vehicle();
+    // הקפיצות מאפסות את מהירות הרכב; בלי זה המשחק חושב שהשחקן עומד (טוען פנים בנסיעה)
+    if (!P.__spd) { const posOf = P.position.bind(P); P.__spd = 1; P.position = (...x) => { const o = posOf(...x); if (o && P.mode() === 'drive') { o.speed = 25; o.kmh = 90; } return o; }; }
     // הצעד לאורך הפוליליין
     let i = 0, f = 0; const SPD = 25 / 60;
     const n0 = C.nearestRoad(pts[0][0], pts[0][1], 200) || { x: pts[0][0], z: pts[0][1] };
