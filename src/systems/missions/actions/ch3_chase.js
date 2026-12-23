@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointAlong, runLengths, headingOf } from '../roadnet.js';
-import { D, clamp, fwdX, fwdZ, rightX, rightZ, wrap, createSeq, linesOf, npcPath, showMeter, stage, sfx, keyDown, KEY, faceTo, lockPlayer, REAL } from './ch34_kit.js';
+import { D, clamp, fwdX, fwdZ, rightX, rightZ, wrap, createSeq, createCam, linesOf, npcPath, showMeter, stage, sfx, keyDown, KEY, faceTo, lockPlayer, REAL } from './ch34_kit.js';
 import { LOOKS, addFx, removeFx } from '../jobs/fx.js';
 import { lineClear } from '../../police/sight.js';
 
@@ -307,6 +307,7 @@ const GREY = 'grey_sedan';
 function createTail(E, vid, gap) {
   const p = E.pos(), V = E.api('vehicles'), g = V.get(vid);
   const tl = { trail: [[g.x, g.z], [p.x, p.z]], len: Math.hypot(p.x - g.x, p.z - g.z), gs: 0, h: g.heading, side: 0, still: 0 };
+  tl.gap = gap;
   tl.update = (dt) => {
     const q = E.pos();
     const last = tl.trail[tl.trail.length - 1];
@@ -316,7 +317,7 @@ function createTail(E, vid, gap) {
       if (tl.trail.length > 500) { const [a] = tl.trail.splice(0, 1); const n = Math.hypot(tl.trail[0][0] - a[0], tl.trail[0][1] - a[1]); tl.len -= n; tl.gs = Math.max(0, tl.gs - n); }
     }
     tl.still = q.kmh < 4 ? tl.still + dt : 0;
-    const v = clamp((tl.len - gap - tl.gs) * 1.1, 0, Math.max(6, q.kmh / 3.6 + 7));
+    const v = clamp((tl.len - tl.gap - tl.gs) * 1.1, 0, Math.max(6, q.kmh / 3.6 + 7));
     tl.side = clamp(tl.side + (tl.still > 0.8 ? dt * 1.6 : -dt * 1.6), 0, 1);
     if (v > 0.25 || (tl.side > 0 && tl.side < 1)) {
       tl.gs = Math.min(tl.len, tl.gs + v * dt);
@@ -411,6 +412,7 @@ function beginSpy(E, M, s, st) {
   if (!spawnGrey(E, M, behindPose(E, 45))) return false;
   st.tail = createTail(E, M.greyVid, 42);
   st.t = 0; st.seen = 0;
+  try { E.api('vehicles').setLights(M.greyVid, true); } catch { /* */ }
   return true;
 }
 function beginFlee(E, M, s, st) {
@@ -420,16 +422,24 @@ function beginFlee(E, M, s, st) {
   const c = (g && E.env().net.route({ x: g.x, z: g.z }, { x: P.pts[0][0], z: P.pts[0][1] })) || [];
   const lead = g ? smoothPath([[g.x, g.z], ...c.slice(1, -1), P.pts[0]].filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 2), 5) : [P.pts[0]];
   const pts = [...lead, ...P.pts.slice(1)];
-  st.phase = 'flee';
+  st.phase = 'mini_flee';
   try { V.setLights(M.greyVid, true); } catch { /* */ }
   st.rail = createRail(E, M.greyVid, pts, g ? g.heading : 0);
   st.off = st.rail.total - P.total; // אורך החיבור שלפני המסלול הקבוע
   st.far = 0; st.said = {};
-  sfx(E, 'horn', 0.3);
+  sfx(E, 'horn', 0.5);
   talk(E, M, s, 'm13.16', 'msg');
+  if (g) { st.spin = createCam(E); st.spinT = 0; lockPlayer(E, true); }
   E.stepChanged(M);
 }
+function clearChaseMarks(E, st) {
+  if (st.arrow) { st.arrow.dispose(); st.arrow = null; }
+  E.api('ui').removeMarker('m13:grey');
+  if (st.spin) { st.spin.end(); st.spin = null; lockPlayer(E, false); }
+  if (st.look) { st.look.end(); st.look = null; }
+}
 function beginEnd(E, M, s, st) {
+  clearChaseMarks(E, st);
   st.phase = 'mini_end';
   const sc = buildScene(E), V = E.api('vehicles'), vid = M.greyVid;
   if (st.rail) st.rail.jump(st.rail.total);
@@ -481,6 +491,7 @@ const alley_chase = {
       if (!st.tail && !beginSpy(E, M, s, st)) return null;
       const g = V.get(M.greyVid);
       if (!g) { M.greyVid = null; st.tail = null; return null; }
+      st.tail.gap = st.hint ? 28 : 42;
       st.tail.update(dt);
       const d = D(p, g);
       if (d > 170) { V.teleport(M.greyVid, behindPose(E, 45)); st.tail = createTail(E, M.greyVid, 42); return null; }
@@ -492,10 +503,15 @@ const alley_chase = {
       const behind = (g.x - p.x) * fwdX(p.heading) + (g.z - p.z) * fwdZ(p.heading) < 0;
       const look = st.t > 0 && keyDown(E, 'lookBack') && behind && d < 90;
       st.seen = clamp(st.seen + (look ? dt : -dt * 2), 0, 1);
+      if (look) {
+        if (!st.look) { st.look = createCam(E, { hud: true }); E.api('traffic').clearArea((p.x + g.x) / 2, (p.z + g.z) / 2, 14); }
+        const bx0 = p.x - fwdX(p.heading) * 2.4, bz0 = p.z - fwdZ(p.heading) * 2.4, y = REAL.groundY(E, p.x, p.z);
+        st.look.hold({ x: bx0, y: y + 2.1, z: bz0, lx: g.x, ly: REAL.groundY(E, g.x, g.z) + 0.9, lz: g.z, fov: 30 });
+      } else if (st.look) { st.look.end(); st.look = null; }
       if (st.seen > 0) showMeter('m13', { label: 'במראה', k: st.seen, color: '#4cd17b', hint: 'תחזיק עוד רגע' });
       else showMeter('m13', null);
       // ראה אותו — או שעבר זמן: הוא מבין שמאחר, עוקף ונחשף לבד
-      if (st.seen >= 0.9 || st.t > 25) { showMeter('m13', null); beginFlee(E, M, s, st); }
+      if (st.seen >= 0.9 || st.t > 25) { showMeter('m13', null); if (st.look) { st.look.end(); st.look = null; } beginFlee(E, M, s, st); }
       return null;
     }
     const sc = buildScene(E);
@@ -503,6 +519,15 @@ const alley_chase = {
     if (st.phase === 'mini_end') {
       if (st.seq.tick(dt)) { lockPlayer(E, false); st.done = true; return 'done'; }
       return null;
+    }
+    if (st.spin) {
+      const c = V.get(M.greyVid);
+      st.spinT += dt;
+      if (p.vid) V.setControls(p.vid, { brake: 1 });
+      if (c && st.spinT < 1.5) {
+        const y = REAL.groundY(E, c.x, c.z), dx = p.x - c.x, dz = p.z - c.z, L = Math.hypot(dx, dz) || 1;
+        st.spin.hold({ x: c.x + (dx / L) * 7 - (dz / L) * 3.5, y: y + 1.9, z: c.z + (dz / L) * 7 + (dx / L) * 3.5, lx: c.x, ly: y + 0.8, lz: c.z, fov: 44 });
+      } else { st.spin.end(); st.spin = null; lockPlayer(E, false); }
     }
     const g = V.get(M.greyVid);
     if (!g) { // הרכב נעלם (ניקוי) — חוזר לאותה נקודה במסלול
@@ -521,7 +546,20 @@ const alley_chase = {
     let lat = Math.abs(s0 - sc.cart.s) < 10 ? -1.7 * clamp((10 - Math.abs(s0 - sc.cart.s)) / 4, 0, 1) : 0;
     const ahead = (p.x - g.x) * fwdX(g.heading) + (p.z - g.z) * fwdZ(g.heading), sd = (p.x - g.x) * rightX(g.heading) + (p.z - g.z) * rightZ(g.heading);
     if (ahead > -3 && ahead < 14 && Math.abs(sd) < 2.4) { lat = sd >= 0 ? -2.4 : 2.4; if (ahead > 0 && ahead < 6 && Math.abs(sd) < 1.2) v = Math.min(v, 3); }
-    R.step(dt, v, lat);
+    R.step(dt, st.spin && st.spinT < 0.4 ? 3 : v, lat);
+    // חץ קטן מעל האפור (בלי עמוד אור), ונקודה במפה
+    if (!st.arrow) {
+      st.arrow = stage(E, 'm13-arrow');
+      const geo = new THREE.ConeGeometry(0.32, 0.6, 4), mat = new THREE.MeshBasicMaterial({ color: '#ffd34a' });
+      geo.rotateX(Math.PI);
+      const m = new THREE.Mesh(geo, mat);
+      m.userData.own = [mat];
+      st.arrow.root.add(m);
+    }
+    st.arrow.root.children[0].position.set(R.st.x, REAL.groundY(E, R.st.x, R.st.z) + 2.6, R.st.z);
+    st.arrow.root.children[0].rotation.y += dt * 3;
+    st.mk = (st.mk || 0) - dt;
+    if (st.mk <= 0) { st.mk = 0.25; E.api('ui').setMarker('m13:grey', { x: R.st.x, z: R.st.z, kind: 'target', label: 'הרכב האפור', color: '#f2c14e' }); }
     sc.touch(R.st.x, R.st.z, R.st.h, R.st.v);
     sc.touch(p.x, p.z, p.heading, p.kmh / 3.6);
     if (R.done()) sc.crashEnd();
@@ -558,29 +596,27 @@ const alley_chase = {
     if (!spawnGrey(E, M, { x: q.x, z: q.z, heading: q.heading })) return;
     st.rail = createRail(E, M.greyVid, P.pts, q.heading);
     st.rail.jump(s0);
-    st.phase = 'flee'; st.off = 0; st.far = 0; st.said = { ...(data.said || {}) };
+    st.phase = 'mini_flee'; st.off = 0; st.far = 0; st.said = { ...(data.said || {}) };
     st.tail = null;
   },
   manual(M, s, st, E, name) {
     if (name !== 'solve') return false;
     if (st.phase === 'mini_spy') { if (!st.tail && !beginSpy(E, M, s, st)) return false; showMeter('m13', null); beginFlee(E, M, s, st); return true; }
-    if (st.phase === 'flee') { beginEnd(E, M, s, st); return true; }
+    if (st.phase === 'mini_flee') { beginEnd(E, M, s, st); return true; }
     if (st.seq) { st.seq.stop(); st.seq = { tick: () => true, stop() {} }; return true; }
     return false;
   },
   target(M, s, st, E) {
-    if (st.phase === 'mini_spy') return st.hint ? null : { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' };
-    if (st.phase === 'mini_end') return null; // בלי עמוד סימון בתוך הקטע המצולם
-    const g = M.greyVid && E.api('vehicles').get(M.greyVid);
-    return g ? { x: g.x, z: g.z, radius: 13, label: 'הרכב האפור' } : null;
+    return st.phase === 'mini_spy' && !st.hint ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
   objective(M, s, st) {
     if (st.phase === 'mini_spy') return st.hint ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
-    if (st.phase === 'flee') return 'רדוף אחרי הרכב האפור';
+    if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';
     return 'הוא נתקע!';
   },
   exit(M, s, st, E) {
     showMeter('m13', null);
+    clearChaseMarks(E, st);
     if (st.seq) { st.seq.stop(); lockPlayer(E, false); }
     const N = REAL.npcOf(E);
     if (N) N.despawn('grey_driver');

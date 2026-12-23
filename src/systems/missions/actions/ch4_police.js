@@ -199,8 +199,8 @@ export function spot(name) {
   if (name === 'alon_desk') return { ...at(2.45), heading: FH };
   if (name === 'yosef') return { ...at(3.5), heading: headingOf(-FN.x, -FN.z) };
   if (name === 'alon_stand') return { ...at(2.55, 1.35), heading: FH };
-  if (name === 'shake_alon') return { ...at(3.08, 1.5), heading: headingOf(FN.x, FN.z) };
-  if (name === 'shake_yosef') return { ...at(4.03, 1.5), heading: headingOf(-FN.x, -FN.z) };
+  if (name === 'shake_alon') return { ...at(3.13, 1.5), heading: headingOf(FN.x, FN.z) };
+  if (name === 'shake_yosef') return { ...at(3.98, 1.5), heading: headingOf(-FN.x, -FN.z) };
   return { ...at(3), heading: FH };
 }
 const DESK_H = 0.76;
@@ -356,6 +356,16 @@ const photoTex = () => canvasTex(512, 384, (g, w, h) => {
   words(g, 'מצלמת השער · 07:12', w / 2, h - 28, 30, '#333', 700);
 });
 
+function clearSet(E) {
+  const V = E.api('vehicles'), c = spot('alon_desk');
+  E.api('traffic').clearArea(c.x, c.z, 45);
+  for (let k = 0; k < 4; k++) {
+    const vid = V.nearest(c.x, c.z, 16);
+    if (!vid) return;
+    const v = V.get(vid);
+    V.teleport(vid, { x: v.x, z: v.z + (v.z >= c.z ? 1 : -1) * (20 + k * 6), heading: v.heading });
+  }
+}
 const alon_desk = {
   enter(M, s, st, E) {
     st.phase = 'mini_scene';
@@ -364,12 +374,14 @@ const alon_desk = {
     const P = E.api('player');
     if (E.pos().vid) P.exit(true);
     // הרכב שחונה ממש ליד השולחן זז הצידה (לא ממלא את כל התמונה)
-    { const V = E.api('vehicles'), c0 = spot('alon_desk'); const vid = V.nearest(c0.x, c0.z, 9); if (vid) { const v = V.get(vid); V.teleport(vid, { x: v.x, z: v.z + (v.z >= c0.z ? 11 : -11), heading: v.heading }); } }
+    clearSet(E);
     const ys = spot('yosef');
     P.teleport(ys.x, ys.z, ys.heading);
     lockPlayer(E, true);
     REAL.setPose(E, null, { prop: null });
     seatAlon(E);
+    const cur0 = REAL.cur();
+    if (cur0) REAL.setMark(cur0, null);
     // התיק שאלון קיבל ביד — עובר אל השולחן
     const cur = REAL.cur();
     if (cur) for (const [p, who] of cur.held) if (who === 'alon') { cur.held.delete(p); REAL.dropProp(cur, p); }
@@ -419,7 +431,7 @@ const alon_desk = {
       },
       {
         name: 'phone', kind: 'scene', min: 2.8, lines: linesOf(s, 'm18.10'),
-        start: () => { phone.visible = true; const at = fx(-0.66, -0.13, 1.2); phone.position.set(at.x, at.y, at.z); phone.rotation.set(0, rot, -0.35); sfx(E, 'chirp', 0.4); if (Np) { Np.lookAt('alon', d.x + FN.z, y + 1.2, d.z - FN.x); Np.talk('alon', true); } },
+        start: () => { phone.visible = true; const at = fx(-0.8, -0.13, 1.24); phone.position.set(at.x, at.y, at.z); phone.rotation.set(0, rot, -0.35); sfx(E, 'chirp', 0.4); if (Np) { Np.lookAt('alon', d.x + FN.z, y + 1.2, d.z - FN.x); Np.talk('alon', true); } },
         cam: (c) => c.go(null, shot(fx(0.62, 0.55, 1.3), fx(-0.74, -0.04, 1.16), 33), 0.9),
         end: () => { phone.visible = false; if (Np) Np.talk('alon', false); },
       },
@@ -448,6 +460,7 @@ const alon_desk = {
     ]);
   },
   tick(M, s, st, E, dt) {
+    if ((st.clean = (st.clean || 0) + dt) > 1) { st.clean = 0; E.api('traffic').clearArea(FACE.x, FACE.z, 45); }
     if (st.seq.tick(dt)) { st.done = true; return 'done'; }
     return null;
   },
