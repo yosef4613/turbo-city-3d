@@ -29,18 +29,22 @@ for (const id of ids) {
       const a0 = M.active();
       if (!a0 || a0.id !== id || (a0.index != null && a0.index !== k)) { M.abort(); T.stepOnly(10); break; }
       go(240);
-      const mid = M.active(), one = [];
+      const mid = M.active(), one = [], left = [];
+      const at = P.position();
       for (let q = 0; q < 3; q++) {
         await T.save('rs'); await T.load('rs'); T.stepOnly(20);
         if (!P.controlEnabled()) one.push('נעול אחרי טעינה');
         T.input.tap('mission'); T.stepOnly(20);
         if (!M.active()) M.start(id, { force: true, cut: true, from: k });
-        go(120); if (q === 0) one.n0 = count(); if (q === 2) one.n2 = count();
+        go(120);
+        // כמה נשאר אחרי הפסקה מלאה, תמיד מאותו מקום: סבב שלישי מול הראשון
+        M.abort(); if (P.vehicle()) P.exit(true); P.teleport(at.x, at.z, 0); T.stepOnly(90);
+        if (!P.controlEnabled()) one.push('נעול אחרי הפסקה');
+        left.push(count());
+        if (q < 2) { M.start(id, { force: true, cut: true, from: k }); T.stepOnly(30); }
       }
-      M.abort(); T.stepOnly(30);
-      if (!P.controlEnabled()) one.push('נעול אחרי הפסקה');
-      const grow = one.n2 - one.n0;
-      if (grow > 60) one.push('נשארו עצמים: +' + grow);
+      const grow = left[2] - left[1];
+      if (grow > 25 && left[1] - left[0] > 25) one.push('נשארו עצמים: ' + left.join('→'));
       out.push({ k, step: mid ? mid.stepId + '/' + (mid.phase || '') : '-', why: [...one], grow });
     }
     return { out, sys: Object.entries(T.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.slice(-2).map((x) => x.phase + ' ' + x.error).join('; ')) };
