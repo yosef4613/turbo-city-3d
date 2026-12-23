@@ -483,7 +483,8 @@ export const WORLD = {
     if (!WORLD.ok) try { if (CTX.api('vehicles').air) { WORLD.ok = true; CTX.api('missions').setFlag('air_ready', true); } } catch { /* */ }
     if ((WORLD.n = (WORLD.n || 0) + 1) % 10) return;
     // נוסע שירד מהרכב (rider_X) ואותה דמות שעולה לסצנה (X) — שלא ייראו שניים
-    try { const N = CTX.api('npc'); for (const id of ['ss_nati', 'ss_dudi', 'ss_pinchas', 'ss_david']) if (N.get(id) && N.get('rider_' + id)) N.despawn('rider_' + id); } catch { /* */ }
+    // כל דמות של סיפור צד; לא בזמן שלב ההסעה עצמו (שם הנוסע עוד עולה ויורד)
+    try { const N = CTX.api('npc'), a = CTX.api('missions').active(); if (!a || a.type !== 'deliver') for (const r of N.list()) if (r.startsWith('rider_ss_') && N.get(r.slice(6))) N.despawn(r); } catch { /* */ }
   },
 };
 
