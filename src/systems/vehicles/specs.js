@@ -493,7 +493,8 @@ export const LAMP = {
 
 // שמות ישנים (הגיבוי, מערכות אחרות) → הדגם
 // ---- r5-boats: 10 הדגמים של חנות הסירות (boats/catalog.js — MODELS.vtype). המידות והקו מ-BOAT_T (t34), המהירות = קשר × 1.3.
-// b.as — הצורה של mesh_boat.js שמשמשת לדגם (עם מתיחה למידות), כשאין לו צורה משלו ב-mesh_boats5.js. shop — מזהה הדגם בקטלוג. ----
+// b.as — הצורה של mesh_boat.js שמשמשת לדגם (עם מתיחה למידות), כשאין לו צורה משלו ב-mesh_boats5.js. shop — מזהה הדגם בקטלוג.
+// seatAt [x, y, z] — המושב של הנהג בציר הסירה: z — הרצפה שעליה רגליו (באופנוע ים — 0.42 מ' מתחת לאוכף). nav — הפנסים, על הסירה. ----
 {
   const S = (kn) => Math.round(kn * 0.514444 * 1.3 * 10) / 10;
   const SH = {
@@ -501,19 +502,19 @@ export const LAMP = {
     jetski: { bow: 0.45, stern: 0.05, tr: 0.8, sheer: 0.15, bp: 1.4, bq: 0.8 }, motor: { bow: 0.36, stern: 0.06, tr: 0.88, sheer: 0.3 }, speed: { bow: 0.42, stern: 0.04, tr: 0.9, sheer: 0.25, bp: 1.5, bq: 0.75 },
     cruiser: { bow: 0.34, stern: 0.05, tr: 0.86, sheer: 0.5, bp: 1.7, bq: 0.62 }, yacht: { bow: 0.3, stern: 0.05, tr: 0.84, sheer: 0.6, bp: 1.7, bq: 0.62 },
   };
-  const N = (id, shop, q, name, t34, L, B, fb, draft, mass, power, kn, seats, hull, stripe, deck, as, nav, extra = {}) => {
-    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, ...extra };
+  const N = (id, shop, q, name, t34, L, B, fb, draft, mass, power, kn, seats, hull, stripe, deck, as, seatAt, nav, extra = {}) => {
+    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, seatAt, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, ...extra };
   };
-  N('boat_f600', 'F-600', 'F3-RB-A', 'דייג 600', 'console', 6, 2.4, 0.9, 0.42, 1100, 105, 22, 3, '#f5f5f1', '#1d6fa5', '#d8d3c4', 'motorboat', { mast: [-0.2, 0, 2.55], side: [1.9, 0.9, 1.2], stern: [-2.95, 0, 1.3] });
-  N('boat_f740', 'F-740', 'F3-RB-B', 'ים תיכון 740', 'sport', 7.4, 2.8, 1.05, 0.5, 2100, 225, 28, 5, '#1f3f66', '#e8e4d8', '#e6e0d0', 'motorboat', { mast: [0.2, 0, 3.4], side: [1.4, 1.0, 2.4], stern: [-3.65, 0, 1.4] });
-  N('boat_f1100', 'F-1100', 'SH-FB-01', 'לבנטין 1100', 'fish', 11, 3.5, 0.9, 0.9, 9000, 300, 16, 6, '#2a5a8a', '#f2f0e8', '#c9a77a', 'fishboat', T.fishboat.nav);
-  N('boat_j110', 'J-110', 'SH-JS-01', 'גל 110', 'jetski', 3.6, 1.3, 0.5, 0.24, 420, 82, 42, 2, '#f4f4f4', '#d8302a', '#2a2f35', 'motorboat', { mast: [-1.5, 0, 0.95], side: [0.9, 0.42, 0.7], stern: [-1.7, 0, 0.6] }, { jet: true });
-  N('boat_j180', 'J-180', 'SH-JS-02', 'ברק 180', 'jetski', 3.8, 1.4, 0.5, 0.25, 460, 134, 52, 3, '#1d1f22', '#f2c230', '#2a2f35', 'motorboat', { mast: [-1.6, 0, 0.98], side: [0.95, 0.45, 0.7], stern: [-1.8, 0, 0.6] }, { jet: true });
-  N('boat_m600', 'M-600', 'SH-MB-02', 'חופית 600', 'motor', 6, 2.4, 1, 0.45, 1200, 135, 30, 6, '#f6f6f2', '#1d6fa5', '#d8c9a8', 'motorboat', T.motorboat.nav);
-  N('boat_m650', 'M-650', 'SH-SP-01', 'חץ 650', 'speed', 6.5, 2.3, 0.8, 0.42, 1250, 210, 46, 4, '#d8302a', '#f4f4f4', '#e8e8e8', 'motorboat', { mast: [-1.5, 0, 2.3], side: [2.0, 0.8, 1.05], stern: [-3.2, 0, 1.1] });
-  N('boat_m800', 'M-800', 'SH-MB-03', 'אלמוג 800', 'motor', 8, 2.7, 1.1, 0.55, 2300, 250, 34, 8, '#f6f6f2', '#2a2f35', '#d8c9a8', 'motorboat', { mast: [-3.36, 0, 2.9], side: [2.56, 0.97, 1.43], stern: [-4, 0, 1.54] });
-  N('boat_y46', 'Y-46', 'SH-PB-01', 'אופק 46', 'cruiser', 14, 4.2, 1.7, 0.95, 13000, 780, 26, 10, '#f6f8fa', '#1d3a63', '#c9a77a', 'yacht', { mast: [-1.4, 0, 5.2], side: [2.4, 1.6, 2.9], stern: [-6.95, 0, 2.2] });
-  N('boat_y60', 'Y-60', 'SH-YT-03', 'אדמירל 60', 'yacht', 18, 4.9, 1.95, 1.2, 26000, 1350, 24, 12, '#f6f8fa', '#24497a', '#c9a77a', 'yacht', { mast: [-2.52, 0, 7.9], side: [3.6, 1.96, 3.62], stern: [-9, 0, 2.5] });
+  N('boat_f600', 'F-600', 'F3-RB-A', 'דייג 600', 'console', 6, 2.4, 0.9, 0.42, 1100, 105, 22, 3, '#f5f5f1', '#1d6fa5', '#d8d3c4', null, [-0.75, -0.24, 0.5], { mast: [-0.2, 0, 2.64], side: [2.0, 0.84, 1.24], stern: [-2.93, 0.62, 1.11] });
+  N('boat_f740', 'F-740', 'F3-RB-B', 'ים תיכון 740', 'sport', 7.4, 2.8, 1.05, 0.5, 2100, 225, 28, 5, '#1f3f66', '#e8e4d8', '#e6e0d0', null, [0.45, -0.42, 0.6], { mast: [-0.72, 0, 3.22], side: [2.4, 1.0, 1.43], stern: [-3.63, 0.9, 1.29] });
+  N('boat_f1100', 'F-1100', 'SH-FB-01', 'לבנטין 1100', 'fish', 11, 3.5, 0.9, 0.9, 9000, 300, 16, 6, '#2a5a8a', '#f2f0e8', '#c9a77a', 'fishboat', [0.62, -0.62, 0.9], T.fishboat.nav);
+  N('boat_j110', 'J-110', 'SH-JS-01', 'גל 110', 'jetski', 3.6, 1.3, 0.5, 0.24, 420, 82, 42, 2, '#f4f4f4', '#d8302a', '#2a2f35', null, [-0.3, 0, 0.41], { mast: [-1.7, 0.42, 0.9], side: [0.95, 0.47, 0.6], stern: [-1.76, -0.3, 0.46] }, { jet: true });
+  N('boat_j180', 'J-180', 'SH-JS-02', 'ברק 180', 'jetski', 3.8, 1.4, 0.5, 0.25, 460, 134, 52, 3, '#1d1f22', '#f2c230', '#2a2f35', null, [-0.32, 0, 0.32], { mast: [-1.8, 0.44, 0.82], side: [0.95, 0.4, 0.605], stern: [-1.85, -0.3, 0.42] }, { jet: true });
+  N('boat_m600', 'M-600', 'SH-MB-02', 'חופית 600', 'motor', 6, 2.4, 1, 0.45, 1200, 135, 30, 6, '#f6f6f2', '#1d6fa5', '#d8c9a8', null, [-0.25, -0.55, 0.52], { mast: [-2.75, -0.86, 1.84], side: [2.0, 0.86, 1.27], stern: [-2.93, 0.7, 1.2] });
+  N('boat_m650', 'M-650', 'SH-SP-01', 'חץ 650', 'speed', 6.5, 2.3, 0.8, 0.42, 1250, 210, 46, 4, '#d8302a', '#f4f4f4', '#e8e8e8', null, [-0.35, -0.44, 0.44], { mast: [-1.95, -0.36, 2.215], side: [2.0, 0.7, 1.02], stern: [-3.18, 0.7, 1.0] });
+  N('boat_m800', 'M-800', 'SH-MB-03', 'אלמוג 800', 'motor', 8, 2.7, 1.1, 0.55, 2300, 250, 34, 8, '#f6f6f2', '#2a2f35', '#d8c9a8', null, [0.05, -0.55, 0.62], { mast: [-1.66, -0.4, 2.71], side: [2.7, 0.93, 1.5], stern: [-3.93, 0.85, 1.32] });
+  N('boat_y46', 'Y-46', 'SH-PB-01', 'אופק 46', 'cruiser', 14, 4.2, 1.7, 0.95, 13000, 780, 26, 10, '#f6f8fa', '#1d3a63', '#c9a77a', null, [1.0, -0.75, 1.5], { mast: [-2.84, 0, 4.44], side: [3.0, 1.86, 2.17], stern: [-6.93, 1.2, 1.93] });
+  N('boat_y60', 'Y-60', 'SH-YT-03', 'אדמירל 60', 'yacht', 18, 4.9, 1.95, 1.2, 26000, 1350, 24, 12, '#f6f8fa', '#24497a', '#c9a77a', null, [0.55, -0.75, 3.84], { mast: [-3.6, 0, 7.41], side: [4.0, 2.25, 2.68], stern: [-8.92, 1.4, 2.27] });
 }
 
 export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup',
