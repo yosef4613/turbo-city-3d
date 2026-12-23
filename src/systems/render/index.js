@@ -444,7 +444,7 @@ export default function createRender() {
     buildPost(level, restored);
     water.setQuality(level, weak);
     // low: השמיים הזולים (אפייה לקובייה — sky.js); ‏?skycache=0 — המלאים
-    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored) 
+    if (sky.setCache) sky.setCache(renderer, skyCached(level), restored);
     if (rain) { scene.remove(rain.mesh); if (!restored) rain.dispose(); }
     rain = createRain(RAIN_COUNT[level], SPLASH_COUNT[level]);
     lampsLinked = false;
