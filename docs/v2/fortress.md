@@ -57,6 +57,7 @@
 על הקוד הסופי (int-21 ב-ee9b2d1): fortress, ‏smoke, ‏missions (77 + 33 + 34; בלי חלק f, הצילומים) ו-check_build עברו.
 
 על המיזוג הקודם של int-21 (b4d3a25), לא חזרו אחריו: city, cablecar, world, traffic, player, unstuck, taxi, pedestrians, roads (check, areas, clearance, drive). כולן עברו.
+- על המיזוג הבא של int-21 (17000ad8): fortress 52/52, smoke, city 22/22, cablecar 49/49 ו-check_build עברו. במשימות (a, d, e, g) ‏49/51. **שני הכשלים קיימים גם ב-int-21 בלי הענף הזה:** 8 שורות של פרקים 1–2 שחסרות ב-QUEUE.json, והטנדר שטבע ב-m02 שלא מחולץ.
 - `roads/clean` **נכשל, וגם ב-int-21 בלי הענף הזה**: אותן 8 בעיות, כולן באי הדקל (e1344, e1364, e1365).
 
 ## קבצים
