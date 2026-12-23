@@ -20,7 +20,7 @@ function ship(g, y, s, hull, o = {}) {
 }
 function sails(g, y, s, mt = SAIL) { const T = (a, b, c) => { const p = (q, z) => [q[0] * s, y + q[1] * s, z], mid = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3], B = [mid[0] * s, y + mid[1] * s, 0.05 * s]; for (const z of [1, -1]) if (s < 0.5) face(g, p(a, 0), p(b, 0), p(c, 0), p(c, 0), [0, 0.1, z], mt, 0.4, 0.4, z > 0 ? 1 : 0.9); else for (const [u, v] of [[a, b], [b, c], [c, a]]) face(g, p(u, 0), p(v, 0), B, B, [0, 0.1, z], mt, 0.4, 0.4, z > 0 ? 1 : 0.86); }; T([0.26, 0.42], [-0.2, 0.4], [0.26, 1.44]); T([-0.44, 0.42], [-0.92, 0.4], [-0.44, 1.2]); T([1.16, 0.42], [0.36, 0.46], [0.3, 1.36]); }
 /** הגה: חישוק כפול, שמונה ידיות, מרכז (0,0) — מצויר סביב הציר כדי שיסתובב */
-function wheel(g, r) { ring(g, 0, 0, 0, r * 0.76, 0.036, TEAK, 'z', 24, 5); ring(g, 0, 0, -0.03, r * 0.76, 0.012, BRASS, 'z', 24, 4); for (let i = 0; i < 8; i++) { const a = i * PI / 4 + 0.39, q = (k) => [Math.cos(a) * r * k, Math.sin(a) * r * k, 0]; g.rod(q(0.12), q(0.86), 0.017, TEAK, 6); g.rod(q(0.84), q(1), 0.024, TEAK, 6); } g.rod([0, 0, 0.05], [0, 0, -0.07], 0.085, TEAK, 14); g.ball(0, 0, -0.07, 0.05, 0.05, 0.025, BRASS, 10, 6); }
+function wheel(g, r) { ring(g, 0, 0, 0, r * 0.76, 0.036, TEAK, 'z', 24, 5); ring(g, 0, 0, -0.03, r * 0.76, 0.014, BRASS, 'z', 20, 3); for (let i = 0; i < 8; i++) { const a = i * PI / 4 + 0.39, q = (k) => [Math.cos(a) * r * k, Math.sin(a) * r * k, 0]; g.rod(q(0.12), q(0.86), 0.017, TEAK, 6); g.rod(q(0.84), q(1), 0.024, TEAK, 6); } g.rod([0, 0, 0.05], [0, 0, -0.07], 0.085, TEAK, 14); g.ball(0, 0, -0.07, 0.05, 0.05, 0.025, BRASS, 10, 6); }
 
 // ---------- ציורים ----------
 const sky = (g, w, h, a, b, y = 0.55) => { const l = g.createLinearGradient(0, 0, 0, h * y); l.addColorStop(0, a); l.addColorStop(1, b); g.fillStyle = l; g.fillRect(0, 0, w, h); };
@@ -46,7 +46,7 @@ const A = {
       { id: 'yard', name: 'המספנה הקטנה', r: [3.4, -5.6, 8, -2.2], ...W, walls: { n: sea2 }, lamps: [lit(6.9, -3.9, 1.2, 3), spot(4.3, -3), spot(4.3, -4.9), spot(6.2, -2.7, 0.6)] },
     ];
   },
-  doors: () => [{ at: [0, -3], w: 2.7, h: 2.5, kind: 'open' }, { at: [3.4, -6.7], w: 0.95, h: 2.15, kind: 'open' }, { at: [3.4, -4.3], w: 1.5, h: 2.35, kind: 'open' }],
+  doors: () => [{ at: [0, -3], w: 2.7, h: 2.5, kind: 'open' }, { at: [3.4, -6.7], w: 1.15, h: 2.15, kind: 'open' }, { at: [3.4, -4.3], w: 1.5, h: 2.35, kind: 'open' }],
   furnish: {
     hall(K, R, L) {
       const lv = L.level; liftDoor(K, 's', 1.8, 'טיילת הדקלים 12'); wainscot(K, 'w', 0, 3); wainscot(K, 'e', 0, 3); P.crown(K, ['w', 'e', 's']);
@@ -54,7 +54,7 @@ const A = {
       P.credenza(K, K.wall('e', 1.5, 0.19), { w: 1.3, d: 0.34, m: pick(L, [OAK, WHITE, WAL]), set: (g, h) => { ship(g, h, 0.27, m('flat', '#28506e', { gloss: 0.5 })); g.cyl(0.46, h, 0, 0.09, 0.07, 0.03, BRASS, 14); g.cyl(-0.45, h, 0.02, 0.05, 0.06, 0.12, m('flat', '#e8e2d2', { gloss: 0.6 }), 10); } });
       art(K, K.wall('e', 1.5, 0.02), { key: 'a-sea', draw: sea, w: 0.95, h: 0.5, y: 1.72, frame: lv ? BRASS : OAK });
       // מתלה: קרש עם יתדות, מעיל גשם צהוב, כובע וחבל
-      K.put(K.wall('w', 1.5, 0.02), 0, 0, 0, (g) => { beam(g, [-0.7, 1.72, 0], [0.7, 1.72, 0], 0.03, 0.12, pick(L, [OAK, TEAK, WAL])); for (let i = 0; i < 5; i++) g.rod([-0.56 + i * 0.28, 1.7, 0], [-0.56 + i * 0.28, 1.73, -0.1], 0.013, BRASS, 6); const y = m('fabric', '#e3b23c'); g.box(-0.28, 0.92, -0.1, 0.4, 0.68, 0.11, y, { bev: 0.05 }); g.box(-0.52, 1.02, -0.09, 0.1, 0.55, 0.09, y, { bev: 0.03 }); g.box(-0.04, 1.02, -0.09, 0.1, 0.55, 0.09, y, { bev: 0.03 }); g.ball(-0.28, 1.63, -0.1, 0.13, 0.08, 0.08, y, 10, 6); for (let i = 0; i < 4; i++) ring(g, 0.28, 1.5, -0.05 - i * 0.022, 0.15 - i * 0.012, 0.014, ROPE, 'z', 14, 5); g.cyl(0.56, 1.62, -0.1, 0.15, 0.15, 0.02, m('fabric', '#22384a'), 16, { bottom: true }); g.cyl(0.56, 1.64, -0.1, 0.1, 0.09, 0.08, m('fabric', '#22384a'), 14); });
+      K.put(K.wall('w', 1.5, 0.02), 0, 0, 0, (g) => { beam(g, [-0.7, 1.72, 0], [0.7, 1.72, 0], 0.03, 0.12, pick(L, [OAK, TEAK, WAL])); for (let i = 0; i < 5; i++) g.rod([-0.56 + i * 0.28, 1.7, 0], [-0.56 + i * 0.28, 1.73, -0.1], 0.013, BRASS, 6); const y = m('fabric', '#e3b23c'); g.box(-0.28, 0.92, -0.1, 0.4, 0.68, 0.11, y, { bev: 0.05 }); g.box(-0.52, 1.02, -0.09, 0.1, 0.55, 0.09, y, { bev: 0.03 }); g.box(-0.04, 1.02, -0.09, 0.1, 0.55, 0.09, y, { bev: 0.03 }); g.ball(-0.28, 1.63, -0.1, 0.13, 0.08, 0.08, y, 10, 6); for (let i = 0; i < 3; i++) ring(g, 0.28, 1.5, -0.05 - i * 0.028, 0.15 - i * 0.014, 0.017, ROPE, 'z', 12, 4); g.cyl(0.56, 1.62, -0.1, 0.15, 0.15, 0.02, m('fabric', '#22384a'), 16, { bottom: true }); g.cyl(0.56, 1.64, -0.1, 0.1, 0.09, 0.08, m('fabric', '#22384a'), 14); });
       K.put(K.wall('w', 0.45, 0.25), 0.3, 0.3, 0.5, (g) => { g.cyl(0, 0, 0, 0.13, 0.14, 0.46, m('metal', '#8fa3ad'), 14, { top: BLACK }); for (const [x, c] of [[-0.04, '#8c3a2a'], [0.05, '#2f5d7c']]) g.rod([x, 0.1, 0], [x * 2.2, 0.86, 0.03], 0.02, m('fabric', c), 6); });
       P.pendant(K, 0, -1.9, 2.25, 'globe', { m: lv ? BRASS : IRON, s: 0.95 });
     },
@@ -62,7 +62,7 @@ const A = {
       const lv = L.level, wood = pick(L, [OAK, TEAK, WAL]), k = pick(L, [STEEL, BRASS, BRASS]);
       // חיפוי מסגרות סביב, כרכוב, קורות סיפון
       wainscot(K, 's', 0, 2.0); wainscot(K, 's', 4.85, 9); wainscot(K, 'w', 4.7, 6.6); wainscot(K, 'e', 0, 2.32); wainscot(K, 'e', 3.48, 4.45); wainscot(K, 'e', 6.15, 6.6); P.wainscot(K, 'n', 0.7, 8.3, { h: 0.36, step: 0.95 });
-      casing(K, 3.4, -6.7, 'z', 0.95, 2.15); casing(K, 3.4, -4.3, 'z', 1.5, 2.35); P.crown(K, ['w', 'e', 's', 'n']);
+      casing(K, 3.4, -6.7, 'z', 1.15, 2.15); casing(K, 3.4, -4.3, 'z', 1.5, 2.35); P.crown(K, ['w', 'e', 's', 'n']);
       if (lv) P.beams(K, 'z', 7, lv > 1 ? WAL : m('veneer', '#f2ede2'), { w: 0.13, t: 0.13 });
       drapes(K, 'n', 0.15, 8.85, { h: 2.72, color: pick(L, ['#eee6d4', '#dfe7ea', '#f1ebde']), rod: k, w: 0.6 });
       // סלון מול החלון
@@ -85,7 +85,7 @@ const A = {
       P.dining(K, [-3.1, -8.2, 0], { w: 1.8, d: 0.92, n: 2, ends: !!lv, top: pick(L, [m('veneer', '#c39a68', { gloss: 0.25 }), m('veneer', '#a87c54', { gloss: 0.4 }), m('veneer', '#8a6646', { gloss: 0.5 })]), leg: lv === 1 ? WHITE : wood, chair: { wood: lv === 1 ? TEAK : wood, color: pick(L, ['#8fa9b6', '#e9e1d0', '#2f627e']), back: lv > 1 ? 'pad' : 'bar' }, set: (g, w, d, h) => { g.flat(-w * 0.36, -0.16, w * 0.36, 0.16, h + 0.004, m('fabric', '#dfe7ea'), true); P.vase(g, 0, h, 0, 0.9, '#f4efe4', '#c9945f'); for (const x of [-0.45, 0.45]) for (const z of [-0.29, 0.29]) { g.cyl(x, h, z, 0.08, 0.12, 0.012, WHITE, 16); g.cyl(x, h + 0.012, z, 0.06, 0.08, 0.008, m('flat', '#3f6f8c'), 14); g.cyl(x + 0.17, h, z * 0.8, 0.026, 0.033, 0.09, m('flat', '#cfe0e4', { gloss: 0.8 }), 8); } } });
       if (lv > 1) P.pendant(K, -3.1, -8.2, 1.92, 'rings', { rings: [[0.5, 0], [0.34, 0.2]] }); else P.pendant(K, -3.1, -8.2, 1.75, 'basket', { s: 1.25, m: k });
       for (const z of lv ? [-5.75, -4.75] : [-5.3]) P.pendant(K, -3.35, z, 1.95, 'dome', { m: pick(L, [m('flat', '#f4efe4', { gloss: 0.4 }), m('flat', '#e8b24a', { gloss: 0.5 }), BRASS]), s: 0.85 });
-      if (lv > 1) P.pendant(K, 0.6, -7.5, 2.12, 'cluster', { n: 9 }); else P.pendant(K, 0.6, -7.5, 2.3, 'cone', { s: 1.2, m: k });
+      if (lv > 1) P.pendant(K, 0.6, -7.5, 2.12, 'cluster', { n: 7 }); else P.pendant(K, 0.6, -7.5, 2.3, 'cone', { s: 1.2, m: k });
       // ספרייה עם דגמי סירות
       const hulls = ['#b8453a', '#28506e', '#3f7a5a', '#d9a441', '#f4efe4'];
       P.bookcase(K, K.wall('s', 6.65, 0.19), { w: 2.7, h: 2.3, d: 0.36, cols: 3, rows: 5, m: pick(L, [m('veneer', '#ece4d2'), WHITE, m('veneer', '#8a6646', { gloss: 0.3 })]), back: pick(L, [m('plaster', '#cfdfe4'), NAVY, m('plaster', '#28546c')]), top: true, doors: 1, led: lv > 0, k, seed: 2, fill: (g, i, j, x, y, w, h) => { if ((i + j) % 2 === 0 && j) { g.at(g.ox, g.oz, g.yaw, 0); const s = Math.min(0.26, h * 0.62), o = [g.ox, g.oz, g.yaw], q = K.pt({ x: o[0], z: o[1], yaw: o[2] }, x, -0.02); g.at(q.x, q.z, o[2], y); g.box(0, 0, 0, 0.3, 0.02, 0.09, wood); ship(g, 0.02, s, m('flat', hulls[(i * 2 + j) % 5], { gloss: 0.6 })); g.at(o[0], o[1], o[2], 0); return true; } return false; } });
@@ -99,7 +99,7 @@ const A = {
     },
     bed(K, R, L) {
       const lv = L.level, wood = pick(L, [OAK, TEAK, WAL]), k = lv ? BRASS : STEEL;
-      wainscot(K, 'e', 0, 4); wainscot(K, 'w', 0, 0.55); wainscot(K, 'w', 1.65, 4); wainscot(K, 'n', 0, 4.6, { h: 0.62, step: 0.9 }); wainscot(K, 's', 0, 4.6); P.crown(K, ['w', 'e', 's', 'n']); casing(K, 3.4, -6.7, 'z', 0.95, 2.15);
+      wainscot(K, 'e', 0, 4); wainscot(K, 'w', 0, 0.55); wainscot(K, 'w', 1.65, 4); wainscot(K, 'n', 0, 4.6, { h: 0.62, step: 0.9 }); wainscot(K, 's', 0, 4.6); P.crown(K, ['w', 'e', 's', 'n']); casing(K, 3.4, -6.7, 'z', 1.15, 2.15);
       P.bed(K, K.wall('e', 1.95, 1.13), { w: 1.6, head: lv > 1 ? 'pad' : 'wood', frame: wood, headc: '#d9cdb4', color: pick(L, ['#9db7c4', '#2f5f7e', '#e9e1d0']), throw: pick(L, [null, '#e3d3ac', '#2f627e']), pillow: pick(L, ['#ffffff', '#c9dbe2', '#c9945f']) });
       for (const [u, s] of [[0.8, 3], [3.1, 9]]) P.nightstand(K, K.wall('e', u, 0.22), { m: wood, k, seed: s });
       art(K, K.wall('e', 1.95, 0.02), { key: 'a-light', draw: light, w: 0.55, h: 0.72, y: 1.6, frame: wood }); if (lv) for (const u of [1.2, 2.7]) art(K, K.wall('e', u, 0.02), { key: 'a-sea', draw: sea, w: 0.6, h: 0.32, y: 1.8, frame: wood });
@@ -119,7 +119,7 @@ const A = {
       K.put([p.x, p.z, p.yaw], 2.5, 0.8, 0.86, (g) => { g.box(0, 0.8, 0, 2.5, 0.06, 0.8, wood, { bottom: true, bev: 0.012 }); for (const x of [-1, 1]) { g.box(x * 0.95, 0, 0, 0.5, 0.8, 0.66, pick(L, [WHITE, WHITE, wood]), { noTop: true }); for (const y of [0.1, 0.33, 0.56]) { g.box(x * 0.95, y, -0.34, 0.46, 0.21, 0.02, pick(L, [WHITE, WHITE, wood])); g.box(x * 0.95, y + 0.1, -0.36, 0.1, 0.016, 0.02, k); } } for (const x of [-0.42, 0.42]) { g.box(x, 0.86, 0.04, 0.05, 0.1, 0.3, TEAK); } ship(g, 0.93, 0.82, m('flat', '#f3efe4', { gloss: 0.5 }), { sails: false, water: m('flat', '#28506e', { gloss: 0.5 }) }); for (let i = 0; i < 5; i++) g.cyl(0.86 + (i % 3) * 0.1, 0.86, -0.2 + (i > 2 ? 0.12 : 0), 0.035, 0.035, 0.07, m('flat', ['#b8453a', '#28506e', '#e3b23c', '#f4efe4', '#3f7a5a'][i]), 9, { top: STEEL }); g.box(-0.98, 0.86, -0.18, 0.3, 0.008, 0.22, m('flat', '#cfe0ea')); beam(g, [-0.7, 0.87, -0.32], [-0.35, 0.87, -0.26], 0.03, 0.012, TEAK); g.rod([-0.2, 0.87, -0.3], [0.05, 0.87, -0.33], 0.008, STEEL, 5); });
       const sq = K.pt(p, 0, 0); K.prop('sails', [sq.x, sq.z, p.yaw], (g) => sails(g, 0, 0.82, m('fabric', '#c4694a')), { y: 0.93 });
       // לוח כלים ומדף צבעים
-      K.put(K.wall('e', 1.7, 0.02), 0, 0, 0, (g) => { g.box(0, 2.18, -0.06, 2.5, 0.03, 0.16, wood, { bottom: true }); let x = -1.1; for (let i = 0; i < 16; i++) { g.cyl(x, 2.21, -0.06, 0.05, 0.05, 0.12, m('flat', ['#b8453a', '#28506e', '#e3b23c', '#f4efe4', '#3f7a5a', '#8c5a3a'][i % 6], { gloss: 0.3 }), 9, { top: STEEL }); x += 0.147; } });
+      K.put(K.wall('e', 1.7, 0.02), 0, 0, 0, (g) => { g.box(0, 2.18, -0.06, 2.5, 0.03, 0.16, wood, { bottom: true }); let x = -1.1; for (let i = 0; i < 16; i++) { g.box(x, 2.21, -0.06, 0.09, 0.12, 0.09, m('flat', ['#b8453a', '#28506e', '#e3b23c', '#f4efe4', '#3f7a5a', '#8c5a3a'][i % 6], { gloss: 0.3 }), { top: STEEL }); x += 0.147; } });
       P.stool(K, [6.55, -4.35, PI / 2], { h: 0.5, wood, seat: m('leather', '#b98a62') });
       art(K, K.wall('n', 1.35, 0.02), { key: 'a-chart', draw: chart, w: 1.5, h: 0.92, y: 1.32, frame: wood }); 
       // לוח קשרים אמיתי
@@ -161,7 +161,7 @@ const B = {
       { id: 'bath', name: 'חדר הרחצה', r: [-7.4, -5.2, -2.6, -1.6], ...W, wall: pick(L, [m('tile', '#f1f0ec', { scale: 1.4 }), m('stone', '#e4d9c4', { scale: 1.2 }), m('marble', '#ece4d6', { gloss: 0.6 })]), base: null, h: 3, lamps: [spot(-6.2, -2.5), spot(-6.7, -4.5), spot(-4.8, -3.6, 0.9), spot(-4.4, -2.2), spot(-3.3, -2.2)] },
     ];
   },
-  doors: () => [{ at: [0.4, -2.8], w: 3.4, h: 3.1, kind: 'open' }, { at: [-2.6, -6.05], w: 1.05, h: 2.6, kind: 'open' }, { at: [-3.45, -5.2], w: 0.95, h: 2.4, kind: 'open' }],
+  doors: () => [{ at: [0.4, -2.8], w: 3.4, h: 3.1, kind: 'open' }, { at: [-2.6, -6.05], w: 1.05, h: 2.6, kind: 'open' }, { at: [-3.45, -5.2], w: 1.15, h: 2.4, kind: 'open' }],
   furnish: {
     gallery(K, R, L) {
       const lv = L.level, k = lv ? BRASS : STEEL, trim = lv > 1 ? MARB : WHITE; liftDoor(K, 's', 2.6, 'הפנטהאוז'); casing(K, 0.4, -2.8, 'x', 3.4, 3.1, trim, 0.1); if (lv > 1) P.cove(K, { w: 0.4 }); else P.crown(K, ['w', 'e', 's'], WHITE, 0.12);
@@ -212,7 +212,7 @@ const B = {
     },
     suite(K, R, L) {
       const lv = L.level, k = lv ? BRASS : STEEL, wd = pick(L, [m('veneer', '#d6c3a2'), m('veneer', '#b98f5e', { gloss: 0.3 }), m('veneer', '#94704e', { gloss: 0.45 })]);
-      casing(K, -2.6, -6.05, 'z', 1.05, 2.6, lv > 1 ? MARB : WHITE, 0.1); casing(K, -3.45, -5.2, 'x', 0.95, 2.4, lv > 1 ? MARB : WHITE, 0.1); if (lv) P.cove(K, { w: 0.55, n: 0.5, drop: 0.2 }); else P.crown(K, ['w', 'e', 's', 'n'], WHITE, 0.12);
+      casing(K, -2.6, -6.05, 'z', 1.05, 2.6, lv > 1 ? MARB : WHITE, 0.1); casing(K, -3.45, -5.2, 'x', 1.15, 2.4, lv > 1 ? MARB : WHITE, 0.1); if (lv) P.cove(K, { w: 0.55, n: 0.5, drop: 0.2 }); else P.crown(K, ['w', 'e', 's', 'n'], WHITE, 0.12);
       drapes(K, 'n', 0.12, 4.7, { h: 3.3, color: pick(L, ['#e6e1d4', '#efe6d4', '#d9cbb0']), rod: k, w: 0.55, out: 0.2 });
       P.bed(K, [-5.75, -6.42, 0], { w: 1.8, frame: wd, headc: pick(L, ['#cfcac0', '#e6dcc6', '#f1ebde']), wide: lv ? 3.0 : 0, hh: pick(L, [1.15, 1.35, 1.6]), color: pick(L, ['#dfe3e2', '#f3ede0', '#f6f1e6']), throw: pick(L, ['#b9c4c6', '#cdbd96', '#cbb98f']), pillow: pick(L, ['#ffffff', '#d3c5a6', '#cbb98f']) });
       for (const [x, s] of [[-6.98, 4], [-4.52, 7]]) P.nightstand(K, [x, -5.55, 0], { m: pick(L, [WHITE, WHITE, wd]), k, seed: s }); if (lv > 1) for (const x of [-6.98, -4.52]) P.pendant(K, x, -5.5, 1.5, 'globe', { s: 0.6 });
@@ -224,7 +224,7 @@ const B = {
       if (lv) P.pendant(K, -5.75, -7.6, 2.75, 'rings', { rings: lv > 1 ? [[0.62, 0], [0.42, 0.22]] : [[0.5, 0]] }); else P.pendant(K, -5.75, -7.6, 2.7, 'cone', { m: k, s: 1.4 });
     },
     bath(K, R, L) {
-      const lv = L.level, k = lv ? BRASS : STEEL, wd = pick(L, [WHITE, m('veneer', '#b98f5e', { gloss: 0.3 }), m('veneer', '#94704e', { gloss: 0.45 })]); casing(K, -3.45, -5.2, 'x', 0.95, 2.4, lv > 1 ? MARB : WHITE, 0.1); if (lv) P.cove(K, { w: 0.45 });
+      const lv = L.level, k = lv ? BRASS : STEEL, wd = pick(L, [WHITE, m('veneer', '#b98f5e', { gloss: 0.3 }), m('veneer', '#94704e', { gloss: 0.45 })]); casing(K, -3.45, -5.2, 'x', 1.15, 2.4, lv > 1 ? MARB : WHITE, 0.1); if (lv) P.cove(K, { w: 0.45 });
       // אמבטיה עומדת
       const T = [-6.0, -2.55, 0], W = m('flat', '#fbfaf6', { gloss: 0.7 });
       K.put(T, 1.8, 0.86, 0.6, (g) => { const N = 22, E = (a, k2, y) => [Math.cos(a) * 0.9 * k2, y, Math.sin(a) * 0.42 * k2]; for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2, b = ((i + 1) / N) * PI * 2, n = [Math.cos(a) * 0.5, 0, Math.sin(a)], l = Math.hypot(...n), nn = [n[0] / l, 0, n[2] / l]; face(g, E(a, 0.78, 0), E(b, 0.78, 0), E(b, 1, 0.6), E(a, 1, 0.6), nn, W, 1, 1, [0.7, 0.7, 1, 1]); face(g, E(a, 1, 0.6), E(b, 1, 0.6), E(b, 0.92, 0.6), E(a, 0.92, 0.6), [0, 1, 0], W); face(g, E(a, 0.92, 0.6), E(b, 0.92, 0.6), E(b, 0.76, 0.14), E(a, 0.76, 0.14), [-nn[0], 0.2, -nn[2]], W, 1, 1, 0.86); } g.cyl(0, 0.13, 0, 0.3, 0.3, 0.01, W, 12); for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2, b = ((i + 1) / N) * PI * 2; face(g, [0, 0.14, 0], E(a, 0.76, 0.14), E(b, 0.76, 0.14), E(b, 0.76, 0.14), [0, 1, 0], W); } g.rod([0.55, 0, 0.6], [0.55, 0.98, 0.6], 0.018, k, 8); g.rod([0.55, 0.98, 0.6], [0.5, 1.0, 0.22], 0.018, k, 8); g.rod([0.5, 1.0, 0.22], [0.5, 0.9, 0.2], 0.018, k, 8); });
@@ -233,7 +233,7 @@ const B = {
       const v = K.wall('s', 1.55, 0.27); K.put([v.x, v.z, v.yaw], 2.1, 0.54, 0.86, (g) => { g.box(0, 0.28, 0, 2.1, 0.5, 0.52, wd, { bottom: true }); for (const y of [0.31, 0.545]) for (const x of [-0.52, 0.52]) { g.box(x, y, -0.268, 1.0, 0.215, 0.018, wd); g.box(x, y + 0.17, -0.29, 0.3, 0.014, 0.02, k); } g.box(0, 0.78, 0, 2.14, 0.06, 0.55, MARB, { bev: 0.01, bottom: true }); for (const x of [-0.52, 0.52]) { g.cyl(x, 0.84, 0, 0.17, 0.22, 0.12, W, 20, { top: m('flat', '#cfd8da', { gloss: 0.6 }) }); g.rod([x, 0.84, 0.21], [x, 1.14, 0.21], 0.013, k, 7); g.rod([x, 1.14, 0.21], [x, 1.12, 0.06], 0.012, k, 7); } g.cyl(0, 0.84, 0.05, 0.03, 0.035, 0.15, m('flat', '#c9a86a', { gloss: 0.6 }), 9); P.sprig(g, 0.12, 0.84, 0.08, 0.9, '#f7f3ea'); for (const y of [0.06, 0.13]) g.box(-0.5, y, 0.05, 0.42, 0.065, 0.3, LINEN, { bev: 0.02 }); });
       K.put([K.wall('s', 1.55, 0.03).x, K.wall('s', 1.55, 0.03).z, 0], 0, 0, 0, (g) => { for (const x of [-0.52, 0.52]) { const o = K.pt(K.wall('s', 1.55, 0.03), x, 0); g.at(o.x, o.z, 0, 1.72); if (lv) disc(g, 0, 0, 0, 0.41, GLOW, 28); disc(g, 0, 0, -0.02, 0.36, m('flat', '#cfe0e3', { gloss: 1, glow: 0.18 }), 28); ring(g, 0, 0, -0.02, 0.36, 0.013, k, 'z', 28, 5); } });
       // מקלחת זכוכית
-      K.glass(-6.25, 0.02, -4.55, 1.2, 2.2, PI / 2); K.put([-6.8, -4.6, 0], 0, 0, 0, (g) => { g.box(0, 0, 0, 1.05, 0.04, 1.05, m('stone', '#cbbf9f', { scale: 0.5 })); g.box(0.55, 2.2, 0.04, 0.03, 0.03, 1.2, k, { bottom: true }); g.rod([0, K.R.h, 0], [0, 2.32, 0], 0.012, k, 6); g.cyl(0, 2.29, 0, 0.17, 0.17, 0.03, k, 20, { bottom: true }); g.box(-0.5, 1.05, 0, 0.03, 0.16, 0.08, k); }); K.solid(-6.25, -4.55, 0.06, 1.2, 0, 2, { noShadow: true });
+      K.glass(-6.25, 0.02, -4.55, 1.2, 2.2, PI / 2); K.put([-6.8, -4.6, 0], 0, 0, 0, (g) => { g.box(0, 0, 0, 1.05, 0.04, 1.05, m('stone', '#cbbf9f', { scale: 0.5 })); g.rod([0, K.R.h, 0], [0, 2.32, 0], 0.012, k, 6); g.cyl(0, 2.29, 0, 0.17, 0.17, 0.03, k, 20, { bottom: true }); g.box(-0.5, 1.05, 0, 0.03, 0.16, 0.08, k); }); K.solid(-6.25, -4.55, 0.06, 1.2, 0, 2, { noShadow: true });
       // מגבות, שרפרף וצמח
       K.put(K.wall('e', 1.8, 0.05), 0, 0, 0, (g) => { for (const y of [0.75, 1.15, 1.55]) g.rod([-0.4, y, -0.03], [0.4, y, -0.03], 0.013, k, 6); for (const s of [-1, 1]) g.rod([s * 0.4, 0.6, -0.03], [s * 0.4, 1.7, -0.03], 0.013, k, 6); for (const [y, c] of [[1.55, '#ffffff'], [1.15, pick(L, ['#b9c4c6', '#d3c5a6', '#cbb98f'])]]) g.box(0, y - 0.34, -0.03, 0.6, 0.36, 0.05, m('carpet', c), { bev: 0.015, bottom: true }); });
       K.put([-4.75, -2.6, 0], 0.36, 0.36, 0.45, (g) => { g.cyl(0, 0, 0, 0.17, 0.17, 0.42, wd === WHITE ? m('veneer', '#d6c3a2') : wd, 16); g.box(0, 0.42, 0, 0.26, 0.05, 0.2, LINEN, { bev: 0.015 }); g.box(0, 0.47, 0, 0.25, 0.05, 0.19, m('carpet', '#d3c5a6'), { bev: 0.015 }); });
@@ -241,7 +241,7 @@ const B = {
       if (lv > 1) P.slatWall(K, 'n', 1.75, 3.35, { h: 3, m: wd }); art(K, { ...K.wall('n', 2.55, lv > 1 ? 0.07 : 0.02) }, { key: 'b-calm5', draw: calm(77, ['#e6e1d4', '#c9d3d2', '#ffffff', '#9fb4bb', '#d8c8a8']), w: 0.8, h: 0.95, y: 1.2, frame: k, mat: 0.04 });
     },
   },
-  people: (L) => (L.owned ? [{ id: 'tenant', role: 'clerk', v: 4, room: 'great', at: [0.75, -10.0, 0.1], name: 'הדייר, ר׳ אשר היהלומן', lines: ['יהלום טוב ובית טוב — שניהם נמדדים לפי האור.', 'מהבמה הזאת אני רואה כל אונייה שנכנסת למרינה.', L.level > 1 ? 'הפסנתר? הנכדים מנגנים בו במוצאי שבת.' : 'שכר הדירה בקופה, כמו תמיד. עד השקל האחרון.'], roam: [[0.75, -10.0, 0.1], [0.6, -5.2, PI]], wait: [10, 20] }]
+  people: (L) => (L.owned ? [{ id: 'tenant', role: 'clerk', v: 4, room: 'great', at: [0.15, -10.15, 0.1], name: 'הדייר, ר׳ אשר היהלומן', lines: ['יהלום טוב ובית טוב — שניהם נמדדים לפי האור.', 'מהבמה הזאת אני רואה כל אונייה שנכנסת למרינה.', L.level > 1 ? 'הפסנתר? הנכדים מנגנים בו במוצאי שבת.' : 'שכר הדירה בקופה, כמו תמיד. עד השקל האחרון.'], roam: [[0.15, -10.15, 0.1], [0.6, -5.2, PI]], wait: [10, 20] }]
     : [{ id: 'agent', role: 'clerk', v: 2, room: 'great', at: [2.0, -5.3, -0.4], name: 'המתווך, זלמן', lines: ['שלושה מטר ושישים תקרה. תרים ראש, זה בחינם.', 'זכוכית מקיר לקיר. את הים אני לא יכול להעביר, אז הבאנו את הדירה אליו.', 'מאחורי הציור בכניסה יש הפתעה. לא אמרתי כלום.'] }]),
   actions: () => [
     { id: 'safe', room: 'gallery', at: [-1.6, -1.75], r: 0.75, text: (R) => (R._safe ? 'להחזיר את הציור למקום' : 'להזיז את הציור'), run: (R) => { const on = (R._safe = !R._safe), o = R.props.safeart, z = o.userData.z0 ?? (o.userData.z0 = o.position.z); R.slide(o, { x: o.position.x, y: o.position.y, z: on ? z - 0.72 : z }, 1.3); return on ? 'כספת! היהלומן אומר שהיא ריקה. בערך.' : null; } },
