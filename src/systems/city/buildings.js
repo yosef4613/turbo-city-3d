@@ -509,7 +509,7 @@ function buildOne(b, env) {
   if (st.kind === K.PUNCHED && Math.floor(ex) === 1) {
     if (b.style === 'stone') st.flH = Math.max(3.08, st.flH);
     else if (b.style === 'fisher') st.flH = Math.min(2.97, st.flH);
-    else st.flH = Math.min(3.04, Math.max(3.0, st.flH));
+    else st.flH = Math.min(3.04, Math.max(3.015, st.flH));   // לא 3.0 בדיוק: סף ה"אי" בשיידר — רעש אינטרפולציה הפך תריסים לנקודות
   }
   ex += wm * 80;
   // גג
@@ -693,13 +693,15 @@ function buildOne(b, env) {
       const dh = Math.min(16, 5 + 0.35 * edgeLen(ringTop[0], ringTop[1]));
       slantTop([g, gf], ringTop, top, dh, Math.floor(ROLL(b.id, 13) * 4) % 4, base, [kind, seed, st.flH, ex], st.bay, top - y0 - (gSeg[0] || 0), mixCol(base, [0.55, 0.57, 0.6], 0.6));
     } else {
+    // מעקה של בניין זכוכית — מתכת אפורה (בצבע הזכוכית הוא נראה כפס כחול זוהר)
+    const pc = b.style === 'glass' && !resid ? mixCol(base, [0.42, 0.45, 0.48], 0.82) : base;
     // בתים פרטיים (1–2 קומות): מעקה פשוט גם מקרוב — הגג בגובה הקופינג (מהרחוב לא רואים את השקע; חוסך משולשים). r4: גם בעיר העתיקה — מממן את המרפסות וציוד הגג
-    if (b.style === 'house' || b.style === 'farm' || b.style === 'stone' || nT > 4) { parapetFar(g, ringTop, top, 0.9, base, roofCol, seed); roofY = top + 0.9; } else {
+    if (b.style === 'house' || b.style === 'farm' || b.style === 'stone' || nT > 4) { parapetFar(g, ringTop, top, 0.9, pc, roofCol, seed); roofY = top + 0.9; } else {
       flatPoly(g, offsetRing(ringTop, -0.27), top, roofCol, [K.ROOF, seed, 3, 0]);
       const capCol = (b.style === 'fisher' || b.style === 'white') && hash1(b.id * 7 + 5) < 0.35 ? col(pick(['#3C7FA8', '#2F6E96', '#5C9BB8'], hash1(b.id))) : mixCol(base, [1, 1, 1], 0.15);
-      parapet(g, ringTop, top, 0.9, base, capCol);
+      parapet(g, ringTop, top, 0.9, pc, capCol);
     }
-    parapetFar(gf, ringTop, top, 0.9, base, roofCol, seed);
+    parapetFar(gf, ringTop, top, 0.9, pc, roofCol, seed);
     }
     roofTop = top + 0.9;
     // חדר יציאה לגג / חדר מדרגות ומעלית (מגורים): קופסה קטנה בפינה

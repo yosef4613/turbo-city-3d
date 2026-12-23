@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 12 הנקודות הקבועות של הבניינים (סבב 4, r4-gfx-buildings): אותה מצלמה בדיוק לפני ואחרי, יום ולילה, low ו-high.
-// node tests/city/bld_shots.mjs <פלט> [--q low,high] [--t day,night] [--only id,id] [--scale 1]   ‏TC3D_DIST — הבנייה
+// node tests/city/bld_shots.mjs <פלט> [--q low,high] [--t day,night] [--only id,id] [--cams קובץ.json — מצלמות אחרות]   ‏TC3D_DIST — הבנייה
 // cam — [x, גובה מעל הקרקע, z, xמטרה, גובה, zמטרה] מוחלט (לא תלוי בכביש הקרוב). דפדפן אחד, דף לכל איכות×שעה.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +41,7 @@ for (const q of QS) for (const tn of TS) {
   await page.goto(`${server.url}?test&tod=${TOD[tn]}&rq=${q}&weather=clear`);
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   await page.addStyleTag({ content: '#app > *:not(#game) { visibility: hidden !important }' });
-  for (const s of SHOTS.filter((x) => !only.length || only.some((o) => x.id.includes(o)))) {
+  for (const s of (arg('--cams', '') ? JSON.parse(fs.readFileSync(arg('--cams', ''), 'utf8')) : SHOTS).filter((x) => !only.length || only.some((o) => x.id.includes(o)))) {
     const t0 = Date.now();
     const st = await page.evaluate(async (s) => {
       const T = window.__TC3D, W = T.api('world'), H = (x, z) => W.heightAt(x, z) || 0;
@@ -53,7 +53,7 @@ for (const q of QS) for (const tn of TS) {
       const r = T.api('render').stats();
       return { calls: r.calls, tris: r.triangles, cam: c.map((v) => Math.round(v)) };
     }, s);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(700); // טקסט של שלטים נטען אחרי הבנייה
     await page.screenshot({ path: path.join(OUT, `${s.id}_${q}_${tn}.jpg`), type: 'jpeg', quality: 88 });
     console.log(`${s.id} ${q} ${tn} ${JSON.stringify(st)} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }

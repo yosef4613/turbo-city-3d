@@ -635,7 +635,7 @@ if (f.y < 0.0 && fKind > 0.5 && fKind < 17.0 && fKind != 6.0 && fKind != 9.0 && 
 if (fKind == 9.0) {
   // פנס / נורה: זוהר בלילה
   emis = base * uNight * 4.0;
-  base *= 0.35;
+  base = mix(base, vec3(dot(base, vec3(0.333))), 0.75) * 0.42;   // ביום כבוי: אפור, לא פס כחול
 }
 if (fKind == 12.0) {
   emis = base * (0.5 + uNight * 2.5);
