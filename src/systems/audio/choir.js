@@ -234,6 +234,7 @@ export function createChoir(o) {
       probe: S.pr ? { id: S.pr.id, ok: S.pr.ok, ms: Math.round((S.pr.end || now()) - S.pr.t0) } : null,
       yt: memo.state(),
     };
+    if (o.test) out.time = S.be && S.ready ? S.be.time() : 0;     // שעון הנגן — לבדיקת רציפות (tests/audio/headphones.mjs)
     if (full) out.songs = S.songs.map((s) => ({ ...s, state: memo.blocked(s.id) ? 'blocked' : memo.good(s.id) ? 'ok' : s.nfOpen ? 'open' : '' }));
     return out;
   }
