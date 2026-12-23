@@ -190,7 +190,10 @@ async function oneRun(rep) {
       return {
         sec: Math.round(dur), frames: r.dt.length, fps: +(r.dt.length / dur).toFixed(1), p50: +pct(0.5).toFixed(1), p99: +pct(0.99).toFixed(1),
         o50: r.dt.filter((x) => x > 50).length, o100: r.dt.filter((x) => x > 100).length, o250: r.dt.filter((x) => x > 250).length,
-        max: Math.round(s[s.length - 1] || 0), longMax: Math.round(Math.max(0, ...long.map((l) => l[1]))),
+        max: Math.round(s[s.length - 1] || 0),
+        // פריימים >100 בחלונות של 10 שנ' מתחילת התחנה, וסיבות הקופסה השחורה (אם יש בבנייה)
+        o100w: (() => { const w = new Array(Math.ceil(dur / 10) || 1).fill(0); r.dt.forEach((x, i) => { if (x > 100) w[Math.max(0, Math.min(w.length - 1, Math.floor((r.at[i] - t0) / 10000)))]++; }); return w.join(' '); })(),
+        causes: (() => { const c = {}; for (const x of stalls) if (x.ms > 100) { const k = [x.cause, x.what, x.sys && x.sys[0] ? x.sys[0][0] : '', x.idleKey].join('|'); c[k] = (c[k] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => k + '×' + v).join('; '); })(), longMax: Math.round(Math.max(0, ...long.map((l) => l[1]))),
         cause: worst ? `${worst.cause}${worst.what ? ' ' + worst.what : ''} (${worst.ms})` : '',
         calls: med(r.calls), tris: med(r.tris), newPrograms: ren.info.programs.length - prog0, programs: ren.info.programs.length,
         allocKBf: Math.round(r.alloc / 1024 / Math.max(1, r.dt.length)), gc: r.gc, heapMB: Math.round(heap() / 1048576),
