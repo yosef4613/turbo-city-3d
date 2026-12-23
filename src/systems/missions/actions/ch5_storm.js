@@ -441,7 +441,7 @@ function jetMesh() {
   const n = 9, pos = [], uv = [], nor = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const u = i / n, z = -u * 2.7, y = 0.72 - 0.68 * u * u, w = 0.42 + u * 0.75;
-    for (const q of [-1, -0.4, 0.4, 1]) { pos.push(q * w, y + (Math.abs(q) < 1 ? 0.1 * (1 - u) + 0.05 : -0.03), z); uv.push(q * 0.12 + 0.5, Math.abs(q) === 1 || i === n ? 0.075 : 0.13); nor.push(q * 0.4, 0.8, -0.45); }
+    for (const q of [-1, -0.4, 0.4, 1]) { pos.push(q * w, y + (Math.abs(q) < 1 ? 0.1 * (1 - u) + 0.05 : -0.03), z); uv.push(q * 0.12 + 0.5, Math.abs(q) === 1 || i === n ? 0.1 : 0.45); nor.push(q * 0.4, 0.8, -0.45); }
     if (i < n) for (let j = 0; j < 3; j++) { const a = i * 4 + j; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
   }
   const g = new THREE.BufferGeometry();
@@ -551,7 +551,7 @@ function stageSacks(k) {
           W.crate(b.i, b.y, b.off, b.sp);
         } else { const e = smooth(shut * 1.15); W.crate(b.i, b.y * (1 - e) + Math.sin(e * Math.PI) * 0.35, b.off * (1 - e), b.sp * (1 - e)); }
       }
-      if (p > 0.04) for (let i = 0; i < 3; i++) S.burst(at.x + W.dry.x * 0.2, y0 + 0.55 + Math.random() * 0.25, at.z + W.dry.z * 0.2, 1, 0.9 * p, 4 * p, 1 + 0.4 * p, hd);
+      if (p > 0.04) for (let i = 0; i < 2; i++) S.burst(at.x + W.dry.x * 1.6, y0 + 0.15, at.z + W.dry.z * 1.6, 1, 0.9 * p, 4 * p, 1 + 0.4 * p, hd);
       if (Math.random() < 0.12 * p) S.ring(at.x + W.dry.x * (1.2 + Math.random()), y0 + 0.12, at.z + W.dry.z * (1.2 + Math.random()), 0.9, 0.3);
     });
     mk.w.rise(mk.main, 0.8, 3); mk.w.rise(mk.spill, 0.16, 7);
