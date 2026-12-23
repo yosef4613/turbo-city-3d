@@ -15,6 +15,7 @@ import { createCameraRig, DRIVE_MODES } from './camera.js';
 import { createFlyover } from './flyover.js';
 import { createRescue } from './rescue.js';
 import { createOnePass } from './onepass.js'; // r3-interior-cam: יוסף בקריאת ציור אחת בתוך מבנים // r9-wasted: פינוי לבית החולים, R לרכב תקוע
+import { meshProxy } from '../../shared/mesh_proxy.js';
 
 const POI_RADIUS = 30;
 const ENTER_RADIUS = 5;
@@ -502,7 +503,7 @@ export default function createPlayer() {
     puppetMesh() {
       if (!char) return null;
       try { if (!onePass) { onePass = createOnePass(char); onePass.envMap = envTex; } } catch (e) { return null; }
-      const m = Object.create(char.mesh); m.material = onePass; return m;
+      const m = meshProxy(char.mesh); m.material = onePass; return m;
     },
     // קטע מצולם: {x,y,z, lx,ly,lz, duration (שניות), then:'back'|'hold', fov}. null — ביטול
     cameraCut(c) {

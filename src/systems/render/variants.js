@@ -25,6 +25,7 @@
 // וגם renderer.compile מבחוץ (למשל home.compileNow) — הסריקה קודם, כדי שהקומפילציה תהיה של החומר הסופי.
 import * as THREE from 'three';
 import { createSceneWalk } from '../../shared/scene_walk.js';
+import { meshProxy } from '../../shared/mesh_proxy.js';
 
 const SKIP = new Set(['id', 'uuid', 'name', 'type', 'version', 'userData', 'defines', 'uniforms', 'onBeforeCompile', 'customProgramCacheKey', 'onBuild', 'onBeforeRender']);
 const DEFAULT_OBC = THREE.Material.prototype.onBeforeCompile;
@@ -280,7 +281,7 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
     for (const [mat, w] of waiting) {
       if (w.sent) continue;
       w.sent = true;
-      const p = Object.create(w.obj);
+      const p = meshProxy(w.obj);
       p.children = []; p.parent = null; p.material = mat; p.userData = {};
       holder.children.length = 0;
       holder.children.push(p);

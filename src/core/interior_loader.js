@@ -23,6 +23,7 @@
 //   yield* S.warm(group, { layer });       — גאומטריות, טקסטורות ותוכניות — לכרטיס, אחת־אחת, לפני הפריים הראשון
 import * as THREE from 'three';
 import { offload, offloadStats } from './interior_offload.js';
+import { meshProxy } from '../shared/mesh_proxy.js';
 
 export const PREFETCH_R = 260;  // מ' מהדלת: העבודות ב-Worker
 export const CLOSE_R = 110;     // מ' מהדלת: גם העבודה בחוט הראשי (בתקציב הרקע)
@@ -381,7 +382,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   if (layer) { ls = new THREE.Scene(); ls.fog = scene.fog; ls.environment = scene.environment; ls.environmentIntensity = scene.environmentIntensity; ls.updateMatrixWorld = () => {}; if (lit) ls.children.push(...lit); else group.traverseVisible((o) => { if (o.isLight) ls.children.push(o); }); }
   const waits = [];
   for (const [o, m] of mats.values()) {
-    const p = Object.create(o); p.material = m; p.children = []; p.parent = null;
+    const p = meshProxy(o); p.material = m; p.children = []; p.parent = null;
     const rt0 = renderer.getRenderTarget();
     if (target) renderer.setRenderTarget(target); // render עוטף את compile: בלי יעד הוא מקמפל מול מאגר ה-postfx או המסך, כמו הציור האמיתי
     try { waits.push(renderer.compileAsync(p, c2, ls)); } catch (e) { ctx.warn('חימום תוכנית — ' + (e && e.message)); } finally { if (target) renderer.setRenderTarget(rt0); }
@@ -398,7 +399,7 @@ export function* warmSteps(ctx, group, { layer = 0, target = null, extra = null,
   {
     const lights = ls.children.slice(), R2 = new THREE.Vector4();
     for (const [o, m] of mats.values()) {
-      const p = Object.create(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
+      const p = meshProxy(o); p.material = m; p.children = []; p.parent = null; p.frustumCulled = false; p.visible = true; p.onBeforeRender = () => {}; p.layers = c2.layers;
       ls.children = lights.concat(p);
       const ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest();
       const buf = target || (R.sceneTarget ? R.sceneTarget() : null), rt0 = renderer.getRenderTarget();
