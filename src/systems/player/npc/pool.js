@@ -6,6 +6,7 @@
 // דמות שנלקחה שייכת למי שלקח (dispose שלו). מה שלא נלקח — עד KEEP דמויות, והישנה משתחררת. בבדיקות דטרמיניסטיות — הכול מיד.
 import { buildNpc } from './build.js';
 import { nextFrame } from '../../../core/interior_loader.js';
+import { offload } from '../../../core/interior_offload.js';
 
 const KEEP = 6, GAP = 3; // GAP — פריימים בין דמות לדמות
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -26,8 +27,11 @@ async function pump() {
       if (!e) break;
       for (let i = 0; i < GAP; i++) await nextFrame();
       if (!list.includes(e) || e.b) continue; // בינתיים נלקחה / ויתרו עליה
+      // הרשתות — ב-Worker; כאן נשארים השלד, הפנים והחומר
+      let geos = null; try { geos = await offload('npc.geo', { look: e.look, lods: e.lods }); } catch { /* נבנה כאן */ }
+      if (!list.includes(e) || e.b) continue;
       const t0 = performance.now();
-      try { e.b = buildNpc(e.look, { lods: e.lods }); poolStats.built++; } catch (err) { e.bad = err || true; console.warn('[דמויות] בנייה מראש', err && err.message); list.splice(list.indexOf(e), 1); }
+      try { e.b = buildNpc(e.look, { lods: e.lods, geos }); poolStats.built++; } catch (err) { e.bad = err || true; console.warn('[דמויות] בנייה מראש', err && err.message); list.splice(list.indexOf(e), 1); }
       poolStats.worst = Math.max(poolStats.worst, Math.round(performance.now() - t0));
       for (const r of e.res.splice(0)) r();
       const idle = list.filter((x) => x.b && !x.held);
@@ -41,6 +45,7 @@ function add(look, lods, held) {
   return e;
 }
 export function prebuildNpc(look, lods = [0, 1]) { if (!SYNC && look && !free(keyOf(look, lods))) add(look, lods, false); }
+export const npcSync = SYNC;
 export function npcReady(look, lods = [0, 1]) { if (SYNC || !look) return true; const e = free(keyOf(look, lods)); return !e || !!e.b; }
 export function takeNpc(look, lods = [0, 1]) {
   const e = SYNC ? null : free(keyOf(look, lods));
