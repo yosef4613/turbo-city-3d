@@ -90,7 +90,7 @@ function m29Mingle(k) {
     // שמואל: זיקוק ניסיון עולה מאחורי העירייה, ורק אז הוא אומר את השורה שלו
     k.lock(true);
     const f = fest();
-    if (f.fw) f.fw.launch({ x: 1846, z: 1709, y: SQ.y + 74, kind: 'ball', color: '#ffcf4a', color2: '#4fb4ff', size: 0.8, rise: 1.1 });
+    if (f.fw) f.fw.launch({ x: 1862, z: 1712, y: SQ.y + 62, kind: 'ball', color: '#ffcf4a', color2: '#4fb4ff', size: 0.9, rise: 1.1 });
     if (N) N.lookAt('shmuel', 1846, 70, 1709);
     k.cam({ ...eye(q.at.x + 4.6, 1.5, q.at.z + 1.7, 1900, 17, 1712, 58), sec: 3, hold: true });
     f.cheer(0.5, 1.5);
@@ -140,7 +140,8 @@ function m29Mingle(k) {
 }
 
 // ---------- m29.s3 — הנאום הקצר, המקהלה והזיקוקים ----------
-const BAY = [{ x: 640, z: 1960 }, { x: 560, z: 2010 }, { x: 610, z: 1880 }], NEARBY = [{ x: 1790, z: 1712 }, { x: 1772, z: 1692 }, { x: 1800, z: 1728 }];
+const OFFSHORE = [{ x: 112, z: 1925 }, { x: 80, z: 2010 }, { x: 92, z: 1850 }];
+const BAY = [{ x: 640, z: 1960 }, { x: 560, z: 2010 }, { x: 610, z: 1880 }], NEARBY = [{ x: 1862, z: 1712 }, { x: 1846, z: 1698 }, { x: 1868, z: 1688 }];
 // השיר: מנגינה מקורית, איטית וחגיגית, ואז גדלה (המלחין המקומי — כלים, בלי מילים)
 const SONG = {
   len: 62, sfx: [], amb: [],
@@ -160,6 +161,7 @@ function m29Show(k) {
   const face = (at, a, r, y, fov = 40) => { const b = at.y - SQ.y; return eye(at.x + fx(at.h) * a + Math.cos(at.h) * r, b + y, at.z + fz(at.h) * a + Math.sin(at.h) * r, at.x, b + 1.5, at.z, fov); };
   const over = () => k.dead || end;
   k.onDispose(stopSong);
+  k.every(4, () => { if (phase === 'choir' || phase === 'fire') k.alive(); }); // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
 
   function speech(f) {
     phase = 'speech';
@@ -175,6 +177,7 @@ function m29Show(k) {
       onLine: (id) => {
         if (id === 'm29.04') move(eye(1984, 13, 1742, 1934, 1.5, 1718, 50), eye(1968, 8.5, 1735, 1930, 2, 1718, 46), 9);
         else if (shot) { shot.stop(); shot = null; }
+        if (N) for (const w of ['mordechai', 'mayor']) N.lookAt(w, 1955, SQ.y + 1.2, 1719); // מדברים אל הקהל, לא אל יוסף
         if (id === 'm29.08') { f.cheer(0.9, 2.5); k.sound('cheer'); }
       },
       then: () => choir(f),
@@ -194,32 +197,41 @@ function m29Show(k) {
     const beat = () => { if (over()) return; if (N && N.get('mordechai')) { up = !up; N.talk('mordechai', true); N.wave('mordechai', up); } k.after(up ? 1.1 : 1.7, beat); };
     beat();
     move(eye(SQ.x + 9.5, 2.6, SQ.z - 5.5, SQ.x - 2.4, 2.9, SQ.z + 0.6, 40), eye(SQ.x + 6.6, 2.9, SQ.z + 3.6, SQ.x - 2.6, 2.9, SQ.z - 0.4, 40), 8.5);
-    k.after(8.5, () => { if (phase === 'choir') move(eye(SQ.x - 0.3, 2.9, SQ.z - 3.4, SQ.x - 2.9, 2.6, SQ.z + 3.6, 40), eye(SQ.x - 0.1, 2.9, SQ.z - 1.4, SQ.x - 2.9, 2.6, SQ.z + 4, 40), 5.5); });
+    // מאחורי המקהלה: מרדכי מנצח, ומאחוריו כל הכיכר
+    k.after(8.5, () => { if (phase === 'choir') move(eye(SQ.x - 3.9, 4.5, SQ.z + 3.4, SQ.x + 5, 1.7, SQ.z - 1, 54), eye(SQ.x - 3.9, 4.6, SQ.z + 1.2, SQ.x + 5, 1.7, SQ.z - 0.6, 54), 5.5); });
     k.after(14, () => { if (phase === 'choir') fire(f); });
   }
   function fire(f) {
     if (over()) return;
     phase = 'fire'; k.dirty();
     const T = (sec, fn) => k.after(sec, () => { if (!over() && phase === 'fire') fn(); });
+    let show = null;
+    const start = (sec, o) => { if (show) show.stop(); show = f.fw.show(sec, o); };
+    const b = SPOTS.bench, bs = (r, q, y) => eye(b.x + Math.cos(b.h) * r + fx(b.h) * q, y, b.z + Math.sin(b.h) * r + fz(b.h) * q, 0, 0, 0);
     // 1: מאחורי הקהל — הזיקוקים עולים מעל הבמה והעירייה
-    let show = f.fw.show(9.5, { sites: NEARBY, y: [SQ.y + 78, SQ.y + 112], size: 0.95, rate: 1.15, finale: 0 });
-    f.cheer(1, 9); k.sound('cheer');
-    move(eye(1986, 2.6, 1728, 1912, 30, 1716, 58), eye(1979, 2.3, 1725, 1912, 34, 1716, 58), 5.2);
+    NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 72 + i * 10, kind: ['ball', 'willow', 'ring'][i], size: 1.1, rise: 0.7 + i * 0.35 }));
+    start(11, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 104], size: 1.1, rate: 1.4, finale: 0 });
+    f.cheer(1, 10); k.sound('cheer');
+    move(eye(1988, 2.7, 1729, 1902, 40, 1710, 60), eye(1981, 2.4, 1726, 1902, 43, 1710, 60), 4.6);
     // 2: הילדים בשורה הראשונה
-    T(5.2, () => move(eye(1929.8, 1.5, 1713.5, 1937, 1.3, 1720, 46), eye(1930.2, 1.6, 1716, 1938, 1.4, 1722, 46), 3.4));
-    // 3: מנשה על הספסל
-    T(8.6, () => {
-      const b = SPOTS.bench;
-      cut(eye(b.x + fx(b.h) * 2.5 + 0.5, 1.45, b.z + fz(b.h) * 2.5 + 0.3, b.x + 0.1, 1.0, b.z, 40));
+    T(4.6, () => move(eye(1931.4, 1.5, 1707.5, 1937.5, 1.25, 1712.5, 44), eye(1931.4, 1.5, 1709.5, 1937.5, 1.25, 1714, 44), 2.7));
+    // 3: מנשה על הספסל — קודם מעבר לכובעים, ואז הפנים שלו
+    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); const c = bs(0.75, -2.3, 1.55); cut({ ...c, lx: 1910, ly: SQ.y + 17, lz: 1716, fov: 56 }); });
+    T(10, () => {
+      const c = bs(0.7, 2.4, 1.35);
+      cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
       k.dialogue(lines(s, 'm29.15'), { cam: false, lock: false, holdCam: true });
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
-    // 4: המפרץ — הגשר, הים, והמגדלור החשוך (מנשה ממשיך לדבר מעל התמונה)
-    T(11.4, () => { show.stop(); show = f.fw.show(12.5, { sites: BAY, y: [95, 165], size: 1.5, rate: 1.25, finale: 4.5 }); });
-    T(12.2, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 56 }, { x: 880, y: 24, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 54 }, 11));
+    // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
+    T(11.6, () => start(7, { sites: BAY, y: [95, 175], size: 2.5, rate: 1.5, finale: 0 }));
+    T(13, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 52 }, { x: 885, y: 22, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 50 }, 5.8));
+    T(17.4, () => start(7, { sites: OFFSHORE, y: [90, 175], size: 2.3, rate: 1.6, finale: 3 }));
+    T(18.8, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
     // 5: חזרה לכיכר — הסיום
-    T(22.8, () => { show.stop(); show = f.fw.show(8.5, { sites: NEARBY, y: [SQ.y + 74, SQ.y + 122], size: 1.1, rate: 1.5, finale: 5 }); f.cheer(1, 9); k.sound('cheer'); move(eye(1996, 15, 1737, 1915, 26, 1715, 60), eye(1988, 19, 1733, 1915, 26, 1715, 60), 8.8); });
-    T(32.2, () => finish(f));
+    T(23.4, () => start(9, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.7, finale: 6 }));
+    T(24.6, () => { f.cheer(1, 9); k.sound('cheer'); move(eye(1999, 9, 1736, 1900, 45, 1708, 62), eye(1991, 13, 1732, 1900, 45, 1708, 62), 8.8); });
+    T(34, () => finish(f));
   }
   function finish(f) {
     if (over()) return;

@@ -104,7 +104,7 @@ function make(E) {
     const LG = [{ x: SQ.x + 2, y: Y + 6.2, z: SQ.z - 5, k: 2.2 }, { x: SQ.x + 2, y: Y + 6.2, z: SQ.z + 5, k: 2.2 }];
     for (const x of [1938, 1955, 1972, 1989]) for (const z of [1693, 1747]) LG.push({ x, y: Y + 6, z, k: 1.3 });
     const B = baker(LG), L = baker([]);
-    const ST = '#4a5260', NAVY = '#1b2b5c', GOLD = '#d9a93c', WOOD = '#a97a48';
+    const ST = '#4a5260', NAVY = '#1b2b5c', GOLD = '#d9a93c', WOOD = '#7d6248';
     const bx = (r, fw, y, w, h, l, c, o) => { const p = SQ.p(r, fw, y); B.box(p.x, p.y, p.z, l, h, w, c, o); }; // w לאורך r, l לאורך f
     // רצפת הבמה, חצאית, פס זהב, מדרגות בשני הצדדים
     bx(0, 0, SQ.H - 0.06, SQ.W, 0.12, SQ.D, WOOD);
@@ -113,7 +113,7 @@ function make(E) {
     bx(0, SQ.D / 2 + 0.05, SQ.H - 0.08, SQ.W, 0.1, 0.05, GOLD);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) bx(s * (SQ.W / 2 + 0.2 + i * 0.34), 2.6, (SQ.H - 0.22 * (i + 1)) / 2 + 0.05, 0.34, SQ.H - 0.22 * (i + 1) + 0.05, 1.7, '#6d747f');
     // שלוש מדרגות של המקהלה
-    for (let i = 0; i < 3; i++) bx(0, -3.65 + i * 0.95, SQ.H + 0.45 * (3 - i) * 0.5, 8.6, 0.45 * (3 - i), 0.95, i % 2 ? '#7b2430' : '#8d2c39');
+    for (let i = 0; i < 3; i++) bx(0, -3.65 + i * 0.95, SQ.H + 0.45 * (3 - i) * 0.5, 8.6, 0.45 * (3 - i), 0.95, i % 2 ? '#5e1f2a' : '#6b2631');
     // המסגרת: ארבעה עמודי מסבך וקורות
     const TOP = 6.3;
     for (const r of [-7.7, 7.7]) for (const fw of [-4.2, 4.2]) {
@@ -132,12 +132,12 @@ function make(E) {
     // המיקרופון
     for (const m of ['mic', 'host']) { const s = SPOTS[m]; B.cyl(s.x + 0.42, s.y + 0.72, s.z, 0.016, 1.44, '#20242a'); B.cyl(s.x + 0.42, s.y + 0.02, s.z, 0.16, 0.03, '#20242a'); B.ball(s.x + 0.38, s.y + 1.46, s.z, 0.055, '#5d646d'); }
     // עמדת המנצח
-    { const s = SPOTS.conduct; B.box(s.x, s.y + 0.08, s.z, 1.1, 0.16, 1.1, '#5b2028'); B.cyl(s.x - 0.75, s.y + 0.55, s.z, 0.02, 1.1, '#20242a'); B.box(s.x - 0.75, s.y + 1.12, s.z, 0.05, 0.36, 0.55, '#efe8d4', { rz: 0.9 }); }
+    { const s = SPOTS.conduct; B.box(s.x, s.y + 0.08, s.z, 1.1, 0.16, 1.1, '#43202a'); B.cyl(s.x - 0.75, s.y + 0.55, s.z, 0.02, 1.1, '#20242a'); B.box(s.x - 0.75, s.y + 1.12, s.z, 0.05, 0.36, 0.55, '#efe8d4', { rz: 0.9 }); }
     yield;
     // הספסל של מנשה, בקצה הכיכר
     { const s = SPOTS.bench, c = Math.cos(s.h), n = Math.sin(s.h), at = (r, q, y) => [s.x + c * r + n * q, Y + y, s.z + n * r - c * q]; const ry = -s.h;
-      for (const q of [-0.14, 0, 0.14]) { const a = at(0, q, 0.44); B.box(a[0], a[1], a[2], 1.8, 0.05, 0.12, '#8b5a30', { ry }); }
-      for (const y of [0.66, 0.84]) { const a = at(0, -0.3, y); B.box(a[0], a[1], a[2], 1.8, 0.13, 0.04, '#8b5a30', { ry }); }
+      for (const q of [-0.14, 0, 0.14]) { const a = at(0, q, 0.44); B.box(a[0], a[1], a[2], 1.8, 0.05, 0.12, '#5f432b', { ry }); }
+      for (const y of [0.66, 0.84]) { const a = at(0, -0.3, y); B.box(a[0], a[1], a[2], 1.8, 0.13, 0.04, '#5f432b', { ry }); }
       for (const r of [-0.78, 0.78]) { const a = at(r, -0.06, 0.22); B.box(a[0], a[1], a[2], 0.06, 0.44, 0.44, '#2d3238', { ry }); const b = at(r, -0.3, 0.66); B.box(b[0], b[1], b[2], 0.05, 0.5, 0.05, '#2d3238', { ry }); } }
     // הדוכנים: צפון ודרום של הכיכר
     const signs = [];
@@ -192,14 +192,14 @@ function make(E) {
     root.add(L.mesh(litM, 'fest-lights'));
     yield;
     // כתמי אור חמים על הריצוף (רק בערב)
-    { const pos = [], col = []; const disc = (x, z, rr, c) => { for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, b = ((i + 1) / 20) * TAU; pos.push(x, Y + 0.045, z, x + Math.cos(b) * rr, Y + 0.045, z + Math.sin(b) * rr, x + Math.cos(a) * rr, Y + 0.045, z + Math.sin(a) * rr); col.push(...c, 0, 0, 0, 0, 0, 0); } };
-      const W = [0.34, 0.21, 0.1];
-      disc(1938, 1719, 13, [0.42, 0.28, 0.15]);
+    { const pos = [], col = []; const disc = (x, z, rr, c) => { for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, b = ((i + 1) / 20) * TAU; pos.push(x, Y + 0.15, z, x + Math.cos(b) * rr, Y + 0.15, z + Math.sin(b) * rr, x + Math.cos(a) * rr, Y + 0.15, z + Math.sin(a) * rr); col.push(...c, 0, 0, 0, 0, 0, 0); } };
+      const W = [0.36, 0.23, 0.115], W2 = [0.24, 0.16, 0.085];
+      disc(1938, 1719, 14, [0.5, 0.35, 0.19]); disc(1935, 1708, 9, W2); disc(1935, 1730, 9, W2);
       for (const x of [1943, 1960, 1976, 1991]) for (const z of [1697, 1743]) disc(x, z, 13, W);
       disc(1978, 1720, 12, W); disc(1945, 1707, 11, W); disc(1945, 1731, 11, W);
       for (const [x, z] of stalls) disc(x, z + (z < SQ.cz ? 2.4 : -2.4), 4.2, [0.4, 0.24, 0.1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      poolM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
+      poolM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });
       f.pools = new THREE.Mesh(g, poolM); f.pools.name = 'fest-pools'; f.pools.renderOrder = 2; root.add(f.pools); }
     // השלטים
     { const sh = signSheet(), G = []; const add = (i, x, y, z, w, h, ry) => { const g = new THREE.PlaneGeometry(w, h), u = sh.uv(i), U = g.attributes.uv; for (let k = 0; k < 4; k++) U.setXY(k, U.getX(k) ? u[2] : u[0], U.getY(k) ? u[3] : u[1]); g.applyMatrix4(M4(x, y, z, 0, ry, 0)); G.push(g); };
@@ -294,7 +294,7 @@ function make(E) {
       if (signM) signM.color.setScalar(1 - dark * 0.12);
       if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark); }
       const fl = f.fw ? f.fw.flash : 0;
-      if (f.crowd) { f.crowd.glow(dark * 0.5 + fl * 0.4); f.crowd.frame(); }
+      if (f.crowd) { f.crowd.glow(dark * 0.66 + fl * 0.5); f.crowd.frame(); }
     },
     dispose() { f.peopleDown(); f.job = null; for (const o of root.children) o.geometry.dispose(); for (const m of [solidM, litM, poolM, signM]) if (m) m.dispose(); for (const x of own) x.dispose(); if (R && R.remove) R.remove(root); root.removeFromParent(); },
   });

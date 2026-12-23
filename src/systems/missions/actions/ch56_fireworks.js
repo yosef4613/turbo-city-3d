@@ -97,11 +97,11 @@ export function createFireworks(kOrE, o = {}) {
         const u = (age - j * 0.045) / s.rise;
         if (u <= 0) break;
         const w = 1 - (1 - u) * (1 - u), f = (1 - j / 9) * 0.9;
-        put(s.x + s.lean * w + Math.sin(j * 2.1 + age * 30) * 0.12 * j, s.y0 + (s.y - s.y0) * w - j * 0.25, s.z, 1.4 * f, 0.95 * f, 0.5 * f, j ? 1.5 : 2.6);
+        put(s.x + s.lean * w + Math.sin(j * 2.1 + age * 30) * 0.12 * j, s.y0 + (s.y - s.y0) * w - j * 0.25, s.z, 1.4 * f, 0.95 * f, 0.5 * f, j ? 2.2 : 3.8);
       }
       return;
     }
-    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = 1.5 * base * base + white * 1.6;
+    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = 2 * base * base + white * 1.6;
     const c1 = s.c1, c2 = s.c2, r1 = c1[0], g1 = c1[1], b1 = c1[2];
     // הבזק, וזוהר העשן שנשאר אחריו
     if (a < 0.45) { const f = 1 - a / 0.45; put(s.x + s.lean, s.y, s.z, (0.5 + r1 * 0.5) * f, (0.5 + g1 * 0.5) * f, (0.5 + b1 * 0.5) * f, 46 * s.s * (0.7 + a)); }
@@ -116,19 +116,19 @@ export function createFireworks(kOrE, o = {}) {
         at(s, i, aj);
         if (cur.y < s.y0 + 0.5) continue;
         const q = f * (j ? 0.55 * (1 - j / (K.trail + 1)) : 1), wq = j ? 0 : white * 0.8;
-        put(cur.x, cur.y, cur.z, C[0] * q + wq, C[1] * q + wq, C[2] * q + wq, (j ? 1.7 : 2.5) * K.s * Math.sqrt(s.s));
+        put(cur.x, cur.y, cur.z, C[0] * q + wq, C[1] * q + wq, C[2] * q + wq, (j ? 2.5 : 3.8) * K.s * Math.sqrt(s.s));
       }
     }
     // השתקפות: שביל אור על המים בין המצלמה לזיקוק
     if (s.water && cam.y > 0.5) {
-      const dx = s.x - cam.x, dz = s.z - cam.z, D = Math.hypot(dx, dz) || 1, k0 = cam.y / (cam.y + s.y), f = 0.34 * base * Math.min(1, a * 6);
+      const dx = s.x - cam.x, dz = s.z - cam.z, D = Math.hypot(dx, dz) || 1, k0 = cam.y / (cam.y + s.y), f = 0.5 * base * Math.min(1, a * 6);
       for (let j = 0; j < 22; j++) {
         const v = k0 * (0.45 + (j / 21) * 1.9);
         if (v > 0.97) break;
         const wob = Math.sin(j * 12.9 + t * (2 + (j % 3))) * (0.6 + v * D * 0.022), x = cam.x + dx * v - (dz / D) * wob, z = cam.z + dz * v + (dx / D) * wob;
         if (E.isWater && !E.isWater(x, z)) continue;
         const e = f * Math.max(0, 1 - Math.abs(j - 9) / 14) * (0.55 + 0.45 * Math.sin(t * 5 + j * 4.1));
-        put(x, 0.9, z, r1 * e, g1 * e, b1 * e, 1.5 + v * D * 0.03);
+        put(x, 0.9, z, r1 * e, g1 * e, b1 * e, 2 + v * D * 0.036);
       }
     }
   }
