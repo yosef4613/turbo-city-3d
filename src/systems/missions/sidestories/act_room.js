@@ -9,6 +9,8 @@
 //              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
 //              wear?: { char, id } (חפץ על הראש),
 //              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
+//              away?: (בשלב) [id] — אנשי המבנה שמפנים את הבמה; mutual?: [א, ב] — שתי דמויות שמדברות זו עם זו ולא עם יוסף; linger?: שניות של מבט בלי מילים, back?: { char, lines } — עומד עם הגב כל השורות האלה,
+//              ובשורה: shot — צילום לשורה אחת, stand: { char, at } — הדמות מסתובבת / עוברת כשהשורה מתחילה,
 //              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
 //   auto: true — קורה לבד, בלי F (מישהו פונה ליוסף כשנכנסים) · group: 'a' — פעולות סמוכות עם אותו שם נעשות בכל סדר ·
 //   pick: 'who=boy' — פעולות סמוכות עם pick הן חלופות: עושים אחת, והיא קובעת את הדגל (החלטה שעושים בידיים).
@@ -37,11 +39,13 @@ function release(c, P) { if (!P) return; if (P.side) { P.side = false; P.hold = 
 function sync(E, s, R, vis = {}) { // vis — מה שהוצג / הוסתר בפעולות של השלב (נשמר, כדי שטעינה באמצע תחזיר את החדר כמו שהיה)
   if (LIVE.R !== R) { LIVE.R = R; LIVE.people.clear(); LIVE.props.clear(); LIVE.spot.clear(); }
   const want = new Set();
+  for (const id of s.away || []) { if (R.people.get(id)) R.people.hide(id, true); else LIVE.late = true; }
   for (const q of s.people || []) {
     if (!condOk(q.if)) continue;
     want.add(q.char);
     const spot = JSON.stringify(q.at || 0) + (q.room || ''), had = LIVE.people.get(q.char);
     if (LIVE.people.has(q.char) && LIVE.spot.get(q.char) === spot && !(q.use && !LIVE.people.get(q.char))) continue;
+    if (had && !q.use && !had.side && (had.si ?? 0) === storeyOf(R, q)) { LIVE.spot.set(q.char, spot); if (q.sit) had.sit({ ...P3(q.at), sit: true }); else had.stand(P3(q.at)); continue; } // אותה דמות, מקום אחר באותה קומה
     if (had) release(q.char, had);
     LIVE.people.set(q.char, null); LIVE.spot.set(q.char, spot);
     const at = q.sit ? { ...P3(q.at), sit: true } : q.at;
@@ -102,6 +106,7 @@ function run(M, s, st, E, i) {
     hold(E, R);
     if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: null });
     if (a.at && a.face !== false) turn(R, a.face || a.at);
+    if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); // רואים את הידיים עובדות
     R.work(a.sec, a.doing || a.text + '…', () => { handBack(E); after(); }, { sfx: a.sfx });
   } else { if (R && a.face) turn(R, a.face); if (a.sfx) E.play(a.sfx); after(); }
 }
@@ -141,7 +146,11 @@ const flag = (M, E, k, v) => E.setFlag(k.startsWith('ss_') ? k : M.id + '.' + k,
 // השורות: יוסף עומד, המצלמה מעל הכתף של מי שמקשיב, מי שמדבר זז
 function speak(M, s, st, E, a, lines, then) {
   const L = (lines || []).filter((l) => condOk(l.if));
-  if (!L.length) { if (st.R) { letGo(E, st.R); handBack(E); } then(); return; }
+  if (!L.length) {
+    const out = () => { st.linger = false; if (st.gone) return; if (st.R) { letGo(E, st.R); handBack(E); } then(); };
+    if (a && a.linger && st.R) { hold(E, st.R); if (a.shot) cut(E, st.R, a.shot.from, a.shot.look, a.shot.fov || 46); st.linger = true; st.R.after(a.linger, out); } else out();
+    return;
+  }
   const R = st.R;
   if (R) { hold(E, R); st.talk = { a, who: null }; handBack(E); if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); }
   st.speaking = true; if (st.talk) st.talk.lines = L;
@@ -153,10 +162,10 @@ function talkTick(E, st) {
   if (!T || !R) return;
   const c = E.speaking(), who = c ? c.char : null;
   // צילום לשורה אחת: { …שורה, shot: { from, look, fov } } — ואחריה המצלמה חוזרת לדובר
-  if (c && c.id !== T.id) { T.id = c.id; const l = (T.lines || []).find((x) => x.id === c.id); if (l && l.shot) { cut(E, R, l.shot.from, l.shot.look, l.shot.fov || 46); T.one = true; } else if (T.one) { T.one = false; T.who = null; if (T.a.shot) cut(E, R, T.a.shot.from, T.a.shot.look, T.a.shot.fov || 46); } }
+  if (c && c.id !== T.id) { T.id = c.id; const l = (T.lines || []).find((x) => x.id === c.id); if (l && l.stand) { const P = LIVE.people.get(l.stand.char); if (P && P.stand) P.stand(P3(l.stand.at)); } if (l && l.shot) { cut(E, R, l.shot.from, l.shot.look, l.shot.fov || 46); T.one = true; } else if (T.one) { T.one = false; T.who = null; if (T.a.shot) cut(E, R, T.a.shot.from, T.a.shot.look, T.a.shot.fov || 46); } }
   if (who === T.who || !who || (LIVE.people.has(who) && !LIVE.people.get(who))) return; // עוד נבנה
   T.who = who;
-  for (const [ch, P] of LIVE.people) if (P && P.talk) { P.talk(ch === who); P.look({ x: R.st.x, z: R.st.z }); }
+  for (const [ch, P] of LIVE.people) if (P && P.talk) { const back = T.a.back && T.a.back.char === ch && T.a.back.lines.includes(c.id); if (back) { P.talk(false); P.faceT = null; P.look({ x: P.x + Math.sin(P.yaw), z: P.z - Math.cos(P.yaw) }); continue; } P.talk(ch === who); const o = T.a.mutual && T.a.mutual.includes(ch) ? LIVE.people.get(T.a.mutual.find((x) => x !== ch)) : null; if (o && Number.isFinite(o.x)) { P.faceT = { x: o.x, z: o.z }; P.look(P.faceT); } else P.look({ x: R.st.x, z: R.st.z }); }
   if (T.a.shot || T.one) return;
   // מי מולנו: הדובר, ואם יוסף מדבר — מי שדיבר לפניו או הקרוב
   let P = LIVE.people.get(who);
@@ -164,7 +173,7 @@ function talkTick(E, st) {
   if (!P || !Number.isFinite(P.x)) return;
   const dx = P.x - R.st.x, dz = P.z - R.st.z, d = Math.hypot(dx, dz);
   if (d < 0.5 || d > 6) return;
-  const ux = dx / d, uz = dz / d, sx = -uz, sz = ux, h = P.d && P.d.at && P.d.at.sit ? 1.15 : 1.52;
+  const ux = dx / d, uz = dz / d, sx = -uz, sz = ux, tall = (P.b && P.b.height) || 1.75, h = P.state === 'sit' || (P.d && P.d.at && P.d.at.sit) ? 1.15 : Math.min(1.56, tall * 0.88); // ילד — המצלמה בגובה הפנים שלו
   turn(R, [P.x, P.z]);
   if (who === 'yosef') cut(E, R, [P.x - ux * 0.1 + sx * 0.75, 1.62, P.z - uz * 0.1 + sz * 0.75], [R.st.x, 1.5, R.st.z], 42);
   else cut(E, R, [R.st.x - ux * 0.35 + sx * 0.62, 1.68, R.st.z - uz * 0.35 + sz * 0.62], [P.x, h, P.z], 42);
@@ -188,7 +197,7 @@ function answer(M, s, st, E, id) {
   return true;
 }
 function finish(M, s, st, E, i) {
-  st.done.add(i);
+  st.done.add(i); st.phase = 'act' + st.done.size; // guard.js מצלם נקודת ביניים כשה-phase משתנה (G פעמיים, כישלון)
   const a = s.acts[i];
   if (a.pick) for (const k of st.win) st.done.add(k);
   st.busy = null;
@@ -254,17 +263,17 @@ export const HANDLERS = {
     },
     target(M, s, st, E) { if (st.R) return null; const d = doorPt(E, s); if (!d) return null; return st.trip ? K.tripTarget(E, st, d, place(s)) : { x: d.x, z: d.z, radius: 1.5, label: 'הכניסה — ' + place(s) }; },
     save: (st) => ({ done: [...st.done], over: !!st.over, vis: st.vis || {} }),
-    restore(M, s, st, E, d) { st.done = new Set((d && d.done) || []); st.over = !!(d && d.over); st.vis = (d && d.vis) || {}; },
+    restore(M, s, st, E, d) { st.done = new Set((d && d.done) || []); st.over = !!(d && d.over); st.vis = (d && d.vis) || {}; if (st.done.size) st.phase = 'act' + st.done.size; },
     repair: () => true,
     exit(M, s, st, E) {
       st.gone = true;
       if (st.ask) { const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
-      if (st.R) { clearActs(st); hush(); letGo(E, st.R); }
+      if (st.R) { clearActs(st); hush(); letGo(E, st.R); for (const id of s.away || []) if (st.R.people.get(id)) st.R.people.hide(id, false); }
       const n = M.def.steps.slice(M.index + 1).find((x) => condOk(x.if));
       if (!(n && n.type === 'room' && n.room === s.room)) for (const [c, P] of LIVE.people) if (P && P.side) release(c, P);
     },
     // לבדיקות (tests/missions/side_play.mjs): מה הצעד הבא של שחקן בפנים
-    botState: (s, st) => ({ in: !!st.R, over: !!st.over, busy: st.busy != null, ask: !!st.ask, speaking: !!st.speaking, room: s.room, door: s.door || null, ids: (st.ids || []).slice(), picks: st.win.map((i) => s.acts[i].pick || null), at: st.win.length ? s.acts[st.win[0]].at || null : null, inRoom: st.win.length ? s.acts[st.win[0]].room || null : null }),
+    botState: (s, st) => ({ in: !!st.R, over: !!st.over, busy: st.busy != null, ask: !!st.ask, speaking: !!st.speaking, line: st.talk ? st.talk.id || null : null, linger: !!st.linger, n: st.done.size, room: s.room, door: s.door || null, ids: (st.ids || []).slice(), picks: st.win.map((i) => s.acts[i].pick || null), at: st.win.length ? s.acts[st.win[0]].at || null : null, inRoom: st.win.length ? s.acts[st.win[0]].room || null : null }),
   },
 };
 void KEY;

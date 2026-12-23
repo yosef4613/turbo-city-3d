@@ -1,98 +1,108 @@
-#!/usr/bin/env node
-// שחקן אנושי לסיפורי הצד (מקשים אמיתיים, בלי טלפורט אחרי ההתחלה): נוהג, הולך, נכנס למבנים, מחזיק F ומחליט.
-//   node tests/missions/human/side.mjs --id=book --path=truth [--dist=] [--shots=dir] [--from=שלב] [--mark] [--quiet]
-// --from: מתחילים משלב באמצע (לתיקונים). --mark: בסוף ניגשים אל הסימנים בעולם ומצלמים. הסצנות מצולמות פעם בכ-4 שניות.
-import fs from 'node:fs';
-import path from 'node:path';
+// משחק של סיפור צד במקשים, כמו שחקן: הולך אל הדמות, נכנס בדלתות, מעלית ומדרגות, F, בחירה במקש מספר, ונהיגה אמיתית.
+//   node tests/missions/human/side.mjs <סיפור> <בחירות,מופרדות,בפסיק> <תיקיית פלט> [--dist=…] [--drive=0] [--do=saveroom,savechoice,gg,leave] [--marks=0]
+// log.txt: ציר זמן של מטרות, הנחיות ושורות; "!!" — משהו שדורש מבט (נתקע, לא התחיל לבד, הנחיה מתחרה). צילום לכל רגע. נכתב על ידי מבקר הסיפורים.
 import { openGame } from './human.mjs';
-import { ROOT } from '../world_node.mjs';
-const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').slice(k.length + 3) || d, has = (k) => process.argv.includes('--' + k);
-const id = 'ss_' + arg('id', 'book'), want = arg('path', '').split(',').filter(Boolean), t0 = Date.now();
-const dir = path.join(ROOT, 'data/story/side');
-const def = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).flatMap((f) => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return j.stories || [j]; }).find((s) => s.id === arg('id', 'book'));
-const hr = def.start.hours || [9, 18];
-const h = await openGame({ dist: arg('dist'), shots: arg('shots', null), quiet: has('quiet'), params: `&nosave&tod=${arg('tod', hr[0] + Math.min(1.5, (hr[1] - hr[0]) / 3))}` });
-const after = def.start.after || [];
-const q = await h.ev(([id, after]) => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'); if (M.active()) M.abort(); if (P.vehicle()) P.exit(true); M._doneForTest(after); window.__H.step(30); const s = M._sideSpot(id); if (s) { P.teleport(s.x + Math.sin(s.h) * 26, s.z - Math.cos(s.h) * 26, s.h + Math.PI); const W = T.api('world'), n = W.nearestRoad && W.nearestRoad(s.x, s.z, 120); if (n) T.api('vehicles').spawn('sedan', { x: n.x, z: n.z, heading: n.heading || 0 }, { driver: 'none', color: 0x4a78a8 }); } return s; }, [id, after]);
-console.log('ההתחלה:', JSON.stringify(q));
-await h.step(120); await h.shot('hook');
-if (arg('from')) await h.ev(([id, i]) => window.__TC3D.api('missions').start(id, { force: true, from: i }), [id, Math.max(0, def.steps.findIndex((s) => s.id === arg('from')))]);
-else { for (let k = 0; k < 6 && !(await h.status()).a; k++) { await h.walkTo(q, { near: 2.2, max: 1500 }); await h.step(40); } }
-let ci = 0, sn = 0;
-const act0 = h.act, wait0 = h.waitChange;
-// בזמן סצנה — צילום כל כמה שניות
-h.waitChange = async (n) => { for (let k = 0; k < 60; k++) { const s0 = await h.status(); await wait0(Math.min(n, 60 * 4)); const s1 = await h.status(); if (h.shotsDir && sn < 70 && k % 2 === 0) await h.shot(`${id}_z${String(sn++).padStart(2, '0')}`); if (!s1.a || !s0.a || s1.a.stepId !== s0.a.stepId || s1.a.intro !== s0.a.intro || s1.a.objective !== s0.a.objective || (n -= 240) <= 0) return; } };
-const room = () => h.ev(() => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); return R && R.building() ? { b: R.building(), p: R.pos(), acts: (R.R().api && R.actions()) || [] } : null; });
-h.act = async (s, a, same) => {
-  const tg = a.target, d = tg ? Math.hypot(tg.x - s.p.x, tg.z - s.p.z) : 0;
-  if (a.intro) return act0(s, a, same);
-  if (a.type === 'choice') { await h.step(60); await h.shot(id + '_choice'); const o = want[ci++]; await h.ev((o) => window.__TC3D.api('missions').trigger('choose', o), o); console.log('   » ' + o); await h.step(120); await h.ev(() => { const U = window.__TC3D.api('ui'); if (U.closeChoice) U.closeChoice(); }); return; }
-  if (a.need === 'foot' || a.need) return act0(s, a, same);
-  if (a.type === 'ss_room' || a.type === 'room') {
-    const r = await room();
-    if (!r) { // הולכים אל הדלת ועוברים את הסף
-      if (s.vid) { if (d > 40) { await h.driveTo(tg, { stopShort: 14 }); return; } await h.exitCar(); return; }
-      if (d > 200 && await h.nearestCar()) return;
-      const dr = await h.ev((b) => window.__TC3D.api('city').rooms().door(b), def.steps.find((x) => id + '.' + x.id === a.stepId).room);
-      const o = dr.out || [Math.sin(dr.heading), -Math.cos(dr.heading)];
-      await h.walkTo({ x: dr.x + o[0] * 3, z: dr.z + o[1] * 3 }, { near: 0.8, max: 2400 });
-      await h.ev(([x, z]) => window.__H.look(x, z), [dr.x - o[0] * 6, dr.z - o[1] * 6]); await h.hold('up', 120); await h.page.waitForTimeout(1500); await h.step(60); return;
-    }
-    if (/^צא החוצה/.test(a.objective || '')) { // יוצאים בהליכה
-      await h.ev(() => { const R = window.__TC3D.api('city').rooms(), e = (R.exits() || [])[0]; if (e) { const o = e.out || [0, 1]; R.walkTo(e.x - o[0] * 2.2, e.z - o[1] * 2.2, Math.atan2(o[0], -o[1]), e.si); } });
-      await h.step(20); await h.hold('up', 160); await h.page.waitForTimeout(900); await h.step(60); return;
-    }
-    if (want[ci] && await h.ev(() => { const q = window.__TC3D.api('missions')._room(); return !!(q && q.ask); })) { await h.shot(id + '_choice'); const o = want[ci]; if (await h.ev((o) => window.__TC3D.api('missions').trigger('choose', o), o)) { ci++; console.log('   » ' + o); } await h.step(120); return; }
-    await h.shot(id + '_room');
-    const S = def.steps.find((x) => id + '.' + x.id === a.stepId);
-    const spot = await h.ev((sid) => { const R = window.__TC3D.api('city').rooms(), L = (R.actions() || []).filter((x) => String(x.id).startsWith(sid + '.') || x.first); const w = L[0]; if (!w) return null; R.walkTo(w.x, w.z + 0.5, 0, w.si); return { id: w.id, text: typeof w.text === 'string' ? w.text : '' }; }, a.stepId);
-    await h.step(200); await h.tap('action'); await h.step(150); await h.shot(id + '_roomact'); await h.step(120);
-    if (!spot) await wait0(300); void S; return;
-  }
-  if (a.type === 'ss_bus' && s.vid && tg) { const r = await h.ev((o) => window.__H.tail(o), { gap: 26, max: 60 * 14 }); await h.pull(); if (same % 2 === 0) await h.shot(id + '_bus' + (sn++)); if (r.why === 'novehicle') await h.step(60); return; }
-  if (/עלה לאוטובוס/.test(a.objective || '')) { if (s.vid) { await h.exitCar(); return; } await h.walkTo(tg, { near: 5.5, max: 1200 }); await h.tap('action'); await h.step(260); return; }
-  if (a.type === 'ss_escort' && s.vid) { const gap = +(/(\d+) מ׳/.exec(a.objective || '') || [])[1] || 0; if (gap > 55 || d < 14) { await h.step(90); return; } await h.driveTo(tg, { speed: 11, stopShort: 5, max: 60 * 6 }); if (same % 3 === 0) await h.shot(id + '_esc' + (sn++)); return; }
-  if ((a.type === 'ss_paint' || a.type === 'ss_hold' || a.type === 'ss_page') && tg) {
-    if (/^החזק F/.test(a.objective || '')) { await h.shot(id + '_' + a.stepId.split('.')[1]); await h.hold('action', 200); await h.shot(id + '_' + a.stepId.split('.')[1] + '_mid'); await h.hold('action', 60 * 8); await h.shot(id + '_' + a.stepId.split('.')[1] + '_end'); await wait0(60 * 40); return; }
-    if (s.vid && d < 40) { await h.exitCar(); return; }
-    if (!s.vid && d < 60) { await h.walkTo(tg, { near: 1.2, max: 2400 }); await h.step(20); return; }
-  }
-  { const S = def.steps.find((x) => id + '.' + x.id === a.stepId); if (S && S.type === 'drive_to' && S.onFoot && tg && !a.intro) { if (s.vid) await h.exitCar(); else await h.walkTo(tg, { near: 1.2, max: 2400 }); await h.step(30); return; } }
-  if (a.type === 'ss_fly' && tg) { // טיסה במקשים: W/S, A/D, Shift עולה, רווח יורד
-    if (!s.vid) { if (d > 4) await h.walkTo(tg, { near: 2.6, max: 2400 }); await h.tap('action'); await h.step(90); return; }
-    const f = await h.ev(([x, z, sid]) => {
-      const T = window.__TC3D, A = T.api('vehicles').air, M = T.api('missions'), id = A.current(), KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', climb: 'ShiftLeft', sink: 'Space' }, held = new Set();
-      if (!id) return null; const send = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { code: KEY[k], bubbles: true }));
-      const set = (ks) => { for (const k of [...held]) if (!ks.includes(k)) { send('keyup', k); held.delete(k); } for (const k of ks) if (!held.has(k)) { send('keydown', k); held.add(k); } };
-      let q = A.state(id), D = 0;
-      for (let t = 0; t < 12; t += 0.25) {
-        const m = M.active(); if (!m || m.stepId !== sid) break;
-        D = Math.hypot(x - q.x, z - q.z); let a = Math.atan2(x - q.x, -(z - q.z)) - q.heading; a = Math.atan2(Math.sin(a), Math.cos(a));
-        const k = [], want = Math.min(130, Math.max(0, D - 3) * 0.7), over = D < 7;
-        if (!over && q.agl > 12) { if (a > 0.08) k.push('right'); else if (a < -0.08) k.push('left'); if (Math.abs(a) < 0.5 && q.kmh < want) k.push('up'); else if (q.kmh > want + 8) k.push('down'); }
-        const alt = D > 90 ? 55 : 28; if (over && q.kmh < 8) k.push('sink'); else if (q.agl < alt - 6) k.push('climb'); else if (q.agl > alt + 12) k.push('sink');
-        set(k); window.__H.step(15); q = A.state(id);
-      }
-      set([]); window.__H.step(2); return { d: Math.round(D), agl: Math.round(q.agl), kmh: Math.round(q.kmh), ground: q.ground, dmg: q.damage };
-    }, [tg.x, tg.z, a.stepId]);
-    await h.pull(); console.log('      טיסה → ' + JSON.stringify(f)); if (same % 2 === 0) await h.shot(id + '_fly' + (sn++)); return;
-  }
-  if (a.type === 'ss_train') { await wait0(60 * 10); await h.shot(id + '_train' + (sn++)); return; }
-  if (a.type === 'ss_people' && s.vid && tg && d < 14) { await h.step(90); if (same % 2 === 0) await h.shot(id + '_ppl' + (sn++)); return; }
-  return act0(s, a, same);
-};
-const s0 = await h.status();
-const r = s0.a ? await h.play(id, { running: true, maxFails: 2, patience: 45 }) : { ok: false, why: 'לא התחיל', fails: [], dead: [], secs: 0, lines: 0 };
-if (has('mark') && r.ok) {
-  await h.step(300);
-  for (const w of (await h.ev(() => window.__TC3D.api('missions')._sides())).world.filter((x) => x.story === id && x.want)) {
-    const p = await h.ev((k) => window.__TC3D.api('missions')._sideMark(k), w.key); if (!p) continue;
-    await h.ev(([x, z, H]) => { const P = window.__TC3D.api('player'); if (P.vehicle()) P.exit(true); P.teleport(x + Math.sin(H) * 6, z - Math.cos(H) * 6, H + Math.PI); }, [p.x, p.z, p.h || 0]);
-    await h.step(200); await h.shot('mark_' + w.key.replace(/\W/g, '_'));
-  }
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import { TOWER, towerW, towerFlights, towerFloorY } from '../../../src/shared/clocktower.js';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const [,, sid, ch, out, ...fl] = process.argv; const want = ch.split(',').filter(Boolean); let ci = 0;
+const opt = (k) => { const a = fl.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
+const drove = {}; // כל קטע דרך — פעם אחת בנהיגה; נתקע — קופצים ורושמים
+const EXTRA = (opt('do') || '').split(',').filter(Boolean); // saveroom, savechoice, gg, leave
+const id = 'ss_' + sid, def = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/side/${sid}.json`)));
+fs.mkdirSync(out, { recursive: true });
+const L = fs.createWriteStream(out + '/log.txt'); const log = (...a) => { const s = a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); L.write(s + '\n'); console.log(s); };
+const h = await openGame({ dist: opt('dist') || path.join(ROOT, 'dist'), quiet: true, params: '&nomenu&nosave&tod=' + (def.start.hours[0] + 1.5) });
+const { page, ev } = h; let n = 0;
+const shot = async (name) => { await page.setViewportSize({ width: 960, height: 540 }); await ev(async () => { window.__H.draw(true); for (let i = 0; i < 8; i++) { window.__TC3D.stepOnly(1); await new Promise((r) => setTimeout(r, 90)); } }); const f = `${out}/${String(n++).padStart(3, '0')}_${name.replace(/[^\w.-]/g, '_')}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 70, timeout: 120000 }); await ev(() => window.__H.draw(false)); await page.setViewportSize({ width: 192, height: 108 }); };
+await ev(() => { const G = window.G = window.__TC3D; window.M = G.api('missions'); window.P = G.api('player'); window.RM = G.api('city').rooms();
+  window.S = () => { const s = G.state(), a = M.active(), q = M._room(), sp = G.api('audio').speaking && G.api('audio').speaking(), p = P.position(); const c = document.querySelector('.choice.on'), sub = document.querySelector('.subtitle.on,.subs.on,.sub.on');
+    return { t: s.t, step: a && a.stepId, obj: s.ui.objective, prompt: s.ui.prompt, need: a && a.need, needVid: a && a.needVid, target: a && a.target, intro: !!(a && a.intro), scene: !!(a && a.scene), locked: !!(a && a.locked), type: a && a.type, id: a && a.id, q, p: { x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: p.y }, veh: P.vehicle() || null, pos: RM.pos(), st: RM.state(), b: RM.building(), choice: c && c.innerText, line: U0() ? window.__line : null }; };
+  window.U0 = () => { const l = window.__line; return !!l && G.state().t - l.t < l.text.length * 0.075 + 1.2; }; window.k0 = (d) => { const p = P.position(); return Math.hypot(p.x - d.sill[0], p.z - d.sill[1]); }; window.__line = null; const U = G.api('ui'), f = U.subtitle; window.__lines = []; U.subtitle = (who, text, ...r) => { if (text) { window.__line = { who: String(who), text: String(text), t: G.state().t }; window.__lines.push(window.__line); } else window.__line = null; return f.call(U, who, text, ...r); }; });
+const S = () => ev(() => window.S());
+const allLines = []; let lastObj = '', lastPrompt = '';
+const note = async (s) => { const o = typeof s.obj === 'object' ? JSON.stringify(s.obj) : s.obj, p = s.prompt ? (s.prompt.text || JSON.stringify(s.prompt)) : ''; if (o !== lastObj) { lastObj = o; log(`[${s.t.toFixed(0)}] יעד: ${o}  @${s.step}`); } if (p !== lastPrompt) { lastPrompt = p; if (p) log(`[${s.t.toFixed(0)}]    הנחיה: ${p}`); } };
+const step = async (k) => { await ev((k) => window.__TC3D.stepOnly(k), k); const ls = await ev(() => window.__lines.splice(0)); for (const l of ls) { allLines.push(l); log(`[${l.t.toFixed(0)}] ${l.who}: ${l.text}`); } const s = await S(); await note(s); if (ls.length && opt('shots') !== '0') await shot((s.step || 'x').split('.').pop() + '_line' + allLines.length); return s; };
+const done = () => ev((id) => M.isDone(id), id);
+// הליכה בפנים במקשים; עוצרים כשקורה משהו
+const rwalk = async (x, z, near = 0.35) => { let r; for (let k = 0; k < 60; k++) { r = await ev(async ([x, z, near]) => { const Pp = RM.path(x, z); if (!Pp) return { why: 'nopath', at: RM.pos() }; let n = 0; const q0 = JSON.stringify(M._room() && M._room().busy); for (const [px, pz] of Pp.slice(1)) { let last = 1e9, stuck = 0; for (;;) { const p = RM.pos(); if (!p) return { why: 'left' }; const d = Math.hypot(px - p.x, pz - p.z); if (d < 0.14) break; if (Math.hypot(x - p.x, z - p.z) < near) { G.input.clear(); return { why: 'there' }; } if (n > 90) { G.input.clear(); return { why: 'more' }; } if (stuck > 40) { G.input.clear(); return { why: 'stuck', at: p, to: [px, pz] }; } if (d > last - 0.003) stuck++; else stuck = 0; last = d; RM.face(Math.atan2(px - p.x, -(pz - p.z))); G.input.hold('up'); G.stepOnly(d > 0.5 ? 4 : 1); n += 4; if (JSON.stringify(M._room() && M._room().busy) !== q0) { G.input.clear(); return { why: 'busy' }; } } } G.input.clear(); return { why: 'there' }; }, [x, z, near]); const s = await step(1); if (r.why !== 'more') return r; } return r; };
+const press = async (k) => { await page.keyboard.press(k); return step(2); };
+const goStorey = async (to) => { // מעלית / מדרגות כמו שחקן
+  for (let k = 0; k < 5; k++) { const s = await S(); if (!s.pos || s.pos.storey === to) return true;
+    const lift = await ev((si) => RM.actions().filter((a) => a.storey === si && /מעלית/.test(String(a.text || '')) || a.storey === si && /^lift/.test(a.id)).map((a) => ({ id: a.id, x: a.x, z: a.z, text: String(a.text) })), s.pos.storey);
+    const li = lift.find((a) => /מעלית/.test(a.text));
+    if (li) { const r = await rwalk(li.x, li.z, 1); const s2 = await step(3); await shot('lift'); log('   מעלית: ', r, 'הנחיה', s2.prompt && s2.prompt.text); await press('KeyF'); const c = await step(10); log('   תפריט: ', c.choice); const lab = { hospital: ['כניסה|לובי', '1', 'גג'], palmhotel: ['לובי', '7'] }[s.b][to]; const btn = await ev((lab) => { const B = [...document.querySelectorAll('.choice.on button')], i = B.findIndex((b) => new RegExp(lab).test(b.innerText.replace(/^\d+/, ''))); return i; }, lab); if (btn >= 0) await press('Digit' + (btn + 1)); for (let i = 0; i < 12; i++) { await step(10); await page.waitForTimeout(40); } continue; }
+    // מדרגות: תחנת הכיבוי
+    const st = await ev(() => RM.R().plan.storeys.map((S) => S.stairs.map((q) => ({ r: q.r, dir: q.dir, room: q.room })))); log('   מדרגות', st); const q = st.flat()[0]; if (!q) return false; const [x0, z0, x1, z1] = q.r, up = to > s.pos.storey, zc = (z0 + z1) / 2, xc = (x0 + x1) / 2, E = { e: [[x0 - 0.6, zc], [x1 + 0.6, zc]], w: [[x1 + 0.6, zc], [x0 - 0.6, zc]], n: [[xc, z1 + 0.6], [xc, z0 - 0.6]], s: [[xc, z0 - 0.6], [xc, z1 + 0.6]] }[q.dir] /* [למטה, למעלה] */, [a, b] = up ? E : [E[1], E[0]]; log('   אל המדרגות', await rwalk(a[0], a[1])); const r = await ev(([b]) => { let n = 0; while (n++ < 300) { const p = RM.pos(); if (Math.hypot(b[0] - p.x, b[1] - p.z) < 0.3) break; RM.face(Math.atan2(b[0] - p.x, -(b[1] - p.z))); G.input.hold('up'); G.stepOnly(3); } G.input.clear(); return RM.pos(); }, [b]); log('   אחרי המדרגות', r); }
+  return false; };
+const walkOut = async () => { const r = await ev(() => { const s = RM.pos(), e = RM.exits().filter((q) => q.storey === (s ? s.storey : 0) || true)[0]; return e; }); if ((await S()).pos.storey !== r.storey) await goStorey(r.storey); log('   יוצאים ', await rwalk(r.x - r.out[0] * 1.2, r.z - r.out[1] * 1.2)); await ev((e) => { RM.face(Math.atan2(e.out[0], -e.out[1])); G.input.hold('up'); let n = 0; while (RM.inside() && n++ < 80) G.stepOnly(5); G.input.clear(); }, r); await step(20); await page.waitForTimeout(200); };
+const walkIn = async (b, d0) => { const s0 = await S(); if (s0.veh) { await press('KeyE'); for (let i = 0; i < 8; i++) await step(20); } const d = await ev(([b, d0]) => { const p = RM.places().find((q) => q.id === b); return p.doors.find((q) => q.id === d0) || p.doors.find((q) => !q.hidden); }, [b, d0]); const p = (await S()).p; const far = Math.hypot(p.x - d.x, p.z - d.z); if (far > 60) { log('   (טלפורט ליד הדלת, במקום נסיעה, ' + Math.round(far) + ' מ׳)'); await ev((d) => P.teleport(d.x + d.out[0] * 14, d.z + d.out[1] * 14, d.heading), d); await step(20); await shot('outside_' + b); }
+  await ev(() => window.__H.draw(false)); const w = await ev((d) => window.__H.walk(d.x + d.out[0] * 1, d.z + d.out[1] * 1, { near: 1, until: 'none', max: 3000 }), d); log('   הליכה לדלת ', w); await ev((d) => { P.teleport ? 0 : 0; }, d);
+  for (let k = 0; k < 3; k++) { await ev(async (d) => { window.__H.look(d.sill[0] - d.out[0], d.sill[1] - d.out[1], 60); if (k0(d) < 1.6) { G.input.hold('down'); G.stepOnly(50); G.input.clear(); window.__H.look(d.sill[0] - d.out[0], d.sill[1] - d.out[1], 60); } for (let i = 0; i < 60 && RM.state() === 'out'; i++) { const p = P.position(); const want = Math.atan2(d.sill[0] - d.out[0] - p.x, -(d.sill[1] - d.out[1] - p.z)); const dy = window.__H.wrap(want - window.__H.camYaw()); window.__H.mouse(Math.max(-220, Math.min(220, dy / 0.0028 * 0.4)), 0); G.input.hold('up'); G.stepOnly(4); } G.input.clear(); for (let i = 0; i < 900 && RM.state() === 'entering'; i++) await new Promise((r) => setTimeout(r, 20)); }, d); await step(5); if ((await S()).b) break; }
+  const s = await S(); if (!s.b) { log('!! לא נכנסתי ברגל — כניסה בכוח'); await ev(([b, d]) => RM.enter(b, { door: d, force: true }), [b, d.id]); await page.waitForTimeout(1500); await step(5); } else log('   נכנסתי ברגל ל-' + s.b); await shot('in_' + b); };
+// מגדל השעון: נכנסים בדלת ועולים (או יורדים) ברגל את כל הגרמים, בלי קפיצות
+const FL = towerFlights(), FY = towerFloorY(), W2 = (a, b, y) => { const q = towerW(a, b); return { x: q[0], z: q[1], y }; };
+const steer = async (pts, near = 0.3) => { for (const q of pts) { const r = await ev(async ([q, near]) => { let last = 1e9, st = 0, n = 0; for (; n < 1500; n += 3) { const p = P.position(), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < near) break; window.__H.look(q.x, q.z, 1); G.input.hold('up'); G.stepOnly(3); st = d > last - 0.004 ? st + 1 : 0; last = d; if (st === 25) { G.input.hold('left'); G.stepOnly(18); G.input.clear(); } if (st > 60) { G.input.clear(); return { why: 'stuck', d, p, q }; } if (n % 60 === 0) await new Promise((r) => setTimeout(r, 5)); } G.input.clear(); const pe = P.position(); return { why: n < 1500 ? 'there' : 'timeout', n, p: [pe.x, pe.y, pe.z], q }; }, [q, near]); await step(1); if (r.why !== 'there') { log('!! במגדל: ', r); return false; } } return true; };
+const LC = (q) => { const x = q.x - TOWER.x, z = q.z - TOWER.z; return [x * TOWER.ax + z * TOWER.az, -x * TOWER.az + z * TOWER.ax]; }; // מקום במגדל: [a, b]
+const climb = async (up) => { const t0 = (await S()).t; const a0 = LC((await S()).p)[0], way = [...(up && a0 < 8 ? [] : [W2(9, 0)]), W2(6.4, 0), W2(3.4, 0), W2(3.2, 3.0), ...FL.flatMap((f) => [W2(f.a0, f.b0), W2(f.a1, f.b1)]), W2(-2.85, -2.85), W2(-1.4, -2.85)]; if (!up) way.reverse(); const ok = await steer(way, 0.35); const z = await S(); log(`   ${up ? 'עלייה' : 'ירידה'} ברגל במגדל: ${ok ? 'הגיע' : 'לא הגיע'}, ${Math.round(z.t - t0)} שנ׳, גובה ${(z.p.y - FY).toFixed(1)}`); return ok; };
+const upWay = (p, g) => { const [a0, b0] = LC(p), [a1, b1] = LC(g), o = [], out0 = a0 > 3.7, out1 = a1 > 3.7; // סביב גלגלי השיניים, ודרך הפתח למרפסת
+  if (out0 !== out1) o.push(...(out1 ? [[2.75, b0 < 0 ? -2.75 : 2.75], [2.75, 0], [5.3, 0]] : [[5.3, 0], [2.75, 0]])); else if (!out1 && a0 < 1) o.push([2.75, -2.75]); if (!out1 && Math.abs((out0 ? 0 : b0) - b1) > 1.5) o.push([2.75, b1]); return [...o.map((q) => W2(q[0], q[1])), g]; };
+const clockStep = async (s) => { const sd = def.steps.find((x) => s.step.endsWith('.' + x.id)), k = Math.max(0, s.q.picks.findIndex((x) => x && x.endsWith('=' + want[ci]))), pk = s.q.picks[k];
+  let g = s.q.goto; if (pk) { const a = sd.acts.find((x) => x.pick === pk); g = Array.isArray(a.at) ? W2(a.at[0], a.at[1]) : { x: a.at.w[0], z: a.at.w[1] }; }
+  const high = s.p.y > FY + TOWER.mech - 1; if (sd.up && !high) { if (!(await climb(true))) return false; } else if (!sd.up && high) { if (!(await climb(false))) return false; }
+  s = await S(); if (!s.q || s.q.busy || !g) return true; const d = Math.hypot(s.p.x - g.x, s.p.z - g.z);
+  if (d > 0.5) { if (sd.up) await steer(upWay(s.p, g), 0.4); else log('   הליכה ', await ev((g) => window.__H.walk(g.x, g.z, { near: 0.7, max: 2500 }), g)); }
+  s = await step(4); await shot('clk_' + sd.id); if (!s.q || s.q.busy || s.q.speaking) return true; if (pk) { log('   החלטה: ' + pk); ci++; } await press('KeyF'); await step(6); return true; };
+// ----- מתחילים
+await ev(async (after) => { G.stepOnly(20); if (M.active()) M.abort(); if (P.vehicle()) P.exit(); M._doneForTest(after); G.stepOnly(60); }, def.start.after);
+const q = await ev((id) => M._sideSpot(id), id); log('נקודת ההתחלה', q);
+await ev((q) => { const C = G.api('city'); let d = 26; for (; d > 10; d -= 3) if (!(C.collidersNear(q.x + Math.sin(q.h) * d, q.z - Math.cos(q.h) * d, 2) || []).length) break; P.teleport(q.x + Math.sin(q.h) * d, q.z - Math.cos(q.h) * d, q.h + Math.PI); }, q); /* הרחוב צר מ-26 מ׳? מתחילים קרוב יותר, לא בתוך הבית שממול */ for (let i = 0; i < 10; i++) await step(20); await shot('far');
+const w = await ev((q) => window.__H.walk(q.x, q.z, { near: 14, until: 'none', max: 1500 }), q); log('הולך', w); await step(30); await step(60); await shot('shout');
+let w2 = await ev((q) => window.__H.walk(q.x + Math.sin(q.h), q.z - Math.cos(q.h), { near: 1.3, max: 1500 }), q); log('הולך', w2); await step(10);
+let s = await S(); if (!s.id) { log('!! לא התחיל לבד', s); await ev((id) => M.start(id, { force: true }), id); }
+if (opt('forceto')) { for (let i = 0; i < 90; i++) { const c = await S(); if (c.step && c.step.endsWith(opt('forceto'))) break; await ev(() => { M.trigger('skip'); M.trigger('force'); }); await step(12); } await ev((f) => { for (const [k, v] of Object.entries(f)) G.api('core').setFlag ? G.api('core').setFlag(k, v) : 0; }, {}); }
+const t0 = (await S()).t; let last = '', idle = 0, did = {}, pressN = 0, deadSince = null;
+const extra = async (k) => { if (!EXTRA.includes(k) || did[k]) return false; did[k] = 1; const a = await S(); log('=== בדיקה: ' + k, { step: a.step, q: a.q && { at: a.q.at, picks: a.q.picks }, pos: a.pos, choice: a.choice });
+  if (k === 'saveroom' || k === 'savechoice') { await ev(() => { const c = G.api('core'); window.__sv = c.exportSave ? c.exportSave() : null; if (!window.__sv) c.save('manual'); }); await step(5); await ev(() => { const c = G.api('core'); if (window.__sv) c.importSave(window.__sv); else c.load('manual'); }); await page.waitForTimeout(500); for (let i = 0; i < 6; i++) await step(20); const b = await S(); await shot('after_load'); log('   אחרי טעינה', { id: b.id, step: b.step, st: b.st, obj: b.obj, choice: b.choice, p: b.p, prompt: b.prompt }); }
+  if (k === 'gg') { await press('KeyG'); const m = await step(10); log('   G אחד', m.obj, m.prompt); await shot('g1'); await press('KeyG'); for (let i = 0; i < 4; i++) await step(20); const b = await S(); await shot('g2'); log('   G שני', { id: b.id, st: b.st, obj: b.obj, prompt: b.prompt }); if (b.st === 'in') await walkOut(); for (let i = 0; i < 6; i++) await step(30); const c = await S(); log('   אחרי', { id: c.id, obj: c.obj, prompt: c.prompt, p: c.p }); await shot('g_out'); await press('KeyG'); for (let i = 0; i < 4; i++) await step(20); let d = await S(); log('   G להמשך', { id: d.id, step: d.step, obj: d.obj }); if (!d.id) { log('!! G לא המשיך; מתחיל ממפה (force)'); await ev((id) => M.start(id, { force: true }), id); await step(20); d = await S(); log('   המשך', { id: d.id, step: d.step, obj: d.obj }); } }
+  if (k === 'leave') { await walkOut(); for (let i = 0; i < 4; i++) await step(20); const b = await S(); await shot('left'); log('   בחוץ', { id: b.id, step: b.step, obj: b.obj, target: b.target }); }
+  return true; };
+const T0 = Date.now(); const actN = {};
+for (let it = 0; it < 4000 && Date.now() - T0 < 50 * 60e3; it++) {
+  s = await S(); if (!s.id) { if (await done()) { log(`== הושלם. זמן משחק בלי נסיעות: ${((s.t - t0) / 60).toFixed(1)} דק׳`); break; } if (++idle > 30) { log('!! אין משימה פעילה'); break; } await step(20); continue; }
+  const k = s.step + '|' + JSON.stringify(s.obj) + '|' + (s.line ? s.line.text : ''); if (k === last) { if (++idle === 60) { log('!! עומד במקום', s); await shot('stuck'); } if (idle > 140) { log('!! נתקע סופית — force', s); await shot('stuck2'); await ev(() => M.trigger('force')); idle = 0; } } else { last = k; idle = 0; }
+  if (s.choice && !(s.q && s.q.busy && !s.q.ask) ) { if (await extra('savechoice')) continue; await shot('choice'); log('   בחירה: ' + s.choice.replace(/\n/g, ' / ')); const i = await ev(([w]) => { return -1; }, [want[ci]]); const steps = def.steps.flatMap((x) => [x, ...(x.acts || []).map((a) => a.choice).filter(Boolean)]).filter((x) => x.options); const o = steps.find((x) => s.choice.includes(x.q)); const idx = o ? o.options.findIndex((x) => x.id === want[ci]) : 0; await press('Digit' + (Math.max(0, idx) + 1)); ci++; await step(10); continue; }
+  if (s.locked && s.type === 'ss_barn' && !s.line) { await press('KeyF'); await step(12); continue; } // ניפוח וניגוב: לוחצים F שוב ושוב
+  if (s.line || s.intro || s.scene || s.locked || (s.q && (s.q.speaking || s.q.busy))) { await step(15); continue; }
+  if (s.q) {
+    if (s.st === 'entering') { await page.waitForTimeout(100); continue; }
+    if (!s.q.in) { if (s.st === 'in') { await step(10); continue; } await walkIn(s.q.room, s.q.door); continue; }
+    if (s.q.over) { const e = await ev(() => RM.exits()[0]); if ((await S()).pos.storey !== e.storey) await goStorey(e.storey); await rwalk(e.x - e.out[0] * 1.2, e.z - e.out[1] * 1.2);
+ await ev(async (e) => { RM.face(Math.atan2(e.out[0], -e.out[1])); G.input.hold('up'); for (let n = 0; n < 200 && RM.inside(); n++) { G.stepOnly(3); if (n % 10 === 0) await new Promise((r) => setTimeout(r, 20)); } G.input.clear(); }, e); for (let i = 0; i < 4; i++) await step(6); continue; }
+    if (s.type === 'clock') { if (idle > 25 || !(await clockStep(s))) await step(15); else await step(10); continue; }
+    if (!s.q.ids.length) { await step(15); continue; }
+    const NA = Object.keys(actN).length, LS = +(opt('saveat') || 0), LG = +(opt('ggat') || 99); if ((NA >= LS && await extra('saveroom')) || ((NA >= LG || (LG === 99 && s.q.picks[0])) && await extra('gg')) || (it > 12 && Object.keys(actN).length >= 2 && await extra('leave'))) continue;
+    let i = Math.max(0, s.q.picks.findIndex((x) => x && x.endsWith('=' + want[ci]))); const a = await ev((id) => { const a = RM.actions().find((x) => x.id === id); return a && { id: a.id, x: a.x, z: a.z, st: a.storey, text: String(a.text) }; }, s.q.ids[i]); if (!a) { await step(10); continue; }
+    if (s.pos.storey !== a.st) { log('   קומה ' + s.pos.storey + ' → ' + a.st); if (!(await goStorey(a.st))) log('!! לא הצלחתי להחליף קומה'); continue; }
+    actN[a.id] = (actN[a.id] || 0) + 1; const r = await rwalk(a.x, a.z); let z = await step(4); if (r.why === 'busy') continue; const txt = z.prompt && (z.prompt.text || z.prompt);
+    const near = await ev(() => { const p = RM.pos(); return RM.actions().filter((x) => x.storey === p.storey && Math.hypot(x.x - p.x, x.z - p.z) < (x.r || 1.5)).map((x) => x.id + ':' + String(x.text).slice(0, 40)); }); if (txt !== a.text) log(`!! הגעתי אל "${a.text}" (${r.why}) וההנחיה היא "${txt}"`, near, r); else log('   ליד: ', near.join(' | ')); if (actN[a.id] === 1) await shot('at_' + a.id.split('.').pop());
+    if (s.q.picks[i]) { log('   החלטה: ' + s.q.picks[i]); ci++; } if (actN[a.id] > 3) { log('!! F לא עובד, מפעיל בקוד'); await ev((id) => RM.run(id), a.id); } else await press('KeyF'); await step(6); await shot('do_' + a.id.split('.').pop()); continue; }
+  if (s.st === 'in') { await walkOut(); continue; }
+  if (s.need === 'foot') { await press('KeyE'); for (let i = 0; i < 6; i++) await step(20); continue; }
+  if (s.need === 'vehicle' || s.need === 'role') { log('   צריך רכב', s.needVid); await ev((v) => { const V = G.api('vehicles'), c = v && V.get(v); if (c) { P.teleport(c.x + 1.6, c.z, c.heading); G.stepOnly(2); P.enter(v); } }, s.needVid); for (let i = 0; i < 8; i++) await step(20); if (!(await S()).veh) { await press('KeyE'); await step(60); } continue; }
+  if (s.target) { const d = Math.hypot(s.p.x - s.target.x, s.p.z - s.target.z); if (['drive_to', 'deliver', 'choice'].includes(s.type) && d > 25) { if (idle === 0) await shot('drive_' + s.step.split('.').pop()); if (!s.veh) { const v = await ev(() => { const V = G.api('vehicles'), p = P.position(); const own = P.lastVehicle && P.lastVehicle(); const L = V.list().filter((x) => (V.spec(x.type) || {}).kind !== 'boat').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); const x = V.get(own) || L[0]; if (x) { V.teleport(x.id, { x: p.x + 3, z: p.z + 3, heading: 0 }); G.stepOnly(5); P.enter(x.id); } return x && x.id; }); for (let i = 0; i < 8; i++) await step(20); log('   רכב ', v, (await S()).veh); } if (opt('drive') !== '0' && !drove[s.step] && !(s.need === 'role')) { drove[s.step] = 1; const t1 = (await S()).t, r = await h.driveTo(s.target, { stopShort: Math.min(6, (s.target.radius || 10) * 0.5) }); const z = await S(); log('   נהיגה אמיתית ' + Math.round(d) + ' מ׳: ', r, 'נשאר ' + Math.round(Math.hypot(z.p.x - s.target.x, z.p.z - s.target.z)) + ' מ׳, ' + Math.round(z.t - t1) + ' שנ׳'); for (let i = 0; i < 6; i++) await step(20); continue; }
+      log('   (טלפורט נסיעה ' + Math.round(d) + ' מ׳)'); await ev(([t]) => { const p = P.position(); P.teleport(t.x, t.z, p.heading); }, [s.target]); for (let i = 0; i < 4; i++) await step(30); continue; }
+    if (d > 1.8 && !s.veh) { const w = await ev(([t, r]) => window.__H.walk(t.x, t.z, { near: r, max: 900 }), [s.target, Math.min(1.5, s.target.radius || 1.5)]); log('   הליכה ליעד ', w); } let z = await step(8); const txt = z.prompt && (z.prompt.text || z.prompt); if (idle < 3) { await shot('t_' + (s.step || '').split('.').pop()); log('   ליד היעד, הנחיה: ', txt, z.prompt && z.prompt.keys, z.need); }
+    if (s.need || z.step !== s.step) continue; const key = z.prompt && z.prompt.keys && z.prompt.keys[0] === 'E' ? 'KeyE' : z.prompt && z.prompt.keys && z.prompt.keys[0] === 'G' ? 'KeyG' : 'KeyF'; if (z.prompt) { await page.keyboard.down(key); for (let i = 0; i < 12; i++) await step(10); await page.keyboard.up(key); } else if (idle > 6) await press('KeyF'); await step(10); continue; }
+  if (!s.target && !s.need && idle > 1) { if (idle < 4) { await shot('noT_' + (s.step || '').split('.').pop()); log('   בלי יעד במפה; לוחץ F'); } await page.keyboard.down('KeyF'); for (let i = 0; i < 12; i++) await step(10); await page.keyboard.up('KeyF'); }
+  await step(20);
 }
-const sys = await h.ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; '))).catch(() => []);
-console.log(`\n${r.ok ? '✓' : '✗'} ${id}[${want}] ${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')} · שורות ${r.lines} · כישלונות ${(r.fails || []).join(',') || 'אין'} · מתים ${(r.dead || []).join(' ; ') || 'אין'} ${r.why || ''}`);
-for (const x of h.notes) console.log('  ! ' + x);
-console.log('מערכת:', sys.join(' | ') || 'אין', '· קונסול:', h.errors.slice(0, 4).join(' | ') || 'אין', '· זמן אמת', Math.round((Date.now() - t0) / 1000), 'שנ׳');
-await h.close(); process.exit(r.ok ? 0 : 1);
+await step(60); await shot('end');
+// הסימנים בעולם: הולכים אליהם
+if (await done() && opt('marks') !== '0') { for (let i = 0; i < 20; i++) await step(30); const W = await ev((id) => M._sides().world.filter((x) => x.story === id && x.want), id); log('סימנים:', W.map((w) => w.key + (w.room ? '@' + w.room : ''))); const D = (key) => (def.world || []).find((w) => key.endsWith(w.id));
+  for (const b of [...new Set(W.filter((w) => w.room).map((w) => w.room))]) { if ((await S()).st === 'in') await walkOut(); await walkIn(b); await page.waitForTimeout(800); for (const w of W.filter((x) => x.room === b)) { const f = w.at, x = f[0] + Math.sin(f[2] || 0) * 1.5, z = f[1] - Math.cos(f[2] || 0) * 1.5; const def0 = D(w.key), si = await ev((r) => { const q = RM.R().plan.roomOf.get(r); return q ? q.storey.i : 0; }, def0 && def0.in); await goStorey(si); const r = await rwalk(x, z, 0.4); await ev(([a, b]) => { const p = RM.pos(); RM.face(Math.atan2(a - p.x, -(b - p.z))); }, f); const c = await step(5); log('   סימן', w.key, r.why, 'הנחיה', c.prompt && c.prompt.text); await shot('mark_' + w.key.split('.').pop()); if (w.kind === 'npc') { for (let k = 0; k < 3; k++) { await press('KeyF'); for (let i = 0; i < 24; i++) await step(15); } } } }
+  if ((await S()).st === 'in') await walkOut();
+  for (const w of W.filter((x) => !x.room && x.at)) { const p = (await S()).p; if (Math.hypot(p.x - w.at.x, p.z - w.at.z) > 20) { await ev((a) => P.teleport(a.x + 9, a.z + 9, 0), w.at); } for (let i = 0; i < 6; i++) await step(20); const r = await ev((a) => window.__H.walk(a.x, a.z, { near: 3, max: 900 }), w.at); await ev((a) => window.__H.look(a.x, a.z), w.at); for (let i = 0; i < 8; i++) await step(20); log('   סימן', w.key, r); await shot('mark_' + w.key.split('.').pop()); if (w.kind === 'npc') for (let i = 0; i < 70; i++) await step(60); } }
+log('שגיאות', h.errors.slice(0, 8)); await h.page.context().browser().close(); L.end(); setTimeout(() => process.exit(0), 300);

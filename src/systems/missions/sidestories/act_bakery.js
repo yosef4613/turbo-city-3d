@@ -255,7 +255,9 @@ const ROOM = {
     if (!R) {
       // הדמויות של המבנה נבנות אחרי הכניסה, ו-use של act_room מחפש אותן פעם אחת — מחכים ששמחה יהיה שם
       NOW.R = NOW.V = null;
-      const C = E.api('city'), RM = C.rooms && C.rooms(), Q = RM && RM.state() === 'in' && RM.building() === 'market' ? RM.R() : null;
+      const C = E.api('city'), RM = C.rooms && C.rooms();
+      if (s.id === 'ss_bakery.meet' && !st.bkGo && RM) { const N = K.npcOf(E), d = RM.door('market'), g = N && N.get('ss_getzel'); if (g && d && !E.busy(M)) { st.bkGo = true; N.walkTo('ss_getzel', d.x + 0.8, d.z, 1.7); } }
+      const Q = RM && RM.state() === 'in' && RM.building() === 'market' ? RM.R() : null;
       return Q && !Q.people.get('s_bake') && (st.bkWait = (st.bkWait || 0) + dt) < 6 ? 'wait' : undefined;
     }
     if (NOW.R !== R) { NOW.R = R; NOW.V = newVis(); const N = K.npcOf(E); if (N && N.get('ss_getzel') && !N.riding('ss_getzel')) N.despawn('ss_getzel'); } // גצל שירד מהרכב נכנס פנימה
@@ -309,6 +311,7 @@ function streetVis(s, st, E) {
     return p;
   }, streetDrop(E));
 }
+function unfix(st, E) { if (!st.fix) return; st.fix = null; K.lock(E, false); camOff(E); }
 function speak(M, s, st, E, a) {
   st.fx = null; st.talk = true; K.showBar(null);
   if (a.sec) { K.setPose(E, null, { prop: null }); K.lock(E, false); camOff(E); }
@@ -318,6 +321,11 @@ function speak(M, s, st, E, a) {
   const over = () => { if (st.gone || !st.talk) return; st.talk = false; if (st.busy != null) st.done.add(st.busy); st.busy = st.near = null; E.stepChanged(M); };
   if (!L.length) { over(); return; }
   const g = { kind: 'scene', lines: L, scene: a.scene };
+  if (a.fix) { // צילום קבוע אחד לכל השיחה (שני האחים והשלט)
+    const f = local(s.at, a.fix[0][0], a.fix[0][2]), l = local(s.at, a.fix[1][0], a.fix[1][2]), gy = groundY(E, s.at.x, s.at.z), P = K.player(E);
+    st.fix = a; K.lock(E, true); if (P && P.cameraCut) P.cameraCut({ x: f.x, y: gy + a.fix[0][1], z: f.z, lx: l.x, ly: gy + a.fix[1][1], lz: l.z, fov: a.fix[2] || 46, duration: 99, then: 'back' });
+    E.say(M, g, () => { unfix(st, E); over(); }); return;
+  }
   if (!E.converse(M, g, over)) E.say(M, g, over);
 }
 function begin(M, s, st, E, i) {
@@ -349,6 +357,7 @@ export const HANDLERS = {
     },
     tick(M, s, st, E, dt) {
       streetVis(s, st, E);
+      if (st.fix) { const l = E.speaking(), N = K.npcOf(E); if (l && l.id !== st.fl) { st.fl = l.id; const q = st.fix.lines.find((x) => x.id === l.id); if (N && q && N.get(q.char)) { N.talk(q.char, true, q.text); if (q.act && q.act.gesture) N.gesture(q.char, q.act.gesture, 2.2); } } }
       if (st.talk) return null;
       if (st.fx) {
         const f = st.fx, a = f.c.a; f.t += dt; const k = clamp(f.t / a.sec);
@@ -392,18 +401,18 @@ export const HANDLERS = {
     exit(M, s, st, E) {
       st.gone = true;
       if (st.fx) { try { if (st.fx.d && st.fx.d.end) st.fx.d.end(st.fx.c); } catch { /* */ } st.fx = null; K.setPose(E, null, { prop: null }); K.lock(E, false); camOff(E); }
-      K.showBar(null); if (K.cur()) K.setMark(K.cur(), null);
+      unfix(st, E); K.showBar(null); if (K.cur()) K.setMark(K.cur(), null);
       clearVis(st.V, streetDrop(E));
     },
   },
 };
 
 // ---------- גצל ליד המאפייה שלו, בזמן הסיפור ----------
-// לא רשומת npc רגילה: כשהוא עולה לרכב (הדגל ride) הוא עובר לשלב הנסיעה, ואסור למחוק אותו
+// לא רשומת npc רגילה: בשלב meet הוא הולך לפנינו אל שער השוק
 registerMark('bk_getzel', {
   on(E, w, pt) { const N = K.npcOf(E); if (N && !N.get('ss_getzel')) N.spawn('ss_getzel', { x: pt.x, z: pt.z, heading: pt.h, look: N.lookOf('ss_getzel') }); return {}; },
   tick(E, w, h, dt, me) { const N = K.npcOf(E), g = N && N.get('ss_getzel'); if (g && !(N.conversing && N.conversing()) && Math.hypot(g.x - me.x, g.z - me.z) < 25) N.lookAt('ss_getzel', me.x, me.y + 1.6, me.z); },
-  off(E) { const N = K.npcOf(E); if (N && !condOk('ss_bakery.ride') && N.get('ss_getzel') && !N.riding('ss_getzel')) N.despawn('ss_getzel'); },
+  off(E) { const N = K.npcOf(E); if (N && N.get('ss_getzel') && !N.riding('ss_getzel')) N.despawn('ss_getzel'); },
 });
 
 // ---------- אחרי הסיום, בתוך השוק ----------

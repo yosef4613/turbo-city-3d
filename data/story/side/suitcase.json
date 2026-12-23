@@ -165,16 +165,19 @@
    "poi": "hospital",
    "radius": 18,
    "hint": "סע עם המזוודה אל האיקס, בבית החולים",
-   "say": {
-    "kind": "call",
-    "lines": [
-     {"id": "ss_suitcase.21", "char": "ss_fogel", "text": "זה פוגל, מהטרמינל. אם תמצא שם עוד מזוודה ירוקה, לא לפתוח. גרביים זה דבר אישי."},
-     {"id": "ss_suitcase.22", "char": "yosef", "text": "עוד לא הגעתי."},
-     {"id": "ss_suitcase.23", "char": "ss_fogel", "text": "אל תמהר. אני עומד. אני רגיל לעמוד כאן."},
-     {"id": "ss_suitcase.24", "char": "yosef", "text": "רגיל?", "optional": true},
-     {"id": "ss_suitcase.25", "char": "ss_fogel", "text": "פעמיים בשנה אני טס לפה, מגיע עד התור למוניות, וטס חזרה. האוויר טוב.", "keep": true}
-    ]
-   }
+   "sayAt": [
+    {
+     "at": 0.1,
+     "kind": "call",
+     "lines": [
+      {"id": "ss_suitcase.21", "char": "ss_fogel", "text": "זה פוגל, מהטרמינל. אם תמצא שם עוד מזוודה ירוקה, לא לפתוח. גרביים זה דבר אישי."},
+      {"id": "ss_suitcase.22", "char": "yosef", "text": "עוד לא הגעתי."},
+      {"id": "ss_suitcase.23", "char": "ss_fogel", "text": "אל תמהר. אני עומד. אני רגיל לעמוד כאן."},
+      {"id": "ss_suitcase.24", "char": "yosef", "text": "רגיל?", "optional": true},
+      {"id": "ss_suitcase.25", "char": "ss_fogel", "text": "פעמיים בשנה אני טס לפה, מגיע עד התור למוניות, וטס חזרה. האוויר טוב.", "keep": true}
+     ]
+    }
+   ]
   },
   {
    "id": "s4",
@@ -187,9 +190,7 @@
    "people": [
     {"char": "ss_kalman", "room": "lobby", "at": [4.75, -3.0, -1.5708]},
     {"char": "ss_nathanael", "room": "play", "at": [-5.35, -17.05, -0.9], "if": "!played"},
-    {"char": "ss_noam", "use": "kid3"},
-    {"char": "ss_fogel", "room": "lobby", "at": [0.1, -0.95, 0.4], "if": ["way=desk", "came"]},
-    {"char": "ss_nathanael", "room": "lobby", "at": [-2.6, -1.9, 0.9], "if": "played"}
+    {"char": "ss_noam", "use": "kid3"}
    ],
    "props": [
     {"id": "desk", "prop": {"kind": "ss_desk"}, "at": [4.0, -2.65, -1.5708], "y": 0, "room": "lobby"},
@@ -197,18 +198,7 @@
     {"id": "bench", "prop": {"kind": "ss_bench"}, "at": [-6.55, -18.75, 1.5708], "y": 0, "room": "play"},
     {"id": "toys", "prop": {"kind": "ss_toys"}, "at": [-4.1, -15.86, 0], "y": 0, "room": "play"},
     {"id": "carousel", "prop": {"kind": "ss_carousel"}, "at": [-6.49, -18.79, 1.5708], "y": 0.72, "room": "play"},
-    {"id": "case2", "prop": {"kind": "ss_case", "inside": "letters", "label": "המזוודה של פוגל"}, "at": [-6.53, -19.45, 1.5708], "y": 0.72, "room": "play"},
-    {
-     "id": "case1",
-     "prop": {"kind": "ss_case", "inside": "kit", "drum": false, "label": "המזוודה"},
-     "at": [-6.53, -18.12, 1.5708],
-     "y": 0.72,
-     "room": "play",
-     "hidden": true
-    },
-    {"id": "drum", "prop": {"kind": "ss_drum", "label": "תיבת הנגינה"}, "at": [-6.43, -18.2, 1.5708], "y": 0.79, "room": "play", "hidden": true},
-    {"id": "case3", "prop": {"kind": "ss_case", "label": "המזוודה של פוגל"}, "at": [3.98, -2.14, -1.5708], "y": 0.765, "room": "lobby", "hidden": true},
-    {"id": "tea", "prop": {"kind": "ss_tea", "label": "שתי כוסות תה"}, "at": [3.85, -2.62, -1.5708], "y": 0.765, "room": "lobby", "hidden": true}
+    {"id": "case2", "prop": {"kind": "ss_case", "inside": "letters", "label": "המזוודה של פוגל"}, "at": [-6.53, -19.45, 1.5708], "y": 0.72, "room": "play"}
    ],
    "acts": [
     {
@@ -227,7 +217,40 @@
       {"id": "ss_suitcase.40", "char": "yosef", "text": "לפני כמה זמן?"},
       {"id": "ss_suitcase.41", "char": "ss_kalman", "text": "עשרים שנה. הוא אף פעם לא היה זריז.", "act": {"gesture": "shrug"}}
      ]
+    }
+   ]
+  },
+  {
+   "id": "play",
+   "type": "room",
+   "room": "hospital",
+   "name": "בית החולים",
+   "hint": "עלה לחדר המשחקים, אל האיקס",
+   "inside": "עלה לחדר המשחקים, אל האיקס",
+   "hand": {"kind": "ss_case", "up": true, "label": "המזוודה"},
+   "people": [
+    {"char": "ss_kalman", "room": "lobby", "at": [4.75, -3.0, -1.5708]},
+    {"char": "ss_nathanael", "room": "play", "at": [-5.35, -17.05, -0.9], "if": "!played"},
+    {"char": "ss_noam", "use": "kid3"}
+   ],
+   "props": [
+    {"id": "desk", "prop": {"kind": "ss_desk"}, "at": [4.0, -2.65, -1.5708], "y": 0, "room": "lobby"},
+    {"id": "chess", "prop": {"kind": "ss_chess", "sign": "לא לגעת"}, "at": [4.02, -3.05, -1.5708], "y": 0.765, "room": "lobby"},
+    {"id": "bench", "prop": {"kind": "ss_bench"}, "at": [-6.55, -18.75, 1.5708], "y": 0, "room": "play"},
+    {"id": "toys", "prop": {"kind": "ss_toys"}, "at": [-4.1, -15.86, 0], "y": 0, "room": "play"},
+    {"id": "carousel", "prop": {"kind": "ss_carousel"}, "at": [-6.49, -18.79, 1.5708], "y": 0.72, "room": "play"},
+    {"id": "case2", "prop": {"kind": "ss_case", "inside": "letters", "label": "המזוודה של פוגל"}, "at": [-6.53, -19.45, 1.5708], "y": 0.72, "room": "play"},
+    {
+     "id": "case1",
+     "prop": {"kind": "ss_case", "inside": "kit", "drum": false, "label": "המזוודה"},
+     "at": [-6.53, -18.12, 1.5708],
+     "y": 0.72,
+     "room": "play",
+     "hidden": true
     },
+    {"id": "drum", "prop": {"kind": "ss_drum", "label": "תיבת הנגינה"}, "at": [-6.43, -18.2, 1.5708], "y": 0.79, "room": "play", "hidden": true}
+   ],
+   "acts": [
     {
      "at": [-5.55, -18.1],
      "room": "play",
@@ -345,8 +368,8 @@
       {"id": "ss_suitcase.65", "char": "ss_nathanael", "text": "ארבעים. סגורים, עם בול. ואף אחד לא נשלח."},
       {"id": "ss_suitcase.66", "char": "ss_nathanael", "text": "וזוג גרביים אחד. אז הוא לא שיקר לגמרי."},
       {"id": "ss_suitcase.67", "char": "yosef", "text": "״לכבוד קלמן פוגל.״ על כולם אותו שם."},
-      {"id": "ss_suitcase.68", "char": "ss_nathanael", "text": "קלמן פוגל יושב לנו בכניסה. כלומר עומד. הוא ביקש ממך לא לגעת בלוח."},
-      {"id": "ss_suitcase.69", "char": "yosef", "text": "התה."}
+      {"id": "ss_suitcase.68", "char": "ss_nathanael", "text": "קלמן? יש לנו אחד בכניסה. שנים אני שואל אותו למי הוא מחכה."},
+      {"id": "ss_suitcase.69", "char": "yosef", "text": "לתה."}
      ]
     },
     {
@@ -366,7 +389,38 @@
       {"id": "ss_suitcase.71", "char": "yosef", "text": "גם אני לא."},
       {"id": "ss_suitcase.72", "char": "ss_nathanael", "text": "אז לפחות סגרת ישר.", "act": {"gesture": "nod"}}
      ]
-    },
+    }
+   ]
+  },
+  {
+   "id": "kalman",
+   "type": "room",
+   "room": "hospital",
+   "name": "בית החולים",
+   "hint": "רד עם המזוודה אל הכניסה, ליד קלמן",
+   "inside": "רד עם המזוודה אל הכניסה, ליד קלמן",
+   "hand": {"kind": "ss_case", "inside": "letters", "label": "המזוודה של פוגל", "up": true},
+   "away": ["boyL"],
+   "people": [
+    {"char": "ss_kalman", "room": "lobby", "at": [4.75, -3.0, -1.5708]},
+    {"char": "ss_nathanael", "room": "play", "at": [-5.35, -17.05, -0.9], "if": "!played"},
+    {"char": "ss_noam", "use": "kid3"},
+    {"char": "ss_fogel", "room": "lobby", "at": [0.1, -0.95, 0.4], "if": ["way=desk", "came", "!played"]},
+    {"char": "ss_fogel", "room": "lobby", "at": [3.15, -2.6, 1.5708], "sit": true, "if": ["way=desk", "played"]},
+    {"char": "ss_nathanael", "room": "lobby", "at": [-2.6, -1.9, 0.9], "if": "played"}
+   ],
+   "props": [
+    {"id": "desk", "prop": {"kind": "ss_desk"}, "at": [4.0, -2.65, -1.5708], "y": 0, "room": "lobby"},
+    {"id": "chess", "prop": {"kind": "ss_chess", "sign": "לא לגעת"}, "at": [4.02, -3.05, -1.5708], "y": 0.765, "room": "lobby"},
+    {"id": "bench", "prop": {"kind": "ss_bench"}, "at": [-6.55, -18.75, 1.5708], "y": 0, "room": "play"},
+    {"id": "toys", "prop": {"kind": "ss_toys"}, "at": [-4.1, -15.86, 0], "y": 0, "room": "play"},
+    {"id": "carousel", "prop": {"kind": "ss_carousel"}, "at": [-6.49, -18.79, 1.5708], "y": 0.72, "room": "play", "open": 1},
+    {"id": "case1", "prop": {"kind": "ss_case", "inside": "kit", "drum": false, "label": "המזוודה"}, "at": [-6.53, -18.12, 1.5708], "y": 0.72, "room": "play", "open": 1},
+    {"id": "case3", "prop": {"kind": "ss_case", "label": "המזוודה של פוגל"}, "at": [3.98, -2.14, -1.5708], "y": 0.765, "room": "lobby", "hidden": true},
+    {"id": "tea", "prop": {"kind": "ss_tea", "label": "שתי כוסות תה"}, "at": [3.85, -2.62, -1.5708], "y": 0.765, "room": "lobby", "hidden": true},
+    {"id": "chair", "prop": {"kind": "ss_chair"}, "at": [3.15, -2.6, 1.5708], "y": 0, "room": "lobby"}
+   ],
+   "acts": [
     {
      "at": [2.75, -2.9],
      "room": "lobby",
@@ -474,7 +528,7 @@
      "wait": 0.8,
      "sfx": "doorOpen",
      "hint": "מישהו נכנס",
-     "go": [{"char": "ss_fogel", "at": [2.75, -2.15, 1.35], "speed": 0.95}],
+     "go": [{"char": "ss_fogel", "at": [2.6, -2.0, 1.2], "speed": 0.95}],
      "shot": {"from": [1.3, 1.72, -3.2], "look": [4.1, 1.2, -2.75], "fov": 52},
      "lines": [
       {"id": "ss_suitcase.87", "char": "ss_kalman", "text": "שם?"},
@@ -505,8 +559,18 @@
       {"id": "ss_suitcase.98", "char": "ss_kalman", "text": "ומה יש במזוודה?"},
       {"id": "ss_suitcase.99", "char": "ss_fogel", "text": "גרביים."},
       {"id": "ss_suitcase.100", "char": "ss_kalman", "text": "תשאיר אותם. קר פה בלילה."},
-      {"id": "ss_suitcase.101", "char": "ss_kalman", "text": "ושב, פישל. התה מתקרר."}
+      {"id": "ss_suitcase.101", "char": "ss_kalman", "text": "ושב, פישל. התה מתקרר.", "shot": {"from": [3.35, 1.5, -1.75], "look": [4.75, 1.35, -3.0], "fov": 44}}
      ]
+    },
+    {
+     "if": "way=desk",
+     "at": [2.95, -3.95],
+     "room": "lobby",
+     "auto": true,
+     "wait": 0.1,
+     "linger": 2.6,
+     "hint": "הם שוב ליד הלוח",
+     "shot": {"from": [1.0, 1.6, -3.9], "look": [4.0, 1.0, -2.5], "fov": 46}
     },
     {
      "if": "way=desk",
@@ -531,16 +595,19 @@
    "poi": "airport_terminal",
    "radius": 18,
    "hint": "החזר את המזוודה למר פוגל, בטרמינל",
-   "say": {
-    "kind": "call",
-    "lines": [
-     {"id": "ss_suitcase.105", "char": "ss_fogel", "text": "זה פוגל. מצאת אותה? היא סגורה?"},
-     {"id": "ss_suitcase.106", "char": "yosef", "text": "סגורה."},
-     {"id": "ss_suitcase.107", "char": "ss_fogel", "text": "ואתה לא במקרה..."},
-     {"id": "ss_suitcase.108", "char": "yosef", "text": "גרביים."},
-     {"id": "ss_suitcase.109", "char": "ss_fogel", "text": "נכון. גרביים.", "keep": true}
-    ]
-   }
+   "sayAt": [
+    {
+     "at": 0.1,
+     "kind": "call",
+     "lines": [
+      {"id": "ss_suitcase.105", "char": "ss_fogel", "text": "זה פוגל. מצאת אותה? היא סגורה?"},
+      {"id": "ss_suitcase.106", "char": "yosef", "text": "סגורה."},
+      {"id": "ss_suitcase.107", "char": "ss_fogel", "text": "ואתה לא במקרה..."},
+      {"id": "ss_suitcase.108", "char": "yosef", "text": "גרביים."},
+      {"id": "ss_suitcase.109", "char": "ss_fogel", "text": "נכון. גרביים.", "keep": true}
+     ]
+    }
+   ]
   },
   {
    "id": "s6",
@@ -614,7 +681,9 @@
    ]
   }
  ],
- "reward": {"money": 340},
+ "reward": {
+  "money": 340
+ },
  "world": [
   {"id": "mail", "prop": {"kind": "ss_mailbox"}, "at": {"x": 1909.75, "z": 3353.75, "h": 0}, "if": "!posting", "solid": [0.5, 0.5]},
   {"id": "mail2", "prop": {"kind": "ss_mailbox"}, "at": {"x": 1909.75, "z": 3353.75, "h": 0}, "if": ["done", "posting"], "solid": [0.5, 0.5]},
@@ -639,7 +708,7 @@
   {"id": "desk", "prop": {"kind": "ss_desk"}, "room": "hospital", "in": "lobby", "at": [4.0, -2.65, -1.5708], "if": ["done", "way=silent"]},
   {
    "id": "lay",
-   "prop": {"kind": "ss_chess", "lay": true, "sign": "תורי"},
+   "prop": {"kind": "ss_chess", "lay": true, "sign": "תורו"},
    "room": "hospital",
    "in": "lobby",
    "at": [4.02, -3.05, -1.5708],
