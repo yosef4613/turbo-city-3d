@@ -40,6 +40,7 @@ const STOPS = {
   airport: { poi: 'airport_terminal', how: 'road' },
   bay: { poi: 'promenade', how: 'look', look: [929, 0, 1650, 400, 4, 1700] }, // הטיילת מול הים — ההשתקפות במים
   hills: { poi: 'hills_lookout', how: 'look', look: [3452, 0, 552, 2000, 60, 1800] },
+  suburb: { poi: 'home', how: 'road' }, // הרחוב של הבית (הפרברים) — צמחייה, חזיתות נמוכות
   mall_in: { how: 'inside', place: 'mall' },
   terminal_in: { how: 'inside', place: 'terminal' },
 };
@@ -77,7 +78,7 @@ async function placeAt(page, st) {
       T.step(5);
       return { ok: true };
     }
-    const p = W.poi(st.poi);
+    const p = st.poi === 'home' ? (T.api('home').info() || {}).door : W.poi(st.poi);
     if (!p) return { ok: false, why: 'אין POI ' + st.poi };
     const n = C.nearestRoad(p.x, p.z, 400) || { x: p.x, z: p.z, heading: 0 };
     P.teleport(n.x, n.z, n.heading || 0);
