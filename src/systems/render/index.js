@@ -645,6 +645,8 @@ export default function createRender() {
     stats: () => ({ ...statsCache }),
     setCameraOverride(pose) { override = pose || null; },
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
+    // המאגר שהסצנה מצוירת אליו (קלט ה-postfx), או null — ישר למסך (low). לחימום תוכניות: core/interior_loader.js
+    sceneTarget: () => (post && post.composer && post.composer.inputBuffer) || null,
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {
       if (!mat || opts.wet === false || wetMats.has(mat)) return;
@@ -926,12 +928,12 @@ export default function createRender() {
     // בכרטיס משולב בפעם הראשונה (המטמון של הדפדפן ריק) הקומפילציה ארוכה מ-15 שנ': מחכים עד 40 מאחורי מסך הטעינה, ולא
     // גומרים אותה בפריימים הראשונים של המשחק
     prewarmMs: 45000,
-    async prewarm() {
+    async prewarm(onProgress = null) {
       if (!renderer || lost) return { ms: 0, programs: 0 };
       applyLighting();
       camera.updateMatrixWorld();
       shadows.update(shadowDir(), lightC, curLight.int);
-      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000 });
+      const res = await precompile({ renderer, scene, camera, post, variants, shadows, warn: ctx.warn, timeoutMs: 40000, onProgress });
       if (res.notReady) ctx.warn(`קומפילציה מראש: ${res.notReady} תוכניות עוד לא מוכנות אחרי ${res.ms} מ"ש`);
       ctx.log(`קומפילציה מראש: ${res.programs} תוכניות ב-${res.ms} מ"ש (סצנה +${res.scene}, צל +${res.depth}, postfx +${res.post})`);
       return res;

@@ -58,7 +58,7 @@ export class SignBoard {
   finish(name = 'city-signs') { const it = this.finishSteps(name); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
   // אותה בנייה בצעדים (r4-stall-doors): yield אחרי כל תא — לפנים שנבנים תוך כדי משחק. cpu — הקנבס בזיכרון הרגיל
   // (ההעלאה לכרטיס ברצועות לא מחכה לקריאה חזרה). maxH — גובה מרבי: אטלס גבוה מזה מוקטן מראש (הכרטיס היה מקטין אותו בעצמו, לאט)
-  *finishSteps(name = 'city-signs', { cpu = false, maxH = 0 } = {}) {
+  *finishSteps(name = 'city-signs', { cpu = false, maxH = 8192 } = {}) {
     if (this.mesh || !this.items.length) return this.mesh;
     // אריזה במדפים (גובה יורד), רוחב 2048
     const order = this.cells.map((c, i) => i).sort((a, b) => this.cells[b].ph - this.cells[a].ph);
@@ -70,7 +70,7 @@ export class SignBoard {
         if (x + c.pw > W) { x = 0; y += shelf + 2; shelf = 0; }
         c.x = x; c.y = y; x += c.pw + 2; shelf = Math.max(shelf, c.ph);
       }
-      if (!maxH || y + shelf <= maxH || k < 0.2) break;
+      if (y + shelf <= maxH || k < 0.2) break;
       k *= Math.min(0.96, Math.sqrt(maxH / (y + shelf)));
       for (const c of this.cells) { c.pw = Math.max(4, Math.ceil(c.w * c.s * k)); c.ph = Math.max(4, Math.ceil(c.h * c.s * k)); }
     }

@@ -193,7 +193,7 @@ export function withMall(lm, { world, env, ctx }) {
       const cw = P.toWorld(0, 30);
       applyLight(V, tod());
       V.people.frame();
-      yield* cubeSteps(renderer, scene, V.group, V.cubeRT, { x: cw.x, y: P.G + 4.5, z: cw.z, far: 900, layer: MALL_LAYER });
+      yield* cubeSteps(renderer, scene, V.group, V.cubeRT, { x: cw.x, y: P.G + 4.5, z: cw.z, far: 900, layer: MALL_LAYER, ctx });
       V.mat.envMap = V.cubeRT.texture; V.mat.envMapIntensity = 0.8;
       V.envTod = tod();
     } catch (e) { ctx.warn('הקניון: מפת הסביבה — ' + (e && e.message)); }
