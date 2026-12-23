@@ -9,12 +9,12 @@ import { villaLooks } from './villaspec.js';
 import { TERR, TERR_TIP, DOCK, LIP, lotFrame, frameXZ, dockLine } from './decks.js';
 
 const PI = Math.PI, SEA = 0.25 - PALM.Y; // פני המים במסגרת המגרש
-const P0 = [K.PLAIN, 0, 3, 0], GLOW = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], TILE = [K.TILES, 0, 3, 0], RIB = [K.METAL, 0, 3, 0];
+const P0 = [K.PLAIN, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], TILE = [K.TILES, 0, 3, 0], RIB = [K.METAL, 0, 3, 0];
 const lit = (a) => [K.PLAIN, 0, 3, a];
 const C = {
-  white: col('#FCFAF4'), cream: col('#EFE6D4'), under: col('#8C7B66'), wood: col('#A87647'), woodD: col('#7E5634'), deck: col('#C08E5C'), dark: col('#2B2F33'),
-  trav: col('#EADFC8'), stone: col('#D9C8A5'), path: col('#DCCFB6'), hedge: col('#4F8A3C'), hedgeL: col('#74AC4E'), cyp: col('#2F6238'), pink: col('#D9407E'), pinkL: col('#F27BA6'),
-  pool: col('#22BFD0'), poolL: col('#7FE6E4'), lamp: col('#FFCF87'), pave: col('#CBBFA9'), cloth: col('#FFFDF6'), teal: col('#2E9AA0'), coral: col('#E8694A'), navy: col('#22415F'), sun: col('#F2B63C'),
+  white: col('#FCFAF4'), cream: col('#EFE6D4'), under: col('#BCA98A'), wood: col('#A87647'), woodD: col('#7E5634'), deck: col('#C08E5C'), dark: col('#2B2F33'),
+  trav: col('#EADFC8'), stone: col('#D9C8A5'), path: col('#DCCFB6'), hedge: col('#4F8A3C'), hedgeL: col('#74AC4E'), cyp: col('#2F6238'), pink: col('#D4568C'), pinkL: col('#EC8FB2'),
+  pool: col('#1DB4CC'), poolL: col('#6ADDE2'), lamp: col('#FFCF87'), pave: col('#CBBFA9'), cloth: col('#FFFDF6'), teal: col('#2E9AA0'), coral: col('#E8694A'), navy: col('#22415F'), sun: col('#F2B63C'),
   glass: col('#33454F'), rail: col('#CFE2E4'), pile: col('#6B4F38'), iron: col('#3A3D40'),
 };
 const PIER = col('#D8D2C6');
@@ -144,11 +144,14 @@ class Pen {
     }
     if (o.under) this.poly(Array.from({ length: n }, (_, i) => q(i, r0, y0)), [0, -1, 0], o.under);
   }
-  // שיח: דו־חרוט חלק (10 משולשים)
+  // שיח: כיפה נמוכה וחלקה (15 משולשים)
   bush(u, v, r, h, c, y = 0) {
-    const n = 5; this.prism(u, v, r * 0.78, r, y - 0.05, y + h * 0.42, n, mul(c, 0.86), { lo: 0.66 });
-    const y0 = y + h * 0.42;
-    for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * 2 * PI, b = ((i + 1.5) / n) * 2 * PI, A = [Math.cos(a), 0, Math.sin(a)], B = [Math.cos(b), 0, Math.sin(b)]; this.poly([[u + A[0] * r, y0, v + A[2] * r], [u + B[0] * r, y0, v + B[2] * r], [u, y + h, v]], [A[0] + B[0], 1, A[2] + B[2]], [mul(c, 0.86), mul(c, 0.86), mul(c, 1.25)], P0, null, null, [[A[0] * 0.8, 0.6, A[2] * 0.8], [B[0] * 0.8, 0.6, B[2] * 0.8], [0, 1, 0]]); }
+    const n = 5, A = (i) => { const a = ((i + 0.5) / n) * 2 * PI; return [Math.cos(a), Math.sin(a)]; }, P = (q, k, yy) => [u + q[0] * r * k, yy, v + q[1] * r * k], lo = mul(c, 0.6), md = mul(c, 0.95), hi = mul(c, 1.18);
+    for (let i = 0; i < n; i++) {
+      const a = A(i), b = A(i + 1), s = y + h * 0.62, N = (q, k) => [q[0] * k, Math.sqrt(1 - k * k), q[1] * k];
+      this.poly([P(a, 1, y - 0.05), P(b, 1, y - 0.05), P(b, 0.8, s), P(a, 0.8, s)], [a[0] + b[0], 0.3, a[1] + b[1]], [lo, lo, md, md], P0, null, null, [N(a, 0.98), N(b, 0.98), N(b, 0.7), N(a, 0.7)]);
+      this.poly([P(a, 0.8, s), P(b, 0.8, s), [u, y + h, v]], [0, 1, 0], [md, md, hi], P0, null, null, [N(a, 0.7), N(b, 0.7), [0, 1, 0]]);
+    }
   }
   // גדר חיה: חתך טרפז
   hedge(u0, u1, v0, v1, h, y = 0) {
@@ -212,7 +215,7 @@ const MODELS = [
   function cantilever(p, L) {
     const w = L.wall, s = L.acc;
     p.box(-4.4, 3.4, -2.5, 2.5, -0.2, 3, s, { f: 'rsl', em: 0.5 });
-    p.box(3.05, 6.1, -2.9, 2.7, -0.2, 2.95, s, { f: 'rslet', top: L.roof, par: RIB, k: 2.4, lo: 0.9 });
+    p.box(3.05, 6.1, -2.9, 2.7, -0.2, 3.02, s, { f: 'rslet', top: L.roof, par: RIB, k: 2.4, lo: 0.9 });
     p.panel('r', -2.9, 3.9, 5.7, 0, 2.3, C.white, RIB, -2.2, 0.05);
     // הקופסה העליונה
     p.box(-6.2, 3.1, -3.6, 3.95, 3, 6.4, w, { f: 'rle', lo: 0.94 });
@@ -314,7 +317,7 @@ const MODELS = [
     // הגג: עולה אל הים
     const A = [-6.25, 6.25, -3.8, 4], y0 = 5.95, y1 = 6.95, T = 0.2, q = (u, v) => [u, v < 0 ? y0 : y1, v];
     const top = [q(A[0], A[2]), q(A[1], A[2]), q(A[1], A[3]), q(A[0], A[3])], bot = top.map((k) => [k[0], k[1] - T, k[2]]);
-    p.poly(top, [0, 1, 0], L.roof); p.poly(bot, [0, -1, 0], [C.woodD, C.woodD, C.wood, C.wood]);
+    p.poly(top, [0, 1, 0], L.roof); p.poly(bot, [0, -1, 0], C.wood);
     const NN = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; p.poly([bot[i], bot[j], top[j], top[i]], NN[i], C.white); }
     // הקומה העליונה, וקיר עץ/אבן שחוצה את שתי הקומות: ראש הקירות עולה עם הגג
@@ -395,8 +398,7 @@ function yard(p, v, L, hasDock, tip) {
   // הבריכה: שפה לבנה, מים בהירים בקצוות; זוהרת בלילה
   const [a0, a1, b0, b1] = tip ? [-6.6, -1.6, 6.5, 9.7] : L.r(12) < 0.3 ? [-5.3, -1.5, 4.75, 7.15] : [-5.4, -1.35, 4.9, 6.95], py = y + 0.05;
   p.flat(a0 - 0.28, a1 + 0.28, b0 - 0.28, b1 + 0.28 > T.v1 ? T.v1 + 0.1 : b1 + 0.28, py, C.white);
-  const m = [(a0 + a1) / 2, (b0 + b1) / 2];
-  p.poly([[a0, py + 0.04, b0], [a1, py + 0.04, b0], [a1, py + 0.04, b1], [a0, py + 0.04, b1]], [0, 1, 0], [C.pool, C.poolL, C.pool, C.poolL], GLOW); void m;
+  p.poly([[a0, py + 0.04, b0], [a1, py + 0.04, b0], [a1, py + 0.04, b1], [a0, py + 0.04, b1]], [0, 1, 0], [C.pool, C.poolL, C.pool, C.poolL], lit(1.1));
   // פינת השיזוף
   const pc = [C.coral, C.teal, C.sun, C.navy][Math.floor(L.r(13) * 4)], x = tip ? 4.4 : 3.6, vv = tip ? 7.8 : 5.7;
   lounger(p, x - 0.85, vv, y, C.cloth, -1); lounger(p, x + 0.85, vv, y, C.cloth, 1); parasol(p, x, vv - 0.4, y, pc);
@@ -417,7 +419,7 @@ function yard(p, v, L, hasDock, tip) {
   // צמחים: ברושים (סגנון קלאסי) או שיחים מעוגלים, ובוגנוויליה על הקיר
   const e2 = tip ? 7.6 : 5.9;
   if (!L.modern) { for (const q of tip ? [-7.4, 7.4, -5.6, 5.6] : [-e2, eu + 1.75]) p.prism(q, tip ? -4 : -3.75, 0.42, 0, 0, 3.6 + L.r(q | 0) * 0.8, 4, C.cyp, { lo: 0.75 }); } else p.bush(-e2 + 0.5, -4.1, 0.75, 1.3, C.hedgeL);
-  if (L.r(17) < 0.6) p.bush(-T.u + 0.1, T.v0 + 1.35, 0.62, 1.35, L.r(14) < 0.6 ? C.pink : C.hedge, 0.05);
+  if (L.r(17) < 0.6) p.bush(-T.u - 0.35, T.v0 + 0.5, 0.75, 1.15, L.r(14) < 0.6 ? C.pink : C.hedge, 0.05);
   if (L.r(15) < 0.2) p.bush(eu - 1.6, tip ? -5.2 : -4.15, 0.6, 1.05, L.r(16) < 0.5 ? C.pinkL : C.hedgeL);
 }
 
@@ -433,8 +435,8 @@ function dock(p, D, tip) {
   // הכבש מהחול: דק משופע שעולים בו בלי מדרגה (אותם מספרים כמו dockDecks)
   if (tip) return;
   const s = D.side, a = s * D.u1, b = s * w, r = DOCK.rw;
-  p.poly([[a, D.y0, D.vr - r], [b, y - 0.01, D.vr - r], [b, y - 0.01, D.vr + r], [a, D.y0, D.vr + r]], [0, 1, 0], c, RIB, [[0, 0], [D.u1 * 2.4, 0], [D.u1 * 2.4, 1], [0, 1]]);
-  for (const q of [-r, r]) p.poly([[a, D.y0 - 0.16, D.vr + q], [b, y - 0.24, D.vr + q], [b, y - 0.01, D.vr + q], [a, D.y0, D.vr + q]], [0, 0, q], C.woodD);
+  p.poly([[a, D.y0, D.vf - r], [b, y - 0.01, D.vr - r], [b, y - 0.01, D.vr + r], [a, D.y0, D.vf + r]], [0, 1, 0], c, RIB, [[0, 0], [D.u1 * 2.4, 0], [D.u1 * 2.4, 1], [0, 1]]);
+  for (const q of [-r, r]) p.poly([[a, D.y0 - 0.16, D.vf + q], [b, y - 0.24, D.vr + q], [b, y - 0.01, D.vr + q], [a, D.y0, D.vf + q]], [0, 0, q], C.woodD);
 }
 
 // ---------- הסירות: s לאורך (חרטום ב-+), r ימינה; גוף מעוגל עם נורמלים חלקים ----------
@@ -452,9 +454,9 @@ function hull(p, L, st, cTop, cLow, cDeck, r0 = 0, draft = 0.35) {
   p.poly([[r0 - a.bw, SEA - draft, a.v], [r0 + a.bw, SEA - draft, a.v], [r0 + a.b, SEA + a.y, a.v], [r0 - a.b, SEA + a.y, a.v]], [0, 0, -1], mul(cTop, 0.92));
 }
 const this_poly = (p, q, na, nb, c) => p.poly(q, na, c, P0, null, null, [na, nb, nb, na]);
-// תא משופע: בסיס וגג בגדלים שונים (שמשות נטויות)
+// תא משופע: בסיס וגג בגדלים שונים (שמשות נטויות); fw — הצרה אל החרטום
 function cabin(p, a, b, y0, y1, c, o = {}) {
-  const A = [[a[0], y0, a[2]], [a[1], y0, a[2]], [a[1], y0, a[3]], [a[0], y0, a[3]]], B = [[b[0], y1, b[2]], [b[1], y1, b[2]], [b[1], y1, b[3]], [b[0], y1, b[3]]], N = [[0, 0.1, -1], [1, 0.1, 0], [0, 0.1, 1], [-1, 0.1, 0]];
+  const f = o.fw ?? 1, A = [[a[0], y0, a[2]], [a[1], y0, a[2]], [a[1] * f, y0, a[3]], [a[0] * f, y0, a[3]]], B = [[b[0], y1, b[2]], [b[1], y1, b[2]], [b[1] * f, y1, b[3]], [b[0] * f, y1, b[3]]], N = [[0, 0.1, -1], [1, 0.1, 0], [0, 0.1, 1], [-1, 0.1, 0]];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; p.poly([A[i], A[j], B[j], B[i]], N[i], [mul(c, 0.88), mul(c, 0.88), c, c], P0);
     if (o.win) { const m = (s, t, k) => { const lo = [A[i][k] + (A[j][k] - A[i][k]) * s, B[i][k] + (B[j][k] - B[i][k]) * s]; return lo[0] + (lo[1] - lo[0]) * t; }, pt = (s, t) => [m(s, t, 0) + N[i][0] * 0.04, m(s, t, 1), m(s, t, 2) + N[i][2] * 0.04]; p.poly([pt(0.07, 0.36), pt(0.93, 0.36), pt(0.9, 0.86), pt(0.1, 0.86)], N[i], o.win, lit(o.em ?? 0)); } }
   p.poly(B, [0, 1, 0], o.top || mul(c, 1.05));
@@ -489,9 +491,9 @@ const BOATS = [null,
     const L = 13 * k, B = 1.95 * k, h = k, top = r < 0.3 ? C.navy : C.white, y = SEA + 1.35 * h;
     hull(p, L, [[0, B * 0.9, B * 0.78, 1.3 * h], [0.25, B, B * 0.86, 1.35 * h], [0.55, B * 0.95, B * 0.76, 1.5 * h], [0.8, B * 0.62, B * 0.4, 1.72 * h], [0.93, B * 0.26, B * 0.13, 1.88 * h], [1, 0.05, 0.02, 1.95 * h]], top, C.navy, C.white, 0, 0.5);
     p.flat(-B * 0.8, B * 0.8, -L * 0.48, -L * 0.27, y + 0.04, C.deck, RIB, 4);
-    cabin(p, [-B * 0.8, B * 0.8, -L * 0.27, L * 0.24], [-B * 0.68, B * 0.68, -L * 0.25, L * 0.1], y - 0.05, y + 1.45 * h, C.white, { win: WINL, em: 2.4 });
+    cabin(p, [-B * 0.8, B * 0.8, -L * 0.27, L * 0.24], [-B * 0.68, B * 0.68, -L * 0.25, L * 0.1], y - 0.05, y + 1.45 * h, C.white, { win: WINL, em: 2.4, fw: 0.66 });
     p.box(-B * 0.8, B * 0.8, -L * 0.4, L * 0.02, y + 1.45 * h, y + 1.6 * h, C.white, { f: 'rsletb' });
-    cabin(p, [-B * 0.58, B * 0.58, -L * 0.2, L * 0.02], [-B * 0.5, B * 0.5, -L * 0.18, -L * 0.05], y + 1.6 * h, y + 2.45 * h, C.white, { win: WIN });
+    cabin(p, [-B * 0.58, B * 0.58, -L * 0.2, L * 0.02], [-B * 0.5, B * 0.5, -L * 0.18, -L * 0.05], y + 1.6 * h, y + 2.45 * h, C.white, { win: WIN, fw: 0.85 });
     p.box(-B * 0.62, B * 0.62, -L * 0.22, -L * 0.17, y + 2.45 * h, y + 2.62 * h, C.white, { f: 'rsletb' });
     p.prism(0, -L * 0.17, 0.12, 0.05, y + 2.6 * h, y + 4 * h, 3, C.white);
     p.prism(0, -L * 0.17, 0.1, 0, y + 4 * h, y + 4.2 * h, 4, col('#FFF3D8'), { par: LAMP, lo: 1 });
@@ -544,6 +546,7 @@ export function villaJobs({ env, plan, mats, ctx }) {
           p.id = v.id; p.k = 0;
           p.at(lotFrame(v, L.flip));
           MODELS[L.type](p, L);
+          yield;
           yard(p, v, L, !!dk, v.tip);
           if (dk) {
             const D = dockLine(v, dk), end = D.v1;

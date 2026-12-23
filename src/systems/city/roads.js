@@ -632,8 +632,8 @@ export function buildRoads(net, env) {
     if (j.type === 'end') endCap(j, E, gg, env, ctx);
     else junction(j, E, gg, mg, env, signalHeads, ctx);
   }
-  // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
-  for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר). beach — סמטאות הווילות של אי הדקל: חוף ומזחים, בלי מעקה
+  for (const q of E) if (q._wg && !q.struct && !q.e.beach && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
   for (const w of ctx.walks) emitWalk(w, ctx);
   emitMarks(ctx);
   // (r2-roads-clean) עמוד רמזור שנפל על משטח של כביש אחר (צמתים צמודים, זרוע שכנה) — זז הרחק מהזרוע שלו, ואם צריך

@@ -7,7 +7,7 @@ import { PALM, palmXZ, palmDist, palmProfile } from '../../../shared/palm.js';
 export const TERR = { u: 5.8, v0: 2.4, v1: 7.4, y: 0.1, s: 2.1 };
 export const TERR_TIP = { u: 7.4, v0: 3.2, v1: 10.2, y: 0.1, s: 1.5 };
 /** המזח: חצי רוחב, גובה הדק (1.45 מ' מעל האפס, 1.2 מעל פני המים), המדרגות מהמרפסת, והכבש מהחול בצד (rw — חצי רוחב) */
-export const DOCK = { w: 1.1, y: -1.15, steps: 4, run: 0.4, rw: 0.75, rl: 3.4 };
+export const DOCK = { w: 1.1, y: -1.15, steps: 4, run: 0.32, rw: 0.75, rl: 3.4 };
 export const LIP = 0.12; // בליטת השפה של המרפסת
 
 /** מסגרת המגרש בעולם; flip — שיקוף */
@@ -17,14 +17,14 @@ export function lotFrame(v, flip = 1) {
 }
 export const frameXZ = (F, u, v) => [F.ox + F.ux * u + F.dx * v, F.oz + F.uz * u + F.dz * v];
 
-/** הקו של מזח אחד: v0 — תחילת הדק (סוף המדרגות), v1 — הקצה, vr — מרכז הכבש, side — הצד שלו, y0 — גובה החול בתחתית הכבש (מעל הרמה) */
+/** הקו של מזח אחד: v0 — תחילת הדק (סוף המדרגות), v1 — הקצה, vr — מרכז הכבש במזח, vf — מרכזו בחול (קרוב יותר לבית, רחוק מהמים), side — הצד שלו, y0 — גובה החול בתחתית הכבש (מעל הרמה) */
 export function dockLine(v, d) {
   // בקצה הענף החול גבוה יותר: הדק מתחיל בדיוק במקום שבו החול יורד לגובה שלו (12.9)
   const T = v.tip ? TERR_TIP : TERR, v0 = v.tip ? 12.9 : T.v1 + LIP + DOCK.steps * DOCK.run;
-  const v1 = (d.b[0] - v.s) * v.dir[0] + (d.b[1] - v.l) * v.dir[1], vr = v0 + DOCK.rw + 0.05, F = lotFrame(v);
-  const H = (u) => { const p = frameXZ(F, u, vr); return palmProfile(palmDist(p[0], p[1])) - PALM.Y; };
+  const v1 = (d.b[0] - v.s) * v.dir[0] + (d.b[1] - v.l) * v.dir[1], vr = v0 + DOCK.rw + 0.05, vf = T.v1 + LIP + DOCK.rw + 0.12, F = lotFrame(v);
+  const H = (u) => { const p = frameXZ(F, u, vf); return palmProfile(palmDist(p[0], p[1])) - PALM.Y; };
   const u1 = DOCK.w + DOCK.rl, side = H(-u1) >= H(u1) ? -1 : 1;
-  return { T, v0, v1, vr, side, u1, y0: H(side * u1) + 0.03 };
+  return { T, v0, v1, vr, vf, side, u1, y0: H(side * u1) + 0.03 };
 }
 
 /**
@@ -45,7 +45,7 @@ export function dockDecks(plan) {
     // לכל קטע יש קצה עגול ברדיוס w — בקצה הענף מתחילים w פנימה, שלא ישקע בחול הגבוה שלפניו
     seg(0, L.v0 + (v.tip ? DOCK.w : 0), 0, L.v1 + (v.tip ? 3 : 0), DOCK.y, DOCK.y, DOCK.w);
     if (v.tip) seg(-1.5, L.v1 + 1.5, 1.5, L.v1 + 1.5, DOCK.y, DOCK.y, 1.5);
-    else seg(L.side * L.u1, L.vr, L.side * DOCK.w, L.vr, L.y0, DOCK.y, DOCK.rw);
+    else seg(L.side * L.u1, L.vf, L.side * DOCK.w, L.vr, L.y0, DOCK.y, DOCK.rw);
   }
   return out;
 }
