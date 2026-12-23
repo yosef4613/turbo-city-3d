@@ -7,18 +7,19 @@ import { Geo, col, hash1 } from './geo.js';
 import { K, U } from './materials.js';
 import { buildLampField, setLampColors as setLampTint, LAMP_SODIUM, LAMP_LED, LAMP_MAST, LAMP_SLOTS } from './lamps.js';
 import { CURB_H, placeClear } from './roads.js';
-import { partOf, PullSet, K_LENS } from './pull.js';
+import { partOf, PullSet } from './pull.js';
+import { ATLAS, CELL as TILE, WHITE_UV, drawAtlas } from './street/furniture_kinds.js';
+import { lampModern, lampClassic, signalPole } from './street/poles.js';
+import { buildFurniture } from './street/furniture.js';
 import { SignBoard } from './signs.js';
 
 const rot = (x, z) => [-z, x];
 const CELL = 40;
-// האטלס של רשת התפאורה: חצי שמאלי לבן (כל החפצים — צבע הקודקוד), חצי ימני — פני תמרור עצור
-const WHITE_UV = [0.25, 0.5], STOP_UV = [0.5, 0, 1, 1];
+// האטלס של רשת התפאורה: תא לבן (רוב החפצים — צבע הקודקוד), פני תמרור עצור, ותאי הפרטים של ריהוט הרחוב (furniture_kinds.js)
+const STOP_UV = TILE.stop;
 function propAtlas() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128);
-  g.save(); g.translate(128, 0); drawStop(g); g.restore();
+  const c = document.createElement('canvas'); c.width = c.height = ATLAS;
+  drawAtlas(c.getContext('2d'), drawStop);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -81,29 +82,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const set = env.pull || (env.pull = new PullSet());
   const kindOf = (key, mk) => set.kindOf(key, mk);
   const P = (fn, uvFn) => { const g = new Geo(); fn(g); const geo = g.build(); const a = partOf(geo, uvFn, WHITE_UV); geo.dispose(); return a; };
-  const LAMP_P = [K.LAMP, 0, 3, 0];
-  // מוט מודרני: 8.6 מ', זרוע 2.0 לכיוון +x מקומי, ראש שטוח; הראש (LAMP) נצבע בצבע המופע (נתרן/LED/כבוי)
-  const poleModern = (g) => {
-    const c = col('#5B6166');
-    // (r2-roads-clean) 6 פאות ובלי מכסה בראש העמוד (מוסתר בזרוע): 18 משולשים פחות לפנס — העיר קיבלה כ-480 פנסים
-    // בקטעים החשוכים, וסך המשולשים של הפנסים לא עולה
-    g.cyl(0, -0.3, 0, 0.13, 0.08, 8.9, 6, c, [K.PLAIN, 0, 3, 0], { noTop: true });
-    g.cyl(0, -0.3, 0, 0.22, 0.2, 0.9, 6, c, [K.PLAIN, 0, 3, 0]);
-    g.beam(0, 8.45, 0, 2.0, 8.62, 0, 0.09, c, [K.PLAIN, 0, 3, 0]);
-    g.box(1.75, 8.52, 0, 0.95, 0.36, 0.14, 0, c, [K.PLAIN, 0, 3, 0]);
-    g.box(1.75, 8.44, 0, 0.82, 0.3, 0.08, 0, [1, 1, 1], LAMP_P, { bottom: true });
-  };
-  // פנס קלאסי (העיר העתיקה): עמוד 4.4 מ' עם פנס ארבע־צדדי
-  const poleClassic = (g) => {
-    const c = col('#2B2F2C');
-    g.cyl(0, -0.3, 0, 0.12, 0.07, 4.5, 6, c, [K.PLAIN, 0, 3, 0], { noTop: true });
-    g.cyl(0, -0.3, 0, 0.24, 0.16, 0.8, 6, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, 4.2, 0, 0.12, 0.26, 0.15, 6, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, 4.95, 0, 0.3, 0.05, 0.35, 6, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, 4.35, 0, 0.2, 0.25, 0.6, 6, [1, 1, 1], LAMP_P);
-  };
-  const K_MODERN = kindOf('lamp-modern', () => [P(poleModern)]);
-  const K_CLASSIC = kindOf('lamp-classic', () => [P(poleClassic)]);
+  // הדגמים של הפנסים והרמזורים — street/poles.js
+  const K_MODERN = kindOf('lamp-modern', () => [P(lampModern)]);
+  const K_CLASSIC = kindOf('lamp-classic', () => [P(lampClassic)]);
   const lampTint = { sodium: new THREE.Color(0xffb35c), led: new THREE.Color(0xe8f0ff) };
   const OFF_K = 0.05; // ראש פנס שבור
   // שלוליות האור (סבב 4): במקום מישורים additive עם טקסטורה רדיאלית (טבעות, "מדבקה" בזווית שטוחה, overdraw) —
@@ -153,34 +134,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
     h.phase = Math.abs(h.tx * r[0] + h.tz * r[1]) > 0.7 ? 0 : 1;
     h.armHeading = Math.round(((Math.atan2(h.tx, -h.tz) + Math.PI * 2) % (Math.PI * 2)) * 1000) / 1000;
   }
-  // רמזור = סוג אחד לכל אורך זרוע (מעוגל ל-25 ס"מ): עמוד עם ראש קטן (בגובה 3 מ'), זרוע, ראש עליון ו-6 עדשות.
+  // רמזור = סוג אחד לכל אורך זרוע (מעוגל ל-25 ס"מ): עמוד עם ראש קטן (בגובה 3 מ'), זרוע, ראש עליון ו-6 עדשות (poles.js).
   // העדשות (K_LENS) דולקות לפי צבע המופע: r — אדום, g — צהוב, b — ירוק (pull.js)
-  const LENS_Y = [0.36, 0, -0.36]; // אדום, צהוב, ירוק (יחסית למרכז הראש)
-  const LENS_C = [col('#ff2a1a'), col('#ffb000'), col('#19e07a')];
-  const lens = (g, x, y, z, s, slot) => {
-    const n = 12, r = 0.12 * s;
-    for (let i = 0; i < n; i++) {
-      const a0 = ((i + 0.5) / n) * Math.PI * 2, a1 = ((i + 1.5) / n) * Math.PI * 2;
-      // פונה ל-−z
-      g.tri([x, y, z], [x + Math.cos(a1) * r, y + Math.sin(a1) * r, z], [x + Math.cos(a0) * r, y + Math.sin(a0) * r, z], [0, 0, -1], LENS_C[slot], [0, 0], [0, 0], [0, 0], [K_LENS, slot, 3, 0]);
-    }
-  };
-  const signalKind = (arm) => kindOf('signal:' + arm, () => [P((g) => {
-    const c = col('#3E4347'), dk = col('#15181C');
-    g.cyl(0, -0.3, 0, 0.14, 0.12, 6.4, 8, c, [K.PLAIN, 0, 3, 0]);
-    g.cyl(0, -0.3, 0, 0.25, 0.2, 0.7, 8, c, [K.PLAIN, 0, 3, 0]);
-    // ראש קטן על העמוד (בגובה 3 מ'), הפנים לכיוון −z מקומי
-    g.box(0, 2.4, -0.25, 0.34, 0.26, 1.0, 0, dk, [K.PLAIN, 0, 3, 0]);
-    g.box(0, 2.42, -0.39, 0.5, 0.02, 1.16, 0, dk, [K.PLAIN, 0, 3, 0]);
-    // הזרוע והראש העליון (בקצה הזרוע, 6 מ')
-    g.beam(0, 6.0, 0, arm, 6.0, 0, 0.12, c, [K.PLAIN, 0, 3, 0]);
-    g.box(arm, 6.0 - 1.15, -0.2, 0.36, 0.28, 1.15, 0, dk, [K.PLAIN, 0, 3, 0]);
-    g.box(arm, 6.0 - 1.2, -0.35, 0.56, 0.02, 1.3, 0, col('#F2C230', 0.9), [K.PLAIN, 0, 3, 0]); // לוח רקע עם שפה צהובה
-    for (let i = 0; i < 3; i++) {
-      lens(g, 0, 2.9 + LENS_Y[i] * 0.8, -0.42, 0.8, i);
-      lens(g, arm, 6.0 - 0.575 + LENS_Y[i], -0.38, 1, i);
-    }
-  })]);
+  const signalKind = (arm) => kindOf('signal:' + arm, () => [P(signalPole(arm))]);
   const nH = signalHeads.length;
   const sigItem = new Int32Array(nH);
   signalHeads.forEach((h, k) => {
@@ -201,35 +157,8 @@ export function buildProps(world, net, signalHeads, env, mats) {
   }
   signalHeads.forEach((h, k) => paintSignal(k, h.phase === 0 ? 'green' : 'red'));
 
-  // ---------- ספסלים, פחים, ברזי כיבוי ותמרורי עצור ----------
-  const street = { bench: [], bin: [], hydrant: [], stop: [] };
-  for (const qd of net.E) {
-    if (!qd.samples || qd.samples.length < 2 || qd.sw < 2.4 || qd.e.bridge) continue;
-    if (qd.dist === 'rural' || qd.dist === 'port_airport') continue;
-    const S = qd.samples;
-    const total = S[S.length - 1].s - S[0].s;
-    if (total < 30) continue;
-    let k = 0;
-    for (let s = S[0].s + 12; s < S[S.length - 1].s - 12; s += 26, k++) {
-      const p = sampleAt(S, s);
-      const [rx, rz] = rot(p.tx, p.tz);
-      const side = (k + qd.e.id) % 2 ? 1 : -1;
-      const off = qd.hw + qd.sw - 0.7;
-      const x = p.x + rx * off * side, z = p.z + rz * off * side;
-      const y = env.H(x, z) + 0.1 + CURB_H;
-      // פונה אל הכביש
-      const fx = -rx * side, fz = -rz * side;
-      const ang = Math.atan2(-fz, fx) - Math.PI / 2;
-      const hsh = hash1(qd.e.id * 101 + k);
-      if (hsh < 0.42) street.bench.push({ x, z, y, ang, id: qd.e.id * 1000 + k });
-      else if (hsh < 0.7) street.bin.push({ x, z, y, ang, id: qd.e.id * 1000 + k });
-      else if (hsh < 0.8) {
-        const o2 = qd.hw + 0.45;
-        const hx = p.x + rx * o2 * side, hz = p.z + rz * o2 * side;
-        street.hydrant.push({ x: hx, z: hz, y: env.H(hx, hz) + 0.1 + CURB_H, ang, id: qd.e.id * 1000 + k });
-      }
-    }
-  }
+  // ---------- תמרורי עצור (הספסלים, הפחים, הברזים וכל שאר ריהוט הרחוב — street/furniture.js) ----------
+  const stops = [];
   for (const j of net.J) {
     if (j.type !== 'junction' || j.n.signal || j.list.length < 3) continue;
     // תמרור עצור בקשתות הצדדיות (הצרות)
@@ -244,28 +173,9 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // (r2-roads-clean) לא על משטח של כביש אחר / על השוליים (צמתים צמודים); אין מקום — בלי תמרור
       if (net.clearAt) { const to = placeClear(net.clearAt, x, z, -rx, -rz, it.tx, it.tz); if (!to) continue; [x, z] = to; }
       const ang = Math.atan2(it.tz, it.tx) + Math.PI / 2;
-      street.stop.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
+      stops.push({ x, z, y: env.H(x, z) + 0.1 + (qd.sw > 0 ? CURB_H : 0), ang: -ang, id: j.ni * 10 + it.ei % 10, fx: it.tx, fz: it.tz });
     }
   }
-  net.benches = street.bench; // (r3-pedestrians) הספסלים — הולכי הרגל יושבים עליהם (src/systems/peds)
-  const STREET = {
-    bench: [0.9, (g) => {
-      const wood = col('#8A5A35'), iron = col('#2B2F2C');
-      g.box(0, 0.42, 0, 1.8, 0.45, 0.06, 0, wood, [K.PLAIN, 0, 3, 0]);
-      g.box(0, 0.62, 0.22, 1.8, 0.06, 0.4, 0, wood, [K.PLAIN, 0, 3, 0]);
-      for (const x of [-0.75, 0.75]) { g.box(x, 0, 0, 0.06, 0.5, 0.45, 0, iron, [K.PLAIN, 0, 3, 0]); g.box(x, 0.45, 0.22, 0.06, 0.06, 0.6, 0, iron, [K.PLAIN, 0, 3, 0]); }
-    }],
-    bin: [0.3, (g) => {
-      g.cyl(0, 0, 0, 0.26, 0.28, 0.85, 10, col('#2F5873'), [K.PLAIN, 0, 3, 0]);
-      g.cyl(0, 0.85, 0, 0.29, 0.22, 0.08, 10, col('#2B2F2C'), [K.PLAIN, 0, 3, 0]);
-    }],
-    hydrant: [0.25, (g) => {
-      const r = col('#C8312B');
-      g.cyl(0, 0, 0, 0.14, 0.14, 0.7, 8, r, [K.PLAIN, 0, 3, 0]);
-      g.cyl(0, 0.7, 0, 0.16, 0.06, 0.16, 8, r, [K.PLAIN, 0, 3, 0]);
-      g.box(0, 0.42, 0, 0.42, 0.1, 0.1, 0, r, [K.PLAIN, 0, 3, 0]);
-    }],
-  };
   // תמרור עצור: העמוד + פני התמרור (מתומן, הטקסטורה מהאטלס של הרשת) וגב אפור — המופע מסובב לכיוון הפנים
   // (העמוד עגול — הסיבוב לא משנה אותו)
   const stopFace = (g, back) => {
@@ -279,22 +189,17 @@ export function buildProps(world, net, signalHeads, env, mats) {
   };
   const stopUv = (x, y) => [STOP_UV[0] + ((x / 0.38 + 1) / 2) * (STOP_UV[2] - STOP_UV[0]), STOP_UV[1] + (((y - 2.0) / 0.38 + 1) / 2) * (STOP_UV[3] - STOP_UV[1])];
   const K_STOP = kindOf('stop', () => [
-    P((g) => g.cyl(0, -0.2, 0, 0.04, 0.04, 2.5, 6, col('#AEB4BA'), [K.PLAIN, 0, 3, 0])),
+    P((g) => g.cyl(0, -0.2, 0, 0.04, 0.04, 2.5, 6, col('#AEB4BA'), [K.PLAIN, 0, 3, 0], { noTop: true })),
     P((g) => stopFace(g, false), stopUv),
     P((g) => stopFace(g, true)),
   ]);
-  for (const kind of ['bench', 'bin', 'hydrant', 'stop']) {
-    const list = street[kind];
-    if (!list.length) continue;
-    const kk = kind === 'stop' ? K_STOP : kindOf(kind, () => [P(STREET[kind][1])]);
-    const r = kind === 'stop' ? 0.15 : STREET[kind][0];
-    list.forEach((o) => {
-      // התמרור: הפנים פונות אל הנהגים שמגיעים (כיוון החוצה מהצומת)
-      const M = kind === 'stop' ? pose(o.x, o.y, o.z, Math.atan2(o.fx, o.fz)) : pose(o.x, o.y, o.z, o.ang);
-      const it = item(kk, M, null, 1, false);
-      addB({ id: kind + ':' + o.id, kind, x: o.x, z: o.z, y: o.y, r, item: it, ang: o.ang, M, broken: false, fall: 0 });
-    });
+  for (const o of stops) {
+    // הפנים פונות אל הנהגים שמגיעים (כיוון החוצה מהצומת)
+    const M = pose(o.x, o.y, o.z, Math.atan2(o.fx, o.fz));
+    addB({ id: 'stop:' + o.id, kind: 'stop', x: o.x, z: o.z, y: o.y, r: 0.15, item: item(K_STOP, M, null, 1, 0), ang: o.ang, M, broken: false, fall: 0 });
   }
+  // ריהוט הרחוב: תחנות אוטובוס, ספסלים, פחים, דוכנים, מה שלפני החנויות … (אותה רשת, אפס קריאות ציור). ממלא גם את net.benches
+  const furniture = buildFurniture({ world, net, env, set, kindOf, P, addB, item, pose, signalHeads, stops });
   // הרשת: כל הפריטים הרשומים (גם של landmarks והשדה) — InstancedMesh אחד
   const pullMeshObj = set.finish(mats.facade, propAtlas(), 'props-near');
   const propMat = set.material;
@@ -414,6 +319,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
 
   // ---------- שבירה ----------
   const falling = [];
+  let simT = 0, lightT = -9, lightBy = null;
   const moved = new Set(); // חפצים שהמטריצה שלהם השתנתה (נפילה / שחזור) — מעדכנים ב-frame
   function setLampOff(b, off) {
     const t = b.tint, k = off ? OFF_K : 1;
@@ -434,6 +340,10 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     b.dx = dx; b.dz = dz; b.fall = 0;
     falling.push(b);
+    // ריהוט קטן (שולחן, עציץ, ארגז…) עומד במקבצים: מכונית אחת שעוברת במקבץ = אירוע אחד בחצי שנייה — כמו פגיעה בחפץ אחד
+    // היום (המשטרה סופרת כל אירוע כעבירה, והצליל מתנגן פעם אחת)
+    if (b.light && lightBy === (by || null) && simT - lightT < 0.5) return true;
+    if (b.light) { lightBy = by || null; lightT = simT; }
     env.emit('city:prop-broken', { id, kind: b.kind, x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10, by: by || null });
     if (b.kind === 'lamp') setLampOff(b, true); // לכבות את הפנס
     return true;
@@ -446,6 +356,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   };
   // צעד סימולציה: נפילת חפצים שנשברו (דטרמיניסטי)
   function step(dt) {
+    simT += dt;
     for (let i = falling.length - 1; i >= 0; i--) {
       const b = falling[i];
       b.fall = Math.min(1, b.fall + dt * (b.kind === 'lamp' ? 0.9 : 2.2));
@@ -512,13 +423,15 @@ export function buildProps(world, net, signalHeads, env, mats) {
       }
     }
     applyFallen();
-    // מחלקות המרחק: 0 — פנסים ורמזורים, 1 — תפאורת רחוב, 2 — החלקים הנעים של העגורנים, 3 — השרוולים בשדה התעופה
+    // מחלקות המרחק: 0 — פנסים ורמזורים, 1 — תמרורים, 2 — החלקים הנעים של העגורנים, 3 — השרוולים בשדה התעופה,
+    // 5 — תחנות אוטובוס, 6 — ריהוט רחוב קטן (furniture.js)
     if (cam) {
       const R = set.radii;
       // ב-low הפנסים והרמזורים עד 200 מ' (היה 260 — ראש פנס שם 1–2 פיקסלים; שלוליות האור על הכביש — בשיידר, לא מכאן)
       // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
+      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK;
       const sr = lo ? 80 : 120;
       if (set.shadowR !== sr) { set.shadowR = sr; set.dirty = true; }
       set.refresh(cam.x, cam.z);
@@ -535,6 +448,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, frame, near,
     breakables, signalHeads, bbAtlas, signAtlas, material: propMat,
+    furniture,
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),
     lensState: (k) => sigState[k],
