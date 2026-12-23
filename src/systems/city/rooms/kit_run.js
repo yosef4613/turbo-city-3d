@@ -190,6 +190,8 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     const free = !S.menu && !R.locked;
     const f = free ? (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0) : 0, turn = free ? (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0) : 0;
     walker.step(f, 0, I.down('boost') ? 1 : 0, turn * 2.3 * dt, dt);
+    // צעדים (קצב לפי המהירות)
+    if (st.speed > 0.3) { S.foot = (S.foot || 0) + st.speed * dt; if (S.foot > (st.speed > 3.4 ? 1.15 : 0.74)) { S.foot = 0; R.sfx('step', { volume: st.speed > 3.4 ? 0.3 : 0.2 }); } }
     pose.x = origin.x + st.x; pose.z = origin.z + st.z; pose.y = origin.y + st.y; pose.heading = st.yaw; for (const e of exits) if (e.si === st.si) e.wd.step(dt, pose);
     if (S.leave) { close(S.leave); return; }
     if (S.menu || R.locked) { hint(null); return; }
@@ -243,7 +245,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
   if (renderer && renderer.compileAsync && cam) { const L = cam.layers.mask; cam.layers.set(ROOMS_LAYER); try { const p = renderer.compileAsync(root, cam, call('render', 'scene')); cam.layers.mask = L; await Promise.race([p, new Promise((r) => setTimeout(r, 6000))]); } catch { cam.layers.mask = L; } }
   if (cam) { cam.near = 0.06; cam.updateProjectionMatrix(); } call('render', 'setInterior', ROOMS_LAYER);
   mark('ready'); void readyAt; progress(1);
-  for (const a of [].concat(B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
+  for (const a of [].concat(B.ambience === undefined ? { id: 'crowd', volume: 0.05 } : B.ambience || [])) { const h = call('audio', 'play', a.id, { volume: a.volume ?? 0.2, loop: true }); if (h) S.loops.push(h); }
   const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !ctx.test ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
 
   return {

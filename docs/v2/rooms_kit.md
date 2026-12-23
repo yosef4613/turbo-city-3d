@@ -58,6 +58,9 @@ chair · bench (מושבי המתנה) · sofa · desk · counter · table (עם
 **משהו שאין:** `K.put([x,z,yaw], רוחב, עומק, גובה, (g) => { g.box(x, y, z, w, h, d, m(...), {bev}); g.cyl(x, y, z, r0, r1, h, m, seg); g.rod(a, b, r, m); g.ball(...); g.plane(...) })` — מקומי, הפנים אל ‎-z, y מהרצפה. ההתנגשות והצל נרשמים לבד.
 שלט: `K.sign({text, x, z, y, w, h, yaw, bg, fg})` או `draw(g, w, h)` · מסך חי: `K.tv(place, {w, draw(g, w, h, t, R), fps, id})` · מפת העיר חיה: `import { cityMap } from './kit_signs.js'` → `K.tv(place, {w: 3, fps: 1, draw: cityMap({ title, marks: (R) => [{x, z, color, label, blink}] })})` · חפץ נייד: `K.prop('id', [x,z,yaw], (g) => …)` → `R.props.id`.
 
+### שמע
+`ambience: [{ id: 'crowd', volume: 0.05 }]` (ברירת המחדל — המולה שקטה; `null` — שקט). צלילים: שמות מ-audio/lib/sfxlib.js. הצעדים של יוסף נשמעים לבד. בפעולות: `R.sfx('ding')`.
+
 ### דמויות (גברים, בחורים וילדים בלבד)
 `{ id, role, v, room, at: [x, z, yaw] | seat, do: 'type'|'talk'|'point', name, lines: ['…'], roam: [[x,z,yaw]…], wait: [4,10], extra: true }`
 תפקידים: doctor nurse medic patient police officer detective fire firegear clerk guard tech worker seller cook visitor elder boy — או `look` מלא (כמו npc_looks.json). `v` — גרסת מראה; **אותו role+v חולק גאומטריה** — עדיף 6–9 מראות ל-15 דמויות. `lines` → "F — לדבר". `extra` — לא ב-low. עד ~14 דמויות בקומה.
