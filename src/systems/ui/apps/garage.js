@@ -234,7 +234,7 @@ export default function createGarage(K) {
           if (!(cost > 0)) return;
           if (eco('repairCost', v.vid) !== cost) { U.toast('הנזק השתנה — המחיר עודכן', { kind: 'info', icon: 'wrench' }); K.rerender(); return; } // יורד רק המחיר שמוצג
           if (eco('repair', v.vid)) { U.toast('הרכב תוקן — כמו חדש', { kind: 'ok', icon: 'wrench' }); K.rerender(); }
-          else U.toast(!gv.unlocked.garage ? 'המוסך עוד סגור' : 'אין מספיק כסף לתיקון', { kind: 'warn' });
+          else U.toast(!gv.unlocked.garage ? 'המוסך עוד סגור' : Number(U.api('police', 'wanted')) > 0 ? 'אי אפשר לתקן בזמן מרדף — קודם להתחמק' : 'אין מספיק כסף לתיקון', { kind: 'warn' });
         }, cost > 0 ? 'primary' : 'dis', 'wrench', 'g_repair'))),
       h('div', { class: 'gr-sec' }, h('span', { text: 'הנתונים של הרכב' }), h('small', {}, 'עם השדרוגים שלך')),
       h('div', { class: 'gr-card' }, statBars(v.stats, null)),

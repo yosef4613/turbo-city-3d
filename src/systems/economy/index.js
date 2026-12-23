@@ -212,6 +212,7 @@ export default function create() {
     }
     return out;
   }
+  const chased = () => Number(call('police', 'wanted')) > 0;
   function paintCatalog() {
     const P = cfg.paint;
     const base = P.palette.map((c) => ({ id: c.id, name: c.name, hex: c.hex, price: P.price, special: false, locked: !isUnlocked('garage'), reason: isUnlocked('garage') ? null : UNLOCK_TEXT.garage }));
@@ -311,14 +312,14 @@ export default function create() {
       ctx.emit('garage:upgraded', { part, level: up[part], vid: vid || undefined });
       return true;
     },
-    // --- תיקון וצבע ---
+    // --- תיקון וצבע --- (מהטלפון, בכל מקום; אבל לא באמצע מרדף — אחרת כל נזק נמחק בלחיצה)
     repairCost(vid) {
       const v = call('vehicles', 'get', vid);
       if (!v) return 0;
       return repairPrice(cfg, v.damage, valueOfType(v.type));
     },
     repair(vid) {
-      if (!isUnlocked('garage')) return false;
+      if (!isUnlocked('garage') || chased()) return false;
       const cost = api.repairCost(vid);
       if (!(cost > 0) || money < cost) return false;
       change(-cost, 'garage:repair', 'repair');
@@ -329,7 +330,7 @@ export default function create() {
     paintCatalog,
     paint(vid, color) {
       const c = paintById(color);
-      if (!c || c.locked || !call('vehicles', 'get', vid) || sameColor(vid, c.hex)) return false; // לא גובים על הצבע שכבר יש
+      if (!c || c.locked || !call('vehicles', 'get', vid) || sameColor(vid, c.hex) || chased()) return false; // לא גובים על הצבע שכבר יש
       const setColor = fn('vehicles', 'setColor');
       if (!setColor || money < c.price) return false;
       change(-c.price, 'garage:paint', 'paint');
@@ -389,7 +390,7 @@ export default function create() {
       const v = vid ? call('vehicles', 'get', vid) : null;
       if (!v) return null;
       const r = previewStart('paint', { color: c.hex, id: c.id, price: c.price, type: v.type, vid });
-      return { kind: 'paint', color: c.hex, name: c.name, price: c.price, reason: c.locked ? c.reason : sameColor(vid, c.hex) ? 'זה כבר הצבע של הרכב' : money < c.price ? 'אין מספיק כסף' : null, vid: r ? r.vid : null };
+      return { kind: 'paint', color: c.hex, name: c.name, price: c.price, reason: c.locked ? c.reason : chased() ? 'בזמן מרדף אי אפשר לצבוע' : sameColor(vid, c.hex) ? 'זה כבר הצבע של הרכב' : money < c.price ? 'אין מספיק כסף' : null, vid: r ? r.vid : null };
     },
     previewVehicle(id) {
       const m = String(id).startsWith('story:') && ownedCars.has(id) ? { price: 0, ...modelOf(id) } : carById(id);
