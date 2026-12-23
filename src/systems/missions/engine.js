@@ -980,6 +980,11 @@ export function createEngine(ctx, story, acts) {
     if (req && req.role) {
       // הרכב של השלב: ליד המקום של השלב הקודם (שם השחקן יהיה), או לידו עכשיו
       const vidR = ensureRole(M, req.role, M.retryPose || lastTarget(i) || null);
+      // "נסה שוב": הרכב חזר למקום שבו נולד (m30: בכיכר), והשחקן לתחילת השלב, רחוק משם — הרכב בא אליו
+      if (M.retryPose && vidR && readPos().vid !== vidR) {
+        const v = vehicle(vidR), rp = M.retryPose;
+        if (v && !isBoatType(v.type) && Math.hypot(v.x - rp.x, v.z - rp.z) > 60) { try { api('vehicles').teleport(vidR, safePose(spawnPose(req.role, rp))); } catch { /* נשאר במקומו, והסמן מוביל אליו */ } }
+      }
       // "נסה שוב": יוסף ברגל → נכנס מיד לרכב הנכון שליד
       if (M.retryPose && vidR && !readPos().vid) { try { api('player').enter(vidR); } catch { /* */ } }
     } else if (s.type === 'drive_to' && s.onFoot && M.st.tg) {

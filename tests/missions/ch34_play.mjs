@@ -13,7 +13,7 @@
 //   --probe=save@<שלב>[/phase],exit@…,abort@…  בדיקות עמידות (ברירת מחדל: DEF_PROBES), נרשמות ב-report.probes; --noprobe מבטל
 //   --nog          לא לוחצים G כשמוצע "דלג לשם" (נוסעים את כל הדרך)
 //   --hold         גם לחיצות F רגילות מוחזקות שנייה (פעולות "החזק" מוחזקות תמיד עד הסוף)
-// משימה שנכשלה פעמיים — נכפית.
+// משימה שנכשלה ארבע פעמים — נכפית.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -433,6 +433,20 @@ async function playSpecial(a, obj, s) {
     if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('port'); return true; }
     if (R.room !== 'office') { await roomGo({ x: -1.5, z: -1.6 }, { stop: 0.6 }); await step(30); if ((await rooms()).room === 'office') await actionShots('office'); }
     else { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('office'); }
+    return true;
+  }
+  // מטה המשטרה (m18): בדלת, במעלית (F ובחירה 1) לקומה 2, ו-F ליד השולחן של אלון
+  if (/אלון בודק את ההוכחות/.test(obj) && R.in) { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('alon'); return true; }
+  if (/למטה עם התיק|למשרד של אלון|לאלון$/.test(obj)) {
+    if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('police'); return true; }
+    const storey = await ev(() => window.__TC3D.api('city').rooms().pos().storey);
+    if (storey !== 1) {
+      await roomAct('lift0'); await step(20); await shot('lift-menu');
+      await ev(() => { const T = window.__TC3D; dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1', key: '1', bubbles: true })); T.step(120); });
+      if ((await ev(() => window.__TC3D.api('city').rooms().pos().storey)) !== 1) await note('המעלית לא העלתה לקומה 2');
+      await shot('floor-2');
+    } else if (a.phase === 'place') { await roomAct('evidence'); await step(300); }
+    else { await step(120); await shot('alon'); }
     return true;
   }
   if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
@@ -900,8 +914,8 @@ async function playMission(id) {
         console.log(`    ✗ ${id} נכשלה (${fails})`);
         await step(90);
         await shot('failed');
-        if (fails < 2) { await tap('mission'); await step(120); if ((await st()).a) continue; }
-        await note('נכשלה פעמיים / לא חזרה מ"נסה שוב" — נכפתה');
+        if (fails < 4) { await tap('mission'); await step(120); if ((await st()).a) continue; }
+        await note('נכשלה ארבע פעמים / לא חזרה מ"נסה שוב" — נכפתה');
         await ev((id) => { const M = window.__TC3D.api('missions'); M.start(id, { force: true }); M.complete(); window.__rec.step(30); }, id);
         forced++;
       }
