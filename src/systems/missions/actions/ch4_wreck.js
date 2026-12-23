@@ -758,6 +758,28 @@ export function createNamePlate() {
   return { mesh: m, ensure(E, vid) { const V = E.api('vehicles'), o = vid && V.object3d ? V.object3d(vid) : null; if (!o) { m.removeFromParent(); return; } if (m.parent !== o) o.add(m); }, dispose() { m.removeFromParent(); g.dispose(); t.dispose(); m.material.dispose(); } };
 }
 export const namePlate = (E, M) => { const v = M.vehicles && M.vehicles.boat_motor; if (v) scoped(E, M, 'name', () => createNamePlate()).ensure(E, v); };
+// חצי המפה: קלף ישן קרוע באלכסון — קו החוף, האי, הספינה הטרופה, ונתיב מקווקו שנקטע בקרע ליד המגדלור
+export function halfMapMat() {
+  const W = 768, H = 520, c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'), r = rng(77), ink = '#4a2c12', F = '"Rubik","Assistant","Heebo","Arial Hebrew",Arial,sans-serif';
+  const tear = []; for (let i = 0; i <= 26; i++) { const k = i / 26; tear.push([W * (0.94 - 0.24 * k) + (r() - 0.5) * 26, H * k]); }
+  const edge = () => { q.beginPath(); q.moveTo(10, 8); for (const [x, y] of tear) q.lineTo(x, Math.min(H - 8, Math.max(8, y))); q.lineTo(8, H - 10); q.closePath(); };
+  q.save(); edge(); q.clip();
+  q.fillStyle = '#ecd7a2'; q.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { q.fillStyle = `rgba(150,100,45,${0.03 + r() * 0.05})`; q.beginPath(); q.arc(r() * W, r() * H, 10 + r() * 60, 0, 7); q.fill(); }
+  q.fillStyle = 'rgba(200,160,90,.75)'; q.beginPath(); q.moveTo(0, 0); q.lineTo(W, 0); q.lineTo(W, 60); q.bezierCurveTo(620, 90, 560, 150, 470, 120); q.bezierCurveTo(380, 90, 330, 190, 220, 150); q.bezierCurveTo(140, 120, 100, 200, 0, 170); q.closePath(); q.fill(); q.strokeStyle = ink; q.lineWidth = 6; q.stroke();
+  q.lineWidth = 2; q.strokeStyle = 'rgba(74,44,18,.45)'; for (let i = 0; i < 16; i++) { const x = 40 + r() * 600, y = 215 + r() * 230; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(x + 9, y - 9, x + 18, y); q.quadraticCurveTo(x + 27, y - 9, x + 36, y); q.stroke(); }
+  q.fillStyle = 'rgba(200,160,90,.85)'; q.strokeStyle = ink; q.lineWidth = 5; q.beginPath(); q.ellipse(520, 300, 88, 44, -0.2, 0, 7); q.fill(); q.stroke(); // האי
+  q.font = `700 30px ${F}`; q.fillStyle = ink; q.textAlign = 'center'; q.direction = 'rtl'; q.fillText('האי', 520, 310); q.fillText('"הנשר"', 300, 400);
+  q.lineWidth = 6; q.beginPath(); q.moveTo(248, 322); q.quadraticCurveTo(300, 362, 352, 322); q.closePath(); q.stroke(); q.beginPath(); q.moveTo(300, 322); q.lineTo(318, 262); q.moveTo(288, 286); q.lineTo(330, 282); q.stroke(); // הספינה
+  q.strokeStyle = '#a3271c'; q.lineWidth = 7; q.setLineDash([20, 14]); q.beginPath(); q.moveTo(360, 300); q.bezierCurveTo(420, 210, 560, 200, W, 170); q.stroke(); q.setLineDash([]); // הנתיב שנקטע
+  q.save(); q.translate(110, 270); q.strokeStyle = q.fillStyle = ink; q.lineWidth = 3; q.beginPath(); q.arc(0, 0, 46, 0, 7); q.stroke(); for (let i = 0; i < 4; i++) { q.rotate(Math.PI / 2); q.beginPath(); q.moveTo(0, -62); q.lineTo(10, 0); q.lineTo(-10, 0); q.closePath(); q.fill(); } q.restore(); // שושנת הרוחות
+  q.font = `800 40px ${F}`; q.fillStyle = '#7a1c12'; q.fillText('המחצית השנייה — אצל האור', 300, 474);
+  q.strokeStyle = 'rgba(110,70,30,.35)'; q.lineWidth = 4; for (const x of [250, 500]) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x + 6, H); q.stroke(); }
+  q.restore(); edge(); q.strokeStyle = 'rgba(120,75,30,.8)'; q.lineWidth = 9; q.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xf2ead8 }), d0 = m.dispose.bind(m); m.dispose = () => { t.dispose(); d0(); };
+  return m;
+}
 // התיבה של "הנשר": קרשים, חישוקי ברזל עם מסמרות, מכסה קמור ונשר פליז על המכסה. מלבישים על החפץ 'chest' הקיים (המפה שבפנים נשארת)
 export function dressChest(p) {
   const wd = C('#8a5a30'), wk = C('#5b3719'), ir = C('#7b8288'), br = C('#e3b23e'), bd = C('#9a7224'), in0 = C('#2a1a10'), base = new Geo(), lid = new Geo();
@@ -772,15 +794,15 @@ export function dressChest(p) {
   const R0 = 0.245, N = 9, arc = (k) => { const a = Math.PI * (k / N); return [Math.sin(a) * R0 * 0.72, -R0 * Math.cos(a)]; };
   for (let k = 0; k < N; k++) { const [y0, z0] = arc(k), [y1, z1] = arc(k + 1), c = w(k * 3, 1, k), c2 = mul(c, 0.72); lid.quad([-0.385, y0, z0], [-0.385, y1, z1], [0.385, y1, z1], [0.385, y0, z0], [c2, c, c, c2]); for (const x of [-0.27, 0.27]) lid.quad([x - 0.03, y0 * 1.05 + 0.006, z0 * 1.03], [x - 0.03, y1 * 1.05 + 0.006, z1 * 1.03], [x + 0.03, y1 * 1.05 + 0.006, z1 * 1.03], [x + 0.03, y0 * 1.05 + 0.006, z0 * 1.03], ir); for (const s of [-1, 1]) lid.tri([s * 0.385, 0, 0], [s * 0.385, y0, z0], [s * 0.385, y1, z1], mul(wk, 0.8)); }
   // הנשר: פרוש כנפיים, מצופה פליז
-  const e = (x, z, d = 0.022) => [x, Math.sqrt(Math.max(0, 1 - (z / R0) ** 2)) * R0 * 0.72 + d, z], F = (a, b, c, k = 1) => lid.tri(e(...a), e(...b), e(...c), [mul(br, k), br, mul(br, 0.75)]);
+  const e = (x, z, d = 0.03) => [x, Math.sqrt(Math.max(0, 1 - (z / R0) ** 2)) * R0 * 0.72 + d, z], F = (a, b, c, k = 1) => lid.tri(e(...a), e(...b), e(...c), [mul(br, k), br, mul(br, 0.75)]);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x1 = s * (0.2 - i * 0.022), z1 = -0.1 + i * 0.038; F([s * 0.02, -0.05 + i * 0.02], [x1, z1], [s * 0.02, -0.02 + i * 0.022], 1 - i * 0.06); }
-  F([-0.03, -0.06], [0.03, -0.06], [0, 0.09]); F([-0.045, 0.13], [0.045, 0.13], [0, 0.03], 0.8); lid.add(ball(0.026, 8, 6), { p: e(0, -0.085, 0.006), s: [1, 0.6, 1.2] }, br); F([0, -0.115], [0.02, -0.09], [0.045, -0.105]);
+  F([-0.034, -0.08], [0.034, -0.08], [0, 0.09]); F([-0.045, 0.13], [0.045, 0.13], [0, 0.03], 0.8); lid.add(ball(0.026, 8, 6), { p: e(0, -0.09, 0.03), s: [1, 0.6, 1.2] }, br); F([0, -0.112], [0.012, -0.085], [0.055, -0.1]);
   lid.box(0.09, 0.09, 0.02, { p: [0, -0.02, -0.262] }, br);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x2a1c0a, emissiveIntensity: 0.6 }), a = new THREE.Mesh(base.build(), m), lp = new THREE.Group(), l = new THREE.Mesh(lid.transform(new THREE.Matrix4().makeTranslation(0, 0, -0.235)).build(), m);
   lp.position.set(0, 0.38, 0.235); lp.add(l); a.castShadow = l.castShadow = true; a.receiveShadow = l.receiveShadow = true;
   const g = p.group, inside = g.children[g.children.length - 1]; for (const c of g.children) if (c !== inside) c.visible = false;
   // הצד הקדמי של החפץ המקורי הוא ‎+Z — מסובבים את המעטפת
-  const shell = new THREE.Group(); shell.rotation.y = Math.PI; shell.add(a, lp); g.add(shell); p.inside = inside; inside.position.y = 0.27;
-  const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); d0(); };
+  const shell = new THREE.Group(); shell.rotation.y = Math.PI; shell.add(a, lp); g.add(shell); p.inside = inside; inside.position.y = 0.27; if (inside.children[0]) inside.children[0].material = p.mapMat = halfMapMat();
+  const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); if (p.mapMat) p.mapMat.dispose(); d0(); };
   return p;
 }

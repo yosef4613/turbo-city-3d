@@ -374,9 +374,9 @@ const boat_escape = {
       if ((st.t > 110 && dist(p, GATE) < 500) || p.z < GATE.z + 6 && (inX || p.z < GATE.z - 45)) {
         st.phase = 'flinch'; st.t = 0; st.pass = inX; showMeter('gap', null);
         // הם מגיעים אל המעבר בדיוק מאחורינו, בכל הכוח. המצלמה בין הסלעים, מסתכלת אחורה אליהם
-        Va.teleport(mm, { x: GATE.x - 1, z: GATE.z + 52, heading: 0 }); if (Va.push) for (let i = 0; i < 15; i++) Va.push(mm, 0, -1);
+        Va.teleport(mm, { x: GATE.x - 1, z: GATE.z + 37, heading: 0 }); if (Va.push) for (let i = 0; i < 15; i++) Va.push(mm, 0, -1);
         st.path = createDriver([[p.x, p.z], [GATE.x + 6, GATE.z - 60], [672, 2080], [676, 1960], [676, 1800]], { speed: 18 }); lockPlayer(E, true);
-        st.cam.track((q3, t) => { const w = Va.get(mm) || v; return { x: GATE.x + 6.5 - t * 0.5, y: 1.9 + t * 0.2, z: GATE.z - 9, lx: lerp(GATE.x - 1, w.x, 0.8), ly: 1.7, lz: w.z, fov: lerp(44, 36, smooth(t / 1.6)) }; });
+        st.cam.track((q3, t) => { const w = Va.get(mm) || v; return { x: GATE.x + 6.5 - t * 0.5, y: 1.9 + t * 0.2, z: GATE.z - 9, lx: lerp(GATE.x - 1, w.x, 0.8), ly: 1.7, lz: w.z, fov: lerp(46, 31, smooth((t - 0.3) / 1.3)) }; });
         REAL.act(M, s, E, 'rocks', null); E.stepChanged(M);
       }
       return null;
@@ -446,11 +446,13 @@ const pier_chest = {
     if (st.t > 2.7 && !st.map) {
       b.open(1); b.inside.visible = false;
       st.map = REAL.spawnProp(c, 'paper', { kind: 'map_half', w: 0.44, d: 0.3 }, null); c.hand = st.map;
-      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) st.map.sheet.rotation.x = -0.55;
+      P(E).setAction('give', { prop: st.map.group, dy: 0.12 }); if (st.map.sheet) { st.map.sheet.rotation.x = -0.55; if (b.mapMat) st.map.sheet.material = b.mapMat; } // הקלף שהיה בתיבה
       REAL.act(M, s, E, 'take', st.map); pier_chest.shot(st, 1);
     }
+    // מקרוב: חצי המפה ממלא את המסך
+    if (st.map && st.t > 4.4 && !st.zoom) { st.zoom = true; const g = st.map.sheet || st.map.group, w = new THREE.Vector3(), fx = fwdX(st.a), fz = fwdZ(st.a), rx = Math.cos(st.a), rz = Math.sin(st.a); st.cam.track((_t, t) => { g.getWorldPosition(w); const k = lerp(1.25, 1, smooth(t / 1.4)); return { x: w.x - (fx * 0.34 - rx * 0.12) * k, y: w.y + 0.4 * k, z: w.z - (fz * 0.34 - rz * 0.12) * k, lx: w.x, ly: w.y, lz: w.z, fov: 44 }; }); }
     if (st.t > 1.6 && !st.said) { st.said = true; E.say(M, { kind: s.kind || 'scene', lines: s.lines || [] }, () => { st.fin = true; }); }
-    return st.fin && st.t > 5 ? 'done' : null;
+    return st.fin && st.t > 7.2 ? 'done' : null;
   },
   shot(st, n) {
     const q = st.spot, a = st.a, y = q.y, rx = Math.cos(a), rz = Math.sin(a), fx = fwdX(a), fz = fwdZ(a), m = st.me; // a — הכיוון מיוסף אל התיבה

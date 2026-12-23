@@ -328,7 +328,7 @@ const deal = {
     const d = marinaDock(E), N = nahum(E, M), sg = d.sz || 1, c = st.c4 = { t: 0, cam: createCam(E), n: 0, sg };
     // שניהם על שפת הרציף, הסירה מאחוריהם. x לאורך הרציף, k — פנימה מהמים אל הדק
     const at = (x, k, y = 0) => ({ x: d.x + x, z: d.z + sg * (d.edge + k), y: d.deck + y }); c.at = at; c.d = d;
-    const a = at(0.35, 0.75), b = at(1.95, 0.8), q = E.pos();
+    const a = at(0.1, 0.8), b = at(1.5, 0.5), q = E.pos();
     if (N && N.get('nahum')) { N.follow('nahum', () => ({ x: a.x, z: a.z, heading: headingOf(b.x - a.x, b.z - a.z), state: 'stand' })); N.wave('nahum', false); }
     if (!q.vid) P(E).teleport(b.x, b.z, headingOf(a.x - b.x, a.z - b.z));
     lockPlayer(E, true);
