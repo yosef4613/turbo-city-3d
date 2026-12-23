@@ -322,7 +322,7 @@ export function createShore({ ctx, api, engine, call, toast, state: gearState, u
     let ex, ey, ez, lx, ly, lz, fov = 50;
     if (S.phase === 'show') { // מלפנים: יוסף והדג, והעיר מאחור
       const big = clamp((S.c.len - 40) / 100, 0, 1), d = 1.75 + big * 0.9;
-      ex = S.x + s * d + rx * 0.5; ez = S.z + c * d + rz * 0.5; ey = S.y + 1.5; lx = S.x - rx * (0.42 + big * 0.15); lz = S.z - rz * (0.42 + big * 0.15); ly = S.y + 1.22; fov = 46;
+      ex = S.x + s * d + rx * 0.5; ez = S.z + c * d + rz * 0.5; ey = S.y + 1.5; lx = S.x - rx * (0.42 + big * 0.15); lz = S.z - rz * (0.42 + big * 0.15); ly = S.y + (R.fishK === 3 ? 0.72 : 1.22); fov = 46;
     } else {
       const far = S.phase === 'aim' ? S.edge + 5 : S.phase === 'cast' ? lerp(S.edge + 5, S.to, ease((S.t - 0.2) / S.fly)) : S.far, near = S.phase === 'land' ? 1 : 0, play = S.phase === 'wait' || S.phase === 'bite' || S.phase === 'fight', f = Math.max(S.edge + 1.4, far);
       const bk = play ? 2.35 : 3.1 - near * 0.6, rt = play ? 1.3 : 0.95 + near * 0.3; // בהמתנה ובמאבק המים במרכז, ויוסף בצד שמאל

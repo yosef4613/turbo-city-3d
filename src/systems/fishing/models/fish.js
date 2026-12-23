@@ -165,8 +165,8 @@ export function fishGeometry(id, lod = 0) {
   }
   const g = m.build('fish-' + id + '-' + lod);
   // הבטן לאורך הדג (13 נקודות, מהחרטום לזנב) — איפה כפות הידיים נוגעות בו
-  const under = Array.from({ length: 13 }, (_, i) => bot(Math.min(1, i / 12 / uT)));
-  g.userData = { under, bill: S.bill || 0, flat: !!S.flat, tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
+  const under = Array.from({ length: 13 }, (_, i) => bot(Math.min(1, i / 12 / uT))), over = Array.from({ length: 13 }, (_, i) => top(Math.min(1, i / 12 / uT)));
+  g.userData = { under, over, bill: S.bill || 0, flat: !!S.flat, tris: m.tris, top: top(0.4), bot: bot(0.4), wid: wid(0.42), gill: zOf(S.head), mouth: [0, (top(0) - bot(0)) * 0.5, -0.5], tail: zOf(1) };
   return g;
 }
 
@@ -196,13 +196,13 @@ export function fishMesh(id, len, { lod = 0 } = {}) {
   const step = (t, w) => { const dt = last == null ? 0 : clamp(t - last, 0, 0.1); last = t; ph += dt * w; if (ph > 6283) ph -= 6283.185; return dt; };
   const small = clamp(Math.pow(0.45 / Math.max(0.1, L), 0.45), 0.55, 1.7); // דג קטן מנפנף מהר יותר
   // עומק הבטן (מ') מתחת לציר בנקודה z ‏(מ', ‎- אל החרטום), כולל התנפחות
-  const under = (z) => { const q = clamp(z / L + 0.5, 0, 1) * 12, i = Math.min(11, Math.floor(q)); return (U.under[i] + (U.under[i + 1] - U.under[i]) * (q - i)) * L * (1 + 0.55 * puff); };
+  const along = (A, z) => { const q = clamp(z / L + 0.5, 0, 1) * 12, i = Math.min(11, Math.floor(q)); return (A[i] + (A[i + 1] - A[i]) * (q - i)) * L * (1 + 0.55 * puff); }, under = (z) => along(U.under, z), over = (z) => along(U.over, z); // over — גובה הגב, בלי הסנפירים
   const inflate = (k) => { puff = k; mesh.scale.set(L * (1 + 0.62 * k), L * (1 + 0.55 * k), L * (1 - 0.06 * k)); };
   const M = {
     id, len: L, group, mesh, tris: U.tris,
     // נקודות אחיזה במטרים (במרחב ה-group): הפה, מכסה הזימים, בסיס הזנב, הבטן; ‏girth — חצי גובה הגוף
     mouth: new THREE.Vector3(0, U.mouth[1] * L, -0.5 * L), gill: new THREE.Vector3(0, 0, U.gill * L), tailRoot: new THREE.Vector3(0, 0, U.tail * L), belly: new THREE.Vector3(0, -U.bot * L, -0.08 * L),
-    under, flat: U.flat, balance: U.bill ? 0.09 * L : 0, get puff() { return puff; }, // balance — מרכז הכובד ביחס לאמצע (דג חרב: אחורי, בגלל החרב)
+    under, over, flat: U.flat, balance: U.bill ? 0.09 * L : 0, get puff() { return puff; }, // balance — מרכז הכובד ביחס לאמצע (דג חרב: אחורי, בגלל החרב)
     girth: { up: U.top * L, down: U.bot * L, side: U.wid * L },
     swim(t, speed = 0.6, turn = 0) {
       const s = clamp(speed, 0, 2); step(t, (2.2 + 9.5 * s) * small);

@@ -162,7 +162,7 @@ export function createLife(ctx) {
 
   // ---------- הדוכנים ----------
   // המקום של כל דוכן — כבר אחרי ההתאמה למקומות של מכונה 86 (גם המרחק נמדד ממנו)
-  const standDefs = () => listDefs().map((d) => { const a = anchor(d.id); return a ? { ...d, x: a.x, z: a.z, heading: a.heading, anchored: true, top: a.top } : d; });
+  const standDefs = () => listDefs().map((d) => { const a = anchor(d.id); return a ? { ...d, x: a.x, z: a.z, heading: a.heading, anchored: true, top: a.top, y: a.y, drop: a.drop } : d; });
   const listDefs = () => {
     if (!data) return [];
     const out = [];
@@ -179,14 +179,14 @@ export function createLife(ctx) {
     if (!placesOf) return null;
     if (!p86) { const W = call('world', 'data'); if (!W) return null; try { p86 = placesOf(W); } catch (e) { ctx.warn('דיג: המקומות — ' + e.message); placesOf = null; return null; } }
     if (id === 'sorting' && p86.sorting) return { x: p86.sorting.x, z: p86.sorting.z, heading: -p86.sorting.a, top: p86.sorting.h + 0.02 };
-    const k = id === 'booth' && p86.kiosk;
-    return k ? { x: k.counter.x, z: k.counter.z, heading: Math.PI - k.a, top: k.counter.h + 0.02 } : null;
+    const k = id === 'booth' && p86.booth; // y — הרצפה שבתוך הביתן, גבוהה מהדשא שלפניו ב-12 ס"מ
+    return k ? { x: k.x, z: k.z, heading: k.heading, y: k.y, top: k.top, drop: 0.12 } : null;
   }
-  const place = (def) => ({ x: def.x, z: def.z, h: def.heading || 0, y: call('world', 'heightAt', def.x, def.z) || 0, anchored: !!def.anchored, top: def.top });
+  const place = (def) => ({ x: def.x, z: def.z, h: def.heading || 0, y: def.y ?? (call('world', 'heightAt', def.x, def.z) || 0), anchored: !!def.anchored, top: def.top, drop: def.drop || 0 });
   function build(def, P) {
     const obj = buildStand(P, def, { noTable: P.anchored, top: P.top });
-    call('render', 'add', obj.group);
-    if (obj.men) call('render', 'add', obj.men.group);
+    // החומרים מתקמפלים לפני שהדוכן מופיע (70 מ' משם) — בלי גמגום בדרך לבריכה
+    for (const g of [obj.group, obj.men && obj.men.group]) if (g) { const show = () => { g.visible = true; }, q = call('render', 'prepare', g); if (q && q.then) { g.visible = false; q.then(show, show); } call('render', 'add', g); }
     return obj;
   }
   function menuFor(id) {
@@ -198,6 +198,7 @@ export function createLife(ctx) {
     if (id === 'kitchen') opts.push({ label: n ? `לתרום ${n} דגים למטבח` : 'לתרום דגים — הצידנית ריקה', run: () => donate() });
     else if (def.kind === 'counter') opts.push({ label: n ? `למכור את הדגים (${n}) · ${money(F('quote', def.rate) || 0)}` : 'למכור דגים — הצידנית ריקה', run: () => sell(id, st && st.obj) });
     if (id === 'booth') for (const L of licences()) if (L.status === 'can' && L.price && !L.exam) opts.push({ label: `${L.name} · ${money(L.price)}`, run: () => buyLicence(L.id) });
+    if (id === 'booth') opts.push({ label: 'לקנות פיתיון', run: () => openBaits() });
     const kind = id === 'sorting' ? 'sorting' : id === 'nets' ? 'nets' : null;
     if (kind) {
       const d = data.shifts[kind], ok = inHours(clock().tod, d);
@@ -211,6 +212,12 @@ export function createLife(ctx) {
     menu = { id: 'fish-place:' + (++seq), ...m };
     call('ui', 'choice', menu.id, m.title, m.opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
     return true;
+  }
+  // הפיתיונות שעל המחירון של הביתן — אותם מחירים כמו ב"קרס וחכה"
+  function openBaits() {
+    const g = api('fishing') && api('fishing').gear; if (!g) return;
+    const opts = ['bait-bread', 'bait-worm', 'bait-corn', 'bait-insect', 'bait-minnow'].map((id) => g.item(id)).filter(Boolean).map((b) => { const full = g.full(b.id); return { label: full ? `${b.name} · התיק מלא` : `${b.name} · ${money(b.price)} — ${b.desc}`, run: () => { if (full) return; if (call('economy', 'spend', b.price, 'fishing:פיתיון')) { g.give(b.id); toast(`${b.name}: ${g.own(b.id)} בתיק הדיג`, { icon: 'shop' }); } else toast('אין מספיק כסף', { icon: 'coin' }); openBaits(); } }; });
+    menu = { id: 'fish-place:' + (++seq), title: 'פיתיון לבריכה', opts }; call('ui', 'choice', menu.id, menu.title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }]));
   }
   function onChoice(e) {
     if (!menu || !e || e.id !== menu.id) return;
@@ -377,7 +384,7 @@ export function createLife(ctx) {
       return list.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a));
     },
     // לבדיקות
-    test: { get state() { return S; }, get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
+    test: { get state() { return S; }, standSpots: () => standDefs().map((d) => { const P = place(d), f = toWorld(P, 0.05, 0.75); return { id: d.id, x: P.x, z: P.z, fx: f.x, fz: f.z }; }), get shift() { return shift && { kind: shift.kind, progress: shift.run.progress, answer: shift.run.answer ? shift.run.answer() : null }; }, beginShift, openMenu, menuFor, get menu() { return menu; }, stands: () => [...stands.keys()].filter((k) => stands.get(k).obj), standAt: (id) => { const d = standDefs().find((q) => q.id === id); return d ? { ...place(d), def: d } : null; }, transfers: () => transfers.length, showWall, hideWall, wall: () => (trophy ? trophy.group.position.toArray() : null), stories: () => stories && stories.status() },
   };
   life.api = { journal, buyLicence, shiftActive: () => !!shift, shopOptions, sellAt: sell, keepKg, hasTrophy: life.hasTrophy, lifeTest: life.test };
   current.life = life;

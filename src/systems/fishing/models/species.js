@@ -27,11 +27,14 @@ function shade(o, v, u, belly, side, back, { a = 0.2, b = 0.42, c = 0.6, d = 0.8
   o[3] = s * (0.55 + 0.45 * ss(0, a, w)) * (1 - 0.8 * ss(c, d, w));
 }
 // מכסה הזימים, קו הפה, נחיר, וכהות ליד העין
+// קצה מכסה הזימים: קשת מעוגלת. ‏inHead — 1 על הראש, 0 על הגוף, במעבר רך (בלי קו ישר לרוחב הדג)
+const gillU = (v, H) => { const dv = (v - 0.46) / 0.5; return H - 0.42 * H * dv * dv - 0.05 * H * ss(0.3, 0.05, v); };
+const inHead = (u, v, S) => 1 - ss(-0.02, 0.022, u - gillU(v, S.head));
 function face(o, u, v, S, { gill = 0.55, mouth = 0.62, mv = 0.42, mu = 0.1, lip = null, slope = -0.3 } = {}) {
-  const H = S.head, dv = (v - 0.46) / 0.5, gu = H - 0.16 * H * dv * dv * 1.6 - 0.05 * H * ss(0.3, 0.05, v), d = (u - gu) / 0.0045;
-  if (v < 0.86 && v > 0.04) { const g = Math.exp(-d * d) * gill * 0.62 * ss(0.86, 0.68, v) * (0.35 + 0.65 * ss(0.05, 0.4, v)); to(o, DARK, g); if (d > 0 && d < 9) for (let q = 0; q < 3; q++) o[q] *= 1 - 0.3 * (1 - d / 9) * gill; if (d < 0 && d > -5) { for (let q = 0; q < 3; q++) o[q] *= 1 + 0.1 * (1 + d / 5); } }
+  const H = S.head, gu = gillU(v, H), d = (u - gu) / 0.006, en = ss(0.84, 0.6, v) * ss(0.1, 0.34, v); // נמוג אל הגב ואל הבטן
+  if (en > 0) { to(o, DARK, Math.exp(-d * d) * gill * 0.36 * en); if (d > 0 && d < 7) { const k = 1 - d / 7; for (let q = 0; q < 3; q++) o[q] *= 1 - 0.16 * k * k * gill * en; } if (d < 0 && d > -5) for (let q = 0; q < 3; q++) o[q] *= 1 + 0.08 * (1 + d / 5) * en; }
   // קו עדין של עצם הלחי
-  const gu2 = gu - H * 0.2, d2 = (u - gu2) / 0.004; if (v > 0.12 && v < 0.6) to(o, DARK, Math.exp(-d2 * d2) * 0.16 * gill);
+  const gu2 = gu - H * 0.2, d2 = (u - gu2) / 0.004; to(o, DARK, Math.exp(-d2 * d2) * 0.1 * gill * en);
   // הפה: קו מהחרטום אחורה ומעט למטה
   if (u < mu) { const ml = mv + slope * u + 0.02 * Math.sin(u * 60), q = Math.abs(v - ml) / 0.016; to(o, DARK, Math.exp(-q * q) * mouth); if (lip) { const w = Math.abs(v - ml) / 0.045; to(o, lip, Math.exp(-w * w) * 0.5); } }
   const e = S.eye, ev = 0.5 + 0.5 * Math.min(1, e[1]) * 0.62; // הילה כהה סביב העין
@@ -63,7 +66,7 @@ export const SPECIES = {
     tail: { kind: 'fork', len: 0.18, span: 0.27, fork: 0.42 }, pec: { u: 0.29, y: -0.62, len: 0.13, w: 0.07 }, pel: { u: 0.47, len: 0.1, w: 0.06 },
     barbels: [[0.03, -0.35, 0.05], [0.05, -0.3, 0.03]],
     pal: C('#F0DFA8', '#C08B35', '#5E4318', '#8A4A26', '#C0532E'),
-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.1, b: 0.36, c: 0.55, d: 0.95, s: 0.62 }); const f = fbm(u * 9, v * 5); for (let q = 0; q < 3; q++) o[q] *= 0.88 + 0.24 * f; if (u < S.head) { o[3] *= 0.5; to(o, k, 0.2); } face(o, u, v, S, { mu: 0.05, mv: 0.36, lip: hx('#D9A35E') }); lateral(o, u, v, S, () => 0.5, 0.35); },
+    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.1, b: 0.36, c: 0.55, d: 0.95, s: 0.62 }); const f = fbm(u * 9, v * 5); for (let q = 0; q < 3; q++) o[q] *= 0.88 + 0.24 * f; { const w = inHead(u, v, S); o[3] *= 1 - 0.5 * w; to(o, k, 0.2 * w); } face(o, u, v, S, { mu: 0.05, mv: 0.36, lip: hx('#D9A35E') }); lateral(o, u, v, S, () => 0.5, 0.35); },
     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], b === 0 ? hx('#6B4A24') : S.pal[4], b ? 14 : 20, { k: 0.4 }); },
   },
   'FS-LK-02': { // אמנון: גבוה ושטוח מהצדדים, סנפיר גב ארוך עם קוצים, פסים רוחביים עדינים, זנב ישר מפוספס
@@ -131,7 +134,7 @@ export const SPECIES = {
     tail: { kind: 'fork', len: 0.18, span: 0.23, fork: 0.5 }, pec: { u: 0.265, y: -0.7, len: 0.12, w: 0.055 }, pel: { u: 0.5, len: 0.095, w: 0.05 },
     barbels: [[0.018, -0.75, 0.045], [0.055, -0.65, 0.055]],
     pal: C('#F4ECCB', '#C0A052', '#5B5026', '#A8603A', '#D9793E'),
-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.34, c: 0.52, d: 0.86, s: 0.8 }); if (u < S.head) o[3] *= 0.5; to(o, k, 0.3 * ss(0.55, 0.75, fbm(u * 14, v * 7)) * ss(0.4, 0.6, v)); face(o, u, v, S, { mu: 0.06, mv: 0.2, slope: 0.2, lip: hx('#E0A070') }); lateral(o, u, v, S, () => 0.52, 0.32); },
+    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.34, c: 0.52, d: 0.86, s: 0.8 }); o[3] *= 1 - 0.5 * inHead(u, v, S); to(o, k, 0.3 * ss(0.55, 0.75, fbm(u * 14, v * 7)) * ss(0.4, 0.6, v)); face(o, u, v, S, { mu: 0.06, mv: 0.2, slope: 0.2, lip: hx('#E0A070') }); lateral(o, u, v, S, () => 0.52, 0.32); },
     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], b === 0 ? hx('#8C6B38') : S.pal[4], 14, { k: 0.36 }); },
   },
   'FS-LK-08': { // קרפיון עשב: גליל ארוך, קשקשים גדולים עם מסגרת כהה, סנפיר גב קצר, בלי שפם
@@ -142,7 +145,7 @@ export const SPECIES = {
     fins: [{ top: 1, a: 0.44, b: 0.55, h: [0.05, 0.11, 0.095, 0.07, 0.04], rake: 0.5 }, { a: 0.78, b: 0.87, h: [0.04, 0.085, 0.06, 0.03], rake: 0.5 }],
     tail: { kind: 'fork', len: 0.17, span: 0.245, fork: 0.4 }, pec: { u: 0.235, y: -0.6, len: 0.13, w: 0.06 }, pel: { u: 0.48, len: 0.095, w: 0.055 },
     pal: C('#F5F1DC', '#AFAE80', '#4D5634', '#5A5E40', '#7F8058'),
-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.36, c: 0.55, d: 0.9, s: 0.72 }); if (u < S.head) { o[3] *= 0.55; to(o, hx('#8A8B60'), 0.25 * ss(0.3, 0.6, v)); } face(o, u, v, S, { mu: 0.045, mv: 0.5, slope: -0.4 }); lateral(o, u, v, S, (t) => 0.55 - 0.14 * Math.sin(Math.PI * t), 0.26); },
+    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.36, c: 0.55, d: 0.9, s: 0.72 }); { const w = inHead(u, v, S); o[3] *= 1 - 0.45 * w; to(o, hx('#8A8B60'), 0.25 * w * ss(0.3, 0.6, v)); } face(o, u, v, S, { mu: 0.045, mv: 0.5, slope: -0.4 }); lateral(o, u, v, S, (t) => 0.55 - 0.14 * Math.sin(Math.PI * t), 0.26); },
     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], 15, { k: 0.4 }); },
   },
   'FS-LK-09': { // חדקן: חרטום מחודד, ארבעה שפמים, שורות לוחיות עצם, סנפיר גב ליד הזנב, זנב שאונתו העליונה ארוכה
@@ -204,7 +207,7 @@ export const SPECIES = {
     fins: [{ top: 1, a: 0.37, b: 0.57, h: [0.03, 0.08, 0.1, 0.092, 0.075, 0.055, 0.03, 0.006], rake: 0.45, spiny: 1 }, { top: 1, a: 0.61, b: 0.79, h: [0.04, 0.085, 0.07, 0.052, 0.038], rake: 0.5 }, { a: 0.65, b: 0.79, h: [0.03, 0.075, 0.06, 0.035], rake: 0.5 }],
     tail: { kind: 'fork', len: 0.165, span: 0.235, fork: 0.35 }, pec: { u: 0.285, y: -0.45, len: 0.11, w: 0.05 }, pel: { u: 0.35, len: 0.1, w: 0.045 },
     pal: C('#F5F5F1', '#C3CACB', '#4A5A62', '#7B8586', '#9BA3A1'),
-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.32, c: 0.58, d: 0.88, s: 1 }); if (u < S.head) o[3] *= 0.75; const d = Math.hypot(u - S.head + 0.022, (v - 0.64) * 0.3) / 0.021; to(o, hx('#23292D'), 0.72 * (1 - ss(0.4, 1.1, d))); face(o, u, v, S, { mu: 0.115, mv: 0.47, slope: -0.8, mouth: 0.75 }); lateral(o, u, v, S, (t) => 0.62 - 0.1 * t, 0.42); },
+    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.12, b: 0.32, c: 0.58, d: 0.88, s: 1 }); o[3] *= 1 - 0.25 * inHead(u, v, S); const d = Math.hypot(u - S.head + 0.022, (v - 0.64) * 0.3) / 0.021; to(o, hx('#23292D'), 0.72 * (1 - ss(0.4, 1.1, d))); face(o, u, v, S, { mu: 0.115, mv: 0.47, slope: -0.8, mouth: 0.75 }); lateral(o, u, v, S, (t) => 0.62 - 0.1 * t, 0.42); },
     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], b === 0 ? 15 : 17, { k: 0.32, spine: b === 0 }); },
   },
   'FS-SE-05': { // לוקוס: עבה, ראש גדול ופה גדול, חום עם כתמים בהירים, סנפיר גב קוצני, זנב עגול
@@ -215,7 +218,7 @@ export const SPECIES = {
     fins: [{ top: 1, a: 0.34, b: 0.88, h: [0.03, 0.06, 0.07, 0.068, 0.064, 0.062, 0.075, 0.095, 0.09, 0.05], rake: 0.5, spiny: 0.6 }, { a: 0.68, b: 0.87, h: [0.03, 0.07, 0.1, 0.09, 0.05], rake: 0.5 }],
     tail: { kind: 'round', len: 0.18, span: 0.21, fork: -0.22 }, pec: { u: 0.355, y: -0.4, len: 0.15, w: 0.09 }, pel: { u: 0.38, len: 0.12, w: 0.05 },
     pal: C('#C99D66', '#7F5A36', '#3B2718', '#57391F', '#8C5F35'),
-    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.06, b: 0.36, c: 0.5, d: 1, s: 0.1 }); const m = fbm(u * 11 + 3, v * 5); to(o, hx('#E3CC9A'), 0.8 * ss(0.56, 0.7, m) * ss(0.05, 0.25, v)); to(o, k, 0.6 * ss(0.56, 0.7, fbm(u * 13 + 40, v * 6 + 8))); if (u < S.head) { const r = Math.sin((v - 0.6 + (u - 0.14) * 1.4) * 40); to(o, hx('#DDBE84'), 0.3 * ss(0.7, 1, r) * ss(0.12, 0.2, u)); } to(o, hx('#D8A964'), 0.4 * ss(0.12, 0, v)); face(o, u, v, S, { mu: 0.16, mv: 0.5, slope: -1.0, mouth: 0.95, lip: hx('#9C6B40'), gill: 0.7 }); },
+    paint(u, v, o, S) { const [b, s, k] = S.pal; shade(o, v, u, b, s, k, { a: 0.06, b: 0.36, c: 0.5, d: 1, s: 0.1 }); const m = fbm(u * 11 + 3, v * 5); to(o, hx('#E3CC9A'), 0.8 * ss(0.56, 0.7, m) * ss(0.05, 0.25, v)); to(o, k, 0.6 * ss(0.56, 0.7, fbm(u * 13 + 40, v * 6 + 8))); { const r = Math.sin((v - 0.6 + (u - 0.14) * 1.4) * 40); to(o, hx('#DDBE84'), 0.3 * inHead(u, v, S) * ss(0.7, 1, r) * ss(0.12, 0.2, u)); } to(o, hx('#D8A964'), 0.4 * ss(0.12, 0, v)); face(o, u, v, S, { mu: 0.16, mv: 0.5, slope: -1.0, mouth: 0.95, lip: hx('#9C6B40'), gill: 0.7 }); },
     fin(b, u, v, o, S) { rays(o, u, v, S.pal[3], S.pal[4], b === 0 ? 24 : 16, { k: 0.36, spine: b === 0 && u < 0.6, edge: b === 1 ? hx('#E8DDBE') : null, ew: 0.1 }); to(o, hx('#C99B60'), 0.5 * ss(0.56, 0.68, fbm(u * 9 + b * 5, v * 4))); },
   },
   'FS-SE-06': { // טונה כחולת סנפיר: גוף טורפדו עבה, גב כחול־כהה, זנב סהר דק, סנפירונים צהובים, עוקצי צד

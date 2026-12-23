@@ -87,6 +87,7 @@ export async function createSea(ctx, core) {
   function boardCheck(dt) {
     const b = S.ex ? S.ex.b : G.rental && fleet.byId(G.rental.boat); if (!b || !b.vid || (b.mode !== 'moored' && !b.land) || call('player', 'mode') !== 'foot') { S.far = 0; return; }
     const p = P().position(), q = quay(b), w = b.land ? -1 : 1, dx = (p.x - q[0]) * w, dz = Math.abs(p.z - q[1]);
+    if (b.land && !S.armed) { if (Math.hypot(dx, dz) > 2.2) S.armed = true; S.far = 0; return; } // הרגע ירד: לא עולים שוב בטעות לפני שהתרחק
     if (dx < 0.95 && dx > -1 && dz < 2.4 && p.y < 4 && (ctx.input.axis('x') || ctx.input.axis('y')) && Math.sin(p.heading) * w < -0.25) { S.far += dt; if (S.far > 0.12) board(b); } else S.far = 0;
   }
   function board(b) {
@@ -97,7 +98,7 @@ export async function createSea(ctx, core) {
   }
   function stepAshore(done) {
     const b = S.b; ui.hud(null); ui.keys(null); ui.status(null);
-    deck.ashore(b, () => { const to = quay(b); if (b.land) { deck.off({ x: to[0] - 0.95, z: to[1] }, -Math.PI / 2); if (b.vid) { fleet.tie(b, b.land); ctx.api('vehicles').setDriver(b.vid, 'none'); } finish(); toast('הסירה מחכה כאן. דגים מהאבנים, וחוזרים אליה בהליכה', 'info', 4200); return; } deck.off({ x: to[0] + 1.35, z: to[1] }, Math.PI / 2); if (b.vid) { fleet.moor(b); ctx.api('vehicles').setDriver(b.vid, 'none'); } deck.skipperAt(b, 'pier'); finish(); if (done) done(); });
+    deck.ashore(b, () => { const to = quay(b); if (b.land) { deck.off({ x: to[0] - 0.95, z: to[1] }, -Math.PI / 2); S.armed = false; if (b.vid) { fleet.tie(b, b.land); ctx.api('vehicles').setDriver(b.vid, 'none'); } finish(); toast('הסירה מחכה כאן. דגים מהאבנים, וחוזרים אליה בהליכה', 'info', 4200); return; } deck.off({ x: to[0] + 1.35, z: to[1] }, Math.PI / 2); if (b.vid) { fleet.moor(b); ctx.api('vehicles').setDriver(b.vid, 'none'); } deck.skipperAt(b, 'pier'); finish(); if (done) done(); });
     S.at = 'ashore';
   }
   function finish() { document.body.classList.remove('sea-crew'); S.at = null; S.b = null; S.spot = null; S.f = null; gear.clear(); core.hold(null); solids(false); ui.hud(null); ui.keys(null); ui.status(null); ui.tackle(null); ui.fight(null); ui.exam(null); prompt(null); }
@@ -195,7 +196,7 @@ export async function createSea(ctx, core) {
   // המצלמה בזמן הדיג: מאחורי הכתף ומהצד, רואים את יוסף, החכה, החוט והמים
   function shot(C, p) {
     const b = S.b, f = S.f; if (!f) return; const h = b.pose.heading + f.stand.h, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), show = f.phase === 'show', fight = f.phase === 'fight' || f.phase === 'land', k = -1;
-    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + 0.92; C.fov = 47; return; }
+    if (show) { C.x = p.x + fx * 2.9 + rx * 1.15; C.z = p.z + fz * 2.9 + rz * 1.15; C.y = p.top + 1.6; C.lx = p.x + fx * 0.3; C.lz = p.z + fz * 0.3; C.ly = p.top + (gear.resting() ? 0.7 : 0.92); C.fov = gear.resting() ? 52 : 47; return; } // דג כבד על שפת הסירה — מורידים את המבט, שהכרטיס לא יסתיר אותו
     const back = f.troll ? 2.1 : 3.5, s = f.troll ? 3.3 : 2.5; const yaw = deck.S.view.yaw, dy = S.shotYaw == null ? 0 : wrap(yaw - S.shotYaw); if (S.shotYaw == null) S.shotYaw = yaw; S.look = cl(dy, -1.2, 1.2);
     const a = S.look, ca = Math.cos(a), sa = Math.sin(a), bx = -fx * back + rx * s * k, bz = -fz * back + rz * s * k;
     C.x = p.x + bx * ca - bz * sa; C.z = p.z + bx * sa + bz * ca; C.y = p.y + 2.15 - cl(deck.S.view.pitch + 0.2, -0.4, 0.3) * 2.4; C.lx = p.x + fx * (fight ? 3 : 2.2); C.lz = p.z + fz * (fight ? 3 : 2.2); C.ly = p.y + (fight ? 0.25 : 0.55); C.fov = 56;
@@ -354,7 +355,7 @@ export async function createSea(ctx, core) {
     model, fleet, deck, ui, props, S, G, D,
     update(dt) {
       const W = S.wx && S.wxT > 0 ? S.wx : (S.wxT = 0.25, S.wx = sea()); S.wxT -= dt; ui.tick(dt);
-      if ((slow -= dt) <= 0) { slow = 1; if (S.wait4) { const b = fleet.byId(S.wait4); S.wait4 = null; if (b.vid) fleet.drop(b); fleet.spawn(b, D.landing); fleet.tie(b, D.landing); deck.skipperOn(b); deck.skipperAt(b, 'helm'); } const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 240 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 300 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); mapSpots(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'target', color: '#f2c14e', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
+      if ((slow -= dt) <= 0) { slow = 1; if (S.wait4) { const b = fleet.byId(S.wait4); S.wait4 = null; S.armed = true; if (b.vid) fleet.drop(b); fleet.spawn(b, D.landing); fleet.tie(b, D.landing); deck.skipperOn(b); deck.skipperAt(b, 'helm'); } const p = P().position(), d = fleet.presence(p.x, p.z); S.near = d; if (S.adopt) adopt(); for (const b of fleet.boats) { if (b.vid && d < 130 && !(b.mode === 'route' && !b.away && S.b !== b)) deck.skipperOn(b); else if (d > 160 && S.b !== b) deck.skipperOff(b); if (b.vid) { const wl = !!b.def.workLights && S.b === b && !!call('render', 'isNight'); ctx.api('vehicles').setWorkLights(b.vid, wl); props.deckLight(b, wl); props.lod(b, Math.hypot(p.x - b.pose.x, p.z - b.pose.z)); } } rentalTick(); mapSpots(); if (G.rental && !S.at) call('ui', 'setMarker', 'sea_boat', { x: fleet.byId(G.rental.boat).def.berth.deck[0], z: fleet.byId(G.rental.boat).def.berth.deck[1], kind: 'target', color: '#f2c14e', label: `"${fleet.byId(G.rental.boat).def.name}"` }); else if (S.mk) call('ui', 'removeMarker', 'sea_boat'); S.mk = !!(G.rental && !S.at); }
       let any = false; for (const b of fleet.boats) if (b.vid && b.mode !== 'moored') { any = true; fleet.step(b, dt); fleet.drift(b, W, dt); fleet.basinCap(b); }
       if (any) fleet.seeShips(dt);
       if (slow === 1) { const s = S.b && S.at !== 'berth' ? model.nearSpot(S.b.pose.x, S.b.pose.z, 260) : null; gear.birds(s); props.hide(s ? s.id : null); }
