@@ -70,6 +70,10 @@ async function oneRun(rep) {
     };
     requestAnimationFrame(tick);
     const calm = () => { try { A('police').clear('perf'); A('police').setWanted(0, 'perf'); } catch (e) { /* */ } I.clear(); };
+    // הקפיצות של המסלול מאפסות את מהירות הרכב; בלי התיקון המשחק חושב שהשחקן עומד (וטוען פנים, מקמפל). בזמן נסיעה מדווחים 25 מ'/שנ'
+    const posOf = P.position.bind(P);
+    let driving = false;
+    P.position = (...a) => { const o = posOf(...a); if (driving && o && P.mode() === 'drive') { o.speed = 25; o.kmh = 90; } return o; };
     async function intoCar() {
       if (P.mode() === 'drive') return true;
       const p = P.position(), vid = V.nearest(p.x, p.z, 150); if (!vid) return false;
@@ -86,7 +90,7 @@ async function oneRun(rep) {
       const pts = route(names);
       if (pts.length < 2 || !await intoCar()) return 'אין מסלול או רכב';
       let pi = 0, pos = pts[0].slice(), lt = now(); const end = lt + sec * 1000;
-      V.teleport(P.vehicle(), { x: pos[0], z: pos[1], heading: 0 }); I.hold('up');
+      V.teleport(P.vehicle(), { x: pos[0], z: pos[1], heading: 0 }); I.hold('up'); driving = true;
       while (now() < end) {
         await new Promise((r) => requestAnimationFrame(r));
         const t = now(); let rem = 25 * Math.min(0.25, (t - lt) / 1000); lt = t;
@@ -94,7 +98,7 @@ async function oneRun(rep) {
         const n = pts[(pi + 1) % pts.length], vid = P.vehicle(); if (!vid) break;
         V.teleport(vid, { x: pos[0], z: pos[1], heading: Math.atan2(n[0] - pos[0], -(n[1] - pos[1])) });
       }
-      I.clear(); return '';
+      driving = false; I.clear(); return '';
     }
     const CENTER = ['city_square', 'old_town_market', 'mall', 'hospital', 'city_square'];
     const CITY = ['garage_turbo', 'old_town_market', 'city_square', 'mall', 'hospital', 'airport_terminal', 'port_gate', 'port_containers', 'promenade', 'marina', 'island_bridge', 'hills_lookout', 'garage_turbo'];
