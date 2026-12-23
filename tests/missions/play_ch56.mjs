@@ -156,7 +156,7 @@ const roadPath = (a, b) => { const r = net.route(a, b); const p = r && r.length 
 let lessonP = null, lessonI = 0;
 function lessonPath() {
   if (lessonP) return lessonP;
-  const g = world.poi.find((q) => q.id === 'garage_turbo'), pts = [net.nearest(g.x, g.z), { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LESSON.LOT, { x: 1462, z: 2421 }, ...LESSON.PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, LESSON.FINISH], P = [];
+  const g = world.poi.find((q) => q.id === 'garage_turbo'), pts = FROM >= 'm21' ? [net.nearest(1640, 3016), ...LESSON.PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, LESSON.FINISH] : [net.nearest(g.x, g.z), { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LESSON.LOT, { x: 1462, z: 2421 }, ...LESSON.PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, LESSON.FINISH], P = [];
   for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], q = (b.raw ? null : net.route(a, b)) || [[a.x, a.z], [b.x, b.z]]; for (let j = 1; j < q.length; j++) { const n = Math.max(1, Math.round(Math.hypot(q[j][0] - q[j - 1][0], q[j][1] - q[j - 1][1]) / 4)); for (let k = 0; k <= n; k++) { const c = [q[j - 1][0] + ((q[j][0] - q[j - 1][0]) * k) / n, q[j - 1][1] + ((q[j][1] - q[j - 1][1]) * k) / n], l = P[P.length - 1]; if (!l || Math.hypot(l[0] - c[0], l[1] - c[1]) > 0.5) P.push(c); } } }
   return (lessonP = P);
 }

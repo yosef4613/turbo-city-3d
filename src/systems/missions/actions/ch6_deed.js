@@ -1395,10 +1395,10 @@ const GATES = [
 function m27Lesson(k) {
   const { E, s, st, M } = k, say = s.talk || {}, net = E.env().net, g0 = k.poi('garage_turbo'), old = g0.z < 2400;
   const near = net.nearest(g0.x, g0.z, { maxDist: 90 }) || g0;
-  const pts = old ? [near, { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LOT, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH] : [near, { x: 1319, z: 2473 }, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH];
+  const pts = old ? [near, { x: 1146, z: 2254 }, { x: 1180, z: 2378 }, ...LOT, { x: 1462, z: 2421 }, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH] : [near, ...PARK, { x: 2045, z: 2252 }, { x: 2011.5, z: 1775 }, FINISH];
   const path = routeVia(E, pts), lens = runLengths(path), LEN = lens[lens.length - 1];
   const gates = GATES.filter((g) => old || g.x > 1400).map((g) => { const pr = progressOn(path, lens, g.x, g.z, 1, path.length), q = pointAlong(path, pr.s); return { ...g, x: q.x, z: q.z, h: q.heading, s: pr.s, W: g.road ? 7.6 : 4.2, state: 0, mesh: null }; });
-  let vid = null, drv = null, i1 = 1, ps = 0, gi = 0, wait = 0, missed = 0, end = null, fin = false, farSaid = false, go = false, offT = 0;
+  let vid = null, drv = null, i1 = 1, ps = 0, gi = 0, wait = 0, missed = 0, end = null, fin = false, farSaid = false, go = false, offT = 0, lost = 0;
   const said = new Set(), talk = (id, f) => { if (id && !said.has(id) && (say[id] || f)) { said.add(id); if (say[id]) E.say(M, say[id]); if (f) f(); } };
   // הקיצורים נראים בשטח: רחבת חניה עם סימוני חניה, ושביל חצץ לאורך הנהר
   const strips = [{ pts: LOT.slice(1), w: 8.5, c: '#4c5056', lot: true }, { pts: PARK.slice(1), w: 5.2, c: '#b7a88a' }];
@@ -1458,6 +1458,8 @@ function m27Lesson(k) {
       const me = p.vid && k.vehicle(p.vid); if (me && me.damage >= 0.999) return { fail: 'wrecked' };
       const d = dist(p, v), pr = progressOn(path, lens, p.x, p.z, i1, 26);
       if (pr.dist < 60) { i1 = pr.i; ps = Math.max(ps, pr.s); }
+      // בחר דרך אחרת וחזר למסלול בהמשך: מוצאים אותו שוב, אחרת שוקי עומד ושותק עד הסוף
+      else if ((lost += dt) > 1) { lost = 0; const q = progressOn(path, lens, p.x, p.z, 1, path.length); if (q.dist < 25 && q.s > ps - 60) { i1 = q.i; ps = Math.max(ps, q.s); } }
       if (!go) { k.V.setControls(vid, { brake: 1, handbrake: 1 }); if (d < 30 && p.kmh < 60) { go = true; st.phase = 'gates'; talk('first'); k.sound('horn'); k.dirty(); } return 'hold'; }
       for (const g of gates) if (!g.mesh && dist(p, g) < 260) { gateMesh(g); break; }
       for (const o of strips) if (!o.done && (old || !o.lot) && dist(p, o.pts[0]) < 230) { strip(o); break; }
