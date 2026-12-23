@@ -13,13 +13,13 @@
 //          שליליים: משטח של חדר (קיר/רצפה/תקרה — הצללה בפינות); 0: בלי שניהם.
 //   aFac = המרחק במטרים מהפינה של הפאה, לאורך u ולאורך v.
 import * as THREE from 'three';
-import { triMaxEdge2 } from '../systems/city/geo.js';
 import { OCC_KEY, OCC_W_UNIFORMS, occBody } from './interior_cam.js';
 
 export const SURF = {
   paint: 0, concrete: 1, epoxy: 2, plaster: 3, wood: 4, metal: 5, tile: 6, brick: 7, fabric: 8, carpet: 9, rubber: 10,
   glass: 11, marble: 12, carpaint: 13, planks: 14, block: 15, rib: 16, leaf: 17, card: 18, peg: 19, glow: 20, stone: 21,
   facade: 22, asphalt: 23, terrazzo: 24, leather: 25, skin: 26, chrome: 27, books: 28, sky: 29, gold: 30, grass: 31, mirror: 32,
+  packs: 40, // אריזות מוצרים צמודות על מדף (חנויות): aPar.w — רוחב אריזה במטרים (0.05–0.49)
 };
 
 // ---------- טקסטורת הרעש (פעם אחת) ----------
@@ -287,6 +287,12 @@ else if (k < 28.5) { // גבי ספרים: רוחב וגוון לכל ספר, פ
 } else if (k < 29.5) { emis = mix(vec3(0.02, 0.035, 0.07), uSkyC * (0.75 + 0.35 * clamp(1.0 - vLoc.y / 40.0, 0.0, 1.0)), uDay); }
 else if (k < 30.5) { gl = 0.8; mt = 1.0; base *= 0.9 + 0.2 * ta.a; }
 else if (k < 31.5) { base *= 0.6 + 0.6 * ta.r + 0.3 * ta.g; base *= mix(0.12, 1.0, uDay); emis = base * 0.6; }
+else if (k > 39.5 && k < 40.5) { // מדף מוצרים: גוון, תווית וגובה לכל אריזה; ביניהן — צל המדף
+  float w = max(vPar.w, 0.05), c = floor(uv.x / w), r = floor(vLoc.y * 3.0), h = sh1(vec2(c, r)), h2 = sh1(vec2(floor(c / 3.0), r + 7.0)), f = fract(uv.x / w), v = vPar.z > 0.05 && abs(N.y) < 0.6 ? vFac.y / vPar.z : 0.5, near = 1.0 - smoothstep(0.35, 0.9, px / w);
+  base = mix(base, base.brg, step(0.62, h2)); base = mix(base, vec3(0.62, 0.58, 0.5), step(0.82, h2)); base *= 0.75 + 0.5 * h;
+  float lab = step(0.16, f) * step(f, 0.84) * step(0.3, v) * step(v, 0.62); base = mix(base, mix(vec3(0.7, 0.67, 0.6), base.gbr * 0.6, step(0.5, h)), lab * 0.75 * near);
+  base *= mix(0.85, 0.55 + 0.6 * sin(f * 3.1416), near); base *= mix(1.0, 0.12, max(step(0.78 + 0.24 * h, v), 1.0 - step(0.05, f)) * near); gl = 0.2;
+}
 else { gl = 1.0; mt = 1.0; }
 
 // ---- הצללה ----
@@ -369,6 +375,12 @@ export function markBox(G, start, x, y0, z, w, d, h, yaw, kind) {
 export function markKind(G, start, kind) { for (let i = start; i < G.count; i++) { G.q[i * 4] = kind; G.q[i * 4 + 1] = 0; G.q[i * 4 + 2] = 0; G.q[i * 4 + 3] = 0; } }
 
 // סדר ציור בתוך הרשת: חפצים קודם, משטחים גדולים (רצפה, קירות, תקרה) בסוף — פחות פיקסלים שמחושבים פעמיים. מחזיר BufferGeometry
+// ריבוע הצלע הארוכה של משולש (כמו ב-city/geo.js; כאן בלי ייבוא — הקובץ הזה בקובץ בנייה משלו, בלי תלות בעיר)
+function triMaxEdge2(src, i) {
+  const P = src.p, a = i * 3; let m = 0;
+  for (const [u, v] of [[0, 3], [3, 6], [6, 0]]) { const x = P[a + u] - P[a + v], y = P[a + u + 1] - P[a + v + 1], z = P[a + u + 2] - P[a + v + 2]; m = Math.max(m, x * x + y * y + z * z); }
+  return m;
+}
 export function buildSorted(G, big = 2.6) {
   const n = G.count, b2 = big * big, tag = new Uint8Array(n / 3); let nb = 0;
   for (let i = 0, t = 0; i < n; i += 3, t++) if (triMaxEdge2(G, i) > b2) { tag[t] = 1; nb++; }

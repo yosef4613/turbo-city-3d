@@ -19,7 +19,11 @@ import { serve } from '../../tools/serve.mjs';
 import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace } from '../../src/systems/missions/places.js';
 import { stepPlaces, defLines } from '../../src/systems/missions/story.js';
-import { STORY_TYPES } from '../../src/systems/missions/steps.js';
+import { STORY_TYPES as BASE_TYPES } from '../../src/systems/missions/steps.js';
+// סוגי השלבים של הפרקים: actions/ch<N>*.js (export const HANDLERS = { … }) — ב-Node אין import.meta.glob, לכן קוראים את השמות מהקוד
+const ACT_DIR = path.join(ROOT, 'src/systems/missions/actions');
+const STORY_TYPES = [...BASE_TYPES, ...fs.readdirSync(ACT_DIR).filter((f) => /^ch\d.*\.js$/.test(f))
+  .flatMap((f) => ((fs.readFileSync(path.join(ACT_DIR, f), 'utf8').match(/export const HANDLERS = \{([^}]*)\}/) || [])[1] || '').split(',').map((x) => x.split(':')[0].trim()).filter(Boolean))];
 
 const argv = process.argv.slice(2);
 const ONLY = (argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
@@ -37,7 +41,7 @@ if (run('a')) {
   const queue = new Set(readJson('data/voices/QUEUE.json').queue.map((q) => q.key));
   const chapters = readJson('data/story/chapters.json').chapters;
   const side = readJson('data/story/side.json');
-  const ACTIONS = new Set(['msg', 'call', 'radio', 'money', 'unlock', 'set_flag']);
+  const ACTIONS = new Set(['say', 'msg', 'call', 'radio', 'money', 'unlock', 'set_flag']);
   const KINDS = new Set(['call', 'msg', 'radio', 'scene']);
   let n = 0, badType = [], badAct = [], badChar = [], badLine = [], badPoi = [], badPlace = [], badKind = [];
   const ids = new Set();
@@ -108,7 +112,7 @@ if (needBrowser) {
   }
   fs.mkdirSync(SHOTS, { recursive: true });
   const solverSrc = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8');
-  const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
+  const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ headless: !argv.includes('--headed'), args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   // בדיקות הלוגיקה — בחלון זעיר (כל step מצייר פריים; בציור בתוכנה זה היקר)
   async function open(query, vp = { width: 192, height: 108 }) {

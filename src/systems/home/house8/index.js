@@ -18,6 +18,8 @@ import { walkDoor, arrive } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, warmSteps } from '../../../core/interior_loader.js';
 import { offload } from '../../../core/interior_offload.js';
+import { createActionMarks } from '../../../shared/interior_surf.js';
+import { INSIDE, mountInside, unmountInside } from '../inside.js'; // interior_surf
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -37,7 +39,7 @@ export function createHouse8(env) {
   let layout = null, built = null, Y0 = 0;
   let ext = 1, int = 1;
   let lod = 'far';
-  let doorW = null, doorOutW = null;
+  let doorW = null, doorOutW = null, heliMesh = null, padFree = false;
   let blockW = [];
   let farR2 = 0;
   let lastValid = null, lastVeh = null, hintKey = '';
@@ -49,7 +51,7 @@ export function createHouse8(env) {
   let peekS = null;          // { kind, n, t, group, prev }
   let stats = { far: 0, near: 0 };
   // הפנים (core/interior_loader.js): הגאומטריה ב-Worker — ברקע כשמתקרבים או מאחורי מסך המעבר; ביציאה נשאר בזיכרון
-  let inside = false, busy = false, I = null, walker = null, innerG = null, savedNear = null, actKey = '', actNow = null;
+  let inside = false, busy = false, I = null, walker = null, innerG = null, inner = null, marks = null, savedNear = null, actKey = '', actNow = null;
   // r3-interior-cam: המצלמה מאחור (רואים את יוסף) / גוף ראשון — src/shared/interior_cam.js
   let view = null;
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46 };
@@ -101,7 +103,7 @@ export function createHouse8(env) {
   const extOf = (n, isFar) => offload('house8.ext', { cfg, n, Y0, far: isFar });
   async function warmExt(list) {
     const g = new THREE.Group();
-    for (const geo of list) g.add(new THREE.Mesh(geo, mat));
+    for (const geo of list) if (geo) g.add(new THREE.Mesh(geo, mat));
     await LOAD.run(warmSteps(ctx, g));
   }
   function rebuild(n) {
@@ -110,8 +112,8 @@ export function createHouse8(env) {
     const job = (async () => {
       try {
         const { b, f } = await extOf(n, true);
-        if (my === extSeq && group) await warmExt([b.main, b.glass, f.main]);
-        if (my !== extSeq || !group) { for (const q of [b.main, b.glass, f.main]) q.dispose(); return; }
+        if (my === extSeq && group) await warmExt([b.main, b.glass, f.main, b.heli]);
+        if (my !== extSeq || !group) { for (const q of [b.main, b.glass, f.main, b.heli]) if (q) q.dispose(); return; }
         apply(n, computeLayout(cfg, n), b, f);
       } catch (e) {
         ctx.warn('בניית הבית מבחוץ — ' + (e && e.message));
@@ -132,6 +134,8 @@ export function createHouse8(env) {
     for (const m of [near, nearGlass, far, sign]) if (m) { group.remove(m); m.geometry.dispose(); if (m === sign) { m.material.map.dispose(); m.material.dispose(); } }
     near = new THREE.Mesh(built.main, mat); near.name = 'house8-near';
     nearGlass = new THREE.Mesh(built.glass, mat); nearGlass.name = 'house8-near-glass';
+    if (heliMesh) { heliMesh.geometry.dispose(); heliMesh = null; }
+    if (built.heli) { heliMesh = new THREE.Mesh(built.heli, mat); heliMesh.name = 'house8-heli'; heliMesh.castShadow = true; heliMesh.visible = !padFree; near.add(heliMesh); }
     far = new THREE.Mesh(farG.main, mat); far.name = 'house8-far';
     for (const m of [near, nearGlass, far]) { m.castShadow = true; m.receiveShadow = true; }
     nearGlass.castShadow = false; // זכוכית דקה — בלי מעבר צל (חוסך קריאות בכל שכבת צל)
@@ -165,6 +169,14 @@ export function createHouse8(env) {
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
+  // האם הנקודה בתוך אחד הבניינים (למצלמה של השחקן מבחוץ — שלא תיכנס לקירות)
+  function solidAt(X, Z, pad = 0.15) {
+    if (!built || !built.tall) return false;
+    const lx = X - cfg.origin[0], lz = Z - cfg.origin[1];
+    if (lx * lx + lz * lz > farR2) return false;
+    for (const r of built.tall) if (lx > r[0] - pad && lx < r[2] + pad && lz > r[1] - pad && lz < r[3] + pad) return true;
+    return false;
+  }
   function inBlocked(X, Z, pad = 0) {
     const lx = X - cfg.origin[0], lz = Z - cfg.origin[1];
     if (lx * lx + lz * lz > farR2) return false;
@@ -275,26 +287,49 @@ export function createHouse8(env) {
     if (job.catch) job.catch(() => {});
     yield S.CLOSE;
     S.label('גאומטריה (Worker)');
-    const data = yield job;
+    const data = yield job, IN = INSIDE(); // interior_surf: החומר והזכוכית המשותפים לשני הבתים
     const g = new THREE.Group(); g.name = 'house8-inside';
-    const inner = new THREE.Mesh(data.main, mat); inner.name = 'house8-interior'; inner.receiveShadow = true;
-    const innerGlass = new THREE.Mesh(data.glass, glassMat); innerGlass.name = 'house8-interior-glass'; innerGlass.renderOrder = 2; innerGlass.userData.shadow = false;
-    g.add(inner, innerGlass);
+    const inner = new THREE.Group(); inner.name = 'house8-interior';
+    for (const q of data.meshes) { // רשת וזכוכית לכל קומה
+      const a = new THREE.Mesh(q.main, IN.mat), b = new THREE.Mesh(q.glass, IN.glass), L = new THREE.Group();
+      a.name = 'house8-interior-f' + q.f; b.name = 'house8-interior-glass-f' + q.f; b.renderOrder = 2;
+      for (const m of [a, b]) { m.receiveShadow = false; m.castShadow = false; m.userData.shadow = false; L.add(m); }
+      inner.add(L);
+    }
+    g.add(inner);
+    // טבעת עדינה לכל פעולה — בקומה של ההולך
+    const marks = data.floors.map((L) => createActionMarks(data.actions.filter((a) => a.f === L.f && a.act !== 'exit'), { y: 0.05 }));
+    for (const q of marks) if (q) { q.mesh.visible = false; g.add(q.mesh); }
     yield 0.7;
     S.label('כרטיס');
     if (!S.sync) yield* S.warm(g);
-    return { g, data };
+    return { g, inner, marks, data };
   }
-  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }), variant: () => ext + ':' + (peekInt || int) });
+  function dropIn(V) {
+    for (const q of V.marks) if (q) q.dispose();
+    V.inner.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: dropIn, variant: () => ext + ':' + (peekInt || int) });
   function mountInterior(V) {
-    I = V.data;
-    innerG = V.g;
+    I = V.data; inner = V.inner; marks = V.marks; innerG = V.g;
     group.add(innerG);
+    mountInside(I.bake, group, I.ceil); // interior_surf: האור האפוי של הבנייה הזו
+    for (const L of inner.children) L.visible = true;
+    for (const q of marks) if (q) q.mesh.visible = false;
     walker = createWalker8(I);
   }
+  // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
+  function showFloors(st) {
+    const f0 = camFloor();
+    inner.children.forEach((L, f) => {
+      let v = f === f0 || f === st.f;
+      if (!v) for (const q of I.flights) if ((q.f === f0 && f === q.f + 1) || (q.f + 1 === f0 && f === q.f)) { const dx = Math.max(q.x0 - st.x, st.x - q.x1, 0), dz = Math.max(Math.min(q.z0, q.z1) - st.z, st.z - Math.max(q.z0, q.z1), 0); if (st.climb || dx * dx + dz * dz < 20) v = true; }
+      L.visible = v;
+    });
+  }
   function unmountInterior() {
-    if (innerG) group.remove(innerG);
-    innerG = null; I = null; walker = null;
+    if (innerG) { group.remove(innerG); unmountInside(); } // interior_surf
+    innerG = null; inner = null; marks = null; I = null; walker = null;
     LOAD.release(); // נשאר בזיכרון לכניסה הבאה
   }
   // בבדיקות דטרמיניסטיות (ctx.sync) — נכנסים באותה קריאה (מחזיר true). במשחק — מסך מעבר, קצר כשהפנים כבר מוכן (מחזיר Promise)
@@ -447,7 +482,7 @@ export function createHouse8(env) {
         const L = computeLayout(cfg, target);
         const b = sameGround() ? (await extOf(target, false)).b : buildHouse8(L, cfg, ground);
         ov.progress(0.7);
-        await warmExt([b.main, b.glass]);
+        await warmExt([b.main, b.glass, b.heli]);
         if (group) { peekExt(target, L, b); ok = true; } else { b.main.dispose(); b.glass.dispose(); }
       } else {
         peekInt = target;
@@ -462,7 +497,7 @@ export function createHouse8(env) {
   }
   function peekExt(target, L, b) {
     const g = new THREE.Group(); g.name = 'house8-peek';
-    const m1 = new THREE.Mesh(b.main, mat), m2 = new THREE.Mesh(b.glass, mat);
+    const m1 = new THREE.Mesh(b.main, mat), m2 = new THREE.Mesh(b.glass, mat); if (b.heli) m1.add(new THREE.Mesh(b.heli, mat));
     m1.castShadow = m1.receiveShadow = m2.castShadow = m2.receiveShadow = true;
     g.add(m1, m2);
     group.add(g);
@@ -564,6 +599,14 @@ export function createHouse8(env) {
       walker.place(a.x, a.z, a.f, walker.st.yaw);
       return { f: a.f, label: a.label };
     },
+    // המנחת (רמות 7–8): לפנות / להחזיר את המסוק החונה — למשימה שמנחיתה עליו מסוק. מחזיר {x, y, z, r} בעולם, או null אם אין מנחת
+    padClear(on = true) {
+      padFree = !!on; if (heliMesh) heliMesh.visible = !padFree;
+      const P = layout && layout.pad; if (!P) return null;
+      const w = toW(P.x, P.z); return { x: round(w.x), z: round(w.z), r: P.r, y: round(Y0 + (built.padTop || 0)) };
+    },
+    solidAt,
+    solidNear: (X, Z) => { const lx = X - cfg.origin[0], lz = Z - cfg.origin[1]; return !!built && lx * lx + lz * lz < farR2; },
     setLevels(e, i, again = true) {
       const ne = Math.max(1, Math.min(MAX_LEVEL, e | 0 || 1)), ni = Math.max(1, Math.min(MAX_LEVEL, i | 0 || 1));
       const changed = ne !== ext;
@@ -670,6 +713,8 @@ export function createHouse8(env) {
         wst.x = st.x; wst.z = st.z; wst.y = st.climb ? st.h : st.eyeY - EYE8; wst.eyeY = st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
         wst.speed = st.climb ? 1.3 : st.speed; wst.run = st.speed > 2.5 ? 1 : 0;
         if (view) view.frame(wst, real || 1 / 60);
+        showFloors(st); // interior_surf
+        if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }
       if (peekS) {

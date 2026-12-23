@@ -283,7 +283,7 @@ export function createInteriors(ctx, places) {
   function nearestAction(x, z) {
     let best = null, bd = 1e9;
     const y = I.walker.st.y;
-    for (const a of I.actions) { if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
+    for (const a of I.actions) { if (a.exit) continue; if (Number.isFinite(a.y) && Math.abs(a.y - y) > 1.8) continue; const d = Math.hypot(x - a.x, z - a.z); if (d < a.r && d < bd) { bd = d; best = a; } }
     return best;
   }
   // הדלתות מבחוץ: אחת לכל פתח; נבנות מחדש כשהשלב (רשימת המקומות) משתנה

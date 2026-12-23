@@ -1,5 +1,5 @@
 // ציור ואווירה — צללים מדורגים (CSM של three.js), רכים (PCF עם רדיוס), לפי האיכות (PLAN 12.2):
-// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 110 מ'.
+// high — 3 שכבות 2048 עד 1400 מ', medium — 2 שכבות 1024 עד 700 מ', low — שכבה אחת 1024 עד 110 מ' (דועך מ-88 עד 125 — FADE1).
 // החומרים: CSM צריך הגדרה לכל חומר מואר. אנחנו סורקים את הסצנה (כל כמה פריימים ובכל add) ומגדירים —
 // בשרשור: onBeforeCompile קודם של מערכת אחרת נשמר ונקרא. רשת שלא רוצה צל: userData.shadow = false.
 // סבב 3 — מי מטיל צל באיזו שכבה (layers): לכל שכבה (cascade) ביט משלה (CASCADE_LAYER + i) במצלמת הצל, וכל מטיל
@@ -88,6 +88,23 @@ function patchFade(chunk) {
   const a = chunk.indexOf('#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )'), b = chunk.indexOf('#elif defined (USE_SHADOWMAP)', a);
   return a < 0 || b < 0 ? chunk : chunk.slice(0, a) + FADE_ONE + chunk.slice(b);
 }
+// סוף טווח הצל בשכבה אחת (low): דועך לפי המרחק מהמצלמה (רדיאלי — לא זז כשמסובבים אותה) במקום קו חיתוך בעומק 110 מ'
+const FADE1 = { from: 0.8, to: 1.14 };
+const CUT1 = 'if(linearDepth >= CSM_cascades[UNROLLED_LOOP_INDEX].x && linearDepth < CSM_cascades[UNROLLED_LOOP_INDEX].y) directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow(';
+function patchFade1(chunk) {
+  const i = chunk.indexOf(CUT1), e = i < 0 ? -1 : chunk.indexOf(';', i);
+  if (e < 0) return chunk;
+  const old = chunk.slice(i, e + 1);
+  const call = old.slice(old.indexOf('getShadow('), old.lastIndexOf(':')).trim();
+  return chunk.slice(0, i) + `
+				#if CSM_CASCADES == 1
+				float tcShD = length( vViewPosition ) / max( shadowFar, 1e-3 );
+				if ( tcShD < ${FADE1.to.toFixed(2)} && directLight.visible && receiveShadow ) directLight.color *= mix( ${call}, 1.0, smoothstep( ${FADE1.from.toFixed(2)}, ${FADE1.to.toFixed(2)}, tcShD ) );
+				#else
+				${old}
+				#endif
+` + chunk.slice(e + 1);
+}
 const CASCADE_LAYER = 10;
 // עדכון מדורג של השכבות (r3-perf-gpu, ‏high): השכבה הקרובה (עד ~63 מ') — בכל פריים; שתי הרחוקות (63–308 מ', 308–1400 מ')
 // — לסירוגין, אחת בכל פריים. בפריים שבו שכבה לא מצוירת גם המטריצה שלה לא זזה (three מעדכן את shadow.matrix רק כשהוא
@@ -107,6 +124,12 @@ const _origin = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const CASCADE_BITS = (1 << CASCADE_LAYER) | (1 << (CASCADE_LAYER + 1)) | (1 << (CASCADE_LAYER + 2));
 const _view = new THREE.PerspectiveCamera(), _vp = new THREE.Matrix4(), _vf = new THREE.Frustum();
 const _vfs = [new THREE.Frustum(), new THREE.Frustum(), new THREE.Frustum()]; // לכל שכבה (cull בכמה שכבות)
+// יציבות הצל (מכונה 50). ‏CSM נועל את מרכז המפה לטקסלים ברשת שיוצאת מראשית העולם — ק"מ מהשחקן: כל תזוזה של השמש
+// (0.005° בפריים) הזיזה שם את הרשת ביותר מטקסל, וכל קצוות הצל ריצדו בכל פריים. ובנוסף גודל הקופסה השתנה עם ה-fov (שגדל עם
+// המהירות). כאן: (א) הכיוון מתקדם במדרגות קטנות (STEP — פחות מטקסל), (ב) בכל מדרגה הרשת נשארת צמודה לנקודה שלפני המצלמה
+// (phase), (ג) גודל הקופסה קבוע במדרגות (SIZE_Q) — וב-low הוא נגזר מטווח הדעיכה, לא מה-fov.
+const STEP_DEG = 0.1, STEP_MIN = 0.02, SIZE_Q = 16, REF = 25;
+const _p = new THREE.Vector3(), _f = new THREE.Vector3();
 const _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
 const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
@@ -170,6 +193,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       customSplitsCallback: (n, near, far, target) => { for (const s of q.splits) target.push(s); },
     });
     csm.fade = q.cascades > 1;
+    gridOk = false;
     for (const p of stagPos) p.set(1e9, 0, 0);
     // עומק הפוך: CSM בונה את ה-frustum הראשי מ-NDC של WebGL (‏z ‏-1..1); בעומק הפוך הקרוב = 1 והרחוק = 0
     if (renderer.capabilities && renderer.capabilities.reversedDepthBuffer && csm.mainFrustum) { csm.mainFrustum.zNear = 1; csm.mainFrustum.zFar = 0; }
@@ -177,6 +201,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     // NaN בפיקסל אחד נמרח ב-bloom על כל המסך ("מסך שחור"). מגנים על החלוקה.
     C.lights_fragment_begin = C.lights_fragment_begin.replace('clamp( dist / margin, 0.0, 1.0 )', 'clamp( dist / max( margin, 1e-6 ), 0.0, 1.0 )');
     if (dbg !== 'fade3') C.lights_fragment_begin = patchFade(C.lights_fragment_begin);
+    C.lights_fragment_begin = patchFade1(C.lights_fragment_begin);
     csmParsChunk = C.lights_pars_begin;
     patchDefault(q.cascades);
     gen++;
@@ -372,7 +397,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   function update(lightDir, color, intensity) {
     if (!csm) return;
     dir.set(lightDir.x, lightDir.y, lightDir.z).normalize();
-    csm.lightDirection.copy(dir);
+    const turned = stepDir();
     for (const l of csm.lights) {
       l.color.copy(color);
       l.intensity = intensity;
@@ -389,6 +414,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
       csm.lightMargin = Math.min(LIGHT_MARGIN, Math.max(TIGHT.minMargin, rel / sinE));
     }
     csm.update();
+    if (dbg !== '0') stabilize(turned);
     if (tight && dbg !== 'nofar') tighten();
     staggerCascades();
     if (dark) for (const l of csm.lights) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = false; }
@@ -396,21 +422,82 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
     cullPending = dbg !== 'nocull' && ((tight && q.cascades === 1) || !!q.cull);
   }
 
-  // עומק מצלמת הצל: מהמרווח מעל הקופסה עד תחתיתה (+ריפוד) — אותו חישוב כמו CSM.update (מערכת הצירים של האור)
-  function tighten() {
-    _orient.lookAt(_origin, csm.lightDirection, _up);
-    _orientInv.copy(_orient).invert();
+  // הכיוון שבשימוש: מתקדם רק כשהשמש זזה מדרגה (בשמש נמוכה הצל ארוך — מדרגה קטנה יותר)
+  const used = new THREE.Vector3(0, 0, 0);
+  function stepDir() {
+    const st = Math.max(STEP_MIN, STEP_DEG * Math.abs(dir.y)) * Math.PI / 180;
+    if (dbg !== '0' && used.distanceToSquared(dir) < st * st) { dir.copy(used); csm.lightDirection.copy(used); return false; }
+    used.copy(dir); csm.lightDirection.copy(used);
+    return true;
+  }
+
+  const grid = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 0 })); // לכל שכבה: ההיסט של רשת הטקסלים במרחב האור, ורוחב הקופסה
+  const oldInv = new THREE.Matrix4();
+  let gridOk = false;
+  const mod = (v, t) => v - Math.floor(v / t) * t;
+  // רוחב הקופסה במדרגות: עולה כשצריך, יורד רק אחרי שהצורך קטן ביותר ממדרגה
+  function stepSize(need, cur, q0) {
+    const w = Math.ceil(need / q0) * q0;
+    return !cur || w > cur || w < cur - q0 ? w : cur;
+  }
+  function stabilize(turned) {
+    oldInv.copy(_orientInv);
+    if (turned || !gridOk) { _orient.lookAt(_origin, csm.lightDirection, _up); _orientInv.copy(_orient).invert(); }
     _toLight.multiplyMatrices(_orientInv, camera.matrixWorld);
+    camera.getWorldDirection(_f);
+    _p.copy(camera.position).addScaledVector(_f, REF); // כאן הצללים לא זזים כשהרשת מתחלפת
     for (let i = 0; i < csm.frustums.length; i++) {
-      csm.frustums[i].toSpace(_toLight, _ls);
-      let lo = Infinity, hi = -Infinity;
-      for (let j = 0; j < 4; j++) {
-        const a = _ls.vertices.near[j].z, b = _ls.vertices.far[j].z;
-        if (a < lo) lo = a; if (a > hi) hi = a;
-        if (b < lo) lo = b; if (b > hi) hi = b;
+      const l = csm.lights[i], sc = l.shadow.camera, g = grid[i], F = csm.frustums[i].vertices;
+      let need, ahead = 0;
+      if (q.tight) {
+        // הנפח שבאמת מקבל צל: גזרה ברדיוס R (סוף הדעיכה) בתוך חרוט הראייה — כדור אחד מכסה אותה בכל כיוון מבט
+        const R = q.far * FADE1.to, c = F.far[0];
+        const cosA = -c.z / c.length(), sinA = Math.sqrt(1 - cosA * cosA);
+        ahead = R * 0.57;
+        need = 2 * Math.max(ahead, Math.hypot(R * cosA - ahead, R * sinA));
+      } else {
+        need = Math.max(F.far[0].distanceTo(F.far[2]), F.far[0].distanceTo(F.near[2]));
+        if (csm.fade) { const f = Math.max(camera.far, csm.maxFar) - camera.near; const d = F.far[0].z / f; need += 0.25 * d * d * f; }
       }
+      const w = stepSize(need, gridOk ? g.w : 0, q.tight ? SIZE_Q : Math.pow(2, Math.floor(Math.log2(need))) / 8);
+      const tx = w / q.size;
+      if (!gridOk) { g.x = g.y = 0; } else if (turned || w !== g.w) {
+        const t0 = g.w / q.size;
+        _c.copy(_p).applyMatrix4(oldInv);
+        const fx = mod(_c.x - g.x, t0) / t0, fy = mod(_c.y - g.y, t0) / t0;
+        _c.copy(_p).applyMatrix4(_orientInv);
+        g.x = mod(_c.x - fx * tx, tx); g.y = mod(_c.y - fy * tx, tx);
+      }
+      g.w = w;
+      if (sc.right !== w / 2) { sc.left = sc.bottom = -w / 2; sc.right = sc.top = w / 2; sc.updateProjectionMatrix(); }
+      if (q.tight) {
+        _c.copy(camera.position).addScaledVector(_f, ahead).applyMatrix4(_orientInv);
+        _c.z += w / 2 + csm.lightMargin;
+      } else {
+        csm.frustums[i].toSpace(_toLight, _ls);
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity;
+        for (let j = 0; j < 8; j++) {
+          const v = j < 4 ? _ls.vertices.near[j] : _ls.vertices.far[j - 4];
+          if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x;
+          if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
+          if (v.z > z1) z1 = v.z;
+        }
+        _c.set((x0 + x1) / 2, (y0 + y1) / 2, z1 + csm.lightMargin);
+      }
+      _c.x = Math.floor((_c.x - g.x) / tx) * tx + g.x;
+      _c.y = Math.floor((_c.y - g.y) / tx) * tx + g.y;
+      _c.applyMatrix4(_orient);
+      l.position.copy(_c);
+      l.target.position.copy(_c).add(csm.lightDirection);
+    }
+    gridOk = true;
+  }
+
+  // עומק מצלמת הצל (tight): המרווח מעל הקופסה + הקופסה עצמה + ריפוד
+  function tighten() {
+    for (let i = 0; i < csm.frustums.length; i++) {
       const l = csm.lights[i], sc = l.shadow.camera;
-      const far = Math.min(LIGHT_FAR, csm.lightMargin + (hi - lo) + TIGHT.pad);
+      const far = Math.min(LIGHT_FAR, csm.lightMargin + (sc.right - sc.left) + TIGHT.pad);
       if (Math.abs(sc.far - far) > 0.5) { sc.far = far; sc.updateProjectionMatrix(); }
       l.shadow.bias = -BIAS_M / (sc.far - sc.near);
     }

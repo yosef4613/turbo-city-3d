@@ -74,7 +74,7 @@ function cellList() {
   add('prayer', 380, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'חדר תפילה', 'PRAYER ROOM', '✡', 'right', '#1d2f5e'));
   add('lounge', 380, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'טרקלין עסקים', 'BUSINESS LOUNGE', '★', 'right', '#3b2a1a'));
   add('rental', 670, 100, (g, x, y, w, h) => {
-    wayfind(g, x, y, w * 0.72, h, 'השכרת רכב · מוניות', 'CAR RENTAL · TAXI', '🚕', 'right', '#a0522d');
+    wayfind(g, x + w * 0.28, y, w * 0.72, h, 'השכרת רכב · מוניות', 'CAR RENTAL · TAXI', '🚕', 'right', '#a0522d');
     logoBox(g, 'airport-taxi', x + 4, y + 4, w * 0.28 - 8, h - 8, 4);
   });
   add('atm', 380, 80, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'כספומט', null, '₪', 'right', '#2e5c8a'));

@@ -17,7 +17,7 @@ const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation San
 // חומר לכל רמת ציור (r4-gfx-inside2): אותה תוכנית שיידר, מפה אפויה משלה. נשמרים בין כניסות — כך התוכנית לא נזרקת ולא מתקמפלת שוב
 const POOL = [];
 function levelMat(i) {
-  if (!POOL[i]) { const u = createSurfUniforms(); POOL[i] = { u, mat: createSurfMaterial(u) }; }
+  if (!POOL[i]) { const u = createSurfUniforms(); u.uGain.value = 0.84; POOL[i] = { u, mat: createSurfMaterial(u) }; }
   return POOL[i];
 }
 let GLASS = null;

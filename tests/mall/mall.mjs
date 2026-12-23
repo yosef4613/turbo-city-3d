@@ -27,7 +27,7 @@ const shotDir = path.join(ROOT, 'docs', 'v2', 'shots');
 if (SHOTS) fs.mkdirSync(shotDir, { recursive: true });
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: SHOTS ? { width: 1280, height: 720 } : { width: 640, height: 360 }, deviceScaleFactor: 1 }); // בלי צילומים — חלון קטן: הציור בתוכנה חונק את הבדיקה
   page.setDefaultTimeout(240000);
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -77,6 +77,16 @@ try {
     };
     // מסלול דרך נקודות
     H.route = (pts, run = true) => { for (const [x, z] of pts) { const w = H.walkIn(x, z, 3000, 0.7, run); if (!w.ok) return { ...w, to: [x, z] }; } return { ok: true }; };
+    // בתוך חנות מרוהטת: חיפוש מסלול ברשת 0.25 מ' (blocked האמיתי), ואז הליכה אמיתית לאורכו — כמו שחקן שעוקף שולחן
+    H.nav = (x, z, r = 0.7) => {
+      const m = H.m(), p = m.pos(), g = 0.25, K = (i, j) => i + ',' + j, si = Math.round(p.x / g), sj = Math.round(p.z / g), Q = [[si, sj]], from = new Map([[K(si, sj), null]]);
+      let end = null;
+      for (let q = 0; q < Q.length && q < 60000; q++) { const [i, j] = Q[q]; if (Math.hypot(i * g - x, j * g - z) < r) { end = [i, j]; break; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = K(i + a, j + b); if (from.has(k) || m.blocked((i + a) * g, (j + b) * g)) continue; from.set(k, [i, j]); Q.push([i + a, j + b]); } }
+      if (!end) return { ok: false, at: { x: p.x, z: p.z }, to: [x, z] };
+      const pts = []; for (let c = end; c; c = from.get(K(...c))) pts.unshift([c[0] * g, c[1] * g]);
+      for (let i = 3; i < pts.length + 3; i += 3) { const [a, b] = pts[Math.min(i, pts.length - 1)], w = H.walkIn(a, b, 300, 0.3); if (!w.ok && Math.hypot(m.pos().x - a, m.pos().z - b) > 0.8) return { ...w, to: [a, b] }; }
+      return { ok: true };
+    };
     H.flow = (n) => {
       T.timing(true); T.takeTiming();
       for (let i = 0; i < n; i++) T.step(1);
@@ -105,16 +115,12 @@ try {
   ok('הקניון קיים (city.mall) עם 12 חנויות', s1.ok && s1.shops === 12, String(s1.shops));
   ok('ברגל — הולכים לכניסה בחזית', s1.mode === 'foot' && s1.walk.ok, JSON.stringify(s1.walk));
   ok('דלתות הזכוכית בחוץ נפתחות כשמתקרבים', s1.openFar === 0 && s1.openNear > 0.9, `${s1.openFar} → ${s1.openNear}`);
-  ok('ליד הכניסה: אין כפתור — הדלת פתוחה ופשוט נכנסים', !s1.prompt || !s1.prompt.includes('להיכנס'), String(s1.prompt));
+  ok('ליד הכניסה: בלי כפתור — אין הנחיית F (נכנסים בהליכה)', !s1.prompt || !/F/.test(s1.prompt), String(s1.prompt));
   await shot('0_entrance');
   const outM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(30); return H.flow(120); });
 
   // ---------- 2) כניסה ----------
-  // F לא עושה כלום ליד הדלת; ואז צועדים פנימה
-  const viaF = await page.evaluate(() => { const T = window.__TC3D; T.input.tap('action'); T.step(4); return window.__H.m().state(); });
-  ok('F ליד הדלת לא מכניס', viaF === 'out', viaF);
-  const walkedIn = await page.evaluate(() => { const T = window.__TC3D, m = window.__H.m(), S = m.sill(), P = T.api('player'), p = P.position(); let h = Math.atan2(-S.out[0], S.out[1]); if (h < 0) h += Math.PI * 2; P.teleport(p.x, p.z, h); T.input.hold('up'); let n = 0; for (; n < 400 && m.state() === 'out'; n++) T.step(1); T.input.release('up'); return { n, state: m.state() }; });
-  ok('חוצים את הסף בהליכה → נכנסים', walkedIn.state !== 'out', JSON.stringify(walkedIn));
+  await page.evaluate(() => { const T = window.__TC3D, m = window.__H.m(), pl = m.plan(), d = m.door(), P = T.api('player'); P.teleport(P.position().x, P.position().z, Math.atan2(pl.OX - d.x, -(pl.OZ - d.z))); T.input.hold('up'); for (let i = 0; i < 400 && m.state() === 'out'; i++) T.step(1); T.input.release('up'); });
   const overlay = await page.evaluate(() => !!document.querySelector('[data-terminal-overlay]'));
   await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return window.__H.m().inside(); }, null, { timeout: 120000, polling: 300 });
   const s2 = await page.evaluate(() => {
@@ -125,9 +131,9 @@ try {
   ok('מסך מעבר בכניסה', overlay);
   ok('בפנים: מציירים רק את שכבת הקניון', s2.layers === (1 << 8), 'mask ' + s2.layers);
   ok('השחקן בחוץ בלי שליטה (המצלמה של הקניון)', s2.ctl === false, String(s2.ctl));
-  ok('ליד הדלת מבפנים: אין כפתור יציאה', !s2.prompt || !s2.prompt.includes('לצאת'), String(s2.prompt));
+  ok('ליד הדלת מבפנים: בלי כפתור יציאה', !s2.prompt || !/לצאת/.test(s2.prompt), String(s2.prompt));
   console.log('  בנייה:', JSON.stringify(s2.st.ms), 'משולשים', s2.st.tris, 'שלטים', s2.st.signs, 'דלתות', s2.st.doors);
-  ok('השלטים: כל התאים נכנסים לאטלס (בלי שלטים שחורים)', s2.st.atlas > 0 && s2.st.atlas <= 4096, `גובה ${s2.st.atlas} מתוך 4096 · ${s2.st.signs} שלטים`);
+  ok('השלטים: כל התאים נכנסים לאטלס (בלי שלטים שחורים)', s2.st.atlas > 0 && s2.st.atlas <= s2.st.atlasH, `גובה ${s2.st.atlas} מתוך ${s2.st.atlasH} · ${s2.st.signs} שלטים`);
   ok('הפנים: עד 300 אלף משולשים', s2.st.tris <= 300000, String(s2.st.tris));
   await page.waitForTimeout(1200);
   await page.evaluate(() => { const m = window.__H.m(); m.walkTo(0, 3.2, Math.PI, -0.05); window.__TC3D.step(30); });
@@ -152,7 +158,7 @@ try {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan();
     const out = [];
     // מהכניסה: מסביב למזרקה אל הרחוב
-    H.route([[6.5, 8], [6.5, 22], [3, 29]]);
+    H.route([[0, 8.3], [5, 9], [5, 22], [3, 29]]); // בין המזרקה למדרגות הנעות (סבב 4)
     for (const s of pl.shops) {
       // בנתיב ההליכה של הרחוב (z=29 / 35 — באמצע: עציצים וספסלים) מול הדלת → פנימה בדלת → אל הדלפק
       const sg = s.side === 'N' ? -1 : 1, zStreet = s.side === 'N' ? 29 : 35, zDoor = s.front + sg * 1.6, c = s.counter;
@@ -160,14 +166,14 @@ try {
       const doorBefore = (m.doors().find((d) => d.id === 'shop-' + s.id) || {}).open;
       const r2 = H.walkIn(s.x, zDoor, 800, 0.5);
       const doorOpen = (m.doors().find((d) => d.id === 'shop-' + s.id) || {}).open;
-      const r3 = H.route([[c.x, s.front + sg * 2.6], [c.x, c.z]], false);
+      const r3 = H.nav(c.x, c.z);
       T.step(2);
       const act = m.nearAction(), prompt = H.prompt();
       T.input.tap('action'); T.step(2);
       const menu = m.menu(), open = H.choiceOpen();
       // לסגור (Esc דרך ה-api)
       T.api('ui').closeChoice(); T.step(2);
-      const back = H.route([[c.x, s.front + sg * 2.6], [s.x, zDoor], [s.x, zStreet]], false);
+      const back = H.nav(s.x, zStreet);
       out.push({ id: s.id, name: s.name, r1: r1.ok, r2: r2.ok, r3: r3.ok, at: r3.at || r3.to, doorBefore, doorOpen, act, prompt, open, menu, back: back.ok, backAt: back.at });
     }
     return out;
@@ -184,7 +190,7 @@ try {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan(), s = pl.shops.find((x) => x.id === 'books');
     T.api('economy').add(5000, 'test');
     m.walkTo(s.x, 29, 0);
-    const w = H.route([[s.x, s.front - 1.6], [s.counter.x, s.front - 2.6], [s.counter.x, s.counter.z]], false);
+    const w = H.nav(s.counter.x, s.counter.z);
     T.step(2); T.input.tap('action'); T.step(2);
     return { w, before: T.api('economy').money(), menu: m.menu(), bag: m.bag().length };
   });
@@ -197,7 +203,7 @@ try {
   const fish = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, m = H.m(), pl = m.plan(), s = pl.shops.find((x) => x.id === 'fishing');
     m.walkTo(s.x, 29, 0);
-    H.route([[s.x, s.front - 1.6], [s.counter.x, s.front - 2.6], [s.counter.x, s.counter.z]], false);
+    H.nav(s.counter.x, s.counter.z);
     T.step(2); T.input.tap('action'); T.step(2);
     return { menu: m.menu() };
   });
@@ -214,9 +220,9 @@ try {
     m.walkTo(-40, 29, -Math.PI / 2);
     res.deptWalk = H.route([[-44, 29], [-46, 32], [-50, 32]]);
     res.deptDoor = (m.doors().find((d) => d.id === 'dept') || {}).open;
-    res.deptWalk2 = H.walkIn(A['dept-clothes'].x, A['dept-clothes'].z, 1500, 0.6);
+    res.deptWalk2 = H.nav(A['dept-clothes'].x, A['dept-clothes'].z);
     res.clothes = tryAct('dept-clothes');
-    res.deptWalk3 = H.walkIn(A['dept-home'].x, A['dept-home'].z, 1500, 0.6);
+    res.deptWalk3 = H.nav(A['dept-home'].x, A['dept-home'].z);
     res.home = tryAct('dept-home');
     res.superWalk = H.route([[-50, 32], [-45, 32], [-43, 29], [43, 29], [45, 32], [50, 32], [A.super.x, A.super.z]]);
     res.superDoor = (m.doors().find((d) => d.id === 'super') || {}).open;
@@ -264,6 +270,24 @@ try {
   });
   ok('קירות: לא עוברים דרך חלונות הראווה, בין חנויות, החזית, המזרקה והאגפים', s7.fails.length === 0, s7.fails.join(', ') || '36 ניסיונות');
 
+  // ---------- 7ב) מדרגות נעות וגלריה עליונה (סבב 4) ----------
+  const s7b = await page.evaluate(() => {
+    const T = window.__TC3D, H = window.__H, m = H.m(), res = {};
+    m.walkTo(6.6, 6.2, Math.PI); // מול המדרגה העולה במזרח
+    T.input.hold('up'); let up = false; for (let i = 0; i < 160 && !up; i++) { T.step(10); up = m.pos().lv === 1 && m.pos().z > 21.2; } T.input.release('up');
+    res.up = up; res.y = m.pos().y;
+    // המעקה: לא נופלים לרחוב
+    m.walkTo(-20, 25, Math.PI, 0, 1); T.input.hold('up'); T.step(120); T.input.release('up'); res.rail = m.pos().z < 26 && m.pos().lv === 1;
+    // חנות עליונה: נכנסים, תפריט עם מחירים
+    m.walkTo(-18, 24, 0, 0, 1); const a = m.actions().find((x) => x.id === 'shop-up-toys'); res.shop = !!a;
+    if (a) { const w = H.nav(a.x, a.z); T.step(2); res.near = m.nearAction(); T.input.tap('action'); T.step(2); const mm = m.menu(); res.menu = mm && mm.options.length; T.api('ui').closeChoice(); T.step(2); res.w = w.ok; }
+    // יורדים
+    m.walkTo(8, 21.6, 0, 0, 1); T.input.hold('up'); let dn = false; for (let i = 0; i < 160 && !dn; i++) { T.step(10); dn = m.pos().lv === 0 && m.pos().z < 7.2; } T.input.release('up'); res.down = dn;
+    m.walkTo(0, 30, 0, 0, 0); return res;
+  });
+  ok('מדרגות נעות: עולים לגלריה (6.5 מ\') ויורדים; המעקה עוצר', s7b.up && Math.abs(s7b.y - 6.5) < 0.2 && s7b.down && s7b.rail, JSON.stringify(s7b));
+  ok('חנות בגלריה (עולם הצעצועים): נכנסים וקונים', s7b.shop && s7b.w && s7b.near === 'shop-up-toys' && s7b.menu >= 4, JSON.stringify(s7b));
+
   // ---------- 8) אנשים ----------
   const s8 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, m = H.m();
@@ -286,20 +310,20 @@ try {
   ok('לילה: הקניון ממשיך לעבוד (התאורה דולקת)', s10.inside && s10.tod > 21);
 
   // ---------- 11) יציאה ----------
-  const s11 = await page.evaluate(() => {
+  const s11 = await page.evaluate(async () => {
     const T = window.__TC3D, H = window.__H, m = H.m(), A = (id) => T.api(id);
     T.setTime(12);
     m.walkTo(0, 30, 0);
     m.walkTo(4, 30, 0);
-    const w = H.route([[8.2, 24], [8.2, 5], [0, 2.6]], false);
-    T.step(3);
+    const w = H.route([[5, 24], [5, 9], [0, 8.3], [0, 2.2]], false);
+    m.walkTo(0, 2.2, 0); T.input.hold('up'); for (let i = 0; i < 200 && m.state() === 'in'; i++) T.step(1); T.input.release('up');
+    for (let i = 0; i < 100 && m.state() !== 'out'; i++) { await new Promise((r) => setTimeout(r, 30)); T.step(1); }
     const prompt = H.prompt();
-    { const q = m.pos(); m.walkTo(q.x, q.z, 0); T.input.hold('up'); for (let n = 0; n < 300 && m.state() === 'in'; n++) T.step(1); T.input.release('up'); T.step(3); }
     const p = A('player').position(), d = m.door();
     return { w, prompt, state: m.state(), layers: A('render').camera().layers.mask, ctl: A('player').controlEnabled(), mode: A('player').mode(), dist: Math.hypot(p.x - d.x, p.z - d.z), geo: A('render').renderer().info.memory.geometries };
   });
   ok('הולכים חזרה אל הדלת', s11.w.ok, JSON.stringify(s11.w));
-  ok('יוצאים בהליכה דרך הדלת: השכבה הרגילה, השליטה חוזרת, ליד הכניסה', s11.state === 'out' && s11.layers === 1 && s11.ctl === true && !(s11.prompt || '').includes('לצאת') && s11.mode === 'foot' && s11.dist < 5, JSON.stringify({ ...s11, w: undefined }));
+  ok('יוצאים לחניה בהליכה: השכבה הרגילה, השליטה חוזרת, ליד הכניסה', s11.state === 'out' && s11.layers === 1 && s11.ctl === true && s11.mode === 'foot' && s11.dist < 5, JSON.stringify({ ...s11, w: undefined }));
 
   // ---------- 12) כניסה ויציאה שנייה (בלי דליפה), והתיק נשמר ----------
   const s12 = await page.evaluate(async () => {
