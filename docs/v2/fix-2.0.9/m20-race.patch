@@ -1,24 +1,5 @@
-From f539e00f9ce5cb3e08ba052449a4e0e637ebac48 Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 19:20:58 +0000
-Subject: [PATCH] =?UTF-8?q?m20:=20=D7=94=D7=9E=D7=99=D7=A8=D7=95=D7=A5=20?=
- =?UTF-8?q?=D7=A6=D7=9E=D7=95=D7=93=20=D7=92=D7=9D=20=D7=91=D7=9C=D7=99=20?=
- =?UTF-8?q?=D7=A0=D7=99=D7=98=D7=A8=D7=95,=20=D7=95=D7=94=D7=A4=D7=A1?=
- =?UTF-8?q?=D7=93=20=D7=91=D7=9E=D7=99=D7=A8=D7=95=D7=A5=20=D7=97=D7=95?=
- =?UTF-8?q?=D7=91=D7=94=20=D7=9E=D7=A7=D7=9C=20=D7=A2=D7=9C=20=D7=94=D7=A0?=
- =?UTF-8?q?=D7=99=D7=A1=D7=99=D7=95=D7=9F=20=D7=94=D7=91=D7=90?=
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
-
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01LQv4zoiiT3rpDbQhEcbh3b
----
- src/systems/missions/steps.js | 11 ++++++++---
- 1 file changed, 8 insertions(+), 3 deletions(-)
-
 diff --git a/src/systems/missions/steps.js b/src/systems/missions/steps.js
-index 642cec22..8eff6d91 100644
+index 642cec22..86b77a5c 100644
 --- a/src/systems/missions/steps.js
 +++ b/src/systems/missions/steps.js
 @@ -207,6 +207,7 @@ const deliver = {
@@ -49,17 +30,18 @@ index 642cec22..8eff6d91 100644
        st.rivals.push({ vid, skill, base, drv: createDriver(st.full, { speed: base }), finished: null, label: rv.label || (rv.char ? E.charName(rv.char) : 'יריב'), own: !E.isTrafficAi(vid) });
      });
      if (st.rivals.length) for (const r of st.rivals) V.setControls(r.vid, { brake: 1 });
-@@ -370,7 +373,9 @@ const race = {
+@@ -370,7 +373,13 @@ const race = {
      } else {
        // "גומייה": יריב רחוק מדי קדימה מאט מעט, ומאחור — מאיץ (המירוץ נשאר צמוד)
        const gap = r.drv.progress() - ps;
 -      const k = gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
-+      // בסירה המהירות של השחקן בגלים היא כ-15 מ'/שנ' (vmax 21): יריב שמוביל ב-90 מ' ונוסע 15.5 לא נתפס אף פעם, ולכן שם הוא מאט יותר
-+      const k = st.boat && s.mustWin && gap > 25 ? (gap > 150 ? 0.62 : gap > 70 ? 0.72 : 0.82)
-+        : gap > 220 ? 0.75 : gap > 90 ? 0.86 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
++      // בסירה המהירות של השחקן בגלים היא כ-15 מ'/שנ' (vmax 21): יריב שמוביל ב-90 מ' ונוסע 15.5 לא נתפס אף פעם, ולכן שם הוא מאט יותר.
++      // הסף: מתי היריב מאט. סף קבוע של 25 מ' לפנים היה משאיר אותו תמיד 25 מ' לפנים, גם בקו הסיום. במירוץ חובה הסף יורד
++      // בשליש האחרון עד קצת מאחורי השחקן, ומי שכבר הפסיד — כך לכל האורך: המירוץ צמוד, ומי שנוהג נקי עוקף
++      const lost = s.mustWin ? RACE_LOST.get(s.id) || 0 : 0, total = st.lens[st.lens.length - 1] || 1;
++      const late = Math.max(0, Math.min(1, (ps / total - 0.6) / 0.2)), edge = lost ? -14 : 25 - 39 * late;
++      const k = st.boat && s.mustWin && gap > edge ? (gap > 150 ? 0.6 : gap > 70 ? 0.7 : 0.8)
++        : gap > 220 ? 0.75 : gap > 90 ? 0.86 : lost && gap > edge ? 0.88 : gap > 40 ? 0.95 : gap < -220 ? 1.18 : gap < -90 ? 1.07 : 1;
        const out = r.drv.control(v, dt, r.base * k);
        E.api('vehicles').setControls(r.vid, out.controls);
        if (out.teleport) E.api('vehicles').teleport(r.vid, out.teleport);
--- 
-2.43.0
-
