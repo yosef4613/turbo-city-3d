@@ -2,6 +2,7 @@
 // בלי התיקון הזה הנעליים של יוסף ושל דמויות הסיפור היו קבורות בתוך הריצוף בכל העיר. זה תיקון של הציור בלבד: הסימולציה,
 // ההתנגשויות והמצלמה לא משתנות. lift(x, z, h) — כמה להרים דמות שהגובה הפיזי שלה h (0 … 0.45 מ').
 // הנתונים: city.pedNet() (טביעת הרגל של הכבישים), נתיבי המדרכות של peds (laneAt) והשטחים של world (areas).
+import { volumeFloor } from '../../shared/volumes.js';
 const AREA = { plaza: 0.13, site: 0.08, parking: 0.08, apron: 0.07, yard: 0.07, runway: 0.08, taxiway: 0.075 };
 const MAX = 0.45, CELL = 64;
 
@@ -35,6 +36,7 @@ export function createSurface(ctx) {
   return {
     lift(x, z, h) {
       if (!ready() || !Number.isFinite(h)) return 0;
+      if (Math.abs(volumeFloor(x, z, h, -1e9) - h) < 0.05) return 0; // על רצפה של מבנה עם מפלסים: מה שרואים = הפיזי
       let up = 0;
       const road = pn.FP ? pn.FP.yAt(x, z, h + 0.1, 0.01) : null;
       if (road != null) up = road - h;
