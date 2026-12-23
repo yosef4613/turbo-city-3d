@@ -183,9 +183,9 @@ try {
   ok('W דרך הדלת — יוצאים, ברגל', outW && !h4.inside && h4.mode === 'foot', JSON.stringify(h4));
   await ev((vid) => { const T = window.__TC3D, A = (id) => T.api(id), i = A('home').info(); A('vehicles').teleport(vid, { x: i.parking.x, z: i.parking.z, heading: i.parking.heading }); T.step(20); A('player').teleport(i.door.x, i.door.z + 0.6, i.door.heading); T.step(6); }, s10.vid);
   const h5p = await ev(() => window.__H.prompt());
-  await press('KeyE', 150);
+  await press('KeyE', 150); await step(300); // הולכים מסביב לרכב אל דלת הנהג (עד 6 שנ') ונכנסים
   const h5 = await where();
-  ok('רכב צמוד לדלת: ההנחיה "E — לרכב", ו-E נכנס לרכב (לא הביתה)', /E — לרכב/.test(h5p || '') && h5.mode === 'drive' && !h5.inside, JSON.stringify({ prompt: h5p, ...h5 }));
+  ok('רכב צמוד לדלת: בלי כפתור כניסה לבית, ו-E נכנס לרכב (לא הביתה)', !/להיכנס/.test(h5p || '') && h5.mode === 'drive' && !h5.inside, JSON.stringify({ prompt: h5p, ...h5 }));
   await step(5);
   const h6p = await ev(() => window.__H.prompt());
   await press('KeyF', 12);
