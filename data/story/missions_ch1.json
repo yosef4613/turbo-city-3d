@@ -214,8 +214,18 @@
        "act": {
         "gesture": "point",
         "shot": {
-         "look": "lighthouse",
-         "fov": 15
+         "at": {
+          "x": 530,
+          "y": 24,
+          "z": 1978
+         },
+         "look": {
+          "x": 208,
+          "y": 28,
+          "z": 2050
+         },
+         "fov": 15,
+         "sec": 5
         }
        }
       },

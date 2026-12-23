@@ -89,6 +89,8 @@ const binoculars = {
     st.req = { foot: true }; st.ph = st.phase = 'walk'; st.t = 0;
     const a = E.place(s.at, 'foot'), L = E.api('world').poi(s.look || 'lighthouse'), h = headingOf(L.x - a.x, L.z - a.z);
     st.at = { x: a.x + fwdX(h) * 3, z: a.z + fwdZ(h) * 3 }; st.h = h; st.L = L;
+    // על שפת הרחבה, בצד הרחוק מתחנת הרכבל (שם F קונה כרטיס)
+    { let t = null; try { t = E.api('city').cablecar().stations().top; } catch { t = null; } const c = E.api('world').poi('hills_lookout'); if (t && c && s.at === 'hills_lookout') { let b = -1; for (let i = 0; i < 24; i++) { const q = (i / 24) * Math.PI * 2, x = c.x + Math.sin(q) * 19, z = c.z - Math.cos(q) * 19, d = D({ x, z }, t); if (d > b) { b = d; st.at = { x, z }; } } } }
     st.p = makeProp('viewer', {}); st.g = sceneGroup(E, 'story-viewer'); st.g.add(st.p.group);
     st.g.position.set(st.at.x, groundY(E, st.at.x, st.at.z), st.at.z); st.g.rotation.y = -h;
     st.stand = { x: st.at.x - fwdX(h) * 0.75, z: st.at.z - fwdZ(h) * 0.75 };
@@ -97,8 +99,8 @@ const binoculars = {
     if (st.ph === 'walk') { const n = D(E.pos(), st.stand) < 1.8; if (n !== st.near) { st.near = n; M.dirty = true; } return null; }
     st.t += dt;
     // המבט: מתרחק ומתקרב לאט אל המגדלור שעומד חשוך מעל המים
-    const L = st.L, y = groundY(E, L.x, L.z), u = Math.min(1, st.t / 11), r = 330 - 120 * u, a = 1.35 + 0.12 * u;
-    if (!st.back) player(E).cameraCut({ x: L.x + Math.sin(a) * r, y: 26 - 6 * u, z: L.z - Math.cos(a) * r, lx: L.x + Math.sin(st.t * 0.7) * 0.8, ly: y + 19 + Math.sin(st.t * 1.1) * 0.5, lz: L.z, fov: 15, duration: 9, then: 'hold' });
+    const L = st.L, y = groundY(E, L.x, L.z), u = Math.min(1, st.t / 11), r = 520 - 110 * u, a = 1.14 + 0.05 * u; // מהכיוון של התצפית, מעל העצים
+    if (!st.back) player(E).cameraCut({ x: L.x + Math.sin(a) * r, y: 74 - 10 * u, z: L.z - Math.cos(a) * r, lx: L.x + Math.sin(st.t * 0.7) * 0.8, ly: y + 21 + Math.sin(st.t * 1.1) * 0.5, lz: L.z, fov: 10, duration: 9, then: 'hold' });
     if (!st.said && st.t > 2.2) { st.said = true; E.say(M, { kind: s.kind || 'scene', lines: s.lines }, () => { st.over = st.t; }); }
     if (st.over != null && !st.back && st.t > st.over + 0.6) { st.back = st.t; lens(false); player(E).cameraCut(null); player(E).setAction(null); }
     return st.back && st.t > st.back + 0.5 ? 'done' : null;
