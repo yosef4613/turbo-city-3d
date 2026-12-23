@@ -75,12 +75,13 @@ export function createStatus(U) {
   // הבזק עדין של הכנסה מעסק (business:income — אחרי money:changed): שם העסק מתחת לסכום הצף
   function income(name, amount) {
     pulse(coin, 'spin');
-    const live = S.floatsLive.find((f) => f.kind === 'money' && performance.now() - f.t0 < 400);
-    if (live && name && !live.el.querySelector('small')) live.el.append(h('small', { text: name }));
+    const live = S.floatsLive.find((f) => f.kind === 'money' && f.cls === 'income' && performance.now() - f.t0 < 1200); // אותו סכום שכבר צף (במחשב איטי שני האירועים מגיעים בהפרש) — מוסיפים לו שם, לא מציגים פעמיים
+    if (live && name && !el0(live)) live.el.append(h('small', { text: name }));
     else if (!live) floatText(moneyRow, '+₪' + nf.format(Math.round(amount || 0)), 'income', 'money', name);
   }
 
   // טקסט צף (+₪500 / +40 XP). רצף מהיר באותו כיוון — מתאחד לאחד (בלי ספאם); עד 3 על המסך
+  const el0 = (f) => f.el.querySelector('small');
   function floatText(host, text, cls, kind, sub) {
     const now = performance.now();
     const last = S.floatsLive[S.floatsLive.length - 1];
@@ -89,6 +90,7 @@ export function createStatus(U) {
       const n = parseInt(String(text).replace(/[^\d]/g, ''), 10) || 0;
       last.sum += n;
       last.span.textContent = text.replace(/[\d,]+/, nf.format(last.sum));
+      if (sub && !el0(last)) last.el.append(h('small', { text: sub }));
       return;
     }
     while (S.floatsLive.length >= 3) { const f = S.floatsLive.shift(); f.el.remove(); clearTimeout(f.tm); }
