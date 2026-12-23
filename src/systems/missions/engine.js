@@ -938,19 +938,20 @@ export function createEngine(ctx, story, acts) {
 
   // מעבר שמסתיים ברגל רחוק מהרכב: הרכב של השחקן בא איתו וחונה ליד (m09: יוסף עמד מול המוסך, והרכב נשאר 2.3 ק"מ משם, במסלול
   // המירוצים). הרכב האחרון שנהג בו; אם איננו (רכב של משימה שנמחק, נהרס, סירה) — רכב שמחכה. לא על מקום ששלב במשימה צריך.
+  const parkBy = (at) => shoulder(toRoad(at, null, env()) || { ...at, heading: 0 }, 0.5);
   function bringCar(vid, q, def) {
     let v = vehicle(vid);
     if (usableCar(v) && Math.hypot(v.x - q.x, v.z - q.z) < 60) return;
-    const h = q.heading || 0, busy = [];
+    const base = toRoad({ x: q.x, z: q.z }, null, env()) || q, h = base.heading || 0, busy = []; // לאורך הכביש שמול המקום (הכיוון של המקום עצמו — אל הרחוב)
     for (const s of (def && def.steps) || []) for (const k of ['at', 'poi', 'dropoff']) if (s[k]) { try { busy.push(place(s[k], 'foot')); } catch { /* מקום של קובץ פרק */ } }
     for (const u of api('vehicles').list()) if (u.id !== vid) busy.push(u);
     let pose = null;
     for (const d of [-10, 10, -14, 14, -18, 18, -23, 23, -28, 28, -36, 36]) {
-      const c = safePose({ x: q.x + Math.sin(h) * d, z: q.z - Math.cos(h) * d, heading: h });
+      const c = parkBy({ x: base.x + Math.sin(h) * d, z: base.z - Math.cos(h) * d });
       if (Math.hypot(c.x - q.x, c.z - q.z) < 8 || busy.some((b) => b && Math.hypot(b.x - c.x, b.z - c.z) < 7)) continue;
       pose = c; break;
     }
-    if (!pose) pose = safePose({ x: q.x - Math.sin(h) * 14, z: q.z + Math.cos(h) * 14, heading: h });
+    if (!pose) pose = parkBy({ x: base.x - Math.sin(h) * 14, z: base.z + Math.cos(h) * 14 });
     if (usableCar(v)) api('vehicles').teleport(vid, pose);
     else { v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', type: 'oldpickup' })); if (!v) return; }
     clearParking([pose], 5);
@@ -1045,9 +1046,11 @@ export function createEngine(ctx, story, acts) {
     if (s.type === 'follow') { out.min = tg.min; out.max = tg.max; }
     return out;
   }
+  const inGarage = () => { try { const I = api('growth').interior(); return !!(I && I.inside()); } catch { return false; } };
   function currentObjective() {
     if (!M || !M.step) return '';
     if (M.introWait) return M.def.title;
+    if (inGarage() && currentTarget()) return 'צא מהמוסך דרך הפתח — היעד בחוץ'; // r5: בפנים המיקום קופא, והיעד נשאר "ישר לפניך"
     const g = gate();
     if (g) return g.objective;
     const s = M.step;
