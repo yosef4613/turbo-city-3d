@@ -12,6 +12,7 @@ import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoads, buildRoads } from './roads.js';
 import { makeDeckFn, buildBridges, buildRail } from './bridges.js';
 import { buildStreetMarks } from './street/marks.js';
+import { groundReady } from './street/ground_tex.js';
 import { buildBuildings } from './buildings.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildAreas, buildBlocks } from './areas.js';
@@ -1210,6 +1211,7 @@ export default function create() {
       ctx.on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(rq()); });
       ctx.on('render:quality', (e) => { if (e && e.level) setQuality(e.level); });
       setQuality(rq());
+      await groundReady(); // (r4-gfx-streets) מרקמי הקרקע — נצבעו ב-Worker במקביל לבנייה
       stats.initMs = Math.round(performance.now() - t0);
       ctx.log(`נבנו ${buildingIds.size} בניינים (${boxes.length} קופסאות), ${net.E.length} קשתות, ${tiles.size} אריחים, ${stats.tris} משולשים ב-${stats.initMs} מ"ש (שלבים: ${stats.stages.join('/')})`);
       ctx.emit('city:ready', { buildings: api.buildingCount(), edges: net.E.length });

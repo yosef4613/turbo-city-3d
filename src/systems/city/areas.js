@@ -11,7 +11,7 @@ import { subtractTri, clipHalf } from './roads.js';
 
 const GRID = 24;
 const SURF = {
-  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13, s: 9 }, // s — דוגמת הריצוף (street/ground_tex.js)
+  plaza: { k: K.STONE, c: '#DCCBA8', lift: 0.13, s: 9 }, // s — דוגמת הריצוף (street/ground_paint.js)
   site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },

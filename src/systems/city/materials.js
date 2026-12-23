@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { LAMPS_GLSL } from './lamps.js';
 // (r4-gfx-streets) הקרקע וחזיתות החנויות (K.STORE, K.AWNING) — street/
 import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
-import { buildGroundTex } from './street/ground_tex.js';
+import { groundTex } from './street/ground_tex.js';
 import { buildGoodsTex } from './street/goods_tex.js';
 
 // סוגי המשטחים (aPar.x)
@@ -549,7 +549,7 @@ function patchGround(mat, key) {
 }
 
 export function makeMaterials() {
-  if (!U.uGndTex.value) U.uGndTex.value = buildGroundTex();
+  U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value) U.uGoodsTex.value = buildGoodsTex();
   const facade = patchFacade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }));
   facade.name = 'city-facade';

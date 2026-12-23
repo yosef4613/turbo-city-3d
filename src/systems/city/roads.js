@@ -11,7 +11,7 @@ export const CURB_H = 0.15;       // גובה המדרכה מעל הכביש
 
 const C = {
   // (r4-gfx-streets) אספלט אמיתי מחזיר ~9–11% מהאור (היה 4% — שחור); המרקם והכתמים — street/shader.js
-  asphalt: col('#58575A'), asphaltHw: col('#5E5D5E'), asphaltLane: col('#5D5B58'),
+  asphalt: col('#5A5752'), asphaltHw: col('#5F5C57'), asphaltLane: col('#5E5A54'),
   pavers: col('#BDB6A8'), curb: col('#D6D0C3'), stone: col('#CDBB98'), concrete: col('#B8B3AA'), grass: col('#6F9A4E'),
   dirt: col('#A08A68'), white: col('#EDEDE6', 1.05), yellow: col('#F2C230'), red: col('#C8312B'),
 };
@@ -825,7 +825,7 @@ const distSeg = (p, a, b) => {
 };
 
 // מדרכה אחת (מרובע): I0→I1 שפת הכביש, O0→O1 השפה החיצונית; b* — גובה הבסיס (פני הכביש), החלק העליון = b + CURB_H
-// extra: style — דוגמת הריצוף (שכבה ב-ground_tex.js), u0 — המרחק לאורך הכביש בתחילת הקטע, curbPar (הצבע ב-[3])
+// extra: style — דוגמת הריצוף (שכבה ב-ground_paint.js), u0 — המרחק לאורך הכביש בתחילת הקטע, curbPar (הצבע ב-[3])
 function walkRec(g, I0, I1, O0, O1, bI0, bI1, bO0, bO1, sc, surf, down, own, extra = {}) {
   const len = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), u0 = extra.u0 || 0;
   const wd = Math.min(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
@@ -964,7 +964,7 @@ function emitMarks(ctx) {
   }
 }
 
-// (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_tex.js):
+// (r4-gfx-streets) הנתיבים לכל סוג כביש (לשני הכיוונים), ודוגמת הריצוף לפי השכונה (שכבות ב-street/ground_paint.js):
 // גרניט במרכז ובשדה התעופה, אבן משתלבת בפרברים, גלים בטיילת ובמרינה, אבן ירושלמית בעיר העתיקה
 const LANES = { highway: 6, avenue: 4, street: 2, lane: 2 };
 function paveStyle(q) {
