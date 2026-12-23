@@ -13,6 +13,7 @@ const REACH = 2.4;
 function pick(M, s, st, E, o) {
   if (st.picked || !o) return false;
   st.picked = o;
+  if (st.open) { st.open = false; const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
   E.setFlag(s.flag, o.id);
   E.emit('side:choice', { id: M.id, step: s.id, choice: o.id });
   if (K.cur()) K.setMark(K.cur(), null);

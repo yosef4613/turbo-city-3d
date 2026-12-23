@@ -44,6 +44,10 @@ for (const f of files) {
       }
       if (o.do === 'set_flag') flags.add(o.flag);
       if (o.type === 'choice') { flags.add(o.flag); choices.push(o); ok(T(`${o.id}: 2–3 אפשרויות`), (o.options || []).length >= 2 && o.options.length <= 3); for (const q of o.options) ok(T(`${o.id}: תווית ${q.id}`), q.id && q.label && q.label.length <= 34, q.label); }
+      // בתוך מבנה (room): החלטה של פעולה, ופעולות חלופיות (pick)
+      if (o.choice && o.choice.options) { flags.add(d.id + '.' + (o.choice.flag || 'choice')); choices.push(o.choice); for (const q of o.choice.options) ok(T(`תווית ${q.id}`), q.id && q.label && q.label.length <= 34, q.label); }
+      if (o.pick) { flags.add(d.id + '.' + o.pick.split('=')[0]); choices.push(o); }
+      if (o.flag && !o.type && !o.options && k === 'acts') for (const f0 of typeof o.flag === 'string' ? [o.flag] : Object.keys(o.flag)) flags.add(d.id + '.' + f0);
       if (o.if) used.push(...condFlags(o.if));
       for (const key of Object.keys(o)) if (o[key] && typeof o[key] === 'object' && key !== 'cast') walk(o[key], key);
     };

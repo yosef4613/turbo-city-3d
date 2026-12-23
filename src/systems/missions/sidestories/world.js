@@ -11,6 +11,7 @@ import { makeProp } from '../actions/props.js';
 import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
 import { groundY } from '../jobs/fx.js';
+import { roomLook } from './act_room.js';
 
 const CODE = new Map();
 export const registerMark = (name, d) => CODE.set(name, d);
@@ -32,8 +33,32 @@ export function fixedSpot(E, spec) {
 
 export function createSideWorld(E, defs, info) {
   const items = [];
-  for (const d of defs) for (const w of d.world || []) items.push({ w, kind: kindOf(w), pt: null, on: null, said: -1e9, k: 0 });
-  let t = 0, acc = 0;
+  const indoor = []; // בתוך מבנה (room): נבנה בכניסה
+  for (const d of defs) for (const w of d.world || []) if (w.room) indoor.push(w); else items.push({ w, kind: kindOf(w), pt: null, on: null, said: -1e9, k: 0 });
+  let t = 0, acc = 0, off = null;
+  // סימן בתוך מבנה: { room: 'museum', in: 'hall', at: [x,z,yaw], y } — דמות (F — לדבר, עם השורות והקול) או חפץ
+  function enterRoom(R) {
+    const id = R.B && R.B.id;
+    for (const w of indoor) {
+      if (w.room !== id || !wanted({ w })) continue;
+      try {
+        if (w.prop) { roomLook(R, typeof w.prop === 'string' ? { kind: w.prop } : w.prop, { ...w, room: w.in }); w._on = R; continue; }
+        const at = w.sit ? { x: w.at[0], z: w.at[1], yaw: w.at[2] || 0, sit: true } : w.at;
+        R.addPerson({ id: 'mark_' + w.npc, char: w.npc, room: w.in, storey: w.storey, at }).then((P) => {
+          w._on = R;
+          if (!(w.say || []).length) return;
+          let k = 0;
+          const fx = (w.at[2] || 0), sx = w.at[0] + Math.sin(fx) * 1.1, sz = w.at[1] - Math.cos(fx) * 1.1;
+          R.addAction({ id: 'mark_' + w.key, room: w.in, storey: w.storey, at: [sx, sz], r: 1.6, text: 'לדבר עם ' + E.charName(w.npc), run: () => {
+            const L = w.say.filter((l) => condOk(l.if));
+            if (!L.length || info.talking()) return;
+            P.talk(true); P.look({ x: R.st.x, z: R.st.z }); R.after(5, () => P.talk(false));
+            E.sayRaw('ss-mark', { kind: 'scene', lines: [L[k++ % L.length]] });
+          } });
+        }).catch((e) => E.warn('סימן בחדר: ' + w.key + ' ' + (e && e.message)));
+      } catch (e) { E.warn('סימן בחדר: ' + w.key + ' ' + (e && e.message)); }
+    }
+  }
 
   const wanted = (it) => {
     const w = it.w;
@@ -105,6 +130,7 @@ export function createSideWorld(E, defs, info) {
       if ((acc += dt) < 0.25) return;
       const step = acc;
       acc = 0;
+      if (!off && indoor.length) { const C = E.api('city'), RM = C && C.rooms ? C.rooms() : null; if (RM && RM.onEnter) off = RM.onEnter('*', enterRoom); }
       if (!items.length) return;
       const me = here(E);
       let built = false;
@@ -120,7 +146,8 @@ export function createSideWorld(E, defs, info) {
     reset() { for (const it of items) { drop(it); it.pt = null; it.dead = false; } },
     spot: (k) => { const it = items.find((x) => x.w.key === k); return it ? it.pt || (it.w.at ? fixedSpot(E, it.w.at) : null) : null; },
     // לבדיקות: מה עומד עכשיו בעולם
-    list: () => items.map((it) => ({ key: it.w.key, kind: it.kind, story: it.w.story, on: !!it.on, want: wanted(it), dead: !!it.dead, at: it.pt && { x: it.pt.x, y: it.pt.y, z: it.pt.z } })),
+    list: () => items.map((it) => ({ key: it.w.key, kind: it.kind, story: it.w.story, on: !!it.on, want: wanted(it), dead: !!it.dead, at: it.pt && { x: it.pt.x, y: it.pt.y, z: it.pt.z } }))
+      .concat(indoor.map((w) => ({ key: w.key, kind: w.npc ? 'npc' : 'prop', story: w.story, room: w.room, at: w.at, storey: w.storey, want: wanted({ w }), on: !!w._on && (() => { try { return E.api('city').rooms().R() === w._on; } catch { return false; } })() }))),
   };
   return api;
 }

@@ -1,0 +1,243 @@
+// שלב "בתוך מבנה" (type: 'room') — הכול מהנתונים, בלי קוד לסיפור. המבנים: מערכת החדרים (city/rooms, docs/v2/rooms_kit.md).
+// בחוץ: "היכנס ל…" והסמן על הדלת, נכנסים בהליכה. בפנים: הדמויות והחפצים של הסיפור, ופעולות לפי הסדר; כל אחת — מקום מסומן, F,
+// תנועה שרואים, ואז השורות (המצלמה עוברת לדובר). הקואורדינטות — מטרים בתוך המבנה: [x, z, yaw], z שלילי = פנימה, yaw 0 = פנימה.
+//   { type: 'room', room: 'archive', door?, name: 'הארכיון', hint, hand?: חפץ שביד בכניסה, exit?: false,
+//     people: [{ char, at: [x,z,yaw], room, sit?, use?: 'chief' (דמות שכבר במבנה), if? }],  props: [{ id, prop: {kind…}, at: [x,z,yaw], y, room, if? }],
+//     acts: [{ at: [x,z], room, r?, text: 'לפתוח את המגירה', hint?, if?,
+//              sec?, doing?: 'מחפשים…', pose?, sfx?,                               — עבודה: כמה זמן, מה כתוב, איזו תנוחה
+//              take?: id, put?: id, putAt?: [x,z,yaw], y?, show?: [id], hide?: [id], — חפצים (take: מהחדר ליד; put: מהיד לחדר)
+//              flag?: 'x' | { x: v }, go?: [{ char, at }], gesture?: { char, kind },
+//              shot?: { from: [x,y,z], look: [x,y,z], fov? }, lines?: […],
+//              choice?: { flag, q, options: [{ id, label, lines, if }] } }] }
+//   auto: true — קורה לבד, בלי F (מישהו פונה ליוסף כשנכנסים) · group: 'a' — פעולות סמוכות עם אותו שם נעשות בכל סדר ·
+//   pick: 'who=boy' — פעולות סמוכות עם pick הן חלופות: עושים אחת, והיא קובעת את הדגל (החלטה שעושים בידיים).
+// הפנים לא נטענו — אותן פעולות קורות ליד הדלת, כדי שהסיפור אף פעם לא ייתקע.
+import { condOk } from './cond.js';
+import { REAL as K, KEY } from '../actions/real.js';
+import { giveHand, dropHand, here } from '../actions/kit.js';
+import { roomsOf, gate, ring, hold, letGo, cut, wanted } from '../actions/ch1_rooms.js';
+import { makeProp } from '../actions/props.js';
+
+const LIVE = { R: null, people: new Map(), props: new Map(), spot: new Map() }; // מה שהסיפור שם בחדר בביקור הזה
+const P3 = (a) => ({ x: a[0], z: a[1], yaw: a[2] || 0 });
+const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const storeyOf = (R, o) => { if (o.storey != null) return o.storey; const r = o.room && R.B && R.plan && R.plan.roomOf ? R.plan.roomOf.get(o.room) : null; return r ? r.storey.i : 0; };
+
+export function roomLook(R, spec, o, layer) { // חפץ בתוך החדר
+  const p = makeProp(spec.kind || 'parcel', { ...spec, ...K.propOpts(spec) });
+  if (p.open && o.open != null) p.open(o.open);
+  if (p.reveal && o.reveal != null) p.reveal(o.reveal);
+  p.group.traverse((x) => { x.userData.tcShadowSet = true; });
+  R.add(p.group, { x: o.at[0], y: o.y || 0, z: o.at[1], yaw: (o.at[2] || 0) + Math.PI, storey: storeyOf(R, o) });
+  void layer;
+  return p;
+}
+function release(c, P) { if (!P) return; if (P.side) { P.side = false; P.hold = false; } else if (P.remove) P.remove(); }
+function sync(E, s, R) {
+  if (LIVE.R !== R) { LIVE.R = R; LIVE.people.clear(); LIVE.props.clear(); LIVE.spot.clear(); }
+  const want = new Set();
+  for (const q of s.people || []) {
+    if (!condOk(q.if)) continue;
+    want.add(q.char);
+    const spot = JSON.stringify(q.at || 0) + (q.room || ''), had = LIVE.people.get(q.char);
+    if (LIVE.people.has(q.char) && LIVE.spot.get(q.char) === spot) continue;
+    if (had) release(q.char, had);
+    LIVE.people.set(q.char, null); LIVE.spot.set(q.char, spot);
+    const at = q.sit ? { ...P3(q.at), sit: true } : q.at;
+    // use — מישהו שכבר חי במבנה (המפקד, השען) מקבל את התפקיד והקול, ואחרי הסיפור חוזר לשגרה
+    if (q.use) { const P = R.people.get(q.use); if (P) { P.side = true; if (at) { P.path = null; if (q.sit) P.sit(at); else P.stand(P3(q.at)); } else P.hold = true; LIVE.people.set(q.char, P); } continue; }
+    R.addPerson({ id: 'side_' + q.char, char: q.char, room: q.room, storey: q.storey, at }).then((P) => { if (LIVE.R === R && LIVE.people.has(q.char)) LIVE.people.set(q.char, P); else if (P && P.remove) P.remove(); }).catch((e) => E.warn('דמות בחדר: ' + q.char + ' ' + (e && e.message)));
+  }
+  for (const [c, P] of LIVE.people) if (!want.has(c)) { release(c, P); LIVE.people.delete(c); }
+  const wp = new Set();
+  for (const q of s.props || []) { if (!condOk(q.if)) continue; wp.add(q.id); if (!LIVE.props.has(q.id)) LIVE.props.set(q.id, { q, p: q.hidden ? null : roomLook(R, q.prop, q) }); }
+  for (const [id, o] of LIVE.props) if (!wp.has(id) && !o.keep) { if (o.p) { R.remove(o.p.group); o.p.dispose(); } LIVE.props.delete(id); }
+}
+const propOf = (id) => LIVE.props.get(id);
+function hideProp(R, id) { const o = propOf(id); if (o && o.p) { R.remove(o.p.group); o.p.dispose(); o.p = null; } }
+function showProp(R, id, at, y) { const o = propOf(id); if (!o || o.p) return; o.p = roomLook(R, o.q.prop, { ...o.q, at: at || o.q.at, y: y ?? o.q.y }); }
+
+// ---------- מה פתוח עכשיו ----------
+function open(s, st) {
+  const A = s.acts || [], out = [];
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i];
+    if (st.done.has(i) || (!out.length && !condOk(a.if))) continue;
+    if (!out.length) { out.push(i); if (!a.group && !a.pick) return out; continue; }
+    const f = A[out[0]];
+    if (a.group ? a.group !== f.group : !a.pick || !f.pick || a.pick.split('=')[0] !== f.pick.split('=')[0]) break;
+    if (condOk(a.if)) out.push(i);
+  }
+  return out;
+}
+function clearActs(st) { const R = st.R; if (!R) return; for (const id of st.ids || []) R.removeAction(id); st.ids = []; ring(R, 0, 0, 0, false); R.goal = null; }
+function offer(M, s, st, E) {
+  const R = st.R, w = (st.win = open(s, st));
+  clearActs(st);
+  if (!w.length || !R) { E.stepChanged(M); return; }
+  for (const i of w) {
+    const a = s.acts[i];
+    if (a.auto) continue;
+    const id = `${s.id}.a${i}`;
+    st.ids.push(id);
+    R.addAction({ id, room: a.room, storey: a.storey, at: a.at, r: a.r || 1.5, first: true, text: a.text, sub: a.sub, run: () => { run(M, s, st, E, i); } });
+  }
+  const f = s.acts[w[0]];
+  if (!f.auto && w.length === 1) { ring(R, f.at[0], f.at[1], storeyOf(R, f)); R.goal = { x: f.at[0], z: f.at[1], act: st.ids[0] }; }
+  E.stepChanged(M);
+}
+
+// ---------- פעולה אחת ----------
+function run(M, s, st, E, i) {
+  if (st.busy != null || st.done.has(i)) return;
+  const a = s.acts[i], R = st.R;
+  st.busy = i; st.auto = 0;
+  if (R) clearActs(st);
+  E.stepChanged(M);
+  const after = () => { if (st.gone) return; effects(M, s, st, E, a); speak(M, s, st, E, a, a.lines, () => (a.choice ? ask(M, s, st, E, a.choice) : finish(M, s, st, E, i))); };
+  if (a.sec && R) {
+    hold(E, R);
+    if (a.pose !== null) K.setPose(E, a.pose || 'work', { prop: null });
+    if (a.at && a.face !== false) turn(R, a.face || a.at);
+    R.work(a.sec, a.doing || a.text + '…', () => { handBack(E); after(); }, { sfx: a.sfx });
+  } else { if (a.sfx) E.play(a.sfx); after(); }
+}
+const turn = (R, at) => { const dx = at[0] - R.st.x, dz = at[1] - R.st.z; if (Math.hypot(dx, dz) > 0.25) R.st.yaw = Math.atan2(dx, -dz); };
+const handBack = (E) => { const c = K.cur(); if (c && c.hand && !c.hand.inCar) K.setPose(E, K.carryPose(c.hand.P || {}, c.hand), { prop: c.hand.group }); else K.setPose(E, null, { prop: null }); };
+function effects(M, s, st, E, a) {
+  const R = st.R;
+  if (a.take) { const o = propOf(a.take); if (o || !R) { const sp = (o ? o.q : (s.props || []).find((x) => x.id === a.take) || {}).prop; if (R) hideProp(R, a.take); if (sp && a.keep !== false) giveHand(E, sp); E.emit('mission:action', { id: M.id, step: s.id, action: 'take', prop: a.take }); } }
+  if (a.put) { dropHand(E); if (R) showProp(R, a.put, a.putAt, a.y); E.emit('mission:action', { id: M.id, step: s.id, action: 'place', prop: a.put }); }
+  if (R) { for (const x of list(a.hide)) hideProp(R, x); for (const x of list(a.show)) showProp(R, x); }
+  for (const x of list(a.open)) { const o = propOf(x); if (o && o.p) { if (o.p.open) o.p.open(1); if (o.p.reveal) o.p.reveal(1); } }
+  if (a.pick) { const [k, v] = a.pick.split('='); flag(M, E, k, v ?? true); E.emit('side:choice', { id: M.id, step: s.id, choice: v }); }
+  if (typeof a.flag === 'string') flag(M, E, a.flag, true); else for (const [k, v] of Object.entries(a.flag || {})) flag(M, E, k, v);
+  for (const g of list(a.go)) { const P = LIVE.people.get(g.char); if (P && P.go) P.go(g.at, g.speed || 1.1); }
+  for (const g of list(a.gesture)) { const P = LIVE.people.get(g.char); if (P && P.gesture) P.gesture(g.kind, g.sec || 2.5); }
+  if (a.money) { const X = E.api('economy'); if (a.money > 0) X.add(a.money, 'mission:' + M.id); else X.spend(-a.money, 'mission:' + M.id); }
+}
+const flag = (M, E, k, v) => E.setFlag(k.startsWith('ss_') ? k : M.id + '.' + k, v);
+
+// השורות: יוסף עומד, המצלמה מעל הכתף של מי שמקשיב, מי שמדבר זז
+function speak(M, s, st, E, a, lines, then) {
+  const L = (lines || []).filter((l) => condOk(l.if));
+  if (!L.length) { if (st.R) { letGo(E, st.R); handBack(E); } then(); return; }
+  const R = st.R;
+  if (R) { hold(E, R); st.talk = { a, who: null }; handBack(E); if (a.shot) cut(E, R, a.shot.from, a.shot.look, a.shot.fov || 46); }
+  st.speaking = true;
+  E.say(M, { kind: 'scene', lines: L }, () => { if (st.gone) return; st.speaking = false; if (st.R) { hush(); letGo(E, st.R); } st.talk = null; then(); });
+}
+const hush = () => { for (const P of LIVE.people.values()) if (P && P.talk) { P.talk(false); P.look(null); } };
+function talkTick(E, st) {
+  const T = st.talk, R = st.R;
+  if (!T || !R) return;
+  const c = E.speaking(), who = c ? c.char : null;
+  if (who === T.who || !who) return;
+  T.who = who;
+  for (const [ch, P] of LIVE.people) if (P && P.talk) { P.talk(ch === who); P.look({ x: R.st.x, z: R.st.z }); }
+  if (T.a.shot) return;
+  // מי מולנו: הדובר, ואם יוסף מדבר — מי שדיבר לפניו או הקרוב
+  let P = LIVE.people.get(who);
+  if (P) T.other = P; else P = T.other || [...LIVE.people.values()].filter((q) => q && Number.isFinite(q.x)).sort((x, y) => Math.hypot(x.x - R.st.x, x.z - R.st.z) - Math.hypot(y.x - R.st.x, y.z - R.st.z))[0];
+  if (!P || !Number.isFinite(P.x)) return;
+  const dx = P.x - R.st.x, dz = P.z - R.st.z, d = Math.hypot(dx, dz);
+  if (d < 0.5 || d > 6) return;
+  const ux = dx / d, uz = dz / d, sx = -uz, sz = ux, h = P.d && P.d.at && P.d.at.sit ? 1.15 : 1.52;
+  turn(R, [P.x, P.z]);
+  if (who === 'yosef') cut(E, R, [P.x - ux * 0.1 + sx * 0.75, 1.62, P.z - uz * 0.1 + sz * 0.75], [R.st.x, 1.5, R.st.z], 42);
+  else cut(E, R, [R.st.x - ux * 0.35 + sx * 0.62, 1.68, R.st.z - uz * 0.35 + sz * 0.62], [P.x, h, P.z], 42);
+}
+function ask(M, s, st, E, c) {
+  const o = c.options.filter((x) => condOk(x.if));
+  st.ask = { c, o };
+  E.api('ui').choice('side:' + s.id, c.q, o.map((x) => ({ id: x.id, label: x.label })), { keep: true });
+}
+function answer(M, s, st, E, id) {
+  const q = st.ask; if (!q) return false;
+  const o = q.o.find((x) => x.id === id); if (!o) return false;
+  st.ask = null;
+  { const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
+  flag(M, E, q.c.flag || 'choice', o.id);
+  E.emit('side:choice', { id: M.id, step: s.id, choice: o.id });
+  const i = st.busy;
+  speak(M, s, st, E, s.acts[i], o.lines, () => finish(M, s, st, E, i));
+  return true;
+}
+function finish(M, s, st, E, i) {
+  st.done.add(i);
+  const a = s.acts[i];
+  if (a.pick) for (const k of st.win) st.done.add(k);
+  st.busy = null;
+  if (st.R) sync(E, s, st.R);
+  offer(M, s, st, E);
+}
+
+const place = (s) => s.name || 'המבנה';
+const doorPt = (E, s) => { const RM = roomsOf(E, s.room), d = RM && RM.door(s.room, s.door); return d ? { x: d.x, z: d.z, label: place(s) } : null; };
+const mustExit = (M, s) => { if (s.exit != null) return s.exit; for (let k = M.index + 1; k < M.def.steps.length; k++) { const n = M.def.steps[k]; if (condOk(n.if)) return !(n.type === 'room' && n.room === s.room); } return true; };
+
+export const HANDLERS = {
+  room: {
+    events: () => ['ui:choice'],
+    wantsInteract: () => false,
+    enter(M, s, st, E) {
+      st.done = new Set(); st.ids = []; st.win = []; st.busy = null; st.R = null;
+      Object.defineProperty(st, 'req', { configurable: true, enumerable: false, get() { if (st.R || here(E).room) return null; const d = doorPt(E, s); return d ? K.trip(E, st, d) : null; } });
+      if (s.hand && !(K.cur() && K.cur().hand)) giveHand(E, s.hand);
+      E.stepChanged(M);
+    },
+    tick(M, s, st, E, dt) {
+      const RM = roomsOf(E, s.room);
+      const g = RM ? gate(M, st, E, s.room, s.door, dt) : 'off';
+      if (g === 'out') {
+        if (st.R) { st.R = null; st.talk = null; st.ask = null; st.speaking = false; if (st.busy != null) { E.hush(M); st.busy = null; } LIVE.R = null; E.stepChanged(M); }
+        return st.over ? 'done' : null;
+      }
+      if (g === 'in') {
+        const R = RM.R();
+        if (st.R !== R) { st.R = R; if (st.over) { offer(M, s, st, E); return null; } sync(E, s, R); offer(M, s, st, E); }
+      } else if (!st.win.length && !st.over) offer(M, s, st, E); // אין פנים: ליד הדלת
+      if (st.talk) talkTick(E, st);
+      if (st.busy != null) { if (st.ask && !st.speaking && (st.re = (st.re || 0) - dt) < 0 && st.askClosed) { st.askClosed = false; ask(M, s, st, E, st.ask.c); } return null; }
+      const w = open(s, st);
+      if (!w.length) { if (st.over || !st.R || !mustExit(M, s)) return st.over && st.R ? null : 'done'; st.over = true; E.stepChanged(M); return null; }
+      if (w.join() !== st.win.join()) { sync(E, s, st.R); offer(M, s, st, E); }
+      const a = s.acts[w[0]];
+      if ((a.auto || !st.R) && !E.busy(M) && (st.auto = (st.auto || 0) + dt) > (a.auto ? a.wait || 0.8 : 0.5)) run(M, s, st, E, a.pick && st.want ? w.find((k) => s.acts[k].pick.endsWith('=' + st.want)) ?? w[0] : w[0]);
+      return null;
+    },
+    event(M, s, st, E, type, e) {
+      if (type !== 'ui:choice' || !e || e.id !== 'side:' + s.id || !st.ask) return;
+      if (e.expired || e.choice == null) { st.askClosed = true; st.re = 1.5; return; }
+      answer(M, s, st, E, e.choice);
+    },
+    interact: () => false,
+    manual(M, s, st, E, name, payload) {
+      if (name !== 'choose') return false;
+      if (st.ask) return answer(M, s, st, E, payload);
+      const k = st.busy == null ? st.win.find((i) => (s.acts[i].pick || '').endsWith('=' + payload)) : null;
+      if (k == null) return false;
+      run(M, s, st, E, k); return true;
+    },
+    objective(M, s, st, E) {
+      if (!st.R) { if (st.trip) return `סע אל ${place(s)}`; if (wanted(E)) return 'קודם תיפטר מהמשטרה — הדלת סגורה'; return s.hint && !st.over ? s.hint : `היכנס אל ${place(s)}`; }
+      if (st.over) return 'צא החוצה';
+      const a = s.acts[st.busy ?? st.win[0]];
+      return (a && (a.hint || (a.auto ? s.inside : a.text))) || s.inside || s.hint;
+    },
+    target(M, s, st, E) { if (st.R) return null; const d = doorPt(E, s); if (!d) return null; return st.trip ? K.tripTarget(E, st, d, place(s)) : { x: d.x, z: d.z, radius: 1.5, label: 'הכניסה — ' + place(s) }; },
+    save: (st) => ({ done: [...st.done], over: !!st.over }),
+    restore(M, s, st, E, d) { st.done = new Set((d && d.done) || []); st.over = !!(d && d.over); },
+    repair: () => true,
+    exit(M, s, st, E) {
+      st.gone = true;
+      if (st.ask) { const U = E.api('ui'); if (U.closeChoice) U.closeChoice('side:' + s.id); }
+      if (st.R) { clearActs(st); hush(); letGo(E, st.R); }
+      const n = M.def.steps.slice(M.index + 1).find((x) => condOk(x.if));
+      if (!(n && n.type === 'room' && n.room === s.room)) for (const [c, P] of LIVE.people) if (P && P.side) release(c, P);
+    },
+    // לבדיקות (tests/missions/side_play.mjs): מה הצעד הבא של שחקן בפנים
+    botState: (s, st) => ({ in: !!st.R, over: !!st.over, busy: st.busy != null, ask: !!st.ask, speaking: !!st.speaking, room: s.room, door: s.door || null, ids: (st.ids || []).slice(), picks: st.win.map((i) => s.acts[i].pick || null), at: st.win.length ? s.acts[st.win[0]].at || null : null, inRoom: st.win.length ? s.acts[st.win[0]].room || null : null }),
+  },
+};
+void KEY;
