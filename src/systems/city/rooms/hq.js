@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { m } from './kit_mat.js';
 import { RoomGeo } from './kit_geo.js';
 import { sheet, sheetStep } from './civic_build.js';
-import { liftDoor } from './biz_common.js';
+import { liftDoor } from './kit_lift.js';
 import { greenWall, panels, pendant } from './off_parts.js';
 import * as J from './hq_jobs.js';
 

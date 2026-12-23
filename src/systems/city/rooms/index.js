@@ -4,8 +4,8 @@ import { showOverlay } from '../../../core/interior_overlay.js';
 import { drawEntrance, createLeaves } from './entrance.js';
 import { walkDoor } from '../../../core/walkdoor.js';
 import { createViews } from './kit_view.js';
-import { forceLevel, PROPS, BUILDINGS } from './biz_props.js';
 
+const BIZ = Object.values(import.meta.glob('./biz_props.js', { eager: true }))[0] || null; // הדירות והמשרדים למכירה — רק כשמערכת הנכסים קיימת
 const PLACES = import.meta.glob('./*.place.js', { eager: true });
 const MODS = import.meta.glob(['./*.js', '!./*.place.js', '!./kit*.js', '!./index.js', '!./entrance*.js', '!./highdeck.js', '!./*.deck.js', '!./*_exterior.js', '!./*_plan.js']);
 
@@ -138,7 +138,7 @@ export function withRooms(lm, { world, env, ctx }) {
     hold(id, door, sec = 6) { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); if (d) { held.push({ d, t: sec }); held.sort((a, b) => a.t - b.t); } return !!d; },
     /** למשימות: onEnter('hospital' או '*', (R) => {…}) — רץ אחרי כל כניסה; מחזיר פונקציה שמבטלת. R — docs/v2/rooms_kit.md */
     onEnter(building, fn) { const h = { building, fn }; hooks.push(h); if (state === 'in' && (building === '*' || cur.pl.id === building)) fn(T.R, {}); return () => { const i = hooks.indexOf(h); if (i >= 0) hooks.splice(i, 1); }; },
-    views: () => VIEWS, bizLevel: forceLevel, bizProps: () => PROPS.map((p) => ({ ...p, bid: BUILDINGS.find((b) => b.id === p.place).bid })), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
+    views: () => VIEWS, bizLevel: (n) => (BIZ ? BIZ.forceLevel(n) : null), bizProps: () => (BIZ ? BIZ.PROPS.map((p) => ({ ...p, bid: BIZ.BUILDINGS.find((b) => b.id === p.place).bid })) : []), R: () => (T ? T.R : null), mem: (id) => mem[id] || null,
     // לבדיקות
     doorOpen: (id, door) => { const p = places.find((q) => q.id === id), d = p && p.doors.find((q) => q.id === door); return d && d.wd ? d.wd.amount || 0 : 0; },
     pos: () => (T ? { x: T.R.st.x, z: T.R.st.z, y: T.R.st.y, yaw: T.R.st.yaw, storey: T.R.st.si, room: T.R.room(), seated: T.R.st.seated } : null), walkTo: (x, z, yaw, si, pitch) => { if (!T) return false; T.R.walker.place(x, z, yaw, si); if (Number.isFinite(pitch)) T.R.st.pitch = pitch; T.S.vsi = -1; return true; },
