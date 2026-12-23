@@ -100,7 +100,7 @@ export function createDock(ctx, { call }) {
       t += real || 0.016;
       const J = curW.u, on = curW.k > 1.7 && Math.sin(t * 2.1) > -0.35 && Math.sin(t * 37) > -0.2;
       sparks.visible = on;
-      if (on) { sparks.rotation.set(t * 9, t * 13, t * 7); const s = 0.7 + Math.abs(Math.sin(t * 23)) * 0.9; sparks.scale.set(s, s, s); sparks.position.y = curW.k + (J.model.type === 'jet' ? 0.5 : 0.95); }
+      if (on) { sparks.rotation.set(t * 9, t * 13, t * 7); const s = 0.7 + Math.abs(Math.sin(t * 23)) * 0.9; sparks.scale.set(s, s, s); sparks.position.y = curW.k + (J.mdl.type === 'jet' ? 0.5 : 0.95); }
     },
     info: () => ({ lift: !!lift, seller: sold, mech }),
     dispose() { setJob(null, 0); if (sold) call('npc', 'despawn', 'boats_seller'); if (mech) call('npc', 'despawn', 'boats_mechanic'); el.remove(); try { ctx.api('render').remove(root); } catch { /* */ } mat.dispose(); spark.dispose(); },
