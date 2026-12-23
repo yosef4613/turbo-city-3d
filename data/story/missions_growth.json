@@ -21,7 +21,8 @@
      "after": 5,
      "cut": {
       "at": "garage_turbo",
-      "time": "morning"
+      "time": "morning",
+      "park": true
      }
     },
     "nextDay": true
@@ -1802,6 +1803,16 @@
         "char": "zeev",
         "text": "נפל? הוא נפל גם ב… לא משנה מתי. הוא תמיד חוזר.",
         "note": "בטלפון"
+       }
+      ]
+     },
+     "onWater": {
+      "kind": "scene",
+      "lines": [
+       {
+        "id": "g4.r90",
+        "char": "yoni",
+        "text": "זאת משאית, לא סירה. אני רק אומר. הקומקום בסדר!"
        }
       ]
      }

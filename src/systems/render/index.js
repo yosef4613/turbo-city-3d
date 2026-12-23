@@ -848,7 +848,7 @@ export default function createRender() {
     pipe: () => ({ name: pipeName(), fault: pipeOff }), // new / old / direct (blackbox: הדוח ב-F1)
     // גובה המאגר שהסצנה מצוירת אליו (r4-fast2x) — לגודל של נקודות אור (gl_PointSize); לא גובה הקנבס
     sceneHeight: () => (post && post.pipe ? post.size()[1] : renderer ? renderer.domElement.height : 720),
-    setCameraOverride(pose) { override = pose || null; },
+    setCameraOverride(pose) { override = pose && [pose.x, pose.y, pose.z, pose.lx, pose.ly, pose.lz].every(Number.isFinite) ? pose : null; }, // ערך לא תקין — המצלמה הרגילה, ולא NaN
     // מצב פנים (הטרמינל): layer — שכבת three שרק אותה המצלמה מציירת; 0 — חזרה לעולם. בפנים לא מציירים את מפת הצל
     setInterior(layer) { interior = layer | 0; if (camera) camera.layers.set(interior || 0); return interior; },
     registerMaterial(mat, opts = {}) {

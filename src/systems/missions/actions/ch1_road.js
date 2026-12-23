@@ -96,7 +96,8 @@ function showTick(R, M, E, p, dt) {
   const end = L.S.tick(dt, { near, saw: L.saw });
   if (L.saw && !L.passed && (L.S.passed ? L.S.passed() : near > 30 && near > (L.min || 1e9) + 12)) { L.passed = true; if (L.b.after && L.b.after.length) say(M, E, L.b, L.b.after); }
   L.min = Math.min(L.min ?? 1e9, near);
-  R.quiet = 0;
+  L.near = near;
+  if (L.saw) R.quiet = 0; // אירוע שעוד רחוק לא נחשב למשהו שקורה
   if (end || L.passed || L.t > (L.b.max || 70)) { TAIL.add({ S: L.S, E, t: 0 }); R.live = null; }
 }
 function tailTick(dt) {
@@ -135,7 +136,8 @@ export const HOOKS = {
       if (legKey(a) !== R.leg) { const was = R.leg; if (D(p, a.target) < 120 && !was) return null; newLeg(R, M, E, a, p); }
       follow(R, E, p, step);
       forkTick(R, M, E, p);
-      if (talking || R.live || p.kmh < 12 || (E.api('police').wanted() || 0) > 0) return null;
+      const busy = R.live && (R.live.saw || (R.live.near ?? 0) < 130);
+      if (talking || busy || p.kmh < 12 || (E.api('police').wanted() || 0) > 0) return null;
       const prog = R.d0 > 0 ? 1 - R.left / R.d0 : 1, v = Math.max(9, Math.abs(p.speed || 0)), eta = R.left / v, lull = R.spec.gap || LULL;
       for (const x of R.beats) {
         const b = x.b;
@@ -145,7 +147,7 @@ export const HOOKS = {
         const due = prog >= (b.at ?? EARLY) ? R.quiet >= (b.calm ?? CALM) : R.quiet >= lull;
         if (!due) break; // לפי הסדר
         if (b.fork) { x.done = true; const f = b.fork, pt = {}; for (const k of ['a', 'b']) pt[k] = f[k] && E.place(f[k].near || { x: f[k].x, z: f[k].z }, 'road'); R.fork = { spec: { ...f, kind: b.kind }, pt, done: false }; if (f.ask) say(M, E, b, f.ask); if (SHOWS.fork_sign) { try { R.fork.show = SHOWS.fork_sign({ E, M, R, ahead: (m, off) => aheadOf(R, m, off) }, f); if (R.fork.show) TAIL.add({ S: R.fork.show, E, t: -200 }); } catch { /* */ } } break; }
-        if (b.show) { if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 40) continue; x.done = true; continue; }
+        if (b.show) { if (R.live) break; if (R.left < (b.ahead || 150) + 60) { x.done = true; continue; } if (x.next > R.t) continue; x.next = R.t + 0.8; if (startShow(R, M, E, b)) { x.done = true; break; } x.tries = (x.tries || 0) + 1; if (x.tries < 45) continue; /* כ-36 שנ' של חיפוש מקום מתאים */ x.done = true; continue; }
         if (secOf(b.lines, E) > eta - 3 && !b.keep) { x.done = true; continue; } // אין זמן — מוותרים
         x.done = true; R.quiet = 0; say(M, E, b, b.lines); break;
       }

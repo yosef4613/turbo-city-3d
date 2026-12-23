@@ -904,6 +904,14 @@ export function createEngine(ctx, story, acts) {
     try { const G = api('growth'); if (G.interior) out(G.interior()); } catch { /* */ }
     for (const k of ['rooms', 'mall', 'terminal', 'skytower', 'inside']) { try { const C = api('city'); if (C[k]) out(C[k]()); } catch { /* */ } }
   }
+  // park — מתחילים ברגל, והרכב מאתמול חונה ליד המדרכה (קודם הוא נשאר בקצה השני של העיר, ו-m09 התחילה בהליכה של קילומטר וחצי)
+  function parkBeside(q) {
+    const V = api('vehicles'), p = readPos(), near = V.nearest(p.x, p.z, 16, (o) => o.kind !== 'boat' && o.driver !== 'ai');
+    if (near && usableCar(vehicle(near))) return;
+    const s = shoulder(toRoad({ x: q.x, z: q.z }, null, env()), 0.3), pose = safePose({ x: s.x + Math.sin(s.heading) * 7, z: s.z - Math.cos(s.heading) * 7, heading: s.heading });
+    const v = vehicle(lastCar);
+    if (usableCar(v)) V.teleport(v.id, pose); else spawnVehicle('_wait', pose, { driver: 'none' });
+  }
   let cutting = null; // {t, id, opts, to, phase}
   function cutTick(dt) {
     const c = cutting;
@@ -927,7 +935,11 @@ export function createEngine(ctx, story, acts) {
         if (!usableCar(v) || (vt && v.type !== vt)) v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', ...(vt ? { type: vt } : null) }));
         if (v) { api('vehicles').teleport(v.id, pose); if (readPos().vid !== v.id) { if (pos.vid) P.exit(true); P.enter(v.id, true); } }
         else P.teleport(q.x, q.z, q.heading || 0);
-      } else { if (readPos().vid && c.to.foot !== false) P.exit(true); P.teleport(q.x, q.z, q.heading || 0); }
+      } else {
+        if (readPos().vid && c.to.foot !== false) P.exit(true);
+        P.teleport(q.x, q.z, q.heading || 0);
+        if (c.to.park) parkBeside(q);
+      }
       readPos();
     }
     start(c.id, c.opts);
@@ -1425,6 +1437,7 @@ export function createEngine(ctx, story, acts) {
     }
     const ms = performance.now() - t0;
     stats.ms = stats.ms * 0.98 + ms * 0.02;
+    stats.sum = (stats.sum || 0) + ms; stats.n = (stats.n || 0) + 1;
     if (ms > stats.max) stats.max = ms;
   }
 
@@ -1772,6 +1785,7 @@ export function createEngine(ctx, story, acts) {
       flow: flow.state(), goals: goals.state(),
       guard: guard.snapshot(),
       ms: Math.round(stats.ms * 1000) / 1000,
+      avgMs: stats.n ? Math.round((stats.sum / stats.n) * 1000) / 1000 : 0, // ממוצע אמיתי של כל הצעדים (ms — החלקה של ~50 האחרונים)
       maxMs: Math.round(stats.max * 100) / 100,
     };
   }

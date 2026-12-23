@@ -264,7 +264,6 @@ const road = (k) => {
       night(k);
       const to = k.place('lighthouse', 'road'), p = k.pos(), path = to && k.E.routePath([{ x: p.x, z: p.z }, { x: to.x, z: to.z }]);
       if (path && path.length > 1) roadDebris(k, path, { seed: 9, start: 22, step: 21, spread: 4.4, color: '#3a2a1a', opacity: 0.93, splash: '#6b4e30', branchStart: 60, branchStep: 85, edge: 4.2 });
-      if (k.s.msg) k.after(12, () => k.say(k.s.msg.lines, 'msg'));
     },
     tick() {
       const jeep = k.M.vehicles.island_jeep, v = jeep && k.vehicle(jeep), p = k.pos();
@@ -741,7 +740,7 @@ function garageSet(k) {
 const home = (k) => {
   let S = null, waved = false;
   return {
-    enter() { night(k); setWeather(k, 'cloudy', 25); if (k.s.msg) k.after(16, () => k.say(k.s.msg.lines, 'msg')); },
+    enter() { night(k); setWeather(k, 'cloudy', 25); },
     tick() {
       const p = k.pos();
       if (!S && dist(p, k.poi('garage_turbo')) < 200) { S = garageSet(k); ready(k, S, () => S.cast(k)); }
