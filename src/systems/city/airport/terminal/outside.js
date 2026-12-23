@@ -70,16 +70,16 @@ export function createSky() {
 export function createBridges(P) {
   const group = new THREE.Group();
   group.name = 'terminal-bridges';
-  const mat = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.5, metalness: 0.3 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.6, metalness: 0.2 });
-  mat.fog = false; dark.fog = false;
+  // כל התיבות (מנהרה, תא, רגל) — רשת אחת עם צבע לכל מופע; הרוטונדות — רשת שנייה. שתי קריאות ציור במקום ארבע
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.25 });
+  mat.fog = false;
   const gates = P.gates.filter((g) => g.rot);
   const n = gates.length;
-  const tunnel = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
-  const cab = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 3.6, 3.4), mat, n);
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n * 6);
   const rot = new THREE.InstancedMesh(new THREE.CylinderGeometry(2.0, 2.0, 3.6, 16), mat, n);
-  const leg = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1, 0.5), dark, n);
-  for (const m of [tunnel, cab, rot, leg]) { m.frustumCulled = false; group.add(m); }
+  boxes.name = 'terminal-bridge-boxes'; rot.name = 'terminal-bridge-rotundas';
+  { const body = K('#c9ced3'), dk = K('#3a3f45'), gl = K('#26323c'), or = K('#c98a2a'); for (let i = 0; i < n; i++) { rot.setColorAt(i, body); [body, body, dk, gl, dk, or].forEach((c, k) => boxes.setColorAt(i * 6 + k, c)); } }
+  for (const m of [boxes, rot]) { m.frustumCulled = false; group.add(m); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   // ברירת מחדל: מצב המנוחה (11 מ', מעט מזרחה)
   const state = gates.map((g) => ({ g, cab: { x: g.rot.x + 2, y: g.rot.y, z: g.rot.z + 11 } }));
@@ -89,11 +89,15 @@ export function createBridges(P) {
       M.compose(V.set(r.x, r.y, r.z), Q.identity(), S.set(1, 1, 1)); rot.setMatrixAt(i, M);
       const dx = c.x - r.x, dz = c.z - r.z, L = Math.max(1, Math.hypot(dx, dz) - 1.6), yaw = Math.atan2(dx, dz);
       Q.setFromAxisAngle(Y, yaw);
-      M.compose(V.set(r.x + dx / 2, (r.y + c.y) / 2 + 0.2, r.z + dz / 2), Q, S.set(2.6, 3.0, L)); tunnel.setMatrixAt(i, M);
-      M.compose(V.set(c.x, c.y + 0.2, c.z), Q, S.set(1, 1, 1)); cab.setMatrixAt(i, M);
-      M.compose(V.set(c.x - Math.sin(yaw) * 2.2, (c.y - 1.6) / 2, c.z - Math.cos(yaw) * 2.2), Q.identity(), S.set(1, Math.max(0.5, c.y - 1.6), 1)); leg.setMatrixAt(i, M);
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), put = (k, x, y, z, w, h, d) => { M.compose(V.set(x, y, z), Q, S.set(w, h, d)); boxes.setMatrixAt(i * 6 + k, M); };
+      put(0, r.x + dx / 2, (r.y + c.y) / 2 + 0.2, r.z + dz / 2, 2.6, 3.0, L);
+      put(1, c.x, c.y + 0.2, c.z, 3.2, 3.6, 3.4);
+      put(2, c.x - sy * 2.2, (c.y - 1.6) / 2, c.z - cy * 2.2, 0.5, Math.max(0.5, c.y - 1.6), 0.5);
+      put(3, r.x + dx / 2, (r.y + c.y) / 2 + 0.45, r.z + dz / 2, 2.66, 0.9, L * 0.92);   // פס חלונות לאורך המנהרה
+      put(4, c.x + sy * 1.75, c.y + 0.1, c.z + cy * 1.75, 2.9, 3.2, 0.3);                  // שפת הגומי של התא
+      put(5, c.x - sy * 2.2, 0.45, c.z - cy * 2.2, 2.6, 0.7, 1.0);                         // בסיס הגלגלים
     });
-    for (const m of [tunnel, cab, rot, leg]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [boxes, rot]) m.instanceMatrix.needsUpdate = true;
   }
   apply();
   return {
@@ -109,6 +113,6 @@ export function createBridges(P) {
       }
       if (ch) apply();
     },
-    dispose() { for (const m of [tunnel, cab, rot, leg]) m.geometry.dispose(); mat.dispose(); dark.dispose(); },
+    dispose() { for (const m of [boxes, rot]) { m.geometry.dispose(); m.dispose(); } mat.dispose(); },
   };
 }
