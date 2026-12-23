@@ -218,7 +218,7 @@ function build(k) {
     headlights(q) { if (Math.abs(q - want.hl) > 0.004) { want.hl = q; apply(); } }, prints(on) { want.prints = on !== false; apply(); }, wind() {},
     shot: (n) => sh(...SHOTS[n]),
     way(label = 'הדלת') { return inside() || RM.state() !== 'out' ? null : { ...A.outside, radius: 1.3, label }; },
-    wayOut(label = 'החוצה') { return inside() ? { ...W(0, 0, 0.1, Math.PI), radius: 0.9, label } : null; },
+    wayOut(label = 'החוצה') { return inside() ? { ...W(0, 0, 0.9, Math.PI), radius: 0.9, label } : null; },
     at: { x: X, z: Z }, far: 14, later: [],
     bind(kk) { k = kk; const f = kk.npc; if (!kk._lh) { kk._lh = true; kk.npc = (id, ...a) => { ids.add(id); const g = f(id, ...a); sweep(); return g; }; kk.onTick(step); } if (R && inside()) { if (!beam) settle(R); else if (out) { R.mech.people(false); out = false; } } return L; },
     release() { want.spin = 0; }, tick() { sweep(); if (want.lamp && L.owner && R && R.lh && inside() && R.lh.k < want.lamp) R.lh.k = want.lamp; // החדר מחשב מ-k את כל התאורה שלו (0 חשוך, 1 המגדלור דולק)
