@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // בדיקת העמידות של משימות הסיפור (src/systems/missions/guard.js).
-// שימוש: node tests/missions/guard.mjs [--no-build] [--dist=<תיקייה>] [--only=a,b,c,d,e,f,g,h] [--ids=m01,m02]
+// שימוש: node tests/missions/guard.mjs [--no-build] [--dist=<תיקייה>] [--only=a,b,c,d,e,f,g,h,i] [--ids=m01,m02]
 //  א) כל 30 המשימות: בכל שלב, ובכל שלב פנימי (אחרי ההעמסה, באמצע מירוץ / מעקב / מרדף…) — save, load, המשימה ממשיכה לבד מאותו
 //     מקום, והשלב מסתיים (solver.js). בסוף: כל משימה הושלמה, בלי כפייה.
 //  ב) חבלות מכוונות: מחיקת רכב, מחיקת הדמות באמצע שיחה, קול שלא חוזר, שליטה נעולה, מסך שחור, דמות בתוך בניין — מתוקנות לבד ונרשמות.
@@ -532,6 +532,11 @@ try {
       if (B1.errors.length) ok('בלי שגיאות', false, B1.errors[0]);
       await B1.page.close();
     }
+  }
+
+  // ---------- ט) שמירה ישנה ----------
+  if (run('i')) {
+    console.log('— ט) שמירה ישנה (v:1 בלי guard) ושמירה פגומה');
     const { page, errors } = await open('?test=missions');
     const old = await page.evaluate(() => {
       const T = window.__TC3D, M = T.api('missions');
@@ -553,7 +558,7 @@ try {
     ok('שמירה ישנה (בלי guard): נטענת, m04 זמינה, G ממשיך מהשלב השני', old.old.act === null && old.old.av.includes('m04') && old.old.idx === 1, JSON.stringify(old.old));
     ok('guard פגום — מתעלמים, כמו שמירה ישנה', old.junk.act === null && old.junk.idx === 1, JSON.stringify(old.junk));
     ok('שלב שכבר לא קיים בנתונים — ממשיכים מתחילת השלב שבאותו מקום', old.gone.act === 'm04.s2', JSON.stringify(old.gone));
-    ok('ה: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
+    ok('ט: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 3).join(' | '));
     await page.close();
   }
 
