@@ -8,5 +8,6 @@ import journal from './journal.js';
 import flights from './flights.js';
 import growth from './growth.js';
 import house from './house.js';
+import licenses from './licenses.js'; // r5c-d: הרישיונות ומרכז הרישוי
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, licenses };
