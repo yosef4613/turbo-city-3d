@@ -326,6 +326,7 @@ const browser = await chromium.launch({ headless: !argv.includes('--headed'), ar
 const page = await browser.newPage({ viewport: { width: 192, height: 108 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('crash', () => console.log('    !! הדף קרס'));
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 await page.goto(server.url + '?test&rstill');
 await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
@@ -435,6 +436,9 @@ async function playSpecial(a, obj, s) {
     else { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('office'); }
     return true;
   }
+  // מטה המשטרה: דלת, מעלית לקומה 2, והנחת התיק אצל אלון
+  if (/היכנס למטה/.test(obj)) { await enterDoor('police'); return true; }
+  if (R.in && R.b === 'police') { if (/במעלית|הנח את התיק/.test(obj)) { await roomAct('evidence'); await step(300); return true; } if (a.type === 'alon_desk') { await step(60); if ((await st()).tick - lastShotTick > 150) await shot('hq'); return true; } }
   if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
     if (/מצא במדפים/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
     if (/קרא את היומן/.test(obj)) { await roomAct('read'); await step(300); return true; }
