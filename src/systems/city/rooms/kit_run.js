@@ -113,7 +113,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
   const exits = [];
   for (const d of pl.doors || []) {
     const q = d.inside || {}, si = q.storey || 0, S0 = plan.storeys[si]; if (!S0) continue; const tx = q.x ?? (d.to && d.to.at ? d.to.at[0] : 0), tz = q.z ?? (d.to && d.to.at ? d.to.at[1] : 0);
-    let D = null, bd = 1e9; for (const e of S0.doors) { if (e.rooms.length !== 1) continue; const k = Math.hypot(e.x - tx, e.z - tz); if (k < bd) { bd = k; D = e; } } if (!D) { ctx.warn('חדרים: אין דלת החוצה בתוכנית ל-' + d.id); continue; }
+    let D = null, bd = 1e9; for (const e of S0.doors) { if (e.rooms.length !== 1) continue; const k = Math.hypot(e.x - tx, e.z - tz); if (k < bd) { bd = k; D = e; } } if (!D) { if (!d.hidden) ctx.warn('חדרים: אין דלת החוצה בתוכנית ל-' + d.id); continue; }
     const o = D.out || [0, 1], at = [origin.x + D.x + o[0] * 0.35, origin.z + D.z + o[1] * 0.35];
     exits.push({ id: d.id, si, x: D.x + o[0] * 0.35, z: D.z + o[1] * 0.35, out: o, w: D.w, D, wd: walkDoor(ctx, { id: 'rooms:' + B.id + ':' + d.id + ':out', name: pl.name, at, out: o, halfW: D.w / 2, y: origin.y + S0.y, side: 'exit', go: () => { S.leave = d.id; } }) });
   }
@@ -207,7 +207,7 @@ export async function openBuilding({ ctx, world, B, pl, origin, to, mem, progres
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
     if (S.t > qT) { qT = S.t + 1; post = call('render', 'quality') !== 'low'; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
-    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = (post ? 0.88 : 1) / Math.max(0.2, ex); U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
+    const ex = renderer ? renderer.toneMappingExposure || 1 : 1, k = (post ? 0.78 : 0.8) / Math.max(0.2, ex); // מכויל לעקומת הטון של render/tone.js U.uExp.value = k * 1.02; hemi.intensity = 2.3 * k * (1 - U.uAlarm.value * 0.35) * pw; sun.intensity = 1.5 * k * pw; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
     visibility(false); scrUpdate(st.si, S.t); people.frame(st);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
   }

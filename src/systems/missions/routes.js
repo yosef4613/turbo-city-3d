@@ -1,6 +1,6 @@
 // מסלולים למשימות: מירוץ (נקודות ביקורת לאורך כבישים אמיתיים), מעקב, מרדף. קוד טהור — גם למחולל הפעילויות.
 import { resolvePlace } from './places.js';
-import { runLengths, polyLength, sampleCheckpoints, headingOf } from './roadnet.js';
+import { runLengths, polyLength, sampleCheckpoints, headingOf, pointAlong } from './roadnet.js';
 
 // מעגל מסלול המירוצים (קשתות עם tag 'racetrack') — לולאה סגורה, מתחילה בנקודה הקרובה ל-near
 export function racetrackLoop(net, near) {
@@ -101,13 +101,31 @@ export function buildCourse(route, env, opts = {}) {
     cps.push({ ...lap[0], lap: laps });
   }
   const start = lap[0];
+  // הזינוק לאורך הכביש עצמו (14 מ' ראשונים של המסלול), לא ישר אל הנקודה הבאה — היא יכולה להיות מאחורי בניין (m30)
+  const g = lap.length > 1 && runLengths(path).at(-1) > 30 ? pointAlong(path, 14) : null;
+  const near = g && Math.hypot(path[0][0] - start.x, path[0][1] - start.z) < 5 ? g : null;
   return {
-    start: { x: start.x, z: start.z, heading: lap.length > 1 ? headingOf(lap[1].x - start.x, lap[1].z - start.z) : start.heading },
+    start: { x: start.x, z: start.z, heading: near ? headingOf(near.x - start.x, near.z - start.z) : lap.length > 1 ? headingOf(lap[1].x - start.x, lap[1].z - start.z) : start.heading },
     checkpoints: cps,
     path: path.map((p) => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
     length: Math.round(polyLength(path) * laps),
     loop: closed,
   };
+}
+
+// הקו שהיריבים נוסעים בו: בין נקודות הביקורת לאורך הכביש ולא בקו ישר (בטבעת הקו הישר חצה מים).
+// קטע שהדרך בו ארוכה בהרבה מהקו הישר — נקודה מחוץ לרשת או צד שני של כביש — נשאר ישר
+export function alongRoads(pts, net) {
+  if (!net || !net.count) return pts;
+  const out = [pts[0]];
+  const on = (p) => !!net.nearest(p[0], p[1], { maxDist: 15 }); // במסלול ההמראה אין כבישים — נשארים בקו שלו
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const seg = d > 30 && on(a) && on(b) ? net.route({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }) : null;
+    if (seg && seg.length > 1 && runLengths(seg).at(-1) <= d * 1.6 + 30) for (const q of seg.slice(1, -1)) { const l = out[out.length - 1]; if (Math.hypot(l[0] - q[0], l[1] - q[1]) > 1) out.push([q[0], q[1]]); }
+    out.push([b[0], b[1]]);
+  }
+  return out;
 }
 
 export { runLengths };

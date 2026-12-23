@@ -319,6 +319,7 @@ export function createRescue({ exitNow }) {
     report(reason, r.x, r.z, vid);
     return true;
   }
+  let lockMark = 0;
   // שליטה נעולה בלי סיבה → משחררים. סיבות לגיטימיות: שיחה פנים אל פנים, בתוך הבית, סרט/מסך הפתיחה, הפינוי,
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
@@ -334,7 +335,10 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try {
       const m = A('missions').active();
-      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette')) return 'mission'; // סצנות מבוימות של הסיפור (עד ~50 שנ׳)
+      // בדיקה / התקנה (actions/real.js) ובמה של משימה (actions/ch56_kit.js) נועלות בכוונה. locked — מונה שעולה בכל שורה
+      // ונעילה: כל עוד הוא מתקדם, התקרה של LOCK_MAX נספרת מההתקדמות האחרונה; נתקע — משחררים כרגיל
+      if (m && m.locked) { if (m.locked !== lockMark) { lockMark = m.locked; lockAll = 0; } return 'stage'; }
+      if (m && (m.type === 'race' || m.type === 'wait_time' || m.type === 'inspect' || m.type === 'install' || m.type === 'legend' || m.type === 'lapse' || m.type === 'vignette' || m.type === 'called_back' || m.type === 'binoculars' || m.type === 'forgot' || m.type === 'arrive')) return 'mission';
     } catch { /* */ }
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
     return null;

@@ -87,7 +87,7 @@ const radio_start = {
       if (I && I.down('up') && st.t - (st.last || 0) > 1.4) { st.last = st.t; E.play('gearShift'); st.tries = (st.tries || 0) + 1; }
       if (!st.said && st.t > 0.8) { st.said = true; E.say(M, { kind: 'scene', lines: s.lines }); }
       const on = A.station && A.station();
-      if (on && on !== 'off') { st.phase = 'roar'; st.t = 0; if (on !== 'kol_turbo') { try { A.setStation('kol_turbo'); } catch { /* */ } } E.play('tuning'); E.play('motor'); M.dirty = true; }
+      if (on && on !== 'off') { st.phase = 'roar'; st.t = 0; if (on !== 'kol_turbo') { try { A.setStation('kol_turbo'); } catch { /* */ } } E.play('tuning'); E.play('gearShift'); M.dirty = true; }
       return null;
     }
     V.setControls(p.vid, { throttle: 0.15, brake: 1, handbrake: 1 });
@@ -138,7 +138,19 @@ export const HOOKS = {
     tick(M, s, st, E, dt) { st.zt += dt; if (st.zt > 1.2 && !st.zdone) { st.zdone = true; zeevAtHood(M, E, st.vid); } if (hood && st.prog > 0) hood.want = clamp(st.prog / (s.seconds || 1), 0, 1); return null; },
     exit(M, s, st, E) { if (hood) hood.want = 1; E.play('clank'); },
   },
-  'm01.s6': { enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } } },
+  'm01.s6': {
+    enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.lt = 0; },
+    // "האי ההוא, עם המגדל" — רואים אותו מהמים. (כשבמאי הסצנות של 68 נכנס, act.shot שבשורה עושה את זה, והקטע הזה מיותר)
+    tick(M, s, st, E, dt) {
+      const sh = s.lines[0].act && s.lines[0].act.shot, N = npcOf(E);
+      if (!sh || st.lh || !N || !N.conversing()) return null;
+      if (E.input && E.input.pressed('action')) { st.lh = true; return null; } // דילגו על השורה
+      if ((st.lt += dt) < 1.9) return null; // אחרי ש"תסתכל שמאלה" נאמר; השורה הבאה מחזירה את המצלמה אליהם
+      st.lh = true;
+      player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' });
+      return null;
+    },
+  },
   'm01.s7': {
     enter(M, s, st, E) { const vid = steam(M, E, true); st.vid = vid; const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.tk = 0; if (npcOf(E) && !npcOf(E).get('zeev')) zeevAtHood(M, E, vid); },
     tick(M, s, st, E, dt) { if (st.holding) { st.tk -= dt; if (st.tk <= 0) { st.tk = 0.55; E.play('clank'); } } return null; },
