@@ -2,7 +2,7 @@
 // המכוניות) ולתנועה (traffic/lanes.js — ליד שורת חניה הנתיב זז לכיוון האמצע). רחוב הוא 11 מ': 2.1 חניה + 3.4 + 3.4 + 2.1.
 export const BAY_L = 6.1, BAY_W = 2.1;      // מקום חניה אחד (מ')
 export const LANE_SHIFT = 1;                // כמה הנתיב זז (מרכז הנתיב מ-2.75 ל-1.75 מ' מקו האמצע)
-export const PARK_IN = 20, PARK_END = 12, STOP_GAP = 19;  // אין חניה: 20 מ' ראשונים אחרי צומת (מי שיוצא מפנייה עוד מתיישר), 12 מ' לפניו, ו-19 מ' מתחנת אוטובוס
+export const PARK_IN = 25, PARK_END = 12, STOP_GAP = 19;  // אין חניה: 25 מ' ראשונים אחרי צומת (מי שיוצא מפנייה עוד מתיישר), 12 מ' לפניו, ו-19 מ' מתחנת אוטובוס
 const DIST = { downtown: 0.85, suburbs: 0.8, marina: 0.85, oldtown: 0.6, sports: 0.6 };
 function h1(n) {
   let x = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b);

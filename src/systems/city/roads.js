@@ -1111,6 +1111,9 @@ export function parkBays(net, world, H) {
       for (let k = 0; k < n; k++) {
         const s = first + (k + 0.5) * BAY_L, p = drawAt(q, s), pa = drawAt(q, s - BAY_L * 0.7), pb = drawAt(q, s + BAY_L * 0.7);
         if (Math.abs(pa.tx * pb.tz - pa.tz * pb.tx) > 0.16) continue;    // עיקול חד — רכב ישר לא נכנס למקום
+        // מי שיוצא מעיקול מתרחב לכיוון השפה: אין מקומות ב-18 המ' שאחריו, בכיוון הנסיעה של הצד הזה
+        let wide = false; for (const u of [-5, 5, 9, 13, 18]) { const c = drawAt(q, s - side * u); if (Math.abs(c.tx * p.tz - c.tz * p.tx) > 0.22) { wide = true; break; } }
+        if (wide) continue;
         const x = p.x - p.tz * o, z = p.z + p.tx * o;
         if (near.some((b) => Math.hypot(b.x - x, b.z - z) < STOP_GAP + BAY_L / 2) || busy(q, x, z)) continue;
         out.push({ q, side, s, x, z, fx: p.tx * side, fz: p.tz * side });

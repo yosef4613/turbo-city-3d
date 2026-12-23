@@ -694,6 +694,7 @@ export function createDriver(env) {
   }
 
   // ---------- צעד לסוכן ----------
+  const near = { x: 0, z: 0, tx: 0, tz: 0, i: 0 }, DAMP = 0.7;
   const out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0 };
   // dt — a.udt (הזמן מאז העדכון הקודם של הרכב)
   function control(a, V) {
@@ -911,7 +912,16 @@ export function createDriver(env) {
     const lx = dx * ch + dz * sh; // ימין (cos h, sin h)
     const alpha = Math.atan2(lx, Math.max(0.1, fy));
     const dist = Math.sqrt(dx * dx + dz * dz) || 1;
-    const delta = Math.atan((2 * a.wb * Math.sin(alpha)) / dist);
+    let delta = Math.atan((2 * a.wb * Math.sin(alpha)) / dist);
+    // ריסון: מי שמתיישר אחרי פנייה לא חוצה את מרכז הנתיב וממשיך עד המכוניות החונות (היה 0.9 מ' ימינה, 25 מ' אחרי הצומת)
+    if (a.lane.kind === 'road' && v > 2) {
+      const off = a.d - lat;
+      if (off > -1.8 && off < 1.8) {
+        pointAt(a.lane, a.s, near);
+        const sp = -(sh * near.tz + ch * near.tx); // הסטייה מכיוון הנתיב, ימינה חיובי
+        if (sp > -0.6 && sp < 0.6) delta -= (DAMP * 2 * a.wb * sp) / dist;
+      }
+    }
     const sv = Math.abs(v);
     // זווית ההגה המרבית — אותה עקומה כמו ב-vehicles (physics: maxSteer → steerHi בין 3 ל-45 מ"ש), אחרת הפקודה
     // "מוגזמת" ב-10–15% והרכב חותך פנימה (בכיכר — עד אבן השפה של האי)
