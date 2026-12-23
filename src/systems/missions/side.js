@@ -243,6 +243,7 @@ export function createSide(E, side, acts) {
   return {
     races, stunts, pages, photos,
     journal: jh.status,
+    photosDone: () => S.photos.slice(), // קיר התמונות בקול טורבו (rooms/radio.js)
     journalHint: jh.buy,
     offers,
     jobUnlocked,
