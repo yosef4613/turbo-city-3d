@@ -563,14 +563,14 @@ const alley_chase = {
     // חץ קטן מעל האפור (בלי עמוד אור), ונקודה במפה
     if (!st.arrow) {
       st.arrow = stage(E, 'm13-arrow');
-      const geo = new THREE.ConeGeometry(0.32, 0.6, 4), mat = new THREE.MeshBasicMaterial({ color: '#ffd34a' });
+      const geo = new THREE.ConeGeometry(0.32, 0.6, 4), mat = new THREE.MeshBasicMaterial({ color: '#ffd34a', depthTest: false, transparent: true });
       geo.rotateX(Math.PI);
       const m = new THREE.Mesh(geo, mat);
       m.userData.own = [mat];
       st.arrow.root.add(m);
     }
-    st.arrow.root.children[0].position.set(R.st.x, REAL.groundY(E, R.st.x, R.st.z) + 2.6, R.st.z);
-    st.arrow.root.children[0].rotation.y += dt * 3;
+    // גדל עם המרחק ונראה גם מאחורי עלים — שתמיד רואים אחרי מי רודפים
+    { const m = st.arrow.root.children[0], k = clamp(d / 24, 1, 5); m.scale.setScalar(k); m.renderOrder = 20; m.position.set(R.st.x, REAL.groundY(E, R.st.x, R.st.z) + 2.2 + 0.45 * k, R.st.z); m.rotation.y += dt * 3; }
     st.mk = (st.mk || 0) - dt;
     if (st.mk <= 0) { st.mk = 0.25; E.api('ui').setMarker('m13:grey', { x: R.st.x, z: R.st.z, kind: 'target', label: 'הרכב האפור', color: '#f2c14e' }); }
     sc.touch(R.st.x, R.st.z, R.st.h, R.st.v);
