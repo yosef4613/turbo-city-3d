@@ -37,7 +37,7 @@ export function house(E) {
   return HC;
 }
 export const lot = (x, z) => ({ x: cfg.origin[0] + x, z: cfg.origin[1] + z });
-const room = (h, f, u, v) => ({ x: cfg.origin[0] + h.m.x0 + u, z: cfg.origin[1] + h.m.z0 + v, y: h.base + f * h.m.fh, f });
+export const room = (h, f, u, v) => ({ x: cfg.origin[0] + h.m.x0 + u, z: cfg.origin[1] + h.m.z0 + v, y: h.base + f * h.m.fh, f });
 const itemOf = (h, re, f = null) => { for (const g of h.g) if (f == null || g.f === f) { const it = g.items.find((q) => re.test(q.k)); if (it) return { f: g.f, it, cu: (it.x0 + it.x1) / 2, cv: (it.y0 + it.y1) / 2, w: it.x1 - it.x0, d: it.y1 - it.y0 }; } return null; };
 export const tableOf = (h) => itemOf(h, /^table/, 0);
 export const bedOf = (h) => itemOf(h, /^cot/);
@@ -339,7 +339,7 @@ function makeActor(s, id, o) {
   N.follow(npc, () => q);
   const a = {
     id, npc, q, sit: () => sit,
-    place(z) { q.x = z.x; q.z = z.z; if (Number.isFinite(z.y)) q.y = z.y; want = q.heading = z.h || 0; path = null; q.state = sit ? 'sit' : 'stand'; },
+    place(z) { if (z.state) sit = z.state === 'sit'; q.x = z.x; q.z = z.z; if (Number.isFinite(z.y)) q.y = z.y; want = q.heading = z.h || 0; path = null; q.state = sit ? 'sit' : 'stand'; },
     // pts: [{x,z,y?}] · face — לאן פונים בסוף
     walk(pts, w = {}) { path = pts.slice(); i = 0; q.speed = w.speed || 1.35; done = { face: w.face, then: w.then }; q.state = 'walk'; sit = false; },
     walking: () => !!path,
