@@ -6,6 +6,7 @@
 //   finish?() — כשה-handler סיים: false — עוד לא (הבמה ממשיכה, ותסיים ב-'done' או כש-finish יחזיר true).
 //   target / objective / interact שמחזירים undefined — נופלים ל-handler.
 // שגיאה בבמה מכבה רק אותה: המשימה ממשיכה עם ה-handler הרגיל.
+import { HOOKS as ROAD } from './ch1_road.js';
 let MOD = null, loading = null;
 export function loadStages() {
   if (!loading) loading = import('./ch56.js').then((m) => { MOD = m; return m; }).catch(() => { loading = null; return null; });
@@ -44,7 +45,8 @@ export function withStage(H) {
       if (!g) return st.baseDone ? 'done' : H.tick(M, s, st, E, dt);
       const r = guard(st, s.stage, () => { g.k.tick(dt || 1 / 60); return g.tick ? g.tick(dt || 1 / 60) : undefined; });
       if (r === 'done' || (r && r.fail)) return r;
-      if (r === 'hold') return null;
+      // הבמה מחזיקה את השלב (כל שלבי scene) — ה-handler לא רץ, אבל מה שקורה בדרך (road.json) ממשיך
+      if (r === 'hold') { if (st.road) { try { ROAD['*'].tick(M, s, st, E, dt || 1 / 60); } catch (err) { st.road = null; console.warn('הדרך בבמה (' + s.stage + ') נכבתה:', err); } } return null; }
       if (!st.baseDone) {
         const b = H.tick(M, s, st, E, dt);
         if (b !== 'done') return b;
