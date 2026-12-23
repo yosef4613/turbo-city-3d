@@ -66,7 +66,7 @@ export function createFireworks(kOrE, o = {}) {
   if (R && R.add) R.add(mesh);
   const shells = [], shows = [], pend = [], rnd = rand(o.seed || 5610);
   const tmp = new THREE.Color(), cur = { x: 0, y: 0, z: 0 };
-  let t = 0, n = 0, drawT = -1, dead = false, lastBoom = -9, booms = 0;
+  let dense = 1, t = 0, n = 0, drawT = -1, dead = false, lastBoom = -9, booms = 0;
 
   const put = (x, y, z, r, g, b, s) => { if (n >= MAX) return; const i = n * 3; pos[i] = x; pos[i + 1] = y; pos[i + 2] = z; col[i] = r; col[i + 1] = g; col[i + 2] = b; siz[n++] = s; };
   const rgb = (c) => { tmp.set(c); return [tmp.r, tmp.g, tmp.b]; };
@@ -102,11 +102,12 @@ export function createFireworks(kOrE, o = {}) {
       return;
     }
     const far = clamp(Math.hypot(s.x - cam.x, s.z - cam.z) / 230, 1, 3.2); // רחוק — ניצוצות גדולים יותר, אחרת הם נקודות של פיקסל
-    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = 2 * base * base + white * 1.6;
+    const u = a / K.life, d = s.d, white = Math.max(0, 1 - a / 0.22), base = u < 0.55 ? 1 : Math.max(0, 1 - (u - 0.55) / 0.45), br = (1.7 * base * base + white * 1.3) * dense;
     const c1 = s.c1, c2 = s.c2, r1 = c1[0], g1 = c1[1], b1 = c1[2];
+    // הרבה זיקוקים יחד — כל אחד מעט פחות בהיר, אחרת הכול נשרף ללבן
     // הבזק, וזוהר העשן שנשאר אחריו
-    if (a < 0.45) { const f = 1 - a / 0.45; put(s.x + s.lean, s.y, s.z, (0.5 + r1 * 0.5) * f, (0.5 + g1 * 0.5) * f, (0.5 + b1 * 0.5) * f, 46 * s.s * (0.7 + a)); }
-    const sm = 0.05 * base; put(s.x + s.lean, s.y - a * 2, s.z, (r1 + 0.2) * sm, (g1 + 0.2) * sm, (b1 + 0.24) * sm, 95 * s.s);
+    if (a < 0.45) { const f = (1 - a / 0.45) * dense; put(s.x + s.lean, s.y, s.z, (0.5 + r1 * 0.5) * f, (0.5 + g1 * 0.5) * f, (0.5 + b1 * 0.5) * f, 46 * s.s * (0.7 + a)); }
+    const sm = 0.05 * base * dense; put(s.x + s.lean, s.y - a * 2, s.z, (r1 + 0.2) * sm, (g1 + 0.2) * sm, (b1 + 0.24) * sm, 95 * s.s);
     for (let i = 0, m = 0; i < d.length; i += 4, m++) {
       const C = d[i + 3] === 1 ? c2 : c1, h = ((m * 7919 + s.seed) % 97) / 97;
       let f = br;
@@ -116,13 +117,13 @@ export function createFireworks(kOrE, o = {}) {
         if (aj < 0) break;
         at(s, i, aj);
         if (cur.y < s.y0 + 0.5) continue;
-        const q = f * (j ? 0.55 * (1 - j / (K.trail + 1)) : 1), wq = j ? 0 : white * 0.8;
+        const q = f * (j ? 0.55 * (1 - j / (K.trail + 1)) : 1), wq = j ? 0 : white * 0.6 * dense;
         put(cur.x, cur.y, cur.z, C[0] * q + wq, C[1] * q + wq, C[2] * q + wq, (j ? 2.5 : 3.8) * K.s * far * Math.sqrt(Math.min(1.6, s.s)));
       }
     }
     // השתקפות: שביל אור על המים בין המצלמה לזיקוק
     if (s.water && cam.y > 0.5) {
-      const dx = s.x - cam.x, dz = s.z - cam.z, D = Math.hypot(dx, dz) || 1, k0 = cam.y / (cam.y + s.y), f = 0.95 * base * Math.min(1, a * 6);
+      const dx = s.x - cam.x, dz = s.z - cam.z, D = Math.hypot(dx, dz) || 1, k0 = cam.y / (cam.y + s.y), f = 0.8 * base * dense * Math.min(1, a * 6);
       for (let j = 0; j < 30; j++) {
         const v = k0 * (0.4 + (j / 29) * 2.1);
         if (v > 0.97) break;
@@ -191,6 +192,7 @@ export function createFireworks(kOrE, o = {}) {
       if (dead || (!shells.length && !mesh.visible)) return;
       if (t === drawT) return;
       drawT = t; n = 0;
+      { let live = 0; for (const s of shells) if (s.burst) live++; dense = 1 / Math.sqrt(Math.max(1, live / 2.5)); }
       const c = camPos();
       for (const s of shells) draw(s, t - s.t0, c);
       geo.setDrawRange(0, n);

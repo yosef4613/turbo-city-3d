@@ -57,7 +57,7 @@ function stormFrame(dt) {
   }
   o.instanceMatrix.needsUpdate = true;
   for (const f of S.floods) f.tick(S.t);
-  S.splash.frame();
+  S.splash.dim = 0.7; S.splash.frame();
   if (S.crowd) S.crowd.frame();
 }
 function buildSpot(i) {

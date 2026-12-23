@@ -18,7 +18,7 @@ const NEAR = 260, FAR = 360, PEOPLE = 210;
 export const SPOTS = {
   mic: SQ.p(1.6, 3.4, SQ.H), host: SQ.p(-2.4, 3.2, SQ.H), conduct: SQ.p(0, 0.9, SQ.H),
   zeev: { ...SQ.p(-6.2, 13), h: -1.2 }, shmuel: { ...SQ.p(8.4, 15.5), h: -1.9 }, yoni: { ...SQ.p(-10.5, 21), h: -1.3 },
-  bench: { x: 1941, y: SQ.y, z: 1692.4, h: -2.62 }, unload: { x: 1913.6, z: 1727, h: 0 },
+  bench: { x: 1944.1, y: SQ.y, z: 1689.9, h: -2.95 }, unload: { x: 1913.6, z: 1727, h: 0 },
   speakerL: SQ.p(-9.4, 4.6), speakerR: SQ.p(9.4, 4.6),
 };
 const FOUNTAIN_R = 9.4;
@@ -141,6 +141,8 @@ function make(E) {
     for (const r of [-6, 6.6]) { const p = SQ.p(r, -4.55, 4.6); B.box(p.x - 0.12, p.y + 0.16, p.z, 0.34, 0.08, 0.6, '#2c3138'); L.box(p.x - 0.14, p.y + 0.08, p.z, 0.26, 0.08, 0.5, '#fff0d0', { glow: 1.6 }); }
     // המיקרופון
     for (const m of ['mic', 'host']) { const s = SPOTS[m]; B.cyl(s.x + 0.42, s.y + 0.72, s.z, 0.016, 1.44, '#20242a'); B.cyl(s.x + 0.42, s.y + 0.02, s.z, 0.16, 0.03, '#20242a'); B.ball(s.x + 0.38, s.y + 1.46, s.z, 0.055, '#5d646d'); }
+    // שני אדניות פרחים משני צידי המנצח (הדרומית מכסה אדנית קבועה של הכיכר שבולטת ברצפת הבמה)
+    for (const r of [-3.7, 3.7]) { bx(r, -0.9, SQ.H + 0.24, 3.4, 0.48, 1.0, NAVY); bx(r, -0.9, SQ.H + 0.46, 3.5, 0.06, 1.08, GOLD); for (let i = 0; i < 26; i++) { const q = SQ.p(r - 1.55 + (i % 13) * 0.258, -1.12 + (i > 12 ? 0.44 : 0), SQ.H + 0.6 + (i % 3) * 0.07); B.ball(q.x, q.y, q.z, 0.17, i % 2 ? '#2f7a3e' : ['#e2453a', '#f3d9e2', '#f3b52f'][i % 3]); } }
     // עמדת המנצח
     { const s = SPOTS.conduct; B.box(s.x, s.y + 0.08, s.z, 1.1, 0.16, 1.1, '#43202a'); B.cyl(s.x - 0.75, s.y + 0.55, s.z, 0.02, 1.1, '#20242a'); B.box(s.x - 0.75, s.y + 1.12, s.z, 0.05, 0.36, 0.55, '#efe8d4', { rz: 0.9 }); }
     yield;
@@ -307,12 +309,12 @@ function make(E) {
     },
     frame() {
       const tod = E.tod(), dark = tod < 5.5 || tod > 20 ? 1 : tod > 17 ? (tod - 17) / 3 : tod < 7.5 ? (7.5 - tod) / 2 : 0;
-      if (solidM) { const v = 1.0 - dark * 0.18; solidM.color.copy(DAY).multiplyScalar(v * (dark > 0.5 ? 0.86 : 1)); }
+      if (solidM) { const v = 1.0 - dark * 0.18; solidM.color.copy(DAY).multiplyScalar(v * (dark > 0.5 ? 0.66 : 1)); }
       if (litM) litM.color.setScalar(0.9 + dark * 0.35);
       if (signM) signM.color.setScalar(1 - dark * 0.12);
-      if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark * 0.86); }
+      if (f.pools) { f.pools.visible = dark > 0.08; poolM.color.setScalar(dark * 0.42); }
       const fl = f.fw ? f.fw.flash : 0;
-      if (f.crowd) { f.crowd.glow(dark * 0.66 + fl * 0.5); f.crowd.frame(); }
+      if (f.crowd) { f.crowd.glow(dark * 0.36 + fl * 0.3); f.crowd.frame(); }
     },
     dispose() { f.peopleDown(); f.job = null; for (const o of root.children) o.geometry.dispose(); for (const m of [solidM, litM, poolM, signM]) if (m) m.dispose(); for (const x of own) x.dispose(); if (R && R.remove) R.remove(root); root.removeFromParent(); },
   });
