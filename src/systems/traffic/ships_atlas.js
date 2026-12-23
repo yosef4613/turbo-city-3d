@@ -1,7 +1,7 @@
 // תנועה — האטלס של האוניות (סבב 4): חומר אחד לכל הצי, והכול מצויר בקוד: שמות, דגל, אורות, מכולות, הסמל של המשחק לארובה,
 // ורצועות "trim" שחוזרות לרוחב (קומות מגורים עם חלונות, גשר פיקוד, מרפסות, מעקה, פח גלי של מכולות, סיפון) וציור הדופן של כל
 // אונייה (לוחות פלדה, פס, צבע תחתית, נזילות חלודה, כיתוב גדול). מפת הזוהר (חלונות מוארים בלילה) — אותן קואורדינטות בחצי רזולוציה.
-// 1024×2048 (צבע) + 512×1024 (זוהר) — אותו זיכרון בערך כמו קודם (1024² ועוד 1024²).
+// 1024×2560 (צבע) + 512×1280 (זוהר).
 import * as THREE from 'three';
 
 export const CARGO_BRANDS = [
@@ -11,7 +11,7 @@ export const CARGO_BRANDS = [
   { id: 'swiftpak', he: 'סוויפטפאק', en: 'SWIFTPAK', c: '#ce293c' },
 ];
 const FONT = "'Heebo','Arial Hebrew','Noto Sans Hebrew',Arial,sans-serif";
-const W = 1024, H = 2048;
+const W = 1024, H = 2560; // r5-port: ‏512 שורות נוספות למטה — דפנות (עוד 2 גדולות ו-4 קטנות) ועוד 6 שמות
 // UV של מלבן באטלס (פיקסלים, y מלמעלה): [u0, v0 (למטה), u1, v1 (למעלה)]
 const R = (x, y, w, h) => [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H];
 // הרצועות: y, גובה בפיקסלים, וכמה מטרים יש ב-1024 פיקסלים לרוחב (m)
@@ -66,6 +66,10 @@ export function createShipAtlas() {
     }
     lampUV[k] = R(x + 6, y + 6, 52, 52);
   });
+  // פנס כחול מהבהב (משטרה, כיבוי), ומנחת מסוקים של היאכטה
+  for (const c of [g, ge]) { const gr = c.createRadialGradient(160, 608, 3, 160, 608, 31); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#8fc4ff'); gr.addColorStop(0.55, '#1f6bff'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(128, 576, 64, 64); }
+  lampUV.blue = R(134, 582, 52, 52);
+  box(g, 192, 576, 64, 64, '#3f5f52'); g.strokeStyle = '#f2f2ee'; g.lineWidth = 4; g.beginPath(); g.arc(224, 608, 26, 0, 7); g.stroke(); box(g, 212, 594, 5, 28, '#f2f2ee'); box(g, 231, 594, 5, 28, '#f2f2ee'); box(g, 214, 605, 20, 5, '#f2f2ee');
   box(g, 448, 512, 64, 64, '#ffffff'); // תא לבן: חלקים בצבע קודקודים בלבד
   // תא חלון: זכוכית עם השתקפות שמיים; בזוהר — אור חם
   vgrad(g, 384, 512, 64, 64, [[0, '#7f9fb8'], [0.45, '#34495c'], [1, '#1d2b38']]);
@@ -234,7 +238,7 @@ export function createShipAtlas() {
   function hull(key, big, o) {
     if (hulls.has(key)) return hulls.get(key);
     let x, y, w, h;
-    if (big && bigN < 4) { x = 0; y = 1424 + bigN++ * 112; w = 1024; h = 112; } else if (!big && smallN < 8) { x = (smallN % 2) * 512; y = 1872 + Math.floor(smallN++ / 2) * 44; w = 512; h = 44; } else return null;
+    if (big && bigN < 6) { x = 0; y = bigN < 4 ? 1424 + bigN * 112 : 2048 + (bigN - 4) * 112; bigN++; w = 1024; h = 112; } else if (!big && smallN < 12) { x = (smallN % 2) * 512; y = (smallN < 8 ? 1872 : 2096) + Math.floor(smallN++ / 2) * 44; w = 512; h = 44; } else return null;
     _seed = 991 + bigN * 77 + smallN * 131;
     const px = w / o.L, py = h / o.fb;
     box(g, x, y, w, h, o.hull);
@@ -281,15 +285,15 @@ export function createShipAtlas() {
   let nameN = 0, logoN = 0;
   return {
     mat, tex, lampUV, brandUV, winUV: [416 / W, 1 - 544 / H], whiteUV: [480 / W, 1 - 544 / H], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
-    winRect: R(386, 514, 60, 60), tireUV: R(513, 577, 62, 62), ringUV: R(577, 577, 62, 62), doorUV: R(641, 577, 62, 62), emblemUV: R(769, 513, 126, 126), waveUV: R(897, 513, 126, 126),
+    winRect: R(386, 514, 60, 60), tireUV: R(513, 577, 62, 62), ringUV: R(577, 577, 62, 62), heliUV: R(193, 577, 62, 62), doorUV: R(641, 577, 62, 62), emblemUV: R(769, 513, 126, 126), waveUV: R(897, 513, 126, 126),
     contUV: [0, 1, 2, 3].map((i) => R(i * 256 + 1, 1299, 254, 58)),
     trim: trimUV, hull,
     // תא שם (טקסט עברי, צבע). bg — צבע הדופן: רקע חצי שקוף (נחתך מקרוב), כך שהמיפמאפ של אותיות דקות לא "נאכל" ב-alphaTest מרחוק
     name(text, fg = '#ffffff', bg = null) {
       const key = text + '|' + fg + '|' + bg;
       if (names.has(key)) return names.get(key);
-      if (nameN >= 16) return names.values().next().value; // (האטלס מלא — לא דורסים שם קיים)
-      const i = nameN++, x = (i % 2) * 512, y = Math.floor(i / 2) * 64;
+      if (nameN >= 22) return names.values().next().value; // (האטלס מלא — לא דורסים שם קיים)
+      const i = nameN++, x = (i % 2) * 512, y = i < 16 ? Math.floor(i / 2) * 64 : 2364 + Math.floor((i - 16) / 2) * 64;
       g.clearRect(x, y, 512, 64);
       if (bg) { const c = new THREE.Color(bg); const q = (v) => Math.round(v * 255); const s = c.getRGB({}, THREE.SRGBColorSpace); box(g, x, y, 512, 64, `rgba(${q(s.r)},${q(s.g)},${q(s.b)},0.34)`); }
       g.font = `900 52px ${FONT}`; g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';

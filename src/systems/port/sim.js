@@ -390,7 +390,7 @@ export function createPortSim(opts) {
       const slots = sh.obj && sh.obj.userData && sh.obj.userData.liveSlots;
       if (!slots) continue;
       let L = S.loads.get(sh);
-      const away = sh.phases && sh.phases[sh.ph] && sh.phases[sh.ph].kind === 'away';
+      const away = (sh.phases && sh.phases[sh.ph] && sh.phases[sh.ph].kind === 'away') || sh.x < -800; // רחוק בים
       if (!L || (away && !L.fresh)) {
         if (L) for (const u of L) if (u) kill(u);
         L = slots.map((sl, i) => { const u = makeUnit(i % 2 ? '20' : '40'); u.slot = sl; u.sh = sh; stage(u, 'ship'); return u; });
