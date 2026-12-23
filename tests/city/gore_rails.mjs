@@ -6,12 +6,12 @@ const h = await open(process.argv[2] || 'dist');
 const r = await h.ev(() => {
   const T = window.__TC3D, V = T.api('vehicles'), P = T.api('player'); const out = { n: 0, wet: [] };
   T.api('traffic').setDensity(0); P.teleport(1110, 2215, 2.4); T.step(60);
-  for (const type of ['truck', 'ambulance', 'sedan']) for (const v0 of [6, 12]) for (let x0 = 1124; x0 <= 1134; x0 += 2) for (const aim of [1130.5, 1133]) {
+  for (const type of ['truck', 'sedan']) for (const v0 of [7]) for (let x0 = 1124; x0 <= 1133; x0 += 3) for (const aim of [1131, 1133]) {
     const vid = V.spawn(type, { x: x0, z: 2228, heading: Math.PI }, { driver: 'ai' }); T.step(2); let wet = false;
-    for (let n = 0; n < 400; n += 4) {
+    for (let n = 0; n < 300; n += 6) {
       const v = V.get(vid); if (!v) break;
       const south = v.z > 2246, tx = south ? 1139 : aim, tz = south ? 2280 : 2249, e = Math.atan2(tx - v.x, -(tz - v.z)) - v.heading, w = Math.atan2(Math.sin(e), Math.cos(e));
-      V.setControls(vid, { steer: Math.max(-1, Math.min(1, w * 2)), throttle: v.speed < v0 ? 1 : 0, brake: 0 }); T.step(4);
+      V.setControls(vid, { steer: Math.max(-1, Math.min(1, w * 2)), throttle: v.speed < v0 ? 1 : 0, brake: 0 }); T.step(6);
       if (V.telemetry(vid).inWater) { wet = true; break; }
     }
     const v = V.get(vid); out.n++; if (wet && v) out.wet.push([type, v0, x0, aim, Math.round(v.x), Math.round(v.z)].join(' ')); V.despawn(vid); T.step(1);
