@@ -173,7 +173,7 @@ const RUN = {
   speaker: (R) => { const r = L.speakerTap(R.rad.st); R.rad.st = r.st; R.rad.tap = { t: R.t(), n: r.n }; R.toast(r.say, 'talk', 3500); R.sfx(r.n === 2 ? 'clank' : 'ding', { volume: 0.7 }); },
   cargo: (R) => { const c = R.rad.cargo; R.rad.cargo = { open: !c.open, t: R.t() }; R.toast(T.CARGO_TEXT[c.open ? 'close' : 'open'], 'info', 3500); R.sfx('airBrake', { volume: 0.35 }); },
 };
-const ACTIONS = D.ACTIONS.map((a) => { const p = pt(a.at.x, a.at.z); return { id: a.id, room: a.room, at: [p.x, p.z], r: 1.15, text: a.label, run: (R) => { RUN[a.id](R); } }; });
+const ACTIONS = D.ACTIONS.map((a) => { const p = pt(a.at.x, a.at.z); return { id: a.id, room: a.room, at: [p.x, p.z], r: 1.15, text: a.label, run: (R) => { RUN[a.id](R); }, when: a.id === 'guest' ? (R) => !R.st.seated : undefined }; });
 
 // ---------- האנשים ----------
 const LOOK = { reception: ['clerk', 0], technician: ['tech', 0], father: ['visitor', 2], child: ['boy', 1], operator: ['tech', 3], editor_1: ['visitor', 4], editor_2: ['visitor', 1], librarian: ['elder', 0], storeman: ['worker', 1] };

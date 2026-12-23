@@ -26,7 +26,7 @@ export const ROOMS = [
 /* פתחים בקירות. n — כיוון הניצב לקיר; at — קו הקיר [מ-, עד]; c — המרכז לאורך הקיר; w — הרוחב.
    kind: door / glassdoor / open / window (לא עוברים) / cargo. בחלון ובזכוכית: y0..y1. */
 export const OPENINGS = [
-  { id: 'door_main', kind: 'glassdoor', n: 'z', at: [0, 0.5], c: 0, w: 1.9, y1: 2.5, a: 'street', b: 'lobby' },
+  { id: 'door_main', kind: 'glassdoor', n: 'z', at: [0, 0.5], c: 0.8, w: 1.9, y1: 2.5, a: 'street', b: 'lobby' },
   { id: 'win_lobby', kind: 'window', n: 'z', at: [0, 0.5], c: -9, w: 7, y0: 0.9, y1: 2.8, a: 'street', b: 'lobby' },
   { id: 'win_booth', kind: 'window', n: 'z', at: [0, 0.5], c: 11.4, w: 3.4, y0: 1.8, y1: 2.7, a: 'street', b: 'booth' },
   { id: 'glass_studio', kind: 'window', n: 'z', at: [9, 9.4], c: -1.5, w: 9, y0: 0.12, y1: 2.85, a: 'lobby', b: 'studio', main: true, door: 'door_studio' },
@@ -99,7 +99,7 @@ export const ITEMS = [
   F('studio', 'mic_host', 'mic_arm', -0.35, 14.25, 0.14, 0.14, 0.42, P, { on: 'desk', y: 0.76 }),
   F('studio', 'mic_guest', 'mic_arm', 0.85, 13.55, 0.14, 0.14, 0.4, 2.4, { on: 'desk', y: 0.76 }),
   F('studio', 'mic_guest2', 'mic_arm', -2.45, 13.55, 0.14, 0.14, 0.4, -2.4, { on: 'desk', y: 0.76 }),
-  F('studio', 'phones_panel', 'phone_panel', 0.35, 14.2, 0.5, 0.26, 0.24, 2.48, { on: 'desk', y: 0.76, lamps: 6, art: ['phonePanel', {}], live: 'phones' }),
+  F('studio', 'phones_panel', 'phone_panel', -0.15, 13.8, 0.62, 0.3, 0.3, 2.48, { on: 'desk', y: 0.76, lamps: 6, art: ['phonePanel', {}], live: 'phones' }),
   F('studio', 'pc_host', 'monitor', -1.6, 14.15, 0.55, 0.16, 0.36, 0.35, { on: 'desk', y: 0.76, art: ['techScreen', { kind: 'list' }] }),
   F('studio', 'papers_host', 'papers', -0.95, 14.4, 0.32, 0.24, 0.03, 0.2, { on: 'desk', y: 0.76, live: 'papers' }),
   F('studio', 'mug_host', 'mug', -1.15, 14, 0.09, 0.09, 0.1, 0, { on: 'desk', y: 0.76, color: PAL.gold }),
