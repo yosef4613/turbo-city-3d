@@ -102,7 +102,7 @@ function porch(g) {
   const x = DOOR_X, z1 = C.z + R0 * Math.cos(rad(DA)) - 0.05, W = X.tealF, L = -z1;
   for (const s of [-1, 1]) { const xs = s * x, a = s < 0 ? [[xs, 0, 0], [xs, 0, z1], [xs, DOOR_H, z1], [xs, DOOR_H, 0]] : [[xs, 0, z1], [xs, 0, 0], [xs, DOOR_H, 0], [xs, DOOR_H, z1]]; g.quad(...a, [-s, 0, 0], W, [[0, 0], [L, 0], [L, DOOR_H], [0, DOOR_H]], [0.8, 0.8, 1, 1]); g.box(s * (x - 0.02), 0, z1 - 0.02, 0.32, DOOR_H + 0.16, 0.34, X.white, { bev: 0.02 }); g.box(s * (x - 0.02), 0, z1 - 0.04, 0.4, 0.3, 0.42, X.tealD); }
   g.flat(-x, z1, x, 0, DOOR_H, X.white, false); g.flat(-x * 0.7, z1 + 0.3, x * 0.7, -0.35, DOOR_H - 0.01, X.cool, false); g.box(0, DOOR_H, z1 - 0.02, 2 * x + 0.32, 0.3, 0.34, X.white, { bottom: true, bev: 0.02 }); g.box(0, DOOR_H + 0.3, z1 - 0.05, 2 * x + 0.5, 0.08, 0.42, X.gold, { bottom: true });
-  g.at(0, 0.9, 0); g.plane(0, -0.5, 0, 9, 5, X.win); g.at(0, 0, 0); // מה שרואים דרך דלת הזכוכית: הרחוב
+
   g.flat(-x, z1, x, 0, 0.013, X.floorT, true);
 }
 // שם גדול על הלוח שמאחורי כל תצוגה
