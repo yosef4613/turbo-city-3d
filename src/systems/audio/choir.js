@@ -219,7 +219,7 @@ export function createChoir(o) {
     if (S.held && S.over) return 'מבזק חדשות מקול טורבו — השיר ממשיך ברקע';
     if (S.held) return S.heldWhy === 'talk' ? 'שיחה באולפן — השיר הבא מיד אחריה' : S.heldWhy === 'ad' ? 'פרסומת — השיר הבא מיד אחריה' : 'מבזק חדשות מקול טורבו — ' + (S.announced ? 'השיר ימשיך מיד אחריו' : 'השיר הבא מיד אחריו');
     if (S.phase === 'talk') return (S.talker || 'השדרן') + ' מדבר — השיר מיד אחריו';
-    if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — היכנסו לרכב והשיר יתחיל';
+    if (S.mode === 'play' && !S.driving && !playing()) return 'הרדיו נשמע ברכב — או באוזניות, מאפליקציית הרדיו בטלפון';
     if (S.phase === 'load' || probing() || (S.be && !S.ready)) return 'טוען את השיר מיוטיוב…';
     return '';
   }
@@ -573,7 +573,7 @@ export function createChoir(o) {
       S.phase = 'idle'; S.cur = null; S.msg = ''; S.err = false; S.docked = false; S.want = false; S.sig = ''; S.held = false; S.over = false; S.pausing = false; S.gain = 1;
       o.emit('radio:choir', info(false));
     },
-    /** driving — השחקן ברכב; mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */
+    /** driving — הרדיו נשמע לשחקן (ברכב, או באוזניות); mode — מצב הליבה ('play' / 'pause' / 'menu' / 'cutscene') */
     setEnv(driving, mode) {
       driving = !!driving; mode = mode || 'play';
       if (driving === S.driving && mode === S.mode) return;

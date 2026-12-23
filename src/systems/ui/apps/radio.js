@@ -8,6 +8,7 @@
 // מה מתנגן — audio.nowPlaying().source ('yt' | 'stream' | 'composer'); fallback — המקור של התחנה לא עלה, ומתנגן הגיבוי.
 // r8 — "קול טורבו" במצב פודקאסטים (audio.kolTurbo): מה מתנגן (פודקאסט · הסדרה, הפרק והאורח / פינה / שיר מיוטיוב והזמר / מבזק / פרסומת / מרדכי),
 // מקום לנגן כשמתנגן שיר, ורשימת הפודקאסטים (מה נשמע בסבב, מה עכשיו, מה נפתח בהמשך). בתחנות היוטיוב — "שיחה באולפן" / "פינה" בין השירים.
+// אוזניות (מכונה 92): ברגל — כפתור גדול "שמע באוזניות" / "הורד אוזניות"; בחירת תחנה ברגל מדליקה אותן לבד (audio.pick), ו"כבוי" מוריד.
 import './radio.css';
 
 const SLOTS = [10, 16, 21];
@@ -42,7 +43,7 @@ export default function radioApp(K) {
     queueMicrotask(dockNow);    // אחרי שהמסך נכנס ל-DOM
     const acts = h('div', { class: 'rd-yt-acts' },
       K.btn(c.long ? 'להקלטה הבאה' : 'דלג לשיר הבא', () => { U.api('audio', 'choirSkip'); K.refresh(); }, 'primary', 'play'),
-      K.btn('כבה', () => { U.api('audio', 'setStation', 'off'); K.rerender(); }, '', 'power'));
+      K.btn('כבה', () => { U.api('audio', 'pick', 'off'); K.rerender(); }, '', 'power'));
     const hero = h('div', { class: 'rd-hero rd-choir', vars: { '--st': col } },
       h('div', { class: 'rd-top' }, h('span', { class: 'rd-onair' + (c.playing ? '' : ' idle') }, h('i'), c.playing ? 'בשידור' : 'מיוטיוב'), h('span', { class: 'rd-fq', dir: 'ltr', text: (s.freq || '') + ' FM' })),
       h('div', { class: 'rd-name', text: s.name }),
@@ -70,6 +71,17 @@ export default function radioApp(K) {
     });
     out.push(h('div', { class: 'ph-card rd-music', text: YT_ABOUT[s.id] || s.description || '' }));
     return out;
+  }
+
+  /* האוזניות: רק מחוץ לרכב. בלי אוזניות ברגל לא שומעים כלום — ולכן הכפתור בראש המסך */
+  function headBtn() {
+    if (U.api('player', 'mode') === 'drive') return null;
+    const on = !!U.api('audio', 'headphones');
+    return h('button', { class: 'rd-head tc-interactive' + (on ? ' on' : ''), data: { nav: '1', id: 'head' }, 'aria-pressed': on ? 'true' : 'false',
+      on: { click: () => { U.api('audio', 'headphones', !on); K.rerender(); } } },
+      h('span', { class: 'rd-head-i' }, iconEl('headphones', 30, on ? tok['tc-bg'] : tok['tc-gold'])),
+      h('span', { class: 'rd-head-t' }, h('b', { text: on ? 'הורד אוזניות' : 'שמע באוזניות' }),
+        h('small', { text: on ? 'הרדיו איתך בכל מקום. ברכב — ברמקולים' : 'הרדיו גם בהליכה, בחנות, ברכבל ובדיג' })));
   }
 
   /* שידור חי (קול חי מיוזיק): שם התחנה ו"בשידור חי מקול חי מיוזיק"; "קלאסי" כשיוטיוב לא עלה — "נעימות" */
@@ -227,17 +239,19 @@ export default function radioApp(K) {
             h('div', {}, h('small', { text: kind ? 'עכשיו · ' + kind : 'עכשיו' }), h('b', { text: (np && np.title) || 'מוזיקה' }))),
           tick ? h('div', { class: 'rd-tick', text: tick.text }) : null));
       } else {
-        out.push(h('div', { class: 'rd-hero off', vars: { '--st': tok['tc-mut'] } }, h('div', { class: 'rd-name', text: 'הרדיו כבוי' }), h('div', { class: 'rd-tag', text: 'בחר תחנה — או R בזמן נהיגה' })));
+        out.push(h('div', { class: 'rd-hero off', vars: { '--st': tok['tc-mut'] } }, h('div', { class: 'rd-name', text: 'הרדיו כבוי' }), h('div', { class: 'rd-tag', text: 'בחר תחנה — או R בזמן נהיגה ובאוזניות' })));
       }
+      const hb = headBtn();
+      if (hb) out.splice(R.slot && out[0] === R.slot ? 1 : 0, 0, hb);   // מתחת לנגן היוטיוב (הוא נצמד לראש המסך), אחרת — ראשון
       // התחנות
       out.push(sec('התחנות'));
       const row = h('div', { class: 'rd-stations' });
       for (const x of list) {
-        const b = h('button', { class: 'rd-st tc-interactive' + (cur === x.id ? ' on' : ''), data: { nav: '1', id: 's_' + x.id }, vars: { '--st': x.color || tok['tc-gold'] }, on: { click: () => { U.api('audio', 'setStation', x.id); K.rerender(); } } },
+        const b = h('button', { class: 'rd-st tc-interactive' + (cur === x.id ? ' on' : ''), data: { nav: '1', id: 's_' + x.id }, vars: { '--st': x.color || tok['tc-gold'] }, on: { click: () => { U.api('audio', 'pick', x.id); K.rerender(); } } },
           h('b', { dir: 'ltr', text: x.freq || '' }), h('span', { text: x.name }));
         row.append(b);
       }
-      row.append(h('button', { class: 'rd-st off tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] }, on: { click: () => { U.api('audio', 'setStation', 'off'); K.rerender(); } } },
+      row.append(h('button', { class: 'rd-st off tc-interactive' + (cur === 'off' ? ' on' : ''), data: { nav: '1', id: 's_off' }, vars: { '--st': tok['tc-mut'] }, on: { click: () => { U.api('audio', 'pick', 'off'); K.rerender(); } } },
         iconEl('power', 18, tok['tc-mut']), h('span', { text: 'כבוי' })));
       out.push(row);
       if (yt) out.push(...choirSongs(s));

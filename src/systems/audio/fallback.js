@@ -14,7 +14,7 @@ export const STATIONS = [
 
 export default function createAudioFallback() {
   let ctx = null;
-  let station = 'kol_turbo';
+  let station = 'kol_turbo', head = false;
   let nextVoice = 1;
   const voices = []; // { id, who, left }
 
@@ -26,6 +26,9 @@ export default function createAudioFallback() {
     ctx.emit('radio:station', { id, name: id === 'off' ? 'כבוי' : STATIONS.find((s) => s.id === id).name });
     return true;
   };
+
+  const inCar = () => { const p = ctx.api('player'); return !!(p.mode && p.mode() === 'drive'); };
+  const tell = () => { const by = api.listening(); ctx.emit('radio:listening', { on: !!by, by, headphones: head }); };
 
   const api = {
     play: () => null, // play(soundId, {x,y,z, volume, loop}) → handle
@@ -39,6 +42,10 @@ export default function createAudioFallback() {
       const ids = STATIONS.map((s) => s.id).concat('off');
       return setStation(ids[(ids.indexOf(station) + 1) % ids.length]);
     },
+    // אוזניות (מכונה 92): אותו חוזה כמו במערכת המלאה — בגיבוי אין צליל, רק המצב והאירוע
+    headphones(on) { if (on !== undefined && !!on !== head) { head = !!on; tell(); } return head; },
+    listening: () => (inCar() ? 'car' : head ? 'headphones' : null),
+    pick(id) { const ok = setStation(id); if (ok && !inCar()) api.headphones(id !== 'off'); return ok; },
     nowPlaying: () => (station === 'off' ? null : { station, title: '' }),
     ticker(text) { ctx.emit('radio:ticker', { text, station }); },
     say(who, text, opts = {}) {
@@ -75,7 +82,7 @@ export default function createAudioFallback() {
       if (s && (s === 'off' || STATIONS.some((x) => x.id === s))) station = s;
     },
     update(dt) {
-      if (ctx.input.pressed('radio') && ctx.api('player').mode() === 'drive') api.nextStation();
+      if (ctx.input.pressed('radio') && (head || inCar())) api.nextStation();
       for (let i = voices.length - 1; i >= 0; i--) {
         voices[i].left -= dt;
         if (voices[i].left <= 0) {

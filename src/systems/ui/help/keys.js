@@ -41,7 +41,8 @@ export const KEY_GROUPS = [
     ['מצלמה (3 מרחקים)', ['C']],
     ['בתוך מבנה: מאחור / גוף ראשון', ['C']],
     ['סיבוב המצלמה', ['עכבר']],
-    ['החלפת תחנת רדיו', ['R']],
+    ['החלפת תחנת רדיו — ברכב, וגם ברגל עם אוזניות', ['R']],
+    ['אוזניות: הטלפון ← רדיו ← "שמע באוזניות"', ['P']],
   ]],
   ['המשחק', 'gear', [
     ['הפסקה: שמירה, הגדרות, מפה', ['Esc']],
@@ -67,6 +68,7 @@ export const HOWTO = [
 /**
  * השורה הקבועה לפי המצב. s: { ctx, inCar, kmh, mission:{type,need,minSpeed,interact,skippable}|null, phoneCall, nChoices, place }
  * place — שם המקום שלידו (יש לו תפריט ב-F: "המוסך של טורבו") או null
+ * phones — יוסף באוזניות: R מחליף תחנה גם ברגל
  * מחזירה { id, keys:[[מקש, טקסט, חשוב?]...] } — F1 תמיד בסוף (בקשת הבעלים)
  */
 export function barFor(s) {
@@ -124,7 +126,7 @@ export function barFor(s) {
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        add('G', 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (!s.place) add('רווח', 'קפיצה');
+        add('G', 'המשימה הבאה', !s.place); add('E', 'כניסה לרכב'); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

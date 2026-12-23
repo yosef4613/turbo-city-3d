@@ -639,7 +639,16 @@ export function buildCharacter(opts = {}) {
   };
   shoePart(-1); shoePart(1);
 
+  // ===== אוזניות (מכונה 92) — אחרונות בחומר האחרון, ולכן בסוף האינדקס: מציגים ומסתירים ב-setDrawRange בלבד —
+  // בלי קריאת ציור נוספת, בלי חומר ובלי הידור. קשת מאחורי העורף (לא נוגעת בשיער, בכיפה או בכובע). =====
+  const barePart = bld.idx[0].length + bld.idx[1].length + bld.idx[2].length;
+  for (const part of phoneParts()) {
+    bld.add({ ...part, mat: MAT_GLOSS, w: headW });
+    bld.add({ ...mirror(part), cols: part.cols, color: part.color, mat: MAT_GLOSS, w: headW });
+  }
   const geometry = bld.build();
+  geometry.setDrawRange(0, barePart);
+  const setPhones = (on) => geometry.setDrawRange(0, on ? Infinity : barePart);
 
   // ---------- שלד ----------
   const bones = {};
@@ -708,8 +717,8 @@ export function buildCharacter(opts = {}) {
   }
 
   return {
-    mesh, bones, skeleton, materials: [cloth, skin, gloss], setOutfit,
-    triangles: geometry.index.count / 3,
+    mesh, bones, skeleton, materials: [cloth, skin, gloss], setOutfit, setPhones,
+    triangles: barePart / 3, // בלי האוזניות
     dispose() {
       geometry.dispose();
       for (const m of [cloth, skin, gloss]) m.dispose();
@@ -739,6 +748,27 @@ function fixWindingRadial(p, idx, c) {
     score += (uy * vz - uz * vy) * (p[a] - c[0]) + (uz * vx - ux * vz) * (p[a + 1] - c[1]) + (ux * vy - uy * vx) * (p[a + 2] - c[2]);
   }
   if (score < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+}
+
+// ---------- האוזניות ----------
+// צד ימין (‎+X); שמאל — שיקוף. כרית כהה על האוזן, כיפת צהוב־טורבו עם טבעת מתכת, וחצי קשת שיורדת אל מאחורי העורף
+function phoneParts() {
+  const [, oy, oz] = HEAD_O, ey = oy - 0.0095, ez = oz + 0.014;   // מרכז האוזן (head.js)
+  const shell = lin(0xf5b700), shellD = mulc(shell, 0.62), pad = lin(0x1b1d22), metal = lin(0xb9bec7), band = lin(0x23272f);
+  // [x, רדיוס, צבע] — מהראש החוצה
+  const prof = [
+    [0.0715, 0.0255, pad], [0.0735, 0.0335, pad], [0.0795, 0.0365, pad], [0.086, 0.0352, pad], [0.0885, 0.0325, pad],
+    [0.0885, 0.0345, metal], [0.0915, 0.0345, metal], [0.0915, 0.0325, shellD], [0.0975, 0.0312, shell], [0.1025, 0.0262, shell], [0.1048, 0.0165, shell], [0.1052, 0.0055, shellD],
+  ];
+  const seg = 18, cup = loft(prof.map(([x, r]) => ({ c: [x, ey, ez], a: [0, 0, 1], b: [0, 1, 0], rx: r * 0.92, rf: r, rb: r, n: 2 })), seg, { capEnd: true });
+  const cols = [];
+  for (const q of prof) for (let k = 0; k < seg; k++) cols.push(...q[2]);
+  cols.push(...shellD);
+  // הקשת: יוצאת מהכיפה אחורה, עוקפת את האוזן ויורדת אל העורף
+  const path = [[0.0965, -0.006, 0.03], [0.0975, -0.010, 0.05], [0.0935, -0.018, 0.074], [0.081, -0.028, 0.099], [0.060, -0.036, 0.1195], [0.034, -0.041, 0.1305], [0.012, -0.043, 0.134], [0, -0.043, 0.1345]]
+    .map(([x, y, z]) => ({ c: [x, oy + y, oz + z], rs: 0.0062, ru: 0.0032 }));
+  const arc = tube(path, 8, new THREE.Vector3(0, 1, 0), { capEnd: false });
+  return [{ ...cup, cols }, { ...arc, color: band }];
 }
 
 // ---------- כף היד ----------
