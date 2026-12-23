@@ -30,8 +30,8 @@ export const face = (E, x, z) => { const p = E.pos(); if (!p.vid) quiet(() => P(
 export function cine(on) {
   const r = typeof document !== 'undefined' && document.querySelector('.tcui'); if (!r) return;
   if (on) r.dataset.hud = 'cine'; else if (r.dataset.hud === 'cine') r.dataset.hud = '';
-  // הכתובית מעל הפס השחור (גם כשהממשק מוקטן), וההוראות והמקשים לא מכסים את הסצנה
-  const sub = r.querySelector('.subs'), card = r.querySelector('.helpl'); if (sub) sub.style.bottom = on ? 'calc(11.5vh / var(--ui-k, 1))' : ''; if (card) { card.style.opacity = on ? '0' : ''; card.style.pointerEvents = on ? 'none' : ''; }
+  // הכתובית מעל הפס השחור (גם כשהממשק מוקטן), וההוראות, המקשים והטלפון לא מכסים את הסצנה
+  const sub = r.querySelector('.subs'), card = r.querySelector('.helpl'), ph = r.querySelector('.phone-wrap'); if (ph) ph.style.opacity = on ? '0' : ''; if (sub) sub.style.bottom = on ? 'calc(11.5vh / var(--ui-k, 1))' : ''; if (card) { card.style.opacity = on ? '0' : ''; card.style.pointerEvents = on ? 'none' : ''; }
 }
 export const dip = (E, on, ms) => quiet(() => E.api('ui').fade(on, ms));
 
@@ -227,11 +227,10 @@ export function createSeq(beats) {
 export function walk(E, id, pts, o = {}) {
   const n = N(E), g = n && n.get(id);
   if (!g) { if (o.onDone) o.onDone(); return null; }
-  let x = g.x, z = g.z, h = g.heading || 0, i = 0, last = null, end = false;
+  let x = g.x, z = g.z, h = g.heading || 0, i = 0, end = false;
   const v = o.speed || 1.35;
   n.follow(id, () => {
-    const now = E.time ? E.time() : 0, dt = last == null ? 1 / 60 : clamp(now - last, 0, 0.1); last = now;
-    let s = v * dt;
+    let s = v / 60; // follow נקרא בכל צעד סימולציה
     while (!end && s > 0) {
       const q = pts[i], d = Math.hypot(q.x - x, q.z - z);
       if (d <= s) { x = q.x; z = q.z; s -= d; if (++i >= pts.length) { end = true; if (o.onDone) o.onDone(); } } else { h += clamp(wrap(headingOf(q.x - x, q.z - z) - h), -0.16, 0.16); x += ((q.x - x) / d) * s; z += ((q.z - z) / d) * s; s = 0; }

@@ -106,7 +106,7 @@ export const grow = {
     const say = () => { if (st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); if (s.done) E.notify(s.done, { kind: 'ok', urgent: true, ms: 4000 }); };
     const setK = (k) => { root = growthRoot(E); if (!root || o.tower) return; root.scale.y = k; root.position.y = y0 * (1 - k); };
     const move = (c, sec) => cam.go(shotOf(E, { ...f, y: y0 }, c[0]), shotOf(E, { ...f, y: y0 }, c[1]), sec);
-    st.open = () => { if (st.opened) return; st.opened = true; if (!st.had) { quiet(() => G.story(n, 1)); flag(E, 'growth_story_' + n, true); } };
+    st.open = () => { if (st.opened) return; st.opened = true; if (!st.had) { const was = quiet(() => G.stage()) || 1; quiet(() => G.story(n, 1)); for (let k = was + 1; k <= n; k++) flag(E, 'growth_story_' + k, true); } }; // הסיפור נתן — אין מה להחזיר
     st.finish = () => { setK(1); if (st.rig) { st.rig.dispose(); st.rig = null; } if (film) { film.dispose(); film = null; } if (fr) { fr(); fr = null; } };
     const ready = (b) => { const i = quiet(() => G.site()); return !!(i && (b ? i.build === n : i.stage >= n && !i.build)); };
     lock(E, true); cine(true); dip(E, true, 250);
@@ -382,7 +382,7 @@ const g_chase = {
       car.speed = d > 260 ? 3 : d > 140 ? 7 : d < 45 ? 11.5 : 10; if (car.s > st.L[st.L.length - 1] - 70) car.speed = 0.2;
       st.C.tick(dt); st.s0 = car.s;
       if ((st.clr = (st.clr || 0) - dt) < 0) { st.clr = 5; quiet(() => E.api('traffic').clearArea(v.x + fwdX(v.heading) * 30, v.z + fwdZ(v.heading) * 30, 22)); }
-      const horn = E.input && E.input() && E.input().down('horn');
+      const I = E.input, horn = !!(I && I.down && I.down('horn'));
       st.close = d < 14 ? st.close + dt : Math.max(0, st.close - dt * 0.4);
       if (p.vid && ((horn && d < 38) || st.close > 2.6)) { st.phase = 'stop'; st.t = 0; E.notify('הוא עוצר בצד', { kind: 'ok', urgent: true }); E.stepChanged(M); }
       return null;
@@ -527,4 +527,6 @@ export const SETS = {
   },
 };
 export { spot, floorY, growthRoot, flag, setTod, tod, route, wayOut, atSite, mkItem, cargoOf, intoCar, ensureCargo, loader, leadTruck, sceneSpec, W_drop, rideAlong, BUILD };
+// משימת מוסך שהושלמה — השלב שלה פתוח תמיד (גם אם שלב הסרטון דולג בקיצור או בתיקון אוטומטי)
+export const WORLD = { init(ctx) { ctx.on('mission:completed', (e) => { const m = /^g([2-5])$/.exec((e && e.id) || ''); if (m) quiet(() => { const G = ctx.api('growth'); const was = G.stage(); if (was < +m[1]) { G.story(+m[1], 1); for (let k = was + 1; k <= +m[1]; k++) ctx.api('missions').setFlag('growth_story_' + k, true); } }); }); } };
 export const HANDLERS = { grow, g_scene, g_fix, g_load, g_haul, g_chase, g_exit, g_film };
