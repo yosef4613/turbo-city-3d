@@ -614,14 +614,14 @@ if (needBrowser) {
         const ramps = (T.state().missions || {}).ramps;
         T.input.hold('up');
         let gauge = '';
-        for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
+        for (let k = 0; k < 120; k++) { T.step(5); const o = (T.state().ui || {}).objective || ''; const g = (document.querySelector('.tc-ch3g b') || {}).textContent || ''; if (/מתוך \d+/.test(g)) gauge = g; else if (/▰|▱/.test(o)) gauge = o; const p = P.position(); if (Math.hypot(p.x - tg.x, p.z - tg.z) > 20 && k > 20) break; }
         T.input.release('up');
         U.toast = orig;
-        const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1];
+        const need = (/(\d+) קמ"ש/.exec(gauge.split('/').pop() || '') || [])[1]; // המד הגרפי: "82 מתוך 85 קמ"ש"; הישן: ▰▱ 82/85
         return { ramps, gauge, need: Number(need), slowMsg: toasts.find((t) => t.includes('מהר יותר')) || null, still: !!M.active() };
       });
       ok('ט: הרמפה של m14 מסומנת בזמן המשימה (לפני פתיחת הקפיצות)', r.ramps >= 1, String(r.ramps));
-      ok('ט: מד מהירות-יעד ליד הרמפה', /[▰▱]+ \d+\/\d+ קמ"ש/.test(r.gauge), r.gauge);
+      ok('ט: מד מהירות-יעד ליד הרמפה', /([▰▱]+ \d+\/|\d+ מתוך )\d+ קמ"ש/.test(r.gauge), r.gauge);
       ok('ט: הדרישה לפי הרכב (מיניוואן — פחות מ-120)', r.need > 0 && r.need < 120, String(r.need));
       ok('ט: מעבר איטי ברמפה → "מהר יותר! צריך X קמ"ש", והשלב ממשיך', !!r.slowMsg && r.still, String(r.slowMsg));
       ok('ט: אין שגיאות', !errors.length && !(await sysErrors(page)).length, errors.slice(0, 2).join(' | '));
