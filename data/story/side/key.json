@@ -69,7 +69,7 @@
    "gameVoice": {"pitch": 108, "range": 3, "rate": 4.2, "wave": "sine", "vibrato": 0.15, "pattern": "down"},
    "look": {
     "height": 1.82,
-    "age": 46,
+    "age": 54,
     "build": {"width": 1.1, "shoulders": 1.1},
     "skin": "#c99673",
     "hair": {"style": "short", "color": "#4a4038"},
@@ -232,7 +232,12 @@
        "text": "״לתינוק מרחוב הגפן ארבע עשרה. לא דחוף.״",
        "shot": {"from": [-15.8, 1.52, -5.5], "look": [-16.56, 1.28, -5.78], "fov": 36}
       },
-      {"id": "ss_key.25", "char": "ss_yotam", "text": "היא סגורה. מישהו מחכה למכתב, ואפילו לא יודע."}
+      {
+       "id": "ss_key.25",
+       "char": "ss_yotam",
+       "text": "היא סגורה. מישהו מחכה למכתב, ואפילו לא יודע.",
+       "shot": {"from": [-15.0, 1.5, -5.9], "look": [-13.3, 1.18, -4.85], "fov": 42}
+      }
      ],
      "choice": {
       "flag": "letter",
@@ -282,12 +287,12 @@
    "hand": {"kind": "envelope", "label": "המכתב", "lines": ["לתינוק מרחוב הגפן", "לא דחוף"]},
    "hint": "עלה אל המפקד, בקומה השנייה",
    "people": [
-    {"char": "ss_elhanan", "use": "chief", "if": "!helmet"},
-    {"char": "ss_elhanan", "use": "chief", "if": "helmet=boy"},
-    {"char": "ss_elhanan", "use": "chief", "room": "landing", "at": [1.35, -15.0, 2.0], "if": "helmet=station"},
+    {"char": "ss_elhanan", "use": "chief", "if": "!helmet", "at": [0.6, -1.59, 0], "sit": true},
+    {"char": "ss_elhanan", "use": "chief", "if": "helmet=boy", "at": [0.6, -1.59, 0], "sit": true},
+    {"char": "ss_elhanan", "use": "chief", "room": "landing", "at": [2.35, -15.05, 1.57], "if": "helmet=station"},
     {"char": "ss_yotam", "room": "office", "at": [-1.3, -3.1, 1.3], "if": "!helmet"},
     {"char": "ss_yotam", "room": "office", "at": [-1.3, -3.1, 1.3], "if": "helmet=boy"},
-    {"char": "ss_yotam", "room": "landing", "at": [3.75, -14.95, -1.9], "if": "helmet=station"}
+    {"char": "ss_yotam", "room": "landing", "at": [3.0, -14.8, 1.1], "if": "helmet=station"}
    ],
    "props": [
     {"id": "locker", "prop": {"kind": "locker", "num": "9", "label": "נ׳ כ׳"}, "at": [-16.5, -5.9, 1.5708], "room": "gear", "open": 1},
@@ -300,7 +305,7 @@
      "hidden": true
     },
     {"id": "helmet", "prop": {"kind": "helmet", "num": "9", "label": "הקסדה", "lift": 0.045}, "at": [-0.35, -2.5, 0], "y": 0.78, "room": "office"},
-    {"id": "hung", "prop": {"kind": "helmet", "num": "9"}, "at": [2.6, -14.2, 0], "y": 0.8, "room": "landing", "hidden": true}
+    {"id": "hung", "prop": {"kind": "helmet", "num": "9"}, "at": [3.68, -14.2, 0], "y": 1.42, "room": "landing", "hidden": true}
    ],
    "acts": [
     {
@@ -312,7 +317,13 @@
      "put": "letter",
      "lines": [
       {"id": "ss_key.30", "char": "yosef", "text": "אלחנן, אתה מכיר מישהו מרחוב הגפן ארבע עשרה?"},
-      {"id": "ss_key.31", "char": "ss_elhanan", "text": "מאיפה המעטפה הזאת?"},
+      {
+       "id": "ss_key.31",
+       "char": "ss_elhanan",
+       "text": "מאיפה המעטפה הזאת?",
+       "hide": ["letter"],
+       "give": {"char": "ss_elhanan", "prop": {"kind": "envelope", "lines": ["לתינוק מרחוב הגפן", "לא דחוף"], "stand": true}}
+      },
       {"id": "ss_key.32", "char": "ss_yotam", "text": "מהארונית של סבא. תשע."},
       {"id": "ss_key.52", "char": "ss_elhanan", "text": "לא פתחתם. אז תישארו. אני לא רוצה לקרוא את זה לבד.", "if": "letter=sealed"},
       {
@@ -329,6 +340,8 @@
       },
       {"id": "ss_key.35", "char": "ss_elhanan", "text": "היא פתוחה. טוב. גם אני הייתי פותח. קראתם מי התינוק?", "if": "letter=open"},
       {"id": "ss_key.36", "char": "ss_elhanan", "text": "אני התינוק. חמישים וארבע שנה אני שואל מי הוריד אותי במדרגות, והוא מכר לי כפתורים. כל חורף.", "if": "letter=open"},
+      {"id": "ss_key.53", "char": "ss_elhanan", "if": "letter=open", "text": "אז אתם יודעים עליו יותר ממני. ספרו לי."},
+      {"id": "ss_key.54", "char": "ss_yotam", "if": "letter=open", "text": "הוא ישן עם הנעליים ליד המיטה, מסודרות לצאת. אמר שזה בשביל השירותים."},
       {"id": "ss_key.37", "char": "ss_yotam", "text": "אז בגלל סבא שלי יש לתחנה מפקד?"},
       {"id": "ss_key.38", "char": "ss_elhanan", "text": "ובגללו נהייתי כבאי. עכשיו הקסדה. היא של המשפחה, והיא של התחנה. תחליטו אתם."}
      ],
@@ -351,7 +364,7 @@
     },
     {
      "pick": "helmet=station",
-     "at": [2.6, -14.95],
+     "at": [3.68, -14.95],
      "room": "landing",
      "r": 1.6,
      "text": "לתלות את הקסדה ליד התמונות",
@@ -361,24 +374,26 @@
      "sfx": "place",
      "hide": "helmet",
      "show": "hung",
-     "shot": {"from": [1.7, 1.55, -16.0], "look": [2.65, 0.95, -14.2], "fov": 46},
-     "face": [2.6, -14.1]
+     "shot": {"from": [2.3, 1.7, -16.2], "look": [3.6, 1.45, -14.3], "fov": 46},
+     "face": [3.68, -14.1]
     },
     {
      "if": "helmet=station",
-     "at": [2.6, -14.95],
+     "at": [3.68, -14.95],
      "room": "landing",
      "r": 3,
      "auto": true,
      "wait": 0.2,
      "hint": "המפקד ויותם באו לראות",
-     "face": [2.6, -14.1],
-     "shot": {"from": [2.55, 1.62, -16.75], "look": [2.55, 1.18, -14.2], "fov": 52},
+     "face": [3.0, -14.6],
+     "shot": {"from": [3.55, 1.62, -17.2], "look": [3.55, 1.24, -14.6], "fov": 52},
      "lines": [
       {"id": "ss_key.42", "char": "ss_elhanan", "text": "מול המדרגות. מעכשיו, כל מי שיוצא לקריאה עובר לידו."},
       {"id": "ss_key.43", "char": "ss_yotam", "text": "ואפשר לבוא לבקר אותה?"},
       {"id": "ss_key.44", "char": "ss_elhanan", "text": "יש לך מפתח, לא?"}
-     ]
+     ],
+     "spot": [4.75, -15.05, -1.5],
+     "mutual": ["ss_elhanan", "ss_yotam"]
     }
    ]
   }
@@ -396,14 +411,14 @@
  },
  "world": [
   {"id": "loc", "prop": {"kind": "locker", "num": "9", "label": "נפתלי"}, "room": "fire", "in": "gear", "at": [-16.5, -5.9, 1.5708], "if": "done"},
-  {"id": "hang", "prop": {"kind": "helmet", "num": "9"}, "room": "fire", "in": "landing", "at": [2.6, -14.2, 0], "y": 0.8, "if": ["done", "helmet=station"]},
+  {"id": "hang", "prop": {"kind": "helmet", "num": "9"}, "room": "fire", "in": "landing", "at": [3.68, -14.2, 0], "y": 1.42, "if": ["done", "helmet=station"]},
   {
    "id": "sign",
-   "prop": {"kind": "plaque", "brass": true, "w": 0.62, "h": 0.34, "lines": ["נפתלי הכפתורים", "הראשון שנכנס"]},
+   "prop": {"kind": "plaque", "brass": true, "w": 0.54, "h": 0.28, "lines": ["נפתלי הכפתורים", "הראשון שנכנס"]},
    "room": "fire",
    "in": "landing",
-   "at": [2.6, -14.1, 0],
-   "y": 0.42,
+   "at": [3.68, -14.1, 0],
+   "y": 0.98,
    "if": ["done", "helmet=station"]
   },
   {

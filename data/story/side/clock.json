@@ -195,7 +195,7 @@
      "hint": "צא אליו מהמחבוא",
      "lines": [
       {"id": "ss_clock.24", "char": "yosef", "text": "למי אמרת ערב טוב?"},
-      {"id": "ss_clock.25", "char": "ss_shimon", "text": "לשעון. הוא היחיד שער כשאני מתחיל לעבוד. אתה מהעירייה?"},
+      {"id": "ss_clock.25", "char": "ss_shimon", "text": "לשעון. כולם הולכים הביתה כשאני מתחיל לעבוד, ורק הוא נשאר. אתה מהעירייה?"},
       {"id": "ss_clock.26", "char": "yosef", "text": "אני מהשען."},
       {"id": "ss_clock.27", "char": "ss_shimon", "text": "ידעתי. יום אחד הוא ישלח מישהו עם ברכיים."},
       {"id": "ss_clock.28", "char": "yosef", "text": "למה דווקא שבע דקות?"},
@@ -267,7 +267,7 @@
      "fx": "pull",
      "lines": [
       {"id": "ss_clock.42", "char": "ss_shimon", "text": "רבע לשש. לפני רגע היו לנו עוד שבע דקות."},
-      {"id": "ss_clock.43", "char": "yosef", "text": "העירייה סוגרת בשש. בוא."}
+      {"id": "ss_clock.43", "char": "yosef", "text": "העירייה סוגרת בשש וחצי. בוא."}
      ]
     },
     {
@@ -350,7 +350,7 @@
    "name": "העירייה",
    "hint": "היכנס עם שמעון לעירייה",
    "inside": "גש לדלפק שלוש, באגף השירות",
-   "people": [{"char": "ss_tuvia", "use": "clerk_b", "at": [-22.5, -14.2, 3.1416]}, {"char": "ss_shimon", "room": "services", "at": [-20.4, -10.7, -0.75]}],
+   "people": [{"char": "ss_tuvia", "room": "services", "at": [-22.5, -14.2, 3.1416]}, {"char": "ss_shimon", "room": "services", "at": [-20.4, -10.7, -0.75]}],
    "props": [{"id": "form", "prop": {"kind": "busform", "label": "הטופס"}, "at": [-22.6, -12.75, 0], "y": 1.16, "room": "services", "hidden": true}],
    "acts": [
     {
@@ -361,7 +361,7 @@
      "hint": "גש לדלפק שלוש, באגף השירות",
      "lines": [
       {"id": "ss_clock.56", "char": "yosef", "text": "צריך להזיז אוטובוס. שבע דקות."},
-      {"id": "ss_clock.57", "char": "ss_tuvia", "text": "סוגרים בשש. לפני רגע היה לי זמן לסנדוויץ׳, ואז השעון במגדל קפץ. קפץ!"},
+      {"id": "ss_clock.57", "char": "ss_tuvia", "text": "סוגרים בשש וחצי. לפני רגע היה לי זמן לסנדוויץ׳, ואז השעון במגדל קפץ. קפץ!"},
       {"id": "ss_clock.58", "char": "ss_shimon", "text": "מילאתי טופס. לפני ארבע שנים. שמעון, מגדל הרקיע."}
      ]
     },
@@ -381,7 +381,8 @@
       {"id": "ss_clock.60", "char": "ss_shimon", "text": "אושר?"},
       {"id": "ss_clock.61", "char": "ss_tuvia", "text": "מזמן. חסרה רק חתימה. חיכינו שתבוא לשאול."},
       {"id": "ss_clock.62", "char": "ss_shimon", "text": "אני חיכיתי שתתקשרו."}
-     ]
+     ],
+     "shot": {"from": [-23.75, 1.8, -12.2], "look": [-22.6, 1.24, -13.8], "fov": 46}
     },
     {
      "at": [-22.5, -11.8],
@@ -394,7 +395,8 @@
      "pose": "take",
      "take": "form"
     }
-   ]
+   ],
+   "away": ["clerk_b"]
   },
   {
    "id": "s8",
@@ -557,7 +559,7 @@
      "sfx": "click",
      "beat": 0.45,
      "gesture": {"char": "ss_zalman", "kind": "work", "sec": 3},
-     "shot": {"from": [8.75, 1.6, -0.7], "look": [8.3, 1.12, -2.1], "fov": 42},
+     "shot": {"from": [8.95, 1.6, -0.95], "look": [8.4, 1.0, -2.1], "fov": 46},
      "npcHold": {"char": "ss_zalman", "prop": {"kind": "plaque", "brass": true, "w": 0.34, "h": 0.2, "lines": ["תוקן בידי", "זלמן"]}},
      "hint": "ר׳ זלמן חורט",
      "hand": {"kind": "plaque", "brass": true, "w": 0.5, "h": 0.28, "label": "השלט", "small": true, "lines": ["השעון הזה מאחר", "בשבע דקות.", "בכוונה."]}

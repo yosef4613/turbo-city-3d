@@ -57,6 +57,11 @@ registerProps({
     const g = new THREE.Group(); g.add(at(cyl(0.018, 0.11, mat('#b3261e', { r: 0.4 })), 0, 0.16, 0)); g.add(at(cyl(0.005, 0.13, mat('#c5cacd', { m: 0.8, r: 0.3 })), 0, 0.05, 0));
     return { group: g, size: [0.04, 0.22, 0.04], height: 0.22, dispose: own(g) };
   },
+  // מברג ארוך שעומד על הבורג; open(k) — מסתובב
+  longdriver: (o) => { // o.lean: [x, z] — כמה הידית נוטה אל היד
+    const g = new THREE.Group(), h = new THREE.Group(), n = new THREE.Group(), L = o.lean || [0, 0]; h.add(at(cyl(0.007, 0.3, mat('#c5cacd', { m: 0.8, r: 0.3 })), 0, 0.15, 0)); const b = cyl(0.024, 0.15, mat('#b3261e', { r: 0.4 })); h.add(at(b, 0, 0.375, 0)); for (const s of [0, 1, 2]) { const r = box(0.052, 0.12, 0.008, mat('#7d1a14', { r: 0.5 })); r.rotation.y = (s * Math.PI) / 3; h.add(at(r, 0, 0.375, 0)); }
+    n.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(L[0], 0.42, L[1]).normalize()); n.add(h); g.add(n); return { group: g, size: [0.05, 0.45, 0.05], height: 0.45, open(k) { h.rotation.y = -k * 9.4; }, dispose: own(g) };
+  },
   // בורג המעקה: ראש גדול על בסיס; open(k) — מסתובב
   railbolt: (o) => {
     const g = new THREE.Group(), pl = mat('#c8a24a', { m: 0.6, r: 0.35 }), st = mat('#8d9499', { m: 0.7, r: 0.4 }), h = new THREE.Group();

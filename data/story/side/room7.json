@@ -184,7 +184,8 @@
      "lines": [{"id": "ss_room7.17", "char": "ss_yona", "text": "אתה עומד לי על הנסורת."}],
      "goWait": false,
      "shot": {"from": [3.2, 1.62, -6.9], "look": [0.4, 1.3, -7.2], "fov": 46},
-     "face": [-0.5, -6]
+     "face": [-0.5, -6],
+     "hint": "דבר עם האורח"
     },
     {
      "at": [2.3, -8.9],
@@ -197,7 +198,8 @@
       {"id": "ss_room7.19", "char": "ss_yona", "text": "ואתה זה שמצלצל בפעמון בלי סיבה."},
       {"id": "ss_room7.20", "char": "yosef", "text": "מה זה ארבעים וחמש?"},
       {"id": "ss_room7.21", "char": "ss_yona", "text": "קודם ארבעים וארבע. בבית הכנסת, למטה. אתה מחזיק, אני מבריג, ואף אחד לא מדבר."}
-     ]
+     ],
+     "hint": "דבר עם האורח"
     }
    ]
   },
@@ -255,7 +257,11 @@
    "name": "מלון הדקל",
    "hint": "עלה לחדר 7, אל המרפסת",
    "inside": "עלה לחדר 7, אל המרפסת",
-   "people": [{"char": "ss_eliezer", "room": "lobby", "at": [4.6, -9.6, 2.6]}, {"char": "ss_yona", "room": "suite", "at": [-0.9, -8.2, 0.1]}],
+   "people": [
+    {"char": "ss_eliezer", "room": "lobby", "at": [4.6, -9.6, 2.6]},
+    {"char": "ss_yona", "room": "suite", "at": [-0.9, -8.2, 0.1], "if": "tell!=turn"},
+    {"char": "ss_yona", "room": "balcony", "at": [1.62, -12.72, -0.35], "sit": true, "seatH": 0.33, "if": "tell=turn"}
+   ],
    "props": [
     {
      "id": "sign7",
@@ -273,9 +279,11 @@
      "room": "balcony",
      "hidden": true
     },
-    {"id": "box", "prop": {"kind": "toolbox"}, "at": [-0.2, -8.6, 0.4], "y": 0, "room": "suite"},
+    {"id": "box", "prop": {"kind": "toolbox"}, "at": [-0.2, -8.6, 0.4], "y": 0, "room": "suite", "if": "tell!=turn"},
     {"id": "list", "prop": {"kind": "worklist"}, "at": [3.67, -8.9, -1.5708], "y": 1.12, "room": "suite", "hidden": true},
-    {"id": "driver", "prop": {"kind": "screwdriver", "label": "המברג", "small": true}, "at": [-0.9, -8.0, 0], "y": 0.9, "room": "suite", "hidden": true}
+    {"id": "driver", "prop": {"kind": "screwdriver", "label": "המברג", "small": true}, "at": [-0.9, -8.0, 0], "y": 0.9, "room": "suite", "hidden": true},
+    {"id": "box2", "prop": {"kind": "toolbox"}, "at": [1.62, -12.66, -0.35], "y": 0, "room": "balcony", "if": "tell=turn"},
+    {"id": "drv", "prop": {"kind": "longdriver", "lean": [-0.13, -0.2]}, "at": [1.4, -13.27, 0], "y": 0.1, "room": "balcony", "if": "tell=turn"}
    ],
    "acts": [
     {
@@ -335,19 +343,35 @@
      "sec": 2.2,
      "doing": "חצי סיבוב, ומורידים את הסרט",
      "pose": "turn",
-     "open": "bolt",
      "hide": "old",
      "sfx": "clank",
-     "go": {"char": "ss_yona", "at": [1.75, -12.3, -0.3]},
-     "gesture": {"char": "ss_yona", "kind": "work", "sec": 5},
+     "go": {"char": "ss_yona", "at": [1.75, -11.9, 0.1]},
+     "lines": [{"id": "ss_room7.38", "char": "yosef", "text": "יונה, הוא מחכה לך."}],
+     "empty": true
+    },
+    {
+     "if": "tell=turn",
+     "at": [0.3, -12.5],
+     "room": "balcony",
+     "r": 3,
+     "auto": true,
+     "wait": 0.2,
+     "sec": 3.2,
+     "doing": "יונה יושב ומהדק",
+     "pose": null,
+     "sfx": "clank",
+     "hint": "יונה מהדק את הבורג",
+     "spot": [0.35, -11.75, 2.3],
+     "gesture": {"char": "ss_yona", "kind": "work", "sec": 9},
+     "shot": {"from": [0.7, 0.82, -12.72], "look": [1.5, 0.34, -13.15], "fov": 48},
      "lines": [
-      {"id": "ss_room7.38", "char": "yosef", "text": "יונה, הוא מחכה לך."},
-      {"id": "ss_room7.39", "char": "ss_yona", "text": "הוא רופף.", "shot": {"from": [3.2, 1.65, -11.95], "look": [0.9, 0.95, -12.75], "fov": 54}},
-      {"id": "ss_room7.40", "char": "yosef", "text": "קצת.", "shot": {"from": [3.2, 1.65, -11.95], "look": [0.9, 0.95, -12.75], "fov": 54}},
+      {"id": "ss_room7.39", "char": "ss_yona", "text": "הוא רופף.", "shot": {"from": [0.7, 0.82, -12.72], "look": [1.5, 0.34, -13.15], "fov": 48}},
+      {"id": "ss_room7.40", "char": "yosef", "text": "קצת.", "shot": {"from": [0.7, 0.82, -12.72], "look": [1.5, 0.34, -13.15], "fov": 48}},
       {"id": "ss_room7.41", "char": "ss_yona", "text": "זהו. עכשיו לא."},
       {"id": "ss_room7.42", "char": "ss_yona", "text": "תשמע איזה שקט."}
      ],
-     "empty": true
+     "open": "bolt",
+     "spin": "drv"
     }
    ]
   },

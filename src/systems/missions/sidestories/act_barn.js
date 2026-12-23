@@ -111,7 +111,7 @@ function undress() {
 const free = () => done() || flag('free'), clean = () => done() || flag('clean');
 function taxiLook() {
   const o = TX.o; if (!o) return;
-  const d = free() ? 'פנוי' : '4.20';
+  const d = free() ? 'פנוי' : '3.80';
   if (d !== TX.digits) { TX.digits = d; const q = o.dt.image.getContext('2d'), w = 256, h = 120; q.fillStyle = '#101315'; q.fillRect(0, 0, w, h); text(q, d, w / 2, h / 2 + 4, 84, free() ? '#7dff9a' : '#ffb23e', 800, free() ? 'rtl' : 'ltr'); o.dt.needsUpdate = true; o.signM.emissiveIntensity = free() ? 0.95 : 0.05; }
   const c = clean() ? CLEAN : DUSTY;
   if (c !== TX.color && TX.polish == null) { TX.color = c; CTX.api('vehicles').setColor(TX.vid, c); o.trunk.m.material.color.set(c); o.hood.m.material.color.set(c); }
@@ -156,6 +156,7 @@ function barnLive(o, dt) {
   const p = here({ api: CTX.api, pos: () => playerPos(), vehicle: () => null }), T = [[p.x - BARN.x, p.z - BARN.z, p.vid ? 3.4 : 1.5]], tv = TX.vid && CTX.api('vehicles').get(TX.vid);
   if (tv && Math.abs(tv.speed || 0) + (RUN.pushed ? 1 : 0) > 0.4) T.push([tv.x - BARN.x, tv.z - BARN.z, 3.2]);
   H.step(dt, T, dk < 0.9);
+  if (o.sign) o.sign.visible = !(p.vid && Math.abs(p.x - BARN.x) < 5 && p.z - BARN.z > -3 && p.z - BARN.z < 16); // נכנסים ברכב: המצלמה עוברת דרך הפתח
   // האור: קרניים ביום, המנורה תמיד מעט
   const t = CTX.clock ? CTX.clock.tod : 12, day = clamp(Math.min(t - 5.5, 19.2 - t) / 1.5, 0.22, 1); o.beams.material.opacity = day;
 }

@@ -606,7 +606,8 @@
       {"id": "ss_suitcase.108", "char": "yosef", "text": "גרביים."},
       {"id": "ss_suitcase.109", "char": "ss_fogel", "text": "נכון. גרביים.", "keep": true}
      ]
-    }
+    },
+    {"at": 0.55, "kind": "call", "lines": [{"id": "ss_suitcase.146", "char": "ss_fogel", "text": "אני לא לוחץ. רק שתדע שאני ראשון בתור."}]}
    ]
   },
   {
@@ -707,13 +708,31 @@
   },
   {"id": "desk", "prop": {"kind": "ss_desk"}, "room": "hospital", "in": "lobby", "at": [4.0, -2.65, -1.5708], "if": ["done", "way=silent"]},
   {
+   "id": "lay0",
+   "prop": {"kind": "ss_chess", "sign": "לא לגעת"},
+   "room": "hospital",
+   "in": "lobby",
+   "at": [4.02, -3.05, -1.5708],
+   "y": 0.765,
+   "if": ["done", "!later", "way=silent"]
+  },
+  {
+   "id": "stands",
+   "npc": "ss_kalman",
+   "room": "hospital",
+   "in": "lobby",
+   "at": [4.75, -3.0, -1.5708],
+   "if": ["done", "!later", "way=silent"],
+   "say": [{"id": "ss_suitcase.148", "char": "ss_kalman", "text": "הדואר מגיע מחר. לא שאני מחכה."}]
+  },
+  {
    "id": "lay",
    "prop": {"kind": "ss_chess", "lay": true, "sign": "תורו"},
    "room": "hospital",
    "in": "lobby",
    "at": [4.02, -3.05, -1.5708],
    "y": 0.765,
-   "if": ["done", "way=silent"]
+   "if": ["later", "way=silent"]
   },
   {
    "id": "letter",
@@ -722,7 +741,7 @@
    "in": "lobby",
    "at": [3.9, -2.35, -1.35],
    "y": 0.767,
-   "if": ["done", "way=silent"]
+   "if": ["later", "way=silent"]
   },
   {
    "id": "sits",
@@ -731,7 +750,7 @@
    "in": "lobby",
    "at": [4.72, -2.97, -1.5708],
    "sit": true,
-   "if": ["done", "way=silent"],
+   "if": ["later", "way=silent"],
    "say": [
     {"id": "ss_suitcase.134", "char": "ss_kalman", "text": "קיבלתי מכתב. בסוף כתוב: פרש לחמש. אז הזזתי לו."},
     {"id": "ss_suitcase.135", "char": "ss_kalman", "text": "הוא כותב שאשב. ישבתי. לא בגללו, בגלל הברכיים."},
@@ -745,9 +764,10 @@
    "if": ["done", "way=silent"],
    "gesture": "watch",
    "say": [
-    {"id": "ss_suitcase.137", "char": "ss_fogel", "text": "הוא ענה לי. גלויה, ועליה מילה אחת: ׳תורך׳."},
-    {"id": "ss_suitcase.138", "char": "ss_fogel", "text": "אנחנו משחקים בדואר. יומיים למהלך. אני לא ממהר, וגם הוא לא."},
-    {"id": "ss_suitcase.139", "char": "ss_fogel", "text": "נשארו שלושים ותשעה. אני שולח אחד בשבוע, שלא ייבהל."}
+    {"id": "ss_suitcase.147", "char": "ss_fogel", "text": "אתה עוד פה? גם אני. המכתב נוסע, ואני עומד. ככה זה מתחלק.", "if": "!later"},
+    {"id": "ss_suitcase.137", "char": "ss_fogel", "text": "הוא ענה לי. גלויה, ועליה מילה אחת: ׳תורך׳.", "if": "later"},
+    {"id": "ss_suitcase.138", "char": "ss_fogel", "text": "אנחנו משחקים בדואר. יומיים למהלך. אני לא ממהר, וגם הוא לא.", "if": "later"},
+    {"id": "ss_suitcase.139", "char": "ss_fogel", "text": "נשארו שלושים ותשעה. אני שולח אחד בשבוע, שלא ייבהל.", "if": "later"}
    ]
   },
   {"id": "note", "prop": {"kind": "ss_desk", "note": true}, "room": "hospital", "in": "lobby", "at": [4.0, -2.65, -1.5708], "if": ["done", "way=desk"]},

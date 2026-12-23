@@ -12,7 +12,7 @@ import { makeProp } from '../actions/props.js';
 import { here } from '../actions/kit.js';
 import { REAL as K } from '../actions/real.js';
 
-export const OPEN_MAX = 4; // כמה סיפורי צד מסומנים יחד במפה
+export const OPEN_MAX = 2; // כמה סיפורי צד מסומנים יחד במפה (engine.js: בתוך המכסה של ההצעות)
 const SHOW = 80, HIDE = 110, MEET = 2.9;
 
 export function createSideStories(E, defs, h) {

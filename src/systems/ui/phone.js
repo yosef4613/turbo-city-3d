@@ -446,6 +446,7 @@ export function createPhone(U) {
     callLayer.replaceChildren(el);
     P.call.answerT = setTimeout(answer, 1300);
   }
+  function callName(ch, name) { if (!P.call) return; P.call.ch = ch; P.call.name = name; const q = (c) => P.call.el.querySelector(c); q('.nm').textContent = name; q('.rl').textContent = ch && ch.id !== 'client' ? ch.role : ''; }
   function answer() {
     if (!P.call || P.call.live) return;
     clearTimeout(P.call.answerT);
@@ -544,7 +545,7 @@ export function createPhone(U) {
   }
 
   return {
-    root, open, close, key, tick, refresh, startCall, callLine, endCall, dropCall, answer,
+    root, open, close, key, tick, refresh, startCall, callName, callLine, endCall, dropCall, answer,
     get isOpen() { return P.open; },
     get app() { return P.call ? 'call' : P.app; },
     get inCall() { return !!P.call; },

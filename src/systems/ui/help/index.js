@@ -12,6 +12,7 @@ import { KEY_GROUPS, HOWTO, barFor } from './keys.js';
 import { formatBrief, minimalBrief } from './brief.js';
 
 const CARD_DRIVE_SEC = 6;     // נסיעה רצופה (מעל DRIVE_KMH) עד שהכרטיס נסגר לבד
+const CARD_FOOT_SEC = 20; // ברגל: לא נשאר על המסך (ופעולה ב-F סוגרת מיד)
 const CARD_MIN_SEC = 2.5;     // לפחות כך הכרטיס על המסך לפני שנסגר לבד
 const DRIVE_KMH = 12;
 const REPEAT_SEC = 180;       // "נסה שוב" מיד אחרי כישלון — בלי כרטיס אוטומטי נוסף (J עדיין פותח)
@@ -188,6 +189,7 @@ export function createHelp(U, env) {
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
     if (kmh > DRIVE_KMH) c.moveT += dt;
+    if (!c.manual && !api('player', 'vehicle')) { c.footT = (c.footT || 0) + dt; if (c.footT >= CARD_FOOT_SEC) return void closeCard('foot'); }
     cardBar.style.transform = 'scaleX(' + Math.min(1, c.moveT / CARD_DRIVE_SEC).toFixed(3) + ')';
     if (c.moveT >= CARD_DRIVE_SEC && c.age >= CARD_MIN_SEC) closeCard('drive');
   }
@@ -275,6 +277,7 @@ export function createHelp(U, env) {
     if (code === 'KeyJ' && !e.repeat && !en.open && en.mode === 'play') { toggleCardJ(); return true; }
     if (S.card && S.card.visible && !e.repeat) {
       if (code === 'Enter' || code === 'NumpadEnter') { closeCard('key'); return true; }
+      if (code === 'KeyF' && !S.card.manual && !e.repeat) closeCard('act'); // הפעולה הראשונה: הכרטיס כבר לא נחוץ, והמקש ממשיך אל המשימה
       if (code === 'Space') {
         closeCard('key');
         const p = U.playerPose ? U.playerPose() : null;
