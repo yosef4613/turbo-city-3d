@@ -4,7 +4,7 @@
 import { stage, npcPath, createCam, createSeq, linesOf, lockPlayer, keyDown, sfx, D, smooth, clamp, headingOf, REAL } from './ch34_kit.js';
 import { addFx, removeFx } from '../jobs/fx.js';
 import { readTime } from '../comms.js';
-import { boxSet, quadSet, paintCanvas, text, drawCity, isTest, FONT, companionAway, companionBack, keepLock, newHelp, tickHelp } from './ch3_archive.js';
+import { boxSet, quadSet, paintCanvas, text, drawCity, isTest, FONT, companionAway, companionBack, newHelp, tickHelp } from './ch3_archive.js';
 
 const TB = { x: 1414, z: 2183.3, top: 0.92 }; // השולחן (המוסך מדרום, z גדול)
 const STAND = { x: 1413.45, z: 2184.3 }; // יוסף מאחורי השולחן, פנים אל המצלמה (צפונה)
@@ -458,7 +458,6 @@ export const HANDLERS = {
       else decodeSeq(M, s, st, E);
     },
     tick(M, s, st, E, dt) {
-      keepLock(st, E, dt);
       if (!SET) { cleanup(st, E); Object.assign(st, { n: 0, phase: 'put' }); buildSet(E); }
       const N = ensureCrew(E);
       if (st.phase === 'put') {

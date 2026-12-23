@@ -484,20 +484,6 @@ function paintParts(s) {
 }
 
 // "החבר לדרך" לא נכנס לסצנות שלא שלו (הסתיר את יוסף): נשלח למוסך לזמן השלב, וחוזר ביציאה
-// שומר הנעילה של השחקן (player/rescue.js) משחרר שליטה אחרי 6 שנ' בלי סיבה מוכרת, ומבטל גם את המצלמה.
-// בסצנה או בחידה ארוכה: כל 4 שנ' שליטה "פתוחה" לשליש שנייה (השומר בודק כל רבע), ויוסף מוחזק במקום.
-export function keepLock(st, E, dt) {
-  if (!st.locked) { st.pulse = 0; st.lockT = 0; return; }
-  const P = E.api('player');
-  if (st.pulse > 0) {
-    st.pulse -= dt;
-    P.teleport(st.pin.x, st.pin.z, st.pin.heading);
-    if (st.pulse <= 0) { st.lockT = 0; lockPlayer(E, true); }
-    return;
-  }
-  st.lockT = (st.lockT || 0) + dt;
-  if (st.lockT > 4) { const p = E.pos(); st.pin = { x: p.x, z: p.z, heading: p.heading }; st.pulse = 0.32; lockPlayer(E, false); }
-}
 // עזרה אוטומטית במיני־משחק (ביקורת 69): אחרי שתי טעויות או 40 שנ' — המקום הנכון מהבהב, ואחרי עוד 3 שנ' נבחר לבד.
 // h = {miss, t, help, ht, blink} · מחזיר 'pick' כשצריך לבחור, 'draw' כשצריך לצייר מחדש, או ''
 export const newHelp = () => ({ miss: 0, t: 0, help: false, ht: 0, blink: false });
@@ -886,7 +872,6 @@ export const HANDLERS = {
       st.intro = true;
     },
     tick(M, s, st, E, dt) {
-      keepLock(st, E, dt);
       if (st.phase === 'mini_match') { tickMatch(M, s, st, E, dt); return null; }
       if (st.inside) {
         if (st.hiT >= 0) {
