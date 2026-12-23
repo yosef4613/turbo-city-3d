@@ -264,7 +264,7 @@ async function playMission(id) {
       if (!room.goal && !room.locked && !a.intro && (a.need || a.target)) await ev(() => window.__TC3D.api('city').rooms().exit());
       same = 0; continue;
     }
-    if (a.target && /הכניסה לבית החולים|^המיון$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((er) => window.__TC3D.api('city').rooms().enter('hospital', { door: er ? 'er' : 'main' }), a.target.label === 'המיון'); await step(10); continue; }
+    if (a.target && /^הכניסה ל(בית החולים|תחנה)$|^המיון$/.test(a.target.label || '') && !s.vid) { await walkTo({ x: a.target.x, z: a.target.z }); await ev((l) => window.__TC3D.api('city').rooms().enter(/תחנה/.test(l) ? 'radio' : 'hospital', { door: l === 'המיון' ? 'er' : 'main' }), a.target.label); await step(10); continue; }
     if (a.intro || a.type === 'talk') { await waitChange(60 * 90); continue; }
     if (s.vid) lastVid = s.vid;
     if (a.need === 'role' || a.need === 'vehicle' || a.needVid) {
