@@ -521,6 +521,7 @@ export function createHud(U) {
     if (domTick) {
       S.domAge = 0;
       SPD.dom(S, U.settings('speedUnit') === 'mph');
+      SPD.fuel(S.inCar ? U.api('economy', 'fuel') : null);
       setObjDist();
       return true; // זמן לעדכוני DOM נוספים (שעון וכו')
     }

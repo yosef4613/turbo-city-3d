@@ -80,15 +80,19 @@ try {
     // רכבת המשא: נטענת בנמל (העגורן מעביר מכולה לקרון), נוסעת לשדה התעופה, ושם המכולה נפרקת
     const fr0 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
     ok('רכבת משא קיימת ומתחילה בנמל', !!fr0 && fr0.at === 'fr_port', JSON.stringify(fr0));
-    await page.evaluate(() => window.__TC3D.step(60 * 40));
-    const fr1 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
-    ok('בנמל העגורן טוען מכולה, והרכבת יוצאת', !!fr1 && fr1.loaded && fr1.at === null && fr1.v > 0, JSON.stringify(fr1));
+    // (r5-port) המכולות הן של פנקס הנמל: ארבעה קרונות נטענים, הרכבת מתקדמת קרון־קרון אל מתחת לעגורן, ורק אז יוצאת
+    let fr1 = fr0;
+    for (let i = 0; i < 40 && fr1.at === 'fr_port'; i++) fr1 = await page.evaluate(() => window.__TC3D.step(600).traffic.transit.freight);
+    ok('בנמל העגורן טוען את ארבעת הקרונות, והרכבת יוצאת', !!fr1 && fr1.loaded === 4 && fr1.at === null, JSON.stringify(fr1));
+    const nums = await page.evaluate(() => window.__TC3D.state().traffic.transit.harbor.wagons);
     let fr2 = null;
     for (let i = 0; i < 40 && !(fr2 && fr2.at === 'fr_air'); i++) fr2 = await page.evaluate(() => window.__TC3D.step(300).traffic.transit.freight);
     ok('רכבת המשא מגיעה לשדה התעופה', !!fr2 && fr2.at === 'fr_air' && fr2.moved > 400, JSON.stringify(fr2));
-    await page.evaluate(() => window.__TC3D.step(60 * 30));
-    const fr3 = await page.evaluate(() => window.__TC3D.step(1).traffic.transit.freight);
-    ok('בשדה התעופה העגורן פורק את המכולה', !!fr3 && !fr3.loaded, JSON.stringify(fr3));
+    let fr3 = fr2;
+    for (let i = 0; i < 40 && fr3.at === 'fr_air' && fr3.loaded; i++) fr3 = await page.evaluate(() => window.__TC3D.step(600).traffic.transit.freight);
+    await page.evaluate(() => window.__TC3D.step(60 * 160)); // האחרונה עוד על העגורן כשהקרון כבר ריק (רחוק מהשחקן — רבע מהירות)
+    const air = await page.evaluate((n) => { const P = window.__TC3D.api('traffic').port(); return n.map((q) => { const f = P.find(q); return f ? f.u.stage : 'נאספה'; }); }, nums);
+    ok('בשדה התעופה העגורן פורק את כל המכולות — אותם מספרים שיצאו מהנמל', !!fr3 && !fr3.loaded && air.every((q) => /airport|נאספה/.test(q)), JSON.stringify({ fr3, nums, air }));
     ok('אין שגיאות בקונסול (רכבת משא)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }

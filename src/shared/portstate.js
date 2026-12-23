@@ -3,4 +3,5 @@
 // docked — האונייה ברציף; dockT — שניות מאז העגינה; lifts — כמה מכולות הורדו (לבדיקות).
 // cranes — לכל עגורן (landmarks): נקודת ההנחה על הרציף {x, z, y}, pending (מכולה מחכה למשאית), u (שלב המחזור), ci (צבע);
 // trucks — true כש-transit מפעיל משאיות שאוספות את המכולות מהרציף; picked — כמה מכולות נאספו.
-export const PORT = { docked: false, dockT: 0, lifts: 0, craneMoves: 0, cranes: [], trucks: false, picked: 0 };
+// ship — אוניית המכולות שברציף או null: { sh, kind, slots, docked, dockT, dwell } (port/fleet.js); fleet — כל האוניות (אובייקטי sh).
+export const PORT = { docked: false, dockT: 0, lifts: 0, craneMoves: 0, cranes: [], trucks: false, picked: 0, ship: null, fleet: null };

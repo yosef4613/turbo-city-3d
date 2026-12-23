@@ -23,6 +23,7 @@
 //   (x ימינה, y למעלה מהקרקע, z אחורה; החרטום ב-‎-len/2).
 // setColor(vid, '#rrggbb'|number) — צבע המרכב (המוסך, קניית רכב). setSiren/setLights כמו בחוזה.
 // חזותי: להבת ניטרו (2 חרוטים אדיטיביים לכל פליטה, צבע HDR ל-bloom) מוצגת כש-nitroOn — קריאת ציור אחת, רק בזמן הניטרו.
+import { inLiveStack, STACK_POLY } from '../port/plan.js';
 import * as THREE from 'three';
 import { TYPES, mkInfo, cabSeatD, resolveType, PRIVATE, SERVICE, BOATS, BIKES, catOf } from './specs.js';
 import { buildCar, buildWheel, buildGlow, LG } from './mesh_car.js';
@@ -40,6 +41,8 @@ import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל 
 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
+import { GARAGE_RIMS } from './mesh_wheel.js';
+const _rc = new THREE.Color();
 const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
@@ -105,6 +108,21 @@ export default function create() {
   // ---------- גאומטריה ----------
   const wheelStyle = (info) => info.ds.rim || (info.kind !== 'car' ? 'truck' : 'alloy');
   const wheelKey = (info, lod) => `${info.r.toFixed(3)}:${info.tw}:${wheelStyle(info)}:${lod ? 1 : 0}`;
+  // r5-careers: חישוקים שהותקנו במוסך — גאומטריה לפי הרכב ולא לפי הדגם (מאותו מטמון; עד אז — של הדגם)
+  function wheelsOf(v, G, far) {
+    if (!v.rim || !G.wheelGeo) return G.wheelGeo;
+    const k = `${v.info.r.toFixed(3)}:${v.info.tw}:${v.rim}:${far ? 1 : 0}`;
+    if (!wheelCache.has(k)) wheelCache.set(k, buildWheel(v.info.r, v.info.tw, v.rim, far));
+    return wheelCache.get(k);
+  }
+  const canStyle = (info) => info.kind === 'car' && !info.form && !info.livery && !info.cabOnly;
+  // גג בצבע אחר: uRoof — הצבע, ו-w הגובה שממנו ומעלה הוא "גג" (0 — כבוי)
+  function roofOn(v) {
+    if (!v.vis) return;
+    const u = v.vis.paint.userData.U.uRoof.value;
+    if (!v.roof) { u.w = 0; return; }
+    _rc.set(v.roof); u.set(_rc.r, _rc.g, _rc.b, v.info.h * 0.87);
+  }
   function geomsFor(type, lod) {
     const key = type + (lod ? ':far' : '');
     if (geoCache.has(key)) return geoCache.get(key);
@@ -303,12 +321,12 @@ export default function create() {
     if (G.sail) { sail = new THREE.Mesh(G.sail.geo, detailMaterial(e)); sail.position.set(...G.sail.pivot); sail.castShadow = sail.receiveShadow = true; grp.add(sail); }
     let wheels = null;
     if (G.wheelGeo) {
-      wheels = new THREE.InstancedMesh(G.wheelGeo, detailMaterial(e), 4);
+      wheels = new THREE.InstancedMesh(wheelsOf(v, G, !near0), detailMaterial(e), info.tandem ? 6 : 4); // סרן אחורי כפול: 6 גלגלים, הפיזיקה — 4
       wheels.castShadow = true;
       wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // צבע מופע לבן מראש: render/variants.js מוסיף אותו גם ככה, אבל כשזה קורה באמצע הציור הראשון three כבר דילג על העלאת
       // המאגר, שומר VAO בלעדיו — והגלגלים נשארים שחורים לתמיד (כל רכב שנולד באמצע המשחק)
-      wheels.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(12).fill(1), 3);
+      wheels.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(info.tandem ? 18 : 12).fill(1), 3);
       // r6-cpu: גלגלים עם חיתוך לפי חרוט הראייה (גם במעבר הצל) — כדור קבוע סביב הרכב (במערכת המקומית של הקבוצה),
       // כי מטריצות המופעים זזות כל פריים ו-computeBoundingSphere מחושב רק פעם אחת
       wheels.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, info.r, 0), Math.hypot(info.len / 2, info.w / 2) + info.r + 0.3);
@@ -335,6 +353,7 @@ export default function create() {
     }
     v.vis = { grp, shell, glass, detail, lights, glow, wheels, flame, paint, lightM, glowM, glassM, lod: !near0, dents: [], burnt: false, _acc: 0.5 };
     if (!near0) detail.visible = false;
+    if (v.roof) roofOn(v);
     v.vis._acc = 0;
     // r6-cpu: החלקים יושבים בראשית של הקבוצה ולא זזים בתוכה — בלי חישוב מטריצה מקומית בכל פריים (updateMatrixWorld
     // עדיין מכפיל אותם במטריצה של הקבוצה)
@@ -470,7 +489,7 @@ export default function create() {
       // r6-cpu: כל השדות שנוספו בדרך (בסדר שונה לכל רכב → עשרות "צורות" ב-V8, גישה מגה־מורפית, deopt של stepFull
       // וקופסה לכל מספר — ~30 ק"ב לצעד) — מראש, באותו סדר, ועם ערך מספרי לשדות המספריים
       moor: null, custom: null, // r5-boats: סירה קשורה (moor) · צבע פס ושדרוגים של סירה (setCustom)
-      ph: null, vis: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
+      ph: null, vis: null, rig: null, gnd: null, _gi: null, _bp: null, _outline: null, _seen: null, _sx: null, _sxRes: null,
       towing: null, towedBy: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
@@ -598,6 +617,9 @@ export default function create() {
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
+    // r5-careers: כלי עם נהיגה משלו (המלגזה — missions/jobs/careers/forklift.js): rig = { step(v, dt, E), seat: {x, y, z, eye} }.
+    // step מזיז את v במקום הפיזיקה; ההתנגשויות עם קירות ורכבים נשארות כאן. null — חוזר להיות רכב רגיל
+    setRig(id, rig) { const v = list.get(id); if (!v) return false; v.rig = rig || null; v.forced = rig ? 'simple' : null; wake(v); return true; },
     teleport(id, pose) {
       const v = list.get(id);
       if (!v || !pose) return;
@@ -611,6 +633,34 @@ export default function create() {
       wake(v);
       if (v.vis) applyFrame(v, 1);
     },
+    // r5-port: carry(vid, {x, z, heading, speed}, dt) — הרכב "על מסילה": המיקום נקבע מבחוץ בכל צעד (משאית מכולות בתוך הנמל,
+    // בכניסה למחסן), בלי פיזיקה ובלי התנגשות בבניינים, והגלגלים מסתובבים. carry(vid, null) — חוזר לפיזיקה, במהירות שנשארה
+    carry(id, pose, dt = 1 / 60) {
+      const v = list.get(id);
+      if (!v) return false;
+      if (!pose) { if (v.kin) { v.kin = null; wake(v); v.vel.set(Math.sin(v.heading) * v.speed, 0, -Math.cos(v.heading) * v.speed); } return true; }
+      const W = ctx.api('world'), gy = W.raycastGround ? W.raycastGround(pose.x, pose.z) : W.heightAt(pose.x, pose.z);
+      if (!v.kin) {
+        const sp = v.speed;
+        groundFor(pose.x, pose.z);
+        const ox = v.p.x, oy = v.p.y, oz = v.p.z, q0 = v.q.clone();
+        place(v, { x: pose.x, z: pose.z, heading: pose.heading }, ground);
+        v.kin = { dy: v.p.y - gy };
+        v.prevP.set(ox, oy, oz); v.prevQ.copy(q0); // בלי קפיצה בציור
+        v.speed = sp; v.air = false; v.airGap = 0; wake(v);
+      }
+      const c = Math.cos(pose.heading), sn = Math.sin(pose.heading);
+      // מרכז המסה: מוסט לאורך הרכב (comZ) מהמרכז
+      v.p.set(pose.x - sn * v.ph.comZ, gy + v.kin.dy, pose.z + c * v.ph.comZ);
+      v.q.setFromAxisAngle(_v.set(0, 1, 0), -pose.heading);
+      v.heading = pose.heading; v.speed = pose.speed || 0;
+      v.vel.set(sn * v.speed, 0, -c * v.speed); v.w.set(0, 0, 0);
+      for (let i = 0; i < v.wheels.length; i++) { const w = v.wheels[i]; w.spinV = v.speed / v.ph.r; w.spin = (w.spin + w.spinV * dt) % (Math.PI * 2); }
+      return true;
+    },
+    // כלי עבודה של משמרת (מלגזה): לא נשמר בקובץ השמירה — אחרי טעינה יוסף עומד ברגל לידו (player.save)
+    setTool(id, on) { const v = list.get(id); if (v) v.tool = !!on; return !!v; },
+    isTool: (id) => { const v = list.get(id); return !!(v && v.tool); },
     // r5-boats: moor(vid, {x, z, heading, lift?, v?, lock?}) — קושר סירה: עומדת במקום ומתנודדת על הגל, בלי פיזיקה. moor(vid, null) — משחרר.
     // lift — מורמת מעל המים (מ') · v — זזה לבד במהירות הזאת (לשובל) · lock — טקסט: אי אפשר לעלות עליה עם E, והוא מוצג לשחקן.
     // משתחררת לבד כשנהג עולה (setDriver / player.enter). moored(vid) → התנוחה או null
@@ -689,8 +739,20 @@ export default function create() {
       const v = list.get(id);
       if (!v) return null;
       const o = pub(v);
-      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null };
+      return { type: v.type, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, heading: Math.round(v.heading * 1000) / 1000, damage: o.damage, color: v.color, livery: typeof v.livery === 'string' ? v.livery : null, plate: typeof v.plate === 'string' ? v.plate : null, rim: v.rim || null, roof: v.roof || null };
     },
+    // r5-careers — עיצוב מהמוסך: setStyle(vid, {rim: 'chrome'|null, roof: '#rrggbb'|null}) → bool · style(vid) → {rim, roof, ok}
+    setStyle(id, s) {
+      const v = list.get(id);
+      if (!v || !s || !canStyle(v.info)) return false;
+      if (s.rim !== undefined) { v.rim = GARAGE_RIMS.some((r) => r[0] === s.rim) ? s.rim : null; if (v.vis && v.vis.wheels) v.vis.wheels.geometry = wheelsOf(v, geomsFor(v.type, v.vis.lod), v.vis.lod); }
+      if (s.roof !== undefined) { v.roof = /^#[0-9a-f]{6}$/i.test(s.roof || '') ? s.roof : null; roofOn(v); }
+      return true;
+    },
+    style(id) { const v = list.get(id); return v ? { rim: v.rim || null, roof: v.roof || null, own: wheelStyle(v.info), ok: canStyle(v.info) } : null; },
+    rims: () => GARAGE_RIMS.map(([id, name]) => ({ id, name })),
+    // setLimp(vid, מ"ש|0): המנוע לא מושך מעבר למהירות הזאת (מיכל ריק — economy/fuel.js); 0 — רגיל
+    setLimp(id, ms) { const v = list.get(id); if (v) v.limp = Math.max(0, Number(ms) || 0); },
     // setDamage(vid, d) → bool: נזק 0–1 (טעינת שמירה), בלי אירועי פגיעה
     setDamage(id, d) {
       const v = list.get(id);
@@ -797,6 +859,7 @@ export default function create() {
     seat(id, which = 'driver') {
       const v = list.get(id);
       if (!v) return null;
+      if (v.rig && v.rig.seat) return v.rig.seat; // r5-careers
       const info = v.info, L = info.len;
       const sx = which === 'passenger' ? 1 : -1;
       if (info.kind === 'air') { const S = air.seat(v.type), k = which === 'passenger' ? -1 : 1; return { x: S.seat.x * k, y: S.seat.y, z: S.seat.z, eye: { x: S.eye.x * k, y: S.eye.y, z: S.eye.z } }; }
@@ -824,6 +887,7 @@ export default function create() {
       const v = list.get(id);
       if (!v) return null;
       if (v.info.kind === 'air') return { ...air.seat(v.type).eye };
+      if (v.rig && v.rig.seat) return v.rig.seat.eye; // r5-careers
       if (!v._cabEye || v._cabEyeT !== v.type) { v._cabEye = cabinEye(v.info, api.seat(id, 'driver').eye, v.info.kind === 'boat' || v.info.form ? null : geomsFor(v.type, false).detail); v._cabEyeT = v.type; }
       return v._cabEye;
     },
@@ -1084,7 +1148,7 @@ export default function create() {
       v.prevP.copy(v.p); v.prevQ.copy(v.q);
       v._coast = false; v._rest = false;
       if (v.moor) { stepMoor(v); continue; }
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.kin || v.tier === 'towed') continue;
       if (v.info.kind === 'air') { air.stepOne(v, dt); if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.p.z - v.p.z === 0)) { v.p.copy(v.prevP); v.vel.set(0, 0, 0); } continue; }
       if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
         v._skipDt += dt;
@@ -1098,7 +1162,8 @@ export default function create() {
         continue;
       }
       ground.setCurrent(null);
-      if (v.tier === 'full') stepFull(v, dt, E);
+      if (v.rig) v.rig.step(v, dt, E); // r5-careers: רכב עם נהיגה משלו (setRig)
+      else if (v.tier === 'full') stepFull(v, dt, E);
       else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;
       if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.q._w - v.q._w === 0)) { // לא סופי (Number.isFinite מקצה)
@@ -1111,7 +1176,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
+      if (v.sleep || v.kin || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
       collideStatic(v, statics, E, staticExtra(v));
       if (v.driver === 'player') hitTrains(v);
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
@@ -1140,7 +1205,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed' || v.info.kind === 'air') continue;
+      if (v.sleep || v.kin || v.tier === 'towed' || v.info.kind === 'air') continue;
       const ci = gI(v.p.x), cj = gI(v.p.z);
       const seen = v._seen;
       const i0 = ci > 0 ? ci - 1 : 0, i1 = ci < G_N - 1 ? ci + 1 : G_N - 1, j0 = cj > 0 ? cj - 1 : 0, j1 = cj < G_N - 1 ? cj + 1 : G_N - 1;
@@ -1168,7 +1233,7 @@ export default function create() {
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
-      if (v.sleep || v.tier === 'towed') continue;
+      if (v.sleep || v.kin || v.tier === 'towed') continue;
       const c = v.controls;
       const idle = v.driver === 'none' && !c.throttle && v.vel.lengthSq() < 0.0025 && v.w.lengthSq() < 0.0004 && !v.air && !v.towing;
       v.still = idle ? (v.still || 0) + dt : 0;
@@ -1356,7 +1421,7 @@ export default function create() {
         // רכב שנולד לפני שהדגם הקרוב היה מוכן נוצר עם הפרטים של הרחוק (ריקים) — בלי ההחלפה הזאת הוא נשאר "קופסה חלקה" לתמיד
         if (!far) { vis.detail.geometry = G.detail; if (G.glowGeo) vis.glow.geometry = G.glowGeo; }
         vis.detail.visible = !far;
-        if (vis.wheels) vis.wheels.geometry = G.wheelGeo;
+        if (vis.wheels) vis.wheels.geometry = wheelsOf(v, G, far);
         vis.lod = far;
       }
       // (כתיבת מספר עשרוני ל-value של uniform מקצה — כותבים רק כשהערך השתנה)
@@ -1378,6 +1443,9 @@ export default function create() {
           _m2.makeRotationX(w.left ? w.spin : -w.spin);
           _m.multiply(_m2);
           _m.setPosition(form === 'bike' ? 0 : form === 'atv' ? (w.left ? -hw : hw) : w.lx, y, w.lz + v.ph.comZ);
+          if (v.info.tandem && !w.front) { // שני הסרנים האחוריים: הגלגל הפיזיקלי באמצע ביניהם
+            _m.elements[14] -= v.info.tandem / 2; vis.wheels.setMatrixAt(j++, _m); _m.elements[14] += v.info.tandem;
+          }
           vis.wheels.setMatrixAt(j++, _m);
         }
         vis.wheels.instanceMatrix.needsUpdate = true;
@@ -1574,10 +1642,12 @@ export default function create() {
           let cx = 0, cz = 0;
           for (const [x, z] of b.poly) { cx += x; cz += z; }
           cx /= b.poly.length; cz /= b.poly.length;
+          if (b.style === 'containers' && inLiveStack(cx, cz)) continue; // הנמל החי: הגוש לא קיים (היה קיר בלתי נראה בנתיב ההעמסה)
           const base = W.heightAt(cx, cz) || 0;
           statics.add(b.poly, b.h || b.floors * 3.2 || 8, b.id, 'building', Number.isFinite(base) ? base : 0);
         }
       }
+      statics.add(STACK_POLY, 7.8, 'port-stack', 'building', 2.6);
       const R = ctx.api('render');
       R.add(root);
       ctx.on('core:system-fallback', reAdd);

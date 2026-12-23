@@ -1,0 +1,25 @@
+/* אפליקציית הרישיונות (apps/licenses.js): כרטיסים כמו רישיון נהיגה */
+.tcui .lc-top { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 15px; margin-bottom: 9px; background: linear-gradient(110deg, #174a86, #2a74c4); border: 1px solid rgba(255, 255, 255, 0.14); }
+.tcui .lc-top b { display: block; font-size: var(--tc-fs-md); color: #fff; }
+.tcui .lc-top small { display: block; font-size: 11.5px; color: #d5e6f8; margin-top: 1px; line-height: 1.35; }
+.tcui .lc-top .n { margin-inline-start: auto; flex: none; text-align: center; font: 800 22px/1 var(--tc-font-num); color: #ffd34a; }
+.tcui .lc-top .n small { font: 500 10.5px/1.2 inherit; }
+.tcui .lc-nav { width: 100%; justify-content: center; margin-bottom: 4px; }
+.tcui .lc-card { position: relative; display: block; width: 100%; text-align: right; font: inherit; cursor: pointer; outline: none; padding: 0; margin-bottom: 10px; border: 0; border-radius: 13px; overflow: hidden; color: #17222d;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 9px), linear-gradient(120deg, #d9ecf9, #f8f1de 62%, #f6dfa4); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32); }
+.tcui .lc-card.focus, .tcui .lc-card:hover { box-shadow: 0 0 0 2.5px var(--tc-gold), 0 4px 14px rgba(0, 0, 0, 0.4); }
+.tcui .lc-card.locked { background: linear-gradient(120deg, #b9c1c7, #cdcfcc); color: #39434c; }
+.tcui .lc-hd { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; font-size: 10.5px; font-weight: 700; color: #fff; background: #1f5fa8; }
+.tcui .lc-card.sea .lc-hd { background: #0f7f8c; } .tcui .lc-card.air .lc-hd { background: #5a4bb0; } .tcui .lc-card.locked .lc-hd { background: #66727c; }
+.tcui .lc-bd { display: flex; gap: 10px; padding: 9px 10px 8px; align-items: center; }
+.tcui .lc-ph { flex: none; width: 46px; height: 54px; border-radius: 6px; display: grid; place-items: center; background: linear-gradient(#ffffff, #dce6ee); border: 1px solid rgba(23, 34, 45, 0.25); }
+.tcui .lc-tx { flex: 1; min-width: 0; }
+.tcui .lc-tx b { display: block; font-size: 16px; font-weight: 800; line-height: 1.15; }
+.tcui .lc-tx small { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 2px; color: inherit; opacity: 0.86; }
+.tcui .lc-tx small.op { font-weight: 700; opacity: 1; color: #11623a; } .tcui .lc-card.locked .lc-tx small.op { color: inherit; }
+.tcui .lc-st { flex: none; align-self: flex-start; font-size: 12px; font-weight: 900; padding: 2px 7px; border: 2.4px solid currentColor; border-radius: 6px; transform: rotate(-9deg); color: #1c8a4b; background: rgba(255, 255, 255, 0.5); }
+.tcui .lc-st.open { color: #b8541c; } .tcui .lc-st.lock { color: #59646d; }
+.tcui .lc-ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px 7px; border-top: 1px dashed rgba(23, 34, 45, 0.28); font-size: 11.5px; font-weight: 600; }
+.tcui .lc-ft .go { background: #17222d; color: #ffd34a; border-radius: 8px; padding: 3px 10px; font-weight: 800; font-size: 12px; }
+.tcui .lc-ft .go.far { background: rgba(23, 34, 45, 0.16); color: #17222d; }
+.tcui .lc-ex { padding: 0 10px 7px; font-size: 11px; opacity: 0.85; line-height: 1.4; }

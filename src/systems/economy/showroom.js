@@ -55,10 +55,10 @@ export function createShowroom(ctx, cfg, { call, fn }) {
   function cameraOn(t) {
     if (!t) return;
     // מבט 3/4 מלפנים, מעט מלמעלה
-    const h = t.heading + 0.75;
+    const h = t.heading + (t.side ? 1.25 : 0.75);
     const [fx, fz] = fwd(h);
     const d = t.dist || 7.6;
-    const pose = { x: t.x + fx * d, y: t.y + 1.8, z: t.z + fz * d, lx: t.x, ly: t.y + 0.75, lz: t.z, duration: CUT_DUR, then: 'back' };
+    const pose = { x: t.x + fx * d, y: t.y + (t.side ? 1.1 : 1.8), z: t.z + fz * d, lx: t.x, ly: t.y + 0.75, lz: t.z, duration: CUT_DUR, then: 'back' };
     const ok = call('player', 'cameraCut', pose);
     if (!ok && ctx.test && fn('render', 'setCameraOverride')) {
       call('render', 'setCameraOverride', { x: pose.x, y: pose.y, z: pose.z, lx: pose.lx, ly: pose.ly, lz: pose.lz, fov: 48 });
@@ -82,14 +82,14 @@ export function createShowroom(ctx, cfg, { call, fn }) {
     const same = cur && cur.kind === kind && cur.vid && cur.type === data.type && kind !== 'upgrade';
     if (!same) despawnShow();
     const prev = cur;
-    cur = { kind, data, vid: same ? prev.vid : null, type: data.type || null, started: tick, angle: same ? prev.angle : st.heading + 0.9 };
+    cur = { kind, data, vid: same ? prev.vid : null, type: data.type || null, started: tick, angle: same ? prev.angle : st.heading + (kind === 'rim' ? -0.25 : 0.9) };
     if (kind === 'upgrade') {
       const v = call('vehicles', 'get', data.vid);
       cur.target = v ? { x: v.x, z: v.z, y: Number.isFinite(v.y) ? v.y : ground(v.x, v.z), heading: v.heading, dist: 7 } : null;
     } else {
       if (!cur.vid) cur.vid = call('vehicles', 'spawn', data.type, { x: st.x, z: st.z, heading: cur.angle }, { driver: 'none', color: data.color }) || null;
       else if (data.color && fn('vehicles', 'setColor')) call('vehicles', 'setColor', cur.vid, data.color);
-      cur.target = { x: st.x, z: st.z, y: st.y, heading: st.heading, dist: 7.4 };
+      cur.target = { x: st.x, z: st.z, y: st.y, heading: st.heading, dist: data.far || 7.4, side: kind === 'rim' };
     }
     cameraOn(cur.target);
     return { vid: cur.vid };

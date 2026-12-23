@@ -88,7 +88,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable };
+        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys };
       }
     }
     return s;
@@ -138,7 +138,7 @@ export function createHelp(U, env) {
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
-    card.classList.remove('on');
+    card.classList.remove('on'); document.body.classList.remove('tc-brief');
     bar.classList.remove('slim');
     U.emit('ui:brief', { open: false, why });
     return true;
@@ -180,7 +180,7 @@ export function createHelp(U, env) {
     const allow = cardAllowed(e);
     if (allow !== c.visible) {
       c.visible = allow;
-      card.classList.toggle('on', allow);
+      card.classList.toggle('on', allow); document.body.classList.toggle('tc-brief', !!allow); // המד של העבודה (‎.tc-bus…) מחכה שהכרטיס ייסגר — אותו מקום על המסך
       bar.classList.toggle('slim', allow); // הכרטיס כבר מראה את המקשים — בשורה נשאר רק F1
       if (allow) U.emit('ui:brief', { open: true, id: c.id });
     }
@@ -244,7 +244,7 @@ export function createHelp(U, env) {
     buildScreen();
     S.screen = true;
     if (e.mode === 'play') { S.pauseOwned = true; api('core', 'pause'); }
-    scr.classList.add('on');
+    scr.classList.add('on'); document.body.classList.add('tc-cover');
     bar.classList.remove('on'); S.barKey = '';
     try { U.ctx.input.clearKeys?.(); } catch { /* */ }
     U.emit('ui:help', { open: true });
@@ -253,7 +253,7 @@ export function createHelp(U, env) {
   function closeScreen() {
     if (!S.screen) return false;
     S.screen = false;
-    scr.classList.remove('on');
+    scr.classList.remove('on'); document.body.classList.remove('tc-cover');
     if (S.pauseOwned) { S.pauseOwned = false; if (api('core', 'mode') === 'pause') api('core', 'resume'); }
     U.emit('ui:help', { open: false });
     renderBar();

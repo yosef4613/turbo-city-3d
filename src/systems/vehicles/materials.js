@@ -251,6 +251,7 @@ uniform vec4 uGap[${GAP_S + GAP_T}];
 uniform vec2 uGapN;
 uniform vec4 uArch[4];
 uniform vec4 uLook;
+uniform vec4 uRoof;
 uniform vec4 uLivB[3];
 uniform vec4 uLivC[3];
 uniform float uFlake;
@@ -300,7 +301,7 @@ float tcArch( vec4 ar, vec3 p ) {
 `;
 // תחילת main: צבע הבסיס, לכלוך, מכות ושריטות, שרוף, ומרווחי הפאנלים (כיסוי + שיפוע השפה)
 const PAINT_BASE = /* glsl */`
-	vec4 diffuseColor = vec4( mix( vPaint.rgb, diffuse, vPaint.a ), opacity );
+	vec4 diffuseColor = vec4( mix( vPaint.rgb, uRoof.w > 0.0 ? mix( diffuse, uRoof.rgb, smoothstep( uRoof.w - 0.006, uRoof.w + 0.006, vOP.y ) ) : diffuse, vPaint.a ), opacity );
 	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
 	// פסי צבע של רכבי שירות (trim.js liveryBands): מוחלקים לפי גודל הפיקסל
 	if ( uLivC[ 0 ].w >= 0.0 && vPaint.a > 0.5 ) {
@@ -536,6 +537,7 @@ export function paintMaterial(color, env, type) {
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
     uLivB: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; return b ? new THREE.Vector4(b.y0, b.y1, b.z0, b.z1) : new THREE.Vector4(); }) },
     uLivC: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; if (!b) return new THREE.Vector4(0, 0, 0, -1); const c = new THREE.Color(b.c); return new THREE.Vector4(c.r, c.g, c.b, b.mode); }) },
+    uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
     uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
   m.userData.U = U;

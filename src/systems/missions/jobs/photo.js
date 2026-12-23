@@ -21,7 +21,8 @@ export function photoStep(spot) {
 }
 
 // הנושא: הבניין הקרוב ל-POI (או הגבוה, לאנטנה) — או ה-POI עצמו עם גובה מהנתונים
-function subjectOf(E, s) {
+// (r5-careers) export — גם לסיורים: careers/tours.js
+export function subjectOf(E, s) {
   const p = s.at ? { x: s.at[0], z: s.at[1] } : E.api('world').poi(s.subject); // at — מה שבאמת מצלמים (הסירות, ההיכל), לא נקודת הכניסה
   if (!p) return null;
   const y0 = groundY(E, p.x, p.z);
@@ -53,7 +54,7 @@ function planeSubject(E, st, p) {
 
 // ---------- מה שעל המסך: מסגרת הנושא, ההבזק והתמונה ----------
 let ui = null;
-function screen() {
+export function screen() {
   if (typeof document === 'undefined') return null;
   if (ui) return ui;
   const css = document.createElement('style');
@@ -72,11 +73,11 @@ function screen() {
   ui = { root, box: q('.tc-ph-b'), lab: q('.tc-ph-b span'), white: q('.tc-ph-w'), card: q('.tc-ph-c'), cv: q('canvas'), title: q('.tc-ph-c b'), stars: q('.tc-ph-c i') };
   return ui;
 }
-function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
+export function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
 
 const _v = new THREE.Vector3();
 // איפה הנושא על המסך: {x,y — NDC, front}
-function project(E, sb) {
+export function project(E, sb) {
   const cam = E.api('render').camera();
   if (!cam) return null;
   cam.updateMatrixWorld();
@@ -86,7 +87,7 @@ function project(E, sb) {
   return { x: _v.x, y: _v.y, front };
 }
 // בניין אחר מסתיר? קרן מהעיניים אל הנושא
-function hidden(E, p, sb) {
+export function hidden(E, p, sb) {
   const C = E.api('city'), W = E.api('world');
   if (!C || !C.raycast) return false;
   const y = (p.y || 0) + 1.7, ty = sb.y0 + sb.h * 0.7, d = Math.hypot(sb.x - p.x, sb.z - p.z);
@@ -102,7 +103,7 @@ function hidden(E, p, sb) {
   return false;
 }
 
-function viewSpot(E, sb) {
+export function viewSpot(E, sb) {
   const net = E.env().net, C = E.api('world');
   if (!net || !net.count) return null;
   const want = sb.d || clamp(Math.max(sb.h, sb.r) * 2.1, 26, 120), me = E.pos();
