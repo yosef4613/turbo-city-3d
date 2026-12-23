@@ -14,7 +14,7 @@ import { createRoadNet } from '../../src/systems/missions/roadnet.js';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const has = (k) => argv.includes('--' + k);
-const FROM = opt('from', 'm21'), UPTO = opt('upto', 'm30'), STEP0 = +opt('step', 0);
+const FROM = opt('from', 'm21'), UPTO = opt('upto', 'm30'), STEP0 = opt('step', null) === null ? null : +opt('step', 0); // --step=0: להתחיל את המשימה ישר, בלי הרצף שלפניה
 const EVERY = +opt('every', 25), SHOTS_ON = has('shots');
 const DIST = path.resolve(opt('dist', path.join(ROOT, 'dist')));
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/play56'));
@@ -171,7 +171,7 @@ async function enterCar(vid) {
   const near = (s.p.x - v.x) * Math.cos(v.h) + (s.p.z - v.z) * Math.sin(v.h) > 0 ? 1 : -1;
   for (let k = 0; k < 3; k++) {
     const side = near * (k % 2 ? -2.2 : 2.2);
-    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; }
+    for (let j = 0; j < 8; j++) { const r = await ev(([t, o]) => window.__p.walk(t, o), [{ x: v.x + Math.cos(v.h) * side, z: v.z + Math.sin(v.h) * side }, { r: 1.2 }]); if (r.why !== 'slice') break; const q = (await st()).p; if (Math.hypot(v.x - q.x, v.z - q.z) < 4.7) break; /* סירה: אי אפשר להקיף אותה — לוחצים מהרציף */ }
     await tap('use'); await run(110);
     if ((await st()).vid === vid) return true;
   }
@@ -188,11 +188,11 @@ async function between() {
 async function play(id) {
   // הזרימה האמיתית (flow): המשימה הבאה מתחילה לבד (chain), או בשיחה — עונים ב-G אחרי שהיא מצלצלת
   let s = await st(), w = 0;
-  const step0 = STEP0 && id === FROM;
+  const step0 = STEP0 !== null && id === FROM;
   while (!(s.a && s.a.id === id) && w < 24000) {
     await run(60); w += 60; s = await st();
     if (s.a && s.a.id !== id) { log('התחילה משימה אחרת: ' + s.a.id); await ev((old) => { const M = window.__TC3D.api('missions'); if (old) M.complete(); else M.abort(); }, s.a.id < FROM); continue; } // משימה מוקדמת שנשארה פתוחה מהדילוג — מסיימים
-    if (step0 && s.avail.some((a) => a.id === id)) break;
+    if (step0) break;
     if (w % 300 === 0) { const g = await between(); if (g) log('ברצף, לא שלנו: ' + g); else if (w >= 600) await tap('mission'); }
   }
   if (!step0 && !(s.a && s.a.id === id)) { ok(`${id}: התחילה`, false); return false; }
@@ -200,7 +200,7 @@ async function play(id) {
   if (step0) await ev(([id, k]) => window.__TC3D.api('missions').start(id, { force: true, cut: true, from: k }), [id, STEP0]);
   await run(5);
   const t0 = (await st()).tick, real0 = Date.now();
-  let last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
+  let watch = 0, last = '', stepT = t0, guard = 0, same = 0, sinceShot = 0, tele = 0, prevTick = t0, fails = 0, resumed = '';
   const rows = [];
   while (guard++ < 2500) {
     s = await st();
@@ -219,6 +219,7 @@ async function play(id) {
       continue;
     }
     if (s.tick - sinceShot > EVERY * 60) { sinceShot = s.tick; await shot(`${id}_${a.stepId}_${a.phase || a.type}_t`); }
+    if (s.tick - stepT > 60 * 90 && s.tick - (watch || 0) > 60 * 60) { watch = s.tick; log('   … ' + JSON.stringify(await ev(() => { const T = window.__TC3D, P = T.api('player').position(), C = T.api('city'), R = C.rooms && C.rooms(), a = T.api('missions').active() || {}; return { p: [Math.round(P.x), Math.round(P.z), +(P.y || 0).toFixed(1)], pl: T.state().player.state, room: R && R.state(), rb: R && R.building && R.building(), intro: a.intro, needVid: a.needVid, busy: (T.state().player.rescue || {}).busy }; })) + ' שליטה ' + s.ctl); }
     if (++same > 900 || s.tick - stepT > 60 * 60 * 12) { log('⚠ תקוע ב-' + k); await shot(`${id}_STUCK`); break; }
     const slice = EVERY * 30;
     if (has('resume') && resumed !== a.stepId && ['deliver', 'drive_to', 'boat_to', 'collect'].includes(a.type) && s.tick - stepT > 600 && s.vid && a.target) {
@@ -258,7 +259,7 @@ async function play(id) {
     if (a.need === 'foot') { await tap('use'); await run(100); continue; }
     if (a.needVid || (a.need && a.target)) { const vid = a.needVid || (await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 8), a.target)); if (vid) { await enterCar(vid); continue; } }
     // שלב enterVehicle: המטרה היא הרכב עצמו (רדיוס 4)
-    if (a.type === 'drive_to' && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
+    if ((a.type === 'drive_to' || a.need === 'role') && a.target && a.target.radius === 4) { const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), a.target); if (vid && vid !== s.vid) { await enterCar(vid); continue; } }
     if (/G — /.test(a.objective || '')) { await tap('mission'); await run(60); continue; }
     if (!a.target) { await run(30); continue; }
     const tg = a.target, d = Math.hypot(tg.x - s.p.x, tg.z - s.p.z);

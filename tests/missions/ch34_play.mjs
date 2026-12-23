@@ -405,6 +405,13 @@ async function closeSheet() {
 async function roomAct(id) {
   const q = await ev((id) => { const RM = window.__TC3D.api('city').rooms(); const a = RM.actions().find((x) => x.id === id); return a ? { ...a, cur: RM.pos().storey } : null; }, id);
   if (!q) { await note('אין פעולה בחדר: ' + id); await step(120); return; }
+  // קומה אחרת ויש מעלית: כמו שחקן — הולכים אליה, F, ובוחרים 1 בתפריט
+  const lift = q.storey !== q.cur && (await ev((s) => { const a = window.__TC3D.api('city').rooms().actions().find((x) => x.id === 'lift' + s); return a ? { id: a.id, x: a.x, z: a.z } : null; }, q.cur));
+  if (lift) {
+    await roomGo({ x: lift.x, z: lift.z }, { id: lift.id, stop: 0.55 }); await shot('at-lift'); await tap('action'); await step(20); await shot('lift-menu');
+    await page.keyboard.press('1'); await step(120); await shot('after-lift');
+    q.cur = await ev(() => window.__TC3D.api('city').rooms().pos().storey); if (q.cur !== q.storey) await note('המעלית לא העלתה');
+  }
   if (q.storey !== q.cur) { await note(`הפעולה ${id} בקומה אחרת (${q.storey}) — הונחנו שם`); await ev((q) => window.__TC3D.api('city').rooms().walkTo(q.x, q.z + 1, 0, q.storey), q); await step(10); }
   await roomGo({ x: q.x, z: q.z }, { id, stop: 0.55 });
   // פונים אל החפץ
