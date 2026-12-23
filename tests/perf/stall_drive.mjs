@@ -206,7 +206,7 @@ function printHeavy(h) {
   if (h.prof) { console.log(`     inc: ${h.prof.inc.join(' | ')}`); console.log(`     self: ${h.prof.self.join(' | ')} · gc ${h.prof.gc}`); }
 }
 const memSnaps = [await page.evaluate(() => window.__SD.snapMem())];
-let nextMem = 120, driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
+let nextMem = Math.min(120, Number(arg('--memevery', 240))), driveSec = 0, only = LEGS ? Number(LEGS) : Infinity, nLeg = 0;
 const segOut = [];
 for (const leg of legs) {
   if (leg[0] === 'drive' && (driveSec > MIN * 60 || nLeg++ >= only)) continue;
@@ -240,7 +240,7 @@ for (const leg of legs) {
   console.log(`  · ${leg.join(' ')} ${(s1 - s0).toFixed(0)} שנ' משחק ${JSON.stringify(r)}`);
   // הכבדים של הקטע — מיד (הרצה ארוכה שנקטעת לא הולכת לאיבוד)
   if (PROF) { const hv = await page.evaluate((h0) => window.__SD.heavy.slice(h0), h0); console.log(`    מעל ${TH}: ${hv.length}`); for (const h of hv.sort((a, b) => b.ms - a.ms).slice(0, Number(arg('--per', 8)))) printHeavy(h); }
-  if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + 240; }
+  if (s1 >= nextMem) { memSnaps.push(await page.evaluate(() => window.__SD.snapMem())); nextMem = s1 + Number(arg('--memevery', 240)); }
 }
 memSnaps.push(await page.evaluate(() => window.__SD.snapMem()));
 const out = await page.evaluate(() => ({ calib: window.__SD.calib, sys: window.__SD.sys, browser: window.__SD.browser, cpu: window.__SD.cpu, heavy: window.__SD.heavy, progs: window.__SD.progs, slowAll: window.__slowAll, sim: window.__SD.simSec, idle: window.__TC3D.idle() }));
