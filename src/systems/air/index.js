@@ -2,6 +2,7 @@
 // הכלים והטיסה עצמם: vehicles/air (מכונה 74), דרך craft.js. האולם מבפנים: city/rooms/airhall.js. המבנים מבחוץ: city/airport/aircenter.js.
 // הלוגיקה הטהורה: model.js (קניות, האנגר, רישיונות), exam.js + course.js (המבחן). הנתונים: data/air/air.json. docs/v2/r5-air-shop.md
 import { AIR } from '../../shared/air_plan.js';
+import { flightView as FV } from '../../shared/flight_view.js';
 import { createModel } from './model.js';
 import { createCraft } from './craft.js';
 import { createRun, step as runStep, hint, current } from './exam.js';
@@ -53,6 +54,7 @@ export default function create() {
     for (const v of call('vehicles', 'list', true) || []) { const id = v.id || v.vid || v, q = C.get(id); if (!q || q.type !== t || used.has(id) || Math.hypot(q.x - a.x, q.z - a.z) > 9) continue; live.set(o.id, id); C.look(id, o); return true; }
     return false;
   }
+  const craftNear = (P) => { const a = C.air(); for (const v of call('vehicles', 'list', true) || []) { const q = C.get(v.id || v.vid || v); if (q && Math.hypot(q.x - P.x, q.z - P.z) < 9 && a && a.spec(q.type)) return true; } return false; }; // כלי טיס עומד על המנחת
   function sync(p) {
     const mine = call('player', 'vehicle');
     for (const o of M.list()) {
@@ -60,8 +62,8 @@ export default function create() {
       if (vid && vid === mine) continue; const a = v || placeOf(o), d = Math.hypot(a.x - p.x, a.z - p.z), bay = o.at === 'bay' && !isMoving(o);
       if (!vid && d < (bay ? BAY_SHOW : SHOW)) { if (!C.built(M.craft(o.m))) { C.prepare([M.craft(o.m)]); continue; } if (!adopt(o, a)) showCraft(o); } else if (vid && d > (bay ? BAY_HIDE : HIDE)) hideCraft(o.id);
     }
-    // המנחת בבית: המסוק שלך במקום מסוק הקישוט
-    home = call('home', 'padInfo') || null; const h = !!(home && M.atHome()); if (h !== padHidden) { padHidden = h; call('home', 'padClear', h); }
+    // המנחת בבית: המסוק שלך במקום מסוק הקישוט. וכשמגיעים אליו בטיסה (או שכלי אחר עומד שם) — הוא מפנה את המקום, אחרת נוחתים לתוכו
+    home = call('home', 'padInfo') || null; const h = !!(home && (M.atHome() || (FV.on && Math.hypot(home.x - p.x, home.z - p.z) < 380) || (padHidden ? craftNear(home) : false))); if (h !== padHidden) { padHidden = h; call('home', 'padClear', h); }
   }
   /** יצאת מהכלי שלך: איפה הוא נשאר */
   function parked(o, v) {

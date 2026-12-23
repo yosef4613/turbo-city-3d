@@ -106,7 +106,7 @@ export function heliExec() {
   H.add(f.simplify(0.009, 0.0045)); H.add(f.wall(1.7, -1)); H.add(f.wall(-4.5, 1, 'panel'));
   H.add(f.floor(1.0, -4.4, 1.68));
   H.add(box(1.5, 0.34, 0.34, 0, 1.42, -3.75, 'panel', { tw: 0.92, tl: 0.5, dz: 0.05 })).add(box(0.3, 0.34, 0.9, 0, 1.15, -3.2, 'panel'));
-  for (const x of [-0.5, 0, 0.5]) H.add(screen(x, 1.44, -3.555, 0.38, 0.22, 0.2));
+  for (const x of [-0.5, 0, 0.5]) H.add(screen(x, 1.44, -3.555, 0.38, 0.22, 0.2, x === 0.5));
   for (const x of [-0.52, 0.52]) { H.add(seat(x, 1.34, -2.78)); H.add(tube([[x, 1.0, -3.3], [x, 1.3, -3.26], [x, 1.48, -3.16]], [0.014, 0.014, 0.026], { seg: 5 })); }
   H.add(box(1.96, 1.3, 0.05, 0, 1.62, -2.18, 'lining'));
   for (const x of [-0.72, -0.24, 0.24, 0.72]) H.add(seat(x, 1.34, 0.72, 'cream', { w: 0.44 }));

@@ -12,6 +12,7 @@ import { aStar } from 'ngraph.path';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Geo } from './geo.js';
 import { packPair, transfers } from './tiles.js';
+import { unify, createFarSheet } from './far_sheet.js';
 import { makeMaterials, U, K, skyAt, nightAt, litAt } from './materials.js';
 import { prepareRoadsSteps, buildRoadsSteps, ROAD_LIFT, CURB_H, BANK, BANK_W } from './roads.js';
 import { makeDeckFn, buildBridgesSteps, buildRail } from './bridges.js';
@@ -93,6 +94,7 @@ export default function create() {
   const root = new THREE.Group();
   root.name = 'city';
   const tiles = new Map();
+  let sheets = null, sheetOn = true, pairOn = true; const farW = [], farG = []; // האריחים הרחוקים בקריאה אחת (far_sheet.js)
   const pairs = []; // זוגות אריחים (סבב 4): רשת אחת לשני אריחים רחוקים
   const tileList = []; // האריחים עם רשתות (מערך — לולאה בכל פריים בלי איטרטור)
   let nBoxes = 0; // קופסאות ההתנגשות (עצמן — ב-boxGrid)
@@ -766,7 +768,9 @@ export default function create() {
     const outs = new Array(jobs.length);
     const shCells = new Map();
     let tris = 0;
-    const place = async (k, out) => { tris += placePair(jobs[k][0], out, shCells); jobs[k][1] = null; await breathe(); for (const w of out.occ) { occ.addWalls(w); await breathe(); } };
+    // קודם כל התוצאות (והקירות החוסמים, תוך כדי), אחר כך מאגר קודקודים אחד לכל העיר (far_sheet.js), ואז הרשתות
+    const got = async (k, out) => { packed[k] = out; jobs[k][1] = null; for (const w of out.occ) { occ.addWalls(w); await breathe(); } out.occ = null; };
+    const packed = new Array(jobs.length);
     if (packer && packReady) {
       const waits = jobs.map((_, k) => new Promise((r) => { outs[k] = r; }));
       packer.onmessage = (e) => {
@@ -780,9 +784,17 @@ export default function create() {
         for (const t of [...job.A, ...job.B]) for (const L of LAYERS) if (t[L]) tr.push(...transfers({ ...t[L], count: 0 }));
         packer.postMessage({ id: k, job }, tr);
       }
-      for (let k = 0; k < jobs.length; k++) await place(k, await waits[k]);
-    } else for (let k = 0; k < jobs.length; k++) await place(k, packPair(jobs[k][1]));
+      for (let k = 0; k < jobs.length; k++) await got(k, await waits[k]);
+    } else for (let k = 0; k < jobs.length; k++) await got(k, packPair(jobs[k][1]));
     if (packer) { packer.terminate(); packer = null; }
+    const one = {};
+    for (const kind of ['w', 'g']) { const it = unify(packed, kind); let r = it.next(); while (!r.done) { await breathe(); r = it.next(); } one[kind] = r.value; }
+    for (let k = 0; k < jobs.length; k++) { tris += placePair(jobs[k][0], packed[k], shCells); packed[k] = null; await breathe(); }
+    if (one.w && one.g) {
+      sheets = { w: createFarSheet({ attrs: attrsOf(one.w), name: 'city-walls-sheet', material: mats.facade, tag: 'sw' }), g: createFarSheet({ attrs: attrsOf(one.g), name: 'city-ground-sheet', material: mats.ground, tag: 'sg' }) };
+      root.add(sheets.w.mesh, sheets.g.mesh);
+      Object.defineProperty(root.userData, 'farSheet', { value: { set(on, pairs = true) { sheetOn = !!on; pairOn = !!pairs; }, reset() { sheets.w.reset(); sheets.g.reset(); }, stats: () => ({ w: sheets.w.stats(), g: sheets.g.stats() }) }, enumerable: false }); // לבדיקה: tests/city/far_sheet.mjs
+    }
     occ.finish();
     stats.tris = Math.round(tris);
     shadow.cells = [...shCells.values()].map((c) => {
@@ -798,15 +810,22 @@ export default function create() {
     shadow.tris = shadow.cells.reduce((a, c) => a + c.pos.length / 9, 0);
     setShadowMode(shadow.on);
   }
+  // המאפיינים של מאגר (w / g) — פעם אחת לכל מאגר, משותפים לכל הרשתות שלו (אותו חוצץ בכרטיס)
+  const attrMemo = new WeakMap();
+  function attrsOf(a) {
+    if (!a) return null;
+    let r = attrMemo.get(a);
+    if (!r) attrMemo.set(a, (r = {
+      position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
+      color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
+      index: new THREE.BufferAttribute(a.i, 1),
+    }));
+    return r;
+  }
   // הרשתות של זוג ארוז
   function placePair(pr, out, shCells) {
     let tris = 0;
-    const attrs = (a) => (a ? {
-      position: new THREE.BufferAttribute(a.p, 3), normal: new THREE.BufferAttribute(a.nor, 3, true),
-      color: new THREE.BufferAttribute(a.col, 3, a.col instanceof Uint16Array), aFac: new THREE.BufferAttribute(a.f, 2), aPar: new THREE.BufferAttribute(a.q, 4),
-      index: new THREE.BufferAttribute(a.i, 1), // משותף לכל הרשתות של הזוג, כמו שאר המאפיינים
-    } : null);
-    const wAttr = attrs(out.w), gAttr = attrs(out.g);
+    const wAttr = attrsOf(out.w), gAttr = attrsOf(out.g);
     const share = (src, start, count, box) => {
       const g = new THREE.BufferGeometry();
       for (const k in src) if (k === 'index') g.setIndex(src.index); else g.setAttribute(k, src[k]);
@@ -1041,7 +1060,7 @@ export default function create() {
       if (!t.wm && !t.gm) continue;
       const dx = Math.max(0, Math.abs(cam.x - t.cx) - t.hx), dz = Math.max(0, Math.abs(cam.z - t.cz) - t.hz);
       const d = Math.sqrt(dx * dx + dz * dz + fh2);
-      t.cull = d > far;
+      t.cull = d > far; t.dd = d;
       let lod = t.lod < 0 ? 0 : t.lod;
       if (forceLod >= 0) lod = forceLod;
       else {
@@ -1063,9 +1082,22 @@ export default function create() {
     for (let k = 0; k < detOn.length; k++) { const t = detOn[k]; if (t.detail && !t.detail.dummy) show0(t.detail, !(oc && t.detail.visible && occ.hidden(detCells(t)))); }
     if (camObj && props && props.view) props.view(camObj, occOn && shadow.on);
     if (camObj && statics) statics.update(camObj, occOn && shadow.on, oc);
+    // low: כל הרחוקים שבתמונה — רשת אחת לקירות ואחת לקרקע. בשאר הרמות (צל והשתקפות מכל אריח) — זוגות, כמו קודם
+    const sh = sheets && sheetOn && shadow.on && fr ? sheets : null;
+    if (sh) {
+      let nw = 0, ng = 0;
+      for (let ti = 0; ti < tileList.length; ti++) {
+        const t = tileList[ti];
+        t.nw = t.ng = false;
+        if (t.lod < 2 || t.cull) continue;
+        if (t.wm && t.wm.geometry.attributes.position === sh.w.mesh.geometry.attributes.position) { t.nw = true; if (!t.ow && t.wr[t.lod * 2 + 1] && sphIn(fr, t.wm.geometry.boundingSphere)) farW[nw++] = t; }
+        if (t.gm && t.gm.geometry.attributes.position === sh.g.mesh.geometry.attributes.position) { t.ng = true; if (!t.og && t.gr[t.lod * 2 + 1] && sphIn(fr, t.gm.geometry.boundingSphere)) farG[ng++] = t; }
+      }
+      sh.w.update(farW, nw, 'wr'); sh.g.update(farG, ng, 'gr');
+    } else if (sheets) { sheets.w.hide(); sheets.g.hide(); for (let ti = 0; ti < tileList.length; ti++) tileList[ti].nw = tileList[ti].ng = false; }
     for (let k = 0; k < pairs.length; k++) {
       const p = pairs[k];
-      let on = p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
+      let on = !sh && pairOn && p.A.lod >= 2 && p.B.lod >= 2 && !p.A.cull && !p.B.cull;
       if (on && fr) on = inView(fr, p.A, cam) && inView(fr, p.B, cam);
       const onW = on && !(p.A.ow || p.B.ow), onG = on && !(p.A.og || p.B.og); // אחד מהם מוסתר — רק השני, לבד
       const lv = p.A.lod === 3 && p.B.lod === 3 ? 3 : 2;
@@ -1084,7 +1116,7 @@ export default function create() {
       // זוג שפוצל כי אחד מהם מוסתר: השני נשאר ברמה של הזוג (אחרת חלקים דקים רחוקים היו נעלמים וחוזרים כשהשכן מוסתר)
       const dl = t.pair && t.pair.near && t.pair.lv === 2 && t.lod === 3 ? 2 : t.lod;
       if (dl !== t.dl) setTileRange(t, dl);
-      const vw = !t.cull && !(p && p.onW && p.wm), vg = !t.cull && !(p && p.onG && p.gm);
+      const vw = !t.cull && !t.nw && !(p && p.onW && p.wm), vg = !t.cull && !t.ng && !(p && p.onG && p.gm);
       show0(t.wm, !t.ow); show0(t.pm, !t.ow); show0(t.gm, !t.og);
       if (t.wm && t.wm.visible !== vw) t.wm.visible = vw;
       if (t.gm && t.gm.visible !== vg) t.gm.visible = vg;
@@ -1516,7 +1548,7 @@ export default function create() {
       for (const t of dsets[dsize].values()) if (t.detail && !t.detail.dummy) det++;
       let far = 0;
       for (const t of tiles.values()) if (t.lod >= 2) far++;
-      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, occl: occ ? { ...occ.stats(), hidden: tileList.reduce((n, t) => n + (t.ow ? 1 : 0) + (t.og ? 1 : 0), 0) } : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
+      return { buildings: api.buildingCount(), edges: net.E.length, tiles: tiles.size, sheets: sheets && { w: sheets.w.stats(), g: sheets.g.stats() }, occl: occ ? { ...occ.stats(), hidden: tileList.reduce((n, t) => n + (t.ow ? 1 : 0) + (t.og ? 1 : 0), 0) } : null, detailTiles: det, farTiles: far, lodHook: hooked, shadowTris: shadow.on ? shadow.n : -1, tris: stats.tris, layers: stats.layer, detailTris: (() => { let n = 0; for (const t of dsets[dsize].values()) if (t.detail && t.detail.geometry) n += t.detail.geometry.attributes.position.count / 3; return Math.round(n); })(), initMs: stats.initMs, lamps: c.lamps, signals: c.signals, billboards: c.billboards, signs: c.signs, broken: c.broken, landmarks: lm ? [...lm.done].join(',') : '', night: Math.round(U.uNight.value * 100) / 100, rockslide: rockslide ? rockslide.on() : null };
     },
     dispose() {
       if (fb) { fb.dispose(); return; }

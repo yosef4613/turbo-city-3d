@@ -26,13 +26,15 @@ export function buildPier({ env, ctx }) {
   const w = env.geo(888, 1050, 'walls');
   // לוחות לרוחב, בשלושה גוונים, עם חריץ כהה ביניהם
   const gd = env.geo(888, 1050, 'ground'), DK = [K.MARK, 0, 3, 0]; // בשכבת הקרקע, כמו פני המזח — אחרת הבטון מנצח אותם מרחוק
-  const tone = [col('#c39a6b'), col('#b78c5d'), col('#bd9363'), col('#ae8455')], ty = Y + 0.03, z0 = 1048.2, z1 = 1051.8;
+  const tone = [col('#b08c61'), col('#a68156'), col('#ab865b'), col('#9e7a50')], ty = Y + 0.03, z0 = 1048.2, z1 = 1051.8;
   const strip = (a, b, c) => gd.quadAuto([a, ty, z1], [b, ty, z1], [b, ty, z0], [a, ty, z0], c, DK);
   for (let x = PIER.x0 + 0.6, i = 0; x < 921; x += 0.62, i++) { strip(x, x + 0.58, tone[(i * 7 + (i >> 2)) % 4]); strip(x + 0.58, x + 0.62, C.woodD); }
   for (const f of FINGERS) {
     const cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, l = f.z1 - f.z0, out = f.z1 <= PIER.z0 + 0.01 ? f.z0 : f.z1;
-    w.box(cx, FINGER_Y - 0.2, cz, f.x1 - f.x0, l, 0.2, 0, C.woodD, PL, { topCol: C.wood, bottom: true });
+    w.box(cx, FINGER_Y - 0.2, cz, f.x1 - f.x0, l, 0.2, 0, C.woodD, PL, { topCol: C.woodD, bottom: true });
     for (const z of l > 7 ? [out + Math.sign(cz - out) * 0.35, cz] : [out + Math.sign(cz - out) * 0.3]) { w.cyl(cx, -3, z, 0.14, 0.14, 4.75, 5, C.pile, PL); w.cyl(cx, 1.73, z, 0.17, 0.04, 0.18, 5, C.white, PL); }
+    // לוחות עם חריץ ביניהם, כמו במזח עצמו
+    for (let z = f.z0 + 0.02, i = 0; z < f.z1 - 0.05; z += 0.42, i++) { const e = Math.min(f.z1 - 0.02, z + 0.38), y = FINGER_Y + 0.012; gd.quadAuto([f.x0 + 0.02, y, e], [f.x1 - 0.02, y, e], [f.x1 - 0.02, y, z], [f.x0 + 0.02, y, z], tone[(i * 5 + (i >> 1)) % 4], DK); }
     env.addDeck({ ei: -1, ax: cx, az: f.z0, bx: cx, bz: f.z1, ya: FINGER_Y, yb: FINGER_Y, w: (f.x1 - f.x0) / 2 + 0.12, ext: false });
   }
 
@@ -77,7 +79,11 @@ export function buildPier({ env, ctx }) {
   // ---------- הדלפק: ביתן פתוח עם גגון פסים ----------
   {
     const x0 = 914.7, x1 = 920.5, zb = PIER.z1 - 0.12, zf = zb - 1.0;
-    w.box((x0 + x1) / 2, Y, zf + 0.25, x1 - x0, 0.5, 1.02, 0, C.wood, PL, { topCol: C.white });
+    // הדלפק: לוחות עץ זקופים, מסד כהה, משטח לבן בולט ושלט קטן בחזית
+    w.box((x0 + x1) / 2, Y, zf + 0.25, x1 - x0, 0.5, 0.98, 0, C.woodD, PL); w.box((x0 + x1) / 2, Y + 0.98, zf + 0.22, x1 - x0 + 0.16, 0.7, 0.07, 0, C.white, PL, { bottom: true }); w.box((x0 + x1) / 2, Y, zf - 0.02, x1 - x0 + 0.02, 0.06, 0.14, 0, C.navy, PL);
+    for (let i = 0, k = 16, d = (x1 - x0) / k; i < k; i++) w.box(x0 + d * (i + 0.5), Y + 0.14, zf - 0.015, d - 0.035, 0.05, 0.82, 0, [C.wood, tone[1], tone[2], tone[0]][(i * 5 + (i >> 1)) % 4], PL, { noTop: true });
+    plate(cellOf(512, 128, (c, W, H) => { c.fillStyle = '#12405e'; c.fillRect(0, 0, W, H); c.strokeStyle = '#ffe08a'; c.lineWidth = 6; c.strokeRect(8, 8, W - 16, H - 16); rtl(c, 'ברוכים הבאים לים', W / 2, H / 2 + 4, 62, '#ffffff', 800, 'center', W - 50); }, 512), 2.3, 0.56, (x0 + x1) / 2, Y + 0.58, zf - 0.055, N);
+    { const x = x1 - 1.1, z = zf + 0.2; w.box(x, Y + 1.05, z, 0.42, 0.05, 0.3, 0.3, C.dark, PL); w.box(x, Y + 1.05, z, 0.24, 0.2, 0.02, 0.3, C.dark, PL); w.box(x0 + 1.0, Y + 1.05, z, 0.5, 0.32, 0.05, 0.1, C.white, PL); w.cyl(x0 + 1.55, Y + 1.05, z, 0.05, 0.05, 0.13, 8, C.teal, PL); }
     w.box((x0 + x1) / 2, Y, zb, x1 - x0, 0.12, 2.75, 0, C.white, PL);
     for (const x of [x0 + 0.08, x1 - 0.08]) w.box(x, Y, zf - 0.3, 0.12, 0.12, 2.6, 0, C.white, PL);
     const n = 11, dx = (x1 - x0 + 0.5) / n;
@@ -92,6 +98,24 @@ export function buildPier({ env, ctx }) {
     plate(bk, 5.6, 1.4, (x0 + x1) / 2, Y + 1.6, zb + 0.075, S);
     env.addCollider({ minX: x0, maxX: x1, minZ: zf, maxZ: zb + 0.1, h: 2.7, id: 'boats-desk', y0: Y, y1: Y + 2.7 }, null);
     void DESK;
+  }
+
+  // ---------- השביל מהטיילת אל השער (r4-crit-look): עד סבב 8 הלכו על דשא. ריצוף, אבן שפה, אדניות ועמודוני אור ----------
+  {
+    const x0 = 918.3, x1 = 969.5, zc = 1050, h = 2.55, PV = [K.PAVERS, 0, 3, 5], CB = [K.CURB, 0, 3, 3], stone = col('#D6CDBA'), curb = col('#C9C2B2'), D = 3;
+    const yAt = (x) => (x < 919 ? Y + 0.05 : env.H(x, zc) + 0.07);
+    for (let x = x0, xe; x < x1 - 0.01; x = xe) { // הקטע הראשון קצר ותלול: מהסיפון אל גובה היבשה
+      xe = Math.min(x1, x === x0 ? 919.5 : x + D); const g = env.geo((x + xe) / 2, zc, 'ground'), v = env.geo((x + xe) / 2, zc, 'walls'), ya = yAt(x), yb = yAt(xe);
+      g.quadAuto([x, ya, zc + h], [xe, yb, zc + h], [xe, yb, zc - h], [x, ya, zc - h], stone, PV);
+      for (const s of [-1, 1]) v.box((x + xe) / 2, Math.min(ya, yb) - 0.25, zc + s * (h + 0.09), xe - x, 0.18, Math.abs(yb - ya) + 0.31, 0, curb, CB, { topCol: curb });
+    }
+    for (const x of [927.5, 938, 948.5, 959]) for (const s of [-1, 1]) {
+      const y = yAt(x), z = zc + s * (h + 0.75), v = env.geo(x, z, 'walls');
+      v.cyl(x + 5, y - 0.05, z - s * 0.25, 0.09, 0.09, 0.72, 8, C.dark, PL); v.cyl(x + 5, y + 0.67, z - s * 0.25, 0.13, 0.13, 0.16, 8, C.lamp, LAMP);
+      v.box(x, y - 0.1, z, 2.2, 0.8, 0.55, 0, C.white, PL, { topCol: col('#4a3a2a') }); v.box(x, y + 0.02, z, 2.24, 0.84, 0.1, 0, C.navy, PL, { noTop: true });
+      v.box(x, y + 0.42, z, 1.96, 0.56, 0.2, 0, col('#3f7a33'), PL, { noTop: true }); v.box(x, y + 0.62, z, 2.06, 0.66, 0.13, 0, col('#4f9040'), PL, { bottom: true }); v.box(x, y + 0.75, z, 1.8, 0.46, 0.07, 0, col('#62a84c'), PL);
+      for (let i = 0; i < 9; i++) v.box(x - 0.86 + i * 0.215, y + 0.73 + ((i * 7) % 3) * 0.03, z + ((i % 3) - 1) * 0.19, 0.1, 0.1, 0.09, i, [C.red, C.white, C.yellow][i % 3], PL);
+    }
   }
 
   // ---------- תחנת הדלק של הסירות, בקצה המזח ----------

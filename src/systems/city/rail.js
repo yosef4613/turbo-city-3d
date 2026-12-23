@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { col, mixCol } from './geo.js';
 import { K } from './materials.js';
+import { containerBox } from './containers.js';
 import { SignBoard } from './signs.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
@@ -600,7 +601,7 @@ export const FR_CRANE = { h: 15, legIn: -5.5, legOut: 21, span: 9 }; // גובה
 function drawFreight(F, env, board, drawText, sign, colBox, C) {
   const P = railPath(F);
   const H = env.H, hw = F.hw;
-  const par = [K.PLAIN, 0, 3, 0], parM = [K.METAL, 0, 3, 0], gDirt = [K.DIRT, 0, 3, 0], gGrass = [K.GRASS, 0, 3, 0], parC = [K.CONTAINER, 0, 2.6, 0];
+  const par = [K.PLAIN, 0, 3, 0], parM = [K.METAL, 0, 3, 0], gDirt = [K.DIRT, 0, 3, 0], gGrass = [K.GRASS, 0, 3, 0];
   const UP = [0, 1, 0];
   const fq = (L, a, b, c, d, dir, colr, pp) => {
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], wx = d[0] - b[0], wy = d[1] - b[1], wz = d[2] - b[2];
@@ -683,7 +684,7 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
         const tiers = 1 + ((k * 7 + Math.round(al)) % 3 === 0 ? 2 : (k % 2));
         const [x, z] = at(al, row);
         const gy = H(x, z) + 0.05;
-        for (let ti = 0; ti < tiers; ti++) g.box(x, gy + ti * 2.6, z, 12.2, 2.44, 2.59, ang, cols[(k + ti * 3) % cols.length], parC);
+        for (let ti = 0; ti < tiers; ti++) containerBox(g, x, gy + ti * 2.6, z, ang, cols[(k + ti * 3) % cols.length], k * 7 + ti * 3 + 5);
         colBox(x, z, 1.3, gy, gy + tiers * 2.6, 'fr-stack-' + t.id + '-' + k);
         k++;
       }

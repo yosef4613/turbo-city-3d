@@ -152,6 +152,11 @@ export function buildAircenter(L, env0) {
   g.box(rm, G, R.z0 + T / 2, rw, T, rh, 0, N.white, [K.METAL, 0, 3, 0]); gable(g, RY, R.x0, R.x1, G + rh, R.z0, -1, N.white, [K.METAL, 0, 3, 0], 20); gable(g, RY, R.x0, R.x1, G + rh, R.z0 + T, 1, wallB, IN, 20);
   for (const s of [-1, 1]) { const x = s < 0 ? R.x0 + T / 2 : R.x1 - T / 2; g.box(x, G, (R.z0 + R.z1) / 2, T, R.z1 - R.z0, rh, 0, N.white, [K.METAL, 0, 3, 0]); g.box(x - s * 0.2, G, (R.z0 + R.z1) / 2, 0.06, R.z1 - R.z0 - 1, rh, 0, wallIn, IN); g.box(x - s * 0.24, G, (R.z0 + R.z1) / 2, 0.06, R.z1 - R.z0 - 1, 1.2, 0, N.navyL, IN); g.box(x, G, R.z1 - 0.3, 0.8, 0.8, rh + 0.2, 0, N.navy, PL); }
   g.box(rm, G, R.z0 + T + 0.04, rw - 1, 0.06, rh, 0, wallIn, IN); g.box(rm, G, R.z0 + T + 0.08, rw - 1, 0.06, 1.2, 0, N.navyL, IN);
+  // הקיר האחורי (r4-crit-look): היה לוח לבן ריק — עמודי פלדה, פס בצבע המותג, חלונות גבוהים ומספר לכל מקום
+  { const zi = R.z0 + T + 0.11; g.box(rm, G + 4.15, zi, rw - 1, 0.05, 0.42, 0, N.gold, IN, { bottom: true }); g.box(rm, G + 3.55, zi, rw - 1, 0.05, 0.6, 0, N.navyL, IN, { bottom: true });
+    for (let i = 0; i <= 8; i++) { const x = R.x0 + 0.8 + ((rw - 1.6) * i) / 8; g.box(x, G, zi + 0.08, 0.34, 0.26, RY(x) - G - 0.5, 0, col('#8d979d'), IN); }
+    for (const b of A.bays) for (const s of [-3.4, 0, 3.4]) { g.box(b.x + s, G + 5.25, zi + 0.02, 2.9, 0.06, 1.5, 0, col('#5e6b73'), IN); g.box(b.x + s, G + 5.35, zi + 0.05, 2.7, 0.06, 1.3, 0, col('#BFE0EE'), IN); g.box(b.x + s, G + 5.35, zi + 0.09, 0.07, 0.05, 1.3, 0, col('#5e6b73'), IN); }
+    A.bays.forEach((b, i) => sign(cell(128, 128, (q, w, h) => { q.fillStyle = '#12293A'; q.fillRect(0, 0, w, h); q.fillStyle = '#F5B700'; q.font = `900 ${h * 0.8}px ${FONT}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(String(i + 1), w / 2, h * 0.54); }), 1.3, 1.3, b.x + 4.6, G + 2.6, zi + 0.06, 0, [0.5, 0.8])); }
   flatRect(gg(rm, 3425), R.x0 + T, R.z0 + T, R.x1 - T, R.z1, yT + 0.012, col('#8E989E'), CON, 24);
   // קורות, מנורות, מדפי כלים
   for (let z = R.z0 + 5; z < R.z1; z += 7) { for (let i = 0; i < 10; i++) { const a = R.x0 + (rw * i) / 10, b = R.x0 + (rw * (i + 1)) / 10; g.beam(a, RY(a) - 0.25, z, b, RY(b) - 0.25, z, 0.22, col('#8d979d'), IN); } for (const q of A.bays) g.box(q.x, RY(q.x) - 0.62, z + 2.6, 5.4, 0.5, 0.1, 0, N.warm, GLOW, { bottom: true }); }
@@ -173,6 +178,23 @@ export function buildAircenter(L, env0) {
     disc(gg(p.x, p.z), p.x, p.z, p.r + 0.6, yT + 0.012, col('#5a6166'), CON); for (const [r, w, c] of [[p.r - 0.2, 0.35, wh], [p.r + 0.38, 0.3, N.gold]]) polyStripe(m, Array.from({ length: 49 }, (_, i) => [p.x + Math.cos((i / 48) * Math.PI * 2) * r, p.z + Math.sin((i / 48) * Math.PI * 2) * r]), w, yM + 0.02, c);
     for (const s of [-1, 1]) stripe(m, p.x + s * 1.7, p.z - 2.8, p.x + s * 1.7, p.z + 2.8, 0.75, yM + 0.016, wh); stripe(m, p.x - 1.7, p.z, p.x + 1.7, p.z, 0.75, yM + 0.016, wh);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.cyl(p.x + Math.cos(a) * (p.r + 0.95), yT, p.z + Math.sin(a) * (p.r + 0.95), 0.13, 0.1, 0.14, 6, i % 2 ? N.sky : N.warm, LAMP); }
+  }
+  // מועדון הטיסה (r5-fly, pads.js: ‏airport_heli ו-airport_ga): הכלים עמדו על הדשא. רחבת בטון, עיגול H, עמדת חניה, ונתיב אל ציר ההסעה
+  {
+    const x0 = 2544, x1 = 2614, z0 = 3446, z1 = 3480, gd = gg(2579, 3463), m = gm(2579, 3463), wh = C.white, p = { x: 2560, z: 3462, r: 7.6 }, q = { x: 2598, z: 3466 };
+    slab(gd, x0, z0, x1, z1, yT, col('#BDB9B1'), CON, G, C.curb, [1, 1, 1, 1]);
+    slab(gd, q.x - 6, z1, q.x + 6, L.taxi.z - 8, yT - 0.002, C.asphalt, ASP, G, C.curb, [0, 1, 0, 1]);
+    disc(gd, p.x, p.z, p.r + 0.6, yT + 0.012, col('#5a6166'), CON);
+    for (const [r, w, c] of [[p.r - 0.2, 0.35, wh], [p.r + 0.38, 0.3, N.gold]]) polyStripe(m, Array.from({ length: 49 }, (_, i) => [p.x + Math.cos((i / 48) * Math.PI * 2) * r, p.z + Math.sin((i / 48) * Math.PI * 2) * r]), w, yM + 0.012, c);
+    for (const s of [-1, 1]) stripe(m, p.x + s * 1.7, p.z - 2.8, p.x + s * 1.7, p.z + 2.8, 0.75, yM + 0.016, wh); stripe(m, p.x - 1.7, p.z, p.x + 1.7, p.z, 0.75, yM + 0.016, wh);
+    polyStripe(m, [[q.x, q.z - 6], [q.x, L.taxi.z - 8]], 0.22, yM, N.gold); stripe(m, q.x - 3, q.z - 6, q.x + 3, q.z - 6, 0.22, yM, N.gold); for (const s of [-1, 1]) stripe(m, q.x + s * 7.5, z0 + 3, q.x + s * 7.5, z1 - 2, 0.16, yM, wh);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.cyl(p.x + Math.cos(a) * (p.r + 0.95), yT, p.z + Math.sin(a) * (p.r + 0.95), 0.13, 0.1, 0.14, 6, i % 2 ? N.sky : N.warm, LAMP); }
+    g.box(2579, yT, z0 + 0.6, 0.3, 0.3, 1.7, 0, N.navy, PL); g.box(2579, yT + 1.3, z0 + 0.6, 6.4, 0.2, 1.5, 0, N.navy, PL, { bottom: true }); sign(cell(512, 112, (c, w, h) => text(c, w, h, 'מועדון הטיסה', '', '#12293A', '#F5B700')), 6.1, 1.3, 2579, yT + 2.05, z0 + 0.72, 0);
+  }
+  // זרקורי רחבה (r4-crit-look): בלילה הרחבה הייתה שחורה. פנסים על קצה הגג של האולם וההאנגר ועל שני עמודים במועדון — בשכבת כתמי האור הקיימת
+  for (const [x, z, r, h] of [[2292, H.z1 + 1.7, 27, 9.1], [2318, H.z1 + 1.7, 27, 9.6], [2344, H.z1 + 1.7, 27, 9.1], [2377, R.z1 + 1.1, 27, 8.4], [2407, R.z1 + 1.1, 27, 8.4], [2569.5, 3447.2, 27, 9], [2606, 3447.2, 27, 9]]) {
+    if (z > 3446) { post(g, x, yT, z, 9, 0.09); } g.box(x, G + h - 0.1, z, 1.1, 0.45, 0.22, 0, N.warm, LAMP, { bottom: true }); g.box(x, G + h + 0.12, z, 1.2, 0.5, 0.08, 0, C.dark, PL, { bottom: true });
+    if (env.spots) env.spots.push([x, z + 0.3, r, 0xe8f0ff, 0.75, 0, h - 0.15]);
   }
   // קו ההסעה מההאנגר אל הציר, וממנו ימינה ושמאלה
   const yellow = N.gold, zL = 3490; polyStripe(gm(2392, zL), [[2294, zL], [2414.5, zL]], 0.22, yM, yellow); for (const q of A.bays) stripe(gm(q.x, 3480), q.x, 3470, q.x, zL, 0.16, yM, yellow);

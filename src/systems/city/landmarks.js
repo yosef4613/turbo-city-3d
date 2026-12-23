@@ -12,6 +12,7 @@ import { drain } from '../../shared/slice.js';
 import { SignBoard } from './signs.js';
 import { PullSet, partOf } from './pull.js';
 import { K } from './materials.js';
+import { containerBox, CONT, CARGO, cargoArt } from './containers.js';
 import { normRing, wall, flatPoly, offsetRing, parapet } from './buildings.js';
 import { isWater as terrainWater } from '../../shared/terrain.js';
 import { FONT } from './brands.js';
@@ -198,7 +199,7 @@ export function* buildLandmarksSteps(world, env) {
         upQ(g, p(a, d0, y0 + 0.02), p(b, d0, y0 + 0.02), p(b, d1, y0 + 0.02), p(a, d1, y0 + 0.02), col(f), IN, 1);
         upQ(g, p(a, d0, y0 + h), p(b, d0, y0 + h), p(b, d1, y0 + h), p(a, d1, y0 + h), col(c), IN, -1);
       }
-      upQ(g, p(a + 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -2, y0 + h - 0.04), p(a + 0.6, -2, y0 + h - 0.04), [1.25, 1.25, 1.2], IN, -1);
+      upQ(g, p(a + 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -1.6, y0 + h - 0.04), p(b - 0.6, -2, y0 + h - 0.04), p(a + 0.6, -2, y0 + h - 0.04), [1, 1, 0.97], IN, -1);
     }
     // מעטפת הגומחה: שלושה קירות שלמים, מתחת לקרקע ועד הגג, צמודים מאחורי הקירות הצבועים. לא רואים אותם — הם מסתירים את העיר
     // שמאחור במקום החזית שנפתחה (occlusion.js סופר רק מרובע רחב ורצוף; בלעדיהם שלושה אריחי עיר חזרו להיות מצוירים)
@@ -441,6 +442,22 @@ export function* buildLandmarksSteps(world, env) {
       info.g.tri([a[0], yR, a[1]], [bq[0], yR, bq[1]], [c[0], yR, c[1]], [0, -1, 0], col('#AEB4BA'), [0, 0], [0, 0], [0, 0], [K.PLAIN, 0, 3, 0]);
     }
     for (let i = 0; i < over.length; i++) wall(info.g, over[i], over[(i + 1) % over.length], yR, yR + 1.2, 0, 1.2, 1, roofC, [K.PLAIN, 0, 3, 0]);
+    // הגג מלמעלה (r4-crit-look): היה משטח לבן ריק של 300 מ'. פנסי אור לרוחב, תעלות ויחידות מיזוג, ושם השדה בענק — לטסים מעל
+    {
+      let ax = 0; for (let i = 0; i < ring.length; i++) if (edgeLen(ring[i], ring[(i + 1) % ring.length]) > edgeLen(ring[ax], ring[(ax + 1) % ring.length])) ax = i;
+      const p0 = ring[ax], p1 = ring[(ax + 1) % ring.length], p2 = ring[(ax + 2) % ring.length], LL = edgeLen(p0, p1), WW = edgeLen(p1, p2);
+      const ux = (p1[0] - p0[0]) / LL, uz = (p1[1] - p0[1]) / LL, vx = (p2[0] - p1[0]) / WW, vz = (p2[1] - p1[1]) / WW, ang = Math.atan2(uz, ux), yT = yR + 1.2, PL = [K.PLAIN, 0, 3, 0];
+      const at = (s, t) => [p0[0] + ux * s + vx * t, p0[1] + uz * s + vz * t], glassC = col('#6f9db8'), frame = col('#C3CACF'), duct = col('#AEB6BB'), unit = col('#8f989e');
+      const n = Math.floor(LL / 22), step = LL / n, wS = WW * 0.62;
+      for (let i = 0; i < n; i++) {
+        const s = step * (i + 0.5), mid = Math.abs(i + 0.5 - n / 2) < 2.6;
+        if (!mid) { const [x, z] = at(s, WW / 2); info.g.box(x, yT, z, 4.6, wS, 0.55, ang, frame, PL); for (let q = -2; q <= 2; q++) info.g.box(x + vx * q * wS / 5.2, yT + 1.05, z + vz * q * wS / 5.2, 3.7, 0.25, 0.08, ang, frame, PL); info.g.box(x, yT + 0.55, z, 3.6, wS - 1, 0.5, ang, glassC, [K.CURTAIN, 7820, 3, 1], { topCol: col('#4f86a6'), topPar: PL }); }
+        for (const t of [0.07, 0.93]) { const [x, z] = at(s + step / 2, WW * t); if (i + 1 < n) { info.g.box(x, yT, z, 5.2, 2.6, 1.7, ang, unit, [K.METAL, 0, 3, 0]); info.g.cyl(x, yT + 1.7, z, 0.95, 0.95, 0.25, 10, col('#3a4046'), PL); } }
+      }
+      for (const t of [0.12, 0.88]) { const [x, z] = at(LL / 2, WW * t); info.g.box(x, yT + 0.15, z, LL - 14, 0.8, 0.5, ang, duct, PL); }
+      const cell = board.cell(1024, 160, (c, W, H) => { c.fillStyle = '#E4E6E8'; c.fillRect(0, 0, W, H); c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#12405e'; c.font = `900 ${H * 0.86}px ${FONT}`; c.fillText('טורבו סיטי', W / 2, H * 0.55); }, 1024);
+      const lw = step * 5 - 6, geo = new THREE.PlaneGeometry(lw, lw * 160 / 1024).rotateX(-Math.PI / 2), [x, z] = at(LL / 2, WW / 2); board.add(cell, geo, x, yT + 0.06, z, 0, [0.02, 0.3]);
+    }
     // עמודים לאורך החזית
     const i0 = info.streetWall, a = ring[i0], c = ring[(i0 + 1) % ring.length];
     const L = edgeLen(a, c), ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
@@ -494,7 +511,7 @@ export function* buildLandmarksSteps(world, env) {
         const hgt = Math.max(1, tiers - (r() < 0.3 ? 1 : 0) - (r() < 0.12 ? 1 : 0));
         for (let k = 0; k < hgt; k++) {
           const px = A[0] + ux * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vx * (1.3 + j * 2.6), pz = A[1] + uz * (6.25 + i * 12.5) * (Lx / (nL * 12.5)) + vz * (1.3 + j * 2.6);
-          list.push({ x: px, z: pz, y: env.H(px, pz) + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)] });
+          list.push({ x: px, z: pz, y: env.H(px, pz) + 0.05 + k * 2.6, ang: Math.atan2(uz, ux), c: C[Math.floor(r() * C.length)], side: nW > 1 && j > 0 && j < nW - 1 ? 0 : j === 0 ? -1 : 1 });
         }
       }
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -503,10 +520,15 @@ export function* buildLandmarksSteps(world, env) {
     }
     { const S = LIVE_YARD.box; env.addCollider({ ...S, h: 2.6, id: 'port-stack', y0: 2.6, y1: 5.2 }, null); }
     // המכולות — בגאומטריית האריחים (סטטיות): בלי קריאת ציור משלהן (קודם InstancedMesh: קריאה + קריאה בצל, מכל העיר)
-    for (const o of list) {
-      const c = col(o.c);
-      env.geo(o.x, o.z, 'walls').box(o.x, o.y, o.z, 12.2, 2.44, 2.59, o.ang, c, [K.CONTAINER, 0, 3, 0], { bays: 0.3, topCol: mixCol(c, [0, 0, 0], 0.08) });
-    }
+    // על כל דופן חיצונית חמישית לערך — לוח של חברת מטען (בגיליון השלטים: בלי קריאה נוספת)
+    const art = CARGO.map(([n, hex]) => board.cell(512, 96, (c, W, H) => cargoArt(c, W, H, n, hex, FONT), 512));
+    list.forEach((o, i) => {
+      const n = (Math.imul(i + 11, 2654435761) >>> 0) % 1000;
+      containerBox(env.geo(o.x, o.z, 'walls'), o.x, o.y, o.z, o.ang, col(o.c), n);
+      if (!o.side || n % 5) return;
+      const s = o.side, nx = -Math.sin(o.ang) * s, nz = Math.cos(o.ang) * s, d = CONT.W / 2 + 0.03;
+      board.add(art[(n / 5 | 0) % art.length], new THREE.PlaneGeometry(6.4, 1.2), o.x + nx * d, o.y + 1.36, o.z + nz * d, Math.atan2(nx, nz), [0.02, 0.12]);
+    });
     // עגורני חוף (STS) על הרציפים הקרובים לנמל
     const pc = pois.get('port_containers') || pois.get('port_gate');
     if (!pc) return;

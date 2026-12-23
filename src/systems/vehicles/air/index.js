@@ -260,6 +260,7 @@ export function createAir(host) {
     g.visible = d < 1400 || v.driver === 'player';
     if (!g.visible) return;
     v.vis.lookKey = lookKey(v); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
+    const M = v.vis.model; if (M.wantInside) { const q = v.driver === 'player' && d < 4.8; if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
     v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160 });
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }
