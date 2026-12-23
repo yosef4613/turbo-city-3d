@@ -158,8 +158,8 @@ export function createGrowthWorld(ctx) {
       },
       // זכוכית שקופה (שני הצדדים) — כל הזכוכיות של אתר ברשת אחת
       pane(a, b, y0, y1) { const A = [a[0], y0, a[1]], B = [b[0], y0, b[1]], C2 = [b[0], y1, b[1]], D = [a[0], y1, a[1]]; k.S.glass.push([A, B, C2, D], [B, A, D, C2]); },
-      // מטיל הצל של חפץ גדול (קופסה פשוטה במקום כל המשולשים שלו)
-      shadowBox(fr, u, v, w, d, h, y) { const S = k.S, [x, z] = fr.p(u, v); (S.shadow || (S.shadow = new Geo(1024))).box(x, y + 0.25, z, w, d, h - 0.25, fr.h, [0, 0, 0], P0); },
+      // מטיל הצל של חפץ גדול (קופסה פשוטה במקום כל המשולשים שלו); מתחיל מתחת לקרקע, שהצל לא יתנתק מהגלגלים
+      shadowBox(fr, u, v, w, d, h, y) { const S = k.S, [x, z] = fr.p(u, v); (S.shadow || (S.shadow = new Geo(1024))).box(x, y - 0.6, z, w, d, h + 0.6, fr.h, [0, 0, 0], P0); },
       // גובה הקרקע במסגרת
       hy: (fr, u, v) => { const [x, z] = fr.p(u, v); return H(x, z); },
       // הגובה הגבוה/הנמוך במלבן
@@ -170,7 +170,7 @@ export function createGrowthWorld(ctx) {
       // כלי צי חונה: כל הכלים של אותו אתר מתמזגים לרשת אחת
       lots: {}, decals: {}, departs: [],
       park(site, fr, u, v, heading, kind, y, big = false) {
-        const type = fleetModel(ctx, kind), [x, z] = fr.p(u, v), yy = y != null ? y : H(x, z);
+        const type = fleetModel(ctx, kind), [x, z] = fr.p(u, v), yy = y != null ? y : H(x, z) + 0.07; // פני הרחבה (pad), שלא יכסו את צל המגע
         const g = k.lots[site] || (k.lots[site] = new Geo(16384));
         const r0 = addCar(g, type, paintOf(type), { x, y: yy, z, yaw: -heading, lod: big ? 1 : 2, map: carKind, decals: k.decals[site] || (k.decals[site] = { P: [], N: [], UV: [] }) });
         skyGlass(g, r0.start);
@@ -180,7 +180,7 @@ export function createGrowthWorld(ctx) {
           if (k.logo == null) k.logo = board.cell(384, 128, signDraw('טורבו', { size: 92, frame: '#F5B700' }), 512);
           put(board.add(k.logo, new THREE.PlaneGeometry(L[3], L[4]), x + px * c + L[2] * sn, yy + L[1], z - px * sn + L[2] * c, -heading + (side * Math.PI) / 2, [0.2, 0.6]));
         }
-        { const I = carInfo(type), c = Math.cos(-heading), s = Math.sin(-heading), q = (a, b) => [x + a * c + b * s, yy + 0.035, z - a * s + b * c], a = I.w / 2 + 0.12, b = I.len / 2 + 0.05; g.quad(q(-a, -b), q(-a, b), q(a, b), q(a, -b), [0, 1, 0], [0.012, 0.012, 0.013], [0, 0], [0, 0], [0, 0], [0, 0], P0); }
+        { const I = carInfo(type), c = Math.cos(-heading), s = Math.sin(-heading), q = (a, b) => [x + a * c + b * s, yy + 0.045, z - a * s + b * c], a = I.w / 2 + 0.12, b = I.len / 2 + 0.05; g.quad(q(-a, -b), q(-a, b), q(a, b), q(a, -b), [0, 1, 0], [0.012, 0.012, 0.013], [0, 0], [0, 0], [0, 0], [0, 0], P0); }
         const info = carInfo(type), h = heading - fr.h, al = Math.abs(Math.cos(h)), hw = (al > 0.5 ? info.w : info.len) / 2, hl = (al > 0.5 ? info.len : info.w) / 2;
         k.solid(fr, 'fleet-' + site + '-' + statics.length, u - hw, v - hl, u + hw, v + hl, info.h, yy);
         k.shadowBox(fr, u, v, hw * 2, hl * 2, info.h * 0.96, yy);
