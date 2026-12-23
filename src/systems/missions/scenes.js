@@ -355,8 +355,24 @@ export function createScenes(host) {
       return;
     }
     }
-    // אין מקום — הדמות לא עולה לבמה (קול בלבד)
-    for (const a of list) { a.gone = true; a.arrived = true; }
+    // יוסף עומד במקום צפוף: מי שכבר כאן — מתקרב לאורך הקו אל יוסף כמה שאפשר, ואם אי אפשר — מדבר מאיפה שהוא עומד
+    for (const a of list) {
+      const d = a.exists ? Math.hypot(a.x - S.ym.x, a.z - S.ym.z) : 99;
+      if (d < 16) {
+        for (let k = 1.4; k < d - 0.6 && !a.placed; k += 0.5) {
+          const x = S.ym.x + ((a.x - S.ym.x) * k) / d, z = S.ym.z + ((a.z - S.ym.z) * k) / d;
+          if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.1) && route(a.x, a.z, x, z, a.id)) setMark(a, x, z);
+        }
+        if (!a.placed) { setMark(a, a.x, a.z); a.arrived = true; }
+        continue;
+      }
+      // חדשה: גם קצת יותר רחוק
+      for (const R2 of [2.3, 3, 4]) for (let k = 0; k < 16 && !a.placed; k++) {
+        const h = d0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4, x = S.ym.x + Math.sin(h) * R2, z = S.ym.z - Math.cos(h) * R2;
+        if (S.st.free(x, z, 0) && !carAt(x, z, -1e9, 0.3) && !S.cast.some((o) => o !== a && o.placed && Math.hypot(o.mx - x, o.mz - z) < 0.9)) setMark(a, x, z);
+      }
+      if (!a.placed) { a.gone = true; a.arrived = true; } // אין מקום בכלל — קול בלבד
+    }
   }
   const near = (c, x, z, m) => { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * c.c + dz * c.s) < c.hw + m && Math.abs(-dx * c.s + dz * c.c) < c.hl + m; };
 
@@ -595,6 +611,11 @@ export function createScenes(host) {
           const f = k / 7.5, v = carAt(c.x + dx * f, c.z + dz * f, c.y + (u.y - c.y) * f, 0);
           // הרכב של יוסף: מותר לראות דרכו את יוסף; מי שעומד ליד — לא מאחורי הגג
           if (v && (v.vid !== S.inCar || (id !== 'yosef' && c.y + (u.y - c.y) * f < v.top - 0.3))) { s -= id === main ? 12 : 5; break; }
+        }
+        // רכב שמסתיר את הגוף (שוט רחב מעל גג של מכונית) — עדיף זווית אחרת
+        if ((kind === 'wide' || kind === 'two') && !u.car) for (let k = 1; k < 7; k++) {
+          const f = k / 7.5;
+          if (carAt(c.x + dx * f, c.z + dz * f, c.y + (u.gy + 0.75 - c.y) * f, 0)) { s -= kind === 'wide' ? 3 : 1.5; break; }
         }
         // פנים, לא גב
         const fd = headDiff(u.h, headingOf(-dx, -dz));
