@@ -44,7 +44,7 @@ export function benchOff(E) { if (BENCH) { BENCH.p.dispose(); BENCH.j.dispose();
 
 const lapse = {
   enter(M, s, st, E) {
-    st.t = -0.35; st.n = -1;
+    st.t = -1.5; st.n = -1; // שחור קצר: הקול כבר מתחיל, והעולם סביב המגדלור נטען
     const P = player(E); P.setControlEnabled(false); cine(true);
     E.api('ui').fade(true, 280);
     st.vid = E.pos().vid || M.lastCar;
@@ -54,9 +54,10 @@ const lapse = {
   tick(M, s, st, E, dt) {
     st.t += dt;
     const P = player(E), core = E.api('core'), sec = s.sec || 6;
-    if (st.t < 0) return null;
-    const u = Math.min(1, st.t / sec), n = Math.floor(u * 10);
-    if (n !== st.n) { st.n = n; core.setTime(s.from + (s.to - s.from) * (n / 10)); if (n === 0) E.api('ui').fade(false, 500); }
+    if (st.t < -1.1) return null;
+    const u = Math.max(0, Math.min(1, st.t / sec)), n = Math.floor(u * 10);
+    if (n !== st.n) { st.n = n; core.setTime(s.from + (s.to - s.from) * (n / 10)); }
+    if (st.t >= 0 && !st.lit) { st.lit = true; E.api('ui').fade(false, 600); }
     const c = st.c, y = 0, e = u * u * (3 - 2 * u), C = s.cam;
     P.cameraCut({ x: c.x + C.from[0] + (C.to[0] - C.from[0]) * e, y: y + C.from[1] + (C.to[1] - C.from[1]) * e, z: c.z + C.from[2] + (C.to[2] - C.from[2]) * e, lx: c.x, ly: y + (C.ly || 20), lz: c.z, fov: C.fov || 40, duration: 9, then: 'hold' });
     if (u >= 1 && !st.out && (!s.lines || !E.speaking() || st.t > sec + 9)) {

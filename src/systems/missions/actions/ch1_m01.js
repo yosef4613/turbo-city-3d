@@ -87,7 +87,7 @@ const radio_start = {
       if (I && I.down('up') && st.t - (st.last || 0) > 1.4) { st.last = st.t; E.play('gearShift'); st.tries = (st.tries || 0) + 1; }
       if (!st.said && st.t > 0.8) { st.said = true; E.say(M, { kind: 'scene', lines: s.lines }); }
       const on = A.station && A.station();
-      if (on && on !== 'off') { st.phase = 'roar'; st.t = 0; if (on !== 'kol_turbo') { try { A.setStation('kol_turbo'); } catch { /* */ } } E.play('tuning'); E.play('motor'); M.dirty = true; }
+      if (on && on !== 'off') { st.phase = 'roar'; st.t = 0; if (on !== 'kol_turbo') { try { A.setStation('kol_turbo'); } catch { /* */ } } E.play('tuning'); E.play('gearShift'); M.dirty = true; }
       return null;
     }
     V.setControls(p.vid, { throttle: 0.15, brake: 1, handbrake: 1 });
@@ -142,10 +142,13 @@ export const HOOKS = {
     enter(M, s, st, E) { const vid = steam(M, E, true); const h = hoodFor(E, vid); if (h) { h.want = 1; h.k = Math.max(h.k, 0.98); } st.lt = 0; },
     // "האי ההוא, עם המגדל" — רואים אותו מהמים. (כשבמאי הסצנות של 68 נכנס, act.shot שבשורה עושה את זה, והקטע הזה מיותר)
     tick(M, s, st, E, dt) {
-      const c = E.speaking(), sh = s.lines[0].act && s.lines[0].act.shot;
-      if (!c || c.id !== s.lines[0].id || !sh || st.lh) return null;
-      st.lt += dt;
-      if (st.lt > 2.4) { st.lh = true; player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' }); }
+      const sh = s.lines[0].act && s.lines[0].act.shot;
+      if (!sh || st.lh || (st.lt += dt) < 1.9) return null; // שורה ראשונה: אחרי ש"תסתכל שמאלה" נאמר
+      const v = (E.api('npc').snapshot ? E.api('npc').snapshot() : {}).convo;
+      if (!v) { st.lt = 1.5; return null; }
+      if (v.index > 0) { st.lh = true; return null; }
+      st.lh = true;
+      player(E).cameraCut({ x: sh.at.x, y: sh.at.y, z: sh.at.z, lx: sh.look.x, ly: sh.look.y, lz: sh.look.z, fov: sh.fov, duration: 20, then: 'hold' });
       return null;
     },
   },

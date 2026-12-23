@@ -7,7 +7,7 @@
 // הקואורדינטות כאן מקומיות לרכב: x ימינה, y מעל הקרקע, z אחורה (החרטום ב-‎z = -L/2) — כמו object3d של הרכב.
 import * as THREE from 'three';
 import { addFx, removeFx, box, cyl, mat, beam, textSign, sceneGroup, groundY } from '../jobs/fx.js';
-import { npcOf, player, specOf, clamp, smooth, D, fwdX, fwdZ, headingOf } from './ch1_kit.js';
+import { npcOf, player, specOf, clamp, smooth, D, fwdX, fwdZ, headingOf, shellOf, hoodLine } from './ch1_kit.js';
 import { garageFront, setWipe } from './ch1_m02.js';
 import { install, KEY } from './real.js';
 
@@ -228,28 +228,6 @@ function parkPose(E, vid, s) {
 function shutterOpen(E) { const G = garageFront(E); if (G) { G.want = 1; G.lock.visible = false; if (G.wipe < 1) setWipe(1); } return G; }
 const W2 = (o, x, z) => ({ x: o.x + Math.cos(o.h) * x - fwdX(o.h) * z, z: o.z + Math.sin(o.h) * x - fwdZ(o.h) * z }); // מקומי → עולם
 
-// המרכב המצויר של הרכב: הצבע, וקו המכסה האמיתי שלו — מהחרטום עד השמשה (קרניים מלמעלה על הרשת, פעם אחת)
-function shellOf(obj) {
-  let r = null;
-  if (obj) obj.traverse((o) => { const m = o.material; if (!r && o.isMesh && m && m.color && m.userData && m.userData.U && m.userData.U.uDentP) r = o; });
-  return r;
-}
-function hoodLine(shell, front) {
-  const def = { y0: 0.78, z0: front + 0.18, y1: 0.95, len: 1.15 };
-  if (!shell) return def;
-  const probe = new THREE.Mesh(shell.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
-  const top = (z) => { let y = null; for (const x of [0, 0.35]) { ray.ray.origin.set(x, 4, z); const h = ray.intersectObject(probe, false)[0]; if (h && (y == null || h.point.y > y)) y = h.point.y; } return y; };
-  const P = [];
-  for (let i = 0; i < 20; i++) { const z = front + 0.12 + i * 0.09, y = top(z); if (y == null) continue; const q = P[P.length - 1]; if (P.length > 6 && q && y - q.y > 0.045) break; P.push({ z, y }); }
-  probe.material.dispose();
-  if (P.length < 7) return def;
-  const a = P[1], b = P[P.length - 1], len = clamp(b.z - a.z, 0.7, 1.55);
-  let lift = 0; // המכסה קמור: מרימים את הקו כך שהמרכב לא יבצבץ
-  const at = (z) => a.y + ((b.y - a.y) * (z - a.z)) / (b.z - a.z);
-  for (const q of P) if (q.z >= a.z && q.z <= a.z + len) lift = Math.max(lift, q.y - at(q.z));
-  return { y0: a.y + lift, z0: a.z, y1: at(a.z + len) + lift, len };
-}
 // המכסה הפתוח ותא המנוע, לפי הקו של הרכב
 function hoodMesh(L, W, color) {
   const g = new THREE.Group(), src = new THREE.Group(), dk = C.dark(), st = C.steel(), w = W * 0.78, l = Math.hypot(L.len, L.y1 - L.y0);
@@ -570,7 +548,7 @@ const RUN = {
     if (at(0.55)) {
       snd(E, 'pop', 0.5); st.motor = quiet(() => E.api('audio').play('motor', { loop: true, volume: 0.9 }));
       V.setLights(st.vid, true); if (V.setSteam) V.setSteam(st.vid, true);
-      install.effect(M, { effect: 'upgrade' }, { vid: st.vid }, E);
+      install.effect(M, { effect: 'upgrade' }, { vid: st.vid }, E); M.built = st.vid;
       if (s.done) E.notify(s.done, { kind: 'ok' });
       E.emit('mission:action', { id: M.id, step: s.id, action: 'install', prop: null });
       player(E).setAction(null, { prop: null });
@@ -719,4 +697,13 @@ export const HANDLERS = { garage_build };
 const early = { tick(M, s, st, E, dt) { if ((st.gt = (st.gt ?? 1) + dt) > 1) { st.gt = 0; const q = E.api('world').poi('garage_turbo'); if (q && D(E.pos(), q) < 230) shutterOpen(E); } return null; } };
 // שמירה שנעשתה באמצע ההרכבה זוכרת ש"יוני במוסך" — בכל שלב אחר הוא חוזר להיות החבר לדרך
 const heal = { enter(M, s, st, E) { if (s.type === 'garage_build') return; const N = npcOf(E), c = N && N.companion && quiet(() => N.companion()); if (c && c.want === false) quiet(() => N.companion({ with: true })); } };
-export const HOOKS = { 'm08.s1': early, 'm08.s2': early, '*': heal };
+// ההקפה: economy קובע שדרוגים לפי מה שנקנה בכל כניסה לרכב, והמתנה של m08 נרשמת שם רק בסוף המשימה — עד אז מחזירים את מה שהרכבנו
+const lap = {
+  tick(M, s, st, E, dt) {
+    const vid = E.pos().vid;
+    if (vid !== st.uv) { st.uv = vid; st.ut = 0.1; }
+    if (vid && st.ut > 0 && (st.ut -= dt) <= 0 && (!M.built || M.built === vid)) install.effect(M, { effect: 'upgrade' }, { vid }, E);
+    return null;
+  },
+};
+export const HOOKS = { 'm08.s1': early, 'm08.s2': early, 'm08.s3': early, 'm08.s5': lap, '*': heal };
