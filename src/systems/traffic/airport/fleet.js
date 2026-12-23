@@ -27,6 +27,7 @@ import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
 import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast } from './logo_decode.js';
+import { paintTurboRow } from './turbo_livery.js';
 
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
@@ -133,11 +134,12 @@ export function createFleet({ ctx, root, layout, pre = null }) {
   const patcher = createPatcher(tex, getR);
   const rowState = TABLE.map(() => ({ painted: false, logos: false }));
   let loadStarted = false, loadDone = false, loadP = null;
-  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (!st.painted || st.logos !== logosLoaded(TABLE[r].id)) n++; } return n; };
+  const dirtyRows = () => { let n = 0; for (let r = 0; r < ROWS; r++) { const st = rowState[r]; if (st.brand) continue; if (!st.painted || st.logos !== logosLoaded(TABLE[r].id)) n++; } return n; };
   function paintDirty(max) {
     let n = 0;
     for (let r = 0; r < ROWS && n < max; r++) {
       const st = rowState[r], has = logosLoaded(TABLE[r].id);
+      if (st.brand) continue; // השורה בעטיפה של טורבו (brand)
       if (st.painted && st.logos === has) continue;
       // הלוגו הגיע לשורה שכבר צוירה בלי הסמלים — רק הסמלים והזנבות (בלי לחשב שוב את שדה הצבע)
       const marksOnly = st.painted && !st.logos && has;
@@ -151,6 +153,42 @@ export function createFleet({ ctx, root, layout, pre = null }) {
     // המיפמפים: פעם אחת, כשאין עוד שורות לצייר ואין לוגואים בדרך (ולא אחרי כל שורה)
     if (patcher.stale() && !patcher.pending() && (!loadStarted || loadDone) && !dirtyRows()) patcher.mips();
     return n;
+  }
+  // r5-econ: חברת התעופה של טורבו (הנכס co_air) — שורה אחת באטלס מצוירת מחדש בעטיפה של טורבו (בלי טקסטורה, חומר או קריאת
+  // ציור נוספים), ובמכירה — חוזרת כמו שהייתה. ההעלאה לכרטיס: ברצועות, כמו שורה שהלוגו שלה הגיע
+  function brand(id, on) {
+    const r = TABLE.findIndex((e) => e.id === id);
+    if (r < 0 || !!rowState[r].brand === !!on) return false;
+    const st = rowState[r], y = r * RH;
+    if (on) {
+      st.keep = { px: g2.getImageData(0, y, ROW.W, RH), logos: st.logos };
+      paintTurboRow(g2, 0, y, ROW.W, RH, ROW.FUS, ROW.TAIL);
+      st.brand = true;
+    } else {
+      g2.putImageData(st.keep.px, 0, y);
+      st.logos = st.keep.logos; st.keep = null; st.brand = false;
+    }
+    if (started && !test) patcher.queue(0, y, ROW.W, RH); else patcher.patch(0, y, ROW.W, RH);
+    return true;
+  }
+  // רואים עכשיו מטוס בעטיפה הזאת? (cam — המצלמה): מחליפים רק כשלא. הטרמינל מסתיר למי שעומד ברחוב לפניו (מבפנים — רואים מהחלונות)
+  function hidden(c, p) {
+    const T = layout && layout.terminal;
+    if (!T || c.z > T.zFace - 72) return false;
+    const t = (T.zFace - c.z) / (p.z - c.z || 1), x = c.x + (p.x - c.x) * t, y = c.y + (p.y + 13 - c.y) * t;
+    return t > 0 && t < 1 && x > T.x0 + 5 && x < T.x1 - 5 && y < layout.ground + T.h;
+  }
+  const bFr = new THREE.Frustum(), bM = new THREE.Matrix4(), bS = new THREE.Sphere();
+  function seen(id, cam) {
+    const r = TABLE.findIndex((e) => e.id === id);
+    if (!cam || r < 0) return false;
+    cam.updateMatrixWorld(); bM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); bFr.setFromProjectionMatrix(bM, cam.coordinateSystem, cam.reversedDepth);
+    for (const it of items.values()) {
+      if (it.row !== r || !it.pose.visible) continue;
+      bS.center.set(it.pose.x, it.pose.y + 5, it.pose.z); bS.radius = 40;
+      if (bS.center.distanceToSquared(cam.position) < D_LOD * D_LOD && bFr.intersectsSphere(bS) && !hidden(cam.position, it.pose)) return true;
+    }
+    return false;
   }
   function startLoad(all = false) {
     if (loadStarted) return loadP;
@@ -618,6 +656,7 @@ void main() {
     liveries: () => TABLE.map((e) => e.id),
     preload,
     near,
+    brand, seen,
     stats: () => ({ calls, tris: Math.round(tris) }),
     dispose() {
       gone = true;

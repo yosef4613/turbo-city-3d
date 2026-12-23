@@ -21,7 +21,7 @@ const STEP_S = 1 / 60; // צעד הסימולציה (לאינטרפולציה ב
 
 const r1 = (x) => Math.round(x * 10) / 10;
 export function* createTransitSteps(E) { // מחולל: yield בין השלבים הכבדים של ההקמה (shared/slice.js)
-  const { ctx, cfg, net, world, root, drv, field } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
+  const { ctx, cfg, net, world, root, drv, field, co } = E; // field — שדה התעופה החי יחליף את המטוסים של השדה
   const W = () => ctx.api('world');
   const group = new THREE.Group();
   group.name = 'transit';
@@ -78,7 +78,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const line = { id: lp.id, name: lp.name, idx: li, groups, segs, path, stops, L: path.L, route: { groups } };
       lines.push(line);
       const n = (cfg.bus.perLine && cfg.bus.perLine[li]) || 2;
-      for (let k = 0; k < n; k++) vbus.push({ line, s: (line.L * (k + 0.37 * li)) / n % line.L, dwell: 0, agent: null, next: 0, cool: 0 });
+      for (let k = 0; k < n; k++) vbus.push({ line, s: (line.L * (k + 0.37 * li)) / n % line.L, dwell: 0, agent: null, next: 0, cool: 0, now: false });
     });
     for (const b of vbus) b.next = nextStopIdx(b.line, b.s);
   }
@@ -93,7 +93,26 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   function busArrive(b, st, x, z) {
     ctx.emit('transit:arrived', { kind: 'bus', line: b.line.id, stop: st.id, name: st.name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, vid: b.agent ? b.agent.vid : null });
   }
+  // חברת האוטובוסים של טורבו (co_bus): כל שבעת האוטובוסים נוסעים ב-turbo_citybus. אוטובוס שכבר ברחוב חוזר להיות
+  // וירטואלי כשלא רואים אותו (אחד בכל פעם), ומופיע שוב בדגם הנכון; מי שעדיין וירטואלי — פשוט יופיע ככה
+  const busType = () => (co && co.has.co_bus ? 'turbo_citybus' : cfg.bus.type || 'bus');
+  let busSwapT = 0;
+  function swapBuses(dt, focus) {
+    const all = !!(co && co.fresh());
+    if (!all && (busSwapT += dt) < 1) return;
+    busSwapT = 0;
+    const want = busType();
+    for (let i = 0; i < vbus.length; i++) {
+      const b = vbus[i], a = b.agent;
+      if (!a || a.dead || a.type === want) continue;
+      const dx = a.x - focus.x, dz = a.z - focus.z;
+      if (!all && (E.visible(a.x, a.z) || dx * dx + dz * dz < 14400)) continue;
+      E.dropAgent(a, true); b.agent = null; b.cool = 0; b.now = all;
+      if (!all) return;
+    }
+  }
   function updateBuses(dt, focus) {
+    swapBuses(dt, focus);
     for (let bi = 0; bi < vbus.length; bi++) {
       const b = vbus[bi];
       if (b.cool > 0) b.cool -= dt;
@@ -130,7 +149,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       if (b.cool > 0) continue;
       samplePath(b.line.path, b.s, tmp);
       const tdx = tmp.x - focus.x, tdz = tmp.z - focus.z, d = Math.sqrt(tdx * tdx + tdz * tdz);
-      if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1)) continue;
+      if (d > 380 || (E.visible(tmp.x, tmp.z) && d < 230 && E.now() > 1 && !b.now)) continue;
+      b.now = false;
       const k = segAt(b.line, b.s);
       const sg = b.line.segs[k];
       const ids = net.groups.get(sg.g);
@@ -143,7 +163,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       const lc = ln.cars;
       if (lc) for (let i = 0; i < lc.length; i++) if (Math.abs(lc[i].s - ls) < lc[i].len / 2 + 9) free = false;
       if (!free) { b.cool = 0.5; continue; }
-      const a = E.spawnAt(ln, ls, { type: cfg.bus.type || 'bus', owner: 'bus', route: b.line.route, bus: b, color: 0x2aa6b8 });
+      const a = E.spawnAt(ln, ls, co && co.has.co_bus ? { type: 'turbo_citybus', owner: 'bus', route: b.line.route, bus: b, own: true } : { type: cfg.bus.type || 'bus', owner: 'bus', route: b.line.route, bus: b, color: 0x2aa6b8 });
       if (!a) { b.cool = 5; continue; }
       a.routeK = k;
       a.bus = b;
@@ -313,17 +333,47 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     const w = v.coverage === 'full' ? 'allover' : v.coverage === 'pattern' ? 'dots' : v.coverage === 'classic' ? 'classic' : styleMap[a.id] || 'nose';
     return { n: a.nameHe, w, k: ['arc', 'bird', 'chev', 'diamond'][i % 4], b: hx(v.b), u: hx(v.u), s: hx(v.s), t: hx(v.t), m: hx(v.m), eng: hx(v.eng) };
   }
-  function planeObj(id, liv) {
-    let m;
+  function planeShape(id, liv) {
     // המטוס בצבעי העטיפה (בלי אטלס): גג בצבע הזנב, פס, בסיס, ובטן — והחלונות כמשטחים כהים
     const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng) }, sw = [P.eng, P.t, P.b, P.u];
+    const P = { b: rgb(liv.b), u: rgb(liv.u), s: rgb(liv.s), t: rgb(liv.t), m: rgb(liv.m), eng: rgb(liv.eng), r: rgb(liv.r || liv.t) }, sw = [P.eng, P.t, P.b, P.u];
     const roof = 0.135, line = 0.158, belly = 0.37;
     const map = {
-      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.t : d < line ? P.m : d < belly ? P.b : P.u)]; },
+      fus: (u, v) => { const d = Math.min(v, 1 - v); return [0, 0, ...(d < roof ? P.r : d < line ? P.m : d < belly ? P.b : P.u)]; },
       fin: () => [0, 0, ...P.t], sw: (k) => [0, 0, ...sw[k]], none: () => [0, 0, 1, 1, 1],
     };
-    try { m = buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+    try { return buildPlane(id, { lod: true, map, breaks: [roof, line, belly, 1 - belly, 1 - line, 1 - roof], winGeo: true }); } catch { return null; }
+  }
+  // r5-econ (co_air): המטוס שמעל העיר בצבעי טורבו — רק תכונת הצבע של אותה רשת מתחלפת (והצורה בשכבה הרחוקה), כשלא רואים אותו
+  const TURBO_PLANE = { b: '#F5B700', u: '#14161a', s: '#14161a', t: '#14161a', m: '#F5B700', r: '#F5B700', eng: '#14161a' };
+  let circ0 = null, circT = 0;
+  function brandCircuit(dt) {
+    const on = !!(co && co.has.co_air);
+    if (on === !!(circ0 && circ0.on) || (circT += dt) < 0.4) return;
+    circT = 0;
+    const o = (planes.find((p) => p.circuit) || {}).obj;
+    if (!o) return;
+    const g = o.children[0].geometry, u = o.userData;
+    // ההכנה בשלושה צעדים נפרדים (הצבעים, הצורה לשכבה הרחוקה, ההחלפה) — לא הכול בפריים אחד
+    if (!circ0) {
+      const m = planeShape('AC-TP-01', TURBO_PLANE), old = g.attributes.color, c = m ? new THREE.BufferAttribute(m.color, 3) : old;
+      circ0 = { on: false, a: old, b: c.count === old.count ? c : old, f0: u.farId, f1: -2 };
+      return;
+    }
+    if (circ0.f1 === -2) {
+      const q = g.clone(); // רק בשביל הצורה הרחוקה: אותה רשת בצבעים החדשים
+      q.setAttribute('color', circ0.b);
+      circ0.f1 = E.far && circ0.f0 >= 0 ? E.far.shape([{ g: q }, ...(u.farHide || []).slice(1).map((h, k, l) => ({ g: h.geometry, glow: k === l.length - 1 ? 4 : 0 }))]) : -1;
+      return;
+    }
+    if (!co.fresh() && E.visible(o.position.x, o.position.z)) return;
+    circ0.on = on;
+    g.setAttribute('color', on ? circ0.b : circ0.a);
+    if (circ0.f0 >= 0) u.farId = on && circ0.f1 >= 0 ? circ0.f1 : circ0.f0;
+  }
+  function planeObj(id, liv) {
+    const m = planeShape(id, liv);
+    if (!m) return null;
     const geo = planeGeometry(m, false);
     const mat = stdMat({ roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
     const body = new THREE.Mesh(geo, mat);
@@ -1024,6 +1074,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       updateBuses(dt, focus);
       updateTrain(dt, focus);
       updatePlanes(dt);
+      brandCircuit(dt);
       updateShips(dt);
       updateTrucks(dt);
     },
