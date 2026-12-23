@@ -150,7 +150,7 @@ function runtime(slots, set) {
     if (!slots.length || !pos) return;
     if (!inited) { inited = true; for (const s of slots) show(s, s.r < fillAt(s.d, hour)); }
     // שעות: כמה מקומות בכל צעד, רק רחוק מהשחקן
-    for (let n = 0; n < 24; n++) {
+    for (let n = 0; n < 8; n++) {
       const s = slots[cur = (cur + 1) % slots.length];
       if (s.vid || (s.x - pos.x) ** 2 + (s.z - pos.z) ** 2 < REFILL * REFILL) continue;
       show(s, s.r < fillAt(s.d, hour)); s.gone = false;

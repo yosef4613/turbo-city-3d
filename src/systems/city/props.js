@@ -443,17 +443,24 @@ export function buildProps(world, net, signalHeads, env, mats) {
     }
     return out;
   }
+  function flat(l) { l.xz = new Float64Array(l.length * 2); l.rMax = 0; for (let k = 0; k < l.length; k++) { l.xz[k * 2] = l[k].x; l.xz[k * 2 + 1] = l[k].z; if (!l[k].solid) l.rMax = Math.max(l.rMax, l[k].r || 0); } return l.xz; }
   function hits(vlist) {
     for (let n = 0; n < vlist.length; n++) {
       const v = vlist[n];
       if (!v || !(Math.abs(v.speed) > 3.5)) continue;
       const S = sizeOf(v.type), R = S.l + 1, c = Math.cos(v.heading || 0), s = Math.sin(v.heading || 0);
       const ahead = Math.abs(v.speed) / 30; // הדרך עד הבדיקה הבאה
+      const vx = v.x, vz = v.z;
       const x0 = Math.floor((v.x - R) / CELL), x1 = Math.floor((v.x + R) / CELL), z0 = Math.floor((v.z - R) / CELL), z1 = Math.floor((v.z + R) / CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
         const l = grid.get(i * 1000 + j);
         if (!l) continue;
+        // המקומות של התא ברצף אחד (x, z): רק מי שבתוך העיגול שמכיל את המלבן נבדק באמת
+        const F = l.xz && l.xz.length === l.length * 2 ? l.xz : flat(l);
+        const rw = S.w + l.rMax * 0.5, rl = S.l + l.rMax * 0.5 + ahead, r2 = rw * rw + rl * rl;
         for (let k = 0; k < l.length; k++) {
+          const ex = F[k * 2] - vx, ez = F[k * 2 + 1] - vz;
+          if (ex * ex + ez * ez > r2) continue;
           const b = l[k];
           if (b.broken || b.solid) continue;
           const dx = b.x - v.x, dz = b.z - v.z;

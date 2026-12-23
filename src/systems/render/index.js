@@ -124,6 +124,7 @@ export default function createRender() {
   let lostTimer = 0;
   let overlay = null;
   let override = null;
+  let skyStale = false; // היינו בפנים: קוביית השמיים לא התעדכנה
   let interior = 0; // טרמינל (city/airport/terminal): שכבת הפנים — המצלמה רואה רק אותה, ובלי מעבר הצל של העיר
   let lost = false;
   let autoWeather = false;
@@ -1130,7 +1131,9 @@ export default function createRender() {
 
       if (probe) probe.open();
       updateEnv(false);
-      if (sky.updateCache) {
+      // בתוך מבנה (שכבת הפנים) השמיים האלה לא מצוירים — לא אופים; ביציאה, מאחורי מסך המעבר — כל הפאות מיד
+      if (interior > 0) skyStale = true;
+      else if (skyStale) { skyStale = false; if (sky.bakeAll) sky.bakeAll(renderer); } else if (sky.updateCache) {
         // במעבר מזג אוויר קצר — פאה בכל פריים (אחרת רואים מדרגת בהירות בין פאות הקובייה)
         for (let i = wx.S.t < 1 && wx.S.dur <= 30 ? 3 : 1; i > 0; i--) sky.updateCache(renderer);
       }

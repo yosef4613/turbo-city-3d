@@ -142,6 +142,7 @@ export function createOcclusion({ H }) {
   const C = new Float64Array(8); // px, py, pz, fx, fz, U, scale, פעיל
   const at = { x: 1e9, z: 0 }, cam0 = new Float64Array(10).fill(NaN);
   const st = { walls: 0, near: 0, front: 0 };
+  let mK = 0, mY = 0; // שוליים לבדיקה (margin): כשהתוצאה משמשת גם את הפריים הבא — עמודות לכל צד, ומטרים לגובה
 
   // הקירות של אריח (wallPairs — מחושב ב-Worker של אריזת האריחים, tiles.js)
   function addWalls(w) {
@@ -321,26 +322,26 @@ export function createOcclusion({ H }) {
     {
       // רוב התיבות מחוץ לטריז: פסילה מהמרכז ומחצי הרוחב, לפני החישוב של ארבע הפינות
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, R = (x1 - x0 + z1 - z0) / 2, f = mx * fx + mz * fz, s = Math.abs(mz * fx - mx * fz);
-      if (f + R < 0 || s - f * U > R * (1 + U)) return false;
+      if (f + R + mY < 0 || s - f * U > (R + mY) * (1 + U)) return false;
     }
     let fmin = Infinity, fmax = -Infinity, umin = Infinity, umax = -Infinity, nr = 0, nl = 0;
     for (let j = 0; j < 4; j++) {
       const x = j & 1 ? x1 : x0, z = j & 2 ? z1 : z0, f = x * fx + z * fz, s = z * fx - x * fz;
       if (f < fmin) fmin = f; if (f > fmax) fmax = f;
-      if (s > f * U) nr++; else if (-s > f * U) nl++;
+      if (s > f * U + mY) nr++; else if (-s > f * U + mY) nl++;
       const u = s / f;
       if (u < umin) umin = u; if (u > umax) umax = u;
     }
     // מחוץ לטריז: מאחורי המצלמה, או שכל הפינות מעבר לאותה דופן (גם תא שלצד המצלמה וחוצה את הקו שלה)
     if (fmax < 0 || nr === 4 || nl === 4) return false;
     if (fmin < LAYERS[0]) return true;
-    const dh = y + 0.3 - C[1], e = dh >= 0 ? dh / fmin : dh / fmax;
+    const dh = y + 0.3 + mY - C[1], e = dh >= 0 ? dh / fmin : dh / fmax;
     const o = DOWN[fmin >= UP.length - 1 ? UP.length - 1 : Math.floor(fmin)] * K;
-    let k0 = Math.floor((umin + U) * sc) - 1, k1 = Math.floor((umax + U) * sc) + 1;
+    let k0 = Math.floor((umin + U) * sc) - 1 - mK, k1 = Math.floor((umax + U) * sc) + 1 + mK;
     if (k0 < 0) k0 = 0; if (k1 > K - 1) k1 = K - 1;
     for (let k = k0; k <= k1; k++) if (E[o + k] < e) return true;
     return false;
   }
 
-  return { addWalls, finish, begin, hidden, seen, stats: () => ({ ...st }), get active() { return C[7] === 1; } };
+  return { addWalls, finish, begin, hidden, seen, margin(k, y) { mK = k; mY = y; }, stats: () => ({ ...st }), get active() { return C[7] === 1; } };
 }
