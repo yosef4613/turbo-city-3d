@@ -13,6 +13,7 @@ import * as R from './routes.js';
 
 const STEP_S = 1 / 60;
 const CRANE_DWELL = 300, CRANE_IDLE = 50;      // עגינה ברציף העגורנים; העגורנים מפסיקים 50 שנ' לפני היציאה
+const CRUISE_DWELL = 300;                       // אוניית הנוסעים ברציף שלה
 const SOUTH_MIN = 400;                          // עגינה מזערית ברציף הדרומי (בפועל — עד השיירה המתאימה הבאה)
 const ASK = 27, SOUTH_LEAD = 52;                // כמה לפני היציאה מבקשים פתיחה; וכמה קודם יוצאת הדרומית
 const SEA_V = 12.5, IN_V = 7, BASIN_V = 5.2;  // מ'/ש': בים, בכניסה, באגן עם הגוררות
@@ -89,8 +90,9 @@ export function createFleet(E) {
     }
     if (get('cruise_pass')) {
       const i = path(R.cruiseIn()), o = path(R.cruiseOut());
-      const c = mk('cruise', 'כוכב הים', [{ kind: 'move', path: i, v: sp.cruise, slow: 1 }, { kind: 'anchor', t: 300, swing: 1 }, { kind: 'move', path: o, v: sp.cruise }, { kind: 'away', t: 180 }], 0, { prio: 8 });
-      c.s = i.L - 700; c.v = sp.cruise; yield;
+      // הרציף שלה: city/cruisequay.js. quay — הכיוון ברציף (חרטום צפונה): מתיישרת לפניו; leave — נמשכת הצידה s0 מ', ואז מסתובבת עד end
+      const c = mk('cruise', 'כוכב הים', [{ kind: 'move', path: i, v: sp.cruise, slow: 1, quay: 0, wait: i.L - 520 }, { kind: 'dock', t: CRUISE_DWELL, quay: 0, hold: 260 }, { kind: 'move', path: o, v: sp.cruise, leave: { h: 0, s0: 40, end: 250 } }, { kind: 'away', t: 180 }], 0, { prio: 8 });
+      c.ph = 1; c.t = 20; yield; // בתחילת המשחק היא כבר ברציף, ונוסעים עולים
     }
     if (get('fishing')) {
       [['trawl', 'הדולפין', 1, 0], ['trawl', 'הכריש', 0.95, 1], ['fish', 'שושנת הים', 1.1, 0]].forEach(([kind, name, k, liv], i) => {
@@ -161,6 +163,8 @@ export function createFleet(E) {
     if (ph.path) {
       along(ph.path, ph.path.closed ? s : Math.min(ph.path.L, s), sh.L, out);
       if (ph.berth && ph.path.L - s < 74) out.h += wrap((sh.role === 'crane' ? 0 : Math.PI) - out.h) * R.berthTurn(ph.path.L - s);
+      if (ph.quay != null && ph.path.L - s < 170) out.h += wrap(ph.quay - out.h) * R.berthTurn((ph.path.L - s) * 0.435); // ארוכה: מקבילה לקיר עוד לפני שהחרטום מגיע אליו
+      if (ph.leave && s < ph.leave.end) out.h = ph.leave.h + wrap(out.h - ph.leave.h) * R.unberthTurn(s, ph.leave.end, ph.leave.s0);
       // יציאה מהרציף: נמשכת הצידה עם הפנים לכיוון העגינה, ומסתובבת בהדרגה
       if (ph.unberth || ph.turn) {
         const end = ph.unberth ? ph.path.gateS - sh.L / 2 - 30 : sh.L * 3.4;
@@ -171,6 +175,7 @@ export function createFleet(E) {
     const pv = prevOf(sh);
     along(pv.path, pv.path.L, sh.L, out);
     if (pv.berth) out.h = sh.role === 'crane' ? 0 : Math.PI;
+    if (ph.quay != null) out.h = ph.quay;
     if (ph.swing) { const n = nextOf(sh).path, h1 = along(n, 0, sh.L, P0).h; out.h += wrap(h1 - out.h) * smooth((sh.t / ph.t - 0.1) / 0.85); along(pv.path, pv.path.L, sh.L, P0); out.x = P0.x; out.z = P0.z; } // מסתובבת לאט סביב העוגן
     return out;
   }
@@ -291,7 +296,7 @@ export function createFleet(E) {
           continue;
         }
         if (ph.swing) pose(sh, 0, sh);
-        if (sh.t >= ph.t) { enter(sh, (sh.ph + 1) % sh.phases.length); if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
+        if (sh.t >= ph.t && !(ph.hold && sh.t < ph.t + ph.hold && busyWater(sh, R.CRUISE_TURN, 100))) { enter(sh, (sh.ph + 1) % sh.phases.length); if (ph.kind === 'away') sh.v = nextV(sh); pose(sh, 0, sh); }
         continue;
       }
       const rem = ph.path.L - sh.s, g = ph.path.gateS || 0;
@@ -302,11 +307,25 @@ export function createFleet(E) {
         if (!ph.unberth) v = Math.min(v, 0.4 + Math.sqrt(0.38 * Math.max(0, rem)));
         if (!ph.sea) v = gate(sh, g, v);
       } else if (ph.slow) v = Math.min(v, 0.5 + rem * 0.05, 0.35 + Math.sqrt(0.5 * rem));
+      if (ph.wait && sh.s < ph.wait && sh.s > ph.wait - 260 && busyWater(sh, R.CRUISE_LANE, 125)) v = Math.min(v, Math.max(0, (ph.wait - 8 - sh.s) * 0.05)); // מחכה בים שהסיור יעבור
+      if (ph.leave) v = Math.min(v, 0.7 + sh.s * 0.03); // מדחפי הצד
       if (ph.turn && sh.s < 40) v = Math.min(v, 1.2 + sh.s * 0.07);
       step(sh, v, dt, ph.unberth && sh.s < 60 ? 0.13 : 0.3);
       if (sh.s >= ph.path.L - 0.02) { sh.s = ph.path.L; const k = (sh.ph + 1) % sh.phases.length; pose(sh, sh.s, sh); enter(sh, k); if (sh.phases[k].kind === 'dock' && sh.role === 'crane') sh.phases[DOCK].t = CRANE_DWELL; sh.v = sh.vs = 0; } else pose(sh, sh.s, sh);
     }
     portState(dt);
+  }
+  // אוניית הנוסעים חוצה את מסלול הסיור ליד החוף: סירה תהיה במעגל Z = [x, z, רדיוס] ב-T השניות הקרובות → מחכים לה (ברציף, או בים לפני הכניסה)
+  function busyWater(sh, Z, T) {
+    if (sh.busyT > E.now()) return sh.busyW;
+    sh.busyT = E.now() + 0.5; sh.busyW = false;
+    for (let i = 0; i < ships.length && !sh.busyW; i++) {
+      const o = ships[i];
+      if (o === sh || !moving(o) || (o.x - Z[0]) ** 2 + (o.z - Z[1]) ** 2 > 1500 * 1500) continue;
+      const v = Math.max(o.vs, o.phases[o.ph].v * 0.8);
+      for (let t = 0; t <= T; t += 5) { pose(o, o.s + v * t, P1); if ((P1.x - Z[0]) ** 2 + (P1.z - Z[1]) ** 2 < Z[2] ** 2) { sh.busyW = true; break; } }
+    }
+    return sh.busyW;
   }
   const nextV = (sh) => { const p = sh.phases[sh.ph]; return p.v || 0; };
   function freeSpot(sh) { const n = R.SPOTS[sh.role].length; for (let k = 0; k < n; k++) if (!port[sh.role].some((o) => o !== sh && o.spot === k && (o.ph === SEA || o.ph === WAIT || (o.ph === IN && o.s < 200)))) return k; return -1; }
