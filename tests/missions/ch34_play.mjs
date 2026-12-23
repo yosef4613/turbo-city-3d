@@ -435,6 +435,19 @@ async function playSpecial(a, obj, s) {
     else { await step(120); if ((await st()).tick - lastShotTick > 300) await shot('office'); }
     return true;
   }
+  // מטה המשטרה (m18): בדלת, במעלית (F ובחירה 1) לקומה 2, ו-F ליד השולחן של אלון
+  if (/למטה עם התיק|למשרד של אלון|לאלון$/.test(obj)) {
+    if (!R.in) { if (tg && Math.hypot(tg.x - s.p.x, tg.z - s.p.z) > 60) return false; await enterDoor('police'); return true; }
+    const storey = await ev(() => window.__TC3D.api('city').rooms().pos().storey);
+    if (storey !== 1) {
+      await roomAct('lift0'); await step(20); await shot('lift-menu');
+      await ev(() => { const T = window.__TC3D; dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1', key: '1', bubbles: true })); T.step(120); });
+      if ((await ev(() => window.__TC3D.api('city').rooms().pos().storey)) !== 1) await note('המעלית לא העלתה לקומה 2');
+      await shot('floor-2');
+    } else if (a.phase === 'place') { await roomAct('evidence'); await step(300); }
+    else { await step(120); await shot('alon'); }
+    return true;
+  }
   if (R.in && R.b === 'archive' && !/^A\/D/.test(obj)) {
     if (/מצא במדפים/.test(obj)) { const list = ['shelf_ships', 'map_table', 'shelf_recipes']; mini.shelf = (mini.shelf || 0) + 1; await roomAct(list[Math.min(2, mini.shelf - 1)]); await step(240); return true; }
     if (/קרא את היומן/.test(obj)) { await roomAct('read'); await step(300); return true; }
