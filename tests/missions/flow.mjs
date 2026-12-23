@@ -157,6 +157,17 @@ ok('ז. מעבר פרק: החשכה, המוסך, בוקר למחרת, ברכב',
 ok('ז. השעון איטי במשימה וחוזר לרגיל אחריה', z.rate > 0 && Math.abs(z.rate2 / z.rate - 2) < 0.2, `${z.rate} / ${z.rate2}`);
 ok('ז. פעולה עם after נאמרת אחר כך, כשהשחקן פנוי', z.early === 0 && z.later >= 3, z.later + ' שנ׳');
 
+const nm = await ev(() => {
+  const T = window.__TC3D, f = window.__f, D = document, U = T.api('ui');
+  U.closePhone(); T.step(5);
+  f.M.register({ id: 'zz_name', title: 'ניסיון', steps: [{ id: 'n1', type: 'talk', kind: 'call', lines: [{ id: 'zz.3', char: 'client', name: 'הרופא', text: 'תודה שהגעתם כל כך מהר.' }] }] });
+  f.M.start('zz_name', { force: true });
+  f.until(() => f.count('audio:voice-start', (q) => q.lineId === 'zz.3') > 0, 20, 2);
+  const txt = D.querySelector('.tcui') ? D.querySelector('.tcui').textContent : '';
+  return { has: txt.includes('הרופא'), open: U.isOpen() };
+});
+ok('ח. שם הדובר מהשורה ("הרופא") מוצג במקום "לקוח"', nm.has, JSON.stringify(nm));
+
 const g = await ev(() => {
   const T = window.__TC3D, f = window.__f;
   f.M.start('m12', { force: true, from: 1 }); T.step(5);

@@ -306,7 +306,7 @@ export function createEngine(ctx, story, acts) {
     // הבית של הדמות רחוק (CH2-D01: שוקי בטיילת 231 מ', שמואל בבית החולים 1.45 ק"מ) — npc מציב אותה מול יוסף, על המדרכה
     const me = readPos();
     const at = { x: me.x, z: me.z, heading: me.heading };
-    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note })), poi ? { poi, at } : { at });
+    const handle = N.converse(ch, group.lines.map((l) => ({ id: l.id, char: l.char, text: l.text, note: l.note, name: l.name })), poi ? { poi, at } : { at });
     if (!handle) return false;
     npcOurs.set(ch, t);
     if (handle.done) { if (onDone) onDone(); return true; }
