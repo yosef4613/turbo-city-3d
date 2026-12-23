@@ -839,6 +839,13 @@ function stepBoat(v, dt, E, ctl) {
         if (ctl.thr > 0) thrust = (ctl.thr * s.P * s.eta) / Math.max(2.5, Math.abs(vf)) * (ctl.boost && v.nitro > 0.01 && v.dir > 0 ? 1.5 : 1) * (v.dir < 0 ? -0.45 : 1);
         if (ctl.brk > 0) thrust -= ctl.brk * s.m * 2.2 * clamp(vf / 0.5, -1, 1);
       }
+      // r5-boats: מפרשית — הדחף לפי הזווית לרוח (E.wind — לאן היא נושבת). מהצד הכי מהר, נגד הרוח רק מנוע העזר; והיא נוטה לצד שאליו הרוח דוחפת
+      if (info.sail && E.wind) {
+        const hs = Math.hypot(fwd.x, fwd.z) || 1, along = (fwd.x * E.wind.x + fwd.z * E.wind.z) / hs, side = (right.x * E.wind.x + right.z * E.wind.z) / hs;
+        const up1 = clamp((along + 0.92) / 0.45, 0, 1), k = 0.12 + 0.88 * up1 * (1 - 0.3 * clamp(along, 0, 1)) * (0.6 + 0.4 * E.wind.k);
+        if (thrust > 0) thrust = Math.min(thrust, s.m * 1.5) * k;
+        v._wind = side; _T.addScaledVector(fwd, side * s.I[2] * 0.55 * (0.5 + 0.5 * E.wind.k) * (0.35 + 0.65 * clamp(Math.abs(vf) / 3, 0, 1)) * inW);
+      }
       thrust = clamp(thrust, -s.m * 3, s.m * 6);
       _F.addScaledVector(fwd, thrust * inW);
       // הגה: מומנט סביב ציר ה-up לפי מהירות ודחף

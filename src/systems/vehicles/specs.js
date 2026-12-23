@@ -499,11 +499,11 @@ export const LAMP = {
   const S = (kn) => Math.round(kn * 0.514444 * 1.3 * 10) / 10;
   const SH = {
     console: { bow: 0.36, stern: 0.05, tr: 0.88, sheer: 0.35 }, sport: { bow: 0.34, stern: 0.05, tr: 0.88, sheer: 0.4 }, fish: { bow: 0.34, stern: 0.1, tr: 0.8, sheer: 0.45 },
-    jetski: { bow: 0.45, stern: 0.05, tr: 0.8, sheer: 0.15, bp: 1.4, bq: 0.8 }, motor: { bow: 0.36, stern: 0.06, tr: 0.88, sheer: 0.3 }, speed: { bow: 0.42, stern: 0.04, tr: 0.9, sheer: 0.25, bp: 1.5, bq: 0.75 },
+    jetski: { bow: 0.45, stern: 0.05, tr: 0.8, sheer: 0.15, bp: 1.4, bq: 0.8 }, motor: { bow: 0.36, stern: 0.06, tr: 0.88, sheer: 0.3 }, rent: { bow: 0.38, stern: 0.06, tr: 0.86, sheer: 0.25 }, sail: { bow: 0.38, stern: 0.05, tr: 0.7, sheer: 0.3 }, speed: { bow: 0.42, stern: 0.04, tr: 0.9, sheer: 0.25, bp: 1.5, bq: 0.75 },
     cruiser: { bow: 0.34, stern: 0.05, tr: 0.86, sheer: 0.5, bp: 1.7, bq: 0.62 }, yacht: { bow: 0.3, stern: 0.05, tr: 0.84, sheer: 0.6, bp: 1.7, bq: 0.62 },
   };
   const N = (id, shop, q, name, t34, L, B, fb, draft, mass, power, kn, seats, hull, stripe, deck, as, seatAt, nav, extra = {}) => {
-    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, seatAt, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, turnK: { 'J-110': 0.95, 'J-180': 1, 'M-650': 0.8, 'M-600': 0.78, 'F-600': 0.8, 'F-740': 0.68, 'M-800': 0.64, 'F-1100': 0.5, 'Y-46': 0.4, 'Y-60': 0.3 }[shop], ...extra };
+    T[id] = { q, name, kind: 'boat', seats, mass, power, vmax: S(kn), drive: 'rwd', mu: 1, gears: 1, colors: [hull], shop, seatAt, b: { L, B, fb, draft, t34, as, shape: SH[t34], lv: { hull, stripe, deck, boot: '#2a2f35' } }, nav, fish0: { 'F-600': 1, 'F-740': 1, 'F-1100': 2 }[shop] || 0, turnK: { 'J-110': 0.95, 'J-180': 1, 'M-650': 0.8, 'M-600': 0.78, 'F-600': 0.8, 'F-740': 0.68, 'M-800': 0.64, 'F-1100': 0.5, 'R-380': 1, 'S-720': 0.42, 'Y-46': 0.4, 'Y-60': 0.3 }[shop], ...extra };
   };
   N('boat_f600', 'F-600', 'F3-RB-A', 'דייג 600', 'console', 6, 2.4, 0.9, 0.42, 1100, 105, 22, 3, '#f5f5f1', '#1d6fa5', '#d8d3c4', null, [-0.75, -0.24, 0.5], { mast: [-0.2, 0, 2.64], side: [2.0, 0.84, 1.24], stern: [-2.93, 0.62, 1.11] });
   N('boat_f740', 'F-740', 'F3-RB-B', 'ים תיכון 740', 'sport', 7.4, 2.8, 1.05, 0.5, 2100, 225, 28, 5, '#1f3f66', '#e8e4d8', '#e6e0d0', null, [0.45, -0.42, 0.6], { mast: [-0.72, 0, 3.22], side: [2.4, 1.0, 1.43], stern: [-3.63, 0.9, 1.29] });
@@ -513,6 +513,9 @@ export const LAMP = {
   N('boat_m600', 'M-600', 'SH-MB-02', 'חופית 600', 'motor', 6, 2.4, 1, 0.45, 1200, 135, 30, 6, '#f6f6f2', '#1d6fa5', '#d8c9a8', null, [-0.25, -0.55, 0.52], { mast: [-2.75, -0.86, 1.84], side: [2.0, 0.86, 1.27], stern: [-2.93, 0.7, 1.2] });
   N('boat_m650', 'M-650', 'SH-SP-01', 'חץ 650', 'speed', 6.5, 2.3, 0.8, 0.42, 1250, 210, 46, 4, '#d8302a', '#f4f4f4', '#e8e8e8', null, [-0.35, -0.44, 0.44], { mast: [-1.95, -0.36, 2.215], side: [2.0, 0.7, 1.02], stern: [-3.18, 0.7, 1.0] });
   N('boat_m800', 'M-800', 'SH-MB-03', 'אלמוג 800', 'motor', 8, 2.7, 1.1, 0.55, 2300, 250, 34, 8, '#f6f6f2', '#2a2f35', '#d8c9a8', null, [0.05, -0.55, 0.62], { mast: [-1.66, -0.4, 2.71], side: [2.7, 0.93, 1.5], stern: [-3.93, 0.85, 1.32] });
+  // הצורות של שני אלה — מכונה 86 (mesh_boats6.js); עד שהן מגיעות: b.as
+  N('boat_r380', 'R-380', 'SH-RB-02', 'גומי 380', 'rent', 3.8, 1.8, 0.35, 0.2, 260, 19, 20, 4, '#8f979c', '#d8302a', '#5b6166', 'motorboat', [-1.0, 0.4, 0.2], { mast: [-1.75, -0.6, 1.0], side: [0.9, 0.7, 0.55], stern: [-1.85, 0.5, 0.6] });
+  N('boat_s720', 'S-720', 'SH-SL-02', 'רוח 720', 'sail', 7.2, 2.5, 0.75, 0.7, 2200, 26, 11, 5, '#f6f6f2', '#1d6fa5', '#c9a77a', 'motorboat', [-2.4, -0.5, 0.35], { mast: [0.6, 0, 9.4], side: [2.2, 0.8, 1.0], stern: [-3.5, 0.6, 0.9] }, { sail: true });
   N('boat_y46', 'Y-46', 'SH-PB-01', 'אופק 46', 'cruiser', 14, 4.2, 1.7, 0.95, 13000, 780, 26, 10, '#f6f8fa', '#1d3a63', '#c9a77a', null, [1.0, -0.75, 1.5], { mast: [-2.84, 0, 4.44], side: [3.0, 1.86, 2.17], stern: [-6.93, 1.2, 1.93] });
   N('boat_y60', 'Y-60', 'SH-YT-03', 'אדמירל 60', 'yacht', 18, 4.9, 1.95, 1.2, 26000, 1350, 24, 12, '#f6f8fa', '#24497a', '#c9a77a', null, [0.55, -0.75, 3.84], { mast: [-3.6, 0, 7.41], side: [4.0, 2.25, 2.68], stern: [-8.92, 1.4, 2.27] });
 }

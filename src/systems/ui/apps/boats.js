@@ -37,7 +37,7 @@ export default function createBoats(K) {
   function bars(m, s, n) { // n — אחרי שדרוג
     const MAX = { kmh: 130, aK: 1, tank: 3200, seats: 12 };
     const line = (label, v, w, v2, w2) => h('div', { class: 'gr-stat' }, h('span', { class: 'l', text: label }), h('div', { class: 'bar' }, h('i', { class: 'b', style: { width: w + '%' } }), w2 > w ? h('i', { class: 'd', style: { left: w + '%', width: w2 - w + '%' } }) : null), h('span', { class: 'v' }, h('b', { text: v2 || v })));
-    const p = (v, mx) => Math.max(4, Math.min(100, (v / mx) * 100)), acc = { jet: 88, motor: 62, fishing: 45, yacht: 24 }[m.type];
+    const p = (v, mx) => Math.max(4, Math.min(100, (v / mx) * 100)), acc = { jet: 88, motor: 62, fishing: 45, yacht: 24, sail: 12 }[m.type];
     const q = n || s;
     return h('div', { class: 'gr-stats' }, line('מהירות', `${s.kmh} קמ״ש`, p(s.kmh, MAX.kmh), `${q.kmh} קמ״ש`, p(q.kmh, MAX.kmh)), line('תאוצה', '', Math.min(100, acc * s.aK), n ? `+${Math.round((q.aK / s.aK - 1) * 100)}%` : '', Math.min(100, acc * q.aK)),
       line('מיכל', `${s.tank} ל׳`, p(Math.sqrt(s.tank), Math.sqrt(MAX.tank)), `${q.tank} ל׳`, p(Math.sqrt(q.tank), Math.sqrt(MAX.tank))), line('מקומות', String(m.seats), p(m.seats, MAX.seats)));
@@ -66,7 +66,7 @@ export default function createBoats(K) {
     const pick = (i) => { S.custom = null; S.liv = i; show(); K.rerender(); };
     return [
       back('shop', 'כל הסירות'),
-      card(h('div', { class: 'bt-h' }, h('b', { text: m.name }), h('span', { class: 'pill gold' }, num(fmtMoney(m.price)))), h('div', { class: 'bt-sub', text: m.he }), bars(m, B('statsOf', m.id)), row('אורך × רוחב', `${m.len} × ${m.beam} מ׳`), row('מנוע', m.engine), row('מקום במעגן', C.classes[m.cls]), m.fish0 ? row('מהמפעל', C.up.fishing.txt[m.fish0].split(':')[0]) : null),
+      card(h('div', { class: 'bt-h' }, h('b', { text: m.name }), h('span', { class: 'pill gold' }, num(fmtMoney(m.price)))), h('div', { class: 'bt-sub', text: m.he }), bars(m, B('statsOf', m.id)), row('אורך × רוחב', `${m.len} × ${m.beam} מ׳`), row('מנוע', m.engine), row('מקום במעגן', C.classes[m.cls]), m.type === 'sail' ? h('div', { class: 'bt-note', text: 'הכי מהירה כשהרוח מהצד. ישר נגד הרוח שטים רק עם מנוע העזר, לאט.' }) : null, m.fish0 ? row('מהמפעל', C.up.fishing.txt[m.fish0].split(':')[0]) : null),
       sec('צבע'),
       h('div', { class: 'gr-swatches' }, ...m.liv.map((l, i) => swatch(l[0], C.names[l[0]] || 'צבע ' + (i + 1), !S.custom && S.liv === i, () => pick(i), l[1]))),
       h('div', { class: 'bt-acts col' },

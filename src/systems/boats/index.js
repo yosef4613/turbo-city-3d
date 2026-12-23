@@ -2,7 +2,7 @@
 // כל סירה היא רכב אמיתי (vehicles, kind 'boat'): במעגן היא קשורה (vehicles.moor — עומדת ומתנודדת על הגל), וכשעולים עליה (E) — שטים.
 // סירה קיימת כרכב רק כשהשחקן קרוב; רחוק ממנה — רק הרשומה. סירה שזזה לבד (מסירה, מכירה, קשירה) — glide.js.
 // F ליד סירה או ליד הדלפק — התפריט (אפליקציית "המעגן שלי" בטלפון). P — תמיד הטלפון.
-import { MODELS, MOD, UP, FGEAR, CLASS_HE, TYPES, HULLS, STRIPES, DESIGNS, modelOf, statsOf, upMax, upPrice } from './catalog.js';
+import { MODELS, MOD, UP, FGEAR, CLASS_HE, TYPES, HULLS, STRIPES, DESIGNS, EXTRA_NAMES, modelOf, statsOf, upMax, upPrice } from './catalog.js';
 import * as B from './berths.js';
 import { createState } from './state.js';
 import { createDock } from './dock.js';
@@ -337,7 +337,7 @@ export default function create() {
         if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: u.model.name, sub: `למכירה · ${S.fmt(u.model.price)}`, view: 'model', arg: u.model.id }); }
         if (u.kind === 'mine') { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: 'my:' + u.key, name: `"${u.rec.name}"`, sub: 'דלק, שדרוגים, צבע ומכירה', view: 'mine', arg: u.key }); }
       }
-      near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: '10 דגמים, והמעגן שלך', view: 'shop' });
+      near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: `${MODELS.length} דגמים, והמעגן שלך`, view: 'shop' });
     } else if (mode === 'drive') {
       const u = keyOfVid(call('player', 'vehicle'));
       if (u && u.rec) {
@@ -400,7 +400,7 @@ export default function create() {
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
-    catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: Object.fromEntries([...STRIPES, ...HULLS]) }),
+    catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) } }),
     statsOf: (id, up) => { const m = modelOf(id); return m ? statsOf(m, up || { fishing: m.fish0 }) : null; }, upMax: (id, c) => upMax(modelOf(id), c), upPrice: (id, c, l) => upPrice(modelOf(id), c, l),
     openShop: (model) => open(model ? 'model' : 'shop', model), openBerth: (id) => open(id ? 'mine' : 'berth', id),
     info: () => ({ units: [...units.values()].map((u) => ({ key: u.key, kind: u.kind, vid: u.vid, glide: !!u.glide, berth: u.berth.n })), job: S.data.job, trial, stats: { ...S.data.stats }, dock: dock ? { ...dock.info(), fleet: fleet.info() } : null, classes: CLASS_HE }),
