@@ -15,6 +15,7 @@ const DIST = path.resolve(arg('--dist', path.join(ROOT, 'dist')));
 const OUT = path.resolve(arg('--out', '/tmp/people_shots'));
 const Q = arg('--q', 'low');
 const TOD = Number(arg('--tod', '12'));
+const LIFT = Number(arg('--lift', '0.13'));   // הדמויות מצוירות על הריצוף של הרחבה, 13 ס"מ מעל הגובה הפיזי (לגרסאות ישנות: --lift 0)
 const ONLY = (arg('--only', '') || '').split(',').filter(Boolean);
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -107,11 +108,11 @@ const groups = {
     await stand();
     // מצלמות מלפנים: [שם, מרחק, גובה המצלמה, גובה המבט, fov]
     for (const [name, d, cy, ly, fov] of [['yosef_face', 0.7, 1.66, 1.63, 36], ['yosef_half', 1.8, 1.5, 1.32, 40], ['yosef_full', 4, 1.3, 0.93, 32]]) {
-      await page.evaluate(async ([d, cy, ly, fov]) => {
+      await page.evaluate(async ([d, cy, ly, fov, LIFT]) => {
         const T = window.__TC3D, p = T.api('player').position(), h = p.heading;
-        T.api('render').setCameraOverride({ x: p.x + Math.sin(h) * d, y: p.y + cy, z: p.z - Math.cos(h) * d, lx: p.x, ly: p.y + ly, lz: p.z, fov });
+        T.api('render').setCameraOverride({ x: p.x + Math.sin(h) * d, y: p.y + LIFT + cy, z: p.z - Math.cos(h) * d, lx: p.x, ly: p.y + LIFT + ly, lz: p.z, fov });
         T.step(2);
-      }, [d, cy, ly, fov]);
+      }, [d, cy, ly, fov, LIFT]);
       await shoot(page, errors, name);
     }
   },
@@ -163,11 +164,11 @@ const groups = {
       T.step(90);
     }, SPOT);
     for (const [name, d, cy, ly, fov] of [['yoni_face', 0.7, 1.6, 1.57, 36], ['yoni_half', 1.8, 1.45, 1.27, 40], ['yoni_full', 4, 1.3, 0.9, 32]]) {
-      await page.evaluate(([d, cy, ly, fov]) => {
+      await page.evaluate(([d, cy, ly, fov, LIFT]) => {
         const T = window.__TC3D, g = T.api('npc').get('yoni'), h = g.heading;
-        T.api('render').setCameraOverride({ x: g.x + Math.sin(h) * d, y: g.y + cy, z: g.z - Math.cos(h) * d, lx: g.x, ly: g.y + ly, lz: g.z, fov });
+        T.api('render').setCameraOverride({ x: g.x + Math.sin(h) * d, y: g.y + LIFT + cy, z: g.z - Math.cos(h) * d, lx: g.x, ly: g.y + LIFT + ly, lz: g.z, fov });
         T.step(2);
-      }, [d, cy, ly, fov]);
+      }, [d, cy, ly, fov, LIFT]);
       await shoot(page, errors, name);
     }
   },

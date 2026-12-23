@@ -90,7 +90,7 @@ export function* headTextureSteps(F, S) {
     let rough = 0.52 - 0.05 * M.blush[o] + 0.05 * p;
     const lm = M.lip[o];
     if (lm > 0.004) {
-      const kk = 0.72 * lm, sh = (y > MOUTH_Y ? 0.86 : 1.0) * (1 + 0.08 * p);
+      const dy = (y - mouthY(M.x[o])) / 0.0013, kk = 0.8 * lm, sh = (y > MOUTH_Y ? 0.8 : 0.82) * (1 + 0.08 * p) * (1 - 0.62 * Math.exp(-dy * dy)); // קו הפה כהה
       r += (lipC[0] * sh - r) * kk; g += (lipC[1] * sh - g) * kk; b += (lipC[2] * sh - b) * kk;
       rough -= 0.12 * lm;
     }
@@ -213,7 +213,7 @@ export function* buildHead(bld, F, q) {
     if (ht > 0) { ox = b.D[k] * ht; oy = b.D[k + 1] * ht; oz = b.D[k + 2] * ht; }
     let m = 0;
     if (vol && y < 0.012 && z < 0.03) {
-      m = bf(x, y, z) * (F.beard === 'full' ? 1 : smooth(-0.112, -0.1, y + 0.02 * smooth(-0.07, 0.01, z)));
+      m = bf(x, y, z) * (F.beard === 'full' ? 1 : smooth(-0.13, -0.116, y + 0.004 * smooth(-0.07, 0.01, z)));
       if (m > 0.01) { const s = beardShift(F.beard, x, y, z, m, az, F.beardLen); ox += b.N[k] * s[0]; oy += b.N[k + 1] * s[0] - s[1]; oz += b.N[k + 2] * s[0] - s[2]; off = Math.max(off, s[0] + s[1]); }
     }
     OFF[v] = off;
@@ -343,7 +343,7 @@ export function* buildHead(bld, F, q) {
     }
     bld.add({ p: pp, i: ii, cols: cc, mat: MAT_CLOTH, rough: 0.9, w: (x, y, z, v) => ww[v] });
     const c = D3(0, MOUTH_Y, -0.0905);
-    const teeth = grid(1, 6, (j, k) => { const a = -1 + k / 3; return [c[0] + a * 0.0165, c[1] + (j ? 0.005 : -0.0002), c[2] + 0.0068 + 0.0085 * a * a]; });
+    const teeth = grid(1, 6, (j, k) => { const a = -1 + k / 3; return [c[0] + a * 0.0138, c[1] + mouthY(a * 0.0138) - MOUTH_Y + (j ? 0.005 : -0.0017), c[2] + 0.0068 + 0.0085 * a * a]; });
     fixWindingRadial(teeth.p, teeth.i, [c[0], c[1], c[2] + 0.2]);
     bld.add({ p: teeth.p, i: teeth.i, mat: MAT_GLOSS, rough: 0.35, color: [0.56, 0.52, 0.45], w: HB });
   }

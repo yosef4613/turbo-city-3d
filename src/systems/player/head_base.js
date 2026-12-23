@@ -89,7 +89,22 @@ export function sdfNormal(x, y, z) {
 export const C0 = [0, -0.008, 0.004];
 const PA = 1.34;
 export const T_UP = 0.352, T_LO = 0.336; // שתי השורות של חריץ הפה
-const elMouth = (x) => Math.atan2(mouthY(x) - C0[1], 0.0905 - 0.35 * x * x / 0.024); // בקירוב, לפי x
+// זווית קו הפה לכל az, לפי פני השטח האמיתיים (טבלה קטנה, פעם אחת) — החריץ יושב בדיוק על קו השפתיים המצויר
+const EM_N = 24, EM_A = 0.62;
+let EM = null;
+function elMouth(az) {
+  if (!EM) {
+    EM = new Float64Array(EM_N + 1);
+    for (let k = 0; k <= EM_N; k++) {
+      const a = (k / EM_N) * EM_A;
+      let el = -0.55;
+      for (let n = 0; n < 5; n++) { const d = dirOf(a, el), r = rayR(d[0], d[1], d[2]); el += (mouthY(Math.min(0.03, d[0] * r)) - C0[1] - d[1] * r) / r; }
+      EM[k] = el;
+    }
+  }
+  const u = Math.min(EM_N - 1e-6, (Math.abs(az) / EM_A) * EM_N), k = u | 0;
+  return EM[k] + (EM[k + 1] - EM[k]) * (u - k);
+}
 const ANCH = [[0, -1.5707], [0.06, -1.2], [0.16, -0.95], [0.27, -0.735], [T_LO, -0.5815], [T_UP, -0.5805], [0.42, -0.43], [0.49, -0.28], [0.56, -0.1], [0.62, 0.05], [0.68, 0.2], [0.76, 0.45], [0.88, 0.95], [1, 1.5707]];
 function elBase(t) {
   let k = 0; while (k < ANCH.length - 2 && t > ANCH[k + 1][0]) k++;
@@ -104,7 +119,7 @@ export function elOf(t, az) {
   const el = elBase(t);
   const near = Math.exp(-(((t - (T_UP + T_LO) / 2) / 0.06) ** 2)) * smooth(0.62, 0.3, Math.abs(az));
   if (near < 1e-3) return el;
-  return el + near * (elMouth(0.092 * Math.sin(az)) - EL_M);
+  return el + near * (elMouth(az) - EL_M);
 }
 export function tOf(el, az) { let lo = 0, hi = 1; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (elOf(m, az) < el) lo = m; else hi = m; } return (lo + hi) / 2; }
 export function rayR(dx, dy, dz) {
@@ -306,7 +321,7 @@ export function masksOf(S) {
         M.eye[o] = Math.exp(-((ex / 0.02) ** 2) - ((ey / 0.013) ** 2)) * front;
       } else M.browD[o] = 9;
       M.ao[o] = ao;
-      M.beard[o] = y < 0.012 && z < 0.03 ? beardBase(x, y, z) * smooth(-0.112, -0.1, y + 0.02 * smooth(-0.07, 0.01, z)) : 0;
+      M.beard[o] = y < 0.012 && z < 0.03 ? beardBase(x, y, z) * smooth(-0.13, -0.116, y + 0.004 * smooth(-0.07, 0.01, z)) : 0;
       M.goatee[o] = z < -0.03 ? goatee(x, y, z) : 0;
       M.mus[o] = z < -0.05 ? mustache(x, y, z) : 0;
     }

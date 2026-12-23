@@ -153,7 +153,7 @@ function faceOf(L) {
   const age = clamp01((L.age - 20) / 55), skin0 = up(L.skin, 1.22, 0.02), acc = L.accessories;
   return {
     skin: mixc(skin0, [skin0[0] * 0.96, skin0[1] * 0.93, skin0[2] * 0.92], age * 0.6),
-    hairC: up(L.hair.color, 1.35), browC: up(L.brows.color, 1.1), beardC: up(L.beard.color, 1.45),
+    hairC: up(L.hair.color, 1.35), browC: up(L.brows.color, 1.1), beardC: up(L.beard.color, 1.2),
     iris: lin(L.eyes || (L.age > 60 ? '#5a4632' : ['#4a3220', '#3d2a1c', '#5b4a2c', '#46525a'][(L.height * 1000 | 0) % 4])), sclera: lin(L.age > 60 ? '#d9d2c4' : '#e6e2da'),
     hair: L.hair.style, beard: L.beard.style, brow: L.brows.thick, age, wrinkles: Math.max(L.face.wrinkles || 0, age * 0.55),
     width: 1 + (L.build.width - 1) * 0.7 + (L.build.belly || 0) * 0.05, jaw: L.face.jaw, nose: L.face.nose, cheeks: L.face.cheeks, long: L.face.long, chin: L.face.chin,
@@ -170,7 +170,7 @@ const HAND_PIV = { idx1: [0.002, -0.083, -0.0275], idx2: [0.012, -0.121, -0.0305
 function buildHands(bld, C, L, q) {
   const W = [-DIM.shoulderX, DIM.wristY, 0.01];
   const hk = (1 + (L.build.width - 1) * 0.5) * (1 - 0.14 * L.child);
-  const skinC = mulc(C.skin, 0.97), palm = [Math.min(1, C.skin[0] * 1.05), C.skin[1] * 0.9, C.skin[2] * 0.86], nail = mixc(C.skin, [0.8, 0.56, 0.5], 0.5), kn = [C.skin[0] * 0.92, C.skin[1] * 0.78, C.skin[2] * 0.74];
+  const skinC = [C.skin[0] * 0.92, C.skin[1] * 0.86, C.skin[2] * 0.82], palm = [Math.min(1, C.skin[0] * 1.05), C.skin[1] * 0.9, C.skin[2] * 0.86], nail = mixc(C.skin, [0.8, 0.56, 0.5], 0.5), kn = [C.skin[0] * 0.92, C.skin[1] * 0.78, C.skin[2] * 0.74];
   const out = [];
   const bL = (n) => B[n + 'L'];
   const push = (part, color, w) => {
@@ -245,8 +245,8 @@ const TORSO = [
   [1.484, 0.131, 0.074, 0.087, 0.018, 2.2, 2.3], [1.504, 0.090, 0.066, 0.076, 0.019, 2.1, 2.2], [1.523, 0.068, 0.060, 0.067, 0.019, 2, 2],
 ];
 const PELVIS = [
-  [1.036, 0.158, 0.105, 0.107, 0.010, 2.3, 2.3], [1.0, 0.165, 0.110, 0.115, 0.009, 2.35, 2.3], [0.96, 0.173, 0.105, 0.121, 0.007, 2.4, 2.3], [0.92, 0.174, 0.092, 0.117, 0.006, 2.4, 2.4],
-  [0.885, 0.160, 0.080, 0.106, 0.006, 2.4, 2.4], [0.855, 0.120, 0.062, 0.082, 0.006, 2.3, 2.3], [0.832, 0.085, 0.05, 0.062, 0.006, 2, 2],
+  [1.036, 0.158, 0.105, 0.107, 0.010, 2.3, 2.3], [1.0, 0.165, 0.110, 0.115, 0.009, 2.35, 2.3], [0.96, 0.173, 0.105, 0.121, 0.007, 2.4, 2.3], [0.92, 0.174, 0.1, 0.117, 0.006, 2.4, 2.4],
+  [0.885, 0.160, 0.095, 0.106, 0.006, 2.4, 2.4], [0.855, 0.120, 0.084, 0.082, 0.006, 2.3, 2.3], [0.832, 0.085, 0.062, 0.062, 0.006, 2, 2],
 ];
 
 function* buildGeometry(L, F, q) {
@@ -331,8 +331,10 @@ function* buildGeometry(L, F, q) {
     const seg = D ? q.torso - 4 : q.torso;
     const PR = wearsJacket && top !== 'sport_jacket' ? PV.slice(2) : PV; // מתחת לז'קט המותן מוסתרת
     const g = grid(PR.length - 1, seg, (j, k) => { const r = PR[j], p = ringAt(r, (k / seg) * TAU); return [p[0], r[0], p[1]]; }, (j, k) => [0.75 + 0.02 * Math.cos((k / seg) * TAU), 0.9 + 0.02 * j / PV.length], (x, y) => [0, y, 0.01]);
-    const pc = C.trousers;
-    bld.add({ p: g.p, i: g.i, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z) => mulc(pc, (1 - 0.3 * smooth(0.9, 0.84, y)) * (1 - 0.12 * gauss(x, 0.01) * smooth(1.0, 0.9, y))),
+    const pc = C.trousers, gn = g.n || computeNormals(g.p, g.i);
+    // הנורמלים בתחתית מיושרים קדימה/אחורה — בלי משולש כהה בין הרגליים
+    for (let k = 0; k < gn.length; k += 3) { const f = smooth(0.96, 0.9, g.p[k + 1]); if (gn[k + 1] < 0) gn[k + 1] *= 1 - 0.85 * f; const l = Math.hypot(gn[k], gn[k + 1], gn[k + 2]) || 1; gn[k] /= l; gn[k + 1] /= l; gn[k + 2] /= l; }
+    bld.add({ p: g.p, i: g.i, n: gn, mat: MAT_CLOTH, rough: 0.9, color: (x, y, z) => mulc(pc, (1 - 0.16 * smooth(0.88, 0.835, y)) * (1 - 0.12 * gauss(x, 0.01) * smooth(1.0, 0.9, y))),
       w: (x, y) => { const lw = 0.55 * smooth(0.95, 0.86, y); const r = smooth(-0.05, 0.05, x); return [[B.hips, 1 - lw], [B.thighL, lw * (1 - r)], [B.thighR, lw * r]]; } });
   }
   mark('אגן'); yield;

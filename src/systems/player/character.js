@@ -13,7 +13,7 @@ export const YOSEF = {
   id: 'yosef', height: 1.78, age: 30,
   build: { width: 1.0, belly: 0, shoulders: 1.05 },
   skin: '#cf9d7c', hair: { style: 'short', color: '#33261c' }, brows: { thick: 0.75, color: '#1f1611' },
-  beard: { style: 'short', color: '#46311f' }, eyes: '#4a3220',
+  beard: { style: 'short', color: '#38281b' }, eyes: '#4a3220',
   face: { jaw: 1.03, nose: 'straight', cheeks: 0.38, wrinkles: 0 },
   outfit: { top: 'shirt', shirt: '#f3f1ec', main: '#22262e', trousers: '#41444c', trim: '#2a2a2a', shoes: '#17110e' },
   accessories: ['kippah', 'peyot', 'tzitzit', 'watch'],

@@ -800,7 +800,7 @@ export function createNpc(ctx) {
       // אור מילוי: יום — מעט, דמדומים ולילה — יותר; בשיחה — עוד קצת
       const tod = ctx.clock && Number.isFinite(ctx.clock.tod) ? ctx.clock.tod : 12;
       const dark = tod < 6.5 ? 1 : tod < 8 ? (8 - tod) / 1.5 : tod < 17.5 ? 0 : tod < 20 ? (tod - 17.5) / 2.5 : 1;
-      setNpcFill(0.04 + 0.1 * dark + (director.active() ? 0.03 + 0.05 * dark : 0));
+      setNpcFill(0.025 + 0.055 * dark + (director.active() ? 0.02 + 0.04 * dark : 0));
       for (let i = 0; i < arr.length; i++) drawNpc(arr[i], a);
     },
     save: () => ({ companion: comp.save() }),
