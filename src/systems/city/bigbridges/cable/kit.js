@@ -166,7 +166,7 @@ void main() {
       mvPosition = aS.y > 0.5 ? b : a; gl_Position = aS.y > 0.5 ? cb : ca;
       float hp = aS.z * projectionMatrix[1][1] * uRes.y * 0.5 / max(0.1, -mvPosition.z);
       float hw = max(hp, 0.62), ex = hw + 0.75;
-      vW = vec3(aS.x * ex, hw, mix(0.76, 1.0, clamp(hp / 0.62, 0.0, 1.0)));
+      vW = vec3(aS.x * ex, hw, 0.10 + 0.90 * pow(clamp(hp / 0.62, 0.0, 1.0), 0.7)); // מיתר דק מפיקסל — דהוי לפי הכיסוי האמיתי: מרחוק המניפה היא צעיף עדין ולא משולש מלא
       gl_Position.xy += vec2(-d.y, d.x) * aS.x * ex * 2.0 / uRes * gl_Position.w;
     }
   }
@@ -186,7 +186,7 @@ void main() {
   vec3 amb = mix(uSkyHor, uSkyTop, 0.5) * mix(0.78, 0.10, uNight);
   if (vW.y < 0.0) { a = vW.z; c = vC * (amb + uSunCol * 0.35 * day) + vG * uNight; a = clamp(a + max(vG.r, vG.b) * uNight * 0.28, 0.0, 0.85); }
   else { a = clamp(vW.y + 0.5 - abs(vW.x), 0.0, 1.0) * vW.z; c = vC * (amb + uSunCol * vL * 0.9 * day) + vG * uNight;
-    c *= mix(vec3(1.0), vec3(0.50, 0.55, 0.62), day * (1.0 - smoothstep(0.9, 2.6, vW.y))); // מיתר דק מרחוק ביום: כהה מהשמיים, אחרת הוא נעלם מולם
+    float th = day * (1.0 - smoothstep(0.9, 2.6, vW.y)); c *= mix(vec3(1.0), vec3(0.20, 0.24, 0.31), th); a = min(1.0, a * (1.0 + 0.45 * th)); // מיתר דק מרחוק ביום: כהה מהשמיים, אחרת הוא נעלם מולם
     float rr = clamp(vW.x / max(vW.y, 0.01), -1.0, 1.0); c *= mix(1.0, 0.70 + 0.42 * sqrt(max(0.0, 1.0 - (rr - 0.35) * (rr - 0.35) * 0.55)), smoothstep(1.5, 4.0, vW.y)); } // קרוב — עגול
   if (a < 0.004) discard;
   gl_FragColor = vec4(c, a);

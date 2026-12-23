@@ -17,7 +17,7 @@ const T_BELL = 3.5, T_ARM = 2.6; // פעמון ורמזור לפני שהמחס�
 const RATE = 0.085;            // רדיאנים לשנייה (פתיחה מלאה ב-~16 שנ')
 const RAMP_MAX = 0.62;         // עד הזווית הזו (35°) הכנף היא רמפה שאפשר לנסוע עליה; מעליה — קיר
 const HOLD_MAX = 9;            // שניות שהכנפיים מחכות למי שעליהן
-const NEAR = { low: 105, medium: 240, high: 380 }; // מ' מהציר — מאיפה רואים את הפירוט המלא (נטען 260 מ' לפני כן)
+const NEAR = { low: 95, medium: 240, high: 380 }; // מ' מהציר — מאיפה רואים את הפירוט המלא (נטען 260 מ' לפני כן)
 const TINY = 700, SHADOW = 200; // מ': מעבר ל-TINY — צללית זעירה; עד SHADOW — עם צל
 const W = TB.hw + TB.sw;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -273,7 +273,7 @@ export function createTower({ world, env, ctx }) {
     const R = api('render'), lim = NEAR[R && R.quality ? R.quality() : 'low'] || NEAR.low;
     // המרחק לקו הגשר כולו (466 מ'), לא רק לאמצע
     const dl = Math.hypot(cp.x - TB.x, cp.y - Y0, cp.z - clamp(cp.z, TB.z0, TB.z1));
-    S.near = dl < (S.near ? lim + 40 : lim);
+    S.near = dl < (S.near ? lim + 8 : lim);
     if (!near && dl < lim + 260) loadNear();
     if (near) { near.visible = S.near; near.castShadow = dl < SHADOW; }
     const moving = S.ang > 0;
