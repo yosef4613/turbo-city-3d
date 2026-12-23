@@ -119,7 +119,7 @@ export function createPortSim(opts) {
     let j = c.job;
     if (!j) {
       // בוחרים עבודה שאפשר לסיים עכשיו: גורר שכבר עומד במקום (מי שמחכה מאחוריו לא חוסם), או עבודה בלי גורר
-      const k = c.queue.findIndex((q) => (q.tr ? !!(q.tr.stop && q.tr.stop.here) : !q.can || q.can()));
+      const k = c.queue.findIndex((q) => (q.tr ? !!(q.tr.stop && q.tr.stop.here) || (q.out && clearTo(q.tr, q.z)) : !q.can || q.can()));
       j = c.job = k >= 0 ? c.queue.splice(k, 1)[0] : null;
       c.ph = 0; c.w = 0;
       if (!j) { axis(c, 'y', c.travel, c.sy, c.ay, dt); if (c.queue.length) { const P = c.queue[0].from(); axis(c, 'a', P.a, c.sa, c.aa, dt); axis(c, 'b', P.b, c.sb, c.ab, dt); } /* כבר נוסע אל מי שבדרך */ else if (c.rest != null) axis(c, 'b', c.rest, c.sb, c.ab, dt); c.world(c); return; }
@@ -142,6 +142,12 @@ export function createPortSim(opts) {
     }
     hold(c);
   }
+  // הגורר בדרך אל z בנתיב הפנימי, ואין לפניו אף אחד — אפשר להרים לו את המכולה עוד לפני שהגיע
+  function clearTo(t, z) {
+    if (!t.stop || Math.abs(t.x - LANE_IN) > 1.5 || t.z < z || t.z > z + 70) return false;
+    for (const o of S.tractors) if (o !== t && Math.abs(o.x - LANE_IN) < 3 && o.z < t.z && o.z > z - 28) return false; // 28: הנגרר שלו, ומקום לקבינה שלי
+    return true;
+  }
   function hold(c) {
     c.world(c);
     const u = c.cargo;
@@ -163,7 +169,7 @@ export function createPortSim(opts) {
   // עגורן הרכבת בנמל: b — לרוחב מהמסילה דרומה, a — לאורך (קבוע)
   const rail = opts.rail ? makeCrane({ kind: 'rail', k: 0, travel: opts.rail.y + 9.2, a: opts.rail.x, b: RAIL_BUF[0], y: opts.rail.y + 9.2, h: Math.PI / 2, sb: 2.4, world(o) { o.x = o.a; o.z = opts.rail.z + o.b; } }) : null;
   const railY = opts.rail ? groundAt(opts.rail.x, opts.rail.z + 9.7) + 0.06 : 0;
-  if (rail) for (const lat of RAIL_BUF) for (let t = 0; t < 2; t++) { // ערימת הרכבת: עד 6 מכולות ליד העגורן
+  if (rail) for (const lat of RAIL_BUF) for (let t = 0; t < 1; t++) { // ערימת הרכבת: עד 6 מכולות ליד העגורן
     const u = makeUnit('40'); u.x = opts.rail.x; u.z = opts.rail.z + lat; u.y = railY + t * (BOX_H + 0.02); u.h = Math.PI / 2; stage(u, 'railbuf'); S.buf.push(u); u.lat = lat;
   }
 
@@ -320,20 +326,20 @@ export function createPortSim(opts) {
     let onway = 0;
     for (const t of S.tractors) if ((t.cargo && t.cargo.out) || t.toRail) onway++;
     const busy = sts.some((c) => c.cargo) || S.tractors.some((t) => t.cargo && !t.cargo.out); // פורקים אונייה — המכולות שלה קודם
-    if (onway + S.buf.length >= 7 || onway >= (busy ? 1 : 3)) return;
+    if (onway + S.buf.length >= 7 || onway >= (busy ? 2 : 3)) return;
     for (const cr of rtg) {
       if (cr.queue.length > 1 || cr.manual) continue;
       const t = freeTractor(A, quayEnd + 4, A.L - 30) || freeTractor(B, B.L - 260, B.L - 30);
       if (!t) return;
       const at0 = t.s > t.R.L - 215 ? t.z - 16 : 1e9;
       const u = pickOut('rail', cr.zone, at0);
-      if (!u) continue;
+      if (!u || (!u.tq && onway + S.buf.length >= 3)) continue; // המקום ברכבת נשמר קודם למה שירד מהאונייה
       const cell = u.cell;
       u.busy = true; cell.lock = true; t.toRail = true;
       setStop(t, innerS(t.R, cell.z), 'rtg', cr);
       const put = put2tractor(t, true);
       cr.queue.push({
-        u, tr: t, from: () => ({ a: cell.z, b: cell.x, y: u.y }), ready: () => true,
+        u, tr: t, out: true, z: cell.z, from: () => ({ a: cell.z, b: cell.x, y: u.y }), ready: () => true,
         take: () => { cell.us.pop(); cell.lock = false; u.cell = null; return u; },
         to: () => { const p = t.stop && t.stop.here ? trailerPoint(t) : { x: LANE_IN, z: cell.z, y: gy + TRAILER_Y }; return { a: p.z, b: p.x, y: p.y }; },
         dropReady: () => !!(t.stop && t.stop.here), put: (q) => { q.busy = false; t.toRail = false; S.stats.stackOut++; put(q); },
@@ -386,7 +392,8 @@ export function createPortSim(opts) {
     const trTake = () => { const u = tr.cargo; tr.cargo = null; tr.stop = null; return u; };
     if (i >= 0 && tr) { toWagon(tr.cargo, trTake, trFrom, () => true); return; }
     if (i >= 0 && S.buf.length) {
-      const u = S.buf[S.buf.length - 1];
+      let u = null;
+      for (const q of S.buf) { const top = !S.buf.some((o) => o !== q && o.lat === q.lat && o.y > q.y + 1); if (top && (!u || (q.tq || 0) > (u.tq || 0))) u = q; }
       toWagon(u, () => { S.buf.splice(S.buf.indexOf(u), 1); return u; }, () => ({ a: u.x, b: u.z - opts.rail.z, y: u.y }), () => true);
       return;
     }
