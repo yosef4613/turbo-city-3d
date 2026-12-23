@@ -634,6 +634,13 @@ export function buildRoads(net, env) {
   }
   // (סבב 5) מעקה גדה — אחרי הצמתים: טביעת הרגל של כל משטחי הכביש כבר ידועה (המעקה לא חוצה כביש אחר)
   for (const q of E) if (q._wg && !q.struct && q.e.cls !== 'dirt') bankRails(q, q._wg, env, ctx, net.poi || []);
+  // מדרכה שמרחפת מעל גדה או מדרון (גם בפינות הצמתים): סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים
+  if (env.addDeck) for (const w of ctx.walks) {
+    const { I0, I1, O0, O1 } = w;
+    if (!(Math.max(w.bO0 - env.H(O0[0], O0[1]), w.bO1 - env.H(O1[0], O1[1])) > 0.6)) continue;
+    const width = Math.max(Math.hypot(O0[0] - I0[0], O0[1] - I0[1]), Math.hypot(O1[0] - I1[0], O1[1] - I1[1]));
+    env.addDeck({ ei: -1, ax: (I0[0] + O0[0]) / 2, az: (I0[1] + O0[1]) / 2, bx: (I1[0] + O1[0]) / 2, bz: (I1[1] + O1[1]) / 2, ya: (w.bI0 + w.bO0) / 2, yb: (w.bI1 + w.bO1) / 2, w: width / 2 + 0.2, ext: false });
+  }
   for (const w of ctx.walks) emitWalk(w, ctx);
   emitMarks(ctx);
   // (r2-roads-clean) עמוד רמזור שנפל על משטח של כביש אחר (צמתים צמודים, זרוע שכנה) — זז הרחק מהזרוע שלו, ואם צריך
@@ -1049,10 +1056,6 @@ function ribbon(q, g, env, ctx) {
         // (רק כשהשפה כבר מעל הקרקע שתחתיה — אחרת הדופן הרגילה, 0.5 מ', מספיקה)
         const need = (y, yi, P, r) => (y - yi < 0.02 && y > env.H(P[0], P[1]) + ROAD_LIFT + 0.05 ? y - env.H(P[0] + r.rx * 0.4 * side, P[1] + r.rz * 0.4 * side) + 0.3 : 0);
         const down = a.p.deck != null ? 1.2 : Math.min(4, Math.max(0.5, need(yoa, yia, oa, a), need(yob, yib, ob, b)));
-        // מדרכה שמרחפת מעל גדה או מדרון: סיפון בגובה המצויר — אחרת הולכים בתוכה ושוקעים (רק רצועת המדרכה)
-        if (env.addDeck && a.p.deck == null && b.p.deck == null && Math.max(yoa - env.H(oa[0], oa[1]), yob - env.H(ob[0], ob[1])) > 0.6) {
-          env.addDeck({ ei: -1, ax: (ia[0] + oa[0]) / 2, az: (ia[1] + oa[1]) / 2, bx: (ib[0] + ob[0]) / 2, bz: (ib[1] + ob[1]) / 2, ya: (yia + yoa) / 2, yb: (yib + yob) / 2, w: Math.hypot(oa[0] - ia[0], oa[1] - ia[1]) / 2 + 0.2, ext: false });
-        }
         ctx.walks.push(walkRec(g, ia, ib, oa, ob, yia, yib, yoa, yob, sc, surf, down, own, { curbPar: [K.CURB, 0, 3, cp] }));
       }
     }
