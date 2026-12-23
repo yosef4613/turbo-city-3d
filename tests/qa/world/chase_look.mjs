@@ -31,7 +31,7 @@ if (A.includes('boat')) {
     if (P.mode() === 'drive') { P.exit(); T.stepOnly(150); } P.teleport(q.x, q.z, q.heading); const id = V.spawn('motorboat', q, { driver: 'none' }); P.enter(id); T.stepOnly(150); T.api('police').setWanted(2, 'test'); return { q, mode: P.mode(), v: V.get(id) };
   });
   console.log(JSON.stringify(at));
-  let shot = 0;
+  let shot = 0, side = 0;
   for (let i = 0; i < 24; i++) {
     const s = await g.ev(([i]) => { const T = window.__TC3D; for (let k = 0; k < 25; k++) { window.__BOT.key('KeyW', i < 14); window.__BOT.key('KeyA', i < 14 && (i % 6) === 3 && k < 12); T.stepOnly(6); } const s = T.state().police, p = T.api('player').position(); return { t: i * 2.5, w: s.wanted, sp: Math.round(p.speed * 3.6), x: Math.round(p.x), z: Math.round(p.z), bust: s.bust, rel: s.releasing, u: s.list.map((u) => (u.boat ? 'ס' : 'נ') + u.role[0] + Math.round(Math.hypot(u.x - p.x, u.z - p.z)) + '/' + Math.round(u.sp * 3.6)).join(' ') }; }, [i]);
     console.log(JSON.stringify(s));
@@ -40,10 +40,12 @@ if (A.includes('boat')) {
       await g.ev(() => { const T = window.__TC3D, p = T.api('player').position(), b = T.state().police.list.find((u) => u.boat && u.role !== 'leave'); const dx = b.x - p.x, dz = b.z - p.z, L = Math.hypot(dx, dz) || 1; T.api('render').setCameraOverride({ x: p.x - dx / L * 9 - dz / L * 6, y: 5.5, z: p.z - dz / L * 9 + dx / L * 6, lx: b.x, ly: 1, lz: b.z, fov: 55 }); });
       await g.shot('boat_' + shot++); await g.ev(() => window.__TC3D.api('render').setCameraOverride(null));
     }
-    if (s.rel || !s.w) break;
-  }
+    if (near && +near[1] < 45 && !side) { side = 1;
   // תקריב מהצד על סירת המשטרה (הדופן: "משטרה", פס האורות)
   if (await g.ev(() => { const T = window.__TC3D, b = T.state().police.list.find((u) => u.boat); if (!b) return false; const v = T.api('vehicles').get(b.vid), rx = Math.cos(v.heading), rz = Math.sin(v.heading); T.api('render').setCameraOverride({ x: v.x + rx * 8 + rz * 3, y: 3.2, z: v.z + rz * 8 - rx * 3, lx: v.x, ly: 0.9, lz: v.z, fov: 50 }); return true; })) { await g.shot('boat_side'); await g.ev(() => window.__TC3D.api('render').setCameraOverride(null)); }
+    }
+    if (s.rel || !s.w) break;
+  }
   await g.ev(() => { window.__BOT.up(); window.__TC3D.api('police').clear('test'); }); await g.step(900);
   console.log('15 שנ\' אחרי הסוף:', JSON.stringify(await g.ev(() => window.__TC3D.state().police.list.map((u) => [u.role, u.boat]))));
 }

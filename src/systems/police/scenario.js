@@ -184,7 +184,7 @@ export function createScenario({ ctx, api, net, units, heliState, strip }) {
           break;
         }
         case 'escape':
-          drive(P, dt, 38, 11, true);
+          drive(P, dt, 38, 9.5, true); // 9.5: נכנס לפנייה לאט יותר — העצים והעמודים בצד השני של הצומת מוצקים
           if (escaped && escaped.t >= t - pt) { note('ברח!'); go('calm2'); }
           else if (api.wanted() === 0) { note('יצא מהמרדף בלי בריחה (נתפס?)'); go('calm2'); }
           if (pt > 300) { note('בריחה: פג הזמן'); go('calm2'); }

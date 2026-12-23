@@ -26,7 +26,7 @@ for (const sd of A[0].split(',')) {
     return { lv, slow, hits, esc: q.scenario.escaped, bu: q.scenario.busted, ph: q.scenario.phase, c: q.counts, tr, t: Math.round(q.scenario.t) };
   });
   n++; const ok = !!r.esc && r.esc.prev === 5; won += ok;
-  console.log(`זרע ${sd}: ${ok ? 'ברח' : r.c.busted ? 'נתפס' : 'לא נגמר'} ב-${r.t} שנ' · עמד ${r.slow} שנ' · רמות ${JSON.stringify(r.lv)} · פגיעות ${r.hits.join(' ')} · דוקרנים ${JSON.stringify(r.c.spikes || null)} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+  console.log(`זרע ${sd}: ${ok ? 'ברח' : r.c.busted ? 'נתפס' : 'לא נגמר'} ב-${r.t} שנ' · עמד ${r.slow} שנ' · רמות ${JSON.stringify(r.lv)} · פגיעות ${r.hits.join(' ')} · העברות ${r.c.relocated} · דוקרנים ${JSON.stringify(r.c.spikes || null)} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
   if (TR && !ok) console.log('   ' + r.tr.join('\n   '));
   await p.close();
 }
