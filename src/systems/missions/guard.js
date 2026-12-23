@@ -955,7 +955,7 @@ export function createGuard(host) {
     if (stage()) { // הבמאי מזיז את הדמויות שלו בעצמו, וממשיך בלי מי שנעלמה — רק רושמים
       const S = host.scenes.state();
       if (S && M && S.id + S.owner !== goneIn && S.cast.some((a) => a.gone && a.x !== undefined && !N.get(a.id) && walkers.has(a.id))) { goneIn = S.id + S.owner; record('npc-missing', 'scene-continues'); }
-      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, set: false });
+      for (const a of (S && S.cast) || []) if (a.exists && !walkers.has(a.id)) walkers.set(a.id, { x: a.x, z: a.z, t: 0, bad: 0, low: false, set: false });
       return;
     }
     goneIn = '';
@@ -970,11 +970,12 @@ export function createGuard(host) {
       // בתוך חדר (הגובה נקבע במפורש, או שהשחקן באותו בניין) — זה המקום שלה
       const room = g.y > gy + 0.5 || (Math.hypot(p.x - g.x, p.z - g.z) < 25 && depthIn(p.x, p.z) > 0.5);
       const under = g.y < gy - 1.5 || g.y < -30, inside = !room && depthIn(g.x, g.z) > 0.5, wet = !room && deepWater(g.x, g.z) && g.y < 0.3;
-      const off = under || inside || wet;
+      const wall = inside || wet;
       // הועמדה שם מלכתחילה (יוני בתוך המוסך, גדעון במשרד) — זה המקום שלה; תקלה היא רק מי שהייתה בחוץ ונכנסה לקיר
-      if (!w) walkers.set(id, (w = { x: g.x, z: g.z, t: 0, bad: 0, set: off }));
-      if (!off) w.set = false;
-      w.bad = off && !w.set ? w.bad + step : 0;
+      if (!w) walkers.set(id, (w = { x: g.x, z: g.z, t: 0, bad: 0, low: under, set: wall }));
+      if (!under) w.low = false;
+      if (!wall) w.set = false;
+      w.bad = (under && !w.low) || (wall && !w.set) ? w.bad + step : 0;
       if (g.state === 'walk' && Math.hypot(g.x - w.x, g.z - w.z) < 0.3) w.t += step;
       else { w.t = 0; w.x = g.x; w.z = g.z; }
       const stuck = w.t >= LIM.npcWalk;
