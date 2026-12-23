@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../../tools/serve.mjs';
-import { ROOT, loadWorld } from '../world_node.mjs';
+import { ROOT, loadWorld, makeEnv, readJson } from '../world_node.mjs';
+import { buildCourse } from '../../../src/systems/missions/routes.js';
 import { createRoadNet } from '../../../src/systems/missions/roadnet.js';
 
 const INPAGE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'inpage.js'), 'utf8');
@@ -222,6 +223,28 @@ export async function openGame(o = {}) {
     if (!vid) { h.note(`אין רכב פנוי עד ${r} מ' מ-(${Math.round(s.p.x)},${Math.round(s.p.z)})`); return false; }
     return h.enterCar(vid);
   };
+  // מירוץ: אדם נוהג על הכביש שלפניו אל השער שהוא רואה — לאורך המסלול עצמו, לא לפי נתב הכבישים (במסלול המירוצים הנתב עושה סיבוב של 1.6 ק"מ)
+  const courses = new Map();
+  h.courseTo = (stepId, p, tg) => {
+    if (!courses.has(stepId)) {
+      let c = null;
+      try {
+        const ch = readJson('data/story/chapters.json').chapters, st = ch.flatMap((x) => readJson('data/story/' + x.file).missions).flatMap((m) => m.steps).find((x) => x.id === stepId);
+        let ov = null; try { ov = readJson('data/activities/places.json').places; } catch { /* */ }
+        if (st && st.route && !st.boat) c = buildCourse(st.route, makeEnv(world, ov), { laps: 1 });
+      } catch { /* */ }
+      courses.set(stepId, c);
+    }
+    const c = courses.get(stepId); if (!c) return null;
+    let path = []; for (let i = 1; i < c.path.length; i++) { const [a, b] = [c.path[i - 1], c.path[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = 0; k < n; k++) path.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    const near = (q) => { let bi = 0, bd = 1e9; path.forEach((w, i) => { const d = Math.hypot(w[0] - q.x, w[1] - q.z); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
+    if (c.loop) path = path.concat(path, path);
+    let [j, jd] = near(tg); if (jd > 30) return null;
+    let i = -1, bd = 1e9; if (c.loop) j += path.length / 3;
+    for (let k = Math.max(0, j - 70); k <= j; k++) { const d = Math.hypot(path[k][0] - p.x, path[k][1] - p.z); if (d < bd) { bd = d; i = k; } }
+    if (i < 0 || bd > 60) return null;
+    return [[p.x, p.z], ...path.slice(i + 1, j + 14)];
+  };
   // פעולה אחת של שחקן לפי מה שכתוב על המסך
   h.act = async (s, a, same) => {
     if (a.intro) { await h.waitChange(60 * 90); return; }
@@ -264,7 +287,7 @@ export async function openGame(o = {}) {
         if (race) sp = boat ? 24 : 30;
         if (a.type === 'chase') sp = 34;
         if (a.type === 'follow') { const gap = tg.min ? Math.max(tg.min + 14, Math.min(55, (tg.max || 120) * 0.45)) : 45; sp = d < gap ? 3 : d < gap + 25 ? 13 : 26; }
-        const pts = race && d < 60 ? [[s.p.x, s.p.z], [tg.x, tg.z]] : undefined;
+        const pts = (race && !boat && h.courseTo(a.stepId, s.p, tg)) || (race && d < 60 ? [[s.p.x, s.p.z], [tg.x, tg.z]] : undefined);
         const r = await h.driveTo(tg, { speed: sp, stopShort, race: race || a.type === 'chase', chase, boost: race || a.type === 'chase', pts, max: chase ? 60 * 4 : race ? 60 * 40 : 60 * 240 });
         if (r.why === 'end' && d < (tg.radius || 10) + 6) await h.step(60);
         if (r.why === 'end' && same > 3 && !race) { await h.exitCar(); }
