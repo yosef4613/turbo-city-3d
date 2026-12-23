@@ -177,7 +177,7 @@ function space(S, info) {
 // ---------- המושב והנהג: "שלד" ----------
 function seatStation(S, info) {
   const dm = info.d, ds = info.ds, L = S.L;
-  if (info.kind !== 'car') return info.id === 'tow' ? 1.5 : 1.0; // כמו seat() ב-index.js
+  if (info.kind !== 'car') return (info.base || info.id) === 'tow' ? 1.5 : 1.0; // כמו seat() ב-index.js
   let door;
   if (info.doors) door = [L - info.doors[0][1], L - info.doors[0][0]];
   else door = [S.k0 + (S.k1 - S.k0) * 0.55, (ds.doors || 4) >= 4 ? S.dA + dm.wb * 0.5 : S.dA + dm.wb * 0.62];
